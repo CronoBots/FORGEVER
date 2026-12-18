@@ -152,6 +152,9 @@ def main(path):
     PREV_ENCH.update(previous_enchant_items(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     db = json.load(open(path, encoding="utf-8"))
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
+    # WoWSims range le coffre du tribut des Gordok sous Cho'Rush (14324) et le nomme « Tribute » : son vrai nom
+    # (warcraft.wiki.gg « Gordok Commons ») ; le butin reste à lui, la fenêtre du donjon dit que c'est le tribut
+    if npcs.get(14324) == "Tribute": npcs[14324] = "Cho'Rush the Observer"
     used_npcs, out = set(), []
     npc_loot, instances = {}, {}  # PNJ -> objets qu'il laisse tomber ; zone -> 1 donjon / 2 raid
     # Butin des raids ouverts : objet -> boss ; pièce de palier -> boss qui laisse son jeton

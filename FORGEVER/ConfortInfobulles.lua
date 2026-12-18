@@ -382,6 +382,13 @@ local function targetLine(tooltip, data)
   if ns.isStr(guid) and guid ~= (ns.SafeGUID(SEEN) or guid) then return end
   local name = ask(UnitName, AIM)
   if not ns.isStr(name) or name == "" then return end
+  -- Le jeu écrit déjà « Cible : Danavar » (client Forever) : la nôtre ferait doublon (18/12/2026 : « 2x cible ? »)
+  local tname = tooltip.GetName and tooltip:GetName()
+  for i = 2, (tooltip.NumLines and tooltip:NumLines()) or 0 do
+    local fs = tname and _G[tname .. "TextLeft" .. i]
+    local ok, t = pcall(function() return fs and fs:GetText() end)
+    if ok and ns.isStr(t) and not (issecretvalue and issecretvalue(t)) and t:find(name, 1, true) and t:find(":", 1, true) then return end
+  end
   local r, g, b = 1, 1, 1
   if ask(UnitIsUnit, AIM, "player") == true then
     name, r, g, b = ns.Tr("Toi"), 1, 0.35, 0.3

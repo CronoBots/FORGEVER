@@ -224,6 +224,11 @@ local function unitTip() GameTooltip:ClearLines(); GameTooltip:AddLine("Anna"); 
 unitTip(); check("cible éteinte : rien", not has(GameTooltip:text(), "Cible"))
 ns:SetConfort("unitTarget", true)
 unitTip(); check("cible d'un joueur affichée", has(GameTooltip:text(), "Cible = Sanglier"), GameTooltip:text())
+do -- le jeu écrit déjà sa ligne « Cible : … » : pas de doublon (18/12/2026)
+  GameTooltip:ClearLines(); GameTooltip:AddLine("Anna"); GameTooltip:AddLine("Cible : Sanglier")
+  for _, fn in ipairs(POST[2] or {}) do fn(GameTooltip, {}) end
+  check("ligne « Cible » du jeu déjà là : la nôtre ne s'ajoute pas", not has(GameTooltip:text(), "Cible = Sanglier"), GameTooltip:text())
+end
 U.mouseovertarget = U.player; unitTip(); check("c'est toi qu'il vise", has(GameTooltip:text(), "Cible = Toi"), GameTooltip:text())
 U.mouseovertarget = { name = SECRET }; unitTip(); check("nom secret en combat : rien", not has(GameTooltip:text(), "Cible"))
 U.mouseovertarget = nil; unitTip(); check("sans cible : rien", not has(GameTooltip:text(), "Cible"))

@@ -729,17 +729,22 @@ local function endTrip(keep)
   gameStop(false)
   if flightTick then flightTick:Cancel(); flightTick = nil end
   if flightWin then flightWin:Hide() end
-  ns.ConfortChar().vol = nil
+  local c = ns.ConfortChar()
+  if not (trip == nil and type(c.vol) == "table" and c.vol.gone) then c.vol = nil end -- (un vol mis de côté reste)
   local r = trip
   trip = nil
   if not (keep and r and r.t0 and r.key) or r.cut then return end
   local took, db = now() - r.t0, flightDB()
   if took < 5 then return end
-  -- Un vol interrompu ou une durée invraisemblable ne compte pas
+  -- Un vol interrompu ou une durée invraisemblable ne compte pas. Trajet estimé (un tronçon manque à nos données) : il
+  -- peut être loin du compte, ton vol est gardé jusqu'à trois fois l'estimation (Orgrimmar → Gadgetzan, 18/12/2026 :
+  -- refusé à chaque vol, le compte à rebours finissait sur « bientôt » bien avant l'arrivée)
   local ratio = r.base and took / r.base
-  if ratio and (ratio < 0.6 or ratio > 1.6) then return end
-  db.t[r.key] = math.floor((db.t[r.key] and (db.t[r.key] + took) / 2 or took) * 10 + 0.5) / 10
-  if ratio and not r.known then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
+  if ratio and (ratio < (r.known and 0.6 or 0.33) or ratio > (r.known and 1.6 or 3)) then return end
+  -- (un vol déjà mesuré et très différent : le nouveau remplace l'ancien au lieu d'en faire la moyenne)
+  local old = db.t[r.key]
+  db.t[r.key] = math.floor(((old and math.abs(old - took) < 0.2 * took) and (old + took) / 2 or took) * 10 + 0.5) / 10
+  if ratio and not r.known and ratio >= 0.6 and ratio <= 1.6 then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
 end
 -- Prochain maître de vol du trajet après ce temps de vol : nom, secondes depuis le départ, vrai si c'est l'arrivée (rien si
 -- le trajet est inconnu)
@@ -890,9 +895,24 @@ local function drawNext(w, r, gone)
     w.nextIn:SetText(about(r.exact, t - gone)); w.nextIn:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
 end
+-- Parti en champ de bataille (ou en donjon) en plein vol : le vol est mis de côté, le jeu t'y remet au retour et le
+-- compte reprend où il en était (18/12/2026 : « après le bg, plus de temps de vol ni d'arrêt possible »)
+local function pauseTrip()
+  local r = trip
+  gameStop(false)
+  if flightTick then flightTick:Cancel(); flightTick = nil end
+  if flightWin then flightWin:Hide() end
+  trip = nil
+  if not (r and r.t0) then return end
+  r.gone, r.t0 = now() - r.t0, nil
+  ns.ConfortChar().vol = r
+end
 local function flightStep()
   if not trip then return endTrip(false) end
-  if not onTaxi() then return endTrip(true) end
+  if not onTaxi() then
+    if inInstance() then return pauseTrip() end
+    return endTrip(true)
+  end
   flightWin = flightWin or buildFlight()
   local w, a, m = flightWin, accent(), skin().text
   local name, secs, exact = landing(trip)
@@ -919,8 +939,16 @@ local function follow(r)
 end
 -- Déjà en vol (après un /reload, ou l'option remise en route) : le trajet noté au départ, sinon un vol sans durée connue
 local function resume()
-  if trip and trip.t0 or not onTaxi() then return end
   local r = ns.ConfortChar().vol
+  local paused = type(r) == "table" and ns.isNum(r.gone) and r.gone or nil
+  -- (revenu sans être remis en vol : le vol mis de côté est fini)
+  if paused and not onTaxi() and not inInstance() then ns.ConfortChar().vol = nil return end
+  if trip and trip.t0 or not onTaxi() then return end
+  if paused then
+    r.gone, r.t0 = nil, now() - paused
+    r.at = time() - paused -- (un /reload ensuite repart du bon moment)
+    return follow(r)
+  end
   local gone = type(r) == "table" and ns.isNum(r.at) and time() - r.at
   if not gone or gone < 0 or gone > (r.secs or 600) * 1.6 then r, gone = { at = time() }, 0 end
   r.t0 = now() - gone
@@ -941,7 +969,9 @@ local function takeOff()
 end
 ns.ConfortEvent("flightTimes", { "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_ENTERING_WORLD" }, function(event)
   if event == "PLAYER_CONTROL_LOST" then return takeOff() end
-  if trip and trip.t0 and not onTaxi() then endTrip(event == "PLAYER_CONTROL_GAINED") end
+  if trip and trip.t0 and not onTaxi() then
+    if event == "PLAYER_ENTERING_WORLD" and inInstance() then pauseTrip() else endTrip(event == "PLAYER_CONTROL_GAINED") end
+  end
   if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(1, function() if ns:ConfortOn("flightTimes") then resume() end end) end
 end)
 

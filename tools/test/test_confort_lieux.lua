@@ -295,6 +295,12 @@ do -- tronçon absent de nos données : une estimation, que tes vols corrigent
   TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
   check("… corrigée par ton vol", ns.db.confortVols.k < 1 and ns.db.confortVols.k > 0.9, ns.db.confortVols.k)
   FireEvent("TAXIMAP_OPENED"); check("… et ton vol sert la fois d'après", T.flightTo(2).exact and math.abs(T.flightTo(2).secs - e.base * 0.8) <= 1)
+  -- Estimation très en dessous du vrai vol (Orgrimmar → Gadgetzan, 18/12/2026) : ton vol est gardé quand même
+  ns.db.confortVols.t["25>23"] = nil; local k0 = ns.db.confortVols.k; FireEvent("TAXIMAP_OPENED")
+  fly(2, e.base * 2.2); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+  FireEvent("TAXIMAP_OPENED")
+  check("estimation bien trop courte : ton vol gardé, la fois d'après juste", T.flightTo(2).exact and math.abs(T.flightTo(2).secs - e.base * 2.2) <= 1, T.flightTo(2).secs)
+  check("… sans fausser les autres estimations", ns.db.confortVols.k == k0, ns.db.confortVols.k)
   D.chemins[25][23] = len; ns.db.confortVols.t["25>23"] = len / 30 + 0.6; FireEvent("TAXIMAP_OPENED")
   check("mesure proche du calcul : le calcul", T.flightTo(2).secs == len / 30)
   ns.db.confortVols = { k = 0.99, t = {} }; FireEvent("TAXIMAP_OPENED"); T.flightTo(3)
@@ -331,6 +337,16 @@ local saved = ns.ConfortChar().vol
 check("vol en cours noté avec le personnage", saved and saved.at and saved.secs)
 TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("… et oublié à l'arrivée", ns.ConfortChar().vol == nil)
+-- Champ de bataille pris en plein vol : au retour, le jeu te remet en vol et le compte reprend (18/12/2026)
+fly(2, 30)
+local goneBefore = NOW - T.trip().t0
+TAXI, INSTANCE = false, true; FireEvent("PLAYER_ENTERING_WORLD"); T.step()
+check("en champ de bataille : fenêtre du vol fermée, vol mis de côté", not w:IsShown() and T.trip() == nil and ns.ConfortChar().vol and ns.ConfortChar().vol.gone)
+NOW = NOW + 900
+TAXI, INSTANCE = true, false; local n0 = NOW; FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+check("retour du champ de bataille : destination, temps restant et arrêt retrouvés", w:IsShown() and w.title._text == "Orgrimmar" and T.trip() and math.abs(T.trip().t0 - (n0 + 1 - goneBefore)) < 2 and w.next:IsShown(), w.right._text)
+TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("… et le vol repris ne compte pas comme une mesure fausse", ns.ConfortChar().vol == nil)
 ns:SetConfort("flightTimes", false)
 TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, exact = true, at = time() - 40, t0 = 1 }
 ns:SetConfort("flightTimes", true)

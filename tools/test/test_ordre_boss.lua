@@ -15,7 +15,9 @@ for zid, list in pairs(ns.BOSS_PATH) do
   if not z then bad[#bad + 1] = zid .. " inconnue" else
     for _, npc in ipairs(list) do
       if seen[npc] then bad[#bad + 1] = zid .. ":" .. npc .. " deux fois" end
-      if not z.bosses[npc] then bad[#bad + 1] = zid .. ":" .. npc .. " pas un boss de l'instance" end
+      -- (boss sans butin à lui, montré quand même : il doit être un occupant connu de l'aile, avec un nom)
+      local wingNpc = ns.WingOfCreature(ns.WingParent(zid), npc) == zid and ns.NpcName(npc)
+      if not z.bosses[npc] and not wingNpc then bad[#bad + 1] = zid .. ":" .. npc .. " pas un boss de l'instance" end
       seen[npc] = true
     end
     for npc in pairs(z.bosses) do if npc ~= 0 and not seen[npc] then -- (0 : les monstres de l'instance)

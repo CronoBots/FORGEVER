@@ -335,7 +335,10 @@ local function readAuras()
     local ok, a = pcall(get, "player", i, "HELPFUL")
     if not ok then blind = true; break end
     if not a then break end
-    local n = str(a.name)
+    -- Nom ou durée tenus secrets par le jeu (combat, champ de bataille) : on ne peut rien lire, donc rien dire qu'il
+    -- manque (18/12/2026 : « buff manquant » alors qu'il était là)
+    local secret = issecretvalue and (issecretvalue(a.name) or issecretvalue(a.expirationTime) or issecretvalue(a.duration))
+    local n = not secret and str(a.name)
     if n then map[n] = { exp = num(a.expirationTime), dur = num(a.duration) } else blind = true end
   end
   return map, blind
@@ -347,6 +350,8 @@ local function tracked()
     local t = M.GetTrackingInfo(i)
     if type(t) == "table" and t.active == true then
       for _, id in ipairs(TRACK) do if t.spellID == id or (str(t.name) and t.name == spellName(id)) then return true end end
+      -- Un autre pistage choisi (bêtes, humanoïdes… d'un chasseur ou d'un druide) : le jeu n'en garde qu'un, rien à rappeler
+      if t.type == "spell" or num(t.spellID) then return true end
     end
   end
   return false

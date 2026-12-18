@@ -233,6 +233,14 @@ check("combat : bouton caché", not secures[1]:IsShown() and shown() == 1)
 AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
 FireEvent("UNIT_AURA", "player"); pass(1)
 check("noms secrets : l'armure n'est pas dite absente", shown() == 1, shown())
+-- (en jeu, un nom secret se présente comme un texte : 18/12/2026, « buff manquant » alors qu'il était là)
+local SECRET_NAME = "Armure de givre (secret)"
+local isSecret = issecretvalue
+issecretvalue = function(v) return v == SECRET_NAME or isSecret(v) end
+AURAS = { { name = SECRET_NAME, expirationTime = NOW + 600, duration = 1800 } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("nom secret qui ressemble à un texte : rien dit absent non plus", shown() == 1, shown())
+issecretvalue = isSecret; AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }; FireEvent("UNIT_AURA", "player"); pass(1)
 FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1461); pass(1.1)
 check("relancé en combat : la carte s'en va", shown() == 0, shown())
 check("rien de montré en combat côté sécurisé", not secures[1]:IsShown())
@@ -252,6 +260,10 @@ for _, r in ipairs(rows(w)) do if r.x.e.key == 2383 then herb = r end end
 check("une ligne par buff connu", herb and #rows(w) == #ns._BuffEntries())
 click(herb); pass(0.5)
 check("pistage coché et éteint : une carte", shown() == 2, shown())
+local oldTrack = C_Minimap.GetTrackingInfo
+C_Minimap.GetTrackingInfo = function() return { name = "Pistage des bêtes", active = true, spellID = 1494, type = "spell" } end
+FireEvent("MINIMAP_UPDATE_TRACKING"); pass(0.5); check("un autre pistage choisi (bêtes) : pas de « pistage éteint »", shown() == 1, shown())
+C_Minimap.GetTrackingInfo = oldTrack
 TRACK = true; FireEvent("MINIMAP_UPDATE_TRACKING"); pass(0.5); check("pistage allumé : plus de carte", shown() == 1)
 local was = herb.btn.text:GetText(); click(herb.btn); check("délai changé au clic", was == "1 min avant" and herb.btn.text:GetText() == "2 min avant", herb.btn.text:GetText())
 w:Hide()

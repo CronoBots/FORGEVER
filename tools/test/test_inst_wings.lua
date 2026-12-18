@@ -47,5 +47,19 @@ end
 local lost = 0
 for k, v in pairs(seen) do if not v then lost = lost + 1; print("  perdue", k) end end
 check("toutes les quêtes restent visibles (" .. total .. ")", lost == 0)
+-- Hache-tripes (18/12/2026 : boss faux ou manquants, ordre, quêtes mal rangées, mauvaise aile)
+local function bosses(zid)
+  local o = {}
+  for _, g in ipairs(ns:InstanceContent(zid)) do if g.kind == "boss" and g.npc ~= 0 then o[#o + 1] = g.npc end end
+  return table.concat(o, ",")
+end
+check("Hache-tripes est : dans le sens du donjon, Pusillin compris", bosses(9025571) == "14354,14327,14349,13280,11490,11492,16097", bosses(9025571))
+check("Hache-tripes ouest : dans le sens du donjon", bosses(9025572) == "11489,11488,11487,11467,11496,11486,14506", bosses(9025572))
+check("Hache-tripes nord : gardes Fengus et Slip'kik montrés, roi au fond", bosses(9025573) == "14326,14322,14321,14323,14325,14324,11501", bosses(9025573))
+check("Cho'Rush : son vrai nom, et sa fiche parle du tribut", ns.ITEMS_NPC[14324] == "Cho'Rush the Observer" and ns.BossInfo(14324).desc:find("tribut") ~= nil)
+local function qin(zid, q) for _, raw in ipairs(ns._InstQuestRows(zid)) do if raw:find("^" .. q .. "|") then return true end end return false end
+check("Rafraîchissement arcanique (Lydros) à l'ouest, plus à l'est", qin(9025572, 7463) and not qin(9025571, 7463))
+check("Fragment de la Gangrevigne à l'est", qin(9025571, 5526) and not qin(9025572, 5526))
+check("un monstre de chaque aile la dit (le jeu ne nomme pas l'aile)", ns.WingOfCreature(2557, 11451) == 9025571 and ns.WingOfCreature(2557, 11459) == 9025572 and ns.WingOfCreature(2557, 11445) == 9025573)
 ns:ShowHub("instances")
 if fails > 0 then os.exit(1) end

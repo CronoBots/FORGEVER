@@ -101,14 +101,23 @@ ns.INSTANCE_WINGS = {
   [2557] = {
     { name = "Hache-tripes – Est", min = 55, max = 60, size = 5,
       npcs = { 14327, 14349, 13280, 11490, 11492, 16097, 14354 },
-      quests = { 7488, 7489, 7492, 7494, 7441, 7463, 8967, 8990 } },
+      quests = { 7488, 7489, 7492, 7494, 7441, 5526, 8967, 8990 },
+      -- Monstres de chaque aile : position de leur apparition sur la carte de Hache-tripes (forever-db, table des
+      -- apparitions, v2026.12.14), rangés avec le boss le plus proche ; bêtes et ogres de l'extérieur exclus. Le jeu n'a
+      -- ni nom d'aile ni sous-zone dedans (tables Map et AreaTable, build 1.60.1.71542) : seuls ses occupants la disent
+      -- (18/12/2026 : « mauvaise aile détectée »).
+      trash = { 11451, 11452, 11453, 11454, 11455, 11456, 11457, 11461, 11462, 11464, 11465, 11491, 13021, 13022,
+        13196, 13197, 13276, 13285, 16045 } },
     { name = "Hache-tripes – Ouest", min = 57, max = 60, size = 5,
       npcs = { 11489, 11488, 11487, 11496, 11486, 11467, 14506 },
-      quests = { 7461, 7462, 7877, 7481, 7482, 7483, 7484, 7485, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505, 7506,
-        7507, 7508, 8948, 8949, 8950 } },
+      quests = { 7461, 7462, 7463, 7877, 7481, 7482, 7483, 7484, 7485, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505,
+        7506, 7507, 7508, 8948, 8949, 8950 }, -- (7463 « Arcane Refreshment » : Lydros, dans l'Athenaeum)
+      trash = { 11458, 11459, 11466, 11469, 11470, 11471, 11472, 11473, 11475, 11476, 11477, 11480, 11483, 11484,
+        13916, 14303, 14308, 14358, 14361, 14368, 14369, 14371, 14381, 14382, 14383, 14398, 14399, 14400, 14690, 16032 } },
     { name = "Hache-tripes – Nord", min = 57, max = 60, size = 5,
       npcs = { 14326, 14322, 14321, 14323, 14325, 14324, 11501 },
-      quests = { 1193, 1318, 7703, 5518, 5519, 5525, 5528, 7429 } },
+      quests = { 1193, 1318, 7703, 5518, 5519, 5525, 5528, 7429 },
+      trash = { 11445, 11446, 11448, 11450, 14338, 14386 } },
   },
   [796] = {
     { name = "Monastère écarlate – Cimetière", min = 26, max = 36, size = 5,
@@ -217,9 +226,32 @@ ns.BOSS_PATH = {
     10263 }, -- Pic Rochenoire inférieur
   [9015832] = { 9816, 10264, 10509, 10899, 10339, 10429, 10430, 16042, 10363 }, -- Pic Rochenoire supérieur
   [9020171] = { 10393, 11058, 14684, 10558, 10516, 10808, 11032, 11120, 10997, 10811, 10812, 11143 }, -- Stratholme, côté vivant
-  [9025571] = { 11490, 13280, 14327, 14349, 11492, 16097 }, -- Hache-Tripes, est
+  -- Hache-tripes (18/12/2026, warcraft.wiki.gg « Warpwood Quarter », « Capital Gardens », « Gordok Commons », et la
+  -- place de chaque boss sur la carte, forever-db) : est, Pusillin poursuivi dès l'entrée, Lethtendris et Pimgib en
+  -- haut, Hydrogénos, Zevrim, puis Alzzin tout en bas, où l'on invoque Isalien ; ouest, Tendris garde l'entrée, Illyanna
+  -- dans la cour, Kalendris, Tsu'zee (rare), Immol'thar puis le prince, Hel'nurath invoqué ; nord, les gardes dans
+  -- l'ordre du chemin (Mol'dar, Kreeg, Fengus, Slip'kik, Kromcrush), Cho'Rush et le roi Gordok au fond
+  [9025571] = { 14354, 14327, 14349, 13280, 11490, 11492, 16097 },
+  [9025572] = { 11489, 11488, 11487, 11467, 11496, 11486, 14506 },
+  [9025573] = { 14326, 14322, 14321, 14323, 14325, 14324, 11501 },
   [16554] = { 247195, 247206, 247209, 247198, 247207, 247234, 247231 }, -- Repaire des Noiregueules (le Béhémoth garde la descente vers Varrox)
 }
+-- Hache-tripes nord : le butin rangé sous Cho'Rush est celui du coffre du tribut (objets 18475 à 18500 : warcraft.wiki.gg
+-- « Gordok Commons », partie « Tribute run ») ; on le dit dans sa fiche
+if ns.BOSS_DESC and not ns.BOSS_DESC[14324] then
+  ns.BOSS_DESC[14324] = { "Son butin est celui du coffre du tribut : ne tue que le roi Gordok, chaque garde laissé en vie y ajoute un objet.",
+    "His loot is the tribute chest: kill only King Gordok, each guard left alive adds an item." }
+end
+-- Quête de Hache-tripes absente de la base (QuestieDB ne la range pas au donjon) : « Fragment de la Gangrevigne », après
+-- « Un reliquaire de pureté » (5527). Wowhead Classic, quête 5526 (anglais et français), relevé le 18/12/2026
+do
+  local dm = ns.INST_QUESTS and ns.INST_QUESTS[2557]
+  local has = false
+  for _, raw in ipairs(dm or {}) do if raw:find("^5526|") then has = true end end
+  if dm and not has then
+    dm[#dm + 1] = "5526|60|60||11801|Rabine Saturna|493|5527|Fragment de la Gangrevigne|Trouvez la Gangrevigne à Hache-tripes et prenez-en un fragment, après la mort d'Alzzin le Modeleur.||Shards of the Felvine|Find the Felvine in Dire Maul and acquire a shard from it, after Alzzin the Wildshaper dies.|Rabine Saturna|"
+  end
+end
 local pathRank = {}
 for zid, list in pairs(ns.BOSS_PATH) do
   local r = {}
@@ -474,6 +506,16 @@ function ns:_InstanceContent(zid)
   for npc, ids in pairs(z.bosses) do
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
+  end
+  -- Boss du chemin sans butin connu (gardes Fengus et Slip'kik, Pusillin…) : montrés quand même, à leur place (18/12/2026 :
+  -- « boss manquants » à Hache-tripes)
+  for _, npc in ipairs(ns.BOSS_PATH[zid] or {}) do
+    if not z.bosses[npc] and ns.NpcName(npc) then
+      -- (butin partagé avec un autre boss, rangé sous lui dans la base : celui que ce PNJ laisse aussi tomber)
+      local ids = {}
+      for id in tostring((ns.NPC_LOOT or {})[npc] or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
+      groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc), items = entries(ids) }
+    end
   end
   -- Boss nommés d'abord (dans le sens du donjon s'il est connu, puis plus gros butin en tête), « Monstres de
   -- l'instance » à la fin
