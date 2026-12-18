@@ -26,18 +26,30 @@ local function entries(class)
   if parsed[class] then return parsed[class] end
   local out = {}
   for row in ((ns.TRAINER or {})[class] or ""):gmatch("[^;]+") do
-    local lvl, id, cost, req, talent, fac, race = row:match("^(%d+)|(%d+)|(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+    local lvl, id, cost, req, talent, fac, race, sk = row:match("^(%d+)|(%d+)|(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|?([^|]*)$")
     if lvl then
       local reqs = {}
       for r in req:gmatch("%d+") do reqs[#reqs + 1] = tonumber(r) end
       out[#out + 1] = { lvl = tonumber(lvl), id = tonumber(id), cost = tonumber(cost), req = reqs,
         talent = tonumber(talent), fac = fac ~= "" and fac or nil, race = tonumber(race) }
+      local skill, need = (sk or ""):match("^(%d+):(%d+)$")
+      if skill then out[#out].skill, out[#out].skillLvl = tonumber(skill), tonumber(need) end
     end
   end
   parsed[class] = out
   return out
 end
 ns.TrainerEntries = entries -- (sorts d'une autre classe : page Sorts à apprendre)
+
+-- Niveau d'une compétence demandée par un sort (Poisons du voleur, What's Training 12.1.0) : la ligne de la fenêtre
+-- Compétences porte le nom du sort qui l'apprend ; 0 si elle n'est pas apprise
+function ns.TrainerSkillRank(skill)
+  local spell = ns.TRAINER_SKILL_SPELL and ns.TRAINER_SKILL_SPELL[skill]
+  local name = spell and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spell)
+  if not ns.isStr(name) then return nil end
+  for _, s in ipairs(ns.SkillLines()) do if s.name == name and not s.header then return s.rank end end
+  return 0
+end
 
 -- Connu du jeu (grimoire du joueur)
 local function rawKnown(id)
@@ -96,11 +108,18 @@ local function ignoreDB()
 end
 function ns.TrainerIgnored(id) return id ~= nil and ignoreDB()[id] == true end
 local function baseName(id) local n = ns.SpellLabel and (ns:SpellLabel(id)) or nil; return n end
-function ns.TrainerToggleIgnore(id)
+-- Plusieurs d'un coup (titre d'une section de recettes) : un seul rafraîchissement
+function ns.TrainerSetIgnored(ids, on)
+  local db = ignoreDB()
+  for _, id in ipairs(ids) do db[id] = on and true or nil end
+  if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+end
+-- onlyThis : ce rang seulement (Maj + clic droit), comme « ignorer ce rang » de What's Training
+function ns.TrainerToggleIgnore(id, onlyThis)
   if not id then return end
   local db, on = ignoreDB(), not ns.TrainerIgnored(id)
   local _, class = UnitClass("player")
-  local name = type(id) == "number" and baseName(id)
+  local name = not onlyThis and type(id) == "number" and baseName(id)
   db[id] = on or nil
   if name then
     for _, e in ipairs(entries(class)) do if baseName(e.id) == name then db[e.id] = on or nil end end
@@ -111,7 +130,8 @@ end
 
 ---------------------------------------------------------------------------
 -- Prix chez le maître : réduction de Forever (What's Training, Pricing.lua) : 10 % à Honoré ou mieux avec la ville du
--- maître, et 10 % de plus avec le grade 3 (sergent) en JcJ, chez les maîtres de ton camp ; la meilleure ville compte
+-- maître ; la meilleure ville compte. Pas de réduction du grade 3 en JcJ sur Forever : What's Training 12.1.0 la réserve
+-- à Classic Era (Pricing.lua, hasPvpRankDiscount), après relevé des prix sur Forever (1.60.1.70205)
 ---------------------------------------------------------------------------
 local function factionPct(fid, mySide)
   local F = ns.TRAINER_FACTIONS
@@ -123,20 +143,47 @@ local function factionPct(fid, mySide)
     if ok and type(d) == "table" then name, standing = d.name, d.reaction end
   end
   if ns.isNum(standing) and standing >= 6 then pct = 10 end
-  if f.side == mySide and ns.PvPRank and (ns:PvPRank() or 0) >= 3 then pct = pct + 10 end
   return pct, name
 end
 -- role : la classe (« HUNTER »…) ou « PET » (dresseur de familiers) ; rend le pourcentage et la ville qui le donne
+-- Réglage « Réduction chez les maîtres » (comme What's Training) : la meilleure ville (auto), aucune, ou une ville
+-- précise (rien si ses maîtres n'enseignent pas ce rôle)
+local function cityChoice() return ns.Confort and ns:Confort("trainerCity") or "auto" end
 function ns:TrainerDiscount(role)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   local side = fac == "Alliance" and 1 or (fac == "Horde" and 2 or nil)
   local roles = ns.TRAINER_FACTIONS and ns.TRAINER_FACTIONS.roles or {}
+  local mode = cityChoice()
+  if mode == "none" then return 0, nil end
   local best, from = 0, nil
   for _, fid in ipairs(roles[role or ""] and roles[role][fac or ""] or {}) do
-    local p, n = factionPct(fid, side)
-    if p > best then best, from = p, n end
+    if mode == "auto" or tonumber(mode) == fid then
+      local p, n = factionPct(fid, side)
+      if p > best or (tonumber(mode) == fid and not from) then best, from = p, n end
+    end
   end
   return best, from
+end
+-- Prix d'un sort dans chaque ville qui l'enseigne (infobulle) : { nom, pourcentage, prix }
+function ns:TrainerCityPrices(role, cost)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local side = fac == "Alliance" and 1 or (fac == "Horde" and 2 or nil)
+  local F = ns.TRAINER_FACTIONS or {}
+  local out = {}
+  for _, fid in ipairs(F.roles and F.roles[role or ""] and F.roles[role][fac or ""] or {}) do
+    local f = F.factions and F.factions[fid]
+    if f and f.city then
+      local p, n = factionPct(fid, side)
+      local name = n
+      if not ns.isStr(name) and C_Reputation and C_Reputation.GetFactionDataByID then
+        local ok, d = pcall(C_Reputation.GetFactionDataByID, fid)
+        name = ok and type(d) == "table" and d.name or nil
+      end
+      if ns.isStr(name) then out[#out + 1] = { name, p, p > 0 and math.floor((cost * (100 - p) + 50) / 100) or cost } end
+    end
+  end
+  table.sort(out, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
+  return out
 end
 -- Maître d'armes (PNJ) : réduction de sa ville
 function ns:TrainerNpcDiscount(npc)
@@ -178,6 +225,15 @@ function ns.TomeToggle(t)
   if not t then return end
   tomeDB()[t.key] = (not ns.TomeLearned(t)) or nil
   if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+end
+-- Grimoires d'un objet (infobulle : ConfortUsages.lua)
+local tomeByItem
+function ns.TomesOfItem(item)
+  if not tomeByItem then
+    tomeByItem = {}
+    for _, t in ipairs(tomeList()) do tomeByItem[t.item] = tomeByItem[t.item] or {}; table.insert(tomeByItem[t.item], t) end
+  end
+  return tomeByItem[item]
 end
 -- Démon présent : chaque grimoire dont il connaît le sort est noté comme appris (règle de What's Training). Succube et
 -- incube lisent le même grimoire : la succube est la créature 1863, tout autre démon qui connaît ce sort est l'incube.
@@ -253,6 +309,10 @@ function ns:TrainerPlan(ahead)
       local reqOk, missing = true, nil
       for _, r in ipairs(e.req) do if not known(r) and not learnable[r] then reqOk, missing = false, r end end
       if e.talent and not known(e.talent) then e._why = { "talent", e.talent } end
+      if not e._why and e.skill then
+        local rank = ns.TrainerSkillRank(e.skill)
+        if rank and rank < e.skillLvl then e._why = { "skill", e.skill, e.skillLvl } end
+      end
       if ns.PET_ABILITY[e.id] then
         if e.lvl <= level and reqOk then P.pet[#P.pet + 1] = e; P.petCost = P.petCost + priced(e.cost, petPct)
         elseif e.lvl <= level + ahead then P.petLater[#P.petLater + 1] = e

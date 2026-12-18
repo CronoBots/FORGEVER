@@ -2489,6 +2489,7 @@ function ns:SpecMarkerRecipes(done)
   db.specMarkers = db.specMarkers or {}
   local m = db.specMarkers
   for rs, spec in pairs(ns.SPEC_RECIPES or {}) do if not m[spec] or rs < m[spec] then m[spec] = rs end end
+  for rs, spec in pairs(ns.RECIPE_SPEC or {}) do if not m[spec] or rs < m[spec] then m[spec] = rs end end
   local jobs, read = {}, 0
   if not db.specMarkersT or time() - db.specMarkersT >= SPEC_SCAN_EVERY then
     for prof, specs in pairs(ns.PROF_SPECS or {}) do
@@ -2536,6 +2537,7 @@ local function queryRecipeFn()
 end
 local function nextSpecQuery()
   if specBusy or #specQueue == 0 then return end
+  if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, nextSpecQuery) return end -- (rien pendant un combat)
   local q = table.remove(specQueue, 1)
   specBusy = q
   pcall(queryRecipeFn(), q.line, q.recipe)

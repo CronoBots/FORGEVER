@@ -608,13 +608,13 @@ do
     for _, x in ipairs(ns:RecipeSources(ns:RecipeBySpell(id))) do if (x[1] .. " " .. x[2]):find(want, 1, true) then return true end end
   end
   check("butin du monde : le niveau des monstres", short(17563) == "Butin rare : monstres de niveau 45 à 60", short(17563))
-  check("butin d'une seule zone : la zone avec", short(8240):find("^Butin rare : monstres de niveau 10 à 27 · "), short(8240))
+  check("butin d'une seule zone : la zone avec", short(8240):find("^Butin rare : monstres de niveau 10 à 25 · "), short(8240))
   check("deux zones : les deux niveaux", short(2548):find("niveau 10 à 20 · .*, niveau 14 à 24 · "), short(2548))
   check("un boss la laisse : lui d'abord", short(18449):find("^Boss : Gyth"), short(18449))
   check("Profondeurs des Saisons : monstres du raid", short(1306533):find("^Butin : monstres · "), short(1306533))
   check("vendeur ajouté (Aendel Windspear)", short(1297126):find("^Vendeur : Aendel Windspear"), short(1297126))
   local side = UnitFactionGroup("player") == "Horde" and "Alliance" or "Horde"
-  local other = side == "Alliance" and 1292945 or 15935
+  local other = side == "Alliance" and 6415 or 15935 -- (1292945 : Aisarra Noctepré vend aux deux camps depuis What's Training 12.1.0)
   check("vendeur de l'autre camp : dit clairement", short(other):find("^Vendeur côté " .. side .. " : "), short(other))
   check("fiche : la même chose", has(other, "Vendeur côté " .. side))
   local vague, all = 0, 0

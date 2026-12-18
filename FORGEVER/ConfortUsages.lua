@@ -164,3 +164,22 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   if ns:ConfortOn("useAlt") then altLine(tip, id, head, bound) end
   crateLine(tip, id, head)
 end)
+
+-- Infobulle d'un grimoire (démoniste), comme What's Training chez le marchand : le sort qu'il enseigne à quel démon,
+-- déjà appris, ignoré ou à apprendre
+local DEMON_FR = { Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" }
+local function notWarlock() local _, c = UnitClass("player"); return c ~= "WARLOCK" end
+ns.ConfortDefine("infobulles", "Grimoires du démoniste", {
+  { key = "tomeTip", label = "Appris ou non par tes démons", desc = "Dans l'infobulle d'un grimoire, chez le marchand comme dans tes sacs : le sort qu'il enseigne, et si ton démon le connaît déjà.", def = false, hide = notWarlock },
+})
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+  if not id or notWarlock() or not (ns.ConfortOn and ns:ConfortOn("tomeTip")) then return end
+  for _, t in ipairs(ns.TomesOfItem(id) or {}) do
+    local spell = t.spell and ns:SpellLabel(t.spell)
+    local state = ns.TomeLearned(t) and "|cff40ff40" .. ns.Tr("déjà appris") .. "|r"
+      or (ns.TrainerIgnored(t.key) and "|cff808080" .. ns.Tr("ignoré") .. "|r")
+      or ((UnitLevel("player") or 0) >= t.lvl and "|cffffd100" .. ns.Tr("à apprendre") .. "|r" or ns.Tr("niveau") .. " " .. t.lvl)
+    head()
+    tip:AddDoubleLine("|cffffd100" .. ns.Tr(DEMON_FR[t.family] or t.family) .. "|r" .. (spell and (" · " .. spell) or ""), state, 1, 1, 1, 1, 1, 1)
+  end
+end)

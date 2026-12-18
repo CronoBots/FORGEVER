@@ -34,7 +34,7 @@ check("déjà appris : prix dépensé compté", P.spent > 0 and #P.known >= 4, #
 check("plus tard : les sorts au-delà de 6 niveaux", #P.later > 50, #P.later)
 check("sans réputation ni grade : prix plein", P.pct == 0 and P.cost == P.base, P.cost .. "/" .. P.base)
 
--- Réduction : Honoré avec Orgrimmar → 10 % ; grade 3 en JcJ → 10 % de plus (ville de ton camp)
+-- Réduction : Honoré avec Orgrimmar → 10 % ; le grade 3 en JcJ ne compte pas sur Forever
 REP[76] = 6
 P = ns:TrainerPlan(6)
 local want = 0
@@ -42,7 +42,7 @@ for _, e in ipairs(P.now) do want = want + math.floor((e.cost * 90 + 50) / 100) 
 check("Honoré avec Orgrimmar : 10 % de moins", P.pct == 10 and P.cost == want and P.from == "Orgrimmar", P.pct .. " · " .. P.cost .. "/" .. want)
 RANK = 3
 P = ns:TrainerPlan(6)
-check("grade 3 en JcJ : 20 %", P.pct == 20, P.pct)
+check("grade 3 en JcJ : pas de réduction en plus sur Forever (What's Training 12.1.0)", P.pct == 10, P.pct)
 REP[76], RANK = nil, 2
 check("amical et grade 2 : rien", ns:TrainerPlan(6).pct == 0)
 RANK = 0

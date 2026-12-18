@@ -921,8 +921,8 @@ PAGE_FUNCS.trainer = function()
   local M = ns.MoneyText
   local _, class = UnitClass("player")
   hub.pageTitle:SetText("Sorts à apprendre")
-  -- Réduction : 10 % à Honoré avec la ville du maître, 10 % de plus au grade 3 en JcJ (What's Training, Pricing.lua)
-  local disc = P.pct > 0 and string.format(" (%d %% de réduction%s)", P.pct, P.from and (" : " .. P.from) or "") or ""
+  -- Réduction : 10 % à Honoré avec la ville du maître, pas de réduction JcJ sur Forever (What's Training 12.1.0, Pricing.lua)
+  local disc = P.pct > 0 and string.format(" (%d %% de réduction%s, %s d'économie)", P.pct, P.from and (" : " .. P.from) or "", M(P.base - P.cost)) or ""
   hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s%s.", #now, #now > 1 and "s" or "", M(cost), disc)
     or (#soon + #P.later > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
     or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
@@ -951,10 +951,18 @@ PAGE_FUNCS.trainer = function()
       tipLines = function()
         local t, kr = {}, knownRank(e.id)
         if kr then t[#t + 1] = "|cffaaaaaaTu connais : " .. kr .. "|r" end
-        t[#t + 1] = ignored and "|cff808080Clic droit : ne plus ignorer|r" or "|cff808080Clic droit : ignorer ce sort (tous ses rangs)|r"
+        -- Prix dans chaque ville (réduction à Honoré), comme What's Training
+        local cities = (e.cost or 0) > 0 and ns:TrainerCityPrices(ns.PET_ABILITY[e.id] and "PET" or (hub.trainerClass or myClass), e.cost) or {}
+        if #cities > 1 then
+          t[#t + 1] = "Prix selon la ville :"
+          for _, c in ipairs(cities) do t[#t + 1] = "  " .. c[1] .. " : " .. M(c[3]) .. (c[2] > 0 and (" |cff40ff40(-" .. c[2] .. " %)|r") or "") end
+        end
+        t[#t + 1] = ignored and "|cff808080Clic droit : ne plus ignorer (tous ses rangs)|r" or "|cff808080Clic droit : ignorer ce sort (tous ses rangs)|r"
+        t[#t + 1] = ignored and "|cff808080Maj + clic droit : ce rang seulement|r" or "|cff808080Maj + clic droit : ignorer ce rang seulement|r"
+        t[#t + 1] = "|cff808080Maj + clic : lier le sort dans la discussion|r"
         return t
       end,
-      onRightClick = function() ns.TrainerToggleIgnore(e.id) end }
+      onRightClick = function() ns.TrainerToggleIgnore(e.id, IsShiftKeyDown and IsShiftKeyDown()) end }
   end
   -- Niveau, et talent requis pour les sorts à venir
   local function lvlSub(e)
@@ -969,7 +977,9 @@ PAGE_FUNCS.trainer = function()
   for _, e in ipairs(P.blocked) do
     local why, id = e._why and e._why[1], e._why and e._why[2]
     local n, r = id and ns:SpellLabel(id)
-    local txt = why == "talent" and ("talent requis : " .. (n or "?")) or ("il te faut d'abord " .. (n or "le rang précédent") .. (r and (" (" .. r .. ")") or ""))
+    local txt = why == "talent" and ("talent requis : " .. (n or "?"))
+      or why == "skill" and ("il te faut " .. (ns:SpellLabel(ns.TRAINER_SKILL_SPELL[id] or 0) or "la compétence") .. " " .. e._why[3])
+      or ("il te faut d'abord " .. (n or "le rang précédent") .. (r and (" (" .. r .. ")") or ""))
     list[#list + 1] = spellRow(e, "|cffff8000" .. txt .. "|r", priced(e.cost, P.pct))
   end
   -- Sorts appris par une quête de classe
@@ -1464,10 +1474,18 @@ PAGE_FUNCS.profs = function()
     elseif r.cost and r.cost > 0 then e.right = ns.MoneyText(r.cost) end
     return e
   end
+  -- Clic droit sur le titre d'une section : ignorer toutes ses recettes (« Ignorées » : toutes les reprendre)
   local function section(title, rows, head)
     if #rows == 0 then return end
-    list[#list + 1] = { header = title, count = #rows }
-    for i, r in ipairs(rows) do if i <= 80 then list[#list + 1] = row(r, head) end end
+    local restore = rows == plan.ignored
+    list[#list + 1] = { header = title, count = #rows,
+      headTip = restore and "Clic droit : ne plus ignorer aucune de ces recettes" or "Clic droit : ignorer toutes les recettes de cette section",
+      onRightClick = function()
+        local ids = {}
+        for _, r in ipairs(rows) do if r.spell and not r.rank then ids[#ids + 1] = r.spell end end
+        ns.TrainerSetIgnored(ids, not restore)
+      end }
+    for _, r in ipairs(rows) do list[#list + 1] = row(r, head) end
   end
   -- À apprendre maintenant, regroupé par maître (où et qui) ; clic sur la ligne du maître : repère sur la carte
   if #plan.now > 0 then
@@ -1495,7 +1513,7 @@ PAGE_FUNCS.profs = function()
       else
         list[#list + 1] = { header = "À apprendre (maître introuvable pour ton camp)", count = #g.rows }
       end
-      for i, r in ipairs(g.rows) do if i <= 80 then list[#list + 1] = row(r, "|cff00ff00À apprendre|r · ") end end
+      for _, r in ipairs(g.rows) do list[#list + 1] = row(r, "|cff00ff00À apprendre|r · ") end
     end
   end
   section("Rang de métier suivant", plan.ranks, "")

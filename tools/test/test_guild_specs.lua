@@ -1,6 +1,9 @@
 dofile("tools/test/test_drakotan.lua")
 -- Annuaire des recettes de la guilde simulé : la recette 99001 est réservée au forgeron de marteaux ; celles du cuir
 -- sont connues de l'addon (ns.SPEC_RECIPES)
+-- (liste fixe de What's Training vidée : la recherche dans les infobulles est celle qu'on éprouve ici)
+local FIXED = ns.RECIPE_SPEC
+ns.RECIPE_SPEC = {}
 table.insert(ns.RECIPES[164], "99001|250|1|||||||||||")
 C_Spell = C_Spell or {}
 local names = { [17040] = "Forgeron de marteaux" }

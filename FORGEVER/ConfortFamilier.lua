@@ -14,6 +14,10 @@ ns.ConfortDefine("alertes", "Sorts et métiers", {
   { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages.",
     more = { { key = "cdChoice", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
   { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
+  { key = "trainerCity", label = "Réduction chez les maîtres", desc = "La ville comptée dans les prix : la meilleure pour ta réputation, aucune, ou celle où tu vas apprendre.", kind = "choice", def = "auto",
+    options = { { "auto", "La meilleure (automatique)" }, { "none", "Aucune réduction" },
+      { 72, "Hurlevent" }, { 47, "Forgefer" }, { 69, "Darnassus" }, { 54, "Gnomeregan" },
+      { 76, "Orgrimmar" }, { 81, "Les Pitons-du-Tonnerre" }, { 68, "Fossoyeuse" }, { 530, "Trolls Sombrelance" } } },
   { key = "trainAll", label = "Bouton « Tout apprendre »", desc = "Chez un maître de classe ou de métier : tout ce que tu peux apprendre d'un coup, après avoir vu le prix.", def = false },
 })
 -- Fenêtre du donjon (DungeonWindow.lua) : sa taille, son opacité, verrouillée ou non ; ce que montre la ligne de la course

@@ -5,7 +5,8 @@ local ADDON, ns = ...
 -- quêtes, butin, réputation) avec leurs zones. Les recettes qui fabriquent une amélioration pour ta spé sont signalées.
 -- Données : RecipesData.lua (addon « What's Training? », version Forever, licence MIT).
 
-local SOURCE_FR = { t = "maître", v = "vendeur", q = "quête", d = "butin", r = "réputation", w = "monde", f = "pêche", c = "conteneur" }
+local SOURCE_FR = { t = "maître", v = "vendeur", q = "quête", d = "butin", r = "réputation", w = "monde", f = "pêche", c = "conteneur",
+  p = "vol à la tire", x = "fabriquée" }
 local STANDING_FR = { [4] = "neutre", [5] = "amical", [6] = "honoré", [7] = "révéré", [8] = "exalté" }
 local RANK_FR = { Apprentice = "Apprenti", Journeyman = "Compagnon", Expert = "Expert", Artisan = "Artisan", Master = "Maître" }
 ns.PROF_SOURCE_FR = SOURCE_FR
@@ -264,7 +265,10 @@ function ns:ProfessionPlan(p, ahead, light)
           end
         elseif trainer and r.skill <= p.rank + ahead then
           res.soon[#res.soon + 1] = r
-        elseif not trainer and r.src ~= "" and r.skill <= p.rank + ahead then
+        -- (source donnée seulement par les fiches « où la trouver » : butin des Profondeurs des Saisons, quêtes d'Hyjal…)
+        elseif not trainer and (r.src ~= "" or tostring(ns.RECIPE_FROM and ns.RECIPE_FROM[r.spell] or "s"):sub(1, 1) ~= "s"
+          or (ns.RECIPE_DROPS and ns.RECIPE_DROPS[r.spell]))
+          and r.skill <= p.rank + ahead then
           res.elsewhere[#res.elsewhere + 1] = r
         end
       end
@@ -372,7 +376,8 @@ function ns:RecipeSpec(spell, prof)
   local specs = ns.PROF_SPECS[prof or ""]
   if not (specs and spell and self.db) then return nil end
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
-  local c = ns.SPEC_RECIPES[spell] or self.db.recipeSpecReq[spell]
+  -- (liste fixe d'abord : What's Training en relève 118, sans attendre que l'infobulle du sort soit chargée)
+  local c = ns.SPEC_RECIPES[spell] or (ns.RECIPE_SPEC and ns.RECIPE_SPEC[spell]) or self.db.recipeSpecReq[spell]
   if c == nil and not specTried[spell] then
     c = 0
     local full = true -- texte du sort reçu, noms des spécialisations connus

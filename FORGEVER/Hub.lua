@@ -1148,6 +1148,14 @@ end
 local function rowOnEnter(self)
   self.hover = true; paintRow(self)
   local d = self.data
+  -- Titre de section avec une action (clic droit) : son aide
+  if d and self.isHead and d.headTip then
+    tipNearCursor(self)
+    GameTooltip:SetText(d.header, 1, 0.82, 0)
+    GameTooltip:AddLine(d.headTip, 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+    return
+  end
   if not d or self.isHead then return end
   -- Objet (ou sort) : sa description et la comparaison seulement au survol de son icône ; le reste de la ligne
   -- est juste surligné
@@ -1189,6 +1197,7 @@ local function rowOnLeave(self)
 end
 local function rowOnClick(self, button)
   local d = self.data
+  if d and self.isHead and button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id, ns:PlanForKey()) return end
@@ -1207,6 +1216,12 @@ local function rowOnClick(self, button)
   -- Alt + clic : liens Wowhead et JudgeHype à copier
   if IsAltKeyDown and IsAltKeyDown() and (d.id or d.link) then
     ns:ShowItemLinks(d.id or ns.GetItemID(d.link))
+    return
+  end
+  -- Maj + clic sur un sort (Sorts à apprendre) : son lien dans la discussion
+  if IsShiftKeyDown and IsShiftKeyDown() and d.spellID and not (d.link or d.id) then
+    local ok, link = pcall(function() return C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(d.spellID) end)
+    if ok and ns.isStr(link) then linkInChat(link) end
     return
   end
   if IsShiftKeyDown and IsShiftKeyDown() and (d.link or d.id) then
@@ -1382,7 +1397,7 @@ local function fillRow(r, d)
     r.headCount:ClearAllPoints()
     if colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
-    r:EnableMouse(false)
+    r:EnableMouse(d.onRightClick ~= nil)
     paintRow(r)
     r:Show()
     return

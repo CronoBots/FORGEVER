@@ -162,7 +162,12 @@ def main():
             out.append("  },")
         out.append("}) do")
         out.append("  local t = ns.RECIPES and ns.RECIPES[line]")
-        out.append("  if t then for _, r in ipairs(rows) do t[#t + 1] = r end end")
+        out.append('  if t then')
+        out.append("    -- (seulement celles que What's Training n'a toujours pas : la 12.1.0 en a repris la plupart)")
+        out.append('    local have = {}')
+        out.append('    for _, r in ipairs(t) do have[r:match("^(%d+)|") or ""] = true end')
+        out.append('    for _, r in ipairs(rows) do if not have[r:match("^(%d+)|") or ""] then t[#t + 1] = r end end')
+        out.append('  end')
         out.append("end")
         out.append("-- Leurs vendeurs (noms officiels, Wowhead Forever)")
         for n in sorted(npcs):

@@ -882,6 +882,39 @@ function ns:RecipeSources(e)
       out[#out + 1] = { "Donnée par", giver.name .. (z and z ~= "?" and (" · " .. z) or ""), way = giver }
     end
   end
+  -- Quêtes à finir avant (What's Training 12.1.0) : celle qui apprend la recette, ou celle qui ouvre la vente
+  local before = {}
+  local function qName(id)
+    local n = ns.QuestTitle and ns.QuestTitle(id)
+    if ns.isStr(n) and n:find(tostring(id), 1, true) then n = nil end -- (« Quête n° … » : titre pas encore connu)
+    return "« " .. (ns.isStr(n) and n or (ns.RECIPE_QUEST_REQ_NAMES and ns.RECIPE_QUEST_REQ_NAMES[id]) or ns.Tr("quête") .. " " .. id) .. " »"
+  end
+  local function done(id)
+    local ok, v = pcall((C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or function() end, id)
+    return ok and v == true
+  end
+  for _, q in ipairs(r.quests) do
+    local req = ns.RECIPE_QUEST_REQ and ns.RECIPE_QUEST_REQ[q.id]
+    if req and (not q.fac or not fac or q.fac == fac) and not done(q.id) then
+      for kind, list in req:gmatch("(%a):([^;]+)") do
+        local ids, missing = {}, {}
+        for id in list:gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
+        if kind == "a" then for _, id in ipairs(ids) do if not done(id) then missing[#missing + 1] = qName(id) end end
+        elseif kind == "o" then
+          local any = false
+          for _, id in ipairs(ids) do any = any or done(id) end
+          if not any then for _, id in ipairs(ids) do missing[#missing + 1] = qName(id) end end
+        elseif kind == "s" then
+          local sp = ids[1] and ns:SpellLabel(ids[1])
+          if sp and not (IsPlayerSpell and IsPlayerSpell(ids[1])) then before[#before + 1] = sp end
+        end
+        if #missing > 0 then before[#before + 1] = table.concat(missing, kind == "o" and (" " .. ns.Tr("ou") .. " ") or ", ") end
+      end
+    end
+  end
+  local vq = ns.RECIPE_VENDOR_QUEST and ns.RECIPE_VENDOR_QUEST[e.spell]
+  if vq and not done(vq) then before[#before + 1] = qName(vq) .. " " .. ns.Tr("(pour que le vendeur la propose)") end
+  for _, t in ipairs(before) do out[#out + 1] = { "Avant", t } end
   local l, o = dropLines(e), otherLine(e)
   if l then addAll(l) elseif has("d") and not o and not worldLevels(e.spell) then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end
   if o and not (o[1] == "Apprise" and r.auto) then out[#out + 1] = o end

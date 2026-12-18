@@ -2491,7 +2491,12 @@ for line, rows in pairs({
   },
 }) do
   local t = ns.RECIPES and ns.RECIPES[line]
-  if t then for _, r in ipairs(rows) do t[#t + 1] = r end end
+  if t then
+    -- (seulement celles que What's Training n'a toujours pas : la 12.1.0 en a repris la plupart)
+    local have = {}
+    for _, r in ipairs(t) do have[r:match("^(%d+)|") or ""] = true end
+    for _, r in ipairs(rows) do if not have[r:match("^(%d+)|") or ""] then t[#t + 1] = r end end
+  end
 end
 -- Leurs vendeurs (noms officiels, Wowhead Forever)
 if ns.ITEMS_NPC and not ns.ITEMS_NPC[253139] then ns.ITEMS_NPC[253139] = "Gorhak" end
