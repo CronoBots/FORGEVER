@@ -310,15 +310,23 @@ local function bisPage()
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
   hub.pageTitle:SetText("Améliorations · BiS par emplacement")
-  hub.pageSub:SetText("Les 5 meilleurs objets de chaque emplacement pour " .. specName ..
-    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie.")
+  -- Liste suivie : avant raid ou raid (demandé le 18/12/2026) ; elle vaut aussi pour les rangs des infobulles
+  local mode = ns:BisMode()
+  local noRaid = mode == "raid" and not ns:BisSourceRanking(key)
+  hub.pageSub:SetText(mode == "pvp" and ("Les récompenses JcJ de ta classe, rangées pour " .. specName .. " par tes poids de stats, avec le grade qu'il faut pour les acheter.")
+    or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
+    or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
+    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
   clearToolbar()
+  ns._ToolChoice(1, "Liste", { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" } }, mode, function(v)
+    ns:SetBisMode(v); resetScroll(); ns:ShowHub("upgrades")
+  end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : les récompenses de grade. Les rangs des infobulles suivent ce choix."
   local entries = {}
   for _, k in ipairs(keys) do
     local pr = ns.PROFILES[k]
     entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
   end
-  toolButton(1, "Spé : " .. specName .. " ▾", 150, function(self)
+  toolButton(2, "Spé : " .. specName .. " ▾", 150, function(self)
     openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end, key)
   end)
   -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
@@ -333,10 +341,10 @@ local function bisPage()
       end
     end
   end
-  toolButton(2, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
+  toolButton(3, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
   local classChoices = {}
   for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
-  ns._ToolChoice(3, "Classe", classChoices, myClass, function(v) hub.topClass = v ~= myClass and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
+  ns._ToolChoice(4, "Classe", classChoices, myClass, function(v) hub.topClass = v ~= myClass and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do

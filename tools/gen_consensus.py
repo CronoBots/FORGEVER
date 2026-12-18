@@ -72,9 +72,28 @@ PROF = {"affliction-warlock": "WARLOCK_AFF", "arcane-mage": "MAGE_ARCANE", "arms
 sims = {}
 for m in re.finditer(r"^  (\w+) = \{([^}]*)\}", open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read(), re.M):
     sims[m.group(1)] = [int(x) for x in re.findall(r"\[(\d+)\]", m.group(2))]
-guides = {}
+guides, raid_guides = {}, {}
 for f in sorted(glob.glob(os.path.join(ROOT, "tools", "bis_sources", "*.json"))):
-    d = json.load(open(f, encoding="utf-8")); guides[d["source"]] = d
+    d = json.load(open(f, encoding="utf-8"))
+    (raid_guides if d["source"].endswith("-raid") else guides)[d["source"]] = d
+# WoWSims : sets avec le butin de raid (BisData.lua, BIS_RAID_SETS)
+raid_sims = {}
+bd = open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read()
+rs = bd.split("ns.BIS_RAID_SETS = {", 1)
+if len(rs) == 2:
+    for m in re.finditer(r"^  (\w+) = \{([^}]*)\}", rs[1], re.M):
+        raid_sims[m.group(1)] = [int(x) for x in re.findall(r"\[(\d+)\]", m.group(2))]
+    sims = {}
+    for m in re.finditer(r"^  (\w+) = \{([^}]*)\}", rs[0], re.M):
+        sims[m.group(1)] = [int(x) for x in re.findall(r"\[(\d+)\]", m.group(2))]
+# Butin de raid : zone de raid (ns.INSTANCES = 2) ou contenu daté (ouvert avec les raids)
+RAID_ZONES = {int(z) for z, k in re.findall(r"\[(-?\d+)\] = (\d)", open(os.path.join(ADDON, "ItemsData.lua"), encoding="utf-8").read().split("ns.INSTANCES = {", 1)[1].split("}", 1)[0]) if k == "2"}
+src_of = {int(m.group(1)): m.group(2).split("|")[14] for m in re.finditer(r'\[(\d+)\] = "([^"]*)"', open(os.path.join(ADDON, "ItemsData.lua"), encoding="utf-8").read()) if len(m.group(2).split("|")) == 15}
+def is_raid(i):
+    loc, date = items.get(i, (None, ""))
+    if date: return True
+    z = re.match(r"d:(-?\d+):", src_of.get(i, ""))
+    return bool(z and int(z.group(1)) in RAID_ZONES)
 
 def group_of(i, slot):
     """Groupe de classement d'un objet listé par une source dans « slot » ; None s'il est écarté."""
@@ -105,12 +124,35 @@ for spec, prof in PROF.items():
                 if i not in tmp[g]: tmp[g].append(i)
         for g, l in tmp.items(): lists[(spec, g)][s] = l
 
-def ranking(spec, g):
+# Classement « Raid » : les listes avec le butin de raid (WoWSims : BIS_RAID_SETS ; Wowhead : wowhead-raid.json, seulement
+# pour les spés dont la page cite du butin de raid : les autres pages n'ont encore que l'avant raid)
+raid_lists = defaultdict(dict)
+raid_srcs = defaultdict(list)
+for spec, prof in PROF.items():
+    tmp = defaultdict(list)
+    for i in raid_sims.get(prof, []):
+        g = group_of(i, None)
+        if g: tmp[g].append(i)
+    if tmp: raid_srcs[spec].append("wowsims")
+    for g, l in tmp.items(): raid_lists[(spec, g)]["wowsims"] = l
+    for s_, d in raid_guides.items():
+        sd = d["specs"].get(spec)
+        if not sd or not any(is_raid(ALIAS.get(i, i)) for l in sd["slots"].values() for i in l): continue
+        raid_srcs[spec].append(s_)
+        tmp = defaultdict(list)
+        for slot, l in sd["slots"].items():
+            for i in l:
+                i = ALIAS.get(i, i)
+                g = group_of(i, slot)
+                if g and i not in tmp[g]: tmp[g].append(i)
+        for g, l in tmp.items(): raid_lists[(spec, g)][s_] = l
+
+def ranking(spec, g, src=None, least=2):
     """Objets de l'emplacement, du plus soutenu au moins soutenu : [(objet, 1ers choix, sources qui classent
-    l'emplacement, sources qui le citent, place moyenne)]. Rien si moins de 2 sources classent l'emplacement."""
-    by = lists.get((spec, g), {})
+    l'emplacement, sources qui le citent, place moyenne)]. Rien si moins de « least » sources classent l'emplacement."""
+    by = (src if src is not None else lists).get((spec, g), {})
     n = len(by)
-    if n < 2: return []
+    if n < least: return []
     k = 2 if g in PAIRED else 1
     top, cited, places = defaultdict(int), defaultdict(int), defaultdict(list)
     for s, l in by.items():
@@ -163,6 +205,42 @@ for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
             else: how["place moyenne"] += 1
     out.append("  },")
     report.append(f"{prof}:{nh}")
+out += ["}", "",
+        "-- Classement « Raid » (page Meilleur équipement, choix Raid) : mêmes colonnes, depuis les listes qui comptent le",
+        "-- butin de raid (WoWSims : sets de raid ; Wowhead : onglets Raid BiS). Une seule source suffit : la spé n'en a pas",
+        "-- d'autre. Spés absentes : aucune liste de raid encore, le jeu classe par les poids de stats.",
+        "ns.BIS_RAID = {"]
+rreport = []
+for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
+    if not raid_srcs.get(spec): continue
+    out.append(f"  {prof} = {{ -- {', '.join(raid_srcs[spec])}")
+    for g in ORDER:
+        rows = ranking(spec, g, raid_lists, 1)
+        if not rows: continue
+        rank, prev = [], None
+        for j, r in enumerate(rows):
+            rank.append(rank[-1] if prev is not None and key_of(r) == prev else j + 1); prev = key_of(r)
+        lk = g if g[0].isalpha() else f'["{g}"]'
+        out.append(f"    {lk} = {{ " + " ".join(f"{{ {r[0]}, {r[1]}, {r[2]}, {r[3]}, {rk} }}," for r, rk in zip(rows, rank)) + " },")
+    out.append("  },")
+    rreport.append(f"{prof}:{len(raid_srcs[spec])}")
+# Variantes que les guides ne traitent pas : le set de raid de WoWSims seul (Fureur deux mains, Survie en mêlée…)
+for prof in sorted(set(raid_sims) - set(PROF.values())):
+    out.append(f"  {prof} = {{ -- wowsims (variante)")
+    tmp = defaultdict(list)
+    for i in raid_sims[prof]:
+        g = group_of(i, None)
+        if g: tmp[g].append(i)
+    for g in ORDER:
+        if not tmp.get(g): continue
+        lk = g if g[0].isalpha() else f'["{g}"]'
+        out.append(f"    {lk} = {{ " + " ".join(f"{{ {i}, 1, 1, 1, 1 }}," for i in tmp[g]) + " },")
+    out.append("  },")
+    rreport.append(f"{prof}:1")
+out += ["}", "", "-- Sources du classement « Raid » de chaque spé", "ns.BIS_RAID_SOURCES = {"]
+for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
+    if raid_srcs.get(spec): out.append(f"  {prof} = {{ " + ", ".join(f'"{x}"' for x in raid_srcs[spec]) + " },")
+for prof in sorted(set(raid_sims) - set(PROF.values())): out.append(f'  {prof} = {{ "wowsims" }},')
 out += ["}", ""]
 fx += ["}", ""]
 open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
@@ -171,3 +249,4 @@ print("sources :", ", ".join(["wowsims"] + sorted(guides)), "| date :", TODAY)
 print("écartés (hors base, pas encore ouverts, main gauche à une main) :", dict(skipped))
 print("objets en tête :", " ".join(report))
 print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")
+print("classement de raid (profil:sources) :", " ".join(rreport))

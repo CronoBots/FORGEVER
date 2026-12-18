@@ -817,6 +817,8 @@ local function isRaidItem(d)
   local z = ns.isStr(d.src) and tonumber(d.src:match("^d:(%-?%d+):"))
   return z and ns.INSTANCES and ns.INSTANCES[z] == 2 or false
 end
+-- Récompense JcJ (vendeur d'honneur, source « p »)
+local function isPvPItem(d) return d and ns.isStr(d.src) and d.src:sub(1, 1) == "p" or false end
 -- Pièces mises en tête du classement d'une spé, avec la raison.
 -- Les 28 spés que traitent les guides (BisConsensus.lua) : dans chaque emplacement, l'objet que le plus des 5 sources
 -- de confiance mettent en premier (à égalité : le plus cité par les sources, puis le mieux placé dans leurs listes),
@@ -833,27 +835,56 @@ local function headReason(v, nxt, tied)
   end
   return string.format("cité par %d sources sur %d", v[4], v[3])
 end
+-- Liste suivie (page Meilleur équipement, propre à chaque jeu de talents) : « pre » avant raid (par défaut, sans le butin
+-- de raid), « raid » avec le butin de raid (BisConsensus.lua, BIS_RAID : WoWSims et Wowhead ; une spé sans liste de raid
+-- est classée par ses poids de stats), « pvp » les récompenses JcJ seules (aucune source ne publie de liste JcJ pour
+-- Forever : les pièces de grade de ta classe, rangées par tes poids de stats, avec le grade requis ; choix du 18/12/2026)
+local MODES = { raid = true, pvp = true }
+function ns:BisMode()
+  local t = self.db and self.db.bisMode
+  local m = type(t) == "table" and t[self:TalentGroupKey()]
+  return MODES[m] and m or "pre"
+end
+function ns:SetBisMode(m)
+  if not self.db then return end
+  if type(self.db.bisMode) ~= "table" then self.db.bisMode = {} end
+  self.db.bisMode[self:TalentGroupKey()] = MODES[m] and m or nil
+  self:InvalidateCaches("liste") -- (classements gardés par liste : seules les comparaisons sont refaites)
+end
+-- Classement des sources de la liste suivie pour une spé ; nil : pas de classement des sources
+local function sourceRanking(key, mode)
+  if mode == "pvp" then return nil end
+  if mode == "raid" then return ns.BIS_RAID and ns.BIS_RAID[key] end
+  return ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+end
+ns.BisSourceRanking = function(_, key) return sourceRanking(key, ns:BisMode()) end
 -- Objet cité pour cette spé ? Les autres (97 %) ne peuvent pas être en tête : inutile de chercher les pièces de tête
 local cited = {}
 local function mayHead(key, id)
-  local s = cited[key]
+  local mode = ns:BisMode()
+  local s = cited[mode .. key]
   if not s then
-    local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+    local c = sourceRanking(key, mode)
     if c then
       s = {}
       for _, list in pairs(c) do for _, v in ipairs(list) do s[v[1]] = true end end
+    elseif mode ~= "pre" then s = {}
     else s = ns.BIS_SETS and ns.BIS_SETS[key] or {} end
-    cited[key] = s
+    cited[mode .. key] = s
   end
   return s[id]
 end
 local function headSet(self, key)
-  local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
-  if not c then return ns.BIS_SETS and ns.BIS_SETS[key], false end
+  local mode = self:BisMode()
+  local c = sourceRanking(key, mode)
+  if not c then
+    if mode ~= "pre" then return nil, false end -- (pas de liste de raid, ou JcJ : les poids de stats seuls)
+    return ns.BIS_SETS and ns.BIS_SETS[key], false
+  end
   local idx = self:RankIndex()
   local heads = idx.heads
   if not heads then heads = {}; idx.heads = heads end
-  local s = heads[key]
+  local s = heads[mode .. key]
   if s then return s, true end
   local ids = idx.ids
   if not ids then
@@ -887,7 +918,7 @@ local function headSet(self, key)
       for i = 1, k do if ok[i] then s[ok[i][1]] = headReason(ok[i], nxt) end end
     end
   end
-  heads[key] = s
+  heads[mode .. key] = s
   return s, true
 end
 -- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
@@ -897,9 +928,10 @@ local function groupList(self, g, key)
   local wv, day = ns.WEIGHTS_SOURCE or "", ns.ContentToday()
   local all = self._slotRanks
   if not all or all.wv ~= wv or all.day ~= day then all = { wv = wv, day = day, byKey = {} }; self._slotRanks = all end
-  local cache = all.byKey[key]
+  local mode = self:BisMode()
+  local cache = all.byKey[key .. "|" .. mode]
   local w = self:GetWeights(key) -- (même table tant que les poids de la spé n'ont pas changé)
-  if not cache or cache.w ~= w then cache = { key = key, wv = wv, day = day, w = w, groups = {} }; all.byKey[key] = cache end
+  if not cache or cache.w ~= w then cache = { key = key, wv = wv, day = day, w = w, groups = {} }; all.byKey[key .. "|" .. mode] = cache end
   local entry = cache.groups[g.key]
   if not entry then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
@@ -912,22 +944,24 @@ local function groupList(self, g, key)
       for _, d in ipairs(idx.byLoc[l] or {}) do
         if not seen[d.id] then
           seen[d.id] = true
-          local sc = self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
+          -- (liste d'avant raid : sans le butin de raid)
+          local raid = isRaidItem(d)
+          local keep = mode == "raid" or (mode == "pre" and not raid) or (mode == "pvp" and isPvPItem(d))
+          local sc = keep and self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
           if ns.isNum(sc) then
             local x = { id = d.id, s = sc } -- (bis et raid seulement quand c'est vrai : moins de mémoire)
             if bis[d.id] then x.bis = true end
-            if isRaidItem(d) then x.raid = true end
+            if raid then x.raid = true end
             scores[#scores + 1] = x
           end
         end
       end
     end
-    -- Pièces mises en tête pour cette spé (choix des 5 sources de confiance, ou set d'avant raid simulé par
-    -- WoWSims pour une variante que les guides ne traitent pas) : elles valent au moins la meilleure
-    -- autre pièce hors raid de l'emplacement. Le butin de raid reste comparé à sa valeur, pour passer devant
-    -- quand il est meilleur.
+    -- Pièces mises en tête pour cette spé (choix des sources de confiance, ou set simulé par WoWSims pour une
+    -- variante que les guides ne traitent pas) : elles valent au moins la meilleure autre pièce de l'emplacement
+    -- (liste de raid : butin de raid compris).
     local bestPre = 0
-    for _, x in ipairs(scores) do if not x.bis and not x.raid and x.s > bestPre then bestPre = x.s end end
+    for _, x in ipairs(scores) do if not x.bis and (mode == "raid" or not x.raid) and x.s > bestPre then bestPre = x.s end end
     for _, x in ipairs(scores) do if x.bis and x.s < bestPre + 0.1 then x.s = bestPre + 0.1 end end
     table.sort(scores, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.id < b.id end) -- (à égalité : toujours le même ordre)
     entry = { list = scores, bestPre = bestPre }
@@ -1051,6 +1085,7 @@ end
 -- Pièce d'un set simulé par WoWSims, pour une variante classée par la simulation (que les guides ne traitent pas)
 function ns:IsSimBis(id, key)
   key = key or self:GetProfileKey()
+  if self:BisMode() ~= "pre" then return false end
   if ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key] then return false end
   return (ns.BIS_SETS and ns.BIS_SETS[key] and ns.BIS_SETS[key][id]) and true or false
 end
@@ -1061,6 +1096,9 @@ function ns:BisReason(id, key)
   local head, sources = headSet(self, key)
   local why = id and head and head[id]
   if not why then return nil end
+  -- Liste de raid d'une seule source : son nom plutôt que « 1er choix d'une source sur 1 »
+  local rs = self:BisMode() == "raid" and ns.BIS_RAID_SOURCES and ns.BIS_RAID_SOURCES[key]
+  if rs and #rs == 1 then return rs[1] == "wowsims" and "set de raid simulé par WoWSims" or "liste de raid de Wowhead" end
   return sources and why or "simulation WoWSims"
 end
 
@@ -1160,6 +1198,13 @@ function ns:SlotRank(link, key)
   key = key or self:GetProfileKey()
   local g, entry = groupEntry(self, link, key)
   if not g then return nil end
+  -- Liste d'avant raid : le butin de raid n'y a pas de rang ; liste JcJ : seules les récompenses JcJ en ont un
+  local mode = self:BisMode()
+  if mode ~= "raid" then
+    local d = ns.DBItem(ns.GetItemID(link))
+    if d and ((mode == "pre" and isRaidItem(d)) or (mode == "pvp" and not isPvPItem(d))) then return nil end
+    if not d and mode == "pvp" then return nil end
+  end
   local scores = entry.list
   if #scores == 0 then return nil end
   local mine = self:RankScore(link, key)

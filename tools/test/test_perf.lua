@@ -73,7 +73,7 @@ local keys = ns:ClassProfileKeys()
 if #keys >= 2 then
   pcall(ns.SlotRank, ns, link, keys[1]); pcall(ns.SlotRank, ns, link, keys[2])
   local all = ns._slotRanks
-  check(all and all.byKey[keys[1]] and all.byKey[keys[2]], "classement gardé pour deux spés à la fois")
+  check(all and all.byKey[keys[1] .. "|pre"] and all.byKey[keys[2] .. "|pre"], "classement gardé pour deux spés à la fois")
 end
 
 -- 7. Menu : des noms trop longs (traduction, police plus large) sont coupés, les entrées restent entre le bord et la roue

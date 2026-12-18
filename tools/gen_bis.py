@@ -35,8 +35,8 @@ SLOTS = ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist",
 MAP = {
     "mage/dps/preraid": ["MAGE_ARCANE", "MAGE_ARCANE_FIRE"], "mage/dps/preraidFire": ["MAGE_FIRE", "MAGE_FROSTFIRE"],
     "mage/dps/preraidFrost": ["MAGE_FROST", "MAGE_FROST_AM"],
-    "rogue/dps/backstab": ["ROGUE_COMBAT_BS"], "rogue/dps/sinister": ["ROGUE_COMBAT", "ROGUE_COMBAT_VENOM"],
-    "rogue/dps/hemo": ["ROGUE_HEMO_SF", "ROGUE_SUB"], "rogue/dps/muti": ["ROGUE_ASSA"],
+    "rogue/dps/backstab/backstab_preraid": ["ROGUE_COMBAT_BS"], "rogue/dps/sinister/sinister_preraid": ["ROGUE_COMBAT", "ROGUE_COMBAT_VENOM"],
+    "rogue/dps/hemo/hemo_preraid": ["ROGUE_HEMO_SF", "ROGUE_SUB"], "rogue/dps/muti/muti_preraid": ["ROGUE_ASSA"],
     "priest/healer/preraid": ["PRIEST_HOLY", "PRIEST_DISC"],
     "paladin/protection/balanced_bis": ["PALADIN_PROT"], "paladin/retribution/default": ["PALADIN_RET"],
     "paladin/retribution/holy_shock": ["PALADIN_SHOCK"], "paladin/holy/default": ["PALADIN_HOLY"],
@@ -47,12 +47,27 @@ MAP = {
     "druid/feralcat/cat": ["DRUID_FERAL"], "druid/feralbear/bear": ["DRUID_BEAR"],
     "warlock/dps/aff_wrack": ["WARLOCK_AFF"], "warlock/dps/sm_ruin": ["WARLOCK_SMRUIN"],
     "warlock/dps/demo_shadow_brand": ["WARLOCK_DEMO"], "warlock/dps/demo_fire_brand": ["WARLOCK_DEMO_FIRE"],
-    "warlock/dps/destro": ["WARLOCK_DESTRO"], "shaman/elemental/budget": ["SHAMAN_ELE"],
+    "warlock/dps/destro": ["WARLOCK_DESTRO"], "shaman/elemental/pre_raid": ["SHAMAN_ELE"],
 }
-out, missing = {}, []
-for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/*.gear.*"), recursive=True)):
+# Sets avec le butin de raid (Sommet d'Hyjal, Onyxia) -> profils : deuxième classement, « Raid » (les sets p1 du guerrier
+# reprennent encore des objets de Classic : écartés)
+RAID_MAP = {
+    "mage/dps/raidArcane": ["MAGE_ARCANE", "MAGE_ARCANE_FIRE"], "mage/dps/raidFire": ["MAGE_FIRE", "MAGE_FROSTFIRE"],
+    "mage/dps/raidFrost": ["MAGE_FROST", "MAGE_FROST_AM"],
+    "hunter/dps/bis_turret": ["HUNTER_BM", "HUNTER_MM", "HUNTER_SV"], "hunter/dps/bis_weave": ["HUNTER_SV_WEAVE"],
+    "hunter/dps/bis_melee": ["HUNTER_SV_MELEE"],
+    "rogue/dps/backstab/backstab": ["ROGUE_COMBAT_BS"], "rogue/dps/sinister/sinister_ar": ["ROGUE_COMBAT"],
+    "rogue/dps/sinister/sinister_venom": ["ROGUE_COMBAT_VENOM"], "rogue/dps/hemo/hemo": ["ROGUE_HEMO_SF", "ROGUE_SUB"],
+    "rogue/dps/muti/muti": ["ROGUE_ASSA"],
+    "warrior/dps/bis_arms": ["WARRIOR_ARMS"], "warrior/dps/bis_fury": ["WARRIOR_FURY"], "warrior/dps/bis_fury_2h": ["WARRIOR_FURY_2H"],
+    "paladin/retribution/p1_unsealed_wrath": ["PALADIN_RET"],
+}
+out, raid_out, missing = {}, {}, []
+for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"), recursive=True)):
     key = f.replace(os.sep, "/").split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
     profs = MAP.get(key)
+    dest = out
+    if not profs: profs, dest = RAID_MAP.get(key), raid_out
     if not profs: continue
     ids = []
     if f.endswith(".json"):
@@ -64,13 +79,17 @@ for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/*.gear.*"), 
                 i = resolve(m.group(2))
                 if i: ids.append(i)
                 else: missing.append((key, m.group(2)))
-    for p in profs: out.setdefault(p, set()).update(ids)
+    for p in profs: dest.setdefault(p, set()).update(ids)
 lines = ["local ADDON, ns = ...", "",
          "-- Pièces des sets « meilleur équipement » simulés par WoWSims Forever, par profil (généré par tools/gen_bis.py,",
          "-- ne pas modifier à la main). L'une des 5 sources du classement (BisConsensus.lua) ; en tête pour les variantes que",
          "-- les guides ne traitent pas.", "ns.BIS_SETS = {"]
 for p in sorted(out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(out[p]))} }},")
+lines += ["}", "", "-- Sets avec le butin de raid (classement « Raid ») : l'une des sources du classement de raid (BisConsensus.lua)",
+          "ns.BIS_RAID_SETS = {"]
+for p in sorted(raid_out):
+    lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(raid_out[p]))} }},")
 lines += ["}", ""]
 open("FORGEVER/BisData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(lines))
 # Relevé daté, contrôlé avant chaque publication (tools/bis_sources/check_age.py)

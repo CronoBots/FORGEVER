@@ -3,7 +3,7 @@
 -- refermés par un clic ailleurs, par Échap et à la fermeture de la fenêtre.
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 ns:ShowHub("upgrades")
 local hub = WFOHubFrame
@@ -25,8 +25,8 @@ local function toolbar()
 end
 
 check("titre « Améliorations · BiS par emplacement »", clean(hub.pageTitle._text) == "Améliorations · BiS par emplacement")
-check("barre : la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("^Spé : ") and toolbar():find("Emplacement : tous", 1, true)
-  and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true))
+check("barre : la liste, la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Spé : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
+  and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true), toolbar())
 local secs = sections()
 local okRanks, okMax, okNoMore, worn, wornBelow = true, true, true, 0, 0
 for _, s in ipairs(secs) do
@@ -52,6 +52,54 @@ check("5 objets au plus par emplacement, ta pièce dessous seulement si elle n'y
 check("chaque pièce portée apparaît (dans les 5 BiS ou dessous)", worn + wornBelow >= 10)
 check("plus de bouton « Voir plus »", okNoMore)
 
+-- Liste d'avant raid : jamais de butin de raid ; liste de raid : il peut passer devant (demandé le 18/12/2026)
+local function hasRaid()
+  for _, g in ipairs(ns:SlotTop(5)) do
+    for _, x in ipairs(g.items) do if x.raid then return true end end
+  end
+  return false
+end
+check("avant raid : aucun objet de raid dans les 5 premiers", not hasRaid())
+local raidLoot
+for id, raw in pairs(ns.ITEMS_DB) do
+  local d = ns.DBItem(id)
+  if d and ns.isStr(d.src) and d.src:match("^d:2159:") then raidLoot = id break end -- (Onyxia)
+end
+check("avant raid : pas de rang pour le butin de raid", raidLoot and ns:SlotRank("wfo:" .. raidLoot) == nil)
+local listB = hub.toolButtons[1]
+listB._scripts.OnClick(listB)
+local menu0 = _G.WFOChoiceMenu
+local picked = false
+for _, b in ipairs(menu0.items or menu0.rows or {}) do
+  local t = clean(b.t and b.t:GetText())
+  if b:IsShown() and t == "Raid" then b._scripts.OnClick(b); picked = true break end
+end
+if not picked then ns:SetBisMode("raid"); ns:ShowHub("upgrades") end
+check("choix « Raid » dans la liste déroulante : gardé pour ce jeu de talents, la barre le montre", picked and ns:BisMode() == "raid" and toolbar():find("Liste : Raid", 1, true) == 1, toolbar())
+check("raid : le butin de raid entre dans les 5 premiers", hasRaid())
+check("raid : le butin de raid a un rang", ns:SlotRank("wfo:" .. raidLoot) ~= nil)
+local k = ns:GetProfileKey()
+local sub = clean(hub.pageSub._text)
+if ns.BIS_RAID[k] then check("raid : liste des sources, butin de raid compris", sub:find("butin de raid compris", 1, true), sub)
+else check("raid sans liste des guides : dit en clair", sub:find("Pas encore de liste de raid", 1, true), sub) end
+-- JcJ : seulement les récompenses JcJ, avec le grade requis (choix du 18/12/2026)
+ns:SetBisMode("pvp"); ns:ShowHub("upgrades")
+local onlyPvp, nPvp = true, 0
+for _, g in ipairs(ns:SlotTop(5)) do
+  for _, x in ipairs(g.items) do
+    local d = ns.DBItem(x.id); nPvp = nPvp + 1
+    if not (d and d.src:sub(1, 1) == "p") then onlyPvp = false end
+  end
+end
+check("JcJ : uniquement des récompenses JcJ", onlyPvp and nPvp > 0, nPvp)
+local subs = {}
+for _, sct in ipairs(sections()) do for _, r in ipairs(sct.rows) do subs[#subs + 1] = r.sub end end
+check("JcJ : le grade requis est écrit", table.concat(subs, "\n"):find("JcJ : ", 1, true) ~= nil)
+check("JcJ : le butin de raid n'a pas de rang", ns:SlotRank("wfo:" .. raidLoot) == nil)
+check("JcJ : la barre le montre", toolbar():find("Liste : JcJ", 1, true) == 1, toolbar())
+ns:SetBisMode("pre"); ns:ShowHub("upgrades")
+check("retour à l'avant raid", ns:BisMode() == "pre" and not hasRaid() and toolbar():find("Liste : Avant raid", 1, true) == 1)
+
 -- « Voir les BiS » d'une pièce (page Équipement) : seulement cet emplacement
 hub.filterSlot = 1
 ns:ShowHub("upgrades")
@@ -61,7 +109,7 @@ ns:ShowHub("home"); ns:ShowHub("upgrades")
 check("filtre oublié en quittant la page", #sections() >= 12)
 
 -- Menu des spés de la barre : refermé par un clic ailleurs, et par la fermeture de la fenêtre
-local specB = hub.toolButtons[1]
+local specB = hub.toolButtons[2]
 specB._scripts.OnClick(specB)
 local menu = _G.WFOChoiceMenu
 check("menu des spés ouvert, fermable par Échap", menu and menu:IsShown() and menu.catcher and menu.catcher:IsShown())

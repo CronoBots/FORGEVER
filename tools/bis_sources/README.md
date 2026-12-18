@@ -28,8 +28,26 @@ Maîtrise des bêtes, Farouche, paladin Sacré, guerrier Protection, druide Rest
 enchantements et listes de raid, avant raid inchangé), Overgear (aucune), WoWSims (sets inchangés).
 
 Une seule liste de raid existe le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
-de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats. Quand au moins deux guides
-donneront des listes de raid pour une spé, en faire un deuxième classement.
+de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
+
+## Classement « Raid » (depuis le 18 décembre 2026)
+
+La page Meilleur équipement propose deux listes : « Avant raid » (le classement des 5 sources ci-dessus, sans le butin
+de raid) et « Raid » (avec le butin de raid). Le classement de raid (`ns.BIS_RAID` de `BisConsensus.lua`) vient de :
+
+| Source | Fichier | Couverture au 18 décembre |
+|---|---|---|
+| WoWSims Forever | `BisData.lua` (`BIS_RAID_SETS`, sets `raid*`, `bis_*`, `p1_unsealed_wrath`, sets de raid des voleurs) | mages, chasseurs, voleurs, guerriers Armes et Fureur, paladin Vindicte |
+| Wowhead | `wowhead-raid.json` (onglet « Raid BiS » de chaque emplacement, sinon le tableau unique qui range tout ensemble) | 15 spés dont la page cite du butin de raid |
+
+Icy Veins (« Full Raid Best in Slot » encore vide), Method (« Work In Progress ») et Overgear (avant raid seulement)
+n'ont pas encore de liste de raid. Une seule source suffit pour une spé (elle n'en a pas d'autre) ; l'addon le dit
+(« liste de raid de Wowhead »). Spés sans liste de raid (Farouche, paladin Protection, prêtre Discipline, chaman
+Restauration…) : classées par leurs poids de stats, butin de raid compris, et la page le dit.
+Relevé : `wowhead_raid_extract.js` dans la console de chaque page de `wowhead.json`, résultats dans `wowhead-raid.json`
+(champ `read`, contrôlé par `check_age.py` comme les autres). Les sets de raid de WoWSims viennent avec `gen_bis.py`.
+Pas de liste JcJ dans ces sources (Wowhead et Icy Veins n'ont pour Forever que des guides de champs de bataille et des
+classements de spés).
 
 Butin de raid écarté : objets lâchés dans un raid (zone de raid de `ns.INSTANCES`, dont The Barrow Deeps de Wowhead =
 zone 16871), pièces échangées contre les jetons de palier 1 (Loren Ravenlock, `v:616:268044`), et objets de niveau 65

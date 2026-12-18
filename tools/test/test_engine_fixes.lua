@@ -91,7 +91,7 @@ C_Timer.After = function(d, fn) if d == 0 then steps = steps + 1 end; return oAf
 ns:WarmRanks(function() ended = true end); RunTimers()
 C_Timer.After = oAfter
 check("préparation en plusieurs images (" .. steps .. ")", ended and steps >= 10 and steps <= 40)
-local all = ns._slotRanks and ns._slotRanks.byKey[ns:GetProfileKey()]
+local all = ns._slotRanks and ns._slotRanks.byKey[ns:GetProfileKey() .. "|" .. ns:BisMode()] -- (un classement par spé et par liste suivie)
 local n = 0; for _ in pairs(all and all.groups or {}) do n = n + 1 end
 check("tous les emplacements prêts (" .. n .. ")", n >= 14)
 
