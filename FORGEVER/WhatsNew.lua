@@ -136,6 +136,13 @@ local function opener(o)
   local P = ns.HubEnv and ns.HubEnv.PAGE_FUNCS
   local page = o:match("^g:") and "guild" or o:match("^([%w_]+)")
   if not (P and page and P[page] and ns.ShowHub) then return nil end
+  -- Vue de la guilde : là seulement si son module l'a ajoutée (classement JcJ, hauts faits…)
+  local g = o:match("^g:(.+)$")
+  if g then
+    local alias = ns._GUILD_VIEWS and ns._GUILD_VIEWS[g]
+    local tabs = ns._GuildTabs or {}
+    if not (tabs[g] or (alias and tabs[alias[1]])) then return nil end
+  end
   return function() ns:ShowHub(o) end
 end
 ns._NotesOpener = opener -- (tests)

@@ -179,7 +179,8 @@ end
 C_AddOns.GetAddOnEnableState = function(n)
   local s = ADDON_STATE[n]
   if s then return s.on and 2 or 0 end
-  return (ENABLED_ADDONS and ENABLED_ADDONS[n]) and 2 or 0
+  if ENABLED_ADDONS and ENABLED_ADDONS[n] then return 2 end
+  return (MODULE_LOADED and MODULE_LOADED[n]) and 2 or 0 -- (module chargé : coché)
 end
 C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
@@ -213,6 +214,11 @@ function LoadAddon(dir)
   if LOAD_READS then setmetatable(ns, nil) end
   for _, m in ipairs(FORGEVER_MODULES) do
     local toc = io.open(m .. "/" .. m .. ".toc")
+    INSTALLED_ADDONS[m] = toc ~= nil or nil
+    MODULE_LOADED = MODULE_LOADED or {}
+    MODULE_LOADED[m] = (toc and not (MODULES_OFF and MODULES_OFF[m])) and true or nil
+    LOADED_ADDONS = LOADED_ADDONS or {}
+    LOADED_ADDONS[m] = MODULE_LOADED[m]
     if toc and not (MODULES_OFF and MODULES_OFF[m]) then
       for line in toc:lines() do
         if line:match("%.lua$") then assert(loadfile(m .. "/" .. line))(m, {}) end

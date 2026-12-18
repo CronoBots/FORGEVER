@@ -45,6 +45,17 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.Tournee ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
   check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
     and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
+  -- Réglages › Ce que tu utilises : chaque module, coché s'il est chargé ; bouton Guilde de la minimap avec son module
+  local rowsOk = true
+  for _, m in ipairs(n.MODULES) do
+    local r = n.ConfortRow("addon:" .. m.name)
+    if not (r and r.get() == not off[m.name] and r.parent == "module:perso") then rowsOk = false end
+  end
+  check(case[1] .. " : Réglages › Ce que tu utilises, un interrupteur par module, dans son état", rowsOk)
+  check(case[1] .. " : partie Guilde et bouton de la minimap seulement avec le module Guilde",
+    n:Confort("module:guild") == not off.FORGEVER_Guilde and n.GuildLoaded() == not off.FORGEVER_Guilde
+    and (n.minimapGuildButton == nil or n.minimapGuildButton:IsShown() == (not off.FORGEVER_Guilde and n:Opt("minimapGuild") and true or false)))
+  check(case[1] .. " : lien des notes vers le classement JcJ seulement avec JcJ et Guilde", (n._NotesOpener("g:pvp") ~= nil) == (not off.FORGEVER_JcJ and not off.FORGEVER_Guilde))
   check(case[1] .. " : page des hauts faits seulement avec Guilde et Hauts faits", ((n._GuildTabs or {}).ach ~= nil) == (not off.FORGEVER_HautsFaits and not off.FORGEVER_Guilde))
 end
 MODULES_OFF = nil
@@ -67,6 +78,30 @@ local early = {}
 for _, r in ipairs(LOAD_READS) do if defs[r.key] then early[#early + 1] = r.file .. " lit ns." .. r.key .. " (" .. defs[r.key] .. ")" end end
 LOAD_READS = nil
 check("au chargement, rien de lu dans un module pas encore chargé", #early == 0, table.concat(early, " | "))
+-- Couper un module dans Réglages : décoché pour ce personnage, appliqué au rechargement (note sur la ligne)
+local n = session(nil)
+local r = n.ConfortRow("addon:FORGEVER_Quetes")
+r.set(false)
+check("module coupé dans Réglages : décoché pour ce personnage, « au prochain rechargement »", ADDON_STATE.FORGEVER_Quetes and ADDON_STATE.FORGEVER_Quetes.on == false
+  and ADDON_STATE.FORGEVER_Quetes.char == "Drakotan" and r.get() == false and tostring(r.note()):find("rechargement", 1, true) ~= nil)
+r.set(true)
+check("recoché : plus de note", r.get() == true and r.note() == nil)
+-- « Mon personnage » seulement (bienvenue ou Réglages) : le module Guilde suit, une seule chose à choisir
+n:SetUsageMode("gear")
+check("Mon personnage seulement : module Guilde décoché avec", ADDON_STATE.FORGEVER_Guilde ~= nil and ADDON_STATE.FORGEVER_Guilde.on == false)
+n:SetUsageMode("all")
+check("Tout : module Guilde recoché", ADDON_STATE.FORGEVER_Guilde ~= nil and ADDON_STATE.FORGEVER_Guilde.on == true)
+-- Module absent du dossier des addons : pas de ligne
+INSTALLED_ADDONS.FORGEVER_Familiers = nil
+check("module pas installé : pas de ligne", n.ConfortRow("addon:FORGEVER_Familiers").hide() == true)
+INSTALLED_ADDONS.FORGEVER_Familiers = true
+ADDON_STATE = {}
+-- Classements : la page du bouton (vitesse des donjons) en premier, puis JcJ et hauts faits
+local order = {}
+for _, e in ipairs(n.NavOrdered(true)) do
+  if e[1] == "g:speed" then for _, v in ipairs(e.views) do order[#order + 1] = v[1] end end
+end
+check("Classements : vitesse des donjons (page du bouton), puis JcJ, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
 -- Le zip de CurseForge emporte chaque module
 local pkg = io.open(".pkgmeta"):read("a")
 for _, m in ipairs(FORGEVER_MODULES) do check(m .. " dans le zip (.pkgmeta)", pkg:find("FORGEVER/" .. m .. ": " .. m, 1, true) ~= nil) end

@@ -11,11 +11,7 @@ local RANK = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "R�
 local KINDS = { { false, "Toutes" }, { "g", "Équipement" }, { "r", "Recettes" }, { "o", "Autres" } }
 local KIND_LABEL = { g = "équipement", r = "recette", o = "autre" }
 
-local function mapName(map)
-  if not (map and map > 0 and C_Map and C_Map.GetMapInfo) then return nil end
-  local ok, mi = pcall(C_Map.GetMapInfo, map)
-  return ok and type(mi) == "table" and ns.isStr(mi.name) and mi.name or nil
-end
+local function mapName(map) return ns.MapNameOrNil(map) end -- (Commun.lua)
 ns._RepMapName = mapName
 
 -- Ton rang dans une faction (1 haï … 8 exalté), son nom dans le jeu, et la progression dans le rang

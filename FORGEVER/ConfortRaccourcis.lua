@@ -128,11 +128,7 @@ end
 -- lui). Pendant un boss, le jeu suspend ces messages : la question repart au prochain changement du groupe.
 local VPREFIX = "WFOV"
 local lastAsk, lastAnswer, heardV = {}, {}, {}
-local function groupChannel()
-  if not (IsInGroup and IsInGroup()) then return nil end
-  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-  return IsInRaid and IsInRaid() and "RAID" or "PARTY"
-end
+local function groupChannel() return ns.GroupChannel() end -- (Commun.lua)
 local function vsend(text, ch)
   if not (ch and C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
   pcall(C_ChatInfo.SendAddonMessage, VPREFIX, text, ch)

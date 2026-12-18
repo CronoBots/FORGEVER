@@ -2,8 +2,8 @@
 -- Le podium des trois premiers, en 3D dans le décor des champs de bataille du jeu ; la course de chacun vers le rang 14 ;
 -- les trophées, qui changent de mains chaque semaine ; à droite, ta place et tout le classement.
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)
--- Classements › Classement JcJ, en tête du groupe (le menu de base n'a que la vitesse des donjons)
-if ns.AddGuildView then ns.AddGuildView("g:speed", { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" }, 1) end
+-- Classements › Classement JcJ, après la vitesse des donjons (page du bouton, toujours là)
+if ns.AddGuildView then ns.AddGuildView("g:speed", { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" }) end
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
@@ -22,13 +22,7 @@ local LIST_H = PAGE_H - ME_H - GAP - 34 - 6
 local ROWS = math.max(1, math.floor(LIST_H / 36.5))
 local ROW_H = LIST_H / ROWS
 
-local function int(n)
-  return ns.isNum(n) and ns.BigNum(n) or "—"
-end
-local function ordinal(n)
-  local en = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
-  return n .. FrEn(n == 1 and "er" or "e", en)
-end
+local int, ordinal = ns.NumOrDash, ns.Ordinal -- (Commun.lua)
 local function points(n) return int(n) .. FrEn(n > 1 and " points" or " point", n == 1 and " point" or " points") end
 local function kills(n) return int(n) .. FrEn(n > 1 and " victoires" or " victoire", n == 1 and " kill" or " kills") end
 local function horde() return UnitFactionGroup ~= nil and UnitFactionGroup("player") == "Horde" end

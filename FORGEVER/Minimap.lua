@@ -175,7 +175,7 @@ end
 -- Chaque bouton : son dossier chargé et son réglage coché
 function ns:UpdateMinimapButton()
   local mode = self.UsageMode and self:UsageMode() or "all"
-  local perso, guild = mode ~= "guild", (mode == "all" or mode == "guild")
+  local perso, guild = mode ~= "guild", (mode == "all" or mode == "guild") and ns.GuildSpaceLoaded()
   if self.minimapButton then self.minimapButton:SetShown((perso and self:Opt("minimap")) and true or false) end
   if self.minimapGuildButton then self.minimapGuildButton:SetShown((guild and self:Opt("minimapGuild")) and true or false) end
   -- Réglages › Minicarte : taille des boutons de FORGEVER

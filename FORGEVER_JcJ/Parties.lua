@@ -2,10 +2,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de
 
 -- Champs de bataille notés (sorti de Pvp.lua le 18/12/2026, module FORGEVER_JcJ). Rangs et partage : Pvp.lua.
 do -- (variables à part : rien ne se mêle au reste du fichier)
-local function isHonor(name)
-  local low = name:lower()
-  return (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true)
-end
+local isHonor = ns.IsHonorName -- (Commun.lua)
 -- Champs de bataille (demandé le 18/12/2026) : chaque partie est notée (durée, victoire, honneur et points de rang
 -- gagnés) pour savoir lequel rapporte le plus à l'heure. Option « Noter chaque champ de bataille » (Réglages ›
 -- Donjons), éteinte au départ. Lecture seule : rien n'est cliqué ni écrit à ta place, aucun message.

@@ -177,10 +177,7 @@ local function isPvpCurrency(info)
   for _, w in ipairs(CUR_WORDS) do if low:find(w, 1, true) then return true end end
   return false
 end
-local function isHonor(name)
-  local low = name:lower()
-  return (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true)
-end
+local function isHonor(name) return ns.IsHonorName(name) end -- (Commun.lua)
 local function pvpCurrencies()
   local out, names, seen = {}, {}, {}
   local C = C_CurrencyInfo

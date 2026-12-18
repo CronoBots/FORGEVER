@@ -176,8 +176,39 @@ function ns.GoTo(map, x, y, label, open)
   end
   return done
 end
--- Nom d'une carte du jeu (C_Map), « carte n » si le jeu ne la connaît pas (livres, recherche, quêtes)
-function ns.UiMapName(map)
-  local ok, i = pcall((C_Map and C_Map.GetMapInfo) or function() end, map)
-  return ok and type(i) == "table" and ns.isStr(i.name) and i.name or ("carte " .. tostring(map))
+---------------------------------------------------------------------------
+-- Petits outils partagés par FORGEVER et ses modules (une seule copie : 18/12/2026)
+---------------------------------------------------------------------------
+-- Nom d'une carte du jeu (C_Map) : nil s'il ne la connaît pas (MapNameOrNil), « carte n » sinon (UiMapName)
+function ns.MapNameOrNil(map)
+  if not (map and map > 0 and C_Map and C_Map.GetMapInfo) then return nil end
+  local ok, i = pcall(C_Map.GetMapInfo, map)
+  return ok and type(i) == "table" and ns.isStr(i.name) and i.name or nil
+end
+function ns.UiMapName(map) return ns.MapNameOrNil(map) or ("carte " .. tostring(map)) end
+-- Nombre lisible (« 12 500 »), « — » s'il manque
+function ns.NumOrDash(n) return ns.isNum(n) and ns.BigNum(n) or "—" end
+-- Place : « 1er, 2e… » ; « 1st, 2nd, 3rd, 4th… 11th, 12th, 13th… 21st »
+function ns.Ordinal(n)
+  local en = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
+  return n .. ns.FrEn(n == 1 and "er" or "e", en)
+end
+-- Nom sans le royaume ; withClass : avec la classe entre parenthèses. x = { name, class (« HUNTER »…) }
+function ns.ShortName(name) return (tostring(name or "?"):match("^[^%-]+")) end
+function ns.ClassColoredName(x, withClass)
+  local nm = ns.ShortName(x.name)
+  local col = x.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[x.class]
+  local cls = withClass and x.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[x.class]
+  return ((col and col.colorStr) and ("|c" .. col.colorStr .. nm .. "|r") or nm) .. (cls and (" (" .. cls .. ")") or "")
+end
+-- Monnaie « points d'honneur » (pas les marques) d'après son nom, en français ou en anglais
+function ns.IsHonorName(name)
+  local low = tostring(name or ""):lower()
+  return (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true) and true or false
+end
+-- Canal des messages d'addon du groupe : instance, raid ou groupe ; nil hors groupe
+function ns.GroupChannel()
+  if not (IsInGroup and IsInGroup()) then return nil end
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return IsInRaid and IsInRaid() and "RAID" or "PARTY"
 end

@@ -28,11 +28,7 @@ function ns.PetNpcName(id, name)
   local l = ns.db and ns.db.npcNames and ns.db.npcNames[id]
   return l or (ns.PET_NPC_FR and ns.PET_NPC_FR[id]) or name
 end
-local function mapName(map)
-  if not (map and map > 0 and C_Map and C_Map.GetMapInfo) then return nil end
-  local ok, mi = pcall(C_Map.GetMapInfo, map)
-  return ok and type(mi) == "table" and ns.isStr(mi.name) and mi.name or nil
-end
+local function mapName(map) return ns.MapNameOrNil(map) end -- (Commun.lua)
 -- Lieu d'une bête : { pnj, niveau, carte, x, y, zone, nom }
 local function place(b)
   local z = mapName(b[3]) or (b[6] > 0 and ns.ZoneName and ns.ZoneName(b[6])) or nil

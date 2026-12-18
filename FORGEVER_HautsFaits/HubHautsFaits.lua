@@ -9,16 +9,7 @@ local GUILD_TABS = ns._GuildTabs
 if not GUILD_TABS then return end
 local FrEn = ns.FrEn
 local GOLD, GREEN = { 1, 0.82, 0.3 }, { 0.35, 1, 0.45 }
-local function int(n) return ns.isNum(n) and ns.BigNum(n) or "—" end
-local function ordinal(n)
-  local en = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
-  return n .. FrEn(n == 1 and "er" or "e", en)
-end
-local function short(n) return (tostring(n or "?"):match("^[^%-]+")) end
-local function colored(x)
-  local c = x.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[x.class]
-  return (c and c.colorStr) and ("|c" .. c.colorStr .. short(x.name) .. "|r") or short(x.name)
-end
+local int, ordinal, colored = ns.NumOrDash, ns.Ordinal, ns.ClassColoredName -- (Commun.lua)
 -- Hauts faits (HautsFaits.lua) : tes points, ceux de la guilde, puis tous les joueurs de l'addon croisés ; ensuite
 -- chaque haut fait, obtenus d'abord, avec l'avancement de ceux qui se comptent
 local function rankRows(list, rows)

@@ -18,12 +18,7 @@ local function fs(parent, font, size)
   t:SetJustifyH("LEFT"); pcall(t.SetWordWrap, t, false)
   return t
 end
-local function far(d)
-  if not d then return nil end
-  if d < 995 then return math.max(10, math.floor(d / 10 + 0.5) * 10) .. " m" end
-  local km = string.format("%.1f km", d / 1000)
-  return ns.LANG == "en" and km or (km:gsub("%.", ","))
-end
+local function far(d) return ns.DistanceText(d) end -- (PlanMetier.lua)
 
 local refresh
 local function row(i)

@@ -38,7 +38,48 @@ function ns.DeferModule(kind, fn)
 end
 
 function ns.PersoLoaded() return running and running.perso or false end
-function ns.GuildLoaded() return running and running.guild or false end
+-- Partie guilde : choisie, et son module (FORGEVER_Guilde) chargé
+function ns.GuildLoaded() return (running and running.guild and ns.GuildSpaceLoaded()) or false end
+
+---------------------------------------------------------------------------
+-- Modules de FORGEVER : addons à part, rangés sous lui dans la liste du jeu. Réglages › Ce que tu utilises les coche
+-- et décoche pour ce personnage (fonctions du jeu, comme sa liste des addons) ; appliqué au rechargement.
+---------------------------------------------------------------------------
+ns.MODULES = {
+  { name = "FORGEVER_JcJ", label = "JcJ", desc = "Champs de bataille notés, aide pendant la partie, page JcJ." },
+  { name = "FORGEVER_HV", label = "Hôtel des ventes", desc = "L'onglet FORGEVER dans l'hôtel des ventes, les prix partagés de la guilde." },
+  { name = "FORGEVER_Quetes", label = "Quêtes", desc = "Quêtes sur la carte, tournée de ta zone, quêtes des donjons et de classe, récompenses." },
+  { name = "FORGEVER_HautsFaits", label = "Hauts faits", desc = "Les étapes de ton personnage, annoncées comme les hauts faits du jeu, et leur classement." },
+  { name = "FORGEVER_Familiers", label = "Familiers", desc = "Pour les chasseurs : familles, techniques à apprendre, bêtes à apprivoiser, repas du familier." },
+}
+local function who() return UnitName and UnitName("player") or nil end
+-- installed, enabled (coché pour ce personnage), loaded (chargé dans cette session)
+function ns.ModuleState(name)
+  local A = C_AddOns or {}
+  local installed = false
+  if A.DoesAddOnExist then
+    local ok, e = pcall(A.DoesAddOnExist, name)
+    installed = ok and e and true or false
+  elseif A.GetAddOnInfo then
+    local ok, n, _, _, _, reason = pcall(A.GetAddOnInfo, name)
+    installed = ok and n ~= nil and reason ~= "MISSING"
+  end
+  local enabled = false
+  if A.GetAddOnEnableState then
+    local ok, st = pcall(A.GetAddOnEnableState, name, who())
+    enabled = ok and type(st) == "number" and st > 0
+  end
+  local loaded = false
+  if A.IsAddOnLoaded then local ok, l = pcall(A.IsAddOnLoaded, name); loaded = ok and l and true or false end
+  return installed, enabled, loaded
+end
+function ns.GuildSpaceLoaded() local _, _, loaded = ns.ModuleState("FORGEVER_Guilde"); return loaded end
+function ns.SetModuleEnabled(name, on)
+  local A = C_AddOns or {}
+  local fn = on and A.EnableAddOn or A.DisableAddOn
+  if fn then pcall(fn, name, who()) end
+  if A.SaveAddOns then pcall(A.SaveAddOns) end
+end
 function ns.SessionUsageMode() return running and running.mode or nil end
 
 function ns:RunModules()

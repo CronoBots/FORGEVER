@@ -39,6 +39,7 @@ local function askReload(label)
   ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\n« " .. label .. " » est choisi.\nL'interface doit être rechargée pour l'appliquer.",
     accept = "Recharger maintenant", cancel = "Plus tard", onAccept = function() ReloadUI() end })
 end
+ns.AskReload = askReload
 
 function ns:SetUsageMode(mode)
   if not self.db then return end
@@ -54,13 +55,18 @@ function ns:SetUsageMode(mode)
   for _, k in ipairs(prevOff) do opts[k] = was[k] or (ns.DEFAULT_OPTS or {})[k] end
   if mode == "guild" then for _, k in ipairs(GUILD_ONLY_OFF) do opts[k] = false end
   elseif mode == "gear" then for _, k in ipairs(GEAR_ONLY_OFF) do opts[k] = false end end
+  -- Espace guilde : son module (FORGEVER_Guilde) coché ou décoché avec lui, une seule chose à choisir
+  local gInstalled, gOn, gLoaded = ns.ModuleState("FORGEVER_Guilde")
+  local wantGuild = mode ~= "gear"
+  if gInstalled and gOn ~= wantGuild then ns.SetModuleEnabled("FORGEVER_Guilde", wantGuild) end
+  local guildChange = gInstalled and gLoaded ~= wantGuild
   if ns.OptionsChanged then pcall(ns.OptionsChanged) end
   if self.HideWelcome then self:HideWelcome() end
   -- Premier choix (fenêtre de bienvenue) : les réglages guidés suivent, une fois (Assistant.lua), après le
   -- rechargement s'il en faut un
   local first = prev == nil and self.welcomeOpen
   if first then self.db.setupGuideDue = true end
-  if mode ~= cur then
+  if mode ~= cur or guildChange then
     askReload(self:UsageLabel(mode))
   else
     ns.Notice("Utilisation : " .. self:UsageLabel(mode) .. ". À changer quand tu veux dans Réglages.")

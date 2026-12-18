@@ -263,11 +263,7 @@ end
 ---------------------------------------------------------------------------
 local HPREFIX, SEEN_DAYS, SEEN_MAX = "WFOH", 30, 300
 local lastSent = {}
-local function channel()
-  if not (IsInGroup and IsInGroup()) then return nil end
-  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-  return IsInRaid and IsInRaid() and "RAID" or "PARTY"
-end
+local function channel() return ns.GroupChannel() end -- (Commun.lua)
 local function shareOn() return on() and ns:ConfortOn("achShare") end
 function ns.AchievementSendGroup(force)
   local ch = channel()

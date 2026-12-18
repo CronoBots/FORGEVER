@@ -50,20 +50,43 @@ local function part(key, label, desc)
   local without = key == "perso" and "guild" or "gear" -- (mode où cette partie est coupée)
   local other = key == "perso" and "guild" or "perso"
   return { key = "module:" .. key, label = label, desc = desc,
-    get = function() return (ns.db.usageMode or "all") ~= without end,
+    -- (Guilde : aussi son module FORGEVER_Guilde, coché dans la liste des addons du jeu)
+    get = function()
+      if (ns.db.usageMode or "all") == without then return false end
+      if key == "guild" then local inst, on = ns.ModuleState("FORGEVER_Guilde"); if inst and not on then return false end end
+      return true
+    end,
     set = function(v)
       local two = ns:Confort("module:" .. other)
       if not v and not two then ns.Notice("Il faut garder au moins une des deux parties : active l'autre avant de couper celle-ci.") return end
       ns:SetUsageMode((v and two) and "all" or ((v and key or other) == "perso" and "gear" or "guild"))
     end,
     note = function()
-      if ns:Confort("module:" .. key) ~= (ns:UsageMode() ~= without) then return "|cffffd100au prochain rechargement de l'interface|r" end
+      local live = ns:UsageMode() ~= without
+      if key == "guild" then live = live and ns.GuildSpaceLoaded() end
+      if ns:Confort("module:" .. key) ~= live then return "|cffffd100au prochain rechargement de l'interface|r" end
     end }
 end
-ns.ConfortDefine("general", "Ce que tu utilises", {
-  part("perso", "Mon personnage", "Équipement, donjons, métiers, hôtel des ventes, infobulles et alertes."),
-  part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, et ce qui se partage entre membres."),
-}, 20)
+-- Un module de FORGEVER (ns.MODULES, Modules.lua) : coché pour ce personnage, appliqué au rechargement ; absent du
+-- dossier des addons : pas de ligne
+local function moduleRow(m)
+  return { key = "addon:" .. m.name, parent = "module:perso", label = m.label, desc = m.desc,
+    hide = function() local inst = ns.ModuleState(m.name); return not inst end,
+    get = function() local _, on = ns.ModuleState(m.name); return on end,
+    set = function(v)
+      ns.SetModuleEnabled(m.name, v)
+      local _, _, loaded = ns.ModuleState(m.name)
+      if loaded ~= (v and true or false) and ns.AskReload then ns.AskReload(ns.Tr(m.label) .. (v and ns.FrEn(" : allumé", ": on") or ns.FrEn(" : coupé", ": off"))) end
+    end,
+    note = function()
+      local _, on, loaded = ns.ModuleState(m.name)
+      if on ~= loaded then return "|cffffd100au prochain rechargement de l'interface|r" end
+    end }
+end
+local usedRows = { part("perso", "Mon personnage", "Équipement, donjons, métiers, prix, infobulles et alertes. Ses modules, à prendre ou non :") }
+for _, m in ipairs(ns.MODULES or {}) do usedRows[#usedRows + 1] = moduleRow(m) end
+usedRows[#usedRows + 1] = part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, classements.")
+ns.ConfortDefine("general", "Ce que tu utilises", usedRows, 5) -- (en tête : le choix qui change le plus de choses)
 local function notPerso() return side() ~= "perso" end
 ns.ConfortDefine("general", "Messages", {
   { key = "updateNotes", opt = "updateNotes", label = "Nouveautés après une mise à jour", desc = "Une fenêtre montre ce qui change, à ta première connexion après une mise à jour." },

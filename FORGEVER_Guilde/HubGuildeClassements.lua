@@ -8,21 +8,13 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local GUILD_TABS = ns._GuildTabs
 if not GUILD_TABS then return end
 local FrEn = ns.FrEn
-local GOLD, GREEN = { 1, 0.82, 0.3 }, { 0.35, 1, 0.45 }
-local function int(n) return ns.isNum(n) and ns.BigNum(n) or "—" end
-local function ordinal(n)
-  local en = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
-  return n .. FrEn(n == 1 and "er" or "e", en)
-end
+local GOLD = { 1, 0.82, 0.3 }
+local ordinal = ns.Ordinal -- (Commun.lua)
 
 -- Classement de vitesse des donjons (ns:DungeonRanking) : un donjon par ligne, le podium de la guilde, le record et ta
 -- place ; tout le classement au survol. Les temps comptés d'une autre façon (Réglages › « Le temps part ») à part.
 local MODE_TXT = { entry = "dès l'entrée", kill = "au premier ennemi vaincu", boss = "au premier boss" }
-local function short(n) return (tostring(n or "?"):match("^[^%-]+")) end
-local function colored(x)
-  local c = x.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[x.class]
-  return (c and c.colorStr) and ("|c" .. c.colorStr .. short(x.name) .. "|r") or short(x.name)
-end
+local short, colored = ns.ShortName, ns.ClassColoredName -- (Commun.lua)
 GUILD_TABS.speed = function()
   local mode = ns.RunStartMode and ns.RunStartMode() or "entry"
   local rank = ns.DungeonRanking and ns:DungeonRanking(mode) or {}

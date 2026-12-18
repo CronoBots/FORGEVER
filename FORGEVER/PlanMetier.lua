@@ -183,7 +183,7 @@ end
 -- « 820 m », « 2,4 km »
 function ns.DistanceText(d)
   if not d then return nil end
-  if d < 1000 then return math.floor(d / 10 + 0.5) * 10 .. " m" end
+  if d < 995 then return math.max(10, math.floor(d / 10 + 0.5) * 10) .. " m" end
   return (string.format("%.1f km", d / 1000):gsub("%.", ns.LANG == "en" and "." or ","))
 end
 -- Le plus près de toi ; list : { { map, x, y, … }, … }

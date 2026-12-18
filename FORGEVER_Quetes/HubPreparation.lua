@@ -23,12 +23,7 @@ local PARTS = {
 }
 local LEFT, GAP, ROW, HEAD = 430, 14, 44, 30
 
-local function far(d)
-  if not d then return nil end
-  if d < 995 then return math.max(10, math.floor(d / 10 + 0.5) * 10) .. " m" end
-  local km = string.format("%.1f km", d / 1000)
-  return ns.LANG == "en" and km or (km:gsub("%.", ","))
-end
+local function far(d) return ns.DistanceText(d) end -- (PlanMetier.lua)
 local function join(sep, ...)
   local t = {}
   for i = 1, select("#", ...) do local v = select(i, ...); if v and v ~= "" then t[#t + 1] = v end end

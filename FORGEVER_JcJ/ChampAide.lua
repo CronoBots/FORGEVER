@@ -329,13 +329,8 @@ local function short(v)
   t = t:gsub("%.0 ", " ")
   return ns.LANG == "en" and t or (t:gsub("%.", ","))
 end
-local function coloredName(r)
-  local col = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
-  local nm = (r.name or "?"):match("^[^%-]+")
-  local cls = r.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[r.class]
-  return (col and col.colorStr and ("|c" .. col.colorStr .. nm .. "|r") or nm) .. (cls and (" (" .. cls .. ")") or "")
-end
-local function ordinal(k) return ns.LANG == "en" and (k == 1 and "1st" or k == 2 and "2nd" or k == 3 and "3rd" or (k .. "th")) or (k == 1 and "1er" or (k .. "e")) end
+local function coloredName(r) return ns.ClassColoredName(r, true) end -- (Commun.lua)
+local ordinal = ns.Ordinal
 local function classList(T)
   local list = {}
   for c, k in pairs(T.class) do list[#list + 1] = { c, k } end
