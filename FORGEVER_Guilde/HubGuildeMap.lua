@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 -- Guilde, onglet « Carte » : une seule carte, le monde, avec les membres en ligne. Positions : GuildMap.lua.
 -- Fond : les tuiles de la carte du jeu (C_Map.GetMapArtLayers et GetMapArtLayerTextures), posées comme le fait
 -- MapCanvasDetailLayerMixin:RefreshDetailTiles dans l'interface de Forever (rangée par rangée, de gauche à droite).

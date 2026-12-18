@@ -45,8 +45,27 @@ local pos = {}
 for i, f in ipairs(order) do pos[f] = i end
 check("textes anglais (Locale, QuestNames) chargés avant Core.lua", pos["Locale.lua"] and pos["QuestNames.lua"]
   and pos["Locale.lua"] < pos["Core.lua"] and pos["QuestNames.lua"] < pos["Core.lua"])
-check("parties Mon personnage et Guilde chargées après la base (Modules.lua)", pos["Tooltip.lua"] > pos["Modules.lua"]
-  and pos["HubGuilde.lua"] > pos["Modules.lua"] and pos["HubPerso.lua"] > pos["Hub.lua"])
+check("partie Mon personnage chargée après la base (Modules.lua)", pos["Tooltip.lua"] > pos["Modules.lua"] and pos["HubPerso.lua"] > pos["Hub.lua"])
+-- Modules (18/12/2026) : addons à part rangés sous FORGEVER dans la liste du jeu, décochables ; même version que lui
+local mainV
+for line in io.lines("FORGEVER/FORGEVER.toc") do mainV = mainV or line:match("^## Version: *(%S+)") end
+for _, m in ipairs(FORGEVER_MODULES) do
+  local head, files = {}, {}
+  for line in io.lines(m .. "/" .. m .. ".toc") do
+    local k, v = line:match("^## ([%w%-]+): *(.-)%s*$")
+    if k then head[k] = v elseif line:match("%.lua$") then files[line] = true end
+  end
+  check(m .. " : dépend de FORGEVER, rangé sous lui, même version", head.Dependencies == "FORGEVER" and head.Group == "FORGEVER" and head.Version == mainV)
+  local miss = {}
+  local q = io.popen(win and ('dir /b "' .. m .. '\\*.lua"') or ("ls " .. m))
+  for f in q:lines() do f = f:gsub("\r", ""); if f:match("%.lua$") and not files[f] then miss[#miss + 1] = f end end
+  q:close()
+  check(m .. " : tous ses fichiers dans son .toc" .. (#miss > 0 and (" (manque : " .. table.concat(miss, ", ") .. ")") or ""), #miss == 0)
+  for f in pairs(files) do
+    local first = io.open(m .. "/" .. f):read("a")
+    check(m .. "/" .. f .. " : table partagée de FORGEVER", first:find('local ADDON, ns = "FORGEVER", FORGEVER_NS', 1, true) ~= nil)
+  end
+end
 local d = io.open("WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc")
 check("plus de dossier WowForeverOptimizer_Perso dans le dépôt", d == nil)
 if d then d:close() end

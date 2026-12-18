@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: |cff33ccffFORGEVER|r : PvP
+## Title-frFR: |cff33ccffFORGEVER|r : JcJ
+## Notes: Battleground records, in-game helper, PvP page and guild PvP ranking.
+## Notes-frFR: Champs de bataille notés, aide pendant la partie, page JcJ et classement JcJ de la guilde.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## OptionalDeps: FORGEVER_Guilde
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Parties.lua
+ChampAide.lua
+HubPvp.lua
+HubGuildePvp.lua

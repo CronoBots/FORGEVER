@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: |cff33ccffFORGEVER|r : Guild
+## Title-frFR: |cff33ccffFORGEVER|r : Guilde
+## Notes: Guild space: members, raids, reservations, tasks, map and rankings.
+## Notes-frFR: Espace guilde : membres, raids, réservations, tâches, carte et classements.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+GuildTasks.lua
+HubGuilde.lua
+HubGuildeMap.lua
+HubGuildeClassements.lua
+SoireeRaid.lua
+Reservations.lua

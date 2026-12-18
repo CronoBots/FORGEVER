@@ -9,7 +9,7 @@ def code(line):
     line = re.sub(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", '""', line)
     return line.split("--", 1)[0]
 bad = 0
-for f in sorted(glob.glob("FORGEVER/*.lua")):
+for f in sorted(glob.glob("FORGEVER*/*.lua")):
     for i, line in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
         c = code(line)
         for pat, name in BAD:

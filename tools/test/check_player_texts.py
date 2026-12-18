@@ -81,7 +81,7 @@ for pattern in ("tools/discord/*.md", "tools/discord/*.py"):
         scan_text(path, read(path))
 
 # Chaînes des fichiers Lua (sans les commentaires)
-for path in sorted(glob.glob(os.path.join(ROOT, "FORGEVER", "*.lua"))):
+for path in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))):
     text = read(path)
     if not NAMES.search(text):
         continue

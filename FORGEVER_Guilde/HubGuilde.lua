@@ -1,7 +1,7 @@
 -- FORGEVER — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
 -- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement
 -- partagé.
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 -- Partie « Guilde » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end

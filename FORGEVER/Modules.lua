@@ -21,10 +21,22 @@ end
 ns.IsMainShown = ns.IsMainShown or function() return false end
 
 local deferred = {}
-function ns.DeferModule(kind, fn) deferred[#deferred + 1] = { kind = kind, fn = fn } end
-
 -- Parties lancées pendant cette session (le choix enregistré peut changer avant le rechargement)
 local running
+local function start(fn)
+  -- Une erreur dans une partie n'empêche pas les autres de se lancer (elle est notée comme les autres)
+  local ok, err = pcall(fn)
+  if not ok then
+    local h = geterrorhandler and geterrorhandler()
+    if h then pcall(h, err) end
+  end
+end
+-- (un module de FORGEVER chargé après le démarrage, FORGEVER_JcJ…, se lance tout de suite si sa partie est choisie)
+function ns.DeferModule(kind, fn)
+  if running then if running[kind] then start(fn) end return end
+  deferred[#deferred + 1] = { kind = kind, fn = fn }
+end
+
 function ns.PersoLoaded() return running and running.perso or false end
 function ns.GuildLoaded() return running and running.guild or false end
 function ns.SessionUsageMode() return running and running.mode or nil end
@@ -35,14 +47,7 @@ function ns:RunModules()
   if mode ~= "gear" and mode ~= "guild" then mode = "all" end
   running = { mode = mode, perso = mode ~= "guild", guild = mode ~= "gear", any = true } -- any : commune aux deux (page Métiers)
   for _, d in ipairs(deferred) do
-    if running[d.kind] then
-      -- Une erreur dans une partie n'empêche pas les autres de se lancer (elle est notée comme les autres)
-      local ok, err = pcall(d.fn)
-      if not ok then
-        local h = geterrorhandler and geterrorhandler()
-        if h then pcall(h, err) end
-      end
-    end
+    if running[d.kind] then start(d.fn) end
   end
   deferred = {} -- (le code des parties non choisies est libéré)
 end

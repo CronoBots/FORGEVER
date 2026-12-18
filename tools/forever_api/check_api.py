@@ -75,7 +75,7 @@ def nostr(t):
 
 
 def scan():
-    files = [f for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))) if not DATA.search(f)]
+    files = [f for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))) if not DATA.search(f)]
     src = {os.path.basename(f): open(f, encoding="utf-8").read() for f in files}
     defined = set()
     for t in src.values():
@@ -146,7 +146,7 @@ def load_taint_ok():
 def game_code_calls(F, UI):
     """Code Lua de l'interface du jeu lancé directement par l'addon (les suivis hooksecurefunc et HookScript passent
     après le jeu, sans rien écrire chez lui : permis)."""
-    files = [f for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))) if not DATA.search(f)]
+    files = [f for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))) if not DATA.search(f)]
     src = {os.path.basename(f): nostr(strip(open(f, encoding="utf-8").read())) for f in files}
     defined = set()
     for t in src.values():
@@ -199,7 +199,7 @@ def unguarded_calls(names):
     """Appels directs à une fonction peut-être absente de Forever sans protection : ni pcall(Nom, …), ni test
     d'existence (if Nom, Nom and …, and Nom…) dans les 25 lignes qui précèdent (début de la fonction, en pratique)."""
     errors = []
-    for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))):
+    for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))):
         if DATA.search(f):
             continue
         lines = nostr(strip(open(f, encoding="utf-8").read())).split("\n")
@@ -225,7 +225,7 @@ def restricted_calls():
         if line.strip() and not line.startswith("#"):
             names.append(line.split()[0])
     errors = []
-    for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))):
+    for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))):
         if DATA.search(f):
             continue
         lines = nostr(strip(open(f, encoding="utf-8").read())).split("\n")

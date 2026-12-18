@@ -4,7 +4,7 @@
 --     (Blizzard_UnitPopup, Blizzard_RaidUI). Elles ne partent que d'un clic, jamais toutes seules ;
 --   * un groupe ne compte que cinq joueurs : seul, on invite d'abord quatre membres ; dès que l'un d'eux accepte, un
 --     nouveau clic passe le groupe en raid et invite tous les autres.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end

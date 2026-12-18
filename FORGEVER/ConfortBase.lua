@@ -31,11 +31,13 @@ ns.ConfortDefine("butin", "Marquer un objet", {
   { key = "keepList", kind = "action", button = "Liste…", label = "Liste « À garder »", desc = "Jamais vendus, ni proposés à la vente ou à jeter, pour ce personnage.",
     run = function() ns:ShowConfortList("keep") end },
 })
+-- (module FORGEVER_HV décoché : les réglages de son onglet sont cachés, rien ne les lirait)
+local function noHV() return ns.AttachAHTab == nil end
 ns.ConfortDefine("butin", "Hôtel des ventes", {
-  { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
-  { key = "ahGameLook", parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
-  { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
-  { key = "ahChart", parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
+  { key = "ahTab", hide = noHV, opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
+  { key = "ahGameLook", hide = noHV, parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
+  { key = "ahOpen", hide = noHV, parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
+  { key = "ahChart", hide = noHV, parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
   -- Fabriquer pour revendre (onglet de l'HV, Métiers › Coûts et bénéfices) : sous ce bénéfice par objet, la recette n'y est pas

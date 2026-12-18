@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 
 -- Effort de guilde : les officiers publient des tâches (farmer des plantes, trouver un patron rare, réunir des
 -- composants…) avec un objectif ; chaque membre indique sa part. Partagé entre les membres qui ont l'addon.

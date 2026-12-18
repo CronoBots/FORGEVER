@@ -183,6 +183,8 @@ C_AddOns.GetAddOnEnableState = function(n)
 end
 C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
+-- (ordre du jeu : FORGEVER_JcJ dépend de FORGEVER_Guilde s'il est là, OptionalDeps)
+FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ" }
 function LoadAddon(dir)
   local ns = {}
   -- Les tests jouent un joueur qui avait déjà l'addon (sauvegarde d'avant la 3.10) : ce qui était allumé au départ le
@@ -197,6 +199,17 @@ function LoadAddon(dir)
       local chunk = assert(loadfile(dir .. "/" .. line))
       chunk("FORGEVER", ns)
     end
+  end
+  -- Modules de FORGEVER (dossiers à côté, chargés après lui comme dans le jeu ; FORGEVER_NS : la table partagée) ;
+  -- MODULES_OFF = { FORGEVER_JcJ = true } : module décoché dans la liste des addons du jeu
+  for _, m in ipairs(FORGEVER_MODULES) do
+    local toc = io.open(m .. "/" .. m .. ".toc")
+    if toc and not (MODULES_OFF and MODULES_OFF[m]) then
+      for line in toc:lines() do
+        if line:match("%.lua$") then assert(loadfile(m .. "/" .. line))(m, {}) end
+      end
+    end
+    if toc then toc:close() end
   end
   -- Sans GetLocale imité, les tests tournent comme sur un client français (langue « automatique » → français) ;
   -- un test qui imite GetLocale avant LoadAddon garde la détection réelle

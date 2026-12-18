@@ -1,6 +1,8 @@
 # Empaquetage CurseForge (BigWigsMods/packager). Le zip s'appelle FORGEVER-vX.Y.Z.zip (nom réglé par -n dans
-# .github/workflows/release.yml) et contient deux dossiers :
+# .github/workflows/release.yml) et contient ces dossiers :
 # - FORGEVER : l'addon ;
+# - FORGEVER_JcJ, FORGEVER_HV, FORGEVER_Guilde : ses modules (addons à part, rangés sous FORGEVER dans la liste du jeu,
+#   décochables) ;
 # - WowForeverOptimizer : l'ancien nom du dossier (jusqu'à 3.9.4), sans code et chargé à la demande. Il ne sert qu'à
 #   relire l'ancienne sauvegarde (SavedVariables\WowForeverOptimizer.lua) à la première connexion sous FORGEVER, et il
 #   remplace l'ancien dossier complet chez ceux qui extraient le zip à la main (pas d'addon en double).
@@ -8,6 +10,9 @@ package-as: FORGEVER
 
 move-folders:
   FORGEVER/FORGEVER: FORGEVER
+  FORGEVER/FORGEVER_JcJ: FORGEVER_JcJ
+  FORGEVER/FORGEVER_HV: FORGEVER_HV
+  FORGEVER/FORGEVER_Guilde: FORGEVER_Guilde
   FORGEVER/WowForeverOptimizer: WowForeverOptimizer
 
 ignore:

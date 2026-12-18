@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: |cff33ccffFORGEVER|r : Auction House
+## Title-frFR: |cff33ccffFORGEVER|r : Hôtel des ventes
+## Notes: FORGEVER tab in the auction house and prices shared with the guild.
+## Notes-frFR: Onglet FORGEVER dans l'hôtel des ventes et prix partagés dans la guilde.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+GuildAH.lua
+AHTab.lua

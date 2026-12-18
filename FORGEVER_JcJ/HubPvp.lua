@@ -1,7 +1,7 @@
 -- FORGEVER — Mon personnage : page « JcJ » (données : Pvp.lua)
 -- En haut, la fiche : ton insigne dans son médaillon avec l'arc de progression (dessins du panneau « Honneur et rangs »
 -- du jeu), l'échelle des 14 rangs, et à droite ce que débloque le rang choisi. Dessous, le détail.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end

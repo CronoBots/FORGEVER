@@ -3,7 +3,7 @@
 --   * rangées dans la sortie de guilde (Guild.lua, message « B ») : chacun n'écrit que les siennes ;
 --   * fermées à l'heure du raid : plus rien ne change une fois la soirée commencée ;
 --   * affichage seulement : l'addon ne distribue rien, n'écrit rien dans le chat et ne lance aucun dé.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 local KEY, DEF, MAX, AFTER, SOON = "raidReserve", 2, 3, 10 * 3600, 7 * 86400
 local function now() return ns.ServerNow() end
 local function me() return ns.GuildMe() end

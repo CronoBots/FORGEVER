@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module HV : la table partagée de FORGEVER, Data.lua)
 
 -- Prix de l'hôtel des ventes partagés avec la guilde : quand un membre lit les prix (bouton « Lire les prix » ou
 -- « Prix des composants », toujours à son initiative), son addon envoie les prix lus par le canal caché de la

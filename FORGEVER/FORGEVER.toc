@@ -54,8 +54,6 @@ GuildBank.lua
 Auction.lua
 Guild.lua
 HarmonisationsData.lua
-GuildAH.lua
-GuildTasks.lua
 GuildErrors.lua
 TrainerData.lua
 TrainerExtraData.lua
@@ -154,14 +152,12 @@ Modules.lua
 Tooltip.lua
 Overlays.lua
 LootToast.lua
-AHTab.lua
 UI.lua
 HubBank.lua
 HubMetiers.lua
 HubConfort.lua
 Recherche.lua
 HubPerso.lua
-HubPvp.lua
 HubSaves.lua
 HubReals.lua
 HubEnsembles.lua
@@ -177,10 +173,5 @@ DungeonWindow.lua
 DungeonShare.lua
 Transmog.lua
 CharacterStudio.lua
-HubGuilde.lua
 GuildMap.lua
-HubGuildeMap.lua
-HubGuildePvp.lua
-SoireeRaid.lua
-Reservations.lua
 Main.lua
