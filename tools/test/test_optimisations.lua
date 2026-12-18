@@ -103,5 +103,26 @@ end
 check("aides : UNIT_AURA écouté pour « player » seulement", unitOnly)
 check("aides : UNIT_AURA pas sur le cadre de tous les événements", not ns._ConfortFrame._events.UNIT_AURA)
 
+-- 6) /wfo verif : mémoire de FORGEVER et de chaque module chargé --------------------------------------------------
+local MEM = { FORGEVER = 18500, FORGEVER_Guilde = 410, FORGEVER_Quetes = 1900, FORGEVER_JcJ = 210 }
+local updated = false
+UpdateAddOnMemoryUsage = function() updated = true end
+GetAddOnMemoryUsage = function(n) return MEM[n] or 0 end
+local rep = ns.MemoryReport()
+local byLabel = {}
+for _, x in ipairs(rep or {}) do byLabel[x[1]] = x[2] end
+check("mémoire : recomptée à la demande", updated)
+check("mémoire : FORGEVER, Guilde, Quêtes, JcJ et le total", byLabel.FORGEVER == 18500 and byLabel.Guilde == 410 and byLabel["Quêtes"] == 1900
+  and byLabel.JcJ == 210 and byLabel.Total == 18500 + 410 + 1900 + 210 and rep[#rep][1] == "Total")
+check("mémoire : un module sans mémoire n'a pas de ligne", byLabel["Hauts faits"] == nil)
+local printed = {}
+local print0 = ns.Print
+ns.Print = function(m) printed[#printed + 1] = tostring(m) end
+SlashCmdList.WFOPTIMIZER("verif")
+ns.Print = print0
+local line
+for _, m in ipairs(printed) do if m:find("Mémoire", 1, true) then line = m end end
+check("/wfo verif : ligne de mémoire en Mo et Ko", line and line:find("FORGEVER 18.1 Mo", 1, true) and line:find("Guilde 410 Ko", 1, true) and line:find("Total 20.5 Mo", 1, true), line)
+
 print(fails == 0 and "OK allègements" or ("ÉCHEC " .. fails))
 if fails > 0 then os.exit(1) end

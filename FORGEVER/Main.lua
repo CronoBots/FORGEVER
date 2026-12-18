@@ -651,6 +651,15 @@ local function printGameAPI(r)
     ns.Print("|cff9d9d9dAperçus 3D, fonctions de race ou de sexe du jeu — modèle du personnage : " .. list(m.dress)
       .. " ; personnage de la scène : " .. list(m.actor) .. "." .. (m.err and (" (" .. m.err .. ")") or "") .. "|r")
   end
+  -- Mémoire de FORGEVER et de chacun de ses modules chargés
+  local okR, mem = pcall(ns.MemoryReport)
+  if okR and mem then
+    local parts = {}
+    for _, x in ipairs(mem) do
+      parts[#parts + 1] = ns.Tr(x[1]) .. " " .. (x[2] >= 1024 and string.format("%.1f Mo", x[2] / 1024) or string.format("%d Ko", math.floor(x[2] + 0.5)))
+    end
+    ns.Print("|cff9d9d9d" .. ns.Tr("Mémoire") .. " : " .. table.concat(parts, " · ") .. "|r")
+  end
   -- Images des recettes et de leurs composants
   if ns.CheckRecipeIcons then
     local ok, n, bad = pcall(ns.CheckRecipeIcons, ns)

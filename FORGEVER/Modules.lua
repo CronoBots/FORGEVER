@@ -155,3 +155,21 @@ function ns:RetireOldFolders()
       .. " ne servent plus : ils sont désactivés, tu peux les supprimer du dossier Interface\\AddOns.")
   end
 end
+
+-- Mémoire prise par FORGEVER et chacun de ses modules chargés (/wfo verif) : { { label, Ko }, … }, le total en dernier.
+-- Le jeu ne la recompte que sur demande (UpdateAddOnMemoryUsage, pour tous les addons : seulement à la commande).
+function ns.MemoryReport()
+  local upd, get = UpdateAddOnMemoryUsage, GetAddOnMemoryUsage
+  if not (upd and get) then return nil end
+  pcall(upd)
+  local out, total = {}, 0
+  local parts = { { "FORGEVER", "FORGEVER" }, { "FORGEVER_Guilde", "Guilde" } }
+  for _, m in ipairs(ns.MODULES) do parts[#parts + 1] = { m.name, m.label } end
+  for _, p in ipairs(parts) do
+    local loaded = p[1] == "FORGEVER" or select(3, ns.ModuleState(p[1]))
+    local ok, kb = pcall(get, p[1])
+    if loaded and ok and ns.isNum(kb) and kb > 0 then out[#out + 1] = { p[2], kb }; total = total + kb end
+  end
+  out[#out + 1] = { "Total", total }
+  return out
+end
