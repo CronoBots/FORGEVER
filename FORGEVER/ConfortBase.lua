@@ -33,6 +33,7 @@ ns.ConfortDefine("butin", "Marquer un objet", {
 })
 ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
+  { key = "ahGameLook", parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
   { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
   { key = "ahChart", parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",

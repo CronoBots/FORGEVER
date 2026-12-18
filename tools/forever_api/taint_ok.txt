@@ -25,6 +25,8 @@ ReloadUI rechargement demandé par le joueur (bouton)
 Settings:RegisterAddOnCategory page de l'addon dans les options du jeu (Blizzard_Settings, prévu pour les addons)
 Settings:RegisterCanvasLayoutCategory page de l'addon dans les options du jeu (Blizzard_Settings, prévu pour les addons)
 PanelTemplates_TabResize largeur de notre onglet FORGEVER (écrit seulement sur notre bouton)
+PanelTemplates_SelectTab onglet choisi : dessins, texte et état de notre onglet de l'HV seulement (SharedUIPanelTemplates.lua, branche forever)
+PanelTemplates_DeselectTab onglet non choisi : dessins, texte et état de notre onglet de l'HV seulement (SharedUIPanelTemplates.lua, branche forever)
 # Gestes du joueur, comme partout dans le jeu, sans rien de protégé derrière
 DressUpItemLink Ctrl + clic : cabine d'essayage ; le jeu l'ouvre par son gestionnaire de fenêtres protégé (ShowUIPanel)
 DressUpLink Ctrl + clic : cabine d'essayage (ancien nom)

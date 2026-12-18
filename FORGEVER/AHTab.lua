@@ -14,6 +14,60 @@ if setfenv then setfenv(1, ns.HubEnv) end
 
 local M, MT = ns.MoneyShort, ns.MoneyText
 local tab, panel
+
+---------------------------------------------------------------------------
+-- Dessiné comme l'hôtel des ventes du jeu (Réglages, allumé au départ) : les dessins de Blizzard_AuctionHouseUI (branche
+-- forever : fonds « auctionhouse-background-* », lignes « auctionhouse-rowstripe-1 », survol et choix
+-- « auctionhouse-ui-row-highlight / -select ») et ses modèles de cadres (PortraitFrameTemplate, InsetFrameTemplate,
+-- PanelTopTabButtonTemplate, UIPanelButtonTemplate). Ce sont des cadres de l'addon faits sur ces modèles : rien de la
+-- fenêtre du jeu n'est touché. Un modèle ou un dessin absent : le style de FORGEVER à sa place.
+---------------------------------------------------------------------------
+local function gameLook() return not (ns.Confort and ns:Confort("ahGameLook") == false) end
+local NOBOX = { SetColors = function() end, SetShown = function() end, Show = function() end, Hide = function() end, IsShown = function() return false end }
+local function mute(o) if o and type(o.box) == "table" and o.box ~= NOBOX then o.box:SetShown(false); o.box = NOBOX end end
+local function tmpl(kind, parent, t) local ok, f = pcall(CreateFrame, kind, nil, parent, t) return ok and f or nil end
+-- Fond d'une zone : cadre creusé du jeu, et son dessin par-dessus le marbre
+local function inset(c, atlas)
+  local f = tmpl("Frame", c, "InsetFrameTemplate")
+  if not f then return false end
+  f:SetAllPoints(c); f:SetFrameLevel(c:GetFrameLevel())
+  if atlas then
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    t:SetPoint("TOPLEFT", 3, -3); t:SetPoint("BOTTOMRIGHT", -3, 3)
+    if not (ns.GameArt and ns.GameArt(t, atlas)) then t:Hide() end
+    f.art = t
+  end
+  mute(c)
+  c.inset = f
+  return true
+end
+-- Boutons pleins et à contour : le bouton rouge du jeu, dessiné sous le nôtre (qui garde son texte, ses clics, ses bulles)
+local baseButton = makeButton
+local function makeButton(parent, label, w, h, onClick, style)
+  local b = baseButton(parent, label, w, h, onClick, style)
+  if gameLook() and (style == nil or style == "primary" or style == "secondary") then
+    local r = tmpl("Button", parent, "UIPanelButtonTemplate")
+    if r then
+      r:SetAllPoints(b); r:EnableMouse(false); r:SetText("")
+      b:SetFrameLevel(r:GetFrameLevel() + 1)
+      mute(b)
+      b.red = r
+      b:HookScript("OnShow", function() r:Show() end); b:HookScript("OnHide", function() r:Hide() end)
+      b:HookScript("OnEnter", function() if r.LockHighlight then r:LockHighlight() end end)
+      b:HookScript("OnLeave", function() if r.UnlockHighlight then r:UnlockHighlight() end end)
+      b:HookScript("OnMouseDown", function() if not b.disabled then r:SetButtonState("PUSHED") end end)
+      b:HookScript("OnMouseUp", function() r:SetButtonState("NORMAL") end)
+      local restyle = b.Restyle
+      local function paint() if b.disabled then if r.Disable then r:Disable() end elseif r.Enable then r:Enable() end; b.text:SetTextColor(b.disabled and 0.5 or 1, b.disabled and 0.5 or 0.82, b.disabled and 0.5 or 0); b:SetAlpha(1) end
+      function b:Restyle() restyle(self); paint() end
+      local setUsable, setActive = b.SetUsable, b.SetActive
+      function b:SetUsable(on) setUsable(self, on); paint() end
+      function b:SetActive(on) setActive(self, on); paint() end
+      paint()
+    end
+  end
+  return b
+end
 -- La page : view (vue), sel (objet choisi), offers (ses offres), phase (false, « quote », « confirm », « wait »), msg
 local S = { view = "sell", off = {}, f = {}, phase = false }
 
@@ -230,10 +284,11 @@ end
 -- Cadres
 ---------------------------------------------------------------------------
 local function tones() return ns._Tones() end
-local function card(parent, x, y, w, h)
+local function card(parent, x, y, w, h, atlas)
   local c = CreateFrame("Frame", nil, parent)
   c:SetPoint("TOPLEFT", x, -y); c:SetSize(w, h)
   c.box = box(c, "BACKGROUND", 8)
+  if gameLook() then inset(c, atlas) end
   return c
 end
 -- Petit champ de nombre (quantité, pièces) ; changed(valeur) : frappe du joueur seulement
@@ -282,6 +337,25 @@ local function newRow(parent, i)
     local e = self.e
     if not e or e.head then self.box:SetShown(false) return end
     self.box:SetColors((e.on or self.hover) and skin().hover or tones().row2, e.on and accent() or nil)
+  end
+  -- Lignes du jeu : une sur deux rayée, survol et choix éclairés
+  if gameLook() then
+    local function tex(atlas, layer, add)
+      local t = b:CreateTexture(nil, layer); t:SetAllPoints()
+      if add then t:SetBlendMode("ADD") end
+      local ok = ns.GameArt and ns.GameArt(t, atlas)
+      t:Hide()
+      return ok and t or nil
+    end
+    local stripe, hl, sel = tex("auctionhouse-rowstripe-1", "BACKGROUND"), tex("auctionhouse-ui-row-highlight", "BORDER", true), tex("auctionhouse-ui-row-select", "BORDER", true)
+    if stripe and hl and sel then
+      mute(b)
+      function b:Look()
+        local e = self.e
+        local on = e and not e.head
+        stripe:SetShown(on and i % 2 == 1); hl:SetShown(on and self.hover and not e.on); sel:SetShown(on and e.on or false)
+      end
+    end
   end
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnEnter", function(self)
@@ -1634,6 +1708,8 @@ showPanel = function(on)
   panel:SetShown(on)
   if tab then lightTabs(on) end
   if not on then S.run = nil; dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
+  -- (cadre du jeu : le portrait du commissaire-priseur à qui tu parles)
+  if panel.frame and panel.frame.SetPortraitToUnit and UnitExists and UnitExists("npc") then pcall(panel.frame.SetPortraitToUnit, panel.frame, "npc") end
   setView(ns.db.ahView or "sell")
   -- Police de l'addon pas encore lue par le jeu : textes reposés un peu après
   C_Timer.After(0.3, function() refreshFonts() end)
@@ -1775,7 +1851,7 @@ local function buildOffers(p)
 end
 -- Panneau des filtres, posé sur la liste de gauche : une demande au jeu quand tu valides, pas à chaque réglage
 local function buildFilters(p)
-  local B = card(p, LX, TOP + LIST_Y - 2, LW, 300)
+  local B = card(p, LX, TOP + LIST_Y - 2, LW, 300, "auctionhouse-background-summarylist")
   B:SetFrameLevel((p.left:GetFrameLevel() or 1) + 20)
   B:EnableMouse(true); B:EnableMouseWheel(true); B:SetScript("OnMouseWheel", function() end); B:Hide()
   B.kind, B.target, B.f = false, false, {}
@@ -1903,6 +1979,52 @@ local function buildFilters(p)
   end
   return B
 end
+-- Le cadre du jeu autour du panneau : titre, portrait du commissaire-priseur, bouton de fermeture ; les vues en onglets
+-- du haut ; l'état et ton or sous le titre
+local function gameFrame(p)
+  local f = tmpl("Frame", p, "PortraitFrameTemplate")
+  if not f then return end
+  f:SetAllPoints(p); f:SetFrameLevel(p:GetFrameLevel())
+  if type(p.bg) == "table" and p.bg.SetShown then p.bg:SetShown(false); p.bg = NOBOX end
+  p.frame = f
+  if f.SetTitle then f:SetTitle(ns.Tr("Hôtel des ventes")) end
+  local face = UnitExists and UnitExists("npc")
+  if f.SetPortraitToUnit and face then f:SetPortraitToUnit("npc") elseif f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_01") end
+  p.portraitUnit = face
+  if type(f.CloseButton) == "table" then
+    f.CloseButton:SetScript("OnClick", function() if C_AuctionHouse and C_AuctionHouse.CloseAuctionHouse then C_AuctionHouse.CloseAuctionHouse() end end)
+    p.close:Hide()
+  end
+  p.logo:Hide(); p.title:Hide()
+  p.scan:ClearAllPoints(); p.scan:SetPoint("TOPRIGHT", -12, -28); p.scan:SetHeight(22)
+  p.money:ClearAllPoints(); p.money:SetPoint("RIGHT", p.scan, "LEFT", -10, 0)
+  p.status:ClearAllPoints(); p.status:SetPoint("TOPLEFT", 66, -32); p.status:SetWidth(440)
+  -- Onglets du haut, posés sur les zones
+  local x = LX + 52
+  for i, v in ipairs(VIEWS) do
+    local t = tmpl("Button", p, "PanelTopTabButtonTemplate")
+    if not t then break end
+    local old = p.tabs[i]
+    t:SetText(ns.Tr(v[2]))
+    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 12) end
+    t:SetPoint("BOTTOMLEFT", p, "TOPLEFT", x, -TOP + 1)
+    -- (chaque onglet suit le précédent : sa largeur change avec le nombre de bonnes affaires)
+    if i > 1 then t:ClearAllPoints(); t:SetPoint("LEFT", p.tabs[i - 1], "RIGHT", 2, 0) end
+    t:SetScript("OnClick", function() if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end; setView(v[1]) end)
+    function t:SetActive(on)
+      if on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, self) elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, self) end
+    end
+    function t:SetLabel(l)
+      if l == self.label then return end
+      self.label = l
+      self:SetText(ns.Tr(l))
+      if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, self, 12) end
+    end
+    t.label = v[2]
+    old:Hide()
+    p.tabs[i] = t
+  end
+end
 local function build(parent)
   local p = CreateFrame("Frame", "WFOAuctionPanel", parent)
   p:SetSize(PW, PH); p:SetPoint("TOPLEFT", parent, "TOPLEFT", -8, 9)
@@ -1932,7 +2054,7 @@ local function build(parent)
   p.status = text(p, "GameFontHighlightSmall", 11); p.status:SetPoint("TOPLEFT", 64, -54); p.status:SetWidth(560); p.status:SetWordWrap(false)
   p.money = text(p, "GameFontHighlight", 12, "medium"); p.money:SetPoint("TOPRIGHT", -16, -53); p.money:SetJustifyH("RIGHT")
   -- Gauche
-  local L = card(p, LX, TOP, LW, BH)
+  local L = card(p, LX, TOP, LW, BH, "auctionhouse-background-index")
   p.left = L
   L.title = text(L, "GameFontHighlight", 13, "bold"); L.title:SetPoint("TOPLEFT", 12, -11)
   L.menu = makeButton(L, "Trier ▾", 92, 24, openMenu)
@@ -1961,7 +2083,7 @@ local function build(parent)
   L:EnableMouseWheel(true)
   L:SetScript("OnMouseWheel", function(_, d) S.off[S.view] = math.max(0, (S.off[S.view] or 0) - d * 2); refresh() end)
   -- Droite
-  local R = card(p, RX, TOP, RW, BH)
+  local R = card(p, RX, TOP, RW, BH, "auctionhouse-background-sell-right")
   p.right = R
   p.hint = text(R, "GameFontHighlight", 13); p.hint:SetPoint("CENTER", 0, 20); p.hint:SetWidth(RW - 80); p.hint:SetJustifyH("CENTER")
   p.icon = R:CreateTexture(nil, "ARTWORK"); p.icon:SetSize(40, 40); p.icon:SetPoint("TOPLEFT", 14, -13); p.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -1997,6 +2119,7 @@ local function build(parent)
   c:SetScript("OnMouseUp", function() if ns.Confort and ns:Confort("ahChart") == true then S.hist = true; refresh() end end)
   p.chart = c
   p.form, p.offers, p.filters = buildForm(R), buildOffers(R), buildFilters(p)
+  if gameLook() then gameFrame(p) end
   return p
 end
 -- Réponses du jeu, et garde-fou : une réponse perdue ne bloque pas la page ; un prix confirmé a une durée
