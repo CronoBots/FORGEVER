@@ -1676,7 +1676,7 @@ local function talentPlanPage()
   local n = #plan.order
   hub.pageSub:SetText(string.format(ns.FrEn("%s · plan %d · %d/%d/%d · %d / 51 points%s", "%s · plan %d · %d/%d/%d · %d / 51 points%s"), className(token), slot,
     trees[1].spent, trees[2].spent, trees[3].spent, n, mine and toLearn > 0 and " · " .. ns.N(toLearn, "point à apprendre", "points à apprendre") or "")
-    .. "\n|cff9a9a9a" .. ns.FrEn("Clic : un point de plus · clic droit : un de moins · survol : le niveau de chaque point.", "Click: one more point · right-click: one less · hover: the level of each point.") .. "|r")
+    .. "  |cff9a9a9a" .. ns.FrEn("(clic : +1 · clic droit : −1)", "(click: +1 · right-click: −1)") .. "|r")
 end
 
 PAGE_FUNCS.talents = function()

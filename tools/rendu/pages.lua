@@ -20,6 +20,7 @@ for _, p in ipairs(list) do
   if ok and f then
     local ok2, err2 = pcall(Rendu, f, OUT .. "/" .. name .. ".html", "FORGEVER · " .. p, f)
     done[#done + 1] = name .. (ok2 and "" or (" (rendu : " .. tostring(err2) .. ")"))
+    for _, x in ipairs(ok2 and RENDU_ISSUES or {}) do done[#done + 1] = "   " .. x end
   else done[#done + 1] = name .. " (erreur : " .. tostring(err) .. ")" end
 end
 print(table.concat(done, "\n"))

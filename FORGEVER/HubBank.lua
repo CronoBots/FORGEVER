@@ -183,6 +183,7 @@ function ns.ShowBankByType(layout, q, emptyText)
   for i = ci + 1, #f.cells do f.cells[i]:Hide() end
   f:SetHeight(math.max(10, y)); f:Show()
   content:SetHeight(math.max(10, y))
+  ns._FreeEmpty(#groups == 0 and emptyText and true or false)
   if #groups == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(s.muted)) end
   local sb = hub.searchBox
   if sb and sb.count then

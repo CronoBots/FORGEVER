@@ -3161,6 +3161,11 @@ local function build()
   f.free:SetWidth(BODY_W - 40)
   f.free:SetJustifyV("TOP")
   if f.free.SetSpacing then f.free:SetSpacing(4) end
+  -- Liste vide : le message passe au milieu de la page, sous une icône discrète (au lieu d'une ligne perdue en haut)
+  f.emptyIcon = content:CreateTexture(nil, "ARTWORK")
+  f.emptyIcon:SetSize(40, 40); f.emptyIcon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+  if f.emptyIcon.SetDesaturated then f.emptyIcon:SetDesaturated(true) end
+  f.emptyIcon:SetAlpha(0.45); f.emptyIcon:Hide()
 
   f.detail = buildDetail(f)
   f.armory = buildArmory(f)
@@ -3661,6 +3666,7 @@ local function showRows(list, emptyText)
     if hub.selKey and not d.header and rowKey(d) == hub.selKey then hub.selData = d end
     if right then y2 = y2 + h else y1 = y1 + h end
   end
+  ns._FreeEmpty(#list == 0 and emptyText)
   if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)) end
   -- Compteur de la barre de recherche : lignes trouvées (sans les titres de section)
   local sb = hub.searchBox
@@ -3674,8 +3680,25 @@ local function showRows(list, emptyText)
   ns._DrawRows()
 end
 
+-- Texte libre : en haut à gauche (texte d'une page), ou au milieu sous une icône (liste vide)
+function ns._FreeEmpty(empty)
+  local fr, ic = hub.free, hub.emptyIcon
+  fr:ClearAllPoints()
+  if empty then
+    local h = hub.scroll:GetHeight()
+    local top = math.floor(((ns.isNum(h) and h > 0) and h or 400) * 0.28)
+    ic:ClearAllPoints(); ic:SetPoint("TOP", hub.content, "TOP", 0, -top); ic:Show()
+    fr:SetPoint("TOP", ic, "BOTTOM", 0, -12); fr:SetJustifyH("CENTER")
+    fr:SetWidth(math.min(460, math.max(200, (hub.content:GetWidth() or 460) - 40)))
+  else
+    ic:Hide()
+    fr:SetPoint("TOPLEFT", 4, -4); fr:SetJustifyH("LEFT")
+  end
+end
+
 local function showText(str)
   ns._HideRows()
+  ns._FreeEmpty(false)
   hub.free:SetText(str)
   hub.free:SetTextColor(rgb(skin().text))
   hub.content:SetHeight(hub.free:GetStringHeight() + 20)

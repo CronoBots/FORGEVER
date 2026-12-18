@@ -2,6 +2,7 @@
 -- les cadres gardent leurs points d'ancrage, tailles, textes, couleurs et images ; Rendu(f) calcule les positions
 -- comme le jeu et écrit une page HTML (cadres en blocs placés au pixel). Sert à regarder chaque page comme un joueur.
 dofile("tools/test/wowmock.lua")
+dofile("tools/rendu/largeurs.lua")
 local F = MockFrame
 local SEQ = 0
 local W0, H0 = 1440, 900
@@ -79,7 +80,12 @@ local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 function F:SetText(t) rawset(self, "_text", t ~= nil and tostring(t) or nil) end
 function F:SetFormattedText(fmt, ...) self:SetText(string.format(fmt, ...)) end
 function F:GetText() return rawget(self, "_text") end
-function F:SetFont(_, size) if tonumber(size) then rawset(self, "_fs", size) end return true end
+function F:SetFont(path, size)
+  if tonumber(size) then rawset(self, "_fs", size) end
+  local p = tostring(path or "")
+  rawset(self, "_face", p:find("SemiBold") and "bold" or p:find("Medium") and "medium" or p:find("Inter") and "regular" or "friz")
+  return true
+end
 function F:GetFont() return "Fonts\\FRIZQT__.TTF", rawget(self, "_fs") or 12, "" end
 function F:SetFontObject(o) if type(o) == "string" and FONT_SIZE[o] then rawset(self, "_fs", FONT_SIZE[o]) end end
 function F:SetTextColor(r, g, b, a) rawset(self, "_color", { r or 1, g or 1, b or 1, a or 1 }) end
@@ -90,16 +96,28 @@ function F:SetWordWrap(v) rawset(self, "_wrap", v) end
 function F:SetMaxLines(n) rawset(self, "_maxl", n) end
 function F:SetNonSpaceWrap() end
 function F:SetSpacing() end
-local function charW(f) return (rawget(f, "_fs") or 12) * 0.5 end
-function F:GetUnboundedStringWidth() local best = 0; for l in (plain(rawget(self, "_text")) .. "\n"):gmatch("(.-)\n") do best = math.max(best, #l) end return best * charW(self) end
+-- Largeur d'une ligne : celles des caractères de la police (Inter), sinon une moyenne (police du jeu)
+local function lineW(f, l)
+  local size = rawget(f, "_fs") or 12
+  local t = RENDU_LARGEURS[rawget(f, "_face") or "friz"]
+  local w = 0
+  for _, cp in utf8.codes(l) do w = w + ((t and t[cp]) or (cp >= 65 and cp <= 90 and 0.68) or 0.52) end
+  return w * size
+end
+local function utf8ok(l) return utf8.len(l) ~= nil end
+function F:GetUnboundedStringWidth()
+  local best = 0
+  for l in (plain(rawget(self, "_text")) .. "\n"):gmatch("(.-)\n") do best = math.max(best, utf8ok(l) and lineW(self, l) or #l * 6) end
+  return best
+end
 function F:GetStringWidth() local w = self:GetUnboundedStringWidth(); local m = rawget(self, "_w"); if m and m > 0 then return math.min(w, m) end return w end
 local function lines(f, width)
   local t = plain(rawget(f, "_text"))
   if t == "" then return 0 end
   local n = 0
   for l in (t .. "\n"):gmatch("(.-)\n") do
-    local w = #l * charW(f)
-    n = n + ((rawget(f, "_wrap") ~= false and width and width > 0) and math.max(1, math.ceil(w / width)) or 1)
+    local w = utf8ok(l) and lineW(f, l) or #l * 6
+    n = n + ((rawget(f, "_wrap") ~= false and width and width > 0) and math.max(1, math.ceil((w - 0.5) / width)) or 1)
   end
   local m = rawget(f, "_maxl"); if m and m > 0 then n = math.min(n, m) end
   return n
@@ -185,9 +203,10 @@ function rect0(f)
     if ay == 0 then t = py elseif ay == 1 then b = py else cy = py end
   end
   local w = size(f, "w")
+  local bothX = (l and r) and true or false
   if l and r then w = r - l elseif l then r = l + w elseif r then l = r - w elseif cx then l = cx - w / 2; r = l + w else l = 0; r = w end
   local h = size(f, "h")
-  if h == nil then h = lines(f, (l and r) and (r - l) or rawget(f, "_w")) * (rawget(f, "_fs") or 12) * 1.2 end
+  if h == nil then h = lines(f, bothX and w or rawget(f, "_w")) * (rawget(f, "_fs") or 12) * 1.2 end
   if t and b then h = b - t elseif t then b = t + h elseif b then t = b - h elseif cy then t = cy - h / 2; b = t + h else t = 0; b = h end
   -- (contenu d'une liste qui défile : décalé de son défilement)
   local p = rawget(f, "_parent")
@@ -233,6 +252,8 @@ function Rendu(root, path, title, crop)
   local cx, cy, cw, ch = 0, 0, W0, H0
   if crop then cx, cy, cw, ch = rect(crop); cx, cy, cw, ch = cx - 16, cy - 16, cw + 32, ch + 32 end
   local out = {}
+  TEXTS = {}
+  local clipNow
   local function emit(f, depth, clipBox)
     if not rawget(f, "_shown") then return end
     local l, t, w, h = rect(f)
@@ -262,10 +283,11 @@ function Rendu(root, path, title, crop)
     if kind == "FontString" then
       local txt = rawget(f, "_text")
       if not txt or txt == "" then return end
+      TEXTS[#TEXTS + 1] = { f = f, l = l, t = t, w = w, h = h, need = f:GetUnboundedStringWidth(), wrap = rawget(f, "_wrap") ~= false, clip = clipNow }
       local c = rawget(f, "_color") or { 1, 1, 1, 1 }
       local jh = rawget(f, "_jh") or "CENTER"
       local nowrap = rawget(f, "_wrap") == false and ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis" or ""
-      out[#out + 1] = string.format('<div class="f" style="%sfont-size:%dpx;color:%s;text-align:%s%s">%s</div>', style, rawget(f, "_fs") or 12, hex(c),
+      out[#out + 1] = string.format('<div class="f %s" style="%sfont-size:%dpx;color:%s;text-align:%s%s">%s</div>', rawget(f, "_face") or "friz", style, rawget(f, "_fs") or 12, hex(c),
         jh == "LEFT" and "left" or jh == "RIGHT" and "right" or "center", nowrap, markup(txt))
       return
     end
@@ -284,11 +306,38 @@ function Rendu(root, path, title, crop)
       return rawget(x, "_seq") < rawget(y, "_seq")
     end)
     local clip = rawget(f, "_clip")
+    local saved = clipNow
+    if clip then clipNow = { l, t, w, h } end
     if clip then out[#out + 1] = '<div class="clip" style="' .. style .. '"><div style="position:absolute;left:' .. string.format("%.0f", -l) .. "px;top:" .. string.format("%.0f", -t) .. 'px">' end
     for _, k in ipairs(kids) do emit(k, depth + 1) end
     if clip then out[#out + 1] = "</div></div>" end
+    clipNow = saved
   end
   emit(root, 0)
+  -- Contrôles : textes coupés, qui se chevauchent, ou qui sortent de la fenêtre
+  local rl, rt, rw, rh = rect(root)
+  local issues = {}
+  local function short(x) return plain(rawget(x.f, "_text")):gsub("\n", " "):sub(1, 60) end
+  local function inClip(x) local c = x.clip; if not c then return true end return x.t + x.h > c[2] and x.t < c[2] + c[4] end
+  for i, a in ipairs(TEXTS) do
+    if inClip(a) then
+      if not a.wrap and a.w > 0 and a.need > a.w + 2 then issues[#issues + 1] = string.format("coupé (%.0f/%.0f px) : %s", a.w, a.need, short(a)) end
+      if a.l < rl - 1 or a.l + math.min(a.w, a.need) > rl + rw + 1 or a.t < rt - 1 or a.t + a.h > rt + rh + 1 then issues[#issues + 1] = "hors de la fenêtre : " .. short(a) end
+      for j = i + 1, #TEXTS do
+        local b = TEXTS[j]
+        if inClip(b) then
+          -- (zone vraiment écrite : la largeur du texte, calée selon l'alignement)
+          local function ink(x) local wd = math.min(x.w > 0 and x.w or x.need, x.need); local jh = rawget(x.f, "_jh") or "CENTER"
+            local l0 = jh == "LEFT" and x.l or jh == "RIGHT" and (x.l + x.w - wd) or (x.l + (x.w - wd) / 2); local hh = math.min(x.h > 0 and x.h or 999, lines(x.f, x.w) * (rawget(x.f, "_fs") or 12)); local top = x.t + (x.h - hh) / 2; return l0, top, wd, hh end
+          local al, at, aw, ah = ink(a); local bl, bt, bw, bh = ink(b)
+          local ox = math.min(al + aw, bl + bw) - math.max(al, bl)
+          local oy = math.min(at + ah, bt + bh) - math.max(at, bt)
+          if ox > 3 and oy > 3 then issues[#issues + 1] = string.format("chevauchement : « %s » / « %s »", short(a), short(b)) end
+        end
+      end
+    end
+  end
+  RENDU_ISSUES = issues
   local fh = io.open(path, "w")
   fh:write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' .. esc(title or "FORGEVER") .. '</title><style>'
     .. 'body{margin:0;width:100vw;height:100vh;position:relative;overflow:hidden;font-family:"Friz Quadrata TT","Frizqt",Georgia,serif;'
@@ -297,6 +346,9 @@ function Rendu(root, path, title, crop)
     .. '.bd{border:2px solid;border-radius:4px}.btn{background:linear-gradient(#8b1a10,#5a0c06);border:1px solid #c9a34a;border-radius:3px}'
     .. '.clip{overflow:hidden}.ic{width:1.1em;height:1.1em;vertical-align:-0.2em}.tx{display:inline-block;width:.9em;height:.9em;background:#777;vertical-align:-0.1em}'
     .. '#s{position:absolute;transform-origin:0 0}'
+    .. '@font-face{font-family:IR;src:url(../../../FORGEVER/Media/Fonts/Inter-Regular.ttf)}@font-face{font-family:IM;src:url(../../../FORGEVER/Media/Fonts/Inter-Medium.ttf)}'
+    .. '@font-face{font-family:IB;src:url(../../../FORGEVER/Media/Fonts/Inter-SemiBold.ttf)}.regular{font-family:IR}.medium{font-family:IM}.bold{font-family:IB}.friz{font-family:Georgia,serif}'
+    .. '.f{white-space:pre-wrap}'
     .. '</style></head><body><div id="s" style="left:' .. -cx .. 'px;top:' .. -cy .. 'px;width:' .. W0 .. 'px;height:' .. H0 .. 'px">' .. table.concat(out, "\n") .. '</div>'
     .. '<script>function fit(){var k=Math.min(innerWidth/' .. cw .. ',innerHeight/' .. ch .. ');var s=document.getElementById("s");s.style.transform="scale("+k+") translate(' .. -cx .. 'px,' .. -cy .. 'px)";s.style.left="0";s.style.top="0"}fit();onresize=fit</script></body></html>')
   fh:close()
