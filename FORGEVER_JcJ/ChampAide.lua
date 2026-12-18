@@ -478,8 +478,12 @@ local function draw()
   local need = math.max(330, sw(win.title) + sw(win.right) + 84)
   for i, x in ipairs(list) do
     local r = row(i)
-    r.l:SetWordWrap(false); r.l:SetText(x[1]); r.r:SetText(x[2])
-    if not x[4] then need = math.max(need, sw(r.l) + (x[2] ~= "" and sw(r.r) + 34 or 20)) end
+    -- (lignes qui passent à la ligne, liste des classes : pas mesurées, et jamais repliées ici : le jeu ne les
+    -- redécoupe pas si le même texte revient, 19/12/2026 « Paladi… »)
+    if not x[4] then
+      r.l:SetWordWrap(false); r.l:SetText(x[1]); r.r:SetText(x[2])
+      need = math.max(need, sw(r.l) + (x[2] ~= "" and sw(r.r) + 34 or 20))
+    end
   end
   win:SetWidth(math.min(520, math.ceil(need)))
   local y = -32
@@ -488,7 +492,10 @@ local function draw()
     r.l:ClearAllPoints(); r.r:ClearAllPoints()
     r.l:SetPoint("TOPLEFT", 10, y); r.r:SetPoint("TOPRIGHT", -10, y); r.r:SetJustifyH("RIGHT")
     -- (ligne longue, liste des classes : sur toute la largeur et sur plusieurs lignes)
-    r.l:SetPoint("RIGHT", win, "RIGHT", (x[4] or x[2] == "") and -10 or -(sw(r.r) + 24), 0); r.l:SetWordWrap(x[4] and true or false)
+    r.l:SetPoint("RIGHT", win, "RIGHT", (x[4] or x[2] == "") and -10 or -(sw(r.r) + 24), 0)
+    -- (repli changé : texte vidé d'abord, pour que le jeu le redécoupe)
+    local wrap = x[4] and true or false
+    if r.l:GetWordWrap() ~= wrap then r.l:SetText(""); r.l:SetWordWrap(wrap) end
     r.l:SetText(x[1]); r.r:SetText(x[2])
     local c = x[3] or { 1, 1, 1 }
     r.l:SetTextColor(1, 1, 1); r.r:SetTextColor(c[1], c[2], c[3])
