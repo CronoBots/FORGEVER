@@ -408,6 +408,7 @@ local function place(row, i, r, right)
   return f:GetWidth() + 8
 end
 
+local descRoom = setmetatable({}, { __mode = "k" }) -- (place de la description sur chaque ligne)
 local function makeRow(v)
   local r = CreateFrame("Button", nil, v)
   r.box = box(r, "BACKGROUND", 6)
@@ -458,12 +459,32 @@ local function infoHeight(v, x)
   local h = v.measure:GetStringHeight()
   return 36 + math.max(14, ns.isNum(h) and math.ceil(h) or 14)
 end
+-- Description longue : la ligne s'agrandit pour l'afficher en entier (2 ou 3 lignes) au lieu de la couper
+local DESC_LINE = 13
+local descLines = setmetatable({}, { __mode = "k" })
+local fill
+local function linesOf(v, x)
+  local note = x.note and x.note() or ""
+  local sig = tostring(ns:Confort(x.key)) .. "|" .. note .. "|" .. (hub.query or "")
+  local c = descLines[x]
+  if c and c.sig == sig then return c.n end
+  local probe = descRoom[v] or makeRow(v) -- (ligne cachée qui sert à mesurer)
+  descRoom[v] = probe
+  fill(probe, x, 0, ROW_H + GAP)
+  probe:Hide()
+  local need, room = probe.desc:GetUnboundedStringWidth(), descRoom[probe]
+  local n = 1
+  if ns.isNum(need) and ns.isNum(room) and room > 40 and need > room then n = math.min(3, math.ceil(need / room)) end
+  descLines[x] = { sig = sig, n = n }
+  return n
+end
 local function heightOf(v, x)
   if x.header then return HEAD_H end
-  return (x.kind == "info" and infoHeight(v, x) or ROW_H) + GAP
+  if x.kind == "info" then return infoHeight(v, x) + GAP end
+  return ROW_H + (linesOf(v, x) - 1) * DESC_LINE + GAP
 end
 
-local function fill(row, x, y, h)
+fill = function(row, x, y, h)
   local s = skin()
   row.x = x
   local nest = (x.parent and (hub.query or "") == "") and 22 or 0
@@ -499,6 +520,8 @@ local function fill(row, x, y, h)
   if x.icon then row.icon:SetTexture(x.icon); row.icon:Show(); left = 46 end
   row.name:SetPoint("TOPLEFT", left, -6); row.name:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
   row.desc:ClearAllPoints(); row.desc:SetPoint("TOPLEFT", left, -23); row.desc:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
+  descRoom[row] = LIST_W - nest - left - right - 6
+  row.desc:SetWordWrap(h - GAP > ROW_H)
   local note = x.note and x.note()
   local d = x.desc or ""
   if note then d = note .. " · " .. d end

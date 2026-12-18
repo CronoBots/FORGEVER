@@ -3,6 +3,16 @@
 -- comme le jeu et écrit une page HTML (cadres en blocs placés au pixel). Sert à regarder chaque page comme un joueur.
 dofile("tools/test/wowmock.lua")
 dofile("tools/rendu/largeurs.lua")
+-- Ce que le jeu donne et que la simulation des tests n'a pas : noms des classes, version lue dans le .toc
+LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Guerrier", PALADIN = "Paladin", HUNTER = "Chasseur", ROGUE = "Voleur", PRIEST = "Prêtre",
+  SHAMAN = "Chaman", MAGE = "Mage", WARLOCK = "Démoniste", DRUID = "Druide" }
+do
+  local v
+  for l in io.lines("FORGEVER/FORGEVER.toc") do v = v or l:match("^## Version:%s*(%S+)") end
+  local old = C_AddOns and C_AddOns.GetAddOnMetadata
+  C_AddOns = C_AddOns or {}
+  C_AddOns.GetAddOnMetadata = function(a, k) if k == "Version" then return v end return old and old(a, k) end
+end
 local F = MockFrame
 local SEQ = 0
 local W0, H0 = 1440, 900
@@ -336,6 +346,10 @@ function Rendu(root, path, title, crop)
         end
       end
     end
+  end
+  for _, x in ipairs(TEXTS) do
+    local t = plain(rawget(x.f, "_text"))
+    if t:find("n'a pas pu s'afficher", 1, true) or t:find("%.lua:%d+:") then issues[#issues + 1] = "ERREUR DE PAGE : " .. t:gsub("\n", " ") end
   end
   RENDU_ISSUES = issues
   local fh = io.open(path, "w")

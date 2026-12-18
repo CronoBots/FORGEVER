@@ -9,12 +9,16 @@ local OUT = os.getenv("RENDU_OUT") or "tools/rendu/sortie"
 os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
 local PAGES = os.getenv("RENDU_PAGES")
 local list = {}
-if PAGES then for p in PAGES:gmatch("[^,]+") do list[#list + 1] = p end
+if PAGES == "reglages" then for _, c in ipairs(ns.CONFORT_CATS) do list[#list + 1] = "set:" .. c.key end
+elseif PAGES then for p in PAGES:gmatch("[^,]+") do list[#list + 1] = p end
 else list = { "home", "gear", "sets", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah",
   "instances", "pvp", "profs", "learn", "chars", "settings:perso" } end
 local done = {}
 for _, p in ipairs(list) do
-  local ok, err = pcall(function() ns:ShowHub(p); RunTimers() end)
+  local ok, err = pcall(function()
+    if p:sub(1, 4) == "set:" then ns:ShowSettings(p:sub(5)) else ns:ShowHub(p) end
+    RunTimers()
+  end)
   local f = WFOHubFrame
   local name = p:gsub("[:/]", "_")
   if ok and f then
