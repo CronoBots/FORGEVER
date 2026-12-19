@@ -102,10 +102,8 @@ ns.ShowSettings = was
 check("un clic : Réglages › Sacs", opened == "sacs", opened)
 local sorted = 0
 C_Container.SortBags = function() sorted = sorted + 1 end
-ns:SetConfort("bagSort", true)
 ns._BagOpened({})
-check("sacs rangés par usage : plus de tri des sacs du jeu à chaque ouverture", sorted == 0, sorted)
-ns:SetConfort("bagSort", false)
+check("plus de tri des sacs du jeu à l'ouverture (option retirée)", sorted == 0 and ns.ConfortRow("bagSort") == nil, sorted)
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

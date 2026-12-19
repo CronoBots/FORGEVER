@@ -2,17 +2,15 @@ local ADDON, ns = ...
 
 -- Confort, sacs du jeu (12/12/2026, pour se passer de Baganator) : niveau d'objet sur les armes et armures, camelote en
 -- noir et blanc, teinte rouge sur ce que tu ne peux pas utiliser, objets sans intérêt assombris chez le PNJ ouvert (marchand : ce qui ne se vend pas ;
--- hôtel des ventes, courrier, échange : ce qui est lié), objets identiques qui clignotent avec Alt, et tri du jeu à
--- l'ouverture des sacs ; ajoutés le même jour : cadre bleu des objets d'un ensemble, « LqE » / « LqU » sur ce qui n'est pas
+-- hôtel des ventes, courrier, échange : ce qui est lié), objets identiques qui clignotent avec Alt (le tri à l'ouverture
+-- a été retiré le 19/12/2026 : « le tri automatique est inutile », il bloquait le jeu une seconde) ; ajoutés le même jour : cadre bleu des objets d'un ensemble, « LqE » / « LqU » sur ce qui n'est pas
 -- encore lié, et les mêmes repères sur les cases de la banque. Idées tirées de la page publique de Baganator et des
 -- réglages du joueur ; code propre à FORGEVER.
 -- Les fenêtres du jeu ne sont pas modifiées : nos textures et textes sont posés dessus et gardés à part (table faible),
--- rien n'est écrit dans les données des boutons. Le tri est celui du bouton du jeu (C_Container.SortBags), lancé depuis
--- l'ouverture des sacs par le joueur, jamais en combat ni avec une fenêtre de PNJ ouverte (vente en cours, banque…).
+-- rien n'est écrit dans les données des boutons.
 
 ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat.", def = false },
-  { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier), ni avec les sacs rangés par usage. Maj maintenu : pas de tri.", def = false },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
   { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = false },
@@ -206,40 +204,7 @@ function ns.ScheduleBagIcons()
   C_Timer.After(0.1, function() pending = false; ns.UpdateBagIcons() end)
 end
 
--- Tri à l'ouverture : la première fenêtre de sac qui s'ouvre (les autres suivent dans le même instant)
-local lastSort
-local function anyOtherShown(self)
-  local other = false
-  pcall(function()
-    if ContainerFrameUtil_EnumerateContainerFrames then
-      for _, f in ContainerFrameUtil_EnumerateContainerFrames() do if f ~= self and f:IsShown() then other = true end end
-    end
-  end)
-  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
-    local f = _G["ContainerFrame" .. i]
-    if f and f ~= self and f:IsShown() then other = true end
-  end
-  if ContainerFrameCombinedBags and ContainerFrameCombinedBags ~= self and ContainerFrameCombinedBags:IsShown() then other = true end
-  return other
-end
--- Fenêtre de PNJ déjà affichée : le jeu ouvre les sacs depuis elle, avant que son événement nous parvienne
-local NPC_FRAMES = { "MerchantFrame", "BankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame" }
-local function npcShown()
-  for _, n in ipairs(NPC_FRAMES) do local f = _G[n]; if f and f.IsShown and f:IsShown() then return true end end
-  return false
-end
-local function opened(self)
-  ns.ScheduleBagIcons()
-  -- Sacs rangés par usage : ils trient eux-mêmes ; trier les sacs du jeu à chaque ouverture ne faisait que bloquer le jeu
-  -- (19/12/2026 : « à l'ouverture du sac il y a une seconde de blocage »)
-  if on("bagView") then return end
-  if not on("bagSort") or next(npc) or npcShown() or anyOtherShown(self) then return end
-  if (InCombatLockdown and InCombatLockdown()) or ns.ConfortPaused() or (CursorHasItem and CursorHasItem()) then return end
-  local t = GetTime and GetTime() or 0
-  if lastSort and t - lastSort < 2 then return end
-  lastSort = t
-  pcall(C_Container.SortBags)
-end
+local function opened() ns.ScheduleBagIcons() end
 ns._BagOpened = opened -- (tests)
 local hooked = setmetatable({}, { __mode = "k" })
 local function hook(f) if f and f.HookScript and not hooked[f] then hooked[f] = true; f:HookScript("OnShow", opened) end end
@@ -291,7 +256,7 @@ ns.ConfortWhen({ "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame
 
 -- Tes réglages de Baganator, repris une seule fois (12/12/2026), comme ceux de OneForAll : seulement ses réglages
 -- enregistrés, lus tant qu'il est encore chargé ; ce que tu as déjà réglé ici n'est pas touché.
-local FROM_BAGANATOR = { bagSort = "auto_sort_on_open", bagUnusable = "icon_mark_unusable", bagFade = "icon_context_fading",
+local FROM_BAGANATOR = { bagUnusable = "icon_mark_unusable", bagFade = "icon_context_fading",
   bagAltSame = "icon_flash_similar_alt", bagGreyJunk = "icon_grey_junk", bagSetMark = "icon_equipment_set_border" }
 local function hasCorner(p, what)
   for k, v in pairs(p) do

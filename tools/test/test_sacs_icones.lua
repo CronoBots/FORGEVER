@@ -1,5 +1,5 @@
 -- Icônes des sacs du jeu (12/12/2026, pour se passer de Baganator) : niveau d'objet, rouge si inutilisable, objets assombris
--- chez un PNJ, objets identiques avec Alt, tri à l'ouverture, reprise des réglages de Baganator, ventes en cours dans
+-- chez un PNJ, objets identiques avec Alt, reprise des réglages de Baganator, ventes en cours dans
 -- les infobulles
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Test" }
@@ -19,7 +19,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
 -- Reprise de Baganator
-check("Baganator : tri à l'ouverture repris", ns:ConfortOn("bagSort") == true)
+check("tri à l'ouverture retiré (19/12/2026) : pas repris, plus d'option", ns.ConfortRow("bagSort") == nil and not ns:ConfortOn("bagSort"))
 check("Baganator : assombrissement coupé repris", ns:ConfortOn("bagFade") == false)
 check("Baganator : niveau d'objet et Alt restent actifs", ns:ConfortOn("bagIlvl") and ns:ConfortOn("bagAltSame"))
 local said, named = false, false
@@ -68,9 +68,9 @@ local clock = 1 -- (juste après le lancement du jeu)
 GetTime = function() return clock end
 local function reopen() cf:Hide(); clock = clock + 10; cf:Show(); cf:Hide() end
 
--- Ouverture des sacs : tri du jeu une fois, puis les marques
+-- Ouverture des sacs : les marques, sans tri du jeu
 cf:Show(); RunTimers()
-check("ouverture : le tri du jeu est lancé une fois", sorted == 1, sorted)
+check("ouverture : plus de tri du jeu", sorted == 0, sorted)
 local function red(j) return made[j].tex[1] and made[j].tex[1]._shown end
 local function fade(j) return made[j].tex[2] and made[j].tex[2]._shown end
 local function grey(j) return made[j].tex[3] and made[j].tex[3]._shown end
@@ -101,28 +101,9 @@ check("Alt : les deux exemplaires brillent, pas l'autre objet", glow(1) and glow
 FireEvent("MODIFIER_STATE_CHANGED", "LALT", 0)
 check("Alt relâché : plus rien ne brille", not glow(1) and not glow(3))
 
--- Tri : pas avec Maj, pas chez un PNJ, pas en combat, pas deux fois de suite
-cf:Hide(); sorted = 0
-clock = clock + 0.5; cf:Show(); cf:Hide()
-check("deux ouvertures de suite : un seul tri", sorted == 0, sorted)
-IsShiftKeyDown = function() return true end
+-- Plus de tri, même plus tard
 reopen()
-IsShiftKeyDown = function() return false end
-check("Maj maintenu : pas de tri", sorted == 0, sorted)
-MerchantFrame = MockFrame.new("MerchantFrame"); MerchantFrame._shown = true
-reopen()
-check("fenêtre de marchand ouverte : pas de tri", sorted == 0, sorted)
-MerchantFrame._shown = false
-InCombatLockdown = function() return true end
-reopen()
-InCombatLockdown = function() return false end
-check("en combat : pas de tri", sorted == 0, sorted)
-reopen()
-check("plus tard, sans rien de tout ça : le tri revient", sorted == 1, sorted)
-sorted = 0
-ns:SetConfort("bagSort", false)
-reopen()
-check("option coupée : pas de tri", sorted == 0, sorted)
+check("réouverture : toujours pas de tri", sorted == 0, sorted)
 
 -- Options coupées : les marques s'effacent
 ns:SetConfort("bagIlvl", false); ns:SetConfort("bagUnusable", false); RunTimers()

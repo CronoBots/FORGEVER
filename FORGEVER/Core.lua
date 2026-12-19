@@ -859,7 +859,8 @@ function ns:InitDB()
   -- Après la 3.10.2 : jeux de la guilde retirés à la demande (« ça surcharge pour rien ») : parties, place de la
   -- fenêtre, dernier jeu choisi, option, bouton du menu et info de la barre oubliés, profils de réglages compris ;
   -- lueur sur le sort d'un buff manquant dans les barres retirée aussi (« juste le message dans le cadre avec l'icône »)
-  local GONE = { "guildGames", "buffBar" }
+  -- 19/12/2026 : tri des sacs à l'ouverture retiré (« le tri automatique est inutile », il bloquait le jeu une seconde)
+  local GONE = { "guildGames", "buffBar", "bagSort" }
   db.gameStats, db.jeuxPos, db.jeu = nil, nil, nil
   if type(db.frozen310) == "table" then for _, k in ipairs(GONE) do db.frozen310[k] = nil end end
   local function drop(list, key)

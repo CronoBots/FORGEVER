@@ -10,8 +10,8 @@ local function layout()
 end
 local L = layout()
 WFO_DB = { optsV = 10, gameStats = { ["Drakotan Dubois-"] = { by = { D = { w = 1, l = 0, d = 0, n = 1 } }, log = {} } },
-  jeuxPos = { l = 10, t = 20 }, jeu = "M", confort = { guildGames = true, bagSort = true }, frozen310 = { guildGames = true, bagSort = true },
-  profiles = { Raid = { c = { guildGames = true, bagSort = false }, o = {}, l = layout() } },
+  jeuxPos = { l = 10, t = 20 }, jeu = "M", confort = { guildGames = true, bagFade = true, bagSort = true }, frozen310 = { guildGames = true, bagFade = true },
+  profiles = { Raid = { c = { guildGames = true, bagFade = false }, o = {}, l = layout() } },
   hiddenPages = L.hiddenPages, navOrder = L.navOrder, toolBar = L.toolBar }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -24,13 +24,14 @@ local function same(a, b) return table.concat(a or {}, " ") == table.concat(b, "
 -- 1) La sauvegarde : ce qui venait des jeux est effacé, le reste gardé
 local db = WFO_DB
 check("parties, place de la fenêtre et dernier jeu effacés", db.gameStats == nil and db.jeuxPos == nil and db.jeu == nil)
-check("option effacée, les autres gardées", db.confort.guildGames == nil and db.confort.bagSort == true)
-check("réglages de départ : seulement l'option des jeux oubliée", db.frozen310.guildGames == nil and db.frozen310.bagSort == true)
+check("option effacée, les autres gardées", db.confort.guildGames == nil and db.confort.bagFade == true)
+check("tri des sacs à l'ouverture retiré : oublié aussi", db.confort.bagSort == nil)
+check("réglages de départ : seulement l'option des jeux oubliée", db.frozen310.guildGames == nil and db.frozen310.bagFade == true)
 check("bouton masqué « Jeux » oublié, « Carte » reste masquée", db.hiddenPages["g:games"] == nil and db.hiddenPages["g:map"] == true)
 check("ordre du menu de la guilde sans « Jeux »", same(db.navOrder.guild, { "g:bank" }), table.concat(db.navOrder.guild, " "))
 check("barre d'infos : plus d'info des jeux, le reste dans l'ordre", db.toolBar.items.games == nil and db.toolBar.items.gold == true and same(db.toolBar.order, { "gold", "time" }))
 local p = db.profiles.Raid
-check("profil « Raid » : option des jeux oubliée, ses autres choix gardés", p.c.guildGames == nil and p.c.bagSort == false)
+check("profil « Raid » : option des jeux oubliée, ses autres choix gardés", p.c.guildGames == nil and p.c.bagFade == false)
 check("profil « Raid » : menu et barre nettoyés", p.l.hiddenPages["g:games"] == nil and p.l.hiddenPages["g:map"] == true
   and same(p.l.navOrder.guild, { "g:bank" }) and p.l.toolBar.items.games == nil and same(p.l.toolBar.order, { "gold", "time" }))
 
