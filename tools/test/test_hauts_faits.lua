@@ -79,41 +79,73 @@ check("page : classements puis tes hauts faits", txt:find("1. Orizine | 300 pts"
 check("page : ta place dans le sous-titre", clean(hub.pageSub._text):find("2e dans ta guilde", 1, true) ~= nil, hub.pageSub._text)
 check("menu : titre Hauts faits", clean(hub.pageTitle._text):find("Hauts faits", 1, true) ~= nil, hub.pageTitle._text)
 
--- 6) Section « Hauts faits » de la fenêtre, façon fenêtre du jeu (19/12/2026) : catégories, obtenus avec leur date,
--- à faire en gris avec leur avancement, filtre
+-- 6) Section « Hauts faits » : ceux du jeu (Forever : « Défis hérités », table Achievement du client), lus par les
+-- fonctions classiques du jeu (19/12/2026 : « ce ne sont pas tous ceux qui existaient ») ; étapes FORGEVER en plus
+local CATS = { [10] = { "Aventure", -1 }, [11] = { "Exploration", 10 }, [20] = { "Artisanat", -1 }, [30] = { "Do Not Display", -1 }, [1] = { "Statistiques", -1 }, [2] = { "Combat", 1 } }
+local ACH = {
+  [10] = { { 62054, "Seigneur Valthalak tué", "Terminer la suite de quêtes…", false } },
+  [11] = { { 776, "Exploration de la forêt d'Elwynn", "Explorer la forêt d'Elwynn…", true, 12, 11, 26 }, { 62355, "Exploration de Kalimdor", "Découvrir les cartes de Kalimdor…", false } },
+  [20] = { { 62015, "Forgeron (compagnon)", "Atteindre 150 points en forge…", false } },
+  [2] = { { 9001, "Morts totales" } },
+}
+local BYID = {}
+for c, l in pairs(ACH) do for _, a in ipairs(l) do BYID[a[1]] = a end end
+local CRIT = { [62355] = { { "Durotar", true }, { "Mulgore", false }, { "Les Tarides", true } }, [62015] = { { "Forge", false, 120, 150, 1 } } }
+function GetCategoryList() return { 10, 11, 20, 30 } end
+function GetStatisticsCategoryList() return { 2 } end
+function GetCategoryInfo(id) local c = CATS[id]; if c then return c[1], c[2], 0 end end
+function GetCategoryNumAchievements(id) local l = ACH[id] or {}; local d = 0; for _, a in ipairs(l) do if a[4] then d = d + 1 end end return #l, d, #l - d end
+function GetAchievementInfo(a, b)
+  local x = b and (ACH[a] or {})[b] or (not b and BYID[a])
+  if not x then return nil end
+  return x[1], x[2], 0, x[4] or false, x[6], x[5], x[7], x[3], 0, 136243, "", false, x[4] and true or false
+end
+function GetAchievementNumCriteria(id) return #(CRIT[id] or {}) end
+function GetAchievementCriteriaInfo(id, i) local c = CRIT[id][i]; return c[1], 0, c[2], c[3] or 0, c[4] or 1, "", c[5] or 0 end
+function GetLatestCompletedAchievements() return 776 end
+function GetStatistic(id) return id == 9001 and "42" or "--" end
 local secs = {}
 for _, s in ipairs(ns._HubSections()) do secs[#secs + 1] = s.label end
 check("section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) ~= nil, table.concat(secs, " | "))
 ns:ShowHub("achievements")
-check("ouverte sur le résumé, son menu de catégories", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons["ach:lvl"] ~= nil and hub.navButtons["ach:pvp"] ~= nil and not hub.navGuild)
+local function navKeys() local t = {}; for _, n in ipairs(ns.NavOrdered("ach")) do t[#t + 1] = n[1] end return table.concat(t, " ") end
+check("menu : résumé, catégories du jeu qui ont des hauts faits, statistiques, étapes, classements", navKeys() == "ach:summary ach:cat:10 ach:cat:20 ach:stats ach:forgever ach:rank settings", navKeys())
+check("ouverte sur le résumé, son menu", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons["ach:cat:10"] ~= nil and not hub.navGuild)
 check("onglet de la section allumé", hub.sections.ach and hub.sections.ach.active)
 local function shownRows()
   local out = {}
-  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.right2 and r.right2._text or "") end end
+  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.isHead and (r.headCount._text or "") or (r.right2 and r.right2._text or "")) end end
   return table.concat(out, "\n")
 end
 local sum = shownRows()
-check("résumé : points, catégories, derniers obtenus", sum:find(p .. " points", 1, true) and sum:find("Niveaux", 1, true) and sum:find("Derniers obtenus", 1, true), sum)
-ns:ShowHub("ach:lvl")
-local lv = shownRows()
-check("catégorie Niveaux : ses hauts faits obtenus", hub.secView == "ach:lvl" and lv:find("Obtenus", 1, true) and clean(hub.pageTitle._text) == "Niveaux", lv)
-check("obtenu : sa date", lv:find("Niveau 40 | Obtenu le", 1, true) ~= nil, lv)
-check("bouton du menu allumé", hub.navButtons["ach:lvl"].bar:IsShown() and not hub.navButtons["ach:summary"].bar:IsShown())
-ns:ShowHub("ach:pvp")
-local gd = shownRows()
-check("catégorie JcJ : à faire puis obtenus", (gd:find("À faire", 1, true) or 0) < (gd:find("Obtenus", 1, true) or 0) and gd:find("À faire", 1, true) ~= nil, gd)
-check("à faire : son pourcentage", gd:find("%d+ %%") ~= nil, gd)
+check("résumé : obtenus sur le total, catégories, derniers obtenus", sum:find("1 hauts faits obtenus sur 4", 1, true) and sum:find("Aventure | ", 1, true) and sum:find("Derniers obtenus", 1, true) and sum:find("Obtenu le 12/11/2026", 1, true), sum)
+ns:ShowHub("ach:cat:10")
+local av = shownRows()
+check("catégorie Aventure : la sienne puis sa sous-catégorie Exploration", clean(hub.pageTitle._text) == "Aventure" and av:find("Seigneur Valthalak tué", 1, true) and av:find("Exploration | 1 / 2", 1, true), av)
+check("obtenu : en or avec sa date", av:find("Exploration de la forêt d'Elwynn | Obtenu le 12/11/2026", 1, true) ~= nil, av)
+check("à faire : critères faits sur le total", av:find("Exploration de Kalimdor | 2 / 3", 1, true) ~= nil, av)
+check("bouton du menu allumé", hub.navButtons["ach:cat:10"].bar:IsShown() and not hub.navButtons["ach:summary"].bar:IsShown())
+-- Clic : ses critères
+for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.title == "Exploration de Kalimdor" then r.data.onClick() end end
+av = shownRows()
+check("déplié : ses critères, cochés ou non", av:find("✓ Durotar", 1, true) and av:find("Mulgore", 1, true), av)
+ns:ShowHub("ach:cat:20")
+check("barre d'avancement d'un seul critère : 120 / 150", shownRows():find("Forgeron (compagnon) | 120 / 150", 1, true) ~= nil, shownRows())
 check("filtre Tous / Obtenus / À faire", hub.toolButtons[1]:IsShown())
--- Hauts faits coupés : la page le dit, un bouton les allume
+ns:ShowHub("ach:stats")
+check("statistiques du jeu", shownRows():find("Morts totales", 1, true) ~= nil, shownRows())
+ns:ShowHub("ach:forgever")
+check("étapes FORGEVER à part, avec leurs points", shownRows():find("Niveau 40 | Obtenu le", 1, true) ~= nil, shownRows())
+-- Étapes coupées : la page le dit, un bouton les allume
 local was = ns:Confort("achievements")
 ns:SetConfort("achievements", false)
-ns:ShowHub("achievements")
-check("coupés : message et bouton pour allumer", clean(hub.free._text):find("coupés", 1, true) ~= nil and clean(hub.toolButtons[1].text._text) == "Allumer les hauts faits", hub.free._text)
+ns:ShowHub("ach:forgever")
+check("coupées : message et bouton pour allumer", clean(hub.free._text):find("coupées", 1, true) ~= nil and clean(hub.toolButtons[1].text._text) == "Allumer les étapes", hub.free._text)
 hub.toolButtons[1]._scripts.OnClick(hub.toolButtons[1], "LeftButton")
-check("un clic : allumés", ns:Confort("achievements") == true)
+check("un clic : allumées", ns:Confort("achievements") == true)
 ns:SetConfort("achievements", was)
 -- Retour au personnage : son menu revient
 ns:ShowHub("home")
-check("retour au personnage : son menu", hub.navButtons.home ~= nil and hub.navButtons["ach:lvl"] == nil and hub.side == "perso")
+check("retour au personnage : son menu", hub.navButtons.home ~= nil and hub.navButtons["ach:cat:10"] == nil and hub.side == "perso")
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

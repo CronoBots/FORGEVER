@@ -2684,7 +2684,8 @@ end
 local NAV_FIXED = { home = true, ["g:overview"] = true }
 function ns.NavOrdered(guildMenu)
   if type(guildMenu) == "string" then
-    for _, s in ipairs(HX.sections) do if s.key == guildMenu then return s.nav end end
+    -- (menu fait à l'ouverture : catégories des hauts faits lues dans le jeu)
+    for _, s in ipairs(HX.sections) do if s.key == guildMenu then if s.refresh then pcall(s.refresh) end return s.nav end end
     return {}
   end
   local nav = guildMenu and GUILD_NAV or NAV

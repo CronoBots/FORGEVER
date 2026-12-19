@@ -88,8 +88,7 @@ local function scanNodes(t)
         if contested then L.contested[sig] = true; L.owned[sig] = nil end
         n.prev, n.sig, n.t = was, sig, t
         -- (annoncée : son temps vient de l'annonce, gardé)
-        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false end
-        n.exact = left ~= nil
+        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false; n.exact = left ~= nil end
       elseif left then
         n.ends, n.exact = t + left, true
       end
@@ -131,13 +130,35 @@ end
 -- mine ! » (et en anglais : « has assaulted the Stables! … in 1 minute! », « has defended », « has taken »). Le nom de
 -- la base est cherché parmi les points de la carte ; l'annonce donne la durée, la carte ne sert plus qu'à la place.
 local function fold(s) return ns.Fold and ns.Fold(s) or s:lower() end
+-- Nom d'une base sans article ni pluriel (« l'écurie », « L’Écurie », « les écuries » → « ecurie »)
+local function bare(s)
+  s = fold(s):gsub("’", "'")
+  s = s:gsub("^l'", ""):gsub("^la ", ""):gsub("^le ", ""):gsub("^les ", ""):gsub("^the ", "")
+  return (s:gsub("s$", ""))
+end
 local function nodeIn(low)
   local best, bl
+  low = low:gsub("’", "'")
   for id, n in pairs(game.nodes) do
-    local nm = str(n.name) and fold(n.name)
-    if nm and #nm >= 3 and low:find(nm, 1, true) and (not bl or #nm > bl) then best, bl = n, #nm end
+    local nm = str(n.name) and bare(n.name)
+    if nm and #nm >= 3 and low:find(nm, 1, true) and (not bl or #nm > bl) and not (tostring(id):find("^say:") and best) then best, bl = n, #nm end
   end
   return best
+end
+-- Base vue d'abord dans une annonce puis sur la carte : réunies (la place sur la carte, pour le temps sous le point)
+local function mergeSaid()
+  for id, s in pairs(game.nodes) do
+    if tostring(id):find("^say:") then
+      local key = bare(s.name)
+      for id2, n in pairs(game.nodes) do
+        if id2 ~= id and not tostring(id2):find("^say:") and str(n.name) and bare(n.name) == key then
+          n.ends, n.exact, n.side, n.said, n.said_kind, n.start = s.ends, s.exact, s.side, s.said, s.said_kind, s.start
+          game.nodes[id] = nil
+          break
+        end
+      end
+    end
+  end
 end
 local function onBaseAnnounce(msg, t)
   local low = fold(msg)
@@ -151,22 +172,25 @@ local function onBaseAnnounce(msg, t)
     -- (base pas encore vue sur la carte : son nom pris dans l'annonce)
     local nm = msg:match("a pris (.-)%s*!") or msg:match("a attaqué (.-)%s*!") or msg:match("assaulted (.-)%s*!")
     if nm then
-      nm = nm:gsub("^l'", ""):gsub("^la ", ""):gsub("^le ", ""):gsub("^les ", ""):gsub("^the ", "")
-      if #nm >= 3 then n = { name = ns.CapFirst and ns.CapFirst(nm) or nm }; game.nodes["say:" .. fold(nm)] = n end
+      nm = nm:gsub("’", "'"):gsub("^[lL]'", ""):gsub("^[lL]a ", ""):gsub("^[lL]e ", ""):gsub("^[lL]es ", ""):gsub("^[tT]he ", "")
+      if #nm >= 3 then n = { name = ns.CapFirst and ns.CapFirst(nm) or nm }; game.nodes["say:" .. bare(nm)] = n end
     end
   end
   if not n then return false end
   local L = learned(game.map)
   n.said, n.said_kind = t, kind
   if kind == "assault" then
-    n.ends, n.exact = t + secs, false
+    -- (temps donné par l'annonce, à la seconde près : sans « ~ » ; camp qui la prendra : couleur de la base)
+    n.ends, n.exact = t + secs, true
+    local after = low:match("!(.*)$") or low
+    n.side = after:find("horde") and "Horde" or after:find("alliance") and "Alliance" or nil
     if n.sig then L.contested[n.sig] = nil end
   else
     if kind == "taken" and n.ends and n.start and math.abs((t - n.start) - duration(game.map)) <= 15 then
       L.sum, L.n = (L.sum or 0) + (t - n.start), (L.n or 0) + 1
       if L.n > 20 then L.sum, L.n = L.sum / L.n * 20, 20 end
     end
-    n.ends = false
+    n.ends, n.side = false, nil
     game.controlAt = t
   end
   if kind == "assault" then n.start = t end
@@ -443,7 +467,9 @@ local function mapTimers(t)
             l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, math.floor(w * 0.02)), "OUTLINE")
             local left = n.ends - t
             l:SetText((n.exact and "" or "~") .. clock(left))
-            if left <= 10 then l:SetTextColor(1, 0.3, 0.3) else l:SetTextColor(1, 0.82, 0) end
+            -- (couleur du camp qui la prendra, rouge vif dans les dix dernières secondes)
+            local c = left <= 10 and { 1, 0.25, 0.25 } or (n.side == "Alliance" and { 0.4, 0.65, 1 }) or (n.side == "Horde" and { 1, 0.45, 0.35 }) or { 1, 0.82, 0 }
+            l:SetTextColor(c[1], c[2], c[3])
             l:ClearAllPoints(); l:SetPoint("TOP", m.holder, "TOPLEFT", n.x * w, -n.y * h - w * 0.022)
             l:Show()
           end
@@ -510,9 +536,10 @@ local function overlayLines(list)
   -- (bases attaquées sur une ligne, la plus pressée d'abord ; rouge dans les dix dernières secondes)
   if #bases > 0 then
     local parts = {}
+    local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
     for _, x in ipairs(bases) do
-      local c = x[3]
-      parts[#parts + 1] = string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), x.short)
+      -- (nom dans la couleur du camp qui la prendra, temps en blanc, rouge dans les dix dernières secondes)
+      parts[#parts + 1] = "|cff" .. hex(x.col) .. x.short .. "|r |cff" .. (x.urgent and "ff4d4d" or "ffffff") .. x.time .. "|r"
     end
     table.insert(out, 1, { table.concat(parts, "    "), { 1, 1, 1 } })
   end
@@ -555,8 +582,10 @@ local function lines(t)
     table.sort(list, function(x, y) return x.ends < y.ends end)
     for _, n in ipairs(list) do
       local left = n.ends - t
-      out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée"), (n.exact and "" or "~") .. clock(left),
-        left <= 10 and { 1, 0.3, 0.3 } or { 1, 0.82, 0 }, k = "base", short = n.name .. " " .. (n.exact and "" or "~") .. clock(left) }
+      local col = (n.side and SIDE[n.side]) or { 1, 0.82, 0 }
+      local who = n.side and (" · " .. ns.Tr(n.side == "Alliance" and "Alliance" or "Horde")) or ""
+      out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, (n.exact and "" or "~") .. clock(left),
+        left <= 10 and { 1, 0.3, 0.3 } or col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), urgent = left <= 10, col = col }
     end
   end
   if on("bgHelperFlags") then
@@ -635,7 +664,7 @@ local function draw()
   if not game.uiMap and C_Map and C_Map.GetBestMapForUnit then
     local ok, m = pcall(C_Map.GetBestMapForUnit, "player"); game.uiMap = ok and num(m) or nil
   end
-  if on("bgHelperBases") then scanNodes(t) end
+  if on("bgHelperBases") then scanNodes(t); mergeSaid() end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t) end
   if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then game.ranks = game.ranks or {}; scanTeams(t) end
@@ -704,6 +733,7 @@ f:SetScript("OnEvent", function(_, event, msg)
   if event:find("^CHAT_MSG_BG_SYSTEM") then
     if not (on("bgHelperFlags") or on("bgHelperBases")) then return end
     if game and on("bgHelperBases") then scanNodes(now()) end -- (noms des bases à jour avant de lire l'annonce)
+    if game and on("bgHelperBases") then onAnnounce(msg); mergeSaid(); draw() return end
     onAnnounce(msg)
   elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET" or event == "UPDATE_BATTLEFIELD_SCORE") and not game then
     return
