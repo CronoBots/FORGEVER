@@ -82,12 +82,14 @@ G = ns._BagViewGroups
 local order = {}
 for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
 check("ordre : foyer, équipement, consommables, métiers, artisanat, marques, quêtes, autres, inutile, libres, munitions tout en bas",
-  table.concat(order, " ") == "hearth equip cons prof craft marks quest other junk free ammo", table.concat(order, " "))
+  table.concat(order, " ") == "hearth equip boe cons prof craft marks quest other junk free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
 check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
 -- JcJ : marques d'Arathi même quand le jeu les dit « objet de quête », étendard de bataille, marques des Sombrelances
-check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[6][2] == "JcJ", ns.BAG_VIEW_ORDER[6][2])
+check("équipement lié : rubrique « Équipement lié »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = true }, {}) == "equip")
+check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[3][2] == "Lié quand équipé")
+check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[7][2] == "JcJ", ns.BAG_VIEW_ORDER[7][2])
 check("marque d'Arathi (objet de quête) : en JcJ", ns.BagCategory({ itemID = 20559, quality = 2 }, { isQuestItem = true }) == "marks")
 check("étendard de bataille de la Horde : en JcJ", ns.BagCategory({ itemID = 18607, quality = 1 }, {}) == "marks")
 check("marque des îles des Sombrelances : en JcJ", ns.BagCategory({ itemID = 274895, quality = 2 }, {}) == "marks")

@@ -5921,6 +5921,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Équipement bientôt cassé"] = "Gear about to break",
   ["Équipement des membres"] = "Members' gear",
   ["Équipement et infobulles"] = "Gear and tooltips",
+  ["Équipement lié"] = "Bound gear",
   ["Équipement, améliorations, talents, donjons, métiers, hôtel des ventes, sacs, infobulles et alertes"] = "Gear, upgrades, talents, dungeons, professions, auction house, bags, tooltips and alerts",
   ["Équipement, améliorations, talents, sorts"] = "Gear, upgrades, talents, spells",
   ["Équipement, donjons, métiers, hôtel des ventes, infobulles et alertes"] = "Gear, dungeons, professions, auction house, tooltips and alerts",

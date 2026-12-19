@@ -15,7 +15,7 @@ local ADDON, ns = ...
 local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 12, 10, 17
 local SEP, INNER = 16, COLS * (SIZE + GAP) - GAP -- (écart entre deux rubriques d'une ligne, largeur utile)
 local ORDER = {
-  { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "cons", "Consommables" },
+  { "hearth", "Pierre de foyer" }, { "equip", "Équipement lié" }, { "boe", "Lié quand équipé" }, { "cons", "Consommables" },
   { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "JcJ" }, { "quest", "Quêtes" },
   { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
@@ -77,7 +77,11 @@ function ns.BagCategory(info, quest)
   if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
   if type(quest) == "table" and quest.isQuestItem then return "quest" end
   if PROF[id] then return "prof" end
-  return CLASS[classID or -1] or "other"
+  local cat = CLASS[classID or -1] or "other"
+  -- Équipement en deux (19/12/2026 : « les objets liés au personnage et ceux liés quand équipés, possibles de revendre ») :
+  -- pas encore lié, il peut se vendre à l'HV ou s'échanger
+  if cat == "equip" and info.isBound == false then return "boe" end
+  return cat
 end
 
 -- Prix de revente d'une case (pile entière), 0 si invendable ou pas encore connu du jeu
