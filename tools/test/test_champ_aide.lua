@@ -163,6 +163,55 @@ check("drapeau revenu : plus de ligne", text() == "", text())
 -- Sous-option coupée
 FLAGS = { "AllianceFlag" }; ns:SetConfort("bgHelperFlags", false); NOW = NOW + 1; H.draw()
 check("drapeaux coupés : rien", text() == "", text())
+-- Bases lues dans les annonces du champ de bataille (19/12/2026 : rien vu alors que le chat l'annonçait), même quand
+-- le dessin du point ne change pas comme prévu (durée apprise faussée, arrivé en cours de partie)
+ns:SetConfort("bgHelperOverlay", false)
+INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw(); INST = { "Bassin d'Arathi", "pvp", 0, "", 15, 0, false, 529 }
+C_AreaPoiInfo.GetAreaPOIForMap = function() return { 1, 2 } end
+POI[1] = { name = "Ferme", textureIndex = 20 }; POI[2] = { name = "Écurie", textureIndex = 30 }; NOW = NOW + 5; H.draw()
+local L = ns.db.bgLearn[529]
+L.owned["#31"] = true -- (état faussé par une ancienne partie)
+H.announce("Nyrxa Valdrel a pris l'écurie ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !")
+POI[2] = { name = "Écurie", textureIndex = 31 }; H.draw()
+check("annonce : écurie attaquée, 1 minute", text():find("Écurie attaquée | ~1:00", 1, true) ~= nil, text())
+local ks = {}; for k in pairs(L.owned) do ks[#ks+1] = "o" .. k end; for k in pairs(L.contested) do ks[#ks+1] = "c" .. k end
+check("annonce : l'état faussé est oublié", not L.owned["#31"] and L.contested["#31"], table.concat(ks, " "))
+NOW = NOW + 20; H.draw()
+check("le temps descend", text():find("Écurie attaquée | ~0:40", 1, true) ~= nil, text())
+H.announce("Muhphisto Hatehoof a défendu l'écurie !")
+H.draw()
+check("défendue : plus de temps", text():find("Écurie", 1, true) == nil, text())
+POI[1] = { name = "Farm", textureIndex = 20 }; H.draw()
+H.announce("Muhphisto Hatehoof has assaulted the Farm! If left unchallenged, the Horde will claim it in 1 minute!")
+H.draw()
+check("annonce en anglais aussi", text():find("Farm attaquée | ~1:00", 1, true) ~= nil, text())
+H.announce("The Horde has taken the Farm!")
+H.draw()
+check("prise (anglais) : plus de temps", text():find("Farm attaquée", 1, true) == nil, text())
+POI[1] = { name = "Ferme", textureIndex = 20 }; H.draw()
+H.announce("Kitty a pris la ferme ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
+H.announce("La Horde a pris la ferme !")
+H.draw()
+check("prise : plus de temps", text():find("Ferme attaquée", 1, true) == nil, text())
+H.announce("Kitty a pris la mine ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
+H.draw()
+check("base pas encore vue sur la carte : nom pris dans l'annonce", text():find("Mine attaquée | ~1:00", 1, true) ~= nil, text())
+-- Aperçu : sous la ligne des bases tenues qui déborde du cadre du score (19/12/2026 : « ça se superpose »)
+ns:SetConfort("bgHelperOverlay", true)
+UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
+local top = UIWidgetTopCenterContainerFrame
+top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end
+local row = CreateFrame("Frame", nil, top); row.GetBottom = function() return 676 end; row.GetEffectiveScale = function() return 1 end; row:Show()
+top.GetChildren = function() return row end; top.GetRegions = function() return end
+row.GetChildren = function() return end; row.GetRegions = function() return end
+H.draw()
+local o = ns._BGOverlay()
+local rel, oy
+local sp = o.SetPoint
+o.SetPoint = function(self, a, r, b, x, y) rel, oy = r, y; return sp(self, a, r, b, x, y) end
+H.draw()
+check("aperçu sous ce qui déborde du score", rel == top and oy == -28, tostring(oy))
+UIWidgetTopCenterContainerFrame = nil
 -- Hors du champ de bataille
 INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
 check("hors du champ de bataille : fenêtre cachée", text() == "")

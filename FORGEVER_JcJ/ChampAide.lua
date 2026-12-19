@@ -15,7 +15,7 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- Le rythme de points par base n'est pas pris dans une table : celle du wiki date d'après le jeu d'origine (victoire à
 -- 1 500 et non 2 000). Il est mesuré en partie, depuis la dernière base prise ou défendue.
 
-local overlayOn -- (plus bas)
+local overlayOn, overflow -- (plus bas)
 local function num(v) return ns.isNum(v) and v or nil end
 local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
@@ -68,11 +68,13 @@ local function scanNodes(t)
         -- Vue pour la première fois : tenue ou neutre, sauf si le jeu donne un temps
         n = { name = p.name, sig = sig, t = t, ends = left and t + left or false, exact = left ~= nil }
         game.nodes[id] = n
-        if not left and game.fresh then L.owned[sig] = true end
+        -- (début de partie seulement : arrivé en cours de partie, une base peut déjà être attaquée)
+        if not left and game.fresh and (game.started or 0) >= t - 5 and not L.contested[sig] then L.owned[sig] = true end
       elseif sig ~= n.sig then
         local was, since = n.sig, t - n.t
         local contested
         if left then contested = true
+        elseif n.said and t - n.said < 5 then contested = n.said_kind == "assault" -- (annonce du champ de bataille juste avant : elle prime)
         elseif n.ends and math.abs(since - dur) <= 8 then
           -- Fin du temps : la base est prise (durée réelle retenue)
           contested = false
@@ -83,9 +85,10 @@ local function scanNodes(t)
         elseif n.ends and sig == n.prev then contested = false; L.owned[sig] = true; game.controlAt = t -- (revenue à l'état d'avant : défendue)
         elseif L.owned[sig] then contested = false
         else contested = true end
-        if contested then L.contested[sig] = true end
+        if contested then L.contested[sig] = true; L.owned[sig] = nil end
         n.prev, n.sig, n.t = was, sig, t
-        n.ends = contested and (left and t + left or t + dur) or false
+        -- (annoncée : son temps vient de l'annonce, gardé)
+        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false end
         n.exact = left ~= nil
       elseif left then
         n.ends, n.exact = t + left, true
@@ -123,8 +126,56 @@ local function scanFlags(t)
   for side in pairs(game.flags) do if not out[side] then game.flags[side] = nil; game.carrier[side] = nil end end
 end
 -- « Le drapeau de la Horde a été ramassé par X ! » / « The Horde flag was picked up by X! »
+-- Bases annoncées par le champ de bataille (19/12/2026 : rien n'était vu sur la carte) : « X a pris l'écurie ! Si
+-- personne n'intervient, l'Alliance s'en emparera dans 1 minute ! », « X a défendu la ferme ! », « La Horde a pris la
+-- mine ! » (et en anglais : « has assaulted the Stables! … in 1 minute! », « has defended », « has taken »). Le nom de
+-- la base est cherché parmi les points de la carte ; l'annonce donne la durée, la carte ne sert plus qu'à la place.
+local function fold(s) return ns.Fold and ns.Fold(s) or s:lower() end
+local function nodeIn(low)
+  local best, bl
+  for id, n in pairs(game.nodes) do
+    local nm = str(n.name) and fold(n.name)
+    if nm and #nm >= 3 and low:find(nm, 1, true) and (not bl or #nm > bl) then best, bl = n, #nm end
+  end
+  return best
+end
+local function onBaseAnnounce(msg, t)
+  local low = fold(msg)
+  local mins = low:match("dans (%d+) minute") or low:match("in (%d+) minute")
+  local secs = mins and tonumber(mins) * 60
+  local kind = secs and "assault" or ((low:find("defendu") or low:find("defended")) and "defend")
+    or ((low:find("empare") or low:find("a pris") or low:find("has taken") or low:find("captured") or low:find("pris le controle")) and "taken") or nil
+  if not kind then return false end
+  local n = nodeIn(low)
+  if not n and kind == "assault" then
+    -- (base pas encore vue sur la carte : son nom pris dans l'annonce)
+    local nm = msg:match("a pris (.-)%s*!") or msg:match("a attaqué (.-)%s*!") or msg:match("assaulted (.-)%s*!")
+    if nm then
+      nm = nm:gsub("^l'", ""):gsub("^la ", ""):gsub("^le ", ""):gsub("^les ", ""):gsub("^the ", "")
+      if #nm >= 3 then n = { name = ns.CapFirst and ns.CapFirst(nm) or nm }; game.nodes["say:" .. fold(nm)] = n end
+    end
+  end
+  if not n then return false end
+  local L = learned(game.map)
+  n.said, n.said_kind = t, kind
+  if kind == "assault" then
+    n.ends, n.exact = t + secs, false
+    if n.sig then L.contested[n.sig] = nil end
+  else
+    if kind == "taken" and n.ends and n.start and math.abs((t - n.start) - duration(game.map)) <= 15 then
+      L.sum, L.n = (L.sum or 0) + (t - n.start), (L.n or 0) + 1
+      if L.n > 20 then L.sum, L.n = L.sum / L.n * 20, 20 end
+    end
+    n.ends = false
+    game.controlAt = t
+  end
+  if kind == "assault" then n.start = t end
+  return true
+end
+ns._BGBaseAnnounce = function(msg) if game then return onBaseAnnounce(msg, now()) end end -- (tests)
 local function onAnnounce(msg)
   if not game or not str(msg) or (issecretvalue and issecretvalue(msg)) then return end
+  if on("bgHelperBases") and onBaseAnnounce(msg, now()) then return end
   local low = msg:lower()
   local side = low:find("horde") and "Horde" or low:find("alliance") and "Alliance" or nil
   if not side then return end
@@ -420,6 +471,33 @@ end
 -- Demandé le 19/12/2026 : « un aperçu sur l'écran près des autres indications de bg officielles »
 local function topScore() local f = _G.UIWidgetTopCenterContainerFrame; return f and f.GetBottom and f or nil end
 overlayOn = function() return on("bgHelperOverlay") end
+-- Ce qui dépasse sous le cadre du score : la ligne des bases tenues (icônes et nombres) déborde du cadre ; l'aperçu
+-- passe dessous (19/12/2026 : « ça se superpose »)
+function overflow(top)
+  local b0, s0 = top:GetBottom(), top.GetEffectiveScale and top:GetEffectiveScale() or 1
+  if not num(b0) then return 0 end
+  local low = b0 * s0
+  local function walk(f, depth)
+    if depth > 4 then return end
+    local okR, regions = pcall(function() return { f:GetRegions() } end)
+    for _, r in ipairs(okR and regions or {}) do
+      if type(r) == "table" and r.IsShown and r:IsShown() and r.GetBottom then
+        local b, s = r:GetBottom(), r.GetEffectiveScale and r:GetEffectiveScale() or s0
+        if num(b) and num(s) and (r.GetText == nil or (r:GetText() or "") ~= "" ) then low = math.min(low, b * s) end
+      end
+    end
+    local okC, kids = pcall(function() return { f:GetChildren() } end)
+    for _, c in ipairs(okC and kids or {}) do
+      if type(c) == "table" and c.IsShown and c:IsShown() then
+        local b, s = c:GetBottom(), c.GetEffectiveScale and c:GetEffectiveScale() or s0
+        if num(b) and num(s) then low = math.min(low, b * s) end
+        walk(c, depth + 1)
+      end
+    end
+  end
+  walk(top, 1)
+  return math.max(0, math.min(120, (b0 * s0 - low) / s0))
+end
 local ov
 local QUICK = { gains = true, base = true, flag = true, eta = true }
 local function overlayLines(list)
@@ -450,7 +528,7 @@ local function drawOverlay(list)
   end
   ov:ClearAllPoints()
   local top = topScore()
-  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
+  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
   local y = 0
   for i, x in ipairs(rows) do
     local l = ov.lines[i]
@@ -498,7 +576,8 @@ local function lines(t)
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
-      out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta" }
+      -- (plus de 40 minutes : rythme du tout début, pas encore parlant, 19/12/2026 « ~118:13 »)
+      if left <= 2400 then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta" } end
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -549,7 +628,8 @@ local function draw()
   local t = now()
   if not game or game.map ~= map then
     local uiMap = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
-    game = { map = map, uiMap = num(uiMap), name = name, nodes = {}, flags = {}, carrier = {}, score = {}, fresh = true }
+    local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
+    game = { map = map, uiMap = num(uiMap), name = name, nodes = {}, flags = {}, carrier = {}, score = {}, fresh = true, started = (dur and dur > 0) and (t - dur) or t }
     closed = false
   end
   if not game.uiMap and C_Map and C_Map.GetBestMapForUnit then
@@ -622,7 +702,8 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "AREA_POI
   "CHAT_MSG_BG_SYSTEM_ALLIANCE", "CHAT_MSG_BG_SYSTEM_HORDE", "CHAT_MSG_BG_SYSTEM_NEUTRAL", "UPDATE_BATTLEFIELD_SCORE" }) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, event, msg)
   if event:find("^CHAT_MSG_BG_SYSTEM") then
-    if not on("bgHelperFlags") then return end
+    if not (on("bgHelperFlags") or on("bgHelperBases")) then return end
+    if game and on("bgHelperBases") then scanNodes(now()) end -- (noms des bases à jour avant de lire l'annonce)
     onAnnounce(msg)
   elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET" or event == "UPDATE_BATTLEFIELD_SCORE") and not game then
     return
