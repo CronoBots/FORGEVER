@@ -27,7 +27,8 @@ check("boutons de la minicarte et partage de la fiche : allumés", ns:Confort("m
 -- réglage du jeu)
 local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule = true, recordShare = true,
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
-  bagBankToo = true } -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
+  bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
+  discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}
 for _, g in ipairs(ns.CONFORT_ROWS) do
   for _, r in ipairs(g.rows) do

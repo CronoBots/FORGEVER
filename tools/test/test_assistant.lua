@@ -50,7 +50,7 @@ click(win().next)
 check("Suivant : étape 2, quêtes et carte", tostring(win().title._text):find("Quêtes et carte", 1, true) ~= nil and win().back._shown ~= false, win().title._text)
 click(win().back)
 check("Retour : étape 1", tostring(win().title._text):find("Butin", 1, true) ~= nil)
-for _ = 1, 3 do click(win().next) end
+for _ = 1, 4 do click(win().next) end
 local keys = {}
 for _, r in ipairs(rows()) do keys[#keys + 1] = r.x.key end
 check("chasseur : le rappel du familier proposé", table.concat(keys, " "):find("petAlert", 1, true) ~= nil, table.concat(keys, " "))
@@ -76,7 +76,7 @@ check("en combat : pas de fenêtre, un mot à l'écran", not shown() and SCREEN[
 InCombatLockdown = realCombat
 PLAYER.class = "MAGE"
 ns:ShowSetupGuide()
-for _ = 1, 3 do click(win().next) end
+for _ = 1, 4 do click(win().next) end
 keys = {}
 for _, r in ipairs(rows()) do keys[#keys + 1] = r.x.key end
 check("mage : pas de rappel du familier", table.concat(keys, " "):find("petAlert", 1, true) == nil, table.concat(keys, " "))

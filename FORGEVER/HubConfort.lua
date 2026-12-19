@@ -328,11 +328,43 @@ local function unfolded(r)
   end
   return true
 end
+-- « À découvrir » : les aides les plus parlantes, par moment de jeu (les vraies lignes des Réglages : même interrupteur)
+local DISCOVER = {
+  { title = "En quête", keys = { "questTarget", "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
+  { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
+  { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho" } },
+  { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },
+  { title = "Équipement et infobulles", keys = { "tooltip", "charSheet", "itemCounts" } },
+  { title = "Rappels", keys = { "buffReminder", "trainerAlert", "petAlert" } },
+  { title = "Écran et carte", keys = { "infoBar", "mapLandmarks", "cameraZoom", "chatHistory" } },
+}
+ns.DISCOVER = DISCOVER
+local GUIDE_ROW = { key = "discover:guide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
+  desc = "Quelques écrans pour choisir tes aides une à une.", run = function() if ns.ShowSetupGuide then ns:ShowSetupGuide() end end }
+local function discoverRows()
+  local out = { GUIDE_ROW }
+  for _, grp in ipairs(DISCOVER) do
+    local first = true
+    for _, k in ipairs(grp.keys) do
+      local r = ns.ConfortRow and ns.ConfortRow(k)
+      if r and r.label and not (r.hide and r.hide()) and (not r.parent or unfolded(r)) then
+        if first then out[#out + 1] = { header = grp.title }; first = false end
+        out[#out + 1] = r
+      end
+    end
+  end
+  return out
+end
+-- Recherche : quelques mots courants en plus de ceux des textes (« bg », « hv », « sac »…)
+local ALSO = { bg = "champ bataille jcj", pvp = "champ bataille jcj", jcj = "champ bataille", hv = "hotel ventes", ah = "hotel ventes",
+  sac = "sacs", bag = "sacs", quete = "quetes", quest = "quetes", buff = "buffs rappel", donjon = "donjons", raid = "donjons raids" }
+ns._SearchAlso = ALSO
 -- Lignes d'un sujet (ou de tous, avec une recherche) ; per : nombre de réglages trouvés dans chaque sujet
 local function compute(cat, q)
   local out, per, words = {}, {}, {}
   for w in ns.Fold(q or ""):gmatch("%S+") do words[#words + 1] = w end
   local searching = #words > 0
+  if not searching and cat == "decouvrir" then return discoverRows(), per end
   for _, c in ipairs(ns.CONFORT_CATS) do
     if catShown(c) and (searching or c.key == cat) then
       local last
@@ -342,7 +374,14 @@ local function compute(cat, q)
             local ok = not (r.hide and r.hide())
             if ok and searching then
               local h = haystack(r, g, c)
-              for _, w in ipairs(words) do if not h:find(w, 1, true) then ok = false end end
+              for _, w in ipairs(words) do
+                if not h:find(w, 1, true) then
+                  -- (mot courant : l'un de ses équivalents suffit)
+                  local any = false
+                  for alt in (ALSO[w] or ""):gmatch("%S+") do if h:find(alt, 1, true) then any = true end end
+                  if not any then ok = false end
+                end
+              end
             elseif ok then ok = unfolded(r) end
             if ok then
               if last ~= g.title then

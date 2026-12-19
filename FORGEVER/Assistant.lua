@@ -6,8 +6,9 @@
 local _, ns = ...
 
 local PAGES = {
-  { title = "Butin et marchands", keys = { "quickLoot", "sellJunk", "autoRepair", "bagsFull", "lootToast", "nodeGlow" } },
-  { title = "Quêtes et carte", keys = { "mapQuests", "questReward", "arrow", "mapLandmarks", "mapFog", "questXP" } },
+  { title = "Butin et marchands", keys = { "quickLoot", "sellJunk", "autoRepair", "bagView", "bagsFull", "lootToast", "nodeGlow" } },
+  { title = "Quêtes et carte", keys = { "questTarget", "questMarks", "mapQuests", "questReward", "arrow", "mapLandmarks", "mapFog", "questXP" } },
+  { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "honorCap" } },
   { title = "Équipement et infobulles", keys = { "tooltip", "bagArrows", "charSheet", "itemCounts", "npcLoot", "durability" } },
   { title = "Donjons et rappels", keys = { "dungeonWindow", "bossAlert", "buffReminder", "trainerAlert", "petAlert", "bookAlert" } },
   { title = "Écran et discussion", keys = { "infoBar", "cameraZoom", "copyChat", "chatHistory", "hideErrors", "classColors" } },
