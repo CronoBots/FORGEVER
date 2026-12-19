@@ -33,3 +33,13 @@ moi · GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted 
 moi · Guide.lua:417: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
 Aswald Balthazar · Action bloquée : UseContainerItem()
 moi · Action bloquée : UseContainerItem()
+moi · Guild.lua:1652: attempt to call a nil value
+moi · Main.lua:200: attempt to call a nil value
+moi · Minimap.lua:62: attempt to call a nil value
+moi · Guild.lua:2326: attempt to call a nil value
+moi · Pvp.lua:452: attempt to call a nil value
+moi · Main.lua:198: attempt to call a nil value
+moi · ConfortBarre.lua:843: attempt to index local 'T' (a nil value)
+moi · ConfortBuffs.lua:499: attempt to index local 'T' (a nil value)
+moi · Main.lua:149: attempt to call a nil value
+moi · Action bloquée : UNKNOWN()
