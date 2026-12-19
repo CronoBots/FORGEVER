@@ -4311,6 +4311,8 @@ function ns._HideViews()
   for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView" }) do
     if hub[k] then hub[k]:Hide() end
   end
+  -- (cadres des pages ajoutées par un module : la fenêtre des hauts faits d'origine)
+  for _, v in pairs(ns._EXTRA_VIEWS or {}) do if v.Hide then v:Hide() end end
 end
 function ns:ShowHub(page)
   if not hub then

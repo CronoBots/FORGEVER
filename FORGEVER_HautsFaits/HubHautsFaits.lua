@@ -93,17 +93,16 @@ ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 local FrEn = ns.FrEn
-local GOLD, GREY = { 1, 0.82, 0.3 }, { 0.55, 0.55, 0.55 }
-local int, colored = ns.NumOrDash, ns.ClassColoredName
+local int = ns.NumOrDash
 local filter = "all" -- tous · obtenus · à faire
--- Sous-parties d'une catégorie, dans l'ordre de la fenêtre d'origine
+-- Sous-parties d'une catégorie, dans l'ordre de la fenêtre d'origine (nil : les hauts faits de la catégorie elle-même)
 local SUBS = {
-  jcj = { { nil, nil }, { "av", { "Vallée d'Alterac", "Alterac Valley" } }, { "ab", { "Bassin Arathi", "Arathi Basin" } },
+  jcj = { { "av", { "Vallée d'Alterac", "Alterac Valley" } }, { "ab", { "Bassin Arathi", "Arathi Basin" } },
     { "wsg", { "Goulet des Chanteguerres", "Warsong Gulch" } }, { "ds", { "Îles des Sombrelances", "Darkspear Islands" } } },
-  exploration = { { nil, nil }, { "ek", { "Royaumes de l'Est", "Eastern Kingdoms" } }, { "kal", { "Kalimdor", "Kalimdor" } } },
+  exploration = { { "ek", { "Royaumes de l'Est", "Eastern Kingdoms" } }, { "kal", { "Kalimdor", "Kalimdor" } } },
   donjons = { { "donjon", { "Donjons", "Dungeons" } }, { "raid", { "Raids", "Raids" } } },
-  metiers = { { nil, nil }, { "cuisine", { "Cuisine", "Cooking" } }, { "peche", { "Pêche", "Fishing" } }, { "secourisme", { "Secourisme", "First Aid" } } },
-  exploits = { { nil, nil }, { "rang", { "Titres JcJ", "PvP titles" } } },
+  metiers = { { "cuisine", { "Cuisine", "Cooking" } }, { "peche", { "Pêche", "Fishing" } }, { "secourisme", { "Secourisme", "First Aid" } } },
+  exploits = { { "rang", { "Titres JcJ", "PvP titles" } } },
 }
 local function got() local c = ns.ConfortChar() or {}; return type(c.ach) == "table" and c.ach or {} end
 local function prog(a)
@@ -111,48 +110,30 @@ local function prog(a)
   local ok, v, goal = pcall(a.prog)
   if ok and ns.isNum(v) and ns.isNum(goal) and goal > 0 then return math.min(v, goal), goal end
 end
-local function row(a, when)
-  local v, goal
-  if not when then v, goal = prog(a) end
-  return { title = a.name, titleColor = when and GOLD or GREY, quality = 1, noWish = true, icon = a.icon, sub = a.desc,
-    right = a.points > 0 and (a.points .. " pts") or "", rightColor = when and GOLD or GREY,
-    right2 = when and date(FrEn("obtenu le %d/%m/%Y", "earned %m/%d/%Y"), when) or (ns.AchSoon and ns.AchSoon(a) and FrEn("à venir sur Forever", "coming to Forever")) or (v and goal > 1 and (int(v) .. " / " .. int(goal)) or FrEn("à faire", "to do")),
-    pct = not when and v and v > 0 and goal > 1 and (v / goal * 100) or nil, barColor = GOLD, offline = not when or nil }
-end
-local function inCat(key)
+local function soon(a) return ns.AchSoon and ns.AchSoon(a) or false end
+local function inCat(key, sub)
   local out = {}
-  for _, a in ipairs(ns.ACHIEVEMENTS or {}) do if a.cat == key and ns.AchForMe(a) then out[#out + 1] = a end end
+  for _, a in ipairs(ns.ACHIEVEMENTS or {}) do
+    if a.cat == key and ns.AchForMe(a) and (sub == false or a.sub == sub) then out[#out + 1] = a end
+  end
   return out
 end
 -- Comptés : sans ceux qui ne sont pas encore sur Forever (sauf déjà obtenus)
 local function counted(items, g)
   local d, all = 0, 0
   for _, a in ipairs(items) do
-    if g[a.id] then d, all = d + 1, all + 1 elseif not (ns.AchSoon and ns.AchSoon(a)) then all = all + 1 end
+    if g[a.id] then d, all = d + 1, all + 1 elseif not soon(a) then all = all + 1 end
   end
   return d, all
 end
 local function matches(a, q) return q == "" or ns.Fold(a.name):find(q, 1, true) or ns.Fold(a.desc or ""):find(q, 1, true) end
--- Liste d'une catégorie : à faire d'abord (dans l'ordre de la collection), puis obtenus (les plus récents d'abord)
-local function catRows(key, list, q)
-  local g, items = got(), inCat(key)
-  local doneN, allN = counted(items, g)
-  local function section(sub, title)
-    local todo, done = {}, {}
-    for _, a in ipairs(items) do
-      if a.sub == sub and matches(a, q) then if g[a.id] then done[#done + 1] = a else todo[#todo + 1] = a end end
-    end
-    table.sort(done, function(x, y) return g[x.id] > g[y.id] end)
-    local show = {}
-    if filter ~= "done" then for _, a in ipairs(todo) do show[#show + 1] = row(a) end end
-    if filter ~= "todo" then for _, a in ipairs(done) do show[#show + 1] = row(a, g[a.id]) end end
-    if #show == 0 then return end
-    local fold = "achc" .. key .. (sub or "")
-    if title then list[#list + 1] = { header = FrEn(title[1], title[2]), count = #done .. " / " .. (#todo + #done), fold = fold } end
-    if not (title and ns.HubFolded and ns.HubFolded(fold)) then for _, r in ipairs(show) do list[#list + 1] = r end end
-  end
-  for _, s in ipairs(SUBS[key] or { { nil, nil } }) do section(s[1], s[2]) end
-  return doneN, allN
+local function catName(key)
+  if key == "forgever" then return FrEn("Étapes FORGEVER", "FORGEVER milestones") end
+  for _, c in ipairs(ns.ACH_CATS or {}) do if c.key == key then return FrEn(c.n[1], c.n[2]) end end
+  return key
+end
+local function subName(key, sub)
+  for _, s in ipairs(SUBS[key] or {}) do if s[1] == sub then return FrEn(s[2][1], s[2][2]) end end
 end
 local function off()
   hub.pageSub:SetText(FrEn("La collection d'origine de WoW, suivie par FORGEVER : ce que tu as déjà fait compte tout de suite.", "WoW's original collection, tracked by FORGEVER: what you already did counts at once."))
@@ -161,82 +142,670 @@ local function off()
     "Achievements are off. Turn them on: what you already did is noted at once, the next ones pop up like in the game."))
 end
 
+---------------------------------------------------------------------------
+-- La fenêtre d'origine (demandée le 19/12/2026 : « c'était comme ceci dans le temps ») : catégories à gauche sur le
+-- parchemin, résumé (derniers obtenus, aperçu de la progression), puis chaque haut fait sur son parchemin, avec son
+-- bouclier de points et sa date. Dessins du jeu (Interface\AchievementFrame, Blizzard_AchievementUI) et leurs
+-- positions d'origine ; un clic sur un haut fait déplie ce qu'il demande, coché quand c'est fait.
+---------------------------------------------------------------------------
+local A = "Interface\\AchievementFrame\\"
+local GOLD_BORDER = { 1, 0.675, 0.125 }
+local RED_BORDER = { 0.7, 0.15, 0.05 }
+local CW = 190 -- largeur des catégories
+local P -- le cadre
+local selected = false -- haut fait déplié (un seul, comme dans le jeu)
+local lastView
+local function tex(parent, layer, file, l, r, t, b, sub)
+  local x = parent:CreateTexture(nil, layer, nil, sub)
+  if file then x:SetTexture(A .. file) end
+  if l then x:SetTexCoord(l, r, t, b) end
+  return x
+end
+local function fs(parent, font, layer)
+  local f = parent:CreateFontString(nil, layer or "OVERLAY", font)
+  return f
+end
+-- Bord des cadres : celui des bulles d'aide du jeu, doré (catégories, contenu) ou de la couleur d'un haut fait
+local function border(f, color, level)
+  local b = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  b:SetAllPoints()
+  if b.SetBackdrop then
+    b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    b:SetBackdropBorderColor(color[1], color[2], color[3], 1)
+  end
+  b:SetFrameLevel(f:GetFrameLevel() + (level or 2))
+  if b.EnableMouse then b:EnableMouse(false) end
+  return b
+end
+-- Bandeau doré d'une barre (UI-Achievement-Header : gauche, milieu, droite)
+local function headerArt(bar)
+  local l = tex(bar, "OVERLAY", "UI-Achievement-Header", 0.423828125, 0.486, 0.56640625, 0.75); l:SetSize(32, 48); l:SetPoint("TOPLEFT", -15, 16)
+  local r = tex(bar, "OVERLAY", "UI-Achievement-Header", 0.486, 0.423828125, 0.56640625, 0.75); r:SetSize(32, 48); r:SetPoint("TOPRIGHT", 15, 16)
+  local m = tex(bar, "OVERLAY", "UI-Achievement-Header", 0.889224609375, 0.486, 0.56640625, 0.75)
+  m:SetPoint("TOPLEFT", l, "TOPRIGHT"); m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+end
+-- Barre d'avancement de l'aperçu (titre à gauche, compte à droite)
+local function newBar(parent)
+  local b = CreateFrame("StatusBar", nil, parent)
+  b:SetHeight(21)
+  b:SetStatusBarTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar")
+  b:SetStatusBarColor(0, 0.6, 0, 1)
+  b:SetMinMaxValues(0, 1)
+  local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+  headerArt(b)
+  b.Label = fs(b, "GameFontNormal"); b.Label:SetPoint("LEFT", 6, 1)
+  b.Text = fs(b, "GameFontHighlight"); b.Text:SetPoint("RIGHT", -5, 1)
+  b:EnableMouse(true)
+  b:SetScript("OnMouseUp", function(self) if self.go then self.go() end end)
+  return b
+end
+-- Petite barre d'un haut fait déplié (AchievementProgressBarTemplate)
+local function newProgress(parent)
+  local b = CreateFrame("StatusBar", nil, parent)
+  b:SetSize(212, 14)
+  b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+  b:SetStatusBarColor(0, 0.6, 0, 1)
+  b:SetMinMaxValues(0, 1)
+  local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.4)
+  local l = tex(b, "ARTWORK", "UI-Achievement-ProgressBar-Border", 0, 0.0625, 0, 0.75); l:SetWidth(16); l:SetPoint("TOPLEFT", -6, 5); l:SetPoint("BOTTOMLEFT", -6, -5)
+  local r = tex(b, "ARTWORK", "UI-Achievement-ProgressBar-Border", 0.812, 0.8745, 0, 0.75); r:SetWidth(16); r:SetPoint("TOPRIGHT", 6, 5); r:SetPoint("BOTTOMRIGHT", 6, -5)
+  local m = tex(b, "ARTWORK", "UI-Achievement-ProgressBar-Border", 0.0625, 0.812, 0, 0.75); m:SetPoint("TOPLEFT", l, "TOPRIGHT"); m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+  b.Text = fs(b, "GameFontHighlightSmall"); b.Text:SetPoint("CENTER")
+  return b
+end
+-- Contour lumineux au survol (UI-Character-ReputationBar-Highlight, comme les hauts faits du jeu)
+local function newHighlight(f)
+  local h = CreateFrame("Frame", nil, f)
+  h:SetAllPoints(); h:Hide()
+  local F = "Interface\\PaperDollInfoFrame\\UI-Character-ReputationBar-Highlight"
+  local function t(l, r, tp, b) local x = h:CreateTexture(nil, "OVERLAY"); x:SetTexture(F); x:SetBlendMode("ADD"); x:SetTexCoord(l, r, tp, b); return x end
+  local tl = t(0.06640625, 0, 0.4375, 0.65625); tl:SetSize(16, 16); tl:SetPoint("TOPLEFT", -1, 2)
+  local bl = t(0.06640625, 0, 0.65625, 0.4375); bl:SetSize(16, 16); bl:SetPoint("BOTTOMLEFT", -1, -2)
+  local tr = t(0, 0.06640625, 0.4375, 0.65625); tr:SetSize(16, 16); tr:SetPoint("TOPRIGHT", 1, 2)
+  local br = t(0, 0.06640625, 0.65625, 0.4375); br:SetSize(16, 16); br:SetPoint("BOTTOMRIGHT", 1, -2)
+  local top = t(0, 0.015, 0.4375, 0.65625); top:SetPoint("TOPLEFT", tl, "TOPRIGHT"); top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+  local bot = t(0, 0.015, 0.65625, 0.4375); bot:SetPoint("TOPLEFT", bl, "TOPRIGHT"); bot:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+  local lf = t(0.06640625, 0, 0.65625, 0.6); lf:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); lf:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+  local rt = t(0, 0.06640625, 0.65625, 0.6); rt:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); rt:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+  return h
+end
+-- Icône dans son cadre doré (AchievementIconFrameTemplate)
+local function newIcon(parent, size, inner, frame)
+  local i = CreateFrame("Frame", nil, parent)
+  i:SetSize(size, size)
+  i.texture = i:CreateTexture(nil, "ARTWORK"); i.texture:SetSize(inner, inner); i.texture:SetPoint("CENTER", 0, 3)
+  i.frame = tex(i, "OVERLAY", "UI-Achievement-IconFrame", 0, 0.5625, 0, 0.5625); i.frame:SetSize(frame, frame); i.frame:SetPoint("CENTER", -1, 2)
+  return i
+end
+local function setIcon(t, icon)
+  if type(icon) == "number" or (type(icon) == "string" and icon:find("\\")) then t:SetTexture(icon) else t:SetTexture("Interface\\Icons\\" .. tostring(icon or "INV_Misc_QuestionMark")) end
+end
+local function shieldCoords(t, done, points)
+  t:SetTexture(A .. ((points or 0) > 0 and "UI-Achievement-Shields" or "UI-Achievement-Shields-NoPoints"))
+  if done then t:SetTexCoord(0, 0.5, 0, 0.5) else t:SetTexCoord(0.5, 1, 0, 0.5) end
+end
+local function dateText(when) return date(FrEn("%d/%m/%y", "%m/%d/%y"), when) end
+
+-- Ce qu'un haut fait demande, pour le déplier : { name, done, icon (méta) }
+local function factionName(f)
+  local R = rawget(_G, "C_Reputation")
+  if R and R.GetFactionDataByID then
+    local ok, d = pcall(R.GetFactionDataByID, f)
+    if ok and type(d) == "table" and type(d.name) == "string" then return d.name, ns.isNum(d.reaction) and d.reaction >= 8 end
+  end
+  local ok, name, _, standing = pcall(rawget(_G, "GetFactionInfoByID") or function() end, f)
+  if ok and type(name) == "string" then return name, ns.isNum(standing) and standing >= 8 end
+end
+local function criteria(a, g)
+  local out, meta = {}, false
+  if a.t == "all" and type(a.ids) == "table" then
+    meta = true
+    for _, id in ipairs(a.ids) do
+      local b = ns.ACH_BY_ID and ns.ACH_BY_ID[id]
+      if b then
+        local ok, d = pcall(b.test)
+        out[#out + 1] = { name = b.name, done = g[id] ~= nil or (ok and d == true), icon = b.icon }
+      end
+    end
+  elseif a.t == "reps" and type(a.f) == "table" then
+    for _, f in ipairs(a.f) do local n, ex = factionName(f); if n then out[#out + 1] = { name = n, done = ex and true or false } end end
+  elseif a.t == "quest" and type(a.q) == "table" and #a.q > 1 then
+    local Q = rawget(_G, "C_QuestLog")
+    for _, q in ipairs(a.q) do
+      local okT, title = pcall(Q and Q.GetTitleForQuestID or function() end, q)
+      local okD, d = pcall(Q and Q.IsQuestFlaggedCompleted or function() end, q)
+      out[#out + 1] = { name = (okT and type(title) == "string" and title ~= "" and title) or (FrEn("Quête ", "Quest ") .. q), done = okD and d == true }
+    end
+  elseif a.t == "game" and a.g then
+    local n = select(2, pcall(rawget(_G, "GetAchievementNumCriteria") or function() return 0 end, a.g))
+    for i = 1, (ns.isNum(n) and n or 0) do
+      local ok, name, _, done = pcall(GetAchievementCriteriaInfo, a.g, i)
+      if ok and type(name) == "string" and name ~= "" then out[#out + 1] = { name = name, done = done and true or false } end
+    end
+  end
+  return out, meta
+end
+
+local function build()
+  local p = CreateFrame("Frame", nil, hub.body)
+  p:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
+  p:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+  p:Hide()
+  ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
+  ns._EXTRA_VIEWS.achievements = p
+  p.rock = p:CreateTexture(nil, "BACKGROUND", nil, -2)
+  p.rock:SetAllPoints()
+  if not (ns.GameArt and ns.GameArt(p.rock, "UI-Background-Rock-Brown")) then p.rock:Show(); p.rock:SetColorTexture(0.12, 0.08, 0.05, 1) end
+  -- Points de hauts faits, dans le cadre du haut de la fenêtre d'origine
+  p.points = CreateFrame("Frame", nil, p)
+  p.points:SetSize(133, 39); p.points:SetPoint("BOTTOM", p, "TOP", CW / 2, 0)
+  p.points.bg = tex(p.points, "ARTWORK", "UI-Achievement-Header", 0.419921875, 0.6796875, 0.4140625, 0.56640625); p.points.bg:SetAllPoints()
+  p.points.title = fs(p.points, "GameFontNormalSmall"); p.points.title:SetPoint("BOTTOM", p.points, "TOP", 0, -2)
+  p.points.title:SetText(FrEn("Points de hauts faits", "Achievement Points"))
+  p.points.value = fs(p.points, "GameFontHighlight"); p.points.value:SetPoint("CENTER", -8, 1)
+  p.points.shield = tex(p.points, "OVERLAY", "UI-Achievement-TinyShield", 0, 0.625, 0, 0.625); p.points.shield:SetSize(20, 20)
+  p.points.shield:SetPoint("LEFT", p.points.value, "RIGHT", 3, -1)
+
+  -- Catégories : parchemin, filigrane et bord doré
+  local c = CreateFrame("Frame", nil, p)
+  c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, 2); c:SetWidth(CW)
+  c.bg = tex(c, "BACKGROUND", "UI-Achievement-Parchment", 0, 0.5, 0, 1); c.bg:SetPoint("TOPLEFT", 3, -3); c.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  c.wm = tex(c, "BORDER", "UI-Achievement-AchievementWatermark"); c.wm:SetSize(CW - 6, CW - 6); c.wm:SetPoint("BOTTOMLEFT", 3, 3)
+  border(c, GOLD_BORDER)
+  c.buttons = {}
+  p.cats = c
+  -- Contenu : fond des hauts faits et bord doré ; défile à la molette
+  local r = CreateFrame("Frame", nil, p)
+  r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 2)
+  r.bg = tex(r, "BACKGROUND", "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5); r.bg:SetPoint("TOPLEFT", 3, -3); r.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  border(r, GOLD_BORDER, 6)
+  local sf = CreateFrame("ScrollFrame", nil, r)
+  sf:SetPoint("TOPLEFT", 8, -8); sf:SetPoint("BOTTOMRIGHT", -18, 8)
+  local child = CreateFrame("Frame", nil, sf)
+  child:SetSize(10, 10)
+  sf:SetScrollChild(child)
+  sf:EnableMouseWheel(true)
+  local thumb = r:CreateTexture(nil, "OVERLAY")
+  thumb:SetColorTexture(1, 0.82, 0.3, 0.55); thumb:SetWidth(5); thumb:Hide()
+  local function place()
+    local h, ch = sf:GetHeight() or 0, child:GetHeight() or 0
+    local maxOff = math.max(0, ch - h)
+    sf.maxOff = maxOff
+    if maxOff <= 0 or h <= 0 then thumb:Hide() return end
+    local off = sf:GetVerticalScroll() or 0
+    local th = math.max(24, h * h / ch)
+    thumb:SetHeight(th); thumb:ClearAllPoints()
+    thumb:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -8 - (h - th) * (off / maxOff)); thumb:Show()
+  end
+  sf:SetScript("OnMouseWheel", function(self, delta)
+    local off = math.max(0, math.min(self.maxOff or 0, (self:GetVerticalScroll() or 0) - delta * 48))
+    self:SetVerticalScroll(off); place()
+  end)
+  p.place, p.sf, p.child, p.content = place, sf, child, r
+  p.pool = {} -- hauts faits
+  p.rows = {} -- résumé, aperçu, classements
+  p.bars = {}
+  p.heads = {}
+  p.sums, p.empty, p.redraw = {}, false, false
+  sf.maxOff = 0
+  return p
+end
+
+-- Bouton de catégorie (AchievementCategoryTemplate) ; enfant : plus étroit, plus clair, écrit en blanc
+local function catButton(i)
+  local c = P.cats
+  local b = c.buttons[i]
+  if not b then
+    b = CreateFrame("Button", nil, c)
+    b:SetHeight(24)
+    b.bg = tex(b, "BACKGROUND", "UI-Achievement-Category-Background", 0, 0.6640625, 0, 1)
+    b.bg:SetPoint("TOPLEFT"); b.bg:SetPoint("TOPRIGHT"); b.bg:SetHeight(32)
+    b.hl = tex(b, "HIGHLIGHT", "UI-Achievement-Category-Highlight", 0, 0.6640625, 0, 1)
+    b.hl:SetBlendMode("ADD"); b.hl:SetPoint("TOPLEFT", 0, 0); b.hl:SetPoint("BOTTOMRIGHT", -1, -7)
+    b.sel = tex(b, "ARTWORK", "UI-Achievement-Category-Highlight", 0, 0.6640625, 0, 1)
+    b.sel:SetBlendMode("ADD"); b.sel:SetPoint("TOPLEFT", 0, 0); b.sel:SetPoint("BOTTOMRIGHT", -1, -7)
+    b.label = fs(b, "GameFontNormalLeftBottom", "ARTWORK"); b.label:SetPoint("BOTTOMLEFT", 16, 4); b.label:SetPoint("TOPRIGHT", -8, -4)
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+    b:SetScript("OnClick", function(self) selected = false; ns:ShowHub(self.view) end)
+    c.buttons[i] = b
+  end
+  return b
+end
+local function drawCategories(view)
+  local list = { { "ach:summary", FrEn("Résumé", "Summary") } }
+  for _, cat in ipairs(ns.ACH_CATS or {}) do
+    local key = "ach:cat:" .. cat.key
+    list[#list + 1] = { key, FrEn(cat.n[1], cat.n[2]) }
+    -- (sous-catégories montrées sous la catégorie choisie, comme dans le jeu)
+    if view == key or view:sub(1, #key + 1) == key .. ":" then
+      for _, s in ipairs(SUBS[cat.key] or {}) do list[#list + 1] = { key .. ":" .. s[1], FrEn(s[2][1], s[2][2]), child = true } end
+    end
+  end
+  list[#list + 1] = { "ach:forgever", FrEn("Étapes FORGEVER", "FORGEVER milestones") }
+  list[#list + 1] = { "ach:rank", FrEn("Classements", "Rankings") }
+  local y = -8
+  for i, e in ipairs(list) do
+    local b = catButton(i)
+    b.view = e[1]
+    b:ClearAllPoints()
+    if e.child then
+      b:SetPoint("TOPLEFT", P.cats, "TOPLEFT", 25, y); b:SetPoint("TOPRIGHT", P.cats, "TOPRIGHT", -8, y)
+      b.label:SetFontObject("GameFontHighlight"); b.bg:SetVertexColor(0.6, 0.6, 0.6)
+    else
+      b:SetPoint("TOPLEFT", P.cats, "TOPLEFT", 8, y); b:SetPoint("TOPRIGHT", P.cats, "TOPRIGHT", -8, y)
+      b.label:SetFontObject("GameFontNormal"); b.bg:SetVertexColor(1, 1, 1)
+    end
+    b.label:SetText(e[2])
+    b.sel:SetShown(e[1] == view)
+    b:Show()
+    y = y - 24
+  end
+  for i = #list + 1, #P.cats.buttons do P.cats.buttons[i]:Hide() end
+end
+
+-- Haut fait sur son parchemin (AchievementTemplate) : obtenu en couleur, sinon terni
+local function newAch()
+  local b = CreateFrame("Button", nil, P.child, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }) end
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetPoint("TOPLEFT", 3, -3); b.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  local blt = tex(b, "BORDER", "UI-Achievement-Tsunami-Corners", 0, 0.5, 0, 1); blt:SetSize(32, 32); blt:SetPoint("BOTTOMLEFT", -2, -2); blt:SetVertexColor(1, 1, 1, 0.2)
+  local brt = tex(b, "BORDER", "UI-Achievement-Tsunami-Corners", 0.5, 1, 0, 1); brt:SetSize(32, 32); brt:SetPoint("BOTTOMRIGHT", 2, -2); brt:SetVertexColor(1, 1, 1, 0.2)
+  local bt = tex(b, "BORDER", "UI-Achievement-Borders", 0, 0.72265, 0.51953125, 0.58203125); bt:SetHeight(16)
+  bt:SetPoint("BOTTOMLEFT", blt, "BOTTOMRIGHT", 0, 3); bt:SetPoint("BOTTOMRIGHT", brt, "BOTTOMLEFT"); bt:SetVertexColor(1, 1, 1, 0.35)
+  b.titleBar = tex(b, "ARTWORK", "UI-Achievement-Borders"); b.titleBar:SetHeight(24)
+  b.titleBar:SetPoint("TOPLEFT", 5, -4); b.titleBar:SetPoint("TOPRIGHT", -5, -4); b.titleBar:SetAlpha(0.8)
+  b.glow = tex(b, "ARTWORK", "UI-Achievement-Borders", 0, 1, 0.00390625, 0.25390625); b.glow:SetHeight(64)
+  b.glow:SetPoint("TOPLEFT", b.titleBar, "BOTTOMLEFT", 0, 4); b.glow:SetPoint("RIGHT", 0, 4)
+  b.label = fs(b, "GameFontHighlightMedium"); b.label:SetHeight(20); b.label:SetPoint("TOP", b.titleBar, "TOP", 0, 0)
+  b.desc = fs(b, "AchievementDescriptionFont"); b.desc:SetPoint("TOP", 0, -30)
+  b.icon = newIcon(b, 60, 50, 72); b.icon:SetPoint("TOPLEFT", 8, -9)
+  b.plus = tex(b, "OVERLAY", "UI-Achievement-PlusMinus", 0, 0.5, 0, 0.25); b.plus:SetSize(15, 15); b.plus:SetPoint("TOPLEFT", 72, -9)
+  b.shield = CreateFrame("Frame", nil, b); b.shield:SetSize(64, 64); b.shield:SetPoint("TOPRIGHT", -6, 0)
+  b.shield.icon = b.shield:CreateTexture(nil, "BACKGROUND"); b.shield.icon:SetSize(66, 64); b.shield.icon:SetPoint("TOPRIGHT", 0, -6)
+  b.shield.points = fs(b.shield, "AchievementPointsFont"); b.shield.points:SetSize(42, 16); b.shield.points:SetPoint("TOPRIGHT", -13, -26)
+  b.date = fs(b.shield, "AchievementDateFont"); b.date:SetSize(110, 14); b.date:SetPoint("TOP", b.shield, "BOTTOM", -2, 6); b.date:SetJustifyH("CENTER")
+  b.hl = newHighlight(b)
+  b.bar = newProgress(b)
+  b.crit = {}
+  b:SetScript("OnEnter", function(self) self.hl:Show() end)
+  b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+  b:SetScript("OnClick", function(self)
+    if not self.canOpen then return end
+    selected = (selected ~= self.a.id) and self.a.id or false
+    if P.redraw then P.redraw() end
+  end)
+  return b
+end
+local function critRow(b, i, meta)
+  local r = b.crit[i]
+  if not r then
+    r = CreateFrame("Frame", nil, b)
+    r.check = tex(r, "ARTWORK", "UI-Achievement-Criteria-Check", 0, 0.625, 0, 1); r.check:SetSize(20, 16)
+    r.iconBorder = tex(r, "BORDER", "UI-Achievement-Progressive-IconBorder", 0, 0.65625, 0, 0.65625); r.iconBorder:SetSize(30, 30); r.iconBorder:SetPoint("TOPLEFT")
+    r.icon = r:CreateTexture(nil, "BACKGROUND"); r.icon:SetSize(17, 17); r.icon:SetPoint("TOPLEFT", 6, -6)
+    r.name = fs(r, "AchievementCriteriaFont"); r.name:SetJustifyH("LEFT")
+    b.crit[i] = r
+  end
+  r.meta = meta
+  r.check:ClearAllPoints(); r.name:ClearAllPoints()
+  if meta then
+    r:SetHeight(28)
+    r.check:SetPoint("RIGHT", r, "LEFT", 0, 0)
+    r.name:SetPoint("LEFT", r, "LEFT", 34, 2); r.name:SetPoint("RIGHT", r, "RIGHT", -4, 2)
+  else
+    r:SetHeight(15)
+    r.check:SetPoint("LEFT", 0, -3)
+    r.name:SetPoint("LEFT", r.check, "RIGHT", 5, 2); r.name:SetPoint("RIGHT", r, "RIGHT", -4, 2)
+  end
+  r.iconBorder:SetShown(meta); r.icon:SetShown(meta)
+  return r
+end
+local function fillAch(b, a, g, w)
+  local when = g[a.id]
+  local done = when ~= nil
+  local isSoon = not done and soon(a)
+  b.a = a
+  b:SetWidth(w)
+  if b.SetBackdropBorderColor then
+    if done then b:SetBackdropBorderColor(RED_BORDER[1], RED_BORDER[2], RED_BORDER[3]) else b:SetBackdropBorderColor(0.5, 0.5, 0.5) end
+  end
+  b.bg:SetTexture(A .. (done and "UI-Achievement-Parchment-Horizontal" or "UI-Achievement-Parchment-Horizontal-Desaturated"))
+  if done then b.titleBar:SetTexCoord(0, 1, 0.66015625, 0.73828125) else b.titleBar:SetTexCoord(0, 1, 0.91796875, 0.99609375) end
+  if done then b.glow:SetVertexColor(1, 1, 1) else b.glow:SetVertexColor(0.22, 0.17, 0.13) end
+  b.label:SetText(a.name); b.label:SetWidth(math.max(200, w - 220))
+  if done then b.label:SetVertexColor(1, 1, 1) else b.label:SetVertexColor(0.65, 0.65, 0.65) end
+  b.desc:SetText(a.desc or ""); b.desc:SetWidth(math.max(200, w - 220))
+  if done then b.desc:SetTextColor(0, 0, 0, 1); b.desc:SetShadowOffset(0, 0) else b.desc:SetTextColor(1, 1, 1, 1); b.desc:SetShadowOffset(1, -1) end
+  setIcon(b.icon.texture, a.icon)
+  local v = done and 1 or 0.55
+  b.icon.texture:SetVertexColor(v, v, v, 1); b.icon.frame:SetVertexColor(done and 1 or 0.75, done and 1 or 0.75, done and 1 or 0.75, 1)
+  if b.icon.texture.SetDesaturated then b.icon.texture:SetDesaturated(not done) end
+  shieldCoords(b.shield.icon, done, a.points)
+  b.shield.points:SetText((a.points or 0) > 0 and a.points or "")
+  if done then b.shield.points:SetVertexColor(1, 1, 1) else b.shield.points:SetVertexColor(0.65, 0.65, 0.65) end
+  if done then b.date:SetText(dateText(when)); b.date:SetTextColor(1, 1, 1)
+  elseif isSoon then b.date:SetText(FrEn("À venir sur Forever", "Coming to Forever")); b.date:SetTextColor(1, 0.6, 0.2)
+  else b.date:SetText("") end
+  -- Déplié : ce qu'il demande (coché quand c'est fait) ou sa barre d'avancement
+  local list, meta = criteria(a, g)
+  local cur, goal = nil, nil
+  if not done then cur, goal = prog(a) end
+  local hasBar = #list == 0 and cur and goal and goal > 1
+  b.canOpen = #list > 0 or hasBar
+  b.plus:SetShown(b.canOpen and true or false)
+  local open = b.canOpen and selected == a.id
+  if open then b.plus:SetTexCoord(0.5, 1, 0, 0.25) else b.plus:SetTexCoord(0, 0.5, 0, 0.25) end
+  local h = 84
+  for _, r in ipairs(b.crit) do r:Hide() end
+  b.bar:Hide()
+  if open and hasBar then
+    b.bar:ClearAllPoints(); b.bar:SetPoint("TOP", b, "TOP", 0, -64)
+    b.bar:SetMinMaxValues(0, goal); b.bar:SetValue(cur); b.bar.Text:SetText(int(cur) .. " / " .. int(goal)); b.bar:Show()
+    h = 94
+  elseif open then
+    local cols = (meta or #list > 6) and 2 or 1
+    local colW = math.floor((w - 160) / cols)
+    local rowH = meta and 28 or 15
+    local top = -60
+    for i, x in ipairs(list) do
+      local r = critRow(b, i, meta)
+      local col, line = (i - 1) % cols, math.floor((i - 1) / cols)
+      r:ClearAllPoints(); r:SetWidth(colW - 10)
+      r:SetPoint("TOPLEFT", b, "TOPLEFT", 90 + col * colW, top - line * rowH)
+      r.name:SetText(x.name)
+      r.check:SetShown(x.done)
+      if meta then setIcon(r.icon, x.icon); r.icon:SetDesaturated(not x.done) end
+      if done then
+        if x.done then r.name:SetTextColor(0, 0, 0) else r.name:SetTextColor(0.25, 0.25, 0.25) end
+        r.name:SetShadowOffset(0, 0)
+      else
+        if x.done then r.name:SetTextColor(1, 1, 1) else r.name:SetTextColor(0.6, 0.6, 0.6) end
+        r.name:SetShadowOffset(1, -1)
+      end
+      r:Show()
+    end
+    h = math.max(84, -top + math.ceil(#list / cols) * rowH + 12)
+  end
+  -- (parchemin coupé à la hauteur du bouton, comme le jeu)
+  b.bg:SetTexCoord(0, 1, math.max(0, 1 - h / 256), 1)
+  b:SetHeight(h)
+  return h
+end
+
+-- Ligne de résumé (derniers obtenus) : petit parchemin, icône, nom, description, date et bouclier
+local function newSummary()
+  local b = CreateFrame("Button", nil, P.child, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  if b.SetBackdrop then
+    b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    b:SetBackdropBorderColor(RED_BORDER[1], RED_BORDER[2], RED_BORDER[3])
+  end
+  b:SetHeight(50)
+  b.bg = tex(b, "BACKGROUND", "UI-Achievement-Parchment-Horizontal", 0, 1, 0, 0.25); b.bg:SetPoint("TOPLEFT", 3, -3); b.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  b.titleBar = tex(b, "ARTWORK", "UI-Achievement-Borders", 0, 0.9765625, 0.66015625, 0.73828125); b.titleBar:SetHeight(20)
+  b.titleBar:SetPoint("TOPLEFT", 5, -4); b.titleBar:SetPoint("TOPRIGHT", -5, -4); b.titleBar:SetAlpha(0.8)
+  b.glow = tex(b, "ARTWORK", "UI-Achievement-Borders", 0, 1, 0.00390625, 0.25390625)
+  b.glow:SetPoint("TOPLEFT", b.titleBar, "BOTTOMLEFT", 0, 2); b.glow:SetPoint("BOTTOMRIGHT", 0, 4)
+  b.label = fs(b, "GameFontHighlightMedium"); b.label:SetHeight(20); b.label:SetPoint("TOP", b.titleBar, "TOP", 0, 0)
+  b.desc = fs(b, "AchievementDescriptionFont"); b.desc:SetHeight(13); b.desc:SetPoint("TOP", 0, -30)
+  b.date = fs(b, "AchievementDateFont"); b.date:SetSize(100, 14); b.date:SetPoint("TOPRIGHT", -63, -8); b.date:SetJustifyH("RIGHT")
+  b.icon = newIcon(b, 48, 36, 46); b.icon:SetPoint("TOPLEFT", 3, -3)
+  b.shield = CreateFrame("Frame", nil, b); b.shield:SetSize(48, 48); b.shield:SetPoint("TOPRIGHT", -10, -4)
+  b.shield.icon = b.shield:CreateTexture(nil, "BACKGROUND"); b.shield.icon:SetSize(48, 48); b.shield.icon:SetPoint("TOPRIGHT")
+  b.shield.points = fs(b.shield, "GameFontNormal"); b.shield.points:SetSize(40, 26); b.shield.points:SetPoint("CENTER", 0, 3)
+  b.hl = newHighlight(b)
+  b:SetScript("OnEnter", function(self) self.hl:Show() end)
+  b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+  b:SetScript("OnClick", function(self) selected = self.a.id; ns:ShowHub("ach:cat:" .. self.a.cat .. (self.a.sub and (":" .. self.a.sub) or "")) end)
+  return b
+end
+-- Bandeau de titre (UI-Achievement-RecentHeader)
+local function head(i, text, y, w)
+  local h = P.heads[i]
+  if not h then
+    h = CreateFrame("Frame", nil, P.child)
+    h:SetHeight(20)
+    h.t = tex(h, "ARTWORK", "UI-Achievement-RecentHeader", 0, 1, 0, 0.71875); h.t:SetPoint("TOPLEFT", -20, 0); h.t:SetPoint("BOTTOMRIGHT", 20, 0)
+    h.text = fs(h, "GameFontNormal"); h.text:SetPoint("CENTER")
+    P.heads[i] = h
+  end
+  h:ClearAllPoints(); h:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); h:SetWidth(w - 40)
+  h.text:SetText(text); h:Show()
+  return h
+end
+-- Ligne d'un classement : rang, nom en couleur de classe, hauts faits et points
+local function rankRow(i)
+  local r = P.rows[i]
+  if not r then
+    r = CreateFrame("Frame", nil, P.child)
+    r:SetHeight(22)
+    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+    r.name = fs(r, "GameFontHighlight"); r.name:SetPoint("LEFT", 10, 0); r.name:SetJustifyH("LEFT")
+    r.count = fs(r, "GameFontNormalSmall"); r.count:SetPoint("RIGHT", -120, 0)
+    r.points = fs(r, "GameFontHighlight"); r.points:SetPoint("RIGHT", -34, 0)
+    r.shield = tex(r, "OVERLAY", "UI-Achievement-TinyShield", 0, 0.625, 0, 0.625); r.shield:SetSize(18, 18); r.shield:SetPoint("LEFT", r.points, "RIGHT", 3, -1)
+    P.rows[i] = r
+  end
+  return r
+end
+
+local function hideAll()
+  for _, b in ipairs(P.pool) do b:Hide() end
+  for _, b in ipairs(P.sums) do b:Hide() end
+  for _, h in ipairs(P.heads) do h:Hide() end
+  for _, r in ipairs(P.rows) do r:Hide() end
+  for _, b in ipairs(P.bars) do b:Hide() end
+  if P.empty then P.empty:Hide() end
+end
+local function emptyText(y, text)
+  if not P.empty then P.empty = fs(P.child, "GameFontHighlight") end
+  P.empty:ClearAllPoints(); P.empty:SetPoint("TOP", P.child, "TOP", 0, y)
+  P.empty:SetText(text); P.empty:Show()
+end
+local function innerWidth() return math.max(300, BODY_W - CW - 4 - 6 - 2 - 26) end
+
+local function drawSummary(g)
+  local w = innerWidth()
+  local y = -4
+  head(1, FrEn("Hauts faits récents", "Recent Achievements"), y, w)
+  y = y - 24
+  local recent = {}
+  for _, a in ipairs(ns.ACHIEVEMENTS or {}) do if g[a.id] and ns.AchForMe(a) then recent[#recent + 1] = a end end
+  table.sort(recent, function(x, z) if g[x.id] ~= g[z.id] then return g[x.id] > g[z.id] end return tostring(x.id) < tostring(z.id) end)
+  if #recent == 0 then
+    emptyText(y - 10, FrEn("Aucun haut fait obtenu pour l'instant.", "No achievements earned yet."))
+    y = y - 40
+  end
+  for i = 1, math.min(4, #recent) do
+    local a = recent[i]
+    local b = P.sums[i] or newSummary()
+    P.sums[i] = b
+    b.a = a
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", P.child, "TOPLEFT", 18, y); b:SetWidth(w - 36)
+    b.label:SetText(a.name); b.label:SetWidth(math.max(200, w - 240))
+    b.desc:SetText(a.desc or ""); b.desc:SetWidth(math.max(200, w - 200)); b.desc:SetTextColor(0, 0, 0, 1)
+    b.date:SetText(dateText(g[a.id]))
+    setIcon(b.icon.texture, a.icon)
+    shieldCoords(b.shield.icon, true, a.points)
+    b.shield.points:SetText((a.points or 0) > 0 and a.points or "")
+    b:Show()
+    y = y - 47
+  end
+  y = y - 26
+  head(2, FrEn("Aperçu de la progression", "Progress Overview"), y, w)
+  y = y - 32
+  local _, n, total = ns.AchievementTotals()
+  local nb = 0
+  local function bar()
+    nb = nb + 1
+    P.bars[nb] = P.bars[nb] or newBar(P.child)
+    return P.bars[nb]
+  end
+  local big = bar()
+  big:ClearAllPoints(); big:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); big:SetWidth(w - 40)
+  big.Label:SetText(FrEn("Hauts faits obtenus", "Achievements Earned"))
+  big.Text:SetText(int(n) .. " / " .. int(total))
+  big:SetMinMaxValues(0, math.max(1, total)); big:SetValue(n); big.go = nil; big:Show()
+  y = y - 34
+  local cats = {}
+  for _, cat in ipairs(ns.ACH_CATS or {}) do cats[#cats + 1] = cat.key end
+  cats[#cats + 1] = "forgever"
+  local colW = math.floor((w - 40 - 24) / 2)
+  local i = 0
+  for _, key in ipairs(cats) do
+    local d, all = counted(inCat(key, false), g)
+    if all > 0 then
+      local b = bar()
+      local col, line = i % 2, math.floor(i / 2)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20 + col * (colW + 24), y - line * 32); b:SetWidth(colW)
+      b.Label:SetText(catName(key)); b.Text:SetText(d .. " / " .. all)
+      b:SetMinMaxValues(0, all); b:SetValue(d)
+      b.go = function() selected = false; ns:ShowHub(key == "forgever" and "ach:forgever" or ("ach:cat:" .. key)) end
+      b:Show()
+      i = i + 1
+    end
+  end
+  y = y - math.ceil(i / 2) * 32
+  return -y + 10
+end
+
+local function drawCategory(key, sub, g, q)
+  local w = innerWidth()
+  local items
+  if sub then items = inCat(key, sub)
+  else
+    -- (catégorie : ses hauts faits à elle ; sans, tous ceux de ses sous-catégories)
+    items = inCat(key, nil)
+    if #items == 0 then items = inCat(key, false) end
+  end
+  local done, todo, later = {}, {}, {}
+  for _, a in ipairs(items) do
+    if matches(a, q) then
+      if g[a.id] then done[#done + 1] = a elseif soon(a) then later[#later + 1] = a else todo[#todo + 1] = a end
+    end
+  end
+  -- (comme le jeu : obtenus d'abord, les plus récents en haut ; puis à faire, dans l'ordre de la collection)
+  table.sort(done, function(x, z) return g[x.id] > g[z.id] end)
+  local show = {}
+  if filter ~= "todo" then for _, a in ipairs(done) do show[#show + 1] = a end end
+  if filter ~= "done" then
+    for _, a in ipairs(todo) do show[#show + 1] = a end
+    for _, a in ipairs(later) do show[#show + 1] = a end
+  end
+  local y = -2
+  if #show == 0 then emptyText(-30, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter.")) return 60 end
+  for i, a in ipairs(show) do
+    local b = P.pool[i] or newAch()
+    P.pool[i] = b
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y)
+    local h = fillAch(b, a, g, w)
+    b:Show()
+    y = y - h - 2
+  end
+  local d, all = counted(items, g)
+  return -y + 4, d, all
+end
+
+local function drawRanks()
+  local w = innerWidth()
+  local y = -4
+  local n = 0
+  local function block(hi, title, rows)
+    head(hi, title, y, w)
+    y = y - 26
+    if #rows == 0 then
+      n = n + 1
+      local r = rankRow(n)
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); r:SetWidth(w - 40)
+      r.bg:SetColorTexture(0, 0, 0, 0); r.name:SetText(FrEn("Personne à classer pour l'instant.", "Nobody to rank yet.")); r.count:SetText(""); r.points:SetText(""); r.shield:Hide(); r:Show()
+      y = y - 24
+    end
+    for i, x in ipairs(rows) do
+      if i <= 15 or x.me then
+        n = n + 1
+        local r = rankRow(n)
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); r:SetWidth(w - 40)
+        r.bg:SetColorTexture(x.me and 0.2 or 0, x.me and 0.5 or 0, 0, (x.me and 0.35) or (n % 2 == 0 and 0.18 or 0.08))
+        ns.SetShownText(r.name, i .. ". " .. ns.ClassColoredName(x))
+        r.count:SetText(string.format(FrEn((x.n or 0) > 1 and "%d hauts faits" or "%d haut fait", "%d achievements"), x.n or 0))
+        r.points:SetText(int(x.p)); r.shield:Show()
+        if i == 1 then r.points:SetTextColor(1, 0.82, 0) else r.points:SetTextColor(1, 1, 1) end
+        r:Show()
+        y = y - 24
+      end
+    end
+    y = y - 16
+  end
+  block(1, FrEn("Classement de la guilde", "Guild ranking"), ns:AchievementRanking(true))
+  block(2, FrEn("Joueurs de l'addon croisés", "Addon players you met"), ns:AchievementRanking(false))
+  return -y
+end
+
+-- Texte montré par la fenêtre (tests)
+function ns._AchPanelText()
+  if not (P and P:IsShown()) then return "" end
+  local out = {}
+  local function add(...) local t = {}; for _, v in ipairs({ ... }) do t[#t + 1] = tostring(v or "") end; out[#out + 1] = table.concat(t, " | ") end
+  add("points", P.points.value:GetText())
+  for _, b in ipairs(P.cats.buttons) do if b:IsShown() then add("cat", b.label:GetText(), b.sel:IsShown() and "choisie" or "") end end
+  for _, h in ipairs(P.heads) do if h:IsShown() then add("titre", h.text:GetText()) end end
+  for _, b in ipairs(P.sums) do if b:IsShown() then add("récent", b.label:GetText(), b.date:GetText(), b.shield.points:GetText()) end end
+  for _, b in ipairs(P.bars) do if b:IsShown() then add("barre", b.Label:GetText(), b.Text:GetText()) end end
+  for _, b in ipairs(P.pool) do
+    if b:IsShown() then
+      add("haut fait", b.label:GetText(), b.date:GetText(), b.shield.points:GetText(), b.bar:IsShown() and b.bar.Text:GetText() or "")
+      for _, r in ipairs(b.crit) do if r:IsShown() then add("  critère", r.name:GetText(), r.check:IsShown() and "fait" or "") end end
+    end
+  end
+  for _, r in ipairs(P.rows) do if r:IsShown() then add("rang", r.name:GetText(), r.count:GetText(), r.points:GetText()) end end
+  if P.empty and P.empty:IsShown() then add("vide", P.empty:GetText()) end
+  return table.concat(out, "\n")
+end
+ns._AchPanel = function() return P end -- (tests)
+
 PAGE_FUNCS.achievements = function()
   clearToolbar()
   local view = hub.secView or "ach:summary"
   local q = hub.query and ns.Fold(hub.query) or ""
-  local list = {}
-  local on = ns:ConfortOn("achievements")
-  local filterTool = function(i)
-    ns._ToolChoice(i, "Afficher", { { "all", FrEn("Tous", "All") }, { "done", FrEn("Obtenus", "Earned") }, { "todo", FrEn("À faire", "To do") } }, filter,
-      function(v) filter = v; resetScroll(); ns:ShowHub(view) end)
-  end
-  local key = view:match("^ach:cat:(%a+)$")
+  local key, sub = view:match("^ach:cat:(%a+):?(%a*)$")
+  if sub == "" then sub = nil end
+  if view == "ach:forgever" then key = "forgever" end
+  local title = key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or "Hauts faits"
+  hub.pageTitle:SetText(title)
+  if not ns:ConfortOn("achievements") then return off() end
   if key then
-    local name
-    for _, c in ipairs(ns.ACH_CATS or {}) do if c.key == key then name = FrEn(c.n[1], c.n[2]) end end
-    hub.pageTitle:SetText(name or "Hauts faits")
-    if not on then return off() end
-    filterTool(1)
-    local doneN, all = catRows(key, list, q)
-    hub.pageSub:SetText(string.format(FrEn((doneN or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), doneN or 0, all or 0))
-    showRows(list, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter."))
-    return
+    ns._ToolChoice(1, "Afficher", { { "all", FrEn("Tous", "All") }, { "done", FrEn("Obtenus", "Earned") }, { "todo", FrEn("À faire", "To do") } }, filter,
+      function(v) filter = v; ns:ShowHub(view) end)
   end
-  if view == "ach:forgever" then
-    hub.pageTitle:SetText("Étapes FORGEVER")
-    if not on then return off() end
-    filterTool(1)
-    hub.pageSub:SetText(FrEn("Des étapes en plus de la collection d'origine : donjons, clés, accès aux raids, champs de bataille, or.", "Milestones on top of the original collection: dungeons, keys, raid access, battlegrounds, gold."))
-    local doneN, all = catRows("forgever", list, q)
-    showRows(list, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter."))
-    return
-  end
-  if view == "ach:rank" then
-    hub.pageTitle:SetText("Classements")
-    hub.pageSub:SetText(FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds."))
-    if not on then return off() end
-    local function ranks(header, rows)
-      list[#list + 1] = { header = header }
-      for i, x in ipairs(rows) do
-        if i <= 15 or x.me then
-          list[#list + 1] = { title = i .. ". " .. colored(x), quality = 1, noWish = true, icon = I .. "Achievement_Level_60",
-            sub = string.format(FrEn("%d hauts faits", "%d achievements"), x.n or 0), right = int(x.p) .. " pts", rightColor = i == 1 and GOLD or nil }
-        end
-      end
-    end
-    ranks(FrEn("Classement de la guilde", "Guild ranking"), ns:AchievementRanking(true))
-    ranks(FrEn("Joueurs de l'addon croisés", "Addon players you met"), ns:AchievementRanking(false))
-    showRows(list, FrEn("Personne à classer pour l'instant.", "Nobody to rank yet."))
-    return
-  end
-  -- Résumé : points, avancement par catégorie, derniers obtenus
-  hub.pageTitle:SetText("Hauts faits")
-  if not on then return off() end
-  local p, n, total = ns.AchievementTotals()
-  hub.pageSub:SetText(FrEn("La collection d'origine de WoW, par catégorie dans le menu. Ceux obtenus en or avec leur date, les autres en gris avec leur avancement.",
-    "WoW's original collection, by category in the menu. Earned ones in gold with their date, the rest in grey with their progress."))
-  list[#list + 1] = { header = FrEn("Avancement", "Progress") }
-  list[#list + 1] = { title = string.format(FrEn(n > 1 and "%d hauts faits obtenus sur %d" or "%d haut fait obtenu sur %d", "%d of %d achievements earned"), n, total), titleColor = GOLD, quality = 1, noWish = true,
-    icon = I .. "Achievement_Level_60", sub = string.format(FrEn("%d points", "%d points"), p), right = string.format("%d %%", total > 0 and math.floor(n / total * 100) or 0),
-    pct = total > 0 and n / total * 100 or nil, barColor = GOLD }
+  hub.scroll:Hide()
+  ns._HideRows()
+  hub.free:SetText("")
+  P = P or build()
+  if view ~= lastView then P.sf:SetVerticalScroll(0); if not (selected and key) then selected = false end end
+  lastView = view
   local g = got()
-  local cats = {}
-  for _, c in ipairs(ns.ACH_CATS or {}) do cats[#cats + 1] = { key = c.key, name = FrEn(c.n[1], c.n[2]) } end
-  cats[#cats + 1] = { key = "forgever", name = "Étapes FORGEVER", view = "ach:forgever" }
-  for _, c in ipairs(cats) do
-    local d, n = counted(inCat(c.key), g)
-    if n > 0 then
-      list[#list + 1] = { title = c.name, quality = 1, noWish = true, icon = I .. (CAT_ICON[c.key] or "INV_Misc_PocketWatch_01"), sub = d .. " / " .. n,
-        right = string.format("%d %%", math.floor(d / n * 100)), pct = d > 0 and d / n * 100 or nil, barColor = GOLD,
-        onClick = function() ns:ShowHub(c.view or ("ach:cat:" .. c.key)) end }
+  local p = ns.AchievementTotals()
+  P.points.value:SetText(int(p))
+  drawCategories(view)
+  local function redraw()
+    hideAll()
+    local h, d, all
+    if key then h, d, all = drawCategory(key, sub, g, q)
+    elseif view == "ach:rank" then h = drawRanks()
+    else h = drawSummary(g) end
+    P.child:SetSize(innerWidth(), math.max(10, h or 10))
+    if key then
+      hub.pageSub:SetText(string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0))
+    elseif view == "ach:rank" then
+      hub.pageSub:SetText(FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds."))
+    else
+      hub.pageSub:SetText(FrEn("La collection d'origine de WoW. Clique sur un haut fait pour voir ce qu'il demande.", "WoW's original collection. Click an achievement to see what it takes."))
     end
+    local off = math.min(P.sf:GetVerticalScroll() or 0, math.max(0, (h or 0) - (P.sf:GetHeight() or 0)))
+    P.sf:SetVerticalScroll(math.max(0, off))
+    P.place()
   end
-  local recent = {}
-  for _, a in ipairs(ns.ACHIEVEMENTS or {}) do if g[a.id] and ns.AchForMe(a) then recent[#recent + 1] = a end end
-  table.sort(recent, function(x, y) return g[x.id] > g[y.id] end)
-  if #recent > 0 then list[#list + 1] = { header = FrEn("Derniers obtenus", "Recently earned") } end
-  for i = 1, math.min(8, #recent) do list[#list + 1] = row(recent[i], g[recent[i].id]) end
-  showRows(list)
+  P.redraw = redraw
+  P:Show()
+  redraw()
 end
 end)

@@ -109,21 +109,38 @@ ns:ShowHub("achievements")
 local function navKeys() local t = {}; for _, v in ipairs(hub.titleViews.entry and hub.titleViews.entry.views or {}) do t[#t + 1] = v[1] end return table.concat(t, " ") end
 check("titre : résumé, catégories d'origine, étapes, classements", navKeys() == "ach:summary ach:cat:general ach:cat:quetes ach:cat:exploration ach:cat:jcj ach:cat:donjons ach:cat:metiers ach:cat:reputation ach:cat:exploits ach:forgever ach:rank", navKeys())
 check("ouverte sur le résumé, dans le menu du personnage", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons.achievements ~= nil and hub.side == "perso")
-local function shownRows()
-  local out = {}
-  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.isHead and (r.headCount._text or "") or (r.right2 and r.right2._text or "")) end end
-  return table.concat(out, "\n")
-end
-local sum = shownRows()
-check("résumé : obtenus sur le total, catégories, derniers obtenus", sum:find("hauts faits obtenus sur", 1, true) and sum:find("Quêtes | ", 1, true) and sum:find("Derniers obtenus", 1, true), sum)
+-- La fenêtre d'origine (19/12/2026 : « c'était comme ceci dans le temps ») : catégories, résumé, parchemins
+local function panel() return clean(ns._AchPanelText()) end
+local sum = panel()
+check("résumé : points, catégories à gauche, récents, aperçu", sum:find("points | ", 1, true) and sum:find("cat | Résumé | choisie", 1, true) and sum:find("cat | Joueur contre Joueur", 1, true)
+  and sum:find("titre | Hauts faits récents", 1, true) and sum:find("récent | ", 1, true) and sum:find("barre | Hauts faits obtenus | ", 1, true) and sum:find("barre | Quêtes | ", 1, true), sum)
+check("fenêtre d'origine : la liste de la page est cachée", not hub.scroll:IsShown() and ns._AchPanel():IsShown())
 ns:ShowHub("ach:cat:jcj")
-local pvp = shownRows()
-check("JcJ : victoires, puis chaque champ de bataille", pvp:find("Vallée d'Alterac", 1, true) and pvp:find("Îles des Sombrelances", 1, true) and pvp:find("500 victoires honorables | Obtenu le", 1, true), pvp)
-check("à faire : avancement compté", pvp:find("1 000 victoires honorables | 600 / 1 000", 1, true) ~= nil, pvp)
+local pvp = panel()
+check("JcJ : sous-catégories dépliées sous la catégorie choisie", pvp:find("cat | Joueur contre Joueur | choisie", 1, true) and pvp:find("cat | Vallée d'Alterac", 1, true) and pvp:find("cat | Îles des Sombrelances", 1, true), pvp)
+check("JcJ : obtenu avec sa date et ses points", pvp:find("haut fait | 500 victoires honorables | %d%d/%d%d/%d%d | 10") ~= nil, pvp)
+-- un clic déplie : sa barre d'avancement
+local thousand
+for _, b in ipairs(ns._AchPanel().pool) do if b:IsShown() and b.a and b.a.name == "1 000 victoires honorables" then thousand = b end end
+check("à faire : signe + pour déplier", thousand ~= nil and thousand.canOpen)
+if thousand then thousand._scripts.OnClick(thousand, "LeftButton") end
+check("déplié : avancement compté", panel():find("haut fait | 1 000 victoires honorables |  | 10 | 600 / 1 000", 1, true) ~= nil, panel())
+ns:ShowHub("ach:cat:jcj:av")
+check("sous-catégorie : la Vallée d'Alterac seule", panel():find("cat | Vallée d'Alterac | choisie", 1, true) and not panel():find("500 victoires honorables", 1, true), panel())
 ns:ShowHub("ach:cat:donjons")
-check("donjons : boss de fin de Forever", shownRows():find("Ruines de Lordaeron | Obtenu le", 1, true) ~= nil, shownRows())
+check("donjons : boss de fin de Forever", panel():find("haut fait | Ruines de Lordaeron | %d%d/") ~= nil, panel())
+ns:ShowHub("ach:cat:exploration")
+local ek
+for _, b in ipairs(ns._AchPanel().pool) do if b:IsShown() and b.a and b.a.t == "all" then ek = b end end
+if ek then ek._scripts.OnClick(ek, "LeftButton") end
+check("méta : chaque haut fait demandé, coché quand fait", ek ~= nil and panel():find("  critère | ", 1, true) ~= nil, panel())
 ns:ShowHub("ach:forgever")
-check("étapes FORGEVER à part", shownRows():find("Fortune | Obtenu le", 1, true) ~= nil, shownRows())
+check("étapes FORGEVER à part", panel():find("haut fait | Fortune | %d%d/") ~= nil, panel())
+ns:ShowHub("ach:rank")
+check("classements dans la fenêtre", panel():find("titre | Classement de la guilde", 1, true) ~= nil, panel())
+ns:ShowHub("home")
+check("autre page : fenêtre des hauts faits cachée", not ns._AchPanel():IsShown())
+ns:ShowHub("ach:summary")
 -- Coupés : la page le dit, un bouton les allume
 local was = ns:Confort("achievements")
 ns:SetConfort("achievements", false)

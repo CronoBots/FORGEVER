@@ -313,13 +313,14 @@ local function build()
   f.Shield = CreateFrame("Frame", nil, f)
   f.Shield:SetSize(64, 64); f.Shield:SetPoint("TOPRIGHT", -8, -15)
   f.Shield.Icon = f.Shield:CreateTexture(nil, "BACKGROUND"); f.Shield.Icon:SetPoint("TOPRIGHT", 1, -6)
-  if art(f.Shield.Icon, "ui-achievement-shield-2") then atlasSize(f.Shield.Icon) end
+  if art(f.Shield.Icon, "ui-achievement-shield-1") or art(f.Shield.Icon, "ui-achievement-shield-2") then atlasSize(f.Shield.Icon) end
   f.Shield.Points = f.Shield:CreateFontString(nil, "OVERLAY", "GameFontNormal"); f.Shield.Points:SetPoint("CENTER", 2, -2)
   f.glow = f:CreateTexture(nil, "OVERLAY"); f.glow:SetPoint("CENTER"); f.glow:SetBlendMode("ADD"); f.glow:Hide()
-  if art(f.glow, "ui-achievement-glow-glow") then atlasSize(f.glow) end
+  -- (noms de l'annonce du jeu, AlertFrameSystems.xml)
+  if art(f.glow, "ui-achievement-alert-glow-glow") or art(f.glow, "ui-achievement-glow-glow") then atlasSize(f.glow) end
   f.glow:Hide()
   f.shine = f:CreateTexture(nil, "OVERLAY"); f.shine:SetPoint("BOTTOMLEFT", 0, 8); f.shine:SetBlendMode("ADD")
-  if art(f.shine, "ui-achievement-glow-shine") then atlasSize(f.shine) end
+  if art(f.shine, "ui-achievement-alert-glow-shine") or art(f.shine, "ui-achievement-glow-shine") then atlasSize(f.shine) end
   f.shine:Hide()
   -- Animations du jeu : apparition en 0,2 s ; éclat puis reflet qui traverse ; disparition après 4,05 s, en 1,5 s
   if f.CreateAnimationGroup then
