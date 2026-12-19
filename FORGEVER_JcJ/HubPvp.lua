@@ -441,6 +441,26 @@ PAGE_FUNCS.pvp = function()
       right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }
   end
+  -- Depuis toujours, d'après le jeu (19/12/2026 : « historique d'avant ? et pareil pour les autres champs de bataille ? ») :
+  -- ses statistiques comptent toutes tes parties, même avant l'addon et sans l'option des parties notées
+  local BG_NAMES = { [529] = "Bassin d'Arathi", [489] = "Goulet des Chanteguerres", [30] = "Vallée d'Alterac", [2997] = "Îles des Sombrelances" }
+  local lifeRows = {}
+  for _, map in ipairs(ns.BG_LIFE_MAPS or {}) do
+    local L = ns.BGLifetime and ns.BGLifetime(map)
+    if L then lifeRows[#lifeRows + 1] = { map = map, L = L } end
+  end
+  table.sort(lifeRows, function(a, b) return a.L.n > b.L.n end)
+  if #lifeRows > 0 then
+    list[#list + 1] = { header = ns.Tr("Depuis toujours") }
+    for _, e in ipairs(lifeRows) do
+      local L = e.L
+      list[#list + 1] = { title = ns.Tr(BG_NAMES[e.map]), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+        art = BG_ART[e.map], artFmt = BG_FMT[e.map],
+        sub = string.format(ns.Tr(L.n > 1 and "%d parties" or "%d partie"), L.n) .. " · " .. string.format(ns.Tr("%.0f %% gagnées"), L.w / L.n * 100)
+          .. " · " .. int(L.hk) .. " " .. ns.Tr("victoires honorables") .. " · " .. int(L.kb) .. " " .. ns.Tr("coups fatals"),
+        right = int(L.w) .. " / " .. int(L.n), right2 = ns.Tr("victoires") }
+    end
+  end
   -- Tes chiffres de partie (tableau des scores, noté à la fin de chaque partie)
   local avg, rec, last
   if ns.BGMine then avg, rec, last = ns:BGMine() end

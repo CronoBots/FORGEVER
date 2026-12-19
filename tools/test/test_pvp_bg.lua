@@ -121,6 +121,14 @@ check("deux files : titre et une ligne par champ de bataille", live.title:GetTex
 GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
 EST = 0; ns._BGLive(); check("de nouveau une file", live.title:GetText() == "En file : Bassin Arathi" and live.lines[1]:GetText():find("victoire") ~= nil)
+-- Historique d'avant, d'après les statistiques du jeu (19/12/2026 : « historique d'avant ? »)
+GetStatistic = function(id) return ({ [55] = "40", [51] = "25", [1114] = "300", [1496] = "50", [59] = "--" })[id] or "--" end
+local L = ns.BGLifetime(529)
+check("historique du jeu : batailles, victoires, victoires honorables", L and L.n == 40 and L.w == 25 and L.hk == 300 and L.deaths == 0, L and (L.n .. "/" .. L.w))
+check("pas de partie dans le jeu : pas d'historique", ns.BGLifetime(30) == nil)
+ns._BGLive()
+check("en file : victoires et défaites depuis toujours", live.lines[1]:GetText() == "25 victoires · 15 défaites", live.lines[1]:GetText())
+GetStatistic = nil
 -- (19/12/2026 : « moyenne notée ne bouge jamais » : à la place proposée, le jeu remet l'attente à zéro)
 WAITED = 240000; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, QS = 0, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
