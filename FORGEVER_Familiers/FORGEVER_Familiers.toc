@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r : Pets
-## Title-frFR: |cff33ccffFORGEVER|r : Familiers
+## Title: FORGEVER : Pets
+## Title-frFR: FORGEVER : Familiers
 ## Notes: Hunter pets: families, abilities and where to learn them, beasts to tame, pet feeding.
 ## Notes-frFR: Familiers du chasseur : familles, techniques et où les apprendre, bêtes à apprivoiser, repas du familier.
 ## Author: Vincent

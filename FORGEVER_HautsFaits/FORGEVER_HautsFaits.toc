@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r : Achievements
-## Title-frFR: |cff33ccffFORGEVER|r : Hauts faits
+## Title: FORGEVER : Achievements
+## Title-frFR: FORGEVER : Hauts faits
 ## Notes: Classic-style milestones announced like the game's achievements, with guild and addon-player rankings.
 ## Notes-frFR: Étapes façon Classic annoncées comme les hauts faits du jeu, avec les classements de la guilde et des joueurs de l'addon.
 ## Author: Vincent

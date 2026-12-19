@@ -449,6 +449,18 @@ do
         local ok = pcall(ns.LogError, ns, msg, st)
         if ok then return end
       end
+      -- Erreur d'un autre addon, laissée au jeu : seulement comptée (nom de l'addon, nombre, dernier message), pour
+      -- savoir d'où viennent les erreurs du jeu (19/12/2026 : « souvent des erreurs d'addons en champ de bataille »)
+      pcall(function()
+        local f = firstFrame(st)
+        local who = (type(msg) == "string" and (msg:match("tainted by '([^']+)'") or msgAddon(msg))) or (f and msgAddon(f)) or "?"
+        if ns.db then
+          ns.db.otherErrors = type(ns.db.otherErrors) == "table" and ns.db.otherErrors or {}
+          local o = ns.db.otherErrors[who] or { n = 0 }
+          o.n, o.t, o.last = o.n + 1, time and time() or 0, tostring(msg):sub(1, 200)
+          ns.db.otherErrors[who] = o
+        end
+      end)
       return prev(msg, ...)
     end)
   end

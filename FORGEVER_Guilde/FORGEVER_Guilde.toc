@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r : Guild
-## Title-frFR: |cff33ccffFORGEVER|r : Guilde
+## Title: FORGEVER : Guild
+## Title-frFR: FORGEVER : Guilde
 ## Notes: Guild space: members, raids, reservations, tasks, map and rankings.
 ## Notes-frFR: Espace guilde : membres, raids, réservations, tâches, carte et classements.
 ## Author: Vincent

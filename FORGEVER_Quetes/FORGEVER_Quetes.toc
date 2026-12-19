@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r : Quests
-## Title-frFR: |cff33ccffFORGEVER|r : Quêtes
+## Title: FORGEVER : Quests
+## Title-frFR: FORGEVER : Quêtes
 ## Notes: Quests on the map, best route through your zone, dungeon and class quests, quest rewards.
 ## Notes-frFR: Quêtes sur la carte, tournée de ta zone, quêtes des donjons et de classe, récompenses des quêtes.
 ## Author: Vincent

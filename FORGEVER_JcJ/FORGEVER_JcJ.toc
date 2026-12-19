@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r : PvP
-## Title-frFR: |cff33ccffFORGEVER|r : JcJ
+## Title: FORGEVER : PvP
+## Title-frFR: FORGEVER : JcJ
 ## Notes: Battleground records, in-game helper, PvP page and guild PvP ranking.
 ## Notes-frFR: Champs de bataille notés, aide pendant la partie, page JcJ et classement JcJ de la guilde.
 ## Author: Vincent
