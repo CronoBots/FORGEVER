@@ -34,6 +34,24 @@ end
 H.draw()
 check("option coupée : pas de fenêtre", text() == "")
 ns:SetConfort("bgHelper", true)
+-- Aperçu sous le score du jeu (19/12/2026) : fin estimée, bases, drapeaux et gains en texte, le reste dans la fenêtre
+local function ovText()
+  local o = ns._BGOverlay()
+  if not (o and o:IsShown()) then return "" end
+  local t = {}
+  for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = (l:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end end
+  return table.concat(t, "\n")
+end
+UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
+POI[1] = { name = "Ferme", textureIndex = 25 }; H.draw(); NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 26 }; H.draw()
+check("aperçu : base attaquée en une ligne courte", ovText():find("Ferme ~", 1, true) ~= nil, ovText())
+check("aperçu : la fenêtre ne la répète pas", text():find("Ferme attaquée", 1, true) == nil, text())
+check("aperçu : montré, compte comme l'aide ouverte (pas de deuxième fenêtre)", ns._BGOverlay():IsShown() and ns.BGHelperShown())
+ns:SetConfort("bgHelperOverlay", false); H.draw()
+check("aperçu coupé : tout dans la fenêtre", ovText() == "" and text():find("Ferme attaquée", 1, true) ~= nil, text())
+UIWidgetTopCenterContainerFrame = nil
+INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw(); INST = { "Bassin d'Arathi", "pvp", 0, "", 15, 0, false, 529 }
+POI[1] = { name = "Ferme", textureIndex = 20 }; NOW = NOW + 5
 H.draw()
 check("partie : score affiché", text():find("Alliance 100/2000", 1, true) ~= nil, text())
 -- La ferme est attaquée
@@ -72,12 +90,10 @@ C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
 check("fin estimée : la Horde gagne", text():find("la Horde gagne", 1, true) ~= nil, text())
 check("score en une ligne, sans « Il manque » (déjà dit par le score)", text():find("Il manque", 1, true) == nil and text():find("Alliance 140/2000  ·  Horde 400/2000", 1, true) ~= nil, text())
--- Accrochée sous le score du jeu (en haut de l'écran) : la ligne du score n'est pas répétée, la fin estimée reste
-UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); H.draw()
-check("accrochée sous le score du jeu : score pas répété", text():find("Alliance 140/2000", 1, true) == nil and text():find("la Horde gagne", 1, true) ~= nil, text())
-ns.db.confortPos = ns.db.confortPos or {}; ns.db.confortPos.champ = { "TOP", "TOP", 0, -300 }; H.draw()
-check("déplacée par le joueur : plus accrochée, score montré", text():find("Alliance 140/2000", 1, true) ~= nil, text())
-ns.db.confortPos.champ = nil; UIWidgetTopCenterContainerFrame = nil
+-- Aperçu allumé : le score du jeu n'est pas répété dans la fenêtre, la fin estimée passe dans l'aperçu
+ns:SetConfort("bgHelperOverlay", true); H.draw()
+check("aperçu : fin estimée, score pas répété", ovText():find("la Horde gagne", 1, true) ~= nil and text():find("Alliance 140/2000", 1, true) == nil, ovText())
+ns:SetConfort("bgHelperOverlay", false)
 -- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
 NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
 NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()

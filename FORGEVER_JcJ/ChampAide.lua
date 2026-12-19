@@ -15,7 +15,7 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- Le rythme de points par base n'est pas pris dans une table : celle du wiki date d'après le jeu d'origine (victoire à
 -- 1 500 et non 2 000). Il est mesuré en partie, depuis la dernière base prise ou défendue.
 
-local docked -- (plus bas)
+local overlayOn -- (plus bas)
 local function num(v) return ns.isNum(v) and v or nil end
 local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
@@ -415,19 +415,62 @@ local function row(i)
   end
   return r
 end
--- Accrochée juste sous le score en haut de l'écran (cadre du jeu), tant que le joueur ne l'a pas déplacée ailleurs
--- (19/12/2026 : « intégrée au module existant dans le haut pour les bg »)
+-- Aperçu sous le score du jeu, en haut de l'écran : du texte posé comme les indications du jeu, sans fenêtre (fin
+-- estimée, bases attaquées, drapeaux, tes gains). Le reste (camps, joueurs à surveiller, ta partie) dans la fenêtre.
+-- Demandé le 19/12/2026 : « un aperçu sur l'écran près des autres indications de bg officielles »
 local function topScore() local f = _G.UIWidgetTopCenterContainerFrame; return f and f.GetBottom and f or nil end
-docked = function()
-  local pos = ns.db and ns.db.confortPos
-  return topScore() ~= nil and not (type(pos) == "table" and pos.champ)
+overlayOn = function() return on("bgHelperOverlay") end
+local ov
+local QUICK = { gains = true, base = true, flag = true, eta = true }
+local function overlayLines(list)
+  local out, bases = {}, {}
+  for _, x in ipairs(list) do
+    if x.k == "eta" then out[#out + 1] = { x[2] .. "  " .. x[1], x[3] }
+    elseif x.k == "base" then bases[#bases + 1] = x
+    elseif x.k == "flag" then out[#out + 1] = { x[1] .. "  " .. x[2], x[3] } end
+  end
+  -- (bases attaquées sur une ligne, la plus pressée d'abord ; rouge dans les dix dernières secondes)
+  if #bases > 0 then
+    local parts = {}
+    for _, x in ipairs(bases) do
+      local c = x[3]
+      parts[#parts + 1] = string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), x.short)
+    end
+    table.insert(out, 1, { table.concat(parts, "    "), { 1, 1, 1 } })
+  end
+  for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { x[1], { 0.8, 0.8, 0.8 }, small = true } end end
+  return out
 end
+local function drawOverlay(list)
+  local rows = overlayOn() and overlayLines(list) or {}
+  if #rows == 0 then if ov then ov:Hide() end return end
+  if not ov then
+    ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(400, 20); ov:EnableMouse(false)
+    ov:SetFrameStrata("LOW"); ov.lines = {}
+  end
+  ov:ClearAllPoints()
+  local top = topScore()
+  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
+  local y = 0
+  for i, x in ipairs(rows) do
+    local l = ov.lines[i]
+    if not l then l = ov:CreateFontString(nil, "OVERLAY"); l:SetJustifyH("CENTER"); l:SetWordWrap(false); ov.lines[i] = l end
+    l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", x.small and 11 or 13, "OUTLINE")
+    l:SetShadowOffset(1, -1)
+    l:ClearAllPoints(); l:SetPoint("TOP", ov, "TOP", 0, y)
+    l:SetText(x[1]); l:SetTextColor(x[2][1], x[2][2], x[2][3]); l:Show()
+    y = y - (x.small and 14 or 17)
+  end
+  for i = #rows + 1, #ov.lines do ov.lines[i]:Hide() end
+  ov:SetHeight(-y); ov:Show()
+end
+ns._BGOverlay = function() return ov end -- (tests)
 local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } }
 local function lines(t)
   local out = {}
   -- Tes gains depuis l'entrée (compteur de la partie, Parties.lua) : ici plutôt que dans une deuxième fenêtre
   local gains = ns.BGGainsText and ns.BGGainsText()
-  if gains then out[#out + 1] = { gains, "", { 1, 0.82, 0 }, true } end
+  if gains then out[#out + 1] = { gains, "", { 1, 0.82, 0 }, true, k = "gains" } end
   if on("bgHelperBases") then
     local list = {}
     for _, n in pairs(game.nodes) do if n.ends and n.ends - t > -3 then list[#list + 1] = n end end
@@ -435,7 +478,7 @@ local function lines(t)
     for _, n in ipairs(list) do
       local left = n.ends - t
       out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée"), (n.exact and "" or "~") .. clock(left),
-        left <= 10 and { 1, 0.3, 0.3 } or { 1, 0.82, 0 } }
+        left <= 10 and { 1, 0.3, 0.3 } or { 1, 0.82, 0 }, k = "base", short = n.name .. " " .. (n.exact and "" or "~") .. clock(left) }
     end
   end
   if on("bgHelperFlags") then
@@ -444,18 +487,18 @@ local function lines(t)
       if since then
         local who = game.carrier[side]
         local what = who and (ns.Tr("porté par") .. " " .. who) or who == false and ns.Tr("au sol") or ns.Tr("hors de sa base")
-        out[#out + 1] = { ns.Tr(side == "Alliance" and "Drapeau de l'Alliance" or "Drapeau de la Horde") .. " : " .. what, clock(t - since), SIDE[side] }
+        out[#out + 1] = { ns.Tr(side == "Alliance" and "Drapeau de l'Alliance" or "Drapeau de la Horde") .. " : " .. what, clock(t - since), SIDE[side], k = "flag" }
       end
     end
   end
   if on("bgHelperScore") and game.score.a then
     local s = game.score
-    -- (fenêtre accrochée sous le score du jeu : il le montre déjà, seule la fin estimée est ajoutée)
-    if not docked() then out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" } end
+    -- (aperçu sous le score du jeu : il le montre déjà, seule la fin estimée est ajoutée)
+    if not overlayOn() then out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" } end
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
-      out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner] }
+      out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta" }
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -498,6 +541,7 @@ local function draw()
   if not (inside and on()) then
     game, closed = nil, false
     mapTimers(0) -- (plus de partie : les temps quittent la carte)
+    if ov then ov:Hide() end
     if win then win:Hide() end
     if tick then tick:Cancel(); tick = nil end
     return
@@ -518,9 +562,15 @@ local function draw()
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   mapTimers(t)
   local list = lines(t)
+  drawOverlay(list)
+  -- (avec l'aperçu, la fenêtre ne garde que le reste)
+  if overlayOn() then
+    local rest = {}
+    for _, x in ipairs(list) do if not QUICK[x.k] then rest[#rest + 1] = x end end
+    list = rest
+  end
   if closed or #list == 0 then if win then win:Hide() end return end
   win = win or build()
-  if docked() then win:ClearAllPoints(); win:SetPoint("TOP", topScore(), "BOTTOM", 0, -4) end
   win:Paint()
   win.title:SetText(game.name or ns.Tr("Champ de bataille"))
   -- Durée de la partie, donnée par le jeu
@@ -564,7 +614,7 @@ local function draw()
   win:SetHeight(8 - y)
   win:Show()
 end
-function ns.BGHelperShown() return win and win:IsShown() or false end
+function ns.BGHelperShown() return (win and win:IsShown()) or (ov and ov:IsShown() and overlayOn()) or false end
 ns._BGHelper = { draw = function() draw(); return win end, game = function() return game end, announce = onAnnounce } -- (tests)
 
 local f = CreateFrame("Frame")
@@ -579,5 +629,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end
