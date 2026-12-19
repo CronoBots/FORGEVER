@@ -1,13 +1,17 @@
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table partagée de FORGEVER, Data.lua)
 
--- Hauts faits de FORGEVER (demandés le 15/12/2026) : des étapes façon Classic (niveaux, métiers, rang JcJ, victoires,
--- donjons, accès aux raids, or), annoncées par un message dessiné comme celui du jeu (AchievementAlertFrameTemplate,
--- Blizzard_FrameXML/Mainline/AlertFrameSystems.xml, branche forever : mêmes dessins, mêmes places, même durée), et
--- deux classements : la guilde (31e et 32e champs de la fiche) et les joueurs de l'addon croisés en groupe ou en champ
--- de bataille (messages d'addon invisibles « WFOH », sur le canal du groupe). Tout est coupé tant que l'option l'est.
+-- Hauts faits de FORGEVER (demandés le 15/12/2026, puis le 19/12/2026 : « l'ancien système de haut fait que les
+-- joueurs adoraient collectionner ») : la collection d'origine de WoW (Général, Quêtes, Exploration, JcJ, Donjons et
+-- raids, Métiers, Réputation, Tours de force), recréée pour Forever (HautsFaitsData.lua, écrit par
+-- tools/gen_hauts_faits.py), plus quelques étapes FORGEVER. Comptés surtout avec les statistiques que le serveur garde
+-- (quêtes achevées, boss tués, victoires…) : ce qui est déjà fait compte tout de suite. Annoncés par un message dessiné
+-- comme celui du jeu (AchievementAlertFrameTemplate, Blizzard_FrameXML/Mainline/AlertFrameSystems.xml, branche
+-- forever : mêmes dessins, mêmes places, même durée), et deux classements : la guilde (31e et 32e champs de la fiche) et
+-- les joueurs de l'addon croisés en groupe ou en champ de bataille (messages d'addon invisibles « WFOH », sur le canal du
+-- groupe). Tout est coupé tant que l'option l'est. Les défis du jeu (Héritage) ont leur module : FORGEVER_Heritage.
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
-  { key = "achievements", label = "Hauts faits de FORGEVER", desc = "Des étapes à atteindre (niveaux, métiers, rang JcJ, donjons…), annoncées comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncés comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
 })
 
@@ -53,25 +57,11 @@ local I = "Interface\\Icons\\"
 local LIST = {}
 -- (nom et description : en français et en anglais, choisis selon la langue du jeu)
 local function add(id, name, desc, icon, points, test, prog)
-  LIST[#LIST + 1] = { id = id, name = ns.FrEn(name[1], name[2]), desc = ns.FrEn(desc[1], desc[2]), icon = I .. icon, points = points, test = test, prog = prog }
-end
-for _, l in ipairs({ { 10, 10 }, { 20, 10 }, { 40, 10 }, { 60, 25 } }) do
-  add("lvl" .. l[1], { "Niveau " .. l[1], "Level " .. l[1] }, { "Atteindre le niveau " .. l[1] .. ".", "Reach level " .. l[1] .. "." }, "Achievement_Level_" .. l[1], l[2],
-    function() return (UnitLevel and UnitLevel("player") or 0) >= l[1] end, function() return UnitLevel and UnitLevel("player") or 0, l[1] end)
-end
-for _, l in ipairs({ { 150, { "Compagnon", "Journeyman" }, 10 }, { 225, { "Expert", "Expert" }, 10 }, { 300, { "Artisan", "Artisan" }, 25 } }) do
-  add("prof" .. l[1], l[2], { "Monter un métier à " .. l[1] .. ".", "Raise a profession to " .. l[1] .. "." }, "Trade_BlackSmithing", l[3], function() return maxProf(1) >= l[1] end, function() return maxProf(1), l[1] end)
+  LIST[#LIST + 1] = { id = id, cat = "forgever", name = ns.FrEn(name[1], name[2]), desc = ns.FrEn(desc[1], desc[2]), icon = I .. icon, points = points, test = test, prog = prog }
 end
 add("prof300x2", { "Double artisan", "Double artisan" }, { "Monter deux métiers à 300.", "Raise two professions to 300." }, "Trade_Engineering", 25, function() return maxProf(2) >= 300 end, function() return maxProf(2), 300 end)
 for _, l in ipairs({ { 100, { "Bourse garnie", "Full purse" }, 10 }, { 1000, { "Fortune", "Fortune" }, 25 } }) do
   add("gold" .. l[1], l[2], { "Avoir " .. l[1] .. " pièces d'or sur toi.", "Carry " .. l[1] .. " gold." }, "INV_Misc_Coin_02", l[3], function() return money() >= l[1] end, function() return math.floor(money()), l[1] end)
-end
-for _, l in ipairs({ { 100, 10 }, { 1000, 10 }, { 10000, 25 } }) do
-  add("hk" .. l[1], { l[1] .. " victoires honorables", l[1] .. " honorable kills" }, { "Vaincre " .. l[1] .. " adversaires en JcJ.", "Defeat " .. l[1] .. " enemies in PvP." }, "INV_Sword_04", l[2], function() return hk() >= l[1] end, function() return hk(), l[1] end)
-end
-for _, l in ipairs({ { 3, 10 }, { 6, 10 }, { 10, 25 }, { 14, 50 } }) do
-  add("rank" .. l[1], { "Rang JcJ " .. l[1], "PvP rank " .. l[1] }, { "Atteindre le rang " .. l[1] .. ".", "Reach rank " .. l[1] .. "." }, "INV_BannerPVP_0" .. ((UnitFactionGroup and UnitFactionGroup("player") == "Alliance") and "2" or "1"), l[2],
-    function() return (ns.PvPRank and ns:PvPRank() or 0) >= l[1] end, function() return ns.PvPRank and ns:PvPRank() or 0, l[1] end)
 end
 for _, l in ipairs({ { 1, { "Première victoire", "First victory" }, 10 }, { 50, { "Vétéran des champs de bataille", "Battleground veteran" }, 10 },
   { 250, { "Maître des champs de bataille", "Battleground master" }, 25 } }) do
@@ -92,6 +82,143 @@ end)
 for _, x in ipairs(ns.ATTUNEMENTS or {}) do
   if x.kind == "raid" then add("att_" .. x.key, { x.name, ns.Tr(x.name) }, { "Obtenir l'accès : " .. x.name .. ".", "Get access: " .. ns.Tr(x.name) .. "." }, "Spell_Holy_ChampionsBond", 10, function() return att()[x.key] == true end) end
 end
+
+---------------------------------------------------------------------------
+-- Collection d'origine (HautsFaitsData.lua) : chaque haut fait se teste selon son genre (t)
+---------------------------------------------------------------------------
+local function call(fn, ...) if type(fn) ~= "function" then return nil end local r = { pcall(fn, ...) }; if r[1] then return select(2, unpack(r)) end end
+-- Valeur d'une statistique du serveur : le jeu la donne en texte (« 1 234 », « 12 |T…GoldIcon|t 3 |T…SilverIcon|t… »,
+-- « -- » quand rien) ; les sommes d'argent sont rendues en pièces de cuivre
+function ns.StatValue(id)
+  local v = call(rawget(_G, "GetStatistic"), id)
+  if type(v) == "number" then return v end
+  local s = tostring(v or "")
+  if s:find("Icon", 1, true) or s:find("|T", 1, true) then
+    local total = 0
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%s%.,\194\160]", "")
+    for n, kind in s:gmatch("(%d+)|T[^|]-(%a+)Icon") do
+      n = tonumber(n) or 0
+      if kind:find("Gold") then total = total + n * 10000 elseif kind:find("Silver") then total = total + n * 100 else total = total + n end
+    end
+    return total
+  end
+  return tonumber((s:gsub("[^%d]", ""))) or 0
+end
+local function exalted(f)
+  local R = rawget(_G, "C_Reputation")
+  if R and R.GetFactionDataByID then
+    local d = call(R.GetFactionDataByID, f)
+    if type(d) == "table" and ns.isNum(d.reaction) then return d.reaction >= 8 end
+  end
+  local _, _, standing = call(rawget(_G, "GetFactionInfoByID"), f)
+  return ns.isNum(standing) and standing >= 8
+end
+-- Haut fait du jeu obtenu par ce personnage (obtenu sur un autre personnage : pas encore, comme la fenêtre du jeu)
+local function gameDone(id)
+  local _, _, _, completed, _, _, _, _, _, _, _, _, byMe = call(rawget(_G, "GetAchievementInfo"), id)
+  return completed and byMe ~= false and true or false
+end
+-- Rangs JcJ : haut fait caché du jeu « Masqué : Rang N » (rang déjà atteint), sinon le rang actuel
+local RANK_ACH = { 64053, 64054, 64048, 64055, 64056, 64057, 64051, 64058, 64059, 64052, 64060, 64061, 64062, 64063 }
+local function rankDone(r)
+  if (ns.PvPRank and ns:PvPRank() or 0) >= r then return true end
+  for i = r, 14 do if gameDone(RANK_ACH[i]) then return true end end
+  return false
+end
+local function hkCount()
+  return math.max(hk(), ns.StatValue(588))
+end
+local function encDone(list)
+  local c = ns.ConfortChar and ns.ConfortChar() or {}
+  local e = type(c.achEnc) == "table" and c.achEnc or {}
+  for _, id in ipairs(list) do if e[id] then return true end end
+  return false
+end
+local function owns(a)
+  local C = rawget(_G, "C_Item")
+  for _, i in ipairs(a.i or {}) do
+    local n = C and C.GetItemCount and call(C.GetItemCount, i, true)
+    if ns.isNum(n) and n > 0 then return true end
+  end
+  local S = rawget(_G, "C_SpellBook")
+  for _, sp in ipairs(a.sp or {}) do if S and S.IsSpellKnown and call(S.IsSpellKnown, sp) then return true end end
+  return false
+end
+local BY = {}
+local TEST, PROG = {}, {}
+TEST.lvl = function(a) return (UnitLevel and UnitLevel("player") or 0) >= a.v end
+PROG.lvl = function(a) return UnitLevel and UnitLevel("player") or 0, a.v end
+TEST.money = function(a) return ns.StatValue(a.s) >= a.v * 10000 end
+PROG.money = function(a) return math.floor(ns.StatValue(a.s) / 10000), a.v end
+TEST.stat = function(a) return ns.StatValue(a.s) >= a.v end
+PROG.stat = function(a) if a.v > 1 then return ns.StatValue(a.s), a.v end end
+TEST.hk = function(a) return hkCount() >= a.v end
+PROG.hk = function(a) if a.v > 1 then return hkCount(), a.v end end
+TEST.prof = function(a) return maxProf(1) >= a.v end
+PROG.prof = function(a) return maxProf(1), a.v end
+TEST.quest = function(a)
+  local Q = rawget(_G, "C_QuestLog")
+  for _, q in ipairs(a.q) do if not (Q and Q.IsQuestFlaggedCompleted and call(Q.IsQuestFlaggedCompleted, q)) then return false end end
+  return true
+end
+TEST.game = function(a) return gameDone(a.g) end
+PROG.game = function(a)
+  local n = call(rawget(_G, "GetAchievementNumCriteria"), a.g) or 0
+  if n == 0 then return nil end
+  local d = 0
+  for i = 1, n do local _, _, ok = call(rawget(_G, "GetAchievementCriteriaInfo"), a.g, i); if ok then d = d + 1 end end
+  return d, n
+end
+local function doneId(id)
+  local c = ns.ConfortChar and ns.ConfortChar() or {}
+  if type(c.ach) == "table" and c.ach[id] then return true end
+  local b = BY[id]
+  return b and TEST[b.t] and TEST[b.t](b) or false
+end
+TEST.all = function(a) for _, id in ipairs(a.ids) do if not doneId(id) then return false end end return #a.ids > 0 end
+PROG.all = function(a) local d = 0; for _, id in ipairs(a.ids) do if doneId(id) then d = d + 1 end end return d, #a.ids end
+TEST.rep = function(a) return exalted(a.f) end
+TEST.reps = function(a) for _, f in ipairs(a.f) do if not exalted(f) then return false end end return true end
+PROG.reps = function(a) local d = 0; for _, f in ipairs(a.f) do if exalted(f) then d = d + 1 end end return d, #a.f end
+TEST.item = owns
+TEST.rank = function(a) return rankDone(a.v) end
+PROG.rank = function(a) return math.min(ns.PvPRank and ns:PvPRank() or 0, a.v), a.v end
+TEST.enc = function(a) return encDone(a.e) end
+TEST.tabard = function() return call(rawget(_G, "GetInventoryItemID"), "player", 19) ~= nil end
+
+-- Montré à ce camp ? (fac : 0 Horde, 1 Alliance)
+function ns.AchForMe(a)
+  if a.fac == nil then return true end
+  local f = UnitFactionGroup and UnitFactionGroup("player")
+  if f ~= "Horde" and f ~= "Alliance" then return true end
+  return (a.fac == 0) == (f == "Horde")
+end
+for _, d in ipairs(ns.ACH_DATA or {}) do
+  local a = { id = d.id, cat = d.cat, sub = d.sub, name = ns.FrEn(d.n[1], d.n[2]), desc = ns.FrEn(d.d[1], d.d[2]), icon = d.icon, points = d.pts,
+    fac = d.fac, t = d.t, v = d.v, s = d.s, g = d.g, f = d.f, q = d.q, e = d.e, i = d.i, sp = d.sp, ids = d.ids }
+  local tf, pf = TEST[d.t], PROG[d.t]
+  if tf then
+    a.test = function() return tf(a) end
+    if pf then a.prog = function() return pf(a) end end
+    BY[a.id] = a
+    LIST[#LIST + 1] = a
+  end
+end
+ns.ACH_BY_ID = BY
+
+-- Fin de rencontre réussie : notée pour ce personnage (raids que le serveur ne compte pas encore)
+do
+  local ef = CreateFrame("Frame")
+  pcall(ef.RegisterEvent, ef, "ENCOUNTER_END")
+  ef:SetScript("OnEvent", function(_, _, encounterID, _, _, _, success)
+    if success ~= 1 or not ns.isNum(encounterID) or not on() then return end
+    local c = ns.ConfortChar and ns.ConfortChar()
+    if not c then return end
+    c.achEnc = type(c.achEnc) == "table" and c.achEnc or {}
+    c.achEnc[encounterID] = c.achEnc[encounterID] or time()
+    if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(ns.AchievementCheck) end) end
+  end)
+end
 ns.ACHIEVEMENTS = LIST
 
 local function state()
@@ -104,8 +231,14 @@ end
 function ns.AchievementTotals()
   local c = state()
   local p, n = 0, 0
-  for _, a in ipairs(LIST) do if c and c.ach[a.id] then p, n = p + a.points, n + 1 end end
-  return p, n, #LIST
+  local all = 0
+  for _, a in ipairs(LIST) do
+    if ns.AchForMe(a) then
+      all = all + 1
+      if c and c.ach[a.id] then p, n = p + a.points, n + 1 end
+    end
+  end
+  return p, n, all
 end
 -- Ce que partage la fiche de guilde : « points.nombre » ; vide sans l'option
 function ns.AchievementShare()
@@ -222,10 +355,12 @@ function ns.AchievementCheck(silent)
   if not on() then return 0 end
   local c = state()
   if not c then return 0 end
-  local first = not c.achInit
+  -- (première fois, ou nouvelle liste : la collection d'origine depuis le 19/12/2026 : ce qui est déjà fait est noté
+  -- sans message)
+  local first = not c.achInit or c.achV ~= 2
   local got = 0
   for _, a in ipairs(LIST) do
-    if not c.ach[a.id] then
+    if not c.ach[a.id] and ns.AchForMe(a) then
       local ok, done = pcall(a.test)
       if ok and done then
         c.ach[a.id] = time()
@@ -234,7 +369,7 @@ function ns.AchievementCheck(silent)
       end
     end
   end
-  c.achInit = true
+  c.achInit, c.achV = true, 2
   if #queue > 0 then ns._AchievementNext() end
   if got > 0 and not first and ns.AchievementShared then ns.AchievementShared() end
   return got

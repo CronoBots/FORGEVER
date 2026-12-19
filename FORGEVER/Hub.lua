@@ -2639,7 +2639,7 @@ ns._BuildNav = buildNav
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
 -- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
-ns.NEW_MARKS = { achievements = true }
+ns.NEW_MARKS = { achievements = true, heritage = true }
 function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
 function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
 function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end

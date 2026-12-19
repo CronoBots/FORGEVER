@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: FORGEVER : Legacy
+## Title-frFR: FORGEVER : Héritage
+## Notes: The game's Legacy challenges and points, with a full progression guide: what is left and how to get it.
+## Notes-frFR: Les défis Héritage du jeu et leurs points, avec un guide d'évolution complet : ce qui reste et comment l'obtenir.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Heritage.lua

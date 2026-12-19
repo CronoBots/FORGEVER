@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : Achievements
 ## Title-frFR: FORGEVER : Hauts faits
-## Notes: The game's achievements, earned and to do, with their criteria and statistics; FORGEVER milestones; guild rankings.
-## Notes-frFR: Les hauts faits du jeu, obtenus et à faire, avec leurs critères et les statistiques ; étapes FORGEVER ; classements de la guilde.
+## Notes: WoW's original achievement collection, recreated for Forever and announced like in the game; FORGEVER milestones; rankings.
+## Notes-frFR: La collection d'origine des hauts faits de WoW, recréée pour Forever et annoncée comme dans le jeu ; étapes FORGEVER ; classements.
 ## Author: Vincent
 ## Version: 3.10.3
 ## Dependencies: FORGEVER
@@ -13,5 +13,6 @@
 ## X-License: GPL-3.0-or-later
 
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+HautsFaitsData.lua
 HautsFaits.lua
 HubHautsFaits.lua
