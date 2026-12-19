@@ -98,6 +98,9 @@ end
 local function isRed(c) return c and num(c.r) and c.r > 0.9 and c.g < 0.2 and c.b < 0.2 end
 local function unusable(bag, slot, link)
   local v = redCache[link]
+  -- En combat, l'infobulle peut écrire en rouge ce qui ne se fait pas à cet instant : rien de lu ni gardé (19/12/2026 :
+  -- « objet rouge même après combat ? »)
+  if v == nil and InCombatLockdown and InCombatLockdown() then return false end
   if v == nil then
     v = false
     local ok, data = pcall(C_TooltipInfo and C_TooltipInfo.GetBagItem or function() end, bag, slot)
@@ -231,7 +234,7 @@ local NPC = { MERCHANT_SHOW = { "merchant", true }, MERCHANT_CLOSED = { "merchan
   BANKFRAME_CLOSED = { "bank" }, GUILDBANKFRAME_OPENED = { "guildbank", true }, GUILDBANKFRAME_CLOSED = { "guildbank" },
   MAIL_SHOW = { "mail", true }, MAIL_CLOSED = { "mail" }, TRADE_SHOW = { "trade", true }, TRADE_CLOSED = { "trade" },
   AUCTION_HOUSE_SHOW = { "ah", true }, AUCTION_HOUSE_CLOSED = { "ah" } }
-local CLEAR = { PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, LEARNED_SPELL_IN_TAB = true, NEW_RECIPE_LEARNED = true }
+local CLEAR = { PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, SPELLS_CHANGED = true, NEW_RECIPE_LEARNED = true, PLAYER_REGEN_ENABLED = true }
 local ev = CreateFrame("Frame")
 for e in pairs(NPC) do pcall(ev.RegisterEvent, ev, e) end
 for e in pairs(CLEAR) do pcall(ev.RegisterEvent, ev, e) end

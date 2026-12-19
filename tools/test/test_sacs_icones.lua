@@ -79,6 +79,15 @@ local function lvl(j) local f = made[j].fs[1]; return f and f._shown and f._text
 check("niveau d'objet sur l'armure", lvl(1) == "66", lvl(1))
 check("pas de niveau d'objet sur un objet qui ne s'équipe pas", not lvl(2))
 check("rouge sur l'objet inutilisable seulement", red(2) and not red(1))
+-- En combat : l'infobulle n'est pas lue pour le rouge, et tout est relu à la fin (19/12/2026 : « objet rouge même après combat »)
+local wasCombat = InCombatLockdown
+InCombatLockdown = function() return true end
+FireEvent("SPELLS_CHANGED"); RunTimers(); reopen(); cf:Show(); RunTimers()
+check("en combat : rien de mis en rouge d'après l'infobulle", not red(2))
+InCombatLockdown = function() return false end
+FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+check("fin du combat : relu, le vrai rouge revient", red(2) and not red(1))
+InCombatLockdown = wasCombat
 check("rien d'assombri hors d'un PNJ", not fade(2) and not fade(3))
 check("objet gris en noir et blanc, pas les autres", grey(2) and not grey(1) and not grey(3))
 ns.ConfortIsKept = function(id) return id == 6948 end
