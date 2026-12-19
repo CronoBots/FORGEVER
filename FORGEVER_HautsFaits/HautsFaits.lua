@@ -12,6 +12,8 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
   { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achLinks", parent = "achievements", label = "Liens dans la discussion", desc = "Maj + clic sur un haut fait : son nom dans ta discussion. Ceux que les autres écrivent deviennent des liens : un clic montre ce qu'il demande et où tu en es.", def = true },
+  { key = "achTrack", parent = "achievements", label = "Suivi à l'écran", desc = "Coche « Suivre » sur un haut fait à faire : où tu en es reste à l'écran, dans une petite fenêtre que tu peux déplacer. Jusqu'à 10.", def = true },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
 })
 
@@ -58,7 +60,7 @@ local I = "Interface\\Icons\\"
 local LIST = {}
 -- (nom et description : en français et en anglais, choisis selon la langue du jeu)
 local function add(id, name, desc, icon, points, test, prog)
-  LIST[#LIST + 1] = { id = id, cat = "forgever", name = ns.FrEn(name[1], name[2]), desc = ns.FrEn(desc[1], desc[2]), icon = I .. icon, points = points, test = test, prog = prog }
+  LIST[#LIST + 1] = { id = id, cat = "forgever", n = name, name = ns.FrEn(name[1], name[2]), desc = ns.FrEn(desc[1], desc[2]), icon = I .. icon, points = points, test = test, prog = prog }
 end
 add("prof300x2", { "Double artisan", "Double artisan" }, { "Monter deux métiers à 300.", "Raise two professions to 300." }, "Trade_Engineering", 25, function() return maxProf(2) >= 300 end, function() return maxProf(2), 300 end)
 for _, l in ipairs({ { 100, { "Bourse garnie", "Full purse" }, 10 }, { 1000, { "Fortune", "Fortune" }, 25 } }) do
@@ -376,7 +378,7 @@ ns._AchievementAlert = function() return alert end -- (tests)
 -- fait est noté sans message (comme les hauts faits d'avant leur arrivée dans le jeu).
 ---------------------------------------------------------------------------
 function ns.AchievementCheck(silent)
-  if not on() then return 0 end
+  if not on() then if ns.AchTrackRefresh then pcall(ns.AchTrackRefresh) end return 0 end
   local c = state()
   if not c then return 0 end
   -- (première fois, ou nouvelle liste : la collection d'origine depuis le 19/12/2026 : ce qui est déjà fait est noté
@@ -404,6 +406,7 @@ function ns.AchievementCheck(silent)
   end
   c.achInit, c.achV = true, 2
   if #queue > 0 then ns._AchievementNext() end
+  if ns.AchTrackRefresh then pcall(ns.AchTrackRefresh) end
   if got > 0 and not first and ns.AchievementShared then ns.AchievementShared() end
   return got
 end
@@ -512,3 +515,293 @@ function ns:AchievementRanking(guildOnly)
   table.sort(out, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.name < b.name end)
   return out
 end
+
+---------------------------------------------------------------------------
+-- Ce qu'un haut fait demande (fenêtre et suivi à l'écran) : { name, done, icon } ; méta : hauts faits demandés
+---------------------------------------------------------------------------
+local function factionName(f)
+  local R = rawget(_G, "C_Reputation")
+  if R and R.GetFactionDataByID then
+    local ok, d = pcall(R.GetFactionDataByID, f)
+    if ok and type(d) == "table" and ns.isStr(d.name) then return d.name, ns.isNum(d.reaction) and d.reaction >= 8 end
+  end
+  local fn = rawget(_G, "GetFactionInfoByID")
+  if fn then
+    local ok, name, _, standing = pcall(fn, f)
+    if ok and ns.isStr(name) then return name, ns.isNum(standing) and standing >= 8 end
+  end
+end
+function ns.AchCriteria(a)
+  local out, meta = {}, false
+  local c = ns.ConfortChar and ns.ConfortChar() or {}
+  local g = type(c.ach) == "table" and c.ach or {}
+  if a.t == "all" and type(a.ids) == "table" then
+    meta = true
+    for _, id in ipairs(a.ids) do
+      local b = BY[id]
+      if b then
+        local ok, d = pcall(b.test)
+        out[#out + 1] = { name = b.name, done = g[id] ~= nil or (ok and d == true), icon = b.icon }
+      end
+    end
+  elseif a.t == "reps" and type(a.f) == "table" then
+    for _, f in ipairs(a.f) do local n, ex = factionName(f); if n then out[#out + 1] = { name = n, done = ex and true or false } end end
+  elseif a.t == "quest" and type(a.q) == "table" and #a.q > 1 then
+    local Q = rawget(_G, "C_QuestLog")
+    for _, q in ipairs(a.q) do
+      local title = Q and Q.GetTitleForQuestID and call(Q.GetTitleForQuestID, q)
+      local d = Q and Q.IsQuestFlaggedCompleted and call(Q.IsQuestFlaggedCompleted, q)
+      out[#out + 1] = { name = (ns.isStr(title) and title ~= "" and title) or (ns.FrEn("Quête ", "Quest ") .. q), done = d == true }
+    end
+  elseif a.t == "game" and a.g then
+    local n = call(rawget(_G, "GetAchievementNumCriteria"), a.g)
+    for i = 1, (ns.isNum(n) and n or 0) do
+      local name, _, done = call(rawget(_G, "GetAchievementCriteriaInfo"), a.g, i)
+      if ns.isStr(name) and name ~= "" then out[#out + 1] = { name = name, done = done and true or false } end
+    end
+  end
+  return out, meta
+end
+
+---------------------------------------------------------------------------
+-- Liens dans la discussion (demandés le 19/12/2026) : Maj + clic sur un haut fait écrit « [Haut fait : Nom] » dans ta
+-- discussion (le jeu refuse d'envoyer un faux lien, le texte part en clair) ; chez les joueurs de l'addon, ce texte
+-- devient un lien jaune comme ceux du jeu (lien « addon: », lu seulement chez soi) : un clic montre ce qu'il demande et
+-- où tu en es, Maj + clic le renvoie.
+---------------------------------------------------------------------------
+local function linksOn() return on() and ns:ConfortOn("achLinks") end
+local NAMES -- nom (en minuscules, sans accents) → { ids }, français et anglais
+local function names()
+  if NAMES then return NAMES end
+  NAMES = {}
+  local function put(n, id)
+    if not ns.isStr(n) or n == "" then return end
+    local k = ns.Fold(n)
+    NAMES[k] = NAMES[k] or {}
+    for _, x in ipairs(NAMES[k]) do if x == id then return end end
+    table.insert(NAMES[k], id)
+  end
+  for _, d in ipairs(ns.ACH_DATA or {}) do put(d.n[1], d.id); put(d.n[2], d.id) end
+  for _, a in ipairs(LIST) do put(a.name, a.id); if a.n then put(a.n[1], a.id); put(a.n[2], a.id) end end
+  return NAMES
+end
+function ns.AchLinkText(a) return string.format(ns.FrEn("[Haut fait : %s]", "[Achievement: %s]"), a.name) end
+function ns.ShareAchievement(a)
+  if type(a) ~= "table" then return false end
+  local text = ns.AchLinkText(a)
+  if not (ns.InsertLink and ns.InsertLink(text)) then if ns.OpenChat then ns.OpenChat(text) end end
+  return true
+end
+-- « [Haut fait : Nom] » ou « [Achievement: Name] » → lien jaune (texte d'un message reçu)
+function ns.AchLinkify(msg)
+  if not ns.isStr(msg) or not msg:find("[", 1, true) then return nil end
+  local changed = false
+  local out = msg:gsub("%[([^%]|]-)%]", function(inner)
+    local n = inner:match("^Haut fait%s*:%s*(.-)%s*$") or inner:match("^Achievement%s*:%s*(.-)%s*$")
+    if not n then return nil end
+    local ids = names()[ns.Fold(n)]
+    local a = ids and BY[ids[1]] or nil
+    if not a then for _, x in ipairs(LIST) do if ids and x.id == ids[1] then a = x end end end
+    if not a then return nil end
+    changed = true
+    return "|cffffff00|Haddon:FORGEVER:ach:" .. tostring(a.id) .. "|h[" .. a.name .. "]|h|r"
+  end)
+  return changed and out or nil
+end
+local function byId(id)
+  local n = tonumber(id)
+  if n and BY[n] then return BY[n] end
+  for _, a in ipairs(LIST) do if tostring(a.id) == tostring(id) then return a end end
+end
+-- Fiche d'un haut fait (bulle du jeu pour les liens) : nom, ce qu'il faut faire, points, où tu en es ; une série de
+-- même nom (« Le fric, c'est chic » ×5) : chaque palier
+function ns.AchTooltip(tt, a)
+  local c = ns.ConfortChar and ns.ConfortChar() or {}
+  local g = type(c.ach) == "table" and c.ach or {}
+  tt:AddLine(a.name, 1, 0.82, 0)
+  local same = {}
+  for _, x in ipairs(LIST) do if x.name == a.name and ns.AchForMe(x) then same[#same + 1] = x end end
+  if #same < 2 then same = { a } end
+  for _, x in ipairs(same) do
+    tt:AddLine(x.desc, 1, 1, 1, true)
+    local when = g[x.id]
+    if when then tt:AddDoubleLine(string.format(ns.FrEn("%d points", "%d points"), x.points), date(ns.FrEn("Obtenu le %d/%m/%Y", "Earned %m/%d/%Y"), when), 1, 0.82, 0, 0.35, 1, 0.45)
+    else
+      local v, goal
+      if x.prog then local ok, a1, a2 = pcall(x.prog); if ok and ns.isNum(a1) and ns.isNum(a2) then v, goal = math.min(a1, a2), a2 end end
+      tt:AddDoubleLine(string.format(ns.FrEn("%d points", "%d points"), x.points),
+        (ns.AchSoon(x) and ns.FrEn("À venir sur Forever", "Coming to Forever")) or (v and goal > 1 and (ns.NumOrDash(v) .. " / " .. ns.NumOrDash(goal))) or ns.FrEn("À faire", "To do"),
+        1, 0.82, 0, 0.6, 0.6, 0.6)
+    end
+  end
+  if a.t ~= nil and #same == 1 then
+    local list = ns.AchCriteria(a)
+    for i = 1, math.min(12, #list) do
+      local x = list[i]
+      if x.done then tt:AddLine("|TInterface\\AchievementFrame\\UI-Achievement-Criteria-Check:14:14:0:0:32:16:0:20:0:16|t " .. x.name, 1, 1, 1)
+      else tt:AddLine("- " .. x.name, 0.55, 0.55, 0.55) end
+    end
+  end
+end
+local function showLink(id)
+  local a = byId(id)
+  local tt = rawget(_G, "ItemRefTooltip")
+  if not (a and tt) then return end
+  if not tt:IsShown() then tt:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+  tt:ClearLines()
+  ns.AchTooltip(tt, a)
+  tt:Show()
+end
+ns._AchShowLink = showLink -- (tests)
+do
+  local EVENTS = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER",
+    "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_CHANNEL" }
+  local function filter(_, _, msg, ...)
+    if not linksOn() then return false end
+    local ok, new = pcall(ns.AchLinkify, msg)
+    if ok and new then return false, new, ... end
+    return false
+  end
+  ns._AchChatFilter = filter -- (tests)
+  local add = (type(ChatFrameUtil) == "table" and ChatFrameUtil.AddMessageEventFilter) or rawget(_G, "ChatFrame_AddMessageEventFilter")
+  if type(add) == "function" then for _, e in ipairs(EVENTS) do pcall(add, e, filter) end end
+  -- Clic sur le lien (le jeu passe les liens « addon: » par SetItemRef)
+  local function onLink(_, link, text, button)
+    if not ns.isStr(link) then return end
+    local id = link:match("^addon:FORGEVER:ach:(.+)$")
+    if not id then return end
+    local a = byId(id)
+    if a and IsShiftKeyDown and IsShiftKeyDown() then ns.ShareAchievement(a) return end
+    showLink(id)
+  end
+  ns._AchOnLink = onLink -- (tests)
+  -- (suivi du jeu après son propre traitement, rien d'écrit chez lui : hooksecurefunc)
+  if hooksecurefunc and rawget(_G, "SetItemRef") then hooksecurefunc("SetItemRef", function(link, text, button) pcall(onLink, nil, link, text, button) end) end
+end
+
+---------------------------------------------------------------------------
+-- Suivi à l'écran (demandé le 19/12/2026) : « Suivre » sur un haut fait à faire (10 au plus, comme le jeu) ; une petite
+-- fenêtre au look des bulles du jeu montre où tu en es. Clic : la fenêtre des hauts faits ; clic droit : ne plus suivre ;
+-- glisser le titre : déplacer. Un haut fait obtenu quitte le suivi.
+---------------------------------------------------------------------------
+local TRACK_MAX = 10
+local function trackOn() return on() and ns:ConfortOn("achTrack") end
+local function tracked()
+  local c = state()
+  if not c then return {} end
+  c.achTrack = type(c.achTrack) == "table" and c.achTrack or {}
+  return c.achTrack
+end
+function ns.AchIsTracked(id) for _, x in ipairs(tracked()) do if x == id then return true end end return false end
+function ns.AchTrack(id, want)
+  local t = tracked()
+  for i = #t, 1, -1 do if t[i] == id then table.remove(t, i) end end
+  if want then
+    if #t >= TRACK_MAX then
+      if ns.Notice then ns.Notice(string.format(ns.FrEn("Tu suis déjà %d hauts faits : arrête d'en suivre un avant.", "You already track %d achievements: stop tracking one first."), TRACK_MAX)) end
+      if ns.AchTrackRefresh then ns.AchTrackRefresh() end
+      return false
+    end
+    t[#t + 1] = id
+  end
+  if ns.AchTrackRefresh then ns.AchTrackRefresh() end
+  return true
+end
+local tracker
+local function buildTracker()
+  local f = CreateFrame("Frame", "FORGEVERAchievementTracker", UIParent, BackdropTemplateMixin and "TooltipBackdropTemplate" or nil)
+  f:SetSize(240, 40)
+  f:SetFrameStrata("MEDIUM")
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  local pos = type(ns.db.achTrackPos) == "table" and ns.db.achTrackPos or nil
+  if pos and ns.isNum(pos.x) and ns.isNum(pos.y) then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+  else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -320) end
+  f.title = CreateFrame("Button", nil, f)
+  f.title:SetPoint("TOPLEFT", 8, -6); f.title:SetPoint("TOPRIGHT", -8, -6); f.title:SetHeight(16)
+  f.title.text = f.title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title.text:SetPoint("LEFT"); f.title.text:SetText(ns.FrEn("Hauts faits suivis", "Tracked achievements"))
+  f.title:RegisterForDrag("LeftButton")
+  f.title:SetScript("OnDragStart", function() f:StartMoving() end)
+  f.title:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    local l, t = f:GetLeft(), f:GetTop()
+    if ns.isNum(l) and ns.isNum(t) then ns.db.achTrackPos = { x = math.floor(l + 0.5), y = math.floor(t + 0.5) } end
+  end)
+  f.title:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(ns.FrEn("Hauts faits suivis", "Tracked achievements"), 1, 0.82, 0)
+    GameTooltip:AddLine(ns.FrEn("Glisser : déplacer. Clic sur un haut fait : la fenêtre des hauts faits ; clic droit : ne plus le suivre.", "Drag: move. Click an achievement: the achievements window; right-click: stop tracking it."), 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  f.title:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.entries = {}
+  return f
+end
+local function trackEntry(i)
+  local e = tracker.entries[i]
+  if not e then
+    e = CreateFrame("Button", nil, tracker)
+    e:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    e.name = e:CreateFontString(nil, "OVERLAY", "GameFontNormal"); e.name:SetPoint("TOPLEFT"); e.name:SetPoint("TOPRIGHT"); e.name:SetJustifyH("LEFT")
+    e.lines = e:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); e.lines:SetPoint("TOPLEFT", e.name, "BOTTOMLEFT", 8, -2)
+    e.lines:SetPoint("RIGHT"); e.lines:SetJustifyH("LEFT")
+    e:SetScript("OnClick", function(self, button)
+      if button == "RightButton" then ns.AchTrack(self.a.id, false) return end
+      if ns.ShowAchievement then ns.ShowAchievement(self.a) end
+    end)
+    e:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.AchTooltip(GameTooltip, self.a); GameTooltip:Show() end)
+    e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    tracker.entries[i] = e
+  end
+  return e
+end
+function ns.AchTrackRefresh()
+  -- (coupé : rien de créé dans la sauvegarde)
+  if not trackOn() then if tracker then tracker:Hide() end return end
+  local c = state()
+  local list = {}
+  if c then
+    local t = tracked()
+    for i = #t, 1, -1 do
+      local a = byId(t[i])
+      -- (obtenu ou disparu de la liste : plus suivi)
+      if not a or c.ach[a.id] then table.remove(t, i) end
+    end
+    for _, id in ipairs(t) do list[#list + 1] = byId(id) end
+  end
+  if #list == 0 then if tracker then tracker:Hide() end return end
+  tracker = tracker or buildTracker()
+  local y = -26
+  for i, a in ipairs(list) do
+    local e = trackEntry(i)
+    e.a = a
+    e.name:SetText(a.name)
+    local lines = {}
+    local crit = ns.AchCriteria(a)
+    if #crit > 0 then
+      local n = 0
+      for _, x in ipairs(crit) do
+        if not x.done then
+          n = n + 1
+          if n <= 4 then lines[#lines + 1] = "- " .. x.name end
+        end
+      end
+      if n > 4 then lines[#lines + 1] = string.format(ns.FrEn("… et %d autres", "… and %d more"), n - 4) end
+    else
+      local v, goal
+      if a.prog then local ok, a1, a2 = pcall(a.prog); if ok and ns.isNum(a1) and ns.isNum(a2) then v, goal = math.min(a1, a2), a2 end end
+      lines[#lines + 1] = (v and goal and goal > 1) and ("- " .. ns.NumOrDash(v) .. " / " .. ns.NumOrDash(goal)) or ("- " .. (a.desc or ""))
+    end
+    e.lines:SetText(table.concat(lines, "\n"))
+    local h = 14 + #lines * 12 + 4
+    e:ClearAllPoints(); e:SetPoint("TOPLEFT", tracker, "TOPLEFT", 10, y); e:SetPoint("RIGHT", tracker, "RIGHT", -10, 0); e:SetHeight(h)
+    e:Show()
+    y = y - h - 4
+  end
+  for i = #list + 1, #tracker.entries do tracker.entries[i]:Hide() end
+  tracker:SetHeight(-y + 6)
+  tracker:Show()
+end
+ns._AchTracker = function() return tracker end -- (tests)

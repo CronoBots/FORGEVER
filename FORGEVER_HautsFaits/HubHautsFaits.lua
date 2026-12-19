@@ -82,6 +82,7 @@ for _, c in ipairs(ns.ACH_CATS or {}) do
   NAV[#NAV + 1] = { "ach:cat:" .. c.key, ns.FrEn(c.n[1], c.n[2]), I .. (CAT_ICON[c.key] or "Achievement_Level_60") }
 end
 NAV[#NAV + 1] = { "ach:forgever", "Étapes FORGEVER", I .. "INV_Misc_PocketWatch_01" }
+NAV[#NAV + 1] = { "ach:stats", "Statistiques", I .. "INV_Misc_Book_09" }
 NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_Misc_Trophy_03" }
 ns.ACH_NAV = NAV
 if ns.AddHubSection then
@@ -154,6 +155,7 @@ local RED_BORDER = { 0.7, 0.15, 0.05 }
 local CW = 190 -- largeur des catégories
 local P -- le cadre
 local selected = false -- haut fait déplié (un seul, comme dans le jeu)
+local wantSel = false -- le mettre en vue au prochain dessin
 local lastView
 local function tex(parent, layer, file, l, r, t, b, sub)
   local x = parent:CreateTexture(nil, layer, nil, sub)
@@ -246,46 +248,6 @@ local function shieldCoords(t, done, points)
 end
 local function dateText(when) return date(FrEn("%d/%m/%y", "%m/%d/%y"), when) end
 
--- Ce qu'un haut fait demande, pour le déplier : { name, done, icon (méta) }
-local function factionName(f)
-  local R = rawget(_G, "C_Reputation")
-  if R and R.GetFactionDataByID then
-    local ok, d = pcall(R.GetFactionDataByID, f)
-    if ok and type(d) == "table" and type(d.name) == "string" then return d.name, ns.isNum(d.reaction) and d.reaction >= 8 end
-  end
-  local ok, name, _, standing = pcall(rawget(_G, "GetFactionInfoByID") or function() end, f)
-  if ok and type(name) == "string" then return name, ns.isNum(standing) and standing >= 8 end
-end
-local function criteria(a, g)
-  local out, meta = {}, false
-  if a.t == "all" and type(a.ids) == "table" then
-    meta = true
-    for _, id in ipairs(a.ids) do
-      local b = ns.ACH_BY_ID and ns.ACH_BY_ID[id]
-      if b then
-        local ok, d = pcall(b.test)
-        out[#out + 1] = { name = b.name, done = g[id] ~= nil or (ok and d == true), icon = b.icon }
-      end
-    end
-  elseif a.t == "reps" and type(a.f) == "table" then
-    for _, f in ipairs(a.f) do local n, ex = factionName(f); if n then out[#out + 1] = { name = n, done = ex and true or false } end end
-  elseif a.t == "quest" and type(a.q) == "table" and #a.q > 1 then
-    local Q = rawget(_G, "C_QuestLog")
-    for _, q in ipairs(a.q) do
-      local okT, title = pcall(Q and Q.GetTitleForQuestID or function() end, q)
-      local okD, d = pcall(Q and Q.IsQuestFlaggedCompleted or function() end, q)
-      out[#out + 1] = { name = (okT and type(title) == "string" and title ~= "" and title) or (FrEn("Quête ", "Quest ") .. q), done = okD and d == true }
-    end
-  elseif a.t == "game" and a.g then
-    local n = select(2, pcall(rawget(_G, "GetAchievementNumCriteria") or function() return 0 end, a.g))
-    for i = 1, (ns.isNum(n) and n or 0) do
-      local ok, name, _, done = pcall(GetAchievementCriteriaInfo, a.g, i)
-      if ok and type(name) == "string" and name ~= "" then out[#out + 1] = { name = name, done = done and true or false } end
-    end
-  end
-  return out, meta
-end
-
 local function build()
   local p = CreateFrame("Frame", nil, hub.body)
   p:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
@@ -308,7 +270,7 @@ local function build()
 
   -- Catégories : parchemin, filigrane et bord doré
   local c = CreateFrame("Frame", nil, p)
-  c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, 2); c:SetWidth(CW)
+  c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, 32); c:SetWidth(CW)
   c.bg = tex(c, "BACKGROUND", "UI-Achievement-Parchment", 0, 0.5, 0, 1); c.bg:SetPoint("TOPLEFT", 3, -3); c.bg:SetPoint("BOTTOMRIGHT", -3, 3)
   c.wm = tex(c, "BORDER", "UI-Achievement-AchievementWatermark"); c.wm:SetSize(CW - 6, CW - 6); c.wm:SetPoint("BOTTOMLEFT", 3, 3)
   border(c, GOLD_BORDER)
@@ -316,7 +278,7 @@ local function build()
   p.cats = c
   -- Contenu : fond des hauts faits et bord doré ; défile à la molette
   local r = CreateFrame("Frame", nil, p)
-  r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 2)
+  r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 32)
   r.bg = tex(r, "BACKGROUND", "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5); r.bg:SetPoint("TOPLEFT", 3, -3); r.bg:SetPoint("BOTTOMRIGHT", -3, 3)
   border(r, GOLD_BORDER, 6)
   local sf = CreateFrame("ScrollFrame", nil, r)
@@ -342,11 +304,27 @@ local function build()
     self:SetVerticalScroll(off); place()
   end)
   p.place, p.sf, p.child, p.content = place, sf, child, r
+  -- Onglets du bas, comme la fenêtre d'origine : Hauts faits, Statistiques (UI-Achievement-Header)
+  p.tabs = {}
+  for i, t in ipairs({ { "ach:summary", FrEn("Hauts faits", "Achievements") }, { "ach:stats", FrEn("Statistiques", "Statistics") } }) do
+    local b = CreateFrame("Button", nil, p)
+    b:SetSize(115, 32); b:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 12 + (i - 1) * 118, 3)
+    local H = "UI-Achievement-Header"
+    b.l = tex(b, "BACKGROUND", H, 0.47265625, 0.513671875, 0.76953125, 0.89453125); b.l:SetSize(21, 32); b.l:SetPoint("TOPLEFT", -4, 0)
+    b.r = tex(b, "BACKGROUND", H, 0.685546875, 0.720703125, 0.76953125, 0.89453125); b.r:SetSize(18, 32); b.r:SetPoint("TOPRIGHT", 4, 0)
+    b.m = tex(b, "BACKGROUND", H, 0.513671875, 0.685546875, 0.76953125, 0.89453125); b.m:SetPoint("TOPLEFT", b.l, "TOPRIGHT"); b.m:SetPoint("BOTTOMRIGHT", b.r, "BOTTOMLEFT")
+    b.hl = tex(b, "HIGHLIGHT", H, 0.783203125, 0.923828125, 0.76953125, 0.89453125); b.hl:SetBlendMode("ADD"); b.hl:SetPoint("TOPLEFT", 4, 0); b.hl:SetPoint("BOTTOMRIGHT", -4, 0)
+    b.text = fs(b, "GameFontNormalSmall"); b.text:SetPoint("CENTER", 0, -3); b.text:SetText(t[2])
+    b.view = t[1]
+    b:SetScript("OnClick", function(self) selected = false; ns:ShowHub(self.view) end)
+    p.tabs[i] = b
+  end
+  p.stats = {}
   p.pool = {} -- hauts faits
   p.rows = {} -- résumé, aperçu, classements
   p.bars = {}
   p.heads = {}
-  p.sums, p.empty, p.redraw = {}, false, false
+  p.sums, p.empty, p.redraw, p.selY = {}, false, false, false
   sf.maxOff = 0
   return p
 end
@@ -371,7 +349,52 @@ local function catButton(i)
   end
   return b
 end
+-- Statistiques du serveur (celles de la fenêtre du jeu) : catégories et valeurs, dans la langue du jeu
+local function statCats()
+  local fn = rawget(_G, "GetStatisticsCategoryList")
+  local ok, list = false, nil
+  if fn then ok, list = pcall(fn) end
+  if not ok or type(list) ~= "table" then return {}, {}, {} end
+  local set, info, tops, kids = {}, {}, {}, {}
+  for _, id in ipairs(list) do set[id] = true end
+  for _, id in ipairs(list) do
+    local okI, title, parent = pcall(GetCategoryInfo, id)
+    if okI and ns.isStr(title) then
+      info[id] = title
+      if parent and set[parent] then kids[parent] = kids[parent] or {}; table.insert(kids[parent], id) else tops[#tops + 1] = id end
+    end
+  end
+  return tops, kids, info
+end
+local function statRows(cat)
+  local out = {}
+  local okN, n = pcall(GetCategoryNumAchievements, cat)
+  for i = 1, (okN and ns.isNum(n) and n or 0) do
+    local ok, id, name = pcall(GetAchievementInfo, cat, i)
+    if ok and ns.isNum(id) and ns.isStr(name) then
+      local okV, v = pcall(GetStatistic, id)
+      out[#out + 1] = { name = name, value = (okV and (ns.isStr(v) or ns.isNum(v))) and tostring(v) or "--" }
+    end
+  end
+  return out
+end
+local function statView(view, tops)
+  local cur = tonumber(view:match("^ach:stats:(%d+)$"))
+  return cur or tops[1]
+end
 local function drawCategories(view)
+  if view:find("^ach:stats") then
+    local tops, kids, info = statCats()
+    local cur = statView(view, tops)
+    local list = {}
+    for _, id in ipairs(tops) do
+      list[#list + 1] = { "ach:stats:" .. id, info[id] }
+      local open = id == cur
+      for _, k in ipairs(kids[id] or {}) do if k == cur then open = true end end
+      if open then for _, k in ipairs(kids[id] or {}) do list[#list + 1] = { "ach:stats:" .. k, info[k], child = true } end end
+    end
+    return list, "ach:stats:" .. tostring(cur)
+  end
   local list = { { "ach:summary", FrEn("Résumé", "Summary") } }
   for _, cat in ipairs(ns.ACH_CATS or {}) do
     local key = "ach:cat:" .. cat.key
@@ -383,6 +406,11 @@ local function drawCategories(view)
   end
   list[#list + 1] = { "ach:forgever", FrEn("Étapes FORGEVER", "FORGEVER milestones") }
   list[#list + 1] = { "ach:rank", FrEn("Classements", "Rankings") }
+  return list, view
+end
+local function paintCategories(view)
+  local list
+  list, view = drawCategories(view)
   local y = -8
   for i, e in ipairs(list) do
     local b = catButton(i)
@@ -426,10 +454,22 @@ local function newAch()
   b.date = fs(b.shield, "AchievementDateFont"); b.date:SetSize(110, 14); b.date:SetPoint("TOP", b.shield, "BOTTOM", -2, 6); b.date:SetJustifyH("CENTER")
   b.hl = newHighlight(b)
   b.bar = newProgress(b)
+  -- « Suivre » : en bas à droite, sur un haut fait à faire (case du jeu)
+  b.track = CreateFrame("CheckButton", nil, b)
+  b.track:SetSize(20, 20); b.track:SetPoint("BOTTOMRIGHT", -8, 6)
+  b.track:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up"); b.track:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+  b.track:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD"); b.track:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  b.trackText = fs(b, "GameFontNormalSmall"); b.trackText:SetPoint("RIGHT", b.track, "LEFT", 0, 1); b.trackText:SetText(FrEn("Suivre", "Track"))
+  b.track:SetScript("OnClick", function(self)
+    if ns.AchTrack then ns.AchTrack(b.a.id, self:GetChecked() and true or false) end
+    self:SetChecked(ns.AchIsTracked and ns.AchIsTracked(b.a.id) or false)
+  end)
   b.crit = {}
   b:SetScript("OnEnter", function(self) self.hl:Show() end)
   b:SetScript("OnLeave", function(self) self.hl:Hide() end)
   b:SetScript("OnClick", function(self)
+    -- (Maj + clic : son nom dans ta discussion, comme les hauts faits du jeu)
+    if IsShiftKeyDown and IsShiftKeyDown() and ns.ShareAchievement then ns.ShareAchievement(self.a) return end
     if not self.canOpen then return end
     selected = (selected ~= self.a.id) and self.a.id or false
     if P.redraw then P.redraw() end
@@ -486,8 +526,11 @@ local function fillAch(b, a, g, w)
   if done then b.date:SetText(dateText(when)); b.date:SetTextColor(1, 1, 1)
   elseif isSoon then b.date:SetText(FrEn("À venir sur Forever", "Coming to Forever")); b.date:SetTextColor(1, 0.6, 0.2)
   else b.date:SetText("") end
+  local canTrack = not done and not isSoon and ns.ConfortOn and ns:ConfortOn("achTrack") and ns.AchIsTracked ~= nil
+  b.track:SetShown(canTrack and true or false); b.trackText:SetShown(canTrack and true or false)
+  if canTrack then b.track:SetChecked(ns.AchIsTracked(a.id)) end
   -- Déplié : ce qu'il demande (coché quand c'est fait) ou sa barre d'avancement
-  local list, meta = criteria(a, g)
+  local list, meta = ns.AchCriteria(a)
   local cur, goal = nil, nil
   if not done then cur, goal = prog(a) end
   local hasBar = #list == 0 and cur and goal and goal > 1
@@ -555,7 +598,10 @@ local function newSummary()
   b.hl = newHighlight(b)
   b:SetScript("OnEnter", function(self) self.hl:Show() end)
   b:SetScript("OnLeave", function(self) self.hl:Hide() end)
-  b:SetScript("OnClick", function(self) selected = self.a.id; ns:ShowHub("ach:cat:" .. self.a.cat .. (self.a.sub and (":" .. self.a.sub) or "")) end)
+  b:SetScript("OnClick", function(self)
+    if IsShiftKeyDown and IsShiftKeyDown() and ns.ShareAchievement then ns.ShareAchievement(self.a) return end
+    ns.ShowAchievement(self.a)
+  end)
   return b
 end
 -- Bandeau de titre (UI-Achievement-RecentHeader)
@@ -588,12 +634,20 @@ local function rankRow(i)
   return r
 end
 
+-- Ouvrir la fenêtre sur un haut fait, déplié (résumé, suivi à l'écran, lien de la discussion)
+function ns.ShowAchievement(a)
+  if type(a) ~= "table" then return end
+  selected = a.id
+  wantSel = true
+  ns:ShowHub(a.cat == "forgever" and "ach:forgever" or ("ach:cat:" .. a.cat .. (a.sub and (":" .. a.sub) or "")))
+end
 local function hideAll()
   for _, b in ipairs(P.pool) do b:Hide() end
   for _, b in ipairs(P.sums) do b:Hide() end
   for _, h in ipairs(P.heads) do h:Hide() end
   for _, r in ipairs(P.rows) do r:Hide() end
   for _, b in ipairs(P.bars) do b:Hide() end
+  for _, r in ipairs(P.stats) do r:Hide() end
   if P.empty then P.empty:Hide() end
 end
 local function emptyText(y, text)
@@ -697,12 +751,68 @@ local function drawCategory(key, sub, g, q)
     local b = P.pool[i] or newAch()
     P.pool[i] = b
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y)
+    if a.id == selected then P.selY = -y end
     local h = fillAch(b, a, g, w)
     b:Show()
     y = y - h - 2
   end
   local d, all = counted(items, g)
   return -y + 4, d, all
+end
+
+local function statRow(i)
+  local r = P.stats[i]
+  if not r then
+    r = CreateFrame("Frame", nil, P.child)
+    r:SetHeight(24)
+    r.bg = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons"); r.bg:SetAllPoints()
+    r.l = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0, 0.08984375, 0, 0.1796875); r.l:SetSize(23, 23); r.l:SetPoint("BOTTOMLEFT", 0, -1)
+    r.r = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0.91015625, 1, 0, 0.1796875); r.r:SetSize(23, 23); r.r:SetPoint("BOTTOMRIGHT", 0, -1)
+    r.m = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0.08984375, 0.91015625, 0, 0.1796875); r.m:SetHeight(23)
+    r.m:SetPoint("TOPLEFT", r.l, "TOPRIGHT"); r.m:SetPoint("TOPRIGHT", r.r, "TOPLEFT")
+    r.title = fs(r, "GameFontNormalLarge"); r.title:SetPoint("CENTER")
+    r.name = fs(r, "GameFontHighlight"); r.name:SetPoint("LEFT", 8, 0); r.name:SetJustifyH("LEFT")
+    r.value = fs(r, "GameFontHighlightRight"); r.value:SetPoint("RIGHT", -8, 0)
+    P.stats[i] = r
+  end
+  return r
+end
+local function drawStats(view, q)
+  local w = innerWidth()
+  local tops, kids, info = statCats()
+  local cur = statView(view, tops)
+  if not cur then emptyText(-30, FrEn("Les statistiques du serveur ne sont pas disponibles.", "Server statistics are not available.")) return 60, nil end
+  local blocks = { { cur, false } }
+  for _, k in ipairs(kids[cur] or {}) do blocks[#blocks + 1] = { k, true } end
+  local y, n = -2, 0
+  for _, bl in ipairs(blocks) do
+    local rows = {}
+    for _, x in ipairs(statRows(bl[1])) do if q == "" or ns.Fold(x.name):find(q, 1, true) then rows[#rows + 1] = x end end
+    if #rows > 0 then
+      if bl[2] then
+        n = n + 1
+        local r = statRow(n)
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y); r:SetWidth(w)
+        r.bg:Hide(); r.l:Show(); r.m:Show(); r.r:Show(); r.title:SetText(info[bl[1]] or ""); r.title:Show(); r.name:SetText(""); r.value:SetText("")
+        r.isHead = true; r:Show()
+        y = y - 26
+      end
+      for i, x in ipairs(rows) do
+        n = n + 1
+        local r = statRow(n)
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y); r:SetWidth(w)
+        r.l:Hide(); r.m:Hide(); r.r:Hide(); r.title:Hide(); r.bg:Show()
+        -- (une ligne sur deux en jaune, comme le jeu)
+        if i % 2 == 1 then r.bg:SetTexCoord(0, 1, 0.1875, 0.3671875); r.bg:SetBlendMode("BLEND"); r.bg:SetAlpha(1)
+        else r.bg:SetTexCoord(0, 1, 0.375, 0.5390625); r.bg:SetBlendMode("ADD"); r.bg:SetAlpha(0.5) end
+        r.name:SetText(x.name); r.value:SetText(x.value)
+        r.isHead = false; r:Show()
+        y = y - 24
+      end
+    end
+  end
+  if n == 0 then emptyText(-30, FrEn("Rien ici avec cette recherche.", "Nothing here with this search.")) return 60, info[cur] end
+  return -y + 4, info[cur]
 end
 
 local function drawRanks()
@@ -756,6 +866,8 @@ function ns._AchPanelText()
       for _, r in ipairs(b.crit) do if r:IsShown() then add("  critère", r.name:GetText(), r.check:IsShown() and "fait" or "") end end
     end
   end
+  for _, r in ipairs(P.stats) do if r:IsShown() then if r.isHead then add("en-tête", r.title:GetText()) else add("stat", r.name:GetText(), r.value:GetText()) end end end
+  for _, t in ipairs(P.tabs) do add("onglet", t.text:GetText()) end
   for _, r in ipairs(P.rows) do if r:IsShown() then add("rang", r.name:GetText(), r.count:GetText(), r.points:GetText()) end end
   if P.empty and P.empty:IsShown() then add("vide", P.empty:GetText()) end
   return table.concat(out, "\n")
@@ -769,7 +881,8 @@ PAGE_FUNCS.achievements = function()
   local key, sub = view:match("^ach:cat:(%a+):?(%a*)$")
   if sub == "" then sub = nil end
   if view == "ach:forgever" then key = "forgever" end
-  local title = key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or "Hauts faits"
+  local stats = view:find("^ach:stats") ~= nil
+  local title = key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or (stats and FrEn("Statistiques", "Statistics")) or "Hauts faits"
   hub.pageTitle:SetText(title)
   if not ns:ConfortOn("achievements") then return off() end
   if key then
@@ -785,22 +898,36 @@ PAGE_FUNCS.achievements = function()
   local g = got()
   local p = ns.AchievementTotals()
   P.points.value:SetText(int(p))
-  drawCategories(view)
+  paintCategories(view)
+  for _, t in ipairs(P.tabs) do
+    local active = (t.view == "ach:stats") == (view:find("^ach:stats") ~= nil)
+    local v = active and 1 or 0.6
+    t.l:SetVertexColor(v, v, v); t.m:SetVertexColor(v, v, v); t.r:SetVertexColor(v, v, v)
+    t.text:SetFontObject(active and "GameFontHighlightSmall" or "GameFontNormalSmall")
+  end
   local function redraw()
     hideAll()
+    P.selY = false
     local h, d, all
+    local statTitle
     if key then h, d, all = drawCategory(key, sub, g, q)
+    elseif stats then h, statTitle = drawStats(view, q); if statTitle then hub.pageTitle:SetText(statTitle) end
     elseif view == "ach:rank" then h = drawRanks()
     else h = drawSummary(g) end
     P.child:SetSize(innerWidth(), math.max(10, h or 10))
     if key then
       hub.pageSub:SetText(string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0))
+    elseif stats then
+      hub.pageSub:SetText(FrEn("Les statistiques du serveur, comme dans la fenêtre du jeu.", "The server's statistics, as in the game's window."))
     elseif view == "ach:rank" then
       hub.pageSub:SetText(FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds."))
     else
       hub.pageSub:SetText(FrEn("La collection d'origine de WoW. Clique sur un haut fait pour voir ce qu'il demande.", "WoW's original collection. Click an achievement to see what it takes."))
     end
     local off = math.min(P.sf:GetVerticalScroll() or 0, math.max(0, (h or 0) - (P.sf:GetHeight() or 0)))
+    -- (ouvert depuis un lien, le suivi ou le résumé : le haut fait choisi bien en vue)
+    if wantSel and P.selY then off = math.min(math.max(0, P.selY - 10), math.max(0, (h or 0) - (P.sf:GetHeight() or 0))) end
+    wantSel = false
     P.sf:SetVerticalScroll(math.max(0, off))
     P.place()
   end

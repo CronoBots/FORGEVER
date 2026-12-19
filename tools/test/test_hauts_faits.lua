@@ -107,7 +107,7 @@ for _, s in ipairs(ns._HubSections()) do secs[#secs + 1] = s.label end
 check("pas de section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) == nil, table.concat(secs, " | "))
 ns:ShowHub("achievements")
 local function navKeys() local t = {}; for _, v in ipairs(hub.titleViews.entry and hub.titleViews.entry.views or {}) do t[#t + 1] = v[1] end return table.concat(t, " ") end
-check("titre : résumé, catégories d'origine, étapes, classements", navKeys() == "ach:summary ach:cat:general ach:cat:quetes ach:cat:exploration ach:cat:jcj ach:cat:donjons ach:cat:metiers ach:cat:reputation ach:cat:exploits ach:forgever ach:rank", navKeys())
+check("titre : résumé, catégories d'origine, étapes, classements", navKeys() == "ach:summary ach:cat:general ach:cat:quetes ach:cat:exploration ach:cat:jcj ach:cat:donjons ach:cat:metiers ach:cat:reputation ach:cat:exploits ach:forgever ach:stats ach:rank", navKeys())
 check("ouverte sur le résumé, dans le menu du personnage", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons.achievements ~= nil and hub.side == "perso")
 -- La fenêtre d'origine (19/12/2026 : « c'était comme ceci dans le temps ») : catégories, résumé, parchemins
 local function panel() return clean(ns._AchPanelText()) end
@@ -138,6 +138,61 @@ ns:ShowHub("ach:forgever")
 check("étapes FORGEVER à part", panel():find("haut fait | Fortune | %d%d/") ~= nil, panel())
 ns:ShowHub("ach:rank")
 check("classements dans la fenêtre", panel():find("titre | Classement de la guilde", 1, true) ~= nil, panel())
+-- Statistiques du serveur : onglet du bas, catégories du jeu, une ligne par statistique
+local STATCATS = { [130] = { "Personnage", -1 }, [140] = { "Richesse", 130 }, [141] = { "Combat", -1 } }
+GetStatisticsCategoryList = function() return { 130, 140, 141 } end
+GetCategoryInfo = function(id) local c = STATCATS[id]; if c then return c[1], c[2], 0 end end
+local STATLIST = { [130] = { { 60, "Morts" } }, [140] = { { 333, "Or ramassé en butin" }, { 334, "Or le plus élevé" } }, [141] = { { 70, "Dégâts infligés" } } }
+local oldNum, oldInfo = GetCategoryNumAchievements, GetAchievementInfo
+GetCategoryNumAchievements = function(cat) return STATLIST[cat] and #STATLIST[cat] or 0 end
+GetAchievementInfo = function(cat, i) local x = STATLIST[cat] and STATLIST[cat][i]; if x then return x[1], x[2] end if oldInfo then return oldInfo(cat, i) end end
+STAT[60] = "12"
+ns:ShowHub("ach:stats")
+local st = panel()
+check("statistiques : catégories du jeu, sous-catégories sous celle choisie", st:find("cat | Personnage | choisie", 1, true) and st:find("cat | Richesse", 1, true) and st:find("cat | Combat", 1, true), st)
+check("statistiques : valeurs du serveur, et celles de la sous-catégorie sous son titre", st:find("stat | Morts | 12", 1, true) and st:find("en-tête | Richesse", 1, true) and st:find("stat | Or le plus élevé | --", 1, true), st)
+check("onglets du bas : Hauts faits et Statistiques", st:find("onglet | Hauts faits", 1, true) and st:find("onglet | Statistiques", 1, true), st)
+ns:ShowHub("ach:stats:141")
+check("statistiques : autre catégorie", panel():find("stat | Dégâts infligés", 1, true) and not panel():find("Morts", 1, true), panel())
+GetCategoryNumAchievements, GetAchievementInfo = oldNum, oldInfo
+
+-- Liens dans la discussion : Maj + clic écrit le nom ; reçu, il devient un lien ; un clic montre la fiche
+local inserted
+ns.InsertLink = function(t) inserted = t; return true end
+local shift = false
+IsShiftKeyDown = function() return shift end
+ns:ShowHub("ach:cat:jcj")
+local b500
+for _, b in ipairs(ns._AchPanel().pool) do if b:IsShown() and b.a and b.a.name == "500 victoires honorables" then b500 = b end end
+shift = true; b500._scripts.OnClick(b500, "LeftButton"); shift = false
+check("Maj + clic : « [Haut fait : Nom] » dans ta discussion", inserted == "[Haut fait : 500 victoires honorables]", inserted)
+local _, linked = ns._AchChatFilter(nil, "CHAT_MSG_GUILD", "Regarde [Haut fait : 500 victoires honorables] !", "Zelina")
+check("message reçu : lien jaune de l'addon", linked and linked:find("|Haddon:FORGEVER:ach:%d+|h%[500 victoires honorables%]|h") ~= nil, linked)
+local _, en = ns._AchChatFilter(nil, "CHAT_MSG_GUILD", "gz [Achievement: Level 60]", "Bob")
+check("message en anglais : reconnu aussi", en and en:find("[Niveau 60]", 1, true) ~= nil, en)
+check("texte sans haut fait : laissé tel quel", ns._AchChatFilter(nil, "CHAT_MSG_SAY", "[Quelque chose] et |cff|Hitem:1|h[Épée]|h|r", "Bob") == false)
+local tipLines = {}
+ItemRefTooltip = CreateFrame("GameTooltip", "ItemRefTooltip", UIParent)
+ItemRefTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
+ItemRefTooltip.AddDoubleLine = function(_, a, b) tipLines[#tipLines + 1] = clean(a) .. " · " .. clean(b) end
+ns._AchOnLink(nil, linked:match("|H(addon:FORGEVER:ach:[^|]+)|h"), "", "LeftButton")
+local tip = table.concat(tipLines, "\n")
+check("clic sur le lien : la fiche et où tu en es", tip:find("500 victoires honorables", 1, true) and tip:find("Obtenu le", 1, true), tip)
+
+-- Suivi à l'écran : « Suivre » sur un haut fait à faire, fenêtre à l'écran, retiré une fois obtenu
+local thou
+for _, b in ipairs(ns._AchPanel().pool) do if b:IsShown() and b.a and b.a.name == "1 000 victoires honorables" then thou = b end end
+check("« Suivre » sur un haut fait à faire, pas sur un obtenu", thou and thou.track:IsShown() and not b500.track:IsShown())
+thou.track:SetChecked(true); thou.track._scripts.OnClick(thou.track, "LeftButton")
+local tr = ns._AchTracker()
+check("suivi : fenêtre à l'écran avec l'avancement", tr and tr:IsShown() and clean(tr.entries[1].name._text) == "1 000 victoires honorables" and clean(tr.entries[1].lines._text):find("600 / 1 000", 1, true), tr and tr.entries[1] and tr.entries[1].lines._text)
+tr.entries[1]._scripts.OnClick(tr.entries[1], "RightButton")
+check("clic droit : plus suivi, fenêtre cachée", not ns.AchIsTracked(thou.a.id) and not tr:IsShown())
+ns.AchTrack(thou.a.id, true)
+HK = 1200; ns.AchievementCheck(); RunTimers()
+check("obtenu : quitte le suivi", not ns.AchIsTracked(thou.a.id) and not tr:IsShown())
+while ns._AchievementAlert() and ns._AchievementAlert():IsShown() do ns._AchievementAlert():Hide(); RunTimers() end
+
 ns:ShowHub("home")
 check("autre page : fenêtre des hauts faits cachée", not ns._AchPanel():IsShown())
 ns:ShowHub("ach:summary")
