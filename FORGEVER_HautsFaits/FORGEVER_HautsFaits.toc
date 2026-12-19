@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : Achievements
 ## Title-frFR: FORGEVER : Hauts faits
-## Notes: Classic-style milestones announced like the game's achievements, with guild and addon-player rankings.
-## Notes-frFR: Étapes façon Classic annoncées comme les hauts faits du jeu, avec les classements de la guilde et des joueurs de l'addon.
+## Notes: The game's achievements, earned and to do, with their criteria and statistics; FORGEVER milestones; guild rankings.
+## Notes-frFR: Les hauts faits du jeu, obtenus et à faire, avec leurs critères et les statistiques ; étapes FORGEVER ; classements de la guilde.
 ## Author: Vincent
 ## Version: 3.10.3
 ## Dependencies: FORGEVER

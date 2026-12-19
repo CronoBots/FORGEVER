@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : Guild
 ## Title-frFR: FORGEVER : Guilde
-## Notes: Guild space: members, raids, reservations, tasks, map and rankings.
-## Notes-frFR: Espace guilde : membres, raids, réservations, tâches, carte et classements.
+## Notes: Guild space: members, raids, reservations, map and rankings.
+## Notes-frFR: Espace guilde : membres, raids, réservations, carte et classements.
 ## Author: Vincent
 ## Version: 3.10.3
 ## Dependencies: FORGEVER
