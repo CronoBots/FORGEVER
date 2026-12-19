@@ -37,6 +37,12 @@ raise("Blizzard_X/X.lua", "error(\"action impossible while tainted by 'FORGEVER'
 check("code du jeu bloqué à cause de nous : notée", count() == 2 and #passed == 2)
 raise("Blizzard_X/X.lua", "error(\"action impossible while tainted by 'OpenMap'\", 0)")
 check("code du jeu bloqué par un autre : laissée au jeu", count() == 2 and #passed == 3)
+-- Modules (19/12/2026 : 1 043 erreurs de FORGEVER_JcJ passées au jeu, qui affichait « Vos add-ons subissent un grand
+-- nombre d'erreurs ») : les erreurs des dossiers FORGEVER_* sont les nôtres
+raise("FORGEVER_JcJ/ChampAide.lua", "local t = nil; t.x = 1")
+check("module FORGEVER_JcJ : notée, pas affichée", count() == 3 and #passed == 3)
+raise("Blizzard_X/X.lua", "error(\"action impossible while tainted by 'FORGEVER_HV'\", 0)")
+check("code du jeu bloqué à cause d'un module : notée", count() == 4 and #passed == 3)
 -- Cas réels reçus de la guilde (décembre 2026) : la pile du jeu contient le gestionnaire lui-même
 local H = "[FORGEVER/Core.lua]:254: in function <FORGEVER/Core.lua:252>"
 local O = ns._ErrorIsOurs
@@ -49,5 +55,5 @@ check("code du jeu contaminé par OpenMap : pas à nous", not O("GetAuraDataByIn
 check("notre fichier dans le message : à nous", O("Guide.lua:438: bad argument #1 to '?'", st("[FORGEVER/Guide.lua]:438: in function <FORGEVER/Guide.lua:434>")) == true)
 check("sans fichier, née chez un autre (pile) : pas à nous", not O("HookScript is not allowed on LibQTip tooltips", st("[C]: in function 'HookScript'", "[SomeAddon/Tip.lua]:20: in function <SomeAddon/Tip.lua:18>", "[FORGEVER/Hub.lua]:10: in function <FORGEVER/Hub.lua:5>")))
 check("sans fichier, née chez nous (pile) : à nous", O("HookScript is not allowed on LibQTip tooltips", st("[C]: in function 'HookScript'", "[FORGEVER/Guide.lua]:485: in function <FORGEVER/Guide.lua:480>")) == true)
-check("appel direct sans pile", pcall(ns.LogError, ns, "erreur directe") and count() == 3)
+check("appel direct sans pile", pcall(ns.LogError, ns, "erreur directe") and count() == 5)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end

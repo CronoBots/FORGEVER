@@ -18,6 +18,8 @@ fail=0
 "$PY" tools/test/check_lua51.py || fail=1
 # Fonctions et événements du jeu utilisés : connus de l'API de Forever, ou justifiés et protégés (tools/forever_api)
 "$PY" tools/forever_api/check_api.py || fail=1
+# Méthodes appelées sur les objets du jeu : connues (19/12/2026, GetWordWrap inexistant : 1 043 erreurs en champ de bataille)
+"$PY" tools/forever_api/check_methods.py || fail=1
 "$PY" tools/test/check_sync_hash.py || fail=1
 # Listes des guides : relevés datés, et date annoncée par l'addon (l'âge maximal n'est contrôlé qu'à la publication)
 "$PY" tools/bis_sources/check_age.py || fail=1

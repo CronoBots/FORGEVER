@@ -364,7 +364,7 @@ do
   local prev = geterrorhandler and geterrorhandler()
   -- Nos fichiers : ce dossier (FORGEVER ; WowForeverOptimizer jusqu'à 3.9.4) et les anciens dossiers d'avant 3.9.4
   -- (WowForeverOptimizer_Perso, _Guilde…)
-  local OURS = { "FORGEVER[/\\]", "WowForeverOptimizer[_%a]*[/\\]" }
+  local OURS = { "FORGEVER[_%a]*[/\\]", "WowForeverOptimizer[_%a]*[/\\]" }
   local function hasOurs(s)
     for _, p in ipairs(OURS) do if s:find(p) then return true end end
     return false
@@ -403,7 +403,7 @@ do
     if hasOurs(msg) then return true end
     -- « tainted by 'X' » : erreur dans le code du jeu, causée par l'addon X
     local by = msg:match("tainted by '([^']+)'")
-    if by then return by == ADDON or by:find("^WowForeverOptimizer") ~= nil end
+    if by then return by == ADDON or by:find("^FORGEVER_") ~= nil or by:find("^WowForeverOptimizer") ~= nil end
     -- Erreur située dans le fichier d'un autre addon : pas la nôtre, même si FORGEVER est plus bas dans la pile
     local a = msgAddon(msg)
     if a and not a:find("^Blizzard_") then return false end

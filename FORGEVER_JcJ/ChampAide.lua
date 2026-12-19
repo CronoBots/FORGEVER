@@ -709,7 +709,7 @@ local function draw()
     else r.l:SetPoint("RIGHT", win, "RIGHT", x[2] == "" and -10 or -(sw(r.r) + 24), 0) end
     -- (repli changé : texte vidé d'abord, pour que le jeu le redécoupe)
     local wrap = x[4] and true or false
-    if r.l:GetWordWrap() ~= wrap then r.l:SetText(""); r.l:SetWordWrap(wrap) end
+    if r.l:CanWordWrap() ~= wrap then r.l:SetText(""); r.l:SetWordWrap(wrap) end
     r.l:SetText(x[1]); r.r:SetText(x[2])
     local c = x[3] or { 1, 1, 1 }
     r.l:SetTextColor(1, 1, 1); r.r:SetTextColor(c[1], c[2], c[3])
