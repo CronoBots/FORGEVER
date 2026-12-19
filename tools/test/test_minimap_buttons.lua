@@ -67,14 +67,8 @@ for _, s in ipairs(ns._HubSections()) do names[#names + 1] = s.label end
 check("une seule section : pas de rangée", table.concat(names, " | ") == "Guilde" and not hub.sections.guild:IsShown() and not hub.sections.perso:IsShown(), table.concat(names, " | "))
 ns.UsageMode = realMode; hub:Hide()
 
--- Icône : celle de la classe du personnage
+-- Icône : le logo FORGEVER, quelle que soit la classe
 local path, square = ns.PersoMinimapIcon()
-check("icône de la classe (chasseur), arrondie", path:find("ClassIcon_Hunter$") ~= nil and square == true)
-PLAYER.class = "MAGE"
-check("autre personnage (mage) : son icône", (ns.PersoMinimapIcon()):find("ClassIcon_Mage$") ~= nil)
-GetFileIDFromPath = function() return nil end
-check("icône absente du jeu : logo de l'addon", ns.PersoMinimapIcon() == ns.LOGO)
-GetFileIDFromPath = nil
-PLAYER.class = "HUNTER"
+check("icône : le logo", path == ns.LOGO and square == false)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("MINIMAP OK") end
