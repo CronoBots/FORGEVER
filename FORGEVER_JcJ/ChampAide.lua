@@ -15,6 +15,7 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- Le rythme de points par base n'est pas pris dans une table : celle du wiki date d'après le jeu d'origine (victoire à
 -- 1 500 et non 2 000). Il est mesuré en partie, depuis la dernière base prise ou défendue.
 
+local docked -- (plus bas)
 local function num(v) return ns.isNum(v) and v or nil end
 local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
@@ -91,6 +92,9 @@ local function scanNodes(t)
       end
       n.name = p.name
       n.seen = t
+      -- (place sur la carte, pour le temps écrit sous le point)
+      local pos = p.position
+      if type(pos) == "table" or type(pos) == "userdata" then n.x, n.y = num(pos.x), num(pos.y) end
     end
   end
   game.fresh = false
@@ -360,6 +364,44 @@ local function clock(s)
   s = math.max(0, math.floor(s + 0.5))
   return string.format("%d:%02d", math.floor(s / 60), s % 60)
 end
+-- Temps sous les points de capture, sur la carte du monde et sur la carte de zone (Maj + M) : demandé le 19/12/2026
+-- (« un timer sous les points de capture pour suivre la prise, la reprise »). Rien qu'un texte posé sur la carte.
+local onMap = {} -- [carte] = { holder, labels = {} }
+local function mapTimers(t)
+  for _, name in ipairs({ "WorldMapFrame", "BattlefieldMapFrame" }) do
+    local f = _G[name]
+    local m = onMap[name]
+    local canvas = f and f.ScrollContainer and f.ScrollContainer.Child
+    local show = canvas and f:IsShown() and game and on("bgHelperMap") and on("bgHelperBases") and f.GetMapID and num(f:GetMapID()) == game.uiMap
+    if m then for _, l in ipairs(m.labels) do l:Hide() end end
+    if show then
+      local w, h = canvas:GetWidth(), canvas:GetHeight()
+      if num(w) and num(h) and w > 0 then
+        if not m then
+          m = { holder = CreateFrame("Frame", nil, canvas), labels = {} }
+          m.holder:SetAllPoints(canvas); m.holder:SetFrameStrata("HIGH")
+          onMap[name] = m
+        end
+        local i = 0
+        for _, n in pairs(game.nodes) do
+          if n.ends and n.x and n.y and n.ends - t > -1 then
+            i = i + 1
+            local l = m.labels[i]
+            if not l then l = m.holder:CreateFontString(nil, "OVERLAY"); m.labels[i] = l end
+            -- (taille faite pour la carte : la même place sur la grande carte et sur la petite)
+            l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, math.floor(w * 0.02)), "OUTLINE")
+            local left = n.ends - t
+            l:SetText((n.exact and "" or "~") .. clock(left))
+            if left <= 10 then l:SetTextColor(1, 0.3, 0.3) else l:SetTextColor(1, 0.82, 0) end
+            l:ClearAllPoints(); l:SetPoint("TOP", m.holder, "TOPLEFT", n.x * w, -n.y * h - w * 0.022)
+            l:Show()
+          end
+        end
+      end
+    end
+  end
+end
+ns._BGMapTimers = function() return onMap end -- (tests)
 local function build()
   local w = ns.ConfortWindow("champ", 330, 60, 0, function() closed = true; if win then win:Hide() end end, { "TOP", 0, -236 })
   w.rows = {}
@@ -372,6 +414,13 @@ local function row(i)
     win.rows[i] = r
   end
   return r
+end
+-- Accrochée juste sous le score en haut de l'écran (cadre du jeu), tant que le joueur ne l'a pas déplacée ailleurs
+-- (19/12/2026 : « intégrée au module existant dans le haut pour les bg »)
+local function topScore() local f = _G.UIWidgetTopCenterContainerFrame; return f and f.GetBottom and f or nil end
+docked = function()
+  local pos = ns.db and ns.db.confortPos
+  return topScore() ~= nil and not (type(pos) == "table" and pos.champ)
 end
 local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } }
 local function lines(t)
@@ -401,7 +450,8 @@ local function lines(t)
   end
   if on("bgHelperScore") and game.score.a then
     local s = game.score
-    out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" }
+    -- (fenêtre accrochée sous le score du jeu : il le montre déjà, seule la fin estimée est ajoutée)
+    if not docked() then out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" } end
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
@@ -447,6 +497,7 @@ local function draw()
   local inside, map, name = inBattleground()
   if not (inside and on()) then
     game, closed = nil, false
+    mapTimers(0) -- (plus de partie : les temps quittent la carte)
     if win then win:Hide() end
     if tick then tick:Cancel(); tick = nil end
     return
@@ -465,9 +516,11 @@ local function draw()
   if on("bgHelperScore") then scanScore(t) end
   if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then game.ranks = game.ranks or {}; scanTeams(t) end
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
+  mapTimers(t)
   local list = lines(t)
   if closed or #list == 0 then if win then win:Hide() end return end
   win = win or build()
+  if docked() then win:ClearAllPoints(); win:SetPoint("TOP", topScore(), "BOTTOM", 0, -4) end
   win:Paint()
   win.title:SetText(game.name or ns.Tr("Champ de bataille"))
   -- Durée de la partie, donnée par le jeu
@@ -492,7 +545,9 @@ local function draw()
     r.l:ClearAllPoints(); r.r:ClearAllPoints()
     r.l:SetPoint("TOPLEFT", 10, y); r.r:SetPoint("TOPRIGHT", -10, y); r.r:SetJustifyH("RIGHT")
     -- (ligne longue, liste des classes : sur toute la largeur et sur plusieurs lignes)
-    r.l:SetPoint("RIGHT", win, "RIGHT", (x[4] or x[2] == "") and -10 or -(sw(r.r) + 24), 0)
+    -- (ligne repliée : largeur posée, le jeu sait alors où couper même avant d'avoir placé la fenêtre)
+    if x[4] then r.l:SetWidth(win:GetWidth() - 20)
+    else r.l:SetPoint("RIGHT", win, "RIGHT", x[2] == "" and -10 or -(sw(r.r) + 24), 0) end
     -- (repli changé : texte vidé d'abord, pour que le jeu le redécoupe)
     local wrap = x[4] and true or false
     if r.l:GetWordWrap() ~= wrap then r.l:SetText(""); r.l:SetWordWrap(wrap) end

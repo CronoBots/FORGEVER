@@ -41,6 +41,7 @@ ns.ConfortDefine("donjons", "Champs de bataille", {
   { key = "honorCap", hide = noJcJ, label = "Honneur près du plafond", desc = "Un avertissement à l'écran quand ton honneur approche du plafond : au-delà, ce que tu gagnes est perdu.", def = false },
   { key = "bgHelper", hide = noJcJ, label = "Aide pendant la partie", desc = "Une petite fenêtre : bases attaquées et le temps avant leur prise, drapeaux et score avec la fin estimée.", def = false },
   { key = "bgHelperBases", hide = noJcJ, parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
+  { key = "bgHelperMap", hide = noJcJ, parent = "bgHelperBases", label = "Temps sous les points sur la carte", desc = "Sur la carte du monde et la carte de zone (Maj + M), le temps avant la prise sous chaque point attaqué.", def = true },
   { key = "bgHelperFlags", hide = noJcJ, parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
   { key = "bgHelperScore", hide = noJcJ, parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, ce qui leur manque, et qui gagnera au rythme des bases tenues.", def = true },
   { key = "bgHelperTeams", hide = noJcJ, parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes, rang moyen, totaux et objectifs de chaque camp, d'après le tableau des scores.", def = true },

@@ -39,6 +39,20 @@ check("partie : score affiché", text():find("Alliance 100/2000", 1, true) ~= ni
 -- La ferme est attaquée
 NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 21 }; H.draw()
 check("ferme attaquée : temps avant la prise", text():find("Ferme attaquée | ~1:00", 1, true) ~= nil, text())
+-- Temps sous le point, sur la carte du monde ouverte (19/12/2026)
+local canvas = CreateFrame("Frame"); canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 660 end
+WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = canvas }; WorldMapFrame.GetMapID = function() return 1461 end
+WorldMapFrame:Show()
+POI[1].position = { x = 0.4, y = 0.5 }; NOW = NOW + 0.5; H.draw()
+local m = ns._BGMapTimers().WorldMapFrame
+local lab = m and m.labels[1]
+check("carte : le temps sous la ferme", lab and lab:IsShown() and (lab:GetText() or ""):find("^~[01]:[05]") ~= nil, lab and lab:GetText())
+WorldMapFrame.GetMapID = function() return 1 end; H.draw()
+check("autre carte : rien", not lab:IsShown())
+WorldMapFrame.GetMapID = function() return 1461 end
+ns:SetConfort("bgHelperMap", false); H.draw()
+check("option coupée : rien sur la carte", not lab:IsShown())
+ns:SetConfort("bgHelperMap", true)
 NOW = NOW + 20; H.draw()
 check("le temps descend", text():find("~0:40", 1, true) ~= nil, text())
 -- Défendue : revenue à l'état d'avant
@@ -58,6 +72,12 @@ C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
 check("fin estimée : la Horde gagne", text():find("la Horde gagne", 1, true) ~= nil, text())
 check("score en une ligne, sans « Il manque » (déjà dit par le score)", text():find("Il manque", 1, true) == nil and text():find("Alliance 140/2000  ·  Horde 400/2000", 1, true) ~= nil, text())
+-- Accrochée sous le score du jeu (en haut de l'écran) : la ligne du score n'est pas répétée, la fin estimée reste
+UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); H.draw()
+check("accrochée sous le score du jeu : score pas répété", text():find("Alliance 140/2000", 1, true) == nil and text():find("la Horde gagne", 1, true) ~= nil, text())
+ns.db.confortPos = ns.db.confortPos or {}; ns.db.confortPos.champ = { "TOP", "TOP", 0, -300 }; H.draw()
+check("déplacée par le joueur : plus accrochée, score montré", text():find("Alliance 140/2000", 1, true) ~= nil, text())
+ns.db.confortPos.champ = nil; UIWidgetTopCenterContainerFrame = nil
 -- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
 NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
 NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()
