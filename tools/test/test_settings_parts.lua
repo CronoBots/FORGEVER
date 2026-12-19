@@ -47,9 +47,9 @@ check("réglages depuis Mon personnage : la même page", clean(WFOHubFrame.pageT
 -- 4) Petite roue après le titre d'une page : ses réglages
 ns:ShowHub("bags")
 local g = WFOHubFrame.pageGear
-check("roue affichée sur la page Sacs", g and g:IsShown() and g.key == "cadres", g and g.key)
+check("roue affichée sur la page Sacs", g and g:IsShown() and g.key == "sacs", g and g.key)
 g._scripts.OnClick(g, "LeftButton")
-check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "cadres", ns._ConfortPage.cat)
+check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "sacs", ns._ConfortPage.cat)
 check("pas de roue sur les réglages", not g:IsShown())
 
 -- 5) La page : un sujet à gauche, ses lignes à droite ; recherche, options qui en dépendent, réglages de départ

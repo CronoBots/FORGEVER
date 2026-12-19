@@ -26,7 +26,7 @@ ns:ShowHub("guild")
 print("  en-tête :", hd.brand:GetText(), "|", hd.guild:GetText(), "|", hub.subtitle:GetText(), "| titre :", hub.pageTitle:GetText())
 check("titre : « FORGEVER GUILDE »", hd.brand:GetText() == "FORGEVER GUILDE")
 check("nom de la guilde dans la bannière, à côté du titre", hd.guild:IsShown() and hd.guild:GetText() == "Les Forever")
-check("tabard de la guilde affiché, logo de l'addon caché", hd.tabBg:IsShown() and hd.emblem:IsShown() and not hd.logo:IsShown())
+check("logo de FORGEVER aussi côté guilde (19/12/2026), tabard en filigrane", hd.logo:IsShown() and not hd.emblem:IsShown() and hd.ghost:IsShown())
 -- Emblème entier : planche du jeu (16 par ligne), case n° 12 ; le fichier emblemFileID n'en est qu'une moitié
 check("emblème du tabard : entier, dans la planche du jeu", tostring(rawget(hd.emblem, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil
   and tostring(rawget(hd.ghost, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil and hd.ghost:IsShown())
@@ -48,7 +48,7 @@ hub.gCraftView = "list"
 -- Guilde sans tabard : tabard du jeu
 C_GuildInfo.GetGuildTabardInfo = function() return nil end
 ns:ShowHub("guild")
-check("guilde sans tabard : tabard du jeu", hd.emblem:IsShown() and tostring(rawget(hd.emblem, "_tex")):find("GuildTabard", 1, true) ~= nil)
+check("guilde sans tabard : le logo", hd.logo:IsShown())
 
 -- Côté « Mon personnage » : nom et logo de l'addon
 local P = WFOMinimapButton

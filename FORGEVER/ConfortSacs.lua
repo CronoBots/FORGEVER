@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER. Rien n'est jamais jeté tout seul : un clic par objet,
 -- deux pour un objet qui n'est pas gris, et la case est relue juste avant (même objet, même nombre).
 
-ns.ConfortDefine("butin", "Sacs pleins", {
+ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin ne rentre pas : les objets les moins chers de tes sacs sont proposés, tu choisis quoi jeter.", def = false, ofa = "bagsFull" },
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },

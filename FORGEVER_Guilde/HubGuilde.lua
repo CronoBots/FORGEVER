@@ -1552,68 +1552,6 @@ GUILD_TABS.events = function()
   return list, none
 end
 
--- Effort de guilde : tâches publiées par les officiers, avancement et part de chacun
-local function bar(pct, w)
-  w = w or 20
-  local n = math.floor(math.max(0, math.min(1, pct)) * w + 0.5)
-  return "|cff4dff66" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", w - n) .. "|r"
-end
-local function taskPopup(t)
-  local myName = ns.GuildMe()
-  local cur = ((t.contrib or {})[myName] or {}).n or 0
-  local have = 0
-  local countFn = (C_Item and C_Item.GetItemCount) or GetItemCount
-  if t.item and countFn then local ok, c = pcall(countFn, t.item, true); have = ok and tonumber(c) or 0 end
-  ns.Ask({ text = "« " .. tostring(t.title or "") .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
-    edit = tostring(cur > 0 and cur or (have > 0 and have or "")), max = 6, accept = "Valider", cancel = CANCEL or "Annuler",
-    onAccept = function(v) ns:GuildSetContribution(t.id, v) end })
-end
-GUILD_TABS.tasks = function()
-  local list = {}
-  local myName = ns.GuildMe()
-  local open, done = {}, {}
-  for _, t in pairs(ns:GuildTasks()) do
-    if (t.state or 0) == 0 then open[#open + 1] = t elseif t.state == 1 and (t.t or 0) > time() - 14 * 86400 then done[#done + 1] = t end
-  end
-  table.sort(open, function(a, b) return (a.t or 0) > (b.t or 0) end)
-  table.sort(done, function(a, b) return (a.t or 0) > (b.t or 0) end)
-  local officer = ns:IsOfficer()
-  local function row(t, closed)
-    local sum, who = ns:TaskProgress(t)
-    local goal = math.max(1, t.goal or 1)
-    local pct = sum / goal
-    local top = {}
-    for i = 1, math.min(3, #who) do top[i] = ns.ShortName(who[i].who) .. " " .. who[i].n end
-    local mine = ((t.contrib or {})[myName] or {}).n or 0
-    local tip = {}
-    for _, w in ipairs(who) do tip[#tip + 1] = ns.ShortName(w.who) .. " : " .. w.n end
-    if #tip == 0 then tip[1] = "Personne n'a encore participé." end
-    if not closed then tip[#tip + 1] = "|cff9a9a9aClic : indiquer ta part|r" end
-    if officer and not closed then tip[#tip + 1] = "|cffffd100Clic droit : terminer ou supprimer la tâche|r" end
-    local icon = "Interface\\Icons\\INV_Misc_Note_06"
-    if t.item then local ok, ic = pcall(function() return (C_Item and C_Item.GetItemIconByID or GetItemIcon)(t.item) end); if ok and ic then icon = ic end end
-    list[#list + 1] = {
-      key = "task:" .. t.id, title = t.title, quality = closed and 0 or (pct >= 1 and 2 or 1), icon = icon,
-      sub = bar(pct) .. string.format("  %d / %d  (%.0f %%)", sum, goal, math.min(999, pct * 100))
-        .. (#top > 0 and ("  ·  " .. table.concat(top, ", ")) or "") .. "  ·  par " .. ns.ShortName(t.by or "?"),
-      right = closed and "|cff4dff66Terminée|r" or (mine > 0 and ("|cff4dff66Ta part : " .. mine .. "|r") or "|cff9a9a9aAucune contribution|r"),
-      right2 = (not closed) and "Clic : indiquer ma contribution" or nil,
-      onClick = (not closed) and function() taskPopup(t) end or nil,
-      onRightClick = (officer and not closed) and function()
-        ns.Ask({ text = "Tâche « " .. tostring(t.title or "") .. " »", accept = "Terminée", alt = "Supprimer", cancel = CANCEL or "Annuler",
-          onAccept = function() ns:GuildSetTaskState(t.id, 1) end, onAlt = function() ns:GuildSetTaskState(t.id, 2) end })
-      end or nil,
-      tipLines = tip,
-    }
-  end
-  if #open > 0 then list[#list + 1] = { header = "En cours" } end
-  for _, t in ipairs(open) do row(t, false) end
-  if #done > 0 then list[#list + 1] = { header = "Terminées ces 14 derniers jours" } end
-  for _, t in ipairs(done) do row(t, true) end
-  return list, "Aucune tâche en cours." .. (officer and " Crée-en une avec « + Nouvelle tâche » : par exemple récolter des herbes, trouver un patron rare, réunir des composants."
-    or " Les officiers peuvent en publier (herbes à récolter, patrons rares à trouver…).")
-end
-
 -- Classe d'un membre (fiche de l'addon ou liste de guilde) ; members : fiches déjà lues (ns:GuildMembers())
 local function memberClass(name, members)
   local m = members[name] or ns:MyChars()[name]
@@ -2512,10 +2450,6 @@ PAGE_FUNCS.guild = function()
       end)
     end
     sortTool(x + n + 1, tab)
-  elseif tab == "tasks" then
-    if ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle tâche", 120, function()
-      editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
-    end) end
   elseif tab == "bank" then
     -- Contenu : « Quadrillage » (comme la fenêtre du jeu, par défaut) ou « Liste », choix retenu, puis l'accès aux
     -- dépôts et retraits ; historique : « ← Banque », puis « Dépôts » ou « Retraits »
@@ -2576,7 +2510,6 @@ PAGE_FUNCS.guild = function()
       speed = "Meilleur temps de chacun, donjon par donjon, compté comme tu l'as choisi (Réglages › « Le temps part »). Survol : tout le classement.",
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
-      tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
       showcase = showN > 0 and (showN .. (showN > 1 and " connectés avec l'addon" or " connecté avec l'addon")
         .. (bareN > 0 and (", " .. bareN .. " sans l'addon") or "")
         .. ". Près de toi, leur vrai visage ; sinon seulement leur tenue. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",

@@ -96,7 +96,6 @@ local GUILD_NAV = {
   -- Classements : la vitesse des donjons ici ; le JcJ et les hauts faits ajoutés par leur module (ns.AddGuildView)
   { "g:speed", "Classements", "Interface\\Icons\\INV_Misc_Trophy_03", title = "Vitesse des donjons", desc = "Les meilleurs temps et les classements de la guilde", views = {
     { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
-  { "g:tasks", "Effort", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", title = "Effort de guilde", desc = "Tâches des officiers et parts de chacun" },
   { sep = true },
   { "g:crafts", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", desc = "Toutes les recettes, qui les fait, où les trouver" },
   { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
@@ -2658,8 +2657,8 @@ function HX.sectionList()
   local out = {}
   -- (le nom du personnage : « Personnage » ne disait rien, 19/12/2026)
   local me = UnitName and UnitName("player")
-  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = ns.isStr(me) and me ~= "" and me or "Personnage", icon = ns.PersoMinimapIcon and ns.PersoMinimapIcon() or "Interface\\Icons\\Achievement_Character_Orc_Male", open = function() return hub.lastPerso or "home" end } end
-  if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.GUILD_ICON, open = function() return "guild" end } end
+  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = ns.isStr(me) and me ~= "" and me or "Personnage", icon = ns.LOGO, open = function() return hub.lastPerso or "home" end } end
+  if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.LOGO, open = function() return "guild" end } end
   for _, s in ipairs(HX.sections) do
     if PAGE_FUNCS[s.page] and not s.inPerso and (not s.ok or s.ok()) then out[#out + 1] = { key = s.key, label = s.label, icon = s.icon, open = function() return hub.secView and HX.sectionOf(hub.secView) == s and hub.secView or s.page end } end
   end
@@ -2681,6 +2680,7 @@ function ns._DrawSections()
       hub.sections[s.key] = b
     end
     b.ic:SetTexture(s.icon)
+    if s.icon == ns.LOGO then b.ic:SetTexCoord(0, 1, 0, 1); b.ic:SetSize(22, 22) else b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.ic:SetSize(18, 18) end
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0)
     local tw = b.text:GetStringWidth()
     b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 46))
@@ -3338,7 +3338,8 @@ function ns._UpdateBrand()
       hd.emblem:SetSize(32, 32)
       hd.emblem:SetVertexColor(1, 1, 1)
     end
-    hd.medal:Show(); hd.tabBg:Show(); hd.emblem:Show(); hd.logo:Hide()
+    -- (le logo de FORGEVER des deux côtés, 19/12/2026 ; le tabard de la guilde reste en filigrane)
+    hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   elseif hd.emblem then
     hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   end
@@ -3683,9 +3684,9 @@ local function fitToolbar()
 end
 -- Réglages qui vont avec la page ouverte : un sujet des Réglages, ou une option (affichée encadrée)
 HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
-  lookup = "equip", talents = "alertes", trainer = "alertes", bags = "cadres", ah = "ahTab", instances = "donjons", saves = "donjons", reals = "donjons",
-  attune = "donjons", books = "donjons", pvp = "bgStats", profs = "butin", chars = "general", reps = "general", cquests = "alertes", pets = "alertes",
-  guild = "guilde", achievements = "achievements" }
+  lookup = "equip", talents = "alertes", trainer = "alertes", bags = "sacs", ah = "hv", instances = "donjons", saves = "donjons", reals = "donjons",
+  attune = "donjons", books = "donjons", pvp = "jcj", profs = "metiers", chars = "general", reps = "general", cquests = "alertes", pets = "chasseur",
+  guild = "guilde", achievements = "hautsfaits" }
 function ns.PageSettingsKey()
   if not hub or hub.page == "settings" or hub.toolFirst then return nil end
   local k = HX.pageSettings[hub.page]

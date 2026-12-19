@@ -15,7 +15,7 @@ local CHECK = "Interface\\AddOns\\FORGEVER\\Media\\mark_check"
 local JOIN = 1.1 -- deux points plus proches que ça (en centièmes de carte) n'en font qu'un
 local TAKEN, PASSED = 600, 300 -- secondes pendant lesquelles un point reste effacé
 
-ns.ConfortDefine("carte", "Herbes et minerais", {
+ns.ConfortDefine("metiers", "Herbes et minerais", {
   { key = "gatherMap", label = "Herbes et minerais sur la carte", desc = "Tous les endroits où ils peuvent apparaître, selon ton métier. Sur la carte, le petit bouton rond choisit lesquels et trace une tournée.", def = false },
   { key = "gatherMini", parent = "gatherMap", label = "Aussi autour de toi, sur la minicarte", desc = "Un endroit où tu viens de passer s'efface quelques minutes.", def = true },
 }, 47)

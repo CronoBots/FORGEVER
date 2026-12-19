@@ -4,7 +4,7 @@
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 
 local function notHunter() return not ns:IsHunter() end
-ns.ConfortDefine("alertes", "Chasseur", {
+ns.ConfortDefine("chasseur", "Chasseur", {
   { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = false, hide = notHunter },
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Une petite icône quand il a faim, en instance ou en combat dans le monde. Hors combat, un clic le nourrit avec ce que tu as dans tes sacs.", hide = notHunter },

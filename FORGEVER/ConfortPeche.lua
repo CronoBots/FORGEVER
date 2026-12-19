@@ -39,7 +39,7 @@ end
 local function now() return GetTime and GetTime() or 0 end
 local function calm() return not (InCombatLockdown and InCombatLockdown()) end
 
-ns.ConfortDefine("butin", "Pêche", {
+ns.ConfortDefine("metiers", "Pêche", {
   { key = "peche", label = "Pêche à une touche", desc = "Canne en main, une petite fenêtre s'ouvre : la même touche lance la ligne, puis la ramène. /wfo peche sort ta canne, puis la range.", def = false,
     more = { { key = "pecheTouche", kind = "action", button = "Touche…", run = function() ns.FishKey() end } } },
   { key = "pecheAppat", parent = "peche", label = "Poser l'appât avec la même touche", desc = "Un appui de plus quand il n'y en a pas sur ta canne.", kind = "choice", def = "need",

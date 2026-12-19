@@ -34,11 +34,13 @@ local function shownInOfa(v) if v == nil then return nil end return not v end
 local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOSS_MAX) do o[#o + 1] = { v, tostring(v) } end return o end
 -- (module FORGEVER_JcJ décoché : ses réglages sont cachés, rien ne les lirait)
 local function noJcJ() return ns.BGStats == nil end
-ns.ConfortDefine("donjons", "Champs de bataille", {
+ns.ConfortDefine("jcj", "Suivi des parties", {
   { key = "bgStats", hide = noJcJ, label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
   { key = "bgLive", hide = noJcJ, parent = "bgStats", label = "Compteur pendant la file et la partie", desc = "Une petite fenêtre : en file, le temps d'attente en français ; en partie, la durée et ce que tu as déjà gagné.", def = false },
   { key = "bgWeekly", hide = noJcJ, parent = "bgStats", label = "Quêtes de la semaine", desc = "L'appel aux armes, compté dans le champ de bataille le plus rentable et rappelé, et les quêtes Field of Honor de Gadgetzan.", def = false },
   { key = "honorCap", hide = noJcJ, label = "Honneur près du plafond", desc = "Un avertissement à l'écran quand ton honneur approche du plafond : au-delà, ce que tu gagnes est perdu.", def = false },
+})
+ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelper", hide = noJcJ, label = "Aide pendant la partie", desc = "Une petite fenêtre : bases attaquées et le temps avant leur prise, drapeaux et score avec la fin estimée.", def = false },
   { key = "bgHelperOverlay", hide = noJcJ, parent = "bgHelper", label = "Aperçu sous le score du jeu", desc = "En haut de l'écran, comme les indications du jeu : fin estimée, bases attaquées, drapeaux et tes gains. Le reste dans la fenêtre.", def = true },
   { key = "bgHelperBases", hide = noJcJ, parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },

@@ -5,7 +5,7 @@ ns:ShowHub("guild")
 local f = WFOHubFrame
 assert(f.navGuild, "menu de la guilde dans l'addon complet")
 assert(f.navButtons["g:crafts"] and not f.navButtons.home and not f.navButtons.upgrades, "menu guilde, sans lien vers Mon personnage")
-for _, t in ipairs({ "g:overview", "g:members", "g:classes", "g:me", "g:events", "g:att", "g:gear", "g:tasks", "g:crafts", "g:cds", "g:bank" }) do
+for _, t in ipairs({ "g:overview", "g:members", "g:classes", "g:me", "g:events", "g:att", "g:gear", "g:crafts", "g:cds", "g:bank" }) do
   ns:ShowHub(t)
   assert(f.page == "guild", t)
   assert(not tostring(f.free._text or ""):find("pas pu s'afficher"), t .. " : erreur " .. tostring(f.free._text))

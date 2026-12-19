@@ -8,7 +8,7 @@ local function redraw()
   if ns._DrawCraftList then ns._DrawCraftList() end
   if ns.UpdateCraftTracker then ns:UpdateCraftTracker() end
 end
-ns.ConfortDefine("butin", "Liste de courses", {
+ns.ConfortDefine("metiers", "Liste de courses", {
   { key = "listCount", kind = "choice", def = "all", label = "Ce que la liste compte", desc = "Ce que tu as déjà, retiré de ce qu'il faut réunir.",
     options = { { "all", "Sacs, banque et autres personnages" }, { "char", "Ce personnage, sacs et banque" }, { "bags", "Tes sacs seulement" } }, changed = redraw },
   { key = "listCraftDone", label = "Retirer ce que tu fabriques", def = false, desc = "Chaque fabrication réussie baisse son nombre dans ta liste de courses." },
@@ -18,7 +18,7 @@ ns.ConfortDefine("butin", "Liste de courses", {
 
 -- Plan pour monter un métier (PlanMetier.lua) : réglages du calcul, ouverts à tous
 local function replan() if ns.RefreshHub then pcall(ns.RefreshHub, ns, "profs") end end
-ns.ConfortDefine("butin", "Monter son métier", {
+ns.ConfortDefine("metiers", "Monter son métier", {
   { key = "planBookVendor", parent = "page:plan", label = "Recettes achetées aux marchands", def = true, desc = "Le plan peut te faire acheter une recette à un marchand.", changed = replan },
   { key = "planBookAH", parent = "page:plan", label = "Recettes achetées à l'hôtel des ventes", def = true, desc = "Le plan peut te faire acheter une recette à l'hôtel des ventes quand c'est le moins cher.", changed = replan },
   { key = "planOwnFree", parent = "page:plan", label = "Ce que tu as déjà ne compte pas", def = true, desc = "Le coût du plan retire les composants déjà dans tes sacs et ta banque.", changed = replan },

@@ -6,7 +6,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 -- deux classements : la guilde (31e et 32e champs de la fiche) et les joueurs de l'addon croisés en groupe ou en champ
 -- de bataille (messages d'addon invisibles « WFOH », sur le canal du groupe). Tout est coupé tant que l'option l'est.
 
-ns.ConfortDefine("alertes", "Hauts faits", {
+ns.ConfortDefine("hautsfaits", "Hauts faits", {
   { key = "achievements", label = "Hauts faits de FORGEVER", desc = "Des étapes à atteindre (niveaux, métiers, rang JcJ, donjons…), annoncées comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
 })

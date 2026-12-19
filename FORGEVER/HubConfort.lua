@@ -25,7 +25,17 @@ local function sideOn(s)
   return PAGE_FUNCS.home ~= nil and not (ns.GuildOnlyMode and ns.GuildOnlyMode())
 end
 local function side() return sideOn("perso") and "perso" or "guild" end
-local function catShown(c) return c.side == "all" or sideOn(c.side or "perso") end
+-- (un sujet sans réglage visible — module décoché, autre classe — n'apparaît pas)
+local function catHasRows(key)
+  if key == "decouvrir" then return true end
+  for _, g in ipairs(ns.CONFORT_ROWS or {}) do
+    if g.cat == key and (not g.side or sideOn(g.side)) then
+      for _, r in ipairs(g.rows) do if not (r.hide and r.hide()) then return true end end
+    end
+  end
+  return false
+end
+local function catShown(c) return (c.side == "all" or sideOn(c.side or "perso")) and catHasRows(c.key) end
 
 ---------------------------------------------------------------------------
 -- Général : apparence, parties de l'addon, messages

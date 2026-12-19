@@ -18,11 +18,11 @@ local ALLOWED = {
   ["CharacterStudio.lua"] = true, -- /wfo atelier
   ["Guide.lua"] = true,           -- /wfo zone
   ["DungeonWindow.lua"] = true,   -- /wfo donjon
-  ["Guild.lua"] = true, ["GuildTasks.lua"] = true, -- exemple d'une commande mal tapée
+  ["Guild.lua"] = true, -- exemple d'une commande mal tapée
   ["Modules.lua"] = true,         -- une seule fois : les anciens dossiers à supprimer
   ["Core.lua"] = true,            -- la fonction elle-même
 }
-local MAX = { ["DungeonWindow.lua"] = 1, ["Guild.lua"] = 1, ["GuildTasks.lua"] = 1, ["Modules.lua"] = 1, ["Core.lua"] = 2 }
+local MAX = { ["DungeonWindow.lua"] = 1, ["Guild.lua"] = 1, ["Modules.lua"] = 1, ["Core.lua"] = 2 }
 for f in io.lines("FORGEVER/FORGEVER.toc") do
   f = f:gsub("\r", ""):match("^([%w_]+%.lua)$")
   if f then

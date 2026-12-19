@@ -2114,8 +2114,8 @@ local function handle(sender, kind, payload)
     -- Rapport d'erreur d'un membre : gardé pour le développeur, rien d'affiché
     pcall(ns.GuildErrorMessage, ns, sender, payload)
     return
-  elseif (kind == "T" or kind == "C") and ns.GuildTaskMessage then
-    ns:GuildTaskMessage(d, sender, kind, payload)
+  elseif kind == "T" or kind == "C" then
+    -- (ancien « Effort de guilde », retiré le 19/12/2026 : messages des anciennes versions ignorés)
   elseif kind == "O" then
     -- Rang des officiers : accepté seulement du maître de guilde (rang 0 dans la liste de la guilde)
     local r = ns:GuildRoster()[sender]
@@ -2191,7 +2191,6 @@ local function handle(sender, kind, payload)
         end
       end
       resendMine(d)
-      if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
       if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
       if ns.GuildAHResend then pcall(ns.GuildAHResend, ns, qT) end
     end)

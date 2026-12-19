@@ -24,7 +24,7 @@ function ns:CanDisenchant()
   return false
 end
 local function notEnchanter() return not ns:CanDisenchant() end
-ns.ConfortDefine("butin", "Désenchanter", {
+ns.ConfortDefine("metiers", "Désenchanter", {
   { key = "disChain", kind = "action", button = "Ouvrir…", label = "Désenchanter à la chaîne", desc = "Un clic par objet, et le suivant est prêt. Jamais ceux que tu gardes, ni ceux qui t'améliorent.", hide = notEnchanter,
     run = function() ns:DisenchantToggle() end },
   { key = "disBetter", label = "Même ce qui se vend mieux", desc = "Sinon, un objet qui rapporte plus à l'hôtel des ventes ou au marchand est laissé de côté.", def = false, hide = notEnchanter },

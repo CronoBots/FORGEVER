@@ -12,7 +12,7 @@ local ICONS = { book09 = "Interface\\Icons\\INV_Misc_Book_09", book11 = "Interfa
   recipe = "Interface\\Icons\\INV_Misc_Note_06" }
 local ICON_DEF = { spellbookTrainerIcon = "book09", profLearnTabIcon = "book11" }
 function ns.ConfortIcon(key) return ICONS[ns:Confort(key) or ""] or ICONS[ICON_DEF[key]] end
-ns.ConfortDefine("cadres", "Sacs", {
+ns.ConfortDefine("sacs", "Sacs", {
   { key = "bagSlots", label = "Places libres sur le sac à dos", desc = "Un nombre sur l'icône du sac à dos. C'est un réglage du jeu.", cvar = "displayFreeBagSlots", cvarCombat = true },
   { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
 })
@@ -40,7 +40,7 @@ ns.ConfortDefine("cadres", "Fenêtres du jeu", {
     options = { { "book11", "Tome" }, { "workshop", "Atelier" }, { "toolbox", "Boîte à outils" }, { "recipe", "Recette" }, { "question", "Point d'interrogation" } } },
   { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = false, ofa = "craftTimeLeft", ofaDef = true },
 })
-ns.ConfortDefine("butin", "Récolte", {
+ns.ConfortDefine("metiers", "Récolte", {
   { key = "nodeGlow", label = "Herbes et minerais qui scintillent", desc = "Une lueur dorée sur la plante ou le filon le plus proche, si tu as le métier. Allume la touche d'interaction du jeu ; tout redevient comme avant quand tu l'éteins.", def = false, ofa = "nodeGlow" },
 })
 

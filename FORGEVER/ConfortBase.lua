@@ -33,7 +33,7 @@ ns.ConfortDefine("butin", "Marquer un objet", {
 })
 -- (module FORGEVER_HV décoché : les réglages de son onglet sont cachés, rien ne les lirait)
 local function noHV() return ns.AttachAHTab == nil end
-ns.ConfortDefine("butin", "Hôtel des ventes", {
+ns.ConfortDefine("hv", "Hôtel des ventes", {
   { key = "ahTab", hide = noHV, opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
   { key = "ahGameLook", hide = noHV, parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
   { key = "ahOpen", hide = noHV, parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },

@@ -8,13 +8,13 @@ ns:ShowHub()
 assert(WFOHubFrame.page == "guild", "s'ouvre sur la guilde")
 ns:ShowHub("upgrades")
 assert(WFOHubFrame.page == "guild", "page d'équipement absente : guilde")
-ns:ShowHub("g:tasks")
-assert(WFOHubFrame.page == "guild" and WFOHubFrame.gtab == "tasks", "Effort de guilde depuis le menu")
+ns:ShowHub("g:gear")
+assert(WFOHubFrame.page == "guild" and WFOHubFrame.gtab == "gear", "Équipement des membres depuis le menu")
 local keys = {}
 for k in pairs(WFOHubFrame.navButtons) do keys[#keys + 1] = k end
 table.sort(keys)
 print("menu :", table.concat(keys, " "))
-assert(WFOHubFrame.navGuild and table.concat(keys, " ") == "g:artisans g:bank g:crafts g:events g:gear g:map g:members g:overview g:shop g:showcase g:speed g:tasks settings", "menu de guilde")
+assert(WFOHubFrame.navGuild and table.concat(keys, " ") == "g:artisans g:bank g:crafts g:events g:gear g:map g:members g:overview g:shop g:showcase g:speed settings", "menu de guilde")
 ns:ShowHub("g:cds"); assert(WFOHubFrame.gCraftView == "who", "Recharges : page Artisans")
 ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
 -- Fonctions de la partie qui ne tourne pas : remplacées par des fonctions vides
