@@ -23,4 +23,13 @@ for n in (14, 20, 60):
     s = T.scale(px, w, h, n, n)
     z = 8 if n < 30 else 4
     T.write_png(preview.replace(".png", "_%d.png" % n), n * z, n * z, [[s[y // z][x // z] for x in range(n * z)] for y in range(n * z)], bg=(20, 22, 30))
-print("ok", media + "/logo.tga (64) et logo_big.tga (128)")
+# Bouton de la minicarte (19/12/2026 : « le logo n'est toujours pas bien affiché ») : à 22 px, l'anneau de bronze du
+# médaillon doublait l'anneau doré du jeu et rapetissait le F ; le globe seul (centre 626, 608, rayon 445 dans le PNG
+# de 1254 px), coupé en rond avec un bord adouci, l'anneau du jeu faisant le cadre
+cx, cy, R = round(626 * w / 1254), round(608 * h / 1254), round(445 * w / 1254)
+crop = [[px[y][x] for x in range(cx - R, cx + R)] for y in range(cy - R, cy + R)]
+sm = T.scale(crop, 2 * R, 2 * R, 64, 64)
+mini = [[(lambda p, d: (p[0], p[1], p[2], int(255 * max(0.0, min(1.0, 32 - d)))))(sm[y][x], ((x + 0.5 - 32) ** 2 + (y + 0.5 - 32) ** 2) ** 0.5)
+         for x in range(64)] for y in range(64)]
+T.write_tga(media + "/logo_mini.tga", 64, 64, mini)
+print("ok", media + "/logo.tga (64) et logo_big.tga (128), logo_mini.tga (64)")

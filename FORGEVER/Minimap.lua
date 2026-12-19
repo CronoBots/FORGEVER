@@ -8,6 +8,9 @@ local ADDON, ns = ...
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
 ns.LOGO = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
+-- Logo des boutons ronds de la minicarte : le globe et son F seuls, l'anneau doré du jeu faisant le cadre (19/12/2026 :
+-- « le logo n'est toujours pas bien affiché » : l'anneau du médaillon doublait celui du jeu et rapetissait le F)
+ns.LOGO_MINI = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo_mini"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
 -- Icône du bouton : le logo (rond, fond transparent, lisible à 20 px), pour tout le monde
@@ -86,7 +89,8 @@ local function makeButton(name, dbKey, defAngle, icon, square)
   b:RegisterForDrag("LeftButton")
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   local ic = b:CreateTexture(nil, "BACKGROUND")
-  ic:SetTexture(icon)
+  b.iconFile = icon == ns.LOGO and ns.LOGO_MINI or icon
+  ic:SetTexture(b.iconFile)
   if square then
     -- Icône carrée du jeu : bords coupés et arrondie, pour tenir dans l'anneau comme le logo
     ic:SetSize(20, 20); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
