@@ -499,10 +499,20 @@ local function zoom(on)
     end
   end
 end
+-- Anneau des zones de quête (et de fouille, de tâche) : le jeu le dessine en rond au bord de la minicarte quand la zone
+-- en dépasse ; sur le carré, un cercle dans le carré (signalé le 19/12/2026). Effacé sur le carré, rendu au rond.
+local function blobRings(on)
+  for _, k in ipairs({ "Quest", "Arch", "Task" }) do
+    for _, what in ipairs({ "Scalar", "Alpha" }) do
+      local f = Minimap["Set" .. k .. "BlobRing" .. what]
+      if type(f) == "function" then pcall(f, Minimap, on and 1 or 0) end
+    end
+  end
+end
 local function paint()
   if not SQ.on then return end
   Minimap:SetMaskTexture(MASK)
-  ring(0); dial(true); zoom(true)
+  ring(0); dial(true); zoom(true); blobRings(false)
 end
 local function frame()
   if SQ.frame then return SQ.frame end
@@ -522,11 +532,48 @@ local function frame()
   return f
 end
 -- Boutons au nouveau bord : les nôtres, et ceux de la bibliothèque commune
+-- Boutons d'autres addons posés à la main sur le bord du rond (sans la bibliothèque commune, ou placés avant que la
+-- minicarte ne devienne carrée) : même direction, au bord du carré ; rendus à leur place au retour au rond. Seulement
+-- ceux qui sont encore à la place du rond : un bouton déplacé depuis n'est pas touché (signalé le 19/12/2026).
+SQ.moved = SQ.moved or {}
+local function looseButtons()
+  local r = Minimap:GetWidth() / 2
+  if not (ns.isNum(r) and r > 0) then return end
+  local mine = { [ns.minimapButton or 0] = true, [ns.minimapGuildButton or 0] = true, [opener or 0] = true }
+  local lib = iconLib()
+  if lib and type(lib.objects) == "table" then for _, b in pairs(lib.objects) do mine[b] = true end end
+  for _, holder in ipairs({ Minimap, MinimapBackdrop or false }) do
+    if type(holder) == "table" and holder.GetChildren then
+      for _, b in ipairs({ holder:GetChildren() }) do
+        if not mine[b] and b.GetObjectType and b:GetObjectType() == "Button" and b.GetNumPoints and b:GetNumPoints() == 1 then
+          local p, rel, rp, x, y = b:GetPoint(1)
+          local m = SQ.moved[b]
+          if SQ.on and p == "CENTER" and rel == Minimap and rp == "CENTER" and ns.isNum(x) and ns.isNum(y) then
+            local d = math.sqrt(x * x + y * y)
+            local placed = m and math.abs(m.at[1] - x) < 0.5 and math.abs(m.at[2] - y) < 0.5
+            -- (sur le bord du rond, à quelques points près, et pas déjà mis au carré par nous)
+            if not placed and d > r * 0.85 and d < r * 1.35 then
+              local nx, ny = ns.MinimapEdge(x, y, d)
+              b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", nx, ny)
+              SQ.moved[b] = { home = { x, y }, at = { nx, ny } }
+            end
+          elseif not SQ.on and m and p == "CENTER" and rel == Minimap and ns.isNum(x) and math.abs(m.at[1] - x) < 0.5 and math.abs(m.at[2] - y) < 0.5 then
+            b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", m.home[1], m.home[2])
+            SQ.moved[b] = nil
+          end
+        end
+      end
+    end
+  end
+  if not SQ.on then SQ.moved = {} end
+end
 local function replaceButtons()
   for _, b in ipairs({ ns.minimapButton or false, ns.minimapGuildButton or false, opener or false }) do if b then ns.PlaceMinimapButton(b) end end
   local lib = iconLib()
   if lib and lib.Refresh then for n in pairs(lib.objects) do pcall(lib.Refresh, lib, n) end end
+  pcall(looseButtons)
 end
+ns._MinimapLoose = function() pcall(looseButtons) end -- (tests)
 -- Œil de la recherche de groupe (QueueStatusButton) : le jeu le pose au bord de la minicarte ronde (son centre, -68, -68,
 -- Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua) ; sur le carré il restait à l'intérieur (capture du
 -- 11/12/2026). Au coin, comme les boutons des addons. Seulement à sa place d'origine : déplacé en Mode Édition, il reste où
@@ -589,11 +636,17 @@ local function square(want)
     Minimap:SetMaskTexture(ROUND)
     local atlas = C_Texture and C_Texture.GetAtlasInfo
     if atlas and pcall(atlas, GAME_MASK) and atlas(GAME_MASK) then pcall(Minimap.SetMaskTexture, Minimap, GAME_MASK) end
-    ring(1); dial(false); zoom(false); frame():Hide()
+    ring(1); dial(false); zoom(false); blobRings(true); frame():Hide()
   end
   replaceButtons()
   eye()
 end
+-- Addons chargés après nous, ou qui posent leurs boutons un peu après la connexion : remis au carré à ce moment-là
+local late = CreateFrame("Frame")
+late:RegisterEvent("PLAYER_ENTERING_WORLD")
+late:SetScript("OnEvent", function()
+  for _, s in ipairs({ 3, 10 }) do C_Timer.After(s, function() if SQ.on then pcall(looseButtons) end end) end
+end)
 ns.ConfortWhen("mmSquare", function()
   ns.ConfortCalm("minicarteCarree", function() square(ns:ConfortOn("mmSquare")) end)
 end)

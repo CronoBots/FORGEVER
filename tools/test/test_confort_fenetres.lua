@@ -384,7 +384,17 @@ check("option coupée : glisser marche à nouveau", A._dragBtn == "LeftButton" a
 local function edge(b) local _, _, _, x, y = b:GetPoint(1); return math.max(math.abs(x), math.abs(y)), math.sqrt(x * x + y * y) end
 local _, r0 = edge(P); check("ronde : les boutons sur un cercle", math.abs(r0 - 109) < 0.5, r0)
 lib.refreshed = 0
+-- Bouton d'un autre addon posé à la main sur le bord du rond, et anneaux des zones de quête (19/12/2026)
+local other = CreateFrame("Button", nil, Minimap)
+other.GetObjectType = function() return "Button" end; other.GetNumPoints = function() return 1 end
+other:SetPoint("CENTER", Minimap, "CENTER", -77, -77)
+Minimap.GetChildren = function() return other end
+local RINGS = {}
+for _, k in ipairs({ "Quest", "Arch", "Task" }) do for _, w in ipairs({ "Scalar", "Alpha" }) do Minimap["Set" .. k .. "BlobRing" .. w] = function(_, v) RINGS[k .. w] = v end end end
 ns:SetConfort("mmSquare", true)
+local _, _, _, ox1, oy1 = other:GetPoint(1)
+check("carrée : bouton d'un autre addon au bord du carré", math.abs(ox1 - oy1) < 0.01 and ox1 < -90, ox1)
+check("carrée : pas d'anneau rond des zones de quête", RINGS.QuestScalar == 0 and RINGS.QuestAlpha == 0 and RINGS.ArchAlpha == 0, tostring(RINGS.QuestScalar))
 check("carrée : masque changé, anneau effacé, lune dans le coin", Minimap._mask:find("ChatFrameBackground") and MinimapCompassTexture:GetAlpha() == 0 and select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
 local m1, r1 = edge(P); check("boutons FORGEVER au bord du carré, 5 points dehors comme ceux des autres addons (LibDBIcon)", math.abs(m1 - 104) < 0.5 and r1 > 104.5, m1)
 -- (capture du 11/12/2026 : à gauche, les nôtres 5 points plus loin que ceux des autres addons)
@@ -414,6 +424,10 @@ MinimapCluster:UpdateMinimapConfig(); check("le jeu remet le rond : carrée just
 MinimapCluster:SetEditModeScale(1.5); check("taille changée en Mode Édition : la lune revient au coin", select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
 local before = GAMECALLS
 ns:SetConfort("mmSquare", false)
+local _, _, _, ox2, oy2 = other:GetPoint(1)
+check("coupée : le bouton de l'autre addon reprend sa place", ox2 == -77 and oy2 == -77, ox2)
+check("coupée : l'anneau des zones de quête revient", RINGS.QuestScalar == 1 and RINGS.QuestAlpha == 1)
+Minimap.GetChildren = nil
 check("coupée : ronde comme avant, avec le masque du jeu", Minimap._mask == "ui-hud-minimap-frame-generic-mask" and GetMinimapShape == nil and MinimapCompassTexture:GetAlpha() == 1, Minimap._mask)
 check("coupée : aucune fonction du jeu rappelée par l'addon (masque, place de l'œil)", GAMECALLS == before, GAMECALLS - before)
 _, ex, ey = eyeAt(); check("coupée : l'œil reprend la place du jeu", ex == -68 and ey == -68, ex)
