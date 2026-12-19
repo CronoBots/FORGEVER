@@ -195,13 +195,18 @@ local function readQueues()
     local status, name = call(GetBattlefieldStatus, i)
     if status == "queued" and ns.isStr(name) then
       queued[i] = queued[i] or { name = name, t = time() }
+      -- (temps passé en file, gardé tant qu'on y est : à l'arrivée de « Entrer », le jeu le remet à zéro)
+      local waited = num(call(GetBattlefieldTimeWaited, i))
+      if waited and waited > 0 then queued[i].waited = waited / 1000 end
     elseif status == "confirm" and queued[i] then
+      -- 19/12/2026 : « moyenne notée ne bouge jamais » : le jeu dit 0 seconde d'attente une fois la place proposée
       local q, waited = queued[i], num(call(GetBattlefieldTimeWaited, i))
-      local sec = waited and waited / 1000 or (time() - q.t)
+      local sec = math.max(waited and waited / 1000 or 0, q.waited or 0, time() - q.t)
       queued[i] = nil
       local st = store()
-      if st and sec >= 0 and sec < 6 * 3600 then
+      if st and sec >= 5 and sec < 6 * 3600 then
         local w = st.wait[q.name] or { n = 0, sec = 0 }
+        if (w.n or 0) > 0 and (w.sec or 0) < w.n * 5 then w = { n = 0, sec = 0 } end -- (anciennes attentes notées à 0 : oubliées)
         w.n, w.sec = w.n + 1, w.sec + sec
         st.wait[q.name] = w
       end
@@ -335,6 +340,32 @@ function ns.BGGainsText()
   if d then parts[#parts + 1] = string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n) end
   return ns.Tr("Tes gains :") .. " " .. table.concat(parts, "  ·  ")
 end
+-- Écran de chargement du champ de bataille en fond du compteur (19/12/2026 : « un background du champ de bataille comme
+-- pour les donjons ») ; en file, retrouvé par son nom
+local NAME_MAP = { { 30, "alterac" }, { 489, "chanteguerres" }, { 489, "warsong" }, { 529, "arathi" }, { 2997, "sombrelance" }, { 2997, "darkspear" } }
+local function mapOfName(name)
+  if not ns.isStr(name) then return nil end
+  local f = ns.Fold(name)
+  for _, x in ipairs(NAME_MAP) do if f:find(x[2], 1, true) then return x[1] end end
+end
+local liveTex, liveFile
+local function liveArt(map)
+  local art, g = ns.BGArt and ns.BGArt(map)
+  if not art then if liveTex then liveTex:Hide() end return end
+  if not liveTex then
+    liveTex = live:CreateTexture(nil, "BORDER", nil, -7)
+    liveTex:SetPoint("TOPLEFT", 4, -4); liveTex:SetPoint("BOTTOMRIGHT", -4, 4)
+  end
+  g = g or { 0.02, 0.98, 0, 1, 1.28 }
+  local w, h = live:GetWidth(), live:GetHeight()
+  local R = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w - 8) / math.max(1, h - 8) or 4
+  local vh = math.min(g[4] - g[3], (g[4] - g[3]) * g[5] / R)
+  local top = math.max(g[3], math.min(g[4] - vh, g[3] + (g[4] - g[3]) * 0.45 - vh / 2))
+  liveTex:SetTexture(art); liveFile = art
+  pcall(liveTex.SetTexCoord, liveTex, g[1], g[2], top, top + vh)
+  if CreateColor then pcall(liveTex.SetGradient, liveTex, "HORIZONTAL", CreateColor(1, 1, 1, 0.12), CreateColor(1, 1, 1, 0.42)) else liveTex:SetAlpha(0.3) end
+  liveTex:Show()
+end
 local function drawLive()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
   local qs = on and not cur and queues() or {}
@@ -376,6 +407,7 @@ local function drawLive()
     live.right:SetText(clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0))
     liveRow(1, ns.Tr("Attente estimée"), q.est and ("~" .. minutes(q.est)) or ns.Tr("le jeu ne la donne pas"))
     local w = st and st.wait[q.name]
+    if w and (w.sec or 0) < (w.n or 0) * 5 then w = nil end
     if w and w.n > 0 then liveRow(2, ns.Tr("Moyenne notée"), minutes(w.sec / w.n)) end
     fitLive(w and w.n > 0 and 2 or 1)
   else
@@ -389,10 +421,12 @@ local function drawLive()
     end
     fitLive(#qs)
   end
+  liveArt(cur and cur.map or (#qs == 1 and mapOfName(qs[1].name)) or nil)
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
 end
 ns._BGLive = function() drawLive(); return live end -- (tests)
+ns._BGLiveArt = function() return liveTex, liveFile end -- (tests)
 
 -- Honneur près du plafond (option « Honneur près du plafond ») : un avertissement à l'écran en passant les 90 %, de
 -- nouveau seulement après être redescendu en dessous
@@ -448,7 +482,7 @@ function ns:BGStats()
       if (m.mn or 0) > 0 then x.marksGame = m.marks / m.mn end
       if (m.rn or 0) > 0 and (m.rsec or 0) > 0 then x.repH = m.rep / m.rsec * 3600 end
       local wt = s.wait[x.name]
-      if type(wt) == "table" and (wt.n or 0) > 0 then x.waitMin = wt.sec / wt.n / 60 end
+      if type(wt) == "table" and (wt.n or 0) > 0 and (wt.sec or 0) >= wt.n * 5 then x.waitMin = wt.sec / wt.n / 60 end
       x.repGame = (m.rn or 0) > 0 and m.rep / m.rn or nil
       -- Attendu par partie (guide JcJ Wowhead du 16/12/2026, confirmé par une victoire notée à 150 points) : 150 points
       -- de rang par victoire, 35 par défaite, aucun dans la vallée d'Alterac ; 3 marques par victoire, 1 par défaite

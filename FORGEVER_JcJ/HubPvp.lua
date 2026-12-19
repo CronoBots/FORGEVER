@@ -17,6 +17,11 @@ local picked = false      -- rang choisi sur l'échelle (false : le prochain)
 local shown = { pct = false, seen = 0 } -- dernière progression dessinée, pour l'animation de l'arc
 
 local int = ns.NumOrDash -- (Commun.lua)
+-- Écran de chargement de chaque champ de bataille, en fond de sa ligne (19/12/2026 : « un background du champ de bataille
+-- comme pour les donjons ») : tables Map et LoadingScreens du client Forever ; îles des Sombrelances au format de Forever
+local BG_ART = { [30] = 131861, [489] = 131883, [529] = 131820, [2996] = 131883, [2997] = 8423398 }
+local BG_FMT = { [2997] = { 0, 1, 0.161, 0.841, 2.61 } }
+ns.BGArt = function(map) return BG_ART[map], BG_FMT[map] end
 local function left(sec)
   local d = math.floor(sec / 86400)
   if d > 1 then return d .. FrEn(" jours", " days") end
@@ -428,7 +433,7 @@ PAGE_FUNCS.pvp = function()
     local tag = x.call and ("  |cffffd100" .. ns.Tr("appel aux armes") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.Tr("hors appel aux armes") .. "|r")) or ""
     list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
-      icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+      icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
       sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d) · partie %s"), x.winPct, x.w, x.n, mins(x.min))
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
         .. (x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
@@ -463,7 +468,7 @@ PAGE_FUNCS.pvp = function()
       local g = last[i]
       if g.kb or g.dmg then
         local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
-        list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+        list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[g.map], artFmt = BG_FMT[g.map],
           titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
           sub = (g.won and ns.Tr("gagnée") or ns.Tr("perdue")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
             .. string.format(ns.Tr("%d coups fatals · %d morts"), g.kb or 0, g.deaths or 0),

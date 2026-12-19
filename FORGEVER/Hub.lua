@@ -1295,6 +1295,8 @@ local function makeRow(parent)
   r.bg = roundRect(r, "BACKGROUND", 0, 6); r.bg:SetShown(false)
   r.sep = r:CreateTexture(nil, "BACKGROUND", nil, 1); r.sep:SetTexture(WHITE); r.sep:SetHeight(1)
   r.sep:SetPoint("BOTTOMLEFT", 8, -1); r.sep:SetPoint("BOTTOMRIGHT", -8, -1)
+  -- Illustration à droite de la ligne (d.art : écran de chargement d'un champ de bataille…), qui s'efface vers la gauche
+  r.artBg = r:CreateTexture(nil, "BACKGROUND", nil, 2); r.artBg:Hide()
   r.sel = r:CreateTexture(nil, "ARTWORK", nil, 2); r.sel:SetTexture(WHITE); r.sel:SetWidth(3)
   r.sel:SetPoint("TOPLEFT", 0, -7); r.sel:SetPoint("BOTTOMLEFT", 0, 7); r.sel:Hide()
   r.iconBorder = r:CreateTexture(nil, "ARTWORK", nil, 0); r.iconBorder:SetTexture(WHITE); r.iconBorder:SetSize(30, 30); r.iconBorder:SetPoint("LEFT", 10, 0)
@@ -1434,6 +1436,18 @@ local function fillRow(r, d)
     r.headBg:SetVertexColor(a[1], a[2], a[3], 0.11); r.gem:SetVertexColor(rgb(a)); r.sep:SetVertexColor(a[1], a[2], a[3], 0.4)
   end
   r.headBg:SetShown(isHead); r.gem:SetShown(isHead); r.sep:SetShown(isHead)
+  if d.art and not isHead then
+    local w, h = math.floor(rw * 0.6), ROW_H - 4
+    local g = d.artFmt or { 0.02, 0.98, 0, 1, 1.28 } -- (écran de chargement classique : 4:3)
+    local l, rr, t, b, A = g[1], g[2], g[3], g[4], g[5]
+    local vh = (b - t) * A / (w / h)
+    local top = math.max(t, math.min(b - vh, t + (b - t) * 0.45 - vh / 2))
+    r.artBg:SetTexture(d.art); r.artBg:ClearAllPoints()
+    r.artBg:SetPoint("TOPRIGHT", -1, -1); r.artBg:SetPoint("BOTTOMRIGHT", -1, 1); r.artBg:SetWidth(w)
+    pcall(r.artBg.SetTexCoord, r.artBg, l, rr, top, top + vh)
+    if CreateColor then pcall(r.artBg.SetGradient, r.artBg, "HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.55)) else r.artBg:SetAlpha(0.4) end
+    r.artBg:Show()
+  else r.artBg:Hide() end
   if isHead then
     r.head:SetText(d.foldMark and (d.foldMark .. " " .. d.header) or d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()

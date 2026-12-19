@@ -106,6 +106,8 @@ FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, EST = 95000, 300000; local live = ns._BGLive()
 
 check("en file : compteur en français avec le temps d'attente", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35" and live.lines[1]:GetText() == "Attente estimée" and live.lines[1].v:GetText() == "~5 min", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText()) .. " " .. tostring(live.lines[1].v:GetText())))
+local art, artFile = ns._BGLiveArt()
+check("en file : l'écran de chargement du bassin d'Arathi en fond", art and art:IsShown() and artFile == 131820, artFile)
 EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas : dit en clair", live.lines[1].v:GetText() == "le jeu ne la donne pas", live.lines[1].v:GetText())
 check("pas encore de moyenne notée : une seule ligne", not live.lines[2] or not live.lines[2]:IsShown())
 -- Deux files : une ligne chacune, la fenêtre s'élargit pour tout montrer (19/12/2026 : noms coupés)
@@ -117,7 +119,9 @@ check("deux files : titre et une ligne par champ de bataille", live.title:GetTex
 GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
 EST = 0; ns._BGLive(); check("de nouveau une file : une ligne", live.title:GetText() == "En file : Bassin Arathi" and not live.lines[2]:IsShown())
-WAITED, QS = 240000, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
+-- (19/12/2026 : « moyenne notée ne bouge jamais » : à la place proposée, le jeu remet l'attente à zéro)
+WAITED = 240000; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
+WAITED, QS = 0, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
 list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("attente notée pour ce champ de bataille", by[529].waitMin and math.abs(by[529].waitMin - 4) < 0.01, by[529].waitMin)
 -- En partie : durée et gains depuis l'entrée
