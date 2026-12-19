@@ -11,8 +11,8 @@ local ADDON, ns = ...
 -- l'ouverture des sacs par le joueur, jamais en combat ni avec une fenêtre de PNJ ouverte (vente en cours, banque…).
 
 ns.ConfortDefine("sacs", "Icônes des sacs", {
-  { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, une rubrique par usage : équipement, consommables, quêtes, artisanat, inutile. Les objets s'utilisent comme dans les sacs du jeu.", def = false },
-  { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier). Maj maintenu : pas de tri.", def = false },
+  { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat.", def = false },
+  { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier), ni avec les sacs rangés par usage. Maj maintenu : pas de tri.", def = false },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
   { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = false },
@@ -230,6 +230,9 @@ local function npcShown()
 end
 local function opened(self)
   ns.ScheduleBagIcons()
+  -- Sacs rangés par usage : ils trient eux-mêmes ; trier les sacs du jeu à chaque ouverture ne faisait que bloquer le jeu
+  -- (19/12/2026 : « à l'ouverture du sac il y a une seconde de blocage »)
+  if on("bagView") then return end
   if not on("bagSort") or next(npc) or npcShown() or anyOtherShown(self) then return end
   if (InCombatLockdown and InCombatLockdown()) or ns.ConfortPaused() or (CursorHasItem and CursorHasItem()) then return end
   local t = GetTime and GetTime() or 0

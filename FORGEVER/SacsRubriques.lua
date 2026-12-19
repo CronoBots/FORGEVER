@@ -1,8 +1,9 @@
 local ADDON, ns = ...
 
 -- Sacs rangés par usage (18/12/2026, demandé : « que les items soient séparés selon leur utilisation ») : une fenêtre
--- pour tous tes sacs, une rubrique par usage (Équipement, Consommables, Quêtes, Artisanat, Autres, Inutile, puis les
--- places libres). Réglages › Cadres › Icônes des sacs, coupé au départ : coupé, les sacs du jeu restent tels quels.
+-- pour tous tes sacs, une rubrique par usage, dans un ordre logique (19/12/2026 : pierre de foyer à part, munitions,
+-- métiers avec outils et objets à temps de recharge, marques d'honneur ; objets de quêtes finies dans Inutile ; prix
+-- de revente sur les objets inutiles et d'artisanat ; roue des réglages des sacs). Réglages › Cadres › Icônes des sacs, coupé au départ : coupé, les sacs du jeu restent tels quels.
 -- Les cases sont celles du jeu (modèle ContainerFrameItemButtonTemplate des fenêtres de sacs de Blizzard,
 -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua, branche forever) : clic gauche, clic droit, glisser, Maj + clic
 -- pour couper une pile, vente chez le marchand… exactement comme dans les sacs du jeu, aucune action faite par l'addon.
@@ -12,9 +13,12 @@ local ADDON, ns = ...
 
 local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
 local ORDER = {
-  { "equip", "Équipement" }, { "cons", "Consommables" }, { "quest", "Quêtes" }, { "craft", "Artisanat" },
+  { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "ammo", "Munitions" }, { "cons", "Consommables" },
+  { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "Marques d'honneur" }, { "quest", "Quêtes" },
   { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
 }
+-- Rubriques dont chaque objet montre son prix de revente (et la rubrique le total)
+local PRICED = { junk = true, craft = true }
 ns.BAG_VIEW_ORDER = ORDER -- (tests)
 
 local function bags()
@@ -30,23 +34,63 @@ local function inCombat() return InCombatLockdown and InCombatLockdown() end
 -- « à garder » / « à vendre » (Alt + clic droit)
 -- Classes d'objets du jeu : 0 consommable, 1 sac, 2 arme, 3 gemme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 8 amélioration, 9 recette, 11 carquois, 12 quête, 13 clé, 15 divers, 16 glyphe
-local CLASS = { [0] = "cons", [6] = "cons", [2] = "equip", [4] = "equip", [3] = "craft", [5] = "craft", [7] = "craft",
+local CLASS = { [0] = "cons", [6] = "ammo", [2] = "equip", [4] = "equip", [3] = "craft", [5] = "craft", [7] = "craft",
   [8] = "craft", [9] = "craft", [16] = "craft", [12] = "quest" }
+-- Pierre de foyer ; marques d'honneur des champs de bataille (Goulet, Arathi, Alterac) ; outils de métier et objets à temps
+-- de recharge des artisans (numéros des objets du jeu, Wowhead Forever)
+local HEARTH = { [6948] = true }
+local MARKS = { [20558] = true, [20559] = true, [20560] = true }
+local PROF = {
+  [2901] = true, [7005] = true, [5956] = true, [6219] = true, [10498] = true, [4471] = true, -- pioche, couteau à dépecer, marteau de forgeron, clé plate, micro-ajusteur, silex
+  [6218] = true, [6339] = true, [11130] = true, [11145] = true, [16207] = true, -- bâtonnets runiques d'enchanteur
+  [6256] = true, [6365] = true, [6366] = true, [6367] = true, [12225] = true, [19022] = true, [19970] = true, -- cannes à pêche
+  [9149] = true, [15846] = true, -- pierre philosophale (transmutations), salière (temps de recharge)
+}
+local function named(info, fr, en)
+  local n = type(info.itemName) == "string" and info.itemName or nil
+  return n ~= nil and (n:find(fr, 1, true) ~= nil or n:find(en, 1, true) ~= nil)
+end
+local classOf = {} -- (classe d'objet par numéro, lue une fois)
 function ns.BagCategory(info, quest)
   if type(info) ~= "table" or not info.itemID then return "free" end
   local id = info.itemID
   local kept = ns.ConfortIsKept and ns.ConfortIsKept(id)
+  if HEARTH[id] then return "hearth" end
   if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0) then return "junk" end
-  if type(quest) == "table" and (quest.isQuestItem or quest.questID) then return "quest" end
-  local classID
-  if C_Item and C_Item.GetItemInfoInstant then
+  if type(quest) == "table" and quest.questID then return "quest" end -- (objet qui commence une quête)
+  -- Objet d'une quête finie ou abandonnée : inutile (comme la ligne de son infobulle)
+  if not kept and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
+  if type(quest) == "table" and quest.isQuestItem then return "quest" end
+  if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") then return "marks" end
+  if PROF[id] then return "prof" end
+  local classID = classOf[id]
+  if classID == nil and C_Item and C_Item.GetItemInfoInstant then
     local ok, _, _, _, _, _, c = pcall(C_Item.GetItemInfoInstant, id)
-    if ok then classID = c end
+    classID = ok and c or false
+    classOf[id] = classID
   end
   return CLASS[classID or -1] or "other"
 end
 
+-- Prix de revente d'une case (pile entière), 0 si invendable ou pas encore connu du jeu
+local function sellPrice(info)
+  if not info or info.hasNoValue or not (C_Item and C_Item.GetItemInfo) then return 0 end
+  local ok, p = pcall(function() return select(11, C_Item.GetItemInfo(info.itemID)) end)
+  return (ok and ns.isNum(p) and p or 0) * (info.stackCount or 1)
+end
+ns._BagSellPrice = sellPrice -- (tests)
+-- Indice du prix : la plus grande pièce seulement (« 3 » et une pièce d'or), pour tenir sur la case
+local COINS = { { 10000, "Interface\\MoneyFrame\\UI-GoldIcon" }, { 100, "Interface\\MoneyFrame\\UI-SilverIcon" }, { 1, "Interface\\MoneyFrame\\UI-CopperIcon" } }
+function ns.BagPriceHint(copper)
+  if not ns.isNum(copper) or copper <= 0 then return "" end
+  for _, c in ipairs(COINS) do
+    if copper >= c[1] then return math.floor(copper / c[1]) .. "|T" .. c[2] .. ":0|t" end
+  end
+  return ""
+end
+
 local win, holders, pool, heads = nil, {}, {}, {}
+local priceText, doneID = {}, {} -- (prix affiché et objet de quête finie, par case)
 local function holder(bag)
   local h = holders[bag]
   if not h then h = CreateFrame("Frame", nil, win); h:SetAllPoints(win); h:SetID(bag); holders[bag] = h end
@@ -88,7 +132,7 @@ local function paint(b, bag, slot)
     b:SyncAppearanceWithHasItem()
     SetItemButtonQuality(b, info and info.quality, info and info.hyperlink, false, info and info.isBound)
     SetItemButtonCount(b, info and info.stackCount)
-    SetItemButtonDesaturated(b, info and info.isLocked)
+    SetItemButtonDesaturated(b, (info and info.isLocked) or (info and doneID[b] == info.itemID))
     b:UpdateQuestItem(q.isQuestItem, q.questID, q.isActive)
     b:UpdateNewItem(info and info.quality)
     b:UpdateJunkItem(info and info.quality, info and info.hasNoValue)
@@ -123,10 +167,20 @@ local function layout()
       local b = button(bag, slot)
       if b then
         local info, q = paint(b, bag, slot)
-        local cat = ns.BagCategory(info, q)
+        local cat, why = ns.BagCategory(info, q)
         if cat == "free" then free = free + 1 end
+        local price = PRICED[cat] and sellPrice(info) or 0
         local g = groups[cat]
-        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot }
+        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done" }
+        -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
+        if price > 0 and not priceText[b] then
+          priceText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+          priceText[b]:SetPoint("TOPLEFT", 2, -2); priceText[b]:SetShadowOffset(1, -1)
+        end
+        if priceText[b] then priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0) end
+        -- Objet d'une quête finie : grisé, reconnaissable dans Inutile
+        doneID[b] = why == "done" and info and info.itemID or nil
+        if doneID[b] then pcall(SetItemButtonDesaturated, b, true) end
       end
     end
     -- Sac retiré ou plus petit : ses cases en trop sont cachées
@@ -152,7 +206,9 @@ local function layout()
       end
       local h = header(i)
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y)
-      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. #list .. "|r"); h:Show()
+      local total = 0
+      for _, x in ipairs(list) do total = total + (x.price or 0) end
+      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. #list .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
       y = y - HEAD
       for n, x in ipairs(list) do
         local col, row = (n - 1) % COLS, math.floor((n - 1) / COLS)
@@ -217,6 +273,14 @@ local function create()
   win.title:SetText(ns.Tr("Sacs"))
   win.money = ns.ConfortText and ns.ConfortText(win, "medium", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   win.money:SetPoint("BOTTOMRIGHT", -10, 8)
+  -- Roue : Réglages › Sacs (19/12/2026 : « bouton option sur le sac pour directement arriver aux options des sacs »)
+  local g = CreateFrame("Button", nil, win); g:SetSize(18, 18); g:SetPoint("TOPRIGHT", -30, -6)
+  g.ic = g:CreateTexture(nil, "ARTWORK"); g.ic:SetAllPoints(); g.ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); g.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); g.ic:SetAlpha(0.75)
+  g:SetScript("OnEnter", function(self) self.ic:SetAlpha(1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Réglages des sacs", 1, 0.82, 0); GameTooltip:Show() end)
+  g:SetScript("OnLeave", function(self) self.ic:SetAlpha(0.75); GameTooltip:Hide() end)
+  g:SetScript("OnClick", function() if ns.ShowSettings then ns:ShowSettings("sacs") end end)
+  win.gear = g
+  win.right:ClearAllPoints(); win.right:SetPoint("TOPRIGHT", -54, -8); win.right:SetJustifyH("RIGHT")
   if win.Paint then win:Paint() end
   local ev = CreateFrame("Frame", nil, win)
   ev:SetScript("OnEvent", function(_, e)
@@ -259,8 +323,34 @@ local function hookGame()
     if type(CloseAllBags) == "function" then hooksecurefunc("CloseAllBags", function() if win and on() then win:Hide() end end) end
   end
 end
+-- Cases du jeu créées d'avance, quelques-unes par image après la connexion (19/12/2026 : « à l'ouverture du sac il y a une
+-- seconde de blocage ») : la première ouverture n'a plus une centaine de cases à fabriquer d'un coup.
+local warmed = false
+local function prewarm()
+  if warmed or not on() then return end
+  warmed = true
+  if not win then create() end
+  local todo = {}
+  for _, bag in ipairs(bags()) do
+    local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+    for slot = 1, (ok and n or 0) do todo[#todo + 1] = { bag, slot } end
+  end
+  local i = 0
+  local function step()
+    if inCombat() then C_Timer.After(1, step) return end
+    for _ = 1, 12 do
+      i = i + 1
+      local t = todo[i]
+      if not t then return end
+      if not (pool[t[1]] and pool[t[1]][t[2]]) then local b = button(t[1], t[2]); if b then b:Hide() end end
+    end
+    C_Timer.After(0, step)
+  end
+  step()
+end
+ns._BagViewPrewarm = prewarm -- (tests)
 ns.ConfortWhen("bagView", function(active)
-  if active then hookGame()
+  if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end

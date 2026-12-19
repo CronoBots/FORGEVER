@@ -64,6 +64,48 @@ combat = false
 FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 G = ns._BagViewGroups
 check("fin du combat : rubriques refaites", ids("cons") == "858,858", ids("cons"))
+-- 19/12/2026 : pierre de foyer à part, munitions, métiers (outils, temps de recharge), marques d'honneur, objets de
+-- quêtes finies dans Inutile, prix de revente, roue des réglages, plus de tri des sacs du jeu à l'ouverture
+ITEMS[1] = { { 2592, 1, 7 }, { 6948, 1, 15 }, { 12345, 4, 2 }, { 2512, 1, 6 } }
+ITEMS[0][8] = { 20560, 2, 15 }
+C_Container.GetContainerNumSlots = function(b) return b == 0 and 9 or (b == 1 and 5 or 0) end
+ITEMS[0][9] = { 2901, 1, 7 }
+ITEMS[1][5] = { 750, 1, 12 }
+CLASS[6948], CLASS[2512], CLASS[20560], CLASS[2901], CLASS[750] = 15, 6, 15, 7, 12
+ns.QuestLeftover = function(id) return id == 750 end
+local PRICE = { [2589] = 10, [2592] = 25, [20000] = 12500, [750] = 0 }
+C_Item.GetItemInfo = function(id) return "x", nil, 1, 1, 1, "", "", 1, "", 1, PRICE[id] or 5 end
+ns._BagViewLayout()
+G = ns._BagViewGroups
+local order = {}
+for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
+check("ordre : foyer, équipement, munitions, consommables, métiers, artisanat, marques, quêtes, autres, inutile, libres",
+  table.concat(order, " ") == "hearth equip ammo cons prof craft marks quest other junk free", table.concat(order, " "))
+check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
+check("munitions", ids("ammo") == "2512", ids("ammo"))
+check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
+check("métiers : la pioche", ids("prof") == "2901", ids("prof"))
+check("objet d'une quête finie : dans Inutile", ids("junk"):find("750", 1, true) ~= nil, ids("junk"))
+local junk750
+for _, x in ipairs(G.junk) do if x.id == 750 then junk750 = x end end
+check("objet de quête finie : marqué", junk750 and junk750.done == true)
+check("prix de revente : la pile, sur les objets d'artisanat", G.craft[1].price == 10 and G.craft[2].price == 25, G.craft[1].price)
+check("indice du prix : la plus grande pièce", ns.BagPriceHint(12500):find("^1|T") ~= nil and ns.BagPriceHint(250):find("^2|T.-Silver") ~= nil and ns.BagPriceHint(0) == "")
+
+
+check("roue des réglages des sacs", WFOLieux_Sacs.gear ~= nil)
+local opened
+local was = ns.ShowSettings
+ns.ShowSettings = function(_, k) opened = k end
+WFOLieux_Sacs.gear._scripts.OnClick(WFOLieux_Sacs.gear)
+ns.ShowSettings = was
+check("un clic : Réglages › Sacs", opened == "sacs", opened)
+local sorted = 0
+C_Container.SortBags = function() sorted = sorted + 1 end
+ns:SetConfort("bagSort", true)
+ns._BagOpened({})
+check("sacs rangés par usage : plus de tri des sacs du jeu à chaque ouverture", sorted == 0, sorted)
+ns:SetConfort("bagSort", false)
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())
