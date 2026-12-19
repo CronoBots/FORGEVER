@@ -86,6 +86,12 @@ check("ordre : foyer, équipement, consommables, métiers, artisanat, marques, q
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
 check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
+-- JcJ : marques d'Arathi même quand le jeu les dit « objet de quête », étendard de bataille, marques des Sombrelances
+check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[6][2] == "JcJ", ns.BAG_VIEW_ORDER[6][2])
+check("marque d'Arathi (objet de quête) : en JcJ", ns.BagCategory({ itemID = 20559, quality = 2 }, { isQuestItem = true }) == "marks")
+check("étendard de bataille de la Horde : en JcJ", ns.BagCategory({ itemID = 18607, quality = 1 }, {}) == "marks")
+check("marque des îles des Sombrelances : en JcJ", ns.BagCategory({ itemID = 274895, quality = 2 }, {}) == "marks")
+check("une marque d'un nouveau champ de bataille, par son nom", ns.BagCategory({ itemID = 999999, quality = 2, itemName = "Marque d’honneur de quelque part" }, {}) == "marks")
 check("métiers : la pioche", ids("prof") == "2901", ids("prof"))
 check("objet d'une quête finie : dans Inutile", ids("junk"):find("750", 1, true) ~= nil, ids("junk"))
 local junk750

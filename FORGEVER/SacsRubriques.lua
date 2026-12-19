@@ -15,7 +15,7 @@ local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
 local SEP, INNER = 16, COLS * (SIZE + GAP) - GAP -- (écart entre deux rubriques d'une ligne, largeur utile)
 local ORDER = {
   { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "cons", "Consommables" },
-  { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "Marques d'honneur" }, { "quest", "Quêtes" },
+  { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "JcJ" }, { "quest", "Quêtes" },
   { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
@@ -41,7 +41,10 @@ local CLASS = { [0] = "cons", [6] = "ammo", [2] = "equip", [4] = "equip", [3] = 
 -- Pierre de foyer ; marques d'honneur des champs de bataille (Goulet, Arathi, Alterac) ; outils de métier et objets à temps
 -- de recharge des artisans (numéros des objets du jeu, Wowhead Forever)
 local HEARTH = { [6948] = true }
-local MARKS = { [20558] = true, [20559] = true, [20560] = true }
+-- JcJ (19/12/2026 : « JcJ doit reprendre le fanion et toutes les marques ») : marques d'honneur de tous les champs de
+-- bataille (Goulet, Arathi, Alterac, îles des Sombrelances) et étendards de bataille (numéros d'ItemSparse, client Forever)
+local MARKS = { [19322] = true, [20558] = true, [20559] = true, [20560] = true, [274895] = true,
+  [18606] = true, [18607] = true, [19045] = true, [19046] = true, [279972] = true, [279973] = true }
 local PROF = {
   [2901] = true, [7005] = true, [5956] = true, [6219] = true, [10498] = true, [4471] = true, -- pioche, couteau à dépecer, marteau de forgeron, clé plate, micro-ajusteur, silex
   [6218] = true, [6339] = true, [11130] = true, [11145] = true, [16207] = true, -- bâtonnets runiques d'enchanteur
@@ -59,6 +62,8 @@ function ns.BagCategory(info, quest)
   local kept = ns.ConfortIsKept and ns.ConfortIsKept(id)
   if HEARTH[id] then return "hearth" end
   if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0) then return "junk" end
+  -- (avant les quêtes : les marques servent aux quêtes de leur champ de bataille, celles d'Arathi y partaient)
+  if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
   if type(quest) == "table" and quest.questID then return "quest" end -- (objet qui commence une quête)
   local classID = classOf[id]
   if classID == nil and C_Item and C_Item.GetItemInfoInstant then
@@ -70,7 +75,6 @@ function ns.BagCategory(info, quest)
   -- quête ou invendable, pas verrouillé ; un objet qui se vend peut servir à autre chose)
   if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
   if type(quest) == "table" and quest.isQuestItem then return "quest" end
-  if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") then return "marks" end
   if PROF[id] then return "prof" end
   return CLASS[classID or -1] or "other"
 end
