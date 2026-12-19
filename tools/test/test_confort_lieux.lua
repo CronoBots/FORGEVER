@@ -400,6 +400,42 @@ PX = 0.5; T.nearStep(); PX = 0.637; T.nearStep()
 check("reparti puis revenu : elle revient", q:IsShown())
 TAXI = true; T.nearStep(); check("en vol au-dessus du quai : rien", not q:IsShown()); TAXI = false
 T.nearStep(); ns:SetConfort("dockTimer", false); check("option coupée : fermée", not q:IsShown()); ns:SetConfort("dockTimer", true)
+
+-- Horaire recalé en voyant partir le bateau où tu es monté (19/12/2026 : « le temps restant des transports bug sur une
+-- dizaine de secondes ») : la boucle connue est un peu courte, l'écart s'est accumulé depuis la remise à zéro de l'horloge
+do
+  local WRAP = 4294967.296
+  local function since(at) return at - math.floor((at - 1) / WRAP) * WRAP end
+  local run, dest = D.trajets.RA_BB, { "BB", "RA_BB", 1 }
+  local stop, P = run[3], run[1]
+  local base = SERVER + 100000
+  local n = math.ceil((since(base) - stop[2]) / P) + 2
+  local real = base + (n * P + stop[2] - since(base)) + 8 -- (le bateau part 8 secondes après l'heure prévue)
+  local docked, secs = T.nextRun(dest, real - 3)
+  check("avant : l'heure prévue est en avance (« parti » alors qu'il est encore là)", not docked, secs)
+  ns.db.transportFix = nil; T.resetClock()
+  local t0 = NOW
+  local function at(s) SERVER = math.floor(s); NOW = t0 + (s - (real - 6)); T.nearStep() end
+  PX, PY = 0.637, 0.382
+  for s = real - 6, real, 1 do at(s) end
+  for k = 1, 8 do PX = 0.637 + k * 0.002; at(real + k) end
+  local f = ns.db.transportFix and ns.db.transportFix.RA_BB
+  check("départ vu depuis le bateau : la boucle est corrigée", f and math.abs(f * n - 8) < 1.5, f and f * n)
+  local P2 = P + f
+  local real2 = real + P2 -- (le tour suivant)
+  docked, secs = T.nextRun(dest, real2 - 3)
+  check("ensuite : départ dans 3 secondes, à une seconde près, sans « environ »", docked and math.abs(secs - 3) < 1.5, secs)
+  ns.db.transportFix = nil; T.resetClock()
+  PX = 0.637
+  for s = real - 6, real, 1 do at(s) end
+  IsPlayerMoving = function() return true end
+  for k = 1, 8 do PX = 0.637 + k * 0.002; at(real + k) end
+  IsPlayerMoving = function() return false end
+  check("toi qui marches : rien d'appris", not (ns.db.transportFix and ns.db.transportFix.RA_BB))
+  for k = 1, 3 do PX = 0.637 + k * 0.0005; at(real + 20 + k) end
+  check("poussé de quelques mètres : rien d'appris", not (ns.db.transportFix and ns.db.transportFix.RA_BB))
+  ns.db.transportFix = nil; T.resetClock(); PX, PY = 0.637, 0.382; T.nearStep()
+end
 INSTANCE = true; T.nearSetup(); check("en donjon : plus aucune vérification", T.windows().tick == nil); INSTANCE = false
 HERE = 1438; T.nearSetup(); check("zone sans quai ni livre : aucune vérification", T.windows().tick == nil)
 

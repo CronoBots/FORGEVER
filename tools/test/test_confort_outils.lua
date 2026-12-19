@@ -304,6 +304,26 @@ COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(2.5); ns._Bu
 INSIDE = true; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5)
 secures[1]._scripts.PostClick(secures[1], "RightButton"); pass(0.5) -- (comme avant : l'un des deux ignoré)
 check("de retour en instance : la carte de nouveau", shown() == 1, shown())
+-- Champ de bataille, au calme : noms cachés et le jeu répond « absent » pour tout (19/12/2026 : Aura de précision dite
+-- manquante, active depuis 30 minutes)
+ns._BuffLookup.lies(false); ns._BuffLookup.works(false)
+AURAS = { { name = "Intelligence des Arcanes", expirationTime = NOW + 100, duration = 1800 }, { name = "Armure de givre", expirationTime = 0, duration = 0 } }
+FireEvent("UNIT_AURA", "player"); pass(0.5)
+check("champ de bataille, buffs lisibles et posés : aucune carte", shown() == 0, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = function() return nil end
+AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms cachés, le jeu dit tout absent : pas cru, aucune carte", shown() == 0, shown())
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1459); pass(0.5)
+pass(150); FireEvent("UNIT_AURA", "player"); pass(1)
+check("relancé au calme : pas dit manquant à l'ancienne heure de fin", shown() == 0, shown())
+local HAVE2 = { [168] = true }
+C_UnitAuras.GetPlayerAuraBySpellID = function(id) return HAVE2[id] and { spellId = SECRET } or nil end
+pass(2000); FireEvent("UNIT_AURA", "player"); pass(1)
+check("le jeu reconnaît un buff présent : ses « absent » valent, l'intelligence finie est montrée", shown() == 1, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = nil
+AURAS = {}; FireEvent("UNIT_AURA", "player"); pass(1); ns._BuffLookup.works(false)
+secures[1]._scripts.PostClick(secures[1], "RightButton"); pass(0.5) -- (comme avant : l'un des deux ignoré)
 -- Choix
 ns:ShowBuffChoice()
 w = FORGEVERBuffChoice

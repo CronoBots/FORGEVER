@@ -239,22 +239,42 @@ end)
 -- les 49,7 jours) et leur boucle a une durée fixe. Leur place se calcule donc sans jamais les avoir vus.
 ---------------------------------------------------------------------------
 local WRAP = 4294967.296
+-- Heure du serveur à la fraction de seconde près (le jeu ne donne que des secondes entières : l'écart avec GetTime le
+-- plus grand vu est le bon)
+local srvOff
+local function serverNow()
+  local st, gt = GetServerTime and GetServerTime(), now()
+  if not ns.isNum(st) then return nil end
+  local o = st - gt
+  if not srvOff or o > srvOff or o < srvOff - 1.5 then srvOff = o end
+  return gt + srvOff
+end
+local function sinceWrap(at) return at - math.floor((at - 1) / WRAP) * WRAP end
+-- Correction de la durée de chaque boucle, apprise en voyant partir ou arriver le transport où tu es monté (19/12/2026 :
+-- « le temps restant des transports bug sur une dizaine de secondes »). La boucle connue est juste à quelques
+-- millièmes de seconde près ; depuis la dernière remise à zéro de l'horloge, des milliers de boucles ont passé et l'écart
+-- s'accumule. Une seule observation suffit à le corriger pour la suite. Commune à tous tes personnages.
+local function fixes() local db = ns.db; db.transportFix = type(db.transportFix) == "table" and db.transportFix or {}; return db.transportFix end
+local function loopOf(name, run)
+  local f = ns.db and type(ns.db.transportFix) == "table" and ns.db.transportFix[name]
+  return run[1] + (ns.isNum(f) and f or 0), ns.isNum(f)
+end
 -- dest = { code du lieu, trajet, arrêt, … } → à quai ?, secondes avant le départ ou l'arrivée, approximatif ?
 local function nextRun(dest, at)
-  at = at or (GetServerTime and GetServerTime())
+  at = at or serverNow()
   if not ns.isNum(at) then return nil end
-  local since = at - math.floor((at - 1) / WRAP) * WRAP
+  local since = sinceWrap(at)
   local best, docked, secs, rough
   for i = 2, #dest, 2 do
     local run = D.trajets[dest[i]]
     local stop = run and run[2 + dest[i + 1]]
     if stop then
-      local loop = run[1]
+      local loop, fixed = loopOf(dest[i], run)
       local stay, into = (stop[2] - stop[1]) % loop, (since - stop[1]) % loop
       local wait = into <= stay and 0 or loop - into
       local leave = into <= stay and stay - into or wait + stay
       -- (le tram a deux rames : celle qui part la première)
-      if not best or leave < best then best, docked, secs, rough = leave, into <= stay, into <= stay and stay - into or wait, run[2] >= 20 end
+      if not best or leave < best then best, docked, secs, rough = leave, into <= stay, into <= stay and stay - into or wait, run[2] >= 20 and not fixed end
     end
   end
   return docked, secs, rough
@@ -1131,9 +1151,54 @@ local function showBook(b)
   C_Timer.After(20, function() if bookWin.book == b then hideBook() end end)
 end
 
+-- Départ ou arrivée vus de tes yeux (kind = 2 : départ, 1 : arrivée) au quai d, à l'heure at du serveur : la boucle du
+-- trajet qui devait partir ou arriver à ce moment-là est corrigée
+local function observe(d, kind, at)
+  local since = sinceWrap(at)
+  local pick, gap, n
+  for i = 6, #d do
+    local name, k = d[i][2], d[i][3]
+    local run = D.trajets[name]
+    local stop = run and run[2 + k]
+    if stop then
+      local loop = loopOf(name, run)
+      local delta = (since - stop[kind]) % loop
+      if delta > loop / 2 then delta = delta - loop end
+      local loops = math.floor((since - stop[kind]) / loop + 0.5)
+      if math.abs(delta) <= math.max(run[2], 10) + 10 and loops >= 50 and (not gap or math.abs(delta) < math.abs(gap)) then pick, gap, n = name, delta, loops end
+    end
+  end
+  if not pick then return false end
+  local f = fixes()
+  local v = (ns.isNum(f[pick]) and f[pick] or 0) + gap / n
+  f[pick] = math.max(-0.02, math.min(0.02, math.floor(v * 1e6 + 0.5) / 1e6))
+  return pick, gap
+end
+-- Toi sur le bateau : immobile, puis emporté sans bouger toi-même = il part ; emporté, puis immobile à un quai = il arrive.
+-- Gardé seulement après un vrai trajet (emporté au moins 5 secondes et 40 mètres), pour ne rien apprendre d'une poussée.
+local ride = {}
+local function selfMoving() return (IsPlayerMoving and IsPlayerMoving()) or (IsFalling and IsFalling()) or onTaxi() or false end
+local function watchRide(x, y, here)
+  local t, mx, my = now(), x / 100 * near.w, y / 100 * near.h
+  local me = selfMoving() and true or false
+  if ride.map == near.map and ride.x and not me and not ride.me then
+    local moved = math.sqrt((mx - ride.x) ^ 2 + (my - ride.y) ^ 2)
+    local mid = serverNow()
+    mid = mid and mid - (t - ride.t) / 2
+    if moved < 0.3 then
+      if ride.carried >= 5 and ride.far >= 40 and here and mid then observe(here, 1, mid) end
+      ride.still, ride.carried, ride.far, ride.leave = ride.still + 1, 0, 0, nil
+    elseif moved >= 0.6 then
+      if ride.still >= 2 and ride.dock and mid then ride.leave = { ride.dock, mid } end
+      ride.still, ride.carried, ride.far = 0, ride.carried + 1, ride.far + moved
+      if ride.leave and ride.carried >= 5 and ride.far >= 40 then observe(ride.leave[1], 2, ride.leave[2]); ride.leave = nil end
+    end
+  else ride.still, ride.carried, ride.far, ride.leave = 0, 0, 0, nil end
+  ride.x, ride.y, ride.t, ride.map, ride.me, ride.dock = mx, my, t, near.map, me, here
+end
 local function nearStep()
   local x, y = myXY(near.map)
-  if not x then showDock(nil); return end
+  if not x then showDock(nil); ride = {}; return end
   local function dist(px, py) return math.sqrt(((px - x) / 100 * near.w) ^ 2 + ((py - y) / 100 * near.h) ^ 2) end
   -- Quai : le plus proche ; fermé à la main, il revient quand tu es reparti
   local best, far
@@ -1143,6 +1208,9 @@ local function nearStep()
     if d == dockClosed and m > DOCK_OUT then dockClosed = nil end
   end
   if onTaxi() then best = nil end
+  local at
+  for _, d in ipairs(near.docks) do if dist(d[3], d[4]) <= DOCK_IN and (not at or dist(d[3], d[4]) < dist(at[3], at[4])) then at = d end end
+  watchRide(x, y, at)
   showDock(best ~= dockClosed and best or nil)
   -- Livres
   local flying = ns:ConfortOn("bookAlertNoFly") and (onTaxi() or (IsFlying and IsFlying() and true or false))
@@ -1184,7 +1252,7 @@ end)
 ns.ConfortWhen({ "dockTimer", "bookAlert" }, function() nearSetup() end)
 
 -- (tests)
-ns._Lieux = { nextRun = nextRun, learned = learned, readTaxi = readTaxi, flightTo = flightTo, remind = remind, openMenu = openMenu, menuRows = menuRows,
+ns._Lieux = { nextRun = nextRun, observe = observe, serverNow = serverNow, resetClock = function() srvOff, ride = nil, {} end, learned = learned, readTaxi = readTaxi, flightTo = flightTo, remind = remind, openMenu = openMenu, menuRows = menuRows,
   tip = fillTip, shown = function() return shown end, pins = pins, nearSetup = nearSetup, nearStep = nearStep,
   trip = function() return trip end, step = flightStep, windows = function() return { vol = flightWin, quai = dockWin, livre = bookWin, bouton = button, tick = nearTick } end }
 

@@ -328,6 +328,7 @@ end
 ---------------------------------------------------------------------------
 local last = {} -- [clé] = { exp = heure de fin ou nil, dur = durée }
 local gone = {} -- [clé] = true : buff lu absent (jeu lisible), pas relancé depuis
+local diagSeen = {} -- (dernière raison notée, par buff)
 local function readAuras()
   local map, blind = {}, false
   local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
@@ -351,6 +352,10 @@ end
 -- qu'il soit visible si pas actif »). true = présent, false = absent, nil = on ne sait pas. Si le jeu répond « absent »
 -- pour un buff qu'on sait encore actif, on ne le croit plus de la session (aucun faux rappel).
 local lookupLies = false
+-- Son « absent » ne vaut que s'il a déjà répondu « présent » pour un de tes buffs depuis que les noms sont cachés : en
+-- champ de bataille, il peut répondre « absent » pour tout (19/12/2026 : Aura de précision dite manquante, active depuis
+-- 30 minutes). Remis à zéro dès que la liste des buffs redevient lisible.
+local lookupWorks = false
 local function hasById(ids)
   local f = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
   if not f or lookupLies then return nil end
@@ -363,7 +368,8 @@ local function hasById(ids)
   end
   if asked then return false end
 end
-ns._BuffLookup = { has = hasById, lies = function(v) if v ~= nil then lookupLies = v end return lookupLies end } -- (tests)
+ns._BuffLookup = { has = hasById, lies = function(v) if v ~= nil then lookupLies = v end return lookupLies end,
+  works = function(v) if v ~= nil then lookupWorks = v end return lookupWorks end } -- (tests)
 local function tracked()
   local M = C_Minimap
   if not (M and M.GetNumTrackingTypes and M.GetTrackingInfo) then return true end
@@ -424,6 +430,7 @@ local function remaining(e, map, blind)
     local l = last[e.key]
     -- (le jeu dit « absent » pour un buff vu encore actif juste avant, sans fin ou pas encore fini : on ne le croit plus)
     if has == false and l and (not l.exp or l.exp > now() + 3) then lookupLies = true; has = nil end
+    if has == false and not lookupWorks then has = nil end
     if has == true then a = { }; gone[e.key] = nil elseif has == false then last[e.key] = nil; return nil end
     -- (le jeu ne dit rien : un buff vu absent juste avant le combat l'est encore, tant que tu ne l'as pas relancé ;
     -- 19/12/2026 : carte montrée seulement les deux secondes d'après combat, quand le jeu redevient lisible)
@@ -598,6 +605,16 @@ function check()
   local due, nextIn = {}, nil
   if active and not quiet() then
     local map, blind = readAuras()
+    if not blind then lookupWorks = false
+    elseif not lookupWorks then
+      for _, e in ipairs(entries()) do
+        if e.cast and not e.track then
+          local ids = {}
+          for _, l in ipairs({ e.cast, e.same or {} }) do for _, id in ipairs(l) do ids[#ids + 1] = id end end
+          if hasById(withRanks(ids)) == true then lookupWorks = true break end
+        end
+      end
+    end
     local place, tree = here()
     for _, e in ipairs(withItems()) do
       local warn = warnOf(e)
@@ -612,6 +629,21 @@ function check()
           if left < math.huge then nextIn = math.min(nextIn or math.huge, left - warn) end
         elseif not snoozed[e.key] then
           due[#due + 1] = { e = e, left = left or 0, dur = dur }
+          -- (noms cachés : pourquoi la carte est montrée, gardé dans la sauvegarde pour comprendre un faux rappel)
+          if not blind then diagSeen[e.key] = nil elseif not left and not e.weapon and not e.track then
+            local g = ns.db and type(ns.db) == "table" and ns.db
+            if g then
+              g.buffDiag = type(g.buffDiag) == "table" and g.buffDiag or {}
+              local l = last[e.key]
+              local sig = string.format("%s lookup=%s lies=%s gone=%s last=%s", tostring(e.key), tostring(lookupWorks), tostring(lookupLies),
+                tostring(gone[e.key] and true or false), l and (l.exp and "fini" or "sans fin") or "rien")
+              if diagSeen[e.key] ~= sig then
+                diagSeen[e.key] = sig
+                table.insert(g.buffDiag, (date and date("%d/%m %H:%M:%S ") or "") .. sig)
+                while #g.buffDiag > 12 do table.remove(g.buffDiag, 1) end
+              end
+            end
+          end
         end
       end
     end
@@ -620,7 +652,7 @@ function check()
     -- Dehors, hors combat : rien à montrer, mais les buffs lus maintenant servent dès le combat, où le jeu cache leurs
     -- noms (19/12/2026 : Aura de précision dite manquante en combat alors qu'active ; rien n'avait été lu avant)
     local map, blind = readAuras()
-    if not blind then for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
+    if not blind then lookupWorks = false; for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
   end
   if not ns:ConfortOn("buffReminder") then due = {} end
   if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
@@ -677,9 +709,10 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     if not calm() then bagsLater = true return end -- (en combat, rien à utiliser : les cartes gardent les sacs d'avant, relus à la fin)
     bagList = nil
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-    -- Relancé pendant que les buffs sont illisibles : la durée connue repart de zéro
+    -- Relancé (peut-être pendant que les buffs sont illisibles : combat, champ de bataille même au calme) : la durée
+    -- connue repart de zéro
     local name = num(spell) and spellName(spell)
-    for _, e in ipairs(name and not calm() and entries() or {}) do
+    for _, e in ipairs(name and entries() or {}) do
       local l = last[e.key]
       if e.cast and select(2, castOf(e)) == name then
         gone[e.key] = nil
