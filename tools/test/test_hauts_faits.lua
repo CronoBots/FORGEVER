@@ -78,5 +78,42 @@ local txt = table.concat(rows, "\n")
 check("page : classements puis tes hauts faits", txt:find("1. Orizine | 300 pts", 1, true) and txt:find("Niveau 60 | 25 pts", 1, true) ~= nil, txt)
 check("page : ta place dans le sous-titre", clean(hub.pageSub._text):find("2e dans ta guilde", 1, true) ~= nil, hub.pageSub._text)
 check("menu : titre Hauts faits", clean(hub.pageTitle._text):find("Hauts faits", 1, true) ~= nil, hub.pageTitle._text)
+
+-- 6) Section « Hauts faits » de la fenêtre, façon fenêtre du jeu (19/12/2026) : catégories, obtenus avec leur date,
+-- à faire en gris avec leur avancement, filtre
+local secs = {}
+for _, s in ipairs(ns._HubSections()) do secs[#secs + 1] = s.label end
+check("section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) ~= nil, table.concat(secs, " | "))
+ns:ShowHub("achievements")
+check("ouverte sur le résumé, son menu de catégories", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons["ach:lvl"] ~= nil and hub.navButtons["ach:pvp"] ~= nil and not hub.navGuild)
+check("onglet de la section allumé", hub.sections.ach and hub.sections.ach.active)
+local function shownRows()
+  local out = {}
+  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.right2 and r.right2._text or "") end end
+  return table.concat(out, "\n")
+end
+local sum = shownRows()
+check("résumé : points, catégories, derniers obtenus", sum:find(p .. " points", 1, true) and sum:find("Niveaux", 1, true) and sum:find("Derniers obtenus", 1, true), sum)
+ns:ShowHub("ach:lvl")
+local lv = shownRows()
+check("catégorie Niveaux : ses hauts faits obtenus", hub.secView == "ach:lvl" and lv:find("Obtenus", 1, true) and clean(hub.pageTitle._text) == "Niveaux", lv)
+check("obtenu : sa date", lv:find("Niveau 40 | Obtenu le", 1, true) ~= nil, lv)
+check("bouton du menu allumé", hub.navButtons["ach:lvl"].bar:IsShown() and not hub.navButtons["ach:summary"].bar:IsShown())
+ns:ShowHub("ach:pvp")
+local gd = shownRows()
+check("catégorie JcJ : à faire puis obtenus", (gd:find("À faire", 1, true) or 0) < (gd:find("Obtenus", 1, true) or 0) and gd:find("À faire", 1, true) ~= nil, gd)
+check("à faire : son pourcentage", gd:find("%d+ %%") ~= nil, gd)
+check("filtre Tous / Obtenus / À faire", hub.toolButtons[1]:IsShown())
+-- Hauts faits coupés : la page le dit, un bouton les allume
+local was = ns:Confort("achievements")
+ns:SetConfort("achievements", false)
+ns:ShowHub("achievements")
+check("coupés : message et bouton pour allumer", clean(hub.free._text):find("coupés", 1, true) ~= nil and clean(hub.toolButtons[1].text._text) == "Allumer les hauts faits", hub.free._text)
+hub.toolButtons[1]._scripts.OnClick(hub.toolButtons[1], "LeftButton")
+check("un clic : allumés", ns:Confort("achievements") == true)
+ns:SetConfort("achievements", was)
+-- Retour au personnage : son menu revient
+ns:ShowHub("home")
+check("retour au personnage : son menu", hub.navButtons.home ~= nil and hub.navButtons["ach:lvl"] == nil and hub.side == "perso")
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

@@ -1,92 +1,81 @@
--- Minimap : deux boutons séparés, « Mon personnage » (icône de la classe) et « Guilde » (tabard), chacun avec son réglage, sa
--- place et son clic ; seulement ceux dont le dossier est chargé
+-- Minimap : un seul bouton FORGEVER (demandé le 19/12/2026 : « un seul bouton sur la minicarte »). Clic : la fenêtre,
+-- sur la dernière section vue (Personnage, Guilde, Hauts faits) ; second clic : fermée ; clic droit : les réglages.
+-- En haut de la fenêtre, une rangée de sections, seulement celles qui sont utilisées.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info ~= nil) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
+local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 ns:InitMinimap()
-local P, G = WFOMinimapButton, WFOMinimapGuildButton
-check("deux boutons : personnage et guilde", P ~= nil and G ~= nil and P ~= G)
-check("mode Tout : les deux affichés", ns:UsageMode() == "all" and P:IsShown() and G:IsShown())
-check("places séparées (guilde 30° plus loin au départ)", ns.db.minimap.angle == 210 and ns.db.minimapGuild.angle == 240)
-check("réglages par défaut : les deux cochés", ns:Opt("minimap") == true and ns:Opt("minimapGuild") == true)
+local P = WFOMinimapButton
+check("un seul bouton", P ~= nil and WFOMinimapGuildButton == nil and P:IsShown())
+check("réglage par défaut : coché", ns:Opt("minimap") == true)
 
--- Clics : chacun ouvre sa partie, un second clic referme
-G._scripts.OnClick(G, "LeftButton")
+-- Clics : ouvre, referme, rouvre là où on était
+P._scripts.OnClick(P, "LeftButton")
 local hub = WFOHubFrame
-check("clic sur le bouton guilde : espace guilde", hub:IsShown() and hub.page == "guild")
+check("clic : la fenêtre s'ouvre", hub:IsShown())
 P._scripts.OnClick(P, "LeftButton")
-check("clic sur le bouton personnage depuis la guilde : Mon personnage (sans fermer)", hub:IsShown() and hub.page == "home")
-P._scripts.OnClick(P, "LeftButton")
-check("nouveau clic sur le bouton personnage : fenêtre fermée", not hub:IsShown())
+check("second clic : fermée", not hub:IsShown())
 ns:ShowHub("upgrades"); hub:Hide()
 P._scripts.OnClick(P, "LeftButton")
-check("bouton personnage : rouvre la dernière page de Mon personnage", hub:IsShown() and hub.page == "upgrades")
-G._scripts.OnClick(G, "LeftButton")
-G._scripts.OnClick(G, "LeftButton")
-check("bouton guilde : second clic, fenêtre fermée", not hub:IsShown())
-
--- Deux côtés séparés : aucun lien de l'un vers l'autre dans la fenêtre
-ns:ShowHub("home")
-check("menu Mon personnage : plus d'entrée « Guilde »", hub.navButtons.guild == nil and hub.navButtons.upgrades ~= nil and not hub.navGuild)
-ns:ShowHub("guild")
-check("menu de la guilde : plus d'entrée « Mon personnage »", hub.navGuild and hub.navButtons.home == nil and hub.navButtons["g:crafts"] ~= nil)
-check("côté guilde : en-tête « Forever Guilde », sans bouton de spé", hub.specButton:IsShown() == false)
-ns:ShowHub("settings")
-check("réglages ouverts depuis la guilde : le menu de la guilde reste", hub.page == "settings" and hub.navGuild)
-G._scripts.OnClick(G, "LeftButton")
-check("bouton guilde depuis ses réglages : fenêtre fermée", not hub:IsShown())
-ns:ShowHub("guild"); hub.gtab = "overview"
-hub.searchBox._scripts.OnTextChanged(hub.searchBox, true)
-hub.searchBox:SetText("Thrallia")
-local okS = pcall(function() hub.searchBox._scripts.OnEnterPressed(hub.searchBox) end)
-ns:ShowHub("guild")
-check("recherche depuis la guilde : reste dans la guilde", hub.page == "guild" and hub.navGuild)
+check("rouverte sur la dernière page vue", hub:IsShown() and hub.page == "upgrades")
+ns:ShowHub("guild"); hub:Hide()
 P._scripts.OnClick(P, "LeftButton")
-check("bouton personnage depuis la guilde : dernière page de Mon personnage, menu normal", hub.page == "home" and not hub.navGuild)
+check("rouverte côté guilde si on y était", hub:IsShown() and hub.page == "guild" and hub.navGuild)
+hub:Hide()
+P._scripts.OnClick(P, "RightButton")
+check("clic droit : une seule page Réglages", hub:IsShown() and hub.page == "settings" and clean(hub.pageTitle._text) == "Réglages")
+
+-- Sections en haut : Personnage, Guilde et Hauts faits (modules chargés)
+local secs = ns._HubSections()
+local names = {}
+for _, s in ipairs(secs) do names[#names + 1] = s.label end
+check("sections : Personnage, Guilde, Hauts faits", table.concat(names, " | ") == "Personnage | Guilde | Hauts faits", table.concat(names, " | "))
+check("onglets affichés", hub.sections.perso and hub.sections.perso:IsShown() and hub.sections.guild and hub.sections.guild:IsShown())
+hub.sections.guild._scripts.OnClick(hub.sections.guild, "LeftButton")
+check("onglet Guilde : la guilde, son menu", hub.page == "guild" and hub.navGuild and hub.sections.guild.active)
+hub.sections.perso._scripts.OnClick(hub.sections.perso, "LeftButton")
+check("onglet Personnage : dernière page du personnage", hub.page == "upgrades" and not hub.navGuild and hub.sections.perso.active)
 hub:Hide()
 
--- Infobulles
+-- Infobulle
 local lines = {}
 local oldAdd = ns.TrAdd
 ns.TrAdd = function(_, t) lines[#lines + 1] = t end
-G._scripts.OnEnter(G)
-local tipG = table.concat(lines, " | ")
-lines = {}
 P._scripts.OnEnter(P)
-local tipP = table.concat(lines, " | ")
 ns.TrAdd = oldAdd
-print("  guilde :", tipG)
-print("  perso :", tipP)
-check("infobulle guilde : nom de la guilde, clic = espace guilde", tipG:find("Les Forever", 1, true) and tipG:find("Clic gauche : espace guilde", 1, true))
-check("infobulle personnage : « Mon personnage »", tipP:find("Mon personnage", 1, true) ~= nil)
+local tip = table.concat(lines, " | ")
+print("  infobulle :", tip)
+check("infobulle : FORGEVER, clic = la fenêtre, clic droit = réglages", tip:find("FORGEVER", 1, true) and tip:find("la fenêtre FORGEVER", 1, true) and tip:find("Clic droit : réglages", 1, true))
 
--- Réglages séparés
-ns.opts.minimapGuild = false; ns:UpdateMinimapButton()
-check("bouton guilde décoché : seul le bouton personnage reste", P:IsShown() and not G:IsShown())
-ns.opts.minimapGuild = true
-SlashCmdList.WFOPTIMIZER("minimap guilde")
-check("/wfo minimap guilde : bouton guilde caché", not G:IsShown() and P:IsShown())
-SlashCmdList.WFOPTIMIZER("minimap guilde")
+-- Réglage
 SlashCmdList.WFOPTIMIZER("minimap")
-check("/wfo minimap : bouton personnage caché, guilde revenu", not P:IsShown() and G:IsShown())
+check("/wfo minimap : bouton caché", not P:IsShown())
 SlashCmdList.WFOPTIMIZER("minimap")
+check("/wfo minimap : revenu", P:IsShown())
 
--- Modes : seulement les boutons des dossiers chargés
+-- Guilde seulement : plus de section Personnage ; sans le module Hauts faits, une seule section : la rangée disparaît
 local realMode = ns.UsageMode
-ns.UsageMode = function() return "guild" end; ns:UpdateMinimapButton()
-check("Guilde seulement : bouton guilde seul", G:IsShown() and not P:IsShown())
-ns.UsageMode = function() return "gear" end; ns:UpdateMinimapButton()
-check("Mon personnage seulement : bouton personnage seul", P:IsShown() and not G:IsShown())
-ns.UsageMode = realMode; ns:UpdateMinimapButton()
+ns.UsageMode = function() return "guild" end
+ns:ShowHub("guild")
+names = {}
+for _, s in ipairs(ns._HubSections()) do names[#names + 1] = s.label end
+check("guilde seulement : Guilde et Hauts faits", table.concat(names, " | ") == "Guilde | Hauts faits", table.concat(names, " | "))
+local PF = ns.HubEnv.PAGE_FUNCS
+local achPage = PF.achievements
+PF.achievements = nil
+ns:ShowHub("guild")
+check("une seule section : pas de rangée", #ns._HubSections() == 1 and not hub.sections.guild:IsShown() and not hub.sections.perso:IsShown())
+PF.achievements = achPage
+ns.UsageMode = realMode; hub:Hide()
 
--- Icône du bouton personnage : celle de la classe du personnage (icône du jeu arrondie, lisible en petit), plus le
--- logo de l'addon (texte illisible dans le petit cercle)
+-- Icône : celle de la classe du personnage
 local path, square = ns.PersoMinimapIcon()
-check("bouton personnage : icône de la classe (chasseur), arrondie comme le tabard", path:find("ClassIcon_Hunter$") ~= nil and square == true)
+check("icône de la classe (chasseur), arrondie", path:find("ClassIcon_Hunter$") ~= nil and square == true)
 PLAYER.class = "MAGE"
 check("autre personnage (mage) : son icône", (ns.PersoMinimapIcon()):find("ClassIcon_Mage$") ~= nil)
 GetFileIDFromPath = function() return nil end

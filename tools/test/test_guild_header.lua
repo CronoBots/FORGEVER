@@ -18,8 +18,7 @@ local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 
 ns:InitMinimap()
-local G = WFOMinimapGuildButton
-G._scripts.OnClick(G, "LeftButton")
+ns:ShowHub("guild")
 local hub = WFOHubFrame
 local hd = hub.header
 hub.gtab = "members"
@@ -60,7 +59,7 @@ check("côté personnage : « FORGEVER » et le logo", hd.brand:GetText():upper(
 check("côté personnage : pas de nom de guilde", not hd.guild:IsShown())
 -- Sans guilde : le titre reste, rien à côté
 IsInGuild = function() return false end
-G._scripts.OnClick(G, "LeftButton")
+
 ns:ShowHub("guild")
 check("sans guilde : « FORGEVER GUILDE », rien à côté", hd.brand:GetText() == "FORGEVER GUILDE" and not hd.guild:IsShown())
 

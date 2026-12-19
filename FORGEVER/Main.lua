@@ -464,7 +464,7 @@ local HELP = {
   "|cffffd100/wfo verrou|r <emplacement> : verrouiller / libérer (aussi Alt + clic droit sur la fiche perso)",
   "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo sauver|r : enregistrer ce que tu portes pour ta spé · |cffffd100/wfo ensemble <spé>|r : remettre l'équipement d'une spé",
-  "|cffffd100/wfo minimap|r : afficher / cacher le bouton « Mon personnage » de la minicarte (|cffffd100/wfo minimap guilde|r : le bouton « Guilde »)",
+  "|cffffd100/wfo minimap|r : afficher / cacher le bouton FORGEVER de la minicarte",
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
@@ -847,9 +847,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     end
     if hit then ns:WearGearSet(hit) else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end
   elseif cmd == "minimap" then
-    -- « /wfo minimap » : bouton personnage ; « /wfo minimap guilde » : bouton guilde
-    local key = (rest and (rest:lower():find("^guil") or rest:lower():find("^gui"))) and "minimapGuild" or "minimap"
-    ns.opts[key] = not ns.opts[key]
+    -- « /wfo minimap » : le bouton FORGEVER (un seul depuis le 19/12/2026)
+    ns.opts.minimap = not ns.opts.minimap
     ns:UpdateMinimapButton()
   elseif cmd == "import" and ns:IsPawnString(rest) then
     local weights, count = ns:ParsePawn(rest)

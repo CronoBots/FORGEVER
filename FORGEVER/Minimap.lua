@@ -1,10 +1,9 @@
 local ADDON, ns = ...
 
--- Boutons de la minimap (sans bibliothèque externe) : un pour « Mon personnage » (icône de la classe du personnage),
--- un pour la guilde (tabard). Chacun se déplace autour de la minimap en le faisant glisser, a son propre réglage,
--- et n'apparaît que si son dossier est chargé (Tout : les deux ; Mon personnage ; Guilde seulement).
--- Personnage : clic = fenêtre, Maj + clic = améliorations dans le chat, Ctrl + clic = guide, clic droit = réglages.
--- Guilde : clic = espace guilde, clic droit = réglages.
+-- Bouton de la minimap (sans bibliothèque externe) : un seul depuis le 19/12/2026, icône de la classe du personnage
+-- (tabard de la guilde quand seule la partie guilde est utilisée). Il se déplace autour de la minimap en le faisant
+-- glisser. Clic = la fenêtre (dernière section vue), Maj + clic = améliorations dans le chat, Ctrl + clic = guide,
+-- clic droit = réglages.
 
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
@@ -55,6 +54,12 @@ local function onGuild()
   return h and h:IsShown() and (h.page == "guild" or h.side == "guild")
 end
 
+-- Bouton de la minicarte : ouvre la fenêtre là où tu l'avais laissée (ou la referme)
+function ns:ToggleHub()
+  local h = WFOHubFrame
+  if h and h:IsShown() then h:Hide() return end
+  self:ShowHub()
+end
 -- Bouton personnage : ouvre la fenêtre sur la dernière page de « Mon personnage » (ou la referme si elle y est déjà)
 function ns:ToggleHubPerso()
   local h = WFOHubFrame
@@ -112,72 +117,61 @@ function ns:InitMinimap()
   self.db.minimapGuild = self.db.minimapGuild or { angle = (self.db.minimap.angle or 210) + 30 }
   if not Minimap or self.minimapButton then return end
 
-  -- Mon personnage
-  local b = makeButton("WFOMinimapButton", "minimap", 210, ns.PersoMinimapIcon())
+  -- Un seul bouton (demandé le 19/12/2026 : « un seul bouton sur la minicarte ») : il ouvre la fenêtre sur la dernière
+  -- section vue (Personnage, Guilde, Hauts faits), clic droit les réglages
+  local guildIcon = ns.GuildOnlyMode and ns.GuildOnlyMode()
+  local icon, square = ns.PersoMinimapIcon()
+  if guildIcon then icon, square = ns.GUILD_ICON, true end
+  local b = makeButton("WFOMinimapButton", "minimap", 210, icon, square)
   b:SetScript("OnClick", function(_, button)
-    -- (Maj + clic droit : ta liste de courses, comme sur le bouton de OneForAll)
+    -- (Maj + clic droit : ta liste de courses)
     if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.OpenCraftList then ns:OpenCraftList()
-    elseif button == "RightButton" then ns:OpenOptions("perso")
-    elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")
+    elseif button == "RightButton" then ns:OpenOptions()
+    elseif IsShiftKeyDown and IsShiftKeyDown() and not (ns.GuildOnlyMode and ns.GuildOnlyMode()) then SlashCmdList.WFOPTIMIZER("chercher")
     elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
     elseif IsAltKeyDown and IsAltKeyDown() and ns.PlanGuideToggle then ns:PlanGuideToggle() -- (ton guide de métier, PlanGuide.lua)
-    else ns:ToggleHubPerso() end
+    else ns:ToggleHub() end
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r · Mon personnage")
-    local profile = ns:GetProfile()
-    ns.TrAdd(GameTooltip, profile.name, 1, 1, 1)
-    local ok, ilvl = pcall(ns.AverageItemLevel, ns)
-    if ok then ns.TrAdd(GameTooltip, string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
-    local ok2, best = pcall(ns.BestInGame, ns, 1)
-    if ok2 then
-      local n = 0
-      for _, r in ipairs(best) do if r.list[1] then n = n + 1 end end
-      ns.TrAdd(GameTooltip, n > 0 and (ns.N(n, "emplacement à améliorer en jeu", "emplacements à améliorer en jeu")) or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
+    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r")
+    local guildOnly = ns.GuildOnlyMode and ns.GuildOnlyMode()
+    if not guildOnly then
+      local profile = ns:GetProfile()
+      ns.TrAdd(GameTooltip, profile.name, 1, 1, 1)
+      local ok, ilvl = pcall(ns.AverageItemLevel, ns)
+      if ok then ns.TrAdd(GameTooltip, string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
+      local ok2, best = pcall(ns.BestInGame, ns, 1)
+      if ok2 then
+        local n = 0
+        for _, r in ipairs(best) do if r.list[1] then n = n + 1 end end
+        ns.TrAdd(GameTooltip, n > 0 and (ns.N(n, "emplacement à améliorer en jeu", "emplacements à améliorer en jeu")) or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
+      end
+    end
+    if ns.GuildSpaceLoaded and ns.GuildSpaceLoaded() then
+      local okG, gname = pcall(GetGuildInfo, "player")
+      local okN, total, online = pcall(GetNumGuildMembers)
+      if okG and ns.isStr(gname) then
+        ns.TrAdd(GameTooltip, gname .. ((okN and ns.isNum(total) and total > 0 and ns.isNum(online)) and ("  ·  " .. string.format(ns.Tr("%d en ligne sur %d membres"), online, total)) or ""), 0.55, 0.85, 1)
+      end
     end
     ns.TrAdd(GameTooltip, " ")
-    ns.TrAdd(GameTooltip, "Clic gauche : ton personnage (fenêtre)", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic gauche : la fenêtre FORGEVER", 1, 0.82, 0)
+    if not guildOnly then ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0) end
     ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
     if ns.PlanGuideToggle then ns.TrAdd(GameTooltip, "Alt + clic : ton guide de métier", 1, 0.82, 0) end
-    ns.TrAdd(GameTooltip, "Clic droit : réglages de ton personnage · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Maj + clic droit : ta liste de courses", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   self.minimapButton = b
   place(b)
-
-  -- Guilde
-  local g = makeButton("WFOMinimapGuildButton", "minimapGuild", 240, ns.GUILD_ICON, true)
-  g:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then ns:OpenOptions("guild") else ns:ToggleHubGuild() end
-  end)
-  g:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER GUILDE|r")
-    local okG, gname = pcall(GetGuildInfo, "player")
-    if okG and ns.isStr(gname) then ns.TrAdd(GameTooltip, gname, 1, 1, 1) else ns.TrAdd(GameTooltip, "Pas de guilde", 0.8, 0.8, 0.8) end
-    local okN, total, online = pcall(GetNumGuildMembers)
-    if okN and ns.isNum(total) and total > 0 and ns.isNum(online) then
-      ns.TrAdd(GameTooltip, string.format("%d en ligne sur %d membres", online, total), 0.2, 1, 0.2)
-    end
-    ns.TrAdd(GameTooltip, " ")
-    ns.TrAdd(GameTooltip, "Clic gauche : espace guilde", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Clic droit : réglages de la guilde · glisser : déplacer", 1, 0.82, 0)
-    GameTooltip:Show()
-  end)
-  self.minimapGuildButton = g
-  place(g)
   self:UpdateMinimapButton()
 end
 
 -- Chaque bouton : son dossier chargé et son réglage coché
 function ns:UpdateMinimapButton()
-  local mode = self.UsageMode and self:UsageMode() or "all"
-  local perso, guild = mode ~= "guild", (mode == "all" or mode == "guild") and ns.GuildSpaceLoaded()
-  if self.minimapButton then self.minimapButton:SetShown((perso and self:Opt("minimap")) and true or false) end
-  if self.minimapGuildButton then self.minimapGuildButton:SetShown((guild and self:Opt("minimapGuild")) and true or false) end
+  if self.minimapButton then self.minimapButton:SetShown(self:Opt("minimap") and true or false) end
   -- Réglages › Minicarte : taille des boutons de FORGEVER
   local s = (self.Confort and tonumber(self:Confort("minimapSize")) or 100) / 100
   for _, b in ipairs({ self.minimapButton, self.minimapGuildButton }) do if b and b.SetScale then b:SetScale(s); place(b) end end

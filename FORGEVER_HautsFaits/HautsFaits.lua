@@ -184,7 +184,7 @@ local function build()
   end
   f:SetScript("OnHide", function() if #queue > 0 and C_Timer and C_Timer.After then C_Timer.After(0.3, ns._AchievementNext) end end)
   -- Clic : la page des hauts faits ; survol : ce qu'il fallait faire, et le message reste
-  f:SetScript("OnClick", function() f:Hide(); if ns.ShowHub then ns:ShowHub("g:ach") end end)
+  f:SetScript("OnClick", function() f:Hide(); if ns.ShowHub then ns:ShowHub("ach:summary") end end)
   f:SetScript("OnEnter", function(self)
     if self.out then self.out:Stop(); self:SetAlpha(1) end
     if GameTooltip and self.a then

@@ -168,6 +168,18 @@ ns.GuildOnlyMode = guildOnly
 -- Deux boutons séparés : chaque côté a son menu, son en-tête et sa recherche, sans lien vers l'autre.
 -- Les réglages restent du côté d'où on les ouvre. Guilde seulement : toujours la guilde.
 local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "guild") end
+-- Sections de la fenêtre (demandé le 19/12/2026 : « un seul bouton, les sections des modules activés ») : Personnage,
+-- Guilde, et celles qu'un module ajoute (ns.AddHubSection : Hauts faits). Une section ajoutée a sa page, son menu
+-- (nav : { adresse, nom, icône }) et ses adresses « préfixe:vue ».
+local HX = { sections = {} } -- (sections, nouveautés : une seule variable, le fichier en a déjà beaucoup)
+function ns.AddHubSection(s) HX.sections[#HX.sections + 1] = s end
+function HX.sectionOf(page)
+  if type(page) ~= "string" then return nil end
+  for _, s in ipairs(HX.sections) do
+    if page == s.page or page:sub(1, #s.prefix) == s.prefix then return s end
+  end
+end
+ns._HubSectionOf = HX.sectionOf
 
 -- Pages de « Mon personnage » ouvertes par leur nom (menu, tests, inspection)
 function ns.NavPageKeys()
@@ -2584,8 +2596,10 @@ local function buildNav(f, guildMenu)
     for _, b in pairs(side.buttons) do b:Hide() end
     for _, l in ipairs(side.seps) do l:Hide() end
   end
-  local side = bar.sides[guildMenu and "guild" or "perso"]
-  f.navGuild, f.navButtons, f.navSeps = guildMenu and true or false, {}, {}
+  local mkey = guildMenu == true and "guild" or (type(guildMenu) == "string" and guildMenu) or "perso"
+  bar.sides[mkey] = bar.sides[mkey] or { buttons = {}, seps = {} }
+  local side = bar.sides[mkey]
+  f.navGuild, f.navMenu, f.navButtons, f.navSeps = guildMenu == true, mkey, {}, {}
   bar.row, bar.gear = {}, false
   local hidden = (ns.db and ns.db.hiddenPages) or {}
   local row, gap = bar.row, false
@@ -2612,10 +2626,67 @@ local function buildNav(f, guildMenu)
   if hub == f then for _, b in pairs(f.navButtons) do ns.StyleNavButton(b) end end
 end
 ns._BuildNav = buildNav
+
+-- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
+-- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
+ns.NEW_MARKS = { ach = true }
+function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
+function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
+function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end
+function HX.dotOn(b)
+  if not rawget(b, "newDot") then
+    b.newDot = b:CreateTexture(nil, "OVERLAY", nil, 7); b.newDot:SetTexture(MEDIA .. "circle"); b.newDot:SetSize(8, 8)
+    b.newDot:SetPoint("CENTER", b, "TOPRIGHT", -4, -4)
+  end
+  b.newDot:SetVertexColor(1, 0.82, 0.2)
+  return b.newDot
+end
+
+-- Sections dans l'en-tête : Personnage, Guilde, puis celles des modules (seulement si au moins deux sont là)
+function HX.sectionList()
+  local out = {}
+  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = "Personnage", icon = ns.PersoMinimapIcon and ns.PersoMinimapIcon() or "Interface\\Icons\\Achievement_Character_Orc_Male", open = function() return hub.lastPerso or "home" end } end
+  if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.GUILD_ICON, open = function() return "guild" end } end
+  for _, s in ipairs(HX.sections) do
+    if PAGE_FUNCS[s.page] and (not s.ok or s.ok()) then out[#out + 1] = { key = s.key, label = s.label, icon = s.icon, open = function() return hub.secView and HX.sectionOf(hub.secView) == s and hub.secView or s.page end } end
+  end
+  return out
+end
+ns._HubSections = HX.sectionList
+function ns._DrawSections()
+  local hd, list = hub.searchBox:GetParent(), HX.sectionList()
+  for _, b in pairs(hub.sections) do b:Hide() end
+  if #list < 2 then return end
+  local cur = hub.side or "perso"
+  local prev
+  for i = #list, 1, -1 do
+    local s = list[i]
+    local b = hub.sections[s.key]
+    if not b then
+      b = makeButton(hd, s.label, 100, 30, function() ns:ShowHub(s.open()) end, "seg")
+      b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(18, 18); b.ic:SetPoint("LEFT", 10, 0); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      hub.sections[s.key] = b
+    end
+    b.ic:SetTexture(s.icon)
+    b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0)
+    local tw = b.text:GetStringWidth()
+    b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 46))
+    b:ClearAllPoints()
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("RIGHT", hub.searchBox, "LEFT", -14, 0) end
+    b:SetActive(cur == s.key)
+    HX.dotOn(b):SetShown(ns.IsNewMark(s.key))
+    b:Show()
+    prev = b
+  end
+end
 -- Ordre des boutons du menu : celui de départ (avec ses traits entre les groupes), ou celui choisi par le joueur
 -- (ns.db.navOrder.perso | guild = { clés }, Réglages › Menu) ; alors sans traits, les pages nouvelles à la fin
 local NAV_FIXED = { home = true, ["g:overview"] = true }
 function ns.NavOrdered(guildMenu)
+  if type(guildMenu) == "string" then
+    for _, s in ipairs(HX.sections) do if s.key == guildMenu then return s.nav end end
+    return {}
+  end
   local nav = guildMenu and GUILD_NAV or NAV
   local saved = ns.db and ns.db.navOrder and ns.db.navOrder[guildMenu and "guild" or "perso"]
   if type(saved) ~= "table" or #saved == 0 then return nav end
@@ -2765,7 +2836,8 @@ end
 -- Entrée du menu : la page ouverte en languette claire, plus discrète au survol
 function ns.StyleNavButton(b)
   local on
-  if hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key
+  if hub.navMenu and hub.navMenu ~= "perso" and hub.navMenu ~= "guild" then on = (hub.page == "settings" and b.key == "settings") or (hub.page ~= "settings" and b.key == hub.secView)
+  elseif hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key
   else on = (hub.navGuild and hub.page or ns._PersoPageKey()) == b.key end
   local s, a, t = skin(), accent(), ns._Tones()
   local lit = on or b.hover
@@ -3026,7 +3098,7 @@ local function build()
 
   -- Recherche (objets du jeu, réglages, recettes de la guilde)
   local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
-  sb:SetSize(290, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
+  sb:SetSize(230, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
   sb:SetAutoFocus(false); sb:SetMaxLetters(60)
   setFont(sb, "regular", 13)
   sb:SetTextInsets(30, 96, 0, 0)
@@ -3069,6 +3141,10 @@ local function build()
     else onSearch(q) end
   end)
   f.searchBox = sb
+
+  -- Sections (Personnage, Guilde, Hauts faits…) : à gauche de la recherche, seulement celles des modules activés, et
+  -- seulement s'il y en a au moins deux
+  f.sections = {}
 
   -- Menu : barre sous la bannière, sur toute la largeur
   local top = CreateFrame("Frame", nil, f)
@@ -3364,6 +3440,8 @@ local function updateBadges()
     else
       b.badge:Hide()
     end
+    -- (nouveauté pas encore ouverte : point doré)
+    if rawget(b, "newDot") or ns.IsNewMark(key) then HX.dotOn(b):SetShown(ns.IsNewMark(key)) end
   end
   ns._FitTopNav(hub.topNav)
 end
@@ -3565,12 +3643,42 @@ local function fitToolbar()
     b:SetWidth(bw); b:ClearAllPoints(); b:SetPoint("LEFT", tb, "LEFT", x, 0)
     x = x + bw
   end
-  local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame)
+  -- Petite roue après le titre : les réglages de cette page (19/12/2026 : « réglages peu visibles »)
+  local setKey = ns.PageSettingsKey()
+  local gearW = setKey and 30 or 0
+  local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame - gearW)
   tt:SetWidth(tw)
+  local titleW = math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))
   if entry then
-    tv:SetWidth(x0 + math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) + frame)
+    tv:SetWidth(x0 + titleW + frame)
     tv:Restyle()
   end
+  local g = rawget(hub, "pageGear")
+  if not g then
+    g = CreateFrame("Button", nil, hub.body); g:SetSize(22, 22)
+    g.ic = g:CreateTexture(nil, "ARTWORK"); g.ic:SetAllPoints(); g.ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); g.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    g:SetScript("OnEnter", function(self) self.ic:SetAlpha(1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Réglages de cette page", 1, 0.82, 0); GameTooltip:Show() end)
+    g:SetScript("OnLeave", function(self) self.ic:SetAlpha(0.7); GameTooltip:Hide() end)
+    g:SetScript("OnClick", function(self) if self.key then ns:ShowSettings(self.key) end end)
+    hub.pageGear = g
+  end
+  g.key = setKey
+  g:ClearAllPoints(); g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15)
+  g.ic:SetAlpha(0.7)
+  g:SetShown(setKey ~= nil)
+end
+-- Réglages qui vont avec la page ouverte : un sujet des Réglages, ou une option (affichée encadrée)
+HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
+  lookup = "equip", talents = "alertes", trainer = "alertes", bags = "cadres", ah = "ahTab", instances = "donjons", saves = "donjons", reals = "donjons",
+  attune = "donjons", books = "donjons", pvp = "bgStats", profs = "butin", chars = "general", reps = "general", cquests = "alertes", pets = "alertes",
+  guild = "guilde", achievements = "achievements" }
+function ns.PageSettingsKey()
+  if not hub or hub.page == "settings" or hub.toolFirst then return nil end
+  local k = HX.pageSettings[hub.page]
+  if not k then return nil end
+  for _, c in ipairs(ns.CONFORT_CATS or {}) do if c.key == k then return k end end
+  local r = ns.ConfortRow and ns.ConfortRow(k)
+  return r and k or nil
 end
 
 -- (left : page avec une colonne à gauche, la liste commence à sa droite)
@@ -4200,6 +4308,12 @@ function ns:ShowHub(page)
     if t == "showcase" then hub.gShowPage, hub.showRank = 1, false end -- (l'aperçu s'ouvre sur toi)
     page = "guild"
   end
+  -- Section ajoutée par un module (Hauts faits) : « préfixe:vue » ouvre sa page sur cette vue
+  local sec = HX.sectionOf(page)
+  if sec then
+    if page ~= sec.page then hub.secView = page elseif not hub.secView or not HX.sectionOf(hub.secView) or HX.sectionOf(hub.secView) ~= sec then hub.secView = sec.nav[1] and sec.nav[1][1] end
+    page = sec.page
+  end
   -- Réglages d'une partie (clic droit sur son bouton de la minimap) : la fenêtre passe de ce côté
   if page == "settings:guild" or page == "settings:perso" then
     local side = page:sub(10)
@@ -4209,11 +4323,11 @@ function ns:ShowHub(page)
     hub.side, page = side, "settings"
   end
   -- Guilde seulement : seules la guilde et les réglages existent
-  if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" then page = "guild" end
+  if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" and not HX.sectionOf(page) then page = "guild" end
   -- Réglages › Apparence : rouvrir sur la dernière page de la session précédente
   local last = not hub.page and ns.ConfortOn and ns:ConfortOn("hubLastPage") and ns.db.hubLastPage or nil
   hub.page = page or hub.page or last or (guildOnly() and "guild" or "home")
-  if guildOnly() and hub.page ~= "guild" and hub.page ~= "settings" then hub.page = "guild" end
+  if guildOnly() and hub.page ~= "guild" and hub.page ~= "settings" and not HX.sectionOf(hub.page) then hub.page = "guild" end
   -- Page d'une partie non chargée (Mon personnage ou Guilde désactivé) : première page disponible
   if not PAGE_FUNCS[hub.page] then
     hub.page = (PAGE_FUNCS.home and "home") or (PAGE_FUNCS.guild and "guild") or "settings"
@@ -4221,10 +4335,15 @@ function ns:ShowHub(page)
   -- Onglet de la guilde fixé avant de peindre le menu (sinon rien n'y est surligné à la première ouverture)
   if hub.page == "guild" then hub.gtab = hub.gtab or "overview" end
   -- Côté de la fenêtre : la guilde ou « Mon personnage » (les réglages restent du côté d'où on vient)
-  if hub.page == "guild" then hub.side = "guild" elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
+  local secNow = HX.sectionOf(hub.page)
+  if hub.page == "guild" then hub.side = "guild"
+  elseif secNow then hub.side = secNow.key
+  elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
   if hub.page ~= "settings" then ns.db.hubLastPage = hub.page end
-  local wantGuild = guildSide()
-  if wantGuild ~= (hub.navGuild and true or false) then buildNav(hub, wantGuild) end
+  -- Menu : celui de la section où l'on est (les réglages gardent celui d'où l'on vient)
+  local wantMenu = guildSide() and "guild" or "perso"
+  for _, s in ipairs(HX.sections) do if hub.side == s.key then wantMenu = s.key end end
+  if wantMenu ~= (hub.navMenu or (hub.navGuild and "guild" or "perso")) then buildNav(hub, wantMenu == "guild" or (wantMenu ~= "perso" and wantMenu)) end
   hub.toolFirst, hub.titleX = false, 0
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
@@ -4271,6 +4390,8 @@ function ns:ShowHub(page)
     or ((searchTarget() == "guild" and hub.gtab ~= "crafts") and SEARCH_HINTS.members)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
+  HX.seeMark(hub.side); HX.seeMark(hub.page); HX.seeMark(hub.secView)
+  pcall(ns._DrawSections)
   hub.sheetButton:Update(guildSide() and ns.GuildKey() ~= nil)
   updateBadges()
   if not hub:IsShown() then

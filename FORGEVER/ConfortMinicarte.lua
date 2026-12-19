@@ -15,8 +15,7 @@ local function addonLoaded(name)
 end
 
 ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
-  { key = "minimapPerso", opt = "minimap", label = "Bouton « Mon personnage »", desc = "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
-  { key = "minimapGuilde", opt = "minimapGuild", label = "Bouton « Guilde »", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages.", hide = function() return not ns.GuildLoaded() end },
+  { key = "minimapPerso", opt = "minimap", label = "Bouton FORGEVER", desc = "Icône de ta classe. Clic : la fenêtre · clic droit : réglages." },
   { key = "minimapSize", kind = "choice", def = 100, label = "Taille des boutons", desc = "Les boutons de FORGEVER autour de la minicarte.",
     options = { { 70, "70 %" }, { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 115, "115 %" }, { 130, "130 %" } }, ofa = "logoSize",
     fromOfa = function(v) v = tonumber(v); if not v then return nil end local b = 100; for _, o in ipairs({ 70, 80, 90, 100, 115, 130 }) do if math.abs(o - v) < math.abs(b - v) then b = o end end return b end,

@@ -14,7 +14,6 @@ local ADDON, ns = ...
 ns.CONFORT_CATS = {
   -- (en tête : ce que l'addon sait faire, par moment de jeu ; demandé le 19/12/2026 : « les options sont trop cachées »)
   { key = "decouvrir", label = "À découvrir", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", desc = "Les aides les plus utiles, rangées par moment de jeu. Allume ce qui te tente : tout se règle ensuite dans son sujet." },
-  { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
   { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Langue, apparence et parties de l'addon." },
   { key = "equip", gap = true, label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé." },
   { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
@@ -26,6 +25,7 @@ ns.CONFORT_CATS = {
   { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },
   { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, sacs, couleurs de classe, fenêtres du jeu." },
   { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion." },
+  { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
   { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "Les boutons du menu : garde seulement ceux qui te servent." },
   { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
 }

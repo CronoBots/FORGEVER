@@ -265,13 +265,13 @@ check("fenêtre chargée à la demande : déplaçable aussi", ns._ConfortWin.lis
 -- Barre des boutons de la minicarte
 ---------------------------------------------------------------------------
 local bar = ns._ConfortBar
-local Z, A, P, G = lib.objects.Zygor, lib.objects.Attune, WFOMinimapButton, WFOMinimapGuildButton
+local Z, A, P = lib.objects.Zygor, lib.objects.Attune, WFOMinimapButton
 check("au départ : rien n'est rangé", not next(bar.taken) and not WFOMinimapBarButton and Z:GetParent() == Minimap)
 ns:SetConfort("mmCollect", true)
 local B = FORGEVERBarreBoutons
 check("boutons rangés, barre fermée", Z:GetParent() == B and A:GetParent() == B and autre:GetParent() == B and not B:IsShown() and WFOMinimapBarButton:IsShown())
 check("repères, boutons du jeu, grands cadres et cadres protégés : laissés", pin:GetParent() == Minimap and jeu:GetParent() == Minimap and grand:GetParent() == Minimap and prot:GetParent() == Minimap)
-check("boutons FORGEVER : sur la minicarte", P:GetParent() == Minimap and G:GetParent() == Minimap)
+check("bouton FORGEVER : sur la minicarte", P:GetParent() == Minimap)
 Z:ClearAllPoints(); Z:SetPoint("CENTER", Minimap, "CENTER", 5, 5); Z:SetParent(Minimap)
 check("son addon veut le remettre : il reste dans la barre", Z:GetParent() == B and select(2, Z:GetPoint(1)) == B)
 check("rangé, il ne se glisse plus", A._dragBtn == false)
@@ -313,7 +313,7 @@ bar.close(); bar.open(); run(1)
 check("bouton repris par un autre addon : remis dans la barre, visible", A:GetParent() == B and A:GetAlpha() == 1 and select(2, A:GetPoint(1)) == B, A:GetParent() and A:GetParent():GetName())
 check("et de nouveau tenu en place", rawget(A, "SetParent") ~= nil and rawget(A, "SetPoint") ~= nil)
 ns._OpenChoiceMenu = oldMenu
-ns:SetConfort("mmOurs", true); check("boutons FORGEVER rangés aussi, sur demande", P:GetParent() == B and G:GetParent() == B)
+ns:SetConfort("mmOurs", true); check("bouton FORGEVER rangé aussi, sur demande", P:GetParent() == B)
 ns:SetConfort("mmOurs", false); check("puis remis au bord", P:GetParent() == Minimap and P:GetPoint(1) == "CENTER" and select(2, P:GetPoint(1)) == Minimap)
 local neuf = mmButton("LibDBIcon10_Neuf"); lib.objects.Neuf = neuf
 FireEvent("ADDON_LOADED", "Neuf"); run(3); check("addon chargé ensuite : son bouton est rangé", neuf:GetParent() == B)

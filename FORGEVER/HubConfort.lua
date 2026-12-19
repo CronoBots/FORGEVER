@@ -18,8 +18,14 @@ local state = { cat = false, off = 0, list = {}, focus = false }
 ns._ConfortPage = state -- (tests)
 local draw
 
-local function side() return (hub and hub.navGuild or not PAGE_FUNCS.home) and "guild" or "perso" end
-local function catShown(c) return c.side == "all" or (c.side or "perso") == side() end
+-- Une seule page de réglages pour toute la fenêtre (19/12/2026 : « les réglages à gauche, à droite, peu visibles ») :
+-- les sujets du personnage et ceux de la guilde ensemble, chacun seulement si sa partie est utilisée
+local function sideOn(s)
+  if s == "guild" then return PAGE_FUNCS.guild ~= nil end
+  return PAGE_FUNCS.home ~= nil and not (ns.GuildOnlyMode and ns.GuildOnlyMode())
+end
+local function side() return sideOn("perso") and "perso" or "guild" end
+local function catShown(c) return c.side == "all" or sideOn(c.side or "perso") end
 
 ---------------------------------------------------------------------------
 -- Général : apparence, parties de l'addon, messages
@@ -87,7 +93,7 @@ local usedRows = { part("perso", "Mon personnage", "Équipement, donjons, métie
 for _, m in ipairs(ns.MODULES or {}) do usedRows[#usedRows + 1] = moduleRow(m) end
 usedRows[#usedRows + 1] = part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, classements.")
 ns.ConfortDefine("general", "Ce que tu utilises", usedRows, 5) -- (en tête : le choix qui change le plus de choses)
-local function notPerso() return side() ~= "perso" end
+local function notPerso() return not sideOn("perso") end
 ns.ConfortDefine("general", "Messages", {
   { key = "updateNotes", opt = "updateNotes", label = "Nouveautés après une mise à jour", desc = "Une fenêtre montre ce qui change, à ta première connexion après une mise à jour." },
   { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
@@ -156,9 +162,8 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
 }, 10)
 ns.ConfortDefine("guilde", "Chez toi", {
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
-  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt.",
+  { key = "cdAlertGuilde", opt = "cdAlert", hide = function() return sideOn("perso") end, --[[ (déjà dans Rappels) ]] label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt.",
     more = { { key = "cdChoiceGuilde", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
-  { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minicarte", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { key = "showcaseBare", label = "Aperçu 3D : aussi ceux sans l'addon", desc = "Les membres connectés qui n'ont pas l'addon, en carte simple après les autres.", def = false },
 }, 20)
 
@@ -197,8 +202,8 @@ local function menuRows(nav, skip)
   end
   return rows
 end
-ns.ConfortDefine("menu", "Boutons affichés", menuRows(NAV, { home = true, settings = true })).side = "perso"
-local guildMenuRows = ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
+ns.ConfortDefine("menu", "Boutons du menu Personnage", menuRows(NAV, { home = true, settings = true })).side = "perso"
+local guildMenuRows = ns.ConfortDefine("menu", "Boutons du menu Guilde", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
 guildMenuRows.side = "guild"
 -- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)
 function ns._GuildMenuRowsRefresh() ns.ConfortSetRows(guildMenuRows, menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })) end
@@ -216,10 +221,10 @@ local function orderMenu(anchor, guildMenu)
     orderMenu(anchor, guildMenu)
   end)
 end
-ns.ConfortDefine("menu", "Ordre des boutons", {
+ns.ConfortDefine("menu", "Ordre du menu Personnage", {
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, false) end },
 }).side = "perso"
-ns.ConfortDefine("menu", "Ordre des boutons", {
+ns.ConfortDefine("menu", "Ordre du menu Guilde", {
   { key = "navOrderGuild", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, true) end },
 }).side = "guild"
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
@@ -280,16 +285,17 @@ rankingKeyOnce()
 ---------------------------------------------------------------------------
 -- Aide
 ---------------------------------------------------------------------------
-local function info(key, label, desc) return { key = key, kind = "info", label = label, desc = desc } end
+local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
-  info("help:mini", "Bouton « Mon personnage » de la minicarte", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
+  info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
+  info("help:sections", "Sections en haut de la fenêtre", "Personnage, Guilde, Hauts faits : seulement celles que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:title", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
 }, 10).side = "perso"
-ns.ConfortDefine("aide", "Les clics utiles", {
-  info("help:gmini", "Bouton « Guilde » de la minicarte", "Clic : espace guilde · clic droit : ces réglages · glisser : déplacer"),
-  info("help:gtitle", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet."),
+ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
+  info("help:gmini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer", function() return sideOn("perso") end),
+  info("help:gtitle", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet.", function() return sideOn("perso") end),
   info("help:gme", "Ma fiche", "Clique sur l'insigne de la guilde, en haut à gauche."),
   info("help:avail", "Disponibilités", "Raids › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
@@ -369,7 +375,7 @@ local function compute(cat, q)
     if catShown(c) and (searching or c.key == cat) then
       local last
       for _, g in ipairs(ns.CONFORT_ROWS) do
-        if g.cat == c.key and (not g.side or g.side == side()) then
+        if g.cat == c.key and (not g.side or sideOn(g.side)) then
           for _, r in ipairs(g.rows) do
             local ok = not (r.hide and r.hide())
             if ok and searching then
@@ -403,7 +409,7 @@ ns._ConfortRows = compute
 function ns._EachSetting(fn)
   for _, c in ipairs(ns.CONFORT_CATS) do
     for _, g in ipairs(catShown(c) and ns.CONFORT_ROWS or {}) do
-      if g.cat == c.key and (not g.side or g.side == side()) then
+      if g.cat == c.key and (not g.side or sideOn(g.side)) then
         for _, r in ipairs(g.rows) do if r.label and not (r.hide and r.hide()) then fn(r, c) end end
       end
     end
@@ -413,7 +419,7 @@ end
 -- Réglages de départ : ce qui a été changé dans un sujet
 local function eachChanged(cat, fn)
   for _, g in ipairs(ns.CONFORT_ROWS) do
-    if g.cat == cat and (not g.side or g.side == side()) then
+    if g.cat == cat and (not g.side or sideOn(g.side)) then
       for _, r in ipairs(g.rows) do
         if not (r.hide and r.hide()) then
           local one = { r }
@@ -637,6 +643,10 @@ local function build()
 end
 local function drawNav(v, per, q)
   local y, seps, n = 0, 0, 0
+  -- (sujets du personnage et de la guilde ensemble : rangées resserrées pour tenir dans la hauteur)
+  local count, gaps = 0, 0
+  for _, c in ipairs(ns.CONFORT_CATS) do if catShown(c) then count = count + 1; if c.gap then gaps = gaps + 1 end end end
+  local step = math.min(36, math.floor((BODY_H - 52 - gaps * 9) / math.max(1, count)))
   for _, l in ipairs(v.sep) do l:Hide() end
   for _, b in ipairs(v.nav) do b:Hide() end
   for _, c in ipairs(ns.CONFORT_CATS) do
@@ -650,8 +660,9 @@ local function drawNav(v, per, q)
         y = y + 9
       end
       local b = v.nav[n]
-      if not b then b = ns._HubSideButton(v); b:SetSize(NAV_W2, 33); v.nav[n] = b end
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, TOP + 12 - y); y = y + 36
+      if not b then b = ns._HubSideButton(v); v.nav[n] = b end
+      b:SetSize(NAV_W2, step - 3)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, TOP + 12 - y); y = y + step
       b.icon:SetTexture(c.icon); b.name:SetText(c.label); b.num:SetText(q ~= "" and per[c.key] and tostring(per[c.key]) or "")
       b:SetAlpha(q ~= "" and not per[c.key] and 0.45 or 1)
       b.key, b.on, b.tip = c.key, q == "" and state.cat == c.key, c.desc
@@ -718,8 +729,7 @@ PAGE_FUNCS.settings = function()
   hub.free:SetText("")
   hub.scroll:Hide()
   clearToolbar()
-  local both = not guildOnly() and PAGE_FUNCS.guild and PAGE_FUNCS.home
-  hub.pageTitle:SetText(both and (hub.navGuild and "Réglages · Guilde" or "Réglages · Mon personnage") or "Réglages")
+  hub.pageTitle:SetText("Réglages")
   -- Sujet de l'autre côté de la fenêtre, ou première ouverture : le premier de celui-ci
   local cur
   for _, c in ipairs(ns.CONFORT_CATS) do if catShown(c) and (not cur or c.key == state.cat) then cur = c end end

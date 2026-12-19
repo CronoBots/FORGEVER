@@ -22,10 +22,10 @@ local heads, keys = SettingsShown(ns)
 print("  perso :", heads)
 check("« Général » en tête, avec les deux parties activées", heads:find("^Général") ~= nil and keys["module:perso"] and keys["module:guild"]
   and ns:Confort("module:perso") and ns:Confort("module:guild"))
-check("côté personnage : onglet de l'HV et messages de spé", keys.ahTab and keys.specMessages and not keys.recordShare)
+check("une seule page : onglet de l'HV, messages de spé et partage de la fiche ensemble", keys.ahTab and keys.specMessages and keys.recordShare)
 ns:ShowHub("settings:guild")
 heads, keys = SettingsShown(ns)
-check("côté guilde : partage de la fiche et de la banque", keys.recordShare and keys.guildBankShare and not keys.ahTab)
+check("même page depuis la guilde : partage de la fiche et de la banque, onglet de l'HV", keys.recordShare and keys.guildBankShare and keys.ahTab)
 
 -- 2) Modules : couper « Guilde » → « Mon personnage » seulement (au rechargement) ; jamais les deux coupés
 ns:ShowHub("settings:perso")

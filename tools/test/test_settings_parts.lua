@@ -1,6 +1,5 @@
--- Réglages propres à chaque partie : depuis l'espace guilde, ceux de la guilde ; depuis « Mon personnage », ceux du
--- personnage. Utilisation, langue et envoi des erreurs valent pour toute l'addon. Clic droit sur chaque bouton de la
--- minimap : les réglages de sa partie. Pages du menu de la guilde masquables.
+-- Une seule page de réglages (19/12/2026) : les sujets du personnage et ceux de la guilde ensemble, chacun seulement si
+-- sa partie est utilisée. Clic droit sur le bouton de la minimap ou petite roue d'une page : ces réglages.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
@@ -13,57 +12,51 @@ local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 local function shown() return SettingsShown(ns) end
 
 ns:InitMinimap()
-local P, G = WFOMinimapButton, WFOMinimapGuildButton
+local P = WFOMinimapButton
 local hub
 
--- 1) Clic droit sur le bouton « Guilde » : réglages de la guilde
-G._scripts.OnClick(G, "RightButton")
+-- 1) Clic droit sur le bouton FORGEVER : une seule page Réglages, personnage et guilde ensemble (19/12/2026)
+P._scripts.OnClick(P, "RightButton")
 hub = WFOHubFrame
 local heads, keys = shown()
-print("  guilde :", heads)
-check("côté guilde : page Réglages, menu de la guilde", hub.page == "settings" and hub.navGuild)
-check("titre « Réglages · Guilde »", clean(hub.pageTitle._text) == "Réglages · Guilde")
-check("options de la guilde : recettes, temps de recharge, bouton Guilde", keys.autoRecipes and keys.cdAlert and keys.minimapGuild)
-check("aucune option du personnage (infobulles, sacs, butin…)", not keys.tooltip and not keys.bagArrows and not keys.lootAlert
-  and not keys.minimap and not heads:find("Infobulles", 1, true))
+print("  réglages :", heads)
+check("page Réglages", hub.page == "settings")
+check("titre « Réglages », sans côté", clean(hub.pageTitle._text) == "Réglages")
+check("options du personnage", keys.tooltip and keys.bagArrows and keys.minimap)
+check("options de la guilde : recettes, temps de recharge", keys.autoRecipes and keys.cdAlert)
 check("communs : parties utilisées, langue, envoi des erreurs", keys["module:guild"] and keys.lang and keys.shareErrors ~= nil)
-check("pages du menu de la guilde (pas celles du personnage)", keys["page:g:bank"] and keys["page:g:events"] and not keys["page:upgrades"]
-  and not keys["page:g:overview"] and not keys["page:settings"])
+check("pages des deux menus", keys["page:g:bank"] and keys["page:g:events"] and keys["page:upgrades"] and not keys["page:g:overview"] and not keys["page:settings"])
 
 -- 2) Page de la guilde masquée : retirée du menu de la guilde
+ns:ShowHub("guild")
+ns:ShowHub("settings")
 ns:SetConfort("page:g:bank", false)
 hub = WFOHubFrame
 check("« Banque de guilde » masquée du menu de la guilde", hub.navGuild and hub.navButtons["g:bank"] == nil and hub.navButtons["g:crafts"] ~= nil)
 heads, keys = shown()
-check("toujours les réglages de la guilde, page à réafficher", hub.page == "settings" and keys["page:g:bank"] and ns:Confort("page:g:bank") == false)
+check("toujours les réglages, page à réafficher", hub.page == "settings" and keys["page:g:bank"] and ns:Confort("page:g:bank") == false)
 ns:SetConfort("page:g:bank", true)
 check("réaffichée", WFOHubFrame.navButtons["g:bank"] ~= nil)
 
--- 3) Clic droit sur le bouton « Mon personnage » (fenêtre du côté guilde) : réglages du personnage
-P._scripts.OnClick(P, "RightButton")
-hub = WFOHubFrame
-heads, keys = shown()
-print("  perso :", heads)
-check("côté personnage : menu Mon personnage", hub.page == "settings" and not hub.navGuild)
-check("titre « Réglages · Mon personnage »", clean(hub.pageTitle._text) == "Réglages · Mon personnage")
-check("options du personnage", keys.tooltip and keys.bagArrows and keys.minimap)
-check("aucune option de la guilde", not keys.autoRecipes and not keys.recordShare and not heads:find("Guilde", 1, true))
-check("envoi des erreurs des deux côtés", keys.shareErrors ~= nil)
-check("pages du menu du personnage (pas celles de la guilde)", keys["page:upgrades"] and not keys["page:g:bank"])
+-- 3) Anciennes adresses (« settings:guild », « settings:perso ») : la même page
+ns:ShowHub("settings:guild")
+check("réglages depuis la guilde : la même page", clean(WFOHubFrame.pageTitle._text) == "Réglages")
+ns:ShowHub("settings:perso")
+check("réglages depuis Mon personnage : la même page", clean(WFOHubFrame.pageTitle._text) == "Réglages")
 
--- 4) Réglages ouverts sans précision : la partie affichée
-ns:ShowHub("g:members")
-ns:ShowHub("settings")
-check("réglages depuis la guilde : ceux de la guilde", clean(WFOHubFrame.pageTitle._text) == "Réglages · Guilde")
-ns:ShowHub("upgrades")
-ns:ShowHub("settings")
-check("réglages depuis Mon personnage : ceux du personnage", clean(WFOHubFrame.pageTitle._text) == "Réglages · Mon personnage")
+-- 4) Petite roue après le titre d'une page : ses réglages
+ns:ShowHub("bags")
+local g = WFOHubFrame.pageGear
+check("roue affichée sur la page Sacs", g and g:IsShown() and g.key == "cadres", g and g.key)
+g._scripts.OnClick(g, "LeftButton")
+check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "cadres", ns._ConfortPage.cat)
+check("pas de roue sur les réglages", not g:IsShown())
 
 -- 5) La page : un sujet à gauche, ses lignes à droite ; recherche, options qui en dépendent, réglages de départ
 local v = WFOHubFrame.settingsView
 local function cat(label) for _, b in ipairs(v.nav) do if b:IsShown() and clean(b.name._text) == label then return b end end end
 local function line(key) for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.key == key then return r end end end
-check("un sujet par ligne à gauche", cat("Général") and cat("Infobulles") and cat("Donjons et raids") and cat("Menu") and cat("Aide") and not cat("Guilde"))
+check("un sujet par ligne à gauche, la guilde comprise", cat("Général") and cat("Infobulles") and cat("Donjons et raids") and cat("Menu") and cat("Aide") and cat("Guilde"))
 cat("Infobulles")._scripts.OnClick(cat("Infobulles"))
 check("clic : ses réglages", ns._ConfortPage.cat == "infobulles" and line("tooltip") ~= nil)
 local was = ns:Confort("tooltip")
@@ -98,8 +91,8 @@ if child then
 end
 -- Lien direct (/wfo confort carte, clic dans la recherche)
 ns:ShowSettings("carte")
-check("lien vers un sujet", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte" and not WFOHubFrame.navGuild)
+check("lien vers un sujet", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte")
 ns:ShowSettings("recordShare")
-check("lien vers un réglage de la guilde : de son côté, encadré", WFOHubFrame.navGuild and ns._ConfortPage.cat == "guilde" and ns._ConfortPage.focus == "recordShare")
+check("lien vers un réglage de la guilde : encadré", ns._ConfortPage.cat == "guilde" and ns._ConfortPage.focus == "recordShare")
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("RÉGLAGES PAR PARTIE OK") end
