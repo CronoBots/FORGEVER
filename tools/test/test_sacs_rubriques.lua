@@ -132,6 +132,14 @@ check("places libres : une seule case, leur nombre dessus", #G.free >= 2 and kf 
 ns:SetConfort("bagStack", false); ns:SetConfort("bagFreeOne", false); RunTimers(); G = ns._BagViewGroups
 check("options coupées : chaque pile et chaque place libre", select(1, shownOf("cons")) == 2 and select(1, shownOf("free")) == #G.free)
 ns:SetConfort("bagStack", true); ns:SetConfort("bagFreeOne", true); RunTimers()
+local PTS = setmetatable({}, { __mode = "k" })
+for _, list in pairs(G) do for _, x in ipairs(list) do rawset(x.b, "SetPoint", function(self, _, _, _, px, py) PTS[self] = { px, py } end) end end
+ns._BagViewLayout()
+G = ns._BagViewGroups
+local function at(b) local p = PTS[b] or {}; return p[1], p[2] end
+local hx, hy = at(G.hearth[1].b)
+local ex, ey = at(G.equip[1].b)
+check("petites rubriques côte à côte : foyer et équipement sur la même ligne", hy == ey and ex > hx, tostring(hy) .. " " .. tostring(ey))
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

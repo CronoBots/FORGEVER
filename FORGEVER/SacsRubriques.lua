@@ -12,6 +12,7 @@ local ADDON, ns = ...
 -- place et montre ce qu'elle contient (un butin ramassé apparaît dans les places libres jusqu'à la fin du combat).
 
 local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
+local SEP, INNER = 16, COLS * (SIZE + GAP) - GAP -- (écart entre deux rubriques d'une ligne, largeur utile)
 local ORDER = {
   { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "cons", "Consommables" },
   { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "Marques d'honneur" }, { "quest", "Quêtes" },
@@ -238,6 +239,7 @@ local function layout()
     if not still then for _, b in pairs(list) do b:Hide() end end
   end
   local y, hi = -34, 0
+  local shelfX, shelfH = 0, 0 -- (ligne de rubriques en cours : largeur prise, hauteur)
   for _, h in ipairs(heads) do h:Hide() end
   for i, o in ipairs(ORDER) do
     local list = groups[o[1]]
@@ -282,17 +284,26 @@ local function layout()
         list = out
       end
       h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
-      y = y - HEAD
-      for n, x in ipairs(list) do
+      -- Petites rubriques côte à côte sur une même ligne (19/12/2026 : « mettre sur la même ligne les petits groupes ») :
+      -- chacune prend la largeur de ses cases, ou de son titre s'il est plus long
+      local cols = math.min(#list, COLS)
+      local tw = h.GetStringWidth and h:GetStringWidth() or 0
+      local w = math.max(cols * (SIZE + GAP) - GAP, ns.isNum(tw) and math.ceil(tw) or 0)
+      local rows = math.ceil(#list / COLS)
+      if shelfX > 0 and shelfX + SEP + w > INNER then y, shelfX, shelfH = y - shelfH - 6, 0, 0 end
+      local x = shelfX > 0 and shelfX + SEP or 0
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x, y)
+      for n, it in ipairs(list) do
         local col, row = (n - 1) % COLS, math.floor((n - 1) / COLS)
-        x.b:ClearAllPoints()
-        x.b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + col * (SIZE + GAP), y - row * (SIZE + GAP))
-        x.b:Show()
+        it.b:ClearAllPoints()
+        it.b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x + col * (SIZE + GAP), y - HEAD - row * (SIZE + GAP))
+        it.b:Show()
       end
-      y = y - math.ceil(#list / COLS) * (SIZE + GAP) - 6
+      shelfX, shelfH = x + w, math.max(shelfH, HEAD + rows * (SIZE + GAP))
       hi = i
     end
   end
+  y = y - shelfH - 6
   win:SetHeight(-y + 26)
   -- Trop haute pour l'écran (sacs pleins, beaucoup de rubriques) : réduite pour tenir
   local avail = UIParent and UIParent.GetHeight and UIParent:GetHeight()
