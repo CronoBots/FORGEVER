@@ -322,6 +322,20 @@ local function fitLive(n)
   for i = 1, n do local l = live.lines[i]; need = math.max(need, w(l) + w(l.v) + 48) end
   live:SetSize(math.min(560, math.ceil(need)), 40 + n * 18)
 end
+-- Fine barre en bas du compteur (file : temps passé sur l'attente estimée) ; nil la cache
+local barFg, barBg
+local function liveBar(frac)
+  if not frac then if barFg then barFg:Hide(); barBg:Hide() end return end
+  if not barFg then
+    barBg = live:CreateTexture(nil, "ARTWORK"); barBg:SetColorTexture(0, 0, 0, 0.45); barBg:SetHeight(3)
+    barBg:SetPoint("BOTTOMLEFT", 8, 7); barBg:SetPoint("BOTTOMRIGHT", -8, 7)
+    barFg = live:CreateTexture(nil, "ARTWORK", nil, 1); barFg:SetColorTexture(0.62, 0.86, 0.38, 0.9); barFg:SetHeight(3)
+    barFg:SetPoint("BOTTOMLEFT", barBg, "BOTTOMLEFT")
+  end
+  local W = live:GetWidth()
+  barFg:SetWidth(math.max(1, ((ns.isNum(W) and W or 220) - 16) * frac))
+  barBg:Show(); barFg:Show()
+end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
 -- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
 -- (ChampAide.lua), qui les montre dans sa fenêtre au lieu d'en ouvrir une deuxième
@@ -403,30 +417,35 @@ local function drawLive()
     fitLive(n)
   elseif #qs == 1 then
     local q = qs[1]
-    live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
-    live.right:SetText(clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0))
-    liveRow(1, ns.Tr("Attente estimée"), q.est and ("~" .. minutes(q.est)) or ns.Tr("le jeu ne la donne pas"))
+    -- Une seule ligne (19/12/2026 : « moyen d'encore optimiser ? et ne pas mettre le ~ ») : temps passé / attente
+    -- estimée (celle du jeu, sinon ta moyenne notée), et une fine barre qui se remplit vers l'attente estimée
+    local waited = q.waited or (queued[q.i] and time() - queued[q.i].t) or 0
     local w = st and st.wait[q.name]
-    if w and (w.sec or 0) < (w.n or 0) * 5 then w = nil end
-    if w and w.n > 0 then liveRow(2, ns.Tr("Moyenne notée"), minutes(w.sec / w.n)) end
-    fitLive(w and w.n > 0 and 2 or 1)
+    if w and ((w.n or 0) == 0 or (w.sec or 0) < w.n * 5) then w = nil end
+    local est = q.est or (w and w.sec / w.n)
+    live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
+    live.right:SetText(clock(waited) .. (est and ("  |cff9a9a9a/ " .. minutes(est) .. "|r") or ""))
+    fitLive(0)
+    liveBar(est and est > 0 and math.min(1, waited / est) or nil)
   else
     -- Plusieurs files : une ligne chacune, avec le temps passé et l'attente estimée
     live.title:SetText(string.format(ns.Tr("En file : %d champs de bataille"), #qs))
     live.right:SetText("")
     for n, q in ipairs(qs) do
       local w = st and st.wait[q.name]
-      local est = q.est and ("~" .. minutes(q.est)) or (w and w.n > 0 and ("~" .. minutes(w.sec / w.n))) or "?"
+      local est = q.est and minutes(q.est) or (w and w.n > 0 and w.sec >= w.n * 5 and minutes(w.sec / w.n)) or "?"
       liveRow(n, q.name, clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0) .. "  ·  " .. est)
     end
     fitLive(#qs)
   end
+  if cur or #qs ~= 1 then liveBar(nil) end
   liveArt(cur and cur.map or (#qs == 1 and mapOfName(qs[1].name)) or nil)
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
 end
 ns._BGLive = function() drawLive(); return live end -- (tests)
 ns._BGLiveArt = function() return liveTex, liveFile end -- (tests)
+ns._BGLiveBar = function() return barFg end -- (tests)
 
 -- Honneur près du plafond (option « Honneur près du plafond ») : un avertissement à l'écran en passant les 90 %, de
 -- nouveau seulement après être redescendu en dessous

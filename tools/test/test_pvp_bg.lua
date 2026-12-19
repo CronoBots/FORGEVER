@@ -105,20 +105,20 @@ ns:SetConfort("bgLive", true)
 FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, EST = 95000, 300000; local live = ns._BGLive()
 
-check("en file : compteur en français avec le temps d'attente", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35" and live.lines[1]:GetText() == "Attente estimée" and live.lines[1].v:GetText() == "~5 min", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText()) .. " " .. tostring(live.lines[1].v:GetText())))
+check("en file : une ligne, temps passé / attente estimée, sans ~", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35  |cff9a9a9a/ 5 min|r" and (not live.lines[1] or not live.lines[1]:IsShown()), live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText())))
+check("en file : la barre avance vers l'attente estimée", ns._BGLiveBar() and ns._BGLiveBar():IsShown())
 local art, artFile = ns._BGLiveArt()
 check("en file : l'écran de chargement du bassin d'Arathi en fond", art and art:IsShown() and artFile == 131820, artFile)
-EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas : dit en clair", live.lines[1].v:GetText() == "le jeu ne la donne pas", live.lines[1].v:GetText())
-check("pas encore de moyenne notée : une seule ligne", not live.lines[2] or not live.lines[2]:IsShown())
+EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas, pas de moyenne : le temps passé seul", live.right:GetText() == "1:35" and not ns._BGLiveBar():IsShown(), live.right:GetText())
 -- Deux files : une ligne chacune, la fenêtre s'élargit pour tout montrer (19/12/2026 : noms coupés)
 GetMaxBattlefieldID = function() return 2 end
 GetBattlefieldStatus = function(i) return QS, i == 1 and "Îles des Sombrelances" or "Bassin Arathi" end
 EST = 1860000; ns._BGLive()
 check("deux files : titre et une ligne par champ de bataille", live.title:GetText() == "En file : 2 champs de bataille"
-  and live.lines[1]:GetText() == "Îles des Sombrelances" and live.lines[1].v:GetText() == "1:35  ·  ~31 min" and live.lines[2]:GetText() == "Bassin Arathi", live.lines[1].v:GetText())
+  and live.lines[1]:GetText() == "Îles des Sombrelances" and live.lines[1].v:GetText() == "1:35  ·  31 min" and live.lines[2]:GetText() == "Bassin Arathi", live.lines[1].v:GetText())
 GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
-EST = 0; ns._BGLive(); check("de nouveau une file : une ligne", live.title:GetText() == "En file : Bassin Arathi" and not live.lines[2]:IsShown())
+EST = 0; ns._BGLive(); check("de nouveau une file : une ligne", live.title:GetText() == "En file : Bassin Arathi" and not live.lines[1]:IsShown() and not live.lines[2]:IsShown())
 -- (19/12/2026 : « moyenne notée ne bouge jamais » : à la place proposée, le jeu remet l'attente à zéro)
 WAITED = 240000; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, QS = 0, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
