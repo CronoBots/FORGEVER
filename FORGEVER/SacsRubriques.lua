@@ -11,7 +11,8 @@ local ADDON, ns = ...
 -- rien n'est écrit dans les attributs des cases). Les rubriques se refont hors combat ; en combat, chaque case garde sa
 -- place et montre ce qu'elle contient (un butin ramassé apparaît dans les places libres jusqu'à la fin du combat).
 
-local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
+-- (12 colonnes, titres serrés : plus large et bien moins haute, 19/12/2026 : « optimise encore, plus professionnel »)
+local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 12, 10, 17
 local SEP, INNER = 16, COLS * (SIZE + GAP) - GAP -- (écart entre deux rubriques d'une ligne, largeur utile)
 local ORDER = {
   { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "cons", "Consommables" },
@@ -192,6 +193,7 @@ local function header(i)
   local h = heads[i]
   if not h then
     h = ns.ConfortText and ns.ConfortText(win, "bold", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h:SetTextColor(1, 0.82, 0) -- (titres en or, comme les fenêtres du jeu)
     heads[i] = h
   end
   return h
@@ -287,14 +289,14 @@ local function layout()
         end
         list = out
       end
-      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
+      h:SetText(ns.Tr(o[2]) .. " |cff8c8c8c" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
       -- Petites rubriques côte à côte sur une même ligne (19/12/2026 : « mettre sur la même ligne les petits groupes ») :
       -- chacune prend la largeur de ses cases, ou de son titre s'il est plus long
       local cols = math.min(#list, COLS)
       local tw = h.GetStringWidth and h:GetStringWidth() or 0
       local w = math.max(cols * (SIZE + GAP) - GAP, ns.isNum(tw) and math.ceil(tw) or 0)
       local rows = math.ceil(#list / COLS)
-      if shelfX > 0 and shelfX + SEP + w > INNER then y, shelfX, shelfH = y - shelfH - 6, 0, 0 end
+      if shelfX > 0 and shelfX + SEP + w > INNER then y, shelfX, shelfH = y - shelfH - 5, 0, 0 end
       local x = shelfX > 0 and shelfX + SEP or 0
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x, y)
       for n, it in ipairs(list) do
@@ -307,7 +309,7 @@ local function layout()
       hi = i
     end
   end
-  y = y - shelfH - 6
+  y = y - shelfH - 5
   win:SetHeight(-y + 26)
   -- Trop haute pour l'écran (sacs pleins, beaucoup de rubriques) : réduite pour tenir
   local avail = UIParent and UIParent.GetHeight and UIParent:GetHeight()
