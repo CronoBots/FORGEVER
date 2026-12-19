@@ -293,31 +293,29 @@ end
 local function plus(v) return v and v > 0 and ("+" .. ns.BigNum(math.floor(v + 0.5))) or "+0" end
 local function buildLive()
   local w = ns.ConfortWindow("jcj", 250, 74, 0, function() liveClosed = true; if live then live:Hide() end end, { "TOP", 0, -150 })
-  local fs = ns.ConfortText
-  w.l1 = fs(w, "regular", 12); w.l1:SetPoint("TOPLEFT", 10, -32); w.l1:SetPoint("TOPRIGHT", -10, -32); w.l1:SetJustifyH("LEFT")
-  w.l2 = fs(w, "regular", 12); w.l2:SetPoint("TOPLEFT", 10, -50); w.l2:SetPoint("TOPRIGHT", -10, -50); w.l2:SetJustifyH("LEFT")
-  w.lines = { w.l1, w.l2 }
+  w.lines = {}
   return w
 end
--- Ligne n de la fenêtre (plusieurs files : une ligne par champ de bataille)
-local function liveLine(n)
+-- Ligne n : libellé à gauche (atténué), valeur alignée à droite (19/12/2026 : contenu tassé à gauche, vide à droite)
+local function liveRow(n, label, value)
   local l = live.lines[n]
   if not l then
-    l = ns.ConfortText(live, "regular", 12)
-    l:SetPoint("TOPLEFT", 10, -32 - (n - 1) * 18); l:SetPoint("TOPRIGHT", -10, -32 - (n - 1) * 18); l:SetJustifyH("LEFT")
+    l = ns.ConfortText(live, "regular", 12); l:SetPoint("TOPLEFT", 12, -32 - (n - 1) * 18); l:SetJustifyH("LEFT"); l:SetWordWrap(false)
+    l.v = ns.ConfortText(live, "medium", 12); l.v:SetPoint("TOPRIGHT", -12, -32 - (n - 1) * 18); l.v:SetJustifyH("RIGHT"); l.v:SetWordWrap(false)
     live.lines[n] = l
   end
-  l:Show()
+  l:SetText(label); l.v:SetText(value or "")
+  l:SetTextColor(0.78, 0.78, 0.78); l.v:SetTextColor(1, 1, 1)
+  l:Show(); l.v:Show()
   return l
 end
--- Taille faite pour les textes : rien n'est coupé (19/12/2026 : « Îles des Sombr… », « pour ce cha… »)
+-- Taille faite pour les textes : rien n'est coupé (19/12/2026 : « Îles des Sombr… », « pour ce cha… »), ni trop de vide
 local function fitLive(n)
-  for i = n + 1, #live.lines do live.lines[i]:SetText(""); live.lines[i]:Hide() end
-  local need = 250
+  for i = n + 1, #live.lines do local l = live.lines[i]; l:SetText(""); l.v:SetText(""); l:Hide(); l.v:Hide() end
   local function w(fsx) local v = fsx and fsx.GetStringWidth and fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
-  need = math.max(need, w(live.title) + w(live.right) + (live.close and 84 or 64))
-  for i = 1, n do need = math.max(need, w(live.lines[i]) + 24) end
-  live:SetSize(math.min(560, math.ceil(need)), 38 + n * 18)
+  local need = math.max(220, w(live.title) + w(live.right) + (live.close and 84 or 64))
+  for i = 1, n do local l = live.lines[i]; need = math.max(need, w(l) + w(l.v) + 48) end
+  live:SetSize(math.min(560, math.ceil(need)), 40 + n * 18)
 end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
 -- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
@@ -362,28 +360,32 @@ local function drawLive()
     local mk1, rp1 = marksNow()
     live.title:SetText((cur.name or ns.Tr("Champ de bataille")) .. (cur.call and (" · " .. ns.Tr("appel aux armes")) or ""))
     live.right:SetText(clock((cur.done or now) - cur.t0))
-    live.l1:SetText(ns.Tr("Honneur") .. " " .. plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) .. "  ·  " .. ns.Tr("Rang") .. " " .. plus(cur.p0 and p1 and p1 - cur.p0))
+    -- (l'honneur toujours ; le reste seulement quand il a bougé)
+    local n = 1
+    liveRow(1, ns.Tr("Honneur"), plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0))
+    local function add(label, v) if v and v > 0 then n = n + 1; liveRow(n, ns.Tr(label), plus(v)) end end
+    add("Rang", cur.p0 and p1 and p1 - cur.p0)
+    add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
+    add("Réputation", cur.r0 and rp1 and rp1 - cur.r0)
     local d = st and st.days[date("%Y-%m-%d")]
-    live.l2:SetText(ns.Tr("Marques") .. " " .. plus(cur.m0 and mk1 and mk1 - cur.m0) .. "  ·  " .. ns.Tr("Réputation") .. " " .. plus(cur.r0 and rp1 and rp1 - cur.r0)
-      .. (d and ("  ·  " .. string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n)) or ""))
-    fitLive(2)
+    if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr("%d victoires sur %d"), d.w, d.n)) end
+    fitLive(n)
   elseif #qs == 1 then
     local q = qs[1]
     live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
     live.right:SetText(clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0))
-    live.l1:SetText(ns.Tr("Attente estimée :") .. " " .. (q.est and ("~" .. minutes(q.est)) or ns.Tr("le jeu ne la donne pas")))
+    liveRow(1, ns.Tr("Attente estimée"), q.est and ("~" .. minutes(q.est)) or ns.Tr("le jeu ne la donne pas"))
     local w = st and st.wait[q.name]
-    live.l2:SetText(w and w.n > 0 and (ns.Tr("Attente moyenne notée :") .. " " .. minutes(w.sec / w.n)) or ns.Tr("Première attente notée ici"))
-    fitLive(2)
+    if w and w.n > 0 then liveRow(2, ns.Tr("Moyenne notée"), minutes(w.sec / w.n)) end
+    fitLive(w and w.n > 0 and 2 or 1)
   else
     -- Plusieurs files : une ligne chacune, avec le temps passé et l'attente estimée
     live.title:SetText(string.format(ns.Tr("En file : %d champs de bataille"), #qs))
     live.right:SetText("")
     for n, q in ipairs(qs) do
       local w = st and st.wait[q.name]
-      liveLine(n):SetText(q.name .. "  ·  " .. clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0)
-        .. "  ·  " .. (q.est and ("~" .. minutes(q.est)) or ns.Tr("attente inconnue"))
-        .. (w and w.n > 0 and ("  (" .. ns.Tr("moyenne notée") .. " " .. minutes(w.sec / w.n) .. ")") or ""))
+      local est = q.est and ("~" .. minutes(q.est)) or (w and w.n > 0 and ("~" .. minutes(w.sec / w.n))) or "?"
+      liveRow(n, q.name, clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0) .. "  ·  " .. est)
     end
     fitLive(#qs)
   end

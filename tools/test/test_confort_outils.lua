@@ -292,6 +292,15 @@ FireEvent("UNIT_AURA", "player"); pass(1.1)
 check("combat aux noms cachés : les buffs vus juste avant ne sont pas dits manquants", shown() == 0, shown())
 C_UnitAuras.GetPlayerAuraBySpellID = nil
 COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(2.5)
+-- Buffs absents avant le combat, combat où le jeu ne dit plus rien : la carte se montre (19/12/2026 : seulement les
+-- deux secondes d'après combat)
+ns._BuffLookup.lies(true)
+FireEvent("UNIT_AURA", "player"); pass(0.5)
+COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")
+AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
+FireEvent("UNIT_AURA", "player"); pass(1.1)
+check("combat : un buff absent juste avant reste dit manquant", shown() >= 1, shown())
+COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(2.5); ns._BuffLookup.lies(false)
 INSIDE = true; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5)
 secures[1]._scripts.PostClick(secures[1], "RightButton"); pass(0.5) -- (comme avant : l'un des deux ignoré)
 check("de retour en instance : la carte de nouveau", shown() == 1, shown())

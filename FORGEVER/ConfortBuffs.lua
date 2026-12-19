@@ -327,6 +327,7 @@ end
 -- jeu peut taire le nom des buffs : on garde alors ce qu'on savait, sans jamais deviner qu'il manque.
 ---------------------------------------------------------------------------
 local last = {} -- [clé] = { exp = heure de fin ou nil, dur = durée }
+local gone = {} -- [clé] = true : buff lu absent (jeu lisible), pas relancé depuis
 local function readAuras()
   local map, blind = {}, false
   local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
@@ -423,13 +424,17 @@ local function remaining(e, map, blind)
     local l = last[e.key]
     -- (le jeu dit « absent » pour un buff vu encore actif juste avant, sans fin ou pas encore fini : on ne le croit plus)
     if has == false and l and (not l.exp or l.exp > now() + 3) then lookupLies = true; has = nil end
-    if has == true then a = { } elseif has == false then last[e.key] = nil; return nil end
+    if has == true then a = { }; gone[e.key] = nil elseif has == false then last[e.key] = nil; return nil end
+    -- (le jeu ne dit rien : un buff vu absent juste avant le combat l'est encore, tant que tu ne l'as pas relancé ;
+    -- 19/12/2026 : carte montrée seulement les deux secondes d'après combat, quand le jeu redevient lisible)
+    if has == nil and not l and gone[e.key] then return nil end
   end
   if a then
     -- (heure de fin illisible : celle qu'on connaissait sert encore)
+    gone[e.key] = nil
     if a.exp then last[e.key] = { exp = a.exp > 0 and a.exp or nil, dur = a.dur and a.dur > 0 and a.dur or nil } end
   elseif not blind then
-    last[e.key] = nil
+    last[e.key], gone[e.key] = nil, true
     return nil
   end
   local l = last[e.key]
@@ -676,7 +681,10 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     local name = num(spell) and spellName(spell)
     for _, e in ipairs(name and not calm() and entries() or {}) do
       local l = last[e.key]
-      if l and l.dur and e.cast and select(2, castOf(e)) == name then l.exp = now() + l.dur end
+      if e.cast and select(2, castOf(e)) == name then
+        gone[e.key] = nil
+        if l and l.dur then l.exp = now() + l.dur end
+      end
     end
   end
   soon()
