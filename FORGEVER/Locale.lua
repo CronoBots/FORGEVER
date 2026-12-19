@@ -3013,6 +3013,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Passer cette étape"] = "Skip this step",
   ["Passer le dialogue des PNJ de service"] = "Skip the dialogue of service NPCs",
   ["Passer par les vols et les bateaux"] = "Use flights and boats",
+  ["PdF"] = "HS",
   ["Pendant la partie"] = "During the match",
   ["Pendant que tu es ici"] = "While you are here",
   ["Pendant « Me guider » : les quêtes du donjon à aller chercher, la plus proche d'abord, dans une petite fenêtre à l'écran. Clic sur une ligne : un repère"] = "During \"Guide me\": the dungeon quests to fetch, nearest first, in a small window on screen. Click a line: a pin",

@@ -81,15 +81,19 @@ ns._BagViewLayout()
 G = ns._BagViewGroups
 local order = {}
 for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
-check("ordre : foyer, équipement, consommables, métiers, artisanat, marques, quêtes, autres, inutile, libres, munitions tout en bas",
-  table.concat(order, " ") == "hearth equip boe cons prof craft marks quest other junk free ammo", table.concat(order, " "))
+check("ordre : PdF près des consommables, artisanat et équipement juste au-dessus des places libres, munitions tout en bas",
+  table.concat(order, " ") == "hearth cons prof quest marks other junk craft equip boe free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
 check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
 -- JcJ : marques d'Arathi même quand le jeu les dit « objet de quête », étendard de bataille, marques des Sombrelances
 check("équipement lié : rubrique « Équipement lié »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = true }, {}) == "equip")
-check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[3][2] == "Lié quand équipé")
-check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[7][2] == "JcJ", ns.BAG_VIEW_ORDER[7][2])
+check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[10][2] == "Lié quand équipé")
+check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[5][2] == "JcJ", ns.BAG_VIEW_ORDER[5][2])
+check("pierre de foyer abrégée : « PdF »", ns.BAG_VIEW_ORDER[1][2] == "PdF")
+-- Commissions d'artisan : objets de quête (19/12/2026)
+check("commission d'artisan : dans Quêtes", ns.BagCategory({ itemID = 22600, quality = 1, itemName = "Commission d'artisan - Cailloux denses" }, {}) == "quest"
+  and ns.BagCategory({ itemID = 22600, quality = 1, itemName = "Craftsman's Writ - Dense Weightstone" }, {}) == "quest")
 check("marque d'Arathi (objet de quête) : en JcJ", ns.BagCategory({ itemID = 20559, quality = 2 }, { isQuestItem = true }) == "marks")
 check("étendard de bataille de la Horde : en JcJ", ns.BagCategory({ itemID = 18607, quality = 1 }, {}) == "marks")
 check("marque des îles des Sombrelances : en JcJ", ns.BagCategory({ itemID = 274895, quality = 2 }, {}) == "marks")
@@ -149,8 +153,30 @@ ns._BagViewLayout()
 G = ns._BagViewGroups
 local function at(b) local p = PTS[b] or {}; return p[1], p[2] end
 local hx, hy = at(G.hearth[1].b)
-local ex, ey = at(G.equip[1].b)
-check("petites rubriques côte à côte : foyer et équipement sur la même ligne", hy == ey and ex > hx, tostring(hy) .. " " .. tostring(ey))
+local ex, ey = at(G.cons[1].b)
+check("petites rubriques côte à côte : PdF et consommables sur la même ligne", hy == ey and ex > hx, tostring(hy) .. " " .. tostring(ey))
+-- Carquois : ses places vides vont avec les munitions et ne comptent pas comme libres (19/12/2026 : « 37, et 35 sur mon sac »)
+local keep11 = ITEMS[1][1]; ITEMS[1][1] = nil; ns._BagViewLayout(); G = ns._BagViewGroups -- (une place vide dans le sac 1)
+local freeBefore, qBag, inQ = #G.free, nil, 0
+for _, x in ipairs(G.free) do if x.bag > 0 then qBag = qBag or x.bag end end
+for _, x in ipairs(G.free) do if x.bag == qBag then inQ = inQ + 1 end end
+local wasFree = C_Container.GetContainerNumFreeSlots
+C_Container.GetContainerNumFreeSlots = function(b) return 0, b == qBag and 1 or 0 end
+local wasInvTex, wasInvID = GetInventoryItemTexture, C_Container.ContainerIDToInventoryID
+GetInventoryItemTexture = function() return 135000 end
+C_Container.ContainerIDToInventoryID = function(b) return 30 + b end
+ns._BagViewLayout(); G = ns._BagViewGroups
+local emptyAmmo = 0
+for _, x in ipairs(G.ammo or {}) do if x.id == 0 then emptyAmmo = emptyAmmo + 1 end end
+check("carquois : places vides avec les munitions, pas libres", inQ > 0 and emptyAmmo == inQ and #G.free == freeBefore - inQ, emptyAmmo .. " " .. #G.free .. "/" .. freeBefore)
+local resOK = true
+for _, x in ipairs(G.ammo or {}) do if x.id == 0 and not ns._BagReserved(x.b) then resOK = false end end
+check("carquois : ses places vides montrent l'icône du carquois", resOK and emptyAmmo > 0, tostring(resOK) .. " " .. emptyAmmo)
+GetInventoryItemTexture, C_Container.ContainerIDToInventoryID = wasInvTex, wasInvID
+C_Container.GetContainerNumFreeSlots = wasFree
+ITEMS[1][1] = keep11
+ns._BagViewLayout(); G = ns._BagViewGroups
+check("sac ordinaire : pas d'icône de réserve", not ns._BagReserved(G.free[1].b))
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

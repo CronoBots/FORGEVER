@@ -14,10 +14,12 @@ local ADDON, ns = ...
 -- (12 colonnes, titres serrés : plus large et bien moins haute, 19/12/2026 : « optimise encore, plus professionnel »)
 local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 12, 10, 17
 local SEP, INNER = 16, COLS * (SIZE + GAP) - GAP -- (écart entre deux rubriques d'une ligne, largeur utile)
+-- Ordre (19/12/2026 : « consommables près de la PdF, équipement juste au-dessus des places libres et artisanat juste
+-- au-dessus ») : en haut ce qui sert tout de suite, puis quêtes et JcJ, l'inutile à vendre, et en bas ce qu'on range
 local ORDER = {
-  { "hearth", "Pierre de foyer" }, { "equip", "Équipement lié" }, { "boe", "Lié quand équipé" }, { "cons", "Consommables" },
-  { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "JcJ" }, { "quest", "Quêtes" },
-  { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
+  { "hearth", "PdF" }, { "cons", "Consommables" }, { "prof", "Métiers" },
+  { "quest", "Quêtes" }, { "marks", "JcJ" }, { "other", "Autres" }, { "junk", "Inutile" },
+  { "craft", "Artisanat" }, { "equip", "Équipement lié" }, { "boe", "Lié quand équipé" }, { "free", "Places libres" },
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
 -- Rubriques dont chaque objet montre son prix de revente (et la rubrique le total)
@@ -66,6 +68,9 @@ function ns.BagCategory(info, quest)
   -- (avant les quêtes : les marques servent aux quêtes de leur champ de bataille, celles d'Arathi y partaient)
   if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
   if type(quest) == "table" and quest.questID then return "quest" end -- (objet qui commence une quête)
+  -- Commissions d'artisan (19/12/2026 : « doivent être considérées comme objets de quête ») : 183 objets du client
+  -- Forever, tous « Commission d'… » / « …'s Writ » (ItemSparse)
+  if named(info, "Commission d", "'s Writ") then return "quest" end
   local classID = classOf[id]
   if classID == nil and C_Item and C_Item.GetItemInfoInstant then
     local ok, _, _, _, _, _, c = pcall(C_Item.GetItemInfoInstant, id)
@@ -157,9 +162,26 @@ local function junkShown(b)
   return type(j) == "table" and j.IsShown and j:IsShown() and true or false
 end
 -- Contenu d'une case, comme les sacs du jeu le dessinent (ContainerFrameMixin:UpdateItems)
+-- Place vide d'un sac spécial (carquois, sac d'herbes…) : l'icône de ce sac, pâle, dans la case (19/12/2026 : « comment
+-- montrer que ces places sont réservées à d'autres objets ? »)
+local reserved, resTex = {}, {} -- (icône du sac spécial, par sac ; texture posée sur la case)
+local function markReserved(b, bag, empty)
+  local icon = empty and reserved[bag] or nil
+  if icon and not resTex[b] then
+    resTex[b] = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    resTex[b]:SetPoint("TOPLEFT", 6, -6); resTex[b]:SetPoint("BOTTOMRIGHT", -6, 6)
+    pcall(resTex[b].SetDesaturated, resTex[b], true); resTex[b]:SetAlpha(0.45)
+  end
+  if resTex[b] then
+    if icon then resTex[b]:SetTexture(icon) end
+    resTex[b]:SetShown(icon and true or false)
+  end
+end
+ns._BagReserved = function(b) return resTex[b] and resTex[b]:IsShown() and true or false end -- (tests)
 local function paint(b, bag, slot)
   local okI, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
   info = okI and type(info) == "table" and info or nil
+  markReserved(b, bag, info == nil)
   local okQ, q = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
   q = okQ and type(q) == "table" and q or {}
   local tex = info and info.iconFileID
@@ -215,11 +237,23 @@ local function layout()
   for _, bag in ipairs(bags()) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
     n = ok and n or 0
+    -- Sac spécial (carquois, giberne, sac d'herbes…) : ses places vides ne prennent que son genre d'objet, le jeu ne
+    -- les compte pas comme libres (19/12/2026 : « 37 places libres, 35 sur mon sac ») ; montrées avec ce qu'elles
+    -- prennent
+    local okF, _, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    family = okF and ns.isNum(family) and family or 0
+    local special = family ~= 0 and (family % 4 ~= 0 and "ammo" or family == 4 and "other" or "prof") or nil
+    reserved[bag] = nil
+    if special and bag > 0 and GetInventoryItemTexture and C_Container.ContainerIDToInventoryID then
+      local okT, icon = pcall(function() return GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag)) end)
+      reserved[bag] = okT and icon or nil
+    end
     for slot = 1, n do
       local b = button(bag, slot)
       if b then
         local info, q = paint(b, bag, slot)
         local cat, why = ns.BagCategory(info, q)
+        if cat == "free" and special then cat = special end
         if cat == "free" then free = free + 1 end
         local price = PRICED[cat] and shownPrice(info, cat) or 0
         local g = groups[cat]
@@ -264,7 +298,8 @@ local function layout()
       end
       local h = header(i)
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y)
-      local total, slots = 0, #list
+      local total, slots = 0, 0
+      for _, x in ipairs(list) do if x.id ~= 0 or o[1] == "free" then slots = slots + 1 end end
       for _, x in ipairs(list) do total = total + (x.price or 0) end
       -- Plus compact (19/12/2026, « optimise ») : une case par objet, le nombre total dessus (14 piles de flèches : une
       -- case) ; les places libres en une seule case, leur nombre dessus (on y lâche un objet comme dans une place libre)
