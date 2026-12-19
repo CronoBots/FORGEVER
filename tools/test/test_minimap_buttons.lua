@@ -71,7 +71,7 @@ ns.UsageMode = realMode; hub:Hide()
 local path, square = ns.PersoMinimapIcon()
 check("icône : le logo", path == ns.LOGO and square == false)
 local mb = WFOMinimapButton
-check("bouton de la minicarte : le globe seul, sans l'anneau du médaillon", mb and mb.iconFile == ns.LOGO_MINI, mb and tostring(mb.iconFile))
+check("bouton de la minicarte : le médaillon entier, sans l'anneau du jeu", mb and mb.medal and mb.iconFile == ns.LOGO, mb and tostring(mb.iconFile))
 -- Sections de la fenêtre : la classe du personnage, le tabard blanc de la guilde
 local icons = {}
 for _, s in ipairs(ns._HubSections()) do icons[s.key] = s.icon end

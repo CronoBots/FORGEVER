@@ -8,9 +8,6 @@ local ADDON, ns = ...
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
 ns.LOGO = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
--- Logo des boutons ronds de la minicarte : le globe et son F seuls, l'anneau doré du jeu faisant le cadre (19/12/2026 :
--- « le logo n'est toujours pas bien affiché » : l'anneau du médaillon doublait celui du jeu et rapetissait le F)
-ns.LOGO_MINI = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo_mini"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
 -- Icône du bouton : le logo (rond, fond transparent, lisible à 20 px), pour tout le monde
@@ -82,15 +79,27 @@ end
 local function makeButton(name, dbKey, defAngle, icon, square)
   local b = CreateFrame("Button", name, Minimap)
   b.dbKey, b.defAngle = dbKey, defAngle
-  b:SetSize(31, 31)
+  -- Logo : le médaillon entier, sans l'anneau du jeu (il en a déjà un), à la taille des boutons voisins (19/12/2026 :
+  -- « le logo est toujours dégueu » : dans l'anneau du jeu, il était tout petit, ou coupé)
+  local medal = icon == ns.LOGO and not square
+  b:SetSize(medal and 34 or 31, medal and 34 or 31)
   b:SetFrameStrata("MEDIUM")
   b:SetFrameLevel(8)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
-  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   local ic = b:CreateTexture(nil, "BACKGROUND")
-  b.iconFile = icon == ns.LOGO and ns.LOGO_MINI or icon
-  ic:SetTexture(b.iconFile)
+  b.iconFile, b.medal = icon, medal
+  ic:SetTexture(icon)
+  b.icon = ic
+  if medal then
+    ic:SetAllPoints()
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetTexture(icon); hl:SetBlendMode("ADD"); hl:SetAlpha(0.3)
+    b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onUpdate) end)
+    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+  end
+  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   if square then
     -- Icône carrée du jeu : bords coupés et arrondie, pour tenir dans l'anneau comme le logo
     ic:SetSize(20, 20); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
