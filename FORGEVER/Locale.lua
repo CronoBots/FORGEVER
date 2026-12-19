@@ -784,6 +784,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ceux de tes sacs dont les quêtes sont terminées. Tu choisis lesquels jeter"] = "The ones in your bags whose quests are done. You choose which to throw away",
   ["Ceux de ton camp. En rouge : pas encore appris (dès que tu as ouvert une carte des vols sur ce continent"] = "Those of your faction. In red: not learned yet (once you have opened a flight map on that continent",
   ["Ceux du gestionnaire d'équipement et des ensembles de l'addon"] = "Those of the equipment manager and of the addon's gear sets",
+  ["Ceux du jeu, faits et à faire"] = "The game's own, earned and to do",
   ["Ceux déjà faits, et la remise à zéro"] = "Those already done, and the reset",
   ["Ceux que tu lis : chacun a les prix les plus récents, même sans y passer"] = "The ones you read: everyone gets the latest prices without going there",
   ["Ceux que tu veux garder sous les yeux"] = "The ones you want to keep in sight",

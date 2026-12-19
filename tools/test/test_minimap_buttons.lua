@@ -1,5 +1,5 @@
 -- Minimap : un seul bouton FORGEVER (demandé le 19/12/2026 : « un seul bouton sur la minicarte »). Clic : la fenêtre,
--- sur la dernière section vue (Personnage, Guilde, Hauts faits) ; second clic : fermée ; clic droit : les réglages.
+-- sur la dernière section vue (personnage, guilde) ; second clic : fermée ; clic droit : les réglages.
 -- En haut de la fenêtre, une rangée de sections, seulement celles qui sont utilisées.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -30,11 +30,11 @@ hub:Hide()
 P._scripts.OnClick(P, "RightButton")
 check("clic droit : une seule page Réglages", hub:IsShown() and hub.page == "settings" and clean(hub.pageTitle._text) == "Réglages")
 
--- Sections en haut : Personnage, Guilde et Hauts faits (modules chargés)
+-- Sections en haut : le personnage (son nom) et la guilde ; les hauts faits sont dans le menu du personnage
 local secs = ns._HubSections()
 local names = {}
 for _, s in ipairs(secs) do names[#names + 1] = s.label end
-check("sections : Personnage, Guilde, Hauts faits", table.concat(names, " | ") == "Personnage | Guilde | Hauts faits", table.concat(names, " | "))
+check("sections : le personnage (son nom), Guilde", #names == 2 and names[2] == "Guilde" and names[1] ~= "Hauts faits" and names[1] ~= "", table.concat(names, " | "))
 check("onglets affichés", hub.sections.perso and hub.sections.perso:IsShown() and hub.sections.guild and hub.sections.guild:IsShown())
 hub.sections.guild._scripts.OnClick(hub.sections.guild, "LeftButton")
 check("onglet Guilde : la guilde, son menu", hub.page == "guild" and hub.navGuild and hub.sections.guild.active)
@@ -58,19 +58,13 @@ check("/wfo minimap : bouton caché", not P:IsShown())
 SlashCmdList.WFOPTIMIZER("minimap")
 check("/wfo minimap : revenu", P:IsShown())
 
--- Guilde seulement : plus de section Personnage ; sans le module Hauts faits, une seule section : la rangée disparaît
+-- Guilde seulement : une seule section, la rangée disparaît
 local realMode = ns.UsageMode
 ns.UsageMode = function() return "guild" end
 ns:ShowHub("guild")
 names = {}
 for _, s in ipairs(ns._HubSections()) do names[#names + 1] = s.label end
-check("guilde seulement : Guilde et Hauts faits", table.concat(names, " | ") == "Guilde | Hauts faits", table.concat(names, " | "))
-local PF = ns.HubEnv.PAGE_FUNCS
-local achPage = PF.achievements
-PF.achievements = nil
-ns:ShowHub("guild")
-check("une seule section : pas de rangée", #ns._HubSections() == 1 and not hub.sections.guild:IsShown() and not hub.sections.perso:IsShown())
-PF.achievements = achPage
+check("une seule section : pas de rangée", table.concat(names, " | ") == "Guilde" and not hub.sections.guild:IsShown() and not hub.sections.perso:IsShown(), table.concat(names, " | "))
 ns.UsageMode = realMode; hub:Hide()
 
 -- Icône : celle de la classe du personnage

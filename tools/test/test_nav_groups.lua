@@ -45,13 +45,13 @@ local function views()
 end
 
 -- 1) Le menu : onze sujets et la roue, sur une seule rangée
-local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "chars", "settings" }
+local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "chars", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
-check("onze entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
+check("douze entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
 check("plus de barre d'onglets, plus de menu à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
 local r1, w1 = row()
-local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers | Persos"
+local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers Hauts faits | Persos"
 check("une rangée : toi, tes objets, tes sorties et métiers, tes personnages", r1 == ALL, r1)
 check("elle tient entre le bord et la roue", w1 <= 1200 - 2 - 2 * 14 - 54 and #hub.navSeps == 3, w1)
 check("la roue des réglages à droite, sans nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
@@ -139,7 +139,7 @@ ns:SetConfort("page:upgrades", true)
 check("réaffichée", hub.navButtons.upgrades ~= nil and row() == ALL)
 for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, false) end
 r2 = row()
-check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers | Persos" and #hub.navSeps == 2, r2)
+check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers Hauts faits | Persos" and #hub.navSeps == 2, r2)
 for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, true) end
 check("groupe réaffiché", row() == ALL and #hub.navSeps == 3)
 -- Ordre des boutons choisi par le joueur (Réglages › Menu, vu dans OneForAll)

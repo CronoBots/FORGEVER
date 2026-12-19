@@ -106,12 +106,13 @@ function GetLatestCompletedAchievements() return 776 end
 function GetStatistic(id) return id == 9001 and "42" or "--" end
 local secs = {}
 for _, s in ipairs(ns._HubSections()) do secs[#secs + 1] = s.label end
-check("section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) ~= nil, table.concat(secs, " | "))
+-- (19/12/2026 : « les hauts faits doivent être intégrés au personnage ») : pas de section à part, une entrée du menu
+check("pas de section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) == nil, table.concat(secs, " | "))
 ns:ShowHub("achievements")
-local function navKeys() local t = {}; for _, n in ipairs(ns.NavOrdered("ach")) do t[#t + 1] = n[1] end return table.concat(t, " ") end
-check("menu : résumé, catégories du jeu qui ont des hauts faits, statistiques, étapes, classements", navKeys() == "ach:summary ach:cat:10 ach:cat:20 ach:stats ach:forgever ach:rank settings", navKeys())
-check("ouverte sur le résumé, son menu", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons["ach:cat:10"] ~= nil and not hub.navGuild)
-check("onglet de la section allumé", hub.sections.ach and hub.sections.ach.active)
+local function navKeys() local t = {}; for _, v in ipairs(hub.titleViews.entry and hub.titleViews.entry.views or {}) do t[#t + 1] = v[1] end return table.concat(t, " ") end
+check("titre de la page : résumé, catégories du jeu qui ont des hauts faits, statistiques, étapes, classements", navKeys() == "ach:summary ach:cat:10 ach:cat:20 ach:stats ach:forgever ach:rank", navKeys())
+check("ouverte sur le résumé, dans le menu du personnage", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons.home ~= nil and hub.navButtons.achievements ~= nil and not hub.navGuild and hub.side == "perso")
+check("entrée Hauts faits du menu allumée", hub.navButtons.achievements.bar:IsShown() and not hub.navButtons.home.bar:IsShown())
 local function shownRows()
   local out = {}
   for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.isHead and (r.headCount._text or "") or (r.right2 and r.right2._text or "")) end end
@@ -124,7 +125,7 @@ local av = shownRows()
 check("catégorie Aventure : la sienne puis sa sous-catégorie Exploration", clean(hub.pageTitle._text) == "Aventure" and av:find("Seigneur Valthalak tué", 1, true) and av:find("Exploration | 1 / 2", 1, true), av)
 check("obtenu : en or avec sa date", av:find("Exploration de la forêt d'Elwynn | Obtenu le 12/11/2026", 1, true) ~= nil, av)
 check("à faire : critères faits sur le total", av:find("Exploration de Kalimdor | 2 / 3", 1, true) ~= nil, av)
-check("bouton du menu allumé", hub.navButtons["ach:cat:10"].bar:IsShown() and not hub.navButtons["ach:summary"].bar:IsShown())
+check("entrée du menu toujours allumée, titre avec ses autres pages", hub.navButtons.achievements.bar:IsShown() and hub.titleViews:IsShown())
 -- Clic : ses critères
 for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.title == "Exploration de Kalimdor" then r.data.onClick() end end
 av = shownRows()
@@ -146,6 +147,6 @@ check("un clic : allumées", ns:Confort("achievements") == true)
 ns:SetConfort("achievements", was)
 -- Retour au personnage : son menu revient
 ns:ShowHub("home")
-check("retour au personnage : son menu", hub.navButtons.home ~= nil and hub.navButtons["ach:cat:10"] == nil and hub.side == "perso")
+check("retour à l'accueil : entrée éteinte", hub.navButtons.home.bar:IsShown() and not hub.navButtons.achievements.bar:IsShown() and hub.side == "perso")
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

@@ -119,16 +119,17 @@ local function catIcon(id)
 end
 local function refreshNav()
   for i = #NAV, 1, -1 do NAV[i] = nil end
-  NAV[#NAV + 1] = { "ach:summary", "Résumé", I .. "INV_Misc_Book_09" }
+  NAV[#NAV + 1] = { "ach:summary", "Hauts faits", I .. "Achievement_Level_60" }
   for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "ach:cat:" .. c.id, c.name, catIcon(c.id), title = c.name } end
   if type(rawget(_G, "GetStatisticsCategoryList")) == "function" then NAV[#NAV + 1] = { "ach:stats", "Statistiques", I .. "INV_Misc_Note_01" } end
   NAV[#NAV + 1] = { "ach:forgever", "Étapes FORGEVER", I .. "Achievement_Level_60" }
   NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_Misc_Trophy_03" }
-  NAV[#NAV + 1] = { "settings", "Réglages", I .. "INV_Misc_Gear_01", pin = true }
 end
 refreshNav()
 if ns.AddHubSection then
-  ns.AddHubSection({ key = "ach", label = "Hauts faits", icon = I .. "Achievement_Level_60", page = "achievements", prefix = "ach:", nav = NAV, refresh = refreshNav })
+  -- (une entrée du menu du personnage, ses catégories dans le titre de la page, 19/12/2026)
+  ns.AddHubSection({ key = "ach", label = "Hauts faits", icon = I .. "Achievement_Level_60", page = "achievements", prefix = "ach:", nav = NAV, refresh = refreshNav,
+    inPerso = true, first = "ach:summary", desc = "Ceux du jeu, faits et à faire" })
 end
 
 ns.DeferModule("any", function()
@@ -338,6 +339,7 @@ end
 
 PAGE_FUNCS.achievements = function()
   clearToolbar()
+  pcall(refreshNav) -- (catégories du jeu, pour le titre de la page)
   local view = hub.secView or "ach:summary"
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}

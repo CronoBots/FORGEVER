@@ -153,6 +153,8 @@ function ns._NavView(key)
 end
 -- Vue affichée en ce moment (« wish », « learn »…), et l'entrée du menu qui s'allume
 function ns._PersoView()
+  local sec = ns._HubSectionOf(hub.page)
+  if sec and sec.inPerso then return hub.secView or hub.page end
   if hub.page ~= "profs" then return hub.page end
   return ({ learn = "learn", plan = "plan", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
 end
@@ -172,7 +174,16 @@ local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "gu
 -- Guilde, et celles qu'un module ajoute (ns.AddHubSection : Hauts faits). Une section ajoutée a sa page, son menu
 -- (nav : { adresse, nom, icône }) et ses adresses « préfixe:vue ».
 local HX = { sections = {} } -- (sections, nouveautés : une seule variable, le fichier en a déjà beaucoup)
-function ns.AddHubSection(s) HX.sections[#HX.sections + 1] = s end
+-- inPerso (19/12/2026 : « les hauts faits doivent être intégrés au personnage ») : pas de section à elle, une entrée du
+-- menu du personnage (avant « Persos »), ses vues dans le titre de la page
+function ns.AddHubSection(s)
+  HX.sections[#HX.sections + 1] = s
+  if not s.inPerso then return end
+  for _, n in ipairs(NAV) do if n[1] == s.page then return end end
+  local at = #NAV
+  for i, n in ipairs(NAV) do if n[1] == "chars" then at = i - 1 break end end
+  table.insert(NAV, at, { s.page, s.label, s.icon, s.first, title = s.label, desc = s.desc, views = s.nav })
+end
 function HX.sectionOf(page)
   if type(page) ~= "string" then return nil end
   for _, s in ipairs(HX.sections) do
@@ -2629,7 +2640,7 @@ ns._BuildNav = buildNav
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
 -- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
-ns.NEW_MARKS = { ach = true }
+ns.NEW_MARKS = { achievements = true }
 function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
 function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
 function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end
@@ -2645,10 +2656,12 @@ end
 -- Sections dans l'en-tête : Personnage, Guilde, puis celles des modules (seulement si au moins deux sont là)
 function HX.sectionList()
   local out = {}
-  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = "Personnage", icon = ns.PersoMinimapIcon and ns.PersoMinimapIcon() or "Interface\\Icons\\Achievement_Character_Orc_Male", open = function() return hub.lastPerso or "home" end } end
+  -- (le nom du personnage : « Personnage » ne disait rien, 19/12/2026)
+  local me = UnitName and UnitName("player")
+  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = ns.isStr(me) and me ~= "" and me or "Personnage", icon = ns.PersoMinimapIcon and ns.PersoMinimapIcon() or "Interface\\Icons\\Achievement_Character_Orc_Male", open = function() return hub.lastPerso or "home" end } end
   if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.GUILD_ICON, open = function() return "guild" end } end
   for _, s in ipairs(HX.sections) do
-    if PAGE_FUNCS[s.page] and (not s.ok or s.ok()) then out[#out + 1] = { key = s.key, label = s.label, icon = s.icon, open = function() return hub.secView and HX.sectionOf(hub.secView) == s and hub.secView or s.page end } end
+    if PAGE_FUNCS[s.page] and not s.inPerso and (not s.ok or s.ok()) then out[#out + 1] = { key = s.key, label = s.label, icon = s.icon, open = function() return hub.secView and HX.sectionOf(hub.secView) == s and hub.secView or s.page end } end
   end
   return out
 end
@@ -4338,12 +4351,12 @@ function ns:ShowHub(page)
   -- Côté de la fenêtre : la guilde ou « Mon personnage » (les réglages restent du côté d'où on vient)
   local secNow = HX.sectionOf(hub.page)
   if hub.page == "guild" then hub.side = "guild"
-  elseif secNow then hub.side = secNow.key
+  elseif secNow and not secNow.inPerso then hub.side = secNow.key
   elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
   if hub.page ~= "settings" then ns.db.hubLastPage = hub.page end
   -- Menu : celui de la section où l'on est (les réglages gardent celui d'où l'on vient)
   local wantMenu = guildSide() and "guild" or "perso"
-  for _, s in ipairs(HX.sections) do if hub.side == s.key then wantMenu = s.key end end
+  for _, s in ipairs(HX.sections) do if hub.side == s.key and not s.inPerso then wantMenu = s.key end end
   if wantMenu ~= (hub.navMenu or (hub.navGuild and "guild" or "perso")) then buildNav(hub, wantMenu == "guild" or (wantMenu ~= "perso" and wantMenu)) end
   hub.toolFirst, hub.titleX = false, 0
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
