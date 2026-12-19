@@ -54,7 +54,7 @@ check("gris marqué « à garder » : plus dans Inutile", ids("other") == "4306"
 -- Cases du jeu, aussi pour les icônes des sacs
 local n = 0
 ns._BagIconButtons(function() n = n + 1 end)
-check("icônes des sacs : posées aussi sur ces cases (les 4 places libres en une)", n == 9, n)
+check("icônes des sacs : posées aussi sur ces cases, chaque place libre comprise", n == 12, n)
 -- Combat : rubriques gardées, refaites à la fin
 ITEMS[0][6] = { 858, 1, 0 }
 combat = true
@@ -121,7 +121,10 @@ FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 local rebuilt = ns._BagViewGroups
 FireEvent("PLAYER_MONEY"); RunTimers()
 check("or qui change : les rubriques ne sont pas refaites", ns._BagViewGroups == rebuilt)
--- Plus compact (19/12/2026, « optimise ») : une case par objet avec le total, les places libres en une case
+-- Plus compact (19/12/2026, « optimise ») : une case par objet avec le total ; places libres en une case seulement si
+-- tu le choisis (19/12/2026 : « chaque place libre »)
+check("places libres en une case : coupé au départ", ns:ConfortOn("bagFreeOne") == false)
+ns:SetConfort("bagFreeOne", true); RunTimers()
 ITEMS[0][6], ITEMS[0][4] = nil, nil
 ns._BagViewLayout(); G = ns._BagViewGroups
 local function shownOf(cat) local k, b = 0, nil for _, x in ipairs(G[cat]) do if x.b:IsShown() then k, b = k + 1, x.b end end return k, b end
