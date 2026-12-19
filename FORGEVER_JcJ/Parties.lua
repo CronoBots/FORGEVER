@@ -336,22 +336,37 @@ local function liveBar(frac)
   barFg:SetWidth(math.max(1, ((ns.isNum(W) and W or 220) - 16) * frac))
   barBg:Show(); barFg:Show()
 end
+-- Tes chiffres pour un champ de bataille en file, retrouvé par son nom (parties ordinaires, sinon celles de l'appel)
+local function int(v) local t = tostring(math.floor(v + 0.5)); return (t:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")) end
+local function queueStats(name)
+  if not (ns.BGStats and ns.isStr(name)) then return nil end
+  local ok, list = pcall(ns.BGStats, ns)
+  if not ok or type(list) ~= "table" then return nil end
+  local f, found = ns.Fold(name), nil
+  for _, x in ipairs(list) do
+    if ns.isStr(x.name) and ns.Fold(x.name) == f and (not found or (found.call and not x.call)) then found = x end
+  end
+  return found
+end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
 -- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
 -- (ChampAide.lua), qui les montre dans sa fenêtre au lieu d'en ouvrir une deuxième
-function ns.BGGainsText()
+function ns.BGGainsText(compact)
   if not (cur and ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")) then return nil end
   local h1, hk = honorNow()
   local p1 = pointsNow()
   local mk1, rp = marksNow()
-  local parts = { ns.Tr("Honneur") .. " " .. plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) }
-  local function add(label, v) if v and v > 0 then parts[#parts + 1] = ns.Tr(label) .. " " .. plus(v) end end
+  -- (compact, pour l'aperçu à l'écran : « +12 honneur · +150 rang · aujourd'hui 2/3 »)
+  local function item(label, v) return compact and (plus(v) .. " " .. ns.Tr(label):lower()) or (ns.Tr(label) .. " " .. plus(v)) end
+  local parts = { item("Honneur", cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) }
+  local function add(label, v) if v and v > 0 then parts[#parts + 1] = item(label, v) end end
   add("Rang", cur.p0 and p1 and p1 - cur.p0)
   add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
   add("Réputation", cur.r0 and rp and rp - cur.r0)
   local st = store()
   local d = st and st.days[date("%Y-%m-%d")]
   if d then parts[#parts + 1] = string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n) end
+  if compact then return table.concat(parts, "  ·  ") end
   return ns.Tr("Tes gains :") .. " " .. table.concat(parts, "  ·  ")
 end
 -- Écran de chargement du champ de bataille en fond du compteur (19/12/2026 : « un background du champ de bataille comme
@@ -425,7 +440,22 @@ local function drawLive()
     local est = q.est or (w and w.sec / w.n)
     live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
     live.right:SetText(clock(waited) .. (est and ("  |cff9a9a9a/ " .. minutes(est) .. "|r") or ""))
-    fitLive(0)
+    -- Tes chiffres sur ce champ de bataille (19/12/2026 : « stats de victoire défaite, moyenne de temps de partie,
+    -- honneur et points gagnés ? ») : victoires et défaites, durée moyenne, honneur et points de rang par partie
+    local x = queueStats(q.name)
+    local rows = 0
+    if x then
+      rows = 2
+      local l = x.n - x.w
+      liveRow(1, string.format(ns.Tr(x.w > 1 and "%d victoires" or "%d victoire"), x.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l),
+        string.format(ns.Tr("partie %s"), minutes(x.min * 60)))
+      local gain = {}
+      if x.honorGame then gain[#gain + 1] = int(x.honorGame) .. " " .. ns.Tr("honneur") end
+      local pts = x.ptsGame or x.ptsExp
+      if pts and pts > 0 then gain[#gain + 1] = int(pts) .. " " .. ns.Tr("points de rang") end
+      if #gain > 0 then liveRow(2, ns.Tr("Par partie"), table.concat(gain, " · ")) else rows = 1 end
+    end
+    fitLive(rows)
     liveBar(est and est > 0 and math.min(1, waited / est) or nil)
   else
     -- Plusieurs files : une ligne chacune, avec le temps passé et l'attente estimée

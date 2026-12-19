@@ -105,7 +105,9 @@ ns:SetConfort("bgLive", true)
 FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, EST = 95000, 300000; local live = ns._BGLive()
 
-check("en file : une ligne, temps passé / attente estimée, sans ~", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35  |cff9a9a9a/ 5 min|r" and (not live.lines[1] or not live.lines[1]:IsShown()), live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText())))
+check("en file : une ligne, temps passé / attente estimée, sans ~", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35  |cff9a9a9a/ 5 min|r", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText())))
+check("en file : tes victoires, défaites et durée sur ce champ de bataille", live.lines[1]:IsShown() and live.lines[1]:GetText():find("victoire") ~= nil and live.lines[1]:GetText():find("défaite") ~= nil and live.lines[1].v:GetText():find("^partie %d+ min$") ~= nil, live.lines[1]:GetText() .. " | " .. live.lines[1].v:GetText())
+check("en file : honneur et points de rang par partie", live.lines[2]:IsShown() and live.lines[2]:GetText() == "Par partie" and live.lines[2].v:GetText():find("honneur") ~= nil and live.lines[2].v:GetText():find("points de rang") ~= nil, live.lines[2] and live.lines[2].v:GetText())
 check("en file : la barre avance vers l'attente estimée", ns._BGLiveBar() and ns._BGLiveBar():IsShown())
 local art, artFile = ns._BGLiveArt()
 check("en file : l'écran de chargement du bassin d'Arathi en fond", art and art:IsShown() and artFile == 131820, artFile)
@@ -118,7 +120,7 @@ check("deux files : titre et une ligne par champ de bataille", live.title:GetTex
   and live.lines[1]:GetText() == "Îles des Sombrelances" and live.lines[1].v:GetText() == "1:35  ·  31 min" and live.lines[2]:GetText() == "Bassin Arathi", live.lines[1].v:GetText())
 GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
-EST = 0; ns._BGLive(); check("de nouveau une file : une ligne", live.title:GetText() == "En file : Bassin Arathi" and not live.lines[1]:IsShown() and not live.lines[2]:IsShown())
+EST = 0; ns._BGLive(); check("de nouveau une file", live.title:GetText() == "En file : Bassin Arathi" and live.lines[1]:GetText():find("victoire") ~= nil)
 -- (19/12/2026 : « moyenne notée ne bouge jamais » : à la place proposée, le jeu remet l'attente à zéro)
 WAITED = 240000; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, QS = 0, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
@@ -131,6 +133,7 @@ check("en partie : durée et honneur gagné", live:IsShown() and live.title:GetT
 check("en partie : marques gagnées sur leur ligne, rien à zéro", live.lines[2]:GetText() == "Marques" and live.lines[2].v:GetText() == "+1", live.lines[2]:GetText())
 -- Aide pendant la partie ouverte : les gains vont dans sa fenêtre, une seule fenêtre à l'écran (19/12/2026)
 check("gains en une ligne pour l'aide", (ns.BGGainsText() or ""):find("^Tes gains : Honneur %+150") ~= nil, ns.BGGainsText())
+check("gains compacts pour l'aperçu à l'écran", (ns.BGGainsText(true) or ""):find("^%+150 honneur  ·  %+1 marques") ~= nil, ns.BGGainsText(true))
 local realShown = ns.BGHelperShown
 ns.BGHelperShown = function() return true end
 ns._BGLive(); check("aide ouverte : le compteur se cache", not live:IsShown())

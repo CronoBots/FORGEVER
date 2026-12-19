@@ -526,7 +526,8 @@ function overflow(top)
     end
   end
   walk(top, 1)
-  return math.max(0, math.min(120, (b0 * s0 - low) / s0))
+  -- (au plus 40 px : des cadres vides du jeu, plus bas, repoussaient l'aperçu au milieu de l'écran, 19/12/2026)
+  return math.max(0, math.min(40, (b0 * s0 - low) / s0))
 end
 local ov
 local QUICK = { gains = true, base = true, flag = true, eta = true }
@@ -547,7 +548,8 @@ local function overlayLines(list)
     end
     table.insert(out, 1, { table.concat(parts, "    "), { 1, 1, 1 } })
   end
-  for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { x[1], { 0.8, 0.8, 0.8 }, small = true } end end
+  local g = ns.BGGainsText and ns.BGGainsText(true)
+  for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { g or x[1], { 0.85, 0.85, 0.85 }, small = true } end end
   return out
 end
 local function drawOverlay(list)
@@ -556,6 +558,14 @@ local function drawOverlay(list)
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(400, 20); ov:EnableMouse(false)
     ov:SetFrameStrata("LOW"); ov.lines = {}
+    -- Bande sombre qui s'efface vers les côtés : lisible sur un décor clair (19/12/2026 : « moyen d'optimiser beaucoup plus »)
+    local function half(point, rel, a1, a2)
+      local t = ov:CreateTexture(nil, "BACKGROUND"); t:SetColorTexture(0, 0, 0, 1)
+      t:SetPoint("TOP", ov, "TOP", 0, 3); t:SetPoint("BOTTOM", ov, "BOTTOM", 0, -3)
+      t:SetPoint(point, ov, rel, 0, 0); t:SetWidth(170)
+      if CreateColor then pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(0, 0, 0, a1), CreateColor(0, 0, 0, a2)) else t:SetAlpha(0.3) end
+    end
+    half("RIGHT", "CENTER", 0, 0.5); half("LEFT", "CENTER", 0.5, 0)
   end
   ov:ClearAllPoints()
   local top = topScore()
@@ -582,7 +592,7 @@ local function lines(t)
   if gains then out[#out + 1] = { gains, "", { 1, 0.82, 0 }, true, k = "gains" } end
   if on("bgHelperBases") then
     local list = {}
-    for _, n in pairs(game.nodes) do if n.ends and n.ends - t > -3 then list[#list + 1] = n end end
+    for _, n in pairs(game.nodes) do if n.ends and n.ends - t > 0 then list[#list + 1] = n end end
     table.sort(list, function(x, y) return x.ends < y.ends end)
     for _, n in ipairs(list) do
       local left = n.ends - t
