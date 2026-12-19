@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Sacs rangés par usage (18/12/2026, demandé : « que les items soient séparés selon leur utilisation ») : une fenêtre
 -- pour tous tes sacs, une rubrique par usage, dans un ordre logique (19/12/2026 : pierre de foyer à part, munitions,
 -- métiers avec outils et objets à temps de recharge, marques d'honneur ; objets de quêtes finies dans Inutile ; prix
--- de revente sur les objets inutiles et d'artisanat ; roue des réglages des sacs). Réglages › Cadres › Icônes des sacs, coupé au départ : coupé, les sacs du jeu restent tels quels.
+-- du marchand sur les objets inutiles, de l'HV sur l'artisanat ; roue des réglages des sacs). Réglages › Cadres › Icônes des sacs, coupé au départ : coupé, les sacs du jeu restent tels quels.
 -- Les cases sont celles du jeu (modèle ContainerFrameItemButtonTemplate des fenêtres de sacs de Blizzard,
 -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua, branche forever) : clic gauche, clic droit, glisser, Maj + clic
 -- pour couper une pile, vente chez le marchand… exactement comme dans les sacs du jeu, aucune action faite par l'addon.
@@ -13,9 +13,10 @@ local ADDON, ns = ...
 
 local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
 local ORDER = {
-  { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "ammo", "Munitions" }, { "cons", "Consommables" },
+  { "hearth", "Pierre de foyer" }, { "equip", "Équipement" }, { "cons", "Consommables" },
   { "prof", "Métiers" }, { "craft", "Artisanat" }, { "marks", "Marques d'honneur" }, { "quest", "Quêtes" },
   { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
+  { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
 -- Rubriques dont chaque objet montre son prix de revente (et la rubrique le total)
 local PRICED = { junk = true, craft = true }
@@ -79,6 +80,14 @@ local function sellPrice(info)
   local ok, p = pcall(function() return select(11, C_Item.GetItemInfo(info.itemID)) end)
   return (ok and ns.isNum(p) and p or 0) * (info.stackCount or 1)
 end
+-- Prix montré (19/12/2026 : « celui du marchand pour les objets inutiles et de l'HV pour le reste ») : l'inutile au prix
+-- du marchand ; l'artisanat à ce qu'il vaut vraiment à l'HV (rien tant que l'HV n'en a pas vu)
+local function shownPrice(info, cat)
+  if cat == "junk" then return sellPrice(info) end
+  if not (info and ns.AHValue) then return 0 end
+  local ok, p = pcall(ns.AHValue, ns, info.itemID, info.hyperlink)
+  return (ok and ns.isNum(p) and p > 0) and math.floor(p * (info.stackCount or 1)) or 0
+end
 ns._BagSellPrice = sellPrice -- (tests)
 -- Indice du prix : la plus grande pièce seulement (« 3 » et une pièce d'or), pour tenir sur la case
 local COINS = { { 10000, "Interface\\MoneyFrame\\UI-GoldIcon" }, { 100, "Interface\\MoneyFrame\\UI-SilverIcon" }, { 1, "Interface\\MoneyFrame\\UI-CopperIcon" } }
@@ -92,6 +101,18 @@ end
 
 local win, holders, pool, heads = nil, {}, {}, {}
 local priceText, priceID, doneID = {}, {}, {} -- (prix affiché, objet qu'il concerne, objet de quête finie, par case)
+-- Case qui en représente plusieurs (piles identiques réunies, places libres en une case) : { id = objet ou 0, slots }
+local merged = {}
+local function mergedCount(m)
+  local n = 0
+  for _, t in ipairs(m.slots) do
+    local ok, i = pcall(C_Container.GetContainerItemInfo, t[1], t[2])
+    i = ok and type(i) == "table" and i or nil
+    if m.id == 0 then if not i then n = n + 1 end
+    elseif i and i.itemID == m.id then n = n + (i.stackCount or 1) end
+  end
+  return n
+end
 ns._BagPriceText = priceText -- (tests)
 local function holder(bag)
   local h = holders[bag]
@@ -138,7 +159,8 @@ local function paint(b, bag, slot)
     b:SetItemButtonTexture(tex)
     b:SyncAppearanceWithHasItem()
     SetItemButtonQuality(b, info and info.quality, info and info.hyperlink, false, info and info.isBound)
-    SetItemButtonCount(b, info and info.stackCount)
+    local m = merged[b]
+    SetItemButtonCount(b, (m and ((info and info.itemID) or 0) == m.id) and mergedCount(m) or (info and info.stackCount))
     SetItemButtonDesaturated(b, (info and info.isLocked) or (info and doneID[b] == info.itemID))
     b:UpdateQuestItem(q.isQuestItem, q.questID, q.isActive)
     b:UpdateNewItem(info and info.quality)
@@ -177,6 +199,8 @@ local function layout()
   local groups = {}
   for _, o in ipairs(ORDER) do groups[o[1]] = {} end
   local free = 0
+  merged = {}
+  local stackOn, freeOne = ns:ConfortOn("bagStack"), ns:ConfortOn("bagFreeOne")
   for _, bag in ipairs(bags()) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
     n = ok and n or 0
@@ -186,9 +210,9 @@ local function layout()
         local info, q = paint(b, bag, slot)
         local cat, why = ns.BagCategory(info, q)
         if cat == "free" then free = free + 1 end
-        local price = PRICED[cat] and sellPrice(info) or 0
+        local price = PRICED[cat] and shownPrice(info, cat) or 0
         local g = groups[cat]
-        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done" }
+        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
         -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
         if price > 0 and not priceText[b] then
           priceText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
@@ -228,9 +252,36 @@ local function layout()
       end
       local h = header(i)
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y)
-      local total = 0
+      local total, slots = 0, #list
       for _, x in ipairs(list) do total = total + (x.price or 0) end
-      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. #list .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
+      -- Plus compact (19/12/2026, « optimise ») : une case par objet, le nombre total dessus (14 piles de flèches : une
+      -- case) ; les places libres en une seule case, leur nombre dessus (on y lâche un objet comme dans une place libre)
+      if o[1] == "free" and freeOne then
+        local m = { id = 0, slots = {} }
+        for k, x in ipairs(list) do m.slots[#m.slots + 1] = { x.bag, x.slot }; if k > 1 then x.b:Hide() end end
+        merged[list[1].b] = m; pcall(SetItemButtonCount, list[1].b, #list)
+        list = { list[1] }
+      elseif o[1] ~= "free" and stackOn then
+        local out, by = {}, {}
+        for _, x in ipairs(list) do
+          local keep = x.id ~= 0 and by[x.id]
+          if keep then
+            keep.m.slots[#keep.m.slots + 1] = { x.bag, x.slot }; keep.price = keep.price + (x.price or 0); keep.total = keep.total + x.n
+            x.b:Hide()
+          else
+            x.m, x.total = { id = x.id, slots = { { x.bag, x.slot } } }, x.n
+            out[#out + 1] = x; by[x.id] = x
+          end
+        end
+        for _, x in ipairs(out) do
+          if #x.m.slots > 1 then
+            merged[x.b] = x.m; pcall(SetItemButtonCount, x.b, x.total)
+            if priceText[x.b] and x.price > 0 then priceText[x.b]:SetText(ns.BagPriceHint(x.price)) end
+          end
+        end
+        list = out
+      end
+      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
       y = y - HEAD
       for n, x in ipairs(list) do
         local col, row = (n - 1) % COLS, math.floor((n - 1) / COLS)
@@ -257,6 +308,7 @@ local function layout()
   if ns.ScheduleBagArrows then ns:ScheduleBagArrows() end
 end
 ns._BagViewLayout = layout -- (tests)
+ns._BagMerged = function(b) return merged[b] and mergedCount(merged[b]) end -- (tests)
 
 -- En combat : contenu des cases redessiné sur place ; rubriques refaites à la fin du combat
 local dirty = false
@@ -389,5 +441,6 @@ ns.ConfortWhen("bagView", function(active)
   if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
+ns.ConfortWhen({ "bagStack", "bagFreeOne" }, function() if win and win:IsShown() then refresh() end end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end
 function ns.BagViewOpen() gameOpened() end -- (tests)

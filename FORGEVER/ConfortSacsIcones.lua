@@ -11,6 +11,8 @@ local ADDON, ns = ...
 
 ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat.", def = false },
+  { key = "bagStack", parent = "bagView", label = "Piles identiques réunies", desc = "Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case.", def = true },
+  { key = "bagFreeOne", parent = "bagView", label = "Places libres en une seule case", desc = "Leur nombre est écrit dessus. Tu peux y lâcher un objet comme dans une place libre.", def = true },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
   { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = false },

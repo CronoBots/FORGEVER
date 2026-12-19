@@ -54,7 +54,7 @@ check("gris marqué « à garder » : plus dans Inutile", ids("other") == "4306"
 -- Cases du jeu, aussi pour les icônes des sacs
 local n = 0
 ns._BagIconButtons(function() n = n + 1 end)
-check("icônes des sacs : posées aussi sur ces cases", n == 12, n)
+check("icônes des sacs : posées aussi sur ces cases (les 4 places libres en une)", n == 9, n)
 -- Combat : rubriques gardées, refaites à la fin
 ITEMS[0][6] = { 858, 1, 0 }
 combat = true
@@ -74,13 +74,15 @@ ITEMS[1][5] = { 750, 1, 12 }
 CLASS[6948], CLASS[2512], CLASS[20560], CLASS[2901], CLASS[750] = 15, 6, 15, 7, 12
 ns.QuestLeftover = function(id) return id == 750 end
 local PRICE = { [2589] = 10, [2592] = 25, [20000] = 12500, [750] = 0 }
+local AH = { [2589] = 300, [2592] = 900 }
+ns.AHValue = function(_, id) return AH[id] end
 C_Item.GetItemInfo = function(id) return "x", nil, 1, 1, 1, "", "", 1, "", 1, PRICE[id] or 5 end
 ns._BagViewLayout()
 G = ns._BagViewGroups
 local order = {}
 for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
-check("ordre : foyer, équipement, munitions, consommables, métiers, artisanat, marques, quêtes, autres, inutile, libres",
-  table.concat(order, " ") == "hearth equip ammo cons prof craft marks quest other junk free", table.concat(order, " "))
+check("ordre : foyer, équipement, consommables, métiers, artisanat, marques, quêtes, autres, inutile, libres, munitions tout en bas",
+  table.concat(order, " ") == "hearth equip cons prof craft marks quest other junk free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
 check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
@@ -89,7 +91,10 @@ check("objet d'une quête finie : dans Inutile", ids("junk"):find("750", 1, true
 local junk750
 for _, x in ipairs(G.junk) do if x.id == 750 then junk750 = x end end
 check("objet de quête finie : marqué", junk750 and junk750.done == true)
-check("prix de revente : la pile, sur les objets d'artisanat", G.craft[1].price == 10 and G.craft[2].price == 25, G.craft[1].price)
+check("artisanat : le prix de l'HV, pas celui du marchand", G.craft[1].price == 300 and G.craft[2].price == 900, G.craft[1].price)
+local j20000
+for _, x in ipairs(G.junk) do if x.id == 20000 then j20000 = x end end
+check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)
 check("indice du prix : la plus grande pièce", ns.BagPriceHint(12500):find("^1|T") ~= nil and ns.BagPriceHint(250):find("^2|T.-Silver") ~= nil and ns.BagPriceHint(0) == "")
 
 
@@ -116,6 +121,17 @@ FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 local rebuilt = ns._BagViewGroups
 FireEvent("PLAYER_MONEY"); RunTimers()
 check("or qui change : les rubriques ne sont pas refaites", ns._BagViewGroups == rebuilt)
+-- Plus compact (19/12/2026, « optimise ») : une case par objet avec le total, les places libres en une case
+ITEMS[0][6], ITEMS[0][4] = nil, nil
+ns._BagViewLayout(); G = ns._BagViewGroups
+local function shownOf(cat) local k, b = 0, nil for _, x in ipairs(G[cat]) do if x.b:IsShown() then k, b = k + 1, x.b end end return k, b end
+local k, b858 = shownOf("cons")
+check("deux piles identiques : une seule case, le total dessus", #G.cons >= 2 and k == 1 and ns._BagMerged(b858) == #G.cons, k .. " " .. #G.cons .. " " .. tostring(ns._BagMerged(b858)) .. " free " .. #G.free)
+local kf, bf = shownOf("free")
+check("places libres : une seule case, leur nombre dessus", #G.free >= 2 and kf == 1 and ns._BagMerged(bf) == #G.free, kf)
+ns:SetConfort("bagStack", false); ns:SetConfort("bagFreeOne", false); RunTimers(); G = ns._BagViewGroups
+check("options coupées : chaque pile et chaque place libre", select(1, shownOf("cons")) == 2 and select(1, shownOf("free")) == #G.free)
+ns:SetConfort("bagStack", true); ns:SetConfort("bagFreeOne", true); RunTimers()
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())
