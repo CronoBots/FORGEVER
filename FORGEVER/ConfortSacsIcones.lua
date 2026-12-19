@@ -137,7 +137,7 @@ local function marksOf(b)
     ag:SetLooping("BOUNCE"); m.anim = ag
   end
   m.lvl = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.lvl:SetPoint("BOTTOMLEFT", 3, 3); m.lvl:SetJustifyH("LEFT")
-  m.boe = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.boe:SetPoint("TOPRIGHT", -2, -3); m.boe:SetJustifyH("RIGHT")
+  m.boe = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.boe:SetPoint("TOPRIGHT", -2, -16) -- (sous la pièce « à vendre » ou le cadenas « à garder »); m.boe:SetJustifyH("RIGHT")
   m.boe:SetTextColor(0.55, 0.85, 1)
   -- Cadre des ensembles : quatre traits fins au bord de l'icône
   m.set = {}
@@ -186,7 +186,8 @@ local function paint(b, bag, slot)
 end
 
 -- Toutes les marques coupées (réglage de départ) : aucun bouton parcouru, sauf une fois pour effacer ce qui était peint
-local ICON_KEYS = { "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame", "bagSetMark", "bagBoE", "bagBankToo" }
+-- (« aussi à la banque » ne fait qu'accompagner les autres marques : seul, il ne demande rien)
+local ICON_KEYS = { "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame", "bagSetMark", "bagBoE" }
 local painted = true -- (au démarrage : un passage pour partir propre)
 local function anyIcon() for _, k in ipairs(ICON_KEYS) do if on(k) then return true end end return false end
 function ns.UpdateBagIcons()
@@ -237,7 +238,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_LOGIN" then hookAll() return end
   local n = NPC[event]
   if n then npc[n[1]] = n[2]; ns.ScheduleBagIcons() return end
-  if CLEAR[event] then wipe(redCache); ns.ScheduleBagIcons() return end
+  -- (seuls les objets en rouge peuvent changer : un objet utilisable le reste ; audit du 19/12/2026, moins de lectures
+  -- d'infobulle après chaque sort ou métier appris)
+  if CLEAR[event] then for k, v in pairs(redCache) do if v then redCache[k] = nil end end; ns.ScheduleBagIcons() return end
   if event == "MODIFIER_STATE_CHANGED" then
     if a1 ~= "LALT" and a1 ~= "RALT" then return end
     local was = same

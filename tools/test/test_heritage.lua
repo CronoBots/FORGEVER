@@ -62,7 +62,7 @@ local function shownRows()
 end
 local sum = shownRows()
 check("résumé : tes points sur le total, prochaines récompenses", sum:find("12 points d'héritage / 300", 1, true) and sum:find("Récompense 15 | Récompense à 15 points (encore 3)", 1, true) and not sum:find("Récompense 10", 1, true), sum)
-check("résumé : défis obtenus sur le total", sum:find("1 défis obtenus sur 6", 1, true) or sum:find("défis obtenus sur", 1, true), sum)
+check("résumé : défis obtenus sur le total (singulier)", sum:find("1 défi obtenu sur 6", 1, true) ~= nil, sum)
 
 ns:ShowHub("her:guide")
 local g = shownRows()

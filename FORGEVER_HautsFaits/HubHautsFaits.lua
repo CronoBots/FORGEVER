@@ -116,7 +116,7 @@ local function row(a, when)
   if not when then v, goal = prog(a) end
   return { title = a.name, titleColor = when and GOLD or GREY, quality = 1, noWish = true, icon = a.icon, sub = a.desc,
     right = a.points > 0 and (a.points .. " pts") or "", rightColor = when and GOLD or GREY,
-    right2 = when and date(FrEn("obtenu le %d/%m/%Y", "earned %m/%d/%Y"), when) or (v and goal > 1 and (int(v) .. " / " .. int(goal)) or FrEn("à faire", "to do")),
+    right2 = when and date(FrEn("obtenu le %d/%m/%Y", "earned %m/%d/%Y"), when) or (ns.AchSoon and ns.AchSoon(a) and FrEn("à venir sur Forever", "coming to Forever")) or (v and goal > 1 and (int(v) .. " / " .. int(goal)) or FrEn("à faire", "to do")),
     pct = not when and v and v > 0 and goal > 1 and (v / goal * 100) or nil, barColor = GOLD, offline = not when or nil }
 end
 local function inCat(key)
@@ -124,12 +124,19 @@ local function inCat(key)
   for _, a in ipairs(ns.ACHIEVEMENTS or {}) do if a.cat == key and ns.AchForMe(a) then out[#out + 1] = a end end
   return out
 end
+-- Comptés : sans ceux qui ne sont pas encore sur Forever (sauf déjà obtenus)
+local function counted(items, g)
+  local d, all = 0, 0
+  for _, a in ipairs(items) do
+    if g[a.id] then d, all = d + 1, all + 1 elseif not (ns.AchSoon and ns.AchSoon(a)) then all = all + 1 end
+  end
+  return d, all
+end
 local function matches(a, q) return q == "" or ns.Fold(a.name):find(q, 1, true) or ns.Fold(a.desc or ""):find(q, 1, true) end
 -- Liste d'une catégorie : à faire d'abord (dans l'ordre de la collection), puis obtenus (les plus récents d'abord)
 local function catRows(key, list, q)
   local g, items = got(), inCat(key)
-  local doneN = 0
-  for _, a in ipairs(items) do if g[a.id] then doneN = doneN + 1 end end
+  local doneN, allN = counted(items, g)
   local function section(sub, title)
     local todo, done = {}, {}
     for _, a in ipairs(items) do
@@ -145,7 +152,7 @@ local function catRows(key, list, q)
     if not (title and ns.HubFolded and ns.HubFolded(fold)) then for _, r in ipairs(show) do list[#list + 1] = r end end
   end
   for _, s in ipairs(SUBS[key] or { { nil, nil } }) do section(s[1], s[2]) end
-  return doneN, #items
+  return doneN, allN
 end
 local function off()
   hub.pageSub:SetText(FrEn("La collection d'origine de WoW, suivie par FORGEVER : ce que tu as déjà fait compte tout de suite.", "WoW's original collection, tracked by FORGEVER: what you already did counts at once."))
@@ -172,7 +179,7 @@ PAGE_FUNCS.achievements = function()
     if not on then return off() end
     filterTool(1)
     local doneN, all = catRows(key, list, q)
-    hub.pageSub:SetText(string.format(FrEn("%d obtenus sur %d.", "%d of %d earned."), doneN or 0, all or 0))
+    hub.pageSub:SetText(string.format(FrEn((doneN or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), doneN or 0, all or 0))
     showRows(list, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter."))
     return
   end
@@ -210,7 +217,7 @@ PAGE_FUNCS.achievements = function()
   hub.pageSub:SetText(FrEn("La collection d'origine de WoW, par catégorie dans le menu. Ceux obtenus en or avec leur date, les autres en gris avec leur avancement.",
     "WoW's original collection, by category in the menu. Earned ones in gold with their date, the rest in grey with their progress."))
   list[#list + 1] = { header = FrEn("Avancement", "Progress") }
-  list[#list + 1] = { title = string.format(FrEn("%d hauts faits obtenus sur %d", "%d of %d achievements earned"), n, total), titleColor = GOLD, quality = 1, noWish = true,
+  list[#list + 1] = { title = string.format(FrEn(n > 1 and "%d hauts faits obtenus sur %d" or "%d haut fait obtenu sur %d", "%d of %d achievements earned"), n, total), titleColor = GOLD, quality = 1, noWish = true,
     icon = I .. "Achievement_Level_60", sub = string.format(FrEn("%d points", "%d points"), p), right = string.format("%d %%", total > 0 and math.floor(n / total * 100) or 0),
     pct = total > 0 and n / total * 100 or nil, barColor = GOLD }
   local g = got()
@@ -218,11 +225,10 @@ PAGE_FUNCS.achievements = function()
   for _, c in ipairs(ns.ACH_CATS or {}) do cats[#cats + 1] = { key = c.key, name = FrEn(c.n[1], c.n[2]) } end
   cats[#cats + 1] = { key = "forgever", name = "Étapes FORGEVER", view = "ach:forgever" }
   for _, c in ipairs(cats) do
-    local items, d = inCat(c.key), 0
-    for _, a in ipairs(items) do if g[a.id] then d = d + 1 end end
-    if #items > 0 then
-      list[#list + 1] = { title = c.name, quality = 1, noWish = true, icon = I .. (CAT_ICON[c.key] or "INV_Misc_PocketWatch_01"), sub = d .. " / " .. #items,
-        right = string.format("%d %%", math.floor(d / #items * 100)), pct = d > 0 and d / #items * 100 or nil, barColor = GOLD,
+    local d, n = counted(inCat(c.key), g)
+    if n > 0 then
+      list[#list + 1] = { title = c.name, quality = 1, noWish = true, icon = I .. (CAT_ICON[c.key] or "INV_Misc_PocketWatch_01"), sub = d .. " / " .. n,
+        right = string.format("%d %%", math.floor(d / n * 100)), pct = d > 0 and d / n * 100 or nil, barColor = GOLD,
         onClick = function() ns:ShowHub(c.view or ("ach:cat:" .. c.key)) end }
     end
   end

@@ -232,7 +232,7 @@ local function fill()
     r.name:SetShown(head); r.time:SetShown(head); r.who:SetShown(head)
     if head then
       r.name:ClearAllPoints(); r.name:SetPoint("TOPLEFT", 0, -top)
-      r.name:SetText(ns.ShortName(m.who)); r.name:SetTextColor(rgb(classColor(m.class)))
+      ns.SetShownText(r.name, ns.ShortName(m.who)); r.name:SetTextColor(rgb(classColor(m.class)))
       r.time:SetText(date("%H:%M", m.t)); r.time:SetTextColor(rgb(s.muted))
       top = top + 17
     end
@@ -447,7 +447,7 @@ GUILD_TABS.overview = function()
     local tags = ""
     if who and who ~= x.name then tags = tags .. " · |cff9a9a9areroll de " .. ns.ShortName(who) .. "|r" end
     if not m then tags = tags .. " · |cff9a9a9asans l'addon|r" end
-    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(m, x.r.class) or classIcon(x.r.class), quality = 1, online = true,
+    list[#list + 1] = { rawTitle = true, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(m, x.r.class) or classIcon(x.r.class), quality = 1, online = true,
       sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or "") .. tags,
       right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
       onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
@@ -520,7 +520,7 @@ local function memberSheet(name)
   if r.rank then who[#who + 1] = r.rank end
   hub.pageSub:SetText("Fiche de " .. ns.ShortName(name) .. " : équipement, métiers, JcJ et harmonisations (partagés par l'addon).")
   local list = {}
-  list[#list + 1] = { key = "sheet:" .. name, title = ns.ShortName(name), titleColor = classColor(class), icon = classIcon(class), quality = 1,
+  list[#list + 1] = { key = "sheet:" .. name, rawTitle = true, title = ns.ShortName(name), titleColor = classColor(class), icon = classIcon(class), quality = 1,
     sub = table.concat(who, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
     right2 = (r.online and r.zone and r.zone ~= "") and r.zone or "", online = r.online and true or false, pct = m and m.pct }
   if not m then
@@ -612,7 +612,7 @@ local function memberSheet(name)
     list[#list + 1] = { header = "Autres personnages", count = #alts }
     for _, n in ipairs(alts) do
       local x = members[n]
-      list[#list + 1] = { title = ns.ShortName(n) .. (n == main and "  |cffffd100(principal)|r" or ""), titleColor = classColor(x.class),
+      list[#list + 1] = { rawTitle = true, title = ns.ShortName(n) .. (n == main and "  |cffffd100(" .. ns.Tr("principal") .. ")|r" or ""), titleColor = classColor(x.class),
         icon = classIcon(x.class), quality = 1, sub = "Niveau " .. (x.level or "?") .. " · " .. className(x.class),
         right = x.ilvl and string.format("iLvl %.1f", x.ilvl) or "", onClick = function() openSheet(n) end }
     end
@@ -1305,7 +1305,7 @@ GUILD_TABS.members = function()
       parts[#parts + 1] = ns.RoleText(hr.role or "D")
       if head ~= p.main then parts[#parts + 1] = "|cff9a9a9areroll de " .. ns.ShortName(p.main) .. "|r" end
       local row = {
-        title = ns.ShortName(head), titleColor = classColor(hr.class), icon = ns.SpecIcon(hr) or classIcon(hr.class),
+        rawTitle = true, title = ns.ShortName(head), titleColor = classColor(hr.class), icon = ns.SpecIcon(hr) or classIcon(hr.class),
         _parts = parts, _profs = profs, _old = old and pver or nil,
         sub = "",
         right = hr.ilvl and string.format("iLvl %.1f", hr.ilvl) or "—", right2 = hrr.rank or rr.rank or "",
@@ -1341,7 +1341,7 @@ GUILD_TABS.members = function()
         local m = members[n] or {}
         local ra = roster[n] or {}
         local role = n == p.main and "Personnage principal" or ("Reroll de " .. ns.ShortName(p.main))
-        row._alts[#row._alts + 1] = { indent = 24, title = ns.ShortName(n), titleColor = classColor(m.class), icon = ns.SpecIcon(m) or classIcon(m.class),
+        row._alts[#row._alts + 1] = { indent = 24, rawTitle = true, title = ns.ShortName(n), titleColor = classColor(m.class), icon = ns.SpecIcon(m) or classIcon(m.class),
           sub = string.format("%s · Niv %s · %s · %s", role, m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
           right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "", rightColor = m.ilvl and "accent" or nil, right2Strong = true,
           online = false, offline = true, pct = m.pct, onClick = function() openSheet(n) end,
@@ -1370,7 +1370,7 @@ GUILD_TABS.members = function()
       local wparts = {}
       wparts[#wparts + 1] = "Niv " .. (r.level or "?") .. " · " .. className(r.class)
       if #gp > 0 then wparts[#wparts + 1] = table.concat(gp, ", ") end
-      list[#list + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
+      list[#list + 1] = { rawTitle = true, title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = table.concat(wparts, " · "),
         right = "—", right2 = r.rank or "", right2Strong = true, online = r.online and true or false, offline = not r.online,
         onClick = function() openSheet(name) end, tipLines = { "N'a pas l'addon", "Clic : sa fiche" },
@@ -1451,7 +1451,7 @@ GUILD_TABS.avail = function()
       else parts[#parts] = parts[#parts] .. ", " .. ns.SLOTS[slot]:lower() end
     end
     local n = #w.slots
-    list[#list + 1] = { key = "avail:" .. w.name, title = ns.ShortName(w.name), titleColor = classColor(w.class),
+    list[#list + 1] = { key = "avail:" .. w.name, rawTitle = true, title = ns.ShortName(w.name), titleColor = classColor(w.class),
       icon = ns.SpecIcon(w.rec, w.class) or classIcon(w.class), quality = 1,
       sub = ns.RoleText(w.role, 12) .. "  ·  " .. table.concat(parts, " · "),
       right = n .. " créneau" .. (n > 1 and "x" or ""), onClick = function() openSheet(w.name) end, tip = "Clic : sa fiche" }
@@ -1460,7 +1460,7 @@ GUILD_TABS.avail = function()
   if #res.none > 0 then
     list[#list + 1] = { header = "Pas encore indiqué cette semaine", count = #res.none }
     for _, w in ipairs(res.none) do
-      list[#list + 1] = { key = "avail:" .. w.name, title = ns.ShortName(w.name), titleColor = classColor(w.class),
+      list[#list + 1] = { key = "avail:" .. w.name, rawTitle = true, title = ns.ShortName(w.name), titleColor = classColor(w.class),
         icon = ns.SpecIcon(w.rec, w.class) or classIcon(w.class), quality = 1, sub = ns.RoleText(w.role, 12) .. "  ·  aucun créneau coché",
         onClick = function() openSheet(w.name) end, tip = "Clic : sa fiche" }
     end
@@ -1540,7 +1540,7 @@ GUILD_TABS.events = function()
         table.sort(t, function(p, q) if (p.r.online and 1 or 0) ~= (q.r.online and 1 or 0) then return p.r.online and true or false end return p.name < q.name end)
         for _, x in ipairs(t) do
           local role = x.m and ns.RoleIcon(x.m.role or "D") .. " " or ""
-          list[#list + 1] = { indent = 24, key = key .. ":" .. x.name, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
+          list[#list + 1] = { indent = 24, key = key .. ":" .. x.name, rawTitle = true, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
             sub = role .. text(x), right = x.m and x.m.ilvl and string.format("iLvl %.0f", x.m.ilvl) or "", right2 = x.r.rank or "", online = x.r.online and true or false, offline = not x.r.online,
             tip = "Clic : sa fiche", onClick = function() openSheet(x.name) end, rightColor = color }
         end
@@ -1795,7 +1795,7 @@ GUILD_TABS.crafts = function()
           elseif w.addon then info[#info + 1] = "recettes pas encore lues"
           else info[#info + 1] = "|cff888888sans l'addon : recettes inconnues|r" end
           local cls = memberClass(w.name, members)
-          list[#list + 1] = { key = rkey, indent = 24, title = ns.ShortName(w.name), titleColor = classColor(cls),
+          list[#list + 1] = { key = rkey, indent = 24, rawTitle = true, title = ns.ShortName(w.name), titleColor = classColor(cls),
             icon = classIcon(cls), quality = 1, sub = table.concat(info, "  ·  "),
             right = known and tostring(w.r) or "?", rightColor = (w.r or 0) >= 300 and { 0.3, 1, 0.4 } or nil,
             pct = known and math.min(100, w.r / 3) or nil,
@@ -1859,7 +1859,7 @@ local function memberRow(name, r, m, cls, extraSub)
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
   if #sub == 0 then sub[1] = "|cff888888—|r" end
-  return { key = "m:" .. name, indent = 24, title = ns.ShortName(name), titleColor = classColor(cls), icon = ns.SpecIcon(m, cls) or classIcon(cls), quality = 1,
+  return { key = "m:" .. name, indent = 24, rawTitle = true, title = ns.ShortName(name), titleColor = classColor(cls), icon = ns.SpecIcon(m, cls) or classIcon(cls), quality = 1,
     sub = table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
     right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
     tip = "Clic : sa fiche", onClick = function() openSheet(name) end }
@@ -1982,7 +1982,7 @@ GUILD_TABS.gear = function()
           end
         end
       end
-      list[#list + 1] = { title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
+      list[#list + 1] = { rawTitle = true, title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
         sub = string.format("%s%s%s", "Niv " .. (m.level or "?") .. " · ",
           ((ns.SpecLine(m) or m.spec or className(m.class)):gsub("^MS : ", "")),
           gear and (missing > 0 and string.format("  ·  |cffff6060%d pièce%s sans enchantement ni renfort|r", missing, missing > 1 and "s" or "") or "  ·  |cff59ff70tout est enchanté|r")
@@ -2053,7 +2053,7 @@ GUILD_TABS.att = function()
         local function add(t, label, color)
           table.sort(t, function(p, q) if (p.r.online and 1 or 0) ~= (q.r.online and 1 or 0) then return p.r.online and true or false end return p.name < q.name end)
           for _, x in ipairs(t) do
-            list[#list + 1] = { indent = 24, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
+            list[#list + 1] = { indent = 24, rawTitle = true, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
               sub = label(x), right = "", right2 = x.r.rank or "", online = x.r.online and true or false, offline = not x.r.online,
               tip = "Clic : sa fiche", onClick = function() openSheet(x.name) end, rightColor = color }
           end
@@ -2080,7 +2080,7 @@ GUILD_TABS.me = function()
   local list = {}
   for name, r in pairs(ns:MyChars()) do
     if r.guild == g then
-      list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
+      list[#list + 1] = { rawTitle = true, title = ns.ShortName(name) .. (name == main and "  |cffffd100(" .. ns.Tr("principal") .. ")|r" or "  |cff999999(" .. ns.Tr("reroll") .. ")|r"), titleColor = classColor(r.class),
         icon = ns.SpecIcon(r) or classIcon(r.class), sub = string.format("Niv %s · %s · %s", r.level or "?", (ns.SpecLine(r) or ""):gsub("^MS : ", ""), ns.RoleText(r.role or "D")),
         right = r.ilvl and string.format("iLvl %.1f", r.ilvl) or "—", right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
     end

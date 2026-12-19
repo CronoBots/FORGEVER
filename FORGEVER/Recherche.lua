@@ -356,10 +356,10 @@ local function extraSource(key, kind, gate)
     end
   end }
 end
-SOURCES.book = extraSource("book", ns.FrEn("Livre", "Book"))
-SOURCES.flight = extraSource("flight", ns.FrEn("Vol", "Flight"))
+SOURCES.book = extraSource("book", function() return ns.FrEn("Livre", "Book") end)
+SOURCES.flight = extraSource("flight", function() return ns.FrEn("Vol", "Flight") end)
 SOURCES.transport = extraSource("transport", "Transport")
-SOURCES.trainer = extraSource("trainer", ns.FrEn("Maître", "Trainer"))
+SOURCES.trainer = extraSource("trainer", function() return ns.FrEn("Maître", "Trainer") end)
 SOURCES.pet = extraSource("pet", "Familier")
 SOURCES.talent = extraSource("talent", "Talent", function() return PAGE_FUNCS.talents ~= nil end)
 SOURCES.cquest = extraSource("cquest", "Quête de classe", function() return PAGE_FUNCS.cquests ~= nil end)
@@ -433,7 +433,8 @@ function ns:FindAnything(text, skip, max)
     if not (skip and skip[key]) and #q >= (s.min or 2) then
       local ok, n = pcall(s.run, q, words, function(r, x)
         if not r then return end
-        x._r, x._o, x.kind = r, i, x.kind or s.kind
+        -- (nom du genre lu à l'affichage, langue du jeu connue : audit du 19/12/2026)
+        x._r, x._o, x.kind = r, i, x.kind or (type(s.kind) == "function" and s.kind() or s.kind)
         all[#all + 1] = x
       end)
       if ok then counts[key] = n elseif ns.LogError then pcall(ns.LogError, ns, n) end

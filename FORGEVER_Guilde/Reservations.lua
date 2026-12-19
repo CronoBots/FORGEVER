@@ -370,7 +370,7 @@ local function members(e, who)
     for _, n in ipairs(l) do
       local m, g = all[n], roster[n] or {}
       local class = g.class or m and m.class
-      list[#list + 1] = { key = "resm:" .. n, title = ns.ShortName(n), titleColor = classColor(class), quality = 1, icon = ns.SpecIcon(m, class) or classIcon(class),
+      list[#list + 1] = { key = "resm:" .. n, rawTitle = true, title = ns.ShortName(n), titleColor = classColor(class), quality = 1, icon = ns.SpecIcon(m, class) or classIcon(class),
         online = g.online and true or n == ns.GuildMe(), offline = not g.online and n ~= ns.GuildMe(), sub = text(n), right2 = names[n] == "M" and "Peut-être" or names[n] == "?" and "Pas inscrit" or "",
         tip = "Clic : sa fiche", onClick = function() ns._GuildOpenSheet(n) end }
     end

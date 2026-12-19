@@ -159,7 +159,7 @@ function ns:PvPGear()
   self._pvpGear = { gen = self.valGen, idx = idx, key = key, list = list }
   return list
 end
-local REP = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local REP = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 
 local function call(fn, ...)
   if not fn then return nil end

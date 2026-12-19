@@ -75,6 +75,10 @@ function ns:ScanBank()
   -- Banque pas encore lisible (onglets pas encore connus) : la liste gardée ne change pas
   if size == 0 then return end
   self.db.bank = self.db.bank or {}
+  -- Rien de changé dans l'équipement de la banque (un objet rangé, de l'or) : pas de calculs à refaire (audit du
+  -- 19/12/2026 : chaque changement de sac relançait toutes les comparaisons, banque ouverte)
+  local old = self.db.bank[self.charKey]
+  if type(old) == "table" and table.concat(old, "\1") == table.concat(links, "\1") then return end
   self.db.bank[self.charKey] = links
   self:InvalidateCaches("bags")
 end

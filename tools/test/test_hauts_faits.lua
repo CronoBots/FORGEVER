@@ -134,5 +134,7 @@ check("un clic : allumés", ns:Confort("achievements") == true)
 ns:SetConfort("achievements", was)
 ns:ShowHub("home")
 check("retour à l'accueil : entrée éteinte", hub.navButtons.home.bar:IsShown() and not hub.navButtons.achievements.bar:IsShown() and hub.side == "perso")
+-- Pas encore sur Forever : faction « pas encore dans Forever » (Hydraxiens) à venir, hors du total ; une ouverte compte
+check("Hydraxiens : à venir, hors du total", ns.AchSoon(byId[955]) and not ns.AchSoon(byId[946]))
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

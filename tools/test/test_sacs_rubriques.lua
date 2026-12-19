@@ -104,6 +104,18 @@ local sorted = 0
 C_Container.SortBags = function() sorted = sorted + 1 end
 ns._BagOpened({})
 check("plus de tri des sacs du jeu à l'ouverture (option retirée)", sorted == 0 and ns.ConfortRow("bagSort") == nil, sorted)
+-- Audit du 19/12/2026 : en combat, une case qui change d'objet perd le prix de l'ancien ; l'or seul ne refait pas tout
+local craftBtn = G.craft[1].b
+check("prix posé sur l'objet d'artisanat", ns._BagPriceText[craftBtn] and ns._BagPriceText[craftBtn]:IsShown())
+ITEMS[0][1] = { 858, 1, 0 }
+combat = true
+FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+check("combat : la case a changé d'objet, son prix disparaît", not ns._BagPriceText[craftBtn]:IsShown())
+combat = false
+FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+local rebuilt = ns._BagViewGroups
+FireEvent("PLAYER_MONEY"); RunTimers()
+check("or qui change : les rubriques ne sont pas refaites", ns._BagViewGroups == rebuilt)
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

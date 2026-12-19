@@ -86,19 +86,12 @@ local function legacyPoints(id)
   local v = call(C.GetTraitCurrencyForAchievement, cur, id)
   return ns.isNum(v) and v > 0 and v or nil
 end
--- Ceux que le jeu montre (les cachés, « Masqué : … », restent cachés), comme sa fenêtre
-local function visibleSet()
-  local n = call(rawget(_G, "GetNumFilteredAchievements"))
-  if not (ns.isNum(n) and n > 0 and rawget(_G, "GetFilteredAchievementID")) then return nil end
-  local s = {}
-  for i = 1, n do local id = call(GetFilteredAchievementID, i); if id then s[id] = true end end
-  return s
-end
--- Un haut fait : obtenu par ce personnage (comme la fenêtre du jeu : obtenu sur un autre personnage = pas encore)
+-- Un haut fait : les points d'héritage valent pour tout le compte (audit du 19/12/2026) : obtenu sur un autre personnage
+-- = obtenu, avec une mention
 local function info(cat, i)
   local id, name, points, completed, month, day, year, desc, flags, icon, reward, isGuild, byMe = call(GetAchievementInfo, cat, i)
   if not id then return nil end
-  local done = completed and (byMe ~= false)
+  local done = completed and true or false
   return { id = id, name = name, desc = desc or "", icon = icon, done = done, other = completed and byMe == false,
     date = done and ns.isNum(day) and ns.isNum(month) and ns.isNum(year) and string.format("%02d/%02d/%d", day, month, year < 100 and 2000 + year or year) or nil,
     points = legacyPoints(id) or (ns.isNum(points) and points > 0 and points or nil), reward = reward }
@@ -116,12 +109,13 @@ local function progress(id)
   if n == 1 and crit[1].bar and ns.isNum(crit[1].q) and ns.isNum(crit[1].req) and crit[1].req > 0 then return crit[1].q, crit[1].req, crit end
   return doneN, n, crit
 end
-local function catAll(cat, vis)
+-- Ceux que la fenêtre du jeu montre (sans « tout inclure » : les cachés restent cachés)
+local function catAll(cat)
   local out = {}
-  local n = call(rawget(_G, "GetCategoryNumAchievements"), cat, true) or 0
+  local n = call(rawget(_G, "GetCategoryNumAchievements"), cat) or 0
   for i = 1, n do
     local a = info(cat, i)
-    if a and (not vis or vis[a.id] or a.done) then out[#out + 1] = a end
+    if a then out[#out + 1] = a end
   end
   return out
 end
@@ -158,10 +152,9 @@ local function achRow(a, list)
 end
 
 local function gameCategory(cat, list, q)
-  local vis = visibleSet()
   local doneN, all = 0, 0
   local function section(id, title)
-    local items = catAll(id, vis)
+    local items = catAll(id)
     local todo, done = {}, {}
     for _, a in ipairs(items) do
       all = all + 1
@@ -189,10 +182,9 @@ local function gameCategory(cat, list, q)
 end
 
 local function totals()
-  local vis = visibleSet()
   local doneN, all, pts, per = 0, 0, 0, {}
   local function count(id, top)
-    for _, a in ipairs(catAll(id, vis)) do
+    for _, a in ipairs(catAll(id)) do
       all = all + 1; per[top].all = per[top].all + 1
       if a.done then doneN = doneN + 1; per[top].done = per[top].done + 1; pts = pts + (a.points or 0) end
     end
@@ -205,8 +197,8 @@ end
 local function summary(list)
   local doneN, all, pts, per = totals()
   list[#list + 1] = { header = FrEn("Avancement", "Progress") }
-  list[#list + 1] = { title = string.format(FrEn("%d défis obtenus sur %d", "%d of %d challenges earned"), doneN, all), titleColor = GOLD, quality = 1, noWish = true,
-    icon = I .. "Achievement_Level_60", sub = pts > 0 and string.format(FrEn("%d points hérités", "%d legacy points"), pts) or nil,
+  list[#list + 1] = { title = string.format(FrEn(doneN > 1 and "%d défis obtenus sur %d" or "%d défi obtenu sur %d", "%d of %d challenges earned"), doneN, all), titleColor = GOLD, quality = 1, noWish = true,
+    icon = I .. "Achievement_Level_60", sub = pts > 0 and string.format(FrEn(pts > 1 and "%d points hérités" or "%d point hérité", "%d legacy points"), pts) or nil,
     right = string.format("%d %%", all > 0 and math.floor(doneN / all * 100) or 0), pct = all > 0 and doneN / all * 100 or nil, barColor = GOLD }
   for _, c in ipairs(topCats()) do
     local p = per[c.id]
@@ -358,7 +350,7 @@ local function howTo(a, cat, crit, v, goal)
     local p = myProf(PROF_CAT[cat])
     if p then
       ratio = math.min(1, p.rank / need)
-      line = string.format(FrEn("Ton %s : %d / %d.", "Your %s: %d / %d."), p.name, p.rank, need)
+      line = string.format(FrEn("%s : %d / %d.", "%s: %d / %d."), p.name, p.rank, need)
     elseif v and goal and v > 0 then
       line = string.format(FrEn("Meilleur niveau sur ton compte : %d / %d.", "Best level on your account: %d / %d."), v, goal)
     else
@@ -381,8 +373,8 @@ local function howTo(a, cat, crit, v, goal)
     local need = tonumber((a.name or ""):match("(%d+)")) or 14
     ratio = math.min(1, r / need)
     line = string.format(FrEn("Ton rang : %d sur %d.", "Your rank: %d of %d."), r, need)
-    tips[#tips + 1] = FrEn("Chaque victoire en champ de bataille donne 150 points de rang, une défaite 35 ; la vallée d'Alterac n'en donne pas (guide JcJ de Wowhead Forever, 16/12/2026).",
-      "Each battleground win gives 150 rank points, a loss 35; Alterac Valley gives none (Wowhead Forever PvP guide, 2026-12-16).")
+    tips[#tips + 1] = FrEn("Chaque victoire en champ de bataille donne 150 points de rang, une défaite 35 ; la vallée d'Alterac n'en donne pas.",
+      "Each battleground win gives 150 rank points, a loss 35; Alterac Valley gives none.")
     tips[#tips + 1] = FrEn("La page JcJ montre ta progression de la semaine.", "The PvP page shows your week's progress.")
   elseif KIND_OF[cat] == "rep" then
     local pair = BG_REP[a.id]
@@ -395,7 +387,7 @@ local function howTo(a, cat, crit, v, goal)
     tips[#tips + 1] = FrEn("Chaque partie de ce champ de bataille rapporte de la réputation auprès de ta faction, davantage en gagnant.", "Each game of this battleground earns reputation with your faction, more when you win.")
   elseif KIND_OF[cat] == "season" then
     line = #miss > 0 and (FrEn("Reste : ", "Left: ") .. short(miss, 2)) or a.desc
-    tips[#tips + 1] = FrEn("Quêtes de la semaine du Champ d'honneur : Wizzik Dustfizz, à Gadgetzan, au niveau 60 (guide JcJ de Wowhead Forever).", "Field of Honor weekly quests: Wizzik Dustfizz in Gadgetzan, at level 60 (Wowhead Forever PvP guide).")
+    tips[#tips + 1] = FrEn("Quêtes de la semaine du Champ d'honneur : Wizzik Dustfizz, à Gadgetzan, au niveau 60.", "Field of Honor weekly quests: Wizzik Dustfizz in Gadgetzan, at level 60.")
   else
     line = #miss > 0 and (FrEn("Étape suivante : ", "Next step: ") .. miss[1]) or a.desc
     for _, m in ipairs(miss) do tips[#tips + 1] = FrEn("À faire : ", "To do: ") .. m end
@@ -405,10 +397,9 @@ end
 
 local guideOpen = {}
 local function guide(list, q)
-  local vis = visibleSet()
   local groups, gain, left = {}, 0, 0
   local function collect(id, top, topName)
-    for _, a in ipairs(catAll(id, vis)) do
+    for _, a in ipairs(catAll(id)) do
       if not a.done and matches(a, q) then
         local v, goal, crit = progress(a.id)
         local line, tips, ratio = howTo(a, id, crit, v, goal)
@@ -456,7 +447,7 @@ local function track(list)
   local cid = K and K.LegacyConsts and K.LegacyConsts.LEGACY_POINTS_TRAIT_CURRENCY_ID or 4225
   local max = TR and TR.GetMaxAvailableTraitCurrency and call(TR.GetMaxAvailableTraitCurrency, cid, false)
   list[#list + 1] = { header = FrEn("Parcours Héritage", "Legacy track") }
-  list[#list + 1] = { title = string.format(FrEn("%d points d'héritage", "%d legacy points"), cur) .. (ns.isNum(max) and max > 0 and (" / " .. max) or ""), titleColor = GOLD, quality = 1, noWish = true,
+  list[#list + 1] = { title = string.format(FrEn(cur > 1 and "%d points d'héritage" or "%d point d'héritage", "%d legacy points"), cur) .. (ns.isNum(max) and max > 0 and (" / " .. max) or ""), titleColor = GOLD, quality = 1, noWish = true,
     icon = I .. "Achievement_Level_60", pct = ns.isNum(max) and max > 0 and math.min(100, cur / max * 100) or nil, barColor = GOLD,
     sub = FrEn("Le guide d'évolution, dans le menu, dit où trouver les points qui manquent.", "The progression guide, in the menu, tells where to find the missing points."),
     onClick = function() ns:ShowHub("her:guide") end }
@@ -513,8 +504,8 @@ PAGE_FUNCS.heritage = function()
   if view == "her:guide" then
     hub.pageTitle:SetText("Guide d'évolution")
     local left, gain = guide(list, q)
-    hub.pageSub:SetText(string.format(FrEn("%d défis à faire, %d points d'héritage à gagner. Les plus proches d'abord ; clique sur un défi pour le détail.",
-      "%d challenges to do, %d legacy points to earn. Closest first; click a challenge for details."), left, gain))
+    hub.pageSub:SetText(ns.LANG == "en" and string.format("%d challenges to do, %d legacy points to earn. Closest first; click a challenge for details.", left, gain)
+      or (ns.N(left, "défi à faire", "défis à faire") .. ", " .. ns.N(gain, "point d'héritage à gagner", "points d'héritage à gagner") .. ". Les plus proches d'abord ; clique sur un défi pour le détail."))
     showRows(list, FrEn("Tous les défis sont faits. Bravo !", "Every challenge is done. Well done!"))
     return
   end

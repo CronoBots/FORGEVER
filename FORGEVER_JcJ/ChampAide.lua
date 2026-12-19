@@ -308,11 +308,16 @@ local function call(fn, ...) if not fn then return nil end local ok, a, b = pcal
 local function scanRanks()
   for _, u in ipairs(UNITS) do
     if call(UnitExists, u) and call(UnitIsPlayer, u) then
-      local pvp, name = str(call(UnitPVPName, u)), str(call(UnitName, u))
-      if pvp and name and not game.ranks[name] then
-        local a, b = pvp:find(name, 1, true)
+      local first, last = call(UnitName, u)
+      local pvp, name = str(call(UnitPVPName, u)), str(first)
+      -- (nom complet sur Forever, « Prénom Nom » : c'est lui que donne le tableau des scores ; audit du 19/12/2026)
+      local full = name and str(last) and (name .. " " .. last) or nil
+      if pvp and name and game.ranks[full or name] == nil then
+        local a, b = pvp:find(full or name, 1, true)
+        if not a and full then a, b = pvp:find(name, 1, true) end
         local title = a and strtrim((pvp:sub(1, a - 1) .. " " .. pvp:sub(b + 1))) or nil
-        if title == "" then game.ranks[name] = 0 elseif title then game.ranks[name] = rankOfTitle(title) end
+        local r = (title == "" and 0) or (title and rankOfTitle(title)) or nil
+        if r then game.ranks[name] = r; if full then game.ranks[full] = r end end
       end
     end
   end
@@ -325,7 +330,6 @@ local function scanTeams(t)
   local n = num(call(count)) or 0
   local function team() return { n = 0, heal = 0, class = {}, rs = 0, rn = 0, kb = 0, deaths = 0, dmg = 0, hp = 0, stats = {}, rows = {} } end
   local teams = { [0] = team(), [1] = team() }
-  local myName = str(call(UnitName, "player"))
   game.me = nil
   for i = 1, n do
     local ok, sc = pcall(get, i)
@@ -350,7 +354,7 @@ local function scanTeams(t)
       local row = { name = str(safe(sc.name)), class = str(safe(sc.classToken)), kb = kb, deaths = deaths, dmg = dmg, hp = hp,
         hk = num(safe(sc.honorableKills)), honor = num(safe(sc.honorGained)) }
       T.rows[#T.rows + 1] = row
-      if myName and row.name and row.name:match("^[^%-]+") == myName then game.me = row; row.fac = safe(sc.faction) end
+      if row.name and ns.IsMyName(row.name) then game.me = row; row.fac = safe(sc.faction) end
       local c = str(safe(sc.classToken))
       if c then T.class[c] = (T.class[c] or 0) + 1 end
       local spec = str(safe(sc.talentSpec))
@@ -686,7 +690,12 @@ local function draw()
   local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
   win.right:SetText(dur and dur > 0 and clock(dur) or "")
   -- Largeur faite pour les textes : rien n'est coupé (19/12/2026 : « Horde 15… »)
-  local function sw(fsx) local v = fsx.GetStringWidth and fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
+  -- (largeur du texte sans les ancrages de la fois d'avant : GetUnboundedStringWidth, comme les autres petites fenêtres)
+  local function sw(fsx)
+    local f = fsx.GetUnboundedStringWidth or fsx.GetStringWidth
+    local ok, v = pcall(f, fsx)
+    return ok and ns.isNum(v) and v or 0
+  end
   local need = math.max(330, sw(win.title) + sw(win.right) + 84)
   for i, x in ipairs(list) do
     local r = row(i)

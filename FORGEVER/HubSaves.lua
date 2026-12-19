@@ -41,7 +41,7 @@ PAGE_FUNCS.saves = function()
       if not s and not unknown then n = n + 1 end
       local total = s and s.k or 0 -- (0 : le jeu ne dit pas combien de boss, seulement que le raid est enregistré)
       local all = s and total > 0 and s.d >= total
-      rows[#rows + 1] = { key = "save:" .. r.map .. ":" .. x.key, title = ns.ShortName(x.key), titleColor = classColor(x.c.class), quality = 1, icon = classIcon(x.c.class),
+      rows[#rows + 1] = { key = "save:" .. r.map .. ":" .. x.key, rawTitle = true, title = ns.ShortName(x.key), titleColor = classColor(x.c.class), quality = 1, icon = classIcon(x.c.class),
         sub = s and (total > 0 and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", total) or "Déjà enregistré dans ce raid")
           or (unknown and "Connecte-toi une fois avec lui pour le savoir" or "Pas encore fait cette semaine"),
         right = s and ((all or total == 0) and "Fait" or "Commencé") or (unknown and "?" or "Libre"),

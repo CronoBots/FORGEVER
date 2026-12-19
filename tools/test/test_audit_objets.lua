@@ -265,7 +265,7 @@ C_TooltipInfo.GetBagItem = function() return { lines = red and { { leftColor = {
 local pole = item("INVTYPE_HEAD", { STR = 60 })
 bags(pole)
 local before = #ns:ScanBags()
-red = false; ns:InvalidateCaches("bags")
+red = false; FireEvent("SKILL_LINES_CHANGED"); ns:InvalidateCaches("bags")
 check("objet devenu utilisable : pris en compte au changement de sacs suivant", before == 0 and #ns:ScanBags() == 1)
 C_TooltipInfo.GetBagItem = realTip
 

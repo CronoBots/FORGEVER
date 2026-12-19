@@ -1946,7 +1946,7 @@ PAGE_FUNCS.attune = function()
 end
 
 -- Détail d'un personnage (lignes sous le sien) : lieu, expérience et repos, or, réputations, équipement porté
-local CHAR_REP = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local CHAR_REP = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 local function charDetailRows(list, key, c)
   local m = ns.CharDetail and ns.CharDetail(key) or nil
   local me = key == ns.charKey
@@ -3394,7 +3394,7 @@ local function charsList()
   list[#list + 1] = { header = "Personnages", count = ns.MoneyText(totalMoney) }
   for _, c in ipairs(chars) do
     local r, who = c.r, c.who
-    list[#list + 1] = { key = "char:" .. who, title = ns.ShortName(who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
+    list[#list + 1] = { key = "char:" .. who, rawTitle = true, title = ns.ShortName(who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
       sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
         r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
       right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date("%d/%m %H:%M", r.t)) or "",

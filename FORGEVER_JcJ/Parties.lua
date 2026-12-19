@@ -75,7 +75,7 @@ local function myScore()
   for i = 1, num(call(GetNumBattlefieldScores)) or 0 do
     local sc = call(get, i)
     local nm = type(sc) == "table" and sv(sc.name)
-    if ns.isStr(nm) and nm:match("^[^%-]+") == me then
+    if ns.isStr(nm) and ns.IsMyName(nm) then
       return { kb = num(sv(sc.killingBlows)), hk = num(sv(sc.honorableKills)), deaths = num(sv(sc.deaths)),
         dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)) }
     end
@@ -368,7 +368,7 @@ local function drawLive()
     add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
     add("Réputation", cur.r0 and rp1 and rp1 - cur.r0)
     local d = st and st.days[date("%Y-%m-%d")]
-    if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr("%d victoires sur %d"), d.w, d.n)) end
+    if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(d.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), d.w, d.n)) end
     fitLive(n)
   elseif #qs == 1 then
     local q = qs[1]

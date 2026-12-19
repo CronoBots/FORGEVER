@@ -9,7 +9,7 @@ local GREEN_T, GOLD_T, GREY_T = { 0.35, 1, 0.45 }, { 1, 0.82, 0.3 }, { 0.6, 0.6,
 local ICON = "Interface\\Icons\\"
 local M = function(v) return ns.MoneyText(math.floor((v or 0) + 0.5)) end
 local SRC = { vendor = "chez un marchand", ah = "à l'hôtel des ventes", craft = "à fabriquer" }
-local STANDING = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local STANDING = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 local function again() ns:ShowHub("crates") end
 
 -- Clic : la recette si tu sais le fabriquer pour moins cher, sinon l'objet à l'hôtel des ventes

@@ -436,7 +436,7 @@ zx, zy = zoomAt(Minimap.ZoomIn); ox, oy = zoomAt(Minimap.ZoomOut)
 check("coupée : les boutons du zoom reprennent leur place", zx == -20 and zy == 42 and ox == -36 and oy == 22, tostring(zx) .. "," .. tostring(zy))
 local _, r2 = edge(P); check("coupée : boutons sur le cercle", math.abs(r2 - 109) < 0.5)
 LOADED_ADDONS.ElvUI = true; Minimap._mask = "elvui"; ns:SetConfort("mmSquare", true)
-check("ElvUI : minicarte laissée telle quelle, et c'est dit", Minimap._mask == "elvui" and GetMinimapShape == nil and ns.ConfortRow("mmSquare").note():find("ElvUI"))
+check("ElvUI : minicarte laissée telle quelle, et c'est dit", Minimap._mask == "elvui" and GetMinimapShape == nil and ns.ConfortRow("mmSquare").note():find("autre addon"))
 ns:SetConfort("mmSquare", false); LOADED_ADDONS.ElvUI = nil
 GetMinimapShape = function() return "SQUARE" end; ns:SetConfort("mmSquare", true); check("déjà carrée avec un autre addon : rien", Minimap._mask == "elvui"); ns:SetConfort("mmSquare", false); GetMinimapShape = nil
 SCREEN = {}; ns.ConfortRow("mmMove").run(); check("déplacer la minicarte : le Mode Édition est expliqué", SCREEN[1] and SCREEN[1]:find("Mode Édition"))

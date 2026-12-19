@@ -379,7 +379,7 @@ local ITEMS = {
       -- (en rouge à 2 places ou moins, comme le nombre du sac à dos : ConfortCadres.lua)
       return free and size > 0 and ((free <= 2 and "|cffff6b61" or "") .. free .. " / " .. size .. (free <= 2 and "|r" or "")) or nil
     end,
-    tip = function(tt) local free, size = slots(); add(tt, (free or 0) .. " places libres sur " .. (size or 0) .. ", sans les sacs spéciaux.") end },
+    tip = function(tt) local free, size = slots(); add(tt, (free or 0) .. ((free or 0) > 1 and " places libres sur " or " place libre sur ") .. (size or 0) .. ", sans les sacs spéciaux.") end },
   { key = "durability", label = "Usure", icon = "Trade_BlackSmithing", on = true, events = { "UPDATE_INVENTORY_DURABILITY" },
     text = function()
       local low = worn()

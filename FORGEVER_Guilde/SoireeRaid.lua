@@ -258,7 +258,7 @@ local function memberLine(p, list)
   if p.guest then warn[#warn + 1] = "Pas inscrit" end
   local spec = p.m and (p.m.ms or (type(p.m.specs) == "table" and p.m.specs[1]) or ns.SpecOnly(p.m.spec)) or nil
   local can = p.online and not p.group and p.name ~= ns.GuildMe()
-  list[#list + 1] = { key = "plan:" .. p.name, title = ns.ShortName(p.name), titleColor = classColor(p.class), quality = 1,
+  list[#list + 1] = { key = "plan:" .. p.name, rawTitle = true, title = ns.ShortName(p.name), titleColor = classColor(p.class), quality = 1,
     icon = ns.SpecIcon(p.m, p.class) or classIcon(p.class), online = p.online, offline = not p.online,
     sub = ns.RoleText(p.role, 12) .. (ns.isStr(spec) and spec ~= "" and " · " .. spec or "") .. (p.m and ns.isNum(p.m.ilvl) and string.format(" · iLvl %.0f", p.m.ilvl) or ""),
     right = state, rightColor = color, right2 = table.concat(warn, " · "),

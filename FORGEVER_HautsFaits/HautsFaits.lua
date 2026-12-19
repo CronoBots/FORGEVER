@@ -11,7 +11,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 -- groupe). Tout est coupé tant que l'option l'est. Les défis du jeu (Héritage) ont leur module : FORGEVER_Heritage.
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
-  { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncés comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
 })
 
@@ -30,7 +30,8 @@ local function bgWins()
   for _, b in ipairs({ s and s.maps or {}, s and s.callMaps or {} }) do for _, m in pairs(b) do if type(m) == "table" then w = w + (m.w or 0) end end end
   return w
 end
--- Donjons finis : différents (records, toutes façons de compter) et le plus rapide
+-- Donjons finis : différents (records, toutes façons de compter) et le plus rapide (seulement les temps pris dès
+-- l'entrée : au premier ennemi ou au premier boss, le temps ne couvre pas tout le donjon, audit du 19/12/2026)
 local function dungeons()
   local c = ns.ConfortChar and ns.ConfortChar() or {}
   local seen, n, fast = {}, 0, nil
@@ -38,7 +39,7 @@ local function dungeons()
     for zid, s in pairs(type(c[k]) == "table" and c[k] or {}) do
       if ns.isNum(s) then
         if not seen[zid] then seen[zid], n = true, n + 1 end
-        if not fast or s < fast then fast = s end
+        if k == "runBest" and (not fast or s < fast) then fast = s end
       end
     end
   end
@@ -187,6 +188,27 @@ TEST.enc = function(a) return encDone(a.e) end
 TEST.tabard = function() return call(rawget(_G, "GetInventoryItemID"), "player", 19) ~= nil end
 
 -- Montré à ce camp ? (fac : 0 Horde, 1 Alliance)
+-- Pas encore sur Forever (audit du 19/12/2026) : faction notée « pas encore dans Forever » dans les réputations, ou raid
+-- dont l'ouverture n'est pas passée. Montré « à venir », hors du total tant que personne ne peut l'obtenir.
+local SOON_ZONE = { [686] = 2717, [685] = 2677, [688] = 1977, [689] = 3429, [687] = 3428, [880] = 1977, [881] = 1977,
+  [428] = 2717, [429] = 2717, [425] = 3456 }
+local closedRep
+function ns.AchSoon(a)
+  if type(a) ~= "table" then return false end
+  if a.f then
+    if not closedRep then
+      closedRep = {}
+      for _, r in ipairs(ns.REP_CATALOG or {}) do if r.st == 0 then closedRep[r.id] = true end end
+    end
+    if closedRep[a.f] then return true end
+  end
+  local z = SOON_ZONE[a.id]
+  if z and ns.InstanceOpen then
+    local ok, open = pcall(ns.InstanceOpen, ns, z)
+    if ok and open == false then return true end
+  end
+  return false
+end
 function ns.AchForMe(a)
   if a.fac == nil then return true end
   local f = UnitFactionGroup and UnitFactionGroup("player")
@@ -233,9 +255,10 @@ function ns.AchievementTotals()
   local p, n = 0, 0
   local all = 0
   for _, a in ipairs(LIST) do
-    if ns.AchForMe(a) then
+    local earned = c and c.ach[a.id]
+    if ns.AchForMe(a) and (earned or not ns.AchSoon(a)) then
       all = all + 1
-      if c and c.ach[a.id] then p, n = p + a.points, n + 1 end
+      if earned then p, n = p + a.points, n + 1 end
     end
   end
   return p, n, all
@@ -363,7 +386,16 @@ function ns.AchievementCheck(silent)
     if not c.ach[a.id] and ns.AchForMe(a) then
       local ok, done = pcall(a.test)
       if ok and done then
-        c.ach[a.id] = time()
+        -- (déjà fait à la première fois : date du jeu pour ses hauts faits, sinon aujourd'hui)
+        local when = time()
+        if first and a.t == "game" and a.g then
+          local _, _, _, _, mo, dy, yr = call(rawget(_G, "GetAchievementInfo"), a.g)
+          if ns.isNum(mo) and ns.isNum(dy) and ns.isNum(yr) then
+            local okT, t = pcall(time, { year = yr < 100 and 2000 + yr or yr, month = mo, day = dy, hour = 12 })
+            if okT and ns.isNum(t) then when = t end
+          end
+        end
+        c.ach[a.id] = when
         got = got + 1
         if not (first or silent) then queue[#queue + 1] = a end
       end

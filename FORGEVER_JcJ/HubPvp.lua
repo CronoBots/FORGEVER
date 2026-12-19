@@ -383,9 +383,9 @@ PAGE_FUNCS.pvp = function()
           sub = ns.Tr("Gadgetzan, Wizzik Dustfizz") .. " · " .. ns.Tr(x.ready and "prête à rendre" or "en cours"), right = ns.Tr("points de rang") }
       end
       if #foh.list == 0 then
-        list[#list + 1] = { title = ns.Tr("Quête Field of Honor"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+        list[#list + 1] = { title = ns.Tr("Quête du Champ d'honneur"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
           sub = ns.Tr("Niveau 60, une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée se rattrape.")
-            .. (foh.done > 0 and (" · " .. string.format(ns.Tr("%d faites"), foh.done)) or "") }
+            .. (foh.done > 0 and (" · " .. string.format(ns.Tr(foh.done > 1 and "%d faites" or "%d faite"), foh.done)) or "") }
       end
     end
   end
@@ -400,7 +400,7 @@ PAGE_FUNCS.pvp = function()
       if x.waitMin then wsum, wn = wsum + x.waitMin * x.n, wn + x.n end
     end
     list[#list + 1] = { title = ns.Tr("Tous les champs de bataille"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_02",
-      sub = string.format(ns.Tr("%d parties · %.0f %% gagnées · partie %s"), n, w / n * 100, mins(sec / n))
+      sub = string.format(ns.Tr(n > 1 and "%d parties · %.0f %% gagnées · partie %s" or "%d partie · %.0f %% gagnées · partie %s"), n, w / n * 100, mins(sec / n))
         .. (wn > 0 and (" · " .. ns.Tr("file") .. " " .. mins(wsum / wn)) or "") }
   end
   for _, x in ipairs(bgs) do

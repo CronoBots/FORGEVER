@@ -36,6 +36,7 @@ local function catHasRows(key)
   return false
 end
 local function catShown(c) return (c.side == "all" or sideOn(c.side or "perso")) and catHasRows(c.key) end
+ns.ConfortCatHasRows = catHasRows -- (roue des pages : pas vers un sujet sans réglage visible, Hub.lua)
 
 ---------------------------------------------------------------------------
 -- Général : apparence, parties de l'addon, messages
@@ -69,10 +70,14 @@ local function part(key, label, desc)
     -- (Guilde : aussi son module FORGEVER_Guilde, coché dans la liste des addons du jeu)
     get = function()
       if (ns.db.usageMode or "all") == without then return false end
-      if key == "guild" then local inst, on = ns.ModuleState("FORGEVER_Guilde"); if inst and not on then return false end end
+      if key == "guild" then local inst, on = ns.ModuleState("FORGEVER_Guilde"); if not (inst and on) then return false end end
       return true
     end,
     set = function(v)
+      -- (Guilde sans son dossier installé : rien à allumer, audit du 19/12/2026)
+      if v and key == "guild" and not ns.ModuleState("FORGEVER_Guilde") then
+        ns.Notice("Le module Guilde n'est pas installé : ajoute le dossier FORGEVER_Guilde, puis relance le jeu.") return
+      end
       local two = ns:Confort("module:" .. other)
       if not v and not two then ns.Notice("Il faut garder au moins une des deux parties : active l'autre avant de couper celle-ci.") return end
       ns:SetUsageMode((v and two) and "all" or ((v and key or other) == "perso" and "gear" or "guild"))
@@ -130,9 +135,9 @@ function ns.ConfortAllOn(list)
   for _, k in ipairs(list or {}) do on(k, 0) end
   return n
 end
-local function allOn(list, done, none)
+local function allOn(list, done, none, doneOne)
   local n = ns.ConfortAllOn(list)
-  ns.Notice(n > 0 and string.format(done, n) or none)
+  ns.Notice(n > 0 and string.format((n == 1 and doneOne) or done, n) or none)
   if hub and hub:IsShown() then ns:RebuildHub() end
 end
 ns.ConfortDefine("general", "Allumer d'un clic", {
@@ -140,7 +145,8 @@ ns.ConfortDefine("general", "Allumer d'un clic", {
     desc = "Coupées au départ pour ne rien changer à tes habitudes. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
     run = function()
       allOn(ns.NEW_FEATURES, ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
-        ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."))
+        ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."),
+        ns.FrEn("%d nouveauté allumée. Elle se coupe dans Réglages.", "%d new feature turned on. It can be turned off in Settings."))
     end },
   { key = "setupGuide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
     desc = "Quelques écrans pour choisir tes aides une à une. Rien n'est coché d'avance.",
@@ -152,7 +158,8 @@ ns.ConfortDefine("general", "Allumer d'un clic", {
       for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do list[#list + 1] = k end
       for _, k in ipairs(ns.NEW_FEATURES) do list[#list + 1] = k end
       allOn(list, ns.FrEn("%d fonctions allumées. Chacune se coupe dans Réglages.", "%d features turned on. Each one can be turned off in Settings."),
-        ns.FrEn("Tout est déjà allumé.", "Everything is already on."))
+        ns.FrEn("Tout est déjà allumé.", "Everything is already on."),
+        ns.FrEn("%d fonction allumée. Elle se coupe dans Réglages.", "%d feature turned on. It can be turned off in Settings."))
     end },
 }, 25)
 
@@ -212,7 +219,10 @@ local function menuRows(nav, skip)
   end
   return rows
 end
-ns.ConfortDefine("menu", "Boutons du menu Personnage", menuRows(NAV, { home = true, settings = true })).side = "perso"
+local persoMenuRows = ns.ConfortDefine("menu", "Boutons du menu Personnage", menuRows(NAV, { home = true, settings = true }))
+persoMenuRows.side = "perso"
+-- (une entrée ajoutée par un module chargé après, ns.AddHubSection : Hauts faits, Héritage ; audit du 19/12/2026)
+function ns._PersoMenuRowsRefresh() ns.ConfortSetRows(persoMenuRows, menuRows(NAV, { home = true, settings = true })) end
 local guildMenuRows = ns.ConfortDefine("menu", "Boutons du menu Guilde", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
 guildMenuRows.side = "guild"
 -- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)

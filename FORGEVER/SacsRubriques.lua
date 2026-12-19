@@ -58,17 +58,18 @@ function ns.BagCategory(info, quest)
   if HEARTH[id] then return "hearth" end
   if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0) then return "junk" end
   if type(quest) == "table" and quest.questID then return "quest" end -- (objet qui commence une quête)
-  -- Objet d'une quête finie ou abandonnée : inutile (comme la ligne de son infobulle)
-  if not kept and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
-  if type(quest) == "table" and quest.isQuestItem then return "quest" end
-  if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") then return "marks" end
-  if PROF[id] then return "prof" end
   local classID = classOf[id]
   if classID == nil and C_Item and C_Item.GetItemInfoInstant then
     local ok, _, _, _, _, _, c = pcall(C_Item.GetItemInfoInstant, id)
     classID = ok and c or false
     classOf[id] = classID
   end
+  -- Objet d'une quête finie ou abandonnée : inutile (mêmes gardes que la liste des objets de quête oubliés : objet de
+  -- quête ou invendable, pas verrouillé ; un objet qui se vend peut servir à autre chose)
+  if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
+  if type(quest) == "table" and quest.isQuestItem then return "quest" end
+  if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") then return "marks" end
+  if PROF[id] then return "prof" end
   return CLASS[classID or -1] or "other"
 end
 
@@ -90,7 +91,8 @@ function ns.BagPriceHint(copper)
 end
 
 local win, holders, pool, heads = nil, {}, {}, {}
-local priceText, doneID = {}, {} -- (prix affiché et objet de quête finie, par case)
+local priceText, priceID, doneID = {}, {}, {} -- (prix affiché, objet qu'il concerne, objet de quête finie, par case)
+ns._BagPriceText = priceText -- (tests)
 local function holder(bag)
   local h = holders[bag]
   if not h then h = CreateFrame("Frame", nil, win); h:SetAllPoints(win); h:SetID(bag); holders[bag] = h end
@@ -118,6 +120,11 @@ end
 -- Pour les marques et flèches des sacs (Overlays.lua, ConfortSacsIcones.lua) : aussi sur nos cases
 function ns.BagViewEach(fn) if win and win:IsShown() then each(fn) end end
 
+-- Pièce de camelote du jeu affichée sur la case (chez le marchand, coin en haut à gauche)
+local function junkShown(b)
+  local j = b.JunkIcon
+  return type(j) == "table" and j.IsShown and j:IsShown() and true or false
+end
 -- Contenu d'une case, comme les sacs du jeu le dessinent (ContainerFrameMixin:UpdateItems)
 local function paint(b, bag, slot)
   local okI, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
@@ -141,6 +148,16 @@ local function paint(b, bag, slot)
     if b.SetMatchesSearch then b:SetMatchesSearch(not (info and info.isFiltered)) end
     if GameTooltip and GameTooltip.GetOwner then b:CheckUpdateTooltip(GameTooltip:GetOwner()) end
   end)
+  -- Prix : seulement pour l'objet qu'il concerne (en combat, la case peut changer d'objet sans que les rubriques soient
+  -- refaites) ; décalé quand la pièce de camelote du jeu occupe le coin (chez le marchand)
+  local pt = priceText[b]
+  if pt then
+    if not (info and info.itemID == priceID[b]) then pt:Hide()
+    else
+      local junk = junkShown(b)
+      pt:ClearAllPoints(); pt:SetPoint("TOPLEFT", junk and 15 or 2, -2)
+    end
+  end
   return info, q
 end
 
@@ -175,12 +192,17 @@ local function layout()
         -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
         if price > 0 and not priceText[b] then
           priceText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-          priceText[b]:SetPoint("TOPLEFT", 2, -2); priceText[b]:SetShadowOffset(1, -1)
+          priceText[b]:SetShadowOffset(1, -1)
         end
-        if priceText[b] then priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0) end
-        -- Objet d'une quête finie : grisé, reconnaissable dans Inutile
+        priceID[b] = price > 0 and info and info.itemID or nil
+        if priceText[b] then
+          local junk = junkShown(b)
+          priceText[b]:ClearAllPoints(); priceText[b]:SetPoint("TOPLEFT", junk and 15 or 2, -2)
+          priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0)
+        end
+        -- Objet d'une quête finie : grisé, reconnaissable dans Inutile (et dégrisé s'il ne l'est plus)
         doneID[b] = why == "done" and info and info.itemID or nil
-        if doneID[b] then pcall(SetItemButtonDesaturated, b, true) end
+        pcall(SetItemButtonDesaturated, b, doneID[b] ~= nil or (info and info.isLocked) or false)
       end
     end
     -- Sac retiré ou plus petit : ses cases en trop sont cachées
@@ -221,7 +243,10 @@ local function layout()
     end
   end
   win:SetHeight(-y + 26)
-  win.right:SetText(string.format(ns.Tr("%d places libres"), free))
+  -- Trop haute pour l'écran (sacs pleins, beaucoup de rubriques) : réduite pour tenir
+  local avail = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+  if ns.isNum(avail) and avail > 200 then win:SetScale(math.min(1, (avail - 60) / (-y + 26))) end
+  win.right:SetText(string.format(ns.Tr(free > 1 and "%d places libres" or "%d place libre"), free))
   if win.money and GetMoney then
     local m = GetMoney()
     win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m))
@@ -283,11 +308,20 @@ local function create()
   win.right:ClearAllPoints(); win.right:SetPoint("TOPRIGHT", -54, -8); win.right:SetJustifyH("RIGHT")
   if win.Paint then win:Paint() end
   local ev = CreateFrame("Frame", nil, win)
-  ev:SetScript("OnEvent", function(_, e)
+  ev:SetScript("OnEvent", function(_, e, a1, a2)
     if e == "PLAYER_REGEN_ENABLED" then if dirty then dirty = false; refreshSoon() end return end
-    if e == "ITEM_LOCK_CHANGED" or e == "BAG_UPDATE_COOLDOWN" or e == "INVENTORY_SEARCH_UPDATE" or e == "MERCHANT_SHOW" or e == "MERCHANT_CLOSED" then
-      each(paint); return
+    -- Petits changements : seulement ce qui bouge (une case verrouillée, les temps de recharge, l'or)
+    if e == "ITEM_LOCK_CHANGED" then
+      local b = ns.isNum(a1) and ns.isNum(a2) and pool[a1] and pool[a1][a2]
+      if b then if b:IsShown() then paint(b, a1, a2) end else each(paint) end
+      return
     end
+    if e == "BAG_UPDATE_COOLDOWN" then each(function(b) pcall(b.UpdateCooldown, b, true) end) return end
+    if e == "PLAYER_MONEY" then
+      if win.money and GetMoney then local m = GetMoney(); win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m)) end
+      return
+    end
+    if e == "INVENTORY_SEARCH_UPDATE" or e == "MERCHANT_SHOW" or e == "MERCHANT_CLOSED" then each(paint); return end
     refreshSoon()
   end)
   -- Événements écoutés seulement fenêtre ouverte
@@ -302,6 +336,8 @@ local wasShown -- état de notre fenêtre au début d'une ouverture demandée au
 local function gameOpened()
   if not on() then return end
   if not win then create() end
+  -- Première ouverture en plein combat : les rubriques ne peuvent pas se faire, les sacs du jeu restent ouverts
+  if inCombat() and not laidOut then return end
   if wasShown == nil then wasShown = win:IsShown(); C_Timer.After(0, function() wasShown = nil end) end
   hideGame()
   win:Show()
@@ -341,7 +377,7 @@ local function prewarm()
     for _ = 1, 12 do
       i = i + 1
       local t = todo[i]
-      if not t then return end
+      if not t then if not laidOut and not (win and win:IsShown()) then layout(); win:Hide() end return end
       if not (pool[t[1]] and pool[t[1]][t[2]]) then local b = button(t[1], t[2]); if b then b:Hide() end end
     end
     C_Timer.After(0, step)

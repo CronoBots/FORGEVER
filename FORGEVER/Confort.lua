@@ -25,7 +25,7 @@ ns.CONFORT_CATS = {
   { key = "donjons", label = "Donjons et raids", icon = "Interface\\Icons\\INV_Misc_Key_10", desc = "La petite fenêtre du donjon, l'alerte avant un boss, les jets de butin." },
   { key = "jcj", words = "jcj pvp", label = "Champs de bataille", icon = "Interface\\Icons\\INV_BannerPVP_02", desc = "L'aide pendant la partie, le suivi de tes parties, l'honneur." },
   { key = "alertes", label = "Rappels", icon = "Interface\\Icons\\INV_Misc_Bell_01", desc = "Buffs, usure, recharges, sorts à apprendre, bateaux." },
-  { key = "hautsfaits", label = "Hauts faits", icon = "Interface\\Icons\\Achievement_Level_60", desc = "Les étapes de FORGEVER et leurs annonces." },
+  { key = "hautsfaits", label = "Hauts faits", icon = "Interface\\Icons\\Achievement_Level_60", desc = "Les hauts faits d'origine, tes étapes FORGEVER et leurs annonces." },
   { key = "chasseur", label = "Chasseur et familier", icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", desc = "Ton familier : bonheur, nourriture, techniques." },
   { key = "carte", label = "Carte du monde", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, trajets et quêtes sur la carte." },
   { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },

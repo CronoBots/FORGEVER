@@ -196,7 +196,7 @@ local function Flush()
     ns:RefreshUI()
     -- Page reconstruite tout de suite après une action du joueur ; butin ramassé ou combat : regroupé, et après le combat
     if changed and not (InCombatLockdown and InCombatLockdown()) then ns:RefreshHub()
-    else
+    elseif changed or not ns.PageIgnoresBags() then
       ns:RefreshHubSoon()
       if d.iteminfo and ns.RefreshHubItems then ns:RefreshHubItems() end
     end

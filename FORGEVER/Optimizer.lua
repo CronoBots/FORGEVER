@@ -8,14 +8,21 @@ local function isRed(c)
 end
 
 -- Texte rouge dans l'infobulle = objet inutilisable (niveau, armure, classe…).
--- Lire l'infobulle coûte cher : « utilisable » est gardé par lien jusqu'au prochain niveau. « Inutilisable » n'est pas
--- gardé : apprendre un maniement d'arme ou un métier peut le changer, sans événement du jeu (peu d'objets concernés).
+-- Lire l'infobulle coûte cher : « utilisable » est gardé par lien jusqu'au prochain niveau ; « inutilisable » aussi,
+-- jusqu'au prochain niveau, métier, sort ou recette appris (audit du 19/12/2026 : relu à chaque changement de sac).
+local unusable = {}
 function ns:CanUseBagItem(bag, slot, link)
   self._usable = self._usable or {}
   if link and self._usable[link] then return true end
+  if link and unusable[link] then return false end
   local ok = self:CanUseBagItemRaw(bag, slot)
-  if link and ok then self._usable[link] = true end
+  if link then if ok then self._usable[link] = true else unusable[link] = true end end
   return ok
+end
+do
+  local f = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "NEW_RECIPE_LEARNED" }) do pcall(f.RegisterEvent, f, e) end
+  f:SetScript("OnEvent", function() wipe(unusable) end)
 end
 
 -- Données d'infobulle (C_TooltipInfo) sans ligne rouge ; true si le client ne les fournit pas

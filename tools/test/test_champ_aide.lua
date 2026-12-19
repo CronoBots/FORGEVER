@@ -221,5 +221,9 @@ UIWidgetTopCenterContainerFrame = nil
 -- Hors du champ de bataille
 INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
 check("hors du champ de bataille : fenêtre cachée", text() == "")
+-- Nom complet sur Forever (« Prénom Nom ») : ta ligne du tableau des scores reconnue (audit du 19/12/2026)
+function UnitName(u) if u == "player" then return "Drakotan", "Hurlesang" end end
+check("ta ligne : « Prénom Nom », « Prénom », « Prénom Nom-Royaume »", ns.IsMyName("Drakotan Hurlesang") and ns.IsMyName("Drakotan") and ns.IsMyName("Drakotan Hurlesang-Forever"))
+check("pas la ligne d'un autre", not ns.IsMyName("Drakotan Dubois") and not ns.IsMyName("Zelina"))
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK aide de champ de bataille")

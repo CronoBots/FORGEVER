@@ -916,6 +916,15 @@ end
 -- Nom du personnage connecté. Sur Forever, UnitName rend le prénom puis le nom de famille (à la place du
 -- royaume des autres versions du jeu) : warcraft.wiki.gg, API UnitName (forever 1.60.1). Le nom de famille est
 -- gardé pour ce personnage (GUID) : sa clé ne change plus d'une connexion à l'autre, même s'il arrive tard.
+-- Ta ligne dans un tableau des scores : « Prénom », « Prénom Nom » (nom complet sur Forever) ou « …-Royaume »
+-- (audit du 19/12/2026 : comparer au seul prénom ratait la ligne quand le tableau donne le nom complet)
+function ns.IsMyName(name)
+  if not isStr(name) then return false end
+  local base = name:match("^[^%-]+") or name
+  local first, last = UnitName("player")
+  if not isStr(first) then return false end
+  return base == first or (isStr(last) and last ~= "" and base == first .. " " .. last) or false
+end
 function ns:PlayerFullName()
   local first, last = UnitName("player")
   if not isStr(first) or first == "" then return nil end

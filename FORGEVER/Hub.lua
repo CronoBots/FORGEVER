@@ -182,6 +182,7 @@ function ns.AddHubSection(s)
   local at = #NAV
   for i, n in ipairs(NAV) do if n[1] == "chars" then at = i - 1 break end end
   table.insert(NAV, at, { s.page, s.label, s.icon, s.first, title = s.label, desc = s.desc, views = s.nav })
+  if ns._PersoMenuRowsRefresh then pcall(ns._PersoMenuRowsRefresh) end
 end
 function HX.sectionOf(page)
   if type(page) ~= "string" then return nil end
@@ -201,6 +202,14 @@ function ns.NavPageKeys()
 end
 -- La page existe (ou la page dont c'est une vue : « learn » → Métiers)
 local function hasPage(key) return (PAGE_FUNCS[key] or (ns._PERSO_VIEWS[key] and PAGE_FUNCS.profs)) and true or false end
+-- Vue d'un menu de titre qui s'ouvre vraiment (sa page existe : module coché ; audit du 19/12/2026)
+local function viewOk(key)
+  if hasPage(key) then return true end
+  local s = HX.sectionOf and HX.sectionOf(key)
+  if s and PAGE_FUNCS[s.page] then return true end
+  return type(key) == "string" and key:find("^g:") ~= nil and PAGE_FUNCS.guild ~= nil
+end
+ns._ViewOk = viewOk -- (tests)
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
   { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "JcJ" }, { "ah", "HV" },
@@ -1445,7 +1454,8 @@ local function fillRow(r, d)
   -- badge : insigne d'un rang JcJ (dessin du jeu, sans rognage)
   if d.badge then ns.PvPBadge(r.icon, d.badge, d.horde)
   else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-  r.name:SetText(name or "")
+  -- (nom de joueur : jamais traduit mot à mot, « Lune » reste « Lune » en anglais ; audit du 19/12/2026)
+  if d.rawTitle then ns.SetShownText(r.name, name or "") else r.name:SetText(name or "") end
   local c = d.titleColor or QCOLOR[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
   local plain = d.title and not d.id
@@ -3206,7 +3216,7 @@ local function build()
     local hiddenV = (ns.db and ns.db.hiddenPages) or {}
     for i, v in ipairs(self.entry.views) do
       -- (pages masquées dans Réglages › Menu : plus dans ce menu ; la page principale reste)
-      if i == 1 or v[1] == self.entry[1] or not hiddenV[v[1]] or v[1] == hub.page then list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
+      if viewOk(v[1]) and (i == 1 or v[1] == self.entry[1] or not hiddenV[v[1]] or v[1] == hub.page) then list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
       end
     end
     openChoiceMenu(self, list, function(k) ns:ShowHub(k) end, hub.navGuild and ns._GuildPageKey() or ns._PersoView())
@@ -3615,6 +3625,12 @@ local function fitToolbar()
     elseif hub.page == "guild" and ns.GuildKey() then entry = ns._GuildEntry(ns._GuildPageKey()) end
   end
   if not (entry and entry.views) then entry = nil end
+  -- (une seule vue possible, les autres coupées avec leur module ou masquées : pas de menu)
+  if entry then
+    local n, hiddenV = 0, (ns.db and ns.db.hiddenPages) or {}
+    for _, v in ipairs(entry.views) do if viewOk(v[1]) and (not hiddenV[v[1]] or v[1] == entry[1]) then n = n + 1 end end
+    if n < 2 then entry = nil end
+  end
   tv.entry = entry or false
   tv:SetShown(entry ~= nil); tv.box:SetShown(entry ~= nil)
   local frame = entry and 38 or 0 -- (marge à droite du titre, avec la flèche)
@@ -3692,7 +3708,13 @@ function ns.PageSettingsKey()
   if not hub or hub.page == "settings" or hub.toolFirst then return nil end
   local k = HX.pageSettings[hub.page]
   if not k then return nil end
-  for _, c in ipairs(ns.CONFORT_CATS or {}) do if c.key == k then return k end end
+  for _, c in ipairs(ns.CONFORT_CATS or {}) do
+    if c.key == k then
+      -- (sujet sans réglage visible pour ce personnage, comme Chasseur pour une autre classe : pas de roue)
+      if ns.ConfortCatHasRows and not ns.ConfortCatHasRows(k) then return nil end
+      return k
+    end
+  end
   local r = ns.ConfortRow and ns.ConfortRow(k)
   return r and k or nil
 end
@@ -4002,7 +4024,7 @@ function ns:CooldownTable()
     if p.mine then subParts[#subParts + 1] = "ton personnage" end
     if mainName then subParts[#subParts + 1] = "reroll de " .. mainName end
     if zone and not p.mine then subParts[#subParts + 1] = zone end
-    list[#list + 1] = { title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
+    list[#list + 1] = { rawTitle = true, title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
       noWish = true, online = online and true or false, sub = #subParts > 0 and table.concat(subParts, " · ") or nil, cols = cells,
       tipLines = tips, main = mainName, mine = p.mine and true or false }
   end
@@ -4338,8 +4360,13 @@ function ns:ShowHub(page)
     if hub.page ~= "settings" or hub.side ~= side then hub.query = nil; hub.selKey = false; resetScroll(); keepScroll = 0 end
     hub.side, page = side, "settings"
   end
-  -- Guilde seulement : seules la guilde et les réglages existent
+  -- Guilde seulement : seules la guilde et les réglages existent (une page demandée qui n'y est pas : on le dit, audit
+  -- du 19/12/2026)
+  local asked = page
   if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" and not HX.sectionOf(page) then page = "guild" end
+  if type(asked) == "string" and asked ~= "home" and (asked ~= page or not PAGE_FUNCS[asked]) and ns.Notice then
+    ns.Notice(ns.FrEn("Cette page n'est pas dans ce que tu utilises : Réglages › Ce que tu utilises.", "This page isn't part of what you use: Settings › What you use."))
+  end
   -- Réglages › Apparence : rouvrir sur la dernière page de la session précédente
   local last = not hub.page and ns.ConfortOn and ns:ConfortOn("hubLastPage") and ns.db.hubLastPage or nil
   hub.page = page or hub.page or last or (guildOnly() and "guild" or "home")
@@ -4555,6 +4582,9 @@ function ns:RefreshHub(only)
   self:ShowHub(hub.page)
 end
 
+-- Pages qui ne montrent rien des sacs : un objet ramassé ne les reconstruit pas (audit du 19/12/2026)
+local NO_BAGS = { settings = true, talents = true, achievements = true, heritage = true, guild = true }
+function ns.PageIgnoresBags() return hub ~= nil and hub:IsShown() and NO_BAGS[hub.page] == true end
 -- Rafraîchissement regroupé (messages de la guilde en rafale) : une seule reconstruction toutes les 0,3 s,
 -- et jamais en combat (fait à la sortie du combat)
 local soonPending, soonOnly = false, nil
