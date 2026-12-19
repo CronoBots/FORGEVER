@@ -70,5 +70,13 @@ ns.UsageMode = realMode; hub:Hide()
 -- Icône : le logo FORGEVER, quelle que soit la classe
 local path, square = ns.PersoMinimapIcon()
 check("icône : le logo", path == ns.LOGO and square == false)
+-- Sections de la fenêtre : la classe du personnage, le tabard blanc de la guilde
+local icons = {}
+for _, s in ipairs(ns._HubSections()) do icons[s.key] = s.icon end
+check("section du personnage : icône de sa classe", ns.isStr(icons.perso) and icons.perso:find("ClassIcon_Hunter$") ~= nil, tostring(icons.perso))
+check("section guilde : le tabard blanc", icons.guild == ns.GUILD_ICON, tostring(icons.guild))
+GetFileIDFromPath = function() return nil end
+check("icône de classe absente du jeu : le logo", ns.ClassIcon() == ns.LOGO)
+GetFileIDFromPath = nil
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("MINIMAP OK") end

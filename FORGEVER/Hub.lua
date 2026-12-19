@@ -2655,10 +2655,11 @@ end
 -- Sections dans l'en-tête : Personnage, Guilde, puis celles des modules (seulement si au moins deux sont là)
 function HX.sectionList()
   local out = {}
-  -- (le nom du personnage : « Personnage » ne disait rien, 19/12/2026)
+  -- (le nom du personnage : « Personnage » ne disait rien, 19/12/2026 ; icônes : la classe du personnage, le tabard
+  -- blanc de la guilde, demandé le 19/12/2026)
   local me = UnitName and UnitName("player")
-  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = ns.isStr(me) and me ~= "" and me or "Personnage", icon = ns.LOGO, open = function() return hub.lastPerso or "home" end } end
-  if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.LOGO, open = function() return "guild" end } end
+  if PAGE_FUNCS.home and not guildOnly() then out[#out + 1] = { key = "perso", label = ns.isStr(me) and me ~= "" and me or "Personnage", icon = ns.ClassIcon and ns.ClassIcon() or ns.LOGO, open = function() return hub.lastPerso or "home" end } end
+  if PAGE_FUNCS.guild then out[#out + 1] = { key = "guild", label = "Guilde", icon = ns.GUILD_ICON, open = function() return "guild" end } end
   for _, s in ipairs(HX.sections) do
     if PAGE_FUNCS[s.page] and not s.inPerso and (not s.ok or s.ok()) then out[#out + 1] = { key = s.key, label = s.label, icon = s.icon, open = function() return hub.secView and HX.sectionOf(hub.secView) == s and hub.secView or s.page end } end
   end

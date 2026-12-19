@@ -13,6 +13,19 @@ ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 -- Icône du bouton : le logo (rond, fond transparent, lisible à 20 px), pour tout le monde
 function ns.PersoMinimapIcon() return ns.LOGO, false end
 
+-- Icône officielle de la classe du personnage (section du personnage dans la fenêtre, 19/12/2026 : « le logo du
+-- personnage avec le logo de la classe ») ; classe inconnue ou icône absente du jeu : le logo
+function ns.ClassIcon()
+  local _, cls = UnitClass("player")
+  if not (ns.isStr(cls) and cls ~= "") then return ns.LOGO end
+  local path = "Interface\\Icons\\ClassIcon_" .. cls:sub(1, 1) .. cls:sub(2):lower()
+  if GetFileIDFromPath then
+    local ok, id = pcall(GetFileIDFromPath, path)
+    if ok and not id then return ns.LOGO end
+  end
+  return path
+end
+
 local function place(button)
   local pos = ns.db[button.dbKey]
   local angle = math.rad(pos.angle or button.defAngle)
@@ -85,7 +98,18 @@ local function makeButton(name, dbKey, defAngle, icon, square)
       end)
     end
   else
-    ic:SetSize(21, 21)
+    -- Logo : fond sombre rond du jeu derrière (comme les autres boutons de la minicarte), logo coupé en rond pour
+    -- tenir dans l'anneau sans déborder
+    local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background"); bg:SetSize(22, 22); bg:SetPoint("CENTER", 0, 1)
+    ic:SetSize(22, 22)
+    if b.CreateMaskTexture and ic.AddMaskTexture then
+      pcall(function()
+        local m = b:CreateMaskTexture()
+        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(ic); ic:AddMaskTexture(m)
+      end)
+    end
   end
   ic:SetPoint("CENTER", 0, 1)
   b.icon = ic
