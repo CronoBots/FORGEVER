@@ -25,7 +25,8 @@ local function keys() local t = {} for _, o in ipairs(ns._BagSections()) do t[#t
 local function ids(cat) local t = {} for _, x in ipairs(ns._BagViewGroups[cat] or {}) do t[#t + 1] = x.id end return table.concat(t, ",") end
 
 ns:SetConfort("bagView", true); RunTimers()
-check("réglage sous « Sacs rangés par usage », allumé avec lui", ns.ConfortRow("bagSectionsEdit").parent == "bagView" and ns:ConfortOn("bagSectionsEdit"))
+check("réglage sous « Sacs rangés par usage », coupé d'office", ns.ConfortRow("bagSectionsEdit").parent == "bagView" and not ns:ConfortOn("bagSectionsEdit"))
+ns:SetConfort("bagSectionsEdit", true)
 ns.BagViewOpen(); RunTimers()
 check("ordre d'origine", keys() == "hearth cons prof quest marks other junk craft equip boe free ammo", keys())
 -- Glisser « Artisanat » sur « PdF » : remonté en tête

@@ -9,9 +9,7 @@ local ADDON, ns = ...
 -- C_NamePlate.GetNamePlateForUnit, son cadre UnitFrame.healthBar (Blizzard_NamePlates, branche forever). Lecture
 -- seulement : la barre de nom du jeu n'est pas modifiée, la jauge est un cadre à nous posé dessous.
 
-ns.ConfortDefine("cadres", "Barres de nom", {
-  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace. Verte, orange vers 80 %, rouge quand le monstre est sur toi.", def = false },
-})
+-- (réglage « threatBar » : Réglages › Donjons › Dans l'instance, défini avec les autres aides de donjon, ConfortFamilier.lua)
 
 local bars, spare = {}, {} -- jauge par barre de nom affichée (« nameplate3 » → cadre)
 local WARN = 80

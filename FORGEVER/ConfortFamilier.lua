@@ -52,6 +52,8 @@ ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelperMe", hide = noJcJ, parent = "bgHelper", label = "Ta partie", desc = "Tes coups fatals, victoires, morts, honneur, dégâts et soins, et ta place dans ton camp.", def = true },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
+  -- (la menace compte surtout en groupe : jauge sous les monstres, ConfortMenace.lua)
+  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace. Verte, orange vers 80 %, rouge quand le monstre est sur toi.", def = false },
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
   { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look, ofa = "runTracker.locked" },
   { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", desc = "Aussi en tirant son coin en bas à droite.", def = 100, changed = look,

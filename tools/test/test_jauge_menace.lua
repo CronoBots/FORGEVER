@@ -26,6 +26,7 @@ UnitDetailedThreatSituation = function() return THREAT[1], THREAT[2], THREAT[3] 
 local bars = ns._ThreatBars
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 check("option coupée d'office : aucune jauge", ns.ConfortRow("threatBar").def == false and bars.nameplate1 == nil)
+check("rangée dans Réglages › Donjons, avec les nouveautés à allumer d'un clic", ns.ConfortRow("threatBar") ~= nil and (function() for _, k in ipairs(ns.NEW_FEATURES) do if k == "threatBar" then return true end end end)())
 ns:SetConfort("threatBar", true)
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 local b = bars.nameplate1
