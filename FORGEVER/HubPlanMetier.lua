@@ -362,7 +362,7 @@ function ns._ProfPlan(profs)
   hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". " .. ns.Tr(plan.gather and "Ce qui donne encore des points, dans les zones de ton niveau." or kept and "Le plan que tu suis, gardé tel quel."
     or "Le chemin le moins cher avec les prix de ton royaume, revente au marchand déduite."))
   local mats, missing = {}, 0
-  if crafts then mats, missing = ns:PlanShopping(plan) end
+  if crafts then mats, missing = ns:PlanShopping(plan, kept and rank or nil) end
   local list
   -- Récolte : ce que ta compétence permet déjà (dépecer jusqu'au niveau N, l'herbe ou le filon le plus haut)
   local reach = plan.gather and rank > 0 and ns.GatherReach(line, rank)

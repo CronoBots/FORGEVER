@@ -181,7 +181,8 @@ def main(path):
         if not loc: continue
         srcs = it.get("sources") or []
         if it["id"] in drops:  # un boss d'un raid fermé ne compte pas : l'objet tombe maintenant ailleurs
-            srcs = [s for s in srcs if (s.get("drop") or {}).get("zoneId") not in CLOSED_RAIDS]
+            srcs = [s for s in srcs if (s.get("drop") or {}).get("zoneId") not in CLOSED_RAIDS
+                    and not ("drop" in s and s["drop"].get("difficulty") == 2 and not s["drop"].get("npcId"))]
             if drops[it["id"]] not in srcs: srcs = srcs + [drops[it["id"]]]
         else:
             # « Tombe dans le raid », sans boss (WoWSims, depuis le 14/12/2026) : ce n'est pas le butin des monstres du raid,

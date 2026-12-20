@@ -8,12 +8,16 @@ local fails = 0
 local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
 local function src(id) local d = ns.DBItem(id); return d and d.src or nil end
 check("Étreinte de Darlissa : tombe sur Darlissa", src(278964) == "d:16871:259906:2", src(278964))
-check("Darlissa a un nom", ns.NpcName(259906) == "Darlissa", ns.NpcName(259906))
-for _, id in ipairs({ 278940, 278913, 279498, 280212, 278965, 278975 }) do
+check("Ravus et Darlissa ont un nom", ns.NpcName(259906) == "Ravus and Darlissa", ns.NpcName(259906))
+-- Boss connus depuis le 20/12/2026 (listes de butin relevées, numéros de BigWigs_Forever)
+for id, npc in pairs({ [278940] = 259911, [278913] = 259913, [279498] = 259906, [280212] = 250079, [278965] = 259906, [278975] = 259911 }) do
+  check("objet " .. id .. " : sous son boss", src(id) == "d:16871:" .. npc .. ":2" or src(id) == "d:16597:" .. npc .. ":2", src(id))
+end
+for _, id in ipairs({ 278957, 278972 }) do
   check("objet " .. id .. " : dans le raid, boss pas encore connu", src(id) == "d:16871:-1:2", src(id))
 end
 local d = ns.DBItem(278913)
-check("Cœur d'Umbrinoth : « boss pas encore connu », pas les monstres", d and ns:SourceText(d):find("^Raid : boss pas encore connu") ~= nil, d and ns:SourceText(d))
+check("Cœur d'Umbrinoth : tombe sur Umbrinoth", d and ns:SourceText(d):find("Umbrinoth", 1, true) ~= nil, d and ns:SourceText(d))
 local inRank = false
 for _, x in ipairs((ns:SlotTop(50)[2] or {}).items or {}) do if x.id == 278913 then inRank = true end end
 ns:SetBisMode("raid")

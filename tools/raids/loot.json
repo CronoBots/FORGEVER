@@ -8,7 +8,8 @@
   "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu.",
   "trash : objets que laissent les monstres du raid entre les boss (même page de Method, relevé du 11/12/2026 au soir).",
   "Darlissa (16871, PNJ 259906 dans la base de WoWSims) : objets « Dropped by: Darlissa » des infobulles de Wowhead Forever, relevé du 18/12/2026 (trop peu de victoires connues : kills vide).",
-  "boss_unknown : butin des quatre derniers boss des Profondeurs des Saisons (ouverts le 15/12/2026), boss pas encore connu : article de Wowhead « All New Items Discovered in WoW: Forever Yesterday - Barrow Deeps Final Bosses » (https://www.wowhead.com/forever/news=384265, 16/12/2026). L'objet est rangé dans le raid, sans boss."
+  "boss_unknown : butin des quatre derniers boss des Profondeurs des Saisons (ouverts le 15/12/2026), boss pas encore connu : article de Wowhead « All New Items Discovered in WoW: Forever Yesterday - Barrow Deeps Final Bosses » (https://www.wowhead.com/forever/news=384265, 16/12/2026). L'objet est rangé dans le raid, sans boss.",
+  "Boss des Profondeurs des Saisons (Del'lynar Songwood 259911, Ravus et Darlissa, Sonya Darkhallow 259912, Umbrinoth 259913, boss caché facultatif) et nouveau butin d'Hyjal (6.18) : listes de butin de l'addon OneForAll 6.19 (GPL, relevés de Wowhead Forever et de wowtbc.gg), numéros des boss de BigWigs_Forever ; relevé du 20/12/2026. Un objet déjà rangé sous un autre boss par Wowhead garde ce boss ; count vide."
  ],
  "bosses": [
   {
@@ -336,6 +337,10 @@
     "278298": {
      "name": "Skywarden Pendant",
      "count": null
+    },
+    "278499": {
+     "name": "Kindred Bands",
+     "count": null
     }
    }
   },
@@ -412,6 +417,14 @@
     "278538": {
      "name": "Oath of Elune",
      "count": null
+    },
+    "278540": {
+     "name": "Starlight Throwing Knives",
+     "count": null
+    },
+    "279487": {
+     "name": "Shoulders of the First Priestess",
+     "count": null
     }
    }
   },
@@ -480,6 +493,22 @@
     "278501": {
      "name": "Blackthorne Boots",
      "count": null
+    },
+    "278223": {
+     "name": "Fang of the Forlorn",
+     "count": null
+    },
+    "278321": {
+     "name": "Snowdrift Bindings",
+     "count": null
+    },
+    "278323": {
+     "name": "Great Bear's Mark",
+     "count": null
+    },
+    "278544": {
+     "name": "Wildfang Chainmail",
+     "count": null
     }
    }
   },
@@ -531,6 +560,14 @@
     },
     "278410": {
      "name": "Spaulders of the King's Hunt",
+     "count": null
+    },
+    "278411": {
+     "name": "Legplates of Predatory Instinct",
+     "count": null
+    },
+    "278393": {
+     "name": "Primeval Beast Girdle",
      "count": null
     }
    }
@@ -788,6 +825,54 @@
     "279490": {
      "name": "Vanguard Greathelm",
      "count": null
+    },
+    "278408": {
+     "name": "Chaps of Faded Reverie",
+     "count": null
+    },
+    "278392": {
+     "name": "Grovemender's Cinch",
+     "count": null
+    },
+    "278407": {
+     "name": "Gloves of Flourishing Grace",
+     "count": null
+    },
+    "278409": {
+     "name": "Ashleaf Treads",
+     "count": null
+    },
+    "278446": {
+     "name": "Cloak of the Verdant Conclave",
+     "count": null
+    },
+    "278447": {
+     "name": "Sacred Glade Talwar",
+     "count": null
+    },
+    "278454": {
+     "name": "Astralthorn Dagger",
+     "count": null
+    },
+    "278457": {
+     "name": "Starsong Circlet",
+     "count": null
+    },
+    "278458": {
+     "name": "Bracers of Natural Order",
+     "count": null
+    },
+    "278459": {
+     "name": "Direclaw Greaves",
+     "count": null
+    },
+    "278460": {
+     "name": "Idol of the Wild Court",
+     "count": null
+    },
+    "278522": {
+     "name": "Footpads of the Sisterhood",
+     "count": null
     }
    }
   },
@@ -828,6 +913,30 @@
     "278475": {
      "name": "Gorget of Remorse",
      "count": null
+    },
+    "278507": {
+     "name": "Dream Prison Shackles",
+     "count": null
+    },
+    "278444": {
+     "name": "Boots of Emerald Lightning",
+     "count": null
+    },
+    "278448": {
+     "name": "Lucid Slumber Leggings",
+     "count": null
+    },
+    "278476": {
+     "name": "Bark of the Scale",
+     "count": null
+    },
+    "266152": {
+     "name": "Bough of the World Tree",
+     "count": null
+    },
+    "266151": {
+     "name": "Twisted Bough of the World Tree",
+     "count": null
     }
    }
   },
@@ -859,6 +968,66 @@
     },
     "278488": {
      "name": "Thaloruun, Crown of the Wild King",
+     "count": null
+    },
+    "278481": {
+     "name": "Final Bloom Spaulders",
+     "count": null
+    },
+    "278486": {
+     "name": "Mortal King Legguards",
+     "count": null
+    },
+    "278487": {
+     "name": "Wild God's Favor",
+     "count": null
+    },
+    "278495": {
+     "name": "King's Covenant",
+     "count": null
+    },
+    "279482": {
+     "name": "Mantle of Malignant Ascension",
+     "count": null
+    },
+    "280205": {
+     "name": "Cloak of Wild Majesty",
+     "count": null
+    },
+    "280208": {
+     "name": "Bracers of the Unmade King",
+     "count": null
+    },
+    "280209": {
+     "name": "Gloves of Stolen Divinity",
+     "count": null
+    },
+    "280210": {
+     "name": "Ritualforged Breastplate",
+     "count": null
+    },
+    "280211": {
+     "name": "Bracers of Borrowed Power",
+     "count": null
+    },
+    "280212": {
+     "name": "Band of Fallen Ambition",
+     "count": null
+    },
+    "291869": {
+     "name": "Wild God's Blessing",
+     "count": null
+    },
+    "278427": {
+     "name": "Worldspine Maul",
+     "count": null
+    },
+    "278478": {
+     "name": "Temerabor, Greatsword of Reckoning",
+     "count": null
+    },
+    "280207": {
+     "name": "Amalgamation Splitter",
      "count": null
     }
    }
@@ -1234,7 +1403,7 @@
   {
    "zone": 16871,
    "npc": 259906,
-   "name": "Darlissa",
+   "name": "Ravus and Darlissa",
    "kills": null,
    "items": {
     "278556": {
@@ -1255,6 +1424,234 @@
     },
     "278969": {
      "name": "Idol of Primal Attraction",
+     "count": null
+    },
+    "279498": {
+     "name": "Locket of Forbidden Love",
+     "count": null
+    },
+    "278670": {
+     "name": "Edge of Obsession",
+     "count": null
+    },
+    "278965": {
+     "name": "Lover's Guile",
+     "count": null
+    },
+    "278966": {
+     "name": "Footpads of Secret Trysts",
+     "count": null
+    },
+    "278968": {
+     "name": "Mantle of Desire",
+     "count": null
+    },
+    "279034": {
+     "name": "Corrupted Gloves of the Warden",
+     "count": null
+    },
+    "279035": {
+     "name": "Corrupted Gloves of the Sentinel",
+     "count": null
+    },
+    "279036": {
+     "name": "Corrupted Gloves of the Harbinger",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259911,
+   "name": "Del'lynar Songwood",
+   "kills": null,
+   "items": {
+    "279499": {
+     "name": "Paradox Band",
+     "count": null
+    },
+    "278665": {
+     "name": "Riftbite",
+     "count": null
+    },
+    "278671": {
+     "name": "Parallax",
+     "count": null
+    },
+    "278937": {
+     "name": "Flickerstep Treads",
+     "count": null
+    },
+    "278940": {
+     "name": "Circlet of Preserved Moments",
+     "count": null
+    },
+    "278941": {
+     "name": "Songwood Grasps",
+     "count": null
+    },
+    "278943": {
+     "name": "Bracers of Elsewhere",
+     "count": null
+    },
+    "278945": {
+     "name": "The Uncertain Circle",
+     "count": null
+    },
+    "278971": {
+     "name": "Gloves of Distant Self",
+     "count": null
+    },
+    "278975": {
+     "name": "Inverted Stopwatch",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259912,
+   "name": "Sonya Darkhallow",
+   "kills": null,
+   "items": {
+    "279503": {
+     "name": "Talons of the Iron Raven",
+     "count": null
+    },
+    "278944": {
+     "name": "Waistguard of the Inexorable",
+     "count": null
+    },
+    "278976": {
+     "name": "Footpads of Final Judgment",
+     "count": null
+    },
+    "278977": {
+     "name": "Nightwarden Bindings",
+     "count": null
+    },
+    "278978": {
+     "name": "Bracers of Unending Watch",
+     "count": null
+    },
+    "278979": {
+     "name": "Warden's Resolve",
+     "count": null
+    },
+    "278980": {
+     "name": "Hunter's Trophy",
+     "count": null
+    },
+    "278981": {
+     "name": "Signet of Darkhallow",
+     "count": null
+    },
+    "279037": {
+     "name": "Corrupted Leggings of the Warden",
+     "count": null
+    },
+    "279038": {
+     "name": "Corrupted Leggings of the Sentinel",
+     "count": null
+    },
+    "279039": {
+     "name": "Corrupted Leggings of the Harbinger",
+     "count": null
+    },
+    "269027": {
+     "name": "Sonya's Darkened Glaive",
+     "count": null
+    },
+    "276786": {
+     "name": "Quel'Shalla, the Perfect Darkness",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259913,
+   "name": "Umbrinoth",
+   "kills": null,
+   "items": {
+    "278613": {
+     "name": "Pit Lord Pauldrons",
+     "count": null
+    },
+    "278655": {
+     "name": "Felclaw Gauntlets",
+     "count": null
+    },
+    "278913": {
+     "name": "Umbrinoth's Heart",
+     "count": null
+    },
+    "278924": {
+     "name": "Mooncrusher Handguards",
+     "count": null
+    },
+    "278925": {
+     "name": "Skullforged Pauldrons",
+     "count": null
+    },
+    "278946": {
+     "name": "Deepburn Mantle",
+     "count": null
+    },
+    "278951": {
+     "name": "Darklash Girdle",
+     "count": null
+    },
+    "278956": {
+     "name": "Doomseer Breastplate",
+     "count": null
+    },
+    "278970": {
+     "name": "Legwraps of Gathering Flame",
+     "count": null
+    },
+    "278988": {
+     "name": "Legionmaster's Handgrips",
+     "count": null
+    },
+    "278678": {
+     "name": "Drazhuul, Harvester of Empires",
+     "count": null
+    },
+    "278985": {
+     "name": "Felbrand",
+     "count": null
+    },
+    "278608": {
+     "name": "Demonhide Harness",
+     "count": null
+    },
+    "278917": {
+     "name": "Drape of the Black March",
+     "count": null
+    },
+    "278922": {
+     "name": "Legion Commander Mantle",
+     "count": null
+    },
+    "278923": {
+     "name": "Grips of Tortured Worlds",
+     "count": null
+    },
+    "278926": {
+     "name": "Fallen World Girdle",
+     "count": null
+    },
+    "278986": {
+     "name": "Defiance Waistcord",
+     "count": null
+    },
+    "278990": {
+     "name": "Left Tusk of Umbrinoth",
+     "count": null
+    },
+    "280573": {
+     "name": "Right Tusk of Umbrinoth",
      "count": null
     }
    }
@@ -1387,37 +1784,8 @@
  },
  "boss_unknown": {
   "16871": [
-   269027,
-   278608,
-   278665,
-   278670,
-   278671,
-   278913,
-   278937,
-   278940,
-   278941,
-   278943,
-   278944,
-   278945,
-   278946,
    278957,
-   278965,
-   278966,
-   278968,
-   278971,
-   278972,
-   278975,
-   278976,
-   278977,
-   278978,
-   278979,
-   278980,
-   278981,
-   278988,
-   279498,
-   279499,
-   279503,
-   280212
+   278972
   ]
  }
 }

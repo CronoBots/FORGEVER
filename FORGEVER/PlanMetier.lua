@@ -14,8 +14,11 @@ local _, ns = ...
 -- Récolte : ce qui donne encore des points à ta compétence, dans les zones les plus fournies de ton niveau.
 -- À l'écran : PlanGuide.lua suit le plan étape par étape ; page : HubPlanMetier.lua.
 local CAP = { Journeyman = 150, Expert = 225, Artisan = 300 }
-local COOLDOWN = { [17187] = true, [11479] = true, [11480] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true,
+local COOLDOWN = { [22430] = true, [17187] = true, [11479] = true, [11480] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true,
   [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true, [1317279] = true }
+-- Le cuir se dépèce ou s'achète, jamais fabriqué avec le cuir du dessous comme composant : une retaille bon marché
+-- donnait 360 retailles pour un cuir épais (léger, moyen, lourd, épais, robuste). Ces recettes restent des étapes du plan.
+ns.SKINNED_LEATHER = { [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true }
 -- (une fois par jour ou plus : on ne monte pas avec ; liste de ProfessionFees.lua de OneForAll, dont la Légionite de Forever)
 ns.GATHERING = { [182] = true, [393] = true, [356] = true }
 local MINING, SKINNING, FISHING = 186, 393, 356
@@ -261,7 +264,7 @@ local function build(self, line, rank, max, to, rare)
   local makes, unit, src = res.makes, res.unit, res.src
   for _, e in ipairs(book) do
     known[e] = self:RecipeKnown(e, mine)
-    if e.item and not COOLDOWN[e.spell] and #e.reag > 0 and (known[e] or (e.r and e.r.src:find("t", 1, true))) and not makes[e.item]
+    if e.item and not COOLDOWN[e.spell] and not ns.SKINNED_LEATHER[e.item] and #e.reag > 0 and (known[e] or (e.r and e.r.src:find("t", 1, true))) and not makes[e.item]
       and ns.RecipeNeeds(e.spell) ~= "rare" then makes[e.item] = e end
   end
   -- Ton minage fond les lingots des autres métiers ; en récoltant, il monte avec le reste
@@ -477,8 +480,9 @@ function ns:PlanOwned(id)
   return mine + others, others
 end
 -- Ce qu'il faut réunir pour tout le plan : { { id, need, have, others, miss, unit, src } }, coût de ce qui manque. Ce que
--- ton métier fabrique lui-même est compté par ses matières.
-function ns:PlanShopping(plan)
+-- ton métier fabrique lui-même est compté par ses matières. rank (plan suivi) : seulement ce qui reste à partir de ta
+-- compétence d'aujourd'hui ; les étapes finies ou passées à la main ne comptent plus.
+function ns:PlanShopping(plan, rank)
   local need, order, cost = {}, {}, 0
   local function add(id, n, deep)
     local e = plan.src[id] == "made" and plan.makes[id]
@@ -492,9 +496,22 @@ function ns:PlanShopping(plan)
     if not need[id] then need[id] = 0; order[#order + 1] = id end
     need[id] = need[id] + n
   end
-  for _, st in ipairs(plan.steps) do
-    if st.kind == "craft" then for _, m in ipairs(st.mats) do if m.n > m.own then add(m.id, m.n - m.own, 0) end end end
-    if st.kind == "tool" then add(st.id, 1, 9) end
+  for i, st in ipairs(plan.steps) do
+    local skip = rank and type(plan.skip) == "table" and plan.skip[i]
+    if st.kind == "craft" and not skip then
+      local part = 1
+      if rank and not st.tool then
+        if rank >= st.to then part = 0
+        elseif rank > st.from and (st.n or 0) > 0 then
+          local avg, v = ns.SkillUpCrafts(st.e, rank, st.to)
+          local _, full = ns.SkillUpCrafts(st.e, st.from, st.to)
+          part = math.min(1, math.max(1, math.ceil(avg + (st.extra or 0) * (full > 0 and v / full or 0) - 0.001)) / st.n)
+        end
+      elseif rank and st.tool and ns.HasTool(st.e.item) then part = 0 end
+      if part >= 1 then for _, m in ipairs(st.mats) do if m.n > m.own then add(m.id, m.n - m.own, 0) end end
+      elseif part > 0 then for _, m in ipairs(st.mats) do add(m.id, math.ceil(m.n * part - 0.001), 0) end end
+    end
+    if st.kind == "tool" and not skip and not (rank and ns.HasTool(st.id)) then add(st.id, 1, 9) end
   end
   local out = {}
   for _, id in ipairs(order) do
@@ -725,7 +742,7 @@ function ns.PlanFreeze(plan, to, mode)
 end
 -- Le même plan, prêt pour la page ; nil si une recette n'existe plus
 function ns.PlanThaw(p)
-  local plan = { line = p.line, from = p.start, to = p.to, steps = {}, src = p.src, unit = {}, makes = {}, cost = p.cost, crafts = 0, learn = 0, learnN = 0, unpriced = 0, gap = p.gap, kept = true }
+  local plan = { line = p.line, from = p.start, to = p.to, steps = {}, src = p.src, unit = {}, makes = {}, cost = p.cost, crafts = 0, learn = 0, learnN = 0, unpriced = 0, gap = p.gap, kept = true, skip = p.skip }
   for id, u in pairs(p.unit) do plan.unit[id] = { u, u } end
   for id, s in pairs(p.makes) do plan.makes[id] = ns:RecipeBySpell(s) end
   for _, o in ipairs(p.steps) do

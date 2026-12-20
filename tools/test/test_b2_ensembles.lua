@@ -46,7 +46,8 @@ check("clic : page des donjons, sur le bon raid et le bon boss", hub.page == "in
 -- Pièce vendue (jeton à échanger) : pas de bouton
 S.tier = "t1f"; ns:ShowHub("sets"); set = find(function(d) return d.key and d.key:find("^set:") end); S.open = nil; set.onClick()
 local vend = find(function(d) return d.indent == 24 and d.id and ns.DBItem(d.id).src:sub(1, 2) == "v:" end)
-check("pièce de marchand : pas d'« Afficher »", vend and not vend.onClick and not vend.right2)
+-- (depuis le 20/12/2026, plus aucune pièce de palier n'est vendue : toutes ont leur boss)
+check("pièce de marchand : pas d'« Afficher »", vend == nil or (not vend.onClick and not vend.right2))
 -- T3 : une quête de Naxxramas
 local q
 for _, s in ipairs(ns:SetCatalog("WARRIOR", "raid", true)) do

@@ -42,10 +42,14 @@ local function bosses(zid)
 end
 local h, s = bosses(HYJAL), bosses(SAISONS)
 check("Sommet d'Hyjal : 13 boss, dans l'ordre du raid", #h == 13 and h[1].npc == 249790 and h[13].npc == 250079, #h)
--- Darlissa (un des quatre derniers boss, ouverts le 15/12/2026) et le butin des autres, boss pas encore connu
-check("Les profondeurs des Saisons : 6 boss dont le butin est connu, Darlissa compris", #s == 6 and s[5].npc == 259867 and s[6].npc == 259906, #s)
+-- Les quatre derniers boss (ouverts le 15/12/2026, butin rangé le 20/12/2026) et Umbrinoth, boss caché ; deux objets
+-- restent sans boss connu
+local ord = {}
+for i, b in ipairs(s) do ord[i] = b.npc end
+-- (dans l'ordre des combats du jeu, numéros de BigWigs_Forever)
+check("Les profondeurs des Saisons : 9 boss, les quatre derniers et Umbrinoth compris", table.concat(ord, ",") == "259866,259907,259906,259904,259911,259913,259902,259912,259867", table.concat(ord, ","))
 check("Les profondeurs des Saisons : « Boss pas encore connu » après les boss, avant les monstres", s.unknown and s.unknown.name == "Boss pas encore connu"
-  and #s.unknown.items >= 25)
+  and #s.unknown.items == 2)
 check("butin des monstres des deux raids, après les boss", h.mobs and s.mobs and #h.mobs.items == 6 and #s.mobs.items == 3 and not h.late and not s.late
   and h.mobs.name == "Monstres de l'instance")
 local noName, noLoot = 0, 0
@@ -67,15 +71,15 @@ for _, zid in ipairs({ HYJAL, SAISONS }) do
   end
 end
 WFOHubFrame.instSel, WFOHubFrame.instTab = SAISONS, "boss"; ns:ShowHub("instances")
-check("sous-titre : 8 boss, dont 6 au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 8 boss, butin connu pour 6. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
+check("sous-titre : 9 boss, tous au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 9 boss. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
 WFOHubFrame.instSel = nil
 
 ---------------------------------------------------------------------------
 -- 2) Pièces de palier 1 et leurs jetons
 ---------------------------------------------------------------------------
 check("pièce dont le boss est connu", ns:SourceText(ns.DBItem(280450)) == "Raid : The Wild King (Sommet d'Hyjal) · contre un jeton", ns:SourceText(ns.DBItem(280450)))
-check("pièce dont le boss n'est pas encore connu : qui échange le jeton",
-  ns:SourceText(ns.DBItem(280451)):find("^Jeton de raid à échanger : Loren Ravenlock") ~= nil and ns:SourceBrief(ns.DBItem(280451)) == "Raid", ns:SourceText(ns.DBItem(280451)))
+-- Gants et jambières : boss connus depuis le 20/12/2026 (Ravus et Darlissa, Sonya Darkhallow)
+check("gants de palier : chez Ravus et Darlissa", ns:SourceText(ns.DBItem(280451)) == "Raid : Ravus and Darlissa (Les profondeurs des Saisons) · contre un jeton", ns:SourceText(ns.DBItem(280451)))
 local tokens, sets, bad = 0, 0, {}
 for piece in pairs(ns.TOKEN_ITEMS) do
   tokens = tokens + 1
@@ -153,7 +157,7 @@ WFO_DB = { lang = "en" }
 ns = LoadAddon("FORGEVER"); FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 check("anglais : noms des raids", ns.Tr("Les profondeurs des Saisons") == "The Barrow Deeps" and ns.Tr("Sommet d'Hyjal") == "Hyjal Summit")
 local e = ns.Tr(ns:SourceText(ns.DBItem(280451)))
-check("anglais : jeton à échanger", e:find("^Raid token to trade in with: Loren Ravenlock") ~= nil, e)
+check("anglais : gants contre un jeton", e:find("for a token", 1, true) ~= nil and e:find("The Barrow Deeps", 1, true) ~= nil, e)
 e = ns.Tr(ns:SourceText(ns.DBItem(280450)))
 check("anglais : contre un jeton", e:find("for a token", 1, true) ~= nil and e:find("Hyjal Summit", 1, true) ~= nil, e)
 

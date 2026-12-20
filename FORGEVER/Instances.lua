@@ -177,6 +177,8 @@ ns.ENCOUNTER_BOSS = {
   [3337] = 249790, [3338] = 250070, [3339] = 250081, [3340] = 257638, [3341] = 249787, [3342] = 253861, [3343] = 250074,
   [3344] = 250076, [3345] = 250075, [3346] = 250077, [3347] = 250082, [3348] = 250078, [3349] = 250079,
   [3483] = 259866, [3484] = 259907, [3486] = 259904, [3489] = 259902, [3491] = 259867, [1084] = 10184,
+  -- (derniers boss des Profondeurs des Saisons, ouverts le 15/12/2026 ; relevés le 20/12/2026)
+  [3485] = 259906, [3487] = 259911, [3488] = 259913, [3490] = 259912,
 }
 -- Rang de chaque boss dans son instance ; autres boss du même combat (Whitemane et Mograine, Rend et Gyth)
 local turn = {}
@@ -283,10 +285,11 @@ ns.BOSS_FREE = {
   [16597] = { { 250070, 250081, 257638, 249787, 253861, 250074, 250076, 250075, 250077 } }, -- Sommet d'Hyjal : les trois ailes, dans l'ordre qu'on veut
   [16620] = { { 255391, 255997 }, { 255997, 256236, 257016 }, { 255997, 256236, 255702 } }, -- Prison d'Alcaz
   [16667] = { { 253201, 261812, 261813, 262127, 261974, 261993, 262081 } }, -- La terrasse du Façonneur
-  [16871] = { { 259866, 259907, 259904, 259902, 259867 } }, -- Les profondeurs des Saisons : l'entrée choisit le premier
+  [16871] = { { 259866, 259907, 259904, 259902, 259867, 259911, 259906, 259912 } }, -- Les profondeurs des Saisons : l'entrée choisit le premier
 }
 -- Boss qu'on peut tuer à tout moment de la course (invoqués, facultatifs, qui errent ou qui changent de place)
 ns.BOSS_ANYTIME = {
+  [259913] = true, -- Profondeurs des Saisons : Umbrinoth, boss caché facultatif (Sonya ramenée à la vie après sa mort)
   [3653] = true, -- Cavernes des Lamentations : Kresh, qui erre dans l'eau
   [7361] = true, -- Gnomeregan : Grubbis (événement d'Emi Courtemèche)
   [7356] = true, -- Souilles de Tranchebauge : Plaiedevase (escorte de Belnistrasz)
@@ -573,10 +576,27 @@ end
 -- Quêtes d'une instance (InstQuestsData.lua, QuestieDB) pour ton camp, avec leur état et leurs récompenses.
 -- state : done (rendue), log (dans ton journal), ok (tu peux la prendre), pre (une quête préalable manque),
 --         low (niveau trop bas)
+-- Quêtes de donjon répétables : le jeu ne les marque jamais faites ; on note leur rendu, par personnage
+-- (Repaire des Noiregueules : « À la bouffe ! » 92067, « Bourses noiregueules » 96246)
+ns.REPEAT_DUNGEON_QUESTS = { [92067] = true, [96246] = true }
 local function questDone(qid)
+  if ns.REPEAT_DUNGEON_QUESTS[qid] then
+    local r = ns.ConfortChar().repQuests
+    if type(r) == "table" and r[qid] then return true end
+  end
   if not (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return false end
   local ok, v = pcall(C_QuestLog.IsQuestFlaggedCompleted, qid)
   return ok and v == true
+end
+do
+  local f = CreateFrame("Frame")
+  pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
+  f:SetScript("OnEvent", function(_, _, qid)
+    if not (ns.isNum(qid) and ns.REPEAT_DUNGEON_QUESTS[qid]) then return end
+    local c = ns.ConfortChar()
+    c.repQuests = type(c.repQuests) == "table" and c.repQuests or {}
+    c.repQuests[qid] = time()
+  end)
 end
 local function questInLog(qid)
   if not (C_QuestLog and C_QuestLog.GetLogIndexForQuestID) then return false end

@@ -19,13 +19,17 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUILD = "1.60.1.71346"
+BUILD = "1.60.1.71542"
 # Lignes de compétence des métiers (les sous-lignes du client, 2937 à 2950, n'apparaissent que dans les catégories)
 # Recettes de Forever absentes de « What's Training? » mais vendues en jeu (relevé de OneForAll, noms vérifiés sur
 # Wowhead Forever) : zone du jeu et noms des vendeurs
 AREAS = {"Mount Hyjal": 616, "Desolace": 405}
 NPC_FR = {264797: "Aisarra Noctepré", 253139: "Gorhak", 253140: "Molkar"}
 PROFS = {129, 164, 165, 171, 182, 185, 186, 197, 202, 333, 356, 393}
+# Recettes du client absentes de « What's Training? » et sans vendeur connu (relevé de OneForAll 6.19, 20/12/2026) :
+# ajoutées au livre avec leurs composants, source inconnue. Crystal Infused Bandage (30021) laissé de côté : son
+# composant 23567 est un objet retiré du jeu (« DEPRECATED »).
+NO_SOURCE = {22430: (17967, 300), 19106: (15141, 300), 1255241: (252683, 1)}  # objet créé, compétence exigée (OneForAll)
 
 
 def rows(folder, name):
@@ -106,6 +110,10 @@ def main():
                         (s, "%d|%s|%s|%s|v||%s||||||%s||" % (s, g("req"), g("i"), g("ri"), g("lv"), ",".join(v))))
         print("OneForAll : %d recettes, composants différents : %s, paliers différents : %s" % (seen, bad_r, bad_t))
 
+    for s, (item, req) in NO_SOURCE.items():
+        if s not in want and s in skill and s in reag:
+            want[s] = int(skill[s]["SkillLine"])
+            extra.setdefault(want[s], []).append((s, "%d|%d|%d||||||||||||" % (s, req, item)))
     cats = {}
     names = {}
     for loc in ("frFR", "enUS"):

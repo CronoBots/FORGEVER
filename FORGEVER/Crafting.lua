@@ -185,7 +185,8 @@ function ns:ItemCost(id, depth, seen)
   res.vendor = self:VendorPrice(id)
   res.ah = self:AHPrice(id)
   -- Recette d'un de tes personnages qui fabrique cet objet
-  local r = depth < MAX_DEPTH and not seen[id] and db()[id]
+  -- (cuir : dépecé ou acheté, jamais fait avec le cuir du dessous ; PlanMetier.lua)
+  local r = depth < MAX_DEPTH and not seen[id] and not (ns.SKINNED_LEATHER and ns.SKINNED_LEATHER[id]) and db()[id]
   if known(r) then
     seen[id] = true
     local total, missing = 0, 0

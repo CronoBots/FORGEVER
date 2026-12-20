@@ -1370,6 +1370,12 @@ function ns:InvalidateCaches(what)
   if what == nil or what == "profil" then self._detected = nil; self._classKeys = nil end
   if what == nil or what == "level" then self._usable = nil; self._player = nil end
   if what == nil or what == "bags" or what == "level" then self._bags = nil end
+  -- Arme à deux mains portée : la comparaison d'une arme à une main dépend de ta meilleure main gauche des sacs ; refaite
+  -- seulement si celle-ci (ou la meilleure main droite) a changé
+  if what == "bags" and self._handSig then
+    local sig = self:_HandSig()
+    if sig ~= self._handSig then self._handSig = sig; self.valGen = self.valGen + 1 end
+  end
   -- Classement fixe par emplacement (SlotRank, SlotTop, BisFloor) : refait quand les poids ou le niveau changent. Il est
   -- rangé par spé : changer de talents garde ceux déjà faits.
   if what == nil or what == "poids" or what == "level" then
@@ -1715,6 +1721,13 @@ function ns:CompareRaw(link, key)
     return new, old, "deux mains"
   elseif ns.MH_LOCS[equipLoc] then
     local mh, oh = eq(16), eq(17)
+    if mh and mh ~= link and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] and not self:IsLocked(16) then
+      -- Arme à deux mains portée : l'arme à une main va avec la meilleure main gauche de tes sacs ou de ta banque
+      -- (sinon elle sortirait toujours perdante face à l'arme entière)
+      local other = not self:IsLocked(17) and self:_BestHand(17, link)
+      local new = score(link, 16, mh) + (other and score(other, 17, nil) or 0) + self:SetDelta(link, { 16, 17 }, key)
+      return new, score(mh, 16, mh), "deux mains"
+    end
     local new, old, where = score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
     -- Deux armes : une arme à une main peut aussi aller en main gauche (on garde le meilleur gain)
     local ohLoc = oh and ns.GetEquipLoc(oh)
@@ -1733,13 +1746,42 @@ function ns:CompareRaw(link, key)
     if equipLoc == "INVTYPE_WEAPONOFFHAND" and not self:CanDW() then return nil end
     local mh = eq(16)
     if mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] then
-      -- Arme à deux mains portée : une main gauche seule la remplacerait entière
-      return score(link, 17, mh) + self:SetDelta(link, { 16, 17 }, key), score(mh, 16, mh), "deux mains"
+      -- Arme à deux mains portée : la main gauche va avec la meilleure arme à une main de tes sacs ou de ta banque
+      local other = not self:IsLocked(16) and self:_BestHand(16, link)
+      return score(link, 17, mh) + (other and score(other, 16, nil) or 0) + self:SetDelta(link, { 16, 17 }, key), score(mh, 16, mh), "deux mains"
     end
     local oh = eq(17)
     return score(link, 17, oh) + self:SetDelta(link, { 17 }, key), score(oh, 17, oh), ns.SLOT_NAMES[17]
   end
   return nil
+end
+
+-- Meilleure pièce de tes sacs ou de ta banque pour la main droite (une main seulement) ou la main gauche, hors « except » ;
+-- gardée jusqu'au prochain changement des sacs ou de l'équipement
+function ns:_HandSig()
+  local t = {}
+  for _, slot in ipairs({ 16, 17 }) do
+    local n = 0
+    for _, o in ipairs(self:OwnedForSlot(slot) or {}) do
+      if not (slot == 16 and ns.TWOH_LOCS[ns.GetEquipLoc(o.link) or ""]) then t[#t + 1] = o.link; n = n + 1 end
+      if n >= 2 then break end
+    end
+    t[#t + 1] = "|"
+  end
+  return table.concat(t)
+end
+function ns:_BestHand(slot, except)
+  local c = self._bestHand
+  if not c or c.gen ~= self.gen or c.bags ~= self._bags then c = { gen = self.gen }; self._bestHand = c; self._handSig = self:_HandSig() end
+  local k = slot .. ":" .. tostring(except)
+  if c[k] == nil then
+    c[k] = false
+    for _, o in ipairs(self:OwnedForSlot(slot) or {}) do
+      if o.link ~= except and not (slot == 16 and ns.TWOH_LOCS[ns.GetEquipLoc(o.link) or ""]) then c[k] = o.link; break end
+    end
+    c.bags = self._bags
+  end
+  return c[k] or nil
 end
 
 -- Gain (en %) d'un objet par rapport à l'équipement porté ; nil si pas comparable
