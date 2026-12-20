@@ -196,6 +196,14 @@ do
     end
   end
 end
+-- (combats vus en jeu dont le boss n'a pas de butin propre dans la base, donc absents d'EncounterData.lua ; numéros de la
+-- table DungeonEncounter du client Forever, wago.tools ; relevés le 20/12/2026) : garde Fengus, dame Illucia Barov, le
+-- Voracien, Morphaz (et Hazzas), Tisserand, suzerain Mugg, dresseuse Ashka, Serre-neigeuse, Vitrix
+-- (ajoutés après le rang des boss : leur place dans le donjon reste celle de la liste ci-dessus)
+for enc, npc in pairs({ [364] = 14321, [2806] = 10502, [2812] = 10507, [3586] = 5719, [3587] = 5720, [3451] = 258968, [3453] = 259281, [3597] = 262297, [3600] = 272561 }) do
+  if not ns.ENCOUNTER_BOSS[enc] then ns.ENCOUNTER_BOSS[enc] = npc end
+end
+ns.ENCOUNTER_ALSO[3586] = ns.ENCOUNTER_ALSO[3586] or { 5722 } -- (Morphaz et Hazzas : un seul combat)
 function ns.BossTurn(npc) return turn[npc] end -- nil : pas un combat numéroté par le jeu
 
 -- Ordre de passage dans le donjon (demandé le 14/12/2026 : « boss dans le sens du donjon ») pour les instances où celui du

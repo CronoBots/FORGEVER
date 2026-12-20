@@ -23,8 +23,8 @@ NAMES = re.compile(
     r"|Forever ?Optimizer|WowForeverOptimizer"
 )
 # Chaînes Lua jamais affichées : nom d'un dossier d'addon (est-il chargé ? ancien dossier et ses modules) et motifs
-# de recherche (boutons de la minicarte, chemins des erreurs)
-ALLOWED = re.compile(r"^(OneForAll|WowForeverOptimizer(_\w+)?)$|^\^|%|\[")
+# de recherche (boutons de la minicarte, chemins des erreurs) ; sauvegarde de l'ancien journal des donjons (ImportJournal.lua)
+ALLOWED = re.compile(r"^(OneForAll|ForeverDungeonJournal(CharacterDB)?|WowForeverOptimizer(_\w+)?)$|^\^|%|\[")
 LUA_TOKENS = re.compile(
     r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[(.*?)\]\2\]|\"((?:\\.|[^\"\\\n])*)\"|'((?:\\.|[^'\\\n])*)'",
     re.S,

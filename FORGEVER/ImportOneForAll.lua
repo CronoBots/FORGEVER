@@ -526,6 +526,9 @@ local function index(zid)
   end
   bossByName[zid], bossOfItem[zid] = names, items
 end
+-- (aussi pour la reprise de l'historique de l'ancien journal des donjons, ImportJournal.lua)
+ns._RunZidOf = zidOf
+ns._RunBossNames = function(zid) index(zid); return bossByName[zid] end
 local function notable(r)
   local out, seen = {}, {}
   local function add(id)
