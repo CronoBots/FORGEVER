@@ -295,3 +295,46 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
     ns.TrAdd2(tip, "|cffffd100" .. ns.Tr("À fournir") .. "|r " .. ns.LotText(w.lot), right(w.lot), 1, 1, 1, 1, 1, 1)
   end
 end)
+
+---------------------------------------------------------------------------
+-- Caisse de ravitaillement endommagée de Terremine (272151, vendue par Pix Xizzix contre des Réaux) : ce qu'elle peut
+-- contenir et ce qu'elle vaut en moyenne aux prix de l'hôtel des ventes de ton royaume.
+-- Contenu, nombre de fois et quantités : onglet « Contains » de Wowhead Forever, 1 108 caisses ouvertes (20/12/2026).
+---------------------------------------------------------------------------
+ns.REAL_CRATE = { id = 272151, opened = 1108, items = { -- { objet, fois, quantité min, max }
+  { 15417, 103, 2, 3 }, { 13467, 103, 2, 5 }, { 13755, 103, 2, 4 }, { 13422, 97, 2, 5 }, { 13466, 95, 2, 5 },
+  { 13465, 94, 2, 5 }, { 12820, 90, 2, 3 }, { 8846, 89, 2, 5 }, { 13463, 89, 2, 5 }, { 10620, 85, 2, 5 },
+  { 14344, 66, 1, 3 }, { 13468, 64, 1, 1 }, { 7082, 62, 1, 1 }, { 7078, 57, 1, 1 }, { 12363, 55, 1, 1 },
+  { 7080, 48, 1, 1 }, { 16203, 47, 2, 3 }, { 12811, 46, 1, 1 }, { 12364, 22, 1, 1 },
+} }
+-- Valeur moyenne d'une caisse (prix connus seulement) et le détail trié du plus rentable au moins rentable
+function ns:RealCrateValue()
+  local c, rows, total, missing = ns.REAL_CRATE, {}, 0, 0
+  for _, x in ipairs(c.items) do
+    local p, avg = x[2] / c.opened, (x[3] + x[4]) / 2
+    local unit = self.AHPrice and self:AHPrice(x[1]) or nil
+    local v = unit and p * avg * unit or nil
+    if v then total = total + v else missing = missing + 1 end
+    rows[#rows + 1] = { item = x[1], p = p, min = x[3], max = x[4], value = v }
+  end
+  table.sort(rows, function(a, b)
+    if (a.value or -1) ~= (b.value or -1) then return (a.value or -1) > (b.value or -1) end
+    return a.p > b.p
+  end)
+  return rows, total, missing
+end
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+  if id ~= ns.REAL_CRATE.id or not ns:ConfortOn("crateTip") then return end
+  local rows, total, missing = ns:RealCrateValue()
+  head()
+  ns.TrAdd(tip, "|cffffd100" .. ns.Tr("Peut contenir") .. "|r")
+  for i, x in ipairs(rows) do
+    if i > 6 then break end
+    local q = x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max)
+    ns.TrAdd2(tip, q .. " × " .. plain(x.item), string.format("%.0f %%", x.p * 100), 1, 1, 1, 1, 1, 1)
+  end
+  if #rows > 6 then ns.TrAdd(tip, "|cff9a9a9a" .. string.format(ns.Tr("et %d autres objets"), #rows - 6) .. "|r") end
+  if total > 0 then
+    ns.TrAdd2(tip, "|cffffd100" .. ns.Tr("Valeur moyenne à l'hôtel des ventes") .. "|r", (missing > 0 and "≈ " or "") .. m(total), 1, 1, 1, 1, 1, 1)
+  end
+end)

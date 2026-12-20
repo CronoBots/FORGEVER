@@ -320,7 +320,8 @@ local function sourceLine(link)
     local okI, info = pcall(ns.ItemInfo, link)
     local d = okI and info and info.db
     local okS, text = false, nil
-    if d and ns.isStr(d.src) and d.src ~= "" then okS, text = pcall(ns.SourceText, ns, d) end
+    if d and ns.isStr(d.src) and d.src ~= "" then okS, text = pcall(ns.SourceText, ns, d)
+    elseif d and d.id and ns.SOURCE_NOTE and ns.SOURCE_NOTE[d.id] then okS, text = true, ns.Tr(ns.SOURCE_NOTE[d.id]) end
     s = okS and ns.isStr(text) and text ~= "Source inconnue" and (GREY .. text .. "|r") or false
     srcCache[link] = s
   end
