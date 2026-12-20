@@ -412,6 +412,9 @@ end
 ns.ConfortEvent("autoAccept", "QUEST_DETAIL", function()
   local id = GetQuestID and GetQuestID()
   if questPaused() or not AcceptQuest or grey(id) or repeatable(id) then return end
+  -- Quête qui active le JcJ : le jeu demande confirmation, c'est toi qui décides
+  local okP, pvp = pcall(QuestFlagsPVP or function() end)
+  if okP and pvp then return end
   AcceptQuest()
 end)
 ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
@@ -422,6 +425,9 @@ ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
   if repeatable(GetQuestID and GetQuestID()) then return end -- (don d'objets : seulement si tu le décides)
   if takesMarks() then ns.Notice("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
+  -- Quête qui coûte de l'or : rendue à la main, jamais en payant sans toi
+  local okM, money = pcall(GetQuestMoneyToGet or function() end)
+  if okM and num(money) and money > 0 then return end
   CompleteQuest()
 end)
 local function choices()
