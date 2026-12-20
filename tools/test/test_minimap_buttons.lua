@@ -72,6 +72,8 @@ local path, square = ns.PersoMinimapIcon()
 check("icône : le logo", path == ns.LOGO and square == false)
 local mb = WFOMinimapButton
 check("bouton de la minicarte : le globe du logo dans l'anneau du jeu", mb and mb.iconFile == ns.LOGO_GLOBE, mb and tostring(mb.iconFile))
+-- Placement des icônes voisines : fond sombre du jeu sous le logo, dans le trou de l'anneau
+check("logo calé sur le fond du jeu, dans le trou de l'anneau", mb.bg ~= nil and mb.icon ~= nil)
 -- Sections de la fenêtre : la classe du personnage, le tabard blanc de la guilde
 local icons = {}
 for _, s in ipairs(ns._HubSections()) do icons[s.key] = s.icon end

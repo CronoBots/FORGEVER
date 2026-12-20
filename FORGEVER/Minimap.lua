@@ -91,9 +91,16 @@ local function makeButton(name, dbKey, defAngle, icon, square)
   b.iconFile = (icon == ns.LOGO and not square) and ns.LOGO_GLOBE or icon
   ic:SetTexture(b.iconFile)
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  -- Placement des icônes voisines (20/12/2026 : « pas centré ni redimensionné comme les autres icônes ») : le trou
+  -- de l'anneau du jeu (53 px posé en haut à gauche) n'est pas au centre du bouton mais à 17 px du bord gauche et 15
+  -- du haut ; fond sombre du jeu 20 × 20 en 7,-5 et icône calée dessus
+  local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+  bg:SetSize(20, 20); bg:SetPoint("TOPLEFT", 7, -5)
+  b.bg = bg
   if square then
     -- Icône carrée du jeu : bords coupés et arrondie, pour tenir dans l'anneau comme le logo
-    ic:SetSize(20, 20); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetSize(18, 18); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     if b.CreateMaskTexture and ic.AddMaskTexture then
       pcall(function()
         local m = b:CreateMaskTexture()
@@ -103,9 +110,9 @@ local function makeButton(name, dbKey, defAngle, icon, square)
     end
   else
     -- Logo : le globe, déjà rond et sans fond, remplit l'intérieur de l'anneau comme les icônes voisines
-    ic:SetSize(21, 21)
+    ic:SetSize(18, 18)
   end
-  ic:SetPoint("CENTER", 0, 1)
+  ic:SetPoint("CENTER", bg, "CENTER", 0, 0)
   b.icon = ic
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
