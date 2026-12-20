@@ -23,6 +23,7 @@ LevelWeightsData.lua
 BisConsensus.lua
 InstNotesData.lua
 BossInfoData.lua
+BossAbilitiesData.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua

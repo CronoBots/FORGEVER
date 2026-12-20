@@ -221,12 +221,22 @@ Copyright (c) 2026 Vincent (CronoBots).
   [Crafter's Journal](https://www.curseforge.com/wow/addons/crafters-journal) (venturaaa_, GPL-3), dont rien n'est
   copié dans l'addon ; deux recettes apprises d'office en prenant Enchantement (bracelets +2 Endurance et +3 Défense,
   « basic » chez Crafter's Journal) sont gardées sur cette base.
+- **Sorts des boss (BossAbilitiesData.lua)** : numéros des sorts de chaque boss de donjon et de raid tirés de l'addon
+  [ForeverDungeons](https://www.curseforge.com/wow/addons/foreverdungeons) 0.24.1 de rakfunk_, « Copyright (c) 2026 Alex
+  Bumbac », licence MIT (texte ci-dessous), relevés par son auteur sur les fiches PNJ de Wowhead Forever ; nom, icône et
+  texte de chaque sort donnés par le jeu. Généré par tools/gen_boss_abilities.py.
+- **Entrées du Sommet d'Hyjal et des Profondeurs des Saisons (LieuxData.lua)** : « /way » des guides de raid de
+  [Wowhead Forever](https://www.wowhead.com/forever/guide/raids/hyjal-summit-overview), tels que repris par ForeverDungeons
+  0.24.1 (licence MIT) ; positions des guides, à confirmer en jeu.
+- **Gear Score (GearScore.lua)** : formule et nombres (poids des emplacements, tables par qualité, règles du chasseur et des
+  deux armes à deux mains) du module GearScore de [TacoTip](https://github.com/kebabstorm/TacoTip) de kebabstorm, licence
+  MIT (texte ci-dessous), d'après GearScoreLite de Mirrikat45 ; code écrit pour FORGEVER.
 - **Noms français, conditions et prix** : API officielle Blizzard (namespace WoW Forever).
 - **Police Inter** : SIL Open Font License 1.1 (`Media/Fonts/OFL.txt`).
 
 Les licences MIT et OFL de ces éléments sont compatibles avec la GPL-3 ; leurs mentions sont conservées.
 
-## Texte de la licence MIT (What's Training?, WoWSims)
+## Texte de la licence MIT (What's Training?, WoWSims, ForeverDungeons, TacoTip)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation

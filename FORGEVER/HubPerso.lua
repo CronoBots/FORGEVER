@@ -2481,6 +2481,7 @@ local function clearInst(v)
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "lines", "chainRows" }) do for _, x in ipairs(v[k] or {}) do x:Hide() end end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
+  for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
 end
 
 -- Case ou ligne arrivée sous la souris après un cran de molette : son survol et son infobulle remplacent les anciens
@@ -3114,6 +3115,32 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     local dh = v.bossDesc:GetStringHeight(); dh = (ns.isNum(dh) and dh > 0) and dh or 14
     top0 = 94 + math.floor(dh + 6)
   else v.bossDesc:Hide() end
+  -- Ses sorts (numéros de ForeverDungeons, licence MIT) : icône du jeu, infobulle du jeu dans ta langue
+  local spells = sel.npc > 0 and ns.BossAbilities(sel.npc) or {}
+  local abil = rawget(v, "abilIcons") or {}
+  rawset(v, "abilIcons", abil)
+  local perRow = math.max(1, math.floor((W - RX - 8) / 28))
+  for i, id in ipairs(spells) do
+    local a = abil[i]
+    if not a then
+      a = CreateFrame("Button", nil, v); a:SetSize(24, 24)
+      a.t = a:CreateTexture(nil, "ARTWORK"); a.t:SetAllPoints(); a.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      a:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if not pcall(GameTooltip.SetSpellByID, GameTooltip, self.id) then GameTooltip:AddLine("#" .. tostring(self.id)) end
+        GameTooltip:Show()
+      end)
+      a:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      abil[i] = a
+    end
+    a.id = id
+    local okT, tex = pcall(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture, id)
+    a.t:SetTexture(okT and tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+    a:ClearAllPoints(); a:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4 + ((i - 1) % perRow) * 28, -top0 - math.floor((i - 1) / perRow) * 28)
+    a:Show()
+  end
+  for i = #spells + 1, #abil do abil[i]:Hide() end
+  if #spells > 0 then top0 = top0 + math.ceil(#spells / perRow) * 28 + 4 end
   -- Butin en deux colonnes
   local gap, chh = 8, 50
   local cw = math.floor((W - RX - gap) / 2)

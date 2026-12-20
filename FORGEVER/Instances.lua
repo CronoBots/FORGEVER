@@ -853,3 +853,15 @@ function ns._InstKeyTip(tt, zid)
     end
   end
 end
+
+-- Sorts d'un boss (BossAbilitiesData.lua : numéros de ForeverDungeons, licence MIT) : { sort, … } dans l'ordre de la source ;
+-- nom, icône et texte viennent du jeu
+local abilCache = {}
+function ns.BossAbilities(npc)
+  local c = abilCache[npc or 0]
+  if c then return c end
+  c = {}
+  for id in (ns.BOSS_ABILITIES and ns.BOSS_ABILITIES[npc or 0] or ""):gmatch("%d+") do c[#c + 1] = tonumber(id) end
+  abilCache[npc or 0] = c
+  return c
+end

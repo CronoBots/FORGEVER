@@ -36,6 +36,9 @@ ENTRIES = [
     (1423, 26.52, 10.36, [W(2017, 1), W(2017, 2)]), (1423, 41.45, 17.74, [W(2017, 2)]),
     (1449, 48.1, 6.1, [16667]), (1445, 52.6, 76.8, [2159]),
     (1434, 53.89, 17.6, [1977]), (1451, 28.6, 92.3, [3429, 3428]), (1423, 34.25, 19.45, [3456]),
+    # Raids de Forever (palier 1) : « /way » des guides de Wowhead Forever (hyjal-summit-overview, barrow-deeps-overview),
+    # repris de ForeverDungeons 0.24.1 (MIT) ; Profondeurs des Saisons : sa porte du mont Hyjal et celle du Berceau-de-l'Hiver
+    (2482, 89.0, 32.0, [16597]), (2482, 70.0, 62.0, [16871]), (1452, 52.8, 40.4, [16871]),
 ]
 
 # Maîtres de vol : PNJ de QuestieDB → numéro du point de vol du jeu (TaxiNodes), lieu (AreaTable), druides seulement

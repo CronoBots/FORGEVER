@@ -48,7 +48,9 @@ for _, r in ipairs(v.bossRows) do if r._shown and r.npc ~= 7273 and not (ns.BOSS
 hub.instBoss = other; ns:ShowHub("instances")
 check("boss sans description : rien sous le bandeau", not v.bossDesc._shown)
 for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
-check("… le butin juste sous le bandeau", y == -94, y)
+-- (sous le bandeau : ses sorts d'abord, une rangée d'icônes de 28 px, puis le butin)
+local nAb = #ns.BossAbilities(other)
+check("… le butin juste sous le bandeau et ses sorts", (nAb == 0 and y == -94) or (nAb > 0 and y < -94 and y >= -94 - 4 * 28 - 4), y)
 -- Uldaman, Nains perdus : marqués, en rouge pour l'Alliance
 hub.instSel = 1337; hub.instBoss = 6906; ns:ShowHub("instances")
 check("Nains perdus : « Horde seulement » dans le bandeau", clean(v.banner.sub._text):find("Horde seulement", 1, true) ~= nil, clean(v.banner.sub._text))
