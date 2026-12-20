@@ -65,6 +65,8 @@ ns.ConfortDefine("quetes", "Automatique", {
   { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
   { key = "autoTurnIn", label = "Rendre les quêtes terminées", desc = "S'il n'y a pas de récompense à choisir. Maj maintenu : à la main.", def = false, ofa = "autoTurnIn" },
   { key = "questShiftOnly", label = "Seulement avec Maj maintenu", desc = "L'inverse : les quêtes ne se prennent et ne se rendent seules que si tu tiens Maj.", def = false, ofa = "questShiftOnly" },
+})
+ns.ConfortDefine("carte", "Voyages", {
   { key = "flightMapNow", label = "Ouvrir directement la carte des vols", desc = "Au maître de vol, sans passer par son dialogue (sauf s'il a une quête).", def = false, ofa = "flightMapNow", ofaDef = true },
 })
 ns.ConfortDefine("quetes", "Passer le dialogue des PNJ de service", {
@@ -102,7 +104,7 @@ local function ofaEmoteCmd(v)
 end
 local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" },
   { "OWN", "Une émote à toi (écrite à côté)" } }
-ns.ConfortDefine("social", "Remerciements", {
+ns.ConfortDefine("combat", "Remerciements", {
   { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = false,
     hide = function() return not (ns.CanReturnBuff and ns.CanReturnBuff()) end },
   { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
@@ -122,9 +124,11 @@ ns.ConfortDefine("social", "Fenêtre de discussion", {
 })
 ns.ConfortDefine("cadres", "À l'écran", {
   { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = false, ofa = "cameraZoom" },
+})
+ns.ConfortDefine("combat", "Messages d'erreur", {
   { key = "hideErrors", label = "Cacher les messages d'erreur rouges", desc = "« Hors de portée », « Pas assez de rage »… Les messages utiles restent (sacs pleins, journal de quêtes plein).", def = false, ofa = "hideErrors" },
 })
-ns.ConfortDefine("alertes", "Équipement", {
+ns.ConfortDefine("equip", "Usure", {
   { key = "durability", label = "Équipement bientôt cassé", desc = "Un message quand une pièce passe sous ce seuil d'usure.", def = false, ofa = "durability",
     more = { { key = "durabilityPct", kind = "choice", def = 20, ofa = "durabilityPct", ofaDef = 20,
       options = { { 10, "10 %" }, { 20, "20 %" }, { 30, "30 %" }, { 40, "40 %" }, { 50, "50 %" } } } } },

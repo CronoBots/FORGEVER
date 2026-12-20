@@ -5,7 +5,7 @@ local ADDON, ns = ...
 -- joueur sur la carte passe par un bouton sécurisé du jeu, préparé hors combat et caché dès que le combat commence.
 
 local SIZES = ns.CONFORT_SIZES
-ns.ConfortDefine("alertes", "Buffs", {
+ns.ConfortDefine("combat", "Buffs", {
   { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite icône quand un buff manque ou va finir, en instance ou en combat dans le monde. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "buffItems", parent = "buffReminder", label = "Nourriture, élixirs et huiles de tes sacs", desc = "Ceux qui servent à ta spécialisation. Un clic sur la carte les utilise.", def = false },
@@ -17,7 +17,7 @@ ns.ConfortDefine("alertes", "Buffs", {
   { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
-ns.ConfortDefine("cadres", "Barres d'action", {
+ns.ConfortDefine("combat", "Barres d'action", {
   { key = "lowRank", label = "Sorts de rang dépassé", desc = "À la connexion, en gagnant un niveau et après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres et tes clics sur les cadres. Liste : /wfo rangs.", def = false, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end },
       { key = "lowRankKept", kind = "action", button = "Rangs gardés…", run = function() ns:ShowConfortList("ranks") end } } },

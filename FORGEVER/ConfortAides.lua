@@ -5,11 +5,11 @@ local _, ns = ...
 
 ns.ConfortDefine("social", "Répondre à ta place", {
   { key = "autoSummon", label = "Accepter les invocations", desc = "Dès que tu es hors combat. Maj maintenu : la fenêtre habituelle.", def = false },
-  { key = "autoRes", label = "Accepter les résurrections", desc = "Sauf si celui qui te ressuscite est en combat. Maj maintenu : la fenêtre habituelle.", def = false },
-  { key = "autoRelease", label = "Libérer ton esprit en champ de bataille", desc = "Sauf si tu peux te ressusciter toi-même. Maj maintenu : à la main.", def = false },
   { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt. Maj maintenu : la fenêtre habituelle.", def = false },
 })
-ns.ConfortDefine("alertes", "Sous l'eau", {
+ns.ConfortDefine("combat", "Survie", {
+  { key = "autoRes", label = "Accepter les résurrections", desc = "Sauf si celui qui te ressuscite est en combat. Maj maintenu : la fenêtre habituelle.", def = false },
+  { key = "autoRelease", label = "Libérer ton esprit en champ de bataille", desc = "Sauf si tu peux te ressusciter toi-même. Maj maintenu : à la main.", def = false },
   { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = false },
 })
 ns.ConfortDefine("quetes", "À l'écran", {

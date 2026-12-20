@@ -111,10 +111,12 @@ ns.ConfortDefine("general", "Ce que tu utilises", usedRows, 5) -- (en tête : le
 local function notPerso() return not sideOn("perso") end
 ns.ConfortDefine("general", "Messages", {
   { key = "updateNotes", opt = "updateNotes", label = "Nouveautés après une mise à jour", desc = "Une fenêtre montre ce qui change, à ta première connexion après une mise à jour." },
-  { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
   { key = "importSay", label = "Réglages repris de ton ancien addon", desc = "Un mot à l'écran quand des réglages en sont repris.", def = false },
   { key = "shareErrors", opt = "shareErrors", label = "Envoyer les erreurs au développeur", desc = "Un court rapport technique, par le canal caché de la guilde. Rien d'autre, rien de visible." },
 }, 30)
+ns.ConfortDefine("classe", "Spé", {
+  { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
+})
 -- Nouveautés de la version : coupées au départ, chacun allume ce qu'il veut (demandé le 12/12/2026 : « désactiver par
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",

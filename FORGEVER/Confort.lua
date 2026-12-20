@@ -15,22 +15,22 @@ ns.CONFORT_CATS = {
   -- (en tête : ce que l'addon sait faire, par moment de jeu ; demandé le 19/12/2026 : « les options sont trop cachées »)
   { key = "decouvrir", label = "À découvrir", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", desc = "Les aides les plus utiles, rangées par moment de jeu. Allume ce qui te tente : tout se règle ensuite dans son sujet." },
   { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Langue, apparence et parties de l'addon." },
-  { key = "equip", gap = true, label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé." },
+  { key = "combat", gap = true, label = "Combat", icon = "Interface\\Icons\\Ability_DualWield", desc = "Menace, buffs, barres d'action, cadres de vie, survie." },
+  { key = "equip", label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé, usure." },
   { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
   { key = "sacs", label = "Sacs", icon = "Interface\\Icons\\INV_Misc_Bag_08", desc = "Sacs réunis, icônes sur les objets, sacs pleins." },
   { key = "butin", label = "Butin et marchands", icon = "Interface\\Icons\\INV_Misc_Bag_10", desc = "Ramasser plus vite, vendre, réparer, se réapprovisionner." },
-  { key = "metiers", label = "Métiers et récolte", icon = "Interface\\Icons\\Trade_BlackSmithing", desc = "Recettes à monter, courses, récolte, pêche, désenchantement." },
+  { key = "metiers", label = "Métiers et récolte", icon = "Interface\\Icons\\Trade_BlackSmithing", desc = "Recettes à monter, recharges, courses, récolte, pêche, désenchantement." },
   { key = "hv", label = "Hôtel des ventes", icon = "Interface\\Icons\\INV_Misc_Coin_02", desc = "Prix, ventes et achats à l'hôtel des ventes." },
   { key = "quetes", label = "Quêtes", icon = "Interface\\Icons\\INV_Misc_Note_01", desc = "Prendre et rendre les quêtes, repères sur les monstres." },
   { key = "donjons", label = "Donjons et raids", icon = "Interface\\Icons\\INV_Misc_Key_10", desc = "La petite fenêtre du donjon, l'alerte avant un boss, les jets de butin." },
   { key = "jcj", words = "jcj pvp", label = "Champs de bataille", icon = "Interface\\Icons\\INV_BannerPVP_02", desc = "L'aide pendant la partie, le suivi de tes parties, l'honneur." },
-  { key = "alertes", label = "Rappels", icon = "Interface\\Icons\\INV_Misc_Bell_01", desc = "Buffs, usure, recharges, sorts à apprendre, bateaux." },
   { key = "hautsfaits", label = "Hauts faits", icon = "Interface\\Icons\\Achievement_Level_60", desc = "Les hauts faits d'origine, tes étapes FORGEVER et leurs annonces." },
-  { key = "chasseur", label = "Chasseur et familier", icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", desc = "Ton familier : bonheur, nourriture, techniques." },
-  { key = "carte", label = "Carte du monde", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, trajets et quêtes sur la carte." },
+  { key = "classe", label = "Ta classe", icon = "Interface\\Icons\\INV_Misc_Book_09", desc = "Ton maître de classe, ta spé, et ton familier si tu en as un." },
+  { key = "carte", label = "Carte et voyages", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, quêtes sur la carte, vols, bateaux et zeppelins." },
   { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },
-  { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, sacs, couleurs de classe, fenêtres du jeu." },
-  { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion." },
+  { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, caméra, fenêtres du jeu et de FORGEVER, manette." },
+  { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, duels, invocations, fenêtre de discussion." },
   { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
   { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "Les boutons du menu : garde seulement ceux qui te servent." },
   { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
@@ -63,10 +63,25 @@ end
 function ns.ConfortIsPaused(key) return pausedRow(BY_KEY[key]) or PAUSED[key] == true end
 local SAY_WAIT, sayPlace = {}, nil -- (« Un mot à l'écran », plus bas)
 function ns.ConfortDefine(cat, group, rows, order)
-  local g = { cat = cat, title = group, rows = rows, order = (order or 50) * 1000 + #LIST }
-  local at = #LIST + 1
-  while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
-  table.insert(LIST, at, g)
+  -- Même sujet, même titre : un seul groupe (chaque fichier y ajoute ses lignes, à la suite)
+  local g
+  for _, o in ipairs(LIST) do if o.cat == cat and o.title == group then g = o break end end
+  if g then
+    for _, r in ipairs(rows) do g.rows[#g.rows + 1] = r end
+    -- (la place demandée la plus haute l'emporte)
+    if order and order * 1000 < g.order then
+      g.order = order * 1000
+      for i, o in ipairs(LIST) do if o == g then table.remove(LIST, i) break end end
+      local at = #LIST + 1
+      while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
+      table.insert(LIST, at, g)
+    end
+  else
+    g = { cat = cat, title = group, rows = rows, order = (order or 50) * 1000 + #LIST }
+    local at = #LIST + 1
+    while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
+    table.insert(LIST, at, g)
+  end
   for _, r in ipairs(rows) do
     if r.key then BY_KEY[r.key] = r end
     for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end end

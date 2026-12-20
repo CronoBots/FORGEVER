@@ -4,7 +4,7 @@
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 
 local function notHunter() return not ns:IsHunter() end
-ns.ConfortDefine("chasseur", "Chasseur", {
+ns.ConfortDefine("classe", "Familier", {
   { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = false, hide = notHunter,
     ofa = ".petTeachAlerts", ofaDef = true }, -- (OneForAllDB.petTeachAlerts, allumé là-bas tant qu'on ne l'a pas coupé)
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },

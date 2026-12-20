@@ -45,7 +45,7 @@ ns.ConfortDefine("carte", "Voyages", {
   { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, avec le bouton pour demander l'arrêt, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = false, ofa = "flightTimes", ofaDef = true },
   { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot à l'écran en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = false, ofa = "flightRemind", ofaDef = true },
 })
-ns.ConfortDefine("alertes", "Voyages", {
+ns.ConfortDefine("carte", "Voyages", {
   { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = false, ofa = "dockTimer", ofaDef = true },
   { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = false,
     ofa = ".nearbyAlertsEnabled", ofaDef = true }, -- (OneForAllDB.nearbyAlertsEnabled : ses alertes de livres tout près)

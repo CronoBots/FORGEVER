@@ -3,16 +3,18 @@ local ADDON, ns = ...
 -- Confort, « Alertes et suivis » : lignes vers les rappels que l'addon avait déjà (Options.lua), réglages des donjons. Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER.
 -- Bêtes, rangs et sorts : ConfortFamilierData.lua.
 
--- (réglages « Chasseur » : module FORGEVER_Familiers, FamilierAlertes.lua)
-ns.ConfortDefine("alertes", "Sorts et métiers", {
-  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages.",
-    more = { { key = "cdChoice", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
+-- (réglages du familier, sujet « Ta classe » : module FORGEVER_Familiers, FamilierAlertes.lua)
+ns.ConfortDefine("classe", "Maître de classe", {
   { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
   { key = "trainerCity", label = "Réduction chez les maîtres", desc = "La ville comptée dans les prix : la meilleure pour ta réputation, aucune, ou celle où tu vas apprendre.", kind = "choice", def = "auto",
     options = { { "auto", "La meilleure (automatique)" }, { "none", "Aucune réduction" },
       { 72, "Hurlevent" }, { 47, "Forgefer" }, { 69, "Darnassus" }, { 54, "Gnomeregan" },
       { 76, "Orgrimmar" }, { 81, "Les Pitons-du-Tonnerre" }, { 68, "Fossoyeuse" }, { 530, "Trolls Sombrelance" } } },
   { key = "trainAll", label = "Bouton « Tout apprendre »", desc = "Chez un maître de classe ou de métier : tout ce que tu peux apprendre d'un coup, après avoir vu le prix.", def = false },
+})
+ns.ConfortDefine("metiers", "Temps de recharge", {
+  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages.",
+    more = { { key = "cdChoice", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
 })
 -- Fenêtre du donjon (DungeonWindow.lua) : sa taille, son opacité, verrouillée ou non ; ce que montre la ligne de la course
 local function look() if ns.DungeonWindowLook then ns.DungeonWindowLook() end end
@@ -52,8 +54,6 @@ ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelperMe", hide = noJcJ, parent = "bgHelper", label = "Ta partie", desc = "Tes coups fatals, victoires, morts, honneur, dégâts et soins, et ta place dans ton camp.", def = true },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
-  -- (la menace compte surtout en groupe : jauge sous les monstres, ConfortMenace.lua)
-  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace. Verte, orange vers 80 %, rouge quand le monstre est sur toi.", def = false },
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
   { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look, ofa = "runTracker.locked" },
   { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", desc = "Aussi en tirant son coin en bas à droite.", def = 100, changed = look,
@@ -86,6 +86,9 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "targetMark", kind = "choice", label = "Signe posé par « Cibler »", def = 8,
     desc = "Sur un boss ou un donneur de quête qui n'a pas encore de signe, en cliquant « Cibler ». Jamais en combat.",
     options = { { 8, "Crâne" }, { 7, "Croix" }, { 6, "Carré" }, { 5, "Lune" }, { 4, "Triangle" }, { 3, "Losange" }, { 2, "Cercle" }, { 1, "Étoile" }, { 0, "Aucun signe" } } },
+})
+ns.ConfortDefine("combat", "Menace", { -- (jauge sous les monstres : ConfortMenace.lua)
+  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace. Verte, orange vers 80 %, rouge quand le monstre est sur toi.", def = false },
 })
 
 -- (techniques de familier à apprendre, écurie : module FORGEVER_Familiers, FamilierAlertes.lua)

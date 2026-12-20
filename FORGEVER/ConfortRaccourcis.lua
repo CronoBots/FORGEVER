@@ -7,10 +7,10 @@ local ADDON, ns = ...
 --  * une version plus récente de FORGEVER chez au moins deux membres de ta guilde, ou chez un membre de ton groupe ou
 --    de ton raid : un mot à l'écran, une fois.
 
-ns.ConfortDefine("social", "Mises à jour", {
+ns.ConfortDefine("general", "Messages", {
   { key = "versionNotice", label = "Me dire quand une version plus récente existe", desc = "Vue chez deux membres de ta guilde, ou chez un membre de ton groupe ou de ton raid. Un mot à l'écran, une fois par session.", def = false,
     tip = "Un message invisible dit aussi ta version aux membres de ton groupe qui ont l'addon." },
-}, 90)
+})
 
 -- Touches : page de la fenêtre (deuxième appui sur la même touche : fermée)
 local PAGES = { gear = true, bags = true, ah = true, instances = true, profs = true, trainer = true, chars = true, settings = true, upgrades = true, pvp = true,

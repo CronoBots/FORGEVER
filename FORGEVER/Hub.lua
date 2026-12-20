@@ -4200,8 +4200,8 @@ local function fitToolbar()
 end
 -- Réglages qui vont avec la page ouverte : un sujet des Réglages, ou une option (affichée encadrée)
 HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
-  lookup = "equip", talents = "alertes", trainer = "alertes", bags = "sacs", ah = "hv", instances = "donjons", saves = "donjons", reals = "donjons",
-  attune = "donjons", books = "donjons", pvp = "jcj", profs = "metiers", chars = "general", reps = "general", cquests = "alertes", pets = "chasseur",
+  lookup = "equip", talents = "classe", trainer = "classe", bags = "sacs", ah = "hv", instances = "donjons", saves = "donjons", reals = "donjons",
+  attune = "donjons", books = "donjons", pvp = "jcj", profs = "metiers", chars = "general", reps = "general", cquests = "classe", pets = "classe",
   guild = "guilde", achievements = "hautsfaits" }
 function ns.PageSettingsKey()
   if not hub or hub.page == "settings" or hub.toolFirst then return nil end

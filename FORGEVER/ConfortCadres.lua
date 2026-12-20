@@ -22,17 +22,19 @@ ns.ConfortDefine("cadres", "Fenêtres FORGEVER", {
 ns.ConfortDefine("cadres", "Manette", {
   { key = "hubPad", label = "Fenêtre FORGEVER à la manette", desc = "Croix : choisir une ligne · A : ouvrir · X : clic droit · B : fermer · gâchettes hautes : onglet précédent ou suivant · gâchettes basses : vue précédente ou suivante.", def = false },
 })
-ns.ConfortDefine("cadres", "Couleurs", {
+ns.ConfortDefine("combat", "Cadres de vie", {
   { key = "classColors", label = "Barres de vie à la couleur de la classe", desc = "La tienne, celles de ta cible, de sa cible, de ton focus et de ton groupe, pour les joueurs seulement.", def = false, ofa = "classColors" },
   { key = "classBright", parent = "classColors", label = "Couleurs plus vives", desc = "Une barre lisse et bien éclairée, sans l'ombrage du jeu.", def = true, ofa = "classBright", ofaDef = true },
   { key = "raidClass", label = "Couleurs de classe dans les cadres de raid", desc = "Un réglage du jeu, valable aussi pour un groupe affiché comme un raid.", cvar = "raidFramesDisplayClassColor" },
   { key = "raidPower", label = "Mana et énergie dans les cadres de raid", desc = "Une petite barre sous la vie de chaque joueur. C'est un réglage du jeu.", cvar = "raidFramesDisplayPowerBars" },
 })
-ns.ConfortDefine("cadres", "Fenêtres du jeu", {
+ns.ConfortDefine("classe", "Maître de classe", {
   { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = false, ofa = "spellbookTrainer", ofaDef = true },
   { key = "spellbookTrainerIcon", parent = "spellbookTrainer", label = "Image du bouton", desc = "Celle qui te parle le mieux.", kind = "choice", def = "book09",
     wt = function() return ({ question = "question", tome = "book11", spellbook = "book09", scroll = "scroll" })[WT_SpellbookIcon or ""] end,
     options = { { "book09", "Grimoire" }, { "book11", "Tome" }, { "scroll", "Parchemin" }, { "question", "Point d'interrogation" } } },
+})
+ns.ConfortDefine("metiers", "Fenêtre de métier", {
   { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = false,
     wt = function() if WT_HideProfessionTab ~= nil or WT_ProfessionIcon ~= nil then return WT_HideProfessionTab ~= true end end },
   { key = "profLearnTabPos", parent = "profLearnTab", label = "Place de l'onglet", desc = "Sous les onglets du jeu, au-dessus d'eux, ou en bas de la fenêtre.", kind = "choice", def = "under",

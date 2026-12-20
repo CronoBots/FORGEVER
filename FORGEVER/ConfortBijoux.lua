@@ -4,7 +4,7 @@ local _, ns = ...
 -- clic pour en changer. Le jeu interdit de changer de bijou en combat : le choix attend alors la fin du combat.
 -- Les deux boutons portés sont sécurisés et réglés une fois pour toutes (« utilise l'emplacement 13 », « 14 »).
 
-ns.ConfortDefine("equip", "Bijoux", {
+ns.ConfortDefine("combat", "Barres d'action", {
   { key = "trinketBar", label = "Barre de bijoux", desc = "Tes deux bijoux à l'écran : clic pour utiliser, survol pour en changer. Coupée au départ ; elle n'apparaît que si tu en as un autre dans tes sacs.", def = false },
   { key = "trinketSize", parent = "trinketBar", label = "Sa taille", desc = "Glisse un bijou pour la déplacer, hors combat.", kind = "choice", options = ns.CONFORT_SIZES, def = 100 },
 }, 30)
