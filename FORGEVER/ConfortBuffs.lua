@@ -12,7 +12,7 @@ ns.ConfortDefine("alertes", "Buffs", {
   { key = "buffInst", parent = "buffReminder", label = "Les consommables seulement en donjon et en raid", desc = "Ailleurs, aucune carte pour ta nourriture et tes élixirs.", def = true },
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
   { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
-  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = true, ofa = "buffIconOnly" },
+  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly" },
   { key = "buffSnooze", parent = "buffReminder", label = "Bouton « Zz » sur chaque carte", desc = "Un clic : plus de carte pour ce buff jusqu'à ce que tu le relances. Le clic droit fait pareil.", def = false },
   { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
@@ -499,24 +499,25 @@ local function newCard(i)
     local p = ns.db.buffCards
     if p then holder:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else holder:SetPoint("TOP", UIParent, "TOP", 0, -170) end
   end
-  -- Le cadre des infobulles du jeu, comme la fenêtre du vol (demandé le 13/12/2026) ; tout est dessiné dedans
+  -- Le cadre des infobulles du jeu, comme la fenêtre du vol (demandé le 13/12/2026), avec le nom du buff (20/12/2026 :
+  -- « avec le texte et dans un style de cadre comme ceux des trajets aériens ») ; la lueur reste autour de l'icône
   local c = CreateFrame("Button", nil, holder)
   c.e, c.exp, c.dur, c.label = false, false, false, false
   local x = CreateFrame("Frame", nil, c, "TooltipBackdropTemplate")
   x:SetAllPoints(); x:EnableMouse(false)
   c.glow = x:CreateTexture(nil, "ARTWORK", nil, -2); c.glow:SetTexture(T.WHITE); c.glow:SetBlendMode("ADD")
-  c.glow:SetPoint("TOPLEFT", 4, -4); c.glow:SetPoint("BOTTOMRIGHT", -4, 4)
   c.pulse = c.glow:CreateAnimationGroup(); c.pulse:SetLooping("BOUNCE")
   local a = c.pulse:CreateAnimation("Alpha"); a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(0.9); a:SetSmoothing("IN_OUT")
   c.icon = x:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(ICON, ICON); c.icon:SetPoint("LEFT", 7, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  c.glow:SetPoint("TOPLEFT", c.icon, -4, 4); c.glow:SetPoint("BOTTOMRIGHT", c.icon, 4, -4)
   c.frame = x:CreateTexture(nil, "OVERLAY"); c.frame:SetPoint("TOPLEFT", c.icon, -2, 2); c.frame:SetPoint("BOTTOMRIGHT", c.icon, 3, -3)
   c.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
   local function fs(kind, size)
     if ns.GameText then return ns.GameText(x, kind, size) end
     local t = ns.TrFS(x:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); T.font(t, kind, size); t:SetWordWrap(false); return t
   end
-  c.name = fs("bold", 13); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 9, -1); c.name:SetPoint("RIGHT", -10, 0); c.name:SetJustifyH("LEFT")
-  c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetJustifyH("LEFT")
+  c.name = fs("bold", 14); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 9, -1); c.name:SetPoint("RIGHT", -10, 0); c.name:SetJustifyH("LEFT")
+  c.sub = fs("medium", 12); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetJustifyH("LEFT")
   c.time = x:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); c.time:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
   c.bar = x:CreateTexture(nil, "OVERLAY"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 5)
   c:RegisterForClicks("RightButtonUp")

@@ -813,7 +813,7 @@ function ns:InitDB()
   local fresh = type(WFO_DB) ~= "table" or next(WFO_DB) == nil
   WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
   local db = WFO_DB
-  if fresh then db.optsV = 13 end
+  if fresh then db.optsV = 14 end
   db.override = db.override or {}
   db.weights = db.weights or {}
   db.caps = db.caps or {}
@@ -914,6 +914,15 @@ function ns:InitDB()
       for _, k in ipairs({ "gearScore", "tipMode", "bisTipList", "infoBarAlpha", "lmSkyborne" }) do db.confortSeen[k] = nil end
     end
     db.optsV = 13
+  end
+  -- 20/12/2026 : cartes des buffs avec leur nom pour tout le monde, une fois (« tu peux les remettre avec le texte ») ;
+  -- qui veut les icônes seules les rallume dans Réglages › Rappels › Buffs. Profils de réglages compris
+  if db.optsV < 14 then
+    if type(db.confort) == "table" then db.confort.buffIconOnly = nil end
+    for _, pr in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+      if type(pr) == "table" and type(pr.c) == "table" then pr.c.buffIconOnly = nil end
+    end
+    db.optsV = 14
   end
   self.db = db
   self.opts = db.opts

@@ -57,9 +57,10 @@ local function n() local k = 0; for _, c in ipairs(cards) do if c:IsShown() then
 local function armed() local k = 0; for _, b in pairs(secures) do if b:IsShown() then k = k + 1 end end return k end
 
 -- 1) Icônes seules : pour tout le monde une fois, profils compris ; le nom se rallume
-check("ancien joueur : passé aux icônes seules", WFO_DB.confort.buffIconOnly == nil and ns:Confort("buffIconOnly") == true and WFO_DB.optsV >= 12)
+check("ancien joueur : le nom revient (20/12/2026)", WFO_DB.confort.buffIconOnly == nil and ns:Confort("buffIconOnly") == false and WFO_DB.optsV >= 14)
 check("profil « Raid » aussi, ses autres réglages gardés", WFO_DB.profiles.Raid.c.buffIconOnly == nil and WFO_DB.profiles.Raid.c.buffItems == true)
-check("nouveau joueur : icônes seules d'office", ns.ConfortRow("buffIconOnly").def == true)
+check("nouveau joueur : avec le nom d'office", ns.ConfortRow("buffIconOnly").def == false)
+ns:SetConfort("buffIconOnly", true)
 
 -- 2) Dehors : rien au calme, l'icône en combat (sans clic), encore deux secondes après
 check("dehors, au calme : aucune carte", n() == 0, n())

@@ -19,6 +19,6 @@ check("gain : sur tout l'équipement comme là-bas", ns:Confort("tipMode") == "o
 check("liste BiS « t1 » : raid", ns:Confort("bisTipList") == "raid", ns:Confort("bisTipList"))
 check("opacité réglée ici (50) : gardée", ns:Confort("infoBarAlpha") == 50, ns:Confort("infoBarAlpha"))
 check("Célestins : éteint pour une autre race", not ns:Confort("lmSkyborne"))
-check("sauvegarde à jour", WFO_DB.optsV == 13)
+check("sauvegarde à jour", WFO_DB.optsV >= 13)
 if fails > 0 then error(fails .. " échec(s)") end
 print("CONVERSIONS OK")
