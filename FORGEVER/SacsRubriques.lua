@@ -178,6 +178,19 @@ local function markReserved(b, bag, empty)
   end
 end
 ns._BagReserved = function(b) return resTex[b] and resTex[b]:IsShown() and true or false end -- (tests)
+-- Temps de recharge d'une case (20/12/2026 : « le tamis à sel reste bloqué sur 3 jours, il reste bien moins ») : quand
+-- l'ordinateur est allumé depuis longtemps, le compteur du jeu est reparti de zéro et il donne un début de recharge dans
+-- le futur ; le décompte de la case restait alors sur la durée entière. Remis en place comme ailleurs (ConfortBarre.lua)
+local WRAP = 2 ^ 32 / 1000
+local function fixCooldown(b, bag, slot)
+  local cd = rawget(b, "Cooldown") or (b.GetName and b:GetName() and _G[b:GetName() .. "Cooldown"])
+  if type(cd) ~= "table" or not (cd.SetCooldown and C_Container and C_Container.GetContainerItemCooldown and GetTime) then return end
+  local ok, start, dur, enable = pcall(C_Container.GetContainerItemCooldown, bag, slot)
+  if not (ok and ns.isNum(start) and ns.isNum(dur) and dur > 0) then return end
+  local now = GetTime()
+  if start > now and start - WRAP + dur > now and enable ~= 0 then pcall(cd.SetCooldown, cd, start - WRAP, dur) end
+end
+ns._BagFixCooldown = fixCooldown -- (tests)
 local function paint(b, bag, slot)
   local okI, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
   info = okI and type(info) == "table" and info or nil
@@ -198,6 +211,7 @@ local function paint(b, bag, slot)
     b:UpdateNewItem(info and info.quality)
     b:UpdateJunkItem(info and info.quality, info and info.hasNoValue)
     b:UpdateCooldown(tex)
+    fixCooldown(b, bag, slot)
     b:SetReadable(info and info.isReadable)
     if b.SetMatchesSearch then b:SetMatchesSearch(not (info and info.isFiltered)) end
     if GameTooltip and GameTooltip.GetOwner then b:CheckUpdateTooltip(GameTooltip:GetOwner()) end
@@ -332,7 +346,14 @@ local function layout()
       -- Petites rubriques côte à côte sur une même ligne (19/12/2026 : « mettre sur la même ligne les petits groupes ») :
       -- chacune prend la largeur de ses cases, ou de son titre s'il est plus long
       local cols = math.min(#list, COLS)
+      -- (largeur du titre : le jeu la donne parfois trop courte juste après le texte posé, les titres se superposaient,
+      -- 20/12/2026 ; au moins ce que ses lettres et ses pièces prennent)
       local tw = h.GetStringWidth and h:GetStringWidth() or 0
+      local plain = (h:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      local icons = 0
+      plain = plain:gsub("|T.-|t", function() icons = icons + 1; return "" end)
+      local guess = (#plain:gsub("[\128-\191]", "")) * 7.5 + icons * 14
+      tw = math.max(ns.isNum(tw) and tw or 0, guess)
       local w = math.max(cols * (SIZE + GAP) - GAP, ns.isNum(tw) and math.ceil(tw) or 0)
       local rows = math.ceil(#list / COLS)
       if shelfX > 0 and shelfX + SEP + w > INNER then y, shelfX, shelfH = y - shelfH - 5, 0, 0 end
@@ -424,7 +445,7 @@ local function create()
       if b then if b:IsShown() then paint(b, a1, a2) end else each(paint) end
       return
     end
-    if e == "BAG_UPDATE_COOLDOWN" then each(function(b) pcall(b.UpdateCooldown, b, true) end) return end
+    if e == "BAG_UPDATE_COOLDOWN" then each(function(b, bag, slot) pcall(b.UpdateCooldown, b, true); fixCooldown(b, bag, slot) end) return end
     if e == "PLAYER_MONEY" then
       if win.money and GetMoney then local m = GetMoney(); win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m)) end
       return

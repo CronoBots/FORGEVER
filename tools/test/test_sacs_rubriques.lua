@@ -177,6 +177,23 @@ C_Container.GetContainerNumFreeSlots = wasFree
 ITEMS[1][1] = keep11
 ns._BagViewLayout(); G = ns._BagViewGroups
 check("sac ordinaire : pas d'icône de réserve", not ns._BagReserved(G.free[1].b))
+-- Temps de recharge : compteur du jeu reparti de zéro (début dans le futur) remis en place (20/12/2026 : tamis à sel
+-- bloqué sur 3 jours)
+do
+  local got
+  local fake = { Cooldown = { SetCooldown = function(_, st, d) got = { st, d } end } }
+  local wasT, wasCd = GetTime, C_Container.GetContainerItemCooldown
+  GetTime = function() return 1000 end
+  local W = 2 ^ 32 / 1000
+  C_Container.GetContainerItemCooldown = function() return 1000 - 100000 + W, 259200, 1 end
+  ns._BagFixCooldown(fake, 0, 1)
+  check("recharge dans le futur : remise au vrai début", got and math.abs(got[1] - (1000 - 100000)) < 0.01 and got[2] == 259200, got and got[1])
+  got = nil
+  C_Container.GetContainerItemCooldown = function() return 900, 259200, 1 end
+  ns._BagFixCooldown(fake, 0, 1)
+  check("recharge normale : laissée au jeu", got == nil)
+  GetTime, C_Container.GetContainerItemCooldown = wasT, wasCd
+end
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())
