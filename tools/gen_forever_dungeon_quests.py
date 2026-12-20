@@ -204,7 +204,7 @@ CHAINS = {
     722: ('razorfen-downs', [(93601, False, (93404,), ''), (93604, True, (93601,), ''), (96773, True, (), 'A'), (97196, True, (), 'H')]),
     796: ('scarlet-monastery', [(96800, True, (), 'A')]),
     2057: ('scholomance', [(97168, False, (), 'A'), (97169, True, (97168,), 'A')]),
-    1176: ('zulfarrak', [(96775, True, (), 'H')]),
+    1176: ('zulfarrak', [(96775, True, (), 'H'), (96770, True, (), 'A')]),
 }
 
 C = sys.argv[1]

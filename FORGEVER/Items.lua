@@ -88,6 +88,36 @@ function ns.DBItem(id)
   return d
 end
 
+-- Pièce que la base ne connaît pas (objet lié quand équipé vu à l'hôtel des ventes : environ 750 pièces de bas niveau
+-- butin du monde, relevé du 20/12/2026) : fiche lue sur le jeu, même forme que celle de la base (sans classes imposées
+-- ni stats : le score passe par le lien « item:ID », lu sur le client). nil tant que le jeu ne l'a pas chargée ;
+-- false gardé pour ce qui ne se porte pas.
+local gameRec = {}
+local INSTANT = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+local INFO = C_Item and C_Item.GetItemInfo or GetItemInfo
+local LOC_INDEX = {}
+for i, l in ipairs(LOCS) do LOC_INDEX[l] = i end
+LOC_INDEX.INVTYPE_ROBE = 5
+function ns.GameItemRecord(id)
+  if not ns.isNum(id) then return nil end
+  local d = gameRec[id]
+  if d ~= nil then return d or nil end
+  if not (INSTANT and INFO) then return nil end
+  local ok, _, _, _, loc, _, cls, sub = pcall(INSTANT, id)
+  if not ok or (cls ~= 2 and cls ~= 4) or not LOC_INDEX[loc or ""] then gameRec[id] = false; return nil end
+  local ok2, name, _, q, ilvl, req = pcall(INFO, id)
+  if not (ok2 and ns.isStr(name)) then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
+  end
+  d = setmetatable({ id = id, loc = LOCS[LOC_INDEX[loc]] or loc, req = tonumber(req) or 1, ilvl = tonumber(ilvl) or 0, q = tonumber(q) or 2,
+    stats = {}, src = "", game = true }, PLAIN)
+  if cls ~= 4 then d.cls = cls end
+  if sub and sub ~= 0 then d.sub = sub end
+  gameRec[id] = d
+  return d
+end
+
 ---------------------------------------------------------------------------
 -- Droit de porter (règles de Classic : armure et armes par classe, mailles/plaques au niveau 40)
 ---------------------------------------------------------------------------

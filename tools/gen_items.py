@@ -34,6 +34,27 @@ ITEM_MALUS = {
     274753: {"INT": -1}, 278239: {"STA": -20}, 282094: {"SPI": -5}, 284228: {"STA": -10}, 287034: {"SPI": -10},
 }
 ITEM_FIX = {13965: {"CRIT": 14}, 13968: {"CRIT": 14}}
+# Butin de donjon de Forever absent de la base WoWSims (relevé par OneForAll 6.19.1, 20/12/2026) : caractéristiques,
+# niveaux et lien relevés sur l'infobulle de Wowhead Forever (https://www.wowhead.com/forever/item=<id>), même schéma
+# que la base (stats : 0 For, 1 Agi, 2 End, 3 Int, 13 Esp, 4 soins, 5 dégâts des sorts, 7 feu, 27 armure). Source :
+# le boss qui le laisse, ou les monstres de l'instance (pnj 0) quand Wowhead le donne sur des monstres ordinaires.
+def _extra(i, name, typ, arm, ilvl, req, bind, stats, zone, npc, **w):
+    d = {"id": i, "name": name, "type": typ, "reqLvl": req, "phase": 1, "quality": 2, "bindType": bind,
+         "sources": [{"drop": {"difficulty": 1, "npcId": npc, "zoneId": zone}}],
+         "scalingOptions": {"0": dict({"stats": stats, "ilvl": ilvl}, **{k: v for k, v in w.items() if k.startswith("weaponDamage") or k == "unroundedDps"})}}
+    if arm: d["armorType"] = arm
+    for k in ("weaponType", "handType", "weaponSpeed"):
+        if k in w: d[k] = w[k]
+    return d
+EXTRA_ITEMS = [
+    _extra(1943, "Goblin Mail Leggings", 9, 3, 19, 14, 2, {"0": 4, "2": 3, "27": 144}, 1581, 0),
+    _extra(5943, "Rift Bracers", 6, 3, 25, 20, 1, {"2": 4, "4": 2, "5": 2, "27": 80}, 209, 0),
+    _extra(6679, "Armor Piercer", 13, 0, 29, 24, 1, {"1": 11}, 491, 0, weaponType=6, handType=4, weaponSpeed=2.6,
+           weaponDamageMin=41, weaponDamageMax=62, unroundedDps=19.81),
+    _extra(7711, "Robe of Doan", 5, 1, 39, 34, 1, {"2": 4, "13": 8, "7": 16, "27": 52}, 796, 6487),
+    _extra(7712, "Mantle of Doan", 3, 1, 39, 34, 1, {"3": 6, "13": 8, "4": 7, "5": 7, "27": 39}, 796, 6487),
+    _extra(274294, "Library Walkers", 10, 1, 39, 34, 1, {"3": 9, "4": 13, "5": 5, "27": 35}, 796, 6487),
+]
 SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
         6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
         11: "INVTYPE_FINGER", 12: "INVTYPE_TRINKET"}
@@ -146,10 +167,16 @@ def previous_enchant_items(path):
 PREV_ENCH = {}
 
 
+# Boss d'une même rencontre rangés sous un seul : Ravus et Darlissa (Profondeurs des Saisons, rencontre 3485), un seul
+# combat ; la base WoWSims du 20/12/2026 range une partie du butin sous Ravus (259905), l'addon montre la rencontre sous
+# Darlissa (259906, Instances.lua)
+NPC_SAME = {259905: 259906}
 def source(srcs):
     for s in srcs:
         t, v = next(iter(s.items()))
-        if t == "drop": return f"d:{v.get('zoneId', 0)}:{v.get('npcId', 0)}:{v.get('difficulty', 0)}"
+        if t == "drop":
+            npc = NPC_SAME.get(v.get('npcId', 0), v.get('npcId', 0))
+            return f"d:{v.get('zoneId', 0)}:{npc}:{v.get('difficulty', 0)}"
         if t == "quest": return f"q:{v.get('zoneId', 0)}:{v.get('id', 0)}"
         if t == "soldBy": return f"v:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
         if t == "crafted": return f"c:{v.get('profession', 0)}:{v.get('spellId', 0)}"
@@ -162,6 +189,8 @@ def main(path):
     PREV_SRC.update(previous_sources(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     PREV_ENCH.update(previous_enchant_items(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     db = json.load(open(path, encoding="utf-8"))
+    have = {it["id"] for it in db["items"]}
+    db["items"] += [it for it in EXTRA_ITEMS if it["id"] not in have]
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
     # WoWSims range le coffre du tribut des Gordok sous Cho'Rush (14324) et le nomme « Tribute » : son vrai nom
     # (warcraft.wiki.gg « Gordok Commons ») ; le butin reste à lui, la fenêtre du donjon dit que c'est le tribut
@@ -269,7 +298,8 @@ def main(path):
             if t == "soldBy" and v.get("npcId") and v.get("npcName"): npcs.setdefault(v["npcId"], v["npcName"])
             if t == "drop":
                 if (v.get("npcId") or 0) > 0:
-                    npc_loot.setdefault(v["npcId"], []).append(it["id"]); used_npcs.add(v["npcId"])
+                    xn = NPC_SAME.get(v["npcId"], v["npcId"])
+                    npc_loot.setdefault(xn, []).append(it["id"]); used_npcs.add(xn)
                 if v.get("difficulty") in (1, 2) and v.get("zoneId"):
                     instances[v["zoneId"]] = max(instances.get(v["zoneId"], 0), v["difficulty"])
         if src.startswith(("d:", "v:")) and int(src.split(":")[2]) > 0: used_npcs.add(int(src.split(":")[2]))
@@ -297,12 +327,14 @@ def main(path):
     ench = []
     for e in db.get("enchants", []):
         if e.get("phase") != 1: continue
-        raw = {str(i): v for i, v in enumerate(e.get("stats") or []) if v}
+        # (base WoWSims d'après le 20/12/2026 : stats et pseudo-stats rangées sous « unitStats »)
+        us = e.get("unitStats") or {}
+        raw = {str(i): v for i, v in enumerate(e.get("stats") or us.get("stats") or []) if v}
         st = {}
         stats_of(raw, st)
         # Bonus en pourcentage des fichiers du jeu (PseudoStat de WoWSims) convertis en score : toucher 10 et critique 14
         # par point de pourcentage (table gtCombatRatings de Forever), comme ns.RATING_FALLBACK
-        ps = e.get("pseudoStats") or []
+        ps = e.get("pseudoStats") or us.get("pseudoStats") or []
         def pv(i): return ps[i] if i < len(ps) else 0
         if pv(24) or pv(12): st["HIT"] = st.get("HIT", 0) + max(pv(24), pv(12)) * 10
         if pv(25) or pv(14): st["CRIT"] = st.get("CRIT", 0) + max(pv(25), pv(14)) * 14

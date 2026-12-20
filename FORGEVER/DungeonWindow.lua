@@ -457,9 +457,18 @@ end
 local function glow(npc, on)
   for _, h in ipairs(win.heads) do if h.npc == npc and h:IsShown() then h.glow:SetShown(on) end end
 end
+-- Quête sans objet en récompense : ce qu'il faut faire, et chez qui (b.extra), sans infobulle d'objet
+local function questTip(self)
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+  for k, s in ipairs(self.extra) do
+    if k == 1 then GameTooltip:AddLine(s, 1, 0.82, 0) else GameTooltip:AddLine(s, 0.8, 0.8, 0.8, true) end
+  end
+  if self.qid then ns.TrAdd(GameTooltip, "|cff9a9a9aMaj+clic : son nom dans la discussion|r") end
+  GameTooltip:Show()
+end
 local function lineEnter(self)
   if self.more then self.sel:Show() return end
-  if not self.id then return end
+  if not self.id then if self.extra then questTip(self) end return end
   if self.npc then glow(self.npc, true) end
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
@@ -504,7 +513,14 @@ local function lineLeave(self)
 end
 local function lineClick(self, button)
   if self.more then state[self.more] = not state[self.more]; ns:RefreshDungeonWindow() return end
-  if not self.id then return end
+  if not self.id then
+    -- (Maj+clic sur une quête : son nom « [Nom] » dans la discussion ; jamais de lien fabriqué, que le jeu peut refuser)
+    if self.qid and IsModifiedClick and IsModifiedClick("CHATLINK") and ns.InsertLink then
+      local name = ns.QuestTitle and ns.QuestTitle(self.qid)
+      if ns.isStr(name) then pcall(ns.InsertLink, "[" .. name .. "]") end
+    end
+    return
+  end
   if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
   if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.ShareItem(self.id) end
 end
@@ -741,7 +757,7 @@ local function line(i, y, h)
   local b = win.lines[i]
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -y); b:SetHeight(h)
-  b.id, b.entry, b.npc, b.drop, b.kills, b.est, b.extra, b.more = nil, nil, false, false, false, false, false, false
+  b.id, b.entry, b.npc, b.drop, b.kills, b.est, b.extra, b.more, b.qid = nil, nil, false, false, false, false, false, false, nil
   for _, t in ipairs({ b.icon, b.edge, b.rule, b.arrow, b.sel, b.sub, b.side }) do t:Hide() end
   local s = S()
   tint(b.text, s.text); tint(b.right, s.text); tint(b.sub, s.muted); tint(b.side, s.muted)
@@ -1055,6 +1071,7 @@ function ns:RefreshDungeonWindow()
       if q.npcName then tip[#tip + 1] = ns.Tr("Donnée par") .. " " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
       for _, pq in ipairs(q.preNames or {}) do if not pq.done then tip[#tip + 1] = ns.FrEn("Préalable : ", "Prerequisite: ") .. pq.name end end
       b.extra = tip
+      b.qid = q.qid
       y = y + TALL
     end
     if allQ and #quests > MAX_QUESTS then

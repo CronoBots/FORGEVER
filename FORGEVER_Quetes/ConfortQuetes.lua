@@ -93,7 +93,8 @@ ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = false, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = false, ofa = "questSellCoin", ofaDef = true },
-  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = false },
+  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = false,
+    ofa = "questShare.popup", ofaDef = true }, -- (OneForAllDB.questShare.popup, sa fenêtre de partage, allumée tant qu'on ne l'a pas coupée)
   { key = "questShareSync", parent = "questShare", label = "Dire au groupe les quêtes que tu as déjà faites", desc = "Un message invisible aux membres qui ont l'addon : leur fenêtre sait qui les a déjà rendues.", def = false },
 })
 

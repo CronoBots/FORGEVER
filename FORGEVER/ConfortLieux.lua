@@ -40,7 +40,8 @@ ns.ConfortDefine("carte", "Voyages", {
 })
 ns.ConfortDefine("alertes", "Voyages", {
   { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = false, ofa = "dockTimer", ofaDef = true },
-  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = false },
+  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = false,
+    ofa = ".nearbyAlertsEnabled", ofaDef = true }, -- (OneForAllDB.nearbyAlertsEnabled : ses alertes de livres tout près)
   { key = "bookAlertNoFly", parent = "bookAlert", label = "Pas en vol", desc = "Aucune alerte quand tu survoles un livre.", def = false, ofa = "bookAlertNoFlying" },
 })
 

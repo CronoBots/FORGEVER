@@ -893,9 +893,9 @@ local function upStep(self, w, enough)
           deal = deal, avg = avg, guild = p.guild }
       end
     else
-      local d = ns.DBItem(id)
+      local d = ns.DBItem(id) or ns.GameItemRecord(id) -- (pas dans la base : lue sur le jeu, voir Items.lua)
       if d and self:CanWear(d, q.maxLevel) then
-        local diff, pct, where = self:UpgradeGain("wfo:" .. id)
+        local diff, pct, where = self:UpgradeGain(d.game and ("item:" .. id) or ("wfo:" .. id))
         if diff and diff > 0.05 then
           local deal, avg = self:AHDeal(id, p.p)
           w.n = w.n + 1

@@ -15,6 +15,7 @@ local T = {
     "96800|38|30|A|264265|Magus Olvek|36||Retard de retour|Récupérez La Magie perdue des maîtres des runes au monastère Écarlate.||Past Due|Retrieve the book The Lost Magic of the Runemasters from the Scarlet Monastery.|Magus Olvek|",
   },
   [1176] = {  -- zulfarrak
+    "96770|46|39|A|20735|Archimage Lan'dalock|36||La tête du féticheur|Tuez le féticheur Zum’rah et rapportez sa tête à l’archimage Lan’dalock, à Dalaran.||The Witch Doctor's Head|Slay Witch Doctor Zum'rah and bring Zum'rah's Head to Archmage Lan'dalock in Dalaran.|Archmage Lan'dalock|",
     "96775|46|42|H|264074|Mazu'kon|215||Tête de Zum’rah|Tuez le féticheur Zum’rah et rapportez sa tête à Mazu’kon, en Mulgore.||Zum'rah's Head|Slay Witch Doctor Zum'rah and bring Zum'rah's Head to Mazu'kon in Mulgore.|Mazu'kon|",
   },
   [1581] = {  -- deadmines

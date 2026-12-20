@@ -81,6 +81,16 @@ function ns.EnchantBySpell(id)
   end
   return bySpell[id]
 end
+-- … ou par son objet (parchemin, nécessaire d'armure, huile)
+local byItem
+function ns.EnchantByItem(id)
+  if not id then return nil end
+  if not byItem then
+    byItem = {}
+    for _, e in ipairs(load()) do if e.item and e.item > 0 and not byItem[e.item] then byItem[e.item] = e end end
+  end
+  return byItem[id]
+end
 
 -- Nom de l'enchantement dans la langue du jeu (nom du sort), sinon nom anglais des fichiers du jeu
 function ns:EnchantName(e)

@@ -72,9 +72,9 @@ ns.ConfortDefine("quetes", "Passer le dialogue des PNJ de service", {
   { key = "gossipTrainer", label = "Maîtres de classe et de métier", desc = "Ouvre tout de suite la liste de ce qu'ils enseignent.", def = false, ofa = "gossipTrainer" },
   { key = "gossipBank", label = "Banque et banque de guilde", desc = "Ouvre tout de suite le coffre.", def = false, ofa = "gossipBank" },
   { key = "gossipOther", label = "Hôtel des ventes", desc = "Ouvre tout de suite sa fenêtre.", def = false, ofa = "gossipAuction" },
-  { key = "gossipStable", label = "Maîtres des écuries", desc = "Ouvre tout de suite l'écurie.", def = false },
-  { key = "gossipTabard", label = "Vendeurs de tabards", desc = "Ouvre tout de suite la fenêtre du tabard.", def = false },
-  { key = "gossipBattle", label = "Maîtres de guerre", desc = "Ouvre tout de suite l'inscription aux champs de bataille.", def = false },
+  { key = "gossipStable", label = "Maîtres des écuries", desc = "Ouvre tout de suite l'écurie.", def = false, ofa = "gossipStable" },
+  { key = "gossipTabard", label = "Vendeurs de tabards", desc = "Ouvre tout de suite la fenêtre du tabard.", def = false, ofa = "gossipTabard" },
+  { key = "gossipBattle", label = "Maîtres de guerre", desc = "Ouvre tout de suite l'inscription aux champs de bataille.", def = false, ofa = "gossipBattle" },
 })
 ns.ConfortDefine("social", "Invitations et duels", {
   { key = "inviteOn", label = "Accepter les invitations en groupe", desc = "Maj maintenu : la fenêtre habituelle.", def = false, ofa = "inviteOn",
@@ -92,14 +92,24 @@ for size = 10, 24 do
   if size == 17 then CHAT_SIZES[#CHAT_SIZES + 1] = { column = true } end -- (deux colonnes dans la liste)
   CHAT_SIZES[#CHAT_SIZES + 1] = { size, tostring(size) }
 end
+-- (reprise : qol.thanksText de OneForAll, vide = /thank ; une commande d'émote = celle-là ; /e ou du texte : pas repris)
+local OFA_EMOTE = { thank = "THANK", bow = "BOW", salute = "SALUTE", wave = "WAVE", cheer = "CHEER", love = "LOVE" }
+local function ofaEmoteCmd(v)
+  local cmd = type(v) == "string" and v:match("^%s*/(%a+)%s*$")
+  cmd = cmd and cmd:lower()
+  if not cmd or cmd == "e" or cmd == "emote" or cmd == "me" then return nil end
+  return cmd
+end
 local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" },
   { "OWN", "Une émote à toi (écrite à côté)" } }
 ns.ConfortDefine("social", "Remerciements", {
   { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = false,
     hide = function() return not (ns.CanReturnBuff and ns.CanReturnBuff()) end },
   { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
-    more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" },
-      { key = "thanksOwn", kind = "text", max = 16, width = 90, def = "hug" } } },
+    more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK", ofa = "thanksText",
+        fromOfa = function(v) local c = ofaEmoteCmd(v); return c and (OFA_EMOTE[c] or "OWN") or nil end },
+      { key = "thanksOwn", kind = "text", max = 16, width = 90, def = "hug", ofa = "thanksText",
+        fromOfa = function(v) local c = ofaEmoteCmd(v); return c and not OFA_EMOTE[c] and c or nil end } } },
 })
 ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = false, ofa = "copyChat" },

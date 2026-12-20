@@ -227,6 +227,33 @@ local function importAccountLists()
   noteIf(n > 0, "tes listes d'objets pour tes autres personnages")
 end
 
+-- Enchantements étoilés là-bas (« ench:s<sort> » ou « ench:i<objet> » dans la liste de souhaits) : l'enchantement visé
+-- de son emplacement ici (ns.db.enchantWish[clé][emplacement] = effet), si tu n'en vises pas déjà un
+local ENCH_SLOT_ORDER = { 1, 3, 15, 5, 9, 10, 7, 8, 16, 17, 11, 12, 18 }
+local function importEnchantWishes(list, key)
+  if not (list and key and ns.EnchantBySpell) then return 0 end
+  local n = 0
+  for id, on in pairs(list) do
+    local kind, num
+    if type(id) == "string" then kind, num = id:match("^ench:([si])(%d+)$") end
+    num = tonumber(num)
+    local e
+    if on and kind == "s" then e = ns.EnchantBySpell(num)
+    elseif on and kind == "i" and ns.EnchantByItem then e = ns.EnchantByItem(num) end
+    if e and e.effect and e.effect > 0 then
+      for _, slot in ipairs(ENCH_SLOT_ORDER) do
+        if e.slots and e.slots[slot] then
+          ns.db.enchantWish = tbl(ns.db.enchantWish) or {}
+          ns.db.enchantWish[key] = tbl(ns.db.enchantWish[key]) or {}
+          if ns.db.enchantWish[key][slot] == nil then ns.db.enchantWish[key][slot] = e.effect; n = n + 1 end
+          break
+        end
+      end
+    end
+  end
+  return n
+end
+ns._OfaEnchantWishes = importEnchantWishes -- (tests)
 -- Liste de souhaits d'avant les fiches par personnage de OneForAll (OneForAllCharDB.wishlist)
 local function importOldWishlist()
   local old = tbl(C().wishlist)
@@ -1029,7 +1056,7 @@ end
 local function importAlts()
   local adb, me = A(), myGUID()
   local chars, cdInfo, recipes = tbl(adb.chars) or {}, tbl(adb.profCD) or {}, tbl(adb.altRecipes) or {}
-  local nAlts, nCd, nRec, nWish, nFill = 0, 0, 0, 0, 0
+  local nAlts, nCd, nRec, nWish, nFill, nEnch = 0, 0, 0, 0, 0, 0
   local keyOfGuid = {} -- [GUID] = { clé, déjà connu ici }
   local function resolve(guid, d)
     local x = keyOfGuid[guid]
@@ -1062,6 +1089,7 @@ local function importAlts()
             id = int(id)
             if id and on and not ns.db.wish[key][id] then ns.db.wish[key][id] = true; nWish = nWish + 1 end
           end
+          nEnch = nEnch + importEnchantWishes(d.wish, key)
         end
       end
     end
@@ -1089,6 +1117,7 @@ local function importAlts()
   note(nAlts, "autre personnage", "autres personnages")
   noteIf(nFill > 0, "le détail de tes autres personnages")
   note(nWish, "souhait de tes autres personnages", "souhaits de tes autres personnages")
+  note(nEnch, "enchantement visé", "enchantements visés")
   note(nCd, "recharge de métier", "recharges de métier")
   note(nRec, "recette de tes autres personnages", "recettes de tes autres personnages")
 end
@@ -1436,7 +1465,7 @@ local BAR = { clock = "time", fps = "fps", gold = "gold", bags = "bags", durabil
   friends = "friends", mail = "mail", reals = "reals", gearsets = "gearset", spec = "spec", games = "games",
   -- (boutons des fenêtres du jeu)
   ["blz:character"] = "w_char", ["blz:spellbook"] = "w_spells", ["blz:talents"] = "w_talents", ["blz:quests"] = "w_quests",
-  ["blz:map"] = "w_quests", ["blz:lfg"] = "w_lfd", ["blz:calendar"] = "w_calendar" }
+  ["blz:map"] = "w_quests", ["blz:lfg"] = "w_lfd", ["blz:calendar"] = "w_calendar", ["blz:legacy"] = "w_legacy", ["blz:shop"] = "w_store" }
 -- Couleur la plus proche parmi celles de la barre (qol.infoBarColor = { r, g, b })
 local function nearestBarColor(c)
   local r, g, b = tonumber(c and (c.r or c[1])), tonumber(c and (c.g or c[2])), tonumber(c and (c.b or c[3]))
@@ -1534,6 +1563,65 @@ local function importCdOff()
 end
 
 ---------------------------------------------------------------------------
+-- Repris depuis le 20/12/2026 (relecture de OneForAll 6.19.1) : place de la fenêtre des bateaux ; pour le personnage,
+-- quêtes répétables rendues, dernière page, ensemble de comparaison, enchantements étoilés
+---------------------------------------------------------------------------
+local function importDockPos()
+  -- (OneForAllDB.dockTimerPos = { point, point de l'écran, x, y } : la même place ici)
+  local dp = tbl(A().dockTimerPos)
+  ns.db.confortPos = tbl(ns.db.confortPos) or {}
+  if dp and str(dp[1]) and ns.db.confortPos.quai == nil then
+    ns.db.confortPos.quai = { dp[1], str(dp[2]) or dp[1], tonumber(dp[3]) or 0, tonumber(dp[4]) or 0 }
+    noteIf(true, "la place de la fenêtre des bateaux")
+  end
+end
+-- Prix JcJ relevés chez les vendeurs (OneForAllDB.pvpCosts[objet] = { { quantité, icône }, … }) : même texte qu'ici,
+-- la monnaie en icône (son nom n'était pas gardé) ; un prix déjà lu ici reste
+local function importPvpCosts()
+  local src, n = tbl(A().pvpCosts), 0
+  if not src then return end
+  ns.db.pvpCosts = tbl(ns.db.pvpCosts) or {}
+  for id, list in pairs(src) do
+    id = int(id)
+    local parts = {}
+    for _, p in ipairs(tbl(list) or {}) do
+      local amount, icon = int(tbl(p) and p[1]), int(tbl(p) and p[2])
+      if amount and amount > 0 and icon then parts[#parts + 1] = amount .. " |T" .. icon .. ":0|t" end
+    end
+    if id and #parts > 0 and ns.db.pvpCosts[id] == nil then ns.db.pvpCosts[id] = table.concat(parts, " + "); n = n + 1 end
+  end
+  note(n, "prix JcJ", "prix JcJ")
+end
+local LAST_TAB = { armory = "gear", dungeons = "instances", books = "books", pets = "pets", professions = "profs" }
+local function importCharExtras()
+  local cdb, n = C(), 0
+  -- Quêtes de donjon répétables déjà rendues (OneForAllCharDB.repeatDone[quête] = true) : le jeu ne les marque jamais
+  local c = ns.ConfortChar and ns.ConfortChar()
+  for qid, on in pairs(tbl(cdb.repeatDone) or {}) do
+    qid = int(qid)
+    if c and qid and on and ns.REPEAT_DUNGEON_QUESTS and ns.REPEAT_DUNGEON_QUESTS[qid] then
+      c.repQuests = tbl(c.repQuests) or {}
+      if not c.repQuests[qid] then c.repQuests[qid] = now(); n = n + 1 end
+    end
+  end
+  note(n, "quête répétable rendue", "quêtes répétables rendues")
+  -- Dernière page ouverte là-bas (OneForAllCharDB.lastTab) : celle qui va avec ici, rouverte si tu le demandes
+  local page = LAST_TAB[str(cdb.lastTab) or ""]
+  if page and ns.db.hubLastPage == nil then ns.db.hubLastPage = page end
+  -- Ensemble auquel ses infobulles comparaient (OneForAllCharDB.gearBase = son nom) : le même ici, si tu n'en as pas choisi
+  local base, mine = str(cdb.gearBase), ns.db.gearSets and tbl(ns.db.gearSets[ns.charKey])
+  if base and mine and ns.SetCompareSet and not (type(ns.db.compareSet) == "table" and ns.db.compareSet[ns.charKey]) then
+    for k, set in pairs(mine) do
+      if k == "n:" .. base or (type(set) == "table" and set.name == base) then ns:SetCompareSet(k); noteIf(true, "ensemble de comparaison"); break end
+    end
+  end
+  -- Enchantements étoilés de ce personnage (sa fiche du compte, sinon l'ancienne liste)
+  local me = tbl(A().chars) and myGUID() and tbl(A().chars[myGUID()])
+  local list = (me and tbl(me.wish)) or tbl(cdb.wishlist)
+  note(importEnchantWishes(list, ns.charKey), "enchantement visé", "enchantements visés")
+end
+
+---------------------------------------------------------------------------
 -- Démarrage : au lancement des aides (ConfortStart), une fois les réglages et les listes de Confort.lua repris
 ---------------------------------------------------------------------------
 local ACCOUNT = {
@@ -1541,13 +1629,15 @@ local ACCOUNT = {
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
   { "dungeonList", importDungeonList }, { "guildRecipes", importGuildRecipes },
-  { "profiles", importProfiles }, { "scalars", importScalars }, { "ah", importAHScan },
+  { "profiles", importProfiles }, { "scalars", importScalars }, { "ah", importAHScan }, { "dockPos", importDockPos },
+  { "pvpCosts", importPvpCosts },
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "gearSpec", importGearSpec }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
   { "profile", importProfileChoice }, { "favor", importFavor }, { "chatFont", importChatFont }, { "keys", importKeys },
+  { "extras619", importCharExtras },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do

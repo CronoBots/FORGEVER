@@ -1374,7 +1374,7 @@ local function PROF_TRAINERS(cur)
   list[#list + 1] = { header = ns.FrEn("Maîtres de ton camp", "Trainers of your faction"), count = #all }
   for _, t in ipairs(all) do
     list[#list + 1] = { key = "trainer:" .. t.id, title = t.name .. "  |cff9d9d9d" .. (t.sub or "") .. "|r", quality = 1, noWish = true,
-      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. " · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)
+      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. (t.cap > 0 and (" · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)) or "") -- (0 : pas connu)
         .. (t.spec and (" · |cffffd100" .. t.spec .. "|r") or ""),
       right = dist[t] and ns.DistanceText(dist[t]) or nil, right2 = t.x and "clic : placer un repère" or nil, onClick = t.x and function() ns:TrainerWaypoint(t) end or nil }
   end

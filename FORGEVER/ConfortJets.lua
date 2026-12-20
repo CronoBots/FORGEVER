@@ -457,13 +457,21 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
     desc = "Sur la fenêtre où tu choisis Besoin ou Cupidité : une étoile pour un objet de ta liste de souhaits, une flèche pour une amélioration." },
   { key = "rollWho", parent = "rollMarks", label = "Le gain, et à qui d'autre il sert", def = true,
     desc = "Au-dessus de la fenêtre du jet : ce que l'objet t'apporte, et aux membres du groupe qui ont l'addon, du plus gros gain au plus petit." },
-  { key = KEY, label = "Jets de butin du groupe", def = false,
+  { key = KEY, label = "Jets de butin du groupe", def = false, ofa = "runTracker.rollsOn", -- (son module des jets allumé)
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
   { key = "rollNoGreen", parent = KEY, label = "Sans les objets verts", desc = "Seulement les objets bleus et mieux.", def = false,
     ofa = "runTracker.rollsNoGreen" },
   { key = "rollDelay", parent = KEY, kind = "choice", label = "Se range après", desc = "Le temps qu'un résultat reste affiché une fois le jet fini.", def = AFTER,
-    options = { { 8, "8 secondes" }, { 12, "12 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" }, { 0, "Jamais" } } },
+    options = { { 8, "8 secondes" }, { 12, "12 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" }, { 0, "Jamais" } },
+    -- (reprise : runTracker.rollsHide, de 0 à 30 s, 10 au départ ; 0 = jamais ; sinon le choix le plus proche, le plus long à égalité)
+    ofa = "runTracker.rollsHide", ofaDef = 10, fromOfa = function(v)
+      v = tonumber(v); if not v then return nil end
+      if v <= 0 then return 0 end
+      local best
+      for _, o in ipairs({ 30, 20, 12, 8 }) do if not best or math.abs(o - v) < math.abs(best - v) then best = o end end
+      return best
+    end },
   -- (reprise : OneForAllDB.runTracker.dock.rolls = { to = "tracker" ou un autre module, side = "B" / "T" / "R" / "L" },
   -- to absent = libre ; accrochée à ses quêtes, qui sont ici dans la fenêtre du donjon : du même côté)
   { key = "rollDock", parent = KEY, kind = "choice", label = "Accrochée à la fenêtre du donjon", desc = "Quand elle est ouverte. Glisse-la près d'un de ses bords pour l'y accrocher.", def = "free",

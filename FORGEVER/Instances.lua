@@ -796,12 +796,19 @@ local KEY = {
     fr = "Ouvre l'entrée des égouts de Dalaran, au bord du lac Lordamere. Elle vient avec une suite de quêtes de ton camp.",
     en = "Opens the Dalaran sewer entrance by Lordamere Lake. It comes with a quest chain for your faction.",
     q = { A = { 92432, 92458 }, H = { 544, 93680, 545, 92434, 96984 } } },
+  -- Profondeurs des Saisons : la Broche des Gardiens ouvre la prison de Vord'anaar (seconde moitié du raid) ; on
+  -- l'obtient avec les 5 éclats corrompus de 5 boss (« Combine all shards found within the Barrow Deeps », infobulles de
+  -- Wowhead Forever ; boss des éclats d'après ForeverDungeons 0.24.1, licence MIT), 20/12/2026
+  barrow = { item = 277136, need = true, parts = { 277172, 277174, 277175, 277178, 277179 },
+    fr = "Ouvre la prison de Vord'anaar, la seconde moitié du raid. Réunis les 5 éclats corrompus que laissent Chillhowl, Khalith la Tisseuse d'effroi, l'Ancien Griffenchevêtre, le Puits du chagrin et Amethrax, puis utilise un éclat pour les combiner.",
+    en = "Opens the Vord'anaar Prison, the second half of the raid. Gather the 5 corrupted shards from Chillhowl, Khalith the Dreadspinner, Elder Tangleclaw, the Well of Sorrow and Amethrax, then use a shard to combine them." },
 }
 ns.DUNGEON_KEYS = {
   [9007963] = { KEY.scarlet }, [9007964] = { KEY.scarlet }, [2057] = { KEY.skeleton }, [9015832] = { KEY.seal },
   [9025572] = { KEY.crescent }, [9025573] = { KEY.crescent }, [1584] = { KEY.shadowforge, KEY.prison },
   [2017] = { KEY.city }, [9020171] = { KEY.city }, [9020172] = { KEY.city }, [721] = { KEY.workshop },
   [1176] = { KEY.mallet }, [2100] = { KEY.scepter }, [16842] = { KEY.kroldok }, [16544] = { KEY.dalaran },
+  [16871] = { KEY.barrow },
 }
 -- Les clés d'une instance, pour toi : { item, need, text, have, qn (quêtes de ton camp), qd (faites), nextQ (la prochaine) }
 function ns:DungeonKeys(zid)
@@ -810,6 +817,11 @@ function ns:DungeonKeys(zid)
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
   for _, k in ipairs(ns.DUNGEON_KEYS[tonumber(zid) or 0] or {}) do
     local e = { item = k.item, need = k.need and true or false, text = ns.FrEn(k.fr, k.en), have = ns:OwnedCount(k.item) > 0, qn = 0, qd = 0 }
+    -- (morceaux à réunir : combien tu en as, toi, partout)
+    if k.parts then
+      e.pn, e.ph = #k.parts, 0
+      for _, id in ipairs(k.parts) do if ns:OwnedCount(id) > 0 then e.ph = e.ph + 1 end end
+    end
     for _, qid in ipairs(k.q and (k.q.all or (fac and k.q[fac])) or {}) do
       e.qn = e.qn + 1
       if questDone(qid) then e.qd = e.qd + 1 elseif not e.nextQ then e.nextQ = qid end
@@ -846,6 +858,7 @@ function ns._InstKeyTip(tt, zid)
       k.have and ns.FrEn("tu l'as", "you have it") or ns.FrEn("pas encore", "not yet"),
       1, 0.82, 0.3, k.have and 0.35 or 1, k.have and 1 or 0.6, k.have and 0.45 or 0.25)
     tt:AddLine(k.text, 0.85, 0.88, 0.92, true)
+    if k.pn and not k.have then tt:AddLine(string.format(ns.FrEn("Éclats réunis : %d/%d", "Shards gathered: %d/%d"), k.ph, k.pn), 0.85, 0.88, 0.92) end
     if k.qn > 0 then
       local s = string.format(ns.FrEn("Quêtes de la clé : %d/%d", "Key quests: %d/%d"), k.qd, k.qn)
       if k.nextQ and not k.have then s = s .. ns.FrEn(" · prochaine : ", " · next: ") .. ns.QuestTitle(k.nextQ) end
