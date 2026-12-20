@@ -394,7 +394,7 @@ function ns:TrainerLevelUp()
   C_Timer.After(2, function()
     local now, _, cost = ns:TrainerList(0)
     if #now > 0 then
-      ns.NoticeAuto(string.format("|cffffd100Maître de classe|r : %d sort%s à apprendre (%s). Détail : /wfo maitre",
+      ns.Notice(string.format("|cffffd100Maître de classe|r : %d sort%s à apprendre (%s). Détail : /wfo maitre",
         #now, #now > 1 and "s" or "", ns.MoneyText(cost)))
     end
   end)

@@ -545,5 +545,5 @@ function ns:CheckQuestOffer()
       end
     end
   end
-  if #found > 0 then ns.NoticeAuto("|cffffd100Cette quête donne une amélioration :|r " .. table.concat(found, ", ")) end
+  if #found > 0 then ns.Notice("|cffffd100Cette quête donne une amélioration :|r " .. table.concat(found, ", ")) end
 end

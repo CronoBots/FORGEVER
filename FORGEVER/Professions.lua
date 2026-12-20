@@ -300,7 +300,7 @@ function ns:CheckProfessionTrainer()
     local plan = self:ProfessionPlan(p, 0, true)
     local n = #plan.now
     if lastNow[p.skillLine] and n > lastNow[p.skillLine] then
-      ns.NoticeAuto(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
+      ns.Notice(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
         p.name, n, n > 1 and "s" or "", ns.MoneyText(plan.costNow)) .. "")
     end
     lastNow[p.skillLine] = n

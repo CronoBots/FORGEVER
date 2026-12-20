@@ -169,9 +169,9 @@ function ns:AdviseRoll(rollID)
     end
   end
   if mine then
-    ns.NoticeAuto(string.format("Jet : %s — |cff00ff00amélioration +%.1f (+%.0f %%)|r : Besoin conseillé.", link, diff, pct))
+    ns.Notice(string.format("Jet : %s — |cff00ff00amélioration +%.1f (+%.0f %%)|r : Besoin conseillé.", link, diff, pct))
   elseif #others > 0 then
-    ns.NoticeAuto("Jet : " .. link .. " — pas mieux pour ta spé actuelle, mieux en " .. table.concat(others, ", ") .. ".")
+    ns.Notice("Jet : " .. link .. " — pas mieux pour ta spé actuelle, mieux en " .. table.concat(others, ", ") .. ".")
   end
 end
 

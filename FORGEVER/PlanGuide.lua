@@ -81,7 +81,7 @@ watch:SetScript("OnEvent", function(self, event)
     local left = num(ask(C_TradeSkillUI and C_TradeSkillUI.GetRemainingRecasts)) or 1
     if left > 0 then
       ask(C_TradeSkillUI and C_TradeSkillUI.StopRecipeRepeat)
-      ns.NoticeAuto("Étape finie : fabrication arrêtée.")
+      ns.Notice("Étape finie : fabrication arrêtée.")
     end
   end
 end)

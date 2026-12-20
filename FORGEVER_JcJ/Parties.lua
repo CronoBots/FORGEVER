@@ -312,10 +312,10 @@ local function weeklyNotice(entering, bgName)
   local mark = tostring(q.qid or q.title or "") .. ":" .. week
   if q.ready and ns.db and ns.db.bgWeeklyTold ~= mark and ns.Notice then
     ns.db.bgWeeklyTold = mark
-    ns.NoticeAuto(ns.Tr("Quête de la semaine prête à rendre :") .. " " .. (q.title or ""))
+    ns.Notice(ns.Tr("Quête de la semaine prête à rendre :") .. " " .. (q.title or ""))
   end
   if entering and not q.taken and not q.done and q.bg and bgName and bgName:lower() == q.bg:lower() and ns.Notice then
-    ns.NoticeAuto(ns.Tr("Quête de la semaine pas encore prise :") .. " " .. q.bg)
+    ns.Notice(ns.Tr("Quête de la semaine pas encore prise :") .. " " .. q.bg)
   end
 end
 
@@ -535,7 +535,7 @@ local function honorCapCheck()
   if type(p) ~= "table" or not (num(p.honor) and num(p.honorMax)) then return end
   local near = p.honor >= p.honorMax * 0.9
   if near and not capWarned and ns.Notice then
-    ns.NoticeAuto(string.format(ns.Tr("Honneur presque au plafond : %s / %s. Dépense-le, sinon ce que tu gagnes sera perdu."),
+    ns.Notice(string.format(ns.Tr("Honneur presque au plafond : %s / %s. Dépense-le, sinon ce que tu gagnes sera perdu."),
       ns.BigNum(p.honor), ns.BigNum(p.honorMax)))
   end
   capWarned = near

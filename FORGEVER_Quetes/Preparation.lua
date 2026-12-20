@@ -336,7 +336,7 @@ local function nextStop(open)
           -- Repère sur l'objectif de cette étape, quand on sait où il se fait
           local spot = ns.QuestObjectiveSpot(l.step)
           if spot then ns.GoTo(spot.map, spot.x, spot.y, l.stepName or l.name, open) end
-          ns.NoticeAuto("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul."
+          ns.Notice("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul."
             .. (spot and " Repère posé sur son objectif." or ""))
         end
         return
