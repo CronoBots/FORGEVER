@@ -778,7 +778,16 @@ function ns:InstanceQuests(zid, withOther)
     end
     if q.qid then seen[q.qid] = true end -- (celle de l'autre camp aussi : ses récompenses ne la ramènent pas sans nom plus bas)
     q.class = f[16] ~= "" and f[16] or nil
-    if q.qid and (not q.fac or not fac or q.fac == fac or withOther) and forMyClass(f[16]) then
+    -- Réputation demandée (QuestieDB) : faction et rang (4 neutre … 8 exalté)
+    local rf, rp = tostring(ns.QUEST_REP and q.qid and ns.QUEST_REP[q.qid] or ""):match("^(%d+):(%d+)$")
+    if rf then
+      rp = tonumber(rp)
+      q.rep = { id = tonumber(rf), need = rp >= 42000 and 8 or rp >= 21000 and 7 or rp >= 9000 and 6 or rp >= 3000 and 5 or 4 }
+    end
+    -- Quête d'une autre classe : montrée avec celles de l'autre camp quand le joueur le demande (« Toutes les classes »)
+    local mine = forMyClass(f[16])
+    if not mine and withOther and ns.db and ns.db.questAllClasses then q.otherClass = true; mine = true end
+    if q.qid and (not q.fac or not fac or q.fac == fac or withOther) and mine then
       q.other = q.fac and fac and q.fac ~= fac or nil
       q.name = ns.QuestTitle(q.qid, f[9])
       if q.npc and not (ns.LANG == "en" and f[14] and f[14] ~= "") then q.npcName = ns.NpcName(q.npc) or q.npcName end
@@ -814,6 +823,37 @@ function ns:InstanceQuests(zid, withOther)
     return a.name < b.name
   end)
   return out
+end
+
+-- Réputation qui manque pour prendre la quête : « Demande honoré avec l'Aube d'argent », nil si elle est atteinte
+local REP_NAME = { [4] = "neutre", [5] = "amical", [6] = "honoré", [7] = "révéré", [8] = "exalté" }
+function ns.QuestRepText(q)
+  local r = q and q.rep
+  if not r then return nil end
+  local cur = ns.FactionStanding and ns:FactionStanding(r.id)
+  if cur and cur >= r.need then return nil end
+  return string.format(ns.Tr("Demande %s avec %s"), ns.Tr(REP_NAME[r.need] or "?"), ns.FactionName(r.id) or ("faction " .. r.id))
+end
+-- Ligne à écrire dans la discussion du groupe (le joueur l'envoie lui-même) : « Quêtes de <donjon> : [nom], [nom]… »,
+-- les quêtes que tu as ou peux prendre ; noms en clair entre crochets (un faux lien coloré serait refusé par le jeu)
+function ns.QuestsChatLine(zid)
+  local head = ((IsInRaid and IsInRaid()) and "/ra " or "/p ") .. string.format(ns.Tr("Quêtes de %s :"), ns.InstanceName(zid))
+  local line, n = head, 0
+  for _, q in ipairs(ns:InstanceQuests(zid)) do
+    if q.state == "log" or q.state == "ok" or q.state == "pre" then
+      local add = (n > 0 and ", " or " ") .. "[" .. tostring(q.name) .. "]"
+      if #line + #add > 250 then line = line .. "…" break end
+      line, n = line .. add, n + 1
+    end
+  end
+  if n == 0 then line = line .. " " .. ns.Tr("aucune à prendre") end
+  return line
+end
+-- Classes d'une quête de classe, en toutes lettres : « Paladin, Chaman »
+function ns.QuestClassText(q)
+  local t = {}
+  for c in tostring(q and q.class or ""):gmatch("[^,]+") do t[#t + 1] = (LOCALIZED_CLASS_NAMES_MALE or {})[c] or c end
+  return #t > 0 and table.concat(t, ", ") or nil
 end
 
 -- Nombre de quêtes de l'instance pour ton camp, et combien sont rendues (pour les cartes)

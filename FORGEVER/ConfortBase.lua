@@ -13,8 +13,9 @@ local JUNK_KEYS = {
 }
 
 ns.ConfortDefine("butin", "Butin", {
-  { key = "autoLoot", label = "Ramasser tout le butin d'un clic", desc = "Le réglage « Butin automatique » du jeu.", cvar = "autoLootDefault", cvarCombat = true },
-  { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique, prend tout d'un coup au lieu d'un objet à la fois.", def = false, ofa = "quickLoot" },
+  -- (« Ramasser tout le butin d'un clic » retiré le 20/12/2026 : c'est le réglage « Butin automatique » du jeu, Échap ›
+  -- Options › Contrôles ; demandé : « supprime ce qui est faisable dans les réglages du jeu »)
+  { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique du jeu, prend tout d'un coup.", def = false, ofa = "quickLoot" },
 })
 ns.ConfortDefine("butin", "Marchands", {
   { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet. Maj maintenu en ouvrant le marchand : pas cette fois." },
@@ -88,12 +89,6 @@ ns.ConfortDefine("social", "Invitations et duels", {
     more = { { key = "duelMode", kind = "choice", options = DUEL_WHO, def = "friendsguild", ofa = "duelMode", ofaDef = "friendsguild",
       fromOfa = function(v) return v == "off" and "none" or v end } } },
 })
--- Taille du texte de la discussion : toutes celles de 10 à 24, comme OneForAll (son réglage va de 10 à 24, un point à la fois)
-local CHAT_SIZES = { { 0, "Du jeu" } }
-for size = 10, 24 do
-  if size == 17 then CHAT_SIZES[#CHAT_SIZES + 1] = { column = true } end -- (deux colonnes dans la liste)
-  CHAT_SIZES[#CHAT_SIZES + 1] = { size, tostring(size) }
-end
 -- (reprise : qol.thanksText de OneForAll, vide = /thank ; une commande d'émote = celle-là ; /e ou du texte : pas repris)
 local OFA_EMOTE = { thank = "THANK", bow = "BOW", salute = "SALUTE", wave = "WAVE", cheer = "CHEER", love = "LOVE" }
 local function ofaEmoteCmd(v)
@@ -119,8 +114,6 @@ ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "chatHide", label = "Bouton « Cacher la discussion »", desc = "Un petit bouton à côté de la discussion la cache et la remontre.", def = false, ofa = "chatHide", ofaDef = true },
   { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
     options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
-  { key = "chatFont", label = "Taille du texte de la discussion", desc = "« Du jeu » : celle que tu as choisie dans le jeu pour chaque fenêtre.", kind = "choice", def = 0, ofa = "chatFont",
-    options = CHAT_SIZES },
 })
 ns.ConfortDefine("cadres", "À l'écran", {
   { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = false, ofa = "cameraZoom" },
@@ -212,7 +205,9 @@ ns._ConfortAllowed = allowed -- (tests)
 local lootAt
 ns.ConfortEvent("quickLoot", { "LOOT_READY", "LOOT_OPENED" }, function()
   if not (GetNumLootItems and LootSlot) then return end
-  local auto = ns:Confort("autoLoot") and true or false
+  local cv = (C_CVar and C_CVar.GetCVarBool) or GetCVarBool
+  local ok, auto = pcall(cv or function() end, "autoLootDefault")
+  auto = ok and auto and true or false
   -- Touche « Butin automatique » réglée sur « aucune » : le jeu la dit toujours enfoncée, elle ne compte pas
   local key = GetModifiedClick and GetModifiedClick("AUTOLOOTTOGGLE") ~= "NONE" and IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") and true or false
   if auto == key then return end
@@ -830,28 +825,9 @@ ns.ConfortWhen("chatAutoHide", function(on, v)
   end
 end)
 
--- Taille du texte : celle du jeu est notée au premier changement, et remise quand on revient à « Du jeu »
-local function chatFont(on, v)
-  local size = on and tonumber(v) or 0
-  local c = ns.ConfortChar()
-  if size <= 0 and not c.chatFont then return end
-  c.chatFont = c.chatFont or {}
-  chatFrames(function(cf, i)
-    local file, cur, flags = cf:GetFont()
-    if size > 0 and not c.chatFont[i] and num(cur) then c.chatFont[i] = math.floor(cur + 0.5) end
-    local to = size > 0 and size or c.chatFont[i]
-    -- (comme le jeu, FloatingChatFrame.lua : FCF_SetChatWindowFontSize, mais sans passer par sa fonction : appelée depuis
-    -- l'addon, elle ferait passer la fenêtre de discussion à son nom)
-    if to and file then
-      cf:SetFont(file, to, flags)
-      if SetChatWindowSize and cf.GetID then pcall(SetChatWindowSize, cf:GetID(), to) end
-    end
-  end)
-  if size <= 0 then c.chatFont = nil end
-end
-ns.ConfortWhen("chatFont", chatFont)
--- Option coupée depuis un autre personnage : la taille du jeu est rendue à celui-ci à sa connexion
-ns.ConfortAtStart(function() if not ns:ConfortOn("chatFont") then chatFont(false) end end)
+-- Taille du texte de la discussion : réglage retiré le 20/12/2026 (le jeu le fait, clic droit sur l'onglet › Taille de la
+-- police). La taille choisie avant reste, le jeu la garde ; la note des tailles d'origine n'a plus d'usage.
+ns.ConfortAtStart(function() local c = ns.ConfortChar(); if c then c.chatFont = nil end end)
 
 ---------------------------------------------------------------------------
 -- Caméra, messages d'erreur, usure

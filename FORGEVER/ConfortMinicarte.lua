@@ -37,8 +37,6 @@ ns.ConfortDefine("minicarte", "Boutons des autres addons", {
 ns.ConfortDefine("minicarte", "Forme et place", {
   { key = "mmSquare", label = "Minicarte carrée", desc = "Avec un fin cadre noir. Les boutons suivent le bord du carré, ceux du zoom vont au coin.", def = false, ofa = "mmSquare",
     note = function() return addonLoaded("ElvUI") and "|cffffd100Un autre addon s'occupe déjà de la minicarte|r" or nil end },
-  { key = "mmMove", kind = "action", button = "Comment faire ?", label = "Déplacer la minicarte", desc = "Le jeu sait le faire : Échap, puis Mode Édition.",
-    run = function() ns.Notice("Pour déplacer la minicarte : appuie sur Échap, choisis « Mode Édition », fais-la glisser où tu veux, puis enregistre. Tu peux aussi y changer sa taille.") end },
 })
 
 local function num(v) return ns.isNum(v) and v or nil end

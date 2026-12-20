@@ -79,10 +79,7 @@ for _, cf in ipairs({ ChatFrame1, ChatFrame2 }) do
   cf.SetFont = function(s, file, size, flags) s._font = { file, size, flags }; FONT[#FONT + 1] = size end
 end
 SetChatWindowSize = function(id, size) SIZES[id] = size end
-ns:SetConfort("chatFont", 18); RunTimers()
-check("taille 18 : chaque fenêtre, et la taille gardée par le jeu", ChatFrame1._font[2] == 18 and ChatFrame2._font[2] == 18 and SIZES[1] == 18 and SIZES[2] == 18,
-  tostring(ChatFrame1._font[2]) .. " " .. tostring(SIZES[1]))
-ns:SetConfort("chatFont", 0); RunTimers()
-check("« Du jeu » : la taille d'avant revient", ChatFrame1._font[2] == 14 and SIZES[1] == 14, tostring(ChatFrame1._font[2]))
+-- (taille du texte retirée le 21/12/2026 : réglage du jeu, clic droit sur l'onglet)
+check("taille du texte : plus dans les réglages", ns.ConfortRow("chatFont") == nil)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("=== DISCUSSION OK ===") end

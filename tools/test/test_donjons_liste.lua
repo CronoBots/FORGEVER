@@ -67,7 +67,7 @@ h1:GetScript("OnClick")(h1, "RightButton")
 check("clic droit : tranche masquée, gardée dans la sauvegarde", ns.db.instHidden.b10 == true)
 local seen2, heads2 = sweep()
 check("tranche masquée : ni son titre ni ses donjons", heads2.b10 == nil and seen2[2437] == nil and seen2[209] ~= nil)
-check("ligne « 1 tranche masquée »", heads2.hidden and heads2.hidden:find("1 tranche masquée", 1, true) ~= nil, heads2.hidden)
+check("ligne « 1 tranche ou donjon masqué »", heads2.hidden and heads2.hidden:find("1 tranche ou donjon masqué", 1, true) ~= nil, heads2.hidden)
 -- … sauf pendant une recherche
 hub.query = ns.InstanceName(2437); ns:ShowHub("instances")
 local found = false

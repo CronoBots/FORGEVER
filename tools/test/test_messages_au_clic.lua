@@ -17,7 +17,7 @@ ns.Notice("Ensemble « Tank » enregistré.")
 check("réponse à un clic : montrée", #SCREEN == n + 2)
 -- 20/12/2026 : « il faut des options pour tout, mais ça doit bien être dans sa partie, intuitif et pro » : chaque
 -- message a son option, coupée d'office, juste sous l'aide qu'il accompagne
-local SAY = { summonSay = "autoSummon", resSay = "autoRes", guildDeclineSay = "guildDecline", repairSay = "autoRepair",
+local SAY = { summonSay = "autoSummon", resSay = "autoRes", repairSay = "autoRepair",
   sellSay = "sellJunk", restockSay = "restock", turnInSay = "autoTurnIn", inviteSay = "inviteOn", duelSay = "duelOn",
   runSay = "dungeonRun", listDoneSay = "listCraftDone", recipesSay = "autoRecipes", reserveSay = "raidReserve",
   blockedSay = "shareErrors" }

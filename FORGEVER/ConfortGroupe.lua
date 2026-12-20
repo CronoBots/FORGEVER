@@ -422,3 +422,47 @@ ns.ConfortEvent("groupFinder", { "LFG_LIST_SEARCH_RESULT_UPDATED", "GROUP_ROSTER
   C_Timer.After(0.5, function() wait = false; paint() end)
 end)
 ns.ConfortWhen("groupFinder", function(active) if active then hook() end; paint() end)
+
+-- Fiche d'un donjon, bouton « Groupe › Chercher un groupe » (relecture avant suppression de l'ancien journal des donjons,
+-- 20/12/2026) : cherche ce donjon dans la recherche de groupe du jeu. Fenêtre déjà ouverte : tout de suite ; sinon dès que
+-- le joueur l'ouvre (touche I). FORGEVER n'ouvre pas la fenêtre du jeu lui-même (son code écrirait au nom de l'addon et
+-- pourrait bloquer ensuite une action protégée) ; rien n'est inscrit ni envoyé, créer une annonce reste au joueur.
+function ns.GroupActivitiesOf(zid)
+  local out = {}
+  for act, z in pairs(ACT) do if z == zid then out[#out + 1] = act end end
+  table.sort(out)
+  return out
+end
+local pendingZid, showHooked
+local function searchNow(zid)
+  if ns.Restricted() then return false end
+  local acts = ns.GroupActivitiesOf(zid)
+  local info = acts[1] and ask(C_LFGList.GetActivityInfoTable, acts[1])
+  local cat = type(info) == "table" and info.categoryID
+  if not (cat and C_LFGList.Search) then return false end
+  return (pcall(C_LFGList.Search, cat, acts))
+end
+local function hookShow()
+  local f = browse()
+  if showHooked or not f then return end
+  showHooked = true
+  f:HookScript("OnShow", function()
+    local z = pendingZid
+    pendingZid = nil
+    if z then C_Timer.After(0.2, function() searchNow(z) end) end
+  end)
+end
+function ns.SearchGroupFor(zid)
+  if ns.Restricted() then ns.Notice("Pas pendant un combat.") return false end
+  if #ns.GroupActivitiesOf(zid) == 0 then return false end
+  local f = browse()
+  if f and f:IsShown() then return searchNow(zid) end
+  pendingZid = zid
+  hookShow()
+  ns.Notice(string.format(ns.Tr("Ouvre la recherche de groupe du jeu (touche %s) : elle cherchera %s."),
+    (GetBindingKey and GetBindingKey("TOGGLELFGPARENT")) or "I", ns.InstanceName(zid)))
+  return true
+end
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:SetScript("OnEvent", function(_, _, name) if name == "Blizzard_GroupFinder_VanillaStyle" and pendingZid then hookShow() end end)

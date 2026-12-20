@@ -21,7 +21,6 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "ownBetter", label = "Tu possèdes mieux", desc = "Dit dans l'infobulle quand une pièce de tes sacs ou de ta banque est meilleure pour ta spé.", def = false, ofa = "gearValue", ofaDef = true },
   { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, si ton personnage a déjà fait une commission d'artisan, et ce que peut contenir la caisse de Terremine.", def = false },
   { key = "hideAppearance", label = "Cacher « Apparence non collectée »", desc = "Retire cette ligne du jeu dans l'infobulle des objets.", def = false, ofa = "hideAppearance" },
-  { key = "compareShift", label = "Comparer seulement avec Maj", desc = "L'objet que tu portes ne s'affiche à côté que si tu tiens Maj. C'est un réglage du jeu.", cvar = "alwaysCompareItems", inverse = true, cvarCombat = true },
 })
 ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },

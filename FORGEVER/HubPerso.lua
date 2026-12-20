@@ -2651,15 +2651,41 @@ local function instEnter(self)
   local zone = map and ns._MapName(map)
   if zone then ns.TrAdd(GameTooltip, ns.FrEn("Entrée : ", "Entrance: ") .. zone, 0.85, 0.88, 0.92) end
   ns.TrAdd(GameTooltip, "Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
-  if map then ns.TrAdd(GameTooltip, "Clic droit : l'entrée sur la carte", 0.6, 0.6, 0.6) end
+  ns.TrAdd(GameTooltip, map and "Clic droit : l'entrée sur la carte, masquer ce donjon…" or "Clic droit : masquer ce donjon…", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 local function instLeave(self) edge(self, skin().border, 1); GameTooltip:Hide() end
+local function bandState(k)
+  if not ns.db then return {} end
+  if type(ns.db[k]) ~= "table" then ns.db[k] = {} end
+  return ns.db[k]
+end
+-- Clic droit sur un donjon de la liste : son entrée sur la carte, le masquer, ou (tri « Mon ordre ») le déplacer
+local function instMove(zid, step)
+  local order = hub.instOrder or {}
+  local pos = ns.db.instPos or {}
+  ns.db.instPos = pos
+  local at
+  for i, z in ipairs(order) do pos[z] = i; if z == zid then at = i end end
+  local other = at and order[at + step]
+  if other then pos[zid], pos[other] = pos[other], pos[zid] end
+end
 local function instClick(self, button)
   if not self.zid then return end
   if button == "RightButton" then
-    local map, x, y = ns.InstanceEntrance(self.zid)
-    if map then ns.GoTo(map, x, y, ns.InstanceName(self.zid), true) end
+    local zid = self.zid
+    local entries = { { "map", ns.Tr("L'entrée sur la carte") }, { "hide", ns.Tr("Masquer ce donjon") } }
+    if hub.instSort == "perso" then
+      entries[#entries + 1] = { "up", ns.Tr("Avancer d'une place") }
+      entries[#entries + 1] = { "down", ns.Tr("Reculer d'une place") }
+    end
+    ns._OpenChoiceMenu(self, entries, function(v)
+      if v == "map" then
+        local map, x, y = ns.InstanceEntrance(zid)
+        if map then ns.GoTo(map, x, y, ns.InstanceName(zid), true) end
+      elseif v == "hide" then bandState("instHiddenZ")[zid] = true; ns:ShowHub("instances")
+      else instMove(zid, v == "up" and -1 or 1); ns:ShowHub("instances") end
+    end)
     return
   end
   hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = self.info and self.info.bossHit or false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
@@ -2829,11 +2855,6 @@ local function bandOf(x)
 end
 ns._InstBandOf = bandOf
 -- Bandes repliées, bandes masquées par le joueur, vue choisie : gardées d'une session à l'autre, pour tout le compte
-local function bandState(k)
-  if not ns.db then return {} end
-  if type(ns.db[k]) ~= "table" then ns.db[k] = {} end
-  return ns.db[k]
-end
 local function folds() return bandState("instFold") end
 local function hiddenBands() return bandState("instHidden") end
 ns._InstFolds, ns._InstHidden = folds, hiddenBands
@@ -2854,6 +2875,7 @@ local function bandHead(v, i)
     if not self.key then return end
     if self.key == HIDDEN_ROW then
       for k in pairs(hiddenBands()) do hiddenBands()[k] = nil end
+      for k in pairs(bandState("instHiddenZ")) do bandState("instHiddenZ")[k] = nil end
     elseif button == "RightButton" then
       hiddenBands()[self.key] = true
       hub.instOff = 0
@@ -2940,7 +2962,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
   end
   -- Tranches masquées par le joueur : une ligne en bas pour les réafficher
   if (hidden or 0) > 0 then rows[#rows + 1] = { head = { key = HIDDEN_ROW, n = hidden,
-    label = ns.FrEn(hidden > 1 and (hidden .. " tranches masquées") or "1 tranche masquée", hidden > 1 and (hidden .. " hidden brackets") or "1 hidden bracket") } } end
+    label = ns.FrEn(hidden > 1 and (hidden .. " tranches ou donjons masqués") or "1 tranche ou donjon masqué", hidden > 1 and (hidden .. " hidden brackets or dungeons") or "1 hidden bracket or dungeon") } } end
   local function hOf(r) return r.head and HEAD_H or ch end
   -- Défilement par rangée : jamais plus loin que ce qui remplit la page
   local maxOff, left = #rows, H + gap
@@ -3313,11 +3335,27 @@ PAGE_FUNCS.instances = function()
       local on = ns:PrepGuiding() == zid
       ns._ToolCheck(#tabs + 4, "Me guider", on, function() ns:PrepGuide(not on and zid or false, not on); ns:ShowHub("instances") end).tip = "Pose un repère sur la carte à la quête la plus proche, puis passe seul à la suivante dès que tu l'as prise"
     end
-    -- En groupe : partager les quêtes de ce donjon, même avant d'y entrer
+    -- Groupe : partager les quêtes de ce donjon (même avant d'y entrer), les écrire dans la discussion du groupe, ou
+    -- chercher un groupe pour ce donjon dans la recherche de groupe du jeu
     local nextTool = #tabs + 5
-    if hub.instTab == "quests" and ns.OpenQuestShare and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
-      toolButton(#tabs + 5, "Partager au groupe", 140, function() ns.OpenQuestShare(zid) end).tip = "Les quêtes de ce donjon que tes équipiers peuvent encore prendre"
-      nextTool = #tabs + 6
+    local grouped = IsInGroup and IsInGroup()
+    local gEntries = {}
+    if hub.instTab == "quests" and grouped and ns.OpenQuestShare and not (IsInRaid and IsInRaid()) then gEntries[#gEntries + 1] = { "share", ns.Tr("Partager les quêtes") } end
+    if hub.instTab == "quests" and grouped and ns.QuestsChatLine then gEntries[#gEntries + 1] = { "chat", ns.Tr("Écrire les quêtes dans la discussion") } end
+    if not grouped and ns.GroupActivitiesOf and #ns.GroupActivitiesOf(zid) > 0 then gEntries[#gEntries + 1] = { "lfg", ns.Tr("Chercher un groupe") } end
+    if #gEntries > 0 then
+      ns._ToolMenu(nextTool, ns.Tr("Groupe"), gEntries, function(v)
+        if v == "share" then ns.OpenQuestShare(zid)
+        elseif v == "chat" then ns.OpenChat(ns.QuestsChatLine(zid))
+        elseif v == "lfg" then ns.SearchGroupFor(zid) end
+      end).tip = "Partager ou écrire les quêtes de ce donjon à ton groupe ; sans groupe, en chercher un pour ce donjon"
+      nextTool = nextTool + 1
+    end
+    -- Quêtes des autres classes (avec celles de l'autre camp, déjà montrées à part)
+    if hub.instTab == "quests" then
+      ns._ToolCheck(nextTool, "Toutes les classes", ns.db.questAllClasses, function() ns.db.questAllClasses = not ns.db.questAllClasses or nil; ns:ShowHub("instances") end).tip =
+        "Montre aussi les quêtes de classe des autres classes, dans « Pas pour ce personnage »"
+      nextTool = nextTool + 1
     end
     -- Clé de l'instance : survol pour savoir comment l'avoir, clic pour voir l'objet
     local keys = ns:DungeonKeys(zid)
@@ -3374,7 +3412,8 @@ PAGE_FUNCS.instances = function()
   local filters = { { "level", "À mon niveau", "à mon niveau" }, { "all", "Tous", "tous" }, { "d", "Donjons", "donjons" }, { "r", "Raids", "raids" }, { "soon", "À venir", "à venir" } }
   ns._ToolChoice(1, "Afficher", filters, hub.instFilter, function(v) hub.instFilter = v; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
   local sorts = { { "level", "Par niveau", "par niveau" }, { "high", "Plus hauts d'abord", "plus hauts d'abord" }, { "name", "Par nom", "par nom" },
-    { "zone", "Par zone", "par zone" }, { "quests", "Quêtes à faire", "quêtes à faire d'abord" }, { "ups", "Améliorations", "améliorations d'abord" } }
+    { "zone", "Par zone", "par zone" }, { "quests", "Quêtes à faire", "quêtes à faire d'abord" }, { "ups", "Améliorations", "améliorations d'abord" },
+    { "perso", "Mon ordre", "dans ton ordre (clic droit sur un donjon pour le déplacer)" } }
   ns._ToolChoice(2, "Trier", sorts, hub.instSort or "level", function(v) hub.instSort = v ~= "level" and v or false; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
   -- Vue : cartes illustrées ou liste compacte (gardée d'une session à l'autre)
   local layout = ns.db and ns.db.instLayout == "list" and "list" or "cards"
@@ -3388,6 +3427,7 @@ PAGE_FUNCS.instances = function()
   local index = q ~= "" and ns:InstanceIndex() or nil
   -- Tranches masquées par le joueur (clic droit sur leur titre) : absentes, sauf pendant une recherche
   local hiddenSet, hiddenSeen = q == "" and hiddenBands() or {}, {}
+  local hiddenZ, hiddenZN = q == "" and bandState("instHiddenZ") or {}, 0 -- (donjons masqués un par un, clic droit)
   for _, x in ipairs(ns:InstanceList()) do
     local keep
     if hub.instFilter == "level" then keep = x.open and lvl >= x.min - 3 and lvl <= x.max + 3
@@ -3410,9 +3450,10 @@ PAGE_FUNCS.instances = function()
     end
     local band = keep and bandOf(x)
     if band and hiddenSet[band] then keep = false; hiddenSeen[band] = true end
+    if keep and hiddenZ[x.zid] then keep = false; hiddenZN = hiddenZN + 1 end
     if keep then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
   end
-  local hiddenN = 0
+  local hiddenN = hiddenZN
   for _ in pairs(hiddenSeen) do hiddenN = hiddenN + 1 end
   -- Tri : par niveau (celui de la liste), à l'envers, par nom, par zone de l'entrée, par quêtes encore à faire pour ton
   -- camp, ou ce qui t'améliore le plus d'abord. À égalité, l'ordre par niveau.
@@ -3435,6 +3476,14 @@ PAGE_FUNCS.instances = function()
     local left = {}
     for _, x in ipairs(cards) do local qn, qd = ns:InstanceQuestCount(x.zid); left[x] = qn > 0 and (qn - qd) or -1 end
     table.sort(cards, function(a, b) if left[a] ~= left[b] then return left[a] > left[b] end return byLevel(a, b) end)
+  elseif sort == "perso" then
+    -- Ordre du joueur (clic droit : avancer, reculer) ; un donjon jamais déplacé garde sa place par niveau, après
+    local pos = ns.db and ns.db.instPos or {}
+    table.sort(cards, function(a, b)
+      local pa, pb = pos[a.zid] or (1000 + rank[a]), pos[b.zid] or (1000 + rank[b])
+      if pa ~= pb then return pa < pb end
+      return byLevel(a, b)
+    end)
   elseif sort == "ups" then
     table.sort(cards, function(a, b)
       if a.ups ~= b.ups then return a.ups > b.ups end

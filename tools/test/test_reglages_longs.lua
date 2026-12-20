@@ -13,7 +13,7 @@ local long, short
 for _, r in ipairs(v.rows) do
   local x = rawget(r, "x")
   if type(x) == "table" and x.key == "farm" then long = r end
-  if type(x) == "table" and x.key == "autoLoot" then short = r end
+  if type(x) == "table" and x.key == "quickLoot" then short = r end
 end
 check("ligne du compteur de farm trouvée", long ~= nil)
 check("ligne du butin d'un clic trouvée", short ~= nil)

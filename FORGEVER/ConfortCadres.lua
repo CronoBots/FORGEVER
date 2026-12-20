@@ -13,7 +13,9 @@ local ICONS = { book09 = "Interface\\Icons\\INV_Misc_Book_09", book11 = "Interfa
 local ICON_DEF = { spellbookTrainerIcon = "book09", profLearnTabIcon = "book11" }
 function ns.ConfortIcon(key) return ICONS[ns:Confort(key) or ""] or ICONS[ICON_DEF[key]] end
 ns.ConfortDefine("sacs", "Sacs", {
-  { key = "bagSlots", label = "Places libres sur le sac à dos", desc = "Un nombre sur l'icône du sac à dos. C'est un réglage du jeu.", cvar = "displayFreeBagSlots", cvarCombat = true },
+  -- (le nombre lui-même est un réglage du jeu, Échap › Options › Interface : « Places libres dans les sacs » ; retiré
+  -- d'ici le 20/12/2026, il ne reste que ce que le jeu ne fait pas)
+  { key = "bagSlots", label = "Places libres en rouge quand le sac est presque plein", desc = "Le nombre des places libres sur le sac à dos (réglage du jeu) passe en rouge à 2 places ou moins.", def = false },
   { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
 })
 ns.ConfortDefine("cadres", "Fenêtres FORGEVER", {
@@ -25,8 +27,6 @@ ns.ConfortDefine("cadres", "Manette", {
 ns.ConfortDefine("combat", "Cadres de vie", {
   { key = "classColors", label = "Barres de vie à la couleur de la classe", desc = "La tienne, celles de ta cible, de sa cible, de ton focus et de ton groupe, pour les joueurs seulement.", def = false, ofa = "classColors" },
   { key = "classBright", parent = "classColors", label = "Couleurs plus vives", desc = "Une barre lisse et bien éclairée, sans l'ombrage du jeu.", def = true, ofa = "classBright", ofaDef = true },
-  { key = "raidClass", label = "Couleurs de classe dans les cadres de raid", desc = "Un réglage du jeu, valable aussi pour un groupe affiché comme un raid.", cvar = "raidFramesDisplayClassColor" },
-  { key = "raidPower", label = "Mana et énergie dans les cadres de raid", desc = "Une petite barre sous la vie de chaque joueur. C'est un réglage du jeu.", cvar = "raidFramesDisplayPowerBars" },
 })
 ns.ConfortDefine("classe", "Maître de classe", {
   { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = false, ofa = "spellbookTrainer", ofaDef = true },

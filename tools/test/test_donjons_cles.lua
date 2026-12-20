@@ -51,8 +51,13 @@ LINES = {}
 c._scripts.OnEnter(c)
 local tip = table.concat(LINES, "\n")
 check("infobulle : la clé, si tu l'as, comment l'avoir", tip:find("Clé obligatoire : Clé écarlate | tu l'as", 1, true) and tip:find("Arcaniste Doan", 1, true), tip)
-check("infobulle : zone de l'entrée, clic droit", tip:find("Entrée : Clairières de Tirisfal", 1, true) and tip:find("Clic droit : l'entrée sur la carte", 1, true))
+check("infobulle : zone de l'entrée, clic droit", tip:find("Entrée : Clairières de Tirisfal", 1, true) and tip:find("Clic droit : l'entrée sur la carte, masquer ce donjon", 1, true))
+local menu
+local realMenu = ns._OpenChoiceMenu
+ns._OpenChoiceMenu = function(_, list, pick) menu = list; pick("map") end
 c._scripts.OnClick(c, "RightButton")
+ns._OpenChoiceMenu = realMenu
+check("clic droit : un menu (carte, masquer)", menu and menu[1][1] == "map" and menu[2][1] == "hide")
 check("clic droit : repère à l'entrée et carte ouverte", went and went[1] == 1420 and went[2] == 82.6 and went[5] == true)
 check("clic droit : la fiche ne s'ouvre pas", not WFOHubFrame.instSel)
 WFOHubFrame.instOff = 0

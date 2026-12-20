@@ -264,12 +264,11 @@ ns:SetConfort("tipMouse", false); check("éteinte à nouveau : place du jeu", no
 ---------------------------------------------------------------------------
 -- Réglages du jeu
 ---------------------------------------------------------------------------
-check("comparaison : automatique pour l'instant", ns:Confort("compareShift") == false)
-ns:SetConfort("compareShift", true); check("comparer seulement avec Maj", CVARS.alwaysCompareItems == "0" and ns:Confort("compareShift") == true)
-ns:SetConfort("bagSlots", true); check("places libres sur le sac à dos", CVARS.displayFreeBagSlots == "1")
-ns:SetConfort("raidClass", true); ns:SetConfort("raidPower", true)
-check("cadres de raid", CVARS.raidFramesDisplayClassColor == "1" and CVARS.raidFramesDisplayPowerBars == "1")
-COMBAT = true; check("cadres de raid : refusé en combat", ns:SetConfort("raidClass", false) == false and CVARS.raidFramesDisplayClassColor == "1"); COMBAT = false
+-- 21/12/2026, « supprime ce qui est faisable dans les réglages du jeu » : plus aucune option qui ne fait que poser un
+-- réglage du jeu (comparer avec Maj, places libres, cadres de raid, butin automatique, taille du texte, guilde, minicarte)
+for _, k in ipairs({ "compareShift", "raidClass", "raidPower", "autoLoot", "chatFont", "guildDecline", "mmMove" }) do
+  check("plus dans les réglages : " .. k, ns.ConfortRow(k) == nil)
+end
 
 ---------------------------------------------------------------------------
 -- Carquois

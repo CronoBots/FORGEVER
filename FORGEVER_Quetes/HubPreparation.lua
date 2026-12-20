@@ -56,7 +56,7 @@ local function sorted(zid)
     if not seen[q.qid] then
       local x = { qid = q.qid, name = q.name, q = q, level = q.level, items = q.items }
       local k = "never"
-      if q.other then k = "never"
+      if q.other or q.otherClass then k = "never"
       elseif q.done then k = "done"
       elseif with[q.qid] then k = "later"; x.after = with[q.qid]
       -- (conditions des quêtes pas chargées : l'état donné par la base)
@@ -381,11 +381,15 @@ function ns._DrawInstQuests(v, zid, keep)
       if k == "take" or k == "inside" then
         sub = join("  ·  ", k == "take" and zoneOf(x) or nil, giver(x) or (k == "inside" and startText(x) or nil) or nil)
       elseif k == "log" then sub = x.ready and "Prête à rendre" or (x.onStep and "À finir d'abord : « " .. (x.stepName or x.name) .. " »" or progress(x.qid, true))
+      elseif k == "never" and x.q and x.q.otherClass then sub = ns.QuestClassText(x.q) or ""
       elseif k == "never" and x.q and x.q.other then sub = x.q.fac == "A" and "Alliance seulement" or "Horde seulement"
       elseif k == "missed" then sub = missedText(x)
       elseif k == "gone" then sub = "Pas encore dans le jeu"
       elseif k == "later" then sub = waits(x) end
       if not sub or sub == "" then sub = (x.level or 0) > 1 and "niveau " .. x.level or "" end
+      -- Réputation qui manque encore pour la prendre
+      local rep = k ~= "done" and k ~= "never" and ns.QuestRepText and ns.QuestRepText(x.q)
+      if rep then sub = (sub ~= "" and (sub .. "  ·  ") or "") .. "|cffff8000" .. rep .. "|r" end
       r.sub:SetText(sub); r.sub:SetTextColor(rgb(x.ready and GREEN or s.muted)); r.subFull = sub
       local away = k == "take" and x.at and not x.at.d and prep.here and prep.here.c and x.at.c and prep.here.c ~= x.at.c
       local dist = k == "take" and (x.at and far(x.at.d) or (away and "autre continent")) or nil

@@ -63,7 +63,7 @@ local function check(m, c, got) if not c then error("ÉCHEC : " .. m .. " (" .. 
 FireEvent("RESURRECT_REQUEST", "Aline"); FireEvent("CONFIRM_SUMMON", 0, false); FireEvent("GUILD_INVITE_REQUEST", "Bob", "Les Vendeurs"); KIND = "pvp"; DEAD = true; FireEvent("PLAYER_DEAD"); RunTimers()
 check("coupées au départ", did("res") + did("summon") + did("guild") + did("repop") == 0 and said() == "")
 KIND, DEAD = "none", false
-for _, k in ipairs({ "autoSummon", "autoRes", "autoRelease", "guildDecline" }) do ns:SetConfort(k, true) end
+for _, k in ipairs({ "autoSummon", "autoRes", "autoRelease" }) do ns:SetConfort(k, true) end
 
 -- Invocation
 FireEvent("CONFIRM_SUMMON", 0, false); RunTimers()
@@ -88,8 +88,9 @@ SELF = { { optionType = 1 } }; FireEvent("PLAYER_DEAD"); RunTimers(); check("pie
 KIND, DEAD = "none", false
 
 -- Guilde
-GuildInviteFrame:Show(); FireEvent("GUILD_INVITE_REQUEST", "Bob", "Les Vendeurs"); RunTimers(); s = said()
-check("invitation de guilde refusée (sa fenêtre laissée au jeu)", did("guild") == 1 and not HID.special and s == "Invitation de guilde refusée : Bob (Les Vendeurs)", s)
+-- (refus retiré le 21/12/2026 : réglage du jeu « Bloquer les invitations de guilde ») ; qui l'avait allumé l'a dans le jeu
+GuildInviteFrame:Show(); FireEvent("GUILD_INVITE_REQUEST", "Bob", "Les Vendeurs"); RunTimers()
+check("invitation de guilde : laissée au jeu", did("guild") == 0)
 
 -- Respiration (allumée au départ)
 AIR = 60000; FireEvent("MIRROR_TIMER_START", "BREATH", 60000, 60000, -1, 0, "Respiration"); RunTickers(1)

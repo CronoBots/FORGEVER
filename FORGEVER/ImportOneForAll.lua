@@ -131,7 +131,7 @@ local function importOrigins()
   -- Places libres sur le sac à dos et carte transparente en marchant : là-bas l'addon les faisait lui-même, ici ce sont
   -- les réglages du jeu ; allumés là-bas, ils le sont ici
   if ns.SetConfort then
-    if q.bagSlots == true and not ns:ConfortOn("bagSlots") then ns:SetConfort("bagSlots", true) end
+    if q.bagSlots == true and C_CVar and C_CVar.SetCVar then pcall(C_CVar.SetCVar, "displayFreeBagSlots", "1") end
     if q.mapFade == true and not ns:ConfortOn("mapFade") then ns:SetConfort("mapFade", true) end
   end
 end
@@ -192,14 +192,6 @@ local function importKeys()
     if id and on and keys[id] and not c.keysHad[id] then c.keysHad[id] = true; n = n + 1 end
   end
   note(n, "clé d'accès", "clés d'accès")
-end
-local function importChatFont()
-  local orig, c = tbl(C().chatFontOrig), ns.ConfortChar()
-  if not (orig and c.chatFont) then return end
-  for i, size in pairs(orig) do
-    i, size = int(i), tonumber(size)
-    if i and size and size > 0 then c.chatFont[i] = math.floor(size + 0.5) end
-  end
 end
 local function importAccountLists()
   local q, db = qol(), ns.db
@@ -504,6 +496,20 @@ local function zidOf(key, kills)
   return DUNGEON[key]
 end
 ns._OfaDungeon = function(key) return zidOf(key) end -- (tests)
+-- Donjon d'après un nom court (brd, strat, dme, smcath…) ou un bout de son nom, pour « /wfo donjons <nom> »
+local SHORT = { vc = "deadmines", mortemines = "deadmines", sm = "smgy", strat = "stratlive", stratlive = "stratlive",
+  strath = "stratlive", gnomer = "gnomeregan", ony = "onyxia", sunken = "st", lbrs = "lbrs", ubrs = "ubrs", scholomance = "scholo" }
+function ns.InstanceByText(text)
+  local k = tostring(text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if k == "" then return nil end
+  local z = zidOf(SHORT[k] or k)
+  if z then return z end
+  local q, best = ns.Fold(k), nil
+  for zid in pairs(ns.INSTANCE_INFO or {}) do -- (plusieurs réponses : toujours la même, le plus petit numéro)
+    if ns.Fold(ns.InstanceName and ns.InstanceName(zid) or ""):find(q, 1, true) and (not best or zid < best) then best = zid end
+  end
+  return best
+end
 
 -- Boss d'une instance par nom (anglais des fichiers du jeu, français, ou appris en jeu) ; objet → boss qui le donne
 local bossByName, bossOfItem = {}, {}
@@ -1639,7 +1645,7 @@ local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "gearSpec", importGearSpec }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
-  { "profile", importProfileChoice }, { "favor", importFavor }, { "chatFont", importChatFont }, { "keys", importKeys },
+  { "profile", importProfileChoice }, { "favor", importFavor }, { "keys", importKeys },
   { "extras619", importCharExtras },
 }
 local function run(flags, parts)

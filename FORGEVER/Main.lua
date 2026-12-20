@@ -738,7 +738,11 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "merci" then -- (ConfortBase.lua)
     for _, l in ipairs(ns:ThanksLines()) do ns.Print(l) end
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
+    -- « /wfo donjons brd » ou « /wfo donjons stratholme » : la fiche de ce donjon directement
+    local zid = rest ~= "" and ns.InstanceByText and ns.InstanceByText(rest)
+    if rest ~= "" and not zid then ns.Print(ns.Tr("Donjon inconnu :") .. " " .. rest .. ns.Tr(" (exemples : brd, strat, dme, smcath, zf, ubrs)")) end
     ns:ShowHub("instances")
+    if zid and WFOHubFrame then WFOHubFrame.instSel, WFOHubFrame.instBoss = zid, false; ns:ShowHub("instances") end
   elseif cmd == "avenir" or cmd == "bientot" or cmd == "bientôt" then
     ns:ShowHub("upcoming")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then

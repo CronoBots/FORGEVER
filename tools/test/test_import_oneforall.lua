@@ -198,7 +198,6 @@ check("caméra : la valeur du jeu d'avant l'ancien addon est gardée", ns.db.cam
 check("étincelles : couper l'option rendra « 0 »", ns.db.confortSpark == "0", ns.db.confortSpark)
 check("places libres du sac et carte transparente : les réglages du jeu allumés", CV.displayFreeBagSlots == "1" and CV.mapFade == "1", tostring(CV.displayFreeBagSlots) .. tostring(CV.mapFade))
 check("rappels d'huile et d'élixirs : le clic les utilise, et partout comme là-bas", ns:Confort("buffItems") == true and ns:Confort("buffInst") == false)
-check("taille du texte : celle du jeu d'avant l'ancien addon", c.chatFont and c.chatFont[1] == 13 and c.chatFont[3] == 15, c.chatFont and c.chatFont[1])
 local cw = ns.db.confortWin or { pos = {}, scale = {} }
 check("fenêtres du jeu déplacées et agrandies : même place, même taille", cw.pos.MerchantFrame and cw.pos.MerchantFrame[1] == 120 and cw.pos.MerchantFrame[2] == 720 and cw.scale.MerchantFrame == 1.2, cw.pos.MerchantFrame and cw.pos.MerchantFrame[1])
 check("objets reçus, cartes des buffs, minuteur de vol : à leur place", ns.db.lootToastPos and ns.db.lootToastPos[1] == 170 and ns.db.buffCards and ns.db.buffCards.x == 500 and ns.db.confortPos.vol and ns.db.confortPos.vol[3] == 960)

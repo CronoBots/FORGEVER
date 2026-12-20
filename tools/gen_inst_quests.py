@@ -194,6 +194,16 @@ for zz in sorted(out):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')
 lines.append('}')
+# Réputation demandée pour prendre la quête (QuestieDB requiredMinRep : faction, points ; 3000 amical, 9000 honoré,
+# 21000 révéré, 42000 exalté, en dessous neutre) : « faction:points », pour la fiche de la quête
+reps = {}
+for zz in out:
+    for _, rec in out[zz]:
+        qid = int(rec.split('|', 1)[0]); r = g(Q.get(qid), 19)
+        if isinstance(r, dict) and r.get(1): reps[qid] = f"{r[1]}:{r.get(2) or 0}"
+lines += ['', '-- Réputation demandée pour prendre la quête : « faction:points » (QuestieDB requiredMinRep)', 'ns.QUEST_REP = {']
+lines += [f'  [{q}] = "{reps[q]}",' for q in sorted(reps)]
+lines.append('}')
 open('FORGEVER_Quetes/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(out), 'instances,', total, 'quêtes')
 

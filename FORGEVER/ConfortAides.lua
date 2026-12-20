@@ -5,7 +5,6 @@ local _, ns = ...
 
 ns.ConfortDefine("social", "Répondre à ta place", {
   { key = "autoSummon", label = "Accepter les invocations", desc = "Dès que tu es hors combat. Maj maintenu : la fenêtre habituelle.", def = false },
-  { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt. Maj maintenu : la fenêtre habituelle.", def = false },
 })
 ns.ConfortDefine("combat", "Survie", {
   { key = "autoRes", label = "Accepter les résurrections", desc = "Sauf si celui qui te ressuscite est en combat. Maj maintenu : la fenêtre habituelle.", def = false },
@@ -83,14 +82,14 @@ end
 ns.ConfortEvent("autoRelease", "PLAYER_DEAD", function() C_Timer.After(0.6, function() release(20) end) end)
 
 ---------------------------------------------------------------------------
--- Invitations de guilde : fermer la fenêtre du jeu la refuse
+-- Invitations de guilde : réglage retiré le 20/12/2026, le jeu le fait (Échap › Options › Social : « Bloquer les
+-- invitations de guilde »). Qui l'avait allumé ici a ce réglage du jeu allumé à sa place, une fois.
 ---------------------------------------------------------------------------
-ns.ConfortEvent("guildDecline", "GUILD_INVITE_REQUEST", function(_, who, guild)
-  if ns.ConfortPaused() or not DeclineGuild then return end
-  who, guild = str(who), str(guild)
-  DeclineGuild()
-  local g = guild and " (" .. guild .. ")" or ""
-  ns.NoticeAuto("guildDeclineSay", ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
+ns.ConfortAtStart(function()
+  local st = ns.db and ns.db.confort
+  if not (st and st.guildDecline) then return end
+  st.guildDecline, st.guildDeclineSay = nil, nil
+  if SetAutoDeclineGuildInvites then pcall(SetAutoDeclineGuildInvites, true) end
 end)
 
 ---------------------------------------------------------------------------

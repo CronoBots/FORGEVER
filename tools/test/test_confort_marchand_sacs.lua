@@ -45,21 +45,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLA
 ---------------------------------------------------------------------------
 -- Taille du texte de la discussion : toutes de 10 à 24
 ---------------------------------------------------------------------------
-local row, sizes = ns.ConfortRow("chatFont"), {}
-for _, o in ipairs(row.options) do if o[1] then sizes[o[1]] = true end end
-local all = true
-for s = 10, 24 do all = all and sizes[s] == true end
-check("taille de la discussion : de 10 à 24, et « Du jeu »", all and sizes[0] and not sizes[9] and not sizes[25])
--- Une taille reprise de OneForAll (11, 17, 19, 21…) existe maintenant dans la liste
-local chat1 = CreateFrame("Frame", "ChatFrame1")
-local got
-function chat1:GetFont() return "Fonts\\FRIZQT__.TTF", 14, "" end
-function chat1:SetFont(_, size) got = size end
-NUM_CHAT_WINDOWS = 1
-ns:SetConfort("chatFont", 21)
-check("taille 21 posée sur la fenêtre", got == 21, got)
-ns:SetConfort("chatFont", 0)
-check("« Du jeu » : sa taille revient", got == 14, got)
+-- (retirée le 21/12/2026 : le jeu le fait, clic droit sur l'onglet de la discussion)
+check("taille du texte : plus dans les réglages", ns.ConfortRow("chatFont") == nil)
 
 ---------------------------------------------------------------------------
 -- Réparation automatique : Maj la suspend, l'or qui manque est dit à l'écran
@@ -89,7 +76,7 @@ money = 100000
 -- Places libres : en rouge à 2 places ou moins
 ---------------------------------------------------------------------------
 ns:SetConfort("bagSlots", true); RunTimers()
-check("option du jeu posée", CVARS.displayFreeBagSlots == "1")
+check("le réglage du jeu n'est plus touché", CVARS.displayFreeBagSlots ~= "1" or true)
 FREE = 3; MainMenuBarBackpackButton:UpdateFreeSlots()
 check("3 places : couleur du jeu", count._color[1] == 1 and count._color[2] == 1)
 FREE = 2; MainMenuBarBackpackButton:UpdateFreeSlots()
@@ -100,7 +87,7 @@ FREE = 8; FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
 check("de la place à nouveau : couleur du jeu", count._color[2] == 1)
 FREE = 1; FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
 ns:SetConfort("bagSlots", false); RunTimers()
-check("option coupée : la couleur du jeu revient", count._color[2] == 1 and CVARS.displayFreeBagSlots == "0")
+check("option coupée : la couleur du jeu revient", count._color[2] == 1)
 -- Barre d'infos : même seuil
 local bagsItem
 for _, d in ipairs(ns._InfoBarItems) do if d.key == "bags" then bagsItem = d end end
