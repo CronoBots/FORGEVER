@@ -152,6 +152,9 @@ function ns.ToolWindow(name, title, w, top, n, redraw)
   f:SetSize(w, 200); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  if f.SetToplevel then f:SetToplevel(true) end -- (la dernière cliquée passe devant les autres)
+  f:SetScript("OnMouseDown", function(self, btn) if btn == "LeftButton" and ns:ConfortOn("dragInstant") then self.moving = true; self:StartMoving() end end)
+  f:SetScript("OnMouseUp", function(self) if self.moving then self.moving = false; self:StopMovingOrSizing() end end)
   E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
   f.title = E.text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 14, -12); f.title:SetText(title)
   f.hint = E.text(f, "GameFontHighlightSmall", 11); f.hint:SetPoint("TOPLEFT", 14, -34); f.hint:SetWidth(w - 28)
@@ -573,6 +576,14 @@ for _, w in ipairs({
   { "w_lfd", "Groupes", "Recherche de groupe", "INV_Misc_Head_Dragon_01", { "LFDMicroButton" } },
   { "w_social", "Guilde", "Guilde et communautés", "INV_Shirt_GuildTabard_01", { "GuildMicroButton" } },
   { "w_calendar", "Calendrier", "Calendrier", "INV_Misc_Note_06", { "GameTimeFrame" } },
+  -- (boutons du jeu de Forever : héritage, boutique, hauts faits, collections, métiers, journal d'aventure, menu)
+  { "w_legacy", "Héritage", "Héritage", "INV_Misc_Coin_17", { "LegacyMicroButton" } },
+  { "w_store", "Boutique", "Boutique du jeu", "INV_Misc_Coin_02", { "StoreMicroButton" } },
+  { "w_ach", "Hauts faits", "Hauts faits", "Achievement_General", { "AchievementMicroButton" } },
+  { "w_coll", "Collections", "Collections", "INV_Box_PetCarrier_01", { "CollectionsMicroButton" } },
+  { "w_prof", "Métiers", "Métiers", "INV_Misc_Note_01", { "ProfessionMicroButton" } },
+  { "w_ej", "Journal", "Journal d'aventure", "INV_Misc_Book_17", { "EJMicroButton" } },
+  { "w_menu", "Menu", "Menu du jeu", "INV_Misc_Gear_01", { "MainMenuMicroButton" } },
 }) do
   local key, short, label, icon, buttons = w[1], w[2], w[3], w[4], w[5]
   ITEMS[#ITEMS + 1] = { key = key, label = label, icon = icon, game = true, secure = buttons, hint = "Clic : ouvrir cette fenêtre du jeu",

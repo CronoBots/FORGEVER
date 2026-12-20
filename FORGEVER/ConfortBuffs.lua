@@ -13,6 +13,7 @@ ns.ConfortDefine("alertes", "Buffs", {
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
   { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
   { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = true, ofa = "buffIconOnly" },
+  { key = "buffSnooze", parent = "buffReminder", label = "Bouton « Zz » sur chaque carte", desc = "Un clic : plus de carte pour ce buff jusqu'à ce que tu le relances. Le clic droit fait pareil.", def = false },
   { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
@@ -520,6 +521,12 @@ local function newCard(i)
   c.bar = x:CreateTexture(nil, "OVERLAY"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 5)
   c:RegisterForClicks("RightButtonUp")
   c:SetScript("OnClick", function(self) ignore(self) end)
+  -- « Zz » : au-dessus du bouton sécurisé posé sur la carte (strate plus haute), jamais protégé lui-même
+  c.zz = CreateFrame("Button", nil, c); c.zz:SetSize(18, 14); c.zz:SetPoint("TOPRIGHT", -3, -3); c.zz:SetFrameStrata("DIALOG")
+  c.zz.t = c.zz:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.zz.t:SetPoint("CENTER"); c.zz.t:SetText("Zz")
+  c.zz:SetScript("OnClick", function() ignore(c) end)
+  c.zz:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, "Reporter jusqu'à ce que tu le relances", 1, 1, 1); GameTooltip:Show() end)
+  c.zz:SetScript("OnLeave", function() GameTooltip:Hide() end)
   wire(c, c)
   cards[i] = c
   return c
@@ -534,6 +541,7 @@ local function place(c, i)
   c.name:SetShown(not only); c.sub:SetShown(not only); c.time:SetShown(only and true or false); c.bar:SetAlpha(only and 0 or 1)
   c.name:SetTextColor(a[1], a[2], a[3]); c.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); c.bar:SetVertexColor(a[1], a[2], a[3])
   c.glow:SetVertexColor(a[1], a[2], a[3], 0.28)
+  c.zz:SetShown(ns:ConfortOn("buffSnooze") and true or false)
   if ns:Confort("buffFlash") then c.glow:Show(); c.pulse:Play() else c.pulse:Stop(); c.glow:Hide() end
 end
 
@@ -722,7 +730,7 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   end
   soon()
 end)
-ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
+ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst", "buffSnooze" }, function(on)
   active = on
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then

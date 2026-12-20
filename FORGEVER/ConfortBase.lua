@@ -58,6 +58,8 @@ ns.ConfortDefine("hv", "Hôtel des ventes", {
 ns.ConfortAtStart(function()
   local s = ns.db and ns.db.confort
   if s and (s.ahSource == "auctionator" or s.ahSource == "tsm") then s.ahSource = "other" end
+  -- « Hôtel des ventes, écurie, tabard et champs de bataille » d'avant le 20/12/2026 : coupé en quatre, ton choix gardé pour chacun
+  if s and s.gossipOther == true and s.gossipStable == nil then s.gossipStable, s.gossipTabard, s.gossipBattle = true, true, true end
 end)
 ns.ConfortDefine("quetes", "Automatique", {
   { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
@@ -69,7 +71,10 @@ ns.ConfortDefine("quetes", "Passer le dialogue des PNJ de service", {
   { key = "gossipVendor", label = "Marchands", desc = "Quand le PNJ n'a que ce service et aucune quête pour toi.", def = false, ofa = "gossipVendor" },
   { key = "gossipTrainer", label = "Maîtres de classe et de métier", desc = "Ouvre tout de suite la liste de ce qu'ils enseignent.", def = false, ofa = "gossipTrainer" },
   { key = "gossipBank", label = "Banque et banque de guilde", desc = "Ouvre tout de suite le coffre.", def = false, ofa = "gossipBank" },
-  { key = "gossipOther", label = "Hôtel des ventes, écurie, tabard et champs de bataille", desc = "Ouvre tout de suite leur fenêtre.", def = false, ofa = "gossipAuction" },
+  { key = "gossipOther", label = "Hôtel des ventes", desc = "Ouvre tout de suite sa fenêtre.", def = false, ofa = "gossipAuction" },
+  { key = "gossipStable", label = "Maîtres des écuries", desc = "Ouvre tout de suite l'écurie.", def = false },
+  { key = "gossipTabard", label = "Vendeurs de tabards", desc = "Ouvre tout de suite la fenêtre du tabard.", def = false },
+  { key = "gossipBattle", label = "Maîtres de guerre", desc = "Ouvre tout de suite l'inscription aux champs de bataille.", def = false },
 })
 ns.ConfortDefine("social", "Invitations et duels", {
   { key = "inviteOn", label = "Accepter les invitations en groupe", desc = "Maj maintenu : la fenêtre habituelle.", def = false, ofa = "inviteOn",
@@ -87,19 +92,21 @@ for size = 10, 24 do
   if size == 17 then CHAT_SIZES[#CHAT_SIZES + 1] = { column = true } end -- (deux colonnes dans la liste)
   CHAT_SIZES[#CHAT_SIZES + 1] = { size, tostring(size) }
 end
-local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" } }
+local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" },
+  { "OWN", "Une émote à toi (écrite à côté)" } }
 ns.ConfortDefine("social", "Remerciements", {
   { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = false,
     hide = function() return not (ns.CanReturnBuff and ns.CanReturnBuff()) end },
   { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
-    more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" } } },
+    more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" },
+      { key = "thanksOwn", kind = "text", max = 16, width = 90, def = "hug" } } },
 })
 ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = false, ofa = "copyChat" },
   { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes derniers messages, dans leur canal.", def = false, ofa = "chatHistory", ofaDef = true },
   { key = "chatHide", label = "Bouton « Cacher la discussion »", desc = "Un petit bouton à côté de la discussion la cache et la remontre.", def = false, ofa = "chatHide", ofaDef = true },
   { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
-    options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
+    options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
   { key = "chatFont", label = "Taille du texte de la discussion", desc = "« Du jeu » : celle que tu as choisie dans le jeu pour chaque fenêtre.", kind = "choice", def = 0, ofa = "chatFont",
     options = CHAT_SIZES },
 })
@@ -451,9 +458,13 @@ local SERVICES = {
   { "gossipVendor", { [132060] = true }, { "vendor" } },
   { "gossipTrainer", { [132058] = true }, { "trainer" } },
   { "gossipBank", { [132050] = true }, { "banker", "guildbank" } },
-  { "gossipOther", { [132056] = true, [132051] = true }, { "auction", "stable", "tabard", "battlemaster" } },
+  { "gossipOther", {}, { "auction" } },
+  { "gossipStable", {}, { "stable" } },
+  -- (icônes du jeu, Interface\\GossipFrame : 132051 BattleMasterGossipIcon, 132056 TabardGossipIcon, dans l'ordre de leurs noms)
+  { "gossipTabard", { [132056] = true }, { "tabard" } },
+  { "gossipBattle", { [132051] = true }, { "battlemaster" } },
 }
-local GOSSIP_KEYS = { "autoAccept", "autoTurnIn", "flightMapNow", "gossipVendor", "gossipTrainer", "gossipBank", "gossipOther" }
+local GOSSIP_KEYS = { "autoAccept", "autoTurnIn", "flightMapNow", "gossipVendor", "gossipTrainer", "gossipBank", "gossipOther", "gossipStable", "gossipTabard", "gossipBattle" }
 local function noGossipQuests()
   local G = C_GossipInfo
   return #(G.GetAvailableQuests and G.GetAvailableQuests() or {}) == 0 and #(G.GetActiveQuests and G.GetActiveQuests() or {}) == 0
@@ -563,7 +574,10 @@ local function thank(guid, name)
   if not calm() or t - lastThank < THANK_GAP then C_Timer.After(THANK_GAP, function() thank(guid, name) end) return end
   lastThank = t
   local emote = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
-  if emote then pcall(emote, ns:Confort("thanksEmote"), name) end
+  local which = ns:Confort("thanksEmote")
+  -- Émote écrite par toi (« hug », « /bisou »…) : sans la barre, en majuscules comme les jetons du jeu
+  if which == "OWN" then which = (tostring(ns:Confort("thanksOwn") or "")):gsub("^%s*/", ""):gsub("%s+", ""):upper() end
+  if emote and which ~= "" then pcall(emote, which, name) end
 end
 local function considerBuff(a)
   if type(a) ~= "table" or not calm() then return end

@@ -388,6 +388,14 @@ local function newSpot(parent)
   round(s.tex)
   return s
 end
+-- Opacité des points (choisie dans la liste du bouton de la carte) : carte du monde et minicarte, chacune la sienne
+local ALPHAS = { 1, 0.75, 0.5, 0.25 }
+local function spotAlpha(where) return tonumber(choices()[where == "mini" and "aMini" or "aMap"]) or 1 end
+local function nextAlpha(where)
+  local k, cur = where == "mini" and "aMini" or "aMap", spotAlpha(where)
+  for i, a in ipairs(ALPHAS) do if math.abs(a - cur) < 0.01 then choices()[k] = ALPHAS[i % #ALPHAS + 1]; return end end
+  choices()[k] = 1
+end
 local function paintSpot(s, node, alpha)
   if s.node ~= node then s.node = node; s.tex:SetTexture(icon(node)) end
   if s.alpha ~= alpha then s.alpha = alpha; s.tex:SetAlpha(alpha); s.back:SetAlpha(alpha * 0.9) end
@@ -505,7 +513,7 @@ function drawMap()
     for k, p in ipairs(shown) do
       local s = spots[k]
       if not s then s = newSpot(layer); spots[k] = s end
-      paintSpot(s, p.nodes[1], faded(map, p) and 0.3 or 1); showSpot(s, true)
+      paintSpot(s, p.nodes[1], (faded(map, p) and 0.3 or 1) * spotAlpha("map")); showSpot(s, true)
     end
     for k = 1, shown.tour and #shown.tour or 0 do
       if not lines[k] then lines[k] = layer:CreateLine(nil, "ARTWORK", nil, 0); lines[k]:SetColorTexture(1, 0.82, 0.2, 0.75) end
@@ -582,6 +590,11 @@ local function makePanel()
   end)
   panel.go = textButton(panel, (W - 26) / 2)
   panel.go:SetScript("OnClick", function() if follow then stopFollow() else startFollow(panel.map) end end)
+  -- Opacité des points : un clic passe à la suivante (100, 75, 50, 25 %)
+  panel.aMap = textButton(panel, (W - 26) / 2)
+  panel.aMap:SetScript("OnClick", function() nextAlpha("map"); drawMap() end)
+  panel.aMini = textButton(panel, (W - 26) / 2)
+  panel.aMini:SetScript("OnClick", function() nextAlpha("mini"); setupMini(); drawMap() end)
 end
 function paintPanel(map)
   if button then button:SetShown(map ~= nil) end
@@ -615,6 +628,11 @@ function paintPanel(map)
   panel.go:ClearAllPoints(); panel.go:SetPoint("LEFT", panel.tour, "RIGHT", 6, 0)
   panel.go:SetShown(t and true or false)
   panel.go.text:SetText(follow and "Arrêter" or "Me guider")
+  y = y - 28
+  panel.aMap:ClearAllPoints(); panel.aMap:SetPoint("TOPLEFT", 10, y - 4)
+  panel.aMap.text:SetText(string.format(ns.Tr("Carte : %d %%"), math.floor(spotAlpha("map") * 100 + 0.5)))
+  panel.aMini:ClearAllPoints(); panel.aMini:SetPoint("LEFT", panel.aMap, "RIGHT", 6, 0)
+  panel.aMini.text:SetText(string.format(ns.Tr("Minicarte : %d %%"), math.floor(spotAlpha("mini") * 100 + 0.5)))
   panel:SetHeight(-y + 36)
   panel:Show()
 end
@@ -746,7 +764,7 @@ local function tickMini(force)
           s.back:SetSize(13, 13); s.tex:SetSize(11, 11)
           dots[k] = s
         end
-        paintSpot(s, p.nodes[1], faded(area.map, p) and 0.35 or 1)
+        paintSpot(s, p.nodes[1], (faded(area.map, p) and 0.35 or 1) * spotAlpha("mini"))
         moveSpot(s, Minimap, "CENTER", x / radius * half, y / radius * half)
         showSpot(s, true)
       end

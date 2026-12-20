@@ -9,6 +9,8 @@ local ADDON, ns = ...
 ns.CD_SPELLS = {
   { key = "tr", spells = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 }, label = "Arcanite" },
   { key = "moon", spells = { 18560 } }, -- Étoffe lunaire
+  -- Étude assidue : avantage d'héritage qui fait monter ton métier le plus bas (23 h, lu sur le sort quand tu le connais)
+  { key = "study", spells = { 1225469 } },
 }
 -- Objets dont l'utilisation a un temps de recharge
 ns.CD_ITEMS = {

@@ -3141,6 +3141,7 @@ local function build()
   -- Champs lus avant d'être remplis (false plutôt que nil)
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
+  f.moving = false -- (déplacée dès l'appui : Réglages › Fenêtres FORGEVER)
   f.attOpen = {} -- harmonisations : chaînes dépliées
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
@@ -3180,12 +3181,16 @@ local function build()
   local hd = CreateFrame("Frame", nil, f)
   hd:SetPoint("TOPLEFT", 1, -1); hd:SetPoint("TOPRIGHT", -1, -1); hd:SetHeight(HEADER_H)
   hd:EnableMouse(true); hd:RegisterForDrag("LeftButton")
-  hd:SetScript("OnDragStart", function() f:StartMoving() end)
+  hd:SetScript("OnDragStart", function() if not f.moving then f:StartMoving() end end)
   hd:SetScript("OnDragStop", function()
+    f.moving = false
     f:StopMovingOrSizing()
     local p, _, rp, x, y = f:GetPoint()
     ns.db.hubPos = { p, rp, x, y }
   end)
+  -- Réglages › Fenêtres FORGEVER : la fenêtre suit la souris dès l'appui
+  hd:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" and ns:ConfortOn("dragInstant") then f.moving = true; f:StartMoving() end end)
+  hd:SetScript("OnMouseUp", function() if f.moving then hd:GetScript("OnDragStop")(hd) end end)
   f.header = hd
   -- Un seul fond : coins du haut arrondis, bas droit ; sa dernière ligne reste au liseré (rien ne se superpose)
   hd.base = roundRect(hd, "BACKGROUND", 2, 9, 0, { BOTTOMLEFT = true, BOTTOMRIGHT = true }, 0, 1)
