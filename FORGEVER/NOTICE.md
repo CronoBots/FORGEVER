@@ -225,6 +225,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   [ForeverDungeons](https://www.curseforge.com/wow/addons/foreverdungeons) 0.24.1 de rakfunk_, « Copyright (c) 2026 Alex
   Bumbac », licence MIT (texte ci-dessous), relevés par son auteur sur les fiches PNJ de Wowhead Forever ; nom, icône et
   texte de chaque sort donnés par le jeu. Généré par tools/gen_boss_abilities.py.
+- **Quêtes de donjon ajoutées et boss de 11 objets (InstQuestsData.lua, InstQuestsForever.lua, ItemsData.lua)** : liste de
+  ForeverDungeons 0.24.1 (licence MIT) ; chaque quête vérifiée dans [QuestieDB](https://github.com/Questie/QuestieDB) ou sur
+  les infobulles de Wowhead Forever et forever.warcraftdb.com, chaque objet sur sa page Wowhead Forever (20/12/2026).
 - **Entrées du Sommet d'Hyjal et des Profondeurs des Saisons (LieuxData.lua)** : « /way » des guides de raid de
   [Wowhead Forever](https://www.wowhead.com/forever/guide/raids/hyjal-summit-overview), tels que repris par ForeverDungeons
   0.24.1 (licence MIT) ; positions des guides, à confirmer en jeu.

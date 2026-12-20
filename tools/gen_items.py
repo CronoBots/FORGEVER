@@ -106,6 +106,17 @@ def extra_sources():
 
 
 EXTRA_SRC = extra_sources()
+# Butin de donjon que forever-db n'a pas encore vu tomber (chance 0) alors que les autres objets du même boss y sont :
+# boss de la liste de ForeverDungeons 0.24.1 (licence MIT), confirmé par la page de l'objet sur Wowhead Forever
+# (« Dropped by », relevé le 20/12/2026). { objet: (source, PNJ, nom) }
+WOWHEAD_DROPS = {
+    275001: ("d:16842:259281:1", 259281, "War Handler Ashka"), 275003: ("d:16842:259281:1", 259281, "War Handler Ashka"),
+    286429: ("d:16842:264773:1", 264773, "Bossman Toof"), 286430: ("d:16842:264773:1", 264773, "Bossman Toof"),
+    286662: ("d:16550:264172:1", 264172, "Umbra"),
+    286646: ("d:16550:264177:1", 264177, "Gill"), 286649: ("d:16550:264177:1", 264177, "Gill"),
+    280013: ("d:16667:261811:1", 261811, "Tor'Rel"),
+    286650: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"), 286651: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"),
+}
 
 
 def previous_sources(path):
@@ -245,6 +256,10 @@ def main(path):
             src = EXTRA_SRC[it["id"]][0]
             if src.startswith("d:") and src.split(":")[2] not in ("0", "-1"):  # (le monstre a l'objet dans son butin)
                 npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
+        if not src and it["id"] in WOWHEAD_DROPS:
+            src, xnpc, xname = WOWHEAD_DROPS[it["id"]]
+            npc_loot.setdefault(xnpc, []).append(it["id"])
+            npcs.setdefault(xnpc, xname)
         # (nom du PNJ de forever-db, aussi quand la source a été gardée du fichier précédent)
         if it["id"] in EXTRA_SRC and EXTRA_SRC[it["id"]][0] == src:
             _, xnpc, xname = EXTRA_SRC[it["id"]]

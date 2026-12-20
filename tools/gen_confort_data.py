@@ -12,7 +12,9 @@ HEAD = "local ADDON, ns = ...\n-- Généré par tools/gen_confort_data.py : ne p
 # Dossier de chaque fichier : FORGEVER, ou le module qui s'en sert (FORGEVER_Familiers depuis le 18/12/2026)
 FOLDER = {"ConfortFamilierData.lua": "FORGEVER_Familiers"}
 def write(name, text):
-    with open(os.path.join(FOLDER.get(name, "FORGEVER"), name), "w", encoding="utf-8", newline="\n") as f: f.write(HEAD + text)
+    # (fichier d'un module : la table partagée de FORGEVER, comme les autres fichiers du module)
+    head = HEAD if name not in FOLDER else HEAD.replace("local ADDON, ns = ...", 'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)')
+    with open(os.path.join(FOLDER.get(name, "FORGEVER"), name), "w", encoding="utf-8", newline="\n") as f: f.write(head + text)
 
 # Techniques de familier
 spells = {}

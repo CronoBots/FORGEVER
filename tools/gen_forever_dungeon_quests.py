@@ -61,6 +61,7 @@ CHAINS = {
         (95791, True, (), ''),  # - The Saltseer Captain
     ]),
     16554: ('blackmaw-hold', [  # blackmaw-hold
+        (97327, True, (), ''),  # variante de la quête d'Ekkal (PNJ 235903), à côté de 96246 (ForeverDungeons 0.24.1, Wowhead Forever)
         (97173, True, (), 'A'),  # A Blackmaw Magic
         (92344, True, (92345,), 'A'),  # A Get to the Roots of It
         (92345, False, (), 'A'),  # A Beneath Nordrassil
@@ -196,6 +197,14 @@ CHAINS = {
         (96395, True, (), 'A'),  # A An Ancient Grudge
         (98423, True, (), 'A'),  # A The Treaty of Understanding
     ]),
+    # Quêtes propres à Forever dans des donjons de Classic (liste de ForeverDungeons 0.24.1, licence MIT ; vérifiées sur les
+    # infobulles de Wowhead Forever et forever.warcraftdb.com, 20/12/2026) : ajoutées aux quêtes QuestieDB du donjon
+    1581: ('deadmines', [(92752, False, (), 'A'), (92753, True, (92752,), 'A')]),
+    2100: ('maraudon', [(93594, False, (), ''), (93404, True, (93594,), ''), (96776, True, (), 'H')]),
+    722: ('razorfen-downs', [(93601, False, (93404,), ''), (93604, True, (93601,), ''), (96773, True, (), 'A'), (97196, True, (), 'H')]),
+    796: ('scarlet-monastery', [(96800, True, (), 'A')]),
+    2057: ('scholomance', [(97168, False, (), 'A'), (97169, True, (97168,), 'A')]),
+    1176: ('zulfarrak', [(96775, True, (), 'H')]),
 }
 
 C = sys.argv[1]
@@ -315,8 +324,9 @@ for qid, q in Q.items():
     out.setdefault(zid, []).append((d.get('level') or 0, qid, rec))
     report.append(f"{zid} {qid} {side(q) or '-'} n{d.get('level')}/{d.get('min_level')} zone={d.get('zone')!r} pnj={npcName or '-'} ({npcZone}) {name}")
 
-lines = ['local ADDON, ns = ...', '',
-         '-- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB), même format que InstQuestsData.lua.',
+lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)', '',
+         '-- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB) et quêtes propres à Forever dans des donjons de',
+         '-- Classic (ajoutées à celles de QuestieDB), même format que InstQuestsData.lua.',
          '-- Sources : guides « … Quests » de Warcraft Tavern (liste des quêtes et ordre des suites), forever.warcraftdb.com',
          "-- (niveau, camp, donneur, textes anglais), infobulles de Wowhead Forever (textes français).",
          '-- Généré par tools/gen_forever_dungeon_quests.py. Ne pas modifier à la main.',
@@ -327,7 +337,11 @@ for zid in sorted(out):
     for _, _, rec in sorted(out[zid]):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')
-lines += ['}', 'ns.INST_QUESTS = ns.INST_QUESTS or {}', 'for zid, list in pairs(T) do ns.INST_QUESTS[zid] = list end']
+# Donjon déjà connu de QuestieDB (InstQuestsData.lua) : ces quêtes s'ajoutent aux siennes au lieu de les remplacer
+lines += ['}', 'ns.INST_QUESTS = ns.INST_QUESTS or {}', 'for zid, list in pairs(T) do',
+          '  local cur = ns.INST_QUESTS[zid]',
+          '  if cur then for _, r in ipairs(list) do cur[#cur + 1] = r end else ns.INST_QUESTS[zid] = list end',
+          'end']
 open('FORGEVER_Quetes/InstQuestsForever.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print('\n'.join(sorted(report)))
 print(len(out), 'donjons,', total, 'quêtes')

@@ -143,7 +143,7 @@ def ranges(ids):
 books = re.findall(r'questId=(\d+),itemId=(\d+)', open(os.path.join(ofa, 'Data.lua'), encoding='utf-8').read())
 
 def clean(s): return s.replace('\n', ' ').replace(']]', '] ]').replace('=', '-')
-HEAD = '''local ADDON, ns = ...
+HEAD = '''local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- %s
 -- Source : QuestieDB Forever (GPL-3.0), tri par carte et corrections repris de OneForAll (GPL-3.0).

@@ -1,10 +1,32 @@
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
--- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB), même format que InstQuestsData.lua.
+-- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB) et quêtes propres à Forever dans des donjons de
+-- Classic (ajoutées à celles de QuestieDB), même format que InstQuestsData.lua.
 -- Sources : guides « … Quests » de Warcraft Tavern (liste des quêtes et ordre des suites), forever.warcraftdb.com
 -- (niveau, camp, donneur, textes anglais), infobulles de Wowhead Forever (textes français).
 -- Généré par tools/gen_forever_dungeon_quests.py. Ne pas modifier à la main.
 local T = {
+  [722] = {  -- razorfen-downs
+    "96773|41|34|A|20735|Archimage Lan'dalock|36||L’œil du Porte-froid|Récupérez l’Œil du Porte-froid dans les souilles de Tranchebauge.||The Coldbringer's Eye|Recover The Coldbringer's Eye from Razorfen Downs.|Archmage Lan'dalock|",
+    "97196|41|34|H|264078|Sutara Marche-plaines|215||L’Œil du Porte-froid|Récupérez l’œil du Porte-froid dans les souilles de Tranchebauge.||The Coldbringer's Eye|Recover The Coldbringer's Eye from Razorfen Downs.|Sutara Plainstalker|",
+    "93604|45|35||253527|Kog'thug le Brave|16651|93601|Le sang d’Agamaggan|Rendez-vous aux souilles de Tranchebauge, récupérez du sang virulent d’Agamaggan, puis apportez-le à Kog’thug le Brave à la retraite des Dos-hirsute, en Désolace. Kog’thug a jugé nécessaire de vous rappeler que le simple|93594~Des nouvelles du jardin;93404~Pourriture et regret;93601~Passer le blâme;93604~Le sang d’Agamaggan|Agamaggan's Blood|Venture to Razorfen Downs and acquire Virulent Blood of Agamaggan, then return it to Kog'thug the Brave at Bristleback Retreat in the Desolace. Kog'thug felt it worth reminding that the Blood of Agamaggan inside Razorfen|Kog'thug the Brave|93594~Word of the Woods;93404~Rot and Regret;93601~Passing the Blame;93604~Agamaggan's Blood",
+  },
+  [796] = {  -- scarlet-monastery
+    "96800|38|30|A|264265|Magus Olvek|36||Retard de retour|Récupérez La Magie perdue des maîtres des runes au monastère Écarlate.||Past Due|Retrieve the book The Lost Magic of the Runemasters from the Scarlet Monastery.|Magus Olvek|",
+  },
+  [1176] = {  -- zulfarrak
+    "96775|46|42|H|264074|Mazu'kon|215||Tête de Zum’rah|Tuez le féticheur Zum’rah et rapportez sa tête à Mazu’kon, en Mulgore.||Zum'rah's Head|Slay Witch Doctor Zum'rah and bring Zum'rah's Head to Mazu'kon in Mulgore.|Mazu'kon|",
+  },
+  [1581] = {  -- deadmines
+    "92753|18|9|A|253092|Alba Lunepâle|40|92752|Destruction dans les Mortemines|Trouvez la forge cachée dans les Mortemines et placez les explosifs de destruction ultime à proximité. Rejoignez ensuite Alba Lunepâle à la sortie des Mortemines.|92752~Consultation explosive;92753~Destruction dans les Mortemines|Destruction in Deadmines|Find the forge hidden in the Deadmines, and plant the Extra-Destructive Explosives nearby. Then, meet up with Alba Fairmoon at the Deadmines exit.|Alba Fairmoon|92752~Explosive Consultation;92753~Destruction in Deadmines",
+  },
+  [2057] = {  -- scholomance
+    "97169|60|58|A||||97168|La menace de Ravassombre|Servez-vous du clairvoyant au centre du sous-sol du Grand ossuaire de la Scholomance. Cela attirera des esprits que vous devrez combattre. Les vaincre fera apparaître le chevalier de la mort Ravassombre. Tuez-le.|97168~Assistance matérielle;97169~La menace de Ravassombre|The Darkreaver Menace|Use the Divination Scryer in the heart of the Great Ossuary's basement in the Scholomance. Doing so will bring forth spirits you must fight. Defeating these spirits will summon forth Death Knight Darkreaver; defeat him. ||97168~Material Assistance;97169~The Darkreaver Menace",
+  },
+  [2100] = {  -- maraudon
+    "93404|49|35||254674|Astrebois|16651|93594|Pourriture et regret|Rendez-vous à Maraudon, récupérez une fiole d’eau de Chanteterre et apportez-la à Astrebois, aux jardins Lugubres, en Désolace.|93594~Des nouvelles du jardin;93404~Pourriture et regret;93601~Passer le blâme;93604~Le sang d’Agamaggan|Rot and Regret|Venture to Maraudon and recover a Vial of Earth Song Water and return it to Woodwyrd at the Forlorn Gardens in Desolace.|Woodwyrd|93594~Word of the Woods;93404~Rot and Regret;93601~Passing the Blame;93604~Agamaggan's Blood",
+    "96776|51|43|H|268557|Olana Sabot-Brillant|215||La radiance d’An’she|Récupérez le cristal connu sous le nom de radiance d’An’she, dans Maraudon.||An'she's Radiance|Recover the crystal known as An'she's Radiance from Maraudon.|Olana Brighthoof|",
+  },
   [16544] = {  -- city-of-dalaran
     "92456|33|24|A|5502|Shylamiir|1519||Un échantillon vert|Récupérez une floraison gangrimprégnée de la cité de Dalaran pour Shylamiir à Hurlevent.||A Green Sample|Collect a Fel Infused Blossom from the City of Dalaran for Shylamiir in Stormwind City.|Shylamiir|",
     "92457|33|24|A|269127|Image de l'archimage Modera|130|92432|Arcanes affamées|Éliminez 8 vestiges en chasse, 8 vestiges saturés et 8 échos de mana dans Dalaran pour l’archimage Modera, qui se tient devant la cité.|92432~Une requête alarmante;92457~Arcanes affamées|Starving Arcane|Defeat 8 Seeking Remnants, 8 Saturated Remnants, and 8 Mana Echoes inside the City of Dalaran for Archmage Modera outside of Dalaran.|Image of Archmage Modera|92432~An Alarming Request;92457~Starving Arcane",
@@ -36,6 +58,7 @@ local T = {
     "97198|59|52|H|259118|Muln Rageterre|215||Magie noiregueule|Récupérez un totem rituel noiregueule au repaire des Noiregueules.||Blackmaw Magic|Recover a Blackmaw Ritual Totem from Blackmaw Hold.|Muln Earthfury|",
     "92065|60|47||236573|Portier Hurlerage|16|86814|Récupération de l’héritage des Noiregueules|Apportez la tête de Varrox Mornesabot au portier Hurlerage à Ursolan.|86752~Rapport à Hurlerage;86791~Des éclaireurs noiregueules manquent à l’appel;86792~Décimer leurs troupes;86777~Le maître Trouilleffroi;86797~Retour auprès de Hurlerage;86798~Renforts grumegueules;87346~Le chef de clan Saignegueule;86814~Contre-offensive noiregueule;92065~Récupération de l’héritage des Noiregueules|Blackmaw Reclamation|Bring Varrox Bleakhoof's Head to Gatekeeper Rageroar at Ursolan.|Gatekeeper Rageroar|86752~Report to Rageroar;86791~Missing Blackmaw Scouts;86792~Thinning Their Forces;86777~Master Feardred;86797~Return to Rageroar;86798~Timbermaw Reinforcements;87346~Chieftain Bloodmaw;86814~Blackmaw Counter-Offensive;92065~Blackmaw Reclamation",
     "96246|60|55||||||Bourses noiregueules|Chaque paquet que vous récupérerez servira de symbole de vos services pour mon peuple.||Blackmaw Pouches|||",
+    "97327|60|55||235903|Ekkal|16||Bourses noiregueules|Entrez dans le repaire des Noiregueules et récupérez 5 bourses noiregueules pour Ekkal, qui se trouve dans les ruines d’Eldarath en Azshara.||Blackmaw Pouches|Enter Blackmaw Hold and recover 5 Blackmaw Pouches for Ekkal at the Ruins of Eldarath in Azshara.|Ekkal|",
   },
   [16611] = {  -- the-ruins-of-lordaeron
     "95250|21|15|A|||||Abominables créatures|Récupérez la tête du baron dans les ruines de Lordaeron et rapportez-la au capitaine Truman.||Abominable Creatures|Collect the Head of the Baron in the Ruins of Lordaeron and bring it back to Captain Truman.||",
@@ -62,8 +85,8 @@ local T = {
   },
   [16667] = {  -- shapers-terrace
     "95790|60|55|A|||||Recherche digeste|Récupérez 15 pages de journal partiellement digérées à la terrasse du Façonneur.||Digestible Research|Collect 15 Partially Digested Journal Pages from the Shaper's Terrace.||",
-    "95924|60|55|A|||||Panique sur le site de fouilles|Tuez 6 matriarches ravasaures, 9 ravasaures cuiraciers et Crête-venin à la terrasse du Façonneur.||Panic at the Digsite|Slay 6 Ravasaur Matriarchs, 9 Ironhide Ravasaurs and Venomridge in Shaper's Terrace.||",
-    "95925|60|55|A|||||La voie à suivre|Trouvez des points de repère intéressants sur la terrasse du Façonneur et complétez la carte des explorateurs à chacun d’eux.||Mapping the Way Forward|Find Interesting Landmarks in Shaper's Terrace and fill out the explorer's map at each.||",
+    "95924|60|55|A|8256|Conservateur en chef Thorius|1537||Panique sur le site de fouilles|Tuez 6 matriarches ravasaures, 9 ravasaures cuiraciers et Crête-venin à la terrasse du Façonneur.||Panic at the Digsite|Slay 6 Ravasaur Matriarchs, 9 Ironhide Ravasaurs and Venomridge in Shaper's Terrace.|Curator Thorius|",
+    "95925|60|55|A|8256|Conservateur en chef Thorius|1537||La voie à suivre|Trouvez des points de repère intéressants sur la terrasse du Façonneur et complétez la carte des explorateurs à chacun d’eux.||Mapping the Way Forward|Find Interesting Landmarks in Shaper's Terrace and fill out the explorer's map at each.|Curator Thorius|",
     "95926|60|55|H|2055|Maître apothicaire Faranell|1497||Le cristal ténébreux|Récupérez un fragment de cristal épuisé, incolore, près du cristal achromatique, sur la terrasse du Façonneur.||The Dark Crystal|Gather a colorless Drained Crystal Fragment near the Achromatic Crystal in the Shaper's Terrace.|Master Apothecary Faranell|",
     "95928|60|55|H|263445|Mayena Chercheterre|215||Éléments cristallins|Apportez un cristal humide, un cristal chargé, un cristal nocif et un cristal ardent de la terrasse des Façonneurs à Mayena Chercheterre.||Crystalline Elements|Bring Mayena Earthseeker a Moist Crystal, a Charged Crystal, a Noxious Crystal and a Fiery Crystal from Shaper's Terrace.|Mayena Earthseeker|",
     "97049|60|55|H|10136|Chimiste Fuely|1497||Essence de gelées suintantes|Récupérez 8 $olessence:essences; de gelée suintante à la terrasse du Façonneur.||Essence of Seeping Slimes|Gather 8 Seeping Slime Essence in the Shaper's Terrace.|Chemist Fuely|",
@@ -103,4 +126,7 @@ local T = {
   },
 }
 ns.INST_QUESTS = ns.INST_QUESTS or {}
-for zid, list in pairs(T) do ns.INST_QUESTS[zid] = list end
+for zid, list in pairs(T) do
+  local cur = ns.INST_QUESTS[zid]
+  if cur then for _, r in ipairs(list) do cur[#cur + 1] = r end else ns.INST_QUESTS[zid] = list end
+end

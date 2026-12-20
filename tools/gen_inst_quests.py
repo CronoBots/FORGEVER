@@ -115,12 +115,29 @@ def qname(i):
     return g(QF.get(i), 1) or g(Q[i], 1) or str(i)
 def clean(x): return str(x).replace('|', '/').replace(';', ',').replace('~', '-').replace('"', "'").replace('\\', '')
 
+# Quêtes de donjon que QuestieDB range ailleurs (tri de classe, zone du donneur, Rochenoire) ; objectif dans le donjon,
+# vérifié avec les objectifs de QuestieDB et la liste de ForeverDungeons 0.24.1 (licence MIT), 20/12/2026
+EXTRA_INST = {
+    209: [1740],          # grand fragment de Soran'ruk (Ombrecroc)
+    491: [1701, 1838],    # fiole de phlogiston (Roogug)
+    719: [1442, 1740],
+    796: [1951],
+    1337: [1956],
+    1477: [4143, 8232, 8236, 8253, 8257, 8413, 8418, 8422, 8425, 9053],
+    1581: [373],
+    1583: [6821],
+    1584: [3906, 4262],
+    2057: [7647, 8258],
+    2557: [7631, 7643],
+}
 out = {}
 for qid, q in Q.items():
     z = g(q, 17)
     zs = sorted(zoneTo.get(z, ())) if isinstance(z, int) else []
     for zz in zids:
         if qid in rewardQ.get(zz, ()) and zz not in zs: zs.append(zz)
+    for zz, lst in EXTRA_INST.items():
+        if qid in lst and zz not in zs: zs.append(zz)
     if not zs: continue
     races = g(q, 6) or 0
     low = races & 0xFFFF
@@ -147,7 +164,7 @@ for qid, q in Q.items():
     rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, npcZone, ','.join(map(str, pre)), name, obj[:220])) + '|' + chain
     rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
     for zz in zs: out.setdefault(zz, []).append((g(q, 5) or 0, rec))
-lines = ['local ADDON, ns = ...', '',
+lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)', '',
          '-- Quêtes de chaque donjon et raid : niveau, niveau requis, camp, PNJ qui la donne (et sa zone), quêtes préalables,',
          '-- nom et objectif en français. Source : QuestieDB (WoW Forever, frFR), licence GPL-3.0.',
          '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
