@@ -8,18 +8,34 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local n = #SCREEN
-ns._NoticeAutoReal("Réparation : 1 po")
-check("message arrivé tout seul : rien à l'écran", #SCREEN == n and ns._lastAutoNotice == "Réparation : 1 po")
+ns._NoticeAutoReal("repairSay", "Réparation : 1 po")
+check("message arrivé tout seul : rien à l'écran d'office", #SCREEN == n and ns._lastAutoNotice == "Réparation : 1 po")
+ns:SetConfort("repairSay", true)
+ns._NoticeAutoReal("repairSay", "Réparation : 1 po")
+check("son option « Un mot à l'écran » allumée : montré", #SCREEN == n + 1)
 ns.Notice("Ensemble « Tank » enregistré.")
-check("réponse à un clic : montrée", #SCREEN == n + 1)
--- Les appels qui partent d'un événement du jeu passent par ns.NoticeAuto
-local function has(file, text)
-  local f = assert(io.open(file)); local s = f:read("*a"); f:close()
-  return s:find("ns.NoticeAuto(" .. text, 1, true) ~= nil
+check("réponse à un clic : montrée", #SCREEN == n + 2)
+-- 20/12/2026 : « il faut des options pour tout, mais ça doit bien être dans sa partie, intuitif et pro » : chaque
+-- message a son option, coupée d'office, juste sous l'aide qu'il accompagne
+local SAY = { summonSay = "autoSummon", resSay = "autoRes", guildDeclineSay = "guildDecline", repairSay = "autoRepair",
+  sellSay = "sellJunk", restockSay = "restock", turnInSay = "autoTurnIn", inviteSay = "inviteOn", duelSay = "duelOn",
+  runSay = "dungeonRun", listDoneSay = "listCraftDone", recipesSay = "autoRecipes", reserveSay = "raidReserve",
+  blockedSay = "shareErrors" }
+for key, parent in pairs(SAY) do
+  local r = ns.ConfortRow(key)
+  check(key .. " : sous « " .. parent .. " », coupé d'office", r and r.parent == parent and r.def == false and r.label == "Un mot à l'écran", r and r.parent)
 end
-check("réparation", has("FORGEVER/Main.lua", 'ns.Tr("Pas assez d\'or pour réparer : ")') and has("FORGEVER/Main.lua", '"Réparation : "'))
-check("vente des gris", has("FORGEVER/Main.lua", 'ns.N(n, "objet gris vendu"'))
-check("invitation acceptée, duel refusé", has("FORGEVER/ConfortBase.lua", '"Invitation de "') and has("FORGEVER/ConfortBase.lua", '"Duel de "'))
+check("réglages repris de l'ancien addon : dans Réglages › Messages", ns.ConfortRow("importSay") and ns.ConfortRow("importSay").def == false)
+-- Chaque appel muet a son option
+for _, f in ipairs({ "FORGEVER/Main.lua", "FORGEVER/ConfortBase.lua", "FORGEVER/ConfortAides.lua", "FORGEVER/Confort.lua",
+  "FORGEVER/ImportOneForAll.lua", "FORGEVER/ConfortSacsIcones.lua", "FORGEVER/ConfortCourse.lua", "FORGEVER/ConfortCourses.lua",
+  "FORGEVER/Guild.lua", "FORGEVER_Guilde/Reservations.lua" }) do
+  local h = assert(io.open(f)); local s = h:read("*a"); h:close()
+  for key in s:gmatch('ns%.NoticeAuto%("(%w+)"') do
+    check(f .. " : " .. key .. " est une option", ns.ConfortRow(key) ~= nil)
+  end
+  check(f .. " : aucun message muet sans option", not s:find("ns%.NoticeAuto%([^\"]"))
+end
 -- Les options dont le message est tout le but (allumées par le joueur) parlent encore : sinon elles ne feraient plus rien
 local function says(file, text)
   local f = assert(io.open(file)); local s = f:read("*a"); f:close()

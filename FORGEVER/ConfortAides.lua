@@ -7,7 +7,7 @@ ns.ConfortDefine("social", "Répondre à ta place", {
   { key = "autoSummon", label = "Accepter les invocations", desc = "Dès que tu es hors combat. Maj maintenu : la fenêtre habituelle.", def = false },
   { key = "autoRes", label = "Accepter les résurrections", desc = "Sauf si celui qui te ressuscite est en combat. Maj maintenu : la fenêtre habituelle.", def = false },
   { key = "autoRelease", label = "Libérer ton esprit en champ de bataille", desc = "Sauf si tu peux te ressusciter toi-même. Maj maintenu : à la main.", def = false },
-  { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt ; un message te dit qui t'a invité. Maj maintenu : la fenêtre habituelle.", def = false },
+  { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt. Maj maintenu : la fenêtre habituelle.", def = false },
 })
 ns.ConfortDefine("alertes", "Sous l'eau", {
   { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = false },
@@ -41,7 +41,7 @@ local function trySummon()
   local who, where = str(ask(S.GetSummonConfirmSummoner)), str(ask(S.GetSummonConfirmAreaName))
   S.ConfirmSummon()
   stopSummon()
-  ns.NoticeAuto(ns.FrEn("Invocation" .. (who and " de " .. who or "") .. " acceptée" .. (where and " : " .. where or ""), "Summon" .. (who and " from " .. who or "") .. " accepted" .. (where and ": " .. where or "")))
+  ns.NoticeAuto("summonSay", ns.FrEn("Invocation" .. (who and " de " .. who or "") .. " acceptée" .. (where and " : " .. where or ""), "Summon" .. (who and " from " .. who or "") .. " accepted" .. (where and ": " .. where or "")))
   return true
 end
 ns.ConfortEvent("autoSummon", "CONFIRM_SUMMON", function(_, _, starting)
@@ -64,7 +64,7 @@ ns.ConfortEvent("autoRes", "RESURRECT_REQUEST", function(_, who)
   local busy = who and ask(UnitAffectingCombat, who)
   if secret(busy) or busy or yes(ask(C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress)) then return end
   AcceptResurrect()
-  ns.NoticeAuto(who and ns.FrEn("Résurrection de " .. who .. " acceptée", "Resurrection from " .. who .. " accepted") or ns.FrEn("Résurrection acceptée", "Resurrection accepted"))
+  ns.NoticeAuto("resSay", who and ns.FrEn("Résurrection de " .. who .. " acceptée", "Resurrection from " .. who .. " accepted") or ns.FrEn("Résurrection acceptée", "Resurrection accepted"))
 end)
 
 ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ ns.ConfortEvent("guildDecline", "GUILD_INVITE_REQUEST", function(_, who, guild)
   who, guild = str(who), str(guild)
   DeclineGuild()
   local g = guild and " (" .. guild .. ")" or ""
-  ns.NoticeAuto(ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
+  ns.NoticeAuto("guildDeclineSay", ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
 end)
 
 ---------------------------------------------------------------------------

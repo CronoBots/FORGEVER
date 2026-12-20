@@ -286,9 +286,10 @@ end
 -- alertes dont le joueur a lui-même allumé l'option (air, recharges, conseil aux jets, amélioration ramassée, maître de
 -- classe, honneur au plafond, quête de la semaine, maîtres de vol, récompense de quête, messages de spé). Le dernier est
 -- gardé (tests).
-function ns.NoticeAuto(msg, ...)
-  if msg == ns then msg = ... end
+-- Chacun a son option « Un mot à l'écran », coupée d'office, sous l'aide qu'il accompagne (Confort.lua, ns.ConfortSay).
+function ns.NoticeAuto(key, msg)
   ns._lastAutoNotice = msg
+  if ns.ConfortOn and ns:ConfortOn(key) then ns.Notice(msg) end
 end
 function ns.Notice(msg, ...)
   if msg == ns then msg = ... end

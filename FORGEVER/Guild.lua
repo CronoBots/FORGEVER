@@ -1176,7 +1176,7 @@ function ns:RecipeReminder()
   local key = me() .. "|" .. table.concat(missing, ",")
   if (self.db.recipeHint[key] or 0) > time() - 86400 then return end
   self.db.recipeHint[key] = time()
-  ns.NoticeAuto("Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
+  ns.NoticeAuto("recipesSay", "Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
 end
 
 -- Ancien nom (/wfo recettes) : plus aucune ouverture automatique, seulement le rappel des métiers à ouvrir

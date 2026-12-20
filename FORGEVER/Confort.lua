@@ -61,6 +61,7 @@ local function pausedRow(r)
   return false
 end
 function ns.ConfortIsPaused(key) return pausedRow(BY_KEY[key]) or PAUSED[key] == true end
+local SAY_WAIT, sayPlace = {}, nil -- (« Un mot à l'écran », plus bas)
 function ns.ConfortDefine(cat, group, rows, order)
   local g = { cat = cat, title = group, rows = rows, order = (order or 50) * 1000 + #LIST }
   local at = #LIST + 1
@@ -69,6 +70,10 @@ function ns.ConfortDefine(cat, group, rows, order)
   for _, r in ipairs(rows) do
     if r.key then BY_KEY[r.key] = r end
     for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end end
+  end
+  for i = #SAY_WAIT, 1, -1 do
+    local w = SAY_WAIT[i]
+    if BY_KEY[w[1]] and sayPlace(w[1], w[2]) then table.remove(SAY_WAIT, i) end
   end
   for _, r in ipairs(rows) do
     if pausedRow(r) then
@@ -79,6 +84,25 @@ function ns.ConfortDefine(cat, group, rows, order)
   return g
 end
 function ns.ConfortRow(key) return BY_KEY[key] end
+-- « Un mot à l'écran » sous une aide qui agit toute seule (20/12/2026 : « il faut des options pour tout, mais ça doit
+-- bien être dans sa partie, intuitif et pro ») : coupé d'office, posé juste sous l'aide qu'il accompagne ; une aide
+-- définie plus tard (module) le reçoit à sa définition.
+sayPlace = function(parent, row)
+  for _, g in ipairs(LIST) do
+    for i, r in ipairs(g.rows) do
+      if r.key == parent then
+        local at = i + 1
+        while g.rows[at] and g.rows[at].parent == parent do at = at + 1 end -- (après ses autres réglages)
+        table.insert(g.rows, at, row); BY_KEY[row.key] = row
+        return true
+      end
+    end
+  end
+end
+function ns.ConfortSay(parent, key, desc)
+  local row = { key = key, parent = parent, label = "Un mot à l'écran", desc = desc, def = false }
+  if not sayPlace(parent, row) then SAY_WAIT[#SAY_WAIT + 1] = { parent, row } end
+end
 -- Lignes d'un groupe refaites (menu de la guilde : un module y a ajouté une page)
 function ns.ConfortSetRows(g, rows)
   g.rows = rows
@@ -403,7 +427,7 @@ local function importOneForAllChar()
   -- (le message part avec le reste de la reprise, ImportOneForAll.lua : un seul message à l'écran)
   if #got == 0 then return end
   if ns.ImportOneForAll then ns._ofaGot = got
-  elseif ns.Notice then ns.NoticeAuto(ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
+  elseif ns.Notice then ns.NoticeAuto("importSay", ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
 end
 
 -- fn() une fois, au démarrage, que l'option soit active ou non (remise en ordre)
@@ -432,3 +456,19 @@ boot:SetScript("OnEvent", function(self)
   -- Un instant plus tard : les réglages de tous les addons sont lus, la connexion n'est pas alourdie
   C_Timer.After(1, function() ns:ConfortStart() end)
 end)
+
+-- Un mot à l'écran, sous chaque aide qui agit toute seule (coupé d'office)
+ns.ConfortSay("autoSummon", "summonSay", "Qui t'a invoqué, et où.")
+ns.ConfortSay("autoRes", "resSay", "Qui t'a ressuscité.")
+ns.ConfortSay("guildDecline", "guildDeclineSay", "Qui t'a invité, et dans quelle guilde.")
+ns.ConfortSay("autoRepair", "repairSay", "Le prix de la réparation, et qui l'a payée.")
+ns.ConfortSay("sellJunk", "sellSay", "Ce que la vente a rapporté, et les objets gardés pour une quête ou un ensemble.")
+ns.ConfortSay("restock", "restockSay", "Ce qui vient d'être racheté.")
+ns.ConfortSay("autoTurnIn", "turnInSay", "Une quête laissée à rendre à la main parce qu'elle prend tes marques d'honneur.")
+ns.ConfortSay("inviteOn", "inviteSay", "Qui t'a invité dans son groupe.")
+ns.ConfortSay("duelOn", "duelSay", "Qui t'a demandé en duel.")
+ns.ConfortSay("dungeonRun", "runSay", "Ton temps à la fin du donjon, et ton record.")
+ns.ConfortSay("listCraftDone", "listDoneSay", "Quand une recette de ta liste de courses est toute fabriquée.")
+ns.ConfortSay("autoRecipes", "recipesSay", "Un rappel, au plus une fois par jour, d'ouvrir les métiers que la guilde ne voit pas encore.")
+ns.ConfortSay("raidReserve", "reserveSay", "Qui a réservé un objet qui tombe, et un rappel le jour du raid si tu n'as rien réservé.")
+ns.ConfortSay("shareErrors", "blockedSay", "Quand le jeu bloque une action de l'addon.")

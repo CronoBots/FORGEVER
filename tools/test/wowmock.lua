@@ -240,12 +240,12 @@ function LoadAddon(dir)
       return notice(m)
     end
   end
-  -- Messages qui arrivaient tout seuls (ns.NoticeAuto, 20/12/2026) : plus montrés en jeu ; ici passés à ns.Notice pour
+  -- Messages qui arrivaient tout seuls (ns.NoticeAuto, 20/12/2026) : montrés en jeu seulement option allumée ; ici passés à ns.Notice pour
   -- que les essais vérifient encore leur texte (le vrai, muet, reste dans ns._NoticeAutoReal : test_messages_au_clic)
   if type(ns.NoticeAuto) == "function" then
     local real = ns.NoticeAuto
     ns._NoticeAutoReal = real
-    ns.NoticeAuto = function(m, ...) real(m, ...); return ns.Notice(m, ...) end
+    ns.NoticeAuto = function(key, m) real(key, m); if not ns:ConfortOn(key) then return ns.Notice(m) end end
   end
   -- Questions de l'addon (sa propre fenêtre, ns.Ask) : la dernière est gardée pour les essais
   if type(ns.Ask) == "function" then local ask = ns.Ask; ns.Ask = function(o) LAST_ASK = o; return ask(o) end end

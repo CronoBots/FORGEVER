@@ -1659,7 +1659,7 @@ function ns.ImportOneForAll()
   c.ofaImport = tbl(c.ofaImport) or {}
   run(ns.db.ofaImport, ACCOUNT)
   run(c.ofaImport, CHARACTER)
-  if #got > 0 and ns.Notice then ns.NoticeAuto(ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
+  if #got > 0 and ns.Notice then ns.NoticeAuto("importSay", ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
   got = nil
 end
 if ns.ConfortAtStart then ns.ConfortAtStart(function() ns.ImportOneForAll() end) end

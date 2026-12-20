@@ -35,7 +35,7 @@ ns.ConfortEvent("listCraftDone", "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _
   ns:CraftListSet(spell, n - 1)
   if n == 1 then
     local e = ns:RecipeBySpell(spell)
-    ns.NoticeAuto(ns.Tr("Liste de courses :") .. " " .. (e and ns:RecipeTitle(e) or "") .. " " .. ns.Tr("c'est fait"))
+    ns.NoticeAuto("listDoneSay", ns.Tr("Liste de courses :") .. " " .. (e and ns:RecipeTitle(e) or "") .. " " .. ns.Tr("c'est fait"))
   end
   redraw()
 end)

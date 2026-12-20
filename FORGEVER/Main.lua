@@ -26,11 +26,11 @@ local EVENTS = {
 -- Pas assez d'or : un mot à l'écran, une fois par visite au marchand (OneForAll prévient de même)
 local function RepairOwn(cost)
   if GetMoney() < cost then
-    ns.NoticeAuto(ns.Tr("Pas assez d'or pour réparer : ") .. ns.MoneyText(cost))
+    ns.NoticeAuto("repairSay", ns.Tr("Pas assez d'or pour réparer : ") .. ns.MoneyText(cost))
     return
   end
   RepairAllItems()
-  ns.NoticeAuto("Réparation : " .. ns.MoneyText(cost))
+  ns.NoticeAuto("repairSay", "Réparation : " .. ns.MoneyText(cost))
 end
 
 local merchantOpen, selling = false, false
@@ -57,7 +57,7 @@ local function SellJunk()
     local kept = ns.KeptItem(info.itemID)
     if kept and kept ~= "garder" and mine and not keptSaid[info.itemID] then
       keptSaid[info.itemID] = true
-      ns.NoticeAuto((info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
+      ns.NoticeAuto("sellSay", (info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
     end
     return not kept
   end
@@ -82,7 +82,7 @@ local function SellJunk()
       local info = q.tried and C_Container.GetContainerItemInfo(q.bag, q.slot)
       if q.tried and not (info and info.itemID == q.id) then total, n = total + q.value, n + 1 end
     end
-    if n > 0 then ns.NoticeAuto(ns.N(n, "objet gris vendu", "objets gris vendus") .. " : " .. ns.MoneyText(total)) end
+    if n > 0 then ns.NoticeAuto("sellSay", ns.N(n, "objet gris vendu", "objets gris vendus") .. " : " .. ns.MoneyText(total)) end
   end)
   local i, step = 1, nil
   step = safe(function()
@@ -115,7 +115,7 @@ local function OnMerchant()
           if not (merchantOpen and CanMerchantRepair()) then return end
           local rest, still = GetRepairAllCost()
           if still and rest and rest > 0 then RepairOwn(rest) -- la guilde n'a pas pu payer
-          else ns.NoticeAuto("Réparation payée par la guilde : " .. ns.MoneyText(cost)) end
+          else ns.NoticeAuto("repairSay", "Réparation payée par la guilde : " .. ns.MoneyText(cost)) end
         end)
       else
         RepairOwn(cost)
@@ -369,7 +369,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       local okT, taint = pcall(ns.TaintSuspects or function() return "" end)
       if okT and type(taint) == "string" and taint ~= "" then b.taint = taint:sub(1, 400) end
       if b.n == 1 then
-        ns.NoticeAuto("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
+        ns.NoticeAuto("blockedSay", "|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
       end
       if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, b.taint and ("touché : " .. b.taint) or "") end
     end

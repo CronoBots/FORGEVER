@@ -292,7 +292,7 @@ function ns.ImportBaganator()
   end
   for key, bkey in pairs(FROM_BAGANATOR) do take(key, p[bkey]) end
   take("bagIlvl", hasCorner(p, "item_level"))
-  if n > 0 then ns.NoticeAuto("Réglages des sacs repris de ton ancien addon.") end
+  if n > 0 then ns.NoticeAuto("importSay", "Réglages des sacs repris de ton ancien addon.") end
   return n
 end
 ns.ConfortAtStart(function() ns.ImportBaganator() end)
