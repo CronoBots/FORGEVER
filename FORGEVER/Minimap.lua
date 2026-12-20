@@ -8,6 +8,9 @@ local ADDON, ns = ...
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
 ns.LOGO = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
+-- Bouton de la minicarte : le globe et son F seuls (logo fourni le 20/12/2026, tools/art/logo_forgever_globe.png), dans
+-- l'anneau doré du jeu comme les boutons voisins (« dans le même anneau que les autres icônes et de même taille »)
+ns.LOGO_GLOBE = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo_globe"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
 -- Icône du bouton : le logo (rond, fond transparent, lisible à 20 px), pour tout le monde
@@ -79,26 +82,14 @@ end
 local function makeButton(name, dbKey, defAngle, icon, square)
   local b = CreateFrame("Button", name, Minimap)
   b.dbKey, b.defAngle = dbKey, defAngle
-  -- Logo : le médaillon entier, sans l'anneau du jeu (il en a déjà un), à la taille des boutons voisins (19/12/2026 :
-  -- « le logo est toujours dégueu » : dans l'anneau du jeu, il était tout petit, ou coupé)
-  local medal = icon == ns.LOGO and not square
-  b:SetSize(medal and 34 or 31, medal and 34 or 31)
+  b:SetSize(31, 31)
   b:SetFrameStrata("MEDIUM")
   b:SetFrameLevel(8)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
   local ic = b:CreateTexture(nil, "BACKGROUND")
-  b.iconFile, b.medal = icon, medal
-  ic:SetTexture(icon)
-  b.icon = ic
-  if medal then
-    ic:SetAllPoints()
-    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetTexture(icon); hl:SetBlendMode("ADD"); hl:SetAlpha(0.3)
-    b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onUpdate) end)
-    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return b
-  end
+  b.iconFile = (icon == ns.LOGO and not square) and ns.LOGO_GLOBE or icon
+  ic:SetTexture(b.iconFile)
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   if square then
     -- Icône carrée du jeu : bords coupés et arrondie, pour tenir dans l'anneau comme le logo
@@ -111,18 +102,8 @@ local function makeButton(name, dbKey, defAngle, icon, square)
       end)
     end
   else
-    -- Logo : fond sombre rond du jeu derrière (comme les autres boutons de la minicarte), logo coupé en rond pour
-    -- tenir dans l'anneau sans déborder
-    local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background"); bg:SetSize(22, 22); bg:SetPoint("CENTER", 0, 1)
-    ic:SetSize(22, 22)
-    if b.CreateMaskTexture and ic.AddMaskTexture then
-      pcall(function()
-        local m = b:CreateMaskTexture()
-        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        m:SetAllPoints(ic); ic:AddMaskTexture(m)
-      end)
-    end
+    -- Logo : le globe, déjà rond et sans fond, remplit l'intérieur de l'anneau comme les icônes voisines
+    ic:SetSize(21, 21)
   end
   ic:SetPoint("CENTER", 0, 1)
   b.icon = ic
