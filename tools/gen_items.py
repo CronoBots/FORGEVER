@@ -139,6 +139,10 @@ WOWHEAD_DROPS = {
     286650: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"), 286651: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"),
 }
 
+# Objets sans source que forever.warcraftdb.com voit tomber de 5 à 8 créatures de donjons différents (onglet « Dropped
+# By », relevé le 20/12/2026) : butin du monde. Les objets vus sur un seul boss restent sans source (une prise sur 40).
+WARCRAFTDB_WORLD = {10145, 10153, 10226, 10255, 10364, 10391, 15220, 15239, 15256}
+
 # Boss que la base laisse de côté (« tombe dans le donjon », sans boss, ou sans source) alors que la page de l'objet sur
 # Wowhead Forever le donne en tête de « Dropped by » (relevé le 20/12/2026, relecture des écarts de DungeonJournal) :
 # gagne sur la source moins précise. { objet: (source, PNJ, nom) }
@@ -298,6 +302,8 @@ def main(path):
             src, xnpc, xname = WOWHEAD_DROPS[it["id"]]
             npc_loot.setdefault(xnpc, []).append(it["id"])
             npcs.setdefault(xnpc, xname)
+        if not src and it["id"] in WARCRAFTDB_WORLD:
+            src = "w"
         if it["id"] in WOWHEAD_BOSS and (not src or (src.startswith("d:") and src.split(":")[2] == "0")):
             src, xnpc, xname = WOWHEAD_BOSS[it["id"]]
             npc_loot.setdefault(xnpc, []).append(it["id"])
