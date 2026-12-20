@@ -2123,7 +2123,34 @@ end
 -- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
 ---------------------------------------------------------------------------
 -- Filtres de la page (préparer la suite : un emplacement, jusqu'à quel niveau, d'où vient l'objet)
-local LOOK = { slot = false, lvl = false, src = false, kind = false }
+local LOOK = { slot = false, lvl = false, src = false, kind = false, stat = false, stat2 = false }
+-- Caractéristiques que l'objet doit avoir (deux au plus, il doit avoir les deux), dans le bouton du type. Résistances
+-- (ItemResistData.lua, hors du score) pour l'équipement de raid ; demandé le 20/12/2026 (« Oui » au filtre par
+-- statistique et résistance, relecture avant suppression de l'ancien journal des donjons)
+local LOOK_STAT = { { false, "Toutes" }, { "RESFIRE", "Résistance au feu" }, { "RESSHA", "Résistance à l'ombre" },
+  { "RESFROST", "Résistance au givre" }, { "RESNAT", "Résistance à la nature" }, { "RESARC", "Résistance aux arcanes" },
+  { "STR", "Force" }, { "AGI", "Agilité" }, { "STA", "Endurance" }, { "INT", "Intelligence" }, { "SPI", "Esprit" },
+  { "AP", "Puissance d'attaque" }, { "RAP", "Puissance d'attaque à distance" }, { "CRIT", "Critique" }, { "HIT", "Toucher" },
+  { "EXP", "Compétence d'arme" }, { "SP", "Puissance des sorts" }, { "HEAL", "Soins" }, { "MP5", "Mana toutes les 5 s" },
+  { "DEF", "Défense" }, { "DODGE", "Esquive" }, { "PARRY", "Parade" }, { "BLOCK", "Blocage" }, { "BLOCKVAL", "Score de blocage" } }
+local STAT_NAME = {}
+for _, c in ipairs(LOOK_STAT) do if c[1] then STAT_NAME[c[1]] = c[2] end end
+local resist = {}
+-- Valeur d'une caractéristique sur un objet (résistances lues à part, une fois par objet)
+local function statOf(d, k)
+  if not k then return 0 end
+  if k:find("^RES") then
+    local r = resist[d.id]
+    if r == nil then
+      r = {}
+      for key, v in tostring((ns.ITEM_RESIST or {})[d.id] or ""):gmatch("(%u+)=(%d+)") do r[key] = tonumber(v) end
+      resist[d.id] = r
+    end
+    return r[k] or 0
+  end
+  return (d.stats and d.stats[k]) or 0
+end
+ns._LookStat = statOf -- (tests)
 -- Type d'armure ou d'arme (sous-classes du jeu ; noms du jeu quand il les donne)
 local LOOK_KIND = { { false, "Tous" }, { "4:1", "Tissu" }, { "4:2", "Cuir" }, { "4:3", "Mailles" }, { "4:4", "Plaques" }, { "4:6", "Bouclier" },
   { "2:15", "Dague" }, { "2:13", "Arme de pugilat" }, { "2:0", "Hache à une main" }, { "2:1", "Hache à deux mains" }, { "2:4", "Masse à une main" },
@@ -2147,9 +2174,36 @@ PAGE_FUNCS.lookup = function()
   if myLvl < 60 then lvls[#lvls + 1] = { 60, ns.FrEn("Jusqu'au niveau 60", "Up to level 60") } end
   if #lvls > 1 then ns._ToolChoice(3, "Niveau", lvls, LOOK.lvl, function(v) LOOK.lvl = v; resetScroll(); ns:ShowHub("lookup") end) end
   ns._ToolChoice(#lvls > 1 and 4 or 3, "Source", LOOK_SRC, LOOK.src, function(v) LOOK.src = v; resetScroll(); ns:ShowHub("lookup") end)
-  ns._ToolChoice(#lvls > 1 and 5 or 4, "Type", LOOK_KIND, LOOK.kind, function(v) LOOK.kind = v; resetScroll(); ns:ShowHub("lookup") end)
+  local at = #lvls > 1 and 5 or 4
+  -- Type et caractéristiques dans un seul bouton (4 boutons au plus sur la ligne du titre) : à gauche le type, à droite
+  -- deux caractéristiques au plus, que l'objet doit avoir toutes les deux (un clic sur une caractéristique allumée l'enlève)
+  local entries, names = { { header = ns.Tr("Type") } }, {}
+  for _, c in ipairs(LOOK_KIND) do
+    entries[#entries + 1] = { "k:" .. (c[1] or ""), ns.Tr(c[2]), on = LOOK.kind == c[1] }
+    if c[1] and LOOK.kind == c[1] then names[#names + 1] = ns.Tr(c[2]) end
+  end
+  entries[#entries + 1] = { column = true }
+  entries[#entries + 1] = { header = ns.Tr("Avec (deux au plus)") }
+  for _, c in ipairs(LOOK_STAT) do
+    local on = c[1] and (LOOK.stat == c[1] or LOOK.stat2 == c[1]) or (not c[1] and not LOOK.stat)
+    entries[#entries + 1] = { "s:" .. (c[1] or ""), ns.Tr(c[2]), on = on }
+  end
+  if LOOK.stat then names[#names + 1] = ns.Tr(STAT_NAME[LOOK.stat]) .. (LOOK.stat2 and (" + " .. ns.Tr(STAT_NAME[LOOK.stat2])) or "") end
+  ns._ToolMenu(at, #names > 0 and table.concat(names, " · ") or ns.Tr("Type et caractéristiques"), entries, function(v)
+    local kind, k = v:match("^(%a):(.*)$")
+    k = k ~= "" and k or false
+    if kind == "k" then LOOK.kind = k
+    elseif not k then LOOK.stat, LOOK.stat2 = false, false
+    elseif LOOK.stat == k then LOOK.stat, LOOK.stat2 = LOOK.stat2, false
+    elseif LOOK.stat2 == k then LOOK.stat2 = false
+    elseif not LOOK.stat then LOOK.stat = k
+    else LOOK.stat2 = k end
+    resetScroll(); ns:ShowHub("lookup")
+  end)
   local maxLvl = LOOK.lvl or myLvl
   local function keep(d)
+    if LOOK.stat and statOf(d, LOOK.stat) <= 0 then return false end
+    if LOOK.stat2 and statOf(d, LOOK.stat2) <= 0 then return false end
     if LOOK.slot and LOC_GROUP[d.loc or ""] ~= LOOK.slot then return false end
     if LOOK.src and categoryOf(d) ~= LOOK.src then return false end
     if LOOK.kind and ((d.cls or 4) .. ":" .. (d.sub or 0)) ~= LOOK.kind then return false end
@@ -2157,14 +2211,24 @@ PAGE_FUNCS.lookup = function()
     return not hub.lookMine or ns:CanWear(d, maxLvl)
   end
   local q = ns.Fold(hub.query)
-  if #q < 3 and not LOOK.slot and not LOOK.kind then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
+  if #q < 3 and not LOOK.slot and not LOOK.kind and not LOOK.stat then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
   -- milliers d'objets de la base, à chaque lettre tapée)
   local isCached = C_Item and C_Item.IsItemDataCachedByID
   local ids = {}
   -- Un emplacement sans recherche : les objets déjà classés pour ta classe (index du classement), pas toute la base
-  if #q < 3 then
+  if #q < 3 and LOOK.stat and (LOOK.stat:find("^RES") or not hub.lookMine) then
+    -- Une caractéristique sans recherche : tous les objets qui l'ont, pas seulement ceux classés pour ta classe (les
+    -- résistances d'abord dans leur liste ; sinon la ligne brute dit si la caractéristique y est, sans tout lire)
+    local pat = not LOOK.stat:find("^RES") and ("[|,]" .. LOOK.stat .. "=") or nil
+    for id, raw in pairs(pat and (ns.ITEMS_DB or {}) or (ns.ITEM_RESIST or {})) do
+      if not pat or raw:find(pat) then
+        local d = ns.DBItem(id)
+        if d and keep(d) then ids[#ids + 1] = { id = id, d = d } end
+      end
+    end
+  elseif #q < 3 then
     for loc, list in pairs(ns:RankIndex().byLoc) do
       if not LOOK.slot or LOC_GROUP[loc] == LOOK.slot then
         for _, d in ipairs(list) do if keep(d) then ids[#ids + 1] = { id = d.id, d = d } end end
@@ -2189,12 +2253,23 @@ PAGE_FUNCS.lookup = function()
     local diff, pct = ns:UpgradeGain("wfo:" .. id)
     local slots = ns.LOC_SLOTS[d.loc]
     local where = WEAPON_LOC_NAMES[d.loc] or (slots and ns.SLOT_NAMES[slots[1]])
-    list[#list + 1] = { id = id,
-      sub = (where and (where .. " · ") or "") .. "niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+    -- Caractéristiques demandées : leur valeur en tête de ligne, et le classement se fait sur elles
+    local has, sv = "", 0
+    for _, k in ipairs({ LOOK.stat or nil, LOOK.stat2 or nil }) do
+      local v = statOf(d, k)
+      sv = sv + v
+      has = has .. "|cff40ff40+" .. (v == math.floor(v) and v or string.format("%.1f", v)) .. " " .. ns.Tr(STAT_NAME[k] or k):lower() .. "|r · "
+    end
+    list[#list + 1] = { id = id, _s = sv,
+      sub = has .. (where and (where .. " · ") or "") .. "niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
       right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
   end
-  table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
+  table.sort(list, function(a, b)
+    if a._s ~= b._s then return a._s > b._s end -- (caractéristique demandée : la plus forte d'abord)
+    if a._g ~= b._g then return a._g > b._g end
+    return a.id < b.id
+  end)
   for i = #list, 121, -1 do list[i] = nil end
   showRows(list, "Aucun objet ne correspond à « " .. (hub.query or "") .. " ».")
 end

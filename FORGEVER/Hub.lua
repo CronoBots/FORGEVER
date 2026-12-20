@@ -3987,6 +3987,10 @@ function ns._ToolChoice(i, label, choices, cur, onPick)
     openChoiceMenu(self, choices, function(v) onPick(v) end, cur)
   end, nil, "secondary")
 end
+-- Bouton à liste libre (colonnes, titres, plusieurs choix allumés : entrées d'openChoiceMenu), texte donné par la page
+function ns._ToolMenu(i, label, entries, onPick)
+  return toolButton(i, label .. " ▾", 140, function(self) openChoiceMenu(self, entries, function(v) onPick(v) end) end, nil, "secondary")
+end
 -- Case à cocher, dans la barre des boutons
 function ns._CheckBox(on)
   return on and "|TInterface\\Buttons\\UI-CheckBox-Check:18:18:0:0|t " or "|TInterface\\Buttons\\UI-CheckBox-Up:18:18:0:0|t "

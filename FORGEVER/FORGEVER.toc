@@ -18,6 +18,7 @@ ReputationsData.lua
 TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
+ItemResistData.lua
 BisData.lua
 LevelWeightsData.lua
 BisConsensus.lua
