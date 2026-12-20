@@ -882,22 +882,31 @@ ns.ConfortEvent("hideErrors", "UI_ERROR_MESSAGE", function(_, a, b)
   if m and keep[m] and UIErrorsFrame then UIErrorsFrame:AddMessage(m, 1, 0.1, 0.1) end
 end)
 
-local warned = false
+-- Pièces déjà signalées (par lien) : une pièce retirée puis remise (canne à pêche, ensembles) ne relance pas
+-- l'alerte ; elle sort de la liste une fois réparée
+local warned = {}
 local function durability()
   if not GetInventoryItemDurability then return end
-  local low = 1
+  local limit = (tonumber(ns:Confort("durabilityPct")) or 20) / 100
+  local low, fresh = 1, false
   for slot = 1, 19 do
     local cur, max = GetInventoryItemDurability(slot)
-    if num(cur) and num(max) and max > 0 then low = math.min(low, cur / max) end
+    if num(cur) and num(max) and max > 0 then
+      local r = cur / max
+      low = math.min(low, r)
+      local link = GetInventoryItemLink and GetInventoryItemLink("player", slot) or slot
+      if r <= limit then
+        if not warned[link] then fresh = true end
+        warned[link] = true
+      elseif r > limit + 0.05 then warned[link] = nil end
+    end
   end
-  local limit = (tonumber(ns:Confort("durabilityPct")) or 20) / 100
-  if low <= limit and not warned then
-    warned = true
+  if fresh then
     local t = low <= 0 and "Une pièce de ton équipement est cassée : va la réparer." or
       "Ton équipement est usé (durabilité la plus basse : " .. math.floor(low * 100 + 0.5) .. " %)."
     if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(ns.Tr(t), 1, 0.35, 0.3) end
     if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
-  elseif low > limit + 0.05 then warned = false end
+  end
 end
-ns.ConfortWhen("durability", function(on) warned = false; if on then C_Timer.After(3, durability) end end)
+ns.ConfortWhen("durability", function(on) warned = {}; if on then C_Timer.After(3, durability) end end)
 ns.ConfortEvent("durability", "UPDATE_INVENTORY_DURABILITY", durability)

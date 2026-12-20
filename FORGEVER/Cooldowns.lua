@@ -208,10 +208,33 @@ local function note(s, key, rem, id, item, name)
   s[key] = c
 end
 
+-- Une recette ne compte que si sa recharge dure au moins une heure : boire une potion met aussi les recettes
+-- d'alchimie (flacons, élixirs) en recharge quelques minutes, ce n'est pas une recharge de métier (signalé en jeu
+-- le 20/12/2026 : « Flacon des Dieux très anciens : prêt » à chaque potion de mana). Les vraies durent un jour ou plus.
+local MIN_CRAFT = 3600
+ns._CooldownMinCraft = MIN_CRAFT -- (tests)
+-- Même règle pour les sorts et objets suivis (tous de 23 h ou plus) : une recharge courte (potion, objet qui partage
+-- son temps) est ignorée, sauf si c'est la fin d'une échéance déjà notée
+local function shortLived(s, key, rem)
+  if rem <= 0 or rem >= MIN_CRAFT then return false end
+  local old = type(s[key]) == "table" and tonumber(s[key].e) or 0
+  return math.abs(now() + rem - old) > SAME
+end
+
 -- Relit les temps de recharge du personnage connecté
 function ns:ReadCooldowns()
   if not (self.db and self.charKey) then return end
   local s = store()
+  -- Recettes notées par erreur après une potion (versions précédentes) : oubliées une fois pour tous les personnages,
+  -- les vraies sont relues à la prochaine ouverture du métier
+  if not self.db.cdPotionFix then
+    self.db.cdPotionFix = true
+    for _, list in pairs(self.db.cds or {}) do
+      for k in pairs(type(list) == "table" and list or {}) do
+        if tostring(k):match("^s%d+$") then list[k] = nil end
+      end
+    end
+  end
   -- Échéances aberrantes notées par une version précédente (plus de 30 jours) : oubliées, relues ci-dessous ;
   -- temps de recharge d'un métier que ce personnage n'a pas (hérité d'un autre personnage) : oublié
   local profs, rec = ownProfs(self.charKey)
@@ -225,13 +248,13 @@ function ns:ReadCooldowns()
     for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
     if known and ns.CooldownFits(c.key, nil, rec) then
       local rem = spellRemaining(known)
-      if rem then note(s, c.key, rem, known) end
+      if rem and not shortLived(s, c.key, rem) then note(s, c.key, rem, known) end
     end
   end
   for _, c in ipairs(ns.CD_ITEMS) do
     if hasItem(c.item) then
       local rem = itemRemaining(c.item)
-      if rem then note(s, c.key, rem, nil, c.item) end
+      if rem and not shortLived(s, c.key, rem) then note(s, c.key, rem, nil, c.item) end
     end
   end
   -- Recettes à temps de recharge vues dans la fenêtre de métier (toutes, même hors de la liste ci-dessus).
@@ -242,7 +265,7 @@ function ns:ReadCooldowns()
   if T and T.GetRecipeCooldown and T.GetRecipeInfo then
     for _, rid in ipairs(ns.RecipeIDs()) do
       local okC, rem, _, charges = pcall(T.GetRecipeCooldown, rid)
-      if okC and ns.isNum(rem) and rem > 0 and rem <= MAX_CD and not (ns.isNum(charges) and charges > 0) then
+      if okC and ns.isNum(rem) and rem >= MIN_CRAFT and rem <= MAX_CD and not (ns.isNum(charges) and charges > 0) then
         local okI, ri = pcall(T.GetRecipeInfo, rid)
         local name = okI and type(ri) == "table" and ri.name
         local key = "s" .. rid
@@ -255,7 +278,7 @@ function ns:ReadCooldowns()
     local okN, n = pcall(GetNumTradeSkills)
     for i = 1, (okN and ns.isNum(n)) and n or 0 do
       local okC, rem = pcall(GetTradeSkillCooldown, i)
-      if okC and ns.isNum(rem) and rem > 0 and rem <= MAX_CD then
+      if okC and ns.isNum(rem) and rem >= MIN_CRAFT and rem <= MAX_CD then
         local okI, name = pcall(GetTradeSkillInfo, i)
         local link = GetTradeSkillRecipeLink and select(2, pcall(GetTradeSkillRecipeLink, i))
         local sid = ns.isStr(link) and tonumber(link:match("enchant:(%d+)"))

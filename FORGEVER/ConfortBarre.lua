@@ -216,6 +216,7 @@ local function hearthLeft()
   if not f or ns.ConfortItemCount(HEARTH) == 0 then return end
   local start, dur = f(HEARTH)
   if not (num(start) and num(dur)) then return end
+  if dur <= 2 then return 0 end -- (temps global après un sort : pas une recharge de la pierre)
   if start > now() then start = start - 2 ^ 32 / 1000 end -- (compteur du jeu reparti de zéro : ordinateur allumé longtemps)
   return start > 0 and math.max(0, start + dur - now()) or 0
 end

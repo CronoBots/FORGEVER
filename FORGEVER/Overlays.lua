@@ -530,6 +530,9 @@ function ns:CheckNewLoot()
       C_Timer.After(0.5, function() ns:EquipBest(true) end)
     end
   end
+  -- (on garde le plus grand nombre vu : un objet rangé à la banque ou envoyé par courrier puis repris ne redevient pas
+  -- « obtenu »)
+  if known then for k, c in pairs(known) do if (now[k] or 0) < c then now[k] = c end end end
   known = now
 end
 end)

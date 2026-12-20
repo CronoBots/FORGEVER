@@ -1139,9 +1139,11 @@ function ns:SpecVariantHint()
   end
   if #others == 0 then return end
   self.db.specHint = self.db.specHint or {}
-  local mark = st.key
-  if self.db.specHint[self:TalentGroupKey()] == mark then return end
-  self.db.specHint[self:TalentGroupKey()] = mark
+  local gk = self:TalentGroupKey()
+  local seen = self.db.specHint[gk]
+  if type(seen) ~= "table" then seen = { [seen or ""] = true }; self.db.specHint[gk] = seen end
+  if seen[st.key] or seen[st.tree] then return end
+  seen[st.key], seen[st.tree] = true, true
   if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then
     ns.Notice("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
       .. " : clic sur ta spé en haut de la fenêtre (/wfo).")

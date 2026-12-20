@@ -302,12 +302,18 @@ function ns:FieldOfHonor()
 end
 -- Rappels à l'écran (jamais dans la discussion) : prête à rendre ; ou, en entrant dans le champ de bataille de la
 -- semaine, pas prise
-local wasReady = false
+-- (« prête » annoncée une fois par quête et par semaine : une zone repliée dans le journal ou un /reload ne la
+-- relance pas)
 local function weeklyNotice(entering, bgName)
   local q = ns:BGWeekly()
-  if not q then wasReady = false return end
-  if q.ready and not wasReady and ns.Notice then ns.Notice(ns.Tr("Quête de la semaine prête à rendre :") .. " " .. (q.title or "")) end
-  wasReady = q.ready == true
+  if not q then return end
+  local left = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and tonumber(C_DateAndTime.GetSecondsUntilWeeklyReset())
+  local week = left and math.floor((time() + left + 1800) / 3600) or date("%Y-%W") -- (heure de la prochaine remise à zéro)
+  local mark = tostring(q.qid or q.title or "") .. ":" .. week
+  if q.ready and ns.db and ns.db.bgWeeklyTold ~= mark and ns.Notice then
+    ns.db.bgWeeklyTold = mark
+    ns.Notice(ns.Tr("Quête de la semaine prête à rendre :") .. " " .. (q.title or ""))
+  end
   if entering and not q.taken and not q.done and q.bg and bgName and bgName:lower() == q.bg:lower() and ns.Notice then
     ns.Notice(ns.Tr("Quête de la semaine pas encore prise :") .. " " .. q.bg)
   end
