@@ -2814,6 +2814,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Objets, pour ceux dont le prix est connu"] = "Items, for those with a known price",
   ["Obtenus"] = "Obtained",
   ["Oeil du Prophète ardent"] = "Eye of the Emberseer",
+  ["Officiel"] = "Official",
   ["Officiers"] = "Officers",
   ["Offre choisie"] = "Chosen offer",
   ["Offres en cours"] = "Current offers",

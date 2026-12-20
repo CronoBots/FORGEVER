@@ -256,8 +256,16 @@ SKINS.polar = { label = "Polaire", flat = true,
   bg = { 0.102, 0.110, 0.122 }, header = { 0.118, 0.126, 0.140 }, side = { 0.082, 0.088, 0.098 },
   panel = { 0.125, 0.133, 0.148 }, row = { 0.113, 0.121, 0.134 }, hover = { 0.155, 0.166, 0.184 }, border = { 0.195, 0.207, 0.226 },
   text = { 0.965, 0.972, 0.982 }, muted = { 0.620, 0.645, 0.685 }, accent = { 0.36, 0.69, 1.0 }, art = { 1, 1, 1 }, artA = 0 }
+-- « Officiel » (19/12/2026 : « j'aime beaucoup le style officiel de la partie hauts faits, mais elle me semble fort
+-- foncée ») : les dessins des fenêtres du jeu (cadre métallique ButtonFrameTemplateNoPortrait des NineSliceLayouts de
+-- Blizzard, fond de pierre « UI-Background-Rock-Brown »), titres dorés comme le jeu, tons chauds plus clairs que les
+-- hauts faits pour lire les longues listes
+SKINS.official = { label = "Officiel", official = true,
+  bg = { 0.135, 0.108, 0.082 }, header = { 0.17, 0.13, 0.09 }, side = { 0.11, 0.088, 0.066 },
+  panel = { 0.165, 0.132, 0.1 }, row = { 0.175, 0.14, 0.105 }, hover = { 0.25, 0.195, 0.13 }, border = { 0.42, 0.34, 0.21 },
+  text = { 1, 1, 1 }, muted = { 0.8, 0.74, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
-local SKIN_ORDER = { "polar", "night", "gold", "emerald", "dark" }
+local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
 local function skin() return SKINS[(ns.db and ns.db.skin) or "polar"] or SKINS.polar end
 -- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
 local classAccent
@@ -3369,8 +3377,33 @@ function ns._UpdateBrand()
     hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   end
 end
+-- Thème « Officiel » : fond de pierre du jeu sur la couleur du thème, et le cadre métallique des fenêtres du jeu tout
+-- autour (dehors : rien de la fenêtre n'est caché) ; faits au premier passage sur ce thème, cachés sur les autres ; un
+-- dessin absent du jeu : le thème sans lui
+ns._Off = ns._Off or {} -- (une seule fenêtre : fond de pierre, cadre métallique)
+function ns._OfficialArt(f, on)
+  local O = ns._Off
+  if on and O.rock == nil then
+    O.rock = f:CreateTexture(nil, "BACKGROUND", nil, 3)
+    O.rock:SetPoint("TOPLEFT", 1, -1); O.rock:SetPoint("BOTTOMRIGHT", -1, 1)
+    O.rockOk = ns.GameArt and ns.GameArt(O.rock, "UI-Background-Rock-Brown") or false
+    O.rock:SetAlpha(0.55)
+    local ok, edge = pcall(CreateFrame, "Frame", nil, f, "NineSlicePanelTemplate")
+    O.metal = false
+    if ok and edge and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+      edge:SetPoint("TOPLEFT", -6, 6); edge:SetPoint("BOTTOMRIGHT", 6, -6)
+      edge:SetFrameLevel(f:GetFrameLevel() + 40)
+      if edge.EnableMouse then edge:EnableMouse(false) end
+      if pcall(NineSliceUtil.ApplyLayoutByName, edge, "ButtonFrameTemplateNoPortrait") then O.metal = edge else edge:Hide() end
+    end
+  end
+  if O.rock then O.rock:SetShown(on and O.rockOk and true or false) end
+  if O.metal then O.metal:SetShown(on and true or false) end
+end
+ns._HubOfficialArt = function() return ns._Off.rock, ns._Off.metal end -- (tests)
 local function applySkin()
   local s, a = skin(), accent()
+  ns._OfficialArt(hub, s.official)
   hub.frameBox:SetColors(ns._Tones().deep, s.border)
   ns._PaintDecor()
   local hd = hub.header
@@ -3381,7 +3414,7 @@ local function applySkin()
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
   if s.flat then hd.line:SetVertexColor(rgb(s.border)) end
   ns._UpdateBrand()
-  hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted)); hub.version:SetTextColor(rgb(s.muted))
+  hd.brand:SetTextColor(rgb(s.title or s.text)); hd.tagline:SetTextColor(rgb(s.muted)); hub.version:SetTextColor(rgb(s.muted))
   hd.spec:Restyle()
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
   hub.scaleText:SetTextColor(rgb(s.muted))
@@ -3390,7 +3423,7 @@ local function applySkin()
   hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07); hub.topNav.shade:SetVertexColor(0, 0, 0, 0.45)
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
-  hub.pageTitle:SetTextColor(rgb(s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
+  hub.pageTitle:SetTextColor(rgb(s.title or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end
   for _, c in ipairs(hub.cards) do c.box:SetColors(ns._Tones().well, s.border) end
   local p = hub.detail

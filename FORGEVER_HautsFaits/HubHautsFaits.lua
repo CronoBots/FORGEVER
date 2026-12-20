@@ -163,6 +163,13 @@ local function tex(parent, layer, file, l, r, t, b, sub)
   if l then x:SetTexCoord(l, r, t, b) end
   return x
 end
+-- Plus clair que la fenêtre d'origine (19/12/2026 : « elle me semble fort foncée ») : le même dessin par-dessus, en
+-- lumière ajoutée, éclaircit sans changer le style
+local function lift(base, parent, file, l, r, t, b, alpha)
+  local x = tex(parent, "BACKGROUND", file, l, r, t, b, 1)
+  x:SetAllPoints(base); x:SetBlendMode("ADD"); x:SetAlpha(alpha)
+  return x
+end
 local function fs(parent, font, layer)
   local f = parent:CreateFontString(nil, layer or "OVERLAY", font)
   return f
@@ -272,6 +279,7 @@ local function build()
   local c = CreateFrame("Frame", nil, p)
   c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, 32); c:SetWidth(CW)
   c.bg = tex(c, "BACKGROUND", "UI-Achievement-Parchment", 0, 0.5, 0, 1); c.bg:SetPoint("TOPLEFT", 3, -3); c.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  lift(c.bg, c, "UI-Achievement-Parchment", 0, 0.5, 0, 1, 0.18)
   c.wm = tex(c, "BORDER", "UI-Achievement-AchievementWatermark"); c.wm:SetSize(CW - 6, CW - 6); c.wm:SetPoint("BOTTOMLEFT", 3, 3)
   border(c, GOLD_BORDER)
   c.buttons = {}
@@ -280,6 +288,7 @@ local function build()
   local r = CreateFrame("Frame", nil, p)
   r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 32)
   r.bg = tex(r, "BACKGROUND", "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5); r.bg:SetPoint("TOPLEFT", 3, -3); r.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  p.lift = lift(r.bg, r, "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5, 0.4)
   border(r, GOLD_BORDER, 6)
   local sf = CreateFrame("ScrollFrame", nil, r)
   sf:SetPoint("TOPLEFT", 8, -8); sf:SetPoint("BOTTOMRIGHT", -18, 8)

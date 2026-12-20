@@ -38,3 +38,5 @@ ClearItemButtonOverlay retire les calques d'une de nos cases (rien chez le jeu)
 SetItemButtonQuality bordure de qualité d'une de nos cases (rien chez le jeu)
 SetItemButtonCount nombre d'objets sur une de nos cases (rien chez le jeu)
 SetItemButtonDesaturated case grisée pendant un déplacement, sur une de nos cases (rien chez le jeu)
+# Thème « Officiel » (Hub.lua) : le cadre métallique des fenêtres du jeu posé sur notre propre cadre
+NineSliceUtil:ApplyLayoutByName pose les morceaux du cadre ButtonFrameTemplateNoPortrait sur un cadre de l'addon (rien chez le jeu)
