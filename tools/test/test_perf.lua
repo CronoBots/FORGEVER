@@ -76,24 +76,5 @@ if #keys >= 2 then
   check(all and all.byKey[keys[1] .. "|pre"] and all.byKey[keys[2] .. "|pre"], "classement gardé pour deux spés à la fois")
 end
 
--- 7. Menu : des noms trop longs (traduction, police plus large) sont coupés, les entrées restent entre le bord et la roue
-local function entry(tw)
-  local e = { label = { GetStringWidth = function() return tw end, SetWidth = function(self, w) self.w = w end } }
-  function e:ClearAllPoints() end
-  function e:SetPoint(_, x) self.x = x end
-  function e:SetWidth(w) self.w = w end
-  return e
-end
-for _, tw in ipairs({ 50, 200 }) do
-  for _, n in ipairs({ 11, 14 }) do
-    local row = {}
-    for i = 1, n do row[i] = { b = entry(tw) } end
-    ns._FitTopNav({ row = row, gear = false })
-    local last, inside = row[n].b, true
-    for _, o in ipairs(row) do if o.b.label.w > o.b.w then inside = false end end
-    check(last.x + last.w <= 1200 - 2 - 14 - 54 and inside, "menu : " .. n .. " noms de " .. tw .. " px dans la barre (" .. (last.x + last.w) .. ")")
-  end
-end
-
 if fails > 0 then os.exit(1) end
 print("OPTIMISATIONS OK")

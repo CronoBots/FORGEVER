@@ -115,7 +115,7 @@ end
 ns:ShowHub("g:members")
 check("bande des onglets présente", shown(d.band))
 local b = hub.navButtons["g:members"]
-check("page ouverte : languette de la couleur de la bande, trait et losange", shown(b.bg) and b.gem:IsShown() and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
+check("page ouverte : plaque de la couleur de la bande, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
 check("les autres : sans fond", not shown(hub.navButtons["g:bank"].bg) and not hub.navButtons["g:bank"].gem:IsShown())
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end

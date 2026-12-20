@@ -2675,6 +2675,7 @@ local function topButton(bar, n)
   local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
   b:SetSize(n.pin and 50 or 72, TOPNAV_H - 4)
   b.pinned, b.key, b.hover, b.navRowH, b.title, b.iconTex = n.pin or false, n[1], false, TOPNAV_H - 4, n.title or n[2], n[3]
+  b.navName = n[2] -- (nom dans la liste de gauche, la roue comprise)
   -- Languette : ouverte en bas, elle recouvre le liseré de la page
   b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
   b.glow = b:CreateTexture(nil, "BORDER"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(72, 72)
@@ -2696,7 +2697,7 @@ local function topButton(bar, n)
     self.hover = true; ns.StyleNavButton(self)
     if not GameTooltip then return end
     local st = rawget(self, "sideTab") -- (onglet sur le côté : son nom à droite, comme dans les fenêtres du jeu)
-    GameTooltip:SetOwner(self, (st and st:IsShown()) and "ANCHOR_RIGHT" or n.pin and "ANCHOR_BOTTOMLEFT" or "ANCHOR_BOTTOM")
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT") -- (liste à gauche : l'infobulle à droite)
     ns.TrAdd(GameTooltip, self.title, 1, 0.82, 0)
     local d = n.desc or NAV_DESC[n[1]]
     if d then ns.TrAdd(GameTooltip, d, 1, 1, 1, true) end
@@ -2905,37 +2906,79 @@ function ns._FitSideTabs(bar)
   if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMLEFT", hub, "BOTTOMRIGHT", -1, 14) end
   return true
 end
+-- Menu en liste à gauche (20/12/2026 : « un menu sur la gauche sous forme de liste et sous menu dans la partie de
+-- droite dans le haut avec des boutons » ; choix : les deux fenêtres, icône + nom, repliable). La page garde sa largeur
+-- (BODY_W) : la fenêtre s'élargit de la liste. Ses entrées : les pages des modules activés (hasPage). Repliée : une
+-- colonne d'icônes, le nom au survol (ns.db.navCollapsed).
+HX.NAV_OPEN, HX.NAV_SHUT = 184, 52
+function HX.navW() return (ns.db and ns.db.navCollapsed) and HX.NAV_SHUT or HX.NAV_OPEN end
+ns._NavWidth = HX.navW
+-- Place de la fenêtre, de la liste, de la page et de son décor selon la largeur de la liste
+function HX.placeNav(f)
+  f = f or hub
+  if not (f and f.topNav and f.body) then return end
+  local nw, bar = HX.navW(), f.topNav
+  f:SetWidth(W + nw)
+  bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", 1, -HEADER_H - 1); bar:SetPoint("BOTTOMLEFT", 1, 6); bar:SetWidth(nw - 1)
+  if bar.motif and bar.motif.Tile then bar.motif:Tile(nw - 1, H - HEADER_H) end
+  if bar.shade then bar.shade:ClearAllPoints(); bar.shade:SetPoint("TOPLEFT"); bar.shade:SetPoint("TOPRIGHT"); bar.shade:SetHeight(12) end
+  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(HEADER_H + TOPNAV_H + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
+  local p = f.decor and f.decor.page
+  if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(HEADER_H + TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6) end
+end
+ns._PlaceNav = HX.placeNav
+-- Bouton qui replie ou déplie la liste, en bas
+function HX.navToggle(bar)
+  local t = rawget(bar, "toggle")
+  if not t then
+    t = CreateFrame("Button", nil, bar); t:SetSize(26, 22)
+    t.text = text(t, "GameFontHighlight", 14, "bold"); t.text:SetPoint("CENTER")
+    t:SetScript("OnClick", function()
+      ns.db.navCollapsed = not ns.db.navCollapsed or nil
+      HX.placeNav(); ns._FitTopNav(bar)
+      if hub and hub.IsShown and hub:IsShown() and ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+    end)
+    t:SetScript("OnEnter", function(self)
+      self.text:SetTextColor(rgb(accent()))
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, ns.db.navCollapsed and "Déplier le menu" or "Replier le menu", 1, 0.82, 0); GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", function(self) self.text:SetTextColor(rgb(skin().muted)); GameTooltip:Hide() end)
+    bar.toggle = t
+  end
+  t.text:SetText(ns.db.navCollapsed and "»" or "«"); t.text:SetTextColor(rgb(skin().muted))
+  return t
+end
 function ns._FitTopNav(bar)
   if ns._FitSideTabs(bar) then return end
-  for _, o in ipairs(bar.row) do if o.sep then o.sep:Show() end end
-  if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMRIGHT", -14, 0) end
-  local GAP, need, n = 15, 0, 0
-  local avail = W - 2 - 2 * 14 - 54
-  for _, o in ipairs(bar.row) do
-    if o.b then
-      local tw = o.b.label:GetStringWidth()
-      o.need = math.max(46, math.ceil((ns.isNum(tw) and tw > 0) and tw or 50) + 12)
-      need, n = need + o.need, n + 1
-    else avail = avail - GAP end
+  local open = not (ns.db and ns.db.navCollapsed)
+  local nw = HX.navW()
+  local ROW = open and 34 or 40
+  local function shape(b)
+    b:SetSize(nw - 10, ROW)
+    b.frame:ClearAllPoints(); b.frame:SetSize(28, 28)
+    if open then b.frame:SetPoint("LEFT", 8, 0) else b.frame:SetPoint("CENTER", 0, 0) end
+    b.label:ClearAllPoints(); b.label:SetJustifyH("LEFT")
+    b.label:SetPoint("LEFT", b.frame, "RIGHT", 9, 0); b.label:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+    b.label:SetText(open and ns.Tr(b.navName or "") or ""); b.label:SetShown(open)
+    b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, -5); b.bar:SetPoint("BOTTOMLEFT", 0, 5); b.bar:SetWidth(3)
+    b.gem:SetShown(false); b.gem.SetShown = function() end -- (pas de losange dans la liste)
+    b.glow:SetSize(56, 56)
   end
-  if n == 0 then return end
-  local add = math.max(0, math.min(40, math.floor((avail - need) / n)))
-  local k = need > avail and avail / need or 1
-  local extra = (k == 1 and add < 40) and avail - need - add * n or 0 -- (pixels qui restent : un de plus aux premières)
-  local x = 14
+  local y = 8
   for _, o in ipairs(bar.row) do
-    local e = o.b or o.sep
-    e:ClearAllPoints()
     if o.b then
-      local w = math.floor(o.need * k) + add + (extra > 0 and 1 or 0)
-      extra = extra - 1
-      e:SetWidth(w); e.label:SetWidth(w - 2); e:SetPoint("BOTTOMLEFT", x, 0)
-      x = x + w
+      shape(o.b); o.b:ClearAllPoints(); o.b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
     else
-      e:SetPoint("BOTTOMLEFT", x + math.floor(GAP / 2), 12)
-      x = x + GAP
+      o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 4)); o.sep:Show(); y = y + 10
     end
   end
+  local t = HX.navToggle(bar)
+  t:ClearAllPoints()
+  if bar.gear then
+    shape(bar.gear); bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMLEFT", 5, 32)
+  end
+  if open then t:SetPoint("BOTTOMRIGHT", -8, 6) else t:SetPoint("BOTTOM", 0, 6) end
+  t:Show()
 end
 
 function ns._Version()
@@ -3287,7 +3330,7 @@ local function build()
     local uh = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     local uw = UIParent and UIParent.GetWidth and UIParent:GetWidth()
     if ns.isNum(uh) and uh > 0 then maxS = math.min(maxS, (uh - 20) / H) end
-    if ns.isNum(uw) and uw > 0 then maxS = math.min(maxS, (uw - 20) / W) end
+    if ns.isNum(uw) and uw > 0 then maxS = math.min(maxS, (uw - 20) / (W + HX.navW())) end
     return math.max(0.6, math.min(maxS, v))
   end
   f.fitScale = fit
@@ -3377,6 +3420,7 @@ local function build()
   local body = CreateFrame("Frame", nil, f)
   body:SetPoint("TOPLEFT", PAD, -(HEADER_H + TOPNAV_H + 9)); body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   f.body = body
+  HX.placeNav(f)
   f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 2, -2)
   f.pageSub = text(body, "GameFontHighlightSmall", 12); f.pageSub:SetPoint("TOPLEFT", 2, -41); f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)
   f.pageSub:SetWordWrap(false)
@@ -3569,11 +3613,8 @@ function ns._OffHeader()
 end
 function ns._OffLayout(off)
   local f = hub
-  local top = TOPNAV_H -- (menu en haut dans tous les thèmes)
   f:SetHeight(H)
-  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", PAD, -(HEADER_H + top + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
-  local p = f.decor.page
-  p:ClearAllPoints(); p:SetPoint("TOPLEFT", 8, -(HEADER_H + top + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)
+  HX.placeNav(f) -- (liste à gauche, page à droite, dans tous les thèmes)
   ns._FitTopNav(f.topNav)
 end
 -- Thème « Officiel » (20/12/2026 : « regarde les fenêtres officielles du jeu, le thème officiel doit être exactement le
@@ -3873,6 +3914,11 @@ local function toolButton(i, label, w, onClick, active, style)
   local b = hub.toolButtons[i]
   if not b then b = makeButton(hub.toolbar, label, w, 28, onClick, "secondary"); hub.toolButtons[i] = b end
   b.style = style or ((active == nil) and "secondary" or "tab")
+  if rawget(b, "segs") then -- (bouton partagé : ses boutons de choix d'une autre page cachés)
+    for _, x in ipairs(b.segs) do x:Hide() end
+    b.segLabel:Hide(); b.segW = nil; b.text:Show()
+    if b.box and b.box.SetShown then b.box:SetShown(true) end
+  end
   b:SetLabel(label)
   -- Largeur mesurée sur le texte affiché
   local tw = b.text.GetStringWidth and b.text:GetStringWidth()
@@ -3893,8 +3939,48 @@ local function toolButton(i, label, w, onClick, active, style)
   return b
 end
 
+-- Choix en boutons (20/12/2026, choix « Tout en boutons ») : jusqu'à 5 choix, un bouton chacun, celui en cours allumé,
+-- le nom du choix en petit devant ; au-delà, la liste déroulante (une rangée de 9 classes ne tiendrait pas).
+HX.SEG_MAX = 5
+function HX.segChoice(i, label, choices, cur, onPick)
+  local name = ""
+  for _, c in ipairs(choices) do if c[1] == cur then name = c[3] or c[2] end end
+  -- (le texte de l'ancienne liste reste sur le bouton, caché : lu par les autres parties ; un clic entre deux choix
+  -- ouvre la liste)
+  local b = toolButton(i, "", 140, function(self) openChoiceMenu(self, choices, function(v) onPick(v) end, cur) end, nil, "ghost")
+  b.text:SetText((label ~= "" and label .. " : " or "") .. name); b.text:Hide()
+  if b.arrow then b.arrow:Hide() end
+  if b.box and b.box.SetShown then b.box:SetShown(false) end
+  if not rawget(b, "segs") then
+    b.segs = {}
+    b.segLabel = text(b, "GameFontHighlightSmall", 11, "medium")
+  end
+  local x = 0
+  b.segLabel:ClearAllPoints(); b.segLabel:SetPoint("LEFT", 0, 0)
+  if label ~= "" then
+    b.segLabel:SetText(label); b.segLabel:SetTextColor(rgb(skin().muted)); b.segLabel:Show()
+    local lw = b.segLabel:GetStringWidth()
+    x = math.ceil((ns.isNum(lw) and lw > 0) and lw or 40) + 8
+  else b.segLabel:Hide() end
+  for k, c in ipairs(choices) do
+    local sb = b.segs[k]
+    if not sb then sb = makeButton(b, "", 60, 26, nil, "seg"); b.segs[k] = sb end
+    sb.text:SetText(c[2])
+    local tw = sb.text:GetStringWidth()
+    local w = math.ceil((ns.isNum(tw) and tw > 0) and tw or 50) + 20
+    sb:SetWidth(w); sb:ClearAllPoints(); sb:SetPoint("LEFT", b, "LEFT", x, 0)
+    sb:SetScript("OnClick", function() if c[1] ~= cur then onPick(c[1]) end end)
+    sb:SetActive(c[1] == cur); sb:Show()
+    x = x + w + 2
+  end
+  for k = #choices + 1, #b.segs do b.segs[k]:Hide() end
+  b.segW = x - 2
+  b:SetWidth(b.segW)
+  return b
+end
 -- Choix dans une liste déroulante : « Trier : iLvl ▾ ». choices : { { valeur, nom }, … } ; cur : celle en cours
 function ns._ToolChoice(i, label, choices, cur, onPick)
+  if #choices >= 2 and #choices <= HX.SEG_MAX then return HX.segChoice(i, label, choices, cur, onPick) end
   local name = ""
   for _, c in ipairs(choices) do if c[1] == cur then name = c[3] or c[2] end end
   return toolButton(i, (label ~= "" and label .. " : " or "") .. name .. " ▾", 140, function(self)
@@ -3963,22 +4049,35 @@ end
 -- pour la place : marges et écarts réduits, puis texte un peu plus petit.
 -- Onglets du haut du jeu (PanelTopTabButtonTemplate, comme « Principale / Secondaire » des Talents) : une page par
 -- onglet, celle ouverte en onglet actif. Rend leur largeur ; nil (autre thème, pas d'autres pages, dessin absent) : rien.
+-- Sous-pages en boutons, en haut de la partie droite, au-dessus de la page (20/12/2026 : « sous menu dans la partie de
+-- droite dans le haut avec des boutons ») : une par vue du sujet ouvert, celle affichée allumée ; thème « Officiel » :
+-- les onglets du haut du jeu (PanelTopTabButtonTemplate). Rend leur largeur, nil s'il n'y en a pas.
 function ns._OffViewTabs(entry, x0)
-  local T = rawget(hub, "viewTabs") or {}
-  hub.viewTabs = T
-  local use = entry and ns._Off.on and _G.PanelTemplates_SelectTab and _G.PanelTemplates_DeselectTab and true or false
-  local n, x = 0, x0
-  if use then
+  local official = ns._Off.on and _G.PanelTemplates_SelectTab and _G.PanelTemplates_DeselectTab and true or false
+  local key = official and "viewTabs" or "viewButtons"
+  for _, k in ipairs({ "viewTabs", "viewButtons" }) do -- (l'autre jeu caché : changement de thème)
+    if k ~= key then for _, b in ipairs(rawget(hub, k) or {}) do if b then b:Hide() end end end
+  end
+  local T = rawget(hub, key) or {}
+  hub[key] = T
+  local n, x = 0, 0
+  if entry then
     local cur = hub.navGuild and ns._GuildPageKey() or ns._PersoView()
     local hiddenV = (ns.db and ns.db.hiddenPages) or {}
+    local c = hub.pageCounts or {}
     for i, v in ipairs(entry.views) do
       if viewOk(v[1]) and (i == 1 or v[1] == entry[1] or not hiddenV[v[1]] or v[1] == hub.page) then
         n = n + 1
         local b = T[n]
         if b == nil then
-          local ok, nb = pcall(CreateFrame, "Button", nil, hub.body, "PanelTopTabButtonTemplate")
-          b = (ok and nb and type(nb.Left) == "table") and nb or false
-          if ok and nb and not b then nb:Hide() end
+          if official then
+            local ok, nb = pcall(CreateFrame, "Button", nil, hub.body, "PanelTopTabButtonTemplate")
+            b = (ok and nb and type(nb.Left) == "table") and nb or false
+            if ok and nb and not b then nb:Hide() end
+          else
+            b = makeButton(hub.body, "", 120, 28, nil, "seg")
+            b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(18, 18); b.ic:SetPoint("LEFT", 9, 0); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+          end
           if b then
             b:SetScript("OnClick", function(self)
               if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
@@ -3987,19 +4086,29 @@ function ns._OffViewTabs(entry, x0)
           end
           T[n] = b
         end
-        if not b then use = false; break end
-        b.key = v[1]; b:SetText(ns.Tr(v[2]))
-        if _G.PanelTemplates_TabResize then pcall(_G.PanelTemplates_TabResize, b, 0) end
-        if v[1] == cur then _G.PanelTemplates_SelectTab(b) else _G.PanelTemplates_DeselectTab(b) end
-        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, -32); b:Show()
+        if not b then n = n - 1; break end
+        b.key = v[1]
+        local label = ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= entry[1] and ("  |cff8a94a6" .. c[v[1]] .. "|r") or "")
+        if official then
+          b:SetText(label)
+          if _G.PanelTemplates_TabResize then pcall(_G.PanelTemplates_TabResize, b, 0) end
+          if v[1] == cur then _G.PanelTemplates_SelectTab(b) else _G.PanelTemplates_DeselectTab(b) end
+        else
+          b.text:SetText(label); b.ic:SetTexture(v[3])
+          b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0)
+          local tw = b.text:GetStringWidth()
+          b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 42))
+          b:SetActive(v[1] == cur)
+        end
+        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, official and 2 or 12); b:Show()
         local w = b:GetWidth()
-        x = x + ((ns.isNum(w) and w > 20) and w or 110) + 2
+        x = x + ((ns.isNum(w) and w > 20) and w or 110) + (official and 2 or 6)
       end
     end
   end
-  for i = (use and n or 0) + 1, #T do if T[i] then T[i]:Hide() end end
-  if not use then return nil end
-  return x - x0
+  for i = n + 1, #T do if T[i] then T[i]:Hide() end end
+  if n == 0 then return nil end
+  return x
 end
 local function fitToolbar()
   local shown = {}
@@ -4026,14 +4135,12 @@ local function fitToolbar()
   end
   tv.entry = entry or false
   -- Thème « Officiel » : les autres pages du même sujet en onglets du haut du jeu, à la place du titre (ns._OffViewTabs)
-  local tabsW = ns._OffViewTabs(entry, x0)
-  tt:SetAlpha(tabsW and 0 or 1)
-  tv:SetShown(entry ~= nil and not tabsW); tv.box:SetShown(entry ~= nil and not tabsW)
-  local frame = (entry and not tabsW) and 38 or 0 -- (marge à droite du titre, avec la flèche)
-  if entry and not tabsW then
-    x0 = x0 + 10
-    if hub.lineIcon and (hub.titleX or 0) > 0 then hub.lineIcon:ClearAllPoints(); hub.lineIcon:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 9, 0); x0 = 45 end
-  end
+  -- (sous-pages en boutons au-dessus de la page : le titre reste le titre, sans flèche ni cadre)
+  ns._OffViewTabs(entry, x0)
+  local tabsW = nil
+  tt:SetAlpha(1)
+  tv:SetShown(false); tv.box:SetShown(false)
+  local frame = 0
   if hub.toolFirst and shown[1] then
     local b = table.remove(shown, 1)
     b:ClearAllPoints(); b:SetPoint("LEFT", tb, "LEFT", 0, 0)
@@ -4044,8 +4151,8 @@ local function fitToolbar()
   local function total(pad, gapMul)
     local w = 0
     for i, b in ipairs(shown) do
-      local tw = num(b.text:GetStringWidth(), 60) * (b.text.GetScale and num(b.text:GetScale(), 1) or 1)
-      w = w + math.ceil(tw + pad(b))
+      local tw = rawget(b, "segW") or num(b.text:GetStringWidth(), 60) * (b.text.GetScale and num(b.text:GetScale(), 1) or 1)
+      w = w + math.ceil(tw + (rawget(b, "segW") and 0 or pad(b)))
       if i > 1 then w = w + math.floor(gapOf(shown[i - 1], b) * gapMul) end
     end
     return w
@@ -4065,8 +4172,8 @@ local function fitToolbar()
   local w = total(pad, mul)
   local x = math.max(0, BODY_W - w)
   for i, b in ipairs(shown) do
-    local tw = num(b.text:GetStringWidth(), 60) * (b.text.GetScale and num(b.text:GetScale(), 1) or 1)
-    local bw = math.ceil(tw + pad(b))
+    local tw = rawget(b, "segW") or num(b.text:GetStringWidth(), 60) * (b.text.GetScale and num(b.text:GetScale(), 1) or 1)
+    local bw = math.ceil(tw + (rawget(b, "segW") and 0 or pad(b)))
     if i > 1 then x = x + math.floor(gapOf(shown[i - 1], b) * mul) end
     b:SetWidth(bw); b:ClearAllPoints(); b:SetPoint("LEFT", tb, "LEFT", x, 0)
     x = x + bw
@@ -4077,10 +4184,6 @@ local function fitToolbar()
   local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame - gearW)
   tt:SetWidth(tw)
   local titleW = tabsW or math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))
-  if entry then
-    tv:SetWidth(x0 + titleW + frame)
-    tv:Restyle()
-  end
   local g = rawget(hub, "pageGear")
   if not g then
     g = CreateFrame("Button", nil, hub.body); g:SetSize(22, 22)

@@ -305,8 +305,25 @@ math.randomseed(1)
 function GetTime() return os.clock() end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 
+-- Texte d'un bouton de la barre : « Nom : choix en cours » pour des choix en boutons (comme l'ancienne liste)
+function ToolText(b)
+  if rawget(b, "segs") and rawget(b, "segW") then
+    local cur = ""
+    for _, x in ipairs(b.segs) do if x._shown and x.active then cur = x.text._text end end
+    local l = b.segLabel._shown and b.segLabel._text or ""
+    return (l ~= "" and (l .. " : ") or "") .. cur
+  end
+  return b.text._text
+end
 -- Choisir dans une liste déroulante de l'addon : clic sur son bouton, puis sur le choix dont le nom commence par « label »
 function PickChoice(btn, label)
+  -- (choix en boutons, 5 au plus : le bouton dont le nom commence par « label »)
+  if rawget(btn, "segs") and rawget(btn, "segW") then
+    for _, b in ipairs(btn.segs) do
+      if b._shown and tostring(b.text._text):gsub("^|c%x%x%x%x%x%x%x%x", ""):find(label, 1, true) == 1 then b._scripts.OnClick(b) return true end
+    end
+    error("choix absent des boutons : " .. label, 2)
+  end
   btn._scripts.OnClick(btn)
   for _, b in ipairs(WFOChoiceMenu.items) do
     if b._shown and not b.header and tostring(b.t._text):gsub("^|c%x%x%x%x%x%x%x%x", ""):find(label, 1, true) == 1 then b._scripts.OnClick(b) return true end

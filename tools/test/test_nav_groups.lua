@@ -1,5 +1,6 @@
--- Menu de « Mon personnage » (demandé le 10/12/2026 : « réduire le nombre de boutons et tout faire professionnellement ») :
--- une rangée, une entrée par sujet, la roue à droite ; les pages d'un même sujet s'ouvrent depuis le titre de la page.
+-- Menu de « Mon personnage » : une entrée par sujet (10/12/2026), en liste à gauche avec icône et nom, repliable ; les
+-- pages d'un même sujet en boutons au-dessus de la page (20/12/2026 : « un menu sur la gauche sous forme de liste et
+-- sous menu dans la partie de droite dans le haut avec des boutons »).
 dofile("tools/test/wowmock.lua")
 MockFrame.SetWidth = function(self, w) rawset(self, "_w", w) end
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
@@ -28,34 +29,42 @@ local function lit()
 end
 -- La rangée du menu : ses noms, « | » entre deux groupes ; sa largeur
 local function row()
-  local t, w = {}, 0
-  for _, o in ipairs(hub.topNav.row) do
-    t[#t + 1] = o.sep and "|" or clean(o.b.label._text)
-    w = w + (o.sep and 15 or rawget(o.b, "_w"))
-  end
-  return table.concat(t, " "), w
+  local t = {}
+  for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.sep and "|" or clean(o.b.label._text) end
+  return table.concat(t, " "), 0
 end
 -- Autres pages du sujet, proposées par le titre
 local function views()
   local t = {}
-  hub.titleViews._scripts.OnClick(hub.titleViews)
-  for _, b in ipairs(WFOChoiceMenu.items) do if b._shown then t[#t + 1] = strtrim((clean(b.t._text):gsub("|T.-|t", ""):gsub("%d+$", ""))) end end
-  WFOChoiceMenu:Hide()
+  for _, b in ipairs(rawget(hub, "viewButtons") or {}) do
+    if b and b._shown then t[#t + 1] = strtrim((clean(b.text._text):gsub("%s+%d+$", ""))) end
+  end
   return table.concat(t, " | ")
 end
+local function hasViews() return views() ~= "" end
 
 -- 1) Le menu : onze sujets et la roue, sur une seule rangée
 local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "heritage", "chars", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
 check("treize entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
-check("plus de barre d'onglets, plus de menu à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
+check("plus de barre d'onglets ; la liste à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
 local r1, w1 = row()
 local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers Hauts faits Héritage | Persos"
 check("une rangée : toi, tes objets, tes sorties et métiers, tes personnages", r1 == ALL, r1)
-check("elle tient entre le bord et la roue", w1 <= 1200 - 2 - 2 * 14 - 54 and #hub.navSeps == 3, w1)
-check("la roue des réglages à droite, sans nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
-  and clean(hub.navButtons.settings.label._text) == "" and not hub.navButtons.home.pinned)
+check("trois traits entre les groupes", #hub.navSeps == 3)
+check("les réglages en bas de la liste, avec leur nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
+  and clean(hub.navButtons.settings.label._text) == "Réglages" and not hub.navButtons.home.pinned)
+-- Liste : les entrées l'une sous l'autre, la page garde sa largeur, la fenêtre s'élargit de la liste
+local ys, down = {}, true
+for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
+for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
+check("liste : une entrée sous l'autre, dans la fenêtre", down and #ys > 5 and ys[#ys] > -(760 - 72 - 70), table.concat(ys, ","))
+check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + ns._NavWidth(), rawget(hub, "_w"))
+ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
+check("repliée : des icônes, sans nom ; fenêtre plus étroite", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52)
+ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
+check("dépliée de nouveau", row() == ALL and rawget(hub, "_w") == 1200 + 184)
 
 -- 2) Chaque entrée : un clic ouvre sa page, elle seule s'allume, et le titre dit la même chose
 local TITLES = { home = "Tableau de bord", gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
@@ -86,14 +95,14 @@ local VIEWS = {
   profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions" } }
 for entry, v in pairs(VIEWS) do
   hub.navButtons[entry]._scripts.OnClick(hub.navButtons[entry], "LeftButton"); RunTimers()
-  check(entry .. " : le titre propose les autres pages", hub.titleViews:IsShown() and views() == v.list, views())
-  for _, k in ipairs(v) do ns:ShowHub(k); RunTimers(); good(k, entry); check(k .. " : titre à flèche", hub.titleViews:IsShown()) end
+  check(entry .. " : ses pages en boutons au-dessus", views() == v.list, views())
+  for _, k in ipairs(v) do ns:ShowHub(k); RunTimers(); good(k, entry); check(k .. " : boutons des pages", hasViews() and not hub.titleViews:IsShown()) end
 end
 for _, k in ipairs({ "home", "transmog", "bags", "ah", "pvp", "settings" }) do
-  ns:ShowHub(k); check(k .. " : une seule page, titre simple", not hub.titleViews:IsShown())
+  ns:ShowHub(k); check(k .. " : une seule page, pas de boutons de pages", not hasViews())
 end
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
-check("fiche d'un donjon : « ← Retour », titre simple", hub.toolFirst and not hub.titleViews:IsShown())
+check("fiche d'un donjon : « ← Retour », pas de boutons de pages", hub.toolFirst and not hasViews())
 hub.instSel = false
 
 -- 3) Anciennes adresses (commandes, liens) : toujours bonnes
@@ -117,11 +126,9 @@ ns:ToggleWish(19019)
 ns:ShowHub("upgrades")
 check("la liste de souhaits n'allume pas la pastille d'Améliorations", hub.pageCounts.wish == 1
   and clean(hub.navButtons.upgrades.badge.text._text) ~= "" and hub.navButtons.upgrades.badge:IsShown() == (hub.pageCounts.upgrades ~= nil))
-hub.titleViews._scripts.OnClick(hub.titleViews)
 local wish
-for _, b in ipairs(WFOChoiceMenu.items) do if b._shown and b.t._text:find("Liste de souhaits", 1, true) then wish = clean(b.t._text) end end
-WFOChoiceMenu:Hide()
-check("son compteur est dans la liste du titre", wish and wish:find("1$") ~= nil, wish)
+for _, b in ipairs(rawget(hub, "viewButtons") or {}) do if b and b._shown and b.text._text:find("Liste de souhaits", 1, true) then wish = clean(b.text._text) end end
+check("son compteur est sur son bouton", wish and wish:find("1$") ~= nil, wish)
 
 -- 5) Réglages › Menu : une ligne par entrée ; masquée, elle part, la commande l'ouvre encore
 check("une ligne par entrée, sauf l'accueil et les réglages", (function()
@@ -155,7 +162,7 @@ do
   local after = row()
   check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and #hub.navSeps == 0, after)
   check("la liste reste ouverte, dans le nouvel ordre", menu.e[2][1] == "chars")
-  check("la roue reste à droite", hub.topNav.gear == hub.navButtons.settings)
+  check("les réglages restent en bas", hub.topNav.gear == hub.navButtons.settings)
   menu.pick("_reset")
   check("ordre de départ : le menu d'avant", row() == ALL and ns.db.navOrder.perso == nil, row())
   ns._OpenChoiceMenu = oldMenu
@@ -171,7 +178,7 @@ hub.navButtons.profs._scripts.OnLeave(hub.navButtons.profs)
 -- 7) Menu de la guilde : le sien (détail : test_guild_menu.lua) ; retour
 ns:ShowHub("g:members")
 local mine = hub.topNav.sides.perso.buttons
-check("guilde : son menu, celui du personnage caché", hub.navGuild and not mine.home._shown and not mine.settings._shown and not hub.titleViews:IsShown())
+check("guilde : son menu, celui du personnage caché", hub.navGuild and not mine.home._shown and not mine.settings._shown and not hasViews())
 ns:ShowHub("wish")
 check("retour côté personnage", not hub.navGuild and mine.home._shown and lit() == "upgrades"
   and not hub.topNav.sides.guild.buttons["g:members"]._shown)
@@ -179,7 +186,11 @@ check("retour côté personnage", not hub.navGuild and mine.home._shown and lit(
 -- 8) Flèche des listes déroulantes : un caractère que la police de l'addon contient, jamais « ▾ »
 ns:ShowHub("bags")
 local b = hub.toolButtons[1]
-check("« Afficher : … » : flèche dessinée à part", b.arrow and b.arrow:IsShown() and b.arrow._text == "▼" and not b.text._text:find("▾", 1, true), b.text._text)
+-- (20/12/2026, « Tout en boutons » : 5 choix au plus, un bouton chacun, celui en cours allumé, sans flèche)
+local segs, on = 0, 0
+for _, x in ipairs(rawget(b, "segs") or {}) do if x._shown then segs = segs + 1; if x.active then on = on + 1 end end end
+check("« Afficher » : un bouton par choix, celui en cours allumé, sans flèche", segs >= 2 and on == 1 and not b.arrow:IsShown()
+  and not b.text._shown and not b.text._text:find("▾", 1, true), segs .. " " .. on)
 ns:ShowHub("home")
 check("bouton ordinaire : pas de flèche", not b.arrow:IsShown() and b.arrowW == 0)
 

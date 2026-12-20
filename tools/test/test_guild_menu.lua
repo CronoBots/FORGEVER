@@ -1,6 +1,5 @@
--- Menu de la guilde (demandé le 10/12/2026) : horizontal, sous la bannière ; une entrée par vue, plus aucun onglet
--- (« il y a beaucoup trop de sous-menus, je préfère un menu principal plus chargé »). La page prend toute la largeur ;
--- ses boutons sont sur la ligne du titre.
+-- Menu de la guilde : une entrée par sujet (10/12/2026), en liste à gauche avec icône et nom ; les pages d'un sujet en
+-- boutons au-dessus de la page (20/12/2026). La page garde sa largeur ; ses boutons sont sur la ligne du titre.
 dofile("tools/test/wowmock.lua")
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
 MockFrame.SetWidth = function(self, w) rawset(self, "_w", w) end
@@ -40,16 +39,17 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) Le menu : onze entrées et la roue, rangées par usage (« Dispos » et « Accès » dans « Raids », « Ma fiche » sur
 -- l'insigne : demandé le 11/12/2026)
-check("onze entrées et la roue", count() == 12 and menu() == "Accueil | Membres | Aperçu | Carte | Raids | Équipement | Classements | Recettes | Artisans | Courses | Banque | (roue)", menu())
+check("onze entrées et les réglages", count() == 12 and menu() == "Accueil | Membres | Aperçu | Carte | Raids | Équipement | Classements | Recettes | Artisans | Courses | Banque | Réglages", menu())
 check("quatre traits entre les groupes", #hub.navSeps == 4)
-check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
+check("liste à gauche (topNav), plus l'ancien menu", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
 check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
 check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
--- Largeurs : toutes les entrées tiennent entre le bord gauche et la roue
-local w = 0
-for k, b in pairs(hub.navButtons) do if k ~= "settings" then w = w + (tonumber(rawget(b, "_w")) or 0) end end
-check("les entrées tiennent sur une ligne", w > 500 and w <= 1200 - 2 - 28 - 54, w)
+-- Liste : les entrées l'une sous l'autre
+local ys, down = {}, true
+for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
+for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
+check("les entrées l'une sous l'autre, dans la fenêtre", down and #ys >= 10 and ys[#ys] > -(760 - 72 - 70), table.concat(ys, ","))
 
 -- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
 local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Aperçu 3D", ["g:map"] = "Carte", ["g:events"] = "Prochains raids",
@@ -64,22 +64,20 @@ end
 -- « Raids » : son titre mène aux deux autres pages
 local function views()
   local t = {}
-  hub.titleViews._scripts.OnClick(hub.titleViews)
-  for _, b in ipairs(WFOChoiceMenu.items) do if b._shown then t[#t + 1] = strtrim((clean(b.t._text):gsub("|T.-|t", ""))) end end
+  for _, b in ipairs(rawget(hub, "viewButtons") or {}) do if b and b._shown then t[#t + 1] = strtrim((clean(b.text._text):gsub("%s+%d+$", ""))) end end
   return table.concat(t, " | ")
 end
 local function pick(name)
-  hub.titleViews._scripts.OnClick(hub.titleViews)
-  for _, b in ipairs(WFOChoiceMenu.items) do if b._shown and clean(b.t._text):find(name, 1, true) then return click(b) end end
+  for _, b in ipairs(rawget(hub, "viewButtons") or {}) do if b and b._shown and clean(b.text._text):find(name, 1, true) then return click(b) end end
 end
 click(hub.navButtons["g:events"])
-check("« Raids » : un titre à flèche, trois pages", hub.titleViews:IsShown() and views() == "Prochains raids | Disponibilités | Accès aux raids", views())
+check("« Raids » : trois pages en boutons au-dessus", views() == "Prochains raids | Disponibilités | Accès aux raids", views())
 for _, v in ipairs({ { "Disponibilités", "g:avail" }, { "Accès aux raids", "g:att" }, { "Prochains raids", "g:events" } }) do
   pick(v[1]); RunTimers()
-  check("titre › " .. v[1], ns._GuildPageKey() == v[2] and clean(hub.pageTitle._text) == v[1] and lit() == "g:events" and hub.titleViews:IsShown()
+  check("bouton › " .. v[1], ns._GuildPageKey() == v[2] and clean(hub.pageTitle._text) == v[1] and lit() == "g:events" and views() ~= ""
     and not clean(hub.free._text):find("pas pu s'afficher", 1, true), ns._GuildPageKey() .. " " .. clean(hub.pageTitle._text) .. " " .. lit())
 end
-for _, k in ipairs({ "g:overview", "g:members", "g:gear", "g:bank" }) do ns:ShowHub(k); check(k .. " : titre simple", not hub.titleViews:IsShown()) end
+for _, k in ipairs({ "g:overview", "g:members", "g:gear", "g:bank" }) do ns:ShowHub(k); check(k .. " : pas de boutons de pages", views() == "") end
 -- L'insigne de la bannière : ta fiche
 local sheet = hub.sheetButton
 check("insigne : « Ma fiche » au bout de ton nom", sheet:IsShown() and clean(sheet.chip.text._text) == "Ma fiche" and not sheet.on)
