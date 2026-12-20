@@ -8,6 +8,15 @@ local layout
 NineSliceUtil = { ApplyLayoutByName = function(_, name) layout = name end }
 C_Texture = C_Texture or {}
 C_Texture.GetAtlasInfo = function(n) return n == "UI-Background-Rock-Brown" and { width = 256 } or nil end
+-- Onglet de côté du jeu (LargeSideTabButtonTemplate) : ses textures, comme dans Blizzard_SharedXML
+local mkFrame = CreateFrame
+CreateFrame = function(kind, name, parent, tpl, ...)
+  local fr = mkFrame(kind, name, parent, tpl, ...)
+  if tpl == "LargeSideTabButtonTemplate" then
+    fr.Icon = fr:CreateTexture(); fr.SelectedTexture = fr:CreateTexture()
+  end
+  return fr
+end
 GameFontNormal = setmetatable({ GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end }, { __index = MockFrame })
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -19,7 +28,17 @@ local rock, metal = ns._HubOfficialArt()
 check("autre thème : ni cadre métallique ni pierre", not rock and not metal)
 ns.db.skin = "official"; ns:RebuildHub()
 rock, metal = ns._HubOfficialArt()
-check("officiel : le cadre métallique des fenêtres du jeu", metal and ns._Off.frame and ns._Off.frame:IsShown() and layout == "ButtonFrameTemplateNoPortrait", layout)
+check("officiel : le cadre métallique des fenêtres du jeu", metal and ns._Off.frame and ns._Off.frame:IsShown() and layout == "PortraitFrameTemplate", layout)
+-- Captures du 20/12/2026 (Métiers, Personnage) : portrait rond, menu en onglets sur le côté droit
+check("officiel : le logo dans le portrait rond du jeu", ns._Off.portrait ~= nil)
+local hub = ns._HubFrame and ns._HubFrame() or WFOHubFrame
+local tabs, sel = 0, 0
+for _, b in pairs(hub.navButtons) do
+  if rawget(b, "sideTab") and b.sideTab:IsShown() then tabs = tabs + 1; if b.sideTab.SelectedTexture:IsShown() then sel = sel + 1 end end
+end
+check("officiel : le menu en onglets du jeu sur le côté", tabs > 0 and tabs == (function() local n = 0; for _ in pairs(hub.navButtons) do n = n + 1 end; return n end)(), tabs)
+check("officiel : un seul onglet ouvert, cadre doré", sel == 1, sel)
+check("officiel : le nom dans la barre de titre, plus dans la bannière", not hub.header.brand:IsShown())
 check("officiel : le fond de pierre du jeu", rock and rock:IsShown())
 check("officiel : titres dorés", ns.Theme.skin().title[1] == 1 and ns.Theme.skin().title[2] == 0.82)
 local _, _, title, close = ns._HubOfficialArt()
@@ -33,6 +52,9 @@ check("autre bouton : dessin de l'addon", okB)
 ns.db.skin = "polar"; ns:RebuildHub()
 check("retour à Polaire : cadre et pierre cachés", not ns._Off.frame:IsShown() and not rock:IsShown())
 check("retour à Polaire : police de l'addon", ns._Off.font == nil)
+local back = true
+for _, b in pairs(hub.navButtons) do if rawget(b, "sideTab") and b.sideTab:IsShown() then back = false end end
+check("retour à Polaire : le menu revient en haut", back and hub.header.brand:IsShown())
 -- Dessin absent du jeu : le thème sans lui, sans erreur
 ns.db.skin = "official"; ns:RebuildHub()
 check("de nouveau officiel : tout revient", ns._Off.frame:IsShown() and rock:IsShown())

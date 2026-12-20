@@ -2602,7 +2602,7 @@ local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
   local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
   b:SetSize(n.pin and 50 or 72, TOPNAV_H - 4)
-  b.pinned, b.key, b.hover, b.navRowH, b.title = n.pin or false, n[1], false, TOPNAV_H - 4, n.title or n[2]
+  b.pinned, b.key, b.hover, b.navRowH, b.title, b.iconTex = n.pin or false, n[1], false, TOPNAV_H - 4, n.title or n[2], n[3]
   -- Languette : ouverte en bas, elle recouvre le liseré de la page
   b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
   b.glow = b:CreateTexture(nil, "BORDER"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(72, 72)
@@ -2779,7 +2779,60 @@ function ns.NavMoveFirst(guildMenu, key)
   ns.db.navOrder[side] = list
 end
 -- Largeurs : chaque entrée à la taille de son nom, la place qui reste partagée entre toutes
+-- Thème « Officiel » (20/12/2026, captures Métiers et Personnage : « exactement cela, tout le contenu et présentation
+-- compris ») : le menu en onglets du jeu, debout le long du bord droit de la fenêtre (LargeSideTabButtonTemplate de
+-- Blizzard_SharedXML : languette common-sidetab, icône masquée, cadre doré common-sidetab-selected), la roue des
+-- réglages seule en bas, comme l'onglet à part de la fenêtre Métiers. Onglet absent du jeu : le menu reste en haut.
+function ns._SideTab(b, on)
+  local t = rawget(b, "sideTab")
+  if not rawget(b, "frame") or (t == nil and not on) then return false end -- (jamais passé en onglet : rien à remettre)
+  if on and t == nil then
+    local ok, x = pcall(CreateFrame, "Frame", nil, b, "LargeSideTabButtonTemplate")
+    t = (ok and x and type(x.Icon) == "table" and type(x.SelectedTexture) == "table") and x or false
+    if t then
+      if t.EnableMouse then t:EnableMouse(false) end
+      t:ClearAllPoints(); t:SetPoint("TOPLEFT")
+      t.Icon:SetTexture(b.iconTex)
+      t.hov = t:CreateTexture(nil, "OVERLAY", nil, 1)
+      if not pcall(t.hov.SetAtlas, t.hov, "common-sidetab-hover", true) then t.hov:SetTexture(nil) end
+      t.hov:SetPoint("CENTER")
+      local w, h = t:GetSize()
+      t.w, t.h = (ns.isNum(w) and w > 10) and w or 60, (ns.isNum(h) and h > 10) and h or 52
+    elseif ok and x then x:Hide() end
+    b.sideTab = t
+  end
+  local use = (on and t) and true or false
+  if t then t:SetShown(use) end
+  b.frame:ClearAllPoints()
+  if use then
+    b:SetSize(t.w, t.h)
+    b.frame:SetPoint("CENTER", t.Icon, "CENTER") -- (la pastille du compteur suit l'icône de l'onglet)
+  else
+    b:SetHeight(b.navRowH); if b.pinned then b:SetWidth(50) end
+    b.frame:SetPoint("TOP", 0, b.pinned and -14 or -8)
+  end
+  return use
+end
+function ns._FitSideTabs(bar)
+  local off = skin().official and ns._Off.frame and true or false
+  local any = false
+  for _, o in ipairs(bar.row) do if o.b and ns._SideTab(o.b, off) then any = true end end
+  if bar.gear then ns._SideTab(bar.gear, off and any) end
+  if not any then return false end
+  local y = 34
+  for _, o in ipairs(bar.row) do
+    local e = o.b or o.sep
+    e:ClearAllPoints()
+    if o.b then
+      e:SetPoint("TOPLEFT", hub, "TOPRIGHT", -1, -y); y = y + o.b.sideTab.h + 1
+    else e:Hide(); y = y + 10 end
+  end
+  if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMLEFT", hub, "BOTTOMRIGHT", -1, 14) end
+  return true
+end
 function ns._FitTopNav(bar)
+  if ns._FitSideTabs(bar) then return end
+  for _, o in ipairs(bar.row) do if o.sep then o.sep:Show() end end
   if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMRIGHT", -14, 0) end
   local GAP, need, n = 15, 0, 0
   local avail = W - 2 - 2 * 14 - 54
@@ -2914,6 +2967,16 @@ function ns.StyleNavButton(b)
   else on = (hub.navGuild and hub.page or ns._PersoPageKey()) == b.key end
   local s, a, t = skin(), accent(), ns._Tones()
   local lit = on or b.hover
+  local st = rawget(b, "sideTab")
+  local side = st and st:IsShown()
+  for _, x in ipairs({ b.frame, b.icon, b.label }) do x:SetShown(not side) end
+  if side then -- (onglet du jeu : cadre doré sur l'onglet ouvert, lueur au survol)
+    for _, x in ipairs({ b.bg, b.edge, b.bar, b.glow, b.gem }) do x:SetShown(false) end
+    st.SelectedTexture:SetShown(on and true or false); st.hov:SetShown(b.hover and not on)
+    st.Icon:SetDesaturated(false); st.Icon:SetAlpha(1)
+    b.badge.box:SetColor(rgb(a)); b.badge.text:SetTextColor(0.1, 0.08, 0.04)
+    return
+  end
   if on then b.bg:SetColor(rgb(hub.decor.stripOn and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
   elseif b.hover then b.bg:SetColor(rgb(t.well)); b.edge:SetColor(rgb(s.border, 0.55)) end
   b.bg:SetShown(lit); b.edge:SetShown(lit)
@@ -3403,10 +3466,39 @@ function ns._UpdateBrand()
   elseif hd.emblem then
     hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   end
+  ns._OffHeader()
+end
+-- Thème « Officiel » : le logo passe dans le portrait rond du jeu et le nom dans sa barre de titre ; la bannière garde ta
+-- classe, ta spé et la version sur une ligne ; le menu passe en onglets sur le côté (ns._FitSideTabs), sa bande disparaît
+-- et la page remonte d'autant (fenêtre moins haute de TOPNAV_H, la page garde sa hauteur)
+function ns._OffHeader()
+  local hd, O = hub and hub.header, ns._Off
+  if not hd then return end
+  local off = O.on and true or false
+  if O.title then O.title:SetText(hd.brand:GetText() or "FORGEVER") end
+  if off then hd.logo:Hide(); hd.medal:Hide(); hd.ghost:Hide(); hd.tint:Hide() end
+  hd.brand:SetShown(not off)
+  hd.tagline:ClearAllPoints(); hub.version:ClearAllPoints(); hd.guild:ClearAllPoints()
+  if off then
+    hd.tagline:SetPoint("LEFT", hd, "LEFT", 66, 0)
+    hub.version:SetPoint("LEFT", hd.spec, "RIGHT", 12, 0); hd.guild:SetPoint("LEFT", hd.spec, "RIGHT", 12, 0)
+  else
+    hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -6)
+    hub.version:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 9, 2); hd.guild:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 12, 1)
+  end
+end
+function ns._OffLayout(off)
+  local f = hub
+  local top = off and 0 or TOPNAV_H
+  f:SetHeight(off and H - TOPNAV_H or H)
+  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", PAD, -(HEADER_H + top + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
+  local p = f.decor.page
+  p:ClearAllPoints(); p:SetPoint("TOPLEFT", 8, -(HEADER_H + top + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)
+  ns._FitTopNav(f.topNav)
 end
 -- Thème « Officiel » (20/12/2026 : « regarde les fenêtres officielles du jeu, le thème officiel doit être exactement le
 -- même ») : les pièces des fenêtres du jeu, posées comme dans ButtonFrameTemplate (Blizzard_SharedXML,
--- SharedUIPanelTemplates.xml, branche forever) : cadre métallique ButtonFrameTemplateNoPortrait avec sa barre de titre
+-- SharedUIPanelTemplates.xml, branche forever) : cadre métallique PortraitFrameTemplate (portrait rond : le logo) et sa barre de titre
 -- au-dessus de la fenêtre, fond UI-Background-Rock en mosaïque et ses traînées du haut, titre doré centré, croix rouge du
 -- jeu (UIPanelCloseButtonDefaultAnchors) ; la page en zone intérieure (InsetFrameTemplate), boutons rouges du jeu, police
 -- du jeu. Faits au premier passage sur ce thème, cachés sur les autres ; un morceau absent du jeu : le thème sans lui.
@@ -3420,8 +3512,10 @@ function ns._OfficialArt(f, on)
     fr:SetFrameLevel(f:GetFrameLevel() + 60)
     if fr.EnableMouse then fr:EnableMouse(false) end
     local ok, edge = pcall(CreateFrame, "Frame", nil, fr, "NineSlicePanelTemplate")
+    -- (20/12/2026, captures Métiers, Talents, Personnage : le cadre à portrait rond en haut à gauche, PortraitFrameTemplate)
     if ok and edge and NineSliceUtil and NineSliceUtil.ApplyLayoutByName
-      and pcall(NineSliceUtil.ApplyLayoutByName, edge, "ButtonFrameTemplateNoPortrait") then
+      and (pcall(NineSliceUtil.ApplyLayoutByName, edge, "PortraitFrameTemplate")
+        or pcall(NineSliceUtil.ApplyLayoutByName, edge, "ButtonFrameTemplateNoPortrait")) then
       edge:ClearAllPoints(); edge:SetAllPoints(fr); edge:SetFrameLevel(fr:GetFrameLevel())
       if edge.EnableMouse then edge:EnableMouse(false) end
       O.frame, O.metal = fr, edge
@@ -3439,7 +3533,7 @@ function ns._OfficialArt(f, on)
       if okS and st then st:SetPoint("TOPLEFT", 6, 0); st:SetPoint("TOPRIGHT", -2, 0); O.streaks = st end
       -- Barre de titre : titre doré centré, et la fenêtre se tire par elle
       local bar = CreateFrame("Frame", nil, fr)
-      bar:SetPoint("TOPLEFT", fr, "TOPLEFT", 24, -1); bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -24, -1); bar:SetHeight(20)
+      bar:SetPoint("TOPLEFT", fr, "TOPLEFT", 58, -1); bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -24, -1); bar:SetHeight(20) -- (TitleContainer du jeu)
       bar:SetFrameLevel(fr:GetFrameLevel() + 10)
       bar:EnableMouse(true); bar:RegisterForDrag("LeftButton")
       bar:SetScript("OnDragStart", function() local h = f.header:GetScript("OnDragStart"); if h then h(f.header) end end)
@@ -3447,6 +3541,19 @@ function ns._OfficialArt(f, on)
       O.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       O.title:SetPoint("TOP", 0, -5); O.title:SetPoint("LEFT"); O.title:SetPoint("RIGHT"); O.title:SetText("FORGEVER")
       O.bar = bar
+      -- Portrait rond du jeu (PortraitFrameBaseTemplate : 62 px en -5,7, masque TempPortraitAlphaMask) : le logo
+      local pc = CreateFrame("Frame", nil, fr); pc:SetSize(1, 1); pc:SetPoint("TOPLEFT")
+      pc:SetFrameLevel(fr:GetFrameLevel() + 5)
+      O.portrait = pc:CreateTexture(nil, "OVERLAY"); O.portrait:SetSize(62, 62); O.portrait:SetPoint("TOPLEFT", fr, "TOPLEFT", -5, 7)
+      O.portrait:SetTexture(ns.LOGO_GLOBE or (MEDIA .. "logo_globe"))
+      if pc.CreateMaskTexture and O.portrait.AddMaskTexture then
+        pcall(function()
+          local m = pc:CreateMaskTexture()
+          m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+          m:SetPoint("TOPLEFT", O.portrait, "TOPLEFT", 2, 0); m:SetPoint("BOTTOMRIGHT", O.portrait, "BOTTOMRIGHT", -2, 4)
+          O.portrait:AddMaskTexture(m)
+        end)
+      end
       -- Croix rouge du jeu (en haut à droite du cadre, comme les fenêtres de Forever)
       local okC, cb = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButtonDefaultAnchors")
       if not (okC and cb) then
@@ -3461,6 +3568,7 @@ function ns._OfficialArt(f, on)
     end
   end
   local show = (on and O.frame) and true or false
+  O.on = show
   if O.frame then O.frame:SetShown(show) end
   if O.rock then O.rock:SetShown(show) end
   if O.streaks then O.streaks:SetShown(show) end
@@ -3509,6 +3617,7 @@ local function applySkin()
   local s, a = skin(), accent()
   local off = ns._OfficialArt(hub, s.official)
   local O = ns._Off
+  ns._OffLayout(off)
   if O.refont then
     O.refont = false
     for fs, f in pairs(allTexts) do setFont(fs, f[1], f[2]); f.ok = nil end
