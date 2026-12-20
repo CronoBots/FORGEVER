@@ -35,6 +35,47 @@ end
 local function on() return ns.ConfortOn and ns:ConfortOn("bagView") end
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
 
+-- Rubriques à ta façon (20/12/2026 : « il faut pouvoir déplacer et configurer comme on veut les groupes d'objets ») :
+-- glisser un titre pour changer l'ordre, cacher une rubrique (ses objets vont dans « Autres »), lâcher un objet sur un
+-- titre pour qu'il y soit toujours rangé, créer ses propres rubriques. Retenu pour chaque personnage
+-- (bagSections = { order, hidden, items = { [objet] = rubrique }, custom = { [clé] = nom }, next }).
+local LABEL = {}
+for _, o in ipairs(ORDER) do LABEL[o[1]] = o[2] end
+local function editOn() return ns.ConfortOn and ns:ConfortOn("bagSectionsEdit") end
+local function mine()
+  local c = ns.ConfortChar()
+  local t = type(c.bagSections) == "table" and c.bagSections or {}
+  c.bagSections = t
+  for _, k in ipairs({ "order", "hidden", "items", "custom" }) do if type(t[k]) ~= "table" then t[k] = {} end end
+  return t
+end
+-- Rubriques dans l'ordre montré : { clé, nom, custom = true pour les tiennes }
+local function sections()
+  local t, edit, out, seen = mine(), editOn(), {}, {}
+  local function add(k)
+    if seen[k] then return end
+    local lab = LABEL[k] or (edit and t.custom[k])
+    if lab then seen[k] = true; out[#out + 1] = { k, lab, custom = LABEL[k] == nil or nil } end
+  end
+  if edit then for _, k in ipairs(t.order) do add(k) end end
+  for _, o in ipairs(ORDER) do add(o[1]) end
+  if edit then
+    local rest = {}
+    for k in pairs(t.custom) do rest[#rest + 1] = k end
+    table.sort(rest)
+    for _, k in ipairs(rest) do add(k) end
+  end
+  return out
+end
+ns._BagSections = sections -- (tests)
+-- Rubrique où va un objet : celle où tu l'as rangé, sinon la sienne ; une rubrique cachée part dans « Autres »
+local function placed(cat, id, t)
+  local want = id and id ~= 0 and t.items[id]
+  if want and want ~= "free" and (LABEL[want] or t.custom[want]) and not t.hidden[want] then cat = want end
+  if t.hidden[cat] and cat ~= "other" then cat = "other" end
+  return cat
+end
+
 -- Usage d'un objet d'après ce que le jeu dit de lui (classe d'objet, objet de quête, qualité) et tes marques
 -- « à garder » / « à vendre » (Alt + clic droit)
 -- Classes d'objets du jeu : 0 consommable, 1 sac, 2 arme, 3 gemme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
@@ -114,7 +155,8 @@ function ns.BagPriceHint(copper)
   return ""
 end
 
-local win, holders, pool, heads = nil, {}, {}, {}
+local win, holders, pool, heads, hits = nil, {}, {}, {}, {}
+local natural = {} -- (rubrique d'origine de chaque objet, lue au dernier rangement)
 local priceText, priceID, doneID = {}, {}, {} -- (prix affiché, objet qu'il concerne, objet de quête finie, par case)
 -- Case qui en représente plusieurs (piles identiques réunies, places libres en une case) : { id = objet ou 0, slots }
 local merged = {}
@@ -239,12 +281,153 @@ local function header(i)
   return h
 end
 
+-- Actions sur les rubriques (clic droit sur un titre, glisser, objet lâché)
+local layout
+local function keys() local out = {} for _, o in ipairs(sections()) do out[#out + 1] = o[1] end return out end
+local function nameOf(key) return LABEL[key] and ns.Tr(LABEL[key]) or mine().custom[key] or key end
+local function relayout() if win and win:IsShown() and not inCombat() then layout() end end
+-- Rubrique `key` posée à la place de `target` (avant elle en remontant, après elle en descendant)
+local function moveTo(key, target)
+  if key == target then return end
+  local list, from, to = keys(), nil, nil
+  for i, k in ipairs(list) do if k == key then from = i end end
+  if not from then return end
+  table.remove(list, from)
+  for i, k in ipairs(list) do if k == target then to = i end end
+  if not to then return end
+  table.insert(list, to >= from and to + 1 or to, key)
+  mine().order = list
+  relayout()
+end
+local function act(what, key, arg)
+  local t = mine()
+  if what == "hide" and key ~= "other" then t.hidden[key] = true
+  elseif what == "show" then t.hidden[key] = nil
+  elseif what == "reset" then t.order = {}
+  elseif what == "back" then for id, k in pairs(t.items) do if k == key then t.items[id] = nil end end
+  elseif what == "new" then
+    local name = type(arg) == "string" and strtrim(arg) or ""
+    if name == "" then return end
+    t.next = (tonumber(t.next) or 0) + 1
+    local k = "c" .. t.next
+    t.custom[k] = name:sub(1, 30)
+    local list = keys() -- (déjà dedans, à la fin)
+    if key and key ~= k then
+      for i, x in ipairs(list) do if x == k then table.remove(list, i) break end end
+      for i, x in ipairs(list) do if x == key then table.insert(list, i + 1, k) break end end
+    end
+    t.order = list
+  elseif what == "ren" and t.custom[key] then
+    local name = type(arg) == "string" and strtrim(arg) or ""
+    if name ~= "" then t.custom[key] = name:sub(1, 30) end
+  elseif what == "del" and t.custom[key] then
+    t.custom[key], t.hidden[key] = nil, nil
+    for i, x in ipairs(t.order) do if x == key then table.remove(t.order, i) break end end
+    for id, k in pairs(t.items) do if k == key then t.items[id] = nil end end
+  end
+  relayout()
+end
+ns._BagSectionAct = act -- (tests)
+ns._BagSectionMove = moveTo -- (tests)
+-- Objet tenu par la souris lâché sur un titre : rangé dans cette rubrique pour de bon (il revient à sa case)
+local function drop(key)
+  if not GetCursorInfo then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" or not ns.isNum(id) or key == "free" then return false end
+  ClearCursor()
+  local t = mine()
+  t.items[id] = natural[id] ~= key and key or nil
+  local link = ns.ItemLinkOrName and ns:ItemLinkOrName(id) or tostring(id)
+  ns.Notice(string.format(ns.FrEn("%s : rangé dans « %s ».", "%s: filed in “%s”."), link, nameOf(key)))
+  relayout()
+  return true
+end
+ns._BagSectionDrop = drop -- (tests)
+local function menu(anchor)
+  local t, key = mine(), anchor.key
+  local e = { { header = anchor.label } }
+  if key ~= "other" then e[#e + 1] = { "hide", ns.FrEn("Cacher cette rubrique (ses objets vont dans « Autres »)", "Hide this section (its items go to “Other”)") } end
+  if t.custom[key] then
+    e[#e + 1] = { "ren", ns.FrEn("Renommer…", "Rename…") }
+    e[#e + 1] = { "del", ns.FrEn("Supprimer (ses objets reprennent leur place)", "Delete (its items go back to their place)") }
+  end
+  for _, k in pairs(t.items) do
+    if k == key then e[#e + 1] = { "back", ns.FrEn("Remettre à leur place les objets rangés ici", "Put the items filed here back in their place") } break end
+  end
+  e[#e + 1] = { "new", ns.FrEn("Nouvelle rubrique…", "New section…") }
+  local hidden = {}
+  for _, o in ipairs(sections()) do if t.hidden[o[1]] then hidden[#hidden + 1] = o end end
+  if #hidden > 0 then
+    e[#e + 1] = { header = ns.FrEn("Rubriques cachées : remontrer", "Hidden sections: show again") }
+    for _, o in ipairs(hidden) do e[#e + 1] = { "show:" .. o[1], o.custom and o[2] or ns.Tr(o[2]) } end
+  end
+  if #t.order > 0 then e[#e + 1] = { "reset", ns.FrEn("Remettre l'ordre d'origine", "Restore the original order") } end
+  local open = ns._OpenChoiceMenu
+  if not open then return end
+  open(anchor, e, function(v)
+    local what, other = v:match("^(%a+):?(.*)$")
+    if what == "show" then act("show", other)
+    elseif what == "new" then
+      ns.Ask({ text = ns.FrEn("Nom de ta nouvelle rubrique :", "Name of your new section:"), edit = "", max = 30,
+        accept = ns.FrEn("Créer", "Create"), cancel = CANCEL or "Annuler", onAccept = function(name) act("new", key, name) end })
+    elseif what == "ren" then
+      ns.Ask({ text = ns.FrEn("Nouveau nom de la rubrique :", "New name of the section:"), edit = t.custom[key] or "", max = 30,
+        accept = OKAY or "OK", cancel = CANCEL or "Annuler", onAccept = function(name) act("ren", key, name) end })
+    else act(what, key) end
+  end)
+end
+-- Trait doré à gauche de la rubrique visée pendant qu'on en glisse une
+local mark
+local function overHit(except)
+  for _, b in ipairs(hits) do if b:IsShown() and b ~= except and b:IsMouseOver() then return b end end
+end
+local function hit(n)
+  local b = hits[n]
+  if b then return b end
+  b = CreateFrame("Button", nil, win)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
+  b:SetFrameLevel(win:GetFrameLevel() + 5)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.08)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(self.label, 1, 0.82, 0)
+    GameTooltip:AddLine(ns.FrEn("Glisse le titre pour déplacer la rubrique.", "Drag the title to move the section."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Lâche un objet sur le titre : il sera toujours rangé ici.", "Drop an item on the title: it will always be filed here."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Clic droit : cacher, créer ta rubrique, remettre l'ordre.", "Right-click: hide, create your own section, restore the order."), 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnReceiveDrag", function(self) drop(self.key) end)
+  b:SetScript("OnClick", function(self, btn)
+    if drop(self.key) then return end
+    if btn == "RightButton" then menu(self) end
+  end)
+  b:SetScript("OnDragStart", function(self)
+    if inCombat() then return end
+    if not mark then mark = win:CreateTexture(nil, "OVERLAY"); mark:SetColorTexture(1, 0.82, 0, 0.9); mark:SetWidth(2) end
+    self:SetAlpha(0.5)
+    self:SetScript("OnUpdate", function()
+      local o = overHit(self)
+      if o then mark:ClearAllPoints(); mark:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0); mark:SetHeight(HEAD); mark:Show() else mark:Hide() end
+    end)
+  end)
+  b:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil); self:SetAlpha(1)
+    if mark then mark:Hide() end
+    local o = overHit(self)
+    if o and not inCombat() then moveTo(self.key, o.key) end
+  end)
+  hits[n] = b
+  return b
+end
+
 -- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
 local laidOut = false
-local function layout()
+function layout()
   if not win then return end
   local groups = {}
-  for _, o in ipairs(ORDER) do groups[o[1]] = {} end
+  local list0, edit, t = sections(), editOn(), mine()
+  for _, o in ipairs(list0) do groups[o[1]] = {} end
   local free = 0
   merged = {}
   local stackOn, freeOne = ns:ConfortOn("bagStack"), ns:ConfortOn("bagFreeOne")
@@ -270,7 +453,9 @@ local function layout()
         if cat == "free" and special then cat = special end
         if cat == "free" then free = free + 1 end
         local price = PRICED[cat] and shownPrice(info, cat) or 0
-        local g = groups[cat]
+        if info and info.itemID then natural[info.itemID] = cat end
+        if edit then cat = placed(cat, info and info.itemID, t) end
+        local g = groups[cat] or groups.other
         g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
         -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
         if price > 0 and not priceText[b] then
@@ -299,9 +484,14 @@ local function layout()
   local y, hi = -34, 0
   local shelfX, shelfH = 0, 0 -- (ligne de rubriques en cours : largeur prise, hauteur)
   for _, h in ipairs(heads) do h:Hide() end
-  for i, o in ipairs(ORDER) do
+  for _, b in ipairs(hits) do b:Hide() end
+  local shown = 0
+  for _, o in ipairs(list0) do
     local list = groups[o[1]]
-    if #list > 0 then
+    -- (tes rubriques restent montrées vides : on y lâche un objet)
+    if #list > 0 or (o.custom and not t.hidden[o[1]]) then
+      shown = shown + 1
+      local i = shown
       if o[1] ~= "free" then
         table.sort(list, function(a, c)
           if a.q ~= c.q then return a.q > c.q end
@@ -342,7 +532,7 @@ local function layout()
         end
         list = out
       end
-      h:SetText(ns.Tr(o[2]) .. " |cff8c8c8c" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
+      h:SetText((o.custom and o[2] or ns.Tr(o[2])) .. " |cff8c8c8c" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
       -- Petites rubriques côte à côte sur une même ligne (19/12/2026 : « mettre sur la même ligne les petits groupes ») :
       -- chacune prend la largeur de ses cases, ou de son titre s'il est plus long
       local cols = math.min(#list, COLS)
@@ -354,8 +544,8 @@ local function layout()
       plain = plain:gsub("|T.-|t", function() icons = icons + 1; return "" end)
       local guess = (#plain:gsub("[\128-\191]", "")) * 7.5 + icons * 14
       tw = math.max(ns.isNum(tw) and tw or 0, guess)
-      local w = math.max(cols * (SIZE + GAP) - GAP, ns.isNum(tw) and math.ceil(tw) or 0)
-      local rows = math.ceil(#list / COLS)
+      local w = math.max(cols * (SIZE + GAP) - GAP, ns.isNum(tw) and math.ceil(tw) or 0, #list == 0 and SIZE or 0)
+      local rows = math.max(1, math.ceil(#list / COLS))
       if shelfX > 0 and shelfX + SEP + w > INNER then y, shelfX, shelfH = y - shelfH - 5, 0, 0 end
       local x = shelfX > 0 and shelfX + SEP or 0
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x, y)
@@ -364,6 +554,13 @@ local function layout()
         it.b:ClearAllPoints()
         it.b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x + col * (SIZE + GAP), y - HEAD - row * (SIZE + GAP))
         it.b:Show()
+      end
+      -- Titre qu'on attrape (glisser, clic droit, objet lâché dessus)
+      if edit then
+        local hb = hit(i)
+        hb.key, hb.label = o[1], o.custom and o[2] or ns.Tr(o[2])
+        hb:ClearAllPoints(); hb:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x - 2, y + 2); hb:SetSize(w + 4, HEAD)
+        hb:Show()
       end
       shelfX, shelfH = x + w, math.max(shelfH, HEAD + rows * (SIZE + GAP))
       hi = i
@@ -518,6 +715,6 @@ ns.ConfortWhen("bagView", function(active)
   if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
-ns.ConfortWhen({ "bagStack", "bagFreeOne" }, function() if win and win:IsShown() then refresh() end end)
+ns.ConfortWhen({ "bagStack", "bagFreeOne", "bagSectionsEdit" }, function() if win and win:IsShown() then refresh() end end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end
 function ns.BagViewOpen() gameOpened() end -- (tests)

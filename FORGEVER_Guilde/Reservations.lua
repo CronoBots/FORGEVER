@@ -236,7 +236,7 @@ ns.ConfortEvent({ KEY }, { "LOOT_READY", "LOOT_OPENED" }, function() -- (dès qu
     local l = id and ns.ReservedBy(id)
     if l and not (told[id] and GetTime() - told[id] < 600) then
       told[id] = GetTime()
-      ns.Notice(link .. ns.FrEn(" : réservé par ", ": reserved by ") .. ns.ResNames(l, 4))
+      ns.NoticeAuto(link .. ns.FrEn(" : réservé par ", ": reserved by ") .. ns.ResNames(l, 4))
     end
   end
 end)
@@ -263,7 +263,7 @@ ns.ConfortAtStart(function()
         local c = ns.ConfortChar()
         if c.resTold ~= e.id then
           c.resTold = e.id
-          ns.Notice(ns.FrEn(e.raid .. " à " .. date("%H:%M", e.date) .. " : tu n'as encore rien réservé. Guilde › Prochains raids › Réserver du butin.",
+          ns.NoticeAuto(ns.FrEn(e.raid .. " à " .. date("%H:%M", e.date) .. " : tu n'as encore rien réservé. Guilde › Prochains raids › Réserver du butin.",
             e.raid .. " at " .. date("%H:%M", e.date) .. ": you haven't reserved anything yet. Guild › Upcoming raids › Reserve loot."))
         end
         return

@@ -97,6 +97,7 @@ GearScore.lua
 PrixJcJ.lua
 Jetons.lua
 ConfortCadres.lua
+ConfortMenace.lua
 ConfortSacsIcones.lua
 LieuxData.lua
 ServicesData.lua

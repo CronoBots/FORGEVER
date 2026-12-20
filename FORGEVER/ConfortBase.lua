@@ -340,7 +340,7 @@ local function restock(retry)
     k = k + 1
     local q = queue[k]
     if not q then
-      if #bought > 0 then ns.Notice("Réapprovisionnement : " .. table.concat(bought, ", ")) end
+      if #bought > 0 then ns.NoticeAuto("Réapprovisionnement : " .. table.concat(bought, ", ")) end
       return
     end
     buy(q.i, q.id, q.n, function(got)
@@ -424,7 +424,7 @@ end)
 ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
   if repeatable(GetQuestID and GetQuestID()) then return end -- (don d'objets : seulement si tu le décides)
-  if takesMarks() then ns.Notice("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
+  if takesMarks() then ns.NoticeAuto("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
   -- Quête qui coûte de l'or : rendue à la main, jamais en payant sans toi
   local okM, money = pcall(GetQuestMoneyToGet or function() end)
   if okM and num(money) and money > 0 then return end
@@ -529,7 +529,7 @@ ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _
   if ns.ConfortPaused() or not AcceptGroup or not str(name) then return end
   if not allowed(ns:Confort("inviteMode"), name, guid) then return end
   AcceptGroup()
-  ns.Notice("Invitation de " .. name .. " acceptée.")
+  ns.NoticeAuto("Invitation de " .. name .. " acceptée.")
 end)
 ns.ConfortEvent("keywordOn", "CHAT_MSG_WHISPER", function(_, text, sender, ...)
   text, sender = str(text), str(sender)
@@ -544,7 +544,7 @@ end)
 ns.ConfortEvent("duelOn", "DUEL_REQUESTED", function(_, name)
   if not (str(name) and CancelDuel) or allowed(ns:Confort("duelMode"), name) then return end
   CancelDuel()
-  ns.Notice("Duel de " .. name .. " refusé.")
+  ns.NoticeAuto("Duel de " .. name .. " refusé.")
 end)
 
 ---------------------------------------------------------------------------

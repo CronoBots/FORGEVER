@@ -233,7 +233,7 @@ local function remind()
   end
   if #list == 0 then return end
   reminded[map] = true
-  ns.Notice(ns.Tr("Maître de vol pas encore appris dans cette zone :") .. " " .. table.concat(list, ", "))
+  ns.NoticeAuto(ns.Tr("Maître de vol pas encore appris dans cette zone :") .. " " .. table.concat(list, ", "))
 end
 local remindSoon = false
 ns.ConfortEvent("flightRemind", { "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED" }, function()

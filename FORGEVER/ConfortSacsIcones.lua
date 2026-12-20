@@ -12,6 +12,7 @@ local ADDON, ns = ...
 ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat.", def = false },
   { key = "bagStack", parent = "bagView", label = "Piles identiques réunies", desc = "Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case.", def = true },
+  { key = "bagSectionsEdit", parent = "bagView", label = "Rubriques à ta façon", desc = "Glisse le titre d'une rubrique pour la déplacer, lâche un objet sur un titre pour qu'il y soit toujours rangé. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Retenu pour chaque personnage.", def = true },
   { key = "bagFreeOne", parent = "bagView", label = "Places libres en une seule case", desc = "Leur nombre est écrit dessus. Tu peux y lâcher un objet comme dans une place libre.", def = false },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
@@ -291,7 +292,7 @@ function ns.ImportBaganator()
   end
   for key, bkey in pairs(FROM_BAGANATOR) do take(key, p[bkey]) end
   take("bagIlvl", hasCorner(p, "item_level"))
-  if n > 0 then ns.Notice("Réglages des sacs repris de ton ancien addon.") end
+  if n > 0 then ns.NoticeAuto("Réglages des sacs repris de ton ancien addon.") end
   return n
 end
 ns.ConfortAtStart(function() ns.ImportBaganator() end)

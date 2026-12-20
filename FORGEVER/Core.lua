@@ -281,6 +281,13 @@ notePut = function(text, late)
   if not noteDriver then noteDriver = CreateFrame("Frame"); noteDriver:SetScript("OnUpdate", noteStep) end
   noteDriver:Show(); noteStep()
 end
+-- Messages qui arrivaient tout seuls (20/12/2026 : « les alertes écran, il en faut le moins possible car cela est assez
+-- ennuyant ») : plus montrés. Seuls restent à l'écran les messages qui répondent à un clic ou à une touche, et les
+-- alertes que le joueur a lui-même allumées (air, temps de recharge, entrées en instance). Le dernier est gardé (tests).
+function ns.NoticeAuto(msg, ...)
+  if msg == ns then msg = ... end
+  ns._lastAutoNotice = msg
+end
 function ns.Notice(msg, ...)
   if msg == ns then msg = ... end
   local text = ns.Tr(tostring(msg))
@@ -1162,7 +1169,7 @@ function ns:SpecVariantHint()
   if seen[st.key] or seen[st.tree] then return end
   seen[st.key], seen[st.tree] = true, true
   if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then
-    ns.Notice("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
+    ns.NoticeAuto("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
       .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
   end
 end
@@ -1219,7 +1226,7 @@ function ns:GetProfileKey()
       self.db.override[gk] = nil
       if self.db.overrideTree then self.db.overrideTree[gk] = nil end
       local p = ns.PROFILES[k]
-      if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then ns.Notice("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
+      if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then ns.NoticeAuto("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
       return ov
     end

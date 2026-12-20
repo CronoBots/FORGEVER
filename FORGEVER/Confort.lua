@@ -403,7 +403,7 @@ local function importOneForAllChar()
   -- (le message part avec le reste de la reprise, ImportOneForAll.lua : un seul message à l'écran)
   if #got == 0 then return end
   if ns.ImportOneForAll then ns._ofaGot = got
-  elseif ns.Notice then ns.Notice(ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
+  elseif ns.Notice then ns.NoticeAuto(ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
 end
 
 -- fn() une fois, au démarrage, que l'option soit active ou non (remise en ordre)

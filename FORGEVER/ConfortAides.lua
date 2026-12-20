@@ -41,7 +41,7 @@ local function trySummon()
   local who, where = str(ask(S.GetSummonConfirmSummoner)), str(ask(S.GetSummonConfirmAreaName))
   S.ConfirmSummon()
   stopSummon()
-  ns.Notice(ns.FrEn("Invocation" .. (who and " de " .. who or "") .. " acceptée" .. (where and " : " .. where or ""), "Summon" .. (who and " from " .. who or "") .. " accepted" .. (where and ": " .. where or "")))
+  ns.NoticeAuto(ns.FrEn("Invocation" .. (who and " de " .. who or "") .. " acceptée" .. (where and " : " .. where or ""), "Summon" .. (who and " from " .. who or "") .. " accepted" .. (where and ": " .. where or "")))
   return true
 end
 ns.ConfortEvent("autoSummon", "CONFIRM_SUMMON", function(_, _, starting)
@@ -64,7 +64,7 @@ ns.ConfortEvent("autoRes", "RESURRECT_REQUEST", function(_, who)
   local busy = who and ask(UnitAffectingCombat, who)
   if secret(busy) or busy or yes(ask(C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress)) then return end
   AcceptResurrect()
-  ns.Notice(who and ns.FrEn("Résurrection de " .. who .. " acceptée", "Resurrection from " .. who .. " accepted") or ns.FrEn("Résurrection acceptée", "Resurrection accepted"))
+  ns.NoticeAuto(who and ns.FrEn("Résurrection de " .. who .. " acceptée", "Resurrection from " .. who .. " accepted") or ns.FrEn("Résurrection acceptée", "Resurrection accepted"))
 end)
 
 ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ ns.ConfortEvent("guildDecline", "GUILD_INVITE_REQUEST", function(_, who, guild)
   who, guild = str(who), str(guild)
   DeclineGuild()
   local g = guild and " (" .. guild .. ")" or ""
-  ns.Notice(ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
+  ns.NoticeAuto(ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
 end)
 
 ---------------------------------------------------------------------------

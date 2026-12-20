@@ -1,0 +1,45 @@
+-- Jauge de menace sous la barre de vie des monstres (20/12/2026) : ta part de la menace, verte, orange dès 80 %, rouge
+-- quand le monstre est sur toi ; rien sur un monstre qui ne t'a pas dans sa liste, ni option coupée
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Test" }
+local made = {}
+local oldCreate = CreateFrame
+CreateFrame = function(kind, ...)
+  local f = oldCreate(kind, ...)
+  if kind == "StatusBar" then
+    made[#made + 1] = f
+    rawset(f, "SetValue", function(s, v) rawset(s, "_v", v) end)
+    rawset(f, "SetStatusBarColor", function(s, r, g, b) rawset(s, "_c", { r, g, b }) end)
+  end
+  return f
+end
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local HB = CreateFrame("StatusBar")
+local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "namePlateUnitToken", "nameplate1")
+C_NamePlate = { GetNamePlateForUnit = function(u) return u == "nameplate1" and PLATE or nil end, GetNamePlates = function() return { PLATE } end }
+local THREAT = { false, 1, 40 }
+UnitCanAttack = function() return true end
+UnitDetailedThreatSituation = function() return THREAT[1], THREAT[2], THREAT[3] end
+local bars = ns._ThreatBars
+FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("option coupée d'office : aucune jauge", ns.ConfortRow("threatBar").def == false and bars.nameplate1 == nil)
+ns:SetConfort("threatBar", true)
+FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+local b = bars.nameplate1
+check("allumée : une jauge sous la barre de vie", b ~= nil and b:IsShown())
+check("40 % : verte", b and b._v == 40 and b._c[2] > b._c[1])
+THREAT[3] = 85; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
+check("85 % : orange", b and b._c[1] == 1 and b._c[2] == 0.6)
+THREAT[1], THREAT[3] = true, 100; FireEvent("UNIT_THREAT_LIST_UPDATE", "target"); b = bars.nameplate1
+check("sur toi (la cible relue) : rouge", b and b._c[1] > 0.9 and b._c[2] < 0.3)
+THREAT[1], THREAT[3] = nil, nil; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("plus dans sa liste de menace : jauge retirée", bars.nameplate1 == nil)
+THREAT[3] = 50; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+check("barre de nom partie : jauge retirée", bars.nameplate1 == nil)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); ns:SetConfort("threatBar", false)
+check("option coupée : tout retiré", next(bars) == nil)
+if fails > 0 then error(fails .. " échec(s)") end
+print("JAUGE DE MENACE OK")

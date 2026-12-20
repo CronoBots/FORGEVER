@@ -227,7 +227,7 @@ function ns.RunBoss(npc, zid, at)
     bestKills()[cur.zid] = k
   end
   if not ns:ConfortOn("dungeonRun") then return end
-  ns.Notice(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
+  ns.NoticeAuto(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
 end
 -- Boss vaincu sans toi. Tombé depuis ton entrée : compté à son heure ; avant : coché, mais ton temps ne vaut pas un record
 function ns.RunTold(npc, zid, at)
