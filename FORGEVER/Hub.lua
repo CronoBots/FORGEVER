@@ -2695,7 +2695,8 @@ local function topButton(bar, n)
   b:SetScript("OnEnter", function(self)
     self.hover = true; ns.StyleNavButton(self)
     if not GameTooltip then return end
-    GameTooltip:SetOwner(self, n.pin and "ANCHOR_BOTTOMLEFT" or "ANCHOR_BOTTOM")
+    local st = rawget(self, "sideTab") -- (onglet sur le côté : son nom à droite, comme dans les fenêtres du jeu)
+    GameTooltip:SetOwner(self, (st and st:IsShown()) and "ANCHOR_RIGHT" or n.pin and "ANCHOR_BOTTOMLEFT" or "ANCHOR_BOTTOM")
     ns.TrAdd(GameTooltip, self.title, 1, 0.82, 0)
     local d = n.desc or NAV_DESC[n[1]]
     if d then ns.TrAdd(GameTooltip, d, 1, 1, 1, true) end
@@ -2885,8 +2886,10 @@ function ns._SideTab(b, on)
   end
   return use
 end
+-- (20/12/2026, « il n'y a plus aucun menu ? » puis choix « Rangée en haut » : les onglets sur le côté ne sont plus
+-- utilisés, le menu reste en haut avec ses noms dans tous les thèmes ; ceux déjà faits sont remis dans la rangée)
 function ns._FitSideTabs(bar)
-  local off = skin().official and ns._Off.frame and true or false
+  local off = false
   local any = false
   for _, o in ipairs(bar.row) do if o.b and ns._SideTab(o.b, off) then any = true end end
   if bar.gear then ns._SideTab(bar.gear, off and any) end
@@ -3566,8 +3569,8 @@ function ns._OffHeader()
 end
 function ns._OffLayout(off)
   local f = hub
-  local top = off and 0 or TOPNAV_H
-  f:SetHeight(off and H - TOPNAV_H or H)
+  local top = TOPNAV_H -- (menu en haut dans tous les thèmes)
+  f:SetHeight(H)
   f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", PAD, -(HEADER_H + top + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   local p = f.decor.page
   p:ClearAllPoints(); p:SetPoint("TOPLEFT", 8, -(HEADER_H + top + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)

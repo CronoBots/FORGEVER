@@ -33,15 +33,17 @@ check("autre thème : ni cadre métallique ni pierre", not rock and not metal)
 ns.db.skin = "official"; ns:RebuildHub()
 rock, metal = ns._HubOfficialArt()
 check("officiel : le cadre métallique des fenêtres du jeu", metal and ns._Off.frame and ns._Off.frame:IsShown() and layout == "PortraitFrameTemplate", layout)
--- Captures du 20/12/2026 (Métiers, Personnage) : portrait rond, menu en onglets sur le côté droit
+-- Captures du 20/12/2026 (Métiers, Personnage) : portrait rond ; le menu reste en haut
 check("officiel : le logo dans le portrait rond du jeu", ns._Off.portrait ~= nil)
 local hub = ns._HubFrame and ns._HubFrame() or WFOHubFrame
-local tabs, sel = 0, 0
+local tabs, shown, labels = 0, 0, 0
 for _, b in pairs(hub.navButtons) do
-  if rawget(b, "sideTab") and b.sideTab:IsShown() then tabs = tabs + 1; if b.sideTab.SelectedTexture:IsShown() then sel = sel + 1 end end
+  if rawget(b, "sideTab") and b.sideTab:IsShown() then tabs = tabs + 1 end
+  if b:IsShown() then shown = shown + 1; if b.label and b.label:IsShown() then labels = labels + 1 end end
 end
-check("officiel : le menu en onglets du jeu sur le côté", tabs > 0 and tabs == (function() local n = 0; for _ in pairs(hub.navButtons) do n = n + 1 end; return n end)(), tabs)
-check("officiel : un seul onglet ouvert, cadre doré", sel == 1, sel)
+-- (20/12/2026, choix « Rangée en haut » : plus d'onglets sur le côté, le menu reste en haut avec ses noms)
+check("officiel : menu en haut, aucun onglet sur le côté", tabs == 0, tabs)
+check("officiel : les entrées du menu montrent leur nom", shown > 0 and labels == shown, labels .. "/" .. shown)
 check("officiel : le nom dans la barre de titre, plus dans la bannière", not hub.header.brand:IsShown())
 -- Fiche Personnage : lignes sur la bande du jeu, titres de section dans son bandeau
 ns:ShowHub("upgrades")
