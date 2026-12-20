@@ -607,8 +607,77 @@ local function drawRun(x)
   end)
   win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
 end
+-- Totaux de tous tes passages notés (20/12/2026, « Oui » à la page de totaux, relecture avant suppression de l'ancien
+-- journal des donjons) : passages, temps, or, expérience, morts, jets Besoin gagnés et perdus, puis chaque donjon avec
+-- son nombre de passages, son meilleur temps et son temps moyen
+function ns.RunTotals()
+  local me = UnitName and UnitName("player")
+  local t = { n = 0, full = 0, d = 0, gold = 0, xp = 0, deaths = 0, boss = 0, won = 0, lost = 0, items = 0, since = nil, zones = {} }
+  local byZ = {}
+  for _, x in ipairs(runs()) do
+    t.n = t.n + 1
+    if x.full then t.full = t.full + 1 end
+    t.d, t.gold, t.xp = t.d + (x.d or 0), t.gold + (x.gold or 0), t.xp + (x.xp or 0)
+    t.deaths, t.boss = t.deaths + (x.deaths or 0), t.boss + (x.boss or 0)
+    t.items = t.items + #(x.items or {})
+    if x.at and (not t.since or x.at < t.since) then t.since = x.at end
+    -- Jets Besoin : les tiens (ton choix « Besoin » dans la liste des joueurs), gagnés si c'est toi qui l'as eu
+    for _, e in ipairs(x.rolls or {}) do
+      local mine
+      for _, p in ipairs(e.all or {}) do if p.n == me and (p.s == 0 or p.s == 1) then mine = true end end
+      if mine then if e.w == me then t.won = t.won + 1 else t.lost = t.lost + 1 end end
+    end
+    local z = byZ[x.zid]
+    if not z then z = { zid = x.zid, n = 0, full = 0, sum = 0, gold = 0 }; byZ[x.zid] = z; t.zones[#t.zones + 1] = z end
+    z.n, z.gold = z.n + 1, z.gold + (x.gold or 0)
+    if x.full and (x.d or 0) > 0 then
+      z.full, z.sum = z.full + 1, z.sum + x.d
+      if not z.best or x.d < z.best then z.best = x.d end
+    end
+  end
+  for _, z in ipairs(t.zones) do
+    z.avg = z.full > 0 and z.sum / z.full or nil
+    local rec = best()[z.zid]
+    if rec and (not z.best or rec < z.best) then z.best = rec end -- (record plus ancien que l'historique gardé)
+  end
+  table.sort(t.zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.zid < b.zid end)
+  return t
+end
+local function drawTotals()
+  local t = ns.RunTotals()
+  local list = { { kind = "back" }, { kind = "sum" } }
+  if t.won + t.lost > 0 then list[#list + 1] = { kind = "rolls" } end
+  for _, z in ipairs(t.zones) do list[#list + 1] = { kind = "zone", z = z } end
+  win:List(list, function(r, o)
+    if o.kind == "back" then
+      r:Fill(o, { icon = "Interface\\Icons\\INV_Misc_Book_09", name = "← Tous tes donjons", click = function() win.totals = false; win.off = 0; draw() end })
+    elseif o.kind == "sum" then
+      local tip = string.format(ns.Tr("%d terminés jusqu'au bout"), t.full) .. "|n" .. ns.Tr("Boss vaincus") .. " : " .. t.boss
+        .. "|n" .. ns.Tr("Expérience gagnée") .. " : " .. ns.BigNum(t.xp) .. "|n" .. ns.Tr("Morts") .. " : " .. t.deaths
+        .. "|n" .. ns.Tr("Objets bleus ou mieux obtenus") .. " : " .. t.items
+        .. (t.since and ("|n" .. ns.Tr("Depuis le") .. " " .. date(ns.LANG == "en" and "%m/%d" or "%d/%m", t.since)) or "")
+      r:Fill(o, { icon = "Interface\\Icons\\INV_Misc_PocketWatch_02", name = string.format(ns.Tr(t.n > 1 and "%d passages" or "%d passage"), t.n),
+        info = clock(t.d) .. " · " .. ns.MoneyShort(t.gold), tip = tip })
+    elseif o.kind == "rolls" then
+      r:Fill(o, { icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", name = ns.Tr("Tes jets Besoin"),
+        info = string.format(ns.Tr(t.won > 1 and "%d gagnés" or "%d gagné"), t.won) .. " · " .. string.format(ns.Tr(t.lost > 1 and "%d perdus" or "%d perdu"), t.lost),
+        tip = string.format(ns.Tr("%.0f %% gagnés"), t.won / (t.won + t.lost) * 100) })
+    else
+      local z = o.z
+      local info = { string.format(ns.Tr(z.n > 1 and "%d passages" or "%d passage"), z.n) }
+      if z.best then info[#info + 1] = ns.Tr("record") .. " " .. clock(z.best) end
+      local tip = z.avg and (ns.Tr("Temps moyen d'un donjon terminé") .. " : " .. clock(z.avg)) or ns.Tr("Jamais terminé jusqu'au bout")
+      if z.gold > 0 then tip = tip .. "|n" .. ns.Tr("Or gagné") .. " : " .. ns.MoneyShort(z.gold) end
+      r:Fill(o, { icon = "Interface\\Icons\\INV_Misc_Key_10", name = ns.InstanceName and ns.InstanceName(z.zid) or ("n° " .. z.zid),
+        info = table.concat(info, " · "), tip = tip })
+    end
+  end)
+  win.hint:SetText(ns.Tr("Tous tes passages notés, puis chaque donjon : le plus joué d'abord."))
+end
 function draw()
-  if win.search then win.search:SetShown(not win.run) end
+  if win.search then win.search:SetShown(not win.run and not win.totals) end
+  if win.totalsBtn then win.totalsBtn:SetShown(not win.run and not win.totals) end
+  if win.totals then drawTotals() return end
   if win.run then drawRun(win.run) return end
   win.hint:SetText("Passe la souris sur une ligne pour les détails, clique pour la course en entier.")
   local q = ns.Fold(win.q or "")
@@ -662,7 +731,13 @@ function ns:ShowDungeonRuns()
       win.search:SetPoint("TOPLEFT", 14, -54)
       win.search.Look()
     end
+    -- Totaux de tous tes passages, à côté de la croix
+    local E = ns.HubEnv
+    if E and E.makeButton then
+      win.totalsBtn = E.makeButton(win, ns.Tr("Totaux"), 70, 24, function() win.totals, win.off = true, 0; draw() end, "secondary")
+      win.totalsBtn:SetPoint("TOPRIGHT", -40, -8)
+    end
   end
-  win.off, win.run = 0, false
+  win.off, win.run, win.totals = 0, false, false
   win:Show(); draw()
 end
