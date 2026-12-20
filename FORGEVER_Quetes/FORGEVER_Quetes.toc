@@ -18,6 +18,7 @@ InstQuestsData.lua
 InstQuestsForever.lua
 ObjectifsData.lua
 RecompensesData.lua
+RecompensesForever.lua
 Recompenses.lua
 Tournee.lua
 ConfortQuetesData.lua

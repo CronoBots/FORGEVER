@@ -32,10 +32,21 @@ local function entry(id)
     buckets[b] = s
   end
   local lvl, lead, xp, reps, items = s:match(";" .. id .. ":(%d+)(%+?):(%d+):([^:;]*):([^;]*)")
-  if not lvl then entries[id] = false; return nil end
+  -- Objets de Forever que QuestieDB ne connaît pas encore (RecompensesForever.lua) : en plus, ou la ligne entière
+  local plus = ns.QUEST_REWARDS_PLUS and ns.QUEST_REWARDS_PLUS[id]
+  local pLvl, pXp, pReps, pItems
+  if type(plus) == "string" then pLvl, pXp, pReps, pItems = plus:match("^(%d+):(%d+):([^:]*):(.*)$") end
+  if not lvl then
+    if not pLvl then entries[id] = false; return nil end
+    lvl, lead, xp, reps, items = pLvl, "", pXp, pReps, ""
+  end
   e = { lvl = tonumber(lvl), leads = lead == "+", xp = tonumber(xp) or 0, reps = {}, items = {} }
   for f, p in reps:gmatch("(%d+)=(%-?%d+)") do e.reps[#e.reps + 1] = { fac = tonumber(f), pts = tonumber(p) } end
-  for i in items:gmatch("%d+") do e.items[#e.items + 1] = tonumber(i) end
+  local seen = {}
+  for i in (items .. "," .. (pItems or "")):gmatch("%d+") do
+    i = tonumber(i)
+    if not seen[i] then seen[i] = true; e.items[#e.items + 1] = i end
+  end
   entries[id] = e
   return e
 end

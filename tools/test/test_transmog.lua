@@ -157,7 +157,7 @@ do
     if not l:find("^   ") and l:find("^Donjon") then heads = heads + 1; if seen[l] then dup = true end; seen[l] = true end
   end
   check("infobulle du set : sources une seule fois (" .. heads .. "), pièces dessous, « tu portes du tissu » sur le plastron, règle du matériau",
-    heads >= 1 and heads < 8 and not dup and tip:find(NO_I .. " tu portes du tissu", 1, true) ~= nil
+    heads >= 1 and heads <= 8 and not dup and tip:find(NO_I .. " tu portes du tissu", 1, true) ~= nil
     and tip:find(NO_I .. " rien d'équipé", 1, true) ~= nil and tip:find("   " .. OK_I .. " ", 1, true) ~= nil
     and tip:find("Il faut le même type d'armure que ta pièce portée (règle de Forever)", 1, true) ~= nil
     and not tip:find("Ensemble d'apparence", 1, true) and not tip:find("Comment l'obtenir", 1, true))

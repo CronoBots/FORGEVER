@@ -139,6 +139,15 @@ WOWHEAD_DROPS = {
     286650: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"), 286651: ("d:16550:260468:1", 260468, "\"Pyromancer\" Braxton"),
 }
 
+# Boss que la base laisse de côté (« tombe dans le donjon », sans boss, ou sans source) alors que la page de l'objet sur
+# Wowhead Forever le donne en tête de « Dropped by » (relevé le 20/12/2026, relecture des écarts de DungeonJournal) :
+# gagne sur la source moins précise. { objet: (source, PNJ, nom) }
+WOWHEAD_BOSS = {
+    **{i: ("d:1583:9736:1", 9736, "Quartermaster Zigris") for i in (16673, 16680, 16683, 16696, 16703, 16713, 16716, 16735)},
+    5943: ("d:209:4627:1", 4627, "Arugal's Voidwalker"),
+    279857: ("d:0:262716:0", 262716, "Kroog"),
+}
+
 
 def previous_sources(path):
     """Sources du fichier déjà généré : {objet: source}. Une source connue n'est jamais perdue quand WoWSims la retire
@@ -289,6 +298,10 @@ def main(path):
             src, xnpc, xname = WOWHEAD_DROPS[it["id"]]
             npc_loot.setdefault(xnpc, []).append(it["id"])
             npcs.setdefault(xnpc, xname)
+        if it["id"] in WOWHEAD_BOSS and (not src or (src.startswith("d:") and src.split(":")[2] == "0")):
+            src, xnpc, xname = WOWHEAD_BOSS[it["id"]]
+            npc_loot.setdefault(xnpc, []).append(it["id"])
+            npcs.setdefault(xnpc, xname); used_npcs.add(xnpc)
         # (nom du PNJ de forever-db, aussi quand la source a été gardée du fichier précédent)
         if it["id"] in EXTRA_SRC and EXTRA_SRC[it["id"]][0] == src:
             _, xnpc, xname = EXTRA_SRC[it["id"]]
