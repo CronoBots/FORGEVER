@@ -813,7 +813,7 @@ function ns:InitDB()
   local fresh = type(WFO_DB) ~= "table" or next(WFO_DB) == nil
   WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
   local db = WFO_DB
-  if fresh then db.optsV = 12 end
+  if fresh then db.optsV = 13 end
   db.override = db.override or {}
   db.weights = db.weights or {}
   db.caps = db.caps or {}
@@ -906,6 +906,14 @@ function ns:InitDB()
       if type(pr) == "table" and type(pr.c) == "table" then pr.c.buffIconOnly = nil end
     end
     db.optsV = 12
+  end
+  -- 20/12/2026 : reprise des réglages de l'autre addon corrigée (Gear Score, gain sur tout l'équipement, liste BiS,
+  -- opacité de la barre, lignes des Célestins) : relue une fois, seulement pour ce que le joueur n'a pas réglé ici
+  if db.optsV < 13 then
+    if type(db.confortSeen) == "table" then
+      for _, k in ipairs({ "gearScore", "tipMode", "bisTipList", "infoBarAlpha", "lmSkyborne" }) do db.confortSeen[k] = nil end
+    end
+    db.optsV = 13
   end
   self.db = db
   self.opts = db.opts

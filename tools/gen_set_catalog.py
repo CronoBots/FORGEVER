@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
-           r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll/Data/Armory.lua")
+           r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1/Data/Armory.lua")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "EnsemblesData.lua"
 
 # Origine en français (noms des instances : ceux du jeu en français)

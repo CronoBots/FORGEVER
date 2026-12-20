@@ -20,6 +20,9 @@ def write(name, text):
 spells = {}
 for sid, name, rank in re.findall(r'\[(\d+)\] = \{ "([^"]+)", (\d+) \}', read("HunterPetSpells.lua")):
     spells.setdefault(name, {})[int(rank)] = int(sid)
+# Sorts que la liste de OneForAll n'a pas : Explosion sonique, rangs 1 à 5 (infobulles de Wowhead Forever, 20/12/2026 ;
+# 1264485 n'existe pas dans le client)
+for r, sid in enumerate((1264483, 1264484, 1264486, 1264487, 1264488), 1): spells.setdefault("Sonic Blast", {}).setdefault(r, sid)
 pets = read("HunterPets.lua")
 pets = pets[pets.index("FLT.PET_ABILITIES"):pets.index("FLT.PET_RARES")]
 rows, beasts = [], {}
@@ -36,6 +39,18 @@ for part in re.split(r'\n  \{name="', pets)[1:]:
         if r > top: print("rang inconnu du client, laissé de côté :", name, r); continue
         for npc in re.findall(r'npcID=(\d+)', rank):
             beasts.setdefault(int(npc), []).append("%d:%d" % (i, r))
+# Bêtes ajoutées à part par OneForAll (FLT.PET_TEACHERS_EXTRA, HunterPetTames.lua) : technique -> rang -> bêtes
+tames = read("HunterPetTames.lua")
+tames = tames[tames.index("FLT.PET_TEACHERS_EXTRA"):]
+index = {r[0]: i for i, r in enumerate(rows, 1)}
+for part in re.split(r'\n  \["', tames)[1:]:
+    name = part[:part.index('"')]
+    if name not in index: continue
+    for rank in re.split(r'\n    \[', part)[1:]:
+        r = int(re.match(r'\d+', rank).group(0))
+        if r > len(rows[index[name] - 1][3].split(",")): print("rang inconnu du client, laissé de côté :", name, r); continue
+        for npc in re.findall(r'npcID=(\d+)', rank):
+            beasts.setdefault(int(npc), []).append("%d:%d" % (index[name], r))
 out = ["""-- Techniques de familier apprises en apprivoisant une bête : { clé, icône, familles (« * » : toutes), sort de chaque rang }
 -- et, par numéro de bête, ce qu'elle enseigne (« technique:rang »). Sources : wow-petopia.com/forever et QuestieDB (GPL-3)
 -- pour les bêtes, tables du client WoW Forever (wago.tools) pour les sorts, par l'addon OneForAll - Forever (GPL-3).

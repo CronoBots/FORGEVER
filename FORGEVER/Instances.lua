@@ -266,6 +266,14 @@ end
 -- games.gg et timesaver.gg (« pas d'ordre fixe »)
 -- Boss qu'on fait dans l'ordre qu'on veut les uns par rapport aux autres (un boss peut être dans plusieurs groupes ; deux
 -- boss d'un même groupe ne se rendent jamais « sautés »)
+-- Boss dont le butin est connu (NPC_LOOT) mais rangé sous un autre boss dans la base : montrés quand même sur la page du
+-- donjon (20/12/2026, relecture avant suppression : Snowtalon et Vitrix, Data/Dungeons/ShapersTerrace.lua de OneForAll -
+-- Forever, GPL-3 ; le Voracien et dame Illucia Barov, Morphaz et Hazzas : warcraft.wiki.gg, pages des donjons Classic)
+ns.BOSS_SHOWN = {
+  [16667] = { 262297, 272561 }, -- La terrasse du Façonneur
+  [2057] = { 10507, 10502 }, -- Scholomance
+  [1477] = { 5719, 5722 }, -- Temple d'Atal'Hakkar
+}
 ns.BOSS_FREE = {
   [717] = { { 1663, 1666 }, { 1663, 1717 }, { 1663, 1716 } }, -- La Prison : aile gauche (Dextren) ou aile droite d'abord
   [718] = { { 3671, 3669, 3670, 3673, 3674, 5775 } }, -- Cavernes des Lamentations : seigneurs crocs, Skum, Verdan (branches est et ouest)
@@ -508,7 +516,10 @@ function ns:_InstanceContent(zid)
   end
   -- Boss du chemin sans butin connu (gardes Fengus et Slip'kik, Pusillin…) : montrés quand même, à leur place (18/12/2026 :
   -- « boss manquants » à Hache-tripes)
-  for _, npc in ipairs(ns.BOSS_PATH[zid] or {}) do
+  local extra = {}
+  for _, npc in ipairs(ns.BOSS_PATH[zid] or {}) do extra[#extra + 1] = npc end
+  for _, npc in ipairs(ns.BOSS_SHOWN[zid] or {}) do extra[#extra + 1] = npc end
+  for _, npc in ipairs(extra) do
     if not z.bosses[npc] and ns.NpcName(npc) then
       -- (butin partagé avec un autre boss, rangé sous lui dans la base : celui que ce PNJ laisse aussi tomber)
       local ids = {}

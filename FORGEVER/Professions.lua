@@ -79,6 +79,10 @@ function ns:MyProfessions()
   return out
 end
 
+-- Recettes qu'un maître n'enseigne qu'à un camp (What's Training? 12.1.1, MIT, Crafting/RecipeSources/Index.lua,
+-- « sourceSides ») : ailes de busard (4094) chez Slagg pour la Horde, fer en or et mithril en vrai-argent (11479, 11480)
+-- chez les maîtres des mineurs de l'Alliance
+local TRAINER_SIDE = { [4094] = "H", [11479] = "A", [11480] = "A" }
 local function myFaction()
   local f = UnitFactionGroup and UnitFactionGroup("player")
   return f == "Alliance" and "A" or (f == "Horde" and "H" or nil)
@@ -233,7 +237,8 @@ function ns:ProfessionPlan(p, ahead, light)
         res.ignored[#res.ignored + 1] = r
       else
         r._why = nil -- recettes gardées en mémoire : le motif d'un calcul précédent ne doit pas rester
-        local trainer = r.src:find("t", 1, true) ~= nil
+        -- (maître d'un seul camp : l'autre camp l'apprend ailleurs, chez le marchand ou par quête)
+        local trainer = r.src:find("t", 1, true) ~= nil and not (TRAINER_SIDE[r.spell] and fac and TRAINER_SIDE[r.spell] ~= fac)
         local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
         local req = self:RecipeSpec(r.spell, prof)
         local _, repOk = self:RecipeRep(r)

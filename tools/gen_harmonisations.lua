@@ -171,6 +171,17 @@ for _, id in ipairs(order) do
       text(s), text(e), short(objFR, 230), short(objEN, 230))
   end
 end
+-- Quêtes de la clé des égouts de Dalaran que QuestieDB n'a pas encore (20/12/2026) : niveaux, donneurs et positions de
+-- OneForAll - Forever 6.19.1 (GPL-3, Data/DungeonKeys.lua, d'après QuestieDB Forever), objectifs de Wowhead Forever
+local EXTRA = {
+  [92432] = [[{ 33, 30, "1424,48.3,60.0,Emissary Jacques", "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "Allez voir l’image de l’archimage Modera près de la cité de Dalaran.", "Report to the Image of Archmage Modera near the City of Dalaran." }]],
+  [92458] = [[{ 33, 24, "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "Collectez le granule arcanique pour l’image de l’archimage Modera, près de la cité de Dalaran.", "Collect the Arcane Mote for the Image of Archmage Modera near the City of Dalaran." }]],
+  [96984] = [[{ 33, 24, "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "1424,61.6,20.9,Magus Wordeen Voidglare", "Récupérez le granule arcanique pour le magus Wordeen Toisevide à Moulin-de-Tarren.", "Collect the Arcane Mote in the City of Dalaran for Magus Wordeen Voidglare in Tarren Mill." }]],
+}
+local have = {}
+for _, r in ipairs(rows) do have[tonumber(r:match("%[(%d+)%]"))] = true end
+for id, r in pairs(EXTRA) do if not have[id] then rows[#rows + 1] = string.format("  [%d] = %s,", id, r) end end
+table.sort(rows, function(a, b) return tonumber(a:match("%[(%d+)%]")) < tonumber(b:match("%[(%d+)%]")) end)
 local f = assert(io.open(OUT, "wb"))
 f:write("local ADDON, ns = ...\n\n")
 f:write("-- Quêtes des harmonisations et du set de donjon : niveau, niveau requis, où la prendre, où la rendre, objectif (français,\n")

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
-           r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll/Data/Armory.lua")
+           r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1/Data/Armory.lua")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "ReputationsData.lua"
 KIND = {"gear": "g", "recipe": "r", "other": "o"}
 
@@ -70,7 +70,8 @@ def main():
         for it in split_top(ipart):
             f = re.match(r'(\d+),(?:"(?:[^"\\]|\\.)*"|nil),(?:"[^"]*"|nil),(\d+),(?:"[^"]*"|\d+),(\d+),"(\w+)"', it)
             if f:
-                items.append(f"{{ {f.group(1)}, {f.group(3)}, \"{KIND.get(f.group(4), 'o')}\" }}")
+                # (rang de OneForAll : 4 amical … 7 exalté, un cran sous celui du jeu : 5 amical … 8 exalté)
+                items.append(f"{{ {f.group(1)}, {int(f.group(3)) + 1}, \"{KIND.get(f.group(4), 'o')}\" }}")
         parts = [f"id = {fid}", f"en = {q(en)}"]
         if side:
             parts.append(f'side = "{side.group(1)}"')

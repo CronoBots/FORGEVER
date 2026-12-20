@@ -514,7 +514,9 @@ do
     return t
   end
   local ench, tail = listed(333), listed(197)
-  check("recettes d'Ahn'Qiraj et du Cœur du Magma : cachées tant que les raids sont fermés", not ench[25084] and not ench[22749] and not tail[22759])
+  check("recettes d'Ahn'Qiraj et du Cœur du Magma : cachées tant que les raids sont fermés", not ench[25084] and not tail[22759])
+  -- (puissance des sorts, 18259 : tombe aussi sur les monstres d'Hyjal et des Profondeurs des Saisons, Wowhead Forever le 20/12/2026)
+  check("recette du Cœur du Magma qui tombe aussi à Hyjal : montrée", ench[22749] ~= nil)
   check("réputation Zandalar : cachée avec Zul'Gurub", not ench[25129] and not listed(171)[24368])
   check("restes d'anciennes saisons : cachés", not tail[1224610] and not listed(202)[1226213] and not ench[448624])
   check("recettes des maîtres, vendeurs et du monde : gardées", ench[13898] and tail[18405] and listed(129)[18629] and ench[1306520] ~= nil)

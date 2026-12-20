@@ -34,7 +34,7 @@ ns.ConfortDefine("cadres", "Barre d'infos", {
   { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", fromOfa = nearest(DELAYS),
     hide = function() return ns:Confort("infoBarPinned") and true or false end },
   { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", fromOfa = nearest(SIZES) },
-  { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", fromOfa = nearest(ALPHAS) },
+  { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", ofaDef = 100, fromOfa = nearest(ALPHAS) },
   { key = "infoBarColor", parent = "infoBar", label = "Couleur du fond", desc = "Le texte reste blanc.", kind = "choice", options = COLORS, def = "theme" },
   { key = "infoBarClock", parent = "infoBar", label = "Heure de la barre", desc = "Sur 24 heures, ou sur 12 heures avec AM et PM.", kind = "choice", def = "24",
     options = { { "24", "24 h" }, { "12", "12 h (AM / PM)" }, { "game", "Comme l'horloge du jeu" } } },

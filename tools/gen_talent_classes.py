@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_pet_catalog import locale, q  # noqa: E402
 
 OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
-           r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll")
+           r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "TalentClassesData.lua"
 ORDER = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
 

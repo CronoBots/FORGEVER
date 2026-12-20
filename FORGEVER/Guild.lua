@@ -105,13 +105,18 @@ ns.ATTUNEMENTS = {
       { q = { 6823 }, t = "Agent de Hydraxis", z = "Azshara, une fois honoré auprès des Hydraxiens" },
       { q = { 6824 }, t = "Les mains de l'ennemi", z = "Cœur du Magma" },
     } },
-  -- Clé des égouts de Dalaran : la Horde n'entre pas sans elle (la donne l'Image de l'archimage Modera avec « Heart of Disruption »)
-  { key = "dalkey", kind = "key", side = "Horde", name = "Clé des égouts de Dalaran (Cité de Dalaran)", quests = { 92434 }, items = { 277507 },
-    steps = { Horde = {
+  -- Clé des égouts de Dalaran, pour les deux camps : l'Image de l'archimage Modera la donne avec « Cœur de la perturbation »
+  -- (92458 Alliance, 96984 Horde ; QuestieDB Forever et Wowhead Forever, 20/12/2026)
+  { key = "dalkey", kind = "key", name = "Clé des égouts de Dalaran (Cité de Dalaran)", quests = { 92458, 96984 }, items = { 277507 },
+    steps = { Alliance = {
+      { q = { 92432 }, t = "Une requête alarmante", z = "Contreforts de Hautebrande (émissaire Jacques)", go = { 1424, 48.3, 60.0 } },
+      { q = { 92458 }, t = "Cœur de la perturbation", z = "Montagnes d'Alterac (Image de l'archimage Modera) : la clé vient en acceptant la quête", go = { 1416, 14.3, 59.6 } },
+    }, Horde = {
       { q = { 544 }, t = "L'invasion de la prison", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
       { q = { 93680 }, en = "Key to the City", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
       { q = { 545 }, t = "Les patrouilles de Dalaran", z = "Montagnes d'Alterac" },
       { q = { 92434 }, en = "Blood in the Streets", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", go = { 1421, 68.5, 45.1 } },
+      { q = { 96984 }, t = "Cœur de la perturbation", z = "Montagnes d'Alterac (Image de l'archimage Modera) : la clé vient en acceptant la quête", go = { 1416, 14.3, 59.6 } },
     } } },
   -- Sceptre des Sables changeants : ouvre les portes d'Ahn'Qiraj ; montré quand le raid approche (voir ATT_ZONE)
   { key = "sceptre", kind = "item", name = "Sceptre des Sables changeants (Ahn'Qiraj)", quests = { 8742 }, items = { 21175 },

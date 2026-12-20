@@ -62,12 +62,12 @@ check("Quintessence : « Tempêtes » faite seule, « Eau empoisonnée » reste 
 DONE[6805] = nil
 check("Quintessence : montrée quand le Cœur du Magma l'est", ns:AttuneState("aqual") == ns:AttuneState("mc"))
 local dk = att("dalkey")
-check("clé des égouts : 4 étapes côté Horde, montrée avec la Cité de Dalaran", #ns:AttuneSteps(dk) == 4 and ns.AttuneForMe(dk) and ns:AttuneState("dalkey") ~= "closed" or ns:InstanceOpen(16544) == false)
+check("clé des égouts : 5 étapes côté Horde, montrée avec la Cité de Dalaran", #ns:AttuneSteps(dk) == 5 and ns.AttuneForMe(dk) and ns:AttuneState("dalkey") ~= "closed" or ns:InstanceOpen(16544) == false)
 check("clé des égouts : titre du jeu, sinon l'anglais en attendant", ns.AttStepName(ns:AttuneSteps(dk)[2]) ~= nil and ns.AttStepName(ns:AttuneSteps(dk)[1]) == "L'invasion de la prison")
 check("sceptre : 22 étapes, caché tant qu'Ahn'Qiraj n'est pas annoncé", ns:AttuneProgress(att("sceptre")).total == 22 and ns:AttuneState("sceptre") == "closed")
 check("sac de couchage : 6 étapes, 1re quête de la Horde (79007)", ns:AttuneSteps(att("sac"))[1].q[1] == 79007 and #ns:AttuneSteps(att("sac")) == 6)
 PLAYER.faction = "Alliance"
-check("Alliance : clé des égouts jamais montrée", ns:AttuneState("dalkey") == "closed" and not ns.AttuneForMe(dk))
+check("Alliance : clé des égouts montrée aussi, 2 étapes (92432, 92458)", ns.AttuneForMe(dk) and #ns:AttuneSteps(dk) == 2 and ns:AttuneSteps(dk)[2].q[1] == 92458)
 check("Alliance : sac de couchage, 1re quête 79008", ns:AttuneSteps(att("sac"))[1].q[1] == 79008)
 PLAYER.faction = "Horde"
 local BAGK = { [277507] = 1 }

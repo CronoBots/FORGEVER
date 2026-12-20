@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
-           r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll")
+           r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER_Familiers" / "FamiliersData.lua"
 
 # Zones sans numéro de carte dans les données : numéro de zone du jeu (nom dans la langue du jeu, ns.ZoneName)
@@ -190,9 +190,12 @@ def main():
     rank_spell = {}
     for sid, (name, rank) in spells.items():
         rank_spell.setdefault(name, {})[rank] = sid
+    # Explosion sonique : rangs absents de la liste de OneForAll (infobulles de Wowhead Forever, 20/12/2026)
+    for r, sid in enumerate((1264483, 1264484, 1264486, 1264487, 1264488), 1):
+        rank_spell.setdefault("Sonic Blast", {}).setdefault(r, sid)
     npcs = {}
     out = [
-        "local _, ns = ...",
+        'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)',
         "",
         "-- Familiers du chasseur (page Persos › Familiers). Généré par tools/gen_pet_catalog.py : ne pas modifier à la main.",
         "-- Source : OneForAll - Forever (Smoergi, GPL-3.0-or-later) d'après wow-petopia.com/forever et QuestieDB (GPL-3).",

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
-           r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll/Data/GearWeights.lua")
+           r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1/Data/GearWeights.lua")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "LevelWeightsData.lua"
 
 # Stats de OneForAll → stats de FORGEVER (le DPS d'arme reste à 14 chez FORGEVER : règle du jeu, pas une estimation)

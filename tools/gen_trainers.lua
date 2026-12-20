@@ -88,10 +88,16 @@ if OFA then
   local src = assert(io.open(OFA .. "/Data/ProfessionTrainers.lua")):read("*a")
   local blk = src:match("FLT%.PROFESSION_TRAINERS = (%b{})")
   local seen = {}
-  for _, l in ipairs(out) do seen[tonumber(l:match("%[(%d+)%]"))] = true end
+  for i, l in ipairs(out) do seen[tonumber(l:match("%[(%d+)%]"))] = i end
   for prof, list in blk:gmatch('%["([^"]+)"%] = (%b{})') do
     for id, name, sub, fac, map, x, y in list:gmatch('{(%d+),"([^"]*)","([^"]*)","(%u*)",(%d+),([%d.]+),([%d.]+),') do
       id = tonumber(id)
+      -- Maître sans position dans QuestieDB (dans un donjon, « -1,-1 ») : la position de la liste (l'entrée du donjon,
+      -- par exemple Annora, Uldaman, Terres ingrates 44.6, 12.1)
+      local i = seen[id]
+      if i and out[i]:find("|%-1%.0,%-1%.0\",$") then
+        out[i] = out[i]:gsub("|%d+|%-1%.0,%-1%.0\",$", string.format("|%d|%.1f,%.1f\",", tonumber(map), tonumber(x), tonumber(y)))
+      end
       if id > 0 and not seen[id] and EN[prof] then
         seen[id] = true
         local cap = rankCap(sub) or ((sub == "Herbalist" or sub == "Miner" or sub == "Skinner") and 300)

@@ -31,7 +31,14 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmRepair", parent = "mapLandmarks", label = "Réparation", desc = "Les marchands qui réparent ton équipement.", def = false },
   { key = "lmTransitions", parent = "mapLandmarks", label = "Passages entre les zones", desc = "La zone où mène chaque passage. Un clic ouvre sa carte.", def = true, ofa = "lmTransitions", ofaDef = true },
   { key = "mapBooks", parent = "mapLandmarks", label = "Livres de bibliothèque à trouver", desc = "Un livre quitte la carte dès que tu l'as ramassé ou rapporté.", def = true, ofa = "mapBooks", ofaDef = true },
-  { key = "lmSkyborne", parent = "mapLandmarks", label = "Lignes telluriques des Célestins", desc = "Les endroits où un Célestin recharge son pouvoir racial.", def = false, ofa = "lmSkyborne" },
+  { key = "lmSkyborne", parent = "mapLandmarks", label = "Lignes telluriques des Célestins", desc = "Les endroits où un Célestin recharge son pouvoir racial.", def = false, ofa = "lmSkyborne",
+    -- (là-bas : allumé d'office pour un Célestin, rangé à part et éteint d'office pour les autres races)
+    fromOfa = function(v)
+      local okR, _, race = pcall(UnitRace, "player")
+      if okR and race == "Skyborne" then if v == nil then return true end return v end
+      local q = type(OneForAllDB) == "table" and type(OneForAllDB.qol) == "table" and OneForAllDB.qol or {}
+      return q.lmSkyborneOther == true
+    end },
   { key = "mapButton", label = "Bouton FORGEVER sur la carte", desc = "Un petit logo en haut à gauche de la carte, pour choisir tes repères sans la quitter.", def = false, ofa = "mapButton", ofaDef = true },
 })
 ns.ConfortDefine("carte", "Voyages", {
