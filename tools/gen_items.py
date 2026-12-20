@@ -46,7 +46,24 @@ def _extra(i, name, typ, arm, ilvl, req, bind, stats, zone, npc, **w):
     for k in ("weaponType", "handType", "weaponSpeed"):
         if k in w: d[k] = w[k]
     return d
+def _darkspear(i, name, typ, rank, stats, **w):
+    """Récompense des chevaucheurs sombrelances (Horde), version du niveau 28 absente de la base WoWSims (ses versions
+    38, 48 et 58 y sont ; rang 6 honoré, 7 révéré) : infobulle de Wowhead Forever (nether.wowhead.com), lue le 20/12/2026 ; vendue par Creeg Bothunk"""
+    d = _extra(i, name, typ, 0, 33, 28, 1, stats, 0, 0, **w)
+    d["quality"], d["factionRestriction"] = 3, 2
+    if typ == 4: d["armorType"] = 1  # (cape : tissu, comme ses autres versions)
+    d["sources"] = [{"rep": {"repFactionId": 2798, "repLevel": rank, "factionId": 2}},
+                    {"soldBy": {"npcId": 263570, "npcName": "Creeg Bothunk", "zoneId": 17, "faction": 2}}]
+    return d
 EXTRA_ITEMS = [
+    _darkspear(272078, "Darkspear Raider's Cloak", 4, 6, {"2": 4, "3": 8, "13": 3, "27": 25}),
+    _darkspear(272082, "Darkspear Raider's Reaper", 13, 7, {"0": 16, "2": 4}, weaponType=1, handType=4, weaponSpeed=3.1,
+               weaponDamageMin=69, weaponDamageMax=104, unroundedDps=27.9),
+    _darkspear(272086, "Darkspear Insurgent's Spellblade", 13, 7, {"2": 4, "3": 6, "13": 3, "4": 36, "5": 36}, weaponType=2,
+               handType=1, weaponSpeed=1.4, weaponDamageMin=14, weaponDamageMax=26, unroundedDps=14.29),
+    _darkspear(272090, "Tome of the Darkspear Prophecy", 13, 7, {"2": 8, "3": 4, "4": 2, "5": 2}, weaponType=5, handType=3),
+    _darkspear(272094, "Darkspear Skirmisher's Bludgeon", 13, 7, {"2": 7, "14": 6, "15": 6}, weaponType=4, handType=1,
+               weaponSpeed=2.8, weaponDamageMin=42, weaponDamageMax=78, unroundedDps=21.43),
     _extra(1943, "Goblin Mail Leggings", 9, 3, 19, 14, 2, {"0": 4, "2": 3, "27": 144}, 1581, 0),
     _extra(5943, "Rift Bracers", 6, 3, 25, 20, 1, {"2": 4, "4": 2, "5": 2, "27": 80}, 209, 0),
     _extra(6679, "Armor Piercer", 13, 0, 29, 24, 1, {"1": 11}, 491, 0, weaponType=6, handType=4, weaponSpeed=2.6,
@@ -55,6 +72,9 @@ EXTRA_ITEMS = [
     _extra(7712, "Mantle of Doan", 3, 1, 39, 34, 1, {"3": 6, "13": 8, "4": 7, "5": 7, "27": 39}, 796, 6487),
     _extra(274294, "Library Walkers", 10, 1, 39, 34, 1, {"3": 9, "4": 13, "5": 5, "27": 35}, 796, 6487),
 ]
+# Emplacement absent de la base WoWSims (objet sans « type ») : Piccolo de la flamme ardente, bijou du chanteur Forresten
+# (Stratholme ; Wowhead Forever : « Lâché par Hearthsinger Forresten », 1209 / 6526)
+TYPE_FIX = {13379: 12}
 SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
         6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
         11: "INVTYPE_FINGER", 12: "INVTYPE_TRINKET"}
@@ -230,6 +250,7 @@ def main(path):
     for it in db["items"]:
         phase = it.get("phase") or 1
         if phase > 2 or (it.get("quality") or 1) < 2: continue
+        if it["id"] in TYPE_FIX and not it.get("type"): it["type"] = TYPE_FIX[it["id"]]
         loc, cls, sub = shape(it)
         if not loc: continue
         srcs = it.get("sources") or []

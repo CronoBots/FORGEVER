@@ -208,6 +208,21 @@ function ns.BossTurn(npc) return turn[npc] end
 -- Ribbly Fermevanne n'a pas de butin dans la base, donc pas de nom : celui du jeu (anglais, et français officiel)
 if ns.ITEMS_NPC and not ns.ITEMS_NPC[9543] then ns.ITEMS_NPC[9543] = "Ribbly Screwspigot" end
 if ns.ITEMS_NPC_FR and not ns.ITEMS_NPC_FR[9543] then ns.ITEMS_NPC_FR[9543] = "Ribbly Fermevanne" end -- nil : pas un combat numéroté par le jeu
+-- Les cinq autres trolls du temple d'Atal'Hakkar (avec Zul'Lor, ils gardent l'autel de Jammal'an) : pas de butin propre
+-- dans la base, donc pas de nom ; même nom en anglais et en français
+for npc, name in pairs({ [5712] = "Zolo", [5713] = "Gasher", [5714] = "Loro", [5715] = "Hukku", [5717] = "Mijan" }) do
+  if ns.ITEMS_NPC and not ns.ITEMS_NPC[npc] then ns.ITEMS_NPC[npc] = name end
+end
+-- Butin d'un autre boss que ce boss laisse aussi tomber : l'ensemble Atal'ai tombe sur les six trolls de l'autel, pas
+-- seulement sur Zul'Lor (Wowhead Forever, « Lâché par » des six pièces : les six trolls, 20/12/2026)
+ns.BOSS_LOOT_ALSO = { [5712] = 5716, [5713] = 5716, [5714] = 5716, [5715] = 5716, [5717] = 5716 }
+-- Deux PNJ pour un même combat : les recettes de l'un vont aussi sur la page de l'autre (le palefroi gangrené devient
+-- le destrier de l'ombre à Ombrecroc)
+ns.BOSS_TWIN = { [3865] = { 3864 } }
+-- Butin d'un boss qui n'est ni équipement noté ni recette (chemises, cartouchière) : montré à la fin de sa page
+-- (Wowhead Forever, « Lâché par », 20/12/2026 : Fineous Sombrevire 80 / 5407, docteur Theolen Krastinov 108 / 16459,
+-- Ribbly Fermevanne 1058 / 4941)
+ns.BOSS_OTHER_LOOT = { [9056] = { 11840 }, [11261] = { 14617 }, [9543] = { 2663 } }
 
 -- Ordre de passage dans le donjon (demandé le 14/12/2026 : « boss dans le sens du donjon ») pour les instances où celui du
 -- jeu ne suffit pas : boss rares, invoqués ou sans combat numéroté, ou numéros qui ne suivent pas le chemin. Rares : là où
@@ -285,7 +300,7 @@ ns.BOSS_SHOWN = {
   [16842] = { 262716 }, -- Bastion Krol'dok : Kroog (rare)
   [16667] = { 262297, 272561 }, -- La terrasse du Façonneur
   [2057] = { 10507, 10502 }, -- Scholomance
-  [1477] = { 5719, 5722 }, -- Temple d'Atal'Hakkar
+  [1477] = { 5719, 5722, 5712, 5713, 5714, 5715, 5717 }, -- Temple d'Atal'Hakkar : dragons, et les trolls de l'autel
 }
 ns.BOSS_FREE = {
   [717] = { { 1663, 1666 }, { 1663, 1717 }, { 1663, 1716 } }, -- La Prison : aile gauche (Dextren) ou aile droite d'abord
@@ -396,8 +411,9 @@ local index
 -- Objets que la base range « zone 0 » (boss ou monstre sans instance connue) : leur instance, d'après le donjon où ces
 -- PNJ se trouvent (relecture avant suppression de l'ancien journal des donjons, 20/12/2026 ; même donjon dans ses
 -- pages et sur Wowhead Forever) : Izha'Rel et Tor'Rel (terrasse du Façonneur), Ashka, Toof et Kroog (bastion
--- Krol'dok), Umbra (cité Submergée), l'âme en peine poudreuse (Zul'Farrak), monstres du site de fouilles des Paluns
-local ZONE_FIX = { [261811] = 16667, [259281] = 16842, [264773] = 16842, [262716] = 16842, [264172] = 16550, [10081] = 1176 }
+-- Krol'dok), Umbra (cité Submergée), l'âme en peine poudreuse (Zul'Farrak), monstres du site de fouilles des Paluns,
+-- Pusillin (Hache-tripes ; Wowhead Forever : Babiole d'obsidienne et Spallières de démonrapide, « Lâché par Pusillin »)
+local ZONE_FIX = { [14354] = 2557, [261811] = 16667, [259281] = 16842, [264773] = 16842, [262716] = 16842, [264172] = 16550, [10081] = 1176 }
 local ITEM_ZONE = { [286982] = 16732, [286983] = 16732, [286984] = 16732, [286985] = 16732, [286986] = 16732, [287068] = 16732 }
 -- Source d'un objet, avec son instance quand la base dit « zone 0 »
 function ns.InstanceSource(id, src)
@@ -536,7 +552,23 @@ function ns:_InstanceContent(zid)
     for npc in pairs(z.bosses) do if ns.ITEMS_NPC and ns.ITEMS_NPC[npc] then need[#need + 1] = npc end end
     pcall(ns.ResolveNpcNames, ns, need)
   end
+  -- Butin que ce boss partage avec d'autres (NPC_LOOT : objets rangés sous un autre boss de la salle, comme le butin
+  -- commun des professeurs de Scholomance), ajouté à son propre butin, sans doublon
+  local function withShared(npc, ids)
+    if not npc or npc <= 0 then return ids end
+    local out, seen = {}, {}
+    for _, id in ipairs(ids) do if not seen[id] then seen[id] = true; out[#out + 1] = id end end
+    local more = tostring((ns.NPC_LOOT or {})[npc] or "")
+    local also = ns.BOSS_LOOT_ALSO[npc]
+    if also then more = more .. "," .. tostring((ns.NPC_LOOT or {})[also] or "") end
+    for id in more:gmatch("%d+") do
+      id = tonumber(id)
+      if not seen[id] and (ns.ITEMS_DB or {})[id] then seen[id] = true; out[#out + 1] = id end
+    end
+    return out
+  end
   for npc, ids in pairs(z.bosses) do
+    ids = withShared(npc, ids)
     -- (PNJ -1 : butin d'un boss récent que personne n'a encore relié à son boss, rangé avant les monstres)
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or (npc == -1 and "Boss pas encore connu" or "Monstres de l'instance"),
       items = entries(ids) }
@@ -549,8 +581,7 @@ function ns:_InstanceContent(zid)
   for _, npc in ipairs(extra) do
     if not z.bosses[npc] and ns.NpcName(npc) then
       -- (butin partagé avec un autre boss, rangé sous lui dans la base : celui que ce PNJ laisse aussi tomber)
-      local ids = {}
-      for id in tostring((ns.NPC_LOOT or {})[npc] or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
+      local ids = withShared(npc, {})
       groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc), items = entries(ids) }
     end
   end

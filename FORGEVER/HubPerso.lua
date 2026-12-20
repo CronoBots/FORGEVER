@@ -2791,13 +2791,14 @@ local function fillLoot(c, x, npc)
   local slotTxt = x.d.loc and _G[x.d.loc] or nil
   local sub
   if C_Item and C_Item.GetItemInfoInstant then
-    local ok, _, _, subType = pcall(C_Item.GetItemInfoInstant, x.d.id)
+    local ok, _, _, subType, equipLoc = pcall(C_Item.GetItemInfoInstant, x.d.id)
+    if ok and x.other and ns.isStr(equipLoc) and equipLoc ~= "" then slotTxt = _G[equipLoc] end
     if ok and ns.isStr(subType) and subType ~= "" and subType ~= slotTxt then sub = subType end
   end
   local parts = {}
   if ns.isStr(slotTxt) then parts[#parts + 1] = slotTxt end
   if sub then parts[#parts + 1] = sub end
-  parts[#parts + 1] = "iLvl " .. (x.d.ilvl or 0)
+  if not x.other then parts[#parts + 1] = "iLvl " .. (x.d.ilvl or 0) end
   local subLine = table.concat(parts, ", ")
   local p = npc and ns.DropChance and ns.DropChance(npc, x.d.id)
   if x.recipe then
@@ -2806,6 +2807,7 @@ local function fillLoot(c, x, npc)
     local who = ns:RecipeKnowers(e)
     subLine = (e.prof or "Recette") .. (ns:RecipeKnown(e) and " · |cff59ff70tu la connais|r" or "")
       .. (#who > 0 and (" · connue par " .. table.concat(who, ", ", 1, math.min(3, #who)) .. (#who > 3 and "…" or "")) or " · personne dans la guilde")
+  elseif x.other then subLine = subLine ~= "" and subLine or ns.Tr("Objet")
   elseif not x.wear then subLine = subLine .. " · |cff999999autre classe|r"
   elseif not ns:IsOpen(x.d) then subLine = subLine .. " · |cffff8000" .. ns.OpenDateText(x.d) .. "|r" end
   if p then subLine = ns.ChanceText(p) .. " · " .. subLine end
@@ -3070,8 +3072,11 @@ local function bossRecipes(npc)
       end
     end
   end
-  local out = {}
-  for _, spell in ipairs(recipesByBoss[npc] or {}) do
+  local out, spells = {}, {}
+  for _, n in ipairs({ npc, unpack(ns.BOSS_TWIN and ns.BOSS_TWIN[npc] or {}) }) do
+    for _, spell in ipairs(recipesByBoss[n] or {}) do if not spells[spell] then spells[spell] = true; spells[#spells + 1] = spell end end
+  end
+  for _, spell in ipairs(spells) do
     local e = ns:RecipeBySpell(spell)
     if e and e.r and e.r.teach then out[#out + 1] = { d = { id = e.r.teach, ilvl = 0 }, wear = false, gain = 0, recipe = e } end
   end
@@ -3157,6 +3162,10 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   -- Puis les recettes qu'il peut donner (pas avec « Pour moi » : elles ne t'améliorent pas)
   local recipes = hub.instMine and {} or bossRecipes(sel.npc)
   for _, x in ipairs(recipes) do items[#items + 1] = x end
+  -- Et le reste de son butin connu (chemise, cartouchière…)
+  if not hub.instMine then
+    for _, id in ipairs(ns.BOSS_OTHER_LOOT and ns.BOSS_OTHER_LOOT[sel.npc] or {}) do items[#items + 1] = { d = { id = id, ilvl = 0 }, wear = false, gain = 0, other = true } end
+  end
   local top = items[1] or sel.items[1]
   setBossPortrait(b.portrait, sel.npc, top and itemIcon(top.d.id) or nil)
   pcall(b.ring.SetVertexColor, b.ring, rgb(accent()))
