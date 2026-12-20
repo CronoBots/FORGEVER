@@ -13,6 +13,45 @@ local BY_CLASS = {
   boots = { Alliance = { 8951, 8952, 8953, 8954, 8955, 8956, 0, 8958, 8959 }, Horde = { 9016, 9017, 9018, 0, 9019, 9020, 8957, 9021, 9022 } },
   chest = { Alliance = { 8999, 9000, 9001, 9002, 9003, 9004, 0, 9005, 9006 }, Horde = { 9007, 9008, 9014, 0, 9009, 9010, 9011, 9012, 9013 } },
 }
+-- Numéros que Forever donne à ces quêtes (forever.warcraftdb.com, 20/12/2026 : mêmes noms, objets et donneurs) ; le
+-- paladin de la Horde et le chaman de l'Alliance n'ont que ceux-là. Une étape compte faite avec l'un ou l'autre numéro.
+local FOREVER_IDS = {
+  bracers = { Alliance = { 84147, 84148, 84149, 84150, 84151, 84152, 97447, 84153, 84154 }, Horde = { 84155, 84156, 84157, 97411, 84158, 84159, 84160, 84161, 84162 } },
+  belt = { Alliance = { 84163, 84164, 84165, 84166, 84167, 84168, 97448, 84169, 84170 }, Horde = { 84171, 84172, 84173, 97412, 84174, 84175, 84176, 84177, 84178 } },
+  boots = { Alliance = { 84179, 84180, 84181, 84182, 84183, 84184, 97449, 84185, 84186 }, Horde = { 84187, 84188, 84189, 97413, 84190, 84191, 84192, 84193, 84194 } },
+  chest = { Alliance = { 84195, 84196, 84197, 84198, 84199, 84200, 97450, 84201, 84202 }, Horde = { 84203, 84204, 84205, 97414, 84206, 84207, 84208, 84209, 84210 } },
+}
+ns._SetDonjonForeverIDs = FOREVER_IDS -- (tests)
+-- Objectif des huit quêtes sans ancien numéro (infobulles françaises de Wowhead Forever, forever.warcraftdb.com) ;
+-- niveaux, donneur et lieu : ceux de la même étape pour une autre classe du même camp
+local NEW_TEXT = {
+  [97411] = { "Procurez-vous 15 échantillons de venin de Silithus et 20 pièces d'or, et apportez-les avec une paire de brassards de Sancteforge à Mokvar, à Orgrimmar.", "Acquire 15 Silithus Venom Samples and 20 gold and bring them along with a set of Lightforge Bracers to Mokvar in Orgrimmar." },
+  [97412] = { "Apportez une ceinture de Sancteforge et une paire de gantelets de Sancteforge à Mokvar à Orgrimmar.", "Bring a Lightforge Belt and a set of Lightforge Gauntlets to Mokvar in Orgrimmar." },
+  [97413] = { "Retournez voir Mokvar à Orgrimmar avec des bottes de Sancteforge, des cuissards de Sancteforge et des spallières de Sancteforge.", "Return to Mokvar in Orgrimmar with a set of Lightforge Boots, Lightforge Legplates and Lightforge Spaulders." },
+  [97414] = { "Donnez votre casque de Sancteforge et votre cuirasse de Sancteforge à Mokvar.", "Give Mokvar your Lightforge Helm and Lightforge Breastplate." },
+  [97447] = { "Procurez-vous 15 échantillons de sang du Berceau-de-l'Hiver et 20 pièces d'or, et apportez-les avec une paire de manchettes des éléments à Deliana, à Forgefer.", "Acquire 15 Winterspring Blood Samples and 20 gold and bring them along with a set of Bindings of the Elements to Deliana in Ironforge." },
+  [97448] = { "Apportez une corde des éléments et une paire de gantelets des éléments à Deliana, à Forgefer.", "Bring a Cord of the Elements and a set of Gauntlets of the Elements to Deliana in Ironforge." },
+  [97449] = { "Retournez voir Deliana à Forgefer avec des bottes des éléments, un kilt des éléments et des espauliers des éléments.", "Return to Deliana in Ironforge with a set of Boots of Elements, Kilt of Elements and Pauldrons of Elements." },
+  [97450] = { "Donnez votre coiffe des éléments et votre haubergeon des éléments à Deliana.", "Give Deliana your Coif of Elements and Vest of Elements." },
+}
+-- Fiches (ns.ATTUNE_QUESTS) des numéros de Forever, prises sur l'ancien numéro de la même classe ; une fois
+local filled
+local function fillForeverIDs()
+  local A = ns.ATTUNE_QUESTS
+  if filled or not A then return end
+  filled = true
+  for part, byFaction in pairs(FOREVER_IDS) do
+    for faction, ids in pairs(byFaction) do
+      local any
+      for i, old in ipairs(BY_CLASS[part][faction]) do if old > 0 and A[old] then any = any or A[old]; A[ids[i]] = A[ids[i]] or A[old] end end
+      for i, old in ipairs(BY_CLASS[part][faction]) do
+        local new, t = ids[i], NEW_TEXT[ids[i]]
+        if old == 0 and any and t and not A[new] then A[new] = { any[1], any[2], any[3], any[4], t[1], t[2] } end
+      end
+    end
+  end
+end
+ns._SetDonjonFill = fillForeverIDs -- (tests)
 -- Les quatre boss à appeler : { objet à rapporter, où, quête de l'objet (gauche, droite), quête de l'amulette (gauche, droite), boss, donjon }
 local SUMMON = {
   grayhoof = { 22226, "Silithus, Ruche'Regal", 8962, 8986, 8966, 8989, "Mor Grayhoof", "Pic Rochenoire inférieur, salle du maître de guerre Voone" },
@@ -29,7 +68,13 @@ local function chain(faction, class)
   local H = faction == "Horde"
   local function own(part)
     local q = {}
-    for i, c in ipairs(CLASSES) do local id = BY_CLASS[part][faction][i]; if id > 0 and (c == class or not class) then q[#q + 1] = id end end
+    for i, c in ipairs(CLASSES) do
+      if c == class or not class then
+        local id = BY_CLASS[part][faction][i]
+        if id > 0 then q[#q + 1] = id end
+        q[#q + 1] = FOREVER_IDS[part][faction][i]
+      end
+    end
     if #q == 0 then for _, id in ipairs(BY_CLASS[part][faction]) do if id > 0 then q[#q + 1] = id end end end
     return q
   end
@@ -77,6 +122,7 @@ end
 local made
 -- La chaîne de ton personnage, au format des accès (voir ns:AttuneProgress)
 function ns.DungeonSet()
+  fillForeverIDs()
   local faction = UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance"
   local _, class = UnitClass("player")
   if not made or made.faction ~= faction or made.class ~= class then

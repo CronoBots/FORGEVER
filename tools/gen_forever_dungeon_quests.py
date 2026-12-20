@@ -205,6 +205,11 @@ CHAINS = {
     796: ('scarlet-monastery', [(96800, True, (), 'A')]),
     2057: ('scholomance', [(97168, False, (), 'A'), (97169, True, (97168,), 'A')]),
     1176: ('zulfarrak', [(96775, True, (), 'H'), (96770, True, (), 'A')]),
+    # Relecture du 20/12/2026 (fiches forever.warcraftdb.com et Wowhead Forever : objectif, donneur, suite « Series ») :
+    1584: ('blackrock-depths', [(97197, True, (), 'H')]),  # Fragment of the Firelands (Alaana Stormwalker, Mulgore)
+    2159: ('onyxias-lair', [(7495, True, (), 'A'), (7490, True, (), 'H')]),  # tête d'Onyxia (objets 18423, 18422)
+    16597: ('hyjal-summit', [(93314, True, (), ''), (99600, True, (93314,), ''), (99602, True, (99600,), '')]),
+    16871: ('barrow-deeps', [(96265, True, (), ''), (96266, False, (96265,), ''), (97267, True, (), '')]),
 }
 
 C = sys.argv[1]

@@ -157,7 +157,7 @@ check("quête rendue : fiche republiée pour la guilde", republished)
 -- Set de donjon : la suite de quêtes de Deliana ou de Mokvar, à part des accès (ns.ATTUNEMENTS garde son ordre)
 ns:ShowHub("attune")
 local S = ns.DungeonSet()
-check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 1 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
+check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 2 and S.steps[1].q[2] == 84162 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
 check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
 check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 14)
 local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end

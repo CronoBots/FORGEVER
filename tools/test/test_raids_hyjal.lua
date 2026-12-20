@@ -71,7 +71,7 @@ for _, zid in ipairs({ HYJAL, SAISONS }) do
   end
 end
 WFOHubFrame.instSel, WFOHubFrame.instTab = SAISONS, "boss"; ns:ShowHub("instances")
-check("sous-titre : 9 boss, tous au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 9 boss. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
+check("sous-titre : 9 boss, tous au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 9 boss · 2 quêtes. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
 WFOHubFrame.instSel = nil
 
 ---------------------------------------------------------------------------

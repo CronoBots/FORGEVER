@@ -77,6 +77,52 @@ function ns.OpenTokenSets(id)
   return true
 end
 
+-- Purification d'un jeton corrompu chez Loren Ravenlock (mont Hyjal 68,6 47,6, PNJ 268044) : une quête par jeton, qui
+-- demande deux objets de boss de donjon. Relevé sur Wowhead Forever le 20/12/2026 (fiches des quêtes et du PNJ, infobulles
+-- des objets) : [jeton] = { quête, nom anglais, { objet, boss }, { objet, boss } }
+local LOREN = { npc = 268044, map = 2482, x = 68.6, y = 47.6 }
+local EYES = { { 285808, 10429 }, { 285868, 10363 } }               -- Pic Rochenoire : Rend Main-Noire, Drakkisath
+local MANTLE = { { 285872, 10812 }, { 285873, 10440 } }             -- Stratholme : Balnazzar (« Dathrohan » dans le texte de la quête), baron Rivendare
+local HEARTS = { { 285951, 262127 }, { 285952, 261809 } }           -- Terrasse du Façonneur : matriarche, Nanaya
+local BLOOD = { { 285949, 11496 } }                                 -- Hache-tripes : Immol'thar
+local JEWELS = { { 285953, -14324 } }                               -- Hache-tripes : coffre du tribut des Gordok
+local FROST = { { 285960, 10508 }, { 285962, 1853 } }               -- Scholomance : Ras Murmegivre, Gandling
+ns.TOKEN_QUESTS = {
+  [279031] = { 98970, "The Eyes of the Spire", EYES }, [279032] = { 98974, "The Eyes of the Spire", EYES },
+  [279033] = { 98969, "The Eyes of the Spire", EYES },
+  [279028] = { 99004, "The Weight of the World", MANTLE }, [279029] = { 98979, "The Weight of the World", MANTLE },
+  [279030] = { 98981, "The Weight of the World", MANTLE },
+  [279024] = { 99020, "Heart of Flesh, Heart of Stone", HEARTS }, [279025] = { 99025, "Heart of Flesh, Heart of Stone", HEARTS },
+  [279026] = { 99019, "Heart of Flesh, Heart of Stone", HEARTS },
+  [279034] = { 99008, "Blood Pact", BLOOD }, [279035] = { 99010, "Blood Pact", BLOOD }, [279036] = { 99015, "Blood Pact", BLOOD },
+  [279037] = { 99033, "A Kingly Tribute", JEWELS }, [279038] = { 99030, "A Kingly Tribute", JEWELS },
+  [279039] = { 99027, "A Kingly Tribute", JEWELS },
+  [279040] = { 99042, "The Path of Frost", FROST }, [279041] = { 99039, "The Path of Frost", FROST },
+  [279042] = { 99036, "The Path of Frost", FROST },
+}
+ns.TOKEN_LOREN = LOREN
+local function questDone(q)
+  if not (q and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return false end
+  local ok, v = pcall(C_QuestLog.IsQuestFlaggedCompleted, q)
+  return ok and v == true
+end
+-- Lignes de la purification d'un jeton (infobulle du jeton et de ses pièces)
+local function tokenQuestLines(tip, token)
+  local t = ns.TOKEN_QUESTS[token or 0]
+  if not t then return end
+  local name = (t[1] and ns.QuestTitle and ns.QuestTitle(t[1], t[2])) or t[2]
+  local state = questDone(t[1]) and ("|cff40ff40" .. ns.Tr("faite") .. "|r") or ""
+  ns.TrAdd2(tip, "|cffffd100" .. ns.Tr("À purifier") .. "|r", name .. (state ~= "" and (" · " .. state) or ""), 1, 1, 1, 1, 1, 1)
+  local parts = {}
+  for _, r in ipairs(t[3]) do
+    local who = r[2] < 0 and ns.Tr("coffre du tribut des Gordok") or (ns.NpcName and ns.NpcName(r[2])) or "?"
+    parts[#parts + 1] = ns:ItemLinkOrName(r[1]) .. " (" .. who .. ")"
+  end
+  ns.TrAdd(tip, "|cff9a9a9a" .. ns.Tr("Apporte") .. " " .. table.concat(parts, ", ") .. "|r", 1, 1, 1, true)
+  ns.TrAdd(tip, "|cff9a9a9a" .. string.format(ns.Tr("Chez Loren Ravenlock, mont Hyjal (%.1f, %.1f)"), LOREN.x, LOREN.y) .. "|r", 1, 1, 1, true)
+end
+ns._TokenQuestLines = tokenQuestLines -- (tests)
+
 -- Infobulles : sur un jeton, ce qu'il donne ; sur une pièce, le jeton qui la donne
 table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
   if not (id and ns.opts and ns.opts.tooltip) then return end
@@ -95,8 +141,10 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
     end
     if #others > 0 then ns.TrAdd(tip, "|cff9a9a9a" .. ns.Tr(n > 0 and "Aussi pour" or "Pour") .. " : " .. table.concat(others, ", ") .. "|r", 1, 1, 1, true) end
     if n == 0 then ns.TrAdd(tip, "|cff9a9a9a" .. ns.Tr("Pas pour ta classe") .. "|r") end
+    tokenQuestLines(tip, token)
   else
     head()
     ns.TrAdd2(tip, "|cffffd100" .. ns.Tr("Tombe en jeton") .. "|r", ns:ItemLinkOrName(token), 1, 1, 1, 1, 1, 1)
+    tokenQuestLines(tip, token)
   end
 end)
