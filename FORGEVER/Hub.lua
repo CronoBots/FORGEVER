@@ -2444,7 +2444,9 @@ local function updateArmory(keepModel)
   end
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
+    local gs = ns.GearScoreOn() and ns:MyGearScore()
     a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
+      .. (gs and ("  ·  " .. ns.GearScoreText(gs)) or "")
       .. (nStar > 0 and string.format("  ·  |cffffd100★ %d au meilleur|r", nStar) or ""))
     a.summary:SetTextColor(rgb(s.muted))
   end

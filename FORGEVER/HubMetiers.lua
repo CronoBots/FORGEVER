@@ -930,7 +930,15 @@ drawDetail = function(v)
     end
     d.comps:Restyle()
     d.comps.title:SetText(e.made > 1 and ("Composants pour " .. e.made) or "Composants")
-    d.comps.right:SetText(total > 0 and ((unknown > 0 and "au moins " or "environ ") .. ns.MoneyText(math.floor(total + 0.5))) or "prix inconnus")
+    -- Bénéfice : vente à l'hôtel des ventes (commission et dépôt déduits) moins le coût des composants
+    local profit
+    local sale = e.item and unknown == 0 and total > 0 and ns:AHPrice(e.item)
+    if sale then
+      local net = (sale * (1 - ns.AHCutRate()) - (ns:AHDepositFor(e.item) or 0)) * math.max(1, e.made or 1)
+      local g = math.floor(net - total + 0.5)
+      profit = "  ·  " .. (g >= 0 and ("|cff4dff66" .. ns.FrEn("bénéfice", "profit") .. " " .. ns.MoneyText(g) .. "|r") or ("|cffff6666" .. ns.FrEn("perte", "loss") .. " " .. ns.MoneyText(-g) .. "|r"))
+    end
+    d.comps.right:SetText((total > 0 and ((unknown > 0 and "au moins " or "environ ") .. ns.MoneyText(math.floor(total + 0.5))) or "prix inconnus") .. (profit or ""))
     local q = d.q
     q:ClearAllPoints(); q:SetPoint("TOPLEFT", 12, -cy - 5)
     q.edit:Restyle(); q.less:Restyle(); q.more:Restyle(); q.add:Restyle()

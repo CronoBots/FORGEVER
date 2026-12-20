@@ -12,6 +12,7 @@ local CORNERS = {
 
 ns.ConfortDefine("infobulles", "Objets", {
   { key = "shortStats", label = "Bonus verts en version courte", desc = "« Équipé : Augmente de 1 % vos chances de toucher » devient « +1 % Toucher ». Les lignes que l'addon ne connaît pas restent telles quelles.", def = false, ofa = "shortStats" },
+  { key = "tipItemLevel", label = "Niveau d'objet", desc = "Le niveau de la pièce, dans son infobulle.", def = false, ofa = "tipItemLevel" },
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
@@ -43,6 +44,8 @@ ns.ConfortDefine("equip", "Dans tes sacs", {
 ns.ConfortDefine("equip", "Ton équipement", {
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
+  { key = "gearScore", label = "Gear Score", desc = "Le nombre que les joueurs connaissent, d'après le niveau et la qualité de chaque pièce portée. Sur ta fiche, la page Équipement, tes ensembles et tes personnages.",
+    def = false, ofa = "gearScore", changed = function() if ns.RefreshHub then pcall(ns.RefreshHub, ns) end; if ns.UpdateCharacterSheet then pcall(ns.UpdateCharacterSheet, ns) end end },
   { key = "levelWeights", label = "Scores adaptés à ton niveau", desc = "Avant le niveau 60, l'Endurance et l'Esprit comptent plus, et chaque stat pèse ce qu'elle vaut à ton niveau.",
     def = false, changed = function() ns._lvlW = nil; if ns.InvalidateCaches then ns:InvalidateCaches("poids") end; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
   { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
@@ -61,6 +64,9 @@ ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe.",
     more = { { key = "tooltipSpecsPick", kind = "action", button = "Choisir…", run = function() ns:ShowTipSpecChoice() end } } },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
+  { key = "bisTipList", parent = "tooltipBis", kind = "choice", def = "pre", label = "Quelle liste", desc = "Celle d'avant raid, celle qui compte le butin de raid (palier 1), ou les deux.", ofa = "bisTipList",
+    options = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "both", "Les deux" } },
+    fromOfa = function(v) return (v == "pre" or v == "raid" or v == "both") and v or nil end, changed = function() ns._bisSpecs = nil end },
   { key = "bisTipClass", parent = "tooltipBis", label = "Seulement ta classe", desc = "Les autres classes ne sont pas citées.", def = false, ofa = "bisTipClass" },
   { key = "bisTipSpec", parent = "tooltipBis", label = "Seulement ta spé", desc = "Celle choisie pour les scores de l'addon.", def = false, ofa = "bisTipSpec" },
   { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage (sacs, banque, courrier, ventes) et dans la banque de guilde. Aussi pour les monnaies." },

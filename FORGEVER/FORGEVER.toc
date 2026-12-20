@@ -90,6 +90,7 @@ ConfortFamilier.lua
 ConfortCourse.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
+GearScore.lua
 Jetons.lua
 ConfortCadres.lua
 ConfortSacsIcones.lua

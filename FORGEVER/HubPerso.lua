@@ -2078,7 +2078,7 @@ PAGE_FUNCS.chars = function()
         sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
           .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
           .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
-        right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
+        right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0) .. ((c.gs and ns.GearScoreOn()) and ("  " .. ns.GearScoreText(c.gs)) or ""), pct = c.pct,
         rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,
         onClick = function() CS.open = (not open) and key or nil; ns:ShowHub("chars") end,
         onRightClick = key ~= ns.charKey and function() charMenu(key, c) end or nil }

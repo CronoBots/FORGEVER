@@ -167,7 +167,7 @@ function ns:RecordProgress()
   self.db.chars = self.db.chars or {}
   local _, class = UnitClass("player")
   self.db.chars[self.charKey] = { class = class, level = UnitLevel("player"), spec = self:GetProfile().name,
-    ilvl = entry.ilvl, score = entry.score, pct = entry.pct, t = time() }
+    ilvl = entry.ilvl, score = entry.score, pct = entry.pct, t = time(), gs = ns.MyGearScore and self:MyGearScore() or nil }
 end
 
 ---------------------------------------------------------------------------

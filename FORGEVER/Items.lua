@@ -1112,11 +1112,13 @@ end
 -- anneaux et bijoux forment la meilleure paire, ils sont tous deux BiS ; ex aequo entre les sources : même rang.
 -- Ta spé du moment, si les guides ne la traitent pas (Survie en mêlée…) : BiS d'après la simulation WoWSims.
 local BIS_DEPTH = 5
-local bisIndex -- [objet] = { spé, emplacement, spé, emplacement… }, fait au premier objet survolé
-local bisSpecN -- [classe] = nombre de spés classées
-local function bisSetup()
-  bisIndex, bisSpecN = {}, {}
-  for key, groups in pairs(ns.BIS_CONSENSUS or {}) do
+-- Par liste (« pre » avant raid, « raid ») : { [objet] = { spé, emplacement, … } , [classe] = nombre de spés classées },
+-- fait au premier objet survolé
+local bisIdx = {}
+local function bisSetup(which, src)
+  local bisIndex, bisSpecN = {}, {}
+  bisIdx[which] = { bisIndex, bisSpecN }
+  for key, groups in pairs(src or {}) do
     local p = ns.PROFILES[key]
     if p then
       bisSpecN[p.class] = (bisSpecN[p.class] or 0) + 1
@@ -1144,17 +1146,23 @@ local function bisSpecName(key)
   end
   return same and (base .. " (" .. detail .. ")") or base
 end
-function ns:BisSpecs(id)
-  if not (id and ns.BIS_CONSENSUS) then return nil end
-  if not bisIndex then bisSetup() end
+-- which : « raid » pour les listes qui comptent le butin de raid (palier 1), sinon celles d'avant raid
+function ns:BisSpecs(id, which)
+  which = which == "raid" and "raid" or "pre"
+  local SRC = which == "raid" and ns.BIS_RAID or ns.BIS_CONSENSUS
+  if not (id and SRC) then return nil end
+  if not bisIdx[which] then bisSetup(which, SRC) end
+  local bisIndex, bisSpecN = bisIdx[which][1], bisIdx[which][2]
   local active = self:GetProfileKey()
-  local variant = not ns.BIS_CONSENSUS[active] and ns.PROFILES[active] and self:IsRankBis(id, active)
+  local variant = which == "pre" and not ns.BIS_CONSENSUS[active] and ns.PROFILES[active] and self:IsRankBis(id, active)
   local at = bisIndex[id]
   if not at and not variant then return nil end
   local fac, today = self:PlayerInfo().faction or 0, ns.ContentToday()
-  local sig = fac .. "|" .. tostring(today) .. "|" .. tostring(active)
-  local cache = self._bisSpecs
-  if not cache or cache.sig ~= sig then cache = { sig = sig }; self._bisSpecs = cache end
+  local sig = fac .. "|" .. tostring(today) .. "|" .. tostring(active) .. "|" .. which
+  local all = self._bisSpecs or {}
+  self._bisSpecs = all
+  local cache = all[which]
+  if not cache or cache.sig ~= sig then cache = { sig = sig }; all[which] = cache end
   if cache[id] ~= nil then return cache[id] or nil end
   local function open(item, sourced)
     local d = ns.DBItem(item)
@@ -1164,7 +1172,7 @@ function ns:BisSpecs(id)
   if at and open(id) then
     for i = 1, #at, 2 do
       local key, g = at[i], at[i + 1]
-      local list, mine = ns.BIS_CONSENSUS[key][g], nil
+      local list, mine = SRC[key][g], nil
       for _, v in ipairs(list) do if v[1] == id then mine = v[5] end end
       local r = 1
       for _, v in ipairs(list) do if v[5] < mine and open(v[1], true) then r = r + 1 end end

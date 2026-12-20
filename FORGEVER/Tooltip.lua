@@ -224,8 +224,8 @@ local function classLabel(class)
   end
   return CLASS_LABEL[class] or class
 end
-local function BisLines(id, bound)
-  local rows = ns.BisSpecs and ns:BisSpecs(id)
+local function BisLines(id, bound, which)
+  local rows = ns.BisSpecs and ns:BisSpecs(id, which)
   if not rows then return nil end
   local mine, groups, at = ns:PlayerInfo().class, {}, {}
   -- Réglages : seulement ta classe, ou seulement ta spé (une ligne « toutes les spés » de ta classe la comprend)
@@ -243,7 +243,7 @@ local function BisLines(id, bound)
     end
   end
   if #groups == 0 then return nil end
-  local title, out = "|cffffd100BiS · Pré-raid|r", {}
+  local title, out = which == "raid" and "|cffffd100BiS · Raid|r" or "|cffffd100BiS · Pré-raid|r", {}
   for _, g in ipairs(groups) do
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class]
     local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"
@@ -402,11 +402,15 @@ local function OnTooltipItem(tooltip)
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head, held and n or nil) end
   -- Classes et spés pour qui l'objet est BiS
   if ns.db and id and ns:Opt("tooltipBis") ~= false and not isCompareTip(tooltip) then
-    local okB, bl = pcall(BisLines, id, bound)
-    if okB and bl then
-      head()
-      if #bl > 1 then ns.TrAdd(tooltip, " ") end
-      for _, l in ipairs(bl) do dbl(l[1], l[2]) end
+    -- Liste choisie (Réglages) : avant raid, raid (palier 1), ou les deux
+    local pick = ns.Confort and ns:Confort("bisTipList") or "pre"
+    for _, which in ipairs(pick == "both" and { "pre", "raid" } or { pick == "raid" and "raid" or "pre" }) do
+      local okB, bl = pcall(BisLines, id, bound, which)
+      if okB and bl then
+        head()
+        if #bl > 1 then ns.TrAdd(tooltip, " ") end
+        for _, l in ipairs(bl) do dbl(l[1], l[2]) end
+      end
     end
   end
 end

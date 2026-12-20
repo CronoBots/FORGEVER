@@ -740,7 +740,8 @@ function ns:GearSetLines()
   for _, x in ipairs(self:GearSets()) do
     if x.set then
       local queue, missing = self:GearSetPlan(x.key)
-      t[#t + 1] = x.name .. " : " .. ((#queue == 0 and #missing == 0) and "|cff4dff66porté|r"
+      local gs = ns.GearScoreOn() and type(x.set.s) == "table" and ns.GearScoreOf(x.set.s, select(2, UnitClass("player")))
+      t[#t + 1] = x.name .. (gs and (" (" .. ns.GearScoreText(gs) .. ")") or "") .. " : " .. ((#queue == 0 and #missing == 0) and "|cff4dff66porté|r"
         or (#missing > 0 and "|cffff9a40" .. #missing .. " introuvable" .. (#missing > 1 and "s" or "") .. "|r" or "|cffffd100" .. #queue .. " à changer|r"))
     end
   end

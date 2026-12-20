@@ -9,7 +9,7 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local ROLE = { o = "Attaque", d = "Défense", g = "Général" }
-local VIEWS = { { "fam", "Familles" }, { "abi", "Techniques" }, { "rare", "Bêtes rares" }, { "trainer", "Maîtres des familiers" } }
+local VIEWS = { { "fam", "Familles" }, { "abi", "Techniques" }, { "zone", "Zone actuelle" }, { "rare", "Bêtes rares" }, { "trainer", "Maîtres des familiers" } }
 
 local function en() return ns.LANG == "en" end
 local function word(w) return (not en() and ns.PET_WORDS_FR and ns.PET_WORDS_FR[w]) or w end
@@ -212,6 +212,49 @@ local function abilityRows(list, q, fam)
   end
 end
 
+-- Zone actuelle : les bêtes d'ici qui enseignent un rang que tu n'as pas encore, rang par rang. Au choix : seulement celles
+-- que tu peux apprivoiser à ton niveau (le plus haut niveau de la bête), aussi les techniques dont l'alerte est coupée
+local function zoneRows(list, q)
+  local okM, map = pcall(C_Map and C_Map.GetBestMapForUnit or function() end, "player")
+  map = okM and ns.isNum(map) and map or nil
+  local here = map and mapName(map)
+  local lvl = UnitLevel and UnitLevel("player") or 60
+  local onlyTame, withMuted = S.zoneTame ~= false, S.zoneMuted == true
+  local function inZone(b)
+    if map and b[3] == map then return true end
+    return here ~= nil and b[3] == 0 and b[6] > 0 and ns.ZoneName ~= nil and ns.ZoneName(b[6]) == here
+  end
+  local function tameable(b)
+    local lo = tonumber(tostring(b[2] or ""):match("^(%d+)") or "")
+    return not lo or lo <= lvl
+  end
+  for _, a in ipairs(ns.PET_ABILITIES or {}) do
+    local muted = a[3] == "w" and ns.PetAlertIgnored and ns.PetAlertIgnored(a[1])
+    if a[3] == "w" and (withMuted or not muted) then
+      local best = ns:PetBestRank(a)
+      for i, r in ipairs(a.r) do
+        local known = i <= best or (r[4] > 0 and ns.PetSpellKnown and ns.PetSpellKnown(r[4]))
+        if not known then
+          local beasts = {}
+          for _, b in ipairs(r.f or {}) do
+            if inZone(b) and (not onlyTame or tameable(b)) and beastHit(b, q) then beasts[#beasts + 1] = b end
+          end
+          if #beasts > 0 then
+            list[#list + 1] = { header = abilityName(a) .. " · " .. string.format(ns.FrEn("rang %d", "rank %d"), i), count = #beasts }
+            for _, b in ipairs(beasts) do
+              local go = goTo(b)
+              list[#list + 1] = { title = ns.PetNpcName(b[1], b[7]), icon = "Interface\\Icons\\" .. a[2], quality = 1,
+                sub = string.format(ns.FrEn("%s · niveau %s · %s", "%s · level %s · %s"), word(b[8] or ""), b[2], place(b)),
+                right = go and ns.Tr("Repère") or nil, onClick = go }
+            end
+          end
+        end
+      end
+    end
+  end
+  return here
+end
+
 local function rareRows(list, q, fam)
   for _, b in ipairs(ns.PET_RARES or {}) do
     local name = ns.PetNpcName(b[1], b[7])
@@ -256,9 +299,18 @@ PAGE_FUNCS.pets = function()
     local ok, t = pcall(ns.PetFamiliesOwned)
     if ok and type(t) == "table" then owned = t end
   end
+  if S.view == "zone" then
+    ns._ToolChoice(2, "Bêtes", { { true, "À ton niveau" }, { false, "Toutes" } }, S.zoneTame ~= false, function(v) S.zoneTame = v; resetScroll(); redraw() end)
+    ns._ToolChoice(3, "Alertes coupées", { { false, "Cachées" }, { true, "Montrées" } }, S.zoneMuted == true, function(v) S.zoneMuted = v; resetScroll(); redraw() end)
+  end
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
-  if S.view == "abi" then abilityRows(list, q, S.fam or nil)
+  if S.view == "zone" then
+    local here = zoneRows(list, q)
+    showRows(list, here and string.format(ns.FrEn("Aucune bête de %s ne t'apprend un rang qui te manque.", "No beast in %s teaches a rank you are missing."), here)
+      or "Zone inconnue.")
+    return
+  elseif S.view == "abi" then abilityRows(list, q, S.fam or nil)
   elseif S.view == "rare" then rareRows(list, q, S.fam or nil)
   elseif S.view == "trainer" then trainerRows(list, q)
   else familyRows(list, q, owned) end

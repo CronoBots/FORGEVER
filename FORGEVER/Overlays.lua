@@ -308,7 +308,8 @@ function ns:UpdateCharacterSheet()
     if enabled then
       local bis = 0
       for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
-      self.avgText:SetText(string.format("iLvl moyen %.1f%s%s", self:AverageItemLevel(),
+      local gs = ns.GearScoreOn() and self:MyGearScore()
+      self.avgText:SetText(string.format("iLvl moyen %.1f%s%s%s", self:AverageItemLevel(), gs and ("  ·  " .. ns.GearScoreText(gs)) or "",
         bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
         toEnchant > 0 and string.format("  ·  |cffff4040%d à enchanter|r", toEnchant) or ""))
       self.avgText:Show()
