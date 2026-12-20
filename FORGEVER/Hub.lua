@@ -260,10 +260,10 @@ SKINS.polar = { label = "Polaire", flat = true,
 -- foncée ») : les dessins des fenêtres du jeu (cadre métallique ButtonFrameTemplateNoPortrait des NineSliceLayouts de
 -- Blizzard, fond de pierre « UI-Background-Rock-Brown »), titres dorés comme le jeu, tons chauds plus clairs que les
 -- hauts faits pour lire les longues listes
-SKINS.official = { label = "Officiel", official = true,
-  bg = { 0.135, 0.108, 0.082 }, header = { 0.17, 0.13, 0.09 }, side = { 0.11, 0.088, 0.066 },
-  panel = { 0.165, 0.132, 0.1 }, row = { 0.175, 0.14, 0.105 }, hover = { 0.25, 0.195, 0.13 }, border = { 0.42, 0.34, 0.21 },
-  text = { 1, 1, 1 }, muted = { 0.8, 0.74, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
+SKINS.official = { label = "Officiel", official = true, flat = true,
+  bg = { 0.1, 0.1, 0.1 }, header = { 0.12, 0.12, 0.12 }, side = { 0.085, 0.085, 0.085 },
+  panel = { 0.11, 0.11, 0.11 }, row = { 0.13, 0.13, 0.13 }, hover = { 0.22, 0.19, 0.1 }, border = { 0.32, 0.3, 0.26 },
+  text = { 1, 1, 1 }, muted = { 0.62, 0.62, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
 local function skin() return SKINS[(ns.db and ns.db.skin) or "polar"] or SKINS.polar end
@@ -288,7 +288,8 @@ local FONT_FILES = { regular = MEDIA .. "Fonts\\Inter-Regular.ttf", medium = MED
 local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = { "regular", 13 }, GameFontHighlightSmall = { "regular", 11 },
   GameFontNormalLarge = { "bold", 16 }, GameFontNormalHuge = { "bold", 24 }, GameFontDisableSmall = { "regular", 10 } }
 local function setFont(obj, kind, size)
-  local ok, res = pcall(obj.SetFont, obj, FONT_FILES[kind] or FONT_FILES.regular, size, "")
+  local O = ns._Off -- (thème « Officiel » : la police des fenêtres du jeu)
+  local ok, res = pcall(obj.SetFont, obj, (O and O.font) or FONT_FILES[kind] or FONT_FILES.regular, size, "")
   if ok and res ~= false then return end
   local base = _G.GameFontHighlight
   local path, _, flags
@@ -360,13 +361,25 @@ end
 -- Cadre arrondi : bordure d'un pixel + fond (on : cadre dont il prend la place ; sub : sous-couche de la bordure)
 local function box(owner, layer, r, on, sub)
   sub = sub or 0
-  local b = { border = roundRect(owner, layer, sub, r, 0, nil, 0, 0, on), fill = roundRect(owner, layer, sub + 1, r - 1, 1, nil, 0, 0, on) }
+  local b = { border = roundRect(owner, layer, sub, r, 0, nil, 0, 0, on), fill = roundRect(owner, layer, sub + 1, r - 1, 1, nil, 0, 0, on), at = on or owner }
   function b:SetColors(fill, border, fa)
+    if self.inset then self.fill:SetShown(false); self.border:SetShown(false); return end
     self.fill:SetShown(true)
     self.fill:SetColor(fill[1], fill[2], fill[3], fa or 1)
     if border then self.border:SetShown(true); self.border:SetColor(rgb(border)) else self.border:SetShown(false) end
   end
   function b:SetShown(v) self.border:SetShown(v); self.fill:SetShown(v) end
+  -- Thème « Officiel » : la zone intérieure des fenêtres du jeu (fond de marbre et liseré, InsetFrameTemplate)
+  function b:Inset(v)
+    if v and self.insetF == nil then
+      local ok, f = pcall(CreateFrame, "Frame", nil, self.at, "InsetFrameTemplate")
+      self.insetF = ok and f or false
+      if self.insetF then f:ClearAllPoints(); f:SetAllPoints(self.at) end
+    end
+    self.inset = (v and self.insetF) and true or false
+    if self.insetF then self.insetF:SetShown(self.inset) end
+    if self.inset then self.fill:SetShown(false); self.border:SetShown(false) end
+  end
   return b
 end
 -- Dégradé d'un bord vers l'autre : « right » = opaque à gauche ; « down » = opaque en haut ; « up » = opaque en bas
@@ -414,6 +427,7 @@ local function shadow(owner)
   local l = piece(0, F, F, 1 - F); l:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); l:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
   local r = piece(1 - F, 1, F, 1 - F); r:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); r:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
   local c = piece(F, 1 - F, F, 1 - F); c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
+  owner.shadowT = { tl, tr, bl, br, t, b, l, r, c }
 end
 
 -- Thème partagé avec les petites fenêtres de l'addon (fenêtre du donjon, alerte de boss) : mêmes couleurs,
@@ -428,6 +442,7 @@ ns.Theme = { skin = function() return skin() end, accent = function() return acc
 local function styleButton(b)
   local s, a = skin(), accent()
   local st = b.style
+  if ns._GameButton and ns._GameButton(b, s.official and (st == "primary" or st == "secondary")) then return end
   if st == "primary" then
     local k = b.hover and 1 or 0.9
     b.box:SetColors({ a[1] * k, a[2] * k, a[3] * k }, { a[1] * 0.7, a[2] * 0.7, a[3] * 0.7 })
@@ -494,6 +509,9 @@ local function makeButton(parent, label, w, h, onClick, style)
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; styleButton(self); if self.tip then GameTooltip:Hide() end end)
   b:SetScript("OnClick", onClick)
+  -- (bouton rouge du jeu : enfoncé au clic, comme le vrai)
+  b:SetScript("OnMouseDown", function(self) local r = rawget(self, "red"); if r and r:IsShown() then ns._GameButtonPress(r, true) end end)
+  b:SetScript("OnMouseUp", function(self) local r = rawget(self, "red"); if r and r:IsShown() then ns._GameButtonPress(r, false) end end)
   function b:SetActive(on) self.active = on and true or false; styleButton(self) end
   function b:SetUsable(on) self.disabled = not on; if self.SetEnabled then self:SetEnabled(on and true or false) end; styleButton(self) end
   function b:Restyle() styleButton(self) end
@@ -2861,6 +2879,14 @@ function ns._PaintDecor()
   local d, s, a = hub.decor, skin(), accent()
   local t = ns._Tones()
   local k, well = d.k, d.wellOn
+  if s.official then
+    -- Thème « Officiel » : la page et sa colonne en zones intérieures du jeu, sans bande ni treillis
+    d.card:Inset(true); d.wellBox:Inset(well and true or false)
+    d.band:SetShown(false); d.line:SetShown(false); d.wellMotif:SetShown(false)
+    if not well then d.wellBox.border:SetShown(false); d.wellBox.fill:SetShown(false) end
+    return
+  end
+  d.card:Inset(false); d.wellBox:Inset(false)
   for _, x in ipairs({ { d.card.border, true, s.border }, { d.card.fill, true, t.card }, { d.band, d.stripOn, t.strip },
                        { d.wellBox.border, well, s.border }, { d.wellBox.fill, well, t.well } }) do
     x[1]:SetShown(x[2] and true or false)
@@ -3128,6 +3154,7 @@ local function build()
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -14, 0)
+  f.closeX = close
   setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
   local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", close, "LEFT", -10, 0)
   plus.tip = "Agrandir la fenêtre"
@@ -3377,34 +3404,120 @@ function ns._UpdateBrand()
     hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   end
 end
--- Thème « Officiel » : fond de pierre du jeu sur la couleur du thème, et le cadre métallique des fenêtres du jeu tout
--- autour (dehors : rien de la fenêtre n'est caché) ; faits au premier passage sur ce thème, cachés sur les autres ; un
--- dessin absent du jeu : le thème sans lui
-ns._Off = ns._Off or {} -- (une seule fenêtre : fond de pierre, cadre métallique)
+-- Thème « Officiel » (20/12/2026 : « regarde les fenêtres officielles du jeu, le thème officiel doit être exactement le
+-- même ») : les pièces des fenêtres du jeu, posées comme dans ButtonFrameTemplate (Blizzard_SharedXML,
+-- SharedUIPanelTemplates.xml, branche forever) : cadre métallique ButtonFrameTemplateNoPortrait avec sa barre de titre
+-- au-dessus de la fenêtre, fond UI-Background-Rock en mosaïque et ses traînées du haut, titre doré centré, croix rouge du
+-- jeu (UIPanelCloseButtonDefaultAnchors) ; la page en zone intérieure (InsetFrameTemplate), boutons rouges du jeu, police
+-- du jeu. Faits au premier passage sur ce thème, cachés sur les autres ; un morceau absent du jeu : le thème sans lui.
+ns._Off = ns._Off or {} -- (une seule fenêtre)
 function ns._OfficialArt(f, on)
   local O = ns._Off
-  if on and O.rock == nil then
-    O.rock = f:CreateTexture(nil, "BACKGROUND", nil, 3)
-    O.rock:SetPoint("TOPLEFT", 1, -1); O.rock:SetPoint("BOTTOMRIGHT", -1, 1)
-    O.rockOk = ns.GameArt and ns.GameArt(O.rock, "UI-Background-Rock-Brown") or false
-    O.rock:SetAlpha(0.55)
-    local ok, edge = pcall(CreateFrame, "Frame", nil, f, "NineSlicePanelTemplate")
-    O.metal = false
-    if ok and edge and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
-      edge:SetPoint("TOPLEFT", -6, 6); edge:SetPoint("BOTTOMRIGHT", 6, -6)
-      edge:SetFrameLevel(f:GetFrameLevel() + 40)
+  if on and O.frame == nil then
+    O.frame = false
+    local fr = CreateFrame("Frame", nil, f)
+    fr:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 21) -- (barre de titre du jeu : 21 px au-dessus); fr:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    fr:SetFrameLevel(f:GetFrameLevel() + 60)
+    if fr.EnableMouse then fr:EnableMouse(false) end
+    local ok, edge = pcall(CreateFrame, "Frame", nil, fr, "NineSlicePanelTemplate")
+    if ok and edge and NineSliceUtil and NineSliceUtil.ApplyLayoutByName
+      and pcall(NineSliceUtil.ApplyLayoutByName, edge, "ButtonFrameTemplateNoPortrait") then
+      edge:ClearAllPoints(); edge:SetAllPoints(fr); edge:SetFrameLevel(fr:GetFrameLevel())
       if edge.EnableMouse then edge:EnableMouse(false) end
-      if pcall(NineSliceUtil.ApplyLayoutByName, edge, "ButtonFrameTemplateNoPortrait") then O.metal = edge else edge:Hide() end
+      O.frame, O.metal = fr, edge
+    else
+      if ok and edge then edge:Hide() end
+      fr:Hide()
+    end
+    if O.frame then
+      -- Fond : la pierre du jeu en mosaïque, sous la barre de titre, et ses traînées du haut
+      O.rock = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+      O.rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+      if O.rock.SetHorizTile then O.rock:SetHorizTile(true); O.rock:SetVertTile(true) end
+      O.rock:SetPoint("TOPLEFT", 2, 0); O.rock:SetPoint("BOTTOMRIGHT", -2, 2)
+      local okS, st = pcall(f.CreateTexture, f, nil, "BORDER", "_UI-Frame-TopTileStreaks")
+      if okS and st then st:SetPoint("TOPLEFT", 6, 0); st:SetPoint("TOPRIGHT", -2, 0); O.streaks = st end
+      -- Barre de titre : titre doré centré, et la fenêtre se tire par elle
+      local bar = CreateFrame("Frame", nil, fr)
+      bar:SetPoint("TOPLEFT", fr, "TOPLEFT", 24, -1); bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -24, -1); bar:SetHeight(20)
+      bar:SetFrameLevel(fr:GetFrameLevel() + 10)
+      bar:EnableMouse(true); bar:RegisterForDrag("LeftButton")
+      bar:SetScript("OnDragStart", function() local h = f.header:GetScript("OnDragStart"); if h then h(f.header) end end)
+      bar:SetScript("OnDragStop", function() local h = f.header:GetScript("OnDragStop"); if h then h(f.header) end end)
+      O.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      O.title:SetPoint("TOP", 0, -5); O.title:SetPoint("LEFT"); O.title:SetPoint("RIGHT"); O.title:SetText("FORGEVER")
+      O.bar = bar
+      -- Croix rouge du jeu (en haut à droite du cadre, comme les fenêtres de Forever)
+      local okC, cb = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButtonDefaultAnchors")
+      if not (okC and cb) then
+        okC, cb = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
+        if okC and cb then cb:SetSize(28, 28); cb:ClearAllPoints(); cb:SetPoint("TOPRIGHT", 0, 3) end
+      end
+      if okC and cb then
+        cb:SetFrameLevel(fr:GetFrameLevel() + 12)
+        cb:SetScript("OnClick", function() f:Hide() end)
+        O.close = cb
+      end
     end
   end
-  if O.rock then O.rock:SetShown(on and O.rockOk and true or false) end
-  if O.metal then O.metal:SetShown(on and true or false) end
+  local show = (on and O.frame) and true or false
+  if O.frame then O.frame:SetShown(show) end
+  if O.rock then O.rock:SetShown(show) end
+  if O.streaks then O.streaks:SetShown(show) end
+  -- Police du jeu (celle de ses fenêtres), reposée sur tous les textes au changement
+  local font = show and _G.GameFontNormal and select(1, _G.GameFontNormal:GetFont()) or nil
+  if font ~= O.font then O.font = font; O.refont = true end
+  return show
 end
-ns._HubOfficialArt = function() return ns._Off.rock, ns._Off.metal end -- (tests)
+ns._HubOfficialArt = function() return ns._Off.rock, ns._Off.metal, ns._Off.title, ns._Off.close end -- (tests)
+-- Bouton rouge du jeu (UIPanelButtonTemplate) sous un bouton de l'addon : son dessin, enfoncé au clic, éteint s'il est
+-- inutilisable, éclairé au survol ; le texte de l'addon passe dessus. on : thème officiel et bouton plein ou à contour.
+-- Vrai : le bouton est dessiné.
+function ns._GameButton(b, on)
+  local r = rawget(b, "red")
+  if on and r == nil then
+    local ok, x = pcall(CreateFrame, "Button", nil, b, "UIPanelButtonTemplate")
+    r = ok and x or false
+    if r then
+      r:SetAllPoints(b); r:SetFrameLevel(b:GetFrameLevel()); if r.EnableMouse then r:EnableMouse(false) end
+      if r.SetText then r:SetText("") end
+    end
+    b.red = r
+  end
+  local use = (on and r) and true or false
+  if r then r:SetShown(use) end
+  -- (le texte sur le bouton rouge, ou revenu sur celui de l'addon)
+  local holder = use and r or b
+  if b.text:GetParent() ~= holder then b.text:SetParent(holder) end
+  if rawget(b, "arrow") and b.arrow:GetParent() ~= holder then b.arrow:SetParent(holder) end
+  if not use then return false end
+  b.box:SetShown(false); b.line:Hide()
+  if r.SetEnabled then r:SetEnabled(not b.disabled) end
+  if b.hover or b.active then r:LockHighlight() else r:UnlockHighlight() end
+  if b.disabled then b.text:SetTextColor(0.5, 0.5, 0.5)
+  elseif b.hover or b.active then b.text:SetTextColor(1, 1, 1)
+  else b.text:SetTextColor(1, 0.82, 0) end
+  b:SetAlpha(1)
+  return true
+end
+function ns._GameButtonPress(r, down)
+  if not (r.IsEnabled and r:IsEnabled()) then return end
+  local fn = r:GetScript(down and "OnMouseDown" or "OnMouseUp")
+  if fn then pcall(fn, r, "LeftButton") end
+end
 local function applySkin()
   local s, a = skin(), accent()
-  ns._OfficialArt(hub, s.official)
+  local off = ns._OfficialArt(hub, s.official)
+  local O = ns._Off
+  if O.refont then
+    O.refont = false
+    for fs, f in pairs(allTexts) do setFont(fs, f[1], f[2]); f.ok = nil end
+  end
   hub.frameBox:SetColors(ns._Tones().deep, s.border)
+  -- Thème « Officiel » : le cadre, l'ombre, le fond de la bannière et du menu de l'addon laissent place à ceux du jeu
+  hub.frameBox:SetShown(not off)
+  for _, x in ipairs(hub.shadowT or {}) do x:SetShown(not off) end
+  if hub.closeX then hub.closeX:SetShown(not off) end
   ns._PaintDecor()
   local hd = hub.header
   hd.base:SetColor(rgb(s.header))
@@ -3421,12 +3534,16 @@ local function applySkin()
   styleSearch(hub.searchBox)
   hub.searchBox.clear:Restyle()
   hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07); hub.topNav.shade:SetVertexColor(0, 0, 0, 0.45)
+  hub.topNav.motif:SetShown(not off); hub.topNav.shade:SetShown(not off)
+  hd.base:SetShown(not off)
+  for _, x in ipairs({ hd.art, hd.fadeL, hd.fadeB, hd.glow, hd.line }) do x:SetShown(not off) end
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.pageTitle:SetTextColor(rgb(s.title or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end
-  for _, c in ipairs(hub.cards) do c.box:SetColors(ns._Tones().well, s.border) end
+  for _, c in ipairs(hub.cards) do c.box:Inset(off); c.box:SetColors(ns._Tones().well, s.border) end
   local p = hub.detail
+  p.box:Inset(off)
   p.box:SetColors(s.panel, s.border)
   p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
   p.artFade:SetVertexColor(rgb(s.panel))
