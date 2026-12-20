@@ -15,5 +15,7 @@
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
 Parties.lua
 ChampAide.lua
+AlteracQuestsData.lua
+AlteracQuetes.lua
 HubPvp.lua
 HubGuildePvp.lua

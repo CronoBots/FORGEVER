@@ -441,6 +441,29 @@ PAGE_FUNCS.pvp = function()
       right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }
   end
+  -- Quêtes de la vallée d'Alterac : l'étape où tu en es de chaque suite, ce qui est fini regroupé (AlteracQuetes.lua)
+  local av = ns.AlteracQuests and ns.AlteracQuests(p.horde and "H" or "A")
+  if av and (#av.rows > 0 or #av.done > 0) then
+    list[#list + 1] = { header = ns.Tr("Quêtes de la vallée d'Alterac") }
+    local STATE = { log = "dans ton journal", ok = "à prendre", low = "niveau %d" }
+    for _, r in ipairs(av.rows) do
+      local parts = {}
+      if r.step then parts[#parts + 1] = string.format(ns.Tr("étape %d sur %d"), r.step, r.steps) end
+      if r.npc then parts[#parts + 1] = r.npc end
+      local tip = {}
+      if r.obj then tip[#tip + 1] = r.obj end
+      list[#list + 1] = { title = r.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+        titleColor = r.state == "low" and { 0.6, 0.6, 0.6 } or nil,
+        sub = #parts > 0 and table.concat(parts, " · ") or (r.obj or ""),
+        right = r.state == "low" and string.format(ns.Tr(STATE.low), r.req) or ns.Tr(STATE[r.state]),
+        tip = r.name, tipLines = #tip > 0 and tip or nil }
+    end
+    if #av.done > 0 then
+      list[#list + 1] = { title = string.format(ns.Tr(#av.done > 1 and "%d quêtes ou suites finies" or "%d quête ou suite finie"), #av.done),
+        quality = 1, noWish = true, icon = "Interface\\RaidFrame\\ReadyCheck-Ready", titleColor = DONE,
+        sub = table.concat(av.done, " · "), tip = ns.Tr("Quêtes de la vallée d'Alterac"), tipLines = av.done }
+    end
+  end
   -- Depuis toujours, d'après le jeu (19/12/2026 : « historique d'avant ? et pareil pour les autres champs de bataille ? ») :
   -- ses statistiques comptent toutes tes parties, même avant l'addon et sans l'option des parties notées
   local BG_NAMES = { [529] = "Bassin d'Arathi", [489] = "Goulet des Chanteguerres", [30] = "Vallée d'Alterac", [2997] = "Îles des Sombrelances" }

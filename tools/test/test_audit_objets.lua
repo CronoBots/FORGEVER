@@ -154,7 +154,7 @@ end
 local ref = {}
 for id in pairs(ns.ITEMS_DB) do
   local d = ns.DBItem(id)
-  local t, a, b = ns.ParseSource(d.src)
+  local t, a, b = ns.ParseSource(ns.InstanceSource(id, d.src)) -- (« zone 0 » : son instance, Instances.lua)
   local z = tonumber(a)
   if z and (t == "d" or t == "q") and (ns.INSTANCES[z] or ns.INSTANCE_INFO[z]) then
     local w = ns.WingOf(z, t, b) or z

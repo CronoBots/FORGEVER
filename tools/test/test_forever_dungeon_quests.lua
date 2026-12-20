@@ -15,14 +15,15 @@ for _, z in ipairs(ZONES) do
 end
 check("les anciens donjons gardent leurs quêtes", ns.INST_QUESTS[209] and #ns.INST_QUESTS[209] >= 3)
 
--- Chaque ligne : 15 champs, nom français et anglais, niveau requis, aucune quête en double
+-- Chaque ligne : 15 champs (16 pour une quête de classe), nom français et anglais, niveau requis, aucune quête en double
 local bad, seen, dup = {}, {}, {}
 for _, z in ipairs(ZONES) do
   for _, raw in ipairs(ns.INST_QUESTS[z] or {}) do
     local f = {}
     for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
     local id = tonumber(f[1])
-    if #f ~= 15 or not id or f[9] == "" or f[12] == "" or not tonumber(f[3]) then bad[#bad + 1] = raw:sub(1, 60) end
+    -- (16e champ : classes d'une quête de classe)
+    if not (#f == 15 or (#f == 16 and f[16]:match("^[A-Z,]+$"))) or not id or f[9] == "" or f[12] == "" or not tonumber(f[3]) then bad[#bad + 1] = raw:sub(1, 60) end
     if f[4] ~= "" and f[4] ~= "A" and f[4] ~= "H" then bad[#bad + 1] = raw:sub(1, 60) end
     if id and seen[id] then dup[#dup + 1] = id end
     if id then seen[id] = true end

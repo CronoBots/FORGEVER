@@ -136,7 +136,7 @@ local function worldIndex()
     for _, raw in ipairs(ns._InstQuestRows(zid)) do
       local id, f4, fr = raw:match("^(%d+)|[^|]*|[^|]*|([^|]*)|[^|]*|[^|]*|[^|]*|[^|]*|([^|]*)")
       id = tonumber(id)
-      if id and not seen[id] and (f4 == "" or not fac or f4 == fac) then
+      if id and not seen[id] and (f4 == "" or not fac or f4 == fac) and (not ns._QuestForClass or ns._QuestForClass(raw:match("|([A-Z][A-Z,]*)$"))) then
         seen[id] = true
         world.quest[#world.quest + 1] = { qid = id, name = ns.QuestTitle(id, fr ~= "" and fr or nil), at = x }
       end

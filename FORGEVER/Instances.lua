@@ -77,7 +77,7 @@ ns.INSTANCE_WINGS = {
       quests = { 5122, 5125, 5212, 5214, 5243, 5251, 5262, 5282, 5848, 8968, 8991 } },
     { name = "Stratholme – Mort-vivante (UD)", min = 58, max = 60, size = 5,
       npcs = { 10435, 10809, 10436, 10437, 10438, 10439, 10440, 11121 },
-      quests = { 5125, 5212, 5213, 5243, 5263, 5282, 5463, 6163, 8945 } },
+      quests = { 5125, 5212, 5213, 5243, 5263, 5282, 5463, 6163, 8945, 84330 } }, -- (84330 : Maleki)
   },
   [1583] = {
     { name = "Pic Rochenoire inférieur (LBRS)", min = 55, max = 60, size = 5,
@@ -101,7 +101,7 @@ ns.INSTANCE_WINGS = {
   [2557] = {
     { name = "Hache-tripes – Est", min = 55, max = 60, size = 5,
       npcs = { 14327, 14349, 13280, 11490, 11492, 16097, 14354 },
-      quests = { 7488, 7489, 7492, 7494, 7441, 5526, 8967, 8990 },
+      quests = { 7488, 7489, 7492, 7494, 7441, 5526, 8967, 8990, 7581 }, -- (7581 : sang de satyre, quartier de Crochebois)
       -- Monstres de chaque aile : position de leur apparition sur la carte de Hache-tripes (forever-db, table des
       -- apparitions, v2026.12.14), rangés avec le boss le plus proche ; bêtes et ogres de l'extérieur exclus. Le jeu n'a
       -- ni nom d'aile ni sous-zone dedans (tables Map et AreaTable, build 1.60.1.71542) : seuls ses occupants la disent
@@ -111,7 +111,7 @@ ns.INSTANCE_WINGS = {
     { name = "Hache-tripes – Ouest", min = 57, max = 60, size = 5,
       npcs = { 11489, 11488, 11487, 11496, 11486, 11467, 14506 },
       quests = { 7461, 7462, 7463, 7877, 7481, 7482, 7483, 7484, 7485, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505,
-        7506, 7507, 7508, 8948, 8949, 8950 }, -- (7463 « Arcane Refreshment » : Lydros, dans l'Athenaeum)
+        7506, 7507, 7508, 8948, 8949, 8950, 5247 }, -- (7463 « Arcane Refreshment » : Lydros, dans l'Athenaeum ; 5247 : eau maudite)
       trash = { 11458, 11459, 11466, 11469, 11470, 11471, 11472, 11473, 11475, 11476, 11477, 11480, 11483, 11484,
         13916, 14303, 14308, 14358, 14361, 14368, 14369, 14371, 14381, 14382, 14383, 14398, 14399, 14400, 14690, 16032 } },
     { name = "Hache-tripes – Nord", min = 57, max = 60, size = 5,
@@ -121,13 +121,13 @@ ns.INSTANCE_WINGS = {
   },
   [796] = {
     { name = "Monastère écarlate – Cimetière", min = 26, max = 36, size = 5,
-      npcs = { 3983, 4543, 6489, 6490, 6488, 14693 }, quests = { 1051, 1113 } },
+      npcs = { 3983, 4543, 6489, 6490, 6488, 14693 }, quests = { 1051, 1113, 78699 } },
     { name = "Monastère écarlate – Bibliothèque", min = 29, max = 39, size = 5,
-      npcs = { 3974, 6487 }, quests = { 1049, 1050, 1160, 1048, 1113 } },
+      npcs = { 3974, 6487 }, quests = { 1049, 1050, 1160, 1048, 1113, 78699 } },
     { name = "Monastère écarlate – Armurerie", min = 32, max = 42, size = 5,
       npcs = { 3975 }, quests = { 1048, 1053, 1113 } },
     { name = "Monastère écarlate – Cathédrale", min = 35, max = 45, size = 5,
-      npcs = { 3976, 3977, 4542, 4303 }, quests = { 1048, 1053, 1113 } },
+      npcs = { 3976, 3977, 4542, 4303 }, quests = { 1048, 1053, 1113, 79946, 79963 } }, -- (Aeonas, paladin)
   },
 }
 -- Index des ailes : zone virtuelle -> { parent, n } ; parent -> { npc -> zone virtuelle, quête -> { zones } }
@@ -204,7 +204,10 @@ for enc, npc in pairs({ [364] = 14321, [2806] = 10502, [2812] = 10507, [3586] = 
   if not ns.ENCOUNTER_BOSS[enc] then ns.ENCOUNTER_BOSS[enc] = npc end
 end
 ns.ENCOUNTER_ALSO[3586] = ns.ENCOUNTER_ALSO[3586] or { 5722 } -- (Morphaz et Hazzas : un seul combat)
-function ns.BossTurn(npc) return turn[npc] end -- nil : pas un combat numéroté par le jeu
+function ns.BossTurn(npc) return turn[npc] end
+-- Ribbly Fermevanne n'a pas de butin dans la base, donc pas de nom : celui du jeu (anglais, et français officiel)
+if ns.ITEMS_NPC and not ns.ITEMS_NPC[9543] then ns.ITEMS_NPC[9543] = "Ribbly Screwspigot" end
+if ns.ITEMS_NPC_FR and not ns.ITEMS_NPC_FR[9543] then ns.ITEMS_NPC_FR[9543] = "Ribbly Fermevanne" end -- nil : pas un combat numéroté par le jeu
 
 -- Ordre de passage dans le donjon (demandé le 14/12/2026 : « boss dans le sens du donjon ») pour les instances où celui du
 -- jeu ne suffit pas : boss rares, invoqués ou sans combat numéroté, ou numéros qui ne suivent pas le chemin. Rares : là où
@@ -278,6 +281,8 @@ end
 -- donjon (20/12/2026, relecture avant suppression : Snowtalon et Vitrix, Data/Dungeons/ShapersTerrace.lua de OneForAll -
 -- Forever, GPL-3 ; le Voracien et dame Illucia Barov, Morphaz et Hazzas : warcraft.wiki.gg, pages des donjons Classic)
 ns.BOSS_SHOWN = {
+  [1584] = { 9543 }, -- Profondeurs de Rochenoire : Ribbly Fermevanne (sa tête, pour la quête de la taverne)
+  [16842] = { 262716 }, -- Bastion Krol'dok : Kroog (rare)
   [16667] = { 262297, 272561 }, -- La terrasse du Façonneur
   [2057] = { 10507, 10502 }, -- Scholomance
   [1477] = { 5719, 5722 }, -- Temple d'Atal'Hakkar
@@ -388,11 +393,25 @@ ns.InstanceName = instName
 
 -- Index : zone instanciée -> { bosses = { npc -> {ids} }, quests = { qid -> {ids} }, ids = {}, date = plus tôt }
 local index
+-- Objets que la base range « zone 0 » (boss ou monstre sans instance connue) : leur instance, d'après le donjon où ces
+-- PNJ se trouvent (relecture avant suppression de l'ancien journal des donjons, 20/12/2026 ; même donjon dans ses
+-- pages et sur Wowhead Forever) : Izha'Rel et Tor'Rel (terrasse du Façonneur), Ashka, Toof et Kroog (bastion
+-- Krol'dok), Umbra (cité Submergée), l'âme en peine poudreuse (Zul'Farrak), monstres du site de fouilles des Paluns
+local ZONE_FIX = { [261811] = 16667, [259281] = 16842, [264773] = 16842, [262716] = 16842, [264172] = 16550, [10081] = 1176 }
+local ITEM_ZONE = { [286982] = 16732, [286983] = 16732, [286984] = 16732, [286985] = 16732, [286986] = 16732, [287068] = 16732 }
+-- Source d'un objet, avec son instance quand la base dit « zone 0 »
+function ns.InstanceSource(id, src)
+  if type(src) ~= "string" or not src:find("^d:0:") then return src end
+  local npc = tonumber(src:match("^d:0:(%d+)")) or 0
+  local z = ZONE_FIX[npc] or ITEM_ZONE[id]
+  return z and ("d:" .. z .. ":" .. npc) or src
+end
 local function indexAdd(index, id, raw)
   -- Lu sur la ligne brute (deux derniers champs : la date et la source), sans garder une seule fiche d'objet en mémoire
   local date, src = nil, nil
   if type(raw) == "string" then date, src = raw:match("|([^|]*)|([dq]:%d[^|]*)$") end
   if not src then return end
+  src = ns.InstanceSource(id, src)
   local t, a, b = ns.ParseSource(src)
   local zid = tonumber(a)
   if not (zid and (ns.INSTANCES[zid] or ns.INSTANCE_INFO[zid])) then return end
@@ -685,6 +704,17 @@ local function questRows(zid)
 end
 ns._InstQuestRows = questRows
 
+-- Quête de classe (16e champ de la base : « PALADIN », « WARRIOR,PALADIN »…) : montrée à ces classes seulement
+-- (relecture avant suppression de l'ancien journal des donjons, 20/12/2026 : les quêtes de classe faites dans un donjon)
+local function forMyClass(cls)
+  if not cls or cls == "" then return true end
+  if not UnitClass then return true end
+  local _, mine = UnitClass("player") -- (« UnitClass and UnitClass() » ne garderait que le nom)
+  if not mine then return true end
+  for c in cls:gmatch("[^,]+") do if c == mine then return true end end
+  return false
+end
+ns._QuestForClass = forMyClass -- (tests)
 -- withOther : aussi les quêtes de l'autre camp (other = true), pour les montrer à part
 function ns:InstanceQuests(zid, withOther)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
@@ -716,7 +746,8 @@ function ns:InstanceQuests(zid, withOther)
       if #q.chain < 2 then q.chain = nil end
     end
     if q.qid then seen[q.qid] = true end -- (celle de l'autre camp aussi : ses récompenses ne la ramènent pas sans nom plus bas)
-    if q.qid and (not q.fac or not fac or q.fac == fac or withOther) then
+    q.class = f[16] ~= "" and f[16] or nil
+    if q.qid and (not q.fac or not fac or q.fac == fac or withOther) and forMyClass(f[16]) then
       q.other = q.fac and fac and q.fac ~= fac or nil
       q.name = ns.QuestTitle(q.qid, f[9])
       if q.npc and not (ns.LANG == "en" and f[14] and f[14] ~= "") then q.npcName = ns.NpcName(q.npc) or q.npcName end
@@ -761,7 +792,7 @@ function ns:InstanceQuestCount(zid)
   local n, done = 0, 0
   for _, raw in ipairs(questRows(zid)) do
     local qid, qf = raw:match("^(%d+)|[^|]*|[^|]*|([^|]*)|")
-    if qid and (qf == "" or not fac or qf == fac) then
+    if qid and (qf == "" or not fac or qf == fac) and forMyClass(raw:match("|([A-Z][A-Z,]*)$")) then
       n = n + 1
       if questDone(tonumber(qid)) then done = done + 1 end
     end

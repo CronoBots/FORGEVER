@@ -210,7 +210,28 @@ CHAINS = {
     2159: ('onyxias-lair', [(7495, True, (), 'A'), (7490, True, (), 'H')]),  # tête d'Onyxia (objets 18423, 18422)
     16597: ('hyjal-summit', [(93314, True, (), ''), (99600, True, (93314,), ''), (99602, True, (99600,), '')]),
     16871: ('barrow-deeps', [(96265, True, (), ''), (96266, False, (96265,), ''), (97267, True, (), '')]),
+    # Relecture avant suppression de l'ancien journal des donjons (20/12/2026) : quêtes faites dans le donjon que la page
+    # n'avait pas (fiches forever.warcraftdb.com : objectif, donneur ; classe d'après la catégorie « zone » de la fiche).
+    # 97252 et 97273 (profondeurs des Saisons) n'ont pas de fiche : pas ajoutées.
+    1584.1: ('blackrock-depths', [(82062, True, (), ''), (81790, True, (), 'A')]),  # Ever After ; paladin, ses composants
+    2100.1: ('maraudon', [(81790, True, (), 'A')]),
+    16554.1: ('blackmaw-hold', [(99187, True, (), 'H')]),  # paladin : le reliquaire de Tyr
+    2017: ('stratholme', [(84330, True, (), '')]),  # paladin : pierre runique de Maleki
+    796.1: ('scarlet-monastery', [(78699, True, (), ''), (79946, True, (), 'A'), (79963, True, (79946,), 'A'),
+                                  (79970, False, (79963,), 'A')]),  # voleur : l'Œil de Bhossca ; paladin : Aeonas
+    209.1: ('shadowfang-keep', [(78307, True, (), ''), (95140, True, (), 'H')]),  # voleur : cor de Xelthos ; paladin Horde
+    1581.1: ('deadmines', [(95140, True, (), 'H')]),
+    719: ('blackfathom-deeps', [(95140, True, (), 'H')]),
+    1176.1: ('zulfarrak', [(82084, True, (), ''), (80411, True, (), '')]),  # mage : matériaux du grimoire ; voleur : talisman
+    491: ('razorfen-kraul', [(96016, True, (), 'A'), (79442, True, (), 'H')]),  # chaman : l'Œil de la tempête
+    16732.1: ('excavation-site-wetlands', [(95737, True, (), 'A')]),
 }
+# Fiche sans objectif (« Log » : quêtes de voleur lancées par un objet) : ce que dit la fiche, où on la prend
+OBJ = {q: ("Quête de voleur, à prendre au point de dépôt de la forêt des Pins-Argentés.",
+           "Rogue quest, picked up at the Dead Drop in Silverpine Forest.") for q in (78307, 78699)}
+# Classe d'une quête de classe : la catégorie de sa fiche (« Paladin »…)
+CLASSES = {'Warrior': 'WARRIOR', 'Paladin': 'PALADIN', 'Hunter': 'HUNTER', 'Rogue': 'ROGUE', 'Priest': 'PRIEST',
+           'Shaman': 'SHAMAN', 'Mage': 'MAGE', 'Warlock': 'WARLOCK', 'Druid': 'DRUID'}
 
 C = sys.argv[1]
 os.makedirs(C, exist_ok=True)
@@ -256,12 +277,17 @@ for r in csv.DictReader(open(os.path.join(C, 'UiMapAssignment.csv'), encoding='u
         area[int(r['UiMapID'])] = int(r['AreaID'])
 
 Q = {}
-for zid, (guide, lst) in CHAINS.items():
+for key, (guide, lst) in CHAINS.items():
+    zid = int(key)  # (1584.1 : un second groupe pour le même donjon)
     for qid, inside, pre, gfac in lst:
+        if qid in Q:  # (la même quête dans plusieurs donjons)
+            if zid not in Q[qid]['zids']: Q[qid]['zids'].append(zid)
+            Q[qid]['inside'] = Q[qid]['inside'] or inside
+            continue
         d = get(f'https://forever.warcraftdb.com/api/data/node/quest/{qid}', f'q{qid}.json')
         fr = get(f'https://nether.wowhead.com/forever/fr/tooltip/quest/{qid}', f'wh_fr_{qid}.json') or {}
         dd = d['data']
-        Q[qid] = dict(zid=zid, inside=inside, pre=list(pre), gfac=gfac, d=dd, starts=(d.get('extra', {}).get('quest_map', {}) or {}).get('starts') or [],
+        Q[qid] = dict(zid=zid, zids=[zid], guide=guide, inside=inside, pre=list(pre), gfac=gfac, d=dd, starts=(d.get('extra', {}).get('quest_map', {}) or {}).get('starts') or [],
                       floors=(d.get('extra', {}).get('quest_map', {}) or {}).get('floors') or [], fr=fr)
 
 # Quêtes données comme source d'objets d'un donjon (q:zone:quête) : elles ont leur ligne même faites dehors
@@ -302,32 +328,35 @@ def frName(i): return Q[i]['fr'].get('name') or Q[i]['d']['name']
 npcFR = {}
 out, report = {}, []
 for qid, q in Q.items():
-    zid = q['zid']
-    if not (q['inside'] or (zid, qid) in rewardQ):
-        continue
-    d = q['d']
-    m = re.search(r'data-tooltip="(\w+):(\d+)">([^<]*)<', d.get('starts') or '')
-    npc, npcEN = (int(m.group(2)), html.unescape(m.group(3))) if m and m.group(1) == 'npc' else ('', '')
-    npcName = ''
-    if npc:
-        t = get(f'https://nether.wowhead.com/forever/fr/tooltip/npc/{npc}', f'wh_fr_npc_{npc}.json') or {}
-        npcName = t.get('name') or npcEN
-    npcZone = ''
-    if q['starts']:
-        npcZone = area.get(q['starts'][0].get('ui_map_id'), '')
-        # Donneur dans le donjon : sa carte est celle du donjon (pas dans la table des zones)
-        if not npcZone and q['floors'] and q['floors'][0].get('name') == d.get('zone'):
-            npcZone = zid
-    nameEN, objEN = d['name'], text(d.get('log_description'))
-    name, obj = frName(qid), frObjective(q['fr'].get('tooltip')) or objEN
-    ch = chainOf(qid)
-    chain = ';'.join(f'{c}~{clean(frName(c))}' for c in ch)
-    chainEN = ';'.join(f"{c}~{clean(Q[c]['d']['name'])}" for c in ch)
-    rec = '|'.join(esc(x) for x in (qid, d.get('level') or '', d.get('min_level') or '', side(q), npc, npcName, npcZone,
-                                    ','.join(map(str, q['pre'])), name, obj[:220])) + '|' + chain
-    rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
-    out.setdefault(zid, []).append((d.get('level') or 0, qid, rec))
-    report.append(f"{zid} {qid} {side(q) or '-'} n{d.get('level')}/{d.get('min_level')} zone={d.get('zone')!r} pnj={npcName or '-'} ({npcZone}) {name}")
+    for zid in q['zids']:
+        if not (q['inside'] or (zid, qid) in rewardQ):
+            continue
+        d = q['d']
+        m = re.search(r'data-tooltip="(\w+):(\d+)">([^<]*)<', d.get('starts') or '')
+        npc, npcEN = (int(m.group(2)), html.unescape(m.group(3))) if m and m.group(1) == 'npc' else ('', '')
+        npcName = ''
+        if npc:
+            t = get(f'https://nether.wowhead.com/forever/fr/tooltip/npc/{npc}', f'wh_fr_npc_{npc}.json') or {}
+            npcName = t.get('name') or npcEN
+        npcZone = ''
+        if q['starts']:
+            npcZone = area.get(q['starts'][0].get('ui_map_id'), '')
+            # Donneur dans le donjon : sa carte est celle du donjon (pas dans la table des zones)
+            if not npcZone and q['floors'] and q['floors'][0].get('name') == d.get('zone'):
+                npcZone = zid
+        nameEN, objEN = d['name'], text(d.get('log_description'))
+        name, obj = frName(qid), frObjective(q['fr'].get('tooltip')) or objEN
+        if qid in OBJ: obj, objEN = OBJ[qid]
+        ch = chainOf(qid)
+        chain = ';'.join(f'{c}~{clean(frName(c))}' for c in ch)
+        chainEN = ';'.join(f"{c}~{clean(Q[c]['d']['name'])}" for c in ch)
+        rec = '|'.join(esc(x) for x in (qid, d.get('level') or '', d.get('min_level') or '', side(q), npc, npcName, npcZone,
+                                        ','.join(map(str, q['pre'])), name, obj[:220])) + '|' + chain
+        rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
+        cls = CLASSES.get(d.get('zone') or '')
+        if cls: rec += '|' + cls  # (quête de classe : montrée à cette classe seulement)
+        out.setdefault(zid, []).append((d.get('level') or 0, qid, rec))
+        report.append(f"{zid} {qid} {side(q) or '-'} n{d.get('level')}/{d.get('min_level')} zone={d.get('zone')!r} pnj={npcName or '-'} ({npcZone}) {name}")
 
 lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)', '',
          '-- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB) et quêtes propres à Forever dans des donjons de',
@@ -337,8 +366,9 @@ lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la tabl
          '-- Généré par tools/gen_forever_dungeon_quests.py. Ne pas modifier à la main.',
          'local T = {']
 total = 0
+guides = {int(k): g for k, (g, _) in CHAINS.items()}
 for zid in sorted(out):
-    lines.append(f'  [{zid}] = {{  -- {CHAINS[zid][0]}')
+    lines.append(f'  [{zid}] = {{  -- {guides[zid]}')
     for _, _, rec in sorted(out[zid]):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')

@@ -130,6 +130,19 @@ EXTRA_INST = {
     2057: [7647, 8258],
     2557: [7631, 7643],
 }
+# Relecture avant suppression de l'ancien journal des donjons (20/12/2026) : quêtes faites dans le donjon que la page
+# n'avait pas (objectifs QuestieDB) : armures de guerrier (Tranchebauge), esprit troublé (temple), tesson de gangrevigne,
+# fragments du passé et sang de satyre (Hache-tripes), épreuve de droiture du paladin (Mortemines, Brassenoire, Ombrecroc)
+for zz, lst in {491: [1782, 1848], 1477: [8417], 2557: [5526, 5247, 7581], 1581: [1806], 719: [1806], 209: [1806]}.items():
+    EXTRA_INST.setdefault(zz, []).extend(lst)
+# Classe d'une quête de classe (champ 16) : masque de classes de QuestieDB
+CLASS_BITS = ((1, 'WARRIOR'), (2, 'PALADIN'), (4, 'HUNTER'), (8, 'ROGUE'), (16, 'PRIEST'), (64, 'SHAMAN'), (128, 'MAGE'),
+              (256, 'WARLOCK'), (1024, 'DRUID'))
+def classesOf(q):
+    m = g(q, 7) or 0
+    if not isinstance(m, int) or m <= 0: return ''
+    l = [c for b, c in CLASS_BITS if m & b]
+    return ','.join(l) if len(l) < len(CLASS_BITS) else ''
 out = {}
 for qid, q in Q.items():
     z = g(q, 17)
@@ -163,6 +176,8 @@ for qid, q in Q.items():
     chainEN = ';'.join(f"{c}~{clean(g(Q.get(c), 1) or str(c))}" for c in ch)
     rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, npcZone, ','.join(map(str, pre)), name, obj[:220])) + '|' + chain
     rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
+    cls = classesOf(q)
+    if cls: rec += '|' + cls  # (quête de classe : montrée à ces classes seulement)
     for zz in zs: out.setdefault(zz, []).append((g(q, 5) or 0, rec))
 lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)', '',
          '-- Quêtes de chaque donjon et raid : niveau, niveau requis, camp, PNJ qui la donne (et sa zone), quêtes préalables,',
@@ -170,6 +185,7 @@ lines = ['local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la tabl
          '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
          '-- Champs : quête|niveau|requis|camp|pnj|nom du pnj|zone du pnj|préalables|nom|objectif|suite (quête~nom;…)',
          '--          |nom anglais|objectif anglais|pnj anglais|suite en anglais (interface en anglais, noms officiels du jeu)',
+         '--          |classes (quête de classe : WARRIOR,PALADIN… ; rien pour toutes)',
          'ns.INST_QUESTS = {']
 total = 0
 for zz in sorted(out):
@@ -180,3 +196,37 @@ for zz in sorted(out):
 lines.append('}')
 open('FORGEVER_Quetes/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(out), 'instances,', total, 'quêtes')
+
+# Quêtes de la vallée d'Alterac (page JcJ, module FORGEVER_JcJ) : quêtes à faire une fois, par camp, dans l'ordre de leurs
+# suites (QuestieDB : objectifs, suites ; la liste suit les quêtes de la vallée qu'on rend une fois, sans les quêtes de
+# Korrak retirées du jeu ni les remises répétables de composants). Relecture du 20/12/2026.
+AV = {
+    'A': [7261, 7162, 7168, 7169, 7170, 7171, 7172, 7221, 7141, 8271, 7081, 7102, 7121, 7122, 7223, 7282, 7301, 7367, 8375],
+    'H': [7241, 7161, 7163, 7164, 7165, 7166, 7167, 7222, 7142, 8272, 7082, 7101, 7123, 7124, 7224, 7281, 7302, 7368, 8369],
+}
+av_lines = []
+for fac, lst in AV.items():
+    for qid in lst:
+        q = Q.get(qid)
+        if not q:
+            print('vallée d\'Alterac : quête absente de QuestieDB', qid); continue
+        fr = QF.get(qid)
+        name, nameEN = g(fr, 1) or g(q, 1) or '', g(q, 1) or ''
+        obj, objEN = g(g(fr, 2), 1) or g(g(q, 8), 1) or '', g(g(q, 8), 1) or ''
+        start = g(g(q, 2), 1); npc = start and g(start, 1)
+        npcName = (g(NF.get(npc), 1) or g(N[npc], 1) or '') if npc and npc in N else ''
+        npcEN = (g(N[npc], 1) or '') if npc and npc in N else ''
+        pre = [v for k in (12, 13) for v in (g(q, k) or {}).values() if isinstance(v, int)]
+        ch = [c for c in chainOf(qid) if c in lst]
+        chain = ';'.join(f"{c}~{clean(qname(c))}" for c in ch) if len(ch) > 1 else ''
+        chainEN = ';'.join(f"{c}~{clean(g(Q.get(c), 1) or str(c))}" for c in ch) if len(ch) > 1 else ''
+        rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, '', ','.join(map(str, pre)), name, obj[:220])) + '|' + chain
+        rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
+        av_lines.append(f'  "{rec}",')
+open('FORGEVER_JcJ/AlteracQuestsData.lua', 'w', encoding='utf-8').write('\n'.join([
+    'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)', '',
+    "-- Quêtes de la vallée d'Alterac à faire une fois, par camp, dans l'ordre (page JcJ). Même format que les quêtes",
+    '-- des donjons (FORGEVER_Quetes/InstQuestsData.lua). Source : QuestieDB (WoW Forever, frFR), licence GPL-3.0.',
+    '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
+    'ns.ALTERAC_QUESTS = {'] + av_lines + ['}']) + '\n')
+print(len(av_lines), "quêtes de la vallée d'Alterac")

@@ -1296,7 +1296,8 @@ local function scanShare()
   end
   for _, raw in ipairs(ns.INST_QUESTS[zone] or {}) do
     local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
-    consider(tonumber(id), req, side)
+    -- (quête de classe d'une autre classe : pas pour toi)
+    if not ns._QuestForClass or ns._QuestForClass(raw:match("|([A-Z][A-Z,]*)$")) then consider(tonumber(id), req, side) end
   end
   return share.list
 end
