@@ -38,6 +38,11 @@ ns.STAT_KEYS = {
   RESISTANCE0_NAME = "ARMOR",
   ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "DPS",
   ITEM_MOD_EXTRA_ARMOR_SHORT = "ARMOR",
+  -- Sans poids conseillé : seulement pour tes propres poids (lus sur le client)
+  ITEM_MOD_SPELL_PENETRATION_SHORT = "SPEN",
+  ITEM_MOD_HEALTH_SHORT = "HP",
+  ITEM_MOD_HEALTH_REGEN_SHORT = "HP5",
+  ITEM_MOD_HEALTH_REGENERATION_SHORT = "HP5",
   ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "FAP",
 }
 
@@ -48,6 +53,7 @@ ns.STAT_ORDER = {
   "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVAL",
   "MP5", "ARMOR", "DPS", "FAP",
   "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT", "SPSHA",
+  "SPEN", "HP", "HP5", "SPEED",
 }
 
 ns.STAT_LABELS = {
@@ -59,6 +65,7 @@ ns.STAT_LABELS = {
   MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme", FAP = "PA en forme farouche",
   SPARC = "Dégâts des sorts d'arcanes", SPFIRE = "Dégâts des sorts de feu", SPFROST = "Dégâts des sorts de givre",
   SPHOLY = "Dégâts des sorts du sacré", SPNAT = "Dégâts des sorts de nature", SPSHA = "Dégâts des sorts d'ombre",
+  SPEN = "Pénétration des sorts", HP = "Points de vie", HP5 = "Vie / 5 s", SPEED = "Vitesse de l'arme (par seconde)",
 }
 
 -- Ces stats sont pondérées « par 1 % » puis converties en points de score.

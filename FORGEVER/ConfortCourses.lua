@@ -10,9 +10,11 @@ local function redraw()
 end
 ns.ConfortDefine("metiers", "Liste de courses", {
   { key = "listCount", kind = "choice", def = "all", label = "Ce que la liste compte", desc = "Ce que tu as déjà, retiré de ce qu'il faut réunir.",
-    options = { { "all", "Sacs, banque et autres personnages" }, { "char", "Ce personnage, sacs et banque" }, { "bags", "Tes sacs seulement" } }, changed = redraw },
+    options = { { "all", "Sacs, banque et autres personnages" }, { "char", "Ce personnage, sacs et banque" }, { "bagsAlts", "Sacs de tous tes personnages, sans la banque" }, { "bags", "Tes sacs seulement" } }, changed = redraw },
   { key = "listCraftDone", label = "Retirer ce que tu fabriques", def = false, desc = "Chaque fabrication réussie baisse son nombre dans ta liste de courses." },
   { key = "listTip", label = "Ce qu'il manque, dans l'infobulle", def = false, desc = "Sur les composants qui manquent : combien il en faut encore pour ta liste de courses." },
+  { key = "trackScale", kind = "choice", def = "1", label = "Taille de la petite fenêtre de la liste", desc = "La liste de courses à l'écran, et ses boutons pour fabriquer.",
+    options = { { "0.8", "Petite" }, { "1", "Normale" }, { "1.25", "Grande" }, { "1.5", "Très grande" } }, changed = function() if ns.ApplyCraftTrackerScale then ns.ApplyCraftTrackerScale() end end },
   { key = "reagentTip", label = "Où trouver un composant, dans son infobulle", def = false, desc = "Le marchand de ton camp le plus proche, ou la créature qui le donne." },
 })
 

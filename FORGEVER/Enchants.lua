@@ -199,13 +199,19 @@ function ns:EnchantAdvice()
     local link = e.links[slot]
     if link and self:IsEnchantable(slot, link) then
       local best, bs, cur, cs, curId = self:BestEnchant(slot, link)
+      -- Enchantement visé (choisi à la main) : c'est lui qu'on conseille
+      local w = self:EnchantWish(slot)
+      local we = w and ns.EnchantByEffect(w)
+      local aimed = we and fits(we, slot, link) or nil
+      if aimed then best, bs = we, math.max(self:StatsScore(we.stats, self:GetProfileKey()), cs + 0.1) end
       local status
       -- Enchantement actuel sans stats chiffrables (effet, dégâts…) ou absent de la base : sa valeur est
       -- inconnue, on ne conseille pas de le remplacer par un enchantement à stats
       local unmeasured = curId > 0 and (not cur or next(cur.stats) == nil)
       -- (liste JcJ : l'enchantement JcJ se conseille aussi à la place d'un enchantement à effet, Vitesse mineure comprise)
-      local pvp = self:PvPEnchant(slot, link)
-      if pvp then status = curId == pvp.effect and "ok" or curId == 0 and "missing" or "better"
+      local pvp = not aimed and self:PvPEnchant(slot, link)
+      if aimed then status = curId == we.effect and "ok" or curId == 0 and "missing" or "better"
+      elseif pvp then status = curId == pvp.effect and "ok" or curId == 0 and "missing" or "better"
       elseif curId > 0 and (ns.PROC_ENCHANTS[curId] or unmeasured) then status = "proc"
       elseif curId == 0 then status = best and "missing" or "none"
       elseif best and bs > cs + 0.05 then status = "better"
@@ -556,6 +562,20 @@ function ns:EnchantSlotWord(slot, link)
   return table.concat(words, " ni "), label
 end
 
+-- Enchantement visé pour un emplacement (choisi dans « Tous les enchantements ») : conseillé à la place du calcul
+function ns:EnchantWish(slot)
+  local t = self.db and self.charKey and type(self.db.enchantWish) == "table" and self.db.enchantWish[self.charKey]
+  return t and t[slot] or nil
+end
+function ns:SetEnchantWish(slot, effect)
+  if not (self.db and self.charKey) then return end
+  self.db.enchantWish = type(self.db.enchantWish) == "table" and self.db.enchantWish or {}
+  local t = self.db.enchantWish[self.charKey] or {}
+  self.db.enchantWish[self.charKey] = t
+  t[slot] = effect
+  if self.InvalidateCaches then pcall(self.InvalidateCaches, self) end
+  if self.RefreshHub then pcall(self.RefreshHub, self) end
+end
 -- Fenêtre « Tous les enchantements » d'un emplacement (clic droit sur la case d'enchantement de la page Équipement)
 local enchWin, enchSlot
 local function tipOf(x, st)
@@ -564,6 +584,7 @@ local function tipOf(x, st)
   local okH, how = pcall(ns.EnchantHowTo, ns, x.e)
   if okH and ns.isStr(how) then t[#t + 1] = how end
   if x.cur then t[#t + 1] = ns.FrEn("Posé sur ta pièce", "On your piece") end
+  t[#t + 1] = x.wish and ns.FrEn("Clic : ne plus le viser", "Click: stop aiming for it") or ns.FrEn("Clic : le viser pour cet emplacement", "Click: aim for it on this slot")
   return table.concat(t, "\n")
 end
 local function drawEnchWin()
@@ -571,11 +592,14 @@ local function drawEnchWin()
   local link = ns:EquippedLink(enchSlot)
   local items = ns:SlotEnchants(enchSlot, link)
   f.title:SetText(ns.FrEn("Enchantements · ", "Enchantments · ") .. ns.Tr(ns.SLOT_NAMES[enchSlot] or ""))
-  f.hint:SetText(ns.FrEn("Du plus utile à ta spé au moins utile. En gris : pas encore dans Forever.", "From most to least useful for your spec. Grey: not in Forever yet."))
+  f.hint:SetText(ns.FrEn("Du plus utile à ta spé au moins utile. En gris : pas encore dans Forever. Clic : le viser.", "From most to least useful for your spec. Grey: not in Forever yet. Click: aim for it."))
+  local wish = ns:EnchantWish(enchSlot)
+  for _, x in ipairs(items) do x.wish = wish == x.e.effect or nil end
   f:List(items, function(r, x)
     local st = ns:EnchantStatsText(x.e) or ""
     r:Fill(x, { icon = enchIcon(x.e) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
-      name = (x.cur and "|cff40ff40✓ |r" or "") .. ns:EnchantName(x.e) .. (st ~= "" and ("  |cffb0b0b0" .. st .. "|r") or ""),
+      click = function(y) ns:SetEnchantWish(enchSlot, not y.wish and y.e.effect or nil); drawEnchWin() end,
+      name = (x.wish and "|cffffd100" .. ns.FrEn("visé", "aimed") .. " · |r" or "") .. (x.cur and "|cff40ff40✓ |r" or "") .. ns:EnchantName(x.e) .. (st ~= "" and ("  |cffb0b0b0" .. st .. "|r") or ""),
       color = not x.ok and { 0.55, 0.55, 0.55 } or nil,
       info = x.pvp and "JcJ" or x.score > 0.05 and string.format("+%.1f", x.score) or "—",
       tip = tipOf(x, st) })

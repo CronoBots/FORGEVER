@@ -81,7 +81,7 @@ local VIEWS = {
   gear = { "gear", "sets", list = "Équipement | Ensembles" },
   chars = { "chars", "reps", "cquests", "pets", list = "Mes personnages | Réputations | Quêtes de classe | Familiers" },
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
-  upgrades = { "upgrades", "wish", "upcoming", "lookup", list = "Améliorations | Liste de souhaits | Objets à venir | Tous les objets" },
+  upgrades = { "upgrades", "best3", "wish", "upcoming", "lookup", list = "Améliorations | Mes 3 meilleures | Liste de souhaits | Objets à venir | Tous les objets" },
   instances = { "instances", "saves", "reals", "attune", "books", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque" },
   profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions" } }
 for entry, v in pairs(VIEWS) do

@@ -396,6 +396,25 @@ local function bisPage()
   showRows(list, "Aucun objet classé pour cette spé.")
 end
 PAGE_FUNCS.upgrades = bisPage
+-- Tes 3 meilleures améliorations de chaque emplacement, d'après ce qu'elles te rapportent (objets disponibles à ton niveau)
+PAGE_FUNCS.best3 = function()
+  hub.pageTitle:SetText("Mes 3 meilleures")
+  hub.pageSub:SetText("Pour chaque emplacement, les trois objets qui t'améliorent le plus, disponibles maintenant à ton niveau.")
+  clearToolbar()
+  local ok, res = pcall(ns.BestInGame, ns, 3)
+  local list = {}
+  for _, r in ipairs(ok and res or {}) do
+    if r.list and #r.list > 0 then
+      list[#list + 1] = { header = GROUP_LABEL[r.group.key] or r.group.key, count = #r.list }
+      for i = 1, math.min(3, #r.list) do
+        local x = r.list[i]
+        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = string.format("%+.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
+          right2 = string.format("%+.0f %%", x.pct or 0) }
+      end
+    end
+  end
+  showRows(list, "Rien ne t'améliore pour l'instant : bravo !")
+end
 -- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
 PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
 
@@ -2104,7 +2123,12 @@ end
 -- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
 ---------------------------------------------------------------------------
 -- Filtres de la page (préparer la suite : un emplacement, jusqu'à quel niveau, d'où vient l'objet)
-local LOOK = { slot = false, lvl = false, src = false }
+local LOOK = { slot = false, lvl = false, src = false, kind = false }
+-- Type d'armure ou d'arme (sous-classes du jeu ; noms du jeu quand il les donne)
+local LOOK_KIND = { { false, "Tous" }, { "4:1", "Tissu" }, { "4:2", "Cuir" }, { "4:3", "Mailles" }, { "4:4", "Plaques" }, { "4:6", "Bouclier" },
+  { "2:15", "Dague" }, { "2:13", "Arme de pugilat" }, { "2:0", "Hache à une main" }, { "2:1", "Hache à deux mains" }, { "2:4", "Masse à une main" },
+  { "2:5", "Masse à deux mains" }, { "2:7", "Épée à une main" }, { "2:8", "Épée à deux mains" }, { "2:6", "Arme d'hast" }, { "2:10", "Bâton" },
+  { "2:2", "Arc" }, { "2:18", "Arbalète" }, { "2:3", "Arme à feu" }, { "2:16", "Arme de jet" }, { "2:19", "Baguette" } }
 ns._LookFilters = LOOK -- (tests)
 local LOOK_SRC = { { false, "Toutes" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
@@ -2123,15 +2147,17 @@ PAGE_FUNCS.lookup = function()
   if myLvl < 60 then lvls[#lvls + 1] = { 60, ns.FrEn("Jusqu'au niveau 60", "Up to level 60") } end
   if #lvls > 1 then ns._ToolChoice(3, "Niveau", lvls, LOOK.lvl, function(v) LOOK.lvl = v; resetScroll(); ns:ShowHub("lookup") end) end
   ns._ToolChoice(#lvls > 1 and 4 or 3, "Source", LOOK_SRC, LOOK.src, function(v) LOOK.src = v; resetScroll(); ns:ShowHub("lookup") end)
+  ns._ToolChoice(#lvls > 1 and 5 or 4, "Type", LOOK_KIND, LOOK.kind, function(v) LOOK.kind = v; resetScroll(); ns:ShowHub("lookup") end)
   local maxLvl = LOOK.lvl or myLvl
   local function keep(d)
     if LOOK.slot and LOC_GROUP[d.loc or ""] ~= LOOK.slot then return false end
     if LOOK.src and categoryOf(d) ~= LOOK.src then return false end
+    if LOOK.kind and ((d.cls or 4) .. ":" .. (d.sub or 0)) ~= LOOK.kind then return false end
     if d.req and d.req > maxLvl then return false end
     return not hub.lookMine or ns:CanWear(d, maxLvl)
   end
   local q = ns.Fold(hub.query)
-  if #q < 3 and not LOOK.slot then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
+  if #q < 3 and not LOOK.slot and not LOOK.kind then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
   -- milliers d'objets de la base, à chaque lettre tapée)
@@ -2140,7 +2166,7 @@ PAGE_FUNCS.lookup = function()
   -- Un emplacement sans recherche : les objets déjà classés pour ta classe (index du classement), pas toute la base
   if #q < 3 then
     for loc, list in pairs(ns:RankIndex().byLoc) do
-      if LOC_GROUP[loc] == LOOK.slot then
+      if not LOOK.slot or LOC_GROUP[loc] == LOOK.slot then
         for _, d in ipairs(list) do if keep(d) then ids[#ids + 1] = { id = d.id, d = d } end end
       end
     end

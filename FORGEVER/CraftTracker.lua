@@ -66,11 +66,42 @@ local function create()
   x:SetScript("OnClick", function() pos().on = false; f:Hide() end)
   f.foot = fs(f, "regular", 11)
   f.rows = {}
+  f.ready = {}
   local p = pos()
   if p.p then f:SetPoint(p.p, UIParent, p.rp or p.p, p.x or 0, p.y or 0) else f:SetPoint("RIGHT", UIParent, "RIGHT", -240, -80) end
   f:Hide()
   return f
 end
+
+-- Recettes prêtes (fenêtre du métier ouverte, composants dans tes sacs) : « Fabriquer » une fois, « Tout » pour le nombre
+-- de la liste. Un clic = un lancement, comme le bouton du jeu.
+local function craftBtn(parent, w)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, 16)
+  b.t = fs(b, "medium", 10); b.t:SetPoint("CENTER"); b.t:SetJustifyH("CENTER")
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(0.2, 0.45, 0.2, 0.6)
+  b:SetScript("OnClick", function(self)
+    if self.spell and not (InCombatLockdown and InCombatLockdown()) and C_TradeSkillUI and C_TradeSkillUI.CraftRecipe then
+      pcall(C_TradeSkillUI.CraftRecipe, self.spell, self.n)
+    end
+  end)
+  return b
+end
+local function readyRow(i)
+  win.ready = win.ready or {}
+  local r = win.ready[i]
+  if r then return r end
+  r = CreateFrame("Frame", nil, win); r:SetSize(W - 2 * PAD, ROW)
+  r.all = craftBtn(r, 52); r.all:SetPoint("RIGHT", 0, 0)
+  r.one = craftBtn(r, 62); r.one:SetPoint("RIGHT", r.all, "LEFT", -4, 0); r.one.t:SetText(ns.FrEn("Fabriquer", "Craft"))
+  r.name = fs(r, "regular", 11); r.name:SetPoint("LEFT", 0, 0); r.name:SetPoint("RIGHT", r.one, "LEFT", -6, 0)
+  win.ready[i] = r
+  return r
+end
+local function applyScale()
+  if win then win:SetScale(math.max(0.6, math.min(1.6, tonumber(ns:Confort("trackScale")) or 1))) end
+end
+ns.ApplyCraftTrackerScale = applyScale
 
 function ns:CraftTrackerShown() return win and win:IsShown() and true or false end
 
@@ -110,7 +141,26 @@ function ns:UpdateCraftTracker()
   win.foot:ClearAllPoints(); win.foot:SetPoint("TOPLEFT", PAD, -TOP - shown * ROW - 3)
   win.foot:SetText(foot)
   if n == 0 then win.foot:SetTextColor(0.3, 1, 0.4) else win.foot:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
-  win:SetHeight(TOP + shown * ROW + (foot ~= "" and 22 or 8))
+  local y = TOP + shown * ROW + (foot ~= "" and 22 or 8)
+  -- Recettes de la liste prêtes à fabriquer
+  local k = 0
+  for _, x in ipairs(list) do
+    local e = self:RecipeBySpell(x.s)
+    local can = e and ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) and math.min(x.n, self:RecipeCraftable(e, true)) or 0
+    if can > 0 and k < 6 then
+      k = k + 1
+      local r = readyRow(k)
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", PAD, -y - (k - 1) * ROW)
+      r.name:SetText(self:RecipeTitle(e)); r.name:SetTextColor(0.3, 1, 0.4)
+      r.one.spell, r.one.n = e.spell, 1
+      r.all.spell, r.all.n = e.spell, can
+      r.all.t:SetText(ns.FrEn("Tout", "All") .. " (" .. can .. ")")
+      r:Show()
+    end
+  end
+  for i = k + 1, #(win.ready or {}) do win.ready[i]:Hide() end
+  applyScale()
+  win:SetHeight(y + k * ROW + (k > 0 and 6 or 0))
   win:Show()
 end
 
@@ -126,6 +176,7 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 f:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE" }) do pcall(f.RegisterEvent, f, e) end -- (boutons « Fabriquer »)
 f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
     -- (encore ouverte à la dernière déconnexion : elle revient, une fois les sacs lus)

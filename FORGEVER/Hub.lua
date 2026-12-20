@@ -36,6 +36,7 @@ local NAV = {
   { sep = true },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
     { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
+    { "best3", "Mes 3 meilleures", "Interface\\Icons\\INV_Misc_Gem_Variety_01" },
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
@@ -68,7 +69,7 @@ local NAV = {
 ns._PERSO_VIEWS = { recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
-  upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
+  upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
@@ -225,6 +226,7 @@ local DETAIL_PAGES = {
   gear = "Choisis un emplacement autour de ton personnage.",
   upgrades = "Choisis une amélioration pour voir d'où elle vient et ce qu'elle te rapporte.",
   top = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
+  best3 = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",

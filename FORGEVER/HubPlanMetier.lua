@@ -54,7 +54,18 @@ local function craftRow(st, rank, frozen)
     if st.avg and st.n > st.avg then tips[#tips + 1] = ns.FrEn("En moyenne " .. st.avg .. " ; " .. st.n .. " prévues pour en avoir assez 9 fois sur 10.", "On average " .. st.avg .. "; " .. st.n .. " planned to have enough 9 times out of 10.")
     else tips[#tips + 1] = "Nombre moyen : une recette jaune ou verte ne donne pas un point à chaque fois." end
   end
+  -- Ce que rapporte la revente à l'hôtel des ventes de ce que l'étape fabrique (commission et dépôt déduits)
+  local sale = not st.tool and e.item and ns:AHPrice(e.item) or nil
+  if sale and sale > 0 then
+    local net = math.floor((sale * (1 - ns.AHCutRate()) - (ns:AHDepositFor(e.item) or 0)) * math.max(1, e.made or 1) * st.n + 0.5)
+    if net > 0 then tips[#tips + 1] = ns.FrEn("Revente à l'hôtel des ventes : " .. M(net) .. " (commission et dépôt déduits)", "Auction house resale: " .. M(net) .. " (cut and deposit deducted)") end
+  end
   local where = STATION[st.at or ""]
+  if st.camp then
+    local nm = ns.CraftItemName(st.camp[2])
+    where = { "près de ton feu de camp (" .. nm .. ")", "by your campfire (" .. nm .. ")" }
+    tips[#tips + 1] = ns.FrEn("Pose ton " .. nm .. " près de ton feu de camp pour cette recette.", "Put down your " .. nm .. " by your campfire for this recipe.")
+  end
   local per = st.cost / math.max(1, st.to - st.from)
   -- Chance qu'une fabrication fasse monter ta compétence : au début de l'étape, ou maintenant si tu y es
   local at = math.max(st.from, math.min(rank, st.to - 1))
@@ -107,7 +118,8 @@ local function stepRows(plan, line, rank, max)
     elseif st.kind == "tool" then
       local has = ns.HasTool(st.id)
       d = { key = "plant:" .. st.id, id = st.id, title = ns.CraftItemName(st.id), titleColor = has and GREY_T or GOLD_T, quality = 1, icon = itemIcon(st.id), noWish = true,
-        sub = "L'outil de la suite" .. (has and "" or st.how == "vendor" and " · chez un marchand de fournitures" or " · à l'hôtel des ventes"), right = has and "fait" or st.cost > 0 and M(st.cost) or "?" }
+        sub = (st.camp and ns.FrEn("L'atelier de campement de la suite, à poser près de ton feu de camp", "The campsite station for what follows, to put down by your campfire") or "L'outil de la suite")
+          .. (has and "" or st.how == "vendor" and " · chez un marchand de fournitures" or " · à l'hôtel des ventes"), right = has and "fait" or st.cost > 0 and M(st.cost) or "?" }
     elseif st.kind == "gather" then d = gatherRow(st)
     else d = craftRow(st, rank, plan.frozen) end
     if followed and st.kind ~= "gather" then

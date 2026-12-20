@@ -1536,6 +1536,12 @@ function ns:ScoreItem(link, opts)
       score = score + weight * v
     end
   end
+  -- Vitesse de l'arme (poids à toi seulement, par seconde : positif pour une arme lente, négatif pour une rapide)
+  local ws = w.SPEED
+  if ws and ws ~= 0 and equipLoc and (ns.TWOH_LOCS[equipLoc] or ns.MH_LOCS[equipLoc] or ns.OH_LOCS[equipLoc] or ns.RANGED_LOCS[equipLoc]) then
+    local d = ns.DBItem and ns.DBItem(ns.GetItemID(link) or 0)
+    if d and ns.isNum(d.speed) and d.speed > 0 then score = score + ws * d.speed end
+  end
   -- Pièce mise en tête pour cette spé (choix des sources ou set WoWSims) : au moins la valeur que lui donne le classement (rang),
   -- pour que gain, améliorations, infobulle et rang disent la même chose
   if not opts.intrinsic and ns.BisFloor then

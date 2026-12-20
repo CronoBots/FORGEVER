@@ -64,6 +64,7 @@ PrixMarchandsData.lua
 Crafting.lua
 RecipeBook.lua
 PlanMetierData.lua
+PlanStationData.lua
 PlanMetier.lua
 CaissesData.lua
 SetDonjon.lua
@@ -91,6 +92,7 @@ ConfortCourse.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
 GearScore.lua
+PrixJcJ.lua
 Jetons.lua
 ConfortCadres.lua
 ConfortSacsIcones.lua

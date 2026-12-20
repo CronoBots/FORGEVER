@@ -656,8 +656,15 @@ function ns._GearSetMenu(anchor)
   for _, x in ipairs(sets) do entries[#entries + 1] = { "save:" .. x.key, x.name .. (x.set and "  |cff9a9a9aremplacer|r" or "") } end
   entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble à ton nom…", "New set with your own name…") }
   if saved > 0 then
+    entries[#entries + 1] = { header = ns.FrEn("Pièces de l'ensemble", "Pieces of the set") }
+    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "pieces:" .. x.key, x.name, icon = ns:GearSetIcon(x.key) } end end
     entries[#entries + 1] = { header = ns.FrEn("Nom et icône", "Name and icon") }
     for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "edit:" .. x.key, x.name, icon = ns:GearSetIcon(x.key) } end end
+    -- Infobulle : un objet comparé à la pièce de cet ensemble (au lieu de ce que tu portes, en plus)
+    entries[#entries + 1] = { header = ns.FrEn("Comparer dans l'infobulle à", "Compare in the tooltip with") }
+    local cmp = ns:CompareSetKey()
+    entries[#entries + 1] = { "cmp:-", ns.FrEn("Aucun ensemble", "No set"), on = not cmp }
+    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "cmp:" .. x.key, x.name, on = cmp == x.key, icon = ns:GearSetIcon(x.key) } end end
     entries[#entries + 1] = { header = "Oublier" }
     for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "drop:" .. x.key, x.name } end end
   end
@@ -666,8 +673,98 @@ function ns._GearSetMenu(anchor)
     if what == "wear" then ns:WearGearSet(key)
     elseif what == "new" then ns:AskNewGearSet()
     elseif what == "edit" then ns:EditGearSet(key)
+    elseif what == "pieces" then ns:EditGearSetPieces(key, anchor)
     elseif what == "save" then ns:SaveEquipmentSet(key)
+    elseif what == "cmp" then ns:SetCompareSet(key ~= "-" and key or nil)
     else local nm = ns:GearSetName(key); ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. nm .. " » oublié.") end
+  end)
+end
+-- Ensemble auquel l'infobulle compare les objets, pour ce personnage (nil : aucun)
+function ns:CompareSetKey()
+  local c = self.db and self.charKey and type(self.db.compareSet) == "table" and self.db.compareSet[self.charKey]
+  return c and self:GearSet(c) and c or nil
+end
+function ns:SetCompareSet(key)
+  if not (self.db and self.charKey) then return end
+  self.db.compareSet = type(self.db.compareSet) == "table" and self.db.compareSet or {}
+  self.db.compareSet[self.charKey] = key
+end
+-- Écart de score d'un objet avec la pièce de l'ensemble au même emplacement (anneaux, bijoux : la plus faible des deux)
+function ns:CompareToSet(link, key)
+  local set = key and self:GearSet(key)
+  local slots = set and ns.LOC_SLOTS[ns.GetEquipLoc(link) or ""]
+  if not slots then return nil end
+  local new = self:ScoreItem(link, { slot = slots[1] })
+  if not new then return nil end
+  local old
+  for _, sl in ipairs(slots) do
+    local l = set.s[sl]
+    local v = l and (self:ScoreItem(l, { slot = sl }) or 0) or 0
+    if not old or v < old then old = v end
+  end
+  return new - (old or 0)
+end
+table.insert(ns.TOOLTIP_EXTRA, function(tip, _, link, head)
+  local key = ns:CompareSetKey()
+  if not (key and ns.isStr(link)) then return end
+  local ok, d = pcall(ns.CompareToSet, ns, link, key)
+  if not (ok and d) or math.abs(d) < 0.05 then return end
+  head()
+  tip:AddDoubleLine(string.format(ns.FrEn("Contre « %s »", "Against “%s”"), ns:GearSetName(key)), string.format("%+.1f", d), 1, 0.82, 0, d > 0 and 0.3 or 1, d > 0 and 1 or 0.4, d > 0 and 0.4 or 0.4)
+end)
+-- Où est une pièce de l'ensemble : « worn » (portée), « bags », « bank » (vue à ta dernière visite), sinon nil (introuvable)
+function ns:GearSetPieceWhere(link)
+  if not link then return nil end
+  for _, l in pairs(self:Equipped().links or {}) do if same(l, link) then return "worn" end end
+  for _, it in ipairs(self:ScanBags()) do if same(it.link, link) then return "bags" end end
+  for _, l in ipairs(((self.db or {}).bank or {})[self.charKey or ""] or {}) do if same(l, link) then return "bank" end end
+  return nil
+end
+local WHERE_C = { worn = { "4dff66", "portée" }, bags = { "ffd100", "dans tes sacs" }, bank = { "ff6060", "à la banque" }, none = { "ff6060", "introuvable" } }
+local function whereText(w) local c = WHERE_C[w or "none"]; return c and ("|cff" .. c[1] .. ns.Tr(c[2]) .. "|r") or "" end
+-- Les pièces d'un ensemble, emplacement par emplacement, avec l'endroit où chacune se trouve ; une case choisie : une pièce
+-- que tu possèdes (sans la porter), ou la vider
+function ns:EditGearSetPieces(key, anchor)
+  local set = self:GearSet(key)
+  if not set then return end
+  local entries = { { header = string.format(ns.FrEn("« %s » : clique une case", "“%s”: click a slot"), self:GearSetName(key)) } }
+  for _, slot in ipairs(SLOTS) do
+    local link = set.s[slot]
+    local w = link and self:GearSetPieceWhere(link)
+    local label = ns.Tr(ns.SLOT_NAMES[slot] or tostring(slot)) .. " : " .. (link and (tostring(link) .. "  " .. whereText(w)) or ("|cff9a9a9a" .. ns.Tr("vide") .. "|r"))
+    entries[#entries + 1] = { "slot:" .. slot, label, icon = link and itemIcon(link) or nil }
+  end
+  openChoiceMenu(anchor, entries, function(v)
+    local slot = tonumber(v:match("^slot:(%d+)$") or "")
+    if slot then self:PickGearSetPiece(key, slot, anchor) end
+  end)
+end
+function ns:PickGearSetPiece(key, slot, anchor)
+  local set = self:GearSet(key)
+  if not set then return end
+  local entries = { { header = ns.Tr(ns.SLOT_NAMES[slot] or tostring(slot)) } }
+  local seen, n = {}, 0
+  local cur = self:Equipped().links[slot]
+  local function add(link, where)
+    local id = ns.GetItemID(link)
+    if not id or seen[id] then return end
+    seen[id] = true; n = n + 1
+    entries[#entries + 1] = { "pick:" .. n, tostring(link) .. "  " .. whereText(where), icon = itemIcon(link), on = same(set.s[slot], link), link = link }
+  end
+  if cur then add(cur, "worn") end
+  for _, o in ipairs(self:OwnedForSlot(slot)) do add(o.link, o.where) end
+  if set.s[slot] then entries[#entries + 1] = { "clear:x", "|cffff8080" .. ns.FrEn("Vider cette case", "Empty this slot") .. "|r" } end
+  if n == 0 and not set.s[slot] then entries[#entries + 1] = { header = ns.FrEn("Aucune pièce pour cette case", "No piece for this slot") } end
+  openChoiceMenu(anchor, entries, function(v)
+    if v == "clear:x" then set.s[slot] = nil
+    else
+      local i = tonumber(v:match("^pick:(%d+)$") or "")
+      for _, e in ipairs(entries) do if e[1] == v and e.link then set.s[slot] = e.link end end
+      if not i then return end
+    end
+    set.auto = nil -- (choisi à la main : rien ne le change plus tout seul)
+    self:_SetsTouched()
+    self:EditGearSetPieces(key, anchor)
   end)
 end
 -- Nom (24 lettres au plus) et icône d'un ensemble

@@ -73,6 +73,21 @@ function ns.RecipeNeeds(spell)
   if n then return n[1], n[2] end
   return "", {}
 end
+-- Atelier de campement d'une recette « à un atelier particulier » (PlanStationData.lua) : { nom, objet, compétence, sort, recettes }
+local stations
+function ns.RecipeStation(spell)
+  if not stations then
+    stations = {}
+    for _, s in ipairs(ns.PLAN_STATIONS or {}) do for id in s[5]:gmatch("%d+") do stations[tonumber(id)] = s end end
+  end
+  return stations[spell]
+end
+-- Tu peux le poser : l'objet sur toi ou à la banque, ou sa recette de campement apprise
+function ns.HasStation(s)
+  if not s then return false end
+  if ns:OwnedCount(s[2]) > 0 then return true end
+  return IsPlayerSpell and IsPlayerSpell(s[4]) or false
+end
 -- Un bâtonnet d'enchanteur plus fin remplace les précédents
 local RODS = { 6218, 6339, 11130, 11145, 16207 }
 local RODRANK = {}
@@ -310,7 +325,10 @@ local function build(self, line, rank, max, to, rare)
   for _, e in ipairs(book) do
     local at = math.max(rank, FIRST[e.spell] and 1 or e.skill or 0)
     local station = ns.RecipeNeeds(e.spell)
-    if #e.reag > 0 and (e.gr or 0) > at and at < to and not COOLDOWN[e.spell] and (rare or station ~= "rare") and not ignored[e.spell] then
+    -- Atelier de campement : tu peux le poser, ou l'acheter à l'hôtel des ventes à cette compétence (le plan l'achète une fois)
+    local camp = station == "rare" and ns.RecipeStation(e.spell)
+    local campOK = camp and (ns.HasStation(camp) or (camp[3] <= at and price(camp[2], 0) ~= nil))
+    if #e.reag > 0 and (e.gr or 0) > at and at < to and not COOLDOWN[e.spell] and (rare or station ~= "rare" or campOK) and not ignored[e.spell] then
       local learn, how = 0, nil
       if not known[e] then learn, how = learnCost(e) end
       local req = learn and self:RecipeSpec(e.spell, prof)
@@ -370,7 +388,14 @@ local function build(self, line, rank, max, to, rare)
     end
   end
   local function tool(e, at)
-    local _, list = ns.RecipeNeeds(e.spell)
+    local where, list = ns.RecipeNeeds(e.spell)
+    local camp = where == "rare" and ns.RecipeStation(e.spell)
+    if camp and not tools["camp:" .. camp[1]] and not ns.HasStation(camp) then
+      tools["camp:" .. camp[1]] = true
+      local c = price(camp[2], 0)
+      res.steps[#res.steps + 1] = { kind = "tool", id = camp[2], from = at, cost = c or 0, how = src[camp[2]], unknown = not c, camp = true }
+      res.cost = res.cost + (c or 0)
+    end
     for _, id in ipairs(list) do
       local r = RODRANK[id]
       local got = tools[r and "rod" or id]
@@ -394,7 +419,8 @@ local function build(self, line, rank, max, to, rare)
     local avg, v = ns.SkillUpCrafts(x.e, from, upTo)
     local extra = margin > 0 and margin * v / totalV or 0
     local n = math.ceil(avg + extra - 0.001)
-    local st = { kind = "craft", e = x.e, from = from, to = upTo, n = n, avg = math.ceil(avg - 0.001), extra = extra, cost = n * x.net, mats = {}, learn = 0, how = x.how, at = x.station }
+    local st = { kind = "craft", e = x.e, from = from, to = upTo, n = n, avg = math.ceil(avg - 0.001), extra = extra, cost = n * x.net, mats = {}, learn = 0, how = x.how, at = x.station,
+      camp = x.station == "rare" and ns.RecipeStation(x.e.spell) or nil }
     if not known[x.e] and not learned[x.e] then
       learned[x.e] = true
       st.learn = x.learn; res.learn = res.learn + x.learn

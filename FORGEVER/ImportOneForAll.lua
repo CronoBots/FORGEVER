@@ -1264,7 +1264,8 @@ local function importPlanAccount()
   -- Liste de courses : sans les autres personnages, sans la banque non plus
   if raw.listCount == nil and ns.SetConfort then
     if a.craftNoAlts == true and a.craftNoBank == true then ns:SetConfort("listCount", "bags"); n = n + 1
-    elseif a.craftNoAlts == true then ns:SetConfort("listCount", "char"); n = n + 1 end
+    elseif a.craftNoAlts == true then ns:SetConfort("listCount", "char"); n = n + 1
+    elseif a.craftNoBank == true then ns:SetConfort("listCount", "bagsAlts"); n = n + 1 end
   end
   -- Recettes de la guilde : les membres hors ligne aussi
   if a.recipeShowOffline == true and ns.db.craftOffline == nil then ns.db.craftOffline = true end

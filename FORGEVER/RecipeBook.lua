@@ -978,14 +978,16 @@ function ns:CraftListClear() if self.db then self.db.craftList = {}; touched() e
 function ns:OwnedEverywhere(id)
   local how = self.Confort and self:Confort("listCount") or "all"
   local mine, others = self:OwnedCount(id), 0
-  if how == "bags" then
+  if how == "bags" or how == "bagsAlts" then
     local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
     local ok, n = pcall(GetCount or function() end, id, false)
-    return ok and ns.isNum(n) and n or 0, 0
+    mine = ok and ns.isNum(n) and n or 0
+    if how == "bags" then return mine, 0 end
   end
   if how == "char" then return mine, 0 end
+  -- « bagsAlts » : les sacs de chacun, sans aucune banque
   for _, c in ipairs(self.ItemCounts and self:ItemCounts(id) or {}) do
-    if c.who ~= ns.charKey then others = others + c.bags + c.bank end
+    if c.who ~= ns.charKey then others = others + c.bags + (how == "bagsAlts" and 0 or c.bank) end
   end
   return mine, others
 end
