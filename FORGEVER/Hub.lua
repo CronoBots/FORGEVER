@@ -1169,10 +1169,55 @@ local showDetail -- (définie plus bas : elle dépend de la vue armurerie)
 
 local function rowKey(d) return d and (d.key or (d.id and ("i" .. d.id)) or d.link or d.title) end
 
+-- Thème « Officiel » (20/12/2026, capture de la fiche Personnage : « exactement cela, tout le contenu et présentation
+-- compris ») : les lignes sur la bande du jeu (UI-Character-Info-Line-Bounce, plus marquée une ligne sur deux comme les
+-- caractéristiques), éclairée au survol ; les titres de section dans le bandeau du jeu (UI-Character-Info-Title, titre
+-- blanc centré, comme « Général » et « Armes »). Dessin absent du jeu : la ligne de l'addon.
+function ns._OffBand(r, on)
+  local b = rawget(r, "band")
+  if on and b == nil then
+    b = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+    if ns.GameArt(b, "UI-Character-Info-Line-Bounce") then
+      b:SetAllPoints(r)
+      local h = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+      ns.GameArt(h, "UI-Character-Info-Line-Bounce"); h:SetAllPoints(r); h:SetBlendMode("ADD"); h:SetAlpha(0.35); h:Hide()
+      r.bandHi = h
+    else b = false end
+    r.band = b
+  end
+  local use = (on and b) and true or false
+  if b then b:SetShown(use); if not use then r.bandHi:Hide() end end
+  return use
+end
+function ns._OffHead(r, on)
+  local rb = rawget(r, "ribbon")
+  if on and rb == nil then
+    rb = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+    if not ns.GameArt(rb, "UI-Character-Info-Title") then rb = false end
+    r.ribbon = rb
+  end
+  local use = (on and rb) and true or false
+  if rb then rb:SetShown(use) end
+  r.head:ClearAllPoints()
+  if not use then r.head:SetPoint("BOTTOMLEFT", 24, 6); return false end
+  r.headBg:SetShown(false); r.gem:Hide(); r.sep:Hide()
+  local tw = r.head:GetStringWidth()
+  tw = (ns.isNum(tw) and tw > 0) and tw or 120
+  rb:ClearAllPoints(); rb:SetPoint("BOTTOMLEFT", 0, 0); rb:SetSize(math.max(197, math.min(460, tw + 90)), HEAD_ROW_H + 2)
+  r.head:SetPoint("CENTER", rb, "CENTER", 0, 1); r.head:SetTextColor(1, 1, 1)
+  return true
+end
 local function paintRow(r)
   local s, a = skin(), accent()
-  if r.isHead then r.bg:SetShown(false); r.sel:Hide(); return end
+  if r.isHead then r.bg:SetShown(false); r.sel:Hide(); ns._OffBand(r, false); return end
   local sel = r.data and hub.selKey and rowKey(r.data) == hub.selKey
+  if ns._OffBand(r, ns._Off.on) then
+    r.bg:SetShown(false)
+    r.band:SetAlpha((r.at or 1) % 2 == 1 and 0.95 or 0.5)
+    r.bandHi:SetShown((sel or r.hover) and true or false)
+    r.sel:SetVertexColor(1, 0.82, 0); r.sel:SetShown(sel and true or false)
+    return
+  end
   -- Chaque ligne sur sa plaque
   local t = ns._Tones()
   r.bg:SetColor(rgb((sel or r.hover) and s.hover or (r.data and r.data.col == 2) and t.row2 or t.row)); r.bg:SetShown(true)
@@ -1480,7 +1525,9 @@ local function fillRow(r, d)
     -- Titres de colonnes : le nombre passe juste après le titre de la section
     local colsW = setCols(r, d.cols, rw, true)
     r.headCount:ClearAllPoints()
-    if colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
+    if ns._OffHead(r, ns._Off.on) then
+      r.headCount:SetPoint("LEFT", r.ribbon, "RIGHT", 8, 0)
+    elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
     paintRow(r)
@@ -1488,6 +1535,7 @@ local function fillRow(r, d)
     return
   end
   r.head:Hide(); r.headCount:Hide()
+  if rawget(r, "ribbon") then r.ribbon:Hide() end
   r:EnableMouse(true)
   local name, q
   if d.title then name, q = d.title, d.quality or 1 else name, q = itemName(d.id, d.link) end
@@ -2578,9 +2626,29 @@ local function onSearch(q)
   resetScroll()
   ns:ShowHub(target)
 end
+-- Thème « Officiel » : le champ de saisie du jeu (InputBoxTemplate : Common-Input-Border en trois morceaux), comme la
+-- recherche des Talents et du Grimoire
+function ns._OffSearch(sb, on)
+  local e = rawget(sb, "gameEdge")
+  if on and e == nil then
+    e = {}
+    for i, c in ipairs({ { 0, 0.0625 }, { 0.0625, 0.9375 }, { 0.9375, 1 } }) do
+      local t = sb:CreateTexture(nil, "BACKGROUND", nil, 3)
+      t:SetTexture("Interface\\Common\\Common-Input-Border"); t:SetTexCoord(c[1], c[2], 0, 0.625); t:SetHeight(22)
+      e[i] = t
+    end
+    e[1]:SetWidth(8); e[1]:SetPoint("LEFT", sb, "LEFT", 0, 0)
+    e[3]:SetWidth(8); e[3]:SetPoint("RIGHT", sb, "RIGHT", 0, 0)
+    e[2]:SetPoint("LEFT", e[1], "RIGHT"); e[2]:SetPoint("RIGHT", e[3], "LEFT")
+    sb.gameEdge = e
+  end
+  for _, t in ipairs(e or {}) do t:SetShown(on and true or false) end
+  return (on and e) and true or false
+end
 local function styleSearch(sb)
   local s, a = skin(), accent()
   sb.box:SetColors(s.panel, sb.focus and a or s.border)
+  if ns._OffSearch(sb, ns._Off and ns._Off.on) then sb.box:SetShown(false) end
   sb:SetTextColor(rgb(s.text))
   sb.hint:SetTextColor(rgb(s.muted))
   -- Invite estompée pendant la saisie (le curseur ne la recouvre plus), compteur de résultats à droite
@@ -3881,6 +3949,46 @@ end
 
 -- Boutons de la page, à droite du titre (le premier à sa gauche s'il ramène en arrière : hub.toolFirst). Trop longs
 -- pour la place : marges et écarts réduits, puis texte un peu plus petit.
+-- Onglets du haut du jeu (PanelTopTabButtonTemplate, comme « Principale / Secondaire » des Talents) : une page par
+-- onglet, celle ouverte en onglet actif. Rend leur largeur ; nil (autre thème, pas d'autres pages, dessin absent) : rien.
+function ns._OffViewTabs(entry, x0)
+  local T = rawget(hub, "viewTabs") or {}
+  hub.viewTabs = T
+  local use = entry and ns._Off.on and _G.PanelTemplates_SelectTab and _G.PanelTemplates_DeselectTab and true or false
+  local n, x = 0, x0
+  if use then
+    local cur = hub.navGuild and ns._GuildPageKey() or ns._PersoView()
+    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
+    for i, v in ipairs(entry.views) do
+      if viewOk(v[1]) and (i == 1 or v[1] == entry[1] or not hiddenV[v[1]] or v[1] == hub.page) then
+        n = n + 1
+        local b = T[n]
+        if b == nil then
+          local ok, nb = pcall(CreateFrame, "Button", nil, hub.body, "PanelTopTabButtonTemplate")
+          b = (ok and nb and type(nb.Left) == "table") and nb or false
+          if ok and nb and not b then nb:Hide() end
+          if b then
+            b:SetScript("OnClick", function(self)
+              if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+              ns:ShowHub(self.key)
+            end)
+          end
+          T[n] = b
+        end
+        if not b then use = false; break end
+        b.key = v[1]; b:SetText(ns.Tr(v[2]))
+        if _G.PanelTemplates_TabResize then pcall(_G.PanelTemplates_TabResize, b, 0) end
+        if v[1] == cur then _G.PanelTemplates_SelectTab(b) else _G.PanelTemplates_DeselectTab(b) end
+        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, -32); b:Show()
+        local w = b:GetWidth()
+        x = x + ((ns.isNum(w) and w > 20) and w or 110) + 2
+      end
+    end
+  end
+  for i = (use and n or 0) + 1, #T do if T[i] then T[i]:Hide() end end
+  if not use then return nil end
+  return x - x0
+end
 local function fitToolbar()
   local shown = {}
   for _, b in ipairs(hub.toolButtons) do
@@ -3905,9 +4013,12 @@ local function fitToolbar()
     if n < 2 then entry = nil end
   end
   tv.entry = entry or false
-  tv:SetShown(entry ~= nil); tv.box:SetShown(entry ~= nil)
-  local frame = entry and 38 or 0 -- (marge à droite du titre, avec la flèche)
-  if entry then
+  -- Thème « Officiel » : les autres pages du même sujet en onglets du haut du jeu, à la place du titre (ns._OffViewTabs)
+  local tabsW = ns._OffViewTabs(entry, x0)
+  tt:SetAlpha(tabsW and 0 or 1)
+  tv:SetShown(entry ~= nil and not tabsW); tv.box:SetShown(entry ~= nil and not tabsW)
+  local frame = (entry and not tabsW) and 38 or 0 -- (marge à droite du titre, avec la flèche)
+  if entry and not tabsW then
     x0 = x0 + 10
     if hub.lineIcon and (hub.titleX or 0) > 0 then hub.lineIcon:ClearAllPoints(); hub.lineIcon:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 9, 0); x0 = 45 end
   end
@@ -3930,7 +4041,7 @@ local function fitToolbar()
   local normal = function(b) return (b.style == "tab" and 22 or (b.style == "ghost" and 16 or 28)) + b.arrowW end
   local tight = function(b) return (b.style == "tab" and 12 or (b.style == "ghost" and 8 or 16)) + b.arrowW end
   -- Le titre garde sa place (320 au plus : le nom d'un donjon), les boutons ont le reste
-  local avail = BODY_W - x0 - math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))) - 24 - frame
+  local avail = BODY_W - x0 - (tabsW or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) - 24 - frame
   local pad, mul, scale = normal, 1, 1
   if total(pad, mul) > avail then
     pad, mul = tight, 0.5
@@ -3953,7 +4064,7 @@ local function fitToolbar()
   local gearW = setKey and 30 or 0
   local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame - gearW)
   tt:SetWidth(tw)
-  local titleW = math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))
+  local titleW = tabsW or math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))
   if entry then
     tv:SetWidth(x0 + titleW + frame)
     tv:Restyle()

@@ -7,14 +7,18 @@ PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local layout
 NineSliceUtil = { ApplyLayoutByName = function(_, name) layout = name end }
 C_Texture = C_Texture or {}
-C_Texture.GetAtlasInfo = function(n) return n == "UI-Background-Rock-Brown" and { width = 256 } or nil end
+C_Texture.GetAtlasInfo = function(n) return (n == "UI-Background-Rock-Brown" or n:find("^UI%-Character%-Info")) and { width = 256 } or nil end
+local selected = {}
+PanelTemplates_SelectTab = function(b) selected[b] = true end
+PanelTemplates_DeselectTab = function(b) selected[b] = false end
+PanelTemplates_TabResize = function() end
 -- Onglet de côté du jeu (LargeSideTabButtonTemplate) : ses textures, comme dans Blizzard_SharedXML
 local mkFrame = CreateFrame
 CreateFrame = function(kind, name, parent, tpl, ...)
   local fr = mkFrame(kind, name, parent, tpl, ...)
   if tpl == "LargeSideTabButtonTemplate" then
     fr.Icon = fr:CreateTexture(); fr.SelectedTexture = fr:CreateTexture()
-  end
+  elseif tpl == "PanelTopTabButtonTemplate" then fr.Left = fr:CreateTexture() end
   return fr
 end
 GameFontNormal = setmetatable({ GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end }, { __index = MockFrame })
@@ -39,6 +43,19 @@ end
 check("officiel : le menu en onglets du jeu sur le côté", tabs > 0 and tabs == (function() local n = 0; for _ in pairs(hub.navButtons) do n = n + 1 end; return n end)(), tabs)
 check("officiel : un seul onglet ouvert, cadre doré", sel == 1, sel)
 check("officiel : le nom dans la barre de titre, plus dans la bannière", not hub.header.brand:IsShown())
+-- Fiche Personnage : lignes sur la bande du jeu, titres de section dans son bandeau
+ns:ShowHub("upgrades")
+local band, ribbon = false, false
+for _, r in ipairs(hub.rows) do
+  if r:IsShown() and rawget(r, "band") and r.band:IsShown() then band = true end
+  if r:IsShown() and r.isHead and rawget(r, "ribbon") and r.ribbon:IsShown() then ribbon = true end
+end
+check("officiel : lignes sur la bande du jeu", band)
+check("officiel : titres de section dans le bandeau du jeu", ribbon)
+-- Talents « Principale / Secondaire » : les pages du même sujet en onglets du haut, celle ouverte active
+local tabsN, active = 0, 0
+for _, b in ipairs(rawget(hub, "viewTabs") or {}) do if b and b:IsShown() then tabsN = tabsN + 1; if selected[b] then active = active + 1 end end end
+check("officiel : pages du même sujet en onglets du haut", tabsN >= 2 and active == 1, tabsN .. " / " .. active)
 check("officiel : le fond de pierre du jeu", rock and rock:IsShown())
 check("officiel : titres dorés", ns.Theme.skin().title[1] == 1 and ns.Theme.skin().title[2] == 0.82)
 local _, _, title, close = ns._HubOfficialArt()
@@ -55,6 +72,10 @@ check("retour à Polaire : police de l'addon", ns._Off.font == nil)
 local back = true
 for _, b in pairs(hub.navButtons) do if rawget(b, "sideTab") and b.sideTab:IsShown() then back = false end end
 check("retour à Polaire : le menu revient en haut", back and hub.header.brand:IsShown())
+local noTabs, noBand = true, true
+for _, b in ipairs(rawget(hub, "viewTabs") or {}) do if b and b:IsShown() then noTabs = false end end
+for _, r in ipairs(hub.rows) do if rawget(r, "band") and r.band:IsShown() then noBand = false end end
+check("retour à Polaire : ni onglets du haut ni bandes", noTabs and noBand)
 -- Dessin absent du jeu : le thème sans lui, sans erreur
 ns.db.skin = "official"; ns:RebuildHub()
 check("de nouveau officiel : tout revient", ns._Off.frame:IsShown() and rock:IsShown())
