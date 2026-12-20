@@ -266,33 +266,60 @@ function ns:MemberHasProf(name, m, prof)
   local d = self.GuildDB and self:GuildDB()
   return hasProf(type(m) == "table" and m or {}, name, prof, d and type(d.gameProfs) == "table" and d.gameProfs or {})
 end
+-- Listes reprises de ton ancien addon (ImportOneForAll.lua, ns.db.ofaGuildRecipes[guilde][« Prénom Nom »]) : seulement
+-- pour un membre encore dans la liste de la guilde, un métier dont FORGEVER n'a pas de liste à lui, et 30 jours au plus
+local OFA_DAYS = 30 * 86400
+local function ofaLists(self, members, out)
+  local all = type(self.db.ofaGuildRecipes) == "table" and self.db.ofaGuildRecipes or nil
+  local g = all and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
+  local o = g and type(all[g]) == "table" and all[g]
+  if not o or not self.GuildRoster then return end
+  local okR, roster = pcall(self.GuildRoster, self)
+  if not okR or type(roster) ~= "table" then return end
+  local full = {}
+  for n in pairs(roster) do full[tostring(n):gsub("%-[^%-]*$", "")] = n end
+  local now = time()
+  for short, rec in pairs(o) do
+    local name = full[short]
+    if name and type(rec) == "table" and type(rec.r) == "table" and now - (tonumber(rec.t) or 0) < OFA_DAYS then
+      local m = members[name]
+      local mine = m and type(m.recipes) == "table" and m.recipes or {}
+      for prof, l in pairs(rec.r) do
+        if mine[prof] == nil then out[#out + 1] = { name, prof, l, m or {} } end
+      end
+    end
+  end
+end
 function ns:GuildRecipeIndex()
   if not self.GuildMembersAndMe then return gIndex end
   local ok, members = pcall(self.GuildMembersAndMe, self)
   if not ok then return gIndex end
   local d = self.GuildDB and self:GuildDB()
   local game = d and type(d.gameProfs) == "table" and d.gameProfs or {}
-  local same, n = true, 0
+  -- Toutes les listes comptées : { nom, métier, liste, fiche }
+  local lists = {}
   for name, m in pairs(members) do
-    for prof, l in pairs(type(m.recipes) == "table" and m.recipes or {}) do
-      if hasProf(m, name, prof, game) then
-        n = n + 1
-        if gLists[name .. "\1" .. prof] ~= l then same = false end
-      end
+    for prof, l in pairs(type(m.recipes) == "table" and m.recipes or {}) do lists[#lists + 1] = { name, prof, l, m } end
+  end
+  pcall(ofaLists, self, members, lists)
+  local same, n = true, 0
+  for _, e in ipairs(lists) do
+    if hasProf(e[4], e[1], e[2], game) then
+      n = n + 1
+      if gLists[e[1] .. "\1" .. e[2]] ~= e[3] then same = false end
     end
   end
   if same and n == gLists.n then return gIndex end
   gIndex, gLists = {}, { n = n }
-  for name, m in pairs(members) do
-    for prof, l in pairs(type(m.recipes) == "table" and m.recipes or {}) do
-      if hasProf(m, name, prof, game) then
-        gLists[name .. "\1" .. prof] = l
-        -- (codes « i123 » / « s456 » seulement : la liste vient d'un autre joueur)
-        for code in tostring(l):gmatch("[is]%d+") do
-          local t = gIndex[code]
-          if not t then t = {}; gIndex[code] = t end
-          t[#t + 1] = name
-        end
+  for _, e in ipairs(lists) do
+    local name, prof, l = e[1], e[2], e[3]
+    if hasProf(e[4], name, prof, game) then
+      gLists[name .. "\1" .. prof] = l
+      -- (codes « i123 » / « s456 » seulement : la liste vient d'un autre joueur)
+      for code in tostring(l):gmatch("[is]%d+") do
+        local t = gIndex[code]
+        if not t then t = {}; gIndex[code] = t end
+        t[#t + 1] = name
       end
     end
   end

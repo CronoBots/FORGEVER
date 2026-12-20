@@ -15,7 +15,9 @@
 Lien.lua
 FamiliersData.lua
 ConfortFamilierData.lua
+FamilierZonesData.lua
 Pet.lua
 PetFood.lua
 FamilierAlertes.lua
+FamilierZone.lua
 HubFamiliers.lua

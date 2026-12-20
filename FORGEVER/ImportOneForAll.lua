@@ -1292,6 +1292,39 @@ local function importPlanAccount()
   noteIf(n > 0, "relevés pour les métiers")
 end
 -- Ce qui vaut pour ce personnage : objectif de chaque métier, recettes écartées, acheter ou fabriquer un intermédiaire
+-- Recettes de la guilde vues par ton ancien addon (sa liste « guildRecipes » : guilde > membre > métier anglais > sorts) :
+-- gardées à part, en noms français et codes « s<sort> », comptées seulement pour les membres encore dans la guilde
+-- (RecipeBook.lua, ns:GuildRecipeIndex). Ta propre fiche n'est pas reprise : FORGEVER lit tes métiers lui-même.
+local OFA_GUILD_PROF = { Alchemy = "Alchimie", Blacksmithing = "Forge", Cooking = "Cuisine", Enchanting = "Enchantement",
+  Engineering = "Ingénierie", FirstAid = "Secourisme", ["First Aid"] = "Secourisme", Leatherworking = "Travail du cuir", Tailoring = "Couture" }
+local function importGuildRecipes()
+  local n = 0
+  for g, members in pairs(tbl(A().guildRecipes) or {}) do
+    if type(g) == "string" and type(members) == "table" then
+      local out = {}
+      for name, rec in pairs(members) do
+        if type(name) == "string" and type(rec) == "table" and rec.own ~= true then
+          local r = {}
+          for prof, spells in pairs(rec) do
+            local fr = OFA_GUILD_PROF[prof]
+            if fr and type(spells) == "table" then
+              local codes = {}
+              for id, on in pairs(spells) do id = int(id); if id and on then codes[#codes + 1] = "s" .. id end end
+              table.sort(codes)
+              if #codes > 0 then r[fr] = table.concat(codes, ","); n = n + 1 end
+            end
+          end
+          if next(r) then out[name] = { t = int(rec.t) or 0, r = r } end
+        end
+      end
+      if next(out) then
+        ns.db.ofaGuildRecipes = tbl(ns.db.ofaGuildRecipes) or {}
+        ns.db.ofaGuildRecipes[g] = out
+      end
+    end
+  end
+  noteIf(n > 0, "recettes de ta guilde")
+end
 local function importPlanChar()
   local su, n = tbl(A().skillUp) or {}, 0
   local to = ns.PlanTargets and ns.PlanTargets() or {}
@@ -1507,7 +1540,7 @@ local ACCOUNT = {
   { "opts", importOpts }, { "accountLists", importAccountLists }, { "origins", importOrigins }, { "places", importPlaces }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
-  { "dungeonList", importDungeonList },
+  { "dungeonList", importDungeonList }, { "guildRecipes", importGuildRecipes },
   { "profiles", importProfiles }, { "scalars", importScalars }, { "ah", importAHScan },
 }
 local CHARACTER = {

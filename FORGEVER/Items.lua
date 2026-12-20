@@ -596,10 +596,25 @@ end
 ---------------------------------------------------------------------------
 local DROP_MIN_KILLS = 20
 local dropCache = {}
+-- Sans relevé : la chance de secours (DropFallbackData.lua, chance de Classic ou mesurée sur Forever) quand ce boss
+-- (ou les monstres de l'instance, pnj 0 ou -1) est bien celui de l'objet dans la base ; rend alors p, nil, "classic"
+-- ou "forever"
+local function dropFallback(npc, item)
+  local f = ns.DROP_FALLBACK and ns.DROP_FALLBACK[item]
+  local row = f and ns.ITEMS_DB and ns.ITEMS_DB[item]
+  local src = type(row) == "string" and tonumber(row:match("|d:%d+:(%-?%d+)"))
+  if not src or not (src == npc or (src <= 0 and npc <= 0)) then return nil end
+  local p, fv = f:match("^([%d.]+)(f?)$")
+  if not p then return nil end
+  return tonumber(p), nil, fv == "f" and "forever" or "classic"
+end
 function ns.DropChance(npc, item)
   npc, item = tonumber(npc), tonumber(item)
   local raw = npc and item and ns.DROP_RATES and ns.DROP_RATES[npc]
-  if type(raw) ~= "string" then return nil end
+  if type(raw) ~= "string" then
+    if npc and item then return dropFallback(npc, item) end -- (pas « a and f() » : il ne garde que la 1re valeur)
+    return nil
+  end
   local t = dropCache[npc]
   if not t then
     local n, list = raw:match("^(%d+)|(.*)$")
@@ -608,7 +623,7 @@ function ns.DropChance(npc, item)
     dropCache[npc] = t
   end
   local c = t.c[item]
-  if not c or t.n < DROP_MIN_KILLS then return nil end
+  if not c or t.n < DROP_MIN_KILLS then return dropFallback(npc, item) end
   return math.min(100, 100 * c / t.n), t.n
 end
 -- « 23 % », « 4,5 % », « < 0,1 % » (point en anglais)
@@ -633,7 +648,8 @@ function ns.BigNum(n)
   return (s:reverse():gsub("(%d%d%d)", ns.LANG == "en" and "%1," or "%1 "):reverse():gsub("^[ ,]", ""))
 end
 
-function ns:SourceText(d)
+-- noChance : sans la chance de butin (infobulle d'un set d'apparence : les pièces d'un même boss sont regroupées sous lui)
+function ns:SourceText(d, noChance)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
     local npc = ns.NpcName(b)
@@ -641,8 +657,9 @@ function ns:SourceText(d)
     local z = noParen(wz and ns.InstanceName(wz)) or zoneName(a) -- (sans « (LBRS) » : déjà entre parenthèses)
     local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
     local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id] -- (pièce de palier : c'est son jeton qui tombe)
-    local p = d.id and ns.DropChance(b, token or d.id)
-    local chance = p and (" · " .. ns.ChanceText(p) .. " de chance") or ""
+    local p, _, est = nil, nil, nil
+    if d.id and not noChance then p, _, est = ns.DropChance(b, token or d.id) end
+    local chance = p and (" · " .. ns.ChanceText(p) .. (est == "classic" and " de chance (Classic)" or " de chance")) or ""
     if token then chance = " · contre un jeton" .. chance end
     if not npc and b == "-1" then npc = "boss pas encore connu" end -- (butin d'un boss récent, pas encore relié à lui)
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" .. chance end

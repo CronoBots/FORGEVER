@@ -221,6 +221,14 @@ Copyright (c) 2026 Vincent (CronoBots).
   [Crafter's Journal](https://www.curseforge.com/wow/addons/crafters-journal) (venturaaa_, GPL-3), dont rien n'est
   copié dans l'addon ; deux recettes apprises d'office en prenant Enchantement (bracelets +2 Endurance et +3 Défense,
   « basic » chez Crafter's Journal) sont gardées sur cette base.
+- **Chances de butin de secours (DropFallbackData.lua)** : quand Wowhead Forever n'a pas de relevé, chance de Classic
+  des tables de [foreverchanges.pro](https://foreverchanges.pro/) (d'après Wowhead) ou chance mesurée sur Forever, telles
+  que relevées par l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
+  GPL-3.0-or-later ; seuls les nombres sont repris. Généré par tools/gen_drop_fallback.py.
+- **Zone des bêtes à apprivoiser (FamilierZonesData.lua)** : contours des apparitions de chaque bête, calculés par l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, d'après les
+  apparitions de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever) ; seuls les nombres sont repris.
+  Généré par tools/gen_pet_areas.py.
 - **Sorts des boss (BossAbilitiesData.lua)** : numéros des sorts de chaque boss de donjon et de raid tirés de l'addon
   [ForeverDungeons](https://www.curseforge.com/wow/addons/foreverdungeons) 0.24.1 de rakfunk_, « Copyright (c) 2026 Alex
   Bumbac », licence MIT (texte ci-dessous), relevés par son auteur sur les fiches PNJ de Wowhead Forever ; nom, icône et

@@ -41,7 +41,11 @@ local function goTo(b)
   if not (b[3] > 0 and b[4] > 0) then return nil end
   return function()
     local n = ns.PetNpcName(b[1], b[7])
-    if ns.GoTo(b[3], b[4], b[5], n, true) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), n)) end
+    if ns.GoTo(b[3], b[4], b[5], n, true) then
+      -- (et le contour de la zone où elle vit, quand on le connaît : FamilierZone.lua)
+      local zone = ns.ShowPetArea and ns.ShowPetArea(b[1], b[3], b[4], b[5])
+      ns.Notice(string.format(zone and ns.FrEn("Repère placé : %s, sa zone entourée sur la carte.", "Pin placed: %s, its area outlined on the map.") or ns.FrEn("Repère placé : %s.", "Pin placed: %s."), n))
+    end
   end
 end
 -- Recherche : une bête par son nom (français ou anglais) ou par sa zone

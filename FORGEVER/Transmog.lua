@@ -332,7 +332,7 @@ local function pieceSource(p, full)
   if d and d.src ~= "" and ns.SourceText then
     local kind, place = ns:SourceBrief(d)
     if not full then return kind, place end
-    full = ns:SourceText(d)
+    full = ns:SourceText(d, true) -- (sans la chance : les pièces d'un même boss sont regroupées sous lui)
     local t, _, spell = ns.ParseSource(d.src)
     local rt = t == "c" and recipeText(spell)
     if rt then full = full .. ", " .. rt end

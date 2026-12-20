@@ -26,6 +26,7 @@ BossInfoData.lua
 BossAbilitiesData.lua
 RepReqsData.lua
 DropRatesData.lua
+DropFallbackData.lua
 NpcNamesFR.lua
 EncounterData.lua
 Locale.lua

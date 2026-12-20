@@ -469,7 +469,13 @@ local function lineEnter(self)
   if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
   if self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), (ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(self.npc) and " " .. ns.RareMark(14) or ""), 0.8, 0.8, 0.8, 1, 1, 1) end
   if self.drop then
-    ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
+    if self.kills then
+      ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
+    elseif self.est == "forever" then
+      ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (mesurée sur Forever)", ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
+    else
+      ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (celle de Classic, Forever peut différer)", ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
+    end
   end
   local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
   if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
@@ -735,7 +741,7 @@ local function line(i, y, h)
   local b = win.lines[i]
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -y); b:SetHeight(h)
-  b.id, b.entry, b.npc, b.drop, b.kills, b.extra, b.more = nil, nil, false, false, false, false, false
+  b.id, b.entry, b.npc, b.drop, b.kills, b.est, b.extra, b.more = nil, nil, false, false, false, false, false, false
   for _, t in ipairs({ b.icon, b.edge, b.rule, b.arrow, b.sel, b.sub, b.side }) do t:Hide() end
   local s = S()
   tint(b.text, s.text); tint(b.right, s.text); tint(b.sub, s.muted); tint(b.side, s.muted)
@@ -806,9 +812,9 @@ local function itemLine(i, y, x, big)
   b.id, b.entry = x.d.id, x
   if x.npc then
     b.npc = x.npc
-    local p, kills = nil, nil
-    if ns.DropChance then p, kills = ns.DropChance(x.npc, x.d.id) end
-    b.drop, b.kills = p or false, kills or false
+    local p, kills, est = nil, nil, nil
+    if ns.DropChance then p, kills, est = ns.DropChance(x.npc, x.d.id) end
+    b.drop, b.kills, b.est = p or false, kills or false, est or false
   end
   return b
 end

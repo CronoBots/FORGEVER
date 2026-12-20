@@ -1,0 +1,77 @@
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
+
+-- Repère sur une bête (page Familiers) : sur la carte du monde, en plus du repère du jeu, le contour de la zone où elle
+-- vit (FamilierZonesData.lua, ns.PET_AREAS). Le contour reste tant que ton repère est là ; il part avec lui.
+local area     -- { map, x, y (repère), polys = { { x, y, x, y… }, … } }
+local layer, lines = nil, {}
+
+local function num(v) return type(v) == "number" and v == v end
+local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
+
+-- Le repère est-il encore celui posé sur la bête ?
+local function pinStillThere()
+  if not (area and C_Map and C_Map.GetUserWaypoint) then return false end
+  local ok, p = pcall(C_Map.GetUserWaypoint)
+  if not (ok and type(p) == "table" and p.uiMapID == area.map and p.position) then return false end
+  local px, py = p.position.x, p.position.y
+  if p.position.GetXY then px, py = p.position:GetXY() end
+  return num(px) and num(py) and math.abs(px * 100 - area.x) < 0.5 and math.abs(py * 100 - area.y) < 0.5
+end
+
+local function draw()
+  for _, l in ipairs(lines) do l:Hide() end
+  local c = canvas()
+  if not (area and c and layer and WorldMapFrame:IsShown()) then return end
+  if not pinStillThere() then area = nil return end
+  local shown = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+  if shown ~= area.map then return end
+  local w, h = c:GetWidth(), c:GetHeight()
+  local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale() or 1
+  if not (num(w) and num(h) and w > 0) then return end
+  local k = 0
+  for _, p in ipairs(area.polys) do
+    local n = #p / 2
+    for i = 1, n do
+      local j = i % n + 1
+      k = k + 1
+      local l = lines[k]
+      if not l then l = layer:CreateLine(nil, "OVERLAY"); lines[k] = l end
+      l:SetColorTexture(1, 0.82, 0.2, 0.9)
+      l:SetThickness(3 / (num(z) and z > 0 and z or 1))
+      l:SetStartPoint("TOPLEFT", layer, p[2 * i - 1] / 100 * w, -p[2 * i] / 100 * h)
+      l:SetEndPoint("TOPLEFT", layer, p[2 * j - 1] / 100 * w, -p[2 * j] / 100 * h)
+      l:Show()
+    end
+  end
+end
+
+local hooked = false
+local function hook()
+  if hooked or not (WorldMapFrame and canvas()) then return end
+  hooked = true
+  layer = CreateFrame("Frame", nil, canvas())
+  layer:SetAllPoints(canvas())
+  layer:SetFrameLevel((canvas():GetFrameLevel() or 1) + 20)
+  WorldMapFrame:HookScript("OnShow", draw)
+  hooksecurefunc(WorldMapFrame, "OnMapChanged", draw)
+  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", draw) end
+end
+
+-- Contour de la bête npc, si on le connaît sur la carte de son repère ; rend true s'il est montré
+function ns.ShowPetArea(npc, map, x, y)
+  local a = ns.PET_AREAS and ns.PET_AREAS[tonumber(npc) or 0]
+  area = nil
+  if not (a and a[1] == tonumber(map)) then draw() return false end
+  local polys = {}
+  for part in a[2]:gmatch("[^|]+") do
+    local p = {}
+    for px, py in part:gmatch("([%d.]+),([%d.]+)") do p[#p + 1] = tonumber(px); p[#p + 1] = tonumber(py) end
+    if #p >= 6 then polys[#polys + 1] = p end
+  end
+  if #polys == 0 then draw() return false end
+  area = { map = a[1], x = tonumber(x) or 0, y = tonumber(y) or 0, polys = polys }
+  hook()
+  draw()
+  return true
+end
+ns._PetArea = function() return area end -- (tests)

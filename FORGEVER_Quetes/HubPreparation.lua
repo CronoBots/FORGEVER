@@ -178,14 +178,30 @@ local function questRow(v, i)
   r.reset = makeButton(r, "Tout remettre", 110, 22, function() ns:PrepReset(); ns:ShowHub("instances") end)
   r.reset:SetPoint("BOTTOMRIGHT", -34, 3); r.reset.tip = "Remet dans la liste toutes les quêtes que tu en avais enlevées"; r.reset:Hide()
   for _, t in ipairs({ r.name, r.sub }) do t:SetJustifyH("LEFT"); pcall(t.SetWordWrap, t, false) end
-  r.x, r.part, r.sel = false, false, false
+  r.x, r.part, r.sel, r.subFull = false, false, false, false
   r:SetScript("OnEnter", function(self)
     if not self.x then return end
     if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end
-    local k = self.part[1]
-    if k ~= "take" and k ~= "inside" and k ~= "later" and k ~= "hidden" or self.x.after then return end
+    -- Infobulle : la quête, son niveau, où elle en est et pourquoi (le texte entier, la ligne le coupe), qui la donne
+    local x, k = self.x, self.part[1]
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    ns.TrAdd(GameTooltip, k == "hidden" and "Clic droit : la remettre dans la liste" or "Clic droit : l'enlever de la liste, si tu ne veux pas la faire", 0.75, 0.75, 0.75, true)
+    ns.TrTip(GameTooltip, (k == "take" or k == "inside") and x.stepName or x.name, 1, 0.82, 0)
+    local q = x.q or {}
+    if (q.level or x.level or 0) > 1 then
+      local lv, rq = q.level or x.level, q.req or 0
+      GameTooltip:AddLine(rq > 0 and string.format(ns.FrEn("Niveau %d · à partir du niveau %d", "Level %d · from level %d"), lv, rq) or string.format(ns.FrEn("Niveau %d", "Level %d"), lv), 0.8, 0.8, 0.8)
+    end
+    ns.TrAdd(GameTooltip, self.part[3], rgb(self.part[4]))
+    if self.subFull and self.subFull ~= "" then ns.TrAdd(GameTooltip, self.subFull, 1, 1, 1, true) end
+    if k == "inside" then ns.TrAdd(GameTooltip, "Elle commence dans le donjon.", 0.8, 0.8, 0.8, true) end
+    if k ~= "take" and k ~= "inside" and (x.giver or q.npcName) then
+      local z = zoneOf(x)
+      GameTooltip:AddLine(ns.FrEn("Donnée par ", "Given by ") .. (x.giver or q.npcName) .. (z and (" (" .. z .. ")") or ""), 0.8, 0.8, 0.8, true)
+    end
+    if (k == "take" or k == "inside" or k == "later" or k == "hidden") and not x.after then
+      ns.TrAdd(GameTooltip, " ")
+      ns.TrAdd(GameTooltip, k == "hidden" and "Clic droit : la remettre dans la liste" or "Clic droit : l'enlever de la liste, si tu ne veux pas la faire", 0.75, 0.75, 0.75, true)
+    end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function(self)
@@ -228,6 +244,23 @@ local function chainRow(v, i)
   end)
   r.log:SetPoint("RIGHT", 0, 0)
   r.name:SetPoint("RIGHT", r.map, "LEFT", -6, 0)
+  -- Infobulle de l'étape : où elle en est, chez qui la prendre et à qui la rendre (lieux connus de la base)
+  r.ch, r.inLog = false, false
+  r:EnableMouse(true)
+  r:SetScript("OnEnter", function(self)
+    local ch = self.ch
+    if not ch then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TrTip(GameTooltip, ch.name, 1, 0.82, 0)
+    local state = ch.done and "Rendue" or (self.inLog and "Dans ton journal" or (ch.cur and "L'étape où tu en es" or "Pas encore prise"))
+    ns.TrAdd(GameTooltip, state, 0.8, 0.8, 0.8)
+    local g = ns.QuestGiverAt and ns.QuestGiverAt(ch.qid)
+    if g then GameTooltip:AddLine(ns.FrEn("Prendre chez ", "Take from ") .. g.name .. " (" .. ns.UiMapName(g.map) .. ")", 1, 1, 1, true) end
+    local t = ns.QuestTurnIn and ns.QuestTurnIn(ch.qid)
+    if t then GameTooltip:AddLine(ns.FrEn("Rendre à ", "Turn in to ") .. (t.name or "?") .. " (" .. ns.UiMapName(t.map) .. ")", 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function() GameTooltip:Hide() end)
   v.chainRows[i] = r
   return r
 end
@@ -243,6 +276,7 @@ local function chainRows(v, q, x, y, w)
     local inLog = L and L.log.on[ch.qid] or false
     local mark = ch.cur and "|cffffd100► " or (ch.done and "|cff59ff70✓ " or (inLog and "|cffffd100• " or "|cff8a8f98· "))
     r.name:SetText(mark .. i .. ". " .. ch.name .. "|r")
+    r.ch, r.inLog = ch, inLog
     -- Carte : là où la rendre (dans ton journal), sinon là où la prendre
     local at
     if not ch.done then
@@ -352,7 +386,7 @@ function ns._DrawInstQuests(v, zid, keep)
       elseif k == "gone" then sub = "Pas encore dans le jeu"
       elseif k == "later" then sub = waits(x) end
       if not sub or sub == "" then sub = (x.level or 0) > 1 and "niveau " .. x.level or "" end
-      r.sub:SetText(sub); r.sub:SetTextColor(rgb(x.ready and GREEN or s.muted))
+      r.sub:SetText(sub); r.sub:SetTextColor(rgb(x.ready and GREEN or s.muted)); r.subFull = sub
       local away = k == "take" and x.at and not x.at.d and prep.here and prep.here.c and x.at.c and prep.here.c ~= x.at.c
       local dist = k == "take" and (x.at and far(x.at.d) or (away and "autre continent")) or nil
       local gain = k ~= "done" and k ~= "never" and k ~= "missed" and k ~= "gone" and reward(x.q) or nil
