@@ -21,6 +21,18 @@ local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
 local DEFAULT_DUR = { [529] = 60, [30] = 300 } -- (numéro d'instance : bassin d'Arathi, vallée d'Alterac)
 local FALLBACK_DUR = 60
+-- Couleur d'un temps de prise : celle du camp qui capture, jusqu'à la fin (21/12/2026, « les temps affichés doivent avoir la
+-- couleur de la faction qui capture » : le rouge des dix dernières secondes se confondait avec la Horde) ; jaune : pas su
+local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } }
+local function sideColor(side) return SIDE[side or ""] or { 1, 0.82, 0 } end
+-- Camp qui attaque, d'après le dessin de la base sur la carte (planche des points de la carte du jeu d'origine : Arathi, cinq
+-- dessins par base, neutre, attaquée puis tenue par l'Alliance, attaquée puis tenue par la Horde ; Alterac : cimetières et tours)
+local AV_SIDE = { [4] = "Alliance", [9] = "Alliance", [12] = "Horde", [14] = "Horde" }
+local function iconSide(map, i)
+  if not num(i) then return nil end
+  if map == 30 then return AV_SIDE[i] end
+  if map == 529 and i >= 16 and i <= 40 then return ({ [1] = "Alliance", [3] = "Horde" })[(i - 16) % 5] end
+end
 
 local function on(key) return ns.ConfortOn and ns:ConfortOn("bgHelper") and (not key or ns:ConfortOn(key)) end
 local function inBattleground()
@@ -88,9 +100,11 @@ local function scanNodes(t)
         if contested then L.contested[sig] = true; L.owned[sig] = nil end
         n.prev, n.sig, n.t = was, sig, t
         -- (annoncée : son temps vient de l'annonce, gardé)
-        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false; n.exact = left ~= nil end
+        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false; n.exact = left ~= nil; n.side = nil end
+        if contested and not n.side then n.side = iconSide(game.map, p.textureIndex) end
       elseif left then
         n.ends, n.exact = t + left, true
+        n.side = n.side or iconSide(game.map, p.textureIndex)
       end
       n.name = p.name
       n.seen = t
@@ -160,7 +174,7 @@ local function mergeSaid()
     end
   end
 end
-local function onBaseAnnounce(msg, t)
+local function onBaseAnnounce(msg, t, channel)
   local low = fold(msg)
   local mins = low:match("dans (%d+) minute") or low:match("in (%d+) minute")
   local secs = mins and tonumber(mins) * 60
@@ -183,7 +197,7 @@ local function onBaseAnnounce(msg, t)
     -- (temps donné par l'annonce, à la seconde près : sans « ~ » ; camp qui la prendra : couleur de la base)
     n.ends, n.exact = t + secs, true
     local after = low:match("!(.*)$") or low
-    n.side = after:find("horde") and "Horde" or after:find("alliance") and "Alliance" or nil
+    n.side = after:find("horde") and "Horde" or after:find("alliance") and "Alliance" or channel
     if n.sig then L.contested[n.sig] = nil end
   else
     if kind == "taken" and n.ends and n.start and math.abs((t - n.start) - duration(game.map)) <= 15 then
@@ -197,9 +211,10 @@ local function onBaseAnnounce(msg, t)
   return true
 end
 ns._BGBaseAnnounce = function(msg) if game then return onBaseAnnounce(msg, now()) end end -- (tests)
-local function onAnnounce(msg)
+-- (channel : le camp de l'annonce, donné par le jeu : CHAT_MSG_BG_SYSTEM_ALLIANCE ou _HORDE)
+local function onAnnounce(msg, channel)
   if not game or not str(msg) or (issecretvalue and issecretvalue(msg)) then return end
-  if on("bgHelperBases") and onBaseAnnounce(msg, now()) then return end
+  if on("bgHelperBases") and onBaseAnnounce(msg, now(), channel) then return end
   local low = msg:lower()
   local side = low:find("horde") and "Horde" or low:find("alliance") and "Alliance" or nil
   if not side then return end
@@ -471,8 +486,7 @@ local function mapTimers(t)
             l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, math.floor(w * 0.02)), "OUTLINE")
             local left = n.ends - t
             l:SetText((n.exact and "" or "~") .. clock(left))
-            -- (couleur du camp qui la prendra, rouge vif dans les dix dernières secondes)
-            local c = left <= 10 and { 1, 0.25, 0.25 } or (n.side == "Alliance" and { 0.4, 0.65, 1 }) or (n.side == "Horde" and { 1, 0.45, 0.35 }) or { 1, 0.82, 0 }
+            local c = sideColor(n.side)
             l:SetTextColor(c[1], c[2], c[3])
             l:ClearAllPoints(); l:SetPoint("TOP", m.holder, "TOPLEFT", n.x * w, -n.y * h - w * 0.022)
             l:Show()
@@ -538,13 +552,13 @@ local function overlayLines(list)
     elseif x.k == "base" then bases[#bases + 1] = x
     elseif x.k == "flag" then out[#out + 1] = { x[1] .. "  " .. x[2], x[3] } end
   end
-  -- (bases attaquées sur une ligne, la plus pressée d'abord ; rouge dans les dix dernières secondes)
+  -- (bases attaquées sur une ligne, la plus pressée d'abord)
   if #bases > 0 then
     local parts = {}
     local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
     for _, x in ipairs(bases) do
-      -- (nom dans la couleur du camp qui la prendra, temps en blanc, rouge dans les dix dernières secondes)
-      parts[#parts + 1] = "|cff" .. hex(x.col) .. x.short .. "|r |cff" .. (x.urgent and "ff4d4d" or "ffffff") .. x.time .. "|r"
+      -- (nom et temps dans la couleur du camp qui la prendra)
+      parts[#parts + 1] = "|cff" .. hex(x.col) .. x.short .. " " .. x.time .. "|r"
     end
     table.insert(out, 1, { table.concat(parts, "    "), { 1, 1, 1 } })
   end
@@ -584,7 +598,6 @@ local function drawOverlay(list)
   ov:SetHeight(-y); ov:Show()
 end
 ns._BGOverlay = function() return ov end -- (tests)
-local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } }
 local function lines(t)
   local out = {}
   -- Tes gains depuis l'entrée (compteur de la partie, Parties.lua) : ici plutôt que dans une deuxième fenêtre
@@ -596,10 +609,10 @@ local function lines(t)
     table.sort(list, function(x, y) return x.ends < y.ends end)
     for _, n in ipairs(list) do
       local left = n.ends - t
-      local col = (n.side and SIDE[n.side]) or { 1, 0.82, 0 }
+      local col = sideColor(n.side)
       local who = n.side and (" · " .. ns.Tr(n.side == "Alliance" and "Alliance" or "Horde")) or ""
       out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, (n.exact and "" or "~") .. clock(left),
-        left <= 10 and { 1, 0.3, 0.3 } or col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), urgent = left <= 10, col = col }
+        col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), col = col }
     end
   end
   if on("bgHelperFlags") then
@@ -752,7 +765,7 @@ f:SetScript("OnEvent", function(_, event, msg)
   if event:find("^CHAT_MSG_BG_SYSTEM") then
     if not (on("bgHelperFlags") or on("bgHelperBases")) then return end
     if game and on("bgHelperBases") then scanNodes(now()) end -- (noms des bases à jour avant de lire l'annonce)
-    if game and on("bgHelperBases") then onAnnounce(msg); mergeSaid(); draw() return end
+    if game and on("bgHelperBases") then onAnnounce(msg, event:find("ALLIANCE") and "Alliance" or event:find("HORDE") and "Horde" or nil); mergeSaid(); draw() return end
     onAnnounce(msg)
   elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET" or event == "UPDATE_BATTLEFIELD_SCORE") and not game then
     return

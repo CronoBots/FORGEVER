@@ -84,7 +84,7 @@ check("durée réelle retenue", ns.db.bgLearn[529].n == 1 and math.abs(ns.db.bgL
 -- Le jeu donne le temps lui-même : il prime
 C_AreaPoiInfo.GetAreaPOISecondsLeft = function(id) return id == 1 and 42 or nil end
 NOW = NOW + 2; POI[1] = { name = "Ferme", textureIndex = 22 }; H.draw()
-check("temps donné par le jeu, sans ~", text():find("Ferme attaquée | 0:42", 1, true) ~= nil, text())
+check("temps donné par le jeu, sans ~", text():find("Ferme attaquée · Alliance | 0:42", 1, true) ~= nil, text())
 C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 -- Score : fin estimée au rythme vu
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
@@ -202,6 +202,22 @@ H.draw()
 local nEc = 0
 for id, n in pairs(H.game().nodes) do if n.name and n.name:find("curie") then nEc = nEc + 1 end end
 check("une seule écurie, celle de la carte, prise par la Horde", nEc == 1 and text():find("Écurie attaquée · Horde | 1:00", 1, true) ~= nil, text())
+-- Couleur du temps : celle du camp qui capture, jusqu'à la dernière seconde (21/12/2026) ; le camp vient de la phrase, sinon
+-- de l'annonce elle-même (Alliance ou Horde), sinon du dessin de la base
+local function near(c, r, g, b) return type(c) == "table" and math.abs(c[1] - r) < 0.02 and math.abs(c[2] - g) < 0.02 and math.abs(c[3] - b) < 0.02 end
+local function rowOf(name) for _, r in ipairs(WFOLieux_champ.rows) do if r.l:IsShown() and (r.l:GetText() or ""):find(name, 1, true) then return r end end end
+local col; local r0 = rowOf("Écurie").r; local sc = r0.SetTextColor
+r0.SetTextColor = function(self, ...) col = { ... }; return sc(self, ...) end
+H.draw(); check("Horde : temps en rouge", near(col, 1, 0.3, 0.3), col and table.concat(col, ","))
+H.announce("Bob a attaqué l'écurie ! Prise dans 1 minute !", "Alliance"); H.draw()
+check("camp donné par l'annonce : temps en bleu", near(col, 0.35, 0.6, 1), col and table.concat(col, ","))
+NOW = NOW + 53
+for _, n in pairs(H.game().nodes) do if n.name ~= "Écurie" then n.ends = false end end
+H.draw(); check("sept secondes avant la prise : toujours bleu", near(col, 0.35, 0.6, 1) and text():find("0:07", 1, true) ~= nil, text())
+for _, n in pairs(H.game().nodes) do n.ends = false end
+NOW = NOW + 10; POI[1] = { name = "Forge", textureIndex = 28 }; H.draw(); ns.db.bgLearn[529].owned["#29"] = nil
+NOW = NOW + 10; POI[1] = { name = "Forge", textureIndex = 29 }; H.draw()
+check("sans annonce : le dessin de la base donne le camp", text():find("Forge attaquée · Horde", 1, true) ~= nil, text())
 -- Aperçu : sous la ligne des bases tenues qui déborde du cadre du score (19/12/2026 : « ça se superpose »)
 ns:SetConfort("bgHelperOverlay", true)
 UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
