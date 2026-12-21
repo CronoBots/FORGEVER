@@ -79,7 +79,7 @@ local L = rows()
 local r = findRow(L, "name", "Bassin Arathi")
 check("page JcJ : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
 check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.name:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.name)))
-check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("parties de 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
+check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("partie moyenne 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
 ns:SetConfort("bgStats", false); ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("option éteinte : une ligne pour l'allumer", findRow(rows(), "name", "Savoir lequel rapporte le plus") ~= nil)
 -- Grade avec le pseudo dans les listes JcJ (demandé le 18/12/2026)
@@ -111,7 +111,7 @@ FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
 WAITED, EST = 95000, 300000; local live = ns._BGLive()
 
 check("en file : une ligne, temps passé / attente estimée, sans ~", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35  |cff9a9a9a/ 5 min|r", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText())))
-check("en file : tes victoires, défaites et durée sur ce champ de bataille", live.lines[1]:IsShown() and live.lines[1]:GetText():find("victoire") ~= nil and live.lines[1]:GetText():find("défaite") ~= nil and live.lines[1].v:GetText():find("^parties de %d+ min$") ~= nil, live.lines[1]:GetText() .. " | " .. live.lines[1].v:GetText())
+check("en file : tes victoires, défaites et durée sur ce champ de bataille", live.lines[1]:IsShown() and live.lines[1]:GetText():find("victoire") ~= nil and live.lines[1]:GetText():find("défaite") ~= nil and live.lines[1].v:GetText():find("^partie moyenne %d+ min$") ~= nil, live.lines[1]:GetText() .. " | " .. live.lines[1].v:GetText())
 check("en file : honneur et points de rang par partie", live.lines[2]:IsShown() and live.lines[2]:GetText() == "Par partie" and live.lines[2].v:GetText():find("honneur") ~= nil and live.lines[2].v:GetText():find("points de rang") ~= nil, live.lines[2] and live.lines[2].v:GetText())
 check("en file : la barre avance vers l'attente estimée", ns._BGLiveBar() and ns._BGLiveBar():IsShown())
 local art, artFile = ns._BGLiveArt()
@@ -142,7 +142,7 @@ check("attente notée pour ce champ de bataille", by[529].waitMin and math.abs(b
 -- En partie : durée et gains depuis l'entrée
 enter("Bassin Arathi", 529); NOW = NOW + 300; HONOR, MARKS = HONOR + 150, MARKS + 1
 live = ns._BGLive()
-check("en partie : durée et honneur gagné", live:IsShown() and live.title:GetText() == "Bassin Arathi" and live.right:GetText() == "5:00" and live.lines[1]:GetText() == "Honneur" and live.lines[1].v:GetText() == "+150", tostring(live.right:GetText()) .. " " .. tostring(live.lines[1].v:GetText()))
+check("en partie : durée et honneur gagné", live:IsShown() and live.title:GetText() == "Bassin Arathi" and live.right:GetText():find("^5:00  |cff9a9a9a/ %d+ min|r$") ~= nil and live.lines[1]:GetText() == "Honneur" and live.lines[1].v:GetText() == "+150", tostring(live.right:GetText()) .. " " .. tostring(live.lines[1].v:GetText()))
 check("en partie : marques gagnées sur leur ligne, rien à zéro", live.lines[2]:GetText() == "Marques" and live.lines[2].v:GetText() == "+1", live.lines[2]:GetText())
 -- Aide pendant la partie ouverte : les gains vont dans sa fenêtre, une seule fenêtre à l'écran (19/12/2026)
 check("gains en une ligne pour l'aide", (ns.BGGainsText() or ""):find("^Tes gains : Honneur %+150") ~= nil, ns.BGGainsText())
@@ -248,9 +248,10 @@ do
   if not last then for _, v in pairs(ns.db.bgStats) do last = v end end
   local keep = last.last
   last.last = { { map = 7, run = 343 }, { map = 7, run = 1062 }, { map = 7, run = 287 }, { map = 7, run = 461 } }
-  check("durées très différentes : de la plus courte à la plus longue", ns.BGLengthText(7, 9) == "parties de 5 à 18 min", ns.BGLengthText(7, 9))
+  check("durées très différentes : de la moyenne, puis l'écart", ns.BGLengthText(7, 9) == "partie moyenne 9 min (5 à 18)", ns.BGLengthText(7, 9))
   last.last = { { map = 7, run = 480 }, { map = 7, run = 500 } }
-  check("durées proches : la moyenne", ns.BGLengthText(7, 8.2) == "parties de 8 min", ns.BGLengthText(7, 8.2))
+  check("durées proches : la moyenne", ns.BGLengthText(7, 8.2) == "partie moyenne 8 min", ns.BGLengthText(7, 8.2))
   last.last = keep
+  check("moyenne pour l'aide pendant la partie ; aucune partie : rien", ns.BGAverage(529) > 0 and ns.BGAverage(12345) == nil, tostring(ns.BGAverage(529)))
 end
 if fails > 0 then error(fails .. " échec(s)") end

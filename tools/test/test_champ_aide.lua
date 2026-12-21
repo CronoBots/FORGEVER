@@ -298,7 +298,7 @@ local rel, oy
 local sp = o.SetPoint
 o.SetPoint = function(self, a, r, b, x, y) rel, oy = r, y; return sp(self, a, r, b, x, y) end
 H.draw()
-check("aperçu sous ce qui déborde du score", rel == top and oy == -32, tostring(oy))
+check("aperçu sous ce qui déborde du score", rel == top and oy == -28, tostring(oy))
 UIWidgetTopCenterContainerFrame = nil
 -- Hors du champ de bataille
 INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
@@ -337,6 +337,22 @@ do
   map(0); NOW = NOW + 20; H.draw()
   H.announce("Bob a pris la mine ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !"); map(1); NOW = NOW + 1; H.draw()
   local t = ovText()
+  -- Icônes du jeu (infobulles) : le temps se pose dessous, la case disparaît ; cadre lu sur la barre du jeu
+  do
+    local ic = CreateFrame("Frame"); ic.tooltip = "Mine d'or - contestée"; ic:Show()
+    local bar = function() local b = CreateFrame("Frame"); for _, k in ipairs({ "BG", "BorderLeft", "BorderRight", "BorderCenter" }) do b[k] = { GetAtlas = function() return "kit-" .. k end } end; b.GetWidth = function() return 120 end; return b end
+    UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); local top = UIWidgetTopCenterContainerFrame
+    top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end; top.GetChildren = function() end; top.GetRegions = function() end
+    top.widgetFrames = { [1] = { LeftBar = bar(), RightBar = bar() }, [2] = { iconPool = { EnumerateActive = function() return pairs({ [ic] = true }) end } } }
+    local o, bw = ns._BGOverlay(), 0
+    local sw = o.box.SetWidth; o.box.SetWidth = function(self, w) bw = w; return sw(self, w) end
+    H.draw()
+    check("temps sous l'icône du jeu, sans case en double", o.times[1] and o.times[1]:IsShown() and o.times[1].t:GetText() == "59" and not o.cells[1]:IsShown(), o.times[1] and o.times[1].t:GetText())
+    check("barre au cadre du score, aussi large", o.box:IsShown() and o.box.art.bl == "kit-BorderLeft" and bw >= 254, tostring(bw))
+    ic.tooltip = "Forge"; H.draw()
+    check("icône d'une autre base : la case revient", not o.times[1]:IsShown() and o.cells[1]:IsShown())
+    UIWidgetTopCenterContainerFrame = nil; H.draw()
+  end
   check("la mine n'a qu'une case, sans « ~ »", select(2, t:gsub("Mine", "")) == 1 and t:find("Mine d'or 0:59", 1, true) ~= nil, t)
 end
 -- Tout sous le score : les équipes et ta partie dans l'aperçu, plus de deuxième fenêtre
@@ -345,7 +361,7 @@ do
   function UnitName(u) if u == "player" then return "Max" end end
   NOW = NOW + 11; H.draw()
   local T = ns._BGOverlay().teams
-  check("les deux équipes sous le score", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^Horde 2/15 · rang") ~= nil
+  check("les deux équipes sous le score", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^2/15 · rang") ~= nil
     and (function() local c = {} for _, i in ipairs(T.Horde.icons) do if i.t:IsShown() then c[i.class] = tostring(i.n:GetText()) end end return c.HUNTER == "1" end)(), T.Horde and T.Horde.t:GetText())
   check("au survol, les classes en toutes lettres", table.concat(T.Horde.tip, " "):find("Chasseur 1", 1, true) ~= nil)
   local s = {}

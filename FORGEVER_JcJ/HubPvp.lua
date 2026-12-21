@@ -399,7 +399,7 @@ PAGE_FUNCS.pvp = function()
   local function mins(v) return math.max(1, math.floor(v + 0.5)) .. " min" end
   local function dec(v) return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ns.LANG == "en" and "." or ",")) end
   -- (durée d'une partie d'après le jeu ; rien tant qu'aucune n'a été mesurée)
-  local function game(v) return v and (" · " .. string.format(ns.Tr("parties de %s"), mins(v))) or "" end
+  local function game(v) return v and (" · " .. string.format(ns.Tr("partie moyenne %s"), mins(v))) or "" end
   if #bgs > 1 then
     local n, w, dsum, dn, wsum, wn = 0, 0, 0, 0, 0, 0
     for _, x in ipairs(bgs) do

@@ -207,6 +207,18 @@ local function nodeIn(low)
   end
   return best
 end
+-- Nom court d'une base (« la mine » pour « Mine d'or »)
+local function wordIn(low)
+  low = low:gsub("’", "'")
+  for id, x in pairs(game.nodes) do
+    local nm = not tostring(id):find("^say:") and str(x.name) and bare(x.name)
+    if nm then
+      for _, w in ipairs({ nm:match("^(%S+) ") or "", nm:match(" (%S+)$") or "" }) do
+        if #w >= 4 and low:find("%f[%a]" .. w:gsub("%p", "%%%0") .. "%f[%A]") and sameName(w, nm) then return x end
+      end
+    end
+  end
+end
 -- Base vue d'abord dans une annonce puis sur la carte : réunies (la place sur la carte, pour le temps sous le point)
 local function mergeSaid()
   for id, s in pairs(game.nodes) do
@@ -229,16 +241,7 @@ local function onBaseAnnounce(msg, t, channel)
   local kind = secs and "assault" or ((low:find("defendu") or low:find("defended")) and "defend")
     or ((low:find("empare") or low:find("a pris") or low:find("has taken") or low:find("captured") or low:find("pris le controle")) and "taken") or nil
   if not kind then return false end
-  local n = nodeIn(low)
-  if not n then -- (nom court : « la mine » pour « Mine d'or »)
-    local s = low:gsub("’", "'")
-    for id, x in pairs(game.nodes) do
-      local nm = not tostring(id):find("^say:") and str(x.name) and bare(x.name)
-      for _, w in ipairs(nm and { nm:match("^(%S+) "), nm:match(" (%S+)$") } or {}) do
-        if w and #w >= 4 and s:find("%f[%a]" .. w:gsub("%p", "%%%0") .. "%f[%A]") and sameName(w, nm) then n = x end
-      end
-    end
-  end
+  local n = nodeIn(low) or wordIn(low)
   if not n and kind == "assault" then
     -- (base pas encore vue sur la carte : son nom pris dans l'annonce)
     local nm = msg:match("a pris (.-)%s*!") or msg:match("a attaqué (.-)%s*!") or msg:match("assaulted (.-)%s*!")
@@ -728,10 +731,9 @@ local function sendCall(x)
   pcall(send, callText(x), ch)
 end
 ns._BGCallText = callText -- (tests)
--- (22/12/2026, « pas pro du tout » : six lignes de texte de quatre couleurs) Un seul panneau, de haut en bas : les bases
--- attaquées en cases (nom, temps, barre qui se vide), une ligne « tes bases | fin estimée », les classes des deux équipes en
--- miroir comme le score, puis ta partie. Texte blanc ou gris ; la couleur d'un camp seulement pour ce qui est à lui.
-local PAD, CHIP_H, CHIP_W, GAP, ICON = 10, 40, 92, 6, 22
+-- (22/12/2026, « pas pro du tout », puis « le style officiel ») Pas de panneau : les temps sous les icônes de bases du jeu, une
+-- barre au cadre des barres de score (tes bases, fin estimée), les classes en miroir sous chaque camp, puis ta partie.
+local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 20
 local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
 local function overlayRows(list)
   local rows, bases = {}, {}
@@ -742,7 +744,7 @@ local function overlayRows(list)
     elseif x.k == "eta" then eta = x
     elseif x.k == "flag" then rows[#rows + 1] = { x[1], x[2], WHITE, x[3] } end
   end
-  if need or eta then table.insert(rows, 1, { need and need.brief or "", eta and eta.brief or "", need and need[3] or WHITE, eta and eta[3] or WHITE }) end
+  if need or eta then table.insert(rows, 1, { need and need.brief or "", eta and eta.brief or "", need and need[3] or WHITE, eta and eta[3] or WHITE, status = true }) end
   return rows, bases
 end
 local function myRows(list)
@@ -755,50 +757,135 @@ local function myRows(list)
   end
   local dur = allInOne() and num(call(C_PvP and C_PvP.GetActiveMatchDuration)) or nil
   local left = {}
-  if dur and dur > 0 then left[#left + 1] = clock(dur) end
+  if dur and dur > 0 then
+    -- (avec la durée moyenne de tes parties ici, 22/12/2026)
+    if game.avg == nil then game.avg = ns.BGAverage and ns.BGAverage(game.map) or false end
+    left[#left + 1] = clock(dur) .. (game.avg and (" / " .. string.format(ns.Tr("%s en moyenne"), math.max(1, math.floor(game.avg + 0.5)) .. " min")) or "")
+  end
   if gains then left[#left + 1] = gains end
   if #left > 0 or (mine and mine ~= "") then out[#out + 1] = { table.concat(left, "  ·  "), mine or "", GREY, WHITE } end
   if more then out[#out + 1] = { more, "", GREY, WHITE } end
   return out
 end
-local function chip(i)
-  local b = ov.cells[i]
-  if b then return b end
-  b = CreateFrame("Button", nil, ov); b:SetHeight(CHIP_H)
-  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(1, 1, 1, 0.06)
-  b.t = ns.ConfortText(b, "medium", 12); b.t:SetPoint("TOPLEFT", 7, -5); b.t:SetWordWrap(false)
-  b.c = ns.ConfortText(b, "bold", 14); b.c:SetPoint("BOTTOMLEFT", 7, 6)
-  b.s = ns.ConfortText(b, "regular", 12); b.s:SetPoint("BOTTOMRIGHT", -7, 7)
-  b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetHeight(2)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.10)
+local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+local function gameText(f, size) -- (police du jeu, au trait noir comme les points des barres : lisible sans fond)
+  local l = f:CreateFontString(nil, "OVERLAY"); l:SetFont(FONT, size or 12, "OUTLINE"); l:SetWordWrap(false)
+  return l
+end
+-- Cadre des barres de score du jeu : les dessins sont lus sur la barre affichée, donc toujours ceux du champ de bataille en cours
+local PARTS = { { "bg", "BG", "widgetstatusbar-bgcenter" }, { "bl", "BorderLeft", "widgetstatusbar-borderleft" }, { "br", "BorderRight", "widgetstatusbar-borderright" }, { "bc", "BorderCenter", "widgetstatusbar-bordercenter" } }
+local function gameWidgets()
+  local top = topScore()
+  local all, bars, rows = top and rawget(top, "widgetFrames"), nil, {}
+  for _, w in pairs(type(all) == "table" and all or {}) do
+    if type(w) == "table" then
+      if type(rawget(w, "LeftBar")) == "table" and type(rawget(w, "RightBar")) == "table" then bars = w end
+      if type(rawget(w, "iconPool")) == "table" then rows[#rows + 1] = w end
+    end
+  end
+  return bars, rows
+end
+local function dress(f, bars)
+  if not rawget(f, "art") then
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
+    f.bl = f:CreateTexture(nil, "BORDER"); f.bl:SetSize(10, 32); f.bl:SetPoint("LEFT", -4, 0)
+    f.br = f:CreateTexture(nil, "BORDER"); f.br:SetSize(10, 32); f.br:SetPoint("RIGHT", 4, 0)
+    f.bc = f:CreateTexture(nil, "BORDER"); f.bc:SetPoint("TOPLEFT", f.bl, "TOPRIGHT"); f.bc:SetPoint("BOTTOMRIGHT", f.br, "BOTTOMLEFT")
+    f.art = {}
+  end
+  for _, p in ipairs(PARTS) do
+    local from = bars and rawget(bars.LeftBar, p[2])
+    local ok, name = pcall(function() return from and from:GetAtlas() end)
+    name = ok and str(name) or p[3]
+    if f.art[p[1]] ~= name then
+      f.art[p[1]] = name
+      if not ns.GameArt(f[p[1]], name) and p[1] == "bg" then f.bg:SetColorTexture(0, 0, 0, 0.6); f.bg:Show() end
+    end
+  end
+end
+local function clickable(b)
   b:SetScript("OnEnter", function(self)
-    if not (self.x and on("bgHelperCall")) then return end
+    if not self.x then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    ns.TrAdd(GameTooltip, "Clic : prévenir ton groupe", 1, 1, 1)
-    GameTooltip:AddLine(callText(self.x), 0.7, 0.7, 0.7, true)
+    GameTooltip:AddLine(self.x[1], self.x.col[1], self.x.col[2], self.x.col[3])
+    if on("bgHelperCall") then
+      ns.TrAdd(GameTooltip, "Clic : prévenir ton groupe", 1, 1, 1)
+      GameTooltip:AddLine(callText(self.x), 0.7, 0.7, 0.7, true)
+    end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self) if self.x and game and on("bgHelperCall") then sendCall(self.x) end end)
+end
+local function widthOf(l) local ok, v = pcall(l.GetUnboundedStringWidth or l.GetStringWidth, l); return ok and num(v) or 0 end
+local function alliesColor(l, x)
+  -- (l'adversaire la prend et personne n'y est : en orange)
+  if x.allies == 0 and x.side ~= mySide() then l:SetTextColor(1, 0.6, 0.1) else l:SetTextColor(GREY[1], GREY[2], GREY[3]) end
+end
+-- Temps sous l'icône de la base dans la rangée du jeu, comme un temps de recharge (22/12/2026, « moyen d'avoir le style officiel
+-- et de l'intégrer à ceci ? »). L'icône est reconnue à son infobulle. Rend les bases sans icône, et la hauteur prise dessous.
+local function onIcons(bases, rows)
+  local spots, n, h, left = {}, 0, 0, {}
+  for _, w in ipairs(rows) do
+    pcall(function()
+      for ic in w.iconPool:EnumerateActive() do
+        local tip = ic:IsShown() and str(ic.tooltip)
+        local low = tip and fold(tip)
+        local node = low and (nodeIn(low) or wordIn(low))
+        -- (deux icônes pour la même base : celle qui dit l'attaque n'est pas sûre, la première suffit)
+        if node and not spots[node] then spots[node] = ic end
+      end
+    end)
+  end
+  for _, x in ipairs(bases) do
+    local ic = spots[game.nodes[x.id]]
+    if ic then
+      n = n + 1
+      local b = ov.times[n]
+      if not b then
+        b = CreateFrame("Button", nil, ov); b.t = gameText(b, 13); b.t:SetPoint("TOP", 0, 0); b.s = gameText(b, 12); b.s:SetPoint("TOP", 0, -14)
+        clickable(b); ov.times[n] = b
+      end
+      b.x = x
+      local s = math.max(0, math.floor(x.ends - now() + 0.5))
+      b.t:SetText(s >= 100 and math.ceil(s / 60) .. "m" or tostring(s)); b.t:SetTextColor(x.col[1], x.col[2], x.col[3])
+      b.s:SetText(x.allies and ("×" .. x.allies) or ""); alliesColor(b.s, x)
+      b:SetSize(22, x.allies and 28 or 14)
+      b:EnableMouse(true)
+      b:ClearAllPoints()
+      if pcall(b.SetPoint, b, "TOP", ic, "BOTTOM", 0, -1) then b:Show(); h = math.max(h, x.allies and 30 or 16) else b:Hide(); left[#left + 1] = x end
+    else left[#left + 1] = x end
+  end
+  for i = n + 1, #ov.times do ov.times[i]:Hide(); ov.times[i].x = nil end
+  return left, h
+end
+-- Base sans icône (Alterac, ou icône pas reconnue) : une petite barre au même cadre, nom et temps, qui se vide
+local function chip(i)
+  local b = ov.cells[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, ov); b:SetHeight(CHIP_H)
+  b.t = gameText(b); b.t:SetPoint("LEFT", 7, 0)
+  b.c = gameText(b); b.c:SetPoint("RIGHT", -7, 0)
+  b.s = gameText(b); b.s:SetPoint("TOP", b, "BOTTOM", 0, -4)
+  b.bar = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.bar:SetPoint("TOPLEFT", 0, -1); b.bar:SetPoint("BOTTOMLEFT", 0, 1)
+  clickable(b)
   ov.cells[i] = b
   return b
 end
-local function widthOf(l) local ok, v = pcall(l.GetUnboundedStringWidth or l.GetStringWidth, l); return ok and num(v) or 0 end
 -- Remplit les cases et rend leur largeur (la même pour toutes)
-local function fillChips(bases)
+local function fillChips(bases, bars)
   local w = CHIP_W
   for i, x in ipairs(bases) do
     local b = chip(i)
+    dress(b, bars)
     b.x = x
-    b:EnableMouse(on("bgHelperCall") and true or false)
+    b:EnableMouse(true)
     b.t:SetText(x.short); b.t:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
-    b.c:SetText(x.time); b.c:SetTextColor(x.col[1], x.col[2], x.col[3])
-    b.s:SetText(alliesText(x.allies) or "")
-    -- (l'adversaire la prend et personne n'y est : en orange)
-    if x.allies == 0 and x.side ~= mySide() then b.s:SetTextColor(1, 0.6, 0.1) else b.s:SetTextColor(GREY[1], GREY[2], GREY[3]) end
-    b.bar:SetColorTexture(x.col[1], x.col[2], x.col[3], 0.9)
+    b.c:SetText(x.time); b.c:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+    b.s:SetText(alliesText(x.allies) or ""); alliesColor(b.s, x)
+    b.bar:SetColorTexture(x.col[1] * 0.7, x.col[2] * 0.7, x.col[3] * 0.7, 0.8)
     b.part = math.max(0, math.min(1, (x.ends - now()) / duration(game.map)))
-    w = math.max(w, widthOf(b.t) + 14, widthOf(b.c) + widthOf(b.s) + 22)
+    w = math.max(w, widthOf(b.t) + widthOf(b.c) + 26)
   end
   for i = #bases + 1, #ov.cells do ov.cells[i]:Hide(); ov.cells[i].x = nil end
   return math.ceil(w)
@@ -806,8 +893,8 @@ end
 local function teamCell(side)
   local b = ov.teams[side]
   if b then return b end
-  b = CreateFrame("Frame", nil, ov); b:SetHeight(20 + ICON); ov.teams[side] = b
-  b.t = ns.ConfortText(b, "medium", 12); b.t:SetPoint(side == "Alliance" and "TOPRIGHT" or "TOPLEFT", 0, 0); b.t:SetWordWrap(false)
+  b = CreateFrame("Frame", nil, ov); b:SetHeight(ICON); ov.teams[side] = b
+  b.t = gameText(b)
   b.tip, b.icons = {}, {}
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
@@ -835,7 +922,7 @@ local function classIcons(b, T, left)
     ic.class = x[1]
     ic.t:SetTexture("Interface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower())
     local at = (i - 1) * (ICON + 3)
-    ic.t:ClearAllPoints(); ic.t:SetPoint(left and "TOPRIGHT" or "TOPLEFT", left and -at or at, -18)
+    ic.t:ClearAllPoints(); ic.t:SetPoint(left and "TOPRIGHT" or "TOPLEFT", left and -at or at, 0)
     ic.n:SetText(x[2]); ic.t:Show(); ic.n:Show()
   end
   for i = #list + 1, #b.icons do b.icons[i].t:Hide(); b.icons[i].n:Hide() end
@@ -854,9 +941,11 @@ local function fillTeams(list)
         local T, size = x.T, TEAM_SIZE[game.map]
         if x[2] ~= "" then b.tip[1] = b.tip[1] .. "  ·  " .. x[2] end
         -- (équipe au complet : seul le rang est dit)
-        local n = (not size and " " .. T.n) or (T.n < size and " " .. T.n .. "/" .. size) or ""
-        b.t:SetText(ns.Tr(x.side) .. n .. (x[2] ~= "" and (" · " .. x[2]) or "")); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
-        wide = math.max(wide or 0, widthOf(b.t), classIcons(b, T, x.side == "Alliance"))
+        local n = (not size and tostring(T.n)) or (T.n < size and T.n .. "/" .. size) or ""
+        b.t:SetText(n .. (n ~= "" and x[2] ~= "" and " · " or "") .. x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
+        local left, w = x.side == "Alliance", classIcons(b, T, x.side == "Alliance")
+        b.t:ClearAllPoints(); b.t:SetPoint(left and "RIGHT" or "LEFT", b, left and "RIGHT" or "LEFT", left and -w - 7 or w + 7, 0)
+        wide = math.max(wide or 0, w + 7 + widthOf(b.t))
         b.use = true
       end
     end
@@ -866,8 +955,8 @@ end
 local function overlayRow(i)
   local l, r = ov.lines[i * 2 - 1], ov.lines[i * 2]
   if not l then
-    l, r = ns.ConfortText(ov, "medium", 12), ns.ConfortText(ov, "medium", 12)
-    l:SetWordWrap(false); r:SetWordWrap(false)
+    -- (la première ligne est dans la barre)
+    l, r = gameText(i == 1 and ov.box or ov), gameText(i == 1 and ov.box or ov)
     ov.lines[i * 2 - 1], ov.lines[i * 2] = l, r
   end
   return l, r
@@ -875,76 +964,70 @@ end
 local function drawOverlay(list)
   if not overlayOn() then if ov then ov:Hide() end return end
   if not ov then
-    ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(360, 20); ov:EnableMouse(false)
-    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.seps = {}, {}, {}, {}
-    ov.edge = ov:CreateTexture(nil, "BACKGROUND", nil, -2); ov.edge:SetPoint("TOPLEFT", -1, 1); ov.edge:SetPoint("BOTTOMRIGHT", 1, -1); ov.edge:SetColorTexture(0.42, 0.38, 0.30, 0.55)
-    ov.bg = ov:CreateTexture(nil, "BACKGROUND", nil, -1); ov.bg:SetAllPoints(); ov.bg:SetColorTexture(0.03, 0.035, 0.05, 0.82)
+    ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
+    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times = {}, {}, {}, {}
+    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(CHIP_H)
   end
+  local bars, icons = gameWidgets()
   local rows, bases = overlayRows(list)
-  local mine = myRows(list)
-  local first = #rows
-  for _, x in ipairs(mine) do rows[#rows + 1] = x end
-  local cw, half = fillChips(bases), fillTeams(list)
-  if #rows + #bases == 0 and not half then ov:Hide() return end
-  -- Largeur : ce qu'il faut à la partie la plus large, par pas de 20 (elle ne tremble pas à chaque seconde)
-  local W = math.max(300, #bases * (cw + GAP) - GAP, half and half * 2 + 28 or 0)
-  for i, x in ipairs(rows) do
-    local l, r = overlayRow(i)
-    l:SetText(x[1]); r:SetText(x[2]); l:SetTextColor(x[3][1], x[3][2], x[3][3]); r:SetTextColor(x[4][1], x[4][2], x[4][3])
-    W = math.max(W, widthOf(l) + widthOf(r) + (x[1] ~= "" and x[2] ~= "" and 24 or 0))
-  end
-  W = math.ceil((W + PAD * 2) / 20) * 20
-  ov:SetWidth(W)
-  local y, seps = -PAD, 0
-  local function sep()
-    if y == -PAD then return end
-    seps = seps + 1
-    local s = ov.seps[seps]
-    if not s then s = ov:CreateTexture(nil, "ARTWORK"); s:SetHeight(1); s:SetColorTexture(1, 1, 1, 0.10); ov.seps[seps] = s end
-    y = y - 1
-    s:ClearAllPoints(); s:SetPoint("TOPLEFT", ov, "TOPLEFT", PAD, y); s:SetPoint("TOPRIGHT", ov, "TOPRIGHT", -PAD, y); s:Show()
-    y = y - 7
-  end
+  local status = rows[1] and rows[1].status and table.remove(rows, 1) or nil
+  for _, x in ipairs(myRows(list)) do rows[#rows + 1] = x end
+  local under
+  bases, under = onIcons(bases, icons)
+  local cw, half = fillChips(bases, bars), fillTeams(list)
+  if not status and #rows + #bases == 0 and not half and under == 0 then ov:Hide() return end
+  local y = -under
+  -- Barre au cadre du jeu, aussi large que les deux barres de score : tes bases à gauche, la fin estimée à droite
+  local l, r = overlayRow(1)
+  l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
+  if status then
+    l:SetTextColor(status[3][1], status[3][2], status[3][3]); r:SetTextColor(status[4][1], status[4][2], status[4][3])
+    dress(ov.box, bars)
+    local lone = status[1] == "" or status[2] == ""
+    local ok, gw = pcall(function() return bars and bars.LeftBar:GetWidth() + bars.RightBar:GetWidth() + 14 end)
+    -- (par pas de 10 : la barre ne tremble pas à chaque seconde)
+    local w = math.ceil(math.max(ok and num(gw) or 0, widthOf(l) + widthOf(r) + (lone and 24 or 40)) / 10) * 10
+    ov.box:SetWidth(w); ov.box:ClearAllPoints(); ov.box:SetPoint("TOP", ov, "TOP", 0, y - 4)
+    l:ClearAllPoints(); r:ClearAllPoints()
+    if lone then l:SetPoint("CENTER"); r:SetPoint("CENTER") else l:SetPoint("LEFT", 9, 0); r:SetPoint("RIGHT", -9, 0) end
+    l:Show(); r:Show(); ov.box:Show()
+    y = y - 4 - CHIP_H - 8
+  else l:Hide(); r:Hide(); ov.box:Hide() end
   if #bases > 0 then
-    local at = -(#bases * (cw + GAP) - GAP) / 2
+    local at, tall = -(#bases * (cw + GAP) - GAP) / 2, false
     for i = 1, #bases do
       local b = ov.cells[i]
-      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at + (i - 1) * (cw + GAP), y)
+      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at + (i - 1) * (cw + GAP), y - 2)
       b.bar:SetWidth(math.max(1, cw * b.part)); b:Show()
+      tall = tall or bases[i].allies
     end
-    y = y - CHIP_H - 7
+    y = y - 2 - CHIP_H - (tall and 22 or 8)
   end
-  local function put(from, to)
-    if to < from then return end
-    sep()
-    for i = from, to do
-      local x, l, r = rows[i], overlayRow(i)
-      l:ClearAllPoints(); r:ClearAllPoints()
-      if x[1] == "" or x[2] == "" then l:SetPoint("TOP", ov, "TOP", 0, y); r:SetPoint("TOP", ov, "TOP", 0, y) -- (seule : au milieu)
-      else l:SetPoint("TOPLEFT", ov, "TOPLEFT", PAD, y); r:SetPoint("TOPRIGHT", ov, "TOPRIGHT", -PAD, y) end
-      l:Show(); r:Show()
-      y = y - 18
-    end
-    y = y - 2
-  end
-  put(1, first)
   if half then
-    sep()
     for side, b in pairs(ov.teams) do
       if b.use then
         b:SetWidth(math.max(60, half)); b:ClearAllPoints()
-        b:SetPoint(side == "Alliance" and "TOPRIGHT" or "TOPLEFT", ov, "TOP", side == "Alliance" and -14 or 14, y); b:Show()
+        b:SetPoint(side == "Alliance" and "TOPRIGHT" or "TOPLEFT", ov, "TOP", side == "Alliance" and -7 or 7, y); b:Show()
       end
     end
-    y = y - 18 - ICON - 7
+    y = y - ICON - 6
   end
-  put(first + 1, #rows)
-  for i = #rows * 2 + 1, #ov.lines do ov.lines[i]:Hide() end
-  for i = seps + 1, #ov.seps do ov.seps[i]:Hide() end
-  ov:SetHeight(-y + PAD - 5)
+  for i, x in ipairs(rows) do
+    l, r = overlayRow(i + 1)
+    l:SetText(x[1]); r:SetText(x[2]); l:SetTextColor(x[3][1], x[3][2], x[3][3]); r:SetTextColor(x[4][1], x[4][2], x[4][3])
+    l:ClearAllPoints(); r:ClearAllPoints()
+    -- (les deux textes côte à côte, l'ensemble centré)
+    local gap = x[1] ~= "" and x[2] ~= "" and 12 or 0
+    local a, b = widthOf(l), widthOf(r)
+    l:SetPoint("TOPLEFT", ov, "TOP", -(a + b + gap) / 2, y); r:SetPoint("TOPLEFT", ov, "TOP", -(a + b + gap) / 2 + a + gap, y)
+    l:Show(); r:Show()
+    y = y - 16
+  end
+  for i = (#rows + 1) * 2 + 1, #ov.lines do ov.lines[i]:Hide() end
+  ov:SetHeight(math.max(1, -y))
   ov:ClearAllPoints()
   local top = topScore()
-  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -8 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
+  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
   ov:Show()
 end
 ns._BGOverlay = function() return ov end -- (tests)

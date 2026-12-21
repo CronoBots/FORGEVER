@@ -416,7 +416,8 @@ local function queueStats(name)
   return out
 end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
--- « parties de 5 à 18 min » : la plus courte et la plus longue de tes dernières parties mesurées. 21/12/2026, « la durée
+-- 22/12/2026, « il faut indiquer la moyenne » : la moyenne d'abord, puis l'écart quand les parties ne se ressemblent pas
+-- (« partie moyenne 9 min (5 à 18) »). Avant : la plus courte et la plus longue de tes dernières parties mesurées. 21/12/2026, « la durée
 -- des parties n'est toujours pas bonne » : la mesure était juste (5:43, 17:42, 4:47, 7:41), mais leur moyenne, 8 min, ne
 -- ressemblait à aucune. dur (minutes) : la moyenne, seulement si les parties se valent. call : nil, toutes les parties
 function ns.BGLengthText(map, dur, call)
@@ -426,9 +427,18 @@ function ns.BGLengthText(map, dur, call)
   end
   if lo then
     local a, b = math.max(1, math.floor(lo / 60 + 0.5)), math.max(1, math.floor(hi / 60 + 0.5))
-    if b - a >= 2 then return string.format(ns.Tr("parties de %d à %d min"), a, b) end
+    if b - a >= 2 and dur then return string.format(ns.Tr("partie moyenne %s"), minutes(dur * 60)) .. " (" .. string.format(ns.Tr("%d à %d"), a, b) .. ")" end
   end
-  return dur and string.format(ns.Tr("parties de %s"), minutes(dur * 60)) or nil
+  return dur and string.format(ns.Tr("partie moyenne %s"), minutes(dur * 60)) or nil
+end
+-- Durée moyenne (minutes) de tes parties mesurées sur un champ de bataille ; nil : aucune
+function ns.BGAverage(map)
+  local ok, list = pcall(ns.BGStats, ns)
+  local sum, n = 0, 0
+  for _, x in ipairs(ok and type(list) == "table" and list or {}) do
+    if x.map == map and x.dur then sum, n = sum + x.dur * x.durN, n + x.durN end
+  end
+  return n > 0 and sum / n or nil
 end
 -- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
 -- (ChampAide.lua), qui les montre dans sa fenêtre au lieu d'en ouvrir une deuxième
@@ -501,7 +511,9 @@ local function drawLive()
     local mk1, rp1 = marksNow()
     live.title:SetText((cur.name or ns.Tr("Champ de bataille")) .. (cur.call and (" · " .. ns.Tr("appel aux armes")) or ""))
     if not cur.done then cur.run = runTime() or cur.run end
-    live.right:SetText(clock(cur.run or (cur.done or now) - cur.t0))
+    -- (la durée moyenne de tes parties ici à côté, en gris, comme l'attente en file)
+    if cur.avg == nil then cur.avg = ns.BGAverage(cur.map) or false end
+    live.right:SetText(clock(cur.run or (cur.done or now) - cur.t0) .. (cur.avg and ("  |cff9a9a9a/ " .. minutes(cur.avg * 60) .. "|r") or ""))
     -- (l'honneur toujours ; le reste seulement quand il a bougé)
     local n = 1
     liveRow(1, ns.Tr("Honneur"), plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0))
