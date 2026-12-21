@@ -105,12 +105,12 @@ GetTime = function() return t0 + 60 end
 ns:ShowHub("g:overview")
 check("banque : son or", info("g:bank"):find("1235", 1, true) ~= nil, info("g:bank"))
 
--- 3) Le relief : tour plus foncé que la page, colonne foncée seulement là où la page en a une
+-- 3) Le relief : tour plus foncé que la page, colonne foncée seulement là où la page en a une (Réglages : plus depuis ses onglets, 21/12/2026)
 local T = ns._Tones()
 check("du plus foncé au plus clair : tour, colonnes, page, bande", lum(T.deep) < lum(T.well) and lum(T.well) < lum(T.card) and lum(T.card) < lum(T.strip))
 check("plaques des lignes plus claires que leur fond", lum(T.row) > lum(T.card) and lum(T.row2) > lum(T.well))
 check("page posée sur le tour", shown(d.card.fill) and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
-for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts", true }, { "g:events", false }, { "settings", true }, { "g:classes", false }, { "g:cds", false } }) do
+for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts", true }, { "g:events", false }, { "settings", false }, { "g:classes", false }, { "g:cds", false } }) do
   ns:ShowHub(v[1])
   check("colonne foncée : " .. v[1], shown(d.wellBox.fill) == v[2] and d.wellOn == v[2])
 end
@@ -146,7 +146,7 @@ moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
 check("à l'arrêt : décor plein", alpha(d.card.fill) == 1 and alpha(d.wellBox.fill) == 1)
 
 -- 6) « Mon personnage » : le même habillage
-for _, v in ipairs({ { "gear", false }, { "recipes", true }, { "confort", true }, { "settings:perso", true }, { "upcoming", false } }) do
+for _, v in ipairs({ { "gear", false }, { "recipes", true }, { "confort", false }, { "settings:perso", false }, { "upcoming", false } }) do
   ns:ShowHub(v[1])
   check("« Mon personnage » : page posée sur le tour, colonne foncée " .. (v[2] and "là" or "absente") .. " (" .. v[1] .. ")", shown(d.card.fill)
     and shown(d.band) and shown(d.wellBox.fill) == v[2] and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
