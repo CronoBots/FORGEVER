@@ -4318,6 +4318,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ton personnage et ses pièces"] = "Your character and its items",
   ["Ton personnage ne connaît encore aucun buff à surveiller"] = "Your character does not know any buff to watch yet",
   ["Ton personnage suit déjà le plan"] = "Your character already follows the plan",
+  ["Ton personnage, puis une ligne par module, puis ta guilde. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."] = "Your character, then one line per module, then your guild. Only what you turned on in General › What you use. A golden dot: something new you haven't opened yet.",
   ["Ton prix maximum"] = "Your maximum price",
   ["Ton rang"] = "Your rank",
   ["Ton rang ne te permet pas d'écrire à la guilde"] = "Your rank does not let you write to the guild",

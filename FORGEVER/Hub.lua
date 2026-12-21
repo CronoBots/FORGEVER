@@ -32,7 +32,8 @@ local hub
 -- menu ; title : nom complet, dans l'infobulle et les réglages ; n[4] : adresse à ouvrir, quand ce n'est pas le nom de la
 -- page ; badge : la vue dont le compteur s'affiche sur l'icône (sinon le sien) ; views : { adresse, nom, icône }.
 -- 21/12/2026, « il faut bien séparer la partie guilde de personnage », choix « Tout dans Guilde » : deux blocs avec leur
--- titre (head). Aucune page de la guilde chez le personnage, et des noms différents d'un bloc à l'autre.
+-- titre (head), puis trois le même jour (« une catégorie de menu par module d'addon activable », choix « Une ligne par
+-- module ») : Personnage, Modules, Guilde. Aucune page de la guilde chez le personnage, et des noms différents d'un bloc à l'autre.
 local NAV = {
   { head = "Personnage" },
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
@@ -51,7 +52,6 @@ local NAV = {
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
-  { "ah", "HV", "Interface\\Icons\\INV_Misc_Coin_02", title = "Hôtel des ventes" },
   { sep = true },
   { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
     { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
@@ -59,7 +59,6 @@ local NAV = {
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
     { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
@@ -70,9 +69,12 @@ local NAV = {
   { sep = true },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
     { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
-    { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" },
-    { "cquests", "Quêtes de classe", "Interface\\Icons\\INV_Misc_Book_07" },
-    { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" } } },
+    { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" } } },
+  { head = "Modules" },
+  { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+  { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
+  { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
   { head = "Guilde" },
   { "g:overview", "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Qui est là, leur équipement, et ta fiche", views = {
     { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
@@ -210,7 +212,7 @@ function ns.AddHubSection(s)
   if not s.inPerso then return end
   for _, n in ipairs(NAV) do if n[1] == s.page then return end end
   local at = #NAV
-  for i, n in ipairs(NAV) do if n.sep then at = i end end
+  for i, n in ipairs(NAV) do if n[1] == "pets" then at = i end end -- (bloc « Modules », avant les familiers)
   table.insert(NAV, at, { s.page, s.label, s.icon, s.first, title = s.label, desc = s.desc, views = s.nav })
   if ns._PersoMenuRowsRefresh then pcall(ns._PersoMenuRowsRefresh) end
 end
@@ -266,6 +268,8 @@ function HX.viewOn(key)
   if key == "ach:rank" and not guildOnly() and viewOk("g:ach") then return false end -- (dans Guilde › Classements)
   return not ((ns.db and ns.db.hiddenPages) or {})[key]
 end
+-- Familiers : dans le menu d'un chasseur seulement
+function HX.forMe(key) return key ~= "pets" or select(2, UnitClass("player")) == "HUNTER" end
 function ns.PageOn(key)
   if not guildOnly() then key = HX.ALIAS[key] or key end
   if not HX.viewOn(key) then return false end
@@ -282,6 +286,11 @@ local QCOLOR = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1,
 -- Noms d'objets : bleu et violet du jeu éclaircis (contraste de 3,6 sur notre fond, 4,5 au moins pour se lire) ; les
 -- contours d'icône gardent les vraies couleurs
 ns.QTEXT = { [0] = QCOLOR[0], [1] = QCOLOR[1], [2] = { 0.3, 0.95, 0.25 }, [3] = { 0.31, 0.62, 1 }, [4] = { 0.76, 0.46, 1 }, [5] = QCOLOR[5] }
+-- Les mêmes dans un texte à couleurs du jeu (nom d'objet au milieu d'une ligne)
+function ns.ReadableText(t)
+  if not ns.isStr(t) then return t end
+  return (t:gsub("|c[fF][fF]0070[dD][dD]", "|cff4f9eff"):gsub("|c[fF][fF][aA]335[eE][eE]", "|cffc275ff"))
+end
 -- Les armes n'ont pas d'entrée dans ns.LOC_SLOTS
 local WEAPON_LOC_NAMES = { INVTYPE_WEAPON = "Une main", INVTYPE_WEAPONMAINHAND = "Main droite", INVTYPE_2HWEAPON = "Deux mains",
   INVTYPE_WEAPONOFFHAND = "Main gauche", INVTYPE_SHIELD = "Bouclier", INVTYPE_HOLDABLE = "Tenu en main gauche" }
@@ -1621,7 +1630,7 @@ local function fillRow(r, d)
   local plain = d.title and not d.id
   local qc = plain and s.border or (QCOLOR[q or 1] or QCOLOR[1])
   r.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
-  local sub = ns.CapFirst(d.sub or "")
+  local sub = ns.ReadableText(ns.CapFirst(d.sub or ""))
   r.sub:SetText(sub); r.sub:SetTextColor(rgb(s.muted))
   -- Sans sous-titre, le nom est centré verticalement
   r.name:ClearAllPoints()
@@ -2808,20 +2817,22 @@ buildNav = function(f)
   f.navMenu, f.navButtons, f.navSeps = "all", {}, {}
   bar.row, bar.gear = {}, false
   local gap = false
-  -- (titres des deux blocs : seulement si les deux ont une page)
+  -- (titres des blocs : seulement si deux au moins ont une page)
   local blocks, at, head = {}, 0, nil
   local list = ns.NavOrdered(guildOnly())
   for _, n in ipairs(list) do
-    if n.head then at = at + 1 elseif n[1] and not n.pin and at > 0 and HX.viewOn(n[1]) then blocks[at] = true end
+    if n.head then at = at + 1 elseif n[1] and not n.pin and at > 0 and HX.viewOn(n[1]) and HX.forMe(n[1]) then blocks[at] = true end
   end
-  local heads = blocks[1] and blocks[2]
+  local many = 0
+  for _ in pairs(blocks) do many = many + 1 end
+  local heads = many > 1
   bar.heads = rawget(bar, "heads") or {}
   for _, h in pairs(bar.heads) do h:Hide() end
   for _, n in ipairs(list) do
     -- (sep : un petit espace avec un trait fin entre deux groupes, jamais en tête ni deux de suite)
     if n.head then head, gap = heads and n.head or nil, false
-    elseif n.sep then gap = #bar.row > 0 and not heads -- (deux blocs : un seul trait, entre eux)
-    elseif n[1] and not n.header and HX.viewOn(n[1]) then
+    elseif n.sep then gap = #bar.row > 0 and not heads -- (des blocs : un trait entre eux, pas dedans)
+    elseif n[1] and not n.header and HX.viewOn(n[1]) and HX.forMe(n[1]) then
       if not n.pin and head then
         local h = bar.heads[head]
         if not h then
@@ -3075,12 +3086,12 @@ function ns._FitTopNav(bar)
   local nw = HX.navW()
   -- Hauteur d'une ligne : 32 au plus, moins s'il le faut pour que tout tienne (tous les sujets allumés)
   local nB, nS = 0, 0
-  local HEADH = open and 38 or 12 -- (titre d'un bloc ; menu replié : son trait seul)
-  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and HEADH + 6 or 10) end end
-  local room = H - HEADER_H - 8 - 70 - nS
+  local HEADH = open and 30 or 8 -- (titre d'un bloc ; menu replié : son trait seul)
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and HEADH + 4 or 10) end end
+  local room = H - HEADER_H - 8 - (open and 44 or 70) - nS -- (déplié : la roue et la flèche sur la même ligne)
   local ROW = math.max(22, math.min(open and 32 or 36, math.floor(room / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
-  local IC = ROW >= 28 and 22 or 18
+  local IC = ROW >= 28 and 22 or ROW >= 24 and 20 or 18
   local function shape(b)
     b:SetSize(nw - 10, ROW)
     b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
@@ -3108,8 +3119,8 @@ function ns._FitTopNav(bar)
     elseif o.head then
       local first = y == 8
       local hh = (first and (open and 28 or 0)) or HEADH
-      o.head:ClearAllPoints(); o.head:SetSize(nw - 10, math.max(1, hh)); o.head:SetPoint("TOPLEFT", 5, first and -2 or -(y + 6))
-      o.head.label:SetShown(open); y = first and (open and 32 or y) or y + hh + 6
+      o.head:ClearAllPoints(); o.head:SetSize(nw - 10, math.max(1, hh)); o.head:SetPoint("TOPLEFT", 5, first and -2 or -(y + 4))
+      o.head.label:SetShown(open); y = first and (open and 32 or y) or y + hh + 4
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 4)); o.sep:Show(); y = y + 10
     end
@@ -3117,9 +3128,10 @@ function ns._FitTopNav(bar)
   local t = HX.navToggle(bar)
   t:ClearAllPoints()
   if bar.gear then
-    shape(bar.gear); bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMLEFT", 5, 32)
+    shape(bar.gear); bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMLEFT", 5, open and 8 or 32)
+    if open then bar.gear:SetWidth(nw - 46) end
   end
-  if open then t:SetPoint("BOTTOMRIGHT", -8, 6) else t:SetPoint("BOTTOM", 0, 6) end
+  if open then t:SetPoint("BOTTOMRIGHT", -8, 8 + (ROW - 22) / 2) else t:SetPoint("BOTTOM", 0, 6) end
   t:Show()
 end
 
@@ -3975,9 +3987,13 @@ local function updateBadges()
       if hub.trainerN > 0 then counts.trainer = hub.trainerN end
     end
   end
-  -- Cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Artisans » : seulement quand une
-  -- page de la guilde ou des métiers est ouverte
-  if (hub.page == "guild" or hub.page == "profs" or hub.page == "crates") and ns.AllCooldowns and ns.CooldownText then
+  -- Cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Artisans » : recomptés sur une page
+  -- de la guilde ou des métiers ; ailleurs, le compte gardé une minute (21/12/2026 : la pastille disparaissait d'une page
+  -- à l'autre)
+  local now, there = GetTime and GetTime() or 0, hub.page == "guild" or hub.page == "profs" or hub.page == "crates"
+  local kept = HX.cdBadge
+  if not there and kept and now >= kept.t and now - kept.t < 60 then counts["g:artisans"] = kept.n
+  elseif ns.PageOn("g:artisans") and ns.AllCooldowns and ns.CooldownText then
     local ok5, all = pcall(ns.AllCooldowns, ns)
     local ready = 0
     if ok5 and type(all) == "table" then
@@ -3987,6 +4003,7 @@ local function updateBadges()
       end
     end
     if ready > 0 then counts["g:artisans"] = ready end
+    HX.cdBadge = { t = now, n = counts["g:artisans"] }
   end
   -- Fabrications de la liste de courses
   local shop = ns.CraftList and #ns:CraftList() or 0
@@ -4585,6 +4602,8 @@ local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
 local function classColor(class)
   local c = (C_ClassColor and C_ClassColor.GetClassColor and class and C_ClassColor.GetClassColor(class)) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""])
+  -- (bleu sombre du chaman éclairci : illisible sur notre fond, capture du 21/12/2026)
+  if c and class == "SHAMAN" then return { 0.31, 0.62, 1 } end
   return c and { c.r, c.g, c.b } or { 1, 1, 1 }
 end
 -- Nom court d'un membre dans la couleur de sa classe (disponibilités : { name, class })

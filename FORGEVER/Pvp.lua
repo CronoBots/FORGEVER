@@ -243,6 +243,7 @@ function ns:PvPInfo()
   p.sessHK, p.sessHonor = call(GetPVPSessionStats)
   p.yHK, p.yDK, p.yHonor = call(GetPVPYesterdayStats)
   p.wHK, p.wHonor = call(GetPVPThisWeekStats)
+  p.wHK = num(p.wHK) or self:PvPWeekKills()
   p.lwHK, p.lwDK, p.lwHonor, p.lwRank = call(GetPVPLastWeekStats)
   -- Points de rang du rang en cours (comme le panneau JcJ du jeu : « 360 / 1050 »), total de la saison et plafond
   -- de la semaine (faction n° 2800, voir ns:PvPProgression)
@@ -286,6 +287,18 @@ local function weekEnd()
   if not (s and s > 0 and s <= 7 * 86400 + 3600) then return nil end
   return math.floor((time() + s) / 3600 + 0.5) * 3600
 end
+-- Victoires honorables de la semaine : GetPVPThisWeekStats ne répond pas dans Forever (relevé en jeu, 21/12/2026) ; comptées
+-- depuis ton total à vie, gardé au premier passage de la semaine
+function ns:PvPWeekKills()
+  local life, e = num((call(GetPVPLifetimeStats))), weekEnd()
+  if not (life and e and self.db and ns.charKey) then return nil end
+  self.db.pvpWeekHK = type(self.db.pvpWeekHK) == "table" and self.db.pvpWeekHK or {}
+  local b = self.db.pvpWeekHK[ns.charKey]
+  -- (total à vie lu à 0 pendant le chargement : pas de départ faux)
+  if life <= 0 then return nil end
+  if type(b) ~= "table" or not num(b.e) or not num(b.hk) or math.abs(b.e - e) > 7200 or life < b.hk then b = { e = e, hk = life }; self.db.pvpWeekHK[ns.charKey] = b end
+  return life - b.hk
+end
 -- Ce que ta fiche de guilde dit de ton JcJ : « points de rang.gagnés cette semaine.victoires.honneur.fin de la semaine »
 -- (vide : pas encore lu). Les points du début de la semaine sont gardés dans la fiche du personnage (rec.pvpBase).
 function ns:PvPShare(rec)
@@ -303,6 +316,7 @@ function ns:PvPShare(rec)
     end
   end
   local hk, honor = call(GetPVPThisWeekStats)
+  hk = num(hk) or self:PvPWeekKills()
   return string.format("%s.%s.%.0f.%.0f.%.0f", pts and string.format("%.0f", pts) or "", gain and string.format("%.0f", gain) or "",
     math.max(0, num(hk) or 0), math.max(0, num(honor) or 0), e or 0)
 end

@@ -47,18 +47,18 @@ end
 local function hasViews() return views() ~= "" end
 
 -- 1) Le menu : onze sujets et la roue, sur une seule rangée
-local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "heritage", "chars", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed", "settings" }
+local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "achievements", "heritage", "pets", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
-check("dix-huit entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
+check("dix-neuf entrées (chasseur : avec les familiers) et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
 check("plus de barre d'onglets ; la liste à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
 local r1, w1 = row()
-local ALL = "[Personnage] Accueil Équipement Transmo Talents Améliorations Sacs HV Donjons JcJ Métiers Hauts faits Héritage Persos [Guilde] Membres Raids Banque Artisans Classements"
-check("deux blocs titrés : le personnage, puis la guilde (21/12/2026)", r1 == ALL, r1)
+local ALL = "[Personnage] Accueil Équipement Transmo Talents Améliorations Sacs Donjons Métiers Persos [Modules] Hôtel des ventes JcJ Quêtes Hauts faits Héritage Familiers [Guilde] Membres Raids Banque Artisans Classements"
+check("trois blocs titrés : le personnage, une ligne par module, la guilde (21/12/2026)", r1 == ALL, r1)
 local names, twice = {}, nil
 for _, b in pairs(hub.navButtons) do local t = clean(b.label._text); if names[t] then twice = t end; names[t] = true end
 check("aucun nom en double d'un bloc à l'autre", twice == nil, twice)
-check("un seul trait, entre les deux blocs", #hub.navSeps == 0 and hub.topNav.heads.Guilde.line:IsShown() and not hub.topNav.heads.Personnage.line:IsShown())
+check("un trait entre deux blocs, aucun dedans", #hub.navSeps == 0 and hub.topNav.heads.Modules.line:IsShown() and hub.topNav.heads.Guilde.line:IsShown() and not hub.topNav.heads.Personnage.line:IsShown())
 check("les réglages en bas de la liste, avec leur nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
   and clean(hub.navButtons.settings.label._text) == "Réglages" and not hub.navButtons.home.pinned)
 -- Liste : les entrées l'une sous l'autre, la page garde sa largeur, la fenêtre s'élargit de la liste
@@ -97,7 +97,7 @@ local VIEWS = {
   ["g:overview"] = { "g:members", "g:gear", "g:showcase", "g:map", "g:me", list = "Vue d'ensemble | Tous les membres | Leur équipement | Aperçu 3D | Carte | Ma fiche" },
   ["g:events"] = { "g:events", "g:avail", "g:att", list = "Prochains raids | Disponibilités | Accès aux raids" },
   ["g:speed"] = { "g:speed", "g:pvp", "g:ach", list = "Vitesse des donjons | Classement JcJ | Classement des hauts faits" },
-  chars = { "chars", "reps", "cquests", "pets", list = "Mes personnages | Réputations | Quêtes de classe | Familiers" },
+  chars = { "chars", "reps", list = "Mes personnages | Réputations" },
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
   upgrades = { "upgrades", "best3", "wish", "upcoming", "lookup", list = "Améliorations | Mes 3 meilleures | Liste de souhaits | Objets à venir | Tous les objets" },
   instances = { "instances", "saves", "reals", "attune", "books", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque" },
@@ -141,7 +141,7 @@ check("son compteur est sur son bouton", wish and wish:find("1$") ~= nil, wish)
 
 -- 5) Réglages › Ce que tu utilises : un interrupteur par sujet, celui de son module s'il en a un ; éteint, il part, la
 -- commande l'ouvre encore
-local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage" }
+local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", cquests = "addon:FORGEVER_Quetes", pets = "addon:FORGEVER_Familiers" }
 check("un interrupteur par sujet, sauf l'accueil et les réglages", (function()
   local l = 0
   for _, k in ipairs(KEYS) do
@@ -160,7 +160,7 @@ ns:SetConfort("page:upgrades", true)
 check("réaffichée", hub.navButtons.upgrades ~= nil and row() == ALL)
 for _, k in ipairs({ "page:upgrades", "page:bags", "addon:FORGEVER_HV" }) do ns:SetConfort(k, false) end
 r2 = row()
-check("trois sujets masqués : les autres se resserrent", r2 == "[Personnage] Accueil Équipement Transmo Talents Donjons JcJ Métiers Hauts faits Héritage Persos [Guilde] Membres Raids Banque Artisans Classements", r2)
+check("trois sujets masqués : les autres se resserrent", r2 == "[Personnage] Accueil Équipement Transmo Talents Donjons Métiers Persos [Modules] JcJ Quêtes Hauts faits Héritage Familiers [Guilde] Membres Raids Banque Artisans Classements", r2)
 for _, k in ipairs({ "page:upgrades", "page:bags", "addon:FORGEVER_HV" }) do ns:SetConfort(k, true) end
 check("réaffichés", row() == ALL)
 -- Ordre des boutons choisi par le joueur (Réglages › Menu, vu dans OneForAll)
@@ -224,10 +224,21 @@ check("hauts faits : le classement est chez la guilde", not ns.PageOn("ach:rank"
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("home")
-check("sans guilde : ni le bloc ni les titres, des traits entre les groupes", hub.navButtons["g:overview"] == nil and not ns.PageOn("g:gear") and #hub.navSeps == 3 and not row():find("[", 1, true), row())
+check("sans guilde : pas de bloc Guilde", hub.navButtons["g:overview"] == nil and not ns.PageOn("g:gear") and not row():find("[Guilde]", 1, true) and row():find("[Modules]", 1, true) ~= nil, row())
+local MODS = { "addon:FORGEVER_HV", "addon:FORGEVER_JcJ", "addon:FORGEVER_Quetes", "addon:FORGEVER_HautsFaits", "addon:FORGEVER_Heritage", "addon:FORGEVER_Familiers" }
+for _, k in ipairs(MODS) do ns:SetConfort(k, false) end
+check("ni module ni guilde : plus de titre, des traits entre les groupes", not row():find("[", 1, true) and #hub.navSeps > 0, row())
+for _, k in ipairs(MODS) do ns:SetConfort(k, true) end
 GetGuildInfo = G; ns:ShowHub("home")
 check("avec une guilde : les revoilà", hub.navButtons["g:overview"] ~= nil and row() == ALL, row())
 
+do -- familiers : chasseurs seulement
+  local U = UnitClass
+  UnitClass = function() return "Mage", "MAGE", 8 end; ns._BuildNav(hub)
+  check("mage : pas de « Familiers »", hub.navButtons.pets == nil and hub.navButtons.cquests ~= nil, row())
+  UnitClass = U; ns._BuildNav(hub)
+  check("chasseur : le revoilà", hub.navButtons.pets ~= nil)
+end
 -- 7) Une page de la guilde : le même menu, le sujet qui la contient allumé
 ns:ShowHub("g:members")
 check("page de la guilde : même menu", row() == ALL and lit() == "g:overview" and hub.navGuild, lit())

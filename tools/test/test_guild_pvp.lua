@@ -12,7 +12,7 @@ GetRaceAtlas = function(r, g) return "raceicon-" .. r .. "-" .. g end
 local INFO = { renownLevel = 4, renownReputationEarned = 435, renownLevelThreshold = 1350, currentWeekProgressiveMaxLevel = 9, maxLevel = 14 }
 local HK, WHK, RESET, SEASON = 1234, 186, 3 * 86400, 1
 GetPVPLifetimeStats = function() return HK, 4 end
-GetPVPThisWeekStats = function() return WHK, 4120 end
+GetPVPThisWeekStats = function() return WHK, 4120 end -- (absente de Forever : le repli est testé à la fin)
 GetCurrentArenaSeason = function() return SEASON end
 C_DateAndTime = C_DateAndTime or {}
 C_DateAndTime.GetSecondsUntilWeeklyReset = function() return RESET end
@@ -283,6 +283,21 @@ ns.LANG = "fr"
 check("ordinaux", ns._GuildPvPMath.ordinal(1) == "1er" and ns._GuildPvPMath.ordinal(22) == "22e")
 ns.LANG = "en"
 check("ordinaux anglais", (function() local o = ns._GuildPvPMath.ordinal; return o(1) == "1st" and o(2) == "2nd" and o(11) == "11th" and o(23) == "23rd" end)(), ns._GuildPvPMath.ordinal(2))
+-- 10) Forever : pas de GetPVPThisWeekStats ; les victoires de la semaine se comptent depuis le total à vie
+do
+  local old = GetPVPThisWeekStats
+  GetPVPThisWeekStats, RESET, HK = nil, 3 * 86400, 2000
+  ns.db.pvpWeekHK = nil
+  check("premier passage de la semaine : départ gardé", ns:PvPWeekKills() == 0)
+  HK = 2053
+  check("53 victoires depuis", ns:PvPWeekKills() == 53 and ns:PvPInfo().wHK == 53)
+  check("et dans la fiche de guilde", ns.ParsePvPShare(ns:PvPShare(ns:MyChars()[ns.GuildMe()])).hk == 53)
+  HK = 0
+  check("total pas encore chargé : rien d'inventé", ns:PvPWeekKills() == nil)
+  HK, RESET = 2060, 6 * 86400
+  check("nouvelle semaine : de nouveau zéro", ns:PvPWeekKills() == 0)
+  GetPVPThisWeekStats = old
+end
 local log = 0
 for m in pairs(ns.db.errLog or {}) do log = log + 1; print("JOURNAL", m) end
 check("aucune erreur notée", log == 0)

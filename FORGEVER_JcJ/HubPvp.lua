@@ -378,7 +378,7 @@ PAGE_FUNCS.pvp = function()
     if q then
       local state = q.done and "faite cette semaine" or q.ready and "prête à rendre" or q.taken and "en cours" or "pas encore prise"
       list[#list + 1] = { title = q.title or "Quête de la semaine", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
-        sub = ns.Tr("Quête de la semaine") .. (q.bg and (" · " .. q.bg) or "") .. " · " .. ns.Tr(state),
+        sub = (q.title and ns.Tr("Quête de la semaine") .. " · " or "") .. (q.bg and (q.bg .. " · ") or "") .. ns.Tr(state),
         right = q.honor and ("+" .. int(q.honor) .. " " .. ns.Tr("honneur")) or nil }
     end
     local foh = ns.FieldOfHonor and ns:FieldOfHonor()
