@@ -68,7 +68,7 @@ local function clean(x) return (tostring(x or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 local function rows()
   local t = {}
   for _, r in ipairs(WFOHubFrame.rows) do
-    if r._shown then t[#t + 1] = { head = r.isHead and clean(r.head._text) or nil, name = not r.isHead and clean(r.name._text) or nil,
+    if r._shown then t[#t + 1] = { head = r.isHead and clean(r.data.header or r.head._text) or nil, name = not r.isHead and clean(r.name._text) or nil,
       sub = r.sub and clean(r.sub._text), right = r.right and clean(r.right._text), right2 = r.right2 and clean(r.right2._text) } end
   end
   return t

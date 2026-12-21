@@ -61,7 +61,7 @@ ns:ShowHub("her:summary")
 check("entrée Héritage dans le menu du personnage", hub.page == "heritage" and hub.navButtons.heritage ~= nil and hub.side == "perso")
 local function shownRows()
   local out = {}
-  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and r.head._text or r.name._text) .. " | " .. clean(r.isHead and (r.headCount._text or "") or (r.sub and r.sub._text or "")) .. " | " .. clean(r.right2 and r.right2._text or "") end end
+  for _, r in ipairs(hub.rows) do if r._shown then out[#out + 1] = clean(r.isHead and (r.data.header or r.head._text) or r.name._text) .. " | " .. clean(r.isHead and (r.data.count and tostring(r.data.count) or "") or (r.sub and r.sub._text or "")) .. " | " .. clean(r.right2 and r.right2._text or "") end end
   return table.concat(out, "\n")
 end
 local sum = shownRows()

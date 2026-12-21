@@ -116,7 +116,7 @@ end
 local function scan()
   local rows, heads = {}, {}
   for _, r in ipairs(WFOHubFrame.rows) do
-    if r._shown and r.isHead then heads[#heads + 1] = clean(r.head._text) end
+    if r._shown and r.isHead then heads[#heads + 1] = clean(r.data.header or r.head._text) end
     if r._shown and not r.isHead and r.data then rows[r.data.key] = r end
   end
   return rows, heads

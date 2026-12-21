@@ -44,7 +44,7 @@ print("   " .. clean(WFOHubFrame.pageSub._text))
 check("cases : 4 membres, 1 avec l'addon", WFOHubFrame.cards[1].value._text == "4" and WFOHubFrame.cards[4].value._text == "1")
 local classes, heads = 0, {}
 for _, r in ipairs(shown()) do
-  if r.isHead then heads[#heads + 1] = clean(r.head._text) end
+  if r.isHead then heads[#heads + 1] = clean(r.data.header or r.head._text) end
   if r.data.key and r.data.key:match("^ov:class:") then classes = classes + 1 end
 end
 check("sections (" .. table.concat(heads, " / ") .. ")", #heads == 4 and heads[1]:find("Prochaine sortie") and ns._ContactsFrame and ns._ContactsFrame:IsShown()) -- (« Membres en ligne » : la colonne de droite, Contacts.lua)
@@ -69,7 +69,7 @@ for _, r in ipairs(shown()) do if clean(r.name._text) == "Drakotan" then r._scri
 check("fiche ouverte", WFOHubFrame.gMember == "Drakotan-Hurlesang")
 local items, sheetHeads, weapon, hk, rank = 0, {}, nil, nil, nil
 for _, r in ipairs(shown()) do
-  if r.isHead then sheetHeads[#sheetHeads + 1] = clean(r.head._text) end
+  if r.isHead then sheetHeads[#sheetHeads + 1] = clean(r.data.header or r.head._text) end
   if r.data.hyper then items = items + 1; if r.data.id == 279910 then weapon = r end end
   if clean(r.name._text) == "Victoires honorables" then hk = clean(r.right._text) end
   if clean(r.name._text) == "Rang" then rank = clean(r.right._text) .. " / " .. clean(r.right2._text) end

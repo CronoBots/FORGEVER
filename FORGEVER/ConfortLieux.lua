@@ -153,7 +153,7 @@ local function window(name, w, h, y, onClose, at)
   end
   function f:Paint()
     local s, a = skin(), accent()
-    if not self.bnet and ns.Theme and ns.Theme.panel then ns.Theme.panel(self); self.bnet = true end -- (style Battle.net)
+    if not rawget(self, "bnet") and ns.Theme and ns.Theme.panel then ns.Theme.panel(self); self.bnet = true end -- (style Battle.net)
     self.title:SetTextColor(s.text[1], s.text[2], s.text[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]

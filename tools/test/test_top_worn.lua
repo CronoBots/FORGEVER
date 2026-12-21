@@ -12,7 +12,7 @@ local function sections()
   local out, cur = {}, nil
   for _, r in ipairs(hub.rows or {}) do
     if r._shown then
-      if r.isHead then cur = { title = clean(r.head._text), rows = {} }; out[#out + 1] = cur
+      if r.isHead then cur = { title = clean(r.data.header or r.head._text), rows = {} }; out[#out + 1] = cur
       elseif cur then cur.rows[#cur.rows + 1] = { right = clean(r.data and r.data.right), sub = clean(r.sub._text), name = clean(r.name._text) } end
     end
   end

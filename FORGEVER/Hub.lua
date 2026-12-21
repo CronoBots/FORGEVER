@@ -442,6 +442,16 @@ local function accent()
   return skin().accent
 end
 local function rgb(c, a) return c[1], c[2], c[3], a or 1 end
+-- Majuscules avec les accents du français (string.upper ne touche qu'à l'ASCII) : titres de section façon Battle.net
+local UPPER_ACC = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["ä"] = "Ä", ["î"] = "Î", ["ï"] = "Ï",
+  ["ô"] = "Ô", ["ö"] = "Ö", ["ù"] = "Ù", ["û"] = "Û", ["ü"] = "Ü", ["ç"] = "Ç", ["œ"] = "Œ", ["æ"] = "Æ", ["ÿ"] = "Ÿ" }
+function ns.UpperFR(t)
+  if type(t) ~= "string" then return t end
+  -- (codes de couleur |cffxxxxxx et |r gardés tels quels)
+  local out = t:gsub("(|c%x%x%x%x%x%x%x%x)", function(c) return "\1" .. c:sub(3) .. "\2" end):gsub("|r", "\3")
+  out = out:upper():gsub("[\195\197][\128-\191]", function(ch) return UPPER_ACC[ch] or ch end)
+  return (out:gsub("\1(%x+)\2", function(h) return "|c" .. h:lower() end):gsub("\3", "|r"))
+end
 
 ---------------------------------------------------------------------------
 -- Police Inter (repli sur la police du jeu si le fichier n'est pas encore connu du client)
@@ -620,9 +630,9 @@ end
 -- Fenêtre faite avec BasicFrameTemplateWithInset : le dessin du jeu (pierre, titre, liseré) caché, à la place un fond
 -- foncé arrondi, son ombre et le titre en blanc ; la croix du jeu reste, en texte gris
 function ns.Theme.window(f, title)
-  if not f or f.bnet then return f end
+  if not f or rawget(f, "bnet") then return f end
   f.bnet = true
-  if f.GetRegions then for _, r in ipairs({ f:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:Hide() end end end
+  if f.GetRegions then for _, r in ipairs({ f:GetRegions() }) do if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then r:Hide() end end end
   for _, k in ipairs({ "NineSlice", "Inset", "TitleBg", "Bg", "TopTileStreaks" }) do local x = rawget(f, k); if x and x.Hide then x:Hide() end end
   f.bnetBox = box(f, "BACKGROUND", 8, nil, -7)
   f.bnetBox:SetColors(ns._Tones().deep, skin().border)
@@ -634,8 +644,8 @@ function ns.Theme.window(f, title)
   if t and t.SetTextColor then setFont(t, "bold", 13); t:SetTextColor(rgb(skin().text)) end
   local x = rawget(f, "CloseButton")
   if x and x.GetRegions then
-    for _, r in ipairs({ x:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(0) end end
-    if not x.bnetX then
+    for _, r in ipairs({ x:GetRegions() }) do if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(0) end end
+    if not rawget(x, "bnetX") then
       x.bnetX = text(x, "GameFontHighlight", 16, "medium"); x.bnetX:SetPoint("CENTER", 0, 1); x.bnetX:SetText("×")
       x.bnetX:SetTextColor(rgb(skin().muted))
       x:HookScript("OnEnter", function(self) self.bnetX:SetTextColor(rgb(skin().text)) end)
@@ -646,17 +656,18 @@ function ns.Theme.window(f, title)
 end
 -- Bouton UIPanelButtonTemplate (le bouton rouge du jeu) : plat, comme ceux de la fenêtre ; primary : bleu plein
 function ns.Theme.button(b, primary)
-  if not b or b.bnet then return b end
+  if not b or rawget(b, "bnet") then return b end
   b.bnet = true
   for _, k in ipairs({ "Left", "Middle", "Right" }) do local x = rawget(b, k); if x and x.SetAlpha then x:SetAlpha(0) end end
   for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
-    local tx = b[g] and b[g](b); if tx and tx.SetAlpha then tx:SetAlpha(0) end
+    local tx = b[g] and b[g](b); if type(tx) == "table" and tx.SetAlpha then tx:SetAlpha(0) end
   end
   local _, h = b:GetSize(); h = ns.isNum(h) and h > 0 and h or 22
   b.bnetBox = box(b, "BACKGROUND", math.min(5, math.floor(h / 2)))
   local fs = b.GetFontString and b:GetFontString()
+  if type(fs) ~= "table" then fs = nil end
   local function paintB(hover)
-    hover = hover or b.bnetLocked -- (bouton enfoncé par le code : l'onglet ouvert, le choix en cours)
+    hover = hover or rawget(b, "bnetLocked") -- (bouton enfoncé par le code : l'onglet ouvert, le choix en cours)
     local sk, a = skin(), accent()
     local on = not (b.IsEnabled and not b:IsEnabled())
     if primary then
@@ -723,6 +734,12 @@ local function styleButton(b)
   elseif st == "cell" then
     b.box:SetColors(b.cellBg or s.row, b.hover and a or (b.cellBorder or s.border))
     b.text:SetTextColor(rgb(s.text))
+    b.line:Hide()
+  elseif s.flat and not s.official then
+    -- Battle.net : bouton plein gris, sans contour ; plus clair au survol, filet bleu s'il est actif
+    local t = ns._Tones()
+    b.box:SetColors(b.hover and s.hover or t.strip, b.active and a or nil)
+    b.text:SetTextColor(rgb(b.active and a or s.text))
     b.line:Hide()
   else
     b.box:SetColors(b.hover and s.hover or s.row, (b.hover or b.active) and a or s.border)
@@ -1815,7 +1832,8 @@ local function fillRow(r, d)
   for _, x in ipairs({ r.icon, r.iconBorder, r.iconHit, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
   r.sep:SetVertexColor(rgb(s.border, isHead and 1 or 0.5))
   -- (21/12/2026 : un titre blanc et un filet ; entre deux lignes, un filet plus pâle, sans plaque : l'œil suit la liste)
-  r.headBg:SetShown(false); r.gem:SetShown(false); r.sep:SetShown(true)
+  -- Battle.net (même jour) : ni filet ni plaque, les lignes respirent ; seul le survol et la ligne choisie se voient
+  r.headBg:SetShown(false); r.gem:SetShown(false); r.sep:SetShown(not s.flat)
   if d.art and not isHead then
     local w, h = math.floor(rw * 0.6), ROW_H - 4
     local g = d.artFmt or { 0.02, 0.98, 0, 1, 1.28 } -- (écran de chargement classique : 4:3)
@@ -1829,8 +1847,17 @@ local function fillRow(r, d)
     r.artBg:Show()
   else r.artBg:Hide() end
   if isHead then
-    r.head:SetText(d.foldMark and (d.foldMark .. " " .. d.header) or d.header); r.head:SetTextColor(rgb(s.text)); r.head:Show()
-    r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
+    local hd = d.header
+    if s.flat then
+      -- Battle.net : « EN LIGNE — 3 », petites majuscules grises
+      setFont(r.head, "bold", 12); hd = ns.UpperFR(ns.Tr and ns.Tr(hd) or hd)
+      r.head:SetText(d.foldMark and (d.foldMark .. " " .. hd) or hd); r.head:SetTextColor(rgb(ns._Tones().label)); r.head:Show()
+      r.headCount:SetText(d.count and ("— " .. tostring(d.count)) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
+    else
+      setFont(r.head, "bold", 15)
+      r.head:SetText(d.foldMark and (d.foldMark .. " " .. hd) or hd); r.head:SetTextColor(rgb(s.text)); r.head:Show()
+      r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
+    end
     -- Titres de colonnes : le nombre passe juste après le titre de la section
     local colsW = setCols(r, d.cols, rw, true)
     r.headCount:ClearAllPoints()
@@ -3021,7 +3048,7 @@ function ns._PlaceSearch(slot)
 end
 local function styleSearch(sb)
   local s, a = skin(), accent()
-  sb.box:SetColors(s.panel, sb.focus and a or s.border)
+  if s.flat then sb.box:SetColors(ns._Tones().strip, sb.focus and a or nil) else sb.box:SetColors(s.panel, sb.focus and a or s.border) end
   if ns._OffSearch(sb, ns._Off and ns._Off.on) then sb.box:SetShown(false) end
   sb:SetTextColor(rgb(s.text))
   sb.hint:SetTextColor(rgb(s.muted))
@@ -3868,7 +3895,7 @@ local function build()
   body:SetPoint("TOPLEFT", PAD, -(TOPNAV_H + 9)); body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   f.body = body
   HX.placeNav(f)
-  f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 2, -2)
+  f.pageTitle = text(body, "GameFontNormalLarge", 24, "bold"); f.pageTitle:SetPoint("TOPLEFT", 2, -2) -- (Battle.net : grand titre)
   f.pageSub = text(body, "GameFontHighlightSmall", 12); f.pageSub:SetPoint("TOPLEFT", 2, -41); f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)
   f.pageSub:SetWordWrap(false)
   f.pageTitle:SetWordWrap(false); f.pageTitle:SetWidth(BODY_W)
@@ -4132,7 +4159,7 @@ local function applySkin()
   p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
   p.artFade:SetVertexColor(rgb(s.panel))
   p.primary:Restyle(); p.secondary:Restyle()
-  if hub.thumb then hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end
+  if hub.thumb then if s.flat then hub.thumb:SetVertexColor(rgb(s.muted, 0.45)) else hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end end
   hub.free:SetTextColor(rgb(s.text))
 end
 
@@ -4665,7 +4692,8 @@ showTiles = function(tiles, top, left, right) -- (left, right : la place laissé
       c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or s.text))
       c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
       c.icon:SetTexture(t[3]); c.iconBorder:SetVertexColor(rgb(s.border)); c.glow:SetVertexColor(a[1], a[2], a[3], 0.16)
-      c.box:SetColors(ns._Tones().well, s.border)
+      c.glow:SetShown(not s.flat) -- (Battle.net : carte plate)
+      if s.flat then c.box:SetColors(s.panel, nil) else c.box:SetColors(ns._Tones().well, s.border) end
       if t[4] then
         c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
         c.bar:SetVertexColor(rgb(a)); c.bar:Show()
