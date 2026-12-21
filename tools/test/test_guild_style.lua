@@ -125,15 +125,19 @@ for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r bre
 check("ligne au repos : un filet, sans plaque (21/12/2026, listes plus lisibles)", row ~= nil and not shown(row.bg) and row.sep:IsShown())
 row._scripts.OnEnter(row); check("ligne survolée : sa plaque", shown(row.bg)); row._scripts.OnLeave(row)
 
--- 4) L'habillage : la nuit bleue étoilée, son ciel dans la bannière (21/12/2026 : « le thème bleu étoilé comme avant »)
+-- 4) L'habillage : Battle.net, plat, accent bleu vif (21/12/2026 : « modifier tout l'addon pour avoir le style battlenet »)
 do
-  local k = "Nuit étoilée"
+  local k = "Battle.net"
   ns:ShowHub("g:overview")
   local t = ns._Tones()
   check("thème " .. k .. " : relief gardé", lum(t.deep) < lum(t.well) and lum(t.well) < lum(t.card) and lum(t.card) < lum(t.strip)
     and math.abs(lum(d.card.fill.t[1]._vc) - lum(t.card)) < 0.001)
 end
-check("fond bleu nuit, étoiles derrière le menu", d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] * 1.3 and hub.header.art:IsShown() and ns.HubEnv.skin().artA > 0.5)
+do
+  local sk = ns.HubEnv.skin()
+  check("fond gris bleuté, sans étoiles, accent bleu Battle.net", sk.label == "Battle.net" and sk.artA == 0 and sk.flat
+    and d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] and sk.accent[3] > 0.9 and sk.accent[1] < 0.2)
+end
 
 -- 5) En déplacement, la fenêtre est transparente : le décor s'efface (des fonds empilés la rendaient presque opaque)
 ns:ShowHub("g:overview")

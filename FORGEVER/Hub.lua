@@ -419,10 +419,17 @@ SKINS.official = { label = "Officiel", official = true, flat = true,
   bg = { 0.1, 0.1, 0.1 }, header = { 0.12, 0.12, 0.12 }, side = { 0.085, 0.085, 0.085 },
   panel = { 0.11, 0.11, 0.11 }, row = { 0.13, 0.13, 0.13 }, hover = { 0.22, 0.19, 0.1 }, border = { 0.32, 0.3, 0.26 },
   text = { 1, 1, 1 }, muted = { 0.62, 0.62, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
+-- « Battle.net » (21/12/2026 : « Il faut modifier tout l'addon pour avoir le style battlenet ») : les tons de l'application
+-- Battle.net, gris bleuté très foncé, surfaces plates sans décor, un seul accent bleu vif ; les boutons principaux en bleu
+-- plein, texte blanc (lightInk)
+SKINS.bnet = { label = "Battle.net", flat = true, lightInk = true,
+  bg = { 0.086, 0.094, 0.114 }, header = { 0.063, 0.069, 0.084 }, side = { 0.078, 0.084, 0.101 },
+  panel = { 0.112, 0.120, 0.141 }, row = { 0.118, 0.127, 0.149 }, hover = { 0.160, 0.172, 0.204 }, border = { 0.176, 0.188, 0.220 },
+  text = { 0.97, 0.975, 0.985 }, muted = { 0.56, 0.59, 0.645 }, accent = { 0.078, 0.557, 1.0 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
--- Le seul habillage : la nuit bleue étoilée (21/12/2026 : « j'aimerais bien le thème bleu étoilé comme avant »)
-local function skin() return SKINS.night end
+-- Le seul habillage : Battle.net (21/12/2026, après la nuit étoilée du même jour : tout l'addon dans le style de l'app)
+local function skin() return SKINS.bnet end
 -- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
 local classAccent
 local function accent()
@@ -596,12 +603,85 @@ end
 ns.Theme = { skin = function() return skin() end, accent = function() return accent() end, rgb = rgb,
   font = function(fs, kind, size) setFont(fs, kind, size) end, box = box, shadow = shadow, fade = fade, MEDIA = MEDIA, WHITE = WHITE }
 
+-- Style Battle.net pour les fenêtres faites avec les modèles du jeu (21/12/2026, « modifier tout l'addon pour avoir le
+-- style battlenet ») : surfaces plates, filet d'un pixel, pas de cadre de pierre ni de bordure d'infobulle.
+-- Panneau sur TooltipBackdropTemplate ou BackdropTemplate : fond et filet unis (fill, line : couleurs voulues, sinon
+-- celles du thème). Le code qui teinte ensuite le cadre (SetBackdropColor…) continue de fonctionner.
+function ns.Theme.panel(f, fill, line, alpha)
+  if not (f and f.SetBackdrop) then return f end
+  local sk = skin()
+  if f.NineSlice and f.NineSlice.Hide then f.NineSlice:Hide() end
+  pcall(f.SetBackdrop, f, { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+  local c, b = fill or ns._Tones().card, line or sk.border
+  if f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], alpha or 0.97) end
+  if f.SetBackdropBorderColor then f:SetBackdropBorderColor(b[1], b[2], b[3], 1) end
+  return f
+end
+-- Fenêtre faite avec BasicFrameTemplateWithInset : le dessin du jeu (pierre, titre, liseré) caché, à la place un fond
+-- foncé arrondi, son ombre et le titre en blanc ; la croix du jeu reste, en texte gris
+function ns.Theme.window(f)
+  if not f or f.bnet then return f end
+  f.bnet = true
+  if f.GetRegions then for _, r in ipairs({ f:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:Hide() end end end
+  for _, k in ipairs({ "NineSlice", "Inset", "TitleBg", "Bg", "TopTileStreaks" }) do local x = rawget(f, k); if x and x.Hide then x:Hide() end end
+  f.bnetBox = box(f, "BACKGROUND", 8, nil, -7)
+  f.bnetBox:SetColors(ns._Tones().deep, skin().border)
+  shadow(f)
+  f.bnetHead = f:CreateTexture(nil, "BACKGROUND", nil, -5); f.bnetHead:SetTexture(WHITE)
+  f.bnetHead:SetPoint("TOPLEFT", 1, -24); f.bnetHead:SetPoint("TOPRIGHT", -1, -24); f.bnetHead:SetHeight(1)
+  f.bnetHead:SetVertexColor(rgb(skin().border))
+  local t = rawget(f, "TitleText") or rawget(f, "title")
+  if t and t.SetTextColor then setFont(t, "bold", 13); t:SetTextColor(rgb(skin().text)) end
+  local x = rawget(f, "CloseButton")
+  if x and x.GetRegions then
+    for _, r in ipairs({ x:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(0) end end
+    if not x.bnetX then
+      x.bnetX = text(x, "GameFontHighlight", 16, "medium"); x.bnetX:SetPoint("CENTER", 0, 1); x.bnetX:SetText("×")
+      x.bnetX:SetTextColor(rgb(skin().muted))
+      x:HookScript("OnEnter", function(self) self.bnetX:SetTextColor(rgb(skin().text)) end)
+      x:HookScript("OnLeave", function(self) self.bnetX:SetTextColor(rgb(skin().muted)) end)
+    end
+  end
+  return f
+end
+-- Bouton UIPanelButtonTemplate (le bouton rouge du jeu) : plat, comme ceux de la fenêtre ; primary : bleu plein
+function ns.Theme.button(b, primary)
+  if not b or b.bnet then return b end
+  b.bnet = true
+  for _, k in ipairs({ "Left", "Middle", "Right" }) do local x = rawget(b, k); if x and x.SetAlpha then x:SetAlpha(0) end end
+  for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+    local tx = b[g] and b[g](b); if tx and tx.SetAlpha then tx:SetAlpha(0) end
+  end
+  local _, h = b:GetSize(); h = ns.isNum(h) and h > 0 and h or 22
+  b.bnetBox = box(b, "BACKGROUND", math.min(5, math.floor(h / 2)))
+  local fs = b.GetFontString and b:GetFontString()
+  local function paintB(hover)
+    local sk, a = skin(), accent()
+    local on = not (b.IsEnabled and not b:IsEnabled())
+    if primary then
+      local k = hover and 1 or 0.88
+      b.bnetBox:SetColors({ a[1] * k, a[2] * k, a[3] * k }, nil)
+    else
+      b.bnetBox:SetColors(hover and sk.hover or sk.row, hover and a or sk.border)
+    end
+    if fs and fs.SetTextColor then if on then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(rgb(sk.muted)) end end
+    b:SetAlpha(on and 1 or 0.5)
+  end
+  if fs then setFont(fs, "medium", 12) end
+  b:HookScript("OnEnter", function() paintB(true) end)
+  b:HookScript("OnLeave", function() paintB(false) end)
+  b:HookScript("OnShow", function() paintB(false) end)
+  if b.HookScript then pcall(b.HookScript, b, "OnEnable", function() paintB(false) end); pcall(b.HookScript, b, "OnDisable", function() paintB(false) end) end
+  paintB(false)
+  return b
+end
+
 ---------------------------------------------------------------------------
 -- Boutons : « primary » (doré plein), « secondary » (contour), « ghost » (texte seul), « tab » (onglet souligné),
 -- « cell » (case de couleur libre, grille des disponibilités)
 ---------------------------------------------------------------------------
 -- Texte sombre sur le doré : sans l'ombre noire du jeu, qui le dédoublait
-HX.BLUE = { 0.29, 0.58, 1 } -- (le bleu du menu : page ouverte, compteurs des onglets)
+HX.BLUE = SKINS.bnet.accent -- (le bleu du menu : page ouverte, compteurs des onglets ; celui de Battle.net)
 function HX.ink(fs, dark)
   if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, dark and 0 or 1) end
   if dark then fs:SetTextColor(0.1, 0.08, 0.04) end
@@ -609,7 +689,8 @@ end
 local function styleButton(b)
   local s, a = skin(), accent()
   local st = b.style
-  HX.ink(b.text, st == "primary")
+  HX.ink(b.text, st == "primary" and not s.lightInk)
+  if st == "primary" and s.lightInk then b.text:SetTextColor(1, 1, 1) end
   if ns._GameButton and ns._GameButton(b, s.official and (st == "primary" or st == "secondary")) then return end
   if st == "primary" then
     local k = b.hover and 1 or 0.9
@@ -780,7 +861,7 @@ local function openChoiceMenu(anchor, entries, onPick, cur)
       b.col, b.y = col, y
       b.t:SetText(e.header or e[2])
       local on = not e.header and (e.on or (cur ~= nil and e[1] == cur))
-      if e.header then b.t:SetTextColor(0.6, 0.62, 0.66) elseif on then b.t:SetTextColor(1, 0.82, 0) else b.t:SetTextColor(1, 1, 1) end
+      if e.header then b.t:SetTextColor(0.6, 0.62, 0.66) elseif on then b.t:SetTextColor(rgb(accent())) else b.t:SetTextColor(1, 1, 1) end
       b.on, b.header = on and true or false, e.header or false
       b:EnableMouse(not e.header)
       local tw = b.t:GetStringWidth()
@@ -1432,7 +1513,7 @@ function ns._OffHead(r, on)
   tw = (ns.isNum(tw) and tw > 0) and tw or 120
   -- (21/12/2026 : bandeau sur toute la largeur de la liste, le nom à gauche en doré, au lieu d'une petite étiquette centrée)
   rb:ClearAllPoints(); rb:SetPoint("BOTTOMLEFT", 0, 0); rb:SetPoint("BOTTOMRIGHT", 0, 0); rb:SetHeight(HEAD_ROW_H + 2)
-  r.head:SetPoint("LEFT", rb, "LEFT", 18, 1); r.head:SetTextColor(1, 0.82, 0)
+  r.head:SetPoint("LEFT", rb, "LEFT", 18, 1); r.head:SetTextColor(rgb(ns._Tones().label)) -- (Battle.net : titres de groupe en gris clair)
   return true
 end
 local function paintRow(r)
@@ -1444,7 +1525,7 @@ local function paintRow(r)
     r.bg:SetShown(false)
     r.band:SetAlpha((r.at or 1) % 2 == 1 and 0.95 or 0.5)
     r.bandHi:SetShown((sel or r.hover) and true or false)
-    r.sel:SetVertexColor(1, 0.82, 0); r.sel:SetShown(sel and true or false)
+    r.sel:SetVertexColor(rgb(accent())); r.sel:SetShown(sel and true or false)
     return
   end
   -- Plaque seulement sous la ligne choisie ou survolée
@@ -3153,7 +3234,7 @@ function HX.dotOn(b)
     b.newDot = b:CreateTexture(nil, "OVERLAY", nil, 7); b.newDot:SetTexture(MEDIA .. "circle"); b.newDot:SetSize(8, 8)
     b.newDot:SetPoint("CENTER", b, "TOPRIGHT", -4, -4)
   end
-  b.newDot:SetVertexColor(1, 0.82, 0.2)
+  b.newDot:SetVertexColor(rgb(accent()))
   return b.newDot
 end
 
@@ -4033,7 +4114,7 @@ local function applySkin()
   styleSearch(hub.searchBox)
   hub.searchBox.clear:Restyle()
   hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07)
-  hub.topNav.motif:SetShown(not off)
+  hub.topNav.motif:SetShown(not off and not s.flat)
   for _, l in ipairs(hub.topNav.seps) do l:SetVertexColor(rgb(s.border, 0.7)) end
   for _, b in ipairs(hub.tabRow) do b:Restyle() end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
@@ -5535,7 +5616,7 @@ local function padPick(row)
   if not row then return end
   local m = padMarks[row]
   if not m then
-    m = row:CreateTexture(nil, "OVERLAY"); m:SetAllPoints(); m:SetColorTexture(1, 0.82, 0, 0.12)
+    m = row:CreateTexture(nil, "OVERLAY"); m:SetAllPoints(); m:SetColorTexture(accent()[1], accent()[2], accent()[3], 0.14)
     padMarks[row] = m
   end
   m:Show()
