@@ -208,4 +208,28 @@ check("retour à l'accueil : entrée éteinte", hub.navButtons.home.bar:IsShown(
 -- Pas encore sur Forever : faction « pas encore dans Forever » (Hydraxiens) à venir, hors du total ; une ouverte compte
 check("Hydraxiens : à venir, hors du total", ns.AchSoon(byId[955]) and not ns.AchSoon(byId[946]))
 print(fails == 0 and "OK" or "")
+-- Onglet sur la fiche de personnage, sous « Statistiques » (21/12/2026)
+do
+  local real = CreateFrame
+  CreateFrame = function(kind, name, parent, tpl, ...)
+    local b = real(kind, name, parent, tpl, ...)
+    if tpl == "LargeSideTabButtonTemplate" then
+      b.Icon = b:CreateTexture(); b.SetFillToInterior = function() end; b.SetChecked = function() end
+      b.SetCustomOnMouseUpHandler = function(self, fn) self.up = fn end; b.SetPoint = function(self, _, rel) self.rel = rel end
+    end
+    return b
+  end
+  CharacterFrame = real("Frame"); CharacterFrame.ModeTabs = real("Frame", nil, CharacterFrame)
+  local t1, t2, t3 = real("Frame"), real("Frame"), real("Frame"); t1:Show(); t2:Show(); t3:Hide()
+  CharacterFrame.ModeTabs.Tabs = { t1, t2, t3 }
+  ns:SetConfort("achTab", false); ns:SetConfort("achTab", true); RunTimers()
+  local b = ns._AchCharTab
+  check("fiche de personnage : onglet sous le dernier onglet montré", type(b) == "table" and b:IsShown() and b.rel == t2, tostring(b.rel) .. " " .. tostring(t1:IsShown()) .. tostring(t2:IsShown()) .. tostring(t3:IsShown()) .. " " .. tostring(b:IsShown()))
+  WFOHubFrame:Hide(); b.up(b, "LeftButton", true)
+  check("un clic : les hauts faits", WFOHubFrame:IsShown() and WFOHubFrame.page == "achievements")
+  b.up(b, "LeftButton", true); check("un autre : refermés", not WFOHubFrame:IsShown())
+  ns:SetConfort("achTab", false); check("option coupée : plus d'onglet", not b:IsShown())
+  ns:SetConfort("achTab", true); check("rallumée", b:IsShown())
+  CreateFrame = real
+end
 if fails > 0 then error(fails .. " échec(s)") end

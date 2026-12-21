@@ -12,6 +12,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
   { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achTab", parent = "achievements", label = "Onglet sur ta fiche de personnage", desc = "Sous « Statistiques », à droite de la fenêtre de ton personnage : un clic ouvre tes hauts faits, un autre les referme.", def = true },
   { key = "achLinks", parent = "achievements", label = "Liens dans la discussion", desc = "Maj + clic sur un haut fait : son nom dans ta discussion. Ceux que les autres écrivent deviennent des liens : un clic montre ce qu'il demande et où tu en es.", def = true },
   { key = "achTrack", parent = "achievements", label = "Suivi à l'écran", desc = "Coche « Suivre » sur un haut fait à faire : où tu en es reste à l'écran, dans une petite fenêtre que tu peux déplacer. Jusqu'à 10.", def = true },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
@@ -805,3 +806,43 @@ function ns.AchTrackRefresh()
   tracker:Show()
 end
 ns._AchTracker = function() return tracker end -- (tests)
+
+---------------------------------------------------------------------------
+-- Onglet sur la fiche de personnage du jeu (21/12/2026, « remettre les hauts faits là où ils étaient dans le jeu officiel »)
+---------------------------------------------------------------------------
+-- Sous le dernier onglet du jeu (Statistiques, l'autre moitié de la fenêtre des hauts faits d'origine), avec le modèle même de
+-- ces onglets : CharacterFrame.ModeTabs.Tabs (Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml), LargeSideTabButtonTemplate
+-- (SharedUIPanelTemplates.xml, branche forever). Rien n'est écrit dans la fenêtre du jeu.
+local charTab
+local function toggle()
+  local h = WFOHubFrame
+  if type(h) == "table" and h:IsShown() and h.page == "achievements" then h:Hide() else ns:ShowHub("achievements") end
+end
+local function placeTab()
+  local m = type(CharacterFrame) == "table" and CharacterFrame.ModeTabs
+  if not charTab or type(m) ~= "table" then return end
+  local last
+  for _, t in ipairs(type(m.Tabs) == "table" and m.Tabs or {}) do if t:IsShown() then last = t end end
+  charTab:ClearAllPoints()
+  if last then charTab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2) else charTab:SetPoint("TOPLEFT", m, "TOPLEFT") end
+end
+local function makeTab()
+  local m = type(CharacterFrame) == "table" and CharacterFrame.ModeTabs
+  if type(m) ~= "table" then return end
+  if not charTab then
+    local ok, b = pcall(CreateFrame, "Frame", nil, m, "LargeSideTabButtonTemplate")
+    if not (ok and type(b) == "table" and type(b.Icon) == "table" and b.SetCustomOnMouseUpHandler) then return end
+    charTab = b
+    b.Icon:SetTexture(I .. "Achievement_Level_60")
+    b:SetFillToInterior(true); b:SetChecked(false)
+    b.tooltipText = ns.Tr("Hauts faits")
+    b:SetCustomOnMouseUpHandler(function(_, button, inside) if button == "LeftButton" and inside then toggle() end end)
+    CharacterFrame:HookScript("OnShow", function() if charTab:IsShown() then C_Timer.After(0, placeTab) end end)
+    ns._AchCharTab = b -- (tests)
+  end
+  placeTab(); charTab:Show()
+end
+ns.ConfortWhen("achTab", function(yes)
+  if yes then ns.ConfortCalm("achTab", function() if ns:ConfortOn("achTab") then makeTab() end end)
+  elseif charTab then charTab:Hide() end
+end)

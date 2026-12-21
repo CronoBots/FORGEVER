@@ -9,7 +9,7 @@ KNOWN = set("""AddDoubleLine AddLine CheckUpdateTooltip ClearLines CreateFromBag
 GetBankTabID GetCanvasScale GetContainerSlotID GetNumMessages GetOwner GetPlayerActor GetRGB GetTooltipData GetXY
 IsFrameLevelFixed IsFrameStrataFixed IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
 SetHyperlink SetItemButtonTexture SetMatchesSearch SetOwner SetPortraitToAsset SetPortraitToUnit SetReadable SetSpellByID
-SetTitle SetupMenu SyncAppearanceWithHasItem UpdateCooldown UpdateJunkItem UpdateNewItem UpdateQuestItem
+SetCustomOnMouseUpHandler SetFillToInterior SetTitle SetupMenu SyncAppearanceWithHasItem UpdateCooldown UpdateJunkItem UpdateNewItem UpdateQuestItem
 byte find format gmatch gsub lower match reverse upper rep sub len""".split())
 DATA = re.compile(r"Data\.lua$")
 api = set()
