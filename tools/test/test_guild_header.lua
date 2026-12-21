@@ -27,7 +27,7 @@ print("  en-tête :", hd.brand:GetText(), "|", hub.subtitle:GetText(), "| titre 
 check("titre : « FORGEVER », comme côté personnage", hd.brand:GetText() == "FORGEVER")
 check("nom de la guilde : plus dans la bannière", rawget(hd, "guild") == nil and hub.navButtons["g:overview"] ~= nil)
 check("logo de FORGEVER, sans filigrane", hd.logo:IsShown() and rawget(hd, "emblem") == nil and rawget(hd, "ghost") == nil)
-check("sous le nom : ton personnage et sa spé, comme sur les autres pages", hub.subtitle:GetText():find("Drakotan", 1, true) ~= nil and hub.specButton:IsShown()
+check("pas de spé dans la barre du haut", hub.subtitle:GetText():find("Drakotan", 1, true) ~= nil and not hub.specButton:IsShown()
   and not hub.subtitle:GetText():find("Les Forever", 1, true))
 check("titre de la page : l'onglet actif (Membres)", hub.pageTitle:GetText() == "Membres")
 hub.gtab = "bank"

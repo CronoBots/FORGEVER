@@ -36,7 +36,7 @@ local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b
 local TABS = "Accueil Équipement Personnage Donjons JcJ Métiers Progression Guilde"
 check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
-  { "home", "Mon héros", { "home" } },
+  { "home", "Drakotan", { "home" } },
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Mes 3 meilleures Liste de souhaits Objets à venir Tous les objets | Transmo", { "gear", "sets", "upgrades", "best3", "wish", "upcoming", "lookup", "transmog" } },
   { "char", "Talents Sorts à apprendre Familiers | Sacs et banque Hôtel des ventes | Mes persos Réputations", { "talents", "trainer", "pets", "bags", "ah", "chars", "reps" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },

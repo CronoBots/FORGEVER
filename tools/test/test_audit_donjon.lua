@@ -103,6 +103,20 @@ leave(); MAP, POS = 1422, { x = 0.43, y = 0.18 }; walkIn()
 check("autre carte : rien de deviné", st.wing == 1)
 leave(); MAP, POS = 1423, { x = 0.432, y = 0.181 }; walkIn(); leave(); enter("Stratholme", "Stratholme")
 check("porte servie une fois : une autre entrée ne la reprend pas", st.wing == 1)
+-- (21/12/2026) Le jeu ne dit plus la place quand le monde se ferme : la lecture faite chaque seconde sur la carte suffit
+local tick, stopped
+local oNT = C_Timer.NewTicker
+C_Timer.NewTicker = function(d, fn) if d == 1 and not tick then tick = fn; return { Cancel = function() stopped = true end } end return oNT(d, fn) end
+for _, lost in ipairs({ "nil", "zero", "inside" }) do
+  leave(); MAP, POS = 1423, { x = 0.60, y = 0.42 }; FireEvent("ZONE_CHANGED_NEW_AREA")
+  POS = { x = 0.43, y = 0.18 }; if tick then tick() end
+  if lost == "nil" then POS = nil elseif lost == "zero" then POS = { x = 0, y = 0 } else INSIDE = true end
+  FireEvent("PLAYER_LEAVING_WORLD"); clock = clock + 20; enter("Stratholme", "Stratholme")
+  check("entrée de service, place perdue à la fermeture (" .. lost .. ") : côté mort-vivant", st.wing == 2)
+  tick()
+end
+FireEvent("PLAYER_ENTERING_WORLD"); check("dans le donjon : plus de lecture", stopped == true)
+C_Timer.NewTicker = oNT
 C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = nil, nil
 leave()
 

@@ -80,7 +80,7 @@ PAGE_FUNCS.reps = function()
       if e.cur and e.max then rankText = rankText .. string.format(" · %d / %d", e.cur, e.max) end
       local vnames = {}
       for _, v in ipairs(f.v) do vnames[#vnames + 1] = (ns.NpcName and ns.NpcName(v[1])) or v[5] end
-      rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▾ " or "▸ ") .. e.name, quality = 1,
+      rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▼ " or "► ") .. e.name, quality = 1,
         icon = "Interface\\Icons\\INV_Misc_Note_02",
         sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", ")) or ns.Tr("Pas d'intendant connu"),
         right = rankText, rightColor = (e.st and e.st >= 8) and { 0.3, 1, 0.4 } or (e.st and e.st >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),

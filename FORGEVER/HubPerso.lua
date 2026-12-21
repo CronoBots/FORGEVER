@@ -1978,7 +1978,7 @@ PAGE_FUNCS.chars = function()
       if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (key == ns.charKey and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
       if cds then tips[#tips + 1] = "|cff59ff70" .. ns.Tr("Recharge prête") .. " : " .. table.concat(cds, ", ") .. "|r" end
       if planned == key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
-      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key)
+      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▼ " or "► ") .. ns.ShortName(key)
           .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
           .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
         quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01", tipLines = #tips > 0 and tips or nil,

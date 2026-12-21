@@ -1179,7 +1179,7 @@ function ns:SpecVariantHint()
   seen[st.key], seen[st.tree] = true, true
   if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then
     ns.Notice("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
-      .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
+      .. " : clic sur ta spé, sur l'accueil (/wfo).")
   end
 end
 

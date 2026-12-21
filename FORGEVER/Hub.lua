@@ -149,7 +149,7 @@ ns._SUBJECTS = { perso = {
   { "ranks", "Classements", "INV_BannerPVP_01", { "g:speed", "g:pvp", "g:ach" } },
 } }
 -- Nom d'une page dans la liste de gauche, quand il diffère du sien (l'onglet dit déjà le sujet)
-ns._LEFT_NAMES = { home = "Mon héros", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
+ns._LEFT_NAMES = { home = "Ton personnage", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
   transmog = "Transmo", cquests = "Quêtes de classe", ["g:overview"] = "Vue d'ensemble", ["g:bank"] = "Banque" }
 -- Adresse d'une vue de la guilde → page et vue : { hub.gtab, champ de la vue, valeur } (cds : les cooldowns sont dans
 -- la colonne de droite d'« Artisans »)
@@ -350,6 +350,8 @@ end
 -- Ce qu'il faut pour écrire la ligne d'une page : { adresse, nom, icône, description, nom complet }
 function HX.leftEntry(k)
   for _, n in ipairs(guildOnly() and GUILD_NAV or NAV) do
+    -- L'accueil porte le nom du personnage (21/12/2026, « au lieu de mon héros, afficher le nom du personnage »)
+    if k == "home" and n[1] == k then local me = ns:PlayerFullName() or ns._LEFT_NAMES.home; return { k, me, n[3], n.desc or NAV_DESC[k] or "", n.title or n[2] } end
     for _, v in ipairs(n.views or {}) do
       if v[1] == k then return { k, ns._LEFT_NAMES[k] or v[2], v[3], v.desc or NAV_DESC[k] or (n[1] == k and n.desc) or "", v.title or v[2] } end
     end
@@ -617,12 +619,29 @@ ns.Theme = { skin = function() return skin() end, accent = function() return acc
 -- style battlenet ») : surfaces plates, filet d'un pixel, pas de cadre de pierre ni de bordure d'infobulle.
 -- Panneau sur TooltipBackdropTemplate ou BackdropTemplate : fond et filet unis (fill, line : couleurs voulues, sinon
 -- celles du thème). Le code qui teinte ensuite le cadre (SetBackdropColor…) continue de fonctionner.
+-- TooltipBackdropTemplate n'a pas SetBackdrop en jeu (capture du 21/12/2026 : la fenêtre de vol gardait le cadre des
+-- infobulles) : le fond et les quatre filets sont alors dessinés ici.
+function ns.Theme.flat(f)
+  if rawget(f, "bnetBg") then return end
+  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8); bg:SetTexture(WHITE); bg:SetAllPoints(); f.bnetBg = bg
+  local e = {}
+  for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = f:CreateTexture(nil, "BORDER"); t:SetTexture(WHITE); t:SetPoint(p[1]); t:SetPoint(p[2])
+    if i < 3 then t:SetHeight(1) else t:SetWidth(1) end
+    e[i] = t
+  end
+  f.bnetLines = e
+  function f:SetBackdropColor(r, g, b, a) self.bnetBg:SetVertexColor(r, g, b, a or 1) end
+  function f:SetBackdropBorderColor(r, g, b, a) for _, t in ipairs(self.bnetLines) do t:SetVertexColor(r, g, b, a or 1) end end
+end
 function ns.Theme.panel(f, fill, line, alpha)
-  if not (f and f.SetBackdrop) then return f end
+  if not f then return f end
   local sk = skin()
   local nine = rawget(f, "NineSlice")
   if type(nine) == "table" and nine.Hide then nine:Hide() end
-  pcall(f.SetBackdrop, f, { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+  if type(f.SetBackdrop) == "function" then
+    pcall(f.SetBackdrop, f, { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+  else ns.Theme.flat(f) end
   local c, b = fill or ns._Tones().card, line or sk.border
   if f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], alpha or 0.97) end
   if f.SetBackdropBorderColor then f:SetBackdropBorderColor(b[1], b[2], b[3], 1) end
@@ -677,7 +696,7 @@ function ns.Theme.button(b, primary)
     else
       b.bnetBox:SetColors(hover and sk.hover or sk.row, hover and a or sk.border)
     end
-    if fs and fs.SetTextColor then if on then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(rgb(sk.muted)) end end
+    if fs and fs.SetTextColor then if on and primary then HX.ink(fs, HX.darkInk()); if not HX.darkInk() then fs:SetTextColor(1, 1, 1) end elseif on then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(rgb(sk.muted)) end end
     b:SetAlpha(on and 1 or 0.5)
   end
   if fs then setFont(fs, "medium", 12) end
@@ -703,11 +722,15 @@ function HX.ink(fs, dark)
   if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, dark and 0 or 1) end
   if dark then fs:SetTextColor(0.1, 0.08, 0.04) end
 end
+-- Bouton plein : texte blanc sur un accent soutenu (le bleu), sombre sur un accent clair (couleur de classe : le vert
+-- du chasseur, le jaune du voleur…), où le blanc ne se lisait pas
+function HX.darkInk() local a = accent(); return not skin().lightInk or (0.3 * a[1] + 0.59 * a[2] + 0.11 * a[3]) > 0.58 end
 local function styleButton(b)
   local s, a = skin(), accent()
   local st = b.style
-  HX.ink(b.text, st == "primary" and not s.lightInk)
-  if st == "primary" and s.lightInk then b.text:SetTextColor(1, 1, 1) end
+  local dark = HX.darkInk()
+  HX.ink(b.text, st == "primary" and dark)
+  if st == "primary" and not dark then b.text:SetTextColor(1, 1, 1) end
   if ns._GameButton and ns._GameButton(b, s.official and (st == "primary" or st == "secondary")) then return end
   if st == "primary" then
     local k = b.hover and 1 or 0.9
@@ -942,6 +965,7 @@ end
 ---------------------------------------------------------------------------
 local function itemIcon(id, link)
   local f = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  id = id or ns.isStr(link) and ns.GetItemID(link) or nil -- (ligne donnée par son seul lien : les ensembles)
   if f and id then local ok, ic = pcall(f, id); if ok and ic then return ic end end
   return "Interface\\Icons\\INV_Misc_QuestionMark"
 end
@@ -2820,7 +2844,7 @@ local function updateArmory(keepModel)
   a.ring:SetVertexColor(rgb(acc))
   ns.SetShownText(a.name, ns:PlayerFullName() or ""); a.name:SetTextColor(rgb(acc))
   a.header:SetText(string.format("Niveau %d", UnitLevel("player") or 0) .. "  " .. (cc and string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), cls or "") or cls or ""))
-  a.spec.text:SetText(spec ~= "" and (ns.Tr(spec) .. "  ▾") or ""); a.spec:Look(false); a.spec:SetShown(spec ~= "")
+  a.spec.text:SetText(spec ~= "" and (ns.Tr(spec) .. "  ▼") or ""); a.spec:Look(false); a.spec:SetShown(spec ~= "")
   if not keepModel then
     -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
     -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
@@ -3459,9 +3483,12 @@ function ns._FitTopNav(bar)
       local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or ROW >= 22 and 18 or 16
       b:SetSize(nw - 10, ROW); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
       b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
-      b.frame:SetPoint("CENTER", 0, 0); b.frame:SetShown(not open); b.icon:SetShown(not open) -- (liste dépliée : les noms seuls)
+      -- Liste dépliée : les pages par leur nom seul ; les sous-lignes (métiers, origines des ensembles) avec leur icône
+      -- (21/12/2026, « pareil pour les icônes de métiers »)
+      if kid then b.frame:SetPoint("LEFT", 22, 0) else b.frame:SetPoint("CENTER", 0, 0) end
+      b.frame:SetShown(not open or kid); b.icon:SetShown(not open or kid)
       b.label:ClearAllPoints(); b.label:SetJustifyH("LEFT")
-      b.label:SetPoint("LEFT", kid and 30 or 15, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
+      b.label:SetPoint("LEFT", kid and 50 or 15, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
       b.label:SetText(open and ns.Tr(b.navName or "") or ""); b.label:SetShown(open)
       b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, 0); b.bar:SetPoint("BOTTOMLEFT", 0, 0); b.bar:SetWidth(3)
       -- Compteur et point de nouveauté au bout de la ligne ; menu replié : à son coin
@@ -3723,7 +3750,7 @@ local function build()
   hd.art = f:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
   hd.side = f:CreateTexture(nil, "BACKGROUND", nil, 3); hd.side:SetTexture(MEDIA .. "stars")
   hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(38, 38); hd.logo:SetPoint("LEFT", 10, 0)
-  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("TOPLEFT", 56, -9); hd.brand:SetText("FORGEVER")
+  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("LEFT", 56, 0); hd.brand:SetText("FORGEVER")
   hd.low = CreateFrame("Frame", nil, hd); hd.low:SetPoint("TOPLEFT", 55, -29); hd.low:SetSize(HX.BRAND_W - 62, 18)
   -- (sans pages de personnage : ton nom à la place de la spé)
   hd.tagline = text(hd.low, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("LEFT", 1, 0); hd.tagline:SetPoint("RIGHT"); hd.tagline:SetJustifyH("LEFT"); hd.tagline:SetWordWrap(false)
@@ -3763,11 +3790,10 @@ local function build()
     self.text:SetWidth(math.ceil(w) + 1); self:SetWidth(math.ceil(w) + 18)
     self:Restyle()
   end
-  sp:SetScript("OnEnter", function(self)
-    self.hover = true; self:Restyle()
-    local st = self.st
+  -- (la même infobulle sert à la ligne de spé de l'accueil, HubAccueil.lua)
+  function sp.Tip(owner, st)
     if not st then return end
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
     ns.TrAdd(GameTooltip, "Ta spécialisation : " .. st.name, 1, 0.82, 0)
     if st.auto then
       ns.TrAdd(GameTooltip, st.byWeapon and "Détectée automatiquement d'après tes talents et ton arme."
@@ -3778,7 +3804,8 @@ local function build()
     ns.TrAdd(GameTooltip, "Elle décide des statistiques, de l'équipement et des talents conseillés.", 0.75, 0.75, 0.75, true)
     ns.TrAdd(GameTooltip, "Clic : changer de spé", 0.5, 0.5, 0.5)
     GameTooltip:Show()
-  end)
+  end
+  sp:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); sp.Tip(self, self.st) end)
   sp:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
   sp:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
   hd.spec, f.specButton = sp, sp
@@ -5258,11 +5285,12 @@ function ns:ShowHub(page)
     if not gname then who = who .. "  ·  sans guilde"
     elseif ns.isStr(rankName) and rankName ~= "" then who = who .. "  ·  " .. rankName end
     hub.subtitle:SetText(who); hub.subtitle:Show()
+    hub.title:ClearAllPoints(); hub.title:SetPoint("LEFT", 56, 9) -- (ton nom et ton rang dessous)
     hub.specButton:Hide()
   else
     hub.subtitle:SetText(self:PlayerFullName() or ""); hub.subtitle:Hide()
-    hub.specButton:Update(self:SpecState())
-    hub.specButton:Show()
+    -- (21/12/2026 : pas de spé dans cette barre ; elle se lit et se change sous ton nom, sur l'accueil)
+    hub.specButton:Hide()
   end
   -- Recherche de l'en-tête : texte de la page et invite adaptée ; en tête de la liste de gauche, sauf sur l'accueil (HubAccueil.lua)
   if hub.page ~= "home" then ns._PlaceSearch() end

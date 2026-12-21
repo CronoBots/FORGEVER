@@ -57,7 +57,7 @@ for _, k in ipairs(ORDER) do
     and not clean(hub.free._text):find("pas pu s'afficher", 1, true), t .. " : " .. tools())
 end
 ns:ShowHub("g:me")
-check("en-tête : ton nom et ta spé, comme ailleurs", hub.specButton:IsShown() and not hub.sheetButton:IsShown())
+check("en-tête : pas de spé dans la barre du haut", not hub.specButton:IsShown() and not hub.sheetButton:IsShown())
 for k, tab in pairs({ ["g:pvp"] = "pvp", ["g:crafts"] = "crafts", ["g:shop"] = "crafts", ["g:bank"] = "guild" }) do ns:ShowHub(k); check(k .. " : onglet " .. tab, hub.subject[1] == tab, hub.subject[1]) end
 -- Vues sans entrée : celle de leur page s'allume, le titre dit où on est
 for _, v in ipairs({ { "g:classes", "g:members", "Membres par classe" }, { "g:specs", "g:members", "Membres par spécialisation" },

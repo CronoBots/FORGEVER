@@ -42,12 +42,13 @@ local st = ns:SpecState()
 check("spé détectée d'après les talents : Maîtrise des bêtes (31/20/0), automatique",
   st.key == "HUNTER_BM" and st.auto and st.split == "31/20/0" and st.short == "Maîtrise des bêtes")
 
--- 2) En-tête : nom du personnage, puis un bouton avec la spé et « auto »
+-- 2) Plus de spé dans la barre du haut (21/12/2026) : elle se change sous ton nom, sur l'accueil
 ns:ShowHub("home")
 local hub = WFOHubFrame
-local sb = hub.specButton
-check("en-tête : nom seul, puis bouton de spé visible", hub.subtitle:GetText() == "Drakotan" and sb:IsShown())
-check("bouton : « Maîtrise des bêtes » et sa flèche", sb.text:GetText() == "Maîtrise des bêtes" and sb.arrow:GetText() == "▼")
+local sb = hub.homeView.hero.spec
+check("barre du haut : pas de spé ; accueil : sa ligne se clique", not hub.specButton:IsShown() and sb ~= nil)
+check("une petite flèche dit que ça se choisit", sb.arrow:GetText() == "▼")
+check("menu de gauche : le nom du personnage", hub.navButtons.home.label:GetText() == "Drakotan", hub.navButtons.home.label:GetText())
 GameTooltip._lines = {}
 local tipLines = {}
 local oldAdd = GameTooltip.AddLine
@@ -89,7 +90,7 @@ check("menu refermé après le choix", not m:IsShown())
 st = ns:SpecState()
 check("spé choisie : Survie (mêlée), plus automatique", st.key == "HUNTER_SV_MELEE" and not st.auto)
 check("message dans la discussion", SCREEN[1] and SCREEN[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
-check("en-tête : « Survie (mêlée) »", sb.text:GetText() == "Survie (mêlée)")
+check("accueil : « Survie (mêlée) »", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
 talentsChanged()
 check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
 ns:ShowHub("home")

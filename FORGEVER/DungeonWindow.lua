@@ -86,8 +86,8 @@ end
 -- Portails sur la carte des Maleterres de l'Est (1423) : porte principale 26.1, 11.3 (fantôme d'Anthion Harmon, « à
 -- l'entrée de Stratholme », données des quêtes) ; entrée de service 43, 18 (warcraft.wiki.gg « Stratholme Service
 -- Entrance », porte du Mur-de-l'est)
-local GATES = { [2017] = { map = 1423, { 0.261, 0.113 }, { 0.43, 0.18 } } }
-local GATE_NEAR, GATE_KEEP = 0.07, 180 -- (assez près d'un portail ; un écran de chargement peut durer)
+local GATES = { [2017] = { map = 1423, { 0.265, 0.104 }, { 0.415, 0.177 } } } -- (entrées du jeu, LieuxData.lua ; le wiki dit 43, 18)
+local GATE_NEAR, GATE_KEEP, GATE_EVERY = 0.07, 180, 1 -- (assez près d'un portail ; un écran de chargement peut durer)
 local gate
 local function readGate()
   if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
@@ -96,7 +96,7 @@ local function readGate()
   for parent, g in pairs(GATES) do
     if g.map == map then
       local ok, p = pcall(C_Map.GetPlayerMapPosition, map, "player")
-      if ok and type(p) == "table" and ns.isNum(p.x) and ns.isNum(p.y) then
+      if ok and type(p) == "table" and ns.isNum(p.x) and ns.isNum(p.y) and (p.x > 0 or p.y > 0) then -- (0, 0 : place inconnue, la lecture d'avant reste)
         local best, bestD
         for n, at in ipairs(g) do
           local d = math.sqrt((p.x - at[1]) ^ 2 + (p.y - at[2]) ^ 2)
@@ -106,6 +106,21 @@ local function readGate()
       end
     end
   end
+end
+-- Lue chaque seconde tant que tu es sur cette carte : à l'instant où le monde se ferme, le jeu peut ne plus dire où tu es
+-- (21/12/2026 : encore « Vivante » par l'entrée de service, la place n'était lue qu'à cet instant)
+local gateTicker
+local function outside() return not (IsInInstance and IsInInstance()) end
+local function watchGate()
+  local ok, map = pcall(C_Map and C_Map.GetBestMapForUnit or function() end, "player")
+  local near = false
+  for _, g in pairs(GATES) do near = near or (ok and ns.isNum(map) and g.map == map) end
+  if near and outside() then
+    pcall(readGate)
+    if not gateTicker and C_Timer and C_Timer.NewTicker then
+      gateTicker = C_Timer.NewTicker(GATE_EVERY, function() if outside() then pcall(readGate) end end)
+    end
+  elseif gateTicker then gateTicker:Cancel(); gateTicker = nil end
 end
 local function gateWing(parent)
   local g = gate
@@ -1394,13 +1409,14 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
     or e == "PLAYER_SPECIALIZATION_CHANGED" then
     specChanged()
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
+    pcall(watchGate)
     -- (connexion dans une instance : après le classement préparé en arrière-plan, pas tout d'un coup dans une image)
     if C_Timer and C_Timer.After then
       C_Timer.After(2, function()
         if ns.AfterRankIndex then ns:AfterRankIndex(function() pcall(update) end) else pcall(update) end
       end)
     else pcall(update) end
-  elseif e == "PLAYER_LEAVING_WORLD" then if not (IsInInstance and IsInInstance()) then pcall(readGate) end
+  elseif e == "PLAYER_LEAVING_WORLD" then if outside() then pcall(readGate) end
   elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then pcall(checkPlace)
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")

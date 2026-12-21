@@ -147,7 +147,7 @@ local function milestoneRows(list, class, races, q)
       elseif #st.quests == 0 then right, color = ns.Tr("pas pour ta race"), { 0.62, 0.62, 0.62 }
       elseif lvl < m[2] then right, color = string.format(ns.FrEn("niveau %d", "level %d"), m[2]), { 0.62, 0.62, 0.62 }
       else right, color = st.done .. " / " .. #st.quests, { 1, 0.82, 0.2 } end
-      list[#list + 1] = { key = "cq:" .. key, title = (open and "▾ " or "▸ ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,
+      list[#list + 1] = { key = "cq:" .. key, title = (open and "▼ " or "► ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,
         sub = sub, right = right, rightColor = color,
         onClick = function() S.open = (not open) and key or nil; redraw() end }
       if open then
@@ -181,7 +181,7 @@ local function specialRows(list, class, q)
       local open = S.open == key
       local name = ns.ItemLinkOrName and ns:ItemLinkOrName(c.n) or nil
       if q == "" or (ns.isStr(name) and ns.Fold(name):find(q, 1, true)) then
-        rows[#rows + 1] = { key = key, link = "item:" .. c.n, id = c.n, titleItem = c.n, titlePrefix = open and "▾ " or "▸ ", quality = 4,
+        rows[#rows + 1] = { key = key, link = "item:" .. c.n, id = c.n, titleItem = c.n, titlePrefix = open and "▼ " or "► ", quality = 4,
           sub = string.format(ns.FrEn("Dès le niveau %d · %d étapes", "From level %d · %d steps"), c.lv or 1, #steps),
           right = nDone == #steps and ns.Tr("terminé") or (nDone .. " / " .. #steps),
           rightColor = nDone == #steps and { 0.3, 1, 0.4 } or { 1, 0.82, 0.2 },

@@ -139,7 +139,7 @@ local function familyRows(list, q, owned)
         string.format(ns.FrEn("vie ×%s · armure ×%s · dégâts ×%s", "health ×%s · armor ×%s · damage ×%s"), hp, ar, dm) }
       if f[8] then table.insert(bits, 1, "|cffff9933" .. ns.Tr("bêtes pas encore confirmées dans Forever") .. "|r") end
       local uniq = only(f)
-      list[#list + 1] = { key = "pf:" .. f[1], title = (open and "▾ " or "▸ ") .. name .. (owned[f[1]] and (" · " .. owned[f[1]]) or ""),
+      list[#list + 1] = { key = "pf:" .. f[1], title = (open and "▼ " or "► ") .. name .. (owned[f[1]] and (" · " .. owned[f[1]]) or ""),
         icon = "Interface\\Icons\\" .. f[2], quality = owned[f[1]] and 2 or 1, sub = table.concat(bits, " · "),
         right = ns.N(#f.t, ns.FrEn("bête", "beast"), ns.FrEn("bêtes", "beasts")),
         right2 = #uniq > 0 and (ns.Tr("Seule à avoir") .. " " .. table.concat(uniq, ", ")) or nil,
@@ -181,7 +181,7 @@ local function abilityRows(list, q, fam)
     if fits and (byName or hit) then
       local open = S.open == "a:" .. a[1] or hit
       local ignored = a[3] == "w" and ns.PetAlertIgnored and ns.PetAlertIgnored(a[1])
-      list[#list + 1] = { key = "pa:" .. a[1], title = (open and "▾ " or "▸ ") .. name, icon = "Interface\\Icons\\" .. a[2], quality = 1,
+      list[#list + 1] = { key = "pa:" .. a[1], title = (open and "▼ " or "► ") .. name, icon = "Interface\\Icons\\" .. a[2], quality = 1,
         sub = txt(a[5]) .. " · " .. (a[4] == "*" and ns.Tr("toutes les familles") or words(a[4])),
         right = rankText(a),
         right2 = a[3] == "t" and ns.Tr("Maître des familiers") or (ignored and ("|cff9a9a9a" .. ns.Tr("sans alerte") .. "|r") or ns.Tr("Bêtes sauvages")),

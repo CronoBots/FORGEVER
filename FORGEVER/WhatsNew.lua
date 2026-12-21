@@ -190,7 +190,7 @@ local function build()
   -- « Autres versions » : relire les notes d'une version plus ancienne
   local vb = CreateFrame("Button", nil, f); vb:SetSize(130, 24); vb:SetPoint("RIGHT", close, "LEFT", -8, 0)
   vb.box = box(vb, 6)
-  vb.t = newFS(f, vb, "medium", 12, false, true); vb.t:SetPoint("CENTER", 0, 0); vb.t:SetJustifyH("CENTER"); vb.t:SetText("Autres versions ▾")
+  vb.t = newFS(f, vb, "medium", 12, false, true); vb.t:SetPoint("CENTER", 0, 0); vb.t:SetJustifyH("CENTER"); vb.t:SetText("Autres versions ▼")
   vb:SetScript("OnClick", function(self) versionMenu(self) end)
   vb:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border) end)
   vb:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border) end)

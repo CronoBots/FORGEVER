@@ -181,6 +181,13 @@ local function build(v)
   local top = CreateFrame("Frame", nil, h); top:SetAllPoints(); top:SetFrameLevel(lvl + 6); h.top = top
   h.name = ns.UIText(top, "title"); h.name:SetPoint("TOPLEFT", PADC + 2, -16); h.name:SetPoint("RIGHT", -PADC, 0); h.name:SetWordWrap(false)
   h.sub = ns.UIText(top, "meta"); h.sub:SetPoint("TOPLEFT", h.name, "BOTTOMLEFT", 0, -4); h.sub:SetPoint("RIGHT", -PADC, 0); h.sub:SetWordWrap(false)
+  -- La spé se change ici (elle n'est plus dans la barre du haut) : clic sur la ligne sous ton nom
+  local sp = CreateFrame("Button", nil, top); h.spec = sp
+  sp:SetPoint("TOPLEFT", h.sub, "TOPLEFT", -2, 3); sp:SetSize(200, 20)
+  sp.arrow = ns.UIText(sp, "meta"); ns.Theme.font(sp.arrow, "regular", 7); sp.arrow:SetPoint("RIGHT", -2, 0); sp.arrow:SetText("▼")
+  sp:SetScript("OnEnter", function(self) h.sub:SetTextColor(rgb(skin().text)); if hub.specButton then hub.specButton.Tip(self, ns:SpecState()) end end)
+  sp:SetScript("OnLeave", function() h.sub:SetTextColor(rgb(ns._Tones().label)); GameTooltip:Hide() end)
+  sp:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
   -- Bas du cadre : la part du meilleur équipement, sa jauge, les derniers jours, et le geste utile
   h.act = makeButton(top, "", HERO_W - 2 * PADC, 34, nil, "secondary"); h.act:SetPoint("BOTTOMLEFT", PADC, PADC)
   h.track = top:CreateTexture(nil, "ARTWORK", nil, 0); h.track:SetTexture(WHITE); h.track:SetHeight(4)
@@ -191,7 +198,7 @@ local function build(v)
   -- Une barre par jour (14 au plus), le détail au survol
   h.days = {}
   for i = 1, 14 do
-    local d = CreateFrame("Frame", nil, top); d:SetSize(8, 38); d:SetPoint("BOTTOMRIGHT", h.track, "TOPRIGHT", -(14 - i) * 9, 8)
+    local d = CreateFrame("Frame", nil, top); d:SetSize(8, 38); d:SetPoint("BOTTOMRIGHT", h.track, "TOPRIGHT", -(14 - i) * 9, 26) -- (à côté du pourcentage, au-dessus de la ligne de l'iLvl)
     d.bar = d:CreateTexture(nil, "ARTWORK"); d.bar:SetTexture(WHITE); d.bar:SetPoint("BOTTOMLEFT", 1, 0); d.bar:SetPoint("BOTTOMRIGHT", -1, 0)
     d:EnableMouse(true)
     d:SetScript("OnEnter", function(self)
@@ -300,6 +307,8 @@ PAGE_FUNCS.home = function()
   ns.SetShownText(h.name, ns:PlayerFullName() or ""); h.name:SetTextColor(rgb(s.text))
   local _, class = UnitClass("player")
   h.sub:SetText(string.format("%s %s, niveau %d", className(class), st.short, UnitLevel("player") or 0)); h.sub:SetTextColor(rgb(t.label))
+  local sw = h.sub.GetUnboundedStringWidth and h.sub:GetUnboundedStringWidth()
+  h.spec:SetWidth(math.min((ns.isNum(sw) and sw or 200) + 18, HERO_W - 2 * PADC)); h.spec.arrow:SetTextColor(rgb(t.label))
   h.pct:SetText(string.format("%.0f %%", p.pct or 0)); h.pct:SetTextColor(rgb(s.text))
   h.pctSub:SetText(string.format("du meilleur équipement, iLvl %.1f", p.ilvl or 0)); h.pctSub:SetTextColor(rgb(t.label))
   h.track:SetVertexColor(1, 1, 1, 0.14)

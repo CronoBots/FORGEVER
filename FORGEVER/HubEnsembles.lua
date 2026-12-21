@@ -172,7 +172,7 @@ PAGE_FUNCS.sets = function()
           end
           if s.st == 0 then bits[#bits + 1] = "|cffff9933" .. ns.Tr("pas encore dans Forever") .. "|r"
           elseif s.st == 2 then bits[#bits + 1] = "|cffaaaaaa" .. ns.Tr("source pas encore connue") .. "|r" end
-          rows[#rows + 1] = { key = "set:" .. s.id, title = (open and "▾ " or "▸ ") .. name, quality = d and d.q or 4,
+          rows[#rows + 1] = { key = "set:" .. s.id, title = (open and "▼ " or "► ") .. name, quality = d and d.q or 4,
             link = s.i[1] and ("item:" .. s.i[1]) or nil, sub = table.concat(bits, " · "),
             right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
             right2 = (s.bt and #s.bt > 0) and (lit > 0 and string.format(ns.FrEn("%d bonus sur %d portés", "%d of %d bonuses worn"), lit, #s.bt)

@@ -118,7 +118,7 @@ check("Croc : avec toi, niveau 39", croc and croc.sub:find("niveau 39", 1, true)
 hub.query = "durotar"; ns:ShowHub("pets")
 local boar = find(function(d) return d.key == "pf:Boar" end)
 local mottled = find(function(d) return d.indent == 24 and d.sub and d.sub:find("Durotar", 1, true) end)
-check("zone : la famille du sanglier s'ouvre", boar and boar.title:find("▾", 1, true), boar and boar.title)
+check("zone : la famille du sanglier s'ouvre", boar and boar.title:find("▼", 1, true), boar and boar.title)
 check("zone : ses bêtes de Durotar", mottled ~= nil)
 check("zone : pas les familles sans bête à Durotar", find(function(d) return d.key == "pf:Bat" end) == nil)
 local other = find(function(d) return d.indent == 24 and d.sub and d.sub:find("Niveau", 1, true) and not d.sub:find("Durotar", 1, true) end)
@@ -128,7 +128,7 @@ check("clic sur une bête : repère et carte ouverte", pins[1] and pins[1].map =
 -- Recherche par nom de bête (anglais ou français)
 hub.query = "plaguebat"; ns:ShowHub("pets")
 local bat = find(function(d) return d.key == "pf:Bat" end)
-check("nom de bête : sa famille ouverte", bat and bat.title:find("▾", 1, true))
+check("nom de bête : sa famille ouverte", bat and bat.title:find("▼", 1, true))
 local n = 0
 for _, d in ipairs(hub.list) do if d.indent == 24 then n = n + 1 end end
 check("nom de bête : elle seule", n == 1, n)
@@ -139,7 +139,7 @@ for _, a in ipairs(ns.PET_ABILITIES) do
 end
 ns._PetsView.view = "abi"; hub.query = beast[7]:lower(); ns:ShowHub("pets")
 local arow = find(function(d) return d.key == "pa:" .. abi[1] end)
-check("techniques : trouvée par une bête qui l'enseigne", arow and arow.title:find("▾", 1, true), beast[7])
+check("techniques : trouvée par une bête qui l'enseigne", arow and arow.title:find("▼", 1, true), beast[7])
 check("techniques : la bête sous son rang", find(function(d) return d.indent == 48 and d.title == ns.PetNpcName(beast[1], beast[7]) end) ~= nil)
 -- Bêtes rares par zone
 ns._PetsView.view = "rare"; hub.query = "durotar"; ns:ShowHub("pets")
