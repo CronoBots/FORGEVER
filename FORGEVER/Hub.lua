@@ -8,8 +8,8 @@ local ADDON, ns = ...
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
 -- (21/12/2026, « j'aime bcp ce style de menu », choix « Onglets + pages à gauche ») : HEADER_H : la ligne du haut (logo, spé,
 -- recherche, roue, croix) ; TOPNAV_H : elle et la rangée des onglets, un par sujet ; dessous, à gauche, les pages du sujet
-local W, H = 1200, 760
-local HEADER_H, TOPNAV_H, PAD = 44, 82, 20
+local W, H = 1200, 774
+local HEADER_H, TOPNAV_H, PAD = 44, 96, 20
 local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 46, 40 -- (lignes plus hautes, 21/12/2026 : « Liste et détail »)
@@ -611,6 +611,14 @@ local function styleButton(b)
     b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or s.muted)))
     b.line:SetVertexColor(rgb(a))
     if b.active then b.line:Show() else b.line:Hide() end
+  elseif st == "plate" then
+    -- Bouton du haut de la fenêtre (21/12/2026, « j'aime bien les boutons comme ça répartis sur le dessus ») : encadré ;
+    -- le sujet ouvert, bordé et souligné de la couleur du thème
+    local t = ns._Tones()
+    if b.active then b.box:SetColors({ t.card[1] * 0.8 + a[1] * 0.14, t.card[2] * 0.8 + a[2] * 0.14, t.card[3] * 0.8 + a[3] * 0.14 }, a)
+    else b.box:SetColors(b.hover and s.hover or t.card, b.hover and { a[1] * 0.6, a[2] * 0.6, a[3] * 0.6 } or s.border, 0.92) end
+    b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or t.label)))
+    b.line:SetVertexColor(rgb(a)); b.line:SetShown(b.active)
   elseif st == "seg" then
     -- Onglet d'une page regroupée : le choix en cours en pastille pleine, liseré doré
     if b.active then b.box:SetColors(s.hover, a) elseif b.hover then b.box:SetColors(s.hover, nil, 0.6) else b.box:SetShown(false) end
@@ -2899,7 +2907,7 @@ local function topButton(bar, n)
   b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1); b.frame:SetTexture(WHITE); b.frame:SetSize(28, 28)
   b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(26, 26); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   b.icon:SetPoint("CENTER", b.frame, "CENTER")
-  b.label = text(b, "GameFontHighlight", 12, "medium"); b.label:SetWordWrap(false); b.label:SetText(n[2])
+  b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetWordWrap(false); b.label:SetText(n[2])
   b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 3, -2)
   b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
   b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
@@ -2957,8 +2965,9 @@ buildNav = function(f)
   for _, s in ipairs(list) do
     local b = f.tabButtons[s[1]]
     if not b then
-      b = makeButton(f.strip, s[2], 120, TOPNAV_H - HEADER_H, function(self) HX.openSubject(self.subject) end, "tab")
-      b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(20, 20); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.ic:SetTexture("Interface\\Icons\\" .. s[3])
+      b = makeButton(f.strip, s[2], 120, HX.TAB_H, function(self) HX.openSubject(self.subject) end, "plate")
+      b.line:ClearAllPoints(); b.line:SetPoint("BOTTOMLEFT", 5, 1); b.line:SetPoint("BOTTOMRIGHT", -5, 1); b.line:SetHeight(3)
+      b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(22, 22); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.ic:SetTexture("Interface\\Icons\\" .. s[3])
       setFont(b.text, "bold", 14); allTexts[b.text] = { "bold", 14 }
       b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 8, 0)
       b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("LEFT", b.text, "RIGHT", 7, 0)
@@ -3024,11 +3033,13 @@ function HX.fillNav(f)
     end
   end
 end
--- Onglets du haut : à la taille de leur nom et de leur compteur, resserrés s'il n'y a pas la place
+-- Boutons du haut, répartis sur toute la largeur : la taille de leur nom et de leur compteur, plus une part égale de la
+-- place qui reste (240 au plus : deux ou trois sujets ne font pas des boutons immenses)
+HX.TAB_H = 38
 function HX.fitTabRow(f)
-  local a, pad, gap = accent(), 14, 4
+  local a, gap = accent(), 6
   local W0, sum, ws = f.strip:GetWidth(), 0, {}
-  W0 = (ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW()) - 20
+  W0 = (ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW()) - 16
   for i, b in ipairs(f.tabRow) do
     local n, new = 0, false
     for _, k in ipairs(b.subject[4]) do n = n + ((f.pageCounts or {})[k] or 0); new = new or (ns.IsNewMark(k) and ns.PageOn(k)) end
@@ -3040,17 +3051,22 @@ function HX.fitTabRow(f)
     end
     if new or rawget(b, "newDot") then HX.dotOn(b):SetShown(new); b.newDot:ClearAllPoints(); b.newDot:SetPoint("CENTER", b.ic, "TOPRIGHT", 1, -1) end
     local tw = b.text:GetStringWidth()
-    ws[i] = 28 + math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
+    ws[i] = 30 + math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
     sum = sum + ws[i]
   end
   local n = #f.tabRow
-  if n > 0 and sum + n * 2 * pad + (n - 1) * gap > W0 then pad, gap = math.max(4, math.floor((W0 - sum) / (2 * n)) - 1), 1 end
-  local x = 7
+  if n == 0 then return end
+  local free = W0 - sum - (n - 1) * gap
+  if free < n * 8 then gap = 2; free = W0 - sum - (n - 1) * gap end
+  local x = 8
   for i, b in ipairs(f.tabRow) do
-    b.ic:ClearAllPoints(); b.ic:SetPoint("LEFT", pad, 0)
-    b:SetSize(ws[i] + 2 * pad, TOPNAV_H - HEADER_H); b:ClearAllPoints(); b:SetPoint("LEFT", f.strip, "LEFT", x, 0) -- (hauteur paire : la pastille reste nette)
+    local w = math.min(math.max(240, ws[i] + 20), math.floor(ws[i] + math.max(n * 4, free) / n))
+    if i == n and x + w > W0 - 40 then w = math.max(w - 20, W0 + 8 - x) end -- (le dernier va jusqu'au bord de la page)
+    w = w - w % 2
+    b.ic:ClearAllPoints(); b.ic:SetPoint("LEFT", math.floor((w - ws[i]) / 2), 0)
+    b:SetSize(w, HX.TAB_H); b:ClearAllPoints(); b:SetPoint("TOPLEFT", f.strip, "TOPLEFT", x, -4) -- (tailles paires : la pastille reste nette)
     b:SetActive(f.subject == b.subject)
-    x = x + ws[i] + 2 * pad + gap
+    x = x + w + gap
   end
 end
 
@@ -3132,20 +3148,39 @@ function HX.navToggle(bar)
   t.text:SetText(ns.db.navCollapsed and "›" or "‹"); t.text:SetTextColor(rgb(skin().muted))
   return t
 end
+-- En tête de la liste : le sujet ouvert, son icône et son nom
+function HX.navHead(bar, open)
+  local h = rawget(bar, "head")
+  if not h then
+    h = CreateFrame("Frame", nil, bar); bar.head = h
+    h:SetPoint("TOPLEFT", 0, 0); h:SetPoint("TOPRIGHT", 0, 0); h:SetHeight(HX.NAV_HEAD)
+    h.ib = h:CreateTexture(nil, "ARTWORK", nil, 1); h.ib:SetTexture(WHITE); h.ib:SetSize(36, 36); h.ib:SetPoint("LEFT", 12, -1)
+    h.ic = h:CreateTexture(nil, "ARTWORK", nil, 2); h.ic:SetSize(34, 34); h.ic:SetPoint("CENTER", h.ib, "CENTER"); h.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    h.text = text(h, "GameFontNormalLarge", 18, "bold"); h.text:SetPoint("LEFT", h.ib, "RIGHT", 11, 0); h.text:SetPoint("RIGHT", -6, 0); h.text:SetJustifyH("LEFT"); h.text:SetWordWrap(false)
+  end
+  local s = hub and hub.subject
+  h:SetShown(open)
+  h.ic:SetTexture("Interface\\Icons\\" .. (s and s[3] or "INV_Misc_Gear_01"))
+  h.text:SetText(s and s[2] or "Réglages")
+  h.ib:SetVertexColor(rgb(accent(), 0.8)); h.text:SetTextColor(rgb(skin().text))
+end
+HX.NAV_HEAD = 56
 function ns._FitTopNav(bar)
   local open = not (ns.db and ns.db.navCollapsed)
   local nw = HX.navW()
-  -- Hauteur d'une ligne : 34 au plus, moins s'il le faut pour que tout tienne
+  -- Hauteur d'une ligne : 38 au plus, moins s'il le faut pour que tout tienne
   local nB, nS = 0, 0
   for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 13 end end
-  local ROW = math.max(22, math.min(34, math.floor((H - TOPNAV_H - 8 - 38 - nS) / math.max(1, nB)) - 2))
+  local head = open and HX.NAV_HEAD or 8
+  HX.navHead(bar, open)
+  local ROW = math.max(22, math.min(38, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
-  local y = 8
+  local y = head
   for _, o in ipairs(bar.row) do
     local b = o.b
     if b then
       local kid = rawget(b, "child") and open
-      local IC = kid and 18 or ROW >= 28 and 22 or ROW >= 24 and 20 or 18
+      local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or 18
       b:SetSize(nw - 10, ROW); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
       b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
       if open then b.frame:SetPoint("LEFT", kid and 22 or 8, 0) else b.frame:SetPoint("CENTER", 0, 0) end
@@ -3164,6 +3199,9 @@ function ns._FitTopNav(bar)
       end
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 5)); o.sep:Show(); y = y + 13
+      -- (trait de la couleur du thème, qui s'efface vers la droite)
+      local a = accent()
+      if CreateColor then pcall(o.sep.SetGradient, o.sep, "HORIZONTAL", CreateColor(a[1], a[2], a[3], 0.55), CreateColor(a[1], a[2], a[3], 0)) end
     end
   end
   local t = HX.navToggle(bar)

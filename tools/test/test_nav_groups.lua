@@ -197,6 +197,19 @@ check("« Afficher » : un bouton par choix, celui en cours allumé, sans flèch
 ns:ShowHub("home")
 check("bouton ordinaire : pas de flèche", not b.arrow:IsShown() and b.arrowW == 0)
 
+-- Boutons répartis sur toute la largeur, sujet ouvert en tête de la liste (21/12/2026)
+do
+  -- (largeurs suivies ici : le jeu simulé ne les garde pas)
+  local ws = {}
+  for i, b in ipairs(hub.tabRow) do b.SetSize = function(_, w) ws[i] = w end end
+  tab("pvp")
+  local sum = 0
+  for _, w in ipairs(ws) do sum = sum + w end
+  check("boutons du haut : toute la largeur, sans déborder", #ws == #hub.tabRow and sum + (#ws - 1) * 6 > 1360 and sum + (#ws - 1) * 6 <= 1400, sum)
+  tab("gear"); check("tête de la liste : le sujet ouvert", hub.topNav.head:IsShown() and clean(hub.topNav.head.text._text) == "Équipement", hub.topNav.head.text._text)
+  ns:ShowHub("settings"); RunTimers(); check("réglages : leur nom en tête", clean(hub.topNav.head.text._text) == "Réglages", hub.topNav.head.text._text)
+end
+
 -- 9) Joueur qui avait masqué des pages dans l'ancien menu (une entrée par page) : un sujet ne part que si toutes ses pages
 -- l'étaient
 EVENT_FRAMES, WFO_DB = {}, { hiddenPages = { wish = true, upcoming = true, saves = true, pvp = true, profs = true, learn = true, cost = true, shop = true } }
