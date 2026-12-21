@@ -1,5 +1,5 @@
 -- Accueil « Ton héros » (21/12/2026) : le personnage et sa progression, ce qu'il y a à faire, les plus gros gains (un
--- par objet), les cartes du bas selon les modules, chaque ligne mène quelque part ; en anglais, rien ne reste en français
+-- par objet), « Que veux-tu faire ? » selon les modules, chaque ligne mène quelque part ; en anglais, rien ne reste en français
 dofile("tools/test/wowmock.lua")
 EN = os.getenv("ACCUEIL_EN")
 if EN then GetLocale = function() return "enUS" end end
@@ -32,16 +32,21 @@ check("clic sur un gain : les améliorations", hub.page == "upgrades" and not v:
 
 ns:ShowHub("home"); RunTimers()
 local cards = ns._HomeCards()
-check("cartes du bas : quatre au plus, toutes avec une valeur", #cards >= 1 and #cards <= 4)
+check("« Que veux-tu faire ? » : six cartes, toutes avec une valeur", #cards == 6, #cards)
 for i, c in ipairs(cards) do
-  check("carte « " .. c.title .. " » : " .. tostring(c.value), ns._ViewOk(c.page) and v.foot[i]:IsShown() and (c.value or "") ~= "")
+  check("carte « " .. c.title .. " » : " .. tostring(c.value), ns._ViewOk(c.page) and v.want[i]:IsShown() and (c.value or "") ~= "" and (c.hint or "") ~= "")
 end
 local first = cards[1].page
-ns.db.hiddenPages = { [first] = true }
-check("page masquée dans les réglages : plus de carte", ns._HomeCards()[1].page ~= first)
+ns.db.hiddenPages = { ah = true }
+local sans = ns._HomeCards()
+local ah = false
+for _, c in ipairs(sans) do ah = ah or c.page == "ah" end
+check("page masquée dans les réglages : la carte suivante prend la place", not ah and #sans == 6, #sans)
 ns.db.hiddenPages = nil
-v.foot[1]._scripts.OnClick(v.foot[1]); RunTimers()
-check("clic sur une carte : sa page", hub.page ~= "home", hub.page)
+check("la recherche est en grand sur l'accueil", hub.searchBox.slot == v.find)
+v.want[1]._scripts.OnEnter(v.want[1]); v.want[1]._scripts.OnLeave(v.want[1])
+v.want[1]._scripts.OnClick(v.want[1]); RunTimers()
+check("clic sur une carte : sa page, la recherche revient en haut", hub.page == first and hub.searchBox.slot == false, hub.page)
 ns:ShowHub("gear"); RunTimers()
 check("Équipement : son titre et son onglet", hub.pageTitle:IsShown() and hub.subject[1] == "gear")
 
@@ -50,7 +55,8 @@ if EN then
   local t = {}
   local function add(fs) if fs and fs._text then t[#t + 1] = fs._text end end
   for _, c in ipairs({ v.todo, v.gain }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name); if c == v.todo then add(r.sub); add(r.right) end end end
-  for _, b in ipairs(v.foot) do if b:IsShown() then add(b.title); add(b.value) end end
+  add(v.ask)
+  for _, b in ipairs(v.want) do if b:IsShown() then add(b.title); add(b.value); add(b.hint) end end
   add(v.hero.sub); add(v.hero.pctSub); add(v.hero.act.text); add(v.gain.all.text)
   print(table.concat(t, " | "))
 end

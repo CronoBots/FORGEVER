@@ -8,7 +8,6 @@ ContainerFrameUtil_EnumerateContainerFrames lecture : liste des sacs ouverts (Co
 CreateColor nouvelle couleur, objet à nous
 CreateVector2D nouveau vecteur, objet à nous
 GetInventorySlotInfo lecture : numéro d'un emplacement d'équipement
-GetQuestDifficultyColor lecture : couleur d'un niveau de quête
 GetRaceAtlas lecture : nom d'image d'une race
 GetTexCoordsForRole lecture : coordonnées de l'icône d'un rôle
 IsPlayerSpell lecture : sort connu

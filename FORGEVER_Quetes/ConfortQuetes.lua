@@ -1,7 +1,6 @@
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
--- Confort : quêtes. « ! » et « ? » sur la carte du monde, quêtes d'un PNJ dans son infobulle, repères sur les barres de
--- nom, étincelles, expérience des quêtes terminées, récompense la plus chère et partage en donjon.
+-- Confort : quêtes. Repères sur les barres de nom, étincelles, expérience des quêtes terminées, récompense la plus chère et partage en donjon.
 -- Comportements étudiés dans OneForAll (GPL-3), écrits ici pour FORGEVER ; données dans ConfortQuetesData.lua (QuestieDB).
 -- Rien n'est pris, rendu ni partagé sans un clic du joueur ; les cadres du jeu ne sont que regardés (hooksecurefunc,
 -- HookScript), jamais modifiés.
@@ -25,15 +24,6 @@ local function grouped(delay, fn)
 end
 
 
-ns.ConfortDefine("carte", "Quêtes sur la carte", {
-  { key = "mapQuests", label = "Quêtes sur la carte du monde", desc = "Les quêtes pour ton niveau, ta classe et ton camp, là où elles se prennent et se rendent. Passe la souris pour les lire.",
-    def = false, ofa = "mapQuests", ofaDef = true },
-  { key = "mapQuestGivers", parent = "mapQuests", label = "« ! » : quêtes à prendre", desc = "Chez les PNJ qui ont une quête pour toi maintenant.", def = true, ofa = "mapQuestGivers", ofaDef = true },
-  { key = "mapQuestTurnins", parent = "mapQuests", label = "« ? » : quêtes à rendre", desc = "Chez les PNJ qui attendent une quête que tu as terminée.", def = true, ofa = "mapQuestTurnins", ofaDef = true },
-  { key = "mapQuestsContinent", parent = "mapQuests", label = "Aussi sur la carte du continent", desc = "Toutes les zones d'un coup d'œil.", def = true, ofa = "mapQuestsContinent", ofaDef = true },
-  { key = "mapQuestsGrey", parent = "mapQuests", label = "Montrer aussi les quêtes grises", desc = "Elles ne rapportent plus d'expérience.", def = false, ofa = "mapQuestsGrey" },
-  { key = "mapQuestNoRoutes", parent = "mapQuests", label = "Cacher les trajets", desc = "Le trait jaune suit les PNJ qui marchent.", def = false, ofa = "mapQuestNoRoutes" },
-})
 -- Position du repère sur la barre de nom. OneForAll le laisse glisser n'importe où autour de la barre (qol.questMarkAt :
 -- { z = "L" / "C" / "R", x, y }, en tailles de repère, depuis le bord gauche de la barre, à travers barre + case du
 -- niveau, ou depuis le bord droit de la case ; y depuis le milieu de la barre, vers le haut). Ici : cinq places et un
@@ -68,7 +58,6 @@ local function fromMarkAt(a)
 end
 ns._QuestMarkFromOfa = fromMarkAt -- (tests)
 ns.ConfortDefine("quetes", "Repères", {
-  { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = false, ofa = "npcQuestTip", ofaDef = true },
   { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
@@ -89,7 +78,6 @@ ns.ConfortDefine("quetes", "Repères", {
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questReward", opt = "questReward", label = "Récompenses de quête qui t'améliorent", desc = "Une flèche sur chaque récompense qui t'améliore, aussi dans le journal ; le meilleur choix est annoncé, sinon le plus cher à revendre." },
-  { key = "questValue", label = "Ce que rapporte chaque quête", desc = "Expérience, argent, objets et réputations, avec une étoile sur celles qui valent le détour pour toi. Sur la carte, chez les PNJ et dans la tournée.", def = false },
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = false, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = false, ofa = "questSellCoin", ofaDef = true },
@@ -101,7 +89,7 @@ ns.ConfortDefine("quetes", "Récompenses et partage", {
 ---------------------------------------------------------------------------
 -- Journal de quêtes, relu seulement quand il a changé et que quelqu'un le demande
 ---------------------------------------------------------------------------
-local LOG_KEYS = { "mapQuests", "npcQuestTip", "questDropTip", "questMarks", "questXP", "questShare" }
+local LOG_KEYS = { "questDropTip", "questMarks", "questXP", "questShare" }
 local log = { age = 0, dirty = true, doneDirty = true, list = {}, on = {}, complete = {}, done = {} }
 local function ask(f, ...)
   if not f then return nil end
@@ -198,7 +186,7 @@ local function parseQuest(line)
   return { id = tonumber(f[1]), lvl = tonumber(f[2]) or -1, req = tonumber(f[3]) or 0, max = tonumber(f[4]) or 0,
     side = f[5] or "", race = tonumber(f[6]), class = tonumber(f[7]) or 0, one = ids(f[8]), all = ids(f[9]), excl = ids(f[10]), to = tonumber(f[11]) }
 end
--- { starts = { { x, y, who, quests, route } }, ends = { { x, y, who, ids, route } } }, lu à la première ouverture
+-- { starts = { { x, y, who, quests } }, ends = { { x, y, who, ids } } }, lu à la première ouverture
 local parsed = {}
 local function mapData(mapID)
   local d = parsed[mapID]
@@ -209,9 +197,7 @@ local function mapData(mapID)
   local last
   for line in raw:gmatch("[^\n]+") do
     local c = line:sub(1, 1)
-    if c == "~" then
-      if last then last.route = line:sub(2) end
-    elseif c == "!" then
+    if c == "!" then
       local x, y, who = line:match("^!([%d.]+),([%d.]+),(o?%d+)$")
       last = { x = tonumber(x), y = tonumber(y), who = who, quests = {} }
       d.starts[#d.starts + 1] = last
@@ -274,34 +260,6 @@ function ns.QuestXPUntil(level)
   return to
 end
 
--- Donjon d'une quête (InstQuestsData.lua)
-local dungeonOf
-local function dungeonZid(id)
-  if not dungeonOf then
-    dungeonOf = {}
-    for zid, list in pairs(ns.INST_QUESTS or {}) do
-      for _, raw in ipairs(list) do
-        local q = tonumber(raw:match("^(%d+)|"))
-        if q then dungeonOf[q] = zid end
-      end
-    end
-  end
-  return dungeonOf[id]
-end
-local function dungeonName(id)
-  if not dungeonOf then
-    dungeonOf = {}
-    for zid, list in pairs(ns.INST_QUESTS or {}) do
-      for _, raw in ipairs(list) do
-        local q = tonumber(raw:match("^(%d+)|"))
-        if q then dungeonOf[q] = zid end
-      end
-    end
-  end
-  local z = dungeonZid(id)
-  return z and str(ns.ZoneName and ns.ZoneName(z)) or nil
-end
-
 ---------------------------------------------------------------------------
 -- Cette quête est-elle pour toi maintenant ?
 ---------------------------------------------------------------------------
@@ -332,8 +290,7 @@ local function bookOK(id)
 end
 local function questLevel(q) return q.lvl > 0 and q.lvl or me.level end
 -- Cadeaux d'une offre (« Your Reward has Arrived! », « A Special Gift ») : chaque aubergiste les a, mais le jeu ne les
--- propose qu'aux comptes concernés (QuestieDB, corrections Forever : sortKeys.SPECIAL). Jamais proposées (capture du
--- 11/12/2026 : la tournée envoyait chez l'aubergiste pour « Quête n° 60860 »)
+-- propose qu'aux comptes concernés (QuestieDB, corrections Forever : sortKeys.SPECIAL). Jamais proposées (« Quête n° 60860 »)
 local GIFT = { [60860] = true, [60870] = true }
 local function available(q, grey)
   if GIFT[q.id] then return false end
@@ -384,377 +341,14 @@ end
 -- Pour la vue « Quêtes » d'un donjon (Preparation.lua), même si les aides de cette page sont coupées
 ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, missedBy = missedBy, questName = questName, giverName = giverName,
   refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end,
-  readLog = function() log.dirty = true; return readLog() end } -- (journal seul : la tournée de quêtes, Tournee.lua)
+  readLog = function() log.dirty = true; return readLog() end } -- (journal seul)
 
----------------------------------------------------------------------------
--- Carte du monde
----------------------------------------------------------------------------
-local map = { pins = {}, used = 0, lines = {}, nLines = 0, scale = 1 }
-local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
-
--- Zones d'un continent et leur place dessus, de 0 à 1 : { { carte, gauche, haut, largeur, hauteur } }
-local continents = {}
-local function continentZones(mapID)
-  local c = continents[mapID]
-  if c ~= nil then return c end
-  c = {}
-  local info = C_Map and ask(C_Map.GetMapInfo, mapID)
-  if type(info) == "table" and info.mapType == CONTINENT and C_Map.GetMapChildrenInfo and C_Map.GetMapRectOnMap then
-    for _, k in ipairs(ask(C_Map.GetMapChildrenInfo, mapID, nil, true) or {}) do
-      if ns.CONFORT_QUEST_PINS[k.mapID] then
-        local ok, x0, x1, y0, y1 = pcall(C_Map.GetMapRectOnMap, k.mapID, mapID)
-        if ok and num(x0) and num(x1) and num(y0) and num(y1) and x1 > x0 and y1 > y0 then c[#c + 1] = { k.mapID, x0, y0, x1 - x0, y1 - y0 } end
-      end
-    end
-  end
-  continents[mapID] = #c > 0 and c or false
-  return continents[mapID]
-end
-
--- Repères à montrer : { x, y, turnin, grey, route, who = { { donneur, rendre = {…}, prendre = {…} } } }
-local function collect(mapID)
-  local zones, whole
-  if mapData(mapID) then zones, whole = { { mapID, 0, 0, 1, 1 } }, true
-  elseif ns:ConfortOn("mapQuestsContinent") then zones = continentZones(mapID) end
-  if not zones then return nil end
-  readLog(); readMe()
-  local givers, turnins = ns:ConfortOn("mapQuestGivers"), ns:ConfortOn("mapQuestTurnins")
-  local grey, routes = ns:ConfortOn("mapQuestsGrey"), whole and not ns:ConfortOn("mapQuestNoRoutes")
-  local spots, at = {}, {}
-  local function spot(z, e)
-    local x, y = z[2] + e.x / 100 * z[4], z[3] + e.y / 100 * z[5]
-    -- Sur le continent, les donneurs d'un même village ne font qu'un seul repère
-    local key = whole and (e.x .. "," .. e.y) or (math.floor(x * 80) .. "," .. math.floor(y * 55))
-    local s = at[key]
-    if not s then s = { x = x, y = y, grey = true, who = {} }; at[key] = s; spots[#spots + 1] = s end
-    if routes and e.route then s.route = e.route end
-    local w = s.who[e.who]
-    if not w then w = { who = e.who, take = {}, give = {} }; s.who[e.who] = w; s.who[#s.who + 1] = w end
-    return s, w
-  end
-  for _, z in ipairs(zones) do
-    local d = mapData(z[1])
-    if d and turnins then
-      for _, e in ipairs(d.ends) do
-        for _, id in ipairs(e.ids) do
-          if log.complete[id] then local s, w = spot(z, e); s.turnin = true; w.give[#w.give + 1] = id end
-        end
-      end
-    end
-    if d and givers then
-      for _, g in ipairs(d.starts) do
-        for _, q in ipairs(g.quests) do
-          if available(q, grey) then
-            local s, w = spot(z, g)
-            if questLevel(q) >= me.grey then s.grey = false end
-            w.take[#w.take + 1] = q
-          end
-        end
-      end
-    end
-  end
-  return spots, whole
-end
-
--- Lignes d'infobulle d'un donneur (carte et PNJ) ; renvoie le nombre de lignes ajoutées
-local ICON_TAKE, ICON_GIVE = "|TInterface\\GossipFrame\\AvailableQuestIcon:0|t ", "|TInterface\\GossipFrame\\ActiveQuestIcon:0|t "
--- Avec, sous chaque quête, ce qu'elle rapporte et si elle vaut le détour (Recompenses.lua)
-local function value(id, lvl)
-  if not (ns.QuestValue and ns:ConfortOn("questValue")) then return nil end
-  return ns.QuestValue(id, lvl)
-end
-local function questLines(tip, give, take, max)
-  local n = 0
-  for _, id in ipairs(give) do
-    if n >= max then return n end
-    n = n + 1
-    local d, v = dungeonName(id), value(id)
-    tip:AddLine(ICON_GIVE .. questName(id) .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), 0.45, 0.9, 0.45, true)
-    if v then ns.QuestValueLine(tip, id) end
-  end
-  for _, q in ipairs(take) do
-    if n >= max then return n end
-    n = n + 1
-    local lvl, d = questLevel(q), dungeonName(q.id)
-    local v = value(q.id, lvl)
-    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(lvl) or { r = 1, g = 1, b = 1 }
-    -- Niveaux où elle rapporte de l'expérience : de celui où tu peux la prendre à celui où elle devient grise
-    local upTo = q.lvl > 0 and ns.QuestXPUntil(q.lvl)
-    local range = upTo and string.format(" |cff9d9d9d(%d-%d)|r", math.max(1, q.req > 0 and q.req or q.lvl), upTo) or ""
-    tip:AddLine(ICON_TAKE .. "[" .. lvl .. "] " .. questName(q.id) .. range .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), c.r, c.g, c.b, true)
-    if v then ns.QuestValueLine(tip, q.id, lvl) end
-  end
-  return n
-end
-local TIP_MAX = 14
--- Première quête de donjon d'un repère (à prendre, puis à rendre) : { zid, quête }
-local function spotDungeon(s)
-  for _, w in ipairs(s.who or {}) do
-    for _, q in ipairs(w.take or {}) do local z = dungeonZid(q.id); if z then return z, q.id end end
-  end
-  for _, w in ipairs(s.who or {}) do
-    for _, id in ipairs(w.give or {}) do local z = dungeonZid(id); if z then return z, id end end
-  end
-end
-local function pinTip(pin)
-  local s = pin.spot
-  GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
-  local n, total = 0, 0
-  for _, w in ipairs(s.who) do
-    total = total + #w.give + #w.take
-    if n < TIP_MAX then
-      GameTooltip:AddLine(giverName(w.who) or " ", 1, 0.82, 0.2)
-      n = n + questLines(GameTooltip, w.give, w.take, TIP_MAX - n)
-    end
-  end
-  if total > n then ns.TrAdd(GameTooltip, map.whole and "et d'autres" or "et d'autres : ouvre la carte de la zone", 0.6, 0.6, 0.6) end
-  local zid = spotDungeon(s)
-  if zid and ns._OpenInstance then ns.TrAdd(GameTooltip, "Maj + clic : ouvrir " .. (str(ns.ZoneName and ns.ZoneName(zid)) or "le donjon"), 0.6, 0.6, 0.6) end
-  GameTooltip:Show()
-end
--- Maj + clic sur un repère de quête de donjon : la page de ce donjon, sur cette quête (les repères ne prennent pas la
--- souris, la carte du jeu garde ses clics : on regarde seulement lequel est survolé au moment du clic)
-local function shiftClick(_, button)
-  if button ~= "LeftButton" or not (map.over and IsShiftKeyDown and IsShiftKeyDown()) then return end
-  local zid, qid = spotDungeon(map.over.spot or {})
-  if not (zid and ns._OpenInstance) then return end
-  ns._OpenInstance(zid, "quests", qid)
-  -- (la carte reste ouverte : voir openDungeon dans ConfortLieux.lua)
-end
-map.shiftClick = shiftClick -- (tests)
-
-local function icon(tex, turnin)
-  local atlas = turnin and "QuestTurnin" or "QuestNormal"
-  if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then tex:SetAtlas(atlas)
-  else tex:SetTexture(turnin and "Interface\\GossipFrame\\ActiveQuestIcon" or "Interface\\GossipFrame\\AvailableQuestIcon") end
-end
--- Place et taille suivent le zoom de la carte : les repères gardent la même taille à l'écran
-local function place()
-  local canvas, m = map.canvas, WorldMapFrame
-  local cs = num(m.GetCanvasScale and m:GetCanvasScale())
-  local scale = 1 / ((cs and cs > 0) and cs or 1)
-  local w, h = num(canvas:GetWidth()), num(canvas:GetHeight())
-  if not (w and h) then return end
-  map.scale = scale
-  for i = 1, map.used do
-    local p = map.pins[i]
-    p:SetScale(scale); p:ClearAllPoints()
-    p:SetPoint("CENTER", map.holder, "TOPLEFT", p.spot.x * w / scale, -p.spot.y * h / scale)
-  end
-  for i = 1, map.nLines do
-    local l = map.lines[i]
-    l:SetStartPoint("TOPLEFT", map.holder, l.x0 * w, -l.y0 * h); l:SetEndPoint("TOPLEFT", map.holder, l.x1 * w, -l.y1 * h)
-    l:SetThickness(2.5 * scale)
-  end
-end
-local function lightRoute(pin, on)
-  for i = pin.first or 1, pin.last or 0 do
-    map.lines[i]:SetColorTexture(1, on and 0.9 or 0.82, on and 0.3 or 0.1, on and 1 or 0.6)
-    map.lines[i]:SetThickness((on and 3.5 or 2.5) * map.scale)
-  end
-end
-local function route(pin, path)
-  pin.first, pin.last = map.nLines + 1, map.nLines
-  if not (path and map.holder.CreateLine) then return end
-  for part in path:gmatch("[^|]+") do
-    local px, py
-    for x, y in part:gmatch("([%d.]+),([%d.]+)") do
-      x, y = tonumber(x) / 100, tonumber(y) / 100
-      if px then
-        map.nLines = map.nLines + 1
-        local l = map.lines[map.nLines]
-        if not l then l = map.holder:CreateLine(nil, "ARTWORK"); map.lines[map.nLines] = l end
-        l.x0, l.y0, l.x1, l.y1 = px, py, x, y
-        l:Show()
-      end
-      px, py = x, y
-    end
-  end
-  pin.last = map.nLines
-end
-local function unhover()
-  if not map.over then return end
-  lightRoute(map.over, false)
-  if GameTooltip:IsOwned(map.over) then GameTooltip:Hide() end
-  map.over = nil
-end
--- Les repères ne prennent pas la souris (sinon le clic n'arriverait plus à la carte) : dix fois par seconde, carte
--- ouverte seulement, on cherche celui qui est sous le pointeur. L'infobulle d'un repère du jeu passe avant.
-local wait = 0
-local function hover(_, elapsed)
-  wait = wait + elapsed
-  if wait < 0.1 then return end
-  wait = 0
-  local found
-  local area = WorldMapFrame.ScrollContainer
-  if not (area and area.IsMouseOver) or area:IsMouseOver() then
-    for i = 1, map.used do if not map.pins[i].under and map.pins[i]:IsMouseOver() then found = map.pins[i]; break end end
-  end
-  if found == map.over then return end
-  if found and not map.over and GameTooltip:IsShown() then return end
-  unhover()
-  if found then map.over = found; lightRoute(found, true); pinTip(found) end
-end
-local function clear()
-  unhover()
-  for i = 1, map.used do map.pins[i]:Hide(); map.pins[i].spot = nil end
-  for i = 1, map.nLines do map.lines[i]:Hide() end
-  map.used, map.nLines = 0, 0
-  if map.holder then map.holder:SetScript("OnUpdate", nil) end
-end
-local SIZE = 18
--- Ce que valent les quêtes à prendre chez ce donneur (Recompenses.lua) : « top » si l'une vaut le détour, « low » si
--- toutes ne rapportent presque rien (repère plus pâle), sinon nil
-local function spotValue(s)
-  if not (ns.QuestValue and ns:ConfortOn("questValue")) then return nil end
-  local any, allLow = false, true
-  for _, w in ipairs(s.who or {}) do
-    for _, q in ipairs(w.take or {}) do
-      local v = ns.QuestValue(q.id, questLevel(q))
-      if v and v.tier == "top" then return "top" end
-      if not (v and v.tier == "low") then allLow = false end
-      any = true
-    end
-  end
-  return any and allLow and "low" or nil
-end
-local function drawMap()
-  clear()
-  if not map.on or not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
-  local mapID = num(WorldMapFrame.GetMapID and WorldMapFrame:GetMapID())
-  local canvas = WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
-  if not (mapID and canvas) then return end
-  local spots, whole = collect(mapID)
-  if not spots or #spots == 0 then return end
-  map.whole = whole
-  if not map.holder then
-    map.holder = CreateFrame("Frame", nil, canvas)
-    map.holder:SetAllPoints(canvas)
-    map.canvas = canvas
-  end
-  -- Au-dessus des terres explorées et des lieux (ConfortLieux.lua), sous les membres de la guilde (GuildMap.lua : + 3)
-  map.holder:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 1)
-  -- Épingle posée par le joueur (ConfortLieux.lua) : nos repères dessous pâlissent, sans infobulle
-  local ux, uy
-  if ns.UserPinOn then ux, uy = ns.UserPinOn(mapID) end
-  for i, s in ipairs(spots) do
-    local p = map.pins[i]
-    if not p then
-      p = CreateFrame("Frame", nil, map.holder)
-      p:EnableMouse(false)
-      p.tex = p:CreateTexture(nil, "OVERLAY"); p.tex:SetAllPoints()
-      -- Étoile dans le coin : une quête à prendre ici vaut le détour (la marque de raid du jeu)
-      p.star = p:CreateTexture(nil, "OVERLAY", nil, 2)
-      p.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
-      p.star:SetPoint("CENTER", p, "TOPRIGHT", -2, -2)
-      -- Petit blason dans l'autre coin : une quête de donjon (le dessin des entrées de donjon du jeu)
-      p.inst = p:CreateTexture(nil, "OVERLAY", nil, 2)
-      p.inst:SetPoint("CENTER", p, "BOTTOMLEFT", 2, 2)
-      if not ns.GameArt(p.inst, "dungeon") then p.inst:SetTexture("Interface\\Minimap\\Dungeon") end
-      map.pins[i] = p
-    end
-    local worth = spotValue(s)
-    local dim = (s.grey or worth == "low") and not s.turnin
-    local size = whole and SIZE or SIZE * 0.8
-    p.spot = s
-    p.under = ux ~= nil and ns.UnderUserPin(ux, uy, s.x, s.y)
-    p:SetAlpha(p.under and 0.25 or 1)
-    p:SetSize(size, size)
-    icon(p.tex, s.turnin)
-    p.tex:SetDesaturated(dim and true or false); p.tex:SetAlpha(dim and 0.75 or 1)
-    p.star:SetSize(size * 0.6, size * 0.6); p.star:SetShown(worth == "top")
-    p.inst:SetSize(size * 0.65, size * 0.65); p.inst:SetShown(spotDungeon(s) ~= nil)
-    route(p, s.route)
-    map.used = i
-    lightRoute(p, false)
-    p:Show()
-  end
-  place()
-  map.holder:SetScript("OnUpdate", hover)
-end
-ns._ConfortQuestMap = map -- (tests)
-ns._ConfortQuestMapDraw = drawMap
-local drawSoon = grouped(0, drawMap)
-local drawLater = grouped(0.5, drawMap)
-
-ns.ConfortWhen({ "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsContinent", "mapQuestsGrey", "mapQuestNoRoutes" }, function()
-  map.on = ns:ConfortOn("mapQuests")
-  if map.on and not map.hooked and WorldMapFrame and WorldMapFrame.HookScript then
-    map.hooked = true
-    WorldMapFrame:HookScript("OnShow", function() if map.on then drawSoon() end end)
-    WorldMapFrame:HookScript("OnHide", clear)
-    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() if map.on then drawSoon() end end) end
-    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() if map.used > 0 then place() end end) end
-    local area = WorldMapFrame.ScrollContainer
-    if area and area.HookScript then area:HookScript("OnMouseUp", function(...) if map.on then shiftClick(...) end end) end
-  end
-  drawMap()
-end)
-ns.ConfortEvent("mapQuests", { "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP", "USER_WAYPOINT_UPDATED" }, function()
-  if map.on and WorldMapFrame and WorldMapFrame:IsShown() then drawLater() end
-end)
-
----------------------------------------------------------------------------
--- Infobulle d'un PNJ : ses quêtes pour toi
----------------------------------------------------------------------------
-local npcMemo = {} -- [carte][numéro] = { starts, ends } ou false
-local function npcQuests(id)
-  local m = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
-  -- Une cave ou une maison a sa propre carte : on remonte à la zone
-  for _ = 1, 4 do
-    if not m or (ns.CONFORT_QUEST_PINS and ns.CONFORT_QUEST_PINS[m]) then break end
-    local info = ask(C_Map.GetMapInfo, m)
-    m = type(info) == "table" and num(info.parentMapID) or nil
-  end
-  local d = m and mapData(m)
-  if not d then return nil end
-  npcMemo[m] = npcMemo[m] or {}
-  local e = npcMemo[m][id]
-  if e ~= nil then return e end
-  local key = tostring(id)
-  for _, g in ipairs(d.starts) do if g.who == key then e = e or { starts = {}, ends = {} }; for _, q in ipairs(g.quests) do e.starts[q.id] = q end end end
-  for _, g in ipairs(d.ends) do if g.who == key then e = e or { starts = {}, ends = {} }; for _, q in ipairs(g.ids) do e.ends[q] = true end end end
-  npcMemo[m][id] = e or false
-  return npcMemo[m][id]
-end
+-- Numéro du PNJ d'après son identifiant ; en instance, le jeu le cache (valeur secrète) : rien
 local function creature(guid)
   guid = str(guid)
   local kind, id = (guid or ""):match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
   return (kind == "Creature" or kind == "Vehicle") and tonumber(id) or nil
 end
-local tipOn = false
-local function npcTip(tip, data)
-  if not tipOn or not tip or not tip.AddLine then return end
-  -- En instance, le jeu cache l'identité des PNJ (valeur secrète) : rien n'est ajouté
-  local guid = type(data) == "table" and str(data.guid)
-  if not guid and tip.GetUnit then
-    local ok, _, unit = pcall(tip.GetUnit, tip)
-    guid = ok and ns.SafeGUID(unit) or nil
-  end
-  local id = creature(guid)
-  local e = id and npcQuests(id)
-  if not e then return end
-  readLog(); readMe()
-  local give, take = {}, {}
-  for q in pairs(e.ends) do if log.complete[q] then give[#give + 1] = q end end
-  for _, q in pairs(e.starts) do if available(q) then take[#take + 1] = q end end
-  if #give + #take == 0 then return end
-  table.sort(give); table.sort(take, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
-  questLines(tip, give, take, 8)
-end
-ns._ConfortNpcTip = npcTip -- (tests)
-local tipHooked = false
-ns.ConfortWhen("npcQuestTip", function(on)
-  tipOn = on
-  if not tipOn or tipHooked then return end
-  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
-    tipHooked = true
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip, data)
-      local ok, err = pcall(npcTip, tip, data)
-      if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
-    end)
-  end
-end)
 
 ---------------------------------------------------------------------------
 -- Repères sur les barres de nom

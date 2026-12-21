@@ -43,7 +43,7 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n.ConfortRow("achievements") ~= nil) == not off.FORGEVER_HautsFaits)
   check(case[1] .. " : Héritage (défis du jeu, guide) là seulement avec son module", (n.HER_NAV ~= nil) == not off.FORGEVER_Heritage)
   check(case[1] .. " : quêtes (carte, donjons, classe) là seulement avec leur module", (n._QuestLib ~= nil) == not off.FORGEVER_Quetes
-    and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.Tournee ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
+    and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
   check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
     and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
   -- Réglages › Ce que tu utilises : chaque module, coché s'il est chargé ; bouton Guilde de la minimap avec son module

@@ -15,7 +15,7 @@ local TOP = LIST_TOP
 local AREA = BODY_H + TOP -- hauteur de la liste
 local TOPIC_H, HEAD_H, ROW_H, GAP = 60, 40, 48, 4 -- sujet, titre d'un groupe, réglage, espace sous un sujet
 local TEXT_X = 62 -- (bord gauche de tous les textes : l'interrupteur est devant son nom, pas à l'autre bout de la ligne)
-local state = { cat = false, off = 0, list = {}, focus = false, shut = true } -- shut : aucun sujet ouvert, l'onglet montre ses sujets
+local state = { cat = false, off = 0, list = {}, focus = false, shut = true, all = {}, opts = {}, kids = {} } -- shut : aucun sujet ouvert, l'onglet montre ses sujets
 ns._ConfortPage = state -- (tests)
 local draw
 
@@ -178,17 +178,17 @@ ns.ConfortDefine("classe", "Spé", {
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",
   "bagSetMark", "bagBoE", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
-  "questTour", "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
-  "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice",
+  "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
+  "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
   "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit" }
--- Allume une liste de réglages, et la fonction dont chacun dépend (la tournée de quêtes passe par la flèche) ; rend le
+-- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)
   local n = 0
   local function on(k, depth)
     local r = ns.ConfortRow(k)
-    if not r or depth > 4 or ns.ConfortIsPaused(k) then return end
+    if not r or depth > 4 then return end
     if r.parent then on(r.parent, depth + 1) end
     if ns:Confort(k) ~= true and ns:SetConfort(k, true) then n = n + 1 end
   end
@@ -353,18 +353,6 @@ end
 hiddenPagesOnce()
 -- Guilde : « Dispos » et « Accès » ont rejoint « Raids » (11/12/2026), même règle ; « Ma fiche » n'est plus dans le menu
 local function hiddenGuildOnce()
--- Modules (18/12/2026) : le bouton « Classements » s'appelle g:speed (le classement JcJ vient du module JcJ, décochable) ;
--- s'il était masqué ou déplacé, il le reste
-local function rankingKeyOnce()
-  local db = ns.db
-  if not db or db.navRankingV1 then return end
-  db.navRankingV1 = true
-  local h = db.hiddenPages
-  if type(h) == "table" and h["g:pvp"] then h["g:speed"] = true end
-  local o = type(db.navOrder) == "table" and db.navOrder.guild
-  if type(o) == "table" then for i, k in ipairs(o) do if k == "g:pvp" then o[i] = "g:speed" end end end
-end
-rankingKeyOnce()
   local db = ns.db
   if not db or db.hiddenPagesV3 then return end
   db.hiddenPagesV3 = true
@@ -470,6 +458,73 @@ end
 local ALSO = { bg = "champ bataille jcj", pvp = "champ bataille jcj", jcj = "champ bataille", hv = "hotel ventes", ah = "hotel ventes",
   sac = "sacs", bag = "sacs", quete = "quetes", quest = "quetes", buff = "buffs rappel", donjon = "donjons", raid = "donjons raids" }
 ns._SearchAlso = ALSO
+-- L'essentiel de chaque sujet (21/12/2026, « tout doit être facile à trouver et comprendre », choix « L'essentiel
+-- d'abord ») : ce qu'un joueur cherche en premier ; le reste derrière « Plus de réglages ». Sujet absent : court, tout est
+-- montré. Les réglages fins d'une aide allumée : derrière son bouton « Options ».
+local ESSENTIAL = {
+  general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile" },
+  combat = { "buffReminder", "threatBar", "breathAlert", "hideErrors", "classColors", "trinketBar" },
+  equip = { "bagArrows", "charSheet", "gearScore", "setPrompt", "durability" },
+  infobulles = { "tooltip", "tooltipBis", "itemCounts", "npcLoot", "bossDrops", "tipMouse" },
+  sacs = { "bagView", "bagIlvl", "bagGreyJunk", "bagsFull" },
+  butin = { "farm", "quickLoot", "autoRepair", "sellJunk", "restock", "destroyWarn", "lootToast" },
+  metiers = { "disChain", "gatherMap", "cdAlert", "profLearnTab", "nodeGlow", "peche" },
+  quetes = { "autoAccept", "autoTurnIn", "questDropTip", "questMarks", "questTarget", "questReward", "questXP", "questItem" },
+  donjons = { "groupFinder", "dungeonWindow", "bossAlert", "rollMarks", "rollWindow", "prepWindow" },
+  carte = { "questAreas", "arrow", "flightTimes", "mapLandmarks", "mapFog", "mapZoneLevel" },
+  social = { "inviteOn", "duelOn", "autoSummon", "copyChat", "chatHistory" },
+}
+ns._ESSENTIAL = ESSENTIAL -- (tests)
+local MAIN = {}
+for cat, list in pairs(ESSENTIAL) do MAIN[cat] = {}; for _, k in ipairs(list) do MAIN[cat][k] = true end end
+-- L'aide dont dépend cette ligne, nil si elle se montre toujours (parties de l'addon, pages du menu : leur
+-- interrupteur est dans un autre sujet)
+local function owner(r)
+  local top = nil
+  for _ = 1, 5 do
+    if not r or not r.parent or r.flat or r.parent:find("^module:") or r.parent:find("^page:") then return top end
+    r = ns.ConfortRow(r.parent); top = r
+  end
+  return top
+end
+-- Lignes d'un sujet sans recherche : l'essentiel, « Plus de réglages », puis le reste s'il est ouvert
+local function shortRows(cat, c)
+  local out, rest, on, n = {}, {}, 0, 0
+  local main, blocks = MAIN[cat], {} -- (blocks : une aide et ses options, rangées ensuite dans l'ordre d'ESSENTIAL)
+  wipe(state.kids)
+  local last = {}
+  for _, g in ipairs(ns.CONFORT_ROWS) do
+    if g.cat == c.key and (not g.side or sideOn(g.side)) then
+      for _, r in ipairs(g.rows) do
+        if not (r.hide and r.hide()) and unfolded(r) then
+          local o = owner(r)
+          if o then state.kids[o.key] = (state.kids[o.key] or 0) + 1 end
+          local root = o or r
+          local first = not main or main[root.key] or (root.parent or ""):find("^module:") ~= nil
+          if not first and not o then n = n + 1; if not r.kind and ns:Confort(r.key) == true then on = on + 1 end end
+          if not o or state.opts[o.key] then
+            local t = first and out or rest
+            -- (titres de groupe : inutiles devant quelques lignes choisies)
+            if (not main or not first) and last[t] ~= g.title then last[t] = g.title; t[#t + 1] = { header = g.title } end
+            if main and first then
+              local k = main[root.key] and root.key or root.parent
+              blocks[k] = blocks[k] or {}; table.insert(blocks[k], r)
+            else t[#t + 1] = r end
+          end
+        end
+      end
+    end
+  end
+  for _, k in ipairs(ESSENTIAL[cat] or {}) do for _, r in ipairs(blocks[k] or {}) do out[#out + 1] = r end end
+  if n > 0 then
+    local open = state.all[cat]
+    out[#out + 1] = { key = "more:" .. cat, fold = true, kind = "action", button = open and "Masquer" or "Afficher", label = "Plus de réglages",
+      desc = string.format(on > 0 and ns.FrEn("%d autres, dont %d allumés.", "%d more, %d of them on.") or ns.FrEn("%d autres.", "%d more."), n, on),
+      run = function() state.all[cat] = not open or nil; draw() end }
+    if open then for _, x in ipairs(rest) do out[#out + 1] = x end end
+  end
+  return out
+end
 -- Lignes d'un sujet (ou de tous, avec une recherche) ; per : nombre de réglages trouvés dans chaque sujet
 local function compute(cat, q)
   local out, per, words = {}, {}, {}
@@ -510,6 +565,7 @@ local function compute(cat, q)
   return out, per
 end
 ns._ConfortRows = compute
+ns._SettingsShort = function(cat) for _, c in ipairs(ns.CONFORT_CATS) do if c.key == cat then return shortRows(cat, c) end end end -- (tests)
 -- Tous les réglages de ce côté de la fenêtre, sujet par sujet (recherche unique, Recherche.lua)
 function ns._EachSetting(fn)
   for _, c in ipairs(ns.CONFORT_CATS) do
@@ -538,11 +594,11 @@ local function eachChanged(cat, fn)
     end
   end
 end
--- Interrupteurs allumés d'un sujet, et leur nombre en tout (rien à compter dans l'aide)
+-- Aides allumées d'un sujet, et leur nombre en tout (leurs options ne comptent pas ; rien à compter dans l'aide)
 local function counts(cat)
   local on, all = 0, 0
   local function add(r)
-    if r and r.key and not r.kind and not (r.hide and r.hide()) then
+    if r and r.key and not r.kind and not owner(r) and not (r.hide and r.hide()) then
       all = all + 1
       if ns:Confort(r.key) == true and unfolded(r) then on = on + 1 end
     end
@@ -668,8 +724,9 @@ local function makeRow(v)
   r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self)
     local x = self.x
-    if not x or x.header or x.kind then return end
+    if not x or x.header or (x.kind and not x.fold) then return end
     state.focus = false
+    if x.fold then x.run() return end
     if x.topic then state.open(x.topic.key) return end
     ns:SetConfort(x.key, not ns:Confort(x.key))
     if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
@@ -690,7 +747,7 @@ local descLines = setmetatable({}, { __mode = "k" })
 local fill
 local function linesOf(v, x)
   local note = x.note and x.note() or ""
-  local sig = tostring(ns:Confort(x.key)) .. "|" .. note .. "|" .. (hub.query or "")
+  local sig = tostring(ns:Confort(x.key)) .. "|" .. note .. "|" .. (hub.query or "") .. "|" .. tostring(state.kids[x.key]) .. tostring(state.opts[x.key])
   local c = descLines[x]
   if c and c.sig == sig then return c.n end
   local probe = descRoom[v] or makeRow(v) -- (ligne cachée qui sert à mesurer)
@@ -756,6 +813,13 @@ fill = function(row, x, y, h)
   for i = #more, 1, -1 do
     n = n + 1
     right = right + place(row, n, more[i], right)
+  end
+  -- Réglages fins de cette aide : ouverts sur place, en dessous
+  local kids = on and not x.kind and state.kids[x.key]
+  if kids then
+    n = n + 1
+    right = right + place(row, n, { kind = "action", key = "opts:" .. x.key, button = state.opts[x.key] and "Masquer les options" or string.format(ns.Tr("Options (%d)"), kids),
+      run = function() state.opts[x.key] = not state.opts[x.key] or nil; draw() end }, right)
   end
   local left = TEXT_X
   if x.icon then row.icon:SetTexture(x.icon); row.icon:Show(); left = TEXT_X + 40 end
@@ -832,6 +896,7 @@ draw = function()
   if not v or not v:IsShown() then return end
   local q = hub.query or ""
   local list, per = {}, {}
+  wipe(state.kids)
   if q ~= "" then list, per = compute(state.cat, q)
   else
     local cats = tabCats(tabOf(state.cat))
@@ -839,7 +904,7 @@ draw = function()
     for _, c in ipairs(cats) do
       local open = c.key == state.cat and not state.shut
       list[#list + 1] = { topic = c, open = open }
-      if open then for _, x in ipairs((compute(c.key, ""))) do list[#list + 1] = x end end
+      if open then for _, x in ipairs(c.key == "decouvrir" and (compute(c.key, "")) or shortRows(c.key, c)) do list[#list + 1] = x end end
     end
   end
   state.list = list
@@ -919,6 +984,10 @@ function ns:ShowSettings(what)
       if not cat and r.key == what then
         -- Option repliée sous une autre qui est coupée : c'est celle-ci qu'on montre
         while r.parent and not unfolded(r) and ns.ConfortRow(r.parent) do r = ns.ConfortRow(r.parent) end
+        -- (rangée dans les options d'une aide, ou sous « Plus de réglages » : ouvert)
+        local o = owner(r)
+        if o then state.opts[o.key] = true end
+        if MAIN[g.cat] and not MAIN[g.cat][(o or r).key] then state.all[g.cat] = true end
         cat, focus, guildSide = g.cat, r.key, g.side == "guild" or g.cat == "guilde"
       end
     end

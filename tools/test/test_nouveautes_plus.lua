@@ -34,7 +34,7 @@ SlashCmdList.WFOPTIMIZER("notes")
 local f = WFOUpdateNotesFrame
 check("fenêtre ouverte sur ta version (3.10.3)", f._shown and f.shownV == "3.10.3", f.shownV)
 local function notesOf(v) for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == v then return n end end end
--- (la 3.10.0 : la tournée de quêtes, coupée pour tout le monde depuis la 3.10.2, n'a plus de bouton Ouvrir)
+-- (la 3.10.0 : la tournée de quêtes, retirée depuis, n'a plus de bouton Ouvrir)
 ns:ShowUpdateNotes({ notesOf("3.10.0") })
 do
   local tour

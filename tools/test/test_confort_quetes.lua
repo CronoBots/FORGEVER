@@ -86,162 +86,41 @@ GameTooltip._lines = {}
 
 LOADED_ADDONS = { FORGEVER = true }
 ns = LoadAddon("FORGEVER")
--- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
-for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 local fails = 0
 local function check(label2, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label2 .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 geterrorhandler = function() return function(e) check("aucune erreur", false, e) end end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
-for _, k in ipairs({ "questValue" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 
 -- Données -----------------------------------------------------------------------------------------------------------
 local maps, bad = 0, 0
 for id, raw in pairs(ns.CONFORT_QUEST_PINS) do
   maps = maps + 1
   for line in raw:gmatch("[^\n]+") do
-    if not (line:match("^![%d.]+,[%d.]+,o?%d+$") or line:match("^%?[%d.]+,[%d.]+,o?%d+,[%d/]+$") or line:match("^~[%d.,;|]+$") or line:match("^%d+|%-?%d+|%d+|%d+|[HA]?|")) then bad = bad + 1; print(id, line) end
+    if not (line:match("^![%d.]+,[%d.]+,o?%d+$") or line:match("^%?[%d.]+,[%d.]+,o?%d+,[%d/]+$") or line:match("^%d+|%-?%d+|%d+|%d+|[HA]?|")) then bad = bad + 1; print(id, line) end
   end
 end
 check("données de la carte lisibles", maps > 40 and bad == 0, bad)
 
--- Carte du monde ----------------------------------------------------------------------------------------------------
-local map = ns._ConfortQuestMap
-local function ouvrir() WorldMapFrame:Hide(); WorldMapFrame:Show(); RunTimers() end
+-- Quêtes pour toi maintenant (page d'un donjon, partage) -------------------------------------------------------------
+local lib = ns._QuestLib
 local function dirty() FireEvent("QUEST_LOG_UPDATE"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers() end
-local function chez(who)
-  for i = 1, map.used do
-    local s = map.pins[i].spot
-    if s and s.who[who] then return s, s.who[who], map.pins[i] end
-  end
-end
-local function prend(w, id) for _, q in ipairs(w and w.take or {}) do if q.id == id then return true end end return false end
--- (pour le test : « L'aiguillon du scorpide » devient une quête du Gouffre de Ragefeu)
-local RF = 2437
-ns.INST_QUESTS[RF] = ns.INST_QUESTS[RF] or {}
-local fake = (ns.INST_QUESTS[RF][1] or "1|"):gsub("^%d+", "789")
-table.insert(ns.INST_QUESTS[RF], fake)
-check("carte fermée : rien de dessiné", map.used == 0)
-ouvrir()
-local s, w, pin = chez("3143")
-check("Gornek : une quête à prendre", prend(w, 788), map.used)
--- Ce que valent ses quêtes (Recompenses.lua) : une étoile si l'une vaut le détour, plus pâle si toutes sont peu utiles
-do
-  local real = ns.QuestValue
-  local setA = MockFrame.SetAlpha
-  MockFrame.SetAlpha = function(f, a) rawset(f, "_a", a) end
-  ns.QuestValue = function(id) return { tier = id == 788 and "top" or "ok", reps = {}, items = 0 } end
-  ouvrir(); local _, _, p = chez("3143")
-  check("une quête qui vaut le détour : étoile sur le « ! »", p and p.star and p.star:IsShown())
-  ns.QuestValue = function() return { tier = "low", reps = {}, items = 0 } end
-  ouvrir(); _, _, p = chez("3143")
-  check("toutes peu utiles : pas d'étoile, « ! » plus pâle", p and not p.star:IsShown() and rawget(p.tex, "_a") == 0.75, p and rawget(p.tex, "_a"))
-  ns:SetConfort("questValue", false); ouvrir(); _, _, p = chez("3143")
-  check("option coupée : le « ! » habituel", p and not p.star:IsShown() and rawget(p.tex, "_a") == 1)
-  ns:SetConfort("questValue", true); ns.QuestValue = real; MockFrame.SetAlpha = setA
-end
-local LEVEL
-map.holder.SetFrameLevel = function(_, v) LEVEL = v end
-ouvrir(); s, w, pin = chez("3143")
-check("repères au-dessus des terres explorées et des lieux, sous la guilde", LEVEL == ns.MapPinLevel() + 1 and LEVEL > 2002, LEVEL)
-check("préalable pas rendue : quête cachée", not prend(w, 789) and not prend(w, 3087))
-check("à sa place sur la carte", s and math.abs(s.x - 0.421) < 1e-6 and math.abs(s.y - 0.683) < 1e-6)
-DONE[788] = true; dirty(); ouvrir()
-s, w = chez("3143")
-check("préalable rendue : la suite apparaît", prend(w, 789) and not prend(w, 788))
-check("quête de ta classe et de ta race seulement", prend(w, 3087) and not prend(w, 3088) and not prend(w, 3082))
-quete(789, true, "L'aiguillon du scorpide"); dirty(); ouvrir()
-s, w, pin = chez("3143")
-check("terminée : « ? » chez celui qui l'attend", s and s.turnin and w.give[1] == 789 and not prend(w, 789))
-
--- Souris : infobulle sans voler le clic à la carte
-for i = 1, map.used do local p = map.pins[i]; p.IsMouseOver = function(f) return rawget(f, "_mouse") or false end end
-rawset(pin, "_mouse", true); GameTooltip:Hide()
-map.holder._scripts.OnUpdate(map.holder, 0.2)
-check("infobulle : donneur et quête", GameTooltip._shown and GameTooltip._lines[1] == "Gornek" and GameTooltip._lines[2]:find("L'aiguillon du scorpide", 1, true) ~= nil, GameTooltip._lines[2])
-check("quête de donjon : petit blason sur le repère", pin.inst and pin.inst:IsShown())
-local all = table.concat(GameTooltip._lines, " | ")
-check("quête de donjon : Maj + clic pour ouvrir le donjon", all:find("Maj + clic : ouvrir", 1, true) ~= nil, all)
-check("quêtes à prendre : les niveaux où elles rapportent de l'expérience", all:find("%(%d+%-%d+%)") ~= nil, all)
-local opened
-local realOpen = ns._OpenInstance
-ns._OpenInstance = function(zid, tab, q) opened = { zid, tab, q } end
-IsShiftKeyDown = function() return false end
-map.shiftClick(nil, "LeftButton")
-check("clic simple : la carte garde son clic", opened == nil)
-IsShiftKeyDown = function() return true end
-map.shiftClick(nil, "LeftButton")
-check("Maj + clic : la page du donjon, sur cette quête", opened and opened[1] == RF and opened[2] == "quests" and opened[3] == 789, opened and opened[3])
-IsShiftKeyDown = function() return false end
-ns._OpenInstance = realOpen
-rawset(pin, "_mouse", false); map.holder._scripts.OnUpdate(map.holder, 0.2)
-check("souris partie : infobulle fermée", not GameTooltip._shown)
--- Repère sans quête de donjon : pas de blason
-local plain = 0
-for i = 1, map.used do if not map.pins[i].inst:IsShown() then plain = plain + 1 end end
-check("autres repères : pas de blason", plain > 0, plain)
-
--- Réglages
-ns:SetConfort("mapQuestGivers", false)
-check("« ! » coupés : seulement les « ? »", map.used >= 1 and (function() for i = 1, map.used do if not map.pins[i].spot.turnin then return false end end return true end)())
-ns:SetConfort("mapQuestGivers", true); ns:SetConfort("mapQuestTurnins", false)
-s, w = chez("3143"); check("« ? » coupés", s and not s.turnin)
-ns:SetConfort("mapQuestTurnins", true)
-PLAYER.level = 30; dirty(); ouvrir()
-local gris = map.used
-ns:SetConfort("mapQuestsGrey", true)
-s = chez("3143"); check("quêtes grises : montrées si tu le veux", gris < map.used and s ~= nil, gris .. " / " .. map.used)
-ns:SetConfort("mapQuestsGrey", false); PLAYER.level = 5; dirty(); ouvrir()
-
--- Trajets
-check("trajet d'un PNJ qui marche", map.nLines > 0, map.nLines)
-ns:SetConfort("mapQuestNoRoutes", true); check("trajets cachés", map.nLines == 0 and map.used > 0)
-ns:SetConfort("mapQuestNoRoutes", false)
-
--- Continent
-MAP = 1414; WorldMapFrame:OnMapChanged(); RunTimers()
-local x, y = map.used > 0 and map.pins[1].spot.x or 0, map.used > 0 and map.pins[1].spot.y or 0
-check("continent : repères dans le rectangle de la zone", map.used > 0 and x >= 0.5 and x <= 0.7 and y >= 0.2 and y <= 0.6, x .. " " .. y)
-check("continent : sans trajet", map.nLines == 0)
-ns:SetConfort("mapQuestsContinent", false); check("continent coupé", map.used == 0)
-ns:SetConfort("mapQuestsContinent", true); MAP = 1411; WorldMapFrame:OnMapChanged(); RunTimers()
-
--- Livres des bibliothécaires
-local livre, objet = next(ns.CONFORT_QUEST_BOOKS)
-local function montre(id)
-  for i = 1, map.used do for _, e in ipairs(map.pins[i].spot.who) do if prend(e, id) then return true end end end
-  return false
-end
-local carte
-for m, raw in pairs(ns.CONFORT_QUEST_PINS) do
+local function prend(id) lib.refresh(); local q = lib.questInfo(id); return q ~= nil and lib.available(q) end
+check("une quête à prendre à ton niveau", prend(788))
+check("préalable pas rendue : pas encore", not prend(789) and not prend(3087))
+DONE[788] = true
+check("préalable rendue : la suite s'ouvre", prend(789) and not prend(788))
+check("quête de ta classe et de ta race seulement", prend(3087) and not prend(3088) and not prend(3082))
+PLAYER.level = 30; check("devenue grise : plus proposée", not prend(789)); PLAYER.level = 5
+do -- Livres des bibliothécaires : seulement avec le livre dans les sacs
+  PLAYER.level = 60
+  local n, sans = 0, 0
   for q, it in pairs(ns.CONFORT_QUEST_BOOKS) do
-    if raw:find("\n" .. q .. "|", 1, true) and not raw:match("\n" .. q .. "|%d+|%d+|%d+|A") then carte, livre, objet = m, q, it end
+    if prend(q) then sans = sans + 1 end
+    BAG[it] = 1; if prend(q) then n = n + 1 end; BAG[it] = nil
   end
+  check("livres : proposés seulement avec le livre dans les sacs", sans == 0 and n > 0, sans .. " / " .. n)
+  PLAYER.level = 5
 end
-if carte then
-  MAP = carte; PLAYER.level = 60; dirty(); ouvrir()
-  local avant = montre(livre)
-  BAG[objet] = 1; ouvrir()
-  check("livre : quête montrée seulement avec le livre dans les sacs", not avant and montre(livre), livre)
-  BAG[objet] = nil; MAP = 1411; PLAYER.level = 5; dirty(); ouvrir()
-end
-LOADED_ADDONS.Questie = true; ns:SetConfort("mapQuestsGrey", true)
-check("Questie installé : nos repères restent", map.used > 0)
-LOADED_ADDONS.Questie = nil; ns:SetConfort("mapQuestsGrey", false)
-check("sans Questie : pareil", map.used > 0)
-
--- Infobulle des PNJ -------------------------------------------------------------------------------------------------
-local function bulle(data) local t = { _lines = {}, AddLine = function(b, l) b._lines[#b._lines + 1] = l end }; ns._ConfortNpcTip(t, data); return t._lines end
-local GORNEK = { guid = "Creature-0-4170-1-12-3143-000012" }
-local l = bulle(GORNEK)
-local function at(icon) for i, x in ipairs(l) do if x:find(icon, 1, true) then return i end end end
-check("infobulle : à rendre puis à prendre", #l >= 2 and at("ActiveQuestIcon") == 1 and (at("AvailableQuestIcon") or 0) > 1, #l)
-check("… sous chaque quête, ce qu'elle rapporte (Recompenses.lua)", l[2] and l[2]:find(" XP", 1, true) ~= nil, l[2])
-check("nom français de la quête", table.concat(l, "\n"):find("[1] ", 1, true) ~= nil)
-HERE = 9; check("dans une cave : la carte de la zone sert", #bulle(GORNEK) == #l); HERE = 1411
-check("autre PNJ : rien", #bulle({ guid = "Creature-0-4170-1-12-999999-000012" }) == 0)
-check("identité secrète : rien, sans erreur", #bulle({ guid = SECRET }) == 0)
-check("joueur : rien", #bulle({ guid = "Player-4170-0012" }) == 0)
-ns:SetConfort("npcQuestTip", false); check("option coupée : rien", #bulle(GORNEK) == 0); ns:SetConfort("npcQuestTip", true)
 
 -- Objets de quête dans les infobulles (quête 789, objet 4862 : queue de scorpide, sur les scorpides 3124…)
 local griffe = tonumber(ns.CONFORT_QUEST_DROPS[789]:match("^(%d+):"))
@@ -484,7 +363,7 @@ ns:SetConfort("mapFade", false); FireEvent("PLAYER_STARTED_MOVING"); check("coup
 
 -- Niveaux des zones -----------------------------------------------------------------------------------------------------
 local zone = ns._ConfortZone
-ouvrir(); check("niveau de la zone", zone.frame and zone.frame._shown and zone.frame.text._text == "Niveau 1-10", zone.frame and zone.frame.text._text)
+WorldMapFrame:Hide(); WorldMapFrame:Show(); RunTimers(); check("niveau de la zone", zone.frame and zone.frame._shown and zone.frame.text._text == "Niveau 1-10", zone.frame and zone.frame.text._text)
 MAP = 1414; WorldMapFrame:OnMapChanged(); check("continent : pas de niveau en haut", not zone.frame._shown)
 label.Name:SetText("Durotar"); zone.label._scripts.OnUpdate(zone.label)
 check("zone survolée : (1-10) à côté du nom", zone.label.text._shown and zone.label.text._text == "(1-10)", zone.label.text._text)

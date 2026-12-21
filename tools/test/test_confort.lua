@@ -311,7 +311,7 @@ end
 
 -- Mot-clé tapé puis clic ailleurs : la page est redessinée, la saisie est gardée
 do
-  ns:ShowSettings("social")
+  ns:ShowSettings("keywordOn")
   local box
   local function seek(f)
     for _, w in ipairs(rawget(f, "ctl") or {}) do if w.r and w.r.key == "keyword" then box = w end end

@@ -82,8 +82,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Quêtes de donjon** : où rendre chaque quête, où tu en es, ce qu'elle rapporte et jusqu'à quel niveau, un conseil,
   l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Les quêtes manquées (une
   autre a pris leur place), celles qui demandent un métier et celles pas encore dans le jeu sont dites ; chaque étape
-  d'une suite a ses boutons « Carte » et « Journal », avec ce que tu reçois en plus et les récompenses plus loin. Sur la carte du monde, un
-  petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
+  d'une suite a ses boutons « Carte » et « Journal », avec ce que tu reçois en plus et les récompenses plus loin.
 - **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, zone, quêtes à faire, améliorations), en cartes ou en
   liste compacte, tranches de niveaux repliables (gardées d'une fois sur l'autre) ou masquées d'un clic droit, raids
   rangés par taille, territoire de l'entrée, étiquette « Nouveau » des donjons ajoutés par Forever, niveaux en couleur,
@@ -295,8 +294,6 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Compteur de farm :** l'or de ton butin et les po par heure (pièces, prix de l'hôtel des ventes ; l'équipement gris, blanc ou vert au prix du marchand). Il s'allume et se coupe d'un bouton posé sur ta barre d'action, ou avec `/wfo farm`.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom, bouton de l'objet à utiliser. L'infobulle d'un monstre dit ce qu'il peut donner pour tes quêtes, ta progression et sa chance.
 - **Flèche :** vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Si c'est plus rapide, elle passe par les vols que tu connais, les bateaux et les zeppelins. À pied, elle suit le relief du jeu et contourne montagnes et ravins.
-- **Tournée de quêtes :** sans rien de choisi, la flèche te mène de quête en quête dans ta zone, dans l'ordre le plus court pour prendre, faire et rendre ; la carte montre les étapes numérotées et le chemin. Clic droit sur la flèche : passer une étape. Les quêtes qui valent le détour passent en premier, celles qui ne rapportent presque rien sont laissées de côté (réglable).
-- **Ce que rapporte chaque quête :** sur la carte, chez les PNJ et dans la tournée, l'expérience pour ton niveau, l'argent (retenu dès que le jeu le montre), les réputations et la récompense qui t'améliore. Une étoile sur celles qui valent le détour (objet qui t'améliore, réputation qui te rapproche d'un objet de l'intendant, beaucoup d'expérience) ; « peu utile » sur celles qui ne rapportent presque rien et n'ouvrent aucune suite.
 - **Page JcJ :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces JcJ qui t'amélioreraient. Le champ de bataille de l'appel aux armes est affiché en haut, avec les jours qui restent.
 - **Classement JcJ de la guilde :** podium, course aux rangs, trophées de la semaine, ta place et le rival à rattraper.
 - **Sorts et recettes à apprendre :** maintenant, bientôt, plus tard, bloqués (talent ou rang manquant), appris par une quête de classe, déjà appris avec leur prix ; techniques de familier et grimoires du démoniste ; prix avec la réduction de réputation et de grade JcJ ; clic droit pour ignorer un sort ou une recette (hors du prix, des rappels et de « Tout apprendre ») ; recettes de l'autre camp sur demande, donneur des quêtes de recette, sources des recettes favorites sur la carte.
@@ -308,7 +305,7 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Acheter une amélioration :** hôtel des ventes ouvert, un clic sur une amélioration ou un souhait la prépare dans l'onglet FORGEVER ; tu cliques sur « Acheter », puis tu confirmes. Objets « … de l'aigle » proposés, fourchette de niveau, plusieurs emplacements, prix maximum libre, tri par colonne ; tes propres enchères ne comptent plus dans le prix le plus bas.
 - **Objets marqués :** Alt + clic droit sur un objet de tes sacs : à vendre, puis à garder. Un objet à garder n'est jamais vendu, ni proposé à la vente ou à jeter.
 - **Répondre à ta place (coupé au départ) :** invocations, résurrections, esprit libéré en champ de bataille, invitations de guilde refusées.
-- **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
+- **Carte et voyages :** objectifs de tes quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
 - **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.
 - **Discussion et groupe :** invitations par mot-clé, duels refusés, copier la discussion, remercier ceux qui te renforcent.
 - **Minicarte :** boutons des autres addons rangés dans une barre, minicarte carrée.

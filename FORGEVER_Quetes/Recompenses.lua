@@ -13,10 +13,6 @@ local function ask(f, ...)
   local ok, a = pcall(f, ...)
   if ok then return a end
 end
--- Dans un calcul en arrière-plan (la tournée, Chemins.lua) : rend la main au jeu quand l'image a assez duré.
--- Ailleurs (une infobulle), ne fait rien. (Jamais appelé sous un pcall : Lua 5.1 ne sait pas y faire une pause.)
-local function breathe() local C = ns.Chemins; if C and C.breathe then C.breathe() end end
-
 ---------------------------------------------------------------------------
 -- Lecture de la base, quête par quête (gardée)
 ---------------------------------------------------------------------------
@@ -87,13 +83,6 @@ local function learnMoney(id, copper)
   id, copper = num(id), num(copper)
   if id and id > 0 and copper and copper >= 0 and ns.db then moneyDB()[id] = copper end
 end
-local function seenQuest()
-  local id = num(ask(GetQuestID))
-  if id and id > 0 then learnMoney(id, ask(GetRewardMoney)) end
-end
-ns.ConfortEvent("questValue", "QUEST_DETAIL", seenQuest)
-ns.ConfortEvent("questValue", "QUEST_COMPLETE", seenQuest)
-
 ---------------------------------------------------------------------------
 -- Réputations qui t'apportent quelque chose : celles dont l'intendant vend une amélioration que tu peux porter et pas
 -- encore acheter (RepReqsData.lua). Refait quand ton équipement, ta spé ou ton niveau change.
@@ -101,10 +90,8 @@ ns.ConfortEvent("questValue", "QUEST_COMPLETE", seenQuest)
 local useful = {}
 local function usefulFactions(level)
   if useful.gen == ns.valGen and useful.level == level then return useful.set end
-  local set, n = {}, 0
+  local set = {}
   for item, req in pairs(ns.REP_REQS or {}) do
-    n = n + 1
-    if n % 16 == 0 then breathe() end
     local d = ns.DBItem(item)
     if d and d.loc and ns:CanWear(d) then
       local need = 0
@@ -180,7 +167,6 @@ function ns.QuestValue(id, qLevel)
   -- Objets : le meilleur pour toi
   local pending = false
   for _, item in ipairs(e.items) do
-    breathe()
     local link, wait = wearable(item)
     pending = pending or wait
     local diff, pct
@@ -204,20 +190,19 @@ function ns.QuestValue(id, qLevel)
   if not pending then memo[id] = v end
   return v
 end
--- Une réputation a bougé : les verdicts sont refaits
-ns.ConfortEvent("questValue", "UPDATE_FACTION", function() useful.rep = (useful.rep or 0) + 1 end)
+-- Une réputation a bougé : les verdicts sont refaits ; une quête est ouverte chez un PNJ : son argent est retenu
+local watch = CreateFrame("Frame")
+for _, e in ipairs({ "UPDATE_FACTION", "QUEST_DETAIL", "QUEST_COMPLETE" }) do watch:RegisterEvent(e) end
+watch:SetScript("OnEvent", function(_, event)
+  if event == "UPDATE_FACTION" then useful.rep = (useful.rep or 0) + 1 return end
+  -- (l'argent de la quête que le PNJ te montre)
+  local id = num(ask(GetQuestID))
+  if id and id > 0 then learnMoney(id, ask(GetRewardMoney)) end
+end)
 
 ---------------------------------------------------------------------------
--- Texte : une étoile (celle des marques de raid : les polices du jeu n'ont pas « ★ ») ou « peu utile » après le nom,
--- puis une ligne courte des récompenses
+-- Texte : une ligne courte des récompenses (page d'un donjon)
 ---------------------------------------------------------------------------
-ns.QUEST_STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t"
-function ns.QuestValueMark(v)
-  if not v then return "" end
-  if v.tier == "top" then return " " .. ns.QUEST_STAR end
-  if v.tier == "low" then return " |cff9d9d9d(" .. ns.FrEn("peu utile", "not worth it") .. ")|r" end
-  return ""
-end
 function ns.QuestValueText(v)
   if not v then return nil end
   local parts = {}
@@ -240,13 +225,5 @@ function ns.QuestValueText(v)
   end
   if #parts == 0 then return nil end
   return table.concat(parts, " · ")
-end
--- Lignes d'infobulle sous le nom d'une quête (rien si l'option est coupée ou la quête inconnue)
-function ns.QuestValueLine(tip, id, qLevel, indent)
-  if not ns:ConfortOn("questValue") then return 0 end
-  local text = ns.QuestValueText(ns.QuestValue(id, qLevel))
-  if not text then return 0 end
-  tip:AddLine((indent or "      ") .. text, 0.72, 0.74, 0.78, true)
-  return 1
 end
 ns._QuestValue = { entry = entry, useful = function() return usefulFactions(num(ask(UnitLevel, "player")) or 1) end } -- (tests)

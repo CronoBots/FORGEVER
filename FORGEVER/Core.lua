@@ -789,8 +789,8 @@ ns.ON_BEFORE_3_10 = {
   "ahShare", "ahTab", "arrow", "autoRecipes", "autoRepair", "bagArrows", "bookAlert", "bossAlert", "breathAlert",
   "cameraZoom", "cdAlert", "charSheet", "chatHistory", "copyChat", "craftTimeLeft", "dockTimer", "dungeonWindow",
   "durability", "fadeMoving", "flightMapNow", "flightRemind", "flightTimes", "guildBankShare", "itemCounts",
-  "lootAlert", "lootToast", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapQuests", "mapShare",
-  "mapZoneLevel", "moveWindows", "nodeSkillTip", "npcLoot", "npcQuestTip", "petAlert", "petTeach", "questDropTip",
+  "lootAlert", "lootToast", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapShare",
+  "mapZoneLevel", "moveWindows", "nodeSkillTip", "npcLoot", "petAlert", "petTeach", "questDropTip",
   "questItem", "questReward", "questSellCoin", "questShare", "questXP", "quickLoot", "quiverAmmo", "recipeTip",
   "restock", "rollAdvice", "sellJunk", "setArrows", "setPrompt", "shareErrors", "specMessages", "spellbookTrainer",
   "tooltip", "tooltipBis", "trainerAlert", "updateNotes"
@@ -870,7 +870,10 @@ function ns:InitDB()
   -- fenêtre, dernier jeu choisi, option, bouton du menu et info de la barre oubliés, profils de réglages compris ;
   -- lueur sur le sort d'un buff manquant dans les barres retirée aussi (« juste le message dans le cadre avec l'icône »)
   -- 19/12/2026 : tri des sacs à l'ouverture retiré (« le tri automatique est inutile », il bloquait le jeu une seconde)
-  local GONE = { "guildGames", "buffBar", "bagSort" }
+  -- 21/12/2026 : quêtes suggérées sur la carte et chez les PNJ, tournée de la flèche et étoile des quêtes, coupées
+  -- depuis la 3.10.2, retirées (« Supprime les modules inutiles », choix : aides de quêtes en pause)
+  local GONE = { "guildGames", "buffBar", "bagSort", "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsContinent", "mapQuestsGrey", "mapQuestNoRoutes",
+    "npcQuestTip", "questTour", "questTourLow", "questValue" }
   db.gameStats, db.jeuxPos, db.jeu = nil, nil, nil
   if type(db.frozen310) == "table" then for _, k in ipairs(GONE) do db.frozen310[k] = nil end end
   local function drop(list, key)

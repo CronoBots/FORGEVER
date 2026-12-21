@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : Quests
 ## Title-frFR: FORGEVER : Quêtes
-## Notes: Quests on the map, best route through your zone, dungeon and class quests, quest rewards.
-## Notes-frFR: Quêtes sur la carte, tournée de ta zone, quêtes des donjons et de classe, récompenses des quêtes.
+## Notes: Your objectives on the map, target button, dungeon and class quests, quest rewards.
+## Notes-frFR: Tes objectifs sur la carte, bouton de cible, quêtes des donjons et de classe, récompenses des quêtes.
 ## Author: Vincent
 ## Version: 3.10.3
 ## Dependencies: FORGEVER
@@ -20,7 +20,6 @@ ObjectifsData.lua
 RecompensesData.lua
 RecompensesForever.lua
 Recompenses.lua
-Tournee.lua
 ConfortQuetesData.lua
 ConfortQuetesFRData.lua
 ConfortButinQuetesData.lua

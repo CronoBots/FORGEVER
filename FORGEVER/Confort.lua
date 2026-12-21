@@ -56,20 +56,6 @@ ns.CONFORT_TABS = {
 -- order : place du groupe dans son sujet (50 sans précision, puis l'ordre d'arrivée)
 local LIST, BY_KEY = {}, {}
 ns.CONFORT_ROWS = LIST
--- Aides coupées pour tout le monde en attendant de meilleures données (demandé le 13/12/2026 : elles proposaient des
--- quêtes inutiles ou fausses) : elles ne travaillent plus, et leur ligne et celles qui en dépendent quittent les
--- Réglages ; le choix de chaque joueur reste enregistré, pour le jour où elles reviennent.
-local PAUSED = { mapQuests = true, npcQuestTip = true, questTour = true, questValue = true }
-ns.CONFORT_PAUSED = PAUSED
-local function pausedRow(r)
-  for _ = 1, 8 do
-    if not r then return false end
-    if PAUSED[r.key] or PAUSED[r.owner] then return true end
-    r = r.parent and BY_KEY[r.parent]
-  end
-  return false
-end
-function ns.ConfortIsPaused(key) return pausedRow(BY_KEY[key]) or PAUSED[key] == true end
 local SAY_WAIT, sayPlace = {}, nil -- (« Un mot à l'écran », plus bas)
 function ns.ConfortDefine(cat, group, rows, order)
   -- Même sujet, même titre : un seul groupe (chaque fichier y ajoute ses lignes, à la suite)
@@ -98,12 +84,6 @@ function ns.ConfortDefine(cat, group, rows, order)
   for i = #SAY_WAIT, 1, -1 do
     local w = SAY_WAIT[i]
     if BY_KEY[w[1]] and sayPlace(w[1], w[2]) then table.remove(SAY_WAIT, i) end
-  end
-  for _, r in ipairs(rows) do
-    if pausedRow(r) then
-      local was = r.hide
-      r.hide = function() if pausedRow(r) then return true end return was and was() or false end
-    end
   end
   return g
 end
@@ -222,7 +202,6 @@ function ns._OfaProfileConfort(qol)
 end
 -- L'aide doit-elle travailler ? (option active, et son option mère aussi)
 function ns:ConfortOn(key)
-  if PAUSED[key] then return false end
   local v = self:Confort(key)
   if not v or v == 0 or v == "off" then return false end
   local r = BY_KEY[key]
@@ -334,7 +313,6 @@ function ns.ConfortCalm(name, fn)
 end
 
 function ns:SetConfort(key, v)
-  if PAUSED[key] then return false end -- (coupée pour tout le monde : le choix enregistré ne bouge pas)
   local r = BY_KEY[key]
   if ns.db and ns.db.frozen310 then ns.db.frozen310[key] = nil end -- (désormais un choix du joueur)
   if r and r.set then

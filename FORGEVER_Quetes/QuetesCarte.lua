@@ -15,6 +15,39 @@ local function str(v) return type(v) == "string" and v ~= "" and v or nil end
 local function num(v) return type(v) == "number" and v or nil end
 local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, a = pcall(fn, ...); if ok then return a end end
 
+---------------------------------------------------------------------------
+-- Lieux des objectifs (ObjectifsData.lua), lus carte par carte
+---------------------------------------------------------------------------
+local ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"
+local VAL = {}
+for i = 1, #ABC do VAL[ABC:byte(i)] = i - 1 end
+local spotMemo = {}
+-- { [quête] = { ["m1"] = { { x, y, r }, … } } } ; x, y de 0 à 100, r en mètres
+local function spots(map)
+  local s = spotMemo[map]
+  if s ~= nil then return s end
+  s = {}
+  local raw = ns.QUEST_SPOTS and ns.QUEST_SPOTS[map]
+  for line in (raw or ""):gmatch("[^\n]+") do
+    local q, rest = line:match("^(%d+) (.*)$")
+    if q then
+      local t = {}
+      for key, code in rest:gmatch("(%a%d)(%S+)") do
+        local list = {}
+        for i = 1, #code - 4, 5 do
+          local b = { code:byte(i, i + 4) }
+          list[#list + 1] = { x = (VAL[b[1]] * 64 + VAL[b[2]]) / 40.95, y = (VAL[b[3]] * 64 + VAL[b[4]]) / 40.95, r = VAL[b[5]] * 5 }
+        end
+        t[key] = list
+      end
+      s[tonumber(q)] = t
+    end
+  end
+  spotMemo[map] = s
+  return s
+end
+ns._QuestSpots = spots -- (bouton de cible, page d'un donjon)
+
 -- Sortes d'objectifs : couleur de la zone et image au centre
 local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }
 local LOOK = {

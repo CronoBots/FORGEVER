@@ -48,7 +48,7 @@ function ns.GuildLoaded() return (running and running.guild and ns.GuildSpaceLoa
 ns.MODULES = {
   { name = "FORGEVER_JcJ", label = "JcJ", desc = "Champs de bataille notés, aide pendant la partie, page JcJ." },
   { name = "FORGEVER_HV", label = "Hôtel des ventes", desc = "L'onglet FORGEVER dans l'hôtel des ventes, les prix partagés de la guilde." },
-  { name = "FORGEVER_Quetes", label = "Quêtes", desc = "Quêtes sur la carte, tournée de ta zone, quêtes des donjons et de classe, récompenses." },
+  { name = "FORGEVER_Quetes", label = "Quêtes", desc = "Tes objectifs sur la carte, bouton de cible, quêtes des donjons et de classe, récompenses." },
   { name = "FORGEVER_HautsFaits", label = "Hauts faits", desc = "La collection d'origine de WoW recréée pour Forever, annoncée comme dans le jeu, et son classement." },
   { name = "FORGEVER_Heritage", label = "Héritage", desc = "Les défis Héritage du jeu et leurs points, avec un guide d'évolution complet." },
   { name = "FORGEVER_Familiers", label = "Familiers", desc = "Pour les chasseurs : familles, techniques à apprendre, bêtes à apprivoiser, repas du familier." },

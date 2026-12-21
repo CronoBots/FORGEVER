@@ -2925,6 +2925,15 @@ function ns._OffSearch(sb, on)
   for _, t in ipairs(e or {}) do t:SetShown(on and true or false) end
   return (on and e) and true or false
 end
+-- Place de la recherche : dans l'en-tête, ou dans le cadre donné (l'accueil la met en grand, à côté de ses cartes)
+function ns._PlaceSearch(slot)
+  local sb = hub and hub.searchBox
+  if not sb or rawget(sb, "slot") == (slot or false) then return end
+  sb.slot = slot or false
+  sb:ClearAllPoints()
+  if slot then sb:SetParent(slot); sb:SetPoint("TOPLEFT", slot); sb:SetPoint("BOTTOMRIGHT", slot)
+  else sb:SetParent(hub.header); sb:SetSize(260, 30); sb:SetPoint("RIGHT", hub.gearButton, "LEFT", -8, 0) end
+end
 local function styleSearch(sb)
   local s, a = skin(), accent()
   sb.box:SetColors(s.panel, sb.focus and a or s.border)
@@ -5145,7 +5154,8 @@ function ns:ShowHub(page)
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
   end
-  -- Recherche de l'en-tête : texte de la page et invite adaptée
+  -- Recherche de l'en-tête : texte de la page et invite adaptée ; en haut à droite, sauf sur l'accueil (HubAccueil.lua)
+  if hub.page ~= "home" then ns._PlaceSearch() end
   local sb = hub.searchBox
   local typed = hub.query or hub.find or ""
   if sb:GetText() ~= typed and not sb.wait then sb:SetText(typed) end

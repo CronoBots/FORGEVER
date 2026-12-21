@@ -3,8 +3,6 @@
 dofile("tools/test/wowmock.lua")
 NEW_PLAYER = true
 ns = LoadAddon("FORGEVER")
--- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
-for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 local SAID = {}
 local setText = MockFrame.SetText
 MockFrame.SetText = function(self, t) SAID[#SAID + 1] = tostring(t); return setText(self, t) end
@@ -47,14 +45,14 @@ end)())
 
 -- « Tout allumer » : les nouveautés (avec la fonction dont elles dépendent), puis les fonctions conseillées
 ns.ConfortRow("newFeatures").run()
-check("nouveautés allumées, la flèche avec la tournée de quêtes", ns:Confort("questTour") == true and ns:Confort("arrow") == true
-  and ns:ConfortOn("questTour") == true and ns:Confort("bagIlvl") == true)
+check("nouveautés allumées, avec la fonction dont elles dépendent", ns:ConfortOn("questShareSync") == true and ns:Confort("questShare") == true
+  and ns:Confort("bagIlvl") == true)
 ns:SetConfort("quickLoot", false)
 ns.ConfortRow("suggestedAll").run()
 local off = {}
 for _, k in ipairs(ns.ON_BEFORE_3_10) do if ns.ConfortRow(k) and ns:Confort(k) ~= true then off[#off + 1] = k end end
 check("fonctions conseillées : toutes allumées", #off == 0 and ns.opts.tooltip == true and ns:Confort("mapFog") == true, table.concat(off, " "))
-check("chacune se coupe ensuite à part", ns:SetConfort("mapFog", false) and ns:Confort("mapFog") == false and ns:Confort("mapQuests") == true)
+check("chacune se coupe ensuite à part", ns:SetConfort("mapFog", false) and ns:Confort("mapFog") == false and ns:Confort("mapLandmarks") == true)
 
 -- Joueur qui avait l'addon (3.9.10) : ce qu'il avait reste, ce qu'il avait coupé aussi
 WFO_DB = { optsV = 10, opts = { sellJunk = false, tooltip = true }, confort = { quickLoot = false } }
@@ -62,7 +60,7 @@ ns:InitDB()
 check("ancien joueur : ce qui était allumé le reste", ns.opts.tooltip == true and ns.opts.bossAlert == true
   and ns:Confort("mapFog") == true and ns:Confort("arrow") == true and ns:Confort("restock") == true)
 check("… et ce qu'il avait coupé reste coupé", ns.opts.sellJunk == false and ns:Confort("quickLoot") == false)
-check("… les nouveautés restent coupées", ns:Confort("bagIlvl") == false and ns:Confort("questTour") == false)
+check("… les nouveautés restent coupées", ns:Confort("bagIlvl") == false and ns:Confort("groupFinder") == false)
 check("… « Réglages de départ » : son ancien départ", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == true
   and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == true and select(2, ns.ConfortDefault(ns.ConfortRow("bagIlvl"))) == false)
 check("… une seule fois : couper ensuite tient", (function()

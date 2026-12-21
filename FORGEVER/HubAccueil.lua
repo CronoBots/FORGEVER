@@ -1,6 +1,7 @@
--- FORGEVER — Mon personnage : l'accueil (21/12/2026, choix « Ton héros ») : ton personnage en 3D et sa progression à
--- gauche ; à droite, ce qu'il y a à faire et les plus gros gains ; en bas, une carte par sujet, seulement ceux des
--- modules activés. Un clic mène partout à l'endroit où agir.
+-- FORGEVER — Mon personnage : l'accueil (21/12/2026, choix « Ton héros », puis « Accueil avec raccourcis » : « tout doit
+-- être facile à trouver et comprendre ») : ton personnage en 3D et sa progression à gauche ; à droite « Que veux-tu
+-- faire ? », la recherche et six grandes cartes nommées par ce qu'on veut faire (seulement les modules activés) ; en
+-- dessous, ce qu'il y a à faire et les plus gros gains. Un clic mène partout à l'endroit où agir.
 local _, ns = ...
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
@@ -8,7 +9,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 
 local GAP = 14 -- entre deux cartes
 local PADC = 16 -- marge intérieure d'une carte
-local HERO_W, FOOT_H = 372, 78
+local HERO_W, HEAD_H, CARD_H, COLS = 320, 48, 96, 3
 local LINE = 48 -- hauteur d'une ligne
 local ICON = "Interface\\Icons\\"
 local WARN, BAD, GOOD = { 1, 0.62, 0.3 }, { 1, 0.42, 0.38 }, { 0.36, 0.9, 0.48 }
@@ -37,7 +38,7 @@ local function todoRows()
       right = string.format("%.0f %%", worst * 100), rightColor = BAD, onClick = ns.PageOn("gear") and function() ns:ShowHub("gear") end or nil })
   end
   if C_Container and free <= 4 then
-    add({ key = "todo:bags", title = "Sacs presque pleins", icon = "INV_Misc_Bag_08", sub = "Passe chez un marchand pour faire de la place.",
+    add({ key = "todo:bags", title = "Sacs presque pleins", icon = "INV_Misc_Bag_08", sub = "Passe chez un marchand.",
       right = ns.N(free, "place libre", "places libres"), rightColor = WARN, onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
   end
   local missing = ns.PageOn("gear") and ns:MissingEnchants() or {}
@@ -81,44 +82,59 @@ local function gainRows(here)
 end
 
 ---------------------------------------------------------------------------
--- Les cartes du bas : { titre, valeur, icône, page, couleur }. Un sujet dont le module est coupé n'en a pas.
+-- « Que veux-tu faire ? » : { page, titre (ce qu'on veut faire), valeur (où tu en es), ce qu'on y trouve, icône, couleur }.
+-- Un sujet coupé n'a pas de carte ; la suivante de la liste prend sa place.
 ---------------------------------------------------------------------------
-local function footCards()
+local MAX_CARDS = 6
+local function wantCards()
   local out = {}
-  local function add(page, title, value, icon, color)
-    if value and ns.PageOn(page) and #out < 4 then out[#out + 1] = { page = page, title = title, value = value, icon = ICON .. icon, color = color } end
+  local function add(page, title, value, hint, icon, color)
+    if value and ns.PageOn(page) and #out < MAX_CARDS then
+      out[#out + 1] = { page = page, title = title, value = value, hint = hint, icon = ICON .. icon, color = color }
+      return true
+    end
   end
   local function try(fn) local ok, a, b = pcall(fn); if ok then return a, b end end
-  if (UnitLevel("player") or 0) >= 60 then
-    add("saves", "Raids de la semaine", try(function()
-      local raids, done = ns:OpenRaids(), 0
-      for _, r in ipairs(raids) do if ns:SaveOf(ns.charKey, r) then done = done + 1 end end
-      if #raids > 0 then return done == #raids and "Tous faits" or ns.N(#raids - done, "raid à faire", "raids à faire") end
-    end), "INV_Misc_Head_Dragon_01")
+  local top60 = (UnitLevel("player") or 0) >= 60
+  -- M'équiper : ce qui attend dans les sacs, sinon la part du meilleur équipement
+  local n = try(function() return #ns:ComputeBestSet().changes end) or 0
+  if not add("gear", "M'équiper", n > 0 and ns.N(n, "pièce à équiper", "pièces à équiper")
+      or string.format(ns.Tr("%.0f %% du meilleur"), try(function() return ns:Progress().pct end) or 0),
+      "Équipement et ensembles", "INV_Chest_Plate06", n > 0 and GOOD or nil) then
+    add("upgrades", "M'équiper", "Les objets qui t'améliorent", "Où les trouver, leur gain", "Spell_ChargePositive")
   end
-  local rows, ready = nil, 0
-  try(function() rows, ready = ns:CooldownRows(nil, true) end)
-  local mine, soon = 0, nil
-  for _, r in ipairs(rows or {}) do
-    if r._at == 0 then mine = mine + 1 elseif r._at and (not soon or r._at < soon) then soon = r._at end
-  end
-  if mine > 0 then add("profs", "Métiers", ns.N(mine, "recharge prête", "recharges prêtes"), "Trade_Alchemy", GOOD)
-  elseif soon then add("profs", "Métiers", ns.FrEn("prêt dans ", "ready in ") .. ns.CooldownShortWait(soon), "Trade_Alchemy")
-  else add("profs", "Métiers", "Tes recettes", "Trade_BlackSmithing") end
-  if not ns.PageOn("saves") or (UnitLevel("player") or 0) < 60 then add("instances", "Donjons", "Boss, butin et quêtes", "INV_Misc_Key_10") end
-  add("pvp", "JcJ", try(function()
+  local raids = top60 and ns.PageOn("saves") and try(function()
+    local list, done = ns:OpenRaids(), 0
+    for _, r in ipairs(list) do if ns:SaveOf(ns.charKey, r) then done = done + 1 end end
+    if #list > 0 then return done == #list and "Raids tous faits" or ns.N(#list - done, "raid à faire", "raids à faire") end
+  end)
+  add("instances", "Faire un donjon", raids or "Lequel à ton niveau", "Boss, butin et quêtes", "INV_Misc_Key_10")
+  add("pvp", "Jouer en JcJ", try(function()
     local r = ns:PvPRank()
     if r > 0 then return ns.FrEn("Rang ", "Rank ") .. r end
     return "Pas encore de rang"
-  end), "INV_BannerPVP_02")
+  end), "Rang, honneur, récompenses", "INV_BannerPVP_02")
+  local mine, soon = 0, nil
+  for _, r in ipairs(try(function() return (ns:CooldownRows(nil, true)) end) or {}) do
+    if r._at == 0 then mine = mine + 1 elseif r._at and (not soon or r._at < soon) then soon = r._at end
+  end
+  add("profs", "Travailler mon métier", mine > 0 and ns.N(mine, "recharge prête", "recharges prêtes")
+    or soon and (ns.FrEn("prêt dans ", "ready in ") .. ns.CooldownShortWait(soon)) or "Fabriquer et progresser",
+    "Recettes, coûts, courses", "Trade_BlackSmithing", mine > 0 and GOOD or nil)
+  add("ah", "Acheter et vendre", "Les prix de ton royaume", "Hôtel des ventes", "INV_Misc_Coin_02")
   local info = ns._GuildNavInfo and ns.GuildKey() and try(ns._GuildNavInfo) or nil
   if info then
     local ev = info["g:events"]
-    add("g:overview", "Guilde", (ev and ev ~= "Rien de prévu") and (ns.Tr("Sortie") .. " " .. ev) or info["g:overview"], "INV_Shirt_GuildTabard_01")
+    add("g:overview", "Voir ma guilde", (ev and ev ~= "Rien de prévu") and (ns.Tr("Sortie") .. " " .. ev) or info["g:overview"],
+      "Membres, sorties, banque", "INV_Shirt_GuildTabard_01")
   end
+  -- (sans guilde, ou un module coupé : les suivantes)
+  add("talents", "Choisir mes talents", "Ta spé et les plus jouées", "Talents et sorts à apprendre", "Ability_Marksmanship")
+  add("bags", "Ranger mes sacs", "Sacs et banque", "Objets de tes personnages", "INV_Misc_Bag_08")
+  add("chars", "Suivre mes personnages", "Niveau, or et métiers", "Rerolls et réputations", "INV_Misc_GroupLooking")
   return out
 end
-ns._HomeCards = footCards -- (tests)
+ns._HomeCards = wantCards -- (tests)
 
 ---------------------------------------------------------------------------
 -- Construction (une fois)
@@ -138,8 +154,8 @@ end
 local function build(v)
   -- Le héros : décor de sa race, personnage, nom en haut, progression en bas
   local h = card(v); v.hero = h
-  h:SetPoint("TOPLEFT"); h:SetPoint("BOTTOM", v, "BOTTOM", 0, FOOT_H + GAP); h:SetWidth(HERO_W)
-  local H = math.max(300, BODY_H - FOOT_H - GAP)
+  h:SetPoint("TOPLEFT"); h:SetPoint("BOTTOM"); h:SetWidth(HERO_W)
+  local H = math.max(300, BODY_H)
   h.bg = raceBackdrop(h, H)
   if h.bg.fit then pcall(h.bg.fit, HERO_W) end
   local lvl = (h.bg:GetFrameLevel() or 1)
@@ -192,30 +208,45 @@ local function build(v)
     h.days[i] = d
   end
 
-  v.todo = card(v, "À faire")
+  v.ask = ns.UIText(v, "title"); v.ask:SetPoint("TOPLEFT", HERO_W + GAP + 2, -10); v.ask:SetText("Que veux-tu faire ?")
+  -- Place de la recherche de la fenêtre, sur cette page (ns._PlaceSearch)
+  v.find = CreateFrame("Frame", nil, v); v.find:SetSize(400, 36); v.find:SetPoint("TOPRIGHT", 0, -2)
+  v.todo = card(v, "À faire maintenant")
   v.gain = card(v, "Tes plus gros gains")
   -- Partout, ou dans la zone où tu es (seulement s'il y a quelque chose à y prendre)
   v.gain.where = {}
   for i, l in ipairs({ "Partout", "Ici" }) do
-    local b = makeButton(v.gain, l, 74, 24, function() hub.homeHere = i == 2; ns:ShowHub("home") end, "seg")
-    b:SetPoint("TOPRIGHT", -PADC - (2 - i) * 78, -10); v.gain.where[i] = b
+    local b = makeButton(v.gain, l, 70, 24, function() hub.homeHere = i == 2; ns:ShowHub("home") end, "seg")
+    b:SetPoint("TOPRIGHT", -PADC - (2 - i) * 72, -10); v.gain.where[i] = b
   end
   v.gain.where[2].tip = "Ce que tu peux trouver dans la zone où tu es."
   v.gain.all = makeButton(v.gain, "Toutes les améliorations", 180, 26, function() ns:ShowHub("upgrades") end, "ghost")
   v.gain.all:SetPoint("BOTTOMRIGHT", -PADC + 8, 8)
 
-  v.foot = {}
-  for i = 1, 4 do
-    local b = CreateFrame("Button", nil, v); b:SetHeight(FOOT_H)
+  v.want = {}
+  for i = 1, MAX_CARDS do
+    local b = CreateFrame("Button", nil, v); b:SetHeight(CARD_H)
     b.box = box(b, "BACKGROUND", 8)
-    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(38, 38); b.icon:SetPoint("LEFT", PADC, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.title = ns.UIText(b, "meta"); b.title:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 12, -1); b.title:SetPoint("RIGHT", -10, 0); b.title:SetWordWrap(false)
-    b.value = ns.UIText(b, "section"); b.value:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 12, 1); b.value:SetPoint("RIGHT", -10, 0); b.value:SetWordWrap(false)
-    function b:Paint() self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border) end
-    b:SetScript("OnEnter", function(self) self.hover = true; self:Paint() end)
-    b:SetScript("OnLeave", function(self) self.hover = false; self:Paint() end)
-    b:SetScript("OnClick", function(self) if self.page then ns:ShowHub(self.page) end end)
-    v.foot[i] = b
+    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetTexture(WHITE); b.edge:SetSize(46, 46); b.edge:SetPoint("LEFT", PADC, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(44, 44); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.title = ns.UIText(b, "section"); b.title:SetPoint("TOPLEFT", b.edge, "TOPRIGHT", 12, 5); b.title:SetPoint("RIGHT", -10, 0); b.title:SetWordWrap(false)
+    b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5); b.value:SetPoint("RIGHT", -10, 0); b.value:SetWordWrap(false)
+    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -10, 0); b.hint:SetWordWrap(false)
+    for _, t in ipairs({ b.title, b.value, b.hint }) do t:SetJustifyH("LEFT") end
+    function b:Paint()
+      self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border)
+      self.edge:SetVertexColor(rgb(self.hover and accent() or skin().border))
+    end
+    -- (textes coupés par une petite carte : entiers au survol)
+    b:SetScript("OnEnter", function(self)
+      self.hover = true; self:Paint()
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      ns.TrAdd(GameTooltip, self.d.title, 1, 0.82, 0); ns.TrAdd(GameTooltip, self.d.value, 1, 1, 1); ns.TrAdd(GameTooltip, self.d.hint, 0.7, 0.72, 0.78)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.page then ns:ShowHub(self.page) end end)
+    v.want[i] = b
   end
 end
 
@@ -260,9 +291,8 @@ PAGE_FUNCS.home = function()
   local s, a, t = skin(), accent(), ns._Tones()
   local H = v:GetHeight()
   if not (ns.isNum(H) and H > 300) then H = BODY_H end
-  if v.hero.bg.setH then v.hero.bg.setH(math.max(300, H - FOOT_H - GAP)) end
-  local cards = footCards()
-  local top = H - FOOT_H - GAP
+  if v.hero.bg.setH then v.hero.bg.setH(math.max(300, H)) end
+  ns._PlaceSearch(v.find)
 
   -- Le héros
   local h, p, st = v.hero, ns:Progress(), ns:SpecState()
@@ -299,46 +329,47 @@ PAGE_FUNCS.home = function()
   if h.model.RefreshCamera then pcall(h.model.RefreshCamera, h.model) end
   pcall(h.model.SetFacing, h.model, h.model.facing or 0)
 
-  -- À faire : à la hauteur de ce qu'il y a (quatre lignes au plus), les gains prennent le reste
-  local x = HERO_W + GAP
-  local todo = todoRows()
-  local nT = math.min(4, #todo)
-  -- (« Améliorations » éteint : pas de gains, « À faire » prend toute la hauteur)
+  -- « Que veux-tu faire ? »
+  local x, right = HERO_W + GAP, BODY_W - HERO_W - GAP
+  v.ask:SetTextColor(rgb(s.text))
+  local cards = wantCards()
+  local w = (right - (COLS - 1) * GAP) / COLS
+  for i, b in ipairs(v.want) do
+    local d = cards[i]
+    b:SetShown(d ~= nil)
+    if d then
+      b.d, b.page, b.hover = d, d.page, false
+      local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x + col * (w + GAP), -HEAD_H - row * (CARD_H + GAP)); b:SetWidth(w)
+      b.icon:SetTexture(d.icon)
+      b.title:SetText(d.title); b.title:SetTextColor(rgb(s.text))
+      b.value:SetText(d.value); b.value:SetTextColor(rgb(d.color or a))
+      b.hint:SetText(d.hint); b.hint:SetTextColor(rgb(t.label))
+      b:Paint()
+    end
+  end
+
+  -- En dessous, côte à côte : à faire, et les gains (« Améliorations » éteint : à faire prend toute la largeur)
+  local y = HEAD_H + math.ceil(#cards / COLS) * (CARD_H + GAP)
   local up = ns.PageOn("upgrades")
-  local hT = not up and top or nT > 0 and (44 + nT * LINE + 8) or 82
+  local hB, half = H - y, up and (right - GAP) / 2 or right
+  local todo = todoRows()
   local c = v.todo
-  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, 0); c:SetPoint("RIGHT"); c:SetHeight(hT)
+  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(half, hB)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
-  fill(c, todo, hT, 6)
-  c.empty:SetShown(nT == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
+  fill(c, todo, hB, 6)
+  c.empty:SetShown(#todo == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
 
   -- Tes plus gros gains
   local here = up and gainRows(true) or {}
   local useHere = hub.homeHere and #here > 0
   local gains = useHere and here or up and gainRows(false) or {}
   c = v.gain; c:SetShown(up)
-  local hG = top - hT - GAP
-  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -hT - GAP); c:SetPoint("RIGHT"); c:SetHeight(hG)
+  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x + half + GAP, -y); c:SetSize(half, hB)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
   for i, b in ipairs(c.where) do b:SetShown(#here > 0); b:SetActive((i == 2) == (useHere and true or false)) end
-  fill(c, gains, hG, 40)
+  fill(c, gains, hB, 40)
   c.empty:SetShown(#gains == 0); c.empty:SetText("Tu portes déjà le meilleur équipement disponible en jeu. Bravo !"); c.empty:SetTextColor(rgb(t.label))
   c.all:SetShown(#gains > 0); c.all:Restyle()
-
-  -- Les cartes du bas, à parts égales
-  local k = #cards
-  local w = k > 0 and (BODY_W - (k - 1) * GAP) / k or 0
-  for i, b in ipairs(v.foot) do
-    local d = cards[i]
-    b:SetShown(d ~= nil)
-    if d then
-      b.page, b.hover = d.page, false
-      b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", (i - 1) * (w + GAP), 0); b:SetWidth(w)
-      b.icon:SetTexture(d.icon)
-      b.title:SetText(d.title); b.title:SetTextColor(rgb(t.label))
-      b.value:SetText(d.value); b.value:SetTextColor(rgb(d.color or s.text))
-      b:Paint()
-    end
-  end
 end
 end)

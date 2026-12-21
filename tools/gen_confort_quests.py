@@ -75,16 +75,14 @@ for mid, raw in re.findall(r'\[(\d+)\] = \[\[\n?(.*?)\]\]', pins, re.S):
         l = lines[i]
         if l[0] == '!':
             x, y, name = re.match(r'^!([\d.]+),([\d.]+),(.*)$', l).groups()
-            j, qs, route = i + 1, [], None
+            j, qs = i + 1, []
             while j < len(lines) and lines[j][0] not in '!?':
-                if lines[j][0] == '~': route = lines[j]
-                else: qs.append(lines[j].split('|'))
+                if lines[j][0] != '~': qs.append(lines[j].split('|'))
                 j += 1
             k = key([int(q[0]) for q in qs], 1, name)
             if k is None: k = '0'
             used[k] = name
             out.append(f'!{x},{y},{k}')
-            if route: out.append(route)
             for q in qs:
                 quests.add(int(q[0]))
                 out.append('|'.join(q[:11]).rstrip('|'))
@@ -99,31 +97,6 @@ for mid, raw in re.findall(r'\[(\d+)\] = \[\[\n?(.*?)\]\]', pins, re.S):
         else:
             out.append(l); i += 1
     maps[int(mid)] = out
-
-# Trajets : un point sur la même ligne droite que ses voisins n'apporte rien (le dessin est le même)
-def simplify(path):
-    pts = [tuple(float(v) for v in p.split(',')) for p in path.split(';')]
-    seen, segs = set(), []
-    for a, b in zip(pts, pts[1:]):  # un aller-retour par le même chemin n'est dessiné qu'une fois
-        k = (min(a, b), max(a, b))
-        if a != b and k not in seen: seen.add(k); segs.append((a, b))
-    out = []
-    for a, b in segs:
-        if out and out[-1][-1] == a: out[-1].append(b)
-        else: out.append([a, b])
-    res = []
-    for p in out:
-        q = [p[0]]
-        for n, c in enumerate(p[1:-1], 1):
-            (x0, y0), (x1, y1) = q[-1], p[n + 1]
-            d = abs((x1 - x0) * (y0 - c[1]) - (x0 - c[0]) * (y1 - y0)) / (((x1 - x0) ** 2 + (y1 - y0) ** 2) ** .5 or 1)
-            if d > 0.12: q.append(c)
-        q.append(p[-1]); res.append(q)
-    return '|'.join(';'.join(f'{x:g},{y:g}' for x, y in p) for p in res)
-for out in maps.values():
-    for i, l in enumerate(out):
-        if l[0] == '~': out[i] = '~' + '|'.join(s for s in (simplify(p) for p in l[1:].split('|')) if s)
-    out[:] = [l for l in out if l != '~']  # (PNJ qui tourne sur place : pas de trajet)
 
 # Monstre → objet de quête, rangé par quête (seules celles du journal sont lues)
 drops = {}
@@ -153,8 +126,8 @@ order = lambda k: (k[0] == 'o', int(k.lstrip('o')))
 with open('FORGEVER_Quetes/ConfortQuetesData.lua', 'w', encoding='utf-8', newline='\n') as f:
     f.write(HEAD % 'Page Confort : quêtes à prendre et à rendre sur la carte, une chaîne par carte, lue quand elle s\'ouvre.')
     f.write('''-- « !x,y,donneur » puis une ligne par quête : id|niveau|requis|niveau max|camp|races|classes|une de ces quêtes faite
---   (a/b)|toutes faites|exclue par|mène à ; « ?x,y,PNJ,quêtes » : où on les rend ; « ~ » : trajet du PNJ de la ligne
---   précédente. Donneur : numéro du PNJ, « o » devant pour un objet du décor.
+--   (a/b)|toutes faites|exclue par|mène à ; « ?x,y,PNJ,quêtes » : où on les rend.
+--   Donneur : numéro du PNJ, « o » devant pour un objet du décor.
 ns.CONFORT_QUEST_PINS = {
 ''')
     for m in sorted(maps): f.write(f'  [{m}] = [[\n' + '\n'.join(maps[m]) + '\n]],\n')
