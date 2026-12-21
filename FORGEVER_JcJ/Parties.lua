@@ -89,12 +89,12 @@ local function inBattleground()
   return false
 end
 
--- Durée de la partie elle-même : le jeu donne le temps écoulé depuis le début du champ de bataille (millisecondes) ;
--- compter depuis ton entrée faisait des parties de 1 minute quand tu arrivais en cours de route (19/12/2026)
+-- Durée de la partie elle-même, donnée par le jeu (secondes) : compter depuis ton entrée faisait des parties de 1 minute
+-- quand tu arrivais en cours de route (19/12/2026). 21/12/2026, « partie 5 min arathi ? » : la fonction lue jusque-là
+-- (GetBattlefieldInstanceRunTime) n'existe pas dans Forever, aucune vraie durée n'était notée.
 local function runTime()
-  local fn = rawget(_G, "GetBattlefieldInstanceRunTime")
-  local v = num(call(fn))
-  return v and v > 0 and v / 1000 or nil
+  local v = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
+  return v and v > 0 and v or nil
 end
 -- Tout ce que le jeu a compté depuis toujours sur chaque champ de bataille (ses statistiques : batailles, victoires,
 -- victoires honorables, coups fatals, morts ; table Achievement du client Forever) : ton historique d'avant l'addon
@@ -135,7 +135,8 @@ local function finish(now)
   if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; bucket[c.map] = m end
   m.name = c.name or m.name
   m.n, m.sec = m.n + 1, m.sec + sec
-  if c.run and c.run >= sec - 5 then m.gsec, m.gn = (m.gsec or 0) + c.run, (m.gn or 0) + 1 end
+  -- (partie finie seulement : sortie avant la fin, sa durée n'est pas connue)
+  if c.done and c.run and c.run >= MIN_GAME then m.gsec, m.gn = (m.gsec or 0) + c.run, (m.gn or 0) + 1 end
   if c.won then m.w = m.w + 1 end
   -- (temps et gains comptés seulement sur les parties où le gain a pu être lu)
   if honor then m.honor, m.hn, m.hsec = m.honor + honor, m.hn + 1, (m.hsec or 0) + sec end
@@ -163,7 +164,7 @@ local function finish(now)
   s.days[day] = d
   local old = date("%Y-%m-%d", time() - 14 * 86400)
   for k in pairs(s.days) do if k < old then s.days[k] = nil end end
-  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, call = c.call, honor = honor, pts = pts, marks = marks, rep = rep,
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), run = c.done and c.run and math.floor(c.run + 0.5) or nil, won = c.won, call = c.call, honor = honor, pts = pts, marks = marks, rep = rep,
     kb = me and me.kb, hk = me and me.hk, deaths = me and me.deaths, dmg = me and me.dmg, heal = me and me.heal })
   while #s.last > KEEP_LAST do table.remove(s.last) end
   if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
@@ -192,12 +193,12 @@ end
 local function over()
   if not cur or cur.done then return end
   cur.me = myScore() or cur.me
+  cur.run = runTime() or cur.run -- (relue à chaque score : si le jeu la vide à la fin, la dernière lue reste)
   local w = call(GetBattlefieldWinner)
   if not num(w) then return end
   local fac = call(UnitFactionGroup, "player")
   cur.won = (w == 0 and fac == "Horde") or (w == 1 and fac == "Alliance")
   cur.done = GetTime and GetTime() or nil
-  cur.run = runTime()
 end
 
 -- File d'attente (18/12/2026 : « le timer est indiqué en VO mais sans temps ») : le temps passé en file, noté pour chaque
@@ -378,14 +379,15 @@ local function queueStats(name)
   local f, out = ns.Fold(name), nil
   for _, x in ipairs(list) do
     if ns.isStr(x.name) and ns.Fold(x.name) == f then
-      if not out then out = { n = 0, w = 0, msum = 0, map = x.map } end
-      out.n, out.w, out.msum = out.n + x.n, out.w + x.w, out.msum + x.min * x.n
+      if not out then out = { n = 0, w = 0, dsum = 0, dn = 0, map = x.map } end
+      out.n, out.w = out.n + x.n, out.w + x.w
+      if x.dur then out.dsum, out.dn = out.dsum + x.dur * x.durN, out.dn + x.durN end
       local week = x.call or not x.callWeek
       if week or not out.pick then out.pick = x end
     end
   end
   if not out then return nil end
-  out.min = out.msum / out.n
+  out.dur = out.dn > 0 and out.dsum / out.dn or nil
   out.honorGame, out.ptsGame = out.pick.honorGame, out.pick.ptsGame
   local wr = out.w / out.n
   out.ptsExp = out.map == 30 and 0 or wr * PTS_WIN + (1 - wr) * PTS_LOSS
@@ -462,7 +464,8 @@ local function drawLive()
     local p1 = pointsNow()
     local mk1, rp1 = marksNow()
     live.title:SetText((cur.name or ns.Tr("Champ de bataille")) .. (cur.call and (" · " .. ns.Tr("appel aux armes")) or ""))
-    live.right:SetText(clock((cur.done or now) - cur.t0))
+    if not cur.done then cur.run = runTime() or cur.run end
+    live.right:SetText(clock(cur.run or (cur.done or now) - cur.t0))
     -- (l'honneur toujours ; le reste seulement quand il a bougé)
     local n = 1
     liveRow(1, ns.Tr("Honneur"), plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0))
@@ -494,7 +497,7 @@ local function drawLive()
       rows = 1
       local l = rec.n - rec.w
       liveRow(1, string.format(ns.Tr(rec.w > 1 and "%d victoires" or "%d victoire"), rec.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l),
-        x and string.format(ns.Tr("partie %s"), minutes(x.min * 60)) or "")
+        x and x.dur and string.format(ns.Tr("partie %s"), minutes(x.dur * 60)) or "")
     end
     if x then
       rows = 2
@@ -563,7 +566,8 @@ end)
 if ns.ConfortWhen then ns.ConfortWhen({ "bgStats", "bgLive" }, function() drawLive() end) end
 
 -- Pour la page JcJ : un champ de bataille par ligne, le plus rentable d'abord.
--- { map, name, n, w, winPct, min (durée moyenne), honorH, ptsH (par heure, nil si jamais lu), best = "honor"/"pts" }
+-- { map, name, n, w, winPct, min (ton temps moyen dedans), dur (durée moyenne d'une partie d'après le jeu, nil si
+-- jamais lue), durN (parties mesurées), honorH, ptsH (par heure, nil si jamais lu), best = "honor"/"pts" }
 function ns:BGStats()
   local s = store()
   local out = {}
@@ -574,7 +578,7 @@ function ns:BGStats()
   for map, m in pairs(src[1]) do
     if type(m) == "table" and (m.n or 0) > 0 then
       local x = { map = map, name = m.name or ("n° " .. map), n = m.n, w = m.w or 0, winPct = (m.w or 0) / m.n * 100,
-        min = ((m.gn or 0) > 0 and m.gsec / m.gn or m.sec / m.n) / 60, call = src[2] or nil, callWeek = map == callMap or nil }
+        min = m.sec / m.n / 60, dur = (m.gn or 0) > 0 and m.gsec / m.gn / 60 or nil, durN = m.gn or 0, call = src[2] or nil, callWeek = map == callMap or nil }
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorH = m.honor / m.hsec * 3600; x.honorGame = m.honor / m.hn end
       if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsH = m.pts / m.psec * 3600; x.ptsGame = m.pts / m.pn end
       if (m.mn or 0) > 0 then x.marksGame = m.marks / m.mn end

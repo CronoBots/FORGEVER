@@ -21,15 +21,19 @@ local function check(label, ok, why)
 end
 local function enter(name, map) INST = { name, "pvp", 0, "", 40, 0, false, map }; FireEvent("PLAYER_ENTERING_WORLD", false, false) end
 local function leave() INST = { "Orgrimmar", "none", 0, "", 5, 0, false, 1 }; FireEvent("PLAYER_ENTERING_WORLD", false, false) end
-local function play(name, map, min, honor, pts, won)
+local MATCH -- (durée de la partie d'après le jeu, en secondes ; nil : il ne la donne pas)
+C_PvP = C_PvP or {}
+C_PvP.GetActiveMatchDuration = function() return MATCH or 0 end
+local function play(name, map, min, honor, pts, won, real)
   enter(name, map)
+  MATCH = (real or min) * 60
   NOW = NOW + min * 60
   HONOR, PTS = HONOR + honor, PTS + pts
   WINNER = won and 0 or 1
   FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
   NOW = NOW + 90 -- (attente avant de sortir : pas comptée)
   leave()
-  WINNER = nil
+  WINNER, MATCH = nil, nil
 end
 
 check("option éteinte au départ", not ns:ConfortOn("bgStats"))
@@ -39,7 +43,7 @@ check("éteinte : rien n'est noté", #ns:BGStats() == 0)
 ns:SetConfort("bgStats", true)
 play("Goulet des Chanteguerres", 489, 20, 400, 200, true)
 play("Goulet des Chanteguerres", 489, 30, 500, 250, false)
-play("Bassin Arathi", 529, 15, 600, 300, true)
+play("Bassin Arathi", 529, 15, 600, 300, true, 18)
 -- Entré puis ressorti aussitôt : pas une partie
 enter("Bassin Arathi", 529); NOW = NOW + 20; leave()
 local list, last = ns:BGStats()
@@ -48,6 +52,7 @@ for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 local wsg, ab = by[489], by[529]
 check("deux champs de bataille notés", #list == 2 and wsg and ab)
 check("Goulet : 2 parties, 1 victoire, 25 min en moyenne", wsg.n == 2 and wsg.w == 1 and math.abs(wsg.min - 25) < 0.01, wsg and (wsg.n .. " " .. wsg.w .. " " .. wsg.min))
+check("durée d'après le jeu, même arrivé en cours de route (21/12/2026 : « partie 5 min arathi ? »)", math.abs(ab.dur - 18) < 0.01 and ab.durN == 1 and math.abs(wsg.dur - 25) < 0.01, ab.dur)
 check("Goulet : 900 honneur en 50 min = 1 080 à l'heure", math.abs(wsg.honorH - 1080) < 0.5, wsg.honorH)
 check("Bassin : 2 400 honneur et 1 200 points à l'heure", math.abs(ab.honorH - 2400) < 0.5 and math.abs(ab.ptsH - 1200) < 0.5)
 check("le plus rentable en tête, marqué", list[1] == ab and ab.bestHonor and ab.bestPts and not wsg.bestHonor)
@@ -74,7 +79,7 @@ local L = rows()
 local r = findRow(L, "name", "Bassin Arathi")
 check("page JcJ : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
 check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.name:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.name)))
-check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("partie 13 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
+check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("partie 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
 ns:SetConfort("bgStats", false); ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("option éteinte : une ligne pour l'allumer", findRow(rows(), "name", "Savoir lequel rapporte le plus") ~= nil)
 -- Grade avec le pseudo dans les listes JcJ (demandé le 18/12/2026)

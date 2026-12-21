@@ -398,14 +398,17 @@ PAGE_FUNCS.pvp = function()
   -- rapporte à l'heure file comprise ; le détail (par partie, par heure) au survol
   local function mins(v) return math.max(1, math.floor(v + 0.5)) .. " min" end
   local function dec(v) return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ns.LANG == "en" and "." or ",")) end
+  -- (durée d'une partie d'après le jeu ; rien tant qu'aucune n'a été mesurée)
+  local function game(v) return v and (" · " .. string.format(ns.Tr("partie %s"), mins(v))) or "" end
   if #bgs > 1 then
-    local n, w, sec, wsum, wn = 0, 0, 0, 0, 0
+    local n, w, dsum, dn, wsum, wn = 0, 0, 0, 0, 0, 0
     for _, x in ipairs(bgs) do
-      n, w, sec = n + x.n, w + x.w, sec + x.min * x.n
+      n, w = n + x.n, w + x.w
+      if x.dur then dsum, dn = dsum + x.dur * x.durN, dn + x.durN end
       if x.waitMin then wsum, wn = wsum + x.waitMin * x.n, wn + x.n end
     end
     list[#list + 1] = { title = ns.Tr("Tous les champs de bataille"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_02",
-      sub = string.format(ns.Tr(n > 1 and "%d parties · %.0f %% gagnées · partie %s" or "%d partie · %.0f %% gagnées · partie %s"), n, w / n * 100, mins(sec / n))
+      sub = string.format(ns.Tr(n > 1 and "%d parties · %.0f %% gagnées" or "%d partie · %.0f %% gagnées"), n, w / n * 100) .. game(dn > 0 and dsum / dn)
         .. (wn > 0 and (" · " .. ns.Tr("file") .. " " .. mins(wsum / wn)) or "") }
   end
   for _, x in ipairs(bgs) do
@@ -418,7 +421,8 @@ PAGE_FUNCS.pvp = function()
     if x.ptsGame then tip[#tip + 1] = "  " .. int(math.floor(x.ptsGame + 0.5)) .. " " .. ns.Tr("points de rang") end
     if x.marksGame then tip[#tip + 1] = "  " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques") end
     if x.repGame then tip[#tip + 1] = "  " .. int(math.floor(x.repGame + 0.5)) .. " " .. ns.Tr("réputation") end
-    tip[#tip + 1] = "  " .. ns.Tr("durée") .. " " .. mins(x.min) .. (x.waitMin and (" · " .. ns.Tr("file") .. " " .. mins(x.waitMin)) or "")
+    if x.dur then tip[#tip + 1] = "  " .. ns.Tr("durée") .. " " .. mins(x.dur) end
+    if x.waitMin then tip[#tip + 1] = "  " .. ns.Tr("file") .. " " .. mins(x.waitMin) end
     tip[#tip + 1] = ns.Tr("Par heure, file comprise") .. " :"
     if hq then tip[#tip + 1] = "  " .. int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur") end
     if pq then tip[#tip + 1] = "  " .. (pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points de rang") end
@@ -434,7 +438,7 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
-      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d) · partie %s"), x.winPct, x.w, x.n, mins(x.min))
+      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.n) .. game(x.dur)
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
         .. (x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
