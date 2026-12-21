@@ -48,7 +48,8 @@ local key
 for k, n in pairs(ns.ConfortChar().bagSections.custom) do if n == "Raid" then key = k end end
 check("nouvelle rubrique « Raid », juste après celle cliquée", key ~= nil and keys():find("^hearth " .. key) ~= nil, keys())
 ns._BagViewLayout()
-check("ta rubrique vide reste montrée (on y lâche un objet)", ns._BagViewGroups[key] ~= nil)
+local function title(k) for _, f in ipairs(ns._BagSectionHits) do if f:IsShown() and f.key == k then return f end end end
+check("rubrique tout juste créée : montrée", title(key) ~= nil)
 local cursor = { "item", 858 }
 local cleared = false
 GetCursorInfo = function() return cursor[1], cursor[2] end
@@ -58,6 +59,27 @@ check("rangé dans « Raid » pour de bon", ids(key) == "858" and ids("cons") ==
 check("rien dans la main : rien ne change", ns._BagSectionDrop("cons") == false)
 cursor = { "item", 858 }; ns._BagSectionDrop("cons")
 check("relâché sur sa rubrique d'origine : plus de rangement à la main", ns.ConfortChar().bagSections.items[858] == nil and ids("cons") == "858")
+-- (22/12/2026) Rubrique vide : cachée à la réouverture du sac, montrée quand on tient un objet
+local win = ns._BagWindow
+win:Hide(); for _, f in ipairs(win._hooks.OnHide or {}) do f(win) end -- (le simulateur ne joue pas OnHide)
+win:Show(); RunTimers(); ns._BagViewLayout()
+check("ta rubrique vide n'est plus montrée", title(key) == nil)
+cursor = { "item", 858 }; FireEvent("CURSOR_CHANGED"); RunTimers()
+check("un objet dans la main : elle se montre pour l'y lâcher", title(key) ~= nil)
+cursor = {}; FireEvent("CURSOR_CHANGED"); RunTimers()
+check("rien dans la main : cachée de nouveau", title(key) == nil)
+-- Objet lâché sur un objet d'une autre rubrique : retenu
+local function drag(a, b) cursor = { "item", ITEMS[a][1] }; ns._BagSectionPicked(0, a); cursor = {}; ns._BagSectionPicked(0, b) end
+drag(3, 1)
+check("lâché sur un objet d'« Artisanat » : rangé là pour de bon", ns.ConfortChar().bagSections.items[858] == "craft" and ids("craft"):find("858", 1, true) ~= nil, ids("craft"))
+local saved = ITEMS[3]; ITEMS[3] = nil; ns._BagViewLayout(); ITEMS[3] = saved; ns._BagViewLayout()
+check("sorti du sac puis revenu : même rubrique", ids("craft"):find("858", 1, true) ~= nil, ids("craft"))
+drag(3, 5)
+check("lâché sur une place libre : rien ne change", ns.ConfortChar().bagSections.items[858] == "craft")
+cursor = {}; ns._BagSectionPicked(0, 4)
+check("clic sans objet tenu : rien ne change", ns.ConfortChar().bagSections.items[20000] == nil and ns.ConfortChar().bagSections.items[858] == "craft")
+cursor = { "item", 858 }; ns._BagSectionDrop("cons")
+check("remis chez lui", ns.ConfortChar().bagSections.items[858] == nil)
 cursor = { "item", 20000 }; ns._BagSectionDrop(key)
 -- « Mettre » sur le titre d'une rubrique à toi qui contient de l'équipement (21/12/2026)
 do

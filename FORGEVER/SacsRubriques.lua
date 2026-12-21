@@ -68,6 +68,10 @@ local function sections()
   return out
 end
 ns._BagSections = sections -- (tests)
+-- (22/12/2026, « ne pas afficher les catégories créées si rien dedans ») Une rubrique à toi vide n'est pas montrée, sauf :
+-- `carry` un objet est tenu par la souris (pour l'y lâcher), `fresh` elle vient d'être créée ou demandée (jusqu'à la fermeture
+-- du sac), ou son titre sert à remettre ta tenue d'avant.
+local carry, fresh, slotCat, held = false, {}, {}, nil -- slotCat : rubrique de chaque case ; held : objet pris dans un sac
 -- Rubrique où va un objet : celle où tu l'as rangé, sinon la sienne ; une rubrique cachée part dans « Autres »
 local function placed(cat, id, t)
   local want = id and id ~= 0 and t.items[id]
@@ -302,7 +306,7 @@ end
 local function act(what, key, arg)
   local t = mine()
   if what == "hide" and key ~= "other" then t.hidden[key] = true
-  elseif what == "show" then t.hidden[key] = nil
+  elseif what == "show" then t.hidden[key] = nil; if t.custom[key] then fresh[key] = true end
   elseif what == "reset" then t.order = {}
   elseif what == "back" then for id, k in pairs(t.items) do if k == key then t.items[id] = nil end end
   elseif what == "new" then
@@ -310,7 +314,7 @@ local function act(what, key, arg)
     if name == "" then return end
     t.next = (tonumber(t.next) or 0) + 1
     local k = "c" .. t.next
-    t.custom[k] = name:sub(1, 30)
+    t.custom[k] = name:sub(1, 30); fresh[k] = true
     local list = keys() -- (déjà dedans, à la fin)
     if key and key ~= k then
       for i, x in ipairs(list) do if x == k then table.remove(list, i) break end end
@@ -331,19 +335,36 @@ end
 ns._BagSectionAct = act -- (tests)
 ns._BagSectionMove = moveTo -- (tests)
 -- Objet tenu par la souris lâché sur un titre : rangé dans cette rubrique pour de bon (il revient à sa case)
-local function drop(key)
-  if not GetCursorInfo then return false end
-  local kind, id = GetCursorInfo()
-  if kind ~= "item" or not ns.isNum(id) or key == "free" then return false end
-  ClearCursor()
+local function file(id, key)
   local t = mine()
   t.items[id] = natural[id] ~= key and key or nil
   local link = ns.ItemLinkOrName and ns:ItemLinkOrName(id) or tostring(id)
   ns.Notice(string.format(ns.FrEn("%s : rangé dans « %s ».", "%s: filed in “%s”."), link, nameOf(key)))
   relayout()
+end
+local function drop(key)
+  if not GetCursorInfo then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" or not ns.isNum(id) or key == "free" then return false end
+  held = nil
+  ClearCursor()
+  file(id, key)
   return true
 end
 ns._BagSectionDrop = drop -- (tests)
+-- Objet du sac lâché sur un objet d'une autre rubrique : il y est rangé pour de bon, comme sur son titre (avant, il changeait
+-- seulement de case et revenait à sa place). Appelé après que le jeu a pris ou posé l'objet ; rien n'est déplacé par l'addon.
+local function picked(bag, slot)
+  if not (win and win:IsShown() and editOn() and GetCursorInfo) then held = nil return end
+  local kind, id = GetCursorInfo()
+  local cat = slotCat[bag] and slotCat[bag][slot]
+  if kind == "item" and ns.isNum(id) then held = cat and { id = id, cat = cat } or nil return end
+  local h = held
+  held = nil
+  if kind or not (h and cat) or cat == "free" or cat == h.cat then return end
+  file(h.id, cat)
+end
+ns._BagSectionPicked = picked -- (tests)
 local function menu(anchor)
   local t, key = mine(), anchor.key
   local e = { { header = anchor.label } }
@@ -361,6 +382,12 @@ local function menu(anchor)
   if #hidden > 0 then
     e[#e + 1] = { header = ns.FrEn("Rubriques cachées : remontrer", "Hidden sections: show again") }
     for _, o in ipairs(hidden) do e[#e + 1] = { "show:" .. o[1], o.custom and o[2] or ns.Tr(o[2]) } end
+  end
+  local void = {}
+  for _, o in ipairs(sections()) do if o.custom and not t.hidden[o[1]] and #((ns._BagViewGroups or {})[o[1]] or {}) == 0 and o[1] ~= key then void[#void + 1] = o end end
+  if #void > 0 then
+    e[#e + 1] = { header = ns.FrEn("Tes rubriques vides : montrer", "Your empty sections: show") }
+    for _, o in ipairs(void) do e[#e + 1] = { "show:" .. o[1], o[2] } end
   end
   if #t.order > 0 then e[#e + 1] = { "reset", ns.FrEn("Remettre l'ordre d'origine", "Restore the original order") } end
   local open = ns._OpenChoiceMenu
@@ -472,6 +499,7 @@ function layout()
         if info and info.itemID then natural[info.itemID] = cat end
         if edit then cat = placed(cat, info and info.itemID, t) end
         local g = groups[cat] or groups.other
+        slotCat[bag] = slotCat[bag] or {}; slotCat[bag][slot] = groups[cat] and cat or "other"
         g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
         -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
         if price > 0 and not priceText[b] then
@@ -504,8 +532,7 @@ function layout()
   local shown = 0
   for _, o in ipairs(list0) do
     local list = groups[o[1]]
-    -- (tes rubriques restent montrées vides : on y lâche un objet)
-    if #list > 0 or (o.custom and not t.hidden[o[1]]) then
+    if #list > 0 or (o.custom and not t.hidden[o[1]] and (carry or fresh[o[1]] or wearText(o[1]) == "back")) then
       shown = shown + 1
       local i = shown
       if o[1] ~= "free" then
@@ -635,11 +662,12 @@ end
 local function hideGame() gameBagFrames(function(f) if f:IsShown() and isMineBag(f) then f:Hide() end end) end
 
 local EVENTS = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_ACCEPTED", "QUEST_REMOVED",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_CONTAINER_UPDATE" }
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_CONTAINER_UPDATE", "CURSOR_CHANGED" }
 local function create()
   win = ns.ConfortWindow("Sacs", PAD * 2 + COLS * (SIZE + GAP) - GAP, 200, -120, function() win:Hide() end,
     { "BOTTOMRIGHT", -80, 120 })
   win:SetFrameStrata("HIGH")
+  ns._BagWindow = win -- (tests)
   win.title:SetText(ns.Tr("Sacs"))
   win.money = ns.ConfortText and ns.ConfortText(win, "medium", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   win.money:SetPoint("BOTTOMRIGHT", -10, 8)
@@ -654,6 +682,13 @@ local function create()
   if win.Paint then win:Paint() end
   local ev = CreateFrame("Frame", nil, win)
   ev:SetScript("OnEvent", function(_, e, a1, a2)
+    if e == "CURSOR_CHANGED" then
+      local has = GetCursorInfo ~= nil and GetCursorInfo() == "item"
+      -- (oublié un peu après : le jeu prévient avant que la pose soit lue)
+      if not has then C_Timer.After(0.1, function() if not (GetCursorInfo and GetCursorInfo() == "item") then held = nil end end) end
+      if has ~= carry then carry = has; if editOn() and next(mine().custom) then refreshSoon() end end
+      return
+    end
     if e == "PLAYER_REGEN_ENABLED" then if dirty then dirty = false; refreshSoon() end return end
     -- Petits changements : seulement ce qui bouge (une case verrouillée, les temps de recharge, l'or)
     if e == "ITEM_LOCK_CHANGED" then
@@ -671,7 +706,7 @@ local function create()
   end)
   -- Événements écoutés seulement fenêtre ouverte
   win:HookScript("OnShow", function() for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end; refresh() end)
-  win:HookScript("OnHide", function() ev:UnregisterAllEvents() end)
+  win:HookScript("OnHide", function() ev:UnregisterAllEvents(); carry, held = false, nil; wipe(fresh) end)
   if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, win:GetName()) end -- (Échap la ferme)
 end
 
@@ -698,6 +733,7 @@ local function hookGame()
   hooked = true
   gameBagFrames(function(f) if f.HookScript then f:HookScript("OnShow", function(self) if isMineBag(self) then gameOpened() end end) end end)
   if hooksecurefunc then
+    if C_Container and C_Container.PickupContainerItem then hooksecurefunc(C_Container, "PickupContainerItem", function(b, s) pcall(picked, b, s) end) end
     for _, n in ipairs({ "ToggleAllBags", "ToggleBackpack", "ToggleBag" }) do
       if type(_G[n]) == "function" then hooksecurefunc(n, toggled) end
     end
