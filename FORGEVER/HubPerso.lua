@@ -2442,7 +2442,7 @@ local function moreHint(v, key, x, w, shown, total, first)
   if before <= 0 and after <= 0 then h:Hide() return end
   h:SetText(string.format("%s%d–%d sur %d  ·  molette pour %s", "", first, first + shown - 1, total,
     (after > 0 and before > 0) and "défiler" or (after > 0 and "voir la suite" or "remonter")))
-  h:SetTextColor(rgb(accent())); h:Show()
+  h:SetTextColor(rgb(skin().muted)); h:Show()
 end
 -- Tout ce que les vues de la fiche se partagent, caché avant de dessiner l'une d'elles
 local function clearInst(v)
@@ -2884,7 +2884,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
       else
         local folded = fold[r.head.key]
         h.fold:SetTexture(folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-        h.label:SetText(r.head.label); h.label:SetTextColor(rgb(accent()))
+        h.label:SetText(r.head.label); h.label:SetTextColor(rgb(skin().text))
         h.count:SetText(r.head.n .. (r.head.key:sub(1, 1) == "r" and (r.head.n > 1 and " raids" or " raid") or (r.head.n > 1 and " donjons" or " donjon")) .. (folded and " · replié" or ""))
       end
       h.count:SetTextColor(rgb(s.muted))
@@ -2901,7 +2901,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
       if lines then
         setInstArt(c.art, x.zid, 96, ch - 2)
         pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
-        c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+        c.name:SetText(x.name); c.name:SetTextColor(1, 1, 1)
         local k = fillInstCommon(c, x, crest)
         c.tag:ClearAllPoints(); c.tag:SetPoint("TOPRIGHT", k and -40 or -12, -6)
         local map = ns.InstanceEntrance(x.zid)
@@ -2915,7 +2915,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
         c.name:SetWidth(math.max(80, cw - 110 - ((ns.isNum(tw) and tw or 60) + 90) - (c.new:GetText() ~= "" and 70 or 0)))
       else
         setInstArt(c.art, x.zid, cw, ch)
-        c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+        c.name:SetText(x.name); c.name:SetTextColor(1, 1, 1)
         local k = fillInstCommon(c, x, crest)
         c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
         -- (sous le nom : « Nouveau », et le territoire de l'entrée ; le bas de la carte garde le niveau et les gains)
@@ -3085,7 +3085,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local top = items[1] or sel.items[1]
   setBossPortrait(b.portrait, sel.npc, top and itemIcon(top.d.id) or nil)
   pcall(b.ring.SetVertexColor, b.ring, rgb(accent()))
-  b.name:SetText(sel.name); b.name:SetTextColor(1, 0.86, 0.45)
+  b.name:SetText(sel.name); b.name:SetTextColor(1, 1, 1)
   local ups = 0
   for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
   local real = realState(sel.npc, zid)

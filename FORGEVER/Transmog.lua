@@ -770,16 +770,16 @@ local function buildView()
       end
     end
     if not set then
-      v.title:SetText("Transmogrification"); v.title:SetTextColor(1, 0.82, 0)
+      v.title:SetText("Transmogrification"); v.title:SetTextColor(rgb(skin().text))
       v.sub:SetText("Choisis un set dans la liste pour l'essayer.\nGlisser : tourner · molette : zoom")
       return
     end
     v.title:SetText(set.name)
-    local qc = QCOLOR[set.quality or 1] or QCOLOR[1]
+    local qc = ns.QTEXT[set.quality or 1] or QCOLOR[1]
     v.title:SetTextColor(qc[1], qc[2], qc[3])
     local mt = matText(set, v.worn)
     v.sub:SetText((set.have == set.total and "|cff4dff66" or "") .. string.format("%d / %d apparences collectées", set.have, set.total)
-      .. (set.have == set.total and "|r" or "") .. (mt and ("\n" .. mt) or "") .. "\n|cffffd100" .. howSet(set) .. "|r")
+      .. (set.have == set.total and "|r" or "") .. (mt and ("\n" .. mt) or "") .. "\n|cff9a9a9a" .. howSet(set) .. "|r")
   end
   -- Collection changée (nouvelle apparence) : liste relue ; équipement changé : matériaux portés relus
   local ev = CreateFrame("Frame")

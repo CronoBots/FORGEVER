@@ -78,7 +78,7 @@ end
 ns._GuildMapList = function(f)
   local l, s = f.list, skin()
   ns._Well(l, 0, 0, 0, 0) -- (sur la colonne foncée de la page)
-  l.head:SetText("En ligne"); l.head:SetTextColor(rgb(accent()))
+  l.head:SetText("En ligne"); l.head:SetTextColor(rgb(skin().text))
   l.count:SetText(tostring(#l.data)); l.count:SetTextColor(rgb(s.muted))
   l.off = math.max(0, math.min(l.off, #l.data - SIDE_N))
   for i = 1, SIDE_N do

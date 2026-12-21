@@ -292,7 +292,7 @@ end
 local function drawRace(r, list, run)
   local S, t, a, H = skin(), ns._Tones(), accent(), horde()
   r.box:SetColors(t.well, S.border)
-  r.head:SetText("La course au rang 14"); r.head:SetTextColor(rgb(a))
+  r.head:SetText("La course au rang 14"); r.head:SetTextColor(rgb(skin().text))
   local info = ns:PvPProgression()
   local cap = info and ns.isNum(info.currentWeekProgressiveMaxLevel) and info.currentWeekProgressiveMaxLevel or 0
   r.cap:SetText(cap > 0 and cap < STEPS and (FrEn("cette semaine, jusqu'au rang ", "this week, up to rank ") .. cap) or ""); r.cap:SetTextColor(rgb(S.muted))
@@ -467,7 +467,7 @@ local function drawSide(f, list)
   local me
   for _, x in ipairs(list) do if x.me then me = x end end
   m.ring:SetShown(ns.PvPArt(m.ring, "RewardRing")); ns.PvPBadge(m.icon, me and me.rank or 0, H)
-  m.over:SetText("Ta place"); m.over:SetTextColor(rgb(a))
+  m.over:SetText("Ta place"); m.over:SetTextColor(rgb(skin().muted))
   m.place:SetTextColor(rgb(S.text)); m.of:SetTextColor(rgb(S.muted)); m.ahead:SetTextColor(rgb(S.text)); m.behind:SetTextColor(rgb(S.muted))
   local up = me and me.up or 0
   m.up:SetText(up > 0 and ("▲ " .. up .. FrEn(" cette semaine", " this week")) or up < 0 and ("▼ " .. -up .. FrEn(" cette semaine", " this week")) or "")
@@ -489,7 +489,7 @@ local function drawSide(f, list)
     g = lo and gapTo(me, lo)
     m.behind:SetText(lo and (FrEn("Derrière toi : ", "Behind you: ") .. ns.ShortName(lo.name) .. (g and (FrEn(", à ", ", by ") .. g) or "")) or "")
   end
-  l.head:SetText("Classement"); l.head:SetTextColor(rgb(a))
+  l.head:SetText("Classement"); l.head:SetTextColor(rgb(skin().text))
   local moved = false
   for _, x in ipairs(list) do if (x.gain or 0) > 0 or x.up ~= 0 then moved = true end end
   l.week:SetText(moved and "Cette semaine" or ""); l.week:SetTextColor(rgb(S.muted))

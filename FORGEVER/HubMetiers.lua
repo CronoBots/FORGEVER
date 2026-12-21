@@ -254,11 +254,11 @@ local function panel(parent, title)
   local p = CreateFrame("Frame", nil, parent)
   p:SetWidth(RIGHT_W)
   p.box = box(p, "BACKGROUND", 8)
-  p.title = text(p, "GameFontNormal", 13, "bold"); p.title:SetPoint("TOPLEFT", 12, -10); p.title:SetText(title)
+  p.title = text(p, "GameFontNormal", 15, "bold"); p.title:SetPoint("TOPLEFT", 12, -10); p.title:SetText(title)
   p.right = text(p, "GameFontHighlightSmall", 11); p.right:SetPoint("TOPRIGHT", -12, -12); p.right:SetJustifyH("RIGHT")
   function p:Restyle(border)
     self.box:SetColors(skin().panel, border or skin().border)
-    self.title:SetTextColor(rgb(accent())); self.right:SetTextColor(rgb(skin().muted))
+    self.title:SetTextColor(rgb(skin().text)); self.right:SetTextColor(rgb(skin().muted))
   end
   return p
 end
@@ -295,7 +295,7 @@ local function nameOf(e, short)
     local s = n:gsub("^Ench%. ", "Enchantement "):gsub("^Enchantement de la ", ""):gsub("^Enchantement d[eu]s? ", ""):gsub("^Enchantement d'", ""):gsub("^Enchantement d’", ""):gsub("^Enchant ", "")
     n = ns.CapFirst(s)
   end
-  return n, QCOLOR[q] or QCOLOR[1]
+  return n, ns.QTEXT[q] or QCOLOR[1]
 end
 local function recipeLink(e)
   if e.item then local _, _, l = itemName(e.item); return l end
@@ -445,25 +445,27 @@ local function makeRecipeRow(v, i)
   r:SetSize(MID_W - 12, ROW - 3)
   r:SetPoint("TOPLEFT", 0, ROWS_TOP - (i - 1) * ROW)
   r.box = box(r, "BACKGROUND", 6)
+  r.sep = r:CreateTexture(nil, "BORDER"); r.sep:SetTexture(WHITE); r.sep:SetHeight(1); r.sep:SetPoint("BOTTOMLEFT", 2, -2); r.sep:SetPoint("BOTTOMRIGHT", -2, -2)
   r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetTexture(WHITE); r.bar:SetWidth(3)
   r.bar:SetPoint("TOPLEFT", 2, -6); r.bar:SetPoint("BOTTOMLEFT", 2, 6)
   r.icon = icon(r, 28); r.icon:SetPoint("LEFT", 9, 0)
   -- À droite : la compétence demandée, et dessous qui sait la faire (toi, combien d'artisans de la guilde)
   r.skill = text(r, "GameFontHighlight", 12, "medium"); r.skill:SetPoint("TOPRIGHT", -10, -5); r.skill:SetJustifyH("RIGHT"); r.skill:SetWidth(30)
   r.who = text(r, "GameFontHighlightSmall", 11); r.who:SetPoint("BOTTOMRIGHT", -10, 5); r.who:SetJustifyH("RIGHT"); r.who:SetWordWrap(false)
-  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1); r.name:SetPoint("RIGHT", r.skill, "LEFT", -6, 0)
+  r.name = text(r, "GameFontHighlight", 13, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1); r.name:SetPoint("RIGHT", r.skill, "LEFT", -6, 0)
   r.name:SetWordWrap(false)
-  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.who, "LEFT", -8, 0)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetPoint("RIGHT", r.who, "LEFT", -8, 0)
   r.sub:SetWordWrap(false)
-  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 7); r.head:SetPoint("RIGHT", -4, 0); r.head:SetWordWrap(false)
+  r.head = text(r, "GameFontNormal", 13, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 7); r.head:SetPoint("RIGHT", -4, 0); r.head:SetWordWrap(false)
   r.hover, r.x = false, false
   function r:Restyle()
     local s, a = skin(), accent()
+    self.sep:SetVertexColor(rgb(s.border, 0.5)); self.sep:SetShown(self.x and not self.x.divider and true or false)
     if self.x and self.x.divider then self.box:SetColors(s.panel, s.border) return end
     if self.x and self.x.header and self.hover then self.box:SetColors(s.hover) return end
     if not self.x or self.x.header then self.box:SetShown(false) return end
     local on = LIVE[side()].sel == self.x.e.spell
-    self.box:SetColors((on or self.hover) and s.hover or s.row, on and a or s.border)
+    if on then self.box:SetColors(s.hover, a) elseif self.hover then self.box:SetColors(s.hover, nil, 0.6) else self.box:SetShown(false) end
   end
   r:SetScript("OnEnter", function(self)
     self.hover = true; self:Restyle()
@@ -574,7 +576,7 @@ drawRows = function(v)
       elseif isHead then
         -- (les catégories des recettes pas encore connues sont en gris, comme dans le jeu)
         r.head:SetText((x.shut and "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t  " or "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t  ") .. x.header .. "  |cff8a8a8a" .. x.n .. "|r")
-        r.head:SetTextColor(rgb(x.known and accent() or s.muted)); r.head:Show()
+        r.head:SetTextColor(rgb(x.known and s.text or s.muted)); r.head:Show()
       else
         r.head:Hide()
         local e = x.e
@@ -708,7 +710,7 @@ local function fillComponent(r, id, have, need)
   local spell = ns.RecipeSpellOfItem(id)
   r.id, r.recipe, r.buyN = id, spell and ns:RecipeBySpell(spell) and spell or false, false
   r.icon:SetTexture(itemIcon(id))
-  r.name:SetText(n .. (r.recipe and "  |cff8a8a8a›|r" or "")); r.name:SetTextColor(rgb(readable(QCOLOR[q] or QCOLOR[1])))
+  r.name:SetText(n .. (r.recipe and "  |cff8a8a8a›|r" or "")); r.name:SetTextColor(rgb(ns.QTEXT[q] or QCOLOR[1]))
   r.num:SetText((have >= need and "|cff4dff66" or "|cffff6b61") .. have .. "|r / " .. need)
   r.num:SetTextColor(rgb(skin().text))
   r:Restyle(); r:Show()
@@ -899,7 +901,7 @@ drawDetail = function(v)
     local l = detailLine(d, i)
     l.way = x.way or false
     l.k:SetText(x[1]); l.v:SetText(x[2] .. (x.way and "  |cff8a8a8a›|r" or ""))
-    l.k:SetTextColor(rgb(a)); l.v:SetTextColor(rgb(s.text))
+    l.k:SetTextColor(rgb(s.muted)); l.v:SetTextColor(rgb(s.text))
     local h = strH(l.v, 14)
     l:SetHeight(h); l:ClearAllPoints(); l:SetPoint("TOPLEFT", 12, -iy); l:Show()
     iy = iy + h + 6
@@ -1074,7 +1076,7 @@ local function craftRow(l, i)
   r.less = makeButton(r, "−", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, -1); again() end end); r.less:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
   r.go = goButton(r); r.go:SetPoint("RIGHT", r.less, "LEFT", -8, 0)
   r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0); r.name:SetWordWrap(false)
-  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetWordWrap(false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetWordWrap(false)
   -- Le nom va jusqu'au bouton « Fabriquer » quand il est là, sinon jusqu'aux boutons de quantité
   function r:Fit(go)
     local to = go and self.go or self.less
@@ -1146,7 +1148,7 @@ local function buildList(v)
   l.subs.tip = "Les composants qui manquent et que tu sais fabriquer (barres à fondre, étoffes…) : leur recette rejoint la liste, avec ses matières"
   l.hCraft = text(l, "GameFontNormal", 13, "bold"); l.hCraft:SetPoint("TOPLEFT", 0, -40); l.hCraft:SetText("À fabriquer")
   l.hMat = text(l, "GameFontNormal", 13, "bold"); l.hMat:SetPoint("TOPLEFT", MAT_X, -40); l.hMat:SetText("Composants")
-  l.empty = text(l, "GameFontHighlight", 13); l.empty:SetPoint("TOPLEFT", 0, -66); l.empty:SetWidth(BODY_W - 60)
+  l.empty = text(l, "GameFontHighlight", 13); l.empty:SetPoint("TOPLEFT", 0, -34); l.empty:SetWidth(BODY_W - 60)
   if l.empty.SetSpacing then l.empty:SetSpacing(4) end
   l.offC, l.offM = 0, 0
   l.barC = slimBar(l, LIST_N * LIST_ROW, function(y) l.offC = y; ns._DrawCraftList() end); l.barC:SetPoint("TOPLEFT", CRAFT_W - 10, -62)
@@ -1185,7 +1187,7 @@ local function drawList(v)
   for _, b in ipairs({ l.clear, l.send, l.copy, l.hCraft, l.hMat }) do if has then b:Show() else b:Hide() end end
   for _, b in ipairs({ l.clear, l.send, l.copy, l.track }) do b:Restyle() end
   if has and ns.ToggleCraftTracker then l.track:Show(); l.track:SetActive(ns.CraftTrackerShown and ns:CraftTrackerShown()) else l.track:Hide() end
-  l.hCraft:SetTextColor(rgb(a)); l.hMat:SetTextColor(rgb(a)); l.empty:SetTextColor(rgb(s.text)); l.sum:SetTextColor(rgb(s.text))
+  l.hCraft:SetTextColor(rgb(s.text)); l.hMat:SetTextColor(rgb(s.text)); l.empty:SetTextColor(rgb(s.muted)); l.sum:SetTextColor(rgb(s.text))
   if not has then
     l.sum:SetText("Ta liste de courses est vide.")
     l.empty:SetText("Choisis une recette dans « Recettes », règle la quantité et clique sur « + Liste de courses » (ou clic droit sur une recette).\n\nTu verras ici le total des composants pour toutes tes fabrications, ce que tu as déjà et ce qu'il te manque. Tu peux ensuite envoyer la liste à ta guilde.")

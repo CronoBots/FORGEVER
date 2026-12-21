@@ -1975,7 +1975,7 @@ local function drawTalentGrid(g, trees, cmp)
       local c = TREE_TINT[ti]
       pcall(p.bg.SetColorTexture, p.bg, c[1], c[2], c[3], 0.55)
       p.icon:SetTexture(t.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-      p.title:SetText(t.name)
+      p.title:SetText(t.name); p.title:SetTextColor(1, 1, 1)
       if cmp then
         local planned = 0
         for _, e in ipairs(t.talents) do planned = planned + (cmp[e] or 0) end
@@ -4132,8 +4132,8 @@ function ns._CallToArms(page)
     b:SetHeight(36); b:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, 4); b:EnableMouse(true)
     b.box = box(b, "BACKGROUND", 8)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("LEFT", 6, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.over = text(b, "GameFontHighlightSmall", 10, "medium"); b.over:SetPoint("TOPLEFT", 40, -5)
-    b.name = text(b, "GameFontHighlight", 13, "bold"); b.name:SetPoint("BOTTOMLEFT", 40, 5)
+    b.over = text(b, "GameFontHighlightSmall", 10, "medium"); b.over:SetPoint("TOPLEFT", 40, -4)
+    b.name = text(b, "GameFontHighlight", 13, "bold"); b.name:SetPoint("BOTTOMLEFT", 40, 3)
     b.left = text(b, "GameFontHighlightSmall", 12, "medium"); b.left:SetPoint("RIGHT", -12, 0); b.left:SetJustifyH("RIGHT")
     b:SetScript("OnEnter", function(self)
       local c = self.c
@@ -4162,7 +4162,7 @@ function ns._CallToArms(page)
   end
   b.box:SetColors(s.row, s.border)
   b.icon:SetTexture(b.c.icon)
-  b.over:SetText("Appel aux armes"); b.over:SetTextColor(rgb(a))
+  b.over:SetText("Appel aux armes"); b.over:SetTextColor(rgb(s.muted))
   b.name:SetText(b.c.name); b.name:SetTextColor(rgb(s.text))
   b.left:SetText(t); b.left:SetTextColor(rgb(s.muted)); b.left._plain = t
   local function wide(f) local w = f:GetStringWidth(); return ns.isNum(w) and w or 0 end
@@ -4530,7 +4530,7 @@ showTiles = function(tiles, top, left)
       c:ClearAllPoints()
       c:SetSize(cw, 76)
       c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", x0 + (i - 1) * (cw + 12), top or LIST_TOP)
-      c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or a))
+      c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or s.text))
       c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
       c.icon:SetTexture(t[3]); c.iconBorder:SetVertexColor(rgb(s.border)); c.glow:SetVertexColor(a[1], a[2], a[3], 0.16)
       c.box:SetColors(ns._Tones().well, s.border)

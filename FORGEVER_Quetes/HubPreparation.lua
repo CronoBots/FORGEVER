@@ -368,7 +368,7 @@ function ns._DrawInstQuests(v, zid, keep)
     r.reset:SetShown(x == nil and e.part[1] == "hidden"); if r.reset:IsShown() then r.reset:SetActive(true) end
     r.bar:SetShown(r.sel)
     if not x then
-      r.head:SetText(e.part[2]); r.head:SetTextColor(rgb(accent()))
+      r.head:SetText(e.part[2]); r.head:SetTextColor(rgb(skin().text))
       r.count:SetText(tostring(e.n)); r.count:SetTextColor(rgb(s.muted))
       pcall(r.rule.SetColorTexture, r.rule, rgb(s.border))
     else
@@ -411,7 +411,7 @@ function ns._DrawInstQuests(v, zid, keep)
   b.portrait:SetTexture(sel.ready and DONE or selPart[5]); pcall(b.portrait.SetTexCoord, b.portrait, 0, 1, 0, 1)
   pcall(b.ring.SetVertexColor, b.ring, rgb(selPart[4]))
   local first = sel.stepName and (k == "take" or k == "inside")
-  b.name:SetText(first and sel.stepName or sel.name); b.name:SetTextColor(1, 0.86, 0.45)
+  b.name:SetText(first and sel.stepName or sel.name); b.name:SetTextColor(1, 1, 1)
   local c, state = selPart[4], sel.ready and "Prête à rendre" or selPart[3]
   if sel.ready then c = GREEN end
   b.sub:SetText(string.format("|cff%02x%02x%02x%s|r%s", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), state,

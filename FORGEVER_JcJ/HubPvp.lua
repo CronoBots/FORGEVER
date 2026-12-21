@@ -245,7 +245,7 @@ draw = function()
   local over = { p.rank > 0 and FrEn("Rang ", "Rank ") .. p.rank or nil }
   if p.season and p.season > 0 then over[#over + 1] = FrEn("Saison ", "Season ") .. p.season end
   if p.seasonLeft and p.seasonLeft > 0 then over[#over + 1] = FrEn("fin dans ", "ends in ") .. left(p.seasonLeft) end
-  v.over:SetText(table.concat(over, "  ·  ")); v.over:SetTextColor(rgb(a))
+  v.over:SetText(table.concat(over, "  ·  ")); v.over:SetTextColor(rgb(s.muted))
   v.title:SetText(p.rank > 0 and (p.rankName or "") or "Pas encore de rang"); v.title:SetTextColor(rgb(s.text))
   v.points:SetText(o.top and "Rang maximum atteint" or (o.cur and (int(o.cur) .. " / " .. int(o.max) .. FrEn(" points de rang", " rank points")) or "Points de rang pas encore lus par le jeu"))
   v.points:SetTextColor(rgb(s.muted))
@@ -297,7 +297,7 @@ draw = function()
   end
   -- Rang choisi
   local got = sel <= p.rank
-  side.head:SetText(got and "Débloqué" or (sel == o.next and "Prochain rang" or FrEn("Rang ", "Rank ") .. sel)); side.head:SetTextColor(rgb(got and DONE or a))
+  side.head:SetText(got and "Débloqué" or (sel == o.next and "Prochain rang" or FrEn("Rang ", "Rank ") .. sel)); side.head:SetTextColor(rgb(got and DONE or s.text))
   local miss = not got and pointsTo(p, o, sel)
   side.need:SetText(miss and (FrEn("encore ", "") .. int(miss) .. FrEn(" points", " points to go")) or ""); side.need:SetTextColor(rgb(GOLD))
   side.ring:SetShown(ns.PvPArt(side.ring, "RewardRing")); ns.PvPBadge(side.icon, sel, p.horde)

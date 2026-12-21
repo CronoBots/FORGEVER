@@ -157,7 +157,7 @@ function ns.ShowBankByType(layout, q, emptyText)
       f.heads[gi] = h
     end
     h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, -y); h:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-    h.label:SetText(g.label); h.label:SetTextColor(rgb(a))
+    h.label:SetText(g.label); h.label:SetTextColor(rgb(s.text))
     h.count:SetText(tostring(#g.items)); h.count:SetTextColor(rgb(s.muted))
     h.line:SetVertexColor(rgb(s.border, 0.8))
     h:Show()
@@ -336,7 +336,7 @@ function ns.ShowItemGrid(c, q, src)
   local size = math.min(#f.cells, (L and ns.isNum(L.size) and L.size > 0) and L.size or #f.cells)
   local used = 0
   if open then for slot = 1, size do if slotItem(L, slot) then used = used + 1 end end end
-  f.title:SetText((L and ns.isStr(L.name) and L.name ~= "" and L.name) or src.title or ""); f.title:SetTextColor(rgb(a))
+  f.title:SetText((L and ns.isStr(L.name) and L.name ~= "" and L.name) or src.title or ""); f.title:SetTextColor(rgb(s.text))
   -- (or de la banque : la banque de guilde en a, celle d'un personnage non)
   local info = {}
   if open then info[#info + 1] = used .. "/" .. size .. " cases" end
@@ -368,7 +368,7 @@ function ns.ShowItemGrid(c, q, src)
   f.msg:SetText(msg); f.msg:SetTextColor(rgb(s.muted))
   -- Derniers mouvements (tous onglets), du plus récent au plus ancien
   local log = src.log or {}
-  f.recentTitle:SetText(src.noLog and "" or "Derniers mouvements"); f.recentTitle:SetTextColor(rgb(a))
+  f.recentTitle:SetText(src.noLog and "" or "Derniers mouvements"); f.recentTitle:SetTextColor(rgb(s.text))
   for i, l in ipairs(f.recent) do
     local e = not src.noLog and log[#log - i + 1]
     if l.sub then l.sub:SetText(""); l.sub:SetTextColor(rgb(s.muted)) end
