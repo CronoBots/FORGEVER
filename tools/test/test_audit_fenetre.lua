@@ -158,7 +158,7 @@ check("page nouvelle : ses textes sont reposés une fois", N.font > 0)
 hub:Hide(); ns:ShowHub("upgrades"); N.font = 0; RunTimers()
 check("fenêtre rouverte : textes reposés", N.font > 50)
 local env, row = ns.HubEnv, hub.rows[2]
-env.fillRow(row, { title = "A", right2 = "x" }); ns:ShowHub("upgrades"); RunTimers(); N.font = 0
+env.fillRow(row, { title = "A", right2 = "x" }); env.refreshFonts(true); N.font = 0
 env.fillRow(row, { title = "A", right2 = "x", right2Strong = true }); env.refreshFonts(true)
 check("graisse changée : ce texte seul est reposé", N.font == 2 and env.allTexts[row.right2][1] == "medium" and env.allTexts[row.right2].ok)
 local f0 = row.right2._size

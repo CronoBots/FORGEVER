@@ -224,10 +224,27 @@ do
   CharacterFrame.ModeTabs.Tabs = { t1, t2, t3 }
   ns:SetConfort("achTab", false); ns:SetConfort("achTab", true); RunTimers()
   local b = ns._AchCharTab
+  local hooks = {}
+  for _, k in ipairs({ "OnModeTabClicked", "ShowSubFrame", "RefreshDisplay" }) do CharacterFrame[k] = function() end end
+  local HS = hooksecurefunc
+  hooksecurefunc = function(o, k, fn) if o == CharacterFrame then hooks[k] = fn else return HS(o, k, fn) end end
+  t2.SelectedTexture = t2:CreateTexture(); t2.SelectedTexture:Show()
+  CharacterFrame.RightPaneHost = real("Frame"); CharacterFrame.TitleContainer = { TitleText = CharacterFrame:CreateFontString() }
+  CharacterFrame.TitleContainer.TitleText:SetText("Champion"); CharacterFrame:Show()
   check("fiche de personnage : onglet sous le dernier onglet montré", type(b) == "table" and b:IsShown() and b.rel == t2, tostring(b.rel) .. " " .. tostring(t1:IsShown()) .. tostring(t2:IsShown()) .. tostring(t3:IsShown()) .. " " .. tostring(b:IsShown()))
   WFOHubFrame:Hide(); b.up(b, "LeftButton", true)
-  check("un clic : les hauts faits", WFOHubFrame:IsShown() and WFOHubFrame.page == "achievements")
-  b.up(b, "LeftButton", true); check("un autre : refermés", not WFOHubFrame:IsShown())
+  local p = ns._AchPanel(true)
+  local tt = CharacterFrame.TitleContainer.TitleText
+  check("un clic : les hauts faits dans la fenêtre du personnage, pas dans FORGEVER", ns.AchCharShown() and p:IsShown() and not WFOHubFrame:IsShown())
+  check("son titre et son onglet le disent", clean(tt:GetText()) == "Hauts faits" and not t2.SelectedTexture:IsShown())
+  local cat
+  for _, c in ipairs(p.cats.buttons) do if c:IsShown() and c.view:find("^ach:cat:") then cat = c break end end
+  cat:GetScript("OnClick")(cat)
+  check("une catégorie : on y reste, ses hauts faits dépliables", not WFOHubFrame:IsShown() and p.pool[1] and p.pool[1]:IsShown() and #p.tabs == 0)
+  hooks.RefreshDisplay(); check("la fenêtre du jeu se redessine : toujours là", ns.AchCharShown())
+  hooks.OnModeTabClicked(); check("un autre onglet : la page du jeu revient telle quelle", not ns.AchCharShown() and tt:GetText() == "Champion" and t2.SelectedTexture:IsShown())
+  b.up(b, "LeftButton", true); b.up(b, "LeftButton", true); check("un autre clic : refermés", not ns.AchCharShown())
+  hooksecurefunc = HS
   ns:SetConfort("achTab", false); check("option coupée : plus d'onglet", not b:IsShown())
   ns:SetConfort("achTab", true); check("rallumée", b:IsShown())
   CreateFrame = real

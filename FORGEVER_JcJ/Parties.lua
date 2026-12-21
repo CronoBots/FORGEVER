@@ -416,6 +416,20 @@ local function queueStats(name)
   return out
 end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
+-- « parties de 5 à 18 min » : la plus courte et la plus longue de tes dernières parties mesurées. 21/12/2026, « la durée
+-- des parties n'est toujours pas bonne » : la mesure était juste (5:43, 17:42, 4:47, 7:41), mais leur moyenne, 8 min, ne
+-- ressemblait à aucune. dur (minutes) : la moyenne, seulement si les parties se valent. call : nil, toutes les parties
+function ns.BGLengthText(map, dur, call)
+  local s, lo, hi = store(), nil, nil
+  for _, x in ipairs(s and s.last or {}) do
+    if x.map == map and x.run and (call == nil or (x.call or false) == call) then lo, hi = math.min(lo or x.run, x.run), math.max(hi or x.run, x.run) end
+  end
+  if lo then
+    local a, b = math.max(1, math.floor(lo / 60 + 0.5)), math.max(1, math.floor(hi / 60 + 0.5))
+    if b - a >= 2 then return string.format(ns.Tr("parties de %d à %d min"), a, b) end
+  end
+  return dur and string.format(ns.Tr("parties de %s"), minutes(dur * 60)) or nil
+end
 -- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
 -- (ChampAide.lua), qui les montre dans sa fenêtre au lieu d'en ouvrir une deuxième
 function ns.BGGainsText(compact)
@@ -519,7 +533,7 @@ local function drawLive()
       rows = 1
       local l = rec.n - rec.w
       liveRow(1, string.format(ns.Tr(rec.w > 1 and "%d victoires" or "%d victoire"), rec.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l),
-        x and x.dur and string.format(ns.Tr("parties de %s"), minutes(x.dur * 60)) or "")
+        x and ns.BGLengthText(x.map, x.dur) or "")
     end
     if x then
       rows = 2

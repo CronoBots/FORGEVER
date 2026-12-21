@@ -153,10 +153,13 @@ local A = "Interface\\AchievementFrame\\"
 local GOLD_BORDER = { 1, 0.675, 0.125 }
 local RED_BORDER = { 0.7, 0.15, 0.05 }
 local CW = 190 -- largeur des catégories
-local P -- le cadre
+local P -- le cadre en train d'être dessiné : celui de FORGEVER ou celui de la fenêtre du personnage
+local panels = { hub = false, char = false }
+local charOpen -- (plus bas)
+-- Un clic reste dans la fenêtre où il est fait
+local function go(view, own) if own and own.char then charOpen(view) else ns:ShowHub(view) end end
 local selected = false -- haut fait déplié (un seul, comme dans le jeu)
 local wantSel = false -- le mettre en vue au prochain dessin
-local lastView
 local function tex(parent, layer, file, l, r, t, b, sub)
   local x = parent:CreateTexture(nil, layer, nil, sub)
   if file then x:SetTexture(A .. file) end
@@ -255,13 +258,19 @@ local function shieldCoords(t, done, points)
 end
 local function dateText(when) return date(FrEn("%d/%m/%y", "%m/%d/%y"), when) end
 
-local function build()
-  local p = CreateFrame("Frame", nil, hub.body)
-  p:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
-  p:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+-- host : la fenêtre du personnage (cadre posé dessus, voir charOpen) ; sinon la page de FORGEVER
+local function build(host)
+  local p = CreateFrame("Frame", nil, host or hub.body)
+  p.char, p.redraw, p.lastView, p.W = host ~= nil, false, false, false
+  local CW, foot = host and 170 or CW, host and 2 or 32
+  p.CW = CW
+  if not host then
+    p:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
+    p:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+    ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
+    ns._EXTRA_VIEWS.achievements = p
+  end
   p:Hide()
-  ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
-  ns._EXTRA_VIEWS.achievements = p
   p.rock = p:CreateTexture(nil, "BACKGROUND", nil, -2)
   p.rock:SetAllPoints()
   if not (ns.GameArt and ns.GameArt(p.rock, "UI-Background-Rock-Brown")) then p.rock:Show(); p.rock:SetColorTexture(0.12, 0.08, 0.05, 1) end
@@ -277,7 +286,7 @@ local function build()
 
   -- Catégories : parchemin, filigrane et bord doré
   local c = CreateFrame("Frame", nil, p)
-  c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, 32); c:SetWidth(CW)
+  c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, foot); c:SetWidth(CW)
   c.bg = tex(c, "BACKGROUND", "UI-Achievement-Parchment", 0, 0.5, 0, 1); c.bg:SetPoint("TOPLEFT", 3, -3); c.bg:SetPoint("BOTTOMRIGHT", -3, 3)
   lift(c.bg, c, "UI-Achievement-Parchment", 0, 0.5, 0, 1, 0.18)
   c.wm = tex(c, "BORDER", "UI-Achievement-AchievementWatermark"); c.wm:SetSize(CW - 6, CW - 6); c.wm:SetPoint("BOTTOMLEFT", 3, 3)
@@ -286,7 +295,7 @@ local function build()
   p.cats = c
   -- Contenu : fond des hauts faits et bord doré ; défile à la molette
   local r = CreateFrame("Frame", nil, p)
-  r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 32)
+  r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, foot)
   r.bg = tex(r, "BACKGROUND", "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5); r.bg:SetPoint("TOPLEFT", 3, -3); r.bg:SetPoint("BOTTOMRIGHT", -3, 3)
   p.lift = lift(r.bg, r, "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5, 0.4)
   border(r, GOLD_BORDER, 6)
@@ -314,8 +323,9 @@ local function build()
   end)
   p.place, p.sf, p.child, p.content = place, sf, child, r
   -- Onglets du bas, comme la fenêtre d'origine : Hauts faits, Statistiques (UI-Achievement-Header)
+  -- (dans la fenêtre du personnage : pas d'onglets, « Statistiques » est déjà un onglet du jeu, juste au-dessus)
   p.tabs = {}
-  for i, t in ipairs({ { "ach:summary", FrEn("Hauts faits", "Achievements") }, { "ach:stats", FrEn("Statistiques", "Statistics") } }) do
+  for i, t in ipairs(host and {} or { { "ach:summary", FrEn("Hauts faits", "Achievements") }, { "ach:stats", FrEn("Statistiques", "Statistics") } }) do
     local b = CreateFrame("Button", nil, p)
     b:SetSize(115, 32); b:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 12 + (i - 1) * 118, 3)
     local H = "UI-Achievement-Header"
@@ -353,7 +363,8 @@ local function catButton(i)
     b.sel:SetBlendMode("ADD"); b.sel:SetPoint("TOPLEFT", 0, 0); b.sel:SetPoint("BOTTOMRIGHT", -1, -7)
     b.label = fs(b, "GameFontNormalLeftBottom", "ARTWORK"); b.label:SetPoint("BOTTOMLEFT", 16, 4); b.label:SetPoint("TOPRIGHT", -8, -4)
     if b.label.SetWordWrap then b.label:SetWordWrap(false) end
-    b:SetScript("OnClick", function(self) selected = false; ns:ShowHub(self.view) end)
+    local own = P
+    b:SetScript("OnClick", function(self) selected = false; go(self.view, own) end)
     c.buttons[i] = b
   end
   return b
@@ -442,6 +453,7 @@ end
 
 -- Haut fait sur son parchemin (AchievementTemplate) : obtenu en couleur, sinon terni
 local function newAch()
+  local own = P
   local b = CreateFrame("Button", nil, P.child, BackdropTemplateMixin and "BackdropTemplate" or nil)
   if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }) end
   b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetPoint("TOPLEFT", 3, -3); b.bg:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -481,7 +493,7 @@ local function newAch()
     if IsShiftKeyDown and IsShiftKeyDown() and ns.ShareAchievement then ns.ShareAchievement(self.a) return end
     if not self.canOpen then return end
     selected = (selected ~= self.a.id) and self.a.id or false
-    if P.redraw then P.redraw() end
+    if own.redraw then own.redraw() end
   end)
   return b
 end
@@ -586,6 +598,7 @@ end
 
 -- Ligne de résumé (derniers obtenus) : petit parchemin, icône, nom, description, date et bouclier
 local function newSummary()
+  local own = P
   local b = CreateFrame("Button", nil, P.child, BackdropTemplateMixin and "BackdropTemplate" or nil)
   if b.SetBackdrop then
     b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
@@ -609,7 +622,7 @@ local function newSummary()
   b:SetScript("OnLeave", function(self) self.hl:Hide() end)
   b:SetScript("OnClick", function(self)
     if IsShiftKeyDown and IsShiftKeyDown() and ns.ShareAchievement then ns.ShareAchievement(self.a) return end
-    ns.ShowAchievement(self.a)
+    ns.ShowAchievement(self.a, own)
   end)
   return b
 end
@@ -644,11 +657,11 @@ local function rankRow(i)
 end
 
 -- Ouvrir la fenêtre sur un haut fait, déplié (résumé, suivi à l'écran, lien de la discussion)
-function ns.ShowAchievement(a)
+function ns.ShowAchievement(a, own)
   if type(a) ~= "table" then return end
   selected = a.id
   wantSel = true
-  ns:ShowHub(a.cat == "forgever" and "ach:forgever" or ("ach:cat:" .. a.cat .. (a.sub and (":" .. a.sub) or "")))
+  go(a.cat == "forgever" and "ach:forgever" or ("ach:cat:" .. a.cat .. (a.sub and (":" .. a.sub) or "")), own)
 end
 local function hideAll()
   for _, b in ipairs(P.pool) do b:Hide() end
@@ -664,7 +677,7 @@ local function emptyText(y, text)
   P.empty:ClearAllPoints(); P.empty:SetPoint("TOP", P.child, "TOP", 0, y)
   P.empty:SetText(text); P.empty:Show()
 end
-local function innerWidth() return math.max(300, BODY_W - CW - 4 - 6 - 2 - 26) end
+local function innerWidth() return math.max(260, (P.W or BODY_W) - P.CW - 4 - 6 - 2 - 26) end
 
 local function drawSummary(g)
   local w = innerWidth()
@@ -722,7 +735,8 @@ local function drawSummary(g)
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20 + col * (colW + 24), y - line * 32); b:SetWidth(colW)
       b.Label:SetText(catName(key)); b.Text:SetText(d .. " / " .. all)
       b:SetMinMaxValues(0, all); b:SetValue(d)
-      b.go = function() selected = false; ns:ShowHub(key == "forgever" and "ach:forgever" or ("ach:cat:" .. key)) end
+      local own = P
+      b.go = function() selected = false; go(key == "forgever" and "ach:forgever" or ("ach:cat:" .. key), own) end
       b:Show()
       i = i + 1
     end
@@ -881,67 +895,170 @@ function ns._AchPanelText()
   if P.empty and P.empty:IsShown() then add("vide", P.empty:GetText()) end
   return table.concat(out, "\n")
 end
-ns._AchPanel = function() return P end -- (tests)
+ns._AchPanel = function(char) return char and panels.char or panels.hub or nil end -- (tests)
 
-PAGE_FUNCS.achievements = function()
-  clearToolbar()
-  local view = hub.secView or "ach:summary"
-  local q = hub.query and ns.Fold(hub.query) or ""
+local function titleOf(view)
   local key, sub = view:match("^ach:cat:(%a+):?(%a*)$")
   if sub == "" then sub = nil end
   if view == "ach:forgever" then key = "forgever" end
   local stats = view:find("^ach:stats") ~= nil
-  local title = key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or (stats and FrEn("Statistiques", "Statistics")) or "Hauts faits"
-  hub.pageTitle:SetText(title)
-  if not ns:ConfortOn("achievements") then return off() end
-  if key then
-    ns._ToolChoice(1, "Afficher", { { "all", FrEn("Tous", "All") }, { "done", FrEn("Obtenus", "Earned") }, { "todo", FrEn("À faire", "To do") } }, filter,
-      function(v) filter = v; ns:ShowHub(view) end)
-  end
-  hub.scroll:Hide()
-  ns._HideRows()
-  hub.free:SetText("")
-  P = P or build()
-  if view ~= lastView then P.sf:SetVerticalScroll(0); if not (selected and key) then selected = false end end
-  lastView = view
+  return key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or (stats and FrEn("Statistiques", "Statistics")) or "Hauts faits", key, sub, stats
+end
+-- Dessine une vue dans le cadre p ; say(titre, phrase) les affiche là où la fenêtre les montre
+local function paint(p, view, q, say)
+  P = p
+  local title, key, sub, stats = titleOf(view)
+  if view ~= p.lastView then p.sf:SetVerticalScroll(0); if not (selected and key) then selected = false end end
+  p.lastView = view
   local g = got()
-  local p = ns.AchievementTotals()
-  P.points.value:SetText(int(p))
+  p.points.value:SetText(int((ns.AchievementTotals())))
   paintCategories(view)
-  for _, t in ipairs(P.tabs) do
-    local active = (t.view == "ach:stats") == (view:find("^ach:stats") ~= nil)
+  for _, t in ipairs(p.tabs) do
+    local active = (t.view == "ach:stats") == stats
     local v = active and 1 or 0.6
     t.l:SetVertexColor(v, v, v); t.m:SetVertexColor(v, v, v); t.r:SetVertexColor(v, v, v)
     t.text:SetFontObject(active and "GameFontHighlightSmall" or "GameFontNormalSmall")
   end
   local function redraw()
+    P = p
     hideAll()
-    P.selY = false
-    local h, d, all
-    local statTitle
+    p.selY = false
+    local h, d, all, statTitle
     if key then h, d, all = drawCategory(key, sub, g, q)
-    elseif stats then h, statTitle = drawStats(view, q); if statTitle then hub.pageTitle:SetText(statTitle) end
+    elseif stats then h, statTitle = drawStats(view, q)
     elseif view == "ach:rank" then h = drawRanks()
     else h = drawSummary(g) end
-    P.child:SetSize(innerWidth(), math.max(10, h or 10))
-    if key then
-      hub.pageSub:SetText(string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0))
-    elseif stats then
-      hub.pageSub:SetText(FrEn("Les statistiques du serveur, comme dans la fenêtre du jeu.", "The server's statistics, as in the game's window."))
-    elseif view == "ach:rank" then
-      hub.pageSub:SetText(FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds."))
-    else
-      hub.pageSub:SetText(FrEn("La collection d'origine de WoW. Clique sur un haut fait pour voir ce qu'il demande.", "WoW's original collection. Click an achievement to see what it takes."))
-    end
-    local off = math.min(P.sf:GetVerticalScroll() or 0, math.max(0, (h or 0) - (P.sf:GetHeight() or 0)))
+    p.child:SetSize(innerWidth(), math.max(10, h or 10))
+    say(statTitle or title, key and string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0)
+      or stats and FrEn("Les statistiques du serveur, comme dans la fenêtre du jeu.", "The server's statistics, as in the game's window.")
+      or view == "ach:rank" and FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds.")
+      or FrEn("La collection d'origine de WoW. Clique sur un haut fait pour voir ce qu'il demande.", "WoW's original collection. Click an achievement to see what it takes."))
+    local off = math.min(p.sf:GetVerticalScroll() or 0, math.max(0, (h or 0) - (p.sf:GetHeight() or 0)))
     -- (ouvert depuis un lien, le suivi ou le résumé : le haut fait choisi bien en vue)
-    if wantSel and P.selY then off = math.min(math.max(0, P.selY - 10), math.max(0, (h or 0) - (P.sf:GetHeight() or 0))) end
+    if wantSel and p.selY then off = math.min(math.max(0, p.selY - 10), math.max(0, (h or 0) - (p.sf:GetHeight() or 0))) end
     wantSel = false
-    P.sf:SetVerticalScroll(math.max(0, off))
-    P.place()
+    p.sf:SetVerticalScroll(math.max(0, off))
+    p.place()
   end
-  P.redraw = redraw
-  P:Show()
+  p.redraw = redraw
+  p:Show()
   redraw()
+end
+local FILTERS = { { "all", FrEn("Tous", "All") }, { "done", FrEn("Obtenus", "Earned") }, { "todo", FrEn("À faire", "To do") } }
+PAGE_FUNCS.achievements = function()
+  clearToolbar()
+  local view = hub.secView or "ach:summary"
+  local title, key = titleOf(view)
+  hub.pageTitle:SetText(title)
+  if not ns:ConfortOn("achievements") then return off() end
+  if key then ns._ToolChoice(1, "Afficher", FILTERS, filter, function(v) filter = v; ns:ShowHub(view) end) end
+  hub.scroll:Hide()
+  ns._HideRows()
+  hub.free:SetText("")
+  panels.hub = panels.hub or build()
+  paint(panels.hub, view, hub.query and ns.Fold(hub.query) or "", function(t, s) hub.pageTitle:SetText(t); hub.pageSub:SetText(s) end)
+end
+
+---------------------------------------------------------------------------
+-- Dans la fenêtre du personnage du jeu (21/12/2026, « afficher les hauts faits comme avant dans ce cadre là, au lieu de
+-- renvoyer vers mon addon ») : un cadre posé sur son contenu, sous sa bordure et le portrait. La page du jeu reste
+-- ouverte dessous ; rien n'est écrit dans la fenêtre du jeu, qui marche comme avant dès qu'un autre onglet est cliqué.
+---------------------------------------------------------------------------
+local SC = 0.9
+local host, tab
+local dress -- ce que la fenêtre du jeu montre par-dessus : { onglets marqués, titre }
+local function CF() return CharacterFrame end
+local function undress()
+  if not dress then return end
+  for t in pairs(dress.tabs) do t.SelectedTexture:Show() end
+  local tt = CF().TitleContainer and CF().TitleContainer.TitleText
+  if tt and dress.title then tt:SetText(dress.title); tt:SetTextColor(dress.r, dress.g, dress.b) end
+  if CF().RightPaneHost then CF().RightPaneHost:SetAlpha(1) end
+  local fold = CF().RightPaneToggleButton
+  if type(fold) == "table" then fold:SetAlpha(1); fold:EnableMouse(true) end
+  dress = nil
+end
+local function dressUp()
+  dress = dress or { tabs = {} }
+  for _, t in ipairs(CF().ModeTabs.Tabs or {}) do
+    if type(t.SelectedTexture) == "table" and t.SelectedTexture:IsShown() then dress.tabs = { [t] = true }; t.SelectedTexture:Hide() end
+  end
+  local tt = CF().TitleContainer and CF().TitleContainer.TitleText
+  if tt then
+    if tt:GetText() ~= ns.Tr("Hauts faits") then dress.title = tt:GetText(); dress.r, dress.g, dress.b = tt:GetTextColor() end
+    ns.SetShownText(tt, ns.Tr("Hauts faits")); tt:SetTextColor(1, 0.82, 0)
+  end
+  -- (la barre qui sépare les deux volets passe devant tout)
+  if CF().RightPaneHost then CF().RightPaneHost:SetAlpha(0) end
+  -- (ni la flèche qui replie le volet de droite)
+  local fold = CF().RightPaneToggleButton
+  if type(fold) == "table" then fold:SetAlpha(0); fold:EnableMouse(false) end
+end
+function ns.AchCharShown() return host ~= nil and host:IsShown() end
+function ns.AchCharClose()
+  if not host then return end
+  host.on = false; host:Hide()
+  undress()
+  if tab then tab:SetChecked(false) end
+end
+local function buildHost()
+  host = CreateFrame("Frame", nil, CF())
+  host.on = false
+  host:SetPoint("TOPLEFT", 3, -21); host:SetPoint("BOTTOMRIGHT", -3, 3)
+  local pc = CF().PortraitContainer
+  host:SetFrameLevel(type(pc) == "table" and math.max(1, pc:GetFrameLevel() - 12) or 388) -- (contenu du jeu en dessous ; portrait 400, bordure 500, titre et croix 510)
+  host:EnableMouse(true); host:EnableMouseWheel(true); host:SetScript("OnMouseWheel", function() end)
+  host.bg = host:CreateTexture(nil, "BACKGROUND", nil, -4); host.bg:SetAllPoints(); host.bg:SetColorTexture(0.07, 0.05, 0.04, 1)
+  host.title = fs(host, "GameFontNormal"); host.title:SetPoint("TOPLEFT", 62, -8); host.title:SetJustifyH("LEFT")
+  host.sub = fs(host, "GameFontHighlightSmall"); host.sub:SetPoint("TOPLEFT", host.title, "BOTTOMLEFT", 0, -3); host.sub:SetJustifyH("LEFT"); host.sub:SetTextColor(0.75, 0.7, 0.62)
+  -- Tous, obtenus, à faire : un clic passe au suivant
+  local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate"); host.filter = b
+  b:SetSize(130, 22); b:SetPoint("TOPRIGHT", -8, -9)
+  b:SetScript("OnClick", function()
+    for i, x in ipairs(FILTERS) do if x[1] == filter then filter = FILTERS[i % #FILTERS + 1][1]; break end end
+    charOpen(host.view)
+  end)
+  host.view = "ach:summary"
+  local p = build(host)
+  panels.char = p
+  p:SetScale(SC)
+  p:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -40 / SC); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+  p.points:ClearAllPoints(); p.points.title:Hide()
+  host:Hide()
+  -- Un autre onglet, la fenêtre refermée ou un autre volet du jeu : les hauts faits se retirent
+  hooksecurefunc(CF(), "OnModeTabClicked", ns.AchCharClose)
+  hooksecurefunc(CF(), "ShowSubFrame", ns.AchCharClose)
+  -- (la fenêtre du jeu se redessine : son titre et son onglet reprennent leur marque)
+  hooksecurefunc(CF(), "RefreshDisplay", function() if host.on then dressUp(); charOpen(host.view) end end)
+  CF():HookScript("OnHide", ns.AchCharClose)
+end
+charOpen = function(view)
+  if not host then buildHost() end
+  view = view or host.view
+  host.view, host.on = view, true
+  host:Show()
+  -- Volet de droite du jeu replié : la fenêtre est étroite, le contenu rapetisse
+  local w = host:GetWidth()
+  w = (ns.isNum(w) and w > 100) and w or 625
+  local sc = w < 500 and 0.74 or SC
+  local p = panels.char
+  if sc ~= p:GetScale() then p:SetScale(sc); p:ClearAllPoints(); p:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -40 / sc); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0) end
+  p.W = w / sc
+  local _, key = titleOf(view)
+  p.points:SetShown(w >= 500)
+  p.points:ClearAllPoints(); p.points:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", key and -154 or -6, 1)
+  host.filter:SetShown(key ~= nil)
+  for _, x in ipairs(FILTERS) do if x[1] == filter then host.filter:SetText(ns.Tr("Afficher") .. " : " .. x[2]) end end
+  paint(p, view, "", function(t, s)
+    host.title:SetText(t); host.sub:SetText(s)
+    host.sub:SetWidth(w - 70 - (key and 140 or 0) - (w >= 500 and 128 or 0)); host.sub:SetWordWrap(false)
+  end)
+end
+function ns.AchCharToggle(charTab)
+  tab = charTab
+  if ns.AchCharShown() then ns.AchCharClose() return end
+  charOpen()
+  dressUp()
+  if tab then tab:SetChecked(true) end
 end
 end)

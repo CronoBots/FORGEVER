@@ -40,8 +40,8 @@ check("membre à jour non signalé", mox and mox.mark2 == nil and not mox.sub:fi
 WFOHubFrame.gtab = "members"; ns:ShowHub("guild")
 local shownOld, shownOk
 for _, r in ipairs(WFOHubFrame.rows or {}) do
-  if r._shown and r.data and r.data.title == "Glaras" then shownOld = r.mark2._shown == true and r.data.mark2 == ALERT end
-  if r._shown and r.data and r.data.title == "Mox" then shownOk = not r.mark2._shown end
+  if r._shown and r.data and r.data.title == "Glaras" then shownOld = r.cardF.mark2._shown == true and r.data.mark2 == ALERT end
+  if r._shown and r.data and r.data.title == "Mox" then shownOk = not r.cardF.mark2._shown end
 end
 check("liste affichée : triangle sur Glaras, rien sur Mox", shownOld and shownOk)
 check("comparaison numérique (3.10.0 > 3.9.2)", ns._VerNewer("3.10.0", "3.9.2") and not ns._VerNewer("3.9.2", "3.9.2"))

@@ -29,13 +29,7 @@ local function gearSummary()
   end
   table.sort(ups, function(x, y) if x.up.pct ~= y.up.pct then return x.up.pct > y.up.pct end return x.slot < y.slot end)
   local t = {}
-  for i = 1, math.min(4, #ups) do
-    local x = ups[i]
-    local nm, q = itemName(x.up.d.id)
-    local qc = ns.QTEXT[q or 1] or QCOLOR[1]
-    t[#t + 1] = string.format("|cff4dff66+%.0f %%|r  %s : |cff%02x%02x%02x%s|r", x.up.pct, slotLabel(x.slot),
-      math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255), nm or ("objet " .. x.up.d.id))
-  end
+  for i = 1, math.min(4, #ups) do t[i] = { d = ups[i].up.d, pct = ups[i].up.pct, slot = slotLabel(ups[i].slot) } end
   local sets = ns.GearSetLines and ns:GearSetLines() or {}
   local info = {
     name = "Ton équipement", nameColor = accent(), icon = "Interface\\Icons\\INV_Chest_Plate06", q = 1,
@@ -44,7 +38,7 @@ local function gearSummary()
     lines = {
       { "À enchanter", ench, block = true },
       { "Tes ensembles", #sets > 0 and table.concat(sets, "\n") or "|cff9a9a9aAucun. « Ensembles », en haut : enregistre ce que tu portes pour ta spé.|r", block = true },
-      { "Plus grosses améliorations", #t > 0 and table.concat(t, "\n") or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true },
+      { "Plus grosses améliorations", #t > 0 and "" or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true, best = #t > 0 and t or nil },
     },
     primary = { "Voir les BiS", function() hub.filterSlot = false; ns:ShowHub("upgrades") end },
     secondary = { "Équiper le meilleur", function() ns:EquipBest() end },
@@ -191,7 +185,7 @@ local function otherClassBisPage(class)
         right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or ns.QTEXT[4] }
     end
   end
-  showRows(list, "Aucune liste pour cette spé.")
+  showRows(ns._AsCards(list), "Aucune liste pour cette spé.")
 end
 local function bisPage()
   local _, myClass = UnitClass("player")
@@ -287,7 +281,7 @@ local function bisPage()
       end
     end
   end
-  showRows(list, "Aucun objet classé pour cette spé.")
+  showRows(ns._AsCards(list), "Aucun objet classé pour cette spé.")
 end
 PAGE_FUNCS.upgrades = bisPage
 -- Tes 3 meilleures améliorations de chaque emplacement, d'après ce qu'elles te rapportent (objets disponibles à ton niveau)
@@ -307,7 +301,7 @@ PAGE_FUNCS.best3 = function()
       end
     end
   end
-  showRows(list, "Rien ne t'améliore pour l'instant : bravo !")
+  showRows(ns._AsCards(list), "Rien ne t'améliore pour l'instant : bravo !")
 end
 -- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
 PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
@@ -2449,6 +2443,7 @@ local function clearInst(v)
   v.maxOff, v.redraw = {}, false
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "lines", "chainRows" }) do for _, x in ipairs(v[k] or {}) do x:Hide() end end
+  if rawget(v, "hero") then v.hero:Hide() end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
   for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
 end
@@ -2524,8 +2519,8 @@ ns._InstTerritoryText = territoryText
 -- Une carte ou une ligne de la liste : infobulle, clics (les deux vues se partagent les mêmes)
 local function instEnter(self)
   edge(self, accent(), 1)
-  if not self.info then return end
-  local x = self.info
+  local x = rawget(self, "inst") or self.info -- (« inst » : la grande affiche)
+  if not x then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   ns.TrAdd(GameTooltip, x.name, 1, 0.86, 0.45)
   ns.TrAdd(GameTooltip, string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
@@ -2582,7 +2577,7 @@ local function instClick(self, button)
     end)
     return
   end
-  hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = self.info and self.info.bossHit or false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
+  hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = (rawget(self, "inst") or self.info or {}).bossHit or false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
   resetScroll(); ns:ShowHub("instances")
 end
 
@@ -2615,6 +2610,87 @@ local function instCard(v, i)
   c:SetScript("OnClick", instClick)
   v.cards[i] = c
   return c
+end
+
+-- Grande affiche : le meilleur choix pour toi, sur deux colonnes et deux rangées ; pourquoi lui, et ses quatre plus
+-- belles pièces pour ta spé (survol : l'objet)
+local function heroCard(v)
+  local c = rawget(v, "hero")
+  if c then return c end
+  c = CreateFrame("Button", nil, v); v.hero = c
+  c.art = c:CreateTexture(nil, "BACKGROUND"); c.art:SetAllPoints()
+  c.shade = shade(c, "ARTWORK", 0, 0.92); c.shade:SetPoint("BOTTOMLEFT"); c.shade:SetPoint("BOTTOMRIGHT"); c.shade:SetHeight(210)
+  c.why = text(c, "GameFontNormal", 13, "bold"); c.why:SetPoint("BOTTOMLEFT", 20, 134)
+  c.name = text(c, "GameFontNormalLarge", 28, "bold"); c.name:SetPoint("TOPLEFT", c.why, "BOTTOMLEFT", 0, -4); c.name:SetTextColor(1, 1, 1); c.name:SetWordWrap(false); c.name:SetJustifyH("LEFT")
+  c.info = text(c, "GameFontHighlight", 13, "medium"); c.info:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -5); c.info:SetWordWrap(false); c.info:SetJustifyH("LEFT")
+  for _, t in ipairs({ c.why, c.name, c.info }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
+  c.line = c:CreateTexture(nil, "OVERLAY", nil, 4); c.line:SetPoint("BOTTOMLEFT", 1, 1); c.line:SetPoint("BOTTOMRIGHT", -1, 1); c.line:SetHeight(2)
+  c.loot = {}
+  for i = 1, 4 do
+    local b = CreateFrame("Button", nil, c); b:SetSize(38, 38); b:SetPoint("BOTTOMLEFT", 20 + (i - 1) * 106, 18)
+    b.ib = b:CreateTexture(nil, "ARTWORK", nil, 1); b.ib:SetAllPoints(); b.ib:SetTexture(WHITE)
+    b.ic = b:CreateTexture(nil, "ARTWORK", nil, 2); b.ic:SetPoint("TOPLEFT", 2, -2); b.ic:SetPoint("BOTTOMRIGHT", -2, 2); pcall(b.ic.SetTexCoord, b.ic, 0.08, 0.92, 0.08, 0.92)
+    b.t = text(b, "GameFontHighlight", 13, "bold"); b.t:SetPoint("LEFT", b, "RIGHT", 7, 0); b.t:SetTextColor(0.35, 1, 0.45)
+    b.id = false
+    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id); GameTooltip:Show() end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function() instClick(c, "LeftButton") end)
+    c.loot[i] = b
+  end
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c:SetScript("OnEnter", instEnter); c:SetScript("OnLeave", instLeave); c:SetScript("OnClick", instClick)
+  return c
+end
+-- Le meilleur choix : un donjon ouvert à ton niveau (un raid seulement s'il n'y a pas de donjon), celui qui a le plus
+-- d'améliorations pour toi, sinon le plus de quêtes à rendre ; nil : aucun ne se détache
+local function bestInst(list)
+  local lvl, best = UnitLevel("player") or 60, nil
+  for _, x in ipairs(list) do
+    if x.open and lvl >= x.min - 2 then
+      local qn, qd = ns:InstanceQuestCount(x.zid)
+      local k = { x.raid and 0 or 1, x.ups or 0, qn - qd }
+      if k[2] > 0 or k[3] > 0 then
+        local b = best and best.k
+        if not b or k[1] > b[1] or (k[1] == b[1] and (k[2] > b[2] or (k[2] == b[2] and k[3] > b[3]))) then best = { x = x, k = k } end
+      end
+    end
+  end
+  return best and best.x, best and best.k[3] or 0
+end
+ns._BestInst = bestInst -- (tests)
+local function drawHero(v, x, left, w, h, y)
+  local c = heroCard(v)
+  c:ClearAllPoints(); c:SetSize(w, h); c:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -y)
+  c.zid, c.inst = x.zid, x
+  setInstArt(c.art, x.zid, w, h)
+  local a = accent()
+  c.why:SetText("Le meilleur choix pour toi"); c.why:SetTextColor(a[1], a[2], a[3])
+  c.name:SetWidth(w - 40); c.info:SetWidth(w - 40)
+  ns.SetShownText(c.name, x.name)
+  local t = { "|cff8cff99" .. ns.FrEn("niv. ", "lvl ") .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max)) .. "|r" }
+  if x.ups > 0 then t[#t + 1] = ns.N(x.ups, ns.FrEn("amélioration pour toi", "upgrade for you"), ns.FrEn("améliorations pour toi", "upgrades for you")) end
+  if left > 0 then t[#t + 1] = ns.N(left, ns.FrEn("quête à faire", "quest to do"), ns.FrEn("quêtes à faire", "quests to do")) end
+  ns.SetShownText(c.info, table.concat(t, "   ")); c.info:SetTextColor(0.92, 0.93, 0.96)
+  local top, seen = {}, {}
+  for _, g in ipairs(ns:InstanceContent(x.zid)) do
+    for _, it in ipairs(g.items or {}) do
+      if it.wear and (it.gain or 0) > 0.05 and not seen[it.d.id] then seen[it.d.id] = true; top[#top + 1] = it end
+    end
+  end
+  table.sort(top, function(p, q) if p.gain ~= q.gain then return p.gain > q.gain end return p.d.id < q.d.id end)
+  for i, b in ipairs(c.loot) do
+    local it = top[i]
+    b:SetShown(it ~= nil)
+    if it then
+      b.id = it.d.id
+      local _, q = itemName(it.d.id)
+      local qc = QCOLOR[q or it.d.q or 1] or QCOLOR[1]
+      b.ib:SetVertexColor(qc[1], qc[2], qc[3], 1); b.ic:SetTexture(itemIcon(it.d.id)); b.t:SetText(string.format("+%.0f %%", it.pct or 0))
+    end
+  end
+  pcall(c.line.SetColorTexture, c.line, a[1], a[2], a[3], 1)
+  edge(c, skin().border)
+  c:Show()
 end
 
 -- Vue en liste : une ligne par instance (petite illustration, nom, niveau, zone, territoire ; quêtes, clé, gains à droite)
@@ -2841,7 +2917,17 @@ local function drawInstCards(v, list, bands, hidden, lines)
   local crest = factionCrest()
   -- Rangées : des cartes (une ligne), ou l'en-tête d'une bande de niveau (repliable)
   local rows, fold = {}, folds()
-  for _, x in ipairs(list) do
+  -- Le meilleur choix d'abord, en grande affiche ; les deux suivants empilés à sa droite (pas dans « Mon ordre »)
+  local star, left0 = nil, 0
+  if not lines and not bands and #list >= 3 and hub.instFilter == "level" and hub.instSort ~= "perso" and (hub.query or "") == "" then star, left0 = bestInst(list) end
+  local rest = list
+  if star then
+    rest = {}
+    for _, x in ipairs(list) do if x ~= star then rest[#rest + 1] = x end end
+    rows[1] = { hero = star, cards = { table.remove(rest, 1), table.remove(rest, 1) } }
+  end
+  if rawget(v, "hero") then v.hero:Hide() end
+  for _, x in ipairs(rest) do
     if bands then
       local key, label = bandOf(x)
       local head = rows.head
@@ -2850,14 +2936,14 @@ local function drawInstCards(v, list, bands, hidden, lines)
     end
     if not (bands and fold[rows.head.key]) then
       local last = rows[#rows]
-      if not last or not last.cards or #last.cards >= COLS then last = { cards = {} }; rows[#rows + 1] = last end
+      if not last or not last.cards or last.hero or #last.cards >= COLS then last = { cards = {} }; rows[#rows + 1] = last end
       last.cards[#last.cards + 1] = x
     end
   end
   -- Tranches masquées par le joueur : une ligne en bas pour les réafficher
   if (hidden or 0) > 0 then rows[#rows + 1] = { head = { key = HIDDEN_ROW, n = hidden,
     label = ns.FrEn(hidden > 1 and (hidden .. " tranches ou donjons masqués") or "1 tranche ou donjon masqué", hidden > 1 and (hidden .. " hidden brackets or dungeons") or "1 hidden bracket or dungeon") } } end
-  local function hOf(r) return r.head and HEAD_H or ch end
+  local function hOf(r) return r.head and HEAD_H or r.hero and ch * 2 + gap or ch end
   -- Défilement par rangée : jamais plus loin que ce qui remplit la page
   local maxOff, left = #rows, H + gap
   while maxOff > 0 and left - (hOf(rows[maxOff]) + gap) >= 0 do left = left - (hOf(rows[maxOff]) + gap); maxOff = maxOff - 1 end
@@ -2865,10 +2951,10 @@ local function drawInstCards(v, list, bands, hidden, lines)
   v.maxOff.instOff = maxOff
   v.redraw = function() drawInstCards(v, list, bands, hidden, lines) end
   local first = 1
-  for i = 1, hub.instOff do if rows[i].cards then first = first + #rows[i].cards end end
+  for i = 1, hub.instOff do if rows[i].cards then first = first + #rows[i].cards + (rows[i].hero and 1 or 0) end end
   local lvl = UnitLevel("player") or 60
   local s = skin()
-  local n, nh, y = 0, 0, 0
+  local n, nh, y, heroN = 0, 0, 0, 0
   for ri = hub.instOff + 1, #rows do
     local r = rows[ri]
     if y + hOf(r) > H then break end
@@ -2891,10 +2977,11 @@ local function drawInstCards(v, list, bands, hidden, lines)
       pcall(h.rule.SetColorTexture, h.rule, rgb(s.border))
       h:Show()
     end
+    if r.hero then drawHero(v, r.hero, left0, cw * 2 + gap, ch * 2 + gap, y); heroN = 1 end
     for col, x in ipairs(r.cards or {}) do
       n = n + 1
       local c = lines and instLine(v, n) or instCard(v, n)
-      c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (col - 1) * (cw + gap), -y)
+      c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (r.hero and 2 or col - 1) * (cw + gap), -y - (r.hero and (col - 1) * (ch + gap) or 0))
       c.zid, c.info = x.zid, x
       local terr = territoryText(x.zid)
       local lvlText = "niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
@@ -2932,7 +3019,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
     y = y + hOf(r) + gap
   end
   for i = nh + 1, #(v.bandHeads or {}) do v.bandHeads[i]:Hide() end
-  moreHint(v, "cards", 0, W, n, #list, first)
+  moreHint(v, "cards", 0, W, n + heroN, #list, first)
   if #list == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", 4, -8); v.empty:SetText("Aucune instance."); v.empty:Show() end
   v:Show()
 end
@@ -3426,7 +3513,7 @@ PAGE_FUNCS.upcoming = function()
       end
     end
   end
-  showRows(list, "Rien d'annoncé qui t'améliore pour l'instant.")
+  showRows(ns._AsCards(list), "Rien d'annoncé qui t'améliore pour l'instant.")
 end
 
 ---------------------------------------------------------------------------

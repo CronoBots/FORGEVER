@@ -988,7 +988,50 @@ local function matRow(p, i)
   p.matRows[i] = r
   return r
 end
+-- Objets proposés dans le panneau (« best ») : icône, nom, provenance et gain ; clic : sa fiche complète, à la même place
+function HX.bestRows(p, list, y, limit)
+  p.bestRows = rawget(p, "bestRows") or {}
+  local shown = 0
+  for i, x in ipairs(list) do
+    if limit and y - 42 < limit then break end
+    local r = p.bestRows[i]
+    if not r then
+      r = CreateFrame("Button", nil, p); r:SetHeight(40); p.bestRows[i] = r
+      r.x = false
+      r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetTexture(WHITE); r.hl:SetAllPoints(); r.hl:SetVertexColor(1, 1, 1, 0.07); r.hl:Hide()
+      r.ib = r:CreateTexture(nil, "ARTWORK", nil, 1); r.ib:SetTexture(WHITE); r.ib:SetSize(34, 34); r.ib:SetPoint("LEFT", 4, 0)
+      r.ic = r:CreateTexture(nil, "ARTWORK", nil, 2); r.ic:SetSize(32, 32); r.ic:SetPoint("CENTER", r.ib, "CENTER"); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.gain = text(r, "GameFontHighlight", 13, "bold"); r.gain:SetPoint("TOPRIGHT", -4, -4); r.gain:SetTextColor(0.3, 1, 0.4)
+      r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.ib, "TOPRIGHT", 9, -2); r.name:SetWordWrap(false)
+      r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("BOTTOMLEFT", r.ib, "BOTTOMRIGHT", 9, 2); r.sub:SetWidth(DETAIL_W - 82); r.sub:SetWordWrap(false)
+      r:SetScript("OnEnter", function(self)
+        self.hl:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetHyperlink("item:" .. self.x.d.id)
+        ns.TrAdd(GameTooltip, "Clic : tout sur cet objet · Maj + clic : lien", 0.5, 0.5, 0.5); GameTooltip:Show()
+      end)
+      r:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
+      r:SetScript("OnClick", function(self)
+        if IsShiftKeyDown and IsShiftKeyDown() then ns.ShareItem(self.x.d.id) return end
+        HX.showDetail({ id = self.x.d.id })
+      end)
+    end
+    r.x = x
+    local nm, q = itemName(x.d.id)
+    local qc = QCOLOR[(nm ~= LOADING) and q or 1] or QCOLOR[1]
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
+    r.ib:SetVertexColor(qc[1], qc[2], qc[3], 1); r.ic:SetTexture(itemIcon(x.d.id))
+    r.gain:SetText(string.format("+%.0f %%", x.pct or 0))
+    local gw = r.gain:GetStringWidth()
+    r.name:SetWidth(DETAIL_W - 90 - ((ns.isNum(gw) and gw > 0) and gw or 46))
+    ns.SetShownText(r.name, nm); r.name:SetTextColor(rgb(ns.QTEXT[q or 1] or qc))
+    r.sub:SetText((x.slot and (ns.Tr(x.slot) .. " · ") or "") .. (ns:SourceText(x.d) or "")); r.sub:SetTextColor(rgb(skin().muted))
+    r:Show(); y = y - 42; shown = i
+  end
+  for i = shown + 1, #p.bestRows do p.bestRows[i]:Hide() end
+  return y - 6
+end
 local function hideMats(p)
+  for _, r in ipairs(rawget(p, "bestRows") or {}) do r:Hide() end
   for _, r in ipairs(p.matRows) do r:Hide(); r.mat = nil end
   p.matHead:Hide(); p.matHint:Hide(); p.matFoot:Hide()
 end
@@ -1132,6 +1175,7 @@ local function setDetail(info)
     end
     y = y - math.max(20, hgt + 8)
     -- Composants du bloc (icône, quantité, clic → hôtel des ventes), sous son texte
+    if kv.best and not cut then y = HX.bestRows(p, kv.best, y + hgt + 4, limit) end
     if kv.mats and not cut then y = drawMats(p, kv, y + 2, limit) end
   end
   if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
@@ -1370,6 +1414,7 @@ local function paintRow(r)
   local s, a = skin(), accent()
   if r.isHead then r.bg:SetShown(false); r.sel:Hide(); ns._OffBand(r, false); return end
   local sel = r.data and hub.selKey and rowKey(r.data) == hub.selKey
+  if r.data and r.data.cell then ns._PaintCard(r, sel) return end
   if ns._OffBand(r, ns._Off.on) then
     r.bg:SetShown(false)
     r.band:SetAlpha((r.at or 1) % 2 == 1 and 0.95 or 0.5)
@@ -1683,6 +1728,7 @@ local function fillRow(r, d)
     elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMLEFT", r.head, "BOTTOMRIGHT", 8, 1) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
+    if ns._Card then ns._Card(r, d) end
     paintRow(r)
     r:Show()
     return
@@ -1765,6 +1811,7 @@ local function fillRow(r, d)
     r.bar:Hide()
   end
   if d.id and ns:HubWishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
+  if ns._Card then ns._Card(r, d) end
   paintRow(r)
   r:Show()
 end
@@ -2489,6 +2536,18 @@ local function buildArmory(f)
   for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(box, slot, "left") end
   for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
   for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
+  -- À côté de chaque pièce : son nom et son niveau, ou ce que tu peux y gagner (21/12/2026, « chaque page a sa scène »)
+  for side, list in pairs({ LEFT = ARMORY_LEFT, RIGHT = ARMORY_RIGHT }) do
+    for _, slot in ipairs(list) do
+      local b, l = a.slots[slot], side == "LEFT"
+      b.label = text(box.over, "GameFontNormal", 12, "medium"); b.info = text(box.over, "GameFontHighlightSmall", 11)
+      for k, t in ipairs({ b.label, b.info }) do
+        t:SetWidth(158); t:SetWordWrap(false); t:SetJustifyH(side)
+        t:SetPoint(k == 1 and (l and "TOPLEFT" or "TOPRIGHT") or (l and "BOTTOMLEFT" or "BOTTOMRIGHT"), b, k == 1 and (l and "TOPRIGHT" or "TOPLEFT") or (l and "BOTTOMRIGHT" or "BOTTOMLEFT"), l and 32 or -32, k == 1 and -3 or 4)
+        pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1)
+      end
+    end
+  end
   -- Colonnes sur toute la hauteur du cadre : la dernière pièce de chaque colonne sur la même ligne que les armes
   local step = math.min(74, math.max(40, (H - 40 - 38 - 14) / 7))
   for i, slot in ipairs(ARMORY_LEFT) do
@@ -2568,6 +2627,18 @@ local function updateArmory(keepModel)
     if locked then b.gain:SetText("verr."); b.gain:SetTextColor(rgb(s.muted)); b.gainBg:Show()
     elseif up then b.gain:SetText(string.format("+%.0f%%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4); b.gainBg:Show()
     else b.gain:SetText(""); b.gainBg:Hide() end
+    if rawget(b, "label") then
+      local nm, nq = nil, 1
+      if link then nm, nq = itemName(ns.GetItemID(link), link) end
+      local c = nm and (ns.QTEXT[nq or 1] or QCOLOR[1]) or s.muted
+      ns.SetShownText(b.label, nm or ns.Tr(slotLabel(slot))); b.label:SetTextColor(rgb(c))
+      local il = link and ns.GetItemLevel(link)
+      local t = {}
+      if il then t[#t + 1] = "iLvl " .. il elseif not link then t[#t + 1] = ns.FrEn("vide", "empty") end
+      if up and not locked then t[#t + 1] = string.format("|cff4dff66+%.0f %%|r", up.pct) end
+      ns.SetShownText(b.info, table.concat(t, "  ")); b.info:SetTextColor(rgb(s.muted))
+      if not locked then b.gain:SetText(""); b.gainBg:Hide() end -- (dit à côté : l'icône reste entière)
+    end
     -- Étoile comme sur la fiche du jeu : 1er de son emplacement pour ta spé, ou rien de mieux à obtenir (si on a comparé)
     local rank1 = false
     if link then local okR, rr = pcall(ns.SlotRank, ns, link); rank1 = okR and rr == 1 end
@@ -2695,23 +2766,15 @@ local function slotDetail(slot)
     -- Rien de posé et rien d'utile à poser (« none ») : on ne parle pas de bonus pour cette pièce
   end
   if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end
-  local up = bestBySlot()[slot]
-  if up then
-    local uid = up.d.id
-    local un, uq = itemName(uid)
-    local qc = ns.QTEXT[uq or 1] or QCOLOR[1]
-    local hex = string.format("|cff%02x%02x%02x", math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255))
-    local db = ns.DBItem(uid)
-    local il = db and db.ilvl
-    local v = hex .. un .. "|r\n" .. OK_GAIN(up.pct) .. (il and ("  |cff9a9a9a· iLvl " .. il .. "|r") or "") .. "\n|cff9a9a9a" .. ns:SourceText(up.d) .. "|r"
-    -- Objet fabriqué : coût en achetant les composants
-    local okC, cl = pcall(ns.CraftTooltipLines, ns, uid)
-    if okC and type(cl) == "table" and cl[1] then v = v .. "\n|cff9a9a9a" .. tostring(cl[1][1]) .. " : " .. tostring(cl[1][2]) .. "|r" end
-    local price = ns.AHPrice and ns:AHPrice(uid)
-    if price then v = v .. "\n|cff9a9a9aÀ l'HV : " .. ns.MoneyText(price) .. "|r" end
-    local who = craftersOf(uid)
-    if #who > 0 then v = v .. "\n|cff4dff66Peut la fabriquer : " .. table.concat(who, ", ", 1, math.min(#who, 4)) .. "|r" end
-    info.lines[#info.lines + 1] = { "Meilleure amélioration", v, block = true, icon = itemIcon(uid), q = uq }
+  -- Tes trois meilleures pour cet emplacement, à cliquer
+  local top = {}
+  local okB, all = pcall(ns.BestInGame, ns, 3)
+  for _, r in ipairs(okB and all or {}) do
+    for _, sl in ipairs(r.group.slots) do if sl == slot then top = r.list end end
+  end
+  if #top > 0 then
+    info.lines[#info.lines + 1] = { #top > 1 and string.format(ns.FrEn("Tes %d meilleures améliorations", "Your %d best upgrades"), math.min(3, #top)) or "Meilleure amélioration", "", block = true,
+      best = { top[1], top[2], top[3] } }
   else
     info.lines[#info.lines + 1] = { "Amélioration", "|cff4dff66✓ Tu portes déjà la meilleure pièce disponible.|r", block = true }
   end
@@ -2738,6 +2801,7 @@ local function slotDetail(slot)
   setDetail(info)
 end
 
+function HX.showDetail(d) showDetail(d) end
 showDetail = function(d)
   if not d then return setDetail(nil) end
   setDetail(itemDetail(d))
@@ -4181,11 +4245,11 @@ function ns._DrawRows()
       if not r then r = makeRow(hub.content); hub.rows[#hub.rows + 1] = r end
       L.row[i], r.at = r, i
       local right = d.col == 2
-      r:SetHeight(L.h[i] - 2)
+      r:SetHeight(L.h[i] - (L.w[i] and ns._CELL_GAP or 2))
       r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", right and L.w1 + L.gap or 0, -L.y[i])
+      r:SetPoint("TOPLEFT", L.x[i] or right and L.w1 + L.gap or 0, -L.y[i] - (L.w[i] and 4 or 0))
       if d.late then d.late(d); d.late = nil end -- (textes longs à préparer : seulement pour les lignes montrées)
-      if L.two and not right then r:SetWidth(L.w1) else r:SetPoint("RIGHT", hub.content, "RIGHT", right and -10 or 0, 0) end
+      if L.w[i] then r:SetWidth(L.w[i]) elseif L.two and not right then r:SetWidth(L.w1) else r:SetPoint("RIGHT", hub.content, "RIGHT", right and -10 or 0, 0) end
       fillRow(r, d)
     end
   end
@@ -4234,13 +4298,23 @@ local function showRows(list, emptyText)
   if two then ns._Well(hub.scroll, w1 + 14, 6, 0, -5) end
   local y1, y2 = 0, 0
   hub.selData = false
-  local L = { two = two, w1 = w1, gap = GAP, y = {}, h = {}, row = {} }
+  local L = { two = two, w1 = w1, gap = GAP, y = {}, h = {}, row = {}, x = {}, w = {} }
+  local at = 0 -- (cartes déjà posées sur la rangée en cours : HubScenes.lua)
   for i, d in ipairs(list) do
     local h = d.header and HEAD_ROW_H or ROW_H
     local right = d.col == 2
+    if d.cell then
+      h = (d.cellH or 78) + ns._CELL_GAP
+      local cw = math.floor((width - 6 - ns._CELL_GAP * (d.cell - 1)) / d.cell)
+      L.x[i], L.w[i] = at * (cw + ns._CELL_GAP), cw
+      at = (at + 1) % d.cell
+      local after = list[i + 1]
+      -- (rangée pas finie : la suivante se pose à côté)
+      if not (after and after.cell == d.cell) then at = 0 end
+    else at = 0 end
     L[i], L.y[i], L.h[i] = d, right and y2 or y1, h
     if hub.selKey and not d.header and rowKey(d) == hub.selKey then hub.selData = d end
-    if right then y2 = y2 + h else y1 = y1 + h end
+    if right then y2 = y2 + h elseif at == 0 then y1 = y1 + h end
   end
   ns._FreeEmpty(#list == 0 and emptyText)
   if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)) end

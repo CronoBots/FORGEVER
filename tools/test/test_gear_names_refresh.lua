@@ -17,6 +17,7 @@ ns.BestInGame = function() return {
 local function detailText()
   local t = {}
   for _, l in ipairs(hub.detail.lines) do if l.v:IsShown() then t[#t + 1] = l.v:GetText() or "" end end
+  for _, r in ipairs(rawget(hub.detail, "bestRows") or {}) do if r:IsShown() then t[#t + 1] = r.name:GetText() or "" end end
   return table.concat(t, " | ")
 end
 

@@ -1246,6 +1246,14 @@ do
   for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 end
 
+-- Ce que montre le portrait d'un membre : race et sexe (sa fiche, sinon le jeu), niveau et spé, iLvl, grade
+local function faceOf(name, rec, x)
+  local race, sex = rec.race, rec.sex
+  if not ns.isStr(race) then race, sex = ns.GuildFace(name) end
+  local spec = rec.spec and (ns.SpecLine(rec) or ""):gsub("^MS : ", ""):gsub("%s*·%s*OS.*$", "") or ""
+  if spec == "" then spec = className(rec.class) or "" end
+  return { race = race, sex = sex, line = spec .. "  " .. (rec.level or "?"), ilvl = x[1], foot = x[2] or "" }
+end
 GUILD_TABS.members = function()
   if hub.gMember then return memberSheet(hub.gMember) end
   local list = {}
@@ -1312,6 +1320,7 @@ GUILD_TABS.members = function()
         rightColor = hr.ilvl and "accent" or nil, right2Strong = true, mark = ADDON_MARK, mark2 = old and UPDATE_MARK or nil,
         online = online, offline = not online,
         pct = hr.pct, onClick = function() openSheet(head) end,
+        who = faceOf(head, hr, { hr.ilvl and string.format("%.1f", hr.ilvl), hrr.rank or rr.rank }),
         _name = ns.ShortName(head), _ilvl = hr.ilvl or 0, _lvl = hr.level or 0, _rank = rr.rankIndex or 99, _on = online,
       }
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
@@ -1345,6 +1354,7 @@ GUILD_TABS.members = function()
           sub = string.format("%s · Niv %s · %s · %s", role, m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
           right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "", rightColor = m.ilvl and "accent" or nil, right2Strong = true,
           online = false, offline = true, pct = m.pct, onClick = function() openSheet(n) end,
+          who = faceOf(n, m, { m.ilvl and string.format("%.1f", m.ilvl), role }),
           tipLines = { role, "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
       end
       if #row._profs > 0 then row._parts[#row._parts + 1] = table.concat(row._profs, ", ") end
@@ -1374,6 +1384,7 @@ GUILD_TABS.members = function()
         sub = table.concat(wparts, " · "),
         right = "—", right2 = r.rank or "", right2Strong = true, online = r.online and true or false, offline = not r.online,
         onClick = function() openSheet(name) end, tipLines = { "N'a pas l'addon", "Clic : sa fiche" },
+        who = faceOf(name, r, { nil, r.rank }),
         _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99, _on = r.online and true or false }
     end
   end
@@ -1389,6 +1400,8 @@ GUILD_TABS.members = function()
     end
     list = out
   end
+  -- Galerie : un portrait par personnage, sur le décor de sa race (HubScenes.lua) ; « Liste » : les lignes d'avant
+  if not (ns.db and ns.db.gMembersList) and ns._Card then for _, row in ipairs(list) do row.cell, row.cellH = 6, 186 end end
   -- Sous-titre : combien en ligne, combien avec l'addon (son logo à côté du nom), combien à mettre à jour (sans numéros)
   if nShown > 0 then
     hub.pageSub:SetText(string.format("%d en ligne%s · |T%s:14:14|t %d avec l'addon%s. Clic : sa fiche.", nOn,
@@ -2335,8 +2348,13 @@ end
 
 -- « Trier par : iLvl ▾ » ; classe et spécialisation : la page rangée par groupes dépliants
 local function sortTool(i, cur)
-  ns._ToolChoice(i, "Trier par", SORTS, cur or "ilvl", function(v)
-    if v == "classes" or v == "specs" then hub.gtab, hub.gFilter = v, false else hub.gtab, hub.gSort = "members", v end
+  -- (au bout de la liste : passer des portraits aux lignes, et retour)
+  local list, asList = {}, ns.db and ns.db.gMembersList
+  for k, s in ipairs(SORTS) do list[k] = s end
+  if hub.gtab == "members" then list[#list + 1] = { "view", asList and "Afficher en portraits" or "Afficher en liste" } end
+  ns._ToolChoice(i, "Trier par", list, cur or "ilvl", function(v)
+    if v == "view" then ns.db.gMembersList = not asList or nil
+    elseif v == "classes" or v == "specs" then hub.gtab, hub.gFilter = v, false else hub.gtab, hub.gSort = "members", v end
     resetScroll(); ns:ShowHub("guild")
   end)
 end

@@ -242,4 +242,15 @@ do
   ns:SetConfort("bgRecap", false); check("coupé : il se ferme", not w:IsShown())
   play("Bassin Arathi", 529, 12, 700, 150, true); check("coupé : plus de bilan", not w:IsShown())
 end
+-- Durée des parties : l'écart quand elles ne se ressemblent pas (21/12/2026)
+do
+  local last = ns.db.bgStats[ns.CharKey and ns.CharKey() or next(ns.db.bgStats)]
+  if not last then for _, v in pairs(ns.db.bgStats) do last = v end end
+  local keep = last.last
+  last.last = { { map = 7, run = 343 }, { map = 7, run = 1062 }, { map = 7, run = 287 }, { map = 7, run = 461 } }
+  check("durées très différentes : de la plus courte à la plus longue", ns.BGLengthText(7, 9) == "parties de 5 à 18 min", ns.BGLengthText(7, 9))
+  last.last = { { map = 7, run = 480 }, { map = 7, run = 500 } }
+  check("durées proches : la moyenne", ns.BGLengthText(7, 8.2) == "parties de 8 min", ns.BGLengthText(7, 8.2))
+  last.last = keep
+end
 if fails > 0 then error(fails .. " échec(s)") end

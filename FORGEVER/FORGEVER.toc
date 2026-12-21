@@ -145,6 +145,7 @@ Overlays.lua
 SacsRubriques.lua
 LootToast.lua
 UI.lua
+HubScenes.lua
 HubBank.lua
 HubMetiers.lua
 HubConfort.lua

@@ -41,11 +41,9 @@ ns.BestInGame = function() return {
   { group = { key = "head", slots = { 1 } }, list = { { d = { id = 16866 }, pct = 9, gain = 9 } } },
 } end
 ns:ShowHub("gear")
-local ups
-for _, l in ipairs(hub.detail.lines) do if l.k:GetText() == "Plus grosses améliorations" then ups = l.v:GetText() end end
-print("  améliorations :", ups)
-local _, nLines = (ups or ""):gsub("\n", "")
-check("améliorations triées (la plus grosse d'abord), une ligne par objet", ups and ups:find("^|cff4dff66%+9 %%") ~= nil and nLines == 1)
+local ups = {}
+for _, r in ipairs(hub.detail.bestRows) do if r:IsShown() then ups[#ups + 1] = r.gain:GetText() end end
+check("améliorations triées (la plus grosse d'abord), une ligne par objet", #ups == 2 and ups[1] == "+9 %" and ups[2] == "+4 %")
 ns.BestInGame = realBest
 -- Autre page : panneau et filet remis à leur place
 ns:ShowHub("upgrades")

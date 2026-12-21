@@ -12,7 +12,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
   { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
-  { key = "achTab", parent = "achievements", label = "Onglet sur ta fiche de personnage", desc = "Sous « Statistiques », à droite de la fenêtre de ton personnage : un clic ouvre tes hauts faits, un autre les referme.", def = true },
+  { key = "achTab", parent = "achievements", label = "Onglet sur ta fiche de personnage", desc = "Sous « Statistiques », à droite de la fenêtre de ton personnage : tes hauts faits s'ouvrent dans cette fenêtre, comme dans le jeu d'origine.", def = true },
   { key = "achLinks", parent = "achievements", label = "Liens dans la discussion", desc = "Maj + clic sur un haut fait : son nom dans ta discussion. Ceux que les autres écrivent deviennent des liens : un clic montre ce qu'il demande et où tu en es.", def = true },
   { key = "achTrack", parent = "achievements", label = "Suivi à l'écran", desc = "Coche « Suivre » sur un haut fait à faire : où tu en es reste à l'écran, dans une petite fenêtre que tu peux déplacer. Jusqu'à 10.", def = true },
   { key = "achShare", parent = "achievements", label = "Échanger tes points en groupe", desc = "Tes points de hauts faits envoyés aux joueurs de l'addon de ton groupe ou de ton champ de bataille, et les leurs gardés pour le classement.", def = true },
@@ -815,6 +815,7 @@ ns._AchTracker = function() return tracker end -- (tests)
 -- (SharedUIPanelTemplates.xml, branche forever). Rien n'est écrit dans la fenêtre du jeu.
 local charTab
 local function toggle()
+  if ns.AchCharToggle then ns.AchCharToggle(charTab) return end -- (dans la fenêtre même : HubHautsFaits.lua)
   local h = WFOHubFrame
   if type(h) == "table" and h:IsShown() and h.page == "achievements" then h:Hide() else ns:ShowHub("achievements") end
 end
@@ -844,5 +845,5 @@ local function makeTab()
 end
 ns.ConfortWhen("achTab", function(yes)
   if yes then ns.ConfortCalm("achTab", function() if ns:ConfortOn("achTab") then makeTab() end end)
-  elseif charTab then charTab:Hide() end
+  elseif charTab then charTab:Hide(); if ns.AchCharClose then ns.AchCharClose() end end
 end)

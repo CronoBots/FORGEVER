@@ -482,6 +482,17 @@ local function esc(s) return (tostring(s or ""):gsub("[%^~\n|]", "")) end
 -- Liste de la guilde (roster du jeu)
 ---------------------------------------------------------------------------
 local roster, rosterT, rosterComplete = {}, 0, false
+-- Race et sexe d'un membre, même sans l'addon (GetPlayerInfoByGUID, d'après le numéro du personnage donné par la liste)
+local faces = {}
+function ns.GuildFace(name)
+  local g = (roster[name] or {}).guid
+  if not ns.isStr(g) then return nil end
+  if not faces[g] then
+    local ok, _, _, _, race, sex = pcall(GetPlayerInfoByGUID or function() end, g)
+    if ok and ns.isStr(race) and race ~= "" then faces[g] = { race, ns.isNum(sex) and sex or 2 } end
+  end
+  if faces[g] then return faces[g][1], faces[g][2] end
+end
 function ns:GuildRoster()
   if GetTime() - rosterT < 5 and next(roster) then return roster end
   rosterT = GetTime()
@@ -495,10 +506,10 @@ function ns:GuildRoster()
   local count = 0
   if GetGuildRosterInfo then
     for i = 1, n do
-      local ok, name, rank, rankIndex, level, _, zone, note, _, online, _, class = pcall(GetGuildRosterInfo, i)
+      local ok, name, rank, rankIndex, level, _, zone, note, _, online, _, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
       if ok and ns.isStr(name) then
         local full = fullName(name)
-        roster[full] = { raw = name, rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
+        roster[full] = { raw = name, rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class, guid = guid }
         count = count + 1
       end
     end
@@ -518,7 +529,7 @@ function ns:GuildRoster()
           class = okI and type(ci) == "table" and ci.classFile or nil
         end
         roster[fullName(m.name)] = { raw = m.name, rank = m.guildRank, rankIndex = ns.isNum(m.guildRankOrder) and m.guildRankOrder - 1 or 99,
-          level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class }
+          level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class, guid = m.guid }
         count = count + 1
       end
     end

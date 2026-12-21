@@ -114,6 +114,7 @@ for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts
   ns:ShowHub(v[1])
   check("colonne foncée : " .. v[1], shown(d.wellBox.fill) == v[2] and d.wellOn == v[2])
 end
+ns.db.gMembersList = true -- (les lignes ; les portraits : test_scenes)
 ns:ShowHub("g:members")
 check("bande des onglets présente", shown(d.band))
 local b = hub.navButtons["g:members"]
