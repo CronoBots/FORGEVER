@@ -8,7 +8,7 @@ ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local NAV_W2 = 196
+local NAV_W2 = 168 -- (21/12/2026 : liste des sujets plus étroite, les réglages ont la largeur)
 local LIST_X = NAV_W2 + 18
 local LIST_W = BODY_W - LIST_X - 14
 local TOP = LIST_TOP

@@ -8,7 +8,10 @@ local ADDON, ns = ...
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
 -- Bannière, menu sur toute la largeur (TOPNAV_H), puis la page, qui prend toute la largeur
 local W, H = 1200, 760
-local HEADER_H, TOPNAV_H, PAD = 72, 60, 20
+-- (21/12/2026, « ça ne va pas du tout » : le menu est à gauche, la bande au-dessus de la page ne garde que la hauteur des
+-- onglets des sous-pages, 34 au lieu de 60 ; la page gagne cette place)
+local HEADER_H, TOPNAV_H, PAD = 72, 34, 20
+local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 40, 30
 local LIST_TOP = -60 -- haut des listes, sous le titre (ses boutons à droite) et le sous-titre
@@ -1205,8 +1208,9 @@ function ns._OffHead(r, on)
   r.headBg:SetShown(false); r.gem:Hide(); r.sep:Hide()
   local tw = r.head:GetStringWidth()
   tw = (ns.isNum(tw) and tw > 0) and tw or 120
-  rb:ClearAllPoints(); rb:SetPoint("BOTTOMLEFT", 0, 0); rb:SetSize(math.max(197, math.min(460, tw + 90)), HEAD_ROW_H + 2)
-  r.head:SetPoint("CENTER", rb, "CENTER", 0, 1); r.head:SetTextColor(1, 1, 1)
+  -- (21/12/2026 : bandeau sur toute la largeur de la liste, le nom à gauche en doré, au lieu d'une petite étiquette centrée)
+  rb:ClearAllPoints(); rb:SetPoint("BOTTOMLEFT", 0, 0); rb:SetPoint("BOTTOMRIGHT", 0, 0); rb:SetHeight(HEAD_ROW_H + 2)
+  r.head:SetPoint("LEFT", rb, "LEFT", 18, 1); r.head:SetTextColor(1, 0.82, 0)
   return true
 end
 local function paintRow(r)
@@ -2673,8 +2677,8 @@ end
 local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
   local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
-  b:SetSize(n.pin and 50 or 72, TOPNAV_H - 4)
-  b.pinned, b.key, b.hover, b.navRowH, b.title, b.iconTex = n.pin or false, n[1], false, TOPNAV_H - 4, n.title or n[2], n[3]
+  b:SetSize(n.pin and 50 or 72, NAVBTN_H)
+  b.pinned, b.key, b.hover, b.navRowH, b.title, b.iconTex = n.pin or false, n[1], false, NAVBTN_H, n.title or n[2], n[3]
   b.navName = n[2] -- (nom dans la liste de gauche, la roue comprise)
   -- Languette : ouverte en bas, elle recouvre le liseré de la page
   b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
@@ -2696,6 +2700,8 @@ local function topButton(bar, n)
   b:SetScript("OnEnter", function(self)
     self.hover = true; ns.StyleNavButton(self)
     if not GameTooltip then return end
+    -- Menu déplié : le nom est écrit et les sous-pages sont en onglets sur la page, l'infobulle les cachait (21/12/2026)
+    if not (ns.db and ns.db.navCollapsed) then return end
     local st = rawget(self, "sideTab") -- (onglet sur le côté : son nom à droite, comme dans les fenêtres du jeu)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT") -- (liste à gauche : l'infobulle à droite)
     ns.TrAdd(GameTooltip, self.title, 1, 0.82, 0)
@@ -4104,7 +4110,7 @@ function ns._OffViewTabs(entry, x0)
           b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 42))
           b:SetActive(v[1] == cur)
         end
-        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, official and 2 or 12); b:Show()
+        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, official and 0 or 3); b:Show()
         local w = b:GetWidth()
         x = x + ((ns.isNum(w) and w > 20) and w or 110) + (official and 2 or 6)
       end
@@ -4140,9 +4146,12 @@ local function fitToolbar()
   tv.entry = entry or false
   -- Thème « Officiel » : les autres pages du même sujet en onglets du haut du jeu, à la place du titre (ns._OffViewTabs)
   -- (sous-pages en boutons au-dessus de la page : le titre reste le titre, sans flèche ni cadre)
-  ns._OffViewTabs(entry, x0)
+  local tabsX = ns._OffViewTabs(entry, x0)
   local tabsW = nil
   tt:SetAlpha(1)
+  -- Sous-pages en onglets : l'onglet allumé dit déjà la page, la ligne du titre est laissée aux boutons (jamais coupés)
+  local byTabs = tabsX ~= nil and #shown > 0
+  tt:SetShown(not byTabs and tt:IsShown())
   tv:SetShown(false); tv.box:SetShown(false)
   local frame = 0
   if hub.toolFirst and shown[1] then
@@ -4164,7 +4173,7 @@ local function fitToolbar()
   local normal = function(b) return (b.style == "tab" and 22 or (b.style == "ghost" and 16 or 28)) + b.arrowW end
   local tight = function(b) return (b.style == "tab" and 12 or (b.style == "ghost" and 8 or 16)) + b.arrowW end
   -- Le titre garde sa place (320 au plus : le nom d'un donjon), les boutons ont le reste
-  local avail = BODY_W - x0 - (tabsW or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) - 24 - frame
+  local avail = BODY_W - x0 - (byTabs and 0 or (tabsW or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))) - 24 - frame
   local pad, mul, scale = normal, 1, 1
   if total(pad, mul) > avail then
     pad, mul = tight, 0.5
@@ -4187,7 +4196,7 @@ local function fitToolbar()
   local gearW = setKey and 30 or 0
   local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame - gearW)
   tt:SetWidth(tw)
-  local titleW = tabsW or math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))
+  local titleW = byTabs and -8 or (tabsW or math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))))
   local g = rawget(hub, "pageGear")
   if not g then
     g = CreateFrame("Button", nil, hub.body); g:SetSize(22, 22)

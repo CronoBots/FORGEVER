@@ -82,7 +82,9 @@ check("membres : leur nombre", info("g:members"):find("^%d+ membres?$") ~= nil, 
 check("sorties : rien de prévu", info("g:events") == "Rien de prévu", info("g:events"))
 local tipLines = {}
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
+ns.db.navCollapsed = true -- (infobulle seulement menu replié, 21/12/2026)
 hub.navButtons["g:events"]._scripts.OnEnter(hub.navButtons["g:events"])
+ns.db.navCollapsed = nil
 check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Prochains raids / Les sorties") ~= nil
   and tipLines[3]:find("Disponibilités", 1, true) and tipLines[4]:find("Accès aux raids", 1, true) and tipLines[5] == "Rien de prévu", table.concat(tipLines, " / "))
 hub.navButtons["g:events"]._scripts.OnLeave(hub.navButtons["g:events"])

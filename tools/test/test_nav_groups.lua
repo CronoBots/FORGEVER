@@ -171,7 +171,14 @@ end
 -- 6) Infobulle d'une entrée : son nom, ce qu'on y trouve
 local lines = {}
 GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
+ns.db.navCollapsed = true -- (infobulle seulement menu replié, 21/12/2026)
 hub.navButtons.profs._scripts.OnEnter(hub.navButtons.profs)
+ns.db.navCollapsed = nil
+local quiet = {}
+GameTooltip.AddLine = function(_, t) quiet[#quiet + 1] = t end
+hub.navButtons.profs._scripts.OnEnter(hub.navButtons.profs)
+check("menu déplié : pas d'infobulle sur la page", #quiet == 0)
+GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
 check("infobulle : nom et description", lines[1] == "Métiers" and (lines[2] or "") ~= "", table.concat(lines, " / "))
 hub.navButtons.profs._scripts.OnLeave(hub.navButtons.profs)
 
