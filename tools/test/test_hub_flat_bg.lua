@@ -22,7 +22,7 @@ rawset(proto, "SetWidth", function(self, w) rawset(self, "_w", w) end)
 rawset(proto, "SetHeight", function(self, h) rawset(self, "_h", h) end)
 ns:ShowHub("home")
 local f = WFOHubFrame
-if not rawget(f.header.line, "_pts") then ns:RebuildHub(); ns:ShowHub("home"); f = WFOHubFrame end
+if not rawget(f.header.logo, "_pts") then ns:RebuildHub(); ns:ShowHub("home"); f = WFOHubFrame end
 
 local POS = { TOPLEFT = { 0, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { 0, 0 }, BOTTOMRIGHT = { 1, 0 } }
 local function rect(tex, W, H)
@@ -56,12 +56,11 @@ end
 
 check("menu : pas de fond à lui, par-dessus celui de la fenêtre", rawget(f.topNav, "bg") == nil and rawget(f.topNav, "box") == nil and rawget(f, "nav") == nil)
 
-local hdPieces = {}
-for _, t in ipairs(f.header.base.t) do hdPieces[#hdPieces + 1] = t end
-hdPieces[#hdPieces + 1] = f.header.line
-local ok, why = tiles(hdPieces, 900, 84)
-check("bannière : fond d'un seul tenant, liseré à côté et non par-dessus (" .. why .. ")", ok)
-check("bannière : plus de second fond", rawget(f.header, "baseLow") == nil)
+-- (21/12/2026 : plus de bannière ; le ciel étoilé est peint sur la fenêtre, derrière le menu, et rien d'autre ne s'y empile)
+check("haut du menu : aucun fond à lui", rawget(f.header, "base") == nil and rawget(f.header, "box") == nil and rawget(f.strip, "box") == nil)
+local frame = {}
+for _, t in ipairs(f.frameBox.fill.t) do frame[#frame + 1] = t end
+check("fond de la fenêtre en pièces", #frame > 0)
 WFOHubFrame:Hide()
 
 if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK fonds sans superposition") end

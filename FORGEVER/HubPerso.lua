@@ -2835,7 +2835,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
   H = H - 20 -- place pour l'indication de défilement
   -- Cartes : trois rangées de trois par page, assez hautes pour voir l'illustration. Liste : une ligne par instance.
   local gap, COLS, HEAD_H = 12, 3, 30
-  local ch = math.max(104, math.min(168, math.floor((H + gap) / 3) - gap))
+  local ch = math.max(104, math.min(190, math.floor((H + gap) / 3) - gap))
   if lines then gap, COLS, ch = 4, 1, 46 end
   local cw = math.floor((W - gap * (COLS - 1)) / COLS)
   local crest = factionCrest()

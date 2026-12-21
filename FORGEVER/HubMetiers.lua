@@ -16,7 +16,8 @@ local RIGHT_W = BODY_W - RIGHT_X - 10
 local CRAFT_W = 530
 local MAT_X = CRAFT_W + 18
 local MAT_W = BODY_W - MAT_X
-local VIEW_H, ROWS_N = BODY_H + LIST_TOP, 12 -- hauteur de la page, recettes affichées
+local VIEW_H = BODY_H + LIST_TOP
+local ROWS_N = math.floor((VIEW_H - 70) / 40) -- hauteur de la page, recettes affichées
 local ROW, ROWS_TOP = 40, -38
 local MISS_RGB = { 1, 0.42, 0.38 }
 local TIER_RGB = { red = { 0.85, 0.25, 0.2 }, orange = { 1, 0.5, 0.2 }, yellow = { 1, 0.86, 0.1 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.45, 0.45, 0.45 } }

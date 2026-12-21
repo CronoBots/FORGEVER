@@ -139,7 +139,7 @@ local function build(v)
   -- Le héros : décor de sa race, personnage, nom en haut, progression en bas
   local h = card(v); v.hero = h
   h:SetPoint("TOPLEFT"); h:SetPoint("BOTTOM", v, "BOTTOM", 0, FOOT_H + GAP); h:SetWidth(HERO_W)
-  local H = math.max(300, (BODY_H + 34) - FOOT_H - GAP)
+  local H = math.max(300, BODY_H - FOOT_H - GAP)
   h.bg = raceBackdrop(h, H)
   if h.bg.fit then pcall(h.bg.fit, HERO_W) end
   local lvl = (h.bg:GetFrameLevel() or 1)
@@ -259,7 +259,7 @@ PAGE_FUNCS.home = function()
   v:Show()
   local s, a, t = skin(), accent(), ns._Tones()
   local H = v:GetHeight()
-  if not (ns.isNum(H) and H > 300) then H = BODY_H + 34 end
+  if not (ns.isNum(H) and H > 300) then H = BODY_H end
   local cards = footCards()
   local top = H - FOOT_H - GAP
 

@@ -6,18 +6,20 @@ local ADDON, ns = ...
 -- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
--- Bannière, menu sur toute la largeur (TOPNAV_H), puis la page, qui prend toute la largeur
+-- (21/12/2026, « je n'aime pas non plus la première ligne horizontale, elle sert vraiment à quelque chose ? », choix
+-- « Supprimer le bandeau ») : plus de bannière. HEADER_H : le logo et la spé, en haut du menu de gauche ; TOPNAV_H : la
+-- rangée au-dessus de la page (onglets, recherche, croix)
 local W, H = 1200, 760
 -- (21/12/2026, « ça ne va pas du tout » : le menu est à gauche, la bande au-dessus de la page ne garde que la hauteur des
 -- onglets des sous-pages, 34 au lieu de 60 ; la page gagne cette place)
-local HEADER_H, TOPNAV_H, PAD = 58, 34, 20 -- (en-tête resserré, 21/12/2026)
+local HEADER_H, TOPNAV_H, PAD = 58, 42, 20
 local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 46, 40 -- (lignes plus hautes, 21/12/2026 : « Liste et détail »)
 local LIST_TOP = -60 -- haut des listes, sous le titre (ses boutons à droite) et le sous-titre
 local showTiles
 local BODY_W = W - 2 * PAD
-local BODY_H = H - HEADER_H - TOPNAV_H - 9 - 17 -- (marges au-dessus et au-dessous de la page)
+local BODY_H = H - TOPNAV_H - 9 - 17 -- (marges au-dessus et au-dessous de la page)
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
@@ -2350,7 +2352,7 @@ local function buildArmory(f)
   local H = a:GetHeight()
   if not (ns.isNum(H) and H > 200) then H = BODY_H + LIST_TOP end
   -- Place pour la ligne iLvl (22 px) sous le cadre : le bas de la ligne tombe au bas du panneau de détail
-  H = math.min(520, H - 22)
+  H = math.min(610, H - 22)
   local box = CreateFrame("Frame", nil, a)
   box:SetSize(ARMORY_W, H); box:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
   a.box = box
@@ -2418,7 +2420,7 @@ local function buildArmory(f)
   for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
   for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
   -- Colonnes sur toute la hauteur du cadre : la dernière pièce de chaque colonne sur la même ligne que les armes
-  local step = math.min(62, math.max(40, (H - 40 - 38 - 14) / 7))
+  local step = math.min(74, math.max(40, (H - 40 - 38 - 14) / 7))
   for i, slot in ipairs(ARMORY_LEFT) do
     local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -40 - (i - 1) * step)
   end
@@ -3021,6 +3023,7 @@ end
 -- (BODY_W) : la fenêtre s'élargit de la liste. Ses entrées : les pages des modules activés (hasPage). Repliée : une
 -- colonne d'icônes, le nom au survol (ns.db.navCollapsed).
 HX.NAV_OPEN, HX.NAV_SHUT = 184, 52
+HX.TABS_W = BODY_W - 270 -- largeur des onglets : le reste est à la recherche et à la croix
 function HX.navW() return (ns.db and ns.db.navCollapsed) and HX.NAV_SHUT or HX.NAV_OPEN end
 ns._NavWidth = HX.navW
 -- Place de la fenêtre, de la liste, de la page et de son décor selon la largeur de la liste
@@ -3028,15 +3031,23 @@ function HX.placeNav(f)
   f = f or hub
   if not (f and f.topNav and f.body) then return end
   local nw, bar = HX.navW(), f.topNav
-  -- (page sans onglets : pas de bande vide au-dessus d'elle, elle commence sous l'en-tête ; 21/12/2026)
-  local th = f.noTabs and 0 or TOPNAV_H
   f:SetWidth(W + nw)
   bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", 1, -HEADER_H - 1); bar:SetPoint("BOTTOMLEFT", 1, 6); bar:SetWidth(nw - 1)
   if bar.motif and bar.motif.Tile then bar.motif:Tile(nw - 1, H - HEADER_H) end
-  if bar.shade then bar.shade:ClearAllPoints(); bar.shade:SetPoint("TOPLEFT"); bar.shade:SetPoint("TOPRIGHT"); bar.shade:SetHeight(12) end
-  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(HEADER_H + th + (f.noTabs and 18 or 9))); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
+  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(TOPNAV_H + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   local p = f.decor and f.decor.page
-  if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(HEADER_H + th + (f.noTabs and 10 or 1))); p:SetPoint("BOTTOMRIGHT", -8, 6) end
+  if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6) end
+  -- En haut du menu : le logo, FORGEVER et la spé ; menu replié : le logo seul
+  local hd, open = f.header, nw > HX.NAV_SHUT
+  hd:SetWidth(nw - 1)
+  hd.logo:ClearAllPoints()
+  if open then hd.logo:SetPoint("LEFT", 9, 0) else hd.logo:SetPoint("CENTER") end
+  hd.brand:SetShown(open); hd.low:SetShown(open)
+  -- Le ciel étoilé, couché dans la hauteur du menu (dessin de 1024 × 128, à la même échelle dans les deux sens)
+  hd.art:ClearAllPoints(); hd.art:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1); hd.art:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1); hd.art:SetWidth(nw + 7)
+  local v = open and 1 or nw / HX.NAV_OPEN
+  local u = math.min(1, (H - 2) * 128 * v / (nw + 7) / 1024)
+  hd.art:SetTexCoord(0, 0, u, 0, 0, v, u, v)
 end
 -- Autres pages du même sujet, en onglets au-dessus de la page (pas sur une fiche, qui a « ← Retour ») ; une seule vue
 -- possible, les autres coupées avec leur module ou masquées : pas d'onglets
@@ -3056,7 +3067,7 @@ function HX.tabOn(entry, i)
 end
 function HX.fitTabs()
   local none = HX.tabEntry() == nil and hub.page ~= "settings" -- (Réglages : ses cinq onglets, HubConfort.lua)
-  if none ~= (hub.noTabs or false) then hub.noTabs = none; HX.placeNav(hub) end
+  hub.noTabs = none
 end
 ns._PlaceNav = HX.placeNav
 -- Bouton qui replie ou déplie la liste, en bas
@@ -3138,33 +3149,16 @@ end
 function ns._Version()
   return (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""
 end
--- Côté guilde : l'insigne et ton nom, dans la bannière, ouvrent ta fiche (une étiquette le dit, au bout de ton nom)
+-- Côté guilde : l'insigne et ton nom, en haut du menu, ouvrent ta fiche
 function ns._SheetButton(f, hd)
   local b = CreateFrame("Button", nil, hd)
-  b:SetPoint("TOPLEFT", hd.medal, "TOPLEFT"); b:SetSize(300, 56)
+  b:SetAllPoints(hd)
   b.hover, b.on = false, false
-  local c = CreateFrame("Frame", nil, b); c:SetSize(70, 18); c:SetPoint("LEFT", hd.tagline, "RIGHT", 8, 0)
-  c.box = box(c, "BACKGROUND", 6)
-  c.text = text(c, "GameFontHighlightSmall", 11, "medium"); c.text:SetPoint("LEFT", 9, 0); c.text:SetWordWrap(false); c.text:SetText("Ma fiche")
-  b.chip = c
-  function b:Restyle()
-    local s, a = skin(), accent()
-    local lit = self.hover or self.on
-    c.box:SetColors(lit and s.hover or s.row, lit and a or s.border)
-    c.text:SetTextColor(rgb(self.on and a or s.text))
-    hd.medal:SetVertexColor(1, 1, 1); hd.glow:SetVertexColor(a[1], a[2], a[3], lit and 0.4 or (s.flat and 0 or 0.22))
-    hd.tagline:SetTextColor(rgb(lit and s.text or s.muted))
-  end
-  -- Largeur : jusqu'au bout de l'étiquette (le nom de la guilde, au-dessus, en fait partie)
+  function b:Restyle() hd.tagline:SetTextColor(rgb((self.hover or self.on) and skin().text or skin().muted)) end
   function b:Update(shown)
     self.on = hub.page == "guild" and ns._GuildPageKey() == "g:me"
     self:SetShown(shown and true or false)
-    if not shown then return end
-    local w1, w2 = hd.tagline:GetStringWidth(), c.text:GetStringWidth()
-    w1, w2 = ns.isNum(w1) and w1 or 130, ns.isNum(w2) and w2 or 50
-    c:SetWidth(math.ceil(w2 + 18))
-    self:SetWidth(math.ceil(56 + 15 + w1 + 8 + w2 + 18))
-    self:Restyle()
+    if shown then self:Restyle() end
   end
   b:SetScript("OnClick", function() ns:ShowHub("g:me") end)
   b:SetScript("OnEnter", function(self)
@@ -3174,7 +3168,7 @@ function ns._SheetButton(f, hd)
     ns.TrAdd(GameTooltip, n[2], 1, 0.82, 0); ns.TrAdd(GameTooltip, n.desc, 1, 1, 1, true); GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
-  -- La fenêtre se déplace toujours en tirant la bannière, ici aussi
+  -- La fenêtre se déplace en tirant le haut, ici aussi
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function() hd:GetScript("OnDragStart")(hd) end)
   b:SetScript("OnDragStop", function() hd:GetScript("OnDragStop")(hd) end)
@@ -3185,7 +3179,7 @@ end
 -- la page, une colonne foncée (ns._Well). Tout est peint sur la fenêtre, sous les pages.
 function ns._BuildDecor(f)
   local p = CreateFrame("Frame", nil, f)
-  p:SetPoint("TOPLEFT", 8, -(HEADER_H + TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)
+  p:SetPoint("TOPLEFT", 8, -(TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)
   local st = CreateFrame("Frame", nil, p)
   st:SetPoint("TOPLEFT", 1, -1); st:SetPoint("TOPRIGHT", -1, -1); st:SetHeight(43)
   local w = CreateFrame("Frame", nil, p); w:SetPoint("TOPLEFT"); w:SetSize(10, 10)
@@ -3377,9 +3371,9 @@ local function build()
   f.frameBox = box(f, "BACKGROUND", 10)
   ns._BuildDecor(f)
 
-  -- Bannière : ciel étoilé, médaillon, nom, recherche et boutons
+  -- En haut du menu : logo, nom, spé (sa largeur : HX.placeNav)
   local hd = CreateFrame("Frame", nil, f)
-  hd:SetPoint("TOPLEFT", 1, -1); hd:SetPoint("TOPRIGHT", -1, -1); hd:SetHeight(HEADER_H)
+  hd:SetPoint("TOPLEFT", 1, -1); hd:SetSize(HX.navW() - 1, HEADER_H)
   hd:EnableMouse(true); hd:RegisterForDrag("LeftButton")
   hd:SetScript("OnDragStart", function() if not f.moving then f:StartMoving() end end)
   hd:SetScript("OnDragStop", function()
@@ -3392,69 +3386,53 @@ local function build()
   hd:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" and ns:ConfortOn("dragInstant") then f.moving = true; f:StartMoving() end end)
   hd:SetScript("OnMouseUp", function() if f.moving then hd:GetScript("OnDragStop")(hd) end end)
   f.header = hd
-  -- Un seul fond : coins du haut arrondis, bas droit ; sa dernière ligne reste au liseré (rien ne se superpose)
-  hd.base = roundRect(hd, "BACKGROUND", 2, 9, 0, { BOTTOMLEFT = true, BOTTOMRIGHT = true }, 0, 1)
-  hd.art = hd:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
-  hd.art:SetPoint("TOPLEFT", 0, 0); hd.art:SetPoint("BOTTOMRIGHT", 0, 0)
-  hd.art:SetTexCoord(0, 1, 0, HEADER_H / ((W - 2) * 128 / 1024))
-  hd.fadeL = fade(hd, "BACKGROUND", 4, "right"); hd.fadeL:SetPoint("TOPLEFT"); hd.fadeL:SetPoint("BOTTOMLEFT"); hd.fadeL:SetWidth(440)
-  -- Côté guilde : une lueur de la couleur de son tabard, et son emblème en filigrane
-  hd.tint = fade(hd, "BACKGROUND", 5, "right"); hd.tint:SetPoint("TOPLEFT", 8, 0); hd.tint:SetPoint("BOTTOMLEFT", 8, 1); hd.tint:SetWidth(560)
-  hd.ghost = hd:CreateTexture(nil, "BACKGROUND", nil, 6); hd.ghost:SetSize(126, 75); hd.ghost:SetPoint("CENTER", hd, "LEFT", 440, 0); hd.ghost:Hide()
-  hd.fadeB = fade(hd, "BACKGROUND", 7, "up"); hd.fadeB:SetPoint("BOTTOMLEFT"); hd.fadeB:SetPoint("BOTTOMRIGHT"); hd.fadeB:SetHeight(28)
-  hd.line = hd:CreateTexture(nil, "ARTWORK"); hd.line:SetTexture(WHITE); hd.line:SetHeight(1)
-  hd.line:SetPoint("BOTTOMLEFT", 0, 0); hd.line:SetPoint("BOTTOMRIGHT", 0, 0)
-  hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(90, 90); hd.glow:SetPoint("CENTER", hd, "LEFT", 36, 0)
-  hd.medal = hd:CreateTexture(nil, "ARTWORK", nil, 1); hd.medal:SetTexture(MEDIA .. "medallion"); hd.medal:SetSize(40, 40); hd.medal:SetPoint("CENTER", hd, "LEFT", 36, 0)
-  -- Côté « Mon personnage » : le médaillon FORGEVER (Media\logo_big.tga, 128 × 128) à la place du cadre
-  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(46, 46)
-  hd.logo:SetPoint("CENTER", hd.medal, "CENTER")
-  -- Côté guilde : le tabard de la guilde à la place du logo (fond rond à sa couleur, emblème par-dessus)
-  hd.tabBg = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.tabBg:SetTexture(MEDIA .. "circle"); hd.tabBg:SetSize(42, 42)
-  hd.tabBg:SetPoint("CENTER", hd.medal, "CENTER"); hd.tabBg:Hide()
-  hd.emblem = hd:CreateTexture(nil, "ARTWORK", nil, 3); hd.emblem:SetSize(32, 32); hd.emblem:SetPoint("CENTER", hd.medal, "CENTER")
-  hd.emblem:Hide()
-  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 12, 8); hd.brand:SetText("FORGEVER")
-  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -4)
+  -- Au-dessus de la page : onglets, recherche, croix ; la fenêtre se déplace en la tirant aussi
+  local strip = CreateFrame("Frame", nil, f)
+  strip:SetPoint("TOPLEFT", hd, "TOPRIGHT", 0, 0); strip:SetPoint("RIGHT", f, "RIGHT", -1, 0); strip:SetHeight(TOPNAV_H)
+  strip:EnableMouse(true); strip:RegisterForDrag("LeftButton")
+  for _, e in ipairs({ "OnDragStart", "OnDragStop", "OnMouseDown", "OnMouseUp" }) do strip:SetScript(e, hd:GetScript(e)) end
+  f.strip = strip
+  -- (peint sur la fenêtre, sous le menu)
+  hd.art = f:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
+  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(38, 38); hd.logo:SetPoint("LEFT", 9, 0)
+  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("TOPLEFT", 54, -9); hd.brand:SetText("FORGEVER")
+  hd.low = CreateFrame("Frame", nil, hd); hd.low:SetPoint("TOPLEFT", 53, -31); hd.low:SetPoint("RIGHT", -6, 0); hd.low:SetHeight(19)
+  -- (sans pages de personnage : ton nom à la place de la spé)
+  hd.tagline = text(hd.low, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("LEFT", 1, 0); hd.tagline:SetPoint("RIGHT"); hd.tagline:SetJustifyH("LEFT"); hd.tagline:SetWordWrap(false)
   f.title, f.subtitle = hd.brand, hd.tagline
   ns._SheetButton(f, hd)
-  -- Numéro de version, à côté de « FORGEVER » : clic, les nouveautés de cette version (WhatsNew.lua)
-  f.version = text(hd, "GameFontHighlightSmall", 11); f.version:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 9, 2)
+  -- Version et taille de la fenêtre : page Réglages seulement, au bout de ses onglets
+  local sz = CreateFrame("Frame", nil, strip); sz:SetSize(330, 30); sz:Hide()
+  f.sizeBar = sz
+  -- Numéro de version : clic, les nouveautés de cette version (WhatsNew.lua)
+  f.version = text(sz, "GameFontHighlightSmall", 11); f.version:SetPoint("LEFT", 0, 0)
   f.version:SetText("Version " .. ns._Version())
-  f.versionButton = CreateFrame("Button", nil, hd); f.versionButton:SetAllPoints(f.version)
+  f.versionButton = CreateFrame("Button", nil, sz); f.versionButton:SetAllPoints(f.version)
   f.versionButton:SetScript("OnClick", function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end)
   f.versionButton:SetScript("OnEnter", function(b)
     f.version:SetTextColor(rgb(accent()))
     GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Nouveautés de cette version"); GameTooltip:Show()
   end)
   f.versionButton:SetScript("OnLeave", function() f.version:SetTextColor(rgb(skin().muted)); GameTooltip:Hide() end)
-  -- Côté guilde, à la place du numéro de version : le nom de la guilde (tel quel, jamais traduit)
-  hd.guild = hd:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  setFont(hd.guild, "medium", 15); hd.guild:SetJustifyH("LEFT"); hd.guild:SetWordWrap(false); hd.guild:SetWidth(330)
-  allTexts[hd.guild] = { "medium", 15 }
-  hd.guild:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 12, 1); hd.guild:Hide()
-  -- Spé du personnage, bien en vue à côté de son nom : clic → menu des spés (« Automatique » en tête)
-  local sp = CreateFrame("Button", nil, hd)
-  sp:SetSize(140, 18)
-  sp:SetPoint("LEFT", hd.tagline, "RIGHT", 8, 0)
+  -- Spé du personnage, sous le nom de l'addon : clic → menu des spés (« Automatique » en tête)
+  local sp = CreateFrame("Button", nil, hd.low)
+  sp:SetSize(120, 19); sp:SetPoint("LEFT")
   sp.box = box(sp, "BACKGROUND", 6)
-  sp.text = text(sp, "GameFontHighlightSmall", 11, "medium"); sp.text:SetPoint("LEFT", 9, 0); sp.text:SetWordWrap(false)
-  sp.tag = text(sp, "GameFontHighlightSmall", 10); sp.tag:SetPoint("LEFT", sp.text, "RIGHT", 6, 0); sp.tag:SetWordWrap(false)
-  sp.arrow = text(sp, "GameFontHighlightSmall", 7); sp.arrow:SetPoint("RIGHT", -8, 0); sp.arrow:SetText("▼")
+  sp.text = text(sp, "GameFontHighlightSmall", 11, "medium"); sp.text:SetPoint("LEFT", 8, 0); sp.text:SetWordWrap(false); sp.text:SetJustifyH("LEFT")
+  sp.arrow = text(sp, "GameFontHighlightSmall", 7); sp.arrow:SetPoint("RIGHT", -7, 0); sp.arrow:SetText("▼")
   function sp:Restyle()
     local s, a = skin(), accent()
     self.box:SetColors(self.hover and s.hover or s.row, a)
     self.text:SetTextColor(rgb(s.text))
-    self.tag:SetTextColor(rgb(self.auto and s.muted or a))
     self.arrow:SetTextColor(rgb(self.hover and a or s.muted))
   end
   function sp:Update(st)
     self.st, self.auto = st, st.auto
     self.text:SetText(st.short)
-    self.tag:SetText(st.auto and "auto" or "choisie")
-    local w1, w2 = self.text:GetStringWidth(), self.tag:GetStringWidth()
-    w1, w2 = ns.isNum(w1) and w1 or 90, ns.isNum(w2) and w2 or 30
-    self:SetWidth(math.ceil(9 + w1 + 6 + w2 + 22))
+    -- (automatique ou choisie : dit par l'infobulle ; nom trop long pour le menu : coupé)
+    local w = self.text.GetUnboundedStringWidth and self.text:GetUnboundedStringWidth()
+    w = math.min(ns.isNum(w) and w or 95, HX.NAV_OPEN - 86)
+    self.text:SetWidth(math.ceil(w) + 1); self:SetWidth(math.ceil(w) + 27)
     self:Restyle()
   end
   sp:SetScript("OnEnter", function(self)
@@ -3493,26 +3471,27 @@ local function build()
     f:SetScale(ns.db.hubScale)
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
-  local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -14, 0)
+  local close = makeButton(strip, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -8, -1)
   f.closeX = close
   setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
-  local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", close, "LEFT", -10, 0)
+  local plus = makeButton(sz, "+", 28, 28, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", 0, 0)
   plus.tip = "Agrandir la fenêtre"
-  f.scaleText = text(hd, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
+  f.scaleText = text(sz, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
   f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
   -- Clic sur le pourcentage : retour à 100 %
-  local reset = CreateFrame("Button", nil, hd)
+  local reset = CreateFrame("Button", nil, sz)
   reset:SetAllPoints(f.scaleText)
   reset:SetScript("OnClick", function() setScale(1) end)
   reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Clic : revenir à 100 %", 1, 1, 1); GameTooltip:Show() end)
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local minus = makeButton(hd, "−", 28, 30, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
+  local minus = makeButton(sz, "−", 28, 28, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
   minus.tip = "Réduire la fenêtre"
   f.headerButtons = { close, plus, minus }
+  f.sizeLabel = text(sz, "GameFontHighlightSmall", 11); f.sizeLabel:SetPoint("RIGHT", minus, "LEFT", -4, 0); f.sizeLabel:SetText("Taille de la fenêtre")
 
   -- Recherche (objets du jeu, réglages, recettes de la guilde)
-  local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
-  sb:SetSize(230, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
+  local sb = CreateFrame("EditBox", "WFOHubSearch", strip)
+  sb:SetSize(230, 30); sb:SetPoint("RIGHT", close, "LEFT", -6, 0)
   sb:SetAutoFocus(false); sb:SetMaxLetters(60)
   setFont(sb, "regular", 13)
   sb:SetTextInsets(30, 96, 0, 0)
@@ -3555,24 +3534,23 @@ local function build()
     else onSearch(q) end
   end)
   f.searchBox = sb
+  sz:SetPoint("RIGHT", sb, "LEFT", -18, 0)
 
   -- Sections (Personnage, Guilde, Hauts faits…) : à gauche de la recherche, seulement celles des modules activés, et
   -- seulement s'il y en a au moins deux
   f.sections = {}
 
-  -- Menu : barre sous la bannière, sur toute la largeur
+  -- Menu de gauche, sous le logo (sa place : HX.placeNav)
   local top = CreateFrame("Frame", nil, f)
   top:SetPoint("TOPLEFT", 1, -HEADER_H - 1); top:SetPoint("TOPRIGHT", -1, -HEADER_H - 1); top:SetHeight(TOPNAV_H)
   top.motif = ns._Motif(top, "BACKGROUND", 0); top.motif:SetAllPoints(top); top.motif:Tile(W - 2, TOPNAV_H)
-  -- (la bannière fait de l'ombre sur le menu)
-  top.shade = fade(top, "BACKGROUND", 1, "down"); top.shade:SetPoint("TOPLEFT"); top.shade:SetPoint("TOPRIGHT"); top.shade:SetHeight(12)
   top.sides = { perso = { buttons = {}, seps = {} }, guild = { buttons = {}, seps = {} } }
   f.topNav = top
   buildNav(f, guildOnly())
 
   -- Contenu : titre et ses boutons, sous-titre, liste
   local body = CreateFrame("Frame", nil, f)
-  body:SetPoint("TOPLEFT", PAD, -(HEADER_H + TOPNAV_H + 9)); body:SetPoint("BOTTOMRIGHT", -PAD, 17)
+  body:SetPoint("TOPLEFT", PAD, -(TOPNAV_H + 9)); body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   f.body = body
   HX.placeNav(f)
   f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 2, -2)
@@ -3695,74 +3673,13 @@ end
 ---------------------------------------------------------------------------
 -- Couleurs du thème sur toute la fenêtre
 ---------------------------------------------------------------------------
--- En-tête : côté guilde, « FORGEVER GUILDE », le nom de la guilde à côté et son tabard ; sinon « FORGEVER » et le logo.
--- (« Le nom de guilde doit apparaître dans la bannière », mais le titre reste celui de l'addon : demandé le 11/12/2026)
+-- Haut du menu : FORGEVER et son logo, les mêmes sur toutes les pages
 function ns._UpdateBrand()
-  local hd = hub and hub.header
-  if not hd then return end
-  local gname = guildSide() and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
-  if not (ns.isStr(gname) and gname ~= "") then gname = nil end
-  -- (21/12/2026 : un seul en-tête des deux côtés : FORGEVER et sa version ; la guilde est nommée dans le menu)
-  hd.brand:SetText("FORGEVER")
-  hd.guild:SetText(""); hd.guild:Hide()
-  hub.version:Show(); hub.versionButton:Show()
-  -- Tabard (C_GuildInfo.GetGuildTabardInfo) : couleur du fond, emblème et sa couleur ; guilde sans tabard : tabard du jeu
-  local tab
-  if gname and C_GuildInfo and C_GuildInfo.GetGuildTabardInfo then
-    local ok, t = pcall(C_GuildInfo.GetGuildTabardInfo, "player")
-    if ok and type(t) == "table" then tab = t end
-  end
-  local s2, a = skin(), accent()
-  hd.ghost:Hide(); hd.tint:Hide()
-  if gname and hd.emblem then
-    local okE = false
-    if tab and tab.emblemFileID then
-      okE = pcall(function()
-        -- Emblème entier : la grande planche du jeu (16 par ligne), comme SetLargeGuildTabardTextures de Blizzard ; le
-        -- fichier emblemFileID n'en est qu'une moitié, il ne sert que sans numéro d'emblème
-        local n = tonumber(tab.emblemStyle)
-        local sheet = n and n >= 0
-        local x, y, z = sheet and (n % 16) / 16 or 0, sheet and math.floor(n / 16) / 16 or 0, sheet and 1 / 16 or 1
-        local file = sheet and "Interface\\GuildFrame\\GuildEmblemsLG_01" or tab.emblemFileID
-        local r, g, b = tab.backgroundColor:GetRGB()
-        hd.tabBg:SetVertexColor(r, g, b); hd.tint:SetVertexColor(r, g, b, 0.42)
-        r, g, b = tab.emblemColor:GetRGB()
-        hd.emblem:SetTexture(file); hd.emblem:SetTexCoord(x, x + z, y, y + z); hd.emblem:SetVertexColor(r, g, b)
-        hd.emblem:SetSize(sheet and 30 or 32, sheet and 34 or 32)
-        hd.ghost:SetTexture(file); hd.ghost:SetTexCoord(x, x + z, y + z * 0.24, y + z * 0.76); hd.ghost:SetVertexColor(r, g, b, 0.14)
-      end)
-    end
-    if not okE then
-      hd.tabBg:SetVertexColor(0.2245, 0.2088, 0.1794)
-      hd.emblem:SetTexture("Interface\\Icons\\INV_Shirt_GuildTabard_01"); hd.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      hd.emblem:SetSize(32, 32)
-      hd.emblem:SetVertexColor(1, 1, 1)
-    end
-    -- (le logo de FORGEVER des deux côtés, 19/12/2026 ; le tabard de la guilde reste en filigrane)
-    hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
-  elseif hd.emblem then
-    hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
-  end
-  ns._OffHeader()
-end
--- Thème « Officiel » : le logo passe dans le portrait rond du jeu et le nom dans sa barre de titre ; la bannière garde ta
--- classe, ta spé et la version sur une ligne ; le menu passe en onglets sur le côté (ns._FitSideTabs), sa bande disparaît
--- et la page remonte d'autant (fenêtre moins haute de TOPNAV_H, la page garde sa hauteur)
-function ns._OffHeader()
   local hd, O = hub and hub.header, ns._Off
   if not hd then return end
-  local off = O.on and true or false
-  if O.title then O.title:SetText(hd.brand:GetText() or "FORGEVER") end
-  if off then hd.logo:Hide(); hd.medal:Hide(); hd.ghost:Hide(); hd.tint:Hide() end
-  hd.brand:SetShown(not off)
-  hd.tagline:ClearAllPoints(); hub.version:ClearAllPoints(); hd.guild:ClearAllPoints()
-  if off then
-    hd.tagline:SetPoint("LEFT", hd, "LEFT", 66, 0)
-    hub.version:SetPoint("LEFT", hd.spec, "RIGHT", 12, 0); hd.guild:SetPoint("LEFT", hd.spec, "RIGHT", 12, 0)
-  else
-    hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -6)
-    hub.version:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 9, 2); hd.guild:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 12, 1)
-  end
+  hd.brand:SetText("FORGEVER")
+  if O.title then O.title:SetText("FORGEVER") end
+  hd.logo:SetShown(not O.on) -- (thème « Officiel » : dans le portrait rond du jeu)
 end
 function ns._OffLayout(off)
   local f = hub
@@ -3903,23 +3820,17 @@ local function applySkin()
   if hub.closeX then hub.closeX:SetShown(not off) end
   ns._PaintDecor()
   local hd = hub.header
-  hd.base:SetColor(rgb(s.header))
-  hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
-  hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(ns._Tones().deep))
-  hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
-  hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
-  if s.flat then hd.line:SetVertexColor(rgb(s.border)) end
+  hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.6) -- (derrière les noms du menu : adouci)
   ns._UpdateBrand()
   hd.brand:SetTextColor(rgb(a)); hd.tagline:SetTextColor(rgb(s.muted)); hub.version:SetTextColor(rgb(s.muted))
   hd.spec:Restyle()
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
-  hub.scaleText:SetTextColor(rgb(s.muted))
+  hub.scaleText:SetTextColor(rgb(s.text)); hub.sizeLabel:SetTextColor(rgb(s.muted))
   styleSearch(hub.searchBox)
   hub.searchBox.clear:Restyle()
-  hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07); hub.topNav.shade:SetVertexColor(0, 0, 0, 0.45)
-  hub.topNav.motif:SetShown(not off); hub.topNav.shade:SetShown(not off)
-  hd.base:SetShown(not off)
-  for _, x in ipairs({ hd.art, hd.fadeL, hd.fadeB, hd.glow, hd.line }) do x:SetShown(not off) end
+  hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07)
+  hub.topNav.motif:SetShown(not off)
+  hd.art:SetShown(not off)
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
   for _, h in pairs(rawget(hub.topNav, "heads") or {}) do h.line:SetVertexColor(rgb(s.border, 1)); h.label:SetTextColor(rgb(s.text)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
@@ -4275,18 +4186,21 @@ function ns._OffViewTabs(entry, x0)
   if n == 0 then return nil end
   -- Trop d'onglets pour la largeur (hauts faits : 13) : sans icônes et resserrés, puis en plus petit
   if not official then
-    local tight = x > BODY_W + 6
+    local tight = x > HX.TABS_W + 6
+    -- (quelques points de trop : les icônes restent, les onglets se rapprochent un peu)
+    local near = tight and x - 12 * n <= HX.TABS_W + 6
+    if near then tight = false end
     local size, sum = 12, 0
     if tight then
       for i = 1, n do local tw = T[i].text:GetStringWidth(); sum = sum + ((ns.isNum(tw) and tw > 0) and tw or 70) end
-      size = math.max(10, math.min(12, math.floor(12 * (BODY_W - 14 * n) / math.max(sum, 1))))
+      size = math.max(10, math.min(12, math.floor(12 * (HX.TABS_W - 14 * n) / math.max(sum, 1))))
     end
     x = 0
     for i = 1, n do
       local b = T[i]
       b.ic:SetShown(not tight)
       if tight or rawget(b, "tight") then
-        setFont(b.text, "medium", tight and size or 12); b.tight = tight
+        allTexts[b.text] = { "medium", tight and size or 12 }; setFont(b.text, "medium", tight and size or 12); b.tight = tight
         b.text:ClearAllPoints()
         if tight then b.text:SetPoint("CENTER", 0, 0) else b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0) end
         local tw = b.text:GetStringWidth()
@@ -4294,7 +4208,9 @@ function ns._OffViewTabs(entry, x0)
       end
       b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, 9)
       local w = b:GetWidth()
-      x = x + ((ns.isNum(w) and w > 20) and w or 110) + (tight and 2 or 6)
+      w = (ns.isNum(w) and w > 20) and w or 110
+      if near then w = w - 8; b:SetWidth(w) end
+      x = x + w + ((tight or near) and 2 or 6)
     end
   end
   return x
@@ -4387,7 +4303,7 @@ local function fitToolbar()
   g.key = setKey
   g:ClearAllPoints()
   -- (titre caché : la roue, seule à gauche, ne disait rien ; au bout de la rangée d'onglets)
-  if byTabs then g:SetPoint("RIGHT", hub.body, "TOPRIGHT", 0, 26) else g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15) end
+  if byTabs then g:SetPoint("RIGHT", hub.searchBox, "LEFT", -10, 0) else g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15) end
   g.ic:SetAlpha(0.7)
   g:SetShown(setKey ~= nil and hub.decor.stripOn) -- (accueil de la guilde sans bande : la roue tombait sur une case)
 end
@@ -5125,10 +5041,10 @@ function ns:ShowHub(page)
     local who = self:PlayerFullName() or ""
     if not gname then who = who .. "  ·  sans guilde"
     elseif ns.isStr(rankName) and rankName ~= "" then who = who .. "  ·  " .. rankName end
-    hub.subtitle:SetText(who)
+    hub.subtitle:SetText(who); hub.subtitle:Show()
     hub.specButton:Hide()
   else
-    hub.subtitle:SetText(self:PlayerFullName() or "")
+    hub.subtitle:SetText(self:PlayerFullName() or ""); hub.subtitle:Hide()
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
   end
@@ -5142,6 +5058,7 @@ function ns:ShowHub(page)
   applySkin()
   HX.seeMark(hub.side); HX.seeMark(hub.page); HX.seeMark(hub.secView)
   pcall(ns._DrawSections)
+  hub.sizeBar:SetShown(hub.page == "settings")
   hub.sheetButton:Update(guildOnly() and ns.GuildKey() ~= nil) -- (sinon : l'onglet « Ma fiche » de « Guilde »)
   updateBadges()
   if not hub:IsShown() then

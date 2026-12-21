@@ -132,7 +132,7 @@ do
   check("thème " .. k .. " : relief gardé", lum(t.deep) < lum(t.well) and lum(t.well) < lum(t.card) and lum(t.card) < lum(t.strip)
     and math.abs(lum(d.card.fill.t[1]._vc) - lum(t.card)) < 0.001)
 end
-check("fond bleu nuit, étoiles dans la bannière", d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] * 1.3 and hub.header.art:IsShown() and ns.HubEnv.skin().artA > 0.5)
+check("fond bleu nuit, étoiles derrière le menu", d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] * 1.3 and hub.header.art:IsShown() and ns.HubEnv.skin().artA > 0.5)
 
 -- 5) En déplacement, la fenêtre est transparente : le décor s'efface (des fonds empilés la rendaient presque opaque)
 ns:ShowHub("g:overview")

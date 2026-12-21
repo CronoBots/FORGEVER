@@ -47,7 +47,7 @@ ns:ShowHub("home")
 local hub = WFOHubFrame
 local sb = hub.specButton
 check("en-tête : nom seul, puis bouton de spé visible", hub.subtitle:GetText() == "Drakotan" and sb:IsShown())
-check("bouton : « Maîtrise des bêtes » · « auto » · flèche", sb.text:GetText() == "Maîtrise des bêtes" and sb.tag:GetText() == "auto" and sb.arrow:GetText() == "▼")
+check("bouton : « Maîtrise des bêtes » et sa flèche", sb.text:GetText() == "Maîtrise des bêtes" and sb.arrow:GetText() == "▼")
 GameTooltip._lines = {}
 local tipLines = {}
 local oldAdd = GameTooltip.AddLine
@@ -89,7 +89,7 @@ check("menu refermé après le choix", not m:IsShown())
 st = ns:SpecState()
 check("spé choisie : Survie (mêlée), plus automatique", st.key == "HUNTER_SV_MELEE" and not st.auto)
 check("message dans la discussion", SCREEN[1] and SCREEN[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
-check("en-tête : « Survie (mêlée) » · « choisie »", sb.text:GetText() == "Survie (mêlée)" and sb.tag:GetText() == "choisie")
+check("en-tête : « Survie (mêlée) »", sb.text:GetText() == "Survie (mêlée)")
 talentsChanged()
 check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
 ns:ShowHub("home")

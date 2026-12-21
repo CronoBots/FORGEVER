@@ -4181,6 +4181,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Tableau de bord"] = "Dashboard",
   ["Taille"] = "Waist",
   ["Taille de la barre"] = "Bar size",
+  ["Taille de la fenêtre"] = "Window size",
   ["Taille de la fenêtre du donjon"] = "Dungeon window size",
   ["Taille de la petite fenêtre de la liste"] = "Size of the small list window",
   ["Taille de leurs repères"] = "Size of their markers",

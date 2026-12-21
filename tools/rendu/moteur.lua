@@ -278,6 +278,8 @@ function Rendu(root, path, title, crop)
       if fill then
         local c = { fill[1] * (vc and vc[1] or 1), fill[2] * (vc and vc[2] or 1), fill[3] * (vc and vc[3] or 1), (fill[4] or 1) * (vc and vc[4] or 1) }
         out[#out + 1] = '<div class="t" style="' .. style .. "background:" .. hex(c) .. '"></div>'
+      elseif type(tex) == "string" and tex:find("Media\\stars") then -- (stars.png : le dessin couché, fait à la main)
+        out[#out + 1] = '<img class="t" style="' .. style .. string.format("opacity:%.2f;", vc and vc[4] or 1) .. '" src="stars.png">'
       elseif type(tex) == "string" and tex:find("[Ii]cons\\") then
         out[#out + 1] = '<img class="t" style="' .. style .. '" src="https://wow.zamimg.com/images/wow/icons/large/' .. tex:match("[Ii]cons\\(.+)$"):lower() .. '.jpg">'
       elseif type(tex) == "string" and (tex:find("WHITE8x8", 1, true) or tex:find("Media\\circle") or tex:find("Media\\round")) then
