@@ -65,15 +65,42 @@ local game -- partie en cours : { map, uiMap, name, nodes = {}, flags = {}, carr
 local function sigOf(p)
   return tostring(p.atlasName or "") .. "#" .. tostring(p.textureIndex or "")
 end
+-- Une base change de numéro quand elle change d'état : elle est reconnue à sa place, sinon à son nom, et garde sa fiche
+-- (21/12/2026, « Tu tiens 4 bases » avec deux : l'ancienne restait comptée). Les fiches d'une base disparue sont oubliées.
+local bare -- (plus bas)
+local function sameBases(here)
+  local now = {}
+  for _, e in ipairs(here) do now[e[1]] = true end
+  for _, e in ipairs(here) do
+    local id, p = e[1], e[2]
+    if not game.nodes[id] then
+      local pos = (type(p.position) == "table" or type(p.position) == "userdata") and p.position or {}
+      local x, y, key = num(pos.x), num(pos.y), bare(p.name)
+      for old, n in pairs(game.nodes) do
+        if not now[old] and not tostring(old):find("^say:") and ((x and y and n.x and n.y and math.abs(x - n.x) + math.abs(y - n.y) < 0.02) or bare(n.name) == key) then
+          game.nodes[old] = nil; game.nodes[id] = n
+          break
+        end
+      end
+    end
+  end
+  if #here > 0 then for old in pairs(game.nodes) do if not now[old] and not tostring(old):find("^say:") then game.nodes[old] = nil end end end
+end
 local function scanNodes(t)
   local C = C_AreaPoiInfo
   if not (C and C.GetAreaPOIForMap and C.GetAreaPOIInfo and game.uiMap) then return end
   local ok, ids = pcall(C.GetAreaPOIForMap, game.uiMap)
   if not ok or type(ids) ~= "table" then return end
   local L, dur = learned(game.map), duration(game.map)
+  local here = {}
   for _, id in ipairs(ids) do
     local ok2, p = pcall(C.GetAreaPOIInfo, game.uiMap, id)
-    if ok2 and type(p) == "table" and str(p.name) then
+    if ok2 and type(p) == "table" and str(p.name) then here[#here + 1] = { id, p } end
+  end
+  sameBases(here)
+  for _, e in ipairs(here) do
+    local id, p = e[1], e[2]
+    do
       local sig = sigOf(p)
       local left
       if C.GetAreaPOISecondsLeft then
@@ -115,7 +142,7 @@ local function scanNodes(t)
       n.seen = t
       -- (dessin en retard sur la prise : l'annonce, ou le temps écoulé, donne déjà le camp ; 21/12/2026, « 4 sur 3 » avec
       -- les cinq bases)
-      n.owner = iconOwner(game.map, p.textureIndex) or (n.tookAt and t - n.tookAt < 10 and n.took) or (n.ends and n.ends <= t and n.side) or nil
+      n.owner = iconOwner(game.map, p.textureIndex) or (n.tookAt and t - n.tookAt < 10 and n.took) or (n.ends and n.ends <= t and t - n.ends < 15 and n.side) or nil
       -- (place sur la carte, pour le temps écrit sous le point)
       local pos = p.position
       if type(pos) == "table" or type(pos) == "userdata" then n.x, n.y = num(pos.x), num(pos.y) end
@@ -153,7 +180,7 @@ end
 -- la base est cherché parmi les points de la carte ; l'annonce donne la durée, la carte ne sert plus qu'à la place.
 local function fold(s) return ns.Fold and ns.Fold(s) or s:lower() end
 -- Nom d'une base sans article ni pluriel (« l'écurie », « L’Écurie », « les écuries » → « ecurie »)
-local function bare(s)
+function bare(s)
   s = fold(s):gsub("’", "'")
   s = s:gsub("^l'", ""):gsub("^la ", ""):gsub("^le ", ""):gsub("^les ", ""):gsub("^the ", "")
   return (s:gsub("s$", ""))
@@ -202,6 +229,7 @@ local function onBaseAnnounce(msg, t, channel)
   local L = learned(game.map)
   n.said, n.said_kind = t, kind
   if kind == "assault" then
+    n.took, n.tookAt = nil, nil
     -- (temps donné par l'annonce, à la seconde près : sans « ~ » ; camp qui la prendra : couleur de la base)
     n.ends, n.exact = t + secs, true
     local after = low:match("!(.*)$") or low
@@ -282,7 +310,9 @@ end
 -- départ, le jeu d'origine (10 points toutes les 12, 9, 6 et 3 secondes, 30 par seconde avec les cinq ; warcraft.wiki.gg,
 -- « Arathi Basin ») ; puis ce qui est mesuré en partie, une minute au moins avec le même nombre de bases, le remplace.
 local BASE_RATE = { 10 / 12, 10 / 9, 10 / 6, 10 / 3, 30 }
-local function rateOf(k) local r = learned(529).rate; return r and num(r[k]) or BASE_RATE[k] end
+-- (« pace » : les rythmes retenus avant le 21/12/2026 venaient d'un compte de bases faux ; un rythme trop loin de celui de
+-- départ n'est jamais retenu)
+local function rateOf(k) local r = learned(529).pace; return type(r) == "table" and num(r[k]) or BASE_RATE[k] end
 local function held()
   local c = { Alliance = 0, Horde = 0 }
   for _, n in pairs(game.nodes) do if n.owner then c[n.owner] = c[n.owner] + 1 end end
@@ -297,8 +327,12 @@ local function measureRate(t)
   local span = t - g.t
   if span < 60 then return end
   local L = learned(529)
-  L.rate = type(L.rate) == "table" and L.rate or {}
-  for _, x in ipairs({ { g.na, s.a - g.a }, { g.nh, s.h - g.h } }) do if x[1] > 0 and x[2] > 0 then L.rate[x[1]] = x[2] / span end end
+  L.rate = nil
+  L.pace = type(L.pace) == "table" and L.pace or {}
+  for _, x in ipairs({ { g.na, s.a - g.a }, { g.nh, s.h - g.h } }) do
+    local v, base = x[2] / span, BASE_RATE[x[1]]
+    if base and v > base * 0.6 and v < base * 1.6 then L.pace[x[1]] = v end
+  end
 end
 local function basesNeeded()
   local s, me = game.score, mySide()
@@ -621,6 +655,8 @@ end
 -- Demandé le 19/12/2026 : « un aperçu sur l'écran près des autres indications de bg officielles »
 local function topScore() local f = _G.UIWidgetTopCenterContainerFrame; return f and f.GetBottom and f or nil end
 overlayOn = function() return on("bgHelperOverlay") end
+-- Équipes et ta partie dans l'aperçu aussi, sans deuxième fenêtre (21/12/2026, « moyen d'intégrer ceci dans le haut avec ? »)
+local function allInOne() return overlayOn() and on("bgHelperOne") end
 -- Ce qui dépasse sous le cadre du score : la ligne des bases tenues (icônes et nombres) déborde du cadre ; l'aperçu
 -- passe dessous (19/12/2026 : « ça se superpose »)
 function overflow(top)
@@ -679,7 +715,7 @@ local function overlayLines(list)
   end
   for _, x in ipairs(list) do if x.k == "need" then table.insert(out, 1, { x[1], x[3] }) end end
   local g = ns.BGGainsText and ns.BGGainsText(true)
-  for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { g or x[1], { 0.85, 0.85, 0.85 }, small = true } end end
+  for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { g or x[1], { 0.85, 0.85, 0.85 }, small = true, gains = true } end end
   return out, bases
 end
 -- Bases attaquées, côte à côte, la plus pressée d'abord : nom et temps dans la couleur du camp qui la prendra, tes alliés
@@ -727,26 +763,108 @@ local function drawCells(bases)
   for i = #bases + 1, #ov.cells do ov.cells[i]:Hide(); ov.cells[i].x = nil end
   return h
 end
+-- Les deux équipes côte à côte : l'Alliance à gauche, la Horde à droite, comme le score ; chaque classe en icône, avec son
+-- nombre. Au survol, le détail en toutes lettres.
+local function classIcons(T)
+  local list = {}
+  for c, n in pairs(T.class) do list[#list + 1] = { c, n } end
+  table.sort(list, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[1] < y[1] end)
+  local out = {}
+  for _, x in ipairs(list) do
+    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[x[1]]
+    local icon = "|TInterface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower() .. ":14:14:0:0:64:64:5:59:5:59|t"
+    out[#out + 1] = icon .. "|c" .. (col and col.colorStr or "ffffffff") .. x[2] .. "|r"
+  end
+  return table.concat(out, " ")
+end
+local function teamCell(side)
+  local b = ov.teams[side]
+  if b then return b end
+  local left = side == "Alliance"
+  b = CreateFrame("Frame", nil, ov); b:SetHeight(34); ov.teams[side] = b
+  local function line(size, y)
+    local l = b:CreateFontString(nil, "OVERLAY"); l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE")
+    l:SetPoint(left and "TOPRIGHT" or "TOPLEFT", 0, y); l:SetJustifyH(left and "RIGHT" or "LEFT"); l:SetWordWrap(false)
+    return l
+  end
+  b.t, b.s = line(12, 0), line(12, -16)
+  b.tip = {}
+  b:EnableMouse(true)
+  if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    for i, x in ipairs(self.tip) do if i == 1 then GameTooltip:AddLine(x, SIDE[side][1], SIDE[side][2], SIDE[side][3]) else GameTooltip:AddLine(x, 0.85, 0.85, 0.85, true) end end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+local function drawTeams(list, y)
+  local any, wide = false, 170
+  for _, b in pairs(ov.teams) do b:Hide(); b.tip = {} end
+  if allInOne() then
+    for _, x in ipairs(list) do
+      if x.k == "team" then
+        local b = teamCell(x.side)
+        b.tip[#b.tip + 1] = x[1]
+        if x.T then
+          local T, size = x.T, TEAM_SIZE[game.map]
+          local n, rank = size and (T.n .. "/" .. size) or tostring(T.n), x[2] ~= "" and (" · " .. x[2]) or ""
+          if x[2] ~= "" then b.tip[1] = b.tip[1] .. "  ·  " .. x[2] end
+          b.t:SetText(ns.Tr(x.side) .. " " .. n .. rank); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
+          b.s:SetText(classIcons(T))
+          b:SetWidth(math.max(60, num(b.t:GetStringWidth()) or 0, num(b.s:GetStringWidth()) or 0))
+          b:ClearAllPoints()
+          b:SetPoint(x.side == "Alliance" and "TOPRIGHT" or "TOPLEFT", ov, "TOP", x.side == "Alliance" and -14 or 14, y)
+          b:Show(); any = true
+          wide = math.max(wide, (num(b:GetWidth()) or 0) + 50)
+        end
+      end
+    end
+  end
+  for _, t in ipairs(ov.halves) do t:SetWidth(wide) end
+  return any and y - 36 or y
+end
 local function drawOverlay(list)
   local rows, bases = {}, {}
+  local late = {}
   if overlayOn() then rows, bases = overlayLines(list) end
-  if #rows + #bases == 0 then if ov then ov:Hide() end return end
+  -- Sous les équipes : les joueurs à surveiller, puis toi
+  if allInOne() then
+    for _, x in ipairs(list) do
+      if x.k == "team" then late.on = true
+      elseif x.k == "threat" then late[#late + 1] = { x[1] .. "  " .. x[2], x[3], small = true }
+      elseif x.k == "me" then late[#late + 1] = { x[1] .. (x[2] ~= "" and ("  " .. x[2]) or ""), x[3] or { 0.85, 0.85, 0.85 }, small = true } end
+    end
+    -- (tes gains en dernier, avec la durée de la partie)
+    local g = rows[#rows]
+    if g and g.gains then
+      table.remove(rows)
+      local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
+      if dur and dur > 0 then g[1] = clock(dur) .. "  ·  " .. g[1] end
+      late[#late + 1] = g
+    end
+  end
+  if #rows + #bases + #late == 0 and not late.on then if ov then ov:Hide() end return end
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(400, 20); ov:EnableMouse(false)
-    ov:SetFrameStrata("LOW"); ov.lines, ov.cells = {}, {}
+    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.halves = {}, {}, {}, {}
     -- Bande sombre qui s'efface vers les côtés : lisible sur un décor clair (19/12/2026 : « moyen d'optimiser beaucoup plus »)
     local function half(point, rel, a1, a2)
       local t = ov:CreateTexture(nil, "BACKGROUND"); t:SetColorTexture(0, 0, 0, 1)
       t:SetPoint("TOP", ov, "TOP", 0, 3); t:SetPoint("BOTTOM", ov, "BOTTOM", 0, -3)
       t:SetPoint(point, ov, rel, 0, 0); t:SetWidth(170)
       if CreateColor then pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(0, 0, 0, a1), CreateColor(0, 0, 0, a2)) else t:SetAlpha(0.3) end
+      ov.halves[#ov.halves + 1] = t
     end
     half("RIGHT", "CENTER", 0, 0.5); half("LEFT", "CENTER", 0.5, 0)
   end
   ov:ClearAllPoints()
   local top = topScore()
   if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
-  local y = -drawCells(bases)
+  local y, first = -drawCells(bases), #rows
+  for _, x in ipairs(late) do rows[#rows + 1] = x end
+  if first == 0 then y = drawTeams(list, y) end
   for i, x in ipairs(rows) do
     local l = ov.lines[i]
     if not l then l = ov:CreateFontString(nil, "OVERLAY"); l:SetJustifyH("CENTER"); l:SetWordWrap(false); ov.lines[i] = l end
@@ -755,6 +873,7 @@ local function drawOverlay(list)
     l:ClearAllPoints(); l:SetPoint("TOP", ov, "TOP", 0, y)
     l:SetText(x[1]); l:SetTextColor(x[2][1], x[2][2], x[2][3]); l:Show()
     y = y - (x.small and 14 or 17)
+    if i == first then y = drawTeams(list, y - 2) end
   end
   for i = #rows + 1, #ov.lines do ov.lines[i]:Hide() end
   ov:SetHeight(-y); ov:Show()
@@ -818,30 +937,30 @@ local function lines(t)
         local healers = T.healKnown and ("  ·  " .. (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))) or ""
         local size = TEAM_SIZE[game.map]
         out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. healers,
-          T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side] }
-        out[#out + 1] = { classList(T), "", nil, true }
+          T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side], k = "team", side = side, T = T }
+        out[#out + 1] = { classList(T), "", nil, true, k = "team", side = side }
         local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))
         local obj = {}
         for _, e in pairs(T.stats) do obj[#obj + 1] = e end
         table.sort(obj, function(x, y) return x.o < y.o end)
         for _, e in ipairs(obj) do tot = tot .. "  ·  " .. e.name .. " " .. e.v end
-        if T.read or #obj > 0 then out[#out + 1] = { tot, "", nil, true } end
+        if T.read or #obj > 0 then out[#out + 1] = { tot, "", nil, true, k = "team", side = side } end
       end
     end
   end
   if on("bgHelperThreat") and game.threat then
     local h, k = game.threat.healer, game.threat.killer
-    if h then out[#out + 1] = { ns.Tr("Soigneur adverse :") .. " " .. coloredName(h), short(h.hp), { 0.4, 1, 0.4 } } end
-    if k then out[#out + 1] = { ns.Tr("Plus dangereux :") .. " " .. coloredName(k), ns.N(k.kb, ns.Tr("coup fatal"), ns.Tr("coups fatals")), { 1, 0.3, 0.3 } } end
+    if h then out[#out + 1] = { ns.Tr("Soigneur adverse :") .. " " .. coloredName(h), short(h.hp), { 0.4, 1, 0.4 }, k = "threat" } end
+    if k then out[#out + 1] = { ns.Tr("Plus dangereux :") .. " " .. coloredName(k), ns.N(k.kb, ns.Tr("coup fatal"), ns.Tr("coups fatals")), { 1, 0.3, 0.3 }, k = "threat" } end
   end
   if on("bgHelperMe") and game.me then
     local m = game.me
     out[#out + 1] = { string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
-      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 } }
+      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me" }
     local parts = {}
     if m.dmg and m.dmg > 0 then parts[#parts + 1] = ns.Tr("dégâts") .. " " .. short(m.dmg) .. (m.dmgPlace and (" (" .. ordinal(m.dmgPlace) .. ")") or "") end
     if m.hp and m.hp > 0 then parts[#parts + 1] = ns.Tr("soins") .. " " .. short(m.hp) .. (m.hpPlace and (" (" .. ordinal(m.hpPlace) .. ")") or "") end
-    if #parts > 0 then out[#out + 1] = { table.concat(parts, "  ·  ") .. "  " .. ns.Tr("dans ton camp"), "", nil, true } end
+    if #parts > 0 then out[#out + 1] = { table.concat(parts, "  ·  ") .. "  " .. ns.Tr("dans ton camp"), "", nil, true, k = "me" } end
   end
   return out
 end
@@ -876,7 +995,8 @@ local function draw()
   -- (avec l'aperçu, la fenêtre ne garde que le reste)
   if overlayOn() then
     local rest = {}
-    for _, x in ipairs(list) do if not QUICK[x.k] then rest[#rest + 1] = x end end
+    local one = allInOne()
+    for _, x in ipairs(list) do if not QUICK[x.k] and not (one and x.k) then rest[#rest + 1] = x end end
     list = rest
   end
   if closed or #list == 0 then if win then win:Hide() end return end
@@ -946,5 +1066,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end

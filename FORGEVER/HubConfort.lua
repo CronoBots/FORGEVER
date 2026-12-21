@@ -69,7 +69,7 @@ ns.ConfortDefine("general", "Apparence", {
     changed = function() local f = _G.WFOHubFrame; if f and f.RefreshAlpha then f.RefreshAlpha() end end },
   { key = "hubLastPage", def = false, label = "Rouvrir sur la dernière page", desc = "Après une reconnexion, la fenêtre reprend là où tu l'avais laissée." },
   { key = "hubReset", kind = "action", button = "Remettre", label = "Place et taille de la fenêtre", desc = "Au centre de l'écran, à 100 %.",
-    run = function() if ns.ResetHubPlace then ns:ResetHubPlace() else ns.db.hubPos, ns.db.hubScale = nil, nil end end },
+    run = function() if ns.ResetHubPlace then ns:ResetHubPlace() else ns.db.hubPos, ns.db.hubScale, ns.db.hubHeight = nil, nil, nil end end },
 }, 10)
 
 -- « Mon personnage » et « Guilde » : une partie coupée ne se lance pas du tout (Modules.lua). Choix enregistré tout de
@@ -334,7 +334,7 @@ if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
 }).side = "guild" end
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
-local NEWER = { recipes = true, reals = true, plan = true, crates = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
+local NEWER = { recipes = true, reals = true, plan = true, crates = true, craftsum = true, camp = true, favor = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
 local function hiddenPagesOnce()
   local db = ns.db
   if not db or db.hiddenPagesV2 then return end
@@ -826,6 +826,8 @@ local function drawNav(per, q)
   ns._FitTopNav(hub.topNav)
 end
 draw = function()
+  AREA = BODY_H + TOP
+  if hub.settingsView then hub.settingsView.bar:SetLong(AREA - 8) end
   local v = hub and hub.settingsView
   if not v or not v:IsShown() then return end
   local q = hub.query or ""

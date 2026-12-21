@@ -209,7 +209,7 @@ ns.ConfortDefine("general", "Partager tes réglages", {
 -- Disposition gardée avec les réglages (clés de WFO_DB) : thème et couleur, pages cachées et ordre du menu, ordre de la
 -- barre de la minicarte, place et taille de la fenêtre, barre d'infos, places des petites fenêtres et des fenêtres du jeu,
 -- fenêtre du donjon, boutons de la minicarte
-local LAYOUT = { "skin", "accent", "hiddenPages", "navOrder", "mmOrder", "hubPos", "hubScale", "toolBar", "confortPos",
+local LAYOUT = { "skin", "accent", "hiddenPages", "navOrder", "mmOrder", "hubPos", "hubScale", "hubHeight", "toolBar", "confortPos",
   "lootToastPos", "petTeachPos", "confortWin", "dungeonWin", "minimap", "minimapGuild", "minimapBar" }
 local IS_LAYOUT = {}
 for _, k in ipairs(LAYOUT) do IS_LAYOUT[k] = true end
@@ -303,6 +303,7 @@ end
 -- Disposition reçue : le thème et la couleur sont des mots, la taille un nombre, le reste des tables
 local function layoutOk(k, v)
   if k == "skin" or k == "accent" then return type(v) == "string" and #v <= 32 end
+  if k == "hubHeight" then return type(v) == "number" and v >= 680 and v <= 1200 end
   if k == "hubScale" then return type(v) == "number" and v >= 0.5 and v <= 2 end
   return type(v) == "table"
 end

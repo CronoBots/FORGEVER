@@ -304,6 +304,46 @@ UIWidgetTopCenterContainerFrame = nil
 INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
 check("hors du champ de bataille : fenêtre cachée", text() == "")
 -- Nom complet sur Forever (« Prénom Nom ») : ta ligne du tableau des scores reconnue (audit du 19/12/2026)
+-- Une base change de numéro avec son état (21/12/2026, « Tu tiens 4 bases » avec deux) : comptée une fois
+do
+  INST = { "Bassin d'Arathi", "pvp", 0, "", 15, 0, false, 529 }
+  for _, k in ipairs({ "bgHelperOverlay", "bgHelperBases", "bgHelperScore", "bgHelperNeed" }) do ns:SetConfort(k, true) end
+  UnitFactionGroup = function() return "Horde" end
+  C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo = function() return { leftBarValue = 40, rightBarValue = 50, leftBarMax = 2000, rightBarMax = 2000 } end
+  local IDS, P = {}, { { "Écuries", 0.38, 0.28 }, { "Mine", 0.6, 0.28 }, { "Forge", 0.48, 0.45 }, { "Scierie", 0.38, 0.6 }, { "Ferme", 0.58, 0.6 } }
+  C_AreaPoiInfo.GetAreaPOIForMap = function() return IDS end
+  local function state(st)
+    IDS = {}
+    for i, k in ipairs(st) do local id = 1000 + i * 10 + k; IDS[i] = id; POI[id] = { name = P[i][1], textureIndex = 11 + i * 5 + k, position = { x = P[i][2], y = P[i][3] } } end
+    NOW = NOW + 20; H.draw()
+    if not H.game() then error("pas de partie") end
+  end
+  local function count() local n, t = { Alliance = 0, Horde = 0 }, 0; for _, x in pairs(H.game().nodes) do t = t + 1; if x.owner then n[x.owner] = n[x.owner] + 1 end end return n, t end
+  C_AreaPoiInfo.GetAreaPOIInfo = function(_, id) return POI[id] end
+  state({ 4, 4, 0, 0, 0 }); state({ 4, 3, 4, 2, 1 }); state({ 1, 4, 3, 2, 2 }); state({ 2, 4, 4, 2, 1 })
+  local n, t = count()
+  check("bases qui changent de numéro : cinq fiches, deux tenues par camp", t == 5 and n.Horde == 2 and n.Alliance == 2, t .. " " .. n.Horde .. " " .. n.Alliance)
+  ns.db.bgLearn[529].rate = { nil, 0.31 }
+  local s = {}
+  for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
+  check("l'aperçu dit deux bases", table.concat(s, " "):find("tu en tiens 2", 1, true) ~= nil, table.concat(s, " / "))
+end
+-- Tout sous le score : les équipes et ta partie dans l'aperçu, plus de deuxième fenêtre
+do
+  for _, k in ipairs({ "bgHelperOverlay", "bgHelperTeams", "bgHelperMe", "bgHelperThreat" }) do ns:SetConfort(k, true) end
+  function UnitName(u) if u == "player" then return "Max" end end
+  NOW = NOW + 11; H.draw()
+  local T = ns._BGOverlay().teams
+  check("les deux équipes sous le score", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^Horde 2/15 · rang") ~= nil
+    and T.Horde.s:GetText():find("ClassIcon_Hunter", 1, true) ~= nil, T.Horde and T.Horde.t:GetText())
+  check("au survol, les classes en toutes lettres", table.concat(T.Horde.tip, " "):find("Chasseur 1", 1, true) ~= nil)
+  local s = {}
+  for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
+  check("ta partie aussi, sans deuxième fenêtre", table.concat(s, " "):find("Toi : 9 coups fatals", 1, true) ~= nil and text() == "", table.concat(s, " / ") .. " // " .. text())
+  ns:SetConfort("bgHelperOne", false); H.draw()
+  check("option coupée : la petite fenêtre revient", not T.Horde:IsShown() and text():find("Horde : 2/15", 1, true) ~= nil, text())
+  ns:SetConfort("bgHelperOne", true)
+end
 function UnitName(u) if u == "player" then return "Drakotan", "Hurlesang" end end
 check("ta ligne : « Prénom Nom », « Prénom », « Prénom Nom-Royaume »", ns.IsMyName("Drakotan Hurlesang") and ns.IsMyName("Drakotan") and ns.IsMyName("Drakotan Hurlesang-Forever"))
 check("pas la ligne d'un autre", not ns.IsMyName("Drakotan Dubois") and not ns.IsMyName("Zelina"))

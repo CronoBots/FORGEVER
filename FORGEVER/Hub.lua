@@ -55,13 +55,16 @@ local NAV = {
   { sep = true },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
-  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", views = {
+  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "craftsum", views = {
+    { "craftsum", "Vue d'ensemble", "Interface\\Icons\\INV_Misc_Book_09" },
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
     { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
-    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
+    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" },
+    { "camp", "Bonus de campement", "Interface\\Icons\\Spell_Fire_Fire" },
+    { "favor", "Faveur des marchands", "Interface\\Icons\\INV_Misc_Coin_17" } } },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
     { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
     { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" } } },
@@ -84,7 +87,7 @@ local NAV = {
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
-ns._PERSO_VIEWS = { recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
+ns._PERSO_VIEWS = { craftsum = "sum", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", upcoming = "Ce qui arrive bientôt",
@@ -92,6 +95,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
+  craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares",
   settings = "Apparence, aides de jeu, alertes" }
@@ -133,7 +137,7 @@ ns._SUBJECTS = { perso = {
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "pets", "-", "bags", "ah", "-", "chars", "reps" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "g:pvp" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "recipes", "learn", "plan", "-", "cost", "shop", "crates" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates", "-", "camp", "favor" } },
   { "progress", "Progression", "Achievement_Level_60", { "cquests", "achievements", "heritage" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:showcase", "g:map", "g:me", "-", "g:events", "g:avail", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
@@ -198,7 +202,11 @@ function ns._PersoView()
   local sec = ns._HubSectionOf(hub.page)
   if sec and sec.inPerso then return hub.secView or hub.page end
   if hub.page ~= "profs" then return hub.page end
-  return ({ learn = "learn", plan = "plan", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
+  if hub.profTab == "learn" then
+    if hub.profView == "camp" then return ns.PageOn("camp") and "camp" or "learn" end
+    if hub.profSrc == "favor" and not hub.profView then return ns.PageOn("favor") and "favor" or "learn" end
+  end
+  return ({ sum = "craftsum", learn = "learn", plan = "plan", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
 end
 -- Pages de la fenêtre (remplies ici et par les modules Mon personnage et Guilde)
 local PAGE_FUNCS = {}
@@ -2299,6 +2307,7 @@ local function raceBackdrop(parent, H, forRace)
   if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
   local h = math.max(1, H - 6)
   local sc = h / 383
+  local wide -- (largeur couverte, clip.fit)
   local pic = CreateFrame("Frame", nil, clip); pic:SetSize(318 * sc, h); pic:SetPoint("CENTER")
   local tex = {}
   local function load(name)
@@ -2324,6 +2333,7 @@ local function raceBackdrop(parent, H, forRace)
   -- Décor à la taille du cadre : en vue armurerie (cadre large), il couvre toute la largeur comme sur l'armurerie
   -- de Blizzard (agrandi en gardant ses proportions, le haut et le bas débordent et sont coupés)
   clip.fit = function(w)
+    wide = w
     local hh = h
     local s2 = math.max(hh / 383, (math.max(1, (w or 0) - 6)) / 318)
     sc = s2
@@ -2343,6 +2353,13 @@ local function raceBackdrop(parent, H, forRace)
     local t = ov:CreateTexture(nil, "ARTWORK"); pcall(t.SetColorTexture, t, 1, 1, 1, 1)
     t:SetPoint("TOPLEFT", 0, -y1); t:SetPoint("TOPRIGHT", 0, -y1); t:SetHeight(y2 - y1)
     if not (CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(r, g, b, a2), CreateColor(r, g, b, a1))) then pcall(t.SetColorTexture, t, r, g, b, (a1 + a2) / 2) end
+  end
+  -- Fenêtre plus haute ou plus basse
+  clip.setH = function(H2)
+    H2 = math.max(1, H2 - 6)
+    if H2 == h then return end
+    h = H2; fade:SetHeight(h * 0.38)
+    if wide then clip.fit(wide) else sc = h / 383; pic:SetSize(318 * sc, h); load(loaded) end
   end
   return clip
 end
@@ -2496,10 +2513,9 @@ local function buildArmory(f)
   a:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 0, 0); a:SetWidth(ARMORY_W)
   -- Cadre du personnage, jusqu'à la ligne iLvl en bas : décor de la race sur tout le cadre, personnage,
   -- pièces de 44 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
-  local H = a:GetHeight()
-  if not (ns.isNum(H) and H > 200) then H = BODY_H + LIST_TOP end
   -- Dessous : les caractéristiques (48 px) et la ligne iLvl (22 px)
-  H = math.min(610, H - 22 - 56)
+  local function boxH() return math.min(740, BODY_H + LIST_TOP - 22 - 56) end
+  local H = boxH()
   local box = CreateFrame("Frame", nil, a)
   box:SetSize(ARMORY_W, H); box:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
   a.box = box
@@ -2514,11 +2530,18 @@ local function buildArmory(f)
   a.bg = raceBackdrop(box, H)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   -- En tête : ton portrait, ton nom, ton niveau, ta classe et ta spé
-  a.face = top:CreateTexture(nil, "ARTWORK", nil, 1); a.face:SetSize(50, 50); a.face:SetPoint("TOPLEFT", 96, -10)
-  a.ring = top:CreateTexture(nil, "ARTWORK", nil, 0); a.ring:SetTexture(MEDIA .. "circle"); a.ring:SetSize(54, 54); a.ring:SetPoint("CENTER", a.face, "CENTER")
-  a.name = text(top, "GameFontNormal", 17, "bold"); a.name:SetPoint("TOPLEFT", a.face, "TOPRIGHT", 12, -6); a.name:SetWidth(250); a.name:SetJustifyH("LEFT"); a.name:SetWordWrap(false)
-  a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOPLEFT", a.name, "BOTTOMLEFT", 0, -5); a.header:SetWidth(250); a.header:SetJustifyH("LEFT"); a.header:SetWordWrap(false)
-  for _, t in ipairs({ a.name, a.header }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
+  a.face = top:CreateTexture(nil, "ARTWORK", nil, 1); a.face:SetSize(56, 56); a.face:SetPoint("TOPLEFT", 90, -10)
+  a.ring = top:CreateTexture(nil, "ARTWORK", nil, 0); a.ring:SetTexture(MEDIA .. "circle"); a.ring:SetSize(60, 60); a.ring:SetPoint("CENTER", a.face, "CENTER")
+  a.name = text(top, "GameFontNormal", 17, "bold"); a.name:SetPoint("TOPLEFT", a.face, "TOPRIGHT", 12, -1); a.name:SetWidth(250); a.name:SetJustifyH("LEFT"); a.name:SetWordWrap(false)
+  a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOPLEFT", a.name, "BOTTOMLEFT", 0, -3); a.header:SetWidth(250); a.header:SetJustifyH("LEFT"); a.header:SetWordWrap(false)
+  local sb = CreateFrame("Button", nil, top); a.spec = sb
+  sb:SetSize(200, 18); sb:SetPoint("TOPLEFT", a.header, "BOTTOMLEFT", 0, -1); sb:SetFrameLevel(top:GetFrameLevel() + 12)
+  sb.text = text(sb, "GameFontHighlight", 13); sb.text:SetPoint("LEFT")
+  function sb:Look(on) self.text:SetTextColor(rgb(on and accent() or skin().text)) end
+  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé", 1, 0.82, 0); GameTooltip:Show() end)
+  sb:SetScript("OnLeave", function(self) self:Look(false); GameTooltip:Hide() end)
+  sb:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
+  for _, t in ipairs({ a.name, a.header, sb.text }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
   local m = CreateFrame("DressUpModel", nil, box)
   ns.Fade3D(m)
   -- Personnage au centre du cadre, dans une zone de largeur fixe : il y tient en entier, tête et pieds compris
@@ -2580,25 +2603,26 @@ local function buildArmory(f)
   for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
   for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
   -- Des pièces à l'essai : tout remettre
-  a.undo = makeButton(box.over, "Annuler l'essai", 124, 26, function() if ns._PlanReset then ns._PlanReset() end end)
-  a.undo:SetPoint("BOTTOM", box, "BOTTOM", 0, 92); a.undo:Hide()
+  a.undo = makeButton(box.over, "Réinitialiser", 104, 26, function() if ns._PlanReset then ns._PlanReset() end end)
+  a.undo.tip = "Retire tous les objets à l'essai."; a.undo:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 64, 20); a.undo:Hide()
   -- Colonnes sur toute la hauteur du cadre : la dernière pièce de chaque colonne sur la même ligne que les armes
-  local step = math.min(74, math.max(46, (H - 14 - 44 - 14) / 7))
-  for i, slot in ipairs(ARMORY_LEFT) do
-    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -14 - (i - 1) * step)
+  local function put()
+    H = boxH()
+    box:SetHeight(H)
+    if a.bg.setH then a.bg.setH(H) end
+    local step = math.max(46, (H - 14 - 44 - 14) / 7)
+    for i, slot in ipairs(ARMORY_LEFT) do a.slots[slot]:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -14 - (i - 1) * step) end
+    for i, slot in ipairs(ARMORY_RIGHT) do a.slots[slot]:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14 - (i - 1) * step) end
   end
-  for i, slot in ipairs(ARMORY_RIGHT) do
-    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14 - (i - 1) * step)
-  end
-  for i, slot in ipairs(ARMORY_BOTTOM) do
-    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 56, 14)
-  end
+  for _, b in pairs(a.slots) do b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()) end
+  for i, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot]:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 56, 14) end
+  put()
   -- Mise en page : cadre du personnage, panneau de détail de la pièce choisie à droite (seule vue de la page)
   a.layout = function()
     a:ClearAllPoints()
     a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
     a:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 0, 0); a:SetWidth(ARMORY_W)
-    box:SetWidth(ARMORY_W)
+    box:SetWidth(ARMORY_W); put()
     if a.bg and a.bg.fit then pcall(a.bg.fit, ARMORY_W) end
     -- Le panneau de détail (onglet « Détail ») sur toute la moitié droite, sous les onglets
     HX.detailWide(BODY_W - ARMORY_W - 14)
@@ -2683,8 +2707,8 @@ local function updateArmory(keepModel)
   if SetPortraitTexture then pcall(SetPortraitTexture, a.face, "player") end
   a.ring:SetVertexColor(rgb(acc))
   ns.SetShownText(a.name, ns:PlayerFullName() or ""); a.name:SetTextColor(rgb(acc))
-  a.header:SetText(string.format("Niveau %d", UnitLevel("player") or 0) .. "  " .. (cc and string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), cls or "") or cls or "")
-    .. (spec ~= "" and ("  |cffb0b0b0·  " .. ns.Tr(spec) .. "|r") or ""))
+  a.header:SetText(string.format("Niveau %d", UnitLevel("player") or 0) .. "  " .. (cc and string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), cls or "") or cls or ""))
+  a.spec.text:SetText(spec ~= "" and (ns.Tr(spec) .. "  ▾") or ""); a.spec:Look(false); a.spec:SetShown(spec ~= "")
   if not keepModel then
     -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
     -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
@@ -2938,7 +2962,10 @@ local function topButton(bar, n)
   b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
   b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
   b.badge:Hide()
-  b:SetScript("OnClick", n.click or function() ns:ShowHub(n[1]) end)
+  b:SetScript("OnClick", n.click or function()
+    if n[1] == "recipes" and ns._CraftAll then ns._CraftAll() return end -- (toutes les recettes)
+    ns:ShowHub(n[1])
+  end)
   b:SetScript("OnEnter", function(self)
     self.hover = true; ns.StyleNavButton(self)
     if not GameTooltip then return end
@@ -3044,10 +3071,11 @@ function HX.fillNav(f)
       l:SetVertexColor(rgb(skin().border, 0.7)); l:Show(); bar.row[#bar.row + 1] = { sep = l }
     elseif b then
       b:Show(); bar.row[#bar.row + 1] = { b = b }
-      -- Ensembles : leurs origines, en retrait
-      if f.page == k and k == "sets" and ns._SetGroups then
-        for _, g in ipairs(ns._SetGroups()) do
-          local key = "sets:" .. g.key
+      -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
+      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines
+      if parts then
+        for _, g in ipairs(parts()) do
+          local key = k .. ":" .. g.key
           local c = bar.buttons[key]
           if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = true, true; bar.buttons[key] = c end
           c.active = g.on; c:Show(); f.navButtons[key] = c
@@ -3163,6 +3191,98 @@ function HX.placeNav(f)
   hd.side:SetTexCoord(0, 0, u, 0, 0, v, u, v)
 end
 ns._PlaceNav = HX.placeNav
+-- Taille à la souris (21/12/2026, « redimensionnement hauteur en coin ») : le coin en bas à droite règle la taille et la
+-- hauteur, la poignée du milieu la hauteur seule ; un double-clic remet la taille de départ. Les listes suivent pendant le
+-- geste, le reste de la page est redessiné au lâcher.
+HX.BASE_H, HX.MIN_H, HX.MAX_H = H, 680, 1200
+function HX.applyH(f, h)
+  h = math.floor(h + 0.5)
+  if h == H then return end
+  H = h; BODY_H = H - TOPNAV_H - 9 - 17
+  f:SetHeight(H); HX.placeNav(f); ns._FitTopNav(f.topNav)
+end
+function HX.fitH(h, scale)
+  local uh, top = UIParent and UIParent.GetHeight and UIParent:GetHeight(), HX.MAX_H
+  if ns.isNum(uh) and uh > 0 then top = math.min(top, (uh - 20) / scale) end
+  return math.max(HX.MIN_H, math.min(top, tonumber(h) or HX.BASE_H))
+end
+ns._HubSize = function() return H, BODY_H end -- (tests)
+function HX.sizers(f)
+  local drag = CreateFrame("Frame", nil, f); drag:Hide()
+  drag.s, drag.h, drag.both = 1, H, false
+  local function cursor()
+    local x, y = GetCursorPosition()
+    local e = UIParent:GetEffectiveScale()
+    if not (ns.isNum(x) and ns.isNum(y) and ns.isNum(e) and e > 0) then return nil end
+    return x / e, y / e
+  end
+  local function start(both)
+    local s, l, t, cx, cy = f:GetScale(), f:GetLeft(), f:GetTop(), cursor()
+    if not (ns.isNum(s) and ns.isNum(l) and ns.isNum(t) and cx) then return end
+    -- (le coin en haut à gauche ne bouge pas ; la prise reste sous la souris)
+    drag.l, drag.t, drag.w, drag.both = l * s, t * s, W + HX.navW(), both
+    drag.gx, drag.gy = cx - (l * s + drag.w * s), cy - (t - H) * s
+    drag.s, drag.h = s, H
+    f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+    drag:Show()
+  end
+  local function step()
+    local cx, cy = cursor()
+    if not cx then return end
+    local s, h = drag.s, nil
+    ns.db.hubHeight = ns.db.hubHeight or H -- (la hauteur est choisie : elle peut céder)
+    if drag.both then s = f.fitScale(math.floor((cx - drag.gx - drag.l) / drag.w * 100 + 0.5) / 100) end
+    h = math.floor(HX.fitH((drag.t - (cy - drag.gy)) / s, s) + 0.5)
+    if s == drag.s and h == drag.h then return end
+    if s ~= drag.s then f:SetScale(s); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", drag.l / s, drag.t / s) end
+    drag.s, drag.h = s, h
+    HX.applyH(f, h)
+    ns.db.hubScale, ns.db.hubHeight = s, h
+    f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+  end
+  local function stop()
+    if not drag:IsShown() then return end
+    drag:Hide()
+    ns.db.hubPos = { "TOPLEFT", "BOTTOMLEFT", drag.l / drag.s, drag.t / drag.s }
+    if f:IsShown() then ns:ShowHub() end
+  end
+  ns._HubDrag, ns._HubSetH = step, function(h) HX.applyH(f, HX.fitH(h, f:GetScale())) end -- (tests)
+  drag:SetScript("OnUpdate", step); f:HookScript("OnHide", function() drag:Hide() end)
+  local function handle(w, h, both, tip)
+    local b = CreateFrame("Button", nil, f); b:SetSize(w, h); b:SetFrameLevel((f:GetFrameLevel() or 1) + 70)
+    b.at = 0
+    b:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then start(both) end end)
+    b:SetScript("OnMouseUp", function(self)
+      stop()
+      local t = GetTime and GetTime() or 0
+      if t - self.at < 0.35 then
+        ns.db.hubHeight = nil
+        if both then ns.db.hubScale = nil end
+        local s = f.fitScale(ns.db.hubScale or 1)
+        f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+        if ns.db.hubPos and drag.l then f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", drag.l / s, drag.t / s); ns.db.hubPos = { "TOPLEFT", "BOTTOMLEFT", drag.l / s, drag.t / s } end
+        HX.applyH(f, HX.BASE_H); ns:ShowHub()
+        t = 0
+      end
+      self.at = t
+    end)
+    b:SetScript("OnEnter", function(self)
+      self:Look(true)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, tip, 1, 0.82, 0); ns.TrAdd(GameTooltip, "Double-clic : taille de départ", 0.6, 0.6, 0.6); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:Look(false); GameTooltip:Hide() end)
+    return b
+  end
+  local g = handle(22, 22, true, "Glisse pour changer la taille et la hauteur"); g:SetPoint("BOTTOMRIGHT", -1, 1)
+  g.tex = g:CreateTexture(nil, "OVERLAY"); g.tex:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); g.tex:SetSize(16, 16); g.tex:SetPoint("BOTTOMRIGHT", -3, 3)
+  pcall(g.tex.SetDesaturated, g.tex, true)
+  function g:Look(on) self.tex:SetVertexColor(rgb(accent())); self.tex:SetAlpha(on and 1 or 0.65) end
+  local v = handle(120, 12, false, "Glisse pour changer la hauteur"); v:SetPoint("BOTTOM", 0, -4)
+  v.tex = v:CreateTexture(nil, "OVERLAY"); v.tex:SetTexture(WHITE); v.tex:SetSize(80, 3); v.tex:SetPoint("CENTER", 0, -1)
+  function v:Look(on) self.tex:SetVertexColor(rgb(accent())); self.tex:SetAlpha(on and 1 or 0.5) end
+  g:Look(false); v:Look(false)
+  f.grips = { g, v }
+end
 -- Bouton qui replie ou déplie la liste, en bas
 function HX.navToggle(bar)
   local t = rawget(bar, "toggle")
@@ -3209,14 +3329,14 @@ function ns._FitTopNav(bar)
   for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 13 end end
   local head = open and HX.NAV_HEAD or 8
   HX.navHead(bar, open)
-  local ROW = math.max(22, math.min(38, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
+  local ROW = math.max(18, math.min(38, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
   local y = head
   for _, o in ipairs(bar.row) do
     local b = o.b
     if b then
       local kid = rawget(b, "child") and open
-      local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or 18
+      local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or ROW >= 22 and 18 or 16
       b:SetSize(nw - 10, ROW); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
       b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
       if open then b.frame:SetPoint("LEFT", kid and 22 or 8, 0) else b.frame:SetPoint("CENTER", 0, 0) end
@@ -3553,7 +3673,8 @@ local function build()
     local maxS = 1.5
     local uh = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     local uw = UIParent and UIParent.GetWidth and UIParent:GetWidth()
-    if ns.isNum(uh) and uh > 0 then maxS = math.min(maxS, (uh - 20) / H) end
+    -- (hauteur choisie à la souris : c'est elle qui cède, jusqu'à sa plus petite)
+    if ns.isNum(uh) and uh > 0 then maxS = math.min(maxS, (uh - 20) / (ns.db.hubHeight and HX.MIN_H or HX.BASE_H)) end
     if ns.isNum(uw) and uw > 0 then maxS = math.min(maxS, (uw - 20) / (W + HX.navW())) end
     return math.max(0.6, math.min(maxS, v))
   end
@@ -3561,6 +3682,7 @@ local function build()
   local function setScale(v)
     ns.db.hubScale = fit(v)
     f:SetScale(ns.db.hubScale)
+    if ns.db.hubHeight then HX.applyH(f, HX.fitH(ns.db.hubHeight, ns.db.hubScale)); if hub and hub:IsShown() then ns:ShowHub() end end
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -7, 0)
@@ -3731,16 +3853,20 @@ local function build()
   end
   -- Réglages › Apparence › « Remettre » : au centre, à 100 %
   function ns:ResetHubPlace()
-    ns.db.hubPos, ns.db.hubScale = nil, nil
+    ns.db.hubPos, ns.db.hubScale, ns.db.hubHeight = nil, nil, nil
     f:ClearAllPoints(); f:SetPoint("CENTER")
+    HX.applyH(f, HX.BASE_H)
     local s = fit(1)
     f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+    if f:IsShown() then ns:ShowHub() end
     ns.Notice("Fenêtre remise au centre, à sa taille d'origine.")
   end
   -- (petit écran : la fenêtre est réduite pour tenir, sans changer le réglage enregistré)
   local sc = fit(ns.db.hubScale or 1)
   f:SetScale(sc)
   f.scaleText:SetText(string.format("%d %%", math.floor(sc * 100 + 0.5)))
+  if ns.db.hubHeight then HX.applyH(f, HX.fitH(ns.db.hubHeight, sc)) end
+  HX.sizers(f)
   return f
 end
 
@@ -4918,7 +5044,16 @@ function ns:ShowHub(page)
   end
   if not hub:IsShown() then hub.armoryReset = true end
   -- Vue de la page Métiers (« learn », « cost »…)
-  if ns._PERSO_VIEWS[page or ""] then hub.profTab, page = ns._PERSO_VIEWS[page], "profs" end
+  if ns._PERSO_VIEWS[page or ""] then
+    -- (campement et faveur : deux vues de « À apprendre », chacune sa ligne du menu)
+    if page == "camp" then hub.profView = "camp"
+    elseif page == "favor" then hub.profView, hub.profSrc, hub.profSlot = false, "favor", false
+    elseif page == "learn" then
+      if hub.profView == "camp" then hub.profView = false end
+      if hub.profSrc == "favor" then hub.profSrc = false end
+    end
+    hub.profTab, page = ns._PERSO_VIEWS[page], "profs"
+  end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
     local v = ns._GUILD_VIEWS[t]

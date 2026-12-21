@@ -121,8 +121,8 @@ function ns._SetGroups()
   local out = {}
   for _, g in ipairs(GROUPS) do
     local n = GROUP_NAV[g[1]]
-    out[#out + 1] = { key = g[1], name = n[1], icon = "Interface\\Icons\\" .. n[2], on = S.group == g[1],
-      click = function() S.group, S.tier, S.open = S.group ~= g[1] and g[1] or nil, nil, nil; resetScroll(); ns:ShowHub("sets") end }
+    out[#out + 1] = { key = g[1], name = n[1], icon = "Interface\\Icons\\" .. n[2], on = hub.page == "sets" and S.group == g[1],
+      click = function() S.group, S.tier, S.open = (hub.page ~= "sets" or S.group ~= g[1]) and g[1] or nil, nil, nil; resetScroll(); ns:ShowHub("sets") end }
   end
   return out
 end

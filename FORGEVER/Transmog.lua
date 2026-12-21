@@ -913,6 +913,7 @@ PAGE_FUNCS.transmog = function()
     ns._ToolChoice(2, "Armure", choices, hub.tmogType or false, function(v) hub.tmogType = v; ns:ShowHub("transmog") end)
   end
   view.worn = wornArmor()
+  if view.bg and view.bg.setH then view.bg.setH(BODY_H + LIST_TOP) end
   -- Liste à gauche, personnage à droite
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP - 38)

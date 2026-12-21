@@ -153,6 +153,7 @@ Suggestions.lua
 Recherche.lua
 HubPerso.lua
 HubPlan.lua
+HubMetiersAccueil.lua
 HubAccueil.lua
 HubSaves.lua
 HubReals.lua

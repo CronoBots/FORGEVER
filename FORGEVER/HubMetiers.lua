@@ -10,14 +10,21 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 -- Largeurs : les métiers, les recettes, la recette choisie ; liste de courses : les fabrications, les composants
-local LEFT_W, MID_X, MID_W = 184, 198, 446
-local RIGHT_X = MID_X + MID_W + 18
-local RIGHT_W = BODY_W - RIGHT_X - 10
+local LEFT_W, NAV_X = 184, 198
+local MID_X, MID_W, RIGHT_X, RIGHT_W
 local CRAFT_W = 530
 local MAT_X = CRAFT_W + 18
 local MAT_W = BODY_W - MAT_X
-local VIEW_H = BODY_H + LIST_TOP
-local ROWS_N = math.floor((VIEW_H - 70) / 40) -- hauteur de la page, recettes affichées
+local VIEW_H, ROWS_N -- hauteur de la page, recettes affichées
+-- « Mon personnage » : les métiers sont dans la liste de gauche de la fenêtre (21/12/2026), la page prend leur place
+local function measure()
+  local g = hub.side == "guild"
+  MID_X, MID_W = g and NAV_X or 0, g and 446 or 600
+  RIGHT_X = MID_X + MID_W + 18
+  RIGHT_W = BODY_W - RIGHT_X - 10
+  VIEW_H = BODY_H + LIST_TOP
+  ROWS_N = math.floor((VIEW_H - 70) / 40)
+end
 local ROW, ROWS_TOP = 40, -38
 local MISS_RGB = { 1, 0.42, 0.38 }
 local TIER_RGB = { red = { 0.85, 0.25, 0.2 }, orange = { 1, 0.5, 0.2 }, yellow = { 1, 0.86, 0.1 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.45, 0.45, 0.45 } }
@@ -227,6 +234,7 @@ local function slimBar(parent, h, move)
   b:SetSize(10, h)
   b.thumb = b:CreateTexture(nil, "ARTWORK"); b.thumb:SetTexture(WHITE); b.thumb:SetWidth(4)
   b.off, b.seen, b.total, b.th = 0, 1, 1, 24
+  function b:SetLong(v) if v ~= h then h = v; self:SetHeight(v) end end
   function b:Set(off, seen, total)
     self.off, self.seen, self.total = off, seen, total
     if total <= seen then self:Hide() return end
@@ -610,6 +618,7 @@ drawRows = function(v)
       r:Show(); r:Restyle()
     end
   end
+  for i = ROWS_N + 1, #v.rows do v.rows[i].x = false; v.rows[i]:Hide() end
   v.midBar:Set(st.off, ROWS_N, #rows)
 end
 
@@ -809,6 +818,7 @@ local function buildDetailPanel(v)
     if self.sf.SetVerticalScroll then self.sf:SetVerticalScroll(self.scroll) end
     self.bar:Set(self.scroll, VIEW_H, self.h)
   end
+  d.sf = sf
   d.bar = slimBar(d, VIEW_H - 8, function(y) d:Scroll(y) end); d.bar:SetPoint("TOPRIGHT", 2, -4)
   d:EnableMouseWheel(true)
   d:SetScript("OnMouseWheel", function(self, delta) self:Scroll(self.scroll - delta * 50) end)
@@ -1154,6 +1164,7 @@ local function buildList(v)
   l.offC, l.offM = 0, 0
   l.barC = slimBar(l, LIST_N * LIST_ROW, function(y) l.offC = y; ns._DrawCraftList() end); l.barC:SetPoint("TOPLEFT", CRAFT_W - 10, -62)
   l.barM = slimBar(l, LIST_N * LIST_ROW, function(y) l.offM = y; ns._DrawCraftList() end); l.barM:SetPoint("TOPLEFT", BODY_W - 8, -62)
+  function l:Tall() self.barC:SetLong(LIST_N * LIST_ROW); self.barM:SetLong(LIST_N * LIST_ROW) end
   l:EnableMouseWheel(true)
   l:SetScript("OnMouseWheel", function(self, delta)
     local x, sc, left = (GetCursorPosition()), self:GetEffectiveScale(), self:GetLeft()
@@ -1168,6 +1179,11 @@ local MAT_ROW = 40
 local MAT_N = math.floor(LIST_N * LIST_ROW / MAT_ROW)
 local function drawList(v)
   local l = v.list
+  -- (autant de lignes que la hauteur de la fenêtre en montre)
+  LIST_N = math.max(5, math.floor((VIEW_H - 108) / LIST_ROW)); MAT_N = math.floor(LIST_N * LIST_ROW / MAT_ROW)
+  l:Tall()
+  for i = LIST_N + 1, #l.crafts do l.crafts[i]:Hide() end
+  for i = MAT_N + 1, #l.mats do l.mats[i]:Hide() end
   local s, a = skin(), accent()
   local list, idx = {}, ns:GuildRecipeIndex()
   for _, x in ipairs(ns:CraftList()) do
@@ -1326,13 +1342,18 @@ end
 
 local function view(parts)
   local k = side()
+  measure()
   hub.craftViews[k] = hub.craftViews[k] or buildView()
   hub.craftView = hub.craftViews[k]
   local v = hub.craftView
   hub.kept = v
+  if v:GetHeight() ~= VIEW_H then
+    v:SetHeight(VIEW_H); v.left:SetHeight(VIEW_H); v.mid:SetHeight(VIEW_H); v.right:SetHeight(VIEW_H); v.right.sf:SetHeight(VIEW_H)
+    v.right.bar:SetLong(VIEW_H - 8); v.midBar:SetLong(ROWS_N * ROW - 4)
+  end
   for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
   -- Les métiers sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
-  if parts.left then ns._Well(v.left, -6, 6, 6, -17); hub.subX = MID_X + 2 end
+  if parts.left then ns._Well(v.left, -6, 6, 6, -17); hub.subX = NAV_X + 2 end
   v:Show()
   return v
 end
@@ -1341,8 +1362,34 @@ end
 function ns:CraftSideNav(line, onPick, all)
   local v = view({ left = true })
   drawNav(v, line, onPick, all and "plan" or true)
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
-  return MID_X
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", NAV_X, LIST_TOP)
+  return NAV_X
+end
+
+-- Les métiers dans la liste de gauche de la fenêtre, sous « Recettes » : les tiens d'abord
+function ns._CraftOpen(line)
+  local was = hub.side
+  hub.side = "perso"
+  local s, st = saved(), LIVE.perso
+  s.line, st.off, st.sel = line, 0, nil
+  hub.cbQuery = false
+  if hub.craftViews.perso then hub.craftViews.perso.right.scroll = 0 end
+  hub.side = was
+  ns:ShowHub("recipes")
+end
+function ns._CraftAll() ns._CraftOpen(0) end
+function ns._CraftLines()
+  local mine, out = {}, {}
+  for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true end
+  local here = hub.page == "profs" and (hub.profTab or "book") == "book" and currentLine()
+  for pass = 1, 2 do
+    for _, l in ipairs(ns.RECIPE_LINES) do
+      if (pass == 1) == (mine[l[1]] == true) then
+        out[#out + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], click = function() ns._CraftOpen(l[1]) end }
+      end
+    end
+  end
+  return out
 end
 
 -- Titre de la page : l'icône du métier à gauche de son nom ; sans icône, le titre à sa place habituelle
@@ -1367,7 +1414,7 @@ function ns:ShowCraftBook(tab)
     hub.pageSub:SetText("Ajoute des fabrications : l'addon additionne les composants et te dit ce qu'il manque.")
     return
   end
-  local v = view({ left = true, mid = true, right = true })
+  local v = view({ left = side() == "guild", mid = true, right = true })
   local st, s = LIVE[side()], saved()
   local line, q, fav = currentLine(), query(), tab == "fav"
   local hits = hitsOf(q, filterOf())
@@ -1379,6 +1426,9 @@ function ns:ShowCraftBook(tab)
     setTab(l < 0 and "fav" or "book")
     again()
   end, false, not fav and hits or nil)
+  if side() ~= "guild" then
+    toolButton(1, "Favoris", 100, function() setTab(fav and "book" or "fav"); again() end, fav).tip = "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter"
+  end
   local f, sort = filterOf(), s.sort or "cat"
   -- Recette demandée (composant cliqué…) : sa catégorie est dépliée
   if st.reveal then
@@ -1422,7 +1472,7 @@ function ns:ShowCraftBook(tab)
     ns._CraftTitle(tex)
   end
   if line == 356 and not fav and rank and side() == "perso" then
-    toolButton(1, ns.FishHolding() and "Ranger ma canne" or "Sortir ma canne", 130, function() ns:FishToggle(); C_Timer.After(1.2, again) end)
+    toolButton(2, ns.FishHolding() and "Ranger ma canne" or "Sortir ma canne", 130, function() ns:FishToggle(); C_Timer.After(1.2, again) end)
   end
   if fav then
     hub.pageTitle:SetText("Recettes favorites"); ns._CraftTitle("Interface\\Icons\\Spell_Holy_HolyBolt")

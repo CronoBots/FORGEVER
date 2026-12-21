@@ -1303,6 +1303,7 @@ PAGE_FUNCS.profs = function()
   clearToolbar()
   -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre » et « Coûts de fabrication »
   local tab = hub.profTab or "book"
+  if tab == "sum" then return ns._CraftHome() end -- (HubMetiersAccueil.lua)
   if tab ~= "learn" and tab ~= "cost" and tab ~= "plan" then return ns:ShowCraftBook(tab) end
   hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or tab == "plan" and "Monter son métier" or "Coûts et bénéfices")
   if tab == "plan" then return ns._ProfPlan(profs) end -- (HubPlanMetier.lua)

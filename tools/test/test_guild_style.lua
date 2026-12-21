@@ -147,7 +147,7 @@ moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
 check("à l'arrêt : décor plein", alpha(d.card.fill) == 1 and alpha(d.wellBox.fill) == 1)
 
 -- 6) « Mon personnage » : le même habillage
-for _, v in ipairs({ { "gear", false }, { "recipes", true }, { "confort", false }, { "settings:perso", false }, { "upcoming", false } }) do
+for _, v in ipairs({ { "gear", false }, { "recipes", false }, { "confort", false }, { "settings:perso", false }, { "upcoming", false } }) do
   ns:ShowHub(v[1])
   check("« Mon personnage » : page posée sur le tour, colonne foncée " .. (v[2] and "là" or "absente") .. " (" .. v[1] .. ")", shown(d.card.fill)
     and shown(d.band) and shown(d.wellBox.fill) == v[2] and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)

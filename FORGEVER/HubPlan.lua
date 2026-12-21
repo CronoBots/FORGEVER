@@ -162,7 +162,8 @@ local function row(d, pct, extra)
   local on = false
   for _, id in pairs(plan()) do if id == d.id then on = true end end
   local lvl = (d.req or 0) > 1 and (ns.FrEn("niv. ", "lvl ") .. d.req .. " · ") or ""
-  return { id = d.id, plan = true, cat = catOf(d), sub = lvl .. (extra or "") .. (ns:SourceText(d) or ""),
+  local quest = ns.QuestChain ~= nil and d.src and ns.ParseSource(d.src) == "q"
+  return { id = d.id, plan = true, cat = catOf(d), quest = quest and true or false, mark2 = quest and "Interface\\GossipFrame\\AvailableQuestIcon" or nil, sub = lvl .. (extra or "") .. (ns:SourceText(d) or ""),
     right = pct and pctText(pct) or "", rightColor = pct and (pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }) or nil, _p = pct or -1e9,
     mark = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or nil, extraTip = on and "Clic : ne plus l'essayer" or "Clic : l'essayer sur ton personnage",
     onClick = function() ns._PlanTry(d.id) end }
@@ -317,7 +318,10 @@ function ns._PlanBar()
     local k = d[st[1]] or 0
     c.name:SetText(st[2]); c.name:SetTextColor(rgb(s.muted))
     c.val:SetText((val and string.format("%d", val + k) or "—") .. (k ~= 0 and string.format(k > 0 and " |cff4dff66+%d|r" or " |cffff7070%d|r", k) or ""))
-    c.val:SetTextColor(rgb(s.text))
+    -- (vert : ton équipement et tes bonus l'augmentent, comme sur la fiche du jeu)
+    local up = false
+    if UnitStat then local ok, base, eff, plus = pcall(UnitStat, "player", st[3]); up = ok and ns.isNum(plus) and plus > 0 and ns.isNum(base) and ns.isNum(eff) end
+    if up then c.val:SetTextColor(0.3, 1, 0.4) else c.val:SetTextColor(rgb(s.text)) end
   end
   a.statBox:SetColors(ns._Tones().well, s.border)
   a.undo:SetShown(next(plan()) ~= nil); a.undo:Restyle()
@@ -328,17 +332,60 @@ function ns._PlanList()
   showRows(list, none)
 end
 
+-- Suite de quêtes qui mène à un objet (Preparation.lua, module Quêtes) : lue au survol et au clic ; nil sans ce module
+local function chainOf(id)
+  local d = ns.DBItem(id)
+  local t, _, q = ns.ParseSource(d and d.src)
+  if t ~= "q" or not ns.QuestChain or not tonumber(q) then return nil end
+  local ok, c = pcall(ns.QuestChain, ns, tonumber(q))
+  return ok and c and c.steps and #c.steps > 0 and c or nil
+end
+ns._PlanChain = chainOf -- (tests)
+local STEP = { done = { "|cff4dff66✓|r ", 0.6, 0.6, 0.6 }, log = { "|cffffd100•|r ", 1, 0.82, 0 }, todo = { "|cff9d9d9d–|r ", 1, 1, 1 } }
+local function chainTip(self)
+  local c = chainOf(self.id)
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  ns.TrAdd(GameTooltip, "Suite de quêtes", 1, 0.82, 0)
+  for _, x in ipairs(c and c.steps or {}) do local k = STEP[x.state] or STEP.todo; GameTooltip:AddLine(k[1] .. (x.name or "?"), k[2], k[3], k[4]) end
+  if c and c.giver and c.giver.map then ns.TrAdd(GameTooltip, "Clic : un repère vers la prochaine quête", 0.6, 0.6, 0.6, true)
+  elseif self.go then ns.TrAdd(GameTooltip, "Clic : voir où l'obtenir", 0.6, 0.6, 0.6, true) end
+  GameTooltip:Show()
+end
+local function chainGo(self)
+  local c = chainOf(self.id)
+  local g = c and c.giver
+  if g and g.map and g.x and ns.GoTo then ns.GoTo(g.map, g.x, g.y, g.name) elseif self.go then self.go() end
+end
+-- Icône de la source : le portail du donjon ou du raid (dessins de la carte du jeu), l'icône du métier
+local PORTAL = { dungeon = "Dungeon", raid = "Raid" }
+local function sourceArt(b, cat, src)
+  if PORTAL[cat] then
+    b.tex:SetTexCoord(0, 1, 0, 1)
+    if ns.GameArt(b.tex, PORTAL[cat]) then b.edge:Hide() return end
+  end
+  local art = SRC_ART[cat] or SRC_ART.other
+  if cat == "craft" then for _, l in ipairs(ns.RECIPE_LINES) do if (src or ""):find(l[2], 1, true) or (src or ""):find(ns.RecipeLineLabel(l[1]), 1, true) then art = l[3] end end end
+  b.tex:SetTexture(art); b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.edge:Show()
+end
+
 -- Bout d'une ligne de cette liste : le gain, sa source (clic : la page du boss, de la quête, du métier) et l'étoile des
 -- souhaits
 function ns._RowPlan(r, d)
   local b = rawget(r, "planF")
-  if not d.plan then if b then b:Hide() end return end
+  if not d.plan then if b then b:Hide(); r.planBG.box:SetShown(false) end return end
   if not b then
     b = CreateFrame("Frame", nil, r); r.planF = b
     b:SetPoint("TOPRIGHT"); b:SetPoint("BOTTOMRIGHT"); b:SetWidth(84)
     local lv = r:GetFrameLevel()
     b:SetFrameLevel((ns.isNum(lv) and lv or 1) + 2)
     b.go = false
+    -- Chaque objet dans son cadre
+    local bg = CreateFrame("Frame", nil, r); r.planBG = bg
+    bg:SetPoint("TOPLEFT", 0, -2); bg:SetPoint("BOTTOMRIGHT", 0, 2); bg:SetFrameLevel(math.max(0, (ns.isNum(lv) and lv or 1) - 1))
+    bg.box = box(r, "BACKGROUND", 6, bg) -- (dessiné sur la ligne elle-même : ses textes restent devant)
+    b.next = makeButton(b, "Suite", 52, 24, function(self) chainGo(self) end); b.next:SetPoint("RIGHT", -42, 0)
+    b.next:HookScript("OnEnter", chainTip); b.next:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    b.next.id, b.next.go = false, false
     b.src = CreateFrame("Button", nil, b); b.src:SetSize(26, 26); b.src:SetPoint("RIGHT", -46, 0)
     b.src.edge = b.src:CreateTexture(nil, "BORDER"); b.src.edge:SetTexture(WHITE); b.src.edge:SetPoint("TOPLEFT", -1, 1); b.src.edge:SetPoint("BOTTOMRIGHT", 1, -1)
     b.src.tex = b.src:CreateTexture(nil, "ARTWORK"); b.src.tex:SetAllPoints(); b.src.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -364,9 +411,16 @@ function ns._RowPlan(r, d)
   end
   local wished = ns:HubWishlist()[d.id] and true or false
   pcall(b.wish.tex.SetDesaturated, b.wish.tex, not wished); b.wish.tex:SetAlpha(wished and 1 or 0.35)
-  b.src.tex:SetTexture(SRC_ART[d.cat] or SRC_ART.other); b.src.edge:SetVertexColor(rgb(skin().border))
+  sourceArt(b.src, d.cat, ns:SourceText(ns.DBItem(d.id))); b.src.edge:SetVertexColor(rgb(skin().border))
   b.go = ns.SetPieceAction and ns.SetPieceAction(d.id) or false
+  local sp = d.cat == "craft" and ns.RecipeSpellOfItem and ns.RecipeSpellOfItem(d.id)
+  if sp and ns.RecipeBySpell and ns:RecipeBySpell(sp) and ns.PageOn("recipes") then b.go = function() ns:_ShowRecipe(sp) end end
   b.src:SetAlpha(b.go and 1 or 0.6)
+  b.next.id, b.next.go = d.id, b.go
+  b.next:SetShown(d.quest); b.src:SetShown(not d.quest)
+  if d.quest then b.next:Restyle() end
+  r.sep:SetShown(false)
+  r.planBG.box:SetColors(ns._Tones().well, d.mark and accent() or skin().border)
   r.star:Hide() -- (l'étoile est au bout de la ligne)
   r.right:ClearAllPoints(); r.right:SetPoint("RIGHT", -90, 0)
   r.name:SetPoint("RIGHT", r, "RIGHT", -160, 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -160, 0)

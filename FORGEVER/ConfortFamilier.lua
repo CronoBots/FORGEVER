@@ -46,6 +46,7 @@ ns.ConfortDefine("jcj", "Suivi des parties", {
 ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelper", hide = noJcJ, label = "Aide pendant la partie", desc = "Une petite fenêtre : bases attaquées et le temps avant leur prise, drapeaux et score avec la fin estimée.", def = false },
   { key = "bgHelperOverlay", hide = noJcJ, parent = "bgHelper", label = "Aperçu sous le score du jeu", desc = "En haut de l'écran, comme les indications du jeu : fin estimée, bases attaquées, drapeaux et tes gains. Le reste dans la fenêtre.", def = true },
+  { key = "bgHelperOne", hide = noJcJ, parent = "bgHelperOverlay", label = "Tout sous le score", desc = "Les deux équipes, leurs classes et ta partie rejoignent l'aperçu. Coupé : elles restent dans une petite fenêtre à part.", def = true },
   { key = "bgHelperBases", hide = noJcJ, parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
   { key = "bgHelperMap", hide = noJcJ, parent = "bgHelperBases", label = "Temps sous les points sur la carte", desc = "Sur la carte du monde et la carte de zone (Maj + M), le temps avant la prise sous chaque point attaqué.", def = true },
   { key = "bgHelperFlags", hide = noJcJ, parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },

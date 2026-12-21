@@ -260,6 +260,7 @@ PAGE_FUNCS.home = function()
   local s, a, t = skin(), accent(), ns._Tones()
   local H = v:GetHeight()
   if not (ns.isNum(H) and H > 300) then H = BODY_H end
+  if v.hero.bg.setH then v.hero.bg.setH(math.max(300, H - FOOT_H - GAP)) end
   local cards = footCards()
   local top = H - FOOT_H - GAP
 

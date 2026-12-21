@@ -37,11 +37,12 @@ local TABS = "Accueil Équipement Personnage Donjons JcJ Métiers Progression Gu
 check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Mon héros", { "home" } },
-  { "gear", "Équipement Ensembles | Améliorations Mes 3 meilleures Liste de souhaits Objets à venir Tous les objets | Transmo", { "gear", "sets", "upgrades", "best3", "wish", "upcoming", "lookup", "transmog" } },
+  { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Mes 3 meilleures Liste de souhaits Objets à venir Tous les objets | Transmo", { "gear", "sets", "upgrades", "best3", "wish", "upcoming", "lookup", "transmog" } },
   { "char", "Talents Sorts à apprendre Familiers | Sacs et banque Hôtel des ventes | Mes persos Réputations", { "talents", "trainer", "pets", "bags", "ah", "chars", "reps" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },
   { "pvp", "Mon JcJ Ma guilde", { "pvp", "g:pvp" } },
-  { "crafts", "Recettes À apprendre Monter son métier | Coûts et bénéfices Liste de courses Caisses", { "recipes", "learn", "plan", "cost", "shop", "crates" } },
+  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses | Bonus de campement Faveur des marchands",
+    { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates", "camp", "favor" } },
   { "progress", "Quêtes de classe Hauts faits Héritage", { "cquests", "achievements", "heritage" } },
   { "guild", "Vue d'ensemble Membres Équipement Aperçu 3D Carte Ma fiche | Prochains raids Disponibilités Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits",
     { "g:overview", "g:members", "g:gear", "g:showcase", "g:map", "g:me", "g:events", "g:avail", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
@@ -76,7 +77,7 @@ for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 13 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 200, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 8, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 13, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
@@ -89,7 +90,7 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 8 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 13 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
@@ -121,7 +122,7 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses cinq pages partent, un seul trait reste", row() == "Équipement Ensembles | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses cinq pages partent, un seul trait reste", row() == "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")

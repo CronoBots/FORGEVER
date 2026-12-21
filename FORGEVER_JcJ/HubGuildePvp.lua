@@ -14,13 +14,19 @@ local GOLD, GREEN, RED = { 1, 0.82, 0.3 }, { 0.35, 1, 0.45 }, { 1, 0.45, 0.4 }
 local MEDAL = { { 1, 0.80, 0.28 }, { 0.80, 0.84, 0.90 }, { 0.84, 0.54, 0.30 } } -- or, argent, bronze
 local STAGE_H, RACE_H, GAP, SIDE_W, STEPS = 262, 160, 12, 340, 14
 local MAIN_W = BODY_W - SIDE_W - GAP
-local PAGE_H = BODY_H + LIST_TOP - 2
-local TROPHY_H = PAGE_H - STAGE_H - RACE_H - 2 * GAP
+local PAGE_H, TROPHY_H, LIST_H, ROWS, ROW_H
 local ME_H = 116
 -- La liste prend toute la hauteur : autant de lignes entières que possible, étirées pour finir au bord
-local LIST_H = PAGE_H - ME_H - GAP - 34 - 6
-local ROWS = math.max(1, math.floor(LIST_H / 36.5))
-local ROW_H = LIST_H / ROWS
+-- (fenêtre plus basse que celle de départ : la page garde sa forme, en plus petit)
+local MIN_PAGE = 590
+local function measure()
+  PAGE_H = math.max(MIN_PAGE, BODY_H + LIST_TOP - 2)
+  TROPHY_H = PAGE_H - STAGE_H - RACE_H - 2 * GAP
+  LIST_H = PAGE_H - ME_H - GAP - 34 - 6
+  ROWS = math.max(1, math.floor(LIST_H / 36.5))
+  ROW_H = LIST_H / ROWS
+end
+measure()
 
 local int, ordinal = ns.NumOrDash, ns.Ordinal -- (Commun.lua)
 local function points(n) return int(n) .. FrEn(n > 1 and " points" or " point", n == 1 and " point" or " points") end
@@ -516,8 +522,13 @@ GUILD_TABS.pvp = function()
   if #list == 0 then return {}, "Personne dans le classement pour l'instant. Les membres qui ont l'addon y entrent tout seuls, dès leur connexion." end
   ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
+  -- (hauteur de la fenêtre changée : la page est refaite à la sienne)
+  local h0 = PAGE_H
+  measure()
+  if hub.gpvp and PAGE_H ~= h0 then hub.gpvp:Hide(); hub.gpvp = false end
   local f = hub.gpvp or build()
   hub.gpvp = f
+  f:SetScale(math.min(1, (BODY_H + LIST_TOP - 2) / PAGE_H))
   f:Show()
   ns._CallToArms(f)
   local run = GetTime() - f.seen > 0.5
