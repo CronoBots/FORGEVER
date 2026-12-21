@@ -54,12 +54,25 @@ local function paint(b, pct, tanking)
   elseif pct >= WARN then b:SetStatusBarColor(1, 0.6, 0.1)
   else b:SetStatusBarColor(0.25, 0.8, 0.3) end
 end
+-- (22/12/2026, erreur relevée 3 209 fois) En combat, le jeu peut cacher la menace aux addons : une valeur secrète s'affiche
+-- (la barre du jeu l'accepte) mais ne se compare pas. La couleur vient alors de l'état de menace, s'il est lisible, sinon
+-- elle reste neutre : la longueur de la barre dit le reste.
+local function secret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
+local function paintBlind(b, unit)
+  local s = ask(UnitThreatSituation, "player", unit)
+  if not ns.isNum(s) then b:SetStatusBarColor(0.45, 0.7, 0.95)
+  elseif s >= 2 then b:SetStatusBarColor(0.95, 0.2, 0.15)
+  elseif s == 1 then b:SetStatusBarColor(1, 0.6, 0.1)
+  else b:SetStatusBarColor(0.25, 0.8, 0.3) end
+end
 local function update(unit)
   if type(unit) ~= "string" or not unit:find("^nameplate") then return end
   local p = plateOf(unit)
   local canHit = p and ask(UnitCanAttack, "player", unit)
   local tanking, _, pct = ask(UnitDetailedThreatSituation, "player", unit)
-  if not (canHit and type(pct) == "number" and pct > 0) then release(unit); return end
+  if secret(canHit) then canHit = true end -- (une menace existe : c'est donc un ennemi)
+  local hidden = secret(pct)
+  if not (canHit and (hidden or type(pct) == "number" and pct > 0)) then release(unit); return end
   local b = bars[unit]
   if not b or b:GetParent() ~= p then
     release(unit)
@@ -81,8 +94,13 @@ local function update(unit)
     b:SetHeight(4)
     b:SetFrameLevel((hb or p):GetFrameLevel() + 1)
   end
-  b:SetValue(math.min(100, pct))
-  paint(b, pct, tanking == true)
+  if hidden then
+    if not pcall(b.SetValue, b, pct) then release(unit); return end
+    paintBlind(b, unit)
+  else
+    b:SetValue(math.min(100, pct))
+    paint(b, pct, not secret(tanking) and tanking == true)
+  end
   b:Show()
 end
 local function all()

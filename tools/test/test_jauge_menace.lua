@@ -40,6 +40,19 @@ THREAT[1], THREAT[3] = nil, nil; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate
 check("plus dans sa liste de menace : jauge retirée", bars.nameplate1 == nil)
 THREAT[3] = 50; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
 check("barre de nom partie : jauge retirée", bars.nameplate1 == nil)
+-- (22/12/2026) Menace cachée par le jeu en combat : affichée sans être lue (une comparaison ferait une erreur)
+local SECRET, STATUS = setmetatable({}, { __lt = function() error("valeur secrète comparée") end, __le = function() error("valeur secrète comparée") end }), 1
+issecretvalue = function(v) return rawequal(v, SECRET) end
+UnitThreatSituation = function() return STATUS end
+THREAT[1], THREAT[3] = SECRET, SECRET; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
+check("menace cachée : la barre la montre quand même, orange d'après l'état", b and b:IsShown() and rawequal(b._v, SECRET) and b._c[1] == 1)
+STATUS = 3; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("le monstre est sur toi : rouge", bars.nameplate1 and bars.nameplate1._c[1] > 0.9 and bars.nameplate1._c[2] < 0.3)
+STATUS = SECRET; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("état caché aussi : couleur neutre, aucune erreur", bars.nameplate1 and bars.nameplate1._c[3] > 0.9)
+THREAT[1], THREAT[3] = nil, nil; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("plus de menace : jauge retirée", bars.nameplate1 == nil)
+THREAT[3] = 50
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); ns:SetConfort("threatBar", false)
 check("option coupée : tout retiré", next(bars) == nil)
 if fails > 0 then error(fails .. " échec(s)") end
