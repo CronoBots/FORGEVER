@@ -39,7 +39,7 @@ local function ovText()
   local o = ns._BGOverlay()
   if not (o and o:IsShown()) then return "" end
   local t = {}
-  for _, b in ipairs(o.cells) do if b:IsShown() then t[#t + 1] = (b.t:GetText() or "") end end
+  for _, b in ipairs(o.cells) do if b:IsShown() then t[#t + 1] = (b.t:GetText() or "") .. " " .. (b.c:GetText() or "") end end
   for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = (l:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end end
   return table.concat(t, "\n")
 end
@@ -240,11 +240,11 @@ do
   NOW = NOW + 5; H.draw()
   local o = ns._BGOverlay()
   local function lines() local t = {} for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = l:GetText() or "" end end return table.concat(t, "\n") end
-  check("à égalité : trois bases, tenues", lines():find("Tu tiens 3 bases : assez pour gagner", 1, true) ~= nil, lines())
+  check("à égalité : trois bases, tenues", lines():find("Tes bases : 3, assez pour gagner", 1, true) ~= nil, lines())
   SCORE[1] = 1500; NOW = NOW + 1; H.draw()
-  check("loin derrière : il en faut quatre", lines():find("Il te faut 4 bases pour gagner, tu en tiens 3", 1, true) ~= nil, lines())
+  check("loin derrière : il en faut quatre", lines():find("Tes bases : 3, il en faut 4", 1, true) ~= nil, lines())
   SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 1; H.draw()
-  check("loin devant : deux suffisent", lines():find("Tu tiens 3 bases : assez pour gagner", 1, true) ~= nil, lines())
+  check("loin devant : deux suffisent", lines():find("Tes bases : 3, assez pour gagner", 1, true) ~= nil, lines())
   -- Fin estimée d'après les bases (21/12/2026) : quatre bases, puis la cinquième annoncée prise avant que son dessin change
   do
     local keep = {}
@@ -258,7 +258,7 @@ do
     H.draw()
     check("cinquième base dans une minute : comptée à son heure (1:37)", lines():find("~1:3[67]") ~= nil, lines())
     H.announce("La Horde a pris la ferme !"); H.draw()
-    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("~0:4[34]") ~= nil and lines():find("Tu tiens 5 bases", 1, true) ~= nil, lines())
+    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("~0:4[34]") ~= nil and lines():find("Tes bases : 5", 1, true) ~= nil, lines())
     for i = 1, 5 do POI[i] = keep[i] end
     for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
     SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 20; H.draw()
@@ -298,7 +298,7 @@ local rel, oy
 local sp = o.SetPoint
 o.SetPoint = function(self, a, r, b, x, y) rel, oy = r, y; return sp(self, a, r, b, x, y) end
 H.draw()
-check("aperçu sous ce qui déborde du score", rel == top and oy == -28, tostring(oy))
+check("aperçu sous ce qui déborde du score", rel == top and oy == -32, tostring(oy))
 UIWidgetTopCenterContainerFrame = nil
 -- Hors du champ de bataille
 INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
@@ -326,7 +326,18 @@ do
   ns.db.bgLearn[529].rate = { nil, 0.31 }
   local s = {}
   for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
-  check("l'aperçu dit deux bases", table.concat(s, " "):find("tu en tiens 2", 1, true) ~= nil, table.concat(s, " / "))
+  check("l'aperçu dit deux bases", table.concat(s, " "):find("Tes bases : 2,", 1, true) ~= nil, table.concat(s, " / "))
+end
+-- « Mine d'or » sur la carte, « la mine » dans l'annonce (22/12/2026, comptée deux fois) : une seule case, au temps de l'annonce
+do
+  local ids, P = {}, { "Écuries", "Mine d'or", "Forge", "Scierie", "Ferme" }
+  C_AreaPoiInfo.GetAreaPOIForMap = function() return ids end
+  local function map(k) ids = {}; for i, n in ipairs(P) do local id = 2000 + i; ids[i] = id; POI[id] = { name = n, textureIndex = 11 + i * 5 + (i == 2 and k or 0), position = { x = 0.1 * i, y = 0.3 } } end end
+  for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
+  map(0); NOW = NOW + 20; H.draw()
+  H.announce("Bob a pris la mine ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !"); map(1); NOW = NOW + 1; H.draw()
+  local t = ovText()
+  check("la mine n'a qu'une case, sans « ~ »", select(2, t:gsub("Mine", "")) == 1 and t:find("Mine d'or 0:59", 1, true) ~= nil, t)
 end
 -- Tout sous le score : les équipes et ta partie dans l'aperçu, plus de deuxième fenêtre
 do
@@ -335,11 +346,11 @@ do
   NOW = NOW + 11; H.draw()
   local T = ns._BGOverlay().teams
   check("les deux équipes sous le score", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^Horde 2/15 · rang") ~= nil
-    and T.Horde.s:GetText():find("ClassIcon_Hunter", 1, true) ~= nil, T.Horde and T.Horde.t:GetText())
+    and (function() local c = {} for _, i in ipairs(T.Horde.icons) do if i.t:IsShown() then c[i.class] = tostring(i.n:GetText()) end end return c.HUNTER == "1" end)(), T.Horde and T.Horde.t:GetText())
   check("au survol, les classes en toutes lettres", table.concat(T.Horde.tip, " "):find("Chasseur 1", 1, true) ~= nil)
   local s = {}
   for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
-  check("ta partie aussi, sans deuxième fenêtre", table.concat(s, " "):find("Toi : 9 coups fatals", 1, true) ~= nil and text() == "", table.concat(s, " / ") .. " // " .. text())
+  check("ta partie aussi, sans deuxième fenêtre", table.concat(s, " "):find("9 coups fatals", 1, true) ~= nil and text() == "", table.concat(s, " / ") .. " // " .. text())
   ns:SetConfort("bgHelperOne", false); H.draw()
   check("option coupée : la petite fenêtre revient", not T.Horde:IsShown() and text():find("Horde : 2/15", 1, true) ~= nil, text())
   ns:SetConfort("bgHelperOne", true)
