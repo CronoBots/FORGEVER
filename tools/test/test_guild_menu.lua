@@ -34,13 +34,13 @@ local function tools()
   return table.concat(t, " | ")
 end
 local function tool(label) for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):gsub("|T.-|t ?", "") == label then return b end end end
-local function count() local n = 0 for _ in pairs(hub.navButtons) do n = n + 1 end return n end
+local function count() local n = 0 for k in pairs(hub.navButtons) do if k:find("^g:") or k == "settings" then n = n + 1 end end return n end -- (21/12/2026 : menu unique, la guilde sous son titre)
 local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) Le menu : onze entrées et la roue, rangées par usage (« Dispos » et « Accès » dans « Raids », « Ma fiche » sur
 -- l'insigne : demandé le 11/12/2026)
 check("onze entrées et les réglages", count() == 12 and menu() == "Accueil | Membres | Aperçu | Carte | Raids | Équipement | Classements | Recettes | Artisans | Courses | Banque | Réglages", menu())
-check("quatre traits entre les groupes", #hub.navSeps == 4)
+check("quatre traits entre les groupes", hub.navSepsBy.guild == 4)
 check("liste à gauche (topNav), plus l'ancien menu", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
 check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
@@ -132,11 +132,11 @@ local function toggle(...)
 end
 toggle("g:map", "g:bank")
 check("carte et banque masquées", hub.navButtons["g:map"] == nil and hub.navButtons["g:bank"] == nil and count() == 10)
-check("groupe entièrement masqué : pas de trait en trop", #hub.navSeps == 3, #hub.navSeps)
+check("groupe entièrement masqué : pas de trait en trop", hub.navSepsBy.guild == 3, hub.navSepsBy.guild)
 ns:ShowHub("g:map")
 check("ouverte quand même par commande", clean(hub.pageTitle._text) == "Carte" and lit() == "")
 toggle("g:map", "g:bank")
-check("réaffichées", hub.navButtons["g:map"] ~= nil and hub.navButtons["g:bank"] ~= nil and #hub.navSeps == 4)
+check("réaffichées", hub.navButtons["g:map"] ~= nil and hub.navButtons["g:bank"] ~= nil and hub.navSepsBy.guild == 4)
 
 -- 8) Réglages uniques (19/12/2026) : les sujets du personnage et de la guilde ensemble ; « Menu » a une ligne par page
 -- de chaque menu

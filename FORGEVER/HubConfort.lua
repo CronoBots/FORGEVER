@@ -47,8 +47,7 @@ for i, k in ipairs(SKIN_ORDER) do THEMES[i] = { k, SKINS[k].label } end
 ns.ConfortDefine("general", "Apparence", {
   { key = "lang", kind = "choice", options = LANGS, def = "auto", label = "Langue", desc = "Automatique : celle de ton jeu. Appliquée au rechargement de l'interface.",
     get = function() return ns.LanguageChoice and ns:LanguageChoice() or "auto" end, set = function(v) ns:SetLanguageChoice(v) end },
-  { key = "theme", kind = "choice", options = THEMES, def = "polar", label = "Thème", desc = "Les couleurs de la fenêtre.",
-    get = function() return ns.db.skin or "polar" end, set = function(v) ns.db.skin = v; ns:RebuildHub() end },
+  -- (« Thème » retiré le 21/12/2026 : un seul habillage, sombre aux touches dorées)
   { key = "accent", def = false, label = "Couleur de ta classe", desc = "Les titres et les boutons prennent la couleur de ta classe au lieu de celle du thème.",
     get = function() return ns.db.accent == "class" end, set = function(v) ns.db.accent = v and "class" or nil; ns:RebuildHub() end },
   { key = "fadeMoving", opt = "fadeMoving", label = "Fenêtre transparente en déplacement", desc = "Quand tu marches ou chevauches, la fenêtre s'efface pour te laisser suivre le jeu.",

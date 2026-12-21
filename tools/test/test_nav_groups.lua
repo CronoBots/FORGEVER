@@ -17,7 +17,7 @@ ns:ShowHub("home")
 local hub = WFOHubFrame
 local function entries()
   local n = 0
-  for _ in pairs(hub.navButtons) do n = n + 1 end
+  for k in pairs(hub.navButtons) do if not k:find("^g:") then n = n + 1 end end -- (21/12/2026 : la guilde suit, sous son titre)
   return n
 end
 -- Entrées allumées
@@ -30,7 +30,10 @@ end
 -- La rangée du menu : ses noms, « | » entre deux groupes ; sa largeur
 local function row()
   local t = {}
-  for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.sep and "|" or clean(o.b.label._text) end
+  for _, o in ipairs(hub.topNav.row) do
+    if o.head then if #t > 0 then break end -- (titre du groupe de la guilde : la suite est la guilde)
+    elseif o.sep then t[#t + 1] = "|" elseif not o.b.key:find("^g:") then t[#t + 1] = clean(o.b.label._text) end
+  end
   return table.concat(t, " "), 0
 end
 -- Autres pages du sujet, proposées par le titre
@@ -52,7 +55,7 @@ check("plus de barre d'onglets ; la liste à gauche", rawget(hub, "groupTabs") =
 local r1, w1 = row()
 local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers Hauts faits Héritage | Persos"
 check("une rangée : toi, tes objets, tes sorties et métiers, tes personnages", r1 == ALL, r1)
-check("trois traits entre les groupes", #hub.navSeps == 3)
+check("trois traits entre les groupes", hub.navSepsBy.perso == 3)
 check("les réglages en bas de la liste, avec leur nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
   and clean(hub.navButtons.settings.label._text) == "Réglages" and not hub.navButtons.home.pinned)
 -- Liste : les entrées l'une sous l'autre, la page garde sa largeur, la fenêtre s'élargit de la liste
@@ -146,9 +149,9 @@ ns:SetConfort("page:upgrades", true)
 check("réaffichée", hub.navButtons.upgrades ~= nil and row() == ALL)
 for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, false) end
 r2 = row()
-check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers Hauts faits Héritage | Persos" and #hub.navSeps == 2, r2)
+check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers Hauts faits Héritage | Persos" and hub.navSepsBy.perso == 2, r2)
 for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, true) end
-check("groupe réaffiché", row() == ALL and #hub.navSeps == 3)
+check("groupe réaffiché", row() == ALL and hub.navSepsBy.perso == 3)
 -- Ordre des boutons choisi par le joueur (Réglages › Menu, vu dans OneForAll)
 do
   local menu
@@ -160,7 +163,7 @@ do
   check("ordre des boutons : « Ordre de départ », puis les pages (ni l'accueil ni la roue)", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and not hasHome, menu.e[2] and menu.e[2][1])
   menu.pick("chars")
   local after = row()
-  check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and #hub.navSeps == 0, after)
+  check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and hub.navSepsBy.perso == 0, after)
   check("la liste reste ouverte, dans le nouvel ordre", menu.e[2][1] == "chars")
   check("les réglages restent en bas", hub.topNav.gear == hub.navButtons.settings)
   menu.pick("_reset")
@@ -184,11 +187,12 @@ hub.navButtons.profs._scripts.OnLeave(hub.navButtons.profs)
 
 -- 7) Menu de la guilde : le sien (détail : test_guild_menu.lua) ; retour
 ns:ShowHub("g:members")
-local mine = hub.topNav.sides.perso.buttons
-check("guilde : son menu, celui du personnage caché", hub.navGuild and not mine.home._shown and not mine.settings._shown and not hasViews())
+-- (21/12/2026 : menu unique ; le groupe de la guilde déplié, celui du personnage replié à son titre, la roue toujours là)
+local mine = hub.topNav.sides.all.buttons
+check("guilde : son groupe déplié, celui du personnage replié", hub.navGuild and not mine.home._shown and mine.settings._shown and mine["g:members"]._shown and not hasViews())
 ns:ShowHub("wish")
 check("retour côté personnage", not hub.navGuild and mine.home._shown and lit() == "upgrades"
-  and not hub.topNav.sides.guild.buttons["g:members"]._shown)
+  and not mine["g:members"]._shown)
 
 -- 8) Flèche des listes déroulantes : un caractère que la police de l'addon contient, jamais « ▾ »
 ns:ShowHub("bags")

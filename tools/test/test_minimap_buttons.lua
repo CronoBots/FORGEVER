@@ -35,11 +35,18 @@ local secs = ns._HubSections()
 local names = {}
 for _, s in ipairs(secs) do names[#names + 1] = s.label end
 check("sections : le personnage (son nom), Guilde", #names == 2 and names[2] == "Guilde" and names[1] ~= "Hauts faits" and names[1] ~= "", table.concat(names, " | "))
-check("onglets affichés", hub.sections.perso and hub.sections.perso:IsShown() and hub.sections.guild and hub.sections.guild:IsShown())
-hub.sections.guild._scripts.OnClick(hub.sections.guild, "LeftButton")
-check("onglet Guilde : la guilde, son menu", hub.page == "guild" and hub.navGuild and hub.sections.guild.active)
-hub.sections.perso._scripts.OnClick(hub.sections.perso, "LeftButton")
-check("onglet Personnage : dernière page du personnage", hub.page == "upgrades" and not hub.navGuild and hub.sections.perso.active)
+-- (21/12/2026 : plus de bascule dans l'en-tête, personnage et guilde dans le même menu à gauche)
+local anyTab = false
+for _, b in pairs(hub.sections) do if b:IsShown() then anyTab = true end end
+ns:ShowHub("upgrades")
+local gh = hub.topNav.heads.guild
+check("plus de bascule dans l'en-tête ; la guilde repliée à son titre dans le menu", not anyTab and hub.navButtons.upgrades ~= nil and hub.navButtons["g:members"] == nil and gh and gh:IsShown())
+gh._scripts.OnClick(gh, "LeftButton")
+check("titre de la guilde : sa page, son groupe déplié, celui du personnage replié", hub.page == "guild" and hub.navGuild and hub.navButtons["g:members"] ~= nil and hub.navButtons.upgrades == nil)
+local ph = hub.topNav.heads.perso
+ph._scripts.OnClick(ph, "LeftButton")
+hub.navButtons.upgrades._scripts.OnClick(hub.navButtons.upgrades, "LeftButton")
+check("entrée du personnage : sa page", hub.page == "upgrades" and not hub.navGuild)
 hub:Hide()
 
 -- Infobulle
@@ -64,7 +71,7 @@ ns.UsageMode = function() return "guild" end
 ns:ShowHub("guild")
 names = {}
 for _, s in ipairs(ns._HubSections()) do names[#names + 1] = s.label end
-check("une seule section : pas de rangée", table.concat(names, " | ") == "Guilde" and not hub.sections.guild:IsShown() and not hub.sections.perso:IsShown(), table.concat(names, " | "))
+check("une seule section : pas de rangée", table.concat(names, " | ") == "Guilde" and not (rawget(hub.sections, "guild") and hub.sections.guild:IsShown()), table.concat(names, " | "))
 ns.UsageMode = realMode; hub:Hide()
 
 -- Icône : le logo FORGEVER, quelle que soit la classe

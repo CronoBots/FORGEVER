@@ -269,9 +269,15 @@ SKINS.official = { label = "Officiel", official = true, flat = true,
   bg = { 0.1, 0.1, 0.1 }, header = { 0.12, 0.12, 0.12 }, side = { 0.085, 0.085, 0.085 },
   panel = { 0.11, 0.11, 0.11 }, row = { 0.13, 0.13, 0.13 }, hover = { 0.22, 0.19, 0.1 }, border = { 0.32, 0.3, 0.26 },
   text = { 1, 1, 1 }, muted = { 0.62, 0.62, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
+-- « FORGEVER » (21/12/2026, refonte choisie : « sombre sobre, touches dorées ») : fond sombre uni, filets fins, texte
+-- clair, le doré du jeu pour ce qui est choisi. Le seul habillage depuis : plus de thèmes à choisir.
+SKINS.forgever = { label = "FORGEVER", flat = true,
+  bg = { 0.071, 0.075, 0.084 }, header = { 0.086, 0.09, 0.1 }, side = { 0.058, 0.061, 0.069 },
+  panel = { 0.098, 0.102, 0.114 }, row = { 0.09, 0.094, 0.105 }, hover = { 0.135, 0.14, 0.155 }, border = { 0.19, 0.195, 0.215 },
+  text = { 0.95, 0.95, 0.96 }, muted = { 0.6, 0.62, 0.67 }, accent = { 1, 0.8, 0.26 }, title = { 1, 0.82, 0.3 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
-local function skin() return SKINS[(ns.db and ns.db.skin) or "polar"] or SKINS.polar end
+local function skin() return SKINS.forgever end
 -- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
 local classAccent
 local function accent()
@@ -2674,6 +2680,7 @@ end
 -- l'icône ; un trait entre deux groupes ; la roue des réglages, à droite. La page ouverte est une languette de la couleur
 -- de la page, posée dessus, avec un trait et un losange de la couleur du thème. Au survol : le nom complet, ce qu'on y
 -- trouve, les autres pages du même sujet, et ce qu'il y a à y faire (ns._GuildNavInfo, ns._PersoNavInfo).
+local buildNav
 local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
   local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
@@ -2730,36 +2737,90 @@ function ns._PersoNavInfo()
 end
 -- Menu d'un côté de la fenêtre (rebâti en passant de « Mon personnage » à la guilde, et quand une page est masquée ou
 -- réaffichée dans les réglages) ; ses boutons sont gardés
-local function buildNav(f, guildMenu)
+-- Menu unique (21/12/2026, refonte « qqc de pro et d'intuitif », choix A) : une seule liste à gauche, les pages de ton
+-- personnage puis celles de la guilde, chaque groupe sous son titre ; le groupe où tu es est déplié, l'autre reste à son
+-- titre (un clic dessus l'ouvre) : tout tient sans défilement et l'œil sait où il est. Seulement les pages des
+-- modules activés (hasPage, PAGE_FUNCS.guild) et pas masquées dans les réglages ; la roue des réglages en bas.
+-- guildMenu (ancien paramètre) n'est plus lu : le menu est le même partout.
+HX.GROUPS = { { key = "perso", label = "Personnage" }, { key = "guild", label = "Guilde" } }
+function HX.groupFolded(key) return key ~= (hub and hub.navGuild and "guild" or "perso") end
+function HX.groupHead(bar, key)
+  bar.heads = rawget(bar, "heads") or {}
+  local h = bar.heads[key]
+  if h then return h end
+  h = CreateFrame("Button", nil, bar)
+  h.label = text(h, "GameFontHighlightSmall", 11, "medium"); h.label:SetPoint("LEFT", 12, 0); h.label:SetJustifyH("LEFT")
+  h.arrow = text(h, "GameFontHighlightSmall", 11, "medium"); h.arrow:SetPoint("RIGHT", -10, 0)
+  h:SetScript("OnClick", function()
+    if not HX.groupFolded(key) then return end
+    ns:ShowHub(key == "guild" and "guild" or (hub.lastPerso or "home"))
+  end)
+  h:SetScript("OnEnter", function(self) self.label:SetTextColor(rgb(skin().text)) end)
+  h:SetScript("OnLeave", function(self) self.label:SetTextColor(rgb(skin().muted)) end)
+  bar.heads[key] = h
+  return h
+end
+buildNav = function(f, guildMenu)
   local bar = f.topNav
-  for _, side in pairs(bar.sides) do
-    for _, b in pairs(side.buttons) do b:Hide() end
-    for _, l in ipairs(side.seps) do l:Hide() end
+  bar.sides.all = bar.sides.all or { buttons = {}, seps = {} }
+  local side = bar.sides.all
+  for _, sd in pairs(bar.sides) do
+    for _, b in pairs(sd.buttons) do b:Hide() end
+    for _, l in ipairs(sd.seps) do l:Hide() end
   end
-  local mkey = guildMenu == true and "guild" or (type(guildMenu) == "string" and guildMenu) or "perso"
-  bar.sides[mkey] = bar.sides[mkey] or { buttons = {}, seps = {} }
-  local side = bar.sides[mkey]
-  f.navGuild, f.navMenu, f.navButtons, f.navSeps = guildMenu == true, mkey, {}, {}
+  for _, h in pairs(rawget(bar, "heads") or {}) do h:Hide() end
+  f.navMenu, f.navButtons, f.navSeps, f.navSepsBy = "all", {}, {}, { perso = 0, guild = 0 }
   bar.row, bar.gear = {}, false
   local hidden = (ns.db and ns.db.hiddenPages) or {}
-  local row, gap = bar.row, false
-  for _, n in ipairs(ns.NavOrdered(guildMenu)) do
-    if n.sep then gap = #row > 0
-    elseif n.header then -- (ouverte par l'insigne de la bannière)
-    elseif not hidden[n[1]] and (guildMenu or hasPage(n[1])) then
-      -- Un trait entre deux groupes, jamais deux de suite (toutes les pages d'un groupe masquées)
-      if gap and not n.pin then
-        local i = #f.navSeps + 1
-        local l = side.seps[i]
-        if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 32); side.seps[i] = l end
-        row[#row + 1] = { sep = l }; f.navSeps[i] = l; l:Show()
+  local groups = {}
+  if PAGE_FUNCS.home and not guildOnly() then groups[#groups + 1] = { key = "perso", nav = ns.NavOrdered(false), ok = hasPage } end
+  if PAGE_FUNCS.guild then groups[#groups + 1] = { key = "guild", nav = ns.NavOrdered(true), ok = function() return true end } end
+  for _, g in ipairs(groups) do
+    -- (sep : un petit espace avec un trait fin entre deux sous-groupes, jamais en tête ni deux de suite)
+    local entries, gap = {}, false
+    for _, n in ipairs(g.nav) do
+      if n.sep then gap = #entries > 0
+      elseif n[1] and not n.header and not hidden[n[1]] and g.ok(n[1]) then
+        if n.pin then
+          if not bar.gear then
+            local b = side.buttons[n[1]] or topButton(bar, n); side.buttons[n[1]] = b
+            bar.gear = b; f.navButtons[n[1]] = b; b:Show()
+          end
+        else
+          if gap then entries[#entries + 1] = { sep = true } end
+          gap = false
+          entries[#entries + 1] = n
+        end
       end
-      gap = false
-      local b = side.buttons[n[1]]
-      if not b then b = topButton(bar, n); side.buttons[n[1]] = b end
-      b:Show()
-      f.navButtons[n[1]] = b
-      if n.pin then bar.gear = b else row[#row + 1] = { b = b } end
+    end
+    if #entries > 0 then
+      -- (un seul groupe : pas de titre, la liste commence tout de suite)
+      if #groups > 1 then
+        local h = HX.groupHead(bar, g.key)
+        local label = g.key == "guild" and GetGuildInfo and GetGuildInfo("player") or nil
+        if g.key == "perso" then label = UnitName and UnitName("player") or nil end
+        h.label:SetText(ns.isStr(label) and label ~= "" and label or ns.Tr(g.key == "guild" and "Guilde" or "Personnage"))
+        h.arrow:SetText(HX.groupFolded(g.key) and "›" or "")
+        h.label:SetTextColor(rgb(skin().muted)); h.arrow:SetTextColor(rgb(skin().muted))
+        h:Show(); bar.row[#bar.row + 1] = { head = h }
+      end
+      if #groups < 2 or not HX.groupFolded(g.key) then
+        for _, n in ipairs(entries) do
+          if n.sep then
+            local i = #f.navSeps + 1
+            local l = side.seps[i]
+            if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); side.seps[i] = l end
+            l:SetVertexColor(rgb(skin().border, 0.8)); l:Show()
+            f.navSeps[i] = l; bar.row[#bar.row + 1] = { sep = l }
+            f.navSepsBy[g.key] = f.navSepsBy[g.key] + 1
+          else
+            local b = side.buttons[n[1]]
+            if not b then b = topButton(bar, n); side.buttons[n[1]] = b end
+            b:Show(); f.navButtons[n[1]] = b
+            bar.row[#bar.row + 1] = { b = b }
+          end
+        end
+      end
     end
   end
   ns._FitTopNav(bar)
@@ -2799,7 +2860,8 @@ ns._HubSections = HX.sectionList
 function ns._DrawSections()
   local hd, list = hub.searchBox:GetParent(), HX.sectionList()
   for _, b in pairs(hub.sections) do b:Hide() end
-  if #list < 2 then return end
+  -- (21/12/2026 : personnage et guilde sont dans le même menu à gauche, plus de bascule dans l'en-tête)
+  if hub.navMenu == "all" or #list < 2 then return end
   local cur = hub.side or "perso"
   local prev
   for i = #list, 1, -1 do
@@ -2958,10 +3020,16 @@ function ns._FitTopNav(bar)
   if ns._FitSideTabs(bar) then return end
   local open = not (ns.db and ns.db.navCollapsed)
   local nw = HX.navW()
-  local ROW = open and 34 or 40
+  -- Hauteur d'une ligne : 32 au plus, moins s'il le faut pour que tout tienne (personnage et guilde ensemble)
+  local nB, nH = 0, 0
+  local nS = 0
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 elseif o.head then nH = nH + 1 else nS = nS + 1 end end
+  local room = H - HEADER_H - 8 - 70 - nH * (open and 26 or 10) - nS * 10
+  local ROW = math.max(22, math.min(open and 32 or 36, math.floor(room / math.max(1, nB)) - 2))
+  local IC = ROW >= 28 and 22 or 18
   local function shape(b)
     b:SetSize(nw - 10, ROW)
-    b.frame:ClearAllPoints(); b.frame:SetSize(28, 28)
+    b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
     if open then b.frame:SetPoint("LEFT", 8, 0) else b.frame:SetPoint("CENTER", 0, 0) end
     b.label:ClearAllPoints(); b.label:SetJustifyH("LEFT")
     b.label:SetPoint("LEFT", b.frame, "RIGHT", 9, 0); b.label:SetPoint("RIGHT", b, "RIGHT", -6, 0)
@@ -2974,6 +3042,12 @@ function ns._FitTopNav(bar)
   for _, o in ipairs(bar.row) do
     if o.b then
       shape(o.b); o.b:ClearAllPoints(); o.b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
+    elseif o.head then
+      -- Titre d'un groupe (menu replié : un simple trait)
+      local h = o.head
+      h:ClearAllPoints(); h:SetSize(nw - 10, open and 22 or 8); h:SetPoint("TOPLEFT", 5, -(y + (y > 8 and 4 or 0)))
+      h.label:SetShown(open); h.arrow:SetShown(open)
+      y = y + (open and 26 or 10)
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 4)); o.sep:Show(); y = y + 10
     end
@@ -3086,7 +3160,7 @@ end
 -- Entrée du menu : la page ouverte en languette claire, plus discrète au survol
 function ns.StyleNavButton(b)
   local on
-  if hub.navMenu and hub.navMenu ~= "perso" and hub.navMenu ~= "guild" then on = (hub.page == "settings" and b.key == "settings") or (hub.page ~= "settings" and b.key == hub.secView)
+  if hub.navMenu and hub.navMenu ~= "perso" and hub.navMenu ~= "guild" and hub.navMenu ~= "all" then on = (hub.page == "settings" and b.key == "settings") or (hub.page ~= "settings" and b.key == hub.secView)
   elseif hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key
   else on = (hub.navGuild and hub.page or ns._PersoPageKey()) == b.key end
   local s, a, t = skin(), accent(), ns._Tones()
@@ -4898,9 +4972,11 @@ function ns:ShowHub(page)
   elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
   if hub.page ~= "settings" then ns.db.hubLastPage = hub.page end
   -- Menu : celui de la section où l'on est (les réglages gardent celui d'où l'on vient)
-  local wantMenu = guildSide() and "guild" or "perso"
-  for _, s in ipairs(HX.sections) do if hub.side == s.key and not s.inPerso then wantMenu = s.key end end
-  if wantMenu ~= (hub.navMenu or (hub.navGuild and "guild" or "perso")) then buildNav(hub, wantMenu == "guild" or (wantMenu ~= "perso" and wantMenu)) end
+  -- (menu unique, 21/12/2026 : rebâti seulement à la première ouverture ou quand la guilde change ; navGuild dit
+  -- seulement de quel côté est la page ouverte)
+  hub.navGuild = guildSide()
+  local stamp = tostring(GetGuildInfo and GetGuildInfo("player")) .. tostring(guildOnly()) .. tostring(hub.navGuild)
+  if hub.navMenu ~= "all" or hub.navStamp ~= stamp then hub.navStamp = stamp; buildNav(hub) end
   hub.toolFirst, hub.titleX = false, 0
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
