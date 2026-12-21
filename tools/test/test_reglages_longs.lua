@@ -19,7 +19,7 @@ check("ligne du compteur de farm trouvée", long ~= nil)
 check("ligne du butin d'un clic trouvée", short ~= nil)
 if long and short then
   check("longue description : ligne plus haute", long:GetHeight() > short:GetHeight(), long:GetHeight() .. " / " .. short:GetHeight())
-  check("courte description : hauteur normale", short:GetHeight() == 42, short:GetHeight())
+  check("courte description : hauteur normale", short:GetHeight() == 48, short:GetHeight())
   check("longue description sur plusieurs lignes", long.desc:GetStringHeight() > 14, long.desc:GetStringHeight())
 end
 if fails > 0 then error(fails .. " échec(s)") end

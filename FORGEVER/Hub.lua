@@ -3019,7 +3019,7 @@ function HX.tabEntry()
   return n >= 2 and entry or nil
 end
 function HX.fitTabs()
-  local none = HX.tabEntry() == nil
+  local none = HX.tabEntry() == nil and hub.page ~= "settings" -- (Réglages : ses cinq onglets, HubConfort.lua)
   if none ~= (hub.noTabs or false) then hub.noTabs = none; HX.placeNav(hub) end
 end
 ns._PlaceNav = HX.placeNav

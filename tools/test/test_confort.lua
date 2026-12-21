@@ -82,13 +82,13 @@ for _, side in ipairs({ "perso", "guild" }) do
   ns:ShowHub("settings:" .. side)
   for _, c in ipairs(ns.CONFORT_CATS) do
     if c.side == "all" or (c.side or "perso") == side then
-      ns._ConfortPage.cat, ns._ConfortPage.off = c.key, 0
+      ns._ConfortPage.cat, ns._ConfortPage.off, ns._ConfortPage.shut = c.key, 0, false
       ns:ShowHub("settings")
       check("sujet « " .. c.label .. " » (" .. side .. ") affiché", shown(v) and (hub.free._text or "") == "" and shown(v.rows[1]) and ns._ConfortPage.cat == c.key and #ns._ConfortRows(c.key) > 1, hub.free._text)
     end
   end
 end
-ns:ShowHub("settings:perso"); ns._ConfortPage.cat = "quetes"; ns:ShowHub("settings")
+ns:ShowHub("settings:perso"); ns:ShowSettings("quetes")
 local row
 for _, r in ipairs(v.rows) do if r.x and r.x.key == "autoTurnIn" then row = r end end
 check("ligne « Rendre les quêtes » trouvée", row ~= nil)
@@ -311,7 +311,7 @@ end
 
 -- Mot-clé tapé puis clic ailleurs : la page est redessinée, la saisie est gardée
 do
-  ns._ConfortPage.cat = "social"; ns:ShowHub("settings")
+  ns:ShowSettings("social")
   local box
   local function seek(f)
     for _, w in ipairs(rawget(f, "ctl") or {}) do if w.r and w.r.key == "keyword" then box = w end end

@@ -36,6 +36,15 @@ ns.CONFORT_CATS = {
   { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
 }
 
+-- Les cinq onglets de la page Réglages, chacun avec ses sujets dans l'ordre (21/12/2026, choix « Sujets regroupés »)
+ns.CONFORT_TABS = {
+  { label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", cats = { "decouvrir", "general", "cadres", "menu", "aide" } },
+  { label = "Combat", icon = "Interface\\Icons\\Ability_DualWield", cats = { "combat", "classe", "donjons", "jcj" } },
+  { label = "Objets", icon = "Interface\\Icons\\INV_Misc_Bag_08", cats = { "equip", "infobulles", "sacs", "butin", "metiers", "hv" } },
+  { label = "Monde", icon = "Interface\\Icons\\INV_Misc_Map_01", cats = { "quetes", "carte", "minicarte", "hautsfaits" } },
+  { label = "Social", icon = "Interface\\Icons\\INV_Letter_15", cats = { "social", "guilde" } },
+}
+
 -- Une option : { key, label, desc, def, kind, … }
 --   kind : nil = interrupteur · "choice" (options = { { valeur, texte }, … }) · "slider" (min, max, step, unit)
 --          · "text" (max) · "action" (button, run) · "info" (texte d'aide, sans réglage)

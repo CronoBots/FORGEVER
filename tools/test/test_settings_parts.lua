@@ -52,16 +52,35 @@ g._scripts.OnClick(g, "LeftButton")
 check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "sacs", ns._ConfortPage.cat)
 check("pas de roue sur les réglages", not g:IsShown())
 
--- 5) La page : un sujet à gauche, ses lignes à droite ; recherche, options qui en dépendent, réglages de départ
+-- 5) La page : cinq onglets, leurs sujets l'un sous l'autre, un clic en ouvre un (21/12/2026, « Sujets regroupés ») ; recherche, options qui en dépendent, réglages de départ
 local v = WFOHubFrame.settingsView
-local function cat(label) for _, b in ipairs(v.nav) do if b:IsShown() and clean(b.name._text) == label then return b end end end
+local tabs = {}
+for _, b in ipairs(v.nav) do if b:IsShown() then tabs[#tabs + 1] = clean(b.text._text) end end
+check("cinq onglets", table.concat(tabs, ",") == "Général,Combat,Objets,Monde,Social", table.concat(tabs, ","))
+local function topics() local t = {}; for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.topic then t[#t + 1] = r end end return t end
+local function cat(label)
+  for _, b in ipairs(v.nav) do
+    if b:IsShown() then
+      b._scripts.OnClick(b)
+      for _, r in ipairs(topics()) do if clean(r.name._text) == label then return r end end
+    end
+  end
+end
 local function line(key) for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.key == key then return r end end end
-check("un sujet par ligne à gauche, la guilde comprise", cat("Général") and cat("Infobulles") and cat("Donjons et raids") and cat("Menu") and cat("Aide") and cat("Guilde"))
-cat("Infobulles")._scripts.OnClick(cat("Infobulles"))
+check("chaque sujet dans son onglet, la guilde comprise", cat("Général") and cat("Infobulles") and cat("Donjons et raids") and cat("Menu") and cat("Aide") and cat("Guilde"))
+local top = cat("Infobulles")
+check("onglet ouvert : ses sujets, tous fermés", #topics() == 6 and line("tooltip") == nil, #topics())
+local on, all = ns._ConfortCounts("infobulles")
+check("combien d'allumés", all > 3 and clean(top.count._text) == on .. " sur " .. all .. " allumés", top.count._text)
+top._scripts.OnClick(top)
 check("clic : ses réglages", ns._ConfortPage.cat == "infobulles" and line("tooltip") ~= nil)
 local was = ns:Confort("tooltip")
 line("tooltip")._scripts.OnClick(line("tooltip"))
 check("un clic sur la ligne la change", ns:Confort("tooltip") == not was)
+for _, r in ipairs(topics()) do if r.x.open then top = r end end
+check("le compte suit", clean(top.count._text) ~= on .. " sur " .. all .. " allumés", top.count._text)
+top._scripts.OnClick(top); check("second clic sur le sujet : refermé", line("tooltip") == nil and #topics() == 6)
+for _, r in ipairs(topics()) do if r.x.topic.key == "infobulles" then r._scripts.OnClick(r) break end end
 check("« Réglages de départ » apparaît", clean(WFOHubFrame.toolButtons[1].text._text) == "Réglages de départ" and WFOHubFrame.toolButtons[1]:IsShown())
 ns._SettingsReset("infobulles")
 check("réglages de départ : tout revient", ns:Confort("tooltip") == was and not WFOHubFrame.toolButtons[1]:IsShown())
@@ -89,6 +108,12 @@ if child then
   check("montré quand il est activé", has(child.key))
   ns:SetConfort(parent.key, before)
 end
+-- Chaque sujet est dans un onglet, un seul
+local times = {}
+for _, t in ipairs(ns.CONFORT_TABS) do for _, k in ipairs(t.cats) do times[k] = (times[k] or 0) + 1 end end
+local lost = {}
+for _, c in ipairs(ns.CONFORT_CATS) do if times[c.key] ~= 1 then lost[#lost + 1] = c.key end end
+check("chaque sujet dans un seul onglet", #lost == 0, table.concat(lost, " "))
 -- Lien direct (/wfo confort carte, clic dans la recherche)
 ns:ShowSettings("carte")
 check("lien vers un sujet", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte")

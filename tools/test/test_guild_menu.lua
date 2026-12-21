@@ -142,7 +142,12 @@ check("réaffichées", hub.navButtons["g:map"] ~= nil and hub.navButtons["g:bank
 -- de chaque menu
 ns:ShowHub("settings:guild")
 local cats = {}
-for _, b in ipairs(hub.settingsView.nav) do if b:IsShown() then cats[#cats + 1] = clean(b.name._text) end end
+for _, b in ipairs(hub.settingsView.nav) do -- (cinq onglets, leurs sujets l'un sous l'autre ; 21/12/2026)
+  if b:IsShown() then
+    b._scripts.OnClick(b)
+    for _, r in ipairs(hub.settingsView.rows) do if r:IsShown() and r.x and r.x.topic then cats[#cats + 1] = clean(r.name._text) end end
+  end
+end
 check("sujets : personnage et guilde ensemble", table.concat(cats, " | "):find("Guilde", 1, true) ~= nil and table.concat(cats, " | "):find("Minicarte", 1, true) ~= nil, table.concat(cats, " | "))
 check("titre : Réglages, sans côté", clean(hub.pageTitle._text) == "Réglages", hub.pageTitle._text)
 local names = {}
