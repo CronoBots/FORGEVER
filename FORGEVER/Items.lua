@@ -133,12 +133,14 @@ local ARMOR_OK = {
   WARRIOR = set{ 0, 1, 2, 3, 4, 6 }, PALADIN = set{ 0, 1, 2, 3, 4, 6, 7 }, HUNTER = set{ 0, 1, 2, 3 }, ROGUE = set{ 0, 1, 2 },
   PRIEST = set{ 0, 1 }, SHAMAN = set{ 0, 1, 2, 3, 6, 9 }, MAGE = set{ 0, 1 }, WARLOCK = set{ 0, 1 }, DRUID = set{ 0, 1, 2, 8 },
 }
+-- (21/12/2026 : sur Forever, les maîtres d'armes enseignent les haches à une main au voleur et les armes d'hast au druide,
+-- ServicesData.lua WEAPON_SKILLS 196 et 200 ; jamais les armes d'hast au chaman)
 -- Armes utiles par classe (sous-classes d'arme ; le chasseur n'a pas les armes de jet, 16 : elles ne servent pas à ses tirs)
 local WEAPON_OK = {
   WARRIOR = set{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }, PALADIN = set{ 0, 1, 4, 5, 6, 7, 8 },
-  HUNTER = set{ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18 }, ROGUE = set{ 2, 3, 4, 7, 13, 15, 16, 18 },
+  HUNTER = set{ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18 }, ROGUE = set{ 0, 2, 3, 4, 7, 13, 15, 16, 18 },
   PRIEST = set{ 4, 10, 15, 19 }, SHAMAN = set{ 0, 1, 4, 5, 10, 13, 15 }, MAGE = set{ 7, 10, 15, 19 },
-  WARLOCK = set{ 7, 10, 15, 19 }, DRUID = set{ 4, 5, 10, 13, 15 },
+  WARLOCK = set{ 7, 10, 15, 19 }, DRUID = set{ 4, 5, 6, 10, 13, 15 },
 }
 ns.ARMOR_OK, ns.WEAPON_OK = ARMOR_OK, WEAPON_OK -- exposées pour les tests de cohérence
 -- Armure lourde apprise au niveau 40
@@ -1221,6 +1223,17 @@ function ns:BisSpecs(id, which)
     local d = ns.DBItem(item)
     return d and not (sourced and d.src == "") and (d.fac == 0 or fac == 0 or d.fac == fac) and self:IsOpen(d, today)
   end
+  -- (21/12/2026, « une arme d'hast bis pour chaman ») Jamais une classe qui ne peut pas porter l'objet : d'après la base, et
+  -- d'après le type d'arme que le jeu donne à cet instant
+  local rec, liveSub = ns.DBItem(id), nil
+  if rec and rec.cls == 2 and C_Item and C_Item.GetItemInfoInstant then
+    local okI, _, _, _, _, _, c, sub = pcall(C_Item.GetItemInfoInstant, id)
+    liveSub = okI and c == 2 and ns.isNum(sub) and sub or nil
+  end
+  local function wearable(key)
+    local class = ns.PROFILES[key].class
+    return ns.ClassCanWear(rec, class, 60) and (not liveSub or (WEAPON_OK[class] or {})[liveSub]) and true or false
+  end
   local ranks = {} -- [spé] = rang
   if at and open(id) then
     for i = 1, #at, 2 do
@@ -1230,7 +1243,7 @@ function ns:BisSpecs(id, which)
       local r = 1
       for _, v in ipairs(list) do if v[5] < mine and open(v[1], true) then r = r + 1 end end
       if PAIRED[g] and r == 2 then r = 1 end
-      if r <= BIS_DEPTH and (not ranks[key] or r < ranks[key]) then ranks[key] = r end
+      if r <= BIS_DEPTH and wearable(key) and (not ranks[key] or r < ranks[key]) then ranks[key] = r end
     end
   end
   -- Une classe dont toutes les spés ont l'objet au même rang : une seule ligne

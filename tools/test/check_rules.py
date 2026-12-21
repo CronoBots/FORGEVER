@@ -13,12 +13,12 @@ WEAPONS = {
     "WARRIOR": {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18},
     "PALADIN": {0, 1, 4, 5, 6, 7, 8},
     "HUNTER":  {0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18},          # pas d'armes de jet (16)
-    "ROGUE":   {2, 3, 4, 7, 13, 15, 16, 18},
+    "ROGUE":   {0, 2, 3, 4, 7, 13, 15, 16, 18},
     "PRIEST":  {4, 10, 15, 19},
     "SHAMAN":  {0, 1, 4, 5, 10, 13, 15},
     "MAGE":    {7, 10, 15, 19},
     "WARLOCK": {7, 10, 15, 19},
-    "DRUID":   {4, 5, 10, 13, 15},
+    "DRUID":   {4, 5, 6, 10, 13, 15},
 }
 # Sous-classes d'armure : 0 divers, 1 tissu, 2 cuir, 3 mailles, 4 plaques, 6 bouclier, 7 libram, 8 idole, 9 totem
 ARMOR = {
