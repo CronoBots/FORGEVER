@@ -888,7 +888,7 @@ drawDetail = function(v)
     if e.y < e.g then t[#t + 1] = "|cffffdb1ajaune à " .. e.y .. "|r" end
     if e.g < e.gr then t[#t + 1] = "|cff40bf40verte à " .. e.g .. "|r" end
     t[#t + 1] = (e.gr <= e.skill) and "|cff9a9a9ane fait gagner aucun point|r" or ("|cff9a9a9agrise à " .. e.gr .. " (plus de point)|r")
-    lines[#lines + 1] = { "Points de métier", table.concat(t, " · ") }
+    lines[#lines + 1] = { ns.FrEn("Points", "Skill-ups"), table.concat(t, " · ") }
   end
   if (e.lvl or 0) > 0 then lines[#lines + 1] = { "Ton niveau", "niveau " .. e.lvl .. " requis" } end
   local tools = ns.RecipeToolsText and ns.RecipeToolsText(e.spell)

@@ -301,5 +301,12 @@ end
 local log = 0
 for m in pairs(ns.db.errLog or {}) do log = log + 1; print("JOURNAL", m) end
 check("aucune erreur notée", log == 0)
+do -- jamais moins de victoires dans la semaine que dans la session (21/12/2026 : 122 et 19)
+  local L, P = GetPVPLifetimeStats, GetPVPSessionStats
+  GetPVPLifetimeStats = function() return 3826 end; GetPVPSessionStats = function() return 122, 0 end
+  ns.db.pvpWeekHK = nil
+  check("semaine : au moins la session", ns:PvPWeekKills() == 122, ns:PvPWeekKills())
+  GetPVPLifetimeStats, GetPVPSessionStats = L, P; ns.db.pvpWeekHK = nil
+end
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK classement JcJ de la guilde")

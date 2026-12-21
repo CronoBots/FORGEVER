@@ -297,6 +297,10 @@ function ns:PvPWeekKills()
   -- (total à vie lu à 0 pendant le chargement : pas de départ faux)
   if life <= 0 then return nil end
   if type(b) ~= "table" or not num(b.e) or not num(b.hk) or math.abs(b.e - e) > 7200 or life < b.hk then b = { e = e, hk = life }; self.db.pvpWeekHK[ns.charKey] = b end
+  -- (premier passage au milieu de la semaine : celles de la session en font partie ; vu en jeu le 21/12/2026, 122 dans la
+  -- session et 19 dans la semaine)
+  local sess = num((call(GetPVPSessionStats)))
+  if sess and sess <= life and life - b.hk < sess then b.hk = life - sess end
   return life - b.hk
 end
 -- Ce que ta fiche de guilde dit de ton JcJ : « points de rang.gagnés cette semaine.victoires.honneur.fin de la semaine »

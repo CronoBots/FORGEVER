@@ -3274,7 +3274,6 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Poignets"] = "Wrist",
   ["Point d'interrogation"] = "Question mark",
   ["Points d'entraînement"] = "Training points",
-  ["Points de métier"] = "Skill-ups",
   ["Points de rang"] = "Rank points",
   ["Points de rang attendus : %d par partie (100 par victoire, 25 par défaite)"] = "Expected rank points: %d per game (100 per win, 25 per loss)",
   ["Points de rang attendus : %d par partie (150 par victoire, 35 par défaite)"] = "Expected rank points: %d per game (150 per win, 35 per loss)",
