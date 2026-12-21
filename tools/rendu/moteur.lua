@@ -98,6 +98,7 @@ function F:SetFont(path, size)
 end
 function F:GetFont() return "Fonts\\FRIZQT__.TTF", rawget(self, "_fs") or 12, "" end
 function F:SetFontObject(o) if type(o) == "string" and FONT_SIZE[o] then rawset(self, "_fs", FONT_SIZE[o]) end end
+function F:SetShadowColor(r, g, b, a) rawset(self, "_noShadow", a == 0) end
 function F:SetTextColor(r, g, b, a) rawset(self, "_color", { r or 1, g or 1, b or 1, a or 1 }) end
 function F:GetTextColor() local c = rawget(self, "_color") or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
 function F:SetJustifyH(j) rawset(self, "_jh", j) end
@@ -306,6 +307,7 @@ function Rendu(root, path, title, crop)
       local nowrap = rawget(f, "_wrap") == false and ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis" or ""
       -- (texte d'une ligne pour le jeu : jamais coupé en deux par le navigateur, dont les largeurs sont arrondies)
       if nowrap == "" and lines(f, w) <= 1 then nowrap = ";white-space:nowrap" end
+      if rawget(f, "_noShadow") then nowrap = nowrap .. ";text-shadow:none" end
       out[#out + 1] = string.format('<div class="f %s" style="%sfont-size:%dpx;color:%s;text-align:%s%s">%s</div>', rawget(f, "_face") or "friz", style, rawget(f, "_fs") or 12, hex(c),
         jh == "LEFT" and "left" or jh == "RIGHT" and "right" or "center", nowrap, markup(txt))
       return

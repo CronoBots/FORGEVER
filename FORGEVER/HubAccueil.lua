@@ -72,7 +72,7 @@ local function gainRows(here)
     table.sort(src, function(p, q) if p.pct ~= q.pct then return p.pct > q.pct end return p.d.id < q.d.id end)
   end
   for i, x in ipairs(src) do
-    if i > 8 then break end
+    if i > 7 then break end
     local id = x.d.id
     out[i] = { col = 2, id = id, sub = ns:SourceText(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = GOOD,
       onClick = function() ns:ShowHub("upgrades"); hub.selKey = "i" .. id; ns:ShowHub("upgrades") end }

@@ -121,7 +121,8 @@ check("page ouverte : plaque de la couleur de la bande, trait à gauche", shown(
 check("les autres : sans fond", not shown(hub.navButtons["g:bank"].bg) and not hub.navButtons["g:bank"].gem:IsShown())
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end
-check("chaque ligne sur sa plaque, sans filet", row ~= nil and shown(row.bg) and not row.sep:IsShown())
+check("ligne au repos : un filet, sans plaque (21/12/2026, listes plus lisibles)", row ~= nil and not shown(row.bg) and row.sep:IsShown())
+row._scripts.OnEnter(row); check("ligne survolée : sa plaque", shown(row.bg)); row._scripts.OnLeave(row)
 
 -- 4) Chaque thème : mêmes écarts
 for _, k in ipairs(ns.SKIN_ORDER or { "polar", "night", "gold", "emerald", "dark" }) do

@@ -843,7 +843,7 @@ local function drawList()
       r.id = id
       local n, q
       if l.spell then n, q = ns:SpellLabel(id), 1 else n, q = itemName(id) end
-      local c = QCOLOR[q or 1] or QCOLOR[1]
+      local c = ns.QTEXT[q or 1] or QCOLOR[1]
       r.icon:SetTexture(l.spell and ns:SpellIcon(id) or itemIcon(id)); r.name:SetText(n or ""); r.name:SetTextColor(c[1], c[2], c[3])
       r.box:SetColors(skin().row, skin().border)
       r.name:SetPoint("RIGHT", l.amount and r.edit or r.del, "LEFT", -6, 0)

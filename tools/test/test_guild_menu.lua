@@ -154,7 +154,7 @@ check("une ligne par page, avec son nom complet", #names == 14 and table.concat(
 ns:ShowHub("upgrades")
 check("« Mon personnage » : pas d'étiquette « Ma fiche »", not sheet:IsShown())
 check("« Mon personnage » : son menu, page et listes à leur place", rawget(hub, "topNav") ~= nil and not hub.navGuild and hub.navButtons["g:members"] == nil
-  and hub.navButtons.upgrades:IsShown() and ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60 and not hub.pageTitle:IsShown() and hub.pageSub:IsShown()) -- (21/12/2026 : sous-pages en onglets, la ligne du titre laissée aux boutons)
+  and hub.navButtons.upgrades:IsShown() and ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60 and hub.pageSub:IsShown()) -- (21/12/2026 : le titre reste quand il tient à côté des boutons)
 ns:ShowHub("g:overview")
 check("guilde : de nouveau son menu", hub.navGuild and hub.navButtons["g:members"]:IsShown() and hub.navButtons.upgrades == nil and count() == 12 and sheet:IsShown())
 

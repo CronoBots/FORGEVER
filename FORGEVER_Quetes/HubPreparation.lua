@@ -87,7 +87,7 @@ end
 -- Nom d'un objet en couleur de sa qualité
 local function itemText(id)
   local name, q = itemName(id)
-  local c = QCOLOR[q or 1] or QCOLOR[1]
+  local c = ns.QTEXT[q or 1] or QCOLOR[1]
   return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), name)
 end
 -- Quête qui commence par un objet trouvé sur place : son nom quand on le connaît (BossInfoData.lua)

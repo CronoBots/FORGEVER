@@ -13,7 +13,7 @@ local W, H = 1200, 760
 local HEADER_H, TOPNAV_H, PAD = 58, 34, 20 -- (en-tête resserré, 21/12/2026)
 local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
-local ROW_H, HEAD_ROW_H = 40, 30
+local ROW_H, HEAD_ROW_H = 46, 40 -- (lignes plus hautes, 21/12/2026 : « Liste et détail »)
 local LIST_TOP = -60 -- haut des listes, sous le titre (ses boutons à droite) et le sous-titre
 local showTiles
 local BODY_W = W - 2 * PAD
@@ -221,6 +221,9 @@ local CATEGORIES = {
 local CATEGORY_NAMES = { dungeon = "Donjon", raid = "Raid", quest = "Quête", rep = "Réputation", craft = "Métier",
   vendor = "Vendeur", pvp = "JcJ", world = "Monde extérieur", other = "Autre" }
 local QCOLOR = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
+-- Noms d'objets : bleu et violet du jeu éclaircis (contraste de 3,6 sur notre fond, 4,5 au moins pour se lire) ; les
+-- contours d'icône gardent les vraies couleurs
+ns.QTEXT = { [0] = QCOLOR[0], [1] = QCOLOR[1], [2] = { 0.3, 0.95, 0.25 }, [3] = { 0.31, 0.62, 1 }, [4] = { 0.76, 0.46, 1 }, [5] = QCOLOR[5] }
 -- Les armes n'ont pas d'entrée dans ns.LOC_SLOTS
 local WEAPON_LOC_NAMES = { INVTYPE_WEAPON = "Une main", INVTYPE_WEAPONMAINHAND = "Main droite", INVTYPE_2HWEAPON = "Deux mains",
   INVTYPE_WEAPONOFFHAND = "Main gauche", INVTYPE_SHIELD = "Bouclier", INVTYPE_HOLDABLE = "Tenu en main gauche" }
@@ -270,11 +273,11 @@ SKINS.official = { label = "Officiel", official = true, flat = true,
   panel = { 0.11, 0.11, 0.11 }, row = { 0.13, 0.13, 0.13 }, hover = { 0.22, 0.19, 0.1 }, border = { 0.32, 0.3, 0.26 },
   text = { 1, 1, 1 }, muted = { 0.62, 0.62, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
 -- « FORGEVER » (21/12/2026, refonte choisie : « sombre sobre, touches dorées ») : fond sombre uni, filets fins, texte
--- clair, le doré du jeu pour ce qui est choisi. Le seul habillage depuis : plus de thèmes à choisir.
+-- clair, le doré du jeu pour ce qui est choisi (jamais pour un titre : il ne dirait plus rien). Le seul habillage depuis : plus de thèmes à choisir.
 SKINS.forgever = { label = "FORGEVER", flat = true,
   bg = { 0.071, 0.075, 0.084 }, header = { 0.086, 0.09, 0.1 }, side = { 0.058, 0.061, 0.069 },
   panel = { 0.098, 0.102, 0.114 }, row = { 0.09, 0.094, 0.105 }, hover = { 0.135, 0.14, 0.155 }, border = { 0.19, 0.195, 0.215 },
-  text = { 0.95, 0.95, 0.96 }, muted = { 0.6, 0.62, 0.67 }, accent = { 1, 0.8, 0.26 }, title = { 1, 0.82, 0.3 }, art = { 1, 1, 1 }, artA = 0 }
+  text = { 0.95, 0.95, 0.96 }, muted = { 0.6, 0.62, 0.67 }, accent = { 1, 0.8, 0.26 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
 local function skin() return SKINS.forgever end
@@ -315,9 +318,11 @@ local function text(parent, template, size, kind)
   template = template or "GameFontHighlight"
   local fs = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", template))
   local def = TEMPLATE_FONT[template] or TEMPLATE_FONT.GameFontHighlight
-  setFont(fs, kind or def[1], size or def[2])
+  size = size or def[2]
+  if size == 10 or size == 11 then size = size + 1 end -- (21/12/2026 : rien de lu au-dessous de 12, 11 pour une note)
+  setFont(fs, kind or def[1], size)
   fs:SetJustifyH("LEFT")
-  allTexts[fs] = { kind or def[1], size or def[2] }
+  allTexts[fs] = { kind or def[1], size }
   return fs
 end
 -- Échelle des textes de la fenêtre (21/12/2026) : cinq tailles, un usage chacune ; rien au-dessous de 12 pour ce qui se lit
@@ -453,14 +458,19 @@ ns.Theme = { skin = function() return skin() end, accent = function() return acc
 -- Boutons : « primary » (doré plein), « secondary » (contour), « ghost » (texte seul), « tab » (onglet souligné),
 -- « cell » (case de couleur libre, grille des disponibilités)
 ---------------------------------------------------------------------------
+-- Texte sombre sur le doré : sans l'ombre noire du jeu, qui le dédoublait
+function HX.ink(fs, dark)
+  if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, dark and 0 or 1) end
+  if dark then fs:SetTextColor(0.1, 0.08, 0.04) end
+end
 local function styleButton(b)
   local s, a = skin(), accent()
   local st = b.style
+  HX.ink(b.text, st == "primary")
   if ns._GameButton and ns._GameButton(b, s.official and (st == "primary" or st == "secondary")) then return end
   if st == "primary" then
     local k = b.hover and 1 or 0.9
     b.box:SetColors({ a[1] * k, a[2] * k, a[3] * k }, { a[1] * 0.7, a[2] * 0.7, a[3] * 0.7 })
-    b.text:SetTextColor(0.1, 0.08, 0.04)
     b.line:Hide()
   elseif st == "tab" then
     if b.hover and not b.active then b.box:SetColors(s.hover, nil, 0.7) else b.box:SetShown(false) end
@@ -915,7 +925,7 @@ local function setDetail(info)
   local qc = QCOLOR[info.q or 1] or QCOLOR[1]
   p.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
   p.glow:SetVertexColor(qc[1], qc[2], qc[3], 0.35)
-  local nc = info.nameColor or qc
+  local nc = info.nameColor or ns.QTEXT[info.q or 1] or qc
   p.name:SetText(info.name or ""); p.name:SetTextColor(nc[1], nc[2], nc[3])
   p.kind:SetText(info.kind or ""); p.kind:SetTextColor(rgb(s.muted))
   -- Étiquettes, sur une ou plusieurs lignes
@@ -958,7 +968,7 @@ local function setDetail(info)
       l.sep:ClearAllPoints(); l.sep:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y + 6); l.sep:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y + 6)
       l.sep:SetVertexColor(1, 1, 1, 0.07); l.sep:Show()
     end
-    l.k:SetText(kv[1]); l.k:SetTextColor(rgb(blk and a or s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
+    l.k:SetText(kv[1]); l.k:SetTextColor(rgb(blk and ns._Tones().label or s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
     -- Coupe de l'objet précédent retirée avant d'écrire : la hauteur mesurée plus bas est celle du texte entier
     if l.v.SetMaxLines then l.v:SetMaxLines(0) end
     l.v:SetHeight(0)
@@ -996,7 +1006,7 @@ end
 
 -- Couleur de texte d'une qualité d'objet
 local function qhex(q)
-  local c = QCOLOR[q or 1] or QCOLOR[1]
+  local c = ns.QTEXT[q or 1] or QCOLOR[1]
   return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
 end
 local GREY, GREEN, RED = "|cff9a9a9a", "|cff4dff66", "|cffff6060"
@@ -1213,7 +1223,7 @@ function ns._OffHead(r, on)
   local use = (on and rb) and true or false
   if rb then rb:SetShown(use) end
   r.head:ClearAllPoints()
-  if not use then r.head:SetPoint("BOTTOMLEFT", 24, 6); return false end
+  if not use then r.head:SetPoint("BOTTOMLEFT", 10, 8); return false end
   r.headBg:SetShown(false); r.gem:Hide(); r.sep:Hide()
   local tw = r.head:GetStringWidth()
   tw = (ns.isNum(tw) and tw > 0) and tw or 120
@@ -1233,9 +1243,9 @@ local function paintRow(r)
     r.sel:SetVertexColor(1, 0.82, 0); r.sel:SetShown(sel and true or false)
     return
   end
-  -- Chaque ligne sur sa plaque
+  -- Plaque seulement sous la ligne choisie ou survolée
   local t = ns._Tones()
-  r.bg:SetColor(rgb((sel or r.hover) and s.hover or (r.data and r.data.col == 2) and t.row2 or t.row)); r.bg:SetShown(true)
+  r.bg:SetColor(rgb(sel and s.hover or t.row)); r.bg:SetShown((sel or r.hover) and true or false)
   r.sel:SetVertexColor(rgb(a))
   if sel then r.sel:Show() else r.sel:Hide() end
 end
@@ -1362,9 +1372,6 @@ local function rowOnClick(self, button)
   end
   if d.onClick then d.onClick() return end
   if hub.detailOn and (d.id or d.link) then
-    -- Le panneau de détail n'apparaît qu'avec une ligne choisie (la liste prend toute la largeur sinon) ;
-    -- re-clic sur la ligne choisie : panneau refermé
-    if hub.detailShown and hub.selKey == rowKey(d) then hub.selKey = false; ns:ShowHub(hub.page) return end
     local relayout = not hub.detailShown
     hub.selKey, hub.selData = rowKey(d), d
     if relayout then ns:ShowHub(hub.page) return end
@@ -1385,8 +1392,8 @@ local function makeRow(parent)
   r.artBg = r:CreateTexture(nil, "BACKGROUND", nil, 2); r.artBg:Hide()
   r.sel = r:CreateTexture(nil, "ARTWORK", nil, 2); r.sel:SetTexture(WHITE); r.sel:SetWidth(3)
   r.sel:SetPoint("TOPLEFT", 0, -7); r.sel:SetPoint("BOTTOMLEFT", 0, 7); r.sel:Hide()
-  r.iconBorder = r:CreateTexture(nil, "ARTWORK", nil, 0); r.iconBorder:SetTexture(WHITE); r.iconBorder:SetSize(30, 30); r.iconBorder:SetPoint("LEFT", 10, 0)
-  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(28, 28); r.icon:SetPoint("CENTER", r.iconBorder, "CENTER"); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.iconBorder = r:CreateTexture(nil, "ARTWORK", nil, 0); r.iconBorder:SetTexture(WHITE); r.iconBorder:SetSize(34, 34); r.iconBorder:SetPoint("LEFT", 10, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(32, 32); r.icon:SetPoint("CENTER", r.iconBorder, "CENTER"); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   -- Icône survolée : infobulle de l'objet (rowOnEnter) ; ses clics sont ceux de la ligne
   r.onIcon = false
   r.iconHit = CreateFrame("Button", nil, r)
@@ -1395,11 +1402,11 @@ local function makeRow(parent)
   r.iconHit:SetScript("OnEnter", function() r.onIcon = true; rowOnEnter(r) end)
   r.iconHit:SetScript("OnLeave", function() r.onIcon = false; rowOnLeave(r) end)
   r.iconHit:SetScript("OnClick", function(_, button) rowOnClick(r, button) end)
-  r.name = text(r, "GameFontNormal", 13, "medium"); r.name:SetWordWrap(false)
+  r.name = text(r, "GameFontNormal", 14, "medium"); r.name:SetWordWrap(false)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetWordWrap(false)
-  r.sub:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, 1); r.sub:SetPoint("RIGHT", r, "RIGHT", -140, 0)
-  r.right = text(r, "GameFontHighlight", 13, "bold"); r.right:SetPoint("TOPRIGHT", -12, -5); r.right:SetJustifyH("RIGHT")
-  r.right2 = text(r, "GameFontHighlightSmall", 11); r.right2:SetPoint("BOTTOMRIGHT", -12, 5); r.right2:SetJustifyH("RIGHT")
+  r.sub:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 12, 1); r.sub:SetPoint("RIGHT", r, "RIGHT", -140, 0)
+  r.right = text(r, "GameFontHighlight", 14, "bold"); r.right:SetPoint("TOPRIGHT", -12, -5); r.right:SetJustifyH("RIGHT")
+  r.right2 = text(r, "GameFontHighlightSmall", 11); r.right2:SetPoint("BOTTOMRIGHT", -14, 6); r.right2:SetJustifyH("RIGHT")
   r.bar = r:CreateTexture(nil, "BORDER"); r.bar:SetTexture(WHITE); r.bar:SetHeight(2)
   r.bar:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, -4)
   r.star = r:CreateTexture(nil, "OVERLAY"); r.star:SetTexture(MEDIA .. "circle"); r.star:SetSize(9, 9)
@@ -1416,7 +1423,7 @@ local function makeRow(parent)
   -- Titre de section : losange et nom de la couleur du thème, sur une lueur qui s'efface vers la droite
   r.headBg = fade(r, "BACKGROUND", 0, "right"); r.headBg:SetPoint("TOPLEFT", 2, -3); r.headBg:SetPoint("BOTTOMRIGHT", r, "BOTTOM", 60, 0); r.headBg:Hide()
   r.gem = r:CreateTexture(nil, "ARTWORK"); r.gem:SetTexture(MEDIA .. "losange"); r.gem:SetSize(9, 9); r.gem:SetPoint("BOTTOMLEFT", 9, 8); r.gem:Hide()
-  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 24, 6)
+  r.head = text(r, "GameFontNormal", 15, "bold"); r.head:SetPoint("BOTTOMLEFT", 10, 8)
   r.headCount = text(r, "GameFontHighlightSmall", 11, "medium"); r.headCount:SetPoint("BOTTOMRIGHT", -10, 7); r.headCount:SetJustifyH("RIGHT")
   -- Interrupteur (réglages seulement : dessiné au premier usage, voir setSwitch)
   local sw = CreateFrame("Frame", nil, r)
@@ -1516,12 +1523,9 @@ local function fillRow(r, d)
   local isHead = d.header ~= nil
   r.isHead = isHead
   for _, x in ipairs({ r.icon, r.iconBorder, r.iconHit, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
-  r.sep:SetVertexColor(rgb(s.border, isHead and 0.9 or 0.45))
-  if isHead then
-    local a = accent()
-    r.headBg:SetVertexColor(a[1], a[2], a[3], 0.11); r.gem:SetVertexColor(rgb(a)); r.sep:SetVertexColor(a[1], a[2], a[3], 0.4)
-  end
-  r.headBg:SetShown(isHead); r.gem:SetShown(isHead); r.sep:SetShown(isHead)
+  r.sep:SetVertexColor(rgb(s.border, isHead and 1 or 0.5))
+  -- (21/12/2026 : un titre blanc et un filet ; entre deux lignes, un filet plus pâle, sans plaque : l'œil suit la liste)
+  r.headBg:SetShown(false); r.gem:SetShown(false); r.sep:SetShown(true)
   if d.art and not isHead then
     local w, h = math.floor(rw * 0.6), ROW_H - 4
     local g = d.artFmt or { 0.02, 0.98, 0, 1, 1.28 } -- (écran de chargement classique : 4:3)
@@ -1535,14 +1539,14 @@ local function fillRow(r, d)
     r.artBg:Show()
   else r.artBg:Hide() end
   if isHead then
-    r.head:SetText(d.foldMark and (d.foldMark .. " " .. d.header) or d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
+    r.head:SetText(d.foldMark and (d.foldMark .. " " .. d.header) or d.header); r.head:SetTextColor(rgb(s.text)); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
     -- Titres de colonnes : le nombre passe juste après le titre de la section
     local colsW = setCols(r, d.cols, rw, true)
     r.headCount:ClearAllPoints()
     if ns._OffHead(r, ns._Off.on) then
       r.headCount:SetPoint("LEFT", r.ribbon, "RIGHT", 8, 0)
-    elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
+    elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMLEFT", r.head, "BOTTOMRIGHT", 8, 1) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
     paintRow(r)
@@ -1559,7 +1563,7 @@ local function fillRow(r, d)
   else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   -- (nom de joueur : jamais traduit mot à mot, « Lune » reste « Lune » en anglais ; audit du 19/12/2026)
   if d.rawTitle then ns.SetShownText(r.name, name or "") else r.name:SetText(name or "") end
-  local c = d.titleColor or QCOLOR[q or 1] or QCOLOR[1]
+  local c = d.titleColor or ns.QTEXT[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
   local plain = d.title and not d.id
   local qc = plain and s.border or (QCOLOR[q or 1] or QCOLOR[1])
@@ -1568,7 +1572,7 @@ local function fillRow(r, d)
   r.sub:SetText(sub); r.sub:SetTextColor(rgb(s.muted))
   -- Sans sous-titre, le nom est centré verticalement
   r.name:ClearAllPoints()
-  if sub == "" then r.name:SetPoint("LEFT", r.iconBorder, "RIGHT", 10, 0) else r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 10, -1) end
+  if sub == "" then r.name:SetPoint("LEFT", r.iconBorder, "RIGHT", 12, 0) else r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 12, -1) end
   if d.toggle ~= nil then
     r.right:SetText(""); r.right2:SetText("")
     setSwitch(r.switch, d.toggle)
@@ -1580,7 +1584,7 @@ local function fillRow(r, d)
     r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
     -- Deuxième valeur mise en avant (ex. : grade de guilde) : texte clair et plus gras au lieu du gris
     local kind2 = d.right2Strong and "medium" or "regular"
-    if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 11); allTexts[r.right2] = { kind2, 11 } end
+    if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 12); allTexts[r.right2] = { kind2, 12 } end
     r.right2:SetTextColor(rgb(d.right2Strong and s.text or s.muted))
     r.right:ClearAllPoints()
     if (r.right2:GetText() or "") == "" then r.right:SetPoint("RIGHT", -14, 0) else r.right:SetPoint("TOPRIGHT", r, "RIGHT", -14, 16) end
@@ -1598,7 +1602,8 @@ local function fillRow(r, d)
     return math.min(tw + 26, math.floor(w * 0.6))
   end
   r.name:SetPoint("RIGHT", r, "RIGHT", -inset(r.right), 0)
-  r.sub:SetPoint("RIGHT", r, "RIGHT", -inset(r.right2), 0)
+  -- (valeur seule : centrée en hauteur, elle descend sur la deuxième ligne, qui s'arrête avant elle)
+  r.sub:SetPoint("RIGHT", r, "RIGHT", -inset((r.right2:GetText() or "") == "" and r.right or r.right2), 0)
   local colsW = setCols(r, d.cols, w, false)
   if colsW then r.name:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0) end
   if r.mark then
@@ -1617,7 +1622,7 @@ local function fillRow(r, d)
       end
     end
   end
-  if d.pct and d.pct > 0 then
+  if d.pct and d.pct > 0 and not d.id then -- (objet : son gain est déjà écrit à droite)
     r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
     local bc = d.barColor
     if bc then r.bar:SetVertexColor(bc[1], bc[2], bc[3], 0.75) else r.bar:SetVertexColor(0.12, 1, 0.2, 0.55) end
@@ -2560,7 +2565,7 @@ local function slotDetail(slot)
   if up then
     local uid = up.d.id
     local un, uq = itemName(uid)
-    local qc = QCOLOR[uq or 1] or QCOLOR[1]
+    local qc = ns.QTEXT[uq or 1] or QCOLOR[1]
     local hex = string.format("|cff%02x%02x%02x", math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255))
     local db = ns.DBItem(uid)
     local il = db and db.ilvl
@@ -2584,7 +2589,7 @@ local function slotDetail(slot)
     for i = 1, math.min(5, #own) do
       local o = own[i]
       local nm, oq = itemName(ns.GetItemID(o.link), o.link)
-      local qc = QCOLOR[oq or 1] or QCOLOR[1]
+      local qc = ns.QTEXT[oq or 1] or QCOLOR[1]
       local d = worn > 0 and (o.score - worn) / worn * 100 or nil
       local cmp = (not link and "|cff4dff66+|r ") or (d and d >= 0.5 and string.format("|cff4dff66+%.0f %%|r ", d))
         or (d and d <= -0.5 and string.format("|cffff8080%.0f %%|r ", d)) or ""
@@ -2704,7 +2709,7 @@ local function topButton(bar, n)
   b.icon:SetPoint("CENTER", b.frame, "CENTER"); b.glow:SetPoint("CENTER", b.frame, "CENTER")
   b.label = text(b, "GameFontHighlight", 12, "medium"); b.label:SetWordWrap(false); b.label:SetText(n.pin and "" or n[2])
   b.label:SetPoint("BOTTOM", 0, 5); b.label:SetJustifyH("CENTER")
-  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 15); b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 3, -2)
+  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 3, -2)
   b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
   b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
   b.badge:Hide()
@@ -3217,7 +3222,7 @@ function ns.StyleNavButton(b)
   b.frame:SetVertexColor(0, 0, 0, 0)
   b.icon:SetAlpha(lit and 1 or 0.78)
   b.label:SetTextColor(rgb(on and a or (b.hover and s.text or t.label)))
-  b.badge.box:SetColor(rgb(a)); b.badge.text:SetTextColor(0.1, 0.08, 0.04)
+  b.badge.box:SetColor(rgb(a)); HX.ink(b.badge.text, true)
 end
 -- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026), pour suivre le jeu derrière : à pied,
 -- à monture, à la nage. Même principe que l'option de la carte du monde du jeu qui s'efface en mouvement
@@ -3871,7 +3876,7 @@ local function applySkin()
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
   if s.flat then hd.line:SetVertexColor(rgb(s.border)) end
   ns._UpdateBrand()
-  hd.brand:SetTextColor(rgb(s.title or s.text)); hd.tagline:SetTextColor(rgb(s.muted)); hub.version:SetTextColor(rgb(s.muted))
+  hd.brand:SetTextColor(rgb(a)); hd.tagline:SetTextColor(rgb(s.muted)); hub.version:SetTextColor(rgb(s.muted))
   hd.spec:Restyle()
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
   hub.scaleText:SetTextColor(rgb(s.muted))
@@ -4227,7 +4232,40 @@ function ns._OffViewTabs(entry, x0)
   end
   for i = n + 1, #T do if T[i] then T[i]:Hide() end end
   if n == 0 then return nil end
+  -- Trop d'onglets pour la largeur (hauts faits : 13) : sans icônes et resserrés, puis en plus petit
+  if not official then
+    local tight = x > BODY_W + 6
+    local size, sum = 12, 0
+    if tight then
+      for i = 1, n do local tw = T[i].text:GetStringWidth(); sum = sum + ((ns.isNum(tw) and tw > 0) and tw or 70) end
+      size = math.max(10, math.min(12, math.floor(12 * (BODY_W - 14 * n) / math.max(sum, 1))))
+    end
+    x = 0
+    for i = 1, n do
+      local b = T[i]
+      b.ic:SetShown(not tight)
+      if tight or rawget(b, "tight") then
+        setFont(b.text, "medium", tight and size or 12); b.tight = tight
+        b.text:ClearAllPoints()
+        if tight then b.text:SetPoint("CENTER", 0, 0) else b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0) end
+        local tw = b.text:GetStringWidth()
+        b:SetWidth(math.ceil(((ns.isNum(tw) and tw > 0) and tw or 70) + (tight and 12 or 42)))
+      end
+      b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, 9)
+      local w = b:GetWidth()
+      x = x + ((ns.isNum(w) and w > 20) and w or 110) + (tight and 2 or 6)
+    end
+  end
   return x
+end
+function HX.titleFits(shown, x0)
+  local w = 0
+  for i, b in ipairs(shown) do
+    local tw = rawget(b, "segW") or b.text:GetStringWidth()
+    w = w + (ns.isNum(tw) and tw or 60) + (rawget(b, "segW") and 0 or 28 + b.arrowW) + (i > 1 and 12 or 0)
+  end
+  local t = hub.pageTitle.GetUnboundedStringWidth and hub.pageTitle:GetUnboundedStringWidth() or hub.pageTitle:GetStringWidth()
+  return x0 + (ns.isNum(t) and t or 160) + 64 + w <= BODY_W
 end
 local function fitToolbar()
   local shown = {}
@@ -4248,7 +4286,8 @@ local function fitToolbar()
   local tabsW = nil
   tt:SetAlpha(1)
   -- Sous-pages en onglets : l'onglet allumé dit déjà la page, la ligne du titre est laissée aux boutons (jamais coupés)
-  local byTabs = tabsX ~= nil and #shown > 0
+  -- (21/12/2026 : le titre revient dès qu'il tient en entier, à la même place sur toutes les pages)
+  local byTabs = tabsX ~= nil and #shown > 0 and not HX.titleFits(shown, x0)
   tt:SetShown(not byTabs and tt:IsShown())
   tv:SetShown(false); tv.box:SetShown(false)
   local frame = 0
@@ -4271,7 +4310,7 @@ local function fitToolbar()
   local normal = function(b) return (b.style == "tab" and 22 or (b.style == "ghost" and 16 or 28)) + b.arrowW end
   local tight = function(b) return (b.style == "tab" and 12 or (b.style == "ghost" and 8 or 16)) + b.arrowW end
   -- Le titre garde sa place (320 au plus : le nom d'un donjon), les boutons ont le reste
-  local avail = BODY_W - x0 - (byTabs and 0 or (tabsW or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))) - 24 - frame
+  local avail = BODY_W - x0 - (byTabs and 0 or (tabsW or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))))) - 24 - frame - (ns.PageSettingsKey() and 30 or 0)
   local pad, mul, scale = normal, 1, 1
   if total(pad, mul) > avail then
     pad, mul = tight, 0.5
@@ -4305,7 +4344,9 @@ local function fitToolbar()
     hub.pageGear = g
   end
   g.key = setKey
-  g:ClearAllPoints(); g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15)
+  g:ClearAllPoints()
+  -- (titre caché : la roue, seule à gauche, ne disait rien ; au bout de la rangée d'onglets)
+  if byTabs then g:SetPoint("RIGHT", hub.body, "TOPRIGHT", 0, 26) else g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15) end
   g.ic:SetAlpha(0.7)
   g:SetShown(setKey ~= nil and hub.decor.stripOn) -- (accueil de la guilde sans bande : la roue tombait sur une case)
 end
@@ -4915,6 +4956,16 @@ function ns:ShowHubSlot(slot)
 end
 
 -- Les cadres des pages : cachés avant de dessiner une page, et après une page qui n'a pas pu s'afficher
+function HX.pickFirst()
+  hub.selKey = false
+  for _, d in ipairs(hub.list or {}) do
+    if not d.header and (d.id or d.link) then
+      hub.selKey, hub.selData = rowKey(d), d
+      for _, r in ipairs(hub.rows) do if r:IsShown() then paintRow(r) end end
+      return
+    end
+  end
+end
 function ns._HideViews()
   for _, c in ipairs(hub.cards) do c:Hide() end
   if ns._PvpHide then ns._PvpHide() end
@@ -5023,7 +5074,7 @@ function ns:ShowHub(page)
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   if ns._specMenu then ns._specMenu:Hide() end
   hub.scroll:Show()
-  hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
+  hub.detailShown = hub.detailOn and true or false -- (toujours là, 21/12/2026 : « Liste et détail »)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   if guildSide() then
@@ -5058,6 +5109,8 @@ function ns:ShowHub(page)
   pcall(HX.fitTabs) -- (avant la page : elle se dessine à sa hauteur)
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   -- Ligne choisie disparue de la liste : panneau refermé, liste reposée en pleine largeur
+  -- (rien de choisi, ou plus dans la liste : la première ligne ; liste vide : elle prend toute la largeur)
+  if ok and hub.detailShown and hub.page ~= "gear" and not hub.selData then HX.pickFirst() end
   if ok and hub.detailShown and hub.page ~= "gear" and not hub.selData then
     hub.selKey, hub.detailShown = false, false
     hub.detail:Hide(); placeList(LIST_TOP)

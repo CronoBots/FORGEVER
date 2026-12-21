@@ -162,7 +162,7 @@ env.fillRow(row, { title = "A", right2 = "x" }); ns:ShowHub("upgrades"); RunTime
 env.fillRow(row, { title = "A", right2 = "x", right2Strong = true }); env.refreshFonts(true)
 check("graisse changée : ce texte seul est reposé", N.font == 2 and env.allTexts[row.right2][1] == "medium" and env.allTexts[row.right2].ok)
 local f0 = row.right2._size
-check("taille gardée", f0 == 11)
+check("taille gardée", f0 == 12) -- (21/12/2026 : textes plus grands)
 
 ---------------------------------------------------------------------------
 -- Panneau de détail : le texte coupé de l'objet précédent ne fausse plus la hauteur du suivant

@@ -32,7 +32,7 @@ local function gearSummary()
   for i = 1, math.min(4, #ups) do
     local x = ups[i]
     local nm, q = itemName(x.up.d.id)
-    local qc = QCOLOR[q or 1] or QCOLOR[1]
+    local qc = ns.QTEXT[q or 1] or QCOLOR[1]
     t[#t + 1] = string.format("|cff4dff66+%.0f %%|r  %s : |cff%02x%02x%02x%s|r", x.up.pct, slotLabel(x.slot),
       math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255), nm or ("objet " .. x.up.d.id))
   end
@@ -188,7 +188,7 @@ local function otherClassBisPage(class)
     for _, x in ipairs(g.items) do
       local d = ns.DBItem(x.id)
       list[#list + 1] = { id = x.id, sub = (d and ns:SourceText(d) or "") .. "  ·  |cffffd100" .. x.why .. "|r",
-        right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or { 0.64, 0.21, 0.93 } }
+        right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or ns.QTEXT[4] }
     end
   end
   showRows(list, "Aucune liste pour cette spé.")
@@ -256,7 +256,7 @@ local function bisPage()
   local ok, top = pcall(ns.SlotTop, ns, BIS_N, key)
   if not ok or type(top) ~= "table" then top = {} end
   local function rankText(r, pair) return "BiS " .. r .. (pair and " (paire)" or "") end
-  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and { 0.64, 0.21, 0.93 } or (r <= BIS_N and { 0, 0.44, 0.87 } or { 0.62, 0.62, 0.62 })) end
+  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and ns.QTEXT[4] or (r <= BIS_N and ns.QTEXT[3] or { 0.62, 0.62, 0.62 })) end
   for _, g in ipairs(top) do
     if not want or want[g.key] then
       list[#list + 1] = { header = g.label }
@@ -2707,7 +2707,7 @@ local function fillLoot(c, x, npc)
   local qc = QCOLOR[q or x.d.q or 1] or QCOLOR[1]
   c.icon:SetTexture(itemIcon(x.d.id))
   pcall(c.qb.SetColorTexture, c.qb, qc[1], qc[2], qc[3], 0.9)
-  c.name:SetText(name); c.name:SetTextColor(qc[1], qc[2], qc[3])
+  c.name:SetText(name); c.name:SetTextColor(rgb(ns.QTEXT[q or x.d.q or 1] or qc))
   local slotTxt = x.d.loc and _G[x.d.loc] or nil
   local sub
   if C_Item and C_Item.GetItemInfoInstant then
