@@ -33,6 +33,10 @@ check("panel() sans backdrop : rien à faire", pcall(T.panel, CreateFrame("Frame
 
 -- Les fenêtres qui s'en servent s'ouvrent
 check("guide des améliorations", pcall(ns.ShowGuide, ns, "quest"))
+-- (le dernier onglet dépassait du bord droit de la fenêtre)
+local tw, n = 0, 0
+for _, tb in pairs(WFOGuideFrame.tabs) do tw = tw + (tb:GetSize()); n = n + 1 end
+check("guide : les sept onglets tiennent entre les marges", n == 7 and 14 + tw + 4 * (n - 1) <= 560 - 14, tw)
 check("fenêtre d'export", pcall(function() if ns.ShowExport then ns:ShowExport("x", "titre") end end))
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

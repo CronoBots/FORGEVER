@@ -27,7 +27,7 @@ check("absente", st("Absente") == "Absent · Orgrimmar", st("Absente"))
 check("occupé, zone inconnue", st("Brakk") == "Occupé", st("Brakk"))
 check("hors ligne depuis des mois", st("Loin01") == "Hors ligne depuis 3 mois", st("Loin01"))
 LAST = { 0, 0, 1, 5 }; check("… un jour, au singulier", st("Loin01") == "Hors ligne depuis 1 jour", st("Loin01"))
-LAST = { 0, 0, 0, 0 }; check("… moins d'une heure", st("Loin01") == "Hors ligne depuis moins d'une heure", st("Loin01"))
+LAST = { 0, 0, 0, 0 }; check("… moins d'une heure", st("Loin01") == "Hors ligne depuis moins d'1 h", st("Loin01"))
 local keep = GetGuildRosterLastOnline; GetGuildRosterLastOnline = nil
 check("fonction du jeu absente : « Hors ligne »", st("Loin01") == "Hors ligne", st("Loin01")); GetGuildRosterLastOnline = keep
 

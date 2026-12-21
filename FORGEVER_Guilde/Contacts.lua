@@ -36,7 +36,7 @@ local function since(r)
   if ns.isNum(m) and m > 0 then return say(m, ns.FrEn("mois", "month"), ns.FrEn("mois", "months")) end
   if ns.isNum(d) and d > 0 then return say(d, ns.FrEn("jour", "day"), ns.FrEn("jours", "days")) end
   if ns.isNum(h) and h > 0 then return say(h, ns.FrEn("heure", "hour"), ns.FrEn("heures", "hours")) end
-  if ns.isNum(h) then return ns.FrEn("moins d'une heure", "less than an hour") end
+  if ns.isNum(h) then return ns.FrEn("moins d'1 h", "less than an hour") end -- (« d'une heure » dépassait de la colonne)
 end
 ns._ContactSince = since -- (tests)
 

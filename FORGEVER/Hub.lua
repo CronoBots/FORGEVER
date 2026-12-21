@@ -620,7 +620,8 @@ ns.Theme = { skin = function() return skin() end, accent = function() return acc
 function ns.Theme.panel(f, fill, line, alpha)
   if not (f and f.SetBackdrop) then return f end
   local sk = skin()
-  if f.NineSlice and f.NineSlice.Hide then f.NineSlice:Hide() end
+  local nine = rawget(f, "NineSlice")
+  if type(nine) == "table" and nine.Hide then nine:Hide() end
   pcall(f.SetBackdrop, f, { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
   local c, b = fill or ns._Tones().card, line or sk.border
   if f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], alpha or 0.97) end

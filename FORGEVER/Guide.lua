@@ -362,8 +362,8 @@ end
 ---------------------------------------------------------------------------
 -- Fenêtre du guide
 ---------------------------------------------------------------------------
-local TABS = { { "progress", "Progression" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
-  { "rep", "Réputations" }, { "craft", "Métiers" }, { "other", "Autres" } }
+local TABS = { { "progress", "Progression", 86 }, { "dungeon", "Donjons", 76 }, { "raid", "Raids", 54 }, { "quest", "Quêtes", 62 },
+  { "rep", "Réputations", 90 }, { "craft", "Métiers", 86 }, { "other", "Autres", 54 } } -- (largeurs : 532 en tout avec les écarts, la fenêtre moins ses marges)
 local guide
 
 -- Texte de l'onglet affiché ; note s'il manquait un nom d'objet, et l'état de l'équipement pour lequel il est fait
@@ -394,7 +394,7 @@ function ns:ShowGuide(tab)
     f.tabs = {}
     for _, def in ipairs(TABS) do
       local b = ns.TrFS(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
-      b:SetSize(def[1] == "progress" and 92 or 72, 22)
+      b:SetSize(def[3], 22)
       if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
       b:SetText(def[2])
       if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
