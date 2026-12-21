@@ -85,8 +85,8 @@ GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
 ns.db.navCollapsed = true -- (infobulle seulement menu replié, 21/12/2026)
 hub.navButtons["g:overview"]._scripts.OnEnter(hub.navButtons["g:overview"])
 ns.db.navCollapsed = nil
-check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Membres / Qui est là") ~= nil
-  and tipLines[3]:find("Tous les membres", 1, true) and tipLines[4]:find("Leur équipement", 1, true) and tipLines[#tipLines]:find("en ligne", 1, true), table.concat(tipLines, " / "))
+check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Vue d'ensemble / En ligne") ~= nil
+  and tipLines[#tipLines]:find("en ligne", 1, true), table.concat(tipLines, " / "))
 hub.navButtons["g:overview"]._scripts.OnLeave(hub.navButtons["g:overview"])
 check("roue des réglages : sans texte", info("settings") == "")
 local G = ns:GuildDB()
@@ -116,9 +116,9 @@ for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts
 end
 ns:ShowHub("g:members")
 check("bande des onglets présente", shown(d.band))
-local b = hub.navButtons["g:overview"]
+local b = hub.navButtons["g:members"]
 check("page ouverte : plaque de la couleur de la bande, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
-check("les autres : sans fond", not shown(hub.navButtons.bags.bg) and not hub.navButtons.bags.gem:IsShown())
+check("les autres : sans fond", not shown(hub.navButtons.bags.bg))
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end
 check("ligne au repos : un filet, sans plaque (21/12/2026, listes plus lisibles)", row ~= nil and not shown(row.bg) and row.sep:IsShown())

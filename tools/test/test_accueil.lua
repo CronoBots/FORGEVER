@@ -16,7 +16,7 @@ ns:ShowHub("home"); RunTimers()
 local hub = WFOHubFrame
 local v = hub.homeView
 check("la page s'affiche", v and v:IsShown() and not tostring(hub.free._text):find("pas pu", 1, true), hub.free._text)
-check("ni titre, ni boutons, ni bande vide au-dessus", not hub.pageTitle:IsShown() and hub.noTabs == true and not hub.toolButtons[1])
+check("ni titre, ni boutons, ni bande vide au-dessus", not hub.pageTitle:IsShown() and not hub.toolButtons[1])
 check("ton nom complet", (v.hero.name._text or ""):find("Drakotan", 1, true) ~= nil, v.hero.name._text)
 check("la part du meilleur équipement", (v.hero.pct._text or ""):find("^%d+ ?%%$") ~= nil, v.hero.pct._text)
 check("les derniers jours : deux barres, la plus récente à droite", v.hero.days[14]:IsShown() and v.hero.days[13]:IsShown() and not v.hero.days[12]:IsShown() and v.hero.days[14].e.pct == 44)
@@ -43,7 +43,7 @@ ns.db.hiddenPages = nil
 v.foot[1]._scripts.OnClick(v.foot[1]); RunTimers()
 check("clic sur une carte : sa page", hub.page ~= "home", hub.page)
 ns:ShowHub("gear"); RunTimers()
-check("page à onglets : la rangée revient", hub.noTabs == false)
+check("Équipement : son titre et son onglet", hub.pageTitle:IsShown() and hub.subject[1] == "gear")
 
 if EN then
   ns:ShowHub("home"); RunTimers()

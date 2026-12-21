@@ -44,13 +44,15 @@ check("réglages depuis la guilde : la même page", clean(WFOHubFrame.pageTitle.
 ns:ShowHub("settings:perso")
 check("réglages depuis Mon personnage : la même page", clean(WFOHubFrame.pageTitle._text) == "Réglages")
 
--- 4) Petite roue après le titre d'une page : ses réglages
+-- 4) Une seule roue, en haut : les réglages de la page ouverte ; dans les Réglages, retour à cette page
 ns:ShowHub("bags")
-local g = WFOHubFrame.pageGear
-check("roue affichée sur la page Sacs", g and g:IsShown() and g.key == "sacs", g and g.key)
+local g = WFOHubFrame.gearButton
+check("roue en haut, plus de roue après le titre", type(g) == "table" and rawget(WFOHubFrame, "pageGear") == nil)
 g._scripts.OnClick(g, "LeftButton")
-check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "sacs", ns._ConfortPage.cat)
-check("pas de roue sur les réglages", not g:IsShown())
+check("clic sur la roue : le sujet des réglages", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "sacs" and g.active, ns._ConfortPage.cat)
+g._scripts.OnClick(g, "LeftButton")
+check("un autre clic : retour à la page", WFOHubFrame.page == "bags" and not g.active, WFOHubFrame.page)
+ns:ShowHub("settings")
 
 -- 5) La page : cinq onglets, leurs sujets l'un sous l'autre, un clic en ouvre un (21/12/2026, « Sujets regroupés ») ; recherche, options qui en dépendent, réglages de départ
 local v = WFOHubFrame.settingsView

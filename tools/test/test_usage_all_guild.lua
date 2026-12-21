@@ -5,7 +5,7 @@ ns:ShowHub("guild")
 local f = WFOHubFrame
 assert(f.navGuild, "menu de la guilde dans l'addon complet")
 -- (21/12/2026 : un seul menu, par sujet ; la guilde est l'un d'eux)
-assert(f.navButtons["g:overview"] and f.navButtons.home and f.navButtons.profs, "menu unique, par sujet")
+assert(f.navButtons["g:overview"] and f.navButtons.home and f.navButtons.recipes, "menu unique, par sujet")
 for _, t in ipairs({ "g:overview", "g:members", "g:classes", "g:me", "g:events", "g:att", "g:gear", "g:crafts", "g:cds", "g:bank" }) do
   ns:ShowHub(t)
   assert(f.page == "guild", t)

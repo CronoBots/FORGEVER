@@ -52,8 +52,12 @@ ns:MyChars()["Zelina Hurlesang"] = { class = "MAGE", level = 18 }
 
 local hub
 ns:ShowHub("heritage"); hub = WFOHubFrame
-local function navKeys() local t = {}; for _, v in ipairs(hub.titleViews.entry and hub.titleViews.entry.views or {}) do t[#t + 1] = v[1] end return table.concat(t, " ") end
-check("titre : résumé, guide, catégories du jeu, statistiques", navKeys() == "her:summary her:guide her:cat:15596 her:cat:15586 her:cat:15568 her:cat:15595 her:stats", navKeys())
+local function navKeys() local t = {}; for _, o in ipairs(hub.topNav.row) do if o.b then t[#t + 1] = o.b.key end end return table.concat(t, " ") end
+check("à gauche, sous Héritage : guide, catégories du jeu, statistiques", navKeys():find("heritage her:guide her:cat:15596 her:cat:15586 her:cat:15568 her:cat:15595 her:stats", 1, true) ~= nil and hub.navButtons.heritage.bar:IsShown(), navKeys())
+hub.navButtons["her:guide"]._scripts.OnClick(hub.navButtons["her:guide"])
+check("clic sur le guide : sa ligne allumée, pas celle d'Héritage", hub.secView == "her:guide" and hub.navButtons["her:guide"].bar:IsShown() and not hub.navButtons.heritage.bar:IsShown())
+ns:ShowHub("home"); check("ailleurs : plus de catégories", hub.navButtons["her:guide"] == nil)
+ns:ShowHub("her:summary")
 check("entrée Héritage dans le menu du personnage", hub.page == "heritage" and hub.navButtons.heritage ~= nil and hub.side == "perso")
 local function shownRows()
   local out = {}

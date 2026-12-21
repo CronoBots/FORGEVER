@@ -36,10 +36,8 @@ local names = {}
 for _, s in ipairs(secs) do names[#names + 1] = s.label end
 check("sections : le personnage (son nom), Guilde", #names == 2 and names[2] == "Guilde" and names[1] ~= "Hauts faits" and names[1] ~= "", table.concat(names, " | "))
 -- (21/12/2026 : plus de bascule dans l'en-tête, personnage et guilde dans le même menu à gauche)
-local anyTab = false
-for _, b in pairs(hub.sections) do if b:IsShown() then anyTab = true end end
 ns:ShowHub("upgrades")
-check("plus de bascule dans l'en-tête ; la guilde est une entrée du menu", not anyTab and hub.navButtons.upgrades ~= nil and hub.navButtons["g:overview"] ~= nil)
+check("plus de bascule dans l'en-tête ; la guilde est une entrée du menu", rawget(hub, "sections") == nil and hub.navButtons.upgrades ~= nil and hub.navButtons["g:overview"] ~= nil)
 hub.navButtons["g:overview"]._scripts.OnClick(hub.navButtons["g:overview"], "LeftButton")
 check("entrée « Guilde » : sa page, le même menu", hub.page == "guild" and hub.navGuild and hub.navButtons.upgrades ~= nil)
 hub.navButtons.upgrades._scripts.OnClick(hub.navButtons.upgrades, "LeftButton")
@@ -62,13 +60,13 @@ check("/wfo minimap : bouton caché", not P:IsShown())
 SlashCmdList.WFOPTIMIZER("minimap")
 check("/wfo minimap : revenu", P:IsShown())
 
--- Guilde seulement : une seule section, la rangée disparaît
+-- Guilde seulement : une seule section
 local realMode = ns.UsageMode
 ns.UsageMode = function() return "guild" end
 ns:ShowHub("guild")
 names = {}
 for _, s in ipairs(ns._HubSections()) do names[#names + 1] = s.label end
-check("une seule section : pas de rangée", table.concat(names, " | ") == "Guilde" and not (rawget(hub.sections, "guild") and hub.sections.guild:IsShown()), table.concat(names, " | "))
+check("une seule section", table.concat(names, " | ") == "Guilde", table.concat(names, " | "))
 ns.UsageMode = realMode; hub:Hide()
 
 -- Icône : le logo FORGEVER, quelle que soit la classe

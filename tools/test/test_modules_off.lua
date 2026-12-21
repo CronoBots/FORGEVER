@@ -102,9 +102,9 @@ ADDON_STATE = {}
 -- Classements : la page du bouton (vitesse des donjons) en premier, puis JcJ et hauts faits
 local order = {}
 for _, e in ipairs(n.NavOrdered(true)) do
-  if e[1] == "g:speed" then for _, v in ipairs(e.views) do order[#order + 1] = v[1] end end
+  if e[1] == "ranks" then for _, k in ipairs(e[4]) do order[#order + 1] = k end end
 end
-check("Classements : vitesse des donjons (page du bouton), puis JcJ, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
+check("Classements : vitesse des donjons, puis JcJ, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
 -- Le zip de CurseForge emporte chaque module
 local pkg = io.open(".pkgmeta"):read("a")
 for _, m in ipairs(FORGEVER_MODULES) do check(m .. " dans le zip (.pkgmeta)", pkg:find("FORGEVER/" .. m .. ": " .. m, 1, true) ~= nil) end

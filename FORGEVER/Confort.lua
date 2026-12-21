@@ -32,7 +32,7 @@ ns.CONFORT_CATS = {
   { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, caméra, fenêtres du jeu et de FORGEVER, manette." },
   { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, duels, invocations, fenêtre de discussion." },
   { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
-  { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "L'ordre du menu, et les onglets de chaque sujet." },
+  { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "L'ordre des onglets du haut, et les pages de chaque sujet." },
   { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
 }
 

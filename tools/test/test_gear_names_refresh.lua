@@ -56,7 +56,7 @@ ns.RefreshHubItems = realRefresh
 
 -- Textes de la page qui tiennent sur une ligne, menu sans nom coupé
 check("sous-titre de la page Équipement court (une ligne)", #hub.pageSub:GetText() <= 110)
-check("menu : noms courts, noms complets dans l'infobulle", hub.navButtons.transmog.label:GetText() == "Transmo" and hub.navButtons.transmog.title == "Transmogrification")
+check("menu : noms courts", hub.navButtons.transmog.label:GetText() == "Transmo")
 -- Colonnes de pièces sur toute la hauteur : la dernière sur la même ligne que les armes
 local a = hub.armory
 check("colonnes sur toute la hauteur du cadre (dernière pièce à la ligne des armes)",

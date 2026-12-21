@@ -142,7 +142,7 @@ local function topicRow(k, side)
 end
 -- Dans l'ordre du menu (21/12/2026, choix « Tout devient activable ») : un interrupteur par sujet, qu'il vienne d'un
 -- module ou non ; puis les modules sans entrée à eux dans le menu
-local TOPICS = { "gear", "transmog", "talents", "pets", "upgrades", "instances", "pvp", "cquests", "achievements", "heritage", "bags", "ah", "profs", "chars" }
+local TOPICS = { "gear", "upgrades", "transmog", "talents", "pets", "bags", "ah", "chars", "instances", "pvp", "profs", "cquests", "achievements", "heritage" }
 local TOPIC_KEY = {} -- sujet du menu → clé de son interrupteur
 local usedRows = { part("perso", "Mon personnage", "Tes pages et tes aides. Coupe ce qui ne te sert pas : ça quitte le menu, l'accueil et la recherche.") }
 do
@@ -315,14 +315,10 @@ if onlyGuild then
   -- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)
   function ns._GuildMenuRowsRefresh() ns.ConfortSetRows(guildMenuRows, menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })) end
 end
--- Ordre des boutons : un clic met une page en premier ; « Ordre de départ » remet tout comme avant
+-- Ordre des onglets du haut : un clic en met un en premier, juste après l'accueil ; « Ordre de départ » remet tout comme avant
 local function orderMenu(anchor, guildMenu)
-  local skip = guildMenu and { settings = true, ["g:overview"] = true } or { home = true, settings = true }
-  for _, n in ipairs(ns.NavOrdered(guildMenu)) do if n[1] and not HX.viewOn(n[1]) then skip[n[1]] = true end end
   local entries = { { "_reset", ns.FrEn("Ordre de départ", "Default order") } }
-  for _, n in ipairs(ns.NavOrdered(guildMenu)) do
-    if n[1] and not n.pin and not n.header and not skip[n[1]] then entries[#entries + 1] = { n[1], ns.Tr(n.title or n[2]) } end
-  end
+  for _, s in ipairs(HX.subjects()) do if s[1] ~= "home" then entries[#entries + 1] = { s[1], ns.Tr(s[2]) } end end
   ns._OpenChoiceMenu(anchor, entries, function(k)
     ns.NavMoveFirst(guildMenu, k ~= "_reset" and k or nil)
     ns._BuildNav(hub)
@@ -331,10 +327,10 @@ local function orderMenu(anchor, guildMenu)
   end)
 end
 ns.ConfortDefine("menu", "Ordre du menu", {
-  { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, false) end },
+  { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, false) end },
 }, 5).side = "perso"
 if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
-  { key = "navOrderGuild", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, true) end },
+  { key = "navOrderGuild", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, true) end },
 }).side = "guild" end
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
@@ -397,16 +393,16 @@ rankingKeyOnce()
 local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
   info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
-  info("help:sections", "Menu de gauche", "Ton personnage en haut, ta guilde en dessous. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
+  info("help:sections", "Menu", "Un onglet en haut par sujet, ses pages à gauche. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
-  info("help:title", "Onglets au-dessus d'une page", "Les autres pages du même sujet."),
+  info("help:gear", "Roue en haut de la fenêtre", "Les réglages, ouverts sur ceux de la page affichée. Un autre clic te ramène à ta page."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
 }, 10).side = "perso"
 ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
   info("help:gmini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer", function() return sideOn("perso") end),
-  info("help:gtitle", "Onglets au-dessus d'une page", "Les autres pages du même sujet.", function() return sideOn("perso") end),
-  info("help:gme", "Ma fiche", "Membres › Ma fiche : ton rôle, et ce que la guilde voit de toi."),
-  info("help:avail", "Disponibilités", "Raids › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:gtitle", "Menu", "Un onglet en haut par sujet, ses pages à gauche.", function() return sideOn("perso") end),
+  info("help:gme", "Ma fiche", "Ma fiche : ton rôle, et ce que la guilde voit de toi."),
+  info("help:avail", "Disponibilités", "Guilde › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {
@@ -777,10 +773,11 @@ end
 ---------------------------------------------------------------------------
 -- Page
 ---------------------------------------------------------------------------
+local navRow = {} -- les cinq parties, dans la liste de gauche
 local function build()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetAllPoints(hub.body)
-  v.nav, v.rows = {}, {} -- (nav : les cinq onglets)
+  v.nav, v.rows = navRow, {}
   v.measure = text(v, "GameFontHighlightSmall", 12); v.measure:SetWordWrap(true); v.measure:SetSpacing(2); v.measure:SetWidth(LIST_W - TEXT_X - 14); v.measure:SetAlpha(0)
   v.measure:SetPoint("TOPLEFT", LIST_X, TOP)
   v:EnableMouseWheel(true)
@@ -796,34 +793,37 @@ function state.open(key)
   state.cat, state.off = key, 0
   ns:ShowHub("settings")
 end
-local function drawNav(v, per, q)
-  local x = 0
+function ns._SettingsRow()
+  local out = {}
   for i, t in ipairs(ns.CONFORT_TABS) do
-    local b, cats, n = v.nav[i], tabCats(i), 0
+    local b, cats = navRow[i], tabCats(i)
     if not b then
-      b = makeButton(v, "", 120, 30, function(self)
+      b = ns._PartButton("set:" .. i, t.label, t.icon, function(self)
         hub.query = nil
         state.cat, state.off, state.focus, state.shut = self.first, 0, false, true
         ns:ShowHub("settings")
-      end, "tab")
-      b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(18, 18); b.ic:SetPoint("LEFT", 9, 0); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.ic:SetTexture(t.icon)
-      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 6, 0)
-      v.nav[i] = b
+      end)
+      navRow[i] = b
     end
-    for _, c in ipairs(cats) do n = n + (per[c.key] or 0) end
     b.first = cats[1] and cats[1].key
-    b:SetShown(b.first ~= nil)
-    if b.first then
-      -- (recherche : le nombre de réglages trouvés dans chaque onglet)
-      b.text:SetText(ns.Tr(t.label) .. (q ~= "" and n > 0 and "  |cff8a94a6" .. n .. "|r" or ""))
-      local tw = b.text:GetStringWidth()
-      b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 42))
-      b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, 9)
+    if b.first then out[#out + 1] = b else b:Hide() end
+  end
+  return out
+end
+local function drawNav(per, q)
+  for i in ipairs(ns.CONFORT_TABS) do
+    local b, n = navRow[i], 0
+    if b and b.first then
+      for _, c in ipairs(tabCats(i)) do n = n + (per[c.key] or 0) end
+      -- (recherche : le nombre de réglages trouvés dans chaque partie)
+      local found = q ~= "" and n > 0
+      b.badge.text:SetText(found and tostring(n) or ""); b.badge:SetWidth(n > 9 and 25 or 17); b.badge:SetShown(found)
       b:SetAlpha(q ~= "" and n == 0 and 0.45 or 1)
-      b:SetActive(q == "" and tabOf(state.cat) == i)
-      x = x + b:GetWidth() + 6
+      b.active = q == "" and tabOf(state.cat) == i
+      ns.StyleNavButton(b)
     end
   end
+  ns._FitTopNav(hub.topNav)
 end
 draw = function()
   local v = hub and hub.settingsView
@@ -870,7 +870,7 @@ draw = function()
   v.bar:Set(state.off, n, maxOff + n)
   v.none:SetText(#list == 0 and "Aucun réglage ne correspond à « " .. q .. " »." or "")
   v.none:SetTextColor(rgb(skin().muted))
-  drawNav(v, per, q)
+  drawNav(per, q)
   -- Compteur de la barre de recherche
   local found = 0
   for _, k in pairs(per) do found = found + k end

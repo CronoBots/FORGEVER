@@ -60,9 +60,10 @@ ns:ShowHub("settings")
 check("Réglages : version et taille au bout des onglets", hub.sizeBar:IsShown() and hub.version:GetText():find("Version", 1, true) == 1)
 ns:ShowHub("home")
 check("et cachées en repartant", not hub.sizeBar:IsShown())
+-- (21/12/2026 : le logo, le nom et la spé sont en haut de la fenêtre ; menu replié, rien n'y change)
+hd.brand:Show(); hd.low:Show()
 ns.db.navCollapsed = true; ns._PlaceNav()
-check("menu replié : le logo seul", hd.logo:IsShown() and not hd.brand:IsShown() and not hd.low:IsShown())
+check("menu replié : la ligne du haut ne change pas", hd.logo:IsShown() and hd.brand:IsShown() and hd.low:IsShown())
 ns.db.navCollapsed = nil; ns._PlaceNav()
-check("déplié : nom et spé", hd.brand:IsShown() and hd.low:IsShown())
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("EN-TÊTE GUILDE OK") end

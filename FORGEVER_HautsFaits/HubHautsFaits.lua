@@ -87,7 +87,7 @@ NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_BannerPVP_01" }
 ns.ACH_NAV = NAV
 if ns.AddHubSection then
   ns.AddHubSection({ key = "ach", label = "Hauts faits", icon = I .. "Achievement_Level_60", page = "achievements", prefix = "ach:", nav = NAV,
-    inPerso = true, first = "ach:summary", desc = "La collection d'origine, faits et à faire" })
+    inPerso = true, column = true, --[[ ses catégories sont dans la page ]] first = "ach:summary", desc = "La collection d'origine, faits et à faire" })
 end
 
 ns.DeferModule("any", function()
