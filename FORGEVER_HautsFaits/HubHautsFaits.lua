@@ -262,6 +262,7 @@ local function dateText(when) return date(FrEn("%d/%m/%y", "%m/%d/%y"), when) en
 local function build(host)
   local p = CreateFrame("Frame", nil, host or hub.body)
   p.char, p.redraw, p.lastView, p.W = host ~= nil, false, false, false
+  if host then p:SetFrameStrata("HIGH"); p:SetFrameLevel(700) end -- (avant ses enfants, posés à partir de ce niveau)
   local CW, foot = host and 170 or CW, host and 2 or 32
   p.CW = CW
   if not host then
@@ -706,7 +707,7 @@ local function drawSummary(g)
     b:Show()
     y = y - 47
   end
-  y = y - 26
+  y = y - (P.char and 8 or 26) -- (fenêtre du personnage, moins haute : toutes les barres tiennent)
   head(2, FrEn("Aperçu de la progression", "Progress Overview"), y, w)
   y = y - 32
   local _, n, total = ns.AchievementTotals()
@@ -1009,11 +1010,17 @@ local function buildHost()
   host:SetFrameLevel(type(pc) == "table" and math.max(1, pc:GetFrameLevel() - 12) or 388) -- (contenu du jeu en dessous ; portrait 400, bordure 500, titre et croix 510)
   host:EnableMouse(true); host:EnableMouseWheel(true); host:SetScript("OnMouseWheel", function() end)
   host.bg = host:CreateTexture(nil, "BACKGROUND", nil, -4); host.bg:SetAllPoints(); host.bg:SetColorTexture(0.07, 0.05, 0.04, 1)
-  host.title = fs(host, "GameFontNormal"); host.title:SetPoint("TOPLEFT", 62, -8); host.title:SetJustifyH("LEFT")
-  host.sub = fs(host, "GameFontHighlightSmall"); host.sub:SetPoint("TOPLEFT", host.title, "BOTTOMLEFT", 0, -3); host.sub:SetJustifyH("LEFT"); host.sub:SetTextColor(0.75, 0.7, 0.62)
+  -- Couche haute : le jeu y met son niveau, ses statistiques et ses compétences, par-dessus sa propre fenêtre
+  -- (21/12/2026, « incroyable mais bug d'affichage »). Le haut s'arrête au portrait, qui reste devant.
+  local top = CreateFrame("Frame", nil, host); host.top = top
+  top:SetPoint("TOPLEFT", 58, 0); top:SetPoint("TOPRIGHT", -2, 0); top:SetHeight(40)
+  top:SetFrameStrata("HIGH"); top:SetFrameLevel(700); top:EnableMouse(true)
+  top.bg = top:CreateTexture(nil, "BACKGROUND"); top.bg:SetAllPoints(); top.bg:SetColorTexture(0.07, 0.05, 0.04, 1)
+  host.title = fs(top, "GameFontNormal"); host.title:SetPoint("TOPLEFT", host, "TOPLEFT", 62, -8); host.title:SetJustifyH("LEFT")
+  host.sub = fs(top, "GameFontHighlightSmall"); host.sub:SetPoint("TOPLEFT", host.title, "BOTTOMLEFT", 0, -3); host.sub:SetJustifyH("LEFT"); host.sub:SetTextColor(0.75, 0.7, 0.62)
   -- Tous, obtenus, à faire : un clic passe au suivant
-  local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate"); host.filter = b
-  b:SetSize(130, 22); b:SetPoint("TOPRIGHT", -8, -9)
+  local b = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); host.filter = b
+  b:SetSize(130, 22); b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -8, -9)
   b:SetScript("OnClick", function()
     for i, x in ipairs(FILTERS) do if x[1] == filter then filter = FILTERS[i % #FILTERS + 1][1]; break end end
     charOpen(host.view)
@@ -1021,8 +1028,8 @@ local function buildHost()
   host.view = "ach:summary"
   local p = build(host)
   panels.char = p
-  p:SetScale(SC)
-  p:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -40 / SC); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+  p:SetScale(SC); p:EnableMouse(true)
+  p:SetPoint("TOPLEFT", host, "TOPLEFT", 2 / SC, -40 / SC); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -2 / SC, 2 / SC)
   p.points:ClearAllPoints(); p.points.title:Hide()
   host:Hide()
   -- Un autre onglet, la fenêtre refermée ou un autre volet du jeu : les hauts faits se retirent
@@ -1042,8 +1049,8 @@ charOpen = function(view)
   w = (ns.isNum(w) and w > 100) and w or 625
   local sc = w < 500 and 0.74 or SC
   local p = panels.char
-  if sc ~= p:GetScale() then p:SetScale(sc); p:ClearAllPoints(); p:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -40 / sc); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0) end
-  p.W = w / sc
+  if sc ~= p:GetScale() then p:SetScale(sc); p:ClearAllPoints(); p:SetPoint("TOPLEFT", host, "TOPLEFT", 2 / sc, -40 / sc); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -2 / sc, 2 / sc) end
+  p.W = (w - 4) / sc
   local _, key = titleOf(view)
   p.points:SetShown(w >= 500)
   p.points:ClearAllPoints(); p.points:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", key and -154 or -6, 1)

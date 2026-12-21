@@ -213,6 +213,7 @@ do
   local real = CreateFrame
   CreateFrame = function(kind, name, parent, tpl, ...)
     local b = real(kind, name, parent, tpl, ...)
+    b.SetFrameStrata = function(self, v) self._strata = v end; b.SetFrameLevel = function(self, v) self._lv = v end
     if tpl == "LargeSideTabButtonTemplate" then
       b.Icon = b:CreateTexture(); b.SetFillToInterior = function() end; b.SetChecked = function() end
       b.SetCustomOnMouseUpHandler = function(self, fn) self.up = fn end; b.SetPoint = function(self, _, rel) self.rel = rel end
@@ -235,6 +236,7 @@ do
   WFOHubFrame:Hide(); b.up(b, "LeftButton", true)
   local p = ns._AchPanel(true)
   local tt = CharacterFrame.TitleContainer.TitleText
+  check("au-dessus de ce que le jeu met en couche haute (niveau, statistiques, compétences)", p._strata == "HIGH" and p._lv > 520 and p:GetParent().top._strata == "HIGH" and p:GetParent().top._lv > 520)
   check("un clic : les hauts faits dans la fenêtre du personnage, pas dans FORGEVER", ns.AchCharShown() and p:IsShown() and not WFOHubFrame:IsShown())
   check("son titre et son onglet le disent", clean(tt:GetText()) == "Hauts faits" and not t2.SelectedTexture:IsShown())
   local cat
