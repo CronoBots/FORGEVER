@@ -429,7 +429,7 @@ GUILD_TABS.overview = function()
       onClick = function() ns:ShowHub("g:events") end }
   else
     list[#list + 1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-      sub = ns:IsOfficer() and "Crée la prochaine dans « Raids »." or "Les officiers la créent dans « Raids » ; indique tes disponibilités en attendant.",
+      sub = ns:IsOfficer() and "Crée la prochaine dans « Prochains raids »." or "Les officiers la créent dans « Prochains raids ». Indique tes disponibilités en attendant.",
       onClick = function() ns:ShowHub(ns:IsOfficer() and "g:events" or "g:avail") end }
   end
   -- En ligne maintenant

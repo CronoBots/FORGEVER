@@ -39,12 +39,9 @@ check("sections : le personnage (son nom), Guilde", #names == 2 and names[2] == 
 local anyTab = false
 for _, b in pairs(hub.sections) do if b:IsShown() then anyTab = true end end
 ns:ShowHub("upgrades")
-local gh = hub.topNav.heads.guild
-check("plus de bascule dans l'en-tête ; la guilde repliée à son titre dans le menu", not anyTab and hub.navButtons.upgrades ~= nil and hub.navButtons["g:members"] == nil and gh and gh:IsShown())
-gh._scripts.OnClick(gh, "LeftButton")
-check("titre de la guilde : sa page, son groupe déplié, celui du personnage replié", hub.page == "guild" and hub.navGuild and hub.navButtons["g:members"] ~= nil and hub.navButtons.upgrades == nil)
-local ph = hub.topNav.heads.perso
-ph._scripts.OnClick(ph, "LeftButton")
+check("plus de bascule dans l'en-tête ; la guilde est une entrée du menu", not anyTab and hub.navButtons.upgrades ~= nil and hub.navButtons["g:overview"] ~= nil)
+hub.navButtons["g:overview"]._scripts.OnClick(hub.navButtons["g:overview"], "LeftButton")
+check("entrée « Guilde » : sa page, le même menu", hub.page == "guild" and hub.navGuild and hub.navButtons.upgrades ~= nil)
 hub.navButtons.upgrades._scripts.OnClick(hub.navButtons.upgrades, "LeftButton")
 check("entrée du personnage : sa page", hub.page == "upgrades" and not hub.navGuild)
 hub:Hide()

@@ -32,11 +32,11 @@ ns:ShowHub("guild")
 ns:ShowHub("settings")
 ns:SetConfort("page:g:bank", false)
 hub = WFOHubFrame
-check("« Banque de guilde » masquée du menu de la guilde", hub.navGuild and hub.navButtons["g:bank"] == nil and hub.navButtons["g:crafts"] ~= nil)
+check("« Banque de guilde » éteinte", not ns.PageOn("g:bank") and ns.PageOn("g:gear"))
 heads, keys = shown()
 check("toujours les réglages, page à réafficher", hub.page == "settings" and keys["page:g:bank"] and ns:Confort("page:g:bank") == false)
 ns:SetConfort("page:g:bank", true)
-check("réaffichée", WFOHubFrame.navButtons["g:bank"] ~= nil)
+check("rallumée", ns.PageOn("g:bank"))
 
 -- 3) Anciennes adresses (« settings:guild », « settings:perso ») : la même page
 ns:ShowHub("settings:guild")

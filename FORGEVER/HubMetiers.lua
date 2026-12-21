@@ -627,7 +627,7 @@ ns._ShowRecipe = function(_, spell) showRecipe(spell) end
 -- Page de la liste de courses, depuis la petite fenêtre de suivi
 function ns:OpenCraftList()
   if not hub then self:ShowHub() end
-  local p = PAGE_FUNCS.profs and hub.side ~= "guild" and "profs" or (PAGE_FUNCS.guild and "guild") or "profs"
+  local p = PAGE_FUNCS.profs and not ns.GuildOnlyMode() and "profs" or (PAGE_FUNCS.guild and "guild") or "profs"
   if p == "guild" then hub.side, hub.gtab, hub.gCraftView, hub.gRecipes = "guild", "crafts", "shop", false else hub.profTab = "list" end
   self:ShowHub(p)
 end

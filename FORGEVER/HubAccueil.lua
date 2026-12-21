@@ -34,13 +34,13 @@ local function todoRows()
   end
   if worst < 0.25 then
     add({ key = "todo:repair", title = "Équipement abîmé", icon = "Trade_BlackSmithing", sub = "Répare avant ton prochain donjon.",
-      right = string.format("%.0f %%", worst * 100), rightColor = BAD, onClick = function() ns:ShowHub("gear") end })
+      right = string.format("%.0f %%", worst * 100), rightColor = BAD, onClick = ns.PageOn("gear") and function() ns:ShowHub("gear") end or nil })
   end
   if C_Container and free <= 4 then
     add({ key = "todo:bags", title = "Sacs presque pleins", icon = "INV_Misc_Bag_08", sub = "Passe chez un marchand pour faire de la place.",
-      right = ns.N(free, "place libre", "places libres"), rightColor = WARN, onClick = function() ns:ShowHub("bags") end })
+      right = ns.N(free, "place libre", "places libres"), rightColor = WARN, onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
   end
-  local missing = ns:MissingEnchants() or {}
+  local missing = ns.PageOn("gear") and ns:MissingEnchants() or {}
   if #missing > 0 then
     local names = {}
     for i = 1, math.min(3, #missing) do names[i] = ns.Tr(slotLabel(missing[i])) end
@@ -48,7 +48,7 @@ local function todoRows()
       sub = table.concat(names, ", ") .. (#missing > 3 and "…" or ""), right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("gear") end })
   end
   local learn = tonumber((hub.pageCounts or {}).trainer) or 0
-  if learn > 0 then
+  if learn > 0 and ns.PageOn("trainer") then
     add({ key = "todo:learn", title = ns.N(learn, "sort à apprendre", "sorts à apprendre"), icon = "INV_Misc_Book_11",
       sub = "Chez ton maître de classe", right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("trainer") end })
   end
@@ -85,9 +85,8 @@ end
 ---------------------------------------------------------------------------
 local function footCards()
   local out = {}
-  local function shown(page) return ns._ViewOk(page) and not ((ns.db.hiddenPages or {})[page]) end
   local function add(page, title, value, icon, color)
-    if value and shown(page) and #out < 4 then out[#out + 1] = { page = page, title = title, value = value, icon = ICON .. icon, color = color } end
+    if value and ns.PageOn(page) and #out < 4 then out[#out + 1] = { page = page, title = title, value = value, icon = ICON .. icon, color = color } end
   end
   local function try(fn) local ok, a, b = pcall(fn); if ok then return a, b end end
   if (UnitLevel("player") or 0) >= 60 then
@@ -106,7 +105,7 @@ local function footCards()
   if mine > 0 then add("profs", "Métiers", ns.N(mine, "recharge prête", "recharges prêtes"), "Trade_Alchemy", GOOD)
   elseif soon then add("profs", "Métiers", ns.FrEn("prêt dans ", "ready in ") .. ns.CooldownShortWait(soon), "Trade_Alchemy")
   else add("profs", "Métiers", "Tes recettes", "Trade_BlackSmithing") end
-  if not ns._ViewOk("saves") or (UnitLevel("player") or 0) < 60 then add("instances", "Donjons", "Boss, butin et quêtes", "INV_Misc_Key_10") end
+  if not ns.PageOn("saves") or (UnitLevel("player") or 0) < 60 then add("instances", "Donjons", "Boss, butin et quêtes", "INV_Misc_Key_10") end
   add("pvp", "JcJ", try(function()
     local r = ns:PvPRank()
     if r > 0 then return ns.FrEn("Rang ", "Rank ") .. r end
@@ -154,7 +153,7 @@ local function build(v)
     local x = GetCursorPosition()
     local still = self.downX and math.abs(x - self.downX) < 4
     self.dragX, self.downX = nil, nil
-    if still then ns:ShowHub("gear") end
+    if still and ns.PageOn("gear") then ns:ShowHub("gear") end
   end)
   m:SetScript("OnHide", function(self) self.dragX, self.downX = nil, nil end)
   m:SetScript("OnUpdate", function(self)
@@ -293,6 +292,7 @@ PAGE_FUNCS.home = function()
     h.act:SetLabel("Voir mon équipement")
     h.act:SetScript("OnClick", function() ns:ShowHub("gear") end)
   end
+  h.act:SetShown(#bags.changes > 0 or ns.PageOn("gear"))
   h.act:Restyle()
   pcall(h.model.SetUnit, h.model, "player")
   if h.model.RefreshCamera then pcall(h.model.RefreshCamera, h.model) end
@@ -302,7 +302,9 @@ PAGE_FUNCS.home = function()
   local x = HERO_W + GAP
   local todo = todoRows()
   local nT = math.min(4, #todo)
-  local hT = nT > 0 and (44 + nT * LINE + 8) or 82
+  -- (« Améliorations » éteint : pas de gains, « À faire » prend toute la hauteur)
+  local up = ns.PageOn("upgrades")
+  local hT = not up and top or nT > 0 and (44 + nT * LINE + 8) or 82
   local c = v.todo
   c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, 0); c:SetPoint("RIGHT"); c:SetHeight(hT)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
@@ -310,10 +312,10 @@ PAGE_FUNCS.home = function()
   c.empty:SetShown(nT == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
 
   -- Tes plus gros gains
-  local here = gainRows(true)
+  local here = up and gainRows(true) or {}
   local useHere = hub.homeHere and #here > 0
-  local gains = useHere and here or gainRows(false)
-  c = v.gain
+  local gains = useHere and here or up and gainRows(false) or {}
+  c = v.gain; c:SetShown(up)
   local hG = top - hT - GAP
   c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -hT - GAP); c:SetPoint("RIGHT"); c:SetHeight(hG)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")

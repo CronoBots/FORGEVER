@@ -50,6 +50,8 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
   local rowsOk = true
   for _, m in ipairs(n.MODULES) do
     local r = n.ConfortRow("addon:" .. m.name)
+    -- (hauts faits : leur interrupteur suit aussi leur réglage, coupé au départ)
+    if m.name == "FORGEVER_HautsFaits" and n.ConfortRow("achievements") then n:SetConfort("achievements", true) end
     if not (r and r.get() == not off[m.name] and r.parent == "module:perso") then rowsOk = false end
   end
   check(case[1] .. " : Réglages › Ce que tu utilises, un interrupteur par module, dans son état", rowsOk)

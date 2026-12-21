@@ -504,7 +504,7 @@ PAGE_FUNCS.pvp = function()
       end
     end
     if #parts > 0 then
-      list[#list + 1] = { title = ns.Tr("Tes records"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Trophy_03",
+      list[#list + 1] = { title = ns.Tr("Tes records"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_01",
         sub = table.concat(parts, " · "), tip = ns.Tr("Tes records"), tipLines = tip }
     end
     for i = 1, math.min(5, #(last or {})) do

@@ -83,7 +83,7 @@ for _, c in ipairs(ns.ACH_CATS or {}) do
 end
 NAV[#NAV + 1] = { "ach:forgever", "Étapes FORGEVER", I .. "INV_Misc_PocketWatch_01" }
 NAV[#NAV + 1] = { "ach:stats", "Statistiques", I .. "INV_Misc_Book_09" }
-NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_Misc_Trophy_03" }
+NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_BannerPVP_01" }
 ns.ACH_NAV = NAV
 if ns.AddHubSection then
   ns.AddHubSection({ key = "ach", label = "Hauts faits", icon = I .. "Achievement_Level_60", page = "achievements", prefix = "ach:", nav = NAV,

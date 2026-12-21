@@ -13,11 +13,12 @@ local function check(label, ok, info)
 end
 local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
+ns:SetConfort("achievements", true) -- (coupés au départ : l'entrée n'est là qu'une fois allumés)
 ns:ShowHub("home")
 local hub = WFOHubFrame
 local function entries()
   local n = 0
-  for k in pairs(hub.navButtons) do if not k:find("^g:") then n = n + 1 end end -- (21/12/2026 : la guilde suit, sous son titre)
+  for _ in pairs(hub.navButtons) do n = n + 1 end -- (21/12/2026 : « Fusion par sujet », la guilde est un sujet comme les autres)
   return n
 end
 -- Entrées allumées
@@ -31,8 +32,7 @@ end
 local function row()
   local t = {}
   for _, o in ipairs(hub.topNav.row) do
-    if o.head then if #t > 0 then break end -- (titre du groupe de la guilde : la suite est la guilde)
-    elseif o.sep then t[#t + 1] = "|" elseif not o.b.key:find("^g:") then t[#t + 1] = clean(o.b.label._text) end
+    if o.sep then t[#t + 1] = "|" else t[#t + 1] = clean(o.b.label._text) end
   end
   return table.concat(t, " "), 0
 end
@@ -47,15 +47,15 @@ end
 local function hasViews() return views() ~= "" end
 
 -- 1) Le menu : onze sujets et la roue, sur une seule rangée
-local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "heritage", "chars", "settings" }
+local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "heritage", "g:overview", "chars", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
-check("treize entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
+check("quatorze entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
 check("plus de barre d'onglets ; la liste à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
 local r1, w1 = row()
-local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers Hauts faits Héritage | Persos"
+local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers Hauts faits Héritage | Guilde Persos"
 check("une rangée : toi, tes objets, tes sorties et métiers, tes personnages", r1 == ALL, r1)
-check("trois traits entre les groupes", hub.navSepsBy.perso == 3)
+check("trois traits entre les groupes", #hub.navSeps == 3)
 check("les réglages en bas de la liste, avec leur nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
   and clean(hub.navButtons.settings.label._text) == "Réglages" and not hub.navButtons.home.pinned)
 -- Liste : les entrées l'une sous l'autre, la page garde sa largeur, la fenêtre s'élargit de la liste
@@ -81,7 +81,7 @@ local function good(k, entry)
   -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
   local n = 0
   for _, b in ipairs(hub.toolButtons) do if b:IsShown() then n = n + 1 end end
-  check(k .. " : 4 boutons au plus", n <= 4, n)
+  check(k .. " : 4 boutons au plus", n <= (k == "g:members" and 5 or 4), n) -- (membres : cinq, test_guild_menu)
 end
 for _, k in ipairs(KEYS) do
   hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
@@ -90,18 +90,21 @@ end
 
 -- 2 bis) Le titre d'une page qui en a d'autres : un clic les propose, un choix l'ouvre
 local VIEWS = {
-  gear = { "gear", "sets", list = "Équipement | Ensembles" },
+  gear = { "gear", "sets", "g:gear", list = "Équipement | Ensembles | Guilde" },
+  bags = { "bags", "g:bank", list = "Sacs et banque | Banque de guilde" },
+  pvp = { "pvp", "g:pvp", list = "JcJ | Classement de la guilde" },
+  ["g:overview"] = { "g:members", "g:showcase", "g:map", "g:events", "g:avail", "g:att", "g:me", list = "Vue d'ensemble | Membres | Aperçu 3D | Carte | Prochains raids | Disponibilités | Accès aux raids | Ma fiche" },
   chars = { "chars", "reps", "cquests", "pets", list = "Mes personnages | Réputations | Quêtes de classe | Familiers" },
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
   upgrades = { "upgrades", "best3", "wish", "upcoming", "lookup", list = "Améliorations | Mes 3 meilleures | Liste de souhaits | Objets à venir | Tous les objets" },
-  instances = { "instances", "saves", "reals", "attune", "books", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque" },
-  profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions" } }
+  instances = { "instances", "saves", "reals", "attune", "books", "g:speed", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque | Records de la guilde" },
+  profs = { "recipes", "learn", "plan", "cost", "shop", "g:artisans", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions | Artisans" } }
 for entry, v in pairs(VIEWS) do
   hub.navButtons[entry]._scripts.OnClick(hub.navButtons[entry], "LeftButton"); RunTimers()
   check(entry .. " : ses pages en boutons au-dessus", views() == v.list, views())
   for _, k in ipairs(v) do ns:ShowHub(k); RunTimers(); good(k, entry); check(k .. " : boutons des pages", hasViews() and not hub.titleViews:IsShown()) end
 end
-for _, k in ipairs({ "home", "transmog", "bags", "ah", "pvp", "settings" }) do
+for _, k in ipairs({ "home", "transmog", "ah", "settings" }) do
   ns:ShowHub(k); check(k .. " : une seule page, pas de boutons de pages", not hasViews())
 end
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
@@ -133,10 +136,15 @@ local wish
 for _, b in ipairs(rawget(hub, "viewButtons") or {}) do if b and b._shown and b.text._text:find("Liste de souhaits", 1, true) then wish = clean(b.text._text) end end
 check("son compteur est sur son bouton", wish and wish:find("1$") ~= nil, wish)
 
--- 5) Réglages › Menu : une ligne par entrée ; masquée, elle part, la commande l'ouvre encore
-check("une ligne par entrée, sauf l'accueil et les réglages", (function()
+-- 5) Réglages › Ce que tu utilises : un interrupteur par sujet, celui de son module s'il en a un ; éteint, il part, la
+-- commande l'ouvre encore
+local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", ["g:overview"] = "module:guild" }
+check("un interrupteur par sujet, sauf l'accueil et les réglages", (function()
   local l = 0
-  for _, k in ipairs(KEYS) do if ns.ConfortRow("page:" .. k) then l = l + 1 end end
+  for _, k in ipairs(KEYS) do
+    local r = ns.ConfortRow(SWITCH[k] or "page:" .. k)
+    if r and r.get() == true and (k == "g:overview" or r.parent == "module:perso") then l = l + 1 end
+  end
   return l == #KEYS - 2 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings")
 end)())
 ns:ShowSettings("menu")
@@ -147,11 +155,11 @@ ns:ShowHub("upcoming")
 check("ouverte quand même par commande", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "")
 ns:SetConfort("page:upgrades", true)
 check("réaffichée", hub.navButtons.upgrades ~= nil and row() == ALL)
-for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, false) end
+for _, k in ipairs({ "page:upgrades", "page:bags", "addon:FORGEVER_HV" }) do ns:SetConfort(k, false) end
 r2 = row()
-check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers Hauts faits Héritage | Persos" and hub.navSepsBy.perso == 2, r2)
-for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, true) end
-check("groupe réaffiché", row() == ALL and hub.navSepsBy.perso == 3)
+check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers Hauts faits Héritage | Guilde Persos" and #hub.navSeps == 2, r2)
+for _, k in ipairs({ "page:upgrades", "page:bags", "addon:FORGEVER_HV" }) do ns:SetConfort(k, true) end
+check("groupe réaffiché", row() == ALL and #hub.navSeps == 3)
 -- Ordre des boutons choisi par le joueur (Réglages › Menu, vu dans OneForAll)
 do
   local menu
@@ -163,7 +171,7 @@ do
   check("ordre des boutons : « Ordre de départ », puis les pages (ni l'accueil ni la roue)", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and not hasHome, menu.e[2] and menu.e[2][1])
   menu.pick("chars")
   local after = row()
-  check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and hub.navSepsBy.perso == 0, after)
+  check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and #hub.navSeps == 0, after)
   check("la liste reste ouverte, dans le nouvel ordre", menu.e[2][1] == "chars")
   check("les réglages restent en bas", hub.topNav.gear == hub.navButtons.settings)
   menu.pick("_reset")
@@ -185,14 +193,40 @@ GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
 check("infobulle : nom et description", lines[1] == "Métiers" and (lines[2] or "") ~= "", table.concat(lines, " / "))
 hub.navButtons.profs._scripts.OnLeave(hub.navButtons.profs)
 
--- 7) Menu de la guilde : le sien (détail : test_guild_menu.lua) ; retour
+-- 6 bis) Éteint partout : ni menu, ni accueil, ni recherche, ni onglet (« n'afficher que les modules activés par l'user »)
+check("tout allumé : pages allumées", ns.PageOn("upgrades") and ns.PageOn("wish") and ns.PageOn("ah") and ns.PageOn("g:bank") and ns.PageOn("g:crafts") and ns.PageOn("pvp"))
+ns:SetConfort("page:upgrades", false)
+check("sujet éteint : ses onglets aussi", not ns.PageOn("upgrades") and not ns.PageOn("wish") and not ns.PageOn("lookup"))
+ns:ShowHub("home")
+check("accueil sans « Tes plus gros gains »", not hub.homeView.gain:IsShown())
+ns:SetConfort("page:upgrades", true); ns:ShowHub("home")
+check("de retour sur l'accueil", hub.homeView.gain:IsShown())
+ns:SetConfort("addon:FORGEVER_JcJ", false)
+check("module JcJ coupé : l'entrée part tout de suite, avec le classement", hub.navButtons.pvp == nil and not ns.PageOn("pvp") and not ns.PageOn("g:pvp"))
+ns:SetConfort("addon:FORGEVER_JcJ", true)
+check("rallumé : elle revient", hub.navButtons.pvp ~= nil and ns.PageOn("g:pvp"))
+ns:SetConfort("achievements", false); ns:ShowHub("home")
+check("hauts faits coupés dans leurs réglages : pas d'entrée, interrupteur éteint", hub.navButtons.achievements == nil and ns.ConfortRow("addon:FORGEVER_HautsFaits").get() == false)
+ns:SetConfort("addon:FORGEVER_HautsFaits", true)
+check("leur interrupteur les rallume", hub.navButtons.achievements ~= nil and ns:Confort("achievements") == true)
+ns:SetConfort("page:g:bank", false); ns:ShowHub("bags")
+check("onglet éteint : une seule page, plus d'onglets", not hasViews() and not ns.PageOn("g:bank"))
+ns:SetConfort("page:g:bank", true); ns:ShowHub("bags")
+check("rallumé", views() == "Sacs et banque | Banque de guilde")
+local G = GetGuildInfo
+GetGuildInfo = function() return nil end
+ns:ShowHub("home")
+check("sans guilde : ni l'entrée ni ses onglets", hub.navButtons["g:overview"] == nil and not ns.PageOn("g:gear"))
+GetGuildInfo = G; ns:ShowHub("home")
+check("avec une guilde : les revoilà", hub.navButtons["g:overview"] ~= nil and row() == ALL, row())
+
+-- 7) Une page de la guilde : le même menu, le sujet qui la contient allumé
 ns:ShowHub("g:members")
--- (21/12/2026 : menu unique ; le groupe de la guilde déplié, celui du personnage replié à son titre, la roue toujours là)
-local mine = hub.topNav.sides.all.buttons
-check("guilde : son groupe déplié, celui du personnage replié", hub.navGuild and not mine.home._shown and mine.settings._shown and mine["g:members"]._shown and not hasViews())
+check("page de la guilde : même menu", row() == ALL and lit() == "g:overview" and hub.navGuild, lit())
+ns:ShowHub("g:crafts")
+check("« Recettes » de la guilde : dans Métiers", lit() == "profs" and hasViews(), lit())
 ns:ShowHub("wish")
-check("retour côté personnage", not hub.navGuild and mine.home._shown and lit() == "upgrades"
-  and not mine["g:members"]._shown)
+check("retour côté personnage", not hub.navGuild and row() == ALL and lit() == "upgrades")
 
 -- 8) Flèche des listes déroulantes : un caractère que la police de l'addon contient, jamais « ▾ »
 ns:ShowHub("bags")

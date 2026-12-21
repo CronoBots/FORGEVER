@@ -96,7 +96,7 @@ ns._OpenInstance = openInstance -- (portrait d'un boss dans la fenêtre du donjo
 local SOURCES = {}
 SOURCES.page = { kind = "Page", run = function(q, words, put)
   local function add(key, name, short, tex)
-    if not (PAGE_FUNCS[key] or (ns._PERSO_VIEWS[key] and PAGE_FUNCS.profs)) then return end
+    if key:find("^g:") or not ns.PageOn(key) then return end -- (pages de la guilde : plus bas)
     local d = ns._NAV_DESC[key]
     put(best(name, q, words, both(short .. " " .. (d or "")) .. " " .. (PAGE_WORDS[key] or "")), { name = name, sub = d, icon = tex, open = function() ns:ShowHub(key) end })
   end
@@ -109,8 +109,9 @@ SOURCES.page = { kind = "Page", run = function(q, words, put)
   for _, n in ipairs(PAGE_FUNCS.guild and GUILD_NAV or {}) do
     for _, v in ipairs(n.views or (n[1] and n[1] ~= "settings" and { n }) or {}) do
       local name = v.title or v[2]
-      put(best(name, q, words, both(n[2] .. " " .. v[2] .. " " .. (v.desc or "")) .. " guilde guild " .. (PAGE_WORDS[v[1]] or "")),
-        { name = name, sub = v.desc, icon = v[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end })
+      -- (éteinte, ou déjà proposée avec les tiennes : recettes, liste de courses)
+      if ns.PageOn(v[1]) and (ns.GuildOnlyMode() or not HX.ALIAS[v[1]]) then put(best(name, q, words, both(n[2] .. " " .. v[2] .. " " .. (v.desc or "")) .. " guilde guild " .. (PAGE_WORDS[v[1]] or "")),
+        { name = name, sub = v.desc, icon = v[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end }) end
     end
   end
 end }
@@ -145,21 +146,21 @@ local function worldIndex()
   return world
 end
 SOURCES.instance = { kind = "Donjon", run = function(q, words, put)
-  if not PAGE_FUNCS.instances then return end
+  if not ns.PageOn("instances") then return end
   for _, x in ipairs(worldIndex().inst) do
     put(best(x.name, q, words), { name = x.name, sub = x.sub, kind = x.raid and "Raid" or "Donjon", tie = x.soon and 1 or 0,
       icon = x.raid and "Interface\\Icons\\INV_Misc_Head_Dragon_01" or "Interface\\Icons\\INV_Misc_Key_10", open = function() openInstance(x.zid, "boss") end })
   end
 end }
 SOURCES.boss = { kind = "Boss", run = function(q, words, put)
-  if not PAGE_FUNCS.instances then return end
+  if not ns.PageOn("instances") then return end
   for _, b in ipairs(worldIndex().boss) do
     local r = rank(b.name, q, words) or (b.en and rank(b.en, q, words))
     if r then put(r, { name = b.name, sub = b.at.name, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02", tie = b.at.soon and 1 or 0, open = function() openInstance(b.at.zid, "boss", b.npc) end }) end
   end
 end }
 SOURCES.quest = { kind = "Quête", run = function(q, words, put)
-  if not PAGE_FUNCS.instances then return end
+  if not ns.PageOn("instances") then return end
   for _, x in ipairs(worldIndex().quest) do
     put(rank(x.name, q, words), { name = x.name, sub = x.at.name, icon = "Interface\\GossipFrame\\AvailableQuestIcon", tie = x.at.soon and 1 or 0, open = function() openInstance(x.at.zid, "quests", x.qid) end })
   end
@@ -173,6 +174,7 @@ SOURCES.setting = { kind = "Réglage", run = function(q, words, put)
   end)
 end }
 SOURCES.recipe = { kind = "Recette", min = 3, run = function(q, words, put)
+  if not ns.PageOn(ns.GuildOnlyMode() and "g:crafts" or "recipes") then return end
   for _, l in ipairs(ns.RECIPE_LINES or {}) do
     for _, e in ipairs(l[1] > 0 and ns:RecipeBook(l[1]) or {}) do
       local r = rank(ns:RecipeTitle(e), q, words)
@@ -185,7 +187,7 @@ SOURCES.recipe = { kind = "Recette", min = 3, run = function(q, words, put)
 end }
 -- Sets et tenues que ton personnage peut porter : un clic l'essaie
 SOURCES.set = { kind = "Transmo", min = 3, run = function(q, words, put)
-  if not (PAGE_FUNCS.transmog and ns.TransmogSets) then return end
+  if not (ns.PageOn("transmog") and ns.TransmogSets) then return end
   for _, x in ipairs(ns.TransmogSets() or {}) do
     local r = rank(x.name, q, words)
     if not r and x.other then r = rank(x.other, q, words); r = r and math.max(r, 2) end -- (nom dans l'autre langue : après les noms affichés)
@@ -196,7 +198,7 @@ SOURCES.set = { kind = "Transmo", min = 3, run = function(q, words, put)
   end
 end }
 SOURCES.member = { kind = "Membre", run = function(q, words, put)
-  if not (PAGE_FUNCS.guild and IsInGuild and IsInGuild()) then return end
+  if not (ns.PageOn("g:members") and IsInGuild and IsInGuild()) then return end
   for name, g in pairs(ns:GuildRoster()) do
     put(rank(ns.ShortName(name), q, words), { name = ns.ShortName(name), sub = className(g.class) .. " · niveau " .. (g.level or "?") .. (g.online and " · en ligne" or ""),
       icon = classIcon(g.class), color = classColor(g.class), tie = g.online and 0 or 1, open = function() ns:ShowHub("g:members"); ns._GuildOpenSheet(name) end })
@@ -360,13 +362,13 @@ SOURCES.book = extraSource("book", function() return ns.FrEn("Livre", "Book") en
 SOURCES.flight = extraSource("flight", function() return ns.FrEn("Vol", "Flight") end)
 SOURCES.transport = extraSource("transport", "Transport")
 SOURCES.trainer = extraSource("trainer", function() return ns.FrEn("Maître", "Trainer") end)
-SOURCES.pet = extraSource("pet", "Familier")
-SOURCES.talent = extraSource("talent", "Talent", function() return PAGE_FUNCS.talents ~= nil end)
-SOURCES.cquest = extraSource("cquest", "Quête de classe", function() return PAGE_FUNCS.cquests ~= nil end)
+SOURCES.pet = extraSource("pet", "Familier", function() return ns.PageOn("pets") end)
+SOURCES.talent = extraSource("talent", "Talent", function() return ns.PageOn("talents") end)
+SOURCES.cquest = extraSource("cquest", "Quête de classe", function() return ns.PageOn("cquests") end)
 ns._FindExtraReset = function() extra = nil end -- (tests)
 -- Sorts de ta classe chez le maître (comme la recherche de What's Training) : un résultat par sort, au rang suivant
 SOURCES.spell = { kind = ns.FrEn("Sort", "Spell"), min = 3, run = function(q, words, put)
-  if not (PAGE_FUNCS.trainer and ns.TrainerEntries and ns.SpellLabel) then return end
+  if not (ns.PageOn("trainer") and ns.TrainerEntries and ns.SpellLabel) then return end
   local _, class = UnitClass("player")
   local seen = {}
   for _, e in ipairs(ns.TrainerEntries(class)) do
@@ -385,7 +387,7 @@ end }
 
 -- Objets : nom anglais de la base, et nom français de ceux que le jeu a déjà en mémoire (aucune demande au serveur)
 SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
-  if not PAGE_FUNCS.lookup then return end
+  if not ns.PageOn("lookup") then return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local cached = C_Item and C_Item.IsItemDataCachedByID
   local hits = {}

@@ -89,7 +89,7 @@ ns.IsScanning = oScan
 calls = 0; local best, oBest = 0, ns.ComputeBestSet
 ns.ComputeBestSet = function(...) best = best + 1; return oBest(...) end
 ns:InvalidateCaches("equip"); ns:ShowHub("g:overview")
-check("côté guilde : compteurs du personnage pas calculés", calls == 0 and best == 0)
+check("page de la guilde : compteurs du menu calculés une fois au plus (21/12/2026, menu unique)", calls <= 1 and best <= 1, calls .. " " .. best)
 ns.ComputeBestSet, ns.AHUpgrades = oBest, oUps
 
 ---------------------------------------------------------------------------
@@ -203,7 +203,6 @@ for _ = 1, 50 do ns.Theme.accent() end
 check("couleur de classe : demandée une seule fois", asked == 0 and ns.Theme.accent()[1] == RAID_CLASS_COLORS.HUNTER.r)
 UnitClass = oClass; ns.db.accent = nil
 check("couleur du thème rétablie quand on quitte ce choix", ns.Theme.accent() == theme)
-ns.db.skin = "gold"; check("thème changé : sa couleur tout de suite", ns.Theme.accent()[1] == 1); ns.db.skin = nil
 
 local oMembers = ns.GuildMembers
 ns.GuildMembers = function() return { ["Aa-X"] = { recipes = { lw = "i150451,i2" } }, ["Bb-X"] = { recipes = { lw = "i7,i15045" } }, ["Cc-X"] = { recipes = { bs = "i9" } } } end

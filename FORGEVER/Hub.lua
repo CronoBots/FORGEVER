@@ -22,7 +22,11 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
 
--- Menus : une rangée en haut des deux côtés, la roue des réglages à droite (pin) ; sep : un trait entre deux groupes.
+-- Menu unique, par sujet (21/12/2026 : « regrouper guilde et personnage, mais n'afficher que les modules activés par
+-- l'user sinon ça porte à confusion », choix « Fusion par sujet ») : les pages de la guilde (adresses « g: ») sont les
+-- onglets du sujet qu'elles concernent, et « Guilde » garde ses membres, sa carte et ses raids. Une page d'un module
+-- coupé, ou d'un sujet éteint dans les réglages, n'apparaît nulle part (ns.PageOn).
+-- La roue des réglages en bas (pin) ; sep : un trait entre deux groupes.
 -- « Mon personnage » (demandé le 10/12/2026 : moins de boutons) : une entrée par sujet. Les pages d'un même sujet sont ses
 -- vues ; on passe de l'une à l'autre par le titre de la page (ns._TitleViews), sans barre d'onglets. n[2] : nom court du
 -- menu ; title : nom complet, dans l'infobulle et les réglages ; n[4] : adresse à ouvrir, quand ce n'est pas le nom de la
@@ -31,7 +35,8 @@ local NAV = {
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", views = {
     { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
-    { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" } } },
+    { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" },
+    { "g:gear", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Niveau d'objet, pièces à enchanter" } } },
   { "transmog", "Transmo", "Interface\\Icons\\INV_Chest_Cloth_17", title = "Transmogrification" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", badge = "trainer", views = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
@@ -43,7 +48,9 @@ local NAV = {
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
-  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
+  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque", views = {
+    { "bags", "Sacs et banque", "Interface\\Icons\\INV_Misc_Bag_08" },
+    { "g:bank", "Banque de guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Contenu, dépôts et retraits" } } },
   { "ah", "HV", "Interface\\Icons\\INV_Misc_Coin_02", title = "Hôtel des ventes" },
   { sep = true },
   { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
@@ -51,16 +58,29 @@ local NAV = {
     { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
-    { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+    { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" },
+    { "g:speed", "Records de la guilde", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
+    { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+    { "g:pvp", "Classement de la guilde", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
     { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
-    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
+    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" },
+    { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" } } },
   { sep = true },
+  { "g:overview", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Les membres, la carte et les raids de ta guilde", views = {
+    { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
+    { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl, classes" },
+    { "g:showcase", "Aperçu 3D", "Interface\\Icons\\INV_Misc_Statue_02", desc = "Les connectés en 3D, côte à côte" },
+    { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
+    { "g:events", "Prochains raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions aux prochaines sorties" },
+    { "g:avail", "Disponibilités", "Interface\\Icons\\INV_Misc_PocketWatch_02", desc = "Qui est libre, et quand" },
+    { "g:att", "Accès aux raids", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" },
+    { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" } } },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
     { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
     { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" },
@@ -81,7 +101,8 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
--- Menu de la guilde : horizontal, sous la bannière, une entrée par vue, rangées par usage (sep : un trait entre deux
+-- « Guilde seulement » (la partie « Mon personnage » coupée) : ce menu à la place du précédent. Il donne aussi leur titre
+-- aux pages de la guilde, partout. Une entrée par vue, rangées par usage (sep : un trait entre deux
 -- groupes), la roue des réglages à droite. title : nom complet, en titre de la page. views : les pages du même sujet,
 -- depuis le titre, comme pour « Mon personnage ». header : pas dans le menu, l'insigne de la bannière y mène.
 local GUILD_NAV = {
@@ -98,7 +119,7 @@ local GUILD_NAV = {
     { "g:att", "Accès aux raids", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" } } },
   { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", title = "Équipement des membres", desc = "Niveau d'objet, pièces à enchanter" },
   -- Classements : la vitesse des donjons ici ; le JcJ et les hauts faits ajoutés par leur module (ns.AddGuildView)
-  { "g:speed", "Classements", "Interface\\Icons\\INV_Misc_Trophy_03", title = "Vitesse des donjons", desc = "Les meilleurs temps et les classements de la guilde", views = {
+  { "g:speed", "Classements", "Interface\\Icons\\INV_BannerPVP_01", title = "Vitesse des donjons", desc = "Les meilleurs temps et les classements de la guilde", views = {
     { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
   { sep = true },
   { "g:crafts", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", desc = "Toutes les recettes, qui les fait, où les trouver" },
@@ -178,13 +199,13 @@ local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "gu
 -- (nav : { adresse, nom, icône }) et ses adresses « préfixe:vue ».
 local HX = { sections = {} } -- (sections, nouveautés : une seule variable, le fichier en a déjà beaucoup)
 -- inPerso (19/12/2026 : « les hauts faits doivent être intégrés au personnage ») : pas de section à elle, une entrée du
--- menu du personnage (avant « Persos »), ses vues dans le titre de la page
+-- menu (à la fin du groupe des donjons et des métiers), ses vues en onglets de la page
 function ns.AddHubSection(s)
   HX.sections[#HX.sections + 1] = s
   if not s.inPerso then return end
   for _, n in ipairs(NAV) do if n[1] == s.page then return end end
   local at = #NAV
-  for i, n in ipairs(NAV) do if n[1] == "chars" then at = i - 1 break end end
+  for i, n in ipairs(NAV) do if n.sep then at = i end end
   table.insert(NAV, at, { s.page, s.label, s.icon, s.first, title = s.label, desc = s.desc, views = s.nav })
   if ns._PersoMenuRowsRefresh then pcall(ns._PersoMenuRowsRefresh) end
 end
@@ -200,7 +221,7 @@ ns._HubSectionOf = HX.sectionOf
 function ns.NavPageKeys()
   local t = {}
   for _, n in ipairs(NAV) do
-    if n.views then for _, v in ipairs(n.views) do t[#t + 1] = v[1] end elseif n[1] then t[#t + 1] = n[1] end
+    if n.views then for _, v in ipairs(n.views) do if not v[1]:find("^g:") then t[#t + 1] = v[1] end end elseif n[1] then t[#t + 1] = n[1] end
   end
   return t
 end
@@ -211,9 +232,40 @@ local function viewOk(key)
   if hasPage(key) then return true end
   local s = HX.sectionOf and HX.sectionOf(key)
   if s and PAGE_FUNCS[s.page] then return true end
-  return type(key) == "string" and key:find("^g:") ~= nil and PAGE_FUNCS.guild ~= nil
+  -- (page de la guilde : son module chargé, et une guilde ; celle d'un autre module, « g:pvp », ajoutée par lui)
+  return type(key) == "string" and key:find("^g:") ~= nil and PAGE_FUNCS.guild ~= nil and ns._GuildEntry(key) ~= nil
+    and (guildOnly() or ns.GuildKey() ~= nil)
 end
 ns._ViewOk = viewOk -- (tests)
+-- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
+HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:ach"] = "ach:rank", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:banklog"] = "g:bank" }
+-- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
+function HX.moduleOff(key)
+  local m = HX.PAGE_MODULE[key]
+  if m then local _, on, loaded = ns.ModuleState(m); if not (on and loaded) then return true end end
+  return key == "achievements" and not (ns.ConfortOn and ns:ConfortOn("achievements"))
+end
+-- Entrée du menu de cette page, et la page affichée en ce moment
+function HX.entryOf(key)
+  if guildOnly() then return (ns._GuildEntry(key)) end
+  return (ns._NavView(HX.ALIAS[key] or key))
+end
+function HX.curKey()
+  if hub.page == "guild" then return ns._GuildPageKey() end
+  return ns._PersoView()
+end
+-- Page allumée : elle existe, son module aussi, ni elle ni son sujet ne sont éteints dans les réglages
+function HX.viewOn(key)
+  if not viewOk(key) or HX.moduleOff(key) then return false end
+  return not ((ns.db and ns.db.hiddenPages) or {})[key]
+end
+function ns.PageOn(key)
+  if not guildOnly() then key = HX.ALIAS[key] or key end
+  if not HX.viewOn(key) then return false end
+  local n = HX.entryOf(key)
+  return not n or n[1] == key or HX.viewOn(n[1])
+end
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
   { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "JcJ" }, { "ah", "HV" },
@@ -239,7 +291,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { all = "Rechercher : boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
 
 ---------------------------------------------------------------------------
 -- Thèmes
@@ -272,15 +324,10 @@ SKINS.official = { label = "Officiel", official = true, flat = true,
   bg = { 0.1, 0.1, 0.1 }, header = { 0.12, 0.12, 0.12 }, side = { 0.085, 0.085, 0.085 },
   panel = { 0.11, 0.11, 0.11 }, row = { 0.13, 0.13, 0.13 }, hover = { 0.22, 0.19, 0.1 }, border = { 0.32, 0.3, 0.26 },
   text = { 1, 1, 1 }, muted = { 0.62, 0.62, 0.62 }, accent = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, art = { 1, 1, 1 }, artA = 0 }
--- « FORGEVER » (21/12/2026, refonte choisie : « sombre sobre, touches dorées ») : fond sombre uni, filets fins, texte
--- clair, le doré du jeu pour ce qui est choisi (jamais pour un titre : il ne dirait plus rien). Le seul habillage depuis : plus de thèmes à choisir.
-SKINS.forgever = { label = "FORGEVER", flat = true,
-  bg = { 0.071, 0.075, 0.084 }, header = { 0.086, 0.09, 0.1 }, side = { 0.058, 0.061, 0.069 },
-  panel = { 0.098, 0.102, 0.114 }, row = { 0.09, 0.094, 0.105 }, hover = { 0.135, 0.14, 0.155 }, border = { 0.19, 0.195, 0.215 },
-  text = { 0.95, 0.95, 0.96 }, muted = { 0.6, 0.62, 0.67 }, accent = { 1, 0.8, 0.26 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
-local function skin() return SKINS.forgever end
+-- Le seul habillage : la nuit bleue étoilée (21/12/2026 : « j'aimerais bien le thème bleu étoilé comme avant »)
+local function skin() return SKINS.night end
 -- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
 local classAccent
 local function accent()
@@ -2725,11 +2772,10 @@ local function topButton(bar, n)
     local d = n.desc or NAV_DESC[n[1]]
     if d then ns.TrAdd(GameTooltip, d, 1, 1, 1, true) end
     -- Les autres pages du même sujet : le titre de la page y mène
-    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
     for i, v in ipairs(n.views or {}) do
-      if v[1] ~= n[1] and not hiddenV[v[1]] then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
+      if v[1] ~= n[1] and HX.viewOn(v[1]) then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
     end
-    local okI, info = pcall((hub.navGuild and ns._GuildNavInfo or ns._PersoNavInfo) or function() return {} end)
+    local okI, info = pcall((n[1]:find("^g:") and ns._GuildNavInfo or ns._PersoNavInfo) or function() return {} end)
     if okI and info[n[1]] then ns.TrAdd(GameTooltip, info[n[1]], 0.55, 0.9, 0.55, true) end
     if n.pin then ns.TrAdd(GameTooltip, "Version " .. ns._Version(), 0.6, 0.6, 0.6) end
     GameTooltip:Show()
@@ -2745,92 +2791,32 @@ function ns._PersoNavInfo()
     upgrades = say(c.upgrades, "pièce portée hors des 5 meilleures", "pièces portées hors des 5 meilleures"), ah = say(c.ah, "amélioration en vente", "améliorations en vente"),
     profs = say(c.shop, "fabrication dans ta liste de courses", "fabrications dans ta liste de courses") }
 end
--- Menu d'un côté de la fenêtre (rebâti en passant de « Mon personnage » à la guilde, et quand une page est masquée ou
--- réaffichée dans les réglages) ; ses boutons sont gardés
--- Menu unique (21/12/2026, refonte « qqc de pro et d'intuitif », choix A) : une seule liste à gauche, les pages de ton
--- personnage puis celles de la guilde, chaque groupe sous son titre ; le groupe où tu es est déplié, l'autre reste à son
--- titre (un clic dessus l'ouvre) : tout tient sans défilement et l'œil sait où il est. Seulement les pages des
--- modules activés (hasPage, PAGE_FUNCS.guild) et pas masquées dans les réglages ; la roue des réglages en bas.
--- guildMenu (ancien paramètre) n'est plus lu : le menu est le même partout.
-HX.GROUPS = { { key = "perso", label = "Personnage" }, { key = "guild", label = "Guilde" } }
-function HX.groupFolded(key) return key ~= (hub and hub.navGuild and "guild" or "perso") end
-function HX.groupHead(bar, key)
-  bar.heads = rawget(bar, "heads") or {}
-  local h = bar.heads[key]
-  if h then return h end
-  h = CreateFrame("Button", nil, bar)
-  h.label = text(h, "GameFontHighlightSmall", 11, "medium"); h.label:SetPoint("LEFT", 12, 0); h.label:SetJustifyH("LEFT")
-  h.arrow = text(h, "GameFontHighlightSmall", 11, "medium"); h.arrow:SetPoint("RIGHT", -10, 0)
-  h:SetScript("OnClick", function()
-    if not HX.groupFolded(key) then return end
-    ns:ShowHub(key == "guild" and "guild" or (hub.lastPerso or "home"))
-  end)
-  h:SetScript("OnEnter", function(self) self.label:SetTextColor(rgb(skin().text)) end)
-  h:SetScript("OnLeave", function(self) self.label:SetTextColor(rgb(skin().muted)) end)
-  bar.heads[key] = h
-  return h
-end
-buildNav = function(f, guildMenu)
+-- Menu de la fenêtre (rebâti quand une page est éteinte ou rallumée dans les réglages, ou quand la guilde change) ; ses
+-- boutons sont gardés. Une seule liste à gauche, par sujet, la roue des réglages en bas : seulement ce qui est allumé.
+buildNav = function(f)
   local bar = f.topNav
   bar.sides.all = bar.sides.all or { buttons = {}, seps = {} }
   local side = bar.sides.all
-  for _, sd in pairs(bar.sides) do
-    for _, b in pairs(sd.buttons) do b:Hide() end
-    for _, l in ipairs(sd.seps) do l:Hide() end
-  end
-  for _, h in pairs(rawget(bar, "heads") or {}) do h:Hide() end
-  f.navMenu, f.navButtons, f.navSeps, f.navSepsBy = "all", {}, {}, { perso = 0, guild = 0 }
+  for _, b in pairs(side.buttons) do b:Hide() end
+  for _, l in ipairs(side.seps) do l:Hide() end
+  f.navMenu, f.navButtons, f.navSeps = "all", {}, {}
   bar.row, bar.gear = {}, false
-  local hidden = (ns.db and ns.db.hiddenPages) or {}
-  local groups = {}
-  if PAGE_FUNCS.home and not guildOnly() then groups[#groups + 1] = { key = "perso", nav = ns.NavOrdered(false), ok = hasPage } end
-  if PAGE_FUNCS.guild then groups[#groups + 1] = { key = "guild", nav = ns.NavOrdered(true), ok = function() return true end } end
-  for _, g in ipairs(groups) do
-    -- (sep : un petit espace avec un trait fin entre deux sous-groupes, jamais en tête ni deux de suite)
-    local entries, gap = {}, false
-    for _, n in ipairs(g.nav) do
-      if n.sep then gap = #entries > 0
-      elseif n[1] and not n.header and not hidden[n[1]] and g.ok(n[1]) then
-        if n.pin then
-          if not bar.gear then
-            local b = side.buttons[n[1]] or topButton(bar, n); side.buttons[n[1]] = b
-            bar.gear = b; f.navButtons[n[1]] = b; b:Show()
-          end
-        else
-          if gap then entries[#entries + 1] = { sep = true } end
-          gap = false
-          entries[#entries + 1] = n
-        end
+  local gap = false
+  for _, n in ipairs(ns.NavOrdered(guildOnly())) do
+    -- (sep : un petit espace avec un trait fin entre deux groupes, jamais en tête ni deux de suite)
+    if n.sep then gap = #bar.row > 0
+    elseif n[1] and not n.header and HX.viewOn(n[1]) then
+      if not n.pin and gap then
+        local i = #f.navSeps + 1
+        local l = side.seps[i]
+        if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); side.seps[i] = l end
+        l:SetVertexColor(rgb(skin().border, 0.8)); l:Show()
+        f.navSeps[i] = l; bar.row[#bar.row + 1] = { sep = l }
       end
-    end
-    if #entries > 0 then
-      -- (un seul groupe : pas de titre, la liste commence tout de suite)
-      if #groups > 1 then
-        local h = HX.groupHead(bar, g.key)
-        local label = g.key == "guild" and GetGuildInfo and GetGuildInfo("player") or nil
-        if g.key == "perso" then label = UnitName and UnitName("player") or nil end
-        h.label:SetText(ns.isStr(label) and label ~= "" and label or ns.Tr(g.key == "guild" and "Guilde" or "Personnage"))
-        h.arrow:SetText(HX.groupFolded(g.key) and "›" or "")
-        h.label:SetTextColor(rgb(skin().muted)); h.arrow:SetTextColor(rgb(skin().muted))
-        h:Show(); bar.row[#bar.row + 1] = { head = h }
-      end
-      if #groups < 2 or not HX.groupFolded(g.key) then
-        for _, n in ipairs(entries) do
-          if n.sep then
-            local i = #f.navSeps + 1
-            local l = side.seps[i]
-            if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); side.seps[i] = l end
-            l:SetVertexColor(rgb(skin().border, 0.8)); l:Show()
-            f.navSeps[i] = l; bar.row[#bar.row + 1] = { sep = l }
-            f.navSepsBy[g.key] = f.navSepsBy[g.key] + 1
-          else
-            local b = side.buttons[n[1]]
-            if not b then b = topButton(bar, n); side.buttons[n[1]] = b end
-            b:Show(); f.navButtons[n[1]] = b
-            bar.row[#bar.row + 1] = { b = b }
-          end
-        end
-      end
+      local b = side.buttons[n[1]]
+      if not b then b = topButton(bar, n); side.buttons[n[1]] = b end
+      b:Show(); f.navButtons[n[1]] = b
+      if n.pin then bar.gear = b else gap = false; bar.row[#bar.row + 1] = { b = b } end
     end
   end
   ns._FitTopNav(bar)
@@ -2897,7 +2883,7 @@ function ns._DrawSections()
 end
 -- Ordre des boutons du menu : celui de départ (avec ses traits entre les groupes), ou celui choisi par le joueur
 -- (ns.db.navOrder.perso | guild = { clés }, Réglages › Menu) ; alors sans traits, les pages nouvelles à la fin
-local NAV_FIXED = { home = true, ["g:overview"] = true }
+local NAV_FIXED = { [false] = "home", [true] = "g:overview" } -- (l'accueil de chaque menu)
 function ns.NavOrdered(guildMenu)
   if type(guildMenu) == "string" then
     -- (menu fait à l'ouverture : catégories des hauts faits lues dans le jeu)
@@ -2910,7 +2896,7 @@ function ns.NavOrdered(guildMenu)
   local pos, list, out = {}, {}, {}
   for i, k in ipairs(saved) do pos[k] = i end
   for i, n in ipairs(nav) do
-    if n.pin or NAV_FIXED[n[1]] then out[#out + 1] = n -- (l'accueil reste en tête, la roue à droite)
+    if n.pin or n[1] == NAV_FIXED[guildMenu and true or false] then out[#out + 1] = n -- (l'accueil reste en tête, la roue à droite)
     elseif not n.sep then list[#list + 1] = { n = n, i = i } end
   end
   table.sort(list, function(a, b)
@@ -2926,7 +2912,7 @@ function ns.NavMoveFirst(guildMenu, key)
   local side = guildMenu and "guild" or "perso"
   if not key then ns.db.navOrder[side] = nil return end
   local list = {}
-  for _, n in ipairs(ns.NavOrdered(guildMenu)) do if n[1] and not n.pin and not NAV_FIXED[n[1]] and n[1] ~= key then list[#list + 1] = n[1] end end
+  for _, n in ipairs(ns.NavOrdered(guildMenu)) do if n[1] and not n.pin and n[1] ~= NAV_FIXED[guildMenu and true or false] and n[1] ~= key then list[#list + 1] = n[1] end end
   table.insert(list, 1, key)
   ns.db.navOrder[side] = list
 end
@@ -3010,13 +2996,17 @@ end
 -- possible, les autres coupées avec leur module ou masquées : pas d'onglets
 function HX.tabEntry()
   if hub.toolFirst or hub.page == "settings" then return nil end
-  local entry
-  if not hub.navGuild then entry = ns._NavView(ns._PersoView())
-  elseif hub.page == "guild" and ns.GuildKey() then entry = ns._GuildEntry(ns._GuildPageKey()) end
+  local entry = HX.entryOf(HX.curKey())
   if not (entry and entry.views) then return nil end
-  local n, hiddenV = 0, (ns.db and ns.db.hiddenPages) or {}
-  for _, v in ipairs(entry.views) do if viewOk(v[1]) and (not hiddenV[v[1]] or v[1] == entry[1]) then n = n + 1 end end
+  local n = 0
+  for i in ipairs(entry.views) do if HX.tabOn(entry, i) then n = n + 1 end end
   return n >= 2 and entry or nil
+end
+-- Onglet montré : sa page est allumée, ou c'est celle où l'on est (ouverte par une commande)
+function HX.tabOn(entry, i)
+  local k = entry.views[i][1]
+  local cur = HX.curKey()
+  return HX.viewOn(k) or (viewOk(k) and (k == cur or k == HX.ALIAS[cur]))
 end
 function HX.fitTabs()
   local none = HX.tabEntry() == nil and hub.page ~= "settings" -- (Réglages : ses cinq onglets, HubConfort.lua)
@@ -3048,11 +3038,10 @@ function ns._FitTopNav(bar)
   if ns._FitSideTabs(bar) then return end
   local open = not (ns.db and ns.db.navCollapsed)
   local nw = HX.navW()
-  -- Hauteur d'une ligne : 32 au plus, moins s'il le faut pour que tout tienne (personnage et guilde ensemble)
-  local nB, nH = 0, 0
-  local nS = 0
-  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 elseif o.head then nH = nH + 1 else nS = nS + 1 end end
-  local room = H - HEADER_H - 8 - 70 - nH * (open and 26 or 10) - nS * 10
+  -- Hauteur d'une ligne : 32 au plus, moins s'il le faut pour que tout tienne (tous les sujets allumés)
+  local nB, nS = 0, 0
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 1 end end
+  local room = H - HEADER_H - 8 - 70 - nS * 10
   local ROW = math.max(22, math.min(open and 32 or 36, math.floor(room / math.max(1, nB)) - 2))
   local IC = ROW >= 28 and 22 or 18
   local function shape(b)
@@ -3079,12 +3068,6 @@ function ns._FitTopNav(bar)
   for _, o in ipairs(bar.row) do
     if o.b then
       shape(o.b); o.b:ClearAllPoints(); o.b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
-    elseif o.head then
-      -- Titre d'un groupe (menu replié : un simple trait)
-      local h = o.head
-      h:ClearAllPoints(); h:SetSize(nw - 10, open and 22 or 8); h:SetPoint("TOPLEFT", 5, -(y + (y > 8 and 4 or 0)))
-      h.label:SetShown(open); h.arrow:SetShown(open)
-      y = y + (open and 26 or 10)
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 4)); o.sep:Show(); y = y + 10
     end
@@ -3196,10 +3179,8 @@ function ns._Well(rel, l, t, r, b)
 end
 -- Entrée du menu : la page ouverte en languette claire, plus discrète au survol
 function ns.StyleNavButton(b)
-  local on
-  if hub.navMenu and hub.navMenu ~= "perso" and hub.navMenu ~= "guild" and hub.navMenu ~= "all" then on = (hub.page == "settings" and b.key == "settings") or (hub.page ~= "settings" and b.key == hub.secView)
-  elseif hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key
-  else on = (hub.navGuild and hub.page or ns._PersoPageKey()) == b.key end
+  local cur = HX.entryOf(HX.curKey())
+  local on = cur ~= nil and cur[1] == b.key
   local s, a, t = skin(), accent(), ns._Tones()
   local lit = on or b.hover
   local st = rawget(b, "sideTab")
@@ -3568,13 +3549,12 @@ local function build()
   tv:SetScript("OnClick", function(self)
     GameTooltip:Hide()
     local c, list = hub.pageCounts or {}, {}
-    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
     for i, v in ipairs(self.entry.views) do
       -- (pages masquées dans Réglages › Menu : plus dans ce menu ; la page principale reste)
-      if viewOk(v[1]) and (i == 1 or v[1] == self.entry[1] or not hiddenV[v[1]] or v[1] == hub.page) then list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
+      if HX.tabOn(self.entry, i) then list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
       end
     end
-    openChoiceMenu(self, list, function(k) ns:ShowHub(k) end, hub.navGuild and ns._GuildPageKey() or ns._PersoView())
+    openChoiceMenu(self, list, function(k) ns:ShowHub(k) end, HX.curKey())
   end)
   f.titleViews = tv
 
@@ -3921,8 +3901,8 @@ end
 -- Compteurs de la navigation (calculs déjà en cache)
 local function updateBadges()
   local counts = {}
-  -- (le menu de la guilde n'a aucune de ces pages : rien à compter)
-  if not hub.navGuild then
+  -- (« Guilde seulement » : aucune de ces pages, rien à compter)
+  if not guildOnly() then
     -- Améliorations : tes pièces portées hors des 5 BiS de leur emplacement (classement gardé en cache)
     local ok, out = pcall(function()
       local n = 0
@@ -3952,8 +3932,9 @@ local function updateBadges()
       if hub.trainerN > 0 then counts.trainer = hub.trainerN end
     end
   end
-  -- Menu de la guilde : cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Artisans »
-  if hub.navGuild and ns.AllCooldowns and ns.CooldownText then
+  -- Cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Artisans » : seulement quand une
+  -- page de la guilde ou des métiers est ouverte
+  if (hub.page == "guild" or hub.page == "profs" or hub.page == "crates") and ns.AllCooldowns and ns.CooldownText then
     local ok5, all = pcall(ns.AllCooldowns, ns)
     local ready = 0
     if ok5 and type(all) == "table" then
@@ -3966,10 +3947,10 @@ local function updateBadges()
   end
   -- Fabrications de la liste de courses
   local shop = ns.CraftList and #ns:CraftList() or 0
-  if shop > 0 then counts[hub.navGuild and "g:shop" or "shop"] = shop end
+  if shop > 0 then counts[guildOnly() and "g:shop" or "shop"] = shop end
   hub.pageCounts = counts
   for key, b in pairs(hub.navButtons) do
-    local n = not hub.navGuild and ns._NavView(key)
+    local n = not guildOnly() and ns._NavView(key)
     local c = counts[n and n.badge or key]
     if c then
       b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
@@ -4186,11 +4167,11 @@ function ns._OffViewTabs(entry, x0)
   hub[key] = T
   local n, x = 0, 0
   if entry then
-    local cur = hub.navGuild and ns._GuildPageKey() or ns._PersoView()
-    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
+    local cur = HX.curKey()
+    if not guildOnly() then cur = HX.ALIAS[cur] or cur end
     local c = hub.pageCounts or {}
     for i, v in ipairs(entry.views) do
-      if viewOk(v[1]) and (i == 1 or v[1] == entry[1] or not hiddenV[v[1]] or v[1] == hub.page) then
+      if HX.tabOn(entry, i) then
         n = n + 1
         local b = T[n]
         if b == nil then
@@ -5046,11 +5027,10 @@ function ns:ShowHub(page)
   elseif secNow and not secNow.inPerso then hub.side = secNow.key
   elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
   if hub.page ~= "settings" then ns.db.hubLastPage = hub.page end
-  -- Menu : celui de la section où l'on est (les réglages gardent celui d'où l'on vient)
-  -- (menu unique, 21/12/2026 : rebâti seulement à la première ouverture ou quand la guilde change ; navGuild dit
-  -- seulement de quel côté est la page ouverte)
+  -- Menu unique (21/12/2026), rebâti seulement à la première ouverture ou quand ce qu'il montre change ; navGuild dit
+  -- seulement si la page ouverte est une page de la guilde
   hub.navGuild = guildSide()
-  local stamp = tostring(GetGuildInfo and GetGuildInfo("player")) .. tostring(guildOnly()) .. tostring(hub.navGuild)
+  local stamp = tostring(GetGuildInfo and GetGuildInfo("player")) .. tostring(guildOnly()) .. tostring(ns.GuildKey and ns.GuildKey()) .. tostring(HX.moduleOff("achievements"))
   if hub.navMenu ~= "all" or hub.navStamp ~= stamp then hub.navStamp = stamp; buildNav(hub) end
   hub.toolFirst, hub.titleX = false, 0
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
@@ -5077,7 +5057,7 @@ function ns:ShowHub(page)
   hub.detailShown = hub.detailOn and true or false -- (toujours là, 21/12/2026 : « Liste et détail »)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
-  if guildSide() then
+  if guildOnly() then
     local gname, rankName = nil, nil
     if GetGuildInfo then gname, rankName = GetGuildInfo("player") end
     local who = self:PlayerFullName() or ""
@@ -5100,7 +5080,7 @@ function ns:ShowHub(page)
   applySkin()
   HX.seeMark(hub.side); HX.seeMark(hub.page); HX.seeMark(hub.secView)
   pcall(ns._DrawSections)
-  hub.sheetButton:Update(guildSide() and ns.GuildKey() ~= nil)
+  hub.sheetButton:Update(guildOnly() and ns.GuildKey() ~= nil) -- (sinon : l'onglet « Ma fiche » de « Guilde »)
   updateBadges()
   if not hub:IsShown() then
     for _, f in pairs(allTexts) do f.ok = nil end -- fenêtre rouverte : tous les textes sont reposés une fois
@@ -5328,6 +5308,7 @@ do
   GET.WHITE = function() return WHITE end; SET.WHITE = function(v) WHITE = v end
   GET.hub = function() return hub end; SET.hub = function(v) hub = v end
   GET.showBoard = function() return showBoard end; SET.showBoard = function(v) showBoard = v end
+  GET.HX = function() return HX end
   GET.NAV = function() return NAV end; SET.NAV = function(v) NAV = v end
   GET.GUILD_NAV = function() return GUILD_NAV end; SET.GUILD_NAV = function(v) GUILD_NAV = v end
   GET.guildOnly = function() return guildOnly end; SET.guildOnly = function(v) guildOnly = v end

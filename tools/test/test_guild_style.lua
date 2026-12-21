@@ -83,11 +83,11 @@ check("sorties : rien de prévu", info("g:events") == "Rien de prévu", info("g:
 local tipLines = {}
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
 ns.db.navCollapsed = true -- (infobulle seulement menu replié, 21/12/2026)
-hub.navButtons["g:events"]._scripts.OnEnter(hub.navButtons["g:events"])
+hub.navButtons["g:overview"]._scripts.OnEnter(hub.navButtons["g:overview"])
 ns.db.navCollapsed = nil
-check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Prochains raids / Les sorties") ~= nil
-  and tipLines[3]:find("Disponibilités", 1, true) and tipLines[4]:find("Accès aux raids", 1, true) and tipLines[5] == "Rien de prévu", table.concat(tipLines, " / "))
-hub.navButtons["g:events"]._scripts.OnLeave(hub.navButtons["g:events"])
+check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Guilde / Les membres") ~= nil
+  and tipLines[3]:find("Membres", 1, true) and tipLines[4]:find("Aperçu 3D", 1, true) and tipLines[#tipLines]:find("en ligne", 1, true), table.concat(tipLines, " / "))
+hub.navButtons["g:overview"]._scripts.OnLeave(hub.navButtons["g:overview"])
 check("roue des réglages : sans texte", info("settings") == "")
 local G = ns:GuildDB()
 G.events = G.events or {}
@@ -116,23 +116,23 @@ for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts
 end
 ns:ShowHub("g:members")
 check("bande des onglets présente", shown(d.band))
-local b = hub.navButtons["g:members"]
+local b = hub.navButtons["g:overview"]
 check("page ouverte : plaque de la couleur de la bande, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
-check("les autres : sans fond", not shown(hub.navButtons["g:bank"].bg) and not hub.navButtons["g:bank"].gem:IsShown())
+check("les autres : sans fond", not shown(hub.navButtons.bags.bg) and not hub.navButtons.bags.gem:IsShown())
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end
 check("ligne au repos : un filet, sans plaque (21/12/2026, listes plus lisibles)", row ~= nil and not shown(row.bg) and row.sep:IsShown())
 row._scripts.OnEnter(row); check("ligne survolée : sa plaque", shown(row.bg)); row._scripts.OnLeave(row)
 
--- 4) Chaque thème : mêmes écarts
-for _, k in ipairs(ns.SKIN_ORDER or { "polar", "night", "gold", "emerald", "dark" }) do
-  ns.db.skin = k
+-- 4) L'habillage : la nuit bleue étoilée, son ciel dans la bannière (21/12/2026 : « le thème bleu étoilé comme avant »)
+do
+  local k = "Nuit étoilée"
   ns:ShowHub("g:overview")
   local t = ns._Tones()
   check("thème " .. k .. " : relief gardé", lum(t.deep) < lum(t.well) and lum(t.well) < lum(t.card) and lum(t.card) < lum(t.strip)
     and math.abs(lum(d.card.fill.t[1]._vc) - lum(t.card)) < 0.001)
 end
-ns.db.skin = nil
+check("fond bleu nuit, étoiles dans la bannière", d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] * 1.3 and hub.header.art:IsShown() and ns.HubEnv.skin().artA > 0.5)
 
 -- 5) En déplacement, la fenêtre est transparente : le décor s'efface (des fonds empilés la rendaient presque opaque)
 ns:ShowHub("g:overview")

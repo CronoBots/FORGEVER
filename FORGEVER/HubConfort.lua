@@ -54,13 +54,12 @@ ns.ConfortCatHasRows = catHasRows -- (roue des pages : pas vers un sujet sans r�
 ---------------------------------------------------------------------------
 -- Général : apparence, parties de l'addon, messages
 ---------------------------------------------------------------------------
-local LANGS, THEMES = {}, {}
+local LANGS = {}
 for i, c in ipairs(ns.LANGUAGE_CHOICES or {}) do LANGS[i] = { c.key, c.label } end
-for i, k in ipairs(SKIN_ORDER) do THEMES[i] = { k, SKINS[k].label } end
 ns.ConfortDefine("general", "Apparence", {
   { key = "lang", kind = "choice", options = LANGS, def = "auto", label = "Langue", desc = "Automatique : celle de ton jeu. Appliquée au rechargement de l'interface.",
     get = function() return ns.LanguageChoice and ns:LanguageChoice() or "auto" end, set = function(v) ns:SetLanguageChoice(v) end },
-  -- (« Thème » retiré le 21/12/2026 : un seul habillage, sombre aux touches dorées)
+  -- (« Thème » retiré le 21/12/2026 : un seul habillage, la nuit bleue étoilée)
   { key = "accent", def = false, label = "Couleur de ta classe", desc = "Les titres et les boutons prennent la couleur de ta classe au lieu de celle du thème.",
     get = function() return ns.db.accent == "class" end, set = function(v) ns.db.accent = v and "class" or nil; ns:RebuildHub() end },
   { key = "fadeMoving", opt = "fadeMoving", label = "Fenêtre transparente en déplacement", desc = "Quand tu marches ou chevauches, la fenêtre s'efface pour te laisser suivre le jeu.",
@@ -102,12 +101,30 @@ local function part(key, label, desc)
 end
 -- Un module de FORGEVER (ns.MODULES, Modules.lua) : coché pour ce personnage, appliqué au rechargement ; absent du
 -- dossier des addons : pas de ligne
-local function moduleRow(m)
+-- (page : le sujet du menu que ce module apporte ; le même interrupteur le montre et l'éteint)
+local function redrawNav()
+  if not hub then return end
+  ns._BuildNav(hub)
+  ns:RebuildHub()
+end
+local function hidePage(k, off)
+  ns.db.hiddenPages = ns.db.hiddenPages or {}
+  ns.db.hiddenPages[k] = off or nil
+end
+local function moduleRow(m, page)
   return { key = "addon:" .. m.name, parent = "module:perso", label = m.label, desc = m.desc,
     hide = function() local inst = ns.ModuleState(m.name); return not inst end,
-    get = function() local _, on = ns.ModuleState(m.name); return on end,
+    get = function()
+      local _, on = ns.ModuleState(m.name)
+      if not on or (page and (ns.db.hiddenPages or {})[page]) then return false end
+      return page ~= "achievements" or not ns.ConfortRow("achievements") or ns:Confort("achievements") == true
+    end,
     set = function(v)
+      if v and page then hidePage(page, false) end
+      -- (hauts faits : leur réglage part avec, coupé au départ pour un nouveau joueur)
+      if v and page == "achievements" and ns.ConfortRow("achievements") and ns:Confort("achievements") ~= true then ns:SetConfort("achievements", true) end
       ns.SetModuleEnabled(m.name, v)
+      redrawNav()
       local _, _, loaded = ns.ModuleState(m.name)
       if loaded ~= (v and true or false) and ns.AskReload then ns.AskReload(ns.Tr(m.label) .. (v and ns.FrEn(" : allumé", ": on") or ns.FrEn(" : coupé", ": off"))) end
     end,
@@ -116,8 +133,29 @@ local function moduleRow(m)
       if on ~= loaded then return "|cffffd100au prochain rechargement de l'interface|r" end
     end }
 end
-local usedRows = { part("perso", "Mon personnage", "Équipement, donjons, métiers, prix, infobulles et alertes. Ses modules, à prendre ou non :") }
-for _, m in ipairs(ns.MODULES or {}) do usedRows[#usedRows + 1] = moduleRow(m) end
+-- Un sujet du menu sans module à lui : éteint, il quitte le menu, l'accueil et la recherche tout de suite
+local function topicRow(k)
+  local n = ns._NavView(k)
+  return { key = "page:" .. k, parent = "module:perso", label = n.title or n[2], desc = n.desc or ns._NAV_DESC[k] or "", def = true,
+    get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[k]) end,
+    set = function(v) hidePage(k, not v); redrawNav() end }
+end
+-- Dans l'ordre du menu (21/12/2026, choix « Tout devient activable ») : un interrupteur par sujet, qu'il vienne d'un
+-- module ou non ; puis les modules sans entrée à eux dans le menu
+local TOPICS = { "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "achievements", "heritage", "chars" }
+local TOPIC_KEY = {} -- sujet du menu → clé de son interrupteur
+local usedRows = { part("perso", "Mon personnage", "Tes pages et tes aides. Coupe ce qui ne te sert pas : ça quitte le menu, l'accueil et la recherche.") }
+do
+  local by, used = {}, {}
+  for _, m in ipairs(ns.MODULES or {}) do by[m.name] = m end
+  for _, k in ipairs(TOPICS) do
+    local m = by[HX.PAGE_MODULE[k] or ""]
+    local r = m and moduleRow(m, k) or topicRow(k)
+    if m then used[m.name] = true end
+    TOPIC_KEY[k] = r.key; usedRows[#usedRows + 1] = r
+  end
+  for _, m in ipairs(ns.MODULES or {}) do if not used[m.name] then usedRows[#usedRows + 1] = moduleRow(m) end end
+end
 usedRows[#usedRows + 1] = part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, classements.")
 ns.ConfortDefine("general", "Ce que tu utilises", usedRows, 5) -- (en tête : le choix qui change le plus de choses)
 local function notPerso() return not sideOn("perso") end
@@ -213,7 +251,7 @@ local function menuRows(nav, skip)
         set = function(v)
           ns.db.hiddenPages = ns.db.hiddenPages or {}
           ns.db.hiddenPages[k] = (not v) or nil
-          ns._BuildNav(hub, hub.navGuild)
+          ns._BuildNav(hub)
           ns:RebuildHub()
         end }
       -- Les autres pages du même sujet (menu du titre) : chacune se masque aussi
@@ -234,34 +272,63 @@ local function menuRows(nav, skip)
   end
   return rows
 end
-local persoMenuRows = ns.ConfortDefine("menu", "Boutons du menu Personnage", menuRows(NAV, { home = true, settings = true }))
-persoMenuRows.side = "perso"
--- (une entrée ajoutée par un module chargé après, ns.AddHubSection : Hauts faits, Héritage ; audit du 19/12/2026)
-function ns._PersoMenuRowsRefresh() ns.ConfortSetRows(persoMenuRows, menuRows(NAV, { home = true, settings = true })) end
-local guildMenuRows = ns.ConfortDefine("menu", "Boutons du menu Guilde", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
-guildMenuRows.side = "guild"
--- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)
-function ns._GuildMenuRowsRefresh() ns.ConfortSetRows(guildMenuRows, menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })) end
+-- Les onglets d'un sujet : un groupe par sujet, seulement ceux des sujets allumés (l'interrupteur du sujet est dans
+-- « Ce que tu utilises »)
+local onlyGuild = ns.GuildOnlyMode()
+local tabGroups = {}
+local function tabRows(n)
+  local rows = {}
+  for _, v in ipairs(n.views or {}) do
+    local vk = v[1]
+    if vk ~= n[1] and vk ~= n[4] then
+      rows[#rows + 1] = { key = "page:" .. vk, parent = n[1] == "g:overview" and "module:guild" or TOPIC_KEY[n[1]], flat = true, label = v[2], desc = v.desc or ns._NAV_DESC[vk] or "", icon = v[3], def = true,
+        -- (sujet éteint : ses onglets n'ont plus de ligne, et ne comptent plus dans « allumés »)
+        hide = function() return not ns._ViewOk(vk) or HX.moduleOff(vk) or not ns.PageOn(n[1]) end,
+        get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[vk]) end,
+        set = function(on) hidePage(vk, not on); redrawNav() end }
+    end
+  end
+  return rows
+end
+-- (relu quand un module ajoute son entrée, ns.AddHubSection : Hauts faits, Héritage ; audit du 19/12/2026)
+function ns._PersoMenuRowsRefresh()
+  if onlyGuild then return end
+  for i, n in ipairs(NAV) do
+    if n.views and #n.views > 1 then
+      local g = tabGroups[n[1]]
+      if g then ns.ConfortSetRows(g, tabRows(n))
+      else g = ns.ConfortDefine("menu", n[2], tabRows(n), 10 + i); g.side = "perso"; tabGroups[n[1]] = g end
+    end
+  end
+end
+ns._PersoMenuRowsRefresh()
+if onlyGuild then
+  local guildMenuRows = ns.ConfortDefine("menu", "Boutons du menu Guilde", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
+  guildMenuRows.side = "guild"
+  -- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)
+  function ns._GuildMenuRowsRefresh() ns.ConfortSetRows(guildMenuRows, menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })) end
+end
 -- Ordre des boutons : un clic met une page en premier ; « Ordre de départ » remet tout comme avant
 local function orderMenu(anchor, guildMenu)
   local skip = guildMenu and { settings = true, ["g:overview"] = true } or { home = true, settings = true }
+  for _, n in ipairs(ns.NavOrdered(guildMenu)) do if n[1] and not HX.viewOn(n[1]) then skip[n[1]] = true end end
   local entries = { { "_reset", ns.FrEn("Ordre de départ", "Default order") } }
   for _, n in ipairs(ns.NavOrdered(guildMenu)) do
     if n[1] and not n.pin and not n.header and not skip[n[1]] then entries[#entries + 1] = { n[1], ns.Tr(n.title or n[2]) } end
   end
   ns._OpenChoiceMenu(anchor, entries, function(k)
     ns.NavMoveFirst(guildMenu, k ~= "_reset" and k or nil)
-    ns._BuildNav(hub, hub.navGuild)
+    ns._BuildNav(hub)
     ns:RebuildHub()
     orderMenu(anchor, guildMenu)
   end)
 end
-ns.ConfortDefine("menu", "Ordre du menu Personnage", {
+ns.ConfortDefine("menu", "Ordre du menu", {
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, false) end },
-}).side = "perso"
-ns.ConfortDefine("menu", "Ordre du menu Guilde", {
+}, 5).side = "perso"
+if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
   { key = "navOrderGuild", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, true) end },
-}).side = "guild"
+}).side = "guild" end
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
 local NEWER = { recipes = true, reals = true, plan = true, crates = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
@@ -273,10 +340,10 @@ local function hiddenPagesOnce()
   if type(h) ~= "table" then return end
   for _, n in ipairs(NAV) do
     local all = true
-    for _, v in ipairs(n.views or {}) do if not NEWER[v[1]] and not h[v[1]] then all = false end end
+    for _, v in ipairs(n.views or {}) do if not NEWER[v[1]] and not v[1]:find("^g:") and not h[v[1]] then all = false end end
     if n.views then
       if not all then h[n[1]] = nil end
-      for _, v in ipairs(n.views) do if v[1] ~= n[1] then h[v[1]] = nil end end
+      for _, v in ipairs(n.views) do if v[1] ~= n[1] and not v[1]:find("^g:") then h[v[1]] = nil end end
     end
   end
 end
@@ -323,7 +390,7 @@ rankingKeyOnce()
 local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
   info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
-  info("help:sections", "Menu de gauche", "Tes pages, puis celles de ta guilde sous son nom : un clic sur le nom ouvre ou referme son groupe. Un point doré : une nouveauté pas encore ouverte."),
+  info("help:sections", "Menu de gauche", "Une ligne par sujet, pour toi et ta guilde. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:title", "Onglets au-dessus d'une page", "Les autres pages du même sujet."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
@@ -331,8 +398,8 @@ ns.ConfortDefine("aide", "Les clics utiles", {
 ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
   info("help:gmini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer", function() return sideOn("perso") end),
   info("help:gtitle", "Onglets au-dessus d'une page", "Les autres pages du même sujet.", function() return sideOn("perso") end),
-  info("help:gme", "Ma fiche", "Le bouton « Ma fiche », en haut à gauche, quand une page de la guilde est ouverte."),
-  info("help:avail", "Disponibilités", "Raids › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:gme", "Ma fiche", "Guilde › Ma fiche : ton rôle, et ce que la guilde voit de toi."),
+  info("help:avail", "Disponibilités", "Guilde › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {
@@ -643,7 +710,7 @@ end
 fill = function(row, x, y, h)
   local s = skin()
   row.x = x
-  local nest = (x.parent and (hub.query or "") == "") and 24 or 0
+  local nest = (x.parent and not x.flat and (hub.query or "") == "") and 24 or 0
   row:ClearAllPoints(); row:SetPoint("TOPLEFT", LIST_X + nest, TOP - y); row:SetSize(LIST_W - nest, h - (x.topic and GAP or 0))
   for _, w in ipairs(row.ctl) do w.r = false; w.btn:Hide(); w.edit:Hide() end
   row.head:SetShown(x.header ~= nil); row.line:SetShown(not x.topic); row.line:SetVertexColor(rgb(s.border, x.header and 1 or 0.5))
