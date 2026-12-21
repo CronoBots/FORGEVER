@@ -134,9 +134,9 @@ local function moduleRow(m, page)
     end }
 end
 -- Un sujet du menu sans module à lui : éteint, il quitte le menu, l'accueil et la recherche tout de suite
-local function topicRow(k)
+local function topicRow(k, side)
   local n = ns._NavView(k)
-  return { key = "page:" .. k, parent = "module:perso", label = n.title or n[2], desc = n.desc or ns._NAV_DESC[k] or "", def = true,
+  return { key = "page:" .. k, parent = side or "module:perso", label = n.title or n[2], desc = n.desc or ns._NAV_DESC[k] or "", def = true,
     get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[k]) end,
     set = function(v) hidePage(k, not v); redrawNav() end }
 end
@@ -157,6 +157,13 @@ do
   for _, m in ipairs(ns.MODULES or {}) do if not used[m.name] then usedRows[#usedRows + 1] = moduleRow(m) end end
 end
 usedRows[#usedRows + 1] = part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, classements.")
+-- (les sujets de la guilde aussi, sous son interrupteur ; « Guilde seulement » a les siens dans « Menu »)
+if not ns.GuildOnlyMode() then
+  for _, k in ipairs({ "g:overview", "g:events", "g:bank", "g:artisans", "g:speed" }) do
+    local r = topicRow(k, "module:guild")
+    TOPIC_KEY[k] = r.key; usedRows[#usedRows + 1] = r
+  end
+end
 ns.ConfortDefine("general", "Ce que tu utilises", usedRows, 5) -- (en tête : le choix qui change le plus de choses)
 local function notPerso() return not sideOn("perso") end
 ns.ConfortDefine("general", "Messages", {
@@ -281,7 +288,7 @@ local function tabRows(n)
   for _, v in ipairs(n.views or {}) do
     local vk = v[1]
     if vk ~= n[1] and vk ~= n[4] then
-      rows[#rows + 1] = { key = "page:" .. vk, parent = n[1] == "g:overview" and "module:guild" or TOPIC_KEY[n[1]], flat = true, label = v[2], desc = v.desc or ns._NAV_DESC[vk] or "", icon = v[3], def = true,
+      rows[#rows + 1] = { key = "page:" .. vk, parent = TOPIC_KEY[n[1]], flat = true, label = v[2], desc = v.desc or ns._NAV_DESC[vk] or "", icon = v[3], def = true,
         -- (sujet éteint : ses onglets n'ont plus de ligne, et ne comptent plus dans « allumés »)
         hide = function() return not ns._ViewOk(vk) or HX.moduleOff(vk) or not ns.PageOn(n[1]) end,
         get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[vk]) end,
@@ -390,7 +397,7 @@ rankingKeyOnce()
 local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
   info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
-  info("help:sections", "Menu de gauche", "Une ligne par sujet, pour toi et ta guilde. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
+  info("help:sections", "Menu de gauche", "Ton personnage en haut, ta guilde en dessous. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:title", "Onglets au-dessus d'une page", "Les autres pages du même sujet."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
@@ -398,8 +405,8 @@ ns.ConfortDefine("aide", "Les clics utiles", {
 ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
   info("help:gmini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer", function() return sideOn("perso") end),
   info("help:gtitle", "Onglets au-dessus d'une page", "Les autres pages du même sujet.", function() return sideOn("perso") end),
-  info("help:gme", "Ma fiche", "Guilde › Ma fiche : ton rôle, et ce que la guilde voit de toi."),
-  info("help:avail", "Disponibilités", "Guilde › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:gme", "Ma fiche", "Membres › Ma fiche : ton rôle, et ce que la guilde voit de toi."),
+  info("help:avail", "Disponibilités", "Raids › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {

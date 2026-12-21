@@ -162,8 +162,8 @@ row.iconHit:GetScript("OnEnter")(row.iconHit)
 -- (« ANCHOR_PRESERVE » : position choisie par l'addon, que le jeu ne déplace pas pour ses comparaisons)
 check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_PRESERVE")
 
--- 8) Banque de guilde : un onglet de « Sacs » (21/12/2026, menu par sujet) ; pas de boutons sur l'accueil
-check("menu : dans « Sacs »", hub.navButtons.bags.bar:IsShown() and hub.navButtons["g:bank"] == nil and ns.PageOn("g:bank"))
+-- 8) Banque de guilde : son entrée, dans le bloc Guilde (21/12/2026) ; pas de boutons sur l'accueil
+check("menu : « Banque »", hub.navButtons["g:bank"].bar:IsShown() and hub.navButtons["g:bank"].label:GetText() == "Banque" and ns.PageOn("g:bank"))
 hub.gtab = "overview"
 ns:ShowHub("guild")
 local shown = 0

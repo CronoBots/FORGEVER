@@ -25,7 +25,7 @@ check("titre « Réglages », sans côté", clean(hub.pageTitle._text) == "Régl
 check("options du personnage", keys.tooltip and keys.bagArrows and keys.minimap)
 check("options de la guilde : recettes, temps de recharge", keys.autoRecipes and keys.cdAlert)
 check("communs : parties utilisées, langue, envoi des erreurs", keys["module:guild"] and keys.lang and keys.shareErrors ~= nil)
-check("pages des deux menus", keys["page:g:bank"] and keys["page:g:events"] and keys["page:upgrades"] and not keys["page:g:overview"] and not keys["page:settings"])
+check("pages des deux menus", keys["page:g:bank"] and keys["page:g:events"] and keys["page:upgrades"] and keys["page:g:overview"] and not keys["page:settings"])
 
 -- 2) Page de la guilde masquée : retirée du menu de la guilde
 ns:ShowHub("guild")

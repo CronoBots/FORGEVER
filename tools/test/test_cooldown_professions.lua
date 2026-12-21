@@ -50,9 +50,8 @@ check("Schmooze, or seulement : plus « prêt »", got["Schmooze Innervate:tr"] 
 check("Tani, arcanite connue : prêt", got["Tani Côt:tr"] ~= nil and got["Tani Côt:tr"].label == "Arcanite")
 d.members["Schmooze Innervate"], d.members["Tani Côt"] = nil, nil
 ns:ShowHub("g:cds")
-local tab -- (21/12/2026, menu par sujet : le compte est sur l'onglet « Artisans » de Métiers)
-for _, b in ipairs(WFOHubFrame.viewButtons) do if b._shown and b.key == "g:artisans" then tab = b.text._text end end
-check("onglet Artisans : seul le tamis de Gondar Jin est prêt", tab and tab:find("1|r$") ~= nil)
+local tab = WFOHubFrame.navButtons["g:artisans"].badge.text:GetText()
+check("pastille d'Artisans : seul le tamis de Gondar Jin est prêt", tab == "1", tab)
 ns.GuildMembers = realMembers
 
 -- Tes personnages : les restes sont oubliés à la lecture (pas de tamis ni d'étoffe chez un personnage qui n'a pas

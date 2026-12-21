@@ -31,12 +31,14 @@ local hub
 -- vues ; on passe de l'une à l'autre par le titre de la page (ns._TitleViews), sans barre d'onglets. n[2] : nom court du
 -- menu ; title : nom complet, dans l'infobulle et les réglages ; n[4] : adresse à ouvrir, quand ce n'est pas le nom de la
 -- page ; badge : la vue dont le compteur s'affiche sur l'icône (sinon le sien) ; views : { adresse, nom, icône }.
+-- 21/12/2026, « il faut bien séparer la partie guilde de personnage », choix « Tout dans Guilde » : deux blocs avec leur
+-- titre (head). Aucune page de la guilde chez le personnage, et des noms différents d'un bloc à l'autre.
 local NAV = {
+  { head = "Personnage" },
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", views = {
     { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
-    { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" },
-    { "g:gear", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Niveau d'objet, pièces à enchanter" } } },
+    { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" } } },
   { "transmog", "Transmo", "Interface\\Icons\\INV_Chest_Cloth_17", title = "Transmogrification" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", badge = "trainer", views = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
@@ -48,9 +50,7 @@ local NAV = {
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
-  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque", views = {
-    { "bags", "Sacs et banque", "Interface\\Icons\\INV_Misc_Bag_08" },
-    { "g:bank", "Banque de guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Contenu, dépôts et retraits" } } },
+  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "HV", "Interface\\Icons\\INV_Misc_Coin_02", title = "Hôtel des ventes" },
   { sep = true },
   { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
@@ -58,34 +58,39 @@ local NAV = {
     { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
-    { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" },
-    { "g:speed", "Records de la guilde", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
-    { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
-    { "g:pvp", "Classement de la guilde", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
+    { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
     { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
-    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" },
-    { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" } } },
+    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
   { sep = true },
-  { "g:overview", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Les membres, la carte et les raids de ta guilde", views = {
-    { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
-    { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl, classes" },
-    { "g:showcase", "Aperçu 3D", "Interface\\Icons\\INV_Misc_Statue_02", desc = "Les connectés en 3D, côte à côte" },
-    { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
-    { "g:events", "Prochains raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions aux prochaines sorties" },
-    { "g:avail", "Disponibilités", "Interface\\Icons\\INV_Misc_PocketWatch_02", desc = "Qui est libre, et quand" },
-    { "g:att", "Accès aux raids", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" },
-    { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" } } },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
     { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
     { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" },
     { "cquests", "Quêtes de classe", "Interface\\Icons\\INV_Misc_Book_07" },
     { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" } } },
+  { head = "Guilde" },
+  { "g:overview", "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Qui est là, leur équipement, et ta fiche", views = {
+    { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
+    { "g:members", "Tous les membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl, classes" },
+    { "g:gear", "Leur équipement", "Interface\\Icons\\INV_Chest_Plate06", desc = "Niveau d'objet, pièces à enchanter" },
+    { "g:showcase", "Aperçu 3D", "Interface\\Icons\\INV_Misc_Statue_02", desc = "Les connectés en 3D, côte à côte" },
+    { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
+    { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" } } },
+  { "g:events", "Raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Les sorties, qui est libre, qui a les accès", views = {
+    { "g:events", "Prochains raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions aux prochaines sorties" },
+    { "g:avail", "Disponibilités", "Interface\\Icons\\INV_Misc_PocketWatch_02", desc = "Qui est libre, et quand" },
+    { "g:att", "Accès aux raids", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" } } },
+  { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_10_Blue", title = "Banque de guilde", desc = "Contenu, dépôts et retraits" },
+  { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
+  { "g:speed", "Classements", "Interface\\Icons\\INV_BannerPVP_01", desc = "Les meilleurs temps et les classements de la guilde", views = {
+    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" },
+    { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" },
+    { "g:ach", "Classement des hauts faits", "Interface\\Icons\\Achievement_Level_60", desc = "Tes hauts faits, la guilde et les joueurs de l'addon croisés" } } },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
@@ -238,13 +243,13 @@ local function viewOk(key)
 end
 ns._ViewOk = viewOk -- (tests)
 -- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
-HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:ach"] = "ach:rank", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:banklog"] = "g:bank" }
+HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:banklog"] = "g:bank" }
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
-HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
 function HX.moduleOff(key)
   local m = HX.PAGE_MODULE[key]
   if m then local _, on, loaded = ns.ModuleState(m); if not (on and loaded) then return true end end
-  return key == "achievements" and not (ns.ConfortOn and ns:ConfortOn("achievements"))
+  return (key == "achievements" or key == "g:ach") and not (ns.ConfortOn and ns:ConfortOn("achievements"))
 end
 -- Entrée du menu de cette page, et la page affichée en ce moment
 function HX.entryOf(key)
@@ -258,6 +263,7 @@ end
 -- Page allumée : elle existe, son module aussi, ni elle ni son sujet ne sont éteints dans les réglages
 function HX.viewOn(key)
   if not viewOk(key) or HX.moduleOff(key) then return false end
+  if key == "ach:rank" and not guildOnly() and viewOk("g:ach") then return false end -- (dans Guilde › Classements)
   return not ((ns.db and ns.db.hiddenPages) or {})[key]
 end
 function ns.PageOn(key)
@@ -2802,10 +2808,33 @@ buildNav = function(f)
   f.navMenu, f.navButtons, f.navSeps = "all", {}, {}
   bar.row, bar.gear = {}, false
   local gap = false
-  for _, n in ipairs(ns.NavOrdered(guildOnly())) do
+  -- (titres des deux blocs : seulement si les deux ont une page)
+  local blocks, at, head = {}, 0, nil
+  local list = ns.NavOrdered(guildOnly())
+  for _, n in ipairs(list) do
+    if n.head then at = at + 1 elseif n[1] and not n.pin and at > 0 and HX.viewOn(n[1]) then blocks[at] = true end
+  end
+  local heads = blocks[1] and blocks[2]
+  bar.heads = rawget(bar, "heads") or {}
+  for _, h in pairs(bar.heads) do h:Hide() end
+  for _, n in ipairs(list) do
     -- (sep : un petit espace avec un trait fin entre deux groupes, jamais en tête ni deux de suite)
-    if n.sep then gap = #bar.row > 0
+    if n.head then head, gap = heads and n.head or nil, false
+    elseif n.sep then gap = #bar.row > 0 and not heads -- (deux blocs : un seul trait, entre eux)
     elseif n[1] and not n.header and HX.viewOn(n[1]) then
+      if not n.pin and head then
+        local h = bar.heads[head]
+        if not h then
+          h = CreateFrame("Frame", nil, bar)
+          h.line = h:CreateTexture(nil, "ARTWORK"); h.line:SetTexture(WHITE); h.line:SetHeight(1)
+          h.line:SetPoint("TOPLEFT", 0, 0); h.line:SetPoint("TOPRIGHT", 0, 0)
+          h.label = text(h, "GameFontHighlight", 13, "bold"); h.label:SetPoint("BOTTOMLEFT", 9, 6); h.label:SetText(head)
+          bar.heads[head] = h
+        end
+        h.line:SetVertexColor(rgb(skin().border, 1)); h.line:SetShown(#bar.row > 0)
+        h.label:SetTextColor(rgb(skin().text)); h:Show()
+        bar.row[#bar.row + 1] = { head = h }; head, gap = nil, false
+      end
       if not n.pin and gap then
         local i = #f.navSeps + 1
         local l = side.seps[i]
@@ -2893,17 +2922,23 @@ function ns.NavOrdered(guildMenu)
   local nav = guildMenu and GUILD_NAV or NAV
   local saved = ns.db and ns.db.navOrder and ns.db.navOrder[guildMenu and "guild" or "perso"]
   if type(saved) ~= "table" or #saved == 0 then return nav end
-  local pos, list, out = {}, {}, {}
+  -- (chaque bloc a son ordre : une page de la guilde ne passe jamais chez le personnage)
+  local pos, list, out, block = {}, {}, {}, 0
   for i, k in ipairs(saved) do pos[k] = i end
   for i, n in ipairs(nav) do
-    if n.pin or n[1] == NAV_FIXED[guildMenu and true or false] then out[#out + 1] = n -- (l'accueil reste en tête, la roue à droite)
-    elseif not n.sep then list[#list + 1] = { n = n, i = i } end
+    if n.head then block = block + 1; list[#list + 1] = { n = n, i = i, block = block, top = true }
+    elseif n.pin or n[1] == NAV_FIXED[guildMenu and true or false] then out[#out + 1] = n -- (l'accueil reste en tête, la roue à droite)
+    elseif not n.sep then list[#list + 1] = { n = n, i = i, block = block } end
   end
   table.sort(list, function(a, b)
+    if a.block ~= b.block then return a.block < b.block end
+    if a.top or b.top then return a.top == true and b.top ~= true end
     local pa, pb = pos[a.n[1]] or (1000 + a.i), pos[b.n[1]] or (1000 + b.i)
     return pa < pb
   end)
   for _, x in ipairs(list) do out[#out + 1] = x.n end
+  -- (l'accueil sous le titre de son bloc)
+  if out[1] and not out[1].head then for i, n in ipairs(out) do if n.head then table.insert(out, 1, table.remove(out, i)) break end end end
   return out
 end
 -- Met une page en premier dans le menu (nil : ordre de départ)
@@ -3040,9 +3075,11 @@ function ns._FitTopNav(bar)
   local nw = HX.navW()
   -- Hauteur d'une ligne : 32 au plus, moins s'il le faut pour que tout tienne (tous les sujets allumés)
   local nB, nS = 0, 0
-  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 1 end end
-  local room = H - HEADER_H - 8 - 70 - nS * 10
+  local HEADH = open and 38 or 12 -- (titre d'un bloc ; menu replié : son trait seul)
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and HEADH + 6 or 10) end end
+  local room = H - HEADER_H - 8 - 70 - nS
   local ROW = math.max(22, math.min(open and 32 or 36, math.floor(room / math.max(1, nB)) - 2))
+  ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
   local IC = ROW >= 28 and 22 or 18
   local function shape(b)
     b:SetSize(nw - 10, ROW)
@@ -3068,6 +3105,11 @@ function ns._FitTopNav(bar)
   for _, o in ipairs(bar.row) do
     if o.b then
       shape(o.b); o.b:ClearAllPoints(); o.b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
+    elseif o.head then
+      local first = y == 8
+      local hh = (first and (open and 28 or 0)) or HEADH
+      o.head:ClearAllPoints(); o.head:SetSize(nw - 10, math.max(1, hh)); o.head:SetPoint("TOPLEFT", 5, first and -2 or -(y + 6))
+      o.head.label:SetShown(open); y = first and (open and 32 or y) or y + hh + 6
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 4)); o.sep:Show(); y = y + 10
     end
@@ -3867,6 +3909,7 @@ local function applySkin()
   hd.base:SetShown(not off)
   for _, x in ipairs({ hd.art, hd.fadeL, hd.fadeB, hd.glow, hd.line }) do x:SetShown(not off) end
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
+  for _, h in pairs(rawget(hub.topNav, "heads") or {}) do h.line:SetVertexColor(rgb(s.border, 1)); h.label:SetTextColor(rgb(s.text)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.pageTitle:SetTextColor(rgb(s.title or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end

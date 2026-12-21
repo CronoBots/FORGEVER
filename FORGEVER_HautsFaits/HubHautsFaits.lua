@@ -414,7 +414,7 @@ local function drawCategories(view)
     end
   end
   list[#list + 1] = { "ach:forgever", FrEn("Étapes FORGEVER", "FORGEVER milestones") }
-  list[#list + 1] = { "ach:rank", FrEn("Classements", "Rankings") }
+  if HX.viewOn("ach:rank") or view == "ach:rank" then list[#list + 1] = { "ach:rank", FrEn("Classements", "Rankings") } end
   return list, view
 end
 local function paintCategories(view)

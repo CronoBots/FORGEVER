@@ -85,8 +85,8 @@ GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
 ns.db.navCollapsed = true -- (infobulle seulement menu replié, 21/12/2026)
 hub.navButtons["g:overview"]._scripts.OnEnter(hub.navButtons["g:overview"])
 ns.db.navCollapsed = nil
-check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Guilde / Les membres") ~= nil
-  and tipLines[3]:find("Membres", 1, true) and tipLines[4]:find("Aperçu 3D", 1, true) and tipLines[#tipLines]:find("en ligne", 1, true), table.concat(tipLines, " / "))
+check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Membres / Qui est là") ~= nil
+  and tipLines[3]:find("Tous les membres", 1, true) and tipLines[4]:find("Leur équipement", 1, true) and tipLines[#tipLines]:find("en ligne", 1, true), table.concat(tipLines, " / "))
 hub.navButtons["g:overview"]._scripts.OnLeave(hub.navButtons["g:overview"])
 check("roue des réglages : sans texte", info("settings") == "")
 local G = ns:GuildDB()
