@@ -142,7 +142,7 @@ function F:GetTexture() return rawget(self, "_tex") end
 function F:SetAtlas(a) rawset(self, "_atlas", a); return true end
 function F:SetVertexColor(r, g, b, a) rawset(self, "_vc", { r or 1, g or 1, b or 1, a or 1 }) end
 function F:SetGradient() end
-function F:SetTexCoord() end
+function F:SetTexCoord(l, r, t, b) rawset(self, "_tc", { l, r, t, b }) end
 function F:SetBlendMode() end
 function F:SetDrawLayer(l) rawset(self, "_layer", l) end
 function F:SetAlpha(a) rawset(self, "_alpha", a or 1) end
@@ -281,6 +281,13 @@ function Rendu(root, path, title, crop)
         out[#out + 1] = '<img class="t" style="' .. style .. '" src="https://wow.zamimg.com/images/wow/icons/large/' .. tex:match("[Ii]cons\\(.+)$"):lower() .. '.jpg">'
       elseif type(tex) == "string" and (tex:find("WHITE8x8", 1, true) or tex:find("Media\\circle") or tex:find("Media\\round")) then
         local c = vc or { 1, 1, 1, 1 }
+        if not tex:find("WHITE8x8", 1, true) then -- (quart de disque : son coin ; disque entier : rond)
+          local q, rad = rawget(f, "_tc"), "50%"
+          if q and q[2] and (q[2] - q[1]) < 0.6 then
+            rad = (q[1] == 0 and q[3] == 0) and "100% 0 0 0" or (q[3] == 0) and "0 100% 0 0" or (q[1] == 0) and "0 0 0 100%" or "0 0 100% 0"
+          end
+          style = style .. "border-radius:" .. rad .. ";"
+        end
         out[#out + 1] = '<div class="t" style="' .. style .. "background:" .. hex(c) .. '"></div>'
       elseif type(tex) == "string" and (tex:find("Media\\shadow") or tex:find("Media\\motif") or tex:find("Media\\glow")) then
         return
@@ -297,6 +304,8 @@ function Rendu(root, path, title, crop)
       local c = rawget(f, "_color") or { 1, 1, 1, 1 }
       local jh = rawget(f, "_jh") or "CENTER"
       local nowrap = rawget(f, "_wrap") == false and ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis" or ""
+      -- (texte d'une ligne pour le jeu : jamais coupé en deux par le navigateur, dont les largeurs sont arrondies)
+      if nowrap == "" and lines(f, w) <= 1 then nowrap = ";white-space:nowrap" end
       out[#out + 1] = string.format('<div class="f %s" style="%sfont-size:%dpx;color:%s;text-align:%s%s">%s</div>', rawget(f, "_face") or "friz", style, rawget(f, "_fs") or 12, hex(c),
         jh == "LEFT" and "left" or jh == "RIGHT" and "right" or "center", nowrap, markup(txt))
       return

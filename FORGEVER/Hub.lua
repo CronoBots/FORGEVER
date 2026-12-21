@@ -320,6 +320,9 @@ local function text(parent, template, size, kind)
   allTexts[fs] = { kind or def[1], size or def[2] }
   return fs
 end
+-- Échelle des textes de la fenêtre (21/12/2026) : cinq tailles, un usage chacune ; rien au-dessous de 12 pour ce qui se lit
+ns.UI = { display = { 30, "bold" }, title = { 20, "bold" }, section = { 15, "bold" }, body = { 14, "medium" }, meta = { 12, "regular" } }
+function ns.UIText(parent, role) local u = ns.UI[role]; return text(parent, "GameFontHighlight", u[1], u[2]) end
 -- ready : polices chargées depuis un moment ; chaque texte reposé est alors marqué (f.ok) et plus jamais refait, sauf
 -- fenêtre rouverte ou police changée (entrée recréée dans allTexts)
 local function refreshFonts(ready)
@@ -1579,6 +1582,8 @@ local function fillRow(r, d)
     local kind2 = d.right2Strong and "medium" or "regular"
     if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 11); allTexts[r.right2] = { kind2, 11 } end
     r.right2:SetTextColor(rgb(d.right2Strong and s.text or s.muted))
+    r.right:ClearAllPoints()
+    if (r.right2:GetText() or "") == "" then r.right:SetPoint("RIGHT", -14, 0) else r.right:SetPoint("TOPRIGHT", r, "RIGHT", -14, 16) end
   end
   local w = r:GetWidth()
   w = (ns.isNum(w) and w > 0) and w or (BODY_W - 20)
@@ -2986,13 +2991,31 @@ function HX.placeNav(f)
   f = f or hub
   if not (f and f.topNav and f.body) then return end
   local nw, bar = HX.navW(), f.topNav
+  -- (page sans onglets : pas de bande vide au-dessus d'elle, elle commence sous l'en-tête ; 21/12/2026)
+  local th = f.noTabs and 0 or TOPNAV_H
   f:SetWidth(W + nw)
   bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", 1, -HEADER_H - 1); bar:SetPoint("BOTTOMLEFT", 1, 6); bar:SetWidth(nw - 1)
   if bar.motif and bar.motif.Tile then bar.motif:Tile(nw - 1, H - HEADER_H) end
   if bar.shade then bar.shade:ClearAllPoints(); bar.shade:SetPoint("TOPLEFT"); bar.shade:SetPoint("TOPRIGHT"); bar.shade:SetHeight(12) end
-  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(HEADER_H + TOPNAV_H + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
+  f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(HEADER_H + th + (f.noTabs and 18 or 9))); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   local p = f.decor and f.decor.page
-  if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(HEADER_H + TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6) end
+  if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(HEADER_H + th + (f.noTabs and 10 or 1))); p:SetPoint("BOTTOMRIGHT", -8, 6) end
+end
+-- Autres pages du même sujet, en onglets au-dessus de la page (pas sur une fiche, qui a « ← Retour ») ; une seule vue
+-- possible, les autres coupées avec leur module ou masquées : pas d'onglets
+function HX.tabEntry()
+  if hub.toolFirst or hub.page == "settings" then return nil end
+  local entry
+  if not hub.navGuild then entry = ns._NavView(ns._PersoView())
+  elseif hub.page == "guild" and ns.GuildKey() then entry = ns._GuildEntry(ns._GuildPageKey()) end
+  if not (entry and entry.views) then return nil end
+  local n, hiddenV = 0, (ns.db and ns.db.hiddenPages) or {}
+  for _, v in ipairs(entry.views) do if viewOk(v[1]) and (not hiddenV[v[1]] or v[1] == entry[1]) then n = n + 1 end end
+  return n >= 2 and entry or nil
+end
+function HX.fitTabs()
+  local none = HX.tabEntry() == nil
+  if none ~= (hub.noTabs or false) then hub.noTabs = none; HX.placeNav(hub) end
 end
 ns._PlaceNav = HX.placeNav
 -- Bouton qui replie ou déplie la liste, en bas
@@ -3037,6 +3060,15 @@ function ns._FitTopNav(bar)
     b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, -5); b.bar:SetPoint("BOTTOMLEFT", 0, 5); b.bar:SetWidth(3)
     b.gem:SetShown(false); b.gem.SetShown = function() end -- (pas de losange dans la liste)
     b.glow:SetSize(56, 56)
+    -- Compteur et point de nouveauté au bout de la ligne (sur l'icône, ils couvraient le nom) ; menu replié : à son coin
+    b.badge:ClearAllPoints()
+    if open then b.badge:SetPoint("RIGHT", b, "RIGHT", -8, 0) else b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 2, -3) end
+    local dot = rawget(b, "newDot")
+    if dot then
+      dot:ClearAllPoints()
+      if not open then dot:SetPoint("CENTER", b.frame, "TOPRIGHT", 0, -2)
+      elseif b.badge:IsShown() then dot:SetPoint("RIGHT", b.badge, "LEFT", -6, 0) else dot:SetPoint("RIGHT", b, "RIGHT", -12, 0) end
+    end
   end
   local y = 8
   for _, o in ipairs(bar.row) do
@@ -3286,6 +3318,7 @@ local function build()
   f.find = false -- mot cherché dans toute l'addon (Recherche.lua), quand la page affichée ne filtre rien elle-même
   f.tmogQuery, f.tmogQuality = false, false -- page Transmogrification : recherche, qualité
   f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
+  f.homeView, f.homeHere, f.noTabs = false, false, false -- accueil (HubAccueil.lua) ; page sans onglets
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
@@ -3957,7 +3990,8 @@ end
 -- Place du titre et du sous-titre, bande claire derrière le titre. Accueil de la guilde : pas de titre ; dans la bande, le
 -- message du jour (pas de message : pas de bande).
 local function placeHead()
-  local home = hub.page == "guild" and ns._GuildPageKey() == "g:overview" and ns.GuildKey() ~= nil
+  HX.fitTabs()
+  local home = hub.page == "home" or (hub.page == "guild" and ns._GuildPageKey() == "g:overview" and ns.GuildKey() ~= nil)
   local msg = home and hub.pageSub:GetText() or ""
   hub.pageTitle:SetShown(not home); hub.pageSub:SetShown(not home or msg ~= "")
   hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", home and 4 or hub.subX or 2, home and -8 or -41); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
@@ -4185,21 +4219,13 @@ function ns._OffViewTabs(entry, x0)
           b:SetWidth(math.ceil((ns.isNum(tw) and tw > 0 and tw or 70) + 42))
           b:SetActive(v[1] == cur)
         end
-        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, official and 0 or 3); b:Show()
+        b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", x, official and 0 or 9); b:Show()
         local w = b:GetWidth()
         x = x + ((ns.isNum(w) and w > 20) and w or 110) + (official and 2 or 6)
       end
     end
   end
   for i = n + 1, #T do if T[i] then T[i]:Hide() end end
-  -- Un filet sous la rangée d'onglets, sur toute la largeur : l'onglet ouvert le recouvre de son trait doré
-  local rule = rawget(hub, "tabRule")
-  if not rule then
-    rule = hub.body:CreateTexture(nil, "BORDER"); rule:SetTexture(WHITE); rule:SetHeight(1)
-    rule:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", 0, 2); rule:SetPoint("BOTTOMRIGHT", hub.body, "TOPRIGHT", 0, 2)
-    hub.tabRule = rule
-  end
-  rule:SetVertexColor(rgb(skin().border)); rule:SetShown(n > 0 and not official)
   if n == 0 then return nil end
   return x
 end
@@ -4214,18 +4240,7 @@ local function fitToolbar()
   local y = -2
   if x0 == 0 then x0 = 2 end
   -- Autres pages du même sujet : le titre dans son cadre (pas sur une fiche, qui a « ← Retour »)
-  local tv, entry = hub.titleViews, nil
-  if not hub.toolFirst and hub.page ~= "settings" then
-    if not hub.navGuild then entry = ns._NavView(ns._PersoView())
-    elseif hub.page == "guild" and ns.GuildKey() then entry = ns._GuildEntry(ns._GuildPageKey()) end
-  end
-  if not (entry and entry.views) then entry = nil end
-  -- (une seule vue possible, les autres coupées avec leur module ou masquées : pas de menu)
-  if entry then
-    local n, hiddenV = 0, (ns.db and ns.db.hiddenPages) or {}
-    for _, v in ipairs(entry.views) do if viewOk(v[1]) and (not hiddenV[v[1]] or v[1] == entry[1]) then n = n + 1 end end
-    if n < 2 then entry = nil end
-  end
+  local tv, entry = hub.titleViews, HX.tabEntry()
   tv.entry = entry or false
   -- Thème « Officiel » : les autres pages du même sujet en onglets du haut du jeu, à la place du titre (ns._OffViewTabs)
   -- (sous-pages en boutons au-dessus de la page : le titre reste le titre, sans flèche ni cadre)
@@ -4292,7 +4307,7 @@ local function fitToolbar()
   g.key = setKey
   g:ClearAllPoints(); g:SetPoint("LEFT", hub.body, "TOPLEFT", x0 + titleW + frame + 8, y - 15)
   g.ic:SetAlpha(0.7)
-  g:SetShown(setKey ~= nil)
+  g:SetShown(setKey ~= nil and hub.decor.stripOn) -- (accueil de la guilde sans bande : la roue tombait sur une case)
 end
 -- Réglages qui vont avec la page ouverte : un sujet des Réglages, ou une option (affichée encadrée)
 HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
@@ -4300,7 +4315,7 @@ HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog =
   attune = "donjons", books = "donjons", pvp = "jcj", profs = "metiers", chars = "general", reps = "general", cquests = "classe", pets = "classe",
   guild = "guilde", achievements = "hautsfaits" }
 function ns.PageSettingsKey()
-  if not hub or hub.page == "settings" or hub.toolFirst then return nil end
+  if not hub or hub.page == "settings" or hub.page == "home" or hub.toolFirst then return nil end
   local k = HX.pageSettings[hub.page]
   if not k then return nil end
   for _, c in ipairs(ns.CONFORT_CATS or {}) do
@@ -4903,7 +4918,7 @@ end
 function ns._HideViews()
   for _, c in ipairs(hub.cards) do c:Hide() end
   if ns._PvpHide then ns._PvpHide() end
-  for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView" }) do
+  for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView", "homeView" }) do
     if hub[k] then hub[k]:Hide() end
   end
   -- (cadres des pages ajoutées par un module : la fenêtre des hauts faits d'origine)
@@ -5040,6 +5055,7 @@ function ns:ShowHub(page)
     for _, f in pairs(allTexts) do f.ok = nil end -- fenêtre rouverte : tous les textes sont reposés une fois
     hub:Show(); if hub.Raise then hub:Raise() end
   end
+  pcall(HX.fitTabs) -- (avant la page : elle se dessine à sa hauteur)
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   -- Ligne choisie disparue de la liste : panneau refermé, liste reposée en pleine largeur
   if ok and hub.detailShown and hub.page ~= "gear" and not hub.selData then
@@ -5214,6 +5230,7 @@ function ns:RefreshHubItems()
     if r:IsShown() and r.data then fillRow(r, r.data) end
   end
   if ns.RefreshCraftBook then ns:RefreshCraftBook() end
+  if ns._HomeRefill then ns._HomeRefill() end
   -- Recherche d'une recette : le nom manquant d'un objet de la guilde est arrivé, la liste est refaite
   if hub.page == "guild" and hub.gtab == "crafts" and (hub.cbQuery or hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
     for _, id in ipairs(ns._craftersMissing or {}) do

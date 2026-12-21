@@ -59,17 +59,12 @@ print("  infobulle :", tip)
 check("infobulle : d'où vient la spé, à quoi elle sert, comment la changer", tip:find("d'après tes talents (31/20/0)", 1, true) ~= nil
   and tip:find("statistiques, de l'équipement et des talents", 1, true) ~= nil and tip:find("Clic : changer de spé", 1, true) ~= nil)
 
--- 3) Tableau de bord : ligne claire et bouton « Changer de spé »
-local sub = hub.pageSub:GetText()
-print("  tableau de bord :", sub)
-check("Tableau de bord : « Spé : Maîtrise des bêtes, détectée d'après tes talents (31/20/0) »",
-  sub:find("^Spé : Maîtrise des bêtes, détectée d'après tes talents %(31/20/0%)") ~= nil)
-local change
-for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == "Changer de spé" then change = b end end
-check("bouton « Changer de spé » dans la barre du Tableau de bord", change ~= nil)
-change:GetScript("OnClick")(change)
+-- 3) Accueil : la spé sous ton nom ; le bouton de l'en-tête la change
+local function heroSpec() return WFOHubFrame.homeView.hero.sub:GetText() or "" end
+check("Accueil : « … Maîtrise des bêtes, niveau … »", heroSpec():find("Maîtrise des bêtes, niveau", 1, true) ~= nil, heroSpec())
+sb:GetScript("OnClick")(sb)
 local m = ns._specMenu
-check("clic : menu des spés ouvert sous le bouton", m and m:IsShown() and m.anchor == change)
+check("clic : menu des spés ouvert sous le bouton", m and m:IsShown() and m.anchor == sb)
 
 -- 4) Menu : « Automatique » coché en tête, puis les spés de la classe, variantes comprises
 local entries = ns:SpecChoices()
@@ -98,7 +93,7 @@ check("en-tête : « Survie (mêlée) » · « choisie »", sb.text:GetText() ==
 talentsChanged()
 check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
 ns:ShowHub("home")
-check("Tableau de bord : « choisie par toi »", hub.pageSub:GetText():find("^Spé : Survie %(mêlée%), choisie par toi") ~= nil)
+check("Accueil : la spé choisie", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
 
 -- 6) Talents passés dans un autre arbre depuis le choix : retour à l'automatique, avec un message
 SCREEN = {}
@@ -146,7 +141,7 @@ check("arme changée : détectée", ns:WeaponStyleChanged() == true)
 FireEvent("PLAYER_EQUIPMENT_CHANGED", 16); RunTimers()
 check("Fureur + arme à une main : « Fureur (2 armes) »", ns:GetProfileKey() == "WARRIOR_FURY")
 ns:ShowHub("home")
-check("Tableau de bord : « détectée d'après tes talents et ton arme »", hub.pageSub:GetText():find("détectée d'après tes talents et ton arme", 1, true) ~= nil)
+check("Accueil : « Fureur (2 armes) »", heroSpec():find("Fureur (2 armes)", 1, true) ~= nil, heroSpec())
 ns:PickSpec("WARRIOR_FURY_2H")
 EQUIPPED[16] = LINK(19019)
 check("choix manuel : l'arme ne change plus la spé", not ns:WeaponStyleChanged() or ns:GetProfileKey() == "WARRIOR_FURY_2H")
