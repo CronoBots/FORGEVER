@@ -10,7 +10,7 @@ local ADDON, ns = ...
 local W, H = 1200, 760
 -- (21/12/2026, « ça ne va pas du tout » : le menu est à gauche, la bande au-dessus de la page ne garde que la hauteur des
 -- onglets des sous-pages, 34 au lieu de 60 ; la page gagne cette place)
-local HEADER_H, TOPNAV_H, PAD = 72, 34, 20
+local HEADER_H, TOPNAV_H, PAD = 58, 34, 20 -- (en-tête resserré, 21/12/2026)
 local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 40, 30
@@ -3178,11 +3178,12 @@ function ns.StyleNavButton(b)
   if on then b.bg:SetColor(rgb(hub.decor.stripOn and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
   elseif b.hover then b.bg:SetColor(rgb(t.well)); b.edge:SetColor(rgb(s.border, 0.55)) end
   b.bg:SetShown(lit); b.edge:SetShown(lit)
-  b.bar:SetVertexColor(rgb(a)); b.glow:SetVertexColor(a[1], a[2], a[3], on and 0.3 or 0.14)
-  b.bar:SetShown(on); b.glow:SetShown(lit)
-  b.gem:SetVertexColor(rgb(a)); b.gem:SetShown(on)
-  b.frame:SetVertexColor(rgb(on and a or s.border))
-  b.icon:SetAlpha(lit and 1 or 0.82)
+  -- (21/12/2026 : ligne sobre ; trait doré à gauche et fond léger pour la page ouverte, fond plus léger au survol, ni
+  -- lueur ni cadre autour de l'icône)
+  b.bar:SetVertexColor(rgb(a)); b.bar:SetShown(on); b.glow:SetShown(false)
+  b.gem:SetShown(false)
+  b.frame:SetVertexColor(0, 0, 0, 0)
+  b.icon:SetAlpha(lit and 1 or 0.78)
   b.label:SetTextColor(rgb(on and a or (b.hover and s.text or t.label)))
   b.badge.box:SetColor(rgb(a)); b.badge.text:SetTextColor(0.1, 0.08, 0.04)
 end
@@ -3330,18 +3331,18 @@ local function build()
   hd.fadeB = fade(hd, "BACKGROUND", 7, "up"); hd.fadeB:SetPoint("BOTTOMLEFT"); hd.fadeB:SetPoint("BOTTOMRIGHT"); hd.fadeB:SetHeight(28)
   hd.line = hd:CreateTexture(nil, "ARTWORK"); hd.line:SetTexture(WHITE); hd.line:SetHeight(1)
   hd.line:SetPoint("BOTTOMLEFT", 0, 0); hd.line:SetPoint("BOTTOMRIGHT", 0, 0)
-  hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(120, 120); hd.glow:SetPoint("CENTER", hd, "LEFT", 48, 0)
-  hd.medal = hd:CreateTexture(nil, "ARTWORK", nil, 1); hd.medal:SetTexture(MEDIA .. "medallion"); hd.medal:SetSize(56, 56); hd.medal:SetPoint("CENTER", hd, "LEFT", 48, 0)
+  hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(90, 90); hd.glow:SetPoint("CENTER", hd, "LEFT", 36, 0)
+  hd.medal = hd:CreateTexture(nil, "ARTWORK", nil, 1); hd.medal:SetTexture(MEDIA .. "medallion"); hd.medal:SetSize(40, 40); hd.medal:SetPoint("CENTER", hd, "LEFT", 36, 0)
   -- Côté « Mon personnage » : le médaillon FORGEVER (Media\logo_big.tga, 128 × 128) à la place du cadre
-  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(66, 66)
+  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(46, 46)
   hd.logo:SetPoint("CENTER", hd.medal, "CENTER")
   -- Côté guilde : le tabard de la guilde à la place du logo (fond rond à sa couleur, emblème par-dessus)
   hd.tabBg = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.tabBg:SetTexture(MEDIA .. "circle"); hd.tabBg:SetSize(42, 42)
   hd.tabBg:SetPoint("CENTER", hd.medal, "CENTER"); hd.tabBg:Hide()
   hd.emblem = hd:CreateTexture(nil, "ARTWORK", nil, 3); hd.emblem:SetSize(32, 32); hd.emblem:SetPoint("CENTER", hd.medal, "CENTER")
   hd.emblem:Hide()
-  hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("FOREVER OPTIMIZER")
-  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -6)
+  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 12, 8); hd.brand:SetText("FORGEVER")
+  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -4)
   f.title, f.subtitle = hd.brand, hd.tagline
   ns._SheetButton(f, hd)
   -- Numéro de version, à côté de « FORGEVER » : clic, les nouveautés de cette version (WhatsNew.lua)
@@ -3629,10 +3630,10 @@ function ns._UpdateBrand()
   if not hd then return end
   local gname = guildSide() and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
   if not (ns.isStr(gname) and gname ~= "") then gname = nil end
-  hd.brand:SetText(guildSide() and "FORGEVER GUILDE" or "FORGEVER")
-  hd.guild:SetText(gname or ""); hd.guild:SetShown(gname ~= nil)
-  hd.guild:SetTextColor(rgb(accent()))
-  hub.version:SetShown(not guildSide()); hub.versionButton:SetShown(not guildSide()) -- (guilde : dans l'infobulle de la roue)
+  -- (21/12/2026 : un seul en-tête des deux côtés : FORGEVER et sa version ; la guilde est nommée dans le menu)
+  hd.brand:SetText("FORGEVER")
+  hd.guild:SetText(""); hd.guild:Hide()
+  hub.version:Show(); hub.versionButton:Show()
   -- Tabard (C_GuildInfo.GetGuildTabardInfo) : couleur du fond, emblème et sa couleur ; guilde sans tabard : tabard du jeu
   local tab
   if gname and C_GuildInfo and C_GuildInfo.GetGuildTabardInfo then
@@ -3640,7 +3641,7 @@ function ns._UpdateBrand()
     if ok and type(t) == "table" then tab = t end
   end
   local s2, a = skin(), accent()
-  hd.ghost:Hide(); hd.tint:SetShown(guildSide()); hd.tint:SetVertexColor(a[1], a[2], a[3], s2.flat and 0.10 or 0.16)
+  hd.ghost:Hide(); hd.tint:Hide()
   if gname and hd.emblem then
     local okE = false
     if tab and tab.emblemFileID then
@@ -3656,7 +3657,7 @@ function ns._UpdateBrand()
         r, g, b = tab.emblemColor:GetRGB()
         hd.emblem:SetTexture(file); hd.emblem:SetTexCoord(x, x + z, y, y + z); hd.emblem:SetVertexColor(r, g, b)
         hd.emblem:SetSize(sheet and 30 or 32, sheet and 34 or 32)
-        hd.ghost:SetTexture(file); hd.ghost:SetTexCoord(x, x + z, y + z * 0.24, y + z * 0.76); hd.ghost:SetVertexColor(r, g, b, 0.14); hd.ghost:Show()
+        hd.ghost:SetTexture(file); hd.ghost:SetTexCoord(x, x + z, y + z * 0.24, y + z * 0.76); hd.ghost:SetVertexColor(r, g, b, 0.14)
       end)
     end
     if not okE then
@@ -4159,7 +4160,7 @@ function ns._OffViewTabs(entry, x0)
             b = (ok and nb and type(nb.Left) == "table") and nb or false
             if ok and nb and not b then nb:Hide() end
           else
-            b = makeButton(hub.body, "", 120, 28, nil, "seg")
+            b = makeButton(hub.body, "", 120, 30, nil, "tab") -- (onglets soulignés, 21/12/2026)
             b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(18, 18); b.ic:SetPoint("LEFT", 9, 0); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
           end
           if b then
@@ -4191,6 +4192,14 @@ function ns._OffViewTabs(entry, x0)
     end
   end
   for i = n + 1, #T do if T[i] then T[i]:Hide() end end
+  -- Un filet sous la rangée d'onglets, sur toute la largeur : l'onglet ouvert le recouvre de son trait doré
+  local rule = rawget(hub, "tabRule")
+  if not rule then
+    rule = hub.body:CreateTexture(nil, "BORDER"); rule:SetTexture(WHITE); rule:SetHeight(1)
+    rule:SetPoint("BOTTOMLEFT", hub.body, "TOPLEFT", 0, 2); rule:SetPoint("BOTTOMRIGHT", hub.body, "TOPRIGHT", 0, 2)
+    hub.tabRule = rule
+  end
+  rule:SetVertexColor(rgb(skin().border)); rule:SetShown(n > 0 and not official)
   if n == 0 then return nil end
   return x
 end

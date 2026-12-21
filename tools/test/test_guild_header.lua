@@ -24,12 +24,13 @@ local hd = hub.header
 hub.gtab = "members"
 ns:ShowHub("guild")
 print("  en-tête :", hd.brand:GetText(), "|", hd.guild:GetText(), "|", hub.subtitle:GetText(), "| titre :", hub.pageTitle:GetText())
-check("titre : « FORGEVER GUILDE »", hd.brand:GetText() == "FORGEVER GUILDE")
-check("nom de la guilde dans la bannière, à côté du titre", hd.guild:IsShown() and hd.guild:GetText() == "Les Forever")
-check("logo de FORGEVER aussi côté guilde (19/12/2026), tabard en filigrane", hd.logo:IsShown() and not hd.emblem:IsShown() and hd.ghost:IsShown())
+-- (21/12/2026, refonte : le même en-tête des deux côtés, la guilde est nommée en tête de son groupe dans le menu)
+check("titre : « FORGEVER », comme côté personnage", hd.brand:GetText() == "FORGEVER")
+check("nom de la guilde : en tête de son groupe du menu, plus dans la bannière", not hd.guild:IsShown() and hub.topNav.heads.guild and hub.topNav.heads.guild.label:GetText() == "Les Forever")
+check("logo de FORGEVER, sans filigrane", hd.logo:IsShown() and not hd.emblem:IsShown() and not hd.ghost:IsShown())
 -- Emblème entier : planche du jeu (16 par ligne), case n° 12 ; le fichier emblemFileID n'en est qu'une moitié
 check("emblème du tabard : entier, dans la planche du jeu", tostring(rawget(hd.emblem, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil
-  and tostring(rawget(hd.ghost, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil and hd.ghost:IsShown())
+  and tostring(rawget(hd.ghost, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil)
 local full = C_GuildInfo.GetGuildTabardInfo
 C_GuildInfo.GetGuildTabardInfo = function(u) local t = full(u); t.emblemStyle = nil; return t end
 ns:ShowHub("guild")
@@ -61,6 +62,6 @@ check("côté personnage : pas de nom de guilde", not hd.guild:IsShown())
 IsInGuild = function() return false end
 
 ns:ShowHub("guild")
-check("sans guilde : « FORGEVER GUILDE », rien à côté", hd.brand:GetText() == "FORGEVER GUILDE" and not hd.guild:IsShown())
+check("sans guilde : « FORGEVER », rien à côté", hd.brand:GetText() == "FORGEVER" and not hd.guild:IsShown())
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("EN-TÊTE GUILDE OK") end
