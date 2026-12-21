@@ -506,10 +506,11 @@ function ns:GuildRoster()
   local count = 0
   if GetGuildRosterInfo then
     for i = 1, n do
-      local ok, name, rank, rankIndex, level, _, zone, note, _, online, _, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
+      local ok, name, rank, rankIndex, level, _, zone, note, _, online, status, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
       if ok and ns.isStr(name) then
         local full = fullName(name)
-        roster[full] = { raw = name, rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class, guid = guid }
+        roster[full] = { raw = name, rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class, guid = guid,
+          status = status, idx = i } -- (status : 1 absent, 2 occupé ; idx : sa dernière connexion, lue à l'affichage)
         count = count + 1
       end
     end
@@ -529,7 +530,9 @@ function ns:GuildRoster()
           class = okI and type(ci) == "table" and ci.classFile or nil
         end
         roster[fullName(m.name)] = { raw = m.name, rank = m.guildRank, rankIndex = ns.isNum(m.guildRankOrder) and m.guildRankOrder - 1 or 99,
-          level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class, guid = m.guid }
+          level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class, guid = m.guid,
+          status = m.presence == (P.Away or 4) and 1 or m.presence == (P.Busy or 5) and 2 or 0,
+          last = ns.isNum(m.lastOnlineHour) and { m.lastOnlineYear, m.lastOnlineMonth, m.lastOnlineDay, m.lastOnlineHour } or nil }
         count = count + 1
       end
     end

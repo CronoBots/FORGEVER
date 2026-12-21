@@ -46,6 +46,7 @@ CRAFT_UPDATE verifier événement de l'ancienne fenêtre « Craft », enregistre
 
 # Guilde (Forever : C_Club et C_GuildInfo, utilisés en premier ou en secours selon la donnée)
 GetGuildRosterInfo verifier liste de guilde ; C_Club (comme la liste de guilde de Blizzard) si elle manque
+GetGuildRosterLastOnline verifier dernière connexion d'un membre ; « Hors ligne » sans durée si elle manque
 GuildRoster verifier demande de mise à jour de la liste ; C_GuildInfo.GuildRoster en premier
 GetNumGuildTradeSkill verifier annuaire des métiers ; C_Club (profession1Name…) si elle manque
 GetGuildTradeSkillInfo verifier annuaire des métiers ; C_Club si elle manque

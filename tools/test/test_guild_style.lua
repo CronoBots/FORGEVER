@@ -118,7 +118,7 @@ ns.db.gMembersList = true -- (les lignes ; les portraits : test_scenes)
 ns:ShowHub("g:members")
 check("bande des onglets présente", shown(d.band))
 local b = hub.navButtons["g:members"]
-check("page ouverte : plaque de la couleur de la bande, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
+check("page ouverte : fond clair, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(ns.HubEnv.skin().hover)) < 0.001)
 check("les autres : sans fond", not shown(hub.navButtons.bags.bg))
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end

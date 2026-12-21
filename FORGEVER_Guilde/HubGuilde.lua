@@ -343,10 +343,11 @@ end
 function showChat(top)
   if not P then build() end
   if not P:IsShown() then atEnd = true end
-  P:ClearAllPoints(); P:SetPoint("TOPLEFT", hub.scroll, "TOPRIGHT", 26, 0); P:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+  P:ClearAllPoints(); P:SetPoint("TOPLEFT", hub.scroll, "TOPRIGHT", 26, 0); P:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16, 0)
   hub.kept = P
   P:Show()
   ns._Well(P, -10, 6, 0, -5)
+  ns._ShowContacts(P, top)
   ns:GuildChatLoad(chan)
   look(); fill()
   -- (hauteurs des textes sûres une fois la police posée)
@@ -359,10 +360,10 @@ GUILD_TABS.overview = function()
   local members = ns:GuildMembers()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local total, online, addon, atMax = 0, 0, 0, 0
-  local byClass, byBand, byRank, rankNames, onlineList = {}, {}, {}, {}, {}
+  local byClass, byBand, byRank, rankNames = {}, {}, {}, {}
   for name, r in pairs(roster) do
     total = total + 1
-    if r.online then online = online + 1; onlineList[#onlineList + 1] = { name = name, r = r } end
+    if r.online then online = online + 1 end
     if members[name] then addon = addon + 1 end
     if (r.level or 0) >= maxLvl then atMax = atMax + 1 end
     if hub.gAllLevels or (r.level or 0) >= maxLvl then byClass[r.class or "?"] = (byClass[r.class or "?"] or 0) + 1 end
@@ -410,11 +411,11 @@ GUILD_TABS.overview = function()
     { tostring(nOn), "Membres en ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", pct(nOn), { 0.35, 1, 0.45 } },
     { tostring(n60), "Membres au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", pct(n60) },
     { tostring(nAddon), nAddon > 1 and "Membres avec l'addon" or "Membre avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", pct(nAddon) },
-  }, top)
-  -- À gauche, la liste ; à droite, le chat de guilde
+  }, top, nil, ns._CONTACTS_W + 16)
+  -- À gauche, la liste ; au milieu, le chat de guilde ; à droite, les membres (Contacts.lua)
   placeList(top - 94)
-  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -math.floor(BODY_W * 0.46), 0)
-  showChat()
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16 - math.floor((BODY_W - ns._CONTACTS_W) * 0.5), 0)
+  showChat(top)
   -- Prochaine sortie
   local d = ns:GuildDB()
   local nextEv = nextEvent()
@@ -429,28 +430,8 @@ GUILD_TABS.overview = function()
       onClick = function() ns:ShowHub("g:events") end }
   else
     list[#list + 1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-      sub = ns:IsOfficer() and "Crée la prochaine dans « Prochains raids »." or "Les officiers la créent dans « Prochains raids ». Indique tes disponibilités en attendant.",
+      sub = ns:IsOfficer() and "Crée la prochaine dans « Prochains raids »." or "Clique pour indiquer tes disponibilités.",
       onClick = function() ns:ShowHub(ns:IsOfficer() and "g:events" or "g:avail") end }
-  end
-  -- En ligne maintenant
-  table.sort(onlineList, function(a, b) if (a.r.level or 0) ~= (b.r.level or 0) then return (a.r.level or 0) > (b.r.level or 0) end return a.name < b.name end)
-  -- Un membre connecté par ligne, sous le personnage qu'il joue : « reroll de … » et « sans l'addon » le disent
-  list[#list + 1] = { header = "Membres en ligne", count = nOn }
-  for i, x in ipairs(onlineList) do
-    if i > 12 then
-      list[#list + 1] = { title = string.format("… et %d autres", #onlineList - 12), quality = 1, icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit",
-        onClick = function() showMembers({ online = true }) end }
-      break
-    end
-    local m = members[x.name]
-    local who = memberOf[x.name]
-    local tags = ""
-    if who and who ~= x.name then tags = tags .. " · |cff9a9a9areroll de " .. ns.ShortName(who) .. "|r" end
-    if not m then tags = tags .. " · |cff9a9a9asans l'addon|r" end
-    list[#list + 1] = { rawTitle = true, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(m, x.r.class) or classIcon(x.r.class), quality = 1, online = true,
-      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or "") .. tags,
-      right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
-      onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
   end
   -- Composition
   local classTotal = 0

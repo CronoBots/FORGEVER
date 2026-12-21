@@ -130,7 +130,7 @@ for _, x in ipairs((ns._ConfortRows("menu"))) do if x.key and x.key:find("^page:
 check("une ligne par onglet de la guilde", #names == 9 and table.concat(names, " | "):find("Disponibilités", 1, true) ~= nil and table.concat(names, " | "):find("Équipement", 1, true) ~= nil, #names .. " " .. table.concat(names, " | "))
 
 -- 9) D'une page à l'autre : les mêmes onglets, à la même place ; à gauche, les pages du sujet ouvert seulement
-local function tabs() local t = {} for _, b in ipairs(hub.tabRow) do t[#t + 1] = clean(b.text._text) end return table.concat(t, " ") end
+local function tabs() local t = {} for _, b in ipairs(hub.tabRow) do t[#t + 1] = b.subject[2] end return table.concat(t, " ") end
 ns:ShowHub("upgrades"); local before = tabs()
 check("page du personnage : l'onglet Guilde là, ses pages cachées", before:find("Guilde", 1, true) and not hub.navButtons["g:overview"]:IsShown() and not hub.navGuild)
 ns:ShowHub("g:overview")

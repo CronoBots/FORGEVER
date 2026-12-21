@@ -6,10 +6,10 @@ local ADDON, ns = ...
 -- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
--- (21/12/2026, « j'aime bcp ce style de menu », choix « Onglets + pages à gauche ») : HEADER_H : la ligne du haut (logo, spé,
--- recherche, roue, croix) ; TOPNAV_H : elle et la rangée des onglets, un par sujet ; dessous, à gauche, les pages du sujet
+-- (21/12/2026, « j'aime bcp ce style de menu », choix « Onglets + pages à gauche ») : puis « Menu dans le style battlenet ») : HEADER_H = TOPNAV_H :
+-- une seule ligne en haut (logo et spé, un onglet par sujet, roue, croix) ; dessous, à gauche, la recherche et les pages du sujet
 local W, H = 1200, 774
-local HEADER_H, TOPNAV_H, PAD = 44, 96, 20
+local HEADER_H, TOPNAV_H, PAD = 56, 56, 20
 local NAVBTN_H = 56 -- (hauteur d'un bouton du menu, avant sa mise en liste)
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 46, 40 -- (lignes plus hautes, 21/12/2026 : « Liste et détail »)
@@ -601,6 +601,7 @@ ns.Theme = { skin = function() return skin() end, accent = function() return acc
 -- « cell » (case de couleur libre, grille des disponibilités)
 ---------------------------------------------------------------------------
 -- Texte sombre sur le doré : sans l'ombre noire du jeu, qui le dédoublait
+HX.BLUE = { 0.29, 0.58, 1 } -- (le bleu du menu : page ouverte, compteurs des onglets)
 function HX.ink(fs, dark)
   if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, dark and 0 or 1) end
   if dark then fs:SetTextColor(0.1, 0.08, 0.04) end
@@ -619,14 +620,11 @@ local function styleButton(b)
     b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or s.muted)))
     b.line:SetVertexColor(rgb(a))
     if b.active then b.line:Show() else b.line:Hide() end
-  elseif st == "plate" then
-    -- Bouton du haut de la fenêtre (21/12/2026, « j'aime bien les boutons comme ça répartis sur le dessus ») : encadré ;
-    -- le sujet ouvert, bordé et souligné de la couleur du thème
-    local t = ns._Tones()
-    if b.active then b.box:SetColors({ t.card[1] * 0.8 + a[1] * 0.14, t.card[2] * 0.8 + a[2] * 0.14, t.card[3] * 0.8 + a[3] * 0.14 }, a)
-    else b.box:SetColors(b.hover and s.hover or t.card, b.hover and { a[1] * 0.6, a[2] * 0.6, a[3] * 0.6 } or s.border, 0.92) end
-    b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or t.label)))
-    b.line:SetVertexColor(rgb(a)); b.line:SetShown(b.active)
+  elseif st == "nav" then
+    -- Onglet du haut (21/12/2026, « Menu dans le style battlenet ») : du texte seul ; le sujet ouvert en blanc, souligné de bleu
+    b.box:SetShown(false)
+    b.text:SetTextColor(rgb((b.active or b.hover) and s.text or ns._Tones().label))
+    b.line:SetVertexColor(rgb(HX.BLUE)); b.line:SetShown(b.active)
   elseif st == "seg" then
     -- Onglet d'une page regroupée : le choix en cours en pastille pleine, liseré doré
     if b.active then b.box:SetColors(s.hover, a) elseif b.hover then b.box:SetColors(s.hover, nil, 0.6) else b.box:SetShown(false) end
@@ -2925,14 +2923,15 @@ function ns._OffSearch(sb, on)
   for _, t in ipairs(e or {}) do t:SetShown(on and true or false) end
   return (on and e) and true or false
 end
--- Place de la recherche : dans l'en-tête, ou dans le cadre donné (l'accueil la met en grand, à côté de ses cartes)
+-- Place de la recherche : en tête de la liste de gauche, ou dans le cadre donné (l'accueil la met en grand, à côté de ses cartes)
 function ns._PlaceSearch(slot)
   local sb = hub and hub.searchBox
   if not sb or rawget(sb, "slot") == (slot or false) then return end
   sb.slot = slot or false
   sb:ClearAllPoints()
-  if slot then sb:SetParent(slot); sb:SetPoint("TOPLEFT", slot); sb:SetPoint("BOTTOMRIGHT", slot)
-  else sb:SetParent(hub.header); sb:SetSize(260, 30); sb:SetPoint("RIGHT", hub.gearButton, "LEFT", -8, 0) end
+  local at = slot or hub.topNav.find
+  sb:SetParent(at); sb:SetPoint("TOPLEFT", at); sb:SetPoint("BOTTOMRIGHT", at)
+  sb:SetTextInsets(slot and 30 or 28, slot and 96 or 24, 0, 0)
 end
 local function styleSearch(sb)
   local s, a = skin(), accent()
@@ -2943,7 +2942,7 @@ local function styleSearch(sb)
   -- Invite estompée pendant la saisie (le curseur ne la recouvre plus), compteur de résultats à droite
   sb.hint:SetAlpha(sb.focus and 0.45 or 1)
   local empty = sb:GetText() == ""
-  if empty then sb.hint:Show(); sb.clear:Hide(); sb.count:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.count:Show() end
+  if empty then sb.hint:Show(); sb.clear:Hide(); sb.count:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.count:SetShown(rawget(sb, "slot") and true or false) end -- (liste de gauche : trop étroite pour le compteur)
   sb.count:SetTextColor(rgb(s.muted))
   sb.icon:SetVertexColor(rgb(sb.focus and a or s.muted))
 end
@@ -2956,11 +2955,11 @@ end
 local buildNav
 local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
-  local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
+  local flatB = { TOPLEFT = true, BOTTOMLEFT = true }
   b:SetSize(72, NAVBTN_H)
   b.key, b.hover, b.navName = n[1], false, n[2]
-  -- Languette : ouverte en bas, elle recouvre le liseré de la page
-  b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
+  -- Fond de la ligne, droit du côté du trait bleu
+  b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 6, 0, flatB, 0, 0)
   b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetHeight(2)
   b.bar:SetPoint("TOPLEFT", 7, 0); b.bar:SetPoint("TOPRIGHT", -7, 0); b.bar:Hide()
   b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1); b.frame:SetTexture(WHITE); b.frame:SetSize(28, 28)
@@ -3027,11 +3026,11 @@ buildNav = function(f)
   for _, s in ipairs(list) do
     local b = f.tabButtons[s[1]]
     if not b then
-      b = makeButton(f.strip, s[2], 120, HX.TAB_H, function(self) HX.openSubject(self.subject) end, "plate")
-      b.line:ClearAllPoints(); b.line:SetPoint("BOTTOMLEFT", 5, 1); b.line:SetPoint("BOTTOMRIGHT", -5, 1); b.line:SetHeight(3)
-      b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(22, 22); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.ic:SetTexture("Interface\\Icons\\" .. s[3])
+      b = makeButton(f.strip, "", 120, HX.TAB_H, function(self) HX.openSubject(self.subject) end, "nav")
+      b.line:SetHeight(3)
       setFont(b.text, "bold", 14); allTexts[b.text] = { "bold", 14 }
-      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.ic, "RIGHT", 8, 0)
+      ns.SetShownText(b.text, HX.upper(ns.Tr(s[2])))
+      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 0, 0)
       b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("LEFT", b.text, "RIGHT", 7, 0)
       b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
       b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
@@ -3106,40 +3105,40 @@ function HX.fillNav(f)
     end
   end
 end
--- Boutons du haut, répartis sur toute la largeur : la taille de leur nom et de leur compteur, plus une part égale de la
--- place qui reste (240 au plus : deux ou trois sujets ne font pas des boutons immenses)
-HX.TAB_H = 38
+-- Majuscules, accents compris (string.upper ne connaît que l'ASCII)
+function HX.upper(s)
+  return (s:gsub("\195([\160-\182\184-\190])", function(c) return "\195" .. string.char(c:byte() - 32) end):upper())
+end
+-- Onglets du haut, à la suite : la taille de leur nom et de leur compteur, et un écart égal entre eux (moins large si la
+-- place manque)
+HX.TAB_H = 56
 function HX.fitTabRow(f)
-  local a, gap = accent(), 6
   local W0, sum, ws = f.strip:GetWidth(), 0, {}
-  W0 = (ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW()) - 16
+  W0 = ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW() - HX.BRAND_W - 86
   for i, b in ipairs(f.tabRow) do
     local n, new = 0, false
     for _, k in ipairs(b.subject[4]) do n = n + ((f.pageCounts or {})[k] or 0); new = new or (ns.IsNewMark(k) and ns.PageOn(k)) end
     b.badge:SetShown(n > 0)
     if n > 0 then
-      b.badge.text:SetText(n > 99 and "99+" or tostring(n)); HX.ink(b.badge.text, true); b.badge.box:SetColor(rgb(a))
+      b.badge.text:SetText(n > 99 and "99+" or tostring(n)); b.badge.text:SetTextColor(1, 1, 1); b.badge.box:SetColor(0.16, 0.38, 0.78)
       local bw = b.badge.text:GetStringWidth()
       b.badge:SetWidth(math.max(17, math.ceil((ns.isNum(bw) and bw > 0) and bw or 7) + 8))
     end
-    if new or rawget(b, "newDot") then HX.dotOn(b):SetShown(new); b.newDot:ClearAllPoints(); b.newDot:SetPoint("CENTER", b.ic, "TOPRIGHT", 1, -1) end
+    if new or rawget(b, "newDot") then HX.dotOn(b):SetShown(new); b.newDot:ClearAllPoints(); b.newDot:SetPoint("CENTER", b.text, "TOPRIGHT", 5, 1) end
     local tw = b.text:GetStringWidth()
-    ws[i] = 30 + math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
+    ws[i] = math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
     sum = sum + ws[i]
   end
   local n = #f.tabRow
   if n == 0 then return end
-  local free = W0 - sum - (n - 1) * gap
-  if free < n * 8 then gap = 2; free = W0 - sum - (n - 1) * gap end
-  local x = 8
+  local gap = math.max(6, math.min(34, math.floor((W0 - sum) / n)))
+  local x = 0
   for i, b in ipairs(f.tabRow) do
-    local w = math.min(math.max(240, ws[i] + 20), math.floor(ws[i] + math.max(n * 4, free) / n))
-    if i == n and x + w > W0 - 40 then w = math.max(w - 20, W0 + 8 - x) end -- (le dernier va jusqu'au bord de la page)
-    w = w - w % 2
-    b.ic:ClearAllPoints(); b.ic:SetPoint("LEFT", math.floor((w - ws[i]) / 2), 0)
-    b:SetSize(w, HX.TAB_H); b:ClearAllPoints(); b:SetPoint("TOPLEFT", f.strip, "TOPLEFT", x, -4) -- (tailles paires : la pastille reste nette)
+    b:SetSize(ws[i], HX.TAB_H); b:ClearAllPoints(); b:SetPoint("TOPLEFT", f.strip, "TOPLEFT", x, 0)
+    b:SetHitRectInsets(-math.floor(gap / 2), -math.floor(gap / 2), 0, 0)
+    b.line:ClearAllPoints(); b.line:SetPoint("BOTTOMLEFT", 0, 6); b.line:SetPoint("BOTTOMRIGHT", 0, 6)
     b:SetActive(f.subject == b.subject)
-    x = x + w + gap
+    x = x + ws[i] + gap
   end
 end
 
@@ -3174,7 +3173,7 @@ end
 ns._HubSections = HX.sectionList
 -- La liste de gauche : icône et nom, repliable (une colonne d'icônes, ns.db.navCollapsed). La page garde sa largeur (BODY_W) :
 -- la fenêtre s'élargit de la liste.
-HX.NAV_OPEN, HX.NAV_SHUT = 200, 52
+HX.NAV_OPEN, HX.NAV_SHUT, HX.BRAND_W = 216, 52, 196 -- (BRAND_W : logo, nom et spé, avant les onglets)
 function HX.navW() return (ns.db and ns.db.navCollapsed) and HX.NAV_SHUT or HX.NAV_OPEN end
 ns._NavWidth = HX.navW
 -- Place de la fenêtre, de la liste, de la page et de son décor selon la largeur de la liste
@@ -3188,7 +3187,7 @@ function HX.placeNav(f)
   f.body:ClearAllPoints(); f.body:SetPoint("TOPLEFT", nw + PAD, -(TOPNAV_H + 9)); f.body:SetPoint("BOTTOMRIGHT", -PAD, 17)
   local p = f.decor and f.decor.page
   if p then p:ClearAllPoints(); p:SetPoint("TOPLEFT", nw + 8, -(TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6) end
-  -- Le ciel étoilé (dessin de 1024 × 128, à la même échelle dans les deux sens) : derrière la ligne du haut et les onglets,
+  -- Le ciel étoilé (dessin de 1024 × 128, à la même échelle dans les deux sens) : derrière la ligne du haut,
   -- puis couché dans la hauteur de la liste
   local hd = f.header
   hd.art:ClearAllPoints(); hd.art:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1); hd.art:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1); hd.art:SetHeight(TOPNAV_H)
@@ -3313,32 +3312,30 @@ function HX.navToggle(bar)
   t.text:SetText(ns.db.navCollapsed and "›" or "‹"); t.text:SetTextColor(rgb(skin().muted))
   return t
 end
--- En tête de la liste : le sujet ouvert, son icône et son nom
+-- En tête de la liste : la recherche ; liste repliée, une loupe qui la déplie ; sur l'accueil, rien (elle est dans la page)
 function HX.navHead(bar, open)
-  local h = rawget(bar, "head")
+  local h, home = rawget(bar, "loupe"), hub and hub.page == "home"
   if not h then
-    h = CreateFrame("Frame", nil, bar); bar.head = h
-    h:SetPoint("TOPLEFT", 0, 0); h:SetPoint("TOPRIGHT", 0, 0); h:SetHeight(HX.NAV_HEAD)
-    h.ib = h:CreateTexture(nil, "ARTWORK", nil, 1); h.ib:SetTexture(WHITE); h.ib:SetSize(36, 36); h.ib:SetPoint("LEFT", 12, -1)
-    h.ic = h:CreateTexture(nil, "ARTWORK", nil, 2); h.ic:SetSize(34, 34); h.ic:SetPoint("CENTER", h.ib, "CENTER"); h.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    h.text = text(h, "GameFontNormalLarge", 18, "bold"); h.text:SetPoint("LEFT", h.ib, "RIGHT", 11, 0); h.text:SetPoint("RIGHT", -6, 0); h.text:SetJustifyH("LEFT"); h.text:SetWordWrap(false)
+    h = makeButton(bar, "", 34, 32, function()
+      ns.db.navCollapsed = nil
+      HX.placeNav(); ns:ShowHub()
+      if hub.searchBox:IsVisible() then hub.searchBox:SetFocus() end
+    end, "ghost")
+    h.ic = h:CreateTexture(nil, "ARTWORK"); h.ic:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); h.ic:SetSize(16, 16); h.ic:SetPoint("CENTER", 0, -1)
+    h.tip = "Rechercher"
+    h:SetPoint("TOP", 0, -10); bar.loupe = h
   end
-  local s = hub and hub.subject
-  h:SetShown(open)
-  h.ic:SetTexture("Interface\\Icons\\" .. (s and s[3] or "INV_Misc_Gear_01"))
-  h.text:SetText(s and s[2] or "Réglages")
-  h.ib:SetVertexColor(rgb(accent(), 0.8)); h.text:SetTextColor(rgb(skin().text))
+  h:SetShown(not open and not home); bar.find:SetShown(open and not home)
+  return home and 10 or 54
 end
-HX.NAV_HEAD = 56
 function ns._FitTopNav(bar)
   local open = not (ns.db and ns.db.navCollapsed)
   local nw = HX.navW()
   -- Hauteur d'une ligne : 38 au plus, moins s'il le faut pour que tout tienne
   local nB, nS = 0, 0
   for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 13 end end
-  local head = open and HX.NAV_HEAD or 8
-  HX.navHead(bar, open)
-  local ROW = math.max(18, math.min(38, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
+  local head = HX.navHead(bar, open)
+  local ROW = math.max(18, math.min(36, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
   local y = head
   for _, o in ipairs(bar.row) do
@@ -3348,11 +3345,11 @@ function ns._FitTopNav(bar)
       local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or ROW >= 22 and 18 or 16
       b:SetSize(nw - 10, ROW); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
       b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
-      if open then b.frame:SetPoint("LEFT", kid and 22 or 8, 0) else b.frame:SetPoint("CENTER", 0, 0) end
+      b.frame:SetPoint("CENTER", 0, 0); b.frame:SetShown(not open); b.icon:SetShown(not open) -- (liste dépliée : les noms seuls)
       b.label:ClearAllPoints(); b.label:SetJustifyH("LEFT")
-      b.label:SetPoint("LEFT", b.frame, "RIGHT", kid and 7 or 9, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
+      b.label:SetPoint("LEFT", kid and 30 or 15, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
       b.label:SetText(open and ns.Tr(b.navName or "") or ""); b.label:SetShown(open)
-      b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, -5); b.bar:SetPoint("BOTTOMLEFT", 0, 5); b.bar:SetWidth(3)
+      b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, 0); b.bar:SetPoint("BOTTOMLEFT", 0, 0); b.bar:SetWidth(3)
       -- Compteur et point de nouveauté au bout de la ligne ; menu replié : à son coin
       b.badge:ClearAllPoints()
       if open then b.badge:SetPoint("RIGHT", b, "RIGHT", -8, 0) else b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 2, -3) end
@@ -3364,9 +3361,6 @@ function ns._FitTopNav(bar)
       end
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 5)); o.sep:Show(); y = y + 13
-      -- (trait de la couleur du thème, qui s'efface vers la droite)
-      local a = accent()
-      if CreateColor then pcall(o.sep.SetGradient, o.sep, "HORIZONTAL", CreateColor(a[1], a[2], a[3], 0.55), CreateColor(a[1], a[2], a[3], 0)) end
     end
   end
   local t = HX.navToggle(bar)
@@ -3381,7 +3375,7 @@ end
 -- Guilde seulement : le logo et ton nom, en haut, ouvrent ta fiche
 function ns._SheetButton(f, hd)
   local b = CreateFrame("Button", nil, hd)
-  b:SetPoint("TOPLEFT"); b:SetPoint("BOTTOMLEFT"); b:SetWidth(420)
+  b:SetPoint("TOPLEFT"); b:SetPoint("BOTTOMLEFT"); b:SetWidth(HX.BRAND_W - 6)
   b.hover, b.on = false, false
   function b:Restyle() hd.tagline:SetTextColor(rgb((self.hover or self.on) and skin().text or skin().muted)) end
   function b:Update(shown)
@@ -3458,18 +3452,17 @@ end
 function ns.StyleNavButton(b)
   local on
   if rawget(b, "part") then on = b.active else on = hub.page ~= "settings" and HX.leftKey(HX.curKey()) == b.key end
-  local s, a, t = skin(), accent(), ns._Tones()
+  local s, t = skin(), ns._Tones()
   local lit = on or b.hover
-  if on then b.bg:SetColor(rgb(hub.decor.stripOn and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
-  elseif b.hover then b.bg:SetColor(rgb(t.well)); b.edge:SetColor(rgb(s.border, 0.55)) end
-  b.bg:SetShown(lit); b.edge:SetShown(lit)
-  -- (21/12/2026 : ligne sobre ; trait doré à gauche et fond léger pour la page ouverte, fond plus léger au survol, ni
+  if lit then b.bg:SetColor(rgb(on and s.hover or t.strip)) end
+  b.bg:SetShown(lit); b.edge:SetShown(false)
+  -- (21/12/2026 : ligne sobre ; trait bleu à gauche et fond clair pour la page ouverte, fond plus léger au survol, ni
   -- lueur ni cadre autour de l'icône)
-  b.bar:SetVertexColor(rgb(a)); b.bar:SetShown(on)
+  b.bar:SetVertexColor(rgb(HX.BLUE)); b.bar:SetShown(on)
   b.frame:SetVertexColor(0, 0, 0, 0)
   b.icon:SetAlpha(lit and 1 or 0.78)
-  b.label:SetTextColor(rgb(on and a or (b.hover and s.text or t.label)))
-  b.badge.box:SetColor(rgb(a)); HX.ink(b.badge.text, true)
+  b.label:SetTextColor(rgb(lit and s.text or t.label))
+  b.badge.box:SetColor(rgb(on and t.card or s.hover)); b.badge.text:SetTextColor(rgb(s.text))
 end
 -- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026), pour suivre le jeu derrière : à pied,
 -- à monture, à la nage. Même principe que l'option de la carte du monde du jeu qui s'efface en mouvement
@@ -3606,27 +3599,27 @@ local function build()
   hd:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" and ns:ConfortOn("dragInstant") then f.moving = true; f:StartMoving() end end)
   hd:SetScript("OnMouseUp", function() if f.moving then hd:GetScript("OnDragStop")(hd) end end)
   f.header = hd
-  -- Dessous, la rangée des onglets ; la fenêtre se déplace en la tirant aussi
+  -- À droite du logo, les onglets ; la fenêtre se déplace en la tirant aussi
   local strip = CreateFrame("Frame", nil, f)
-  strip:SetPoint("TOPLEFT", hd, "BOTTOMLEFT", 0, 0); strip:SetPoint("TOPRIGHT", hd, "BOTTOMRIGHT", 0, 0); strip:SetHeight(TOPNAV_H - HEADER_H)
+  strip:SetPoint("TOPLEFT", hd, "TOPLEFT", HX.BRAND_W, 0); strip:SetPoint("BOTTOMRIGHT", hd, "BOTTOMRIGHT", -86, 0)
   strip:EnableMouse(true); strip:RegisterForDrag("LeftButton")
   for _, e in ipairs({ "OnDragStart", "OnDragStop", "OnMouseDown", "OnMouseUp" }) do strip:SetScript(e, hd:GetScript(e)) end
   f.strip = strip
   -- (peint sur la fenêtre, sous le menu)
   hd.art = f:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
   hd.side = f:CreateTexture(nil, "BACKGROUND", nil, 3); hd.side:SetTexture(MEDIA .. "stars")
-  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(32, 32); hd.logo:SetPoint("LEFT", 10, 0)
-  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("LEFT", 50, 0); hd.brand:SetText("FORGEVER")
-  hd.low = CreateFrame("Frame", nil, hd); hd.low:SetPoint("LEFT", hd.brand, "RIGHT", 16, 0); hd.low:SetSize(280, 24)
+  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(38, 38); hd.logo:SetPoint("LEFT", 10, 0)
+  hd.brand = text(hd, "GameFontNormal", 17, "bold"); hd.brand:SetPoint("TOPLEFT", 56, -9); hd.brand:SetText("FORGEVER")
+  hd.low = CreateFrame("Frame", nil, hd); hd.low:SetPoint("TOPLEFT", 55, -29); hd.low:SetSize(HX.BRAND_W - 62, 18)
   -- (sans pages de personnage : ton nom à la place de la spé)
   hd.tagline = text(hd.low, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("LEFT", 1, 0); hd.tagline:SetPoint("RIGHT"); hd.tagline:SetJustifyH("LEFT"); hd.tagline:SetWordWrap(false)
   f.title, f.subtitle = hd.brand, hd.tagline
   ns._SheetButton(f, hd)
-  -- Version et taille de la fenêtre : page Réglages seulement, à gauche de la recherche
-  local sz = CreateFrame("Frame", nil, hd); sz:SetSize(330, 30); sz:Hide()
+  -- Version et taille de la fenêtre : page Réglages seulement, en bas de la liste
+  local sz = CreateFrame("Frame", nil, f); sz:SetSize(HX.NAV_OPEN - 24, 50); sz:Hide()
   f.sizeBar = sz
   -- Numéro de version : clic, les nouveautés de cette version (WhatsNew.lua)
-  f.version = text(sz, "GameFontHighlightSmall", 11); f.version:SetPoint("LEFT", 0, 0)
+  f.version = text(sz, "GameFontHighlightSmall", 11); f.version:SetPoint("TOPLEFT", 0, -2)
   f.version:SetText("Version " .. ns._Version())
   f.versionButton = CreateFrame("Button", nil, sz); f.versionButton:SetAllPoints(f.version)
   f.versionButton:SetScript("OnClick", function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end)
@@ -3637,23 +3630,23 @@ local function build()
   f.versionButton:SetScript("OnLeave", function() f.version:SetTextColor(rgb(skin().muted)); GameTooltip:Hide() end)
   -- Spé du personnage, à droite du nom de l'addon : clic → menu des spés (« Automatique » en tête)
   local sp = CreateFrame("Button", nil, hd.low)
-  sp:SetSize(120, 24); sp:SetPoint("LEFT")
+  sp:SetSize(120, 18); sp:SetPoint("LEFT")
   sp.box = box(sp, "BACKGROUND", 6)
-  sp.text = text(sp, "GameFontHighlightSmall", 12, "medium"); sp.text:SetPoint("LEFT", 9, 0); sp.text:SetWordWrap(false); sp.text:SetJustifyH("LEFT")
-  sp.arrow = text(sp, "GameFontHighlightSmall", 7); sp.arrow:SetPoint("RIGHT", -7, 0); sp.arrow:SetText("▼")
+  sp.text = text(sp, "GameFontHighlightSmall", 12, "medium"); sp.text:SetPoint("LEFT", 1, 0); sp.text:SetWordWrap(false); sp.text:SetJustifyH("LEFT")
+  sp.arrow = text(sp, "GameFontHighlightSmall", 7); sp.arrow:SetPoint("RIGHT", -3, 0); sp.arrow:SetText("▼")
   function sp:Restyle()
-    local s, a = skin(), accent()
-    self.box:SetColors(self.hover and s.hover or s.row, a)
-    self.text:SetTextColor(rgb(s.text))
-    self.arrow:SetTextColor(rgb(self.hover and a or s.muted))
+    local s = skin()
+    self.box:SetShown(false)
+    self.text:SetTextColor(rgb(self.hover and s.text or accent()))
+    self.arrow:SetTextColor(rgb(self.hover and s.text or s.muted))
   end
   function sp:Update(st)
     self.st, self.auto = st, st.auto
     self.text:SetText(st.short)
     -- (automatique ou choisie : dit par l'infobulle ; nom trop long : coupé)
     local w = self.text.GetUnboundedStringWidth and self.text:GetUnboundedStringWidth()
-    w = math.min(ns.isNum(w) and w or 95, 240)
-    self.text:SetWidth(math.ceil(w) + 1); self:SetWidth(math.ceil(w) + 30)
+    w = math.min(ns.isNum(w) and w or 95, HX.BRAND_W - 82)
+    self.text:SetWidth(math.ceil(w) + 1); self:SetWidth(math.ceil(w) + 18)
     self:Restyle()
   end
   sp:SetScript("OnEnter", function(self)
@@ -3697,7 +3690,7 @@ local function build()
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -7, 0)
   f.closeX = close
   setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
-  local plus = makeButton(sz, "+", 28, 28, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", 0, 0)
+  local plus = makeButton(sz, "+", 28, 28, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("BOTTOMRIGHT", 0, 0)
   plus.tip = "Agrandir la fenêtre"
   f.scaleText = text(sz, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
   f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
@@ -3725,11 +3718,11 @@ local function build()
   end
   f.gearButton = gear
   f.headerButtons = { close, plus, minus, gear }
-  f.sizeLabel = text(sz, "GameFontHighlightSmall", 11); f.sizeLabel:SetPoint("RIGHT", minus, "LEFT", -4, 0); f.sizeLabel:SetText("Taille de la fenêtre")
+  f.sizeLabel = text(sz, "GameFontHighlightSmall", 11); f.sizeLabel:SetPoint("BOTTOMLEFT", 0, 7); f.sizeLabel:SetText("Taille")
 
   -- Recherche (objets du jeu, réglages, recettes de la guilde)
   local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
-  sb:SetSize(260, 30); sb:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+  sb:SetSize(196, 32)
   sb:SetAutoFocus(false); sb:SetMaxLetters(60)
   setFont(sb, "regular", 13)
   sb:SetTextInsets(30, 96, 0, 0)
@@ -3772,7 +3765,6 @@ local function build()
     else onSearch(q) end
   end)
   f.searchBox = sb
-  sz:SetPoint("RIGHT", sb, "LEFT", -18, 0)
 
   -- Liste de gauche, sous les onglets (sa place : HX.placeNav)
   local top = CreateFrame("Frame", nil, f)
@@ -3780,6 +3772,9 @@ local function build()
   top.motif = ns._Motif(top, "BACKGROUND", 0); top.motif:SetAllPoints(top); top.motif:Tile(W - 2, TOPNAV_H)
   top.buttons, top.seps, top.row, top.kids = {}, {}, {}, {}
   f.topNav = top
+  top.find = CreateFrame("Frame", nil, top); top.find:SetPoint("TOPLEFT", 9, -10); top.find:SetPoint("TOPRIGHT", -9, -10); top.find:SetHeight(32)
+  sb:SetParent(top.find); sb:SetAllPoints(top.find); sb.slot = false; sb:SetTextInsets(28, 24, 0, 0)
+  sz:SetParent(top); sz:SetPoint("BOTTOMLEFT", 14, 36)
   buildNav(f)
 
   -- Contenu : titre et ses boutons, sous-titre, liste
@@ -4571,10 +4566,10 @@ end
 
 -- Quatre cases de chiffres clés en haut de page : { valeur, libellé, icône, pourcentage (barre) }
 -- (top : leur place, sinon le haut des listes ; left : largeur prise par une colonne à gauche)
-showTiles = function(tiles, top, left)
+showTiles = function(tiles, top, left, right) -- (left, right : la place laissée de chaque côté)
   local s, a = skin(), accent()
   local x0 = left or 0
-  local cw = (BODY_W - x0 - 36) / 4
+  local cw = (BODY_W - x0 - (right or 0) - 36) / 4
   for i, c in ipairs(hub.cards) do
     local t = tiles[i]
     if t then
@@ -5154,17 +5149,17 @@ function ns:ShowHub(page)
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
   end
-  -- Recherche de l'en-tête : texte de la page et invite adaptée ; en haut à droite, sauf sur l'accueil (HubAccueil.lua)
+  -- Recherche de l'en-tête : texte de la page et invite adaptée ; en tête de la liste de gauche, sauf sur l'accueil (HubAccueil.lua)
   if hub.page ~= "home" then ns._PlaceSearch() end
   local sb = hub.searchBox
   local typed = hub.query or hub.find or ""
   if sb:GetText() ~= typed and not sb.wait then sb:SetText(typed) end
-  sb.hint:SetText((ns._FindOwn and not ns._FindOwn() and SEARCH_HINTS.all) or ((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
+  sb.hint:SetText((ns._FindOwn and not ns._FindOwn() and (hub.page == "home" and SEARCH_HINTS.all or "Rechercher")) or ((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
     or ((searchTarget() == "guild" and hub.gtab ~= "crafts") and SEARCH_HINTS.members)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
   HX.seeMark(hub.side); HX.seeMark(hub.page); HX.seeMark(hub.secView)
-  hub.sizeBar:SetShown(hub.page == "settings"); hub.gearButton:SetActive(hub.page == "settings")
+  hub.sizeBar:SetShown(hub.page == "settings" and not ns.db.navCollapsed); hub.gearButton:SetActive(hub.page == "settings")
   hub.sheetButton:Update(guildOnly() and ns.GuildKey() ~= nil) -- (sinon : la page « Ma fiche » de « Guilde »)
   updateBadges()
   if not hub:IsShown() then

@@ -1,7 +1,7 @@
 -- Guilde › Vue d'ensemble : on parle de membres (une personne : principal + rerolls), pas de personnages.
 --  - « Membres », « Membres en ligne », « Membres au niveau 60 », « Membres avec l'addon » : un membre et ses rerolls
 --    comptent une fois ;
---  - « Membres en ligne » : le personnage joué, avec « reroll de … » ou « sans l'addon » ;
+--  - « Membres en ligne » : le personnage joué, avec « Reroll de … » ou « Sans l'addon » au survol ;
 --  - plus aucun « joueur » dans les libellés de la guilde.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -45,18 +45,21 @@ check("« Membres au niveau 60 » : 5 — " .. v3, v3 == "5" and l3 == "Membres 
 local v4, l4 = card(4)
 check("« Membres avec l'addon » : 3 — " .. v4 .. " " .. l4, v4 == "3" and l4 == "Membres avec l'addon")
 
--- Liste « Membres en ligne » : le personnage joué, reroll et addon dits
-local rows = ns._GuildTabList("overview")
-local head, mox, zed
-for _, r in ipairs(rows) do
-  if r.header == "Membres en ligne" then head = r end
-  if r.title == "Mox" then mox = r end
-  if r.title == "Zed" then zed = r end
+-- Colonne de droite (Contacts.lua) : le personnage joué ; au survol, reroll et addon dits
+WFOHubFrame.page = false; ns:ShowHub("g:overview"); RunTimers()
+local function tip(who)
+  for _, b in ipairs(ns._ContactsFrame.rows) do
+    if b.x and b.x.name and ns.ShortName(b.x.name) == who then
+      local out, add, tr = {}, GameTooltip.AddLine, ns.TrAdd
+      GameTooltip.AddLine = function(_, l) out[#out + 1] = tostring(l) end; ns.TrAdd = function(_, l) out[#out + 1] = tostring(l) end
+      b._scripts.OnEnter(b); GameTooltip.AddLine, ns.TrAdd = add, tr
+      return clean(table.concat(out, " | "))
+    end
+  end
+  return "absent"
 end
-check("titre « Membres en ligne » (4)", head ~= nil and head.count == 4)
-check("Mox : « reroll de Glaras »", mox ~= nil and clean(mox.sub):find("reroll de Glaras", 1, true) ~= nil
-  and not clean(mox.sub):find("sans l'addon", 1, true))
-check("Zed : « sans l'addon »", zed ~= nil and clean(zed.sub):find("sans l'addon", 1, true) ~= nil)
+check("Mox : « Reroll de Glaras »", tip("Mox"):find("Reroll de Glaras", 1, true) and not tip("Mox"):find("Sans l'addon", 1, true), tip("Mox"))
+check("Zed : « Sans l'addon »", tip("Zed"):find("Sans l'addon", 1, true), tip("Zed"))
 
 -- Plus de « joueur » dans les libellés visibles de la guilde (commentaires exclus)
 local bad = {}

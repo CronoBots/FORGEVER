@@ -27,7 +27,7 @@ local function row()
   for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and clean(o.b.label._text) or "|" end
   return table.concat(t, " ")
 end
-local function tabs() local t = {}; for _, b in ipairs(hub.tabRow) do t[#t + 1] = clean(b.text._text) end return table.concat(t, " ") end
+local function tabs() local t = {}; for _, b in ipairs(hub.tabRow) do t[#t + 1] = b.subject[2] end return table.concat(t, " ") end
 local function onTab() local t = {}; for _, b in ipairs(hub.tabRow) do if b.active then t[#t + 1] = b.subject[1] end end return table.concat(t, " ") end
 local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers() end
 local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b:IsShown() then n = n + 1 end end return n end
@@ -75,13 +75,13 @@ local ys, down = {}, true
 for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
 for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 13 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
-check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 200, rawget(hub, "_w"))
+check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
 check("seules les pages du sujet ouvert sont à gauche", shownNav() == 13, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
-check("dépliée de nouveau", clean(hub.navButtons.gear.label._text) == "Équipement" and rawget(hub, "_w") == 1200 + 200)
+check("dépliée de nouveau", clean(hub.navButtons.gear.label._text) == "Équipement" and rawget(hub, "_w") == 1200 + 216)
 
 -- 3) Un onglet rouvre la dernière page qu'on y a vue ; cliqué une deuxième fois, sa première page
 ns:ShowHub("wish"); tab("dungeons"); tab("gear")
@@ -206,9 +206,15 @@ do
   tab("pvp")
   local sum = 0
   for _, w in ipairs(ws) do sum = sum + w end
-  check("boutons du haut : toute la largeur, sans déborder", #ws == #hub.tabRow and sum + (#ws - 1) * 6 > 1360 and sum + (#ws - 1) * 6 <= 1400, sum)
-  tab("gear"); check("tête de la liste : le sujet ouvert", hub.topNav.head:IsShown() and clean(hub.topNav.head.text._text) == "Équipement", hub.topNav.head.text._text)
-  ns:ShowHub("settings"); RunTimers(); check("réglages : leur nom en tête", clean(hub.topNav.head.text._text) == "Réglages", hub.topNav.head.text._text)
+  check("onglets du haut : à la suite, sans déborder", #ws == #hub.tabRow and sum + #ws * 6 <= 1200, sum)
+  check("en majuscules, accents compris", hub.tabButtons.gear.text._text == "ÉQUIPEMENT" and hub.tabButtons.crafts.text._text == "MÉTIERS", hub.tabButtons.gear.text._text)
+  tab("gear"); check("recherche en tête de la liste", hub.topNav.find:IsShown() and hub.searchBox._parent == hub.topNav.find and not hub.topNav.loupe:IsShown())
+  ns:ShowHub("home"); RunTimers(); check("accueil : dans la page, plus dans la liste", not hub.topNav.find:IsShown() and hub.searchBox.slot ~= false)
+  tab("gear"); ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
+  check("liste repliée : une loupe", hub.topNav.loupe:IsShown() and not hub.topNav.find:IsShown())
+  hub.topNav.loupe._scripts.OnClick(hub.topNav.loupe); RunTimers()
+  check("clic sur la loupe : liste dépliée, recherche là", not ns.db.navCollapsed and hub.topNav.find:IsShown())
+  ns:ShowHub("settings"); RunTimers(); check("réglages : version et taille en bas de la liste", hub.sizeBar:IsShown())
 end
 
 -- 9) Joueur qui avait masqué des pages dans l'ancien menu (une entrée par page) : un sujet ne part que si toutes ses pages

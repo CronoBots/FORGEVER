@@ -494,7 +494,7 @@ end
 local function build()
   local sb = hub.searchBox
   P = CreateFrame("Frame", nil, sb)
-  P:SetFrameStrata("FULLSCREEN_DIALOG"); P:SetWidth(WIDTH); P:SetPoint("TOPRIGHT", sb, "BOTTOMRIGHT", 0, -6)
+  P:SetFrameStrata("FULLSCREEN_DIALOG"); P:SetWidth(WIDTH); P:SetPoint("TOPLEFT", sb, "BOTTOMLEFT", 0, -6)
   P:EnableMouse(true)
   P.box = box(P, "BACKGROUND", 8)
   P.head = text(P, "GameFontHighlightSmall", 11); P.head:SetPoint("TOPLEFT", 14, -9)

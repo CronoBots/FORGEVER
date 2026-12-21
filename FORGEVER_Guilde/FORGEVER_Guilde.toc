@@ -12,6 +12,7 @@
 ## X-License: GPL-3.0-or-later
 
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Contacts.lua
 HubGuilde.lua
 HubGuildeMap.lua
 HubGuildeClassements.lua
