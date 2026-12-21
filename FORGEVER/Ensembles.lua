@@ -227,6 +227,76 @@ function ns:WearGearSet(key, resumed)
   self:_EquipQueue(queue, { step = STEP, done = ended })
 end
 
+-- Tenue d'une rubrique du sac (21/12/2026, « remettre directement tout mon stuff pvp ») : toutes ses pièces d'un clic, puis
+-- celles d'avant. Deux ensembles cachés par rubrique, absents des listes d'ensembles : « w:clé » ce qu'elle contient,
+-- « b:clé » ce qu'elle a remplacé (jamais vendu, comme les autres ensembles). inside(id) : cet objet y est-il rangé ?
+local function sectionSet(self, inside)
+  local by = {}
+  local function add(link)
+    local id = link and ns.GetItemID(link)
+    local loc = id and inside(id) and ns.GetEquipLoc(link)
+    if not loc then return end
+    local slots = ns.LOC_SLOTS[loc]
+    local k = slots and slots[1] or ns.TWOH_LOCS[loc] and "two" or ns.OH_LOCS[loc] and "off" or ns.MH_LOCS[loc] and "main"
+    if k then by[k] = by[k] or {}; table.insert(by[k], { link = link, l = ns.GetItemLevel(link) or 0, id = id, one = loc == "INVTYPE_WEAPON" }) end
+  end
+  for _, slot in ipairs(SLOTS) do add(self:Equipped().links[slot]) end
+  for _, it in ipairs(self:ScanBags()) do add(it.link) end
+  for _, list in pairs(by) do table.sort(list, function(a, b) if a.l ~= b.l then return a.l > b.l end return a.id < b.id end) end
+  local s = {}
+  for k, list in pairs(by) do
+    if ns.isNum(k) then
+      s[k] = list[1].link
+      if PAIR[k] and list[2] then s[PAIR[k]] = list[2].link end
+    end
+  end
+  -- Armes : la meilleure à deux mains, ou une arme et ce qui va dans l'autre main
+  local two, main, off = by.two and by.two[1], by.main or {}, by.off and by.off[1]
+  if two and (not main[1] or two.l > main[1].l) then s[16] = two.link
+  else
+    s[16] = main[1] and main[1].link
+    if off then s[17] = off.link
+    elseif main[2] and main[2].one and self:CanDW() then s[17] = main[2].link end
+  end
+  return next(s) and s or nil
+end
+-- "wear" : des pièces de la rubrique sont à mettre ; "back" : elles sont portées, celles d'avant peuvent revenir ; nil : rien à faire
+function ns:SectionGear(key, inside)
+  if not self.charKey then return nil end
+  local w, b = "w:" .. key, "b:" .. key
+  local s = sectionSet(self, inside)
+  store()[w] = s and { s = s, t = time(), name = store()[w] and store()[w].name } or nil
+  if not s then store()[b] = nil return nil end
+  local queue = self:GearSetPlan(w)
+  if #queue > 0 then
+    if store()[b] and store()[b].used and self:GearSetWorn(b) then store()[b] = nil end -- (tenue d'avant remise : plus rien à retenir)
+    return "wear"
+  end
+  return store()[b] and "back" or nil
+end
+function ns:WearSection(key, name, inside)
+  local what = self:SectionGear(key, inside)
+  local w, b = "w:" .. key, "b:" .. key
+  if what == "back" then store()[b].used = true; self:WearGearSet(b) return what end
+  if what ~= "wear" then return nil end
+  local s, e, old = store()[w].s, self:Equipped().links, store()[b] and store()[b].s or {}
+  local before = {}
+  local function keep(slot)
+    local l = e[slot]
+    if l and not inside(ns.GetItemID(l)) then before[slot] = l else before[slot] = old[slot] end
+  end
+  for slot in pairs(s) do
+    keep(slot)
+    if PAIR[slot] then keep(PAIR[slot]) end
+    if slot == 16 then keep(17) elseif slot == 17 then keep(16) end
+  end
+  store()[w].name = name
+  store()[b] = next(before) and { s = before, t = time(), name = ns.FrEn("Tenue d'avant", "Previous gear") } or nil
+  self:_SetsTouched()
+  self:WearGearSet(w)
+  return what
+end
+
 -- Maj + clic droit sur une pièce de tes sacs (Réglages › Ton équipement) : mise, puis retenue dans l'ensemble de ta spé
 -- (only : seulement mise). Anneau ou bijou : à la place du moins bon des deux. Rien en combat.
 local function bagSpot(link, bag0, slot0)

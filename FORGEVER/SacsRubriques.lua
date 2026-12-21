@@ -322,6 +322,7 @@ local function act(what, key, arg)
     if name ~= "" then t.custom[key] = name:sub(1, 30) end
   elseif what == "del" and t.custom[key] then
     t.custom[key], t.hidden[key] = nil, nil
+    if ns.ForgetGearSet and ns.charKey then ns:ForgetGearSet("w:" .. key); ns:ForgetGearSet("b:" .. key) end
     for i, x in ipairs(t.order) do if x == key then table.remove(t.order, i) break end end
     for id, k in pairs(t.items) do if k == key then t.items[id] = nil end end
   end
@@ -376,8 +377,21 @@ local function menu(anchor)
     else act(what, key) end
   end)
 end
+-- Tes rubriques à toi qui contiennent de l'équipement : « Mettre » dans leur titre (tout d'un clic), puis « Remettre » (Ensembles.lua)
+local function inside(key) return function(id) return mine().items[id] == key end end
+local function wearText(key)
+  if not (mine().custom[key] and ns.SectionGear) then return nil end
+  local ok, what = pcall(ns.SectionGear, ns, key, inside(key))
+  if not ok or not what then return nil end
+  return what, what == "back" and ns.FrEn("Remettre", "Put back") or ns.FrEn("Mettre", "Wear")
+end
+function ns._BagSectionWear(key)
+  if not (mine().custom[key] and ns.WearSection) then return nil end
+  return ns:WearSection(key, nameOf(key), inside(key))
+end
 -- Trait doré à gauche de la rubrique visée pendant qu'on en glisse une
 local mark
+ns._BagSectionHits = hits -- (tests)
 local function overHit(except)
   for _, b in ipairs(hits) do if b:IsShown() and b ~= except and b:IsMouseOver() then return b end end
 end
@@ -391,6 +405,8 @@ local function hit(n)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(self.label, 1, 0.82, 0)
+    if self.wear == "wear" then GameTooltip:AddLine(ns.FrEn("Clic : mettre tout l'équipement rangé ici.", "Click: wear all the gear filed here."), 0.3, 0.75, 1, true)
+    elseif self.wear == "back" then GameTooltip:AddLine(ns.FrEn("Clic : remettre ce que tu portais avant.", "Click: put back what you wore before."), 0.3, 0.75, 1, true) end
     GameTooltip:AddLine(ns.FrEn("Glisse le titre pour déplacer la rubrique.", "Drag the title to move the section."), 1, 1, 1, true)
     GameTooltip:AddLine(ns.FrEn("Lâche un objet sur le titre : il sera toujours rangé ici.", "Drop an item on the title: it will always be filed here."), 1, 1, 1, true)
     GameTooltip:AddLine(ns.FrEn("Clic droit : cacher, créer ta rubrique, remettre l'ordre.", "Right-click: hide, create your own section, restore the order."), 0.7, 0.7, 0.7, true)
@@ -400,7 +416,7 @@ local function hit(n)
   b:SetScript("OnReceiveDrag", function(self) drop(self.key) end)
   b:SetScript("OnClick", function(self, btn)
     if drop(self.key) then return end
-    if btn == "RightButton" then menu(self) end
+    if btn == "RightButton" then menu(self) elseif self.wear then ns._BagSectionWear(self.key) end
   end)
   b:SetScript("OnDragStart", function(self)
     if inCombat() then return end
@@ -533,6 +549,9 @@ function layout()
         list = out
       end
       h:SetText((o.custom and o[2] or ns.Tr(o[2])) .. " |cff8c8c8c" .. slots .. "|r" .. (total > 0 and ("  |cffd0d0d0" .. (ns.MoneyShort and ns.MoneyShort(total) or tostring(total)) .. "|r") or "")); h:Show()
+      local wear, wtext
+      if edit and o.custom then wear, wtext = wearText(o[1]) end
+      if wear then h:SetText(h:GetText() .. "  |cff4db8ff" .. wtext .. "|r") end
       -- Petites rubriques côte à côte sur une même ligne (19/12/2026 : « mettre sur la même ligne les petits groupes ») :
       -- chacune prend la largeur de ses cases, ou de son titre s'il est plus long
       local cols = math.min(#list, COLS)
@@ -558,7 +577,7 @@ function layout()
       -- Titre qu'on attrape (glisser, clic droit, objet lâché dessus)
       if edit then
         local hb = hit(i)
-        hb.key, hb.label = o[1], o.custom and o[2] or ns.Tr(o[2])
+        hb.key, hb.label, hb.wear = o[1], o.custom and o[2] or ns.Tr(o[2]), wear or false
         hb:ClearAllPoints(); hb:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + x - 2, y + 2); hb:SetSize(w + 4, HEAD)
         hb:Show()
       end

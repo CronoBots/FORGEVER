@@ -1928,7 +1928,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Givre MA"] = "Frost AM",
   ["Givrefeu"] = "Frostfire",
   ["Glisse le cadre où tu veux, clic droit pour finir"] = "Drag the frame wherever you like, right-click to finish",
-  ["Glisse le titre d'une rubrique pour la déplacer, lâche un objet sur un titre pour qu'il y soit toujours rangé. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Retenu pour chaque personnage."] = "Drag a section title to move it, drop an item on a title to always file it there. Right-click a title: hide a section or create your own. Saved per character.",
+  ["Glisse le titre d'une rubrique pour la déplacer, lâche un objet sur un titre pour qu'il y soit toujours rangé. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Un clic sur le titre d'une rubrique à toi met l'équipement rangé dedans, un autre remet celui d'avant. Retenu pour chaque personnage."] = "Drag a section title to move it, drop an item on a title to always file it there. Right-click a title: hide a section or create your own. Click the title of your own section to wear the gear filed in it, click again to put the previous gear back. Saved per character.",
   ["Glisse pour changer la hauteur"] = "Drag to change the height",
   ["Glisse pour changer la taille et la hauteur"] = "Drag to change size and height",
   ["Glisse un bijou pour la déplacer, hors combat."] = "Drag a trinket to move it, out of combat.",

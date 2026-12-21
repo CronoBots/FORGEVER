@@ -59,6 +59,26 @@ check("rien dans la main : rien ne change", ns._BagSectionDrop("cons") == false)
 cursor = { "item", 858 }; ns._BagSectionDrop("cons")
 check("relâché sur sa rubrique d'origine : plus de rangement à la main", ns.ConfortChar().bagSections.items[858] == nil and ids("cons") == "858")
 cursor = { "item", 20000 }; ns._BagSectionDrop(key)
+-- « Mettre » sur le titre d'une rubrique à toi qui contient de l'équipement (21/12/2026)
+do
+  local real, worn = ns.SectionGear, nil
+  local what = "wear"
+  ns.SectionGear = function(_, k) return k == key and what or nil end
+  local realW = ns.WearSection
+  ns.WearSection = function(_, k, name) worn = k .. "|" .. name end
+  ns._BagViewLayout()
+  local hb
+  local function find() hb = nil; for _, f in ipairs(ns._BagSectionHits) do if f:IsShown() and f.key == key then hb = f end end end
+  find()
+  check("titre : « Mettre »", hb and hb.wear == "wear")
+  cursor = {}
+  hb:GetScript("OnClick")(hb, "LeftButton")
+  check("clic sur le titre : la rubrique est mise", worn == key .. "|Raid", worn)
+  what = nil; ns._BagViewLayout(); find(); worn = nil
+  hb:GetScript("OnClick")(hb, "LeftButton")
+  check("sans équipement : le clic ne fait rien", not hb.wear and worn == nil)
+  ns.SectionGear, ns.WearSection = real, realW
+end
 ns._BagSectionAct("ren", key, "Raid MC")
 check("renommée", ns.ConfortChar().bagSections.custom[key] == "Raid MC")
 ns._BagSectionAct("del", key); ns._BagViewLayout()

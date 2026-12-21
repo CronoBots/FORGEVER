@@ -188,4 +188,36 @@ C_Timer.After(1.5, function() ns:WearGearSet("HUNTER_BM") end); RunTimers()
 local kept, n = ns:GearSet("HUNTER_MM"), 0
 for s in pairs(slots) do if kept and kept.s[s] == X[s] then n = n + 1 end end
 check("l'équipement de la spé quittée est retenu entier", n == 7, n)
+-- Rubrique du sac à toi (21/12/2026, « remettre directement tout mon stuff pvp ») : tout mis d'un clic, puis la tenue d'avant
+do
+  for s in pairs(EQUIPPED) do EQUIPPED[s] = nil end
+  local pve = { [1] = L("INVTYPE_HEAD", 5), [6] = L("INVTYPE_WAIST", 5), [8] = L("INVTYPE_FEET", 5), [11] = L("INVTYPE_FINGER", 5), [12] = L("INVTYPE_FINGER", 6), [16] = L("INVTYPE_2HWEAPON", 6) }
+  local pvp = { [1] = L("INVTYPE_HEAD", 9), [8] = L("INVTYPE_FEET", 9), [11] = L("INVTYPE_FINGER", 9), [12] = L("INVTYPE_FINGER", 10), [16] = L("INVTYPE_2HWEAPON", 9) }
+  for s, l in pairs(pve) do EQUIPPED[s] = l end
+  -- (les bottes JcJ déjà aux pieds)
+  EQUIPPED[8] = pvp[8]
+  BAGS[0] = { pvp[1], pvp[11], pvp[12], pvp[16], pve[8] }; moved()
+  local mineIds = {}
+  for _, l in pairs(pvp) do mineIds[ns.GetItemID(l)] = true end
+  local function inside(id) return mineIds[id] == true end
+  local function wears(set) for s, l in pairs(set) do local e = EQUIPPED[s]; if s == 11 or s == 12 then if EQUIPPED[11] ~= l and EQUIPPED[12] ~= l then return false, s end elseif e ~= l then return false, s end end return true end
+  local count = #ns:GearSets()
+  check("rubrique : « Mettre »", ns:SectionGear("c1", inside) == "wear")
+  SCREEN = {}
+  local wasCombat = InCombatLockdown; InCombatLockdown = function() return true end
+  ns:WearSection("c1", "Équipement PVP", inside); RunTimers()
+  check("en combat : rien ne bouge, ce sera après", EQUIPPED[1] == pve[1] and chat("sera mis juste après"))
+  ns:SectionGear("c1", inside) -- (le sac se refait entre-temps)
+  InCombatLockdown = wasCombat; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+  local okW, at = wears(pvp)
+  check("tout l'équipement JcJ mis, le reste gardé", okW and EQUIPPED[6] == pve[6], at)
+  check("le nom de la rubrique est dit", chat("Équipement PVP"), table.concat(SCREEN, " / "))
+  check("rubrique : « Remettre »", ns:SectionGear("c1", inside) == "back")
+  check("les ensembles cachés ne sont pas dans la liste", #ns:GearSets() == count)
+  check("la tenue d'avant n'est jamais vendue", ns:InGearSet(ns.GetItemID(pve[1])))
+  ns:WearSection("c1", "Équipement PVP", inside); RunTimers()
+  check("tenue d'avant remise", EQUIPPED[1] == pve[1] and EQUIPPED[16] == pve[16] and (EQUIPPED[11] == pve[11] or EQUIPPED[12] == pve[11]) and (EQUIPPED[11] == pve[12] or EQUIPPED[12] == pve[12]), table.concat(SCREEN, " / "))
+  check("de nouveau « Mettre », rien d'autre retenu", ns:SectionGear("c1", inside) == "wear" and ns:GearSet("b:c1") == nil)
+  check("rubrique sans équipement : pas de bouton", ns:SectionGear("c2", function() return false end) == nil)
+end
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end
