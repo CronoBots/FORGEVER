@@ -23,7 +23,7 @@ local ORDER = {
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
 -- Rubriques dont chaque objet montre son prix de revente (et la rubrique le total)
-local PRICED = { junk = true, craft = true }
+local PRICED = { junk = true, craft = true, boe = true } -- (boe : 21/12/2026, « prix des liés quand équipé »)
 ns.BAG_VIEW_ORDER = ORDER -- (tests)
 
 local function bags()
@@ -137,7 +137,7 @@ local function sellPrice(info)
   return (ok and ns.isNum(p) and p or 0) * (info.stackCount or 1)
 end
 -- Prix montré (19/12/2026 : « celui du marchand pour les objets inutiles et de l'HV pour le reste ») : l'inutile au prix
--- du marchand ; l'artisanat à ce qu'il vaut vraiment à l'HV (rien tant que l'HV n'en a pas vu)
+-- du marchand ; l'artisanat et ce qui n'est pas encore lié à ce qu'il vaut vraiment à l'HV (rien tant que l'HV n'en a pas vu)
 local function shownPrice(info, cat)
   if cat == "junk" then return sellPrice(info) end
   if not (info and ns.AHValue) then return 0 end

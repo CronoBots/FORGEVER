@@ -10,7 +10,7 @@ local ADDON, ns = ...
 -- rien n'est écrit dans les données des boutons.
 
 ns.ConfortDefine("sacs", "Icônes des sacs", {
-  { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat.", def = false },
+  { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile, l'artisanat et les objets liés quand équipés.", def = false },
   { key = "bagStack", parent = "bagView", label = "Piles identiques réunies", desc = "Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case.", def = true },
   { key = "bagSectionsEdit", parent = "bagView", label = "Rubriques à ta façon", desc = "Glisse le titre d'une rubrique pour la déplacer, lâche un objet sur un titre pour qu'il y soit toujours rangé. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Retenu pour chaque personnage.", def = false },
   { key = "bagFreeOne", parent = "bagView", label = "Places libres en une seule case", desc = "Leur nombre est écrit dessus. Tu peux y lâcher un objet comme dans une place libre.", def = false },

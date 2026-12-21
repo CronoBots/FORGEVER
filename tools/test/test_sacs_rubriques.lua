@@ -104,6 +104,17 @@ local junk750
 for _, x in ipairs(G.junk) do if x.id == 750 then junk750 = x end end
 check("objet de quête finie : marqué", junk750 and junk750.done == true)
 check("artisanat : le prix de l'HV, pas celui du marchand", G.craft[1].price == 300 and G.craft[2].price == 900, G.craft[1].price)
+-- Pas encore lié (21/12/2026) : son prix à l'HV ; lié, il ne se vend plus : aucun prix
+local realInfo = C_Container.GetContainerItemInfo
+local bound = false
+C_Container.GetContainerItemInfo = function(b, s) local i = realInfo(b, s); if i and i.itemID == 12345 then i.isBound = bound end return i end
+AH[12345] = 420000
+ns._BagViewLayout()
+local x = (ns._BagViewGroups.boe or {})[1]
+check("lié quand équipé : le prix de l'HV sur la case", x and x.price == 420000 and ns._BagPriceText[x.b]:IsShown() and ns._BagPriceText[x.b]:GetText():find("^42|T") ~= nil, x and x.price)
+bound = true; ns._BagViewLayout()
+check("une fois lié : plus de prix", #(ns._BagViewGroups.boe or {}) == 0 and x and not ns._BagPriceText[x.b]:IsShown())
+C_Container.GetContainerItemInfo = realInfo; ns._BagViewLayout(); G = ns._BagViewGroups
 local j20000
 for _, x in ipairs(G.junk) do if x.id == 20000 then j20000 = x end end
 check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)

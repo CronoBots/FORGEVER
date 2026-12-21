@@ -4699,7 +4699,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Une quête qui y mène n'est pas encore possible pour toi"] = "A quest leading to it isn't available to you yet",
   ["Une recherche par composant de tes recettes (sans prix marchand), au rythme autorisé par le jeu"] = "One search per reagent in your recipes (without a vendor price), at the pace the game allows",
   ["Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case."] = "One slot per item, with the total count: your stacks of arrows fit in one slot.",
-  ["Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile et l'artisanat."] = "One window for all your bags, sorted by use: hearthstone, equipment, ammo, professions, marks of honor, useless… The sell price shows on useless and crafting items.",
+  ["Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile, l'artisanat et les objets liés quand équipés."] = "One window for all your bags, sorted by use: hearthstone, equipment, ammo, professions, marks of honor, useless… The sell price shows on useless, crafting and bind-on-equip items.",
   ["Une seule fois : la quête de l'étiquette d'expédition"] = "Once only: the shipping label quest",
   ["Une seule offre, jamais vue avant : ce prix n'est pas sûr"] = "Only one offer, never seen before: this price is uncertain",
   ["Une source d'énergie portable"] = "A Portable Power Source",
