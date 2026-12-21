@@ -114,6 +114,18 @@ local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .
 -- Choix de la page (gardés le temps de la session) : classe (false : toutes), origine, à venir, commencés, ensemble ouvert
 local S = {}
 ns._SetsView = S -- (tests)
+-- Menu de gauche, sous « Ensembles » : une origine par ligne (un nouveau clic les montre toutes)
+local GROUP_NAV = { raid = { "De raid", "INV_Misc_Head_Dragon_01" }, dungeon = { "De donjon", "INV_Misc_Key_10" }, pvp = { "JcJ", "INV_BannerPVP_02" },
+  crafted = { "Fabriqués", "Trade_BlackSmithing" }, world = { "Du monde", "INV_Misc_Map_01" } }
+function ns._SetGroups()
+  local out = {}
+  for _, g in ipairs(GROUPS) do
+    local n = GROUP_NAV[g[1]]
+    out[#out + 1] = { key = g[1], name = n[1], icon = "Interface\\Icons\\" .. n[2], on = S.group == g[1],
+      click = function() S.group, S.tier, S.open = S.group ~= g[1] and g[1] or nil, nil, nil; resetScroll(); ns:ShowHub("sets") end }
+  end
+  return out
+end
 PAGE_FUNCS.sets = function()
   clearToolbar()
   local _, mine = UnitClass("player")

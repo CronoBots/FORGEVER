@@ -128,7 +128,7 @@ local head = ns:OwnedForSlot(1)
 check("casques possédés : celui des sacs et celui de la banque", #head == 2)
 local hub = WFOHubFrame or ns._Hub
 ns:ShowHub("gear"); hub = WFOHubFrame
-hub.selKey = "slot:11"; ns:ShowHub("gear")
+hub.selKey, hub.planTab = "slot:11", "detail"; ns:ShowHub("gear")
 local dt = {}
 for _, l in ipairs(hub.detail.lines or {}) do if l.v:IsShown() then dt[#dt + 1] = (l.k:GetText() or "") .. " = " .. (l.v:GetText() or "") end end
 dt = table.concat(dt, " | ")

@@ -16,5 +16,5 @@ check("les pièces 1res de leur emplacement ont l'étoile", same)
 check("ligne sous le personnage : iLvl, part du meilleur possible, nombre au meilleur",
   tostring(a.summary._text):find("^iLvl %d") ~= nil and tostring(a.summary._text):find("du meilleur possible", 1, true) ~= nil
   and (n == 0 or tostring(a.summary._text):find(n .. " au meilleur", 1, true) ~= nil))
-check("plus de bandeau de caractéristiques (Force, Agilité…) sous le personnage", rawget(a, "stats") == nil)
+check("caractéristiques sous le personnage (21/12/2026, comme demandé)", type(rawget(a, "stats")) == "table" and #a.stats == 5)
 if fails > 0 then os.exit(1) end

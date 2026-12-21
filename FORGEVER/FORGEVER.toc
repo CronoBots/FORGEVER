@@ -152,6 +152,7 @@ HubConfort.lua
 Suggestions.lua
 Recherche.lua
 HubPerso.lua
+HubPlan.lua
 HubAccueil.lua
 HubSaves.lua
 HubReals.lua

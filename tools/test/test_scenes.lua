@@ -47,7 +47,7 @@ ns.db.gMembersList = nil
 show("gear")
 local a = hub.armory
 local b = type(a) == "table" and a.slots and a.slots[1]
-if b then b:GetScript("OnClick")(b, "LeftButton") end
+if b then hub.planTab = "detail"; b:GetScript("OnClick")(b, "LeftButton") end
 local p, n = hub.detail, 0
 for _, y in ipairs(type(p) == "table" and rawget(p, "bestRows") or {}) do if y:IsShown() then n = n + 1 end end
 check("clic sur une pièce : ses 3 meilleures", n == 3, n)

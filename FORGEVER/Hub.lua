@@ -951,6 +951,17 @@ local function buildDetail(f)
   return p
 end
 
+-- Largeur du panneau (nil : la sienne) : la page Équipement l'étale sur sa moitié droite
+function HX.detailWide(w)
+  w = w or 340
+  if w == DETAIL_W then return end
+  DETAIL_W = w
+  local p = hub and hub.detail
+  if not p then return end
+  p:SetWidth(w)
+  p.name:SetWidth(w - 104); p.kind:SetWidth(w - 104); p.matFoot:SetWidth(w - 36); p.empty:SetWidth(w - 60)
+  p.primary:SetWidth(math.min(w - 32, 420)); p.secondary:SetWidth(math.min(w - 32, 420))
+end
 -- Composants d'un bonus à poser (« À faire ») : une ligne par objet (icône, combien tu en as) ; clic → recherche dans
 -- la fenêtre de l'hôtel des ventes (ouverte), Maj + clic → lien dans la discussion. L'achat reste à toi.
 local MAT_H = 20
@@ -1026,7 +1037,7 @@ function HX.bestRows(p, list, y, limit)
     r.x = x
     local nm, q = itemName(x.d.id)
     local qc = QCOLOR[(nm ~= LOADING) and q or 1] or QCOLOR[1]
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28); if rawget(r, "sub") then r.sub:SetWidth(DETAIL_W - 82) end
     r.ib:SetVertexColor(qc[1], qc[2], qc[3], 1); r.ic:SetTexture(itemIcon(x.d.id))
     r.gain:SetText(string.format("+%.0f %%", x.pct or 0))
     local gw = r.gain:GetStringWidth()
@@ -1065,7 +1076,7 @@ local function drawMats(p, kv, y, limit)
     local m = kv.mats[i]
     local r = matRow(p, i)
     r.mat = m
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28); if rawget(r, "sub") then r.sub:SetWidth(DETAIL_W - 82) end
     local nm, q = itemName(m.id)
     local qc = QCOLOR[(nm ~= LOADING) and q or 1] or QCOLOR[1]
     r.ib:SetVertexColor(qc[1], qc[2], qc[3], 0.9)
@@ -1736,6 +1747,7 @@ local function fillRow(r, d)
     elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMLEFT", r.head, "BOTTOMRIGHT", 8, 1) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
+    if ns._RowPlan then ns._RowPlan(r, d) end
     if ns._Card then ns._Card(r, d) end
     paintRow(r)
     r:Show()
@@ -1819,6 +1831,7 @@ local function fillRow(r, d)
     r.bar:Hide()
   end
   if d.id and ns:HubWishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
+  if ns._RowPlan then ns._RowPlan(r, d) end
   if ns._Card then ns._Card(r, d) end
   paintRow(r)
   r:Show()
@@ -1870,7 +1883,7 @@ local function makeSlot(parent, slot, side)
   e:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   e:SetScript("OnClick", function(_, button)
     if button == "RightButton" and ns.ShowEnchantList then ns:ShowEnchantList(slot) return end
-    hub.selKey = "slot:" .. slot; ns:ShowHub("gear")
+    hub.planTab = "detail"; hub.selKey = "slot:" .. slot; ns:ShowHub("gear")
   end)
   e:Hide()
   b.ench = e
@@ -1891,11 +1904,18 @@ local function makeSlot(parent, slot, side)
   b:SetScript("OnEnter", function(self)
     local l = slotLink(self.slot)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    -- Pièce essayée (HubPlan.lua) : la sienne, que le jeu compare à la tienne
+    local try = ns._PlanOf and ns._PlanOf(self.slot)
+    if try then
+      GameTooltip:SetHyperlink("item:" .. try)
+      ns.TrAdd(GameTooltip, "Clic droit : ne plus l'essayer", 0.5, 0.5, 0.5); GameTooltip:Show()
+      return
+    end
     -- Pièce portée : infobulle de l'objet porté (pas de comparaison automatique avec… lui-même)
     local shown = false
     if l and GameTooltip.SetInventoryItem then shown = pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", self.slot) end
     if l and not shown then GameTooltip:SetHyperlink(l) elseif not l then ns.TrAdd(GameTooltip, slotLabel(self.slot) .. " — vide", 1, 1, 1) end
-    ns.TrAdd(GameTooltip, "Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
+    ns.TrAdd(GameTooltip, "Clic : ce qui est mieux · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
     GameTooltip:Show()
     local shop = GameTooltip.shoppingTooltips
     if l and type(shop) == "table" and not (IsModifiedClick and IsModifiedClick("COMPAREITEMS")) then
@@ -1905,7 +1925,9 @@ local function makeSlot(parent, slot, side)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self, button)
     if button == "RightButton" and IsAltKeyDown and IsAltKeyDown() and ns.SLOT_NAMES[self.slot] then ns:ToggleLock(self.slot); ns:RefreshHub() return end
+    if button == "RightButton" and ns._PlanDrop and ns._PlanDrop(self.slot) then return end
     if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
+    if ns._PlanPick then ns._PlanPick(self.slot) return end
     hub.selKey = "slot:" .. self.slot
     ns:ShowHub("gear")
   end)
@@ -2463,21 +2485,21 @@ function ns.SetSceneFigure(ms, file, sex, raceID, onLoaded)
   return ns.Fade3D(actor, ms)
 end
 
--- Cadre sur toute la largeur à gauche du panneau de détail (mêmes marges que le reste de la page) : les pièces à
--- gauche et à droite, écartées du personnage ; le personnage garde une zone de 342 px de large (la caméra du jeu
+-- Moitié gauche de la page (la liste à onglets de HubPlan.lua est à droite, 21/12/2026) : les pièces à gauche et à
+-- droite ; le personnage garde une zone de 342 px de large (la caméra du jeu
 -- règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
-local ARMORY_W, ARMORY_MODEL_W = BODY_W - DETAIL_W - DETAIL_GAP, 342
+local ARMORY_W, ARMORY_MODEL_W = 500, 342
 ns._ARMORY_W, ns._ARMORY_MODEL_W = ARMORY_W, ARMORY_MODEL_W
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
-  a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
+  a:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 0, 0); a:SetWidth(ARMORY_W)
   -- Cadre du personnage, jusqu'à la ligne iLvl en bas : décor de la race sur tout le cadre, personnage,
-  -- pièces de 38 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
+  -- pièces de 44 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
   local H = a:GetHeight()
   if not (ns.isNum(H) and H > 200) then H = BODY_H + LIST_TOP end
-  -- Place pour la ligne iLvl (22 px) sous le cadre : le bas de la ligne tombe au bas du panneau de détail
-  H = math.min(610, H - 22)
+  -- Dessous : les caractéristiques (48 px) et la ligne iLvl (22 px)
+  H = math.min(610, H - 22 - 56)
   local box = CreateFrame("Frame", nil, a)
   box:SetSize(ARMORY_W, H); box:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
   a.box = box
@@ -2491,11 +2513,16 @@ local function buildArmory(f)
   end
   a.bg = raceBackdrop(box, H)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
-  a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
+  -- En tête : ton portrait, ton nom, ton niveau, ta classe et ta spé
+  a.face = top:CreateTexture(nil, "ARTWORK", nil, 1); a.face:SetSize(50, 50); a.face:SetPoint("TOPLEFT", 96, -10)
+  a.ring = top:CreateTexture(nil, "ARTWORK", nil, 0); a.ring:SetTexture(MEDIA .. "circle"); a.ring:SetSize(54, 54); a.ring:SetPoint("CENTER", a.face, "CENTER")
+  a.name = text(top, "GameFontNormal", 17, "bold"); a.name:SetPoint("TOPLEFT", a.face, "TOPRIGHT", 12, -6); a.name:SetWidth(250); a.name:SetJustifyH("LEFT"); a.name:SetWordWrap(false)
+  a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOPLEFT", a.name, "BOTTOMLEFT", 0, -5); a.header:SetWidth(250); a.header:SetJustifyH("LEFT"); a.header:SetWordWrap(false)
+  for _, t in ipairs({ a.name, a.header }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
   local m = CreateFrame("DressUpModel", nil, box)
   ns.Fade3D(m)
   -- Personnage au centre du cadre, dans une zone de largeur fixe : il y tient en entier, tête et pieds compris
-  m:SetPoint("TOP", box, "TOP", 0, -40); m:SetPoint("BOTTOM", box, "BOTTOM", 0, 60); m:SetWidth(ARMORY_MODEL_W)
+  m:SetPoint("TOP", box, "TOP", 0, -64); m:SetPoint("BOTTOM", box, "BOTTOM", 0, 64); m:SetWidth(ARMORY_MODEL_W)
   m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
   m.facing, m.zoom = 0, 0
@@ -2531,8 +2558,16 @@ local function buildArmory(f)
     pcall(self.SetFacing, self, self.facing)
   end)
   a.model = m
-  -- Sous le personnage : une ligne iLvl, part du meilleur possible et pièces au meilleur
-  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", box, "BOTTOM", 0, -8); a.summary:SetJustifyH("CENTER")
+  -- Sous le personnage : ses caractéristiques (remplies par HubPlan.lua), puis une ligne iLvl, part du meilleur possible
+  -- et pièces au meilleur
+  local st = CreateFrame("Frame", nil, a); st:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -8); st:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -8); st:SetHeight(48)
+  a.statBox, a.stats = ns.Theme.box(st, "BACKGROUND", 8), {}
+  for i = 1, 5 do
+    local c = { name = text(st, "GameFontHighlightSmall", 11), val = text(st, "GameFontHighlight", 14, "bold") }
+    c.name:SetPoint("TOP", st, "TOPLEFT", (i - 0.5) * ARMORY_W / 5, -8); c.val:SetPoint("BOTTOM", st, "BOTTOMLEFT", (i - 0.5) * ARMORY_W / 5, 7)
+    a.stats[i] = c
+  end
+  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", st, "BOTTOM", 0, -8); a.summary:SetJustifyH("CENTER")
   a.halo = box:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
   a.floor = box:CreateTexture(nil, "BACKGROUND"); a.floor:Hide()
   a.backdrop = box:CreateTexture(nil, "BACKGROUND"); a.backdrop:Hide()
@@ -2544,39 +2579,31 @@ local function buildArmory(f)
   for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(box, slot, "left") end
   for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
   for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
-  -- À côté de chaque pièce : son nom et son niveau, ou ce que tu peux y gagner (21/12/2026, « chaque page a sa scène »)
-  for side, list in pairs({ LEFT = ARMORY_LEFT, RIGHT = ARMORY_RIGHT }) do
-    for _, slot in ipairs(list) do
-      local b, l = a.slots[slot], side == "LEFT"
-      b.label = text(box.over, "GameFontNormal", 12, "medium"); b.info = text(box.over, "GameFontHighlightSmall", 11)
-      for k, t in ipairs({ b.label, b.info }) do
-        t:SetWidth(158); t:SetWordWrap(false); t:SetJustifyH(side)
-        t:SetPoint(k == 1 and (l and "TOPLEFT" or "TOPRIGHT") or (l and "BOTTOMLEFT" or "BOTTOMRIGHT"), b, k == 1 and (l and "TOPRIGHT" or "TOPLEFT") or (l and "BOTTOMRIGHT" or "BOTTOMLEFT"), l and 32 or -32, k == 1 and -3 or 4)
-        pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1)
-      end
-    end
-  end
+  -- Des pièces à l'essai : tout remettre
+  a.undo = makeButton(box.over, "Annuler l'essai", 124, 26, function() if ns._PlanReset then ns._PlanReset() end end)
+  a.undo:SetPoint("BOTTOM", box, "BOTTOM", 0, 92); a.undo:Hide()
   -- Colonnes sur toute la hauteur du cadre : la dernière pièce de chaque colonne sur la même ligne que les armes
-  local step = math.min(74, math.max(40, (H - 40 - 38 - 14) / 7))
+  local step = math.min(74, math.max(46, (H - 14 - 44 - 14) / 7))
   for i, slot in ipairs(ARMORY_LEFT) do
-    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -40 - (i - 1) * step)
+    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -14 - (i - 1) * step)
   end
   for i, slot in ipairs(ARMORY_RIGHT) do
-    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -40 - (i - 1) * step)
+    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14 - (i - 1) * step)
   end
   for i, slot in ipairs(ARMORY_BOTTOM) do
-    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 46, 14)
+    local b = a.slots[slot]; b:SetSize(44, 44); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 56, 14)
   end
   -- Mise en page : cadre du personnage, panneau de détail de la pièce choisie à droite (seule vue de la page)
   a.layout = function()
     a:ClearAllPoints()
     a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
-    a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
+    a:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 0, 0); a:SetWidth(ARMORY_W)
     box:SetWidth(ARMORY_W)
     if a.bg and a.bg.fit then pcall(a.bg.fit, ARMORY_W) end
-    -- Le panneau de détail à la même hauteur que le cadre
+    -- Le panneau de détail (onglet « Détail ») sur toute la moitié droite, sous les onglets
+    HX.detailWide(BODY_W - ARMORY_W - 14)
     f.detail:ClearAllPoints()
-    f.detail:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", 0, LIST_TOP); f.detail:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
+    f.detail:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", 0, LIST_TOP - 42); f.detail:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   end
   a:Hide()
   return a
@@ -2602,7 +2629,9 @@ local function updateArmory(keepModel)
   for _, x in ipairs(okA and adv or {}) do advice[x.slot] = x end
   local nStar = 0
   for slot, b in pairs(a.slots) do
-    local link = slotLink(slot)
+    -- (pièce essayée, HubPlan.lua : la sienne à la place de la tienne, cadre de la couleur du thème)
+    local try = ns._PlanOf and ns._PlanOf(slot)
+    local link = try and ("item:" .. try) or slotLink(slot)
     if link then
       local id = ns.GetItemID(link)
       local _, q = itemName(id, link)
@@ -2612,13 +2641,14 @@ local function updateArmory(keepModel)
     else
       b.icon:SetTexture(b.emptyTex); b.border:SetVertexColor(rgb(s.border)); b.ilvl:SetText("")
     end
-    local locked = ns.SLOT_NAMES[slot] and ns:IsLocked(slot)
+    if try then b.border:SetVertexColor(acc[1], acc[2], acc[3], 1) end
+    local locked = not try and ns.SLOT_NAMES[slot] and ns:IsLocked(slot)
     b.icon:SetDesaturated(locked and true or false)
     local x = advice[slot]
     b.dot:Hide() -- la case « + » à côté de la pièce le dit déjà
     -- Case d'enchantement : l'enchantement posé, ou « + » quand quelque chose d'utile manque
     local e = b.ench
-    local box = e and link and ns:EnchantBoxInfo(slot, link, x)
+    local box = e and link and not try and ns:EnchantBoxInfo(slot, link, x)
     if box then
       -- Contour à la couleur de l'état (vert : le meilleur, or : mieux possible, rouge : il en manque un) ; ce qu'il
       -- faudrait poser est montré en gris
@@ -2632,25 +2662,14 @@ local function updateArmory(keepModel)
       e:Hide()
     end
     local up = best[slot]
+    if try then local _, pct = ns:UpgradeGain("wfo:" .. try); up = pct and pct > 0 and { pct = pct } or nil end
     if locked then b.gain:SetText("verr."); b.gain:SetTextColor(rgb(s.muted)); b.gainBg:Show()
     elseif up then b.gain:SetText(string.format("+%.0f%%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4); b.gainBg:Show()
     else b.gain:SetText(""); b.gainBg:Hide() end
-    if rawget(b, "label") then
-      local nm, nq = nil, 1
-      if link then nm, nq = itemName(ns.GetItemID(link), link) end
-      local c = nm and (ns.QTEXT[nq or 1] or QCOLOR[1]) or s.muted
-      ns.SetShownText(b.label, nm or ns.Tr(slotLabel(slot))); b.label:SetTextColor(rgb(c))
-      local il = link and ns.GetItemLevel(link)
-      local t = {}
-      if il then t[#t + 1] = "iLvl " .. il elseif not link then t[#t + 1] = ns.FrEn("vide", "empty") end
-      if up and not locked then t[#t + 1] = string.format("|cff4dff66+%.0f %%|r", up.pct) end
-      ns.SetShownText(b.info, table.concat(t, "  ")); b.info:SetTextColor(rgb(s.muted))
-      if not locked then b.gain:SetText(""); b.gainBg:Hide() end -- (dit à côté : l'icône reste entière)
-    end
     -- Étoile comme sur la fiche du jeu : 1er de son emplacement pour ta spé, ou rien de mieux à obtenir (si on a comparé)
     local rank1 = false
     if link then local okR, rr = pcall(ns.SlotRank, ns, link); rank1 = okR and rr == 1 end
-    local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked and not skipped[slot])) and true or false
+    local starred = link and not try and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked and not skipped[slot])) and true or false
     b.star:SetShown(starred)
     if starred then nStar = nStar + 1 end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
@@ -2659,7 +2678,13 @@ local function updateArmory(keepModel)
   local spec = (ns:GetProfile() or {}).name or ""
   local dash = spec:find(" – ", 1, true)
   if dash then spec = spec:sub(dash + #" – ") end
-  a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", ns:PlayerFullName() or "", UnitLevel("player") or 0, spec))
+  local cls, tok = UnitClass("player")
+  local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[tok or ""]
+  if SetPortraitTexture then pcall(SetPortraitTexture, a.face, "player") end
+  a.ring:SetVertexColor(rgb(acc))
+  ns.SetShownText(a.name, ns:PlayerFullName() or ""); a.name:SetTextColor(rgb(acc))
+  a.header:SetText(string.format("Niveau %d", UnitLevel("player") or 0) .. "  " .. (cc and string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), cls or "") or cls or "")
+    .. (spec ~= "" and ("  |cffb0b0b0·  " .. ns.Tr(spec) .. "|r") or ""))
   if not keepModel then
     -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
     -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
@@ -2676,6 +2701,7 @@ local function updateArmory(keepModel)
       pcall(a.model.SetPortraitZoom, a.model, a.model.zoom)
     end
     pcall(a.model.SetFacing, a.model, a.model.facing or 0)
+    if ns._PlanDress then pcall(ns._PlanDress) end
   end
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
@@ -3018,6 +3044,16 @@ function HX.fillNav(f)
       l:SetVertexColor(rgb(skin().border, 0.7)); l:Show(); bar.row[#bar.row + 1] = { sep = l }
     elseif b then
       b:Show(); bar.row[#bar.row + 1] = { b = b }
+      -- Ensembles : leurs origines, en retrait
+      if f.page == k and k == "sets" and ns._SetGroups then
+        for _, g in ipairs(ns._SetGroups()) do
+          local key = "sets:" .. g.key
+          local c = bar.buttons[key]
+          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = true, true; bar.buttons[key] = c end
+          c.active = g.on; c:Show(); f.navButtons[key] = c
+          bar.kids[#bar.kids + 1] = key; bar.row[#bar.row + 1] = { b = c }
+        end
+      end
       local sec = f.page == k and HX.sectionOf(k)
       if sec and not sec.column then
         if sec.refresh then pcall(sec.refresh) end
@@ -3406,6 +3442,7 @@ local function build()
   f.tmogQuery, f.tmogQuality = false, false -- page Transmogrification : recherche, qualité
   f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
   f.homeView, f.homeHere = false, false -- accueil (HubAccueil.lua)
+  f.planTab = false -- Équipement : onglet de la moitié droite (HubPlan.lua)
   f.subject, f.tabButtons, f.tabRow, f.prevPage = false, {}, {}, false -- menu : sujet ouvert, onglets du haut ; page d'avant les Réglages
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
@@ -3976,7 +4013,7 @@ end
 -- (jamais en combat), sinon la pastille seulement
 function ns._AHUpgradesReady()
   if not (hub and hub:IsShown()) then return end
-  if hub.page == "ah" then ns:RefreshHubSoon("ah") else pcall(updateBadges) end
+  if hub.page == "ah" then ns:RefreshHubSoon("ah") elseif hub.page == "gear" and hub.planTab == "ah" and ns._PlanList then ns._PlanList() else pcall(updateBadges) end
 end
 
 -- Place du titre et du sous-titre, bande claire derrière le titre. Accueil de la guilde : pas de titre ; dans la bande, le
@@ -4832,6 +4869,7 @@ ns._auditLayout = auditLayout
 -- FORGEVER ouvert sur la page Équipement, pièce choisie (case d'enchantement de la fiche du personnage du jeu)
 function ns:ShowHubSlot(slot)
   self:ShowHub("gear")
+  hub.planTab = "detail"
   hub.selKey = "slot:" .. slot
   self:ShowHub("gear")
 end
@@ -4942,6 +4980,7 @@ function ns:ShowHub(page)
   -- (page réaffichée : le personnage 3D reste, le cacher le rechargerait)
   if hub.tmogView and hub.page ~= "transmog" then hub.tmogView:Hide() end
   -- Panneau de détail à sa place habituelle (la page Équipement le déplace)
+  if hub.page ~= "gear" then HX.detailWide() end
   hub.detail:ClearAllPoints()
   hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   hub.subX = false
@@ -5174,6 +5213,8 @@ function ns:RefreshHubItems()
   if hub.page == "gear" then
     -- Page Équipement : le panneau de droite aussi (noms des composants, des améliorations)
     updateArmory(true)
+    if ns._PlanDress then pcall(ns._PlanDress) end
+    if not hub.detailShown then return end
     local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
     if slot then slotDetail(slot) elseif ns._GearSummary then ns._GearSummary() end
   elseif hub.detailShown and hub.selData then showDetail(hub.selData) end

@@ -7,9 +7,12 @@ local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label)
 ns.db.armoryView = true -- ancien réglage : sans effet
 ns:ShowHub("gear")
 local hub = WFOHubFrame
+check("la page s'ouvre sur la liste des améliorations", not hub.detail:IsShown() and hub.scroll:IsShown())
+hub.planTab = "detail" -- (la suite : l'onglet « Détail »)
+ns:ShowHub("gear")
 local a = hub.armory
-check("cadre sur toute la largeur à gauche du panneau (fenêtre de 1200 px) : pièces écartées, personnage dans 342 px (entier)",
-  ns._ARMORY_W == 806 and ns._ARMORY_MODEL_W == 342)
+check("moitié gauche de la page (fenêtre de 1200 px), personnage dans 342 px (entier)",
+  ns._ARMORY_W == 500 and ns._ARMORY_MODEL_W == 342)
 check("panneau de détail affiché", hub.detail:IsShown())
 -- Ancrages du panneau de détail et du cadre
 local pts = {}
@@ -19,7 +22,7 @@ rawset(a, "ClearAllPoints", function(self) pts.armory = {} return self end)
 rawset(a, "SetPoint", function(self, p, rel, rp, x, y) pts.armory[p] = y return self end)
 ns:ShowHub("gear")
 print("  haut du cadre :", pts.armory.TOPLEFT, " haut du panneau :", pts.detail.TOPRIGHT)
-check("haut du panneau de détail aligné sur le haut du cadre", pts.detail.TOPRIGHT ~= nil and pts.detail.TOPRIGHT == pts.armory.TOPLEFT)
+check("haut du panneau de détail sous les onglets", pts.detail.TOPRIGHT == pts.armory.TOPLEFT - 42)
 check("cadre sous la bande du titre et le sous-titre", hub.decor.stripOn and pts.armory.TOPLEFT == -60)
 -- Sans pièce choisie : résumé de l'équipement
 local function lineKeys()

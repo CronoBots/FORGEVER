@@ -50,7 +50,7 @@ ns._GearSummary = gearSummary
 -- Équipement : personnage en 3D et emplacements, détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur une pièce : son détail à droite. Personnage : glisser pour tourner, molette pour zoomer.")
+  hub.pageSub:SetText("Clique sur une pièce pour voir mieux, puis sur un objet de la liste pour l'essayer.")
   clearToolbar()
   -- Ensembles par spé : mettre, enregistrer, oublier (Ensembles.lua) ; équiper le meilleur : résumé à droite
   toolButton(1, "Ensembles ▾", 130, function(self) ns._GearSetMenu(self) end)
@@ -59,8 +59,7 @@ PAGE_FUNCS.gear = function()
   if hub.armory.layout then hub.armory.layout() end
   hub.armory:Show()
   updateArmory()
-  local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
-  if slot then slotDetail(slot) else gearSummary() end
+  ns._PlanDraw() -- (la moitié droite : HubPlan.lua)
 end
 
 -- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton

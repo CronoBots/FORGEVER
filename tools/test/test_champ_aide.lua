@@ -240,11 +240,29 @@ do
   NOW = NOW + 5; H.draw()
   local o = ns._BGOverlay()
   local function lines() local t = {} for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = l:GetText() or "" end end return table.concat(t, "\n") end
-  check("à égalité : trois bases, tenues", lines():find("Tu tiens assez de bases pour gagner : 3 sur 3", 1, true) ~= nil, lines())
+  check("à égalité : trois bases, tenues", lines():find("Tu tiens 3 bases : assez pour gagner", 1, true) ~= nil, lines())
   SCORE[1] = 1500; NOW = NOW + 1; H.draw()
   check("loin derrière : il en faut quatre", lines():find("Il te faut 4 bases pour gagner, tu en tiens 3", 1, true) ~= nil, lines())
   SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 1; H.draw()
-  check("loin devant : deux suffisent", lines():find("3 sur 2", 1, true) ~= nil, lines())
+  check("loin devant : deux suffisent", lines():find("Tu tiens 3 bases : assez pour gagner", 1, true) ~= nil, lines())
+  -- Fin estimée d'après les bases (21/12/2026) : quatre bases, puis la cinquième annoncée prise avant que son dessin change
+  do
+    local keep = {}
+    for i = 1, 5 do keep[i] = POI[i] end
+    for i, k in ipairs({ 20, 25, 30, 35, 39 }) do POI[i] = { name = keep[i].name, textureIndex = k, position = keep[i].position } end
+    SCORE[1], SCORE[2] = 180, 690; NOW = NOW + 1; H.draw()
+    for _, n in pairs(H.game().nodes) do n.ends = false end
+    NOW = NOW + 1; H.draw()
+    check("quatre bases : 1 310 points en 6:33", lines():find("~6:33", 1, true) ~= nil, lines())
+    H.announce("Bob a pris la ferme ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
+    H.draw()
+    check("cinquième base dans une minute : comptée à son heure (1:37)", lines():find("~1:3[67]") ~= nil, lines())
+    H.announce("La Horde a pris la ferme !"); H.draw()
+    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("~0:4[34]") ~= nil and lines():find("Tu tiens 5 bases", 1, true) ~= nil, lines())
+    for i = 1, 5 do POI[i] = keep[i] end
+    for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
+    SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 20; H.draw()
+  end
   H.announce("Bob a pris la mine ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
   H.announce("Bob a pris la ferme ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !")
   NOW = NOW + 2; H.draw()

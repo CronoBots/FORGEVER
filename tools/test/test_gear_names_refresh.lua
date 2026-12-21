@@ -21,7 +21,7 @@ local function detailText()
   return table.concat(t, " | ")
 end
 
-hub.selKey = "content"
+hub.selKey, hub.planTab = "content", "detail"
 ns:ShowHub("gear")
 check("résumé : nom pas encore reçu, « Objet en chargement… »", detailText():find("Objet en chargement", 1, true) ~= nil)
 
@@ -61,6 +61,6 @@ check("menu : noms courts", hub.navButtons.transmog.label:GetText() == "Transmo"
 -- Colonnes de pièces sur toute la hauteur : la dernière sur la même ligne que les armes
 local a = hub.armory
 check("colonnes sur toute la hauteur du cadre (dernière pièce à la ligne des armes)",
-  io.open("FORGEVER/Hub.lua"):read("a"):find("(H - 40 - 38 - 14) / 7", 1, true) ~= nil)
+  io.open("FORGEVER/Hub.lua"):read("a"):find("(H - 14 - 44 - 14) / 7", 1, true) ~= nil)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("NOMS OK") end

@@ -23,7 +23,7 @@ C_Item.GetItemCount = nil
 ns.AHPrice = function(_, id) return id == 14344 and 30000 or nil end
 
 ns:ShowHub("gear")
-hub.selKey = "slot:5"
+hub.selKey, hub.planTab = "slot:5", "detail"
 ns:ShowHub("gear")
 local p = hub.detail
 local rows = {}

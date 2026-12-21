@@ -113,7 +113,9 @@ local function scanNodes(t)
       end
       n.name = p.name
       n.seen = t
-      n.owner = iconOwner(game.map, p.textureIndex)
+      -- (dessin en retard sur la prise : l'annonce, ou le temps écoulé, donne déjà le camp ; 21/12/2026, « 4 sur 3 » avec
+      -- les cinq bases)
+      n.owner = iconOwner(game.map, p.textureIndex) or (n.tookAt and t - n.tookAt < 10 and n.took) or (n.ends and n.ends <= t and n.side) or nil
       -- (place sur la carte, pour le temps écrit sous le point)
       local pos = p.position
       if type(pos) == "table" or type(pos) == "userdata" then n.x, n.y = num(pos.x), num(pos.y) end
@@ -211,6 +213,10 @@ local function onBaseAnnounce(msg, t, channel)
       if L.n > 20 then L.sum, L.n = L.sum / L.n * 20, 20 end
     end
     n.ends, n.side = false, nil
+    if kind == "taken" then
+      n.took, n.tookAt = low:find("horde") and "Horde" or low:find("alliance") and "Alliance" or channel, t
+      if game.map == 529 and n.took then n.owner = n.took end
+    end
     game.controlAt = t
   end
   if kind == "assault" then n.start = t end
@@ -342,9 +348,34 @@ local function countAllies(t)
 end
 local function alliesText(k) return k and ns.N(k, ns.Tr("allié"), ns.Tr("alliés")) or nil end
 -- Secondes avant que chaque camp atteigne le maximum, au rythme vu ; nil si personne n'avance
+-- Bassin d'Arathi : le rythme suit les bases tenues, et change à l'instant où l'une est prise (21/12/2026, « ~6:40 » à 690
+-- points, partie finie une minute plus tard : la cinquième base venait de tomber). Les prises en cours comptent à leur heure.
+local function etaBases(t)
+  local s, c = game.score, held()
+  if c.Alliance + c.Horde == 0 or s.a >= s.max or s.h >= s.max then return nil end
+  local ev = {}
+  for _, n in pairs(game.nodes) do if n.ends and n.ends > t and n.side and not n.owner then ev[#ev + 1] = n end end
+  table.sort(ev, function(x, y) return x.ends < y.ends end)
+  local a, h, at = s.a, s.h, t
+  for i = 1, #ev + 1 do
+    local ra, rh = c.Alliance > 0 and rateOf(math.min(5, c.Alliance)) or 0, c.Horde > 0 and rateOf(math.min(5, c.Horde)) or 0
+    local ta, th = ra > 0 and (s.max - a) / ra or math.huge, rh > 0 and (s.max - h) / rh or math.huge
+    local stop = ev[i] and ev[i].ends - at or math.huge
+    if math.min(ta, th) <= stop then
+      if ta == math.huge and th == math.huge then return nil end
+      return ta < math.huge and at - t + ta or nil, th < math.huge and at - t + th or nil
+    end
+    a, h, at = a + ra * stop, h + rh * stop, ev[i].ends
+    c[ev[i].side] = c[ev[i].side] + 1
+  end
+end
 local function eta(t)
   local s = game.score
   if not (s.a and s.max and s.max >= 100 and s.hist and #s.hist >= 2) then return nil end
+  if game.map == 529 then
+    local ea, eh = etaBases(t)
+    if ea or eh then return ea, eh end
+  end
   -- Rythme depuis la dernière base prise ou défendue (les points suivent les bases tenues), sinon sur 2 minutes
   local first = s.hist[1]
   local since = game.controlAt
@@ -774,7 +805,7 @@ local function lines(t)
     local k, have = basesNeeded()
     if k then
       local ok = have >= k
-      local txt = ok and string.format(ns.FrEn("Tu tiens assez de bases pour gagner : %d sur %d", "You hold enough bases to win: %d of %d"), have, k)
+      local txt = ok and string.format(ns.FrEn(have > 1 and "Tu tiens %d bases : assez pour gagner" or "Tu tiens %d base : assez pour gagner", "You hold %d: enough to win"), have)
         or string.format(ns.FrEn(k > 1 and "Il te faut %d bases pour gagner, tu en tiens %d" or "Il te faut %d base pour gagner, tu en tiens %d", "You need %d bases to win, you hold %d"), k, have)
       out[#out + 1] = { txt, "", ok and { 0.45, 0.95, 0.45 } or { 1, 0.82, 0 }, k = "need" }
     end
