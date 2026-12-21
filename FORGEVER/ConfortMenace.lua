@@ -84,7 +84,7 @@ local function update(unit)
     if hb then
       -- Même texture que la barre de vie du jeu, juste dessous, sur toute sa largeur
       local tex = hb.GetStatusBarTexture and hb:GetStatusBarTexture()
-      local file = tex and tex.GetTexture and tex:GetTexture()
+      local file = type(tex) == "table" and tex.GetTexture and tex:GetTexture()
       b:SetStatusBarTexture(file or "Interface\\TargetingFrame\\UI-StatusBar")
       b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -2); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -2)
     else

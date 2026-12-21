@@ -1,0 +1,277 @@
+-- FORGEVER — Donjons › fiche d'un donjon › « Carte » (22/12/2026, « ajoute-la ») : le plan du donjon fait des images de la
+-- mini-carte du jeu, ses boss à leur place. Clic sur un boss : sa page de butin. Molette : zoom, glisser : déplacer.
+-- Pas de position du joueur : le jeu ne la donne plus aux addons dans les instances (choix de Blizzard, on n'y touche pas).
+-- Plans et places des boss : DonjonCartesData.lua.
+local _, ns = ...
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local IMG = "Interface\\AddOns\\FORGEVER\\Media\\Cartes\\"
+local CELL = 1600 / 3 -- côté d'un carré de terrain
+local ZOOM_MAX, FOOT = 6, 22
+-- Quart de tour : coins de l'image (haut gauche, bas gauche, haut droite, bas droite)
+local TURNS = { [0] = { 0, 0, 0, 1, 1, 0, 1, 1 }, { 1, 0, 0, 0, 1, 1, 0, 1 }, { 1, 1, 1, 0, 0, 1, 0, 0 }, { 0, 1, 1, 1, 0, 0, 1, 0 } }
+
+-- Plan d'un donjon, lu une fois : { b, e, boss = { { npc, x, y } }, tiles = { { image, x, y, l, h, angle, étage } }, … } ; nil sans plan
+local read = {}
+function ns.DungeonPlan(zid)
+  local c = zid and (ns.DONJON_CARTES or {})[zid]
+  local d = c and (ns.DONJON_PLANS or {})[c.p]
+  if not d then return nil end
+  if read[zid] then return read[zid] end
+  local p = { b = c.b, e = c.e, boss = {}, tiles = {}, ground = {}, art = {}, mask = d.m, sol = d.sol }
+  for npc, x, y in c.boss:gmatch("(%d+):([%d.]+):([%d.]+)") do p.boss[#p.boss + 1] = { tonumber(npc), tonumber(x), tonumber(y) } end
+  for img, x, y, w, h, a, s in (d.t or ""):gmatch("([^, ]+),([^,]+),([^,]+),([^,]+),([^,]+),([^,]+),(%-?%d+)") do
+    x, y = tonumber(x), tonumber(y)
+    if not c.only or (x >= c.b[1] and x <= c.b[3] and y >= c.b[2] and y <= c.b[4]) then
+      p.tiles[#p.tiles + 1] = { tonumber(img) or (IMG .. img), x, y, tonumber(w), tonumber(h), tonumber(a), tonumber(s) }
+    end
+  end
+  for cell, id in (d.s or ""):gmatch("(%d+):(%d+)") do
+    cell = tonumber(cell)
+    p.ground[#p.ground + 1] = { tonumber(id), (cell % 64 + 0.5) * CELL, (math.floor(cell / 64) + 0.5) * CELL, CELL, CELL }
+  end
+  for img, x1, y1, x2, y2 in (d.a or ""):gmatch("([^, ]+),([^,]+),([^,]+),([^,]+),([^, ]+)") do
+    x1, y1, x2, y2 = tonumber(x1), tonumber(y1), tonumber(x2), tonumber(y2)
+    p.art[#p.art + 1] = { IMG .. img, (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1 }
+  end
+  read[zid] = p
+  return p
+end
+
+local function smooth(t) -- (pas de liseré entre deux salles pendant le zoom)
+  if t.SetSnapToPixelGrid then pcall(t.SetSnapToPixelGrid, t, false) end
+  if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end
+end
+
+local place -- (défini plus bas)
+
+local function build(v)
+  local m = CreateFrame("Frame", nil, v)
+  m:SetPoint("TOPLEFT", 0, 0); m:SetPoint("BOTTOMRIGHT", 0, 0)
+  local vp = CreateFrame("Frame", nil, m); m.vp = vp
+  vp:SetPoint("TOPLEFT", 0, 0); vp:SetPoint("BOTTOMRIGHT", 0, FOOT)
+  if vp.SetClipsChildren then vp:SetClipsChildren(true) end
+  local bg = vp:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.015, 0.018, 0.03, 0.92)
+  -- Le plan : dessiné une fois en mètres du jeu, agrandi et déplacé d'un bloc
+  local cv = CreateFrame("Frame", nil, vp); m.cv = cv; cv:SetSize(2, 2); cv:SetPoint("CENTER")
+  local top = CreateFrame("Frame", nil, vp); m.top = top; top:SetAllPoints(); top:SetFrameLevel((cv:GetFrameLevel() or 1) + 5)
+  m.tex, m.pins, m.zoom, m.ox, m.oy = {}, {}, 1, 0, 0
+  m.hint = text(m, "GameFontHighlightSmall", 12); m.hint:SetPoint("BOTTOMLEFT", 4, 3); m.hint:SetPoint("RIGHT", m, "RIGHT", -110, 0); m.hint:SetJustifyH("LEFT")
+  pcall(m.hint.SetWordWrap, m.hint, false)
+  m.fit = CreateFrame("Button", nil, m); m.fit:SetSize(100, 20); m.fit:SetPoint("BOTTOMRIGHT", -4, 0)
+  m.fit.label = text(m.fit, "GameFontHighlightSmall", 12, "medium"); m.fit.label:SetPoint("RIGHT"); m.fit.label:SetText("Tout le plan")
+  m.fit:SetScript("OnClick", function() m.zoom, m.ox, m.oy = 1, 0, 0; place(m) end)
+  vp:EnableMouse(true); vp:EnableMouseWheel(true)
+  -- Molette : le point sous la souris reste sous la souris
+  vp:SetScript("OnMouseWheel", function(self, delta)
+    local old = m.zoom
+    m.zoom = math.max(1, math.min(ZOOM_MAX, old * (delta > 0 and 1.25 or 0.8)))
+    if m.zoom == old then return end
+    local x, y = 0, 0
+    if GetCursorPosition then
+      local cx, cy = GetCursorPosition()
+      local sc = self:GetEffectiveScale() or 1
+      local mx, my = self:GetCenter()
+      if ns.isNum(cx) and ns.isNum(mx) and ns.isNum(my) then x, y = cx / sc - mx, cy / sc - my end
+    end
+    local r = m.zoom / old
+    m.ox, m.oy = x - (x - m.ox) * r, y - (y - m.oy) * r
+    place(m)
+  end)
+  local function drag(self)
+    local cx, cy = GetCursorPosition()
+    local sc = self:GetEffectiveScale() or 1
+    m.ox, m.oy = m.dx + (cx - m.cx) / sc, m.dy + (cy - m.cy) / sc
+    place(m)
+  end
+  local function stop(self) self:SetScript("OnUpdate", nil) end
+  vp:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" or not GetCursorPosition then return end
+    m.cx, m.cy = GetCursorPosition()
+    m.dx, m.dy = m.ox, m.oy
+    self:SetScript("OnUpdate", drag)
+  end)
+  vp:SetScript("OnMouseUp", stop); vp:SetScript("OnHide", stop)
+  m:SetScript("OnSizeChanged", function() if m.plan and m:IsShown() then place(m) end end)
+  ns._InstParts.edge(vp, skin().border)
+  return m
+end
+
+local function pin(m, i)
+  local p = m.pins[i]
+  if p then return p end
+  p = CreateFrame("Button", nil, m.top); m.pins[i] = p; p:SetSize(36, 36)
+  p.ring = p:CreateTexture(nil, "BORDER"); p.ring:SetAllPoints(); p.ring:SetTexture(MEDIA .. "circle")
+  p.face = p:CreateTexture(nil, "ARTWORK"); p.face:SetPoint("TOPLEFT", 2, -2); p.face:SetPoint("BOTTOMRIGHT", -2, 2)
+  pcall(p.face.SetMask, p.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  p.dead = p:CreateTexture(nil, "OVERLAY"); p.dead:SetSize(24, 24); p.dead:SetPoint("CENTER"); p.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+  p.name = text(p, "GameFontHighlightSmall", 12, "bold"); p.name:SetPoint("TOP", p, "BOTTOM", 0, -2)
+  pcall(p.name.SetShadowColor, p.name, 0, 0, 0, 1); pcall(p.name.SetShadowOffset, p.name, 1, -1)
+  p:SetScript("OnEnter", function(self)
+    pcall(self.ring.SetVertexColor, self.ring, rgb(accent())); self.name:Show()
+    if self.SetFrameLevel then self:SetFrameLevel((m.top:GetFrameLevel() or 1) + 20) end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(self.title, 1, 0.86, 0.45)
+    if self.npc then
+      if self.killed then ns.TrAdd(GameTooltip, "Vaincu dans cette course", 0.45, 0.95, 0.5) end
+      if self.ups > 0 then ns.TrAdd(GameTooltip, ns.N(self.ups, "amélioration pour toi", "améliorations pour toi"), 0.4, 0.95, 0.5) end
+      ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6)
+    end
+    GameTooltip:Show()
+  end)
+  p:SetScript("OnLeave", function(self)
+    pcall(self.ring.SetVertexColor, self.ring, rgb(skin().border)); self.name:SetShown(self.named or false)
+    if self.SetFrameLevel then self:SetFrameLevel((m.top:GetFrameLevel() or 1) + 1) end
+    GameTooltip:Hide()
+  end)
+  p:SetScript("OnClick", function(self)
+    if not self.npc then return end
+    GameTooltip:Hide(); ns._OpenInstance(m.zid, "boss", self.npc)
+  end)
+  return p
+end
+
+-- Pose le plan et les boss selon le zoom et le déplacement. Deux boss au même endroit sont écartés, et un nom n'est écrit
+-- que s'il n'en couvre pas un autre (il apparaît au survol)
+place = function(m)
+  local b = m.plan.b
+  local W, H = m.vp:GetWidth(), m.vp:GetHeight()
+  if not (ns.isNum(W) and ns.isNum(H) and W > 50 and H > 50) then W, H = BODY_W, 420 end
+  local base = math.min((W - 30) / (b[3] - b[1]), (H - 60) / (b[4] - b[2]))
+  local k = base * m.zoom
+  -- Le plan ne quitte jamais l'écran
+  local lx, ly = (b[3] - b[1]) * k / 2, (b[4] - b[2]) * k / 2
+  m.ox, m.oy = math.max(-lx, math.min(lx, m.ox)), math.max(-ly, math.min(ly, m.oy))
+  if m.zoom == 1 then m.ox, m.oy = 0, 0 end
+  m.k = k
+  m.cv:SetScale(k); m.cv:ClearAllPoints(); m.cv:SetPoint("CENTER", m.vp, "CENTER", m.ox / k, m.oy / k)
+  local cx, cy = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+  local list = {}
+  for _, p in ipairs(m.pins) do if p:IsShown() then list[#list + 1] = p; p.sx, p.sy = (p.mx - cx) * k + m.ox, (cy - p.my) * k + m.oy end end
+  for _ = 1, 12 do
+    local moved = false
+    for i = 1, #list do for j = i + 1, #list do
+      local p, q = list[i], list[j]
+      local dx, dy = q.sx - p.sx, q.sy - p.sy
+      local d = math.sqrt(dx * dx + dy * dy)
+      if d < 37 then
+        if d < 1 then dx, dy, d = 1, 0, 1 end
+        local push = (38 - d) / 2
+        p.sx, p.sy, q.sx, q.sy = p.sx - dx / d * push, p.sy - dy / d * push, q.sx + dx / d * push, q.sy + dy / d * push
+        moved = true
+      end
+    end end
+    if not moved then break end
+  end
+  local boxes = {}
+  for _, p in ipairs(list) do boxes[#boxes + 1] = { p.sx - 18, p.sy - 18, p.sx + 18, p.sy + 18 } end
+  for i, p in ipairs(list) do
+    p:ClearAllPoints(); p:SetPoint("CENTER", m.vp, "CENTER", p.sx, p.sy)
+    local w = p.name:GetStringWidth()
+    w = (ns.isNum(w) and w or 80) / 2 + 2
+    local box, free = { p.sx - w, p.sy - 34, p.sx + w, p.sy - 20 }, true
+    for j, o in ipairs(boxes) do
+      if j ~= i and box[1] < o[3] and box[3] > o[1] and box[2] < o[4] and box[4] > o[2] then free = false break end
+    end
+    if free then boxes[#boxes + 1] = box end
+    p.named = free; p.name:SetShown(free)
+  end
+end
+
+local function drawPlan(m, plan)
+  local b, n = plan.b, 0
+  local cx, cy = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+  -- Terrain et images en plus : vus à travers le masque du plan
+  local mask = rawget(m, "mask")
+  if plan.mask then
+    if not mask and m.cv.CreateMaskTexture then mask = m.cv:CreateMaskTexture(); m.mask = mask end
+    if mask then
+      local r = plan.mask
+      mask:SetTexture(IMG .. r[1], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      mask:ClearAllPoints(); mask:SetSize(r[4] - r[2], r[5] - r[3]); mask:SetPoint("CENTER", m.cv, "CENTER", (r[2] + r[4]) / 2 - cx, cy - (r[3] + r[5]) / 2)
+    end
+  end
+  local function put(x, layer, sub, dim, masked)
+    n = n + 1
+    local t = m.tex[n]
+    if not t then t = m.cv:CreateTexture(nil, layer); smooth(t); m.tex[n] = { t = t }; else t = t.t end
+    local rec = m.tex[n]
+    if rec.masked and mask and t.RemoveMaskTexture then t:RemoveMaskTexture(mask) end
+    rec.masked = masked and mask and t.AddMaskTexture and true or false
+    t:SetDrawLayer(layer, math.max(-8, math.min(7, sub)))
+    if t.SetRotation then t:SetRotation(0) end
+    t:SetTexture(x[1]); t:SetTexCoord(0, 1, 0, 1); t:SetVertexColor(dim, dim, dim, 1)
+    local w, h, a = x[4], x[5], x[6] or 0
+    local q = a / (math.pi / 2)
+    local near = math.floor(q + 0.5)
+    if math.abs(q - near) < 0.006 then
+      local c = TURNS[near % 4]
+      if near % 4 ~= 0 then t:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8]) end
+      if near % 2 == 1 then w, h = h, w end
+    elseif t.SetRotation then t:SetRotation(a) end
+    t:ClearAllPoints(); t:SetSize(w + 0.4, h + 0.4); t:SetPoint("CENTER", m.cv, "CENTER", x[2] - cx, cy - x[3])
+    if rec.masked then t:AddMaskTexture(mask) end
+    t:Show()
+  end
+  local dim = #plan.tiles > 0 and not plan.sol and 0.6 or 1
+  if mask and plan.mask then -- (sans masque, le terrain couvrirait tout d'un carré)
+    for _, x in ipairs(plan.ground) do put(x, "BACKGROUND", 0, dim, true) end
+    for _, x in ipairs(plan.art) do put(x, "BACKGROUND", 1, 1, true) end
+  end
+  for _, x in ipairs(plan.tiles) do put(x, "ARTWORK", x[7], 1) end
+  for i = n + 1, #m.tex do m.tex[i].t:Hide() end
+end
+
+function ns._DrawInstMap(v, zid, bosses)
+  ns._InstParts.clear(v)
+  local m = v.carte or build(v)
+  v.carte = m
+  local plan = ns.DungeonPlan(zid)
+  if m.zid ~= zid then m.zid, m.plan, m.zoom, m.ox, m.oy = zid, plan, 1, 0, 0; drawPlan(m, plan) end
+  local at = {}
+  for _, x in ipairs(plan.boss) do at[x[1]] = x end
+  local n, far = 0, {}
+  for _, g in ipairs(bosses) do
+    if g.npc > 0 then
+      local x = at[g.npc]
+      if x then
+        n = n + 1
+        local p = pin(m, n)
+        p.npc, p.title, p.mx, p.my, p.ups = g.npc, g.name, x[2], x[3], 0
+        for _, it in ipairs(g.items) do if it.wear and it.gain > 0.05 then p.ups = p.ups + 1 end end
+        p.killed = ns._DungeonKilled and ns._DungeonKilled(g.npc) or false
+        ns.SetBossPortrait(p.face, g.npc)
+        p.dead:SetShown(p.killed)
+        pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
+        p.name:SetText(g.name)
+        if p.ups > 0 then p.name:SetTextColor(0.45, 0.95, 0.5) else p.name:SetTextColor(1, 1, 1) end
+        p:Show()
+      else far[#far + 1] = g.name end
+    end
+  end
+  if plan.e then
+    n = n + 1
+    local p = pin(m, n)
+    p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn("Entrée", "Entrance"), plan.e[1], plan.e[2], 0, false
+    p.face:SetTexCoord(0, 1, 0, 1)
+    if not (p.face.SetAtlas and pcall(p.face.SetAtlas, p.face, ns.IsRaidInstance(zid) and "Raid" or "Dungeon")) then p.face:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end
+    p.dead:Hide(); pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
+    p.name:SetText(p.title); p.name:SetTextColor(rgb(skin().muted)); p:Show()
+  end
+  for i = n + 1, #m.pins do m.pins[i]:Hide() end
+  m.hint:SetTextColor(rgb(skin().muted)); m.fit.label:SetTextColor(rgb(accent()))
+  m.far = far
+  m.hint:SetText(ns.FrEn("Clic sur un boss : son butin · molette : zoom · glisser : déplacer", "Click a boss: its loot · wheel: zoom · drag: move")
+    .. (#far > 0 and (" · " .. ns.FrEn("place non connue : ", "place unknown: ") .. table.concat(far, ", ")) or ""))
+  m:Show(); v:Show()
+  place(m)
+end
+-- Boss vaincu pendant que la carte est ouverte : sa croix tout de suite
+function ns._InstMapKill(npc)
+  local m = hub and hub.instView and hub.instView.carte
+  if not (m and m:IsVisible()) then return end
+  for _, p in ipairs(m.pins) do if p:IsShown() and p.npc == npc then p.killed = true; p.dead:Show() end end
+end
+end)

@@ -1,0 +1,70 @@
+-- Fiche d'un donjon › Carte (22/12/2026) : plan, boss à leur place, clic vers la page du boss, zoom, donjon sans plan
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Test" }
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+
+-- Données : chaque boss posé existe dans la fiche du donjon et tombe dans le cadre ; chaque image citée est dans l'addon
+local n, bad, files = 0, {}, {}
+local listed = {}
+for _, x in ipairs(ns:InstanceList()) do listed[x.zid] = true end
+for zid, c in pairs(ns.DONJON_CARTES) do
+  n = n + 1
+  local p = ns.DungeonPlan(zid)
+  if not listed[zid] then bad[#bad + 1] = zid .. " absent de la liste" end
+  if not p or #p.tiles + #p.ground == 0 then bad[#bad + 1] = zid .. " plan vide" else
+    local has = {}
+    for _, g in ipairs(ns:InstanceContent(zid)) do if g.kind == "boss" then has[g.npc] = true end end
+    if #p.boss == 0 then bad[#bad + 1] = zid .. " sans boss" end
+    for _, b in ipairs(p.boss) do
+      if not has[b[1]] then bad[#bad + 1] = zid .. " boss " .. b[1] .. " inconnu" end
+      if b[2] < p.b[1] or b[2] > p.b[3] or b[3] < p.b[2] or b[3] > p.b[4] then bad[#bad + 1] = zid .. " boss " .. b[1] .. " hors du plan" end
+    end
+    for _, l in ipairs({ p.tiles, p.art }) do for _, t in ipairs(l) do if type(t[1]) == "string" then files[t[1]] = true end end end
+    if p.mask then files["Interface\\AddOns\\FORGEVER\\Media\\Cartes\\" .. p.mask[1]] = true end
+  end
+end
+check("32 donjons et raids ont leur plan, boss connus et dans le cadre", n == 32 and #bad == 0, n .. " · " .. table.concat(bad, " ; "))
+local lost = {}
+for f in pairs(files) do
+  local path = f:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")
+  local h = io.open(path .. ".blp", "rb") or io.open(path .. ".tga", "rb")
+  if h then h:close() else lost[#lost + 1] = path end
+end
+check("images et masques présents dans l'addon", #lost == 0 and next(files) ~= nil, table.concat(lost, " "))
+
+-- Page
+ns:ShowHub("instances")
+local hub = WFOHubFrame
+local function tab(label) for _, b in ipairs(hub.tools or {}) do if b:IsShown() and b.label and tostring(b.label:GetText()):find(label, 1, true) == 1 then return b end end end
+hub.instSel, hub.instTab, hub.instBoss = 9020172, "map", false; ns:ShowHub("instances")
+local m = hub.instView.carte
+local function shown() local t = {} for _, p in ipairs(m.pins) do if p:IsShown() and p.npc then t[p.npc] = p end end return t end
+check("Stratholme, côté des morts : la carte est affichée", m and m:IsShown() and hub.instTab == "map")
+local pins = shown()
+check("le baron Vaillefendre y est, avec son nom", pins[10440] and pins[10440].title == ns.NpcName(10440), pins[10440] and pins[10440].title)
+local close = {}
+for a, p in pairs(pins) do for b, q in pairs(pins) do if a < b and math.sqrt((p.sx - q.sx) ^ 2 + (p.sy - q.sy) ^ 2) < 34 then close[#close + 1] = a .. "/" .. b end end end
+check("aucun portrait n'en couvre un autre", #close == 0, table.concat(close, " "))
+-- Zoom borné, retour au plan entier
+local wheel = m.vp:GetScript("OnMouseWheel")
+for _ = 1, 30 do wheel(m.vp, 1) end
+check("zoom borné à 6", m.zoom == 6, m.zoom)
+for _ = 1, 40 do wheel(m.vp, -1) end
+check("dézoom : le plan entier, centré", m.zoom == 1 and m.ox == 0 and m.oy == 0, m.zoom)
+-- Boss vaincu
+ns._InstMapKill(10440)
+check("boss vaincu : barré tout de suite", pins[10440].dead:IsShown() and pins[10440].killed == true)
+-- Clic : la page du boss et son butin
+pins[10440]:GetScript("OnClick")(pins[10440])
+check("clic sur un boss : sa page de butin", hub.instTab == "boss" and hub.instBoss == 10440 and hub.instSel == 9020172, tostring(hub.instTab) .. " " .. tostring(hub.instBoss))
+check("la carte n'est plus derrière", not m:IsShown())
+-- Donjon suivant : autre plan ; donjon sans plan : pas d'onglet, les boss à la place
+hub.instSel, hub.instTab = 2437, "map"; ns:ShowHub("instances")
+check("Gouffre de Ragefeu : ses 4 boss seulement", (function() local c = 0 for _ in pairs(shown()) do c = c + 1 end return c == 4 end)())
+hub.instSel, hub.instTab = 719, "map"; ns:ShowHub("instances")
+check("donjon sans plan : ses boss, sans carte", hub.instTab == "boss" and not m:IsShown() and ns.DungeonPlan(719) == nil)
+for zid in pairs(ns.DONJON_CARTES) do hub.instSel, hub.instTab = zid, "map"; local ok, e = pcall(ns.ShowHub, ns, "instances"); if not ok then check("carte de " .. zid, false, e) end end
+print(fails == 0 and "CARTE DES DONJONS OK" or ("ÉCHEC : " .. fails)); if fails > 0 then os.exit(1) end

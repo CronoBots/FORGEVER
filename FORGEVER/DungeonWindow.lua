@@ -1324,10 +1324,12 @@ end
 local function markKilled(npc)
   if not npc or state.killed[npc] then return end
   state.killed[npc] = true
+  if ns._InstMapKill then ns._InstMapKill(npc) end
   if ns.RunBoss then pcall(ns.RunBoss, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid) end
   if ns.GroupBossDown then ns.GroupBossDown() end
   refreshSoon()
 end
+ns._DungeonKilled = function(npc) return state.parent and state.killed[npc] and true or false end -- (carte du donjon)
 -- Boss de cette instance, toutes ailes comprises ?
 local function bossHere(npc)
   local index = npc and state.parent and ns.InstanceIndex and ns:InstanceIndex()
@@ -1340,6 +1342,7 @@ end
 function ns.DungeonTold(npc, at)
   if not state.parent or state.killed[npc] or not bossHere(npc) then return end
   state.killed[npc] = true
+  if ns._InstMapKill then ns._InstMapKill(npc) end
   if ns.RunTold then pcall(ns.RunTold, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid, at) end
   refreshSoon()
 end

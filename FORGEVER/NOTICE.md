@@ -239,6 +239,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Entrées du Sommet d'Hyjal et des Profondeurs des Saisons (LieuxData.lua)** : « /way » des guides de raid de
   [Wowhead Forever](https://www.wowhead.com/forever/guide/raids/hyjal-summit-overview), tels que repris par ForeverDungeons
   0.24.1 (licence MIT) ; positions des guides, à confirmer en jeu.
+- **Plans des donjons (DonjonCartesData.lua, Media/Cartes)** : place des salles, des boss et des entrées d'après Forever Simple
+  World Map 0.30.2 de Tarolg, copyright (c) 2026 Tarolg, licence MIT (texte ci-dessous), repris par l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Sommet d'Hyjal et
+  Profondeurs des Saisons : plans du même addon, place des boss d'après Forever Dungeon Routes de Checkov23, licence GPL-3.0.
+  Les images des salles sont celles de la mini-carte du jeu. Généré par tools/gen_donjon_cartes.lua.
 - **Gear Score (GearScore.lua)** : formule et nombres (poids des emplacements, tables par qualité, règles du chasseur et des
   deux armes à deux mains) du module GearScore de [TacoTip](https://github.com/kebabstorm/TacoTip) de kebabstorm, licence
   MIT (texte ci-dessous), d'après GearScoreLite de Mirrikat45 ; code écrit pour FORGEVER.
@@ -247,7 +252,7 @@ Copyright (c) 2026 Vincent (CronoBots).
 
 Les licences MIT et OFL de ces éléments sont compatibles avec la GPL-3 ; leurs mentions sont conservées.
 
-## Texte de la licence MIT (What's Training?, WoWSims, ForeverDungeons, TacoTip)
+## Texte de la licence MIT (What's Training?, WoWSims, ForeverDungeons, TacoTip, Forever Simple World Map)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation

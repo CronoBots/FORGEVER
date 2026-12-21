@@ -2444,6 +2444,7 @@ local function clearInst(v)
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "lines", "chainRows" }) do for _, x in ipairs(v[k] or {}) do x:Hide() end end
   if rawget(v, "hero") then v.hero:Hide() end
+  if v.carte then v.carte:Hide() end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
   for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
 end
@@ -2470,6 +2471,7 @@ local function buildInstView(f)
   -- maxOff : jusqu'où chaque colonne défile ; redraw : redessine la vue affichée avec ce qui est déjà calculé
   -- (un cran de molette ne refait ni le titre, ni les boutons, ni les calculs de la page)
   v.maxOff, v.redraw = {}, false
+  v.carte = false -- (le plan du donjon, DonjonCarte.lua)
   v:SetScript("OnMouseWheel", function(self, delta)
     local key = "instOff"
     if hub.instSel then
@@ -3305,12 +3307,16 @@ PAGE_FUNCS.instances = function()
     -- (onglet Quêtes : module FORGEVER_Quetes ; décoché, l'onglet n'est pas là)
     if hub.instTab == "quests" and not ns._DrawInstQuests then hub.instTab = "boss" end
     local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. nb .. ")" } }
+    -- (onglet Carte : seulement pour un donjon dont le plan est connu)
+    local plan = ns.DungeonPlan and ns.DungeonPlan(zid)
+    if plan then tabs[#tabs + 1] = { "map", ns.FrEn("Carte", "Map") } elseif hub.instTab == "map" then hub.instTab = "boss" end
     if ns._DrawInstQuests then tabs[#tabs + 1] = { "quests", "Quêtes (" .. nq .. ")" } end
     tabs[#tabs + 1] = { "loot", "Tout le butin" }
     for i, t in ipairs(tabs) do
       toolButton(i + 3, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
     end
-    if hub.instTab ~= "quests" then
+    if hub.instTab == "map" then -- (rien à filtrer sur le plan)
+    elseif hub.instTab ~= "quests" then
       ns._ToolCheck(#tabs + 4, "Pour moi", hub.instMine, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end).tip = "Seulement les objets qui améliorent ta spé"
     elseif ns.PrepGuide and #ns:DungeonPrep(zid).take > 0 then
       local on = ns:PrepGuiding() == zid
@@ -3363,6 +3369,12 @@ PAGE_FUNCS.instances = function()
       hub.instView = hub.instView or buildInstView(hub)
       local say = ns._DrawInstQuests(hub.instView, zid, keep)
       if say and open ~= false then hub.pageSub:SetText(say) end -- (pas encore ouvert : sa date reste)
+      return
+    elseif hub.instTab == "map" then
+      hub.scroll:Hide()
+      ns._HideRows()
+      hub.instView = hub.instView or buildInstView(hub)
+      ns._DrawInstMap(hub.instView, zid, bosses)
       return
     elseif hub.instTab == "loot" then
       local all = {}

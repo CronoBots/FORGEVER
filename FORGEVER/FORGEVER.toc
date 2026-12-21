@@ -152,6 +152,8 @@ HubConfort.lua
 Suggestions.lua
 Recherche.lua
 HubPerso.lua
+DonjonCartesData.lua
+DonjonCarte.lua
 HubPlan.lua
 HubMetiersAccueil.lua
 HubAccueil.lua
