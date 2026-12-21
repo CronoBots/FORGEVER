@@ -132,7 +132,7 @@ check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and te
 -- Chiffres tenus secrets par le jeu en partie (19/12/2026 : « 0 soigneur », « 0 coups fatals · 0 morts ») : pas montrés
 local keep = {}
 for i, s in ipairs(SC) do keep[i] = { s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned }; s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned = nil, nil, nil, nil end
-NOW = NOW + 1; H.draw()
+NOW = NOW + 1; NOW = NOW + 2; H.draw()
 check("chiffres secrets : ni soigneurs ni totaux à zéro", text():find("soigneur", 1, true) == nil and text():find("coups fatals · ", 1, true) == nil and text():find("Horde : 2/15 joueurs | rang", 1, true) ~= nil, text())
 for i, s in ipairs(SC) do s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned = keep[i][1], keep[i][2], keep[i][3], keep[i][4] end
 -- Totaux, objectifs, joueurs à surveiller, ta partie
@@ -141,7 +141,7 @@ SC[2].killingBlows, SC[2].deaths, SC[2].stats = 1, 4, { { name = "Bases prises",
 SC[3].killingBlows, SC[4].killingBlows, SC[4].honorableKills, SC[4].honorGained = 2, 9, 14, 180
 function UnitName(u) if u == "player" then return "Max" end return PV[u] and PV[u][1] end
 function UnitFactionGroup() return "Alliance" end
-NOW = NOW + 1; H.draw()
+NOW = NOW + 1; NOW = NOW + 2; H.draw()
 check("totaux du camp et objectifs", text():find("8 coups fatals · 6 morts · dégâts 9,5 k · soins 8 k  ·  Bases prises 4", 1, true) ~= nil, text())
 check("soigneur adverse : le prêtre", text():find("Soigneur adverse : Kitty (Prêtre) | 8 k", 1, true) ~= nil, text())
 check("adversaire le plus dangereux", text():find("Plus dangereux : Drakotan (Chasseur) | 7 coups fatals", 1, true) ~= nil, text())
@@ -370,6 +370,17 @@ do
   ns:SetConfort("bgHelperOne", false); H.draw()
   check("option coupée : la petite fenêtre revient", not T.Horde:IsShown() and text():find("Horde : 2/15", 1, true) ~= nil, text())
   ns:SetConfort("bgHelperOne", true)
+end
+-- Coût (22/12/2026) : tableau des scores relu toutes les 2 secondes, pas à chaque changement de score ; mis à jour par le jeu, relu au passage suivant
+do
+  local n, get = 0, C_PvP.GetScoreInfo
+  C_PvP.GetScoreInfo = function(i) if i == 1 then n = n + 1 end return get(i) end
+  NOW = NOW + 5; H.draw(); n = 0
+  for _ = 1, 8 do NOW = NOW + 0.5; H.draw(); FireEvent("UPDATE_UI_WIDGET", { widgetID = 7 }) end
+  check("quatre secondes : le tableau lu deux fois", n == 2, n)
+  n = 0; FireEvent("UPDATE_BATTLEFIELD_SCORE"); NOW = NOW + 0.5; H.draw()
+  check("tableau mis à jour par le jeu : relu au passage suivant", n == 1, n)
+  C_PvP.GetScoreInfo = get
 end
 function UnitName(u) if u == "player" then return "Drakotan", "Hurlesang" end end
 check("ta ligne : « Prénom Nom », « Prénom », « Prénom Nom-Royaume »", ns.IsMyName("Drakotan Hurlesang") and ns.IsMyName("Drakotan") and ns.IsMyName("Drakotan Hurlesang-Forever"))

@@ -376,6 +376,8 @@ end
 local NEAR = 70
 local function countAllies(t)
   if game.alliesAt and t - game.alliesAt < 1 then return end
+  -- (22/12/2026 : le jeu n'a donné aucune place sur 15 joueurs ; dix lectures vides de suite, plus d'essai cette partie)
+  if (game.alliesNone or 0) >= 10 then game.allies = nil return end
   game.alliesAt, game.allies = t, nil
   local get = C_Map and C_Map.GetPlayerMapPosition
   if not (get and game.uiMap) then return end
@@ -402,7 +404,9 @@ local function countAllies(t)
       end
     end
   end
-  ns.db.bgAllies = { read = read, of = seen } -- (pour savoir si le jeu les donne toutes)
+  if seen > 0 then game.alliesNone = read == 0 and (game.alliesNone or 0) + 1 or 0 end
+  game.alliesBest = math.max(game.alliesBest or 0, read)
+  ns.db.bgAllies = { read = game.alliesBest, of = seen } -- (le plus de places données dans la partie)
   if seen > 0 and read >= seen * 0.8 then game.allies = out end
 end
 local function alliesText(k) return k and ns.N(k, ns.Tr("allié"), ns.Tr("alliés")) or nil end
@@ -919,8 +923,7 @@ local function classIcons(b, T, left)
       ic.n:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE"); ic.n:SetPoint("BOTTOMRIGHT", ic.t, "BOTTOMRIGHT", 1, -1); ic.n:SetTextColor(1, 1, 1)
       b.icons[i] = ic
     end
-    ic.class = x[1]
-    ic.t:SetTexture("Interface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower())
+    if ic.class ~= x[1] then ic.class = x[1]; ic.t:SetTexture("Interface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower()) end
     local at = (i - 1) * (ICON + 3)
     ic.t:ClearAllPoints(); ic.t:SetPoint(left and "TOPRIGHT" or "TOPLEFT", left and -at or at, 0)
     ic.n:SetText(x[2]); ic.t:Show(); ic.n:Show()
@@ -965,7 +968,7 @@ local function drawOverlay(list)
   if not overlayOn() then if ov then ov:Hide() end return end
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
-    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times = {}, {}, {}, {}
+    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.under = {}, {}, {}, {}, false
     ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(CHIP_H)
   end
   local bars, icons = gameWidgets()
@@ -1027,7 +1030,12 @@ local function drawOverlay(list)
   ov:SetHeight(math.max(1, -y))
   ov:ClearAllPoints()
   local top = topScore()
-  if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
+  if top then
+    -- (place sous le score : mesurée une fois par seconde)
+    local m = ov.under
+    if not m or m.top ~= top or math.abs(now() - m.t) >= 1 then m = { top = top, t = now(), v = overflow(top) }; ov.under = m end
+    ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - m.v)
+  else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
   ov:Show()
 end
 ns._BGOverlay = function() return ov end -- (tests)
@@ -1147,7 +1155,13 @@ local function draw()
   if on("bgHelperBases") then scanNodes(t); mergeSaid() end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t); measureRate(t) end
-  if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then game.ranks = game.ranks or {}; scanTeams(t) end
+  if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then
+    -- (22/12/2026 : tableau relu toutes les 2 secondes, ou dès que le jeu l'a mis à jour, au lieu de chaque passage)
+    if game.stale or not game.teamsAt or t - game.teamsAt >= 2 or t < game.teamsAt then
+      game.ranks = game.ranks or {}; game.teamsAt, game.stale = t, nil
+      scanTeams(t)
+    end
+  end
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   mapTimers(t)
   local list = lines(t)
@@ -1223,7 +1237,8 @@ f:SetScript("OnEvent", function(_, event, msg)
     onAnnounce(msg)
   elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET" or event == "UPDATE_BATTLEFIELD_SCORE") and not game then
     return
-  end
+  elseif tick and game and event == "UPDATE_UI_WIDGET" then return -- (score : relu deux fois par seconde de toute façon)
+  elseif tick and game and event == "UPDATE_BATTLEFIELD_SCORE" then game.stale = true return end
   draw()
 end)
 if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
