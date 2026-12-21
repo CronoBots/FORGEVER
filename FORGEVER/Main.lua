@@ -536,6 +536,7 @@ local CMD_EN = {
 }
 
 local function HoveredLink()
+  if ns._TipLink then return ns._TipLink(GameTooltip) end -- (Tooltip.lua : le plan, pas l'objet qu'il apprend à faire)
   if TooltipUtil and TooltipUtil.GetDisplayedItem then
     local ok, _, l = pcall(TooltipUtil.GetDisplayedItem, GameTooltip)
     if ok and ns.isStr(l) then return l end

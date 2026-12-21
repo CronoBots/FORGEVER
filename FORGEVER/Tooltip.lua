@@ -2,6 +2,45 @@ local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
+-- Plan, patron, formule : le jeu répond par le lien de l'objet fabriqué (21/12/2026, « c'est le craft le prix affiché à
+-- l'HV, pas le plan » : 295 po pour le diadème, le patron en valait 20). Le vrai objet : le numéro de l'infobulle, sinon
+-- le plan de cet objet dont le nom est écrit en titre. Renvoie le lien du plan, ou nil.
+local books
+local function booksOf(made)
+  if not books then
+    books = {}
+    for _, rows in pairs(ns.RECIPES or {}) do
+      for _, raw in ipairs(rows) do
+        local item, book = raw:match("^%d+|%d*|(%d+)|(%d+)|")
+        item, book = tonumber(item), tonumber(book)
+        if item and book then books[item] = books[item] or {}; table.insert(books[item], book) end
+      end
+    end
+  end
+  return books[made]
+end
+local function planLink(tooltip, link)
+  local made = tonumber(link:match("item:(%d+)"))
+  if not made then return nil end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local okD, data = pcall(function() return tooltip.GetTooltipData and tooltip:GetTooltipData() end)
+  data = okD and type(data) == "table" and data or {}
+  local plan = ns.isNum(data.id) and data.id ~= made and data.id or nil
+  local list = not plan and booksOf(made)
+  if list then
+    local first = type(data.lines) == "table" and data.lines[1]
+    local title = type(first) == "table" and first.leftText
+    local name = info(made)
+    if not (ns.isStr(title) and ns.isStr(name)) or title == name then return nil end
+    for _, b in ipairs(list) do if info(b) == title then plan = b end end
+    -- (nom du plan pas encore chargé : « Patron : Diadème… » finit par celui de l'objet)
+    if not plan and #list == 1 and title:sub(-#name) == name then plan = list[1] end
+  end
+  if not plan then return nil end
+  local _, l = info(plan)
+  return ns.isStr(l) and l or "item:" .. plan
+end
+
 local function GetTooltipLink(tooltip)
   local link
   if TooltipUtil and TooltipUtil.GetDisplayedItem then
@@ -12,9 +51,10 @@ local function GetTooltipLink(tooltip)
     local ok, _, l = pcall(tooltip.GetItem, tooltip)
     if ok then link = l end
   end
-  if ns.isStr(link) then return link end
+  if ns.isStr(link) then return planLink(tooltip, link) or link end
   return nil
 end
+ns._TipLink = GetTooltipLink
 
 local function shortName(profile)
   return (profile.name:match("–%s*(.+)$")) or profile.name
