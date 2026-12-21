@@ -42,6 +42,7 @@ local function build()
   f.no = CreateFrame("Button", nil, f, "UIPanelButtonTemplate"); f.no:SetSize(96, 22); f.no:SetPoint("RIGHT", f.yes, "LEFT", -6, 0)
   f.more = CreateFrame("Button", nil, f, "UIPanelButtonTemplate"); f.more:SetSize(80, 22); f.more:SetPoint("BOTTOMLEFT", 10, 10)
   f.yes:SetText(ns.Tr("Activer")); f.no:SetText(ns.Tr("Non merci")); f.more:SetText(ns.Tr("Réglages"))
+  if ns.Theme and ns.Theme.button then ns.Theme.button(f.yes, true); ns.Theme.button(f.no); ns.Theme.button(f.more) end
   return f
 end
 local function show(moment)

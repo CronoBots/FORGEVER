@@ -253,6 +253,7 @@ local function newNote()
   if f then return f end
   -- (l'allure des infobulles du jeu, comme les autres petites fenêtres posées sur le jeu)
   f = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f) end -- (style Battle.net)
   f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(false)
   f.text = ns.GameText and ns.GameText(f, nil, 13) or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   f.text:SetPoint("CENTER"); f.text:SetWidth(NOTE_W); f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
@@ -306,6 +307,7 @@ do
   local dlg, cur -- (question en cours : gardée ici, pas sur le cadre)
   local function build()
     local f = CreateFrame("Frame", "FORGEVERQuestion", UIParent, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(f) end -- (style Battle.net)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
     f:SetPoint("TOP", UIParent, "TOP", 0, -160); f:Hide()
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -315,6 +317,7 @@ do
     local function button(key)
       local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
       b:SetSize(110, 22)
+      if ns.Theme and ns.Theme.button then ns.Theme.button(b, key == "accept") end
       b:SetScript("OnClick", function() f:Close(key) end)
       return b
     end

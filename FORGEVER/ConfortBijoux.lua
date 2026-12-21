@@ -110,6 +110,7 @@ local function openFly()
   if #list == 0 then return closeFly() end
   if not fly then
     fly = CreateFrame("Frame", "FORGEVERBijouxSacs", UIParent, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(fly) end -- (style Battle.net)
     fly:SetFrameStrata("HIGH"); fly:SetClampedToScreen(true); fly:EnableMouse(true)
     fly.b, fly.t = {}, 0
     fly:SetScript("OnUpdate", function(self, e)

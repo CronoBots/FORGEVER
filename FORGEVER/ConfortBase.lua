@@ -659,7 +659,8 @@ function ns:CopyChat(chat)
     local f = CreateFrame("Frame", "FORGEVERCopyChat", UIParent, "BackdropTemplate")
     f:SetSize(620, 420); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.SetBackdrop then
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(f, ns._Tones().deep) -- (style Battle.net)
+    elseif f.SetBackdrop then
       f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
       f:SetBackdropColor(0.05, 0.06, 0.09, 0.97); f:SetBackdropBorderColor(0.25, 0.3, 0.4, 1)
     end

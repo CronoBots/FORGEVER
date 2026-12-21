@@ -130,6 +130,7 @@ local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
   local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent, "TooltipBackdropTemplate")
   f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f); f.bnet = true end -- (style Battle.net : fond plat, filet d'un pixel)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self)
@@ -152,7 +153,8 @@ local function window(name, w, h, y, onClose, at)
   end
   function f:Paint()
     local s, a = skin(), accent()
-    self.title:SetTextColor(a[1], a[2], a[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
+    if not self.bnet and ns.Theme and ns.Theme.panel then ns.Theme.panel(self); self.bnet = true end -- (style Battle.net)
+    self.title:SetTextColor(s.text[1], s.text[2], s.text[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]
   -- (place gardée avant le recentrage : un peu à côté du milieu, remise au milieu)
@@ -1379,6 +1381,7 @@ local function favRow(i)
   r.zone = fs(r, "regular", 11); r.zone:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.zone:SetPoint("RIGHT", -70, 0)
   r.what = fs(r, "regular", 11); r.what:SetPoint("TOPLEFT", r.zone, "BOTTOMLEFT", 0, -1); r.what:SetPoint("RIGHT", -70, 0)
   r.drop = CreateFrame("Button", nil, r, "UIPanelButtonTemplate"); r.drop:SetSize(62, 20); r.drop:SetPoint("RIGHT", 0, 0)
+  if ns.Theme and ns.Theme.button then ns.Theme.button(r.drop) end
   r.drop:SetText(ns.Tr("Retirer"))
   r.drop:SetScript("OnClick", function()
     for _, sp in ipairs(r.p and r.p.spells or {}) do if ns.db.favRecipes then ns.db.favRecipes[sp] = nil end end

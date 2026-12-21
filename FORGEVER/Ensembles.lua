@@ -791,6 +791,7 @@ function ns:PickGearSetIcon(key)
   if not set then return end
   if not picker then
     picker = CreateFrame("Frame", "WFOSetIconPicker", UIParent, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(picker) end -- (style Battle.net)
     picker:SetFrameStrata("FULLSCREEN_DIALOG"); picker:SetToplevel(true); picker:EnableMouse(true); picker:SetClampedToScreen(true)
     picker:SetPoint("TOP", UIParent, "TOP", 0, -160)
     picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal"); picker.title:SetPoint("TOP", 0, -14)

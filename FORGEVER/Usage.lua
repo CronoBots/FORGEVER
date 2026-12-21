@@ -107,6 +107,7 @@ local function build()
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     f:SetBackdropColor(0.06, 0.07, 0.1, 0.97); f:SetBackdropBorderColor(0.36, 0.69, 1, 0.5)
   end
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f, ns._Tones().deep); ns.Theme.shadow(f) end -- (style Battle.net)
   tinsert(UISpecialFrames, "WFOWelcomeFrame")
   local title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge"))
   title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffFORGEVER|r")
@@ -122,8 +123,14 @@ local function build()
     c:SetSize(CW, 260); c:SetPoint("TOPLEFT", 24 + (i - 1) * (CW + 14), -104)
     local function paint(hover)
       if not c.SetBackdrop then return end
-      c:SetBackdropColor(hover and 0.13 or 0.09, hover and 0.16 or 0.11, hover and 0.22 or 0.15, 1)
-      c:SetBackdropBorderColor(0.36, 0.69, 1, (hover or m.key == cur) and 0.9 or 0.25)
+      -- (style Battle.net : carte grise, filet bleu au survol et sur le choix en cours)
+      local T = ns.Theme
+      local sk, a = T and T.skin(), T and T.accent() or { 0.36, 0.69, 1 }
+      local bg = sk and (hover and sk.hover or sk.panel) or { hover and 0.13 or 0.09, hover and 0.16 or 0.11, hover and 0.22 or 0.15 }
+      c:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+      if hover or m.key == cur then c:SetBackdropBorderColor(a[1], a[2], a[3], 0.9)
+      elseif sk then c:SetBackdropBorderColor(sk.border[1], sk.border[2], sk.border[3], 1)
+      else c:SetBackdropBorderColor(a[1], a[2], a[3], 0.25) end
     end
     if c.SetBackdrop then c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
     paint(false)
@@ -136,6 +143,7 @@ local function build()
     local l = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); l:SetPoint("TOPLEFT", 16, -128); l:SetWidth(CW - 28)
     l:SetJustifyH("LEFT"); l:SetSpacing(4); l:SetText(table.concat(pts, "\n"))
     local b = ns.TrFS(CreateFrame("Button", nil, c, "UIPanelButtonTemplate")); b:SetSize(CW - 32, 26); b:SetPoint("BOTTOM", 0, 14)
+    if ns.Theme and ns.Theme.button then ns.Theme.button(b, true) end
     b:SetText(m.key == cur and "Garder ce choix" or "Choisir")
     local pick = function() ns:SetUsageMode(m.key) end
     b:SetScript("OnClick", pick); c:SetScript("OnClick", pick)

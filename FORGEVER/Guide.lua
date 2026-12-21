@@ -389,6 +389,7 @@ function ns:ShowGuide(tab)
     local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     t:SetText("Guide des améliorations — quêtes, donjons, butin, récompenses")
+    if ns.Theme and ns.Theme.window then ns.Theme.window(f, t) end -- (style Battle.net)
     local prev
     f.tabs = {}
     for _, def in ipairs(TABS) do
@@ -396,6 +397,7 @@ function ns:ShowGuide(tab)
       b:SetSize(def[1] == "progress" and 92 or 72, 22)
       if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
       b:SetText(def[2])
+      if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
       b:SetScript("OnClick", function() ns:ShowGuide(def[1]) end)
       f.tabs[def[1]] = b
       prev = b

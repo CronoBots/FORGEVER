@@ -619,7 +619,7 @@ function ns.Theme.panel(f, fill, line, alpha)
 end
 -- Fenêtre faite avec BasicFrameTemplateWithInset : le dessin du jeu (pierre, titre, liseré) caché, à la place un fond
 -- foncé arrondi, son ombre et le titre en blanc ; la croix du jeu reste, en texte gris
-function ns.Theme.window(f)
+function ns.Theme.window(f, title)
   if not f or f.bnet then return f end
   f.bnet = true
   if f.GetRegions then for _, r in ipairs({ f:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:Hide() end end end
@@ -630,7 +630,7 @@ function ns.Theme.window(f)
   f.bnetHead = f:CreateTexture(nil, "BACKGROUND", nil, -5); f.bnetHead:SetTexture(WHITE)
   f.bnetHead:SetPoint("TOPLEFT", 1, -24); f.bnetHead:SetPoint("TOPRIGHT", -1, -24); f.bnetHead:SetHeight(1)
   f.bnetHead:SetVertexColor(rgb(skin().border))
-  local t = rawget(f, "TitleText") or rawget(f, "title")
+  local t = title or rawget(f, "TitleText") or rawget(f, "title")
   if t and t.SetTextColor then setFont(t, "bold", 13); t:SetTextColor(rgb(skin().text)) end
   local x = rawget(f, "CloseButton")
   if x and x.GetRegions then
@@ -656,6 +656,7 @@ function ns.Theme.button(b, primary)
   b.bnetBox = box(b, "BACKGROUND", math.min(5, math.floor(h / 2)))
   local fs = b.GetFontString and b:GetFontString()
   local function paintB(hover)
+    hover = hover or b.bnetLocked -- (bouton enfoncé par le code : l'onglet ouvert, le choix en cours)
     local sk, a = skin(), accent()
     local on = not (b.IsEnabled and not b:IsEnabled())
     if primary then
@@ -672,6 +673,10 @@ function ns.Theme.button(b, primary)
   b:HookScript("OnLeave", function() paintB(false) end)
   b:HookScript("OnShow", function() paintB(false) end)
   if b.HookScript then pcall(b.HookScript, b, "OnEnable", function() paintB(false) end); pcall(b.HookScript, b, "OnDisable", function() paintB(false) end) end
+  if hooksecurefunc then
+    pcall(hooksecurefunc, b, "LockHighlight", function() b.bnetLocked = true; paintB(false) end)
+    pcall(hooksecurefunc, b, "UnlockHighlight", function() b.bnetLocked = false; paintB(false) end)
+  end
   paintB(false)
   return b
 end

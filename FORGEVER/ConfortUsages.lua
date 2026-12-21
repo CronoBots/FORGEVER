@@ -302,6 +302,7 @@ local function showNote(id)
   if #why == 0 then hideNote() return end
   if not note then
     note = CreateFrame("Frame", "FORGEVERDestroyNote", UIParent, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(note) end -- (style Battle.net)
     note:SetFrameStrata("DIALOG"); note:SetSize(320, 40)
     note.title = ns.TrFS(note:CreateFontString(nil, "OVERLAY", "GameFontNormal")); note.title:SetPoint("TOPLEFT", 12, -10); note.title:SetPoint("RIGHT", -12, 0)
     note.title:SetJustifyH("LEFT")

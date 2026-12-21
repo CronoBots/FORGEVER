@@ -134,6 +134,7 @@ local pausedUntil = 0
 local function cardButton(c, label, w)
   local b = ns.TrFS(CreateFrame("Button", nil, c, "UIPanelButtonTemplate"))
   b:SetSize(w, 20); b:SetText(label)
+  if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
   return b
 end
 local function newCard()

@@ -22,6 +22,7 @@ function ns:ShowText(title, hintText, str)
     local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     f.title = t
+    if ns.Theme and ns.Theme.window then ns.Theme.window(f, t) end -- (style Battle.net)
 
     local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     hint:SetPoint("TOPLEFT", 16, -32)

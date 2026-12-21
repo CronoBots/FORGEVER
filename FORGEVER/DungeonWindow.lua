@@ -615,6 +615,7 @@ end
 
 local function create()
   local f = CreateFrame("Frame", "WFODungeonFrame", UIParent, "TooltipBackdropTemplate")
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f) end -- (style Battle.net)
   f:SetSize(W, 80)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
@@ -1092,6 +1093,7 @@ end
 local alert
 local function makeAlert()
   local a = CreateFrame("Frame", "WFOBossAlert", UIParent, "TooltipBackdropTemplate")
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(a) end -- (style Battle.net)
   a:SetSize(380, 64); a:SetPoint("TOP", UIParent, "TOP", 0, -150); a:SetFrameStrata("HIGH")
   a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(42, 42); a.edge:SetPoint("LEFT", 12, 0)
   a.icon = a:CreateTexture(nil, "ARTWORK", nil, 1); a.icon:SetSize(40, 40); a.icon:SetPoint("CENTER", a.edge); a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)

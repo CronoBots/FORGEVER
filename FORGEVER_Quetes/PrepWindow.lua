@@ -62,6 +62,7 @@ end
 
 local function create()
   win = CreateFrame("Frame", "FORGEVERPrepWindow", UIParent, "TooltipBackdropTemplate")
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(win) end -- (style Battle.net)
   win:SetSize(W, 120); win:SetFrameStrata("MEDIUM"); win:SetClampedToScreen(true)
   win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving)

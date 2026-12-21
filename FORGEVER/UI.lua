@@ -9,6 +9,7 @@ local function MakeButton(parent, text, width, onClick)
   b:SetSize(width, 24)
   b:SetText(text)
   b:SetScript("OnClick", onClick)
+  if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
   return b
 end
 
@@ -28,6 +29,7 @@ local function MakeWindow(name, w, h, title)
   local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
   if not f.TitleText then t:SetPoint("TOP", 0, -5) end
   t:SetText(title)
+  if ns.Theme and ns.Theme.window then ns.Theme.window(f, t) end -- (style Battle.net)
   return f
 end
 

@@ -98,6 +98,7 @@ local studio
 local function button(parent, label, w, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w, 20); b:SetText(ns.Tr(label)); b:SetScript("OnClick", onClick)
+  if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
   return b
 end
 
@@ -197,6 +198,7 @@ function ns:ShowCharacterStudio()
     local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     t:SetText(ns.Tr("Atelier de personnage (essai)"))
+    if ns.Theme and ns.Theme.window then ns.Theme.window(f, t) end -- (style Battle.net)
     f.race, f.sex, f.mode, f.actor, f.running = 2, playerSex(), "base", false, false
     -- Colonne de gauche : race, sexe, façon, actions
     local y = -32

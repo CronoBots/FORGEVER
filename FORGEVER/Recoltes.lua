@@ -576,9 +576,10 @@ local function textButton(parent, w)
 end
 local function makePanel()
   panel = CreateFrame("Frame", "WFOGatherPanel", WorldMapFrame.ScrollContainer, "TooltipBackdropTemplate")
+  if ns.Theme and ns.Theme.panel then ns.Theme.panel(panel) end -- (style Battle.net)
   panel:SetWidth(W); panel:SetFrameStrata("HIGH"); panel:SetFrameLevel(512); panel:EnableMouse(true)
   panel.rows = {}
-  panel.title = ns.GameText(panel, "bold", 14); panel.title:SetPoint("TOPLEFT", 10, -10); panel.title:SetTextColor(1, 0.82, 0)
+  panel.title = ns.GameText(panel, "bold", 14); panel.title:SetPoint("TOPLEFT", 10, -10); panel.title:SetTextColor(0.97, 0.975, 0.985)
   panel.title:SetText("Herbes et minerais")
   panel.info = ns.GameText(panel, "medium", 12); panel.info:SetTextColor(0.8, 0.8, 0.84)
   panel.tour = textButton(panel, (W - 26) / 2)

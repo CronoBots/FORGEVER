@@ -381,6 +381,7 @@ local function showWho(frame, m, list)
   if #list == 0 or not ns:ConfortOn("rollWho") then if m.who then m.who:Hide() end return end
   if not m.who then
     local w = CreateFrame("Frame", nil, frame, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(w) end -- (style Battle.net)
     w:SetHeight(24); w:EnableMouse(false)
     w:SetPoint("BOTTOM", frame, "TOP", 0, 5) -- (au-dessus de sa bordure, 4 points plus large que le cadre)
     w.text = ns.TrFS(w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
