@@ -33,6 +33,11 @@ local function iconSide(map, i)
   if map == 30 then return AV_SIDE[i] end
   if map == 529 and i >= 16 and i <= 40 then return ({ [1] = "Alliance", [3] = "Horde" })[(i - 16) % 5] end
 end
+-- Camp qui tient la base (Arathi, même planche)
+local function iconOwner(map, i)
+  if num(i) and map == 529 and i >= 16 and i <= 40 then return ({ [2] = "Alliance", [4] = "Horde" })[(i - 16) % 5] end
+end
+local function mySide() local ok, f = pcall(UnitFactionGroup, "player"); return ok and SIDE[f or ""] and f or nil end
 
 local function on(key) return ns.ConfortOn and ns:ConfortOn("bgHelper") and (not key or ns:ConfortOn(key)) end
 local function inBattleground()
@@ -108,6 +113,7 @@ local function scanNodes(t)
       end
       n.name = p.name
       n.seen = t
+      n.owner = iconOwner(game.map, p.textureIndex)
       -- (place sur la carte, pour le temps écrit sous le point)
       local pos = p.position
       if type(pos) == "table" or type(pos) == "userdata" then n.x, n.y = num(pos.x), num(pos.y) end
@@ -266,6 +272,75 @@ local function scanScore(t)
   if not last or last.a ~= a or last.h ~= h then s.hist[#s.hist + 1] = { t = t, a = a, h = h } end
   while #s.hist > 2 and t - s.hist[2].t > WINDOW do table.remove(s.hist, 1) end
 end
+-- Bases qu'il te faut pour gagner (Bassin d'Arathi ; 21/12/2026). Points par seconde selon le nombre de bases tenues :
+-- départ, le jeu d'origine (10 points toutes les 12, 9, 6 et 3 secondes, 30 par seconde avec les cinq ; warcraft.wiki.gg,
+-- « Arathi Basin ») ; puis ce qui est mesuré en partie, une minute au moins avec le même nombre de bases, le remplace.
+local BASE_RATE = { 10 / 12, 10 / 9, 10 / 6, 10 / 3, 30 }
+local function rateOf(k) local r = learned(529).rate; return r and num(r[k]) or BASE_RATE[k] end
+local function held()
+  local c = { Alliance = 0, Horde = 0 }
+  for _, n in pairs(game.nodes) do if n.owner then c[n.owner] = c[n.owner] + 1 end end
+  return c
+end
+local function measureRate(t)
+  local s = game.score
+  if game.map ~= 529 or not s.a then return end
+  local c = held()
+  local g = game.pace
+  if not g or g.na ~= c.Alliance or g.nh ~= c.Horde then game.pace = { t = t, a = s.a, h = s.h, na = c.Alliance, nh = c.Horde }; return end
+  local span = t - g.t
+  if span < 60 then return end
+  local L = learned(529)
+  L.rate = type(L.rate) == "table" and L.rate or {}
+  for _, x in ipairs({ { g.na, s.a - g.a }, { g.nh, s.h - g.h } }) do if x[1] > 0 and x[2] > 0 then L.rate[x[1]] = x[2] / span end end
+end
+local function basesNeeded()
+  local s, me = game.score, mySide()
+  if game.map ~= 529 or not (s.a and s.max and me) or s.a >= s.max or s.h >= s.max then return nil end
+  local mine, foe = me == "Alliance" and s.a or s.h, me == "Alliance" and s.h or s.a
+  local have = held()[me]
+  for k = 1, 5 do
+    local tm = (s.max - mine) / rateOf(k)
+    if k == 5 or tm <= (s.max - foe) / rateOf(5 - k) then return k, have end
+  end
+end
+---------------------------------------------------------------------------
+-- Alliés à chaque base (21/12/2026) : la place des joueurs de ton groupe sur la carte (C_Map.GetPlayerMapPosition), à
+-- moins de 70 mètres de la base. Trop de places que le jeu ne donne pas : aucun nombre, plutôt qu'un faux « 0 allié ».
+---------------------------------------------------------------------------
+local NEAR = 70
+local function countAllies(t)
+  if game.alliesAt and t - game.alliesAt < 1 then return end
+  game.alliesAt, game.allies = t, nil
+  local get = C_Map and C_Map.GetPlayerMapPosition
+  if not (get and game.uiMap) then return end
+  if game.mapW == nil then
+    local ok, w, h = pcall(C_Map.GetMapWorldSize or function() end, game.uiMap)
+    game.mapW, game.mapH = ok and num(w) and w > 0 and w or false, ok and num(h) or 0
+  end
+  local W, H = game.mapW or 1756, game.mapW and game.mapH or 1171 -- (sans taille : celle du Bassin d'Arathi)
+  local raid = IsInRaid and IsInRaid()
+  local out, seen, read = {}, 0, 0
+  for i = raid and 1 or 0, raid and 40 or 4 do
+    local u = raid and ("raid" .. i) or i == 0 and "player" or ("party" .. i)
+    local ok, there = pcall(UnitExists, u)
+    local okD, dead = pcall(UnitIsDeadOrGhost or function() end, u)
+    if ok and there and not (okD and not (issecretvalue and issecretvalue(dead)) and dead) then
+      seen = seen + 1
+      local okP, p = pcall(get, game.uiMap, u)
+      local x, y = okP and p and num(p.x), okP and p and num(p.y)
+      if x and y and (x > 0 or y > 0) then
+        read = read + 1
+        for id, n in pairs(game.nodes) do
+          if n.x and n.y and ((x - n.x) * W) ^ 2 + ((y - n.y) * H) ^ 2 <= NEAR * NEAR then out[id] = (out[id] or 0) + 1 end
+        end
+      end
+    end
+  end
+  ns.db.bgAllies = { read = read, of = seen } -- (pour savoir si le jeu les donne toutes)
+  if seen > 0 and read >= seen * 0.8 then game.allies = out end
+end
+local function alliesText(k) return k and ns.N(k, ns.Tr("allié"), ns.Tr("alliés")) or nil end
 -- Secondes avant que chaque camp atteigne le maximum, au rythme vu ; nil si personne n'avance
 local function eta(t)
   local s = game.score
@@ -544,7 +619,26 @@ function overflow(top)
   return math.max(0, math.min(40, (b0 * s0 - low) / s0))
 end
 local ov
-local QUICK = { gains = true, base = true, flag = true, eta = true }
+local QUICK = { gains = true, base = true, flag = true, eta = true, need = true }
+-- Message d'un clic sur une base : « Mine attaquée : prise dans 30 s, 0 allié sur place »
+local function callText(x)
+  local left = math.max(0, math.floor(x.ends - now() + 0.5))
+  local mine = x.side and x.side == mySide()
+  local t = x.short .. " : " .. string.format(mine and ns.FrEn("à nous dans %d s", "ours in %d s") or ns.FrEn("prise dans %d s, défendez", "lost in %d s, defend"), left)
+  if x.allies then t = t .. " (" .. alliesText(x.allies) .. ns.FrEn(" sur place)", " there)") end
+  return t
+end
+local function sendCall(x)
+  if ns.Restricted() then ns.Notice(ns.FrEn("Le jeu bloque les messages pour le moment : réessaie hors combat.", "The game blocks messages right now: try again out of combat.")) return end
+  local send, ch = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage, ns.GroupChannel and ns.GroupChannel()
+  if not (send and ch) then return end
+  -- (un appel par base toutes les cinq secondes au plus : pas de répétition dans la discussion)
+  game.called = game.called or {}
+  if now() - (game.called[x.id] or -99) < 5 then return end
+  game.called[x.id] = now()
+  pcall(send, callText(x), ch)
+end
+ns._BGCallText = callText -- (tests)
 local function overlayLines(list)
   local out, bases = {}, {}
   for _, x in ipairs(list) do
@@ -552,26 +646,63 @@ local function overlayLines(list)
     elseif x.k == "base" then bases[#bases + 1] = x
     elseif x.k == "flag" then out[#out + 1] = { x[1] .. "  " .. x[2], x[3] } end
   end
-  -- (bases attaquées sur une ligne, la plus pressée d'abord)
-  if #bases > 0 then
-    local parts = {}
-    local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
-    for _, x in ipairs(bases) do
-      -- (nom et temps dans la couleur du camp qui la prendra)
-      parts[#parts + 1] = "|cff" .. hex(x.col) .. x.short .. " " .. x.time .. "|r"
-    end
-    table.insert(out, 1, { table.concat(parts, "    "), { 1, 1, 1 } })
-  end
+  for _, x in ipairs(list) do if x.k == "need" then table.insert(out, 1, { x[1], x[3] }) end end
   local g = ns.BGGainsText and ns.BGGainsText(true)
   for _, x in ipairs(list) do if x.k == "gains" then out[#out + 1] = { g or x[1], { 0.85, 0.85, 0.85 }, small = true } end end
-  return out
+  return out, bases
+end
+-- Bases attaquées, côte à côte, la plus pressée d'abord : nom et temps dans la couleur du camp qui la prendra, tes alliés
+-- sur place dessous ; un clic prévient ton groupe
+local function baseCell(i)
+  local b = ov.cells[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, ov); b:SetHeight(32)
+  b.t = b:CreateFontString(nil, "OVERLAY"); b.t:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 13, "OUTLINE"); b.t:SetPoint("TOP", 0, 0)
+  b.s = b:CreateFontString(nil, "OVERLAY"); b.s:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "OUTLINE"); b.s:SetPoint("TOP", b.t, "BOTTOM", 0, -2)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
+  b:SetScript("OnEnter", function(self)
+    if not (self.x and on("bgHelperCall")) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    ns.TrAdd(GameTooltip, "Clic : prévenir ton groupe", 1, 1, 1)
+    GameTooltip:AddLine(callText(self.x), 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self) if self.x and game and on("bgHelperCall") then sendCall(self.x) end end)
+  ov.cells[i] = b
+  return b
+end
+local function drawCells(bases)
+  local W, h = 0, 0
+  for i, x in ipairs(bases) do
+    local b = baseCell(i)
+    b.x = x
+    b:EnableMouse(on("bgHelperCall") and true or false)
+    b.t:SetText(x.short .. " " .. x.time); b.t:SetTextColor(x.col[1], x.col[2], x.col[3])
+    b.s:SetText(alliesText(x.allies) or "")
+    -- (l'adversaire la prend et personne n'y est : en orange)
+    if x.allies == 0 and x.side ~= mySide() then b.s:SetTextColor(1, 0.6, 0.1) else b.s:SetTextColor(0.85, 0.85, 0.85) end
+    local w1, w2 = b.t:GetStringWidth(), b.s:GetStringWidth()
+    b.w = math.max(num(w1) or 60, num(w2) or 0) + 18
+    b:SetWidth(b.w); b:SetHeight(x.allies and 32 or 18)
+    W, h = W + b.w, math.max(h, x.allies and 32 or 18)
+  end
+  local at = -W / 2
+  for i = 1, #bases do
+    local b = ov.cells[i]
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at, 0); at = at + b.w
+    b:Show()
+  end
+  for i = #bases + 1, #ov.cells do ov.cells[i]:Hide(); ov.cells[i].x = nil end
+  return h
 end
 local function drawOverlay(list)
-  local rows = overlayOn() and overlayLines(list) or {}
-  if #rows == 0 then if ov then ov:Hide() end return end
+  local rows, bases = {}, {}
+  if overlayOn() then rows, bases = overlayLines(list) end
+  if #rows + #bases == 0 then if ov then ov:Hide() end return end
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(400, 20); ov:EnableMouse(false)
-    ov:SetFrameStrata("LOW"); ov.lines = {}
+    ov:SetFrameStrata("LOW"); ov.lines, ov.cells = {}, {}
     -- Bande sombre qui s'efface vers les côtés : lisible sur un décor clair (19/12/2026 : « moyen d'optimiser beaucoup plus »)
     local function half(point, rel, a1, a2)
       local t = ov:CreateTexture(nil, "BACKGROUND"); t:SetColorTexture(0, 0, 0, 1)
@@ -584,7 +715,7 @@ local function drawOverlay(list)
   ov:ClearAllPoints()
   local top = topScore()
   if top then ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - overflow(top)) else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
-  local y = 0
+  local y = -drawCells(bases)
   for i, x in ipairs(rows) do
     local l = ov.lines[i]
     if not l then l = ov:CreateFontString(nil, "OVERLAY"); l:SetJustifyH("CENTER"); l:SetWordWrap(false); ov.lines[i] = l end
@@ -605,14 +736,17 @@ local function lines(t)
   if gains then out[#out + 1] = { gains, "", { 1, 0.82, 0 }, true, k = "gains" } end
   if on("bgHelperBases") then
     local list = {}
-    for _, n in pairs(game.nodes) do if n.ends and n.ends - t > 0 then list[#list + 1] = n end end
+    for id, n in pairs(game.nodes) do if n.ends and n.ends - t > 0 then n.id = id; list[#list + 1] = n end end
+    if #list > 0 and on("bgHelperAllies") then countAllies(t) else game.allies = nil end
     table.sort(list, function(x, y) return x.ends < y.ends end)
     for _, n in ipairs(list) do
       local left = n.ends - t
       local col = sideColor(n.side)
       local who = n.side and (" · " .. ns.Tr(n.side == "Alliance" and "Alliance" or "Horde")) or ""
+      local al = game.allies and n.x and (game.allies[n.id] or 0) or nil
+      if al then who = who .. " · " .. alliesText(al) end
       out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, (n.exact and "" or "~") .. clock(left),
-        col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), col = col }
+        col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id }
     end
   end
   if on("bgHelperFlags") then
@@ -634,6 +768,15 @@ local function lines(t)
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
       -- (plus de 40 minutes : rythme du tout début, pas encore parlant, 19/12/2026 « ~118:13 »)
       if left <= 2400 then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta" } end
+    end
+  end
+  if on("bgHelperNeed") and on("bgHelperScore") then
+    local k, have = basesNeeded()
+    if k then
+      local ok = have >= k
+      local txt = ok and string.format(ns.FrEn("Tu tiens assez de bases pour gagner : %d sur %d", "You hold enough bases to win: %d of %d"), have, k)
+        or string.format(ns.FrEn(k > 1 and "Il te faut %d bases pour gagner, tu en tiens %d" or "Il te faut %d base pour gagner, tu en tiens %d", "You need %d bases to win, you hold %d"), k, have)
+      out[#out + 1] = { txt, "", ok and { 0.45, 0.95, 0.45 } or { 1, 0.82, 0 }, k = "need" }
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -693,7 +836,7 @@ local function draw()
   end
   if on("bgHelperBases") then scanNodes(t); mergeSaid() end
   if on("bgHelperFlags") then scanFlags(t) end
-  if on("bgHelperScore") then scanScore(t) end
+  if on("bgHelperScore") then scanScore(t); measureRate(t) end
   if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then game.ranks = game.ranks or {}; scanTeams(t) end
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   mapTimers(t)

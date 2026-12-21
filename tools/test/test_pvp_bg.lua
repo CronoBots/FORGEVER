@@ -231,4 +231,15 @@ check("dernière partie marquée appel aux armes", ns:BGMine() and select(3, ns:
 ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("page : ligne de l'appel aux armes", findRow(rows(), "name", "Bassin Arathi  appel aux armes") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
+-- Bilan de fin de partie (21/12/2026)
+do
+  play("Bassin Arathi", 529, 12, 700, 150, true)
+  local w = ns._BGRecap()
+  local t = {}
+  for _, r in ipairs(w.rows) do if r.l:IsShown() then t[#t + 1] = r.l:GetText() .. " " .. r.v:GetText() .. " " .. r.a:GetText() end end
+  t = table.concat(t, " | ")
+  check("bilan : victoire, durée, honneur et moyenne", w:IsShown() and w.right:GetText():find("Victoire", 1, true) ~= nil and t:find("Durée 12:00 moyenne", 1, true) ~= nil and t:find("Honneur +700 moyenne", 1, true) ~= nil and t:find("Points de rang +150", 1, true) ~= nil, t)
+  ns:SetConfort("bgRecap", false); check("coupé : il se ferme", not w:IsShown())
+  play("Bassin Arathi", 529, 12, 700, 150, true); check("coupé : plus de bilan", not w:IsShown())
+end
 if fails > 0 then error(fails .. " échec(s)") end

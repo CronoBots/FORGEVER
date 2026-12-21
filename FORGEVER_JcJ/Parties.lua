@@ -65,19 +65,33 @@ local function store()
   return s
 end
 
+local recap -- (bilan de fin de partie, plus bas)
 local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won, me }
 
 -- Ta ligne du tableau des scores (C_PvP.GetScoreInfo) : coups fatals, victoires honorables, morts, dégâts, soins
 local function sv(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
+-- (et ta place dans ton camp, aux dégâts et aux soins)
+local function placeOf(get, n, fac, key, v)
+  if not (v and v > 0 and fac) then return nil end
+  local k = 1
+  for i = 1, n do
+    local sc = call(get, i)
+    if type(sc) == "table" and sv(sc.faction) == fac and (num(sv(sc[key])) or 0) > v then k = k + 1 end
+  end
+  return k
+end
 local function myScore()
   local get, me = C_PvP and C_PvP.GetScoreInfo, call(UnitName, "player")
   if not (get and ns.isStr(me)) then return nil end
-  for i = 1, num(call(GetNumBattlefieldScores)) or 0 do
+  local count = num(call(GetNumBattlefieldScores)) or 0
+  for i = 1, count do
     local sc = call(get, i)
     local nm = type(sc) == "table" and sv(sc.name)
     if ns.isStr(nm) and ns.IsMyName(nm) then
       return { kb = num(sv(sc.killingBlows)), hk = num(sv(sc.honorableKills)), deaths = num(sv(sc.deaths)),
-        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)) }
+        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)),
+        dmgPlace = placeOf(get, count, sv(sc.faction), "damageDone", num(sv(sc.damageDone))),
+        healPlace = placeOf(get, count, sv(sc.faction), "healingDone", num(sv(sc.healingDone))) }
     end
   end
 end
@@ -133,6 +147,14 @@ local function finish(now)
   local bucket = c.call and s.callMaps or s.maps
   local m = bucket[c.map]
   if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; bucket[c.map] = m end
+  -- Bilan : cette partie et ta moyenne d'avant elle (parties finies seulement)
+  if c.done and ns:ConfortOn("bgRecap") then
+    local t = s.tot
+    recap({ name = c.name, map = c.map, won = c.won, run = c.run, honor = honor, pts = pts, marks = marks, me = c.me,
+      avgRun = (m.gn or 0) > 0 and m.gsec / m.gn or nil, avgHonor = (m.hn or 0) > 0 and m.honor / m.hn or nil,
+      avgPts = (m.pn or 0) > 0 and m.pts / m.pn or nil, avgKb = t and (t.n or 0) > 0 and (t.kb or 0) / t.n or nil,
+      avgDeaths = t and (t.n or 0) > 0 and (t.deaths or 0) / t.n or nil })
+  end
   m.name = c.name or m.name
   m.n, m.sec = m.n + 1, m.sec + sec
   -- (partie finie seulement : sortie avant la fin, sa durée n'est pas connue)
@@ -525,6 +547,57 @@ local function drawLive()
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
 end
+-- Bilan de fin de partie (21/12/2026) : à la sortie, cette partie comparée à ta moyenne sur ce champ de bataille ; se ferme
+-- tout seul au bout de 30 secondes, sauf sous la souris
+local rw, rwTimer
+local function hideRecap() if rwTimer then rwTimer:Cancel(); rwTimer = nil end if rw then rw:Hide() end end
+recap = function(d)
+  if not rw then
+    rw = ns.ConfortWindow("bilan", 300, 120, 0, hideRecap, { "TOP", 0, -150 })
+    rw.rows = {}
+  end
+  rw:Paint()
+  rw.title:SetText(d.name or ns.Tr("Champ de bataille"))
+  rw.right:SetText(d.won and "|cff73f273" .. ns.Tr("Victoire") .. "|r" or "|cffff5c5c" .. ns.Tr("Défaite") .. "|r")
+  local list = {}
+  local function one(v) local t = string.format("%.1f", v):gsub("%.0$", ""); return ns.LANG == "en" and t or (t:gsub("%.", ",")) end
+  local function add(label, v, avg) list[#list + 1] = { ns.Tr(label), v, avg and (ns.Tr("moyenne") .. " " .. avg) or "" } end
+  if d.run then add("Durée", clock(d.run), d.avgRun and clock(d.avgRun)) end
+  if d.honor then add("Honneur", plus(d.honor), d.avgHonor and int(d.avgHonor)) end
+  if d.pts and d.pts > 0 then add("Points de rang", plus(d.pts), d.avgPts and int(d.avgPts)) end
+  if d.marks and d.marks > 0 then add("Marques", plus(d.marks)) end
+  local me = d.me
+  if me then
+    if me.kb then add("Coups fatals", tostring(me.kb), d.avgKb and one(d.avgKb)) end
+    if me.deaths then add("Morts", tostring(me.deaths), d.avgDeaths and one(d.avgDeaths)) end
+    -- (ta meilleure place : dégâts ou soins)
+    local heal = me.healPlace and (not me.dmgPlace or me.healPlace < me.dmgPlace)
+    local p = heal and me.healPlace or me.dmgPlace
+    if p then add(heal and "Soins" or "Dégâts", ns.Ordinal(p) .. " " .. ns.FrEn("de ton camp", "on your team")) end
+  end
+  local function w(fsx) local v = fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
+  local need = math.max(280, w(rw.title) + w(rw.right) + 84)
+  for i, x in ipairs(list) do
+    local r = rw.rows[i]
+    if not r then
+      r = { l = ns.ConfortText(rw, "regular", 12), v = ns.ConfortText(rw, "medium", 12), a = ns.ConfortText(rw, "regular", 12) }
+      r.l:SetPoint("TOPLEFT", 12, -34 - (i - 1) * 19); r.a:SetPoint("TOPRIGHT", -12, -34 - (i - 1) * 19)
+      r.v:SetPoint("TOPLEFT", 118, -34 - (i - 1) * 19)
+      r.a:SetJustifyH("RIGHT"); r.l:SetTextColor(0.78, 0.78, 0.78); r.v:SetTextColor(1, 1, 1); r.a:SetTextColor(0.6, 0.6, 0.6)
+      rw.rows[i] = r
+    end
+    r.l:SetText(x[1]); r.v:SetText(x[2]); r.a:SetText(x[3]); r.l:Show(); r.v:Show(); r.a:Show()
+    need = math.max(need, 118 + w(r.v) + w(r.a) + 36)
+  end
+  for i = #list + 1, #rw.rows do local r = rw.rows[i]; r.l:Hide(); r.v:Hide(); r.a:Hide() end
+  if #list == 0 then rw:Hide() return end
+  rw:SetSize(math.min(460, math.ceil(need)), 44 + #list * 19)
+  rw:Show()
+  if rwTimer then rwTimer:Cancel() end
+  rwTimer = C_Timer.NewTicker(30, function() if not (rw.IsMouseOver and rw:IsMouseOver()) then hideRecap() end end)
+end
+if ns.ConfortWhen then ns.ConfortWhen("bgRecap", function(yes) if not yes then hideRecap() end end) end
+ns._BGRecap = function() return rw end -- (tests)
 ns._BGLive = function() drawLive(); return live end -- (tests)
 ns._BGLiveArt = function() return liveTex, liveFile end -- (tests)
 ns._BGLiveBar = function() return barFg end -- (tests)

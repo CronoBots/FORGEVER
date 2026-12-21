@@ -39,6 +39,7 @@ local function noJcJ() return ns.BGStats == nil end
 ns.ConfortDefine("jcj", "Suivi des parties", {
   { key = "bgStats", hide = noJcJ, label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
   { key = "bgLive", hide = noJcJ, parent = "bgStats", label = "Compteur pendant la file et la partie", desc = "Une petite fenêtre : en file, le temps d'attente en français ; en partie, la durée et ce que tu as déjà gagné.", def = false },
+  { key = "bgRecap", hide = noJcJ, parent = "bgStats", label = "Bilan de fin de partie", desc = "En sortant : durée, honneur, points de rang et ta place dans ton camp, comparés à ta moyenne. Il se ferme tout seul.", def = true },
   { key = "bgWeekly", hide = noJcJ, parent = "bgStats", label = "Quêtes de la semaine", desc = "L'appel aux armes, compté dans le champ de bataille le plus rentable et rappelé, et les quêtes du Champ d'honneur de Gadgetzan.", def = false },
   { key = "honorCap", hide = noJcJ, label = "Honneur près du plafond", desc = "Un avertissement à l'écran quand ton honneur approche du plafond : au-delà, ce que tu gagnes est perdu.", def = false },
 })
@@ -49,6 +50,9 @@ ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelperMap", hide = noJcJ, parent = "bgHelperBases", label = "Temps sous les points sur la carte", desc = "Sur la carte du monde et la carte de zone (Maj + M), le temps avant la prise sous chaque point attaqué.", def = true },
   { key = "bgHelperFlags", hide = noJcJ, parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
   { key = "bgHelperScore", hide = noJcJ, parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, ce qui leur manque, et qui gagnera au rythme des bases tenues.", def = true },
+  { key = "bgHelperAllies", hide = noJcJ, parent = "bgHelperBases", label = "Alliés sur place", desc = "Sous chaque temps, combien des tiens sont près de la base. En orange quand l'adversaire la prend et que personne n'y est.", def = true },
+  { key = "bgHelperCall", hide = noJcJ, parent = "bgHelperBases", label = "Prévenir ton groupe d'un clic", desc = "Un clic sur une base, dans l'aperçu en haut de l'écran, écrit à ton groupe combien de temps il reste. Rien ne part sans ton clic.", def = true },
+  { key = "bgHelperNeed", hide = noJcJ, parent = "bgHelperScore", label = "Bases qu'il te faut pour gagner", desc = "Combien de bases garder pour l'emporter d'après le score, recalculé en direct (Bassin d'Arathi).", def = true },
   { key = "bgHelperTeams", hide = noJcJ, parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes, rang moyen, totaux et objectifs de chaque camp, d'après le tableau des scores.", def = true },
   { key = "bgHelperThreat", hide = noJcJ, parent = "bgHelper", label = "Joueurs à surveiller", desc = "Le soigneur adverse qui soigne le plus et l'adversaire qui a le plus de coups fatals.", def = true },
   { key = "bgHelperMe", hide = noJcJ, parent = "bgHelper", label = "Ta partie", desc = "Tes coups fatals, victoires, morts, honneur, dégâts et soins, et ta place dans ton camp.", def = true },

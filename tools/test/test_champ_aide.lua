@@ -39,6 +39,7 @@ local function ovText()
   local o = ns._BGOverlay()
   if not (o and o:IsShown()) then return "" end
   local t = {}
+  for _, b in ipairs(o.cells) do if b:IsShown() then t[#t + 1] = (b.t:GetText() or "") end end
   for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = (l:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end end
   return table.concat(t, "\n")
 end
@@ -218,6 +219,53 @@ for _, n in pairs(H.game().nodes) do n.ends = false end
 NOW = NOW + 10; POI[1] = { name = "Forge", textureIndex = 28 }; H.draw(); ns.db.bgLearn[529].owned["#29"] = nil
 NOW = NOW + 10; POI[1] = { name = "Forge", textureIndex = 29 }; H.draw()
 check("sans annonce : le dessin de la base donne le camp", text():find("Forge attaquée · Horde", 1, true) ~= nil, text())
+-- Alliés sur place, appel en un clic, bases qu'il faut (21/12/2026)
+do
+  ns:SetConfort("bgHelperOverlay", true)
+  for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
+  C_AreaPoiInfo.GetAreaPOIForMap = function() return { 1, 2, 3, 4, 5 } end
+  for i, x in ipairs({ { "Écurie", 18, 0.38, 0.28 }, { "Mine", 23, 0.6, 0.28 }, { "Forge", 30, 0.48, 0.45 }, { "Scierie", 35, 0.38, 0.6 }, { "Ferme", 40, 0.58, 0.6 } }) do
+    POI[i] = { name = x[1], textureIndex = x[2], position = { x = x[3], y = x[4] } }
+  end
+  C_Map.GetMapWorldSize = function() return 1756, 1171 end
+  local AT = { raid1 = { 0.6, 0.29 }, raid2 = { 0.61, 0.28 }, raid3 = { 0.38, 0.6 } }
+  local E, D, R, P = UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Map.GetPlayerMapPosition
+  UnitExists = function(u) return AT[u] ~= nil end
+  UnitIsDeadOrGhost = function(u) return AT[u] and AT[u].dead or false end
+  IsInRaid = function() return true end
+  C_Map.GetPlayerMapPosition = function(_, u) local p = AT[u]; return p and p[1] and { x = p[1], y = p[2] } or nil end
+  C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo = function() return { leftBarValue = SCORE[1], rightBarValue = SCORE[2], leftBarMax = 2000, rightBarMax = 2000 } end
+  SCORE[1], SCORE[2] = 500, 500; ns.db.bgLearn[529].rate = nil
+  UnitFactionGroup = function() return "Horde" end
+  NOW = NOW + 5; H.draw()
+  local o = ns._BGOverlay()
+  local function lines() local t = {} for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = l:GetText() or "" end end return table.concat(t, "\n") end
+  check("à égalité : trois bases, tenues", lines():find("Tu tiens assez de bases pour gagner : 3 sur 3", 1, true) ~= nil, lines())
+  SCORE[1] = 1500; NOW = NOW + 1; H.draw()
+  check("loin derrière : il en faut quatre", lines():find("Il te faut 4 bases pour gagner, tu en tiens 3", 1, true) ~= nil, lines())
+  SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 1; H.draw()
+  check("loin devant : deux suffisent", lines():find("3 sur 2", 1, true) ~= nil, lines())
+  H.announce("Bob a pris la mine ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
+  H.announce("Bob a pris la ferme ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !")
+  NOW = NOW + 2; H.draw()
+  local cell = {}
+  for _, b in ipairs(o.cells) do if b:IsShown() then cell[b.x.short] = b end end
+  check("mine : deux alliés ; ferme : aucun", cell.Mine and cell.Mine.s:GetText() == "2 alliés" and cell.Ferme.s:GetText():find("^0 allié") ~= nil, cell.Mine and cell.Mine.s:GetText())
+  AT.raid2.dead = true; NOW = NOW + 2; H.draw(); check("un mort ne compte pas", cell.Mine.s:GetText() == "1 allié", cell.Mine.s:GetText())
+  local sent = {}
+  C_ChatInfo = C_ChatInfo or {}; local G, SC = ns.GroupChannel, C_ChatInfo.SendChatMessage
+  C_ChatInfo.SendChatMessage = function(m, ch) sent[#sent + 1] = ch .. " " .. m end; ns.GroupChannel = function() return "INSTANCE_CHAT" end
+  check("rien n'est écrit sans clic", #sent == 0)
+  local click = cell.Ferme:GetScript("OnClick"); click(cell.Ferme); click(cell.Ferme)
+  check("un clic : un message, pas deux", #sent == 1 and sent[1]:find("INSTANCE_CHAT Ferme : prise dans 5%d s, défendez %(0 allié") ~= nil, table.concat(sent, " / "))
+  local RS = ns.Restricted; ns.Restricted = function() return true end; NOW = NOW + 6; H.draw(); click(cell.Ferme)
+  check("messages fermés par le jeu : rien n'est tenté", #sent == 1); ns.Restricted = RS
+  for _, a in pairs(AT) do a[1] = nil end; NOW = NOW + 2; H.draw()
+  check("places pas données par le jeu : aucun nombre inventé", (cell.Mine.s:GetText() or "") == "", cell.Mine.s:GetText())
+  C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
+  UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Map.GetPlayerMapPosition = E, D, R, P
+  ns:SetConfort("bgHelperNeed", false); ns:SetConfort("bgHelperAllies", false); ns:SetConfort("bgHelperOverlay", false)
+end
 -- Aperçu : sous la ligne des bases tenues qui déborde du cadre du score (19/12/2026 : « ça se superpose »)
 ns:SetConfort("bgHelperOverlay", true)
 UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
