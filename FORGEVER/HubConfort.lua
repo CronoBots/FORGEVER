@@ -142,7 +142,7 @@ local function topicRow(k, side)
 end
 -- Dans l'ordre du menu (21/12/2026, choix « Tout devient activable ») : un interrupteur par sujet, qu'il vienne d'un
 -- module ou non ; puis les modules sans entrée à eux dans le menu
-local TOPICS = { "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "achievements", "heritage", "pets" }
+local TOPICS = { "gear", "transmog", "talents", "pets", "upgrades", "instances", "pvp", "cquests", "achievements", "heritage", "bags", "ah", "profs", "chars" }
 local TOPIC_KEY = {} -- sujet du menu → clé de son interrupteur
 local usedRows = { part("perso", "Mon personnage", "Tes pages et tes aides. Coupe ce qui ne te sert pas : ça quitte le menu, l'accueil et la recherche.") }
 do
@@ -397,7 +397,7 @@ rankingKeyOnce()
 local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
   info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
-  info("help:sections", "Menu de gauche", "Ton personnage, puis une ligne par module, puis ta guilde. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
+  info("help:sections", "Menu de gauche", "Ton personnage en haut, ta guilde en dessous. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:title", "Onglets au-dessus d'une page", "Les autres pages du même sujet."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),

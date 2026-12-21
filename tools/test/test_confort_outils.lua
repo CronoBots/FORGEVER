@@ -227,9 +227,10 @@ check("version de groupe : compte aussi, plus de carte", shown() == 0 and not se
 pass(541)
 check("une minute avant la fin : la carte revient toute seule", shown() == 1, shown())
 check("compte à rebours", plain(cards[1].sub:GetText()):find("Temps restant") ~= nil, cards[1].sub:GetText())
--- Combat : boutons cachés, cartes toujours là ; noms secrets : on ne devine rien
+-- Combat : le bouton préparé avant reste cliquable (21/12/2026), cartes toujours là ; noms secrets : on ne devine rien
+local armedSpell = secures[1]._attr.spell
 FireEvent("PLAYER_REGEN_DISABLED"); COMBAT = true
-check("combat : bouton caché", not secures[1]:IsShown() and shown() == 1)
+check("combat : un clic relance encore le sort", secures[1]:IsShown() and secures[1]._attr.spell == armedSpell and shown() == 1)
 AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
 FireEvent("UNIT_AURA", "player"); pass(1)
 check("noms secrets : l'armure n'est pas dite absente", shown() == 1, shown())
@@ -247,7 +248,7 @@ check("nom secret qui ressemble à un texte : rien dit absent non plus", shown()
 issecretvalue = isSecret; AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }; FireEvent("UNIT_AURA", "player"); pass(1)
 FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1461); pass(1.1)
 check("relancé en combat : la carte s'en va", shown() == 0, shown())
-check("rien de montré en combat côté sécurisé", not secures[1]:IsShown())
+check("en combat, le bouton n'est plus touché", secures[1]:IsShown() and secures[1]._attr.spell == armedSpell)
 COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(0.5)
 check("après le combat : les vrais buffs reprennent", shown() == 2 and secures[1]:IsShown() and secures[2]:IsShown())
 -- Noms cachés (champ de bataille, combat) mais le jeu dit encore, sort par sort, si tu l'as : un buff absent reste
@@ -385,10 +386,10 @@ w:Hide()
 COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED"); have(); check("en combat : rien n'est touché", card(FOOD2) ~= nil)
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1); check("sacs vides : plus rien à proposer", not card(FOOD2) and not card(ARCANE))
 have({ FOOD, 1 }); ns:SetConfort("buffItems", false); pass(1.5); check("option coupée : seulement les sorts", shown() == 0, shown())
-ns:SetConfort("buffItems", true); INSIDE = false; ns:SetConfort("buffInst", false); pass(1.5); check("dehors, au calme : rien", card(FOOD) == nil)
+ns:SetConfort("buffItems", true); INSIDE = false; ns:SetConfort("buffInst", false); pass(6); check("dehors, au calme : rien", card(FOOD) == nil)
 COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED"); pass(1.5); check("partout si tu préfères : en combat dehors aussi", card(FOOD) ~= nil)
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1); check("juste après le combat : encore là", card(FOOD) ~= nil)
-pass(1.5); check("deux secondes de calme dehors : rangée", card(FOOD) == nil)
+pass(5.5); check("six secondes de calme dehors : rangée", card(FOOD) == nil)
 BAGS[0] = bag; INSIDE, WEAPON = nil, nil; AURAS = {}; FireEvent("BAG_UPDATE_DELAYED"); pass(1)
 ns:SetConfort("buffReminder", false)
 check("coupé : plus de carte ni de bouton", shown() == 0 and not secures[1]:IsShown())

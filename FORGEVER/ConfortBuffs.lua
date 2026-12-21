@@ -2,11 +2,12 @@ local ADDON, ns = ...
 
 -- Confort, « Outils » : rappel de buffs et rangs dépassés dans les barres d'action.
 -- Comportements étudiés dans OneForAll (GPL-3), écrits pour FORGEVER. L'addon ne lance jamais un sort : un clic du
--- joueur sur la carte passe par un bouton sécurisé du jeu, préparé hors combat et caché dès que le combat commence.
+-- joueur sur la carte passe par un bouton sécurisé du jeu, préparé hors combat. À l'entrée en combat, ceux des buffs qui
+-- manquent déjà restent cliquables jusqu'à la fin (21/12/2026 : « si l'on clique dessus ça l'active ? »).
 
 local SIZES = ns.CONFORT_SIZES
 ns.ConfortDefine("combat", "Buffs", {
-  { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite icône quand un buff manque ou va finir, en instance ou en combat dans le monde. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
+  { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite icône quand un buff manque ou va finir, en instance ou en combat dans le monde. Un clic dessus relance le sort, même en combat s'il manquait déjà au début.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "buffItems", parent = "buffReminder", label = "Nourriture, élixirs et huiles de tes sacs", desc = "Ceux qui servent à ta spécialisation. Un clic sur la carte les utilise.", def = false },
   { key = "buffInst", parent = "buffReminder", label = "Les consommables seulement en donjon et en raid", desc = "Ailleurs, aucune carte pour ta nourriture et tes élixirs.", def = true },
@@ -457,6 +458,7 @@ local MAX, CW, CH, GAP, ICON = 6, 236, 48, 6, 34
 local holder
 local cards, secures, snoozed = {}, {}, {}
 local busy = {} -- [clé] = jusqu'à quand : on vient de cliquer, le buff arrive (dix secondes pour un repas)
+local pins = nil -- en combat : [place] = clé du buff dont le bouton est resté prêt ; sa carte garde cette place
 local active, pending, turn, testUntil, ticker = false, false, 0, 0, nil
 local check, sync
 
@@ -480,9 +482,10 @@ end
 local function ignore(c) if c.e then snoozed[c.e.key] = true; check() end end
 local function wire(f, card)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() holder:StartMoving() end)
+  f:SetScript("OnDragStart", function() if calm() then holder:StartMoving() end end) -- (en combat, le bouton ne peut pas suivre)
   f:SetScript("OnDragStop", savePlace)
   f:SetScript("OnEnter", function(self)
+    if not card:IsShown() then return end -- (en combat, buff revenu : le bouton est encore là, sans carte)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local item = card.e and card.e.item
     if item then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. item.id) else ns.TrAdd(GameTooltip, card.label or "", 1, 0.82, 0) end
@@ -547,7 +550,8 @@ local function place(c, i)
 end
 
 -- Boutons sécurisés : posés sur l'écran à la place des cartes, jamais accrochés à elles (une carte liée à un bouton
--- sécurisé deviendrait protégée et ne pourrait plus se cacher en combat). Créés, réglés, montrés et cachés hors combat.
+-- sécurisé deviendrait protégée et ne pourrait plus se cacher en combat). Créés, réglés, montrés et cachés hors combat ;
+-- à l'instant où le combat commence, le jeu le permet encore une dernière fois.
 function sync()
   if not calm() then return end
   for i = 1, MAX do
@@ -593,11 +597,12 @@ local function capital()
 end
 -- Seulement en instance (donjon, raid, JcJ), ou en combat dans le monde : jamais au calme dehors (demandé le 13/12/2026).
 -- fighting : du début à la fin d'un combat (au tout premier instant, le jeu ne le dit pas encore) ; dehors, elles restent
--- encore deux secondes après (monstres qui s'enchaînent)
+-- encore six secondes après (monstres qui s'enchaînent, et le temps de cliquer)
+local AFTER = 6
 local fighting, ended, bagsLater = false, -math.huge, false
 local function inside() local ok, i = pcall(IsInInstance); return ok and i == true end
 local function quiet()
-  if not (inside() or fighting or not calm() or now() - ended < 2) then return true end
+  if not (inside() or fighting or not calm() or now() - ended < AFTER) then return true end
   if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
   if UnitOnTaxi and UnitOnTaxi("player") then return true end
   return ns:Confort("buffSleepCities") and capital()
@@ -657,6 +662,20 @@ function check()
       end
     end
     table.sort(due, function(a, b) return a.left < b.left end)
+    -- (dehors, juste après un combat : un dernier regard à la fin de ces six secondes, pour ranger)
+    if not inside() and not fighting and calm() then nextIn = math.min(nextIn or math.huge, math.max(0, AFTER - (now() - ended))) end
+    -- En combat, une carte dont le bouton est prêt reste à sa place ; les autres prennent les places libres
+    if pins then
+      local out, rest = {}, {}
+      for _, d in ipairs(due) do
+        local at
+        for i, k in pairs(pins) do if k == d.e.key then at = i end end
+        if at then out[at] = d else rest[#rest + 1] = d end
+      end
+      local i = 0
+      for _, d in ipairs(rest) do repeat i = i + 1 until not pins[i]; out[i] = d end
+      due = out
+    end
   elseif active and calm() then
     -- Dehors, hors combat : rien à montrer, mais les buffs lus maintenant servent dès le combat, où le jeu cache leurs
     -- noms (19/12/2026 : Aura de précision dite manquante en combat alors qu'active ; rien n'avait été lu avant)
@@ -664,7 +683,7 @@ function check()
     if not blind then lookupWorks = false; for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
   end
   if not ns:ConfortOn("buffReminder") then due = {} end
-  if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
+  if next(due) == nil and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
   local timed = false
   for i = 1, MAX do
     local d, c = due[i], cards[i]
@@ -680,7 +699,7 @@ function check()
       timed = timed or d.left > 0
     elseif c then c:Hide() end
   end
-  if holder then holder:SetShown(#due > 0) end
+  if holder then holder:SetShown(next(due) ~= nil) end
   if timed and not ticker then
     ticker = C_Timer.NewTicker(1, function()
       for _, c in ipairs(cards) do if c:IsShown() and c.exp then paint(c) end end
@@ -707,12 +726,18 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   if not active then return end
   if event == "PLAYER_REGEN_DISABLED" then
     fighting = true
-    for _, b in pairs(secures) do b:Hide() end -- (encore permis à cet instant ; les cartes, elles, restent ou arrivent)
-    if holder then holder:StopMovingOrSizing() end -- (le bouton caché ne dira plus que la souris l'a lâché)
+    if holder then holder:StopMovingOrSizing() end
+    -- (dernier instant où un bouton peut être préparé : les buffs qui manquent maintenant se relancent d'un clic en combat ;
+    -- la nourriture, elle, ne se mange pas en combat)
+    pins = nil; check(); pins = {}
+    for i, b in pairs(secures) do
+      local c = cards[i]
+      if b:IsShown() and c and c:IsShown() and c.e and not (c.e.item and c.e.item.kind == "f") then pins[i] = c.e.key elseif calm() then b:Hide() end
+    end
   elseif event == "PLAYER_REGEN_ENABLED" then
-    fighting, ended = false, now()
+    fighting, ended, pins = false, now(), nil
     if bagsLater then bagsLater, bagList = false, nil end
-    if not inside() then C_Timer.After(2.1, function() if active then check() end end) end -- (dehors : rangées après)
+    if not inside() then C_Timer.After(AFTER + 0.1, function() if active then check() end end) end -- (dehors : rangées après)
   elseif event == "SPELLS_CHANGED" then book = nil
   elseif event == "BAG_UPDATE_DELAYED" then
     if not calm() then bagsLater = true return end -- (en combat, rien à utiliser : les cartes gardent les sacs d'avant, relus à la fin)

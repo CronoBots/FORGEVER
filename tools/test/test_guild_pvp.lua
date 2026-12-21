@@ -107,7 +107,7 @@ check("fiche gardée avec sa semaine", ns:GuildMembers()["Orizine-Hurlesang"].pv
 ns:ShowHub("g:pvp"); RunTimers()
 local hub = WFOHubFrame
 local f = hub.gpvp
-check("page ouverte, sous « Classements », dans le menu", f and f._shown and clean(hub.pageTitle._text) == "Classement JcJ" and hub.navButtons["g:speed"].bar:IsShown())
+check("page ouverte, sous « JcJ », dans le menu", f and f._shown and clean(hub.pageTitle._text) == "Classement JcJ" and hub.navButtons.pvp.bar:IsShown())
 check("liste de la page cachée", not hub.scroll:IsShown())
 local s = f.stage.cells
 check("podium : Orizine, Akka, Thalya", s[1].x.name:find("Orizine") and s[2].x.name:find("Akka") and s[3].x.name:find("Thalya") and clean(s[1].p.name._text) == "Orizine")

@@ -62,11 +62,21 @@ check("profil « Raid » aussi, ses autres réglages gardés", WFO_DB.profiles.R
 check("nouveau joueur : avec le nom d'office", ns.ConfortRow("buffIconOnly").def == false)
 ns:SetConfort("buffIconOnly", true)
 
--- 2) Dehors : rien au calme, l'icône en combat (sans clic), encore deux secondes après
+-- 2) Dehors : rien au calme, l'icône en combat (cliquable si le buff manquait au début), encore six secondes après
 check("dehors, au calme : aucune carte", n() == 0, n())
 FireEvent("PLAYER_REGEN_DISABLED"); COMBAT = true; pass(1.5)
 check("en combat dehors : les icônes", n() == 2, n())
-check("en combat : aucun bouton du jeu montré", armed() == 0)
+check("en combat : cliquables, préparées juste avant (21/12/2026)", armed() == 2 and secures[1]._attr.spell == select(1, cards[1].label), armed())
+do -- un buff relancé en plein combat : sa carte part, l'autre garde sa place sous son bouton
+  local k2 = cards[2].e.key
+  local old = C_UnitAuras.GetAuraDataByIndex
+  local name = cards[1].label
+  C_UnitAuras.GetAuraDataByIndex = function(_, i) if i == 1 then return { name = name, expirationTime = NOW + 1800, duration = 1800 } end end
+  FireEvent("UNIT_AURA", "player"); pass(1.5)
+  check("relancé : sa carte part, l'autre ne change pas de place", not cards[1]:IsShown() and cards[2]:IsShown() and cards[2].e.key == k2 and secures[2]._attr.spell == cards[2].label)
+  C_UnitAuras.GetAuraDataByIndex = old
+  FireEvent("UNIT_AURA", "player"); pass(1.5)
+end
 local c = cards[1]
 check("une icône seule : ni nom ni ligne", not c.name:IsShown() and not c.sub:IsShown())
 local framed = false
@@ -74,8 +84,8 @@ for _, x in ipairs(TEMPLATES) do if x.parent == c and x.template == "TooltipBack
 check("dans le cadre des infobulles du jeu, comme la fenêtre du vol", framed)
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1)
 check("juste après le combat : encore là, et cliquables", n() == 2 and armed() == 2, n() .. "/" .. armed())
-pass(1.5)
-check("deux secondes de calme dehors : rangées", n() == 0 and armed() == 0, n() .. "/" .. armed())
+pass(5.5)
+check("six secondes de calme dehors : rangées", n() == 0 and armed() == 0, n() .. "/" .. armed())
 
 -- 3) En instance : aussi au calme, et le clic
 KIND = "party"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1)

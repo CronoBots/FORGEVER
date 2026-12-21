@@ -34,8 +34,9 @@ local hub
 -- menu ; title : nom complet, dans l'infobulle et les réglages ; n[4] : adresse à ouvrir, quand ce n'est pas le nom de la
 -- page ; badge : la vue dont le compteur s'affiche sur l'icône (sinon le sien) ; views : { adresse, nom, icône }.
 -- 21/12/2026, « il faut bien séparer la partie guilde de personnage », choix « Tout dans Guilde » : deux blocs avec leur
--- titre (head), puis trois le même jour (« une catégorie de menu par module d'addon activable », choix « Une ligne par
--- module ») : Personnage, Modules, Guilde. Aucune page de la guilde chez le personnage, et des noms différents d'un bloc à l'autre.
+-- titre (head), Personnage et Guilde. Les modules sont rangés parmi les pages du personnage, là où un joueur les
+-- cherche (« pas une catégorie module, mais intégrés au menu là où ils sont le mieux placés »). Le JcJ : une seule ligne,
+-- le tien et celui de ta guilde en deux onglets (choix « Un seul JcJ, 2 onglets »). Sinon, aucune page de la guilde chez le personnage, et des noms différents d'un bloc à l'autre.
 local NAV = {
   { head = "Personnage" },
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
@@ -46,14 +47,13 @@ local NAV = {
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", badge = "trainer", views = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
     { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
-  { sep = true },
+  { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
     { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
     { "best3", "Mes 3 meilleures", "Interface\\Icons\\INV_Misc_Gem_Variety_01" },
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
-  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { sep = true },
   { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
     { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
@@ -61,6 +61,13 @@ local NAV = {
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
     { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
+    { "pvp", "Mon JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+    { "g:pvp", "Ma guilde", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
+  { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
+  { sep = true },
+  { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
+  { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
@@ -68,15 +75,9 @@ local NAV = {
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
     { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
-  { sep = true },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
     { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
     { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" } } },
-  { head = "Modules" },
-  { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
-  { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
-  { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
   { head = "Guilde" },
   { "g:overview", "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Qui est là, leur équipement, et ta fiche", views = {
     { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
@@ -93,7 +94,6 @@ local NAV = {
   { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
   { "g:speed", "Classements", "Interface\\Icons\\INV_BannerPVP_01", desc = "Les meilleurs temps et les classements de la guilde", views = {
     { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" },
-    { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" },
     { "g:ach", "Classement des hauts faits", "Interface\\Icons\\Achievement_Level_60", desc = "Tes hauts faits, la guilde et les joueurs de l'addon croisés" } } },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
@@ -214,7 +214,7 @@ function ns.AddHubSection(s)
   if not s.inPerso then return end
   for _, n in ipairs(NAV) do if n[1] == s.page then return end end
   local at = #NAV
-  for i, n in ipairs(NAV) do if n[1] == "pets" then at = i end end -- (bloc « Modules », avant les familiers)
+  for i, n in ipairs(NAV) do if n[1] == "bags" then at = i - 1 end end -- (à la fin du groupe des donjons, avant son trait)
   table.insert(NAV, at, { s.page, s.label, s.icon, s.first, title = s.label, desc = s.desc, views = s.nav })
   if ns._PersoMenuRowsRefresh then pcall(ns._PersoMenuRowsRefresh) end
 end
@@ -2833,7 +2833,7 @@ buildNav = function(f)
   for _, n in ipairs(list) do
     -- (sep : un petit espace avec un trait fin entre deux groupes, jamais en tête ni deux de suite)
     if n.head then head, gap = heads and n.head or nil, false
-    elseif n.sep then gap = #bar.row > 0 and not heads -- (des blocs : un trait entre eux, pas dedans)
+    elseif n.sep then gap = #bar.row > 0 and head == nil
     elseif n[1] and not n.header and HX.viewOn(n[1]) and HX.forMe(n[1]) then
       if not n.pin and head then
         local h = bar.heads[head]
@@ -2852,7 +2852,7 @@ buildNav = function(f)
         local i = #f.navSeps + 1
         local l = side.seps[i]
         if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); side.seps[i] = l end
-        l:SetVertexColor(rgb(skin().border, 0.8)); l:Show()
+        l:SetVertexColor(rgb(skin().border, 0.55)); l:Show() -- (plus léger que celui entre les blocs)
         f.navSeps[i] = l; bar.row[#bar.row + 1] = { sep = l }
       end
       local b = side.buttons[n[1]]
@@ -3831,7 +3831,7 @@ local function applySkin()
   hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07)
   hub.topNav.motif:SetShown(not off)
   hd.art:SetShown(not off)
-  for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
+  for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.55)) end
   for _, h in pairs(rawget(hub.topNav, "heads") or {}) do h.line:SetVertexColor(rgb(s.border, 1)); h.label:SetTextColor(rgb(s.text)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.pageTitle:SetTextColor(rgb(s.title or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))

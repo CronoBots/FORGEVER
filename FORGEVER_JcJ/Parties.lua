@@ -497,7 +497,7 @@ local function drawLive()
       rows = 1
       local l = rec.n - rec.w
       liveRow(1, string.format(ns.Tr(rec.w > 1 and "%d victoires" or "%d victoire"), rec.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l),
-        x and x.dur and string.format(ns.Tr("partie %s"), minutes(x.dur * 60)) or "")
+        x and x.dur and string.format(ns.Tr("parties de %s"), minutes(x.dur * 60)) or "")
     end
     if x then
       rows = 2

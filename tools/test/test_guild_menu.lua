@@ -16,7 +16,7 @@ ns:ShowHub("g:overview")
 local hub = WFOHubFrame
 -- Page → son entrée du menu
 local ORDER = { "g:overview", "g:members", "g:showcase", "g:map", "g:me", "g:events", "g:avail", "g:att", "g:gear", "g:speed", "g:pvp", "g:ach", "g:crafts", "g:artisans", "g:shop", "g:bank", "settings" }
-local ENTRY = { ["g:events"] = "g:events", ["g:avail"] = "g:events", ["g:att"] = "g:events", ["g:speed"] = "g:speed", ["g:pvp"] = "g:speed", ["g:ach"] = "g:speed", ["g:artisans"] = "g:artisans", ["g:bank"] = "g:bank",
+local ENTRY = { ["g:events"] = "g:events", ["g:avail"] = "g:events", ["g:att"] = "g:events", ["g:speed"] = "g:speed", ["g:pvp"] = "pvp", ["g:ach"] = "g:speed", ["g:artisans"] = "g:artisans", ["g:bank"] = "g:bank",
   ["g:crafts"] = "profs", ["g:shop"] = "profs", settings = "settings" }
 ns:SetConfort("achievements", true); ns:ShowHub("g:overview")
 local function lit()
@@ -46,7 +46,7 @@ check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
 local ys, down = {}, true
 for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
 for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
-check("les entrées l'une sous l'autre, dans la fenêtre", down and #ys >= 10 and ys[#ys] > -(760 - 72 - 70), table.concat(ys, ","))
+check("les entrées l'une sous l'autre, dans la fenêtre", down and #ys >= 10 and ys[#ys] > -(760 - 59 - 6 - 8 - 26 - 26), table.concat(ys, ","))
 
 -- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
 local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Aperçu 3D", ["g:map"] = "Carte", ["g:events"] = "Prochains raids",
