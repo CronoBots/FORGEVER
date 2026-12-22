@@ -1647,6 +1647,9 @@ local function itemDetail(d)
     how[#how + 1] = GREEN .. "Peut le fabriquer : " .. table.concat(g, ", ") .. (#who > 4 and (" +" .. (#who - 4)) or "") .. "|r"
   end
   info.lines[#info.lines + 1] = { "Comment l'obtenir", table.concat(how, "\n"), block = true }
+  -- Récompense JcJ : l'honneur et les marques à réunir (PrixJcJ.lua)
+  local farm = db and ns.PvPCostLines and ns.PvPCostLines(db, ns:PlanForKey() and true or false)
+  if farm then info.lines[#info.lines + 1] = { ns.FrEn("À farmer", "To farm"), table.concat(farm, "\n"), block = true } end
   -- Récompense de quête : la suite qui y mène (✓ faite, ► dans ton journal), et un repère chez qui donne la prochaine
   local srcT, _, srcQ = ns.ParseSource(db and db.src)
   local okQ, chain = false, nil

@@ -164,7 +164,10 @@ local function row(d, pct, extra)
   for _, id in pairs(plan()) do if id == d.id then on = true end end
   local lvl = (d.req or 0) > 1 and (ns.FrEn("niv. ", "lvl ") .. d.req .. " · ") or ""
   local quest = ns.QuestChain ~= nil and d.src and ns.ParseSource(d.src) == "q"
-  return { id = d.id, plan = true, cat = catOf(d), quest = quest and true or false, mark2 = quest and "Interface\\GossipFrame\\AvailableQuestIcon" or nil, sub = lvl .. (extra or "") .. (ns:SourceText(d) or ""),
+  -- (récompense JcJ : l'honneur et les marques à réunir, plus utiles que « honneur » tout court ; le rang reste s'il manque)
+  local pvp = ns.PvPCostShort and ns.PvPCostShort(d, ns:PlanForKey() ~= nil and ns:PlanForKey() ~= false)
+  if pvp and ns:PvPRankRequired(d) > ns:PvPRank() then pvp = pvp .. " · " .. ns.FrEn("rang ", "rank ") .. ns:PvPRankRequired(d) end
+  return { id = d.id, plan = true, cat = catOf(d), quest = quest and true or false, mark2 = quest and "Interface\\GossipFrame\\AvailableQuestIcon" or nil, sub = pvp and ((extra or "") .. pvp) or lvl .. (extra or "") .. (ns:SourceText(d) or ""),
     right = pct and pctText(pct) or "", rightColor = pct and (pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }) or nil, _p = pct or -1e9,
     mark = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or nil, extraTip = on and "Clic : ne plus l'essayer" or "Clic : l'essayer sur ton personnage",
     onClick = function() ns._PlanTry(d.id) end }
@@ -175,6 +178,7 @@ local function byGain(list)
   return list
 end
 local LISTS = {}
+ns._PlanLists = LISTS -- (tests)
 function LISTS.up(slot)
   local list, seen = {}, {}
   for _, x in ipairs(upgrades()) do
@@ -186,12 +190,15 @@ function LISTS.up(slot)
   return byGain(list), "Rien de mieux avec ces filtres."
 end
 function LISTS.wish(slot)
-  local list = {}
+  local list, pvp = {}, {}
   for id in pairs(ns:HubWishlist()) do
     local d = ns.DBItem(id)
-    if fits(d, slot) then local _, pct = ns:UpgradeGain("wfo:" .. id); list[#list + 1] = row(d, pct) end
+    if fits(d, slot) then local _, pct = ns:UpgradeGain("wfo:" .. id); list[#list + 1] = row(d, pct); if ns.PvPCost(d) then pvp[#pvp + 1] = d end end
   end
-  return byGain(list), "Aucun souhait ici. L'étoile au bout d'une ligne ajoute l'objet à ta liste."
+  byGain(list)
+  local total = ns.PvPCostTotal(pvp, ns:PlanForKey() and true or false)
+  if total then table.insert(list, 1, { header = total }) end
+  return list, "Aucun souhait ici. L'étoile au bout d'une ligne ajoute l'objet à ta liste."
 end
 function LISTS.ah(slot)
   local ups, t, busy = ns:AHUpgrades({ soon = true })
