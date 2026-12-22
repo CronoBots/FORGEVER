@@ -735,8 +735,8 @@ local function sendCall(x)
   pcall(send, callText(x), ch)
 end
 ns._BGCallText = callText -- (tests)
--- (22/12/2026, « pas pro du tout », puis « le style officiel ») Pas de panneau : les temps sous les icônes de bases du jeu, une
--- barre au cadre des barres de score (tes bases, fin estimée), les classes en miroir sous chaque camp, puis ta partie.
+-- (22/12/2026, « pas pro du tout », « le style officiel », puis « plus discret et vraiment le nécessaire ») Les secondes sous les
+-- icônes de bases du jeu et une seule ligne dessous ; les équipes et ta partie au survol, ou toujours affichées (bgHelperMore).
 local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 20
 local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
 local function overlayRows(list)
@@ -964,37 +964,87 @@ local function overlayRow(i)
   end
   return l, r
 end
+-- Détail au survol de la ligne (22/12/2026, « plus discret et vraiment le nécessaire ») : tout ce qui n'est plus affiché
+local function detail(list)
+  local out = {}
+  local function add(l, r, c) out[#out + 1] = { l, r or "", c or WHITE } end
+  local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
+  if dur and dur > 0 then
+    if game.avg == nil then game.avg = ns.BGAverage and ns.BGAverage(game.map) or false end
+    add(ns.FrEn("Durée", "Length"), clock(dur) .. (game.avg and (" / " .. string.format(ns.Tr("%s en moyenne"), math.max(1, math.floor(game.avg + 0.5)) .. " min")) or ""))
+  end
+  for _, k in ipairs({ "need", "eta", "team", "threat", "me", "gains" }) do
+    for _, x in ipairs(list) do
+      if x.k == k and (allInOne() or QUICK[k]) then
+        if k == "gains" then add(ns.BGGainsText and ns.BGGainsText(true) or x[1], "", GREY) else add(x[1], x[2], x[3] or GREY) end
+      end
+    end
+  end
+  return out
+end
+local function showDetail(self)
+  if not self.tip or #self.tip == 0 then return end
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+  GameTooltip:AddLine(game and game.name or ns.Tr("Champ de bataille"), 1, 0.82, 0)
+  for _, x in ipairs(self.tip) do
+    if x[2] ~= "" then GameTooltip:AddDoubleLine(x[1], x[2], x[3][1], x[3][2], x[3][3], x[3][1], x[3][2], x[3][3])
+    else GameTooltip:AddLine(x[1], x[3][1], x[3][2], x[3][3]) end
+  end
+  GameTooltip:Show()
+end
+-- Bas des barres et des icônes de bases du jeu : la ligne se pose juste dessous (le cadre du jeu, plus grand que ce qu'il
+-- montre, laissait un vide de 40 px, capture du 22/12/2026) ; nil : pas de barres ni d'icônes reconnues
+local function below(top, bars, icons)
+  local b0, s0 = num(top:GetBottom()), num(top.GetEffectiveScale and top:GetEffectiveScale()) or 1
+  local low
+  local function see(f)
+    local ok, b, s = pcall(function() return f:GetBottom(), f:GetEffectiveScale() end)
+    if ok and num(b) and num(s) then low = math.min(low or b * s, b * s) end
+  end
+  if bars then see(bars.LeftBar) end
+  for _, w in ipairs(icons) do pcall(function() for ic in w.iconPool:EnumerateActive() do if ic:IsShown() then see(ic) end end end) end
+  local v = b0 and low and (b0 * s0 - low) / s0
+  return v and math.abs(v) <= 80 and v or nil -- (mesure impossible : l'autre méthode)
+end
 local function drawOverlay(list)
   if not overlayOn() then if ov then ov:Hide() end return end
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
     ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.under = {}, {}, {}, {}, false
-    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(CHIP_H)
+    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16)
+    ov.box:EnableMouse(true)
+    if ov.box.SetMouseClickEnabled then ov.box:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
+    ov.box:SetScript("OnEnter", function(self) self.over = true; showDetail(self) end)
+    ov.box:SetScript("OnLeave", function(self) self.over = false; GameTooltip:Hide() end)
+    ov.box:SetScript("OnHide", function(self) if self.over == true then self.over = false; GameTooltip:Hide() end end)
   end
   local bars, icons = gameWidgets()
   local rows, bases = overlayRows(list)
   local status = rows[1] and rows[1].status and table.remove(rows, 1) or nil
-  for _, x in ipairs(myRows(list)) do rows[#rows + 1] = x end
+  local more = allInOne() and on("bgHelperMore")
+  if more then for _, x in ipairs(myRows(list)) do rows[#rows + 1] = x end end
   local under
   bases, under = onIcons(bases, icons)
-  local cw, half = fillChips(bases, bars), fillTeams(list)
+  local cw, half = fillChips(bases, bars), fillTeams(more and list or {})
+  local tip = detail(list)
+  -- (ni bases ni fin estimée, au Goulet par exemple : la durée porte le survol)
+  if not status and not more and tip[1] and #tip > 0 then status = { tip[1][2] ~= "" and tip[1][2] or tip[1][1], "", GREY, WHITE } end
   if not status and #rows + #bases == 0 and not half and under == 0 then ov:Hide() return end
-  local y = -under
-  -- Barre au cadre du jeu, aussi large que les deux barres de score : tes bases à gauche, la fin estimée à droite
+  -- (place des secondes toujours gardée sous les icônes : la ligne ne saute pas quand une base est attaquée)
+  local y = -(#icons > 0 and math.max(under, 16) or under)
+  -- Une ligne, sans cadre : tes bases sur celles qu'il faut, puis la fin estimée dans la couleur du camp qui gagne
   local l, r = overlayRow(1)
   l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
   if status then
     l:SetTextColor(status[3][1], status[3][2], status[3][3]); r:SetTextColor(status[4][1], status[4][2], status[4][3])
-    dress(ov.box, bars)
-    local lone = status[1] == "" or status[2] == ""
-    local ok, gw = pcall(function() return bars and bars.LeftBar:GetWidth() + bars.RightBar:GetWidth() + 14 end)
-    -- (par pas de 10 : la barre ne tremble pas à chaque seconde)
-    local w = math.ceil(math.max(ok and num(gw) or 0, widthOf(l) + widthOf(r) + (lone and 24 or 40)) / 10) * 10
-    ov.box:SetWidth(w); ov.box:ClearAllPoints(); ov.box:SetPoint("TOP", ov, "TOP", 0, y - 4)
+    local gap = status[1] ~= "" and status[2] ~= "" and 14 or 0
+    local a, b = widthOf(l), widthOf(r)
+    ov.box:SetWidth(math.max(40, math.ceil(a + b + gap))); ov.box:ClearAllPoints(); ov.box:SetPoint("TOP", ov, "TOP", 0, y)
     l:ClearAllPoints(); r:ClearAllPoints()
-    if lone then l:SetPoint("CENTER"); r:SetPoint("CENTER") else l:SetPoint("LEFT", 9, 0); r:SetPoint("RIGHT", -9, 0) end
-    l:Show(); r:Show(); ov.box:Show()
-    y = y - 4 - CHIP_H - 8
+    l:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2, 0); r:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2 + a + gap, 0)
+    l:Show(); r:Show(); ov.box.tip = tip; ov.box:Show()
+    if ov.box.over == true then showDetail(ov.box) end
+    y = y - 20
   else l:Hide(); r:Hide(); ov.box:Hide() end
   if #bases > 0 then
     local at, tall = -(#bases * (cw + GAP) - GAP) / 2, false
@@ -1033,7 +1083,7 @@ local function drawOverlay(list)
   if top then
     -- (place sous le score : mesurée une fois par seconde)
     local m = ov.under
-    if not m or m.top ~= top or math.abs(now() - m.t) >= 1 then m = { top = top, t = now(), v = overflow(top) }; ov.under = m end
+    if not m or m.top ~= top or math.abs(now() - m.t) >= 1 then m = { top = top, t = now(), v = below(top, bars, icons) or overflow(top) }; ov.under = m end
     ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - m.v)
   else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
   ov:Show()
@@ -1078,7 +1128,7 @@ local function lines(t)
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
       -- (plus de 40 minutes : rythme du tout début, pas encore parlant, 19/12/2026 « ~118:13 »)
       if left <= 2400 then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta",
-        brief = ns.FrEn("Fin ~" .. clock(left) .. " · " .. (winner == "Alliance" and "l'Alliance" or "la Horde") .. " gagne", "Ends ~" .. clock(left) .. " · " .. winner .. " wins") } end
+        brief = ns.FrEn("Fin ~", "Ends ~") .. clock(left) } end
     end
   end
   if on("bgHelperNeed") and on("bgHelperScore") then
@@ -1088,7 +1138,7 @@ local function lines(t)
       local txt = ok and string.format(ns.FrEn(have > 1 and "Tu tiens %d bases : assez pour gagner" or "Tu tiens %d base : assez pour gagner", "You hold %d: enough to win"), have)
         or string.format(ns.FrEn(k > 1 and "Il te faut %d bases pour gagner, tu en tiens %d" or "Il te faut %d base pour gagner, tu en tiens %d", "You need %d bases to win, you hold %d"), k, have)
       out[#out + 1] = { txt, "", ok and { 0.45, 0.95, 0.45 } or { 1, 0.82, 0 }, k = "need",
-        brief = ns.FrEn("Tes bases : ", "Your bases: ") .. have .. (ok and ns.FrEn(", assez pour gagner", ", enough to win") or ns.FrEn(", il en faut ", ", you need ") .. k) }
+        brief = (ok and have .. " " or have .. "/" .. k .. " ") .. ((ok and have or k) > 1 and "bases" or "base") }
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -1241,5 +1291,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   elseif tick and game and event == "UPDATE_BATTLEFIELD_SCORE" then game.stale = true return end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end
