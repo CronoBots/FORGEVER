@@ -150,7 +150,8 @@ local function upgrades()
     future = { gen = gen, list = {} }
     for _, list in pairs(ns:RankIndex().byLoc) do
       for _, d in ipairs(list) do
-        local diff, pct = ns:UpgradeGain("wfo:" .. d.id)
+        local diff, pct
+        if ns:InGearMode(d) then diff, pct = ns:UpgradeGain("wfo:" .. d.id) end
         if ns.isNum(diff) and diff > 0.05 then future.list[#future.list + 1] = { d = d, pct = pct or 0 } end
       end
     end

@@ -54,6 +54,9 @@ PAGE_FUNCS.gear = function()
   clearToolbar()
   -- Ensembles par spé : mettre, enregistrer, oublier (Ensembles.lua) ; équiper le meilleur : résumé à droite
   toolButton(1, "Ensembles ▾", 130, function(self) ns._GearSetMenu(self) end)
+  -- Avant raid, raid ou JcJ : étoiles, gains, listes et enchantements suivent
+  ns._ToolChoice(2, "Objectif", ns.GEAR_MODES, ns:BisMode(), function(v) resetScroll(); ns:PickGearMode(v) end).tip =
+    "Ce que tu prépares : étoiles, gains, meilleurs objets et enchantements suivent. Gardé pour chaque spé (double spécialisation)."
   hub.scroll:Hide()
   ns._HideRows()
   if hub.armory.layout then hub.armory.layout() end
@@ -201,15 +204,13 @@ local function bisPage()
   local mode = ns:BisMode()
   local noRaid = mode == "raid" and not ns:BisSourceRanking(key)
   local pvpList = mode == "pvp" and ns:BisSourceRanking(key)
-  hub.pageSub:SetText(pvpList and ("Les récompenses JcJ de ta classe et la liste JcJ de ForeverDB pour " .. specName .. ", en attendant une source JcJ plus sûre ; le grade requis est indiqué.")
-    or mode == "pvp" and ("Les récompenses JcJ de ta classe, rangées pour " .. specName .. " par tes poids de stats, avec le grade qu'il faut pour les acheter.")
+  hub.pageSub:SetText(pvpList and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", d'après ForeverDB ; le grade requis est indiqué.")
+    or mode == "pvp" and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", rangés par tes poids de stats ; le grade requis est indiqué.")
     or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
     or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
     " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
   clearToolbar()
-  ns._ToolChoice(1, "Liste", { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" } }, mode, function(v)
-    ns:SetBisMode(v); resetScroll(); ns:ShowHub("upgrades")
-  end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : les récompenses de grade et la liste JcJ de ForeverDB. Les rangs des infobulles suivent ce choix."
+  ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
   local entries = {}
   for _, k in ipairs(keys) do
     local pr = ns.PROFILES[k]

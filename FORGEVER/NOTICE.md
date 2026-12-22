@@ -192,7 +192,7 @@ Copyright (c) 2026 Vincent (CronoBots).
   [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/dungeon-set-2-quests/) et de
   [Method](https://www.method.gg/wow-forever/dungeon-tier-sets-and-full-tier-dungeon-set-quest-chain-guide-in-wow-forever) ;
   textes écrits pour l'addon.
-- **Liste JcJ de la page Meilleur équipement (BisConsensus.lua, BIS_PVP)** : « Data from ForeverDB » — section « Gear at level 60 » des guides JcJ de foreverdb.net (relevée le 18/12/2026), publiée sous licence GNU GPL v3 (https://foreverdb.net/about). Les objets y sont rangés par les poids de stats JcJ propres à ForeverDB ; l'addon la reprend en attendant une source JcJ plus sûre. ForeverDB n'est pas associé à ce projet.
+- **Liste JcJ de la page Meilleur équipement (BisConsensus.lua, BIS_PVP)** : « Data from ForeverDB » — section « Gear at level 60 » des guides JcJ de foreverdb.net (relevée le 18/12/2026), publiée sous licence GNU GPL v3 (https://foreverdb.net/about). Les objets y sont rangés par les poids de stats JcJ propres à ForeverDB ; l'addon la reprend en attendant une source JcJ plus sûre. Ces poids (« PvP stat weights » de chaque guide, relevés le 22/12/2026 ; PVP_WEIGHTS) servent aussi aux scores quand le joueur choisit JcJ, convertis pour compter le toucher, le critique, la hâte et l'expertise par 1 %. ForeverDB n'est pas associé à ce projet.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos

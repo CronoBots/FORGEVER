@@ -894,8 +894,8 @@ end
 -- Liste suivie (page Meilleur équipement, propre à chaque jeu de talents) : « pre » avant raid (par défaut, sans le butin
 -- de raid), « raid » avec le butin de raid (BisConsensus.lua, BIS_RAID : WoWSims, Icy Veins, Method et Wowhead ; une spé sans liste de raid
 -- est classée par ses poids de stats), « pvp » les récompenses JcJ de ta classe et les pièces de la liste JcJ de ForeverDB
--- (BIS_PVP, poids de stats JcJ propres au site, en attendant une vraie source JcJ ; choix du 18/12/2026), rangées par tes
--- poids de stats, la tête de liste de ForeverDB en premier
+-- (BIS_PVP, poids de stats JcJ propres au site, en attendant une vraie source JcJ ; choix du 18/12/2026), rangées par les
+-- poids JcJ de ta spé (PVP_WEIGHTS), la tête de liste de ForeverDB en premier
 local MODES = { raid = true, pvp = true }
 function ns:BisMode()
   local t = self.db and self.db.bisMode
@@ -930,6 +930,12 @@ local function mayHead(key, id)
     cited[mode .. key] = s
   end
   return s[id]
+end
+-- L'objet compte-t-il dans le choix suivi (gains, « du meilleur équipement », étoiles) ? Avant raid : pas le butin de raid.
+-- JcJ : tout ce qui est hors raid, les récompenses JcJ et les pièces de la liste JcJ.
+function ns:InGearMode(d, key)
+  local mode = self:BisMode()
+  return mode == "raid" or not isRaidItem(d) or (mode == "pvp" and (isPvPItem(d) or mayHead(key or self:GetProfileKey(), d.id))) or false
 end
 local function headSet(self, key)
   local mode = self:BisMode()
@@ -1003,7 +1009,7 @@ local function groupList(self, g, key)
           seen[d.id] = true
           -- (liste d'avant raid : sans le butin de raid)
           local raid = isRaidItem(d)
-          local keep = mode == "raid" or (mode == "pre" and not raid) or (mode == "pvp" and (isPvPItem(d) or mayHead(key, d.id)))
+          local keep = self:InGearMode(d, key)
           local sc = keep and self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
           if ns.isNum(sc) then
             local x = { id = d.id, s = sc } -- (bis et raid seulement quand c'est vrai : moins de mémoire)
@@ -1276,13 +1282,9 @@ function ns:SlotRank(link, key)
   key = key or self:GetProfileKey()
   local g, entry = groupEntry(self, link, key)
   if not g then return nil end
-  -- Liste d'avant raid : le butin de raid n'y a pas de rang ; liste JcJ : les récompenses JcJ et la liste de ForeverDB
-  local mode = self:BisMode()
-  if mode ~= "raid" then
-    local d = ns.DBItem(ns.GetItemID(link))
-    if d and ((mode == "pre" and isRaidItem(d)) or (mode == "pvp" and not isPvPItem(d) and not mayHead(key, ns.GetItemID(link)))) then return nil end
-    if not d and mode == "pvp" then return nil end
-  end
+  -- Avant raid et JcJ : le butin de raid n'y a pas de rang (sauf, en JcJ, les pièces de la liste de ForeverDB)
+  local d = ns.DBItem(ns.GetItemID(link))
+  if d and not self:InGearMode(d, key) then return nil end
   local scores = entry.list
   if #scores == 0 then return nil end
   local mine = self:RankScore(link, key)
@@ -1336,11 +1338,12 @@ function ns:SlotTop(n, key)
 end
 
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
-function ns:BestInGame(n, key)
+-- (seulement les objets du choix suivi, avant raid, raid ou JcJ ; all : tout ce que tu peux porter, butin de raid compris)
+function ns:BestInGame(n, key, all)
   n = n or 3
   key = key or self:GetProfileKey()
   -- Cache par spé : l'avancement envoyé à la guilde se calcule pour la spé principale, le guide pour la spé active
-  local cache, ck = self._bestInGame, key .. "#" .. n
+  local cache, ck = self._bestInGame, key .. "#" .. n .. (all and "+" or "")
   local idx = self:WearableIndex() -- refait au changement de niveau, de jour, de rang JcJ ou avec l'ambidextrie
   if not (cache and cache.gen == self.valGen and cache.idx == idx) then
     cache = { gen = self.valGen, idx = idx }; self._bestInGame = cache
@@ -1371,7 +1374,7 @@ function ns:BestInGame(n, key)
       end
       if not skip then
         for _, d in ipairs(idx.byLoc[loc] or {}) do
-          if not worn[d.id] and not (g.key == "oh" and d.unique and d.id == takenUnique) then
+          if not worn[d.id] and (all or self:InGearMode(d, key)) and not (g.key == "oh" and d.unique and d.id == takenUnique) then
             local ref = "wfo:" .. d.id
             local new, old
             if loc == "INVTYPE_WEAPON" then

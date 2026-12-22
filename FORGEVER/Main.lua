@@ -180,7 +180,7 @@ local function Flush()
     end
     C_Timer.After(1.5, again)
     C_Timer.After(5, again)
-  end
+  elseif d.profil then ns:UpdateCharacterSheet() end -- (étoiles et enchantements de l'autre spé)
   if d.quest then ns:CheckQuestRewards() end
   if d.questoffer then ns:CheckQuestOffer() end
   -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)

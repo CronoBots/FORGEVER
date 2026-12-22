@@ -1148,6 +1148,25 @@ function ns:SpecChoices()
   return list, st
 end
 
+-- Ce que tu prépares : avant raid, raid ou JcJ (BisMode, Items.lua). Un seul choix, gardé pour chaque jeu de talents ;
+-- classements, étoiles, gains, sacs et enchantements le suivent (demandé le 22/12/2026)
+ns.GEAR_MODES = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" } }
+function ns.GearModeName(m)
+  m = m or ns:BisMode()
+  for _, x in ipairs(ns.GEAR_MODES) do if x[1] == m then return x[2] end end
+end
+-- Spé ou choix changé : tout ce qui est affiché hors de la fenêtre FORGEVER est redessiné (fiche du personnage, sacs)
+function ns:GearChoiceChanged()
+  if self.RefreshUI then self:RefreshUI() end
+  if self._DungeonSpecChanged then pcall(self._DungeonSpecChanged) end
+  if self.ScheduleBagArrows then pcall(self.ScheduleBagArrows, self) end
+  if self.UpdateCharacterSheet then pcall(self.UpdateCharacterSheet, self) end
+end
+function ns:PickGearMode(m)
+  if m ~= self:BisMode() then self:SetBisMode(m); self:GearChoiceChanged() end
+  if self.RefreshHub then pcall(self.RefreshHub, self) end
+end
+
 -- Choix dans le menu : « AUTO » ou une spé ; un mot à l'écran, fenêtre redessinée
 function ns:PickSpec(key)
   if key == "AUTO" then self:SetOverride(nil) else self:SetOverride(key) end
@@ -1260,9 +1279,7 @@ function ns:SetOverride(key)
   end
   self.db.overrideTree[self:TalentGroupKey()] = tree
   self:InvalidateCaches("profil")
-  if self.RefreshUI then self:RefreshUI() end
-  -- Fenêtre du donjon ouverte : gains recalculés pour la spé choisie
-  if self._DungeonSpecChanged then pcall(self._DungeonSpecChanged) end
+  self:GearChoiceChanged() -- (fenêtre du donjon, sacs, étoiles : recalculés pour la spé choisie)
   return true
 end
 
@@ -1331,10 +1348,16 @@ local function levelWeights(self, key, w)
   self._lvlW[key] = { lvl = lvl, base = w, w = out }
   return out
 end
+-- Tes propres poids : un jeu pour le JcE, un autre pour le JcJ (« … |pvp »), chacun gardé quand tu changes de choix
+local function ownKey(self, key) return self.BisMode and self:BisMode() == "pvp" and (key .. "|pvp") or key end
 function ns:GetWeights(key)
   key = key or self:GetProfileKey()
-  local custom = self.db and self.db.weights[key]
+  local ok = ownKey(self, key)
+  local custom = self.db and self.db.weights[ok]
   if custom then return custom, true end
+  -- Choix JcJ : les poids JcJ de la spé (BisConsensus.lua, PVP_WEIGHTS), valables à tout niveau
+  local pvp = ok ~= key and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key]
+  if pvp then return pvp, false end
   local p = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local w = p.w
   -- Intelligence ajustée à ton usage du mana (classes physiques), voir Mana.lua
@@ -1355,12 +1378,12 @@ function ns:GetWeights(key)
 end
 
 function ns:SetWeights(key, weights)
-  self.db.weights[key] = weights
+  self.db.weights[ownKey(self, key)] = weights
   self:InvalidateCaches("poids")
 end
 
 function ns:ResetWeights(key)
-  self.db.weights[key] = nil
+  self.db.weights[ownKey(self, key)] = nil
   self:InvalidateCaches("poids")
 end
 

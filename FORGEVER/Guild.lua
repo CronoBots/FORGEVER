@@ -1051,8 +1051,9 @@ function ns:UpdateMyRecord()
   local msKey = ns.ProfileKeyOfSpec(class, rec.ms, activeKey) or activeKey
   local tree = ns._TreeOfKey
   local inMS = msKey == activeKey or (tree and tree(msKey) ~= nil and tree(msKey) == tree(activeKey))
-  local ok, p = pcall(self.Progress, self, msKey)
-  if ok and p then
+  local ok, p = pcall(self.Progress, self, msKey, true)
+  if ok and p and self:BisMode() == "pvp" and rec.pct then rec.ilvl = p.ilvl -- (choix JcJ : la dernière mesure JcE reste)
+  elseif ok and p then
     rec.ilvl = p.ilvl
     -- Valeur gardée spé par spé (mesurée quand la spé était jouée)
     rec.pctBy = type(rec.pctBy) == "table" and rec.pctBy or {}

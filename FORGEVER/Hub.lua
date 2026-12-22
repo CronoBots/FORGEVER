@@ -2674,7 +2674,7 @@ local function buildArmory(f)
   sb:SetSize(200, 18); sb:SetPoint("TOPLEFT", a.header, "BOTTOMLEFT", 0, -1); sb:SetFrameLevel(top:GetFrameLevel() + 12)
   sb.text = text(sb, "GameFontHighlight", 13); sb.text:SetPoint("LEFT")
   function sb:Look(on) self.text:SetTextColor(rgb(on and accent() or skin().text)) end
-  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé", 1, 0.82, 0); GameTooltip:Show() end)
+  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé, JcE ou JcJ", 1, 0.82, 0); GameTooltip:Show() end)
   sb:SetScript("OnLeave", function(self) self:Look(false); GameTooltip:Hide() end)
   sb:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
   for _, t in ipairs({ a.name, a.header, sb.text }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
@@ -2844,7 +2844,7 @@ local function updateArmory(keepModel)
   a.ring:SetVertexColor(rgb(acc))
   ns.SetShownText(a.name, ns:PlayerFullName() or ""); a.name:SetTextColor(rgb(acc))
   a.header:SetText(string.format("Niveau %d", UnitLevel("player") or 0) .. "  " .. (cc and string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), cls or "") or cls or ""))
-  a.spec.text:SetText(spec ~= "" and (ns.Tr(spec) .. "  ▼") or ""); a.spec:Look(false); a.spec:SetShown(spec ~= "")
+  a.spec.text:SetText(spec ~= "" and (ns.Tr(spec) .. " · " .. ns.Tr(ns.GearModeName()) .. "  ▼") or ""); a.spec:Look(false); a.spec:SetShown(spec ~= "")
   if not keepModel then
     -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
     -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
@@ -5390,9 +5390,14 @@ function ns:OpenSpecMenu(anchor)
   end
   local s, a = skin(), accent()
   m.box:SetColors(s.panel, s.border)
-  m.title:SetText("Ta spécialisation"); m.title:SetTextColor(rgb(s.text))
+  m.title:SetText("Ta spécialisation et ton objectif"); m.title:SetTextColor(rgb(s.text))
   m.note:SetText("Elle décide des statistiques, de l'équipement et des talents conseillés."); m.note:SetTextColor(rgb(s.muted))
   local entries, st = self:SpecChoices()
+  -- Puis ce que tu prépares : avant raid, raid ou JcJ
+  for i, c in ipairs(ns.GEAR_MODES) do
+    entries[#entries + 1] = { mode = c[1], label = c[1] == "pvp" and "JcJ, contre des joueurs" or c[1] == "raid" and "Raid, contre des monstres" or "Avant raid, contre des monstres",
+      checked = self:BisMode() == c[1], gap = i == 1 }
+  end
   for _, r in ipairs(m.rows) do r:Hide() end
   for _, l in ipairs(m.lines) do l:Hide() end
   local y, width, nl = -46, math.max(260, math.ceil((m.note:GetStringWidth() or 0) + 24)), 0
@@ -5436,7 +5441,8 @@ function ns:OpenSpecMenu(anchor)
     if auto then need = math.max(need, 28 + (r.sub:GetStringWidth() or 0) + 14) end
     width = math.max(width, math.ceil(need))
     local key = e.key
-    r:SetScript("OnClick", function() m:Hide(); ns:PickSpec(key) end)
+    local mode = e.mode
+    r:SetScript("OnClick", function() m:Hide(); if mode then ns:PickGearMode(mode) else ns:PickSpec(key) end end)
     r:Show()
     y = y - h
   end

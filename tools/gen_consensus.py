@@ -280,6 +280,41 @@ for prof in sorted(set(pvp_done)):
 out.append("}")
 for a, b in sorted(PVP_ALIAS.items()):
     if b in pvp_done: out.append(f"ns.BIS_PVP.{a} = ns.BIS_PVP.{b}")
+
+# Poids de stats JcJ (22/12/2026) : les chiffres que ForeverDB publie sous « PvP stat weights », avec lesquels il range la
+# liste ci-dessus. Le site compte par point ; l'addon compte le toucher, le critique, la hâte et l'expertise par 1 %
+# (RATING_FALLBACK de Data.lua). 1 point d'Endurance = 10 points de vie (règle du jeu) ; en forme farouche, la puissance
+# d'attaque des formes vaut la puissance d'attaque. « Bonus Armor » est compté dans l'armure ; la puissance d'attaque
+# contre les humanoïdes n'est pas une stat lue par l'addon.
+PVP_STAT = {"weapon DPS": "DPS", "hit": "HIT", "crit": "CRIT", "haste": "HASTE", "expertise": "EXP", "Strength": "STR",
+            "Agility": "AGI", "Stamina": "STA", "Intellect": "INT", "Spirit": "SPI", "attack power": "AP",
+            "ranged attack power": "RAP", "spell power": "SP", "spell damage": "SPDMG", "healing": "HEAL", "armor": "ARMOR",
+            "defense": "DEF", "dodge": "DODGE", "parry": "PARRY", "block": "BLOCK", "block value": "BLOCKVAL",
+            "mana per 5 sec": "MP5", "Health per 5 sec": "HP5", "Spell Penetration": "SPEN",
+            "Arcane Damage Done": "SPARC", "Fire Damage Done": "SPFIRE", "Frost Damage Done": "SPFROST",
+            "Holy Damage Done": "SPHOLY", "Nature Damage Done": "SPNAT", "Shadow Damage Done": "SPSHA"}
+PVP_SKIP = {"Bonus Armor", "Attack Power Vs Humanoid"}
+PER_PCT = {"HIT": 10, "CRIT": 14, "HASTE": 10, "EXP": 10}
+out += ["", "-- Poids de stats JcJ de ForeverDB (mêmes unités que PROFILES : toucher, critique, hâte, expertise par 1 %)", "ns.PVP_WEIGHTS = {"]
+pvp_w = {}
+for d in pvp_guides.values():
+    for spec, sd in d["specs"].items():
+        if spec not in PVP_PROF or not sd.get("weights"): continue
+        w = {}
+        for name, v in sd["weights"].items():
+            if name in PVP_SKIP: continue
+            if name not in PVP_STAT: sys.exit(f"JcJ : stat inconnue « {name} » ({spec})")
+            k = PVP_STAT[name]
+            w[k] = round(v * PER_PCT.get(k, 1), 4)
+        w["HP"] = round(w.get("STA", 0) / 10, 4)
+        if spec == "feral-druid": w["FAP"] = w["AP"]
+        pvp_w[PVP_PROF[spec]] = w
+for prof, w in sorted(pvp_w.items()):
+    out.append(f"  {prof} = {{ " + ", ".join(f"{k} = {v:g}" for k, v in sorted(w.items())) + " },")
+out.append("}")
+for a, b in sorted(PVP_ALIAS.items()):
+    # (le Shockadin suit la liste du paladin Sacré, mais frappe en mêlée : pas ses poids de soigneur)
+    if b in pvp_w and a != "PALADIN_SHOCK": out.append(f"ns.PVP_WEIGHTS.{a} = ns.PVP_WEIGHTS.{b}")
 out += [""]
 fx += ["}", ""]
 open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))

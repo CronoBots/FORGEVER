@@ -80,6 +80,11 @@ par `gen_consensus.py` comme tout objet absent de la base. Licence : GNU GPL v3,
 Les variantes (Fureur deux mains, ours, Givrefeu…) reprennent la liste de leur spé de base. Relevé : script de console
 lancé sur chaque page (titres H4 de la section, liens `/item/<id>`), comme pour Wowhead.
 
+Poids JcJ (depuis le 22 décembre 2026) : champ `weights` de chaque spé, recopié du bloc « PvP stat weights » de la même
+page (`details.pg-weights .chip` : valeur, nom de la stat). La page doit être ouverte dans le navigateur : relue par
+`fetch`, elle arrive sans ce bloc. `gen_consensus.py` les convertit en `ns.PVP_WEIGHTS` ; `test_choix_jcj.lua` contrôle les
+unités en vérifiant que l'addon range les objets cités comme le site (89 % au relevé).
+
 ## Sources examinées et écartées (8 décembre 2026)
 
 | Source | Raison |

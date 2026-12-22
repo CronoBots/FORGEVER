@@ -92,11 +92,12 @@ for _, g in ipairs(ns:SlotTop(5)) do
   for _, x in ipairs(g.items) do
     local d = ns.DBItem(x.id); nPvp = nPvp + 1
     if listed[x.id] then nFdb = nFdb + 1
-    elseif not (d and d.src:sub(1, 1) == "p") then onlyPvp = false end
+    elseif not (d and ns:InGearMode(d)) or d.src:match("^d:2159:") then onlyPvp = false end
   end
 end
 check("JcJ : liste de ForeverDB pour la spé", pvpList ~= nil)
-check("JcJ : uniquement des récompenses JcJ et des pièces de la liste ForeverDB", onlyPvp and nPvp > 0 and nFdb > 0, nPvp .. "/" .. nFdb)
+-- (22/12/2026 : tout ce qui est hors raid, rangé par les poids JcJ ; du raid, seulement ce que cite ForeverDB)
+check("JcJ : pas de butin de raid hors de la liste ForeverDB", onlyPvp and nPvp > 0 and nFdb > 0, nPvp .. "/" .. nFdb)
 local headId
 for _, g in ipairs(ns:SlotTop(5)) do if g.items[1] and listed[g.items[1].id] and ns:IsRankBis(g.items[1].id) then headId = g.items[1].id break end end
 check("JcJ : la tête de liste de ForeverDB est en tête, raison nommée", headId and ns:BisReason(headId) == "liste JcJ de ForeverDB", headId and ns:BisReason(headId))

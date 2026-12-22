@@ -424,7 +424,9 @@ PAGE_FUNCS.home = function()
   local sw = h.sub.GetUnboundedStringWidth and h.sub:GetUnboundedStringWidth()
   h.spec:SetWidth(math.min((ns.isNum(sw) and sw or 200) + 18, HERO_W - 2 * PADC)); h.spec.arrow:SetTextColor(rgb(t.label))
   h.pct:SetText(string.format("%.0f %%", p.pct or 0)); h.pct:SetTextColor(rgb(s.text))
-  h.pctSub:SetText(string.format("du meilleur équipement, iLvl %.1f", p.ilvl or 0)); h.pctSub:SetTextColor(rgb(t.label))
+  local mode = ns:BisMode()
+  h.pctSub:SetText(string.format(mode == "pvp" and "du meilleur équipement JcJ, iLvl %.1f" or mode == "raid" and "du meilleur équipement de raid, iLvl %.1f"
+    or "du meilleur équipement avant raid, iLvl %.1f", p.ilvl or 0)); h.pctSub:SetTextColor(rgb(t.label))
   h.track:SetVertexColor(1, 1, 1, 0.14)
   h.fill:SetVertexColor(rgb(a)); h.fill:SetWidth(math.max(2, math.min(1, (p.pct or 0) / 100) * (HERO_W - 2 * PADC)))
   local hist = ns.db.history and ns.db.history[ns.charKey] or {}

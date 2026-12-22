@@ -127,11 +127,13 @@ function ns:EquippedScore(key)
 end
 
 -- key : spé pour laquelle mesurer l'avancement (par défaut la spé active ; la fiche de guilde passe la spé principale)
-function ns:Progress(key)
+-- all : contre tout ce qui existe, butin de raid compris (fiche de guilde, historique : même mesure pour tous, quel que
+-- soit ton choix) ; sinon contre le choix suivi (avant raid, raid ou JcJ)
+function ns:Progress(key, all)
   key = key or self:GetProfileKey()
   local cur = self:EquippedScore(key)
   local gain, slotsTotal, slotsBest = 0, 0, 0
-  local res = self:BestInGame(1, key)
+  local res = self:BestInGame(1, key, all)
   -- Meilleure main droite à deux mains : la main gauche n'est plus portée, son gain ne s'ajoute pas
   local mhTwoH = false
   for _, r in ipairs(res) do
@@ -156,10 +158,12 @@ function ns:RecordProgress()
   self.db.history = self.db.history or {}
   local h = self.db.history[self.charKey]
   if not h then h = {}; self.db.history[self.charKey] = h end
-  local ok, p = pcall(self.Progress, self)
+  local ok, p = pcall(self.Progress, self, nil, true)
   if not ok then return end
   local today = date("%Y-%m-%d")
   local last = h[#h]
+  -- Choix JcJ : l'historique garde ta dernière mesure JcE (les deux ne se comparent pas)
+  if self:BisMode() == "pvp" and last and last.pct then p.score, p.pct = last.score or p.score, last.pct end
   local entry = { d = today, ilvl = math.floor(p.ilvl * 10 + 0.5) / 10, score = math.floor(p.score + 0.5),
     pct = math.floor(p.pct + 0.5), lvl = UnitLevel("player") }
   if last and last.d == today then h[#h] = entry else h[#h + 1] = entry end
