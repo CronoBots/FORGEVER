@@ -31,6 +31,7 @@ ns.ConfortDefine("cadres", "Barre d'infos", {
   { key = "infoBarReset", parent = "infoBar", kind = "action", button = "Remettre", label = "Remettre la barre en haut de l'écran", desc = "Si tu l'as perdue de vue.",
     run = function() if ns.db.toolBar then ns.db.toolBar.pos = nil end; if place then place() end end },
   { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false },
+  { key = "infoBarBG", parent = "infoBar", label = "Cachée en champ de bataille", desc = "Elle laisse la place au score du jeu, et revient à la sortie.", def = true },
   { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", fromOfa = nearest(DELAYS),
     hide = function() return ns:Confort("infoBarPinned") and true or false end },
   { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", fromOfa = nearest(SIZES) },
@@ -885,7 +886,14 @@ local function create()
   return b
 end
 
-ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha", "infoBarColor", "infoBarClock" }, function(on)
+-- (en champ de bataille, elle couvrait la ligne du score, 22/12/2026)
+local function away()
+  if not ns:ConfortOn("infoBarBG") or not IsInInstance then return false end
+  local ok, _, kind = pcall(IsInInstance)
+  return ok and kind == "pvp"
+end
+local function apply(on)
+  on = on and not away()
   active = on
   if not on then
     listen()
@@ -901,7 +909,11 @@ ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "in
   place(); bar:Show()
   dirty.all = true
   setFolded(false) -- toujours dépliée d'abord : le joueur voit ce qu'il vient de régler
+end
+ns.ConfortWhen({ "infoBar", "infoBarBG", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha", "infoBarColor", "infoBarClock" }, function(on)
+  apply(ns:ConfortOn("infoBar"))
 end)
+ns.ConfortEvent("infoBar", "PLAYER_ENTERING_WORLD", function() if active == away() then apply(true) end end)
 ns._InfoBar = function() return bar, folded, texts end -- (tests)
 ns._InfoBarTick = tick
 

@@ -160,6 +160,8 @@ DonjonCarte.lua
 HubPlan.lua
 HubMetiersAccueil.lua
 HubAccueil.lua
+Navigation.lua
+Comparer.lua
 HubSaves.lua
 HubReals.lua
 HubEnsembles.lua

@@ -157,7 +157,8 @@ local function marksOf(b)
     if k <= 2 then t:SetHeight(2) else t:SetWidth(2) end
     m.set[k] = t
   end
-  m.all = { m.red, m.fade, m.grey, m.glow, m.lvl, m.boe, m.set[1], m.set[2], m.set[3], m.set[4] }
+  m.no = b:CreateTexture(nil, "OVERLAY", nil, 6); m.no:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady"); m.no:SetSize(14, 14); m.no:SetPoint("BOTTOMRIGHT", icon or b, "BOTTOMRIGHT", 0, 0) -- (signe en plus du rouge)
+  m.all = { m.red, m.fade, m.grey, m.glow, m.lvl, m.boe, m.set[1], m.set[2], m.set[3], m.set[4], m.no }
   for _, x in ipairs(m.all) do x:Hide() end
   marks[b] = m
   return m
@@ -188,6 +189,7 @@ local function paint(b, bag, slot)
   if grey then m.grey:SetTexture(i.iconFileID); m.grey:SetDesaturated(true); m.grey:Show() else m.grey:Hide() end
   if lvl then m.lvl:SetText(tostring(math.floor(lvl + 0.5))); m.lvl:Show() else m.lvl:Hide() end
   m.red:SetShown(red and true or false)
+  m.no:SetShown(red and on("colorSigns") and true or false)
   m.fade:SetShown(fade and true or false)
   m.glow:SetShown(glow)
   if m.anim then if glow then m.anim:Play() else m.anim:Stop() end end

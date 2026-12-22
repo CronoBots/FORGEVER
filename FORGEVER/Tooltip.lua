@@ -74,7 +74,7 @@ local function totalWorn(key)
   return v
 end
 ns._TotalWorn = totalWorn -- (tests)
-local function gainText(diff, pct, key)
+local function gainBare(diff, pct, key)
   local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
   local mode = ns.Confort and ns:Confort("tipMode") or "item"
   if mode ~= "item" and key then
@@ -86,6 +86,12 @@ local function gainText(diff, pct, key)
     end
   end
   return string.format("|cff%s%+.1f (%+.0f %%)|r", color, diff, pct)
+end
+-- Réglages › Apparence › Signes en plus des couleurs : une flèche du jeu (sa police n'a pas les triangles)
+local function gainText(diff, pct, key)
+  local t = gainBare(diff, pct, key)
+  if math.abs(diff) <= 0.05 or not (ns.ConfortOn and ns:ConfortOn("colorSigns")) then return t end
+  return "|TInterface\\Buttons\\Arrow-" .. (diff > 0 and "Up" or "Down") .. "-Up:12:12|t " .. t
 end
 
 -- Lignes ajoutées à l'infobulle, mises en cache par lien (l'infobulle est redessinée très souvent)

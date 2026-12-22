@@ -196,6 +196,7 @@ PAGE_FUNCS.sets = function()
       for _, r in ipairs(rows) do list[#list + 1] = r end
     end
   end
+  ns._SetsAll = function() S.started = false; ns:ShowHub("sets") end
   showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
 end
 end)

@@ -143,10 +143,24 @@ end
 -- Un sujet coupé n'a pas de carte ; la suivante de la liste prend sa place.
 ---------------------------------------------------------------------------
 local MAX_CARDS = 6
+local wantAuto
 local function wantCards()
+  -- Pages épinglées d'abord (Navigation.lua) : la carte habituelle si elle existe, sinon une carte à leur nom
+  local auto, out, seen = wantAuto(), {}, {}
+  for _, p in ipairs(HX.pins and HX.pins() or {}) do
+    local c
+    for _, a in ipairs(auto) do if a.page == p.key then c = a end end
+    seen[p.key] = true
+    out[#out + 1] = c or { page = p.key, title = p.name, value = p.where, hint = "Page épinglée", icon = p.icon }
+  end
+  for _, a in ipairs(auto) do if not seen[a.page] then out[#out + 1] = a end end
+  for i = #out, MAX_CARDS + 1, -1 do out[i] = nil end
+  return out
+end
+function wantAuto()
   local out = {}
   local function add(page, title, value, hint, icon, color)
-    if value and ns.PageOn(page) and #out < MAX_CARDS then
+    if value and ns.PageOn(page) then
       out[#out + 1] = { page = page, title = title, value = value, hint = hint, icon = ICON .. icon, color = color }
       return true
     end

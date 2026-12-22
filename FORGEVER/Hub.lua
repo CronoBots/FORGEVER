@@ -552,11 +552,15 @@ local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = {
 -- personnalisée reste parfois invisible (rien n'est redessiné tant qu'il ne change pas). On les repose
 -- quelques instants après l'affichage (voir refreshFonts).
 local allTexts = setmetatable({}, { __mode = "k" })
+-- Réglages › Apparence › Taille du texte : un ou deux points de plus pour ce qui se lit (les grands titres ne bougent pas)
+HX.textUp = 0
+function HX.textSize(size) return size >= 10 and size <= 16 and size + HX.textUp or size end
 local function setFont(obj, kind, size)
   -- (police changée après la création : retenue, sinon refreshFonts remettait celle du départ et les titres de section
   -- changeaient de taille à l'ouverture, 22/12/2026)
   local reg = allTexts[obj]
   if reg and (reg[1] ~= kind or reg[2] ~= size) then reg[1], reg[2], reg.ok = kind, size, nil end
+  if reg then size = HX.textSize(size) end
   local O = ns._Off -- (thème « Officiel » : la police des fenêtres du jeu)
   local ok, res = pcall(obj.SetFont, obj, (O and O.font) or FONT_FILES[kind] or FONT_FILES.regular, size, "")
   if ok and res ~= false then return end
@@ -571,10 +575,23 @@ local function text(parent, template, size, kind)
   local def = TEMPLATE_FONT[template] or TEMPLATE_FONT.GameFontHighlight
   size = size or def[2]
   if size == 10 or size == 11 then size = size + 1 end -- (21/12/2026 : rien de lu au-dessous de 12, 11 pour une note)
+  allTexts[fs] = { kind or def[1], size }
   setFont(fs, kind or def[1], size)
   fs:SetJustifyH("LEFT")
-  allTexts[fs] = { kind or def[1], size }
   return fs
+end
+-- Taille changée : tous les textes déjà créés la prennent
+function HX.setTextUp(n)
+  if n == HX.textUp then return end
+  HX.textUp = n
+  for fs, f in pairs(allTexts) do f.ok = nil; setFont(fs, f[1], f[2]) end
+end
+-- Réglages › Apparence › Signes en plus des couleurs : ▲ devant un gain, ▼ devant une perte
+HX.signs = false
+function HX.signed(t)
+  if not HX.signs or type(t) ~= "string" then return t end
+  if t:find("^%+%d") then return "▲ " .. t elseif t:find("^%-%d") then return "▼ " .. t end
+  return t
 end
 -- Échelle des textes de la fenêtre (21/12/2026) : cinq tailles, un usage chacune ; rien au-dessous de 12 pour ce qui se lit
 ns.UI = { display = { 30, "bold" }, title = { 20, "bold" }, section = { 15, "bold" }, body = { 14, "medium" }, meta = { 12, "regular" } }
@@ -1575,8 +1592,8 @@ local function itemDetail(d)
   -- Pour ta spé
   if ns.isNum(pct) or ns.isNum(diff) then
     local t
-    if ns.isNum(pct) and pct > 0.05 then t = GREEN .. string.format("+%.0f %% par rapport à ce que tu portes", pct) .. "|r"
-    elseif ns.isNum(pct) and pct < -0.05 then t = RED .. string.format("%.0f %% par rapport à ce que tu portes", pct) .. "|r"
+    if ns.isNum(pct) and pct > 0.05 then t = GREEN .. HX.signed(string.format("+%.0f %% par rapport à ce que tu portes", pct)) .. "|r"
+    elseif ns.isNum(pct) and pct < -0.05 then t = RED .. HX.signed(string.format("%.0f %% par rapport à ce que tu portes", pct)) .. "|r"
     else t = GREY .. "Équivalent à ce que tu portes|r" end
     if ns.isNum(diff) then t = t .. "\n" .. GREY .. string.format("%+.1f points de score", diff) .. "|r" end
     if db and db.stats and db.stats.INT and ns.ManaFactor then
@@ -2085,7 +2102,7 @@ local function fillRow(r, d)
     setSwitch(r.switch, d.toggle)
   else
     r.switch:Hide()
-    r.right:SetText(d.right or "")
+    r.right:SetText(HX.signed(d.right) or "")
     if d.rightColor == "accent" then r.right:SetTextColor(rgb(accent()))
     elseif d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
     r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
@@ -3271,7 +3288,9 @@ local function topButton(bar, n)
   b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
   b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
   b.badge:Hide()
-  b:SetScript("OnClick", n.click or function()
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnClick", n.click or function(_, btn)
+    if btn == "RightButton" then if HX.togglePin then HX.togglePin(n[1]) end return end -- (Navigation.lua)
     if n[1] == "recipes" and ns._CraftAll then ns._CraftAll() return end -- (toutes les recettes)
     ns:ShowHub(n[1])
   end)
@@ -4710,7 +4729,7 @@ local function fitToolbar()
   local normal = function(b) return (b.style == "tab" and 22 or (b.style == "ghost" and 16 or 28)) + b.arrowW end
   local tight = function(b) return (b.style == "tab" and 12 or (b.style == "ghost" and 8 or 16)) + b.arrowW end
   -- Le titre garde sa place (320 au plus : le nom d'un donjon), les boutons ont le reste
-  local avail = BODY_W - x0 - (byTabs and 0 or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) - 24
+  local avail = BODY_W - x0 - (byTabs and 0 or math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) - (HX.starOn and 50 or 24)
   local pad, mul, scale = normal, 1, 1
   if total(pad, mul) > avail then
     pad, mul = tight, 0.5
@@ -4866,7 +4885,7 @@ local function showRows(list, emptyText)
     if right then y2 = y2 + h elseif at == 0 then y1 = y1 + h end
   end
   ns._FreeEmpty(#list == 0 and emptyText)
-  if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)) end
+  if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)); HX.emptyAct(emptyText) end
   -- Compteur de la barre de recherche : lignes trouvées (sans les titres de section)
   local sb = hub.searchBox
   if sb and sb.count then
@@ -4880,7 +4899,38 @@ local function showRows(list, emptyText)
 end
 
 -- Texte libre : en haut à gauche (texte d'une page), ou au milieu sous une icône (liste vide)
+-- Liste vide : un bouton sous le message mène à ce qu'on peut faire (22/12/2026). { début du message, nom du bouton, page
+-- à ouvrir ou fonction }
+HX.EMPTY = {
+  { "Rien ne t'améliore pour l'instant", "Voir ce qui arrive", "upcoming" },
+  { "Rien d'annoncé qui t'améliore", "Voir les améliorations d'aujourd'hui", "upgrades" },
+  { "Ta liste est vide", "Voir mes améliorations", "upgrades" },
+  { "Aucune recette lue pour ce métier", "Trouver un maître", "masters" },
+  { "Tu connais déjà toutes les recettes", "Voir les maîtres", "masters" },
+  { "Rien à apprendre chez ton maître", "Voir mes talents", "talents" },
+  { "Aucun objet ne correspond à", "Effacer la recherche", function() hub.searchBox:SetText(""); hub.query = nil; ns:ShowHub("lookup") end },
+  { "Rien ici n'améliore ta spé", "Voir tout le butin", function() hub.instMine = false; ns:ShowHub("instances") end },
+  { "Aucune amélioration en vente", "Voir où les trouver", "upgrades" },
+  { "Aucun ensemble commencé", "Voir tous les ensembles", function() ns._SetsAll() end },
+  { "Aucune instance à ton niveau", "Voir toutes les instances", function() hub.instFilter = "all"; ns:ShowHub("instances") end },
+}
+function HX.emptyAct(msg)
+  for _, e in ipairs(HX.EMPTY) do
+    if msg:sub(1, #e[1]) == e[1] and (type(e[3]) == "function" or ns.PageOn(e[3])) then
+      local b = HX.emptyBtn
+      if not b then b = makeButton(hub.content, "", 180, 30, nil, "secondary"); HX.emptyBtn = b end
+      b:SetLabel(e[2])
+      local tw = b.text:GetStringWidth()
+      b:SetWidth(math.max(160, math.ceil(ns.isNum(tw) and tw or 140) + 36))
+      b:ClearAllPoints(); b:SetPoint("TOP", hub.free, "BOTTOM", 0, -16)
+      b:SetScript("OnClick", function() if type(e[3]) == "function" then HX.resetScroll(); e[3]() else ns:ShowHub(e[3]) end end)
+      b:Restyle(); b:Show()
+      return
+    end
+  end
+end
 function ns._FreeEmpty(empty)
+  if HX.emptyBtn then HX.emptyBtn:Hide() end
   local fr, ic = hub.free, hub.emptyIcon
   fr:ClearAllPoints()
   if empty then
