@@ -80,6 +80,7 @@ check("torse enchanté : case avec l'icône de l'enchantement", chest:IsShown() 
   and type(chest.title) == "string" and chest.title ~= "" and not chest.icon._desat)
 local C = ns.ENCH_SHEET_EDGES
 local function edgeIs(box, c) local e = box.edge._rgb; return e and e[1] == c[1] and e[2] == c[2] and e[3] == c[3] end
+check("étoile de la case : seulement le meilleur", chest.star:IsShown() == (adv[5].top and true or false))
 check("torse enchanté : contour bleu", edgeIs(chest, C.on) and (chest.state == "best" or chest.state == "better"))
 -- Image officielle (capture du 10/12/2026) : le métier d'Enchantement pour un enchantement d'enchanteur, l'objet posé
 -- pour un renfort ou une lunette ; jamais l'icône du sort de l'effet (logo « W » de Forever quand il n'en a pas)

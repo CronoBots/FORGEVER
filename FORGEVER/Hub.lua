@@ -2212,7 +2212,9 @@ local function makeSlot(parent, slot, side)
     if button == "RightButton" and ns.ShowEnchantList then ns:ShowEnchantList(slot) return end
     hub.planTab = "detail"; hub.selKey = "slot:" .. slot; ns:ShowHub("gear")
   end)
-  e:Hide()
+  e.star = e:CreateTexture(nil, "OVERLAY", nil, 4); e.star:SetSize(12, 12); e.star:SetPoint("CENTER", e, "TOPRIGHT", -1, -1)
+  if not (e.star.SetAtlas and pcall(e.star.SetAtlas, e.star, "PetJournal-FavoritesIcon")) then e.star:SetTexture("Interface\\Common\\FavoritesIcon") end
+  e.star:Hide(); e:Hide()
   b.ench = e
   -- Sur un calque au-dessus du personnage 3D (son arme passait par-dessus les pourcentages)
   -- Gain possible : petit, en bas de la pièce (comme la fiche du jeu), pour laisser la place au personnage
@@ -3005,6 +3007,7 @@ local function updateArmory(keepModel)
       local c = ns.ENCH_BOX_COLORS[box.state] or ns.ENCH_BOX_COLORS.best
       e.edge:SetVertexColor(c[1], c[2], c[3], 1)
       e.title, e.sub = box.title, box.sub
+      e.star:SetShown(box.top and true or false) -- (le meilleur enchantement pour ta spé et ton objectif)
       e:Show()
     elseif e then
       e:Hide()

@@ -211,7 +211,9 @@ local function slotMarks(button, slot)
   end)
   e:SetScript("OnLeave", function() GameTooltip:Hide() end)
   e:SetScript("OnClick", function() if ns.ShowHubSlot then ns:ShowHubSlot(slot) end end)
-  e:Hide()
+  e.star = e:CreateTexture(nil, "OVERLAY", nil, 4); e.star:SetSize(12, 12); e.star:SetPoint("CENTER", e, "TOPRIGHT", -1, -1)
+  setIcon(e.star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
+  e.star:Hide(); e:Hide()
   button.WFOEnchBox = e
   local pop = button.popoutButton
   if type(pop) == "table" and pop.HookScript then
@@ -406,6 +408,7 @@ function ns:UpdateCharacterSheet()
         box.edge:SetColorTexture(c[1], c[2], c[3], 0.9)
         box.state = info.state
         box.title, box.sub = info.title, info.sub
+        box.star:SetShown(info.top and true or false)
         -- (page des ensembles du jeu ouverte : sa flèche de choix est au même endroit, elle passe d'abord)
         local pop = button.popoutButton
         box:SetShown(not (type(pop) == "table" and pop:IsShown()))

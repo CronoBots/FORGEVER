@@ -209,6 +209,7 @@ function ns:EnchantAdvice()
     local link = e.links[slot]
     if link and self:IsEnchantable(slot, link) then
       local best, bs, cur, cs, curId = self:BestEnchant(slot, link)
+      local top, topScore = best, bs
       -- Enchantement visé (choisi à la main) : c'est lui qu'on conseille
       local w = self:EnchantWish(slot)
       local we = w and ns.EnchantByEffect(w)
@@ -226,12 +227,16 @@ function ns:EnchantAdvice()
       elseif curId == 0 then status = best and "missing" or "none"
       elseif best and bs > cs + 0.05 then status = "better"
       else status = "ok" end
+      -- Le meilleur pour ta spé et ton objectif, celui de la liste JcJ compris : étoile sur sa case (22/12/2026). Un
+      -- enchantement à effet, dont la valeur ne se calcule pas, n'en a une que s'il est celui conseillé.
+      local pv = self:PvPEnchant(slot, link)
+      local isTop = curId > 0 and top and (curId == top.effect or (not pv and not unmeasured and not ns.PROC_ENCHANTS[curId] and cs >= topScore - 0.05)) or false
       local easy, es
       if (status == "better" or status == "missing") and not pvp then
         easy, es = self:BestEasyEnchant(slot, link)
         if easy == best or not easy or es <= cs + 0.05 then easy, es = nil, nil end
       end
-      out[#out + 1] = { slot = slot, link = link, best = best, bestScore = bs, cur = cur, curScore = cs, curId = curId, status = status,
+      out[#out + 1] = { slot = slot, link = link, best = best, bestScore = bs, cur = cur, curScore = cs, curId = curId, status = status, top = isTop,
         easy = easy, easyScore = es }
     end
   end
@@ -293,13 +298,14 @@ function ns:EnchantBoxInfo(slot, link, x)
     local lines = {}
     local st = en and self:EnchantStatsText(en) or ""
     if st ~= "" then lines[1] = st end
+    if x and x.top then lines[#lines + 1] = "|cffffd100★ " .. ns.FrEn("Le meilleur ici pour ta spé", "The best here for your spec") .. "|r" end
     local better = x and x.status == "better" and x.best
     if better then
       local okL, more = pcall(howLines, self, x.best, "Mieux possible : ")
       for _, l in ipairs(okL and more or {}) do lines[#lines + 1] = l end
     end
     return { icon = enchIcon(en) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
-      title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best",
+      title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best", top = x and x.top or false,
       sub = #lines > 0 and table.concat(lines, "\n") or nil }
   end
   if x and x.status == "missing" then
