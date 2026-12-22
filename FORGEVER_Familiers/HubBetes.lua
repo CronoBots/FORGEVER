@@ -223,8 +223,8 @@ end
 local function clearText(c) for _, t in ipairs({ c.name, c.sub, c.foot, c.val }) do t:ClearAllPoints() end end
 -- Le modèle 3D dans la carte (23/12/2026, « l'aperçu dans les cadres de gauche »), la bête entière : caméra à distance fixe,
 -- bête centrée et mise à l'échelle d'après sa vraie taille (la scène de l'écurie est faite pour un cadre bien plus grand :
--- la tête du crocilisque sortait du cadre). Le portrait rond reste tant que le modèle charge, quand la carte dépasse de la
--- liste (un modèle ne se coupe pas proprement au bord), ou si le jeu refuse.
+-- la tête du crocilisque sortait du cadre). Le portrait rond reste tant que le modèle charge, ou si le jeu
+-- refuse. Une carte coupée par le bord de la liste garde son modèle (le jeu le coupe avec elle).
 local CAM = 10
 local function box(actor)
   for _, k in ipairs({ "GetActiveBoundingBox", "GetMaxBoundingBox" }) do
@@ -235,10 +235,10 @@ local function box(actor)
   end
 end
 -- Échelle pour que la bête tienne dans un cadre de w × h, même en tournant (fov : angle de la caméra, en diagonale)
-function ns._PetFit(dx, dy, dz, w, h, fov)
-  local hh = CAM * math.tan(fov / math.sqrt(1 + (w / h) ^ 2) / 2)
+function ns._PetFit(dx, dy, dz, w, h, fov, seen)
+  local hh = seen or CAM * math.tan(fov / math.sqrt(1 + (w / h) ^ 2) / 2) -- (seen : demi-hauteur vue, mesurée dans le jeu)
   local hw = hh * w / h
-  local r = math.sqrt(dx * dx + dy * dy) / 2
+  local r = math.max(dx, dy) / 2 * 1.05
   return 0.95 * math.min(hw / (r * (1 + hw / CAM)), hh / ((dz / 2 + 0.25 * r) * (1 + hh / CAM)))
 end
 local function fit(x, actor)
@@ -247,14 +247,24 @@ local function fit(x, actor)
   local ok, fov = pcall(ms.GetCameraFieldOfView, ms)
   local okC, cam = pcall(ms.GetActiveCamera, ms)
   if not (dx and ok and ns.isNum(fov) and fov > 0.01 and okC and type(cam) == "table") then return end
-  local k = ns._PetFit(dx, dy, dz, x.w, x.h, fov)
+  -- Ce que la caméra voit vraiment : deux points à un mètre du centre, projetés à l'écran par le jeu
+  local seen
   pcall(function()
     cam:SetTarget(0, 0, 0); cam:SetMinZoomDistance(CAM); cam:SetMaxZoomDistance(CAM); cam:SetZoomDistance(CAM); cam:SnapAllInterpolatedValues()
+    cam:SynchronizeCamera()
+    local _, y1 = ms:Project3DPointTo2D(0, 0, 1)
+    local _, y2 = ms:Project3DPointTo2D(0, 0, -1)
+    local per = math.abs(y1 - y2) / 2 / ms:GetEffectiveScale() -- (hauteur d'un mètre, en unités de l'interface)
+    local hh, plan = x.h / 2 / per, CAM * math.tan(fov / 2)
+    if hh > plan * 0.3 and hh < plan * 1.5 then seen = hh end
+  end)
+  local k = ns._PetFit(dx, dy, dz, x.w, x.h, fov, seen)
+  pcall(function()
     actor:SetUseCenterForOrigin(true, true, true); actor:SetPosition(0, 0, 0)
     if actor.SetNormalizedScaleAggressiveness then actor:SetNormalizedScaleAggressiveness(0); actor:SetRequestedScale(k) end
     actor:SetScale(k)
   end)
-  if ns.db then ns.db.pet3D = string.format("scene %.2f %.2f %.2f fov %.2f x%.2f", dx, dy, dz, fov, k) end -- (pour vérifier le cadrage)
+  if ns.db then ns.db.pet3D = string.format("scene %d %.2f %.2f %.2f fov %.2f vu %.2f x%.2f", x.want and x.want.id or 0, dx, dy, dz, fov, seen or -1, k) end -- (pour vérifier le cadrage)
 end
 local function swap(x, on) -- modèle à la place du portrait, ou l'inverse
   x.stage:SetShown(on); x.face:SetShown(not on); x.ring:SetShown(not on)
@@ -283,7 +293,7 @@ local function load3D(x)
       m:SetScript("OnModelLoaded", function(self)
         if not x.want then return end
         pcall(self.SetCamDistanceScale, self, (x.want.fam == "Crocolisk" or x.want.fam == "Wind Serpent") and 1.8 or 1.4)
-        pcall(self.SetFacing, self, 0.5); x.ready = true
+        pcall(self.SetFacing, self, 0.5); x.face0 = 0.5; x.ready = true
         if ns.db then ns.db.pet3D = "modele" end
       end)
     end
@@ -298,7 +308,7 @@ local live, driver = {}, nil
 local function inView(c)
   local t, b, st, sb = c:GetTop(), c:GetBottom(), hub.scroll:GetTop(), hub.scroll:GetBottom()
   if not (ns.isNum(t) and ns.isNum(b) and ns.isNum(st) and ns.isNum(sb)) then return true end
-  return t <= st + 2 and b >= sb - 2
+  return t >= sb and b <= st
 end
 -- Trois modèles au plus à la fois : la page s'ouvre sans à-coup
 local function tick()
@@ -315,10 +325,11 @@ local function tick()
   end
 end
 ns._PetTick = tick -- (tests)
+local function x3(y) return type(y.model) == "table" and y.model:IsShown() end
 local function stage(c, x, b, left, top, w, h)
   if not x.stage then
     x.stage = CreateFrame("Frame", nil, c); c.extra[#c.extra + 1] = x.stage
-    x.card, x.scene, x.model, x.has, x.ready, x.on, x.actor = c, 0, 0, false, false, false, false
+    x.card, x.scene, x.model, x.has, x.ready, x.on, x.actor, x.face0 = c, 0, 0, false, false, false, false, 0.5
     live[#live + 1] = x
   end
   if not driver then
@@ -329,6 +340,7 @@ local function stage(c, x, b, left, top, w, h)
       for _, y in ipairs(live) do
         if y.on and y.card:GetParent().hover == true and y.card:IsVisible() then
           local a = y.actor
+          if not a and x3(y) then y.face0 = (y.face0 or 0.5) + el * 0.9; pcall(y.model.SetFacing, y.model, y.face0) end
           if a and a.GetYaw then local ok, v = pcall(a.GetYaw, a); if ok and ns.isNum(v) then pcall(a.SetYaw, a, v + el * 0.9) end end
         end
       end
@@ -479,7 +491,7 @@ local function buildSheet()
   v.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
   v.lines, v.heads, v.cells = {}, {}, {}
   v.fav = makeButton(v, "", 96, 24, nil, "ghost"); v.fav:SetPoint("TOPRIGHT", -8, -8); v.fav:SetFrameLevel((v:GetFrameLevel() or 1) + 12)
-  v.name = text(v, "GameFontNormal", 17, "bold"); v.name:SetWidth(SHEET_W - 124); v.name:SetWordWrap(false)
+  v.name = text(v, "GameFontNormal", 17, "bold"); v.name:SetWidth(SHEET_W - 124); v.name:SetWordWrap(true)
   v.kind = text(v, "GameFontHighlightSmall", 12); v.kind:SetWidth(SHEET_W - 28); v.kind:SetWordWrap(false)
   for i = 1, 4 do
     local c = CreateFrame("Frame", nil, v); c:SetSize((SHEET_W - 28 - 18) / 4, 42)
@@ -642,7 +654,7 @@ local function fillSheet(b)
   -- (fenêtre basse : les notes les moins utiles s'effacent d'abord)
   while true do
     nh = v.note:GetStringHeight(); nh = ns.isNum(nh) and nh > 0 and nh or 16 * #note
-    need = 50 + 54 + nh + 14 + 56
+    need = 70 + 54 + nh + 14 + 56
     for _, r in ipairs(rows) do need = need + (r.head and 26 or 24) end
     if total >= need or #note <= 1 then break end
     note[#note] = nil
@@ -653,7 +665,8 @@ local function fillSheet(b)
   v.kind:ClearAllPoints(); v.kind:SetPoint("TOPLEFT", v.name, "BOTTOMLEFT", 0, -3)
   ns.SetShownText(v.kind, T.word(b.fam) .. " · " .. string.format(ns.FrEn("niveau %s", "level %s"), levels(b)) .. (rankWord(b) and " · " .. rankWord(b) or "") .. (b.new and " · " .. ns.Tr("nouvelle dans Forever") or ""))
   v.kind:SetTextColor(rgb(b.lo > myLevel() and { 1, 0.45, 0.35 } or s.muted))
-  y = y + 42
+  local tall = v.name:GetStringHeight()
+  y = y + 42 + ((ns.isNum(tall) and tall > 26) and 20 or 0) -- (nom sur deux lignes)
   local h, a, d = mults(b.f)
   for i, x in ipairs({ { b.speed > 0 and speedText(b.speed) or "?", b.speed > 0 and speedWord(b.speed) or "attaque" }, { b.f[8] and "?" or pct(h), "vie" }, { b.f[8] and "?" or pct(a), "armure" }, { b.f[8] and "?" or pct(d), "dégâts" } }) do
     local c = v.cells[i]
@@ -814,6 +827,22 @@ local function bestBeasts(q)
     top(function(b) return -b.speed end, function(b) return b.speed > 0 and b.speed < 1.95 end)
 end
 ns._PetBest = bestBeasts -- (tests)
+-- Les plus recherchées que tu peux apprivoiser, la plus rapide d'abord (23/12/2026 : Brèchedent, 1 seconde, était caché par
+-- Ta'shkal, l'autre félin aussi rapide : ici, plusieurs de la même famille)
+local function wantedBeasts(q, max)
+  local t, lvl = {}, myLevel()
+  for _, b in ipairs(load()) do if b.lo > 0 and b.lo <= lvl and ns.PetWanted(b) and not b.f[8] and bestPlace(b) and hit(b, q or "") then t[#t + 1] = b end end
+  table.sort(t, function(x, y)
+    if x.speed ~= y.speed then return x.speed < y.speed end
+    if x.rare ~= y.rare then return x.rare end
+    if x.lo ~= y.lo then return x.lo > y.lo end
+    return x.id < y.id
+  end)
+  for i = #t, (max or 8) + 1, -1 do t[i] = nil end
+  return t
+end
+ns._PetWantedList = wantedBeasts -- (tests)
+local function quickCard(b) return card(b, { key = "best:w:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) }) end
 local function hurts(b) return card(b, { key = "best:d:", color = GREEN, line = ns.Tr("dégâts") .. " " .. pct(select(3, mults(b.f))) }) end
 function VIEWS.best(list, q)
   local dmg, tank, fast = bestBeasts(q)
@@ -822,6 +851,7 @@ function VIEWS.best(list, q)
     list[#list + 1] = { header = title, count = #t }
     for _, b in ipairs(t) do list[#list + 1] = make(b) end
   end
+  group(ns.FrEn("Les plus recherchées", "Most wanted"), wantedBeasts(q), quickCard)
   group(ns.FrEn("Pour faire mal", "To deal damage"), dmg, hurts)
   group(ns.FrEn("Pour encaisser à ta place", "To take the hits for you"), tank, function(b)
     local h, a = mults(b.f)
@@ -830,7 +860,7 @@ function VIEWS.best(list, q)
   group(ns.FrEn("En JcJ, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
     return card(b, { key = "best:f:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) })
   end)
-  hub.pageSub:SetText(ns.FrEn("Une bête par famille, que tu peux apprivoiser dès maintenant. La meilleure en premier.", "One beast per family that you can tame right now. The best first."))
+  hub.pageSub:SetText(ns.FrEn("Que tu peux apprivoiser dès maintenant, la meilleure en premier. Sous les plus recherchées : une bête par famille.", "Beasts you can tame right now, the best first. Below the most wanted: one beast per family."))
   withSheet(list, "Aucune bête ne correspond.")
 end
 
@@ -862,14 +892,14 @@ function VIEWS.near(list, q)
   withSheet(list, ns.FrEn("Aucune bête à apprivoiser ici. Change de zone, la liste suivra.", "No beast to tame here. Change zone and the list will follow."))
 end
 
--- Les vues de la page, en retrait sous « Familiers » dans la liste de gauche (22/12/2026, « des sous-menus dans la liste de
--- gauche, toujours des retours à faire ») : on passe de l'une à l'autre d'un clic. « Familiers » : la question.
+-- Les vues de la page, dans la liste de gauche de l'onglet Familiers (22/12/2026, « des sous-menus dans la liste de
+-- gauche, toujours des retours à faire ») : on passe de l'une à l'autre d'un clic. « Vue d'ensemble » : la question.
 local LINES = {
-  { "zone", "Apprendre une technique", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
+  { "zone", "Rangs à apprendre", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
   { "look", "Belles apparences", "Ability_Hunter_AspectOfTheMonkey" }, { "near", "Près de moi", "INV_Misc_Map_01" },
-  { "rare", "Bêtes rares", "Ability_Hunter_MarkedForDeath", kind = "rare" }, { "fav", "Bêtes suivies", "Ability_Hunter_SniperShot", kind = "fav" },
+  { "rare", "Bêtes rares", "Ability_Hunter_MarkedForDeath", kind = "rare", cut = true }, { "fav", "Bêtes suivies", "Ability_Hunter_SniperShot", kind = "fav" },
   { "beast", "Toutes les bêtes", "INV_Misc_Spyglass_02" }, { "fam", "Familles", "Ability_Hunter_BeastCall" },
-  { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite" }, { "guide", "Bien apprivoiser", "INV_Misc_Book_09" },
+  { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite" }, { "guide", "Bien apprivoiser", "INV_Misc_Book_09", cut = true },
   { "plan", "Plan de dressage", "INV_Misc_Note_01" }, { "trainer", "Maîtres des familiers", "INV_Misc_GroupLooking" } }
 local function openView(view, kind)
   S.view, S.kind, S.fam, S.open, S.pick = view, kind, nil, nil, nil
@@ -885,7 +915,7 @@ function ns._PetLines()
   local out = {}
   if hub.page ~= "pets" then return out end
   for _, l in ipairs(LINES) do
-    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], on = lineOn(l), click = function() openView(l.kind and "beast" or l[1], l.kind) end }
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], on = lineOn(l), cut = l.cut, click = function() openView(l.kind and "beast" or l[1], l.kind) end }
   end
   return out
 end
@@ -916,6 +946,7 @@ function VIEWS.home(list, q)
     near > 0 and ns.N(near, ns.FrEn("bête à apprivoiser ici", "beast to tame here"), ns.FrEn("bêtes à apprivoiser ici", "beasts to tame here")) or ns.FrEn("Aucune dans ta zone", "None in your zone"), near > 0 and GREEN or nil)
   local tips, seen = {}, {}
   local function put(d) if #tips < 4 and not seen[d.beast.id] then seen[d.beast.id] = true; tips[#tips + 1] = d end end
+  for _, b in ipairs(wantedBeasts("", 2)) do put(quickCard(b)) end
   for i = 1, 2 do
     local g = learn[i]
     if g then put(card(g.b, { key = "tip:" .. g.a[1] .. ":", color = GOLD, line = string.format(ns.FrEn("%s rang %d", "%s rank %d"), abilityName(g.a), g.rank) })) end

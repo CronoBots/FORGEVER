@@ -136,7 +136,9 @@ local GUILD_NAV = {
 ns._SUBJECTS = { perso = {
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
-  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "pets", "-", "bags", "ah", "-", "chars" } },
+  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
+  -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
+  { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
@@ -2778,9 +2780,11 @@ function ns.WidenScene(ms, k)
   return ok and ns.isNum(now) and math.abs(now - want) < 0.01 and k or 1
 end
 -- Familier dans une scène, comme la fenêtre de l'écurie de Forever (StablePetModelSceneMixin:UpdatePetModel,
--- Blizzard_StableUI) : scène du familier (718 par défaut), son personnage « pet », dessiné par son numéro
+-- Blizzard_StableUI) : scène du familier (7 par défaut), son personnage « pet », dessiné par son numéro
 -- d'affichage (SetModelByCreatureDisplayID) ou, s'il est près de toi, tel qu'il est (SetModelByUnit)
-local PET_SCENE = 718
+-- (23/12/2026 : la 718 du jeu moderne n'existe pas dans Forever, table UiModelScene ; la 7 est sa scène de familier)
+local PET_SCENE = 7
+ns.PET_SCENE = PET_SCENE -- (tests)
 function ns.SetScenePet(ms, unit, displayID, sceneID, onLoaded)
   if not ms then return nil end
   pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
@@ -3288,7 +3292,7 @@ local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
   local flatB = { TOPLEFT = true, BOTTOMLEFT = true }
   b:SetSize(72, NAVBTN_H)
-  b.key, b.hover, b.navName = n[1], false, n[2]
+  b.key, b.hover, b.navName, b.subOn = n[1], false, n[2], false -- (subOn : une de ses vues est ouverte, elle ne s'allume plus)
   -- Fond de la ligne, droit du côté du trait bleu
   b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 6, 0, flatB, 0, 0)
   b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetHeight(2)
@@ -3394,6 +3398,7 @@ function HX.fillNav(f)
   for _, l in ipairs(rawget(bar, "heads") or {}) do l:Hide() end
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
+  if f.navButtons.pets then f.navButtons.pets.navName, f.navButtons.pets.subOn = "Familiers", false end
   if f.page == "settings" then
     f.subject = false
     if ns._SettingsRow then for _, b in ipairs(ns._SettingsRow()) do b:Show(); bar.row[#bar.row + 1] = { b = b } end end
@@ -3405,22 +3410,28 @@ function HX.fillNav(f)
   f.subject = s
   local left, nSep = HX.leftKey(cur), 0
   if f.navButtons[left] then HX.lastPage[s[1]] = HX.HOST[cur] and cur or left end
+  local function addSep()
+    nSep = nSep + 1
+    local l = bar.seps[nSep]
+    if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); bar.seps[nSep] = l end
+    l:SetVertexColor(rgb(skin().border, 0.7)); l:Show(); bar.row[#bar.row + 1] = { sep = l }
+  end
   for _, k in ipairs((HX.pagesOf(s))) do
     local b = f.navButtons[k]
-    if k == "-" then
-      nSep = nSep + 1
-      local l = bar.seps[nSep]
-      if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); bar.seps[nSep] = l end
-      l:SetVertexColor(rgb(skin().border, 0.7)); l:Show(); bar.row[#bar.row + 1] = { sep = l }
+    if k == "-" then addSep()
     elseif b then
       b:Show(); bar.row[#bar.row + 1] = { b = b }
       -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
       local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines
       if parts then
+        local own = k == "pets" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
+        if own then b.navName = "Vue d'ensemble" end
         for _, g in ipairs(parts()) do
+          if own and g.cut then addSep() end
+          if own and g.on then b.subOn = true end
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
-          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = true, true; bar.buttons[key] = c end
+          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own, true; bar.buttons[key] = c end
           c.active = g.on; c:Show(); f.navButtons[key] = c
           bar.kids[#bar.kids + 1] = key; bar.row[#bar.row + 1] = { b = c }
         end
@@ -3826,7 +3837,7 @@ end
 -- Entrée du menu : la page ouverte en languette claire, plus discrète au survol
 function ns.StyleNavButton(b)
   local on
-  if rawget(b, "part") then on = b.active else on = hub.page ~= "settings" and HX.leftKey(HX.curKey()) == b.key end
+  if rawget(b, "part") then on = b.active else on = hub.page ~= "settings" and HX.leftKey(HX.curKey()) == b.key and not b.subOn end
   local s, t = skin(), ns._Tones()
   local lit = on or b.hover
   ns.Motion.Soft(b.bg, lit and true or false, rgb(on and s.hover or t.strip)); b.edge:SetShown(false)

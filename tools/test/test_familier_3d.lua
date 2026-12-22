@@ -21,6 +21,7 @@ local m = x.model
 check("scène refusée : le modèle simple charge l'apparence", type(m) == "table" and (rawget(m, "_disp") or 0) > 0)
 m._scripts.OnModelLoaded(m); ns._PetTick()
 check("modèle arrivé : il remplace le portrait dans la carte", x.on and x.stage:IsShown() and not x.face:IsShown() and ns.db.pet3D == "modele")
+check("scène du familier : celle qui existe dans Forever", ns.PET_SCENE == 7)
 check("fiche à droite : plus de modèle", rawget(ns._EXTRA_VIEWS.petSheet, "stage") == nil)
 -- Scène acceptée : cadrée d'après la taille de la bête
 local got = {}

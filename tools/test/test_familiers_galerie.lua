@@ -66,12 +66,23 @@ obj("best").onClick()
 do
   local n, high = 0, nil
   for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 then high = d.beast.en end end end
-  check("meilleure bête : trois listes courtes, à ton niveau", n >= 9 and n <= 18 and not high and hub.list[1].header == "Pour faire mal", high or n)
+  check("meilleure bête : trois listes courtes, à ton niveau", n >= 12 and n <= 26 and not high and hub.list[1].header == "Les plus recherchées", high or n)
   local dmg, _, fast = ns._PetBest()
   check("JcJ : la plus rapide d'abord", fast[1].speed <= fast[#fast].speed and #dmg == 6)
 end
 -- Vues dans la liste de gauche : d'une à l'autre d'un clic, sans retour (22/12/2026)
 local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton") end
+check("onglet Familiers en haut, sa liste sans retrait ; la vue d'ensemble s'éteint", hub.subject[1] == "pets" and hub.tabButtons.pets:IsShown()
+  and hub.navButtons["pets:best"].child == false and hub.navButtons.pets.navName == "Vue d'ensemble" and hub.navButtons.pets.subOn == true)
+do -- Interrupteur : coupé, l'onglet quitte le menu ; rallumé, il revient
+  local r = ns.ConfortRow("addon:FORGEVER_Familiers")
+  local function there() for _, b in ipairs(hub.tabRow) do if b.subject[1] == "pets" then return true end end return false end
+  ns.db.hiddenPages = ns.db.hiddenPages or {}
+  local was = there()
+  ns.db.hiddenPages.pets = true; ns._BuildNav(hub); local off = there()
+  ns.db.hiddenPages.pets = nil; ns._BuildNav(hub)
+  check("interrupteur du module : l'onglet part et revient", r and was and not off and there())
+end
 check("sous-menu : douze lignes, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 12)
 nav("pets:rare")
 check("bêtes rares : que des rares", #hub.list > 70 and find(function(d) return not (d.beast.rare or d.beast.call) end) == nil and hub.navButtons["pets:rare"].active and not hub.navButtons["pets:beast"].active, #hub.list)
@@ -113,6 +124,9 @@ do
   local bite; for _, a in ipairs(ns.PET_ABILITIES) do if a[1] == "Bite" then bite = a end end
   UNITS.player.level = 60
   local top = ns.PetTopRank(bite)
+  local both = {}
+  for i, b in ipairs(ns._PetWantedList()) do both[b.id] = i; print("recherchée", i, b.en, b.lo, b.speed) end
+  check("niveau 60 : Brèchedent et Ta'shkal en tête", both[2850] and both[268231] and both[2850] <= 2 and both[268231] <= 2, both[2850])
   local seen
   nav("pets:best"); for _, d in ipairs(hub.list) do if d.beast and d.beast.id == 268231 then seen = d end end
   check("Ta'shkal : parmi les meilleures, avec la façon de l'obtenir", seen and seen.how ~= nil and seen.line ~= nil)

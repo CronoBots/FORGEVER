@@ -11,7 +11,7 @@ GetBankTabID GetCanvasScale GetContainerSlotID GetNumMessages GetOwner GetPlayer
 IsFrameLevelFixed IsFrameStrataFixed IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
 SetHyperlink SetItemButtonTexture SetMatchesSearch SetOwner SetPortraitToAsset SetPortraitToUnit SetReadable SetSpellByID
 SetCustomOnMouseUpHandler SetFillToInterior SetTitle SetupMenu SyncAppearanceWithHasItem UpdateCooldown UpdateJunkItem UpdateNewItem UpdateQuestItem
-SetMaxZoomDistance SetMinZoomDistance SetZoomDistance SnapAllInterpolatedValues SetNormalizedScaleAggressiveness SetRequestedScale
+SetMaxZoomDistance SetMinZoomDistance SetZoomDistance SnapAllInterpolatedValues SynchronizeCamera SetNormalizedScaleAggressiveness SetRequestedScale
 byte find format gmatch gsub lower match reverse upper rep sub len""".split())
 DATA = re.compile(r"Data\.lua$")
 api = set()
