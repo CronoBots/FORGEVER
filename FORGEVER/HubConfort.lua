@@ -182,7 +182,7 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
-  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit", "homeClass" }
+  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit", "homeClass", "dataCheck" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)
@@ -405,6 +405,9 @@ ns.ConfortDefine("aide", "FORGEVER", {
   { key = "help:bug", kind = "action", button = "Ouvrir", label = "Signaler un problème",
     desc = "Les erreurs de l'addon à copier, et le lien du Discord de FORGEVER pour les y coller. Rien n'est envoyé tout seul.",
     run = function() if ns.ShowBugReport then ns:ShowBugReport() end end },
+  { key = "help:idea", kind = "action", button = "Écrire", label = "Une idée ?",
+    desc = "Ce que tu aimerais voir dans FORGEVER : écris-le, copie-le et colle-le sur le Discord.",
+    run = function() if ns.ShowIdea then ns:ShowIdea() end end },
   { key = "help:commands", kind = "action", button = "Afficher", label = "Commandes", desc = "Tout ce que tu peux taper après /wfo, dans la discussion.",
     run = function() local f = SlashCmdList and SlashCmdList.WFOPTIMIZER; if f then f("aide") end end },
   info("help:creator", "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal"),

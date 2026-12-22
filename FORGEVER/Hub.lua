@@ -1587,6 +1587,8 @@ local function itemDetail(d)
     end
     local why = id and ns.UpgradeContext and ns:UpgradeContext(id)
     if why and ns.isNum(pct) and pct > 0.05 then t = t .. "\n|cffffd100" .. why .. "|r" end
+    local okY, because = pcall(ns.WhyText, id)
+    if okY and because then t = t .. "\n" .. because end
     info.lines[#info.lines + 1] = { "Pour ta spé", t, block = true }
   end
 
@@ -1664,6 +1666,8 @@ local function itemDetail(d)
     for _, sl in ipairs(slots) do if ns:Equipped().links[sl] then any = true end end
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
+  local okP, proof = pcall(ns.ProofText, id)
+  if okP and proof then info.lines[#info.lines + 1] = { "D'où vient l'info", GREY .. proof .. "|r", block = true } end
   if id then
     local pk = ns:PlanForKey()
     info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
@@ -5556,6 +5560,17 @@ function ns:ShowHub(page)
     end
     pcall(restore)
     if C_Timer then C_Timer.After(0, function() pcall(restore) end) end
+  end
+end
+
+-- Temps d'ouverture de chaque page, pour le rapport de « Signaler un problème » (Verification.lua)
+do
+  local show = ns.ShowHub
+  function ns:ShowHub(page)
+    if not debugprofilestop then return show(self, page) end
+    local t = debugprofilestop()
+    show(self, page)
+    ns._PageTime(hub.page == "guild" and "g:" .. tostring(hub.gtab) or hub.page, debugprofilestop() - t)
   end
 end
 

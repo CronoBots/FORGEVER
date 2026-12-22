@@ -42,6 +42,8 @@ function ns.BugReportText()
       end
     end
   end
+  local more = ns.CheckReportText and ns.CheckReportText() or ""
+  if more ~= "" then out[#out + 1] = ""; out[#out + 1] = more end
   return table.concat(out, "\n")
 end
 

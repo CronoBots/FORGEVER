@@ -135,7 +135,9 @@ Usage.lua
 UpdateNotes.lua
 WhatsNew.lua
 Assistant.lua
+Verification.lua
 RapportBug.lua
+Idees.lua
 ApiList.lua
 Minimap.lua
 Hub.lua

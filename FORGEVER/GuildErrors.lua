@@ -44,6 +44,7 @@ end
 -- Réception (appelée par Guild.lua) : gardée, sans jamais rien afficher
 function ns:GuildErrorMessage(sender, payload)
   if not self.db then return end
+  if payload:sub(1, 2) == "I^" then ns:IdeaMessage(sender, payload) return end -- (idée d'un membre : Idees.lua)
   local kind, v, msg, where = strsplit("^", payload)
   if (kind ~= "E" and kind ~= "B") or not msg or msg == "" then return end
   v, msg, where = clean(v, 12), clean(msg, 180), clean(where, kind == "B" and 400 or 100)

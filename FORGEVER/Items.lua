@@ -699,6 +699,7 @@ end
 function ns:SourceText(d, noChance)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
+    if b == "-1" and ns.LearnedBoss then b = ns.LearnedBoss(d.id) or b end -- (boss appris en jeu : Verification.lua)
     local npc = ns.NpcName(b)
     local wz = ns.WingOf and ns.WingOf(a, "d", b)
     local z = noParen(wz and ns.InstanceName(wz)) or zoneName(a) -- (sans « (LBRS) » : déjà entre parenthèses)

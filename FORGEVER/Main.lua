@@ -474,7 +474,7 @@ local HELP = {
   "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
   "|cffffd100/wfo notes|r : les nouveautés de cette version",
   "|cffffd100/wfo erreurs|r : erreurs de l'addon notées · |cffffd100/wfo erreurs effacer|r : les effacer",
-  "|cffffd100/wfo assistant|r : réglages guidés, écran par écran · |cffffd100/wfo bug|r : signaler un problème (erreurs à copier)",
+  "|cffffd100/wfo assistant|r : réglages guidés, écran par écran · |cffffd100/wfo bug|r : signaler un problème (erreurs à copier) · |cffffd100/wfo idee|r : proposer une idée",
 }
 
 -- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
@@ -523,7 +523,7 @@ local HELP_EN = {
   "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
   "|cffffd100/wfo notes|r: what's new in this version",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors (|cffffd100/wfo errors clear|r: clear them)",
-  "|cffffd100/wfo wizard|r: guided setup, screen by screen · |cffffd100/wfo bug|r: report a problem (errors to copy)",
+  "|cffffd100/wfo wizard|r: guided setup, screen by screen · |cffffd100/wfo bug|r: report a problem (errors to copy) · |cffffd100/wfo idea|r: suggest an idea",
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
 local CMD_EN = {
@@ -789,6 +789,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ToggleMain()
   elseif cmd == "assistant" then
     ns:ShowSetupGuide()
+  elseif cmd == "idee" or cmd == "idée" or cmd == "idea" then
+    ns:ShowIdea()
   elseif cmd == "bug" or cmd == "rapport" then
     ns:ShowBugReport()
   elseif cmd == "notes" or cmd == "nouveautes" or cmd == "nouveautés" then
@@ -1012,3 +1014,4 @@ do
     end)
   end)
 end
+if ns._loadAt and debugprofilestop then ns._loadMs = debugprofilestop() - ns._loadAt end -- (fin du chargement)

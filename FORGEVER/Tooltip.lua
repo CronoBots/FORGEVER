@@ -353,6 +353,7 @@ end
 
 -- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)
 local srcCache, srcGen = {}, nil
+ns._SourceChanged = function() wipe(srcCache); wipe(lineCache) end -- (butin ou marchand vu en jeu : Verification.lua)
 local function sourceLine(link)
   if srcGen ~= ns.valGen then wipe(srcCache); srcGen = ns.valGen end
   local s = srcCache[link]
@@ -406,12 +407,12 @@ local function OnTooltipItem(tooltip)
       if l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
     end
     -- (objet à toi, dans tes sacs ou sur toi : tu sais déjà où tu l'as eu)
-    if lines.source and not (held or bound) then ns.TrAdd(tooltip, lines.source, 1, 1, 1) end
+    if lines.source and not (held or bound) then ns.TrAdd(tooltip, lines.source .. ns.CheckText(id), 1, 1, 1) end
   end
   -- D'où vient l'objet (boss, quête, marchand…), aussi sans le score : Réglages › Infobulles › Objets
   if not (lines and #lines > 0 and lines.source and not (held or bound)) and ns:ConfortOn("bossDrops") and not isCompareTip(tooltip) then
     local src = sourceLine(link)
-    if src then head(); ns.TrAdd(tooltip, src, 1, 1, 1) end
+    if src then head(); ns.TrAdd(tooltip, src .. ns.CheckText(id), 1, 1, 1) end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
   if ns.db and ns.CraftTooltipLines then

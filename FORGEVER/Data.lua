@@ -2,6 +2,7 @@ local ADDON, ns = ...
 -- Table partagée avec les modules de FORGEVER (dossiers FORGEVER_JcJ, FORGEVER_HV, FORGEVER_Guilde : addons à part,
 -- rangés sous FORGEVER dans la liste des addons du jeu et décochables un par un)
 FORGEVER_NS = ns
+ns._loadAt = debugprofilestop and debugprofilestop() or nil -- (durée du chargement : Verification.lua)
 
 -- Clés renvoyées par GetItemStats -> stat interne
 ns.STAT_KEYS = {

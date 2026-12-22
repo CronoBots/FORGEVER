@@ -22,7 +22,7 @@ check("la part du meilleur équipement", (v.hero.pct._text or ""):find("^%d+ ?%%
 check("les derniers jours : deux barres, la plus récente à droite", v.hero.days[14]:IsShown() and v.hero.days[13]:IsShown() and not v.hero.days[12]:IsShown() and v.hero.days[14].e.pct == 44)
 
 local todo = shown(v.todo.rows)
-check("à faire : quelque chose, quatre lignes au plus", #todo >= 1 and #todo <= 4, #todo)
+check("à faire : quelque chose, cinq lignes au plus", #todo >= 1 and #todo <= 5, #todo)
 for _, r in ipairs(todo) do check("« " .. tostring(r.data.title) .. " » mène quelque part", type(r.data.onClick) == "function") end
 local gains, ids, twice = shown(v.gain.rows), {}, false
 for _, r in ipairs(gains) do twice = twice or ids[r.data.id]; ids[r.data.id] = true end

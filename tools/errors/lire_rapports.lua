@@ -13,3 +13,13 @@ print("== Mes erreurs (errLog)")
 for msg, e in pairs(db.errLog or {}) do print(string.format("%s v%s ×%d | %s\n    %s", ts(e.t), e.v or "?", e.n or 1, msg, (tostring(e.stack or "")):gsub("\n", " / "):sub(1, 400))) end
 print("== Mes actions bloquées (blockedOurs)")
 for k, b in pairs(db.blockedOurs or {}) do print(k, b.v, b.n, ts(b.t), b.taint or "") end
+
+print("== Idées reçues de la guilde (ideasIn)")
+for _, x in ipairs(db.ideasIn or {}) do print(ts(x.t), x.who or "?", x.text or "") end
+print("== Différences avec le jeu (checked) : à relire avant de corriger une donnée")
+local c = db.checked or {}
+for id, e in pairs(c.loot or {}) do print("butin", id, "pnj " .. tostring(e.npc) .. (e.also and (" et " .. e.also) or ""), "×" .. tostring(e.n)) end
+for id, v in pairs(c.vendor or {}) do print("marchand", id, "pnj " .. v) end
+for id, v in pairs(c.quest or {}) do print("quête", id, "quête " .. v) end
+for id, v in pairs(c.item or {}) do print("niveau d'objet|requis", id, v) end
+for id, e in pairs(c.beast or {}) do print("bête", id, e.name or "?", e.fam or "?", e.lo .. "-" .. e.hi, (e.map or "?") .. ":" .. (e.x or "?") .. "," .. (e.y or "?")) end

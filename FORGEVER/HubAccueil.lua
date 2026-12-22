@@ -16,8 +16,33 @@ local ICON = "Interface\\Icons\\"
 local WARN, BAD, GOOD = { 1, 0.62, 0.3 }, { 1, 0.42, 0.38 }, { 0.36, 0.9, 0.48 }
 
 ---------------------------------------------------------------------------
--- Ce qu'il y a à faire, le plus urgent d'abord
+-- Ton plan du jour (22/12/2026) : ce qui presse et se règle vite d'abord (réparer, sacs, enchanter, sorts, recharge), puis
+-- ce qui prend une soirée (le raid pas encore fait, le donjon qui a le plus pour toi). Cinq lignes au plus.
 ---------------------------------------------------------------------------
+-- Le donjon ouvert où le plus d'emplacements ont une amélioration, dans les trois meilleures de chacun
+local function bestDungeon()
+  local by, best = {}, nil
+  for _, r in ipairs(ns:BestInGame(3)) do
+    local seen = {}
+    for i = 1, math.min(3, #(r.list or {})) do
+      local x = r.list[i]
+      local t, zone, boss, kind = ns.ParseSource(x.d.src)
+      zone = tonumber(zone)
+      if t == "d" and kind == "1" and zone then zone = ns.WingOf and ns.WingOf(zone, "d", boss) or zone end
+      if t == "d" and kind == "1" and zone and not seen[zone] and ns.INSTANCE_INFO[zone] and ns:InstanceOpen(zone) ~= false then
+        seen[zone] = true
+        local e = by[zone]
+        if not e then e = { zone = zone, n = 0, pct = 0 }; by[zone] = e end
+        e.n, e.pct = e.n + 1, math.max(e.pct, x.pct or 0)
+      end
+    end
+  end
+  for _, e in pairs(by) do
+    if not best or e.n > best.n or (e.n == best.n and (e.pct > best.pct or (e.pct == best.pct and e.zone < best.zone))) then best = e end
+  end
+  return best
+end
+ns._BestDungeon = bestDungeon -- (tests)
 local function todoRows()
   local out = {}
   local function add(d) d.quality, d.col = 1, 2; d.icon = ICON .. d.icon; out[#out + 1] = d end
@@ -54,6 +79,37 @@ local function todoRows()
     add({ key = "todo:learn", title = ns.N(learn, "sort à apprendre", "sorts à apprendre"), icon = "INV_Misc_Book_11",
       sub = "Chez ton maître de classe", right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("trainer") end })
   end
+  if ns.PageOn("profs") then
+    local ok, rows = pcall(function() return (ns:CooldownRows(nil, true)) end)
+    local head, name, n = nil, nil, 0
+    for _, r in ipairs(ok and rows or {}) do
+      if r.header then head = r.header elseif r._at == 0 then n = n + 1; name = name or head end
+    end
+    if n > 0 then
+      add({ key = "todo:cd", title = ns.N(n, "recharge de métier prête", "recharges de métier prêtes"), icon = "Trade_BlackSmithing",
+        sub = name or "", right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("profs") end })
+    end
+  end
+  if (UnitLevel("player") or 0) >= 60 and ns.PageOn("saves") then
+    local ok, first, left = pcall(function()
+      local f, k = nil, 0
+      for _, r in ipairs(ns:OpenRaids()) do if not ns:SaveOf(ns.charKey, r) then f = f or r; k = k + 1 end end
+      return f, k
+    end)
+    if ok and first then
+      add({ key = "todo:raid", title = ns.N(left, "raid à faire", "raids à faire"), icon = "INV_Misc_Head_Dragon_01",
+        sub = ns.RaidName(first) or "", right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("saves") end })
+    end
+  end
+  if ns.PageOn("instances") then
+    local ok, d = pcall(bestDungeon)
+    if ok and d then
+      add({ key = "todo:dungeon", title = ns.InstanceName(d.zone), icon = "INV_Misc_Key_10", sub = ns.N(d.n, "emplacement à améliorer", "emplacements à améliorer"),
+        right = string.format("+%.0f %%", d.pct), rightColor = GOOD,
+        onClick = function() hub.instSel, hub.instBoss = d.zone, false; ns:ShowHub("instances") end })
+    end
+  end
+  while #out > 5 do table.remove(out) end
   return out
 end
 ns._HomeTodo = todoRows -- (tests)
@@ -309,7 +365,9 @@ local function build(v)
   v.ask = ns.UIText(v, "title"); v.ask:SetPoint("TOPLEFT", HERO_W + GAP + 2, -10); v.ask:SetText("Que veux-tu faire ?")
   -- Place de la recherche de la fenêtre, sur cette page (ns._PlaceSearch)
   v.find = CreateFrame("Frame", nil, v); v.find:SetSize(400, 36); v.find:SetPoint("TOPRIGHT", 0, -2)
-  v.todo = card(v, "À faire maintenant")
+  v.todo = card(v, "Ton plan du jour")
+  v.todo.idea = makeButton(v.todo, "Une idée pour FORGEVER ?", 200, 26, function() ns:ShowIdea() end, "ghost")
+  v.todo.idea:SetPoint("BOTTOMLEFT", PADC - 8, 8)
   v.gain = card(v, "Tes plus gros gains")
   -- Partout, ou dans la zone où tu es (seulement s'il y a quelque chose à y prendre)
   v.gain.where = {}
@@ -498,7 +556,7 @@ PAGE_FUNCS.home = function()
   local c = v.todo
   c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(half, hB)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
-  fill(c, todo, hB, 6)
+  fill(c, todo, hB, 40); c.idea:Restyle()
   c.empty:SetShown(#todo == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
 
   -- Tes plus gros gains
