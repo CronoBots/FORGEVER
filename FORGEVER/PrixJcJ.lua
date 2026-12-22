@@ -85,32 +85,89 @@ function parse(s)
   end
   return (c.honor or #c.marks > 0) and c or nil
 end
--- { honor, marks = { { marque, nombre } }, est = prix d'une pièce du même emplacement, seal = pièce bleue puis sceau, raw = texte
+-- Armure épique (23/12/2026, « les sceaux doivent être affichés ») : la pièce bleue de la même famille (« Chain »…), plus le
+-- sceau de l'emplacement, payé en honneur seulement. { objet, honneur } : fiches Wowhead Forever des huit sceaux, lues le
+-- 23/12/2026 (mêmes montants que les coûts 11584 à 11592 du client) ; le vendeur ouvert donne le prix à jour.
+local CHEST = { 275238, 2650 }
+local SEAL = {
+  INVTYPE_HEAD = { 275241, 2650 }, INVTYPE_SHOULDER = { 275229, 2250 }, INVTYPE_CHEST = CHEST, INVTYPE_ROBE = CHEST, INVTYPE_WRIST = { 275240, 1200 },
+  INVTYPE_HAND = { 275239, 2250 }, INVTYPE_WAIST = { 275244, 1500 }, INVTYPE_LEGS = { 275242, 2650 }, INVTYPE_FEET = { 275243, 1500 },
+}
+local SEAL_LOC = {} -- sceau → emplacement
+for loc, s in pairs(SEAL) do if loc ~= "INVTYPE_ROBE" then SEAL_LOC[s[1]] = loc end end
+local function count(id) -- (sacs, banque et pièces portées)
+  local ok, n = pcall((C_Item and C_Item.GetItemCount) or GetItemCount, id, true)
+  return ok and ns.isNum(n) and n or 0
+end
+local function flat(loc) return loc == "INVTYPE_ROBE" and "INVTYPE_CHEST" or loc end
+local blues -- « emplacement:famille » → pièces bleues
+local function blueOf(d, en)
+  if not blues then
+    blues = {}
+    for id, n in pairs(ns.ITEMS_NAME or {}) do
+      local fam = ns.isStr(n) and n:match("^Premier (%S+) ")
+      local b = fam and ns.DBItem(id)
+      if b and b.q == 3 and SEAL[b.loc] then
+        local k = flat(b.loc) .. ":" .. fam
+        blues[k] = blues[k] or {}; table.insert(blues[k], b)
+      end
+    end
+    for _, l in pairs(blues) do table.sort(l, function(x, y) return x.id < y.id end) end
+  end
+  local fam = en:match("^Premier .-'s (%S+) ")
+  local best
+  for _, b in ipairs(fam and blues[flat(d.loc) .. ":" .. fam] or {}) do
+    if b.fac == 0 or d.fac == 0 or b.fac == d.fac then
+      if count(b.id) > 0 then return b end
+      best = best or b
+    end
+  end
+  return best
+end
+ns._PvPBlueOf = function(d) return blueOf(d, ns.ITEMS_NAME[d.id]) end -- (tests)
+local function sealPrice(s)
+  local raw = ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop[s[1]]
+  local c = ns.isStr(raw) and parse(raw)
+  return c and c.honor or s[2]
+end
+-- Les huit sceaux : { id, loc, honor }
+function ns.PvPSeals()
+  local t = {}
+  for id, loc in pairs(SEAL_LOC) do t[#t + 1] = { id = id, loc = loc, honor = sealPrice(SEAL[loc]) } end
+  table.sort(t, function(a, b) return a.id < b.id end)
+  return t
+end
+-- { honor, marks = { { marque, nombre } }, est = prix d'une pièce du même emplacement, seal = { sceau, honneur } et blue = pièce bleue
+-- à améliorer, hasSeal, hasBlue : déjà à toi, et déduits du prix ; raw = texte
 -- du vendeur } ; nil : pas une récompense JcJ ; {} : prix pas encore relevé
-function ns.PvPCost(d)
+function ns.PvPCost(d, other) -- (other : préparé pour un autre personnage, rien n'est déduit)
   if not (d and ns.isStr(d.src) and d.src:sub(1, 1) == "p") then return nil end
   local raw = ns.db and type(ns.db.pvpCosts) == "table" and ns.db.pvpCosts[d.id]
   local c = ns.isStr(raw) and parse(raw) or nil
   if c then c.raw = raw; return c end
   local en = ns.ITEMS_NAME and ns.ITEMS_NAME[d.id]
-  local r, seal
+  local r
+  if ns.isStr(en) and en:find("^Premier ") and (d.q or 0) >= 4 and SEAL[d.loc] then
+    local s, b = SEAL[d.loc], blueOf(d, en)
+    local p = b and ns.PvPCost(b) or { honor = BLUE[d.loc][1], marks = { { BLUE[d.loc][2], BLUE[d.loc][3] } }, est = true }
+    local hasSeal, hasBlue = not other and count(s[1]) > 0, not other and b ~= nil and count(b.id) > 0
+    return { honor = (hasBlue and 0 or p.honor or 0) + (hasSeal and 0 or sealPrice(s)), marks = hasBlue and {} or p.marks or {}, est = not hasBlue and p.est or nil,
+      seal = { s[1], sealPrice(s) }, blue = b, blueCost = p, hasSeal = hasSeal, hasBlue = hasBlue }
+  end
   if ns.isStr(en) and en:find("^Premier ") then
-    if (d.q or 0) >= 4 then r = ARMS[d.loc]; if not r then r, seal = BLUE[d.loc], true end
+    if (d.q or 0) >= 4 then r = ARMS[d.loc]; 
     else r = BLUE[d.loc] end
   end
-  if raw and (seal or not r) then return { raw = raw } end
+  if raw and not r then return { raw = raw } end
   if not r then return {} end
-  return { honor = r[1], marks = { { r[2], r[3] } }, est = true, seal = seal }
+  return { honor = r[1], marks = { { r[2], r[3] } }, est = true }
 end
 local function haveHonor()
   local ok, x = pcall(function() return C_CurrencyInfo.GetCurrencyInfo(HONOR) end)
   return ok and type(x) == "table" and ns.isNum(x.quantity) and x.quantity or 0
 end
 -- (banque comprise)
-local function haveMarks(id)
-  local ok, n = pcall((C_Item and C_Item.GetItemCount) or GetItemCount, id, true)
-  return ok and ns.isNum(n) and n or 0
-end
+local haveMarks = count
 local function short(id) return ns.FrEn(BG[id][1], BG[id][2]) end
 local function long(id) return ns.FrEn(BG[id][3], BG[id][4]) end
 local OKC, NOC = "|cff40ff40", "|cffffa64d"
@@ -118,13 +175,14 @@ local function part(have, need, what, other)
   if other then return ns.BigNum(need) .. " " .. what end -- (préparé pour un autre personnage : ses réserves ne sont pas connues ici)
   return (have >= need and OKC or NOC) .. ns.BigNum(have) .. "/" .. ns.BigNum(need) .. "|r " .. what
 end
--- Assez d'honneur et de marques pour l'acheter ? nil : prix pas connu en entier (jamais relevé, ou un sceau en plus)
+-- Assez d'honneur et de marques pour l'acheter ? nil : prix jamais relevé
 local function enough(c)
-  if not c or c.seal or not (c.honor or c.marks) then return nil end
+  if not c or not (c.honor or c.marks) then return nil end
   if (c.honor or 0) > haveHonor() then return false end
   for _, m in ipairs(c.marks or {}) do if haveMarks(m[1]) < m[2] then return false end end
   return true
 end
+ns._PvPEnough = enough
 function ns.PvPCanBuy(d) return enough(ns.PvPCost(d)) end
 -- Ce que tu as : honneur, puis chaque marque ; et les marques, pour un choix : { objet, nom court }
 function ns.PvPPurse()
@@ -135,12 +193,12 @@ end
 function ns.PvPMarks() local t = {}; for _, id in ipairs(ORDER) do t[#t + 1] = { id, ns.FrEn("Marques ", "Marks: ") .. short(id) } end return t end
 -- Une ligne de liste : « 14 300/22 500 honneur · 15/20 marques Alterac »
 local costText
-function ns.PvPCostShort(d, other) return costText(ns.PvPCost(d), other) end
+function ns.PvPCostShort(d, other) return costText(ns.PvPCost(d, other), other) end
 -- Objets de l'étal qui ne sont pas des pièces d'équipement JcJ : { id, c = prix, text, ok = assez pour l'acheter }
 function ns.PvPShop()
   local t = {}
   for id, raw in pairs(ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop or {}) do
-    local c = ns.isStr(raw) and parse(raw)
+    local c = not SEAL_LOC[id] and ns.isStr(raw) and parse(raw) -- (les sceaux ont leur ligne, au rang voulu)
     if c then t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c) } end
   end
   table.sort(t, function(a, b) return a.id < b.id end)
@@ -150,20 +208,30 @@ function costText(c, other)
   if not c then return nil end
   if not (c.honor or c.marks) then return c.raw or ns.FrEn("prix : ouvre le vendeur JcJ une fois", "price: open the PvP vendor once") end
   local t = {}
+  if c.seal and c.hasSeal and c.hasBlue then return ns.FrEn("Tu as la pièce bleue et le sceau : utilise le sceau", "You have the blue piece and the seal: use the seal") end
   if c.honor then t[1] = part(haveHonor(), c.honor, ns.FrEn("honneur", "honor"), other) end
   for _, m in ipairs(c.marks) do t[#t + 1] = part(haveMarks(m[1]), m[2], ns.FrEn("marques ", "marks ") .. short(m[1]), other) end
-  if c.seal then t[#t + 1] = ns.FrEn("puis un sceau", "then a seal") end
+  if c.seal then
+    t[#t + 1] = c.hasBlue and ns.FrEn("tu as la bleue, il reste le sceau", "you have the blue, only the seal is left")
+      or c.hasSeal and ns.FrEn("tu as le sceau, il reste la bleue", "you have the seal, only the blue is left") or ns.FrEn("pièce bleue + sceau", "blue piece + seal")
+  end
   return (c.est and "~ " or "") .. table.concat(t, " · ")
 end
+ns._PvPCostText = costText
 -- Le détail : une ligne par chose à farmer, avec ce qui manque
 function ns.PvPCostLines(d, other)
-  local c = ns.PvPCost(d)
+  local c = ns.PvPCost(d, other)
   if not c then return nil end
   if not (c.honor or c.marks) then
     return { c.raw or ns.FrEn("Prix pas encore relevé : ouvre une fois le vendeur JcJ, il sera gardé.", "Price not read yet: open the PvP vendor once, it will be kept.") }
   end
   local t = {}
-  if c.seal then t[1] = ns.FrEn("D'abord la pièce bleue du même emplacement :", "First the blue piece for the same slot:") end
+  if c.seal then
+    local function step(ok, a, b) t[#t + 1] = (ok and OKC or NOC) .. a .. "|r" .. (ok and " · " .. ns.FrEn("tu l'as", "you have it") or " · " .. b) end
+    step(c.hasBlue, ns.FrEn("Pièce bleue", "Blue piece"), ns._PvPCostText(c.blueCost, true))
+    step(c.hasSeal, ns.FrEn("Sceau", "Seal"), ns.BigNum(c.seal[2]) .. " " .. ns.FrEn("honneur", "honor"))
+    if c.hasBlue and c.hasSeal then t[#t + 1] = ns.FrEn("Utilise le sceau pour améliorer ta pièce.", "Use the seal to upgrade your piece."); return t end
+  end
   local function line(have, need, what, wins)
     local s = part(have, need, what, other)
     local miss = need - have
@@ -176,23 +244,22 @@ function ns.PvPCostLines(d, other)
   end
   if c.honor then line(haveHonor(), c.honor, ns.FrEn("points d'honneur", "honor points")) end
   for _, m in ipairs(c.marks) do line(haveMarks(m[1]), m[2], ns.FrEn("marques : ", "marks: ") .. long(m[1]), true) end
-  if c.seal then t[#t + 1] = ns.FrEn("Puis le sceau de l'emplacement : prix pas encore relevé.", "Then the seal for that slot: price not read yet.") end
   if c.est then
     t[#t + 1] = "|cff9d9d9d" .. ns.FrEn("Prix des pièces du même emplacement ; ouvre le vendeur JcJ pour le confirmer.", "Price of pieces for the same slot; open the PvP vendor to confirm it.") .. "|r"
   end
   return t
 end
--- Tout ce qui manque encore pour plusieurs pièces à la fois ; nil : moins de deux prix connus
-function ns.PvPCostTotal(items, other)
+-- Tout ce qui manque encore pour plusieurs pièces à la fois ; nil : moins de deux prix connus (least : autre minimum)
+function ns.PvPCostTotal(items, other, least)
   local honor, marks, n = 0, {}, 0
   for _, d in ipairs(items) do
-    local c = ns.PvPCost(d)
+    local c = ns.PvPCost(d, other)
     if c and (c.honor or c.marks) then
       n = n + 1; honor = honor + (c.honor or 0)
       for _, m in ipairs(c.marks) do marks[m[1]] = (marks[m[1]] or 0) + m[2] end
     end
   end
-  if n < 2 then return nil end
+  if n < (least or 2) then return nil end
   local t = {}
   honor = honor - (other and 0 or haveHonor())
   if honor > 0 then t[1] = ns.BigNum(honor) .. " " .. ns.FrEn("honneur", "honor") end

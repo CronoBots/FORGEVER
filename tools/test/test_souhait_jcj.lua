@@ -27,7 +27,23 @@ check("monnaie sans nom : le prix de l'emplacement sert", ns.PvPCost(D(272483)).
 check("autre personnage : seulement le prix", plain(ns.PvPCostShort(D(272601), true)) == "22500 honneur · 20 marques Alterac")
 -- Armure épique : la bleue, puis le sceau
 t = plain(ns.PvPCostShort(D(272498)))
-check("armure épique : pièce bleue puis sceau", t:find("^~ ") and t:find("/9000", 1, true) and t:find("sceau", 1, true), t)
+check("armure épique : pièce bleue puis sceau", t:find("^~ ") and t:find("/11650", 1, true) and t:find("pièce bleue + sceau", 1, true), t)
+do -- Bleue déjà prise : il ne reste que le sceau ; les deux : à utiliser ; autre personnage : le prix entier
+  local d = D(272498); local blue = ns._PvPBlueOf(d)
+  check("la bleue de la même famille", blue and ns.ITEMS_NAME[blue.id]:find("^Premier Magus") and blue.loc == d.loc, blue and ns.ITEMS_NAME[blue.id])
+  bag[blue.id] = 1
+  local x = ns.PvPCost(d)
+  check("bleue déjà là : 2 650 honneur, aucune marque", x.honor == 2650 and #x.marks == 0 and plain(ns.PvPCostShort(d)):find("il reste le sceau", 1, true), plain(ns.PvPCostShort(d)))
+  check("autre personnage : prix entier", ns.PvPCost(d, true).honor == 11650)
+  bag[275241] = 1
+  check("bleue et sceau : à utiliser", plain(ns.PvPCostShort(d)):find("utilise le sceau", 1, true) and ns.PvPCost(d).honor == 0)
+  bag[blue.id], bag[275241] = nil, nil
+  local sum = 0; for _, s in ipairs(ns.PvPSeals()) do sum = sum + s.honor end
+  check("huit sceaux, 16 650 honneur", #ns.PvPSeals() == 8 and sum == 16650, sum)
+  local none = 0
+  for id, en in pairs(ns.ITEMS_NAME) do if en:find("^Premier ") then local e = D(id); if e and ns.PvPCost(e) and ns.PvPCost(e).seal and not ns._PvPBlueOf(e) then none = none + 1 end end end
+  check("chaque épique a sa pièce bleue", none == 0, none)
+end
 check("pièce d'avant, prix inconnu : dit d'ouvrir le vendeur", plain(ns.PvPCostShort(D(16416))):find("vendeur JcJ", 1, true))
 check("butin de donjon : rien", ns.PvPCost(D(15062)) == nil and ns.PvPCostLines(D(15062)) == nil)
 -- Toutes les pièces « Premier » ont un prix
