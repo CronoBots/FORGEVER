@@ -8,7 +8,7 @@ local _, ns = ...
 local MAX_BEASTS, MAX_DIFF = 200, 15
 
 ns.ConfortDefine("general", "Fiabilité des données", {
-  { key = "dataCheck", label = "Comparer avec le jeu", def = false,
+  { key = "dataCheck", label = "Comparer avec le jeu", def = true, -- (allumée d'office, accord du 22/12/2026)
     desc = "Pendant que tu joues, FORGEVER compare le butin, les marchands, les quêtes, les objets et les bêtes que tu vois avec ses données. Une différence est notée sur ton ordinateur ; rien n'est envoyé." },
 }, 60)
 local function on() return ns.db ~= nil and ns.ConfortOn ~= nil and ns:ConfortOn("dataCheck") and true or false end

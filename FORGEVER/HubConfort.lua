@@ -182,7 +182,7 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
-  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit", "homeClass", "dataCheck" }
+  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit", "homeClass" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)

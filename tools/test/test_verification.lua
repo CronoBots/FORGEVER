@@ -30,8 +30,10 @@ local serial = 0
 local function drop(id, npc) serial = serial + 1; LOOT, GUIDS = { id }, { "Creature-0-1-2-3-" .. npc .. "-000" .. serial }; FireEvent("LOOT_OPENED") end
 local sent = #SENT
 
+check("allumé d'office", ns:ConfortOn("dataCheck") == true)
+ns:SetConfort("dataCheck", false)
 drop(boss, src(boss))
-check("coupé au départ : rien n'est noté", ns.CheckOf(boss) == nil and ns.CheckText(boss) == "")
+check("coupé : rien n'est noté", ns.CheckOf(boss) == nil and ns.CheckText(boss) == "")
 ns:SetConfort("dataCheck", true)
 drop(boss, src(boss))
 check("butin vu sur le bon boss : confirmé", ns.CheckOf(boss) == "ok" and ns.CheckText(boss):find("vu par toi", 1, true) ~= nil, ns.CheckText(boss))
