@@ -208,7 +208,7 @@ for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
     report.append(f"{prof}:{nh}")
 out += ["}", "",
         "-- Classement « Raid » (page Meilleur équipement, choix Raid) : mêmes colonnes, depuis les listes qui comptent le",
-        "-- butin de raid (WoWSims : sets de raid ; Wowhead : onglets Raid BiS). Une seule source suffit : la spé n'en a pas",
+        "-- butin de raid (WoWSims : sets de raid ; Icy Veins, Method et Wowhead : listes de raid). Une seule source suffit : la spé n'en a pas",
         "-- d'autre. Spés absentes : aucune liste de raid encore, le jeu classe par les poids de stats.",
         "ns.BIS_RAID = {"]
 rreport = []

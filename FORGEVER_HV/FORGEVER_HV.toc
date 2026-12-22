@@ -4,7 +4,7 @@
 ## Notes: FORGEVER tab in the auction house and prices shared with the guild.
 ## Notes-frFR: Onglet FORGEVER dans l'hôtel des ventes et prix partagés dans la guilde.
 ## Author: Vincent
-## Version: 3.10.3
+## Version: 3.11.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

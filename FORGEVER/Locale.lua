@@ -5528,6 +5528,8 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["lignes"] = "lines",
   ["liste"] = "list",
   ["liste JcJ de ForeverDB"] = "ForeverDB's PvP list",
+  ["liste de raid d'Icy Veins"] = "Icy Veins raid list",
+  ["liste de raid de Method"] = "Method raid list",
   ["liste de raid de Wowhead"] = "Wowhead raid list",
   ["liste de souhaits"] = "wishlist",
   ["liste « Trier » pour les revoir"] = "see them again from \"Sort\"",

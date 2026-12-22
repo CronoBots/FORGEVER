@@ -2,6 +2,42 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.11.0
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **A brand new window.** Eight tabs on top, the pages of each subject on the left, and your character on the home page. Resize it with the mouse. <!-- game: A brand new window | Eight tabs on top, pages on the left, your character on the home page. | logo | home -->
+- **Bags sorted by use.** All your bags in one window: gear, consumables, quests, crafting, PvP. Create your own sections, and put on a whole outfit in one click. <!-- game: Bags sorted by use | All your bags in one window, with your own sections. | INV_Misc_Bag_10 | set:bagView -->
+- **Battleground helper.** The time before each base is captured, the average rank of both sides, and one click to warn your group of an attack. <!-- game: Battleground helper | The time before each capture, and one click to warn your group. | INV_BannerPVP_02 | set:bgHelper -->
+- **Your battlegrounds on record.** Wins, honor, length and queue time of every match, and what pays the most this week. <!-- game: Your battlegrounds on record | Wins, honor, length and queue time of every match. | INV_BannerPVP_01 | set:bgStats -->
+- **The original achievements.** Find them in your character window, with statistics and on-screen tracking. <!-- game: The original achievements | In your character window, with statistics. | INV_Misc_Trophy_Gold -->
+- **Dungeon maps.** Bosses where they stand, and your own position. Click a boss to see its loot. <!-- game: Dungeon maps | Bosses where they stand, their loot in one click. | INV_Misc_Map_01 -->
+- **Pick your modules.** PvP, auction house, guild, quests, achievements, Legacy and pets: untick what you don't use and the addon gets lighter.
+- **Best gear: raid and PvP.** Choose your list: pre-raid, with raid loot, or PvP.
+- **Legacy guide.** The points you can still earn, and how to get them.
+- **Threat bar.** A bar under the monster shows whether you are about to pull it. Turn it on in Settings, under Combat.
+- **Gear Score.** The number everyone knows, on you and on others. Turn it on in Settings.
+- **Dungeon speed.** Guild records for each dungeon, with your rank.
+- **Boss spells.** What each boss casts, on its page.
+
+### Improvements
+- **Best gear up to date.** Every list was re-read on December 22, and every spec now has its raid list.
+- **Complete attunements.** The Scarlet Key, the Tome of Dalaran, the Brooch and the whole Ahn'Qiraj scepter chain.
+- **Better item search.** Filter by stat and by resistance.
+- **Shorter settings.** Sorted by subject, with the essentials first.
+- **Far fewer messages.** Nothing pops up on its own anymore, except what you turned on.
+- **Lighter while you play.** Less work in combat, in bags and in battlegrounds.
+- **Quest suggestions removed.** The ones that were paused will not come back. The objectives of your own quests stay on the map.
+
+### Fixes
+- **"Missing buff" is right.** An active buff is no longer reported missing in combat or in battlegrounds.
+- **"BiS" only for those who can wear it.** The tooltip no longer suggests a weapon to a class that can't use it.
+- **The price of the plan, not the item.** The tooltip of a plan or pattern now shows its own price.
+- **The right side of Stratholme.** The dungeon window no longer mixes up the living and undead sides.
+- **Transports on time.** The time before departure no longer drifts.
+- **Item sharing repaired.** Shift-click also sends items the game has not loaded yet.
+
 ## 3.10.3
 ### New
 - **Gain on loot rolls.** Above the roll window: what the item brings you, and who else in your group it helps. Comes with "Star and arrow on rolls", in Settings. <!-- game: Gain on loot rolls | What the item brings you, and who else in your group it helps. | INV_Misc_Dice_01 | set:rollWho -->

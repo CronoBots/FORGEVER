@@ -4,7 +4,7 @@
 ## Notes: Battleground records, in-game helper, PvP page and guild PvP ranking.
 ## Notes-frFR: Champs de bataille notés, aide pendant la partie, page JcJ et classement JcJ de la guilde.
 ## Author: Vincent
-## Version: 3.10.3
+## Version: 3.11.0
 ## Dependencies: FORGEVER
 ## OptionalDeps: FORGEVER_Guilde
 ## Group: FORGEVER

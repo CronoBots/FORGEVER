@@ -4,7 +4,7 @@
 ## Notes: WoW's original achievement collection, recreated for Forever and announced like in the game; FORGEVER milestones; rankings.
 ## Notes-frFR: La collection d'origine des hauts faits de WoW, recréée pour Forever et annoncée comme dans le jeu ; étapes FORGEVER ; classements.
 ## Author: Vincent
-## Version: 3.10.3
+## Version: 3.11.0
 ## Dependencies: FORGEVER
 ## OptionalDeps: FORGEVER_Guilde
 ## Group: FORGEVER

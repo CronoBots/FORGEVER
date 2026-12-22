@@ -892,7 +892,7 @@ local function headReason(v, nxt, tied)
   return string.format("cité par %d sources sur %d", v[4], v[3])
 end
 -- Liste suivie (page Meilleur équipement, propre à chaque jeu de talents) : « pre » avant raid (par défaut, sans le butin
--- de raid), « raid » avec le butin de raid (BisConsensus.lua, BIS_RAID : WoWSims et Wowhead ; une spé sans liste de raid
+-- de raid), « raid » avec le butin de raid (BisConsensus.lua, BIS_RAID : WoWSims, Icy Veins, Method et Wowhead ; une spé sans liste de raid
 -- est classée par ses poids de stats), « pvp » les récompenses JcJ de ta classe et les pièces de la liste JcJ de ForeverDB
 -- (BIS_PVP, poids de stats JcJ propres au site, en attendant une vraie source JcJ ; choix du 18/12/2026), rangées par tes
 -- poids de stats, la tête de liste de ForeverDB en premier
@@ -1148,6 +1148,7 @@ function ns:IsSimBis(id, key)
 end
 -- Pourquoi une pièce est en tête du classement (« 1er choix de 4 sources sur 5 », « cité par 3 sources sur 5 »,
 -- « simulation WoWSims »…), nil sinon
+local RAID_WHY = { wowsims = "set de raid simulé par WoWSims", ["icy-veins-raid"] = "liste de raid d'Icy Veins", ["method-raid"] = "liste de raid de Method" }
 function ns:BisReason(id, key)
   key = key or self:GetProfileKey()
   local head, sources = headSet(self, key)
@@ -1155,7 +1156,7 @@ function ns:BisReason(id, key)
   if not why then return nil end
   -- Liste de raid d'une seule source : son nom plutôt que « 1er choix d'une source sur 1 »
   local rs = self:BisMode() == "raid" and ns.BIS_RAID_SOURCES and ns.BIS_RAID_SOURCES[key]
-  if rs and #rs == 1 then return rs[1] == "wowsims" and "set de raid simulé par WoWSims" or "liste de raid de Wowhead" end
+  if rs and #rs == 1 then return RAID_WHY[rs[1]] or "liste de raid de Wowhead" end
   if self:BisMode() == "pvp" and sources then return "liste JcJ de ForeverDB" end
   return sources and why or "simulation WoWSims"
 end

@@ -56,7 +56,10 @@ ns.GetItemLevel, ns.GetEquipLoc, ns.ItemInfo = oldL, oldLoc, oldInfo
 
 -- Liste BiS de l'infobulle : avant raid ou raid (palier 1)
 local raidItem
-for _, groups in pairs(ns.BIS_RAID) do for _, list in pairs(groups) do if not raidItem and list[1] then raidItem = list[1][1] end end end
+for _, groups in pairs(ns.BIS_RAID) do for _, list in pairs(groups) do
+  local d = not raidItem and list[1] and ns.DBItem(list[1][1])
+  if d and d.fac == 0 and d.src ~= "p" then raidItem = list[1][1] end -- (pas un objet réservé à un camp)
+end end
 local r1 = ns:BisSpecs(raidItem, "raid")
 check("liste de raid : l'objet y est classé", r1 ~= nil and #r1 > 0, raidItem)
 check("réglage : avant raid au départ", (ns:Confort("bisTipList") or "pre") == "pre")

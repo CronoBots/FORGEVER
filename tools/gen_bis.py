@@ -48,6 +48,7 @@ MAP = {
     "warlock/dps/aff_wrack": ["WARLOCK_AFF"], "warlock/dps/sm_ruin": ["WARLOCK_SMRUIN"],
     "warlock/dps/demo_shadow_brand": ["WARLOCK_DEMO"], "warlock/dps/demo_fire_brand": ["WARLOCK_DEMO_FIRE"],
     "warlock/dps/destro": ["WARLOCK_DESTRO"], "shaman/elemental/pre_raid": ["SHAMAN_ELE"],
+    "shaman/enhancement/pre_raid": ["SHAMAN_ENH"], "druid/balance/pre_raid": ["DRUID_BALANCE"], "priest/dps/pre_raid": ["PRIEST_SHADOW"],
 }
 # Sets avec le butin de raid (Sommet d'Hyjal, Onyxia) -> profils : deuxième classement, « Raid » (les sets p1 du guerrier
 # reprennent encore des objets de Classic : écartés)
@@ -60,7 +61,7 @@ RAID_MAP = {
     "rogue/dps/sinister/sinister_venom": ["ROGUE_COMBAT_VENOM"], "rogue/dps/hemo/hemo": ["ROGUE_HEMO_SF", "ROGUE_SUB"],
     "rogue/dps/muti/muti": ["ROGUE_ASSA"],
     "warrior/dps/bis_arms": ["WARRIOR_ARMS"], "warrior/dps/bis_fury": ["WARRIOR_FURY"], "warrior/dps/bis_fury_2h": ["WARRIOR_FURY_2H"],
-    "paladin/retribution/p1_unsealed_wrath": ["PALADIN_RET"],
+    "paladin/retribution/p1_unsealed_wrath": ["PALADIN_RET"], "warrior/protection/bis_balanced": ["WARRIOR_PROT"],
 }
 out, raid_out, missing = {}, {}, []
 for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"), recursive=True)):

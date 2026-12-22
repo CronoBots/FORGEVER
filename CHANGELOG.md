@@ -2,6 +2,42 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.11.0
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
+
+### Nouveautés
+- **Une fenêtre toute neuve.** Huit onglets en haut, les pages du sujet à gauche, et ton personnage dès l'accueil. Tu peux l'agrandir à la souris. <!-- jeu: Une fenêtre toute neuve | Huit onglets en haut, les pages à gauche, ton personnage à l'accueil. | logo | home -->
+- **Sacs rangés par usage.** Tous tes sacs dans une seule fenêtre : équipement, consommables, quêtes, artisanat, JcJ. Crée tes propres rubriques, et mets toute une tenue d'un clic. <!-- jeu: Sacs rangés par usage | Tous tes sacs dans une fenêtre, avec tes propres rubriques. | INV_Misc_Bag_10 | set:bagView -->
+- **Aide en champ de bataille.** Le temps avant la prise de chaque base, le rang moyen des deux camps, et un clic pour prévenir ton groupe d'une attaque. <!-- jeu: Aide en champ de bataille | Le temps avant chaque prise, et un clic pour prévenir ton groupe. | INV_BannerPVP_02 | set:bgHelper -->
+- **Tes champs de bataille notés.** Victoires, honneur, durée et attente de chaque partie, et ce qui rapporte le plus cette semaine. <!-- jeu: Tes champs de bataille notés | Victoires, honneur, durée et attente de chaque partie. | INV_BannerPVP_01 | set:bgStats -->
+- **Les hauts faits d'origine.** Retrouve-les dans la fenêtre de ton personnage, avec les statistiques et le suivi à l'écran. <!-- jeu: Les hauts faits d'origine | Dans la fenêtre de ton personnage, avec les statistiques. | INV_Misc_Trophy_Gold -->
+- **La carte des donjons.** Les boss à leur place et ta position. Clique sur un boss pour voir son butin. <!-- jeu: La carte des donjons | Les boss à leur place, leur butin d'un clic. | INV_Misc_Map_01 -->
+- **Des modules à la carte.** JcJ, hôtel des ventes, guilde, quêtes, hauts faits, héritage et familiers : décoche ce qui ne te sert pas, l'addon s'allège d'autant.
+- **Meilleur équipement : raid et JcJ.** Choisis ta liste : avant raid, avec le butin de raid, ou JcJ.
+- **Guide de l'héritage.** Les points qui te restent à gagner, et comment les obtenir.
+- **Jauge de menace.** Une barre sous le monstre pour savoir si tu vas l'attirer. À allumer dans Réglages, sujet Combat.
+- **Gear Score.** Le nombre que tout le monde connaît, sur toi et sur les autres. À allumer dans les Réglages.
+- **Vitesse des donjons.** Les records de la guilde donjon par donjon, avec ta place.
+- **Sorts des boss.** Ce que chaque boss lance, sur sa fiche.
+
+### Améliorations
+- **Meilleur équipement à jour.** Toutes les listes sont relues au 22 décembre, et chaque spé a maintenant sa liste de raid.
+- **Harmonisations complètes.** La Clé écarlate, le Tome de Dalaran, la Broche des Gardiennes et toute la suite du sceptre d'Ahn'Qiraj.
+- **Objets mieux cherchés.** Filtre par caractéristique et par résistance.
+- **Réglages plus courts.** Rangés par sujet, avec l'essentiel d'abord.
+- **Beaucoup moins de messages.** Plus rien n'arrive tout seul à l'écran, sauf ce que tu as allumé.
+- **Plus léger pendant le jeu.** Moins de calculs en combat, dans les sacs et en champ de bataille.
+- **Suggestions de quêtes retirées.** Celles qui étaient en pause ne reviendront pas. Les objectifs de tes propres quêtes restent sur la carte.
+
+### Corrections
+- **« Buff manquant » juste.** Un buff actif n'est plus annoncé manquant en combat ou en champ de bataille.
+- **« BiS » seulement pour qui peut le porter.** L'infobulle ne conseille plus une arme à une classe qui ne la manie pas.
+- **Le prix du plan, pas de l'objet.** L'infobulle d'un plan ou d'un patron montre enfin son propre prix.
+- **Stratholme du bon côté.** La fenêtre du donjon ne se trompe plus entre la partie vivante et la partie mort-vivante.
+- **Transports à l'heure.** Le temps avant le départ ne se dérègle plus.
+- **Partage d'objet réparé.** Maj + clic envoie aussi les objets que le jeu n'a pas encore chargés.
+
 ## 3.10.3
 ### Nouveautés
 - **Le gain sur les jets de butin.** Au-dessus de la fenêtre du jet : ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe. Avec « Étoile et flèche sur les jets », dans les Réglages. <!-- jeu: Le gain sur les jets | Ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe. | INV_Misc_Dice_01 | set:rollWho -->

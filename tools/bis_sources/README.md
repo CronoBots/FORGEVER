@@ -26,8 +26,12 @@ Vindicte, Ombre), Icy Veins et Overgear (aucune), Method et WoWSims (relus le m�
 Relu le 15 décembre : Method (3 pages de guerrier : Protection change de plastron), Wowhead (6 pages : Affliction,
 Maîtrise des bêtes, Farouche, paladin Sacré, guerrier Protection, druide Restauration), Icy Veins (pages du 12 décembre :
 enchantements et listes de raid, avant raid inchangé), Overgear (aucune), WoWSims (sets inchangés).
+Relu le 22 décembre : les cinq sources et ForeverDB en entier. Wowhead (28 pages), Icy Veins (la plupart des pages, du 14
+au 18 décembre, avec de vraies listes de raid), Method (prêtre Sacré et paladin Protection : listes de raid), WoWSims
+(sets d'Équilibre, d'Amélioration, d'Ombre, et set de raid du guerrier Protection ajoutés), ForeverDB (16 spés),
+Overgear (aucune).
 
-Une seule liste de raid existe le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
+Une seule liste de raid existait le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
 
 ## Classement « Raid » (depuis le 18 décembre 2026)
@@ -35,21 +39,21 @@ de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poid
 La page Meilleur équipement propose deux listes : « Avant raid » (le classement des 5 sources ci-dessus, sans le butin
 de raid) et « Raid » (avec le butin de raid). Le classement de raid (`ns.BIS_RAID` de `BisConsensus.lua`) vient de :
 
-| Source | Fichier | Couverture au 18 décembre |
+| Source | Fichier | Couverture au 22 décembre |
 |---|---|---|
-| WoWSims Forever | `BisData.lua` (`BIS_RAID_SETS`, sets `raid*`, `bis_*`, `p1_unsealed_wrath`, sets de raid des voleurs) | mages, chasseurs, voleurs, guerriers Armes et Fureur, paladin Vindicte |
-| Wowhead | `wowhead-raid.json` (onglet « Raid BiS » de chaque emplacement, sinon le tableau unique qui range tout ensemble) | 15 spés dont la page cite du butin de raid |
+| WoWSims Forever | `BisData.lua` (`BIS_RAID_SETS`, sets `raid*`, `bis_*`, `p1_unsealed_wrath`, sets de raid des voleurs) | mages, chasseurs, voleurs, guerriers, paladin Vindicte |
+| Wowhead | `wowhead-raid.json` (onglet « Raid BiS » de chaque emplacement, sinon le tableau unique qui range tout ensemble ; Vindicte : onglet « Unsealed Wrath ») | spés dont la page cite du butin de raid |
+| Icy Veins | `icy-veins-raid.json` (« Full Raid Best in Slot », puis les options par emplacement) | toutes sauf mage Givre et guerrier Protection (listes encore vides) |
+| Method | `method-raid.json` (« BIS Gear » avant « Pre-Raid ») | prêtre Sacré, paladin Protection |
 
-Icy Veins (« Full Raid Best in Slot » encore vide), Method (« Work In Progress ») et Overgear (avant raid seulement)
-n'ont pas encore de liste de raid. Une seule source suffit pour une spé (elle n'en a pas d'autre) ; l'addon le dit
-(« liste de raid de Wowhead »). Spés sans liste de raid (Farouche, paladin Protection, prêtre Discipline, chaman
-Restauration…) : classées par leurs poids de stats, butin de raid compris, et la page le dit.
+Overgear n'a que l'avant raid. Une seule source suffit pour une spé (elle n'en a pas d'autre) ; l'addon le dit
+(« liste de raid de Wowhead »). Depuis le 22 décembre, les 28 spés ont une liste de raid ; une spé sans liste serait classée par ses poids de stats, butin de raid compris, et la page le dirait.
 Relevé : `wowhead_raid_extract.js` dans la console de chaque page de `wowhead.json`, résultats dans `wowhead-raid.json`
 (champ `read`, contrôlé par `check_age.py` comme les autres). Les sets de raid de WoWSims viennent avec `gen_bis.py`.
 Pas de liste JcJ dans ces sources (Wowhead et Icy Veins n'ont pour Forever que des guides de champs de bataille et des
 classements de spés).
 
-Butin de raid écarté : objets lâchés dans un raid (zone de raid de `ns.INSTANCES`, dont The Barrow Deeps de Wowhead =
+Butin de raid écarté : récompenses de la tête d'Onyxia (18403, 18404, 18406), objets lâchés dans un raid (zone de raid de `ns.INSTANCES`, dont The Barrow Deeps de Wowhead =
 zone 16871), pièces échangées contre les jetons de palier 1 (Loren Ravenlock, `v:616:268044`), et objets de niveau 65
 sans source dans `ItemsData.lua` à partir du numéro 278000 (butin du Sommet d'Hyjal que la base ne situe pas encore ;
 Wowhead les donne « Unknown »). Les anneaux de réputation des Veilleurs (faction 2819) restent, comme chez Icy Veins et
