@@ -376,7 +376,7 @@ function ns._RowPlan(r, d)
   if not d.plan then if b then b:Hide(); r.planBG.box:SetShown(false) end return end
   if not b then
     b = CreateFrame("Frame", nil, r); r.planF = b
-    b:SetPoint("TOPRIGHT"); b:SetPoint("BOTTOMRIGHT"); b:SetWidth(84)
+    b:SetPoint("TOPRIGHT"); b:SetPoint("BOTTOMRIGHT"); b:SetWidth(98)
     local lv = r:GetFrameLevel()
     b:SetFrameLevel((ns.isNum(lv) and lv or 1) + 2)
     b.go = false
@@ -423,8 +423,8 @@ function ns._RowPlan(r, d)
   r.sep:SetShown(false)
   r.planBG.box:SetColors(ns._Tones().well, d.mark and accent() or skin().border)
   r.star:Hide() -- (l'étoile est au bout de la ligne)
-  r.right:ClearAllPoints(); r.right:SetPoint("RIGHT", -90, 0)
-  r.name:SetPoint("RIGHT", r, "RIGHT", -160, 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -160, 0)
+  r.right:ClearAllPoints(); r.right:SetPoint("RIGHT", -104, 0) -- (avant « Suite », large de 52)
+  r.name:SetPoint("RIGHT", r, "RIGHT", -174, 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -174, 0)
   b:Show()
 end
 

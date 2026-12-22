@@ -1139,14 +1139,27 @@ function ns:RankScore(link, key)
   end
   return sc
 end
--- Valeur plancher d'une pièce mise en tête (celle du classement), nil sinon
-function ns:BisFloor(link, key)
+-- Valeur plancher d'une pièce mise en tête, nil sinon : juste au-dessus de la meilleure autre pièce, comptée dans les
+-- mêmes conditions qu'elle (opts : emplacement, toucher déjà au plafond). Avec la valeur brute des autres, son gain était
+-- gonflé : +241 % pour les Gantelets diablosaures, la suivante à +104 % (22/12/2026)
+function ns:BisFloor(link, key, opts)
   key = key or self:GetProfileKey()
   local id = ns.GetItemID(link)
   local head = id and mayHead(key, id) and headSet(self, key)
   if not (head and head[id]) then return nil end
   local _, e = groupEntry(self, link, key)
-  return e and (e.bestPre + 0.1) or nil
+  if not e then return nil end
+  if not opts then return e.bestPre + 0.1 end
+  local best = 0
+  for _, x in ipairs(e.list) do
+    -- (rangées par valeur brute, que les conditions ne font que baisser : rien de mieux plus loin)
+    if not x.bis then
+      if x.s <= best then break end
+      local s = self:ScoreItem("wfo:" .. x.id, { slot = opts.slot, replacedHit = opts.replacedHit, profileKey = key })
+      if ns.isNum(s) and s > best then best = s end
+    end
+  end
+  return best + 0.1
 end
 
 -- Pièce mise en tête du classement de cette spé (choix des sources ou set WoWSims)
@@ -1395,7 +1408,8 @@ function ns:BestInGame(n, key, all)
             else
               new, old = self:CompareToEquipped(ref, key)
             end
-            if new and new - (old or 0) > 0.05 then
+            -- (moins d'un demi pour cent : pareil, pas une amélioration ; la page écrivait « +0% »)
+            if new and new - (old or 0) > 0.05 and not (old and old > 0 and (new - old) / old < 0.005) then
               list[#list + 1] = { d = d, s = new, gain = new - (old or 0), pct = (old and old > 0) and ((new - old) / old * 100) or 100 }
             end
           end

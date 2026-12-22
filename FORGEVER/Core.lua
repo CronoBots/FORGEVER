@@ -1632,7 +1632,7 @@ function ns:ScoreItem(link, opts)
   -- Pièce mise en tête pour cette spé (choix des sources ou set WoWSims) : au moins la valeur que lui donne le classement (rang),
   -- pour que gain, améliorations, infobulle et rang disent la même chose
   if not opts.intrinsic and ns.BisFloor then
-    local okF, floor = pcall(ns.BisFloor, self, link, key)
+    local okF, floor = pcall(ns.BisFloor, self, link, key, opts)
     if okF and ns.isNum(floor) and floor > score then score = floor end
   end
   if scoreCount < cacheMax() then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
