@@ -41,6 +41,9 @@ local function build()
   local b = table.remove(spare)
   if b then return b end
   b = CreateFrame("StatusBar", nil, UIParent)
+  -- (23/12/2026, capture : la texture de la barre de vie est une planche de dessins, reprise entière elle donnait une barre
+  -- noire traversée d'un filet rouge ; la texture lisse des barres du jeu, teintée, à la place)
+  b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
   b:SetMinMaxValues(0, 100)
   b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(0, 0, 0, 0.6)
   -- (liseré noir d'un pixel, comme autour de la barre de vie)
@@ -82,13 +85,9 @@ local function update(unit)
     b:SetParent(p)
     b:ClearAllPoints()
     if hb then
-      -- Même texture que la barre de vie du jeu, juste dessous, sur toute sa largeur
-      local tex = hb.GetStatusBarTexture and hb:GetStatusBarTexture()
-      local file = type(tex) == "table" and tex.GetTexture and tex:GetTexture()
-      b:SetStatusBarTexture(file or "Interface\\TargetingFrame\\UI-StatusBar")
+      -- Juste sous la barre de vie du jeu, sur toute sa largeur
       b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -2); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -2)
     else
-      b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
       b:SetPoint("TOP", p, "CENTER", 0, -8); b:SetWidth(110)
     end
     b:SetHeight(4)

@@ -9,6 +9,7 @@ CreateFrame = function(kind, ...)
   if kind == "StatusBar" then
     made[#made + 1] = f
     rawset(f, "SetValue", function(s, v) rawset(s, "_v", v) end)
+    rawset(f, "SetStatusBarTexture", function(s, t) rawset(s, "_file", t) end)
     rawset(f, "SetStatusBarColor", function(s, r, g, b) rawset(s, "_c", { r, g, b }) end)
   end
   return f
@@ -18,6 +19,7 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local HB = CreateFrame("StatusBar")
+rawset(HB, "GetStatusBarTexture", function() return { GetTexture = function() return 7777777 end } end) -- (planche de dessins du jeu)
 local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "namePlateUnitToken", "nameplate1")
 C_NamePlate = { GetNamePlateForUnit = function(u) return u == "nameplate1" and PLATE or nil end, GetNamePlates = function() return { PLATE } end }
 local THREAT = { false, 1, 40 }
@@ -31,6 +33,7 @@ ns:SetConfort("threatBar", true)
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 local b = bars.nameplate1
 check("allumée : une jauge sous la barre de vie", b ~= nil and b:IsShown())
+check("texture lisse, jamais la planche de dessins de la barre de vie", b and b._file == "Interface\\TargetingFrame\\UI-StatusBar", b and b._file)
 check("40 % : verte", b and b._v == 40 and b._c[2] > b._c[1])
 THREAT[3] = 85; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
 check("85 % : orange", b and b._c[1] == 1 and b._c[2] == 0.6)
