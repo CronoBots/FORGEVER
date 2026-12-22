@@ -147,6 +147,21 @@ check("en partie : marques gagnées sur leur ligne, rien à zéro", live.lines[2
 -- Aide pendant la partie ouverte : les gains vont dans sa fenêtre, une seule fenêtre à l'écran (19/12/2026)
 check("gains en une ligne pour l'aide", (ns.BGGainsText() or ""):find("^Tes gains : Honneur %+150") ~= nil, ns.BGGainsText())
 check("gains compacts pour l'aperçu à l'écran", (ns.BGGainsText(true) or ""):find("^%+150 honneur  ·  %+1 marques") ~= nil, ns.BGGainsText(true))
+-- Honneur : la colonne du tableau du jeu, objectifs compris (22/12/2026) ; caché pendant la partie, montré sans être lu
+do
+  local g, n, un, sec = C_PvP.GetScoreInfo, GetNumBattlefieldScores, UnitName, issecretvalue
+  local row = { name = "Moi", honorGained = 420 }
+  UnitName = function(u) if u == "player" then return "Moi" end end
+  GetNumBattlefieldScores = function() return 1 end; C_PvP.GetScoreInfo = function() return row end
+  NOW = NOW + 3
+  check("honneur du tableau du jeu, objectifs compris", ns.BGGainsText(true):find("^%+420 honneur") ~= nil, ns.BGGainsText(true))
+  local S = setmetatable({}, { __lt = function() error("secret comparé") end }); row.honorGained = S
+  issecretvalue = function(v) return v == S end; NOW = NOW + 3
+  check("honneur caché : pas de faux chiffre", not ns.BGGainsText(true):find("honneur", 1, true), ns.BGGainsText(true))
+  local got; local v = live.lines[1].v; v.SetFormattedText = function(_, f, x) got = f == "+%d" and x end
+  ns._BGLive(); check("honneur caché : montré par le compteur", got == S); v.SetFormattedText = nil
+  C_PvP.GetScoreInfo, GetNumBattlefieldScores, UnitName, issecretvalue = g, n, un, sec; NOW = NOW + 3
+end
 local realShown = ns.BGHelperShown
 ns.BGHelperShown = function() return true end
 ns._BGLive(); check("aide ouverte : le compteur se cache", not live:IsShown())

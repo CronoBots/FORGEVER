@@ -532,7 +532,7 @@ local function scanTeams(t)
         hk = num(safe(sc.honorableKills)), honor = num(safe(sc.honorGained)) }
       T.rows[#T.rows + 1] = row
       -- Chiffres cachés aux addons pendant la partie (SecretInActivePvPMatch) : gardés tels quels, seulement pour être affichés
-      if hidden(sc.killingBlows) or hidden(sc.honorableKills) or hidden(sc.deaths) then row.blind = { sc.killingBlows, sc.honorableKills, sc.deaths } end
+      if hidden(sc.killingBlows) or hidden(sc.honorableKills) or hidden(sc.deaths) then row.blind = { sc.killingBlows, sc.honorableKills, sc.deaths, sc.honorGained } end
       if row.name and ns.IsMyName(row.name) then game.me = row; row.fac = safe(sc.faction) end
       local c = str(safe(sc.classToken))
       if c then T.class[c] = (T.class[c] or 0) + 1 end
@@ -747,7 +747,9 @@ local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
 local function blindOf(list) for _, x in ipairs(list) do if x.blind then return x.blind end end end
 local function showMine(l, v)
   l:SetTextColor(1, 0.82, 0)
-  if not pcall(l.SetFormattedText, l, ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), v[1], v[2], v[3]) then l:SetText("") end
+  local f = ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts")
+  if v[4] ~= nil then f = f .. " · " .. ns.FrEn("%d honneur", "%d honor") end
+  if not pcall(l.SetFormattedText, l, f, v[1], v[2], v[3], v[4]) then l:SetText("") end
 end
 local function overlayRows(list)
   local rows, bases = {}, {}
@@ -798,18 +800,20 @@ local function gameWidgets()
       local icon, label = rawget(w, "Icon"), rawget(w, "Text")
       if type(icon) == "table" and type(label) == "table" and label.GetText then
         local ok, s = pcall(label.GetText, label)
-        if ok and str(s) and s:find("%d+%s*/%s*%d+") and w:IsShown() then flags[#flags + 1] = { icon = icon, top = num(call(w.GetTop, w)) or 0 } end
+        if ok and str(s) and s:find("%d+%s*/%s*%d+") and w:IsShown() then flags[#flags + 1] = { icon = icon, label = label, top = num(call(w.GetTop, w)) or 0 } end
       end
     end
   end
   local logos
   if bars then logos = { Alliance = rawget(bars.LeftBar, "Icon"), Horde = rawget(bars.RightBar, "Icon") }
   elseif #flags == 2 then
-    -- (le camp vient du dessin du logo ; à défaut l'Alliance est en haut, comme dans le jeu)
+    -- (le camp vient du début du nom du dessin, « alliance_icon_horde_flag-icon » : logo Alliance, drapeau de la Horde pris ;
+    -- « horde » cherché n'importe où inversait les rangs, 22/12/2026 ; à défaut l'Alliance est en haut, comme dans le jeu)
     table.sort(flags, function(a, b) return a.top > b.top end)
     local first = str(call(flags[1].icon.GetAtlas, flags[1].icon))
-    local swap = first and first:lower():find("horde", 1, true)
-    logos = { Alliance = flags[swap and 2 or 1].icon, Horde = flags[swap and 1 or 2].icon, stacked = true }
+    local swap = first and first:lower():find("^horde") ~= nil
+    logos = { Alliance = flags[swap and 2 or 1].icon, Horde = flags[swap and 1 or 2].icon, stacked = true,
+      text = { Alliance = flags[swap and 2 or 1].label, Horde = flags[swap and 1 or 2].label } }
   end
   return bars, rows, logos
 end
@@ -1021,7 +1025,9 @@ local function placeTeams(logos, y)
       -- (Goulet, 22/12/2026, « mettre le rang à gauche des logos » : les deux logos sont l'un sous l'autre)
       local before = left or (logos and logos.stacked)
       b:ClearAllPoints()
-      if not (logo and pcall(b.SetPoint, b, before and "RIGHT" or "LEFT", logo, before and "LEFT" or "RIGHT", before and -5 or 5, 0)) then
+      -- (le dessin du logo n'occupe que le haut de son image : calé sur la hauteur du « 0/3 », 29 px avant lui)
+      if logos and logos.stacked and pcall(b.SetPoint, b, "RIGHT", logos.text[side], "LEFT", -29, 0) then
+      elseif not (logo and pcall(b.SetPoint, b, before and "RIGHT" or "LEFT", logo, before and "LEFT" or "RIGHT", before and -5 or 5, 0)) then
         beside = false
         b:ClearAllPoints(); b:SetPoint(left and "TOPRIGHT" or "TOPLEFT", ov, "TOP", left and -12 or 12, y)
       end
@@ -1048,9 +1054,17 @@ local function detail(list)
     if game.avg == nil then game.avg = ns.BGAverage and ns.BGAverage(game.map) or false end
     add(ns.FrEn("Durée", "Length"), clock(dur) .. (game.avg and (" / " .. string.format(ns.Tr("%s en moyenne"), math.max(1, math.floor(game.avg + 0.5)) .. " min")) or ""))
   end
+  local both
   for _, k in ipairs({ "eta", "team", "threat", "me", "gains" }) do
     for _, x in ipairs(list) do
-      if x.k == k and (allInOne() or QUICK[k]) then
+      -- (22/12/2026, « moyen de faire mieux ») les deux camps dans un tableau : une colonne par classe, l'un sous l'autre
+      if x.k == "team" and allInOne() and (x.T or x.classes) then
+        if x.T then
+          if not both then both = {}; add("", ""); out[#out].teams = both end
+          both[#both + 1] = x
+          if x.healers then add(x.side .. x.healers, "", GREY) end
+        end
+      elseif x.k == k and (allInOne() or QUICK[k]) then
         if k == "gains" then add(ns.BGGainsText and ns.BGGainsText(true) or x[1], "", GREY) else add(x[1], x[2], x[3] or GREY); out[#out].vals = x.vals end
       end
     end
@@ -1061,7 +1075,47 @@ end
 -- addons : illisibles, ils passaient pour des zéros. Un texte de notre fenêtre a le droit de les montrer sans les lire.
 -- D'où ce cadre à nous, sans mesure de ces textes, plutôt que l'infobulle du jeu, partagée avec les autres addons.
 local card
-local COLS = { { "Coups fatals", 1 }, { "Victoires honorables", 2 }, { "Morts", 3 } }
+local COLS = { { "Coups fatals", 1 }, { "Victoires honorables", 2 }, { "Morts", 3 }, { "Honneur", 4 } }
+local CELL, LEFT, TALL = 28, 118, 21
+-- Tableau des deux camps : icônes de classe en tête, puis une ligne par camp ; un tiret quand le camp n'en a pas
+local function teamTable(teams, y)
+  local g = card.grid
+  if not g then g = { icons = {}, sides = {} }; card.grid = g end
+  for _, i in ipairs(g.icons) do i:Hide() end
+  for _, s in ipairs(g.sides) do s.bg:Hide(); s.name:Hide(); s.rank:Hide(); for _, c in ipairs(s.n) do c:Hide() end end
+  if not teams then return 0, 0 end
+  local sum, list = {}, {}
+  for _, x in ipairs(teams) do for c, k in pairs(x.T.class) do sum[c] = (sum[c] or 0) + k end end
+  for c, k in pairs(sum) do list[#list + 1] = { c, k } end
+  table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
+  for i, x in ipairs(list) do
+    local t = g.icons[i]
+    if not t then t = card:CreateTexture(nil, "ARTWORK"); t:SetSize(20, 20); t:SetTexCoord(0.08, 0.92, 0.08, 0.92); g.icons[i] = t end
+    t:SetTexture("Interface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower())
+    t:ClearAllPoints(); t:SetPoint("TOP", card, "TOPLEFT", LEFT + (i - 0.5) * CELL, y); t:Show()
+  end
+  for r, x in ipairs(teams) do
+    local s, c = g.sides[r], SIDE[x.side]
+    if not s then
+      s = { bg = card:CreateTexture(nil, "BORDER"), name = gameText(card, 13), rank = gameText(card, 13), n = {} }
+      g.sides[r] = s
+    end
+    local top = y - 25 - (r - 1) * (TALL + 2)
+    s.bg:ClearAllPoints(); s.bg:SetPoint("TOPLEFT", card, "TOPLEFT", 6, top); s.bg:SetPoint("TOPRIGHT", card, "TOPRIGHT", -6, top); s.bg:SetHeight(TALL)
+    s.bg:SetColorTexture(c[1], c[2], c[3], 0.13); s.bg:Show()
+    local size = TEAM_SIZE[game.map]
+    s.name:SetText(x.side .. " " .. x.T.n .. (size and "/" .. size or "")); s.rank:SetText(x[2])
+    s.name:ClearAllPoints(); s.name:SetPoint("LEFT", card, "TOPLEFT", 12, top - TALL / 2); s.rank:ClearAllPoints(); s.rank:SetPoint("RIGHT", card, "TOPRIGHT", -12, top - TALL / 2)
+    for _, l in ipairs({ s.name, s.rank }) do l:SetTextColor(c[1], c[2], c[3]); l:Show() end
+    for i, k in ipairs(list) do
+      local l, n = s.n[i], x.T.class[k[1]]
+      if not l then l = gameText(card, 13); s.n[i] = l end
+      l:SetText(n or "–"); if n then l:SetTextColor(1, 1, 1) else l:SetTextColor(0.45, 0.45, 0.5) end
+      l:ClearAllPoints(); l:SetPoint("CENTER", card, "TOPLEFT", LEFT + (i - 0.5) * CELL, top - TALL / 2); l:Show()
+    end
+  end
+  return 25 + #teams * (TALL + 2) + 8, LEFT + #list * CELL + 76
+end
 local function showNumber(l, v) -- (vrai chiffre, caché ou non ; « – » si le jeu ne le donne pas)
   if v == nil or not pcall(l.SetFormattedText, l, "%d", v) then l:SetText("–") end
 end
@@ -1071,12 +1125,13 @@ local function showDetail(self)
   if not tip or #tip == 0 then hideDetail() return end
   if not card then
     card = CreateFrame("Frame", "FORGEVERChampDetail", UIParent, "TooltipBackdropTemplate")
-    if ns.Theme and ns.Theme.panel then ns.Theme.panel(card) end
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(card, nil, nil, 1) end -- (opaque : la fenêtre du jeu derrière se lisait au travers)
+    card.grid = false
     card:SetFrameStrata("TOOLTIP"); card:SetClampedToScreen(true); card:EnableMouse(false)
     card.title = gameText(card, 14); card.title:SetPoint("TOPLEFT", 12, -10); card.title:SetTextColor(1, 0.82, 0)
     card.rows, card.nums, card.owner = {}, {}, false
     for i, c in ipairs(COLS) do
-      local v, l = gameText(card, 18), gameText(card, 11)
+      local v, l = gameText(card, 17), gameText(card, 10)
       v:SetTextColor(1, 0.82, 0); l:SetTextColor(GREY[1], GREY[2], GREY[3]); ns.TrFS(l); l:SetText(c[1])
       card.nums[i] = { v = v, l = l }
     end
@@ -1084,13 +1139,17 @@ local function showDetail(self)
   card.owner = self
   if game then game.watched = true end
   card.title:SetText(game and game.name or ns.Tr("Champ de bataille"))
-  local w, y, nums = math.max(330, widthOf(card.title) + 24), -32, nil
+  local w, y, nums = math.max(360, widthOf(card.title) + 24), -32, nil
+  local table1
   for i, x in ipairs(tip) do
     local r = card.rows[i]
     if not r then r = { l = gameText(card), r = gameText(card) }; card.rows[i] = r end
     r.l:ClearAllPoints(); r.r:ClearAllPoints()
     if x.vals then
-      nums = { x.vals, y - 4 }; r.l:Hide(); r.r:Hide(); y = y - 46
+      nums = { x.vals, y - 4 }; r.l:Hide(); r.r:Hide(); y = y - 48
+    elseif x.teams then
+      local tall, wide = teamTable(x.teams, y - 4)
+      r.l:Hide(); r.r:Hide(); w, y, table1 = math.max(w, wide), y - 4 - tall, true
     else
       r.l:SetText(x[1]); r.r:SetText(x[2]); r.l:SetTextColor(x[3][1], x[3][2], x[3][3]); r.r:SetTextColor(x[3][1], x[3][2], x[3][3])
       r.l:SetPoint("TOPLEFT", 12, y); r.r:SetPoint("TOPRIGHT", -12, y); r.l:Show(); r.r:Show()
@@ -1098,12 +1157,13 @@ local function showDetail(self)
       y = y - 19
     end
   end
+  if not table1 then teamTable(nil) end
   for i = #tip + 1, #card.rows do card.rows[i].l:Hide(); card.rows[i].r:Hide() end
   w = math.ceil(w)
   for i, n in ipairs(card.nums) do
     n.v:SetShown(nums ~= nil); n.l:SetShown(nums ~= nil)
     if nums then
-      local at = w * (2 * i - 1) / 6
+      local at = w * (2 * i - 1) / 8
       n.v:ClearAllPoints(); n.v:SetPoint("TOP", card, "TOPLEFT", at, nums[2]); n.l:ClearAllPoints(); n.l:SetPoint("TOP", card, "TOPLEFT", at, nums[2] - 22)
       showNumber(n.v, nums[1][COLS[i][2]])
     end
@@ -1261,7 +1321,8 @@ local function lines(t)
         local size = TEAM_SIZE[game.map]
         out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. healers,
           T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side], k = "team", side = side, T = T }
-        out[#out + 1] = { classList(T), "", nil, true, k = "team", side = side }
+        out[#out].healers = healers ~= "" and healers or nil
+        out[#out + 1] = { classList(T), "", nil, true, k = "team", side = side, classes = true }
         local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))
         local obj = {}
         for _, e in pairs(T.stats) do obj[#obj + 1] = e end
@@ -1279,7 +1340,7 @@ local function lines(t)
   if on("bgHelperMe") and game.me then
     local m = game.me
     out[#out + 1] = { m.blind and " " or string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
-      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me", blind = m.blind, vals = m.blind or { m.kb or 0, m.hk or 0, m.deaths or 0 } }
+      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me", blind = m.blind, vals = m.blind or { m.kb or 0, m.hk or 0, m.deaths or 0, m.honor } }
     -- (version courte de l'aperçu : ce qui vaut zéro n'est pas dit)
     local b = {}
     if (m.kb or 0) > 0 then b[#b + 1] = ns.N(m.kb, ns.Tr("coup fatal"), ns.Tr("coups fatals")) end

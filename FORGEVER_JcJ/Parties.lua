@@ -89,12 +89,35 @@ local function myScore()
     local nm = type(sc) == "table" and sv(sc.name)
     if ns.isStr(nm) and ns.IsMyName(nm) then
       return { kb = num(sv(sc.killingBlows)), hk = num(sv(sc.honorableKills)), deaths = num(sv(sc.deaths)),
-        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)),
+        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)), honor = num(sv(sc.honorGained)),
         dmgPlace = placeOf(get, count, sv(sc.faction), "damageDone", num(sv(sc.damageDone))),
         healPlace = placeOf(get, count, sv(sc.faction), "healingDone", num(sv(sc.healingDone))) }
     end
   end
 end
+-- Honneur de la partie (22/12/2026, « il ne compte que les victoires proches, pas les points gagnés avec les objectifs ») : la
+-- colonne d'honneur du tableau des scores du jeu. Rend la valeur et « true » si le jeu la cache pendant la partie (elle peut
+-- alors être affichée, jamais lue ni comparée).
+local board = { t = -99 }
+local function boardHonor()
+  local now = GetTime and GetTime() or 0
+  if now - board.t < 2 and now >= board.t then return board.v, board.hidden end
+  board = { t = now }
+  local get, me = C_PvP and C_PvP.GetScoreInfo, call(UnitName, "player")
+  if not (get and ns.isStr(me)) then return nil end
+  for i = 1, num(call(GetNumBattlefieldScores)) or 0 do
+    local ok, sc = pcall(get, i)
+    local nm = ok and type(sc) == "table" and sv(sc.name)
+    if ns.isStr(nm) and ns.IsMyName(nm) then
+      local v = sc.honorGained
+      if v ~= nil and sv(v) == nil then board.v, board.hidden = v, true else board.v = num(v) end
+      break
+    end
+  end
+  return board.v, board.hidden
+end
+-- Le plus grand des deux : ce qu'a gagné ta monnaie depuis l'entrée, ce que dit le tableau du jeu
+local function best(a, b) if a and b then return math.max(a, b) end return a or b or nil end
 local SCORE_KEYS = { "kb", "hk", "deaths", "dmg", "heal" }
 
 local function inBattleground()
@@ -138,6 +161,8 @@ local function finish(now)
   local p1 = pointsNow()
   -- (honneur lu de deux façons différentes, ou remis à zéro entre-temps : pas compté plutôt que faux)
   local honor = (c.h0 and h1 and hk == c.hk and h1 >= c.h0) and (h1 - c.h0) or nil
+  local shown = c.me and c.me.honor
+  honor = best(honor, shown)
   local pts = (c.p0 and p1 and p1 >= c.p0) and (p1 - c.p0) or nil
   local mk1, rp1 = marksNow()
   local marks = (c.m0 and mk1 and mk1 >= c.m0) and (mk1 - c.m0) or nil
@@ -186,7 +211,7 @@ local function finish(now)
   s.days[day] = d
   local old = date("%Y-%m-%d", time() - 14 * 86400)
   for k in pairs(s.days) do if k < old then s.days[k] = nil end end
-  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), run = c.done and c.run and math.floor(c.run + 0.5) or nil, won = c.won, call = c.call, honor = honor, pts = pts, marks = marks, rep = rep,
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), run = c.done and c.run and math.floor(c.run + 0.5) or nil, won = c.won, call = c.call, honor = honor, hb = shown, pts = pts, marks = marks, rep = rep,
     kb = me and me.kb, hk = me and me.hk, deaths = me and me.deaths, dmg = me and me.dmg, heal = me and me.heal })
   while #s.last > KEEP_LAST do table.remove(s.last) end
   if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
@@ -449,14 +474,17 @@ function ns.BGGainsText(compact)
   local mk1, rp = marksNow()
   -- (compact, pour l'aperçu à l'écran : « +12 honneur · +150 rang · aujourd'hui 2/3 »)
   local function item(label, v) return compact and (plus(v) .. " " .. ns.Tr(label):lower()) or (ns.Tr(label) .. " " .. plus(v)) end
-  local parts = { item("Honneur", cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) }
+  -- (honneur caché par le jeu : la part lue dans ta monnaie serait fausse, il est affiché à part)
+  local bh, hidden = boardHonor()
+  local parts = {}
+  if not hidden then parts[1] = item("Honneur", best(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0 or nil, bh)) end
   local function add(label, v) if v and v > 0 then parts[#parts + 1] = item(label, v) end end
   add("Rang", cur.p0 and p1 and p1 - cur.p0)
   add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
   add("Réputation", cur.r0 and rp and rp - cur.r0)
   local st = store()
   local d = st and st.days[date("%Y-%m-%d")]
-  if d then parts[#parts + 1] = string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n) end
+  if d then parts[#parts + 1] = string.format(ns.Tr("aujourd'hui : %d gagnées sur %d"), d.w, d.n) end
   if compact then return table.concat(parts, "  ·  ") end
   return ns.Tr("Tes gains :") .. " " .. table.concat(parts, "  ·  ")
 end
@@ -516,7 +544,9 @@ local function drawLive()
     live.right:SetText(clock(cur.run or (cur.done or now) - cur.t0) .. (cur.avg and ("  |cff9a9a9a/ " .. minutes(cur.avg * 60) .. "|r") or ""))
     -- (l'honneur toujours ; le reste seulement quand il a bougé)
     local n = 1
-    liveRow(1, ns.Tr("Honneur"), plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0))
+    local bh, hidden = boardHonor()
+    liveRow(1, ns.Tr("Honneur"), hidden and "" or plus(best(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0 or nil, bh)))
+    if hidden then pcall(live.lines[1].v.SetFormattedText, live.lines[1].v, "+%d", bh) end
     local function add(label, v) if v and v > 0 then n = n + 1; liveRow(n, ns.Tr(label), plus(v)) end end
     add("Rang", cur.p0 and p1 and p1 - cur.p0)
     add("Marques", cur.m0 and mk1 and mk1 - cur.m0)

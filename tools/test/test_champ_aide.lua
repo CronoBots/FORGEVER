@@ -385,7 +385,13 @@ do
     check("par défaut : rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("rang", 1, true) ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
     for _, x in ipairs(o.box.tip) do t[#t + 1] = x[1] .. " " .. x[2] end
     t = table.concat(t, " | ")
-    check("au survol : équipes, classes, ta partie", t:find("Horde : 2/15", 1, true) and t:find("ClassIcon_Hunter", 1, true) and t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
+    check("au survol : équipes, classes, ta partie", t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
+    -- Tableau des deux camps (22/12/2026) : une colonne par classe, l'Alliance au-dessus de la Horde
+    o.box:GetScript("OnEnter")(o.box)
+    local g, c = ns._BGDetail().grid, {}
+    for r, s in ipairs(g.sides) do c[r] = s.name:GetText() .. " " .. s.rank:GetText(); for i in ipairs(g.icons) do c[r] = c[r] .. " " .. s.n[i]:GetText() end end
+    check("tableau : quatre classes, chaque camp en face", #g.icons == 4 and c[1] and c[1]:find("^Alliance 2/15 rang %d+%.%d – 1 – 1$") ~= nil and c[2]:find("^Horde 2/15 rang %d+%.%d 1 – 1 –$") ~= nil, table.concat(c, " | "))
+    o.box:GetScript("OnLeave")(o.box)
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
   local T = ns._BGOverlay().teams
@@ -407,13 +413,15 @@ do
     UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); local top = UIWidgetTopCenterContainerFrame
     top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end; top.GetChildren = function() end; top.GetRegions = function() end
     local function line(y, atlas) local w = CreateFrame("Frame"); w:Show(); w.Icon = w:CreateTexture(); w.Icon.GetAtlas = function() return atlas end; w.Text = w:CreateFontString(); w.Text:SetText("2/3"); w.GetTop = function() return y end; return w end
-    local a, h = line(760, "ctf-alliance-icon"), line(730, "ctf-horde-icon")
+    local a, h = line(760, "alliance_icon_and_flag-icon"), line(730, "horde_icon_and_flag-icon")
     top.widgetFrames = { h, a }; H.draw()
-    check("Goulet : rang à gauche de chaque logo", at.Alliance and at.Alliance[1] == "RIGHT" and at.Alliance[2] == a.Icon and at.Alliance[3] == "LEFT" and at.Horde[1] == "RIGHT" and at.Horde[2] == h.Icon and at.Horde[3] == "LEFT")
-    a.Icon.GetAtlas = function() return "ctf-horde-icon" end; H.draw()
-    check("Goulet : le camp vient du logo", at.Horde[2] == a.Icon)
+    check("Goulet : rang à gauche de chaque logo", at.Alliance and at.Alliance[1] == "RIGHT" and at.Alliance[2] == a.Text and at.Alliance[3] == "LEFT" and at.Horde[1] == "RIGHT" and at.Horde[2] == h.Text and at.Horde[3] == "LEFT")
+    a.Icon.GetAtlas = function() return "horde_icon_alliance_flag-icon" end; H.draw()
+    check("Goulet : le camp vient du logo", at.Horde[2] == a.Text)
+    a.Icon.GetAtlas = function() return "alliance_icon_horde_flag-icon" end; H.draw()
+    check("Goulet : drapeau de la Horde pris, le rang de l'Alliance reste au logo de l'Alliance", at.Alliance[2] == a.Text and at.Horde[2] == h.Text)
     a.Icon.GetAtlas = function() end; H.draw()
-    check("Goulet : logo inconnu, l'Alliance en haut", at.Alliance[2] == a.Icon and at.Horde[2] == h.Icon)
+    check("Goulet : logo inconnu, l'Alliance en haut", at.Alliance[2] == a.Text and at.Horde[2] == h.Text)
     UIWidgetTopCenterContainerFrame = nil; H.draw()
   end
   -- Chiffres cachés par le jeu pendant la partie : montrés sans être lus, au survol et sous le score, et ils avancent
@@ -430,7 +438,7 @@ do
     for _, n in ipairs(D.nums) do fmt(n.v) end
     NOW = NOW + 3; H.draw()
     check("chiffres cachés : montrés au survol, pas « 0 »", D:IsShown() and D.nums[1].v:GetText() == "3" and D.nums[2].v:GetText() == "12" and D.nums[3].v:GetText() == "1", D.nums[1].v:GetText())
-    check("chiffres cachés : sous le score aussi", o.me:IsShown() and o.me:GetText() == "Toi : 3 coups fatals · 12 victoires honorables · 1 morts", o.me:GetText())
+    check("chiffres cachés : sous le score aussi", o.me:IsShown() and o.me:GetText() == "Toi : 3 coups fatals · 12 victoires honorables · 1 morts · 180 honneur", o.me:GetText())
     local asked = ASKED
     SC[4].killingBlows = sec(4); NOW = NOW + 3; H.draw()
     check("le détail ouvert suit la partie", D.nums[1].v:GetText() == "4" and ASKED > asked, D.nums[1].v:GetText())
@@ -439,6 +447,11 @@ do
     ns:SetConfort("bgHelperOverlay", false); NOW = NOW + 3; H.draw()
     check("fenêtre seule : pas de zéros inventés", not text():find("0 coups fatals", 1, true) and WFOLieux_champ.me:IsShown(), text())
     ns:SetConfort("bgHelperOverlay", true)
+    ns:SetConfort("bgHelperMore", true)
+    SC[4].honorGained = sec(245); NOW = NOW + 3; H.draw()
+    o.teams.Horde:GetScript("OnEnter")(o.teams.Horde)
+    check("honneur du tableau du jeu, caché : montré", D.nums[4].v:GetText() == "245" and o.me:GetText():find("245 honneur", 1, true) ~= nil, D.nums[4].v:GetText())
+    o.teams.Horde:GetScript("OnLeave")(o.teams.Horde); SC[4].honorGained = 180
     issecretvalue = old
     SC[4].killingBlows, SC[4].honorableKills, SC[4].deaths, SC[4].damageDone, SC[4].healingDone = was[1], was[2], was[3], was[4], was[5]
     NOW = NOW + 3; H.draw()

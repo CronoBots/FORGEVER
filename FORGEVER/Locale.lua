@@ -4977,7 +4977,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["aucune amélioration pour toi ici"] = "no upgrade for you here",
   ["aucune stat"] = "no stats",
   ["aucune à prendre"] = "none to pick up",
-  ["aujourd'hui %d/%d"] = "today %d/%d",
+  ["aujourd'hui : %d gagnées sur %d"] = "today: %d won out of %d",
   ["aussi"] = "also",
   ["aussi pour"] = "also for",
   ["autre"] = "other",
