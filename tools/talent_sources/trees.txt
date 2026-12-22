@@ -1,5 +1,5 @@
-# Arbres de talents de WoW Forever, d'après WoWSims Forever (github.com/wowsims/forever, ui/core/talents/trees/*.json,
-# branche master du 09/12/2026). Une ligne par talent : CLASSE|arbre|rangée|colonne (0 = première)|sort (rang 1)|
+# Arbres de talents de WoW Forever, d'après WoWSims Forever (github.com/wowsims/forever, ui/sim/talents/trees/*.json,
+# branche master du 22/12/2026). Une ligne par talent : CLASSE|arbre|rangée|colonne (0 = première)|sort (rang 1)|
 # définition|rangs max|prérequis (rangée,colonne ou vide)|nom anglais.
 # Palier d'une rangée : 5 points par rangée au-dessus, dans le même arbre.
 DRUID|1|0|1|16814|134384|5||Starlight Wrath
@@ -453,7 +453,7 @@ WARRIOR|2|5|2|12319|135459|3||Flurry
 WARRIOR|2|6|1|23881|135461|1|4,1|Bloodthirst
 WARRIOR|3|0|0|12301|135505|2||Improved Bloodrage
 WARRIOR|3|0|1|12298|135507|5||Shield Specialization
-WARRIOR|3|0|2|12962|145864|5||Iron Will
+WARRIOR|3|0|2|12962|145864|3||Iron Will
 WARRIOR|3|1|0|12297|135506|5||Anticipation
 WARRIOR|3|1|2|12797|135500|3||Improved Revenge
 WARRIOR|3|1|3|12287|135503|3||Improved Thunder Clap

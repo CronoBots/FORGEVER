@@ -214,6 +214,14 @@ function ns:LighterArmor(link)
   return sub < best
 end
 
+-- Vert du monde sans autre bonus que son armure : ses stats viennent de l'enchantement aléatoire, inconnues avant de
+-- l'avoir trouvé. Rien à classer ni à aller chercher (même règle dans le tri rapide ci-dessous).
+local function bareDrop(d)
+  if d.src ~= "w" or d.cls ~= 4 or (d.dps or 0) > 0 then return false end
+  local st = d.stats
+  return st ~= nil and st.ARMOR ~= nil and next(st) == "ARMOR" and next(st, "ARMOR") == nil
+end
+
 -- Tri rapide sur la ligne brute de la base, sans la lire : écarte une pièce que la classe ne portera jamais à ce
 -- niveau (sans source, emplacement inconnu, niveau requis, classes, type d'armure ou d'arme). Les pièces retenues
 -- passent ensuite les contrôles complets (CanWear…) : mêmes listes qu'avant, sans garder en mémoire les ~4 500
@@ -221,6 +229,7 @@ end
 local function rawMayWear(raw, class, maxLevel)
   if type(raw) ~= "string" then return true end
   if raw:sub(-1) == "|" then return false end -- 15e champ (source) vide
+  if raw:find("^[^|]*|4|.*|ARMOR=%d+||||||w$") then return false end -- vert du monde sans autre bonus que son armure
   local loc, cls, sub, req, mask = raw:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|[^|]*|[^|]*|([^|]*)|")
   local bit = CLASS_BIT[class]
   if not loc or not bit then return true end -- format ou classe inattendus : lecture complète
@@ -818,7 +827,7 @@ function ns:WearableIndex()
     local d = (not pre or rawMayWear(raw, p.class, p.level)) and ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
     -- Objet JcJ dont le rang requis n'est pas atteint : pas « disponible maintenant »
-    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
+    if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d) and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
       l[#l + 1] = d
@@ -832,7 +841,7 @@ end
 -- (sans tenir compte de ton niveau, de ton rang JcJ ni de ce que tu portes) : un classement fixe pour la spé
 local function rankAdd(self, idx, id, raw)
   local d = (ns._noRawFilter or rawMayWear(raw, idx.class, idx.maxLvl)) and ns.DBItem(id)
-  if d and d.loc and d.src ~= "" and self:CanWear(d, idx.maxLvl) and self:IsOpen(d, idx.today) then
+  if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d, idx.maxLvl) and self:IsOpen(d, idx.today) then
     local l = idx.byLoc[d.loc]
     if not l then l = {}; idx.byLoc[d.loc] = l end
     l[#l + 1] = d
@@ -916,10 +925,10 @@ local function sourceRanking(key, mode)
 end
 ns.BisSourceRanking = function(_, key) return sourceRanking(key, ns:BisMode()) end
 -- Objet cité pour cette spé ? Les autres (97 %) ne peuvent pas être en tête : inutile de chercher les pièces de tête
-local cited = {}
+local cited = { pre = {}, raid = {}, pvp = {} }
 local function mayHead(key, id)
   local mode = ns:BisMode()
-  local s = cited[mode .. key]
+  local s = cited[mode][key]
   if not s then
     local c = sourceRanking(key, mode)
     if c then
@@ -927,7 +936,7 @@ local function mayHead(key, id)
       for _, list in pairs(c) do for _, v in ipairs(list) do s[v[1]] = true end end
     elseif mode ~= "pre" then s = {}
     else s = ns.BIS_SETS and ns.BIS_SETS[key] or {} end
-    cited[mode .. key] = s
+    cited[mode][key] = s
   end
   return s[id]
 end

@@ -411,15 +411,14 @@ local index
 -- Objets que la base range « zone 0 » (boss ou monstre sans instance connue) : leur instance, d'après le donjon où ces
 -- PNJ se trouvent (relecture avant suppression de l'ancien journal des donjons, 20/12/2026 ; même donjon dans ses
 -- pages et sur Wowhead Forever) : Izha'Rel et Tor'Rel (terrasse du Façonneur), Ashka, Toof et Kroog (bastion
--- Krol'dok), Umbra (cité Submergée), l'âme en peine poudreuse (Zul'Farrak), monstres du site de fouilles des Paluns,
+-- Krol'dok), Umbra (cité Submergée), l'âme en peine poudreuse (Zul'Farrak),
 -- Pusillin (Hache-tripes ; Wowhead Forever : Babiole d'obsidienne et Spallières de démonrapide, « Lâché par Pusillin »)
 local ZONE_FIX = { [14354] = 2557, [261811] = 16667, [259281] = 16842, [264773] = 16842, [262716] = 16842, [264172] = 16550, [10081] = 1176 }
-local ITEM_ZONE = { [286982] = 16732, [286983] = 16732, [286984] = 16732, [286985] = 16732, [286986] = 16732, [287068] = 16732 }
 -- Source d'un objet, avec son instance quand la base dit « zone 0 »
-function ns.InstanceSource(id, src)
+function ns.InstanceSource(_, src)
   if type(src) ~= "string" or not src:find("^d:0:") then return src end
   local npc = tonumber(src:match("^d:0:(%d+)")) or 0
-  local z = ZONE_FIX[npc] or ITEM_ZONE[id]
+  local z = ZONE_FIX[npc]
   return z and ("d:" .. z .. ":" .. npc) or src
 end
 local function indexAdd(index, id, raw)

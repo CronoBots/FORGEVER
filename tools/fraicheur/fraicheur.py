@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Données de l'addon à jour ? Build du jeu, poids des statistiques et builds de talents (les listes d'équipement ont
+leur propre contrôle : tools/bis_sources/check_age.py).
+
+Usage : python3 tools/fraicheur/fraicheur.py [--en-ligne] [--max JOURS] [--date AAAA-MM-JJ]
+  Sans option : affiche les dates, échoue si l'addon n'annonce pas les mêmes (tests, sans réseau).
+  --en-ligne  : compare au dernier build du jeu (wago.tools) et au dernier calcul des poids (swingtimer.com) ; échoue
+                si l'un est plus récent que le nôtre. Un site injoignable est signalé sans bloquer.
+  --max       : échoue si les builds de talents n'ont pas été relus depuis plus de JOURS jours.
+La publication (.github/workflows/release.yml) utilise tout : aucune version ne part avec des données périmées.
+Remise à jour : tools/fraicheur/README.md
+"""
+import datetime, json, os, re, sys, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+JEU = "https://wago.tools/api/builds/wowf/latest"
+POIDS = "https://swingtimer.com/data/answers/stat-weights.json"
+
+
+def lire(*p):
+    return open(os.path.join(ROOT, *p), encoding="utf-8").read()
+
+
+def num(build):
+    return tuple(int(x) for x in re.findall(r"\d+", build))
+
+
+def nos_dates():
+    r = json.load(open(os.path.join(HERE, "releve.json"), encoding="utf-8"))
+    m = re.search(r'ns\.WEIGHTS_SOURCE = "[^"]*build ([\d.]+) \((\d{4}-\d\d-\d\d)\)"', lire("FORGEVER", "Data.lua"))
+    return {"jeu": r["jeu"]["build"], "talents": r["talents"]["relu"], "poids_build": m and m[1], "poids": m and m[2]}
+
+
+def coherence(n):
+    bad = []
+    if not n["poids"]: bad.append("Data.lua : date des poids illisible (WEIGHTS_SOURCE)")
+    d = datetime.date.fromisoformat(n["talents"]).strftime("%d/%m/%Y")
+    if d not in lire("FORGEVER", "TalentConsensusData.lua")[:900]:
+        bad.append(f"TalentConsensusData.lua n'annonce pas le relevé du {d} : relancer tools/gen_talent_consensus.py")
+    if n["jeu"] not in re.search(r'ns\.TALENT_CLASSES_BUILD = "([^"]*)"', lire("FORGEVER", "TalentClassesData.lua"))[1]:
+        bad.append(f"TalentClassesData.lua n'a pas été revu sur le build {n['jeu']} (tools/gen_talent_classes.py)")
+    return bad
+
+
+def age(n, today, limit):
+    a = (today - datetime.date.fromisoformat(n["talents"])).days
+    return [f"builds de talents relus il y a {a} jours (au plus {limit})"] if a > limit else []
+
+
+def compare(n, jeu, poids):
+    """jeu : réponse de wago.tools ; poids : « meta » de swingtimer.com (None : site injoignable)"""
+    bad = []
+    if jeu and num(jeu["version"]) > num(n["jeu"]):
+        bad.append(f"nouveau build du jeu {jeu['version']} ({jeu['created_at'][:10]}), nos données : {n['jeu']}")
+    if poids and poids["computed"] > n["poids"]:
+        bad.append(f"poids recalculés le {poids['computed']}, les nôtres : {n['poids']}")
+    return bad
+
+
+def web(url):
+    try:
+        q = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (controle de fraicheur)"})
+        return json.load(urllib.request.urlopen(q, timeout=30))
+    except Exception as e:  # (un site en panne ne doit pas bloquer une publication)
+        print(f"::warning::{url} injoignable ({e}) : non contrôlé")
+        return None
+
+
+def main(argv):
+    def arg(k): return argv[argv.index(k) + 1] if k in argv else None
+    n = nos_dates()
+    print(f"jeu {n['jeu']} ; poids du {n['poids']} (build {n['poids_build']}) ; talents relus le {n['talents']}")
+    bad = coherence(n)
+    if arg("--max"):
+        bad += age(n, datetime.date.fromisoformat(arg("--date") or datetime.date.today().isoformat()), int(arg("--max")))
+    if "--en-ligne" in argv and n["poids"]:
+        bad += compare(n, web(JEU), (web(POIDS) or {}).get("meta"))
+    for b in bad: print("ÉCHEC", b)
+    if bad: print("Remettre à jour : tools/fraicheur/README.md")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

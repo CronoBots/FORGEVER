@@ -2,7 +2,7 @@
 """Consensus des builds de talents : comme le consensus des équipements (gen_consensus.py), on compare les guides
 fiables et on garde, point par point, ce qui revient le plus souvent.
 
-Sources (tools/talent_sources/*.txt, un build principal par spécialisation et par guide, relevé du 10/12/2026) :
+Sources (tools/talent_sources/*.txt, un build principal par spécialisation et par guide, relevé du 22/12/2026) :
 Icy Veins, Wowhead, Method, Warcraft Tavern, WoWSims Forever (simulateur), plus ForeverDB (tools/talent_builds).
 Chaque build est décodé sur les arbres actuels du jeu puis vérifié : rangs, 40 à 51 points,
 paliers de points et prérequis. Un build qui ne passe pas est écarté (rapport).
@@ -244,7 +244,7 @@ def main():
     classes = {}
     lua = ["-- Généré par tools/gen_talent_consensus.py : ne pas modifier à la main.",
            "-- Consensus des builds de talents : un build principal par spécialisation dans chaque guide (Icy Veins, Wowhead,",
-           "-- Method, Warcraft Tavern, WoWSims Forever, ForeverDB ; relevé du 10/12/2026, détail dans tools/talent_sources).",
+           "-- Method, Warcraft Tavern, WoWSims Forever, ForeverDB ; relevé du 22/12/2026, détail dans tools/talent_sources).",
            "-- build : le build de 51 points qui recoupe le plus de points avec les guides, « sort:rang » (sort du rang 1, comme",
            "-- dans le jeu), dans l'ordre de pose. votes : « sort:n », combien de guides prennent ce talent au rang du build (au",
            "-- moins 1 point s'il n'est pas pris). n : guides retenus. agree : points communs moyens avec chaque guide, en %.",

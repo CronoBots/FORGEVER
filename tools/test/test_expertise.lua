@@ -11,10 +11,10 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local function check(label, ok) assert(ok, label); print("OK     " .. label) end
 
 -- Valeurs d'1 % relevées dans les préréglages (poids d'un point ÷ poids de la PA × 10)
-local EXPECTED = { WARRIOR_ARMS = 15.7, WARRIOR_FURY = 23.5, WARRIOR_FURY_2H = 22.6, WARRIOR_PROT = 76.3,
+local EXPECTED = { WARRIOR_ARMS = 15.7, WARRIOR_FURY = 23.5, WARRIOR_FURY_2H = 22.6, WARRIOR_PROT = 80,
   PALADIN_RET = 54.5, PALADIN_SHOCK = 48.1, HUNTER_SV_WEAVE = 33.7, HUNTER_SV_MELEE = 54.1,
   ROGUE_ASSA = 27.7, ROGUE_COMBAT = 25.5, ROGUE_COMBAT_BS = 22.1, ROGUE_COMBAT_VENOM = 25.5, ROGUE_SUB = 24.2,
-  ROGUE_HEMO_SF = 24.2, SHAMAN_ENH = 50.2, DRUID_FERAL = 22.5, DRUID_BEAR = 77.8 }
+  ROGUE_HEMO_SF = 24.2, SHAMAN_ENH = 50.2, DRUID_FERAL = 22.5, DRUID_BEAR = 102.9 }
 for key, v in pairs(EXPECTED) do
   check(key .. " : expertise " .. v, ns.PROFILES[key] and ns.PROFILES[key].w.EXP == v)
 end

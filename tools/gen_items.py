@@ -26,13 +26,6 @@ STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 
         6: "SPARC", 7: "SPFIRE", 8: "SPFROST", 9: "SPHOLY", 10: "SPNAT", 11: "SPSHA"}
 # Bonus « Équipé » absents des stats de la base WoWSims, vérifiés sur Wowhead Forever (score : 14 par % de critique)
 # https://www.wowhead.com/forever/item=13965 (critique mêlée et distance +1,0 %), https://www.wowhead.com/forever/item=13968 (critique des sorts +1,0 %)
-# Malus des fichiers du jeu (table ItemSparse, part négative du budget de l'objet), absents de la base WoWSims : sans eux
-# l'objet serait surestimé. Arrondis comme le jeu. https://wago.tools/db2/ItemSparse?build=1.60.1.71346
-ITEM_MALUS = {
-    4696: {"AGI": -15}, 4746: {"STA": -11}, 6440: {"STA": -10}, 9243: {"SPI": -5, "STR": -5}, 9646: {"AGI": -5},
-    13359: {"SPI": -10}, 18425: {"INT": -20}, 273646: {"ARMOR": -100}, 274043: {"STA": -10}, 274380: {"STA": -6, "SPI": -6},
-    274753: {"INT": -1}, 278239: {"STA": -20}, 282094: {"SPI": -5}, 284228: {"STA": -10}, 287034: {"SPI": -10},
-}
 ITEM_FIX = {13965: {"CRIT": 14}, 13968: {"CRIT": 14}}
 # Butin de donjon de Forever absent de la base WoWSims (relevé par OneForAll 6.19.1, 20/12/2026) : caractéristiques,
 # niveaux et lien relevés sur l'infobulle de Wowhead Forever (https://www.wowhead.com/forever/item=<id>), même schéma
@@ -184,6 +177,7 @@ def previous_sources(path):
 
 
 PREV_SRC = {}
+PALUNS = {286982, 286983, 286984, 286985, 286986, 287068}
 
 
 def previous_enchant_items(path):
@@ -209,6 +203,7 @@ def source(srcs):
         t, v = next(iter(s.items()))
         if t == "drop":
             npc = NPC_SAME.get(v.get('npcId', 0), v.get('npcId', 0))
+            if not npc and not v.get('zoneId'): return "w"  # (« World Drop » : butin du monde, sans lieu)
             return f"d:{v.get('zoneId', 0)}:{npc}:{v.get('difficulty', 0)}"
         if t == "quest": return f"q:{v.get('zoneId', 0)}:{v.get('id', 0)}"
         if t == "soldBy": return f"v:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
@@ -298,15 +293,20 @@ def main(path):
         if ipv(25) or ipv(14): st["CRIT"] = st.get("CRIT", 0) + max(ipv(25), ipv(14)) * 14
         for k, v in ITEM_FIX.get(it["id"], {}).items():
             if not st.get(k): st[k] = v
-        for k, v in ITEM_MALUS.get(it["id"], {}).items():
-            if st.get(k, 0) >= 0: st[k] = st.get(k, 0) + v
         mask = 0
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         src = source(srcs)
         prev = PREV_SRC.get(it["id"], "")
+        # L'ordre des sources change d'une base à l'autre : celle déjà affichée reste tant que WoWSims la donne encore
+        if prev and prev != src and prev in [source([x]) for x in srcs]: src = prev
+        # Boss déjà connu, que WoWSims ne nomme pas : il reste, avec le lieu de WoWSims (Tor'Rel, « Ravasaur Hunters »)
+        a, b = prev.split(":"), src.split(":")
+        if a[0] == b[0] == "d" and a[2] not in ("0", "-1") and b[2] == "0" and a[1] in ("0", b[1]):
+            src = f"d:{b[1]}:{a[2]}:{b[3]}"
+            npc_loot.setdefault(int(a[2]), []).append(it["id"])
         # (« World Drop » sans zone chez WoWSims, depuis le 17/12/2026 : la source précise déjà relevée reste)
-        if prev and prev != "w" and (not src or (src.startswith("d:") and src.split(":")[2] == "0" and prev.startswith("d:")
+        if prev and prev not in ("w", "d:0:0:0") and (src in ("", "w") or (src.startswith("d:") and src.split(":")[2] == "0" and prev.startswith("d:")
                                                 and prev.split(":")[1] == src.split(":")[1] and prev.split(":")[2] != "0")
                                      or (src.startswith("d:0:") and prev.startswith("d:") and prev.split(":")[1] != "0")):
             src = prev
@@ -314,6 +314,9 @@ def main(path):
                 npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
                 if src.split(":")[3] in ("1", "2"):
                     z = int(src.split(":")[1]); instances[z] = max(instances.get(z, 0), int(src.split(":")[3]))
+        # Monstres du site de fouilles des Paluns (relecture du 20/12/2026) : WoWSims dit seulement « World Drop »
+        if it["id"] in PALUNS and src in ("", "w"):
+            src = "d:16732:0:1"; instances[16732] = max(instances.get(16732, 0), 1)
         # Sans source chez WoWSims : celle de forever-db, quand il en a une sûre (tools/foreverdb/gen_item_sources.lua)
         if not src and it["id"] in EXTRA_SRC:
             src = EXTRA_SRC[it["id"]][0]

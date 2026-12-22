@@ -17,7 +17,7 @@ FireEvent("LOOT_HISTORY_UPDATE_DROP", 7, 1)
 local w = WFOLieux_jets
 check("la fenêtre s'ouvre au premier jet", w and w:IsShown())
 local r = w.rows[1]
-check("gain pour ta spé sur l'objet", r.worth._text:find("%+39") ~= nil, r.worth._text)
+check("gain pour ta spé sur l'objet", r.worth._text:find("%+41") ~= nil, r.worth._text)
 check("besoin 1, cupidité 1", r.sub._text:find("need") and r.sub._text:find("greed") and true, r.sub._text)
 check("encore un à choisir", r.side._text:find("1") ~= nil, r.side._text)
 check("barre du temps qui reste", r.bar:IsShown())

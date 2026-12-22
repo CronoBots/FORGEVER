@@ -16,6 +16,9 @@ from gen_pet_catalog import locale, q  # noqa: E402
 OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
            r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "TalentClassesData.lua"
+# Rangs changés par le jeu depuis cette source (TraitNodeEntry des fichiers du jeu, comparé à chaque nouveau build)
+RANKS = {12962: 3}  # Volonté de fer (Guerrier, Protection) : 5 → 3, build 1.60.1.71542 du 18/12/2026
+CHECKED = "1.60.1.71542 (2026-12-18)"
 ORDER = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
 
 
@@ -46,10 +49,10 @@ def main():
         "",
         "-- Arbres de talents de toutes les classes (page Talents › Planifier). Généré par tools/gen_talent_classes.py :",
         "-- ne pas modifier à la main. Source : talentsforever.com (CC BY 4.0), dans la forme de OneForAll - Forever",
-        f"-- (Smoergi, GPL-3.0-or-later). Version des arbres : {build}.",
+        f"-- (Smoergi, GPL-3.0-or-later). Version des arbres : {build}, revus sur {CHECKED}.",
         "-- Talent, dans l'ordre des codes de build (arbre, rangée, colonne) : { arbre, rangée, colonne, rangs, sort,",
         "--   « nom anglais », prérequis (numéro du talent dans cette liste) } ; noms affichés : ceux du jeu, par le sort.",
-        f"ns.TALENT_CLASSES_BUILD = {q(build)}",
+        f"ns.TALENT_CLASSES_BUILD = {q(CHECKED)}",
         "ns.TALENT_CLASSES = {",
     ]
     missing = 0
@@ -64,7 +67,7 @@ def main():
             if not sid:
                 missing += 1
             pre = index.get(t[5], 0) if t[5] else 0
-            out.append(f"    {{ {t[0]}, {t[1]}, {t[2]}, {t[3]}, {sid}, {q(t[4])}, {pre} }},")
+            out.append(f"    {{ {t[0]}, {t[1]}, {t[2]}, {RANKS.get(sid, t[3])}, {sid}, {q(t[4])}, {pre} }},")
         out.append("  } },")
     out.append("}")
     OUT.write_text("\n".join(out) + "\n", encoding="utf8", newline="\n")

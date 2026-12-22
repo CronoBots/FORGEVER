@@ -1204,14 +1204,21 @@ end
 
 -- Clé du jeu de talents actif de ce personnage : la clé du personnage pour le premier (données déjà gardées),
 -- « …#2 » pour le second (double spé). Choix de spé, plan de talents et build suivi sont propres à chaque jeu.
+-- Lu une fois par image : un classement complet la demande près de 20 000 fois. Relu aussi à chaque InvalidateCaches
+-- (changement de talents ou de spé dans la même image).
+local groupAt, groupChar, groupKey
 function ns:TalentGroupKey()
   local k = self.charKey or "?"
+  local now = GetTime()
+  if groupAt == now and groupChar == k then return groupKey end
   local function call(f) if not f then return nil end local ok, v = pcall(f); return ok and tonumber(v) or nil end
   -- Forever : C_SpecializationInfo.GetActiveSpecGroup (documentée) ; les anciennes fonctions globales en secours
   local S = C_SpecializationInfo
   local g = call(S and S.GetActiveSpecGroup) or call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
-  return (g and g > 1) and (k .. "#" .. g) or k
+  groupAt, groupChar, groupKey = now, k, (g and g > 1) and (k .. "#" .. g) or k
+  return groupKey
 end
+function ns.ForgetTalentGroup() groupAt = nil end
 
 function ns:HasOverride()
   local key = self.db and self.db.override[self:TalentGroupKey()]
@@ -1413,6 +1420,7 @@ ns.measured = {}
 -- what : "equip" (équipement), "bags", "profil", "poids", "level", nil = tout
 function ns:InvalidateCaches(what)
   self.gen = self.gen + 1
+  ns.ForgetTalentGroup()
   -- Un changement de sac ne change la valeur d'aucun objet : scores, comparaisons et listes d'améliorations sont gardés.
   -- Seule exception : une pièce portée que le jeu n'avait pas encore chargée (comptée 0) → tout est refait, cinq fois
   -- au plus (une pièce sans aucune stat reste illisible).

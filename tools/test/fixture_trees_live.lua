@@ -902,7 +902,7 @@ return {
   { 105930, 1, 23881, 2, 7, 2, "Bloodthirst" },
   { 105974, 2, 12301, 3, 1, 1, "Improved Bloodrage" },
   { 105976, 5, 12298, 3, 1, 2, "Shield Specialization" },
-  { 113570, 5, 12962, 3, 1, 3, "Iron Will" },
+  { 113570, 3, 12962, 3, 1, 3, "Iron Will" },
   { 105975, 5, 12297, 3, 2, 1, "Anticipation" },
   { 105969, 3, 12797, 3, 2, 3, "Improved Revenge" },
   { 105972, 3, 12287, 3, 2, 4, "Improved Thunder Clap" },

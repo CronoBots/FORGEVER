@@ -11,5 +11,5 @@ for _, id in ipairs({ 16673, 16680, 16683, 16696, 16703, 16713, 16716, 16735 }) 
   check(id .. " : intendant Zigris", src(id) == "d:1583:9736:1" and inLoot(9736, id), src(id))
 end
 check("Brassards de la faille : marcheur du Vide d'Arugal", src(5943) == "d:209:4627:1" and inLoot(4627, 5943) and ns.ITEMS_NPC[4627] == "Arugal's Voidwalker")
-check("Grattoir de Kroog : Kroog", src(279857) == "d:0:262716:0" and inLoot(262716, 279857))
+check("Grattoir de Kroog : Kroog", src(279857) == "d:16842:262716:1" and inLoot(262716, 279857))
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end

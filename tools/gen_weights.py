@@ -9,7 +9,8 @@ l'expertise (préréglages de WoWSims), le DPS d'arme et les règles du jeu écr
 
 Toucher : la simulation ajoute 2 % de toucher à un équipement qui en porte déjà. Quand une partie de ces 2 % passe le
 plafond de 8 % (arme à deux mains, ou une main et bouclier), elle ne compte pas : la valeur est ramenée au toucher utile.
-Au plafond (0 mesuré), Data.lua prend la valeur du critique.
+Au plafond, ou presque (moins de 10 % de la valeur du critique), la mesure ne dit rien du toucher sous le plafond : la
+dernière valeur mesurée sous le plafond reste ; sans aucune, 0, et Data.lua prend la valeur du critique.
 """
 import json
 import os
@@ -75,6 +76,7 @@ def main(path):
             if v >= 0.005 or k in ("HIT", "INT"):
                 res[k] = v
         res["HIT"] = res.get("HIT", 0)
+        if res["HIT"] < 0.1 * res.get("CRIT", 0): res["HIT"] = old.get("HIT", 0)
         if "HIT" not in old:
             res.pop("HIT")
         txt = ", ".join("%s = %s" % (k, ("%.3f" % res[k]).rstrip("0").rstrip(".")) for k in ORDER if k in res)

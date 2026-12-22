@@ -94,6 +94,10 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: python3 tools/bis_sources/check_age.py --max 3 --date "$(TZ=Europe/Paris date +%F)"
 
+      - name: Dernier build du jeu, derniers poids, talents relus depuis 7 jours au plus (sinon rien n'est publié)
+        if: steps.gate.outputs.publish == 'true'
+        run: python3 tools/fraicheur/fraicheur.py --en-ligne --max 7 --date "$(TZ=Europe/Paris date +%F)"
+
       - name: Tests (rien n'est publié si un seul échoue, cohérence de l'infobulle comprise)
         if: steps.gate.outputs.publish == 'true'
         run: |

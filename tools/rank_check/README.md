@@ -2,7 +2,7 @@
 
 Compare le rang donné par l'addon aux pièces des sets « meilleur équipement » simulés par WoWSims Forever.
 
-1. `python3 tools/gen_bis.py <wowsims-forever>` régénère `FORGEVER/BisData.lua`.
+1. `python3 tools/gen_bis.py <wowsims-forever>` régénère `FORGEVER/BisData.lua` et `bis.lua`.
 2. Pour chaque classe : `CLS=HUNTER python3 tools/test/runlua.py tools/rank_check/rank.lua`
    (colonnes : profil, set, emplacement, objet, base, rang, total).
 
@@ -11,4 +11,4 @@ les rangs 2 restants étaient la 2e bague ou le 2e bijou d'une paire.
 Depuis 3.9.3, les deux meilleurs anneaux / bijoux sont tous deux 1ers (« meilleure paire ») : 414 / 414 au rang 1 (contrôlé par tools/test/test_rank_pair.lua).
 Depuis 3.9.4, les 28 spés que traitent les guides suivent le choix du plus grand nombre de 5 sources
 (tools/gen_consensus.py, tools/bis_sources/), le set WoWSims comptant comme l'une d'elles : test_rank_pair.lua contrôle
-les 96 pièces des variantes classées par la simulation, test_bis_consensus.lua chaque spé face aux sources.
+les 198 pièces des variantes classées par la simulation, test_bis_consensus.lua chaque spé face aux sources.

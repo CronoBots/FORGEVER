@@ -124,6 +124,13 @@ check("jet de dés : conseil donné à partir du lien de l'infobulle", said:find
 
 -- Jeu de talents actif : C_SpecializationInfo.GetActiveSpecGroup
 C_SpecializationInfo = { GetActiveSpecGroup = function() return 2 end }
+check("jeu de talents lu une fois par image", (function() local n = 0
+  local real = C_SpecializationInfo.GetActiveSpecGroup; local gt = GetTime; GetTime = function() return 5000 end
+  C_SpecializationInfo.GetActiveSpecGroup = function() n = n + 1; return 2 end
+  ns.ForgetTalentGroup(); for _ = 1, 50 do ns:TalentGroupKey() end; local once = n == 1
+  GetTime = function() return 5000.02 end; ns:TalentGroupKey()
+  GetTime = gt; C_SpecializationInfo.GetActiveSpecGroup = real; return once and n == 2 end)())
+ns.ForgetTalentGroup()
 check("double spé : second jeu de talents (clé « #2 »)", ns:TalentGroupKey():match("#2$") ~= nil)
 C_SpecializationInfo = nil
 

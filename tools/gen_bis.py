@@ -45,9 +45,10 @@ MAP = {
     "warrior/protection/prebis_balanced": ["WARRIOR_PROT"], "warrior/dps/prebis_fury": ["WARRIOR_FURY"],
     "warrior/dps/prebis_fury_2h": ["WARRIOR_FURY_2H"], "warrior/dps/prebis_arms": ["WARRIOR_ARMS"],
     "druid/feralcat/cat": ["DRUID_FERAL"], "druid/feralbear/bear": ["DRUID_BEAR"],
-    "warlock/dps/aff_wrack": ["WARLOCK_AFF"], "warlock/dps/sm_ruin": ["WARLOCK_SMRUIN"],
-    "warlock/dps/demo_shadow_brand": ["WARLOCK_DEMO"], "warlock/dps/demo_fire_brand": ["WARLOCK_DEMO_FIRE"],
-    "warlock/dps/destro": ["WARLOCK_DESTRO"], "shaman/elemental/pre_raid": ["SHAMAN_ELE"],
+    # (SM/Ruin n'a plus son propre set depuis le 22/12/2026 : WoWSims lui donne celui d'Affliction)
+    "warlock/dps/aff_wrack_preraid": ["WARLOCK_AFF", "WARLOCK_SMRUIN"],
+    "warlock/dps/demo_shadow_brand_preraid": ["WARLOCK_DEMO"], "warlock/dps/demo_fire_brand_preraid": ["WARLOCK_DEMO_FIRE"],
+    "warlock/dps/destro_preraid": ["WARLOCK_DESTRO"], "shaman/elemental/pre_raid": ["SHAMAN_ELE"],
     "shaman/enhancement/pre_raid": ["SHAMAN_ENH"], "druid/balance/pre_raid": ["DRUID_BALANCE"], "priest/dps/pre_raid": ["PRIEST_SHADOW"],
 }
 # Sets avec le butin de raid (Sommet d'Hyjal, Onyxia) -> profils : deuxième classement, « Raid » (les sets p1 du guerrier
@@ -62,25 +63,35 @@ RAID_MAP = {
     "rogue/dps/muti/muti": ["ROGUE_ASSA"],
     "warrior/dps/bis_arms": ["WARRIOR_ARMS"], "warrior/dps/bis_fury": ["WARRIOR_FURY"], "warrior/dps/bis_fury_2h": ["WARRIOR_FURY_2H"],
     "paladin/retribution/p1_unsealed_wrath": ["PALADIN_RET"], "warrior/protection/bis_balanced": ["WARRIOR_PROT"],
+    "warlock/dps/aff_wrack": ["WARLOCK_AFF", "WARLOCK_SMRUIN"], "warlock/dps/demo_shadow_brand": ["WARLOCK_DEMO"],
+    "warlock/dps/demo_fire_brand": ["WARLOCK_DEMO_FIRE"], "warlock/dps/destro": ["WARLOCK_DESTRO"],
 }
-out, raid_out, missing = {}, {}, []
+
+out, raid_out, missing, checks = {}, {}, [], []
 for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"), recursive=True)):
     key = f.replace(os.sep, "/").split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
     profs = MAP.get(key)
     dest = out
     if not profs: profs, dest = RAID_MAP.get(key), raid_out
     if not profs: continue
-    ids = []
+    worn = []
     if f.endswith(".json"):
-        ids = [x["id"] for x in json.load(open(f, encoding="utf-8"))["items"] if x.get("id")]
+        worn = [(s, x["id"]) for s, x in zip(SLOTS, json.load(open(f, encoding="utf-8"))["items"]) if x.get("id")]
     else:
         for line in open(f, encoding="utf-8"):
             m = re.match(r"(\w+)\s+([a-z0-9_]+)", line)
             if m and m.group(1) in SLOTS:
                 i = resolve(m.group(2))
-                if i: ids.append(i)
+                if i: worn.append((m.group(1), i))
                 else: missing.append((key, m.group(2)))
-    for p in profs: dest.setdefault(p, set()).update(ids)
+    for p in profs:
+        dest.setdefault(p, set()).update(i for _, i in worn)
+        if dest is out: checks += [(p, key, s, i) for s, i in worn]
+# Un set renommé ou retiré par WoWSims se voit ici : son profil perdrait sa source sans bruit
+found = {f.replace(os.sep, "/").split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
+         for f in glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"), recursive=True)}
+lost = sorted((set(MAP) | set(RAID_MAP)) - found)
+if lost: sys.exit("sets introuvables chez WoWSims (renommés ?), à corriger dans MAP / RAID_MAP : " + ", ".join(lost))
 lines = ["local ADDON, ns = ...", "",
          "-- Pièces des sets « meilleur équipement » simulés par WoWSims Forever, par profil (généré par tools/gen_bis.py,",
          "-- ne pas modifier à la main). L'une des 5 sources du classement (BisConsensus.lua) ; en tête pour les variantes que",
@@ -93,6 +104,10 @@ for p in sorted(raid_out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(raid_out[p]))} }},")
 lines += ["}", ""]
 open("FORGEVER/BisData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(lines))
+# Mêmes sets, emplacement par emplacement, pour le contrôle des rangs (tools/test/test_rank_pair.lua)
+open("tools/rank_check/bis.lua", "w", encoding="utf-8", newline="\n").write(
+    "-- Écrit par tools/gen_bis.py, ne pas modifier à la main\nreturn {\n"
+    + "".join(f'{{"{p}","{k}","{s}",{i}}},\n' for p, k, s, i in sorted(checks, key=lambda c: (c[0], c[1], SLOTS.index(c[2])))) + "}\n")
 # Relevé daté, contrôlé avant chaque publication (tools/bis_sources/check_age.py)
 git = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%h du %cs"], capture_output=True, text=True).stdout.strip()
 open("tools/bis_sources/wowsims.txt", "w", encoding="utf-8", newline=chr(10)).write(

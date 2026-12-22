@@ -6,6 +6,7 @@ for _, id in ipairs(ids) do
   assert(row, "objet absent " .. id)
   assert(row:match("|w$"), "butin du monde attendu pour " .. id .. " : " .. row)
 end
--- Un objet vu une seule fois sur un boss reste sans source
-assert(ns.ITEMS_DB[10152]:match("|$"), "10152 doit rester sans source")
+-- « World Drop » chez WoWSims Forever (22/12/2026) : butin du monde aussi, jamais une source vide « d:0:0:0 »
+assert(ns.ITEMS_DB[10152]:match("|w$"), "10152 : butin du monde")
+for id, row in pairs(ns.ITEMS_DB) do assert(type(row) ~= "string" or not row:find("|d:0:0:%d+$"), id .. " : source vide") end
 print("OK test_butin_monde_warcraftdb")

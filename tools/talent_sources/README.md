@@ -1,6 +1,6 @@
 # Sources des talents conseillés (consensus des guides)
 
-Relevé du **10/12/2026**. Demande : « faire comme pour les équipements, comparer les sources les plus fiables et
+Relevé du **22/12/2026**. Demande : « faire comme pour les équipements, comparer les sources les plus fiables et
 regarder celles qui correspondent le plus souvent ». `tools/gen_talent_consensus.py` lit ces fichiers et écrit
 `FORGEVER/TalentConsensusData.lua` (et `tools/test/fixture_trees_live.lua`).
 
@@ -43,7 +43,7 @@ Formats des builds :
 `trees.txt` contient les arbres **actuels** du jeu, après la refonte des talents (talents renommés ou déplacés, rangs
 changés).
 
-- **Origine :** les arbres de WoWSims Forever (`ui/core/talents/trees/*.json`, branche master au 09/12/2026).
+- **Origine :** les arbres de WoWSims Forever (`ui/sim/talents/trees/*.json`, branche master au 22/12/2026).
 - **Contrôle :** les codes ForeverDB décodés en jeu sur l'arbre réel passent tous sur ces arbres.
 - **Ancienne fixture :** `tools/test/fixture_trees.lua` (client 1.60.1) est antérieure à la refonte.
 
@@ -67,14 +67,20 @@ script). Seul cas : Icy Veins donne encore Moonfury (16896) sur la case d'Équil
    de montée de niveau et de JcJ restent proposés. Si le consensus ne se pose pas en entier sur l'arbre du joueur, le
    build ForeverDB est repris.
 
-## Écartés au relevé du 10/12/2026
+## Écartés au relevé du 22/12/2026
 
 - **Warcraft Tavern, Équilibre :** ancien arbre (Improved Starfire 5/2).
 - **Warcraft Tavern, Assassinat :** ancien arbre (Lethality 5/2, Seal Fate 5/3…).
 
 ## Mettre à jour
 
-1. Relever à nouveau les builds dans les fichiers ci-dessus.
+1. Relever à nouveau les builds dans les fichiers ci-dessus :
+   - Method, Warcraft Tavern, WoWSims : `check_sources.py` donne les écarts.
+   - Icy Veins : dans un navigateur, chaque case du calculateur est un `input[data-talenturlid]` dont la valeur est le
+     rang, et le sort est le `data-spell` voisin. Seules les pages dont « Last Updated » a changé sont à relire.
+   - Wowhead : le build est dans la source de la page, `[talent=<classe>/v…<build>_t0`, sous le titre « PvE Raid Build ».
+   - ForeverDB : ouvrir `/class/<Classe>/<spé>?ht=talents` ; le build est le paramètre `t` de l'adresse.
+   Puis mettre la date dans `gen_talent_consensus.py` et `tools/fraicheur/releve.json`.
 2. Lancer `python -X utf8 tools/gen_talent_consensus.py`, qui écrit les données et affiche le rapport (accord, builds
    écartés).
 3. Lancer `tools/test/test_talent_consensus.lua`.

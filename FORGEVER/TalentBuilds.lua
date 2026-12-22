@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Builds de talents conseillés, par classe, spécialisation et usage.
 --   Groupe, soins et tank : consensus des guides (TalentConsensusData.lua, tools/gen_talent_consensus.py). Pour
 --   chaque spécialisation, le build principal d'Icy Veins, Wowhead, Method, Warcraft Tavern, WoWSims Forever et
---   ForeverDB (relevé du 10/12/2026) ; on garde le build de 51 points qui recoupe le plus de points avec eux.
+--   ForeverDB (relevé du 22/12/2026) ; on garde le build de 51 points qui recoupe le plus de points avec eux.
 --   Montée de niveau et JcJ : builds ForeverDB (TalentBuildsData.lua, étapes par niveau).
 -- Les talents sont repérés par leur sort (même identifiant dans toutes les langues ; noms affichés : ceux du jeu).
 -- Les points sont posés dans l'ordre de la liste, chacun dès que l'arbre le permet (points requis, prérequis, rang
@@ -36,7 +36,7 @@ end
 function ns:DecodeTalentString(trees, str)
   local body = type(str) == "string" and str:match("^[^.]*%.(.*)$")
   if not body then return nil, "chaîne illisible" end
-  local out, total, ti = {}, 0, 0
+  local out, total, ti, cut = {}, 0, 0, 0
   for part in (body .. "-"):gmatch("([^-]*)-") do
     ti = ti + 1
     local t = trees[ti]
@@ -50,14 +50,20 @@ function ns:DecodeTalentString(trees, str)
         local r = tonumber(part:sub(i, i)) or 0
         if r > 0 then
           local e = ordered[i]
-          if r > e.max then return nil, e.name .. " " .. r .. "/" .. e.max end
+          -- Talent réduit par le jeu depuis le build (Volonté de fer, 5 → 3 rangs, build 71542) : ses points en trop restent
+          -- à placer ; au-delà de 2, l'arbre a trop changé et le build est écarté
+          if r > e.max then
+            cut = cut + r - e.max
+            if cut > 2 or e.max < 1 then return nil, e.name .. " " .. r .. "/" .. e.max end
+            r = e.max
+          end
           out[#out + 1] = { t = t, e = e, rank = r }
           total = total + r
         end
       end
     end
   end
-  return out, nil, total
+  return out, nil, total + cut, cut
 end
 
 -- Builds ForeverDB de ta classe, décodés et vérifiés sur ton arbre (mis en cache par arbre lu)
@@ -75,9 +81,9 @@ function ns:FdbBuilds(trees)
     local lv = {}
     for l in pairs(b.steps) do lv[#lv + 1] = l end
     table.sort(lv)
-    local steps, prev, why = {}, nil, nil
+    local steps, prev, why, free = {}, nil, nil, 0
     for _, l in ipairs(lv) do
-      local dec, err, total = self:DecodeTalentString(trees, b.steps[l])
+      local dec, err, total, cut = self:DecodeTalentString(trees, b.steps[l])
       if not dec then why = l .. " : " .. err
       elseif total ~= l - 9 then why = l .. " : " .. total .. " points au lieu de " .. (l - 9)
       else
@@ -97,13 +103,14 @@ function ns:FdbBuilds(trees)
         end)
         steps[l] = st
         prev = cur
+        if l == 60 then free = cut end
       end
     end
     -- Build retenu seulement si toute la suite des points passe sur ton arbre (paliers, prérequis)
     if steps[60] then
       local seq, missing = self:BuildSequence({ steps = steps }, trees)
       local gap = next(missing)
-      if gap or #seq ~= 51 then why = "60 : " .. (gap or (#seq .. " points posés")); steps[60] = nil end
+      if gap or #seq ~= 51 - free then why = "60 : " .. (gap or (#seq .. " points posés")); steps[60] = nil end
     end
     if steps[60] then
       local per = { 0, 0, 0 }

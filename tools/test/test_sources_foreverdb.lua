@@ -27,7 +27,7 @@ for line in io.lines("tools/foreverdb/item_sources.tsv") do
 end
 check("chaque objet de la liste a une source, et son PNJ un nom", n > 500 and #bad == 0, n .. " · " .. table.concat(bad, ", ", 1, math.min(5, #bad)))
 check("quêtes, vendeurs, butins précis et butin dans le monde", (kinds.q or 0) > 5 and (kinds.v or 0) > 2 and (kinds.d or 0) > 10 and (kinds.w or 0) > 300)
-check("Rondache agile : butin de Pusillin", src(18303) == "d:0:14354:0" and ns.ITEMS_NPC[14354] == "Pusillin", src(18303))
+check("Rondache agile : butin de Pusillin", src(18303) == "d:2557:14354:1" and ns.ITEMS_NPC[14354] == "Pusillin", src(18303))
 local okT, text = pcall(ns.SourceText, ns, { id = 18303, src = src(18303) })
 check("sa source se lit : Butin : Pusillin", okT and tostring(text):find("Pusillin", 1, true) ~= nil, text)
 local okW, textW = pcall(ns.SourceText, ns, { id = 0, src = "w" })
