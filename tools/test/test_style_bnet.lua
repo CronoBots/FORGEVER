@@ -12,8 +12,9 @@ local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. ((
 
 local T = ns.Theme
 local sk = T.skin()
-check("un seul thème, Battle.net, plat et sans étoiles", sk.label == "Battle.net" and sk.flat and sk.artA == 0)
-check("accent bleu vif", sk.accent[3] > 0.9 and sk.accent[1] < 0.2)
+-- (22/12/2026 : couleurs de la nuit étoilée du début, même mise en page)
+check("mise en page plate, couleurs de la nuit étoilée", sk.label == "Nuit étoilée" and sk.flat and sk.artA == 0 and sk.bg[1] == 0.051 and sk.bg[3] == 0.106)
+check("accent doré, menu bleu", sk.accent[1] > 0.9 and sk.accent[3] < 0.4)
 
 -- Titres de section : majuscules avec accents, codes de couleur intacts
 check("majuscules françaises", ns.UpperFR("Réputations à faire") == "RÉPUTATIONS À FAIRE", ns.UpperFR("Réputations à faire"))

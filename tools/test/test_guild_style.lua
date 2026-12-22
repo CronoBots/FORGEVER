@@ -127,7 +127,7 @@ row._scripts.OnEnter(row); check("ligne survolée : sa plaque", shown(row.bg)); 
 
 -- 4) L'habillage : Battle.net, plat, accent bleu vif (21/12/2026 : « modifier tout l'addon pour avoir le style battlenet »)
 do
-  local k = "Battle.net"
+  local k = "nuit étoilée"
   ns:ShowHub("g:overview")
   local t = ns._Tones()
   check("thème " .. k .. " : relief gardé", lum(t.deep) < lum(t.well) and lum(t.well) < lum(t.card) and lum(t.card) < lum(t.strip)
@@ -135,8 +135,8 @@ do
 end
 do
   local sk = ns.HubEnv.skin()
-  check("fond gris bleuté, sans étoiles, accent bleu Battle.net", sk.label == "Battle.net" and sk.artA == 0 and sk.flat
-    and d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] and sk.accent[3] > 0.9 and sk.accent[1] < 0.2)
+  check("fond bleu nuit, accent doré", sk.label == "Nuit étoilée" and sk.flat
+    and d.card.fill.t[1]._vc[3] > d.card.fill.t[1]._vc[1] and sk.accent[1] > 0.9 and sk.accent[3] < 0.4)
 end
 
 -- 5) En déplacement, la fenêtre est transparente : le décor s'efface (des fonds empilés la rendaient presque opaque)

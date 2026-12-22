@@ -424,13 +424,13 @@ SKINS.official = { label = "Officiel", official = true, flat = true,
 -- « Battle.net » (21/12/2026 : « Il faut modifier tout l'addon pour avoir le style battlenet ») : les tons de l'application
 -- Battle.net, gris bleuté très foncé, surfaces plates sans décor, un seul accent bleu vif ; les boutons principaux en bleu
 -- plein, texte blanc (lightInk)
-SKINS.bnet = { label = "Battle.net", flat = true, lightInk = true,
-  bg = { 0.086, 0.094, 0.114 }, header = { 0.063, 0.069, 0.084 }, side = { 0.078, 0.084, 0.101 },
-  panel = { 0.112, 0.120, 0.141 }, row = { 0.118, 0.127, 0.149 }, hover = { 0.160, 0.172, 0.204 }, border = { 0.176, 0.188, 0.220 },
-  text = { 0.97, 0.975, 0.985 }, muted = { 0.56, 0.59, 0.645 }, accent = { 0.078, 0.557, 1.0 }, art = { 1, 1, 1 }, artA = 0 }
+-- 22/12/2026 (« remettre les couleurs que nous avions mises tout au début, avec le bleu étoilé […] juste reprendre les
+-- couleurs, pas changer les cadres ») : la présentation reste celle-ci, les teintes sont celles de la nuit étoilée
+SKINS.bnet = { label = "Nuit étoilée", flat = true, lightInk = true, art = { 1, 1, 1 }, artA = 0 }
+for _, k in ipairs({ "bg", "header", "side", "panel", "row", "hover", "border", "text", "muted", "accent" }) do SKINS.bnet[k] = SKINS.night[k] end
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "official", "night", "gold", "emerald", "dark" }
--- Le seul habillage : Battle.net (21/12/2026, après la nuit étoilée du même jour : tout l'addon dans le style de l'app)
+-- Le seul habillage : la mise en page Battle.net (21/12/2026) aux couleurs de la nuit étoilée (22/12/2026)
 local function skin() return SKINS.bnet end
 -- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
 local classAccent
@@ -790,7 +790,7 @@ end
 -- « cell » (case de couleur libre, grille des disponibilités)
 ---------------------------------------------------------------------------
 -- Texte sombre sur le doré : sans l'ombre noire du jeu, qui le dédoublait
-HX.BLUE = SKINS.bnet.accent -- (le bleu du menu : page ouverte, compteurs des onglets ; celui de Battle.net)
+HX.BLUE = { 0.078, 0.557, 1.0 } -- (le bleu du menu : page ouverte, compteurs des onglets ; celui de Battle.net)
 function HX.ink(fs, dark)
   if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, dark and 0 or 1) end
   if dark then fs:SetTextColor(0.1, 0.08, 0.04) end
@@ -2508,7 +2508,7 @@ end
 local DRESS_PIECES = { { 0, 0, 256, 255, 1, 255 / 256 }, { 256, 0, 62, 255, 62 / 64, 255 / 256 },
   { 0, -255, 256, 128, 1, 1 }, { 256, -255, 62, 128, 62 / 64, 1 } }
 local DRESS_ALT = { Gnome = "Dwarf", Troll = "Orc", Goblin = "Orc", Worgen = "Human", Skyborne = "NightElf" }
-local PANEL_RGB = { 0.045, 0.045, 0.055 }
+local PANEL_RGB = { 0.039, 0.048, 0.082 }
 local function raceBackdrop(parent, H, forRace)
   local clip = CreateFrame("Frame", nil, parent)
   clip:SetPoint("TOPLEFT", 3, -3); clip:SetPoint("BOTTOMRIGHT", -3, 3)
