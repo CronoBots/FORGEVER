@@ -62,6 +62,23 @@ ns:ShowHub("home"); check("accueil : pas d'étoile", not n.star:IsShown())
 ns:SetConfort("hubPins", false); check("coupées : cartes habituelles", ns._HomeCards()[1].page ~= "best3"); ns:SetConfort("hubPins", true)
 ns.db.hubPins = {}
 
+-- Menu de gauche : icônes aussi quand il est déplié ; accueil rempli par les dernières pages, puis d'autres à voir
+ns.db.navCollapsed = nil
+local function lines() local t = {}; for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and o.b.key or o.head and "#" or "|" end return table.concat(t, " ") end
+ns:ShowHub("gear")
+local noIcon = 0
+for _, o in ipairs(hub.topNav.row) do if o.b and not (o.b.icon:IsShown() and o.b.label:IsShown()) then noIcon = noIcon + 1 end end
+check("déplié : chaque ligne a son icône et son nom", noIcon == 0, noIcon)
+ns:ShowHub("talents"); ns:ShowHub("bags"); ns:ShowHub("home")
+check("accueil : les dernières pages d'abord", lines():find("^home # bags talents gear") ~= nil, lines())
+local nl, seenK, twice = 0, {}, false
+for _, o in ipairs(hub.topNav.row) do if o.b then nl = nl + 1; twice = twice or seenK[o.b.key] or false; seenK[o.b.key] = true end end
+check("dix lignes au plus après le personnage, aucune deux fois", nl >= 9 and nl <= 11 and not twice, lines())
+seenK = hub.topNav.row[3].b; seenK._scripts.OnClick(seenK, "LeftButton"); check("un clic ouvre la page", hub.page == "bags", hub.page)
+local headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
+check("ailleurs : plus de titres", headsUp == 0)
+ns:SetConfort("hubRecent", false); ns:ShowHub("home"); check("coupé : ton personnage seul", lines() == "home", lines()); ns:SetConfort("hubRecent", true)
+
 -- Pages vides : un bouton mène plus loin
 ns.db.wishlist = nil
 ns:ShowHub("wish")

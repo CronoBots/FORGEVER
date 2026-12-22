@@ -12,9 +12,37 @@ local GOLD = { 1, 0.82, 0.25 }
 -- Précédent, Suivant : les pages ouvertes dans cette session (une fiche de donjon compte à part de la liste)
 ---------------------------------------------------------------------------
 local hist, at, moving = {}, 0, false
+-- Menu de l'accueil : tes dernières pages (gardées d'une connexion à l'autre), puis d'autres à voir, cinq de chaque au plus
+local MAX_SEEN = 5
+local ALSO = { "upgrades", "talents", "bags", "reps", "achievements", "wish", "attune", "transmog", "cquests", "recipes",
+  "g:members", "g:events", "g:crafts", "g:bank", "g:artisans", "g:me" }
+function HX.sawPage(key)
+  if type(ns.db.hubRecent) ~= "table" then ns.db.hubRecent = {} end
+  local l, s = ns.db.hubRecent, HX.subjectOf(key)
+  if not key or not s or s[1] == "home" or l[1] == key then return end
+  for i = #l, 1, -1 do if l[i] == key then table.remove(l, i) end end
+  table.insert(l, 1, key)
+  for i = #l, 11, -1 do l[i] = nil end -- (quelques-unes de plus : une page éteinte ne laisse pas de trou)
+end
+function HX.homeLines(f)
+  local out, used = {}, {}
+  if not ns:ConfortOn("hubRecent") then return out end
+  local function group(title, keys)
+    local g = { title = title }
+    for _, k in ipairs(keys) do
+      if #g < MAX_SEEN and not used[k] and f.navButtons[k] then used[k] = true; g[#g + 1] = k end
+    end
+    if #g > 0 then out[#out + 1] = g end
+  end
+  group("Dernières pages", type(ns.db.hubRecent) == "table" and ns.db.hubRecent or {})
+  group("À voir aussi", ALSO)
+  return out
+end
 local function record()
-  if moving or not hub or not hub.page then return end
+  if not hub or not hub.page then return end
   local key = hub.page == "settings" and "settings" or HX.curKey()
+  if key ~= "settings" then HX.sawPage(HX.leftKey(key)) end
+  if moving then return end
   local inst = hub.page == "instances" and hub.instSel or false
   local cur = hist[at]
   if cur and cur.key == key and cur.inst == inst then return end

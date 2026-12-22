@@ -37,7 +37,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
   dataCheck = true, -- (comparer avec le jeu : silencieux, rien d'envoyé ; accord du 22/12/2026)
-  hubHistory = true, hubPins = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
+  hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
   hubMotion = true, -- (allure de la grande fenêtre, demandée le 22/12/2026 : rien de plus à l'écran)
   discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}

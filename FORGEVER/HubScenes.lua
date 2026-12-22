@@ -1,6 +1,6 @@
 -- FORGEVER — « Chaque page a sa scène » (21/12/2026) : les lignes d'une liste posées en cartes côte à côte.
 -- Une ligne porte « cell » (nombre de cartes par rangée) et « cellH » (hauteur) ; la liste (Hub.lua) la place, et ce
--- fichier la dessine : une carte d'objet, ou le portrait d'un membre de la guilde (« who »). Clics, infobulles,
+-- fichier la dessine : le portrait d'un membre de la guilde (« who »), ou le dessin de la page (« draw »). Clics, infobulles,
 -- recherche et défilement restent ceux de la liste.
 local _, ns = ...
 ns.DeferModule("any", function()
@@ -65,28 +65,6 @@ ns._PaintCard = paint
 
 local BASE = { "icon", "iconBorder", "name", "sub", "right", "right2", "sep", "bar", "star", "mark", "mark2", "dot", "dotRing", "sel", "artBg", "switch" }
 local ITEM, WHO = { "ib", "ic" }, { "ring", "face" }
-local function drawItem(c, r, d, w)
-  for _, k in ipairs(WHO) do c[k]:Hide() end
-  for _, k in ipairs(ITEM) do c[k]:Show() end
-  c.badge:Hide(); c.badgeBg:Hide(); c.dot:Hide(); c.mark:Hide(); c.mark2:Hide(); c.art:Hide(); c.fade:Hide(); c.tint:Hide()
-  local s = skin()
-  c.plate:SetVertexColor(rgb(ns._Tones().row))
-  c.ic:SetTexture(d.icon or itemIcon(d.id, d.link))
-  local br, bg, bb = r.iconBorder:GetVertexColor()
-  if ns.isNum(br) and ns.isNum(bg) and ns.isNum(bb) then c.ib:SetVertexColor(br, bg, bb, 1) end
-  c.star:SetShown(r.star:IsShown()); c.star:SetVertexColor(rgb(accent()))
-  c.edge = false
-  for _, t in ipairs({ c.name, c.sub, c.foot, c.val }) do t:ClearAllPoints() end
-  c.name:SetJustifyH("LEFT"); c.sub:SetJustifyH("LEFT"); c.foot:SetJustifyH("LEFT"); c.val:SetJustifyH("RIGHT")
-  c.name:SetPoint("TOPLEFT", c.ib, "TOPRIGHT", 10, -1); c.name:SetWidth(w - 72)
-  c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -4); c.sub:SetWidth(w - 72)
-  c.val:SetPoint("BOTTOMRIGHT", -12, 9)
-  c.foot:SetPoint("BOTTOMLEFT", 62, 10); c.foot:SetWidth(w - 150)
-  ns.SetShownText(c.name, r.name:GetText() or ""); c.name:SetTextColor(r.name:GetTextColor())
-  ns.SetShownText(c.sub, r.sub:GetText() or ""); c.sub:SetTextColor(rgb(s.muted))
-  ns.SetShownText(c.val, r.right:GetText() or ""); c.val:SetTextColor(r.right:GetTextColor())
-  ns.SetShownText(c.foot, r.right2:GetText() or ""); c.foot:SetTextColor(rgb(s.muted))
-end
 local function drawWho(c, r, d, w, h)
   local m, s = d.who, skin()
   for _, k in ipairs(ITEM) do c[k]:Hide() end
@@ -150,19 +128,11 @@ function ns._Card(r, d)
     for _, k in ipairs({ "ib", "ic", "star", "ring", "face", "badge", "badgeBg", "dot", "mark", "mark2", "art", "fade", "tint" }) do c[k]:Hide() end
     c.edge = false
     d.draw(c, r, d, w, h)
-  elseif d.who then drawWho(c, r, d, w, h) else drawItem(c, r, d, w) end
+  else drawWho(c, r, d, w, h) end
   for _, k in ipairs(BASE) do local x = r[k]; if type(x) == "table" and x.Hide then x:Hide() end end
   r.bg:SetShown(false)
   c:SetFrameLevel((r:GetFrameLevel() or 1) + 1)
-  if d.who or d.draw then r.iconHit:Hide() else
-    r.iconHit:ClearAllPoints(); r.iconHit:SetAllPoints(c.ib); r.iconHit:SetFrameLevel((r:GetFrameLevel() or 1) + 3)
-  end
+  r.iconHit:Hide()
   c:Show()
-end
-
--- Toute une liste d'objets en cartes, n par rangée
-function ns._AsCards(list, n, h)
-  for _, d in ipairs(list) do if not d.header and (d.id or d.link) then d.cell, d.cellH = n or 3, h or 78 end end
-  return list
 end
 end)

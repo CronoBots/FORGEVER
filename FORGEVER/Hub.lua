@@ -3377,6 +3377,7 @@ function HX.fillNav(f)
   local bar = f.topNav
   for _, b in pairs(bar.buttons) do b:Hide() end
   for _, l in ipairs(bar.seps) do l:Hide() end
+  for _, l in ipairs(rawget(bar, "heads") or {}) do l:Hide() end
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
   if f.page == "settings" then
@@ -3422,6 +3423,17 @@ function HX.fillNav(f)
           end
         end
       end
+    end
+  end
+  -- Accueil : une seule page dans ce sujet, la liste restait vide (22/12/2026). Les dernières pages ouvertes, puis d'autres
+  -- à voir : les mêmes lignes que dans leur sujet, compteurs compris (choix des pages : HX.homeLines, Navigation.lua)
+  if s[1] == "home" and HX.homeLines then
+    for i, g in ipairs(HX.homeLines(f)) do
+      bar.heads = rawget(bar, "heads") or {}
+      local h = bar.heads[i]
+      if not h then h = text(bar, "GameFontHighlightSmall", 11, "medium"); bar.heads[i] = h end
+      ns.SetShownText(h, HX.upper(ns.Tr(g.title))); h:SetTextColor(rgb(skin().muted)); bar.row[#bar.row + 1] = { head = h }
+      for _, k in ipairs(g) do local b = f.navButtons[k]; b:Show(); bar.row[#bar.row + 1] = { b = b } end
     end
   end
 end
@@ -3676,7 +3688,7 @@ function ns._FitTopNav(bar)
   local nw = HX.navW()
   -- Hauteur d'une ligne : 38 au plus, moins s'il le faut pour que tout tienne
   local nB, nS = 0, 0
-  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + 13 end end
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and 30 or 13) end end
   local head = HX.navHead(bar, open)
   local ROW = math.max(18, math.min(36, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
@@ -3685,15 +3697,15 @@ function ns._FitTopNav(bar)
     local b = o.b
     if b then
       local kid = rawget(b, "child") and open
-      local IC = kid and 18 or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or ROW >= 22 and 18 or 16
+      local IC = kid and 18 or open and math.min(22, ROW - 6) or ROW >= 32 and 24 or ROW >= 28 and 22 or ROW >= 24 and 20 or ROW >= 22 and 18 or 16
       b:SetSize(nw - 10, ROW); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 5, -y); y = y + ROW + 2
       b.frame:ClearAllPoints(); b.frame:SetSize(IC + 2, IC + 2); b.icon:SetSize(IC, IC)
-      -- Liste dépliée : les pages par leur nom seul ; les sous-lignes (métiers, origines des ensembles) avec leur icône
-      -- (21/12/2026, « pareil pour les icônes de métiers »)
-      if kid then b.frame:SetPoint("LEFT", 22, 0) else b.frame:SetPoint("CENTER", 0, 0) end
-      b.frame:SetShown(not open or kid); b.icon:SetShown(not open or kid)
+      -- Liste dépliée : l'icône puis le nom (22/12/2026, « que les icônes soient là aussi quand on déplie ») ; les sous-lignes
+      -- (métiers, origines des ensembles) un peu en retrait
+      if open then b.frame:SetPoint("LEFT", kid and 30 or 12, 0) else b.frame:SetPoint("CENTER", 0, 0) end
+      b.frame:Show(); b.icon:Show()
       b.label:ClearAllPoints(); b.label:SetJustifyH("LEFT")
-      b.label:SetPoint("LEFT", kid and 50 or 15, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
+      b.label:SetPoint("LEFT", kid and 58 or 44, 0); b.label:SetPoint("RIGHT", b, "RIGHT", b.badge:IsShown() and -38 or -6, 0)
       b.label:SetText(open and ns.Tr(b.navName or "") or ""); b.label:SetShown(open)
       b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", 0, 0); b.bar:SetPoint("BOTTOMLEFT", 0, 0); b.bar:SetWidth(3)
       -- Compteur et point de nouveauté au bout de la ligne ; menu replié : à son coin
@@ -3705,6 +3717,9 @@ function ns._FitTopNav(bar)
         if not open then dot:SetPoint("CENTER", b.frame, "TOPRIGHT", 0, -2)
         elseif b.badge:IsShown() then dot:SetPoint("RIGHT", b.badge, "LEFT", -6, 0) else dot:SetPoint("RIGHT", b, "RIGHT", -12, 0) end
       end
+    elseif o.head then
+      -- (menu replié : l'espace seul)
+      o.head:ClearAllPoints(); o.head:SetPoint("TOPLEFT", 18, -(y + 12)); o.head:SetWidth(nw - 30); o.head:SetWordWrap(false); o.head:SetShown(open); y = y + 30
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 5)); o.sep:Show(); y = y + 13
     end

@@ -203,7 +203,7 @@ local function otherClassBisPage(class)
         right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or ns.QTEXT[4] }
     end
   end
-  showRows(ns._AsCards(list), "Aucune liste pour cette spé.")
+  showRows(list, "Aucune liste pour cette spé.")
 end
 local function bisPage()
   local _, myClass = UnitClass("player")
@@ -288,7 +288,7 @@ local function bisPage()
       end
     end
   end
-  showRows(ns._AsCards(list), "Aucun objet classé pour cette spé.")
+  showRows(list, "Aucun objet classé pour cette spé.")
 end
 PAGE_FUNCS.upgrades = bisPage
 -- Tes 3 meilleures améliorations de chaque emplacement, d'après ce qu'elles te rapportent (objets disponibles à ton niveau)
@@ -308,7 +308,7 @@ PAGE_FUNCS.best3 = function()
       end
     end
   end
-  showRows(ns._AsCards(list), "Rien ne t'améliore pour l'instant : bravo !")
+  showRows(list, "Rien ne t'améliore pour l'instant : bravo !")
 end
 -- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
 PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
@@ -3543,7 +3543,7 @@ PAGE_FUNCS.upcoming = function()
       end
     end
   end
-  showRows(ns._AsCards(list), "Rien d'annoncé qui t'améliore pour l'instant.")
+  showRows(list, "Rien d'annoncé qui t'améliore pour l'instant.")
 end
 
 ---------------------------------------------------------------------------
