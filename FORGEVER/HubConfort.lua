@@ -400,6 +400,7 @@ ns.ConfortDefine("aide", "D'où viennent les données", {
   info("help:tmog", "Transmogrification", "Sets d'objets des fichiers du jeu (WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées. Noms des sets et apparences collectées : le jeu. Règle du matériau (même type d'armure que la pièce portée) : method.gg, warcrafttavern.com"),
 }, 20).side = "perso"
 ns.ConfortDefine("aide", "FORGEVER", {
+  info("help:creator", "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal"),
   { key = "help:version", kind = "action", button = "Voir les nouveautés", label = "Version " .. ns._Version(), desc = "Ce qui a changé dans cette version.",
     run = function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end },
   { key = "help:bug", kind = "action", button = "Ouvrir", label = "Signaler un problème",
@@ -414,7 +415,6 @@ ns.ConfortDefine("aide", "FORGEVER", {
     desc = "À donner à un ami, ou pour lire les notes de version.", run = function() ns:ShowLink("page") end },
   { key = "help:commands", kind = "action", button = "Afficher", label = "Commandes", desc = "Tout ce que tu peux taper après /wfo, dans la discussion.",
     run = function() local f = SlashCmdList and SlashCmdList.WFOPTIMIZER; if f then f("aide") end end },
-  info("help:creator", "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal"),
 }, 30)
 
 ---------------------------------------------------------------------------

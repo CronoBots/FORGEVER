@@ -53,5 +53,19 @@ for cmd, want in pairs({ discord = "https://discord.gg/K9qnddkSk6", page = "http
   WFOExportFrame:Hide(); ns.ConfortRow("help:" .. cmd).run()
   check("Réglages › Aide : le même", WFOExportFrame:IsShown() and WFOExportFrame.eb:GetText() == want)
 end
+-- Créateur : liste des addons du jeu (tous les dossiers), infobulle, Aide
+local okA = true
+for _, m in ipairs({ "FORGEVER", "FORGEVER_JcJ", "FORGEVER_HV", "FORGEVER_Guilde", "FORGEVER_HautsFaits", "FORGEVER_Heritage", "FORGEVER_Quetes", "FORGEVER_Familiers" }) do
+  local h = io.open(m .. "/" .. m .. ".toc"); okA = okA and h:read("a"):find("## Author: Drakotan Hurlesang", 1, true) ~= nil; h:close()
+end
+check("créateur dans la liste des addons", okA)
+check("créé par Drakotan Hurlesang", ns.AuthorText() == "Créé par Drakotan Hurlesang" and ns.ConfortRow("help:creator") ~= nil)
+ns:ShowHub("home"); RunTimers()
+local said, add = "", ns.TrAdd
+ns.TrAdd = function(tt, t, ...) said = said .. tostring(t) .. "|"; return add(tt, t, ...) end
+local logo = WFOHubFrame.header and WFOHubFrame.header.who
+if logo then logo._scripts.OnEnter(logo) end
+ns.TrAdd = add
+check("au survol du logo", logo and said:find("Créé par Drakotan Hurlesang", 1, true) ~= nil, said)
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
 print("IDEES OK")

@@ -3,7 +3,7 @@
 ## Title-frFR: FORGEVER : Hôtel des ventes
 ## Notes: FORGEVER tab in the auction house and prices shared with the guild.
 ## Notes-frFR: Onglet FORGEVER dans l'hôtel des ventes et prix partagés dans la guilde.
-## Author: Vincent
+## Author: Drakotan Hurlesang
 ## Version: 3.11.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER

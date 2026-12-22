@@ -148,6 +148,7 @@ function ns:InitMinimap()
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r")
+    ns.TrAdd(GameTooltip, ns.AuthorText(), 0.62, 0.64, 0.7)
     local guildOnly = ns.GuildOnlyMode and ns.GuildOnlyMode()
     if not guildOnly then
       local profile = ns:GetProfile()

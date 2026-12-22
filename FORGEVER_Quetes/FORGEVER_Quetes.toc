@@ -3,7 +3,7 @@
 ## Title-frFR: FORGEVER : Quêtes
 ## Notes: Your objectives on the map, target button, dungeon and class quests, quest rewards.
 ## Notes-frFR: Tes objectifs sur la carte, bouton de cible, quêtes des donjons et de classe, récompenses des quêtes.
-## Author: Vincent
+## Author: Drakotan Hurlesang
 ## Version: 3.11.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
