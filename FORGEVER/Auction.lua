@@ -47,6 +47,7 @@ function ns:AHData(home)
   local d = self.db.ah[k]
   if not d then d = { t = 0, prices = {} }; self.db.ah[k] = d end
   if not scanning then restorePrev(d) end
+  if d.variants and d.variantsV ~= 2 then ns._AHPackVariants(d) end
   return d
 end
 
@@ -140,7 +141,8 @@ local function noteHour(data, id, price)
 end
 -- Après une lecture complète, par paquets (des milliers d'objets : d'un seul coup, le jeu marquait un arrêt).
 -- Rend une fonction à rappeler jusqu'à ce qu'elle dise vrai ; many : objets à traiter cette fois.
-local function historyWork(data)
+-- low : prix de variantes lus par cette lecture ({ [objet] = { [suffixe] = prix } }), rangés d'abord, un objet à la fois
+local function historyWork(data, low)
   data.hist = data.hist or {}
   local day, ids, i = math.floor(time() / 86400), {}, 0
   local chart = charting()
@@ -149,7 +151,13 @@ local function historyWork(data)
   for id in pairs(data.prices) do ids[#ids + 1] = id end
   local sold = #ids
   for id in pairs(data.hist) do if not data.prices[id] then ids[#ids + 1] = id end end
+  local vids, k = {}, 0
+  for id in pairs(low or {}) do vids[#vids + 1] = id end
   return function(many)
+    while k < #vids and many > 0 do
+      k, many = k + 1, many - 1
+      ns._AHMergeVariants(data, vids[k], low[vids[k]])
+    end
     for _ = 1, many do
       i = i + 1
       local id = ids[i]
@@ -223,22 +231,56 @@ function ns:AHDeal(id, price)
   return nil, avg
 end
 
+-- Variantes d'un objet (« … du singe ») : une seule chaîne par objet, « suffixe:prix@heure,suffixe:prix@heure » (22/12/2026 :
+-- une entrée par variante faisait 45 000 clés, la moitié du poids de la sauvegarde). Lues par ce motif partout.
+local VARIANT = "(%-?%d+):(%d+)@(%d+)"
+-- Prix ajoutés aux variantes d'un objet ; new = { [suffixe] = prix } ; old : ce qui a été lu avant cette heure est oublié
+local function mergeVariants(data, id, new, old)
+  local out, hour = {}, math.floor(time() / 3600)
+  for s, p, h in tostring(data.variants[id] or ""):gmatch(VARIANT) do
+    if not (new and new[tonumber(s)]) and not (old and tonumber(h) * 3600 < old) then out[#out + 1] = s .. ":" .. p .. "@" .. h end
+  end
+  for s, p in pairs(new or {}) do out[#out + 1] = s .. ":" .. math.floor(p) .. "@" .. hour end
+  data.variants[id] = #out > 0 and table.concat(out, ",") or nil
+end
+-- Sauvegarde d'avant (« objet:suffixe » → « prix@heure ») : rangée une fois, à la première lecture de ces prix
+local function packVariants(data)
+  if not data.variants or data.variantsV == 2 then return end
+  local by = {}
+  for k, v in pairs(data.variants) do
+    local id, s = tostring(k):match("^(%d+):(%-?%d+)$")
+    if id and tostring(v):find("^%d+@%d+$") then
+      id = tonumber(id)
+      local t = by[id]
+      if not t then t = {}; by[id] = t end
+      t[#t + 1] = s .. ":" .. v
+    end
+  end
+  for id, t in pairs(by) do by[id] = table.concat(t, ",") end
+  data.variants, data.variantsV = by, 2
+end
+ns._AHPackVariants = packVariants
+ns._AHMergeVariants = function(data, id, new)
+  packVariants(data)
+  data.variants, data.variantsV = data.variants or {}, 2
+  mergeVariants(data, id, new)
+end
+
 -- Prix lus un par un et variantes : oubliés au bout de 14 jours
 local function prune(data)
-  local old, gone = time() - KEEP, false
+  local old = time() - KEEP
   for id, r in pairs(data.reagents or {}) do if type(r) ~= "table" or (r.t or 0) < old then data.reagents[id] = nil end end
   for id, r in pairs(data.depth or {}) do if (tonumber(tostring(r):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end
-  for k, v in pairs(data.variants or {}) do
-    if (tonumber(tostring(v):match("@(%d+)$")) or 0) * 3600 < old then data.variants[k] = nil; gone = true end
+  for id, v in pairs(data.variants or {}) do
+    for h in v:gmatch("@(%d+)") do if tonumber(h) * 3600 < old then mergeVariants(data, id, nil, old) break end end
   end
-  if gone then ns._AHVariantsGone() end
 end
 
 -- Rangement après une lecture complète : historique, oubli des vieux prix, envoi à la guilde, un peu par image.
 -- Déconnexion avant la fin : l'historique est terminé d'un coup (la sauvegarde s'écrit juste après).
 local tidying, HIST_STEP = nil, 500
-local function tidy(data, share)
-  local work = historyWork(data)
+local function tidy(data, share, low)
+  local work = historyWork(data, low)
   tidying = work
   local function step()
     if tidying ~= work then return end
@@ -247,7 +289,6 @@ local function tidy(data, share)
     tidying = nil
     C_Timer.After(0, function()
       pcall(prune, data)
-      ns:WarmVariants()
       if share and ns.ShareAHPrices then C_Timer.After(0, function() pcall(ns.ShareAHPrices, ns) end) end
     end)
   end
@@ -259,7 +300,7 @@ do
   out:SetScript("OnEvent", function() if tidying then pcall(tidying, math.huge); tidying = nil end end)
 end
 
-local function finish(data, count, rows)
+local function finish(data, count, rows, low)
   if not scanning then return end
   scanning = false
   -- Résultat partiel (autre recherche faite pendant le scan, catégorie filtrée…) : on fusionne avec
@@ -278,7 +319,7 @@ local function finish(data, count, rows)
     end
     data._prev = nil
     data.t = time()
-    tidy(data, count > 0) -- puis prix envoyés à la guilde (GuildAH.lua)
+    tidy(data, count > 0, low) -- puis prix envoyés à la guilde (GuildAH.lua)
   end
   ahFrame:UnregisterAllEvents()
   ahFrame:SetScript("OnUpdate", nil)
@@ -454,88 +495,47 @@ local function suffixOf(link)
   end
   local id = n >= 2 and link:match("item:(%d+)")
   local data = id and ns.db.ah and ns.db.ah[realmKey()]
-  return data and data.variants and data.variants[id .. ":" .. (b + gap)] and b + gap or nil
+  return data and ns._AHVariantPrice(data, tonumber(id), b + gap) and b + gap or nil
 end
 -- Variante la moins chère de chaque objet (à sa dernière lecture) : la réponse prudente quand on ne sait pas laquelle
 -- c'est. Le 11/12/2026, une hache ramassée à 10 pa s'affichait 65 pa, le prix d'une autre variante.
--- cheap[objet] = { ses suffixes…, p = prix, h = heure } : p et h sont calculés à la demande, et refaits pour le seul
--- objet dont une variante vient de changer de prix (avant, tout était refait : un à-coup à chaque fois).
+-- cheap[objet] = { v = ses variantes, p = prix, h = heure }, refait quand la chaîne de l'objet a changé
 local cheap = {}
--- Une partie des variantes rangée par objet ; rend la clé où reprendre, nil quand tout est fait
-local function groupVariants(out, variants, k, many)
-  local v
-  for _ = 1, many do
-    k, v = next(variants, k)
-    if not k then return nil end
-    local i, s = k:match("^(%d+):(%-?%d+)$")
-    i = tonumber(i)
-    if i then
-      local c = out[i]
-      if not c then c = {}; out[i] = c end
-      c[#c + 1] = tonumber(s)
-    end
-  end
-  return k
-end
-local warming -- préparation en cours (ns:WarmVariants)
 local function cheapVariant(data, id)
-  if cheap.of ~= data.variants then
-    warming = nil
-    cheap = { of = data.variants }
-    groupVariants(cheap, data.variants or {}, nil, math.huge)
-  end
+  if data.variants and data.variantsV ~= 2 then ns._AHPackVariants(data) end
+  local v = data.variants and data.variants[id]
+  if not v then return nil end
   local c = cheap[id]
-  if not c then return nil end
-  if not c.h then
+  if not c or c.v ~= v then
     local low, last = nil, 0
-    for pass = 1, 2 do
-      for _, s in ipairs(c) do
-        local p, h = tostring(data.variants[id .. ":" .. s] or ""):match("^(%d+)@(%d+)$")
-        p, h = tonumber(p), tonumber(h)
-        if p then
-          if pass == 1 then last = math.max(last, h) elseif h >= last - 1 and (not low or p < low) then low = p end
-        end
-      end
+    for _, _, h in v:gmatch(VARIANT) do last = math.max(last, tonumber(h)) end
+    for _, p, h in v:gmatch(VARIANT) do
+      p = tonumber(p)
+      if tonumber(h) >= last - 1 and (not low or p < low) then low = p end
     end
-    c.p, c.h = low, last
+    c = { v = v, p = low, h = last }
+    cheap[id] = c
   end
   if c.p then return c.p, c.h * 3600 end
 end
-function ns._AHVariantsGone() cheap, warming = {}, nil end -- des variantes ont été oubliées : rangement à refaire
--- Préparé un peu après la connexion, par paquets : la première infobulle n'attend rien
-function ns:WarmVariants()
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
-  if not (data and data.variants) or cheap.of == data.variants or warming then return end
-  local job, at = { of = data.variants }, nil
-  warming = job
-  local function step()
-    if warming ~= job then return end
-    at = groupVariants(job, job.of, at, 3000)
-    if at then C_Timer.After(0.05, step) else cheap, warming = job, nil end
-  end
-  step()
+local function noteVariant(data, id, suffix, price)
+  ns._AHMergeVariants(data, id, { [suffix] = price })
 end
--- low : prix les plus bas de la lecture en cours (la même variante existe à plusieurs niveaux d'objet)
-local function noteVariant(data, id, suffix, price, low)
-  data.variants = data.variants or {}
-  local k = id .. ":" .. suffix
-  if low then
-    if low[k] and low[k] <= price then return end
-    low[k] = price
-  end
-  local new = data.variants[k] == nil
-  if new then warming = nil end -- (une clé de plus : la liste en cours de rangement ne peut pas être suivie)
-  data.variants[k] = math.floor(price) .. "@" .. math.floor(time() / 3600)
-  if cheap.of ~= data.variants then return end
-  local c = cheap[id]
-  if not c then c = {}; cheap[id] = c end
-  if new then c[#c + 1] = suffix end
-  c.p, c.h = nil, nil
+-- Toute une lecture : les prix les plus bas de chaque variante, { [objet] = { [suffixe] = prix } }, rangés par historyWork
+-- (la même variante existe à plusieurs niveaux d'objet : la moins chère)
+local function lowVariant(low, id, suffix, price)
+  local t = low[id]
+  if not t then t = {}; low[id] = t end
+  if not t[suffix] or price < t[suffix] then t[suffix] = price end
 end
 local function variantPrice(data, id, suffix)
-  local p, h = tostring(data and data.variants and data.variants[id .. ":" .. suffix] or ""):match("^(%d+)@(%d+)$")
+  if data and data.variants and data.variantsV ~= 2 then ns._AHPackVariants(data) end
+  local v = data and data.variants and data.variants[id]
+  if not v then return nil end
+  local p, h = ("," .. v):match("," .. (suffix < 0 and "%-" or "") .. math.abs(suffix) .. ":(%d+)@(%d+)")
   if p then return tonumber(p), tonumber(h) * 3600 end
 end
+ns._AHVariantPrice = variantPrice
 -- Prix d'un objet lu à l'instant, hors lecture complète (une recherche, une fiche ouverte à l'hôtel des ventes)
 local dirty = false
 local upEpoch = 0 -- prix lu à l'unité, offre à toi résolue : la liste des améliorations en vente est à refaire
@@ -617,7 +617,7 @@ local function scan()
             -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
             data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
           end
-        else noteVariant(data, id, r.itemKey.itemSuffix, r.minPrice, low) end
+        else lowVariant(low, id, r.itemKey.itemSuffix, r.minPrice) end
         count = count + 1
       end
     end
@@ -638,7 +638,7 @@ local function scan()
     if not more then idle = 0; pcall(AH.RequestMoreBrowseResults) end
   end
   ahFrame:SetScript("OnEvent", function(_, event, added)
-    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count, rows) return end
+    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count, rows, low) return end
     -- Lot suivant : ses seules lignes ; nouvelle recherche (ou lot reçu sans sa liste) : tout est relu
     if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table" then add(added) else collect() end
     idle = 0
@@ -646,13 +646,13 @@ local function scan()
       setStatus(string.format("Lecture en cours… %d offres", count), true)
       askMore()
     else
-      finish(data, count, rows)
+      finish(data, count, rows, low)
     end
   end)
   -- Sécurité : fin du scan si le serveur ne répond plus
   ahFrame:SetScript("OnUpdate", function(_, elapsed)
     idle = idle + elapsed
-    if idle > 15 then finish(data, count, rows) return end
+    if idle > 15 then finish(data, count, rows, low) return end
     if more then askMore() end
   end)
   -- Tout l'hôtel des ventes (11/12/2026 ; avant : seulement l'équipement à ta portée, donc jamais le prix d'une étoffe,
@@ -769,9 +769,7 @@ local function readReplicate()
       local x = prices[id]
       if not x then prices[id] = { p = p, n = n } else x.n = x.n + n; if p < x.p then x.p = p end end
     else
-      local vk = id .. ":" .. suf
-      local v = variants[vk]
-      if not v or p < v.p then variants[vk] = { id = id, suf = suf, p = p } end
+      lowVariant(variants, id, suf, p)
     end
     count = count + 1
     return true
@@ -787,10 +785,8 @@ local function readReplicate()
     data._prev = nil
     wipe(data.prices)
     for id, x in pairs(prices) do data.prices[id] = x end
-    local low = {}
-    for _, v in pairs(variants) do noteVariant(data, v.id, v.suf, v.p, low) end
     data.n, data.fullT, data.t = count, time(), time()
-    tidy(data, true) -- historique, puis prix envoyés à la guilde (GuildAH.lua)
+    tidy(data, true, variants) -- historique, puis prix envoyés à la guilde (GuildAH.lua)
     ns.ahStatus = string.format("Lecture terminée : %d offres", count)
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
@@ -868,12 +864,12 @@ local function upKey(self, data, q)
 end
 -- Ce qu'il y a à lire, copié au départ : les prix peuvent changer pendant le calcul
 local function upWork(self, data, q)
-  local w = { q = q, out = {}, n = 0, ids = {}, ps = {}, ni = 0, i = 1, vk = {}, vv = {}, nv = 0, j = 1 }
+  local w = { q = q, out = {}, n = 0, ids = {}, ps = {}, ni = 0, i = 1, vk = {}, vv = {}, nv = 0, j = 1, size = 0, at = 1, seen = 0 }
   for id, p in pairs(pricesNow(data)) do w.ni = w.ni + 1; w.ids[w.ni], w.ps[w.ni] = id, p end
   if not q.rec then
     w.recent = math.floor((data.t or 0) / 3600) - 1
     w.level = (self:PlayerInfo() or {}).level or 60
-    for k, v in pairs(data.variants or {}) do w.nv = w.nv + 1; w.vk[w.nv], w.vv[w.nv] = k, v end
+    for id, v in pairs(data.variants or {}) do w.nv = w.nv + 1; w.vk[w.nv], w.vv[w.nv] = id, v; w.size = w.size + math.ceil(#v / 18) end
   end
   w.short = tidying ~= nil -- (historique en cours de rangement : bonnes affaires à revoir bientôt)
   return w
@@ -908,11 +904,10 @@ local function upStep(self, w, enough)
   -- Objets à suffixe (« … de l'aigle ») vus à la dernière lecture : leurs stats viennent du jeu, d'après le lien de la
   -- variante (rien tant que le jeu ne l'a pas chargée : elle apparaît au calcul suivant)
   while w.j <= w.nv do
-    local k, v = w.vk[w.j], w.vv[w.j]
-    w.j = w.j + 1
-    local id, suf = tostring(k):match("^(%d+):(%-?%d+)$")
-    local price, h = tostring(v):match("^(%d+)@(%d+)$")
-    id, suf, price, h = tonumber(id), tonumber(suf), tonumber(price), tonumber(h)
+    local id = w.vk[w.j]
+    local _, to, suf, price, h = w.vv[w.j]:find(VARIANT, w.at)
+    if to then w.at, w.seen = to + 1, w.seen + 1 else w.j, w.at = w.j + 1, 1 end
+    suf, price, h = tonumber(suf), tonumber(price), tonumber(h)
     local d = id and h and h >= w.recent and ns.DBItem(id)
     if d and self:CanWear(d, q.maxLevel) then
       local link = ns.AHVariantLink(id, suf, w.level)
@@ -926,7 +921,7 @@ local function upStep(self, w, enough)
         w.short = true
       end
     end
-    if enough and w.j % 64 == 0 and enough() then return false end
+    if enough and w.seen % 64 == 0 and enough() then return false end
   end
   table.sort(out, function(a, b) return a.gain > b.gain end)
   return true
@@ -953,7 +948,7 @@ local function upGet(self, q, soon)
   if soon and self:IsScanning() then return stale, false end -- (prix à moitié lus : la fin de la lecture redemande la page)
   local w = upWork(self, data, q)
   local ms = debugprofilestop
-  if not soon or w.ni + w.nv <= UP_SMALL or not (ms and C_Timer and C_Timer.After) then
+  if not soon or w.ni + w.size <= UP_SMALL or not (ms and C_Timer and C_Timer.After) then
     upJobs[q.slot] = nil
     upStep(self, w)
     upCache[q.slot] = { key = key, out = w.out, at = upNow(), short = w.short }

@@ -345,7 +345,6 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
         ranksReady = true
         ns:RecordProgress()
         if recordDue then ns:RecordSoon(recordDue) end
-        ns:WarmVariants()
       end) end)
     end)
     -- (talents lus : ils arrivent parfois quelques secondes après la connexion)

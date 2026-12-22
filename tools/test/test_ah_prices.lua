@@ -125,7 +125,7 @@ check("prix à 5 % près de celui de la guilde : pas renvoyé", body and select(
 -- Prix montré au ramassage : jamais celui d'une autre variante, ni celui d'un vendeur isolé
 local HOUR = math.floor(time() / 3600)
 d.prices, d.reagents, d.guild, d.hist = {}, {}, {}, {}
-d.variants = { ["15268:1001"] = "1000@" .. HOUR, ["15268:1002"] = "6500@" .. HOUR }
+d.variants = { ["15268:1001"] = "1000@" .. HOUR, ["15268:1002"] = "6500@" .. HOUR }; d.variantsV = nil -- (sauvegarde d'avant : rangée à la première lecture)
 check("variante inconnue : le prix de la moins chère, pas 65 pa", ns:AHValue(15268) == 1000)
 d.prices = { [600] = { p = 90000, n = 1 }, [601] = { p = 90000, n = 1 }, [602] = { p = 90000, n = 8 } }
 local day = math.floor(time() / 86400)
@@ -140,10 +140,10 @@ do
   local function rnd(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
   local V = {}
   for i = 1, 400 do V[(16000 + rnd(40)) .. ":" .. (1000 + rnd(30))] = (100 * rnd(90)) .. "@" .. (HOUR - rnd(4) + 1) end
-  d.prices, d.reagents, d.guild, d.hist, d.variants = {}, {}, {}, {}, V
+  d.prices, d.reagents, d.guild, d.hist, d.variants = {}, {}, {}, {}, V; d.variantsV = nil; ns:AHData()
+  check("une chaîne par objet, plus une clé par variante", d.variantsV == 2 and type(next(d.variants)) == "number")
   local function all() local out = {} for id = 16001, 16040 do out[#out + 1] = tostring((ns:AHPriceInfo(id))) end return table.concat(out, ",") end
   local function copy() local c = {} for k, v in pairs(d.variants) do c[k] = v end return c end
-  ns:WarmVariants(); RunTimers()
   local same = true
   for _ = 1, 25 do
     ROWS = {}
