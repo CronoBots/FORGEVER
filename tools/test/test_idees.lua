@@ -46,5 +46,12 @@ check("reçue deux fois : gardée une fois", #ns.db.ideasIn == 1)
 ns:GuildErrorMessage("Ami-Royaume", "I^1^9^2^x"); ns:GuildErrorMessage("Ami-Royaume", "I^")
 check("message abîmé : ignoré", #ns.db.ideasIn == 1 and not (ns.db.errReports and next(ns.db.errReports)))
 check("lisible", ns.IdeasReceivedText():find("Ami-Royaume", 1, true) ~= nil)
+-- Liens de l'addon et du Discord, à copier
+for cmd, want in pairs({ discord = "https://discord.gg/K9qnddkSk6", page = "https://www.curseforge.com/wow/addons/forgever" }) do
+  SlashCmdList.WFOPTIMIZER(cmd)
+  check("/wfo " .. cmd .. " : le lien à copier", WFOExportFrame:IsShown() and WFOExportFrame.eb:GetText() == want, WFOExportFrame.eb:GetText())
+  WFOExportFrame:Hide(); ns.ConfortRow("help:" .. cmd).run()
+  check("Réglages › Aide : le même", WFOExportFrame:IsShown() and WFOExportFrame.eb:GetText() == want)
+end
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
 print("IDEES OK")

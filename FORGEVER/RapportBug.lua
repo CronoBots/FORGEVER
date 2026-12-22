@@ -7,6 +7,12 @@ local _, ns = ...
 local DISCORD = "https://discord.gg/K9qnddkSk6"
 local MAX_ERRORS = 15
 ns._BUG_DISCORD = DISCORD -- (tests)
+-- Liens de FORGEVER, à copier (un addon ne peut pas ouvrir le navigateur) : Réglages › Aide, /wfo discord, /wfo page
+ns.LINKS = { discord = { "Discord de FORGEVER", DISCORD }, page = { "Page de FORGEVER sur CurseForge", "https://www.curseforge.com/wow/addons/forgever" } }
+function ns:ShowLink(which)
+  local l = ns.LINKS[which]
+  if l then ns:ShowText(l[1], "Ctrl+C pour copier le lien, puis colle-le dans ton navigateur.", l[2]) end
+end
 
 -- Texte du rapport : en-tête, puis les erreurs, la plus récente d'abord (pile courte)
 function ns.BugReportText()
