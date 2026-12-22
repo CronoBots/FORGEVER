@@ -14,7 +14,9 @@ Recherche « forgever » sur CurseForge : la famille « ForeverForge » remonte 
 
 ## Résumé (Summary, une phrase, 256 caractères au plus)
 
-Character optimizer and guild companion for WoW Forever: gear upgrades, talent builds, dungeons, professions and auction house, plus a shared guild space (roster, map, crafters, raids, guild bank).
+Know your next upgrade and where to get it: best gear, talents, dungeon maps, battleground helper, sorted bags, professions, auction house and guild tools for WoW Forever, all in one window.
+
+Catégories (22/12/2026) : Class, puis Auction & Economy, Guild, Professions, Bags & Inventory (quatre en plus au maximum).
 
 ## Description
 
