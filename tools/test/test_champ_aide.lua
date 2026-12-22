@@ -129,6 +129,24 @@ check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("All
 SC[4].honorLevel = 8; NOW = NOW + 1; H.draw()
 check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9.0", 1, true) ~= nil, text())
 check("classes de chaque camp", text():find("ClassIcon_Hunter:.-|t 1") ~= nil and text():find("ClassIcon_Warrior:.-|t 1") ~= nil and not text():find("Chasseur", 1, true), text())
+-- Onglet du tableau des scores (22/12/2026, « sélectionner Horde cache les infos du haut ») : le jeu ne rend plus qu'un camp
+do
+  local all, count, get, un = SC, GetNumBattlefieldScores, C_PvP.GetScoreInfo, UnitName
+  UnitName = function(u) if u == "player" then return "Drakotan" end return un(u) end
+  NOW = NOW + 3; H.draw()
+  check("ta ligne, tous les joueurs affichés", text():find("Toi : ", 1, true) ~= nil, text())
+  for _, fac in ipairs({ 0, 1 }) do
+    local only = {}
+    for _, s in ipairs(all) do if s.faction == fac then only[#only + 1] = s end end
+    GetNumBattlefieldScores = function() return #only end; C_PvP.GetScoreInfo = function(i) return only[i] end
+    for _ = 1, 2 do NOW = NOW + 3; H.draw() end
+    check("onglet " .. (fac == 0 and "Horde" or "Alliance") .. " : les deux camps restent affichés",
+      text():find("Horde : 2/15", 1, true) ~= nil and text():find("Alliance : 2/15", 1, true) ~= nil and text():find("| rang 9.0", 1, true) ~= nil, text())
+    check("ta ligne reste aussi", text():find("Toi : ", 1, true) ~= nil, text())
+  end
+  GetNumBattlefieldScores, C_PvP.GetScoreInfo, UnitName = count, get, un
+  NOW = NOW + 3; H.draw()
+end
 -- Chiffres tenus secrets par le jeu en partie (19/12/2026 : « 0 soigneur », « 0 coups fatals · 0 morts ») : pas montrés
 local keep = {}
 for i, s in ipairs(SC) do keep[i] = { s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned }; s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned = nil, nil, nil, nil end

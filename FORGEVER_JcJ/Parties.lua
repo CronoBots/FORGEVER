@@ -102,7 +102,8 @@ local board = { t = -99 }
 local function boardHonor()
   local now = GetTime and GetTime() or 0
   if now - board.t < 2 and now >= board.t then return board.v, board.hidden end
-  board = { t = now }
+  -- (ta ligne absente, onglet de l'autre camp choisi dans le tableau : la dernière lecture de la partie reste)
+  board = { t = now, v = board.v, hidden = board.hidden }
   local get, me = C_PvP and C_PvP.GetScoreInfo, call(UnitName, "player")
   if not (get and ns.isStr(me)) then return nil end
   for i = 1, num(call(GetNumBattlefieldScores)) or 0 do
@@ -110,7 +111,7 @@ local function boardHonor()
     local nm = ok and type(sc) == "table" and sv(sc.name)
     if ns.isStr(nm) and ns.IsMyName(nm) then
       local v = sc.honorGained
-      if v ~= nil and sv(v) == nil then board.v, board.hidden = v, true else board.v = num(v) end
+      if v ~= nil and sv(v) == nil then board.v, board.hidden = v, true else board.v, board.hidden = num(v), nil end
       break
     end
   end
@@ -228,6 +229,7 @@ local function look()
       local m0, r0 = marksNow()
       -- Appel aux armes : plus d'honneur et de réputation, mêmes points de rang (guide JcJ Wowhead du 16/12/2026)
       local ca = ns.CallToArms and select(2, pcall(ns.CallToArms, ns))
+      board = { t = -99 }
       cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow(), m0 = m0, r0 = r0,
         call = type(ca) == "table" and ca.map == map or nil }
     end

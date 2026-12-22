@@ -507,6 +507,7 @@ local function scanTeams(t)
   local n = num(call(count)) or 0
   local function team() return { n = 0, heal = 0, class = {}, rs = 0, rn = 0, kb = 0, deaths = 0, dmg = 0, hp = 0, stats = {}, rows = {} } end
   local teams = { [0] = team(), [1] = team() }
+  local prevMe = game.me
   game.me = nil
   for i = 1, n do
     local ok, sc = pcall(get, i)
@@ -558,6 +559,15 @@ local function scanTeams(t)
       elseif row.hl and game.hlTrusted ~= false then r = row.hl
       else r = row.name and game.ranks[row.name:match("^[^%-]+")] end
       if r then T.rs, T.rn = T.rs + r, T.rn + 1 end
+    end
+  end
+  -- Onglet « Alliance » ou « Horde » du tableau des scores (22/12/2026) : le jeu ne rend plus que ce camp, même tableau
+  -- refermé. L'autre camp, et ta ligne s'il s'agit du tien, gardent leur dernière lecture.
+  for _, fac in ipairs({ 0, 1 }) do
+    local last = game.teams and game.teams[fac]
+    if teams[fac].n == 0 and teams[1 - fac].n > 0 and last and last.n > 0 then
+      teams[fac] = last
+      if not game.me and prevMe and prevMe.fac == fac then game.me = prevMe end
     end
   end
   game.teams = n > 0 and teams or nil
