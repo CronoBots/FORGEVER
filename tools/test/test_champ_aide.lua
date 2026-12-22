@@ -267,17 +267,8 @@ do
   for _, b in ipairs(o.cells) do if b:IsShown() then cell[b.x.short] = b end end
   check("mine : deux alliés ; ferme : aucun", cell.Mine and cell.Mine.s:GetText() == "2 alliés" and cell.Ferme.s:GetText():find("^0 allié") ~= nil, cell.Mine and cell.Mine.s:GetText())
   AT.raid2.dead = true; NOW = NOW + 2; H.draw(); check("un mort ne compte pas", cell.Mine.s:GetText() == "1 allié", cell.Mine.s:GetText())
-  local sent = {}
-  C_ChatInfo = C_ChatInfo or {}; local G, SC = ns.GroupChannel, C_ChatInfo.SendChatMessage
-  C_ChatInfo.SendChatMessage = function(m, ch) sent[#sent + 1] = ch .. " " .. m end; ns.GroupChannel = function() return "INSTANCE_CHAT" end
-  check("rien n'est écrit sans clic", #sent == 0)
-  local click = cell.Ferme:GetScript("OnClick"); click(cell.Ferme); click(cell.Ferme)
-  check("un clic : un message, pas deux", #sent == 1 and sent[1]:find("INSTANCE_CHAT Ferme : prise dans 5%d s, défendez %(0 allié") ~= nil, table.concat(sent, " / "))
-  C_ChatInfo.InChatMessagingLockdown = function() return true end; NOW = NOW + 6; H.draw(); click(cell.Ferme)
-  check("messages fermés par le jeu : rien n'est tenté", #sent == 1); C_ChatInfo.InChatMessagingLockdown = nil
   for _, a in pairs(AT) do a[1] = nil end; NOW = NOW + 2; H.draw()
   check("places pas données par le jeu : aucun nombre inventé", (cell.Mine.s:GetText() or "") == "", cell.Mine.s:GetText())
-  C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
   UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Map.GetPlayerMapPosition = E, D, R, P
   ns:SetConfort("bgHelperAllies", false); ns:SetConfort("bgHelperOverlay", false)
 end
@@ -346,28 +337,6 @@ do
     local oy; local sp = o.SetPoint; o.SetPoint = function(self, a, r, b, x, y) oy = y; return sp(self, a, r, b, x, y) end
     NOW = NOW + 1; H.draw(); o.SetPoint = sp
     check("pas de vide sous les icônes", oy == -14, tostring(oy))
-    -- Alerte d'un clic, avec le nombre d'ennemis (22/12/2026)
-    do
-      local pad = o.pads["mine d'or"]
-      check("l'icône d'une base prête à l'alerte", pad and pad:IsShown())
-      local SC, G, sent = C_ChatInfo.SendChatMessage, ns.GroupChannel, {}
-      C_ChatInfo.SendChatMessage = function(m, ch) sent[#sent + 1] = ch .. " " .. m end; ns.GroupChannel = function() return "INSTANCE_CHAT" end
-      pad:GetScript("OnEnter")(pad)
-      check("au survol : cinq boutons, rien d'écrit", o.alert:IsShown() and o.alert.b[5].t:GetText() == "5+" and #sent == 0)
-      o.alert.b[3]:GetScript("OnClick")(o.alert.b[3])
-      check("un clic : base et nombre d'ennemis", #sent == 1 and sent[1] == "INSTANCE_CHAT Mine d'or : 3 ennemis arrivent !" and not o.alert:IsShown(), sent[1])
-      pad:GetScript("OnClick")(pad); check("pas de répétition avant cinq secondes", #sent == 1)
-      NOW = NOW + 6; C_ChatInfo.InChatMessagingLockdown = function() return true end
-      pad:GetScript("OnEnter")(pad); pad:GetScript("OnClick")(pad)
-      check("chat fermé par le jeu : ni boutons ni essai", not o.alert:IsShown() and #sent == 1)
-      NOW = NOW + 3; H.draw(); check("fermeture du chat notée", ns.db.bgChat.n > 0 and ns.db.bgChat.chat == 1); NOW = NOW - 3
-      check("un seul ennemi, cinq ou plus", ns._BGAlertText("Forge", 1) == "Forge : 1 ennemi arrive !" and ns._BGAlertText("Forge", 5) == "Forge : 5 ennemis ou plus arrivent !")
-      C_ChatInfo.InChatMessagingLockdown = nil; NOW = NOW - 6
-      C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
-      ic.tooltip = "Scierie"; H.draw(); local mine = o.pads.scierie and o.pads.scierie:IsShown()
-      POI[2004].textureIndex = 33; NOW = NOW + 0.1; H.draw(); NOW = NOW - 0.1
-      check("base tenue par l'ennemi : pas d'alerte", mine and not o.pads.scierie:IsShown())
-    end
     ic.tooltip = "Forge"; H.draw()
     check("icône d'une autre base : la case revient", not o.times[1]:IsShown() and o.cells[1]:IsShown())
     UIWidgetTopCenterContainerFrame = nil; H.draw()
@@ -390,7 +359,8 @@ do
     o.box:GetScript("OnEnter")(o.box)
     local g, c = ns._BGDetail().grid, {}
     for r, s in ipairs(g.sides) do c[r] = s.name:GetText() .. " " .. s.rank:GetText(); for i in ipairs(g.icons) do c[r] = c[r] .. " " .. s.n[i]:GetText() end end
-    check("tableau : quatre classes, chaque camp en face", #g.icons == 4 and c[1] and c[1]:find("^Alliance 2/15 rang %d+%.%d – 1 – 1$") ~= nil and c[2]:find("^Horde 2/15 rang %d+%.%d 1 – 1 –$") ~= nil, table.concat(c, " | "))
+    -- (22/12/2026, capture : le tableau se répétait cinq fois)
+    check("tableau : quatre classes, chaque camp en face, une seule fois", #g.sides == 2 and #g.icons == 4 and c[1] and c[1]:find("^Alliance 2/15 rang %d+%.%d – 1 – 1$") ~= nil and c[2]:find("^Horde 2/15 rang %d+%.%d 1 – 1 –$") ~= nil, table.concat(c, " | "))
     o.box:GetScript("OnLeave")(o.box)
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
@@ -477,5 +447,10 @@ end
 function UnitName(u) if u == "player" then return "Drakotan", "Hurlesang" end end
 check("ta ligne : « Prénom Nom », « Prénom », « Prénom Nom-Royaume »", ns.IsMyName("Drakotan Hurlesang") and ns.IsMyName("Drakotan") and ns.IsMyName("Drakotan Hurlesang-Forever"))
 check("pas la ligne d'un autre", not ns.IsMyName("Drakotan Dubois") and not ns.IsMyName("Zelina"))
+-- (22/12/2026, « Oui, retire-les ») plus de message d'un clic : le jeu ferme le chat aux addons pendant le match
+do
+  local f = io.open("FORGEVER_JcJ/ChampAide.lua", "rb"); local s = f:read("*a"); f:close()
+  check("aucun message envoyé depuis l'aide", not s:find("SendChatMessage", 1, true) and ns.ConfortRow("bgHelperInc") == nil and ns.ConfortRow("bgHelperCall") == nil)
+end
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK aide de champ de bataille")

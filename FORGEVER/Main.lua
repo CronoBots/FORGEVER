@@ -323,6 +323,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- (armoryView : vue armurerie large, retirée en 3.9.3)
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag", "armoryView" }) do ns.db[k] = nil end
     if ns.db.opts then ns.db.opts.devShots, ns.db.opts.ahAutoScan = nil, nil end
+    ns.db.bgChat = nil -- (relevé du chat fermé en match, retiré avec les messages d'un clic, 22/12/2026)
     ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
     pcall(ns.PruneSavedData, ns)
     -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion

@@ -34,7 +34,7 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 
 - **A brand new window**: eight tabs on top, the pages of each subject on the left, and your character on the home page.
 - **Bags sorted by use**: all your bags in one window, with your own sections, and a whole outfit put on in one click.
-- **Battleground helper**: the time before each base is captured, the average rank of both sides, and one click to warn your group.
+- **Battleground helper**: the time before each base is captured, the average rank of both sides, and team details when you hover.
 - **The original achievements**, in your character window, with statistics and tracking.
 - **Dungeon maps**: bosses where they stand, their loot in one click.
 - **Raid and PvP best gear**, on top of the pre-raid lists, for every spec.
@@ -103,7 +103,7 @@ After each update, a window shows what is new, in your game language (`/wfo note
 - Raids of the week: done or still open, for each of your characters. Hyjal Summit and the Barrow Deeps included.
 - Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, the Ahn'Qiraj scepter, dungeon keys), only for content that is open.
 - PvP page: your rank and progress, what each rank unlocks, your best PvP pieces and the call to arms battleground.
-- In battlegrounds: capture times under the score, estimated end, average rank of both sides, a one-click warning for your group, and every match on record (wins, honor, length, queue time).
+- In battlegrounds: capture times under the score, estimated end, average rank of both sides, and every match on record (wins, honor, length, queue time).
 
 ### Bags
 
@@ -190,7 +190,7 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 
 - **Une fenêtre toute neuve** : huit onglets en haut, les pages de chaque sujet à gauche, et ton personnage dès l'accueil.
 - **Sacs rangés par usage** : tous tes sacs dans une seule fenêtre, avec tes propres rubriques, et toute une tenue mise d'un clic.
-- **Aide en champ de bataille** : le temps avant la prise de chaque base, le rang moyen des deux camps, et un clic pour prévenir ton groupe.
+- **Aide en champ de bataille** : le temps avant la prise de chaque base, le rang moyen des deux camps, et le détail des équipes au survol.
 - **Les hauts faits d'origine**, dans la fenêtre de ton personnage, avec les statistiques et le suivi.
 - **La carte des donjons** : les boss à leur place, leur butin d'un clic.
 - **Meilleur équipement de raid et JcJ**, en plus des listes d'avant raid, pour chaque spé.
@@ -259,7 +259,7 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 - Raids de la semaine : faits ou encore libres, pour chacun de tes personnages. Sommet d'Hyjal et Profondeurs des Saisons compris.
 - Harmonisations étape par étape (Cœur du Magma, Onyxia, Repaire de l'Aile noire, Naxxramas, le sceptre d'Ahn'Qiraj, clés de donjon), seulement pour le contenu ouvert.
 - Page JcJ : ton rang et ta progression, ce que chaque rang débloque, tes meilleures pièces JcJ et le champ de bataille de l'appel aux armes.
-- En champ de bataille : les temps de prise sous le score, la fin estimée, le rang moyen des deux camps, un clic pour prévenir ton groupe, et chaque partie notée (victoires, honneur, durée, attente).
+- En champ de bataille : les temps de prise sous le score, la fin estimée, le rang moyen des deux camps, et chaque partie notée (victoires, honneur, durée, attente).
 
 ### Sacs
 
