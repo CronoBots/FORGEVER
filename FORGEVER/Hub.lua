@@ -462,7 +462,15 @@ local FONT_FILES = { regular = MEDIA .. "Fonts\\Inter-Regular.ttf", medium = MED
 -- Modèles du jeu (ils gardent leur couleur par défaut) → graisse et taille
 local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = { "regular", 13 }, GameFontHighlightSmall = { "regular", 11 },
   GameFontNormalLarge = { "bold", 16 }, GameFontNormalHuge = { "bold", 24 }, GameFontDisableSmall = { "regular", 10 } }
+-- Toutes les chaînes créées, avec leur police : un texte posé pendant que le jeu charge une police
+-- personnalisée reste parfois invisible (rien n'est redessiné tant qu'il ne change pas). On les repose
+-- quelques instants après l'affichage (voir refreshFonts).
+local allTexts = setmetatable({}, { __mode = "k" })
 local function setFont(obj, kind, size)
+  -- (police changée après la création : retenue, sinon refreshFonts remettait celle du départ et les titres de section
+  -- changeaient de taille à l'ouverture, 22/12/2026)
+  local reg = allTexts[obj]
+  if reg and (reg[1] ~= kind or reg[2] ~= size) then reg[1], reg[2], reg.ok = kind, size, nil end
   local O = ns._Off -- (thème « Officiel » : la police des fenêtres du jeu)
   local ok, res = pcall(obj.SetFont, obj, (O and O.font) or FONT_FILES[kind] or FONT_FILES.regular, size, "")
   if ok and res ~= false then return end
@@ -471,10 +479,6 @@ local function setFont(obj, kind, size)
   if base then path, _, flags = base:GetFont() end -- (contour gardé : « base and base:GetFont() » le perdait)
   if path then obj:SetFont(path, size, flags) end
 end
--- Toutes les chaînes créées, avec leur police : un texte posé pendant que le jeu charge une police
--- personnalisée reste parfois invisible (rien n'est redessiné tant qu'il ne change pas). On les repose
--- quelques instants après l'affichage (voir refreshFonts).
-local allTexts = setmetatable({}, { __mode = "k" })
 local function text(parent, template, size, kind)
   template = template or "GameFontHighlight"
   local fs = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", template))
