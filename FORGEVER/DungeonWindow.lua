@@ -630,7 +630,7 @@ end
 
 local function create()
   local f = CreateFrame("Frame", "WFODungeonFrame", UIParent, "TooltipBackdropTemplate")
-  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f) end -- (style Battle.net)
+  if ns.Theme and ns.Theme.hud then ns.Theme.hud(f) end -- (style Battle.net)
   f:SetSize(W, 80)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
@@ -756,6 +756,7 @@ local function create()
   g:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrTip(GameTooltip, "Tirer pour changer la taille"); GameTooltip:Show() end)
   g:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.grip = g
+  if ns.Theme and ns.Theme.onHover then ns.Theme.onHover(f, { close, f.fold, f.next, f.prev, g }) end
   f:Hide()
   return f
 end
@@ -1108,17 +1109,19 @@ end
 local alert
 local function makeAlert()
   local a = CreateFrame("Frame", "WFOBossAlert", UIParent, "TooltipBackdropTemplate")
-  if ns.Theme and ns.Theme.panel then ns.Theme.panel(a) end -- (style Battle.net)
-  a:SetSize(380, 64); a:SetPoint("TOP", UIParent, "TOP", 0, -150); a:SetFrameStrata("HIGH")
-  a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(42, 42); a.edge:SetPoint("LEFT", 12, 0)
-  a.icon = a:CreateTexture(nil, "ARTWORK", nil, 1); a.icon:SetSize(40, 40); a.icon:SetPoint("CENTER", a.edge); a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  a.kicker = fs(a, 12); a.kicker:SetPoint("TOPLEFT", a.edge, "TOPRIGHT", 12, 0); a.kicker:SetPoint("RIGHT", -12, 0)
-  a.title = fs(a, 14); a.title:SetPoint("TOPLEFT", a.kicker, "BOTTOMLEFT", 0, -2); a.title:SetPoint("RIGHT", -12, 0)
-  a.line = fs(a, 12); a.line:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -2); a.line:SetPoint("RIGHT", -12, 0)
+  if ns.Theme and ns.Theme.hud then ns.Theme.hud(a) end -- (style Battle.net)
+  a:SetSize(340, 48); a:SetPoint("TOP", UIParent, "TOP", 0, -150); a:SetFrameStrata("HIGH")
+  a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(30, 30); a.edge:SetPoint("LEFT", 9, 0)
+  a.icon = a:CreateTexture(nil, "ARTWORK", nil, 1); a.icon:SetSize(28, 28); a.icon:SetPoint("CENTER", a.edge); a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- (22/12/2026, plus fine : le boss et combien d'améliorations, dessous la meilleure)
+  a.kicker = fs(a, 12, true); a.kicker:SetPoint("TOPRIGHT", -11, -10)
+  a.title = fs(a, 14); a.title:SetPoint("TOPLEFT", a.edge, "TOPRIGHT", 10, 1); a.title:SetPoint("RIGHT", a.kicker, "LEFT", -8, 0)
+  a.line = fs(a, 12); a.line:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -2); a.line:SetPoint("RIGHT", -11, 0)
   a:SetScript("OnUpdate", function(self, dt)
     self.t = (self.t or 0) + dt
     local left = (self.dur or 8) - self.t
-    if left <= 0 then self:Hide() elseif left < 1 then self:SetAlpha(left) end
+    if left <= 0 then self:Hide() elseif left < 1 then self:SetAlpha(left)
+    elseif self.t < 0.25 and ns.Motion.On() then self:SetAlpha(self.t / 0.25) else self:SetAlpha(1) end
   end)
   a:Hide()
   return a
@@ -1130,8 +1133,7 @@ local function showAlert(boss)
   alert.edge:SetColorTexture(q[1], q[2], q[3], 1)
   alert.icon:SetTexture(iconOf(x.d.id))
   tint(alert.kicker, ac)
-  alert.kicker:SetText(#boss.ups > 1 and string.format("Ce boss peut faire tomber %d améliorations pour toi", #boss.ups)
-    or "Ce boss peut faire tomber une amélioration pour toi")
+  raw(alert.kicker, #boss.ups > 1 and ns.FrEn(#boss.ups .. " améliorations", #boss.ups .. " upgrades") or ns.FrEn("1 amélioration", "1 upgrade"))
   tint(alert.title, s.text)
   alert.title:SetText(ns.NpcName(boss.npc) or "")
   tint(alert.line, s.text)
@@ -1139,7 +1141,7 @@ local function showAlert(boss)
   alert.line:SetText(itemName(x.d) .. string.format("   |cff%s+%.1f|r", GREEN, x.gain)
     .. (p and string.format("  |cff%s%s de chance|r", hex(s.muted), ns.ChanceText(p)) or string.format("  |cff%s(+%.0f %%)|r", hex(s.muted), x.pct or 0)))
   alert.t, alert.dur = 0, 8
-  alert:SetAlpha(1); alert:Show()
+  alert:SetAlpha(ns.Motion.On() and 0 or 1); alert:Show()
   if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
 end
 state.alerted = state.alerted or {}

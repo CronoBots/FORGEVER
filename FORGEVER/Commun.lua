@@ -212,3 +212,71 @@ function ns.GroupChannel()
   if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
   return IsInRaid and IsInRaid() and "RAID" or "PARTY"
 end
+
+---------------------------------------------------------------------------
+-- Mouvements de l'addon (22/12/2026, « Fenêtre plus vivante ») : courts, un seul cadre qui ne tourne que pendant un
+-- mouvement. Réglage « Fenêtres animées » coupé : tout se pose d'un coup.
+---------------------------------------------------------------------------
+do
+  local M = { freshAt = -9 }
+  ns.Motion = M
+  local jobs, turn, driver = {}, {}, nil
+  function M.On() return ns.ConfortOn ~= nil and ns.db ~= nil and ns:ConfortOn("hubMotion") and true or false end
+  local function tick(_, elapsed)
+    elapsed = tonumber(elapsed) or 0
+    -- (relevé d'abord : la fin d'un mouvement peut en lancer un autre)
+    wipe(turn)
+    for key in pairs(jobs) do turn[#turn + 1] = key end
+    for _, key in ipairs(turn) do
+      local j = jobs[key]
+      if j then
+        j.t = j.t + elapsed
+        local p = math.min(1, j.t / j.dur)
+        local ok = pcall(j.step, 1 - (1 - p) ^ 3) -- (part vite, finit en douceur)
+        if (p >= 1 or not ok) and jobs[key] == j then
+          jobs[key] = nil
+          if j.done then pcall(j.done) end
+        end
+      end
+    end
+    if next(jobs) == nil then driver:Hide() end
+  end
+  M._tick = tick -- (tests)
+  -- key : ce qui bouge (un nouveau mouvement remplace l'ancien) ; step(p), p de 0 à 1 ; goal : but, pour le reconnaître
+  function M.Run(key, dur, step, done, goal)
+    if not M.On() then jobs[key] = nil; step(1); if done then done() end return end
+    if not driver then driver = CreateFrame("Frame", nil, UIParent); driver:SetScript("OnUpdate", tick) end
+    jobs[key] = { t = 0, dur = dur, step = step, done = done, goal = goal }
+    step(0); driver:Show()
+  end
+  function M.Goal(key) local j = jobs[key]; return j and j.goal end
+  -- Fondu d'un cadre vers sa pleine opacité
+  function M.Fade(f, from, dur)
+    if not M.On() then return end
+    M.Run(f, dur or 0.15, function(p) f:SetAlpha(from + (1 - from) * p) end)
+  end
+  -- Page qui vient de s'ouvrir : ses barres se remplissent ; redessinée ensuite, elles gardent leur longueur
+  function M.Fresh() M.freshAt = GetTime and GetTime() or 0 end
+  function M.Width(t, w)
+    local g = M.Goal(t)
+    if g and math.abs(g - w) < 0.5 then return end
+    if not M.On() or (GetTime and GetTime() or 0) - M.freshAt > 0.3 then jobs[t] = nil; t:SetWidth(w) return end
+    M.Run(t, 0.45, function(p) t:SetWidth(math.max(2, w * p)) end, nil, w)
+  end
+  -- Fond d'une ligne survolée (rectangle de la grande fenêtre) : il apparaît et s'efface en douceur
+  function M.Soft(o, shown, r, g, b)
+    if shown then o.sr, o.sg, o.sb = r, g, b end
+    local to = shown and 1 or 0
+    if o.k == nil or not M.On() or (o.k == to and jobs[o] == nil) then
+      jobs[o], o.k = nil, to
+      if shown then o:SetColor(r, g, b) end
+      o:SetShown(shown)
+      return
+    end
+    if M.Goal(o) == to then return end
+    local from = o.k
+    if shown then o:SetShown(true) end
+    M.Run(o, 0.12, function(p) o.k = from + (to - from) * p; o:SetColor(o.sr, o.sg, o.sb, o.k) end,
+      function() o.k = to; if to == 0 then o:SetShown(false) end end, to)
+  end
+end

@@ -428,7 +428,7 @@ PAGE_FUNCS.home = function()
   h.pctSub:SetText(string.format(mode == "pvp" and "du meilleur équipement JcJ, iLvl %.1f" or mode == "raid" and "du meilleur équipement de raid, iLvl %.1f"
     or "du meilleur équipement avant raid, iLvl %.1f", p.ilvl or 0)); h.pctSub:SetTextColor(rgb(t.label))
   h.track:SetVertexColor(1, 1, 1, 0.14)
-  h.fill:SetVertexColor(rgb(a)); h.fill:SetWidth(math.max(2, math.min(1, (p.pct or 0) / 100) * (HERO_W - 2 * PADC)))
+  h.fill:SetVertexColor(rgb(a)); ns.Motion.Width(h.fill, math.max(2, math.min(1, (p.pct or 0) / 100) * (HERO_W - 2 * PADC)))
   local hist = ns.db.history and ns.db.history[ns.charKey] or {}
   local n = math.min(#h.days, #hist)
   for i, d in ipairs(h.days) do

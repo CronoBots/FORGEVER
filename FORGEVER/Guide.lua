@@ -402,7 +402,7 @@ function ns:ShowGuide(tab)
       b:SetSize(def[3], 22)
       if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
       b:SetText(def[2])
-      if ns.Theme and ns.Theme.button then ns.Theme.button(b) end
+      if ns.Theme and ns.Theme.tab then ns.Theme.tab(b) end
       b:SetScript("OnClick", function() ns:ShowGuide(def[1]) end)
       f.tabs[def[1]] = b
       prev = b
@@ -410,6 +410,7 @@ function ns:ShowGuide(tab)
     local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 14, -60)
     sf:SetPoint("BOTTOMRIGHT", -34, 14)
+    if ns.Theme and ns.Theme.scroll then ns.Theme.scroll(sf) end
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(500, 10)
     sf:SetScrollChild(content)
@@ -423,7 +424,7 @@ function ns:ShowGuide(tab)
   end
   guide.current = tab or guide.current or "progress"
   for k, b in pairs(guide.tabs) do
-    if b.LockHighlight then if k == guide.current then b:LockHighlight() else b:UnlockHighlight() end end
+    if rawget(b, "SetOpen") then b:SetOpen(k == guide.current) end
   end
   fillGuide()
   guide:Show()

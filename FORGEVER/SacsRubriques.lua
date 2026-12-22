@@ -467,7 +467,8 @@ end
 -- Bas du sac (22/12/2026, « ne pas afficher les marques dans les sacs mais avec l'argent, pareil pour l'honneur et les
 -- autres monnaies » ; « les munitions en bas à gauche, 1587/3200 ») : deux options. Un objet que tu as rangé toi-même dans
 -- une rubrique y reste. Clic sur une marque ou sur les munitions : leurs cases reviennent, jusqu'à la fermeture du sac.
-local HONOR_MARKS = { [19322] = true, [20558] = true, [20559] = true, [20560] = true, [274895] = true } -- (sans les étendards, qui s'utilisent)
+-- (sans les étendards, qui s'utilisent ; le nombre : le plus que tu peux en avoir, ItemSparse MaxCount du client 1.60.1.71542)
+local HONOR_MARKS = { [19322] = 10, [20558] = 30, [20559] = 30, [20560] = 30, [274895] = 30 }
 local HONOR_CUR = 1792 -- (« Points d'honneur », CurrencyTypes du client Forever)
 local SHARD = 6265 -- (fragment d'âme : une case chacun, le sac d'âme dit combien il en tient)
 local low = { ammo = {}, marks = {}, regs = {}, slots = 0, souls = 0 } -- nombre par objet ; cases des carquois et gibernes
@@ -602,7 +603,10 @@ local function drawLow()
   local used, prev = textW(win.money) + 12 + left, win.money
   for i, x in ipairs(list) do
     local b = cells[i] or newCell(); cells[i] = b
-    fill(b, x, tostring(x.n))
+    -- (marques : « 12/30 », en orange une fois au maximum : les suivantes seraient perdues)
+    local top = x.kind == "marks" and (HONOR_MARKS[x.id] or 30) or nil
+    fill(b, x, top and x.n .. "/" .. top or tostring(x.n))
+    if top and x.n >= top then b.text:SetTextColor(1, 0.55, 0.2) else b.text:SetTextColor(1, 1, 1) end
     local w = b.w
     if used + w > room then rows = rows + 1; used, prev = 0, nil end
     b:ClearAllPoints()
@@ -840,7 +844,11 @@ local function create()
   g.ic = g:CreateTexture(nil, "ARTWORK"); g.ic:SetAllPoints(); g.ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); g.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); g.ic:SetAlpha(0.75)
   g:SetScript("OnEnter", function(self) self.ic:SetAlpha(1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Réglages des sacs", 1, 0.82, 0); GameTooltip:Show() end)
   g:SetScript("OnLeave", function(self) self.ic:SetAlpha(0.75); GameTooltip:Hide() end)
-  g:SetScript("OnClick", function() if ns.ShowSettings then ns:ShowSettings("sacs") end end)
+  -- (22/12/2026, « je ne trouve pas le réglage des marques » : les options du sac déjà dépliées)
+  g:SetScript("OnClick", function()
+    if ns._ConfortPage and on() then ns._ConfortPage.opts.bagView = true end
+    if ns.ShowSettings then ns:ShowSettings("sacs") end
+  end)
   win.gear = g
   win.right:ClearAllPoints(); win.right:SetPoint("TOPRIGHT", -54, -8); win.right:SetJustifyH("RIGHT")
   if win.Paint then win:Paint() end

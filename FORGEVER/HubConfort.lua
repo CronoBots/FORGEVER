@@ -67,6 +67,7 @@ ns.ConfortDefine("general", "Apparence", {
   { key = "hubAlpha", kind = "choice", def = 100, label = "Opacité de la fenêtre", desc = "Pour voir un peu le jeu derrière.",
     options = { { 100, "100 %" }, { 95, "95 %" }, { 90, "90 %" }, { 85, "85 %" }, { 80, "80 %" }, { 70, "70 %" } },
     changed = function() local f = _G.WFOHubFrame; if f and f.RefreshAlpha then f.RefreshAlpha() end end },
+  { key = "hubMotion", def = true, label = "Fenêtres animées", desc = "Fondu à l'ouverture, survols en douceur et barres qui se remplissent. Éteint : tout s'affiche d'un coup." },
   { key = "hubLastPage", def = false, label = "Rouvrir sur la dernière page", desc = "Après une reconnexion, la fenêtre reprend là où tu l'avais laissée." },
   { key = "hubReset", kind = "action", button = "Remettre", label = "Place et taille de la fenêtre", desc = "Au centre de l'écran, à 100 %.",
     run = function() if ns.ResetHubPlace then ns:ResetHubPlace() else ns.db.hubPos, ns.db.hubScale, ns.db.hubHeight = nil, nil, nil end end },

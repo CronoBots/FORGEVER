@@ -595,6 +595,7 @@ local function makePanel()
   panel.aMap = textButton(panel, (W - 26) / 2)
   panel.aMap:SetScript("OnClick", function() nextAlpha("map"); drawMap() end)
   panel.aMini = textButton(panel, (W - 26) / 2)
+  for _, b in ipairs({ panel.aMap, panel.aMini }) do b.bg:Hide(); b.text:SetTextColor(0.62, 0.64, 0.7) end -- (réglage discret : du texte seul)
   panel.aMini:SetScript("OnClick", function() nextAlpha("mini"); setupMini(); drawMap() end)
 end
 function paintPanel(map)

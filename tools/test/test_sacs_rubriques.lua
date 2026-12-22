@@ -127,7 +127,7 @@ local was = ns.ShowSettings
 ns.ShowSettings = function(_, k) opened = k end
 WFOLieux_Sacs.gear._scripts.OnClick(WFOLieux_Sacs.gear)
 ns.ShowSettings = was
-check("un clic : Réglages › Sacs", opened == "sacs", opened)
+check("un clic : Réglages › Sacs, options du sac dépliées", opened == "sacs" and ns._ConfortPage.opts.bagView == true, opened)
 local sorted = 0
 C_Container.SortBags = function() sorted = sorted + 1 end
 ns._BagOpened({})
@@ -229,7 +229,7 @@ do
   ammo, cells = ns._BagLow()
   local function low() local t = {}; for _, c in ipairs(cells) do if c:IsShown() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " ") end
   check("munitions : 1587/3200, plus dans les cases", ammo:IsShown() and ammo.text:GetText() == "1587/3200" and #G.ammo == 0, ammo.text:GetText())
-  check("marques, puis autres monnaies, Réaux et honneur", low() == "12 3 5 37 8420", low())
+  check("marques, puis autres monnaies, Réaux et honneur", low() == "12/30 3/30 5 37 8420", low())
   check("l'étendard reste dans le sac, les marques non", ids("marks") == "18606", ids("marks"))
   ammo:GetScript("OnClick")(ammo); G = ns._BagViewGroups
   check("clic : les munitions reviennent dans le sac", #G.ammo == 16 and ammo.text:GetText() == "1587/3200")
@@ -242,7 +242,7 @@ do
   ammo:GetScript("OnClick")(ammo); check("en combat : le clic ne déplace rien", #ns._BagViewGroups.ammo == 0)
   combat = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); C_Item.GetItemCount = wasCount
   CUR[1792] = 9000; FireEvent("CURRENCY_DISPLAY_UPDATE"); RunTimers()
-  check("honneur gagné : mis à jour", low() == "12 3 5 37 9000", low())
+  check("honneur gagné : mis à jour", low() == "12/30 3/30 5 37 9000", low())
   for i = 9010, 9030 do CUR[i] = 12345; ns.db.bagCur[i] = true end
   local W, h, h2 = ns._BagWindow, 0, 0; local sh = W.SetHeight; W.SetHeight = function(self, v) h2 = v; return sh(self, v) end
   local many = ns.db.bagCur; ns.db.bagCur = {}; ns._BagViewLayout(); h = h2; ns.db.bagCur = many; ns._BagViewLayout(); W.SetHeight = sh

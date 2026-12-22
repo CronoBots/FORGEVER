@@ -660,8 +660,15 @@ function ns.Theme.window(f, title)
   f.bnetHead = f:CreateTexture(nil, "BACKGROUND", nil, -5); f.bnetHead:SetTexture(WHITE)
   f.bnetHead:SetPoint("TOPLEFT", 1, -24); f.bnetHead:SetPoint("TOPRIGHT", -1, -24); f.bnetHead:SetHeight(1)
   f.bnetHead:SetVertexColor(rgb(skin().border))
+  -- (bande du titre plus claire, titre à gauche comme les pages ; ouverture en fondu : 22/12/2026)
+  f.bnetBand = f:CreateTexture(nil, "BACKGROUND", nil, -5); f.bnetBand:SetTexture(WHITE); f.bnetBand:SetPoint("TOPLEFT", 6, -1); f.bnetBand:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -6, -24)
+  f.bnetBand:SetVertexColor(rgb(ns._Tones().card))
   local t = title or rawget(f, "TitleText") or rawget(f, "title")
-  if t and t.SetTextColor then setFont(t, "bold", 13); t:SetTextColor(rgb(skin().text)) end
+  if t and t.SetTextColor then
+    setFont(t, "bold", 13); t:SetTextColor(rgb(skin().text))
+    t:ClearAllPoints(); t:SetPoint("LEFT", f, "TOPLEFT", 14, -13); t:SetJustifyH("LEFT")
+  end
+  f:HookScript("OnShow", function() ns.Motion.Fade(f, 0.1, 0.16) end)
   local x = rawget(f, "CloseButton")
   if x and x.GetRegions then
     for _, r in ipairs({ x:GetRegions() }) do if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(0) end end
@@ -673,6 +680,68 @@ function ns.Theme.window(f, title)
     end
   end
   return f
+end
+-- Barre de défilement du jeu (UIPanelScrollFrameTemplate) : ses flèches et son rail cachés, un trait fin, montré seulement
+-- quand le texte dépasse, comme dans la grande fenêtre
+function ns.Theme.scroll(sf)
+  local bar = rawget(sf, "ScrollBar")
+  if type(bar) ~= "table" or not bar.GetRegions or rawget(bar, "bnet") then return sf end
+  bar.bnet = true
+  for _, k in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+    local b = rawget(bar, k)
+    if type(b) == "table" then b:SetAlpha(0); b:EnableMouse(false) end
+  end
+  local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+  for _, r in ipairs({ bar:GetRegions() }) do if r ~= thumb and type(r) == "table" and r.SetAlpha then r:SetAlpha(0) end end
+  if type(thumb) == "table" then
+    thumb:SetTexture(WHITE); thumb:SetWidth(4); thumb:SetVertexColor(rgb(skin().muted, 0.45))
+    sf:HookScript("OnScrollRangeChanged", function(_, _, y) thumb:SetAlpha((ns.isNum(y) and y > 1) and 1 or 0) end)
+  end
+  return sf
+end
+-- Onglet d'une petite fenêtre : du texte seul, souligné de bleu quand il est ouvert (LockHighlight), comme en haut de la grande
+function ns.Theme.tab(b)
+  if not b or rawget(b, "bnet") then return b end
+  b.bnet = true
+  for _, k in ipairs({ "Left", "Middle", "Right" }) do local x = rawget(b, k); if x and x.SetAlpha then x:SetAlpha(0) end end
+  for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+    local tx = b[g] and b[g](b); if type(tx) == "table" and tx.SetAlpha then tx:SetAlpha(0) end
+  end
+  local line = b:CreateTexture(nil, "ARTWORK"); line:SetTexture(WHITE); line:SetHeight(2); line:SetPoint("BOTTOMLEFT", 4, 0); line:SetPoint("BOTTOMRIGHT", -4, 0)
+  line:SetVertexColor(rgb(HX.BLUE)); line:Hide(); b.bnetLine = line
+  local fs = b.GetFontString and b:GetFontString()
+  fs = type(fs) == "table" and fs or nil
+  if fs then setFont(fs, "medium", 12) end
+  local open = false
+  local function paintT(hover) if fs then fs:SetTextColor(rgb((open or hover) and skin().text or ns._Tones().label)) end; line:SetShown(open) end
+  b:HookScript("OnEnter", function() paintT(true) end); b:HookScript("OnLeave", function() paintT(false) end)
+  function b:SetOpen(v) open = v and true or false; paintT(false) end
+  paintT(false)
+  return b
+end
+-- Petite fenêtre posée sur le jeu : le même fond, plus léger, et un filet qui s'efface
+function ns.Theme.hud(f)
+  ns.Theme.panel(f, ns._Tones().deep, nil, 0.84)
+  local b = skin().border
+  if f.SetBackdropBorderColor then f:SetBackdropBorderColor(b[1], b[2], b[3], 0.5) end
+  return f
+end
+-- Boutons d'une petite fenêtre (croix, flèches, coin) : montrés seulement quand la souris est dessus
+function ns.Theme.onHover(f, parts)
+  local over, wait = false, 0
+  for _, p in ipairs(parts) do p:SetAlpha(0) end
+  local w = CreateFrame("Frame", nil, f)
+  w:SetScript("OnUpdate", function(_, dt)
+    wait = wait + (tonumber(dt) or 0)
+    if wait < 0.12 then return end
+    wait = 0
+    local now = f:IsMouseOver() == true
+    if now == over then return end
+    over = now
+    local a, b = parts[1]:GetAlpha(), now and 1 or 0
+    a = ns.isNum(a) and a or 1 - b
+    ns.Motion.Run(parts, 0.15, function(k) for _, p in ipairs(parts) do p:SetAlpha(a + (b - a) * k) end end)
+  end)
 end
 -- Bouton UIPanelButtonTemplate (le bouton rouge du jeu) : plat, comme ceux de la fenêtre ; primary : bleu plein
 function ns.Theme.button(b, primary)
@@ -745,7 +814,7 @@ local function styleButton(b)
     -- Onglet du haut (21/12/2026, « Menu dans le style battlenet ») : du texte seul ; le sujet ouvert en blanc, souligné de bleu
     b.box:SetShown(false)
     b.text:SetTextColor(rgb((b.active or b.hover) and s.text or ns._Tones().label))
-    b.line:SetVertexColor(rgb(HX.BLUE)); b.line:SetShown(b.active)
+    b.line:SetVertexColor(rgb(HX.BLUE)); b.line:SetShown(b.active and not rawget(b, "gliding"))
   elseif st == "seg" then
     -- Onglet d'une page regroupée : le choix en cours en pastille pleine, liseré doré
     if b.active then b.box:SetColors(s.hover, a) elseif b.hover then b.box:SetColors(s.hover, nil, 0.6) else b.box:SetShown(false) end
@@ -1577,7 +1646,7 @@ local function paintRow(r)
   end
   -- Plaque seulement sous la ligne choisie ou survolée
   local t = ns._Tones()
-  r.bg:SetColor(rgb(sel and s.hover or t.row)); r.bg:SetShown((sel or r.hover) and true or false)
+  ns.Motion.Soft(r.bg, (sel or r.hover) and true or false, rgb(sel and s.hover or t.row))
   r.sel:SetVertexColor(rgb(a))
   if sel then r.sel:Show() else r.sel:Hide() end
 end
@@ -1967,7 +2036,7 @@ local function fillRow(r, d)
     end
   end
   if d.pct and d.pct > 0 and not d.id then -- (objet : son gain est déjà écrit à droite)
-    r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
+    ns.Motion.Width(r.bar, math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
     local bc = d.barColor
     if bc then r.bar:SetVertexColor(bc[1], bc[2], bc[3], 0.75) else r.bar:SetVertexColor(0.12, 1, 0.2, 0.55) end
     r.bar:Show()
@@ -3276,8 +3345,31 @@ function HX.fitTabRow(f)
     b:SetHitRectInsets(-math.floor(gap / 2), -math.floor(gap / 2), 0, 0)
     b.line:ClearAllPoints(); b.line:SetPoint("BOTTOMLEFT", 0, 6); b.line:SetPoint("BOTTOMRIGHT", 0, 6)
     b:SetActive(f.subject == b.subject)
+    if b.active then HX.glide(f, b, x, ws[i]) end
     x = x + ws[i] + gap
   end
+  if not f.subject then f.glideOn = false end -- (Réglages : aucun onglet ouvert)
+end
+-- Le trait bleu glisse de l'onglet quitté à l'onglet ouvert
+function HX.glide(f, b, x, w)
+  local from = f.glideOn
+  local same = from and from.b == b
+  f.glideOn = { b = b, x = x, w = w }
+  if same or not from or not f:IsShown() or not ns.Motion.On() then return end
+  local g = f.glideT
+  if not g then
+    g = f.strip:CreateTexture(nil, "OVERLAY"); g:SetTexture(WHITE); g:SetHeight(3); g:Hide(); f.glideT = g
+  end
+  if rawget(from.b, "gliding") then from.b.gliding = nil end
+  local x0, w0 = from.x, from.w
+  if ns.Motion.Goal(g) then x0, w0 = f.glideX or x0, f.glideW or w0 end -- (deux clics rapprochés : il repart d'où il est)
+  g:SetVertexColor(rgb(HX.BLUE))
+  b.gliding = true; b.line:Hide(); g:Show()
+  ns.Motion.Run(g, 0.22, function(p)
+    local to = f.glideOn or from
+    f.glideX, f.glideW = x0 + (to.x - x0) * p, w0 + (to.w - w0) * p
+    g:ClearAllPoints(); g:SetPoint("BOTTOMLEFT", f.strip, "TOPLEFT", f.glideX, 6 - HX.TAB_H); g:SetWidth(math.max(1, f.glideW))
+  end, function() g:Hide(); b.gliding = nil; b:Restyle() end, b)
 end
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
@@ -3595,8 +3687,7 @@ function ns.StyleNavButton(b)
   if rawget(b, "part") then on = b.active else on = hub.page ~= "settings" and HX.leftKey(HX.curKey()) == b.key end
   local s, t = skin(), ns._Tones()
   local lit = on or b.hover
-  if lit then b.bg:SetColor(rgb(on and s.hover or t.strip)) end
-  b.bg:SetShown(lit); b.edge:SetShown(false)
+  ns.Motion.Soft(b.bg, lit and true or false, rgb(on and s.hover or t.strip)); b.edge:SetShown(false)
   -- (21/12/2026 : ligne sobre ; trait bleu à gauche et fond clair pour la page ouverte, fond plus léger au survol, ni
   -- lueur ni cadre autour de l'icône)
   b.bar:SetVertexColor(rgb(HX.BLUE)); b.bar:SetShown(on)
@@ -3661,7 +3752,11 @@ local function setupMoveFade(f)
   end
   m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
   m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")
-  f:HookScript("OnShow", function() m:SetScript("OnUpdate", step) end)
+  -- (ouverture en fondu, personnages 3D compris : le même fondu que celui du déplacement)
+  f:HookScript("OnShow", function()
+    if ns.Motion.On() then f.moveA = 0.25; f:SetAlpha(0.25); fade3D(0.25) end
+    m:SetScript("OnUpdate", step)
+  end)
   f.RefreshAlpha = function() m:SetScript("OnUpdate", step) end
   f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); fade3D(1); m:SetScript("OnUpdate", nil) end)
   f.moveA, f.moveFader = 1, m
@@ -3706,6 +3801,7 @@ local function build()
   f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
   f.homeView, f.homeHere = false, false -- accueil (HubAccueil.lua)
   f.planTab = false -- Équipement : onglet de la moitié droite (HubPlan.lua)
+  f.glideOn, f.glideT, f.glideX, f.glideW, f.shownKey = false, false, false, false, false -- (mouvements : trait des onglets, page montrée)
   f.subject, f.tabButtons, f.tabRow, f.prevPage = false, {}, {}, false -- menu : sujet ouvert, onglets du haut ; page d'avant les Réglages
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
@@ -4723,7 +4819,7 @@ showTiles = function(tiles, top, left, right) -- (left, right : la place laissé
       c.glow:SetShown(not s.flat) -- (Battle.net : carte plate)
       if s.flat then c.box:SetColors(s.panel, nil) else c.box:SetColors(ns._Tones().well, s.border) end
       if t[4] then
-        c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
+        ns.Motion.Width(c.bar, math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
         c.bar:SetVertexColor(rgb(a)); c.bar:Show()
       else
         c.bar:Hide()
@@ -5305,6 +5401,10 @@ function ns:ShowHub(page)
   hub.sizeBar:SetShown(hub.page == "settings" and not ns.db.navCollapsed); hub.gearButton:SetActive(hub.page == "settings")
   hub.sheetButton:Update(guildOnly() and ns.GuildKey() ~= nil) -- (sinon : la page « Ma fiche » de « Guilde »)
   updateBadges()
+  local key = HX.curKey()
+  if not hub:IsShown() then ns.Motion.Fresh()
+  elseif key ~= hub.shownKey then ns.Motion.Fresh(); ns.Motion.Fade(hub.body, 0.2, 0.18) end
+  hub.shownKey = key
   if not hub:IsShown() then
     for _, f in pairs(allTexts) do f.ok = nil end -- fenêtre rouverte : tous les textes sont reposés une fois
     hub:Show(); if hub.Raise then hub:Raise() end

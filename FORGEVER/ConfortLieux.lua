@@ -130,7 +130,7 @@ local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
   local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent, "TooltipBackdropTemplate")
   f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
-  if ns.Theme and ns.Theme.panel then ns.Theme.panel(f); f.bnet = true end -- (style Battle.net : fond plat, filet d'un pixel)
+  if ns.Theme and ns.Theme.hud then ns.Theme.hud(f); f.bnet = true end -- (style Battle.net : fond plat, filet d'un pixel)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self)
@@ -150,10 +150,11 @@ local function window(name, w, h, y, onClose, at)
     x.t = fs(x, "medium", 15); x.t:SetPoint("CENTER"); x.t:SetText("×")
     x:SetScript("OnClick", onClose)
     f.close = x
+    if ns.Theme and ns.Theme.onHover then ns.Theme.onHover(f, { x }) end
   end
   function f:Paint()
     local s, a = skin(), accent()
-    if not rawget(self, "bnet") and ns.Theme and ns.Theme.panel then ns.Theme.panel(self); self.bnet = true end -- (style Battle.net)
+    if not rawget(self, "bnet") and ns.Theme and ns.Theme.hud then ns.Theme.hud(self); self.bnet = true end -- (style Battle.net)
     self.title:SetTextColor(s.text[1], s.text[2], s.text[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]
@@ -161,6 +162,7 @@ local function window(name, w, h, y, onClose, at)
   if type(p) == "table" and p[1] == "TOP" and (p[2] or "TOP") == "TOP" and ns.isNum(p[3]) and p[3] ~= 0 and math.abs(p[3]) < SNAP then p[3] = 0 end
   if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) elseif at then f:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
   f:Hide()
+  f:HookScript("OnShow", function() ns.Motion.Fade(f, 0, 0.2) end)
   return f
 end
 

@@ -118,7 +118,7 @@ function ns._CraftHome()
       c.name:SetText(d.name); c.name:SetTextColor(rgb(a))
       c.sub:SetText(d.sub); c.sub:SetTextColor(rgb(s.text))
       c.fill:SetShown(d.part ~= nil)
-      if d.part then c.fill:SetWidth(math.max(1, (CARD_W - 12) * math.min(1, d.part))); c.fill:SetVertexColor(rgb(a, 0.8)) end
+      if d.part then ns.Motion.Width(c.fill, math.max(1, (CARD_W - 12) * math.min(1, d.part))); c.fill:SetVertexColor(rgb(a, 0.8)) end
       c.go = d.go
       c:Paint(false); c:Show()
     end

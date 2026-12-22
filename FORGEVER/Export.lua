@@ -32,6 +32,12 @@ function ns:ShowText(title, hintText, str)
     local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 16, -56)
     sf:SetPoint("BOTTOMRIGHT", -34, 16)
+    if ns.Theme and ns.Theme.scroll then
+      ns.Theme.scroll(sf)
+      local well = CreateFrame("Frame", nil, f); well:SetPoint("TOPLEFT", sf, -8, 8); well:SetPoint("BOTTOMRIGHT", sf, 24, -8)
+      ns.Theme.panel(well, ns._Tones().well)
+      sf:SetFrameLevel((well:GetFrameLevel() or 1) + 2)
+    end
     local eb = CreateFrame("EditBox", nil, sf)
     eb:SetMultiLine(true)
     eb:SetFontObject(ChatFontNormal)
