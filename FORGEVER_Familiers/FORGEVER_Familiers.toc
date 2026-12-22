@@ -17,6 +17,7 @@ FamiliersData.lua
 ConfortFamilierData.lua
 FamilierZonesData.lua
 BetesData.lua
+BetesAppel.lua
 Pet.lua
 PetFood.lua
 FamilierAlertes.lua

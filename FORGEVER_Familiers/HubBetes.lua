@@ -15,7 +15,7 @@ local function load()
   for id, d in pairs(ns.PET_BEASTS or {}) do
     local f = ns.PET_FAMILIES[d[1]]
     local b = { id = id, f = f, fam = f[1], en = d[2], lo = d[3], hi = d[4], rare = d[5]:find("r", 1, true) ~= nil, elite = d[5]:find("e", 1, true) ~= nil,
-      speed = d[6], disp = d[7], look = d[8], new = d[9], teach = {}, places = {} }
+      speed = d[6], call = ns.PET_CALLS and ns.PET_CALLS[id] or nil, disp = d[7], look = d[8], new = d[9], teach = {}, places = {} }
     local lo, hi = (d[12] or ""):match("(%d+):(%d+)")
     if lo then b.back = { tonumber(lo), tonumber(hi) } end
     for _, t in ipairs(split(d[10], ",")) do
@@ -198,7 +198,7 @@ local function drawBeast(c, _, d, w)
   c.foot:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -3); c.foot:SetWidth(w - 96)
   c.val:SetPoint("BOTTOMRIGHT", -10, 9); c.val:SetJustifyH("RIGHT")
   ns.SetShownText(c.name, d.title); c.name:SetTextColor(rgb((b.rare or b.elite) and col or s.text))
-  ns.SetShownText(c.sub, d.sub); c.sub:SetTextColor(rgb(s.muted)); c.sub:SetAlpha(1)
+  ns.SetShownText(c.sub, d.sub); c.sub:SetTextColor(rgb(b.lo > myLevel() and { 1, 0.5, 0.4 } or s.muted)); c.sub:SetAlpha(1) -- (rouge : trop haute pour toi)
   ns.SetShownText(c.foot, d.line or ""); c.foot:SetTextColor(rgb(d.lineColor or s.muted))
   ns.SetShownText(c.val, b.speed > 0 and speedText(b.speed) or ""); c.val:SetTextColor(rgb(b.speed > 0 and b.speed < 1.6 and GREEN or s.text))
   for i = 1, 4 do
@@ -242,8 +242,24 @@ local function goPlace(b, p)
     ns.Notice(string.format(ns.FrEn("Repère placé : %s, ses lieux sur la carte.", "Pin placed: %s, its spots on the map."), n))
   end
 end
+-- Bête à faire venir (BetesAppel.lua) : l'objet est-il dans tes sacs, et la première étape qui reste
+local function owned(item)
+  if not item then return false end
+  local ok, n = pcall(C_Item.GetItemCount, item)
+  return ok and ns.isNum(n) and n > 0
+end
+local function stepPlace(t) return t[2] and { map = t[2], pts = { { t[3], t[4] } } } or nil end
+local function nextStep(b)
+  local at = 1
+  for i, t in ipairs(b.call) do if t[5] and owned(t[5]) then at = math.max(at, b.call[i + 1] and b.call[i + 1][5] == t[5] and i + 1 or (i == 1 and b.call[2] and 2) or i) end end
+  return at
+end
+ns._PetNextStep = nextStep -- (tests)
 -- Le lieu où aller d'abord : ta zone, sinon le premier qui a un repère
 local function bestPlace(b)
+  if b.call then
+    for i = nextStep(b), #b.call do local p = stepPlace(b.call[i]); if p then return p end end
+  end
   local here, first = hereMap(), nil
   for _, p in ipairs(b.places) do
     if p.map and p.pts[1] then
@@ -264,7 +280,7 @@ local function line(v, i)
   r.name = text(r, "GameFontHighlight", 12); r.name:SetWordWrap(false)
   r:SetScript("OnEnter", function(self)
     if self.go or self.tip then self.hl:Show() end
-    if self.tip then tipNearCursor(self); for k, t in ipairs(self.tip) do ns.TrAdd(GameTooltip, t, 1, k == 1 and 0.82 or 1, k == 1 and 0 or 1, true) end; GameTooltip:Show() end
+    if self.tip then tipNearCursor(self); for k = 1, 5 do local t = self.tip[k]; if t then ns.TrAdd(GameTooltip, t, 1, k == 1 and 0.82 or 1, k == 1 and 0 or 1, true) end end; GameTooltip:Show() end
   end)
   r:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self) if self.go then self.go() end end)
@@ -331,7 +347,13 @@ end
 -- Ce qui t'empêche encore de l'apprivoiser
 function ns.PetReady(b)
   local out, lvl = {}, myLevel()
-  if b.lo > lvl then out[#out + 1] = string.format(ns.FrEn("Il te faut le niveau %d pour l'apprivoiser.", "You need level %d to tame it."), b.lo) end
+  -- (on n'apprivoise que les bêtes de son niveau ou d'en dessous)
+  if b.lo > lvl then out[#out + 1] = string.format(ns.FrEn("Il te faut le niveau %d pour l'apprivoiser.", "You need level %d to tame it."), b.lo)
+  elseif b.hi > lvl then out[#out + 1] = string.format(ns.FrEn("Elle peut avoir jusqu'au niveau %d : à ton niveau, vérifie le sien avant.", "It can be up to level %d: at your level, check its own first."), b.hi) end
+  local side = b.call and b.call.side
+  if side and UnitFactionGroup and UnitFactionGroup("player") ~= (side == "H" and "Horde" or "Alliance") then
+    out[#out + 1] = side == "H" and ns.FrEn("Sa quête est réservée à la Horde.", "Its quest is Horde only.") or ns.FrEn("Sa quête est réservée à l'Alliance.", "Its quest is Alliance only.")
+  end
   local ok, pets = pcall(ns.PetStableList or function() return {} end)
   local p = ok and type(pets) == "table" and pets[1]
   if p and p.out then out[#out + 1] = string.format(ns.FrEn("Laisse d'abord %s à l'écurie : on apprivoise sans familier.", "Leave %s at the stable first: you tame without a pet."), p.name) end
@@ -375,6 +397,21 @@ local function fillSheet(b)
       end
     end
     if more > 0 then put({ name = string.format(ns.FrEn("et %d autres", "and %d more"), more), color = s.muted }) end
+  elseif b.call then
+    -- Une quête, un objet ou un geste la fait venir : les étapes dans l'ordre
+    head("Comment la faire venir")
+    if b.call.quest then
+      local t = ns.QuestTitle(b.call.quest)
+      put({ icon = "Interface\\Icons\\INV_Misc_Note_01", name = t or ns.Tr("Quête"), right = b.call.side == "H" and "Horde" or b.call.side == "A" and "Alliance" or ns.FrEn("quête", "quest"), color = s.muted })
+    end
+    local at = nextStep(b)
+    for i, t in ipairs(b.call) do
+      local have, p = owned(t[5]), stepPlace(t)
+      local ok, tex = pcall(C_Item.GetItemIconByID, t[5] or 0)
+      put({ icon = t[5] and ok and tex or "Interface\\Icons\\INV_Misc_Map_01", name = i .. ". " .. T.txt(t[1]), right = have and ns.FrEn("dans ton sac", "in your bags") or p and string.format("%.0f, %.0f", t[3], t[4]) or "",
+        color = have and GREEN or i == at and GOLD or s.muted, go = p and function() goPlace(b, p) end or nil,
+        tip = { T.txt(t[1]), t[5] and ns.KeptItemName(t[5]) or nil, T.txt(t[6]), p and "Clic : un repère à cet endroit" or nil } })
+    end
   else
     head("Où la trouver")
     local most = (b.rare or favs()[b.id]) and 2 or 4 -- (la traque prend de la place)
@@ -389,7 +426,7 @@ local function fillSheet(b)
     if #b.places == 0 then put({ name = ns.Tr("lieu pas encore connu"), color = s.muted }) end
   end
   -- Traque : délai de réapparition, dernière fois vue, retour possible
-  if b.rare or favs()[b.id] then
+  if (b.rare or favs()[b.id]) and not b.call then
     local seen, back = ns.PetSeen(b.id), ns.PetRespawnText(b)
     head("Traque")
     put({ icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", name = ns.Tr("Réapparition"), right = back or "inconnue", color = back and s.text or s.muted,
@@ -407,6 +444,11 @@ local function fillSheet(b)
   local vs, why = versus(b), whyRare(b)
   if why then table.insert(note, 1, why) end
   if vs then note[#note + 1] = vs end
+  -- (à faire venir : ce que dit l'étape à faire maintenant)
+  if b.call then
+    table.insert(note, 1, T.txt(b.call[nextStep(b)][6]))
+    if why then table.remove(note, 2) end
+  end
   for i, t in ipairs(ns.PetReady(b)) do table.insert(note, i, "|cffff9966" .. t .. "|r") end
   if b.f[8] then note[#note + 1] = ns.Tr("Famille pas encore confirmée dans Forever.") end
   v.note:SetText(table.concat(note, "\n")); v.note:SetTextColor(rgb(s.muted))
@@ -503,7 +545,7 @@ local function card(b, o)
   local p = bestPlace(b) or b.places[1]
   return { key = key, beast = b, title = nameOf(b), noWish = true, cell = 2, cellH = 92, draw = drawBeast, icon = "Interface\\Icons\\" .. b.f[2],
     sub = T.word(b.fam) .. " · " .. ns.FrEn("niv. ", "lvl ") .. levels(b) .. (rankWord(b) and " · " .. rankWord(b) or ""),
-    line = o and o.line or p and placeName(p) or ns.Tr("lieu pas encore connu"), lineColor = o and o.color, onClick = pickFn(b, key) }
+    line = o and o.line or b.call and (b.call.by == "quest" and ns.FrEn("vient avec une quête", "comes with a quest") or b.call.by == "item" and ns.FrEn("vient avec un objet", "comes with an item") or ns.FrEn("à faire venir", "must be called")) or p and placeName(p) or ns.Tr("lieu pas encore connu"), lineColor = o and o.color, onClick = pickFn(b, key) }
 end
 local function famChoices()
   local fams = { { false, ns.FrEn("Toutes les familles", "All families"), ns.FrEn("toutes", "all") } }
@@ -514,9 +556,18 @@ end
 ---------------------------------------------------------------------------
 -- Vues
 ---------------------------------------------------------------------------
-local FILTERS = { { "all", "Toutes les bêtes", "toutes" }, { "hot", "Les plus recherchées" }, { "top", "Rang le plus haut d'une technique" }, { "level", "À ton niveau" }, { "here", "Dans ta zone" }, { "learn", "Avec un rang qui te manque" }, { "rare", "Rares" },
-  { "elite", "Élites" }, { "fast", "Attaque rapide" }, { "new", "Nouvelles dans Forever" }, { "fav", "Suivies" } }
+local FILTERS = { { "all", "Toutes les bêtes", "toutes" }, { "can", "Que tu peux apprivoiser" }, { "hot", "Les plus recherchées" }, { "top", "Rang le plus haut d'une technique" }, { "level", "À ton niveau" }, { "here", "Dans ta zone" }, { "learn", "Avec un rang qui te manque" }, { "rare", "Rares" },
+  { "elite", "Élites" }, { "fast", "Attaque rapide" }, { "new", "Nouvelles dans Forever" }, { "call", "À faire venir (quête, objet)" }, { "fav", "Suivies" } }
 local SORTS = { { "level", "Niveau" }, { "speed", "Vitesse d'attaque" }, { "name", "Nom" } }
+-- Recherchées : la plus rapide de sa famille, ou 1,2 s et moins, ou une rare à 1,3 s et moins
+local quick
+function ns.PetWanted(b)
+  if not quick then
+    quick = {}
+    for _, x in ipairs(load()) do if x.speed > 0 and x.speed < 1.95 then quick[x.fam] = math.min(quick[x.fam] or 9, x.speed) end end
+  end
+  return b.speed > 0 and (b.speed == quick[b.fam] or b.speed <= 1.2 or (b.rare and b.speed <= 1.3))
+end
 function VIEWS.beast(list, q)
   S.kind, S.sort = S.kind or "all", S.sort or "level"
   local function set(k) return function(v) S[k] = v; resetScroll(); ns:ShowHub("pets") end end
@@ -524,11 +575,8 @@ function VIEWS.beast(list, q)
   ns._ToolChoice(3, "Montrer", FILTERS, S.kind, set("kind"))
   ns._ToolChoice(4, "Trier", SORTS, S.sort, set("sort"))
   local lvl, map, fav, got = myLevel(), hereMap(), favs(), {}
-  -- Recherchées : la plus rapide de sa famille, ou 1,2 s et moins, ou une rare à 1,3 s et moins
-  local quick = {}
-  for _, b in ipairs(load()) do if b.speed > 0 and b.speed < 1.95 then quick[b.fam] = math.min(quick[b.fam] or 9, b.speed) end end
   local keep = {
-    hot = function(b) return b.speed > 0 and (b.speed == quick[b.fam] or b.speed <= 1.2 or (b.rare and b.speed <= 1.3)) end,
+    hot = ns.PetWanted, can = function(b) return b.lo > 0 and b.lo <= lvl end, call = function(b) return b.call ~= nil end,
     top = function(b) for _, t in ipairs(b.teach) do local a = ability(t.key); if a and #a.r > 1 and t.rank == #a.r then return true end end return false end,
     all = function() return true end, level = function(b) return b.lo > 0 and b.lo <= lvl and b.hi >= lvl - 10 end, here = function(b) return isHere(b, map) end,
     learn = function(b) return missing(b) > 0 end, rare = function(b) return b.rare end, elite = function(b) return b.elite end,
@@ -552,6 +600,55 @@ function VIEWS.beast(list, q)
   hub.pageSub:SetText(ns.N(#got, ns.FrEn("bête", "beast"), ns.FrEn("bêtes", "beasts")) .. ns.FrEn(" à apprivoiser. À droite des cartes : le temps entre deux attaques ; en vert, les rangs qui te manquent.",
     " to tame. On the cards: time between attacks; in green, the ranks you are missing."))
   withSheet(list, S.kind == "fav" and "Tu ne suis pas encore de bête : ouvre sa fiche et clique sur « Suivre »." or "Aucune bête ne correspond.")
+end
+
+-- Guide : ce qui te manque pour apprivoiser, comment s'y prendre, les bêtes à faire venir et les plus recherchées
+function VIEWS.guide(list, q)
+  local lvl = myLevel()
+  local function row(key, icon, title, sub, right, color, click)
+    if q ~= "" and not (ns.Fold(ns.Tr(title)):find(q, 1, true) or ns.Fold(ns.Tr(sub)):find(q, 1, true)) then return end
+    list[#list + 1] = { key = "guide:" .. key, title = title, sub = sub, icon = "Interface\\Icons\\" .. icon, quality = 1, noWish = true, right = right, rightColor = color, onClick = click }
+  end
+  local function filter(kind) return function() S.view, S.kind, S.fam, S.sort = "beast", kind, nil, "level"; resetScroll(); ns:ShowHub("pets") end end
+  local can, hot, soon, call = 0, {}, {}, {}
+  for _, b in ipairs(load()) do
+    local ok = b.lo > 0 and b.lo <= lvl
+    if ok then can = can + 1 end
+    if hit(b, q) then
+      if b.call then call[#call + 1] = b
+      elseif ns.PetWanted(b) then
+        if ok then hot[#hot + 1] = b elseif b.lo > 0 and b.lo <= lvl + 10 then soon[#soon + 1] = b end
+      end
+    end
+  end
+  local okP, pets = pcall(ns.PetStableList or function() return {} end)
+  local pet = okP and type(pets) == "table" and pets[1] or nil
+  local out = pet and pet.out
+  list[#list + 1] = { header = "Avant de partir" }
+  row("level", "Ability_Hunter_BeastTaming", ns.FrEn("Ton niveau décide de tout", "Your level decides everything"),
+    string.format(ns.FrEn("Une bête ne s'apprivoise que si elle a ton niveau ou moins. Au niveau %d : %d bêtes.", "You can only tame a beast at your level or below. At level %d: %d beasts."), lvl, can),
+    lvl < 10 and "à partir du niveau 10" or "Les voir", lvl < 10 and GOLD or accent(), filter("can"))
+  row("pet", "Ability_Hunter_BeastCall", "Pars sans familier", "Laisse le tien à l'écurie : elle garde deux familiers, en plus de celui qui te suit.",
+    out and string.format(ns.FrEn("%s est avec toi", "%s is with you"), pet.name) or pet and "c'est bon" or nil, out and GOLD or GREEN)
+  row("call", "INV_Misc_Note_01", "Regarde si elle doit être appelée", "Certaines ne sont pas dans le monde : une quête ou un objet les fait venir. Les étapes sont dans leur fiche.", "Les voir", accent(), filter("call"))
+  list[#list + 1] = { header = "Sur place" }
+  row("trap", "Spell_Frost_ChainsOfIce", "Pose un piège givrant", "Place-toi derrière : la bête s'y prend en venant vers toi, et tu gagnes du temps.")
+  row("range", "Ability_Hunter_SniperShot", "Commence de loin", "Lance Apprivoise une bête à portée maximale. L'incantation est longue : si elle est coupée, recommence.")
+  row("alive", "Ability_Hunter_MarkedForDeath", "Ne la tue pas", "Pas de tir avant, pas de poison ni de familier d'un ami : une bête blessée ou prise par un autre se perd.")
+  list[#list + 1] = { header = "Ensuite" }
+  row("food", "INV_Misc_Food_15", "Nourris-la tout de suite", "Elle arrive méfiante. Contente, elle frappe plus fort et te fait vite confiance. Ce qu'elle mange est dans sa fiche.")
+  row("learn", "Ability_Hunter_BeastTraining", "Apprends ses techniques", "Bats-toi avec elle : tu apprends son rang, puis tu peux l'enseigner à tes autres familiers.", "Pour toi", accent(), function() S.view = "zone"; resetScroll(); ns:ShowHub("pets") end)
+  local function group(title, t, most)
+    if #t == 0 then return end
+    list[#list + 1] = { header = title, count = #t }
+    for i = 1, math.min(#t, most) do list[#list + 1] = card(t[i], { key = "guide:" }) end
+  end
+  group("À faire venir : une quête, un objet", call, 40)
+  table.sort(hot, function(x, y) if x.speed ~= y.speed then return x.speed < y.speed end if x.lo ~= y.lo then return x.lo > y.lo end return x.id < y.id end)
+  group("Les plus recherchées, à ton niveau", hot, 12)
+  group("Dans moins de dix niveaux", soon, 12)
+  hub.pageSub:SetText("Tout pour réussir ton prochain apprivoisement. En rouge : les bêtes trop hautes pour toi.")
+  withSheet(list, "Aucune bête ne correspond.")
 end
 
 -- Pour toi : pour chaque technique, le plus haut rang de ton niveau qui te manque et la bête la plus simple à prendre

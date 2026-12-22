@@ -10,7 +10,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 
 local ROLE = { o = "Attaque", d = "Défense", g = "Général" }
 -- (« Bêtes », « Pour toi », « Apparences » et « Plan de dressage » : HubBetes.lua)
-local VIEWS = { { "beast", "Bêtes" }, { "zone", "Pour toi" }, { "look", "Apparences" }, { "fam", "Familles" }, { "abi", "Techniques" }, { "plan", "Plan de dressage" }, { "trainer", "Maîtres des familiers" } }
+local VIEWS = { { "beast", "Bêtes" }, { "guide", "Guide" }, { "zone", "Pour toi" }, { "look", "Apparences" }, { "fam", "Familles" }, { "abi", "Techniques" }, { "plan", "Plan de dressage" }, { "trainer", "Maîtres des familiers" } }
 
 local function en() return ns.LANG == "en" end
 local function word(w) return (not en() and ns.PET_WORDS_FR and ns.PET_WORDS_FR[w]) or w end

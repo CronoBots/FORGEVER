@@ -70,6 +70,38 @@ for _, k in ipairs({ "hot", "top", "level", "here", "learn", "rare", "elite", "f
   S.kind = k; ns:ShowHub("pets")
   check("filtre " .. k .. " : une partie des bêtes", #hub.list > 0 and #hub.list < #all, #hub.list)
 end
+-- Niveau du chasseur
+local ts = ns.PetBeast(268231)
+UNITS.player.level = 56; check("niveau : trop haute", ns.PetReady(ts)[1]:find("57", 1, true) ~= nil, ns.PetReady(ts)[1])
+UNITS.player.level = 57; check("niveau : au juste, prévenu", ns.PetReady(ts)[1]:find("58", 1, true) ~= nil)
+UNITS.player.level = 58; check("niveau : bonne", ns.PetReady(ts)[1] == nil or not ns.PetReady(ts)[1]:find("iveau", 1, true), ns.PetReady(ts)[1])
+UNITS.player.level = 25
+-- Bêtes à faire venir : données et fiche
+local badCall
+for id, c in pairs(ns.PET_CALLS) do
+  if not ns.PetBeast(id) or #c == 0 then badCall = id end
+  for _, t in ipairs(c) do
+    if not t[1]:find("|", 1, true) or not t[6]:find("|", 1, true) then badCall = id .. " texte" end
+    if t[5] and type(t[5]) ~= "number" then badCall = id .. " objet" end
+    if t[2] and not (t[3] > 0 and t[3] < 100 and t[4] > 0 and t[4] < 100) then badCall = id .. " lieu" end
+  end
+end
+check("à faire venir : données cohérentes", badCall == nil, badCall)
+local bag = {}
+C_Item.GetItemCount = function(i) return bag[i] or 0 end
+S.kind = "call"; S.pick = 268231; ns:ShowHub("pets")
+local function sheetText() local o = {} for _, l in ipairs(ns._PetSheet.lines) do if l:IsShown() then o[#o + 1] = (l.name:GetText() or "") .. "=" .. (l.right:GetText() or "") end end return table.concat(o, " / ") end
+check("Ta'shkal : les étapes", sheetText():find("1. Ramasse la figurine=47, 75", 1, true) and sheetText():find("lanterne", 1, true), sheetText())
+bag[276909] = 1; ns:ShowHub("pets")
+check("figurine dans le sac : la lanterne ensuite", sheetText():find("dans ton sac", 1, true) and ns._PetNextStep(ts) == 2, sheetText())
+bag[276909] = nil
+check("quête Horde : prévenu dans l'autre camp", (function() PLAYER.faction = "Alliance"; local t = table.concat(ns.PetReady(ns.PetBeast(10882)), " "); PLAYER.faction = "Horde"; return t:find("Horde", 1, true) end)())
+S.kind = "can"; ns:ShowHub("pets")
+check("filtre : que des bêtes de ton niveau", #hub.list > 50 and find(function(d) return d.beast.lo > 25 end) == nil)
+S.view = "guide"; ns:ShowHub("pets")
+check("guide : conseils, bêtes à faire venir, recherchées", find(function(d) return d.key == "guide:level" end) and find(function(d) return d.beast and d.beast.id == 268231 end) and find(function(d) return d.beast and d.beast.id == 5828 end), #hub.list)
+find(function(d) return d.key == "guide:call" end).onClick()
+check("guide : un clic montre les bêtes à faire venir", S.view == "beast" and S.kind == "call")
 S.kind = "hot"; ns:ShowHub("pets")
 for _, id in ipairs({ 2850, 5828, 259388 }) do check("recherchées : " .. ns.PetBeast(id).en, find(function(d) return d.beast.id == id end) ~= nil) end
 print("recherchées", #hub.list)
