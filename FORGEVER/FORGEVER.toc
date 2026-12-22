@@ -101,6 +101,8 @@ PrixJcJ.lua
 Jetons.lua
 ConfortCadres.lua
 ConfortMenace.lua
+DrainsData.lua
+ConfortDrains.lua
 ConfortSacsIcones.lua
 LieuxData.lua
 ServicesData.lua
