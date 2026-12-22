@@ -76,6 +76,11 @@ local mb = WFOMinimapButton
 check("bouton de la minicarte : le globe du logo dans l'anneau du jeu", mb and mb.iconFile == ns.LOGO_GLOBE, mb and tostring(mb.iconFile))
 -- Placement des icônes voisines : fond sombre du jeu sous le logo, dans le trou de l'anneau
 check("logo calé sur le fond du jeu, dans le trou de l'anneau", mb.bg ~= nil and mb.icon ~= nil)
+-- (22/12/2026, « pas centré dans l'anneau » : centre du trou mesuré sur la capture)
+do
+  local f = io.open("FORGEVER/Minimap.lua", "rb"); local s = f:read("*a"); f:close()
+  check("globe au centre du trou de l'anneau", s:find('bg:SetPoint("CENTER", b, "TOPLEFT", 16.2, -15.7)', 1, true) and s:find('ic:SetPoint("CENTER", bg, "CENTER", 0, 0)', 1, true) and true or false)
+end
 -- Sections de la fenêtre : la classe du personnage, le tabard blanc de la guilde
 local icons = {}
 for _, s in ipairs(ns._HubSections()) do icons[s.key] = s.icon end

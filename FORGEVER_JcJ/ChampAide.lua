@@ -459,6 +459,7 @@ local EN_H = { "Scout", "Grunt", "Sergeant", "Senior Sergeant", "First Sergeant"
 local EN_A = { "Private", "Corporal", "Sergeant", "Master Sergeant", "Sergeant Major", "Knight", "Knight-Lieutenant",
   "Knight-Captain", "Knight-Champion", "Lieutenant Commander", "Commander", "Marshal", "Field Marshal", "Grand Marshal" }
 local function safe(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
+local function hidden(v) return v ~= nil and issecretvalue ~= nil and issecretvalue(v) == true end
 local titleRank
 local function rankOfTitle(title)
   if not titleRank then
@@ -498,7 +499,8 @@ local function scanRanks()
   end
 end
 local function scanTeams(t)
-  if t - (game.askedAt or -99) >= 10 then game.askedAt = t; call(rawget(_G, "RequestBattlefieldScoreData")) end
+  -- (toutes les 3 secondes tant que le détail est ouvert)
+  if t - (game.askedAt or -99) >= (game.watched and 3 or 10) then game.askedAt = t; call(rawget(_G, "RequestBattlefieldScoreData")) end
   local count, get = rawget(_G, "GetNumBattlefieldScores"), C_PvP and C_PvP.GetScoreInfo
   if not (count and get) then return end
   scanRanks()
@@ -529,6 +531,8 @@ local function scanTeams(t)
       local row = { name = str(safe(sc.name)), class = str(safe(sc.classToken)), kb = kb, deaths = deaths, dmg = dmg, hp = hp,
         hk = num(safe(sc.honorableKills)), honor = num(safe(sc.honorGained)) }
       T.rows[#T.rows + 1] = row
+      -- Chiffres cachés aux addons pendant la partie (SecretInActivePvPMatch) : gardés tels quels, seulement pour être affichés
+      if hidden(sc.killingBlows) or hidden(sc.honorableKills) or hidden(sc.deaths) then row.blind = { sc.killingBlows, sc.honorableKills, sc.deaths } end
       if row.name and ns.IsMyName(row.name) then game.me = row; row.fac = safe(sc.faction) end
       local c = str(safe(sc.classToken))
       if c then T.class[c] = (T.class[c] or 0) + 1 end
@@ -598,11 +602,10 @@ local function classList(T)
   table.sort(list, function(x, y) return x[2] > y[2] or (x[2] == y[2] and x[1] < y[1]) end)
   local out = {}
   for _, x in ipairs(list) do
-    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[x[1]]
-    local nm = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[x[1]]) or x[1]
-    out[#out + 1] = (col and col.colorStr and ("|c" .. col.colorStr .. nm .. "|r") or nm) .. " " .. x[2]
+    -- (22/12/2026, « avoir les logos de classe au lieu de texte »)
+    out[#out + 1] = string.format("|TInterface\\Icons\\ClassIcon_%s:16:16:0:0:64:64:5:59:5:59|t %d", x[1]:sub(1, 1) .. x[1]:sub(2):lower(), x[2])
   end
-  return table.concat(out, "  ·  ")
+  return table.concat(out, "   ")
 end
 local function decimal(v) return string.format("%.1f", v) end -- (un point, 22/12/2026)
 
@@ -740,6 +743,12 @@ ns._BGCallText = callText -- (tests)
 -- icônes de bases du jeu, le rang moyen à côté de chaque logo, la fin quand elle est sûre ; le reste au survol.
 local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 18
 local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
+-- Tes chiffres quand le jeu les cache : le texte les montre, l'addon ne les lit pas
+local function blindOf(list) for _, x in ipairs(list) do if x.blind then return x.blind end end end
+local function showMine(l, v)
+  l:SetTextColor(1, 0.82, 0)
+  if not pcall(l.SetFormattedText, l, ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), v[1], v[2], v[3]) then l:SetText("") end
+end
 local function overlayRows(list)
   local rows, bases = {}, {}
   local eta
@@ -780,14 +789,29 @@ end
 local PARTS = { { "bg", "BG", "widgetstatusbar-bgcenter" }, { "bl", "BorderLeft", "widgetstatusbar-borderleft" }, { "br", "BorderRight", "widgetstatusbar-borderright" }, { "bc", "BorderCenter", "widgetstatusbar-bordercenter" } }
 local function gameWidgets()
   local top = topScore()
-  local all, bars, rows = top and rawget(top, "widgetFrames"), nil, {}
+  local all, bars, rows, flags = top and rawget(top, "widgetFrames"), nil, {}, {}
   for _, w in pairs(type(all) == "table" and all or {}) do
     if type(w) == "table" then
       if type(rawget(w, "LeftBar")) == "table" and type(rawget(w, "RightBar")) == "table" then bars = w end
       if type(rawget(w, "iconPool")) == "table" then rows[#rows + 1] = w end
+      -- (Goulet : pas de barres, une ligne par camp, logo et « 2/3 »)
+      local icon, label = rawget(w, "Icon"), rawget(w, "Text")
+      if type(icon) == "table" and type(label) == "table" and label.GetText then
+        local ok, s = pcall(label.GetText, label)
+        if ok and str(s) and s:find("%d+%s*/%s*%d+") and w:IsShown() then flags[#flags + 1] = { icon = icon, top = num(call(w.GetTop, w)) or 0 } end
+      end
     end
   end
-  return bars, rows
+  local logos
+  if bars then logos = { Alliance = rawget(bars.LeftBar, "Icon"), Horde = rawget(bars.RightBar, "Icon") }
+  elseif #flags == 2 then
+    -- (le camp vient du dessin du logo ; à défaut l'Alliance est en haut, comme dans le jeu)
+    table.sort(flags, function(a, b) return a.top > b.top end)
+    local first = str(call(flags[1].icon.GetAtlas, flags[1].icon))
+    local swap = first and first:lower():find("horde", 1, true)
+    logos = { Alliance = flags[swap and 2 or 1].icon, Horde = flags[swap and 1 or 2].icon, stacked = true }
+  end
+  return bars, rows, logos
 end
 local function dress(f, bars)
   if not rawget(f, "art") then
@@ -967,8 +991,8 @@ local function teamCell(side)
   b.t = gameText(b, 13); b.t:SetPoint("CENTER")
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
-  b:SetScript("OnEnter", function() if ov.showDetail then ov.showDetail(ov.box) end end) -- (tout le détail, comme la ligne)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnEnter", function(self) if ov.showDetail then ov.showDetail(self) end end) -- (tout le détail, comme la ligne)
+  b:SetScript("OnLeave", function() if ov.hideDetail then ov.hideDetail() end end)
   return b
 end
 -- Rang moyen de chaque camp, à côté de son logo (22/12/2026, « supprime les classes, indique la moyenne de rang à gauche du logo
@@ -988,14 +1012,16 @@ local function fillTeams(list)
   return any
 end
 -- Place les rangs ; « true » s'ils sont à côté des logos (rien à réserver sous le score)
-local function placeTeams(bars, y)
-  local beside = bars ~= nil
+local function placeTeams(logos, y)
+  local beside = logos ~= nil
   for side, b in pairs(ov.teams) do
     if b.use then
       local left = side == "Alliance"
-      local logo = bars and rawget(left and bars.LeftBar or bars.RightBar, "Icon")
+      local logo = logos and logos[side]
+      -- (Goulet, 22/12/2026, « mettre le rang à gauche des logos » : les deux logos sont l'un sous l'autre)
+      local before = left or (logos and logos.stacked)
       b:ClearAllPoints()
-      if not (logo and pcall(b.SetPoint, b, left and "RIGHT" or "LEFT", logo, left and "LEFT" or "RIGHT", left and -5 or 5, 0)) then
+      if not (logo and pcall(b.SetPoint, b, before and "RIGHT" or "LEFT", logo, before and "LEFT" or "RIGHT", before and -5 or 5, 0)) then
         beside = false
         b:ClearAllPoints(); b:SetPoint(left and "TOPRIGHT" or "TOPLEFT", ov, "TOP", left and -12 or 12, y)
       end
@@ -1025,32 +1051,76 @@ local function detail(list)
   for _, k in ipairs({ "eta", "team", "threat", "me", "gains" }) do
     for _, x in ipairs(list) do
       if x.k == k and (allInOne() or QUICK[k]) then
-        if k == "gains" then add(ns.BGGainsText and ns.BGGainsText(true) or x[1], "", GREY) else add(x[1], x[2], x[3] or GREY) end
+        if k == "gains" then add(ns.BGGainsText and ns.BGGainsText(true) or x[1], "", GREY) else add(x[1], x[2], x[3] or GREY); out[#out].vals = x.vals end
       end
     end
   end
   return out
 end
-local function showDetail(self)
-  if not self.tip or #self.tip == 0 then return end
-  GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-  GameTooltip:AddLine(game and game.name or ns.Tr("Champ de bataille"), 1, 0.82, 0)
-  for _, x in ipairs(self.tip) do
-    if x[2] ~= "" then GameTooltip:AddDoubleLine(x[1], x[2], x[3][1], x[3][2], x[3][3], x[3][1], x[3][2], x[3][3])
-    else GameTooltip:AddLine(x[1], x[3][1], x[3][2], x[3][3]) end
-  end
-  GameTooltip:Show()
+-- (22/12/2026, « les stats coup fatal, victoire et mort n'évoluent pas ») Pendant la partie, le jeu cache ces chiffres aux
+-- addons : illisibles, ils passaient pour des zéros. Un texte de notre fenêtre a le droit de les montrer sans les lire.
+-- D'où ce cadre à nous, sans mesure de ces textes, plutôt que l'infobulle du jeu, partagée avec les autres addons.
+local card
+local COLS = { { "Coups fatals", 1 }, { "Victoires honorables", 2 }, { "Morts", 3 } }
+local function showNumber(l, v) -- (vrai chiffre, caché ou non ; « – » si le jeu ne le donne pas)
+  if v == nil or not pcall(l.SetFormattedText, l, "%d", v) then l:SetText("–") end
 end
+local function hideDetail() if card then card:Hide(); card.owner = false end if game then game.watched = nil end end
+local function showDetail(self)
+  local tip = ov and ov.box.tip
+  if not tip or #tip == 0 then hideDetail() return end
+  if not card then
+    card = CreateFrame("Frame", "FORGEVERChampDetail", UIParent, "TooltipBackdropTemplate")
+    if ns.Theme and ns.Theme.panel then ns.Theme.panel(card) end
+    card:SetFrameStrata("TOOLTIP"); card:SetClampedToScreen(true); card:EnableMouse(false)
+    card.title = gameText(card, 14); card.title:SetPoint("TOPLEFT", 12, -10); card.title:SetTextColor(1, 0.82, 0)
+    card.rows, card.nums, card.owner = {}, {}, false
+    for i, c in ipairs(COLS) do
+      local v, l = gameText(card, 18), gameText(card, 11)
+      v:SetTextColor(1, 0.82, 0); l:SetTextColor(GREY[1], GREY[2], GREY[3]); ns.TrFS(l); l:SetText(c[1])
+      card.nums[i] = { v = v, l = l }
+    end
+  end
+  card.owner = self
+  if game then game.watched = true end
+  card.title:SetText(game and game.name or ns.Tr("Champ de bataille"))
+  local w, y, nums = math.max(330, widthOf(card.title) + 24), -32, nil
+  for i, x in ipairs(tip) do
+    local r = card.rows[i]
+    if not r then r = { l = gameText(card), r = gameText(card) }; card.rows[i] = r end
+    r.l:ClearAllPoints(); r.r:ClearAllPoints()
+    if x.vals then
+      nums = { x.vals, y - 4 }; r.l:Hide(); r.r:Hide(); y = y - 46
+    else
+      r.l:SetText(x[1]); r.r:SetText(x[2]); r.l:SetTextColor(x[3][1], x[3][2], x[3][3]); r.r:SetTextColor(x[3][1], x[3][2], x[3][3])
+      r.l:SetPoint("TOPLEFT", 12, y); r.r:SetPoint("TOPRIGHT", -12, y); r.l:Show(); r.r:Show()
+      w = math.max(w, widthOf(r.l) + (x[2] ~= "" and widthOf(r.r) + 16 or 0) + 24)
+      y = y - 19
+    end
+  end
+  for i = #tip + 1, #card.rows do card.rows[i].l:Hide(); card.rows[i].r:Hide() end
+  w = math.ceil(w)
+  for i, n in ipairs(card.nums) do
+    n.v:SetShown(nums ~= nil); n.l:SetShown(nums ~= nil)
+    if nums then
+      local at = w * (2 * i - 1) / 6
+      n.v:ClearAllPoints(); n.v:SetPoint("TOP", card, "TOPLEFT", at, nums[2]); n.l:ClearAllPoints(); n.l:SetPoint("TOP", card, "TOPLEFT", at, nums[2] - 22)
+      showNumber(n.v, nums[1][COLS[i][2]])
+    end
+  end
+  card:SetSize(w, 8 - y); card:ClearAllPoints(); card:SetPoint("TOP", self, "BOTTOM", 0, -6); card:Show()
+end
+ns._BGDetail = function() return card end -- (tests)
 -- Bas des barres et des icônes de bases du jeu : la ligne se pose juste dessous (le cadre du jeu, plus grand que ce qu'il
 -- montre, laissait un vide de 40 px, capture du 22/12/2026) ; nil : pas de barres ni d'icônes reconnues
-local function below(top, bars, icons)
+local function below(top, bars, icons, logos)
   local b0, s0 = num(top:GetBottom()), num(top.GetEffectiveScale and top:GetEffectiveScale()) or 1
   local low
   local function see(f)
     local ok, b, s = pcall(function() return f:GetBottom(), f:GetEffectiveScale() end)
     if ok and num(b) and num(s) then low = math.min(low or b * s, b * s) end
   end
-  if bars then see(bars.LeftBar) end
+  if bars then see(bars.LeftBar) elseif logos then see(logos.Alliance); see(logos.Horde) end
   for _, w in ipairs(icons) do pcall(function() for ic in w.iconPool:EnumerateActive() do if ic:IsShown() then see(ic) end end end) end
   local v = b0 and low and (b0 * s0 - low) / s0
   return v and math.abs(v) <= 80 and v or nil -- (mesure impossible : l'autre méthode)
@@ -1060,14 +1130,15 @@ local function drawOverlay(list)
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
     ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.pads, ov.under, ov.alert = {}, {}, {}, {}, {}, false, false
-    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16); ov.showDetail = showDetail
+    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16); ov.showDetail, ov.hideDetail = showDetail, hideDetail
+    ov:SetScript("OnHide", hideDetail)
     ov.box:EnableMouse(true)
     if ov.box.SetMouseClickEnabled then ov.box:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
-    ov.box:SetScript("OnEnter", function(self) self.over = true; showDetail(self) end)
-    ov.box:SetScript("OnLeave", function(self) self.over = false; GameTooltip:Hide() end)
-    ov.box:SetScript("OnHide", function(self) if self.over == true then self.over = false; GameTooltip:Hide() end end)
+    ov.box:SetScript("OnEnter", showDetail)
+    ov.box:SetScript("OnLeave", hideDetail)
+    ov.me = gameText(ov) -- (« Toi », chiffres cachés : un texte à part, jamais mesuré)
   end
-  local bars, icons = gameWidgets()
+  local bars, icons, logos = gameWidgets()
   local rows, bases = overlayRows(list)
   local status = rows[1] and rows[1].status and table.remove(rows, 1) or nil
   local more = allInOne() and on("bgHelperMore")
@@ -1092,7 +1163,7 @@ local function drawOverlay(list)
     end
     y = y - 2 - CHIP_H - (tall and 22 or 8)
   end
-  if ranks and not placeTeams(bars, y) then y = y - ICON - 2 end
+  if ranks and not placeTeams(logos, y) then y = y - ICON - 2 end
   -- La fin, dans la couleur du camp qui gagne, seulement quand elle est sûre
   local l, r = overlayRow(1)
   l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
@@ -1104,7 +1175,6 @@ local function drawOverlay(list)
     l:ClearAllPoints(); r:ClearAllPoints()
     l:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2, 0); r:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2 + a + gap, 0)
     l:Show(); r:Show(); ov.box:Show()
-    if ov.box.over == true then showDetail(ov.box) end
     y = y - 20
   else l:Hide(); r:Hide(); ov.box:Hide() end
   for i, x in ipairs(rows) do
@@ -1119,13 +1189,21 @@ local function drawOverlay(list)
     y = y - 16
   end
   for i = (#rows + 1) * 2 + 1, #ov.lines do ov.lines[i]:Hide() end
+  local blind = more and blindOf(list)
+  ov.me:SetShown(blind and true or false)
+  if blind then
+    ov.me:ClearAllPoints(); ov.me:SetPoint("TOP", ov, "TOP", 0, y); showMine(ov.me, blind)
+    y = y - 16
+  end
+  -- (détail ouvert : il suit la partie, d'où que vienne la souris)
+  if card and card.owner then if card.owner:IsShown() then showDetail(card.owner) else hideDetail() end end
   ov:SetHeight(math.max(1, -y))
   ov:ClearAllPoints()
   local top = topScore()
   if top then
     -- (place sous le score : mesurée une fois par seconde)
     local m = ov.under
-    if not m or m.top ~= top or math.abs(now() - m.t) >= 1 then m = { top = top, t = now(), v = below(top, bars, icons) or overflow(top) }; ov.under = m end
+    if not m or m.top ~= top or math.abs(now() - m.t) >= 1 then m = { top = top, t = now(), v = below(top, bars, icons, logos) or overflow(top) }; ov.under = m end
     ov:SetPoint("TOP", top, "BOTTOM", 0, -4 - m.v)
   else ov:SetPoint("TOP", UIParent, "TOP", 0, -96) end
   ov:Show()
@@ -1200,8 +1278,8 @@ local function lines(t)
   end
   if on("bgHelperMe") and game.me then
     local m = game.me
-    out[#out + 1] = { string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
-      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me" }
+    out[#out + 1] = { m.blind and " " or string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
+      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me", blind = m.blind, vals = m.blind or { m.kb or 0, m.hk or 0, m.deaths or 0 } }
     -- (version courte de l'aperçu : ce qui vaut zéro n'est pas dit)
     local b = {}
     if (m.kb or 0) > 0 then b[#b + 1] = ns.N(m.kb, ns.Tr("coup fatal"), ns.Tr("coups fatals")) end
@@ -1304,6 +1382,13 @@ local function draw()
     y = y - math.max(ROW, (ns.isNum(h) and h + 4) or ROW)
   end
   for i = #list + 1, #win.rows do win.rows[i].l:Hide(); win.rows[i].r:Hide() end
+  -- (chiffres cachés : un texte à part sur la ligne laissée vide)
+  local blind = blindOf(list)
+  if blind and not rawget(win, "me") then win.me = ns.ConfortText(win, "regular", 12) end
+  if rawget(win, "me") then
+    win.me:SetShown(blind and true or false)
+    if blind then for i, x in ipairs(list) do if x.blind then win.me:ClearAllPoints(); win.me:SetPoint("TOPLEFT", win.rows[i].l, "TOPLEFT", 0, 0); showMine(win.me, blind) end end end
+  end
   win:SetHeight(8 - y)
   win:Show()
 end

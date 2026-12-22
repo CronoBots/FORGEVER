@@ -464,6 +464,139 @@ local function hit(n)
   return b
 end
 
+-- Bas du sac (22/12/2026, « ne pas afficher les marques dans les sacs mais avec l'argent, pareil pour l'honneur et les
+-- autres monnaies » ; « les munitions en bas à gauche, 1587/3200 ») : deux options. Un objet que tu as rangé toi-même dans
+-- une rubrique y reste. Clic sur une marque ou sur les munitions : leurs cases reviennent, jusqu'à la fermeture du sac.
+local HONOR_MARKS = { [19322] = true, [20558] = true, [20559] = true, [20560] = true, [274895] = true } -- (sans les étendards, qui s'utilisent)
+local HONOR_CUR = 1792 -- (« Points d'honneur », CurrencyTypes du client Forever)
+local low = { ammo = {}, marks = {}, slots = 0 } -- nombre par objet ; cases des carquois et gibernes
+local reveal = {} -- ammo, marks : remontrés dans le sac
+local function lowOn(k) return ns:ConfortOn(k == "ammo" and "bagLowAmmo" or "bagLowMoney") end
+local function lowKind(info, cat)
+  if cat == "ammo" then return lowOn("ammo") and "ammo" or nil end
+  if cat ~= "marks" or not lowOn("marks") then return nil end
+  if HONOR_MARKS[info.itemID] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
+end
+local function textW(fs)
+  local tw, icons = fs.GetStringWidth and fs:GetStringWidth() or 0, 0
+  local plain = (fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", function() icons = icons + 1; return "" end)
+  return math.ceil(math.max(ns.isNum(tw) and tw or 0, #plain * 6.5 + icons * 13))
+end
+-- Monnaies que tu as : { id, n, icon } ; le jeu ne liste pas une catégorie repliée, d'où les numéros déjà vus, gardés
+local function currencies()
+  local C, out = C_CurrencyInfo, {}
+  if not (C and C.GetCurrencyInfo) then return out end
+  local known = type(ns.db.bagCur) == "table" and ns.db.bagCur or {}
+  ns.db.bagCur = known
+  local unused = {}
+  local okN, n = pcall(function() return C.GetCurrencyListSize() end)
+  for i = 1, math.min(okN and ns.isNum(n) and n or 0, 200) do
+    local ok, x = pcall(C.GetCurrencyListInfo, i)
+    if ok and type(x) == "table" and not x.isHeader and ns.isNum(x.currencyID) then
+      if x.isTypeUnused then unused[x.currencyID] = true else known[x.currencyID] = true end
+    end
+  end
+  local first, ids = { HONOR_CUR, ns.REAL_CURRENCY }, {}
+  for _, id in ipairs(first) do ids[#ids + 1] = id; first[id] = true end
+  local rest = {}
+  for id in pairs(known) do if not first[id] then rest[#rest + 1] = id end end
+  table.sort(rest)
+  for _, id in ipairs(rest) do ids[#ids + 1] = id end
+  for _, id in ipairs(ids) do
+    local ok, x = pcall(C.GetCurrencyInfo, id)
+    if not unused[id] and ok and type(x) == "table" and ns.isNum(x.quantity) and x.quantity > 0 then out[#out + 1] = { cur = id, n = x.quantity, icon = x.iconFileID } end
+  end
+  return out
+end
+local function itemIconOf(id)
+  local ok, t = pcall(function() return C_Item.GetItemIconByID(id) end)
+  return ok and t or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+local function sorted(list)
+  local out = {}
+  for id, n in pairs(list) do out[#out + 1] = { id = id, n = n } end
+  table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+  return out
+end
+local cells, ammoCell = {}, nil
+local function newCell()
+  local b = CreateFrame("Button", nil, win); b:SetHeight(16); b:SetFrameLevel(win:GetFrameLevel() + 5)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(14, 14); b.icon:SetPoint("LEFT"); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.text = ns.ConfortText and ns.ConfortText(b, "medium", 12) or b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.text:SetPoint("LEFT", 18, 0)
+  b.x = false
+  b:SetScript("OnEnter", function(self)
+    local x = self.x
+    if not x then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if x.cur then pcall(GameTooltip.SetCurrencyByID, GameTooltip, x.cur)
+    elseif x.kind == "marks" then pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
+    else
+      ns.TrAdd(GameTooltip, "Munitions", 1, 0.82, 0)
+      for _, a in ipairs(sorted(low.ammo)) do
+        local ok, name = pcall(function() return C_Item.GetItemNameByID(a.id) end)
+        GameTooltip:AddDoubleLine(ok and ns.isStr(name) and name or "?", tostring(a.n), 1, 1, 1, 1, 1, 1)
+      end
+    end
+    if x.kind then ns.TrAdd(GameTooltip, reveal[x.kind] and "Clic : les retirer des cases du sac" or "Clic : les montrer dans le sac", 0.6, 0.6, 0.6) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self)
+    local k = self.x and self.x.kind
+    if not k or inCombat() then return end
+    reveal[k] = not reveal[k] or nil; GameTooltip:Hide(); layout()
+  end)
+  return b
+end
+local function fill(b, x, s)
+  b.x = x; b.icon:SetTexture(x.icon); b.text:SetText(s); b.w = 18 + textW(b.text); b:SetWidth(b.w); b:Show()
+end
+-- Dessine le bas du sac ; donne la hauteur en plus quand tout ne tient pas sur une ligne
+local function drawLow()
+  if win.money and GetMoney then
+    local m = GetMoney()
+    win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m))
+  end
+  local ammo, stack = sorted(low.ammo), nil
+  if lowOn("ammo") and (#ammo > 0 or low.slots > 0) then
+    local total = 0
+    for _, a in ipairs(ammo) do total = total + a.n end
+    if ammo[1] then local ok, n = pcall(function() return C_Item.GetItemMaxStackSizeByID(ammo[1].id) end); stack = ok and ns.isNum(n) and n > 1 and n or nil end
+    ammoCell = ammoCell or newCell()
+    ammoCell:ClearAllPoints(); ammoCell:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, 6)
+    fill(ammoCell, { kind = "ammo", icon = ammo[1] and itemIconOf(ammo[1].id) or low.icon or "Interface\\Icons\\INV_Misc_Quiver_09" }, total .. (low.slots > 0 and "/" .. low.slots * (stack or 200) or ""))
+  elseif ammoCell then ammoCell:Hide() end
+  local list, rows = {}, 0
+  if lowOn("marks") then
+    -- (de droite à gauche, en partant de l'argent)
+    for _, m in ipairs(sorted(low.marks)) do list[#list + 1] = { kind = "marks", id = m.id, n = m.n, icon = itemIconOf(m.id) } end
+    local cur = currencies()
+    for i = #cur, 1, -1 do list[#list + 1] = cur[i] end
+  end
+  local room = COLS * (SIZE + GAP) - GAP
+  local used, prev = textW(win.money) + 12 + (ammoCell and ammoCell:IsShown() and ammoCell.w + 12 or 0), win.money
+  for i, x in ipairs(list) do
+    local b = cells[i] or newCell(); cells[i] = b
+    fill(b, x, tostring(x.n))
+    local w = b.w
+    if used + w > room then rows = rows + 1; used, prev = 0, nil end
+    b:ClearAllPoints()
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -12, 0) else b:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, 6 + rows * 18) end
+    used, prev = used + w + 12, b
+  end
+  for i = #list + 1, #cells do cells[i]:Hide() end
+  return rows * 18
+end
+-- En combat, seuls les nombres changent (les cases ne peuvent pas bouger)
+local function countLow()
+  if not (C_Item and C_Item.GetItemCount) then return end
+  for _, l in ipairs({ low.ammo, low.marks }) do
+    for id in pairs(l) do local ok, n = pcall(C_Item.GetItemCount, id); if ok and ns.isNum(n) then l[id] = n end end
+  end
+end
+ns._BagLow = function() return ammoCell, cells end -- (tests)
+
 -- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
 local laidOut = false
 function layout()
@@ -473,6 +606,7 @@ function layout()
   for _, o in ipairs(list0) do groups[o[1]] = {} end
   local free = 0
   merged = {}
+  low = { ammo = {}, marks = {}, slots = 0 }
   local stackOn, freeOne = ns:ConfortOn("bagStack"), ns:ConfortOn("bagFreeOne")
   for _, bag in ipairs(bags()) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
@@ -488,6 +622,7 @@ function layout()
       local okT, icon = pcall(function() return GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag)) end)
       reserved[bag] = okT and icon or nil
     end
+    if special == "ammo" then low.slots = low.slots + n; low.icon = reserved[bag] end
     for slot = 1, n do
       local b = button(bag, slot)
       if b then
@@ -497,8 +632,15 @@ function layout()
         if cat == "free" then free = free + 1 end
         local price = PRICED[cat] and shownPrice(info, cat) or 0
         if info and info.itemID then natural[info.itemID] = cat end
+        local cat0 = cat
         if edit then cat = placed(cat, info and info.itemID, t) end
-        local g = groups[cat] or groups.other
+        -- Montré en bas du sac plutôt que dans une case
+        local kind = lowKind(info, cat0)
+        if kind and edit and info and t.items[info.itemID] then kind = nil end
+        if kind and info then low[kind][info.itemID] = (low[kind][info.itemID] or 0) + (info.stackCount or 1) end
+        local away = kind and not reveal[kind]
+        if away then b:Hide() end
+        local g = away and {} or groups[cat] or groups.other
         slotCat[bag] = slotCat[bag] or {}; slotCat[bag][slot] = groups[cat] and cat or "other"
         g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
         -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
@@ -613,15 +755,12 @@ function layout()
     end
   end
   y = y - shelfH - 5
-  win:SetHeight(-y + 26)
+  local more = drawLow()
+  win:SetHeight(-y + 26 + more)
   -- Trop haute pour l'écran (sacs pleins, beaucoup de rubriques) : réduite pour tenir
   local avail = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-  if ns.isNum(avail) and avail > 200 then win:SetScale(math.min(1, (avail - 60) / (-y + 26))) end
+  if ns.isNum(avail) and avail > 200 then win:SetScale(math.min(1, (avail - 60) / (-y + 26 + more))) end
   win.right:SetText(string.format(ns.Tr(free > 1 and "%d places libres" or "%d place libre"), free))
-  if win.money and GetMoney then
-    local m = GetMoney()
-    win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m))
-  end
   laidOut = true
   ns._BagViewGroups = groups -- (tests)
   if ns.ScheduleBagIcons then ns.ScheduleBagIcons() end
@@ -634,7 +773,7 @@ ns._BagMerged = function(b) return merged[b] and mergedCount(merged[b]) end -- (
 local dirty = false
 local function refresh()
   if not (win and win:IsShown()) then return end
-  if inCombat() then dirty = true; each(paint); return end
+  if inCombat() then dirty = true; each(paint); countLow(); drawLow(); return end
   layout()
 end
 local pending = false
@@ -662,7 +801,7 @@ end
 local function hideGame() gameBagFrames(function(f) if f:IsShown() and isMineBag(f) then f:Hide() end end) end
 
 local EVENTS = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_ACCEPTED", "QUEST_REMOVED",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_CONTAINER_UPDATE", "CURSOR_CHANGED" }
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_CONTAINER_UPDATE", "CURSOR_CHANGED", "CURRENCY_DISPLAY_UPDATE" }
 local function create()
   win = ns.ConfortWindow("Sacs", PAD * 2 + COLS * (SIZE + GAP) - GAP, 200, -120, function() win:Hide() end,
     { "BOTTOMRIGHT", -80, 120 })
@@ -670,7 +809,7 @@ local function create()
   ns._BagWindow = win -- (tests)
   win.title:SetText(ns.Tr("Sacs"))
   win.money = ns.ConfortText and ns.ConfortText(win, "medium", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  win.money:SetPoint("BOTTOMRIGHT", -10, 8)
+  win.money:SetPoint("BOTTOMRIGHT", -10, 8); win.money:SetText("")
   -- Roue : Réglages › Sacs (19/12/2026 : « bouton option sur le sac pour directement arriver aux options des sacs »)
   local g = CreateFrame("Button", nil, win); g:SetSize(18, 18); g:SetPoint("TOPRIGHT", -30, -6)
   g.ic = g:CreateTexture(nil, "ARTWORK"); g.ic:SetAllPoints(); g.ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); g.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); g.ic:SetAlpha(0.75)
@@ -697,6 +836,7 @@ local function create()
       return
     end
     if e == "BAG_UPDATE_COOLDOWN" then each(function(b, bag, slot) pcall(b.UpdateCooldown, b, true); fixCooldown(b, bag, slot) end) return end
+    if e == "CURRENCY_DISPLAY_UPDATE" then if lowOn("marks") then refreshSoon() end return end
     if e == "PLAYER_MONEY" then
       if win.money and GetMoney then local m = GetMoney(); win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m)) end
       return
@@ -706,7 +846,7 @@ local function create()
   end)
   -- Événements écoutés seulement fenêtre ouverte
   win:HookScript("OnShow", function() for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end; refresh() end)
-  win:HookScript("OnHide", function() ev:UnregisterAllEvents(); carry, held = false, nil; wipe(fresh) end)
+  win:HookScript("OnHide", function() ev:UnregisterAllEvents(); carry, held = false, nil; wipe(fresh); wipe(reveal) end)
   if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, win:GetName()) end -- (Échap la ferme)
 end
 
@@ -770,6 +910,6 @@ ns.ConfortWhen("bagView", function(active)
   if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
-ns.ConfortWhen({ "bagStack", "bagFreeOne", "bagSectionsEdit" }, function() if win and win:IsShown() then refresh() end end)
+ns.ConfortWhen({ "bagStack", "bagFreeOne", "bagSectionsEdit", "bagLowMoney", "bagLowAmmo" }, function() if win and win:IsShown() then refresh() end end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end
 function ns.BagViewOpen() gameOpened() end -- (tests)

@@ -205,6 +205,52 @@ do
   check("recharge normale : laissée au jeu", got == nil)
   GetTime, C_Container.GetContainerItemCooldown = wasT, wasCd
 end
+-- Bas du sac (22/12/2026) : marques et monnaies à côté de l'argent, munitions à gauche « 1587/3200 »
+do
+  local wasI, wasN, wasF, wasInfo = ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.GetContainerItemInfo
+  ITEMS = { [0] = { { 2589, 1, 7 }, { 20560, 2, 15, 12 }, { 20558, 2, 15, 3 }, { 18606, 2, 15, 1 } }, [1] = {} }
+  CLASS[20558], CLASS[18606] = 15, 15
+  for i = 1, 7 do ITEMS[1][i] = { 2512, 1, 6, 200 } end
+  ITEMS[1][8] = { 2512, 1, 6, 187 }
+  C_Container.GetContainerNumSlots = function(b) return b == 0 and 6 or (b == 1 and 16 or 0) end
+  C_Container.GetContainerNumFreeSlots = function(b) if b == 1 then return 8, 1 end return 2, 0 end
+  C_Container.GetContainerItemInfo = function(b, s) local x = ITEMS[b] and ITEMS[b][s]; return x and { itemID = x[1], quality = x[2], iconFileID = 1, stackCount = x[4] or 1, hyperlink = LINK(x[1]) } or nil end
+  C_Item.GetItemMaxStackSizeByID = function() return 200 end
+  local wasC = C_CurrencyInfo
+  local CUR = { [1792] = 8420, [3469] = 37, [9000] = 0, [9001] = 5, [9002] = 6 }
+  C_CurrencyInfo = { GetCurrencyListSize = function() return 4 end,
+    GetCurrencyListInfo = function(i) return ({ { isHeader = true, name = "x" }, { currencyID = 9000 }, { currencyID = 9001 }, { currencyID = 9002, isTypeUnused = true } })[i] end,
+    GetCurrencyInfo = function(id) return CUR[id] and { name = "c" .. id, quantity = CUR[id], iconFileID = id } end }
+  check("bas du sac : coupé au départ", not ns:ConfortOn("bagLowMoney") and not ns:ConfortOn("bagLowAmmo"))
+  ns._BagViewLayout(); G = ns._BagViewGroups
+  local ammo, cells = ns._BagLow()
+  check("coupé : tout reste dans les cases", #G.ammo == 16 and #G.marks == 3 and not ammo and #cells == 0)
+  ns:SetConfort("bagLowMoney", true); ns:SetConfort("bagLowAmmo", true); RunTimers(); ns._BagViewLayout(); G = ns._BagViewGroups
+  ammo, cells = ns._BagLow()
+  local function low() local t = {}; for _, c in ipairs(cells) do if c:IsShown() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " ") end
+  check("munitions : 1587/3200, plus dans les cases", ammo:IsShown() and ammo.text:GetText() == "1587/3200" and #G.ammo == 0, ammo.text:GetText())
+  check("marques, puis autres monnaies, Réaux et honneur", low() == "12 3 5 37 8420", low())
+  check("l'étendard reste dans le sac, les marques non", ids("marks") == "18606", ids("marks"))
+  ammo:GetScript("OnClick")(ammo); G = ns._BagViewGroups
+  check("clic : les munitions reviennent dans le sac", #G.ammo == 16 and ammo.text:GetText() == "1587/3200")
+  ammo:GetScript("OnClick")(ammo); G = ns._BagViewGroups
+  check("deuxième clic : elles repartent", #G.ammo == 0)
+  local wasCount = C_Item.GetItemCount
+  C_Item.GetItemCount = function(id) return id == 2512 and 1500 or 12 end
+  combat = true; FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+  check("en combat : le nombre de munitions suit", ammo.text:GetText() == "1500/3200", ammo.text:GetText())
+  ammo:GetScript("OnClick")(ammo); check("en combat : le clic ne déplace rien", #ns._BagViewGroups.ammo == 0)
+  combat = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); C_Item.GetItemCount = wasCount
+  CUR[1792] = 9000; FireEvent("CURRENCY_DISPLAY_UPDATE"); RunTimers()
+  check("honneur gagné : mis à jour", low() == "12 3 5 37 9000", low())
+  for i = 9010, 9030 do CUR[i] = 12345; ns.db.bagCur[i] = true end
+  local W, h, h2 = ns._BagWindow, 0, 0; local sh = W.SetHeight; W.SetHeight = function(self, v) h2 = v; return sh(self, v) end
+  local many = ns.db.bagCur; ns.db.bagCur = {}; ns._BagViewLayout(); h = h2; ns.db.bagCur = many; ns._BagViewLayout(); W.SetHeight = sh
+  check("beaucoup de monnaies : la fenêtre s'agrandit", h2 > h, h .. " " .. h2)
+  ns:SetConfort("bagLowMoney", false); ns:SetConfort("bagLowAmmo", false); RunTimers()
+  check("recoupé : le bas du sac redevient simple", low() == "" and not ammo:IsShown() and #ns._BagViewGroups.marks == 3, low())
+  ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.GetContainerItemInfo, C_CurrencyInfo = wasI, wasN, wasF, wasInfo, wasC
+end
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

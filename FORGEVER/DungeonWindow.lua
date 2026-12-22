@@ -598,7 +598,7 @@ local function makeHead(parent)
   h.check = d:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER", d); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
   h.rare = d:CreateTexture(nil, "OVERLAY", nil, 2); h.rare:SetSize(19, 19); h.rare:SetPoint("CENTER", d, "TOPRIGHT", -5, -5); h.rare:SetAtlas(ns.RARE_ATLAS); h.rare:Hide()
   h.coin = d:CreateTexture(nil, "OVERLAY", nil, 2); h.coin:SetTexture("Interface\\Icons\\INV_Misc_Coin_04"); h.coin:SetTexCoord(0.08, 0.92, 0.08, 0.92); h.coin:SetSize(13, 13); h.coin:SetPoint("CENTER", d, "BOTTOMLEFT", 7, 6); h.coin:Hide()
-  pcall(h.coin.SetMask, h.coin, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  if ns.RoundIcon then ns.RoundIcon(h.coin, d) end
   -- Sur ta liste de souhaits (étoile dorée, en haut à gauche) ; visé par une quête de ton journal (« ! », en bas à droite)
   h.wish = d:CreateTexture(nil, "OVERLAY", nil, 3); h.wish:SetTexture(MEDIA .. "mark_star"); h.wish:SetSize(13, 13); h.wish:SetPoint("CENTER", d, "TOPLEFT", 5, -5); h.wish:SetVertexColor(1, 0.82, 0); h.wish:Hide()
   h.quest = d:CreateTexture(nil, "OVERLAY", nil, 3); h.quest:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon"); h.quest:SetSize(14, 14); h.quest:SetPoint("CENTER", d, "BOTTOMRIGHT", -4, 5); h.quest:Hide()

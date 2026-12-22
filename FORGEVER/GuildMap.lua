@@ -308,6 +308,9 @@ local function round(tex, owner)
   mk:SetAllPoints(tex)
   pcall(tex.AddMaskTexture, tex, mk)
 end
+-- (22/12/2026, « les icônes des membres en ligne ne vont pas ») Une icône recadrée (SetTexCoord) puis arrondie par SetMask
+-- s'affiche en rayures dans le jeu : icône recadrée, donc arrondie par une vraie texture de masque, ici.
+ns.RoundIcon = round
 -- Rond de la couleur de sa classe ; contour doré : dans une instance ; blanc : toi ; pâle : zone seulement
 function ns.GuildMapDot(parent, size)
   local d = CreateFrame("Button", nil, parent)
