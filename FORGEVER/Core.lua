@@ -580,8 +580,7 @@ function ns.ShareItem(id, link)
     local now = itemLinkNow(id)
     if now then shareText(now) return end
     if tries < 5 and C_Timer then C_Timer.After(0.2, try) return end
-    local name = (ns.db and ns.db.itemNames and ns.db.itemNames[id]) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id])
-      or (ns.RARE_ITEM_NAMES and ns.RARE_ITEM_NAMES[id])
+    local name = ns.KeptItemName(id)
     if isStr(name) then shareText("[" .. name .. "]") end
   end
   if C_Timer then C_Timer.After(0.2, try) else tries = 5; try() end

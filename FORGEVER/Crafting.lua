@@ -157,7 +157,13 @@ end
 local function nameOf(id)
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local ok, n = pcall(GetInfo, id)
-  return ok and ns.isStr(n) and n or ("objet n° " .. id)
+  if ok and ns.isStr(n) then return n end
+  n = ns.KeptItemName(id)
+  if n then return n end
+  -- (absent des fichiers du jeu aussi : le nom de la recette qui le fabrique)
+  local spell = ns.RecipeSpellOfItem(id)
+  local okS, s = pcall(C_Spell and C_Spell.GetSpellName or function() end, spell or 0)
+  return spell and okS and ns.isStr(s) and s ~= "" and s or ("objet n° " .. id)
 end
 ns.CraftItemName = nameOf
 

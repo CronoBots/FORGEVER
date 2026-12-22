@@ -855,7 +855,7 @@ local function setTip(s)
     for _, p in ipairs(groups[how]) do
       local nm = p.itemID and itemName(p.itemID) or nil
       local m, worn = matOK(p, mine)
-      local line = "   " .. (p.have and ICON_OK or "|cff9a9a9a·|r") .. " " .. (nm or ("objet " .. tostring(p.itemID or "?")))
+      local line = "   " .. (p.have and ICON_OK or "|cff9a9a9a·|r") .. " " .. (nm or ns.KeptItemName(p.itemID) or ("objet " .. tostring(p.itemID or "?")))
       if m == false then
         bad = true
         line = line .. "  " .. ICON_NO .. " |cffff6060" .. (worn and worn ~= 0 and ("tu portes " .. ARMOR_PART[worn])

@@ -129,7 +129,7 @@ function ns:UpdateCraftTracker()
         local okI, ic = pcall(getIcon or function() end, m.id)
         r.id, r.miss = m.id, m.miss
         r.icon:SetTexture(okI and ic or "Interface\\Icons\\INV_Misc_QuestionMark")
-        r.name:SetText(ok and ns.isStr(name) and name or (ns.ITEMS_NAME and ns.ITEMS_NAME[m.id]) or ("objet n° " .. m.id))
+        r.name:SetText(ok and ns.isStr(name) and name or ns.KeptItemName(m.id) or ("objet n° " .. m.id))
         r.name:SetTextColor(s.text[1], s.text[2], s.text[3])
         r.num:SetText((m.have + m.others) .. " / " .. m.need); r.num:SetTextColor(1, 0.42, 0.38)
         r:Show()

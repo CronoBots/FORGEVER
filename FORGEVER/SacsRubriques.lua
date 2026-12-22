@@ -544,7 +544,7 @@ local function newCell()
       ns.TrAdd(GameTooltip, "Munitions", 1, 0.82, 0)
       for _, a in ipairs(sorted(low.ammo)) do
         local ok, name = pcall(function() return C_Item.GetItemNameByID(a.id) end)
-        GameTooltip:AddDoubleLine(ok and ns.isStr(name) and name or "?", tostring(a.n), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(ok and ns.isStr(name) and name or ns.KeptItemName(a.id) or "?", tostring(a.n), 1, 1, 1, 1, 1, 1)
       end
     end
     if x.kind then ns.TrAdd(GameTooltip, reveal[x.kind] and "Clic : les retirer des cases du sac" or "Clic : les montrer dans le sac", 0.6, 0.6, 0.6) end

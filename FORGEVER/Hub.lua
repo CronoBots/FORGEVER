@@ -1052,7 +1052,7 @@ local function itemName(id, link)
   if C_Item and C_Item.RequestLoadItemDataByID and id then pcall(C_Item.RequestLoadItemDataByID, id) end
   local d = id and ns.DBItem(id)
   -- En attendant la réponse du serveur : le nom anglais de la base plutôt que « Objet 12345 »
-  local en = id and ns.ITEMS_NAME and ns.ITEMS_NAME[id]
+  local en = id and ns.KeptItemName(id)
   return en or "Objet en chargement…", d and d.q or 2, nil
 end
 

@@ -214,6 +214,34 @@ function ns.GroupChannel()
 end
 
 ---------------------------------------------------------------------------
+-- Nom d'un objet que le jeu n'a pas (encore) donné : nom déjà vu en jeu, celui des fichiers du jeu (NomsObjetsData.lua),
+-- puis le nom anglais de la base. Certains objets de Forever ne sont jamais donnés par le serveur : sans cela, la page
+-- montrait « objet n° 279961 » (22/12/2026).
+---------------------------------------------------------------------------
+do
+  local found = {}
+  function ns.KeptItemName(id)
+    id = tonumber(id)
+    if not id then return nil end
+    local seen = ns.db and ns.db.itemNames and ns.db.itemNames[id]
+    if ns.isStr(seen) then return seen end
+    if found[id] == nil then
+      local all = ns.OBJETS_NOMS or ""
+      local _, at = all:find("\n" .. id .. "=", 1, true)
+      if not at and all:sub(1, #tostring(id) + 1) == id .. "=" then at = #tostring(id) + 1 end
+      local line = at and all:match("^[^\n]*", at + 1)
+      found[id] = false
+      if line then
+        local fr, en = line:match("^(.-)|(.*)$")
+        found[id] = { fr or line, en or line }
+      end
+    end
+    local n = found[id]
+    return n and ns.FrEn(n[1], n[2]) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or (ns.RARE_ITEM_NAMES and ns.RARE_ITEM_NAMES[id]) or nil
+  end
+end
+
+---------------------------------------------------------------------------
 -- Mouvements de l'addon (22/12/2026, « Fenêtre plus vivante ») : courts, un seul cadre qui ne tourne que pendant un
 -- mouvement. Réglage « Fenêtres animées » coupé : tout se pose d'un coup.
 ---------------------------------------------------------------------------

@@ -353,7 +353,7 @@ local function reagents()
     local n = num(C_Item and C_Item.GetItemCount and C_Item.GetItemCount(id)) or 0
     if n > 0 or #out == 0 then
       local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
-      out[#out + 1] = { name = ns.isStr(name) and name or ("Objet " .. id), n = n }
+      out[#out + 1] = { name = ns.isStr(name) and name or ns.KeptItemName(id) or ("Objet " .. id), n = n }
     end
   end
   if out[1] and out[1].n == 0 and #out > 1 then table.remove(out, 1) end
