@@ -9,8 +9,6 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local ROLE = { o = "Attaque", d = "Défense", g = "Général" }
--- (« Bêtes », « Pour toi », « Apparences » et « Plan de dressage » : HubBetes.lua)
-local VIEWS = { { "beast", "Bêtes" }, { "guide", "Guide" }, { "zone", "Pour toi" }, { "look", "Apparences" }, { "fam", "Familles" }, { "abi", "Techniques" }, { "plan", "Plan de dressage" }, { "trainer", "Maîtres des familiers" } }
 
 local function en() return ns.LANG == "en" end
 local function word(w) return (not en() and ns.PET_WORDS_FR and ns.PET_WORDS_FR[w]) or w end
@@ -278,10 +276,12 @@ end
 
 PAGE_FUNCS.pets = function()
   clearToolbar()
-  S.view = S.view or "beast"
+  S.view = S.view or "home"
   hub.pageTitle:SetText("Familiers")
   hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête (recherche par nom ou par zone). Clique sur une bête pour un repère sur la carte ; clic droit sur un rang pour le marquer connu.")
-  ns._ToolChoice(1, "Afficher", VIEWS, S.view, function(v) S.view = v; S.open = nil; resetScroll(); redraw() end)
+  -- (22/12/2026, « la page Familiers doit être beaucoup plus intuitive », choix « Par objectif » : la page commence par une
+  -- question, HubBetes.lua ; un bouton y ramène)
+  if S.view ~= "home" then toolButton(1, ns.FrEn("‹ Que cherches-tu ?", "‹ What are you after?"), 150, function() S.view, S.open, S.fam, S.pick = "home", nil, nil, nil; resetScroll(); redraw() end, nil, "secondary") end
   if S.view == "abi" then
     local fams = { { false, ns.FrEn("Toutes", "All") } }
     for _, f in ipairs(ns.PET_FAMILIES or {}) do fams[#fams + 1] = { f[1], word(f[1]) } end

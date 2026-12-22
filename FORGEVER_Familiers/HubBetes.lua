@@ -227,6 +227,25 @@ local function drawLook(c, _, d, w)
   c.foot:SetText(""); c.val:SetText("")
 end
 
+-- Un objectif : grande image, titre, une phrase (« Que cherches-tu ? »)
+local function drawGoal(c, _, d, w, h)
+  local x, s = parts(c), skin()
+  local size = h >= 80 and 52 or 30
+  c.plate:SetVertexColor(rgb(ns._Tones().row))
+  if not x.goal then
+    x.goal = c:CreateTexture(nil, "ARTWORK", nil, 2); x.goal:SetTexCoord(0.08, 0.92, 0.08, 0.92); c.extra[#c.extra + 1] = x.goal
+  end
+  x.goal:ClearAllPoints(); x.goal:SetPoint("LEFT", 14, 0); x.goal:SetSize(size, size); x.goal:SetTexture(d.icon); x.goal:Show()
+  clearText(c)
+  for _, t in ipairs({ c.name, c.sub }) do t:SetJustifyH("LEFT"); t:SetWidth(w - size - 38) end
+  if d.sub then
+    c.name:SetPoint("BOTTOMLEFT", c, "LEFT", size + 26, 4); c.sub:SetPoint("TOPLEFT", c, "LEFT", size + 26, -2)
+  else c.name:SetPoint("LEFT", size + 26, 0) end
+  ns.SetShownText(c.name, d.title); c.name:SetTextColor(rgb(s.text))
+  ns.SetShownText(c.sub, d.sub or ""); c.sub:SetTextColor(rgb(d.subColor or s.muted)); c.sub:SetAlpha(1)
+  c.foot:SetText(""); c.val:SetText("")
+end
+
 ---------------------------------------------------------------------------
 -- La fiche, à droite
 ---------------------------------------------------------------------------
@@ -636,6 +655,128 @@ function VIEWS.beast(list, q)
   withSheet(list, S.kind == "fav" and "Tu ne suis pas encore de bête : ouvre sa fiche et clique sur « Suivre »." or "Aucune bête ne correspond.")
 end
 
+-- Les meilleures à ton niveau : une bête par famille (la plus rapide, puis la plus haute), rangée par ce qu'on en attend.
+-- Bonus de famille et vitesses : BetesData.lua ; une famille pas confirmée dans Forever n'est pas conseillée.
+local function bestBeasts(q)
+  local lvl, by = myLevel(), {}
+  local function better(x, y)
+    if x.elite ~= y.elite then return not x.elite end
+    local a, b = x.speed > 0 and x.speed or 9, y.speed > 0 and y.speed or 9
+    if a ~= b then return a < b end
+    if x.lo ~= y.lo then return x.lo > y.lo end
+    return x.id < y.id
+  end
+  for _, b in ipairs(load()) do
+    if b.lo > 0 and b.lo <= lvl and not b.f[8] and not b.call and bestPlace(b) and hit(b, q or "") and (not by[b.fam] or better(b, by[b.fam])) then by[b.fam] = b end
+  end
+  local function top(score, keep)
+    local t = {}
+    for _, b in pairs(by) do if not keep or keep(b) then t[#t + 1] = b end end
+    table.sort(t, function(x, y)
+      local a, b = score(x), score(y)
+      if a ~= b then return a > b end
+      return better(x, y)
+    end)
+    for i = #t, 7, -1 do t[i] = nil end
+    return t
+  end
+  return top(function(b) return (select(3, mults(b.f))) end), top(function(b) local h, a = mults(b.f); return h * a end),
+    top(function(b) return -b.speed end, function(b) return b.speed > 0 and b.speed < 1.95 end)
+end
+ns._PetBest = bestBeasts -- (tests)
+local function hurts(b) return card(b, { key = "best:d:", color = GREEN, line = ns.Tr("dégâts") .. " " .. pct(select(3, mults(b.f))) }) end
+function VIEWS.best(list, q)
+  local dmg, tank, fast = bestBeasts(q)
+  local function group(title, t, make)
+    if #t == 0 then return end
+    list[#list + 1] = { header = title, count = #t }
+    for _, b in ipairs(t) do list[#list + 1] = make(b) end
+  end
+  group(ns.FrEn("Pour faire mal", "To deal damage"), dmg, hurts)
+  group(ns.FrEn("Pour encaisser à ta place", "To take the hits for you"), tank, function(b)
+    local h, a = mults(b.f)
+    return card(b, { key = "best:t:", color = GREEN, line = string.format(ns.FrEn("vie %s, armure %s", "health %s, armor %s"), pct(h), pct(a)) })
+  end)
+  group(ns.FrEn("En JcJ, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
+    return card(b, { key = "best:f:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) })
+  end)
+  hub.pageSub:SetText(ns.FrEn("Une bête par famille, que tu peux apprivoiser dès maintenant. La meilleure en premier.", "One beast per family that you can tame right now. The best first."))
+  withSheet(list, "Aucune bête ne correspond.")
+end
+
+-- Près de toi : les bêtes de ta zone, celles qui t'apprennent quelque chose d'abord
+function VIEWS.near(list, q)
+  local map, lvl, now, high = hereMap(), myLevel(), {}, {}
+  for _, b in ipairs(load()) do
+    if isHere(b, map) and hit(b, q) then local t = (b.lo > 0 and b.lo <= lvl) and now or high; t[#t + 1] = b end
+  end
+  local n = {}
+  for _, t in ipairs({ now, high }) do for _, b in ipairs(t) do n[b] = missing(b) end end
+  local function order(x, y)
+    if n[x] ~= n[y] then return n[x] > n[y] end
+    if x.lo ~= y.lo then return x.lo > y.lo end
+    return x.id < y.id
+  end
+  table.sort(now, order); table.sort(high, order)
+  local function group(title, t)
+    if #t == 0 then return end
+    list[#list + 1] = { header = title, count = #t }
+    for _, b in ipairs(t) do
+      list[#list + 1] = card(b, { key = "near:", color = n[b] > 0 and GREEN or nil, line = n[b] > 0 and ns.N(n[b], ns.FrEn("rang à apprendre", "rank to learn"), ns.FrEn("rangs à apprendre", "ranks to learn")) or nil })
+    end
+  end
+  group(ns.FrEn("Que tu peux apprivoiser", "You can tame"), now)
+  group(ns.FrEn("Trop hautes pour toi", "Too high for you"), high)
+  local zone = map and ns.MapNameOrNil(map)
+  hub.pageSub:SetText(zone and string.format(ns.FrEn("Les bêtes de ta zone : %s.", "Beasts in your zone: %s."), zone) or ns.FrEn("Ta zone n'est pas connue pour l'instant.", "Your zone is unknown right now."))
+  withSheet(list, ns.FrEn("Aucune bête à apprivoiser ici. Change de zone, la liste suivra.", "No beast to tame here. Change zone and the list will follow."))
+end
+
+-- L'accueil de la page : « Que cherches-tu ? », quelques bêtes conseillées, et le reste en petit dessous. Un mot tapé dans
+-- la recherche cherche dans toutes les bêtes.
+function VIEWS.home(list, q)
+  if q ~= "" then
+    for _, b in ipairs(load()) do if hit(b, q) then list[#list + 1] = card(b) end end
+    hub.pageSub:SetText(ns.N(#list, ns.FrEn("bête trouvée", "beast found"), ns.FrEn("bêtes trouvées", "beasts found")))
+    return withSheet(list, "Aucune bête ne correspond.")
+  end
+  local function go(view) return function() S.view, S.fam, S.kind, S.open, S.pick = view, nil, nil, nil, nil; resetScroll(); ns:ShowHub("pets") end end
+  local function goal(view, icon, title, sub, color)
+    list[#list + 1] = { key = "obj:" .. view, title = title, sub = sub, subColor = color, icon = "Interface\\Icons\\" .. icon, noWish = true,
+      cell = sub and 2 or 3, cellH = sub and 84 or 46, draw = drawGoal, onClick = go(view) }
+  end
+  local lvl, map, near, learn = myLevel(), hereMap(), 0, {}
+  for _, b in ipairs(load()) do if isHere(b, map) and b.lo > 0 and b.lo <= lvl then near = near + 1 end end
+  for _, g in ipairs(ns.PetGoals()) do if not g.later then learn[#learn + 1] = g end end
+  list[#list + 1] = { header = ns.FrEn("Que cherches-tu ?", "What are you after?") }
+  goal("zone", "Ability_Hunter_BeastTraining", ns.FrEn("Apprendre une technique", "Learn an ability"),
+    #learn > 0 and ns.N(#learn, ns.FrEn("rang à ta portée", "rank within reach"), ns.FrEn("rangs à ta portée", "ranks within reach")) or ns.FrEn("Quelle bête l'enseigne", "Which beast teaches it"), #learn > 0 and GREEN or nil)
+  goal("best", "Ability_Hunter_BeastTaming", ns.FrEn("La meilleure bête pour moi", "The best beast for me"), ns.FrEn("Dégâts, résistance ou JcJ", "Damage, toughness or PvP"))
+  goal("look", "Ability_Hunter_AspectOfTheMonkey", ns.FrEn("Une belle apparence", "A great look"), ns.FrEn("Choisis-la en image", "Pick it from pictures"))
+  goal("near", "INV_Misc_Map_01", ns.FrEn("Ce qu'il y a près de moi", "What's near me"),
+    near > 0 and ns.N(near, ns.FrEn("bête à apprivoiser ici", "beast to tame here"), ns.FrEn("bêtes à apprivoiser ici", "beasts to tame here")) or ns.FrEn("Aucune dans ta zone", "None in your zone"), near > 0 and GREEN or nil)
+  local tips, seen = {}, {}
+  local function put(d) if #tips < 4 and not seen[d.beast.id] then seen[d.beast.id] = true; tips[#tips + 1] = d end end
+  for i = 1, 2 do
+    local g = learn[i]
+    if g then put(card(g.b, { key = "tip:" .. g.a[1] .. ":", color = GOLD, line = string.format(ns.FrEn("%s rang %d", "%s rank %d"), abilityName(g.a), g.rank) })) end
+  end
+  for _, b in ipairs((bestBeasts())) do put(hurts(b)) end
+  if #tips > 0 then
+    list[#list + 1] = { header = ns.FrEn("Conseillées pour toi", "Suggested for you") }
+    for _, d in ipairs(tips) do list[#list + 1] = d end
+  end
+  list[#list + 1] = { header = ns.FrEn("Voir aussi", "See also") }
+  goal("beast", "INV_Misc_Spyglass_02", ns.FrEn("Toutes les bêtes", "All beasts"))
+  goal("fam", "Ability_Hunter_BeastCall", ns.FrEn("Familles", "Families"))
+  goal("abi", "Ability_Druid_FerociousBite", ns.FrEn("Techniques", "Abilities"))
+  goal("guide", "INV_Misc_Book_09", ns.FrEn("Bien apprivoiser", "How to tame"))
+  goal("plan", "INV_Misc_Note_01", ns.FrEn("Plan de dressage", "Training plan"))
+  goal("trainer", "INV_Misc_GroupLooking", ns.FrEn("Maîtres", "Trainers"))
+  hub.pageSub:SetText(ns.FrEn("Dis ce que tu cherches, ou tape un nom, une zone ou une technique dans la recherche.", "Say what you are after, or type a name, a zone or an ability in the search."))
+  withSheet(list, "Aucune bête ne correspond.")
+end
+
 -- Guide : ce qui te manque pour apprivoiser, comment s'y prendre, les bêtes à faire venir et les plus recherchées
 function VIEWS.guide(list, q)
   local lvl = myLevel()
@@ -763,7 +904,7 @@ function VIEWS.look(list, q)
         list[#list + 1] = { header = T.word(f[1]), count = #order }
         for _, o in ipairs(order) do
           local key = "look:" .. f[1] .. ":" .. o.b.look
-          list[#list + 1] = { key = key, beast = o.b, title = nameOf(o.b), noWish = true, cell = 4, cellH = 144, draw = drawLook, icon = "Interface\\Icons\\" .. f[2],
+          list[#list + 1] = { key = key, beast = o.b, title = nameOf(o.b), noWish = true, cell = 3, cellH = 144, draw = drawLook, icon = "Interface\\Icons\\" .. f[2],
             sub = (o.n > 1 and ns.N(o.n, "", ns.FrEn("bêtes", "beasts")) .. " · " or "") .. ns.FrEn("dès le niveau ", "from level ") .. o.b.lo, onClick = pickFn(o.b, key) }
         end
       end

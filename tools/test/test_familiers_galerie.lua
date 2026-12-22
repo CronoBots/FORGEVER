@@ -57,8 +57,31 @@ check("données : vitesses et réapparitions", speeds > 550 and back > 450, spee
 -- Galerie et fiche
 ns:ShowHub("pets"); local hub = WFOHubFrame
 local function find(pred) for _, d in ipairs(hub.list) do if pred(d) then return d end end end
-check("page ouverte sur la galerie", ns._PetsView.view == "beast" and #hub.list == #all, #hub.list)
+-- Accueil de la page : par objectif (22/12/2026)
 local sheet = ns._PetSheet
+local function obj(k) return find(function(d) return d.key == "obj:" .. k end) end
+check("la page commence par « Que cherches-tu ? »", ns._PetsView.view == "home" and hub.list[1].header == "Que cherches-tu ?" and obj("zone") and obj("best") and obj("look") and obj("near") ~= nil)
+check("des bêtes conseillées, la première dans la fiche", sheet and sheet:IsShown() and find(function(d) return d.beast ~= nil end).beast == sheet.b)
+obj("best").onClick()
+do
+  local n, high = 0, nil
+  for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 or d.beast.call then high = d.beast.en end end end
+  check("meilleure bête : trois listes courtes, à ton niveau", n >= 9 and n <= 18 and not high and hub.list[1].header == "Pour faire mal", high or n)
+  local dmg, _, fast = ns._PetBest()
+  check("JcJ : la plus rapide d'abord", fast[1].speed <= fast[#fast].speed and #dmg == 6)
+end
+hub.toolButtons[1]._scripts.OnClick(hub.toolButtons[1])
+check("un bouton ramène à la question", ns._PetsView.view == "home")
+obj("near").onClick()
+do
+  local ok = ns._PetsView.view == "near"
+  for _, d in ipairs(hub.list) do if d.beast and not d.beast.places[1] then ok = false end end
+  check("près de moi : les bêtes de la zone", ok, #hub.list)
+end
+ns._PetsView.view = "home"; hub.query = "humar"; ns:ShowHub("pets")
+check("recherche depuis la question : toutes les bêtes", find(function(d) return d.beast and d.beast.id == 5828 end) ~= nil and not obj("best"))
+hub.query = nil; ns._PetsView.view = "home"; ns:ShowHub("pets"); obj("beast").onClick()
+check("toutes les bêtes : la galerie", ns._PetsView.view == "beast" and #hub.list == #all, #hub.list)
 check("fiche montrée", sheet and sheet:IsShown() and sheet.b == hub.list[1].beast)
 local humar = find(function(d) return d.beast.id == 5828 end)
 humar.onClick()
