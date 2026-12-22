@@ -360,16 +360,24 @@ do
   -- (22/12/2026, « plus discret et vraiment le nécessaire ») au survol par défaut ; toujours affichées avec l'option
   do
     local o, t = ns._BGOverlay(), {}
-    check("par défaut : classes et rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("rang", 1, true) ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
+    check("par défaut : rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("rang", 1, true) ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
     for _, x in ipairs(o.box.tip) do t[#t + 1] = x[1] .. " " .. x[2] end
     t = table.concat(t, " | ")
     check("au survol : équipes, classes, ta partie", t:find("Horde : 2/15", 1, true) and t:find("Chasseur 1", 1, true) and t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
   local T = ns._BGOverlay().teams
-  check("les deux équipes sous le score", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^2/15 · rang") ~= nil
-    and (function() local c = {} for _, i in ipairs(T.Horde.icons) do if i.t:IsShown() then c[i.class] = tostring(i.n:GetText()) end end return c.HUNTER == "1" end)(), T.Horde and T.Horde.t:GetText())
-  check("au survol, les classes en toutes lettres", table.concat(T.Horde.tip, " "):find("Chasseur 1", 1, true) ~= nil)
+  check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^rang [%d,]+$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
+  do -- à côté des logos quand le jeu les montre
+    local at, la, lh = {}, CreateFrame("Frame"), CreateFrame("Frame")
+    for _, side in ipairs({ "Alliance", "Horde" }) do local sp = T[side].SetPoint; T[side].SetPoint = function(self, a, r, b, x, y) at[side] = { a, r, b }; return sp(self, a, r, b, x, y) end end
+    UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); local top = UIWidgetTopCenterContainerFrame
+    top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end; top.GetChildren = function() end; top.GetRegions = function() end
+    top.widgetFrames = { { LeftBar = { Icon = la }, RightBar = { Icon = lh } } }
+    H.draw()
+    check("à gauche du logo Alliance, à droite du logo Horde", at.Alliance[1] == "RIGHT" and at.Alliance[2] == la and at.Alliance[3] == "LEFT" and at.Horde[1] == "LEFT" and at.Horde[2] == lh and at.Horde[3] == "RIGHT")
+    UIWidgetTopCenterContainerFrame = nil; H.draw()
+  end
   local s = {}
   for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
   check("ta partie aussi, sans deuxième fenêtre", table.concat(s, " "):find("9 coups fatals", 1, true) ~= nil and text() == "", table.concat(s, " / ") .. " // " .. text())

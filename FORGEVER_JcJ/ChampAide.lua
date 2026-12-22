@@ -727,8 +727,8 @@ local function sendCall(x)
 end
 ns._BGCallText = callText -- (tests)
 -- (22/12/2026, « pas pro du tout », « le style officiel », puis « plus discret et vraiment le nécessaire ») Les secondes sous les
--- icônes de bases du jeu, les classes et le rang moyen des deux équipes, la fin quand elle est sûre ; le reste au survol.
-local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 20
+-- icônes de bases du jeu, le rang moyen à côté de chaque logo, la fin quand elle est sûre ; le reste au survol.
+local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 18
 local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
 local function overlayRows(list)
   local rows, bases = {}, {}
@@ -888,58 +888,45 @@ local function teamCell(side)
   local b = ov.teams[side]
   if b then return b end
   b = CreateFrame("Frame", nil, ov); b:SetHeight(ICON); ov.teams[side] = b
-  b.t = gameText(b)
-  b.tip, b.icons = {}, {}
+  b.t = gameText(b, 13); b.t:SetPoint("CENTER")
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
   b:SetScript("OnEnter", function() if ov.showDetail then ov.showDetail(ov.box) end end) -- (tout le détail, comme la ligne)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
 end
--- Classes d'une équipe : une icône par classe, son nombre dans le coin comme sur une pile d'objets ; la plus nombreuse au centre
-local function classIcons(b, T, left)
-  local list = {}
-  for c, n in pairs(T.class) do list[#list + 1] = { c, n } end
-  table.sort(list, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[1] < y[1] end)
-  for i, x in ipairs(list) do
-    local ic = b.icons[i]
-    if not ic then
-      ic = { t = b:CreateTexture(nil, "ARTWORK"), n = b:CreateFontString(nil, "OVERLAY") }
-      ic.t:SetSize(ICON, ICON); ic.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      ic.n:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE"); ic.n:SetPoint("BOTTOMRIGHT", ic.t, "BOTTOMRIGHT", 1, -1); ic.n:SetTextColor(1, 1, 1)
-      b.icons[i] = ic
-    end
-    if ic.class ~= x[1] then ic.class = x[1]; ic.t:SetTexture("Interface\\Icons\\ClassIcon_" .. x[1]:sub(1, 1) .. x[1]:sub(2):lower()) end
-    local at = (i - 1) * (ICON + 3)
-    ic.t:ClearAllPoints(); ic.t:SetPoint(left and "TOPRIGHT" or "TOPLEFT", left and -at or at, 0)
-    ic.n:SetText(x[2]); ic.t:Show(); ic.n:Show()
-  end
-  for i = #list + 1, #b.icons do b.icons[i].t:Hide(); b.icons[i].n:Hide() end
-  return math.max(0, #list * (ICON + 3) - 3)
-end
--- Remplit les deux équipes et rend la largeur d'un côté ; nil : aucune équipe
+-- Rang moyen de chaque camp, à côté de son logo (22/12/2026, « supprime les classes, indique la moyenne de rang à gauche du logo
+-- Alliance et à droite du logo Horde ») ; sans logo reconnu, sous le score. Rend « true » si un rang est à placer.
 local function fillTeams(list)
-  local wide
-  for _, b in pairs(ov.teams) do b:Hide(); b.tip = {}; b.use = false end
-  if not allInOne() then return nil end
+  local any = false
+  for _, b in pairs(ov.teams) do b:Hide(); b.use = false end
+  if not allInOne() then return any end
   for _, x in ipairs(list) do
-    if x.k == "team" then
+    if x.k == "team" and x.T and x[2] ~= "" then
       local b = teamCell(x.side)
-      b.tip[#b.tip + 1] = x[1]
-      if x.T then
-        local T, size = x.T, TEAM_SIZE[game.map]
-        if x[2] ~= "" then b.tip[1] = b.tip[1] .. "  ·  " .. x[2] end
-        -- (équipe au complet : seul le rang est dit)
-        local n = (not size and tostring(T.n)) or (T.n < size and T.n .. "/" .. size) or ""
-        b.t:SetText(n .. (n ~= "" and x[2] ~= "" and " · " or "") .. x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
-        local left, w = x.side == "Alliance", classIcons(b, T, x.side == "Alliance")
-        b.t:ClearAllPoints(); b.t:SetPoint(left and "RIGHT" or "LEFT", b, left and "RIGHT" or "LEFT", left and -w - 7 or w + 7, 0)
-        wide = math.max(wide or 0, w + 7 + widthOf(b.t))
-        b.use = true
-      end
+      b.t:SetText(x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
+      b:SetWidth(math.max(20, math.ceil(widthOf(b.t))))
+      b.use, any = true, true
     end
   end
-  return wide
+  return any
+end
+-- Place les rangs ; « true » s'ils sont à côté des logos (rien à réserver sous le score)
+local function placeTeams(bars, y)
+  local beside = bars ~= nil
+  for side, b in pairs(ov.teams) do
+    if b.use then
+      local left = side == "Alliance"
+      local logo = bars and rawget(left and bars.LeftBar or bars.RightBar, "Icon")
+      b:ClearAllPoints()
+      if not (logo and pcall(b.SetPoint, b, left and "RIGHT" or "LEFT", logo, left and "LEFT" or "RIGHT", left and -5 or 5, 0)) then
+        beside = false
+        b:ClearAllPoints(); b:SetPoint(left and "TOPRIGHT" or "TOPLEFT", ov, "TOP", left and -12 or 12, y)
+      end
+      b:Show()
+    end
+  end
+  return beside
 end
 local function overlayRow(i)
   local l, r = ov.lines[i * 2 - 1], ov.lines[i * 2]
@@ -1011,12 +998,12 @@ local function drawOverlay(list)
   if more then for _, x in ipairs(myRows(list)) do rows[#rows + 1] = x end end
   local under
   bases, under = onIcons(bases, icons)
-  local cw, half = fillChips(bases, bars), fillTeams(list)
+  local cw, ranks = fillChips(bases, bars), fillTeams(list)
   local tip = detail(list)
   ov.box.tip = tip
   -- (ni équipes ni fin estimée : la durée porte le survol)
-  if not status and not more and not half and tip[1] then status = { tip[1][2] ~= "" and tip[1][2] or tip[1][1], "", GREY, WHITE } end
-  if not status and #rows + #bases == 0 and not half and under == 0 then ov:Hide() return end
+  if not status and not more and not ranks and tip[1] then status = { tip[1][2] ~= "" and tip[1][2] or tip[1][1], "", GREY, WHITE } end
+  if not status and #rows + #bases == 0 and not ranks and under == 0 then ov:Hide() return end
   -- (place des secondes toujours gardée sous les icônes : la ligne ne saute pas quand une base est attaquée)
   local y = -(#icons > 0 and math.max(under, 16) or under)
   if #bases > 0 then
@@ -1029,15 +1016,7 @@ local function drawOverlay(list)
     end
     y = y - 2 - CHIP_H - (tall and 22 or 8)
   end
-  if half then
-    for side, b in pairs(ov.teams) do
-      if b.use then
-        b:SetWidth(math.max(60, half)); b:ClearAllPoints()
-        b:SetPoint(side == "Alliance" and "TOPRIGHT" or "TOPLEFT", ov, "TOP", side == "Alliance" and -7 or 7, y); b:Show()
-      end
-    end
-    y = y - ICON - 6
-  end
+  if ranks and not placeTeams(bars, y) then y = y - ICON - 2 end
   -- La fin, dans la couleur du camp qui gagne, seulement quand elle est sûre
   local l, r = overlayRow(1)
   l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
