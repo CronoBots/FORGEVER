@@ -293,6 +293,7 @@ local function extraIndex()
     return function()
       if PAGE_FUNCS.pets and ns._PetsView then
         ns._PetsView.view, ns._PetsView.fam, ns._PetsView.open = view, nil, nil
+        ns._PetsView.kind, ns._PetsView.pick = nil, at and at[1] or nil
         openFiltered("pets", q)
       end
       if at and at[3] > 0 and at[4] > 0 then pin(at[3], at[4], at[5], (ns.PetNpcName and ns.PetNpcName(at[1], at[7])) or at[7]) end
@@ -305,7 +306,7 @@ local function extraIndex()
     for _, b in ipairs(f.t or {}) do
       local n = (ns.PetNpcName and ns.PetNpcName(b[1], b[7])) or b[7]
       extra.pet[#extra.pet + 1] = { name = n, alt = b[7], sub = fam .. " · " .. ns.FrEn("niveau ", "level ") .. tostring(b[2]), more = "familier apprivoiser tame pet " .. fam,
-        icon = "Interface\\Icons\\" .. f[2], tie = 2, open = openPets("fam", fam, b) }
+        icon = "Interface\\Icons\\" .. f[2], tie = 2, open = openPets("beast", n, b) }
     end
   end
   for _, a in ipairs(ns.PET_ABILITIES or {}) do
@@ -318,7 +319,7 @@ local function extraIndex()
   for _, b in ipairs(ns.PET_RARES or {}) do
     local n = (ns.PetNpcName and ns.PetNpcName(b[1], b[7])) or b[7]
     extra.pet[#extra.pet + 1] = { name = n, alt = b[7], sub = ns.Tr("Bête rare") .. " · " .. petWord(b[8]), more = "rare familier pet " .. petWord(b[8]),
-      icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", open = openPets("rare", n, b) }
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", open = openPets("beast", n, b) }
   end
   -- Talents de toutes les classes (nom du jeu, par le sort) : la page Talents › Planifier de cette classe
   for cls, c in pairs(ns.TALENT_CLASSES or {}) do

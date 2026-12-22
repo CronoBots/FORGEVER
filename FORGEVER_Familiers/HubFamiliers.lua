@@ -9,7 +9,8 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local ROLE = { o = "Attaque", d = "Défense", g = "Général" }
-local VIEWS = { { "fam", "Familles" }, { "abi", "Techniques" }, { "zone", "Zone actuelle" }, { "rare", "Bêtes rares" }, { "trainer", "Maîtres des familiers" } }
+-- (« Bêtes », « Pour toi », « Apparences » et « Plan de dressage » : HubBetes.lua)
+local VIEWS = { { "beast", "Bêtes" }, { "zone", "Pour toi" }, { "look", "Apparences" }, { "fam", "Familles" }, { "abi", "Techniques" }, { "plan", "Plan de dressage" }, { "trainer", "Maîtres des familiers" } }
 
 local function en() return ns.LANG == "en" end
 local function word(w) return (not en() and ns.PET_WORDS_FR and ns.PET_WORDS_FR[w]) or w end
@@ -91,7 +92,8 @@ local function only(f)
 end
 
 local S = {}
-ns._PetsView = S -- (tests)
+ns._PetsView = S -- (HubBetes.lua, tests)
+ns._PetTools = { word = word, words = words, txt = txt, familyOf = familyOf }
 local function redraw() ns:ShowHub("pets") end
 local function rankText(a)
   local best = ns:PetBestRank(a)
@@ -259,20 +261,6 @@ local function zoneRows(list, q)
   return here
 end
 
-local function rareRows(list, q, fam)
-  for _, b in ipairs(ns.PET_RARES or {}) do
-    local name = ns.PetNpcName(b[1], b[7])
-    if (not fam or b[8] == fam) and beastHit(b, q) then
-      local f = familyOf(b[8])
-      local go = goTo(b)
-      list[#list + 1] = { title = name, icon = "Interface\\Icons\\" .. (f and f[2] or "Ability_Hunter_BeastTaming"), quality = 3,
-        sub = word(b[8]) .. " · " .. string.format(ns.FrEn("niveau %s", "level %s"), b[2]) .. " · " .. txt(b[10]),
-        right = place(b), right2 = b[9] > 0 and string.format(ns.FrEn("attaque toutes les %.1f s", "attacks every %.1f s"), b[9]) or nil,
-        onClick = go }
-    end
-  end
-end
-
 local function trainerRows(list, q)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
@@ -289,11 +277,11 @@ end
 
 PAGE_FUNCS.pets = function()
   clearToolbar()
-  S.view = S.view or "fam"
+  S.view = S.view or "beast"
   hub.pageTitle:SetText("Familiers")
   hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête (recherche par nom ou par zone). Clique sur une bête pour un repère sur la carte ; clic droit sur un rang pour le marquer connu.")
   ns._ToolChoice(1, "Afficher", VIEWS, S.view, function(v) S.view = v; S.open = nil; resetScroll(); redraw() end)
-  if S.view == "abi" or S.view == "rare" then
+  if S.view == "abi" then
     local fams = { { false, ns.FrEn("Toutes", "All") } }
     for _, f in ipairs(ns.PET_FAMILIES or {}) do fams[#fams + 1] = { f[1], word(f[1]) } end
     ns._ToolChoice(2, "Famille", fams, S.fam or false, function(v) S.fam = v; resetScroll(); redraw() end)
@@ -303,19 +291,22 @@ PAGE_FUNCS.pets = function()
     local ok, t = pcall(ns.PetFamiliesOwned)
     if ok and type(t) == "table" then owned = t end
   end
-  if S.view == "zone" then
-    ns._ToolChoice(2, "Bêtes", { { true, "À ton niveau" }, { false, "Toutes" } }, S.zoneTame ~= false, function(v) S.zoneTame = v; resetScroll(); redraw() end)
-    ns._ToolChoice(3, "Alertes coupées", { { false, "Cachées" }, { true, "Montrées" } }, S.zoneMuted == true, function(v) S.zoneMuted = v; resetScroll(); redraw() end)
-  end
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
   if S.view == "zone" then
+    -- (la meilleure bête par technique, ou toutes celles d'ici)
+    ns._ToolChoice(2, "Où", { { "all", "Partout" }, { "here", "Toutes celles d'ici" } }, S.where or "all", function(v) S.where = v; resetScroll(); redraw() end)
+  end
+  local own = ns._PetViews and ns._PetViews[S.view == "zone" and S.where ~= "here" and "goals" or S.view]
+  if own then return own(list, q) end
+  if S.view == "zone" then
+    ns._ToolChoice(3, "Bêtes", { { true, "À ton niveau" }, { false, "Toutes" } }, S.zoneTame ~= false, function(v) S.zoneTame = v; resetScroll(); redraw() end)
+    ns._ToolChoice(4, "Alertes coupées", { { false, "Cachées" }, { true, "Montrées" } }, S.zoneMuted == true, function(v) S.zoneMuted = v; resetScroll(); redraw() end)
     local here = zoneRows(list, q)
     showRows(list, here and string.format(ns.FrEn("Aucune bête de %s ne t'apprend un rang qui te manque.", "No beast in %s teaches a rank you are missing."), here)
       or "Zone inconnue.")
     return
   elseif S.view == "abi" then abilityRows(list, q, S.fam or nil)
-  elseif S.view == "rare" then rareRows(list, q, S.fam or nil)
   elseif S.view == "trainer" then trainerRows(list, q)
   else familyRows(list, q, owned) end
   showRows(list, "Rien à montrer.")

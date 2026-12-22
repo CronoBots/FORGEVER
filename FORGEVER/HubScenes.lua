@@ -26,7 +26,7 @@ local function build(r)
   c.art = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.art:SetPoint("TOPLEFT", 1, -1); c.art:SetPoint("BOTTOMRIGHT", -1, 1)
   c.tint = c:CreateTexture(nil, "BACKGROUND", nil, 2); c.tint:SetAllPoints(c.art); c.tint:SetTexture(WHITE)
   c.fade = c:CreateTexture(nil, "BACKGROUND", nil, 3); c.fade:SetPoint("BOTTOMLEFT", 1, 1); c.fade:SetPoint("BOTTOMRIGHT", -1, 1); c.fade:SetTexture(WHITE)
-  c.edge, c.edges = false, {}
+  c.edge, c.edges, c.extra = false, {}, {}
   for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
     local t = c:CreateTexture(nil, "OVERLAY", nil, 6); t:SetTexture(WHITE); t:SetPoint(p[1]); t:SetPoint(p[2])
     if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
@@ -133,6 +133,7 @@ end
 -- Dessine la ligne en carte, ou remet une ligne ordinaire (les lignes servent à toutes les pages)
 function ns._Card(r, d)
   local c = rawget(r, "cardF")
+  if c then for _, t in ipairs(c.extra) do t:Hide() end end -- (dessins propres à une page : d.draw)
   if not d.cell then
     if c and c:IsShown() then
       c:Hide(); c.edge = false
@@ -145,11 +146,15 @@ function ns._Card(r, d)
   local w, h = r:GetWidth(), r:GetHeight()
   w = (ns.isNum(w) and w > 0) and w or 250
   h = (ns.isNum(h) and h > 0) and h or (d.cellH or 80)
-  if d.who then drawWho(c, r, d, w, h) else drawItem(c, r, d, w) end
+  if d.draw then
+    for _, k in ipairs({ "ib", "ic", "star", "ring", "face", "badge", "badgeBg", "dot", "mark", "mark2", "art", "fade", "tint" }) do c[k]:Hide() end
+    c.edge = false
+    d.draw(c, r, d, w, h)
+  elseif d.who then drawWho(c, r, d, w, h) else drawItem(c, r, d, w) end
   for _, k in ipairs(BASE) do local x = r[k]; if type(x) == "table" and x.Hide then x:Hide() end end
   r.bg:SetShown(false)
   c:SetFrameLevel((r:GetFrameLevel() or 1) + 1)
-  if d.who then r.iconHit:Hide() else
+  if d.who or d.draw then r.iconHit:Hide() else
     r.iconHit:ClearAllPoints(); r.iconHit:SetAllPoints(c.ib); r.iconHit:SetFrameLevel((r:GetFrameLevel() or 1) + 3)
   end
   c:Show()

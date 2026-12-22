@@ -54,7 +54,7 @@ check("maître : par sa classe", (function() local x = find("Maître", "maitre c
 local famFR = ns.PET_WORDS_FR and ns.PET_WORDS_FR.Bat or "Bat"
 kindTest("Familier", famFR, famFR, function() return hub.page == "pets" and ns._PetsView.view == "fam" and hub.query == famFR, tostring(hub.page) .. " " .. tostring(hub.query) end)
 local rare = ns.PET_RARES[2] -- Humar the Pridelord, avec une position
-kindTest("Familier", rare[7], nil, function() return hub.page == "pets" and ns._PetsView.view == "rare" and WAYPOINT and WAYPOINT.map == rare[3], tostring(ns._PetsView.view) end)
+kindTest("Familier", rare[7], nil, function() return hub.page == "pets" and ns._PetsView.view == "beast" and WAYPOINT and WAYPOINT.map == rare[3], tostring(ns._PetsView.view) end)
 kindTest("Familier", "Bite", nil, function() return hub.page == "pets" and ns._PetsView.view == "abi", tostring(ns._PetsView.view) end)
 
 -- Talents de toutes les classes : la page Talents › Planifier de cette classe

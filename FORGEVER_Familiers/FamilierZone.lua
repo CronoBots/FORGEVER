@@ -3,7 +3,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partag
 -- Repère sur une bête (page Familiers) : sur la carte du monde, en plus du repère du jeu, le contour de la zone où elle
 -- vit (FamilierZonesData.lua, ns.PET_AREAS). Le contour reste tant que ton repère est là ; il part avec lui.
 local area     -- { map, x, y (repère), polys = { { x, y, x, y… }, … } }
-local layer, lines = nil, {}
+local layer, lines, dots = nil, {}, {}
 
 local function num(v) return type(v) == "number" and v == v end
 local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
@@ -20,6 +20,7 @@ end
 
 local function draw()
   for _, l in ipairs(lines) do l:Hide() end
+  for _, t in ipairs(dots) do t:Hide() end
   local c = canvas()
   if not (area and c and layer and WorldMapFrame:IsShown()) then return end
   if not pinStillThere() then area = nil return end
@@ -43,6 +44,15 @@ local function draw()
       l:Show()
     end
   end
+  -- Pas de contour connu : un point doré à chaque lieu où elle apparaît
+  local size = 11 / (num(z) and z > 0 and z or 1)
+  for i, p in ipairs(area.spots or {}) do
+    local t = dots[i]
+    if not t then t = layer:CreateTexture(nil, "OVERLAY"); t:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); dots[i] = t end
+    t:SetVertexColor(1, 0.82, 0.2, 0.95); t:SetSize(size, size); t:ClearAllPoints()
+    t:SetPoint("CENTER", layer, "TOPLEFT", p[1] / 100 * w, -p[2] / 100 * h)
+    t:Show()
+  end
 end
 
 local hooked = false
@@ -61,15 +71,16 @@ end
 function ns.ShowPetArea(npc, map, x, y)
   local a = ns.PET_AREAS and ns.PET_AREAS[tonumber(npc) or 0]
   area = nil
-  if not (a and a[1] == tonumber(map)) then draw() return false end
   local polys = {}
-  for part in a[2]:gmatch("[^|]+") do
+  local spots = not (a and a[1] == tonumber(map)) and ns.PetSpots and ns.PetSpots(npc, tonumber(map)) or nil
+  if not (a and a[1] == tonumber(map)) and not (spots and #spots > 1) then draw() return false end
+  for part in (spots and "" or a[2]):gmatch("[^|]+") do
     local p = {}
     for px, py in part:gmatch("([%d.]+),([%d.]+)") do p[#p + 1] = tonumber(px); p[#p + 1] = tonumber(py) end
     if #p >= 6 then polys[#polys + 1] = p end
   end
-  if #polys == 0 then draw() return false end
-  area = { map = a[1], x = tonumber(x) or 0, y = tonumber(y) or 0, polys = polys }
+  if #polys == 0 and not spots then draw() return false end
+  area = { map = a[1], x = tonumber(x) or 0, y = tonumber(y) or 0, polys = polys, spots = spots }
   hook()
   draw()
   return true

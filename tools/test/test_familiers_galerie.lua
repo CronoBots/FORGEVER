@@ -1,0 +1,172 @@
+-- Familiers : galerie des bêtes, fiche à droite, « Pour toi », apparences, plan de dressage ; traque (bêtes suivies, points
+-- sur la carte, dernière fois vue, retour possible, alerte) ; fiche au survol.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 25, faction = "Horde", name = "Drakotan" }
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local NOW = 1766400000
+GetServerTime = function() return NOW end
+C_Spell = C_Spell or {}; C_Spell.GetSpellName = function() return nil end
+UNITS = { player = { level = 25 } }
+UnitLevel = function(u) return UNITS[u] and UNITS[u].level or 0 end
+UnitGUID = function(u) return UNITS[u] and UNITS[u].guid end
+UnitName = function(u) if u == "player" then return PLAYER.name end return UNITS[u] and UNITS[u].name end
+UnitExists = function(u) return UNITS[u] ~= nil end
+UnitIsDead = function(u) return UNITS[u] and UNITS[u].dead or false end
+UnitCreatureFamily = function(u) return UNITS[u] and UNITS[u].family end
+UnitPlayerControlled = function(u) return UNITS[u] and UNITS[u].tamed or false end
+IsInInstance = function() return false end
+C_Map.GetBestMapForUnit = function() return 1413 end
+C_Map.GetPlayerMapPosition = function() return { x = 0.62, y = 0.33 } end
+C_Map.GetMapInfo = function(m) return { name = "Carte " .. m } end
+C_PetInfo = C_PetInfo or {}
+C_PetInfo.GetPetTrainingPoints = function() return 80, 30 end
+-- Carte du monde
+local child = CreateFrame("Frame"); child.GetWidth = function() return 1000 end; child.GetHeight = function() return 700 end
+WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = child }
+local shownMap = 1413
+WorldMapFrame.GetMapID = function() return shownMap end; WorldMapFrame.OnMapChanged = function() end; WorldMapFrame.GetCanvasScale = function() return 1 end
+WorldMapFrame:Show()
+hooksecurefunc = hooksecurefunc or function(t, k, f) local o = t[k]; t[k] = function(...) o(...); f(...) end end
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+ns.TrainerKnown = function() return false end
+local pins = {}
+ns.GoTo = function(map, x, y, name) pins[#pins + 1] = { map = map, x = x, y = y, name = name }; return true end
+local notices = {}
+ns.Notice = function(t) notices[#notices + 1] = tostring(t) end
+
+-- Données
+local all = ns.PetBeasts()
+check("données : près de 700 bêtes", #all > 680, #all)
+local bad, looks, speeds, back = nil, {}, 0, 0
+for _, b in ipairs(all) do
+  if not b.f or b.en == "" or b.hi < b.lo then bad = b.id end
+  for _, t in ipairs(b.teach) do
+    local a; for _, x in ipairs(ns.PET_ABILITIES) do if x[1] == t.key then a = x end end
+    if not (a and a.r[t.rank]) then bad = b.id .. " " .. t.key .. " " .. t.rank end
+  end
+  for _, p in ipairs(b.places) do for _, s in ipairs(p.pts) do if s[1] < 0 or s[1] > 100 or s[2] < 0 or s[2] > 100 then bad = b.id .. " point" end end end
+  looks[b.look] = true
+  if b.speed > 0 then speeds = speeds + 1; if b.speed < 0.8 or b.speed > 4 then bad = b.id .. " vitesse" end end
+  if b.back then back = back + 1; if b.back[2] < b.back[1] or b.back[1] < 10 then bad = b.id .. " délai " .. b.back[1] end end
+end
+check("données : cohérentes", bad == nil, bad)
+check("données : vitesses et réapparitions", speeds > 550 and back > 450, speeds .. " " .. back)
+
+-- Galerie et fiche
+ns:ShowHub("pets"); local hub = WFOHubFrame
+local function find(pred) for _, d in ipairs(hub.list) do if pred(d) then return d end end end
+check("page ouverte sur la galerie", ns._PetsView.view == "beast" and #hub.list == #all, #hub.list)
+local sheet = ns._PetSheet
+check("fiche montrée", sheet and sheet:IsShown() and sheet.b == hub.list[1].beast)
+local humar = find(function(d) return d.beast.id == 5828 end)
+humar.onClick()
+check("clic : la fiche de Humar", sheet.b.id == 5828 and sheet.cells[1].val:GetText():find("1.3", 1, true), sheet.cells[1].val:GetText())
+sheet.go._scripts.OnClick(sheet.go)
+check("voir sur la carte : repère", pins[1] and pins[1].map == 1413 and math.abs(pins[1].x - 62.1) < 0.1, pins[1] and pins[1].x)
+local S = ns._PetsView
+for _, k in ipairs({ "hot", "top", "level", "here", "learn", "rare", "elite", "fast", "new" }) do
+  S.kind = k; ns:ShowHub("pets")
+  check("filtre " .. k .. " : une partie des bêtes", #hub.list > 0 and #hub.list < #all, #hub.list)
+end
+S.kind = "hot"; ns:ShowHub("pets")
+for _, id in ipairs({ 2850, 5828, 259388 }) do check("recherchées : " .. ns.PetBeast(id).en, find(function(d) return d.beast.id == id end) ~= nil) end
+print("recherchées", #hub.list)
+S.kind = "all"; S.sort = "speed"; ns:ShowHub("pets")
+check("tri par vitesse : la plus rapide en tête", hub.list[1].beast.speed <= hub.list[2].beast.speed and hub.list[1].beast.speed <= 1.2, hub.list[1].beast.speed)
+S.sort = "level"; S.kind = "fav"; ns:ShowHub("pets")
+check("aucune bête suivie : pas de fiche", #hub.list == 0 and not sheet:IsShown())
+S.kind = "all"
+
+-- Pour toi
+S.view = "zone"; ns:ShowHub("pets")
+local goals = ns.PetGoals()
+local wrong
+for _, g in ipairs(goals) do
+  if not g.later and (g.b.lo > 25 or g.a.r[g.rank][1] > 25) then wrong = g.a[1] end
+  local ok = false; for _, t in ipairs(g.b.teach) do if t.key == g.a[1] and t.rank == g.rank then ok = true end end
+  if not ok then wrong = g.a[1] .. " pas enseignée" end
+end
+check("pour toi : une bête par technique, à ton niveau", #goals > 10 and not wrong, wrong or #goals)
+check("pour toi : rangé par zone", hub.list[1] and hub.list[1].header ~= nil)
+
+-- Apparences
+S.view = "look"; ns:ShowHub("pets")
+local n = 0; for _, d in ipairs(hub.list) do if d.beast then n = n + 1 end end
+check("apparences : une carte chacune", n > 140 and n < 260, n)
+find(function(d) return d.beast end).onClick()
+check("apparence : les bêtes qui la portent", sheet.lines[1]:IsShown())
+
+-- Plan de dressage
+S.view = "plan"; ns:ShowHub("pets")
+check("points : niveau × (loyauté - 1)", ns._PetPlanSum.total == 125, ns._PetPlanSum.total)
+local bite = find(function(d) return d.key == "plan:Bite" end)
+bite.onClick()
+check("un rang de Morsure : ses points comptés", ns._PetPlanSum.spent > 0, ns._PetPlanSum.spent)
+for _ = 1, 12 do local d = find(function(x) return x.key == "plan:Bite" end); if d.right:find("rang", 1, true) then d.onRightClick() end end
+check("clic droit : revenu à zéro", ns._PetPlanSum.spent == 0, ns._PetPlanSum.spent)
+UNITS.pet = { family = "Félin", name = "Griffe", level = 20 }
+ns:ShowHub("pets")
+check("ton familier : ses vrais points", ns._PetPlanSum.total == 80, ns._PetPlanSum.total)
+S.view = "beast"; S.pick = 5828; ns:ShowHub("pets")
+check("familier avec toi : à laisser à l'écurie d'abord", sheet.note:GetText():find("Griffe", 1, true), sheet.note:GetText())
+UNITS.pet = nil
+
+-- Traque : rien tant que rien n'est suivi
+check("rien de suivi : l'addon n'écoute pas", ns._PetTrackOn() == false and #ns._PetDots() == 0)
+UNITS.target = { guid = "Creature-0-4440-1-30-5828-0000123456", name = "Humar" }
+FireEvent("PLAYER_TARGET_CHANGED")
+check("rien de suivi : rien de noté", ns.PetSeen(5828) == nil)
+sheet.fav._scripts.OnClick(sheet.fav)
+check("suivre : écoute et point sur la carte", ns._PetTrackOn() and #ns._PetDots() >= 1, #ns._PetDots())
+FireEvent("PLAYER_TARGET_CHANGED")
+local s = ns.PetSeen(5828)
+check("vue : heure et lieu", s and s.t == NOW and s.map == 1413 and s.x == 62 and not s.dead, s and s.x)
+local card = ns._PetTeachCard()
+check("alerte : Humar est près de toi, sans bouton « Ignorer »", card and card:IsShown() and card.title:GetText():find("Humar", 1, true) and not card.ignore:IsShown(), card and card.title:GetText())
+check("dernière position : un point de plus", #ns._PetDots() == 2, #ns._PetDots())
+NOW = NOW + 600; FireEvent("UNIT_DIED", "Creature-0-4440-1-30-5828-0000123456")
+s = ns.PetSeen(5828)
+local b = ns.PetBeast(5828)
+check("morte : heure notée", s.dead == NOW)
+check("retour : une fourchette", ns.PetReturnText(b, s):find("entre", 1, true), ns.PetReturnText(b, s))
+NOW = NOW + 9 * 3600
+check("retour : possible maintenant", ns.PetReturnText(b, s):find("possible maintenant", 1, true), ns.PetReturnText(b, s))
+NOW = NOW + 9 * 3600
+check("retour : devrait être revenue", ns.PetReturnText(b, s) == "elle devrait être revenue")
+UNITS.target.tamed = true; FireEvent("PLAYER_TARGET_CHANGED")
+check("apprivoisée par un joueur : pas notée vivante", ns.PetSeen(5828).dead ~= nil)
+UNITS.target.tamed = nil; FireEvent("PLAYER_TARGET_CHANGED")
+check("revue vivante : plus de mort", ns.PetSeen(5828).dead == nil and ns.PetReturnText(b, ns.PetSeen(5828)) == nil)
+-- Layers : chacun sa bête et son délai
+FireEvent("UNIT_DIED", "Creature-0-4440-1-30-5828-0000123456")
+check("layer : morte sur le tien", ns.PetLayerText(b, ns.PetSeen(5828)) == "morte sur ton layer" and ns.PetReturnText(b, ns.PetSeen(5828)) ~= nil, ns.PetLayerText(b, ns.PetSeen(5828)))
+UNITS.nameplate1 = { guid = "Creature-0-4440-1-31-3000-0000123456", name = "Autre" }; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("autre layer : elle peut y être, pas de délai à attendre", ns.PetLayerText(b, ns.PetSeen(5828)) == "autre layer : elle peut y être" and ns.PetReturnText(b, ns.PetSeen(5828)) == nil, ns.PetLayerText(b, ns.PetSeen(5828)))
+card:Hide(); UNITS.target.guid = "Creature-0-4440-1-31-5828-0000123499"; FireEvent("PLAYER_TARGET_CHANGED")
+check("vue sur l'autre layer : alerte à nouveau", card:IsShown() and ns.PetLayerText(b, ns.PetSeen(5828)) == "vue vivante sur ton layer")
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); UNITS.nameplate1.guid = "Creature-0-4440-1-30-3000-0000123456"; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("retour au premier layer : son délai est gardé", ns.PetReturnText(b, ns.PetSeen(5828)) ~= nil)
+check("délai en clair", ns.PetRespawnText(b) == "8 h à 12 h", ns.PetRespawnText(b))
+UNITS.target = { guid = "Creature-0-4440-1-30-2931-0000123456", name = "Zaricotl" }; FireEvent("PLAYER_TARGET_CHANGED")
+check("rare pas suivie, traque coupée : rien", ns.PetSeen(2931) == nil)
+ns:SetConfort("petTrack", true); FireEvent("PLAYER_TARGET_CHANGED")
+check("traque allumée : toutes les rares notées", ns.PetSeen(2931) ~= nil)
+ns:SetConfort("petTrack", false)
+local before = #ns._PetDots()
+ns:SetConfort("petDots", true)
+check("toutes les rares sur la carte", #ns._PetDots() > before, #ns._PetDots())
+ns:SetConfort("petDots", false); ns.PetFollow(5828, false)
+check("plus rien de suivi : plus d'écoute ni de point", not ns._PetTrackOn() and #ns._PetDots() == 0)
+
+-- Fiche au survol
+local tip = { lines = {} }
+function tip:AddLine(t) self.lines[#self.lines + 1] = t end
+function tip:AddDoubleLine(l, r) self.lines[#self.lines + 1] = l .. "|" .. r end
+ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
+check("survol : coupé au départ", #tip.lines == 0)
+ns:SetConfort("petTip", true)
+ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
+check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1.5", 1, true) and tip.lines[2]:find("à apprendre", 1, true), table.concat(tip.lines, " / "))
+if fails > 0 then error(fails .. " échec(s)") end

@@ -80,7 +80,7 @@ end
 C_Map.GetBestMapForUnit = function() return beast[3] end
 C_Map.GetMapInfo = function(m) return { name = "Carte " .. m } end
 ns.PetSpellKnown = function() return false end
-ns._PetsView.view = "zone"; WFOHubFrame = WFOHubFrame or {}
+ns._PetsView.view = "zone"; ns._PetsView.where = "here"; WFOHubFrame = WFOHubFrame or {}
 ns:ShowHub("pets")
 local hub = WFOHubFrame
 local hit, other = false, false

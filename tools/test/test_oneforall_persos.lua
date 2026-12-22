@@ -62,7 +62,7 @@ check("récompense d'un rang à atteindre : en gris", notYet and notYet.rightCol
 -- Familiers (aucun sort connu au départ)
 ns.TrainerKnown = function() return false end
 check("familles, techniques, rares, maîtres", #ns.PET_FAMILIES >= 19 and #ns.PET_ABILITIES >= 30 and #ns.PET_RARES > 20 and #ns.PET_TRAINERS > 10)
-ns:ShowHub("pets")
+ns._PetsView.view = "fam"; ns:ShowHub("pets")
 local bat = find(function(d) return d.key == "pf:Bat" end)
 check("famille : rôle, régime, bonus", bat and bat.sub:find("Attaque", 1, true) and bat.sub:find("×1.07", 1, true), bat and bat.sub)
 local bear = find(function(d) return d.key == "pf:Bear" end)
@@ -85,9 +85,9 @@ check("clic droit : rang marqué connu", ns.PetSpellKnown(17254) == true)
 ns:ShowHub("pets")
 bite = find(function(d) return d.key == "pa:Bite" end)
 check("technique : rang 1 / 8", bite and bite.right:find("1 / 8", 1, true), bite and bite.right)
-ns._PetsView.view = "rare"; ns._PetsView.open = nil; ns:ShowHub("pets")
-local humar = find(function(d) return d.title and d.title:find("Humar", 1, true) end)
-check("rare : vitesse d'attaque", humar and humar.right2 and humar.right2:find("1.3", 1, true), humar and humar.right2)
+ns._PetsView.view = "beast"; ns._PetsView.open = nil; ns:ShowHub("pets")
+local humar = find(function(d) return d.beast and d.beast.id == 5828 end)
+check("rare : vitesse d'attaque", humar and humar.beast.speed == 1.3, humar and humar.beast.speed)
 ns._PetsView.view = "trainer"; ns:ShowHub("pets")
 local trainers = 0
 for _, d in ipairs(rows()) do if d.title then trainers = trainers + 1 end end

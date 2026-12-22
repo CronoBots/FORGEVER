@@ -108,7 +108,7 @@ local pins = {}
 ns.GoTo = function(map, x, y, name, open) pins[#pins + 1] = { map = map, name = name, open = open }; return true end
 local hub
 local function find(pred) for _, d in ipairs(WFOHubFrame.list) do if pred(d) then return d end end end
-ns:ShowHub("pets"); hub = WFOHubFrame
+ns._PetsView.view = "fam"; ns:ShowHub("pets"); hub = WFOHubFrame
 check("page : tes familiers en tête", hub.list[1] and hub.list[1].header == "Tes familiers", hub.list[1] and hub.list[1].header)
 local griffe = find(function(d) return d.title == "Griffe" end)
 check("Griffe : famille et niveau", griffe and griffe.sub:find("niveau 32", 1, true) and griffe.right == "à l'écurie", griffe and griffe.sub)
@@ -141,11 +141,17 @@ ns._PetsView.view = "abi"; hub.query = beast[7]:lower(); ns:ShowHub("pets")
 local arow = find(function(d) return d.key == "pa:" .. abi[1] end)
 check("techniques : trouvée par une bête qui l'enseigne", arow and arow.title:find("▼", 1, true), beast[7])
 check("techniques : la bête sous son rang", find(function(d) return d.indent == 48 and d.title == ns.PetNpcName(beast[1], beast[7]) end) ~= nil)
--- Bêtes rares par zone
-ns._PetsView.view = "rare"; hub.query = "durotar"; ns:ShowHub("pets")
-local rare = find(function(d) return d.title and d.right and d.right:find("Durotar", 1, true) end)
-local notDurotar = find(function(d) return d.title and d.right and not d.right:find("Durotar", 1, true) end)
-check("rares : par zone", notDurotar == nil, notDurotar and notDurotar.right)
+-- Galerie : bêtes rares par zone
+ns._PetsView.view = "beast"; ns._PetsView.kind = "rare"; hub.query = "durotar"; ns:ShowHub("pets")
+local n2, bad = 0, nil
+for _, d in ipairs(hub.list) do
+  n2 = n2 + 1
+  local there = false
+  for _, p in ipairs(d.beast.places) do if p.map == 1411 then there = true end end
+  if not (there and d.beast.rare) then bad = d.title end
+end
+check("rares : par zone", n2 > 0 and not bad, bad or n2)
+ns._PetsView.kind = "all"
 hub.query = nil; ns._PetsView.view = "fam"
 
 print(fails == 0 and "FAMILIERS B2 OK" or (fails .. " échec(s)"))

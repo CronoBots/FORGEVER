@@ -8,6 +8,9 @@ ns.ConfortDefine("classe", "Familier", {
   { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = false, hide = notHunter,
     ofa = ".petTeachAlerts", ofaDef = true }, -- (OneForAllDB.petTeachAlerts, allumé là-bas tant qu'on ne l'a pas coupé)
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
+  { key = "petTrack", label = "Traque des bêtes rares", desc = "Une petite carte quand une bête rare à apprivoiser est près de toi, et la dernière fois que tu l'as vue. Les bêtes que tu suis le font toujours.", def = false, hide = notHunter },
+  { key = "petDots", label = "Bêtes rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où une bête rare peut apparaître. Les bêtes que tu suis y sont toujours.", def = false, hide = notHunter },
+  { key = "petTip", label = "Fiche des bêtes au survol", desc = "Sous la souris : le temps entre deux attaques d'une bête à apprivoiser et les rangs qu'elle enseigne, connus ou non.", def = false, hide = notHunter },
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Une petite icône quand il a faim, en instance ou en combat dans le monde. Hors combat, un clic le nourrit avec ce que tu as dans tes sacs.", hide = notHunter },
 })
 
@@ -172,7 +175,7 @@ local function newCard()
     if str(pt) and num(x) and num(y) then ns.db.petTeachPos = { p = pt, rp = str(rp) or pt, x = x, y = y } end
   end)
   c:SetScript("OnClick", function(self, btn)
-    if btn == "RightButton" then
+    if btn == "RightButton" and self.key then
       pausedUntil = now() + 900
       ns.Notice("Techniques de familier : plus d'alerte pendant 15 minutes.")
     end
@@ -180,7 +183,7 @@ local function newCard()
   end)
   c:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    ns.TrAdd(GameTooltip, "Clic : fermer · Clic droit : pause de 15 minutes · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+    ns.TrAdd(GameTooltip, self.key and "Clic : fermer · Clic droit : pause de 15 minutes · Glisser : déplacer" or "Clic : fermer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -190,6 +193,7 @@ end
 local function showCard(title, sub, icon, who, key, spell)
   card = card or newCard()
   card.who, card.key, card.spell = who, key, spell
+  card.ignore:SetShown(key ~= nil)
   local s, a = ns.Theme.skin(), ns.Theme.accent()
   card.box:SetColors(s.bg, a, 0.95); card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3])
   card.icon:SetTexture(icon); card.title:SetText(title); card.sub:SetText(sub)
@@ -201,6 +205,7 @@ local function showCard(title, sub, icon, who, key, spell)
   local function later() if mine == hideTurn then if card:IsMouseOver() == true then C_Timer.After(2, later) else card:Hide() end end end
   C_Timer.After(10, later)
 end
+ns._PetShowCard = showCard -- (traque des bêtes : FamilierTraque.lua)
 ns._PetTeachCard = function() return card end -- (tests)
 
 -- Quête d'apprivoisement du niveau 10 : avec sa baguette dans les sacs, le familier est prêté, pas de conseil
