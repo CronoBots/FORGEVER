@@ -103,6 +103,13 @@ FireEvent("MERCHANT_CLOSED"); FireEvent("MAIL_SHOW"); RunTimers()
 check("courrier : les objets liés sont assombris", fade(2) and fade(3) and not fade(1))
 FireEvent("MAIL_CLOSED"); RunTimers()
 check("PNJ fermé : plus rien d'assombri", not fade(2) and not fade(3))
+-- Fenêtre fermée sans que le jeu l'annonce (capture du 22/12/2026) : les sacs redeviennent clairs
+MailFrame = MockFrame.new("MailFrame"); MailFrame._shown = true
+FireEvent("MAIL_SHOW"); RunTimers()
+check("courrier ouvert : assombri", fade(2) and fade(3))
+MailFrame._shown = false; for _, h in ipairs(MailFrame._hooks.OnHide or {}) do h(MailFrame) end; RunTimers()
+check("courrier fermé sans annonce : plus rien d'assombri", not fade(2) and not fade(3))
+FireEvent("MAIL_CLOSED"); MailFrame = nil; RunTimers()
 
 -- Alt sur la première case : les objets identiques brillent
 FireEvent("MODIFIER_STATE_CHANGED", "LALT", 1)

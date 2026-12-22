@@ -9,7 +9,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 
 local GAP = 14 -- entre deux cartes
 local PADC = 16 -- marge intérieure d'une carte
-local HERO_W, HEAD_H, CARD_H, COLS = 320, 48, 96, 3
+local HERO_W, HEAD_H, CARD_H, COLS = 390, 48, 96, 3 -- (personnage élargi le 22/12/2026, « on peut élargir la partie avec le personnage » : 320 avant)
 local LINE = 48 -- hauteur d'une ligne
 local CLASS_H = 54 -- hauteur d'une case « Ta classe »
 local ICON = "Interface\\Icons\\"
@@ -192,7 +192,7 @@ function wantAuto()
   add("profs", "Travailler mon métier", mine > 0 and ns.N(mine, "recharge prête", "recharges prêtes")
     or soon and (ns.FrEn("prêt dans ", "ready in ") .. ns.CooldownShortWait(soon)) or "Fabriquer et progresser",
     "Recettes, coûts, courses", "Trade_BlackSmithing", mine > 0 and GOOD or nil)
-  add("ah", "Acheter et vendre", "Les prix de ton royaume", "Hôtel des ventes", "INV_Misc_Coin_02")
+  add("ah", "Acheter et vendre", ns.FrEn("Prix de ton royaume", "Your realm's prices"), "Hôtel des ventes", "INV_Misc_Coin_02")
   local info = ns._GuildNavInfo and ns.GuildKey() and try(ns._GuildNavInfo) or nil
   if info then
     local ev = info["g:events"]
@@ -397,11 +397,11 @@ local function build(v)
   for i = 1, MAX_CARDS do
     local b = CreateFrame("Button", nil, v); b:SetHeight(CARD_H)
     b.box = box(b, "BACKGROUND", 8)
-    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetTexture(WHITE); b.edge:SetSize(46, 46); b.edge:SetPoint("LEFT", PADC, 0)
-    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(44, 44); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.title = ns.UIText(b, "section"); b.title:SetPoint("TOPLEFT", b.edge, "TOPRIGHT", 12, 5); b.title:SetPoint("RIGHT", -10, 0); b.title:SetWordWrap(false)
-    b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5); b.value:SetPoint("RIGHT", -10, 0); b.value:SetWordWrap(false)
-    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -10, 0); b.hint:SetWordWrap(false)
+    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetTexture(WHITE); b.edge:SetSize(42, 42); b.edge:SetPoint("LEFT", 12, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(40, 40); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.title = ns.UIText(b, "section"); b.title:SetPoint("TOPLEFT", b.edge, "TOPRIGHT", 10, 8); b.title:SetPoint("RIGHT", -6, 0); b.title:SetWordWrap(false)
+    b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5); b.value:SetPoint("RIGHT", -6, 0); b.value:SetWordWrap(false)
+    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -6, 0); b.hint:SetWordWrap(true); pcall(b.hint.SetMaxLines, b.hint, 2)
     for _, t in ipairs({ b.title, b.value, b.hint }) do t:SetJustifyH("LEFT") end
     function b:Paint()
       self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border)
@@ -565,7 +565,8 @@ PAGE_FUNCS.home = function()
   end
   if #cls > 0 then y = y + CLASS_H + GAP end
   local up = ns.PageOn("upgrades")
-  local hB, half = H - y, up and (right - GAP) / 2 or right
+  -- (les gains, aux noms longs, ont un peu plus de place que le plan du jour)
+  local hB, half = H - y, up and math.floor((right - GAP) * 0.45) or right
   local todo = todoRows()
   local c = v.todo
   c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(half, hB)
@@ -578,7 +579,7 @@ PAGE_FUNCS.home = function()
   local useHere = hub.homeHere and #here > 0
   local gains = useHere and here or up and gainRows(false) or {}
   c = v.gain; c:SetShown(up)
-  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x + half + GAP, -y); c:SetSize(half, hB)
+  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x + half + GAP, -y); c:SetSize(right - half - GAP, hB)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
   for i, b in ipairs(c.where) do b:SetShown(#here > 0); b:SetActive((i == 2) == (useHere and true or false)) end
   fill(c, gains, hB, 40)

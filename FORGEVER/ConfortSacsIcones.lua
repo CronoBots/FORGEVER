@@ -29,6 +29,16 @@ ns.ConfortDefine("sacs", "Icônes des sacs", {
 local marks = setmetatable({}, { __mode = "k" }) -- bouton du jeu → nos textures (rien n'est écrit sur le bouton)
 local bankButtons = setmetatable({}, { __mode = "k" }) -- cases de la banque (repères seulement si « bagBankToo »)
 local npc = {}   -- fenêtres de PNJ ouvertes : merchant, bank, guildbank, mail, trade, ah
+-- Fenêtre vraiment ouverte (22/12/2026, « pourquoi des objets apparaissent en gris ? ») : le jeu n'annonce pas toujours la
+-- fermeture, et les sacs restaient assombris ; la fenêtre du jeu est regardée en plus de l'annonce
+local FRAMES = { merchant = "MerchantFrame", mail = "MailFrame", trade = "TradeFrame", ah = "AuctionHouseFrame" }
+local function atNpc(k)
+  if not npc[k] then return false end
+  local f = _G[FRAMES[k]]
+  if type(f) ~= "table" or not f.IsShown then return true end
+  local ok, shown = pcall(f.IsShown, f)
+  return not ok or shown == true
+end
 local same       -- objet survolé avec Alt
 local lvlCache, redCache, bindCache = {}, {}, {}
 local setIds -- objets des ensembles, relus à chaque passage
@@ -174,7 +184,7 @@ local function paint(b, bag, slot)
   end
   local lvl = on("bagIlvl") and itemLevel(link)
   local red = on("bagUnusable") and unusable(bag, slot, link)
-  local fade = on("bagFade") and ((npc.merchant and i.hasNoValue == true) or ((npc.ah or npc.mail or npc.trade) and i.isBound == true))
+  local fade = on("bagFade") and ((atNpc("merchant") and i.hasNoValue == true) or ((atNpc("ah") or atNpc("mail") or atNpc("trade")) and i.isBound == true))
   local glow = same ~= nil and i.itemID == same
   local id = i.itemID
   local grey = on("bagGreyJunk") and i.iconFileID ~= nil and not (ns.ConfortIsKept and ns.ConfortIsKept(id))
@@ -247,7 +257,14 @@ for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "MODIFIER_STATE_CHANG
 ev:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_LOGIN" then hookAll() return end
   local n = NPC[event]
-  if n then npc[n[1]] = n[2]; ns.ScheduleBagIcons() return end
+  if n then
+    npc[n[1]] = n[2]
+    -- (fermée sans annonce : les sacs sont repeints quand même)
+    local f = n[2] and _G[FRAMES[n[1]] or ""]
+    if type(f) == "table" and f.HookScript and not hooked[f] then hooked[f] = true; f:HookScript("OnHide", function() ns.ScheduleBagIcons() end) end
+    ns.ScheduleBagIcons()
+    return
+  end
   -- (seuls les objets en rouge peuvent changer : un objet utilisable le reste ; audit du 19/12/2026, moins de lectures
   -- d'infobulle après chaque sort ou métier appris)
   if CLEAR[event] then for k, v in pairs(redCache) do if v then redCache[k] = nil end end; ns.ScheduleBagIcons() return end
