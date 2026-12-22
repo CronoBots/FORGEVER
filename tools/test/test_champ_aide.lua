@@ -89,17 +89,17 @@ check("temps donné par le jeu, sans ~", text():find("Ferme attaquée · Allianc
 C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 -- Score : fin estimée au rythme vu
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
-check("fin estimée : la Horde gagne", text():find("la Horde gagne", 1, true) ~= nil, text())
+check("fin estimée : la Horde ; loin de la fin, rien d'affiché", select(2, H.eta()) == "Horde" and text():find("gagne", 1, true) == nil, text())
 check("score en une ligne, sans « Il manque » (déjà dit par le score)", text():find("Il manque", 1, true) == nil and text():find("Alliance 140/2000  ·  Horde 400/2000", 1, true) ~= nil, text())
 -- Aperçu allumé : le score du jeu n'est pas répété dans la fenêtre, la fin estimée passe dans l'aperçu
 ns:SetConfort("bgHelperOverlay", true); H.draw()
-check("aperçu : fin estimée, score pas répété", ovText():find("Fin ~", 1, true) ~= nil and text():find("Alliance 140/2000", 1, true) == nil, ovText())
+check("aperçu : score pas répété, fin pas encore sûre donc pas montrée", ovText():find("Fin", 1, true) == nil and text():find("Alliance 140/2000", 1, true) == nil, ovText())
 ns:SetConfort("bgHelperOverlay", false)
 -- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
 NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
 NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()
 for _ = 1, 3 do NOW = NOW + 5; SCORE[1] = SCORE[1] + 200; SCORE[2] = SCORE[2] + 5; H.draw() end
-check("rythme depuis la dernière base prise : l'Alliance gagne", text():find("l'Alliance gagne", 1, true) ~= nil, text())
+check("rythme depuis la dernière base prise : l'Alliance gagne", select(2, H.eta()) == "Alliance", text())
 -- Équipes : tableau des scores, rangs lus dans les titres
 local SC = {
   { name = "Drakotan", faction = 0, classToken = "HUNTER", roleAssigned = 0, healingDone = 0, damageDone = 9000 },
@@ -240,11 +240,8 @@ do
   NOW = NOW + 5; H.draw()
   local o = ns._BGOverlay()
   local function lines() local t = {} for _, l in ipairs(o.lines) do if l:IsShown() then t[#t + 1] = l:GetText() or "" end end return table.concat(t, "\n") end
-  check("à égalité : trois bases, tenues", lines():find("^3 bases") ~= nil, lines())
-  SCORE[1] = 1500; NOW = NOW + 1; H.draw()
-  check("loin derrière : il en faut quatre", lines():find("3/4 bases", 1, true) ~= nil, lines())
+  check("trois bases tenues ; ni compte de bases ni fin affichés", H.held().Horde == 3 and not lines():find("base", 1, true) and not lines():find("Fin", 1, true), lines())
   SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 1; H.draw()
-  check("loin devant : deux suffisent", lines():find("^3 bases") ~= nil, lines())
   -- Fin estimée d'après les bases (21/12/2026) : quatre bases, puis la cinquième annoncée prise avant que son dessin change
   do
     local keep = {}
@@ -253,12 +250,12 @@ do
     SCORE[1], SCORE[2] = 180, 690; NOW = NOW + 1; H.draw()
     for _, n in pairs(H.game().nodes) do n.ends = false end
     NOW = NOW + 1; H.draw()
-    check("quatre bases : 1 310 points en 6:33", lines():find("~6:33", 1, true) ~= nil, lines())
+    check("quatre bases : 1 310 points en 6:33", H.eta() == "6:33" and not lines():find("Fin", 1, true), H.eta())
     H.announce("Bob a pris la ferme ! Si personne n'intervient, la Horde s'en emparera dans 1 minute !")
     H.draw()
-    check("cinquième base dans une minute : comptée à son heure (1:37)", lines():find("~1:3[67]") ~= nil, lines())
+    check("cinquième base dans une minute : comptée à son heure (1:37)", (H.eta() or ""):find("^1:3[67]") ~= nil and not lines():find("Fin", 1, true), H.eta())
     H.announce("La Horde a pris la ferme !"); H.draw()
-    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("~0:4[34]") ~= nil and lines():find("5 bases", 1, true) ~= nil, lines())
+    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("Fin ~0:4[34]") ~= nil and H.held().Horde == 5, lines())
     for i = 1, 5 do POI[i] = keep[i] end
     for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
     SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 20; H.draw()
@@ -282,7 +279,7 @@ do
   check("places pas données par le jeu : aucun nombre inventé", (cell.Mine.s:GetText() or "") == "", cell.Mine.s:GetText())
   C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
   UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Map.GetPlayerMapPosition = E, D, R, P
-  ns:SetConfort("bgHelperNeed", false); ns:SetConfort("bgHelperAllies", false); ns:SetConfort("bgHelperOverlay", false)
+  ns:SetConfort("bgHelperAllies", false); ns:SetConfort("bgHelperOverlay", false)
 end
 -- Aperçu : sous la ligne des bases tenues qui déborde du cadre du score (19/12/2026 : « ça se superpose »)
 ns:SetConfort("bgHelperOverlay", true)
@@ -307,7 +304,7 @@ check("hors du champ de bataille : fenêtre cachée", text() == "")
 -- Une base change de numéro avec son état (21/12/2026, « Tu tiens 4 bases » avec deux) : comptée une fois
 do
   INST = { "Bassin d'Arathi", "pvp", 0, "", 15, 0, false, 529 }
-  for _, k in ipairs({ "bgHelperOverlay", "bgHelperBases", "bgHelperScore", "bgHelperNeed" }) do ns:SetConfort(k, true) end
+  for _, k in ipairs({ "bgHelperOverlay", "bgHelperBases", "bgHelperScore" }) do ns:SetConfort(k, true) end
   UnitFactionGroup = function() return "Horde" end
   C_UIWidgetManager.GetDoubleStatusBarWidgetVisualizationInfo = function() return { leftBarValue = 40, rightBarValue = 50, leftBarMax = 2000, rightBarMax = 2000 } end
   local IDS, P = {}, { { "Écuries", 0.38, 0.28 }, { "Mine", 0.6, 0.28 }, { "Forge", 0.48, 0.45 }, { "Scierie", 0.38, 0.6 }, { "Ferme", 0.58, 0.6 } }
@@ -323,10 +320,6 @@ do
   state({ 4, 4, 0, 0, 0 }); state({ 4, 3, 4, 2, 1 }); state({ 1, 4, 3, 2, 2 }); state({ 2, 4, 4, 2, 1 })
   local n, t = count()
   check("bases qui changent de numéro : cinq fiches, deux tenues par camp", t == 5 and n.Horde == 2 and n.Alliance == 2, t .. " " .. n.Horde .. " " .. n.Alliance)
-  ns.db.bgLearn[529].rate = { nil, 0.31 }
-  local s = {}
-  for _, l in ipairs(ns._BGOverlay().lines) do if l:IsShown() then s[#s + 1] = l:GetText() or "" end end
-  check("l'aperçu dit deux bases", table.concat(s, " "):find("2/3 bases", 1, true) ~= nil, table.concat(s, " / "))
 end
 -- « Mine d'or » sur la carte, « la mine » dans l'annonce (22/12/2026, comptée deux fois) : une seule case, au temps de l'annonce
 do
@@ -344,11 +337,9 @@ do
     UIWidgetTopCenterContainerFrame = CreateFrame("Frame"); local top = UIWidgetTopCenterContainerFrame
     top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end; top.GetChildren = function() end; top.GetRegions = function() end
     top.widgetFrames = { [1] = { LeftBar = bar(), RightBar = bar() }, [2] = { iconPool = { EnumerateActive = function() return pairs({ [ic] = true }) end } } }
-    local o, bw = ns._BGOverlay(), 0
-    local sw = o.box.SetWidth; o.box.SetWidth = function(self, w) bw = w; return sw(self, w) end
+    local o = ns._BGOverlay()
     H.draw()
     check("temps sous l'icône du jeu, sans case en double", o.times[1] and o.times[1]:IsShown() and o.times[1].t:GetText() == "59" and not o.cells[1]:IsShown(), o.times[1] and o.times[1].t:GetText())
-    check("une ligne étroite, sans cadre", o.box:IsShown() and rawget(o.box, "art") == nil and bw > 0 and bw < 254, tostring(bw))
     -- (icône à 690, cadre du jeu à 700 : la ligne se pose sous l'icône, sans le vide des cadres vides du jeu, 22/12/2026)
     ic.GetBottom = function() return 690 end; ic.GetEffectiveScale = function() return 1 end
     local low = CreateFrame("Frame"); low.GetBottom = function() return 600 end; low:Show(); top.GetChildren = function() return low end
@@ -369,10 +360,10 @@ do
   -- (22/12/2026, « plus discret et vraiment le nécessaire ») au survol par défaut ; toujours affichées avec l'option
   do
     local o, t = ns._BGOverlay(), {}
-    check("par défaut : ni équipes ni ta partie affichées, pas de deuxième fenêtre", not (o.teams.Horde and o.teams.Horde:IsShown()) and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
+    check("par défaut : classes et rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("rang", 1, true) ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
     for _, x in ipairs(o.box.tip) do t[#t + 1] = x[1] .. " " .. x[2] end
     t = table.concat(t, " | ")
-    check("au survol : équipes, classes, ta partie", o.box:IsShown() and t:find("Horde : 2/15", 1, true) and t:find("Chasseur 1", 1, true) and t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
+    check("au survol : équipes, classes, ta partie", t:find("Horde : 2/15", 1, true) and t:find("Chasseur 1", 1, true) and t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
   local T = ns._BGOverlay().teams

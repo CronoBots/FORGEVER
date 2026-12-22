@@ -321,6 +321,7 @@ local function readScore()
   if #vals >= 2 then return vals[1][1], vals[2][1], vals[1][2] end
 end
 local WINDOW = 120
+local SURE = 90 -- (secondes : au-delà, la fin estimée n'est pas montrée)
 local function scanScore(t)
   local a, h, max = readScore()
   if not a then game.score.a = nil return end
@@ -331,7 +332,7 @@ local function scanScore(t)
   if not last or last.a ~= a or last.h ~= h then s.hist[#s.hist + 1] = { t = t, a = a, h = h } end
   while #s.hist > 2 and t - s.hist[2].t > WINDOW do table.remove(s.hist, 1) end
 end
--- Bases qu'il te faut pour gagner (Bassin d'Arathi ; 21/12/2026). Points par seconde selon le nombre de bases tenues :
+-- Points par seconde (Bassin d'Arathi ; 21/12/2026) selon le nombre de bases tenues :
 -- départ, le jeu d'origine (10 points toutes les 12, 9, 6 et 3 secondes, 30 par seconde avec les cinq ; warcraft.wiki.gg,
 -- « Arathi Basin ») ; puis ce qui est mesuré en partie, une minute au moins avec le même nombre de bases, le remplace.
 local BASE_RATE = { 10 / 12, 10 / 9, 10 / 6, 10 / 3, 30 }
@@ -357,16 +358,6 @@ local function measureRate(t)
   for _, x in ipairs({ { g.na, s.a - g.a }, { g.nh, s.h - g.h } }) do
     local v, base = x[2] / span, BASE_RATE[x[1]]
     if base and v > base * 0.6 and v < base * 1.6 then L.pace[x[1]] = v end
-  end
-end
-local function basesNeeded()
-  local s, me = game.score, mySide()
-  if game.map ~= 529 or not (s.a and s.max and me) or s.a >= s.max or s.h >= s.max then return nil end
-  local mine, foe = me == "Alliance" and s.a or s.h, me == "Alliance" and s.h or s.a
-  local have = held()[me]
-  for k = 1, 5 do
-    local tm = (s.max - mine) / rateOf(k)
-    if k == 5 or tm <= (s.max - foe) / rateOf(5 - k) then return k, have end
   end
 end
 ---------------------------------------------------------------------------
@@ -715,7 +706,7 @@ function overflow(top)
   return math.max(0, math.min(40, (b0 * s0 - low) / s0))
 end
 local ov
-local QUICK = { gains = true, base = true, flag = true, eta = true, need = true }
+local QUICK = { gains = true, base = true, flag = true, eta = true }
 -- Message d'un clic sur une base : « Mine attaquée : prise dans 30 s, 0 allié sur place »
 local function callText(x)
   local left = math.max(0, math.floor(x.ends - now() + 0.5))
@@ -736,19 +727,18 @@ local function sendCall(x)
 end
 ns._BGCallText = callText -- (tests)
 -- (22/12/2026, « pas pro du tout », « le style officiel », puis « plus discret et vraiment le nécessaire ») Les secondes sous les
--- icônes de bases du jeu et une seule ligne dessous ; les équipes et ta partie au survol, ou toujours affichées (bgHelperMore).
+-- icônes de bases du jeu, les classes et le rang moyen des deux équipes, la fin quand elle est sûre ; le reste au survol.
 local CHIP_H, CHIP_W, GAP, ICON = 22, 110, 12, 20
 local GREY, WHITE = { 0.66, 0.68, 0.72 }, { 0.94, 0.94, 0.94 }
 local function overlayRows(list)
   local rows, bases = {}, {}
-  local need, eta
+  local eta
   for _, x in ipairs(list) do
     if x.k == "base" then bases[#bases + 1] = x
-    elseif x.k == "need" then need = x
     elseif x.k == "eta" then eta = x
     elseif x.k == "flag" then rows[#rows + 1] = { x[1], x[2], WHITE, x[3] } end
   end
-  if need or eta then table.insert(rows, 1, { need and need.brief or "", eta and eta.brief or "", need and need[3] or WHITE, eta and eta[3] or WHITE, status = true }) end
+  if eta then table.insert(rows, 1, { eta.brief, "", eta[3], WHITE, status = true }) end
   return rows, bases
 end
 local function myRows(list)
@@ -902,11 +892,7 @@ local function teamCell(side)
   b.tip, b.icons = {}, {}
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
-  b:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    for i, x in ipairs(self.tip) do if i == 1 then GameTooltip:AddLine(x, SIDE[side][1], SIDE[side][2], SIDE[side][3]) else GameTooltip:AddLine(x, 0.85, 0.85, 0.85, true) end end
-    GameTooltip:Show()
-  end)
+  b:SetScript("OnEnter", function() if ov.showDetail then ov.showDetail(ov.box) end end) -- (tout le détail, comme la ligne)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
 end
@@ -973,7 +959,7 @@ local function detail(list)
     if game.avg == nil then game.avg = ns.BGAverage and ns.BGAverage(game.map) or false end
     add(ns.FrEn("Durée", "Length"), clock(dur) .. (game.avg and (" / " .. string.format(ns.Tr("%s en moyenne"), math.max(1, math.floor(game.avg + 0.5)) .. " min")) or ""))
   end
-  for _, k in ipairs({ "need", "eta", "team", "threat", "me", "gains" }) do
+  for _, k in ipairs({ "eta", "team", "threat", "me", "gains" }) do
     for _, x in ipairs(list) do
       if x.k == k and (allInOne() or QUICK[k]) then
         if k == "gains" then add(ns.BGGainsText and ns.BGGainsText(true) or x[1], "", GREY) else add(x[1], x[2], x[3] or GREY) end
@@ -1011,7 +997,7 @@ local function drawOverlay(list)
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
     ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.under = {}, {}, {}, {}, false
-    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16)
+    ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16); ov.showDetail = showDetail
     ov.box:EnableMouse(true)
     if ov.box.SetMouseClickEnabled then ov.box:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
     ov.box:SetScript("OnEnter", function(self) self.over = true; showDetail(self) end)
@@ -1025,27 +1011,14 @@ local function drawOverlay(list)
   if more then for _, x in ipairs(myRows(list)) do rows[#rows + 1] = x end end
   local under
   bases, under = onIcons(bases, icons)
-  local cw, half = fillChips(bases, bars), fillTeams(more and list or {})
+  local cw, half = fillChips(bases, bars), fillTeams(list)
   local tip = detail(list)
-  -- (ni bases ni fin estimée, au Goulet par exemple : la durée porte le survol)
-  if not status and not more and tip[1] and #tip > 0 then status = { tip[1][2] ~= "" and tip[1][2] or tip[1][1], "", GREY, WHITE } end
+  ov.box.tip = tip
+  -- (ni équipes ni fin estimée : la durée porte le survol)
+  if not status and not more and not half and tip[1] then status = { tip[1][2] ~= "" and tip[1][2] or tip[1][1], "", GREY, WHITE } end
   if not status and #rows + #bases == 0 and not half and under == 0 then ov:Hide() return end
   -- (place des secondes toujours gardée sous les icônes : la ligne ne saute pas quand une base est attaquée)
   local y = -(#icons > 0 and math.max(under, 16) or under)
-  -- Une ligne, sans cadre : tes bases sur celles qu'il faut, puis la fin estimée dans la couleur du camp qui gagne
-  local l, r = overlayRow(1)
-  l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
-  if status then
-    l:SetTextColor(status[3][1], status[3][2], status[3][3]); r:SetTextColor(status[4][1], status[4][2], status[4][3])
-    local gap = status[1] ~= "" and status[2] ~= "" and 14 or 0
-    local a, b = widthOf(l), widthOf(r)
-    ov.box:SetWidth(math.max(40, math.ceil(a + b + gap))); ov.box:ClearAllPoints(); ov.box:SetPoint("TOP", ov, "TOP", 0, y)
-    l:ClearAllPoints(); r:ClearAllPoints()
-    l:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2, 0); r:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2 + a + gap, 0)
-    l:Show(); r:Show(); ov.box.tip = tip; ov.box:Show()
-    if ov.box.over == true then showDetail(ov.box) end
-    y = y - 20
-  else l:Hide(); r:Hide(); ov.box:Hide() end
   if #bases > 0 then
     local at, tall = -(#bases * (cw + GAP) - GAP) / 2, false
     for i = 1, #bases do
@@ -1065,6 +1038,20 @@ local function drawOverlay(list)
     end
     y = y - ICON - 6
   end
+  -- La fin, dans la couleur du camp qui gagne, seulement quand elle est sûre
+  local l, r = overlayRow(1)
+  l:SetText(status and status[1] or ""); r:SetText(status and status[2] or "")
+  if status then
+    l:SetTextColor(status[3][1], status[3][2], status[3][3]); r:SetTextColor(status[4][1], status[4][2], status[4][3])
+    local gap = status[1] ~= "" and status[2] ~= "" and 14 or 0
+    local a, b = widthOf(l), widthOf(r)
+    ov.box:SetWidth(math.max(40, math.ceil(a + b + gap))); ov.box:ClearAllPoints(); ov.box:SetPoint("TOP", ov, "TOP", 0, y)
+    l:ClearAllPoints(); r:ClearAllPoints()
+    l:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2, 0); r:SetPoint("LEFT", ov.box, "CENTER", -(a + b + gap) / 2 + a + gap, 0)
+    l:Show(); r:Show(); ov.box:Show()
+    if ov.box.over == true then showDetail(ov.box) end
+    y = y - 20
+  else l:Hide(); r:Hide(); ov.box:Hide() end
   for i, x in ipairs(rows) do
     l, r = overlayRow(i + 1)
     l:SetText(x[1]); r:SetText(x[2]); l:SetTextColor(x[3][1], x[3][2], x[3][3]); r:SetTextColor(x[4][1], x[4][2], x[4][3])
@@ -1126,19 +1113,10 @@ local function lines(t)
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
-      -- (plus de 40 minutes : rythme du tout début, pas encore parlant, 19/12/2026 « ~118:13 »)
-      if left <= 2400 then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta",
+      -- (22/12/2026, « le temps estimé est souvent pas juste » : il suppose que plus aucune base ne change de main. Sur des
+      -- parties simulées, juste plus de 9 fois sur 10 sous une minute, presque pile ou face au-delà de deux : montrée à la fin)
+      if left <= SURE then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta",
         brief = ns.FrEn("Fin ~", "Ends ~") .. clock(left) } end
-    end
-  end
-  if on("bgHelperNeed") and on("bgHelperScore") then
-    local k, have = basesNeeded()
-    if k then
-      local ok = have >= k
-      local txt = ok and string.format(ns.FrEn(have > 1 and "Tu tiens %d bases : assez pour gagner" or "Tu tiens %d base : assez pour gagner", "You hold %d: enough to win"), have)
-        or string.format(ns.FrEn(k > 1 and "Il te faut %d bases pour gagner, tu en tiens %d" or "Il te faut %d base pour gagner, tu en tiens %d", "You need %d bases to win, you hold %d"), k, have)
-      out[#out + 1] = { txt, "", ok and { 0.45, 0.95, 0.45 } or { 1, 0.82, 0 }, k = "need",
-        brief = (ok and have .. " " or have .. "/" .. k .. " ") .. ((ok and have or k) > 1 and "bases" or "base") }
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -1274,7 +1252,8 @@ local function draw()
   win:Show()
 end
 function ns.BGHelperShown() return (win and win:IsShown()) or (ov and ov:IsShown() and overlayOn()) or false end
-ns._BGHelper = { draw = function() draw(); return win end, game = function() return game end, announce = onAnnounce } -- (tests)
+ns._BGHelper = { draw = function() draw(); return win end, game = function() return game end, announce = onAnnounce,
+  eta = function() local a, h = eta(now()); local v = math.min(a or 1e9, h or 1e9); return v < 1e9 and clock(v) or nil, v == a and "Alliance" or "Horde" end, held = held } -- (tests)
 
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "AREA_POIS_UPDATED", "UPDATE_UI_WIDGET",
