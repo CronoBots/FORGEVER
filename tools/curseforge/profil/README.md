@@ -1,5 +1,7 @@
 # Fiche créateur CurseForge (FORGEVER_OFFICIAL)
 
+En ligne depuis le 22/12/2026 : https://www.curseforge.com/members/forgever_official
+
 - Bannière : `banniere.png` (1920 × 220, taille conseillée par CurseForge, rendue en double ; 5 Mo au plus). Dessin : `banniere.html`,
   rendu avec Edge sans fenêtre : `msedge --headless=new --allow-file-access-from-files --force-device-scale-factor=2 --window-size=1920,220 --screenshot=<png> file:///<html>`.
   Le bas de l'image est assombri par la page : garder le texte au-dessus.
