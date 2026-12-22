@@ -40,7 +40,7 @@ local PAGES = {
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "char", "Talents Sorts à apprendre Familiers | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "pets", "bags", "ah", "chars" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },
-  { "pvp", "Mon JcJ Ma guilde", { "pvp", "g:pvp" } },
+  { "pvp", "Mon JcJ Récompenses Ma guilde", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Quêtes de classe Réputations Hauts faits Héritage", { "cquests", "reps", "achievements", "heritage" } },
@@ -48,7 +48,7 @@ local PAGES = {
     { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
-  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
+  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", pvpshop = "Récompenses JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
   cost = "Coûts et bénéfices", shop = "Liste de courses", chars = "Mes personnages" }
 local all = 0
 for _, s in ipairs(PAGES) do
@@ -177,7 +177,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : ni onglet Guilde ni « Ma guilde »", tabs() == "Accueil Équipement Personnage Donjons JcJ Métiers Progression" and row() == "Mon JcJ" and not ns.PageOn("g:gear"), tabs() .. " · " .. row())
+check("sans guilde : ni onglet Guilde ni « Ma guilde »", tabs() == "Accueil Équipement Personnage Donjons JcJ Métiers Progression" and row() == "Mon JcJ Récompenses" and not ns.PageOn("g:gear"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass

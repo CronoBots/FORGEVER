@@ -301,10 +301,16 @@ local function build()
   return v
 end
 -- Caractéristiques : en champ de bataille et en plein combat, le jeu les cache aux addons (« — », capture du 22/12/2026) ;
--- les dernières lues restent affichées, en gris
-local lastStat = {}
+-- les dernières lues restent affichées, en gris, même après un /reload en pleine partie (gardées par personnage)
+local function kept()
+  ns.db.lastStats = type(ns.db.lastStats) == "table" and ns.db.lastStats or {}
+  local k = ns.charKey or "?"
+  ns.db.lastStats[k] = type(ns.db.lastStats[k]) == "table" and ns.db.lastStats[k] or {}
+  return ns.db.lastStats[k]
+end
 local function readStat(st)
   if not UnitStat then return nil end
+  local lastStat = kept()
   local ok, base, eff, plus = pcall(UnitStat, "player", st[3])
   if ok and ns.isNum(eff) then lastStat[st[1]] = { eff, ns.isNum(plus) and plus > 0 and ns.isNum(base) }; return lastStat[st[1]], true end
   return lastStat[st[1]], false
@@ -312,7 +318,6 @@ end
 local sf = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do sf:RegisterEvent(e) end
 sf:SetScript("OnEvent", function() for _, st in ipairs(STATS) do readStat(st) end end)
-for _, st in ipairs(STATS) do readStat(st) end
 function ns._PlanBar()
   local v = view
   if not v then return end

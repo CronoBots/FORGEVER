@@ -828,6 +828,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ce qui compte pour le personnage connecté : familier, munitions, poisons, fragments d'âme ou composants, prochaine quête de classe et prochain sort."] = "What matters for the character you are playing: pet, ammo, poisons, soul shards or reagents, next class quest and next spell.",
   ["Ce qui donne encore des points, dans les zones de ton niveau."] = "What still gives skill points, in zones of your level.",
   ["Ce qui la remplit :"] = "What fills it:",
+  ["Ce qui s'achète avec ton honneur et tes marques"] = "What your honor and marks can buy",
   ["Ce qui sert aux autres membres du groupe qui ont l'addon, sur les boss et sur les monstres"] = "What helps the other group members who have the addon, from bosses and from monsters",
   ["Ce qui t'améliore chez Pix Xizzix"] = "What upgrades you at Pix Xizzix",
   ["Ce qui t'améliore le plus, par emplacement"] = "What upgrades you most, per slot",

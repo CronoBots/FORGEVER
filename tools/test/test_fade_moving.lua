@@ -94,6 +94,8 @@ moving = true; FireEvent("PLAYER_STARTED_MOVING"); run(0.5)
 check("en déplacement : personnages 3D transparents comme la fenêtre", near(actor.alpha or 1, 0.35) and near(rawget(model, "_ma") or 1, 0.35 ^ 1.5))
 for _, h in ipairs(model._hooks.OnModelLoaded or {}) do rawset(model, "_ma", 1); h(model) end
 check("modèle rechargé en déplacement : toujours transparent", near(rawget(model, "_ma"), 0.35 ^ 1.5))
+rawset(model, "_ma", 1); run(0.3)
+check("remis plein par le jeu sans le dire : de nouveau transparent", near(rawget(model, "_ma"), 0.35 ^ 1.5), rawget(model, "_ma"))
 check("décor derrière le personnage : effacé", near(rawget(armoryBg, "_alpha") or 1, 0))
 check("personnage hors de la fenêtre : pas touché", outside.alpha == nil)
 local late = { SetAlpha = function(self, a) self.alpha = a end }

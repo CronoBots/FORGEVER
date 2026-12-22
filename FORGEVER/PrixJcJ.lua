@@ -6,6 +6,13 @@ local function costs()
   ns.db.pvpCosts = type(ns.db.pvpCosts) == "table" and ns.db.pvpCosts or {}
   return ns.db.pvpCosts
 end
+-- Le reste de l'étal (montures, potions, tabards…) : objet → prix, dès qu'il se paie en honneur ou en marques, pour la page
+-- « Récompenses » de l'onglet JcJ
+local parse
+local function shop()
+  ns.db.pvpShop = type(ns.db.pvpShop) == "table" and ns.db.pvpShop or {}
+  return ns.db.pvpShop
+end
 local function read()
   if not (ns.db and GetMerchantNumItems and GetMerchantItemCostInfo and GetMerchantItemCostItem and GetMerchantItemLink) then return end
   local t
@@ -14,7 +21,8 @@ local function read()
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)") or "")
     local d = id and ns.DBItem and ns.DBItem(id)
     local n = id and (GetMerchantItemCostInfo(i) or 0) or 0
-    if d and (d.src or ""):sub(1, 1) == "p" and ns.isNum(n) and n > 0 then
+    local gear = d and (d.src or ""):sub(1, 1) == "p"
+    if id and ns.isNum(n) and n > 0 then
       local parts = {}
       for j = 1, n do
         local ok, _, value, clink, cname = pcall(GetMerchantItemCostItem, i, j)
@@ -23,7 +31,9 @@ local function read()
           if name then parts[#parts + 1] = value .. " " .. name end
         end
       end
-      if #parts > 0 then t = t or costs(); t[id] = table.concat(parts, " + ") end
+      local text = table.concat(parts, " + ")
+      if #parts > 0 and gear then t = t or costs(); t[id] = text
+      elseif #parts > 0 and parse(text) then shop()[id] = text end
     end
   end
 end
@@ -59,7 +69,7 @@ local ARMS = {
 }
 -- Prix lu chez le vendeur (« 20 Marque d'honneur de la vallée d'Alterac + 22500 Points d'honneur ») ; nil s'il contient autre
 -- chose (une monnaie sans nom reprise d'ailleurs, un sceau) : montré tel quel
-local function parse(s)
+function parse(s)
   local c = { marks = {} }
   for part in (s .. " + "):gmatch("(.-) %+ ") do
     local n, name = part:match("^(%d+) (.+)$")
@@ -108,9 +118,35 @@ local function part(have, need, what, other)
   if other then return ns.BigNum(need) .. " " .. what end -- (préparé pour un autre personnage : ses réserves ne sont pas connues ici)
   return (have >= need and OKC or NOC) .. ns.BigNum(have) .. "/" .. ns.BigNum(need) .. "|r " .. what
 end
+-- Assez d'honneur et de marques pour l'acheter ? nil : prix pas connu en entier (jamais relevé, ou un sceau en plus)
+local function enough(c)
+  if not c or c.seal or not (c.honor or c.marks) then return nil end
+  if (c.honor or 0) > haveHonor() then return false end
+  for _, m in ipairs(c.marks or {}) do if haveMarks(m[1]) < m[2] then return false end end
+  return true
+end
+function ns.PvPCanBuy(d) return enough(ns.PvPCost(d)) end
+-- Ce que tu as : honneur, puis chaque marque ; et les marques, pour un choix : { objet, nom court }
+function ns.PvPPurse()
+  local t = { ns.BigNum(haveHonor()) .. " " .. ns.FrEn("honneur", "honor") }
+  for _, id in ipairs(ORDER) do t[#t + 1] = short(id) .. " " .. haveMarks(id) end
+  return table.concat(t, " · ")
+end
+function ns.PvPMarks() local t = {}; for _, id in ipairs(ORDER) do t[#t + 1] = { id, ns.FrEn("Marques ", "Marks: ") .. short(id) } end return t end
 -- Une ligne de liste : « 14 300/22 500 honneur · 15/20 marques Alterac »
-function ns.PvPCostShort(d, other)
-  local c = ns.PvPCost(d)
+local costText
+function ns.PvPCostShort(d, other) return costText(ns.PvPCost(d), other) end
+-- Objets de l'étal qui ne sont pas des pièces d'équipement JcJ : { id, c = prix, text, ok = assez pour l'acheter }
+function ns.PvPShop()
+  local t = {}
+  for id, raw in pairs(ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop or {}) do
+    local c = ns.isStr(raw) and parse(raw)
+    if c then t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c) } end
+  end
+  table.sort(t, function(a, b) return a.id < b.id end)
+  return t
+end
+function costText(c, other)
   if not c then return nil end
   if not (c.honor or c.marks) then return c.raw or ns.FrEn("prix : ouvre le vendeur JcJ une fois", "price: open the PvP vendor once") end
   local t = {}

@@ -18,4 +18,5 @@ ChampAide.lua
 AlteracQuestsData.lua
 AlteracQuetes.lua
 HubPvp.lua
+HubRecompenses.lua
 HubGuildePvp.lua

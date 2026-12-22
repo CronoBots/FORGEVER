@@ -50,6 +50,7 @@ local NAV = {
     { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
     { "pvp", "Mon JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+    { "pvpshop", "Récompenses", "Interface\\Icons\\INV_Misc_Coin_02", desc = "Ce qui s'achète avec ton honneur et tes marques" },
     { "g:pvp", "Ma guilde", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
   { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
   { sep = true },
@@ -137,7 +138,7 @@ ns._SUBJECTS = { perso = {
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "pets", "-", "bags", "ah", "-", "chars" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
-  { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "g:pvp" } },
+  { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "achievements", "heritage" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
@@ -340,7 +341,7 @@ function HX.pathOf(key)
   return a == b and a or a .. " › " .. b
 end
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
-HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
 function HX.moduleOff(key)
   local m = HX.PAGE_MODULE[key]
   if m then local _, on, loaded = ns.ModuleState(m); if not (on and loaded) then return true end end
@@ -3886,6 +3887,7 @@ end
 local function setupMoveFade(f)
   -- Cadre enfant : son OnUpdate ne tourne que fenêtre ouverte, et seulement pendant un déplacement ou un fondu
   local m = CreateFrame("Frame", nil, f)
+  m.again, m.odd = 0, false
   local function step(self, elapsed)
     local want, cur = moveAlpha(f), f.moveA or 1
     local d = (tonumber(elapsed) or 0) * FADE_SPEED
@@ -3896,7 +3898,12 @@ local function setupMoveFade(f)
       HX.fadeBack(f.decor.k)
       if hub then ns._PaintDecor() end
     end
-    if cur == want and not moving() then self:SetScript("OnUpdate", nil) end
+    -- (le jeu remet un personnage plein quand il recharge son modèle, une pièce changée par exemple, sans toujours le dire :
+    -- capture du 22/12/2026 ; tant que la fenêtre est pâle, sa transparence est redonnée dix fois par seconde, d'un cheveu
+    -- différente à chaque fois pour que le jeu ne l'ignore pas)
+    self.again = self.again + (tonumber(elapsed) or 0)
+    if cur < 1 and self.again >= 0.1 then self.again, self.odd = 0, not self.odd; fade3D(cur - (self.odd and 0.002 or 0)) end
+    if cur == want and not moving() then fade3D(cur); self:SetScript("OnUpdate", nil) end
   end
   m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
   m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")

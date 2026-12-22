@@ -293,7 +293,7 @@ local function buildSheet()
   v.panel = v:CreateTexture(nil, "BACKGROUND", nil, -4); v.panel:SetAllPoints(); v.panel:SetTexture(WHITE)
   v.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
   v.lines, v.heads, v.cells = {}, {}, {}
-  v.shown3D, v.scene, v.tried = false, false, false
+  v.shown3D, v.scene, v.tried, v.model = false, false, false, 0
   v.stage = CreateFrame("Frame", nil, v); v.stage:SetPoint("TOPLEFT", 1, -1); v.stage:SetPoint("TOPRIGHT", -1, -1)
   v.glow = v.stage:CreateTexture(nil, "BACKGROUND", nil, -2); v.glow:SetAllPoints(); v.glow:SetTexture(WHITE)
   v.big = v.stage:CreateTexture(nil, "ARTWORK"); v.big:SetSize(120, 120); v.big:SetPoint("CENTER"); pcall(v.big.SetMask, v.big, MASK); v.big:Hide()
@@ -324,10 +324,43 @@ local function show3D(v, b)
     v.scene = ns.NewModelScene and ns.NewModelScene(v.stage) or false
     if v.scene then v.scene:SetAllPoints(v.stage); ns.NoSceneZoom(v.scene) end
   end
+  if v.scene then v.scene:Show() end -- (une scène cachée peut refuser de charger)
   local actor = b.disp > 0 and v.scene and ns.SetScenePet and ns.SetScenePet(v.scene, nil, b.disp) or nil
   if v.scene then v.scene:SetShown(actor ~= nil) end
+  -- La scène refuse (capture du 22/12/2026 : le portrait seul) : un modèle simple, le portrait restant là jusqu'à son arrivée
+  if v.model == 0 then
+    local ok, m = pcall(CreateFrame, "PlayerModel", nil, v.stage)
+    v.model = ok and type(m) == "table" and m or false
+    if v.model then
+      m:SetAllPoints(v.stage); m:Hide(); if ns.Fade3D then ns.Fade3D(m) end
+      m.facing = 0.5
+      m:EnableMouse(true)
+      m:SetScript("OnModelLoaded", function(self)
+        if not self.want then return end
+        pcall(self.SetFacing, self, self.facing); v.big:Hide()
+        if ns.db then ns.db.pet3D = "modele" end
+      end)
+      m:SetScript("OnMouseDown", function(self) self.dragX = GetCursorPosition() end)
+      m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
+      m:SetScript("OnUpdate", function(self)
+        if not self.dragX then return end
+        local x = GetCursorPosition()
+        self.facing = self.facing + (x - self.dragX) * 0.012; self.dragX = x
+        pcall(self.SetFacing, self, self.facing)
+      end)
+    end
+  end
   v.big:SetShown(actor == nil)
-  if not actor then portrait(v.big, b) end
+  if ns.db then ns.db.pet3D = actor and "scene" or "portrait" end -- (pour savoir lequel marche)
+  if v.model then v.model.want = false; v.model.dragX = nil; v.model:Hide() end
+  if actor then return end
+  portrait(v.big, b)
+  if v.model and b.disp > 0 then
+    v.model.want = b.id
+    v.model:Show()
+    if v.model.ClearModel then pcall(v.model.ClearModel, v.model) end
+    if not pcall(v.model.SetDisplayInfo, v.model, b.disp) then v.model.want = false; v.model:Hide() end
+  end
 end
 local function mults(f)
   local h, a, d = f[7]:match("([^,]+),([^,]+),([^,]+)")

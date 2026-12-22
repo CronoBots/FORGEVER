@@ -345,7 +345,7 @@ if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
 }).side = "guild" end
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
-local NEWER = { recipes = true, reals = true, plan = true, crates = true, craftsum = true, masters = true, camp = true, favor = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
+local NEWER = { pvpshop = true, recipes = true, reals = true, plan = true, crates = true, craftsum = true, masters = true, camp = true, favor = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
 local function hiddenPagesOnce()
   local db = ns.db
   if not db or db.hiddenPagesV2 then return end

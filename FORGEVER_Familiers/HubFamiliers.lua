@@ -27,7 +27,8 @@ end
 function ns.PetNpcName(id, name)
   if en() then return name end
   local l = ns.db and ns.db.npcNames and ns.db.npcNames[id]
-  return l or (ns.PET_NPC_FR and ns.PET_NPC_FR[id]) or name
+  -- (nom absent des données : demandé au jeu, qui le donne dans sa langue)
+  return l or (ns.PET_NPC_FR and ns.PET_NPC_FR[id]) or (ns.NpcName and ns.NpcName(id)) or name
 end
 local function mapName(map) return ns.MapNameOrNil(map) end -- (Commun.lua)
 -- Lieu d'une bête : { pnj, niveau, carte, x, y, zone, nom }

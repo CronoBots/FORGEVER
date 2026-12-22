@@ -114,6 +114,7 @@ local LOC_GROUP = { INVTYPE_HEAD = "head", INVTYPE_NECK = "neck", INVTYPE_SHOULD
   INVTYPE_SHIELD = "oh", INVTYPE_HOLDABLE = "oh", INVTYPE_RANGED = "ranged", INVTYPE_RANGEDRIGHT = "ranged",
   INVTYPE_THROWN = "ranged", INVTYPE_RELIC = "ranged" }
 local GROUP_ORDER = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "mh", "oh", "ranged" }
+ns._Slots = { order = GROUP_ORDER, label = GROUP_LABEL, of = LOC_GROUP } -- (page Récompenses JcJ)
 -- Spés d'une classe qui ont une liste (sources de confiance, ou set simulé)
 local function classBisKeys(class)
   local out = {}
