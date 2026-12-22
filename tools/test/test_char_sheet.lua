@@ -28,6 +28,13 @@ local NAMES = {
 CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent); CharacterFrame._shown = true
 PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
 for _, n in pairs(NAMES) do local b = CreateFrame("Button", n, PaperDollFrame); b.BorderFrame = CreateFrame("Frame", nil, b); b.popoutButton = CreateFrame("Button", nil, b); b.popoutButton:Hide() end
+-- Case des munitions : cadre sans nom dans le fond, icône, bordure du bouton
+CharacterAmmoSlot = CreateFrame("Button", "CharacterAmmoSlot", PaperDollFrame)
+local ammoBack, ammoIcon, ammoNormal = CharacterAmmoSlot:CreateTexture(), CharacterAmmoSlot:CreateTexture(), CharacterAmmoSlot:CreateTexture()
+ammoBack.GetAtlas = function() return "UI-Character-Info-GearSlotSmall" end
+ammoIcon.GetAtlas = function() return nil end
+CharacterAmmoSlot.GetRegions = function() return ammoBack, ammoIcon end
+CharacterAmmoSlot.GetNormalTexture = function() return ammoNormal end
 CharacterModelScene = CreateFrame("ModelScene", "CharacterModelScene", PaperDollFrame)
 for _, k in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }) do CharacterModelScene[k] = CharacterModelScene:CreateTexture() end
 for _, k in ipairs({ "BackgroundTopLeft", "BackgroundBotRight" }) do CharacterModelScene[k]:SetDesaturated(true) end
@@ -44,6 +51,7 @@ do
   check("décor de la race en couleurs, voile du jeu caché", CharacterModelScene.BackgroundTopLeft._desat == false and CharacterModelScene.BackgroundOverlay._a == 0)
   check("cadre ouvragé caché, bord fin de la qualité", head.BorderFrame._a == 0 and P[head] and P[head]:IsShown() and P[head].edges[1]._rgb[3] == 0.87)
   check("gain possible sur la tête, pas ailleurs", P[head].gain:GetText() == "+12%" and (P[CharacterChestSlot].gain:GetText() or "") == "", P[head].gain:GetText())
+  check("munitions : cadre ouvragé caché, icône gardée, bord fin", ammoBack._a == 0 and ammoNormal._a == 0 and rawget(ammoIcon, "_a") ~= 0 and P[CharacterAmmoSlot] and P[CharacterAmmoSlot]:IsShown())
   local miss, good = nil, CharacterChestSlot.WFOEnchBox
   for _, n in pairs(NAMES) do local b = _G[n].WFOEnchBox; if b:IsShown() and b.state == "missing" then miss = b end end
   local R = ns.ENCH_BOX_COLORS.missing
@@ -53,6 +61,7 @@ do
   check("flèche des ensembles du jeu ouverte : la case lui laisse la place", not good:IsShown())
   CharacterChestSlot.popoutButton:Hide(); ns:UpdateCharacterSheet(); check("… et revient", good:IsShown())
   ns:SetConfort("charSheetLook", false); ns:UpdateCharacterSheet()
+  check("coupé : le cadre des munitions revient", ammoBack._a == 1 and ammoNormal._a == 1 and not P[CharacterAmmoSlot]:IsShown())
   check("coupé : la fenêtre du jeu revient", head.BorderFrame._a == 1 and not P[head]:IsShown() and CharacterModelScene.BackgroundTopLeft._desat == true)
 end
 

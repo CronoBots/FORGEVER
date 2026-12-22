@@ -271,6 +271,23 @@ local function dressSlot(button, slot, on, pct)
   p.gain:SetText(ns.isNum(pct) and string.format("+%.0f%%", pct) or "")
   p.bg:SetShown(ns.isNum(pct)); p:Show()
 end
+-- Case des munitions : son cadre n'a pas de nom (une image du fond), plus la bordure du bouton ; tous deux cachés
+local ammoArt
+local function dressAmmo(on)
+  local b = CharacterAmmoSlot
+  if type(b) ~= "table" or not b.GetRegions or (not on and not ammoArt) then return end
+  if not ammoArt then
+    ammoArt = {}
+    for _, t in ipairs({ b:GetRegions() }) do
+      local ok, a = pcall(function() return t:GetAtlas() end)
+      if ok and ns.isStr(a) and a:lower():find("gearslotsmall", 1, true) then ammoArt[#ammoArt + 1] = t end
+    end
+    local n = b.GetNormalTexture and b:GetNormalTexture()
+    if type(n) == "table" then ammoArt[#ammoArt + 1] = n end
+  end
+  for _, t in ipairs(ammoArt) do t:SetAlpha(on and 0 or 1) end
+  dressSlot(b, 0, on)
+end
 -- Case d'enchantement : au milieu du côté (allure de l'addon), en bas de la pièce sinon
 local function placeEnch(e, button, slot, on)
   if e.placed == (on and 1 or 0) then return end
@@ -317,6 +334,7 @@ function ns:UpdateCharacterSheet()
   local look = lookOn()
   pcall(dressBack)
   for name, slot in pairs({ CharacterShirtSlot = 4, CharacterTabardSlot = 19 }) do if _G[name] then dressSlot(_G[name], slot, look) end end
+  pcall(dressAmmo, look)
   local e = self:Equipped()
   -- Emplacements qui ont une amélioration disponible en jeu (pas d'étoile sur ceux-là)
   local upSlots = {}
