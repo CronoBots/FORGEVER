@@ -12,6 +12,8 @@ local GOLD = { 1, 0.82, 0.25 }
 -- Précédent, Suivant : les pages ouvertes dans cette session (une fiche de donjon compte à part de la liste)
 ---------------------------------------------------------------------------
 local hist, at, moving = {}, 0, false
+-- Pages à plusieurs vues : page → { lire, remettre } ; Précédent revient aussi à la vue d'avant (23/12/2026)
+HX.pageView = {}
 -- Menu de l'accueil : tes dernières pages (gardées d'une connexion à l'autre), puis d'autres à voir, cinq de chaque au plus
 local MAX_SEEN = 5
 local ALSO = { "upgrades", "talents", "bags", "reps", "achievements", "wish", "attune", "transmog", "cquests", "recipes",
@@ -43,7 +45,8 @@ local function record()
   local key = hub.page == "settings" and "settings" or HX.curKey()
   if key ~= "settings" then HX.sawPage(HX.leftKey(key)) end
   if moving then return end
-  local inst = hub.page == "instances" and hub.instSel or false
+  local pv = HX.pageView[hub.page]
+  local inst = hub.page == "instances" and hub.instSel or pv and pv[1]() or false
   local cur = hist[at]
   if cur and cur.key == key and cur.inst == inst then return end
   for i = #hist, at + 1, -1 do hist[i] = nil end
@@ -56,6 +59,7 @@ local function go(step)
   if not e then return false end
   at, moving = at + step, true
   if e.key == "instances" then hub.instSel = e.inst end
+  if HX.pageView[e.key] then HX.pageView[e.key][2](e.inst) end
   local ok, err = pcall(ns.ShowHub, ns, e.key)
   moving = false
   if not ok and ns.LogError then ns:LogError(err) end

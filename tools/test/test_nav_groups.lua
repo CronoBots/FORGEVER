@@ -41,7 +41,7 @@ local PAGES = {
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },
-  { "pvp", "Mon JcJ Récompenses Ma guilde", { "pvp", "pvpshop", "g:pvp" } },
+  { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Ma guilde", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Quêtes de classe Réputations Hauts faits Héritage", { "cquests", "reps", "achievements", "heritage" } },
@@ -178,7 +178,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : ni onglet Guilde ni « Ma guilde »", tabs() == "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Récompenses" and not ns.PageOn("g:gear"), tabs() .. " · " .. row())
+check("sans guilde : ni onglet Guilde ni « Ma guilde »", tabs() == "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets" and not ns.PageOn("g:gear"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass

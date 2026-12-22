@@ -66,7 +66,7 @@ check("fiche : rang 6, insigne et titre", c.num == "6" and c.over:find("Rang 6",
 check("fiche : 825 / 1 650, encore 825", c.points == "825 / 1 650 points de rang" and c.todo:find("encore 825 avant", 1, true) == 1)
 check("arc : à moitié", math.abs(c.goal - 0.5) < 0.001)
 check("plafond de la semaine : encore 2 625 points, jusqu'au rang 8", c.week == "Cette semaine : encore 2 625 points possibles, jusqu'au rang 8")
-check("à droite : le prochain rang et ce qu'il débloque", c.head == "Prochain rang" and c.need == "encore 825 points" and c.side == ns:PvPRankTitle(7, true) and c.rows[1] == "Étendard de bataille")
+check("à droite : le prochain rang et ce qu'il débloque", c.head == "Prochain rang" and c.need == "" and c.side == ns:PvPRankTitle(7, true) and c.rows[1] == "Étendard de bataille")
 check("infobulle d'un rang atteint, d'un rang hors semaine, d'un rang hors saison", tipOf(3):find("Débloqué", 1, true) and tipOf(9):find("Pas encore accessible cette semaine", 1, true)
   and tipOf(12):find("Pas accessible cette saison", 1, true) and not tipOf(8):find("accessible", 1, true))
 do -- survols : une marche de l'échelle, une pièce de la fiche
@@ -81,9 +81,13 @@ c = card()
 check("clic sur le rang 8 : total lu dans le jeu, points restants, récompense", c.head == "Rang 8" and c.sub:find("10 200 points de rang au total", 1, true) and c.need == "encore 2 625 points" and c.rows[1]:find("poignets", 1, true))
 ns:ShowHub("home"); ns:ShowHub("pvp"); c = card()
 check("page quittée puis rouverte : le prochain rang", c.head == "Prochain rang")
+ns._PvpOpen("games")
 local list = rows()
+check("vue Mes parties : sans la fiche, titre", not ns._Pvp.view():IsShown() and WFOHubFrame.pageTitle._text == "JcJ · Mes parties")
 check("aucun « 5 500 » sur la page", not find(list, "sub", "5 500") and not find(list, "right", "5 500"))
 check("liste : session et à vie", find(list, "name", "Cette session") and find(list, "name", "À vie").right == "1 234")
+ns._PvpHome(); list = rows()
+check("page d'accueil : ce qu'il faut réunir", find(list, "head", "À réunir") ~= nil and find(list, "name", "Choisis tes récompenses") ~= nil and ns._Pvp.view():IsShown())
 check("pièces JcJ pour toi", find(list, "head", "Pièces JcJ pour toi") ~= nil)
 
 -- 1 bis) Valeurs relevées dans l'onglet JcJ du jeu (Drakotan, 8 décembre 2026) : « Rang 2 - Grunt »,
@@ -97,7 +101,7 @@ check("jeu : progression totale 2010 / 12150, plafond +1950", p.rankPoints == 20
 ns:ShowHub("pvp")
 c = card()
 check("jeu : rang 2 Grunt, 34 % de l'arc", c.num == "2" and c.title == "Grunt" and math.abs(c.goal - 360 / 1050) < 0.001)
-check("jeu : rang 3 débloque la cape de faction, 360 / 1 050, encore 690", c.rows[1] == "Cape de faction" and c.points == "360 / 1 050 points de rang" and c.need == "encore 690 points")
+check("jeu : rang 3 débloque la cape de faction, 360 / 1 050, encore 690", c.rows[1] == "Cape de faction" and c.points == "360 / 1 050 points de rang" and c.todo:find("encore 690", 1, true) == 1 and c.need == "")
 check("jeu : plafond rang 9, encore 10 140", c.week == "Cette semaine : encore 10 140 points possibles, jusqu'au rang 9")
 
 -- 2) Plafond de la semaine atteint

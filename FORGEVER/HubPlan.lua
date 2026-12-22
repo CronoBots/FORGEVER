@@ -195,6 +195,13 @@ function LISTS.wish(slot)
   for id in pairs(ns:HubWishlist()) do
     local d = ns.DBItem(id)
     if fits(d, slot) then local _, pct = ns:UpgradeGain("wfo:" .. id); list[#list + 1] = row(d, pct); if ns.PvPCost(d) then pvp[#pvp + 1] = d end end
+    -- (sceau, monture ou tabard des vendeurs JcJ : pas une pièce à essayer, mais son prix compte dans le total)
+    local c = not d and P.q == "" and P.src == "" and ns.PvPItemCost(id, ns:PlanForKey() and true or false)
+    local at = c and c.sealFor and slotsOf(c.sealFor)
+    if c and (not slot or at and at[1] == slot) then
+      pvp[#pvp + 1] = { id = id }
+      list[#list + 1] = { id = id, plan = true, cat = "pvp", sub = ns._PvPCostText(c, ns:PlanForKey() and true or false), right = c.sealFor and ns.FrEn("Sceau", "Seal") or "", _p = -1e9 }
+    end
   end
   byGain(list)
   local total = ns.PvPCostTotal(pvp, ns:PlanForKey() and true or false)
@@ -442,7 +449,7 @@ function ns._RowPlan(r, d)
     b.src:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       ns.TrAdd(GameTooltip, SRC_NAME[r.data.cat] or "Autre source", 1, 0.82, 0)
-      ns.TrAdd(GameTooltip, ns:SourceText(ns.DBItem(r.data.id)) or "", 1, 1, 1, true)
+      local it = ns.DBItem(r.data.id); ns.TrAdd(GameTooltip, it and ns:SourceText(it) or "Vendeurs JcJ", 1, 1, 1, true)
       if b.go then ns.TrAdd(GameTooltip, "Clic : voir où l'obtenir", 0.6, 0.6, 0.6, true) end
       GameTooltip:Show()
     end)
@@ -460,7 +467,7 @@ function ns._RowPlan(r, d)
   end
   local wished = ns:HubWishlist()[d.id] and true or false
   pcall(b.wish.tex.SetDesaturated, b.wish.tex, not wished); b.wish.tex:SetAlpha(wished and 1 or 0.35)
-  sourceArt(b.src, d.cat, ns:SourceText(ns.DBItem(d.id))); b.src.edge:SetVertexColor(rgb(skin().border))
+  local it = ns.DBItem(d.id); sourceArt(b.src, d.cat, it and ns:SourceText(it) or ""); b.src.edge:SetVertexColor(rgb(skin().border))
   b.go = ns.SetPieceAction and ns.SetPieceAction(d.id) or false
   local sp = d.cat == "craft" and ns.RecipeSpellOfItem and ns.RecipeSpellOfItem(d.id)
   if sp and ns.RecipeBySpell and ns:RecipeBySpell(sp) and ns.PageOn("recipes") then b.go = function() ns:_ShowRecipe(sp) end end

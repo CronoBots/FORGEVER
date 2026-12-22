@@ -689,6 +689,7 @@ PAGE_FUNCS.wish = function()
   local list = {}
   -- Hôtel des ventes ouvert : un clic prépare l'objet à l'achat dans l'onglet FORGEVER (l'achat reste à toi)
   local open = ns:IsAHOpen()
+  local pvp = {}
   for id in pairs(wl) do
     local d = ns.DBItem(id)
     local diff, pct
@@ -697,13 +698,17 @@ PAGE_FUNCS.wish = function()
     else diff, pct = ns:UpgradeGain("wfo:" .. id) end
     local price, pt = ns:AHPriceInfo(id)
     local age = price and ns.AHAge(pt)
+    local cost = ns.PvPItemCost(id, who and true or false)
+    if cost then pvp[#pvp + 1] = { id = id } end
     list[#list + 1] = { id = id, onClick = open and function() ns._AHBuyClick(id) end or nil,
       tipLines = open and { "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes" } or nil,
-      sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price) .. (age and (" (" .. age .. ")") or "")) or ""),
+      sub = (cost and ns._PvPCostText(cost, who and true or false) or d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price) .. (age and (" (" .. age .. ")") or "")) or ""),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
-  table.sort(list, function(a, b) return a._g > b._g end)
+  table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
+  local total = ns.PvPCostTotal(pvp, who and true or false, 1) -- (récompenses JcJ : ce qu'il faut pour toutes)
+  if total then table.insert(list, 1, { header = total }) end
   showRows(list, who and string.format(ns.FrEn("La liste de %s est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.",
     "%s's list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it."), name)
     or "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")

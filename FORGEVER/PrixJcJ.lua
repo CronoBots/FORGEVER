@@ -249,23 +249,73 @@ function ns.PvPCostLines(d, other)
   end
   return t
 end
--- Tout ce qui manque encore pour plusieurs pièces à la fois ; nil : moins de deux prix connus (least : autre minimum)
-function ns.PvPCostTotal(items, other, least)
-  local honor, marks, n = 0, {}, 0
-  for _, d in ipairs(items) do
-    local c = ns.PvPCost(d, other)
-    if c and (c.honor or c.marks) then
-      n = n + 1; honor = honor + (c.honor or 0)
-      for _, m in ipairs(c.marks) do marks[m[1]] = (marks[m[1]] or 0) + m[2] end
+-- Prix de n'importe quelle récompense JcJ : pièce, sceau, ou objet de l'étal ; nil : autre chose
+function ns.PvPItemCost(id, other)
+  local d = ns.DBItem(id)
+  local c = d and ns.PvPCost(d, other)
+  if c then return c end
+  local loc = SEAL_LOC[id]
+  if loc then return { honor = sealPrice(SEAL[loc]), marks = {}, sealFor = loc } end
+  local raw = ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop[id]
+  return ns.isStr(raw) and parse(raw) or nil
+end
+-- Tout ce que tu veux, ensemble (23/12/2026, « si j'ajoute un sceau à mes souhaits, me dire combien d'honneur et de marques je
+-- dois avoir avec les autres pièces ») : { honor, marks = { [marque] = nombre }, list = { { id, c, have } }, n = prix connus }.
+-- Un sceau ou une pièce bleue voulus, ou déjà là, ne sont comptés qu'une fois : l'épique qui s'en sert ne les redemande pas.
+function ns.PvPWant(ids, other)
+  local w = { honor = 0, marks = {}, list = {}, n = 0 }
+  local free, epics = {}, {}
+  local function add(honor, marks)
+    w.honor = w.honor + (honor or 0)
+    for _, m in ipairs(marks or {}) do w.marks[m[1]] = (w.marks[m[1]] or 0) + m[2] end
+  end
+  local function has(id) if free[id] == nil then free[id] = other and 0 or count(id) end return free[id] end
+  for _, id in ipairs(ids) do
+    local c = ns.PvPItemCost(id, other)
+    if c then
+      local e = { id = id, c = c, have = not other and count(id) > 0 }
+      w.list[#w.list + 1] = e
+      if c.honor or c.marks then
+        w.n = w.n + 1
+        if c.seal then epics[#epics + 1] = e
+        elseif not e.have then add(c.honor, c.marks); free[id] = has(id) + 1 end
+      end
     end
   end
-  if n < (least or 2) then return nil end
+  for _, e in ipairs(epics) do
+    if not e.have then
+      local s, b = e.c.seal, e.c.blue
+      if has(s[1]) > 0 then free[s[1]] = free[s[1]] - 1 else add(s[2]) end
+      if b and has(b.id) > 0 then free[b.id] = free[b.id] - 1 else add(e.c.blueCost.honor, e.c.blueCost.marks) end
+    end
+  end
+  return w
+end
+function ns.PvPWantOf(wish, other)
+  local ids = {}
+  for id in pairs(wish or {}) do ids[#ids + 1] = id end
+  table.sort(ids)
+  return ns.PvPWant(ids, other)
+end
+-- Une ligne par monnaie : { id (false : honneur), name, need, have } ; dans l'ordre honneur, puis marques
+function ns.PvPWantCoins(w, other)
   local t = {}
-  honor = honor - (other and 0 or haveHonor())
-  if honor > 0 then t[1] = ns.BigNum(honor) .. " " .. ns.FrEn("honneur", "honor") end
+  if w.honor > 0 then t[1] = { id = false, name = ns.FrEn("Honneur", "Honor"), need = w.honor, have = other and 0 or haveHonor() } end
   for _, id in ipairs(ORDER) do
-    local m = (marks[id] or 0) - (other and 0 or marks[id] and haveMarks(id) or 0)
-    if m > 0 then t[#t + 1] = m .. " " .. ns.FrEn("marques ", "marks ") .. short(id) end
+    if w.marks[id] then t[#t + 1] = { id = id, name = ns.FrEn("Marques : ", "Marks: ") .. long(id), need = w.marks[id], have = other and 0 or haveMarks(id) } end
+  end
+  return t
+end
+-- Tout ce qui manque encore pour plusieurs pièces à la fois ; nil : moins de deux prix connus (least : autre minimum)
+function ns.PvPCostTotal(items, other, least)
+  local ids = {}
+  for _, d in ipairs(items) do ids[#ids + 1] = d.id end
+  local w = ns.PvPWant(ids, other)
+  if w.n < (least or 2) then return nil end
+  local t = {}
+  for _, x in ipairs(ns.PvPWantCoins(w, other)) do
+    local miss = x.need - x.have
+    if miss > 0 then t[#t + 1] = ns.BigNum(miss) .. " " .. (x.id and ns.FrEn("marques ", "marks ") .. short(x.id) or ns.FrEn("honneur", "honor")) end
   end
   if #t == 0 then return ns.FrEn("Tu as de quoi prendre toutes tes pièces JcJ", "You can afford all your PvP pieces") end
   return ns.FrEn("À farmer : ", "To farm: ") .. table.concat(t, " · ")

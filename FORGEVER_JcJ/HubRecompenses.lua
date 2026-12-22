@@ -1,13 +1,14 @@
 -- FORGEVER — onglet JcJ, page « Récompenses » (22/12/2026, « je veux voir les objets échangeables contre marques et
 -- honneur ») : tout ce qui s'achète chez les vendeurs JcJ, son prix et ce que tu as déjà. Prix : PrixJcJ.lua.
 -- 23/12/2026, « affichées par rang, avec les sceaux ; ce qu'il me faut pour les dernières pièces épiques, puis les armes que je
--- veux » : un titre par rang, du plus haut au plus bas, et en tête ce qu'il reste à réunir.
+-- veux » : un titre par rang, du plus haut au plus bas. « Il faut un sous-menu à Récompenses » : ses vues sont des lignes de la
+-- liste de gauche ; « À réunir » additionne tout ce que tu as mis dans tes souhaits, sceaux compris.
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 local FrEn = ns.FrEn
-local LOOK = { all = false, slot = false, mark = false, rank = false }
+local LOOK = { view = false, all = false, slot = false, mark = false, rank = false }
 local GREEN = { 0.12, 1, 0.2 }
 
 -- Toutes les pièces JcJ de ton camp ; une seule lecture de la base
@@ -31,32 +32,148 @@ local function paidWith(c, mark)
   return false
 end
 
+---------------------------------------------------------------------------
+-- Vues : lignes de la liste de gauche, sous « Récompenses »
+---------------------------------------------------------------------------
+local VIEWS = {
+  { "goal", "À réunir", "INV_Misc_Note_02", "Tout l'honneur et toutes les marques qu'il te faut pour ce que tu veux." },
+  { "armor", "Armures", "INV_Chest_Plate16", "Les armures JcJ, rang par rang." },
+  { "arms", "Armes et boucliers", "INV_Sword_39", "Armes, boucliers et objets tenus en main, rang par rang." },
+  { "seals", "Sceaux", "INV_Misc_Rune_07", "Un sceau transforme la pièce bleue du même emplacement en pièce épique." },
+  { "other", "Autres objets", "INV_Misc_Bag_10", "Montures, potions, tabards : relevés quand tu ouvres un vendeur JcJ." },
+}
+local ARM = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_RANGED = true,
+  INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+local function openView(v)
+  LOOK.view, LOOK.slot, LOOK.mark, LOOK.rank = v, false, false, false -- (une vue s'ouvre toujours entière : plus de filtre oublié)
+  resetScroll(); ns:ShowHub("pvpshop")
+end
+function ns._ShopLines()
+  local out = {}
+  for _, l in ipairs(VIEWS) do
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], solo = true, on = hub.page == "pvpshop" and LOOK.view == l[1], click = function() openView(l[1]) end }
+  end
+  return out
+end
+function ns._ShopHome() openView(false) end
+ns._ShopOpen = openView
+HX.pageView.pvpshop = { function() return LOOK.view end, function(v) if LOOK.view ~= v then LOOK.view, LOOK.slot, LOOK.mark, LOOK.rank = v, false, false, false end end }
+
+---------------------------------------------------------------------------
+-- Ce qu'il faut réunir : une ligne par monnaie, avec sa barre (aussi sur « Mon JcJ »)
+---------------------------------------------------------------------------
+-- Honneur d'une partie, en moyenne, d'après celles que l'addon a notées ; nil : aucune
+local function honorPerGame()
+  local sum, n = 0, 0
+  for _, x in ipairs(ns.BGStats and ns:BGStats() or {}) do if x.honorGame and x.current ~= false then sum, n = sum + x.honorGame * x.n, n + x.n end end
+  return n > 0 and sum / n >= 1 and sum / n or nil
+end
+local function coinIcon(id)
+  if id then return itemIcon(id) end
+  local ok, x = pcall(function() return C_CurrencyInfo.GetCurrencyInfo(1792) end)
+  return ok and type(x) == "table" and x.iconFileID or "Interface\\Icons\\INV_Misc_Coin_02"
+end
+function ns._WantRows(w, other, col)
+  local out, per = {}, nil
+  for _, x in ipairs(ns.PvPWantCoins(w, other)) do
+    local miss = math.max(0, x.need - x.have)
+    local sub
+    if other then sub = ""
+    elseif miss == 0 then sub = FrEn("Réuni", "All set")
+    else
+      sub = string.format(FrEn("il t'en manque %s", "%s to go"), ns.BigNum(miss))
+      if x.id then sub = sub .. " · " .. ns.N(math.ceil(miss / 3), FrEn("victoire", "win"), FrEn("victoires", "wins"))
+      else
+        per = per or honorPerGame()
+        if per then sub = sub .. " · " .. FrEn("environ ", "about ") .. ns.N(math.ceil(miss / per), FrEn("partie", "game"), FrEn("parties", "games")) end
+      end
+    end
+    out[#out + 1] = { key = "coin:" .. tostring(x.id), title = x.name, quality = 1, noWish = true, col = col, icon = coinIcon(x.id), sub = sub,
+      right = other and ns.BigNum(x.need) or ns.BigNum(x.have) .. " / " .. ns.BigNum(x.need), rightColor = not other and miss == 0 and GREEN or nil,
+      right2 = "", pct = not other and math.min(100, x.have / x.need * 100) or nil }
+  end
+  return out
+end
+-- La vue « À réunir » : le total, ce que tu veux, puis l'armure épique qui te manque
+local function goalView(epic, order)
+  local other = ns:PlanForKey() and true or false
+  local wish = ns:HubWishlist()
+  local w = ns.PvPWantOf(wish, other)
+  local list = {}
+  if #w.list == 0 then
+    list[1] = { header = FrEn("Choisis ce que tu veux", "Pick what you want") }
+    list[2] = { key = "goal:how", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", title = FrEn("Clic droit sur une armure, une arme ou un sceau", "Right-click an armor piece, a weapon or a seal"),
+      sub = FrEn("Il rejoint tes souhaits, et tout l'honneur et les marques à réunir s'additionnent ici.", "It joins your wishlist, and all the honor and marks you need add up here."), onClick = function() openView(false) end }
+  else
+    list[1] = { header = FrEn("Pour tout ce que tu veux", "For everything you want") }
+    local coins = ns._WantRows(w, other)
+    for _, r in ipairs(coins) do list[#list + 1] = r end
+    if #coins == 0 then
+      list[#list + 1] = { key = "goal:done", noWish = true, quality = 1, icon = "Interface\\RaidFrame\\ReadyCheck-Ready", title = FrEn("Rien à réunir", "Nothing left to gather"), sub = FrEn("Tu as déjà tout ce que tu veux.", "You already have everything you want.") }
+    end
+    list[#list + 1] = { header = FrEn("Ce que tu veux", "What you want"), count = #w.list }
+    for _, e in ipairs(w.list) do
+      local d = ns.DBItem(e.id)
+      local need = d and ns:PvPRankRequired(d) or e.c.sealFor and ns:PvPRankRequired({ src = "p", loc = e.c.sealFor, q = 4, cls = 4 }) or 0
+      local late = not other and need > ns:PvPRank()
+      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and FrEn("Tu l'as", "You have it") or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
+        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = e.c.sealFor and FrEn("Sceau", "Seal") or "" }
+    end
+  end
+  local left, n, all8, new = {}, 0, 0, {}
+  for _, g in ipairs(order) do
+    local x = epic[g]
+    if x then
+      all8 = all8 + 1
+      if x.have then n = n + 1 else left[#left + 1] = x; if not wish[x.d.id] then new[#new + 1] = x.d.id end end
+    end
+  end
+  if all8 > 0 and not other then
+    list[#list + 1] = { header = FrEn("Ton armure épique", "Your epic armor") .. " · " .. n .. "/" .. all8 }
+    if #new > 0 then
+      list[#list + 1] = { key = "goal:epic", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Chest_Plate16", title = FrEn("Vouloir toute l'armure épique", "Want the whole epic armor"),
+        sub = FrEn("Clic : ajoute à tes souhaits les pièces qui te manquent.", "Click: adds the pieces you are missing to your wishlist."), right = "+" .. #new, right2 = FrEn("pièces", "pieces"),
+        onClick = function() for _, id in ipairs(new) do wish[id] = true end; ns:RefreshHub() end }
+    end
+    if #left == 0 then list[#list + 1] = { key = "goal:epicdone", noWish = true, quality = 1, icon = "Interface\\RaidFrame\\ReadyCheck-Ready", title = FrEn("Tu as toutes les pièces.", "You have every piece.") } end
+    for _, x in ipairs(left) do
+      local need = ns:PvPRankRequired(x.d)
+      list[#list + 1] = { id = x.d.id, sub = ns.PvPCostShort(x.d) or "", right = need > ns:PvPRank() and FrEn("rang ", "rank ") .. need or ns.PvPCanBuy(x.d) and FrEn("à ta portée", "within reach") or "",
+        rightColor = need > ns:PvPRank() and { 1, 0.65, 0.3 } or GREEN, right2 = x.gain > 0.05 and string.format("+%.1f", x.gain) or "" }
+    end
+  end
+  return list
+end
+
 PAGE_FUNCS.pvpshop = function()
   hub.pageTitle:SetText(FrEn("Récompenses JcJ", "PvP rewards"))
-  hub.pageSub:SetText(FrEn("Tu as : ", "You have: ") .. ns.PvPPurse())
+  local V
+  for _, l in ipairs(VIEWS) do if l[1] == LOOK.view then V = l end end
+  if V then hub.pageTitle:SetText(ns.Tr("Récompenses JcJ") .. " · " .. ns.Tr(V[2])) end
+  hub.pageSub:SetText((V and ns.Tr(V[4]) .. " " or "") .. FrEn("Tu as : ", "You have: ") .. ns.PvPPurse())
   clearToolbar()
   local function again() resetScroll(); ns:ShowHub("pvpshop") end
-  ns._ToolCheck(1, "Pour ma classe", not LOOK.all, function() LOOK.all = not LOOK.all; again() end).tip = "Seulement ce que ta classe peut porter"
+  local view = LOOK.view
+  local gear = not view or view == "armor" or view == "arms" -- (les autres vues : pas de filtre d'équipement)
+  if gear then ns._ToolCheck(1, "Pour ma classe", not LOOK.all, function() LOOK.all = not LOOK.all; again() end).tip = "Seulement ce que ta classe peut porter" end
   local S = ns._Slots or { order = {}, label = {}, of = {} }
   local slots = { { false, FrEn("Tous", "All") } }
   for _, g in ipairs(S.order) do slots[#slots + 1] = { g, S.label[g] or g } end
-  ns._ToolChoice(2, "Emplacement", slots, LOOK.slot, function(v) LOOK.slot = v; again() end)
+  if gear then ns._ToolChoice(2, "Emplacement", slots, LOOK.slot, function(v) LOOK.slot = v; again() end) end
   local all = FrEn("Toutes les marques", "All marks")
   local pay, name = { { "", all, on = not LOOK.mark } }, all
   for _, m in ipairs(ns.PvPMarks()) do
     pay[#pay + 1] = { tostring(m[1]), m[2], on = LOOK.mark == m[1] }
     if LOOK.mark == m[1] then name = m[2] end
   end
-  ns._ToolMenu(3, name, pay, function(v) LOOK.mark = tonumber(v) or false; again() end)
-
+  if gear or view == "other" then ns._ToolMenu(gear and 3 or 1, name, pay, function(v) LOOK.mark = tonumber(v) or false; again() end) end
   local ranks = { { false, FrEn("Tous", "All") }, { 14, "14" }, { 13, "13" }, { 12, "12" }, { 10, "10" }, { 9, "9" }, { 8, "8" }, { 4, "4" }, { 3, "3" }, { 2, "2" }, { 0, FrEn("Sans rang", "No rank") } }
-  ns._ToolChoice(4, "Rang", ranks, LOOK.rank, function(v) LOOK.rank = v; again() end)
+  if gear and view ~= "arms" then ns._ToolChoice(4, "Rang", ranks, LOOK.rank, function(v) LOOK.rank = v; again() end) end
 
   local me, rank, info = ns:PlayerInfo(), ns:PvPRank(), ns:PvPInfo()
-  local wish = ns:Wishlist()
-  local by, unknown, epic, arms = {}, {}, {}, {}
+  local by, unknown, epic = {}, {}, {}
   local function put(need, e) by[need] = by[need] or {}; table.insert(by[need], e) end
-  for _, d in ipairs(pieces()) do
+  for _, d in ipairs((gear or view == "goal") and pieces() or {}) do
     local wear = ns:CanWear(d, 60)
     local mine
     if LOOK.all then mine = d.fac == 0 or me.faction == 0 or d.fac == me.faction else mine = wear end
@@ -65,13 +182,13 @@ PAGE_FUNCS.pvpshop = function()
       local gain, pct
       if wear then gain, pct = ns:UpgradeGain("wfo:" .. d.id) end
       local have = owned(d.id)
-      -- Ce qu'il reste à réunir : une pièce épique par emplacement (la tienne, sinon la meilleure pour toi), et les armes choisies
+      -- L'armure épique : une pièce par emplacement (la tienne, sinon la meilleure pour toi)
       if wear and c.seal then
         local g = S.of[d.loc] or d.loc
         local was = epic[g]
         if not was or (have and not was.have) or (have == was.have and (gain or -1e9) > was.gain) then epic[g] = { d = d, have = have, gain = gain or -1e9 } end
-      elseif wish[d.id] and need == 14 and not have then arms[#arms + 1] = d end
-      if mine and (not LOOK.slot or S.of[d.loc] == LOOK.slot) and (not LOOK.mark or paidWith(c, LOOK.mark)) and (not LOOK.rank or LOOK.rank == need) then
+      end
+      if gear and mine and (not view or (view == "arms") == (ARM[d.loc] or false)) and (not LOOK.slot or S.of[d.loc] == LOOK.slot) and (not LOOK.mark or paidWith(c, LOOK.mark)) and (not LOOK.rank or LOOK.rank == need) then
         local where = S.label[S.of[d.loc] or ""]
         local buy = not have and need <= rank and ns.PvPCanBuy(d)
         local up = not have and gain and gain > 0.05
@@ -85,10 +202,10 @@ PAGE_FUNCS.pvpshop = function()
   -- Les sceaux, en tête de leur rang
   for _, x in ipairs(ns.PvPSeals()) do
     local need = ns:PvPRankRequired({ src = "p", loc = x.loc, q = 4, cls = 4 })
-    if not LOOK.mark and (not LOOK.slot or S.of[x.loc] == LOOK.slot) and (not LOOK.rank or LOOK.rank == need) then
+    if (not view or view == "seals") and not LOOK.mark and (not LOOK.slot or S.of[x.loc] == LOOK.slot) and (not LOOK.rank or LOOK.rank == need) then
       local c, have = { honor = x.honor, marks = {} }, owned(x.id)
       local where = S.label[S.of[x.loc] or ""]
-      put(need, { id = x.id, _seal = true, _g = 0, noWish = true, sub = (where and (ns.Tr(where) .. " · ") or "") .. ns._PvPCostText(c),
+      put(need, { id = x.id, _seal = true, _g = 0, sub = (where and (ns.Tr(where) .. " · ") or "") .. ns._PvPCostText(c),
         right = have and FrEn("Tu l'as", "You have it") or need <= rank and ns._PvPEnough(c) and FrEn("à ta portée", "within reach") or "", rightColor = GREEN,
         right2 = FrEn("Sceau", "Seal") })
     end
@@ -104,19 +221,17 @@ PAGE_FUNCS.pvpshop = function()
     list[#list + 1] = { header = title, count = #rows }
     for _, r in ipairs(rows) do list[#list + 1] = r end
   end
-  -- En tête : ce qu'il te reste à réunir
-  if not (LOOK.slot or LOOK.mark or LOOK.rank or LOOK.all) then
-    local left, n, all8 = {}, 0, 0
-    for _, x in pairs(epic) do all8 = all8 + 1; if x.have then n = n + 1 else left[#left + 1] = x.d end end
-    if all8 > 0 then
-      list[#list + 1] = { header = FrEn("Ce qu'il te reste à réunir", "What you still need") }
-      list[#list + 1] = { key = "goal:epic", noWish = true, icon = "Interface\\Icons\\INV_Chest_Plate16", title = FrEn("Armure épique", "Epic armor"),
-        sub = #left == 0 and FrEn("Tu as toutes les pièces.", "You have every piece.") or ns.PvPCostTotal(left, false, 1) or "",
-        right = n .. "/" .. all8, right2 = FrEn("pièces", "pieces") }
-      list[#list + 1] = { key = "goal:arms", noWish = true, icon = "Interface\\Icons\\INV_Sword_39", title = FrEn("Armes que tu veux", "Weapons you want"),
-        sub = ns.PvPCostTotal(arms, false, 1) or FrEn("Clic droit sur une arme du rang 14 pour la choisir : son prix s'ajoute ici.", "Right-click a rank 14 weapon to pick it: its price adds up here."),
-        right = #arms > 0 and tostring(#arms) or "", right2 = "", onClick = function() LOOK.rank = 14; again() end }
-    end
+  if view == "goal" then showRows(goalView(epic, S.order), ""); return end
+  -- En tête de la page entière : ce que tu veux déjà, en une ligne
+  if not (view or LOOK.slot or LOOK.mark or LOOK.rank or LOOK.all) then
+    local other = ns:PlanForKey() and true or false
+    local w = ns.PvPWantOf(ns:HubWishlist(), other)
+    local ids = {}
+    for _, e in ipairs(w.list) do ids[#ids + 1] = { id = e.id } end
+    list[#list + 1] = { header = FrEn("À réunir", "To gather") }
+    list[#list + 1] = { key = "goal:all", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", title = FrEn("Tout ce que tu veux", "Everything you want"),
+      sub = ns.PvPCostTotal(ids, other, 1) or FrEn("Clic droit sur une pièce, une arme ou un sceau : son prix s'ajoute ici.", "Right-click a piece, a weapon or a seal: its price adds up here."),
+      right = #ids > 0 and tostring(#ids) or "", right2 = "", onClick = function() openView("goal") end }
   end
   for r = 14, 0, -1 do
     local t
@@ -131,18 +246,19 @@ PAGE_FUNCS.pvpshop = function()
     group(t, by[r] or {})
   end
   -- Montures, potions, tabards… : relevés quand tu ouvres un vendeur
-  if not LOOK.slot and not LOOK.rank then
+  if (not view or view == "other") and not LOOK.slot and not LOOK.rank then
     local rows = {}
     for _, x in ipairs(ns.PvPShop()) do
       if not LOOK.mark or paidWith(x.c, LOOK.mark) then
-        rows[#rows + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = x.text, noWish = true,
+        rows[#rows + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = x.text,
           right = owned(x.id) and FrEn("Tu l'as", "You have it") or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
       end
     end
     group(FrEn("Autres objets des vendeurs", "Other vendor items"), rows)
   end
   group(FrEn("Prix pas encore relevé : ouvre le vendeur JcJ une fois", "Price not read yet: open the PvP vendor once"), unknown)
-  showRows(list, FrEn("Aucune récompense avec ces choix.", "No reward matches these choices."))
+  showRows(list, view == "other" and not LOOK.mark and FrEn("Ouvre une fois un vendeur JcJ : ses montures, potions et tabards seront listés ici.", "Open a PvP vendor once: its mounts, potions and tabards will be listed here.")
+    or FrEn("Aucune récompense avec ces choix.", "No reward matches these choices."))
 end
 
 -- Honneur gagné, marques reçues, vendeur ouvert : la page ouverte suit

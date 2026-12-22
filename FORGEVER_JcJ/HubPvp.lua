@@ -298,7 +298,7 @@ draw = function()
   -- Rang choisi
   local got = sel <= p.rank
   side.head:SetText(got and "Débloqué" or (sel == o.next and "Prochain rang" or FrEn("Rang ", "Rank ") .. sel)); side.head:SetTextColor(rgb(got and DONE or s.text))
-  local miss = not got and pointsTo(p, o, sel)
+  local miss = not got and sel ~= o.next and pointsTo(p, o, sel) -- (prochain rang : déjà écrit au-dessus de ta barre)
   side.need:SetText(miss and (FrEn("encore ", "") .. int(miss) .. FrEn(" points", " points to go")) or ""); side.need:SetTextColor(rgb(GOLD))
   side.ring:SetShown(ns.PvPArt(side.ring, "RewardRing")); ns.PvPBadge(side.icon, sel, p.horde)
   side.title:SetText(ns:PvPRankTitle(sel, p.horde, true) or ""); side.title:SetTextColor(rgb(s.text))
@@ -322,37 +322,62 @@ function ns._PvpHide()
   if hub.page ~= "pvp" then picked = false end
 end
 
+-- Vues : lignes de la liste de gauche, sous « Mon JcJ » (23/12/2026, « retravaille complètement la partie JcJ ») : la page
+-- ouvre sur l'essentiel (rang, où jouer, ce qu'il faut réunir) ; les chiffres détaillés ont chacun leur vue.
+local SUB = false
+local VIEWS = {
+  { "bg", "Champs de bataille", "INV_BannerPVP_02", "Lequel rapporte le plus, tes quêtes et ton historique." },
+  { "games", "Mes parties", "INV_Misc_PocketWatch_02", "Tes moyennes, tes records, tes dernières parties et tes victoires honorables." },
+}
+local function openView(v) SUB = v; resetScroll(); ns:ShowHub("pvp") end
+function ns._PvpLines()
+  local out = {}
+  for _, l in ipairs(VIEWS) do
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], solo = true, on = hub.page == "pvp" and SUB == l[1], click = function() openView(l[1]) end }
+  end
+  return out
+end
+function ns._PvpHome() openView(false) end
+ns._PvpOpen = openView
+HX.pageView.pvp = { function() return SUB end, function(v) SUB = v end }
+
 PAGE_FUNCS.pvp = function()
   local p = ns:PvPInfo()
   info = p
-  hub.pageTitle:SetText("JcJ")
-  hub.pageSub:SetText("Gagne des points de rang pour monter ; chaque rang débloque des achats chez les intendants, payés en honneur.")
+  local V
+  for _, l in ipairs(VIEWS) do if l[1] == SUB then V = l end end
+  hub.pageTitle:SetText(V and "JcJ · " .. ns.Tr(V[2]) or "JcJ")
+  hub.pageSub:SetText(V and V[4] or FrEn("Tu as : ", "You have: ") .. ns.PvPPurse())
   clearToolbar()
-  view = view or build()
-  view:Show()
-  ns._CallToArms(view)
-  draw()
-  local pct = (progress(p).pct or 0) / 100
-  view.med:Fill(pct, shown.pct ~= pct or GetTime() - shown.seen > 0.5)
-  shown.pct, shown.seen = pct, GetTime()
-  placeList(LIST_TOP - CARD_H - 12)
+  if V then placeList(LIST_TOP)
+  else
+    view = view or build()
+    view:Show()
+    ns._CallToArms(view)
+    draw()
+    local pct = (progress(p).pct or 0) / 100
+    view.med:Fill(pct, shown.pct ~= pct or GetTime() - shown.seen > 0.5)
+    shown.pct, shown.seen = pct, GetTime()
+    placeList(LIST_TOP - CARD_H - 12)
+  end
 
-  -- À gauche : victoires, monnaies, réputations ; à droite : tes pièces et la guilde
   local list = {}
+  local bgs = ns.BGStats and ns:BGStats() or {}
+  local noted = ns:ConfortOn("bgStats")
+  local function hkRows()
   list[#list + 1] = { header = "Victoires honorables" }
-  local function hkRow(label, hk, honor)
+  local function hkRow(label, icon, hk, honor)
     if not (ns.isNum(hk) or ns.isNum(honor)) then return end
-    list[#list + 1] = { title = label, quality = 1, icon = "Interface\\Icons\\Ability_Warrior_Rampage", noWish = true,
+    list[#list + 1] = { title = label, quality = 1, icon = "Interface\\Icons\\" .. icon, noWish = true,
       sub = (ns.isNum(honor) and honor > 0) and ("honneur gagné : " .. int(honor)) or "", right = int(hk), right2 = "victoires" }
   end
-  hkRow("Cette session", p.sessHK, p.sessHonor)
-  hkRow("Hier", p.yHK, p.yHonor)
-  hkRow("Cette semaine", p.wHK, p.wHonor)
-  hkRow("Semaine dernière", p.lwHK, p.lwHonor)
-  hkRow("À vie", p.hk)
-  -- Champs de bataille : lequel rapporte le plus (option « Noter chaque champ de bataille », PvpBg.lua)
-  list[#list + 1] = { header = "Champs de bataille" }
-  local bgs = ns.BGStats and ns:BGStats() or {}
+  hkRow("Cette session", "Ability_Warrior_Rampage", p.sessHK, p.sessHonor)
+  hkRow("Hier", "Ability_DualWield", p.yHK, p.yHonor)
+  hkRow("Cette semaine", "INV_BannerPVP_01", p.wHK, p.wHonor)
+  hkRow("Semaine dernière", "INV_BannerPVP_02", p.lwHK, p.lwHonor)
+  hkRow("À vie", "INV_Misc_Bone_HumanSkull_01", p.hk)
+  end
+  local function optionRows()
   if not ns:ConfortOn("bgStats") then
     list[#list + 1] = { title = "Savoir lequel rapporte le plus", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
       sub = "Clic : noter chaque partie (durée, victoire, honneur, points de rang). Aussi dans Réglages.",
@@ -361,19 +386,29 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { title = "Joue une partie : elle sera notée ici", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
       sub = "Honneur et points de rang gagnés à l'heure, pour chaque champ de bataille." }
   end
+  end
+  local function capRow()
   -- Honneur près du plafond : au-delà, ce qui est gagné est perdu
   if ns.isNum(p.honor) and ns.isNum(p.honorMax) and p.honor >= p.honorMax * 0.9 then
     list[#list + 1] = { title = ns.Tr("Honneur presque au plafond"), titleColor = { 1, 0.45, 0.45 }, quality = 1, noWish = true,
       icon = "Interface\\Icons\\INV_Misc_Coin_02", right = int(p.honor) .. " / " .. int(p.honorMax),
       sub = ns.Tr("Au-delà, ce que tu gagnes est perdu : dépense-le chez les intendants.") }
   end
-  if ns:ConfortOn("bgStats") then
+  end
+  local function playedRow()
+  if not noted then return end
     local today, week = ns:BGDays()
     if week.n > 0 then
       list[#list + 1] = { title = "Tes parties", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_02",
         sub = string.format(ns.Tr("Aujourd'hui : %d (%d gagnées) · Cette semaine : %d (%d gagnées)"), today.n, today.w, week.n, week.w),
         right = int(week.honor) .. " " .. ns.Tr("honneur"), right2 = ns.Tr("cette semaine") }
     end
+  end
+  -- Quêtes JcJ de la semaine
+  local function questRows()
+    if not noted then return end
+    list[#list + 1] = { header = "Quêtes JcJ de la semaine" }
+    local head = #list
     local q = ns.BGWeekly and ns:BGWeekly()
     if q then
       local state = q.done and "faite cette semaine" or q.ready and "prête à rendre" or q.taken and "en cours" or "pas encore prise"
@@ -393,6 +428,7 @@ PAGE_FUNCS.pvp = function()
             .. (foh.done > 0 and (" · " .. string.format(ns.Tr(foh.done > 1 and "%d faites" or "%d faite"), foh.done)) or "") }
       end
     end
+    if #list == head then list[head] = nil end
   end
   -- Un champ de bataille par ligne, le plus rentable en haut : victoires, durée d'une partie, file, et ce qu'il
   -- rapporte à l'heure file comprise ; le détail (par partie, par heure) au survol
@@ -400,6 +436,7 @@ PAGE_FUNCS.pvp = function()
   local function dec(v) return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ns.LANG == "en" and "." or ",")) end
   -- (durée d'une partie d'après le jeu ; rien tant qu'aucune n'a été mesurée)
   local function game(v) return v and (" · " .. string.format(ns.Tr("partie moyenne %s"), mins(v))) or "" end
+  local function allRow()
   if #bgs > 1 then
     local n, w, dsum, dn, wsum, wn = 0, 0, 0, 0, 0, 0
     for _, x in ipairs(bgs) do
@@ -411,7 +448,11 @@ PAGE_FUNCS.pvp = function()
       sub = string.format(ns.Tr(n > 1 and "%d parties · %.0f %% gagnées" or "%d partie · %.0f %% gagnées"), n, w / n * 100) .. game(dn > 0 and dsum / dn)
         .. (wn > 0 and (" · " .. ns.Tr("file") .. " " .. mins(wsum / wn)) or "") }
   end
+  end
+  -- only : seulement ce qui vaut cette semaine (la page d'accueil du JcJ)
+  local function bgRows(only)
   for _, x in ipairs(bgs) do
+    if not only or x.current ~= false then
     local best = (x.bestHonor and x.bestPts) and "le plus rentable" or x.bestHonor and "le plus d'honneur" or x.bestPts and "le plus de points de rang" or nil
     local hq, pq = x.honorHQ or x.honorH, x.ptsHQ or x.ptsH
     local pqGuess = not pq and x.ptsExpH
@@ -444,7 +485,10 @@ PAGE_FUNCS.pvp = function()
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
       right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }
+    end
   end
+  end
+  local function alteracRows()
   -- Quêtes de la vallée d'Alterac : l'étape où tu en es de chaque suite, ce qui est fini regroupé (AlteracQuetes.lua)
   local av = ns.AlteracQuests and ns.AlteracQuests(p.horde and "H" or "A")
   if av and (#av.rows > 0 or #av.done > 0) then
@@ -468,18 +512,20 @@ PAGE_FUNCS.pvp = function()
         sub = table.concat(av.done, " · "), tip = ns.Tr("Quêtes de la vallée d'Alterac"), tipLines = av.done }
     end
   end
+  end
+  local function lifeRows()
   -- Depuis toujours, d'après le jeu (19/12/2026 : « historique d'avant ? et pareil pour les autres champs de bataille ? ») :
   -- ses statistiques comptent toutes tes parties, même avant l'addon et sans l'option des parties notées
   local BG_NAMES = { [529] = "Bassin d'Arathi", [489] = "Goulet des Chanteguerres", [30] = "Vallée d'Alterac", [2997] = "Îles des Sombrelances" }
-  local lifeRows = {}
+  local lived = {}
   for _, map in ipairs(ns.BG_LIFE_MAPS or {}) do
     local L = ns.BGLifetime and ns.BGLifetime(map)
-    if L then lifeRows[#lifeRows + 1] = { map = map, L = L } end
+    if L then lived[#lived + 1] = { map = map, L = L } end
   end
-  table.sort(lifeRows, function(a, b) return a.L.n > b.L.n end)
-  if #lifeRows > 0 then
+  table.sort(lived, function(a, b) return a.L.n > b.L.n end)
+  if #lived > 0 then
     list[#list + 1] = { header = ns.Tr("Depuis toujours") }
-    for _, e in ipairs(lifeRows) do
+    for _, e in ipairs(lived) do
       local L = e.L
       list[#list + 1] = { title = ns.Tr(BG_NAMES[e.map]), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
         art = BG_ART[e.map], artFmt = BG_FMT[e.map],
@@ -488,6 +534,8 @@ PAGE_FUNCS.pvp = function()
         right = int(L.w) .. " / " .. int(L.n), right2 = ns.Tr("victoires") }
     end
   end
+  end
+  local function numberRows()
   -- Tes chiffres de partie (tableau des scores, noté à la fin de chaque partie)
   local avg, rec, last
   if ns.BGMine then avg, rec, last = ns:BGMine() end
@@ -511,7 +559,7 @@ PAGE_FUNCS.pvp = function()
       list[#list + 1] = { title = ns.Tr("Tes records"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_01",
         sub = table.concat(parts, " · "), tip = ns.Tr("Tes records"), tipLines = tip }
     end
-    for i = 1, math.min(5, #(last or {})) do
+    for i = 1, math.min(10, #(last or {})) do
       local g = last[i]
       if g.kb or g.dmg then
         local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
@@ -523,22 +571,15 @@ PAGE_FUNCS.pvp = function()
       end
     end
   end
-  list[#list + 1] = { header = "Monnaies" }
-  if #p.currencies == 0 then
-    list[#list + 1] = { title = "Honneur et marques : ouvre l'onglet Monnaies du personnage une fois", quality = 1, noWish = true,
-      icon = "Interface\\Icons\\INV_Misc_Coin_01", sub = "Le jeu ne fournit la liste qu'après son premier affichage." }
   end
-  for _, c in ipairs(p.currencies) do
-    list[#list + 1] = { title = c.name, quality = 1, icon = c.icon or "Interface\\Icons\\INV_Misc_Coin_01", noWish = true,
-      right = int(c.qty) .. ((ns.isNum(c.max) and c.max > 0) and (" / " .. int(c.max)) or ""),
-      pct = (ns.isNum(c.max) and c.max > 0) and (c.qty / c.max * 100) or nil }
-  end
+  local function repRows()
   list[#list + 1] = { header = "Réputations des champs de bataille" }
   for _, r in ipairs(p.reps) do
     list[#list + 1] = { title = r.name, quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), noWish = true,
       sub = (ns.FactionName and ns.FactionName(r.id)) or "", right = r.label or "inconnue" }
   end
-
+  end
+  local function gearRows()
   -- Tes pièces JcJ : la meilleure de chaque emplacement, dans l'ordre des rangs
   local gear, seen = {}, {}
   for _, g in ipairs(ns:PvPGear()) do
@@ -552,18 +593,35 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { header = "Pièces JcJ pour toi", count = #gear, col = 2 }
     for _, g in ipairs(gear) do
       local ok = g.rank <= p.rank
-      list[#list + 1] = { id = g.d.id, col = 2, sub = FrEn("Rang ", "Rank ") .. g.rank .. (ok and FrEn(" · à ta portée", " · within reach") or ""),
+      list[#list + 1] = { id = g.d.id, col = 2, sub = FrEn("Rang ", "Rank ") .. g.rank .. (ok and (ns.PvPCanBuy(g.d) and FrEn(" · à ta portée", " · within reach") or FrEn(" · rang atteint", " · rank reached")) or ""),
         right = string.format("+%.1f", g.gain), rightColor = { 0.12, 1, 0.2 }, right2 = string.format("+%.0f %%", g.pct) }
     end
   end
-  local G = ns:GuildPvP()
-  if #G > 0 then
-    list[#list + 1] = { header = "Guilde (membres avec l'addon)", count = #G, col = 2 }
-    for i, m in ipairs(G) do
-      if i > 30 then break end
-      list[#list + 1] = { title = i .. ". " .. ns:PvPRankedName(m.name, m.rank, p.horde), titleColor = classColor(m.class), quality = 1, badge = m.rank, horde = p.horde, noWish = true, col = 2,
-        sub = m.rank > 0 and ("rang " .. m.rank) or m.unsure and "rang pas encore reçu" or "sans rang", right = int(m.hk), right2 = "victoires" }
+  end
+
+  if SUB == "bg" then
+    list[#list + 1] = { header = "Champs de bataille" }
+    optionRows(); allRow(); bgRows(); questRows(); alteracRows(); lifeRows(); repRows()
+  elseif SUB == "games" then
+    list[#list + 1] = { header = "En bref" }
+    optionRows(); playedRow(); allRow(); numberRows(); hkRows()
+  else
+    -- À gauche : où jouer cette semaine ; à droite : ce qu'il faut réunir, puis tes meilleures pièces
+    capRow()
+    list[#list + 1] = { header = "Champs de bataille" }
+    optionRows(); bgRows(true); questRows()
+    local other = ns:PlanForKey() and true or false
+    local w = ns.PvPWantOf(ns:HubWishlist(), other)
+    list[#list + 1] = { header = FrEn("À réunir", "To gather"), count = #w.list > 0 and #w.list or nil, col = 2 }
+    local coins = ns._WantRows(w, other, 2)
+    for _, r in ipairs(coins) do r.onClick = function() ns._ShopOpen("goal") end; list[#list + 1] = r end
+    if #coins == 0 then
+      list[#list + 1] = { key = "goal", quality = 1, noWish = true, col = 2, icon = "Interface\\Icons\\INV_Misc_Note_02",
+        title = #w.list > 0 and FrEn("Rien à réunir", "Nothing left to gather") or FrEn("Choisis tes récompenses", "Pick your rewards"),
+        sub = #w.list > 0 and FrEn("Tu as déjà tout ce que tu veux.", "You already have everything you want.") or FrEn("Honneur et marques à réunir s'additionneront ici.", "The honor and marks you need will add up here."),
+        onClick = function() ns._ShopOpen("goal") end }
     end
+    gearRows()
   end
   showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")
 end

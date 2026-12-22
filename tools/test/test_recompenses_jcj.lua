@@ -48,13 +48,59 @@ end
 check("« à ta portée » : assez d'honneur, de marques et de rang", bad == 0 and near > 0, near)
 check("seulement ce que ta classe porte", wear == 0, wear)
 check("autres objets du vendeur : la monture, à ta portée", g[OTHER] and g[OTHER][1].id == 29466 and g[OTHER][1].right == "à ta portée")
--- En tête : ce qu'il reste à réunir pour l'armure épique et les armes choisies
-local goal = g["Ce qu'il te reste à réunir"]
-check("armure épique : 0/8, tout le prix", goal and goal[1].right == "0/8" and goal[1].sub:find("60291 honneur", 1, true), goal and goal[1].sub)
-check("aucune arme choisie : comment faire", goal[2].sub:find("Clic droit", 1, true))
-ns:Wishlist()[272594] = true; bag[272531] = 1; g = page(); goal = g["Ce qu'il te reste à réunir"]
-check("arme choisie : son prix ; casque épique eu : 1/8", goal[2].right == "1" and goal[2].sub:find("10 marques Sombrelances", 1, true) and goal[1].right == "1/8", goal[2].sub)
-goal[2].onClick(); g = {}
-for _, r in ipairs(WFOHubFrame.list) do if r.header then g[#g + 1] = r.header end end
-check("clic : les armes du rang 14 seulement", g[1]:find("^Rang 14") and (g[2] == nil or not g[2]:find("^Rang")), table.concat(g, " / "))
+-- Sous-menu : une ligne par vue dans la liste de gauche (23/12/2026)
+local hub = WFOHubFrame
+local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers() end
+local function read()
+  local out, cur = {}, nil
+  for _, r in ipairs(hub.list) do if r.header then cur = {}; out[r.header] = cur; out[#out + 1] = r.header elseif cur then cur[#cur + 1] = r end end
+  return out
+end
+local function plain(x) return (tostring(x):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+nav("pvpshop:seals")
+local ids, wishable = 0, true
+for _, r in ipairs(hub.list) do if r.id then ids = ids + 1; if r.noWish then wishable = false end end end
+check("Sceaux : les huit, ajoutables aux souhaits", ids == 8 and wishable and hub.pageTitle._text == "Récompenses JcJ · Sceaux", ids)
+check("la vue ouverte allumée, pas sa page", hub.navButtons["pvpshop:seals"].active and hub.navButtons.pvpshop.subOn == true)
+nav("pvpshop:arms"); local badArm = 0
+for _, r in ipairs(hub.list) do local d = r.id and ns.DBItem(r.id); if d and d.cls ~= 2 and d.loc ~= "INVTYPE_SHIELD" and d.loc ~= "INVTYPE_HOLDABLE" and not d.loc:find("RANGED") and d.loc ~= "INVTYPE_RELIC" then badArm = badArm + 1 end end
+check("Armes : que des armes", #hub.list > 3 and badArm == 0, badArm)
+nav("pvpshop:other"); check("Autres objets : la monture", read()["Autres objets des vendeurs"][1].id == 29466)
+-- Retour en arrière : la vue d'avant, puis la page entière sans filtre
+check("Précédent : revient à la vue d'avant", ns._HubGo(-1) and hub.navButtons["pvpshop:arms"].active)
+nav("pvpshop"); check("clic sur Récompenses : la page entière", hub.navButtons.pvpshop.subOn == false and #read() > 6, #read())
+-- À réunir
+nav("pvpshop:goal"); local g2 = read()
+check("rien de choisi : comment faire", g2["Choisis ce que tu veux"] ~= nil and g2["Ton armure épique · 0/8"] ~= nil, table.concat(g2, " / "))
+local w = ns:Wishlist()
+-- Un sceau seul, puis avec une arme : l'honneur s'additionne
+local row; nav("pvpshop:seals"); for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.id == 275241 then row = r end end
+row._scripts.OnClick(row, "RightButton"); check("clic droit sur un sceau : dans tes souhaits", w[275241] == true)
+w[272594] = true; nav("pvpshop:goal"); g2 = read()
+local t = g2["Pour tout ce que tu veux"]
+check("sceau + arme : 14 650 honneur, 10 marques", plain(t[1].right) == "15559 / 14650" and t[1].sub == "Réuni" and t[2].right == "0 / 10" and t[2].sub:find("4 victoires", 1, true), t[1].right .. " " .. t[2].sub)
+-- L'épique qui se sert du sceau voulu : compté une seule fois
+local epic; for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id); local c = d and d.src and ns.PvPCost(d); if c and c.seal and c.seal[1] == 275241 and ns:CanWear(d, 60) and d.fac ~= 1 then epic = epic and math.min(epic, id) or id end end
+w[272594] = nil; w[epic] = true
+check("sceau et épique du même emplacement : un seul sceau compté", ns.PvPWantOf(w).honor == ns.PvPCost(ns.DBItem(epic)).honor, ns.PvPWantOf(w).honor)
+bag[275241] = 1; check("sceau déjà là : il ne reste que la bleue", ns.PvPWantOf(w).honor == ns.PvPCost(ns.DBItem(epic)).honor and ns.PvPWantOf(w).honor == 9000, ns.PvPWantOf(w).honor); bag[275241] = nil
+wipe(w); w[29466] = true; check("monture du vendeur : comptée aussi", ns.PvPWantOf(w).honor == 8000 and ns.PvPWantOf(w).marks[20559] == 30)
+-- Toute l'armure épique d'un clic
+wipe(w); nav("pvpshop:goal"); for _, r in ipairs(hub.list) do if r.key == "goal:epic" then r.onClick() end end
+local n = 0; for _ in pairs(w) do n = n + 1 end
+check("toute l'armure épique : huit pièces voulues, un seul total", n == 8 and plain(read()["Pour tout ce que tu veux"][1].right):find("/ 75850", 1, true), read()["Pour tout ce que tu veux"][1].right)
+nav("pvpshop"); check("page entière : le total en tête", read()["À réunir"][1].right == "8" and read()["À réunir"][1].sub:find("60291 honneur", 1, true), read()["À réunir"][1].sub)
+-- Les autres pages : liste de souhaits et recherche d'équipement
+wipe(w); w[275241] = true; w[272594] = true
+ns:ShowHub("wish"); RunTimers()
+local seal; for _, r in ipairs(hub.list) do if r.id == 275241 then seal = r end end
+check("liste de souhaits : le sceau, son prix et le total", seal and plain(seal.sub):find("2650 honneur", 1, true) and hub.list[1].header:find("^À farmer"), hub.list[1].header)
+ns:ShowHub("gear"); RunTimers(); hub.topTab = nil
+seal = nil; for _, r in ipairs(ns._PlanLists.wish()) do if r.id == 275241 then seal = r end end
+check("page Équipement : le sceau aussi", seal ~= nil and seal.right == "Sceau")
+hub.planTab = "wish"; if ns._PlanList then local ok, e = pcall(ns._PlanList); check("liste de la page Équipement dessinée", ok, not ok and e or nil) end
+check("action d'un objet hors de la base : pas d'erreur", not ns.SetPieceAction or pcall(ns.SetPieceAction, 275241))
+ns:ShowHub("pvp"); RunTimers()
+local home = read(); check("Mon JcJ : ce qu'il faut réunir, clic vers la vue", home["À réunir"] and home["À réunir"][1].title == "Honneur" and home["À réunir"][1].pct ~= nil)
+home["À réunir"][1].onClick(); check("… ouvre À réunir", hub.page == "pvpshop" and hub.navButtons["pvpshop:goal"].active)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

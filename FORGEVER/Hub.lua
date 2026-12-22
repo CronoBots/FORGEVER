@@ -140,7 +140,7 @@ ns._SUBJECTS = { perso = {
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
-  { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "pvpshop", "g:pvp" } },
+  { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "achievements", "heritage" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
@@ -3309,6 +3309,8 @@ local function topButton(bar, n)
   b:SetScript("OnClick", n.click or function(_, btn)
     if btn == "RightButton" then if HX.togglePin then HX.togglePin(n[1]) end return end -- (Navigation.lua)
     if n[1] == "recipes" and ns._CraftAll then ns._CraftAll() return end -- (toutes les recettes)
+    if n[1] == "pvp" and ns._PvpHome then ns._PvpHome() return end -- (JcJ : clic sur la page, sa première vue, sans filtre)
+    if n[1] == "pvpshop" and ns._ShopHome then ns._ShopHome() return end
     if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
     ns:ShowHub(n[1])
   end)
@@ -3399,6 +3401,7 @@ function HX.fillNav(f)
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
   if f.navButtons.pets then f.navButtons.pets.navName, f.navButtons.pets.subOn = "Familiers", false end
+  for _, k in ipairs({ "pvp", "pvpshop" }) do if f.navButtons[k] then f.navButtons[k].subOn = false end end
   if f.page == "settings" then
     f.subject = false
     if ns._SettingsRow then for _, b in ipairs(ns._SettingsRow()) do b:Show(); bar.row[#bar.row + 1] = { b = b } end end
@@ -3423,12 +3426,13 @@ function HX.fillNav(f)
       b:Show(); bar.row[#bar.row + 1] = { b = b }
       -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
       local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines
+        or k == "pvp" and ns._PvpLines or k == "pvpshop" and ns._ShopLines
       if parts then
         local own = k == "pets" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
         if own then b.navName = "Vue d'ensemble" end
         for _, g in ipairs(parts()) do
           if own and g.cut then addSep() end
-          if own and g.on then b.subOn = true end
+          if (own or g.solo) and g.on then b.subOn = true end -- (solo : seule la vue ouverte s'allume, pas sa page)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
           if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own, true; bar.buttons[key] = c end
