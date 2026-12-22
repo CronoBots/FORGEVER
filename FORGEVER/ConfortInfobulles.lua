@@ -51,7 +51,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
   { key = "setQuick", label = "Maj + clic droit : dans un ensemble", desc = "Sur une pièce de tes sacs : la mettre et la garder dans l'ensemble de ta spé, ou la garder pour un autre ensemble. Tu es prévenu si elle va se lier à toi.", def = false, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
-  { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
+  { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…).", hide = ns.ClassHide("HUNTER", "PALADIN", "SHAMAN", "DRUID") },
 }, 20)
 ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },

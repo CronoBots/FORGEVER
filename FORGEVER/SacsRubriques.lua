@@ -469,11 +469,19 @@ end
 -- une rubrique y reste. Clic sur une marque ou sur les munitions : leurs cases reviennent, jusqu'à la fermeture du sac.
 local HONOR_MARKS = { [19322] = true, [20558] = true, [20559] = true, [20560] = true, [274895] = true } -- (sans les étendards, qui s'utilisent)
 local HONOR_CUR = 1792 -- (« Points d'honneur », CurrencyTypes du client Forever)
-local low = { ammo = {}, marks = {}, slots = 0 } -- nombre par objet ; cases des carquois et gibernes
-local reveal = {} -- ammo, marks : remontrés dans le sac
-local function lowOn(k) return ns:ConfortOn(k == "ammo" and "bagLowAmmo" or "bagLowMoney") end
+local SHARD = 6265 -- (fragment d'âme : une case chacun, le sac d'âme dit combien il en tient)
+local low = { ammo = {}, marks = {}, regs = {}, slots = 0, souls = 0 } -- nombre par objet ; cases des carquois et gibernes
+local reveal = {} -- ammo, marks, regs : remontrés dans le sac
+local function lowOn(k) return ns:ConfortOn(k == "marks" and "bagLowMoney" or "bagLowAmmo") end
+-- Composants de la classe connectée (22/12/2026, « optimisé pour la classe du joueur connecté » ; liste : ConfortBarre.lua)
+local function myReagents() return (ns.CLASS_REAGENTS or {})[select(2, UnitClass("player")) or ""] or {} end
+local function isReagent(id)
+  for _, r in ipairs(myReagents()) do if r == id then return true end end
+  return false
+end
 local function lowKind(info, cat)
   if cat == "ammo" then return lowOn("ammo") and "ammo" or nil end
+  if info and cat ~= "marks" and isReagent(info.itemID) then return lowOn("regs") and "regs" or nil end
   if cat ~= "marks" or not lowOn("marks") then return nil end
   if HONOR_MARKS[info.itemID] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
 end
@@ -518,7 +526,7 @@ local function sorted(list)
   table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
   return out
 end
-local cells, ammoCell = {}, nil
+local cells, ammoCell, regCells = {}, nil, {}
 local function newCell()
   local b = CreateFrame("Button", nil, win); b:SetHeight(16); b:SetFrameLevel(win:GetFrameLevel() + 5)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(14, 14); b.icon:SetPoint("LEFT"); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -530,7 +538,7 @@ local function newCell()
     if not x then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if x.cur then pcall(GameTooltip.SetCurrencyByID, GameTooltip, x.cur)
-    elseif x.kind == "marks" then pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
+    elseif x.id then pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
     else
       ns.TrAdd(GameTooltip, "Munitions", 1, 0.82, 0)
       for _, a in ipairs(sorted(low.ammo)) do
@@ -567,6 +575,22 @@ local function drawLow()
     ammoCell:ClearAllPoints(); ammoCell:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, 6)
     fill(ammoCell, { kind = "ammo", icon = ammo[1] and itemIconOf(ammo[1].id) or low.icon or "Interface\\Icons\\INV_Misc_Quiver_09" }, total .. (low.slots > 0 and "/" .. low.slots * (stack or 200) or ""))
   elseif ammoCell then ammoCell:Hide() end
+  -- Composants de ta classe, à la suite, dans l'ordre de la liste
+  local left, at, nReg = ammoCell and ammoCell:IsShown() and ammoCell.w + 12 or 0, ammoCell and ammoCell:IsShown() and ammoCell or nil, 0
+  if lowOn("regs") then
+    for _, id in ipairs(myReagents()) do
+      local n, holds = low.regs[id], id == SHARD and low.souls or 0
+      if n or holds > 0 then
+        nReg = nReg + 1
+        local b = regCells[nReg] or newCell(); regCells[nReg] = b
+        fill(b, { kind = "regs", id = id, icon = itemIconOf(id) }, (n or 0) .. (holds > 0 and "/" .. holds or ""))
+        b:ClearAllPoints()
+        if at then b:SetPoint("LEFT", at, "RIGHT", 12, 0) else b:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, 6) end
+        at, left = b, left + b.w + 12
+      end
+    end
+  end
+  for i = nReg + 1, #regCells do regCells[i]:Hide() end
   local list, rows = {}, 0
   if lowOn("marks") then
     -- (de droite à gauche, en partant de l'argent)
@@ -575,7 +599,7 @@ local function drawLow()
     for i = #cur, 1, -1 do list[#list + 1] = cur[i] end
   end
   local room = COLS * (SIZE + GAP) - GAP
-  local used, prev = textW(win.money) + 12 + (ammoCell and ammoCell:IsShown() and ammoCell.w + 12 or 0), win.money
+  local used, prev = textW(win.money) + 12 + left, win.money
   for i, x in ipairs(list) do
     local b = cells[i] or newCell(); cells[i] = b
     fill(b, x, tostring(x.n))
@@ -591,11 +615,11 @@ end
 -- En combat, seuls les nombres changent (les cases ne peuvent pas bouger)
 local function countLow()
   if not (C_Item and C_Item.GetItemCount) then return end
-  for _, l in ipairs({ low.ammo, low.marks }) do
+  for _, l in ipairs({ low.ammo, low.marks, low.regs }) do
     for id in pairs(l) do local ok, n = pcall(C_Item.GetItemCount, id); if ok and ns.isNum(n) then l[id] = n end end
   end
 end
-ns._BagLow = function() return ammoCell, cells end -- (tests)
+ns._BagLow = function() return ammoCell, cells, regCells end -- (tests)
 
 -- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
 local laidOut = false
@@ -606,7 +630,7 @@ function layout()
   for _, o in ipairs(list0) do groups[o[1]] = {} end
   local free = 0
   merged = {}
-  low = { ammo = {}, marks = {}, slots = 0 }
+  low = { ammo = {}, marks = {}, regs = {}, slots = 0, souls = 0 }
   local stackOn, freeOne = ns:ConfortOn("bagStack"), ns:ConfortOn("bagFreeOne")
   for _, bag in ipairs(bags()) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
@@ -623,6 +647,7 @@ function layout()
       reserved[bag] = okT and icon or nil
     end
     if special == "ammo" then low.slots = low.slots + n; low.icon = reserved[bag] end
+    if family == 4 then low.souls = low.souls + n end
     for slot = 1, n do
       local b = button(bag, slot)
       if b then

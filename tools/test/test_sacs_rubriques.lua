@@ -247,6 +247,24 @@ do
   local W, h, h2 = ns._BagWindow, 0, 0; local sh = W.SetHeight; W.SetHeight = function(self, v) h2 = v; return sh(self, v) end
   local many = ns.db.bagCur; ns.db.bagCur = {}; ns._BagViewLayout(); h = h2; ns.db.bagCur = many; ns._BagViewLayout(); W.SetHeight = sh
   check("beaucoup de monnaies : la fenêtre s'agrandit", h2 > h, h .. " " .. h2)
+  -- Composants de la classe connectée : fragments d'âme du démoniste (12, sac d'âme de 16 places), runes du mage
+  do
+    local wasU, items, slots, free = UnitClass, ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots
+    local who = "WARLOCK"; UnitClass = function() return who, who end
+    ITEMS = { [0] = { { 17031, 1, 7, 4 } }, [1] = {} }
+    for i = 1, 12 do ITEMS[1][i] = { 6265, 1, 7, 1 } end
+    C_Container.GetContainerNumFreeSlots = function(b) if b == 1 then return 4, 4 end return 5, 0 end
+    ns._BagViewLayout()
+    local _, _, regs = ns._BagLow()
+    check("démoniste : 12/16 fragments en bas, la rune du mage reste dans le sac", regs[1]:IsShown() and regs[1].text:GetText() == "12/16" and not (regs[2] and regs[2]:IsShown())
+      and not ids("other"):find("6265"), regs[1] and regs[1].text:GetText())
+    regs[1]:GetScript("OnClick")(regs[1]); check("clic : ils reviennent", regs[1].text:GetText() == "12/16" and #ns._BagViewGroups.other + #(ns._BagViewGroups.prof or {}) >= 12)
+    regs[1]:GetScript("OnClick")(regs[1])
+    who = "MAGE"; ns._BagViewLayout()
+    check("mage : sa rune en bas", regs[1].text:GetText() == "4" and not (regs[2] and regs[2]:IsShown()), regs[1].text:GetText())
+    UnitClass, ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = wasU, items, slots, free
+    ns._BagViewLayout()
+  end
   ns:SetConfort("bagLowMoney", false); ns:SetConfort("bagLowAmmo", false); RunTimers()
   check("recoupé : le bas du sac redevient simple", low() == "" and not ammo:IsShown() and #ns._BagViewGroups.marks == 3, low())
   ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.GetContainerItemInfo, C_CurrencyInfo = wasI, wasN, wasF, wasInfo, wasC

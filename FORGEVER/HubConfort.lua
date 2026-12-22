@@ -181,7 +181,7 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
-  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit" }
+  "lmRecipesMini", "hubPad", "tomeTip", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "bagSectionsEdit", "homeClass" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)
@@ -462,7 +462,7 @@ ns._SearchAlso = ALSO
 -- d'abord ») : ce qu'un joueur cherche en premier ; le reste derrière « Plus de réglages ». Sujet absent : court, tout est
 -- montré. Les réglages fins d'une aide allumée : derrière son bouton « Options ».
 local ESSENTIAL = {
-  general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile" },
+  general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile", "profileByClass" },
   combat = { "buffReminder", "threatBar", "breathAlert", "hideErrors", "classColors", "trinketBar" },
   equip = { "bagArrows", "charSheet", "gearScore", "setPrompt", "durability" },
   infobulles = { "tooltip", "tooltipBis", "itemCounts", "npcLoot", "bossDrops", "tipMouse" },

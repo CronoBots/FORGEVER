@@ -218,7 +218,7 @@ ns.SETTINGS_LAYOUT = LAYOUT
 local function scalar(v) local t = type(v); return t == "boolean" or t == "number" or t == "string" end
 -- Copie d'une table de la sauvegarde : seulement des valeurs simples et des tables, 5 niveaux au plus
 local function copy(v, depth)
-  if type(v) ~= "table" then return scalar(v) and v or nil end
+  if type(v) ~= "table" then if scalar(v) then return v end return nil end -- (« coupé » compris)
   depth = depth or 0
   if depth > 5 then return nil end
   local t = {}
@@ -440,16 +440,39 @@ local function swap(name)
   ns.db.profileLive = name ~= DEFAULT and name or nil
   return true
 end
+-- Un profil par classe (22/12/2026, choix « Réglages séparés par classe ») : allumé, un personnage sans profil choisi prend
+-- celui de sa classe, fait à sa première connexion d'une copie du profil par défaut. ns.db.profileClass[classe] = nom.
+local function byClass() return ns.db.profileByClass == true end
+local function classNames() ns.db.profileClass = type(ns.db.profileClass) == "table" and ns.db.profileClass or {}; return ns.db.profileClass end
+-- (allumé : « Par défaut » choisi exprès est retenu, sinon la classe reprendrait la main)
 local function setChoice(name)
-  local v = name ~= DEFAULT and name or nil
+  local v = (name ~= DEFAULT or byClass()) and name or nil
   if ns.charKey then choices()[ns.charKey] = v end
   local g = myGuid()
   if g then guids()[g] = v end
 end
-local function wanted()
-  local name = (ns.charKey and choices()[ns.charKey]) or (myGuid() and guids()[myGuid()]) or DEFAULT
-  if not exists(name) then setChoice(DEFAULT); name = DEFAULT end
+local freeName
+-- Profil de la classe connectée, créé s'il manque ; nil si le jeu ne dit pas encore la classe
+local function classProfile()
+  local label, class = UnitClass("player")
+  if not ns.isStr(class) then return nil end
+  local name = classNames()[class]
+  if name and exists(name) then return name end
+  name = freeName(ns.isStr(label) and label or class)
+  profiles()[name] = copy(live() ~= DEFAULT and profiles()[DEFAULT] or nil) or snapshot()
+  classNames()[class] = name
   return name
+end
+local function wanted()
+  local name = (ns.charKey and choices()[ns.charKey]) or (myGuid() and guids()[myGuid()]) or nil
+  if name and not exists(name) then
+    if ns.charKey then choices()[ns.charKey] = nil end
+    if myGuid() then guids()[myGuid()] = nil end
+    name = nil
+  end
+  if name then return name end
+  if byClass() then return classProfile() or live() end
+  return DEFAULT
 end
 -- Reprise de l'ancien addon (ImportOneForAll.lua) : un profil rangé sous son nom s'il n'existe pas encore, fait des
 -- réglages en place et de ceux du profil de là-bas ; le choix du personnage, s'il n'en a pas fait ici (pris à la
@@ -504,14 +527,14 @@ function ns.RenameProfile(old, new)
   if old == DEFAULT or not new or exists(new) or not exists(old) then return nil end
   if old == live() then ns.db.profileLive = new
   else local p = profiles(); p[new], p[old] = p[old], nil end
-  for _, t in ipairs({ choices(), guids() }) do for k, v in pairs(t) do if v == old then t[k] = new end end end
+  for _, t in ipairs({ choices(), guids(), classNames() }) do for k, v in pairs(t) do if v == old then t[k] = new end end end
   return new
 end
 -- Supprimer : jamais « Par défaut » ni celui en place ; ceux qui s'en servaient reviennent à « Par défaut »
 function ns.DeleteProfile(name)
   if name == DEFAULT or name == live() or not profiles()[name] then return false end
   profiles()[name] = nil
-  for _, t in ipairs({ choices(), guids() }) do for k, v in pairs(t) do if v == name then t[k] = nil end end end
+  for _, t in ipairs({ choices(), guids(), classNames() }) do for k, v in pairs(t) do if v == name then t[k] = nil end end end
   return true
 end
 -- Changer de profil : demandé, puis l'interface se recharge (tout repart avec les nouveaux réglages)
@@ -523,7 +546,7 @@ function ns.UseProfile(name)
   return true
 end
 -- Un nom libre à partir d'un autre (« Thrall », « Thrall 2 »…)
-local function freeName(base)
+function freeName(base)
   base = cleanName(base) or ns.FrEn("Profil", "Profile")
   local name, i = base, 1
   while exists(name) do i = i + 1; name = base .. " " .. i end
@@ -535,7 +558,21 @@ local function refreshOptions()
   for i = #PROFILE_OPTS, 1, -1 do PROFILE_OPTS[i] = nil end
   for i, n in ipairs(ns.ProfileNames()) do PROFILE_OPTS[i] = { n, label(n) } end
 end
+-- Allumer : tout de suite pour ce personnage, sans rien changer à l'écran (sa classe part d'une copie) ; une classe qui a
+-- déjà ses réglages les reprend au rechargement. Couper : retour au profil par défaut, au rechargement aussi.
+function ns.SetProfileByClass(on)
+  if (on and true or false) == byClass() then return end
+  ns.db.profileByClass = on and true or nil
+  local _, class = UnitClass("player")
+  local had = classNames()[class or ""]
+  local go = wanted()
+  if go == live() then return end
+  if on and not had and live() == DEFAULT then swap(go)
+  else ns.Notice("Ce sera en place au prochain rechargement de l'interface.") end
+end
 ns.ConfortDefine("general", "Profils", {
+  { key = "profileByClass", def = false, noReset = true, label = "Des réglages pour chaque classe", desc = "Chaque classe garde les siens, à partir d'une copie de ceux d'aujourd'hui. Un personnage à qui tu as choisi un profil garde le sien.",
+    get = function() return ns.db ~= nil and byClass() end, set = function(v) ns.SetProfileByClass(v) end },
   { key = "profile", kind = "choice", options = PROFILE_OPTS, def = DEFAULT, noReset = true, label = "Profil de ce personnage", desc = "Chaque personnage garde ses réglages, son thème et la place de ses fenêtres. En changer recharge l'interface.",
     get = function() if ns.db then refreshOptions() end return ns.CurrentProfile() end, set = function(v) ns.UseProfile(v) end },
   { key = "profileNew", kind = "action", button = "Nouveau…", label = "Nouveau profil", desc = "Une copie de tes réglages actuels, sous un autre nom, pour ce personnage.",

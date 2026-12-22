@@ -337,6 +337,7 @@ local REAGENTS = {
   WARLOCK = { 6265 }, SHAMAN = { 17030 }, PALADIN = { 17033, 21177 }, ROGUE = { 5140, 5530 }, PRIEST = { 17029, 17028 },
   MAGE = { 17020, 17031, 17032 }, DRUID = { 17026, 17038, 17037, 17036, 17035, 17034 },
 }
+ns.CLASS_REAGENTS = REAGENTS -- (bas du sac, accueil)
 local function reagents()
   local out, class = {}, select(2, UnitClass("player"))
   if class == "HUNTER" then

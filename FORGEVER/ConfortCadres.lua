@@ -16,7 +16,7 @@ ns.ConfortDefine("sacs", "Sacs", {
   -- (le nombre lui-même est un réglage du jeu, Échap › Options › Interface : « Places libres dans les sacs » ; retiré
   -- d'ici le 20/12/2026, il ne reste que ce que le jeu ne fait pas)
   { key = "bagSlots", label = "Places libres en rouge quand le sac est presque plein", desc = "Le nombre des places libres sur le sac à dos (réglage du jeu) passe en rouge à 2 places ou moins.", def = false },
-  { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
+  { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true, hide = ns.ClassHide("HUNTER", "WARRIOR", "ROGUE") },
 })
 ns.ConfortDefine("cadres", "Fenêtres FORGEVER", {
   { key = "dragInstant", label = "Déplacer dès le premier pixel", desc = "La fenêtre suit la souris dès que tu appuies sur son titre, sans attendre que tu glisses un peu.", def = false },

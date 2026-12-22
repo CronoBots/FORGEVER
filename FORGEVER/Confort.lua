@@ -54,6 +54,13 @@ ns.CONFORT_TABS = {
 --   more : réglages à droite de la ligne (mêmes champs) · ofa : nom de l'option équivalente de OneForAll
 --   note : fonction qui renvoie une remarque ajoutée à la description
 -- order : place du groupe dans son sujet (50 sans précision, puis l'ordre d'arrivée)
+-- Réglage qui ne sert qu'à certaines classes : hide = ns.ClassHide("HUNTER", …) ; la ligne n'est pas montrée aux autres,
+-- la valeur reste gardée pour tes autres personnages
+function ns.ClassHide(...)
+  local mine = {}
+  for _, c in ipairs({ ... }) do mine[c] = true end
+  return function() local c = select(2, UnitClass("player")); return c ~= nil and not mine[c] end
+end
 local LIST, BY_KEY = {}, {}
 ns.CONFORT_ROWS = LIST
 local SAY_WAIT, sayPlace = {}, nil -- (« Un mot à l'écran », plus bas)

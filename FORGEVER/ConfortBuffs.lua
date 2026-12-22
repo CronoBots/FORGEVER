@@ -398,6 +398,7 @@ local function weaponLeft(slot)
     if x.hasEnchant and x.enchantType ~= 1 then return num(x.timeLeft) and x.timeLeft > 0 and x.timeLeft / 1000 or math.huge end -- (1 : permanent)
   end
 end
+ns._WeaponLeft = weaponLeft -- (accueil : poison ou enchantement d'arme)
 -- Tous les rangs d'un sort (même nom chez les maîtres de toutes les classes) : le jeu ne retrouve un buff par son
 -- numéro que pour le rang posé, et c'est souvent un rang plus haut que le premier (Aura de précision rang 3…)
 local rankIndex

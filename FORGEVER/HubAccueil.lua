@@ -11,6 +11,7 @@ local GAP = 14 -- entre deux cartes
 local PADC = 16 -- marge intérieure d'une carte
 local HERO_W, HEAD_H, CARD_H, COLS = 320, 48, 96, 3
 local LINE = 48 -- hauteur d'une ligne
+local CLASS_H = 54 -- hauteur d'une case « Ta classe »
 local ICON = "Interface\\Icons\\"
 local WARN, BAD, GOOD = { 1, 0.62, 0.3 }, { 1, 0.42, 0.38 }, { 0.36, 0.9, 0.48 }
 
@@ -137,6 +138,96 @@ end
 ns._HomeCards = wantCards -- (tests)
 
 ---------------------------------------------------------------------------
+-- Ta classe (22/12/2026, « optimisé pour la classe du joueur connecté », choix « Accueil selon la classe ») : quatre cases
+-- au plus. D'abord ce qui est propre à la classe (familier, munitions, poisons, fragments, composants), puis la prochaine
+-- quête de classe et le prochain sort. Rien d'inventé : une valeur que le jeu ne donne pas n'a pas de case.
+---------------------------------------------------------------------------
+ns.ConfortDefine("classe", "Sur l'accueil", {
+  { key = "homeClass", label = "Ta classe sur l'accueil", desc = "Ce qui compte pour le personnage connecté : familier, munitions, poisons, fragments d'âme ou composants, prochaine quête de classe et prochain sort.", def = false,
+    changed = function() if hub and hub.page == "home" and hub.IsShown and hub:IsShown() then ns:ShowHub("home") end end },
+})
+local MOODS = { { "Mécontent", BAD }, { "Satisfait", WARN }, { "Heureux", GOOD } }
+local LOW_REAGENT = { [6265] = 3 } -- (en dessous : en orange ; 5 pour les autres)
+local WEAPON = { ROGUE = { 20, "Poisons", "Ability_Poisons" }, SHAMAN = { 10, "Enchantement d'arme", "Spell_Nature_RockBiter" } }
+local MAX_CLASS = 4
+local function classCells()
+  local out = {}
+  local _, class = UnitClass("player")
+  local lvl = UnitLevel("player") or 1
+  local function add(max, title, value, icon, color, page)
+    if #out >= max or not value then return end
+    out[#out + 1] = { title = title, value = value, icon = type(icon) == "string" and not icon:find("\\") and ICON .. icon or icon, color = color,
+      page = page and ns.PageOn(page) and page or nil }
+  end
+  local function try(fn) local ok, a, b = pcall(fn); if ok then return a, b end end
+  if (class == "HUNTER" and lvl >= 10) or class == "WARLOCK" then
+    local has = try(function() return UnitExists("pet") end) == true
+    local name = has and try(function() return (UnitName("pet")) end)
+    name = ns.isStr(name) and name ~= "" and name or nil
+    local mood = class == "HUNTER" and has and ns._PetHappiness and MOODS[try(ns._PetHappiness) or 0]
+    local label = class == "HUNTER" and "Ton familier" or "Ton démon"
+    if not has then add(MAX_CLASS, label, "Pas avec toi", class == "HUNTER" and "Ability_Hunter_BeastCall" or "Spell_Shadow_SummonImp", nil, "pets")
+    else add(MAX_CLASS, mood and name or label, mood and mood[1] or name, class == "HUNTER" and "Ability_Hunter_BeastCall" or "Spell_Shadow_SummonImp", mood and mood[2], "pets") end
+  end
+  if class == "HUNTER" and GetInventoryItemID and try(function() return GetInventoryItemID("player", 0) end) then
+    local n = try(function() return GetInventoryItemCount("player", 0) end)
+    if ns.isNum(n) then add(MAX_CLASS, "Munitions", tostring(n), try(function() return GetInventoryItemTexture("player", 0) end) or "INV_Ammo_Arrow_02", n < 200 and WARN or nil, "bags") end
+  end
+  local w = WEAPON[class]
+  if w and lvl >= w[1] and ns._WeaponLeft then
+    local on, miss = 0, 0
+    for _, slot in ipairs({ 16, 17 }) do
+      local s = try(function() return ns._WeaponLeft(slot) or 0 end)
+      -- (math.huge : pas d'arme, ou le jeu ne le dit pas)
+      if s == 0 then miss = miss + 1 elseif s and s ~= math.huge then on = on + 1 end
+    end
+    if on + miss > 0 then add(MAX_CLASS, w[2], miss == 0 and "En place" or on > 0 and "Il manque une arme" or "Pas en place", w[3], miss == 0 and GOOD or WARN) end
+  end
+  local list = {}
+  for i, id in ipairs((ns.CLASS_REAGENTS or {})[class] or {}) do
+    local n = try(function() return C_Item.GetItemCount(id) end)
+    if ns.isNum(n) then list[#list + 1] = { id = id, n = n, i = i } end
+  end
+  -- (ceux que tu as, sinon le premier de la liste une fois au niveau d'en avoir besoin)
+  local some = false
+  for _, r in ipairs(list) do some = some or r.n > 0 end
+  for _, r in ipairs(list) do
+    if r.n > 0 or (not some and r.i == 1 and lvl >= 20) then
+      local name = try(function() return C_Item.GetItemNameByID(r.id) end)
+      add(2, ns.isStr(name) and name or "Composants", tostring(r.n), try(function() return C_Item.GetItemIconByID(r.id) end) or "INV_Misc_Dust_01",
+        r.n < (LOW_REAGENT[r.id] or 5) and WARN or nil, "bags")
+    end
+  end
+  -- Prochaine quête de classe (page Quêtes de classe)
+  if ns.ClassMilestone and ns.PageOn("cquests") then
+    try(function()
+      local _, _, race = UnitRace("player")
+      for _, m in ipairs((ns.CLASS_QUESTS or {})[class] or {}) do
+        local st = ns:ClassMilestone(m, { tonumber(race) or 1 })
+        if st.next and not st.finished then
+          local t = ns.QuestTitle and ns.QuestTitle(st.next.id)
+          if not ns.isStr(t) or t:find("^Quête n° ") then t = st.next.name end
+          add(MAX_CLASS, "Quête de classe", t, m[3], nil, "cquests")
+          return
+        end
+      end
+    end)
+  end
+  -- Prochain sort du maître : à apprendre maintenant, sinon le suivant avec son niveau
+  if ns.PageOn("trainer") then
+    try(function()
+      local P = ns:TrainerPlan(6)
+      local e = P.now[1] or P.soon[1] or P.later[1]
+      if not e then return end
+      local name = ns:SpellLabel(e.id)
+      add(MAX_CLASS, #P.now > 0 and "Sort à apprendre" or ns.FrEn("Sort au niveau ", "Spell at level ") .. e.lvl, ns.isStr(name) and name or nil, ns:SpellIcon(e.id), #P.now > 0 and GOOD or nil, "trainer")
+    end)
+  end
+  return out
+end
+ns._HomeClass = classCells -- (tests)
+
+---------------------------------------------------------------------------
 -- Construction (une fois)
 ---------------------------------------------------------------------------
 local function card(v, title)
@@ -255,6 +346,29 @@ local function build(v)
     b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.page then ns:ShowHub(self.page) end end)
     v.want[i] = b
   end
+  -- Ta classe : une rangée de petites cases sous les cartes
+  v.class = {}
+  for i = 1, MAX_CLASS do
+    local b = CreateFrame("Button", nil, v); b:SetHeight(CLASS_H)
+    b.box = box(b, "BACKGROUND", 8)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(32, 32); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.title = ns.UIText(b, "meta"); b.title:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 10, 0); b.title:SetPoint("RIGHT", -8, 0)
+    b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -4); b.value:SetPoint("RIGHT", -8, 0)
+    for _, t in ipairs({ b.title, b.value }) do t:SetJustifyH("LEFT"); t:SetWordWrap(false) end
+    function b:Paint()
+      local on = self.hover and self.d and self.d.page
+      self.box:SetColors(on and skin().hover or ns._Tones().well, on and accent() or skin().border)
+    end
+    b:SetScript("OnEnter", function(self)
+      self.hover = true; self:Paint()
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      ns.TrAdd(GameTooltip, self.d.title, 1, 0.82, 0); ns.TrAdd(GameTooltip, self.d.value, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.d and self.d.page then ns:ShowHub(self.d.page) end end)
+    v.class[i] = b
+  end
 end
 
 -- Lignes d'une carte (les mêmes que celles des listes) ; rend combien tiennent
@@ -360,6 +474,22 @@ PAGE_FUNCS.home = function()
 
   -- En dessous, côte à côte : à faire, et les gains (« Améliorations » éteint : à faire prend toute la largeur)
   local y = HEAD_H + math.ceil(#cards / COLS) * (CARD_H + GAP)
+  -- Ta classe (pas dans une fenêtre trop basse : les listes d'en dessous passent d'abord)
+  local cls = ns:ConfortOn("homeClass") and H - y - CLASS_H - GAP >= 180 and classCells() or {}
+  local cw = #cls > 0 and (right - (#cls - 1) * GAP) / #cls or 0
+  for i, b in ipairs(v.class) do
+    local d = cls[i]
+    b:SetShown(d ~= nil)
+    if d then
+      b.d, b.hover = d, false
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x + (i - 1) * (cw + GAP), -y); b:SetWidth(cw)
+      b.icon:SetTexture(d.icon)
+      b.title:SetText(d.title); b.title:SetTextColor(rgb(t.label))
+      b.value:SetText(d.value); b.value:SetTextColor(rgb(d.color or s.text))
+      b:Paint()
+    end
+  end
+  if #cls > 0 then y = y + CLASS_H + GAP end
   local up = ns.PageOn("upgrades")
   local hB, half = H - y, up and (right - GAP) / 2 or right
   local todo = todoRows()
