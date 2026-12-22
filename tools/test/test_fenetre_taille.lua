@@ -61,8 +61,8 @@ local n = 0; for _, c in ipairs(v.cards) do if c:IsShown() then n = n + 1 end en
 check("douze métiers, campement et faveur", n == 15, n)
 find("Couture"):GetScript("OnClick")(find("Couture"))
 check("clic : les recettes du métier, sa ligne allumée à gauche", hub.page == "profs" and hub.navButtons["recipes:197"].bar:IsShown() and not v:IsShown())
-ns:ShowHub("camp"); check("campement : sa ligne", hub.profView == "camp" and hub.navButtons.camp.bar:IsShown())
-ns:ShowHub("favor"); check("faveur : sa ligne", hub.profSrc == "favor" and hub.navButtons.favor.bar:IsShown())
+ns:ShowHub("camp"); check("campement : sa ligne", hub.profView == "camp" and hub.navButtons.learn.bar:IsShown())
+ns:ShowHub("favor"); check("faveur : sa ligne", hub.profSrc == "favor" and hub.navButtons.learn.bar:IsShown())
 ns:ShowHub("learn"); check("à apprendre : la liste ordinaire", not hub.profView and not hub.profSrc and hub.navButtons.learn.bar:IsShown())
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end
 print("OK taille de la fenêtre")

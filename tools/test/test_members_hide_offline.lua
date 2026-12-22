@@ -1,6 +1,6 @@
 -- Membres de la guilde : « Tous » / « En ligne » (choix gardé) ; un joueur reste visible si l'un de ses
 -- personnages est connecté. Une seule liste (avec et sans l'addon mêlés), logo de l'addon à côté du nom ;
--- cases à cocher « Rerolls » et « En ligne en premier » ; tri tout à droite, en liste déroulante
+-- case à cocher « Rerolls » ; tri tout à droite, en liste déroulante
 dofile("tools/test/wowmock.lua")
 -- (dernier point d'ancrage gardé : position du bouton de tri)
 local setPoint = MockFrame.SetPoint
@@ -42,14 +42,14 @@ local function btnEnd(label)
   end
 end
 
+local function seg(label) for _, b in ipairs(hub.toolButtons[1].segs) do if b:IsShown() and b.text:GetText() == label then return b end end end
 ns:ShowHub("guild")
 hub = WFOHubFrame
 hub.gtab = "members"
 ns:ShowHub("guild")
 local all = names()
 check("par défaut : membres hors ligne affichés", all.Dormeur and all.Sansaddon and all.Thrallia)
-check("« Tous » choisi, « En ligne » à côté", btn("Tous") and btn("Tous").active and btn("En ligne") and not btn("En ligne").active
-  and btn("Tous").style == "seg")
+check("« Tous » choisi, « En ligne » à côté", seg("Tous").active and not seg("En ligne").active and not seg("En ligne d'abord").active)
 local list = ns._GuildTabList("members")
 local heads, marked, unmarked = 0, {}, {}
 for _, r in ipairs(list) do
@@ -62,9 +62,8 @@ check("logo de l'addon à côté du nom des membres qui l'ont, pas des autres", 
 print("  sous-titre :", hub.pageSub:GetText())
 check("sous-titre : en ligne, avec l'addon", hub.pageSub:GetText():find("en ligne sur", 1, true) ~= nil
   and hub.pageSub:GetText():find("avec l'addon", 1, true) ~= nil)
-local alts, first = btnEnd("Rerolls"), btnEnd("En ligne en premier")
-check("cases à cocher « Rerolls » et « En ligne en premier », décochées", alts and first and alts.text:GetText():find("CheckBox%-Up")
-  and first.text:GetText():find("CheckBox%-Up"))
+local alts = btnEnd("Rerolls")
+check("case à cocher « Rerolls », décochée", alts and alts.text:GetText():find("CheckBox%-Up"))
 alts:GetScript("OnClick")(alts)
 check("clic sur « Rerolls » : cochée", ns.db.gShowAlts == true and btnEnd("Rerolls").text:GetText():find("CheckBox%-Check") ~= nil)
 btnEnd("Rerolls"):GetScript("OnClick")(btnEnd("Rerolls"))
@@ -73,15 +72,16 @@ local last
 for _, b in ipairs(hub.toolButtons) do if b:IsShown() then last = b end end
 local p = rawget(hub.toolbar, "_lastPoint")
 check("tri tout à droite de la barre, elle-même à droite de la page", sort ~= nil and last == sort and p ~= nil and p[1] == "TOPRIGHT")
-local b = btn("En ligne")
+local b = seg("En ligne d'abord"); b:GetScript("OnClick")(b)
+check("« En ligne d'abord » : tout le monde, les connectés devant", ns.db.gOnlineFirst == true and not ns.db.gHideOffline and seg("En ligne d'abord").active and names().Dormeur)
+b = seg("En ligne")
 b:GetScript("OnClick")(b)
-check("clic sur « En ligne » : choix gardé, bouton actif", ns.db.gHideOffline == true and btn("En ligne").active and not btn("Tous").active)
-check("« En ligne en premier » masqué quand seuls les membres en ligne sont affichés", btnEnd("En ligne en premier") == nil)
+check("clic sur « En ligne » : choix gardé, bouton actif", ns.db.gHideOffline == true and seg("En ligne").active and not seg("Tous").active)
 local on = names()
 check("hors ligne cachés (avec et sans l'addon)", not on.Dormeur and not on.Sansaddon and not on.Petithrall)
 check("en ligne toujours là", on.Thrallia and on.Drakotan)
 check("joueur dont un reroll est connecté : visible (Mox, reroll de Glaras)", on.Mox == true)
-btn("Tous"):GetScript("OnClick")(btn("Tous"))
+seg("Tous"):GetScript("OnClick")(seg("Tous"))
 check("« Tous » : tout le monde revient", names().Dormeur and not ns.db.gHideOffline)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("HORS LIGNE OK") end

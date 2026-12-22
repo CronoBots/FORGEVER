@@ -335,7 +335,7 @@ if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
 }).side = "guild" end
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
-local NEWER = { recipes = true, reals = true, plan = true, crates = true, craftsum = true, camp = true, favor = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
+local NEWER = { recipes = true, reals = true, plan = true, crates = true, craftsum = true, masters = true, camp = true, favor = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
 local function hiddenPagesOnce()
   local db = ns.db
   if not db or db.hiddenPagesV2 then return end
@@ -391,7 +391,7 @@ ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
   info("help:gmini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer", function() return sideOn("perso") end),
   info("help:gtitle", "Menu", "Un onglet en haut par sujet, ses pages à gauche.", function() return sideOn("perso") end),
   info("help:gme", "Ma fiche", "Ma fiche : ton rôle, et ce que la guilde voit de toi."),
-  info("help:avail", "Disponibilités", "Guilde › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:avail", "Disponibilités", "Guilde › Prochains raids › Voir : Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {

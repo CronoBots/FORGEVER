@@ -155,6 +155,33 @@ function ns:OtherClassBis(key)
   end
   return out
 end
+-- « Pour : Précision ▾ » : ta spé, une autre de ta classe, ou celle d'une autre classe, dans une seule liste
+local function whoTool(i, class, key)
+  local _, mine = UnitClass("player")
+  local function short(k) local n = (ns.PROFILES[k] or {}).name; n = ns.isStr(n) and n or tostring(k); return n:match("–%s*(.+)$") or n end
+  local entries, own = {}, ns:GetProfileKey()
+  local function add(c, keys)
+    entries[#entries + 1] = { header = ns.Tr(className(c)) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") }
+    for _, k in ipairs(keys) do
+      entries[#entries + 1] = { c .. ":" .. k, ns.Tr(short(k)) .. (c == mine and k == own and ns.FrEn(" (ta spé)", " (your spec)") or ""), on = c == class and k == key }
+    end
+  end
+  add(mine, ns:ClassProfileKeys())
+  local n = 0
+  for _, c in ipairs(CLASS_ORDER) do
+    if c ~= mine then
+      n = n + 1
+      if n == 3 or n == 6 then entries[#entries + 1] = { column = true } end
+      add(c, classBisKeys(c))
+    end
+  end
+  ns._ToolMenu(i, ns.FrEn("Pour : ", "For: ") .. (class ~= mine and ns.Tr(className(class)) .. " " or "") .. ns.Tr(key and short(key) or ""), entries, function(v)
+    local c, k = v:match("^(%u+):(.+)$")
+    hub.topClass = c ~= mine and c or false
+    hub.topSpec = (c ~= mine or k ~= own) and k or false
+    resetScroll(); ns:ShowHub("upgrades")
+  end).tip = "Ta spé, une autre de ta classe, ou celle d'une autre classe"
+end
 local function otherClassBisPage(class)
   local keys = classBisKeys(class)
   local key = hub.topSpec
@@ -166,18 +193,7 @@ local function otherClassBisPage(class)
   hub.pageTitle:SetText("Améliorations · BiS par emplacement")
   hub.pageSub:SetText(className(class) .. " " .. specName .. " : le choix des sources de confiance, emplacement par emplacement.")
   clearToolbar()
-  local entries = {}
-  for _, k in ipairs(keys) do
-    local pr = ns.PROFILES[k]
-    entries[#entries + 1] = { k, (pr.name:match("–%s*(.+)$")) or pr.name }
-  end
-  toolButton(1, "Spé : " .. specName .. " ▾", 150, function(self)
-    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end, key)
-  end)
-  local _, mine = UnitClass("player")
-  local choices = {}
-  for _, c in ipairs(CLASS_ORDER) do choices[#choices + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
-  ns._ToolChoice(2, "Classe", choices, class, function(v) hub.topClass = v ~= mine and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
+  whoTool(1, class, key)
   local list = {}
   for _, g in ipairs(key and ns:OtherClassBis(key) or {}) do
     list[#list + 1] = { header = g.label }
@@ -191,12 +207,13 @@ local function otherClassBisPage(class)
 end
 local function bisPage()
   local _, myClass = UnitClass("player")
-  if type(hub.topClass) == "string" and hub.topClass ~= myClass then return otherClassBisPage(hub.topClass) end
+  if hub.topClass == myClass then hub.topClass = false end
+  if type(hub.topClass) == "string" then return otherClassBisPage(hub.topClass) end
   local keys = ns:ClassProfileKeys()
   local key = hub.topSpec
   local valid = false
   for _, k in ipairs(keys) do if k == key then valid = true end end
-  if not valid then key = ns:GetProfileKey(); hub.topSpec = nil end
+  if not valid then key = ns:GetProfileKey(); hub.topSpec = false end
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
   hub.pageTitle:SetText("Améliorations · BiS par emplacement")
@@ -211,14 +228,7 @@ local function bisPage()
     " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
   clearToolbar()
   ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
-  local entries = {}
-  for _, k in ipairs(keys) do
-    local pr = ns.PROFILES[k]
-    entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
-  end
-  toolButton(2, "Spé : " .. specName .. " ▾", 150, function(self)
-    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end, key)
-  end)
+  whoTool(2, myClass, key)
   -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
   local want, slotLabel = nil, "tous"
   if hub.filterSlot then
@@ -232,9 +242,6 @@ local function bisPage()
     end
   end
   toolButton(3, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
-  local classChoices = {}
-  for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
-  ns._ToolChoice(4, "Classe", classChoices, myClass, function(v) hub.topClass = v ~= myClass and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do
@@ -1322,26 +1329,24 @@ PAGE_FUNCS.profs = function()
   local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" },
-    { "c", "Contenant" }, { "f", "Pêche" }, { "favor", "Faveur des marchands" }, { "norep", "Sans réputation ni faveur" } }
+    { "c", "Contenant" }, { "f", "Pêche" }, { "norep", "Sans réputation ni faveur" } }
   if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
-  local trainersView = hub.profView == "trainers"
-  if not trainersView then ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; hub.profSlot = nil; resetScroll(); ns:ShowHub("profs") end) end
+  -- (recettes, maîtres, faveur, campement : le choix « Voir » de la page, HX.VIEWS)
+  local trainersView, campView = hub.profView == "trainers", hub.profView == "camp"
+  local favor = hub.profSrc == "favor"
   local plan = ns:ProfessionPlan(cur, 25)
-  if not trainersView then toolButton(2, "Autre camp (" .. #plan.otherSide .. ")", 110, function() hub.profOther = hub.profOther ~= true; resetScroll(); ns:ShowHub("profs") end, hub.profOther == true) end
-  local campView = hub.profView == "camp"
-  local alone = trainersView or campView
-  toolButton(alone and 1 or 3, "Maîtres et rangs", 120, function() hub.profView = not trainersView and "trainers" or nil; resetScroll(); ns:ShowHub("profs") end, trainersView).tip =
-    "Les rangs du métier et tous les maîtres de ton camp"
-  toolButton(alone and 2 or 4, "Campement", 100, function() hub.profView = not campView and "camp" or nil; resetScroll(); ns:ShowHub("profs") end, campView).tip =
-    "Les objets de campement de chaque métier et leur effet"
+  if not trainersView and not campView then
+    if not favor then ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; hub.profSlot = false; resetScroll(); ns:ShowHub("profs") end) end
+    toolButton(favor and 1 or 2, "Autre camp (" .. #plan.otherSide .. ")", 110, function() hub.profOther = hub.profOther ~= true; resetScroll(); ns:ShowHub("profs") end, hub.profOther == true)
+  end
   if trainersView then return PROF_TRAINERS(cur) end
   if campView then return PROF_CAMPING(cur) end
   -- Recettes de faveur : par emplacement de l'objet fabriqué
   if hub.profSrc == "favor" then
-    ns._ToolChoice(5, "Emplacement", FAVOR_SLOTS, hub.profSlot or "", function(v) hub.profSlot = v ~= "" and v or nil; resetScroll(); ns:ShowHub("profs") end)
+    ns._ToolChoice(2, "Emplacement", FAVOR_SLOTS, hub.profSlot or "", function(v) hub.profSlot = v ~= "" and v or false; resetScroll(); ns:ShowHub("profs") end)
     -- Recherche par nom dans les recettes de faveur (vide : toutes)
     local fq = FAVOR_FIND.q
-    toolButton(6, fq and ns.FrEn("Recherche : « " .. fq .. " »", "Search: \"" .. fq .. "\"") or "Chercher une recette…", 150, function()
+    toolButton(3, fq and ns.FrEn("Recherche : « " .. fq .. " »", "Search: \"" .. fq .. "\"") or "Chercher une recette…", 150, function()
       ns.Ask({ text = ns.Tr("Nom de la recette (vide : toutes) :"), edit = fq or "", max = 40, onAccept = function(t)
         t = strtrim and strtrim(t or "") or tostring(t or "")
         FAVOR_FIND.q = t ~= "" and t or nil
@@ -2057,6 +2062,7 @@ local LOOK_KIND = { { false, "Tous" }, { "4:1", "Tissu" }, { "4:2", "Cuir" }, { 
   { "2:5", "Masse à deux mains" }, { "2:7", "Épée à une main" }, { "2:8", "Épée à deux mains" }, { "2:6", "Arme d'hast" }, { "2:10", "Bâton" },
   { "2:2", "Arc" }, { "2:18", "Arbalète" }, { "2:3", "Arme à feu" }, { "2:16", "Arme de jet" }, { "2:19", "Baguette" } }
 ns._LookFilters = LOOK -- (tests)
+HX.FILTERS.lookup = { t = LOOK, def = { slot = false, lvl = false, src = false, kind = false, stat = false, stat2 = false }, hub = { lookMine = true } }
 local LOOK_SRC = { { false, "Toutes" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
 PAGE_FUNCS.lookup = function()
@@ -2064,7 +2070,7 @@ PAGE_FUNCS.lookup = function()
   hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent. Choisis un emplacement et un niveau pour préparer la suite.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
-  ns._ToolCheck(1, "Seulement pour moi", hub.lookMine, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end)
+  ns._ToolCheck(1, "Pour ma classe", hub.lookMine, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end).tip = "Seulement ce que ta classe peut porter"
   local slots = { { false, ns.FrEn("Tous", "All") } }
   for _, g in ipairs(GROUP_ORDER) do slots[#slots + 1] = { g, GROUP_LABEL[g] or g } end
   ns._ToolChoice(2, "Emplacement", slots, LOOK.slot, function(v) LOOK.slot = v; resetScroll(); ns:ShowHub("lookup") end)
@@ -3517,7 +3523,7 @@ PAGE_FUNCS.upcoming = function()
   clearToolbar()
   hub.pageTitle:SetText("Objets à venir")
   hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
-  ns._ToolCheck(1, "Seulement mes améliorations", hub.upMine, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end)
+  ns._ToolCheck(1, "Pour moi", hub.upMine, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end).tip = "Seulement les objets qui améliorent ta spé"
   local list = {}
   local cur, n = nil, 0
   for _, x in ipairs(ns:UpcomingItems()) do

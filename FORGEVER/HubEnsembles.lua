@@ -114,6 +114,7 @@ local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .
 -- Choix de la page (gardés le temps de la session) : classe (false : toutes), origine, à venir, commencés, ensemble ouvert
 local S = {}
 ns._SetsView = S -- (tests)
+HX.FILTERS.sets = { t = S, def = { class = function() return (select(2, UnitClass("player"))) end, group = false, tier = false, started = false } }
 -- Menu de gauche, sous « Ensembles » : une origine par ligne (un nouveau clic les montre toutes)
 local GROUP_NAV = { raid = { "De raid", "INV_Misc_Head_Dragon_01" }, dungeon = { "De donjon", "INV_Misc_Key_10" }, pvp = { "JcJ", "INV_BannerPVP_02" },
   crafted = { "Fabriqués", "Trade_BlackSmithing" }, world = { "Du monde", "INV_Misc_Map_01" } }

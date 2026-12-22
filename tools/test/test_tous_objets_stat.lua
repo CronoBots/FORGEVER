@@ -20,7 +20,7 @@ local function val(row) return tonumber(clean(row.sub._text):match("^%+(%d+)")) 
 check("la plus forte d'abord", r[1] and r[#r] and val(r[1]) >= val(r[#r]), r[1] and val(r[1]))
 local nb, lbl = 0, ""
 for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() then nb = nb + 1; lbl = lbl .. " " .. clean(b.text and b.text._text) end end
-check("4 boutons au plus, le choix se lit sur le bouton", nb <= 4 and lbl:find("Résistance au feu") ~= nil, nb .. lbl)
+check("4 boutons au plus et « Réinitialiser », le choix se lit sur le bouton", nb <= 5 and lbl:find("× Réinitialiser", 1, true) ~= nil and lbl:find("Résistance au feu") ~= nil, nb .. lbl)
 L.stat2 = "STA"; ns:ShowHub("lookup")
 local r2 = rows()
 check("« Et » endurance : moins d'objets, qui ont les deux", #r2 > 0 and #r2 <= #r and clean(r2[1].sub._text):find("endurance") ~= nil, #r2)

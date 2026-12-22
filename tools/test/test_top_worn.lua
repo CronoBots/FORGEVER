@@ -25,7 +25,7 @@ local function toolbar()
 end
 
 check("titre « Améliorations · BiS par emplacement »", clean(hub.pageTitle._text) == "Améliorations · BiS par emplacement")
-check("barre : la liste, la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Spé : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
+check("barre : la liste, la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Pour : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
   and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true), toolbar())
 local secs = sections()
 local okRanks, okMax, okNoMore, worn, wornBelow = true, true, true, 0, 0

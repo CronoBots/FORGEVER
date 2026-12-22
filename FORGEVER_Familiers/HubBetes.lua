@@ -568,6 +568,7 @@ function ns.PetWanted(b)
   end
   return b.speed > 0 and (b.speed == quick[b.fam] or b.speed <= 1.2 or (b.rare and b.speed <= 1.3))
 end
+HX.FILTERS.pets = { t = S, def = { fam = false, kind = "all" }, when = function() return S.view == "beast" end }
 function VIEWS.beast(list, q)
   S.kind, S.sort = S.kind or "all", S.sort or "level"
   local function set(k) return function(v) S[k] = v; resetScroll(); ns:ShowHub("pets") end end

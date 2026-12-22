@@ -16,7 +16,7 @@ ns:ShowHub("g:overview")
 local hub = WFOHubFrame
 -- Page → son entrée du menu
 local ORDER = { "g:overview", "g:members", "g:showcase", "g:map", "g:me", "g:events", "g:avail", "g:att", "g:gear", "g:speed", "g:pvp", "g:ach", "g:crafts", "g:artisans", "g:shop", "g:bank", "settings" }
-local ENTRY = { ["g:crafts"] = "recipes", ["g:shop"] = "shop", settings = "" } -- (le reste : sa propre ligne)
+local ENTRY = { ["g:crafts"] = "recipes", ["g:shop"] = "shop", settings = "", ["g:showcase"] = "g:members", ["g:avail"] = "g:events" } -- (le reste : sa propre ligne)
 ns:SetConfort("achievements", true); ns:ShowHub("g:overview")
 local function lit()
   local t = {}
@@ -34,8 +34,8 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) L'onglet « Guilde » : ses pages à gauche (21/12/2026, « Onglets + pages à gauche »)
 local function row() local t = {} for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and clean(o.b.label._text) or "|" end return table.concat(t, " ") end
-local ROW = "Vue d'ensemble Membres Équipement Aperçu 3D Carte Ma fiche | Prochains raids Disponibilités Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits"
-check("onglet Guilde : quatorze pages avec le JcJ", count() == 14 and row() == ROW and hub.subject[1] == "guild", count() .. " " .. row())
+local ROW = "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits"
+check("onglet Guilde : douze pages avec le JcJ", count() == 12 and row() == ROW and hub.subject[1] == "guild", count() .. " " .. row())
 check("liste à gauche (topNav), plus l'ancien menu", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
 check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
@@ -68,8 +68,8 @@ end
 
 -- 3) Les choix sont dans des listes : classes et spécialisations dans « Trier par »
 ns:ShowHub("g:members")
-check("membres : quatre filtres et « Trier par »", tools() == "Tous | En ligne | Rerolls | En ligne en premier | Trier par : iLvl", tools())
-PickChoice(hub.toolButtons[5], "Classe")
+check("membres : « Voir », « Montrer », les rerolls et le tri", ToolText(hub.toolButtons[0]) == "Voir : Portraits" and tools() == "Montrer : Tous | Rerolls | Trier par : iLvl", tools())
+PickChoice(hub.toolButtons[3], "Classe")
 check("« Trier par : classe » : les membres par classe", clean(hub.pageTitle._text) == "Membres par classe" and tools():find("Trier par : classe", 1, true) ~= nil, tools())
 PickChoice(tool("Trier par : classe"), "Spécialisation")
 check("puis par spécialisation", clean(hub.pageTitle._text) == "Membres par spécialisation")

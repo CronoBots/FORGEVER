@@ -58,7 +58,7 @@ local function guildEmpty()
   return "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)."
 end
 local function memberSort(a, b)
-  -- En ligne en premier : seulement si c'est demandé (case « En ligne en premier »)
+  -- En ligne en premier : seulement si c'est demandé (« Montrer : En ligne d'abord »)
   if ns.db and ns.db.gOnlineFirst and (a._on and 1 or 0) ~= (b._on and 1 or 0) then return a._on and true or false end
   local k = hub.gSort
   if k == "name" then return a._name < b._name end
@@ -2329,13 +2329,9 @@ end
 
 -- « Trier par : iLvl ▾ » ; classe et spécialisation : la page rangée par groupes dépliants
 local function sortTool(i, cur)
-  -- (au bout de la liste : passer des portraits aux lignes, et retour)
-  local list, asList = {}, ns.db and ns.db.gMembersList
-  for k, s in ipairs(SORTS) do list[k] = s end
-  if hub.gtab == "members" then list[#list + 1] = { "view", asList and "Afficher en portraits" or "Afficher en liste" } end
+  local list = SORTS
   ns._ToolChoice(i, "Trier par", list, cur or "ilvl", function(v)
-    if v == "view" then ns.db.gMembersList = not asList or nil
-    elseif v == "classes" or v == "specs" then hub.gtab, hub.gFilter = v, false else hub.gtab, hub.gSort = "members", v end
+    if v == "classes" or v == "specs" then hub.gtab, hub.gFilter = v, false else hub.gtab, hub.gSort = "members", v end
     resetScroll(); ns:ShowHub("guild")
   end)
 end
@@ -2366,18 +2362,16 @@ PAGE_FUNCS.guild = function()
       hub.gBack = nil
       resetScroll(); ns:ShowHub("guild") end)
   elseif tab == "members" then
-    -- Qui afficher : « Tous » ou « En ligne » (choix gardé) ; puis deux cases à cocher : les rerolls sous leur joueur,
-    -- et « En ligne en premier » (seulement avec « Tous ») ; tout à droite, le tri (liste déroulante)
-    local hide = ns.db and ns.db.gHideOffline and true or false
-    toolButton(x + 1, "Tous", 50, function() ns.db.gHideOffline = false; resetScroll(); ns:ShowHub("guild") end, not hide, "seg")
-    toolButton(x + 2, "En ligne", 70, function() ns.db.gHideOffline = true; resetScroll(); ns:ShowHub("guild") end, hide, "seg")
+    -- Portraits, liste ou aperçu 3D : le choix « Voir » (HX.VIEWS). Puis qui montrer (gardé), les rerolls sous leur
+    -- joueur, et le tri
+    local hide, first = ns.db and ns.db.gHideOffline and true or false, ns.db and ns.db.gOnlineFirst and true or false
+    ns._ToolChoice(x + 1, "Montrer", { { "all", "Tous" }, { "first", "En ligne d'abord" }, { "online", "En ligne" } }, hide and "online" or first and "first" or "all", function(v)
+      ns.db.gHideOffline, ns.db.gOnlineFirst = v == "online", v == "first"
+      resetScroll(); ns:ShowHub("guild")
+    end)
     local showAlts = ns.db and ns.db.gShowAlts and true or false
-    ns._ToolCheck(x + 3, "Rerolls", showAlts, function() ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end)
-    local n = x + 3
-    if not hide then
-      n = n + 1
-      ns._ToolCheck(n, "En ligne en premier", ns.db and ns.db.gOnlineFirst, function() ns.db.gOnlineFirst = not ns.db.gOnlineFirst; ns:ShowHub("guild") end)
-    end
+    ns._ToolCheck(x + 2, "Rerolls", showAlts, function() ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end)
+    local n = x + 2
     if hub.gFilter then
       n = n + 1
       toolButton(n, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)

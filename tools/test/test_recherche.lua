@@ -76,6 +76,15 @@ check("page « Tous les objets » : elle filtre, et pas d'objet en double dans l
 sb._scripts.OnEnterPressed(sb); check("Entrée y garde la recherche", hub.page == "lookup" and hub.query == "crown")
 ns:ShowHub("settings:perso"); typed("transmo"); check("réglages : ailleurs dans l'addon", panel():IsShown() and panel().own and panel().list[1].kind == "Page", panel().head._text)
 panel().rows[1]._scripts.OnClick(panel().rows[1]); check("clic : ouvre la page", hub.page == "transmog")
+-- Pages réunies sous une même ligne du menu (22/12/2026) : toutes trouvées, avec leur place dans le menu
+for _, v in ipairs({ { "campement", "camp", "Métiers › À apprendre" }, { "maîtres et rangs", "masters", "Métiers › À apprendre" }, { "faveur", "favor", "Métiers › À apprendre" },
+  { "mes 3 meilleures", "best3", "Équipement › Améliorations" }, { "objets à venir", "upcoming", "Équipement › Améliorations" }, { "réputations", "reps", "Progression › Réputations" },
+  { "aperçu 3d", "g:showcase", "Guilde › Membres" }, { "disponibilités", "g:avail", "Guilde › Prochains raids" } }) do
+  ns:ShowHub("home"); typed(v[1])
+  local x; for _, l in ipairs(panel().list or {}) do if not x and l.sub and l.sub:find(v[3], 1, true) == 1 then x = l end end
+  if x then x.open() end
+  check("« " .. v[1] .. " » : trouvée, sa place dite, la page s'ouvre", x and ns.HubEnv.HX.curKey() == v[2], (x and x.sub or show(panel().list)) .. " · " .. tostring(ns.HubEnv.HX.curKey()))
+end
 -- Anglais : un réglage se trouve par son nom anglais
 ns.db.lang = "en"; ns.LANG = "en"
 check("réglages en anglais", ns.Matches("Réglages", "settings") or ns.Tr("Réglages") == "Réglages")

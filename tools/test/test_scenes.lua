@@ -36,10 +36,8 @@ show("guild")
 local list = ns._GuildTabList("members")
 check("membres : un portrait chacun", #list > 0 and list[1].cell == 6 and type(list[1].who) == "table" and list[1].who.line ~= "", list[1] and list[1].cell)
 show("g:members")
-local menu
-for _, b in ipairs(hub.toolButtons) do if b:IsShown() and ToolText(b):find("Trier par", 1, true) then menu = b end end
-PickChoice(menu, "Afficher en liste")
-check("« Afficher en liste », au bout de « Trier par »", ns.db.gMembersList == true)
+PickChoice(hub.toolButtons[0], "Liste")
+check("« Voir : Liste », en tête de la page", ns.db.gMembersList == true)
 list = ns._GuildTabList("members")
 check("« Liste » : les lignes d'avant", #list > 0 and list[1].cell == nil)
 ns.db.gMembersList = nil

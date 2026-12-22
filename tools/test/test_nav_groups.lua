@@ -37,15 +37,15 @@ local TABS = "Accueil Équipement Personnage Donjons JcJ Métiers Progression Gu
 check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan", { "home" } },
-  { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Mes 3 meilleures Liste de souhaits Objets à venir Tous les objets | Transmo", { "gear", "sets", "upgrades", "best3", "wish", "upcoming", "lookup", "transmog" } },
-  { "char", "Talents Sorts à apprendre Familiers | Sacs et banque Hôtel des ventes | Mes persos Réputations", { "talents", "trainer", "pets", "bags", "ah", "chars", "reps" } },
+  { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
+  { "char", "Talents Sorts à apprendre Familiers | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "pets", "bags", "ah", "chars" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },
   { "pvp", "Mon JcJ Ma guilde", { "pvp", "g:pvp" } },
-  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses | Bonus de campement Faveur des marchands",
-    { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates", "camp", "favor" } },
-  { "progress", "Quêtes de classe Hauts faits Héritage", { "cquests", "achievements", "heritage" } },
-  { "guild", "Vue d'ensemble Membres Équipement Aperçu 3D Carte Ma fiche | Prochains raids Disponibilités Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits",
-    { "g:overview", "g:members", "g:gear", "g:showcase", "g:map", "g:me", "g:events", "g:avail", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
+  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
+    { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
+  { "progress", "Quêtes de classe Réputations Hauts faits Héritage", { "cquests", "reps", "achievements", "heritage" } },
+  { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits",
+    { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
   ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
@@ -63,21 +63,21 @@ for _, s in ipairs(PAGES) do
       and not clean(hub.free._text):find("pas pu s'afficher", 1, true), lit() .. " · " .. title)
     -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
     local n = 0
-    for _, b in ipairs(hub.toolButtons) do if b:IsShown() then n = n + 1 end end
-    check(k .. " : 4 boutons au plus", n <= (k == "g:members" and 5 or 4), n) -- (membres : cinq, test_guild_menu)
+    for _, b in pairs(hub.toolButtons) do if b:IsShown() then n = n + 1 end end -- (« Voir » compris)
+    check(k .. " : 4 boutons au plus", n <= 4, n)
   end
 end
-check("toutes les pages ont une ligne", all > 40 and not rawget(hub, "viewButtons") and not rawget(hub, "titleViews"), all)
+check("toutes les pages ont une ligne", all >= 38 and not rawget(hub, "viewButtons") and not rawget(hub, "titleViews"), all)
 
 -- 2) Places : une ligne sous l'autre, la page garde sa largeur, la fenêtre s'élargit de la liste ; repliée, des icônes
 ns:ShowHub("g:overview")
 local ys, down = {}, true
 for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
 for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
-check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 13 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
+check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 11 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 13, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 11, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
@@ -90,7 +90,7 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 13 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 11 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
@@ -122,16 +122,47 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses cinq pages partent, un seul trait reste", row() == "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
 check("accueil sans « Tes plus gros gains »", not hub.homeView.gain:IsShown())
 ns:SetConfort("page:upgrades", true); ns:ShowHub("home")
 check("de retour sur l'accueil", hub.homeView.gain:IsShown() and hub.navButtons.upgrades ~= nil)
-ns:SetConfort("page:best3", false); ns:ShowHub("gear")
-check("une seule page éteinte : les autres restent", hub.navButtons.best3 == nil and hub.navButtons.wish ~= nil, row())
-ns:SetConfort("page:best3", true)
+ns:SetConfort("page:wish", false); ns:ShowHub("gear")
+check("une seule page éteinte : les autres restent", hub.navButtons.wish == nil and hub.navButtons.lookup ~= nil, row())
+ns:SetConfort("page:wish", true)
+-- Pages réunies (22/12/2026) : une ligne, un choix « Voir » en tête, chaque adresse d'avant ouvre toujours sa page
+do
+  local function views() local b, t = hub.toolButtons[0], {}; if not (b and b:IsShown()) then return "" end
+    for _, x in ipairs(b.segs) do if x._shown then t[#t + 1] = (x.active and "*" or "") .. clean(x.text._text) end end return table.concat(t, " ") end
+  for _, v in ipairs({ { "upgrades", "upgrades", "*Par emplacement Mes 3 meilleures À venir" }, { "best3", "upgrades", "Par emplacement *Mes 3 meilleures À venir" }, { "upcoming", "upgrades", "Par emplacement Mes 3 meilleures *À venir" },
+    { "learn", "learn", "*Recettes Maîtres Faveur des marchands Campement" }, { "masters", "learn", "Recettes *Maîtres Faveur des marchands Campement" }, { "favor", "learn", "Recettes Maîtres *Faveur des marchands Campement" },
+    { "camp", "learn", "Recettes Maîtres Faveur des marchands *Campement" }, { "g:members", "g:members", "*Portraits Liste Aperçu 3D" }, { "g:showcase", "g:members", "Portraits Liste *Aperçu 3D" },
+    { "g:events", "g:events", "*Sorties Disponibilités" }, { "g:avail", "g:events", "Sorties *Disponibilités" } }) do
+    ns:ShowHub(v[1]); check(v[1] .. " : la ligne " .. v[2] .. " allumée, son choix aussi", lit() == v[2] and views() == v[3], lit() .. " · " .. views())
+  end
+  ns:ShowHub("gear"); check("page seule : pas de « Voir »", views() == "")
+  ns:ShowHub("upgrades"); PickChoice(hub.toolButtons[0], "Mes 3 meilleures"); check("un clic : la page", hub.page == "best3")
+  tab("dungeons"); tab("gear"); check("retour sur l'onglet : la même vue", hub.page == "best3", hub.page)
+  ns:ShowHub("g:members"); PickChoice(hub.toolButtons[0], "Liste"); check("membres en liste", ns.db.gMembersList == true and views() == "Portraits *Liste Aperçu 3D", views())
+  PickChoice(hub.toolButtons[0], "Portraits"); check("et en portraits", not ns.db.gMembersList)
+  ns:SetConfort("page:best3", false); ns:ShowHub("upgrades"); check("vue éteinte dans les réglages : plus de choix", views() == "*Par emplacement À venir", views())
+  ns:SetConfort("page:best3", true)
+  -- « Réinitialiser » : seulement si un filtre cache des lignes
+  local function reset() for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):find("Réinitialiser", 1, true) then return b end end end
+  for _, k in ipairs({ "upgrades", "lookup", "sets", "transmog", "learn", "favor" }) do ns:ShowHub(k); check(k .. " : rien à réinitialiser au départ", not reset()) end
+  ns:ShowHub("upgrades")
+  PickChoice(hub.toolButtons[2], "Givre"); check("« Pour » : une autre classe d'un clic", hub.topClass == "MAGE" and ToolText(hub.toolButtons[1]):find("Givre", 1, true) ~= nil and reset() ~= nil, ToolText(hub.toolButtons[1]))
+  reset()._scripts.OnClick(reset()); check("« Réinitialiser » : ta spé, et le bouton part", not hub.topClass and not hub.topSpec and not reset())
+  ns:ShowHub("lookup"); ns._LookFilters.slot = "head"; ns:ShowHub("lookup"); check("un emplacement choisi : le bouton est là", reset() ~= nil)
+  reset()._scripts.OnClick(reset()); check("remis à zéro", ns._LookFilters.slot == false and not reset())
+  -- Choix d'affichage gardés pour le personnage
+  ns:ShowHub("upcoming"); hub.upMine = false; ns:ShowHub("upcoming"); hub.instFilter = "all"; ns:ShowHub("instances")
+  local kept = ns.db.hubKeep[ns.charKey]
+  check("choix d'affichage gardés, eux seuls", kept.upMine == false and kept.instFilter == "all" and kept.topSpec == nil)
+  hub.upMine, hub.instFilter = true, "level"; ns:ShowHub("instances"); check("retour au départ : plus rien de gardé", ns.db.hubKeep[ns.charKey] == nil)
+end
 ns:SetConfort("addon:FORGEVER_JcJ", false)
 check("module JcJ coupé : l'onglet part tout de suite", not tabs():find("JcJ", 1, true) and hub.navButtons.pvp == nil and not ns.PageOn("g:pvp"), tabs())
 ns:SetConfort("addon:FORGEVER_JcJ", true)
@@ -154,6 +185,12 @@ do -- familiers : chasseurs seulement
   check("mage : pas de « Familiers »", hub.navButtons.pets == nil and hub.navButtons.cquests ~= nil)
   UnitClass = U; ns._BuildNav(hub)
   check("chasseur : le revoilà", hub.navButtons.pets ~= nil)
+  -- Raids de la semaine : à partir du niveau 60, le tien ou celui d'un autre de tes personnages
+  local L, C = UnitLevel, ns.db.chars
+  UnitLevel = function() return 32 end; ns.db.chars = { a = { level = 41 } }; ns._BuildNav(hub)
+  check("aucun niveau 60 : pas de « Raids de la semaine »", hub.navButtons.saves == nil and hub.navButtons.instances ~= nil)
+  ns.db.chars = { a = { level = 60 } }; ns._BuildNav(hub); check("un autre personnage au 60 : la page est là", hub.navButtons.saves ~= nil)
+  UnitLevel, ns.db.chars = L, C; ns._BuildNav(hub)
 end
 
 -- 7) Ordre des onglets choisi par le joueur (Réglages › Menu)

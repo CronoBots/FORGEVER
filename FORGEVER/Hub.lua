@@ -63,6 +63,7 @@ local NAV = {
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
     { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" },
+    { "masters", "Maîtres et rangs", "Interface\\Icons\\INV_Misc_Book_11" },
     { "camp", "Bonus de campement", "Interface\\Icons\\Spell_Fire_Fire" },
     { "favor", "Faveur des marchands", "Interface\\Icons\\INV_Misc_Coin_17" } } },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
@@ -87,7 +88,7 @@ local NAV = {
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
-ns._PERSO_VIEWS = { craftsum = "sum", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
+ns._PERSO_VIEWS = { craftsum = "sum", masters = "learn", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", upcoming = "Ce qui arrive bientôt",
@@ -95,7 +96,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
-  craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
+  craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", masters = "Les rangs de tes métiers et tous les maîtres de ton camp", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares",
   settings = "Apparence, aides de jeu, alertes" }
@@ -133,17 +134,17 @@ local GUILD_NAV = {
 -- un trait fin. Une page éteinte, d'un module coupé ou qui n'est pas pour ce personnage n'est pas là ; un sujet vide non plus.
 ns._SUBJECTS = { perso = {
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
-  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "best3", "wish", "upcoming", "lookup", "-", "transmog" } },
-  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "pets", "-", "bags", "ah", "-", "chars", "reps" } },
+  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
+  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "pets", "-", "bags", "ah", "-", "chars" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "g:pvp" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates", "-", "camp", "favor" } },
-  { "progress", "Progression", "Achievement_Level_60", { "cquests", "achievements", "heritage" } },
-  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:showcase", "g:map", "g:me", "-", "g:events", "g:avail", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
+  { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "achievements", "heritage" } },
+  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
-  { "members", "Membres", "Achievement_Character_Orc_Male", { "g:members", "g:gear", "g:showcase", "g:map", "g:me" } },
-  { "raids", "Raids", "INV_Misc_Head_Dragon_01", { "g:events", "g:avail", "g:att" } },
+  { "members", "Membres", "Achievement_Character_Orc_Male", { "g:members", "g:gear", "g:map", "g:me" } },
+  { "raids", "Raids", "INV_Misc_Head_Dragon_01", { "g:events", "g:att" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "g:crafts", "g:artisans", "g:shop" } },
   { "bank", "Banque", "INV_Misc_Bag_08", { "g:bank" } },
   { "ranks", "Classements", "INV_BannerPVP_01", { "g:speed", "g:pvp", "g:ach" } },
@@ -203,6 +204,7 @@ function ns._PersoView()
   if sec and sec.inPerso then return hub.secView or hub.page end
   if hub.page ~= "profs" then return hub.page end
   if hub.profTab == "learn" then
+    if hub.profView == "trainers" then return ns.PageOn("masters") and "masters" or "learn" end
     if hub.profView == "camp" then return ns.PageOn("camp") and "camp" or "learn" end
     if hub.profSrc == "favor" and not hub.profView then return ns.PageOn("favor") and "favor" or "learn" end
   end
@@ -261,6 +263,82 @@ end
 ns._ViewOk = viewOk -- (tests)
 -- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
 HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:banklog"] = "g:bank" }
+-- Pages réunies sur une seule ligne du menu (22/12/2026, « tout doit être intuitif, sans devoir chercher dans tous les
+-- onglets ») : la ligne ouvre la première, un choix « Voir » en tête de la page mène aux autres. Chacune garde son adresse
+-- (commandes, recherche, liens) et son interrupteur. { adresse, nom du choix, on = choisi ?, set = avant d'ouvrir }
+HX.VIEWS = {
+  upgrades = { { "upgrades", "Par emplacement" }, { "best3", "Mes 3 meilleures" }, { "upcoming", "À venir" } },
+  learn = { { "learn", "Recettes" }, { "masters", "Maîtres" }, { "favor", "Faveur des marchands" }, { "camp", "Campement" } },
+  ["g:members"] = { { "g:members", "Portraits", on = function() return not ns.db.gMembersList end, set = function() ns.db.gMembersList = nil end },
+    { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" } },
+  ["g:events"] = { { "g:events", "Sorties" }, { "g:avail", "Disponibilités" } },
+}
+HX.HOST = {} -- page réunie → la ligne du menu où elle est
+for host, l in pairs(HX.VIEWS) do for _, v in ipairs(l) do if v[1] ~= host then HX.HOST[v[1]] = host end end end
+-- Le choix « Voir » de la page ouverte, avant ses autres boutons (n° 0) ; une page seule n'en a pas
+function HX.putViews()
+  local key = HX.curKey()
+  local l = hub.page ~= "settings" and not hub.toolFirst and HX.VIEWS[HX.HOST[key] or key]
+  local choices, cur = {}, nil
+  for i, v in ipairs(l or {}) do
+    if v[1] == key or ns.PageOn(v[1]) then
+      choices[#choices + 1] = { i, v[2] }
+      if v[1] == key and (not v.on or v.on()) then cur = i end
+    end
+  end
+  if #choices < 2 then if hub.toolButtons[0] then hub.toolButtons[0]:Hide() end return end
+  HX.segChoice(0, "Voir", choices, cur, function(i)
+    if l[i].set then l[i].set() end
+    HX.resetScroll(); ns:ShowHub(l[i][1])
+  end)
+end
+-- Filtres d'une page qui cachent des lignes : { hub = { champ = départ }, t = table de la page, def = { champ = départ } }.
+-- Un seul filtre changé : « Réinitialiser » au bout des boutons, pour qu'une liste courte s'explique d'un coup d'œil
+HX.FILTERS = { upgrades = { hub = { filterSlot = false, topSpec = false, topClass = false } }, transmog = { hub = { tmogFilter = "all", tmogType = false, tmogQuality = false } },
+  learn = { hub = { profSrc = false, profSlot = false } }, favor = { hub = { profSlot = false } } }
+-- (départ : une valeur, ou une fonction qui la donne)
+function HX.eachFilter(f, fn)
+  for k, d in pairs(f.hub or {}) do fn(hub, k, d) end
+  for k, d in pairs(f.def or {}) do if type(d) == "function" then d = d() end; fn(f.t, k, d) end
+end
+function HX.putReset()
+  local f = hub.page ~= "settings" and not hub.toolFirst and HX.FILTERS[HX.curKey()]
+  if not f or (f.when and not f.when()) then return end
+  local on = false
+  HX.eachFilter(f, function(t, k, d) if (t[k] or false) ~= d then on = true end end)
+  if not on then return end
+  local n = 0
+  for i, b in ipairs(hub.toolButtons) do if b:IsShown() then n = i end end
+  ns._ToolButton(n + 1, "× Réinitialiser", 110, function()
+    HX.eachFilter(f, function(t, k, d) t[k] = d end)
+    if f.after then f.after() end
+    HX.resetScroll(); ns:ShowHub(hub.page)
+  end).tip = "Enlève tous les filtres de cette page"
+end
+-- Choix d'affichage gardés pour chaque personnage, d'une session à l'autre (une recherche ponctuelle, un emplacement ou une
+-- autre classe, repart de zéro)
+HX.KEEP = { instFilter = "level", instSort = false, instMine = false, upMine = true, realAll = false, tmogFilter = "all", profOther = false, gGearAll = false }
+function HX.keepFilters()
+  if not ns.db or not ns.charKey then return end
+  local mine
+  for k, d in pairs(HX.KEEP) do
+    local v = hub[k] or false
+    if v ~= d and (type(v) == "string" or type(v) == "boolean") then mine = mine or {}; mine[k] = v end
+  end
+  if mine or ns.db.hubKeep then ns.db.hubKeep = ns.db.hubKeep or {}; ns.db.hubKeep[ns.charKey] = mine end
+end
+function HX.restoreFilters()
+  local mine = ns.db and type(ns.db.hubKeep) == "table" and ns.db.hubKeep[ns.charKey or ""]
+  for k in pairs(HX.KEEP) do if type(mine) == "table" and mine[k] ~= nil then hub[k] = mine[k] end end
+end
+-- Où se trouve une page : « Équipement › Améliorations » (recherche)
+function HX.pathOf(key)
+  local s, left = HX.subjectOf(key), HX.leftKey(key)
+  local e = s and left and HX.leftEntry(left)
+  if not e or s[1] == "home" then return nil end
+  local a, b = ns.Tr(s[2]), ns.Tr(e[2])
+  return a == b and a or a .. " › " .. b
+end
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
 HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
 function HX.moduleOff(key)
@@ -283,11 +361,18 @@ function HX.viewOn(key)
   if key == "ach:rank" and not guildOnly() and viewOk("g:ach") then return false end -- (dans Guilde › Classements)
   return not ((ns.db and ns.db.hiddenPages) or {})[key]
 end
--- Familiers : dans le menu d'un chasseur seulement
-function HX.forMe(key) return key ~= "pets" or select(2, UnitClass("player")) == "HUNTER" end
+-- Familiers : dans le menu d'un chasseur seulement ; Raids de la semaine : dès qu'un de tes personnages est au niveau 60
+-- (la page n'a rien à montrer avant)
+function HX.forMe(key)
+  if key == "pets" then return select(2, UnitClass("player")) == "HUNTER" end
+  if key ~= "saves" then return true end
+  if (UnitLevel("player") or 0) >= 60 then return true end
+  for _, c in pairs(ns.db and ns.db.chars or {}) do if type(c) == "table" and (tonumber(c.level) or 0) >= 60 then return true end end
+  return false
+end
 function ns.PageOn(key)
   if not guildOnly() then key = HX.ALIAS[key] or key end
-  if not HX.viewOn(key) then return false end
+  if not HX.viewOn(key) or (HX.HOST[key] and not HX.viewOn(HX.HOST[key])) then return false end
   local n = HX.entryOf(key)
   return not n or n[1] == key or HX.viewOn(n[1])
 end
@@ -336,6 +421,7 @@ function HX.leftKey(k)
   if not guildOnly() then k = HX.ALIAS[k] or k end
   local sub = GUILD_SUB[k]
   if sub then k = sub[1] end
+  k = HX.HOST[k] or k
   local sec = HX.sectionOf(k)
   if sec and (sec.column or k == sec.first) then k = sec.page end
   return k
@@ -3258,7 +3344,7 @@ function HX.openSubject(s)
   if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
   local pages, last = HX.pagesOf(s), HX.lastPage[s[1]]
   local here = hub.page ~= "settings" and HX.subjectOf(HX.curKey()) == s
-  if last and not here then for _, k in ipairs(pages) do if k == last then ns:ShowHub(k) return end end end
+  if last and not here then for _, k in ipairs(pages) do if k == last or (k == HX.HOST[last] and ns.PageOn(last)) then ns:ShowHub(last) return end end end
   if pages[1] then ns:ShowHub(pages[1]) end
 end
 HX.lastPage = {} -- sujet → sa dernière page ouverte
@@ -3280,7 +3366,7 @@ function HX.fillNav(f)
   if not s then return end
   f.subject = s
   local left, nSep = HX.leftKey(cur), 0
-  if f.navButtons[left] then HX.lastPage[s[1]] = left end
+  if f.navButtons[left] then HX.lastPage[s[1]] = HX.HOST[cur] and cur or left end
   for _, k in ipairs((HX.pagesOf(s))) do
     local b = f.navButtons[k]
     if k == "-" then
@@ -3814,6 +3900,7 @@ local function build()
   f.crateView, f.writMine = false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.instSort, f.instFold, f.instOrder = false, false, false
+  f.topSpec, f.topClass, f.profOther, f.gGearAll, f.realAll = false, false, false, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
   f.bagView, f.pbWho, f.pbTab, f.bankGridSrc, f.typeGrid = false, false, 1, false, false
@@ -4279,7 +4366,7 @@ local function applySkin()
   for _, b in ipairs(hub.tabRow) do b:Restyle() end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.pageTitle:SetTextColor(rgb(s.title or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
-  for _, b in ipairs(hub.toolButtons) do b:Restyle() end
+  for _, b in pairs(hub.toolButtons) do b:Restyle() end
   for _, c in ipairs(hub.cards) do c.box:Inset(off); c.box:SetColors(ns._Tones().well, s.border) end
   local p = hub.detail
   p.box:Inset(off)
@@ -4409,6 +4496,7 @@ end
 resetScroll = function()
   if hub.scroll.SetVerticalScroll then hub.scroll:SetVerticalScroll(0) end
 end
+HX.resetScroll = resetScroll
 -- Bouton n° i de la barre, créé caché (avec ceux d'avant qui manquent) s'il n'existe pas encore. Une page qui
 -- remplit sa barre dans le désordre (n° 4 avant les n° 2 et 3) ou saute un numéro trouvait un bouton précédent
 -- absent (erreur « attempt to index local 'prevB' ») ; le bouton créé ici garde la chaîne des ancrages, et la
@@ -4443,7 +4531,7 @@ local function toolButton(i, label, w, onClick, active, style)
   b:SetUsable(true)
   b.tip, b.checked = false, false
   b:ClearAllPoints()
-  if i == 1 then b:SetPoint("LEFT", 0, 0)
+  if i <= 1 then b:SetPoint("LEFT", 0, 0) -- (n° 0 : le choix « Voir », HX.putViews)
   else
     local prevB = toolSlot(i - 1)
     b:SetPoint("LEFT", prevB, "RIGHT", (b.style ~= prevB.style) and 14 or (b.style == "tab" and 2 or 6), 0)
@@ -4453,6 +4541,7 @@ local function toolButton(i, label, w, onClick, active, style)
   return b
 end
 
+ns._ToolButton = toolButton
 -- Choix en boutons (20/12/2026, choix « Tout en boutons ») : jusqu'à 5 choix, un bouton chacun, celui en cours allumé,
 -- le nom du choix en petit devant ; au-delà, la liste déroulante (une rangée de 9 classes ne tiendrait pas).
 HX.SEG_MAX = 5
@@ -4576,6 +4665,7 @@ function HX.titleFits(shown, x0)
 end
 local function fitToolbar()
   local shown = {}
+  if hub.toolButtons[0] and hub.toolButtons[0]:IsShown() then shown[1] = hub.toolButtons[0] end
   for _, b in ipairs(hub.toolButtons) do
     if b:IsShown() then shown[#shown + 1] = b end
     if b.text.SetScale then b.text:SetScale(1) end
@@ -5269,6 +5359,7 @@ end
 function ns:ShowHub(page)
   if not hub then
     hub = build()
+    HX.restoreFilters()
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
     if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function()
       pcall(refreshFonts)
@@ -5293,9 +5384,10 @@ function ns:ShowHub(page)
   if ns._PERSO_VIEWS[page or ""] then
     -- (campement et faveur : deux vues de « À apprendre », chacune sa ligne du menu)
     if page == "camp" then hub.profView = "camp"
+    elseif page == "masters" then hub.profView = "trainers"
     elseif page == "favor" then hub.profView, hub.profSrc, hub.profSlot = false, "favor", false
     elseif page == "learn" then
-      if hub.profView == "camp" then hub.profView = false end
+      hub.profView = false
       if hub.profSrc == "favor" then hub.profSrc = false end
     end
     hub.profTab, page = ns._PERSO_VIEWS[page], "profs"
@@ -5433,6 +5525,8 @@ function ns:ShowHub(page)
     hub.scroll:Show()
     showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
   end
+  if ok then pcall(HX.putViews); pcall(HX.putReset) end
+  pcall(HX.keepFilters)
   pcall(placeHead)
   pcall(fitToolbar)
   -- Auto-inspection après pose des polices (la largeur des textes n'est juste qu'une fois affichés)

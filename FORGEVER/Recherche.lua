@@ -13,6 +13,7 @@ local PAGE_WORDS = {
   ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes donneur préparer avant carte trajet dungeon raid", reals = "réal réaux terremine pix xizzix baie-du-butin monnaie undermine real marchand", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
   pvp = "honneur champ de bataille pvp bg grade appel aux armes call to arms", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", plan = "monter métier leveling compétence 300 up pas cher", shop = "composants matériaux courses", crates = "caisse détournée commission artisan faveur marchande waylaid crate writ merchant favor réputation",
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
+  best3 = "top gain priorité amélioration", masters = "entraîneur maître rang formateur trainer", camp = "feu de camp campement camping bonus", favor = "faveur marchand merchant favor", reps = "réputation faction exalté honoré",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
   ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
@@ -94,11 +95,16 @@ ns._OpenInstance = openInstance -- (portrait d'un boss dans la fenêtre du donjo
 -- Les sources. Chacune appelle put(rang, ligne) ; ligne : { name, sub, icon, color, tie (plus petit : avant), open }
 ---------------------------------------------------------------------------
 local SOURCES = {}
+-- Où est la page, puis ce qu'elle montre : « Équipement › Améliorations · Ce qui arrive bientôt »
+local function where(key, d)
+  local p = HX.pathOf(key)
+  return p and (d and p .. " · " .. ns.Tr(d) or p) or d
+end
 SOURCES.page = { kind = "Page", run = function(q, words, put)
   local function add(key, name, short, tex)
     if key:find("^g:") or not ns.PageOn(key) then return end -- (pages de la guilde : plus bas)
     local d = ns._NAV_DESC[key]
-    put(best(name, q, words, both(short .. " " .. (d or "")) .. " " .. (PAGE_WORDS[key] or "")), { name = name, sub = d, icon = tex, open = function() ns:ShowHub(key) end })
+    put(best(name, q, words, both(short .. " " .. (d or "")) .. " " .. (PAGE_WORDS[key] or "")), { name = name, sub = where(key, d), icon = tex, open = function() ns:ShowHub(key) end })
   end
   for _, n in ipairs(PAGE_FUNCS.home and NAV or {}) do
     if n.views then
@@ -111,7 +117,7 @@ SOURCES.page = { kind = "Page", run = function(q, words, put)
       local name = v.title or v[2]
       -- (éteinte, ou déjà proposée avec les tiennes : recettes, liste de courses)
       if ns.PageOn(v[1]) and (ns.GuildOnlyMode() or not HX.ALIAS[v[1]]) then put(best(name, q, words, both(n[2] .. " " .. v[2] .. " " .. (v.desc or "")) .. " guilde guild " .. (PAGE_WORDS[v[1]] or "")),
-        { name = name, sub = v.desc, icon = v[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end }) end
+        { name = name, sub = where(v[1], v.desc), icon = v[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end }) end
     end
   end
 end }
