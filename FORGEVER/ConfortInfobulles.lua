@@ -43,6 +43,8 @@ ns.ConfortDefine("equip", "Dans tes sacs", {
 ns.ConfortDefine("equip", "Ton équipement", {
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
+  { key = "charSheetLook", parent = "charSheet", label = "Comme la page Équipement", desc = "Le décor de ta race en couleurs, des pièces au bord fin et le gain possible sur chacune.", def = true,
+    changed = function() if ns.UpdateCharacterSheet then pcall(ns.UpdateCharacterSheet, ns) end end },
   { key = "gearScore", label = "Gear Score", desc = "Le nombre que les joueurs connaissent, d'après le niveau et la qualité de chaque pièce portée. Sur ta fiche, la page Équipement, tes ensembles et tes personnages.",
     def = false, ofa = "gearScore", ofaDef = true, changed = function() if ns.RefreshHub then pcall(ns.RefreshHub, ns) end; if ns.UpdateCharacterSheet then pcall(ns.UpdateCharacterSheet, ns) end end },
   { key = "levelWeights", label = "Scores adaptés à ton niveau", desc = "Avant le niveau 60, l'Endurance et l'Esprit comptent plus, et chaque stat pèse ce qu'elle vaut à ton niveau.",

@@ -83,6 +83,13 @@ print("  ligne Automatique :", row1.sub:GetText())
 check("ligne « Automatique » : « D'après tes talents (31/20/0) : Maîtrise des bêtes »", row1.sub:GetText() == "D'après tes talents (31/20/0) : Maîtrise des bêtes")
 check("coche sur « Automatique » seulement", row1.check:GetText() == "✓" and m.rows[2].check:GetText() == "")
 
+-- Page Équipement : l'objectif est déjà en haut de la page, le menu ne montre que les spés
+local function shownRows() local n = 0; for _, r in ipairs(m.rows) do if r:IsShown() then n = n + 1 end end return n end
+check("en-tête : spés et objectif", shownRows() == 9, shownRows())
+m:Hide(); ns:ShowHub("gear"); local gs = WFOHubFrame.armory.spec; gs:GetScript("OnClick")(gs)
+check("page Équipement : les spés seules", m:IsShown() and shownRows() == 6 and m.title:GetText() == "Ta spécialisation", shownRows())
+m:Hide(); ns:ShowHub("home"); sb:GetScript("OnClick")(sb)
+
 -- 5) Choix d'une spé d'un autre arbre : elle tient (avant : retirée aussitôt)
 SCREEN = {}
 m.rows[6]:GetScript("OnClick")(m.rows[6])

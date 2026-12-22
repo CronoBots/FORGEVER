@@ -2854,9 +2854,9 @@ local function buildArmory(f)
   sb:SetSize(200, 18); sb:SetPoint("TOPLEFT", a.header, "BOTTOMLEFT", 0, -1); sb:SetFrameLevel(top:GetFrameLevel() + 12)
   sb.text = text(sb, "GameFontHighlight", 13); sb.text:SetPoint("LEFT")
   function sb:Look(on) self.text:SetTextColor(rgb(on and accent() or skin().text)) end
-  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé, JcE ou JcJ", 1, 0.82, 0); GameTooltip:Show() end)
+  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé", 1, 0.82, 0); GameTooltip:Show() end)
   sb:SetScript("OnLeave", function(self) self:Look(false); GameTooltip:Hide() end)
-  sb:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
+  sb:SetScript("OnClick", function(self) GameTooltip:Hide(); ns:OpenSpecMenu(self, true) end)
   for _, t in ipairs({ a.name, a.header, sb.text }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
   local m = CreateFrame("DressUpModel", nil, box)
   ns.Fade3D(m)
@@ -5657,7 +5657,8 @@ function ns:IsHubShown() return hub and hub:IsShown() end
 -- Mise à jour de la page affichée (seulement si la fenêtre est ouverte ; « only » = cette page seulement)
 -- Menu des spés (bouton de l'en-tête, Tableau de bord) : « Automatique » (d'après tes talents) en tête, puis les
 -- spés de la classe arbre par arbre, variantes comprises ; « tes talents » : celles de l'arbre où sont tes points
-function ns:OpenSpecMenu(anchor)
+-- specOnly (page Équipement, 22/12/2026) : les spés seules, l'objectif (avant raid, raid, JcJ) est déjà en haut de la page
+function ns:OpenSpecMenu(anchor, specOnly)
   local m = ns._specMenu
   if m and m:IsShown() and m.anchor == anchor then m:Hide() return end
   if not m then
@@ -5677,11 +5678,11 @@ function ns:OpenSpecMenu(anchor)
   end
   local s, a = skin(), accent()
   m.box:SetColors(s.panel, s.border)
-  m.title:SetText("Ta spécialisation et ton objectif"); m.title:SetTextColor(rgb(s.text))
+  m.title:SetText(specOnly and "Ta spécialisation" or "Ta spécialisation et ton objectif"); m.title:SetTextColor(rgb(s.text))
   m.note:SetText("Elle décide des statistiques, de l'équipement et des talents conseillés."); m.note:SetTextColor(rgb(s.muted))
   local entries, st = self:SpecChoices()
   -- Puis ce que tu prépares : avant raid, raid ou JcJ
-  for i, c in ipairs(ns.GEAR_MODES) do
+  for i, c in ipairs(specOnly and {} or ns.GEAR_MODES) do
     entries[#entries + 1] = { mode = c[1], label = c[1] == "pvp" and "JcJ, contre des joueurs" or c[1] == "raid" and "Raid, contre des monstres" or "Avant raid, contre des monstres",
       checked = self:BisMode() == c[1], gap = i == 1 }
   end

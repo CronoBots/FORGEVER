@@ -168,6 +168,13 @@ local BOTTOM_ROW = { [16] = true, [17] = true, [18] = true }
 local BOX, BOX_GAP = 18, 4
 local EDGE_ON, EDGE_OFF = { 0.25, 0.55, 1 }, { 0.28, 0.25, 0.20 }
 ns.ENCH_SHEET_EDGES = { on = EDGE_ON, off = EDGE_OFF }
+-- Fiche refaite une fois, même si les 17 flèches du jeu se cachent ensemble
+local soon = false
+function ns._SheetSoon()
+  if soon then return end
+  soon = true
+  C_Timer.After(0.05, function() soon = false; ns:UpdateCharacterSheet() end)
+end
 local function slotMarks(button, slot)
   if button.WFOLock then return end
   -- Alt + clic droit : verrouiller / libérer l'emplacement
@@ -206,6 +213,11 @@ local function slotMarks(button, slot)
   e:SetScript("OnClick", function() if ns.ShowHubSlot then ns:ShowHubSlot(slot) end end)
   e:Hide()
   button.WFOEnchBox = e
+  local pop = button.popoutButton
+  if type(pop) == "table" and pop.HookScript then
+    pop:HookScript("OnShow", function() e:Hide() end)
+    pop:HookScript("OnHide", function() ns._SheetSoon() end)
+  end
   -- Étoile : meilleur objet disponible en jeu pour cet emplacement
   -- Coin supérieur droit, à cheval sur le bord, au-dessus de tout (cadre dédié)
   local holder = CreateFrame("Frame", nil, button)
@@ -218,9 +230,93 @@ local function slotMarks(button, slot)
   button.WFOStar = star
 end
 
+---------------------------------------------------------------------------
+-- La fiche du jeu à l'allure de la page Équipement (22/12/2026, « juste la partie personnage et enchantement ») : décor de
+-- ta race en couleurs et assombri, pièces au bord fin de leur qualité sans le cadre ouvragé, gain possible en bas, case
+-- d'enchantement au milieu du côté. Rien n'est déplacé ni remplacé : le cadre ouvragé et le voile du jeu sont seulement
+-- rendus invisibles, et reviennent quand le réglage est coupé.
+---------------------------------------------------------------------------
+local QUAL = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
+local NIGHT, EMPTY = { 0.039, 0.048, 0.082 }, { 0.22, 0.26, 0.36 }
+local plates = {} -- pièce du jeu → son bord et son gain (rien n'est écrit sur les boutons du jeu)
+local dimmed -- voile posé sur le décor
+local veil = 0.75 -- force du voile du jeu
+local function lookOn() return ns:Opt("charSheet") and ns:ConfortOn("charSheetLook") end
+local function plateOf(button)
+  local p = plates[button]
+  if p then return p end
+  p = CreateFrame("Frame", nil, button)
+  p:SetAllPoints(); p:SetFrameLevel((button:GetFrameLevel() or 1) + 4)
+  p.edges = {}
+  for k, a in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = p:CreateTexture(nil, "OVERLAY", nil, 2)
+    t:SetPoint(a[1]); t:SetPoint(a[2])
+    if k <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+    p.edges[k] = t
+  end
+  p.bg = p:CreateTexture(nil, "OVERLAY", nil, 1); p.bg:SetColorTexture(0, 0, 0, 0.7)
+  p.bg:SetPoint("BOTTOMLEFT", 2, 2); p.bg:SetPoint("BOTTOMRIGHT", -2, 2); p.bg:SetHeight(12)
+  p.gain = ns.ConfortText(p, "bold", 10); p.gain:SetPoint("BOTTOM", 0, 3); p.gain:SetJustifyH("CENTER"); p.gain:SetTextColor(0.3, 1, 0.4)
+  plates[button] = p
+  return p
+end
+local function dressSlot(button, slot, on, pct)
+  local ornate = button.BorderFrame
+  if type(ornate) == "table" and ornate.SetAlpha then ornate:SetAlpha(on and 0 or 1) end
+  if not on then if plates[button] then plates[button]:Hide() end return end
+  local p = plateOf(button)
+  local ok, q = pcall(GetInventoryItemQuality, "player", slot)
+  local c = ok and ns.isNum(q) and (QUAL[q] or QUAL[1]) or EMPTY
+  for _, t in ipairs(p.edges) do t:SetColorTexture(c[1], c[2], c[3], 1) end
+  p.gain:SetText(ns.isNum(pct) and string.format("+%.0f%%", pct) or "")
+  p.bg:SetShown(ns.isNum(pct)); p:Show()
+end
+-- Case d'enchantement : au milieu du côté (allure de l'addon), en bas de la pièce sinon
+local function placeEnch(e, button, slot, on)
+  if e.placed == (on and 1 or 0) then return end
+  e.placed = on and 1 or 0
+  e:SetSize(on and 19 or BOX, on and 19 or BOX)
+  e:ClearAllPoints()
+  local v, gap = on and "" or "BOTTOM", on and 5 or BOX_GAP
+  if RIGHT_COLUMN[slot] then e:SetPoint(v .. "RIGHT", button, v .. "LEFT", -gap, 0)
+  elseif BOTTOM_ROW[slot] then e:SetPoint("BOTTOM", button, "TOP", 0, gap)
+  else e:SetPoint(v .. "LEFT", button, v .. "RIGHT", gap, 0) end
+end
+-- Le décor : le jeu met déjà celui de ta race, en gris ; ses couleurs reviennent, sous le même voile que dans l'addon
+local function dressBack()
+  local m = CharacterModelScene
+  if type(m) ~= "table" or not m.CreateTexture or type(m.BackgroundTopLeft) ~= "table" then return end
+  local on = lookOn()
+  if not on and not dimmed then return end
+  for _, k in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight" }) do
+    if type(m[k]) == "table" then pcall(m[k].SetDesaturated, m[k], not on) end
+  end
+  if type(m.BackgroundOverlay) == "table" then
+    -- (sa force dépend de la race : retenue avant de le cacher)
+    local a = m.BackgroundOverlay:GetAlpha()
+    if ns.isNum(a) and a > 0 then veil = a end
+    m.BackgroundOverlay:SetAlpha(on and 0 or veil)
+  end
+  if not dimmed then
+    dimmed = { m:CreateTexture(nil, "BORDER", nil, 1), m:CreateTexture(nil, "BORDER", nil, 2) }
+    dimmed[1]:SetAllPoints(); dimmed[1]:SetColorTexture(0, 0, 0, 0.42)
+    local f = dimmed[2]
+    f:SetPoint("BOTTOMLEFT"); f:SetPoint("BOTTOMRIGHT"); f:SetHeight(170); f:SetColorTexture(1, 1, 1, 1)
+    local r, g, b = NIGHT[1], NIGHT[2], NIGHT[3]
+    f.ok = CreateColor and pcall(f.SetGradient, f, "VERTICAL", CreateColor(r, g, b, 1), CreateColor(r, g, b, 0)) or false
+  end
+  dimmed[1]:SetShown(on and true or false); dimmed[2]:SetShown(on and dimmed[2].ok and true or false)
+end
+-- (le jeu remet son décor gris à chaque ouverture)
+if hooksecurefunc and PaperDollBgDesaturate then hooksecurefunc("PaperDollBgDesaturate", function() pcall(dressBack) end) end
+ns._SheetPlates = plates -- (tests)
+
 function ns:UpdateCharacterSheet()
   if not (CharacterFrame and CharacterFrame:IsShown()) then return end
   local enabled = self:Opt("charSheet")
+  local look = lookOn()
+  pcall(dressBack)
+  for name, slot in pairs({ CharacterShirtSlot = 4, CharacterTabardSlot = 19 }) do if _G[name] then dressSlot(_G[name], slot, look) end end
   local e = self:Equipped()
   -- Emplacements qui ont une amélioration disponible en jeu (pas d'étoile sur ceux-là)
   local upSlots = {}
@@ -270,6 +366,8 @@ function ns:UpdateCharacterSheet()
       if enabled and link then local okR, rr = pcall(self.SlotRank, self, link); rank1 = okR and rr == 1 end
       local bis = computed and enabled and link and (rank1 or (not pct and not locked and not notCompared[slot])) and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
+      button.WFOStar:SetSize(look and 16 or 22, look and 16 or 22)
+      dressSlot(button, slot, look, not locked and pct and pct >= 0.5 and pct or nil)
       -- Case d'enchantement : l'image officielle de l'enchantement posé (contour bleu), ou « + » doré s'il en manque
       -- un utile ; ce qu'il faut poser, sa recette, ou ce qui serait mieux : au survol
       local box = button.WFOEnchBox
@@ -278,9 +376,11 @@ function ns:UpdateCharacterSheet()
       if okB and info then
         local missing = info.state == "missing"
         if missing then toEnchant = toEnchant + 1 end
-        local c = missing and EDGE_OFF or EDGE_ON
-        if not missing and info.icon then
-          box.icon:SetTexture(info.icon); box.icon:SetDesaturated(false); box.icon:SetAlpha(1)
+        -- (allure de l'addon : bord vert, or ou rouge selon l'état, et ce qu'il faudrait poser montré en gris)
+        local c = look and (ns.ENCH_BOX_COLORS[info.state] or ns.ENCH_BOX_COLORS.best) or missing and EDGE_OFF or EDGE_ON
+        placeEnch(box, button, slot, look)
+        if info.icon and (look or not missing) then
+          box.icon:SetTexture(info.icon); box.icon:SetDesaturated(missing); box.icon:SetAlpha(missing and 0.55 or 1)
           box.icon:Show(); box.plus:Hide()
         else
           box.icon:Hide(); box.plus:Show()
@@ -288,7 +388,9 @@ function ns:UpdateCharacterSheet()
         box.edge:SetColorTexture(c[1], c[2], c[3], 0.9)
         box.state = info.state
         box.title, box.sub = info.title, info.sub
-        box:Show()
+        -- (page des ensembles du jeu ouverte : sa flèche de choix est au même endroit, elle passe d'abord)
+        local pop = button.popoutButton
+        box:SetShown(not (type(pop) == "table" and pop:IsShown()))
       else
         box:Hide()
       end

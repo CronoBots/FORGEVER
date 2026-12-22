@@ -27,13 +27,34 @@ local NAMES = {
 }
 CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent); CharacterFrame._shown = true
 PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
-for _, n in pairs(NAMES) do CreateFrame("Button", n, PaperDollFrame) end
+for _, n in pairs(NAMES) do local b = CreateFrame("Button", n, PaperDollFrame); b.BorderFrame = CreateFrame("Frame", nil, b); b.popoutButton = CreateFrame("Button", nil, b); b.popoutButton:Hide() end
+CharacterModelScene = CreateFrame("ModelScene", "CharacterModelScene", PaperDollFrame)
+for _, k in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }) do CharacterModelScene[k] = CharacterModelScene:CreateTexture() end
+for _, k in ipairs({ "BackgroundTopLeft", "BackgroundBotRight" }) do CharacterModelScene[k]:SetDesaturated(true) end
+rawset(proto, "SetAlpha", function(self, a) rawset(self, "_a", a) end)
 
 -- Une amélioration en jeu pour la tête seulement
 local realBest = ns.BestInGame
 ns.BestInGame = function() return { { group = { slots = { 1 } }, list = { { pct = 12 } } } } end
 ns.opts.charSheet = true
-ns:UpdateCharacterSheet()
+-- Allure de la page Équipement (22/12/2026, « j'aimerais que la fenêtre officielle ressemble à celle de mon addon »)
+do
+  ns:UpdateCharacterSheet()
+  local head, P = CharacterHeadSlot, ns._SheetPlates
+  check("décor de la race en couleurs, voile du jeu caché", CharacterModelScene.BackgroundTopLeft._desat == false and CharacterModelScene.BackgroundOverlay._a == 0)
+  check("cadre ouvragé caché, bord fin de la qualité", head.BorderFrame._a == 0 and P[head] and P[head]:IsShown() and P[head].edges[1]._rgb[3] == 0.87)
+  check("gain possible sur la tête, pas ailleurs", P[head].gain:GetText() == "+12%" and (P[CharacterChestSlot].gain:GetText() or "") == "", P[head].gain:GetText())
+  local miss, good = nil, CharacterChestSlot.WFOEnchBox
+  for _, n in pairs(NAMES) do local b = _G[n].WFOEnchBox; if b:IsShown() and b.state == "missing" then miss = b end end
+  local R = ns.ENCH_BOX_COLORS.missing
+  check("enchantement manquant : bord rouge, ce qu'il faut poser en gris", miss and miss.edge._rgb[1] == R[1] and miss.edge._rgb[2] == R[2] and (not miss.icon._shown or miss.icon._desat == true))
+  check("case au milieu du côté, à 5 px", good._pt[1] == "LEFT" and good._pt[3] == "RIGHT" and good._pt[4] == 5)
+  CharacterChestSlot.popoutButton:Show(); ns:UpdateCharacterSheet()
+  check("flèche des ensembles du jeu ouverte : la case lui laisse la place", not good:IsShown())
+  CharacterChestSlot.popoutButton:Hide(); ns:UpdateCharacterSheet(); check("… et revient", good:IsShown())
+  ns:SetConfort("charSheetLook", false); ns:UpdateCharacterSheet()
+  check("coupé : la fenêtre du jeu revient", head.BorderFrame._a == 1 and not P[head]:IsShown() and CharacterModelScene.BackgroundTopLeft._desat == true)
+end
 
 local plain = true
 for _, n in pairs(NAMES) do
