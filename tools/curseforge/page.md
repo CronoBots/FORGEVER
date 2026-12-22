@@ -1,8 +1,8 @@
-# Page CurseForge — à jour pour la 3.9.10
+# Page CurseForge — à jour pour la 3.11.0
 
-Présentation de la 3.9.5, complétée jusqu'à la 3.9.10 (publiée) : fenêtre du donjon, page JcJ, flèche de quête, compteur
-de farm, achats en série à l'hôtel des ventes, classement JcJ et discussion de la guilde ; le Discord, et la section
-« Soutenir » (les dons ne se demandent jamais en jeu : règle de Blizzard). Rien de ce qui n'est pas encore publié.
+Section « New in 3.11 » / « Nouveau dans la 3.11 » en tête (à remplacer à chaque grosse version), puis le détail par sujet.
+Le Discord, et la section « Soutenir » (les dons ne se demandent jamais en jeu : règle de Blizzard). Rien de ce qui n'est pas
+encore publié.
 À coller :
 `python -X utf8 tools/curseforge/to_html.py tools/curseforge/page.md` donne le HTML de la description ; le résumé
 va dans General › Summary.
@@ -28,6 +28,16 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 
 **Join us on [Discord](https://discord.gg/K9qnddkSk6)**: help, ideas and every new version, in English and in your own language.
 
+## New in 3.11
+
+- **A brand new window**: eight tabs on top, the pages of each subject on the left, and your character on the home page.
+- **Bags sorted by use**: all your bags in one window, with your own sections, and a whole outfit put on in one click.
+- **Battleground helper**: the time before each base is captured, the average rank of both sides, and one click to warn your group.
+- **The original achievements**, in your character window, with statistics and tracking.
+- **Dungeon maps**: bosses where they stand, their loot in one click.
+- **Raid and PvP best gear**, on top of the pre-raid lists, for every spec.
+- **Modules**: untick what you don't use, the addon gets lighter.
+
 ## At a glance
 
 - **Gear**: an upgrade score in every item tooltip, the 5 best items of each slot for your spec, and where to get them.
@@ -35,14 +45,15 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 - **Auction house and professions**: what to buy, sell or craft, with the profit after the 5% auction cut.
 - **Dungeons, attunements and PvP**: each boss and what can still drop for you, quests, weekly raids, attunement steps and rank progress.
 - **Quests and travel**: an arrow to your quest, through flights and boats when that is faster.
-- **Game helpers**: looting, selling, repairs, buff reminders, info bar, world map… each with its own switch.
+- **Bags, battlegrounds, achievements**: sorted bags, live help during the match, and the original achievements.
+- **Game helpers**: looting, selling, repairs, buff reminders, threat bar, world map… each with its own switch: turn on only what you want.
 - **Guild**: members, a map and a 3D preview of who is online, crafters, raids, guild bank.
 
 ## Getting started
 
 1. Install it with the CurseForge app, or extract the zip's folders into `Interface\AddOns`.
 2. In game, click the minimap button or type `/wfo` (or `/forgever`).
-3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › General**; a part that is off does not run at all.
+3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › General**; a part that is off does not run at all. PvP, auction house, guild, quests, achievements, Legacy and pets are modules you can also untick in the game's addon list.
 4. The interface follows your game language (English or French). Change it in **Settings › General**.
 
 After each update, a window shows what is new, in your game language (`/wfo notes` opens it again). Buttons you don't use can be hidden in **Settings › Menu**. After an update, quit and restart the game completely when the notes say so (a /reload is not enough).
@@ -56,7 +67,8 @@ After each update, a window shows what is new, in your game language (`/wfo note
 - Best upgrades available in the game today and where to get them: dungeon, raid, quest, reputation, crafting, vendor, PvP, auction house.
 - Equipment page, enchantments (current, best, easier option) with who can apply them, and one-click equipping of your best set, out of combat.
 - One gear set per spec, offered when you change spec.
-- In tooltips: the classes and specs that rank the item in their five best before raids.
+- Three lists to choose from: pre-raid, with raid loot, or PvP. Search every item by slot, stat or resistance.
+- In tooltips: the classes and specs that rank the item in their five best, and the Gear Score if you want it.
 
 ### Talents
 
@@ -85,9 +97,22 @@ After each update, a window shows what is new, in your game language (`/wfo note
 
 - Dungeon and raid journal with illustrated cards: bosses, loot with your gain and drop chance, and 550 dungeon and raid quests: where to pick them up, their status and rewards.
 - A dungeon window: one portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group.
+- Dungeon maps with the bosses and your own position, what each boss casts, and your best times.
 - Raids of the week: done or still open, for each of your characters. Hyjal Summit and the Barrow Deeps included.
-- Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, dungeon keys), only for content that is open.
+- Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, the Ahn'Qiraj scepter, dungeon keys), only for content that is open.
 - PvP page: your rank and progress, what each rank unlocks, your best PvP pieces and the call to arms battleground.
+- In battlegrounds: capture times under the score, estimated end, average rank of both sides, a one-click warning for your group, and every match on record (wins, honor, length, queue time).
+
+### Bags
+
+- All your bags in one window, sorted by use: gear, consumables, quests, crafting, PvP, junk.
+- Your own sections: drag an item in, it stays there.
+- Put on a whole outfit in one click, out of combat.
+
+### Achievements and Legacy
+
+- The original achievements in your character window, with statistics, links and on-screen tracking.
+- A Legacy guide: the points you can still earn, and how to get them.
 
 ### Also included
 
@@ -106,6 +131,7 @@ Nothing to set up: the addon detects your guild and exchanges data with the memb
 - **Map and 3D preview**: online members on the map of Azeroth in their class color (in a dungeon, at its entrance), and side by side in 3D.
 - **Crafters**: every recipe of every member ("who can craft…?"), and the guild's crafting cooldowns that are ready.
 - **Raids**: events, sign-ups, classes by role, attunements and each member's availability.
+- **Dungeon speed**: the guild's records for each dungeon, with your rank.
 - **PvP ranking**: a podium, the race to rank 14 and trophies every week.
 - **Guild chat** on the guild's home page, with the officers' channel.
 - **Guild bank**: contents and history (deposits, withdrawals), kept up to date by whoever opens the bank.
@@ -158,6 +184,16 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 
 **Rejoins-nous sur [Discord](https://discord.gg/K9qnddkSk6)** : aide, idées et chaque nouvelle version, en anglais et dans ta langue.
 
+## Nouveau dans la 3.11
+
+- **Une fenêtre toute neuve** : huit onglets en haut, les pages de chaque sujet à gauche, et ton personnage dès l'accueil.
+- **Sacs rangés par usage** : tous tes sacs dans une seule fenêtre, avec tes propres rubriques, et toute une tenue mise d'un clic.
+- **Aide en champ de bataille** : le temps avant la prise de chaque base, le rang moyen des deux camps, et un clic pour prévenir ton groupe.
+- **Les hauts faits d'origine**, dans la fenêtre de ton personnage, avec les statistiques et le suivi.
+- **La carte des donjons** : les boss à leur place, leur butin d'un clic.
+- **Meilleur équipement de raid et JcJ**, en plus des listes d'avant raid, pour chaque spé.
+- **Des modules** : décoche ce qui ne te sert pas, l'addon s'allège d'autant.
+
 ## En bref
 
 - **Équipement** : un score d'amélioration dans chaque infobulle, les 5 meilleurs objets de chaque emplacement pour ta spé, et où les obtenir.
@@ -165,14 +201,15 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 - **Hôtel des ventes et métiers** : quoi acheter, vendre ou fabriquer, avec le gain après les 5 % de commission.
 - **Donjons, harmonisations et JcJ** : chaque boss et ce qui peut encore tomber pour toi, quêtes, raids de la semaine, étapes des harmonisations et progression du rang.
 - **Quêtes et voyages** : une flèche vers ta quête, par les vols et les bateaux quand c'est plus rapide.
-- **Aides de jeu** : butin, vente, réparation, rappel de buffs, barre d'infos, carte du monde… chacune avec son interrupteur.
+- **Sacs, champs de bataille, hauts faits** : des sacs bien rangés, une aide pendant la partie, et les hauts faits d'origine.
+- **Aides de jeu** : butin, vente, réparation, rappel de buffs, jauge de menace, carte du monde… chacune avec son interrupteur : n'allume que ce que tu veux.
 - **Guilde** : membres, carte et aperçu 3D de ceux qui sont en ligne, artisans, raids, banque de guilde.
 
 ## Pour commencer
 
 1. Installe-le avec l'application CurseForge, ou extrais les dossiers du zip dans `Interface\AddOns`.
 2. En jeu, clique sur le bouton de la minicarte ou tape `/wfo` (ou `/forgever`).
-3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Général** ; une partie coupée ne tourne pas du tout.
+3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Général** ; une partie coupée ne tourne pas du tout. JcJ, hôtel des ventes, guilde, quêtes, hauts faits, héritage et familiers sont des modules que tu peux aussi décocher dans la liste des addons du jeu.
 4. L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans **Réglages › Général**.
 
 Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue de ton jeu (`/wfo notes` la rouvre). Les boutons dont tu ne te sers pas se masquent dans **Réglages › Menu**. Après une mise à jour, quitte et relance complètement le jeu quand les notes le demandent (un /reload ne suffit pas).
@@ -186,7 +223,8 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 - Meilleures améliorations disponibles aujourd'hui en jeu, et où les obtenir : donjon, raid, quête, réputation, artisanat, marchand, JcJ, hôtel des ventes.
 - Page d'équipement, enchantements (actuel, meilleur, option plus simple) avec qui peut les poser, et ton meilleur set équipé en un clic, hors combat.
 - Un équipement par spé, proposé quand tu changes de spé.
-- Dans les infobulles : les classes et les spés pour qui l'objet est dans les cinq meilleurs avant les raids.
+- Trois listes au choix : avant raid, avec le butin de raid, ou JcJ. Tous les objets se cherchent par emplacement, caractéristique ou résistance.
+- Dans les infobulles : les classes et les spés pour qui l'objet est dans les cinq meilleurs, et le Gear Score si tu le veux.
 
 ### Talents
 
@@ -215,9 +253,22 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 
 - Journal des donjons et raids en cartes illustrées : boss, butin avec ton gain et ses chances de tomber, et 550 quêtes de donjon et de raid : où les prendre, leur état et leurs récompenses.
 - Une fenêtre du donjon : un portrait par boss, coché une fois vaincu, ton temps, ton or, et ce qui peut encore tomber pour toi et pour ton groupe.
+- La carte des donjons avec les boss et ta position, les sorts de chaque boss, et tes meilleurs temps.
 - Raids de la semaine : faits ou encore libres, pour chacun de tes personnages. Sommet d'Hyjal et Profondeurs des Saisons compris.
-- Harmonisations étape par étape (Cœur du Magma, Onyxia, Repaire de l'Aile noire, Naxxramas, clés de donjon), seulement pour le contenu ouvert.
+- Harmonisations étape par étape (Cœur du Magma, Onyxia, Repaire de l'Aile noire, Naxxramas, le sceptre d'Ahn'Qiraj, clés de donjon), seulement pour le contenu ouvert.
 - Page JcJ : ton rang et ta progression, ce que chaque rang débloque, tes meilleures pièces JcJ et le champ de bataille de l'appel aux armes.
+- En champ de bataille : les temps de prise sous le score, la fin estimée, le rang moyen des deux camps, un clic pour prévenir ton groupe, et chaque partie notée (victoires, honneur, durée, attente).
+
+### Sacs
+
+- Tous tes sacs dans une seule fenêtre, rangés par usage : équipement, consommables, quêtes, artisanat, JcJ, camelote.
+- Tes propres rubriques : glisse un objet dedans, il y reste.
+- Toute une tenue mise d'un clic, hors combat.
+
+### Hauts faits et héritage
+
+- Les hauts faits d'origine dans la fenêtre de ton personnage, avec les statistiques, les liens et le suivi à l'écran.
+- Un guide de l'héritage : les points qui te restent à gagner, et comment les obtenir.
 
 ### Et aussi
 
@@ -236,6 +287,7 @@ Rien à régler : l'addon détecte ta guilde et échange avec les membres qui l'
 - **Carte et aperçu 3D** : les membres en ligne sur la carte d'Azeroth, à la couleur de leur classe (en donjon, à son entrée), et côte à côte en 3D.
 - **Artisans** : toutes les recettes de tous les membres (« qui sait fabriquer… ? »), et les temps de recharge prêts dans la guilde.
 - **Raids** : sorties, inscriptions, classes par rôle, harmonisations et disponibilités de chacun.
+- **Vitesse des donjons** : les records de la guilde donjon par donjon, avec ta place.
 - **Classement JcJ** : un podium, la course au rang 14 et des trophées chaque semaine.
 - **Discussion de guilde** sur la page d'accueil de la guilde, avec le canal des officiers.
 - **Banque de guilde** : contenu et historique (dépôts, retraits), tenus à jour par celui qui ouvre la banque.
