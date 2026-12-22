@@ -13,13 +13,25 @@ local fails = 0
 local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (v ~= nil and ("  · " .. tostring(v)) or "")); if not ok then fails = fails + 1 end end
 ns.SetScenePet = function() return nil end
 ns:ShowHub("pets"); RunTimers()
-local v = ns._EXTRA_VIEWS.petSheet
-local m; for _, x in ipairs(models) do if rawget(x, "_disp") then m = x end end
-check("scène refusée : le modèle simple charge l'apparence", m ~= nil and m._disp > 0, m and m._disp)
-check("portrait en attendant", v.big:IsShown() and ns.db.pet3D == "portrait")
-if m then m._scripts.OnModelLoaded(m) end
-check("modèle arrivé : il remplace le portrait", m and m:IsShown() and not v.big:IsShown() and ns.db.pet3D == "modele")
-ns.SetScenePet = function() return {} end
-v.shown3D = false; ns:ShowHub("pets"); RunTimers()
-check("scène acceptée : elle seule", v.scene:IsShown() and not v.big:IsShown() and not (m and m:IsShown()))
+local function card() for _, r in ipairs(WFOHubFrame.rows) do local x = r:IsShown() and rawget(r, "cardF") and rawget(r.cardF, "pet"); if x and x.want then return x end end end
+local x = card()
+check("carte de bête à l'écran, son portrait en attendant", x and x.face:IsShown() and not x.on)
+ns._PetTick()
+local m = x.model
+check("scène refusée : le modèle simple charge l'apparence", type(m) == "table" and (rawget(m, "_disp") or 0) > 0)
+m._scripts.OnModelLoaded(m); ns._PetTick()
+check("modèle arrivé : il remplace le portrait dans la carte", x.on and x.stage:IsShown() and not x.face:IsShown() and ns.db.pet3D == "modele")
+check("fiche à droite : plus de modèle", rawget(ns._EXTRA_VIEWS.petSheet, "stage") == nil)
+-- Scène acceptée : cadrée d'après la taille de la bête
+local got = {}
+local actor = { GetActiveBoundingBox = function() return -3, -1, 0, 3, 1, 1.5 end, SetUseCenterForOrigin = function() end, SetPosition = function() end, SetScale = function(_, k) got.k = k end }
+local cam = {}; for _, k in ipairs({ "SetTarget", "SetMinZoomDistance", "SetMaxZoomDistance", "SetZoomDistance", "SnapAllInterpolatedValues" }) do cam[k] = function() end end
+ns.SetScenePet = function(ms, _, _, _, done) ms.GetActiveCamera = function() return cam end; ms.GetCameraFieldOfView = function() return 0.9 end; done(actor); return actor end
+x.has = false; ns._PetTick(); ns._PetTick()
+check("scène acceptée : la bête à l'échelle du cadre", x.on and got.k and got.k > 0, got.k)
+-- Une bête deux fois plus longue : plus petite ; la longueur tient toujours dans la largeur
+local k1, k2 = ns._PetFit(3, 1, 1.5, 160, 124, 0.9), ns._PetFit(6, 1, 1.5, 160, 124, 0.9)
+check("bête longue : réduite pour tenir entière", k2 < k1)
+local hh = 10 * math.tan(0.9 / math.sqrt(1 + (160 / 124) ^ 2) / 2)
+check("… et jamais plus large que le cadre", k2 * math.sqrt(37) / 2 < hh * 160 / 124)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

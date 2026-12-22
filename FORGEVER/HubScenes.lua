@@ -127,8 +127,9 @@ function ns._Card(r, d)
   if d.draw then
     for _, k in ipairs({ "ib", "ic", "star", "ring", "face", "badge", "badgeBg", "dot", "mark", "mark2", "art", "fade", "tint" }) do c[k]:Hide() end
     c.edge = false
+    c.name:SetWordWrap(false) -- (une page peut l'écrire sur deux lignes)
     d.draw(c, r, d, w, h)
-  else drawWho(c, r, d, w, h) end
+  else c.name:SetWordWrap(false); drawWho(c, r, d, w, h) end
   for _, k in ipairs(BASE) do local x = r[k]; if type(x) == "table" and x.Hide then x:Hide() end end
   r.bg:SetShown(false)
   c:SetFrameLevel((r:GetFrameLevel() or 1) + 1)

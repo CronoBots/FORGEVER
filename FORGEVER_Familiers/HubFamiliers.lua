@@ -201,7 +201,7 @@ local function abilityRows(list, q, fam)
             local known = r[4] > 0 and ns.PetSpellKnown and ns.PetSpellKnown(r[4])
             list[#list + 1] = { indent = 24, title = string.format(ns.FrEn("Rang %d", "Rank %d"), i), icon = "Interface\\Icons\\" .. a[2], quality = 1,
               sub = txt(r[3]) .. " · " .. string.format(ns.FrEn("niveau %d · %d points d'apprentissage", "level %d · %d training points"), r[1], r[2]),
-              right = known and ("|cff4dff66" .. ns.Tr("connu") .. "|r") or ns.Tr("à apprendre"),
+              right = known and ("|cff4dff66" .. ns.Tr("connu") .. "|r") or a[3] == "w" and ns._PetRankSay and (ns._PetRankSay(a[1], i)) or ns.Tr("à apprendre"),
               spellID = r[4] > 0 and r[4] or nil,
               onRightClick = (a[3] == "w" and r[4] > 0) and function() ns.PetMarkSpell(r[4], not known); redraw() end or nil }
             for _, b in ipairs(beasts) do
@@ -215,49 +215,6 @@ local function abilityRows(list, q, fam)
       end
     end
   end
-end
-
--- Zone actuelle : les bêtes d'ici qui enseignent un rang que tu n'as pas encore, rang par rang. Au choix : seulement celles
--- que tu peux apprivoiser à ton niveau (le plus haut niveau de la bête), aussi les techniques dont l'alerte est coupée
-local function zoneRows(list, q)
-  local okM, map = pcall(C_Map and C_Map.GetBestMapForUnit or function() end, "player")
-  map = okM and ns.isNum(map) and map or nil
-  local here = map and mapName(map)
-  local lvl = UnitLevel and UnitLevel("player") or 60
-  local onlyTame, withMuted = S.zoneTame ~= false, S.zoneMuted == true
-  local function inZone(b)
-    if map and b[3] == map then return true end
-    return here ~= nil and b[3] == 0 and b[6] > 0 and ns.ZoneName ~= nil and ns.ZoneName(b[6]) == here
-  end
-  local function tameable(b)
-    local lo = tonumber(tostring(b[2] or ""):match("^(%d+)") or "")
-    return not lo or lo <= lvl
-  end
-  for _, a in ipairs(ns.PET_ABILITIES or {}) do
-    local muted = a[3] == "w" and ns.PetAlertIgnored and ns.PetAlertIgnored(a[1])
-    if a[3] == "w" and (withMuted or not muted) then
-      local best = ns:PetBestRank(a)
-      for i, r in ipairs(a.r) do
-        local known = i <= best or (r[4] > 0 and ns.PetSpellKnown and ns.PetSpellKnown(r[4]))
-        if not known then
-          local beasts = {}
-          for _, b in ipairs(r.f or {}) do
-            if inZone(b) and (not onlyTame or tameable(b)) and beastHit(b, q) then beasts[#beasts + 1] = b end
-          end
-          if #beasts > 0 then
-            list[#list + 1] = { header = abilityName(a) .. " · " .. string.format(ns.FrEn("rang %d", "rank %d"), i), count = #beasts }
-            for _, b in ipairs(beasts) do
-              local go = goTo(b)
-              list[#list + 1] = { title = ns.PetNpcName(b[1], b[7]), icon = "Interface\\Icons\\" .. a[2], quality = 1,
-                sub = string.format(ns.FrEn("%s · niveau %s · %s", "%s · level %s · %s"), word(b[8] or ""), b[2], place(b)),
-                right = go and ns.Tr("Repère") or nil, onClick = go }
-            end
-          end
-        end
-      end
-    end
-  end
-  return here
 end
 
 local function trainerRows(list, q)
@@ -279,13 +236,13 @@ PAGE_FUNCS.pets = function()
   S.view = S.view or "home"
   hub.pageTitle:SetText("Familiers")
   hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête (recherche par nom ou par zone). Clique sur une bête pour un repère sur la carte ; clic droit sur un rang pour le marquer connu.")
-  -- (22/12/2026, « la page Familiers doit être beaucoup plus intuitive », choix « Par objectif » : la page commence par une
-  -- question, HubBetes.lua ; un bouton y ramène)
-  if S.view ~= "home" then toolButton(1, ns.FrEn("‹ Que cherches-tu ?", "‹ What are you after?"), 150, function() S.view, S.open, S.fam, S.pick = "home", nil, nil, nil; resetScroll(); redraw() end, nil, "secondary") end
+  -- (vues : lignes de la liste de gauche, ns._PetLines, HubBetes.lua)
+  local name = ns._PetViewName and ns._PetViewName()
+  if name then hub.pageTitle:SetText(name) end
   if S.view == "abi" then
     local fams = { { false, ns.FrEn("Toutes", "All") } }
     for _, f in ipairs(ns.PET_FAMILIES or {}) do fams[#fams + 1] = { f[1], word(f[1]) } end
-    ns._ToolChoice(2, "Famille", fams, S.fam or false, function(v) S.fam = v; resetScroll(); redraw() end)
+    ns._ToolChoice(1, "Famille", fams, S.fam or false, function(v) S.fam = v; resetScroll(); redraw() end)
   end
   local owned = {}
   if ns.PetFamiliesOwned then
@@ -294,20 +251,9 @@ PAGE_FUNCS.pets = function()
   end
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
-  if S.view == "zone" then
-    -- (la meilleure bête par technique, ou toutes celles d'ici)
-    ns._ToolChoice(2, "Où", { { "all", "Partout" }, { "here", "Toutes celles d'ici" } }, S.where or "all", function(v) S.where = v; resetScroll(); redraw() end)
-  end
-  local own = ns._PetViews and ns._PetViews[S.view == "zone" and S.where ~= "here" and "goals" or S.view]
+  local own = ns._PetViews and ns._PetViews[S.view == "zone" and "goals" or S.view]
   if own then return own(list, q) end
-  if S.view == "zone" then
-    ns._ToolChoice(3, "Bêtes", { { true, "À ton niveau" }, { false, "Toutes" } }, S.zoneTame ~= false, function(v) S.zoneTame = v; resetScroll(); redraw() end)
-    ns._ToolChoice(4, "Alertes coupées", { { false, "Cachées" }, { true, "Montrées" } }, S.zoneMuted == true, function(v) S.zoneMuted = v; resetScroll(); redraw() end)
-    local here = zoneRows(list, q)
-    showRows(list, here and string.format(ns.FrEn("Aucune bête de %s ne t'apprend un rang qui te manque.", "No beast in %s teaches a rank you are missing."), here)
-      or "Zone inconnue.")
-    return
-  elseif S.view == "abi" then abilityRows(list, q, S.fam or nil)
+  if S.view == "abi" then abilityRows(list, q, S.fam or nil)
   elseif S.view == "trainer" then trainerRows(list, q)
   else familyRows(list, q, owned) end
   showRows(list, "Rien à montrer.")

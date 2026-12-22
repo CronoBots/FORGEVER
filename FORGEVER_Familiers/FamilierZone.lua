@@ -3,7 +3,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partag
 -- Repère sur une bête (page Familiers) : sur la carte du monde, en plus du repère du jeu, le contour de la zone où elle
 -- vit (FamilierZonesData.lua, ns.PET_AREAS). Le contour reste tant que ton repère est là ; il part avec lui.
 local area     -- { map, x, y (repère), polys = { { x, y, x, y… }, … } }
-local layer, lines, dots = nil, {}, {}
+local layer, lines, dots, nums = nil, {}, {}, {}
 
 local function num(v) return type(v) == "number" and v == v end
 local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
@@ -21,6 +21,7 @@ end
 local function draw()
   for _, l in ipairs(lines) do l:Hide() end
   for _, t in ipairs(dots) do t:Hide() end
+  for _, t in ipairs(nums) do t:Hide() end
   local c = canvas()
   if not (area and c and layer and WorldMapFrame:IsShown()) then return end
   if not pinStillThere() then area = nil return end
@@ -44,7 +45,8 @@ local function draw()
       l:Show()
     end
   end
-  -- Pas de contour connu : un point doré à chaque lieu où elle apparaît
+  -- Une rare, ou pas de contour connu : un point doré à chaque lieu où elle apparaît, avec son numéro s'il y en a plusieurs
+  -- (celui de la fiche)
   local size = 11 / (num(z) and z > 0 and z or 1)
   for i, p in ipairs(area.spots or {}) do
     local t = dots[i]
@@ -52,6 +54,14 @@ local function draw()
     t:SetVertexColor(1, 0.82, 0.2, 0.95); t:SetSize(size, size); t:ClearAllPoints()
     t:SetPoint("CENTER", layer, "TOPLEFT", p[1] / 100 * w, -p[2] / 100 * h)
     t:Show()
+    local f = nums[i]
+    if not f then f = layer:CreateFontString(nil, "OVERLAY", "GameFontNormal"); nums[i] = f end
+    f:SetShown(area.numbered)
+    if area.numbered then
+      pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 15 / (num(z) and z > 0 and z or 1), "OUTLINE")
+      f:SetText(tostring(i)); f:SetTextColor(1, 0.9, 0.4)
+      f:ClearAllPoints(); f:SetPoint("LEFT", t, "RIGHT", size * 0.35, 0)
+    end
   end
 end
 
@@ -61,7 +71,7 @@ local function hook()
   hooked = true
   layer = CreateFrame("Frame", nil, canvas())
   layer:SetAllPoints(canvas())
-  layer:SetFrameLevel((canvas():GetFrameLevel() or 1) + 20)
+  layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 1) -- (plus bas, les zones explorées du jeu cachaient tout : 22/12/2026)
   WorldMapFrame:HookScript("OnShow", draw)
   hooksecurefunc(WorldMapFrame, "OnMapChanged", draw)
   if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", draw) end
@@ -69,18 +79,21 @@ end
 
 -- Contour de la bête npc, si on le connaît sur la carte de son repère ; rend true s'il est montré
 function ns.ShowPetArea(npc, map, x, y)
+  map = tonumber(map)
   local a = ns.PET_AREAS and ns.PET_AREAS[tonumber(npc) or 0]
+  if a and a[1] ~= map then a = nil end
   area = nil
   local polys = {}
-  local spots = not (a and a[1] == tonumber(map)) and ns.PetSpots and ns.PetSpots(npc, tonumber(map)) or nil
-  if not (a and a[1] == tonumber(map)) and not (spots and #spots > 1) then draw() return false end
-  for part in (spots and "" or a[2]):gmatch("[^|]+") do
+  local b = ns.PetBeast and ns.PetBeast(npc)
+  local spots = ns.PetSpots and (not a or (b and b.rare)) and ns.PetSpots(npc, map) or nil
+  if spots and #spots < 2 and not a then spots = nil end
+  for part in (a and a[2] or ""):gmatch("[^|]+") do
     local p = {}
     for px, py in part:gmatch("([%d.]+),([%d.]+)") do p[#p + 1] = tonumber(px); p[#p + 1] = tonumber(py) end
     if #p >= 6 then polys[#polys + 1] = p end
   end
   if #polys == 0 and not spots then draw() return false end
-  area = { map = a[1], x = tonumber(x) or 0, y = tonumber(y) or 0, polys = polys, spots = spots }
+  area = { map = map, x = tonumber(x) or 0, y = tonumber(y) or 0, polys = polys, spots = spots, numbered = spots ~= nil and #spots > 1 and b ~= nil and b.rare or false }
   hook()
   draw()
   return true

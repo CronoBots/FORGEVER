@@ -27,7 +27,7 @@ local function load()
       local z, map, pts = p:match("^(z?)(%d+):(.*)$")
       if map then
         local spots = {}
-        for x, y in pts:gmatch("([%d.]+),([%d.]+)") do spots[#spots + 1] = { tonumber(x), tonumber(y) } end
+        for near, x, y in pts:gmatch("(~?)([%d.]+),([%d.]+)") do spots[#spots + 1] = { tonumber(x), tonumber(y), near == "~" } end -- (~ : centre d'une zone, tools/completer_rares.py)
         b.places[#b.places + 1] = { map = z == "" and tonumber(map) or nil, zone = z == "z" and tonumber(map) or nil, pts = spots }
       end
     end
@@ -55,6 +55,42 @@ local function known(key, rank)
   return a ~= nil and rank <= ns:PetBestRank(a)
 end
 ns._PetRankKnown = known
+-- Le seul rang à conseiller (22/12/2026, « toujours le plus haut rang possible pour notre niveau ») : le plus haut que ton
+-- niveau permet et qu'une bête de ton niveau enseigne. 0 : aucun.
+local lowest -- [technique][rang] = niveau de la plus basse bête qui l'enseigne
+function ns.PetTopRank(a)
+  if not lowest then
+    lowest = {}
+    for _, b in ipairs(load()) do
+      if b.lo > 0 and #b.places > 0 then
+        for _, t in ipairs(b.teach) do
+          local l = lowest[t.key] or {}
+          lowest[t.key] = l; l[t.rank] = math.min(l[t.rank] or 99, b.lo)
+        end
+      end
+    end
+  end
+  local lvl = UnitLevel and UnitLevel("player")
+  lvl = ns.isNum(lvl) and lvl > 0 and lvl or 60
+  local l = lowest[a[1]] or {}
+  for i = #a.r, 1, -1 do if a.r[i][1] <= lvl and l[i] and l[i] <= lvl then return i end end
+  return 0
+end
+-- Ce rang est-il celui à apprendre maintenant ?
+local function wanted(key, rank)
+  local a = ability(key)
+  return a ~= nil and rank > ns:PetBestRank(a) and rank == ns.PetTopRank(a)
+end
+ns._PetRankWanted = wanted
+-- Ce qu'on en dit : connu, à apprendre, trop haut pour toi, ou un meilleur rang est possible
+local function rankSay(key, rank)
+  local a = ability(key)
+  if known(key, rank) then return ns.FrEn("connu", "known"), 0.6, 0.6, 0.62 end
+  if wanted(key, rank) then return ns.FrEn("à apprendre", "to learn"), 0.3, 1, 0.4 end
+  if a.r[rank] and rank > ns.PetTopRank(a) then return string.format(ns.FrEn("niveau %d", "level %d"), a.r[rank][1]), 1, 0.82, 0.3 end
+  return string.format(ns.FrEn("mieux : rang %d", "better: rank %d"), math.max(ns:PetBestRank(a), ns.PetTopRank(a))), 0.6, 0.6, 0.62
+end
+ns._PetRankSay = rankSay
 
 -- Points d'apprentissage d'un familier : ceux du jeu pour le tien, sinon son niveau × (loyauté - 1)
 function ns.PetPoints(level, loyalty) return math.max(0, (level or 1) * ((loyalty or 1) - 1)) end
@@ -88,8 +124,8 @@ local function beastTip(tip, data)
   for _, t in ipairs(b.teach) do
     local a = ability(t.key)
     if a then
-      local k = known(t.key, t.rank)
-      tip:AddDoubleLine("  " .. abilityName(a) .. " " .. t.rank, k and ns.FrEn("connu", "known") or ns.FrEn("à apprendre", "to learn"), 1, 1, 1, k and 0.6 or 0.3, k and 0.6 or 1, k and 0.62 or 0.4)
+      local say, r, g, bl = rankSay(t.key, t.rank)
+      tip:AddDoubleLine("  " .. abilityName(a) .. " " .. t.rank, say, 1, 1, 1, r, g, bl)
     end
   end
   if tip.Show then tip:Show() end
@@ -147,7 +183,7 @@ local function isHere(b, map)
 end
 local function missing(b)
   local n = 0
-  for _, t in ipairs(b.teach) do if not known(t.key, t.rank) then n = n + 1 end end
+  for _, t in ipairs(b.teach) do if wanted(t.key, t.rank) then n = n + 1 end end
   return n
 end
 local favs = ns.PetFollows -- (bêtes suivies : FamilierTraque.lua)
@@ -170,12 +206,14 @@ end
 local function parts(c)
   local x = rawget(c, "pet")
   if x then return x end
-  x = { abi = {}, num = {} }
+  x = { abi = {}, num = {}, stage = false, want = false, goal = false }
   c.pet = x
   local function tex(layer, sub) local t = c:CreateTexture(nil, layer, nil, sub); c.extra[#c.extra + 1] = t; return t end
   x.ring = tex("ARTWORK", 1); x.ring:SetTexture(MEDIA .. "circle")
   x.face = tex("ARTWORK", 2); pcall(x.face.SetMask, x.face, MASK)
   x.fav = tex("OVERLAY", 3); x.fav:SetTexture(MEDIA .. "circle"); x.fav:SetSize(9, 9)
+  x.well = tex("BACKGROUND", 4); x.well:SetTexture(WHITE); x.well:SetVertexColor(0.03, 0.04, 0.09, 0.55)
+  x.how = text(c, "GameFontHighlightSmall", 11, "medium"); x.how:SetWordWrap(false); c.extra[#c.extra + 1] = x.how
   for i = 1, 4 do
     x.abi[i] = tex("ARTWORK", 3); x.abi[i]:SetSize(20, 20); x.abi[i]:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     x.num[i] = text(c, "GameFontHighlightSmall", 11, "bold"); c.extra[#c.extra + 1] = x.num[i]
@@ -183,54 +221,184 @@ local function parts(c)
   return x
 end
 local function clearText(c) for _, t in ipairs({ c.name, c.sub, c.foot, c.val }) do t:ClearAllPoints() end end
-local function drawBeast(c, _, d, w)
+-- Le modèle 3D dans la carte (23/12/2026, « l'aperçu dans les cadres de gauche »), la bête entière : caméra à distance fixe,
+-- bête centrée et mise à l'échelle d'après sa vraie taille (la scène de l'écurie est faite pour un cadre bien plus grand :
+-- la tête du crocilisque sortait du cadre). Le portrait rond reste tant que le modèle charge, quand la carte dépasse de la
+-- liste (un modèle ne se coupe pas proprement au bord), ou si le jeu refuse.
+local CAM = 10
+local function box(actor)
+  for _, k in ipairs({ "GetActiveBoundingBox", "GetMaxBoundingBox" }) do
+    local fn = actor[k]
+    local ok, a, b, c, d, e, f = pcall(fn or error, actor)
+    if ok and type(a) == "table" and type(b) == "table" then a, b, c, d, e, f = a.x, a.y, a.z, b.x, b.y, b.z end
+    if ok and ns.isNum(a) and ns.isNum(b) and ns.isNum(c) and ns.isNum(d) and ns.isNum(e) and ns.isNum(f) and d - a > 0.01 and f - c > 0.01 then return d - a, e - b, f - c end
+  end
+end
+-- Échelle pour que la bête tienne dans un cadre de w × h, même en tournant (fov : angle de la caméra, en diagonale)
+function ns._PetFit(dx, dy, dz, w, h, fov)
+  local hh = CAM * math.tan(fov / math.sqrt(1 + (w / h) ^ 2) / 2)
+  local hw = hh * w / h
+  local r = math.sqrt(dx * dx + dy * dy) / 2
+  return 0.95 * math.min(hw / (r * (1 + hw / CAM)), hh / ((dz / 2 + 0.25 * r) * (1 + hh / CAM)))
+end
+local function fit(x, actor)
+  local dx, dy, dz = box(actor)
+  local ms = x.scene
+  local ok, fov = pcall(ms.GetCameraFieldOfView, ms)
+  local okC, cam = pcall(ms.GetActiveCamera, ms)
+  if not (dx and ok and ns.isNum(fov) and fov > 0.01 and okC and type(cam) == "table") then return end
+  local k = ns._PetFit(dx, dy, dz, x.w, x.h, fov)
+  pcall(function()
+    cam:SetTarget(0, 0, 0); cam:SetMinZoomDistance(CAM); cam:SetMaxZoomDistance(CAM); cam:SetZoomDistance(CAM); cam:SnapAllInterpolatedValues()
+    actor:SetUseCenterForOrigin(true, true, true); actor:SetPosition(0, 0, 0)
+    if actor.SetNormalizedScaleAggressiveness then actor:SetNormalizedScaleAggressiveness(0); actor:SetRequestedScale(k) end
+    actor:SetScale(k)
+  end)
+  if ns.db then ns.db.pet3D = string.format("scene %.2f %.2f %.2f fov %.2f x%.2f", dx, dy, dz, fov, k) end -- (pour vérifier le cadrage)
+end
+local function swap(x, on) -- modèle à la place du portrait, ou l'inverse
+  x.stage:SetShown(on); x.face:SetShown(not on); x.ring:SetShown(not on)
+end
+local function load3D(x)
+  local b = x.want
+  x.has, x.ready, x.actor = b.id, false, false
+  if b.disp <= 0 then return end
+  x.stage:Show() -- (une scène cachée peut refuser de charger)
+  if x.scene == 0 then
+    x.scene = ns.NewModelScene and ns.NewModelScene(x.stage) or false
+    if x.scene then x.scene:SetAllPoints(x.stage); ns.NoSceneZoom(x.scene); pcall(x.scene.EnableMouse, x.scene, false) end -- (le clic est pour la carte)
+  end
+  if x.scene then
+    x.scene:Show()
+    local actor = ns.SetScenePet(x.scene, nil, b.disp, nil, function(a) if x.has == b.id then fit(x, a); x.ready = true end end)
+    if actor then x.actor = actor; if x.model then x.model:Hide() end return end
+    x.scene:Hide()
+  end
+  -- La scène refuse : un modèle simple, caméra reculée (plus encore pour les bêtes tout en longueur)
+  if x.model == 0 then
+    local ok, m = pcall(CreateFrame, "PlayerModel", nil, x.stage)
+    x.model = ok and type(m) == "table" and m or false
+    if x.model then
+      m:SetAllPoints(x.stage); pcall(m.EnableMouse, m, false); ns.Fade3D(m)
+      m:SetScript("OnModelLoaded", function(self)
+        if not x.want then return end
+        pcall(self.SetCamDistanceScale, self, (x.want.fam == "Crocolisk" or x.want.fam == "Wind Serpent") and 1.8 or 1.4)
+        pcall(self.SetFacing, self, 0.5); x.ready = true
+        if ns.db then ns.db.pet3D = "modele" end
+      end)
+    end
+  end
+  if x.model then
+    x.model:Show()
+    if x.model.ClearModel then pcall(x.model.ClearModel, x.model) end
+    if not pcall(x.model.SetDisplayInfo, x.model, b.disp) then x.model:Hide() end
+  end
+end
+local live, driver = {}, nil
+local function inView(c)
+  local t, b, st, sb = c:GetTop(), c:GetBottom(), hub.scroll:GetTop(), hub.scroll:GetBottom()
+  if not (ns.isNum(t) and ns.isNum(b) and ns.isNum(st) and ns.isNum(sb)) then return true end
+  return t <= st + 2 and b >= sb - 2
+end
+-- Trois modèles au plus à la fois : la page s'ouvre sans à-coup
+local function tick()
+  if hub.page ~= "pets" then return end
+  local n = 0
+  for _, x in ipairs(live) do
+    if x.want and x.card:IsVisible() then
+      local see = inView(x.card)
+      if see and x.has ~= x.want.id and n < 3 then n = n + 1; load3D(x) end
+      local on = see and x.has == x.want.id and x.ready
+      if on ~= x.on then x.on = on; swap(x, on) end
+      if not on then x.stage:SetShown(see and x.has == x.want.id) end -- (il charge : la scène reste ouverte)
+    end
+  end
+end
+ns._PetTick = tick -- (tests)
+local function stage(c, x, b, left, top, w, h)
+  if not x.stage then
+    x.stage = CreateFrame("Frame", nil, c); c.extra[#c.extra + 1] = x.stage
+    x.card, x.scene, x.model, x.has, x.ready, x.on, x.actor = c, 0, 0, false, false, false, false
+    live[#live + 1] = x
+  end
+  if not driver then
+    driver = CreateFrame("Frame", nil, hub.body); driver.t = 0
+    driver:SetScript("OnUpdate", function(self, el)
+      if hub.page ~= "pets" then return end
+      -- Sous la souris : la bête tourne sur elle-même
+      for _, y in ipairs(live) do
+        if y.on and y.card:GetParent().hover == true and y.card:IsVisible() then
+          local a = y.actor
+          if a and a.GetYaw then local ok, v = pcall(a.GetYaw, a); if ok and ns.isNum(v) then pcall(a.SetYaw, a, v + el * 0.9) end end
+        end
+      end
+      self.t = self.t + el
+      if self.t >= 0.08 then self.t = 0; tick() end
+    end)
+  end
+  x.stage:ClearAllPoints(); x.stage:SetPoint("TOPLEFT", left, -top); x.stage:SetSize(w, h)
+  x.w, x.h = w, h
+  x.well:ClearAllPoints(); x.well:SetPoint("TOPLEFT", left, -top); x.well:SetSize(w, h); x.well:Show()
+  x.want = b
+  local ring = math.min(h - 16, 84)
+  x.ring:ClearAllPoints(); x.ring:SetPoint("CENTER", x.well, "CENTER"); x.ring:SetSize(ring, ring); x.ring:SetVertexColor(rgb(rankColor(b)))
+  x.face:ClearAllPoints(); x.face:SetPoint("CENTER", x.ring, "CENTER"); x.face:SetSize(ring - 5, ring - 5); portrait(x.face, b)
+  x.on = x.has == b.id and x.ready and inView(c)
+  swap(x, x.on)
+end
+local function drawBeast(c, _, d, w, h)
   local b, x, s = d.beast, parts(c), skin()
   c.plate:SetVertexColor(rgb(ns._Tones().row))
   local col = rankColor(b)
   c.edge = (b.rare or b.elite) and { col[1] * 0.55, col[2] * 0.55, col[3] * 0.55 } or false
-  x.ring:ClearAllPoints(); x.ring:SetPoint("LEFT", 10, 0); x.ring:SetSize(64, 64); x.ring:SetVertexColor(rgb(col)); x.ring:Show()
-  x.face:ClearAllPoints(); x.face:SetPoint("CENTER", x.ring, "CENTER"); x.face:SetSize(59, 59); portrait(x.face, b); x.face:Show()
-  x.fav:ClearAllPoints(); x.fav:SetPoint("TOPRIGHT", -8, -8); x.fav:SetVertexColor(rgb(GOLD)); x.fav:SetShown(favs()[b.id] == true)
+  local sw = math.floor(w * 0.42)
+  stage(c, x, b, 6, 6, sw, h - 12)
+  local tx, tw = sw + 18, w - sw - 28
+  x.fav:ClearAllPoints(); x.fav:SetPoint("TOPLEFT", 12, -12); x.fav:SetVertexColor(rgb(GOLD)); x.fav:SetShown(favs()[b.id] == true)
   clearText(c)
-  for _, t in ipairs({ c.name, c.sub, c.foot }) do t:SetJustifyH("LEFT") end
-  c.name:SetPoint("TOPLEFT", 84, -9); c.name:SetWidth(w - 104)
-  c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetWidth(w - 96)
-  c.foot:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -3); c.foot:SetWidth(w - 96)
+  for _, t in ipairs({ c.name, c.sub, c.foot, x.how }) do t:SetJustifyH("LEFT"); t:SetWidth(tw) end
+  c.name:SetWordWrap(true) -- (un nom long passe sur deux lignes, jamais coupé)
+  c.name:SetPoint("TOPLEFT", tx, -9)
+  c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
+  c.foot:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -3)
+  x.how:ClearAllPoints(); x.how:SetPoint("TOPLEFT", c.foot, "BOTTOMLEFT", 0, -3)
   c.val:SetPoint("BOTTOMRIGHT", -10, 9); c.val:SetJustifyH("RIGHT")
   ns.SetShownText(c.name, d.title); c.name:SetTextColor(rgb((b.rare or b.elite) and col or s.text))
   ns.SetShownText(c.sub, d.sub); c.sub:SetTextColor(rgb(b.lo > myLevel() and { 1, 0.5, 0.4 } or s.muted)); c.sub:SetAlpha(1) -- (rouge : trop haute pour toi)
   ns.SetShownText(c.foot, d.line or ""); c.foot:SetTextColor(rgb(d.lineColor or s.muted))
+  ns.SetShownText(x.how, d.how or ""); x.how:SetTextColor(rgb(GOLD)); x.how:SetShown(d.how ~= nil)
   ns.SetShownText(c.val, b.speed > 0 and speedText(b.speed) or ""); c.val:SetTextColor(rgb(b.speed > 0 and b.speed < 1.6 and GREEN or s.text))
   for i = 1, 4 do
     local t = b.teach[i]
     local a = t and ability(t.key)
     x.abi[i]:SetShown(a ~= nil); x.num[i]:SetShown(a ~= nil)
     if a then
-      local k = known(t.key, t.rank)
-      x.abi[i]:ClearAllPoints(); x.abi[i]:SetPoint("BOTTOMLEFT", 84 + (i - 1) * 40, 8)
+      local k = not wanted(t.key, t.rank) -- (en couleur : le rang à apprendre)
+      x.abi[i]:ClearAllPoints(); x.abi[i]:SetPoint("BOTTOMLEFT", tx + (i - 1) * 38, 8)
       x.abi[i]:SetTexture("Interface\\Icons\\" .. a[2]); x.abi[i]:SetAlpha(k and 0.45 or 1); pcall(x.abi[i].SetDesaturated, x.abi[i], k)
       x.num[i]:ClearAllPoints(); x.num[i]:SetPoint("LEFT", x.abi[i], "RIGHT", 4, 0)
       x.num[i]:SetText(tostring(t.rank)); x.num[i]:SetTextColor(rgb(k and GREY or GREEN))
     end
   end
 end
-local function drawLook(c, _, d, w)
+local function drawLook(c, _, d, w, h)
   local b, x, s = d.beast, parts(c), skin()
   c.plate:SetVertexColor(rgb(ns._Tones().row))
-  x.ring:ClearAllPoints(); x.ring:SetPoint("TOP", 0, -10); x.ring:SetSize(84, 84); x.ring:SetVertexColor(rgb(rankColor(b))); x.ring:Show()
-  x.face:ClearAllPoints(); x.face:SetPoint("CENTER", x.ring, "CENTER"); x.face:SetSize(78, 78); portrait(x.face, b); x.face:Show()
+  stage(c, x, b, 6, 6, w - 12, h - 64)
   clearText(c)
   for _, t in ipairs({ c.name, c.sub }) do t:SetJustifyH("CENTER"); t:SetWidth(w - 12) end
-  c.name:SetPoint("BOTTOM", 0, 25); c.sub:SetPoint("BOTTOM", 0, 9)
+  c.name:SetWordWrap(true)
+  c.name:SetPoint("BOTTOM", 0, 24); c.sub:SetPoint("BOTTOM", 0, 8)
   ns.SetShownText(c.name, d.title); c.name:SetTextColor(rgb(s.text))
   ns.SetShownText(c.sub, d.sub); c.sub:SetTextColor(rgb(s.muted)); c.sub:SetAlpha(1)
   c.foot:SetText(""); c.val:SetText("")
 end
 
 -- Un objectif : grande image, titre, une phrase (« Que cherches-tu ? »)
-local function drawGoal(c, _, d, w, h)
+local function drawGoal(c, _, d, w)
   local x, s = parts(c), skin()
-  local size = h >= 80 and 52 or 30
+  local size = 52
+  x.want = false
   c.plate:SetVertexColor(rgb(ns._Tones().row))
   if not x.goal then
     x.goal = c:CreateTexture(nil, "ARTWORK", nil, 2); x.goal:SetTexCoord(0.08, 0.92, 0.08, 0.92); c.extra[#c.extra + 1] = x.goal
@@ -238,9 +406,7 @@ local function drawGoal(c, _, d, w, h)
   x.goal:ClearAllPoints(); x.goal:SetPoint("LEFT", 14, 0); x.goal:SetSize(size, size); x.goal:SetTexture(d.icon); x.goal:Show()
   clearText(c)
   for _, t in ipairs({ c.name, c.sub }) do t:SetJustifyH("LEFT"); t:SetWidth(w - size - 38) end
-  if d.sub then
-    c.name:SetPoint("BOTTOMLEFT", c, "LEFT", size + 26, 4); c.sub:SetPoint("TOPLEFT", c, "LEFT", size + 26, -2)
-  else c.name:SetPoint("LEFT", size + 26, 0) end
+  c.name:SetPoint("BOTTOMLEFT", c, "LEFT", size + 26, 4); c.sub:SetPoint("TOPLEFT", c, "LEFT", size + 26, -2)
   ns.SetShownText(c.name, d.title); c.name:SetTextColor(rgb(s.text))
   ns.SetShownText(c.sub, d.sub or ""); c.sub:SetTextColor(rgb(d.subColor or s.muted)); c.sub:SetAlpha(1)
   c.foot:SetText(""); c.val:SetText("")
@@ -252,8 +418,8 @@ end
 local function speedWord(v)
   return v <= 0 and "" or v <= 1.3 and ns.Tr("très rapide") or v < 1.95 and ns.Tr("rapide") or v <= 2.05 and ns.Tr("normale") or ns.Tr("lente")
 end
-local function goPlace(b, p)
-  local s = p.map and p.pts[1]
+local function goPlace(b, p, i)
+  local s = p.map and p.pts[i or 1]
   if not s then return end
   local n = nameOf(b)
   if ns.GoTo(p.map, s[1], s[2], n, true) then
@@ -312,12 +478,8 @@ local function buildSheet()
   v.panel = v:CreateTexture(nil, "BACKGROUND", nil, -4); v.panel:SetAllPoints(); v.panel:SetTexture(WHITE)
   v.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
   v.lines, v.heads, v.cells = {}, {}, {}
-  v.shown3D, v.scene, v.tried, v.model = false, false, false, 0
-  v.stage = CreateFrame("Frame", nil, v); v.stage:SetPoint("TOPLEFT", 1, -1); v.stage:SetPoint("TOPRIGHT", -1, -1)
-  v.glow = v.stage:CreateTexture(nil, "BACKGROUND", nil, -2); v.glow:SetAllPoints(); v.glow:SetTexture(WHITE)
-  v.big = v.stage:CreateTexture(nil, "ARTWORK"); v.big:SetSize(120, 120); v.big:SetPoint("CENTER"); pcall(v.big.SetMask, v.big, MASK); v.big:Hide()
   v.fav = makeButton(v, "", 96, 24, nil, "ghost"); v.fav:SetPoint("TOPRIGHT", -8, -8); v.fav:SetFrameLevel((v:GetFrameLevel() or 1) + 12)
-  v.name = text(v, "GameFontNormal", 17, "bold"); v.name:SetWidth(SHEET_W - 28); v.name:SetWordWrap(false)
+  v.name = text(v, "GameFontNormal", 17, "bold"); v.name:SetWidth(SHEET_W - 124); v.name:SetWordWrap(false)
   v.kind = text(v, "GameFontHighlightSmall", 12); v.kind:SetWidth(SHEET_W - 28); v.kind:SetWordWrap(false)
   for i = 1, 4 do
     local c = CreateFrame("Frame", nil, v); c:SetSize((SHEET_W - 28 - 18) / 4, 42)
@@ -331,55 +493,7 @@ local function buildSheet()
   v.go = makeButton(v, "Voir sur la carte", SHEET_W - 28, 32, nil, "primary"); v.go:SetPoint("BOTTOM", 0, 12)
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   ns._EXTRA_VIEWS.petSheet = v -- (cachée avec les autres quand la page change)
-  v:SetScript("OnHide", function() v.shown3D = false end)
   return v
-end
--- Modèle 3D : la scène de l'écurie du jeu (glisser : tourner) ; sinon le grand portrait
-local function show3D(v, b)
-  if v.shown3D == b.id then return end
-  v.shown3D = b.id
-  if not v.tried then
-    v.tried = true
-    v.scene = ns.NewModelScene and ns.NewModelScene(v.stage) or false
-    if v.scene then v.scene:SetAllPoints(v.stage); ns.NoSceneZoom(v.scene) end
-  end
-  if v.scene then v.scene:Show() end -- (une scène cachée peut refuser de charger)
-  local actor = b.disp > 0 and v.scene and ns.SetScenePet and ns.SetScenePet(v.scene, nil, b.disp) or nil
-  if v.scene then v.scene:SetShown(actor ~= nil) end
-  -- La scène refuse (capture du 22/12/2026 : le portrait seul) : un modèle simple, le portrait restant là jusqu'à son arrivée
-  if v.model == 0 then
-    local ok, m = pcall(CreateFrame, "PlayerModel", nil, v.stage)
-    v.model = ok and type(m) == "table" and m or false
-    if v.model then
-      m:SetAllPoints(v.stage); m:Hide(); if ns.Fade3D then ns.Fade3D(m) end
-      m.facing = 0.5
-      m:EnableMouse(true)
-      m:SetScript("OnModelLoaded", function(self)
-        if not self.want then return end
-        pcall(self.SetFacing, self, self.facing); v.big:Hide()
-        if ns.db then ns.db.pet3D = "modele" end
-      end)
-      m:SetScript("OnMouseDown", function(self) self.dragX = GetCursorPosition() end)
-      m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
-      m:SetScript("OnUpdate", function(self)
-        if not self.dragX then return end
-        local x = GetCursorPosition()
-        self.facing = self.facing + (x - self.dragX) * 0.012; self.dragX = x
-        pcall(self.SetFacing, self, self.facing)
-      end)
-    end
-  end
-  v.big:SetShown(actor == nil)
-  if ns.db then ns.db.pet3D = actor and "scene" or "portrait" end -- (pour savoir lequel marche)
-  if v.model then v.model.want = false; v.model.dragX = nil; v.model:Hide() end
-  if actor then return end
-  portrait(v.big, b)
-  if v.model and b.disp > 0 then
-    v.model.want = b.id
-    v.model:Show()
-    if v.model.ClearModel then pcall(v.model.ClearModel, v.model) end
-    if not pcall(v.model.SetDisplayInfo, v.model, b.disp) then v.model.want = false; v.model:Hide() end
-  end
 end
 local function mults(f)
   local h, a, d = f[7]:match("([^,]+),([^,]+),([^,]+)")
@@ -419,7 +533,7 @@ local function fillSheet(b)
   local v, s = sheet, skin()
   v.b = b
   -- Lignes : techniques, puis lieux (ou les bêtes qui portent cette apparence)
-  local n, rows = 0, {}
+  local n, rows, total = 0, {}, BODY_H + LIST_TOP
   local function head(t) rows[#rows + 1] = { head = t } end
   local function put(d) rows[#rows + 1] = d end
   if #b.teach > 0 then
@@ -427,9 +541,10 @@ local function fillSheet(b)
     for _, t in ipairs(b.teach) do
       local a = ability(t.key)
       if a then
-        local k, r = known(t.key, t.rank), a.r[t.rank]
+        local r = a.r[t.rank]
+        local say, cr, cg, cb = rankSay(t.key, t.rank)
         put({ icon = "Interface\\Icons\\" .. a[2], name = abilityName(a) .. " · " .. string.format(ns.FrEn("rang %d", "rank %d"), t.rank),
-          right = k and "déjà connu" or r and r[1] > myLevel() and string.format(ns.FrEn("niveau %d", "level %d"), r[1]) or "à apprendre", color = k and GREY or r and r[1] > myLevel() and GOLD or GREEN,
+          right = say, color = { cr, cg, cb },
           tip = { abilityName(a), r and T.txt(r[3]) or T.txt(a[5]), r and string.format(ns.FrEn("Niveau %d · %d points d'apprentissage", "Level %d · %d training points"), r[1], r[2]) or nil, "Clic : tous les rangs" },
           go = function() S.view, S.open, S.fam = "abi", "a:" .. a[1], nil; resetScroll(); ns:ShowHub("pets") end })
       end
@@ -467,14 +582,32 @@ local function fillSheet(b)
   else
     head("Où la trouver")
     local most = (b.rare or favs()[b.id]) and 2 or 4 -- (la traque prend de la place)
-    for i, p in ipairs(b.places) do
+    -- Une rare : chacun de ses lieux, avec le numéro qu'il porte sur la carte
+    local spots, shown = 0, 0
+    for _, p in ipairs(b.places) do spots = spots + #p.pts end
+    local each = b.rare and spots > 1
+    local room = math.max(3, math.min(12, math.floor((total - 330 - 24 * (#b.teach + 5)) / 24)))
+    if each then
+      for _, p in ipairs(b.places) do
+        for k, pt in ipairs(p.pts) do
+          if shown < room then
+            shown = shown + 1
+            put({ icon = "Interface\\Icons\\INV_Misc_Map_01", name = (placeName(p) or "") .. " · " .. ns.FrEn("lieu ", "spot ") .. k, color = s.muted,
+              right = (pt[3] and ns.FrEn("vers ", "around ") or "") .. string.format("%.0f, %.0f", pt[1], pt[2]), go = function() goPlace(b, p, k) end,
+              tip = { placeName(p) or "", "Clic : un repère à cet endroit, et tous ses lieux sur la carte" } })
+          end
+        end
+      end
+      if spots > shown then put({ name = string.format(ns.FrEn("et %d autres, tous sur la carte", "and %d more, all on the map"), spots - shown), color = s.muted }) end
+    end
+    for i, p in ipairs(each and {} or b.places) do
       if i <= most then
         local pts = #p.pts
-        put({ icon = "Interface\\Icons\\INV_Misc_Map_01", name = placeName(p) or ns.Tr("lieu pas encore connu"), right = pts > 0 and string.format("%.0f, %.0f", p.pts[1][1], p.pts[1][2]) or "", color = s.muted,
+        put({ icon = "Interface\\Icons\\INV_Misc_Map_01", name = placeName(p) or ns.Tr("lieu pas encore connu"), right = pts > 0 and string.format("%.0f, %.0f", p.pts[1][1], p.pts[1][2]) or ns.FrEn("lieu exact inconnu", "exact spot unknown"), color = s.muted,
           go = pts > 0 and function() goPlace(b, p) end or nil, tip = pts > 0 and { placeName(p) or "", "Clic : un repère et ses lieux sur la carte" } or nil })
       end
     end
-    if #b.places > most then put({ name = string.format(ns.FrEn("et %d autres", "and %d more"), #b.places - most), color = s.muted }) end
+    if not each and #b.places > most then put({ name = string.format(ns.FrEn("et %d autres", "and %d more"), #b.places - most), color = s.muted }) end
     if #b.places == 0 then put({ name = ns.Tr("lieu pas encore connu"), color = s.muted }) end
   end
   -- Traque : délai de réapparition, dernière fois vue, retour possible
@@ -504,24 +637,18 @@ local function fillSheet(b)
   for i, t in ipairs(ns.PetReady(b)) do table.insert(note, i, "|cffff9966" .. t .. "|r") end
   if b.f[8] then note[#note + 1] = ns.Tr("Famille pas encore confirmée dans Forever.") end
   v.note:SetText(table.concat(note, "\n")); v.note:SetTextColor(rgb(s.muted))
-  -- Place : le modèle prend ce que le reste laisse
   local place = bestPlace(b)
-  local total, need, nh = BODY_H + LIST_TOP, 0, 0
+  local need, nh = 0, 0
   -- (fenêtre basse : les notes les moins utiles s'effacent d'abord)
   while true do
     nh = v.note:GetStringHeight(); nh = ns.isNum(nh) and nh > 0 and nh or 16 * #note
     need = 50 + 54 + nh + 14 + 56
     for _, r in ipairs(rows) do need = need + (r.head and 26 or 24) end
-    if total - need >= 110 or #note <= 1 then break end
+    if total >= need or #note <= 1 then break end
     note[#note] = nil
     v.note:SetText(table.concat(note, "\n"))
   end
-  local mh = math.max(110, math.min(330, total - need))
-  v.stage:SetHeight(mh)
-  local col = rankColor(b)
-  if not (CreateColor and pcall(v.glow.SetGradient, v.glow, "VERTICAL", CreateColor(col[1] * 0.22, col[2] * 0.22, col[3] * 0.26, 0.9), CreateColor(0.03, 0.04, 0.09, 0.4))) then v.glow:SetVertexColor(0.05, 0.07, 0.14, 0.8) end
-  show3D(v, b)
-  local y = mh + 10
+  local y = 12
   v.name:ClearAllPoints(); v.name:SetPoint("TOPLEFT", 14, -y); ns.SetShownText(v.name, nameOf(b)); v.name:SetTextColor(rgb((b.rare or b.elite) and col or s.text))
   v.kind:ClearAllPoints(); v.kind:SetPoint("TOPLEFT", v.name, "BOTTOMLEFT", 0, -3)
   ns.SetShownText(v.kind, T.word(b.fam) .. " · " .. string.format(ns.FrEn("niveau %s", "level %s"), levels(b)) .. (rankWord(b) and " · " .. rankWord(b) or "") .. (b.new and " · " .. ns.Tr("nouvelle dans Forever") or ""))
@@ -562,6 +689,7 @@ local function fillSheet(b)
   v.note:ClearAllPoints(); v.note:SetPoint("TOPLEFT", 14, -y - 8)
   v.go:SetUsable(place ~= nil); v.go.tip = place and false or "Son lieu exact n'est pas encore connu."
   v.go:SetScript("OnClick", function() if place then goPlace(b, place) end end)
+  v.go.text:SetText(place and b.rare and #place.pts > 1 and string.format(ns.FrEn("Voir ses %d lieux sur la carte", "Show its %d spots on the map"), #place.pts) or "Voir sur la carte")
   v.fav.text:SetText(favs()[b.id] and "Suivie" or "Suivre"); v.fav:SetActive(favs()[b.id] == true)
   v.fav:SetScript("OnClick", function() ns.PetFollow(b.id, not favs()[b.id]); ns:ShowHub("pets") end)
   v.fav.tip = "Points lumineux sur la carte où elle apparaît, dernière fois vue, et une alerte quand elle est près de toi."
@@ -595,9 +723,10 @@ end
 local function card(b, o)
   local key = (o and o.key or "beast:") .. b.id
   local p = bestPlace(b) or b.places[1]
-  return { key = key, beast = b, title = nameOf(b), noWish = true, cell = 2, cellH = 92, draw = drawBeast, icon = "Interface\\Icons\\" .. b.f[2],
+  return { key = key, beast = b, title = nameOf(b), noWish = true, cell = 2, cellH = 136, draw = drawBeast, icon = "Interface\\Icons\\" .. b.f[2],
     sub = T.word(b.fam) .. " · " .. ns.FrEn("niv. ", "lvl ") .. levels(b) .. (rankWord(b) and " · " .. rankWord(b) or ""),
-    line = o and o.line or b.call and (b.call.by == "quest" and ns.FrEn("vient avec une quête", "comes with a quest") or b.call.by == "item" and ns.FrEn("vient avec un objet", "comes with an item") or ns.FrEn("à faire venir", "must be called")) or p and placeName(p) or ns.Tr("lieu pas encore connu"), lineColor = o and o.color, onClick = pickFn(b, key) }
+    how = b.call and (b.call.by == "quest" and ns.FrEn("vient avec une quête", "comes with a quest") or b.call.by == "item" and ns.FrEn("vient avec un objet", "comes with an item") or ns.FrEn("à faire venir", "must be called")) or nil,
+    line = o and o.line or p and placeName(p) or ns.Tr("lieu pas encore connu"), lineColor = o and o.color, onClick = pickFn(b, key) }
 end
 local function famChoices()
   local fams = { { false, ns.FrEn("Toutes les familles", "All families"), ns.FrEn("toutes", "all") } }
@@ -620,19 +749,20 @@ function ns.PetWanted(b)
   end
   return b.speed > 0 and (b.speed == quick[b.fam] or b.speed <= 1.2 or (b.rare and b.speed <= 1.3))
 end
-HX.FILTERS.pets = { t = S, def = { fam = false, kind = "all" }, when = function() return S.view == "beast" end }
+HX.FILTERS.pets = { t = S, def = { fam = false, kind = "all" }, when = function() return S.view == "beast" and S.kind ~= "rare" and S.kind ~= "fav" end }
 function VIEWS.beast(list, q)
   S.kind, S.sort = S.kind or "all", S.sort or "level"
   local function set(k) return function(v) S[k] = v; resetScroll(); ns:ShowHub("pets") end end
-  ns._ToolChoice(2, "Famille", famChoices(), S.fam or false, set("fam"))
-  ns._ToolChoice(3, "Montrer", FILTERS, S.kind, set("kind"))
-  ns._ToolChoice(4, "Trier", SORTS, S.sort, set("sort"))
+  ns._ToolChoice(1, "Famille", famChoices(), S.fam or false, set("fam"))
+  ns._ToolChoice(2, "Trier", SORTS, S.sort, set("sort"))
+  -- (rares et suivies ont leur ligne dans la liste de gauche)
+  if S.kind ~= "rare" and S.kind ~= "fav" then ns._ToolChoice(3, "Montrer", FILTERS, S.kind, set("kind")) end
   local lvl, map, fav, got = myLevel(), hereMap(), favs(), {}
   local keep = {
     hot = ns.PetWanted, can = function(b) return b.lo > 0 and b.lo <= lvl end, call = function(b) return b.call ~= nil end,
     top = function(b) for _, t in ipairs(b.teach) do local a = ability(t.key); if a and #a.r > 1 and t.rank == #a.r then return true end end return false end,
     all = function() return true end, level = function(b) return b.lo > 0 and b.lo <= lvl and b.hi >= lvl - 10 end, here = function(b) return isHere(b, map) end,
-    learn = function(b) return missing(b) > 0 end, rare = function(b) return b.rare end, elite = function(b) return b.elite end,
+    learn = function(b) return missing(b) > 0 end, rare = function(b) return b.rare or b.call ~= nil end, elite = function(b) return b.elite end,
     fast = function(b) return b.speed > 0 and b.speed < 1.95 end, new = function(b) return b.new end, fav = function(b) return fav[b.id] == true end }
   for _, b in ipairs(load()) do
     if (not S.fam or b.fam == S.fam) and keep[S.kind](b) and hit(b, q) then got[#got + 1] = b end
@@ -667,7 +797,7 @@ local function bestBeasts(q)
     return x.id < y.id
   end
   for _, b in ipairs(load()) do
-    if b.lo > 0 and b.lo <= lvl and not b.f[8] and not b.call and bestPlace(b) and hit(b, q or "") and (not by[b.fam] or better(b, by[b.fam])) then by[b.fam] = b end
+    if b.lo > 0 and b.lo <= lvl and not b.f[8] and bestPlace(b) and hit(b, q or "") and (not by[b.fam] or better(b, by[b.fam])) then by[b.fam] = b end
   end
   local function top(score, keep)
     local t = {}
@@ -732,18 +862,47 @@ function VIEWS.near(list, q)
   withSheet(list, ns.FrEn("Aucune bête à apprivoiser ici. Change de zone, la liste suivra.", "No beast to tame here. Change zone and the list will follow."))
 end
 
--- L'accueil de la page : « Que cherches-tu ? », quelques bêtes conseillées, et le reste en petit dessous. Un mot tapé dans
--- la recherche cherche dans toutes les bêtes.
+-- Les vues de la page, en retrait sous « Familiers » dans la liste de gauche (22/12/2026, « des sous-menus dans la liste de
+-- gauche, toujours des retours à faire ») : on passe de l'une à l'autre d'un clic. « Familiers » : la question.
+local LINES = {
+  { "zone", "Apprendre une technique", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
+  { "look", "Belles apparences", "Ability_Hunter_AspectOfTheMonkey" }, { "near", "Près de moi", "INV_Misc_Map_01" },
+  { "rare", "Bêtes rares", "Ability_Hunter_MarkedForDeath", kind = "rare" }, { "fav", "Bêtes suivies", "Ability_Hunter_SniperShot", kind = "fav" },
+  { "beast", "Toutes les bêtes", "INV_Misc_Spyglass_02" }, { "fam", "Familles", "Ability_Hunter_BeastCall" },
+  { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite" }, { "guide", "Bien apprivoiser", "INV_Misc_Book_09" },
+  { "plan", "Plan de dressage", "INV_Misc_Note_01" }, { "trainer", "Maîtres des familiers", "INV_Misc_GroupLooking" } }
+local function openView(view, kind)
+  S.view, S.kind, S.fam, S.open, S.pick = view, kind, nil, nil, nil
+  hub.query = nil
+  resetScroll(); ns:ShowHub("pets")
+end
+local function lineOn(l)
+  if S.view ~= (l.kind and "beast" or l[1]) then return false end
+  if l.kind then return S.kind == l.kind end
+  return l[1] ~= "beast" or (S.kind ~= "rare" and S.kind ~= "fav")
+end
+function ns._PetLines()
+  local out = {}
+  if hub.page ~= "pets" then return out end
+  for _, l in ipairs(LINES) do
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], on = lineOn(l), click = function() openView(l.kind and "beast" or l[1], l.kind) end }
+  end
+  return out
+end
+function ns._PetViewName() for _, l in ipairs(LINES) do if lineOn(l) then return l[2] end end end
+function ns._PetHome() openView("home") end
+
+-- L'accueil de la page : « Que cherches-tu ? » et quelques bêtes conseillées. Un mot tapé dans la recherche cherche dans
+-- toutes les bêtes.
 function VIEWS.home(list, q)
   if q ~= "" then
     for _, b in ipairs(load()) do if hit(b, q) then list[#list + 1] = card(b) end end
     hub.pageSub:SetText(ns.N(#list, ns.FrEn("bête trouvée", "beast found"), ns.FrEn("bêtes trouvées", "beasts found")))
     return withSheet(list, "Aucune bête ne correspond.")
   end
-  local function go(view) return function() S.view, S.fam, S.kind, S.open, S.pick = view, nil, nil, nil, nil; resetScroll(); ns:ShowHub("pets") end end
   local function goal(view, icon, title, sub, color)
     list[#list + 1] = { key = "obj:" .. view, title = title, sub = sub, subColor = color, icon = "Interface\\Icons\\" .. icon, noWish = true,
-      cell = sub and 2 or 3, cellH = sub and 84 or 46, draw = drawGoal, onClick = go(view) }
+      cell = 2, cellH = 84, draw = drawGoal, onClick = function() openView(view) end }
   end
   local lvl, map, near, learn = myLevel(), hereMap(), 0, {}
   for _, b in ipairs(load()) do if isHere(b, map) and b.lo > 0 and b.lo <= lvl then near = near + 1 end end
@@ -766,13 +925,6 @@ function VIEWS.home(list, q)
     list[#list + 1] = { header = ns.FrEn("Conseillées pour toi", "Suggested for you") }
     for _, d in ipairs(tips) do list[#list + 1] = d end
   end
-  list[#list + 1] = { header = ns.FrEn("Voir aussi", "See also") }
-  goal("beast", "INV_Misc_Spyglass_02", ns.FrEn("Toutes les bêtes", "All beasts"))
-  goal("fam", "Ability_Hunter_BeastCall", ns.FrEn("Familles", "Families"))
-  goal("abi", "Ability_Druid_FerociousBite", ns.FrEn("Techniques", "Abilities"))
-  goal("guide", "INV_Misc_Book_09", ns.FrEn("Bien apprivoiser", "How to tame"))
-  goal("plan", "INV_Misc_Note_01", ns.FrEn("Plan de dressage", "Training plan"))
-  goal("trainer", "INV_Misc_GroupLooking", ns.FrEn("Maîtres", "Trainers"))
   hub.pageSub:SetText(ns.FrEn("Dis ce que tu cherches, ou tape un nom, une zone ou une technique dans la recherche.", "Say what you are after, or type a name, a zone or an ability in the search."))
   withSheet(list, "Aucune bête ne correspond.")
 end
@@ -845,7 +997,7 @@ function ns.PetGoals()
           for _, t in ipairs(b.teach) do
             if t.key == a[1] and t.rank == rank and #b.places > 0 and (any or (b.lo > 0 and b.lo <= lvl)) then
               others = (others or 0) + 1
-              local sc = (isHere(b, map) and 0 or 1000) + (bestPlace(b) and 0 or 400) + (b.elite and 300 or 0) + (b.rare and 200 or 0) + b.lo
+              local sc = (isHere(b, map) and 0 or 1000) + (bestPlace(b) and 0 or 400) + (b.elite and 300 or 0) + (b.call and 300 or 0) + (b.rare and 200 or 0) + b.lo
               if not score or sc < score then pick, score = b, sc end
             end
           end
@@ -888,7 +1040,7 @@ function VIEWS.goals(list, q)
 end
 
 function VIEWS.look(list, q)
-  ns._ToolChoice(2, "Famille", famChoices(), S.fam or false, function(v) S.fam = v; resetScroll(); ns:ShowHub("pets") end)
+  ns._ToolChoice(1, "Famille", famChoices(), S.fam or false, function(v) S.fam = v; resetScroll(); ns:ShowHub("pets") end)
   local n = 0
   for _, f in ipairs(ns.PET_FAMILIES or {}) do
     if not S.fam or S.fam == f[1] then
@@ -904,7 +1056,7 @@ function VIEWS.look(list, q)
         list[#list + 1] = { header = T.word(f[1]), count = #order }
         for _, o in ipairs(order) do
           local key = "look:" .. f[1] .. ":" .. o.b.look
-          list[#list + 1] = { key = key, beast = o.b, title = nameOf(o.b), noWish = true, cell = 3, cellH = 144, draw = drawLook, icon = "Interface\\Icons\\" .. f[2],
+          list[#list + 1] = { key = key, beast = o.b, title = nameOf(o.b), noWish = true, cell = 3, cellH = 180, draw = drawLook, icon = "Interface\\Icons\\" .. f[2],
             sub = (o.n > 1 and ns.N(o.n, "", ns.FrEn("bêtes", "beasts")) .. " · " or "") .. ns.FrEn("dès le niveau ", "from level ") .. o.b.lo, onClick = pickFn(o.b, key) }
         end
       end
@@ -939,10 +1091,10 @@ function VIEWS.plan(list, q)
   for _, x in ipairs(ns.PET_FAMILIES) do fams[#fams + 1] = { x[1], T.word(x[1]) } end
   for i = 10, 60, 5 do lv[#lv + 1] = { i, tostring(i) } end
   for i = 1, 6 do ly[#ly + 1] = { i, tostring(i) } end
-  ns._ToolChoice(2, "Famille", fams, p.fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
-  ns._ToolChoice(3, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
-  ns._ToolChoice(4, "Loyauté", ly, p.loyal or false, function(v) p.loyal = v or nil; ns:ShowHub("pets") end)
-  toolButton(5, "Vider", 70, function() p.ranks[p.fam] = {}; ns:ShowHub("pets") end, nil, "ghost")
+  ns._ToolChoice(1, "Famille", fams, p.fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
+  ns._ToolChoice(2, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
+  ns._ToolChoice(3, "Loyauté", ly, p.loyal or false, function(v) p.loyal = v or nil; ns:ShowHub("pets") end)
+  toolButton(4, "Vider", 70, function() p.ranks[p.fam] = {}; ns:ShowHub("pets") end, nil, "ghost")
   local spent, wild = 0, 0
   local groups = { { "Techniques des bêtes sauvages", {} }, { "Chez le maître des familiers", {} } }
   for gi, keys in ipairs({ f[5], f[6] }) do

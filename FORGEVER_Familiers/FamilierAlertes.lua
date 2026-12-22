@@ -214,6 +214,9 @@ local function rodInBags()
   for _, id in ipairs(RODS) do if ns.ConfortItemCount(id) > 0 then return true end end
   return false
 end
+local function topRank(key)
+  for _, a in ipairs(ns.PET_ABILITIES or {}) do if a[1] == key then return ns.PetTopRank(a) end end
+end
 local told = {} -- [bête] = heure : une alerte par sorte de bête et par quart d'heure
 local function look(unit)
   -- Numéro de la bête, quand le jeu le donne (jamais dans certains lieux). Presque toujours, on s'arrête ici
@@ -237,7 +240,8 @@ local function look(unit)
     -- (techniques sans alerte, Dérobade au départ : seulement avec « Tous les rangs qui te manquent »)
     if who and not ignoredByYou(a.key) and (all or not ns.PetAlertIgnored(a.key)) then
       local mine = bestRank(a)
-      if (rank > mine or (all and not knows(a, rank))) and (not best or rank > best.rank) then best = { a = a, rank = rank, mine = mine, who = who } end
+      -- (seulement le plus haut rang possible à ton niveau, 22/12/2026)
+      if ((rank > mine and rank == topRank(a.key)) or (all and not knows(a, rank))) and (not best or rank > best.rank) then best = { a = a, rank = rank, mine = mine, who = who } end
     end
   end
   if not best then return end

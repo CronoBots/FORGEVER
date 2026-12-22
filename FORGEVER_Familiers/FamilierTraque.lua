@@ -267,7 +267,7 @@ local function hook()
   hooked = true
   layer = CreateFrame("Frame", nil, canvas())
   layer:SetAllPoints(canvas())
-  layer:SetFrameLevel((canvas():GetFrameLevel() or 1) + 21)
+  layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2) -- (au-dessus des zones explorées, qui les cachaient)
   WorldMapFrame:HookScript("OnShow", function() drawDots() end)
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() drawDots() end)
   if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() drawDots() end) end

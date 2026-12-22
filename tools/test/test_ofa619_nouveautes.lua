@@ -80,21 +80,25 @@ end
 C_Map.GetBestMapForUnit = function() return beast[3] end
 C_Map.GetMapInfo = function(m) return { name = "Carte " .. m } end
 ns.PetSpellKnown = function() return false end
-ns._PetsView.view = "zone"; ns._PetsView.where = "here"; WFOHubFrame = WFOHubFrame or {}
+ns._PetsView.view = "near"; WFOHubFrame = WFOHubFrame or {}
 ns:ShowHub("pets")
 local hub = WFOHubFrame
 local hit, other = false, false
 for _, d in ipairs(hub.list or {}) do
-  if d.title == ns.PetNpcName(beast[1], beast[7]) then hit = true end
-  if d.sub and not d.sub:find("Carte " .. beast[3], 1, true) and not d.header then other = true end
+  if d.beast then
+    if d.beast.id == beast[1] then hit = true end
+    local ok = false
+    for _, p in ipairs(d.beast.places) do if p.map == beast[3] or p.zone then ok = true end end
+    if not ok then other = true end
+  end
 end
 check("zone actuelle : la bête d'ici qui enseigne", hit, beast[7])
 check("zone actuelle : seulement les bêtes d'ici", not other)
 ns.PetSpellKnown = function() return true end
 ns:ShowHub("pets")
 local any = false
-for _, d in ipairs(hub.list or {}) do if d.title == ns.PetNpcName(beast[1], beast[7]) then any = true end end
-check("tout connu : rien à montrer", not any)
+for _, d in ipairs(hub.list or {}) do if d.line and d.line:find("apprendre", 1, true) then any = true end end
+check("tout connu : plus rien à apprendre", not any)
 ns._PetsView.view = "fam"
 
 if fails > 0 then error(fails .. " échec(s)") end

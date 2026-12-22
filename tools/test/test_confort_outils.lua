@@ -555,6 +555,7 @@ UnitCreatureFamily = function(u) return UNITS[u] and UNITS[u].family end
 ns.PET_TEACHERS[999001], ns.PET_TEACHERS[999002], ns.PET_TEACHERS[999003] = "1:2", "4:2", "1:3"
 local function beast(npc, level) return { guid = "Creature-0-4440-1-30-" .. npc .. "-0000123456", level = level or 20, name = "Loup gris" } end
 UNITS.nameplate1 = beast(999001)
+local TOP = 2; ns.PetTopRank = function() return TOP end -- (le plus haut rang possible à ce niveau)
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("un mage n'écoute rien", ns._PetTeachCard() == nil)
 PLAYER.class = "HUNTER"; ns:SetConfort("petTeach", false); ns:SetConfort("petTeach", true); pass(6)
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("chasseur sans familier : rien", ns._PetTeachCard() == nil)
@@ -565,7 +566,7 @@ check("bête qui enseigne un rang inconnu : carte", card and card:IsShown() and 
 check("pour quel familier", card and card.sub:GetText():find("Croc", 1, true) ~= nil)
 pass(11); check("partie après dix secondes", not card:IsShown())
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("même sorte de bête : pas deux fois de suite", not card:IsShown())
-NOW = NOW + 1000; KNOWN[17262] = true
+NOW = NOW + 1000; KNOWN[17262] = true; TOP = 3
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("rang déjà connu : rien", not card:IsShown())
 UNITS.target = beast(999002); FireEvent("PLAYER_TARGET_CHANGED"); check("technique peu utile : rien", not card:IsShown())
 UNITS.target = beast(999003, 55); FireEvent("PLAYER_TARGET_CHANGED"); check("bête de plus haut niveau : rien", not card:IsShown())

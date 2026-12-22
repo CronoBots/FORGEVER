@@ -5,11 +5,13 @@ par l'addon, ou dans la liste ci-dessous (méthodes du jeu absentes du relevé m
 import re, glob, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Méthodes du jeu (cadres, infobulles, boutons d'objet de Blizzard) et de Lua (chaînes) absentes du relevé
+# (caméra et personnage d'une scène : OrbitCameraMixin.lua et ModelSceneActorMixin.lua de Forever, lus le 23/12/2026)
 KNOWN = set("""AddDoubleLine AddLine CheckUpdateTooltip ClearLines CreateFromBagAndSlot CreateRadio EnumerateActive EnumerateValidItems GenerateMenu GetBagID
 GetBankTabID GetCanvasScale GetContainerSlotID GetNumMessages GetOwner GetPlayerActor GetRGB GetTooltipData GetXY
 IsFrameLevelFixed IsFrameStrataFixed IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
 SetHyperlink SetItemButtonTexture SetMatchesSearch SetOwner SetPortraitToAsset SetPortraitToUnit SetReadable SetSpellByID
 SetCustomOnMouseUpHandler SetFillToInterior SetTitle SetupMenu SyncAppearanceWithHasItem UpdateCooldown UpdateJunkItem UpdateNewItem UpdateQuestItem
+SetMaxZoomDistance SetMinZoomDistance SetZoomDistance SnapAllInterpolatedValues SetNormalizedScaleAggressiveness SetRequestedScale
 byte find format gmatch gsub lower match reverse upper rep sub len""".split())
 DATA = re.compile(r"Data\.lua$")
 api = set()

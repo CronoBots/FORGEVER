@@ -40,6 +40,10 @@ ns:SetConfort("petTeach", true); RunTimers()
 ns.PET_TEACHERS[999001] = "1:2"
 UNITS.pet = { family = "Loup", name = "Croc", level = 38 }
 UNITS.target = { guid = "Creature-0-4440-1-30-999001-0000123456", level = 20, name = "Loup gris" }
+-- Morsure 2 alors qu'un meilleur rang est possible à ce niveau : pas d'alerte (23/12/2026)
+FireEvent("PLAYER_TARGET_CHANGED")
+check("rang dépassé à ton niveau : pas d'alerte", not (ns._PetTeachCard() and ns._PetTeachCard():IsShown()))
+ns.PetTopRank = function() return 2 end
 FireEvent("PLAYER_TARGET_CHANGED")
 local card = ns._PetTeachCard()
 check("carte : la bête et sa technique", card and card:IsShown() and card.title:GetText() == "Loup gris enseigne Morsure (rang 2)", card and card.title:GetText())

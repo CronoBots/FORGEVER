@@ -65,14 +65,19 @@ check("des bêtes conseillées, la première dans la fiche", sheet and sheet:IsS
 obj("best").onClick()
 do
   local n, high = 0, nil
-  for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 or d.beast.call then high = d.beast.en end end end
+  for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 then high = d.beast.en end end end
   check("meilleure bête : trois listes courtes, à ton niveau", n >= 9 and n <= 18 and not high and hub.list[1].header == "Pour faire mal", high or n)
   local dmg, _, fast = ns._PetBest()
   check("JcJ : la plus rapide d'abord", fast[1].speed <= fast[#fast].speed and #dmg == 6)
 end
-hub.toolButtons[1]._scripts.OnClick(hub.toolButtons[1])
-check("un bouton ramène à la question", ns._PetsView.view == "home")
-obj("near").onClick()
+-- Vues dans la liste de gauche : d'une à l'autre d'un clic, sans retour (22/12/2026)
+local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton") end
+check("sous-menu : douze lignes, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 12)
+nav("pets:rare")
+check("bêtes rares : que des rares", #hub.list > 70 and find(function(d) return not (d.beast.rare or d.beast.call) end) == nil and hub.navButtons["pets:rare"].active and not hub.navButtons["pets:beast"].active, #hub.list)
+nav("pets:look"); check("belles apparences d'un clic", ns._PetsView.view == "look")
+nav("pets"); check("« Familiers » : la question", ns._PetsView.view == "home")
+nav("pets:near")
 do
   local ok = ns._PetsView.view == "near"
   for _, d in ipairs(hub.list) do if d.beast and not d.beast.places[1] then ok = false end end
@@ -80,7 +85,7 @@ do
 end
 ns._PetsView.view = "home"; hub.query = "humar"; ns:ShowHub("pets")
 check("recherche depuis la question : toutes les bêtes", find(function(d) return d.beast and d.beast.id == 5828 end) ~= nil and not obj("best"))
-hub.query = nil; ns._PetsView.view = "home"; ns:ShowHub("pets"); obj("beast").onClick()
+nav("pets:beast")
 check("toutes les bêtes : la galerie", ns._PetsView.view == "beast" and #hub.list == #all, #hub.list)
 check("fiche montrée", sheet and sheet:IsShown() and sheet.b == hub.list[1].beast)
 local humar = find(function(d) return d.beast.id == 5828 end)
@@ -88,6 +93,35 @@ humar.onClick()
 check("clic : la fiche de Humar", sheet.b.id == 5828 and sheet.cells[1].val:GetText():find("1.3", 1, true), sheet.cells[1].val:GetText())
 sheet.go._scripts.OnClick(sheet.go)
 check("voir sur la carte : repère", pins[1] and pins[1].map == 1413 and math.abs(pins[1].x - 62.1) < 0.1, pins[1] and pins[1].x)
+-- Brèchedent : ses trois lieux, un par ligne ; carte : trois points numérotés
+ns._PetsView.pick = 2850; ns:ShowHub("pets")
+do
+  local n = 0
+  for _, l in ipairs(sheet.lines) do if l:IsShown() and (l.name:GetText() or ""):find("· lieu %d") then n = n + 1 end end
+  check("Brèchedent : trois lieux dans la fiche", n == 3 and sheet.go.text:GetText():find("3 lieux", 1, true), n)
+  local way
+  C_Map.GetUserWaypoint = function() return { uiMapID = way[1], position = { x = way[2] / 100, y = way[3] / 100 } } end -- (le repère est posé)
+  way = { 1418, 60.4, 30.1 }
+  ns.ShowPetArea(2850, 1418, 60.4, 30.1); local a = ns._PetArea()
+  check("… et sur la carte, numérotés", a and #a.spots == 3 and a.numbered and #a.polys == 3)
+  check("Barnabus : les zones oubliées", #ns.PetSpots(2753, 1418) == 3)
+  way = { 1437, 47.3, 59.2 }
+  check("bête sans contour : pas d'erreur", ns.ShowPetArea(1112, 1437, 47.3, 59.2) == true and ns._PetArea().map == 1437)
+end
+-- Rangs : seulement le plus haut possible à ton niveau
+do
+  local bite; for _, a in ipairs(ns.PET_ABILITIES) do if a[1] == "Bite" then bite = a end end
+  UNITS.player.level = 60
+  local top = ns.PetTopRank(bite)
+  local seen
+  nav("pets:best"); for _, d in ipairs(hub.list) do if d.beast and d.beast.id == 268231 then seen = d end end
+  check("Ta'shkal : parmi les meilleures, avec la façon de l'obtenir", seen and seen.how ~= nil and seen.line ~= nil)
+  nav("pets:rare"); check("… et parmi les rares", find(function(d) return d.beast.id == 268231 end) ~= nil); nav("pets:beast")
+  check("niveau 60 : Morsure 8 conseillée, pas Morsure 3", top == 8 and ns._PetRankWanted("Bite", 8) and not ns._PetRankWanted("Bite", 3), top)
+  check("Morsure 3 : un meilleur rang est possible", (ns._PetRankSay("Bite", 3)):find("8", 1, true) ~= nil)
+  UNITS.player.level = 25
+  check("niveau 25 : un rang de son niveau", ns.PetTopRank(bite) < 8 and ns.PetTopRank(bite) >= 3, ns.PetTopRank(bite))
+end
 local S = ns._PetsView
 for _, k in ipairs({ "hot", "top", "level", "here", "learn", "rare", "elite", "fast", "new" }) do
   S.kind = k; ns:ShowHub("pets")
@@ -223,5 +257,5 @@ ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
 check("survol : coupé au départ", #tip.lines == 0)
 ns:SetConfort("petTip", true)
 ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
-check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1.5", 1, true) and tip.lines[2]:find("à apprendre", 1, true), table.concat(tip.lines, " / "))
+check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1.5", 1, true) and tip.lines[2]:find("mieux : rang", 1, true), table.concat(tip.lines, " / "))
 if fails > 0 then error(fails .. " échec(s)") end

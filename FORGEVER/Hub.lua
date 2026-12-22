@@ -2781,12 +2781,13 @@ end
 -- Blizzard_StableUI) : scène du familier (718 par défaut), son personnage « pet », dessiné par son numéro
 -- d'affichage (SetModelByCreatureDisplayID) ou, s'il est près de toi, tel qu'il est (SetModelByUnit)
 local PET_SCENE = 718
-function ns.SetScenePet(ms, unit, displayID, sceneID)
+function ns.SetScenePet(ms, unit, displayID, sceneID, onLoaded)
   if not ms then return nil end
   pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
   if not pcall(ms.TransitionToModelSceneID, ms, sceneID or PET_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
   local okA, actor = pcall(ms.GetActorByTag, ms, "pet")
   if not okA or type(actor) ~= "table" then return nil end
+  if onLoaded and actor.SetOnModelLoadedCallback then pcall(actor.SetOnModelLoadedCallback, actor, function() onLoaded(actor) end) end
   local ok, res
   if unit then ok, res = pcall(actor.SetModelByUnit, actor, unit)
   elseif ns.isNum(displayID) then ok, res = pcall(actor.SetModelByCreatureDisplayID, actor, displayID)
@@ -3304,6 +3305,7 @@ local function topButton(bar, n)
   b:SetScript("OnClick", n.click or function(_, btn)
     if btn == "RightButton" then if HX.togglePin then HX.togglePin(n[1]) end return end -- (Navigation.lua)
     if n[1] == "recipes" and ns._CraftAll then ns._CraftAll() return end -- (toutes les recettes)
+    if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
     ns:ShowHub(n[1])
   end)
   b:SetScript("OnEnter", function(self)
@@ -3413,7 +3415,7 @@ function HX.fillNav(f)
     elseif b then
       b:Show(); bar.row[#bar.row + 1] = { b = b }
       -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
-      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines
+      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines
       if parts then
         for _, g in ipairs(parts()) do
           local key = k .. ":" .. g.key
