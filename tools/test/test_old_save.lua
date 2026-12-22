@@ -82,7 +82,7 @@ check("connexion suivante : ancien dossier pas chargé", #calls == 0 and ns.db =
 -- 3. Nouvelle installation (aucune ancienne sauvegarde) : sauvegarde neuve
 ns = login(nil, nil)
 check("nouvelle installation : sauvegarde neuve", type(ns.db) == "table" and ns.db.usageMode == nil and ns.oldSaveLoaded == false)
-check("nouvelle installation : tout coupé au départ", ns.db.startOn == nil and ns.opts.tooltip == false and ns.opts.minimap == true)
+check("nouvelle installation : le départ des nouveaux joueurs", ns.db.startOn == nil and ns.db.startNew == true and ns.opts.tooltip == true and ns.opts.sellJunk == false and ns.opts.minimap == true)
 
 -- 4. Ancien dossier décoché dans la liste des addons : coché le temps de reprendre la sauvegarde
 local old2 = { usageMode = "guild", opts = {} }

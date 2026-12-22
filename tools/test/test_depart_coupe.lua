@@ -1,4 +1,5 @@
--- Tout est coupé au départ (3.10) : un nouveau joueur n'a que les boutons de la minicarte et le partage de sa fiche ;
+-- Départ d'un nouveau joueur : les boutons de la minicarte, le partage de sa fiche et les aides de ns.START_ON (accord
+-- du 22/12/2026), tout le reste coupé ;
 -- celui qui avait déjà l'addon garde ses réglages ; « Tout allumer » ; textes de réglages d'avant
 dofile("tools/test/wowmock.lua")
 NEW_PLAYER = true
@@ -13,12 +14,21 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 -- Nouveau joueur
 check("nouveau joueur : sauvegarde à jour, pas l'ancien départ", ns.db.optsV == 14 and ns.db.startOn == nil, ns.db.optsV)
 check("rien de vendu ni réparé tout seul (anciennes reprises sautées)", ns.opts.sellJunk == false and ns.opts.autoRepair == false)
+local START = {}
+for _, k in ipairs(ns.START_ON) do START[k] = true end
+local miss = {}
+for _, k in ipairs(ns.START_ON) do if not ns.ConfortRow(k) or ns:Confort(k) ~= true then miss[#miss + 1] = k end end
+check("les 15 aides conseillées : allumées d'office", #ns.START_ON == 15 and #miss == 0, table.concat(miss, " "))
+for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare", "ahShare",
+    "autoRecipes", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
+  if START[k] or ns:Confort(k) == true then check("au choix du joueur : " .. k, false) end
+end
 local on = {}
-for _, k in ipairs(ns.ON_BEFORE_3_10) do if ns.ConfortRow(k) and ns:Confort(k) == true then on[#on + 1] = k end end
-check("les " .. #ns.ON_BEFORE_3_10 .. " fonctions d'avant : coupées", #on == 0, table.concat(on, " "))
+for _, k in ipairs(ns.ON_BEFORE_3_10) do if not START[k] and ns.ConfortRow(k) and ns:Confort(k) == true then on[#on + 1] = k end end
+check("les autres fonctions d'avant : coupées", #on == 0, table.concat(on, " "))
 local nf = {}
-for _, k in ipairs(ns.NEW_FEATURES) do if ns.ConfortRow(k) and ns:Confort(k) == true then nf[#nf + 1] = k end end
-check("les nouveautés : coupées", #nf == 0, table.concat(nf, " "))
+for _, k in ipairs(ns.NEW_FEATURES) do if not START[k] and ns.ConfortRow(k) and ns:Confort(k) == true then nf[#nf + 1] = k end end
+check("les autres nouveautés : coupées", #nf == 0, table.concat(nf, " "))
 check("boutons de la minicarte et partage de la fiche : allumés", ns:Confort("minimapPerso") == true and ns.opts.minimap == true
   and ns.opts.minimapGuild == true and ns.opts.recordShare == true and ns:Confort("recordShare") == true)
 -- Garde-fou : une fonction ajoutée plus tard doit partir coupée (sauf une sous-option, qui suit sa fonction, ou un
@@ -33,16 +43,23 @@ local extra = {}
 for _, g in ipairs(ns.CONFORT_ROWS) do
   for _, r in ipairs(g.rows) do
     if r.key and not r.parent and not r.cvar and r.kind ~= "action" and r.kind ~= "choice" and r.key:sub(1, 5) ~= "page:"
-        and not ALLOWED[r.key] and ns:Confort(r.key) == true then
+        and not ALLOWED[r.key] and not START[r.key] and ns:Confort(r.key) == true then
       extra[#extra + 1] = r.key
     end
   end
 end
 check("aucune autre fonction allumée au départ", #extra == 0, table.concat(extra, " "))
-check("« Réglages de départ » : coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
-  and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == false)
+check("« Réglages de départ » : les 15 aides reviennent, le reste coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
+  and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == true and select(2, ns.ConfortDefault(ns.ConfortRow("bossDrops"))) == true)
+check("chacune se coupe, et le reste après une reconnexion", (function()
+  ns:SetConfort("bossDrops", false); ns:SetConfort("tooltip", false); ns:InitDB()
+  local ok = ns:Confort("bossDrops") == false and ns:Confort("tooltip") == false
+  ns:SetConfort("bossDrops", true); ns:SetConfort("tooltip", true)
+  return ok and ns.db.frozen310.bossDrops == nil
+end)())
+check("texte des réglages : les 15 aides y sont écrites", ns.SettingsText():find("c.bossDrops=b1", 1, true) and ns.SettingsText():find("o.tooltip=b1", 1, true))
 check("la bienvenue le dit", (function()
-  for _, t in ipairs(SAID) do if t:find("Tout est coupé au départ", 1, true) then return true end end
+  for _, t in ipairs(SAID) do if t:find("aides discrètes sont déjà allumées", 1, true) then return true end end
 end)())
 
 -- « Tout allumer » : les nouveautés (avec la fonction dont elles dépendent), puis les fonctions conseillées
@@ -55,6 +72,21 @@ local off = {}
 for _, k in ipairs(ns.ON_BEFORE_3_10) do if ns.ConfortRow(k) and ns:Confort(k) ~= true then off[#off + 1] = k end end
 check("fonctions conseillées : toutes allumées", #off == 0 and ns.opts.tooltip == true and ns:Confort("mapFog") == true, table.concat(off, " "))
 check("chacune se coupe ensuite à part", ns:SetConfort("mapFog", false) and ns:Confort("mapFog") == false and ns:Confort("mapLandmarks") == true)
+
+-- Nouveau joueur en « Guilde seulement », puis retour à « Tout » : ses aides reviennent
+ReloadUI = function() end
+WFO_DB = {}; ns:InitDB()
+ns:SetUsageMode("guild")
+check("nouveau joueur, guilde seulement : pas d'infobulle", ns.opts.tooltip == false and ns.opts.ahTab == false)
+check("… ni aucune des autres aides", (function() for _, k in ipairs(ns.START_ON) do if k ~= "updateNotes" and ns:Confort(k) == true then return false end end return true end)())
+ns:SetUsageMode("all")
+check("… de retour à tout : ses aides, et rien d'autre", ns.opts.tooltip == true and ns.opts.ahTab == true and ns:Confort("bossDrops") == true and ns:Confort("durability") == true and ns.opts.sellJunk == false)
+-- Joueur arrivé avec la 3.10 ou la 3.11 : rien ne s'allume tout seul
+WFO_DB = { optsV = 14, opts = { tooltip = false }, confort = {} }
+ns:InitDB()
+local moved = {}
+for _, k in ipairs(ns.START_ON) do if ns:Confort(k) == true then moved[#moved + 1] = k end end
+check("déjà joueur en 3.11 : ses réglages ne bougent pas", #moved == 0 and ns.db.startNew == nil, table.concat(moved, " "))
 
 -- Joueur qui avait l'addon (3.9.10) : ce qu'il avait reste, ce qu'il avait coupé aussi
 WFO_DB = { optsV = 10, opts = { sellJunk = false, tooltip = true }, confort = { quickLoot = false } }

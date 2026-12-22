@@ -344,12 +344,8 @@ function ns:SetConfort(key, v)
   return true
 end
 -- Pour qui avait l'addon avant la 3.10, le départ reste l'ancien : ce qui était allumé (Core.lua, ns.ON_BEFORE_3_10)
-local wasOn
-local function oldOn(k)
-  if not (ns.db and ns.db.startOn) then return false end
-  if not wasOn then wasOn = {}; for _, x in ipairs(ns.ON_BEFORE_3_10 or {}) do wasOn[x] = true end end
-  return wasOn[k] == true
-end
+-- ; pour un nouveau joueur, les quelques aides de ns.START_ON
+local oldOn = ns.StartsOn
 -- Valeur de départ : false si ce réglage n'en a pas à lui (réglage du jeu, choix d'utilisation…)
 -- (noReset : un choix que « Réglages de départ » ne touche pas, comme le profil du personnage)
 function ns.ConfortDefault(r)

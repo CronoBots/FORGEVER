@@ -740,7 +740,7 @@ end
 ---------------------------------------------------------------------------
 -- Base de données et options
 ---------------------------------------------------------------------------
--- Depuis la 3.10, tout ce qui ajoute quelque chose au jeu est coupé au départ : chacun allume ce qu'il veut (demande du
+-- (Depuis le 22/12/2026, un nouveau joueur a aussi ns.START_ON.) Depuis la 3.10, tout ce qui ajoute quelque chose au jeu est coupé au départ : chacun allume ce qu'il veut (demande du
 -- 12/12/2026 : « toutes les fonctionnalités autres que celles de base dans WoW doivent être des options à activer
 -- volontairement »). Restent allumés : les boutons de la minicarte (ouvrir l'addon), le partage de ta fiche avec la
 -- guilde (sinon les pages Guilde restent vides) et les sous-options, qui suivent leur fonction. Ceux qui avaient déjà
@@ -798,6 +798,21 @@ ns.ON_BEFORE_3_10 = {
   "tooltip", "tooltipBis", "trainerAlert", "updateNotes"
 }
 
+-- Allumés d'office chez un nouveau joueur (accord du 22/12/2026) : des aides qui informent ou protègent. Rien qui joue
+-- à sa place, rien qui partage, rien qui change l'écran du jeu. Écrits dans sa sauvegarde neuve : les valeurs de départ
+-- (ns.DEFAULT_OPTS, « def ») ne bougent pas, et ceux qui avaient déjà l'addon gardent leurs réglages.
+ns.START_ON = { "bagArrows", "tooltip", "bossDrops", "questReward", "charSheet", "lootAlert", "destroyWarn", "buyBack",
+  "durability", "trainerAlert", "questXP", "mapZoneLevel", "homeClass", "ahTab", "updateNotes" }
+-- Allumé au départ chez ce joueur : l'ancien départ (avant la 3.10) ou celui des nouveaux joueurs
+local startSets = {}
+function ns.StartsOn(k)
+  local db = ns.db
+  local list = db and ((db.startOn and ns.ON_BEFORE_3_10) or (db.startNew and ns.START_ON))
+  if not list then return false end
+  if not startSets[list] then local s = {}; for _, x in ipairs(list) do s[x] = true end; startSets[list] = s end
+  return startSets[list][k] == true
+end
+
 -- Ancienne sauvegarde. Jusqu'à 3.9.4 le dossier de l'addon s'appelait WowForeverOptimizer, et le jeu range la sauvegarde
 -- d'un addon sous le nom de son dossier (SavedVariables\WowForeverOptimizer.lua). Le paquet garde donc un petit dossier
 -- WowForeverOptimizer, sans code et « chargé à la demande », qui déclare cette ancienne sauvegarde (WFO_DB).
@@ -820,7 +835,7 @@ function ns:LoadOldSave()
 end
 
 function ns:InitDB()
-  -- Rien de sauvegardé : un nouveau joueur. Il part avec tout coupé et saute les reprises des anciennes versions
+  -- Rien de sauvegardé : un nouveau joueur. Il part avec quelques aides (ns.START_ON) et saute les reprises des anciennes versions
   -- (elles allumaient par exemple la vente des objets gris)
   local fresh = type(WFO_DB) ~= "table" or next(WFO_DB) == nil
   WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
@@ -846,7 +861,14 @@ function ns:InitDB()
         db.confort[k] = true; db.frozen310 = db.frozen310 or {}; db.frozen310[k] = true
       end
     end
-    db.startOn = true -- (Usage.lua : en revenant d'un mode, les options reprennent ces valeurs-là)
+    db.startOn = true -- (ns.StartsOn : en revenant d'un mode, les options reprennent ces valeurs-là)
+  end
+  if fresh then
+    db.confort = db.confort or {}; db.startNew = true
+    for _, k in ipairs(ns.START_ON) do
+      if ns.DEFAULT_OPTS[k] ~= nil then db.opts[k] = true
+      else db.confort[k] = true; db.frozen310 = db.frozen310 or {}; db.frozen310[k] = true end -- (pas un choix du joueur)
+    end
   end
   for k, v in pairs(ns.DEFAULT_OPTS) do
     if db.opts[k] == nil then db.opts[k] = v end

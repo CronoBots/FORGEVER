@@ -203,14 +203,14 @@ local function allOn(list, done, none, doneOne)
 end
 ns.ConfortDefine("general", "Allumer d'un clic", {
   { key = "newFeatures", kind = "action", button = "Tout allumer", label = "Les nouveautés de cette version",
-    desc = "Coupées au départ pour ne rien changer à tes habitudes. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
+    desc = "La plupart sont coupées au départ. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
     run = function()
       allOn(ns.NEW_FEATURES, ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
         ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."),
         ns.FrEn("%d nouveauté allumée. Elle se coupe dans Réglages.", "%d new feature turned on. It can be turned off in Settings."))
     end },
   { key = "setupGuide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
-    desc = "Quelques écrans pour choisir tes aides une à une. Rien n'est coché d'avance.",
+    desc = "Quelques écrans pour choisir tes aides une à une.",
     run = function() if ns.ShowSetupGuide then ns:ShowSetupGuide() end end },
   { key = "suggestedAll", kind = "action", button = "Tout allumer", label = "Les fonctions conseillées",
     desc = "Infobulles, carte, quêtes, butin, alertes… tout ce que l'addon conseille, d'un clic. Chacune se coupe ensuite à part.",

@@ -63,8 +63,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   copier son plan, reprendre ses talents. L'ordre des points s'aligne en petites icônes sous les arbres ; l'infobulle
   d'un talent montre le texte de son rang suivant.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
-- **Tout est coupé au départ** : l'addon ne change rien à ton jeu tant que tu n'allumes pas une fonction. Seuls les
-  boutons de la minicarte et le partage de ta fiche avec la guilde sont allumés. Chaque fonction s'allume à part dans
+- **Quelques aides au départ, le reste au choix** : un nouveau joueur a 15 aides discrètes déjà allumées (score et
+  provenance des objets, alertes utiles, onglet de l'hôtel des ventes…), les boutons de la minicarte et le partage de sa
+  fiche avec la guilde. Rien ne joue à ta place sans ton accord. Chaque fonction s'allume ou se coupe à part dans
   Réglages ; Réglages › Général › « Allumer d'un clic » allume les nouveautés ou toutes les fonctions conseillées.
   Si tu avais déjà l'addon, tes réglages ne bougent pas.
 - **Aperçu 3D** : les Célestins en 3D comme les autres races (aussi dans l'essayage de la page Transmo) ; les membres

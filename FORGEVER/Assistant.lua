@@ -1,6 +1,6 @@
 -- FORGEVER — Réglages guidés : quelques écrans pour choisir tes aides une à une. Ouverts une fois après la fenêtre de
--- bienvenue (première installation), puis quand tu veux (Réglages › Général, /wfo assistant). Rien n'est coché
--- d'avance : tout reste coupé tant que tu ne l'allumes pas. Chaque case change le réglage tout de suite, le même que
+-- bienvenue (première installation), puis quand tu veux (Réglages › Général, /wfo assistant). Déjà cochées :
+-- celles allumées d'office (ns.START_ON) ou par toi. Chaque case change le réglage tout de suite, le même que
 -- dans Réglages. Les aides d'une partie de l'addon que tu n'utilises pas (choix d'utilisation), ou qui ne concernent
 -- pas ce personnage (familier d'un non-chasseur), ne sont pas proposées.
 local _, ns = ...
@@ -51,7 +51,7 @@ local function finish()
   local n = 0
   for k in pairs(turned or {}) do local r = ns.ConfortRow(k); if r and on(r) then n = n + 1 end end
   if n == 0 then
-    ns.Notice(ns.FrEn("Rien n'est allumé : tout reste coupé. Tout se trouve dans Réglages.", "Nothing turned on: everything stays off. It is all in Settings."))
+    ns.Notice(ns.FrEn("Rien de plus n'est allumé. Tout se trouve dans Réglages.", "Nothing more was turned on. It is all in Settings."))
   elseif n == 1 then
     ns.Notice(ns.FrEn("Réglages guidés : une aide allumée. Tout se change dans Réglages.", "Guided setup: one helper turned on. Everything can be changed in Settings."))
   else
@@ -77,7 +77,7 @@ function redraw()
   if not (win and win:IsShown()) then return end
   local E, p = ns.HubEnv, list[step]
   win.title:SetText(ns.Tr("Réglages guidés") .. " · " .. ns.Tr(p.title))
-  win.hint:SetText("Coche ce qui te sert, rien n'est allumé sans toi. Survole une ligne pour le détail.")
+  win.hint:SetText("Coche ce qui te sert, décoche le reste. Survole une ligne pour le détail.")
   win:List(p.rows, function(row, r)
     row:Fill(r, { check = on(r), icon = r.icon or catIcon(r.key), name = ns.Tr(r.label), tip = r.desc and ns.Tr(r.desc) or nil,
       click = function()
