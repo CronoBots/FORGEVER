@@ -45,7 +45,7 @@ local function ovText()
 end
 UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
 POI[1] = { name = "Ferme", textureIndex = 25 }; H.draw(); NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 26 }; H.draw()
-check("aperçu : base attaquée en une ligne courte", ovText():find("Ferme ~", 1, true) ~= nil, ovText())
+check("aperçu : base attaquée en une ligne courte", ovText():find("^Ferme %d") ~= nil, ovText())
 check("aperçu : la fenêtre ne la répète pas", text():find("Ferme attaquée", 1, true) == nil, text())
 check("aperçu : montré, compte comme l'aide ouverte (pas de deuxième fenêtre)", ns._BGOverlay():IsShown() and ns.BGHelperShown())
 ns:SetConfort("bgHelperOverlay", false); H.draw()
@@ -57,7 +57,7 @@ H.draw()
 check("partie : score affiché", text():find("Alliance 100/2000", 1, true) ~= nil, text())
 -- La ferme est attaquée
 NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 21 }; H.draw()
-check("ferme attaquée : temps avant la prise", text():find("Ferme attaquée | ~1:00", 1, true) ~= nil, text())
+check("ferme attaquée : temps avant la prise", text():find("Ferme attaquée | 1:00", 1, true) ~= nil, text())
 -- Temps sous le point, sur la carte du monde ouverte (19/12/2026)
 local canvas = CreateFrame("Frame"); canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 660 end
 WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = canvas }; WorldMapFrame.GetMapID = function() return 1461 end
@@ -65,7 +65,7 @@ WorldMapFrame:Show()
 POI[1].position = { x = 0.4, y = 0.5 }; NOW = NOW + 0.5; H.draw()
 local m = ns._BGMapTimers().WorldMapFrame
 local lab = m and m.labels[1]
-check("carte : le temps sous la ferme", lab and lab:IsShown() and (lab:GetText() or ""):find("^~[01]:[05]") ~= nil, lab and lab:GetText())
+check("carte : le temps sous la ferme", lab and lab:IsShown() and (lab:GetText() or ""):find("^[01]:[05]") ~= nil, lab and lab:GetText())
 WorldMapFrame.GetMapID = function() return 1 end; H.draw()
 check("autre carte : rien", not lab:IsShown())
 WorldMapFrame.GetMapID = function() return 1461 end
@@ -73,7 +73,7 @@ ns:SetConfort("bgHelperMap", false); H.draw()
 check("option coupée : rien sur la carte", not lab:IsShown())
 ns:SetConfort("bgHelperMap", true)
 NOW = NOW + 20; H.draw()
-check("le temps descend", text():find("~0:40", 1, true) ~= nil, text())
+check("le temps descend", text():find("0:40", 1, true) ~= nil, text())
 -- Défendue : revenue à l'état d'avant
 NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 20 }; H.draw()
 check("défendue : plus de temps", text():find("Ferme", 1, true) == nil, text())
@@ -120,14 +120,14 @@ LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Chasseur", PRIEST = "Prêtre", PALADIN 
 ns:SetConfort("bgHelperScore", false); ns:SetConfort("bgHelperBases", false)
 NOW = NOW + 11; H.draw()
 check("tableau des scores demandé au jeu", ASKED >= 1)
-check("Horde : 2 joueurs, 1 soigneur (spécialisation), rang 4,5", text():find("Horde : 2/15 joueurs  ·  1 soigneur | rang 4,5", 1, true) ~= nil, text())
-check("Alliance : soigneur deviné aux soins (~), rang 6", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
+check("Horde : 2 joueurs, 1 soigneur (spécialisation), rang 4.5", text():find("Horde : 2/15 joueurs  ·  1 soigneur | rang 4.5", 1, true) ~= nil, text())
+check("Alliance : soigneur deviné aux soins (~), rang 6", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6.0", 1, true) ~= nil, text())
 -- Rang donné par le tableau des scores (colonne des insignes) : il prime, pour les deux camps
 SC[3].honorLevel, SC[4].honorLevel = 10, 2
 NOW = NOW + 1; H.draw()
-check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
+check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6.0", 1, true) ~= nil, text())
 SC[4].honorLevel = 8; NOW = NOW + 1; H.draw()
-check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9,0", 1, true) ~= nil, text())
+check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9.0", 1, true) ~= nil, text())
 check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and text():find("Guerrier 1", 1, true) ~= nil, text())
 -- Chiffres tenus secrets par le jeu en partie (19/12/2026 : « 0 soigneur », « 0 coups fatals · 0 morts ») : pas montrés
 local keep = {}
@@ -255,7 +255,7 @@ do
     H.draw()
     check("cinquième base dans une minute : comptée à son heure (1:37)", (H.eta() or ""):find("^1:3[67]") ~= nil and not lines():find("Fin", 1, true), H.eta())
     H.announce("La Horde a pris la ferme !"); H.draw()
-    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("Fin ~0:4[34]") ~= nil and H.held().Horde == 5, lines())
+    check("cinquième base prise : fin en 44 s, sans attendre", lines():find("Fin 0:4[34]") ~= nil and H.held().Horde == 5, lines())
     for i = 1, 5 do POI[i] = keep[i] end
     for id in pairs(H.game().nodes) do H.game().nodes[id] = nil end
     SCORE[1], SCORE[2] = 500, 1500; NOW = NOW + 20; H.draw()
@@ -273,8 +273,8 @@ do
   check("rien n'est écrit sans clic", #sent == 0)
   local click = cell.Ferme:GetScript("OnClick"); click(cell.Ferme); click(cell.Ferme)
   check("un clic : un message, pas deux", #sent == 1 and sent[1]:find("INSTANCE_CHAT Ferme : prise dans 5%d s, défendez %(0 allié") ~= nil, table.concat(sent, " / "))
-  local RS = ns.Restricted; ns.Restricted = function() return true end; NOW = NOW + 6; H.draw(); click(cell.Ferme)
-  check("messages fermés par le jeu : rien n'est tenté", #sent == 1); ns.Restricted = RS
+  C_ChatInfo.InChatMessagingLockdown = function() return true end; NOW = NOW + 6; H.draw(); click(cell.Ferme)
+  check("messages fermés par le jeu : rien n'est tenté", #sent == 1); C_ChatInfo.InChatMessagingLockdown = nil
   for _, a in pairs(AT) do a[1] = nil end; NOW = NOW + 2; H.draw()
   check("places pas données par le jeu : aucun nombre inventé", (cell.Mine.s:GetText() or "") == "", cell.Mine.s:GetText())
   C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
@@ -346,6 +346,28 @@ do
     local oy; local sp = o.SetPoint; o.SetPoint = function(self, a, r, b, x, y) oy = y; return sp(self, a, r, b, x, y) end
     NOW = NOW + 1; H.draw(); o.SetPoint = sp
     check("pas de vide sous les icônes", oy == -14, tostring(oy))
+    -- Alerte d'un clic, avec le nombre d'ennemis (22/12/2026)
+    do
+      local pad = o.pads["mine d'or"]
+      check("l'icône d'une base prête à l'alerte", pad and pad:IsShown())
+      local SC, G, sent = C_ChatInfo.SendChatMessage, ns.GroupChannel, {}
+      C_ChatInfo.SendChatMessage = function(m, ch) sent[#sent + 1] = ch .. " " .. m end; ns.GroupChannel = function() return "INSTANCE_CHAT" end
+      pad:GetScript("OnEnter")(pad)
+      check("au survol : cinq boutons, rien d'écrit", o.alert:IsShown() and o.alert.b[5].t:GetText() == "5+" and #sent == 0)
+      o.alert.b[3]:GetScript("OnClick")(o.alert.b[3])
+      check("un clic : base et nombre d'ennemis", #sent == 1 and sent[1] == "INSTANCE_CHAT Mine d'or : 3 ennemis arrivent !" and not o.alert:IsShown(), sent[1])
+      pad:GetScript("OnClick")(pad); check("pas de répétition avant cinq secondes", #sent == 1)
+      NOW = NOW + 6; C_ChatInfo.InChatMessagingLockdown = function() return true end
+      pad:GetScript("OnEnter")(pad); pad:GetScript("OnClick")(pad)
+      check("chat fermé par le jeu : ni boutons ni essai", not o.alert:IsShown() and #sent == 1)
+      NOW = NOW + 3; H.draw(); check("fermeture du chat notée", ns.db.bgChat.n > 0 and ns.db.bgChat.chat == 1); NOW = NOW - 3
+      check("un seul ennemi, cinq ou plus", ns._BGAlertText("Forge", 1) == "Forge : 1 ennemi arrive !" and ns._BGAlertText("Forge", 5) == "Forge : 5 ennemis ou plus arrivent !")
+      C_ChatInfo.InChatMessagingLockdown = nil; NOW = NOW - 6
+      C_ChatInfo.SendChatMessage, ns.GroupChannel = SC, G
+      ic.tooltip = "Scierie"; H.draw(); local mine = o.pads.scierie and o.pads.scierie:IsShown()
+      POI[2004].textureIndex = 33; NOW = NOW + 0.1; H.draw(); NOW = NOW - 0.1
+      check("base tenue par l'ennemi : pas d'alerte", mine and not o.pads.scierie:IsShown())
+    end
     ic.tooltip = "Forge"; H.draw()
     check("icône d'une autre base : la case revient", not o.times[1]:IsShown() and o.cells[1]:IsShown())
     UIWidgetTopCenterContainerFrame = nil; H.draw()
@@ -367,7 +389,7 @@ do
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
   local T = ns._BGOverlay().teams
-  check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^rang [%d,]+$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
+  check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^rang %d+%.%d$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
   do -- à côté des logos quand le jeu les montre
     local at, la, lh = {}, CreateFrame("Frame"), CreateFrame("Frame")
     for _, side in ipairs({ "Alliance", "Horde" }) do local sp = T[side].SetPoint; T[side].SetPoint = function(self, a, r, b, x, y) at[side] = { a, r, b }; return sp(self, a, r, b, x, y) end end

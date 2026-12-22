@@ -604,10 +604,7 @@ local function classList(T)
   end
   return table.concat(out, "  ·  ")
 end
-local function decimal(v)
-  local t = string.format("%.1f", v)
-  return ns.LANG == "en" and t or (t:gsub("%.", ","))
-end
+local function decimal(v) return string.format("%.1f", v) end -- (un point, 22/12/2026)
 
 ---------------------------------------------------------------------------
 -- Fenêtre
@@ -645,7 +642,7 @@ local function mapTimers(t)
             -- (taille faite pour la carte : la même place sur la grande carte et sur la petite)
             l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, math.floor(w * 0.02)), "OUTLINE")
             local left = n.ends - t
-            l:SetText((n.exact and "" or "~") .. clock(left))
+            l:SetText(clock(left))
             local c = sideColor(n.side)
             l:SetTextColor(c[1], c[2], c[3])
             l:ClearAllPoints(); l:SetPoint("TOP", m.holder, "TOPLEFT", n.x * w, -n.y * h - w * 0.022)
@@ -715,15 +712,28 @@ local function callText(x)
   if x.allies then t = t .. " (" .. alliesText(x.allies) .. ns.FrEn(" sur place)", " there)") end
   return t
 end
+-- Le jeu ferme parfois le chat aux addons (combat, match JcJ, discussion verrouillée) : rien n'est alors tenté.
+local function chatClosed() return ns.Restricted() and true or false end
+-- Ce que le jeu ferme pendant la partie, compté toutes les 2 secondes (types de C_RestrictedActions : 0 combat, 3 match JcJ,
+-- 4 carte, 5 discussion ; « chat » : C_ChatInfo.InChatMessagingLockdown), pour savoir si l'alerte peut servir. Rien n'est appelé.
+local function noteChat()
+  local d = game.chatNote
+  if not d then d = { n = 0 }; game.chatNote = d; ns.db.bgChat = d end
+  d.n = d.n + 1
+  local ra, lock = C_RestrictedActions, C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  for k = 0, 5 do if ra and ra.IsAddOnRestrictionActive and call(ra.IsAddOnRestrictionActive, k) == true then d["r" .. k] = (d["r" .. k] or 0) + 1 end end
+  if lock and call(lock) == true then d.chat = (d.chat or 0) + 1 end
+end
+local function CLOSED() return ns.FrEn("Le jeu ferme le chat aux addons pour le moment.", "The game closes chat to addons right now.") end
 local function sendCall(x)
-  if ns.Restricted() then ns.Notice(ns.FrEn("Le jeu bloque les messages pour le moment : réessaie hors combat.", "The game blocks messages right now: try again out of combat.")) return end
+  if ns.Restricted() then ns.Notice(CLOSED()) return end
   local send, ch = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage, ns.GroupChannel and ns.GroupChannel()
   if not (send and ch) then return end
   -- (un appel par base toutes les cinq secondes au plus : pas de répétition dans la discussion)
   game.called = game.called or {}
   if now() - (game.called[x.id] or -99) < 5 then return end
   game.called[x.id] = now()
-  pcall(send, callText(x), ch)
+  pcall(send, x.say or callText(x), ch)
 end
 ns._BGCallText = callText -- (tests)
 -- (22/12/2026, « pas pro du tout », « le style officiel », puis « plus discret et vraiment le nécessaire ») Les secondes sous les
@@ -816,6 +826,71 @@ local function alliesColor(l, x)
   -- (l'adversaire la prend et personne n'y est : en orange)
   if x.allies == 0 and x.side ~= mySide() then l:SetTextColor(1, 0.6, 0.1) else l:SetTextColor(GREY[1], GREY[2], GREY[3]) end
 end
+-- Prévenir qu'une base est attaquée (22/12/2026, « des boutons pour prévenir que ça arrive à un point et le nombre d'ennemis »).
+-- La souris sur l'icône d'une base qui n'est pas à l'ennemi : 1, 2, 3, 4, 5+ dessous ; un clic, un message à ton groupe
+local function alertText(name, n)
+  if not n then return name .. ns.FrEn(" : des ennemis arrivent !", ": enemies incoming!") end
+  if n >= 5 then return name .. ns.FrEn(" : 5 ennemis ou plus arrivent !", ": 5 or more enemies incoming!") end
+  return name .. string.format(n > 1 and ns.FrEn(" : %d ennemis arrivent !", ": %d enemies incoming!") or ns.FrEn(" : %d ennemi arrive !", ": %d enemy incoming!"), n)
+end
+ns._BGAlertText = alertText -- (tests)
+local function sendAlert(name, n) if game and name then sendCall({ id = "alerte" .. name, say = alertText(name, n) }) end end
+local function alertRow()
+  local p = ov.alert
+  if p then return p end
+  p = CreateFrame("Frame", nil, ov); p:SetSize(5 * 25 + 3, 42); p:SetFrameStrata("MEDIUM"); p:EnableMouse(true); p:Hide()
+  local bg = p:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.8)
+  p.t = gameText(p); p.t:SetPoint("TOP", 0, -3); p.t:SetTextColor(1, 0.82, 0)
+  p.b = {}
+  for i = 1, 5 do
+    local b = CreateFrame("Button", nil, p); b:SetSize(23, 21); b:SetPoint("BOTTOMLEFT", 3 + (i - 1) * 25, 2)
+    local t = b:CreateTexture(nil, "BACKGROUND", nil, 1); t:SetAllPoints(); t:SetColorTexture(0.45, 0.08, 0.06, 0.9)
+    local h = b:CreateTexture(nil, "HIGHLIGHT"); h:SetAllPoints(); h:SetColorTexture(1, 1, 1, 0.25)
+    b.t = gameText(b, 13); b.t:SetPoint("CENTER"); b.t:SetText(i == 5 and "5+" or tostring(i))
+    b:SetScript("OnClick", function() sendAlert(p.name, i); p:Hide() end)
+    p.b[i] = b
+  end
+  -- (se ferme dès que la souris a quitté l'icône et la rangée)
+  p:SetScript("OnUpdate", function(self, dt)
+    if self:IsMouseOver() or (self.pad and self.pad:IsShown() and self.pad:IsMouseOver()) then self.out = 0 return end
+    self.out = (self.out or 0) + (num(dt) or 0)
+    if self.out > 0.25 then self:Hide() end
+  end)
+  ov.alert = p
+  return p
+end
+local function alertPads(spots)
+  for _, b in pairs(ov.pads) do b.use = false end
+  if on("bgHelperInc") then
+    local me = mySide()
+    for node, ic in pairs(spots) do
+      if not (node.owner and me and node.owner ~= me) then
+        local key = bare(node.name)
+        local b = ov.pads[key]
+        if not b then
+          b = CreateFrame("Button", nil, ov)
+          b:SetScript("OnEnter", function(self)
+            if chatClosed() then
+              GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(self.tip or self.name, 1, 1, 1); GameTooltip:AddLine(CLOSED(), 0.7, 0.7, 0.7, true); GameTooltip:Show()
+              return
+            end
+            local p = alertRow()
+            p.pad, p.name, p.out = self, self.name, 0
+            p.t:SetText(self.name); p:SetWidth(math.max(5 * 25 + 3, math.ceil(widthOf(p.t)) + 12))
+            p:ClearAllPoints(); p:SetPoint("TOP", self, "BOTTOM", 0, 0); p:Show()
+          end)
+          b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+          b:SetScript("OnClick", function(self) sendAlert(self.name) end)
+          ov.pads[key] = b
+        end
+        b.name, b.tip = node.name, str(ic.tooltip) or node.name
+        b:ClearAllPoints()
+        b.use = pcall(b.SetPoint, b, "TOPLEFT", ic, "TOPLEFT", 0, 0) and pcall(b.SetPoint, b, "BOTTOMRIGHT", ic, "BOTTOMRIGHT", 0, 0)
+      end
+    end
+  end
+  for _, b in pairs(ov.pads) do b:SetShown(b.use == true) end
+end
 -- Temps sous l'icône de la base dans la rangée du jeu, comme un temps de recharge (22/12/2026, « moyen d'avoir le style officiel
 -- et de l'intégrer à ceci ? »). L'icône est reconnue à son infobulle. Rend les bases sans icône, et la hauteur prise dessous.
 local function onIcons(bases, rows)
@@ -831,6 +906,7 @@ local function onIcons(bases, rows)
       end
     end)
   end
+  alertPads(spots)
   for _, x in ipairs(bases) do
     local ic = spots[game.nodes[x.id]]
     if ic then
@@ -983,7 +1059,7 @@ local function drawOverlay(list)
   if not overlayOn() then if ov then ov:Hide() end return end
   if not ov then
     ov = CreateFrame("Frame", "FORGEVERChampApercu", UIParent); ov:SetSize(300, 20); ov:EnableMouse(false)
-    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.under = {}, {}, {}, {}, false
+    ov:SetFrameStrata("LOW"); ov.lines, ov.cells, ov.teams, ov.times, ov.pads, ov.under, ov.alert = {}, {}, {}, {}, {}, false, false
     ov.box = CreateFrame("Frame", nil, ov); ov.box:SetHeight(16); ov.showDetail = showDetail
     ov.box:EnableMouse(true)
     if ov.box.SetMouseClickEnabled then ov.box:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
@@ -1071,8 +1147,8 @@ local function lines(t)
       local who = n.side and (" · " .. ns.Tr(n.side == "Alliance" and "Alliance" or "Horde")) or ""
       local al = game.allies and n.x and (game.allies[n.id] or 0) or nil
       if al then who = who .. " · " .. alliesText(al) end
-      out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, (n.exact and "" or "~") .. clock(left),
-        col, k = "base", short = n.name, time = (n.exact and "" or "~") .. clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id }
+      out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, clock(left),
+        col, k = "base", short = n.name, time = clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id }
     end
   end
   if on("bgHelperFlags") then
@@ -1094,8 +1170,8 @@ local function lines(t)
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
       -- (22/12/2026, « le temps estimé est souvent pas juste » : il suppose que plus aucune base ne change de main. Sur des
       -- parties simulées, juste plus de 9 fois sur 10 sous une minute, presque pile ou face au-delà de deux : montrée à la fin)
-      if left <= SURE then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner], k = "eta",
-        brief = ns.FrEn("Fin ~", "Ends ~") .. clock(left) } end
+      if left <= SURE then out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), clock(left), SIDE[winner], k = "eta",
+        brief = ns.FrEn("Fin ", "Ends ") .. clock(left) } end
     end
   end
   if on("bgHelperTeams") and game.teams then
@@ -1162,6 +1238,7 @@ local function draw()
   if on("bgHelperBases") then scanNodes(t); mergeSaid() end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t); measureRate(t) end
+  if on("bgHelperInc") and math.abs(t - (game.notedAt or -99)) >= 2 then game.notedAt = t; noteChat() end
   if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then
     -- (22/12/2026 : tableau relu toutes les 2 secondes, ou dès que le jeu l'a mis à jour, au lieu de chaque passage)
     if game.stale or not game.teamsAt or t - game.teamsAt >= 2 or t < game.teamsAt then
@@ -1249,5 +1326,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   elseif tick and game and event == "UPDATE_BATTLEFIELD_SCORE" then game.stale = true return end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgHelperInc", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end
