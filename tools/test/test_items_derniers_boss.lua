@@ -10,10 +10,10 @@ local function src(id) local d = ns.DBItem(id); return d and d.src or nil end
 check("Étreinte de Darlissa : tombe sur Darlissa", src(278964) == "d:16871:259906:2", src(278964))
 check("Ravus et Darlissa ont un nom", ns.NpcName(259906) == "Ravus and Darlissa", ns.NpcName(259906))
 -- Boss connus depuis le 20/12/2026 (listes de butin relevées, numéros de BigWigs_Forever)
-for id, npc in pairs({ [278940] = 259911, [278913] = 259913, [279498] = 259906, [280212] = 250079, [278965] = 259906, [278975] = 259911 }) do
+for id, npc in pairs({ [278940] = 259911, [278913] = 259913, [279498] = 259906, [280212] = 250079, [278965] = 259906, [278975] = 259911, [278957] = 259912, [278987] = 259912, [278989] = 259913 }) do
   check("objet " .. id .. " : sous son boss", src(id) == "d:16871:" .. npc .. ":2" or src(id) == "d:16597:" .. npc .. ":2", src(id))
 end
-for _, id in ipairs({ 278957, 278972 }) do
+for _, id in ipairs({ 278972 }) do
   check("objet " .. id .. " : dans le raid, boss pas encore connu", src(id) == "d:16871:-1:2", src(id))
 end
 local d = ns.DBItem(278913)

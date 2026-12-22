@@ -49,7 +49,7 @@ for i, b in ipairs(s) do ord[i] = b.npc end
 -- (dans l'ordre des combats du jeu, numéros de BigWigs_Forever)
 check("Les profondeurs des Saisons : 9 boss, les quatre derniers et Umbrinoth compris", table.concat(ord, ",") == "259866,259907,259906,259904,259911,259913,259902,259912,259867", table.concat(ord, ","))
 check("Les profondeurs des Saisons : « Boss pas encore connu » après les boss, avant les monstres", s.unknown and s.unknown.name == "Boss pas encore connu"
-  and #s.unknown.items == 2)
+  and #s.unknown.items == 1)
 check("butin des monstres des deux raids, après les boss", h.mobs and s.mobs and #h.mobs.items == 6 and #s.mobs.items == 3 and not h.late and not s.late
   and h.mobs.name == "Monstres de l'instance")
 local noName, noLoot = 0, 0

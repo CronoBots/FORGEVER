@@ -5,11 +5,12 @@
   "kills : nombre de victoires déduit de ces pourcentages (toutes les chances d'un boss sont des multiples de 1 / kills).",
   "Objets que Wowhead ne situe pas encore (count vide) : liste de Method (https://www.method.gg/wow-forever/all-wow-forever-phase-1-raid-loot-hyjal-summit-the-barrow-deeps-and-onyxias-lair) ;",
   "les deux listes concordent sur 206 objets sur 207. Numéros des boss : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), noms relus sur Wowhead.",
-  "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu.",
+  "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants : Ravus et Darlissa ; jambières : Sonya Darkhallow.",
   "trash : objets que laissent les monstres du raid entre les boss (même page de Method, relevé du 11/12/2026 au soir).",
   "Darlissa (16871, PNJ 259906 dans la base de WoWSims) : objets « Dropped by: Darlissa » des infobulles de Wowhead Forever, relevé du 18/12/2026 (trop peu de victoires connues : kills vide).",
   "boss_unknown : butin des quatre derniers boss des Profondeurs des Saisons (ouverts le 15/12/2026), boss pas encore connu : article de Wowhead « All New Items Discovered in WoW: Forever Yesterday - Barrow Deeps Final Bosses » (https://www.wowhead.com/forever/news=384265, 16/12/2026). L'objet est rangé dans le raid, sans boss.",
-  "Boss des Profondeurs des Saisons (Del'lynar Songwood 259911, Ravus et Darlissa, Sonya Darkhallow 259912, Umbrinoth 259913, boss caché facultatif) et nouveau butin d'Hyjal (6.18) : listes de butin de l'addon OneForAll 6.19 (GPL, relevés de Wowhead Forever et de wowtbc.gg), numéros des boss de BigWigs_Forever ; relevé du 20/12/2026. Un objet déjà rangé sous un autre boss par Wowhead garde ce boss ; count vide."
+  "Boss des Profondeurs des Saisons (Del'lynar Songwood 259911, Ravus et Darlissa, Sonya Darkhallow 259912, Umbrinoth 259913, boss caché facultatif) et nouveau butin d'Hyjal (6.18) : listes de butin de l'addon OneForAll 6.19 (GPL, relevés de Wowhead Forever et de wowtbc.gg), numéros des boss de BigWigs_Forever ; relevé du 20/12/2026. Un objet déjà rangé sous un autre boss par Wowhead garde ce boss ; count vide.",
+  "Relevé du 22/12/2026 (Method et wowtbc.gg) : 278957 et 278987 chez Sonya Darkhallow, 278989 et 278973 chez Umbrinoth ; 278972 reste sans boss connu."
  ],
  "bosses": [
   {
@@ -1565,6 +1566,14 @@
     "276786": {
      "name": "Quel'Shalla, the Perfect Darkness",
      "count": null
+    },
+    "278957": {
+     "name": "Buriza-Do Kyanon",
+     "count": null
+    },
+    "278987": {
+     "name": "Doomwarden Spaulders",
+     "count": null
     }
    }
   },
@@ -1652,6 +1661,14 @@
     },
     "280573": {
      "name": "Right Tusk of Umbrinoth",
+     "count": null
+    },
+    "278989": {
+     "name": "Worldbreaker Belt",
+     "count": null
+    },
+    "278973": {
+     "name": "Warhide Vest",
      "count": null
     }
    }
@@ -1784,7 +1801,6 @@
  },
  "boss_unknown": {
   "16871": [
-   278957,
    278972
   ]
  }
