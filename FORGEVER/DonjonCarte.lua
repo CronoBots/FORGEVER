@@ -255,7 +255,6 @@ function ns._DrawInstMap(v, zid, bosses)
     n = n + 1
     local p = pin(m, n)
     p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn("Entrée", "Entrance"), plan.e[1], plan.e[2], 0, false
-    p.face:SetTexCoord(0, 1, 0, 1)
     if not (p.face.SetAtlas and pcall(p.face.SetAtlas, p.face, ns.IsRaidInstance(zid) and "Raid" or "Dungeon")) then p.face:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end
     p.dead:Hide(); pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
     p.name:SetText(p.title); p.name:SetTextColor(rgb(skin().muted)); p:Show()

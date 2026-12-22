@@ -128,12 +128,14 @@ ns._ClassBisKeys = classBisKeys -- (tests)
 -- poids et ce qu'elle porte ne sont pas les tiens) : le classement des 5 sources, sinon le set simulé
 function ns:OtherClassBis(key)
   local out = {}
-  local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+  -- (la liste suit ton objectif : avant raid, raid ou JcJ ; sans liste pour lui, celle d'avant raid)
+  local c = ns:BisSourceRanking(key) or ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
   if c then
     for _, g in ipairs(GROUP_ORDER) do
       local items = {}
       for _, v in ipairs(c[g] or {}) do
-        local why = v[2] > 0 and string.format(ns.FrEn("1er choix de %d sources sur %d", "1st choice of %d sources out of %d"), v[2], v[3])
+        local why = (v[3] or 0) <= 1 and (v[2] > 0 and ns.FrEn("1er choix de la source", "1st choice of the source") or ns.FrEn("cité par la source", "listed by the source"))
+          or v[2] > 0 and string.format(ns.FrEn("1er choix de %d sources sur %d", "1st choice of %d sources out of %d"), v[2], v[3])
           or string.format(ns.FrEn("cité par %d sources sur %d", "listed by %d sources out of %d"), v[4], v[3])
         items[#items + 1] = { id = v[1], rank = v[5], why = why }
       end
@@ -156,9 +158,19 @@ function ns:OtherClassBis(key)
   return out
 end
 -- « Pour : Précision ▾ » : ta spé, une autre de ta classe, ou celle d'une autre classe, dans une seule liste
-local function whoTool(i, class, key)
+local function short(k) local n = (ns.PROFILES[k] or {}).name; n = ns.isStr(n) and n or tostring(k); return n:match("–%s*(.+)$") or n end
+function ns._WhoLabel(class, key)
   local _, mine = UnitClass("player")
-  local function short(k) local n = (ns.PROFILES[k] or {}).name; n = ns.isStr(n) and n or tostring(k); return n:match("–%s*(.+)$") or n end
+  return ns.FrEn("Pour : ", "For: ") .. (class ~= mine and ns.Tr(className(class)) .. " " or "") .. ns.Tr(key and short(key) or "")
+end
+function ns._WhoPick(v)
+  local _, mine = UnitClass("player")
+  local c, k = v:match("^(%u+):(.+)$")
+  hub.topClass = c ~= mine and c or false
+  hub.topSpec = (c ~= mine or k ~= ns:GetProfileKey()) and k or false
+end
+function ns._WhoEntries(class, key)
+  local _, mine = UnitClass("player")
   local entries, own = {}, ns:GetProfileKey()
   local function add(c, keys)
     entries[#entries + 1] = { header = ns.Tr(className(c)) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") }
@@ -175,12 +187,10 @@ local function whoTool(i, class, key)
       add(c, classBisKeys(c))
     end
   end
-  ns._ToolMenu(i, ns.FrEn("Pour : ", "For: ") .. (class ~= mine and ns.Tr(className(class)) .. " " or "") .. ns.Tr(key and short(key) or ""), entries, function(v)
-    local c, k = v:match("^(%u+):(.+)$")
-    hub.topClass = c ~= mine and c or false
-    hub.topSpec = (c ~= mine or k ~= own) and k or false
-    resetScroll(); ns:ShowHub("upgrades")
-  end).tip = "Ta spé, une autre de ta classe, ou celle d'une autre classe"
+  return entries
+end
+local function whoTool(i, class, key)
+  ns._ToolMenu(i, ns._WhoLabel(class, key), ns._WhoEntries(class, key), function(v) ns._WhoPick(v); resetScroll(); ns:ShowHub("upgrades") end).tip = "Ta spé, une autre de ta classe, ou celle d'une autre classe"
 end
 local function otherClassBisPage(class)
   local keys = classBisKeys(class)

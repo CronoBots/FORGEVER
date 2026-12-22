@@ -50,7 +50,7 @@ for _, x in ipairs(L) do if ns.ParseSource(ns.DBItem(x.id).src) ~= "q" then okSr
 check("source « Quête » : seulement des quêtes", okSrc, #L)
 P.src, P.lo, P.hi = "", 50, 55; ns._PlanList()
 L = items(); local okLvl = #L > 0
-for _, x in ipairs(L) do local r = ns.DBItem(x.id).req or 1; if r < 50 or r > 55 then okLvl = false end end
+for _, x in ipairs(L) do local r = ns.LevelToGet(ns.DBItem(x.id)); if r < 50 or r > 55 then okLvl = false end end
 check("niveaux 50 à 55 respectés", okLvl, #L)
 P.lo, P.hi, P.q = false, false, "stratholme"; ns._PlanList()
 L = items(); local okQ = #L > 0

@@ -2680,6 +2680,10 @@ local function raceBackdrop(parent, H, forRace)
     h = H2; fade:SetHeight(h * 0.38)
     if wide then clip.fit(wide) else sc = h / 383; pic:SetSize(318 * sc, h); load(loaded) end
   end
+  -- (s'efface avec la fenêtre : fadeBack)
+  HX.backs = HX.backs or {}
+  HX.backs[#HX.backs + 1] = clip
+  local dk = rawget(_G.WFOHubFrame or {}, "decor"); clip:SetAlpha(type(dk) == "table" and ns.isNum(dk.k) and dk.k or 1)
   return clip
 end
 
@@ -2847,6 +2851,7 @@ local function buildArmory(f)
     a.panelEdge[k] = t
   end
   a.bg = raceBackdrop(box, H)
+  HX.backs[#HX.backs + 1] = a.panel
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   -- En tête : ton portrait, ton nom, ton niveau, ta classe et ta spé
   a.face = top:CreateTexture(nil, "ARTWORK", nil, 1); a.face:SetSize(56, 56); a.face:SetPoint("TOPLEFT", 90, -10)
@@ -3837,8 +3842,9 @@ local MOVE_ALPHA, FADE_SPEED = 0.35, 4 -- opacité en déplacement ; passage en 
 -- personnages pleins). Chacun reçoit la sienne : ModelSceneActor:SetAlpha et Model:SetModelAlpha (API de Forever,
 -- FrameAPIModelSceneFrameActorBaseDocumentation.lua et SimpleModelAPIDocumentation.lua).
 local models3D = setmetatable({}, { __mode = "k" })
+-- (modèle : ses pièces d'armure se dessinent l'une sur l'autre et le laissaient bien plus visible que la page : un peu plus effacé)
 local function alpha3D(obj, a)
-  if obj.SetModelAlpha then pcall(obj.SetModelAlpha, obj, a) elseif obj.SetAlpha then pcall(obj.SetAlpha, obj, a) end
+  if obj.SetModelAlpha then pcall(obj.SetModelAlpha, obj, a ^ 1.5) elseif obj.SetAlpha then pcall(obj.SetAlpha, obj, a) end
 end
 -- obj : un personnage de scène (frame : sa scène) ou un cadre de modèle, suivi seulement s'il est dans la fenêtre ; renvoie obj
 function ns.Fade3D(obj, frame)
@@ -3847,13 +3853,20 @@ function ns.Fade3D(obj, frame)
   local p = frame or obj
   for _ = 1, 40 do
     if type(p) ~= "table" then break end
-    if p == top then models3D[obj] = true; alpha3D(obj, top.moveA or 1); return obj end
+    if p == top then
+      -- (personnage rechargé, un objet essayé par exemple : le jeu le remet plein)
+      if not models3D[obj] and obj.SetModelAlpha and obj.HookScript then pcall(obj.HookScript, obj, "OnModelLoaded", function(self) alpha3D(self, top.moveA or 1) end) end
+      models3D[obj] = true; alpha3D(obj, top.moveA or 1); return obj
+    end
     local ok, up = pcall(p.GetParent, p)
     p = ok and up or nil
   end
   return obj
 end
 local function fade3D(a) for obj in pairs(models3D) do alpha3D(obj, a) end end
+-- Décor derrière un personnage (22/12/2026, « l'opacité ne fonctionne pas bien sur la partie avec le personnage ») : fond,
+-- image, ombre et dégradé l'un sur l'autre restaient presque pleins ; ils s'effacent ensemble, comme les fonds de la page
+function HX.fadeBack(k) for _, t in ipairs(HX.backs or {}) do t:SetAlpha(k) end end
 local function moving() return IsPlayerMoving and IsPlayerMoving() and not (UnitOnTaxi and UnitOnTaxi("player")) or false end
 -- Réglages › Apparence : opacité choisie pour la fenêtre (100 % par défaut)
 local function baseAlpha()
@@ -3877,6 +3890,7 @@ local function setupMoveFade(f)
     if cur ~= f.moveA then
       f.moveA = cur; f:SetAlpha(cur); fade3D(cur)
       f.decor.k = math.max(0, (cur - MOVE_ALPHA) / (1 - MOVE_ALPHA))
+      HX.fadeBack(f.decor.k)
       if hub then ns._PaintDecor() end
     end
     if cur == want and not moving() then self:SetScript("OnUpdate", nil) end
@@ -3889,7 +3903,7 @@ local function setupMoveFade(f)
     m:SetScript("OnUpdate", step)
   end)
   f.RefreshAlpha = function() m:SetScript("OnUpdate", step) end
-  f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); fade3D(1); m:SetScript("OnUpdate", nil) end)
+  f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); fade3D(1); HX.fadeBack(1); m:SetScript("OnUpdate", nil) end)
   f.moveA, f.moveFader = 1, m
 end
 

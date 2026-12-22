@@ -32,6 +32,7 @@ NpcNamesFR.lua
 EncounterData.lua
 Locale.lua
 QuestNames.lua
+QuestItemLevelsData.lua
 Core.lua
 Items.lua
 Enchants.lua

@@ -816,6 +816,17 @@ ns.ITEM_GROUPS = GROUPS
 
 -- Index des objets que la classe peut porter (reconstruit au changement de niveau, de date ou quand
 -- le maniement de deux armes est appris)
+-- Niveau à partir duquel une pièce s'obtient : le sien, ou celui que demande sa quête (22/12/2026 : 1 034 récompenses de
+-- quête n'ont pas de niveau écrit, elles étaient proposées dès le niveau 1). Quête sans niveau connu : d'après la pièce,
+-- dont le niveau d'objet dépasse d'environ 5 celui de la quête.
+function ns.LevelToGet(d)
+  local need = d.req or 1
+  local q = ns.isStr(d.src) and d.src:match("^q:%-?%d*:(%d+)")
+  if not q then return need end
+  local l = (ns.QUEST_ITEM_LEVELS or {})[tonumber(q)]
+  if not l and need <= 1 then l = math.min(60, (d.ilvl or 0) - 5) end
+  return math.max(need, l or 1)
+end
 function ns:WearableIndex()
   local p = self:PlayerInfo()
   local dw, today, pvp = self:CanDW(), ns.ContentToday(), self:PvPRank()
@@ -827,7 +838,7 @@ function ns:WearableIndex()
     local d = (not pre or rawMayWear(raw, p.class, p.level)) and ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
     -- Objet JcJ dont le rang requis n'est pas atteint : pas « disponible maintenant »
-    if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d) and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
+    if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d) and ns.LevelToGet(d) <= p.level and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
       l[#l + 1] = d

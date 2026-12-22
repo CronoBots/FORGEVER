@@ -52,6 +52,11 @@ end
 function Frame:CreateFontString() return Frame.new() end
 function Frame:CreateTexture() return Frame.new() end
 function Frame:SetText(t) self._text = t end
+-- Image avec un masque : la recadrer est une erreur, comme en jeu (page Familiers, 22/12/2026)
+function Frame:SetMask(m) rawset(self, "_mask", m and m ~= "" or nil) end
+function Frame:AddMaskTexture() rawset(self, "_mask", true) end
+function Frame:RemoveMaskTexture() rawset(self, "_mask", nil) end
+function Frame:SetTexCoord() if rawget(self, "_mask") then error("Texture:SetTexCoord(): Cannot set tex coords when texture has mask.", 2) end end
 function Frame:GetText() return self._text or "" end
 function Frame:GetStringHeight() return 100 end
 function Frame:GetChecked() return self._checked end

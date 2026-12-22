@@ -157,11 +157,11 @@ local function hit(b, q)
   for _, t in ipairs(b.teach) do local a = ability(t.key); if a and ns.Fold(abilityName(a)):find(q, 1, true) then return true end end
   return false
 end
--- Portrait rond : l'apparence de la bête, sinon l'icône de sa famille
+-- Portrait rond : l'apparence de la bête, sinon l'icône de sa famille. Jamais recadré (SetTexCoord) : l'image a un masque
+-- rond, et le jeu refuse les deux ensemble (page en erreur, capture du 22/12/2026)
 local function portrait(tex, b)
-  tex:SetTexCoord(0, 1, 0, 1)
   if b.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, tex, b.disp) then return end
-  tex:SetTexture("Interface\\Icons\\" .. b.f[2]); tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  tex:SetTexture("Interface\\Icons\\" .. b.f[2])
 end
 
 ---------------------------------------------------------------------------

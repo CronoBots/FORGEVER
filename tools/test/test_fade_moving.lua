@@ -82,6 +82,8 @@ check("réglage remis : transparente en courant", near(alpha(), 0.35))
 -- un par un ; un personnage hors de la fenêtre n'est pas touché
 moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
 local scene = CreateFrame("Frame", nil, f)
+local armoryBg = f.armory.bg
+rawset(armoryBg, "SetAlpha", function(s, a) rawset(s, "_alpha", a) end)
 local actor = { SetAlpha = function(self, a) self.alpha = a end }
 local model = CreateFrame("Frame", nil, f)
 rawset(model, "SetModelAlpha", function(self, a) rawset(self, "_ma", a) end)
@@ -89,12 +91,16 @@ local outside = { SetAlpha = function(self, a) self.alpha = a end }
 check("personnage de scène suivi", ns.Fade3D(actor, scene) == actor and ns.Fade3D(model) == model)
 ns.Fade3D(outside, CreateFrame("Frame", nil, UIParent))
 moving = true; FireEvent("PLAYER_STARTED_MOVING"); run(0.5)
-check("en déplacement : personnages 3D transparents comme la fenêtre", near(actor.alpha or 1, 0.35) and near(rawget(model, "_ma") or 1, 0.35))
+check("en déplacement : personnages 3D transparents comme la fenêtre", near(actor.alpha or 1, 0.35) and near(rawget(model, "_ma") or 1, 0.35 ^ 1.5))
+for _, h in ipairs(model._hooks.OnModelLoaded or {}) do rawset(model, "_ma", 1); h(model) end
+check("modèle rechargé en déplacement : toujours transparent", near(rawget(model, "_ma"), 0.35 ^ 1.5))
+check("décor derrière le personnage : effacé", near(rawget(armoryBg, "_alpha") or 1, 0))
 check("personnage hors de la fenêtre : pas touché", outside.alpha == nil)
 local late = { SetAlpha = function(self, a) self.alpha = a end }
 ns.Fade3D(late, scene)
 check("personnage chargé pendant la course : transparent tout de suite", near(late.alpha or 1, 0.35))
 moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
+check("à l'arrêt : décor plein", near(rawget(armoryBg, "_alpha"), 1))
 check("à l'arrêt : personnages 3D pleins", near(actor.alpha, 1) and near(rawget(model, "_ma"), 1))
 moving = true; FireEvent("PLAYER_STARTED_MOVING"); run(0.5)
 

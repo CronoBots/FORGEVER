@@ -117,7 +117,7 @@ function ns._PlanReset() wipe(plan()); redraw(true) end
 local function catOf(d) local c = categoryOf(d); return c == "other" and "world" or c end
 local function fits(d, slot)
   if not d then return false end
-  local lvl, lo, hi = d.req or 1, P.lo or 1, P.hi or myLevel()
+  local lvl, lo, hi = ns.LevelToGet(d), P.lo or 1, P.hi or myLevel()
   if lvl > hi or (lo > 1 and lvl < lo) then return false end
   if P.src ~= "" and catOf(d) ~= P.src then return false end
   if slot then
@@ -162,7 +162,8 @@ local function pctText(p) return string.format(math.abs(p) < 10 and "%+.1f %%" o
 local function row(d, pct, extra)
   local on = false
   for _, id in pairs(plan()) do if id == d.id then on = true end end
-  local lvl = (d.req or 0) > 1 and (ns.FrEn("niv. ", "lvl ") .. d.req .. " · ") or ""
+  local need = ns.LevelToGet(d)
+  local lvl = need > 1 and (ns.FrEn("niv. ", "lvl ") .. need .. " · ") or ""
   local quest = ns.QuestChain ~= nil and d.src and ns.ParseSource(d.src) == "q"
   -- (récompense JcJ : l'honneur et les marques à réunir, plus utiles que « honneur » tout court ; le rang reste s'il manque)
   local pvp = ns.PvPCostShort and ns.PvPCostShort(d, ns:PlanForKey() ~= nil and ns:PlanForKey() ~= false)
@@ -210,9 +211,20 @@ function LISTS.ah(slot)
   return byGain(list), busy and "Calcul en cours…" or not t and "Ouvre l'hôtel des ventes et lance une lecture : les améliorations en vente s'afficheront ici."
     or "Aucune amélioration en vente avec ces filtres."
 end
+-- Pour ta spé, une autre de ta classe, ou celle d'une autre classe (22/12/2026, « j'aime pouvoir voir les autres classes et
+-- spés ») : le même choix que la page Améliorations
+local function who()
+  local _, mine = UnitClass("player")
+  local class = type(hub.topClass) == "string" and hub.topClass or mine
+  local keys = class == mine and ns:ClassProfileKeys() or ns._ClassBisKeys(class)
+  for _, k in ipairs(keys) do if k == hub.topSpec then return class, k, class == mine end end
+  return class, class == mine and ns:GetProfileKey() or keys[1], class == mine
+end
 function LISTS.bis(slot)
   local list = {}
-  local ok, top = pcall(ns.SlotTop, ns, 5)
+  local _, key, own = who()
+  local ok, top
+  if own then ok, top = pcall(ns.SlotTop, ns, 5, key) else ok, top = pcall(ns.OtherClassBis, ns, key) end
   for _, g in ipairs(ok and top or {}) do
     local part = {}
     for _, x in ipairs(g.items) do
@@ -277,12 +289,30 @@ local function build()
   v.lvl = text(f, "GameFontHighlight", 12); v.lvl:SetText("Niveau"); v.lvl:SetPoint("RIGHT", v.lo, "LEFT", -8, 0)
   v.find = ns._SearchField(f, BODY_W - X, "Nom, boss, donjon ou métier…", function() return f:IsShown() end, function(q) P.q = ns.Fold(q or ""); P.raw = q or ""; resetScroll(); ns._PlanList() end)
   v.find:SetPoint("TOPLEFT", 0, -34)
+  v.who = makeButton(f, "", 250, 26, function(self)
+    local class, key = who()
+    openChoiceMenu(self, ns._WhoEntries(class, key), function(x) ns._WhoPick(x); filtered() end)
+  end)
+  v.who:SetPoint("TOPRIGHT", 0, -34)
   v:Hide()
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   ns._EXTRA_VIEWS.gearPlan = v -- (cachée avec les autres quand la page change)
   ns._PlanFrame = v -- (tests)
   return v
 end
+-- Caractéristiques : en champ de bataille et en plein combat, le jeu les cache aux addons (« — », capture du 22/12/2026) ;
+-- les dernières lues restent affichées, en gris
+local lastStat = {}
+local function readStat(st)
+  if not UnitStat then return nil end
+  local ok, base, eff, plus = pcall(UnitStat, "player", st[3])
+  if ok and ns.isNum(eff) then lastStat[st[1]] = { eff, ns.isNum(plus) and plus > 0 and ns.isNum(base) }; return lastStat[st[1]], true end
+  return lastStat[st[1]], false
+end
+local sf = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do sf:RegisterEvent(e) end
+sf:SetScript("OnEvent", function() for _, st in ipairs(STATS) do readStat(st) end end)
+for _, st in ipairs(STATS) do readStat(st) end
 function ns._PlanBar()
   local v = view
   if not v then return end
@@ -306,6 +336,13 @@ function ns._PlanBar()
     b:SetActive(b.key == tab)
   end
   v.bar:SetShown(tab ~= "detail")
+  -- (liste BiS : pour quelle classe et quelle spé, à droite de la recherche)
+  local bis = tab == "bis"
+  v.who:SetShown(bis); v.find:SetWidth(BODY_W - X - (bis and 258 or 0))
+  if bis then
+    local class, key, own = who()
+    v.who:SetLabel(ns._WhoLabel(class, key) .. " ▾"); v.who:SetActive(not own or key ~= ns:GetProfileKey())
+  end
   v.all:SetActive(not slot)
   v.slot:SetText(slot and slotLabel(slot) or ""); v.slot:SetTextColor(rgb(accent()))
   local name = SRC[1][2]
@@ -321,15 +358,14 @@ function ns._PlanBar()
   -- Sous le personnage : ses caractéristiques, et ce que l'essai y change
   local a, d = hub.armory, ns._PlanDelta()
   for i, st in ipairs(STATS) do
-    local c, val = a.stats[i], nil
-    if UnitStat then local ok, _, eff = pcall(UnitStat, "player", st[3]); val = ok and ns.isNum(eff) and eff or nil end
+    local c, now, fresh = a.stats[i], readStat(st)
+    local val = now and now[1]
     local k = d[st[1]] or 0
     c.name:SetText(st[2]); c.name:SetTextColor(rgb(s.muted))
     c.val:SetText((val and string.format("%d", val + k) or "—") .. (k ~= 0 and string.format(k > 0 and " |cff4dff66+%d|r" or " |cffff7070%d|r", k) or ""))
     -- (vert : ton équipement et tes bonus l'augmentent, comme sur la fiche du jeu)
-    local up = false
-    if UnitStat then local ok, base, eff, plus = pcall(UnitStat, "player", st[3]); up = ok and ns.isNum(plus) and plus > 0 and ns.isNum(base) and ns.isNum(eff) end
-    if up then c.val:SetTextColor(0.3, 1, 0.4) else c.val:SetTextColor(rgb(s.text)) end
+    if not fresh then c.val:SetTextColor(rgb(s.muted))
+    elseif now[2] then c.val:SetTextColor(0.3, 1, 0.4) else c.val:SetTextColor(rgb(s.text)) end
   end
   a.statBox:SetColors(ns._Tones().well, s.border)
   a.undo:SetShown(next(plan()) ~= nil); a.undo:Restyle()
