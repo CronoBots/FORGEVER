@@ -25,6 +25,9 @@ local WPL = "Maleterres de l’ouest"
 -- Fossoyeuse ; texte de la quête : alchimiste Arbington ou apothicaire Dithers). Trois paires ont un texte et des
 -- récompenses identiques, sans indice de faction : elles restent « l'une ou l'autre » (chacun ne peut terminer que la
 -- sienne, la détection reste exacte).
+-- Étape sans quête : « item » (objet à obtenir ; compte encore une fois utilisé) ou « rep » (faction, niveau à
+-- atteindre) ; « inst » : repère à l'entrée de ce donjon ; « how » : une précision dans l'infobulle. « opt » :
+-- facultative, jamais proposée comme prochaine étape.
 local function scholoChain(fac)
   local A = fac == "Alliance"
   return {
@@ -41,8 +44,12 @@ end
 ns.ATTUNEMENTS = {
   { key = "brd", kind = "key", name = "Clé ombreforge (Profondeurs de Rochenoire)", items = { 11000 },
     steps = { { q = { 3801 }, t = "Héritage Sombrefer", z = BRD }, { q = { 3802 }, t = "Héritage Sombrefer", z = BRD } } },
-  { key = "dm", kind = "key", name = "Clé en croissant (Hache-tripes)", items = { 18249 } },
-  { key = "strat", kind = "key", name = "Clé de la ville (Stratholme)", items = { 12382 } },
+  { key = "dm", kind = "key", name = "Clé en croissant (Hache-tripes)", items = { 18249 },
+    steps = { { item = 18249, t = "Clé en croissant", z = "Hache-tripes Est, sur Pusillin", inst = 9025571,
+      how = "Parle à Pusillin et poursuis-le jusqu'à ce qu'il se batte. La clé ouvre Hache-tripes Ouest et Nord." } } },
+  { key = "strat", kind = "key", name = "Clé de la ville (Stratholme)", items = { 12382 },
+    steps = { { item = 12382, t = "Clé de la ville", z = "Stratholme, sur le magistrat Barthilas", inst = 9020171,
+      how = "Elle ouvre l'entrée de service et les grilles entre les deux moitiés de la ville." } } },
   { key = "scholo", kind = "key", name = "Clé squelette (Scholomance)", items = { 13704 },
     steps = { Alliance = scholoChain("Alliance"), Horde = scholoChain("Horde") } },
   { key = "ubrs", kind = "key", name = "Sceau d'ascension (Pic Rochenoire sup.)", items = { 12344 },
@@ -89,7 +96,9 @@ ns.ATTUNEMENTS = {
   { key = "bwl", kind = "raid", name = "Repaire de l'Aile noire", quests = { 7761 },
     steps = { { q = { 7761 }, t = "Les ordres de Blackhand", z = BRS } } },
   { key = "naxx", kind = "raid", name = "Naxxramas", quests = { 9121, 9122, 9123 },
-    steps = { { q = { 9121, 9122, 9123 }, t = "Naxxramas, la citadelle de l'effroi", z = "Maleterres de l'est",
+    steps = { { rep = { 529, 6 }, t = "Être honoré auprès de l'Aube d'argent", z = "Maleterres de l'ouest et de l'est, Stratholme, Scholomance",
+      how = "Plus ta réputation est haute, moins l'accès coûte cher : honoré, 5 cristaux des arcanes, 2 cristaux de nexus, 1 orbe de piété et 60 pièces d'or ; révéré, 2 cristaux des arcanes, 1 cristal de nexus et 30 pièces d'or ; exalté, rien." },
+      { q = { 9121, 9122, 9123 }, t = "Naxxramas, la citadelle de l'effroi", z = "Maleterres de l'est",
       alt = "trois versions de la même quête, une seule suffit" } } },
   -- Ajouts du 12/12/2026, à la suite des autres (l'ordre sert dans les messages de guilde). Quintessence et sceptre :
   -- numéros, titres, suites et objectifs tirés de QuestieDB (données WoW Forever, GPL-3). Clé des égouts de Dalaran et sac
@@ -102,8 +111,14 @@ ns.ATTUNEMENTS = {
       { q = { 6805 }, t = "Tempêtes", z = "Silithus", par = true },
       { q = { 6821 }, t = "Oeil du Prophète ardent", z = BRS },
       { q = { 6822 }, t = "Le Cœur du Magma", z = "Cœur du Magma" },
+      { rep = { 749, 6 }, t = "Être honoré auprès des Hydraxiens", z = "Cœur du Magma" },
       { q = { 6823 }, t = "Agent de Hydraxis", z = "Azshara, une fois honoré auprès des Hydraxiens" },
-      { q = { 6824 }, t = "Les mains de l'ennemi", z = "Cœur du Magma" },
+      { item = 17329, t = "Main de Lucifron", z = "Cœur du Magma, sur Lucifron", par = true },
+      { item = 17331, t = "Main de Gehennas", z = "Cœur du Magma, sur Gehennas", par = true },
+      { item = 17332, t = "Main de Shazzrah", z = "Cœur du Magma, sur Shazzrah", par = true },
+      { item = 17330, t = "Main de Sulfuron", z = "Cœur du Magma, sur le messager de Sulfuron", par = true },
+      { q = { 6824 }, t = "Les mains de l'ennemi", z = "Azshara" },
+      { q = { 7486 }, t = "La récompense du héros", z = "Azshara", opt = true },
     } },
   -- Clé des égouts de Dalaran, pour les deux camps : l'Image de l'archimage Modera la donne avec « Cœur de la perturbation »
   -- (92458 Alliance, 96984 Horde ; QuestieDB Forever et Wowhead Forever, 20/12/2026)
@@ -132,6 +147,14 @@ ns.ATTUNEMENTS = {
       { q = { 8730 }, t = "La corruption de Nefarius", z = "Repaire de l'Aile noire", par = true },
       { q = { 8575 }, t = "Le grand livre magique d'Azuregos", z = "Azshara, puis Tanaris", par = true },
       { q = { 8576 }, t = "La traduction du grand livre", z = "Tanaris", par = true },
+      -- (Narain Divinambolesque lance trois recherches à la fois : son livre, ses lunettes, le poulet de Dirge)
+      { q = { 8577 }, t = "Stewvul, ex-M.A.P.V.", z = "Forêt des Pins-Argentés", par = true },
+      { q = { 8578 }, t = "Des lunettes d'observation ? Aucun problème !", z = "Cœur du Magma, puis Tanaris", par = true },
+      { q = { 8584 }, t = "On ne parle jamais de mon boulot", z = "Tanaris, Gadgetzan", par = true },
+      { q = { 8585 }, t = "L'île de l'effroi !", z = "Féralas, île de l'Effroi", par = true },
+      { q = { 8586 }, t = "Pyro-côtelettes de chimaerok à la Dirge", z = "Tanaris, Gadgetzan", par = true },
+      { q = { 8587 }, t = "Retour vers Narain", z = "Tanaris", par = true },
+      { q = { 8599 }, t = "Une chanson d'amour pour Narain", z = "Tanaris, au large", par = true, opt = true },
       { q = { 8597 }, t = "Le draconique pour les nuls", z = "Une île des mers du Sud", par = true },
       { q = { 8598 }, t = "rANçOn !", z = "Tanaris", par = true },
       { q = { 8606 }, t = "Un leurre !", z = "Berceau-de-l'Hiver", par = true },
@@ -144,6 +167,7 @@ ns.ATTUNEMENTS = {
       { q = { 8736 }, t = "Le Cauchemar se manifeste", z = "Reflet-de-Lune", par = true },
       { q = { 8741 }, t = "Le retour du champion", z = "Tanaris, Grottes du temps", par = true },
       { q = { 8742 }, t = "La puissance de Kalimdor", z = "Tanaris, Grottes du temps" },
+      { q = { 8745 }, t = "Le trésor de l'Intemporel", z = "Silithus, après l'ouverture des portes", opt = true },
     } },
   -- Sac de couchage douillet : +3 % d'expérience, se repose partout (dès le niveau 14, sans combat)
   { key = "sac", kind = "item", name = "Sac de couchage douillet (expérience)", quests = { 79976 }, items = { 211527 },
@@ -171,6 +195,28 @@ ns.ATTUNEMENTS = {
     steps = {
       { q = { 7044 }, t = "Légendes de Maraudon", z = "Désolace, devant Maraudon (Cavindra)", go = { 1443, 32.1, 64.0 } },
       { q = { 7046 }, t = "Le sceptre de Celebras", z = "Maraudon (Celebras le Racheté)" },
+    } },
+  -- Ajouts du 22/12/2026 : accès sans quête. Objets, lieux et usages : Wowhead Forever (infobulles) et guides de
+  -- Warcraft Tavern (Scarlet Monastery Library, Shadowfang Keep, City of Dalaran, Barrow Deeps). Le Sommet d'Hyjal
+  -- n'en demande aucun (même guide) ; dans les Profondeurs des Saisons, seule la seconde moitié est fermée.
+  { key = "scarlet", kind = "key", name = "La Clé écarlate (Monastère écarlate)", items = { 7146 },
+    steps = { { item = 7146, t = "La Clé écarlate", z = "Bibliothèque du Monastère écarlate, dans le coffre derrière l'Arcaniste Doan", inst = 9007962,
+      how = "Elle ouvre l'Armurerie et la Cathédrale. Une seule par groupe suffit." } } },
+  { key = "daltome", kind = "item", name = "Tome de Dalaran (boss caché de la Cité de Dalaran)", items = { 275989 },
+    steps = {
+      { item = 276561, t = "Tome noir", z = "Donjon d'Ombrecroc, sur la table de l'archimage Arugal", inst = 209 },
+      { item = 275989, t = "Tome de Dalaran", z = "Forêt des Pins-Argentés, Moulin-de-l'Ambre",
+        how = "Utilise le Tome noir auprès du focalisateur de lignes telluriques. Le Tome de Dalaran appelle Lyn, dans une salle près de la sortie des égouts." },
+    } },
+  { key = "barrow", kind = "item", name = "Broche des Gardiennes (Profondeurs des Saisons)", items = { 277136 },
+    steps = {
+      { item = 277172, t = "Éclat de Froidhurle corrompu", z = "Profondeurs des Saisons, sur Chillhowl", inst = 16871, par = true },
+      { item = 277175, t = "Éclat de Griffe-nouée corrompu", z = "Profondeurs des Saisons, sur l'Ancien Griffenchevêtre", inst = 16871, par = true },
+      { item = 277174, t = "Éclat de la Tisseffroi corrompu", z = "Profondeurs des Saisons, sur Khalith la Tisseuse d'effroi", inst = 16871, par = true },
+      { item = 277178, t = "Éclat chagriné corrompu", z = "Profondeurs des Saisons, au Puits du chagrin", inst = 16871, par = true },
+      { item = 277179, t = "Éclat d'Améthrax corrompu", z = "Profondeurs des Saisons, sur Amethrax", inst = 16871, par = true },
+      { item = 277136, t = "Broche des Gardiennes", z = "Profondeurs des Saisons",
+        how = "Utilise un éclat pour réunir les cinq. Elle ouvre la prison de Vord'anaar, la seconde moitié du raid ; une réputation auprès des Gardiennes est aussi demandée." },
     } },
 }
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i end
@@ -563,7 +609,8 @@ end
 -- Accès faisable maintenant ? « open » (instance ouverte), « soon » (ouvre dans les 14 jours, avec la date)
 -- ou « closed » (pas encore ouverte sur Forever)
 local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456,
-  aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100 }
+  aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100,
+  scarlet = 9007962, daltome = 16544, barrow = 16871 }
 local ATT_BY_KEY
 -- Accès d'une seule faction (clé des égouts de Dalaran : Horde) : jamais montré à l'autre (une guilde n'a qu'une faction)
 function ns.AttuneForMe(a)
@@ -760,6 +807,7 @@ end
 -- sources ; « en » en attendant que le jeu l'envoie)
 function ns.AttStepName(st)
   if st.t then return st.t end
+  if not st.q then return st.en or "?" end
   return ns.QuestTitle and ns.QuestTitle(st.q[1], st.en) or st.en or ("Quête n° " .. tostring(st.q[1]))
 end
 
@@ -768,27 +816,33 @@ end
 -- n'importe quel ordre, qui ne comptent que si elles sont terminées)
 function ns:AttuneProgress(a)
   local steps = self:AttuneSteps(a) or {}
-  local function stepDone(st) for _, id in ipairs(st.q) do if questDone(id) then return true end end return false end
-  local function stepInLog(st) for _, id in ipairs(st.q) do if questInLog(id) then return true end end return false end
+  local function stepDone(st)
+    if st.item then return hasItem(st.item) end
+    if st.rep then return (self:FactionStanding(st.rep[1]) or 0) >= st.rep[2] end
+    for _, id in ipairs(st.q) do if questDone(id) then return true end end
+    return false
+  end
+  local function stepInLog(st) for _, id in ipairs(st.q or {}) do if questInLog(id) then return true end end return false end
   local doneFlags, reached = {}, 0
   for i, st in ipairs(steps) do
     doneFlags[i] = stepDone(st)
-    if doneFlags[i] then reached = i end
+    -- (une réputation se gagne aussi sans la chaîne : elle ne dit rien des étapes d'avant)
+    if doneFlags[i] and not st.opt and not st.rep then reached = i end
   end
   local res = { reached = reached, total = #steps, steps = {} }
   for i, st in ipairs(steps) do
-    local state = (doneFlags[i] or (i < reached and not st.par)) and "done" or (stepInLog(st) and "log" or "todo")
+    local state = (doneFlags[i] or (i < reached and not st.par and not st.opt)) and "done" or (stepInLog(st) and "log" or "todo")
     res.steps[i] = { step = st, state = state }
-    if state ~= "done" and not res.next then res.next = i end
+    if state ~= "done" and not st.opt and not res.next then res.next = i end
   end
   local done = #steps > 0 and res.next == nil
   for _, q in ipairs(a.quests or {}) do if questDone(q) then done = true end end
   for _, it in ipairs(a.items or {}) do if hasItem(it) then done = true end end
   res.done = done
-  -- Accès obtenu (dernière quête ou objet possédé) : toute la chaîne est faite
+  -- Accès obtenu (dernière quête ou objet possédé) : toute la chaîne est faite, sauf ses étapes facultatives
   if done then
     res.reached, res.next = res.total, nil
-    for _, x in ipairs(res.steps) do x.state = "done" end
+    for _, x in ipairs(res.steps) do if not x.step.opt then x.state = "done" end end
   end
   res.count = 0
   for _, x in ipairs(res.steps) do if x.state == "done" then res.count = res.count + 1 end end
@@ -2343,6 +2397,22 @@ function ns:AttuneChanged()
   end
   self:RefreshHub("attune")
   self:RefreshHub("guild")
+end
+-- Objet d'une étape ramassé (sacs changés) : retenu aussitôt (il peut être utilisé ou réuni avec d'autres), et la page suit
+local stepItems
+function ns:AttuneItems()
+  local had = keysHad()
+  if not had then return end
+  if not stepItems then
+    stepItems = {}
+    for _, a in ipairs(ns.ATTUNEMENTS) do
+      for _, id in ipairs(a.items or {}) do stepItems[id] = true end
+      for _, st in ipairs(a.steps or {}) do if st.item then stepItems[st.item] = true end end
+    end
+  end
+  local new = false
+  for id in pairs(stepItems) do if not had[id] and hasItem(id) then new = true end end
+  if new then self:AttuneChanged() end
 end
 -- Points JcJ ou victoires gagnés : le classement de la guilde suit, au plus une fois toutes les 5 minutes et jamais
 -- pendant un champ de bataille (en sortir redemande, Pvp.lua). Rien d'autre de la fiche n'est recalculé.

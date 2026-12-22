@@ -185,6 +185,7 @@ local function Flush()
   if d.questoffer then ns:CheckQuestOffer() end
   -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)
   if d.questdone then C_Timer.After(1, function() ns:AttuneChanged() end) end
+  if d.bags then ns:AttuneItems() end
   -- (plus de résumé du donjon dans la discussion en y entrant, demandé le 10/12/2026 : la fenêtre du donjon le montre)
   if d.equip or d.level or d.profil then ns:RecordSoon(30)
   elseif d.combat and recordDue then ns:RecordSoon(recordDue) end

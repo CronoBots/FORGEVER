@@ -4,6 +4,7 @@ local ADDON, ns = ...
 -- Plus : butin utile dans l'infobulle des PNJ, résumé en entrant dans un donjon, récompenses à l'acceptation d'une quête.
 
 local REP_NAMES = { [4] = "neutre", [5] = "amical", [6] = "honoré", [7] = "révéré", [8] = "exalté" }
+ns.REP_LABELS = REP_NAMES
 
 local function gainText(x)
   return string.format("|cff00ff00+%.1f (+%.0f %%)|r", x.gain, x.pct)

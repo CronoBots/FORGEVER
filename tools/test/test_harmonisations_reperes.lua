@@ -14,7 +14,7 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 
 -- Toutes les quêtes des chaînes (deux camps, set de donjon de chaque classe) ont leurs données
 local missing = {}
-local function each(steps) for _, st in ipairs(steps or {}) do for _, q in ipairs(st.q) do if not ns.ATTUNE_QUESTS[q] then missing[#missing + 1] = q end end end end
+local function each(steps) for _, st in ipairs(steps or {}) do for _, q in ipairs(st.q or {}) do if not ns.ATTUNE_QUESTS[q] then missing[#missing + 1] = q end end end end
 for _, a in ipairs(ns.ATTUNEMENTS) do
   if a.steps and a.steps.Alliance then each(a.steps.Alliance); each(a.steps.Horde) else each(a.steps) end
 end

@@ -917,7 +917,7 @@ local KEY = {
     fr = "Ouvre l'entrée des égouts de Dalaran, au bord du lac Lordamere. Elle vient avec une suite de quêtes de ton camp.",
     en = "Opens the Dalaran sewer entrance by Lordamere Lake. It comes with a quest chain for your faction.",
     q = { A = { 92432, 92458 }, H = { 544, 93680, 545, 92434, 96984 } } },
-  -- Profondeurs des Saisons : la Broche des Gardiens ouvre la prison de Vord'anaar (seconde moitié du raid) ; on
+  -- Profondeurs des Saisons : la Broche des Gardiennes ouvre la prison de Vord'anaar (seconde moitié du raid) ; on
   -- l'obtient avec les 5 éclats corrompus de 5 boss (« Combine all shards found within the Barrow Deeps », infobulles de
   -- Wowhead Forever ; boss des éclats d'après ForeverDungeons 0.24.1, licence MIT), 20/12/2026
   barrow = { item = 277136, need = true, parts = { 277172, 277174, 277175, 277178, 277179 },

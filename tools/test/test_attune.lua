@@ -21,7 +21,7 @@ local function att(key) for _, a in ipairs(ns.ATTUNEMENTS) do if a.key == key th
 local order = {}
 for _, a in ipairs(ns.ATTUNEMENTS) do order[#order + 1] = a.key end
 check("ordre des accès inchangé, nouveaux à la suite (" .. table.concat(order, ",") .. ")",
-  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac,celebras")
+  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac,celebras,scarlet,daltome,barrow")
 -- Sceptre de Celebras (12/12/2026) : 2 étapes, les deux camps, Maraudon toujours ouvert
 local cel = att("celebras")
 check("sceptre de Celebras : 2 étapes, 7044 puis 7046", #ns:AttuneSteps(cel) == 2 and ns:AttuneSteps(cel)[1].q[1] == 7044 and ns:AttuneSteps(cel)[2].q[1] == 7046)
@@ -37,7 +37,7 @@ check("Onyxia : pas terminée", not p.done)
 local pb = ns:AttuneProgress(att("brd"))
 check("clé ombreforge : 1 / 2", pb.reached == 1 and pb.next == 2 and not pb.done)
 check("Cœur du Magma : terminé", ns:AttuneProgress(att("mc")).done)
-check("Stratholme : clé sans chaîne, pas possédée", ns:AttuneProgress(att("strat")).total == 0 and not ns:AttuneProgress(att("strat")).done)
+check("Stratholme : une étape, la clé sur Barthilas, pas possédée", ns:AttuneProgress(att("strat")).total == 1 and not ns:AttuneProgress(att("strat")).done)
 PLAYER.faction = "Alliance"
 check("Onyxia côté Alliance : 16 étapes", ns:AttuneProgress(att("ony")).total == 16)
 check("Scholomance côté Alliance : 1re étape « Nettoyer le passage »", ns:AttuneSteps(att("scholo"))[1].q[1] == 5092)
@@ -55,7 +55,7 @@ DONE[5533] = nil
 
 -- Ajouts du 12/12/2026 : Quintessence aquatique, clé des égouts de Dalaran (Horde), sceptre, sac de couchage
 local pq = ns:AttuneProgress(att("aqual"))
-check("Quintessence : 6 étapes, les deux premières dans n'importe quel ordre", pq.total == 6 and pq.steps[1].step.par and pq.steps[2].step.par and pq.next == 1)
+check("Quintessence : 12 étapes, les deux premières dans n'importe quel ordre", pq.total == 12 and pq.steps[1].step.par and pq.steps[2].step.par and pq.next == 1)
 DONE[6805] = true
 pq = ns:AttuneProgress(att("aqual"))
 check("Quintessence : « Tempêtes » faite seule, « Eau empoisonnée » reste à faire", pq.steps[2].state == "done" and pq.steps[1].state == "todo" and pq.next == 1)
@@ -64,7 +64,7 @@ check("Quintessence : montrée quand le Cœur du Magma l'est", ns:AttuneState("a
 local dk = att("dalkey")
 check("clé des égouts : 5 étapes côté Horde, montrée avec la Cité de Dalaran", #ns:AttuneSteps(dk) == 5 and ns.AttuneForMe(dk) and ns:AttuneState("dalkey") ~= "closed" or ns:InstanceOpen(16544) == false)
 check("clé des égouts : titre du jeu, sinon l'anglais en attendant", ns.AttStepName(ns:AttuneSteps(dk)[2]) ~= nil and ns.AttStepName(ns:AttuneSteps(dk)[1]) == "L'invasion de la prison")
-check("sceptre : 22 étapes, caché tant qu'Ahn'Qiraj n'est pas annoncé", ns:AttuneProgress(att("sceptre")).total == 22 and ns:AttuneState("sceptre") == "closed")
+check("sceptre : 30 étapes, caché tant qu'Ahn'Qiraj n'est pas annoncé", ns:AttuneProgress(att("sceptre")).total == 30 and ns:AttuneState("sceptre") == "closed")
 check("sac de couchage : 6 étapes, 1re quête de la Horde (79007)", ns:AttuneSteps(att("sac"))[1].q[1] == 79007 and #ns:AttuneSteps(att("sac")) == 6)
 PLAYER.faction = "Alliance"
 check("Alliance : clé des égouts montrée aussi, 2 étapes (92432, 92458)", ns.AttuneForMe(dk) and #ns:AttuneSteps(dk) == 2 and ns:AttuneSteps(dk)[2].q[1] == 92458)
@@ -80,10 +80,74 @@ GetItemCount, C_Item.GetItemCount = OLDGIC, OLDCGIC
 check("clé des égouts plus dans le sac (utilisée) : l'accès compte encore", ns:AttuneProgress(dk).done and ns.ConfortChar().keysHad[277507])
 ns.ConfortChar().keysHad = nil
 
+-- Étapes sans quête (22/12/2026) : objet à obtenir, réputation à atteindre, étape facultative
+do
+  local BAGS, REPS = {}, {}
+  local oldC, oldG, oldR = C_Item.GetItemCount, GetItemCount, ns.FactionStanding
+  C_Item.GetItemCount = function(id) return BAGS[id] or 0 end
+  GetItemCount = C_Item.GetItemCount
+  function ns:FactionStanding(id) return REPS[id] end
+  local tome = att("daltome")
+  local t = ns:AttuneProgress(tome)
+  check("Tome de Dalaran : 2 étapes, le Tome noir d'abord", t.total == 2 and t.next == 1 and t.steps[1].step.item == 276561)
+  BAGS[276561] = 1; ns:AttuneItems(); BAGS[276561] = nil
+  t = ns:AttuneProgress(tome)
+  check("Tome noir ramassé puis utilisé : l'étape reste faite", t.next == 2 and t.steps[1].state == "done" and not t.done)
+  BAGS[275989] = 1
+  check("Tome de Dalaran en sac : terminé", ns:AttuneProgress(tome).done)
+  check("Clé écarlate : à prendre, puis obtenue", ns:AttuneProgress(att("scarlet")).next == 1)
+  BAGS[7146] = 1
+  check("Clé écarlate obtenue", ns:AttuneProgress(att("scarlet")).done)
+  BAGS[277178] = 1
+  local b = ns:AttuneProgress(att("barrow"))
+  check("Broche : un éclat du milieu ne coche pas les autres", b.count == 1 and b.steps[4].state == "done" and b.next == 1)
+  check("Naxxramas : la réputation d'abord", ns:AttuneProgress(att("naxx")).next == 1)
+  REPS[529] = 6
+  check("Naxxramas : honoré, reste la quête", ns:AttuneProgress(att("naxx")).next == 2)
+  REPS[749] = 7
+  local h = ns:AttuneProgress(att("aqual"))
+  check("réputation gagnée hors de la chaîne : les quêtes d'avant restent à faire", h.count == 1 and h.steps[5].state == "done" and h.steps[3].state == "todo")
+  DONE[6824] = true
+  local q = ns:AttuneProgress(att("aqual"))
+  check("Quintessence terminée, la récompense facultative reste à prendre", q.done and not q.next and q.steps[12].state == "todo" and q.steps[8].state == "done")
+  DONE[6824] = nil; DONE[8599] = true
+  local s = ns:AttuneProgress(att("sceptre"))
+  check("Sceptre : une étape facultative faite ne coche rien d'autre", s.count == 1 and s.next == 1)
+  DONE[8599] = nil
+  -- Page : chaque étape sans quête se montre, avec son infobulle, sans erreur
+  BAGS = {}; ns.ConfortChar().keysHad = nil; REPS[529], REPS[749] = 5, 5
+  ns:ShowHub("attune")
+    ns:ShowHub("attune")
+  check("entrée du Donjon d'Ombrecroc connue", (ns.InstanceEntrance(209)) == 1421)
+  local seenTip, seenRep, went = false, false, nil
+  local OLDGO = ns.GoTo; ns.GoTo = function(m) went = m; return true end
+  -- (raids pas encore ouverts : montrés ici pour le contrôle)
+  local oldState = ns.AttuneState; function ns:AttuneState() return "open" end
+  -- (la liste ne dessine que les lignes visibles : une seule suite dépliée à la fois)
+  for _, key in ipairs({ "scarlet", "aqual", "barrow", "daltome", "naxx", "dm" }) do
+  for _, a in ipairs(ns.ATTUNEMENTS) do WFOHubFrame.attOpen[a.key] = a.key == key end
+  ns:ShowHub("attune")
+  for _, r in ipairs(WFOHubFrame.rows) do
+    local d = r._shown and r.data
+    if d and d.tipLines and type(d.tipLines) == "function" then d.tipLines() end
+    if d and d.key == "att:scarlet:1" then
+      local txt = table.concat(d.tipLines(), "|"); seenTip = txt:find("Armurerie", 1, true) and d.tip == "Objet à obtenir"; d.onClick()
+    elseif d and d.key == "att:aqual:5" then
+      seenRep = d.tip == "Réputation à atteindre" and table.concat(d.tipLines(), "|"):find("Ta réputation : amical", 1, true) end
+  end
+  end
+  ns.GoTo, ns.AttuneState = OLDGO, oldState
+  check("page : la Clé écarlate, son infobulle et son repère", seenTip and went == 1420, went)
+  check("page : réputation à atteindre, avec la tienne", seenRep)
+  WFOHubFrame.attOpen = {}
+  C_Item.GetItemCount, GetItemCount, ns.FactionStanding = oldC, oldG, oldR
+  ns.ConfortChar().keysHad = nil
+end
+
 -- Fiche : étapes dans le 16e champ, relues par un autre membre
 local rec = ns:UpdateMyRecord()
 check("fiche : Onyxia = 9 étapes faites (8 + Axtroz), clé ombreforge = 1", rec.attStep.ony == 9 and rec.attStep.brd == 1)
-check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0,0,0,0,0,0", ns.AttStepString(rec))
+check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,1,1,0,0,0,0,0,0,0", ns.AttStepString(rec))
 SENT = {}
 ns:GuildBroadcastMe(0); RunTimers()
 local out = {}
@@ -159,7 +223,7 @@ ns:ShowHub("attune")
 local S = ns.DungeonSet()
 check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 2 and S.steps[1].q[2] == 84162 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
 check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
-check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 14)
+check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 17)
 local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end
 check("page : une ligne de plus, repliée tant que rien n'est commencé", setRows()["att:set05"] ~= nil)
 local BAG = { [22381] = 7, [16203] = 4 }

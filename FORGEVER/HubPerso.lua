@@ -1811,26 +1811,37 @@ PAGE_FUNCS.attune = function()
           local aq = ns.AttuneQuest(st)
           local from, to = aq and aq.s, aq and aq.e
           if st.go and not (from and from.map) then from = { map = st.go[1], x = st.go[2], y = st.go[3], who = from and from.who, item = from and from.item } end
+          if st.inst and not from then
+            local m, x, y = ns.InstanceEntrance(st.inst)
+            from = { map = m, x = x, y = y, inst = ns.InstanceName and ns.InstanceName(st.inst) }
+          end
           local name = ns.Tr(ns.AttStepName(st))
           local lvl = aq and aq.lvl and aq.lvl > 0 and string.format(ns.FrEn("niv. %d", "lvl %d"), aq.lvl) or nil
-          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = ns.AttStepName(st), quality = 1, icon = STEP_ICONS[x.state],
+          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = ns.AttStepName(st), quality = 1, icon = st.item and x.state ~= "done" and itemIcon(st.item) or STEP_ICONS[x.state],
             titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
-            sub = stateTxt .. " · " .. (needs or st.z) .. (lvl and (" · |cff9a9a9a" .. lvl .. "|r") or "") .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
+            sub = stateTxt .. " · " .. (needs or st.z) .. (lvl and (" · |cff9a9a9a" .. lvl .. "|r") or "") .. (st.opt and " · |cff9a9a9afacultative|r" or st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
             right = st.give or tostring(i), rightColor = st.give and x.state ~= "done" and acc or s.muted,
             onClick = from and from.map and function() ns.GoTo(from.map, from.x, from.y, name, true) end or nil,
             onRightClick = to and to.map and function() ns.GoTo(to.map, to.x, to.y, name .. " · " .. ns.Tr("à rendre"), true) end or nil,
-            tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
+            tip = st.item and "Objet à obtenir" or st.rep and "Réputation à atteindre" or "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
             tipLines = function()
-              local t = a.set and tipOf(st) or {}
+              local t = a.set and tipOf(st) or { st.how and ns.Tr(st.how) or nil }
+              if st.rep and x.state ~= "done" then
+                local _, _, cur, max = ns._FactionProgress(st.rep[1])
+                local at = ns:FactionStanding(st.rep[1])
+                if at and ns.REP_LABELS[at] then
+                  t[#t + 1] = ns.Tr("Ta réputation :") .. " " .. ns.Tr(ns.REP_LABELS[at]) .. (cur and max and string.format(" (%d / %d)", cur, max) or "")
+                end
+              end
               if aq and aq.lvl and aq.lvl > 0 then
                 t[#t + 1] = aq.req and aq.req > 0 and string.format(ns.FrEn("Niveau %d · dès le niveau %d", "Level %d · from level %d"), aq.lvl, aq.req)
                   or string.format(ns.FrEn("Niveau %d", "Level %d"), aq.lvl)
               end
               if aq and aq.obj then t[#t + 1] = "|cffffd100" .. ns.Tr("Objectif :") .. "|r " .. aq.obj end
-              if from then t[#t + 1] = "|cffffd100" .. ns.Tr("Départ :") .. "|r " .. attPlaceText(from) end
+              if from and not st.item then t[#t + 1] = "|cffffd100" .. ns.Tr("Départ :") .. "|r " .. attPlaceText(from) end
               if to then t[#t + 1] = "|cffffd100" .. ns.Tr("À rendre :") .. "|r " .. attPlaceText(to) end
               local click = {}
-              if from and from.map then click[#click + 1] = ns.Tr("Clic : repère au départ") end
+              if from and from.map then click[#click + 1] = ns.Tr(st.item and "Clic : repère à l'entrée du donjon" or "Clic : repère au départ") end
               if to and to.map then click[#click + 1] = ns.Tr("clic droit : repère où la rendre") end
               if #click > 0 then t[#t + 1] = "|cff9a9a9a" .. table.concat(click, " · ") .. "|r" end
               return t
