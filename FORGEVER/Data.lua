@@ -63,7 +63,7 @@ ns.STAT_LABELS = {
   SPDMG = "Dégâts des sorts", HEAL = "Soins",
   HIT = "Toucher (par 1 %)", CRIT = "Critique (par 1 %)", HASTE = "Hâte (par 1 %)", EXP = "Expertise (par 1 %)",
   DEF = "Défense", DODGE = "Esquive", PARRY = "Parade", BLOCK = "Blocage", BLOCKVAL = "Valeur de blocage",
-  MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme", FAP = "PA en forme farouche",
+  MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme", FAP = "PA en forme farouche", PROC = "Effet de l'objet (dégâts par seconde)",
   SPARC = "Dégâts des sorts d'arcanes", SPFIRE = "Dégâts des sorts de feu", SPFROST = "Dégâts des sorts de givre",
   SPHOLY = "Dégâts des sorts du sacré", SPNAT = "Dégâts des sorts de nature", SPSHA = "Dégâts des sorts d'ombre",
   SPEN = "Pénétration des sorts", HP = "Points de vie", HP5 = "Vie / 5 s", SPEED = "Vitesse de l'arme (par seconde)",

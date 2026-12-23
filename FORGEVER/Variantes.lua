@@ -138,14 +138,24 @@ function ns:VariantBest(id, key, w)
   if vs and d then
     w = w or self:GetWeights(key)
     local top, topScore, topStats
-    for _, v in ipairs(vs) do
-      local st = ns.VariantStats(id, v.list)
-      if st then
+    -- (24/12/2026) le budget lu une fois, et la note de chaque variante sans table de plus : seule la gagnante en
+    -- reçoit une (ns.VariantStats). Avant, chaque variante relisait toute la liste : 27 ms pour un seul emplacement.
+    local bud = budget(facts(id))
+    if bud then
+      for _, v in ipairs(vs) do
         local sc = 0
-        for k, val in pairs(st) do sc = sc + (w[k] or 0) * val end
+        for k, part in pairs(v.parts) do
+          local wk = w[k]
+          if wk and wk ~= 0 then
+            local val = math.floor(part * bud / 10000 + 0.5)
+            if val > 0 then sc = sc + wk * val end
+          end
+        end
         -- (à score égal : la première des tables, toujours la même)
-        if sc > 0 and (not topScore or sc > topScore) then top, topScore, topStats = v, sc, st end
+        if sc > 0 and (not topScore or sc > topScore) then top, topScore = v, sc end
       end
+      topStats = top and ns.VariantStats(id, top.list)
+      if not topStats then top = nil end
     end
     if top then
       local merged = {}

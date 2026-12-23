@@ -800,6 +800,7 @@ ns.DEFAULT_OPTS = {
   specMessages = false,   -- mots « Spé détectée… » à l'écran (à la connexion, changement d'arbre)
   updateNotes = false,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
   fadeMoving = false,     -- fenêtre de l'addon transparente quand ton personnage se déplace (Hub.lua)
+  scoreEffects = true,   -- note d'un objet : son effet chiffré compte (ItemEffectsData.lua)
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement
 }
 
@@ -1618,6 +1619,20 @@ function ns:HitOf(link)
   return (t and t.HIT) or 0
 end
 
+-- Poids d'un point de PROC (dégâts par seconde d'un effet d'objet) pour une spé : celui du DPS d'arme, ou à défaut
+-- 14 points de puissance d'attaque (1 DPS). 0 quand l'effet ne partirait pas : lanceur de sorts, druide, objet de
+-- mêlée pour qui tire, arme à distance pour qui frappe ; 0 aussi quand l'option est coupée.
+function ns.ProcWeight(self, profile, w, equipLoc)
+  if self.Opt and self:Opt("scoreEffects") == false then return 0 end
+  if not profile or profile.class == "DRUID" then return 0 end
+  local isRanged = equipLoc and ns.RANGED_LOCS[equipLoc] or false
+  if profile.dps ~= (isRanged and "ranged" or "melee") then return 0 end
+  local d = w.DPS
+  if isNum(d) and d > 0 then return d end
+  local ap = isRanged and (w.RAP or w.AP) or w.AP
+  return isNum(ap) and ap > 0 and ap * 14 or 0
+end
+
 -- opts.slot : emplacement visé (16/17 pour les armes)
 -- opts.replacedHit : toucher de l'objet qui serait retiré (pour le plafond)
 function ns:ScoreItem(link, opts)
@@ -1648,6 +1663,10 @@ function ns:ScoreItem(link, opts)
 
   for stat, val in pairs(stats) do
     local weight = stat ~= "_raw" and w[stat] or 0
+    -- Effet chiffré de l'objet (24/12/2026, ItemEffectsData.lua) : des dégâts par seconde, comptés comme du DPS d'arme
+    -- pour qui tape avec (mêlée pour un objet de mêlée, distance pour une arme à distance). Jamais pour un druide
+    -- (les effets d'arme ne partent pas en forme animale) ni pour qui ne tape pas.
+    if stat == "PROC" then weight = ns.ProcWeight(self, profile, w, equipLoc) end
     if weight ~= 0 then
       local v = val
       -- « intrinsic » : valeur propre de l'objet, sans tenir compte du toucher déjà porté (classement stable)

@@ -72,6 +72,9 @@ function ns.DBItem(id)
   for k, v in (f9 or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
   local dps = tonumber(f10) or 0
   if dps > 0 then stats.DPS = dps end
+  -- Effets chiffrés (ItemEffectsData.lua) : PROC, les dégâts par seconde de l'effet ; HASTE, la hâte moyenne
+  local fx = ns.ITEM_EFFECTS and ns.ITEM_EFFECTS[id]
+  if fx then for k, v in fx:gmatch("(%u+)=([%d%.]+)") do stats[k] = (stats[k] or 0) + tonumber(v) end end
   -- (seulement ce qui diffère de PLAIN : deux fois moins de mémoire pour les milliers de fiches gardées)
   d = setmetatable({ id = id, loc = LOCS[tonumber(f1) or 0], req = tonumber(f4), ilvl = tonumber(f5), q = tonumber(f6), stats = stats, src = f15 }, PLAIN)
   local cls, sub, mask, fac, speed, set = tonumber(f2), tonumber(f3), tonumber(f7), tonumber(f8), tonumber(f11), tonumber(f12)
@@ -1115,7 +1118,13 @@ function ns:WarmRanks(done)
         if inst then pcall(inst.add, zones, id, raw) end
       end
     elseif g == 1 then pcall(self.RankIndex, self); g = 2
-    elseif g == 2 then pcall(self.WearableIndex, self); g = 3
+    elseif g == 2 then pcall(self.WearableIndex, self); g = 2.5
+    elseif g == 2.5 then
+      -- (la tête de liste de la spé, lue une fois pour tous les groupes : dans sa propre image, sinon elle s'ajoutait
+      -- au premier groupe classé, 30 ms d'un coup, 24/12/2026)
+      local ok, key = pcall(self.GetProfileKey, self)
+      if ok then pcall(headSet, self, key) end
+      g = 3
     elseif RANK_GROUPS[g - 2] then
       -- (un groupe d'emplacements par image : deux à la fois faisaient 28 ms avec les variantes, 24/12/2026)
       local ok, key = pcall(self.GetProfileKey, self)

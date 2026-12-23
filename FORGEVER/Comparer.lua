@@ -12,7 +12,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
 
 local W, LABEL, COL, ROWH = 580, 156, 196, 22
 local GOLD = { 1, 0.82, 0.25 }
-local ORDER = { "DPS", "SPEED", "ARMOR", "STR", "AGI", "STA", "INT", "SPI", "AP", "RAP", "FAP", "SP", "SPDMG", "HEAL", "HIT", "CRIT", "HASTE", "EXP",
+local ORDER = { "DPS", "PROC", "SPEED", "ARMOR", "STR", "AGI", "STA", "INT", "SPI", "AP", "RAP", "FAP", "SP", "SPDMG", "HEAL", "HIT", "CRIT", "HASTE", "EXP",
   "MP5", "HP5", "HP", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVAL", "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT", "SPSHA", "SPEN" }
 local win, A, B
 

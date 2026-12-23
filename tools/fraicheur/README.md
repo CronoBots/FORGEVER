@@ -8,6 +8,8 @@
    `SpellItemEnchantment`, `ItemSetSpell` (puis `SpellEffect` des bonus changés) et `TraitNodeEntry` (rangs des talents).
 2. Objets : `python tools/gen_items.py <wowsims-forever>/assets/database/db.json`, sur une copie à jour de
    github.com/wowsims/forever. Relire les différences avant d'enregistrer.
+   Puis les effets chiffrés : `python tools/gen_item_effects.py <db.json> <dossier des CSV wago>` (SpellEffect,
+   SpellMisc, SpellDuration, SpellAuraOptions, ItemEffect, ItemXItemEffect, et BUILD.txt).
 3. Rangs de talents changés : `RANKS` et `CHECKED` de `tools/gen_talent_classes.py`, puis `tools/talent_sources/trees.txt`.
 4. Écrire le build dans `releve.json`.
 

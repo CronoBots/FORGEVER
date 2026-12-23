@@ -40,6 +40,8 @@ def coherence(n):
         bad.append(f"TalentConsensusData.lua n'annonce pas le relevé du {d} : relancer tools/gen_talent_consensus.py")
     if n["jeu"] not in re.search(r'ns\.TALENT_CLASSES_BUILD = "([^"]*)"', lire("FORGEVER", "TalentClassesData.lua"))[1]:
         bad.append(f"TalentClassesData.lua n'a pas été revu sur le build {n['jeu']} (tools/gen_talent_classes.py)")
+    if n["jeu"] not in lire("FORGEVER", "ItemEffectsData.lua")[:700]:
+        bad.append(f"ItemEffectsData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_item_effects.py)")
     if n["jeu"] not in lire("FORGEVER", "VariantesData.lua")[:600]:
         bad.append(f"VariantesData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_variantes.py, avec --verifie)")
     return bad

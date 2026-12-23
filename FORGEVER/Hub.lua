@@ -1702,6 +1702,15 @@ local function itemDetail(d)
     for _, sl in ipairs(slots) do if ns:Equipped().links[sl] then any = true end end
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
+  -- (24/12/2026) effet chiffré : dit ce qui est compté dans la note, pour la spé suivie
+  local fxv = db and db.stats and db.stats.PROC
+  if ns.isNum(fxv) and fxv > 0 then
+    local pk0 = ns:GetProfileKey()
+    local okW, wt = pcall(ns.ProcWeight, ns, ns.PROFILES[pk0], ns:GetWeights(pk0), loc)
+    if okW and ns.isNum(wt) and wt > 0 then
+      info.lines[#info.lines + 1] = { "Effet compté", GREY .. string.format(ns.Tr("Environ %s dégâts par seconde, dans la note."), (string.format("%.1f", fxv):gsub("%.0$", ""))) .. "|r", block = true }
+    end
+  end
   local okP, proof = pcall(ns.ProofText, id)
   if okP and proof then info.lines[#info.lines + 1] = { "D'où vient l'info", GREY .. proof .. "|r", block = true } end
   if id then

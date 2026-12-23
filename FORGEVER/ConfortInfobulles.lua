@@ -44,6 +44,9 @@ ns.ConfortDefine("equip", "Dans tes sacs", {
 ns.ConfortDefine("equip", "Ton équipement", {
   { key = "blockedList", kind = "action", button = "Liste…", label = "Objets écartés", desc = "Les objets que tu ne veux plus te faire conseiller, pour ce personnage. Pour en écarter un : sa fiche, « Ne plus me le conseiller ».",
     run = function() ns:ShowConfortList("blocked") end },
+  { key = "scoreEffects", opt = "scoreEffects", label = "Compter les effets des objets", desc = "Les dégâts d'un effet (éclair d'une arme, attaque en plus d'un bijou) entrent dans la note de l'objet.",
+    tip = "Une estimation : les dégâts moyens de l'effet, comptés comme des dégâts d'arme. Les autres effets (étourdir, ralentir, soigner) ne sont pas notés.",
+    changed = function() ns._slotRanks = nil; ns.valGen = (ns.valGen or 0) + 1; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
   { key = "charSheetLook", parent = "charSheet", label = "Comme la page Équipement", desc = "Le décor de ta race en couleurs, des pièces au bord fin et le gain possible sur chacune.", def = true,

@@ -35,6 +35,7 @@ check("boutons de la minicarte et partage de la fiche : allumés", ns:Confort("m
 -- réglage du jeu)
 local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule = true, recordShare = true,
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
+  scoreEffects = true, -- (calcul de la note : l'effet chiffré d'un objet compte ; accord du 24/12/2026, se coupe)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
   worldRank = true, -- (classement de tous les joueurs : records et rang JcJ partagés ; décidé le 23/12/2026, se coupe)
   dataCheck = true, -- (comparer avec le jeu : silencieux, rien d'envoyé ; accord du 22/12/2026)
