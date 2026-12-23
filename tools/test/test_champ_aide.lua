@@ -44,7 +44,7 @@ local function ovText()
   return table.concat(t, "\n")
 end
 UIWidgetTopCenterContainerFrame = CreateFrame("Frame")
-POI[1] = { name = "Ferme", textureIndex = 25 }; H.draw(); NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 26 }; H.draw()
+POI[1] = { name = "Ferme", textureIndex = 25 }; H.draw(); NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 27 }; H.draw()
 check("aperçu : base attaquée en une ligne courte", ovText():find("^Ferme %d") ~= nil, ovText())
 check("aperçu : la fenêtre ne la répète pas", text():find("Ferme attaquée", 1, true) == nil, text())
 check("aperçu : montré, compte comme l'aide ouverte (pas de deuxième fenêtre)", ns._BGOverlay():IsShown() and ns.BGHelperShown())
@@ -56,8 +56,8 @@ POI[1] = { name = "Ferme", textureIndex = 20 }; NOW = NOW + 5
 H.draw()
 check("partie : score affiché", text():find("Alliance 100/2000", 1, true) ~= nil, text())
 -- La ferme est attaquée
-NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 21 }; H.draw()
-check("ferme attaquée : temps avant la prise", text():find("Ferme attaquée | 1:00", 1, true) ~= nil, text())
+NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 22 }; H.draw()
+check("ferme attaquée : temps avant la prise", text():find("Ferme attaquée · Alliance | 1:00", 1, true) ~= nil, text())
 -- Temps sous le point, sur la carte du monde ouverte (19/12/2026)
 local canvas = CreateFrame("Frame"); canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 660 end
 WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = canvas }; WorldMapFrame.GetMapID = function() return 1461 end
@@ -78,8 +78,8 @@ check("le temps descend", text():find("0:40", 1, true) ~= nil, text())
 NOW = NOW + 5; POI[1] = { name = "Ferme", textureIndex = 20 }; H.draw()
 check("défendue : plus de temps", text():find("Ferme", 1, true) == nil, text())
 -- Attaquée puis prise au bout d'une minute (durée retenue)
-NOW = NOW + 5; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
-NOW = NOW + 61; POI[2] = { name = "Scierie", textureIndex = 32 }; H.draw()
+NOW = NOW + 5; POI[2] = { name = "Scierie", textureIndex = 34 }; H.draw()
+NOW = NOW + 61; POI[2] = { name = "Scierie", textureIndex = 35 }; H.draw()
 check("prise : plus de temps", text():find("Scierie", 1, true) == nil, text())
 check("durée réelle retenue", ns.db.bgLearn[529].n == 1 and math.abs(ns.db.bgLearn[529].sum - 61) < 0.01, ns.db.bgLearn[529].sum)
 -- Le jeu donne le temps lui-même : il prime
@@ -96,7 +96,7 @@ ns:SetConfort("bgHelperOverlay", true); H.draw()
 check("aperçu : score pas répété, fin pas encore sûre donc pas montrée", ovText():find("Fin", 1, true) == nil and text():find("Alliance 140/2000", 1, true) == nil, ovText())
 ns:SetConfort("bgHelperOverlay", false)
 -- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
-NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
+NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 32 }; H.draw()
 NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()
 for _ = 1, 3 do NOW = NOW + 5; SCORE[1] = SCORE[1] + 200; SCORE[2] = SCORE[2] + 5; H.draw() end
 check("rythme depuis la dernière base prise : l'Alliance gagne", select(2, H.eta()) == "Alliance", text())
@@ -189,12 +189,12 @@ INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw(); INST = { "Bassi
 C_AreaPoiInfo.GetAreaPOIForMap = function() return { 1, 2 } end
 POI[1] = { name = "Ferme", textureIndex = 20 }; POI[2] = { name = "Écurie", textureIndex = 30 }; NOW = NOW + 5; H.draw()
 local L = ns.db.bgLearn[529]
-L.owned["#31"] = true -- (état faussé par une ancienne partie)
+L.owned["#32"] = true -- (état faussé par une ancienne partie)
 H.announce("Nyrxa Valdrel a pris l'écurie ! Si personne n'intervient, l'Alliance s'en emparera dans 1 minute !")
-POI[2] = { name = "Écurie", textureIndex = 31 }; H.draw()
+POI[2] = { name = "Écurie", textureIndex = 32 }; H.draw()
 check("annonce : écurie attaquée, 1 minute, par l'Alliance", text():find("Écurie attaquée · Alliance | 1:00", 1, true) ~= nil, text())
 local ks = {}; for k in pairs(L.owned) do ks[#ks+1] = "o" .. k end; for k in pairs(L.contested) do ks[#ks+1] = "c" .. k end
-check("annonce : l'état faussé est oublié", not L.owned["#31"] and L.contested["#31"], table.concat(ks, " "))
+check("annonce : l'état faussé est oublié", not L.owned["#32"] and L.contested["#32"], table.concat(ks, " "))
 NOW = NOW + 20; H.draw()
 check("le temps descend", text():find("Écurie attaquée · Alliance | 0:40", 1, true) ~= nil, text())
 H.announce("Muhphisto Hatehoof a défendu l'écurie !")
@@ -469,6 +469,26 @@ check("pas la ligne d'un autre", not ns.IsMyName("Drakotan Dubois") and not ns.I
 do
   local f = io.open("FORGEVER_JcJ/ChampAide.lua", "rb"); local s = f:read("*a"); f:close()
   check("aucun message envoyé depuis l'aide", not s:find("SendChatMessage", 1, true) and ns.ConfortRow("bgHelperInc") == nil and ns.ConfortRow("bgHelperCall") == nil)
+end
+-- Îles des Sombrelances (23/12/2026, « Plus de temps sur objectif en bg ? sombrelance ? ») : dessins mal retenus d'avant
+do
+  ns:SetConfort("bgHelperOverlay", false)
+  INST = { "Orgrimmar", "none", 0, "", 0, 0, false, 1 }; H.draw()
+  ns.db.bgLearn[2997] = { owned = { ["#149"] = true, ["#154"] = true, ["#31"] = true }, contested = { ["#152"] = true }, sum = 107, n = 2 }
+  INST = { "Îles des Sombrelances", "pvp", 0, "", 15, 0, false, 2997 }
+  local asked; C_AreaPoiInfo.GetAreaPOIForMap = function(m) asked = m; return { 1, 2, 3, 4 } end
+  C_Map.GetBestMapForUnit = function() return 85 end -- (encore la ville d'avant)
+  local function set(a, b, c, d) for i, x in ipairs({ { "Camp", a }, { "Ruines", b }, { "Tour abandonnée", c }, { "Crique de l'Épave", d } }) do POI[i] = { name = x[1], textureIndex = x[2] } end; NOW = NOW + 10; H.draw() end
+  set(31, 217, 150, 145)
+  check("Sombrelances : sa carte, même entré trop tôt", asked == 2524, asked)
+  check("Sombrelances : rien d'attaqué, pas de temps", text():find("attaquée", 1, true) == nil, text())
+  set(34, 219, 154, 149)
+  for _, n in ipairs({ "Camp", "Ruines", "Tour abandonnée", "Crique de l'Épave" }) do
+    check("Sombrelances : " .. n .. ", Horde, une minute", text():find(n .. " attaquée · Horde | 1:00", 1, true) ~= nil, text())
+  end
+  set(32, 219, 153, 146)
+  check("Sombrelances : reprise par l'autre camp, le temps repart", text():find("Camp attaquée · Alliance | 1:00", 1, true) ~= nil, text())
+  check("Sombrelances : les autres continuent, prise et défendue sans temps", text():find("Ruines attaquée · Horde | 0:50", 1, true) and not text():find("Tour", 1, true) and not text():find("Crique", 1, true), text())
 end
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK aide de champ de bataille")

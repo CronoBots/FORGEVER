@@ -19,7 +19,7 @@ local overlayOn, overflow -- (plus bas)
 local function num(v) return ns.isNum(v) and v or nil end
 local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
-local DEFAULT_DUR = { [529] = 60, [30] = 300 } -- (numéro d'instance : bassin d'Arathi, vallée d'Alterac)
+local DEFAULT_DUR = { [529] = 60, [2997] = 60, [30] = 300 } -- (numéro d'instance : bassin d'Arathi, îles des Sombrelances, vallée d'Alterac)
 local FALLBACK_DUR = 60
 -- Couleur d'un temps de prise : celle du camp qui capture, jusqu'à la fin (21/12/2026, « les temps affichés doivent avoir la
 -- couleur de la faction qui capture » : le rouge des dix dernières secondes se confondait avec la Horde) ; jaune : pas su
@@ -28,10 +28,23 @@ local function sideColor(side) return SIDE[side or ""] or { 1, 0.82, 0 } end
 -- Camp qui attaque, d'après le dessin de la base sur la carte (planche des points de la carte du jeu d'origine : Arathi, cinq
 -- dessins par base, neutre, attaquée puis tenue par l'Alliance, attaquée puis tenue par la Horde ; Alterac : cimetières et tours)
 local AV_SIDE = { [4] = "Alliance", [9] = "Alliance", [12] = "Horde", [14] = "Horde" }
+-- Îles des Sombrelances : état de chaque dessin, table AreaPOIState du client de Forever (23/12/2026, « plus de temps sur
+-- objectif » : 149 et 154, attaquées par la Horde, avaient été retenus comme des bases tenues). Camp, ruines, tour, crique.
+local DS_FIGHT = { [32] = "Alliance", [218] = "Alliance", [152] = "Alliance", [147] = "Alliance",
+  [34] = "Horde", [219] = "Horde", [154] = "Horde", [149] = "Horde" }
+local DS_CALM = { [31] = true, [217] = true, [150] = true, [145] = true, [33] = true, [215] = true, [151] = true, [146] = true,
+  [35] = true, [216] = true, [153] = true, [148] = true }
+local UI_MAP = { [2997] = 2524 } -- (sa carte)
 local function iconSide(map, i)
   if not num(i) then return nil end
+  if map == 2997 then return DS_FIGHT[i] end
   if map == 30 then return AV_SIDE[i] end
   if map == 529 and i >= 16 and i <= 40 then return ({ [1] = "Alliance", [3] = "Horde" })[(i - 16) % 5] end
+end
+-- Dessin connu : "contested" (attaquée) ou "held" (tenue ou neutre) ; nil : pas su, appris en jouant
+local function iconState(map, i)
+  if iconSide(map, i) then return "contested" end
+  if num(i) and ((map == 2997 and DS_CALM[i]) or (map == 529 and i >= 16 and i <= 40)) then return "held" end
 end
 -- Camp qui tient la base (Arathi, même planche)
 local function iconOwner(map, i)
@@ -54,8 +67,10 @@ local function learned(map)
 end
 local function duration(map)
   local l = learned(map)
-  if (l.n or 0) >= 2 then return l.sum / l.n end
-  return DEFAULT_DUR[map] or FALLBACK_DUR
+  local base = DEFAULT_DUR[map] or FALLBACK_DUR
+  -- (une minute est sûre dans ces deux-là : une moyenne trop loin vient d'une base mal lue)
+  if (l.n or 0) >= 2 and not (base == 60 and math.abs(l.sum / l.n - 60) > 3) then return l.sum / l.n end
+  return base
 end
 
 ---------------------------------------------------------------------------
@@ -97,6 +112,11 @@ local function scanNodes(t)
     local ok2, p = pcall(C.GetAreaPOIInfo, game.uiMap, id)
     if ok2 and type(p) == "table" and str(p.name) then here[#here + 1] = { id, p } end
   end
+  -- (entré avant que le jeu sache où tu es : la carte de la ville d'avant restait lue toute la partie)
+  if #here == 0 and not UI_MAP[game.map] then
+    local okM, m = pcall(C_Map and C_Map.GetBestMapForUnit or function() end, "player")
+    if okM and num(m) then game.uiMap = m end
+  end
   sameBases(here)
   for _, e in ipairs(here) do
     local id, p = e[1], e[2]
@@ -117,8 +137,19 @@ local function scanNodes(t)
       elseif sig ~= n.sig then
         local was, since = n.sig, t - n.t
         local contested
+        local known = iconState(game.map, p.textureIndex)
+        local said = n.said and t - n.said < 5 and (not known or (n.said_kind == "assault") == (known == "contested"))
         if left then contested = true
-        elseif n.said and t - n.said < 5 then contested = n.said_kind == "assault" -- (annonce du champ de bataille juste avant : elle prime)
+        elseif known then
+          contested = known == "contested"
+          if not contested then
+            game.controlAt = t
+            if n.ends and not said and math.abs(since - dur) <= 8 then
+              L.sum, L.n = (L.sum or 0) + since, (L.n or 0) + 1
+              if L.n > 20 then L.sum, L.n = L.sum / L.n * 20, 20 end
+            end
+          end
+        elseif said then contested = n.said_kind == "assault" -- (annonce du champ de bataille juste avant : elle prime)
         elseif n.ends and math.abs(since - dur) <= 8 then
           -- Fin du temps : la base est prise (durée réelle retenue)
           contested = false
@@ -132,7 +163,7 @@ local function scanNodes(t)
         if contested then L.contested[sig] = true; L.owned[sig] = nil end
         n.prev, n.sig, n.t = was, sig, t
         -- (annoncée : son temps vient de l'annonce, gardé)
-        if not (n.said and t - n.said < 5) then n.ends = contested and (left and t + left or t + dur) or false; n.exact = left ~= nil; n.side = nil end
+        if not said then n.ends = contested and (left and t + left or t + dur) or false; n.exact = left ~= nil; n.side = nil end
         if contested and not n.side then n.side = iconSide(game.map, p.textureIndex) end
       elseif left then
         n.ends, n.exact = t + left, true
@@ -1276,7 +1307,7 @@ local function draw()
   if not game or game.map ~= map then
     local uiMap = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
     local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
-    game = { map = map, uiMap = num(uiMap), name = name, nodes = {}, flags = {}, carrier = {}, score = {}, fresh = true, started = (dur and dur > 0) and (t - dur) or t }
+    game = { map = map, uiMap = UI_MAP[map] or num(uiMap), name = name, nodes = {}, flags = {}, carrier = {}, score = {}, fresh = true, started = (dur and dur > 0) and (t - dur) or t }
     closed = false
   end
   if not game.uiMap and C_Map and C_Map.GetBestMapForUnit then
