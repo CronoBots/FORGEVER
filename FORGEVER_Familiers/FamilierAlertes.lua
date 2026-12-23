@@ -164,7 +164,7 @@ local function newCard()
   c.ignore:SetScript("OnClick", function()
     if not c.key then return end
     ns.SetPetAlertIgnored(c.key, true)
-    ns.Notice(string.format(ns.FrEn("%s : plus d'alerte. Tu peux la remettre dans Persos › Familiers.", "%s: no more alerts. You can turn it back on in Characters › Pets."), c.spell or c.key))
+    ns.Notice(string.format(ns.FrEn("%s : plus d'alerte. Tu peux la remettre dans Familiers › Techniques et rangs.", "%s: no more alerts. You can turn it back on in Pets › Abilities and ranks."), c.spell or c.key))
     c:Hide()
   end)
   c:RegisterForClicks("LeftButtonUp", "RightButtonUp"); c:RegisterForDrag("LeftButton")

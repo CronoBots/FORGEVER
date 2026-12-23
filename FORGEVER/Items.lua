@@ -59,6 +59,8 @@ local NEUTRAL_QUEST_ZONES = { [16985] = true, [16667] = true }
 ns.SOURCE_NOTE = {
   [266153] = "Suite de quêtes légendaire : commence avec le Rameau de l'Arbre-Monde tordu (Nythus le Ligerêve, Sommet d'Hyjal)",
 }
+-- Récompenses de quête que la base donne sans source : arc et bâton du chasseur (Gangrebois, quêtes 7635 et 7636)
+local SRC_FIX = { [18713] = "q:361:7635", [18715] = "q:361:7636" }
 function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end
@@ -85,6 +87,7 @@ function ns.DBItem(id)
   -- Objet vert à enchantement aléatoire marqué JcJ par la base WoWSims (« Champion's Armor of the Bear »,
   -- « Warlord's Axe ») : butin dans le monde, sans camp (LooksData.lua, tools/gen_looks.py)
   if d.src == "p" and ns.NOT_PVP and ns.NOT_PVP[id] then d.src = "" end
+  if d.src == "" and SRC_FIX[id] then d.src = SRC_FIX[id] end
   if d.fac == 0 and d.src:sub(1, 1) == "p" then d.fac = pvpFaction(id) end
   -- Sets JcJ « Premier » de Forever : un set par camp, pièces bleues sans grade dans leur nom (« Premier Chain
   -- Breastplate ») ; camp lu dans le nom du set du jeu (361 « Champion's Pursuit » : Horde)
@@ -379,7 +382,14 @@ function ns.NpcName(id)
   -- Interface en anglais : le nom anglais officiel (fichiers du jeu) d'abord
   if ns.LANG == "en" and ns.ITEMS_NPC and ns.ITEMS_NPC[id] then return ns.ITEMS_NPC[id] end
   local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
-  local known = learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
+  local known = learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id])
+  -- (vendeurs de recettes : « nom français|nom anglais|… », avant de retomber sur l'anglais)
+  if not known and ns.LANG ~= "en" then
+    local r = ns.RECIPE_NPCS and ns.RECIPE_NPCS[id]
+    local fr = type(r) == "string" and r:match("^([^|]+)|")
+    if fr and fr ~= "?" then known = fr end
+  end
+  known = known or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
   if known then return known end
   -- Vendeurs des objets gris et blancs (LooksData.lua) : « nom français|nom anglais »
   local l = ns.LOOK_NPC and ns.LOOK_NPC[id]

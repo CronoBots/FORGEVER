@@ -235,7 +235,7 @@ v.mid._scripts.OnMouseWheel(v.mid, -1)
 check("molette : la liste descend", v.rows[1].x ~= first)
 v.mid._scripts.OnMouseWheel(v.mid, 50)
 check("molette : jamais au-dessus du début", v.rows[1].x == first)
-check("rangement du jeu par défaut : « Pas encore apprises », puis les catégories", first.divider ~= nil and v.rows[2].x.header ~= nil and txt(v.rows[2].head) ~= "", txt(v.rows[1].head))
+check("rangement du jeu par défaut : les catégories, sans « Pas encore apprises » quand rien n'est appris", first.divider == nil and first.header ~= nil and txt(v.rows[1].head) ~= "", txt(v.rows[1].head))
 ns.db.craftBook.perso.sort = "skill"
 ns:ShowHub("profs")
 check("tri par niveau de compétence : sans titres", v.rows[1].x.e and v.rows[12].x.e and v.rows[1].x.e.skill <= v.rows[12].x.e.skill)

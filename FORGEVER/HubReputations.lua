@@ -39,6 +39,15 @@ function ns:RepCatalog(kind, soon)
   return out
 end
 
+-- Une icône par faction (images du jeu) : la reconnaître sans lire
+local FACTION_ICON = { [529] = "INV_Jewelry_Talisman_07", [2586] = "INV_Misc_Coin_02", [21] = "INV_Drink_04", [609] = "Spell_Nature_ResistNature", [2798] = "Ability_Mount_Raptor",
+  [510] = "INV_BannerPVP_01", [509] = "INV_BannerPVP_02", [2587] = "INV_Crate_01", [2787] = "Spell_Nature_EarthShock", [577] = "Spell_Frost_FrostBolt02",
+  [729] = "INV_Jewelry_FrostwolfTrinket_05", [730] = "INV_Jewelry_StormPikeTrinket_05", [369] = "INV_Misc_Gear_01", [2765] = "Ability_Racial_BearForm", [2740] = "Spell_Holy_MagicalSentry",
+  [2758] = "Ability_Druid_CatForm", [2827] = "INV_Misc_Bomb_05", [470] = "INV_Misc_Coin_17", [890] = "INV_Weapon_Bow_11", [2799] = "INV_Shield_05", [59] = "Trade_BlackSmithing",
+  [576] = "INV_Misc_MonsterClaw_04", [889] = "Ability_Warrior_WarCry", [2819] = "INV_Misc_Eye_01", [910] = "INV_Misc_Head_Dragon_Bronze", [749] = "Spell_Frost_SummonWaterElemental", [270] = "INV_Misc_Idol_03" }
+local function factionIcon(id) return "Interface\\Icons\\" .. (FACTION_ICON[id] or "INV_Misc_Note_02") end
+ns._FactionIcon = factionIcon -- (tests)
+
 -- Choix de la page (gardés le temps de la session) : genre de récompense, à venir, faction ouverte
 local S = {}
 ns._RepsView = S -- (tests)
@@ -89,7 +98,7 @@ PAGE_FUNCS.reps = function()
       local vnames = {}
       for _, v in ipairs(f.v) do vnames[#vnames + 1] = (ns.NpcName and ns.NpcName(v[1])) or v[5] end
       rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▼ " or "► ") .. e.name, quality = 1,
-        icon = "Interface\\Icons\\INV_Misc_Note_02",
+        icon = factionIcon(f.id),
         sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", ")) or ns.Tr("Pas d'intendant connu"),
         right = rankText, rightColor = (e.st and e.st >= 8) and { 0.3, 1, 0.4 } or (e.st and e.st >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
         right2 = ns.N(n, ns.FrEn("récompense", "reward"), ns.FrEn("récompenses", "rewards")),
@@ -144,7 +153,7 @@ PAGE_FUNCS.reps = function()
   local rows = {}
   for i = 1, math.min(3, #near) do
     local e = near[i]
-    rows[i] = { icon = "Interface\\Icons\\INV_Misc_Note_02", title = e.name, right = string.format("%d %%", math.floor(e.cur / e.max * 100)),
+    rows[i] = { icon = factionIcon(e.f.id), title = e.name, right = string.format("%d %%", math.floor(e.cur / e.max * 100)),
       sub = string.format(ns.FrEn("encore %s avant %s", "%s to go to %s"), ns.BigNum(e.max - e.cur), ns.Tr(RANK[e.st + 1] or "?")),
       tip = "Clic : ses intendants et ses récompenses", go = function() S.open = e.f.id; resetScroll(); ns:ShowHub("reps") end }
   end

@@ -628,7 +628,8 @@ function ns:UpcomingItems()
   local list = {}
   for id, dt in pairs(ns.DatedItems()) do
     local d = dt > today and ns.DBItem(id)
-    if d and d.loc and self:CanWear(d, 60) then
+    -- (sans aucune source connue : souvent un objet du jeu que personne ne peut obtenir, « Eclat du Souilleur »)
+    if d and d.loc and d.src ~= "" and self:CanWear(d, 60) then
       local diff, pct = self:UpgradeGain("wfo:" .. id)
       list[#list + 1] = { d = d, gain = diff or 0, pct = pct or 0 }
     end

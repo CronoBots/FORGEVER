@@ -2182,9 +2182,12 @@ GUILD_TABS.me = function()
     sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · donne ton rôle, sert au butin et à la composition des raids",
     right = rec.ms and ("|cffffd100" .. rec.ms .. "|r") or "|cff9a9a9aà choisir|r", right2 = rec.ms and ns.RoleText(rec.role or "D") or nil,
     onClick = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end }
-  list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = (rec.os and ns.SpecIcon({ ms = rec.os, class = rec.class })) or "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+  -- (pas choisie : celle de ta double spé, que la guilde voit déjà)
+  local os = rec.os or rec.dual and rec.specs and rec.specs[2] or nil
+  if os == "" or os == rec.ms then os = nil end
+  list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = (os and ns.SpecIcon({ ms = os, class = rec.class })) or "Interface\\Icons\\Ability_Warrior_DefensiveStance",
     sub = (rec.dual and "Ta double spé" or "Pas de double spé") .. " · clic : changer (ou « aucune »)",
-    right = rec.os and ("|cffffd100" .. rec.os .. "|r") or "|cff9a9a9aaucune|r", right2 = rec.os and ns.RoleText(rec.roleOS or "D") or nil,
+    right = os and ("|cffffd100" .. os .. "|r") or "|cff9a9a9aaucune|r", right2 = rec.os and ns.RoleText(rec.roleOS or "D") or nil,
     onClick = function() local n = nextOf(rec.os, true); ns:SetMySpec("os", n or nil); ns:ShowHub("guild") end }
   list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune · clic : écrire une note",
     onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
@@ -2204,7 +2207,7 @@ GUILD_TABS.me = function()
     if not rec.ms then rows[1] = { icon = "Interface\\Icons\\Ability_Warrior_BattleShout", title = "Spé principale (MS)", sub = ns.FrEn("Sert au butin et aux raids", "Used for loot and raids"), right = ns.FrEn("à choisir", "to choose"), color = { 1, 0.82, 0.3 }, go = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end } end
     if not (rec.note and rec.note ~= "") then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_02", title = "Note pour la guilde", sub = ns.FrEn("Soixante caractères pour te présenter", "Sixty characters about you"), right = ns.FrEn("à écrire", "to write"), color = { 1, 0.82, 0.3 }, go = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end } end
     ns._Hero({ icon = ns.SpecIcon(rec) or classIcon(rec.class), over = ns.FrEn("Ce que ta guilde voit de toi", "What your guild sees of you"), title = ns.ShortName(ns.GuildMe()), line = ns.RoleText(rec.role or "D"),
-      stats = { { rec.ilvl and string.format("%.1f", rec.ilvl) or "—", ns.FrEn("niveau d'objet", "item level") }, { nMine, ns.FrEn("personnages dans la guilde", "characters in the guild"), nil, ns.FrEn("personnage dans la guilde", "character in the guild") }, { rec.os and ns.FrEn("Oui", "Yes") or ns.FrEn("Non", "No"), ns.FrEn("spé secondaire", "secondary spec") } },
+      stats = { { rec.ilvl and string.format("%.1f", rec.ilvl) or "—", ns.FrEn("niveau d'objet", "item level") }, { nMine, ns.FrEn("personnages dans la guilde", "characters in the guild"), nil, ns.FrEn("personnage dans la guilde", "character in the guild") }, { os and ns.FrEn("Oui", "Yes") or ns.FrEn("Non", "No"), ns.FrEn("spé secondaire", "secondary spec") } },
       head = ns.FrEn("À compléter", "To fill in"), rows = rows, none = ns.FrEn("Ta fiche est complète.", "Your profile is complete.") })
   end
   return list

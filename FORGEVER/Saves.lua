@@ -60,6 +60,28 @@ local NAMES = {
 }
 -- L'accès demandé par un raid (clé de ns.ATTUNEMENTS), nil : aucun
 function ns.RaidAccessOf(map) for _, n in ipairs(NAMES) do if n[1] == map then return n[2] end end end
+-- Accès qu'il te manque encore pour entrer dans ce raid : { a, done, total } (nil : rien à faire avant)
+function ns:RaidLock(map)
+  local key = ns.RaidAccessOf(map)
+  if not key or self:AttuneState(key) ~= "open" then return nil end
+  for _, a in ipairs(ns.ATTUNEMENTS or {}) do
+    if a.key == key then
+      local p = self:AttuneProgress(a)
+      if p.done or ns.AttOf(self:UpdateMyRecord(), key) then return nil end
+      return { a = a, done = p.count or 0, total = p.total or 0 }
+    end
+  end
+end
+-- Raids que tu peux faire cette semaine : ouverts, pas encore faits, accès obtenu. Rend la liste, et combien attendent un accès
+function ns:RaidsToDo()
+  local out, locked = {}, 0
+  for _, r in ipairs(self:OpenRaids()) do
+    if not self:SaveOf(self.charKey, r) then
+      if self:RaidLock(r.map) then locked = locked + 1 else out[#out + 1] = r end
+    end
+  end
+  return out, locked
+end
 function ns.RaidOfText(txt)
   local t = " " .. ns.Fold(txt or ""):gsub("[’`]", "'") .. " "
   for _, n in ipairs(NAMES) do

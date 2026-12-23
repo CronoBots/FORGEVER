@@ -146,9 +146,30 @@ local function goInstance(name)
     instOf = {}
     for _, x in ipairs(ns:InstanceList()) do if ns.isStr(x.name) then instOf[ns.Fold(x.name)] = x.zid end end
   end
-  local zid = instOf[ns.Fold(name)]
+  -- (le jeu écrit « Monastère Écarlate : cimetière » et « Haches-Tripes – Est », nos ailes « Monastère écarlate – Cimetière »)
+  local key = ns.Fold((tostring(name):gsub("\194\160", " ")))
+  local zid = instOf[key] or instOf[(key:gsub("%s*:%s*", " – "):gsub("haches%-tripes", "hache-tripes"):gsub("tripes%s*–%s*", "tripes – "))]
   return zid and function() hub.instSel, hub.instTab, hub.instBoss = zid, "boss", false; ns:ShowHub("instances") end or nil
 end
+-- Défis « être exalté » des champs de bataille : où en est ta réputation
+local PVP_REP = { { "alterac", { 729, 730 } }, { "arathi", { 510, 509 } }, { "chanteguerre", { 889, 890 } }, { "warsong", { 889, 890 } }, { "sombrelance", { 2798, 2799 } }, { "darkspear", { 2798, 2799 } } }
+local function repText(a)
+  local t = ns.Fold((a.name or "") .. " " .. (a.desc or ""))
+  if not (t:find("exalt", 1, true) and ns.RepStatus and ns.REP_CATALOG) then return nil end
+  local side = UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and 2 or 1
+  for _, x in ipairs(PVP_REP) do
+    if t:find(x[1], 1, true) then
+      for _, f in ipairs(ns.REP_CATALOG) do
+        if f.id == x[2][side] then
+          local st, _, cur, max = ns:RepStatus(f)
+          local label = st and ns.REP_RANKS and ns.REP_RANKS[st] and ns.Tr(ns.REP_RANKS[st])
+          return label and label .. (cur and (max or 0) > 0 and " · " .. int(cur) .. " / " .. int(max) or "") or nil
+        end
+      end
+    end
+  end
+end
+ns._HerRepText = repText -- (tests)
 local few = false -- (quatre défis au plus dans la catégorie : ceux qui restent à faire sont dépliés)
 local function achRow(a, list)
   local v, goal, crit
@@ -157,6 +178,8 @@ local function achRow(a, list)
   -- Commencé : ce qui reste, à la place de « Terminer les donjons listés ci-dessous »
   local rest = v and goal and goal > 1 and v > 0 and missing(crit) or {}
   if #rest > 0 then sub = FrEn("Reste : ", "Left: ") .. short(rest, 4) end
+  local standing = not a.done and repText(a) or nil
+  if standing then sub = sub .. "  ·  |cffffd133" .. FrEn("tu es ", "you are ") .. standing .. "|r" end
   if a.other then sub = sub .. "  ·  " .. FrEn("obtenu sur un autre personnage", "earned on another character") end
   local key = a.id
   local shown = open[key]

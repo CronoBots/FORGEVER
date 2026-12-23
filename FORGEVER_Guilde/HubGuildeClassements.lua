@@ -22,7 +22,7 @@ GUILD_TABS.speed = function()
   local rank = ns.DungeonRanking and ns:DungeonRanking(mode, all) or {}
   local clock = ns.RunClock
   local list = {}
-  local first, done, chase = 0, 0, {}
+  local first, done, alone, chase = 0, 0, true, {}
   for _, d in ipairs(rank) do
     local podium, mine, place = {}, nil, nil
     for i, x in ipairs(d.list) do
@@ -31,6 +31,7 @@ GUILD_TABS.speed = function()
     end
     if mine then
       done = done + 1
+      if #d.list > 1 then alone = false end
       if place == 1 then first = first + 1
       else chase[#chase + 1] = { _s = mine.s - d.list[1].s, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = d.name, sub = FrEn("Record : ", "Record: ") .. short(d.list[1].name) .. " · " .. clock(d.list[1].s), right = "-" .. clock(math.max(1, mine.s - d.list[1].s)), color = GOLD } end
     end
@@ -39,7 +40,7 @@ GUILD_TABS.speed = function()
     for i, x in ipairs(d.list) do if i <= 20 or x.me then tip[#tip + 1] = i .. ". " .. short(x.name) .. " · " .. clock(x.s) .. (x.me and (" (" .. FrEn("toi", "you") .. ")") or "") end end
     list[#list + 1] = { title = d.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
       sub = table.concat(podium, "  ·  "), right = clock(d.list[1].s),
-      right2 = mine and string.format(FrEn("toi : %s (%s / %d)", "you: %s (%s / %d)"), clock(mine.s), ordinal(place), #d.list) or FrEn("pas encore fini", "not finished yet"),
+      right2 = mine and #d.list == 1 and FrEn("seul temps pour l'instant", "only time so far") or mine and string.format(FrEn("toi : %s (%s / %d)", "you: %s (%s / %d)"), clock(mine.s), ordinal(place), #d.list) or FrEn("pas encore fini", "not finished yet"),
       rightColor = place == 1 and GOLD or nil, tip = d.name, tipLines = tip }
   end
   if #list == 0 then
@@ -64,11 +65,12 @@ GUILD_TABS.speed = function()
   end
   if hub.page == "guild" and ns._GuildPageKey() == "g:speed" then
     table.sort(chase, function(a, b) if a._s ~= b._s then return a._s < b._s end return a.title < b.title end)
-    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", over = FrEn("Tes records de vitesse", "Your speed records"), title = all and ns.N(first, FrEn("record à toi, tous joueurs confondus", "record of yours, all players included"), FrEn("records à toi, tous joueurs confondus", "records of yours, all players included"))
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", over = FrEn("Tes records de vitesse", "Your speed records"), title = alone and done > 0 and ns.N(done, FrEn("donjon chronométré", "dungeon timed"), FrEn("donjons chronométrés", "dungeons timed")) or all and ns.N(first, FrEn("record à toi, tous joueurs confondus", "record of yours, all players included"), FrEn("records à toi, tous joueurs confondus", "records of yours, all players included"))
         or ns.N(first, FrEn("record de guilde à toi", "guild record of yours"), FrEn("records de guilde à toi", "guild records of yours")),
       line = FrEn("Temps comptés ", "Times counted ") .. FrEn(MODE_TXT[mode], ({ entry = "from entry", kill = "from the first enemy killed", boss = "from the first boss" })[mode]), pct = first / #rank * 100,
-      stats = { { done, FrEn("donjons finis par toi", "dungeons you finished"), nil, ns.FrEn("donjon fini par toi", "dungeon you finished") }, { #rank, FrEn("donjons classés", "dungeons ranked"), nil, ns.FrEn("donjon classé", "dungeon ranked") }, { #list - done, FrEn("à finir pour y entrer", "to finish to be listed") } },
-      head = FrEn("Records à ta portée", "Records within reach"), rows = chase, none = done > 0 and FrEn("Tous tes temps sont des records !", "All your times are records!") or FrEn("Finis un donjon pour entrer dans le classement.", "Finish a dungeon to get listed.") })
+      stats = { { done, FrEn("donjons finis par toi", "dungeons you finished"), nil, ns.FrEn("donjon fini par toi", "dungeon you finished") }, { #rank, FrEn("donjons classés", "dungeons ranked"), nil, ns.FrEn("donjon classé", "dungeon ranked") }, { #rank + #free - done, FrEn("à finir pour y entrer", "to finish to be listed") } },
+      head = FrEn("Records à ta portée", "Records within reach"), rows = chase, none = done > 0 and alone and FrEn("Personne d'autre n'est classé pour l'instant : les temps arrivent quand tu croises des joueurs qui ont l'addon.", "Nobody else is ranked yet: times come in when you meet players who have the addon.")
+        or done > 0 and FrEn("Tous tes temps sont des records !", "All your times are records!") or FrEn("Finis un donjon pour entrer dans le classement.", "Finish a dungeon to get listed.") })
   end
   return list
 end

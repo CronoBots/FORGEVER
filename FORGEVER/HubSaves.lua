@@ -51,23 +51,27 @@ PAGE_FUNCS.saves = function()
     for _, x in ipairs(chars) do
       local s, unknown = ns:SaveOf(x.key, r)
       local me = x.key == ns.charKey
+      local lock = me and not s and ns:RaidLock(r.map) or nil -- (accès pas encore obtenu : le dire avant « Libre »)
+      local steps = lock and lock.total > 0 and (lock.done .. " / " .. lock.total) or ""
+      local function goLock() hub.attOpen[lock.a.key] = true; ns:ShowHub("attune") end
       if s and me then mine = mine + 1 end
       if me and not (s and (s.k or 0) > 0 and s.d >= s.k) and not (s and (s.k or 0) == 0) then
-        todo[#todo + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = ns.RaidName(r), sub = s and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", s.k) or ns.FrEn("pas encore fait cette semaine", "not done yet this week"),
-          right = ns.N(r.size, "joueur", "joueurs"), tip = loot and "Clic : boss et butin de ce raid" or nil,
-          go = loot and function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end or nil }
+        todo[#todo + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = ns.RaidName(r), sub = s and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", s.k) or lock and ns.FrEn("accès à finir d'abord", "finish its access first") or ns.FrEn("pas encore fait cette semaine", "not done yet this week"),
+          right = lock and steps or ns.N(r.size, "joueur", "joueurs"), color = lock and GOLD_T or nil, tip = lock and "Clic : voir la chaîne" or loot and "Clic : boss et butin de ce raid" or nil,
+          go = lock and goLock or loot and function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end or nil }
       end
-      if not s and not unknown then n = n + 1 end
+      if not s and not unknown and not lock then n = n + 1 end
       local total = s and s.k or 0 -- (0 : le jeu ne dit pas combien de boss, seulement que le raid est enregistré)
       local all = s and total > 0 and s.d >= total
       rows[#rows + 1] = { key = "save:" .. r.map .. ":" .. x.key, rawTitle = true, title = ns.ShortName(x.key), titleColor = classColor(x.c.class), quality = 1, icon = classIcon(x.c.class),
         sub = s and (total > 0 and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", total) or "Déjà enregistré dans ce raid")
+          or lock and ns.FrEn("Accès à finir : ", "Access to finish: ") .. ns.Tr(lock.a.name)
           or (unknown and "Connecte-toi une fois avec lui pour le savoir" or "Pas encore fait cette semaine"),
-        right = s and ((all or total == 0) and "Fait" or "Commencé") or (unknown and "?" or "Libre"),
-        rightColor = s and ((all or total == 0) and RED_T or GOLD_T) or (unknown and skin().muted or GREEN_T),
-        right2 = s and "libre dans " .. ns.SpanText(s.at - t) or "", pct = total > 0 and s.d / total * 100 or nil,
-        tip = loot and "Clic : boss et butin de ce raid" or nil,
-        onClick = loot and function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end or nil }
+        right = s and ((all or total == 0) and "Fait" or "Commencé") or lock and ns.FrEn("Accès à faire", "Access needed") or (unknown and "?" or "Libre"),
+        rightColor = s and ((all or total == 0) and RED_T or GOLD_T) or lock and GOLD_T or (unknown and skin().muted or GREEN_T),
+        right2 = s and "libre dans " .. ns.SpanText(s.at - t) or steps, pct = total > 0 and s.d / total * 100 or lock and lock.total > 0 and lock.done > 0 and lock.done / lock.total * 100 or nil,
+        tip = lock and "Clic : voir la chaîne" or loot and "Clic : boss et butin de ce raid" or nil,
+        onClick = lock and goLock or loot and function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end or nil }
     end
     free = free + n
     if #rows > 0 then

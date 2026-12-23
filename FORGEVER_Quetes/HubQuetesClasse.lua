@@ -83,6 +83,8 @@ local function ready(i, done)
 end
 
 -- Une étape de classe pour une race (ou pour tout un camp) : ses quêtes, celles faites, la prochaine, terminée ou non
+-- Premières quêtes trouvées dans le Cœur du Magma : chasseur (feuille ancienne), prêtre (œil de divinité)
+local RAID_START = { [7632] = 2717, [7621] = 2717 }
 function ns:ClassMilestone(m, races, done)
   done = done or questDone
   local list, isPre = {}, {}
@@ -108,7 +110,11 @@ function ns:ClassMilestone(m, races, done)
       nextQ = i
     end
   end
-  return { quests = list, done = nDone, finished = finished or (#list > 0 and nDone == #list), next = nextQ }
+  -- Suite qui part d'un raid pas encore ouvert dans Forever : rien à faire pour l'instant
+  local soon
+  local first = list[1] and RAID_START[list[1].id]
+  if first and nDone == 0 and not onQuest(list[1].id) and ns.InstanceOpen and ns:InstanceOpen(first) == false then soon, nextQ = first, nil end
+  return { quests = list, done = nDone, finished = finished or (#list > 0 and nDone == #list), next = nextQ, soon = soon }
 end
 
 local S = {}
@@ -138,7 +144,7 @@ local function milestoneRows(list, class, races, q)
       local st = ns:ClassMilestone(m, races)
       local key = class .. ":" .. mi
       if #st.quests > 0 then
-        sum.n = sum.n + 1
+        if not st.soon then sum.n = sum.n + 1 end
         if st.finished then sum.done = sum.done + 1 elseif st.done > 0 then sum.on = sum.on + 1 end
         if st.next and not st.finished and lvl >= m[2] then
           local i = st.next
@@ -156,6 +162,9 @@ local function milestoneRows(list, class, races, q)
       local right, color
       if st.finished then right, color = ns.Tr("terminé"), { 0.3, 1, 0.4 }
       elseif #st.quests == 0 then right, color = ns.Tr("pas pour ta race"), { 0.62, 0.62, 0.62 }
+      elseif st.soon then
+        right, color = ns.FrEn("à venir", "coming"), { 0.62, 0.62, 0.62 }
+        sub = sub .. " · " .. string.format(ns.FrEn("commence dans un raid pas encore ouvert : %s", "starts in a raid not open yet: %s"), ns.InstanceName(st.soon) or "?")
       elseif lvl < m[2] then right, color = string.format(ns.FrEn("niveau %d", "level %d"), m[2]), { 0.62, 0.62, 0.62 }
       else right, color = st.done .. " / " .. #st.quests, { 1, 0.82, 0.2 } end
       list[#list + 1] = { key = "cq:" .. key, title = (open and "▼ " or "► ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,

@@ -124,8 +124,9 @@ local function gameOrder(rows, fold, shut)
   local many = #rows > 0 and rows[1].l ~= rows[#rows].l
   for i = 2, #rows do if rows[i].l ~= rows[1].l then many = true break end end
   local out, head, last, div = {}, nil, nil, nil
+  local some = rows[1] and rows[1].g == 1 -- (métier pas appris : tout est à apprendre, le titre ne séparait rien)
   for _, x in ipairs(rows) do
-    if x.g == 2 and not div then
+    if x.g == 2 and some and not div then
       div = { divider = guild and "Pas encore connues dans la guilde" or "Pas encore apprises", n = 0 }
       out[#out + 1] = div
     end

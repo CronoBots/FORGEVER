@@ -611,7 +611,8 @@ PAGE_FUNCS.ah = function()
   else
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
       title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
-      line = (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date("%d/%m à %H:%M", t):gsub(" à ", ns.FrEn(" à ", " at ")) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
+      line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), gtime)
+        or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
       stats = { { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", ns.FrEn("le meilleur gain", "biggest upgrade"), bestUp > 0 and { 0.35, 1, 0.45 } or nil }, { deals, ns.FrEn("à bon prix", "good deals"), nil, ns.FrEn("à bon prix", "good deal") }, { sellN, ns.FrEn("objets à vendre dans tes sacs", "items to sell in your bags") } },
       none = ns.FrEn("Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».", "Open the auction house, then click \"Read prices\".") })
   end
@@ -1065,7 +1066,8 @@ PAGE_FUNCS.trainer = function()
     local txt = why == "talent" and ("talent requis : " .. (n or "?"))
       or why == "skill" and ("il te faut " .. (ns:SpellLabel(ns.TRAINER_SKILL_SPELL[id] or 0) or "la compétence") .. " " .. e._why[3])
       or ("il te faut d'abord " .. (n or "le rang précédent") .. (r and (" (" .. r .. ")") or ""))
-    list[#list + 1] = spellRow(e, "|cffff8000" .. txt .. "|r", priced(e.cost, P.pct))
+    -- (le niveau distingue les rangs d'un même sort)
+    list[#list + 1] = spellRow(e, "Niveau " .. e.lvl .. " · |cffff8000" .. txt .. "|r", priced(e.cost, P.pct))
   end
   -- Sorts appris par une quête de classe
   head("Par une quête de classe", #P.quests)
@@ -1555,6 +1557,7 @@ PAGE_FUNCS.profs = function()
     end, fq ~= nil)
   end
   local spec = plan.spec
+  local favTotal, favKnown -- (recettes de faveur du métier : la fiche en parle, sinon du maître)
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
   local list = {}
@@ -1680,6 +1683,7 @@ PAGE_FUNCS.profs = function()
       end
     end
     local any = false
+    favTotal, favKnown = 0, 0
     for _, c in ipairs(FAVOR_SLOTS) do
       local g = groups[c[1]]
       if g then
@@ -1691,6 +1695,7 @@ PAGE_FUNCS.profs = function()
         end)
         local known = 0
         for _, e in ipairs(g) do if e.known then known = known + 1 end end
+        favTotal, favKnown = favTotal + #g, favKnown + known
         list[#list + 1] = { header = ns.FrEn("Faveur · " .. c[2] .. (known > 0 and (" · " .. known .. " connue" .. (known > 1 and "s" or "")) or ""),
           "Favor · " .. c[2] .. (known > 0 and (" · " .. known .. " known") or "")), count = #g }
         for _, e in ipairs(g) do
@@ -1716,10 +1721,22 @@ PAGE_FUNCS.profs = function()
     for _, d in ipairs(list) do if (d.pct or 0) > 0 and d.onClick and not seen[d.key] then seen[d.key] = true; best[#best + 1] = d end end
     table.sort(best, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return tostring(a.key) < tostring(b.key) end)
     local nNow = #plan.now
-    hub.pageSub:SetText("Les recettes de ton métier que tu n'as pas encore, et où les trouver.")
+    hub.pageSub:SetText(favTotal and ns.FrEn("Les recettes vendues contre des faveurs marchandes.", "The recipes sold for Merchant's Favors.") or "Les recettes de ton métier que tu n'as pas encore, et où les trouver.")
+    if favTotal then
+      ns._Hero({ left = left, icon = "Interface\\Icons\\INV_Misc_Coin_17", over = ns.FrEn("Tes faveurs marchandes", "Your Merchant's Favors"), title = ns.N(ns:FavorCount(), ns.FrEn("faveur", "favor"), ns.FrEn("faveurs", "favors")),
+        line = string.format(ns.FrEn("%d recettes connues sur %d", "%d recipes known out of %d"), favKnown, favTotal), pct = favTotal > 0 and favKnown / favTotal * 100 or nil,
+        stats = { { favTotal - favKnown, ns.FrEn("à apprendre", "to learn") }, { cur.rank .. " / " .. cur.max, cur.name } },
+        head = ns.FrEn("Les plus utiles pour toi", "Most useful for you"), rows = ns._HeroRows(best, function() return true end),
+        none = ns.FrEn("Aucune de ces recettes n'améliore ton équipement.", "None of these recipes upgrades your gear.") })
+      return showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
+    end
+    -- (les mêmes nombres que la vue d'ensemble et le livre de recettes)
+    local allN, allK = 0, 0
+    if ns._CraftCountOf then allN, allK = ns._CraftCountOf(cur.skillLine) end
+    if allN == 0 then allN, allK = plan.total, plan.known end
     ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max .. (spec and " · " .. spec or ""),
       title = nNow > 0 and ns.N(nNow, ns.FrEn("recette à apprendre", "recipe to learn"), ns.FrEn("recettes à apprendre", "recipes to learn")) or ns.FrEn("Rien de nouveau chez le maître", "Nothing new at the trainer"),
-      line = string.format(ns.FrEn("%d connues sur %d", "%d known out of %d"), plan.known, plan.total), pct = plan.total > 0 and plan.known / plan.total * 100 or nil,
+      line = string.format(ns.FrEn("%d connues sur %d", "%d known out of %d"), allK, allN), pct = allN > 0 and allK / allN * 100 or nil,
       stats = { { nNow > 0 and ns.MoneyShort(plan.costNow) or "—", ns.FrEn("à payer", "to pay") }, { #plan.soon, ns.FrEn("bientôt", "coming up") }, { #plan.elsewhere, ns.FrEn("à trouver ailleurs", "to find elsewhere") } },
       head = ns.FrEn("Les plus utiles pour toi", "Most useful for you"), rows = ns._HeroRows(best, function() return true end),
       none = ns.FrEn("Aucune de ces recettes n'améliore ton équipement.", "None of these recipes upgrades your gear.") })

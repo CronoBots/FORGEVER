@@ -1813,6 +1813,10 @@ function ns:CompareRaw(link, key)
   if not self:GetItemStatTable(link) then return nil end
   local e = self:Equipped()
   local function eq(slot) return e.links[slot] end
+  -- Objet unique que tu portes déjà : jamais proposé une deuxième fois à l'autre doigt, bijou ou main
+  local id = tonumber(tostring(link):match("^wfo:(%d+)") or tostring(link):match("item:(%d+)"))
+  local d = id and ns.DBItem(id)
+  local function twin(l) return l ~= nil and (l == link or d ~= nil and d.unique and tonumber(tostring(l):match("item:(%d+)")) == id) end
   local function score(l, slot, replaced)
     if not l then return 0 end
     return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), profileKey = key }) or 0
@@ -1824,7 +1828,7 @@ function ns:CompareRaw(link, key)
     return score(link, s, cur) + self:SetDelta(link, { s }, key), score(cur, s, cur), ns.SLOT_NAMES[s]
   elseif slots and #slots == 2 then
     local a, b = eq(slots[1]), eq(slots[2])
-    if a == link or b == link then
+    if twin(a) or twin(b) then
       local v = score(link, slots[1], link)
       return v, v, "porté"
     end
@@ -1855,7 +1859,7 @@ function ns:CompareRaw(link, key)
     local ohLoc = oh and ns.GetEquipLoc(oh)
     if equipLoc == "INVTYPE_WEAPON" and link ~= mh and self:CanDW() and not (mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""])
        and (not oh or ohLoc == "INVTYPE_WEAPON" or ohLoc == "INVTYPE_WEAPONOFFHAND") and not self:IsLocked(17) then
-      if oh == link then
+      if oh == link or d and d.unique and (twin(oh) or twin(mh)) then
         local v = score(link, 17, link)
         return v, v, "porté"
       end

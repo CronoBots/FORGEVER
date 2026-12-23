@@ -538,7 +538,7 @@ function ns.PetReady(b)
   return out
 end
 local function whyRare(b)
-  for _, r in ipairs(ns.PET_RARES or {}) do if r[1] == b.id then local t = T.txt(r[10]); return t ~= "" and t or nil end end
+  for _, r in ipairs(ns.PET_RARES or {}) do if r[1] == b.id then local t = T.txt(r[10]):gsub("%s*; enseigne [^;.]*", ""):gsub("%s*; teaches [^;.]*", ""); return t ~= "" and t or nil end end
 end
 
 local function fillSheet(b)
@@ -613,7 +613,11 @@ local function fillSheet(b)
       end
       if spots > shown then put({ name = string.format(ns.FrEn("et %d autres, tous sur la carte", "and %d more, all on the map"), spots - shown), color = s.muted }) end
     end
-    for i, p in ipairs(each and {} or b.places) do
+    -- (la zone où tu es d'abord)
+    local spotsBy, here = {}, hereMap()
+    for _, p in ipairs(each and {} or b.places) do if p.map and p.map == here then spotsBy[#spotsBy + 1] = p end end
+    for _, p in ipairs(each and {} or b.places) do if not (p.map and p.map == here) then spotsBy[#spotsBy + 1] = p end end
+    for i, p in ipairs(spotsBy) do
       if i <= most then
         local pts = #p.pts
         put({ icon = "Interface\\Icons\\INV_Misc_Map_01", name = placeName(p) or ns.Tr("lieu pas encore connu"), right = pts > 0 and string.format("%.0f, %.0f", p.pts[1][1], p.pts[1][2]) or ns.FrEn("lieu exact inconnu", "exact spot unknown"), color = s.muted,
@@ -884,6 +888,10 @@ function VIEWS.best(list, q)
   withSheet(list, "Aucune bête ne correspond.")
 end
 
+-- (la zone est la même pour toutes : l'endroit précis à la place de son nom)
+local function spotHere(b, map)
+  for _, p in ipairs(b.places) do if p.map == map and p.pts[1] then return ns.FrEn("vers ", "around ") .. string.format("%.0f, %.0f", p.pts[1][1], p.pts[1][2]) end end
+end
 -- Près de toi : les bêtes de ta zone, celles qui t'apprennent quelque chose d'abord
 function VIEWS.near(list, q)
   local map, lvl, now, high = hereMap(), myLevel(), {}, {}
@@ -902,7 +910,7 @@ function VIEWS.near(list, q)
     if #t == 0 then return end
     list[#list + 1] = { header = title, count = #t }
     for _, b in ipairs(t) do
-      list[#list + 1] = card(b, { key = "near:", color = n[b] > 0 and GREEN or nil, line = n[b] > 0 and ns.N(n[b], ns.FrEn("rang à apprendre", "rank to learn"), ns.FrEn("rangs à apprendre", "ranks to learn")) or nil })
+      list[#list + 1] = card(b, { key = "near:", color = n[b] > 0 and GREEN or nil, line = n[b] > 0 and ns.N(n[b], ns.FrEn("rang à apprendre", "rank to learn"), ns.FrEn("rangs à apprendre", "ranks to learn")) or spotHere(b, map) })
     end
   end
   group(ns.FrEn("Que tu peux apprivoiser", "You can tame"), now)

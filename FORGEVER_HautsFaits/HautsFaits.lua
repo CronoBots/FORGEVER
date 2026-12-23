@@ -517,7 +517,8 @@ function ns:AchievementRanking(guildOnly)
   if me then own[bare(me)] = true end
   if not guildOnly then for name, v in pairs(type(ns.db.achSeen) == "table" and ns.db.achSeen or {}) do if by[name] or not own[bare(name)] then put(name, v.p, v.n, v.class) end end end
   local out = {}
-  for _, x in pairs(by) do if not guildOnly or x.guild then out[#out + 1] = x end end
+  -- (tes autres personnages : dans la guilde, oui ; pas parmi les joueurs croisés)
+  for _, x in pairs(by) do if guildOnly and x.guild or not guildOnly and (not x.me or x.name == me) then out[#out + 1] = x end end
   table.sort(out, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.name < b.name end)
   return out
 end

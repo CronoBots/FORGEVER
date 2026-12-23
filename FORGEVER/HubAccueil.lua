@@ -157,9 +157,8 @@ local function todoRows()
   pcall(gainedRows, add)
   if (UnitLevel("player") or 0) >= 60 and ns.PageOn("saves") then
     local ok, first, left = pcall(function()
-      local f, k = nil, 0
-      for _, r in ipairs(ns:OpenRaids()) do if not ns:SaveOf(ns.charKey, r) then f = f or r; k = k + 1 end end
-      return f, k
+      local l = ns:RaidsToDo()
+      return l[1], #l
     end)
     if ok and first then
       add({ key = "todo:raid", title = ns.N(left, "raid à faire", "raids à faire"), icon = "INV_Misc_Head_Dragon_01",
@@ -242,9 +241,9 @@ function wantAuto()
     add("upgrades", "M'équiper", "Les objets qui t'améliorent", "Où les trouver, leur gain", "Spell_ChargePositive")
   end
   local raids = top60 and ns.PageOn("saves") and try(function()
-    local list, done = ns:OpenRaids(), 0
-    for _, r in ipairs(list) do if ns:SaveOf(ns.charKey, r) then done = done + 1 end end
-    if #list > 0 then return done == #list and "Raids tous faits" or ns.N(#list - done, "raid à faire", "raids à faire") end
+    local list, locked = ns:RaidsToDo()
+    if #list > 0 then return ns.N(#list, "raid à faire", "raids à faire") end
+    if locked == 0 and #ns:OpenRaids() > 0 then return "Raids tous faits" end
   end)
   add("instances", "Faire un donjon", raids or "Lequel à ton niveau", "Boss, butin et quêtes", "INV_Misc_Key_10")
   add("pvp", "Jouer en JcJ", try(function()

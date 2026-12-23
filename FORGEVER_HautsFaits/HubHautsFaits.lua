@@ -35,8 +35,12 @@ GUILD_TABS.ach = function()
   local all = ns:AchievementRanking(false)
   list[#list + 1] = { header = FrEn("Classement de la guilde", "Guild ranking") }
   local gp = rankRows(list, guild)
-  list[#list + 1] = { header = FrEn("Joueurs de l'addon croisés", "Addon players you met") }
-  local ap = rankRows(list, all)
+  -- (rien que ta guilde : la même liste deux fois n'apprend rien)
+  local others = false
+  for _, x in ipairs(all) do if not x.guild and not x.me then others = true; break end end
+  local rest = others and list or {}
+  rest[#rest + 1] = { header = FrEn("Joueurs de l'addon croisés", "Addon players you met") }
+  local ap = rankRows(rest, all)
   list[#list + 1] = { header = string.format(FrEn("Tes hauts faits : %d / %d · %d points", "Your achievements: %d / %d · %d points"), n, total, p) }
   local c = ns.ConfortChar() or {}
   local got = type(c.ach) == "table" and c.ach or {}

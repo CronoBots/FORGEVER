@@ -192,7 +192,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
   local today = ns.ContentToday()
   local a = listOf(function(t) for _, x in ipairs(ns:UpcomingItems()) do t[#t + 1] = x.d.id end end)
   local b = listOf(function(t) for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id)
-    if d.date and d.date > today and d.loc and ns:CanWear(d, 60) then t[#t + 1] = id; dated = dated + 1 end end end)
+    if d.date and d.date > today and d.loc and d.src ~= "" and ns:CanWear(d, 60) then t[#t + 1] = id; dated = dated + 1 end end end)
   if a ~= b then same = false; print("  écart : " .. class) end
 end
 check("objets à venir : mêmes listes pour les 9 classes", same and dated > 0)
