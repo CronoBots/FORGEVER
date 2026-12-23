@@ -854,6 +854,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local q, names, hit = ns.Fold(rest), {}, nil
     for _, x in ipairs(ns:GearSets()) do
       names[#names + 1] = x.name
+      if q ~= "" and ns.Fold(x.name) == q then hit = x.key break end -- (le nom exact d'abord)
       if q ~= "" and not hit and (ns.Fold(x.name):find(q, 1, true) or ns.Fold(ns.Tr(x.name)):find(q, 1, true)) then hit = x.key end
     end
     if hit then ns:WearGearSet(hit) else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end

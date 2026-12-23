@@ -246,7 +246,9 @@ function ns:SaveEquipmentSet(key)
     ns.Notice(kept and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré.") or "Le gestionnaire d'équipement n'est pas disponible sur ce client.")
     return
   end
-  local name = "WFO " .. (SET_NAMES[key] or ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12))
+  -- (ensemble à ton nom : le sien. Avant le 23/12/2026, tous s'appelaient « WFO Générique » et s'écrasaient l'un l'autre)
+  local own = key:sub(1, 2) == "n:" and key:sub(3):sub(1, 20):gsub("[\194-\244]$", "") or nil
+  local name = "WFO " .. (own or SET_NAMES[key] or ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12))
   local id = ES.GetEquipmentSetID and ES.GetEquipmentSetID(name)
   local ok
   if id then ok = pcall(ES.SaveEquipmentSet, id) else ok = pcall(ES.CreateEquipmentSet, name, "INV_Misc_Gear_01") end

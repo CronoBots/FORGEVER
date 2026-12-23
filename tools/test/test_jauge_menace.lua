@@ -29,12 +29,15 @@ local bars = ns._ThreatBars
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 check("option coupée d'office : aucune jauge", ns.ConfortRow("threatBar").def == false and bars.nameplate1 == nil)
 check("rangée dans Réglages › Combat, avec les nouveautés à allumer d'un clic", ns.ConfortRow("threatBar") ~= nil and (function() for _, k in ipairs(ns.NEW_FEATURES) do if k == "threatBar" then return true end end end)())
-ns:SetConfort("threatBar", true)
+local PET = false; IsInGroup = function() return false end; UnitExists = function(u) return u == "pet" and PET end
+ns:SetConfort("threatBar", true); FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+check("seul et sans familier : pas de jauge", bars.nameplate1 == nil)
+PET = true
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 local b = bars.nameplate1
 check("allumée : une jauge sous la barre de vie", b ~= nil and b:IsShown())
 check("texture lisse, jamais la planche de dessins de la barre de vie", b and b._file == "Interface\\TargetingFrame\\UI-StatusBar", b and b._file)
-check("40 % : verte", b and b._v == 40 and b._c[2] > b._c[1])
+check("40 % : claire, avec le chiffre", b and b._v == 40 and b._c[3] > 0.9 and b.pct:GetText() == "40%", b and b.pct:GetText())
 THREAT[3] = 85; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
 check("85 % : orange", b and b._c[1] == 1 and b._c[2] == 0.6)
 THREAT[1], THREAT[3] = true, 100; FireEvent("UNIT_THREAT_LIST_UPDATE", "target"); b = bars.nameplate1
@@ -58,5 +61,11 @@ check("plus de menace : jauge retirée", bars.nameplate1 == nil)
 THREAT[3] = 50
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); ns:SetConfort("threatBar", false)
 check("option coupée : tout retiré", next(bars) == nil)
+-- Tank : les couleurs s'inversent
+ns.GetProfileKey = function() return "WARRIOR_PROT" end
+ns:SetConfort("threatBar", true); THREAT[1], THREAT[3] = true, 100; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
+check("tank, le monstre est sur lui : verte", b and b._c[2] > 0.7 and b._c[1] < 0.5)
+THREAT[1], THREAT[3] = false, 40; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
+check("tank, le monstre lui échappe : rouge", b and b._c[1] > 0.9 and b._c[2] < 0.3)
 if fails > 0 then error(fails .. " échec(s)") end
 print("JAUGE DE MENACE OK")

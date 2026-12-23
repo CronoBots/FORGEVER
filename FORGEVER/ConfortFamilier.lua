@@ -93,7 +93,7 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
     options = { { 8, "Crâne" }, { 7, "Croix" }, { 6, "Carré" }, { 5, "Lune" }, { 4, "Triangle" }, { 3, "Losange" }, { 2, "Cercle" }, { 1, "Étoile" }, { 0, "Aucun signe" } } },
 })
 ns.ConfortDefine("combat", "Menace", { -- (jauge sous les monstres : ConfortMenace.lua)
-  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace. Verte, orange vers 80 %, rouge quand le monstre est sur toi.", def = false },
+  { key = "threatBar", label = "Jauge de menace sous les monstres", desc = "Une fine barre sous la barre de vie des monstres que tu combats : ta part de leur menace, en %. Claire : tout va bien ; orange dès 80 % ; rouge : le monstre est sur toi (l'inverse pour un tank). En groupe ou avec un familier.", def = false },
 })
 
 -- (techniques de familier à apprendre, écurie : module FORGEVER_Familiers, FamilierAlertes.lua)

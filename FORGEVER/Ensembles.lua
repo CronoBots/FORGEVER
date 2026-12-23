@@ -110,6 +110,7 @@ function ns:SaveGearSet(key, auto, links)
   return true
 end
 function ns:_SetsTouched()
+  if ns._SetBarSoon then ns._SetBarSoon() end
   self._setGen = (self._setGen or 0) + 1
   self.gen = self.gen + 1 -- (infobulles)
   if self.ScheduleBagArrows then self:ScheduleBagArrows() end
@@ -735,6 +736,7 @@ function ns._GearSetMenu(anchor, what)
       for _, x in ipairs(sets) do if not x.set then entries[#entries + 1] = { "wear:" .. x.key, x.name } end end
     end
     entries[#entries + 1] = { header = ns.FrEn("Tes ensembles", "Your sets") }
+    entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble (raid, JcJ…)", "New set (raid, PvP…)") }
     for _, m in ipairs(SUB) do if m[5] or saved > 0 then entries[#entries + 1] = { "menu:" .. m[1], ns.FrEn(m[2], m[3]) .. "  |cff9a9a9a›|r" } end end
   else
     for _, m in ipairs(SUB) do if m[1] == what then entries[1] = { header = m[4] } end end
@@ -928,3 +930,88 @@ function ns:GearSetLines()
   return t
 end
 end)
+
+---------------------------------------------------------------------------
+-- Barre d'ensembles (23/12/2026, « ne pas devoir à chaque fois les remplacer une par une, de raid à JcJ ») : une case par
+-- ensemble enregistré, un clic le met ; « + » enregistre ce que tu portes sous un nouveau nom. Rien n'est sécurisé ici :
+-- en combat, WearGearSet garde la demande et la fait à la fin.
+---------------------------------------------------------------------------
+local SETB, SGAP = 34, 4
+local setBar
+local function setBarDrop()
+  if not (setBar and setBar.moving) then return end
+  setBar.moving = false; setBar:StopMovingOrSizing()
+  local p, _, rp, x, y = setBar:GetPoint()
+  ns.db.confortPos = ns.db.confortPos or {}
+  ns.db.confortPos.ensembles = { p, rp, x, y }
+end
+local function setBarButton(i)
+  local b = CreateFrame("Button", nil, setBar)
+  b.x = false
+  b:SetSize(SETB, SETB); b:SetPoint("LEFT", (i - 1) * (SETB + SGAP), 0)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.frame = b:CreateTexture(nil, "OVERLAY"); b.frame:SetPoint("TOPLEFT", 0, 0); b.frame:SetPoint("BOTTOMRIGHT", 1, -1); b.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT"); b.hover:SetAllPoints(b.frame); b.hover:SetAtlas("UI-HUD-ActionBar-IconFrame-Mouseover")
+  b.worn = b:CreateTexture(nil, "OVERLAY", nil, 2); b.worn:SetSize(16, 16); b.worn:SetPoint("BOTTOMRIGHT", 3, -3); b.worn:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function() GameTooltip:Hide(); setBar.moving = true; setBar:StartMoving() end)
+  b:SetScript("OnDragStop", setBarDrop)
+  b:SetScript("OnClick", function(self, btn)
+    local x = self.x
+    if not x then return end
+    if not x.key then ns:AskNewGearSet() return end
+    if btn ~= "RightButton" then ns:WearGearSet(x.key) return end
+    if not ns._OpenChoiceMenu then return end
+    GameTooltip:Hide()
+    ns._OpenChoiceMenu(self, { { header = x.name }, { "save", ns.FrEn("Enregistrer ce que je porte", "Save what I'm wearing") }, { "edit", ns.FrEn("Changer le nom ou l'icône", "Change the name or icon") },
+      { "drop", ns.FrEn("Oublier cet ensemble", "Forget this set") } }, function(v)
+      if v == "save" then ns:SaveEquipmentSet(x.key) elseif v == "edit" then if ns.EditGearSet then ns:EditGearSet(x.key) end else ns:ForgetGearSet(x.key) end
+    end)
+  end)
+  b:SetScript("OnEnter", function(self)
+    if not self.x or setBar.moving then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if self.x.key then
+      GameTooltip:SetText(self.x.name, 1, 0.82, 0)
+      if self.x.worn then GameTooltip:AddLine(ns.FrEn("Porté en ce moment", "Worn right now"), 0.35, 1, 0.45) end
+      GameTooltip:AddLine(ns.FrEn("Clic : le mettre. Clic droit : le modifier.", "Click: equip it. Right-click: edit it."), 0.7, 0.72, 0.78)
+    else
+      GameTooltip:SetText(ns.FrEn("Nouvel ensemble", "New set"), 1, 0.82, 0)
+      GameTooltip:AddLine(ns.FrEn("Enregistre ce que tu portes sous le nom que tu veux.", "Saves what you are wearing under any name you like."), 1, 1, 1, true)
+    end
+    GameTooltip:AddLine(ns.FrEn("Glisser : déplacer la barre.", "Drag: move the bar."), 0.7, 0.72, 0.78)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  setBar.b[i] = b
+  return b
+end
+local function setBarDraw()
+  if not (ns.db and ns.charKey and ns.ConfortOn and ns:ConfortOn("setBar")) then if setBar then setBar:Hide() end return end
+  if not setBar then
+    setBar = CreateFrame("Frame", "FORGEVEREnsembles", UIParent)
+    setBar.b, setBar.moving = {}, false
+    setBar:SetFrameStrata("MEDIUM"); setBar:SetClampedToScreen(true); setBar:SetMovable(true)
+    local p = ns.db.confortPos and ns.db.confortPos.ensembles
+    if type(p) == "table" and p[1] then setBar:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else setBar:SetPoint("CENTER", UIParent, "CENTER", 280, -190) end
+  end
+  local n = 0
+  local function put(x)
+    n = n + 1
+    local b = setBar.b[n] or setBarButton(n)
+    b.x = x; b.icon:SetTexture(x.icon); b.worn:SetShown(x.worn and true or false); b:Show()
+  end
+  for _, x in ipairs(ns:GearSets()) do if x.set then put({ key = x.key, name = x.name, icon = ns:GearSetIcon(x.key), worn = ns:GearSetWorn(x.key) }) end end
+  put({ icon = "Interface\\Buttons\\UI-PlusButton-Up" })
+  for i = n + 1, #setBar.b do setBar.b[i].x = false; setBar.b[i]:Hide() end
+  setBar:SetSize(n * (SETB + SGAP) - SGAP, SETB); setBar:Show()
+end
+local barDue = false
+function ns._SetBarSoon()
+  if barDue or not (ns.db and ns.ConfortOn and ns:ConfortOn("setBar")) then return end
+  barDue = true
+  C_Timer.After(0.4, function() barDue = false; setBarDraw() end)
+end
+ns.ConfortWhen("setBar", setBarDraw)
+ns.ConfortEvent("setBar", { "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }, function() ns._SetBarSoon() end)
+ns._SetBarDraw = setBarDraw -- (tests)

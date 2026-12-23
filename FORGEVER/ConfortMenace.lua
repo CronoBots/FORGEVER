@@ -2,8 +2,8 @@ local ADDON, ns = ...
 
 -- Jauge de menace sous la barre de vie des monstres (20/12/2026 : « une jauge de menace sur les monstres attaqués, même
 -- style que leur barre de vie, afin de mieux surveiller le risque d'attirer le mob »). Une fine barre sous la barre de vie
--- de la barre de nom : ta part de la menace de ce monstre (100 % : il te prend pour cible). Verte, orange dès 80 %, rouge
--- quand il est sur toi. Seulement sur les monstres qui t'ont dans leur liste de menace, rien d'autre.
+-- de la barre de nom : ta part de la menace de ce monstre (100 % : il te prend pour cible). Claire, orange dès 80 %, rouge
+-- quand il est sur toi ; pour un tank, verte quand il est sur lui, rouge quand il lui échappe. Seulement sur les monstres qui t'ont dans leur liste de menace, rien d'autre.
 -- Sources : API du jeu UnitDetailedThreatSituation (warcraft.wiki.gg : « scaledPercentage », 100 = le monstre change de
 -- cible) et les événements UNIT_THREAT_LIST_UPDATE / UNIT_THREAT_SITUATION_UPDATE ; barre de nom du jeu :
 -- C_NamePlate.GetNamePlateForUnit, son cadre UnitFrame.healthBar (Blizzard_NamePlates, branche forever). Lecture
@@ -49,13 +49,32 @@ local function build()
   -- (liseré noir d'un pixel, comme autour de la barre de vie)
   b.edge = b:CreateTexture(nil, "BACKGROUND", nil, -1); b.edge:SetPoint("TOPLEFT", -1, 1); b.edge:SetPoint("BOTTOMRIGHT", 1, -1)
   b.edge:SetColorTexture(0, 0, 0, 0.9)
+  -- (23/12/2026, capture « comment optimiser la barre de menace ») le chiffre au bout, et un repère à 80 % : là, lève le pied
+  b.pct = ns.ConfortText and ns.ConfortText(b, "bold", 11) or b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.pct:SetPoint("LEFT", b, "RIGHT", 5, 0); b.pct:SetShadowOffset(1, -1)
+  b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetColorTexture(1, 1, 1, 0.75); b.mark:SetWidth(1)
+  local function mark(s, w)
+    if not ns.isNum(w) or w <= 0 then s.mark:Hide() return end
+    s.mark:ClearAllPoints(); s.mark:SetPoint("TOPLEFT", s, "TOPLEFT", w * WARN / 100, 0); s.mark:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", w * WARN / 100, 0); s.mark:Show()
+  end
+  b:SetScript("OnSizeChanged", mark)
+  b.mark:Hide()
   return b
 end
--- Couleur : verte, orange dès 80 %, rouge quand le monstre est sur toi
+-- Couleur : claire tant que tout va bien (le vert se confondait avec le décor et avec une barre de vie), orange dès 80 %,
+-- rouge quand le monstre est sur toi. Tank : vert quand le monstre est sur lui, orange s'il s'en approche, rouge sinon.
+local CALM, HOT, BAD, GOOD = { 0.78, 0.84, 0.92 }, { 1, 0.6, 0.1 }, { 0.95, 0.2, 0.15 }, { 0.25, 0.8, 0.3 }
+local tank = false
+local function isTank()
+  local ok, key = pcall(ns.GetProfileKey, ns)
+  local p = ok and ns.PROFILES[key or ""]
+  return p and ns.RoleOfSpec and ns.RoleOfSpec(p.name, p.name) == "T" or false
+end
+local function tint(b, c) b:SetStatusBarColor(c[1], c[2], c[3]); b.pct:SetTextColor(c[1], c[2], c[3]) end
 local function paint(b, pct, tanking)
-  if tanking or pct >= 100 then b:SetStatusBarColor(0.95, 0.2, 0.15)
-  elseif pct >= WARN then b:SetStatusBarColor(1, 0.6, 0.1)
-  else b:SetStatusBarColor(0.25, 0.8, 0.3) end
+  local on = tanking or pct >= 100
+  if tank then tint(b, on and GOOD or pct >= WARN and HOT or BAD)
+  else tint(b, on and BAD or pct >= WARN and HOT or CALM) end
 end
 -- (22/12/2026, erreur relevée 3 209 fois) En combat, le jeu peut cacher la menace aux addons : une valeur secrète s'affiche
 -- (la barre du jeu l'accepte) mais ne se compare pas. La couleur vient alors de l'état de menace, s'il est lisible, sinon
@@ -63,11 +82,13 @@ end
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
 local function paintBlind(b, unit)
   local s = ask(UnitThreatSituation, "player", unit)
-  if not ns.isNum(s) then b:SetStatusBarColor(0.45, 0.7, 0.95)
-  elseif s >= 2 then b:SetStatusBarColor(0.95, 0.2, 0.15)
-  elseif s == 1 then b:SetStatusBarColor(1, 0.6, 0.1)
-  else b:SetStatusBarColor(0.25, 0.8, 0.3) end
+  if not ns.isNum(s) then tint(b, CALM)
+  elseif s >= 2 then tint(b, tank and GOOD or BAD)
+  elseif s == 1 then tint(b, HOT)
+  else tint(b, tank and BAD or CALM) end
 end
+-- Seul et sans familier, tout monstre est forcément sur toi : une jauge rouge n'apprendrait rien
+local function useful() return ask(IsInGroup) == true or ask(UnitExists, "pet") == true end
 local function update(unit)
   if type(unit) ~= "string" or not unit:find("^nameplate") then return end
   local p = plateOf(unit)
@@ -75,7 +96,7 @@ local function update(unit)
   local tanking, _, pct = ask(UnitDetailedThreatSituation, "player", unit)
   if secret(canHit) then canHit = true end -- (une menace existe : c'est donc un ennemi)
   local hidden = secret(pct)
-  if not (canHit and (hidden or type(pct) == "number" and pct > 0)) then release(unit); return end
+  if not (canHit and useful() and (hidden or type(pct) == "number" and pct > 0)) then release(unit); return end
   local b = bars[unit]
   if not b or b:GetParent() ~= p then
     release(unit)
@@ -85,19 +106,23 @@ local function update(unit)
     b:SetParent(p)
     b:ClearAllPoints()
     if hb then
-      -- Juste sous la barre de vie du jeu, sur toute sa largeur
-      b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -2); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -2)
+      -- Juste sous la barre de vie du jeu, sur toute sa largeur, détachée de son cadre
+      b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -4); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -4)
     else
       b:SetPoint("TOP", p, "CENTER", 0, -8); b:SetWidth(110)
     end
-    b:SetHeight(4)
+    b:SetHeight(5)
+    local w = ask(b.GetWidth, b)
+    if not secret(w) then local f = b:GetScript("OnSizeChanged"); if f then f(b, w) end end
     b:SetFrameLevel((hb or p):GetFrameLevel() + 1)
   end
   if hidden then
     if not pcall(b.SetValue, b, pct) then release(unit); return end
+    if not pcall(b.pct.SetFormattedText, b.pct, "%.0f%%", pct) then b.pct:SetText("") end -- (le jeu écrit le nombre caché)
     paintBlind(b, unit)
   else
     b:SetValue(math.min(100, pct))
+    b.pct:SetText(math.floor(math.min(100, pct) + 0.5) .. "%")
     paint(b, pct, not secret(tanking) and tanking == true)
   end
   b:Show()
@@ -111,9 +136,10 @@ local function all()
 end
 local function clear() for unit in pairs(bars) do release(unit) end end
 
-ns.ConfortWhen("threatBar", function(on) if on then all() else clear() end end)
+ns.ConfortWhen("threatBar", function(on) tank = isTank(); if on then all() else clear() end end)
 ns.ConfortEvent("threatBar", { "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_THREAT_LIST_UPDATE",
-  "UNIT_THREAT_SITUATION_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED" }, function(event, unit)
+  "UNIT_THREAT_SITUATION_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "UNIT_PET" }, function(event, unit)
+  if event == "PLAYER_REGEN_DISABLED" or event == "GROUP_ROSTER_UPDATE" then tank = isTank() end -- (la spé a pu changer)
   if event == "NAME_PLATE_UNIT_REMOVED" then release(unit)
   elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_TARGET_CHANGED" then all()
   elseif event == "UNIT_THREAT_SITUATION_UPDATE" and unit == "player" then all()

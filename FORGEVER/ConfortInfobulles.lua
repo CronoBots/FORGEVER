@@ -51,6 +51,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "levelWeights", label = "Scores adaptés à ton niveau", desc = "Avant le niveau 60, l'Endurance et l'Esprit comptent plus, et chaque stat pèse ce qu'elle vaut à ton niveau.",
     def = false, changed = function() ns._lvlW = nil; if ns.InvalidateCaches then ns:InvalidateCaches("poids") end; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
   { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
+  { key = "setBar", label = "Barre d'ensembles", desc = "Tes ensembles à l'écran (raid, JcJ…) : un clic change tout ton équipement. « + » enregistre ce que tu portes. Glisse une case pour la déplacer.", def = false },
   { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
   { key = "setQuick", label = "Maj + clic droit : dans un ensemble", desc = "Sur une pièce de tes sacs : la mettre et la garder dans l'ensemble de ta spé, ou la garder pour un autre ensemble. Tu es prévenu si elle va se lier à toi.", def = false, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },

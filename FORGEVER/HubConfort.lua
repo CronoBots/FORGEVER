@@ -189,7 +189,7 @@ ns.ConfortDefine("classe", "Spé", {
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",
   "bagSetMark", "bagBoE", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
-  "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
+  "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setBar", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
   "lmRecipesMini", "hubPad", "tomeTip", "sellWhere", "useClass", "usePet", "destroyWarn", "bgHelper", "bgRankSay", "honorCap", "achievements", "threatBar", "drainPreview", "bagSectionsEdit", "homeClass" }
@@ -484,7 +484,7 @@ ns._SearchAlso = ALSO
 local ESSENTIAL = {
   general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile", "profileByClass" },
   combat = { "buffReminder", "threatBar", "drainPreview", "breathAlert", "hideErrors", "classColors", "trinketBar" },
-  equip = { "bagArrows", "charSheet", "gearScore", "setPrompt", "durability" },
+  equip = { "bagArrows", "charSheet", "gearScore", "setPrompt", "setBar", "durability" },
   infobulles = { "tooltip", "tooltipBis", "itemCounts", "npcLoot", "bossDrops", "tipMouse" },
   sacs = { "bagView", "bagIlvl", "bagGreyJunk", "bagsFull" },
   butin = { "farm", "quickLoot", "autoRepair", "sellJunk", "restock", "destroyWarn", "lootToast" },
