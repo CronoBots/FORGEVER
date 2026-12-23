@@ -117,6 +117,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   d'après la table des camps du jeu (wago.tools). Généré par `tools/gen_monstres_zone.py`.
 - **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de
   l'addon « Forever Trinket Menu » de sk0lu (licence MIT, « Copyright (c) 2026 sk0lu ») ; code écrit pour FORGEVER.
+- **Talent « Heures supplémentaires » (PlanMetier.lua)** : les numéros de l'arbre et du nœud, et le relevé de 408
+  fabrications qui montre que la chance est multipliée, viennent de l'addon « SkillUp Forever » de cjber (GPL-3) ;
+  code écrit pour FORGEVER.
 - **Désenchantement (ConfortCadresData.lua)** : la liste des baguettes d'enchanteur que le jeu refuse de désenchanter
   vient de l'addon « Disenchantry » de x_Raven_x, licence MIT (« Copyright (c) 2026 x_Raven_x », « Copyright (c) 2026
   Rakuga »).

@@ -38,11 +38,50 @@ end
 local function forMe(side) local s = mySide(); return side == "AH" or not s or side == s end
 
 local FIRST = { [2657] = true } -- fondre du cuivre : su avec le métier, même si les fichiers du jeu disent 25
--- Chance de gagner un point à cette compétence (0 à 1)
-function ns.SkillUpChance(e, s)
+-- Talent d'héritage « Heures supplémentaires » (24/12/2026) : « augmente de 4 % par rang vos chances de bénéficier d'une
+-- augmentation de compétence » (sort 1225451, cinq rangs). Son rang se lit dans l'arbre d'héritage des métiers (arbre
+-- 1187, nœud 110290 : il n'y a ni sort connu ni effet à lire). D'après 408 fabrications relevées au rang 5, le serveur
+-- multiplie la chance (× 1,2) au lieu d'ajouter 20 points ; les rangs 1 à 4 sont déduits (× 1,04 par rang).
+-- Numéros et relevé : addon « SkillUp Forever » de cjber (GPL-3, voir NOTICE.md).
+local OVERTIME_TREE, OVERTIME_NODE, OVERTIME_RANKS, OVERTIME_STEP = 1187, 110290, 5, 0.04
+local overtime -- rang lu (nil : à relire)
+local function overtimeRead()
+  local T = C_Traits
+  if type(T) ~= "table" or not (T.GetConfigIDByTreeID and T.GetNodeInfo) then return 0 end
+  local consts = type(Constants) == "table" and Constants.LegacyConsts
+  local tree = type(consts) == "table" and ns.isNum(consts.LEGACY_TREE_PROFESSIONS_ID) and consts.LEGACY_TREE_PROFESSIONS_ID or OVERTIME_TREE
+  local ok, config = pcall(T.GetConfigIDByTreeID, tree)
+  if not (ok and ns.isNum(config)) then return 0 end
+  local ok2, info = pcall(T.GetNodeInfo, config, OVERTIME_NODE)
+  if not (ok2 and type(info) == "table") then return 0 end
+  local rank = ns.isNum(info.activeRank) and info.activeRank or ns.isNum(info.currentRank) and info.currentRank or 0
+  return math.max(0, math.min(OVERTIME_RANKS, math.floor(rank)))
+end
+-- Rang du talent (0 à 5), et ce par quoi il multiplie la chance (1 : option coupée ou talent non pris)
+function ns.OvertimeRank()
+  if overtime == nil then overtime = overtimeRead() end
+  return overtime
+end
+function ns.OvertimeFactor()
+  if not ns.Confort or ns:Confort("planOvertime") == false then return 1 end
+  return 1 + OVERTIME_STEP * ns.OvertimeRank()
+end
+-- (relu quand l'arbre change ; la page du plan se refait seulement si le rang a bougé)
+do
+  local f = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED" }) do pcall(f.RegisterEvent, f, e) end
+  f:SetScript("OnEvent", function()
+    local was = overtime
+    overtime = overtimeRead()
+    if was ~= nil and was ~= overtime and ns.RefreshHub then pcall(ns.RefreshHub, ns, "profs") end
+  end)
+end
+-- Chance de gagner un point à cette compétence (0 à 1) ; « plain » : sans le talent
+function ns.SkillUpChance(e, s, plain)
   if not e.gr or e.gr <= 0 or s < (FIRST[e.spell] and 1 or e.skill or 0) or s >= e.gr then return 0 end
   if s < e.y or e.gr <= e.y then return 1 end
-  return (e.gr - s) / (e.gr - e.y)
+  local ch = (e.gr - s) / (e.gr - e.y)
+  return plain and ch or math.min(1, ch * ns.OvertimeFactor())
 end
 -- Fabrications pour aller de from à to : en moyenne, et leur variance (chaque point est un tirage à pile ou face répété
 -- jusqu'au succès : 1/p essais en moyenne, (1 − p)/p² de variance)

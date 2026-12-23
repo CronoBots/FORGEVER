@@ -16,6 +16,33 @@ check("paliers lus dans le jeu", e and e.y == 25 and e.gr == 50, e and e.y .. "/
 check("orange : un point à chaque fois", ns.SkillUpChance(e, 10) == 1)
 check("jaune : de moins en moins", math.abs(ns.SkillUpChance(e, 30) - 0.8) < 1e-9, ns.SkillUpChance(e, 30))
 check("gris : plus rien", ns.SkillUpChance(e, 50) == 0)
+-- Talent d'héritage « Heures supplémentaires » (24/12/2026) : × 1,04 par rang, jamais plus d'un point par fabrication
+do
+  local RANK = 5
+  check("sans l'arbre d'héritage : rien de changé", ns.OvertimeRank() == 0 and ns.OvertimeFactor() == 1)
+  C_Traits = C_Traits or {}
+  local oldC, oldN = C_Traits.GetConfigIDByTreeID, C_Traits.GetNodeInfo
+  local asked
+  C_Traits.GetConfigIDByTreeID = function(tree) asked = tree; return 77 end
+  C_Traits.GetNodeInfo = function(config, node) if config == 77 and node == 110290 then return { activeRank = RANK, maxRanks = 5 } end end
+  FireEvent("TRAIT_CONFIG_UPDATED")
+  check("rang lu dans l'arbre des métiers", ns.OvertimeRank() == 5 and asked == 1187, tostring(ns.OvertimeRank()) .. "/" .. tostring(asked))
+  check("jaune : chance × 1,2 au rang 5", math.abs(ns.SkillUpChance(e, 30) - 0.96) < 1e-9, ns.SkillUpChance(e, 30))
+  check("jamais plus de 1", ns.SkillUpChance(e, 26) == 1, ns.SkillUpChance(e, 26))
+  check("orange et gris inchangés", ns.SkillUpChance(e, 10) == 1 and ns.SkillUpChance(e, 50) == 0)
+  check("sans le talent, sur demande", math.abs(ns.SkillUpChance(e, 30, true) - 0.8) < 1e-9)
+  local n5 = ns.SkillUpCrafts(e, 25, 50)
+  ns:SetConfort("planOvertime", false)
+  local n0 = ns.SkillUpCrafts(e, 25, 50)
+  check("option coupée : comme avant ; allumée : moins de fabrications", math.abs(ns.SkillUpChance(e, 30) - 0.8) < 1e-9 and n5 < n0, n5 .. " / " .. n0)
+  ns:SetConfort("planOvertime", true)
+  RANK = 2; FireEvent("TRAIT_NODE_CHANGED"); check("rang 2 : × 1,08", math.abs(ns.SkillUpChance(e, 30) - 0.864) < 1e-9, ns.SkillUpChance(e, 30))
+  RANK = 9; FireEvent("TRAIT_NODE_CHANGED"); check("rang hors bornes : cinq au plus", ns.OvertimeRank() == 5)
+  C_Traits.GetNodeInfo = function() error("secret") end
+  FireEvent("TRAIT_NODE_CHANGED"); check("lecture refusée : aucun bonus, sans erreur", ns.OvertimeRank() == 0 and ns.SkillUpChance(e, 30) == 0.8)
+  C_Traits.GetConfigIDByTreeID, C_Traits.GetNodeInfo = oldC, oldN
+  FireEvent("TRAIT_CONFIG_UPDATED")
+end
 
 -- Plan complet
 local p = ns:SkillPlan(197, 1, 75, 300)
