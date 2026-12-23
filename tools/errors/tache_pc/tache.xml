@@ -1,32 +1,37 @@
-<?xml version="1.0" encoding="UTF-16"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Description>Correction des erreurs de FORGEVER à l'ouverture de session (3 min après), seulement si la sauvegarde a changé.</Description>
+    <URI>\FORGEVER correction des erreurs</URI>
   </RegistrationInfo>
-  <Triggers>
-    <LogonTrigger>
-      <Enabled>true</Enabled>
-      <UserId>WIN-M29E4VVOO9E\vince</UserId>
-      <Delay>PT3M</Delay>
-    </LogonTrigger>
-  </Triggers>
   <Principals>
     <Principal id="Author">
-      <UserId>WIN-M29E4VVOO9E\vince</UserId>
+      <UserId>S-1-5-21-1514278640-3876995681-3993959150-1001</UserId>
       <LogonType>InteractiveToken</LogonType>
-      <RunLevel>LeastPrivilege</RunLevel>
     </Principal>
   </Principals>
   <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <StartWhenAvailable>false</StartWhenAvailable>
-    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
     <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
-    <Enabled>false</Enabled>
-    <Hidden>false</Hidden>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>
   </Settings>
+  <Triggers>
+    <LogonTrigger>
+      <Delay>PT3M</Delay>
+      <UserId>WIN-M29E4VVOO9E\vince</UserId>
+    </LogonTrigger>
+    <EventTrigger>
+      <Delay>PT3M</Delay>
+      <Subscription>&lt;QueryList&gt;&lt;Query Id="0" Path="System"&gt;&lt;Select Path="System"&gt;*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;</Subscription>
+    </EventTrigger>
+  </Triggers>
   <Actions Context="Author">
     <Exec>
       <Command>powershell.exe</Command>

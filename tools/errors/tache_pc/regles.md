@@ -4,7 +4,7 @@ Ces règles sont reprises mot pour mot de la tâche quotidienne d'origine (cré�
 
 1. Tu es déjà dans le dépôt, sur la branche main (le script de lancement l'a vérifié, et a vérifié qu'il n'y a aucun changement en cours). Lis le CLAUDE.md du dépôt s'il existe et suis-le.
 
-2. La sauvegarde de l'addon a été copiée par le script de lancement, en lecture seule, dans %LOCALAPPDATA%\FORGEVER-correction\FORGEVER.lua (le chemin exact t'est donné à la fin de ce message). Lis cette copie, jamais l'original dans C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\BOSSOFWOW\SavedVariables. N'écris jamais dans le dossier du jeu.
+2. La sauvegarde de l'addon a été copiée par le script de lancement, en lecture seule, dans %LOCALAPPDATA%\FORGEVER-correction\lecture\FORGEVER.lua (le chemin exact t'est donné à la fin de ce message). Lis cette copie, jamais l'original dans C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\BOSSOFWOW\SavedVariables. N'écris jamais dans le dossier du jeu.
 
 3. Lis-la avec `lua tools/errors/lire_rapports.lua <fichier>`. Elle donne : les rapports reçus des membres de la guilde (errReports : qui, version, E = erreur Lua / B = action bloquée, message, « where » = fichier:ligne ou « touché : … » = valeurs du jeu contaminées), les erreurs de Vincent (errLog, avec pile) et ses actions bloquées (blockedOurs). Les rapports déjà traités sont listés dans tools/errors/traites.txt (« qui · message ») ; pour errLog, utilise « moi · message ».
 
