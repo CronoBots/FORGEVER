@@ -68,6 +68,24 @@ ITEMS = { { itemKey = key(15267, 77), quantity = 1, buyoutAmount = 30000, auctio
 FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267, 77)); RunTimers()
 check("fiche ouverte dans la fenêtre du jeu : prix de la variante noté en passant, enchère sans achat immédiat ignorée", ns:AHPriceInfo(15267, SINGE) == 30000)
 check("variante pas dite : la moins chère connue", ns:AHPriceInfo(15267) == 30000)
+-- Variante absente de la liste du jour (23/12/2026 : « du singe » à 8 po 40, lu 7 jours plus tôt, devant une liste à 2 po 60)
+do
+  local real = time
+  local keep = ITEMS
+  time = function(t) if t then return real(t) end return real() + 7 * 86400 end
+  ITEMS = { { itemKey = key(15267, 78), quantity = 1, buyoutAmount = 26000, auctionID = 3, itemLink = "x" }, { itemKey = key(15267, 79), quantity = 1, buyoutAmount = 34900, auctionID = 4, itemLink = "x" } }
+  FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267)); RunTimers()
+  local p, t = ns:AHPriceInfo(15267, SINGE)
+  check("vieux prix d'une variante : jamais plus que la moins chère du moment", p == 26000 and ns.AHAge(t) == nil, tostring(p) .. " " .. tostring(ns.AHAge(t)))
+  ITEMS = { { itemKey = key(15267, 0), quantity = 1, buyoutAmount = 41000, auctionID = 5, itemLink = SINGE } }
+  FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267)); RunTimers()
+  check("offre sans variante dans sa clé : reconnue à son lien", ns:AHPriceInfo(15267, SINGE) == 41000, ns:AHPriceInfo(15267, SINGE))
+  ITEMS = { { itemKey = key(15267, 78), quantity = 1, buyoutAmount = 26000, auctionID = 3, itemLink = "x" } }
+  FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267)); RunTimers()
+  check("variante lue aujourd'hui, plus chère : son prix à elle", ns:AHPriceInfo(15267, SINGE) == 41000)
+  time, ITEMS = real, keep
+  ns:AHData().variants[15267] = "77:30000@" .. math.floor(time() / 3600)
+end
 ROWS = { { itemKey = key(200), minPrice = 70, totalQuantity = 5 }, { itemKey = key(200), minPrice = 60, totalQuantity = 5 } }
 FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"); RunTimers()
 check("recherche faite dans la fenêtre du jeu : le plus bas est noté", ns:AHPrice(200) == 60)

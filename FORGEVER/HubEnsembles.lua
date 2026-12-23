@@ -103,10 +103,13 @@ function ns.SetPieceAction(id)
     if what == 0 then what = nil end -- (monstres du donjon, pas un boss : la page du donjon seulement)
     return function() ns._OpenInstance(wz, t == "d" and "boss" or "quests", what) end, t == "d" and "boss" or "quest"
   end
+  -- Pièce fabriquée : sa recette (23/12/2026 : des épaulières en travail du cuir ouvraient le dépeçage, dernier métier regardé)
+  local spell = t == "c" and tonumber(b)
+  if spell and ns._ShowRecipe and ns.RecipeBySpell and ns:RecipeBySpell(spell) then return function() ns:_ShowRecipe(spell) end, "recipe" end
   if t == "c" then return function() resetScroll(); ns:ShowHub("profs") end, "craft" end
   return nil
 end
-local GO_TIP = { boss = "Clic : la page du donjon, sur le boss qui la donne", quest = "Clic : la page du donjon, sur sa quête", craft = "Clic : la page des métiers" }
+local GO_TIP = { boss = "Clic : la page du donjon, sur le boss qui la donne", quest = "Clic : la page du donjon, sur sa quête", craft = "Clic : la page des métiers", recipe = "Clic : voir la recette" }
 
 local STATE = { worn = { "portée", "4dff66" }, bags = { "dans tes sacs", "ffd100" }, alt = { "sur un autre perso", "66b3ff" } }
 local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .. ns.Tr(x[1]) .. "|r") or "|cff9a9a9a" .. ns.Tr("à obtenir") .. "|r" end

@@ -65,21 +65,10 @@ local function store()
   return s
 end
 
-local recap -- (bilan de fin de partie, plus bas)
 local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won, me }
 
 -- Ta ligne du tableau des scores (C_PvP.GetScoreInfo) : coups fatals, victoires honorables, morts, dégâts, soins
 local function sv(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
--- (et ta place dans ton camp, aux dégâts et aux soins)
-local function placeOf(get, n, fac, key, v)
-  if not (v and v > 0 and fac) then return nil end
-  local k = 1
-  for i = 1, n do
-    local sc = call(get, i)
-    if type(sc) == "table" and sv(sc.faction) == fac and (num(sv(sc[key])) or 0) > v then k = k + 1 end
-  end
-  return k
-end
 local function myScore()
   local get, me = C_PvP and C_PvP.GetScoreInfo, call(UnitName, "player")
   if not (get and ns.isStr(me)) then return nil end
@@ -89,9 +78,7 @@ local function myScore()
     local nm = type(sc) == "table" and sv(sc.name)
     if ns.isStr(nm) and ns.IsMyName(nm) then
       return { kb = num(sv(sc.killingBlows)), hk = num(sv(sc.honorableKills)), deaths = num(sv(sc.deaths)),
-        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)), honor = num(sv(sc.honorGained)),
-        dmgPlace = placeOf(get, count, sv(sc.faction), "damageDone", num(sv(sc.damageDone))),
-        healPlace = placeOf(get, count, sv(sc.faction), "healingDone", num(sv(sc.healingDone))) }
+        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)), honor = num(sv(sc.honorGained)) }
     end
   end
 end
@@ -173,14 +160,6 @@ local function finish(now)
   local bucket = c.call and s.callMaps or s.maps
   local m = bucket[c.map]
   if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; bucket[c.map] = m end
-  -- Bilan : cette partie et ta moyenne d'avant elle (parties finies seulement)
-  if c.done and ns:ConfortOn("bgRecap") then
-    local t = s.tot
-    recap({ name = c.name, map = c.map, won = c.won, run = c.run, honor = honor, pts = pts, marks = marks, me = c.me,
-      avgRun = (m.gn or 0) > 0 and m.gsec / m.gn or nil, avgHonor = (m.hn or 0) > 0 and m.honor / m.hn or nil,
-      avgPts = (m.pn or 0) > 0 and m.pts / m.pn or nil, avgKb = t and (t.n or 0) > 0 and (t.kb or 0) / t.n or nil,
-      avgDeaths = t and (t.n or 0) > 0 and (t.deaths or 0) / t.n or nil })
-  end
   m.name = c.name or m.name
   m.n, m.sec = m.n + 1, m.sec + sec
   -- (partie finie seulement : sortie avant la fin, sa durée n'est pas connue)
@@ -254,17 +233,6 @@ end
 -- champ de bataille quand la place est proposée. Le jeu : GetBattlefieldStatus, GetBattlefieldTimeWaited (millisecondes),
 -- GetBattlefieldEstimatedWaitTime (millisecondes, 0 : il ne sait pas)
 local queued = {} -- [case de file] = { name, t }
-local function queues()
-  local out = {}
-  for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
-    local status, name = call(GetBattlefieldStatus, i)
-    if status == "queued" and ns.isStr(name) and name ~= "" then
-      local waited, est = num(call(GetBattlefieldTimeWaited, i)), num(call(GetBattlefieldEstimatedWaitTime, i))
-      out[#out + 1] = { i = i, name = name, waited = waited and waited / 1000 or nil, est = est and est > 0 and est / 1000 or nil }
-    end
-  end
-  return out
-end
 local function readQueues()
   if not (ns.ConfortOn and ns:ConfortOn("bgStats")) then queued = {} return end
   for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
@@ -369,8 +337,7 @@ local function weeklyNotice(entering, bgName)
   end
 end
 
--- Compteur à l'écran (option « Compteur pendant la file et la partie ») : en file, l'attente ; en partie, la durée et
--- les gains depuis l'entrée. Lecture seule, une fois par seconde.
+-- Compteur à l'écran (option « Compteur pendant la partie ») : la durée et les gains depuis l'entrée. Lecture seule, une fois par seconde.
 local live, liveTick, liveClosed
 local function clock(s)
   s = math.max(0, math.floor(s))
@@ -403,20 +370,6 @@ local function fitLive(n)
   local need = math.max(220, w(live.title) + w(live.right) + (live.close and 84 or 64))
   for i = 1, n do local l = live.lines[i]; need = math.max(need, w(l) + w(l.v) + 48) end
   live:SetSize(math.min(560, math.ceil(need)), 40 + n * 18)
-end
--- Fine barre en bas du compteur (file : temps passé sur l'attente estimée) ; nil la cache
-local barFg, barBg
-local function liveBar(frac)
-  if not frac then if barFg then barFg:Hide(); barBg:Hide() end return end
-  if not barFg then
-    barBg = live:CreateTexture(nil, "ARTWORK"); barBg:SetColorTexture(0, 0, 0, 0.45); barBg:SetHeight(3)
-    barBg:SetPoint("BOTTOMLEFT", 8, 7); barBg:SetPoint("BOTTOMRIGHT", -8, 7)
-    barFg = live:CreateTexture(nil, "ARTWORK", nil, 1); barFg:SetColorTexture(0.62, 0.86, 0.38, 0.9); barFg:SetHeight(3)
-    barFg:SetPoint("BOTTOMLEFT", barBg, "BOTTOMLEFT")
-  end
-  local W = live:GetWidth()
-  barFg:SetWidth(math.max(1, ((ns.isNum(W) and W or 220) - 16) * frac))
-  barBg:Show(); barFg:Show()
 end
 -- Tes chiffres pour un champ de bataille en file, retrouvé par son nom (parties ordinaires, sinon celles de l'appel)
 local function int(v) local t = tostring(math.floor(v + 0.5)); return (t:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")) end
@@ -498,28 +451,58 @@ local function mapOfName(name)
   local f = ns.Fold(name)
   for _, x in ipairs(NAME_MAP) do if f:find(x[2], 1, true) then return x[1] end end
 end
-local liveTex, liveFile
-local function liveArt(map)
-  local art, g = ns.BGArt and ns.BGArt(map)
-  if not art then if liveTex then liveTex:Hide() end return end
-  if not liveTex then
-    liveTex = live:CreateTexture(nil, "BORDER", nil, -7)
-    liveTex:SetPoint("TOPLEFT", 4, -4); liveTex:SetPoint("BOTTOMRIGHT", -4, 4)
+-- (w : le compteur, ou le cadre de recherche en cours, ConfortRecherche.lua)
+function ns.BGPaint(w, map)
+  local art, g
+  if map and ns.BGArt then art, g = ns.BGArt(map) end
+  local tex = rawget(w, "artTex")
+  if not art then if tex then tex:Hide() end return end
+  if not tex then
+    tex = w:CreateTexture(nil, "BORDER", nil, -7); w.artTex = tex
+    tex:SetPoint("TOPLEFT", 4, -4); tex:SetPoint("BOTTOMRIGHT", -4, 4)
   end
   g = g or { 0.02, 0.98, 0, 1, 1.28 }
-  local w, h = live:GetWidth(), live:GetHeight()
-  local R = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w - 8) / math.max(1, h - 8) or 4
+  local W, h = w:GetWidth(), w:GetHeight()
+  local R = (ns.isNum(W) and ns.isNum(h) and h > 0) and (W - 8) / math.max(1, h - 8) or 4
   local vh = math.min(g[4] - g[3], (g[4] - g[3]) * g[5] / R)
   local top = math.max(g[3], math.min(g[4] - vh, g[3] + (g[4] - g[3]) * 0.45 - vh / 2))
-  liveTex:SetTexture(art); liveFile = art
-  pcall(liveTex.SetTexCoord, liveTex, g[1], g[2], top, top + vh)
-  if CreateColor then pcall(liveTex.SetGradient, liveTex, "HORIZONTAL", CreateColor(1, 1, 1, 0.12), CreateColor(1, 1, 1, 0.42)) else liveTex:SetAlpha(0.3) end
-  liveTex:Show()
+  tex:SetTexture(art); w.artFile = art
+  pcall(tex.SetTexCoord, tex, g[1], g[2], top, top + vh)
+  if CreateColor then pcall(tex.SetGradient, tex, "HORIZONTAL", CreateColor(1, 1, 1, 0.12), CreateColor(1, 1, 1, 0.42)) else tex:SetAlpha(0.3) end
+  tex:Show()
+end
+-- Ce que l'addon sait d'un champ de bataille en file, pour le cadre de recherche en cours : { map, icon, wait (attente
+-- moyenne notée, secondes), record, length, gains }
+local QICON = { [30] = "Interface\\Icons\\INV_Jewelry_Necklace_21", [489] = "Interface\\Icons\\INV_Misc_Rune_07",
+  [529] = "Interface\\Icons\\INV_Jewelry_Amulet_07", [2997] = 462827 }
+function ns.BGQueueInfo(name)
+  local map = mapOfName(name)
+  local out = { map = map, icon = QICON[map or 0] }
+  if not (ns.ConfortOn and ns:ConfortOn("bgStats")) then return out end
+  local st = store()
+  local w = st and st.wait[name]
+  if w and (w.n or 0) > 0 and (w.sec or 0) >= w.n * 5 then out.wait = w.sec / w.n end
+  local x = queueStats(name)
+  -- (victoires et défaites depuis toujours, d'après le jeu, si elles en disent plus que les parties notées)
+  local life = ns.BGLifetime(map)
+  local rec = (life and (not x or life.n >= x.n)) and life or x
+  if rec then
+    local l = rec.n - rec.w
+    out.record = string.format(ns.Tr(rec.w > 1 and "%d victoires" or "%d victoire"), rec.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l)
+    out.length = x and ns.BGLengthText(x.map, x.dur) or nil
+  end
+  if x then
+    local gain = {}
+    if x.honorGame then gain[#gain + 1] = int(x.honorGame) .. " " .. ns.Tr("honneur") end
+    local pts = x.ptsGame or x.ptsExp
+    if pts and pts > 0 then gain[#gain + 1] = int(pts) .. " " .. ns.Tr("points de rang") end
+    if #gain > 0 then out.gains = table.concat(gain, " · ") end
+  end
+  return out
 end
 local function drawLive()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
-  local qs = on and not cur and queues() or {}
-  if not on or (not cur and #qs == 0) then
+  if not on or not cur then
     liveClosed = false; if live then live:Hide() end
     if liveTick then liveTick:Cancel(); liveTick = nil end
     return
@@ -527,14 +510,14 @@ local function drawLive()
   live = live or buildLive()
   if liveClosed then return end
   -- En partie avec l'aide ouverte : les gains sont dans sa fenêtre, une seule fenêtre à l'écran
-  if cur and ns.BGHelperShown and ns.BGHelperShown() then
+  if ns.BGHelperShown and ns.BGHelperShown() then
     live:Hide()
     if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
     return
   end
   live:Paint()
   local st = store()
-  if cur then
+  do
     local now = GetTime and GetTime() or 0
     local h1, hk = honorNow()
     local p1 = pointsNow()
@@ -556,109 +539,13 @@ local function drawLive()
     local d = st and st.days[date("%Y-%m-%d")]
     if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(d.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), d.w, d.n)) end
     fitLive(n)
-  elseif #qs == 1 then
-    local q = qs[1]
-    -- Une seule ligne (19/12/2026 : « moyen d'encore optimiser ? et ne pas mettre le ~ ») : temps passé / attente
-    -- estimée (celle du jeu, sinon ta moyenne notée), et une fine barre qui se remplit vers l'attente estimée
-    local waited = q.waited or (queued[q.i] and time() - queued[q.i].t) or 0
-    local w = st and st.wait[q.name]
-    if w and ((w.n or 0) == 0 or (w.sec or 0) < w.n * 5) then w = nil end
-    local est = q.est or (w and w.sec / w.n)
-    live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
-    live.right:SetText(clock(waited) .. (est and ("  |cff9a9a9a/ " .. minutes(est) .. "|r") or ""))
-    -- Tes chiffres sur ce champ de bataille (19/12/2026 : « stats de victoire défaite, moyenne de temps de partie,
-    -- honneur et points gagnés ? ») : victoires et défaites, durée moyenne, honneur et points de rang par partie
-    local x = queueStats(q.name)
-    -- (victoires et défaites depuis toujours, d'après le jeu, si elles en disent plus que les parties notées)
-    local life = ns.BGLifetime(mapOfName(q.name))
-    local rec = (life and (not x or life.n >= x.n)) and life or x
-    local rows = 0
-    if rec then
-      rows = 1
-      local l = rec.n - rec.w
-      liveRow(1, string.format(ns.Tr(rec.w > 1 and "%d victoires" or "%d victoire"), rec.w) .. " · " .. string.format(ns.Tr(l > 1 and "%d défaites" or "%d défaite"), l),
-        x and ns.BGLengthText(x.map, x.dur) or "")
-    end
-    if x then
-      rows = 2
-      local gain = {}
-      if x.honorGame then gain[#gain + 1] = int(x.honorGame) .. " " .. ns.Tr("honneur") end
-      local pts = x.ptsGame or x.ptsExp
-      if pts and pts > 0 then gain[#gain + 1] = int(pts) .. " " .. ns.Tr("points de rang") end
-      if #gain > 0 then liveRow(2, ns.Tr("Par partie"), table.concat(gain, " · ")) else rows = 1 end
-    end
-    fitLive(rows)
-    liveBar(est and est > 0 and math.min(1, waited / est) or nil)
-  else
-    -- Plusieurs files : une ligne chacune, avec le temps passé et l'attente estimée
-    live.title:SetText(string.format(ns.Tr("En file : %d champs de bataille"), #qs))
-    live.right:SetText("")
-    for n, q in ipairs(qs) do
-      local w = st and st.wait[q.name]
-      local est = q.est and minutes(q.est) or (w and w.n > 0 and w.sec >= w.n * 5 and minutes(w.sec / w.n)) or "?"
-      liveRow(n, q.name, clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0) .. "  ·  " .. est)
-    end
-    fitLive(#qs)
   end
-  if cur or #qs ~= 1 then liveBar(nil) end
-  liveArt(cur and cur.map or (#qs == 1 and mapOfName(qs[1].name)) or nil)
+  ns.BGPaint(live, cur.map)
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
 end
--- Bilan de fin de partie (21/12/2026) : à la sortie, cette partie comparée à ta moyenne sur ce champ de bataille ; se ferme
--- tout seul au bout de 30 secondes, sauf sous la souris
-local rw, rwTimer
-local function hideRecap() if rwTimer then rwTimer:Cancel(); rwTimer = nil end if rw then rw:Hide() end end
-recap = function(d)
-  if not rw then
-    rw = ns.ConfortWindow("bilan", 300, 120, 0, hideRecap, { "TOP", 0, -150 })
-    rw.rows = {}
-  end
-  rw:Paint()
-  rw.title:SetText(d.name or ns.Tr("Champ de bataille"))
-  rw.right:SetText(d.won and "|cff73f273" .. ns.Tr("Victoire") .. "|r" or "|cffff5c5c" .. ns.Tr("Défaite") .. "|r")
-  local list = {}
-  local function one(v) local t = string.format("%.1f", v):gsub("%.0$", ""); return ns.LANG == "en" and t or (t:gsub("%.", ",")) end
-  local function add(label, v, avg) list[#list + 1] = { ns.Tr(label), v, avg and (ns.Tr("moyenne") .. " " .. avg) or "" } end
-  if d.run then add("Durée", clock(d.run), d.avgRun and clock(d.avgRun)) end
-  if d.honor then add("Honneur", plus(d.honor), d.avgHonor and int(d.avgHonor)) end
-  if d.pts and d.pts > 0 then add("Points de rang", plus(d.pts), d.avgPts and int(d.avgPts)) end
-  if d.marks and d.marks > 0 then add("Marques", plus(d.marks)) end
-  local me = d.me
-  if me then
-    if me.kb then add("Coups fatals", tostring(me.kb), d.avgKb and one(d.avgKb)) end
-    if me.deaths then add("Morts", tostring(me.deaths), d.avgDeaths and one(d.avgDeaths)) end
-    -- (ta meilleure place : dégâts ou soins)
-    local heal = me.healPlace and (not me.dmgPlace or me.healPlace < me.dmgPlace)
-    local p = heal and me.healPlace or me.dmgPlace
-    if p then add(heal and "Soins" or "Dégâts", ns.Ordinal(p) .. " " .. ns.FrEn("de ton camp", "on your team")) end
-  end
-  local function w(fsx) local v = fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
-  local need = math.max(280, w(rw.title) + w(rw.right) + 84)
-  for i, x in ipairs(list) do
-    local r = rw.rows[i]
-    if not r then
-      r = { l = ns.ConfortText(rw, "regular", 12), v = ns.ConfortText(rw, "medium", 12), a = ns.ConfortText(rw, "regular", 12) }
-      r.l:SetPoint("TOPLEFT", 12, -34 - (i - 1) * 19); r.a:SetPoint("TOPRIGHT", -12, -34 - (i - 1) * 19)
-      r.v:SetPoint("TOPLEFT", 118, -34 - (i - 1) * 19)
-      r.a:SetJustifyH("RIGHT"); r.l:SetTextColor(0.78, 0.78, 0.78); r.v:SetTextColor(1, 1, 1); r.a:SetTextColor(0.6, 0.6, 0.6)
-      rw.rows[i] = r
-    end
-    r.l:SetText(x[1]); r.v:SetText(x[2]); r.a:SetText(x[3]); r.l:Show(); r.v:Show(); r.a:Show()
-    need = math.max(need, 118 + w(r.v) + w(r.a) + 36)
-  end
-  for i = #list + 1, #rw.rows do local r = rw.rows[i]; r.l:Hide(); r.v:Hide(); r.a:Hide() end
-  if #list == 0 then rw:Hide() return end
-  rw:SetSize(math.min(460, math.ceil(need)), 44 + #list * 19)
-  rw:Show()
-  if rwTimer then rwTimer:Cancel() end
-  rwTimer = C_Timer.NewTicker(30, function() if not (rw.IsMouseOver and rw:IsMouseOver()) then hideRecap() end end)
-end
-if ns.ConfortWhen then ns.ConfortWhen("bgRecap", function(yes) if not yes then hideRecap() end end) end
-ns._BGRecap = function() return rw end -- (tests)
 ns._BGLive = function() drawLive(); return live end -- (tests)
-ns._BGLiveArt = function() return liveTex, liveFile end -- (tests)
-ns._BGLiveBar = function() return barFg end -- (tests)
+ns._BGLiveArt = function() return live and rawget(live, "artTex"), live and rawget(live, "artFile") end -- (tests)
 
 -- Honneur près du plafond (option « Honneur près du plafond ») : un avertissement à l'écran en passant les 90 %, de
 -- nouveau seulement après être redescendu en dessous

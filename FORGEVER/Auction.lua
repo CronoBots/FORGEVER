@@ -475,6 +475,7 @@ local function learnSuffix(link, suffix)
   local b, n = bonusOf(link)
   if not (b and n == 1 and ns.db and ns.isNum(suffix)) then return end
   ns.db.ahSuffix = ns.db.ahSuffix or {}
+  if suffix == 0 and (ns.db.ahSuffix[b] or 0) ~= 0 then return end -- (offre sans variante dans sa clé : la correspondance connue reste)
   ns.db.ahSuffix[b] = suffix
 end
 -- Suffixe d'un lien pour l'hôtel des ventes ; nil : objet ordinaire, ou correspondance pas encore apprise
@@ -1153,6 +1154,12 @@ function ns:AHPriceInfo(id, link, suffix)
     price, t = variantPrice(data, id, suffix)
     if price and t < old then price = nil end
     who = price and "me" or nil
+    -- Variante absente des dernières offres lues (23/12/2026 : « du singe » à 8 po 40, lu 7 jours plus tôt, devant une liste
+    -- qui commençait à 2 po 60) : son vieux prix ne dépasse pas la variante la moins chère du moment
+    if price then
+      local now, nowT = cheapVariant(data, id)
+      if now and now < price and nowT - t > 86400 then price, t = now, nowT end
+    end
   elseif data then
     local p = data.prices[id]
     if p and (data.t or 0) >= old then price, t, who = p.p, data.t, "me" end
@@ -1426,6 +1433,7 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
       for _, o in ipairs(all) do
         local k = o.key or arg
         local n = (k.itemSuffix or 0)
+        if n == 0 then n = suffixOf(o.link) or 0 end -- (clé sans variante : celle du lien)
         if not low[n] and not o.own then low[n] = true; notePrice(arg.itemID, n, o.p) end
       end
       if ns.isNum(arg.itemID) and (arg.itemSuffix or 0) == 0 then ownResolved(arg.itemID, all); noteDepth(arg.itemID, all) end

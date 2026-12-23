@@ -961,6 +961,11 @@ function ns:InitDB()
     end
     db.optsV = 14
   end
+  -- 23/12/2026 : le compteur de file du JcJ est devenu le cadre de recherche en cours : resté allumé chez qui l'avait
+  if not db.queueMoved then
+    db.queueMoved = true
+    for _, c in ipairs({ db.confort or false }) do if type(c) == "table" and c.bgLive == true and c.queueCard == nil then c.queueCard = true end end
+  end
   self.db = db
   self.opts = db.opts
   self.charKey = nil

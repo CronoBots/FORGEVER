@@ -602,6 +602,7 @@ local function eye()
   b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", nx * s, ny * s)
   SQ.eyeMoved, SQ.eyeHome, SQ.eyeAt = true, { x, y }, { nx * s, ny * s }
 end
+ns._PlaceEye = eye -- (ConfortRecherche.lua, en rendant l'œil)
 local function square(want)
   if want == SQ.on or not (Minimap and Minimap.SetMaskTexture) then return end
   if want then

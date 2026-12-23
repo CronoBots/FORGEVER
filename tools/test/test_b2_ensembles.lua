@@ -77,8 +77,16 @@ for _, s in ipairs(ns.SET_CATALOG) do
   end
 end
 local go, kind = ns.SetPieceAction(craft)
-check("pièce d'artisanat : les métiers", go and kind == "craft")
+check("pièce d'artisanat : sa recette", go and kind == "recipe", kind)
 go(); check("clic : page des métiers", hub.page == "profs", hub.page)
+do
+  local act, what = ns.SetPieceAction(15051) -- (Epaulières en écailles de dragon noir, travail du cuir)
+  for _, b in pairs(ns.db.craftBook or {}) do b.line = 393 end -- (dernier métier regardé : le dépeçage)
+  act(); RunTimers()
+  local e = ns:RecipeBySpell(19094)
+  check("pièce fabriquée : sa recette, dans son métier", what == "recipe" and e.item == 15051 and (function() for _, b in pairs(ns.db.craftBook) do if b.line == e.line then return true end end end)()
+    and hub.craftView and hub.craftView:IsShown(), tostring(what) .. " " .. tostring(hub.page))
+end
 check("pièce JcJ de marchand : pas de bouton", pvp and ns.SetPieceAction(pvp) == nil, pvp)
 S.tier = false; S.open = nil
 

@@ -118,6 +118,7 @@ ConfortBijoux.lua
 PlanGuide.lua
 ConfortCourses.lua
 ConfortGroupe.lua
+ConfortRecherche.lua
 ConfortJets.lua
 ConfortGuichet.lua
 ReliefData.lua
