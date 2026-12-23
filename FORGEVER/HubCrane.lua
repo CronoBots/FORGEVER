@@ -44,11 +44,26 @@ PAGE_FUNCS.skull = function()
     end
   end
   if here then group(here, zone or FrEn("Ta zone", "Your zone")) end
+  -- Ce qui reste à proposer pour la zone, chaque monstre une seule fois : autour de toi, rares, puis toute la zone
+  local offered = {}
+  local function offer(title, mobs, icon)
+    local rows = {}
+    for _, m in ipairs(mobs) do
+      if not offered[m.name] and not ns.SkullHas(m.name, here) then offered[m.name] = true; rows[#rows + 1] = m end
+    end
+    if #rows == 0 then return end
+    list[#list + 1] = { header = title, count = #rows }
+    for _, m in ipairs(rows) do
+      list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, sub = ns.SkullLevelText(m), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+        onClick = function() ns.SkullAdd(m.name, here, zone); again() end }
+    end
+  end
+  if here then offer(FrEn("Autour de toi", "Around you"), ns.SkullAround(), I .. "Ability_Hunter_SniperShot") end
   -- Rares de la zone pas encore choisis (module Rares) : un clic les ajoute
   if here and ns.RareList then
     local rares = {}
     for _, r in ipairs(ns.RareList()) do
-      for _, p in ipairs(r.places) do if p.map == here and not ns.SkullHas(r.name, here) then rares[#rares + 1] = r break end end
+      for _, p in ipairs(r.places) do if p.map == here and not ns.SkullHas(r.name, here) and not offered[r.name] then rares[#rares + 1] = r; offered[r.name] = true break end end
     end
     if #rares > 0 then
       list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
@@ -58,6 +73,7 @@ PAGE_FUNCS.skull = function()
       end
     end
   end
+  if here then offer(FrEn("Monstres de cette zone", "Monsters of this zone"), ns.SkullZoneMobs(here), I .. "Ability_Hunter_SniperShot") end
   local others = {}
   for k, z in pairs(all) do if k ~= here then others[#others + 1] = { k, z.name or (ns.isNum(k) and ns.UiMapName(k)) or "?" } end end
   table.sort(others, function(a, b) if a[2] ~= b[2] then return ns.Fold(a[2]) < ns.Fold(b[2]) end return tostring(a[1]) < tostring(b[1]) end)
@@ -69,7 +85,7 @@ PAGE_FUNCS.skull = function()
       or #mine > 0 and FrEn("Ta macro est prête pour cette zone.", "Your macro is ready for this zone.") or FrEn("Ici, ta macro met un crâne sur ta cible.", "Here, your macro puts a skull on your target."),
     stats = { { #mine, FrEn("dans cette zone", "in this zone") }, { total, FrEn("au total", "in total") } },
     head = FrEn("Comment faire", "How to"), rows = {
-      { icon = I .. "Ability_Hunter_SniperShot", title = FrEn("1. Cible un monstre", "1. Target a monster"), sub = FrEn("Puis « Ajouter ma cible »", "Then “Add my target”") },
+      { icon = I .. "Ability_Hunter_SniperShot", title = FrEn("1. Choisis un monstre", "1. Pick a monster"), sub = FrEn("Dans la liste, ou « Ajouter ma cible »", "From the list, or “Add my target”") },
       { icon = I .. "INV_Misc_Bone_HumanSkull_01", title = FrEn("2. Pose le bouton", "2. Place the button"), sub = FrEn("Une seule fois, sur ta barre", "Only once, on your bar") },
       { icon = SKULL, title = FrEn("3. Appuie dessus", "3. Press it"), sub = FrEn("Il change tout seul avec la zone", "It changes with the zone by itself") } } })
   showRows(list, FrEn("Cible un monstre, puis clique sur « Ajouter ma cible ».", "Target a monster, then click “Add my target”."))

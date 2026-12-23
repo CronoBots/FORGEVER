@@ -151,3 +151,157 @@ ns.ConfortEvent("skullMacro", { "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"
   -- (la carte de la nouvelle zone arrive parfois un instant après l'événement)
   if C_Timer and C_Timer.After then C_Timer.After(2, function() if ns:ConfortOn("skullMacro") then write(); redraw() end end) end
 end)
+
+---------------------------------------------------------------------------
+-- Les monstres à proposer (24/12/2026 : « ça ne prend que les rares, pas les autres monstres de la zone ? »)
+--   • autour de toi : ceux dont la barre de nom est à l'écran, et ta cible ;
+--   • de la zone : MonstresZoneData.lua (clients français et anglais), plus ceux que tu y as croisés.
+-- Un monstre croisé donne son vrai nom : s'il diffère de celui des données (monstre renommé), c'est lui qui est proposé,
+-- car la macro cible par le nom exact.
+---------------------------------------------------------------------------
+local SEEN_MAX = 150 -- monstres gardés par zone
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, v = pcall(f, ...)
+  if ok and not secret(v) then return v end
+end
+local FLAGS = { elite = "e", rareelite = "er", rare = "r", worldboss = "b" }
+-- Ce qu'on sait d'une unité si c'est un monstre que tu peux attaquer : { name, lo, hi, flag, id }
+local function mobOf(unit)
+  if ask(UnitExists, unit) ~= true or ask(UnitIsPlayer, unit) == true or ask(UnitPlayerControlled, unit) == true then return nil end
+  if ask(UnitCanAttack, "player", unit) ~= true or ask(UnitIsDead, unit) == true then return nil end
+  local name = clean(ask(UnitName, unit))
+  if not name then return nil end
+  local lvl = ask(UnitLevel, unit)
+  lvl = ns.isNum(lvl) and lvl > 0 and lvl or 0
+  local g = ns.SafeGUID(unit)
+  local kind, id
+  if g then kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-") end
+  if kind and kind ~= "Creature" and kind ~= "Vehicle" then return nil end -- (familiers et gardiens de joueurs)
+  return { name = name, lo = lvl, hi = lvl, flag = FLAGS[ask(UnitClassification, unit) or ""] or "", id = tonumber(id) }
+end
+local function seenStore()
+  ns.db.skullSeen = type(ns.db.skullSeen) == "table" and ns.db.skullSeen or {}
+  return ns.db.skullSeen
+end
+-- Noms vrais des monstres dont les données ont un autre nom : [numéro] = nom
+local function trueNames()
+  ns.db.skullNames = type(ns.db.skullNames) == "table" and ns.db.skullNames or {}
+  return ns.db.skullNames
+end
+
+-- Les monstres de la zone d'après les données : { { name, lo, hi, flag, ids }… }, par niveau ; rien pour une autre langue
+local zoneCache = {}
+local function nameField()
+  local l = ask(GetLocale)
+  if l == "frFR" then return 2 end
+  if l == "enUS" or l == "enGB" or l == nil then return 1 end
+  return nil
+end
+function ns.ZoneMobs(map)
+  if zoneCache[map] then return zoneCache[map] end
+  local out, text, field = {}, type(ns.ZONE_MOBS) == "table" and ns.ZONE_MOBS[map], nameField()
+  if type(text) == "string" and field then
+    local names = trueNames()
+    for line in text:gmatch("[^\n]+") do
+      local en, fr, lo, hi, flag, ids = line:match("^([^|]*)|([^|]*)|(%d+)|(%d+)|([^|]*)|([%d,]*)$")
+      if en then
+        local m = { name = field == 2 and fr ~= "" and fr or en, lo = tonumber(lo), hi = tonumber(hi), flag = flag, ids = {} }
+        for id in ids:gmatch("%d+") do
+          id = tonumber(id)
+          m.ids[#m.ids + 1] = id
+          if names[id] then m.name = names[id] end
+        end
+        out[#out + 1] = m
+      end
+    end
+  end
+  zoneCache[map] = out
+  return out
+end
+
+-- Retient un monstre croisé dans la zone où tu es
+local function remember(m)
+  local key = ns.SkullZone()
+  if not (m and key) then return end
+  local all = seenStore()
+  local z = all[key] or {}
+  all[key] = z
+  local old = z[m.name]
+  local t = ask(time) or 0
+  if old then
+    if m.lo > 0 then old.lo = old.lo > 0 and math.min(old.lo, m.lo) or m.lo; old.hi = math.max(old.hi, m.hi) end
+    if #m.flag > #old.flag then old.flag = m.flag end
+    old.id, old.t = m.id or old.id, t
+  else
+    z[m.name] = { lo = m.lo, hi = m.hi, flag = m.flag, id = m.id, t = t }
+    local n, first, firstT = 0, nil, nil
+    for k, v in pairs(z) do
+      n = n + 1
+      if k ~= m.name and (not firstT or (v.t or 0) < firstT) then first, firstT = k, v.t or 0 end
+    end
+    if n > SEEN_MAX and first then z[first] = nil end -- (le plus ancien s'en va)
+  end
+  -- Le nom des données n'est pas le vrai : le vrai le remplace
+  if m.id and ns.isNum(key) then
+    for _, d in ipairs(ns.ZoneMobs(key)) do
+      for _, id in ipairs(d.ids) do
+        if id == m.id and d.name ~= m.name then trueNames()[id] = m.name; d.name = m.name end
+      end
+    end
+  end
+end
+ns._SkullRemember = remember -- (tests)
+
+-- Autour de toi, maintenant : ta cible puis les barres de nom à l'écran, sans doublon ; retenus au passage
+function ns.SkullAround()
+  local out, got = {}, {}
+  local units = { "target" }
+  for _, p in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
+    local u = ns.PlateUnit and ns.PlateUnit(p)
+    if u then units[#units + 1] = u end
+  end
+  for _, u in ipairs(units) do
+    local m = mobOf(u)
+    if m then
+      remember(m)
+      local o = got[m.name]
+      if o then
+        if m.lo > 0 then o.lo = o.lo > 0 and math.min(o.lo, m.lo) or m.lo; o.hi = math.max(o.hi, m.hi) end
+      else got[m.name] = m; out[#out + 1] = m end
+    end
+  end
+  return out
+end
+-- Tous les monstres de la zone : les données, puis ceux que tu y as croisés et qu'elles n'ont pas ; par niveau, puis par nom
+function ns.SkullZoneMobs(key)
+  local out, got = {}, {}
+  if ns.isNum(key) then
+    for _, m in ipairs(ns.ZoneMobs(key)) do
+      if not got[m.name] then got[m.name] = true; out[#out + 1] = m end
+    end
+  end
+  for name, v in pairs(key ~= nil and seenStore()[key] or {}) do
+    if not got[name] and type(v) == "table" then
+      got[name] = true
+      out[#out + 1] = { name = name, lo = ns.isNum(v.lo) and v.lo or 0, hi = ns.isNum(v.hi) and v.hi or 0, flag = ns.isStr(v.flag) and v.flag or "", seen = true }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.lo ~= b.lo then return a.lo < b.lo end
+    return ns.Fold(a.name) < ns.Fold(b.name)
+  end)
+  return out
+end
+function ns.SkullLevelText(m)
+  local l = m.lo == 0 and "?" or m.hi > m.lo and m.lo .. "-" .. m.hi or tostring(m.lo)
+  local kind = m.flag == "b" and ns.FrEn("boss", "boss") or m.flag == "er" and ns.FrEn("rare élite", "rare elite") or m.flag == "r" and ns.FrEn("rare", "rare") or m.flag == "e" and ns.FrEn("élite", "elite")
+  return string.format(ns.FrEn("Niveau %s", "Level %s"), l) .. (kind and " · " .. kind or "")
+end
+-- Les monstres que tu croises sont retenus tant que la macro sert ; la page ouverte lit aussi ce qui t'entoure
+ns.ConfortEvent("skullMacro", { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED" }, function(event, unit)
+  if event == "PLAYER_TARGET_CHANGED" then unit = "target" end
+  if secret(unit) or type(unit) ~= "string" then return end
+  remember(mobOf(unit))
+  if event == "PLAYER_TARGET_CHANGED" then redraw() end -- (page ouverte : ta nouvelle cible vient en tête de « Autour de toi »)
+end)

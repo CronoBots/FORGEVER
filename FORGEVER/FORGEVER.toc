@@ -19,6 +19,7 @@ TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
 ItemResistData.lua
+MonstresZoneData.lua
 VariantesData.lua
 BisData.lua
 LevelWeightsData.lua
