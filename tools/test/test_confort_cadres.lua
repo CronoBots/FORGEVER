@@ -124,7 +124,8 @@ check("apparence éteinte : ligne gardée", not hide(GameTooltip, { leftText = T
 -- Désenchantement et recettes
 ---------------------------------------------------------------------------
 local ITEM = { [101] = { 2, 57, "INVTYPE_CHEST", 4 }, [102] = { 2, 57, "INVTYPE_WEAPON", 2 }, [103] = { 3, 60, "INVTYPE_HEAD", 4 }, [104] = { 1, 20, "INVTYPE_HEAD", 4 },
-  [105] = { 2, 20, "INVTYPE_TABARD", 4 }, [106] = { 4, 75, "INVTYPE_HEAD", 4 }, [107] = { 2, 12, "INVTYPE_CHEST", 4 } }
+  [105] = { 2, 20, "INVTYPE_TABARD", 4 }, [106] = { 4, 75, "INVTYPE_HEAD", 4 }, [107] = { 2, 12, "INVTYPE_CHEST", 4 },
+  [11288] = { 2, 22, "INVTYPE_RANGEDRIGHT", 2 }, [249144] = { 3, 50, "INVTYPE_RANGEDRIGHT", 2 } } -- (baguettes d'enchanteur)
 local RECIPES = {}
 local oldInstant = C_Item.GetItemInfoInstant
 C_Item.GetItemInfo = function(l)
@@ -166,6 +167,10 @@ PRICE[14344] = nil
 itemTip(GameTooltip, LINK(101), "Robe")
 check("un prix manque : « au moins »", has(GameTooltip:text(), "au moins"), GameTooltip:text())
 itemTip(GameTooltip, LINK(105), "Tabard"); check("tabard : rien", not has(GameTooltip:text(), "Désenchantement"))
+-- (24/12/2026) les baguettes fabriquées par les enchanteurs ne se désenchantent pas
+itemTip(GameTooltip, LINK(11288), "Baguette"); check("baguette d'enchanteur : rien", not has(GameTooltip:text(), "Désenchantement"), GameTooltip:text())
+itemTip(GameTooltip, LINK(249144), "Baguette"); check("baguette d'enchanteur de WoW Forever : rien", not has(GameTooltip:text(), "Désenchantement"))
+check("… ni valeur pour les bonnes affaires", ns:DisenchantOf(11288) == nil and ns:DisenchantOf(LINK(249144)) == nil and ns:DisenchantOf(102) ~= nil)
 itemTip(GameTooltip, LINK(104), "Coiffe"); check("objet commun : rien", not has(GameTooltip:text(), "Désenchantement"))
 local cmp = fakeTip("ShoppingTooltip1"); ShoppingTooltip1 = cmp
 itemTip(cmp, LINK(101), "Robe"); check("infobulle de comparaison : pas de ligne en plus", not has(cmp:text(), "Désenchantement"), cmp:text())

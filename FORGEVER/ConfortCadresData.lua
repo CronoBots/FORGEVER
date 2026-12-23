@@ -9,6 +9,10 @@ local ADDON, ns = ...
 -- WoW Forever peut s'en écarter un peu.
 -- Vert : { niveau d'objet le plus haut, poussière, min, max, essence, min, max, éclat }. Une armure donne surtout de la
 -- poussière (75 %), une arme surtout des essences (75 %), un éclat dans 5 % des cas ; sans éclat possible : 80 %.
+-- Baguettes fabriquées par les enchanteurs : le jeu refuse de les désenchanter, quels que soient leur qualité et leur
+-- niveau (liste reprise de l'addon « Disenchantry » de x_Raven_x, licence MIT, voir NOTICE.md ; 24/12/2026).
+ns.NO_DISENCHANT = { [11287] = true, [11288] = true, [11289] = true, [11290] = true, -- (baguettes d'origine)
+  [247789] = true, [249144] = true, [249234] = true, [249232] = true, [249237] = true, [249385] = true } -- (WoW Forever)
 ns.DISENCHANT_GREEN = {
   { 15, 10940, 1, 2, 10938, 1, 2 },
   { 20, 10940, 2, 3, 10939, 1, 2, 10978 },

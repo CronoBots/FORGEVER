@@ -232,6 +232,8 @@ end
 local function itemParts(link)
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not f then return nil end
+  local id = type(link) == "number" and link or type(link) == "string" and tonumber(link:match("item:(%d+)"))
+  if id and ns.NO_DISENCHANT[id] then return nil end -- (baguettes d'enchanteur : le jeu refuse)
   local ok, _, _, quality, ilvl, _, _, _, _, loc, _, _, class = pcall(f, link)
   if not ok or (class ~= WEAPON and class ~= ARMOR) or NOT_GEAR[loc or ""] then return nil end
   return ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON)
