@@ -152,7 +152,7 @@ local function layout()
       local isFree, slots, total = o[1] == "free", o[1] == "free" and #free or #l, 0
       for _, x in ipairs(l) do total = total + x.price end
       if not isFree then
-        table.sort(l, function(a, c)
+        table.sort(l, o[1]:find("^set%-") and B.bySet or function(a, c)
           if a.q ~= c.q then return a.q > c.q end
           if a.id ~= c.id then return a.id < c.id end
           if a.bag ~= c.bag then return a.bag < c.bag end
@@ -254,4 +254,4 @@ ns.ConfortWhen({ "bagView", "bankView" }, function()
   if on() then hook(); if hooked and shown(panel()) then for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end; soon() end
   else ev:UnregisterAllEvents(); if view then view:Hide() end end
 end)
-ns.ConfortWhen({ "bagStack", "bagSectionsEdit" }, function() if ns.BankViewShown() then soon() end end)
+ns.ConfortWhen({ "bagStack", "bagSets", "bagSectionsEdit" }, function() if ns.BankViewShown() then soon() end end)

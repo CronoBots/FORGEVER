@@ -42,6 +42,49 @@ local function inCombat() return InCombatLockdown and InCombatLockdown() end
 local LABEL = {}
 for _, o in ipairs(ORDER) do LABEL[o[1]] = o[2] end
 local function editOn() return ns.ConfortOn and ns:ConfortOn("bagSectionsEdit") end
+-- Équipement par ensemble (23/12/2026, « à la banque et dans les sacs, trier les équipements en fonction du set : T0, T0.5,
+-- T1… ») : une rubrique par palier, juste avant l'équipement ; origine des ensembles d'EnsemblesData.lua → rubrique
+local SETS = { { "set-t0", "T0" }, { "set-t05", "T0.5" }, { "set-t1f", "T1 Forever" }, { "set-t1", "T1" }, { "set-t2", "T2" }, { "set-t3", "T3" },
+  { "set-zg", "Zul'Gurub" }, { "set-aq", "Ahn'Qiraj" }, { "set-pvpr", "JcJ rare" }, { "set-pvpe", "JcJ épique" }, { "set-pvp14", "JcJ rang 14" },
+  { "set-other", "Autres ensembles" } }
+local SET_LABEL = {}
+for _, o in ipairs(SETS) do SET_LABEL[o[1]] = o[2] end
+local SUB_KEY = { ["Ensemble de donjon 1"] = "set-t0", ["Ensemble de donjon 2"] = "set-t05", ["Palier 1 de Forever"] = "set-t1f",
+  ["Palier 1 · Cœur du Magma"] = "set-t1", ["Palier 2 · Repaire de l'Aile noire"] = "set-t2", ["Palier 3 · Naxxramas"] = "set-t3",
+  ["Zul'Gurub"] = "set-zg", ["Ruines d'Ahn'Qiraj"] = "set-aq", ["Temple d'Ahn'Qiraj"] = "set-aq",
+  ["Rangs 7 à 10 (rare)"] = "set-pvpr", ["Rangs 12 et 13 (épique)"] = "set-pvpe", ["Armes du rang 14"] = "set-pvp14" }
+local function setsOn() return ns.ConfortOn and ns:ConfortOn("bagSets") end
+local setKey, setOf -- (rubrique et ensemble de chaque pièce, lus une fois)
+local function readSets()
+  setKey, setOf = {}, {}
+  for _, s in ipairs(ns.SET_CATALOG or {}) do
+    for _, id in ipairs(s.i) do
+      if not setKey[id] then setKey[id], setOf[id] = SUB_KEY[s.sub] or "set-other", s.id end
+    end
+  end
+  -- (un jeton va avec les pièces qu'il donne)
+  for piece, token in pairs(ns.TOKEN_ITEMS or {}) do
+    local k = setKey[piece]
+    if k and k ~= "set-other" and not setOf[token] then setKey[token] = k end
+  end
+end
+-- Un ensemble sans palier ne quitte pas « Lié quand équipé » : tant qu'elle n'est pas liée, la pièce est surtout à vendre
+local function setCat(cat, id)
+  if not id or (cat ~= "equip" and cat ~= "boe" and cat ~= "other") or not setsOn() then return cat end
+  if not setKey then readSets() end
+  local k = setKey[id]
+  if not k or (k == "set-other" and cat ~= "equip") then return cat end
+  return k
+end
+-- Ordre dans une rubrique : ensemble par ensemble, puis qualité, puis objet
+local function bySet(a, c)
+  local x, y = setOf and setsOn() and setOf[a.id] or 0, setOf and setsOn() and setOf[c.id] or 0
+  if x ~= y then return x < y end
+  if a.q ~= c.q then return a.q > c.q end
+  if a.id ~= c.id then return a.id < c.id end
+  if a.bag ~= c.bag then return a.bag < c.bag end
+  return a.slot < c.slot
+end
 local function mine()
   local c = ns.ConfortChar()
   local t = type(c.bagSections) == "table" and c.bagSections or {}
@@ -52,10 +95,15 @@ end
 -- Rubriques dans l'ordre montré : { clé, nom, custom = true pour les tiennes }
 local function sections()
   local t, edit, out, seen = mine(), editOn(), {}, {}
+  local sets, own = setsOn(), {}
+  if edit then for _, k in ipairs(t.order) do own[k] = true end end
   local function add(k)
     if seen[k] then return end
-    local lab = LABEL[k] or (edit and t.custom[k])
-    if lab then seen[k] = true; out[#out + 1] = { k, lab, custom = LABEL[k] == nil or nil } end
+    -- (les ensembles juste avant l'équipement, sauf ceux que tu as déplacés)
+    if k == "equip" and sets then for _, o in ipairs(SETS) do if not own[o[1]] then add(o[1]) end end end
+    local fixed = LABEL[k] or (sets and SET_LABEL[k])
+    local lab = fixed or (edit and t.custom[k])
+    if lab then seen[k] = true; out[#out + 1] = { k, lab, custom = not fixed or nil } end
   end
   if edit then for _, k in ipairs(t.order) do add(k) end end
   for _, o in ipairs(ORDER) do add(o[1]) end
@@ -75,7 +123,7 @@ local carry, fresh, slotCat, held = false, {}, {}, nil -- slotCat : rubrique de 
 -- Rubrique où va un objet : celle où tu l'as rangé, sinon la sienne ; une rubrique cachée part dans « Autres »
 local function placed(cat, id, t)
   local want = id and id ~= 0 and t.items[id]
-  if want and want ~= "free" and (LABEL[want] or t.custom[want]) and not t.hidden[want] then cat = want end
+  if want and want ~= "free" and (LABEL[want] or t.custom[want] or (SET_LABEL[want] and setsOn())) and not t.hidden[want] then cat = want end
   if t.hidden[cat] and cat ~= "other" then cat = "other" end
   return cat
 end
@@ -331,7 +379,7 @@ end
 -- Actions sur les rubriques (clic droit sur un titre, glisser, objet lâché)
 local layout
 local function keys() local out = {} for _, o in ipairs(sections()) do out[#out + 1] = o[1] end return out end
-local function nameOf(key) return LABEL[key] and ns.Tr(LABEL[key]) or mine().custom[key] or key end
+local function nameOf(key) local l = LABEL[key] or SET_LABEL[key]; return l and ns.Tr(l) or mine().custom[key] or key end
 local function relayout() if win and win:IsShown() and not inCombat() then layout() end end
 -- Rubrique `key` posée à la place de `target` (avant elle en remontant, après elle en descendant)
 local function moveTo(key, target)
@@ -720,8 +768,9 @@ function layout()
         if cat == "free" then free = free + 1 end
         local price, where = 0, nil
         if PRICED[cat] then price, where = shownPrice(info, cat) end
-        if info and info.itemID then natural[info.itemID] = cat end
         local cat0 = cat
+        cat = setCat(cat, info and info.itemID)
+        if info and info.itemID then natural[info.itemID] = cat end
         if edit then cat = placed(cat, info and info.itemID, t) end
         -- Montré en bas du sac plutôt que dans une case
         local kind = lowKind(info, cat0)
@@ -756,7 +805,7 @@ function layout()
       shown = shown + 1
       local i = shown
       if o[1] ~= "free" then
-        table.sort(list, function(a, c)
+        table.sort(list, o[1]:find("^set%-") and bySet or function(a, c)
           if a.q ~= c.q then return a.q > c.q end
           if a.id ~= c.id then return a.id < c.id end
           if a.bag ~= c.bag then return a.bag < c.bag end
@@ -853,7 +902,8 @@ local dirty = false
 -- Pour la banque rangée comme le sac (SacsBanque.lua) et la page « Sacs et banque »
 ns._BagParts = {
   paint = paint, done = markDone,
-  placed = function(cat, id) return editOn() and placed(cat, id, mine()) or cat end,
+  placed = function(cat, id) cat = setCat(cat, id); return editOn() and placed(cat, id, mine()) or cat end,
+  bySet = bySet,
   price = function(b, info, cat)
     local price, where = 0, nil
     if PRICED[cat] then price, where = shownPrice(info, cat) end
@@ -1011,6 +1061,6 @@ ns.ConfortWhen("bagView", function(active)
   if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
-ns.ConfortWhen({ "bagStack", "bagFreeOne", "bagSectionsEdit", "bagLowMoney", "bagLowAmmo" }, function() if win and win:IsShown() then refresh() end end)
+ns.ConfortWhen({ "bagStack", "bagSets", "bagFreeOne", "bagSectionsEdit", "bagLowMoney", "bagLowAmmo" }, function() if win and win:IsShown() then refresh() end end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end
 function ns.BagViewOpen() gameOpened() end -- (tests)
