@@ -116,7 +116,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER. Du même
   addon : l'idée de mesurer les coups sur les dégâts annoncés par le jeu, et le relevé en jeu des coups de la
-  malédiction d'agonie (quatre faibles, quatre moyens, quatre forts).
+  malédiction d'agonie (quatre faibles, quatre moyens, quatre forts) ; et l'idée de l'icône du coup de grâce qui
+  tue (ConfortCoupDeGrace.lua : force comptée au plus bas, apprise des vrais coups).
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.

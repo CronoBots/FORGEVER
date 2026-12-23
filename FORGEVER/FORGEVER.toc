@@ -105,6 +105,7 @@ ConfortCadres.lua
 ConfortMenace.lua
 DrainsData.lua
 ConfortDrains.lua
+ConfortCoupDeGrace.lua
 ConfortSacsIcones.lua
 LieuxData.lua
 ServicesData.lua

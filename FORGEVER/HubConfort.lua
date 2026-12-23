@@ -483,7 +483,7 @@ ns._SearchAlso = ALSO
 -- montré. Les réglages fins d'une aide allumée : derrière son bouton « Options ».
 local ESSENTIAL = {
   general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile", "profileByClass" },
-  combat = { "buffReminder", "threatBar", "drainPreview", "breathAlert", "hideErrors", "classColors", "trinketBar" },
+  combat = { "buffReminder", "threatBar", "drainPreview", "executeKill", "breathAlert", "hideErrors", "classColors", "trinketBar" },
   equip = { "bagArrows", "charSheet", "gearScore", "inspectGear", "setPrompt", "setBar", "durability" },
   infobulles = { "tooltip", "tooltipBis", "itemCounts", "npcLoot", "bossDrops", "tipMouse" },
   sacs = { "bagView", "bagIlvl", "bagGreyJunk", "bagsFull", "foodMenu" },

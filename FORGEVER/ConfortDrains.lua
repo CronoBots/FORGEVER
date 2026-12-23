@@ -168,6 +168,7 @@ end
 -- 0,16 % avant). Montage repris de l'addon « Does It Die » de Joe Greive (licence MIT, voir NOTICE.md), éprouvé en jeu ; le
 -- premier montage (23/12/2026) comptait sur un remplissage vide, que le jeu ne promet pas de placer.
 local SKULL, KILL, KILL_LONG = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", 16, 10000
+ns.DrainBarsOf = barsOf -- (ConfortCoupDeGrace.lua : les mêmes barres)
 local kills = {} -- barre de vie du jeu → son crâne
 local function killOf(hb)
   if kills[hb] == nil then
