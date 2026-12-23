@@ -205,6 +205,12 @@ function ns.AchSoon(a)
     end
     if closedRep[a.f] then return true end
   end
+  -- Étapes « accès d'un raid » : raid pas encore ouvert sur Forever (vu en jeu le 23/12/2026 : Cœur du Magma, Aile noire, Naxxramas)
+  local raid = type(a.id) == "string" and a.id:match("^att_(.+)$")
+  if raid and ns.AttuneState then
+    local ok, st = pcall(ns.AttuneState, ns, raid)
+    if ok and st ~= "open" then return true end
+  end
   local z = SOON_ZONE[a.id]
   if z and ns.InstanceOpen then
     local ok, open = pcall(ns.InstanceOpen, ns, z)

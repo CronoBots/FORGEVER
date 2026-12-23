@@ -623,7 +623,7 @@ local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 15
   aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100,
   scarlet = 9007962, daltome = 16544, barrow = 16871 }
 local ATT_BY_KEY
--- Accès d'une seule faction (clé des égouts de Dalaran : Horde) : jamais montré à l'autre (une guilde n'a qu'une faction)
+-- Accès d'une seule faction (aucun aujourd'hui) : jamais montré à l'autre (une guilde n'a qu'une faction)
 function ns.AttuneForMe(a)
   return not (a and a.side) or not UnitFactionGroup or UnitFactionGroup("player") == a.side
 end

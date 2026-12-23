@@ -802,7 +802,8 @@ ns.ON_BEFORE_3_10 = {
 -- à sa place, rien qui partage, rien qui change l'écran du jeu. Écrits dans sa sauvegarde neuve : les valeurs de départ
 -- (ns.DEFAULT_OPTS, « def ») ne bougent pas, et ceux qui avaient déjà l'addon gardent leurs réglages.
 ns.START_ON = { "bagArrows", "tooltip", "bossDrops", "questReward", "charSheet", "lootAlert", "destroyWarn", "buyBack",
-  "durability", "trainerAlert", "questXP", "mapZoneLevel", "homeClass", "ahTab", "updateNotes" }
+  "durability", "trainerAlert", "questXP", "mapZoneLevel", "homeClass", "ahTab", "updateNotes",
+  "rareAlert" } -- (alerte des rares : accord du 23/12/2026)
 -- Allumé au départ chez ce joueur : l'ancien départ (avant la 3.10) ou celui des nouveaux joueurs
 local startSets = {}
 function ns.StartsOn(k)

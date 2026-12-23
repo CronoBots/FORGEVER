@@ -63,7 +63,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   copier son plan, reprendre ses talents. L'ordre des points s'aligne en petites icônes sous les arbres ; l'infobulle
   d'un talent montre le texte de son rang suivant.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
-- **Quelques aides au départ, le reste au choix** : un nouveau joueur a 15 aides discrètes déjà allumées (score et
+- **Quelques aides au départ, le reste au choix** : un nouveau joueur a 16 aides discrètes déjà allumées (score et
   provenance des objets, alertes utiles, onglet de l'hôtel des ventes…), les boutons de la minicarte et le partage de sa
   fiche avec la guilde. Rien ne joue à ta place sans ton accord. Chaque fonction s'allume ou se coupe à part dans
   Réglages ; Réglages › Général › « Allumer d'un clic » allume les nouveautés ou toutes les fonctions conseillées.

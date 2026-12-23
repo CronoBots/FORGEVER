@@ -18,7 +18,7 @@ local START = {}
 for _, k in ipairs(ns.START_ON) do START[k] = true end
 local miss = {}
 for _, k in ipairs(ns.START_ON) do if not ns.ConfortRow(k) or ns:Confort(k) ~= true then miss[#miss + 1] = k end end
-check("les 15 aides conseillées : allumées d'office", #ns.START_ON == 15 and #miss == 0, table.concat(miss, " "))
+check("les 16 aides conseillées : allumées d'office", #ns.START_ON == 16 and #miss == 0, table.concat(miss, " "))
 for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare", "ahShare",
     "autoRecipes", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
   if START[k] or ns:Confort(k) == true then check("au choix du joueur : " .. k, false) end
@@ -51,7 +51,7 @@ for _, g in ipairs(ns.CONFORT_ROWS) do
   end
 end
 check("aucune autre fonction allumée au départ", #extra == 0, table.concat(extra, " "))
-check("« Réglages de départ » : les 15 aides reviennent, le reste coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
+check("« Réglages de départ » : les 16 aides reviennent, le reste coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
   and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == true and select(2, ns.ConfortDefault(ns.ConfortRow("bossDrops"))) == true)
 check("chacune se coupe, et le reste après une reconnexion", (function()
   ns:SetConfort("bossDrops", false); ns:SetConfort("tooltip", false); ns:InitDB()
@@ -59,7 +59,7 @@ check("chacune se coupe, et le reste après une reconnexion", (function()
   ns:SetConfort("bossDrops", true); ns:SetConfort("tooltip", true)
   return ok and ns.db.frozen310.bossDrops == nil
 end)())
-check("texte des réglages : les 15 aides y sont écrites", ns.SettingsText():find("c.bossDrops=b1", 1, true) and ns.SettingsText():find("o.tooltip=b1", 1, true))
+check("texte des réglages : les 16 aides y sont écrites", ns.SettingsText():find("c.bossDrops=b1", 1, true) and ns.SettingsText():find("o.tooltip=b1", 1, true))
 check("la bienvenue le dit", (function()
   for _, t in ipairs(SAID) do if t:find("aides discrètes sont déjà allumées", 1, true) then return true end end
 end)())

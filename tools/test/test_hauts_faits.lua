@@ -207,6 +207,19 @@ ns:ShowHub("home")
 check("retour à l'accueil : entrée éteinte", hub.navButtons.home.bar:IsShown() and not hub.navButtons.achievements.bar:IsShown() and hub.side == "perso")
 -- Pas encore sur Forever : faction « pas encore dans Forever » (Hydraxiens) à venir, hors du total ; une ouverte compte
 check("Hydraxiens : à venir, hors du total", ns.AchSoon(byId[955]) and not ns.AchSoon(byId[946]))
+-- Accès des raids (23/12/2026) : Cœur du Magma, Aile noire et Naxxramas pas encore ouverts, Onyxia si ; ouverts le jour venu
+do
+  local real = ns.InstanceOpen
+  local open = { [2159] = true }
+  ns.InstanceOpen = function(_, z) return open[z] or false end
+  check("accès des raids fermés : à venir", ns.AchSoon(byId.att_mc) and ns.AchSoon(byId.att_bwl) and ns.AchSoon(byId.att_naxx))
+  check("Onyxia, ouverte : à faire", not ns.AchSoon(byId.att_ony))
+  local _, _, all = ns.AchievementTotals(); open[2677] = true
+  local _, _, all2 = ns.AchievementTotals()
+  check("raid ouvert : revient à faire, et compte", not ns.AchSoon(byId.att_bwl) and all2 > all, all .. " " .. all2)
+  ns.InstanceOpen = real
+  check("vraies données : Naxxramas à venir", ns.AchSoon(byId.att_naxx) and true)
+end
 print(fails == 0 and "OK" or "")
 -- Onglet sur la fiche de personnage, sous « Statistiques » (21/12/2026)
 do
