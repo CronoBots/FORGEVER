@@ -177,6 +177,72 @@ function ns.GoTo(map, x, y, label, open)
   return done
 end
 ---------------------------------------------------------------------------
+-- Points lumineux sur la carte du monde (bêtes des Familiers, rares et coffres)
+---------------------------------------------------------------------------
+-- draw(put, carte) pose les points : put(donnée, x, y, couleur, taille) ; tip(donnée) remplit l'infobulle ; on() : quelque
+-- chose à montrer. Rend { Draw, Hook, Shown }. La carte garde ses clics : un point ne prend que le survol.
+function ns.MapDots(draw, tip, on)
+  local o, layer, dots = {}, nil, {}
+  local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
+  local function dot(i)
+    local d = dots[i]
+    if d then return d end
+    d = CreateFrame("Frame", nil, layer)
+    d.halo = d:CreateTexture(nil, "ARTWORK"); d.halo:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.halo:SetAllPoints()
+    d.core = d:CreateTexture(nil, "OVERLAY"); d.core:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.core:SetPoint("CENTER")
+    pcall(d.halo.SetBlendMode, d.halo, "ADD")
+    -- Le halo respire doucement
+    if d.halo.CreateAnimationGroup then
+      local g = d.halo:CreateAnimationGroup()
+      local a = g and g.CreateAnimation and g:CreateAnimation("Alpha")
+      if a then a:SetFromAlpha(0.65); a:SetToAlpha(0.15); a:SetDuration(1.1); g:SetLooping("BOUNCE"); g:Play() end
+    end
+    d:EnableMouse(true)
+    if d.SetMouseClickEnabled and not (InCombatLockdown and InCombatLockdown()) then pcall(d.SetMouseClickEnabled, d, false) end
+    d:SetScript("OnEnter", function(self)
+      if not self.data then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      tip(self.data)
+      GameTooltip:Show()
+    end)
+    d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    dots[i] = d
+    return d
+  end
+  function o:Draw()
+    for _, d in ipairs(dots) do d:Hide() end
+    local c = canvas()
+    if not (layer and c and WorldMapFrame:IsShown() and on()) then return end
+    local map = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+    local w, h = c:GetWidth(), c:GetHeight()
+    local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
+    if not (ns.isNum(map) and ns.isNum(w) and ns.isNum(h) and w > 0) then return end
+    z = ns.isNum(z) and z > 0 and z or 1
+    local n = 0
+    draw(function(data, x, y, col, size)
+      n = n + 1
+      local d = dot(n)
+      d.data = data
+      d:SetSize(size / z, size / z); d.core:SetSize(size * 0.42 / z, size * 0.42 / z)
+      d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
+      d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
+      d:Show()
+    end, map)
+  end
+  function o:Hook()
+    if layer or not (WorldMapFrame and canvas()) then return end
+    layer = CreateFrame("Frame", nil, canvas())
+    layer:SetAllPoints(canvas())
+    layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2) -- (au-dessus des zones explorées, qui les cachaient)
+    WorldMapFrame:HookScript("OnShow", function() o:Draw() end)
+    hooksecurefunc(WorldMapFrame, "OnMapChanged", function() o:Draw() end)
+    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Draw() end) end
+  end
+  function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
+  return o
+end
+
+---------------------------------------------------------------------------
 -- Petits outils partagés par FORGEVER et ses modules (une seule copie : 18/12/2026)
 ---------------------------------------------------------------------------
 -- Nom d'une carte du jeu (C_Map) : nil s'il ne la connaît pas (MapNameOrNil), « carte n » sinon (UiMapName)

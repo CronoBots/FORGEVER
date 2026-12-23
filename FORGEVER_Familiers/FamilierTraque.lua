@@ -185,13 +185,8 @@ end
 ---------------------------------------------------------------------------
 -- Points lumineux sur la carte du monde
 ---------------------------------------------------------------------------
-local layer, dots, hooked = nil, {}, false
-local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
-local function dotTip(self)
-  local b = self.beast
-  if not b then return end
+local function dotTip(b)
   local s = ns.PetSeen(b.id)
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:AddLine((ns.PetNpcName and ns.PetNpcName(b.id, b.en)) or b.en, 1, 0.82, 0)
   GameTooltip:AddLine(string.format(ns.FrEn("Niveau %s", "Level %s"), b.hi > b.lo and b.lo .. "-" .. b.hi or b.lo) .. (b.speed > 0 and " · " .. string.format(ns.FrEn("attaque %.1f s", "attacks every %.1f s"), b.speed) or ""), 1, 1, 1)
   local back = ns.PetRespawnText(b)
@@ -201,27 +196,6 @@ local function dotTip(self)
   if lay then GameTooltip:AddLine("Layer : " .. lay, good and 0.4 or 1, good and 1 or 0.6, 0.5) end
   local ret = ns.PetReturnText(b, s)
   if ret then GameTooltip:AddLine(ns.FrEn("Retour : ", "Return: ") .. ret, 1, 0.82, 0.3) end
-  GameTooltip:Show()
-end
-local function dot(i)
-  local d = dots[i]
-  if d then return d end
-  d = CreateFrame("Frame", nil, layer)
-  d.halo = d:CreateTexture(nil, "ARTWORK"); d.halo:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.halo:SetAllPoints()
-  d.core = d:CreateTexture(nil, "OVERLAY"); d.core:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.core:SetPoint("CENTER")
-  pcall(d.halo.SetBlendMode, d.halo, "ADD")
-  -- Le halo respire doucement
-  if d.halo.CreateAnimationGroup then
-    local g = d.halo:CreateAnimationGroup()
-    local a = g and g.CreateAnimation and g:CreateAnimation("Alpha")
-    if a then a:SetFromAlpha(0.65); a:SetToAlpha(0.15); a:SetDuration(1.1); g:SetLooping("BOUNCE"); g:Play() end
-  end
-  d:EnableMouse(true)
-  -- (la carte garde ses clics : le point ne prend que le survol)
-  if d.SetMouseClickEnabled and not (InCombatLockdown and InCombatLockdown()) then pcall(d.SetMouseClickEnabled, d, false) end
-  d:SetScript("OnEnter", dotTip); d:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  dots[i] = d
-  return d
 end
 -- Bêtes à montrer sur cette carte : celles que tu suis, et toutes les rares si tu l'as choisi
 function ns.PetDotsOn(map)
@@ -234,44 +208,17 @@ function ns.PetDotsOn(map)
   return out
 end
 local function anyDot() return ns.db and ns:IsHunter() and (ns:ConfortOn("petDots") or next(ns.PetFollows()) ~= nil) end
-function drawDots()
-  for _, d in ipairs(dots) do d:Hide() end
-  local c = canvas()
-  if not (layer and c and WorldMapFrame:IsShown() and anyDot()) then return end
-  local map = WorldMapFrame.GetMapID and num(WorldMapFrame:GetMapID())
-  local w, h = c:GetWidth(), c:GetHeight()
-  local z = WorldMapFrame.GetCanvasScale and num(WorldMapFrame:GetCanvasScale()) or 1
-  if not (map and num(w) and num(h) and w > 0) then return end
-  z = z > 0 and z or 1
-  local n = 0
-  local function put(b, x, y, col, size)
-    n = n + 1
-    local d = dot(n)
-    d.beast = b
-    d:SetSize(size / z, size / z); d.core:SetSize(size * 0.42 / z, size * 0.42 / z)
-    d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
-    d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
-    d:Show()
-  end
+local dots = ns.MapDots(function(put, map)
   for _, e in ipairs(ns.PetDotsOn(map)) do
     for _, p in ipairs(e.pts) do put(e.b, p[1], p[2], e.mine and { 1, 0.82, 0.2 } or { 0.45, 0.72, 1 }, e.mine and 24 or 18) end
     -- Là où tu l'as vue en dernier : plus grand, en vert (en rouge si elle y est morte)
     local s = ns.PetSeen(e.b.id)
     if s and s.map == map and s.x and s.y then put(e.b, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or { 0.35, 1, 0.45 }, 32) end
   end
-end
-ns._PetDots = function() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end -- (tests)
+end, dotTip, function() return anyDot() end)
+function drawDots() dots:Draw() end
+ns._PetDots = function() return dots:Shown() end -- (tests)
 ns._PetDrawDots = function() drawDots() end
-local function hook()
-  if hooked or not (WorldMapFrame and canvas()) then return end
-  hooked = true
-  layer = CreateFrame("Frame", nil, canvas())
-  layer:SetAllPoints(canvas())
-  layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2) -- (au-dessus des zones explorées, qui les cachaient)
-  WorldMapFrame:HookScript("OnShow", function() drawDots() end)
-  hooksecurefunc(WorldMapFrame, "OnMapChanged", function() drawDots() end)
-  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() drawDots() end) end
-end
 
 ---------------------------------------------------------------------------
 -- Écoute : seulement un chasseur qui suit une bête ou a allumé la traque
@@ -289,7 +236,7 @@ function refresh()
     listening = on
     for e in pairs(ON) do if on then pcall(ev.RegisterEvent, ev, e) else ev:UnregisterEvent(e) end end
   end
-  if anyDot() then hook() end
+  if anyDot() then dots:Hook() end
   drawDots()
 end
 ns._PetTrackOn = function() return listening end -- (tests)

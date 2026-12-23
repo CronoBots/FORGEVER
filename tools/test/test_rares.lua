@@ -1,0 +1,159 @@
+-- Module « Rares » (23/12/2026) : rares de chaque zone et leur butin, alerte quand l'un d'eux est proche, coffres sur la carte ;
+-- tout est coupé au départ ; ce que le jeu dit « rare » et que les données n'ont pas est retenu tout seul.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 25, faction = "Horde", name = "Drakotan" }
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local NOW = 1766400000
+GetServerTime = function() return NOW end
+UNITS = { player = { level = 25 } }
+UnitLevel = function(u) return UNITS[u] and UNITS[u].level or 0 end
+UnitGUID = function(u) return UNITS[u] and UNITS[u].guid end
+UnitName = function(u) if u == "player" then return PLAYER.name end return UNITS[u] and UNITS[u].name end
+UnitExists = function(u) return UNITS[u] ~= nil end
+UnitIsDead = function(u) return UNITS[u] and UNITS[u].dead or false end
+UnitCreatureFamily = function(u) return UNITS[u] and UNITS[u].family end
+UnitPlayerControlled = function(u) return UNITS[u] and UNITS[u].tamed or false end
+IsInInstance = function() return false end
+C_Map.GetBestMapForUnit = function() return 1413 end
+C_Map.GetPlayerMapPosition = function() return { x = 0.62, y = 0.33 } end
+C_Map.GetMapInfo = function(m) return { name = "Carte " .. m } end
+-- Carte du monde
+local child = CreateFrame("Frame"); child.GetWidth = function() return 1000 end; child.GetHeight = function() return 700 end
+WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = child }
+local shownMap = 1413
+WorldMapFrame.GetMapID = function() return shownMap end; WorldMapFrame.OnMapChanged = function() end; WorldMapFrame.GetCanvasScale = function() return 1 end
+WorldMapFrame:Show()
+hooksecurefunc = hooksecurefunc or function(t, k, f) local o = t[k]; t[k] = function(...) o(...); f(...) end end
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+local pins = {}
+local pins, notices = {}, {}
+ns.GoTo = function(map, x, y, name) pins[#pins + 1] = { map = map, x = x, y = y, name = name }; return true end
+ns.Notice = function(t) notices[#notices + 1] = tostring(t) end
+C_Map.OpenWorldMap = function() end
+UnitClassification = function(u) return UNITS[u] and UNITS[u].class or "normal" end
+UnitIsTapDenied = function(u) return UNITS[u] and UNITS[u].tapped or false end
+local function guid(id, n) return "Creature-0-4440-1-30-" .. id .. "-00001234" .. (n or "56") end
+local function rowsOf(key) local n = 0; for _, d in ipairs(WFOHubFrame.list or {}) do if d.key and d.key:find(key, 1, true) == 1 then n = n + 1 end end return n end
+local function find(fn) for _, d in ipairs(WFOHubFrame.list or {}) do if fn(d) then return d end end end
+
+-- Données
+local all = ns.RareList()
+check("plus de 300 rares", #all > 300, #all)
+local bad
+for _, r in ipairs(all) do
+  if not (r.name and r.lo > 0 and r.hi >= r.lo and #r.places > 0) then bad = r.id end
+  for _, p in ipairs(r.places) do for _, s in ipairs(p.pts) do if s[1] <= 0 or s[1] > 100 or s[2] <= 0 or s[2] > 100 then bad = r.id end end end
+end
+check("chacun a un nom, un niveau et un lieu sur la carte", bad == nil, bad)
+local chests = 0
+for m in pairs(ns.RARE_CHESTS) do for _, c in ipairs(ns.RareChests(m)) do chests = chests + #c.pts; if not c.name then bad = m end end end
+check("des centaines d'endroits à coffre, tous nommés", chests > 400 and not bad, chests)
+
+-- Rien d'allumé au départ
+check("tout coupé au départ", not ns:ConfortOn("rareAlert") and not ns:ConfortOn("rareDots") and not ns:ConfortOn("rareChests") and ns._RareOn() == false and #ns._RareDots() == 0)
+local vis = ns.RareOf(462) or all[20]
+local zone = 1413
+local r
+for _, x in ipairs(all) do if x.lo <= 25 and x.lo > 10 and #x.loot > 0 then for _, p in ipairs(x.places) do if p.map == zone then r = x end end end end
+check("un rare des Tarides avec du butin", r ~= nil)
+UNITS.nameplate1 = { guid = guid(r.id), name = r.name, level = r.lo, class = "rare" }
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("coupé : il passe sans rien", ns.RareSeen(r.id) == nil and ns._RareCard() == nil)
+
+-- Alerte
+ns:SetConfort("rareAlert", true); RunTimers()
+check("allumé : l'addon regarde", ns._RareOn() == true)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+local card = ns._RareCard()
+check("sa carte, avec son nom", card and card.title:GetText() == r.name, card and card.title:GetText())
+check("retenu : vivant, ici", ns.RareSeen(r.id) and ns.RareSeen(r.id).map == zone and not ns.RareSeen(r.id).dead)
+card:Hide(); FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("une seule alerte par quart d'heure", not card:IsShown())
+-- Tué
+UNITS.target = UNITS.nameplate1; FireEvent("PLAYER_TARGET_CHANGED"); FireEvent("UNIT_DIED", guid(r.id))
+check("tué par toi : compté", ns.RareKills(r.id) and ns.RareKills(r.id).n == 1)
+check("et son retour estimé", r.back == nil or ns.RareReturnText(r, ns.RareSeen(r.id)) ~= nil)
+FireEvent("UNIT_DIED", guid(r.id))
+check("une mort, un seul compte", ns.RareKills(r.id).n == 1)
+UNITS.target = { guid = guid(r.id, "99"), name = r.name, level = r.lo, class = "rare", tapped = true }
+FireEvent("PLAYER_TARGET_CHANGED"); FireEvent("UNIT_DIED", guid(r.id, "99"))
+check("tué par un autre : pas compté", ns.RareKills(r.id).n == 1)
+UNITS.target = nil
+-- « Seulement ceux jamais tués »
+NOW = NOW + 1000; ns:SetConfort("rareNew", true); card:Hide()
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("jamais tués seulement : pas d'alerte pour lui", not card:IsShown())
+ns:SetConfort("rareNew", false)
+-- Butin ramassé
+GetNumLootItems = function() return 1 end; GetLootSourceInfo = function() return guid(r.id) end; GetLootSlotLink = function() return "|cff1eff00|Hitem:2589::|h[Lin]|h|r" end
+local info = C_Item.GetItemInfo; C_Item.GetItemInfo = function() return "Lin", "x", 2 end
+FireEvent("LOOT_OPENED"); FireEvent("LOOT_OPENED")
+C_Item.GetItemInfo = info
+local own; for _, l in ipairs(ns.RareLoot(r)) do if l.id == 2589 then own = l.own end end
+check("butin ramassé : ajouté à sa fiche, une fois par corps", own == 1, own)
+
+-- Un rare absent des données : le jeu le dit, il est retenu ; un familier ou un monstre normal, non
+UNITS.nameplate2 = { guid = guid(999001), name = "Vieux Croc", level = 22, class = "rareelite" }
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate2")
+local new = ns.RareOf(999001)
+check("retenu tout seul, élite, avec son lieu", new and new.elite and new.places[1].map == zone and ns.db.rareLearn[999001] ~= nil)
+UNITS.nameplate3 = { guid = guid(999002), name = "Loup", level = 22, class = "normal" }; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate3")
+UNITS.nameplate4 = { guid = guid(999003), name = "Croc-Blanc", level = 22, class = "rare", tamed = true }; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate4")
+check("ni un monstre normal, ni le familier d'un joueur", ns.RareOf(999002) == nil and ns.RareOf(999003) == nil)
+
+-- Une seule carte quand la traque des Familiers prévient déjà
+local beast
+for _, x in ipairs(all) do local b = ns.PetBeast(x.id); if b and b.rare then beast = x end end
+ns:SetConfort("petTrack", true); RunTimers(); card:Hide()
+UNITS.nameplate5 = { guid = guid(beast.id), name = beast.name, level = beast.lo, class = "rare" }; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate5")
+check("bête déjà annoncée par les Familiers : pas deux cartes", not card:IsShown())
+ns:SetConfort("petTrack", false)
+-- En instance : rien
+IsInInstance = function() return true end
+UNITS.nameplate6 = { guid = guid(all[5].id), name = all[5].name, level = 10, class = "rare" }; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate6")
+check("rien en instance", ns.RareSeen(all[5].id) == nil)
+IsInInstance = function() return false end
+
+-- Points sur la carte
+ns:SetConfort("rareDots", true); RunTimers()
+local n = #ns._RareDots(); check("les rares de la zone sur la carte", n > 20, n)
+ns:SetConfort("rareChests", true); RunTimers()
+check("et les coffres", #ns._RareDots() > n + 10, #ns._RareDots())
+for _, d in ipairs(ns._RareDots()) do d._scripts.OnEnter(d) end
+ns:SetConfort("rareDots", false); ns:SetConfort("rareChests", false); RunTimers()
+check("coupés : plus un point", #ns._RareDots() == 0, #ns._RareDots())
+
+-- La page
+ns:ShowHub("rares"); local hub, S = WFOHubFrame, ns._RaresView
+check("page ouverte, sur ta zone", hub.page == "rares" and hub.list and rowsOf("rare:") > 5, rowsOf("rare:"))
+check("quatre commandes au plus", not (hub.toolButtons[5] and hub.toolButtons[5]:IsShown()))
+check("les coffres de la zone aussi", rowsOf("chest:") > 0)
+local d = find(function(x) return x.key == "rare:" .. r.id end)
+check("sa carte dit qu'il est tué", d and d.kill and d.state:find("tué", 1, true) or d and d.state:find("vu", 1, true))
+d.onClick(); check("sa fiche : butin et lieux", rowsOf("rloot:") > 0 and rowsOf("rplace:") > 0)
+find(function(x) return x.key and x.key:find("^rplace:") end).onClick()
+check("un clic pose un repère", #pins == 1 and pins[1].map ~= nil)
+S.show = "todo"; S.open = nil; ns:ShowHub("rares"); check("jamais tués : il n'y est plus", not find(function(x) return x.key == "rare:" .. r.id end))
+S.show = "good"; ns:ShowHub("rares"); local ok = true; for _, x in ipairs(hub.list) do if x.rare and not x.useful then ok = false end end; check("butin utile : seulement ceux-là", ok)
+S.show = "all"; hub.query = r.name; ns:ShowHub("rares"); check("recherche par nom, partout", find(function(x) return x.key == "rare:" .. r.id end) ~= nil)
+hub.query = "zzzz"; ns:ShowHub("rares"); check("recherche sans réponse : une phrase, pas d'erreur", hub.list and rowsOf("rare:") == 0)
+hub.query = nil
+-- Chaque zone et chaque niveau, sans erreur
+local maps = {}
+for _, x in ipairs(all) do for _, p in ipairs(x.places) do maps[p.map] = true end end
+local before = #(ns.db.errLog or {})
+for m in pairs(maps) do S.zone = m; ns:ShowHub("rares"); if not (hub.list and rowsOf("rare:") > 0) then check("zone " .. m, false) end end
+for _, l in ipairs({ 1, 15, 40, 60 }) do UNITS.player.level = l; S.zone = "lvl"; S.open = nil; ns:ShowHub("rares"); if not (hub.list and rowsOf("rare:") > 0) then check("niveau " .. l, false) end end
+check("toutes les zones et tous les niveaux, sans erreur", #(ns.db.errLog or {}) == before, ns.db.errLog and ns.db.errLog[1] and tostring(ns.db.errLog[1].m or ns.db.errLog[1]))
+UNITS.player.level = 25
+-- Depuis l'alerte
+C_Map.GetBestMapForUnit = function() return 1429 end
+ns.ShowRare(r.id); check("« Voir sa fiche » : sa zone, sa fiche ouverte", hub.page == "rares" and S.open == r.id and rowsOf("rplace:") > 0)
+-- Reconnexion : réglages, rares tués et croisés sont toujours là (l'ancien ménage de la sauvegarde ne les touche pas)
+ns:SetConfort("rareAlert", true)
+WFOHubFrame = nil
+local ns2 = LoadAddon("FORGEVER"); FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+check("à la connexion suivante, tout est gardé", ns2:ConfortOn("rareAlert") == true and ns2.RareKills(r.id) and ns2.RareOf(999001) ~= nil and ns2.RareSeen(r.id) ~= nil)
+if fails > 0 then error(fails .. " échec(s)") end
+print("RARES OK")

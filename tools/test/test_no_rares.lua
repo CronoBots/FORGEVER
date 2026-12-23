@@ -1,5 +1,6 @@
--- Détection des monstres rares et des trésors retirée de l'addon : plus d'alerte, de page, de réglage, de journal
--- ni d'envoi au site ; la sauvegarde est nettoyée. Les noms français des PNJ (sources des objets) s'apprennent
+-- Première détection des rares et trésors, retirée le 08/12/2026 : ses restes dans la sauvegarde sont nettoyés et rien n'en
+-- revient dans FORGEVER lui-même. Depuis le 23/12/2026 (demande du joueur), les rares sont un module à part, FORGEVER_Rares
+-- (test_rares.lua) : décoché, l'addon n'a plus ni page, ni réglage, ni écoute. Les noms français des PNJ (sources des objets) s'apprennent
 -- toujours en les croisant.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -12,6 +13,7 @@ WFO_DB = {
   syncRares = "WFOR1^^R;462;Vultros",
   optsV = 8,
 }
+MODULES_OFF = { FORGEVER_Rares = true }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0

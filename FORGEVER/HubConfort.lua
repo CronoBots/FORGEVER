@@ -153,7 +153,7 @@ local function topicRow(k, side)
 end
 -- Dans l'ordre du menu (21/12/2026, choix « Tout devient activable ») : un interrupteur par sujet, qu'il vienne d'un
 -- module ou non ; puis les modules sans entrée à eux dans le menu
-local TOPICS = { "gear", "upgrades", "transmog", "talents", "pets", "bags", "ah", "chars", "instances", "pvp", "profs", "cquests", "achievements", "heritage" }
+local TOPICS = { "gear", "upgrades", "transmog", "talents", "pets", "bags", "ah", "chars", "instances", "pvp", "profs", "cquests", "rares", "achievements", "heritage" }
 local TOPIC_KEY = {} -- sujet du menu → clé de son interrupteur
 local usedRows = { part("perso", "Mon personnage", "Tes pages et tes aides. Coupe ce qui ne te sert pas : ça quitte le menu, l'accueil et la recherche.") }
 do

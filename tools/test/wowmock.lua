@@ -193,7 +193,7 @@ end
 C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
 -- (ordre du jeu : FORGEVER_JcJ dépend de FORGEVER_Guilde s'il est là, OptionalDeps)
-FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ", "FORGEVER_HautsFaits", "FORGEVER_Heritage", "FORGEVER_Quetes", "FORGEVER_Familiers" }
+FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ", "FORGEVER_HautsFaits", "FORGEVER_Heritage", "FORGEVER_Quetes", "FORGEVER_Familiers", "FORGEVER_Rares" }
 function LoadAddon(dir)
   local ns = {}
   -- Les tests jouent un joueur qui avait déjà l'addon (sauvegarde d'avant la 3.10) : ce qui était allumé au départ le

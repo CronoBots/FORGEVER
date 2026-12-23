@@ -717,6 +717,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:OpenCraftList()
   elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
     ns:ShowRolls()
+  elseif cmd == "rares" then -- (module FORGEVER_Rares)
+    ns:ShowHub("rares")
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
     ns:ShowHub("reals")
   elseif (cmd == "livres" or cmd == "books") and (rest == "effacer" or rest == "clear" or rest == "reset") then

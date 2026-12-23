@@ -13,7 +13,7 @@ local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label)
 -- 1) Pas de réglage ni d'alerte à part pour les rares, même en donjon
 check("pas de réglage « boss rares » (effacé de la sauvegarde)", ns.db.opts.rareBossAlert == nil and ns.DEFAULT_OPTS.rareBossAlert == nil)
 ns:ShowHub("settings")
-ns._EachSetting(function(r) if r.key:lower():find("rareboss", 1, true) or r.key:lower():find("rarealert", 1, true) then check("réglages : pas d'alerte de rare (" .. r.key .. ")", false) end end)
+ns._EachSetting(function(r) if r.key:lower():find("rareboss", 1, true) then check("réglages : pas d'alerte de rare (" .. r.key .. ")", false) end end)
 IsInInstance = function() return true, "party" end
 UnitExists = function(u) return u == "target" or u == "player" end
 UnitGUID = function(u) if u == "target" then return "Creature-0-0-0-0-10393-0000ABCD" end return "Player-0-1" end
@@ -25,10 +25,11 @@ local banners = 0
 RaidWarningFrame = {}
 RaidNotice_AddMessage = function() banners = banners + 1 end
 CHAT = {}
+ns:SetConfort("rareAlert", true); RunTimers() -- (l'alerte des rares du monde se tait en instance)
 FireEvent("PLAYER_TARGET_CHANGED"); FireEvent("NAME_PLATE_UNIT_ADDED", "target")
 local said = false
 for _, m in ipairs(CHAT) do if m:find("rare", 1, true) then said = true end end
-check("donjon : aucun bandeau ni message de rare", banners == 0 and not said)
+check("donjon : aucun bandeau ni message de rare", banners == 0 and not said and ns._RareCard() == nil)
 check("le nom du boss est toujours appris", ns.db.npcNames and ns.db.npcNames[10393] == "Krân")
 UnitName = realUnitName
 

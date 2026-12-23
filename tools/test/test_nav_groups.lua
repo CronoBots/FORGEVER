@@ -44,7 +44,7 @@ local PAGES = {
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Quêtes de classe Réputations Livres Hauts faits Héritage", { "cquests", "reps", "books", "achievements", "heritage" } },
+  { "progress", "Quêtes de classe Rares et coffres Réputations Livres Hauts faits Héritage", { "cquests", "rares", "reps", "books", "achievements", "heritage" } },
   { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits",
     { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
@@ -114,9 +114,9 @@ check("et sur l'onglet Personnage", hub.tabButtons.char.badge:IsShown() and not 
 check("la liste de souhaits compte sur sa ligne, pas sur Améliorations", c.wish == 1 and clean(hub.navButtons.wish.badge.text._text) == "1" and hub.navButtons.upgrades.badge:IsShown() == (c.upgrades ~= nil))
 
 -- 6) Réglages › Ce que tu utilises : un interrupteur par petit sujet, celui de son module s'il en a un
-local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", cquests = "addon:FORGEVER_Quetes", pets = "addon:FORGEVER_Familiers" }
+local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", cquests = "addon:FORGEVER_Quetes", pets = "addon:FORGEVER_Familiers", rares = "addon:FORGEVER_Rares" }
 local miss = {}
-for _, k in ipairs({ "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "achievements", "heritage", "pets", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed" }) do
+for _, k in ipairs({ "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "rares", "achievements", "heritage", "pets", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed" }) do
   local r = ns.ConfortRow(SWITCH[k] or "page:" .. k)
   if not (r and r.get() == true and r.parent == (k:find("^g:") and "module:guild" or "module:perso")) then miss[#miss + 1] = k end
 end

@@ -1,0 +1,455 @@
+-- FORGEVER — rares et coffres du monde (23/12/2026, module à part) : prévient quand un monstre rare est près de toi, montre
+-- les rares et les coffres sur la carte du monde, et retient ce que tu as vu, tué et ramassé. Rien d'automatique : l'addon
+-- regarde ce que le jeu montre déjà (barres de nom, cible, souris, marques de la minicarte). Le jeu dit lui-même quel monstre
+-- est rare : un rare absent des données est retenu tout seul. Données : RaresData.lua (tools/gen_rares.py).
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Rares : la table partagée de FORGEVER, Data.lua)
+
+ns.ConfortDefine("carte", "Rares et coffres", {
+  { key = "rareAlert", label = "Alerte quand un rare est proche", desc = "Une petite carte à l'écran avec son niveau et son butin utile pour toi, dès que sa barre de nom s'affiche ou que tu passes la souris dessus.", def = false },
+  { key = "rareNew", parent = "rareAlert", label = "Seulement ceux jamais tués", desc = "Pas d'alerte pour un rare que ce personnage a déjà tué.", def = false },
+  { key = "rareSound", parent = "rareAlert", label = "Avec un son", desc = "Un son court quand la carte s'affiche.", def = true },
+  { key = "rareDots", label = "Rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où un rare peut apparaître. En gris, ceux que tu as déjà tués.", def = false },
+  { key = "rareChests", label = "Coffres sur la carte", desc = "Les endroits où un coffre du monde peut apparaître. Il n'y en a que quelques-uns à la fois.", def = false },
+})
+
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function clock() return GetServerTime and num(GetServerTime()) or time() end
+
+---------------------------------------------------------------------------
+-- Les rares (lus une fois) : ceux des données, puis ceux que tu as croisés et que les données n'ont pas
+---------------------------------------------------------------------------
+local ALL, BY = nil, {}
+local function points(s)
+  local out = {}
+  for x, y in s:gmatch("([%d.]+),([%d.]+)") do out[#out + 1] = { tonumber(x), tonumber(y) } end
+  return out
+end
+local function learnedStore()
+  if not ns.db then return {} end
+  ns.db.rareLearn = type(ns.db.rareLearn) == "table" and ns.db.rareLearn or {}
+  return ns.db.rareLearn
+end
+local function fromLearned(id, l)
+  return { id = id, en = l.n, name = l.n, lo = l.lo or 0, hi = l.hi or 0, elite = l.e, disp = 0, places = l.map and { { map = l.map, pts = l.x and { { l.x, l.y } } or {} } } or {}, loot = {}, learned = true }
+end
+local function load()
+  if ALL then return ALL end
+  ALL = {}
+  local side = UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "H" or "A"
+  for id, d in pairs(ns.RARES or {}) do
+    if not d[5]:find(side, 1, true) then -- (ami de ton camp : pas à tuer)
+      local r = { id = id, en = d[1], name = ns.LANG ~= "en" and d[2] or d[1], lo = d[3], hi = d[4], elite = d[5]:find("e", 1, true) ~= nil, green = d[5]:find("g", 1, true) ~= nil,
+        unseen = d[5]:find("?", 1, true) ~= nil, disp = d[6], places = {}, loot = {} }
+      local a, b = d[7]:match("(%d+):(%d+)")
+      if a then r.back = { tonumber(a), tonumber(b) } end
+      for map, pts in d[8]:gmatch("(%d+):([^|]+)") do r.places[#r.places + 1] = { map = tonumber(map), pts = points(pts) } end
+      for item, pct in d[9]:gmatch("(%d+):(%d+)") do r.loot[#r.loot + 1] = { id = tonumber(item), pct = tonumber(pct) } end
+      ALL[#ALL + 1] = r; BY[id] = r
+    end
+  end
+  for id, l in pairs(learnedStore()) do
+    if type(l) == "table" and str(l.n) and not (ns.RARES or {})[id] then local r = fromLearned(id, l); ALL[#ALL + 1] = r; BY[id] = r end
+  end
+  table.sort(ALL, function(x, y) if x.lo ~= y.lo then return x.lo < y.lo end return x.id < y.id end)
+  return ALL
+end
+function ns.RareList() return load() end
+function ns.RareOf(id) load(); return BY[tonumber(id) or 0] end
+-- Butin connu : celui des données, et ce que tu as vraiment ramassé dessus (own = nombre de fois)
+function ns.RareLoot(r)
+  local out, at = {}, {}
+  for _, l in ipairs(r.loot) do local e = { id = l.id, pct = l.pct }; out[#out + 1] = e; at[l.id] = e end
+  for item, n in pairs(ns.db and type(ns.db.rareLoot) == "table" and ns.db.rareLoot[r.id] or {}) do
+    local e = at[item]
+    if not e then e = { id = item, pct = 0 }; out[#out + 1] = e end
+    e.own = n
+  end
+  return out
+end
+-- Coffres d'une carte : { { kind, pts } }
+function ns.RareChests(map)
+  local out = {}
+  for k, pts in ((ns.RARE_CHESTS or {})[map] or ""):gmatch("(%d+):([^|]+)") do
+    local d = ns.RARE_CHEST_KINDS[tonumber(k)]
+    out[#out + 1] = { name = ns.LANG ~= "en" and d[2] or d[1], pts = points(pts) }
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Ce que tu as vu (par royaume) et tué (par personnage)
+---------------------------------------------------------------------------
+local function seenStore()
+  local k = str(GetRealmName and GetRealmName()) or "?"
+  ns.db.rareSeen = type(ns.db.rareSeen) == "table" and ns.db.rareSeen or {}
+  ns.db.rareSeen[k] = type(ns.db.rareSeen[k]) == "table" and ns.db.rareSeen[k] or {}
+  return ns.db.rareSeen[k]
+end
+function ns.RareSeen(id) return ns.db and seenStore()[id] or nil end
+local function kills()
+  local c = ns.ConfortChar()
+  c.rareKills = type(c.rareKills) == "table" and c.rareKills or {}
+  return c.rareKills
+end
+-- { n = combien de fois, t = la dernière } ; nil : jamais
+function ns.RareKills(id) return kills()[id] end
+local function span(s)
+  if s < 5400 then return string.format("%d min", math.max(1, math.floor(s / 60 + 0.5))) end
+  if s < 172800 then return string.format("%d h", math.floor(s / 3600 + 0.5)) end
+  return string.format(ns.FrEn("%d j", "%d d"), math.floor(s / 86400 + 0.5))
+end
+function ns.RareRespawnText(r)
+  if not r.back then return nil end
+  if span(r.back[1]) == span(r.back[2]) then return span(r.back[1]) end
+  return span(r.back[1]) .. ns.FrEn(" à ", " to ") .. span(r.back[2])
+end
+function ns.RareSeenText(s)
+  local ago = clock() - s.t
+  local when = ago < 60 and ns.FrEn("à l'instant", "just now") or string.format(ns.FrEn("il y a %s", "%s ago"), span(ago))
+  return (s.dead and ns.FrEn("mort ", "dead ") or ns.FrEn("vivant ", "alive ")) .. when
+end
+-- Mort à une heure connue : quand il peut revenir
+function ns.RareReturnText(r, s)
+  if not (s and s.dead and r.back) then return nil end
+  local from, to, now = s.dead + r.back[1], s.dead + r.back[2], clock()
+  if now >= to then return ns.FrEn("il devrait être revenu", "it should be back") end
+  if now >= from then return ns.FrEn("il peut déjà être revenu", "it may already be back") end
+  return string.format(ns.FrEn("pas avant %s", "not for %s"), span(from - now))
+end
+
+---------------------------------------------------------------------------
+-- Vu, mort, ramassé
+---------------------------------------------------------------------------
+local dots -- (points de la carte : ns.MapDots, Commun.lua)
+local function redraw() if dots then dots:Draw() end end
+local told, mine = {}, {} -- [monstre] = heure de l'alerte ; [identifiant] = combattu par toi
+local function npcOf(guid)
+  guid = str(guid)
+  local id = guid and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-%x+$")
+  return tonumber(id)
+end
+local function myPlace()
+  local ok, map = pcall(C_Map and C_Map.GetBestMapForUnit or function() end, "player")
+  map = ok and num(map)
+  if not map then return nil end
+  local ok2, p = pcall(C_Map.GetPlayerMapPosition or function() end, map, "player")
+  if not (ok2 and type(p) == "table") then return map end
+  local x, y = p.x, p.y
+  if p.GetXY then x, y = p:GetXY() end
+  if num(x) and num(y) and x > 0 then return map, math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10 end
+  return map
+end
+ns._RarePlace = myPlace
+local function mark(r, dead, map, x, y)
+  if not map then map, x, y = myPlace() end
+  local s = seenStore()[r.id] or {}
+  seenStore()[r.id] = s
+  s.t, s.dead = clock(), dead and (s.dead or clock()) or nil
+  if map then s.map, s.x, s.y = map, x, y end
+  redraw()
+end
+-- La traque des Familiers prévient déjà pour cette bête : une seule carte
+local function petsTellIt(id)
+  if not (ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end
+  local b = ns.PetBeast(id)
+  return b ~= nil and (ns.PetFollows()[id] == true or (b.rare and ns:ConfortOn("petTrack"))) or false
+end
+local showCard
+local function announce(r, unit)
+  if not ns:ConfortOn("rareAlert") or petsTellIt(r.id) then return end
+  if told[r.id] and clock() - told[r.id] < 900 then return end
+  if ns:Confort("rareNew") and ns.RareKills(r.id) then return end
+  told[r.id] = clock()
+  showCard(r, unit)
+end
+-- Le jeu dit « rare » : un monstre absent des données est retenu, et sa fiche s'ajoute à la page
+local function learn(id, unit)
+  local ok, c = pcall(UnitClassification or function() end, unit)
+  if not (ok and ns.isStr(c) and (c == "rare" or c == "rareelite")) then return nil end
+  local name, lvl = str((UnitName(unit))), num(UnitLevel(unit))
+  if not name then return nil end
+  local map, x, y = myPlace()
+  local l = { n = name, lo = lvl and lvl > 0 and lvl or nil, hi = lvl and lvl > 0 and lvl or nil, e = c == "rareelite" or nil, map = map, x = x, y = y }
+  learnedStore()[id] = l
+  load()
+  local r = fromLearned(id, l)
+  ALL[#ALL + 1] = r; BY[id] = r
+  return r
+end
+local function inside() local ok, i = pcall(IsInInstance or function() end); return ok and i == true end
+local function look(unit)
+  local guid = ns.SafeGUID(unit)
+  local id = npcOf(guid)
+  if not id or inside() then return end
+  local r = ns.RareOf(id)
+  if not r then
+    if (ns.RARES or {})[id] then return end -- (ami de ton camp)
+    -- (un familier garde parfois le numéro de sa bête : jamais ceux d'un joueur)
+    local ok, own = pcall(UnitPlayerControlled or function() end, unit)
+    if ok and own == true then return end
+    r = learn(id, unit)
+    if not r then return end
+  else
+    local ok, own = pcall(UnitPlayerControlled or function() end, unit)
+    if ok and own == true then return end
+  end
+  local dead = UnitIsDead and UnitIsDead(unit) == true or false
+  if unit == "target" and not dead then
+    local ok, other = pcall(UnitIsTapDenied or function() end, unit)
+    mine[guid] = not (ok and other == true) and clock() or nil
+  end
+  mark(r, dead)
+  if not dead then announce(r, unit) end
+end
+ns._RareLook = look -- (tests)
+local function killed(r)
+  local k = kills()[r.id] or { n = 0 }
+  k.n, k.t = k.n + 1, clock()
+  kills()[r.id] = k
+end
+local function died(guid)
+  local id = npcOf(guid)
+  local r = id and ns.RareOf(id)
+  if not r then return end
+  -- (pris en cible par toi dans les dix minutes, et pas à quelqu'un d'autre : il est à toi)
+  if mine[guid] and clock() - mine[guid] < 600 then
+    local ok, other = pcall(UnitIsTapDenied or function() end, "target")
+    if not (ns.SafeGUID("target") == guid and ok and other == true) then killed(r) end
+    mine[guid] = nil
+  end
+  mark(r, true)
+end
+-- Son butin, compté une fois par corps
+local opened = {}
+local function looted()
+  if not (GetLootSourceInfo and GetNumLootItems and GetLootSlotLink) then return end
+  for i = 1, num(GetNumLootItems()) or 0 do
+    local ok, guid = pcall(GetLootSourceInfo, i)
+    local id = ok and npcOf(guid)
+    local r = id and ns.RareOf(id)
+    if r and not (opened[guid] and opened[guid][i]) then
+      opened[guid] = opened[guid] or {}; opened[guid][i] = true
+      local ok2, link = pcall(GetLootSlotLink, i)
+      local item = ok2 and ns.isStr(link) and tonumber(link:match("item:(%d+)"))
+      local ok3, _, _, q = pcall(C_Item and C_Item.GetItemInfo or function() end, item or 0)
+      if item and ok3 and num(q) and q >= 2 then
+        ns.db.rareLoot = type(ns.db.rareLoot) == "table" and ns.db.rareLoot or {}
+        local l = ns.db.rareLoot[id] or {}
+        ns.db.rareLoot[id] = l
+        l[item] = (l[item] or 0) + 1
+      end
+    end
+  end
+end
+ns._RareLooted = looted -- (tests)
+-- Marques de la minicarte, quand le jeu en donne une à un rare
+local function vignettes()
+  local V = C_VignetteInfo
+  if not (V and V.GetVignettes and V.GetVignetteInfo) or inside() then return end
+  local ok, list = pcall(V.GetVignettes)
+  for _, g in ipairs(ok and type(list) == "table" and list or {}) do
+    local ok2, v = pcall(V.GetVignetteInfo, g)
+    local id = ok2 and type(v) == "table" and npcOf(v.objectGUID)
+    local r = id and ns.RareOf(id)
+    if r and not (told["v" .. id] and clock() - told["v" .. id] < 30) then
+      told["v" .. id] = clock()
+      mark(r, v.isDead == true)
+      if v.isDead ~= true then announce(r) end
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- La carte d'alerte
+---------------------------------------------------------------------------
+local card, turn = nil, 0
+local function newCard()
+  local T = ns.Theme
+  local c = CreateFrame("Button", "FORGEVERRareCard", UIParent)
+  c:SetSize(340, 96); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true)
+  local p = ns.db.rarePos
+  if p then c:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else c:SetPoint("TOP", UIParent, "TOP", 0, -200) end
+  T.shadow(c); c.box = T.box(c, "BACKGROUND", 8)
+  c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1); c.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); c.ring:SetSize(50, 50); c.ring:SetPoint("TOPLEFT", 9, -9)
+  c.face = c:CreateTexture(nil, "ARTWORK", nil, 2); c.face:SetSize(46, 46); c.face:SetPoint("CENTER", c.ring, "CENTER")
+  local function fs(kind, size)
+    local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+    T.font(t, kind, size); t:SetJustifyH("LEFT"); t:SetWordWrap(false); t:SetPoint("RIGHT", -10, 0)
+    return t
+  end
+  c.title = fs("bold", 14); c.title:SetPoint("TOPLEFT", c.ring, "TOPRIGHT", 11, -2)
+  c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -3)
+  c.loot = fs("medium", 11); c.loot:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -3)
+  local function button(label, w)
+    local b = ns.TrFS(CreateFrame("Button", nil, c, "UIPanelButtonTemplate"))
+    b:SetSize(w, 20); b:SetText(label)
+    if T.button then T.button(b) end
+    return b
+  end
+  -- « Cibler » : le bouton sécurisé du jeu posé dessus au survol (hors combat) ; c'est ton clic qui cible
+  c.target = button("Cibler", 80); c.target:SetPoint("BOTTOMLEFT", 70, 8)
+  c.target:SetScript("OnEnter", function(self) if c.who then ns.TargetOver(self, c.who, nil, true) end end)
+  c.target:SetScript("OnClick", function() if InCombatLockdown() then ns.Notice("En combat, le jeu ne permet pas de cibler d'un clic.") end end)
+  c.page = button("Voir sa fiche", 110); c.page:SetPoint("LEFT", c.target, "RIGHT", 6, 0)
+  c.page:SetScript("OnClick", function() local id = c.id; c:Hide(); if id and ns.ShowRare then ns.ShowRare(id) end end)
+  c:RegisterForClicks("LeftButtonUp"); c:RegisterForDrag("LeftButton")
+  c:SetScript("OnDragStart", c.StartMoving)
+  c:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local pt, _, rp, x, y = self:GetPoint()
+    if str(pt) and num(x) and num(y) then ns.db.rarePos = { p = pt, rp = str(rp) or pt, x = x, y = y } end
+  end)
+  c:SetScript("OnClick", function(self) self:Hide() end)
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    ns.TrAdd(GameTooltip, "Clic : fermer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return c
+end
+-- Portrait : l'unité devant toi, sinon l'apparence connue, sinon une icône
+function ns.RareFace(tex, r, unit)
+  if unit and SetPortraitTexture and pcall(SetPortraitTexture, tex, unit) then return end
+  if r.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, tex, r.disp) then return end
+  tex:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_Black")
+end
+function ns.RareLevelText(r)
+  local l = r.lo == 0 and "?" or r.hi > r.lo and r.lo .. "-" .. r.hi or tostring(r.lo)
+  return string.format(ns.FrEn("Niveau %s", "Level %s"), l) .. (r.elite and " · " .. ns.FrEn("élite", "elite") or "")
+end
+-- Ce qui t'améliore dans son butin : { { d, gain, pct } }
+function ns.RareUseful(r, n)
+  local ids = {}
+  for _, l in ipairs(ns.RareLoot(r)) do ids[#ids + 1] = l.id end
+  if #ids == 0 then return {} end
+  local ok, out = pcall(ns.UpgradesAmong, ns, table.concat(ids, ","), n or 1)
+  return ok and type(out) == "table" and out or {}
+end
+function showCard(r, unit)
+  card = card or newCard()
+  local name = unit and str((UnitName(unit))) or r.name
+  card.who, card.id = name, r.id
+  local s, a = ns.Theme.skin(), ns.Theme.accent()
+  card.box:SetColors(s.bg, a, 0.95); card.ring:SetVertexColor(a[1], a[2], a[3], 1)
+  card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); card.loot:SetTextColor(1, 0.82, 0.3)
+  ns.RareFace(card.face, r, unit)
+  card.title:SetText(name)
+  local k, lvl = ns.RareKills(r.id), num(UnitLevel and UnitLevel("player")) or 60
+  card.sub:SetText(ns.RareLevelText(r) .. " · " .. (r.lo > lvl + 3 and "|cffff7359" .. ns.FrEn("trop fort pour toi", "too strong for you") .. "|r"
+    or k and ns.FrEn("déjà tué " .. k.n .. " fois", "killed " .. ns.N(k.n, "time", "times")) or ns.FrEn("jamais tué", "never killed")))
+  local up = ns.RareUseful(r)[1]
+  card.loot:SetText(up and ns.FrEn("Utile pour toi : ", "Useful for you: ") .. ns:ItemLinkOrName(up.d.id) or r.green and ns.FrEn("Un objet vert à chaque fois", "A green item every time") or "")
+  card:Show()
+  if ns:Confort("rareSound") and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+  turn = turn + 1
+  local my = turn
+  local function later() if my == turn then if card:IsMouseOver() == true then C_Timer.After(2, later) else card:Hide() end end end
+  C_Timer.After(15, later)
+end
+ns._RareCard = function() return card end -- (tests)
+
+---------------------------------------------------------------------------
+-- Points sur la carte du monde
+---------------------------------------------------------------------------
+local GOLD, GREY, BLUE, CHEST = { 1, 0.82, 0.2 }, { 0.55, 0.55, 0.6 }, { 0.35, 1, 0.45 }, { 0.75, 0.5, 0.95 }
+local function tip(d)
+  local r = d.r
+  if d.chest then
+    GameTooltip:AddLine(d.chest, 0.8, 0.6, 1)
+    ns.TrAdd(GameTooltip, "Un coffre peut apparaître ici", 0.75, 0.75, 0.8)
+    return
+  end
+  GameTooltip:AddLine(r.name, 1, 0.82, 0)
+  GameTooltip:AddLine(ns.RareLevelText(r), 1, 1, 1)
+  local k, s = ns.RareKills(r.id), ns.RareSeen(r.id)
+  if k then GameTooltip:AddLine(ns.FrEn("Déjà tué par toi", "Already killed by you"), 0.6, 0.6, 0.62) end
+  local n = 0
+  for _, l in ipairs(ns.RareLoot(r)) do
+    n = n + 1
+    if n <= 3 then GameTooltip:AddLine("  " .. ns:ItemLinkOrName(l.id)) end
+  end
+  local back = ns.RareRespawnText(r)
+  if back then GameTooltip:AddLine(ns.FrEn("Réapparition : ", "Respawn: ") .. back, 0.75, 0.75, 0.8) end
+  if s then GameTooltip:AddLine(ns.FrEn("Vu par toi : ", "Seen by you: ") .. ns.RareSeenText(s), 0.4, 1, 0.5) end
+  local ret = ns.RareReturnText(r, s)
+  if ret then GameTooltip:AddLine(ns.FrEn("Retour : ", "Return: ") .. ret, 1, 0.82, 0.3) end
+end
+local only -- { id, map } : un rare montré depuis sa fiche, même avec les points coupés
+local function petsShowIt(id)
+  if not (ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end
+  local b = ns.PetBeast(id)
+  return b ~= nil and (ns.PetFollows()[id] == true or (b.rare and ns:ConfortOn("petDots"))) or false
+end
+local function draw(put, map)
+  if ns:ConfortOn("rareChests") then
+    for _, c in ipairs(ns.RareChests(map)) do for _, p in ipairs(c.pts) do put({ chest = c.name }, p[1], p[2], CHEST, 13) end end
+  end
+  local all = ns:ConfortOn("rareDots")
+  for _, r in ipairs(all and load() or only and { ns.RareOf(only.id) } or {}) do
+    local one = only and only.id == r.id
+    if one or not petsShowIt(r.id) then
+      for _, p in ipairs(r.places) do
+        if p.map == map then
+          local dead = ns.RareKills(r.id) ~= nil and not one
+          for _, s in ipairs(p.pts) do put({ r = r }, s[1], s[2], dead and GREY or GOLD, one and 26 or dead and 14 or 20) end
+        end
+      end
+      local s = ns.RareSeen(r.id)
+      if s and s.map == map and s.x and s.y then put({ r = r }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 30) end
+    end
+  end
+end
+local function anyDot() return ns.db ~= nil and (ns:ConfortOn("rareDots") or ns:ConfortOn("rareChests") or only ~= nil) end
+local function ensureDots()
+  if anyDot() then
+    dots = dots or ns.MapDots(draw, tip, anyDot)
+    dots:Hook()
+  end
+  redraw()
+end
+ns._RareDots = function() return dots and dots:Shown() or {} end -- (tests)
+-- Montrer un rare sur la carte : le point le plus proche de toi (sinon le premier), et tous ses autres points
+function ns.RareNearest(r)
+  local map, x, y = myPlace()
+  local best, d0
+  for _, p in ipairs(r.places) do
+    for _, s in ipairs(p.pts) do
+      local d = p.map == map and x and ((s[1] - x) ^ 2 + (s[2] - y) ^ 2) or 1e6
+      if not d0 or d < d0 then best, d0 = { p.map, s[1], s[2] }, d end
+    end
+  end
+  return best, d0 and d0 < 1e6 and math.sqrt(d0) or nil
+end
+function ns.GoRare(r, map, x, y)
+  if not map then local b = ns.RareNearest(r); if not b then return end map, x, y = b[1], b[2], b[3] end
+  only = { id = r.id }
+  ensureDots()
+  if ns.GoTo(map, x, y, r.name, true) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), r.name)) end
+  redraw()
+end
+
+---------------------------------------------------------------------------
+-- Écoute : seulement avec l'alerte ou les points allumés
+---------------------------------------------------------------------------
+local ON = { NAME_PLATE_UNIT_ADDED = look, PLAYER_TARGET_CHANGED = function() look("target") end, UPDATE_MOUSEOVER_UNIT = function() look("mouseover") end,
+  UNIT_DIED = died, LOOT_OPENED = looted, VIGNETTES_UPDATED = vignettes, VIGNETTE_MINIMAP_UPDATED = vignettes }
+local ev, listening = CreateFrame("Frame"), false
+ev:SetScript("OnEvent", function(_, event, arg)
+  local ok, err = pcall(ON[event], arg)
+  if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+end)
+local function refresh()
+  local on = ns.db ~= nil and (ns:ConfortOn("rareAlert") or ns:ConfortOn("rareDots")) or false
+  if on ~= listening then
+    listening = on
+    for e in pairs(ON) do if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end end
+  end
+  ensureDots()
+end
+ns._RareOn = function() return listening end -- (tests)
+for _, k in ipairs({ "rareAlert", "rareDots", "rareChests" }) do ns.ConfortWhen(k, function() refresh() end) end
+local start = CreateFrame("Frame")
+start:RegisterEvent("PLAYER_LOGIN")
+start:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); C_Timer.After(3, refresh) end)
