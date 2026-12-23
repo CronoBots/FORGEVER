@@ -85,11 +85,12 @@ ns.API_USED = {
   "SetOverrideBinding", "SetOverrideBindingClick", "SetPortraitTexture", "SetPortraitTextureFromCreatureDisplayID", "SetRaidSubgroup",
   "SetUnitCursorTexture", "SpellIsTargeting", "SwapRaidSubgroup", "TaxiGetNodeSlot", "TaxiRequestEarlyLanding",
   "UnitCastingInfo", "UnitClass", "UnitCreatureFamily", "UnitCreatureType", "UnitExists",
-  "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost",
-  "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsVisible", "UnitLevel",
-  "UnitName", "UnitOnTaxi", "UnitPVPName", "UnitPlayerControlled", "UnitPosition",
-  "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex",
-  "UnitStat", "UnitThreatSituation", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage",
+  "UnitFactionGroup", "UnitGUID", "UnitHealth", "UnitIsDead", "UnitIsDeadOrGhost",
+  "UnitIsGhost", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsVisible",
+  "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPVPName", "UnitPlayerControlled",
+  "UnitPosition", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace",
+  "UnitSex", "UnitStat", "UnitThreatSituation", "UnitXP", "UnitXPMax",
+  "UpdateAddOnMemoryUsage",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",

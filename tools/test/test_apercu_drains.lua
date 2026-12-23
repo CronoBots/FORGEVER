@@ -6,7 +6,7 @@ CreateFrame = function(kind, ...)
   local f = oCF(kind, ...)
   if kind == "StatusBar" then
     rawset(f, "SetValue", function(s, v) rawset(s, "_v", v) end)
-    rawset(f, "SetMinMaxValues", function(s, _, m) rawset(s, "_max", m) end)
+    rawset(f, "SetMinMaxValues", function(s, lo, m) rawset(s, "_min", lo); rawset(s, "_max", m) end)
     local t = oCF("Frame"); rawset(f, "GetStatusBarTexture", function() return t end)
   end
   return f
@@ -29,7 +29,7 @@ local boom = function() error("valeur secrète lue") end
 local SECRET = setmetatable({}, { __lt = boom, __le = boom, __add = boom, __sub = boom, __mul = boom, __div = boom })
 issecretvalue = function(v) return rawequal(v, SECRET) end
 UnitHealthMax = function() return SECRET end
-UnitHealth = function() error("la vie n'est jamais lue") end
+UnitHealth = function() return SECRET end -- (donnée telle quelle à une barre du jeu ; la lire serait une erreur)
 UnitPowerMax = function() return 3000 end
 UnitPower = function() return SECRET end
 UnitCanAttack = function() return true end
@@ -47,7 +47,12 @@ ns:SetConfort("drainPreview", true)
 FireEvent("UNIT_AURA", "nameplate1")
 local l = looks.nameplate1
 check("Morsure de serpent : 5 coups de 100 à venir, vie jamais lue", l and l.hp and l.hp._v == 500 and rawequal(l.hp._max, SECRET) and l.hp.clip:IsShown(), l and l.hp and l.hp._v)
+-- Le crâne : coupé d'office ; allumé, le jeu compare la vie du monstre à tes dégâts à venir, sans qu'elle soit lue
+check("crâne coupé d'office", ns.ConfortRow("drainKill").def == false and l.kill and not l.kill.clip:IsShown())
+ns:SetConfort("drainKill", true); l = looks.nameplate1
+check("crâne : barre graduée de tes dégâts à venir à un point de plus, la vie donnée sans être lue", l.kill.clip:IsShown() and l.kill._min == 500 and l.kill._max == 501 and rawequal(l.kill._v, SECRET), l.kill._min)
 now = 1007; tick()
+check("… suit tes dégâts restants", looks.nameplate1.kill._min == 300, looks.nameplate1.kill._min)
 check("7 secondes après : 3 coups", looks.nameplate1.hp._v == 300, looks.nameplate1.hp._v)
 DESC[13555] = "Pique la cible et lui inflige 610 points de dégâts de Nature en 15 s."
 tick(); check("force lue dans la description (talents compris)", looks.nameplate1.hp._v == 366, looks.nameplate1.hp._v)
@@ -59,6 +64,7 @@ FireEvent("UNIT_AURA", "nameplate1"); l = looks.nameplate1
 check("drain de mana : barre bleue et sa part à venir", l.bar and l.bar:IsShown() and rawequal(l.bar._v, SECRET) and l.mp and l.mp._v == 1108 and not l.hp.clip:IsShown(), l.mp and l.mp._v)
 AURAS[1] = nil; FireEvent("UNIT_AURA", "nameplate1")
 check("plus de drain : tout retiré", looks.nameplate1 == nil and not l.bar:IsShown() and not l.mp.clip:IsShown())
+check("… le crâne aussi (un drain de mana ne tue pas)", not l.kill.clip:IsShown())
 -- Débuffs cachés par le jeu : le sort que tu viens de lancer fait foi
 AURAS[1] = { spellId = SECRET, expirationTime = SECRET }
 FireEvent("UNIT_AURA", "nameplate1"); check("débuff caché, rien lancé : rien d'inventé", looks.nameplate1 == nil)

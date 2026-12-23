@@ -7,9 +7,14 @@ local ADDON, ns = ...
 -- La vie d'un monstre est cachée aux addons (UnitHealth : « SecretReturns ») : elle n'est jamais lue ni calculée ici. L'aperçu
 -- est une barre à nous, accrochée au bout de celle du jeu et remplie à l'envers ; le jeu fait la mesure (SetMinMaxValues et
 -- SetValue acceptent les valeurs cachées). Force des sorts : leur description dans le jeu, sinon DrainsData.lua.
+-- Le crâne (23/12/2026, « la mort annoncée par tes dégâts sur la durée ») : quand tes sorts en cours suffisent à tuer le
+-- monstre, un crâne à gauche de sa barre. Là aussi le jeu mesure : une petite barre invisible graduée de « tes dégâts à
+-- venir » à « un point de plus », à qui la vie du monstre est donnée sans être lue. Vide : le monstre va mourir, et le
+-- crâne accroché au bout de son remplissage est dans la fenêtre ; pleine, il en est poussé dehors.
 
 ns.ConfortDefine("combat", "Barres de vie des monstres", {
   { key = "drainPreview", label = "Aperçu de tes drains", desc = "Assombrit la vie que tes sorts en cours vont encore retirer, avec un trait là où elle s'arrêtera. Pour un drain de mana, une fine barre bleue dessous.", def = false },
+  { key = "drainKill", parent = "drainPreview", label = "Un crâne quand tes sorts suffisent à le tuer", desc = "À gauche de la barre de vie : tes sorts en cours vont finir le monstre, tu peux passer au suivant.", def = false },
 })
 
 local WHITE = "Interface\\Buttons\\WHITE8x8"
@@ -134,6 +139,32 @@ local function barsOf(unit)
   local uf = p.UnitFrame
   return type(uf) == "table" and (uf.healthBar or uf.HealthBar) or nil
 end
+-- Le crâne : une fenêtre de 16 sur 16 à gauche de la barre, une barre invisible dedans, le crâne au bout de son remplissage
+local SKULL, KILL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", 16
+local kills = {} -- barre de vie du jeu → son crâne
+local function killOf(hb)
+  if kills[hb] == nil then
+    local ok, k = pcall(function()
+      local clip = CreateFrame("Frame", nil, hb)
+      clip:SetSize(KILL, KILL); clip:SetPoint("RIGHT", hb, "LEFT", -3, 0); clip:SetClipsChildren(true); clip:SetFrameLevel(hb:GetFrameLevel() + 2)
+      local b = CreateFrame("StatusBar", nil, clip)
+      b:SetAllPoints(clip); b:SetStatusBarTexture(WHITE); b:SetStatusBarColor(0, 0, 0, 0)
+      b.skull = b:CreateTexture(nil, "OVERLAY"); b.skull:SetTexture(SKULL); b.skull:SetSize(KILL, KILL)
+      b.skull:SetPoint("LEFT", b:GetStatusBarTexture(), "RIGHT")
+      b.clip = clip; clip:Hide()
+      return b
+    end)
+    kills[hb] = ok and k or false
+  end
+  return kills[hb] or nil
+end
+-- hp : ce que tes sorts retireront encore. La vie du monstre passe du jeu à la barre, sans être lue
+local function fillKill(k, unit, hp)
+  local ok = hp > 0 and ns:ConfortOn("drainKill") and pcall(function()
+    k:SetMinMaxValues(hp, hp + 1); k:SetValue(UnitHealth(unit))
+  end)
+  k.clip:SetShown(ok and true or false)
+end
 local segs = {} -- barre du jeu → son aperçu (les barres de nom resservent d'un monstre à l'autre)
 local mbars = {} -- barre de vie → la fine barre de mana dessous
 local function segOf(bar)
@@ -160,7 +191,7 @@ local function hide(unit)
   local l = looks[unit]
   if not l then return end
   looks[unit] = nil
-  for _, s in ipairs({ l.hp or false, l.mp or false }) do if s then s.clip:Hide() end end
+  for _, s in ipairs({ l.hp or false, l.mp or false, l.kill or false }) do if s then s.clip:Hide() end end
   if l.bar then l.bar:Hide() end
 end
 local function update(unit)
@@ -171,6 +202,8 @@ local function update(unit)
   if l and l.hb ~= hb then hide(unit); l = nil end
   if not l then l = { hb = hb, hp = segOf(hb) or false, mp = false, bar = false }; looks[unit] = l end
   if l.hp then fillSegment(l.hp, ask(UnitHealthMax, unit), hp) end
+  if l.kill == nil then l.kill = killOf(hb) or false end
+  if l.kill then fillKill(l.kill, unit, hp) end
   -- Mana : sur la barre du cadre de la cible, sinon sur la nôtre (un monstre sans mana n'en a pas)
   local pmax = ask(UnitPowerMax, unit, MANA)
   local has = mp > 0 and pmax ~= nil and (secret(pmax) or pmax > 0)
@@ -221,6 +254,7 @@ local function cast(id)
   end
   for _, unit in ipairs(units) do look(unit) end
 end
+ns.ConfortWhen("drainKill", function() if on then refresh() end end)
 ns.ConfortWhen("drainPreview", function(v)
   on = v and true or false
   if not on then
