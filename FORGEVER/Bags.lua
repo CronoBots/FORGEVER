@@ -149,6 +149,16 @@ local function auctionName(link, id)
   return ok and ns.isStr(v) and v or nil
 end
 local BAND = { [0] = 1800, [1] = 7200, [2] = 43200, [3] = 172800 } -- (durée restante approximative : 30 min, 2 h, 12 h, 48 h)
+-- Mise en vente confirmée par le jeu (Auction.lua) : gardée tout de suite, avec son prix à l'unité
+local HOURS = { 2, 8, 24 }
+function ns:NotePosted(auctionID, p)
+  if not self.db then return end
+  local r = self:MyInventory()
+  r.ah = r.ah or {}
+  auctionID = ns.isNum(auctionID) and auctionID or nil
+  for _, a in ipairs(r.ah) do if auctionID and a[4] == auctionID then a[5] = a[5] or p.p; return end end
+  r.ah[#r.ah + 1] = { p.id, p.n, time() + (HOURS[p.dur] or 24) * 3600, auctionID, p.p, auctionName(nil, p.id) }
+end
 function ns:NoteOwnedAuctions()
   local AH = C_AuctionHouse
   if not (self.db and AH and AH.GetNumOwnedAuctions) then return end
@@ -156,7 +166,8 @@ function ns:NoteOwnedAuctions()
   local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
   local unit = {} -- (prix à l'unité de chaque vente, dit par Auction.lua)
   local okO, owned = pcall(function() return ns.AHOwned and ns:AHOwned() or {} end)
-  for _, x in ipairs(okO and owned or {}) do if x.id then unit[x.id] = x.p end end
+  for _, a in ipairs(self:MyInventory().ah or {}) do if a[4] then unit[a[4]] = a[5] end end -- (prix de ta mise en vente)
+  for _, x in ipairs(okO and owned or {}) do if x.id and (x.p or 0) > 0 then unit[x.id] = x.p end end
   for i = 1, AH.GetNumOwnedAuctions() or 0 do
     local ok, a = pcall(AH.GetOwnedAuctionInfo, i)
     if ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.status ~= sold then
@@ -179,7 +190,21 @@ local SALE_DELAY = 3600 -- (une heure ; remplacé par le délai que le jeu écri
 local function salesChanged()
   if ns._BagSales then pcall(ns._BagSales) end
 end
+-- Vente annoncée par son nom seulement : le prix de ta dernière mise en vente de cet objet
+local function lastPost(text)
+  local d = ns.AHData and ns:AHData(true)
+  local best, len
+  for id, l in pairs(d and d.posts or {}) do
+    local n = l[1] and auctionName(nil, id)
+    if n and endsWith(text, n) and (not len or #n > len) then best, len = { id = id, n = l[1].n, p = l[1].p, name = n }, #n end
+  end
+  return best
+end
 function ns:NoteSale(a, eta)
+  if not a[5] and a[6] then
+    local ok, p = pcall(lastPost, a[6])
+    if ok and p then a[1], a[2], a[5], a[6] = a[1] or p.id, a[1] and a[2] or p.n, p.p, p.name end
+  end
   local r = self:MyInventory()
   r.sales = r.sales or {}
   local now, x = time(), nil

@@ -65,4 +65,27 @@ FireEvent("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère de
 o = ns:SalesPending(); check("message puis liste : une seule vente, avec son montant", #o.list == 1 and o.list[1].name == "Serre cruelle" and o.coming == 19100, #o.list .. " / " .. o.coming)
 local L = {}; local tt = { AddLine = function(_, a) L[#L + 1] = tostring(a) end, AddDoubleLine = function(_, a, b) L[#L + 1] = a .. " = " .. b end }
 ns.SalesTip(tt); check("infobulle : objet, montant, minutes", table.concat(L, "\n"):find("Serre cruelle = .*10 min") ~= nil, table.concat(L, " / "))
+-- Mise en vente depuis la fenêtre du jeu, hôtel des ventes refermé aussitôt : la vente a son montant
+do
+  hooksecurefunc = function(t, k, f) local old = t[k]; t[k] = function(...) local x = old(...); f(...); return x end end
+  local AH = C_AuctionHouse
+  for _, k in ipairs({ "PlaceBid", "StartCommoditiesPurchase", "PostItem", "PostCommodity", "ConfirmPostItem", "ConfirmPostCommodity" }) do AH[k] = function() end end
+  AH.GetNumOwnedAuctions = function() return 0 end
+  local names = { [7075] = "Essence de terre", [22] = "Bottes du vent" }
+  C_Item.GetItemID = function(loc) return loc end
+  C_Item.GetItemNameByID = function(id) return names[id] end
+  r.sales, r.ah = nil, nil
+  FireEvent("AUCTION_HOUSE_SHOW")
+  AH.PostCommodity(7075, 3, 2, 30000); FireEvent("AUCTION_HOUSE_AUCTION_CREATED", 801)
+  AH.PostItem(22, 1, 1, nil, 80000); FireEvent("AUCTION_HOUSE_AUCTION_CREATED", 802)
+  FireEvent("AUCTION_HOUSE_CLOSED")
+  check("notées dès le clic, avec leur prix", #r.ah == 2 and r.ah[1][4] == 801 and r.ah[1][5] == 30000 and r.ah[2][3] == T + 7200, #(r.ah or {}))
+  FireEvent("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère d'Essence de terre."); RunTimers()
+  o = ns:SalesPending()
+  check("vente juste après : son montant", o and #o.list == 1 and o.unknown == 0 and o.coming == 57000 + 200, o and o.coming)
+  -- La liste n'est plus là (rechargement, autre session) : le prix de ta dernière mise en vente
+  r.sales, r.ah = nil, {}
+  FireEvent("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère d'Essence de terre."); RunTimers()
+  o = ns:SalesPending(); check("sans la liste : la dernière mise en vente", o and o.coming == 57200 and o.list[1].name == "Essence de terre", o and o.coming)
+end
 print(fails == 0 and "VENTES EN ROUTE OK" or fails .. " échec(s)"); os.exit(fails == 0 and 0 or 1)

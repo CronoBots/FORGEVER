@@ -1370,10 +1370,27 @@ function ns:AHBuys() return self:AHData(true).buys or {} end
 function ns:AHDropBuy(b) for i, o in ipairs(self:AHBuys()) do if o == b then table.remove(self:AHBuys(), i) return end end end
 -- Enchère que l'on s'apprête à acheter depuis notre panneau : son vendeur est connu
 function ns.AHNoteBid(id, p, key, link, by) bids[id] = { id = key.itemID, lvl = key.itemLevel, suf = key.itemSuffix, link = link, n = 1, p = p, by = by } end
+local posted -- mise en vente qui vient de partir : notée quand le jeu la confirme
+-- Tes mises en vente, depuis notre panneau ou la fenêtre du jeu (23/12/2026, « montant inconnu alors que j'ai fait la vente
+-- juste avant ») : le prix est connu dès ton clic, sans attendre la liste de tes enchères. On écoute, rien n'est changé.
+local function hookPosts()
+  local AH = C_AuctionHouse
+  local function note(loc, dur, n, p)
+    local ok, id = pcall(C_Item.GetItemID, loc)
+    if ok and ns.isNum(id) and ns.isNum(n) then posted = { id = id, n = n, p = ns.isNum(p) and p > 0 and p or nil, dur = dur } end
+  end
+  for _, f in ipairs({ "PostCommodity", "ConfirmPostCommodity" }) do
+    if AH[f] then hooksecurefunc(AH, f, function(loc, dur, n, p) pcall(note, loc, dur, n, p) end) end
+  end
+  for _, f in ipairs({ "PostItem", "ConfirmPostItem" }) do
+    if AH[f] then hooksecurefunc(AH, f, function(loc, dur, n, _, p) pcall(note, loc, dur, n, p) end) end
+  end
+end
 local hookedBuys = false
 local function hookBuys()
   if hookedBuys or not (hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid and C_AuctionHouse.StartCommoditiesPurchase) then return end
   hookedBuys = true
+  pcall(hookPosts)
   hooksecurefunc(C_AuctionHouse, "PlaceBid", function(id, p)
     if not (ns.isNum(id) and ns.isNum(p)) or bids[id] then return end
     local ok, i = pcall(C_AuctionHouse.GetAuctionInfoByID or function() end, id)
@@ -1386,7 +1403,6 @@ local function hookBuys()
     quote = ns.isNum(id) and ns.isNum(n) and { id = id, n = n } or nil
   end)
 end
-local posted -- mise en vente qui vient de partir (ns:AHPost) : notée quand le jeu la confirme
 local function noteRows(rows)
   local low = {}
   for _, r in ipairs(rows) do
@@ -1409,7 +1425,7 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     for _, e in ipairs(READ_EVENTS) do pcall(self.UnregisterEvent, self, e) end
     wipe(asks); job = false; askFrame:Hide()
-    wipe(bids); quote = nil
+    wipe(bids); quote, posted = nil, nil
     local was = neutral
     neutral = false
     if dirty or was then
@@ -1452,12 +1468,15 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
   elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
     -- Tes cinq dernières mises en vente de cet objet
     if posted then
-      local d = ns:AHData(true)
-      d.posts = d.posts or {}
-      local l = d.posts[posted.id] or {}
-      table.insert(l, 1, { t = time(), p = posted.p, n = posted.n })
-      l[6] = nil
-      d.posts[posted.id] = l
+      if posted.p then
+        local d = ns:AHData(true)
+        d.posts = d.posts or {}
+        local l = d.posts[posted.id] or {}
+        table.insert(l, 1, { t = time(), p = posted.p, n = posted.n })
+        l[6] = nil
+        d.posts[posted.id] = l
+      end
+      if ns.NotePosted then pcall(ns.NotePosted, ns, arg, posted) end
       posted = nil
     end
   else
@@ -1573,7 +1592,7 @@ function ns:AHPost(x, qty, duration, price, confirm)
     if x.commodity then need = AH.PostCommodity(x.loc, duration, qty, price) else need = AH.PostItem(x.loc, duration, qty, nil, price) end
     if need then return "confirm" end
   end
-  posted = { id = x.id, p = price, n = qty }
+  posted = { id = x.id, p = price, n = qty, dur = duration }
   return true
 end
 function ns:AHPosts(id) local p = self:AHData(true).posts; return p and p[id] or {} end
