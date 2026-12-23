@@ -117,7 +117,17 @@ check("une fois lié : plus de prix", #(ns._BagViewGroups.boe or {}) == 0 and x 
 C_Container.GetContainerItemInfo = realInfo; ns._BagViewLayout(); G = ns._BagViewGroups
 local j20000
 for _, x in ipairs(G.junk) do if x.id == 20000 then j20000 = x end end
-check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)
+do
+    -- (23/12/2026) à côté de l'or : le total des rubriques qui montrent un prix, et elles seules
+    local sum = 0
+    for _, k in ipairs({ "junk", "craft", "boe" }) do for _, it in ipairs(G[k] or {}) do sum = sum + (it.price or 0) end end
+    local old = GetMoney; GetMoney = function() return 5940000 end
+    ns._BagViewLayout(); local s = ns._BagWindow.money:GetText()
+    check("or du sac : « (+ valeur des rubriques) »", sum > 0 and s:find("594", 1, true) == 1 and s:find("(+ " .. ns.MoneyShort(sum) .. ")", 1, true) ~= nil, s)
+    ns:SetConfort("bagMoneyPlus", false); ns._BagViewLayout(); check("réglage coupé : l'or seul", ns._BagWindow.money:GetText() == ns.MoneyShort(5940000), ns._BagWindow.money:GetText())
+    ns:SetConfort("bagMoneyPlus", true); GetMoney = old; ns._BagViewLayout()
+  end
+  check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)
 check("indice du prix : la plus grande pièce", ns.BagPriceHint(12500):find("^1|T") ~= nil and ns.BagPriceHint(250):find("^2|T.-Silver") ~= nil and ns.BagPriceHint(0) == "")
 
 

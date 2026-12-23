@@ -25,7 +25,7 @@ local function toolbar()
 end
 
 check("titre « Améliorations · BiS par emplacement »", clean(hub.pageTitle._text) == "Améliorations · BiS par emplacement")
-check("barre : la liste, la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Pour : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
+check("barre : la liste, et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Emplacement : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
   and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true), toolbar())
 local secs = sections()
 local okRanks, okMax, okNoMore, worn, wornBelow = true, true, true, 0, 0
@@ -119,11 +119,12 @@ check("filtre d'emplacement : Tête seulement", #secs == 1 and secs[1].title == 
 ns:ShowHub("home"); ns:ShowHub("upgrades")
 check("filtre oublié en quittant la page", #sections() >= 12)
 
--- Menu des spés de la barre : refermé par un clic ailleurs, et par la fermeture de la fenêtre
-local specB = hub.toolButtons[2]
+-- Liste déroulante (les sources, page Équipement) : refermé par un clic ailleurs, et par la fermeture de la fenêtre
+hub.planTab = "bis"; ns:ShowHub("gear")
+local specB = ns._PlanFrame.src
 specB._scripts.OnClick(specB)
 local menu = _G.WFOChoiceMenu
-check("menu des spés ouvert, fermable par Échap", menu and menu:IsShown() and menu.catcher and menu.catcher:IsShown())
+check("menu ouvert, fermable par Échap", menu and menu:IsShown() and menu.catcher and menu.catcher:IsShown())
 local found = false
 for _, n in ipairs(UISpecialFrames) do if n == "WFOChoiceMenu" then found = true end end
 check("… inscrit pour Échap", found)
@@ -133,5 +134,7 @@ specB._scripts.OnClick(specB)
 hub:Hide()
 for _, h in ipairs(hub._hooks.OnHide or {}) do h(hub) end
 check("fenêtre fermée : menu refermé", not menu:IsShown())
+check("liste BiS de la page Équipement : les mêmes icônes, puis cachées ailleurs", #ns._PlanFrame.who.classes == 9 and ns._PlanFrame.who:IsShown())
+hub.planTab = "up"; ns:ShowHub("gear"); check("autre onglet : sans icônes", not ns._PlanFrame.who:IsShown())
 if fails > 0 then os.exit(1) end
 print("BIS OK")

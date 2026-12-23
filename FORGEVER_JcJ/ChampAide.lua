@@ -1285,13 +1285,15 @@ local function draw()
   if on("bgHelperBases") then scanNodes(t); mergeSaid() end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t); measureRate(t) end
-  if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then
+  local say = on("bgRankSay")
+  if say or on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then
     -- (22/12/2026 : tableau relu toutes les 2 secondes, ou dès que le jeu l'a mis à jour, au lieu de chaque passage)
     if game.stale or not game.teamsAt or t - game.teamsAt >= 2 or t < game.teamsAt then
       game.ranks = game.ranks or {}; game.teamsAt, game.stale = t, nil
       scanTeams(t)
     end
   end
+  if say and ns._BGRankSay then ns._BGRankSay(game, t, TEAM_SIZE[game.map]) end -- (Parties.lua)
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   mapTimers(t)
   local list = lines(t)
@@ -1379,5 +1381,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   elseif tick and game and event == "UPDATE_BATTLEFIELD_SCORE" then game.stale = true return end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgHelperInc", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgRankSay", "bgHelperInc", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end

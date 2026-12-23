@@ -802,3 +802,44 @@ end
 -- (tests)
 ns._BGLook, ns._BGOver = look, over
 end
+
+---------------------------------------------------------------------------
+-- Rang moyen des deux camps, dit au raid au début de la partie (23/12/2026, « envoyer un message sur /raid pour donner le rang
+-- moyen de la Horde et de l'Alliance quand ils sont connus tous les deux »). Une fois par partie, et une seule fois pour le raid
+-- si plusieurs joueurs l'ont allumé. Le jeu ferme le chat aux addons une fois la partie lancée (InChatMessagingLockdown) :
+-- c'est donc pendant l'attente devant les portes ; trop tard, rien n'est tenté.
+---------------------------------------------------------------------------
+local SAY_WAIT, SAY_LATE = 20, 180 -- secondes : attente des derniers joueurs ; partie trop avancée
+local heardAt -- le même message, vu dans la discussion
+local function sayLocked()
+  local ok, v = pcall(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown or function() end)
+  return ok and v == true
+end
+function ns._BGRankSay(game, t, size)
+  if game.said then return end
+  local function done(why) game.said = why; ns.db.bgRankSay = { map = game.map, t = time(), why = why } end
+  -- (même partie après un /reload)
+  local was = ns.db.bgRankSay
+  if type(was) == "table" and was.map == game.map and was.why == "sent" and time() - (was.t or 0) < 240 then game.said = "sent"; return end
+  if heardAt and t - heardAt < 240 and heardAt >= game.started - 1 then done("heard"); return end
+  local okD, dur = pcall(C_PvP and C_PvP.GetActiveMatchDuration or function() end)
+  if okD and ns.isNum(dur) and dur > SAY_LATE or t - game.started > 600 then done("late"); return end
+  local H, A = game.teams and game.teams[0], game.teams and game.teams[1]
+  if not (H and A and H.rn > 0 and A.rn > 0) then return end
+  game.bothAt = game.bothAt or t
+  -- Presque tout le monde est là, ou assez attendu ; un petit décalage au hasard, pour ne pas parler à deux
+  local full = size and H.rn >= size * 0.8 and A.rn >= size * 0.8
+  if not full and t - game.bothAt < SAY_WAIT then return end
+  game.sayAt = game.sayAt or t + math.random(0, 30) / 10
+  if t < game.sayAt then return end
+  if ns.Restricted() then if sayLocked() then done("locked") end return end -- (combat : au passage suivant)
+  local ch, send = ns.GroupChannel(), (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  if not (ch and send) then return end
+  local msg = string.format(ns.FrEn("Rang moyen : Horde %.1f · Alliance %.1f", "Average rank: Horde %.1f · Alliance %.1f"), H.rs / H.rn, A.rs / A.rn)
+  done(pcall(send, msg, ch) and "sent" or "refused")
+end
+local sayEv = CreateFrame("Frame")
+for _, e in ipairs({ "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER" }) do pcall(sayEv.RegisterEvent, sayEv, e) end
+sayEv:SetScript("OnEvent", function(_, _, text)
+  if ns.isStr(text) and (text:find("^Rang moyen : Horde ") or text:find("^Average rank: Horde ")) then heardAt = GetTime() end
+end)

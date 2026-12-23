@@ -158,40 +158,94 @@ function ns:OtherClassBis(key)
   end
   return out
 end
--- « Pour : Précision ▾ » : ta spé, une autre de ta classe, ou celle d'une autre classe, dans une seule liste
+-- Pour quelle classe et quelle spé (23/12/2026, « au lieu de ceci je voulais ça ») : une rangée d'icônes de classes, la tienne
+-- en premier, puis les spés de la classe choisie et le nom de celle qui est affichée. Un clic au lieu d'un grand menu.
 local function short(k) local n = (ns.PROFILES[k] or {}).name; n = ns.isStr(n) and n or tostring(k); return n:match("–%s*(.+)$") or n end
-function ns._WhoLabel(class, key)
-  local _, mine = UnitClass("player")
-  return ns.FrEn("Pour : ", "For: ") .. (class ~= mine and ns.Tr(className(class)) .. " " or "") .. ns.Tr(key and short(key) or "")
-end
 function ns._WhoPick(v)
   local _, mine = UnitClass("player")
   local c, k = v:match("^(%u+):(.+)$")
   hub.topClass = c ~= mine and c or false
   hub.topSpec = (c ~= mine or k ~= ns:GetProfileKey()) and k or false
 end
-function ns._WhoEntries(class, key)
-  local _, mine = UnitClass("player")
-  local entries, own = {}, ns:GetProfileKey()
-  local function add(c, keys)
-    entries[#entries + 1] = { header = ns.Tr(className(c)) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") }
-    for _, k in ipairs(keys) do
-      entries[#entries + 1] = { c .. ":" .. k, ns.Tr(short(k)) .. (c == mine and k == own and ns.FrEn(" (ta spé)", " (your spec)") or ""), on = c == class and k == key }
-    end
-  end
-  add(mine, ns:ClassProfileKeys())
-  local n = 0
-  for _, c in ipairs(CLASS_ORDER) do
-    if c ~= mine then
-      n = n + 1
-      if n == 3 or n == 6 then entries[#entries + 1] = { column = true } end
-      add(c, classBisKeys(c))
-    end
-  end
-  return entries
+-- Plusieurs listes pour un même arbre de talents : chacune son icône
+local KEY_ICON = { WARRIOR_FURY_2H = "INV_Axe_09", PALADIN_SHOCK = "Spell_Holy_SearingLight", HUNTER_SV_WEAVE = "INV_Spear_02",
+  HUNTER_SV_MELEE = "Ability_MeleeDamage", ROGUE_COMBAT = "Spell_Shadow_RitualOfSacrifice", ROGUE_COMBAT_VENOM = "Ability_Poisons",
+  ROGUE_SUB = "Spell_Shadow_LifeDrain", ROGUE_HEMO_SF = "Ability_Stealth", MAGE_ARCANE_FIRE = "Spell_Fire_FlameBolt",
+  MAGE_FROSTFIRE = "Ability_Mage_FrostFireBolt", MAGE_FROST_AM = "Spell_Shadow_SiphonMana", WARLOCK_SMRUIN = "Spell_Shadow_ShadowBolt",
+  WARLOCK_DEMO_FIRE = "Spell_Fire_Immolation", DRUID_FERAL = "Ability_Druid_CatForm", DRUID_BEAR = "Ability_Racial_BearForm" }
+function ns._KeyIcon(k)
+  if KEY_ICON[k] then return "Interface\\Icons\\" .. KEY_ICON[k] end
+  local class = (ns.PROFILES[k] or {}).class
+  local names, tree = ns.CLASS_SPECS[class or ""], ns._TreeOfKey(k)
+  return names and tree and ns.SpecIcon({ ms = names[tree] }, class) or classIcon(class)
 end
-local function whoTool(i, class, key)
-  ns._ToolMenu(i, ns._WhoLabel(class, key), ns._WhoEntries(class, key), function(v) ns._WhoPick(v); resetScroll(); ns:ShowHub("upgrades") end).tip = "Ta spé, une autre de ta classe, ou celle d'une autre classe"
+local ICON, GAP = 28, 5
+ns.WHO_H = 2 * ICON + 8 -- hauteur des deux rangées
+-- Une barre par page (Améliorations, liste BiS de la page Équipement) ; after : ce qu'il faut redessiner après un clic
+function ns._WhoBar(parent, after)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(9 * (ICON + GAP), ns.WHO_H)
+  f.classes, f.specs = {}, {}
+  local function icon(list, i, y)
+    local b = list[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, f); list[i] = b
+    b:SetSize(ICON, ICON); b:SetPoint("TOPLEFT", (i - 1) * (ICON + GAP), y)
+    b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetAllPoints()
+    b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("TOPLEFT", 2, -2); b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.on = false; b:Show()
+    function b.Look(over)
+      b.tex:SetDesaturated(not b.on and not over); b.tex:SetAlpha((b.on or over) and 1 or 0.6)
+      local c = b.on and accent() or skin().border
+      b.edge:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    b:SetScript("OnEnter", function()
+      b.Look(true)
+      GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(b.name, 1, 0.82, 0)
+      if b.own then GameTooltip:AddLine(b.own, 0.6, 0.6, 0.6) end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() b.Look(false); GameTooltip:Hide() end)
+    b:SetScript("OnClick", function() if b.on then return end ns._WhoPick(b.pick); resetScroll(); after() end)
+    return b
+  end
+  f.name = text(f, "GameFontNormal", 14, "medium"); f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
+  function f.Fill(class, key)
+    local _, mine = UnitClass("player")
+    local own = ns:GetProfileKey()
+    local order = { mine }
+    for _, c in ipairs(CLASS_ORDER) do if c ~= mine then order[#order + 1] = c end end
+    for i, c in ipairs(order) do
+      local b = icon(f.classes, i, 0)
+      b.on, b.name, b.own = c == class, ns.Tr(className(c)), c == mine and ns.FrEn("Ta classe", "Your class") or nil
+      b.pick = c .. ":" .. tostring(c == mine and own or classBisKeys(c)[1])
+      b.tex:SetTexture(classIcon(c)); b.Look(false)
+    end
+    local keys = class == mine and ns:ClassProfileKeys() or classBisKeys(class)
+    for i, k in ipairs(keys) do
+      local b = icon(f.specs, i, -(ICON + 8))
+      b.on, b.name, b.own = k == key, ns.Tr(short(k)), k == own and ns.FrEn("Ta spé", "Your spec") or nil
+      b.pick = class .. ":" .. k
+      b.tex:SetTexture(ns._KeyIcon(k)); b.Look(false); b:Show()
+    end
+    for i = #keys + 1, #f.specs do f.specs[i]:Hide() end
+    f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.specs[#keys] or f, "RIGHT", 10, 0); f.name:SetPoint("RIGHT", f.right or f, "RIGHT", 0, 0)
+    f.name:SetText(key and ns.Tr(short(key)) or ""); f.name:SetTextColor(rgb(accent()))
+    f:Show()
+  end
+  return f
+end
+local whoBar
+local function whoTool(class, key)
+  if not whoBar then
+    whoBar = ns._WhoBar(hub.body, function() ns:ShowHub("upgrades") end)
+    whoBar:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
+    whoBar.right = hub.scroll -- (le nom s'arrête où finit la liste)
+    ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}; ns._EXTRA_VIEWS.who = whoBar; ns._WhoFrame = whoBar
+  end
+  whoBar.Fill(class, key)
+  placeList(LIST_TOP - ns.WHO_H - 8)
 end
 local function otherClassBisPage(class)
   local keys = classBisKeys(class)
@@ -204,7 +258,7 @@ local function otherClassBisPage(class)
   hub.pageTitle:SetText("Améliorations · BiS par emplacement")
   hub.pageSub:SetText(className(class) .. " " .. specName .. " : le choix des sources de confiance, emplacement par emplacement.")
   clearToolbar()
-  whoTool(1, class, key)
+  whoTool(class, key)
   local list = {}
   for _, g in ipairs(key and ns:OtherClassBis(key) or {}) do
     list[#list + 1] = { header = g.label }
@@ -239,7 +293,7 @@ local function bisPage()
     " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
   clearToolbar()
   ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
-  whoTool(2, myClass, key)
+  whoTool(myClass, key)
   -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
   local want, slotLabel = nil, "tous"
   if hub.filterSlot then
@@ -252,7 +306,7 @@ local function bisPage()
       end
     end
   end
-  toolButton(3, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
+  toolButton(2, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do

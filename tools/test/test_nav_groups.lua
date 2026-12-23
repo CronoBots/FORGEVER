@@ -154,7 +154,16 @@ do
   local function reset() for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):find("Réinitialiser", 1, true) then return b end end end
   for _, k in ipairs({ "upgrades", "lookup", "sets", "transmog", "learn", "favor" }) do ns:ShowHub(k); check(k .. " : rien à réinitialiser au départ", not reset()) end
   ns:ShowHub("upgrades")
-  PickChoice(hub.toolButtons[2], "Givre"); check("« Pour » : une autre classe d'un clic", hub.topClass == "MAGE" and ToolText(hub.toolButtons[1]):find("Givre", 1, true) ~= nil and reset() ~= nil, ToolText(hub.toolButtons[1]))
+  local function pick(list, name) for _, b in ipairs(ns._WhoFrame[list]) do if b:IsShown() and (b.name:find(name, 1, true) or b.pick:find("^" .. name:upper() .. ":")) then b._scripts.OnClick(b) return b end end end
+  local seen, dup = {}, nil
+  for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
+    seen = {}; for _, k in ipairs(ns._ClassBisKeys(c)) do local i = ns._KeyIcon(k); if seen[i] or i:find("ClassIcon", 1, true) then dup = k end; seen[i] = true end
+  end
+  check("chaque spé a son icône à elle", not dup, dup)
+  check("icônes : ta classe en premier, allumée, avec les neuf", #ns._WhoFrame.classes == 9 and ns._WhoFrame.classes[1].on and ns._WhoFrame.classes[1].own ~= nil)
+  pick("classes", "Mage"); check("clic sur une classe : sa première spé", hub.topClass == "MAGE" and ns._WhoFrame:IsShown() and ns._WhoFrame.specs[1].on, hub.topClass)
+  pick("specs", "Givre"); check("puis une de ses spés d'un clic", hub.topClass == "MAGE" and tostring(hub.topSpec):find("FROST") and ns._WhoFrame.name:GetText():find("Givre", 1, true) ~= nil and reset() ~= nil, hub.topSpec)
+  ns:ShowHub("best3"); check("autre vue : les icônes partent", not ns._WhoFrame:IsShown()); ns:ShowHub("upgrades"); pick("classes", "Mage")
   reset()._scripts.OnClick(reset()); check("« Réinitialiser » : ta spé, et le bouton part", not hub.topClass and not hub.topSpec and not reset())
   ns:ShowHub("lookup"); ns._LookFilters.slot = "head"; ns:ShowHub("lookup"); check("un emplacement choisi : le bouton est là", reset() ~= nil)
   reset()._scripts.OnClick(reset()); check("remis à zéro", ns._LookFilters.slot == false and not reset())

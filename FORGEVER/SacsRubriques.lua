@@ -561,12 +561,18 @@ end
 local function fill(b, x, s)
   b.x = x; b.icon:SetTexture(x.icon); b.text:SetText(s); b.w = 18 + textW(b.text); b:SetWidth(b.w); b:Show()
 end
+-- Ton or, puis entre parenthèses ce que valent les rubriques affichées avec un prix (Inutile, Artisanat, Lié quand équipé ;
+-- 23/12/2026, « ajoute (+ xxx) en prenant en compte les po des autres catégories que j'ai affichées »)
+local bagWorth = 0
+local function setMoney()
+  if not (win.money and GetMoney) then return end
+  local m, plus = GetMoney(), ""
+  if bagWorth > 0 and ns:ConfortOn("bagMoneyPlus") then plus = " |cffa8a8a8(+ " .. ns.MoneyShort(bagWorth) .. ")|r" end
+  win.money:SetText(ns.MoneyShort(m) .. plus)
+end
 -- Dessine le bas du sac ; donne la hauteur en plus quand tout ne tient pas sur une ligne
 local function drawLow()
-  if win.money and GetMoney then
-    local m = GetMoney()
-    win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m))
-  end
+  setMoney()
   local ammo, stack = sorted(low.ammo), nil
   if lowOn("ammo") and (#ammo > 0 or low.slots > 0) then
     local total = 0
@@ -701,6 +707,7 @@ function layout()
   for _, h in ipairs(heads) do h:Hide() end
   for _, b in ipairs(hits) do b:Hide() end
   local shown = 0
+  bagWorth = 0
   for _, o in ipairs(list0) do
     local list = groups[o[1]]
     if #list > 0 or (o.custom and not t.hidden[o[1]] and (carry or fresh[o[1]] or wearText(o[1]) == "back")) then
@@ -719,6 +726,7 @@ function layout()
       local total, slots = 0, 0
       for _, x in ipairs(list) do if x.id ~= 0 or o[1] == "free" then slots = slots + 1 end end
       for _, x in ipairs(list) do total = total + (x.price or 0) end
+      bagWorth = bagWorth + total
       -- Plus compact (19/12/2026, « optimise ») : une case par objet, le nombre total dessus (14 piles de flèches : une
       -- case) ; les places libres en une seule case, leur nombre dessus (on y lâche un objet comme dans une place libre)
       if o[1] == "free" and freeOne then
@@ -871,7 +879,8 @@ local function create()
     if e == "BAG_UPDATE_COOLDOWN" then each(function(b, bag, slot) pcall(b.UpdateCooldown, b, true); fixCooldown(b, bag, slot) end) return end
     if e == "CURRENCY_DISPLAY_UPDATE" then if lowOn("marks") then refreshSoon() end return end
     if e == "PLAYER_MONEY" then
-      if win.money and GetMoney then local m = GetMoney(); win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m)) end
+      -- (l'or change de largeur : les monnaies à sa gauche suivent)
+      drawLow()
       return
     end
     if e == "INVENTORY_SEARCH_UPDATE" or e == "MERCHANT_SHOW" or e == "MERCHANT_CLOSED" then each(paint); return end

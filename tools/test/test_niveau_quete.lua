@@ -25,12 +25,12 @@ local first, want
 for _, r in ipairs(ns._PlanLists.bis()) do if r.id then first = first or r end end
 want = ns:OtherClassBis("ROGUE_SUB")[1].items[1].id
 check("liste BiS du voleur Finesse", first and first.id == want and first.right:find("^BiS"), first and first.id)
-check("bouton : la classe et la spé", ns._WhoLabel("ROGUE", "ROGUE_SUB"):find("Finesse", 1, true), ns._WhoLabel("ROGUE", "ROGUE_SUB"))
+ns:ShowHub("upgrades"); check("barre : le nom de la spé", ns._WhoFrame.name:GetText():find("Finesse", 1, true), ns._WhoFrame.name:GetText())
 local pre = ns:OtherClassBis("ROGUE_SUB"); ns:SetBisMode("raid"); local raid = ns:OtherClassBis("ROGUE_SUB"); ns:SetBisMode("pre")
 local diff = false
 for i, g in ipairs(raid) do if not pre[i] or pre[i].items[1].id ~= g.items[1].id then diff = true end end
 check("objectif Raid : la liste de raid de l'autre classe", diff)
-local n = 0; for _, e in ipairs(ns._WhoEntries("HUNTER", ns:GetProfileKey())) do if e.header then n = n + 1 end end
+local n = #ns._WhoFrame.classes
 check("toutes les classes au choix", n == 9, n)
 ns._WhoPick("HUNTER:" .. ns:GetProfileKey())
 check("retour à ta spé", #ns._PlanLists.bis() > 0)

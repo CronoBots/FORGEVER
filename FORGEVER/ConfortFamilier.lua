@@ -54,6 +54,7 @@ ns.ConfortDefine("jcj", "Pendant la partie", {
   { key = "bgHelperScore", hide = noJcJ, parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, et le temps avant la fin quand il devient sûr : dans la dernière minute et demie.", def = true },
   { key = "bgHelperAllies", hide = noJcJ, parent = "bgHelperBases", label = "Alliés sur place", desc = "Sous chaque temps, combien des tiens sont près de la base. En orange quand l'adversaire la prend et que personne n'y est.", def = true },
   { key = "bgHelperTeams", hide = noJcJ, parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes, rang moyen, totaux et objectifs de chaque camp, d'après le tableau des scores.", def = true },
+  { key = "bgRankSay", hide = noJcJ, parent = "bgHelper", label = "Dire le rang moyen au raid", desc = "Au début de la partie, un message au raid avec le rang moyen de la Horde et de l'Alliance, dès que les deux sont connus. Une seule fois par partie.", def = false },
   { key = "bgHelperThreat", hide = noJcJ, parent = "bgHelper", label = "Joueurs à surveiller", desc = "Le soigneur adverse qui soigne le plus et l'adversaire qui a le plus de coups fatals.", def = true },
   { key = "bgHelperMe", hide = noJcJ, parent = "bgHelper", label = "Ta partie", desc = "Tes coups fatals, victoires, morts, honneur, dégâts et soins, et ta place dans ton camp.", def = true },
 })

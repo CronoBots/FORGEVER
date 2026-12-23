@@ -296,11 +296,7 @@ local function build()
   v.lvl = text(f, "GameFontHighlight", 12); v.lvl:SetText("Niveau"); v.lvl:SetPoint("RIGHT", v.lo, "LEFT", -8, 0)
   v.find = ns._SearchField(f, BODY_W - X, "Nom, boss, donjon ou métier…", function() return f:IsShown() end, function(q) P.q = ns.Fold(q or ""); P.raw = q or ""; resetScroll(); ns._PlanList() end)
   v.find:SetPoint("TOPLEFT", 0, -34)
-  v.who = makeButton(f, "", 250, 26, function(self)
-    local class, key = who()
-    openChoiceMenu(self, ns._WhoEntries(class, key), function(x) ns._WhoPick(x); filtered() end)
-  end)
-  v.who:SetPoint("TOPRIGHT", 0, -34)
+  v.who = ns._WhoBar(f, filtered); v.who:SetPoint("TOPLEFT", 0, -68); v.who.right = f
   v:Hide()
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   ns._EXTRA_VIEWS.gearPlan = v -- (cachée avec les autres quand la page change)
@@ -348,13 +344,8 @@ function ns._PlanBar()
     b:SetActive(b.key == tab)
   end
   v.bar:SetShown(tab ~= "detail")
-  -- (liste BiS : pour quelle classe et quelle spé, à droite de la recherche)
-  local bis = tab == "bis"
-  v.who:SetShown(bis); v.find:SetWidth(BODY_W - X - (bis and 258 or 0))
-  if bis then
-    local class, key, own = who()
-    v.who:SetLabel(ns._WhoLabel(class, key) .. " ▾"); v.who:SetActive(not own or key ~= ns:GetProfileKey())
-  end
+  -- (liste BiS : pour quelle classe et quelle spé, sous la recherche)
+  if tab == "bis" then v.who.Fill(who()) else v.who:Hide() end
   v.all:SetActive(not slot)
   v.slot:SetText(slot and slotLabel(slot) or ""); v.slot:SetTextColor(rgb(accent()))
   local name = SRC[1][2]
@@ -505,7 +496,7 @@ function ns._PlanDraw()
     return
   end
   hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", X, LIST_TOP - TAB_H - 78); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", X, LIST_TOP - TAB_H - 78 - (tabNow() == "bis" and ns.WHO_H + 8 or 0)); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   hub.scroll:Show()
   ns._PlanList()
 end
