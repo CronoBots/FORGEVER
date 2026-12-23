@@ -18,14 +18,16 @@ Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce
 
 ---
 
-**À créer, après accord sur les textes** (23/12/2026) : forum `#✨・features` dans START HERE, un sujet par partie de l'addon.
+**En ligne depuis le 23/12/2026** : forum `#✨・features` dans START HERE, un sujet par partie de l'addon (11, le premier épinglé).
 Textes : `features.md`. Seule l'équipe ouvre un sujet, tout le monde répond ; les mêmes thèmes en étiquettes dans #ideas.
+Tri par date de création : pour garder l'ordre, un nouveau sujet arrive en haut.
 
 ## 1. Plan du serveur
 
 | Catégorie | Salon | Type | Qui écrit |
 | --- | --- | --- | --- |
 | START HERE | #👋・welcome | Texte | Équipe |
+| | #✨・features | Forum : un sujet par partie de l'addon | Équipe ; tout le monde répond |
 | | #📢・announcements | Annonces (les guildes peuvent le suivre) | Équipe |
 | | #📜・rules | Texte (salon des règles de Community) | Équipe |
 | | 📥 Downloads: 231 | Vocal fermé : le compteur de téléchargements | Bot FORGEVER |
@@ -40,7 +42,7 @@ Textes : `features.md`. Seule l'équipe ouvre un sujet, tout le monde répond ; 
 | STAFF (privée) | #mod-log | Texte : nouvelles de Discord, alertes AutoMod et de sécurité | Developer, Moderator |
 | | #testers | Texte | + Tester |
 
-Identifiants utiles : #help `1581274218639659088`, #ideas `1581275003050131598`, #screenshots `1581274080802246796`,
+Identifiants utiles : #features `1585352334324793534`, #help `1581274218639659088`, #ideas `1581275003050131598`, #screenshots `1581274080802246796`,
 #announcements `1581277469913124894`, #rules `1581273178825822289`, #welcome `1581237785711480974`,
 #general `1581273419490664510`, #international `1581283484805243061`, #discussion `1581275914862596187`,
 #mod-log `1581276128767778907`, #testers `1581276161663701023`, compteur `1581298160221814854`.
@@ -83,6 +85,7 @@ ni d'événements. Bannir reste à toi seul.
 | Où | @everyone | Rôles en plus |
 | --- | --- | --- |
 | START HERE | Envoyer des messages ✗, Écrire dans les fils ✗, Créer des fils ✗ | Moderator : Envoyer ✓ |
+| #features | comme START HERE, mais Écrire dans les sujets ✓ | |
 | COMMUNITY, HELP & IDEAS, VOICE | par défaut | |
 | FRANÇAIS | Voir ✗ | Français, Moderator : Voir ✓ |
 | STAFF | Voir ✗ | Developer, Moderator : Voir ✓ ; #testers : + Tester |
@@ -92,7 +95,8 @@ Pour une catégorie, les salons suivent ses permissions (« Synchroniser » si D
 Étiquettes des forums marquées 🔒 : seuls les modérateurs peuvent les mettre.
 - **#help** : Question · Bug · Français · Gear · Auction House · Professions · Dungeons & Raids · Guild ·
   Solved 🔒 · Fix coming 🔒. Une étiquette est obligatoire pour publier.
-- **#ideas** : Français · Planned 🔒 · Done 🔒 · Declined 🔒. Réaction par défaut : 👍.
+- **#ideas** : Français · Planned 🔒 · Done 🔒 · Declined 🔒 · Gear · Équipement, Talents, Bags · Sacs, Dungeons · Donjons, PvP · JcJ,
+  Crafting · Métiers, Pets · Familiers, Quests · Quêtes, Helpers · Aides, Guild · Guilde. Réaction par défaut : 👍.
 
 ## 5. Sécurité
 

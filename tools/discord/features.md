@@ -1,10 +1,10 @@
 # Forum Discord « ✨・features » : un sujet par partie de l'addon
 
-Demandé le 23/12/2026. Forum dans START HERE, après #welcome : l'équipe ouvre les sujets, tout le monde répond.
+En ligne depuis le 23/12/2026. Forum dans START HERE, après #welcome : l'équipe ouvre les sujets, tout le monde répond.
 Description générale, sans numéro de version : les nouveautés vont dans #announcements. Seulement ce qui est publié (3.12.0).
 Chaque sujet : un premier message en anglais, une réponse en français juste après (2 000 caractères au plus chacun),
 puis une ou deux images quand les captures seront prêtes. Le premier sujet est épinglé.
-À ajouter quand la version suivante sera publiée : la banque rangée comme les sacs, et le classement entre tous les joueurs.
+À ajouter quand la version suivante sera publiée : la banque rangée comme les sacs, l'équipement rangé par ensemble, et le classement entre tous les joueurs.
 
 ## Consigne du forum
 
