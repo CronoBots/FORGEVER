@@ -137,7 +137,7 @@ ns:SetConfort("page:wish", true)
 do
   local function views() local b, t = hub.toolButtons[0], {}; if not (b and b:IsShown()) then return "" end
     for _, x in ipairs(b.segs) do if x._shown then t[#t + 1] = (x.active and "*" or "") .. clean(x.text._text) end end return table.concat(t, " ") end
-  for _, v in ipairs({ { "upgrades", "upgrades", "*Par emplacement Mes 3 meilleures À venir" }, { "best3", "upgrades", "Par emplacement *Mes 3 meilleures À venir" }, { "upcoming", "upgrades", "Par emplacement Mes 3 meilleures *À venir" },
+  for _, v in ipairs({ { "upgrades", "upgrades", "*Par emplacement Mes 3 meilleures Ensemble complet À venir" }, { "best3", "upgrades", "Par emplacement *Mes 3 meilleures Ensemble complet À venir" }, { "upcoming", "upgrades", "Par emplacement Mes 3 meilleures Ensemble complet *À venir" },
     { "learn", "learn", "*Recettes Maîtres Faveur des marchands Campement" }, { "masters", "learn", "Recettes *Maîtres Faveur des marchands Campement" }, { "favor", "learn", "Recettes Maîtres *Faveur des marchands Campement" },
     { "camp", "learn", "Recettes Maîtres Faveur des marchands *Campement" }, { "g:members", "g:members", "*Portraits Liste Aperçu 3D" }, { "g:showcase", "g:members", "Portraits Liste *Aperçu 3D" },
     { "g:events", "g:events", "*Sorties Disponibilités" }, { "g:avail", "g:events", "Sorties *Disponibilités" } }) do
@@ -148,7 +148,7 @@ do
   tab("dungeons"); tab("gear"); check("retour sur l'onglet : la même vue", hub.page == "best3", hub.page)
   ns:ShowHub("g:members"); PickChoice(hub.toolButtons[0], "Liste"); check("membres en liste", ns.db.gMembersList == true and views() == "Portraits *Liste Aperçu 3D", views())
   PickChoice(hub.toolButtons[0], "Portraits"); check("et en portraits", not ns.db.gMembersList)
-  ns:SetConfort("page:best3", false); ns:ShowHub("upgrades"); check("vue éteinte dans les réglages : plus de choix", views() == "*Par emplacement À venir", views())
+  ns:SetConfort("page:best3", false); ns:ShowHub("upgrades"); check("vue éteinte dans les réglages : plus de choix", views() == "*Par emplacement Ensemble complet À venir", views())
   ns:SetConfort("page:best3", true)
   -- « Réinitialiser » : seulement si un filtre cache des lignes
   local function reset() for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):find("Réinitialiser", 1, true) then return b end end end

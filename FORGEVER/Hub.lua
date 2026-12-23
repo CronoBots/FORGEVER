@@ -38,6 +38,7 @@ local NAV = {
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
     { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
     { "best3", "Mes 3 meilleures", "Interface\\Icons\\INV_Misc_Gem_Variety_01" },
+    { "fullset", "Ensemble complet", "Interface\\Icons\\INV_Chest_Chain_15" },
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
     { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
@@ -94,7 +95,7 @@ local NAV = {
 ns._PERSO_VIEWS = { craftsum = "sum", masters = "learn", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
-  upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", upcoming = "Ce qui arrive bientôt",
+  upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", fullset = "Les pièces qui vont le mieux ensemble", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
@@ -272,7 +273,7 @@ HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop
 -- onglets ») : la ligne ouvre la première, un choix « Voir » en tête de la page mène aux autres. Chacune garde son adresse
 -- (commandes, recherche, liens) et son interrupteur. { adresse, nom du choix, on = choisi ?, set = avant d'ouvrir }
 HX.VIEWS = {
-  upgrades = { { "upgrades", "Par emplacement" }, { "best3", "Mes 3 meilleures" }, { "upcoming", "À venir" } },
+  upgrades = { { "upgrades", "Par emplacement" }, { "best3", "Mes 3 meilleures" }, { "fullset", "Ensemble complet" }, { "upcoming", "À venir" } },
   learn = { { "learn", "Recettes" }, { "masters", "Maîtres" }, { "favor", "Faveur des marchands" }, { "camp", "Campement" } },
   ["g:members"] = { { "g:members", "Portraits", on = function() return not ns.db.gMembersList end, set = function() ns.db.gMembersList = nil end },
     { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" } },
@@ -473,6 +474,7 @@ local DETAIL_PAGES = {
   upgrades = "Choisis une amélioration pour voir d'où elle vient et ce qu'elle te rapporte.",
   top = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   best3 = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
+  fullset = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",

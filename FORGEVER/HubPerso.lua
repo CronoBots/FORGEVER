@@ -415,6 +415,54 @@ PAGE_FUNCS.best3 = function()
   end
   showRows(list, "Rien ne t'améliore pour l'instant : bravo !")
 end
+-- (24/12/2026) Ensemble complet : les pièces qui vont le mieux ensemble (EnsembleComplet.lua)
+PAGE_FUNCS.fullset = function()
+  hub.pageTitle:SetText("Ensemble complet")
+  clearToolbar()
+  local ok, r = pcall(ns.BestFullSet, ns)
+  if not ok or type(r) ~= "table" or #r.rows == 0 then
+    hub.pageSub:SetText("Les pièces qui vont le mieux ensemble pour ta spé, à ton niveau.")
+    return showRows({}, "Rien à proposer pour l'instant.")
+  end
+  -- Résumé : le gain, le toucher face à son plafond, les bonus d'ensemble
+  local parts = {}
+  if r.changes == 0 then parts[#parts + 1] = ns.Tr("Tu portes déjà le meilleur ensemble.")
+  else
+    parts[#parts + 1] = string.format(ns.Tr("%s à changer"), ns.N(r.changes, ns.FrEn("pièce", "piece"), ns.FrEn("pièces", "pieces")))
+      .. (r.pct and r.pct >= 0.5 and string.format(ns.FrEn(", +%.0f %% par rapport à ton équipement", ", +%.0f%% over your gear"), r.pct) or "")
+  end
+  if r.hit and r.hit.cap > 0 then
+    parts[#parts + 1] = string.format(ns.FrEn("toucher %s %% sur %s %%", "hit %s%% of %s%%"),
+      (string.format("%.1f", (r.hit.gear + r.hit.base) / r.hit.rpp):gsub("%.0$", "")), (string.format("%.1f", r.hit.cap / r.hit.rpp):gsub("%.0$", "")))
+  end
+  for _, s in ipairs(r.sets) do
+    -- (nom du jeu ; s'il ne répond pas encore : « bonus d'ensemble »)
+    local nm
+    if C_Item and C_Item.GetItemSetInfo then
+      local okN, v = pcall(C_Item.GetItemSetInfo, s.id)
+      if okN and type(v) == "string" and v ~= "" then nm = v end
+    end
+    parts[#parts + 1] = string.format(ns.FrEn("%s (%d pièces)", "%s (%d pieces)"), nm or ns.FrEn("bonus d'ensemble", "set bonus"), s.n)
+  end
+  hub.pageSub:SetText(ns.Tr("Les pièces qui vont le mieux ensemble pour ta spé, à ton niveau.") .. " " .. table.concat(parts, " · ") .. ".")
+  if r.changes > 0 then
+    toolButton(1, "Tout ajouter aux souhaits", 190, function()
+      local w, n = ns:Wishlist(), 0
+      for _, x in ipairs(r.rows) do if not x.worn and not w[x.id] then w[x.id] = true; n = n + 1 end end
+      ns.Notice(n > 0 and string.format(ns.Tr("%s dans ta liste de souhaits."), ns.N(n, ns.FrEn("objet ajouté", "item added"), ns.FrEn("objets ajoutés", "items added")))
+        or ns.Tr("Ils sont déjà tous dans ta liste de souhaits."))
+      ns:RefreshHub()
+    end).tip = "Les pièces de cet ensemble que tu ne portes pas encore"
+  end
+  local list = {}
+  for _, x in ipairs(r.rows) do
+    local d = ns.DBItem(x.id)
+    list[#list + 1] = { id = x.id, link = (not d) and x.link or nil,
+      sub = x.worn and (x.locked and ns.Tr("Déjà sur toi (emplacement verrouillé)") or ns.Tr("Déjà sur toi")) or (d and ns:SourceText(d)) or "",
+      right = ns.Tr(GROUP_LABEL[x.group] or x.group), rightColor = x.worn and { 0.6, 0.6, 0.6 } or { 1, 0.82, 0.25 } }
+  end
+  showRows(list, "Rien à proposer pour l'instant.")
+end
 -- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
 PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
 

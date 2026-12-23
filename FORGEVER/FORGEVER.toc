@@ -47,6 +47,7 @@ CampementData.lua
 RecipeWorldData.lua
 RecipeQuestGiversData.lua
 Optimizer.lua
+EnsembleComplet.lua
 Extras.lua
 Guide.lua
 Instances.lua
