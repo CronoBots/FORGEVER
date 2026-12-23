@@ -92,23 +92,65 @@ function ns._WantRows(w, other, col)
   end
   return out
 end
+-- La fiche de « À réunir » (23/12/2026, « ça ne me dit pas quel total d'honneur et de marques je dois farmer » : les totaux
+-- partaient avec la liste) : l'honneur qui manque en grand, les marques à droite, toujours visibles.
+local function goalHead(w, other, done8, all8)
+  local coins = ns.PvPWantCoins(w, other)
+  local rows, per = ns._WantRows(w, other), honorPerGame()
+  local honor, marks, wins, side = nil, 0, 0, {}
+  for i, x in ipairs(coins) do
+    local miss = math.max(0, x.need - x.have)
+    if not x.id then honor = { need = x.need, have = x.have, miss = miss }
+    else
+      marks, wins = marks + miss, wins + math.ceil(miss / 3)
+      local r = rows[i]
+      side[#side + 1] = { _miss = miss, _i = i, icon = r.icon, id = x.id, title = x.name, sub = r.sub, right = r.right, color = other and { 1, 0.82, 0.3 } or miss == 0 and GREEN or { 1, 0.65, 0.3 } }
+    end
+  end
+  table.sort(side, function(p, q) if p._miss ~= q._miss then return p._miss > q._miss end return p._i < q._i end)
+  local unknown = 0
+  for _, e in ipairs(w.list) do if not e.have and not (e.c.honor or e.c.marks) then unknown = unknown + 1 end end
+  local title
+  local due = {}
+  if honor and honor.miss > 0 then due[1] = ns.BigNum(honor.miss) .. " " .. FrEn("honneur", "honor") end
+  if marks > 0 then due[#due + 1] = ns.N(marks, FrEn("marque", "mark"), FrEn("marques", "marks")) end
+  if #due > 0 then title = table.concat(due, " + ")
+  elseif #coins == 0 and unknown > 0 then title = FrEn("Prix pas encore relevés", "Prices not read yet")
+  else title = FrEn("Tu as de quoi tout prendre", "You can afford it all") end
+  local line = unknown > 0 and FrEn("sans compter ", "not counting ") .. ns.N(unknown, FrEn("prix inconnu : ouvre le vendeur JcJ", "unknown price: open the PvP vendor"), FrEn("prix inconnus : ouvre le vendeur JcJ", "unknown prices: open the PvP vendor"))
+    or honor and not other and string.format(FrEn("Tu as %s sur %s", "You have %s out of %s"), ns.BigNum(honor.have), ns.BigNum(honor.need)) or ""
+  local games = honor and honor.miss > 0 and per and math.ceil(honor.miss / per)
+  ns._Hero({ icon = coinIcon(false), over = (#due > 0 and FrEn("À farmer pour tout ce que tu veux", "To farm for everything you want") or FrEn("Pour tout ce que tu veux", "For everything you want")) .. " · " .. ns.N(#w.list, FrEn("objet", "item"), FrEn("objets", "items")),
+    title = title, line = line, pct = honor and not other and math.min(100, honor.have / honor.need * 100) or nil,
+    stats = { games and { "~ " .. games, FrEn("parties pour l'honneur", "games for the honor") } or { honor and not other and math.floor(math.min(1, honor.have / honor.need) * 100) .. " %" or "—", FrEn("de l'honneur réuni", "of the honor gathered") },
+      { wins, FrEn("victoires pour les marques", "wins for the marks"), wins == 0 and GREEN or nil },
+      not other and all8 > 0 and { done8 .. " / " .. all8, FrEn("pièces épiques à toi", "epic pieces owned") } or nil },
+    head = FrEn("Marques", "Marks"), rows = side,
+    none = FrEn("Aucune marque à farmer pour ce que tu veux.", "No marks to farm for what you want.") })
+  -- (la fiche montre trois sortes de marques : la quatrième, s'il y en a une, reste dans la liste)
+  return side[4] and rows[side[4]._i] or nil
+end
 -- La vue « À réunir » : le total, ce que tu veux, puis l'armure épique qui te manque
 local function goalView(epic, order)
   local other = ns:PlanForKey() and true or false
   local wish = ns:HubWishlist()
   local w = ns.PvPWantOf(wish, other)
   local list = {}
+  local left, n, all8, new = {}, 0, 0, {}
+  for _, g in ipairs(order) do
+    local x = epic[g]
+    if x then
+      all8 = all8 + 1
+      if x.have then n = n + 1 elseif not wish[x.d.id] then left[#left + 1] = x; new[#new + 1] = x.d.id end
+    end
+  end
   if #w.list == 0 then
     list[1] = { header = FrEn("Choisis ce que tu veux", "Pick what you want") }
     list[2] = { key = "goal:how", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", title = FrEn("Clic droit sur une armure, une arme ou un sceau", "Right-click an armor piece, a weapon or a seal"),
       sub = FrEn("Il rejoint tes souhaits, et tout l'honneur et les marques à réunir s'additionnent ici.", "It joins your wishlist, and all the honor and marks you need add up here."), onClick = function() openView(false) end }
   else
-    list[1] = { header = FrEn("Pour tout ce que tu veux", "For everything you want") }
-    local coins = ns._WantRows(w, other)
-    for _, r in ipairs(coins) do list[#list + 1] = r end
-    if #coins == 0 then
-      list[#list + 1] = { key = "goal:done", noWish = true, quality = 1, icon = "Interface\\RaidFrame\\ReadyCheck-Ready", title = FrEn("Rien à réunir", "Nothing left to gather"), sub = FrEn("Tu as déjà tout ce que tu veux.", "You already have everything you want.") }
-    end
+    local more = goalHead(w, other, n, all8)
+    if more then list[1] = more end
     list[#list + 1] = { header = FrEn("Ce que tu veux", "What you want"), count = #w.list }
     for _, e in ipairs(w.list) do
       local d = ns.DBItem(e.id)
@@ -118,15 +160,8 @@ local function goalView(epic, order)
         rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = e.c.sealFor and FrEn("Sceau", "Seal") or "" }
     end
   end
-  local left, n, all8, new = {}, 0, 0, {}
-  for _, g in ipairs(order) do
-    local x = epic[g]
-    if x then
-      all8 = all8 + 1
-      if x.have then n = n + 1 else left[#left + 1] = x; if not wish[x.d.id] then new[#new + 1] = x.d.id end end
-    end
-  end
-  if all8 > 0 and not other then
+  -- L'armure épique : seulement les pièces qui ne sont pas déjà parmi celles que tu veux, au-dessus
+  if all8 > 0 and not other and (#left > 0 or n == all8) then
     list[#list + 1] = { header = FrEn("Ton armure épique", "Your epic armor") .. " · " .. n .. "/" .. all8 }
     if #new > 0 then
       list[#list + 1] = { key = "goal:epic", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Chest_Plate16", title = FrEn("Vouloir toute l'armure épique", "Want the whole epic armor"),

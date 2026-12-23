@@ -802,7 +802,6 @@ PAGE_FUNCS.wish = function()
   end
   table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
   local total = ns.PvPCostTotal(pvp, who and true or false, 1) -- (récompenses JcJ : ce qu'il faut pour toutes)
-  if total then table.insert(list, 1, { header = total }) end
   -- La fiche : combien, et où aller pour en prendre le plus à la fois
   if #list > 0 then
     local n, up, bought, by, places = 0, 0, 0, {}, {}
@@ -833,7 +832,7 @@ PAGE_FUNCS.wish = function()
         tip = go and "Clic : voir où l'obtenir" or nil, go = go }
     end
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
-      line = who and "" or string.format(ns.FrEn("%d déjà à toi", "%d already yours"), bought), pct = not who and bought / n * 100 or nil,
+      line = total or who and "" or string.format(ns.FrEn("%d déjà à toi", "%d already yours"), bought), pct = not who and bought / n * 100 or nil,
       stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { n - bought, ns.FrEn("à trouver", "to find") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
       head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
   end

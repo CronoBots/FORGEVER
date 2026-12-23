@@ -77,8 +77,13 @@ local w = ns:Wishlist()
 local row; nav("pvpshop:seals"); for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.id == 275241 then row = r end end
 row._scripts.OnClick(row, "RightButton"); check("clic droit sur un sceau : dans tes souhaits", w[275241] == true)
 w[272594] = true; nav("pvpshop:goal"); g2 = read()
-local t = g2["Pour tout ce que tu veux"]
-check("sceau + arme : 14 650 honneur, 10 marques", plain(t[1].right) == "15559 / 14650" and t[1].sub == "Réuni" and t[2].right == "0 / 10" and t[2].sub:find("4 victoires", 1, true), t[1].right .. " " .. t[2].sub)
+local H = ns._HeroFrame; local function M(i) local r = H.side.rows[i]; return r:IsShown() and r or nil end
+check("sceau + arme : 14 650 honneur, 10 marques", H:IsShown() and H.line._text == "Tu as 15559 sur 14650" and H.title._text == "10 marques" and M(1).right._text == "0 / 10" and M(1).sub._text:find("4 victoires", 1, true) and not M(2), H.title._text .. " " .. M(1).sub._text)
+-- Le total à farmer reste en haut, en chiffres : honneur et marques qui manquent, déjà possédés déduits
+w[272601] = true; nav("pvpshop:goal")
+check("total : l'honneur et les marques qui manquent", H.title._text == "21591 honneur + " .. (ns.PvPWantOf(w).marks[20560] - (bag[20560] or 0) + 10) .. " marques" and M(2) ~= nil, H.over._text .. " : " .. H.title._text .. " / " .. H.stats[1].value._text .. " " .. H.stats[1].label._text)
+check("total : rien ne se répète dans la liste", hub.list[1].header == "Ce que tu veux", hub.list[1].header)
+w[272601] = nil; nav("pvpshop:goal")
 -- L'épique qui se sert du sceau voulu : compté une seule fois
 local epic; for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id); local c = d and d.src and ns.PvPCost(d); if c and c.seal and c.seal[1] == 275241 and ns:CanWear(d, 60) and d.fac ~= 1 then epic = epic and math.min(epic, id) or id end end
 w[272594] = nil; w[epic] = true
@@ -88,7 +93,7 @@ wipe(w); w[29466] = true; check("monture du vendeur : comptée aussi", ns.PvPWan
 -- Toute l'armure épique d'un clic
 wipe(w); nav("pvpshop:goal"); for _, r in ipairs(hub.list) do if r.key == "goal:epic" then r.onClick() end end
 local n = 0; for _ in pairs(w) do n = n + 1 end
-check("toute l'armure épique : huit pièces voulues, un seul total", n == 8 and plain(read()["Pour tout ce que tu veux"][1].right):find("/ 75850", 1, true), read()["Pour tout ce que tu veux"][1].right)
+check("toute l'armure épique : huit pièces voulues, un seul total", n == 8 and H.line._text == "Tu as 15559 sur 75850" and H.title._text == "60291 honneur + 65 marques" and read()["Ton armure épique · 0/8"] == nil, H.line._text)
 nav("pvpshop"); check("page entière : le total en tête", read()["À réunir"][1].right == "8" and read()["À réunir"][1].sub:find("60291 honneur", 1, true), read()["À réunir"][1].sub)
 -- Déjà acheté : plus parmi ce qu'il y a à prendre (23/12/2026)
 do
@@ -109,7 +114,7 @@ end
 wipe(w); w[275241] = true; w[272594] = true
 ns:ShowHub("wish"); RunTimers()
 local seal; for _, r in ipairs(hub.list) do if r.id == 275241 then seal = r end end
-check("liste de souhaits : le sceau, son prix et le total", seal and plain(seal.sub):find("2650 honneur", 1, true) and hub.list[1].header:find("^À farmer"), hub.list[1].header)
+check("liste de souhaits : le sceau, son prix et le total", seal and plain(seal.sub):find("2650 honneur", 1, true) and ns._HeroFrame.line._text:find("^À farmer"), ns._HeroFrame.line._text)
 ns:ShowHub("gear"); RunTimers(); hub.topTab = nil
 seal = nil; for _, r in ipairs(ns._PlanLists.wish()) do if r.id == 275241 then seal = r end end
 check("page Équipement : le sceau aussi", seal ~= nil and seal.right == "Sceau")
