@@ -25,7 +25,8 @@ local function digits(s) return tonumber((s:gsub("[^%d]", ""))) end
 -- Ce que rend un repas, lu dans le texte de l'objet : points de vie, points de mana ; nil si ce n'est pas un repas assis
 function ns.FoodFromText(text)
   if not str(text) then return nil end
-  local low = text:lower()
+  -- (espaces insécables des milliers, en français : « 2 148 »)
+  local low = text:lower():gsub("\194\160", " "):gsub("\226\128\175", " ")
   if not (low:find("assis", 1, true) or low:find("seated", 1, true)) then return nil end
   local hp = low:match("([%d][%d%s%.,]*)%s*points? de vie") or low:match("([%d][%d%.,]*)%s*health")
   local mp = low:match("([%d][%d%s%.,]*)%s*points? de mana") or low:match("([%d][%d%.,]*)%s*mana")
@@ -37,6 +38,14 @@ local known = {} -- [objet] = { hp, mp } ou false
 local function foodOf(id)
   local k = known[id]
   if k ~= nil then return k end
+  -- Seuls les consommables se mangent : le reste des sacs n'est même pas lu
+  local _, _, _, _, _, class = ask(C_Item.GetItemInfoInstant, id)
+  if num(class) and class ~= 0 then known[id] = false return false end
+  -- Objet que le jeu n'a pas encore chargé : sa description est incomplète. Demandé, et relu à la prochaine ouverture
+  if C_Item.IsItemDataCachedByID and ask(C_Item.IsItemDataCachedByID, id) == false then
+    if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
+  end
   local data = C_TooltipInfo and ask(C_TooltipInfo.GetItemByID, id)
   if type(data) ~= "table" or type(data.lines) ~= "table" or #data.lines == 0 then return nil end -- (pas encore chargé : à relire)
   k = false

@@ -245,14 +245,23 @@ local function paint(r)
   f:Show()
 end
 
+-- La fenêtre du jeu se charge à la première inspection : accrochée dès qu'elle existe, pour suivre son ouverture
+local hooked = false
+local refresh
+local function hook()
+  local host = _G.InspectFrame
+  if hooked or not (host and host.HookScript) then return end
+  hooked = true
+  host:HookScript("OnShow", function() if ns:ConfortOn("inspectGear") then refresh() end end)
+end
 local function unitShown()
   local host = _G.InspectFrame
   if not (host and host.IsShown and host:IsShown()) then return nil end
   local u = host.unit
   return ns.isStr(u) and u or "target"
 end
-local refresh
 refresh = function()
+  hook()
   if not ns:ConfortOn("inspectGear") then if panel then panel:Hide() end return end
   local unit = unitShown()
   if not unit then if panel then panel:Hide() end return end
@@ -267,7 +276,10 @@ end
 ns._InspectRefresh = refresh
 
 ns.ConfortEvent("inspectGear", { "INSPECT_READY", "PLAYER_TARGET_CHANGED" }, function(event)
-  if event == "INSPECT_READY" then tries = 0; refresh()
+  if event == "INSPECT_READY" then
+    tries = 0; refresh()
+    -- Le jeu n'ouvre parfois sa fenêtre qu'après ce signal : un second regard juste après
+    if not unitShown() and C_Timer and C_Timer.After then C_Timer.After(0.2, function() if unitShown() then refresh() end end) end
   elseif panel and not unitShown() then panel:Hide() end
 end)
 ns.ConfortWhen("inspectGear", function(on) if not on and panel then panel:Hide() elseif on then tries = 0; refresh() end end)

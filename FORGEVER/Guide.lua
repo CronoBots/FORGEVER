@@ -482,17 +482,22 @@ ns._ZoneLoot = lootOfZone -- (tests)
 local function OnTooltipUnit(tooltip, data)
   if not ns.opts or not ns.opts.npcLoot or not ns.NPC_LOOT then return end
   local guid = type(data) == "table" and data.guid
-  if not ns.isStr(guid) then
-    local unit
-    if tooltip and tooltip.GetUnit then local ok, _, u = pcall(tooltip.GetUnit, tooltip); if ok then unit = u end end
-    guid = ns.SafeGUID(unit)
-  end
+  local unit
+  if tooltip and tooltip.GetUnit then local ok, _, u = pcall(tooltip.GetUnit, tooltip); if ok then unit = u end end
+  if not ns.isStr(guid) then guid = ns.SafeGUID(unit) end
   local id = npcIdFromGUID(guid)
   if not id then return end
   local loot = ns.NPC_LOOT[id]
   -- Monstre sans butin à lui, dans un donjon ou un raid : ce que tous les monstres de l'endroit peuvent faire tomber
   local shared = false
-  if not loot and ns.HereInstance then
+  -- (pas sur un PNJ ami, quand le jeu laisse le savoir ; dehors, ce butin « de zone » n'est pas montré : rien ne dit quels
+  -- monstres le portent)
+  local friend = false
+  if not loot and ns.isStr(unit) and not (issecretvalue and issecretvalue(unit)) and UnitCanAttack then
+    local okA, can = pcall(UnitCanAttack, "player", unit)
+    friend = okA and not (issecretvalue and issecretvalue(can)) and can == false
+  end
+  if not loot and not friend and ns.HereInstance then
     local ok, zid = pcall(ns.HereInstance)
     loot = ok and lootOfZone(zid) or nil
     shared = loot ~= nil

@@ -75,6 +75,10 @@ ok, lines = hover(guidOf(NOBODY))
 check("dans le donjon : le butin des monstres d'ici", ok and lines[1] and lines[1]:find("Butin des monstres d'ici", 1, true) ~= nil and #lines >= 2 and #lines <= 4)
 check("… sans chance inventée", not lines[2]:find("cffb0b0b0", 1, true))
 ok, lines = hover(guidOf(npc)); check("un monstre qui a son butin garde le sien, même en donjon", ok and lines[1]:find("Butin utile pour toi", 1, true) ~= nil)
+UnitCanAttack = function() return false end
+ok, lines = hover(guidOf(NOBODY)); check("un PNJ ami dans le donjon : rien", ok and #lines == 0)
+ok, lines = hover(guidOf(npc)); check("… mais un PNJ qui a son butin le montre toujours", ok and #lines >= 2)
+UnitCanAttack = function() return true end
 ns.HereInstance = function() error("panne") end
 ok, lines = hover(guidOf(NOBODY)); check("lecture du donjon en panne : aucune erreur, rien", ok and #lines == 0)
 ns.HereInstance = function() return zone end; ns.opts.npcLoot = false

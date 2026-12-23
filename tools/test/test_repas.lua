@@ -16,10 +16,15 @@ local TEXT = {
   [104] = "Utiliser : Rend 700 à 900 points de vie.", -- une potion : pas un repas
   [105] = "Utiliser : Rend 1392 points de vie en 27 sec. Vous devez rester assis pendant que vous mangez.", -- niveau 45
   [106] = "Utiliser : Rend 1200 points de vie et 2100 points de mana en 30 sec. Vous devez rester assis.",
+  [107] = "Utiliser : Rend 4\194\160410 points de mana en 30 sec. Vous devez rester assis pendant que vous buvez.", -- espace insécable
 }
+local READS, LOADED, ASKED, CLASS = {}, {}, {}, { [200] = 4 } -- (200 : une pièce d'armure)
+C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 0, CLASS[id] or 0, 0 end
+C_Item.IsItemDataCachedByID = function(id) return LOADED[id] ~= false end
+C_Item.RequestLoadItemDataByID = function(id) ASKED[id] = true end
 local REQ = { [105] = 45 }
 C_TooltipInfo = C_TooltipInfo or {}
-C_TooltipInfo.GetItemByID = function(id) return { lines = { { leftText = "Objet " .. id }, { leftText = TEXT[id] or "Rien" } } } end
+C_TooltipInfo.GetItemByID = function(id) READS[id] = (READS[id] or 0) + 1; return { lines = { { leftText = "Objet " .. id }, { leftText = TEXT[id] or "Rien" } } } end
 C_Item.GetItemInfo = function(id) id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)")); return "Objet " .. tostring(id), nil, 1, 1, REQ[id] or 1 end
 local function link(id) return "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[Objet " .. id .. "]|h|r" end
 local BAG = {}
@@ -42,6 +47,15 @@ local hp, mp = ns.FoodFromText(TEXT[102]); check("français, nombre avec espace 
 hp, mp = ns.FoodFromText(TEXT[103]); check("anglais, nombre avec virgule : 1992 mana", hp == 0 and mp == 1992, tostring(mp))
 hp, mp = ns.FoodFromText(TEXT[106]); check("les deux : 1200 PV et 2100 mana", hp == 1200 and mp == 2100)
 check("une potion n'est pas un repas", ns.FoodFromText(TEXT[104]) == nil)
+hp, mp = ns.FoodFromText(TEXT[107]); check("espace insécable des milliers : 4410 mana", mp == 4410, tostring(mp))
+-- Ce qui est lu, et quand
+BAG = { { 200, 1 }, { 107, 5 } }; LOADED[107] = false
+local l0 = ns.FoodList()
+check("une pièce d'armure : sa description n'est même pas lue", READS[200] == nil)
+check("objet pas encore chargé par le jeu : laissé pour l'instant, demandé au jeu, rien de retenu", #l0 == 0 and ASKED[107] == true and READS[107] == nil)
+LOADED[107] = nil; l0 = ns.FoodList()
+check("… chargé : il est là à l'ouverture suivante", #l0 == 1 and l0[1].id == 107 and l0[1].mp == 4410)
+ns.FoodList(); check("… et sa description n'est lue qu'une fois", READS[107] == 1, READS[107])
 
 -- La liste
 BAG = { { 101, 5 }, { 104, 2 }, { 102, 20 }, { 103, 7 }, { 105, 3 }, { 101, 4 } }
