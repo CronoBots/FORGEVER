@@ -115,6 +115,8 @@ Copyright (c) 2026 Vincent (CronoBots).
 - Monstres de chaque zone (`MonstresZoneData.lua`, page « Monstres à marquer ») : noms anglais et français, niveaux et
   rang tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, GPL-3) ; qui peut être attaqué
   d'après la table des camps du jeu (wago.tools). Généré par `tools/gen_monstres_zone.py`.
+- **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de
+  l'addon « Forever Trinket Menu » de sk0lu (licence MIT, « Copyright (c) 2026 sk0lu ») ; code écrit pour FORGEVER.
 - **Crâne de l'aperçu des drains (ConfortDrains.lua)** : le montage qui laisse le jeu comparer la vie cachée d'un monstre à
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER. Du même

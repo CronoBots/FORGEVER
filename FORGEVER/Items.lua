@@ -1076,7 +1076,10 @@ local function groupList(self, g, key)
 end
 -- Après la connexion : classement préparé en plusieurs images au lieu d'une seule (à-coup de plusieurs dizaines de ms).
 -- Une fenêtre ouverte avant la fin calcule aussitôt ce qui lui manque. « done » est appelé à la fin.
-local WARM_ITEMS = 500 -- fiches d'objets lues par image
+local WARM_ITEMS = 500 -- fiches d'objets lues par image, au plus
+local WARM_RANK_MS = 8 -- … et jamais plus de 8 ms d'affilée (24/12/2026 : avec les variantes des objets à enchantement
+-- aléatoire, 500 fiches frôlaient 30 ms sur une machine occupée)
+local rankClock = debugprofilestop or function() return 0 end
 -- Travail qui a besoin du classement (fenêtre du donjon à la connexion dans une instance) : attend qu'il soit dressé au
 -- fil des images, au lieu de tout lire d'un coup dans une seule image (à-coup de plus de 40 ms). Une tâche par image.
 local rankWaiters
@@ -1095,7 +1098,9 @@ function ns:WarmRanks(done)
   local inst, zones = ns._InstanceWarm, {} -- (les donjons et leur butin, dans la même lecture : Instances.lua)
   local function step()
     if g == 0 then
-      for _ = 1, WARM_ITEMS do
+      local t0 = rankClock()
+      for n = 1, WARM_ITEMS do
+        if n % 25 == 0 and rankClock() - t0 > WARM_RANK_MS then break end
         local raw
         id, raw = next(db, id)
         if id == nil then
@@ -1111,11 +1116,10 @@ function ns:WarmRanks(done)
     elseif g == 1 then pcall(self.RankIndex, self); g = 2
     elseif g == 2 then pcall(self.WearableIndex, self); g = 3
     elseif RANK_GROUPS[g - 2] then
+      -- (un groupe d'emplacements par image : deux à la fois faisaient 28 ms avec les variantes, 24/12/2026)
       local ok, key = pcall(self.GetProfileKey, self)
-      for _ = 1, 2 do
-        if ok and RANK_GROUPS[g - 2] then pcall(groupList, self, RANK_GROUPS[g - 2], key) end
-        g = g + 1
-      end
+      if ok then pcall(groupList, self, RANK_GROUPS[g - 2], key) end
+      g = g + 1
     else return done() end
     C_Timer.After(0, step)
   end
