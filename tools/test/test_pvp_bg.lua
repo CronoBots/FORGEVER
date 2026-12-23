@@ -126,6 +126,27 @@ check("deux files : titre et une ligne par champ de bataille", live.title:GetTex
 GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
 EST = 0; ns._BGLive(); check("de nouveau une file", live.title:GetText() == "En file : Bassin Arathi" and live.lines[1]:GetText():find("victoire") ~= nil)
+-- Place proposée : le temps qu'il reste pour entrer (24/12/2026 : « combien de temps avant que la demande disparaisse ? »)
+do
+  local LEFT = 80
+  GetBattlefieldPortExpiration = function() return LEFT end
+  QS = "confirm"; ns._BGLive()
+  check("place prête : le nom et le temps qu'il reste", live.title:GetText() == "Place prête : Bassin Arathi" and live.right:GetText() == "|cffffd1001:20|r" and live.lines[1].v:GetText() == "encore 80 secondes", tostring(live.title:GetText()) .. " / " .. tostring(live.right:GetText()))
+  check("… barre pleine au début", ns._BGLiveBar():IsShown() and live:IsShown())
+  LEFT = 15; ns._BGLive()
+  check("sous 20 secondes : en rouge, la durée entière retenue pour la barre", live.right:GetText() == "|cffff40400:15|r" and ns._BGReady().total == 80 and ns._BGReady().left == 15 and ns._BGLiveBar():IsShown(), tostring(live.right:GetText()))
+  LEFT = 1; ns._BGLive(); check("une seconde, au singulier", live.lines[1].v:GetText() == "encore 1 seconde")
+  LEFT = 0; ns._BGLive(); check("invitation passée : plus de fenêtre", ns._BGReady() == nil and not live:IsShown())
+  LEFT = 40; GetBattlefieldPortExpiration = nil; ns._BGLive(); check("jeu sans ce compteur : rien, sans erreur", ns._BGReady() == nil)
+  GetBattlefieldPortExpiration = function() return 60 end
+  GetMaxBattlefieldID = function() return 2 end
+  GetBattlefieldStatus = function(i) if i == 1 then return "queued", "Bassin Arathi" end return "confirm", "Îles des Sombrelances" end
+  ns._BGLive(); check("une file et une place prête : la place passe devant", live.title:GetText() == "Place prête : Îles des Sombrelances" and live.right:GetText() == "|cffffd1001:00|r", tostring(live.title:GetText()))
+  GetMaxBattlefieldID = function() return 1 end
+  GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
+  GetBattlefieldPortExpiration = nil; QS = "queued"; ns._BGLive()
+  check("retour en file : la ligne de file revient", live.title:GetText() == "En file : Bassin Arathi", tostring(live.title:GetText()))
+end
 -- Historique d'avant, d'après les statistiques du jeu (19/12/2026 : « historique d'avant ? »)
 GetStatistic = function(id) return ({ [55] = "40", [51] = "25", [1114] = "300", [1496] = "50", [59] = "--" })[id] or "--" end
 local L = ns.BGLifetime(529)

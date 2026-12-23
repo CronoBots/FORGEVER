@@ -244,6 +244,23 @@ local function queues()
   end
   return out
 end
+-- Place proposée (24/12/2026 : « combien de temps avant que la demande disparaisse ? ça arrive quand je suis en combat
+-- et je stresse de ne pas avoir le temps de finir ») : le temps qu'il te reste pour entrer, d'après le jeu
+-- (GetBattlefieldPortExpiration, en secondes). Renvoie la place qui expire le plus tôt : { i, name, left, total }
+local offered = {} -- [case de file] = le plus long temps restant vu (la durée entière de l'invitation)
+local function ready()
+  local best
+  for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
+    local status, name = call(GetBattlefieldStatus, i)
+    local left = status == "confirm" and GetBattlefieldPortExpiration and num(call(GetBattlefieldPortExpiration, i))
+    if left and left > 0 and ns.isStr(name) and name ~= "" then
+      offered[i] = math.max(offered[i] or 0, left)
+      if not best or left < best.left then best = { i = i, name = name, left = left, total = offered[i] } end
+    else offered[i] = nil end
+  end
+  return best
+end
+ns._BGReady = ready -- (tests)
 local function readQueues()
   if not (ns.ConfortOn and ns:ConfortOn("bgStats")) then queued = {} return end
   for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
@@ -498,7 +515,8 @@ end
 local function drawLive()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
   local qs = on and not cur and queues() or {}
-  if not on or (not cur and #qs == 0) then
+  local rd = on and not cur and ready() or nil
+  if not on or (not cur and #qs == 0 and not rd) then
     liveClosed = false; if live then live:Hide() end
     if liveTick then liveTick:Cancel(); liveTick = nil end
     return
@@ -535,6 +553,13 @@ local function drawLive()
     local d = st and st.days[date("%Y-%m-%d")]
     if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(d.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), d.w, d.n)) end
     fitLive(n)
+  elseif rd then
+    -- Une place t'attend : son compte à rebours passe devant les files (rouge sous 20 secondes), la barre se vide
+    live.title:SetText(ns.Tr("Place prête :") .. " " .. rd.name)
+    live.right:SetText((rd.left <= 20 and "|cffff4040" or "|cffffd100") .. clock(rd.left) .. "|r")
+    liveRow(1, ns.Tr("Pour entrer"), string.format(ns.Tr(rd.left >= 2 and "encore %d secondes" or "encore %d seconde"), math.floor(rd.left)))
+    fitLive(1)
+    liveBar(math.min(1, rd.left / rd.total))
   elseif #qs == 1 then
     local q = qs[1]
     -- Une seule ligne (19/12/2026 : « moyen d'encore optimiser ? et ne pas mettre le ~ ») : temps passé / attente
@@ -579,8 +604,8 @@ local function drawLive()
     end
     fitLive(#qs)
   end
-  if cur or #qs ~= 1 then liveBar(nil) end
-  liveArt(cur and cur.map or (#qs == 1 and mapOfName(qs[1].name)) or nil)
+  if cur or (not rd and #qs ~= 1) then liveBar(nil) end
+  liveArt(cur and cur.map or (rd and mapOfName(rd.name)) or (#qs == 1 and mapOfName(qs[1].name)) or nil)
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
 end

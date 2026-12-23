@@ -87,6 +87,7 @@ GetPVPThisWeekStats verifier victoires honorables de la semaine (ancienne API)
 GetPVPLastWeekStats verifier semaine précédente (ancienne API)
 EJ_GetInstanceByIndex verifier instances du journal des donjons du jeu (illustrations des cartes de donjons) ; repli : écrans de chargement
 EJ_GetInstanceInfo verifier illustration d'une instance du journal des donjons du jeu ; repli : écrans de chargement
+GetBattlefieldPortExpiration verifier secondes qu'il reste pour accepter une place en champ de bataille (compte à rebours de la fenêtre « En file ») ; absente : pas de compte à rebours
 GetLootSourceInfo verifier créature dont vient un objet fouillé (boss vaincu) ; repli : fin de combat et boss mort en cible
 
 # Barre des boutons de la minicarte

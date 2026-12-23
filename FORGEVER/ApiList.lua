@@ -149,16 +149,17 @@ ns.API_EVENTS = {
 }
 ns.API_FALLBACK = {
   "C_TradeSkillUI.StopRecipeRepeat", "EJ_GetInstanceByIndex", "EJ_GetInstanceInfo", "EnumerateFrames", "ExpandGuildTradeSkillHeader",
-  "GetActiveSpecGroup", "GetActiveTalentGroup", "GetAddOnEnableState", "GetAddOnMetadata", "GetCraftDisplaySkillLine",
-  "GetCraftInfo", "GetCraftItemLink", "GetCraftNumReagents", "GetCraftReagentInfo", "GetCraftReagentItemLink",
-  "GetFactionInfoByID", "GetGuildRosterInfo", "GetGuildRosterLastOnline", "GetGuildTradeSkillInfo", "GetLootRollItemLink",
-  "GetLootSourceInfo", "GetMerchantItemInfo", "GetNumCrafts", "GetNumGuildTradeSkill", "GetNumSkillLines",
-  "GetNumTalentGroups", "GetNumTalentTabs", "GetNumTalents", "GetNumTradeSkills", "GetPVPLastWeekStats",
-  "GetPVPRankProgress", "GetPVPThisWeekStats", "GetPetFoodTypes", "GetQuestLogIndexByID", "GetSkillLineInfo",
-  "GetSpellCooldown", "GetSpellInfo", "GetSpellSubtext", "GetSpellTexture", "GetTalentInfo",
-  "GetTalentPrereqs", "GetTalentTabInfo", "GetTradeSkillCooldown", "GetTradeSkillInfo", "GetTradeSkillItemLink",
-  "GetTradeSkillLine", "GetTradeSkillNumMade", "GetTradeSkillNumReagents", "GetTradeSkillReagentInfo", "GetTradeSkillReagentItemLink",
-  "GetTradeSkillRecipeLink", "GuildRoster", "IsQuestFlaggedCompleted", "RegisterAddonMessagePrefix", "UnitPVPRank",
+  "GetActiveSpecGroup", "GetActiveTalentGroup", "GetAddOnEnableState", "GetAddOnMetadata", "GetBattlefieldPortExpiration",
+  "GetCraftDisplaySkillLine", "GetCraftInfo", "GetCraftItemLink", "GetCraftNumReagents", "GetCraftReagentInfo",
+  "GetCraftReagentItemLink", "GetFactionInfoByID", "GetGuildRosterInfo", "GetGuildRosterLastOnline", "GetGuildTradeSkillInfo",
+  "GetLootRollItemLink", "GetLootSourceInfo", "GetMerchantItemInfo", "GetNumCrafts", "GetNumGuildTradeSkill",
+  "GetNumSkillLines", "GetNumTalentGroups", "GetNumTalentTabs", "GetNumTalents", "GetNumTradeSkills",
+  "GetPVPLastWeekStats", "GetPVPRankProgress", "GetPVPThisWeekStats", "GetPetFoodTypes", "GetQuestLogIndexByID",
+  "GetSkillLineInfo", "GetSpellCooldown", "GetSpellInfo", "GetSpellSubtext", "GetSpellTexture",
+  "GetTalentInfo", "GetTalentPrereqs", "GetTalentTabInfo", "GetTradeSkillCooldown", "GetTradeSkillInfo",
+  "GetTradeSkillItemLink", "GetTradeSkillLine", "GetTradeSkillNumMade", "GetTradeSkillNumReagents", "GetTradeSkillReagentInfo",
+  "GetTradeSkillReagentItemLink", "GetTradeSkillRecipeLink", "GuildRoster", "IsQuestFlaggedCompleted", "RegisterAddonMessagePrefix",
+  "UnitPVPRank",
 }
 ns.API_EVENTS_FALLBACK = {
   "CRAFT_SHOW", "CRAFT_UPDATE", "TRADE_SKILL_UPDATE",
