@@ -64,7 +64,7 @@ function ns:RealDungeons()
       for npc in pairs(z.bosses) do
         local g = self:RealGives(npc, zid)
         if g then
-          local b = { npc = npc, name = ns.NpcName(npc) or "?", gives = g, rare = ns.IsRareBoss(npc), got = self:RealGot(npc) }
+          local b = { npc = npc, name = ns.NpcName(npc), gives = g, rare = ns.IsRareBoss(npc), got = self:RealGot(npc) }
           if b.got then x.done[#x.done + 1] = b else x.left[#x.left + 1] = b; if not b.rare then x.n = x.n + g end end
         end
       end

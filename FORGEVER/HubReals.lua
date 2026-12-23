@@ -9,7 +9,8 @@ local COIN, BOX = "Interface\\Icons\\INV_Misc_Coin_04", "Interface\\Icons\\INV_C
 
 local function names(list)
   local out = {}
-  for _, b in ipairs(list) do out[#out + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") .. (b.gives > 1 and " (" .. b.gives .. ")" or "") end
+  -- (boss que le jeu n'a pas encore nommé : laissé de côté, son nom vient au prochain passage)
+  for _, b in ipairs(list) do if b.name then out[#out + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") .. (b.gives > 1 and " (" .. b.gives .. ")" or "") end end
   return out
 end
 -- Quête de la semaine : dans ton journal, rendue, ou à prendre
@@ -60,7 +61,7 @@ PAGE_FUNCS.reals = function()
   ns._Hero({ icon = icon, over = ns.FrEn("Ta bourse", "Your purse"), title = (max and have .. " / " .. max or tostring(have)) .. " " .. ns.FrEn("Réaux", "Reals"), pct = max and have / max * 100 or nil,
     line = best and (ns.Tr("Ta meilleure amélioration") .. " : " .. (itemName(best.id) or "?")) or ns.Tr("Rien de mieux que ton équipement"),
     todo = best and (have >= best.cost and ns.FrEn("tu peux l'acheter", "you can buy it") or string.format(ns.FrEn("encore %d", "%d to go"), best.cost - have)) or "",
-    stats = { { done, "Reçus aujourd'hui" }, { left, "Encore possibles aujourd'hui", left > 0 and GOLD_T or nil }, { best and best.cost or "—", ns.FrEn("prix de ta cible", "price of your target") } },
+    stats = { { done, "Reçus aujourd'hui" }, { left, "Encore possibles aujourd'hui", left > 0 and GOLD_T or nil }, { best and best.cost or "—", ns.FrEn("Prix de ta cible", "Price of your target") } },
     head = ns.FrEn("Où en gagner aujourd'hui", "Where to earn some today"), rows = rows, none = ns.FrEn("Tous les boss d'aujourd'hui t'ont donné leur Réal.", "Every boss already gave you today's Real.") })
 
   local list = {}
@@ -89,10 +90,10 @@ PAGE_FUNCS.reals = function()
   list[#list + 1] = { header = "Aujourd'hui, par donjon", count = ns.N(left, "Réal possible", "Réaux possibles") }
   for _, d in ipairs(dungeons) do
     local total, tip = #d.left + #d.done, {}
-    for _, b in ipairs(d.left) do tip[#tip + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") end
-    for _, b in ipairs(d.done) do tip[#tip + 1] = "|cff59ff73" .. b.name .. " +" .. b.got .. "|r" end
+    for _, b in ipairs(d.left) do if b.name then tip[#tip + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") end end
+    for _, b in ipairs(d.done) do if b.name then tip[#tip + 1] = "|cff59ff73" .. b.name .. " +" .. b.got .. "|r" end end
     list[#list + 1] = { key = "reeld:" .. d.zid, title = d.name, quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_10",
-      sub = #d.left > 0 and "Reste : " .. table.concat(names(d.left), ", ") or "Tous ses boss t'ont déjà donné leur Réal.",
+      sub = #d.left > 0 and (#names(d.left) > 0 and "Reste : " .. table.concat(names(d.left), ", ") or ns.N(#d.left, "boss", "boss")) or "Tous ses boss t'ont déjà donné leur Réal.",
       right = #d.left > 0 and d.n .. "" or "Fait", rightColor = #d.left == 0 and GREEN_T or nil, right2 = #d.done > 0 and #d.left > 0 and #d.done .. " / " .. total or "",
       pct = #d.done > 0 and #d.done / total * 100 or nil, tipLines = tip, tip = "Clic : ses boss et leur butin",
       onClick = function() hub.instSel, hub.instTab, hub.instBoss = d.zid, "boss", false; resetScroll(); ns:ShowHub("instances") end }

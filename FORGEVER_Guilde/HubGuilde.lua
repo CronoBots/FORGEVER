@@ -1525,7 +1525,8 @@ GUILD_TABS.events = function()
       head = ns.FrEn("Ta réponse est attendue", "Your answer is awaited"), rows = ask, none = #evs > 0 and ns.FrEn("Tu as répondu à toutes les sorties.", "You answered every outing.") or ns.FrEn("Rien à répondre pour l'instant.", "Nothing to answer for now.") })
   end
   if #raids == 0 then return list, none end
-  if #list == 0 then list[1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", sub = none:gsub("^Aucune sortie prévue%. ", "") } end
+  -- (la fiche du haut le dit déjà)
+  if #list == 0 and not onTab("events") then list[1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", sub = none:gsub("^Aucune sortie prévue%. ", "") } end
   local roster = ns:GuildRoster()
   list[#list + 1] = { header = "Qui est encore libre cette semaine" }
   for _, r in ipairs(raids) do
@@ -1841,7 +1842,7 @@ GUILD_TABS.crafts = function()
     end
     -- Colonne de droite : les cooldowns des artisans (transmutation, étoffe lunaire, tamis à sel…), prêts en premier
     local cds, ready, total, soonest = ns:CooldownRows(2)
-    local sub = string.format("Cooldowns des artisans avec l'addon : %d prêt%s sur %d", ready, ready > 1 and "s" or "", total)
+    local sub = string.format(ns.FrEn("Recharges des artisans avec l'addon : %d prête%s sur %d", "Crafter cooldowns (members with the addon): %d ready%s of %d"), ready, (ready > 1 and ns.LANG ~= "en") and "s" or "", total)
     if soonest and ns.CooldownShortWait then sub = sub .. " · prochain dans " .. ns.CooldownShortWait(soonest) end
     if total > 0 then hub.pageSub:SetText(sub .. ". Clic sur un métier : ses artisans ; sur un artisan : ses recettes.") end
     for _, r in ipairs(cds) do list[#list + 1] = r end
@@ -2115,7 +2116,7 @@ GUILD_TABS.att = function()
       local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
       local me = mine and "|cff4dff66toi : fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100toi : " .. myStep .. "/" .. total .. "|r") or "|cffff6060toi : à faire|r")
       local sub = me .. " · |cff4dff66" .. #done .. ns.FrEn(#done > 1 and " l'ont" or " l'a", #done == 1 and " has it" or " have it") .. "|r" .. (#going > 0 and (" · |cffffd100" .. #going .. " en cours|r") or "")
-        .. (#missing > 0 and (" · " .. #missing .. " à faire") or "") .. (unknown > 0 and (" · |cff9a9a9a" .. unknown .. " sans l'addon|r") or "")
+        .. (#missing > 0 and (" · " .. #missing .. " à faire") or "")
       if e.date then sub = "|cffffd100Ouvre le " .. e.date:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
       local row = groupRow(key, a.name, attIcon(a), mine and { 0.3, 1, 0.4 } or nil, sub, #done .. " / " .. known, open,
         known > 0 and (#done / known * 100) or nil)

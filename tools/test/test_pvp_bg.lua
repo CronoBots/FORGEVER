@@ -246,7 +246,7 @@ check("parties d'appel aux armes comptées à part", appel and appel.n == 2 and 
 check("cette semaine : l'appel aux armes compte, la ligne ordinaire passe derrière", appel.current and not normal.current)
 check("dernière partie marquée appel aux armes", ns:BGMine() and select(3, ns:BGMine())[1].call == true)
 ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
-check("page : ligne de l'appel aux armes", findRow(rows(), "name", "Bassin Arathi  appel aux armes") ~= nil)
+check("page : ligne de l'appel aux armes", findRow(rows(), "name", "Bassin Arathi  pendant l'appel aux armes") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
 -- Durée des parties : l'écart quand elles ne se ressemblent pas (21/12/2026)
 do

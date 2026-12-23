@@ -660,7 +660,7 @@ PAGE_FUNCS.ah = function()
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
         .. (x.guild and (" · prix lu par " .. ns.ShortName(x.guild)) or "") .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
-      right2 = string.format("+%.0f %%", x.pct) .. (perGold and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
+      right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
   end
   local list = {}
   -- Meilleur achat pour le budget (un objet par emplacement)
@@ -724,7 +724,7 @@ PAGE_FUNCS.ah = function()
     if ka ~= kc then if rev then return ka > kc end return ka < kc end
     return a.gain > c.gain
   end)
-  list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
+  list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or #all < #ups and ns.FrEn("Avec tes filtres", "With your filters") or "Toutes les améliorations en vente", count = (not none and #all < #ups) and ns.FrEn(#all .. " sur " .. #ups, #all .. " of " .. #ups) or #all }
   for i, x in ipairs(all) do
     if i > 200 then break end
     list[#list + 1] = row(x)
@@ -2227,6 +2227,9 @@ PAGE_FUNCS.chars = function()
       if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (key == ns.charKey and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
       if cds then tips[#tips + 1] = "|cff59ff70" .. ns.Tr("Recharge prête") .. " : " .. table.concat(cds, ", ") .. "|r" end
       if planned == key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
+      -- (toi : le même chiffre que l'accueil et la page Équipement, pour l'objectif choisi)
+      local gearPct = c.pct
+      if key == ns.charKey then local okP, p = pcall(ns.Progress, ns); if okP and type(p) == "table" and ns.isNum(p.pct) then gearPct = p.pct end end
       chars[#chars + 1] = { key = "char:" .. key, title = (open and "▼ " or "► ") .. ns.ShortName(key)
           .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
           .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
@@ -2234,7 +2237,7 @@ PAGE_FUNCS.chars = function()
         sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
           .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
           .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
-        right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0) .. ((c.gs and ns.GearScoreOn()) and ("  " .. ns.GearScoreText(c.gs)) or ""), pct = c.pct,
+        right = string.format("%.0f %%", gearPct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0) .. ((c.gs and ns.GearScoreOn()) and ("  " .. ns.GearScoreText(c.gs)) or ""), pct = gearPct,
         rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,
         onClick = function() CS.open = (not open) and key or nil; ns:ShowHub("chars") end,
         onRightClick = key ~= ns.charKey and function() charMenu(key, c) end or nil }

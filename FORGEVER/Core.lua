@@ -1911,7 +1911,7 @@ function ns:UpgradeGain(link, key)
   local new, old, where = self:CompareToEquipped(link, key)
   if not isNum(new) or where == "porté" then return nil end
   local diff = new - (old or 0)
-  local pct = (old and old > 0) and (diff / old * 100) or (diff > 0 and 100 or 0)
+  local pct = (old and old > 0) and (diff / old * 100) or (diff > 0 and self:GainPct(diff, 0, key) or 0)
   return diff, pct, where
 end
 

@@ -124,5 +124,5 @@ if r then
   for _, x in ipairs(rows()) do local w = tostring(x.key):match("^libre:249:(.+)$"); if w then names[#names + 1] = w:match("^[^-]+") end end
   check("déplié : le membre libre, puis celui qui l'a fait", table.concat(names, ",") == "Libre,Drakotan", table.concat(names, ","))
 end
-check("aucune sortie : dit quand même", rows()[1].title == "Aucune sortie prévue", rows()[1].title)
+check("aucune sortie : dit une seule fois, par la fiche du haut", find("libre:249") ~= nil and rows()[1].title ~= "Aucune sortie prévue", rows()[1].title)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end

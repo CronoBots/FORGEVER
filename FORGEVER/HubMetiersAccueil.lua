@@ -124,7 +124,7 @@ function ns._CraftHome()
     end
     y = y + math.ceil(#list / COLS) * (CARD_H + GAP)
   end
-  local function known(k) return "|cff9d9d9d · " .. ns.FrEn(k .. (k > 1 and " connues" or " connue"), k .. " known") .. "|r" end
+  local function known(k) return k == 0 and "" or "|cff9d9d9d · " .. ns.FrEn(k .. (k > 1 and " connues" or " connue"), k .. " known") .. "|r" end
   local mine, ranks = {}, {}
   for _, p in ipairs(ns:MyProfessions()) do
     ranks[p.skillLine] = p

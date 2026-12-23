@@ -475,7 +475,7 @@ PAGE_FUNCS.pvp = function()
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
     if x.call then tip[#tip + 1] = ns.Tr("Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang.")
     elseif x.callWeek then tip[#tip + 1] = ns.Tr("Appel aux armes cette semaine : pas encore de partie notée pendant l'appel, chiffres des parties ordinaires.") end
-    local tag = x.call and ("  |cffffd100" .. ns.Tr("appel aux armes") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.Tr("hors appel aux armes") .. "|r")) or ""
+    local tag = x.call and ("  |cffffd100" .. ns.FrEn("pendant l'appel aux armes", "during the call to arms") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.FrEn("parties ordinaires", "regular games") .. "|r")) or ""
     list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
@@ -566,7 +566,7 @@ PAGE_FUNCS.pvp = function()
         list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[g.map], artFmt = BG_FMT[g.map],
           titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
           sub = (g.won and ns.Tr("gagnée") or ns.Tr("perdue")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
-            .. string.format(ns.Tr("%d coups fatals · %d morts"), g.kb or 0, g.deaths or 0),
+            .. ns.N(g.kb or 0, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(g.deaths or 0, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")),
           right = g.honor and ("+" .. int(g.honor)) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
       end
     end

@@ -159,7 +159,11 @@ local function goalView(epic, order)
     local more = goalHead(w, other, n, all8)
     if more then list[1] = more end
     list[#list + 1] = { header = FrEn("Ce que tu veux", "What you want"), count = #w.list }
-    for _, e in ipairs(w.list) do
+    -- (ce que tu as déjà à la fin ; le reste, du rang le plus bas au plus haut)
+    local rows, at = {}, {}
+    for i, e in ipairs(w.list) do rows[i] = e; at[e] = (e.have and 1000 or 0) + (ns.PvPNeedRank(e.id) or 0) + i / 1000 end
+    table.sort(rows, function(a, b) return at[a] < at[b] end)
+    for _, e in ipairs(rows) do
       local need = ns.PvPNeedRank(e.id)
       local late = not other and need > ns:PvPRank()
       list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
@@ -294,7 +298,7 @@ PAGE_FUNCS.pvpshop = function()
         -- (une potion déjà dans tes sacs se rachète ; une monture ou un tabard, non)
         local once = owned(x.id) and not (ns.isNum(x.stack) and x.stack > 1)
         local to = once and got or rows
-        to[#to + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = x.text,
+        to[#to + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = once and "" or x.text,
           right = once and ownedText(x.id) or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
       end
     end

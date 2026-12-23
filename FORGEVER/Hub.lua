@@ -2041,7 +2041,7 @@ local function fillRow(r, d)
   r.iconBorder:ClearAllPoints(); r.iconBorder:SetPoint("LEFT", 10 + (d.indent or 0), 0)
   if r.dot then r.dot:SetShown(d.online and true or false); r.dotRing:SetShown(d.online and true or false); r.icon:SetDesaturated(d.offline and true or false); r.icon:SetAlpha(d.offline and 0.55 or 1) end
   -- Nom d'objet pas encore chargé par le jeu : recalculé à chaque affichage (arrive quelques instants après)
-  if d.titleItem then d.title = (d.titlePrefix or "") .. ns:ItemLinkOrName(d.titleItem) end
+  if d.titleItem then d.title = (d.titlePrefix or "") .. ns.PlainItemName(ns:ItemLinkOrName(d.titleItem)) end
   local s = skin()
   local isHead = d.header ~= nil
   r.isHead = isHead
@@ -4676,12 +4676,16 @@ function HX.segChoice(i, label, choices, cur, onPick)
   end
   for k = #choices + 1, #b.segs do b.segs[k]:Hide() end
   b.segW = x - 2
+  b.segArgs = { i, label, choices, cur, onPick }
   b:SetWidth(b.segW)
   return b
 end
 -- Choix dans une liste déroulante : « Trier : iLvl ▾ ». choices : { { valeur, nom }, … } ; cur : celle en cours
 function ns._ToolChoice(i, label, choices, cur, onPick)
   if #choices >= 2 and #choices <= HX.SEG_MAX then return HX.segChoice(i, label, choices, cur, onPick) end
+  return HX.listChoice(i, label, choices, cur, onPick)
+end
+function HX.listChoice(i, label, choices, cur, onPick)
   local name = ""
   for _, c in ipairs(choices) do if c[1] == cur then name = c[3] or c[2] end end
   return toolButton(i, (label ~= "" and label .. " : " or "") .. name .. " ▾", 140, function(self)
@@ -4765,6 +4769,17 @@ function HX.titleFits(shown, x0)
   local t = hub.pageTitle.GetUnboundedStringWidth and hub.pageTitle:GetUnboundedStringWidth() or hub.pageTitle:GetStringWidth()
   return x0 + (ns.isNum(t) and t or 160) + 64 + w <= BODY_W
 end
+-- Titre et boutons ne tiennent pas ensemble : le choix le plus large passe en liste déroulante, puis le suivant, jusqu'à ce
+-- que le titre ait sa place (vu le 23/12/2026 : quatre pages sans titre, un bouton coupé au bord)
+function HX.shrinkChoices(shown, x0)
+  while not HX.titleFits(shown, x0) do
+    local big
+    for _, b in ipairs(shown) do local w = rawget(b, "segW"); if w and rawget(b, "segArgs") and (not big or w > big.segW) then big = b end end
+    if not big then return end
+    local a, tip = big.segArgs, big.tip
+    HX.listChoice(a[1], a[2], a[3], a[4], a[5]).tip = tip
+  end
+end
 local function fitToolbar()
   local shown = {}
   if hub.toolButtons[0] and hub.toolButtons[0]:IsShown() then shown[1] = hub.toolButtons[0] end
@@ -4778,6 +4793,7 @@ local function fitToolbar()
   if x0 == 0 then x0 = 2 end
   -- (la ligne allumée à gauche dit déjà la page : si le titre et les boutons ne tiennent pas ensemble, le titre s'efface)
   tt:SetAlpha(1)
+  if not hub.toolFirst and hub.page ~= "settings" and #shown > 0 then HX.shrinkChoices(shown, x0) end
   local byTabs = not hub.toolFirst and hub.page ~= "settings" and #shown > 0 and not HX.titleFits(shown, x0)
   tt:SetShown(not byTabs and tt:IsShown())
   if hub.toolFirst and shown[1] then

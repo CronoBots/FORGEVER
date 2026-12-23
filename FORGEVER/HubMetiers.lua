@@ -548,6 +548,11 @@ end
 local function subOf(x, roster)
   local e = x.e
   local t, isEffect = ns:RecipeShort(e)
+  -- (nourriture : « Vous devez rester assis… » prenait toute la ligne, le bonus était coupé)
+  if isEffect then
+    local cut = t:gsub("Vous devez rester assis[^%.]*%.%s*", ""):gsub("Must remain seated[^%.]*%.%s*", "")
+    if cut:find("%S") then t = cut end
+  end
   local lvl = useLevel(e)
   local out = {}
   if isEffect then out[1] = t end
@@ -1483,7 +1488,7 @@ function ns:ShowCraftBook(tab)
       .. (line ~= 0 and hits and hits[0] > d.count and (" · " .. hits[0] .. " dans tous les métiers") or ""))
   else
     hub.pageSub:SetText((rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
-      .. (side() == "perso" and d.known > 0 and (" · " .. d.known .. " connues") or "") .. (d.guild > 0 and (" · " .. d.guild .. " connues dans la guilde") or ""))
+      .. (side() == "perso" and d.known > 0 and (" · " .. ns.N(d.known, "connue", "connues")) or "") .. (d.guild > 0 and (" · " .. ns.N(d.guild, "connue", "connues") .. " dans la guilde") or ""))
   end
   -- Rien à montrer : dire pourquoi
   local none = ""

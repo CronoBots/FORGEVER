@@ -510,7 +510,12 @@ function ns:AchievementRanking(guildOnly)
   end
   local me = self.GuildMe and self.GuildMe()
   if me then local p, n = ns.AchievementTotals(); local class; if UnitClass then class = select(2, UnitClass("player")) end; put(me, p, n, class, IsInGuild and IsInGuild() and "g" or nil) end
-  if not guildOnly then for name, v in pairs(type(ns.db.achSeen) == "table" and ns.db.achSeen or {}) do put(name, v.p, v.n, v.class) end end
+  -- (tes personnages, croisés sous une ancienne écriture de leur nom : déjà comptés)
+  local own = {}
+  local function bare(name) return (tostring(name):gsub("%-.*$", "")) end
+  for name in pairs(mine) do own[bare(name)] = true end
+  if me then own[bare(me)] = true end
+  if not guildOnly then for name, v in pairs(type(ns.db.achSeen) == "table" and ns.db.achSeen or {}) do if by[name] or not own[bare(name)] then put(name, v.p, v.n, v.class) end end end
   local out = {}
   for _, x in pairs(by) do if not guildOnly or x.guild then out[#out + 1] = x end end
   table.sort(out, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.name < b.name end)

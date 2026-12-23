@@ -282,8 +282,15 @@ end
 function ns._ProfPlan(profs)
   local line = ns.isNum(hub.planLine) and hub.planLine or nil
   if not line then
-    for _, p in ipairs(profs) do if p.skillLine == hub.profSel then line = p.skillLine end end
-    line = line or profs[1] and profs[1].skillLine or 0
+    -- (à l'ouverture : un métier qui a encore des points à gagner, sinon la comparaison ; un métier au maximum n'a rien à dire)
+    local first
+    for _, p in ipairs(profs) do
+      if #ns:SkillTargets(p.skillLine, p.rank, p.max) > 0 then
+        first = first or p.skillLine
+        if p.skillLine == hub.profSel then line = p.skillLine end
+      end
+    end
+    line = line or first or 0
   end
   local left = ns:CraftSideNav(line, function(l) hub.planLine = l; if l > 0 then hub.profSel = l end; resetScroll(); again() end, true)
   local open, scanning = ns:IsAHOpen(), ns:IsReagentScanning()

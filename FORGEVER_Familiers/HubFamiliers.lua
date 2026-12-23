@@ -253,6 +253,8 @@ PAGE_FUNCS.pets = function()
   local list = {}
   local own = ns._PetViews and ns._PetViews[S.view == "zone" and "goals" or S.view]
   if own then return own(list, q) end
+  if S.view == "abi" then hub.pageSub:SetText(ns.FrEn("Chaque technique, ses rangs et la bête qui l'enseigne. Clic droit sur un rang : le marquer connu.", "Each ability, its ranks and the beast that teaches it. Right-click a rank to mark it known."))
+  elseif S.view == "trainer" then hub.pageSub:SetText(ns.FrEn("Ils apprennent à ton familier l'endurance, l'armure et les résistances. Clic : un repère sur la carte.", "They teach your pet stamina, armor and resistances. Click: a marker on the map.")) end
   if S.view == "abi" then abilityRows(list, q, S.fam or nil)
   elseif S.view == "trainer" then trainerRows(list, q)
   else familyRows(list, q, owned) end

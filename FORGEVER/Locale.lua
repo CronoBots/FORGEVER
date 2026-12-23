@@ -5361,6 +5361,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["connecté avec l'addon"] = "online with the addon",
   ["connectés avec l'addon"] = "online with the addon",
   ["connu"] = "known",
+  ["connue"] = "known",
   ["connue d'office"] = "known by default",
   ["connue dans la guilde"] = "known in the guild",
   ["connue par"] = "known by",

@@ -56,7 +56,7 @@ local function refreshNav()
   for i = #NAV, 1, -1 do NAV[i] = nil end
   NAV[#NAV + 1] = { "her:summary", "Héritage", I .. "Achievement_Level_60" }
   NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Book_09" }
-  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, c.name, catIcon(c.id), title = c.name } end
+  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("JcJ", "PvP") or c.name, catIcon(c.id), title = c.name } end
   if type(rawget(_G, "GetStatisticsCategoryList")) == "function" then NAV[#NAV + 1] = { "her:stats", "Statistiques", I .. "INV_Misc_Note_01" } end
 end
 refreshNav()
@@ -416,7 +416,7 @@ local function guide(list, q)
   for _, top in ipairs(order) do
     local g = groups[top]
     if g then
-      table.sort(g.items, function(x, y) if x.ratio ~= y.ratio then return x.ratio > y.ratio end return (x.a.points or 0) > (y.a.points or 0) end)
+      table.sort(g.items, function(x, y) if x.ratio ~= y.ratio then return x.ratio > y.ratio end if (x.a.points or 0) ~= (y.a.points or 0) then return (x.a.points or 0) < (y.a.points or 0) end return x.a.id < y.a.id end)
       local pts = 0
       for _, it in ipairs(g.items) do pts = pts + (it.a.points or 0) end
       local fold = "herg" .. top
@@ -484,7 +484,7 @@ PAGE_FUNCS.heritage = function()
     hub.pageTitle:SetText(name or "Héritage")
     filterTool(1)
     local doneN, all = gameCategory(catId, list, q)
-    hub.pageSub:SetText(string.format(FrEn("%d obtenus sur %d. Clique sur un défi pour voir ce qu'il demande.", "%d of %d earned. Click a challenge to see what it needs."), doneN, all))
+    hub.pageSub:SetText(string.format(FrEn("Obtenus : %d sur %d. Clique sur un défi pour voir ce qu'il demande.", "Earned: %d of %d. Click a challenge to see what it needs."), doneN, all))
     showRows(list, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter."))
     return
   end

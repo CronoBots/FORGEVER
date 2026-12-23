@@ -778,6 +778,8 @@ end
 
 -- Lien affichable : lien réel si le client connaît l'objet, sinon nom provisoire (et demande de chargement)
 local pendingLoad = {}
+-- Nom seul d'un lien d'objet (« [Sac] » bleu dans un titre de ligne : le nom suffit)
+function ns.PlainItemName(s) return ns.isStr(s) and s:match("|h%[(.-)%]|h") or s end
 function ns:ItemLinkOrName(id)
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if GetInfo then

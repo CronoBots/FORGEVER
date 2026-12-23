@@ -434,7 +434,7 @@ local function gainFor(key, set, link, loc)
   ns._equipped = keep
   local diff = new + (ok and d or 0) - old
   if new <= 0 or diff <= 0.05 then return nil end
-  return diff, old > 0 and diff / old * 100 or 100, #at == 1 and at[1] or nil
+  return diff, ns:GainPct(diff, old, key), #at == 1 and at[1] or nil
 end
 -- Gain (en %) qu'apporterait cet objet à l'ensemble de cette clé ; nil si aucun
 function ns:SetGainPct(key, link)

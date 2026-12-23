@@ -586,6 +586,10 @@ function ns:GuildRoster()
   end
   -- Complète seulement si le client a donné tous les membres (hors ligne compris)
   rosterComplete = n > 0 and count == n
+  -- Ta zone à toi : la vraie. Celle de la liste du jeu reste parfois celle d'avant (Orgrimmar au milieu du cratère d'Un'Goro)
+  local me = roster[ns.GuildMe and ns.GuildMe() or ""]
+  local here = GetRealZoneText and GetRealZoneText()
+  if me and ns.isStr(here) and here ~= "" then me.zone = here end
   return roster
 end
 -- Liste de la guilde complète (hors ligne compris) lors de la dernière lecture ?

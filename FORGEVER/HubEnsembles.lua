@@ -88,6 +88,11 @@ for _, t in ipairs(TIERS) do TIER_SUB[t[1]] = t[3] end
 
 -- Où aller chercher une pièce : la page du donjon ou du raid, sur le boss qui la donne (pièce de palier : le boss qui donne
 -- son jeton), ou sur sa quête ; artisanat : la page des métiers. nil : rien à montrer (marchand, JcJ, monde)
+-- Au moins une pièce dont on sait d'où elle vient (la page Transmo la montre : la ligne ne dit pas le contraire)
+function ns._SetSourceKnown(s)
+  for _, id in ipairs(s.i) do local d = ns.LookItem(id); if d and ns.isStr(d.src) and d.src ~= "" then return true end end
+  return false
+end
 function ns.SetPieceAction(id)
   local d = ns.DBItem and ns.DBItem(id)
   local src = d and d.src
@@ -183,7 +188,7 @@ PAGE_FUNCS.sets = function()
             bits[#bits + 1] = table.concat(cn, ", ")
           end
           if s.st == 0 then bits[#bits + 1] = "|cffff9933" .. ns.Tr("pas encore dans Forever") .. "|r"
-          elseif s.st == 2 then bits[#bits + 1] = "|cffaaaaaa" .. ns.Tr("source pas encore connue") .. "|r" end
+          elseif s.st == 2 and not ns._SetSourceKnown(s) then bits[#bits + 1] = "|cffaaaaaa" .. ns.Tr("source pas encore connue") .. "|r" end
           rows[#rows + 1] = { key = "set:" .. s.id, title = (open and "▼ " or "► ") .. name, quality = d and d.q or 4,
             link = s.i[1] and ("item:" .. s.i[1]) or nil, sub = table.concat(bits, " · "),
             right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
@@ -192,7 +197,7 @@ PAGE_FUNCS.sets = function()
             onClick = function() S.open = (S.open ~= s.id) and s.id or nil; ns:ShowHub("sets") end }
           if open then
             for _, p in ipairs(pieces) do
-              local pd = ns.DBItem and ns.DBItem(p.id)
+              local pd = ns.LookItem(p.id)
               -- « Afficher » : un clic mène à la source de la pièce (boss, quête, métiers)
               local go, kind = ns.SetPieceAction(p.id)
               rows[#rows + 1] = { id = p.id, indent = 24, sub = (pd and ns.SourceText and ns:SourceText(pd) or ""), right = stateText(p.st),
@@ -212,9 +217,9 @@ PAGE_FUNCS.sets = function()
   ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Chain_15", over = S.class and className(S.class) or ns.FrEn("Toutes les classes", "All classes"),
     title = sum.full > 0 and ns.N(sum.full, ns.FrEn("ensemble complet", "complete set"), ns.FrEn("ensembles complets", "complete sets")) or ns.N(sum.on, ns.FrEn("ensemble commencé", "set started"), ns.FrEn("ensembles commencés", "sets started")),
     line = ns.N(sum.n, ns.FrEn("ensemble affiché", "set shown"), ns.FrEn("ensembles affichés", "sets shown")),
-    pct = sum.rows[1] and sum.rows[1]._k * 100 or 0, todo = sum.rows[1] and ns.FrEn("le plus avancé : ", "furthest along: ") .. sum.rows[1].right or "",
-    stats = { { sum.full, ns.FrEn("complets", "complete"), sum.full > 0 and { 0.35, 1, 0.45 } or nil }, { sum.on, ns.FrEn("commencés", "started") }, { sum.lit, ns.FrEn("bonus portés", "bonuses worn") } },
-    head = ns.FrEn("Presque complets", "Almost complete"), rows = sum.rows,
+    pct = sum.rows[1] and sum.rows[1]._k * 100 or sum.full > 0 and 100 or 0, todo = sum.rows[1] and ns.FrEn("le plus avancé : ", "furthest along: ") .. sum.rows[1].right or "",
+    stats = { { sum.full, ns.FrEn("complets", "complete"), sum.full > 0 and { 0.35, 1, 0.45 } or nil, ns.FrEn("complet", "complete") }, { sum.on, ns.FrEn("commencés", "started"), nil, ns.FrEn("commencé", "started") }, { sum.lit, ns.FrEn("bonus portés", "bonuses worn"), nil, ns.FrEn("bonus porté", "bonus worn") } },
+    head = ns.FrEn("En cours", "In progress"), rows = sum.rows,
     none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") })
   showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
 end

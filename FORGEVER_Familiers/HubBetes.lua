@@ -33,7 +33,7 @@ local function load()
     end
     ALL[#ALL + 1] = b; BY[id] = b
   end
-  table.sort(ALL, function(x, y) if x.lo ~= y.lo then return x.lo < y.lo end return x.id < y.id end)
+  table.sort(ALL, function(x, y) if (x.lo > 0) ~= (y.lo > 0) then return x.lo > 0 end if x.lo ~= y.lo then return x.lo < y.lo end return x.id < y.id end)
   return ALL
 end
 function ns.PetBeasts() return load() end
@@ -581,6 +581,7 @@ local function fillSheet(b)
     head("Comment la faire venir")
     if b.call.quest then
       local t = ns.QuestTitle(b.call.quest)
+      if t and (t:find("n° " .. b.call.quest, 1, true) or t:find("#" .. b.call.quest, 1, true)) then t = nil end -- (pas encore nommée)
       put({ icon = "Interface\\Icons\\INV_Misc_Note_01", name = t or ns.Tr("Quête"), right = b.call.side == "H" and "Horde" or b.call.side == "A" and "Alliance" or ns.FrEn("quête", "quest"), color = s.muted })
     end
     local at = nextStep(b)
@@ -793,8 +794,9 @@ function VIEWS.beast(list, q)
     table.sort(got, function(x, y) if n[x] ~= n[y] then return n[x] < n[y] end return x.id < y.id end)
   end
   for _, b in ipairs(got) do list[#list + 1] = card(b) end
-  hub.pageSub:SetText(ns.N(#got, ns.FrEn("bête", "beast"), ns.FrEn("bêtes", "beasts")) .. ns.FrEn(" à apprivoiser. À droite des cartes : le temps entre deux attaques ; en vert, les rangs qui te manquent.",
-    " to tame. On the cards: time between attacks; in green, the ranks you are missing."))
+  if #got == 0 then hub.pageSub:SetText("")
+  else hub.pageSub:SetText(ns.N(#got, ns.FrEn("bête", "beast"), ns.FrEn("bêtes", "beasts")) .. ns.FrEn(" à apprivoiser. À droite des cartes : le temps entre deux attaques ; en vert, les rangs qui te manquent.",
+    " to tame. On the cards: time between attacks; in green, the ranks you are missing.")) end
   withSheet(list, S.kind == "fav" and "Tu ne suis pas encore de bête : ouvre sa fiche et clique sur « Suivre »." or "Aucune bête ne correspond.")
 end
 
