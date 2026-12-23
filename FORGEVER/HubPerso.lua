@@ -2415,7 +2415,45 @@ local LOOK_KIND = { { false, "Tous" }, { "4:1", "Tissu" }, { "4:2", "Cuir" }, { 
   { "2:2", "Arc" }, { "2:18", "Arbalète" }, { "2:3", "Arme à feu" }, { "2:16", "Arme de jet" }, { "2:19", "Baguette" } }
 ns._LookFilters = LOOK -- (tests)
 HX.FILTERS.lookup = { t = LOOK, def = { slot = false, lvl = false, src = false, kind = false, stat = false, stat2 = false }, hub = { lookMine = true } }
-local LOOK_SRC = { { false, "Toutes" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
+-- Trois façons de jouer en tête du menu (23/12/2026, « ça doit être pro et intuitif ») : seul, en achetant, ou sur place.
+-- « À acheter » : chez un marchand, ou vu à l'hôtel des ventes lors de tes relevés. « Dans ma zone » : le butin, les quêtes
+-- et les marchands de l'endroit où tu es (zone, donjon ou raid).
+local srcZones
+-- Les zones de la base qui portent le nom de l'endroit où tu es, et ce nom
+local function hereZones()
+  local set = {}
+  local okI, zid = pcall(ns.HereInstance or function() end)
+  if okI and ns.isNum(zid) then set[zid] = true return set, ns.InstanceName and ns.InstanceName(zid) or nil end
+  local okZ, zone = pcall(GetRealZoneText or function() end)
+  if not (okZ and ns.isStr(zone) and zone ~= "") then return set end
+  if not srcZones then
+    srcZones = {}
+    for _, raw in pairs(ns.ITEMS_DB or {}) do
+      local z = type(raw) == "string" and raw:match("|[dqv]:(%d+):[^|]*$")
+      if z then srcZones[tonumber(z)] = true end
+    end
+  end
+  for z in pairs(srcZones) do if ns.RawZoneName(z) == zone then set[z] = true end end
+  return set, zone
+end
+local function srcOk(d, src, here)
+  if not src then return true end
+  local cat = categoryOf(d)
+  if src == "solo" then return cat ~= "dungeon" and cat ~= "raid" end
+  if src == "buy" then
+    if cat == "vendor" then return true end
+    local ok, p = pcall(ns.AHPrice or function() end, ns, d.id)
+    return ok and ns.isNum(p) and p > 0 or false
+  end
+  if src == "zone" then
+    local t, z = ns.ParseSource(d.src)
+    z = tonumber(z)
+    return (t == "d" or t == "q" or t == "v") and z ~= nil and here ~= nil and here[z] == true
+  end
+  return cat == src
+end
+ns._LookSrcOk, ns._LookHere = srcOk, hereZones -- (tests)
+local LOOK_SRC = { { false, "Toutes" }, { "solo", "Sans donjon ni raid" }, { "buy", "À acheter" }, { "zone", "Dans ma zone" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Tous les objets")
@@ -2431,7 +2469,8 @@ PAGE_FUNCS.lookup = function()
   for _, n in ipairs({ 5, 10, 20 }) do if myLvl + n < 60 then lvls[#lvls + 1] = { myLvl + n, ns.FrEn("Jusqu'au niveau ", "Up to level ") .. (myLvl + n) } end end
   if myLvl < 60 then lvls[#lvls + 1] = { 60, ns.FrEn("Jusqu'au niveau 60", "Up to level 60") } end
   if #lvls > 1 then ns._ToolChoice(3, "Niveau", lvls, LOOK.lvl, function(v) LOOK.lvl = v; resetScroll(); ns:ShowHub("lookup") end) end
-  ns._ToolChoice(#lvls > 1 and 4 or 3, "Source", LOOK_SRC, LOOK.src, function(v) LOOK.src = v; resetScroll(); ns:ShowHub("lookup") end)
+  ns._ToolChoice(#lvls > 1 and 4 or 3, "Source", LOOK_SRC, LOOK.src, function(v) LOOK.src = v; resetScroll(); ns:ShowHub("lookup") end).tip =
+    "Sans donjon ni raid : pour jouer seul. À acheter : chez un marchand, ou vu à l'hôtel des ventes. Dans ma zone : le butin, les quêtes et les marchands de l'endroit où tu es."
   local at = #lvls > 1 and 5 or 4
   -- Type et caractéristiques dans un seul bouton (4 boutons au plus sur la ligne du titre) : à gauche le type, à droite
   -- deux caractéristiques au plus, que l'objet doit avoir toutes les deux (un clic sur une caractéristique allumée l'enlève)
@@ -2459,17 +2498,21 @@ PAGE_FUNCS.lookup = function()
     resetScroll(); ns:ShowHub("lookup")
   end)
   local maxLvl = LOOK.lvl or myLvl
+  local here, hereName
+  if LOOK.src == "zone" then here, hereName = hereZones() end
+  -- « À acheter » et « Dans ma zone » se suffisent : tous les emplacements d'un coup, sans en choisir un
+  local wide = LOOK.src == "zone" or LOOK.src == "buy"
   local function keep(d)
     if LOOK.stat and statOf(d, LOOK.stat) <= 0 then return false end
     if LOOK.stat2 and statOf(d, LOOK.stat2) <= 0 then return false end
     if LOOK.slot and LOC_GROUP[d.loc or ""] ~= LOOK.slot then return false end
-    if LOOK.src and categoryOf(d) ~= LOOK.src then return false end
+    if not srcOk(d, LOOK.src, here) then return false end
     if LOOK.kind and ((d.cls or 4) .. ":" .. (d.sub or 0)) ~= LOOK.kind then return false end
     if ns.LevelToGet(d) > maxLvl then return false end
     return not hub.lookMine or ns:CanWear(d, maxLvl)
   end
   local q = ns.Fold(hub.query)
-  if #q < 3 and not LOOK.slot and not LOOK.kind and not LOOK.stat then
+  if #q < 3 and not LOOK.slot and not LOOK.kind and not LOOK.stat and not wide then
     -- Rien de choisi : tes emplacements, avec ce que tu portes ; un clic montre ce qui existe pour lui
     if q == "" then
       local INV = { head = 1, neck = 2, shoulder = 3, back = 15, chest = 5, wrist = 9, hands = 10, waist = 6, legs = 7, feet = 8, finger = 11, trinket = 13, mh = 16, oh = 17, ranged = 18 }
@@ -2541,8 +2584,14 @@ PAGE_FUNCS.lookup = function()
       sv = sv + v
       has = has .. "|cff40ff40+" .. (v == math.floor(v) and v or string.format("%.1f", v)) .. " " .. ns.Tr(STAT_NAME[k] or k):lower() .. "|r · "
     end
+    -- « À acheter » : le prix vu à l'hôtel des ventes, à la suite de la source
+    local ahText = ""
+    if LOOK.src == "buy" then
+      local okP, p = pcall(ns.AHPrice or function() end, ns, id)
+      if okP and ns.isNum(p) and p > 0 then ahText = " · |cffffd100" .. ns.FrEn("hôtel des ventes : ", "auction house: ") .. ns.MoneyShort(p) .. "|r" end
+    end
     list[#list + 1] = { id = id, _s = sv,
-      sub = has .. (where and (where .. " · ") or "") .. "niv. " .. ns.LevelToGet(d) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+      sub = has .. (where and (where .. " · ") or "") .. "niv. " .. ns.LevelToGet(d) .. " · " .. ns:SourceText(d) .. ahText .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
       right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
   end
@@ -2558,13 +2607,16 @@ PAGE_FUNCS.lookup = function()
   end
   for i = #list, 121, -1 do list[i] = nil end
   if nAll > 0 then
-    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Spyglass_03", over = LOOK.slot and ns.Tr(GROUP_LABEL[LOOK.slot] or LOOK.slot) or #q >= 3 and "« " .. hub.query .. " »" or ns.FrEn("Ta recherche", "Your search"),
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Spyglass_03", over = (LOOK.src == "zone" and not LOOK.slot and #q < 3 and ns.isStr(hereName) and hereName) or LOOK.slot and ns.Tr(GROUP_LABEL[LOOK.slot] or LOOK.slot) or #q >= 3 and "« " .. hub.query .. " »" or ns.FrEn("Ta recherche", "Your search"),
       title = ns.N(nAll, ns.FrEn("objet trouvé", "item found"), ns.FrEn("objets trouvés", "items found")),
       line = nAll > 120 and ns.FrEn("les 120 meilleurs pour toi sont affichés", "the 120 best for you are shown") or ns.FrEn("Clique sur un objet pour son détail", "Click an item for details"),
       stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { best > 0 and string.format("+%.0f %%", best) or "—", ns.FrEn("le meilleur gain", "biggest upgrade") }, { open, ns.FrEn("à obtenir dès maintenant", "available now") } },
       rows = ns._HeroRows(list, function() return true end) })
   end
-  showRows(list, "Aucun objet ne correspond à « " .. (hub.query or "") .. " ».")
+  local none = "Aucun objet ne correspond à « " .. (hub.query or "") .. " »."
+  if #q < 3 and LOOK.src == "zone" then none = ns.FrEn("Rien à obtenir ici pour toi avec ces choix.", "Nothing to get here for you with these choices.")
+  elseif #q < 3 and LOOK.src == "buy" then none = ns.FrEn("Rien à acheter pour toi avec ces choix. L'hôtel des ventes ne compte qu'après un relevé de ses prix.", "Nothing to buy for you with these choices. The auction house only counts after its prices have been read.") end
+  showRows(list, none)
 end
 
 ---------------------------------------------------------------------------
