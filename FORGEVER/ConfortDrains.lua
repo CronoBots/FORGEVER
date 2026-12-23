@@ -142,7 +142,7 @@ local function manaBar(hb)
     m.bg = m:CreateTexture(nil, "BACKGROUND"); m.bg:SetPoint("TOPLEFT", -1, 1); m.bg:SetPoint("BOTTOMRIGHT", 1, -1); m.bg:SetColorTexture(0, 0, 0, 0.85)
     mbars[hb] = m
   end
-  local y = ns:ConfortOn("threatBar") and -11 or -2 -- (sous la jauge de menace)
+  local y = ns:ConfortOn("threatBar") and -15 or -2 -- (sous la jauge de menace)
   m:ClearAllPoints(); m:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, y); m:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, y)
   return m
 end

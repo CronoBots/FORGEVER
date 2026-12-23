@@ -45,14 +45,19 @@ local function build()
   -- noire traversée d'un filet rouge ; la texture lisse des barres du jeu, teintée, à la place)
   b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
   b:SetMinMaxValues(0, 100)
-  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(0, 0, 0, 0.6)
-  -- (liseré noir d'un pixel, comme autour de la barre de vie)
-  b.edge = b:CreateTexture(nil, "BACKGROUND", nil, -1); b.edge:SetPoint("TOPLEFT", -1, 1); b.edge:SetPoint("BOTTOMRIGHT", 1, -1)
-  b.edge:SetColorTexture(0, 0, 0, 0.9)
+  -- Fond sombre aux bouts ronds, comme le cadre des monstres (23/12/2026, « moyen de mieux faire » : une plaque carrée,
+  -- plus large que le cadre). Un milieu et deux demi-cercles, deux pixels autour du remplissage.
+  local CIRCLE = "Interface\\AddOns\\FORGEVER\\Media\\circle"
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetPoint("TOPLEFT", 0, 2); b.bg:SetPoint("BOTTOMRIGHT", 0, -2); b.bg:SetColorTexture(0.03, 0.04, 0.06, 0.9)
+  for i, side in ipairs({ "LEFT", "RIGHT" }) do
+    local c = b:CreateTexture(nil, "BACKGROUND"); c:SetTexture(CIRCLE); c:SetVertexColor(0.03, 0.04, 0.06, 0.9); c:SetWidth(4)
+    c:SetTexCoord(i == 1 and 0 or 0.5, i == 1 and 0.5 or 1, 0, 1)
+    c:SetPoint(i == 1 and "TOPRIGHT" or "TOPLEFT", b, "TOP" .. side, 0, 2); c:SetPoint(i == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT", b, "BOTTOM" .. side, 0, -2)
+  end
   -- (23/12/2026, capture « comment optimiser la barre de menace ») le chiffre au bout, et un repère à 80 % : là, lève le pied
-  b.pct = ns.ConfortText and ns.ConfortText(b, "bold", 11) or b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.pct:SetPoint("LEFT", b, "RIGHT", 5, 0); b.pct:SetShadowOffset(1, -1)
-  b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetColorTexture(1, 1, 1, 0.75); b.mark:SetWidth(1)
+  b.pct = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.pct:SetPoint("LEFT", b, "RIGHT", 12, -5); b.pct:SetShadowOffset(1, -1)
+  b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetColorTexture(1, 1, 1, 0.55); b.mark:SetWidth(1)
   local function mark(s, w)
     if not ns.isNum(w) or w <= 0 then s.mark:Hide() return end
     s.mark:ClearAllPoints(); s.mark:SetPoint("TOPLEFT", s, "TOPLEFT", w * WARN / 100, 0); s.mark:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", w * WARN / 100, 0); s.mark:Show()
@@ -61,8 +66,9 @@ local function build()
   b.mark:Hide()
   return b
 end
--- Couleur : claire tant que tout va bien (le vert se confondait avec le décor et avec une barre de vie), orange dès 80 %,
+-- Couleur : pâle et presque effacée sous 50 % (rien à surveiller), jaune ensuite, orange dès 80 %,
 -- rouge quand le monstre est sur toi. Tank : vert quand le monstre est sur lui, orange s'il s'en approche, rouge sinon.
+local WARM = { 1, 0.86, 0.35 }
 local CALM, HOT, BAD, GOOD = { 0.78, 0.84, 0.92 }, { 1, 0.6, 0.1 }, { 0.95, 0.2, 0.15 }, { 0.25, 0.8, 0.3 }
 local tank = false
 local function isTank()
@@ -74,7 +80,9 @@ local function tint(b, c) b:SetStatusBarColor(c[1], c[2], c[3]); b.pct:SetTextCo
 local function paint(b, pct, tanking)
   local on = tanking or pct >= 100
   if tank then tint(b, on and GOOD or pct >= WARN and HOT or BAD)
-  else tint(b, on and BAD or pct >= WARN and HOT or CALM) end
+  else tint(b, on and BAD or pct >= WARN and HOT or pct >= 50 and WARM or CALM) end
+  b:SetAlpha((tank or pct >= 50) and 1 or 0.6)
+  if pct < 50 and not tank then b.pct:Hide() end
 end
 -- (22/12/2026, erreur relevée 3 209 fois) En combat, le jeu peut cacher la menace aux addons : une valeur secrète s'affiche
 -- (la barre du jeu l'accepte) mais ne se compare pas. La couleur vient alors de l'état de menace, s'il est lisible, sinon
@@ -106,16 +114,19 @@ local function update(unit)
     b:SetParent(p)
     b:ClearAllPoints()
     if hb then
-      -- Juste sous la barre de vie du jeu, sur toute sa largeur, détachée de son cadre
-      b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -4); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -4)
+      -- Juste sous la barre de vie du jeu, un peu plus étroite, détachée de son cadre arrondi
+      b:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 8, -7); b:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", -8, -7)
     else
       b:SetPoint("TOP", p, "CENTER", 0, -8); b:SetWidth(110)
     end
-    b:SetHeight(5)
+    b:SetHeight(4)
     local w = ask(b.GetWidth, b)
     if not secret(w) then local f = b:GetScript("OnSizeChanged"); if f then f(b, w) end end
     b:SetFrameLevel((hb or p):GetFrameLevel() + 1)
   end
+  -- (le chiffre : sur ta cible seulement, les autres barres restent nues)
+  local mine = ask(UnitIsUnit, unit, "target")
+  b.pct:SetShown(secret(mine) or mine == true); b:SetAlpha(1)
   if hidden then
     if not pcall(b.SetValue, b, pct) then release(unit); return end
     if not pcall(b.pct.SetFormattedText, b.pct, "%.0f%%", pct) then b.pct:SetText("") end -- (le jeu écrit le nombre caché)

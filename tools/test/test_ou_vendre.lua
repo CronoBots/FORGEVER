@@ -51,10 +51,29 @@ local function tip(id, bound)
   ns._OnTooltipItem(t)
   return table.concat(t.out, "\n")
 end
-check("éteint au départ", not tip(900001):find("Où le vendre", 1, true))
+ns:SetConfort("sellWhere", false)
+check("coupé : les deux prix, sans conseil", not tip(900001):find("Où le vendre", 1, true) and tip(900001):find("Vente marchand", 1, true) ~= nil)
 ns:SetConfort("sellWhere", true)
+check("une ligne à la place des deux prix", not tip(900001):find("Vente marchand", 1, true))
 local s = tip(900001)
 check("allumé : hôtel des ventes et enchanteurs", s:find("Où le vendre || |cff40ff40Hôtel des ventes, environ", 1, true) and s:find("Recherché par les enchanteurs", 1, true) and true, s)
 check("marchand", tip(900002):find("Marchand, ", 1, true) ~= nil)
 check("pièce liée : rien", not tip(900001, true):find("Où le vendre", 1, true))
+-- Version courte : une pièce sans intérêt tient en une ligne, Maj donne tout
+local realCmp = ns.CompareToEquipped
+local N, O = -2.8, 52.6
+ns.CompareToEquipped = function() return N, O, "Pieds" end
+ns.SlotRank = function() return 200, 289, nil, { id = 13967, s = 59.9 } end
+ns.OwnBetter = function() return { link = "[Bottes de bestiaire]", where = "bank" } end
+ns:SetConfort("ownBetter", true); ns.opts.tooltip = true; ns.valGen = (ns.valGen or 0) + 1
+local s2 = tip(900001)
+check("sans intérêt : ni score, ni meilleur, ni « tu possèdes mieux »", s2:find("inutile", 1, true) and not s2:find("-2.8", 1, true) and not s2:find("Meilleur :", 1, true) and not s2:find("possèdes mieux", 1, true), s2)
+IsShiftKeyDown = function() return true end
+s2 = tip(900001)
+check("Maj : tout le détail", s2:find("-2.8", 1, true) and s2:find("Meilleur :", 1, true) and s2:find("possèdes mieux", 1, true) and true)
+IsShiftKeyDown = function() return false end
+N = 40; ns.valGen = ns.valGen + 1; s2 = tip(900001)
+check("moins bonne : le score et l'écart, rien de plus", s2:find("40.0", 1, true) and not s2:find("Meilleur :", 1, true) and not s2:find("possèdes mieux", 1, true) and true)
+N = 56; ns.valGen = ns.valGen + 1; s2 = tip(900001)
+check("meilleure : la meilleure du jeu reste citée", s2:find("Meilleur :", 1, true) ~= nil)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

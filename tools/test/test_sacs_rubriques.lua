@@ -112,7 +112,9 @@ AH[12345] = 420000
 ns._BagViewLayout()
 local x = (ns._BagViewGroups.boe or {})[1]
 check("lié quand équipé : le prix de l'HV sur la case", x and x.price == 420000 and ns._BagPriceText[x.b]:IsShown() and ns._BagPriceText[x.b]:GetText():find("^42|T") ~= nil, x and x.price)
+check("où le vendre, écrit sur la case : HV", x and ns._BagWhereText[x.b]:IsShown() and ns._BagWhereText[x.b]:GetText() == "HV")
 bound = true; ns._BagViewLayout()
+check("une fois lié : plus de « HV »", x and not ns._BagWhereText[x.b]:IsShown())
 check("une fois lié : plus de prix", #(ns._BagViewGroups.boe or {}) == 0 and x and not ns._BagPriceText[x.b]:IsShown())
 C_Container.GetContainerItemInfo = realInfo; ns._BagViewLayout(); G = ns._BagViewGroups
 local j20000

@@ -148,10 +148,14 @@ local function shownPrice(info, cat)
   -- (équipement pas encore lié : le mieux des deux, l'HV — composants d'enchantement compris — ou le marchand)
   if cat == "boe" then
     local okA, a = pcall(ns.SellAdvice, ns, info.itemID, info.hyperlink)
-    if okA and a and a.best then return a.best == "ah" and a.ah or a.sell, a.best == "vendor" end
+    if okA and a and a.best then return a.best == "ah" and a.ah or a.sell, a.best end
   end
   local ok, p = pcall(ns.AHValue, ns, info.itemID, info.hyperlink)
-  return (ok and ns.isNum(p) and p > 0) and math.floor(p * (info.stackCount or 1)) or 0
+  p = ok and ns.isNum(p) and p > 0 and math.floor(p * (info.stackCount or 1)) or 0
+  if cat ~= "boe" or p == 0 then return p end
+  local v = sellPrice(info)
+  if v >= p * (1 - ns.AHCutRate()) then return v, "vendor" end
+  return p, "ah"
 end
 ns._BagSellPrice = sellPrice -- (tests)
 -- Indice du prix : la plus grande pièce seulement (« 3 » et une pièce d'or), pour tenir sur la case
@@ -180,6 +184,8 @@ local function mergedCount(m)
   return n
 end
 ns._BagPriceText = priceText -- (tests)
+local whereText = {} -- (« HV » ou « PNJ », par case)
+ns._BagWhereText = whereText -- (tests)
 local function holder(bag)
   local h = holders[bag]
   if not h then h = CreateFrame("Frame", nil, win); h:SetAllPoints(win); h:SetID(bag); holders[bag] = h end
@@ -270,6 +276,7 @@ local function paint(b, bag, slot)
   -- Prix : seulement pour l'objet qu'il concerne (en combat, la case peut changer d'objet sans que les rubriques soient
   -- refaites) ; décalé quand la pièce de camelote du jeu occupe le coin (chez le marchand)
   local pt = priceText[b]
+  if whereText[b] and not (info and info.itemID == priceID[b]) then whereText[b]:Hide() end
   if pt then
     if not (info and info.itemID == priceID[b]) then pt:Hide()
     else
@@ -670,8 +677,8 @@ function layout()
         local cat, why = ns.BagCategory(info, q)
         if cat == "free" and special then cat = special end
         if cat == "free" then free = free + 1 end
-        local price, vendor = 0, nil
-        if PRICED[cat] then price, vendor = shownPrice(info, cat) end
+        local price, where = 0, nil
+        if PRICED[cat] then price, where = shownPrice(info, cat) end
         if info and info.itemID then natural[info.itemID] = cat end
         local cat0 = cat
         if edit then cat = placed(cat, info and info.itemID, t) end
@@ -694,7 +701,16 @@ function layout()
           local junk = junkShown(b)
           priceText[b]:ClearAllPoints(); priceText[b]:SetPoint("TOPLEFT", junk and 15 or 2, -2)
           priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0)
-          if vendor then priceText[b]:SetTextColor(0.6, 0.6, 0.6) else priceText[b]:SetTextColor(1, 1, 1) end -- (gris : au marchand)
+        end
+        -- Où le vendre, en toutes lettres (23/12/2026, « je ne vois pas si je vends au marchand ou à l'HV »)
+        if where and not whereText[b] then
+          whereText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+          whereText[b]:SetPoint("BOTTOMRIGHT", -2, 2); whereText[b]:SetShadowOffset(1, -1)
+        end
+        if whereText[b] then
+          whereText[b]:SetShown(where ~= nil and price > 0)
+          if where == "ah" then whereText[b]:SetText(ns.FrEn("HV", "AH")); whereText[b]:SetTextColor(0.35, 1, 0.45)
+          else whereText[b]:SetText(ns.FrEn("PNJ", "NPC")); whereText[b]:SetTextColor(1, 0.82, 0) end
         end
         -- Objet d'une quête finie : grisé, reconnaissable dans Inutile (et dégrisé s'il ne l'est plus)
         doneID[b] = why == "done" and info and info.itemID or nil

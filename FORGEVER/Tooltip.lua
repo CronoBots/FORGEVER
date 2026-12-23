@@ -105,7 +105,10 @@ local function rankText(rank, total, pair)
   return string.format("|cff%s%s|r%s / %d", col, rank == 1 and (pair and "1er (paire)" or "1er") or (rank .. "e"), GREY, total) .. "|r"
 end
 
-local function BuildLines(link)
+-- Infobulles allégées (23/12/2026, « comment alléger la description d'un objet ») : une pièce sans intérêt pour ta spé tient
+-- en une ligne, une pièce moins bonne ne cite plus la meilleure du jeu. Maj enfoncée : tout le détail.
+local function isShort() return ns.ConfortOn and ns:ConfortOn("tipShort") and not (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
+local function BuildLines(link, short)
   local lines = {}
   local new, old, where = ns:CompareToEquipped(link)
   if not ns.isNum(new) then return lines end
@@ -148,7 +151,7 @@ local function BuildLines(link)
         right = string.format("|cff%s%+.0f %%|r", color, pct)
       end
     end
-    lines[#lines + 1] = { (isMine and "|cffffffff" or "|cffc8c8c8") .. nm .. "|r" .. string.format("%s  %.1f|r", GREY, n),
+    lines[#lines + 1] = { (isMine and "|cffffffff" or "|cffc8c8c8") .. nm .. "|r" .. (short and n < 0.05 and "" or string.format("%s  %.1f|r", GREY, n)),
       (r and rankText(r, t, pr) or "") .. ((right ~= "" and r) and "  " or "") .. right }
   end
   specLine(key, true)
@@ -167,6 +170,11 @@ local function BuildLines(link)
   if not worn and label and ns.isStr(where) and where:find("%d") then
     lines[1][2] = GREY .. (why and (why .. " · ") or "") .. "vs " .. where .. "|r"
   end
+
+  lines.useless = new < 0.05
+  lines.worse = not worn and new <= (old or 0) + 0.05
+  if short and lines.useless and not worn then return lines end
+  local basics = #lines
 
   -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
   local hitStat = (ns:GetItemStatTable(link) or {}).HIT
@@ -218,11 +226,13 @@ local function BuildLines(link)
     if slot and ns:IsLocked(slot) then lines[#lines + 1] = { GREY .. "Emplacement verrouillé (Alt + clic droit pour le libérer)|r" } end
   end
   local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((nextUp.s or (new + nextUp.gain)) - (best and best.s or 0)) < 0.1)
-  if rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
+  if not (short and lines.worse) and rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
     -- (sur l'objet porté : ce que tu gagnerais ; sinon son score, à comparer à celui de l'objet)
     lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id),
       worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s) }
   end
+
+  lines.basics = basics -- (comparaison à côté d'un autre objet, version courte : le score et le rang seulement)
 
   -- Où l'obtenir (ligne affichée seulement sur un objet que tu n'as pas, voir OnTooltipItem). Les pièces et les bonus
   -- d'ensemble ne sont plus redits ici : le jeu les donne juste au-dessus.
@@ -383,22 +393,29 @@ local function OnTooltipItem(tooltip)
   if not link then return end
   local id = tonumber(link:match("item:(%d+)"))
   local lines
+  local short = isShort()
   if ns.opts and ns.opts.tooltip then
     -- (gardées tant que la valeur des objets ne change pas : du butin ou des munitions dans les sacs ne les refont pas)
     if lineGen ~= ns.valGen then wipe(lineCache); lineGen = ns.valGen end
-    lines = lineCache[link]
+    local ck = short and "s" .. link or link
+    lines = lineCache[ck]
     if not lines then
       ns._unloadedName = false
-      local ok, res = pcall(BuildLines, link)
+      local ok, res = pcall(BuildLines, link, short)
       lines = ok and res or {}
       -- Objet ou nom pas encore chargé par le jeu : pas mis en cache, on refait au prochain affichage
-      if #lines > 0 and not ns._unloadedName then lineCache[link] = lines end
+      if #lines > 0 and not ns._unloadedName then lineCache[ck] = lines end
     end
   end
   local function dbl(a, b)
     if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, a, b, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, a .. "  " .. b) end
   end
   local n, suffix, held = heldItem(tooltip)
+  -- (tu en as un dans tes sacs : d'où il vient ne t'apprend plus rien)
+  if short and not held and C_Item and C_Item.GetItemCount then
+    local okC, c = pcall(C_Item.GetItemCount, id)
+    held = okC and ns.isNum(c) and c > 0
+  end
   local bound = isBound(tooltip)
   local started = false
   local function head()
@@ -409,7 +426,9 @@ local function OnTooltipItem(tooltip)
   end
   if lines and #lines > 0 then
     head()
-    for _, l in ipairs(lines) do
+    local max = short and isCompareTip(tooltip) and lines.basics or #lines
+    for i, l in ipairs(lines) do
+      if i > max then break end
       if l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
     end
     -- (objet à toi, dans tes sacs ou sur toi : tu sais déjà où tu l'as eu)
@@ -430,7 +449,7 @@ local function OnTooltipItem(tooltip)
   end
   -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
   if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) then
-    pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound)
+    if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound) end
     local okV, c = pcall(ns.PriceCompare, ns, id)
     if okV and c and c.ah and c.buy then
       head()
@@ -440,7 +459,7 @@ local function OnTooltipItem(tooltip)
   end
   -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
   if ns.db and not isCompareTip(tooltip) then
-    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound) end
+    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound, short and lines) end
   end
   -- Dans ta liste de souhaits (étoile dorée)
   if ns.db and id and ns.charKey and ns.db.wish and (ns.db.wish[ns.charKey] or {})[id] and not isCompareTip(tooltip) then

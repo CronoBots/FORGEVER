@@ -29,6 +29,7 @@ local bars = ns._ThreatBars
 FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 check("option coupée d'office : aucune jauge", ns.ConfortRow("threatBar").def == false and bars.nameplate1 == nil)
 check("rangée dans Réglages › Combat, avec les nouveautés à allumer d'un clic", ns.ConfortRow("threatBar") ~= nil and (function() for _, k in ipairs(ns.NEW_FEATURES) do if k == "threatBar" then return true end end end)())
+MINE = true; UnitIsUnit = function() return MINE end
 local PET = false; IsInGroup = function() return false end; UnitExists = function(u) return u == "pet" and PET end
 ns:SetConfort("threatBar", true); FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 check("seul et sans familier : pas de jauge", bars.nameplate1 == nil)
@@ -37,7 +38,10 @@ FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 local b = bars.nameplate1
 check("allumée : une jauge sous la barre de vie", b ~= nil and b:IsShown())
 check("texture lisse, jamais la planche de dessins de la barre de vie", b and b._file == "Interface\\TargetingFrame\\UI-StatusBar", b and b._file)
-check("40 % : claire, avec le chiffre", b and b._v == 40 and b._c[3] > 0.9 and b.pct:GetText() == "40%", b and b.pct:GetText())
+check("40 % : pâle, sans chiffre", b and b._v == 40 and b._c[3] > 0.9 and not b.pct:IsShown())
+THREAT[3] = 68; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
+check("68 % sur ta cible : jaune, avec le chiffre", b._c[2] > 0.8 and b._c[3] < 0.5 and b.pct:IsShown() and b.pct:GetText() == "68%", b.pct:GetText())
+MINE = false; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("un autre monstre : sans chiffre", not bars.nameplate1.pct:IsShown()); MINE = true
 THREAT[3] = 85; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
 check("85 % : orange", b and b._c[1] == 1 and b._c[2] == 0.6)
 THREAT[1], THREAT[3] = true, 100; FireEvent("UNIT_THREAT_LIST_UPDATE", "target"); b = bars.nameplate1
