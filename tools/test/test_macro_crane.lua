@@ -40,9 +40,16 @@ ns.SkullAdd("Croc du désert"); check("pas deux fois le même", #ns.SkullList(14
 -- La macro
 ns.SkullButton()
 check("macro créée une fois, prise sur la souris", #MACROS == 2 and HAND == 2 and ns:ConfortOn("skullMacro"))
-check("premier choix en dernier, crâne jamais enlevé", MACROS[2][3] == "/cleartarget\n/targetexact Zhevra Coursier\n/targetexact Croc du désert\n/tm [exists,nodead] !8", MACROS[2][3])
+-- (24/12/2026, « la macro ne doit pas cibler une cible morte » : chaque ligne ne cherche que sans cible ou sur un mort)
+check("premier choix en premier, jamais un mort, crâne jamais enlevé", MACROS[2][3] == "/cleartarget\n/targetexact [noexists][dead] Croc du désert\n/targetexact [noexists][dead] Zhevra Coursier\n/cleartarget [dead]\n/tm [exists,nodead] !8", MACROS[2][3])
+do
+  local long = {}
+  for i = 1, 12 do long[i] = "Monstre au nom assez long " .. i end
+  local text, fits = ns.SkullBody(long)
+  check("longue liste : 255 caractères au plus, les premiers choix gardés, la fin intacte", #text <= 255 and fits < 12 and fits >= 3 and text:find("long 1\n", 1, true) ~= nil and text:sub(-42) == "/cleartarget [dead]\n/tm [exists,nodead] !8", #text .. " / " .. fits)
+end
 ns.SkullButton(); check("repris : pas de deuxième macro", #MACROS == 2)
-ns.SkullAdd("Zhevra Coursier", 1413, nil, true); check("« Cibler en premier »", MACROS[2][3]:find("Croc du désert\n/targetexact Zhevra", 1, true) ~= nil and #ns.SkullList(1413) == 2)
+ns.SkullAdd("Zhevra Coursier", 1413, nil, true); check("« Cibler en premier »", MACROS[2][3]:find("Zhevra Coursier\n/targetexact [noexists][dead] Croc", 1, true) ~= nil and #ns.SkullList(1413) == 2)
 -- Elle suit la zone
 MAP = 1429; FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
 check("autre zone sans monstre : le crâne sur ta cible, sans la perdre", MACROS[2][3] == "/tm [exists,nodead] !8", MACROS[2][3])

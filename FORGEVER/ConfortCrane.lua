@@ -4,8 +4,11 @@ local ADDON, ns = ...
 -- cible ce monstre et qui lui met un crâne sur la tête »). Tu choisis des monstres zone par zone ; une macro du compte,
 -- posée sur ta barre, suit la zone où tu es. L'addon ne cible et ne marque rien lui-même : il n'écrit que le texte de la
 -- macro, hors combat ; c'est ton appui qui agit, une fois par appui.
--- Commandes du jeu (SlashCommands.lua, branche forever) : « /targetexact » garde la cible si le monstre n'est pas là, donc le
--- premier choix est écrit en dernier ; « /tm !8 » pose le crâne sans l'enlever s'il y est déjà.
+-- Commandes du jeu (SlashCommands.lua, branche forever) : « /targetexact » garde la cible si le monstre n'est pas là ;
+-- « /tm !8 » pose le crâne sans l'enlever s'il y est déjà.
+-- 24/12/2026, « la macro ne doit pas cibler une cible morte » : « /targetexact » prend aussi un cadavre. Chaque ligne ne
+-- cherche donc que si tu n'as pas de cible ou si elle est morte ([noexists][dead]) : le premier choix est écrit en
+-- premier, un cadavre laisse sa chance au choix suivant, et s'il ne reste qu'un mort la cible est rendue vide.
 
 local ICON, TAIL = "INV_Misc_Bone_HumanSkull_01", "/tm [exists,nodead] !8"
 local MAX = 255 -- longueur d'une macro du jeu
@@ -44,17 +47,18 @@ function ns.SkullList(key)
   return z and z.list or {}
 end
 
--- Le texte de la macro : du dernier choix au premier ; ce qui ne tient pas saute, en commençant par le dernier choix
+-- Le texte de la macro : du premier choix au dernier ; ce qui ne tient pas saute, en commençant par le dernier choix
+local HEAD, DEAD = "/cleartarget\n", "/cleartarget [dead]\n"
 local function body(list)
   if #list == 0 then return TAIL end -- (aucun monstre ici : le crâne sur ta cible)
-  local out, size = {}, #"/cleartarget\n" + #TAIL
+  local out, size = {}, #HEAD + #DEAD + #TAIL
   for _, n in ipairs(list) do
-    local line = "/targetexact " .. n .. "\n"
+    local line = "/targetexact [noexists][dead] " .. n .. "\n"
     if size + #line > MAX then break end
     size = size + #line
-    table.insert(out, 1, line)
+    out[#out + 1] = line
   end
-  return "/cleartarget\n" .. table.concat(out) .. TAIL, #out
+  return HEAD .. table.concat(out) .. DEAD .. TAIL, #out
 end
 ns.SkullBody = body
 local function macroIndex()
