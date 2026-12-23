@@ -561,13 +561,13 @@ end
 local function fill(b, x, s)
   b.x = x; b.icon:SetTexture(x.icon); b.text:SetText(s); b.w = 18 + textW(b.text); b:SetWidth(b.w); b:Show()
 end
--- Ton or, puis entre parenthèses ce que valent les rubriques affichées avec un prix (Inutile, Artisanat, Lié quand équipé ;
+-- Ton or, puis entre parenthèses, en gris et en po seulement, ce que tu aurais en vendant tout : ton or plus les rubriques affichées avec un prix (Inutile, Artisanat, Lié quand équipé ;
 -- 23/12/2026, « ajoute (+ xxx) en prenant en compte les po des autres catégories que j'ai affichées »)
 local bagWorth = 0
 local function setMoney()
   if not (win.money and GetMoney) then return end
   local m, plus = GetMoney(), ""
-  if bagWorth > 0 and ns:ConfortOn("bagMoneyPlus") then plus = " |cffa8a8a8(+ " .. ns.MoneyShort(bagWorth) .. ")|r" end
+  if bagWorth > 0 and math.floor((m + bagWorth) / 10000) > math.floor(m / 10000) and ns:ConfortOn("bagMoneyPlus") then plus = " |cffa8a8a8(" .. ns.BigNum(math.floor((m + bagWorth) / 10000)) .. ")|r" end
   win.money:SetText(ns.MoneyShort(m) .. plus)
 end
 -- Dessine le bas du sac ; donne la hauteur en plus quand tout ne tient pas sur une ligne

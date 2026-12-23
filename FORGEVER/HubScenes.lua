@@ -146,6 +146,64 @@ end
 ---------------------------------------------------------------------------
 local HERO_H, SIDE_W, HERO_ROWS = 152, 356, 3
 ns.HERO_H = HERO_H
+-- Lignes « quoi faire maintenant » d'un panneau s (fiche des pages, affiche des donjons) : rh, la hauteur d'une ligne
+local function sideRows(s, n, w, rh)
+  for i = #s.rows + 1, n do
+    local r = CreateFrame("Button", nil, s); r:SetSize(w, rh); r:SetPoint("TOPLEFT", 6, -30 - (i - 1) * (rh + 2))
+    r.x = false
+    r.box = box(r, "BACKGROUND", 6)
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 8, 0)
+    r.right = text(r, "GameFontHighlightSmall", 12, "medium"); r.right:SetPoint("RIGHT", -8, 0); r.right:SetJustifyH("RIGHT")
+    r.title = text(r, "GameFontHighlight", 13, "medium"); r.title:SetPoint("TOPLEFT", 44, -4); r.title:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
+    r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", 44, -20); r.sub:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
+    r:SetScript("OnEnter", function(self)
+      local x = self.x
+      if not x then return end
+      if x.go then self.box:SetColors(skin().hover, accent()) end
+      tipNearCursor(self)
+      if x.id then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.id)
+      else GameTooltip:SetText(ns.Tr(x.title or ""), 1, 0.82, 0); if (x.sub or "") ~= "" then GameTooltip:AddLine(ns.Tr(x.sub), 1, 1, 1, true) end end
+      if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.6, 0.6, 0.6, true) end
+      GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function(self) self.box:SetColors(ns._Tones().card, skin().border); GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self) if self.x and self.x.go then self.x.go() end end)
+    s.rows[i] = r
+  end
+end
+local function fillSide(side, x)
+  local s, a, t = skin(), accent(), ns._Tones()
+  side.head:SetText(x.head or ns.FrEn("À faire maintenant", "To do now")); side.head:SetTextColor(rgb(s.text))
+  local rows = x.rows or {}
+  side.none:SetShown(#rows == 0); side.none:SetText(x.none or ""); side.none:SetTextColor(rgb(s.muted))
+  for i, r in ipairs(side.rows) do
+    local e = rows[i]
+    r.x = e or false; r:SetShown(e and true or false)
+    if e then
+      r.box:SetColors(t.card, s.border)
+      r.icon:SetTexture(e.icon or (e.id and itemIcon(e.id)) or "Interface\\Icons\\INV_Misc_Note_02"); pcall(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
+      r.title:SetText(e.title or ""); r.title:SetTextColor(rgb(s.text))
+      r.sub:SetText(e.sub or ""); r.sub:SetTextColor(rgb(s.muted))
+      r.right:SetText(e.right or ""); r.right:SetTextColor(rgb(e.color or a))
+    end
+  end
+end
+-- Panneau « quoi faire » seul, à la hauteur voulue (page Donjons et raids) : crée ou redessine p
+function ns._SidePanel(p, parent, w, h, x)
+  local rh = 42
+  if not p then
+    p = CreateFrame("Frame", nil, parent); p.box = box(p, "BACKGROUND", 8); p.rows = {}
+    p.head = text(p, "GameFontHighlightSmall", 12, "medium"); p.head:SetPoint("TOPLEFT", 14, -11)
+    p.none = text(p, "GameFontHighlight", 12); p.none:SetPoint("TOPLEFT", 14, -40); p.none:SetJustifyH("LEFT")
+  end
+  p:SetSize(w, h); p.none:SetWidth(w - 28); p.box:SetColors(ns._Tones().well, skin().border)
+  local n = math.max(1, math.min(#(x.rows or {}), math.floor((h - 36) / (rh + 2))))
+  sideRows(p, n, w - 12, rh)
+  for _, r in ipairs(p.rows) do r:SetWidth(w - 12) end
+  while #(x.rows or {}) > n do table.remove(x.rows) end
+  fillSide(p, x); p:Show()
+  return p
+end
 local hero
 local function buildHero()
   local v = CreateFrame("Frame", nil, hub.body)
@@ -174,28 +232,7 @@ local function buildHero()
   s.head = text(s, "GameFontHighlightSmall", 12, "medium"); s.head:SetPoint("TOPLEFT", 14, -11)
   s.none = text(s, "GameFontHighlight", 12); s.none:SetPoint("TOPLEFT", 14, -40); s.none:SetWidth(SIDE_W - 28); s.none:SetJustifyH("LEFT")
   s.rows = {}
-  for i = 1, HERO_ROWS do
-    local r = CreateFrame("Button", nil, s); r:SetSize(SIDE_W - 12, 37); r:SetPoint("TOPLEFT", 6, -30 - (i - 1) * 39)
-    r.x = false
-    r.box = box(r, "BACKGROUND", 6)
-    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 8, 0)
-    r.right = text(r, "GameFontHighlightSmall", 12, "medium"); r.right:SetPoint("RIGHT", -8, 0); r.right:SetJustifyH("RIGHT")
-    r.title = text(r, "GameFontHighlight", 13, "medium"); r.title:SetPoint("TOPLEFT", 44, -4); r.title:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
-    r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", 44, -20); r.sub:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
-    r:SetScript("OnEnter", function(self)
-      local x = self.x
-      if not x then return end
-      if x.go then self.box:SetColors(skin().hover, accent()) end
-      tipNearCursor(self)
-      if x.id then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.id)
-      else GameTooltip:SetText(ns.Tr(x.title or ""), 1, 0.82, 0); if (x.sub or "") ~= "" then GameTooltip:AddLine(ns.Tr(x.sub), 1, 1, 1, true) end end
-      if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.6, 0.6, 0.6, true) end
-      GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function(self) self.box:SetColors(ns._Tones().card, skin().border); GameTooltip:Hide() end)
-    r:SetScript("OnClick", function(self) if self.x and self.x.go then self.x.go() end end)
-    s.rows[i] = r
-  end
+  sideRows(s, HERO_ROWS, SIDE_W - 12, 37)
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   ns._EXTRA_VIEWS.hero = v -- (cachée avec les autres quand la page change)
   ns._HeroFrame = v -- (tests)
@@ -233,21 +270,7 @@ function ns._Hero(x)
       c.value:SetText(tostring(st[1])); c.value:SetTextColor(rgb(st[3] or s.text)); c.label:SetText(st[4] and (st[1] == 1 or st[1] == 0 and ns.LANG ~= "en") and st[4] or st[2]); c.label:SetTextColor(rgb(s.muted))
     end
   end
-  local side = v.side
-  side.head:SetText(x.head or ns.FrEn("À faire maintenant", "To do now")); side.head:SetTextColor(rgb(s.text))
-  local rows = x.rows or {}
-  side.none:SetShown(#rows == 0); side.none:SetText(x.none or ""); side.none:SetTextColor(rgb(s.muted))
-  for i, r in ipairs(side.rows) do
-    local e = rows[i]
-    r.x = e or false; r:SetShown(e and true or false)
-    if e then
-      r.box:SetColors(t.card, s.border)
-      r.icon:SetTexture(e.icon or (e.id and itemIcon(e.id)) or "Interface\\Icons\\INV_Misc_Note_02"); pcall(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
-      r.title:SetText(e.title or ""); r.title:SetTextColor(rgb(s.text))
-      r.sub:SetText(e.sub or ""); r.sub:SetTextColor(rgb(s.muted))
-      r.right:SetText(e.right or ""); r.right:SetTextColor(rgb(e.color or a))
-    end
-  end
+  fillSide(v.side, x)
   v:Show()
   placeList(LIST_TOP - HERO_H - 12, left)
   return two

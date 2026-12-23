@@ -2730,6 +2730,7 @@ local function clearInst(v)
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "lines", "chainRows" }) do for _, x in ipairs(v[k] or {}) do x:Hide() end end
   if rawget(v, "hero") then v.hero:Hide() end
+  if v.pick then v.pick:Hide() end
   if v.carte then v.carte:Hide() end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
   for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
@@ -2757,6 +2758,7 @@ local function buildInstView(f)
   -- maxOff : jusqu'où chaque colonne défile ; redraw : redessine la vue affichée avec ce qui est déjà calculé
   -- (un cran de molette ne refait ni le titre, ni les boutons, ni les calculs de la page)
   v.maxOff, v.redraw = {}, false
+  v.pick = false -- (« Par où commencer », à droite de la grande affiche)
   v.carte = false -- (le plan du donjon, DonjonCarte.lua)
   v:SetScript("OnMouseWheel", function(self, delta)
     local key = "instOff"
@@ -3134,7 +3136,7 @@ local function bandHead(v, i)
     if self.key == HIDDEN_ROW then
       for k in pairs(hiddenBands()) do hiddenBands()[k] = nil end
       for k in pairs(bandState("instHiddenZ")) do bandState("instHiddenZ")[k] = nil end
-    elseif button == "RightButton" then
+    elseif button == "RightButton" and self.key ~= "rk" and self.key ~= "dk" then
       hiddenBands()[self.key] = true
       hub.instOff = 0
     else
@@ -3148,7 +3150,7 @@ local function bandHead(v, i)
     if self.key == HIDDEN_ROW then ns.TrAdd(GameTooltip, "Clic : les réafficher", 0.75, 0.75, 0.75)
     else
       ns.TrAdd(GameTooltip, folds()[self.key] and "Clic : déplier" or "Clic : replier", 0.75, 0.75, 0.75)
-      ns.TrAdd(GameTooltip, "Clic droit : masquer cette tranche (par exemple quand tu l'as dépassée)", 0.75, 0.75, 0.75, true)
+      if self.key ~= "rk" and self.key ~= "dk" then ns.TrAdd(GameTooltip, "Clic droit : masquer cette tranche (par exemple quand tu l'as dépassée)", 0.75, 0.75, 0.75, true) end
     end
     GameTooltip:Show()
   end)
@@ -3164,6 +3166,62 @@ local function levelColor(x, lvl)
   if lvl > x.max + 4 then return 0.6, 0.6, 0.6 end
   if lvl >= x.min - 2 and lvl <= x.max + 2 then return 0.55, 1, 0.6 end
   return 0.92, 0.92, 0.92
+end
+-- Où en est ce personnage avec chaque instance (23/12/2026, « optimiser la page de donjon et raid ») : raid déjà fait cette
+-- semaine, accès qui manque, objets de ta liste de souhaits, Réaux de Terremine encore possibles aujourd'hui. Lu une fois par affichage.
+function ns._InstStates(list)
+  local out, wish, reals = {}, {}, {}
+  for id in pairs(ns:Wishlist()) do wish[#wish + 1] = id end
+  local lvl, index = UnitLevel("player") or 60, #wish > 0 and ns:InstanceIndex() or {}
+  if lvl >= 60 then for _, d in ipairs(ns:RealDungeons()) do reals[d.zid] = d.n > 0 and d.n or nil end end
+  local raids, me = {}, ns.charKey and ns:MyChars()[ns.charKey]
+  for _, r in ipairs(ns.RAIDS or {}) do if r.zid then raids[r.zid] = r end end
+  for _, x in ipairs(list) do
+    local e = { reals = reals[x.zid], wish = 0 }
+    local has = {}
+    for _, id in ipairs((index[x.zid] or {}).ids or {}) do has[id] = true end
+    for _, id in ipairs(wish) do if has[id] then e.wish = e.wish + 1 end end
+    local r = x.raid and raids[x.zid]
+    if r and x.open then
+      local key = ns.RaidAccessOf(r.map)
+      e.save = ns:SaveOf(ns.charKey, r) or nil
+      if key and me and lvl >= 55 and not ns.AttOf(me, key) then e.noAccess = key end
+    end
+    out[x.zid] = e
+  end
+  return out
+end
+local function stateText(e)
+  local t = {}
+  if e.save then t[#t + 1] = "|cffffa64d" .. ns.FrEn("Fait · libre dans ", "Done · free in ") .. ns.SpanText(e.save.at - ns.ServerNow()) .. "|r"
+  elseif e.noAccess then t[#t + 1] = "|cffff7366" .. ns.FrEn("Accès à faire", "Attunement needed") .. "|r" end
+  if e.wish > 0 then t[#t + 1] = "|cffffd100" .. ns.N(e.wish, ns.FrEn("souhait", "wish"), ns.FrEn("souhaits", "wishes")) .. "|r" end
+  if e.reals then t[#t + 1] = "|cffd8dbe2" .. ns.N(e.reals, ns.FrEn("Réal", "Real"), ns.FrEn("Réaux", "Reals")) .. "|r" end
+  return table.concat(t, "  ·  ")
+end
+-- « Par où commencer » : le raid de la semaine, tes souhaits, tes quêtes, l'accès qui manque, les Réaux du jour
+function ns._InstPicks(list, states, star)
+  local rows, lvl = {}, UnitLevel("player") or 60
+  local function open(x, tab) return function() hub.instSel, hub.instTab, hub.instBoss = x.zid, tab or "boss", false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end end
+  local function top(f) local best, n = nil, 0; for _, x in ipairs(list) do local k = x.open and lvl >= x.min - 2 and f(x, states[x.zid]) or 0; if k > n then best, n = x, k end end return best, n end
+  local x, n = top(function(x, e) return x.raid and not e.save and not e.noAccess and x.ups or 0 end)
+  if x then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = x.name, sub = ns.FrEn("Raid pas encore fait cette semaine", "Raid not done this week"), right = ns.FrEn(n .. " pour toi", n .. " for you"), color = { 0.35, 1, 0.45 }, tip = "Clic : ses boss et leur butin", go = open(x) } end
+  x, n = top(function(_, e) return e.wish end)
+  if x then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_01", title = x.name, sub = ns.FrEn("Objets de ta liste de souhaits", "Items from your wishlist"), right = tostring(n), color = { 1, 0.82, 0 }, tip = "Clic : ses boss et leur butin", go = open(x) } end
+  if ns._DrawInstQuests then
+    x, n = top(function(x) if x.raid or x == star then return 0 end local q, d = ns:InstanceQuestCount(x.zid); return q - d end)
+    if x then rows[#rows + 1] = { icon = "Interface\\GossipFrame\\AvailableQuestIcon", title = x.name, sub = ns.FrEn("Le plus de quêtes à faire", "Most quests to do"), right = tostring(n), color = { 1, 0.82, 0 }, tip = "Clic : ses quêtes", go = open(x, "quests") } end
+  end
+  x, n = top(function(x, e) return e.noAccess and x.ups or 0 end)
+  if x then
+    local key = states[x.zid].noAccess
+    rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Key_03", title = x.name, sub = ns.FrEn("Il te manque l'accès", "You still need the attunement"), right = ns.FrEn(n .. " pour toi", n .. " for you"), color = { 1, 0.45, 0.4 }, tip = "Clic : les étapes de l'accès",
+      go = function() hub.attOpen = type(hub.attOpen) == "table" and hub.attOpen or {}; hub.attOpen[key] = true; resetScroll(); ns:ShowHub("attune") end }
+  end
+  n = 0
+  for _, e in pairs(states) do n = n + (e.reals or 0) end
+  if n > 0 then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Coin_04", title = "Réaux de Terremine", sub = ns.FrEn("À gagner aujourd'hui sur les boss", "To earn from bosses today"), right = "+" .. n, tip = "Clic : où les gagner", go = function() resetScroll(); ns:ShowHub("reals") end } end
+  return rows
 end
 -- Ce que montrent une carte et une ligne : clé, quêtes de ton camp, ce que tu y gagnes
 local function fillInstCommon(c, x, crest)
@@ -3188,7 +3246,7 @@ local function fillInstCommon(c, x, crest)
   c.new:SetText(ns.IsForeverNew and ns.IsForeverNew(x.zid) and "Nouveau" or "")
   if not x.open then c.ups:SetText((x.date == nil or x.date == ns.LATER_DATE) and "à venir" or ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
   elseif x.bossHit then c.ups:SetText("Boss : " .. (ns.NpcName(x.bossHit) or "?")); c.ups:SetTextColor(1, 0.82, 0)
-  elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
+  elseif x.ups > 0 then c.ups:SetText(ns.N(x.ups, ns.FrEn("amélioration", "upgrade"), ns.FrEn("améliorations", "upgrades")) .. string.format(ns.FrEn(" · jusqu'à +%.0f %%", " · up to +%.0f%%"), x.bestPct or 0)); c.ups:SetTextColor(0.35, 1, 0.45)
   else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
   return k
 end
@@ -3199,25 +3257,28 @@ local function drawInstCards(v, list, bands, hidden, lines)
   H = H - 20 -- place pour l'indication de défilement
   -- Cartes : trois rangées de trois par page, assez hautes pour voir l'illustration. Liste : une ligne par instance.
   local gap, COLS, HEAD_H = 12, 3, 30
-  local ch = math.max(104, math.min(190, math.floor((H + gap) / 3) - gap))
+  local ch = math.max(104, math.min(190, math.floor((H + gap - (bands == "kind" and HEAD_H + gap or 0)) / 3) - gap)) -- (un titre au-dessus de la 3e rangée)
   if lines then gap, COLS, ch = 4, 1, 46 end
   local cw = math.floor((W - gap * (COLS - 1)) / COLS)
   local crest = factionCrest()
+  local states = ns._InstStates(list)
   -- Rangées : des cartes (une ligne), ou l'en-tête d'une bande de niveau (repliable)
   local rows, fold = {}, folds()
   -- Le meilleur choix d'abord, en grande affiche ; les deux suivants empilés à sa droite (pas dans « Mon ordre »)
   local star, left0 = nil, 0
-  if not lines and not bands and #list >= 3 and hub.instFilter == "level" and hub.instSort ~= "perso" and (hub.query or "") == "" then star, left0 = bestInst(list) end
+  if not lines and (not bands or bands == "kind") and #list >= 3 and hub.instFilter == "level" and hub.instSort ~= "perso" and (hub.query or "") == "" then star, left0 = bestInst(list) end
   local rest = list
   if star then
     rest = {}
     for _, x in ipairs(list) do if x ~= star then rest[#rest + 1] = x end end
-    rows[1] = { hero = star, cards = { table.remove(rest, 1), table.remove(rest, 1) } }
+    rows[1] = { hero = star, cards = {} }
   end
   if rawget(v, "hero") then v.hero:Hide() end
+  if v.pick then v.pick:Hide() end
   for _, x in ipairs(rest) do
     if bands then
       local key, label = bandOf(x)
+      if bands == "kind" then key, label = x.raid and "rk" or "dk", x.raid and "Raids" or ns.FrEn(star and "Les autres donjons" or "Donjons", star and "Other dungeons" or "Dungeons") end
       local head = rows.head
       if not head or head.key ~= key then head = { key = key, label = label, n = 0 }; rows.head = head; rows[#rows + 1] = { head = head } end
       head.n = head.n + 1
@@ -3265,11 +3326,15 @@ local function drawInstCards(v, list, bands, hidden, lines)
       pcall(h.rule.SetColorTexture, h.rule, rgb(s.border))
       h:Show()
     end
-    if r.hero then drawHero(v, r.hero, left0, cw * 2 + gap, ch * 2 + gap, y); heroN = 1 end
+    if r.hero then
+      drawHero(v, r.hero, left0, cw * 2 + gap, ch * 2 + gap, y); heroN = 1
+      v.pick = ns._SidePanel(v.pick or nil, v, W - cw * 2 - gap * 2, ch * 2 + gap, { head = ns.FrEn("Par où commencer", "Where to start"), rows = ns._InstPicks(list, states, star), none = ns.FrEn("Rien d'urgent : choisis un donjon plus bas.", "Nothing urgent: pick a dungeon below.") })
+      v.pick:ClearAllPoints(); v.pick:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -y)
+    end
     for col, x in ipairs(r.cards or {}) do
       n = n + 1
       local c = lines and instLine(v, n) or instCard(v, n)
-      c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (r.hero and 2 or col - 1) * (cw + gap), -y - (r.hero and (col - 1) * (ch + gap) or 0))
+      c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (col - 1) * (cw + gap), -y)
       c.zid, c.info = x.zid, x
       local terr = territoryText(x.zid)
       local lvlText = "niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
@@ -3284,6 +3349,8 @@ local function drawInstCards(v, list, bands, hidden, lines)
         c.lvl:SetText(lvlText .. (x.raid and (" · " .. x.size .. " joueurs") or "")
           .. (zone and ("  |cff" .. string.format("%02x%02x%02x", math.floor(s.muted[1] * 255 + 0.5), math.floor(s.muted[2] * 255 + 0.5), math.floor(s.muted[3] * 255 + 0.5)) .. "· " .. zone .. "|r") or "")
           .. (terr and ("  · " .. terr) or ""))
+        local st = stateText(states[x.zid])
+        if st ~= "" then c.lvl:SetText(c.lvl:GetText() .. "  ·  " .. st) end
         c.lvl:SetTextColor(levelColor(x, lvl))
         -- Le nom laisse la place aux quêtes et à la clé (et à « Nouveau » juste après lui)
         local tw = c.tag:GetStringWidth()
@@ -3296,6 +3363,8 @@ local function drawInstCards(v, list, bands, hidden, lines)
         -- (sous le nom : « Nouveau », et le territoire de l'entrée ; le bas de la carte garde le niveau et les gains)
         local isNew = c.new:GetText() ~= ""
         if terr then c.new:SetText((isNew and "Nouveau  ·  " or "") .. terr) end
+        local st = stateText(states[x.zid])
+        if st ~= "" then c.new:SetText((c.new:GetText() ~= "" and c.new:GetText() .. "  ·  " or "") .. st) end
         c.lvl:SetText(lvlText .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
         c.lvl:SetTextColor(levelColor(x, lvl))
       end
@@ -3690,10 +3759,12 @@ PAGE_FUNCS.instances = function()
   hub.pageSub:SetText("Clique sur un donjon : ses boss, leur butin et les quêtes à prendre avant d'entrer.")
   local filters = { { "level", "À mon niveau", "à mon niveau" }, { "all", "Tous", "tous" }, { "d", "Donjons", "donjons" }, { "r", "Raids", "raids" }, { "soon", "À venir", "à venir" } }
   ns._ToolChoice(1, "Afficher", filters, hub.instFilter, function(v) hub.instFilter = v; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
-  local sorts = { { "level", "Par niveau", "par niveau" }, { "high", "Plus hauts d'abord", "plus hauts d'abord" }, { "name", "Par nom", "par nom" },
+  -- (sans choix de ta part : à ton niveau, le plus utile d'abord ; ailleurs, par niveau)
+  local def = hub.instFilter == "level" and "best" or "level"
+  local sorts = { { "best", "Le plus utile", "le plus utile d'abord" }, { "level", "Par niveau", "par niveau" }, { "high", "Plus hauts d'abord", "plus hauts d'abord" }, { "name", "Par nom", "par nom" },
     { "zone", "Par zone", "par zone" }, { "quests", "Quêtes à faire", "quêtes à faire d'abord" }, { "ups", "Améliorations", "améliorations d'abord" },
     { "perso", "Mon ordre", "dans ton ordre (clic droit sur un donjon pour le déplacer)" } }
-  ns._ToolChoice(2, "Trier", sorts, hub.instSort or "level", function(v) hub.instSort = v ~= "level" and v or false; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
+  ns._ToolChoice(2, "Trier", sorts, hub.instSort or def, function(v) hub.instSort = v ~= def and v or false; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
   -- Vue : cartes illustrées ou liste compacte (gardée d'une session à l'autre)
   local layout = ns.db and ns.db.instLayout == "list" and "list" or "cards"
   ns._ToolChoice(3, "Vue", { { "cards", "Cartes", "cartes" }, { "list", "Liste", "liste" } }, layout, function(v)
@@ -3736,7 +3807,7 @@ PAGE_FUNCS.instances = function()
   for _ in pairs(hiddenSeen) do hiddenN = hiddenN + 1 end
   -- Tri : par niveau (celui de la liste), à l'envers, par nom, par zone de l'entrée, par quêtes encore à faire pour ton
   -- camp, ou ce qui t'améliore le plus d'abord. À égalité, l'ordre par niveau.
-  local sort = hub.instSort or "level"
+  local sort = hub.instSort or def
   local rank = {}
   for i, x in ipairs(cards) do rank[x] = i end
   local function byLevel(a, b) return rank[a] < rank[b] end
@@ -3763,6 +3834,19 @@ PAGE_FUNCS.instances = function()
       if pa ~= pb then return pa < pb end
       return byLevel(a, b)
     end)
+  elseif sort == "best" then
+    -- Donjons puis raids ; dans chacun : ce qui est faisable maintenant, tes souhaits, tes améliorations, tes quêtes
+    local st, left = ns._InstStates(cards), {}
+    for _, x in ipairs(cards) do local qn, qd = ns:InstanceQuestCount(x.zid); left[x] = qn - qd end
+    local function free(x) local e = st[x.zid]; return x.open and not e.save and not e.noAccess end
+    table.sort(cards, function(a, b)
+      if a.raid ~= b.raid then return not a.raid end
+      if free(a) ~= free(b) then return free(a) end
+      if st[a.zid].wish ~= st[b.zid].wish then return st[a.zid].wish > st[b.zid].wish end
+      if a.ups ~= b.ups then return a.ups > b.ups end
+      if left[a] ~= left[b] then return left[a] > left[b] end
+      return byLevel(a, b)
+    end)
   elseif sort == "ups" then
     table.sort(cards, function(a, b)
       if a.ups ~= b.ups then return a.ups > b.ups end
@@ -3778,7 +3862,7 @@ PAGE_FUNCS.instances = function()
     ns._HideRows()
     hub.instView = hub.instView or buildInstView(hub)
     -- Bandes de niveau repliables : liste par niveau, plusieurs bandes possibles (pas « à mon niveau »)
-    drawInstCards(hub.instView, cards, (sort == "level" or sort == "high") and hub.instFilter ~= "level" and hub.instFilter ~= "soon" and q == "", hiddenN, layout == "list")
+    drawInstCards(hub.instView, cards, (sort == "level" or sort == "high") and hub.instFilter ~= "level" and hub.instFilter ~= "soon" and q == "" or sort == "best" and q == "" and "kind", hiddenN, layout == "list")
     return
   end
   showRows(list, hub.instFilter == "level" and "Aucune instance à ton niveau." or "Aucune instance.")

@@ -58,6 +58,8 @@ local NAMES = {
   { 2981, nil, "hyjal" },
   { 3052, nil, "saisons", "barrow", "barrows" },
 }
+-- L'accès demandé par un raid (clé de ns.ATTUNEMENTS), nil : aucun
+function ns.RaidAccessOf(map) for _, n in ipairs(NAMES) do if n[1] == map then return n[2] end end end
 function ns.RaidOfText(txt)
   local t = " " .. ns.Fold(txt or ""):gsub("[’`]", "'") .. " "
   for _, n in ipairs(NAMES) do

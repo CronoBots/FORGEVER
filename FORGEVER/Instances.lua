@@ -486,17 +486,17 @@ function ns:InstanceList()
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
     local open, when = self:InstanceOpen(zid, today)
-    local ups, best = 0, 0
+    local ups, best, bestPct = 0, 0, 0
     for _, id in ipairs(z.ids) do
       local d = ns.DBItem(id)
       if d and self:CanWear(d, math.max(info[1], self:PlayerInfo().level)) then
-        local diff = self:UpgradeGain("wfo:" .. id)
-        if diff and diff > 0.05 then ups = ups + 1; if diff > best then best = diff end end
+        local diff, pct = self:UpgradeGain("wfo:" .. id)
+        if diff and diff > 0.05 then ups = ups + 1; if diff > best then best = diff end; bestPct = math.max(bestPct, pct or 0) end
       end
     end
     out[#out + 1] = { zid = zid, name = instName(zid), min = info[1], max = info[2], size = info[3],
       raid = ns.IsRaidInstance(zid), open = open, date = when,
-      count = #z.ids, ups = ups, best = best }
+      count = #z.ids, ups = ups, best = best, bestPct = bestPct }
   end
   table.sort(out, function(a, b)
     if a.raid ~= b.raid then return not a.raid end
