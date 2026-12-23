@@ -18,6 +18,9 @@ Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce
 
 ---
 
+**À créer, après accord sur les textes** (23/12/2026) : forum `#✨・features` dans START HERE, un sujet par partie de l'addon.
+Textes : `features.md`. Seule l'équipe ouvre un sujet, tout le monde répond ; les mêmes thèmes en étiquettes dans #ideas.
+
 ## 1. Plan du serveur
 
 | Catégorie | Salon | Type | Qui écrit |
