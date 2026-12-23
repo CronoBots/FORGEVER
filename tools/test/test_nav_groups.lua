@@ -44,7 +44,7 @@ local PAGES = {
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Quêtes de classe Rares et coffres Réputations Livres Hauts faits Héritage", { "cquests", "rares", "reps", "books", "achievements", "heritage" } },
+  { "progress", "Quêtes de classe Rares et coffres Monstres à marquer Réputations Livres Hauts faits Héritage", { "cquests", "rares", "skull", "reps", "books", "achievements", "heritage" } },
   { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits",
     { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",

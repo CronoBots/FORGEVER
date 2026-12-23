@@ -1,0 +1,77 @@
+-- FORGEVER — page « Monstres à marquer » (Progression) : pour chaque zone, les monstres que la macro du crâne cible et marque,
+-- du premier choix au dernier. Un clic sur un monstre ouvre ce qu'on peut faire avec. Macro : ConfortCrane.lua.
+local _, ns = ...
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+local FrEn = ns.FrEn
+local GREEN, GREY, GOLD = { 0.35, 1, 0.45 }, { 0.6, 0.6, 0.62 }, { 1, 0.82, 0.3 }
+local I = "Interface\\Icons\\"
+local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+local open = nil -- monstre ouvert : « clé:nom »
+local function again() ns:ShowHub("skull") end
+
+PAGE_FUNCS.skull = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Monstres à marquer")
+  hub.pageSub:SetText("Un appui sur ta macro cible le premier monstre trouvé près de toi et lui met un crâne.")
+  local here, zone = ns.SkullZone()
+  local all = type(ns.db.skullMobs) == "table" and ns.db.skullMobs or {}
+  local mine, on = ns.SkullList(here), ns:ConfortOn("skullMacro") and ns.SkullHasMacro()
+  toolButton(1, "Ajouter ma cible", 140, function() ns.SkullAddTarget(); again() end, nil, "primary").tip = "Cible un monstre dans le jeu, puis clique ici : il s'ajoute à la zone où tu es"
+  toolButton(2, on and "Reprendre le bouton" or "Mettre le bouton sur ma barre", on and 160 or 210, function() ns.SkullButton(); again() end, nil, "ghost").tip = "La macro vient sur ta souris : pose-la sur ta barre d'action"
+
+  local list, total = {}, 0
+  local function group(key, title)
+    local names = ns.SkullList(key)
+    if #names == 0 then return end
+    list[#list + 1] = { header = title, count = #names }
+    local _, fits = ns.SkullBody(names)
+    for i, n in ipairs(names) do
+      total = total + 1
+      local id = key .. ":" .. n
+      local shut = i > (fits or 0)
+      list[#list + 1] = { title = n, key = "skull:" .. id, quality = 1, noWish = true, icon = SKULL,
+        sub = shut and FrEn("La macro est pleine : retire un monstre au-dessus", "The macro is full: remove a monster above") or i == 1 and FrEn("Ciblé en premier", "Targeted first") or FrEn("S'il n'y a aucun des précédents près de toi", "If none of the previous ones is near you"),
+        right = FrEn(i .. (i == 1 and "er" or "e") .. " choix", "Choice " .. i), rightColor = shut and GREY or i == 1 and GREEN or GOLD,
+        onClick = function() open = open ~= id and id or nil; again() end }
+      if open == id then
+        if i > 1 then
+          list[#list + 1] = { title = FrEn("Cibler en premier", "Target first"), key = "skulltop:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "Ability_Hunter_SniperShot", onClick = function() ns.SkullAdd(n, key, nil, true); again() end }
+        end
+        list[#list + 1] = { title = FrEn("Retirer de la liste", "Remove from the list"), key = "skulldel:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "Spell_ChargeNegative", onClick = function() open = nil; ns.SkullRemove(n, key); again() end }
+      end
+    end
+  end
+  if here then group(here, zone or FrEn("Ta zone", "Your zone")) end
+  -- Rares de la zone pas encore choisis (module Rares) : un clic les ajoute
+  if here and ns.RareList then
+    local rares = {}
+    for _, r in ipairs(ns.RareList()) do
+      for _, p in ipairs(r.places) do if p.map == here and not ns.SkullHas(r.name, here) then rares[#rares + 1] = r break end end
+    end
+    if #rares > 0 then
+      list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
+      for _, r in ipairs(rares) do
+        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", sub = ns.RareLevelText(r), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+          onClick = function() ns.SkullAdd(r.name, here, zone); again() end }
+      end
+    end
+  end
+  local others = {}
+  for k, z in pairs(all) do if k ~= here then others[#others + 1] = { k, z.name or (ns.isNum(k) and ns.UiMapName(k)) or "?" } end end
+  table.sort(others, function(a, b) if a[2] ~= b[2] then return ns.Fold(a[2]) < ns.Fold(b[2]) end return tostring(a[1]) < tostring(b[1]) end)
+  for _, o in ipairs(others) do group(o[1], o[2]) end
+
+  ns._Hero({ icon = I .. "INV_Misc_Bone_HumanSkull_01", over = zone or FrEn("Ta zone", "Your zone"),
+    title = mine[1] or FrEn("Aucun monstre choisi ici", "No monster picked here"),
+    line = not on and FrEn("Mets le bouton sur ta barre pour t'en servir.", "Put the button on your bar to use it.")
+      or #mine > 0 and FrEn("Ta macro est prête pour cette zone.", "Your macro is ready for this zone.") or FrEn("Ici, ta macro met un crâne sur ta cible.", "Here, your macro puts a skull on your target."),
+    stats = { { #mine, FrEn("dans cette zone", "in this zone") }, { total, FrEn("au total", "in total") } },
+    head = FrEn("Comment faire", "How to"), rows = {
+      { icon = I .. "Ability_Hunter_SniperShot", title = FrEn("1. Cible un monstre", "1. Target a monster"), sub = FrEn("Puis « Ajouter ma cible »", "Then “Add my target”") },
+      { icon = I .. "INV_Misc_Bone_HumanSkull_01", title = FrEn("2. Pose le bouton", "2. Place the button"), sub = FrEn("Une seule fois, sur ta barre", "Only once, on your bar") },
+      { icon = SKULL, title = FrEn("3. Appuie dessus", "3. Press it"), sub = FrEn("Il change tout seul avec la zone", "It changes with the zone by itself") } } })
+  showRows(list, FrEn("Cible un monstre, puis clique sur « Ajouter ma cible ».", "Target a monster, then click “Add my target”."))
+end
+end)

@@ -111,6 +111,7 @@ ConfortLieux.lua
 RecoltesData.lua
 Recoltes.lua
 ConfortFarm.lua
+ConfortCrane.lua
 ConfortPeche.lua
 ConfortDesenchant.lua
 ConfortRendre.lua
@@ -171,6 +172,7 @@ HubReals.lua
 HubEnsembles.lua
 HubReputations.lua
 HubLivres.lua
+HubCrane.lua
 HubPlanMetier.lua
 HubCaisses.lua
 Ensembles.lua

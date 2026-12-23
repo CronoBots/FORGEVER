@@ -102,6 +102,13 @@ local function sheet(list, r)
       sub = #p.pts == 0 and FrEn("Lieu exact pas encore connu", "Exact place not known yet") or ns.N(#p.pts, FrEn("endroit possible", "possible spot"), FrEn("endroits possibles", "possible spots")), right = #p.pts > 0 and ns.Tr("Voir sur la carte") or nil, rightColor = GOLD,
       onClick = #p.pts > 0 and function() if here and dist then ns.GoRare(r) else ns.GoRare(r, p.map, p.pts[1][1], p.pts[1][2]) end end or nil }
   end
+  -- Le mettre dans la macro du crâne de sa zone (ConfortCrane.lua)
+  local first = r.places[1]
+  if first and ns.SkullAdd then
+    local has = ns.SkullHas(r.name, first.map)
+    list[#list + 1] = { title = has and FrEn("Dans ta macro du crâne", "In your skull macro") or FrEn("Ajouter à la macro du crâne", "Add to the skull macro"), key = "rskull:" .. r.id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Bone_HumanSkull_01",
+      sub = ns.UiMapName(first.map), titleColor = has and GREEN or nil, onClick = function() if has then ns:ShowHub("skull") else ns.SkullAdd(r.name, first.map, ns.UiMapName(first.map)); ns:ShowHub("rares") end end }
+  end
   local notes = {}
   if ns.RareRespawnText(r) then notes[#notes + 1] = FrEn("Réapparition de ", "Respawns in ") .. ns.RareRespawnText(r) .. FrEn(", d'après Classic", ", from Classic") end
   if r.unseen then notes[#notes + 1] = FrEn("pas encore confirmé sur Forever", "not confirmed on Forever yet") end

@@ -433,6 +433,7 @@ local HELP = {
   "|cffffd100/wfo guilde|r : espace guilde (membres, dispos, sorties, métiers, accès)",
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
+  "|cffffd100/wfo crane|r : ajouter ta cible aux monstres à marquer dans cette zone (ou « /wfo crane Nom du monstre »)",
   "|cffffd100/wfo farm|r : démarrer ou arrêter le compteur de farm (po gagnées, po par heure)",
   "|cffffd100/wfo peche|r : sortir ta canne, puis la ranger",
   "|cffffd100/wfo desenchanter|r : désenchanter tes sacs, un clic par objet",
@@ -486,6 +487,7 @@ local HELP_EN = {
   "|cffffd100/wfo guild|r: guild space (members, availability, events, professions, access)",
   "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
   "|cffffd100/wfo comfort|r: small game helpers, in Settings",
+  "|cffffd100/wfo skull|r: add your target to the monsters to mark in this zone (or “/wfo skull Monster name”)",
   "|cffffd100/wfo farm|r: start or stop the farm counter (gold earned, gold per hour)",
   "|cffffd100/wfo fishing|r: take out your fishing pole, then put it away",
   "|cffffd100/wfo disenchant|r: disenchant your bags, one click per item",
@@ -717,6 +719,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:OpenCraftList()
   elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
     ns:ShowRolls()
+  elseif cmd == "crane" or cmd == "crâne" or cmd == "skull" then -- (ConfortCrane.lua)
+    ns.SkullCommand(rest)
   elseif cmd == "rares" then -- (module FORGEVER_Rares)
     ns:ShowHub("rares")
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
