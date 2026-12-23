@@ -4,7 +4,7 @@ Description générale de l'addon (23/12/2026, choix de l'utilisateur) : ce qu'i
 section « Nouveautés ». Les nouveautés vont seulement dans les notes de chaque fichier (CHANGELOG.en.md puis CHANGELOG.md,
 jointes par le workflow). Ne la modifier que si une grande fonction arrive ou disparaît, ou si un partage change.
 Rien de ce qui n'est pas encore publié : ce texte décrit la 3.12.0.
-En ligne le 23/12/2026 : encore l'ancienne description (celle de la 3.11), à remplacer après accord sur ce texte.
+En ligne depuis le 23/12/2026, à l'identique.
 Avec la version suivante, « Privacy » / « Confidentialité » : classement entre tous les joueurs (nom, classe, records de
 donjon, rang JcJ) et où le couper.
 À coller :
