@@ -50,9 +50,9 @@ check("Morsure de serpent : 5 coups de 100 à venir, vie jamais lue", l and l.hp
 -- Le crâne : coupé d'office ; allumé, le jeu compare la vie du monstre à tes dégâts à venir, sans qu'elle soit lue
 check("crâne coupé d'office", ns.ConfortRow("drainKill").def == false and l.kill and not l.kill.clip:IsShown())
 ns:SetConfort("drainKill", true); l = looks.nameplate1
-check("crâne : barre graduée de tes dégâts à venir à un point de plus, la vie donnée sans être lue", l.kill.clip:IsShown() and l.kill._min == 500 and l.kill._max == 501 and rawequal(l.kill._v, SECRET), l.kill._min)
+check("crâne : barre graduée de 0 à la vie du monstre (donnée sans être lue), remplie de tes dégâts à venir", l.kill.clip:IsShown() and l.kill._min == 0 and rawequal(l.kill._max, SECRET) and l.kill._v == 500, l.kill._v)
 now = 1007; tick()
-check("… suit tes dégâts restants", looks.nameplate1.kill._min == 300, looks.nameplate1.kill._min)
+check("… suit tes dégâts restants", looks.nameplate1.kill._v == 300, looks.nameplate1.kill._v)
 check("7 secondes après : 3 coups", looks.nameplate1.hp._v == 300, looks.nameplate1.hp._v)
 DESC[13555] = "Pique la cible et lui inflige 610 points de dégâts de Nature en 15 s."
 tick(); check("force lue dans la description (talents compris)", looks.nameplate1.hp._v == 366, looks.nameplate1.hp._v)

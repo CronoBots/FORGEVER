@@ -139,8 +139,12 @@ local function barsOf(unit)
   local uf = p.UnitFrame
   return type(uf) == "table" and (uf.healthBar or uf.HealthBar) or nil
 end
--- Le crâne : une fenêtre de 16 sur 16 à gauche de la barre, une barre invisible dedans, le crâne au bout de son remplissage
-local SKULL, KILL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", 16
+-- Le crâne : une fenêtre de 16 sur 16 à gauche de la barre de vie ; dedans, le bout droit d'une très longue barre invisible,
+-- graduée de 0 à la vie du monstre et remplie de tes dégâts à venir. Le crâne suit le bord droit du remplissage : il n'entre
+-- dans la fenêtre que quand le remplissage arrive au bout, donc quand tes dégâts atteignent sa vie (il commence à glisser
+-- 0,16 % avant). Montage repris de l'addon « Does It Die » de Joe Greive (licence MIT, voir NOTICE.md), éprouvé en jeu ; le
+-- premier montage (23/12/2026) comptait sur un remplissage vide, que le jeu ne promet pas de placer.
+local SKULL, KILL, KILL_LONG = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", 16, 10000
 local kills = {} -- barre de vie du jeu → son crâne
 local function killOf(hb)
   if kills[hb] == nil then
@@ -148,9 +152,9 @@ local function killOf(hb)
       local clip = CreateFrame("Frame", nil, hb)
       clip:SetSize(KILL, KILL); clip:SetPoint("RIGHT", hb, "LEFT", -3, 0); clip:SetClipsChildren(true); clip:SetFrameLevel(hb:GetFrameLevel() + 2)
       local b = CreateFrame("StatusBar", nil, clip)
-      b:SetAllPoints(clip); b:SetStatusBarTexture(WHITE); b:SetStatusBarColor(0, 0, 0, 0)
+      b:SetSize(KILL_LONG, KILL); b:SetPoint("RIGHT", clip, "RIGHT"); b:SetStatusBarTexture(WHITE); b:SetStatusBarColor(0, 0, 0, 0)
       b.skull = b:CreateTexture(nil, "OVERLAY"); b.skull:SetTexture(SKULL); b.skull:SetSize(KILL, KILL)
-      b.skull:SetPoint("LEFT", b:GetStatusBarTexture(), "RIGHT")
+      b.skull:SetPoint("RIGHT", b:GetStatusBarTexture(), "RIGHT")
       b.clip = clip; clip:Hide()
       return b
     end)
@@ -161,7 +165,7 @@ end
 -- hp : ce que tes sorts retireront encore. La vie du monstre passe du jeu à la barre, sans être lue
 local function fillKill(k, unit, hp)
   local ok = hp > 0 and ns:ConfortOn("drainKill") and pcall(function()
-    k:SetMinMaxValues(hp, hp + 1); k:SetValue(UnitHealth(unit))
+    k:SetMinMaxValues(0, UnitHealth(unit)); k:SetValue(hp)
   end)
   k.clip:SetShown(ok and true or false)
 end
