@@ -7,9 +7,20 @@ local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (v
 local ns = LoadAddon("FORGEVER"); FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 ns:ShowHub("home"); RunTimers()
 local hub = WFOHubFrame
+ns:SetConfort("achievements", true)
+ns.GuildProfessions = function() return { { name = "Autre-Hurlesang", n = "Forge", r = 210 }, { name = "Autre-Hurlesang", n = "Minage", r = 300 } } end
+ns.DungeonRanking = function() return { { name = "Stratholme", list = { { name = "Autre-Hurlesang", s = 1800 }, { name = "Drakotan-Hurlesang", s = 1950, me = true } } } } end
+-- Une guilde, une sortie à venir, un journal de banque
+local g, now = ns:GuildDB(), time()
+g.events = { e1 = { id = "e1", raid = "Zul'Gurub", date = now + 90000, by = "Autre-Hurlesang", signups = { ["Autre-Hurlesang"] = { st = "Y", role = "T" } } } }
+local bank = ns:GBank(); bank.log = { { kind = "deposit", who = "Autre-Hurlesang", item = 2589, qty = 20, t = now - 3600 } }
 ns:Wishlist()[252605] = true; ns:Wishlist()[272594] = true
-for _, k in ipairs({ "sets", "wish", "trainer", "chars", "saves", "attune", "reals", "books", "cquests", "reps", "g:gear", "g:att" }) do
+for _, k in ipairs({ "sets", "wish", "trainer", "chars", "saves", "attune", "reals", "books", "cquests", "reps", "g:gear", "g:att", "lookup", "upcoming", "bags", "ah", "crates", "g:events", "g:artisans", "g:classes", "g:specs", "g:banklog", "g:speed", "g:me", "g:ach" }) do
+  if k == "lookup" then ns._LookFilters.slot = "head" elseif k == "bags" then hub.bagView = "chars" end
   ns:ShowHub(k); RunTimers()
+  if hub.detailShown then -- (à côté du panneau de détail : la largeur de la liste, sans la partie droite)
+    check(k .. " : la fiche laisse la place au détail", not ns._HeroFrame.side:IsShown())
+  end
   local H = ns._HeroFrame
   local shown = H and H:IsShown()
   local title, n = shown and tostring(H.title:GetText()) or "", 0
@@ -27,7 +38,7 @@ for _, k in ipairs({ "sets", "wish", "trainer", "chars", "saves", "attune", "rea
     end
   end
 end
-for _, k in ipairs({ "upgrades", "pvp", "lookup", "bags", "g:members", "home" }) do
+for _, k in ipairs({ "upgrades", "pvp", "g:members", "home" }) do
   ns:ShowHub(k); RunTimers(); check(k .. " : pas de fiche d'une autre page", not ns._HeroFrame:IsShown())
 end
 ns:ShowHub("attune"); RunTimers(); local r = ns._HeroFrame.side.rows[1]

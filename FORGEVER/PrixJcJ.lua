@@ -334,6 +334,19 @@ function ns.PvPWant(ids, other)
   end
   return w
 end
+-- Rang JcJ qu'il faut pour l'acheter (pièce ou sceau) ; 0 : aucun
+function ns.PvPNeedRank(id)
+  local d = ns.DBItem(id)
+  if d and ns.isStr(d.src) and d.src:sub(1, 1) == "p" then return ns:PvPRankRequired(d) or 0 end
+  local loc = SEAL_LOC[id]
+  return loc and ns:PvPRankRequired({ src = "p", loc = loc, q = 4, cls = 4 }) or 0
+end
+-- Le plus haut rang demandé par ce qui te manque encore ; 0 : aucun
+function ns.PvPWantRank(w)
+  local top = 0
+  for _, e in ipairs(w.list) do if not e.have then top = math.max(top, ns.PvPNeedRank(e.id)) end end
+  return top
+end
 function ns.PvPWantOf(wish, other)
   local ids = {}
   for id in pairs(wish or {}) do ids[#ids + 1] = id end

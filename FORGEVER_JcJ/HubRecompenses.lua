@@ -120,8 +120,15 @@ local function goalHead(w, other, done8, all8)
   local line = unknown > 0 and FrEn("sans compter ", "not counting ") .. ns.N(unknown, FrEn("prix inconnu : ouvre le vendeur JcJ", "unknown price: open the PvP vendor"), FrEn("prix inconnus : ouvre le vendeur JcJ", "unknown prices: open the PvP vendor"))
     or honor and not other and string.format(FrEn("Tu as %s sur %s", "You have %s out of %s"), ns.BigNum(honor.have), ns.BigNum(honor.need)) or ""
   local games = honor and honor.miss > 0 and per and math.ceil(honor.miss / per)
+  -- Le rang qu'il te faut pour tout prendre (« ne pas oublier le rang nécessaire pour l'avoir »)
+  local need, rank, info, ask = ns.PvPWantRank(w), ns:PvPRank(), ns:PvPInfo(), ""
+  if need > 0 and other then ask = FrEn("Rang " .. need .. " nécessaire", "Rank " .. need .. " needed")
+  elseif need > rank then
+    ask = FrEn("Rang " .. need .. " nécessaire, tu es " .. rank, "Rank " .. need .. " needed, you are " .. rank)
+    if ns.isNum(info.rankPoints) then ask = ask .. " · " .. string.format(FrEn("encore %s points de rang", "%s rank points to go"), ns.BigNum(math.max(0, ns:PvPRankTotal(need) - info.rankPoints))) end
+  elseif need > 0 then ask = "|cff59ff73" .. FrEn("Rang " .. need .. " nécessaire : atteint", "Rank " .. need .. " needed: reached") .. "|r" end
   ns._Hero({ icon = coinIcon(false), over = (#due > 0 and FrEn("À farmer pour tout ce que tu veux", "To farm for everything you want") or FrEn("Pour tout ce que tu veux", "For everything you want")) .. " · " .. ns.N(#w.list, FrEn("objet", "item"), FrEn("objets", "items")),
-    title = title, line = line, pct = honor and not other and math.min(100, honor.have / honor.need * 100) or nil,
+    title = title, line = line, todo = ask, pct = honor and not other and math.min(100, honor.have / honor.need * 100) or nil,
     stats = { games and { "~ " .. games, FrEn("parties pour l'honneur", "games for the honor") } or { honor and not other and math.floor(math.min(1, honor.have / honor.need) * 100) .. " %" or "—", FrEn("de l'honneur réuni", "of the honor gathered") },
       { wins, FrEn("victoires pour les marques", "wins for the marks"), wins == 0 and GREEN or nil },
       not other and all8 > 0 and { done8 .. " / " .. all8, FrEn("pièces épiques à toi", "epic pieces owned") } or nil },
@@ -153,11 +160,10 @@ local function goalView(epic, order)
     if more then list[1] = more end
     list[#list + 1] = { header = FrEn("Ce que tu veux", "What you want"), count = #w.list }
     for _, e in ipairs(w.list) do
-      local d = ns.DBItem(e.id)
-      local need = d and ns:PvPRankRequired(d) or e.c.sealFor and ns:PvPRankRequired({ src = "p", loc = e.c.sealFor, q = 4, cls = 4 }) or 0
+      local need = ns.PvPNeedRank(e.id)
       local late = not other and need > ns:PvPRank()
       list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
-        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = e.c.sealFor and FrEn("Sceau", "Seal") or "" }
+        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = (e.c.sealFor and FrEn("Sceau", "Seal") or "") .. (not late and not e.have and need > 0 and (e.c.sealFor and " · " or "") .. FrEn("rang ", "rank ") .. need or "") }
     end
   end
   -- L'armure épique : seulement les pièces qui ne sont pas déjà parmi celles que tu veux, au-dessus

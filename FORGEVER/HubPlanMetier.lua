@@ -269,12 +269,10 @@ local function lockpickPage(left)
       right = done and ns.FrEn("fait", "done") or now and ns.FrEn("en cours", "now") or nil, rightColor = done and GREY_T or nil,
       tip = "Clic : voir sur la carte", onClick = function() ns.OpenMapOn(st[3][1]) end }
   end
-  showTiles({
-    { rank .. " / 300", "Ta compétence", ns.LOCKPICK_ICON, rank / 300 * 100 },
-    { tostring(cap), "Plafond à ton niveau", ICON .. "INV_Misc_PocketWatch_01" },
-    { tostring(math.max(0, cap - rank)), "Points à gagner aujourd'hui", ICON .. "Spell_ChargePositive" },
-  }, nil, left)
-  placeList(LIST_TOP - 88, left)
+  ns._Hero({ left = left, icon = ns.LOCKPICK_ICON, over = "Crochetage", title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / 300", pct = rank / 300 * 100,
+    line = ns.FrEn("Jusqu'à " .. cap .. " à ton niveau", "Up to " .. cap .. " at your level"),
+    stats = { { cap, "Plafond à ton niveau" }, { math.max(0, cap - rank), "Points à gagner aujourd'hui", rank < cap and GOLD_T or nil } },
+    rows = ns._HeroRows(list, function(d) return tostring(d.key):find("^lock:") and d.rightColor == nil end), none = ns.FrEn("Compétence au maximum.", "Skill maxed out.") })
   showRows(list, "Rien à proposer pour l'instant.")
 end
 
@@ -391,24 +389,17 @@ function ns._ProfPlan(profs)
       sub = ns.FrEn("Avec ta compétence d'aujourd'hui : " .. rank, "With your skill today: " .. rank) })
   end
   local done = plan.to - rank
-  if plan.gather then
-    local spot = 0
-    for _, st in ipairs(plan.steps) do if st.kind == "gather" then spot = spot + 1 end end
-    showTiles({
-      { rank .. " / " .. to, "Ta compétence", ns.RecipeLineIcon(line), rank / to * 100 },
-      { tostring(math.max(0, plan.to - rank)), "Points à gagner", ICON .. "Spell_ChargePositive" },
-      { tostring(spot), "Endroits où aller", ICON .. "INV_Misc_Map_01" },
-      { plan.learn > 0 and ns.MoneyShort(plan.learn) or "0", "Rangs à apprendre", ICON .. "INV_Misc_Book_11" },
-    }, nil, left)
-  else
-    showTiles({
-      { done > 0 and ns.MoneyShort(plan.cost + 0.5) or "—", done > 0 and ns.FrEn("Pour arriver à " .. plan.to, "To reach " .. plan.to) or "Coût du plan", ICON .. "INV_Misc_Coin_01" },
-      { rank .. " / " .. to, "Ta compétence", ns.RecipeLineIcon(line), rank / to * 100 },
-      { missing >= 1 and ns.MoneyShort(missing) or "0", "De composants à acheter encore", ICON .. "INV_Misc_Bag_10" },
-      { plan.learn > 0 and ns.MoneyShort(plan.learn) or "0", "Recettes et rangs à apprendre", ICON .. "INV_Scroll_03" },
-    }, nil, left)
-  end
-  placeList(LIST_TOP - 88, left)
+  -- La fiche : où tu en es, ce que ça coûte, et les prochaines étapes (ou ce qu'il reste à acheter)
+  local rows = ns._HeroRows(list, function(d) return d.key ~= "planreach" and d.key and d.rightColor == nil and d.right ~= "fait" and d.right ~= "réuni" end)
+  local spot = 0
+  for _, st in ipairs(plan.steps) do if st.kind == "gather" then spot = spot + 1 end end
+  local learn = plan.learn > 0 and ns.MoneyShort(plan.learn) or "0"
+  ns._Hero({ left = left, icon = ns.RecipeLineIcon(line), over = name, title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / " .. to, pct = to > 0 and rank / to * 100 or nil,
+    line = done > 0 and ns.N(done, ns.FrEn("point à gagner", "point to gain"), ns.FrEn("points à gagner", "points to gain")) or ns.FrEn("Objectif atteint", "Goal reached"),
+    stats = plan.gather and { { spot, "Endroits où aller" }, { learn, "Rangs à apprendre" } }
+      or { { done > 0 and ns.MoneyShort(plan.cost + 0.5) or "—", done > 0 and ns.FrEn("Pour arriver à " .. plan.to, "To reach " .. plan.to) or "Coût du plan" },
+        { missing >= 1 and ns.MoneyShort(missing) or "0", ns.FrEn("à acheter encore", "left to buy") }, { learn, ns.FrEn("à apprendre", "to learn") } },
+    head = view == "shop" and ns.FrEn("À acheter d'abord", "Buy these first") or ns.FrEn("Prochaines étapes", "Next steps"), rows = rows, none = ns.FrEn("Rien à faire pour l'instant.", "Nothing to do for now.") })
   showRows(list, "Rien à proposer pour l'instant.")
 end
 -- Depuis la petite fenêtre ou /wfo metier ; sans métier : tous comparés

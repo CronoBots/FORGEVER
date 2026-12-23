@@ -49,15 +49,25 @@ GUILD_TABS.ach = function()
     if x ~= y then return x > y end
     return at[a] < at[b]
   end)
+  local near = {}
   for _, a in ipairs(order) do
     local when = got[a.id]
     local sub = a.desc
     if not when and a.prog then
       local ok, v, goal = pcall(a.prog)
       if ok and ns.isNum(v) and ns.isNum(goal) then sub = sub .. "  ·  " .. int(math.min(v, goal)) .. " / " .. int(goal) end
+      if ok and ns.isNum(v) and ns.isNum(goal) and goal > 1 and v > 0 and v < goal then near[#near + 1] = { _p = v / goal, icon = a.icon, title = a.name, sub = a.desc, right = int(v) .. " / " .. int(goal), color = GOLD } end
     end
     list[#list + 1] = { title = a.name, quality = when and 1 or 0, noWish = true, icon = a.icon, sub = sub, right = a.points .. " pts",
       right2 = when and date(FrEn("obtenu le %d/%m/%Y", "earned %m/%d/%Y"), when) or nil, rightColor = when and GOLD or { 0.5, 0.5, 0.5 }, dim = not when or nil }
+  end
+  if hub.page == "guild" and ns._GuildPageKey() == "g:ach" then
+    table.sort(near, function(x, y) if x._p ~= y._p then return x._p > y._p end return x.title < y.title end)
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = FrEn("Tes hauts faits", "Your achievements"), title = n .. " / " .. total, pct = total > 0 and n / total * 100 or nil, line = ns.N(p, FrEn("point", "point"), FrEn("points", "points")),
+      stats = { { gp and ordinal(gp) or "—", FrEn("dans ta guilde", "in your guild") }, { ap and ordinal(ap) or "—", FrEn("parmi les joueurs croisés", "among players you met") }, { #all, FrEn("joueurs connus", "known players"), nil, ns.FrEn("joueur connu", "known player") } },
+      head = FrEn("Les plus proches de la fin", "Closest to done"), rows = near, none = FrEn("Rien de commencé pour l'instant.", "Nothing started yet.") })
+    hub.pageSub:SetText(FrEn("Le classement de ta guilde, puis celui des joueurs de l'addon que tu as croisés.", "Your guild's ranking, then the addon players you met."))
+    return list
   end
   hub.pageSub:SetText(string.format(FrEn("Tu es %s dans ta guilde et %s parmi les %d joueurs de l'addon que tu connais.", "You are %s in your guild and %s among the %d addon players you know."),
     gp and ordinal(gp) or "-", ap and ordinal(ap) or "-", #all))

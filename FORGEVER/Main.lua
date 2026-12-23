@@ -357,10 +357,11 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Action réservée au joueur tentée par un addon. Seules les nôtres (base ou modules) nous concernent :
     -- celles des autres addons ne sont ni affichées ni notées (le jeu les signale déjà lui-même).
     local arg2 = ...
-    local mine = arg1 == ADDON or (type(arg1) == "string" and arg1:find("^WowForeverOptimizer") ~= nil)
+    -- (modules compris : FORGEVER_JcJ, FORGEVER_Guilde… n'étaient pas reconnus, 23/12/2026)
+    local mine = arg1 == ADDON or (type(arg1) == "string" and (arg1:find("^FORGEVER_") ~= nil or arg1:find("^WowForeverOptimizer") ~= nil))
     if ns.db and mine then
       ns.db.blockedOurs = ns.db.blockedOurs or {}
-      local k = arg1:gsub("^WowForeverOptimizer_?", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)
+      local k = arg1:gsub("^WowForeverOptimizer_?", ""):gsub("^FORGEVER_", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)
       if arg1 == ADDON then k = tostring(arg2) end
       -- Comptée par version de l'addon : après une mise à jour, une action encore bloquée est signalée à nouveau
       local v, b = ns.WFOVersion(), ns.db.blockedOurs[k]

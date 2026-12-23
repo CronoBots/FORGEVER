@@ -1462,6 +1462,8 @@ GUILD_TABS.avail = function()
   return list
 end
 
+-- La page de cet onglet est-elle à l'écran ? (d'autres pages et les tests lisent ces listes sans les montrer)
+local function onTab(k) return hub.page == "guild" and hub.gtab == k end
 GUILD_TABS.events = function()
   local d = ns:GuildDB()
   local list = {}
@@ -1469,6 +1471,7 @@ GUILD_TABS.events = function()
   local myName = ns.GuildMe()
   local allMembers = ns:GuildMembersAndMe() -- une fois pour toute la page (pas à chaque inscription)
   local evs = {}
+  local ask, answered, firstY = {}, 0, 0
   for _, e in pairs(d.events) do if not e.cancel and (e.date or 0) > now - 6 * 3600 then evs[#evs + 1] = e end end
   table.sort(evs, function(a, b) return a.date < b.date end)
   for _, e in ipairs(evs) do
@@ -1487,6 +1490,9 @@ GUILD_TABS.events = function()
       end
     end
     local mine = e.signups and e.signups[myName]
+    if e == evs[1] then firstY = c.Y end
+    if mine then answered = answered + 1
+    else ask[#ask + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = e.raid, sub = dayName(e.date) .. " " .. date("%d/%m · %H:%M", e.date), right = ns.FrEn("Répondre", "Answer"), color = { 1, 0.82, 0.3 }, tip = "Clic : je viens", go = function() ns:GuildSignup(e.id, "Y") end } end
     local canCancel = ns:IsOfficer() or e.by == myName
     -- Jour en français (date("%a") donne « Sat ») : wday 1 = dimanche → ns.DAYS commence au lundi
     local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
@@ -1509,6 +1515,14 @@ GUILD_TABS.events = function()
   local none = "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
   -- Qui est encore libre cette semaine, raid par raid (fiches de guilde : Saves.lua). Clic : les noms
   local raids = ns.OpenRaids and ns:OpenRaids() or {}
+  if onTab("events") then
+    local e1 = evs[1]
+    local left = e1 and (e1.date or 0) - now
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", over = ns.FrEn("Prochaine sortie", "Next outing"), title = e1 and e1.raid or "Aucune sortie prévue",
+      line = e1 and dayName(e1.date) .. " " .. date("%d/%m · %H:%M", e1.date) .. (left > 0 and ns.FrEn(" · dans ", " · in ") .. ns.SpanText(left) or ns.FrEn(" · en cours", " · in progress")) or (ns:IsOfficer() and "Crée-en une avec le bouton « Nouvelle sortie »." or "Les officiers peuvent en créer."),
+      stats = { { #evs, ns.FrEn("sorties prévues", "outings planned"), nil, ns.FrEn("sortie prévue", "outing planned") }, { e1 and firstY or "—", ns.FrEn("présents à la prochaine", "coming to the next one") }, { #evs > 0 and answered .. " / " .. #evs or "—", ns.FrEn("réponses données", "answers given") } },
+      head = ns.FrEn("Ta réponse est attendue", "Your answer is awaited"), rows = ask, none = #evs > 0 and ns.FrEn("Tu as répondu à toutes les sorties.", "You answered every outing.") or ns.FrEn("Rien à répondre pour l'instant.", "Nothing to answer for now.") })
+  end
   if #raids == 0 then return list, none end
   if #list == 0 then list[1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", sub = none:gsub("^Aucune sortie prévue%. ", "") } end
   local roster = ns:GuildRoster()
@@ -1732,6 +1746,7 @@ GUILD_TABS.crafts = function()
     for prof in pairs(byProf) do profs[#profs + 1] = prof end
     local function tier(p) return MINOR_PROFS[p] and 3 or GATHER_PROFS[p] and 2 or 1 end
     table.sort(profs, function(a, b) if tier(a) ~= tier(b) then return tier(a) < tier(b) end return a < b end)
+    local nMax, nAddon, gaps = 0, 0, {}
     local lastTier
     local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
     for _, prof in ipairs(profs) do
@@ -1751,6 +1766,12 @@ GUILD_TABS.crafts = function()
         if ns.isStr(w.recipes) then for _ in w.recipes:gmatch("[^,]+") do nr = nr + 1 end end
         if nr > mostN then mostN, most = nr, { w.name } elseif nr > 0 and nr == mostN then most[#most + 1] = w.name end
       end
+      if maxed > 0 then nMax = nMax + 1
+      elseif tier(prof) == 1 then
+        gaps[#gaps + 1] = { icon = PROF_ICONS[prof], title = prof, sub = (ws[1].r or 0) > 1 and ns.FrEn("Le plus avancé : ", "Furthest along: ") .. ns.ShortName(ws[1].name) or ns.FrEn("Niveau pas encore connu", "Level not known yet"), right = (ws[1].r or 0) > 1 and ws[1].r .. " / 300" or "?",
+          tip = "Clic : ses artisans", go = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT["prof:" .. prof] = true; ns:ShowHub("guild") end }
+      end
+      if mostN > 0 then nAddon = nAddon + 1 end
       local sp = {}
       for k, n in pairs(specs) do sp[#sp + 1] = "|cffffd100" .. k .. "|r" .. (n > 1 and (" ×" .. n) or "") end
       table.sort(sp)
@@ -1823,6 +1844,13 @@ GUILD_TABS.crafts = function()
     if soonest and ns.CooldownShortWait then sub = sub .. " · prochain dans " .. ns.CooldownShortWait(soonest) end
     if total > 0 then hub.pageSub:SetText(sub .. ". Clic sur un métier : ses artisans ; sur un artisan : ses recettes.") end
     for _, r in ipairs(cds) do list[#list + 1] = r end
+    if onTab("crafts") and #profs > 0 then
+      table.sort(gaps, function(a, b) return a.title < b.title end)
+      ns._Hero({ icon = "Interface\\Icons\\Trade_BlackSmithing", over = ns.FrEn("Les métiers de ta guilde", "Your guild's professions"), title = ns.N(#profs, ns.FrEn("métier pratiqué", "profession covered"), ns.FrEn("métiers pratiqués", "professions covered")),
+        line = ns.FrEn("Clique sur un métier pour voir ses artisans", "Click a profession to see its crafters"), pct = nMax / #profs * 100,
+        stats = { { nMax, ns.FrEn("avec un artisan au maximum", "with a maxed crafter") }, { nAddon, ns.FrEn("avec leurs recettes connues", "with known recipes") }, { total > 0 and ready .. " / " .. total or "—", ns.FrEn("fabrications prêtes", "cooldowns ready"), ready > 0 and { 0.35, 1, 0.45 } or nil } },
+        head = ns.FrEn("Il manque un artisan au maximum", "Missing a maxed crafter"), rows = gaps, none = ns.FrEn("Chaque métier d'artisanat a son artisan au maximum.", "Every crafting profession has a maxed crafter.") })
+    end
     return list, "Aucun métier connu pour l'instant. Les recettes d'un membre qui a l'addon sont lues quand il ouvre sa fenêtre de métier ; ouvre la fenêtre de guilde du jeu pour les autres."
   end
   for i, c in ipairs(ns:GuildCrafters(q)) do
@@ -1908,6 +1936,20 @@ GUILD_TABS.specs = function()
       "Le jeu ne donne pas la spécialisation des membres sans l'addon", #unknown, open)
     if open then for _, x in ipairs(unknown) do list[#list + 1] = memberRow(x.name, x.r, nil, x.r.class) end end
   end
+  if onTab("specs") and #keys + #unknown > 0 then
+    local roles, n, rare = { T = 0, H = 0, D = 0 }, 0, {}
+    for _, k in ipairs(keys) do
+      local g = by[k]
+      n = n + #g.list
+      for _, x in ipairs(g.list) do if roles[x.m.role or ""] then roles[x.m.role] = roles[x.m.role] + 1 end end
+      rare[#rare + 1] = { _n = #g.list, icon = classIcon(g.class), title = g.spec, sub = className(g.class), right = tostring(#g.list), tip = "Clic : voir qui", go = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT["spec:" .. k] = true; ns:ShowHub("guild") end }
+    end
+    table.sort(rare, function(a, b) if a._n ~= b._n then return a._n < b._n end return a.sub .. a.title < b.sub .. b.title end)
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Book_11", over = ns.FrEn("Les spécialisations de ta guilde", "Your guild's specs"), title = ns.N(#keys, ns.FrEn("spécialisation jouée", "spec played"), ns.FrEn("spécialisations jouées", "specs played")),
+      line = string.format(ns.FrEn("%d personnages sur %d ont une spécialisation connue", "%d characters out of %d have a known spec"), n, n + #unknown), pct = n / math.max(1, n + #unknown) * 100,
+      stats = { { roles.T, "Tanks" }, { roles.H, ns.FrEn("soigneurs", "healers") }, { roles.D, "DPS" } },
+      head = ns.FrEn("Les plus rares", "The rarest"), rows = rare, none = ns.FrEn("Seuls les membres qui ont l'addon donnent leur spécialisation.", "Only members with the addon share their spec.") })
+  end
   return list, guildEmpty()
 end
 
@@ -1942,6 +1984,18 @@ GUILD_TABS.classes = function()
       string.format("|cff4dff66%d en ligne|r%s · %.0f %% de la guilde", on, rt ~= "" and (" · " .. rt) or "", #l / math.max(1, total) * 100),
       #l, open, #l / math.max(1, biggest) * 100)
     if open then for _, x in ipairs(l) do list[#list + 1] = memberRow(x.name, x.r, x.m, c) end end
+  end
+  if onTab("classes") and total > 0 then
+    local on, rare = 0, {}
+    for _, c in ipairs(order) do
+      for _, x in ipairs(by[c]) do if x.r.online then on = on + 1 end end
+      rare[#rare + 1] = { _n = #by[c], icon = classIcon(c), title = className(c), sub = ns.FrEn("Peu nombreux dans la guilde", "Few of them in the guild"), right = tostring(#by[c]), tip = "Clic : voir qui",
+        go = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT["class:" .. c] = true; ns:ShowHub("guild") end }
+    end
+    table.sort(rare, function(a, b) if a._n ~= b._n then return a._n < b._n end return a.title < b.title end)
+    ns._Hero({ icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", over = roleF and ns.RoleText(roleF) or ns.FrEn("Ta guilde", "Your guild"), title = ns.N(total, ns.FrEn("personnage", "character"), ns.FrEn("personnages", "characters")), pct = on / total * 100,
+      line = string.format(ns.FrEn("%d en ligne", "%d online"), on), stats = { { #order, ns.FrEn("classes présentes", "classes present"), nil, ns.FrEn("classe présente", "class present") }, { biggest, ns.FrEn("dans la plus nombreuse", "in the largest one") }, { on, ns.FrEn("en ligne", "online"), on > 0 and { 0.35, 1, 0.45 } or nil } },
+      head = ns.FrEn("Les classes les plus rares", "The rarest classes"), rows = rare })
   end
   return list, guildEmpty()
 end
@@ -2139,6 +2193,16 @@ GUILD_TABS.me = function()
     right = tostring(ns:GuildDB().officerRank or 1),
     onClick = ns:CanSetOfficerRank() and function() ns:SetOfficerRank(((ns:GuildDB().officerRank or 1) + 1) % 4); ns:ShowHub("guild") end or nil }
   end
+  if onTab("me") then
+    -- La fiche : ce que la guilde voit de toi, et ce qui manque
+    local rows, nMine = {}, 0
+    for _, r in pairs(ns:MyChars()) do if r.guild == g then nMine = nMine + 1 end end
+    if not rec.ms then rows[1] = { icon = "Interface\\Icons\\Ability_Warrior_BattleShout", title = "Spé principale (MS)", sub = ns.FrEn("Sert au butin et aux raids", "Used for loot and raids"), right = ns.FrEn("à choisir", "to choose"), color = { 1, 0.82, 0.3 }, go = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end } end
+    if not (rec.note and rec.note ~= "") then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_02", title = "Note pour la guilde", sub = ns.FrEn("Soixante caractères pour te présenter", "Sixty characters about you"), right = ns.FrEn("à écrire", "to write"), color = { 1, 0.82, 0.3 }, go = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end } end
+    ns._Hero({ icon = ns.SpecIcon(rec) or classIcon(rec.class), over = ns.FrEn("Ce que ta guilde voit de toi", "What your guild sees of you"), title = ns.ShortName(ns.GuildMe()), line = ns.RoleText(rec.role or "D"),
+      stats = { { rec.ilvl and string.format("%.1f", rec.ilvl) or "—", ns.FrEn("niveau d'objet", "item level") }, { nMine, ns.FrEn("personnages dans la guilde", "characters in the guild"), nil, ns.FrEn("personnage dans la guilde", "character in the guild") }, { rec.os and ns.FrEn("Oui", "Yes") or ns.FrEn("Non", "No"), ns.FrEn("spé secondaire", "secondary spec") } },
+      head = ns.FrEn("À compléter", "To fill in"), rows = rows, none = ns.FrEn("Ta fiche est complète.", "Your profile is complete.") })
+  end
   return list
 end
 
@@ -2327,6 +2391,23 @@ GUILD_TABS.bank = function()
   local lastDay, shown = nil, 0
   local n = logCounts(b)[part]
   if n > 0 then list[#list + 1] = logInfoRow(b, part, n) end
+  if onTab("bank") and #b.log > 0 then
+    -- La fiche : les mouvements des sept derniers jours, et qui dépose ou retire le plus
+    local dep, out, by, gold = 0, 0, {}, 0
+    for _, e in ipairs(b.log) do
+      if (e.t or 0) > time() - 7 * 86400 then
+        local p = logPart(e)
+        if p == "dep" then dep = dep + 1 else out = out + 1 end
+        if p == part and e.who then by[e.who] = (by[e.who] or 0) + 1; if e.money then gold = gold + e.money end end
+      end
+    end
+    local rows = {}
+    for w, k in pairs(by) do rows[#rows + 1] = { _n = k, icon = BAG_ICON, title = ns.ShortName(w), right = tostring(k), sub = part == "dep" and ns.FrEn("Dépôts en sept jours", "Deposits in seven days") or ns.FrEn("Retraits en sept jours", "Withdrawals in seven days"), tip = "Clic : sa fiche", go = function() openSheet(w) end } end
+    table.sort(rows, function(x, y) if x._n ~= y._n then return x._n > y._n end return x.title < y.title end)
+    ns._Hero({ icon = BAG_ICON, over = ns.FrEn("La banque, ces sept derniers jours", "The bank, over the last seven days"), title = part == "dep" and ns.N(dep, ns.FrEn("dépôt", "deposit"), ns.FrEn("dépôts", "deposits")) or ns.N(out, ns.FrEn("retrait", "withdrawal"), ns.FrEn("retraits", "withdrawals")),
+      line = c and bankSeen(c) or "", stats = { { part == "dep" and out or dep, part == "dep" and ns.FrEn("retraits", "withdrawals") or ns.FrEn("dépôts", "deposits") }, { #rows, ns.FrEn("membres concernés", "members involved"), nil, ns.FrEn("membre concerné", "member involved") }, { gold > 0 and ns.MoneyShort(gold) or "—", part == "dep" and ns.FrEn("or déposé", "gold deposited") or ns.FrEn("or retiré", "gold withdrawn") } },
+      head = part == "dep" and ns.FrEn("Ceux qui déposent le plus", "Top depositors") or ns.FrEn("Ceux qui retirent le plus", "Top withdrawers"), rows = rows, none = ns.FrEn("Rien ces sept derniers jours.", "Nothing over the last seven days.") })
+  end
   for i = #b.log, 1, -1 do
     local e = b.log[i]
     local mine = logPart(e) == part

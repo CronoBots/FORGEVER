@@ -139,10 +139,10 @@ ns._SUBJECTS = { perso = {
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals", "books" } },
+  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "achievements", "heritage" } },
+  { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "books", "achievements", "heritage" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
@@ -1105,7 +1105,12 @@ local function openChoiceMenu(anchor, entries, onPick, cur)
   end
   choiceMenu:SetSize(w + 4, 8 + h)
   choiceMenu.anchor = anchor
-  choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  choiceMenu:ClearAllPoints()
+  -- Jamais hors de l'écran : trop large pour partir de la gauche du bouton, la liste s'aligne sur sa droite
+  local x0, sw, s1, s2 = anchor.GetLeft and anchor:GetLeft(), UIParent:GetWidth(), anchor.GetEffectiveScale and anchor:GetEffectiveScale(), UIParent:GetEffectiveScale()
+  local right = ns.isNum(x0) and ns.isNum(sw) and ns.isNum(s1) and ns.isNum(s2) and s2 > 0 and x0 * s1 / s2 + w + 4 > sw
+  if right then choiceMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2) else choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2) end
+  if choiceMenu.SetClampedToScreen then choiceMenu:SetClampedToScreen(true) end
   choiceMenu:Show()
 end
 ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end

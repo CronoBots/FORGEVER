@@ -117,7 +117,7 @@ local onlyCraft = true
 for _, d in ipairs(rows()) do local x = d.id and ns.DBItem(d.id); if x and not tostring(x.src or ""):find("^c") then onlyCraft = false end end
 check("source : seulement les fabrications", onlyCraft and #rows() <= nChest)
 L.slot, L.src = false, false; ns:ShowHub("lookup")
-check("sans emplacement ni recherche : il faut taper", #rows() == 0)
+check("sans emplacement ni recherche : les emplacements à choisir", #rows() > 5 and rows()[2].key:find("^slot:") ~= nil, #rows())
 -- Niveau à venir : un personnage niveau 30 voit plus loin
 PLAYER.level = 30; ns:InvalidateCaches("level")
 L.slot = "chest"; ns:ShowHub("lookup")

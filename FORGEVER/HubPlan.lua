@@ -229,8 +229,27 @@ local function who()
 end
 function LISTS.bis(slot)
   local list = {}
-  local _, key, own = who()
+  local class, key, own = who()
   local ok, top
+  local lo, hi = P.lo or 1, P.hi or myLevel()
+  if hi < MAX then
+    -- (les listes BiS valent pour le niveau 60 : en dessous, les meilleures pièces de ces niveaux)
+    for _, g in ipairs(ns:LevelTop(class, key, lo, hi)) do
+      local n = 0
+      for i, x in ipairs(g.list) do
+        if n >= 5 then break end
+        if fits(x.d, slot) then
+          if n == 0 and not slot then list[#list + 1] = { header = g.label } end
+          n = n + 1
+          local r = row(x.d, nil)
+          r.right, r.rightColor = "n° " .. i, i == 1 and { 1, 0.5, 0 } or ns.QTEXT[4]
+          list[#list + 1] = r
+        end
+      end
+    end
+    if #list > 0 then table.insert(list, 1, { header = lo > 1 and ns.FrEn("Les meilleures pièces, niveaux " .. lo .. " à " .. hi, "The best pieces, levels " .. lo .. " to " .. hi) or ns.FrEn("Les meilleures pièces jusqu'au niveau " .. hi, "The best pieces up to level " .. hi) }) end
+    return list, "Aucun objet classé avec ces filtres."
+  end
   if own then ok, top = pcall(ns.SlotTop, ns, 5, key) else ok, top = pcall(ns.OtherClassBis, ns, key) end
   for _, g in ipairs(ok and top or {}) do
     local part = {}

@@ -388,13 +388,20 @@ function ns._RaidRes.list()
   for _ in pairs(items) do nItems = nItems + 1 end
   for _, s in pairs(e.signups or {}) do if type(s) == "table" and s.st == "Y" then coming = coming + 1 end end
   local left = (e.date or 0) - ns.ServerNow()
-  showTiles({
-    { #mine .. " / " .. lim, "Tes réservations", "Interface\\Icons\\INV_Misc_Bag_10_Green", lim > 0 and #mine / lim * 100 or nil, #mine > 0 and GREEN_T or nil },
-    { coming > 0 and nWho .. " / " .. math.max(coming, nWho) or tostring(nWho), "Membres qui ont réservé", "Interface\\Icons\\Spell_Holy_PrayerOfHealing", coming > 0 and nWho / math.max(coming, nWho) * 100 or nil },
-    { tostring(nItems), "Objets réservés", "Interface\\Icons\\INV_Box_01" },
-    { lim == 0 and "Aucune" or shut and "Fermées" or ns.SpanText(left), shut and "Réservations" or "Avant la fermeture", "Interface\\Icons\\INV_Misc_PocketWatch_01", nil, shut and RED_T or left < 3600 and RED_T or nil },
-  })
-  placeList(LIST_TOP - 88)
+  local miss, seen = {}, {}
+  for k, s in pairs(e.signups or {}) do
+    local n = type(s) == "table" and s.st == "Y" and (ns.isStr(s.char) and s.char or k)
+    if n and not who[n] and not seen[n] then
+      seen[n] = true
+      local g = ns:GuildRoster()[n] or {}
+      miss[#miss + 1] = { icon = classIcon(g.class), title = n == ns.GuildMe() and ns.Tr("toi") or ns.ShortName(n), sub = ns.FrEn("Présent, sans réservation", "Coming, no reservation"), tip = "Clic : sa fiche", go = function() ns._GuildOpenSheet(n) end }
+    end
+  end
+  table.sort(miss, function(a, b) return a.title < b.title end)
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Bag_10_Green", over = tostring(e.raid or ""), title = ns.FrEn("Tes réservations : ", "Your reservations: ") .. #mine .. " / " .. lim, pct = lim > 0 and #mine / lim * 100 or nil,
+    line = lim == 0 and ns.FrEn("Aucune réservation pour cette sortie", "No reservations for this outing") or shut and ns.FrEn("Les réservations sont fermées", "Reservations are closed") or ns.FrEn("Fermeture dans ", "Closing in ") .. ns.SpanText(left),
+    stats = { { coming > 0 and nWho .. " / " .. math.max(coming, nWho) or nWho, ns.FrEn("membres ont réservé", "members reserved") }, { nItems, ns.FrEn("objets réservés", "items reserved") } },
+    head = ns.FrEn("N'ont rien réservé", "Reserved nothing"), rows = miss, none = ns.FrEn("Tous les présents ont réservé.", "Everyone coming has reserved.") })
   if hub.gResView == "who" then return members(e, who), "Personne n'est encore inscrit." end
   local list, q = {}, hub.query and ns.Fold(hub.query) or ""
   local entry, groups = {}, {}

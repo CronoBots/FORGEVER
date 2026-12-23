@@ -20,11 +20,17 @@ GUILD_TABS.speed = function()
   local rank = ns.DungeonRanking and ns:DungeonRanking(mode) or {}
   local clock = ns.RunClock
   local list = {}
+  local first, done, chase = 0, 0, {}
   for _, d in ipairs(rank) do
     local podium, mine, place = {}, nil, nil
     for i, x in ipairs(d.list) do
       if i <= 3 then podium[#podium + 1] = i .. ". " .. colored(x) .. " " .. clock(x.s) end
       if x.me and not mine then mine, place = x, i end
+    end
+    if mine then
+      done = done + 1
+      if place == 1 then first = first + 1
+      else chase[#chase + 1] = { _s = mine.s - d.list[1].s, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = d.name, sub = FrEn("Record : ", "Record: ") .. short(d.list[1].name) .. " · " .. clock(d.list[1].s), right = "-" .. clock(math.max(1, mine.s - d.list[1].s)), color = GOLD } end
     end
     local tip = {}
     for i, x in ipairs(d.list) do tip[#tip + 1] = i .. ". " .. short(x.name) .. " · " .. clock(x.s) .. (x.me and (" (" .. FrEn("toi", "you") .. ")") or "") end
@@ -36,6 +42,13 @@ GUILD_TABS.speed = function()
   if #list == 0 then
     return {}, FrEn("Aucun temps pour l'instant. Finis un donjon : ton record s'ajoute ici, avec ceux des membres qui ont l'addon. Temps comptés ",
       "No times yet. Finish a dungeon: your record shows up here, with those of members who have the addon. Times counted ") .. FrEn(MODE_TXT[mode], ({ entry = "from entry", kill = "from the first kill", boss = "from the first boss" })[mode]) .. "."
+  end
+  if hub.page == "guild" and ns._GuildPageKey() == "g:speed" then
+    table.sort(chase, function(a, b) if a._s ~= b._s then return a._s < b._s end return a.title < b.title end)
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", over = FrEn("Tes records de vitesse", "Your speed records"), title = ns.N(first, FrEn("record de guilde à toi", "guild record of yours"), FrEn("records de guilde à toi", "guild records of yours")),
+      line = FrEn("Temps comptés ", "Times counted ") .. FrEn(MODE_TXT[mode], ({ entry = "from entry", kill = "from the first enemy killed", boss = "from the first boss" })[mode]), pct = first / #list * 100,
+      stats = { { done, FrEn("donjons finis par toi", "dungeons you finished"), nil, ns.FrEn("donjon fini par toi", "dungeon you finished") }, { #list, FrEn("donjons classés", "dungeons ranked"), nil, ns.FrEn("donjon classé", "dungeon ranked") }, { #list - done, FrEn("à finir pour y entrer", "to finish to be listed") } },
+      head = FrEn("Records à ta portée", "Records within reach"), rows = chase, none = done > 0 and FrEn("Tous tes temps sont des records !", "All your times are records!") or FrEn("Finis un donjon pour entrer dans le classement.", "Finish a dungeon to get listed.") })
   end
   return list
 end

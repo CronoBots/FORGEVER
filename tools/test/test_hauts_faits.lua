@@ -80,7 +80,7 @@ local rows = {}
 for _, r in ipairs(hub.rows) do if r._shown then rows[#rows + 1] = clean(r.name._text) .. " | " .. clean(r.right and r.right._text or "") end end
 local txt = table.concat(rows, "\n")
 check("page : classements puis tes hauts faits", txt:find("1. Orizine | 300 pts", 1, true) and txt:find("Niveau 60 | 10 pts", 1, true) ~= nil, txt)
-check("page : ta place dans le sous-titre", clean(hub.pageSub._text):find("2e dans ta guilde", 1, true) ~= nil, hub.pageSub._text)
+check("page : ta place dans la guilde, dans la fiche", ns._HeroFrame:IsShown() and tostring(ns._HeroFrame.stats[1].value:GetText()):find("^%d") ~= nil, ns._HeroFrame.stats[1].value:GetText())
 check("menu : titre Hauts faits", clean(hub.pageTitle._text):find("Hauts faits", 1, true) ~= nil, hub.pageTitle._text)
 
 -- 6) Statistiques du serveur : ce qui est déjà fait compte (quêtes, argent ramassé, boss), même avant le module

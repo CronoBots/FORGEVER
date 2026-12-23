@@ -140,6 +140,8 @@ end
 ---------------------------------------------------------------------------
 -- La fiche en tête d'une page (23/12/2026, « je veux cette qualité pour tous les onglets, menus et sous-menus », après
 -- l'onglet JcJ) : à gauche où tu en es (dessin, titre, barre, trois chiffres), à droite quoi faire maintenant.
+-- À droite d'une liste qui a déjà son panneau de détail (souhaits, hôtel des ventes…), la fiche prend la largeur de la liste,
+-- sans sa partie droite. x.left : la place d'une colonne à gauche (métiers). Rend true si la partie droite est montrée.
 -- x = { icon, over, title, pct, line, todo, stats = { { valeur, nom, couleur } }, head, rows = { { icon, title, sub, right, color, id, go } }, none }
 ---------------------------------------------------------------------------
 local HERO_H, SIDE_W, HERO_ROWS = 152, 356, 3
@@ -202,7 +204,13 @@ end
 function ns._Hero(x)
   hero = hero or buildHero()
   local v, s, a, t = hero, skin(), accent(), ns._Tones()
-  v:ClearAllPoints(); v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); v:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+  local left, cut = x.left or 0, hub.detailShown and DETAIL_W + DETAIL_GAP + 4 or 0
+  local two, sw = cut == 0, left > 0 and 300 or SIDE_W
+  v:ClearAllPoints(); v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", left, LIST_TOP); v:SetPoint("RIGHT", hub.body, "RIGHT", -cut, 0)
+  v.side:SetShown(two); v.side:SetWidth(sw); v.side.none:SetWidth(sw - 28)
+  for _, r in ipairs(v.side.rows) do r:SetWidth(sw - 12) end
+  v.main:ClearAllPoints(); v.main:SetPoint("TOPLEFT")
+  if two then v.main:SetPoint("BOTTOMRIGHT", v.side, "BOTTOMLEFT", -12, 0) else v.main:SetPoint("BOTTOMRIGHT") end
   v.main.box:SetColors(t.well, s.border); v.side.box:SetColors(t.well, s.border)
   v.ring:SetVertexColor(a[1], a[2], a[3], 0.9)
   v.icon:SetTexture(x.icon); pcall(v.icon.SetTexCoord, v.icon, 0.08, 0.92, 0.08, 0.92)
@@ -210,7 +218,7 @@ function ns._Hero(x)
   v.title:SetText(x.title or ""); v.title:SetTextColor(rgb(s.text))
   v.line:SetText(x.line or ""); v.line:SetTextColor(rgb(s.muted))
   v.todo:SetText(x.todo or ""); v.todo:SetTextColor(1, 0.82, 0.3)
-  local w = BODY_W - SIDE_W - 12
+  local w = BODY_W - left - cut - (two and sw + 12 or 0)
   v.track:SetShown(x.pct and true or false); v.fill:SetShown(x.pct and x.pct > 0 and true or false)
   v.track:SetVertexColor(1, 1, 1, 0.08); v.fill:SetVertexColor(rgb(a))
   if x.pct then ns.Motion.Width(v.fill, math.max(2, math.min(1, x.pct / 100) * (w - 106 - 16))) end
@@ -222,7 +230,7 @@ function ns._Hero(x)
     if st then
       c:SetWidth(cw); c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", 14 + (i - 1) * (cw + 8), 12)
       c.box:SetColors(t.card, s.border)
-      c.value:SetText(tostring(st[1])); c.value:SetTextColor(rgb(st[3] or s.text)); c.label:SetText(st[2]); c.label:SetTextColor(rgb(s.muted))
+      c.value:SetText(tostring(st[1])); c.value:SetTextColor(rgb(st[3] or s.text)); c.label:SetText(st[4] and (st[1] == 1 or st[1] == 0 and ns.LANG ~= "en") and st[4] or st[2]); c.label:SetTextColor(rgb(s.muted))
     end
   end
   local side = v.side
@@ -241,6 +249,18 @@ function ns._Hero(x)
     end
   end
   v:Show()
-  placeList(LIST_TOP - HERO_H - 12)
+  placeList(LIST_TOP - HERO_H - 12, left)
+  return two
+end
+-- Les premières lignes d'une liste, pour la partie droite : pick(d) dit lesquelles
+function ns._HeroRows(list, pick)
+  local out = {}
+  for _, d in ipairs(list or {}) do
+    if #out >= HERO_ROWS then break end
+    if not d.header and pick(d) then
+      out[#out + 1] = { icon = d.icon or d.id and itemIcon(d.id) or nil, title = d.title or d.id and itemName(d.id) or "", sub = d.sub, right = d.right, color = d.rightColor, id = d.id, go = d.onClick }
+    end
+  end
+  return out
 end
 end)

@@ -40,11 +40,11 @@ local PAGES = {
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine Livres", { "instances", "saves", "attune", "reals", "books" } },
+  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine", { "instances", "saves", "attune", "reals" } },
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Ma guilde", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Quêtes de classe Réputations Hauts faits Héritage", { "cquests", "reps", "achievements", "heritage" } },
+  { "progress", "Quêtes de classe Réputations Livres Hauts faits Héritage", { "cquests", "reps", "books", "achievements", "heritage" } },
   { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits",
     { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",

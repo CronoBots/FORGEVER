@@ -64,7 +64,7 @@ local function rows() local t = {}; for _, x in ipairs(hub.rows) do if x:IsShown
 check("la ligne de la sortie compte les réservations", rows()[1].sub:find("2 réservations de butin", 1, true) ~= nil, rows()[1].sub)
 btn("Réserver du butin"):GetScript("OnClick")(btn("Réserver du butin")); RunTimers()
 check("page ouverte, titre de la sortie", hub.gEvView == "res" and hub.pageTitle._text:find("^MC · ") ~= nil, hub.pageTitle._text)
-check("tuiles : la tienne sur deux", hub.cards[1].value._text == "1 / 2", hub.cards[1].value._text)
+check("tuiles : la tienne sur deux", ns._HeroFrame.title._text == "Tes réservations : 1 / 2", ns._HeroFrame.title._text)
 local list = ns._RaidRes.list()
 check("tes réservations d'abord", list[1].header == "Tes réservations" and list[2].id == C)
 local n1 = #list; hub.gResAll = true; local all = ns._RaidRes.list()

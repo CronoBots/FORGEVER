@@ -31,6 +31,8 @@ check("action bloquée d'un autre addon : ni message ni rapport", #printed == 0 
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 check("action bloquée de cet addon : un message et un rapport", #printed == 1 and #sent == 2 and sent[2]:find("^X~B%^") ~= nil)
+FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER_JcJ", "Essai()")
+check("action bloquée d'un module : notée aussi", ns.db.blockedOurs["JcJ · Essai()"] ~= nil)
 ns.Notice = origPrint
 ns._guildSend = realSend
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

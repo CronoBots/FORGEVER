@@ -75,7 +75,7 @@ check("titre de la page", hub.pageTitle._text == "Monter son métier", hub.pageT
 local n, rk = 0, 0
 for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") then n = n + 1 elseif tostring(d.key):find("^planr:") then rk = rk + 1 end end
 check("étapes et rangs à l'écran", n >= 5 and rk == 3, n .. "/" .. rk)
-check("tuile : ta compétence", hub.cards[2].value._text == "1 / 300", hub.cards[2].value._text)
+check("tuile : ta compétence", ns._HeroFrame:IsShown() and ns._HeroFrame.title._text == "Compétence 1 / 300", ns._HeroFrame.title._text)
 hub.planView = "shop"; ns:ShowHub("plan")
 local sh = 0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plans:") then sh = sh + 1 end end
 check("composants à réunir : une ligne par composant", sh >= 4, sh)

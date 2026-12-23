@@ -53,7 +53,7 @@ local function row(n) for _, d in ipairs(rows()) do if d.key == "plan:" .. n the
 check("chaque inscrit a sa ligne", row(me) ~= nil and row(others[1]) ~= nil)
 local heads = 0; for _, d in ipairs(rows()) do if d.header then heads = heads + 1 end end
 check("titres des groupes", heads >= 1)
-check("tuiles : présents sur quarante", hub.cards[1].value._text == (#others) .. " / 40", hub.cards[1].value._text)
+check("tuiles : présents sur quarante", ns._HeroFrame.title._text == (#others) .. " / 40 présents", ns._HeroFrame.title._text)
 
 -- Inviter : seulement ceux qui sont connectés, jamais toi, quatre au plus tant que tu es seul
 local sent, raid, group, units = {}, false, false, {}

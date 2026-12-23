@@ -82,6 +82,8 @@ check("sceau + arme : 14 650 honneur, 10 marques", H:IsShown() and H.line._text 
 -- Le total à farmer reste en haut, en chiffres : honneur et marques qui manquent, déjà possédés déduits
 w[272601] = true; nav("pvpshop:goal")
 check("total : l'honneur et les marques qui manquent", H.title._text == "21591 honneur + " .. (ns.PvPWantOf(w).marks[20560] - (bag[20560] or 0) + 10) .. " marques" and M(2) ~= nil, H.over._text .. " : " .. H.title._text .. " / " .. H.stats[1].value._text .. " " .. H.stats[1].label._text)
+check("fiche : le rang qu'il faut pour tout prendre, et le tien", H.todo._text:find("^Rang 14 nécessaire, tu es %d") ~= nil, H.todo._text)
+check("fiche : le rang demandé est celui du plus exigeant", ns.PvPWantRank(ns.PvPWantOf({ [275241] = true })) == 13 and ns.PvPWantRank(ns.PvPWantOf({ [29466] = true })) == 0)
 check("total : rien ne se répète dans la liste", hub.list[1].header == "Ce que tu veux", hub.list[1].header)
 w[272601] = nil; nav("pvpshop:goal")
 -- L'épique qui se sert du sceau voulu : compté une seule fois
@@ -114,6 +116,7 @@ end
 wipe(w); w[275241] = true; w[272594] = true
 ns:ShowHub("wish"); RunTimers()
 local seal; for _, r in ipairs(hub.list) do if r.id == 275241 then seal = r end end
+check("liste de souhaits : le rang nécessaire devant le prix", plain(seal.sub):find("^rang 13 · ") ~= nil, plain(seal.sub))
 check("liste de souhaits : le sceau, son prix et le total", seal and plain(seal.sub):find("2650 honneur", 1, true) and ns._HeroFrame.line._text:find("^À farmer"), ns._HeroFrame.line._text)
 ns:ShowHub("gear"); RunTimers(); hub.topTab = nil
 seal = nil; for _, r in ipairs(ns._PlanLists.wish()) do if r.id == 275241 then seal = r end end

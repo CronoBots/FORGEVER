@@ -711,41 +711,53 @@ function ns:ShowSetPrompt(key)
   C_Timer.After(25, function() if t == shown then P:Hide() end end)
 end
 
--- Page Équipement : « Ensembles ▾ » (une liste, deux colonnes : mettre, enregistrer)
-function ns._GearSetMenu(anchor)
-  local entries = { { header = "Mettre l'équipement de" } }
-  local sets, saved = ns:GearSets(), 0
-  for _, x in ipairs(sets) do
-    if x.set then saved = saved + 1 end
-    local worn = x.set and ns:GearSetWorn(x.key)
-    entries[#entries + 1] = { "wear:" .. x.key, x.name .. (x.set and (worn and "  |cff4dff66✓ porté|r" or "") or "  |cff9a9a9ale meilleur de tes sacs|r"), on = worn,
-      icon = x.set and ns:GearSetIcon(x.key) or nil }
-  end
-  entries[#entries + 1] = { column = true }
-  entries[#entries + 1] = { header = "Enregistrer ce que tu portes pour" }
-  for _, x in ipairs(sets) do entries[#entries + 1] = { "save:" .. x.key, x.name .. (x.set and "  |cff9a9a9aremplacer|r" or "") } end
-  entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble à ton nom…", "New set with your own name…") }
-  if saved > 0 then
-    entries[#entries + 1] = { header = ns.FrEn("Pièces de l'ensemble", "Pieces of the set") }
-    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "pieces:" .. x.key, x.name, icon = ns:GearSetIcon(x.key) } end end
-    entries[#entries + 1] = { header = ns.FrEn("Nom et icône", "Name and icon") }
-    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "edit:" .. x.key, x.name, icon = ns:GearSetIcon(x.key) } end end
-    -- Infobulle : un objet comparé à la pièce de cet ensemble (au lieu de ce que tu portes, en plus)
-    entries[#entries + 1] = { header = ns.FrEn("Comparer dans l'infobulle à", "Compare in the tooltip with") }
+-- Page Équipement : « Ensembles ▾ » : une seule colonne. D'abord ce qu'on fait tous les jours (mettre un ensemble) ; le reste
+-- s'ouvre à la place, avec un retour (23/12/2026 : chaque action répétait tous les ensembles, le menu sortait de l'écran).
+local SUB = {
+  { "save", "Enregistrer ce que je porte", "Save what I'm wearing", "Enregistrer ce que tu portes pour", true },
+  { "pieces", "Voir les pièces", "See the pieces", "Pièces de l'ensemble" },
+  { "edit", "Changer le nom ou l'icône", "Change the name or icon", "Nom et icône" },
+  { "cmp", "Comparer dans l'infobulle", "Compare in the tooltip", "Comparer dans l'infobulle à" },
+  { "drop", "Oublier un ensemble", "Forget a set", "Oublier" },
+}
+function ns._GearSetMenu(anchor, what)
+  local entries, sets, saved = {}, ns:GearSets(), 0
+  for _, x in ipairs(sets) do if x.set then saved = saved + 1 end end
+  if not what then
+    entries[1] = { header = "Mettre l'équipement de" }
+    for _, x in ipairs(sets) do
+      local worn = x.set and ns:GearSetWorn(x.key)
+      if x.set then entries[#entries + 1] = { "wear:" .. x.key, x.name .. (worn and "  |cff4dff66✓ porté|r" or ""), on = worn, icon = ns:GearSetIcon(x.key) } end
+    end
+    if saved < #sets then
+      if saved > 0 then entries[#entries + 1] = { header = ns.FrEn("Le meilleur de tes sacs pour", "The best from your bags for") }
+      else entries[1] = { header = ns.FrEn("Mettre le meilleur de tes sacs pour", "Equip the best from your bags for") } end
+      for _, x in ipairs(sets) do if not x.set then entries[#entries + 1] = { "wear:" .. x.key, x.name } end end
+    end
+    entries[#entries + 1] = { header = ns.FrEn("Tes ensembles", "Your sets") }
+    for _, m in ipairs(SUB) do if m[5] or saved > 0 then entries[#entries + 1] = { "menu:" .. m[1], ns.FrEn(m[2], m[3]) .. "  |cff9a9a9a›|r" } end end
+  else
+    for _, m in ipairs(SUB) do if m[1] == what then entries[1] = { header = m[4] } end end
     local cmp = ns:CompareSetKey()
-    entries[#entries + 1] = { "cmp:-", ns.FrEn("Aucun ensemble", "No set"), on = not cmp }
-    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "cmp:" .. x.key, x.name, on = cmp == x.key, icon = ns:GearSetIcon(x.key) } end end
-    entries[#entries + 1] = { header = "Oublier" }
-    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "drop:" .. x.key, x.name } end end
+    if what == "cmp" then entries[#entries + 1] = { "cmp:-", ns.FrEn("Aucun ensemble", "No set"), on = not cmp } end
+    for _, x in ipairs(sets) do
+      if x.set or what == "save" then
+        entries[#entries + 1] = { what .. ":" .. x.key, x.name .. (what == "save" and x.set and "  |cff9a9a9aremplacer|r" or ""), on = what == "cmp" and cmp == x.key or nil, icon = x.set and ns:GearSetIcon(x.key) or nil }
+      end
+    end
+    if what == "save" then entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble à ton nom…", "New set with your own name…") } end
+    entries[#entries + 1] = { "back:x", "|cff9a9a9a‹|r " .. ns.FrEn("Retour", "Back") }
   end
   openChoiceMenu(anchor, entries, function(v)
-    local what, key = v:match("^(%a+):(.+)$")
-    if what == "wear" then ns:WearGearSet(key)
-    elseif what == "new" then ns:AskNewGearSet()
-    elseif what == "edit" then ns:EditGearSet(key)
-    elseif what == "pieces" then ns:EditGearSetPieces(key, anchor)
-    elseif what == "save" then ns:SaveEquipmentSet(key)
-    elseif what == "cmp" then ns:SetCompareSet(key ~= "-" and key or nil)
+    local act, key = v:match("^(%a+):(.+)$")
+    if act == "menu" then ns._GearSetMenu(anchor, key)
+    elseif act == "back" then ns._GearSetMenu(anchor)
+    elseif act == "wear" then ns:WearGearSet(key)
+    elseif act == "new" then ns:AskNewGearSet()
+    elseif act == "edit" then ns:EditGearSet(key)
+    elseif act == "pieces" then ns:EditGearSetPieces(key, anchor)
+    elseif act == "save" then ns:SaveEquipmentSet(key)
+    elseif act == "cmp" then ns:SetCompareSet(key ~= "-" and key or nil)
     else local nm = ns:GearSetName(key); ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. nm .. " » oublié.") end
   end)
 end

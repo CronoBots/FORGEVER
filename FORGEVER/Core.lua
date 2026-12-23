@@ -1362,6 +1362,12 @@ local function levelWeights(self, key, w)
   self._lvlW = self._lvlW or {}
   local c = self._lvlW[key]
   if c and c.lvl == lvl and c.base == w then return c.w end
+  local out = ns._WeightsAt(key, lvl, w)
+  if out then self._lvlW[key] = { lvl = lvl, base = w, w = out } end
+  return out
+end
+-- Poids d'une spé à un niveau donné, d'après ceux du niveau 60 (nil : pas de courbe pour elle)
+function ns._WeightsAt(key, lvl, w)
   local shape, raid = levelShape(key, lvl)
   if not shape then return nil end
   local out = {}
@@ -1373,7 +1379,6 @@ local function levelWeights(self, key, w)
     local extra = v - (raid[k] or 0)
     if extra > 0 and k ~= "HIT" and not (w[k] and w[k] > 0) then out[k] = (out[k] or 0) + extra end
   end
-  self._lvlW[key] = { lvl = lvl, base = w, w = out }
   return out
 end
 -- Tes propres poids : un jeu pour le JcE, un autre pour le JcJ (« … |pvp »), chacun gardé quand tu changes de choix
@@ -1643,9 +1648,9 @@ end
 -- Ensembles (bonus officiels des fichiers du jeu, voir SetsData.lua)
 ---------------------------------------------------------------------------
 -- Score d'un tableau de stats (sans plafond de toucher) pour le profil donné
-function ns:StatsScore(stats, key)
+function ns:StatsScore(stats, key, w)
   key = key or self:GetProfileKey()
-  local w = self:GetWeights(key)
+  w = w or self:GetWeights(key)
   local s = 0
   for stat, val in pairs(stats or EMPTY) do
     local weight = w[stat] or 0

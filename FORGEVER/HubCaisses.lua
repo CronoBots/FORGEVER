@@ -226,9 +226,26 @@ PAGE_FUNCS.crates = function()
   end
   local have, icon = ns:FavorCount()
   local st = ns:FactionStanding(ns.TradeFaction())
-  local rep = { st and STANDING[st] or "—", ns.FactionName(ns.TradeFaction()) or "Ta faction du commerce", ICON .. "INV_Misc_Note_01" }
+  local repText = (ns.FactionName(ns.TradeFaction()) or ns.Tr("Ta faction du commerce")) .. " : " .. ns.Tr(st and STANDING[st] or "—")
   local level = UnitLevel and UnitLevel("player") or 60
-  placeList(LIST_TOP - 88)
+  -- La fiche, la même sur les quatre vues : à droite, ce que tu peux faire tout de suite
+  local crates = ns:CrateList()
+  local crList, best = crateRows(crates, level)
+  local bags = 0
+  for _, c in ipairs(crates) do bags = bags + c.have end
+  local wList, wDone, wBags, wLeft = writRows(ns:WritList())
+  local function hero(x)
+    local rows = {}
+    local map, dx, dy, who = ns.CrateDesk()
+    local function open(v) return function() hub.crateView = v; resetScroll(); again() end end
+    if bags > 0 then rows[#rows + 1] = { icon = ICON .. "INV_Crate_03", title = ns.FrEn("Remplir et rendre tes caisses", "Fill and turn in your crates"), sub = ns.FrEn("Chez " .. who, "At " .. who), right = tostring(bags), tip = "Clic : un repère sur la carte", go = function() ns.GoTo(map, dx, dy, who, true) end } end
+    if wBags > 0 and view ~= "writs" then rows[#rows + 1] = { icon = ICON .. "INV_Misc_Note_02", title = ns.FrEn("Livrer tes commissions", "Deliver your writs"), sub = ns.FrEn("Elles sont déjà dans tes sacs", "They are already in your bags"), right = tostring(wBags), tip = "Clic : les voir", go = open("writs") } end
+    if best and best.per and view ~= "crates" then rows[#rows + 1] = { icon = ICON .. "INV_Misc_Coin_01", title = ns.CrateName(best.crate), sub = ns.FrEn("La faveur la moins chère", "The cheapest Favor"), right = ns.MoneyShort(best.per + 0.5), tip = "Clic : toutes les caisses", go = open("crates") } end
+    if view ~= "plan" then rows[#rows + 1] = { icon = icon or ICON .. "INV_Misc_Coin_02", title = ns.FrEn("Calculer combien il t'en faut", "Work out how many you need"), sub = ns.FrEn("Ton objectif de faveurs, au moins cher", "Your Favor goal, as cheap as possible"), tip = "Clic : le calculateur", go = open("plan") } end
+    if #rows < 3 and bags == 0 then rows[#rows + 1] = { icon = ICON .. "INV_Misc_Map_01", title = who, sub = ns.FrEn("Où rendre les caisses", "Where to turn in crates"), tip = "Clic : un repère sur la carte", go = function() ns.GoTo(map, dx, dy, who, true) end } end
+    x.rows, x.line = rows, x.line or repText
+    ns._Hero(x)
+  end
   if view == "plan" then
     local noOwn = me.favorNoOwn == true
     local plan = ns:FavorPlan(me.favorGoal or 500, me.favorBonus == true, level, { noOwn = noOwn })
@@ -242,36 +259,25 @@ PAGE_FUNCS.crates = function()
     hub.pageSub:SetText((noOwn and ns.Tr("Les caisses à acheter et à remplir pour ton objectif, au moins cher, sans rien prendre dans tes sacs.")
       or ns.Tr("Les caisses à acheter et à remplir pour ton objectif, au moins cher. Ce que tu as déjà compte en premier."))
       .. (age and " " .. ns.FrEn("Prix lus " .. age .. " : relis-les à l'hôtel des ventes.", "Prices read " .. age .. ": read them again at the auction house.") or ""))
-    showTiles({
-      { tostring(plan.favor), plan.short and "Faveurs possibles aux prix connus" or "Faveurs prévues", icon or ICON .. "INV_Misc_Coin_02", plan.want > 0 and math.min(100, plan.favor / plan.want * 100) or nil },
-      { plan.cost > 0 and ns.MoneyShort(plan.cost + 0.5) or "0", "Ce que ça coûte", ICON .. "INV_Misc_Coin_01" },
-      { plan.per and ns.MoneyShort(plan.per + 0.5) or "—", "La faveur, en moyenne", ICON .. "INV_Misc_Coin_03" },
-      { tostring(plan.crates), plan.label and "Caisses (étiquette +50 comprise)" or "Caisses à rendre", ICON .. "INV_Crate_03" } })
+    hero({ icon = icon or ICON .. "INV_Misc_Coin_02", over = ns.FrEn("Ton objectif : " .. plan.want .. " faveurs", "Your goal: " .. plan.want .. " Favor"), title = ns.N(plan.favor, ns.FrEn("faveur prévue", "Favor planned"), ns.FrEn("faveurs prévues", "Favor planned")),
+      line = plan.short and ns.FrEn("pas plus aux prix connus", "no more at known prices") or nil, pct = plan.want > 0 and math.min(100, plan.favor / plan.want * 100) or nil,
+      stats = { { plan.cost > 0 and ns.MoneyShort(plan.cost + 0.5) or "0", "Ce que ça coûte" }, { plan.per and ns.MoneyShort(plan.per + 0.5) or "—", "La faveur, en moyenne" }, { plan.crates, plan.label and "Caisses (étiquette +50 comprise)" or "Caisses à rendre" } } })
     showRows(planRows(plan, ns:FavorCompare(plan.want, me.favorBonus == true, level, noOwn)), ns:IsAHOpen() and "Aucun prix connu pour les caisses : lis les prix avec le bouton ci-dessus." or "Aucun prix connu pour les caisses : passe à l'hôtel des ventes et lis les prix depuis cette page.")
   elseif view == "guide" then
     hub.pageSub:SetText("Les caisses détournées rapportent des faveurs marchandes, qui achètent des recettes de métier.")
-    showTiles({
-      { tostring(have), "Tes faveurs marchandes", icon or ICON .. "INV_Misc_Coin_02" },
-      { "+" .. ns.FAVOR_LABEL, "Ta première caisse rendue", ICON .. "INV_Misc_Note_01" },
-      { "1", "Lot suffit pour sceller une caisse", ICON .. "INV_Crate_03" }, rep })
+    hero({ icon = ICON .. "INV_Crate_03", over = ns.FrEn("Tes faveurs marchandes", "Your Merchant's Favor"), title = ns.N(have, ns.FrEn("faveur", "Favor"), ns.FrEn("faveurs", "Favor")),
+      stats = { { "+" .. ns.FAVOR_LABEL, "Ta première caisse rendue" }, { "1", "Lot suffit pour sceller une caisse" }, { bags, "Caisses dans tes sacs" } } })
     showRows(guideRows())
   elseif view == "crates" then
     hub.pageSub:SetText("Une caisse se remplit avec un seul lot, au choix. Voici le moins cher de chacune, aux prix de ton royaume.")
-    local list, best = crateRows(ns:CrateList(), level)
-    local bags = 0
-    for _, c in ipairs(ns:CrateList()) do bags = bags + c.have end
-    showTiles({
-      { tostring(have), "Tes faveurs marchandes", icon or ICON .. "INV_Misc_Coin_02" },
-      { best and best.per and ns.MoneyShort(best.per + 0.5) or "—", "La faveur au meilleur prix", ICON .. "INV_Misc_Coin_01" },
-      { tostring(bags), "Caisses dans tes sacs", ICON .. "INV_Crate_03" }, rep })
-    showRows(list)
+    hero({ icon = icon or ICON .. "INV_Misc_Coin_02", over = ns.FrEn("Tes faveurs marchandes", "Your Merchant's Favor"), title = ns.N(have, ns.FrEn("faveur", "Favor"), ns.FrEn("faveurs", "Favor")),
+      stats = { { best and best.per and ns.MoneyShort(best.per + 0.5) or "—", "La faveur au meilleur prix" }, { bags, "Caisses dans tes sacs" }, { #crates, ns.FrEn("sortes de caisses", "kinds of crates") } } })
+    showRows(crList)
   else
     hub.pageSub:SetText("Chacune ne compte qu'une fois par personnage. Celles que tu as déjà faites ne sont plus dans la liste.")
-    local list, done, bags, left = writRows(ns:WritList())
-    showTiles({
-      { done .. " / 150", "Commissions faites", ICON .. "INV_Misc_Note_02", done / 150 * 100 },
-      { left > 0 and "+" .. (BreakUpLargeNumbers and BreakUpLargeNumbers(left) or left) or "0", "Réputation encore à gagner", ICON .. "Spell_ChargePositive" },
-      { tostring(bags), "Dans tes sacs", ICON .. "INV_Misc_Bag_10" }, rep })
+    local list = wList
+    hero({ icon = ICON .. "INV_Misc_Note_02", over = ns.FrEn("Une fois par personnage", "Once per character"), title = ns.N(wDone, ns.FrEn("commission faite", "writ done"), ns.FrEn("commissions faites", "writs done")) .. ns.FrEn(" sur ", " out of ") .. "150", pct = wDone / 150 * 100,
+      stats = { { wLeft > 0 and "+" .. ns.BigNum(wLeft) or "0", "Réputation encore à gagner" }, { wBags, "Dans tes sacs" }, { math.max(0, 150 - wDone), ns.FrEn("encore à faire", "left to do") } } })
     showRows(list, hub.writMine == true and "Aucune des commissions qui te restent n'est à la portée de tes personnages." or "Tu as fait toutes les commissions, bravo !")
   end
 end

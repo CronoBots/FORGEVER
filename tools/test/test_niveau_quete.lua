@@ -18,6 +18,17 @@ P.hi = 30
 bad, seen = 0, 0
 for _, r in ipairs(ns._PlanLists.up()) do if r.id then seen = seen + 1; if ns.LevelToGet(ns.DBItem(r.id)) > 30 then bad = bad + 1 end end end
 check("filtre au niveau 30", bad == 0 and seen > 0, seen .. " objets")
+-- Liste BiS sous le niveau 60 : les pièces de ces niveaux, jamais celles du donjon 2 (sans niveau requis dans le jeu)
+check("donjon 2 : une pièce de niveau 60", ns.LevelToGet({ req = 1, ilvl = 65, src = "v:1637:1" }) == 60)
+for _, who in ipairs({ "HUNTER:" .. ns:GetProfileKey(), "ROGUE:ROGUE_SUB", "MAGE:MAGE_FIRE" }) do
+  ns._WhoPick(who); bad, seen = 0, 0
+  local t0, l = os.clock(), ns._PlanLists.bis()
+  for _, r in ipairs(l) do if r.id then seen = seen + 1; local x = ns.DBItem(r.id); if ns.LevelToGet(x) > 30 or (x.ilvl or 0) > 45 then bad = bad + 1; print(r.id, x.ilvl, x.src) end end end
+  check("liste BiS jusqu'au niveau 30 : " .. who, bad == 0 and seen > 30, seen .. " pièces, " .. bad .. " trop hautes, " .. math.floor((os.clock() - t0) * 1000) .. " ms")
+end
+P.lo = 20; bad = 0
+for _, r in ipairs(ns._PlanLists.bis()) do if r.id and ns.LevelToGet(ns.DBItem(r.id)) < 20 then bad = bad + 1 end end
+check("niveaux 20 à 30 : rien en dessous", bad == 0); P.lo = false
 -- Liste BiS d'une autre classe
 P.hi = 60
 ns._WhoPick("ROGUE:ROGUE_SUB")

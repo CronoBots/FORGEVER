@@ -602,13 +602,19 @@ PAGE_FUNCS.ah = function()
   for _, c in ipairs(bags) do if c.better then sellGain = sellGain + c.better * c.count; sellN = sellN + 1 end end
   local bestUp, deals = 0, 0
   for _, x in ipairs(ups) do if (x.pct or 0) > bestUp then bestUp = x.pct end; if x.deal then deals = deals + 1 end end
-  showTiles({
-    { tostring(#ups), "Améliorations en vente", "Interface\\Icons\\Spell_ChargePositive" },
-    { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Crown_01" },
-    { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", ns.N(sellN, "objet à vendre à l'HV", "objets à vendre à l'HV"), "Interface\\Icons\\INV_Misc_Coin_02" },
-    { tostring(deals), "À bon prix", "Interface\\Icons\\INV_Misc_Coin_01" },
-  })
-  placeList(LIST_TOP - 88)
+  if hub.ahVendor then
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_02", over = ns.FrEn("Ce que tu as à vendre", "What you have to sell"),
+      title = sellN > 0 and ns.FrEn("+ ", "+ ") .. M(math.floor(sellGain + 0.5)) or ns.FrEn("Rien de plus à gagner", "Nothing more to earn"),
+      line = sellN > 0 and ns.FrEn("de plus en passant par l'hôtel des ventes", "more by going through the auction house") or ns.FrEn("Le marchand paie aussi bien", "The vendor pays just as well"),
+      stats = { { sellN, ns.FrEn("à vendre à l'HV", "to sell at the AH"), sellN > 0 and { 0.35, 1, 0.45 } or nil }, { #resale, ns.FrEn("à acheter et revendre", "to buy and resell") }, { #cheaper, ns.FrEn("moins chers qu'au marchand", "cheaper than the vendor") } },
+      none = ns.FrEn("Ouvre l'hôtel des ventes et lis les prix : ce qui rapporte s'affichera ici.", "Open the auction house and read the prices: what pays will show up here.") })
+  else
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
+      title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
+      line = (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date("%d/%m à %H:%M", t):gsub(" à ", ns.FrEn(" à ", " at ")) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
+      stats = { { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", ns.FrEn("le meilleur gain", "biggest upgrade"), bestUp > 0 and { 0.35, 1, 0.45 } or nil }, { deals, ns.FrEn("à bon prix", "good deals"), nil, ns.FrEn("à bon prix", "good deal") }, { sellN, ns.FrEn("objets à vendre dans tes sacs", "items to sell in your bags") } },
+      none = ns.FrEn("Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».", "Open the auction house, then click \"Read prices\".") })
+  end
   if hub.ahVendor then
     -- Où vendre ce que tu as dans tes sacs, puis les occasions marchand ↔ HV
     local function vrow(c, right, right2, color)
@@ -749,6 +755,12 @@ function ns.PlanAs(key, page)
   ns:ShowHub(page or "wish")
 end
 
+-- « rang 14 · » devant le prix d'une récompense JcJ : orange tant qu'il n'est pas atteint
+local function rankAsk(id)
+  local need = ns.PvPNeedRank(id)
+  if need == 0 then return "" end
+  return (need > ns:PvPRank() and "|cffffa64d" or "|cff40ff40") .. ns.FrEn("rang ", "rank ") .. need .. "|r · "
+end
 PAGE_FUNCS.wish = function()
   -- Pour qui : toi, ou un de tes autres personnages (sa liste se voit et se modifie d'ici)
   local who = ns:PlanForKey()
@@ -796,7 +808,7 @@ PAGE_FUNCS.wish = function()
     if cost then pvp[#pvp + 1] = { id = id } end
     list[#list + 1] = { id = id, onClick = open and function() ns._AHBuyClick(id) end or nil,
       tipLines = open and { "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes" } or nil,
-      sub = (cost and ns._PvPCostText(cost, who and true or false) or d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price) .. (age and (" (" .. age .. ")") or "")) or ""),
+      sub = (cost and rankAsk(id) .. ns._PvPCostText(cost, who and true or false) or d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price) .. (age and (" (" .. age .. ")") or "")) or ""),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
@@ -831,10 +843,19 @@ PAGE_FUNCS.wish = function()
       rows[i] = { icon = itemIcon(p.id), title = p.name, sub = p.n > 1 and ns.FrEn("plusieurs de tes souhaits d'un coup", "several of your wishes at once") or itemName(p.id) or "", right = ns.N(p.n, ns.FrEn("objet", "item"), ns.FrEn("objets", "items")),
         tip = go and "Clic : voir où l'obtenir" or nil, go = go }
     end
-    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
+    local two = ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
       line = total or who and "" or string.format(ns.FrEn("%d déjà à toi", "%d already yours"), bought), pct = not who and bought / n * 100 or nil,
       stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { n - bought, ns.FrEn("à trouver", "to find") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
       head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
+    -- (le panneau de détail prend la droite : où aller passe en tête de la liste)
+    if not two and #rows > 0 then
+      for i = #rows, 1, -1 do
+        local r = rows[i]
+        table.insert(list, 1, { key = "place:" .. i, title = r.title, quality = 1, noWish = true, icon = r.icon, sub = r.sub, right = r.right, tip = r.tip, onClick = r.go })
+      end
+      table.insert(list, 1, { header = ns.FrEn("Où aller d'abord", "Where to go first") })
+      table.insert(list, #rows + 2, { header = ns.FrEn("Ce que tu veux", "What you want"), count = n })
+    end
   end
   showRows(list, who and string.format(ns.FrEn("La liste de %s est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.",
     "%s's list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it."), name)
@@ -1164,7 +1185,7 @@ local function craftCooldown(spell)
   return (ns:CooldownText(e.e)), key
 end
 ns._CraftCooldown = craftCooldown -- (tests)
-local function PAGE_CRAFT_COSTS(cur)
+local function PAGE_CRAFT_COSTS(cur, left)
   local M = ns.MoneyText
   local fold = ns.Fold or string.lower
   local open = ns:IsAHOpen()
@@ -1280,6 +1301,19 @@ local function PAGE_CRAFT_COSTS(cur)
   -- Ce qui rapporte d'abord, puis le reste
   local nUp, group, least = 0, nil, ns.ProfitMin()
   for _, x in ipairs(recipes) do if (x.cost.margin or -1) >= least then nUp = nUp + 1 end end
+  if #recipes > 0 then
+    local top, rows = recipes[1].cost.margin, {}
+    for i = 1, math.min(3, nUp) do
+      local x = recipes[i]
+      rows[i] = { icon = craftIcon(x.key), title = x.r.n or ns.CraftItemName(x.key), sub = ns.FrEn("coûte ", "costs ") .. M(math.floor((x.cost.unit or 0) + 0.5)), right = "+" .. ns.MoneyShort(math.floor(x.cost.margin + 0.5)), color = { 0.35, 1, 0.45 },
+        tip = "Clic : détail des composants", go = function() hub.costOpen[x.key] = true; ns:ShowHub("profs") end }
+    end
+    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max,
+      title = nUp > 0 and ns.N(nUp, ns.FrEn("recette rentable", "profitable recipe"), ns.FrEn("recettes rentables", "profitable recipes")) or ns.FrEn("Rien de rentable aujourd'hui", "Nothing profitable today"),
+      line = string.format(ns.FrEn("%d recettes chiffrées sur %d", "%d recipes priced out of %d"), priced, #recipes), pct = priced / #recipes * 100,
+      stats = { { top and top > 0 and "+" .. ns.MoneyShort(math.floor(top + 0.5)) or "—", ns.FrEn("le meilleur bénéfice", "the best profit"), top and top > 0 and { 0.35, 1, 0.45 } or nil }, { priced, ns.FrEn("au prix complet", "fully priced") }, { unknown, ns.FrEn("sans prix", "without a price"), unknown > 0 and { 1, 0.82, 0.3 } or nil } },
+      head = ns.FrEn("À fabriquer pour revendre", "To craft and resell"), rows = rows, none = ns.FrEn("Lis les prix des composants à l'hôtel des ventes : ce qui rapporte s'affichera ici.", "Read reagent prices at the auction house: what pays will show up here.") })
+  end
   for _, x in ipairs(recipes) do
     local c, r = x.cost, x.r
     local g = (c.margin or -1) >= least and "up" or "rest"
@@ -1490,7 +1524,7 @@ PAGE_FUNCS.profs = function()
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" },
     { "c", "Contenant" }, { "f", "Pêche" }, { "norep", "Sans réputation ni faveur" } }
-  if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
+  if tab == "cost" then return PAGE_CRAFT_COSTS(cur, left) end
   -- (recettes, maîtres, faveur, campement : le choix « Voir » de la page, HX.VIEWS)
   local trainersView, campView = hub.profView == "trainers", hub.profView == "camp"
   local favor = hub.profSrc == "favor"
@@ -1666,6 +1700,20 @@ PAGE_FUNCS.profs = function()
   if hub.profOther == true then section("Côté de l'autre camp (hôtel des ventes ou un ami)", only(plan.otherSide), "|cff9d9d9dAutre camp|r · ") end
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
   section("Ignorées", plan.ignored, "|cff808080Ignorée|r · ")
+  do
+    -- La fiche : ce qu'il y a à prendre chez le maître, et les recettes qui t'améliorent
+    local seen, best = {}, {}
+    for _, d in ipairs(list) do if (d.pct or 0) > 0 and d.onClick and not seen[d.key] then seen[d.key] = true; best[#best + 1] = d end end
+    table.sort(best, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return tostring(a.key) < tostring(b.key) end)
+    local nNow = #plan.now
+    hub.pageSub:SetText("Les recettes de ton métier que tu n'as pas encore, et où les trouver.")
+    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max .. (spec and " · " .. spec or ""),
+      title = nNow > 0 and ns.N(nNow, ns.FrEn("recette à apprendre", "recipe to learn"), ns.FrEn("recettes à apprendre", "recipes to learn")) or ns.FrEn("Rien de nouveau chez le maître", "Nothing new at the trainer"),
+      line = string.format(ns.FrEn("%d connues sur %d", "%d known out of %d"), plan.known, plan.total), pct = plan.total > 0 and plan.known / plan.total * 100 or nil,
+      stats = { { nNow > 0 and ns.MoneyShort(plan.costNow) or "—", ns.FrEn("à payer", "to pay") }, { #plan.soon, ns.FrEn("bientôt", "coming up") }, { #plan.elsewhere, ns.FrEn("à trouver ailleurs", "to find elsewhere") } },
+      head = ns.FrEn("Les plus utiles pour toi", "Most useful for you"), rows = ns._HeroRows(best, function() return true end),
+      none = ns.FrEn("Aucune de ces recettes n'améliore ton équipement.", "None of these recipes upgrades your gear.") })
+  end
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
 
@@ -2261,7 +2309,7 @@ local LOOK_SRC = { { false, "Toutes" }, { "dungeon", "Donjon" }, { "raid", "Raid
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Tous les objets")
-  hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent. Choisis un emplacement et un niveau pour préparer la suite.")
+  hub.pageSub:SetText("Où les obtenir et ce qu'ils te rapportent, le plus gros gain d'abord.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
   ns._ToolCheck(1, "Pour ma classe", hub.lookMine, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end).tip = "Seulement ce que ta classe peut porter"
@@ -2307,11 +2355,25 @@ PAGE_FUNCS.lookup = function()
     if LOOK.slot and LOC_GROUP[d.loc or ""] ~= LOOK.slot then return false end
     if LOOK.src and categoryOf(d) ~= LOOK.src then return false end
     if LOOK.kind and ((d.cls or 4) .. ":" .. (d.sub or 0)) ~= LOOK.kind then return false end
-    if d.req and d.req > maxLvl then return false end
+    if ns.LevelToGet(d) > maxLvl then return false end
     return not hub.lookMine or ns:CanWear(d, maxLvl)
   end
   local q = ns.Fold(hub.query)
-  if #q < 3 and not LOOK.slot and not LOOK.kind and not LOOK.stat then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
+  if #q < 3 and not LOOK.slot and not LOOK.kind and not LOOK.stat then
+    -- Rien de choisi : tes emplacements, avec ce que tu portes ; un clic montre ce qui existe pour lui
+    if q == "" then
+      local INV = { head = 1, neck = 2, shoulder = 3, back = 15, chest = 5, wrist = 9, hands = 10, waist = 6, legs = 7, feet = 8, finger = 11, trinket = 13, mh = 16, oh = 17, ranged = 18 }
+      local l = { { header = "Choisis un emplacement, ou tape un nom dans la recherche" } }
+      for _, g in ipairs(GROUP_ORDER) do
+        local ok, id = pcall(GetInventoryItemID, "player", INV[g])
+        id = ok and ns.isNum(id) and id or nil
+        l[#l + 1] = { key = "slot:" .. g, title = GROUP_LABEL[g] or g, quality = 1, noWish = true, icon = id and itemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark",
+          sub = id and ns.FrEn("Tu portes : ", "You wear: ") .. (itemName(id) or "?") or "Rien de porté", tip = "Clic : tout ce qui existe pour cet emplacement",
+          onClick = function() LOOK.slot = g; resetScroll(); ns:ShowHub("lookup") end }
+      end
+      showRows(l) return
+    end
+    showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
   -- milliers d'objets de la base, à chaque lettre tapée)
@@ -2361,7 +2423,7 @@ PAGE_FUNCS.lookup = function()
       has = has .. "|cff40ff40+" .. (v == math.floor(v) and v or string.format("%.1f", v)) .. " " .. ns.Tr(STAT_NAME[k] or k):lower() .. "|r · "
     end
     list[#list + 1] = { id = id, _s = sv,
-      sub = has .. (where and (where .. " · ") or "") .. "niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+      sub = has .. (where and (where .. " · ") or "") .. "niv. " .. ns.LevelToGet(d) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
       right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
   end
@@ -2370,7 +2432,19 @@ PAGE_FUNCS.lookup = function()
     if a._g ~= b._g then return a._g > b._g end
     return a.id < b.id
   end)
+  local nAll, up, best, open = #list, 0, 0, 0
+  for i, x in ipairs(list) do
+    if (x.pct or 0) > 0.05 then up = up + 1; best = math.max(best, x.pct) end
+    if ns:IsOpen(ns.DBItem(x.id)) then open = open + 1 end
+  end
   for i = #list, 121, -1 do list[i] = nil end
+  if nAll > 0 then
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Spyglass_03", over = LOOK.slot and ns.Tr(GROUP_LABEL[LOOK.slot] or LOOK.slot) or #q >= 3 and "« " .. hub.query .. " »" or ns.FrEn("Ta recherche", "Your search"),
+      title = ns.N(nAll, ns.FrEn("objet trouvé", "item found"), ns.FrEn("objets trouvés", "items found")),
+      line = nAll > 120 and ns.FrEn("les 120 meilleurs pour toi sont affichés", "the 120 best for you are shown") or ns.FrEn("Clique sur un objet pour son détail", "Click an item for details"),
+      stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { best > 0 and string.format("+%.0f %%", best) or "—", ns.FrEn("le meilleur gain", "biggest upgrade") }, { open, ns.FrEn("à obtenir dès maintenant", "available now") } },
+      rows = ns._HeroRows(list, function() return true end) })
+  end
   showRows(list, "Aucun objet ne correspond à « " .. (hub.query or "") .. " ».")
 end
 
@@ -3737,6 +3811,18 @@ PAGE_FUNCS.upcoming = function()
       end
     end
   end
+  local nItems, up, best, first = 0, 0, 0, nil
+  for _, x in ipairs(ns:UpcomingItems()) do
+    nItems = nItems + 1
+    if x.gain > 0.05 then up = up + 1; best = math.max(best, x.pct or 0) end
+    if x.d.date ~= ns.LATER_DATE and (not first or x.d.date < first) then first = x.d.date end
+  end
+  if #list > 0 then
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_PocketWatch_02", over = ns.FrEn("Prochaine ouverture", "Next opening"), title = first and ns.OpenDateText(first) or ns.FrEn("Date pas encore annoncée", "Date not announced yet"),
+      line = ns.FrEn("Garde tes marques et ton or pour ce qui t'améliore vraiment", "Save your marks and gold for real upgrades"),
+      stats = { { nItems, ns.FrEn("objets à venir pour toi", "items coming for you"), nil, ns.FrEn("objet à venir pour toi", "item coming for you") }, { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { best > 0 and string.format("+%.0f %%", best) or "—", ns.FrEn("le meilleur gain", "biggest upgrade") } },
+      rows = ns._HeroRows(list, function(d) return (d.pct or 0) > 0 end) })
+  end
   showRows(list, "Rien d'annoncé qui t'améliore pour l'instant.")
 end
 
@@ -3775,14 +3861,29 @@ end
 local BANK_SRC = { tabKey = "pbTab", noWho = true, noLog = true }
 
 local function charsList()
-  hub.pageSub:SetText("Or, place libre et objets de tes personnages (sacs et banque). Clic sur un personnage : sa banque. Les infobulles disent qui possède quoi.")
+  hub.pageSub:SetText("Clique sur un personnage pour ouvrir sa banque. Tape un nom d'objet dans la recherche : tu sauras qui l'a.")
   local list = {}
   local chars = {}
   for who, r in pairs(ns:Inventories()) do chars[#chars + 1] = { who = who, r = r } end
   table.sort(chars, function(a, b) return (a.r.money or 0) > (b.r.money or 0) end)
   local totalMoney = 0
   for _, c in ipairs(chars) do totalMoney = totalMoney + (c.r.money or 0) end
-  list[#list + 1] = { header = "Personnages", count = ns.MoneyText(totalMoney) }
+  list[#list + 1] = { header = "Personnages", count = #chars }
+  local free, banks, tight = 0, 0, {}
+  for _, c in ipairs(chars) do
+    local r = c.r
+    free = free + (tonumber(r.free) or 0)
+    if r.bankSize then banks = banks + 1 end
+    if (tonumber(r.size) or 0) > 0 and (tonumber(r.free) or 0) <= 8 then
+      tight[#tight + 1] = { _f = r.free or 0, icon = classIcon(r.class), title = ns.ShortName(c.who), sub = ns.FrEn("Sacs presque pleins", "Bags almost full"), right = ns.N(r.free or 0, ns.FrEn("place", "slot"), ns.FrEn("places", "slots")), color = { 1, 0.65, 0.3 },
+        tip = "Clic : ses sacs", go = r.bagLayout and function() hub.pbWho, hub.pbWhat = c.who, "bags"; hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end or nil }
+    end
+  end
+  table.sort(tight, function(a, b) if a._f ~= b._f then return a._f < b._f end return a.title < b.title end)
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = ns.FrEn("L'or de tous tes personnages", "The gold of all your characters"), title = ns.MoneyText(totalMoney),
+    line = chars[1] and ns.FrEn("Le plus riche : ", "The richest: ") .. ns.ShortName(chars[1].who) or "",
+    stats = { { #chars, ns.FrEn("personnages connus", "known characters"), nil, ns.FrEn("personnage connu", "known character") }, { free, ns.FrEn("places libres dans les sacs", "free bag slots"), nil, ns.FrEn("place libre dans les sacs", "free bag slot") }, { banks .. " / " .. #chars, ns.FrEn("banques déjà vues", "banks already seen") } },
+    head = ns.FrEn("À vider bientôt", "To empty soon"), rows = tight, none = ns.FrEn("Tout le monde a de la place dans ses sacs.", "Everyone has room in their bags.") })
   for _, c in ipairs(chars) do
     local r, who = c.r, c.who
     list[#list + 1] = { key = "char:" .. who, rawTitle = true, title = ns.ShortName(who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,

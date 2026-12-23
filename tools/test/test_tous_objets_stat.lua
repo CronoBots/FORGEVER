@@ -30,6 +30,6 @@ WFOHubFrame.lookMine = true; L.stat = "RESSHA"; ns:ShowHub("lookup")
 for _, x in ipairs(rows()) do if not clean(x.sub._text):find("résistance à l'ombre") then check("seulement pour moi : résistance à l'ombre", false, clean(x.sub._text)) break end end
 check("seulement pour moi : une liste aussi", #rows() > 0, #rows())
 L.stat = false; ns:ShowHub("lookup")
-check("sans filtre ni recherche : l'invitation à chercher", #rows() == 0)
+check("sans filtre ni recherche : tes emplacements à choisir", #rows() > 5 and L.slot == false or #rows() > 5, #rows())
 if fails > 0 then error(fails .. " échec(s)") end
 print("FILTRE PAR CARACTÉRISTIQUE OK")

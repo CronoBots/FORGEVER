@@ -822,10 +822,12 @@ ns.ITEM_GROUPS = GROUPS
 function ns.LevelToGet(d)
   local need = d.req or 1
   local q = ns.isStr(d.src) and d.src:match("^q:%-?%d*:(%d+)")
-  if not q then return need end
+  -- (pas une quête, et rien d'écrit : le donjon 2 s'achète sans niveau requis, il passait pour une pièce de niveau 1 ; 23/12/2026)
+  if not q then return need <= 1 and math.max(1, math.min(60, (d.ilvl or 0) - 5)) or need end
   local l = (ns.QUEST_ITEM_LEVELS or {})[tonumber(q)]
   if not l and need <= 1 then l = math.min(60, (d.ilvl or 0) - 5) end
-  return math.max(need, l or 1)
+  -- (une quête se fait jusqu'à une dizaine de niveaux au-dessus du sien : prise à 30, une quête de niveau 46 attend)
+  return math.max(need, l or 1, math.min(60, (d.ilvl or 0) - 15))
 end
 function ns:WearableIndex()
   local p = self:PlayerInfo()
@@ -1367,6 +1369,37 @@ function ns:SlotTop(n, key)
     end
     if #items > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, total = #e.list, useful = useful, items = items } end
   end
+  return out
+end
+
+-- Meilleures pièces d'une classe et d'une spé pour une tranche de niveaux sous le maximum (23/12/2026, « Pour un level 30 ? ») :
+-- les listes BiS sont faites pour le niveau 60. { { key, label, list = { { d, s }, … } }, … }, du meilleur au moins bon.
+function ns:LevelTop(class, key, lo, hi)
+  local ck = table.concat({ class, key, lo, hi, tostring(self.valGen), ns.ContentToday() }, "#")
+  local c = self._levelTop
+  if c and c.ck == ck then return c.out end
+  local base = self:GetWeights(key)
+  local w = ns._WeightsAt(key, hi, base) or base
+  local by, today = {}, ns.ContentToday()
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    local d = (ns._noRawFilter or rawMayWear(raw, class, hi)) and ns.DBItem(id)
+    if d and d.loc and d.src ~= "" and not bareDrop(d) and ns.ClassCanWear(d, class, hi) and self:IsOpen(d, today) then
+      local lvl = ns.LevelToGet(d)
+      local fac = self:PlayerInfo().faction
+      if lvl >= lo and lvl <= hi and (d.fac == 0 or fac == 0 or d.fac == fac) then
+        local s = self:StatsScore(d.stats, key, w)
+        if s >= 0.05 then by[d.loc] = by[d.loc] or {}; table.insert(by[d.loc], { d = d, s = s }) end
+      end
+    end
+  end
+  local out = {}
+  for _, g in ipairs(RANK_GROUPS) do
+    local list = {}
+    for loc in pairs(g.locs) do for _, x in ipairs(by[loc] or {}) do list[#list + 1] = x end end
+    table.sort(list, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.d.id < b.d.id end)
+    if #list > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, list = list } end
+  end
+  self._levelTop = { ck = ck, out = out }
   return out
 end
 

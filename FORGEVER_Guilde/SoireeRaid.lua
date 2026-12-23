@@ -310,14 +310,16 @@ function ns._RaidPlan.list()
     if p.saved then saved = saved + 1 end
   end
   local size = raid and raid.size
-  showTiles({
-    { size and #who.Y .. " / " .. size or tostring(#who.Y), "Présents", "Interface\\Icons\\Achievement_Character_Orc_Male", size and #who.Y / size * 100 or nil },
-    { roles.T .. " · " .. roles.H .. " · " .. roles.D, "Tanks · soigneurs · DPS", "Interface\\Icons\\INV_Shield_06" },
-    { tostring(online), "Connectés", "Interface\\Icons\\Spell_Holy_PrayerOfHealing", #who.Y > 0 and online / #who.Y * 100 or nil },
-    access and { tostring(miss), "Sans l'accès", "Interface\\Icons\\INV_Misc_Key_03", nil, miss > 0 and RED_T or GREEN_T }
-      or { tostring(saved), "Raid déjà fait cette semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01", nil, saved > 0 and RED_T or GREEN_T },
-  })
-  placeList(LIST_TOP - 88)
+  local rows = {}
+  local function warn(p, text) if #rows < 3 and not p._w then p._w = true; rows[#rows + 1] = { icon = classIcon(p.class), title = ns.ShortName(p.name), sub = text, tip = "Clic : sa fiche", go = function() ns._GuildOpenSheet(p.name) end } end end
+  for _, p in ipairs(who.Y) do p._w = nil end
+  for _, p in ipairs(who.Y) do if p.noAccess then warn(p, ns.FrEn("N'a pas l'accès au raid", "Not attuned")) end end
+  for _, p in ipairs(who.Y) do if p.saved then warn(p, ns.FrEn("Raid déjà fait cette semaine", "Raid already done this week")) end end
+  for _, p in ipairs(who.Y) do if not p.online then warn(p, ns.FrEn("Pas connecté", "Offline")) end end
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", over = tostring(e.raid or ""), title = (size and #who.Y .. " / " .. size or tostring(#who.Y)) .. ns.FrEn(" présents", " coming"), pct = size and #who.Y / size * 100 or nil,
+    line = roles.T .. " tanks · " .. roles.H .. ns.FrEn(" soigneurs · ", " healers · ") .. roles.D .. " DPS",
+    stats = { { online, ns.FrEn("connectés", "online"), online > 0 and GREEN_T or nil }, access and { miss, ns.FrEn("sans l'accès", "not attuned"), miss > 0 and RED_T or GREEN_T } or { saved, ns.FrEn("l'ont déjà fait", "already did it"), saved > 0 and RED_T or GREEN_T }, { #who.M, ns.FrEn("peut-être", "maybe") } },
+    head = ns.FrEn("À vérifier avant de partir", "To check before leaving"), rows = rows, none = #who.Y > 0 and ns.FrEn("Tout le monde est prêt.", "Everyone is ready.") or "Personne n'est encore inscrit." })
   local list = {}
   for i, g in ipairs(makeGroups(who.Y)) do
     if #g > 0 then

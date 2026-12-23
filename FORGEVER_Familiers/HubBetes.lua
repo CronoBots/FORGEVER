@@ -281,7 +281,7 @@ local function load3D(x)
   if x.scene then
     x.scene:Show()
     local actor = ns.SetScenePet(x.scene, nil, b.disp, nil, function(a) if x.has == b.id then fit(x, a); x.ready = true end end)
-    if actor then x.actor = actor; if x.model then x.model:Hide() end return end
+    if actor then x.actor = actor; if x.model and x.model ~= 0 then x.model:Hide() end return end
     x.scene:Hide()
   end
   -- La scène refuse : un modèle simple, caméra reculée (plus encore pour les bêtes tout en longueur)
@@ -1158,12 +1158,10 @@ function VIEWS.plan(list, q)
   ns._PetPlanSum = { total = total, spent = spent } -- (tests)
   hub.pageSub:SetText("Clic : un rang de plus. Clic droit : un rang de moins. Ton plan est gardé pour chaque famille.")
   local left = total - spent
-  showTiles({
-    { tostring(total), real and "Points de ton familier" or "Points à ce niveau", "Interface\\Icons\\Ability_Hunter_BeastTraining" },
-    { tostring(spent), "Points de ton plan", "Interface\\Icons\\INV_Misc_Note_01", total > 0 and math.min(100, spent / total * 100) or nil },
-    { tostring(math.abs(left)), left < 0 and "Points en trop" or "Points qui restent", "Interface\\Icons\\INV_Misc_Coin_02", nil, left < 0 and { 1, 0.45, 0.35 } or nil },
-    spentNow and { tostring(spentNow), "Déjà dépensés par ton familier", "Interface\\Icons\\Ability_Hunter_BeastCall" } or { tostring(wild), "Techniques de bêtes choisies", "Interface\\Icons\\Ability_Hunter_BeastTaming" } })
-  placeList(LIST_TOP - 88)
+  ns._Hero({ icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", over = real and "Points de ton familier" or "Points à ce niveau", title = spent .. " / " .. total .. ns.FrEn(" points", " points"), pct = total > 0 and math.min(100, spent / total * 100) or nil,
+    line = left < 0 and ns.FrEn(-left .. " de trop : retire une technique", -left .. " too many: remove an ability") or left > 0 and ns.FrEn("il t'en reste " .. left .. " à placer", left .. " left to spend") or ns.FrEn("tout est placé", "all spent"),
+    stats = { { math.abs(left), left < 0 and "Points en trop" or "Points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { wild, "Techniques de bêtes choisies" } },
+    head = ns.FrEn("Dans ton plan", "In your plan"), rows = ns._HeroRows(list, function(d) return d.right2 ~= nil end), none = ns.FrEn("Clique sur une technique pour l'ajouter.", "Click an ability to add it.") })
   showRows(list, "Rien à montrer.")
 end
 end)
