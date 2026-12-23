@@ -37,14 +37,13 @@ r.bankT, r.bankSize, r.bankFree = time(), 56, 49
 local groups = ns.BankByType(r.bankLayout, "")
 local labels = {}
 for i, g in ipairs(groups) do labels[i] = g.label end
-check("groupes dans l'ordre : Équipement, Consommables, Composants, Divers",
-  table.concat(labels, ", ") == "Équipement, Consommables, Composants, Divers")
-local potion = groups[2] and groups[2].items[1]
+check("rubriques du sac, dans son ordre", table.concat(labels, ", ") == "Consommables, Métiers, Artisanat, Équipement", table.concat(labels, ", "))
+local potion = groups[1] and groups[1].items[1]
 check("potion des deux onglets réunie : 8 en 2 piles", potion and potion.id == 13444 and potion.n == 8 and potion.stacks == 2)
-check("équipement rangé par emplacement (tête avant cou)", groups[1].items[1].id == 13404 and groups[1].items[2].id == 15411)
+check("équipement rangé par emplacement (tête avant cou)", groups[4].items[1].id == 13404 and groups[4].items[2].id == 15411)
 check("composants par nom (barre avant étoffe)", groups[3].items[1].id == 12359 and groups[3].items[2].id == 14047)
 local found = ns.BankByType(r.bankLayout, ns.Fold("thorium"))
-check("recherche : seulement les objets trouvés", #found == 1 and found[1].label == "Composants" and #found[1].items == 1)
+check("recherche : seulement les objets trouvés", #found == 1 and found[1].label == "Artisanat" and #found[1].items == 1)
 
 -- Page Sacs et banque › Banque : « Par type » par défaut
 ns:ShowHub("bags")
@@ -56,12 +55,12 @@ if tg then
   for _, h in ipairs(tg.heads) do if h._shown then shownHeads[#shownHeads + 1] = h.label._text end end
   for _, c in ipairs(tg.cells) do if c._shown then shownCells = shownCells + 1 end end
 end
-check("vue par type : 4 titres de groupe et 6 cases", #shownHeads == 4 and shownHeads[1] == "Équipement" and shownCells == 6)
+check("vue par type : 4 titres de groupe et 6 cases", #shownHeads == 4 and shownHeads[1] == "Consommables" and shownCells == 6)
 local names = {}
 WFOHubFrame.toolButtons[2]._scripts.OnClick(WFOHubFrame.toolButtons[2])
 for _, b in ipairs(WFOChoiceMenu.items) do if b._shown then names[#names + 1] = b.t._text end end
 WFOChoiceMenu:Hide()
-check("liste « Rangement » : Par type, Comme en jeu, Liste", WFOHubFrame.toolButtons[2].text._text == "Rangement : par type" and table.concat(names, " | ") == "Par type | Comme en jeu | Liste")
+check("liste « Rangement » : Par type, Comme en jeu, Liste", WFOHubFrame.toolButtons[2].text._text == "Rangement : comme le sac" and table.concat(names, " | ") == "Comme le sac | Comme en jeu | Liste")
 
 -- « Comme en jeu » : le quadrillage des onglets ; l'onglet sans icône montre un sac, pas le point d'interrogation
 -- (textures retenues pour voir l'icône des onglets)
@@ -78,7 +77,7 @@ WFOHubFrame.bagView = "list"
 ns:ShowHub("bags")
 local heads = {}
 for _, row in ipairs(WFOHubFrame.rows) do if row._shown and row.isHead and row.data then heads[#heads + 1] = row.data.header end end
-check("liste : titres par type", heads[1] == "Équipement" and heads[2] == "Consommables")
+check("liste : titres par type", heads[1] == "Consommables" and heads[2] == "Métiers")
 ns.db.pbLayout = nil
 
 -- Autre page : la vue par type disparaît

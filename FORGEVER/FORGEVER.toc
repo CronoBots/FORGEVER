@@ -149,6 +149,7 @@ Modules.lua
 Tooltip.lua
 Overlays.lua
 SacsRubriques.lua
+SacsBanque.lua
 LootToast.lua
 UI.lua
 HubScenes.lua

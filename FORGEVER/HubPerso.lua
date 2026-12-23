@@ -4054,7 +4054,7 @@ PAGE_FUNCS.bags = function()
   local r = ns:Inventories()[who] or {}
   local name = ns.ShortName(who)
   local q = hub.query and ns.Fold(hub.query) or ""
-  ns._ToolChoice(2, "Rangement", { { "type", "Par type", "par type" }, { "grid", "Comme en jeu", "comme en jeu" }, { "list", "Liste", "liste" } }, view, function(v)
+  ns._ToolChoice(2, "Rangement", { { "type", "Comme le sac", "comme le sac" }, { "grid", "Comme en jeu", "comme en jeu" }, { "list", "Liste", "liste" } }, view, function(v)
     hub.bagView = v
     if ns.db then ns.db.pbLayout = (v ~= "type") and v or nil end
     resetScroll(); ns:ShowHub("bags")
@@ -4085,7 +4085,7 @@ PAGE_FUNCS.bags = function()
   end
   local seen = r.bankT and r.bankLayout and ("vue le " .. date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
-  -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)
+  -- Comme le sac : tous les onglets réunis, dans les rubriques du sac (HubBank.lua)
   if view == "type" then
     if not r.bankLayout then showRows({}, notSeenText(who)) return end
     ns.ShowBankByType(r.bankLayout, q, q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.")

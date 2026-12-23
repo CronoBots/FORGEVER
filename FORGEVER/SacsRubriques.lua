@@ -173,6 +173,7 @@ local natural = {} -- (rubrique d'origine de chaque objet, lue au dernier rangem
 local priceText, priceID, doneID = {}, {}, {} -- (prix affiché, objet qu'il concerne, objet de quête finie, par case)
 -- Case qui en représente plusieurs (piles identiques réunies, places libres en une case) : { id = objet ou 0, slots }
 local merged = {}
+ns._BankMerged = {} -- (les mêmes, pour la banque : SacsBanque.lua)
 local function mergedCount(m)
   local n = 0
   for _, t in ipairs(m.slots) do
@@ -261,7 +262,7 @@ local function paint(b, bag, slot)
     b:SetItemButtonTexture(tex)
     b:SyncAppearanceWithHasItem()
     SetItemButtonQuality(b, info and info.quality, info and info.hyperlink, false, info and info.isBound)
-    local m = merged[b]
+    local m = merged[b] or ns._BankMerged[b]
     SetItemButtonCount(b, (m and ((info and info.itemID) or 0) == m.id) and mergedCount(m) or (info and info.stackCount))
     SetItemButtonDesaturated(b, (info and info.isLocked) or (info and doneID[b] == info.itemID))
     b:UpdateQuestItem(q.isQuestItem, q.questID, q.isActive)
@@ -285,6 +286,36 @@ local function paint(b, bag, slot)
     end
   end
   return info, q
+end
+
+-- Prix d'une case, et l'objet d'une quête finie (sac et banque)
+local function putPrice(b, info, price, where)
+  -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
+  if price > 0 and not priceText[b] then
+    priceText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    priceText[b]:SetShadowOffset(1, -1)
+  end
+  priceID[b] = price > 0 and info and info.itemID or nil
+  if priceText[b] then
+    local junk = junkShown(b)
+    priceText[b]:ClearAllPoints(); priceText[b]:SetPoint("TOPLEFT", junk and 15 or 2, -2)
+    priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0)
+  end
+  -- Où le vendre, en toutes lettres (23/12/2026, « je ne vois pas si je vends au marchand ou à l'HV »)
+  if where and not whereText[b] then
+    whereText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    whereText[b]:SetPoint("BOTTOMRIGHT", -2, 2); whereText[b]:SetShadowOffset(1, -1)
+  end
+  if whereText[b] then
+    whereText[b]:SetShown(where ~= nil and price > 0)
+    if where == "ah" then whereText[b]:SetText(ns.FrEn("HV", "AH")); whereText[b]:SetTextColor(0.35, 1, 0.45)
+    else whereText[b]:SetText(ns.FrEn("PNJ", "NPC")); whereText[b]:SetTextColor(1, 0.82, 0) end
+  end
+end
+local function markDone(b, info, why)
+  -- Objet d'une quête finie : grisé, reconnaissable dans Inutile (et dégrisé s'il ne l'est plus)
+  doneID[b] = why == "done" and info and info.itemID or nil
+  pcall(SetItemButtonDesaturated, b, doneID[b] ~= nil or (info and info.isLocked) or false)
 end
 
 local function header(i)
@@ -701,30 +732,8 @@ function layout()
         local g = away and {} or groups[cat] or groups.other
         slotCat[bag] = slotCat[bag] or {}; slotCat[bag][slot] = groups[cat] and cat or "other"
         g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
-        -- Prix de revente en haut à gauche de la case (le nombre de la pile reste en bas à droite)
-        if price > 0 and not priceText[b] then
-          priceText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-          priceText[b]:SetShadowOffset(1, -1)
-        end
-        priceID[b] = price > 0 and info and info.itemID or nil
-        if priceText[b] then
-          local junk = junkShown(b)
-          priceText[b]:ClearAllPoints(); priceText[b]:SetPoint("TOPLEFT", junk and 15 or 2, -2)
-          priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0)
-        end
-        -- Où le vendre, en toutes lettres (23/12/2026, « je ne vois pas si je vends au marchand ou à l'HV »)
-        if where and not whereText[b] then
-          whereText[b] = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-          whereText[b]:SetPoint("BOTTOMRIGHT", -2, 2); whereText[b]:SetShadowOffset(1, -1)
-        end
-        if whereText[b] then
-          whereText[b]:SetShown(where ~= nil and price > 0)
-          if where == "ah" then whereText[b]:SetText(ns.FrEn("HV", "AH")); whereText[b]:SetTextColor(0.35, 1, 0.45)
-          else whereText[b]:SetText(ns.FrEn("PNJ", "NPC")); whereText[b]:SetTextColor(1, 0.82, 0) end
-        end
-        -- Objet d'une quête finie : grisé, reconnaissable dans Inutile (et dégrisé s'il ne l'est plus)
-        doneID[b] = why == "done" and info and info.itemID or nil
-        pcall(SetItemButtonDesaturated, b, doneID[b] ~= nil or (info and info.isLocked) or false)
+        putPrice(b, info, price, where)
+        markDone(b, info, why)
       end
     end
     -- Sac retiré ou plus petit : ses cases en trop sont cachées
@@ -841,6 +850,23 @@ ns._BagMerged = function(b) return merged[b] and mergedCount(merged[b]) end -- (
 
 -- En combat : contenu des cases redessiné sur place ; rubriques refaites à la fin du combat
 local dirty = false
+-- Pour la banque rangée comme le sac (SacsBanque.lua) et la page « Sacs et banque »
+ns._BagParts = {
+  paint = paint, done = markDone,
+  placed = function(cat, id) return editOn() and placed(cat, id, mine()) or cat end,
+  price = function(b, info, cat)
+    local price, where = 0, nil
+    if PRICED[cat] then price, where = shownPrice(info, cat) end
+    putPrice(b, info, price, where)
+    return price
+  end,
+  priceText = function(b, price) if priceText[b] and price > 0 then priceText[b]:SetText(ns.BagPriceHint(price)) end end,
+}
+-- Rubrique d'un objet dont on ne sait que le numéro, le nom et la qualité (banque d'un personnage, lue plus tôt)
+function ns.BagSectionOf(id, name, quality)
+  local cat = ns.BagCategory({ itemID = id, itemName = name, quality = quality }, nil)
+  return ns._BagParts.placed(cat, id)
+end
 local function refresh()
   if not (win and win:IsShown()) then return end
   if inCombat() then dirty = true; each(paint); countLow(); drawLow(); return end

@@ -11,6 +11,7 @@ local ADDON, ns = ...
 
 ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile, l'artisanat et les objets liés quand équipés.", def = false },
+  { key = "bankView", parent = "bagView", label = "La banque rangée comme le sac", desc = "À la banque, tous tes onglets réunis avec les mêmes rubriques que ton sac. Seul l'affichage change, rien n'est déplacé.", def = true },
   { key = "bagStack", parent = "bagView", label = "Piles identiques réunies", desc = "Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case.", def = true },
   { key = "bagSectionsEdit", parent = "bagView", label = "Rubriques à ta façon", desc = "Glisse le titre d'une rubrique pour la déplacer, lâche un objet dans une rubrique, ou sur son titre, pour qu'il y soit toujours rangé. Une rubrique à toi vide se montre quand tu tiens un objet. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Un clic sur le titre d'une rubrique à toi met l'équipement rangé dedans, un autre remet celui d'avant. Retenu pour chaque personnage.", def = false },
   { key = "bagFreeOne", parent = "bagView", label = "Places libres en une seule case", desc = "Leur nombre est écrit dessus. Tu peux y lâcher un objet comme dans une place libre.", def = false },
@@ -49,6 +50,8 @@ local function num(v) return ns.isNum(v) and v or nil end
 
 -- Boutons des sacs affichés : fn(bouton, sac, case) ; puis ceux de la banque ouverte (onglet affiché)
 local function bankButtonsOf(fn)
+  -- (banque rangée comme le sac : ses cases à elle, SacsBanque.lua)
+  if ns.BankViewShown and ns.BankViewShown() then ns.BankViewEach(function(b, bag, slot) bankButtons[b] = true; fn(b, bag, slot) end) return end
   local bp = BankPanel or (BankFrame and BankFrame.BankPanel)
   if not (bp and bp.IsShown and bp:IsShown() and bp.EnumerateValidItems) then return end
   pcall(function()

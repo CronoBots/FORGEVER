@@ -52,22 +52,9 @@ local function makeCell(parent)
   return c
 end
 
--- Banque de tes personnages rangée par type d'objet (demandé le 09/12/2026) : tous les onglets réunis, un même objet
--- dans une seule case avec le total de ses piles. Groupes dans cet ordre, d'après la classe de l'objet
--- (GetItemInfoInstant, Enum.ItemClass : 0 consommable, 1 sac, 2 arme, 3 gemme, 4 armure, 5 réactif, 6 projectile,
--- 7 artisanat, 8 amélioration, 9 recette, 11 carquois, 12 quête, 15 divers, 19 métier).
-local TYPE_GROUPS = {
-  { "Équipement", { 2, 4 } },
-  { "Consommables", { 0, 8 } },
-  { "Composants", { 5, 7, 19 } },
-  { "Gemmes", { 3 } },
-  { "Recettes", { 9 } },
-  { "Sacs et munitions", { 1, 6, 11 } },
-  { "Objets de quête", { 12 } },
-  { "Divers", {} },
-}
-local GROUP_OF = {}
-for i, g in ipairs(TYPE_GROUPS) do for _, c in ipairs(g[2]) do GROUP_OF[c] = i end end
+-- Banque de tes personnages rangée par objet (demandé le 09/12/2026) : tous les onglets réunis, un même objet dans une seule
+-- case avec le total de ses piles. Rubriques du sac, dans leur ordre et avec les objets que tu y as rangés (23/12/2026,
+-- « triée de la même manière que le sac ») ; l'équipement en une seule rubrique : la copie ne dit pas s'il est déjà lié.
 
 -- { { label, items = { { id, n (total), stacks, name, quality, kind (sous-type) } } } }, groupes vides absents ; dans
 -- un groupe : par emplacement (équipement), sous-type, qualité (la meilleure d'abord), puis nom
@@ -100,7 +87,8 @@ function ns.BankByType(layout, q)
           loc = ns.isStr(eloc) and eloc or ""; kind = ns.isStr(isub) and isub ~= "" and isub or nil
         end
       end
-      local gi = GROUP_OF[cls] or #TYPE_GROUPS
+      local gi = ns.BagSectionOf(id, name, r.quality or quality)
+      if gi == "boe" then gi = "equip" end
       r.name, r.quality, r.sub, r.loc, r.kind = name or "", ns.isNum(quality) and quality or 1, sub, loc, kind
       groups[gi] = groups[gi] or {}
       local g = groups[gi]
@@ -108,8 +96,8 @@ function ns.BankByType(layout, q)
     end
   end
   local out = {}
-  for gi, g in ipairs(TYPE_GROUPS) do
-    local items = groups[gi]
+  for _, g in ipairs(ns._BagSections()) do
+    local items = groups[g[1]]
     if items then
       table.sort(items, function(a, b)
         if a.loc ~= b.loc then return a.loc < b.loc end
@@ -118,13 +106,13 @@ function ns.BankByType(layout, q)
         if a.name ~= b.name then return a.name < b.name end
         return a.id < b.id
       end)
-      out[#out + 1] = { label = g[1], items = items }
+      out[#out + 1] = { label = g[1] == "equip" and ns.Tr("Équipement") or g.custom and g[2] or ns.Tr(g[2]), items = items }
     end
   end
   return out
 end
 
--- Vue « Par type » : un titre par groupe (avec son nombre d'objets), puis ses objets en cases, ligne après ligne ;
+-- Vue « Comme le sac » : un titre par groupe (avec son nombre d'objets), puis ses objets en cases, ligne après ligne ;
 -- dans la liste défilante de la fenêtre. La recherche ne garde que les objets trouvés.
 local TG_GAP, TG_HEAD = 6, 28
 function ns.ShowBankByType(layout, q, emptyText)

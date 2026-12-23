@@ -44,7 +44,7 @@ local function labels()
 end
 print("  barre :", labels())
 check("la page s'ouvre sur ta banque", tostring(hub.pageSub:GetText()):find("^Banque de ") ~= nil)
-check("barre : deux listes, « Afficher » et « Rangement »", labels() == "Afficher : banque de Drakotan|Rangement : par type")
+check("barre : deux listes, « Afficher » et « Rangement »", labels() == "Afficher : banque de Drakotan|Rangement : comme le sac")
 
 -- 2) Ouverture de la banque : onglets lus, case par case ; trousseau pas compté
 OPEN = true
