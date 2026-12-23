@@ -25,7 +25,8 @@ local first, want
 for _, r in ipairs(ns._PlanLists.bis()) do if r.id then first = first or r end end
 want = ns:OtherClassBis("ROGUE_SUB")[1].items[1].id
 check("liste BiS du voleur Finesse", first and first.id == want and first.right:find("^BiS"), first and first.id)
-ns:ShowHub("upgrades"); check("barre : le nom de la spé", ns._WhoFrame.name:GetText():find("Finesse", 1, true), ns._WhoFrame.name:GetText())
+ns:ShowHub("upgrades"); local sel; for _, b in ipairs(ns._WhoFrame.specs) do if b.on and b:IsShown() then sel = b.label:GetText() end end
+check("barre : le nom de la spé", sel and sel:find("Finesse", 1, true), sel)
 local pre = ns:OtherClassBis("ROGUE_SUB"); ns:SetBisMode("raid"); local raid = ns:OtherClassBis("ROGUE_SUB"); ns:SetBisMode("pre")
 local diff = false
 for i, g in ipairs(raid) do if not pre[i] or pre[i].items[1].id ~= g.items[1].id then diff = true end end

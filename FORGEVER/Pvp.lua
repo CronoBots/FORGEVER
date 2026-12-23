@@ -139,7 +139,13 @@ end
 function ns:PvPGear()
   local idx, key = self:RankIndex(), self:GetProfileKey()
   local c = self._pvpGear
-  if c and c.gen == self.valGen and c.idx == idx and c.key == key then return c.list end
+  -- (déjà achetée, portée ou non : plus proposée, 23/12/2026)
+  local function fresh(l)
+    local out = {}
+    for _, g in ipairs(l) do if not (ns.PvPOwned and ns.PvPOwned(g.d.id)) then out[#out + 1] = g end end
+    return out
+  end
+  if c and c.gen == self.valGen and c.idx == idx and c.key == key then return fresh(c.list) end
   local list, worn = {}, {}
   for _, l in pairs(self:Equipped().links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
   for _, items in pairs(idx.byLoc) do
@@ -157,7 +163,7 @@ function ns:PvPGear()
     return a.d.id < b.d.id
   end)
   self._pvpGear = { gen = self.valGen, idx = idx, key = key, list = list }
-  return list
+  return fresh(list)
 end
 local REP = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 

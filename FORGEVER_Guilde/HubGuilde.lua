@@ -1949,6 +1949,7 @@ end
 -- Équipement des membres : niveau d'objet, avancement, pièces sans enchantement
 GUILD_TABS.gear = function()
   local list = {}
+  local nEnch, nShared, rows = 0, 0, {} -- (la fiche en tête)
   -- « emplacement:objet » → bonus utile ? (plusieurs membres portent le même objet ; gardé pour cet affichage seulement :
   -- la réponse dépend de ta spé et de qui connaît les recettes)
   local usefulBy = {}
@@ -1976,6 +1977,12 @@ GUILD_TABS.gear = function()
           end
         end
       end
+      if gear then
+        nShared = nShared + 1
+        if missing == 0 then nEnch = nEnch + 1
+        else rows[#rows + 1] = { _k = missing, icon = classIcon(m.class), title = ns.ShortName(name), sub = ns.FrEn("pièces sans enchantement", "pieces without an enchant"), right = tostring(missing), color = { 1, 0.45, 0.4 },
+          tip = "Clic : son équipement pièce par pièce", go = function() openSheet(name) end } end
+      end
       list[#list + 1] = { rawTitle = true, title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
         sub = string.format("%s%s%s", "Niv " .. (m.level or "?") .. " · ",
           ((ns.SpecLine(m) or m.spec or className(m.class)):gsub("^MS : ", "")),
@@ -1990,6 +1997,13 @@ GUILD_TABS.gear = function()
   if #list > 0 then
     local sum = 0
     for _, x in ipairs(list) do sum = sum + x._ilvl end
+    if hub.page == "guild" and ns._GuildPageKey() == "g:gear" then
+      table.sort(rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a.title < b.title end)
+      ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Plate06", over = ns.GuildKey() and GetGuildInfo and ns.isStr((GetGuildInfo("player"))) and (GetGuildInfo("player")) or "", title = string.format(ns.FrEn("Niveau d'objet moyen : %.1f", "Average item level: %.1f"), sum / #list),
+        pct = nShared > 0 and nEnch / nShared * 100 or nil, line = string.format(ns.FrEn("%d entièrement enchantés sur %d", "%d fully enchanted out of %d"), nEnch, nShared),
+        stats = { { #list, ns.FrEn("avec l'addon", "with the addon") }, { string.format("%.1f", list[1]._ilvl), ns.FrEn("le meilleur", "the best") }, { #rows, ns.FrEn("à enchanter", "to enchant"), #rows > 0 and { 1, 0.82, 0.3 } or nil } },
+        head = ns.FrEn("À enchanter d'abord", "Enchant these first"), rows = rows, none = ns.FrEn("Tout le monde est enchanté.", "Everyone is enchanted.") })
+    end
     table.insert(list, 1, { header = string.format("%d personnage%s · iLvl moyen %.1f", #list, #list > 1 and "s" or "", sum / #list) })
   end
   return list, hub.gGearAll and "Aucun membre avec l'addon pour l'instant." or ("Aucun membre niveau " .. maxLvl .. " avec l'addon. « Niveau 60 seulement » : voir tous les niveaux.")
@@ -2004,6 +2018,7 @@ GUILD_TABS.att = function()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
   local myName = ns.GuildMe() -- une fois pour toute la page (pas pour chaque accès × chaque membre)
   local groups = { open = {}, soon = {} }
+  local mineN, all, whole, rows = 0, 0, 0, {} -- (la fiche en tête)
   for _, a in ipairs(ns.ATTUNEMENTS) do
     local st, date0 = attState(a.key)
     if groups[st] then table.insert(groups[st], { a = a, date = date0 }) end
@@ -2033,6 +2048,15 @@ GUILD_TABS.att = function()
       local key = "att:" .. a.key
       local open = gOpen(key)
       local mine = ns.AttOf(myRec, a.key)
+      if not e.date then
+        all = all + 1
+        if mine then mineN = mineN + 1 end
+        if known > 0 and #done == known then whole = whole + 1
+        elseif known > 0 then
+          rows[#rows + 1] = { _k = #done / known, _n = #rows, icon = attIcon(a), title = ns.Tr(a.name), sub = ns.N(known - #done, ns.FrEn("membre ne l'a pas encore", "member still needs it"), ns.FrEn("membres ne l'ont pas encore", "members still need it")), right = #done .. " / " .. known,
+            tip = "Clic : voir qui l'a", go = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = true; ns:ShowHub("guild") end }
+        end
+      end
       local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
       local me = mine and "|cff4dff66toi : fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100toi : " .. myStep .. "/" .. total .. "|r") or "|cffff6060toi : à faire|r")
       local sub = me .. " · |cff4dff66" .. #done .. ns.FrEn(#done > 1 and " l'ont" or " l'a", #done == 1 and " has it" or " have it") .. "|r" .. (#going > 0 and (" · |cffffd100" .. #going .. " en cours|r") or "")
@@ -2064,6 +2088,13 @@ GUILD_TABS.att = function()
   end
   block(groups.open, "Disponibles maintenant")
   block(groups.soon, "Ouvrent bientôt : prépare ton accès")
+  if all > 0 and hub.page == "guild" and ns._GuildPageKey() == "g:att" then
+    table.sort(rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a._n < b._n end)
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Key_03", over = ns.FrEn("Clés et harmonisations", "Keys and attunements"), title = string.format(ns.FrEn("%d accès sur %d pour toi", "%d accesses out of %d for you"), mineN, all), pct = mineN / all * 100,
+      line = ns.FrEn("Membres de niveau 55 et plus, avec l'addon", "Members level 55 and up, with the addon"),
+      stats = { { mineN, ns.FrEn("à toi", "yours"), mineN > 0 and { 0.35, 1, 0.45 } or nil }, { whole, ns.FrEn("faits par tous", "done by all") }, { all - whole, ns.FrEn("à finir ensemble", "to finish together") } },
+      head = ns.FrEn("Presque tout le monde l'a", "Almost everyone has it"), rows = rows, none = ns.FrEn("Toute la guilde a tous les accès.", "The whole guild has every access.") })
+  end
   return list, "Aucune clé ni harmonisation n'est ouverte ou n'ouvre dans les 14 prochains jours."
 end
 

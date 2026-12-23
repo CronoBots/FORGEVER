@@ -162,7 +162,17 @@ do
   check("chaque spé a son icône à elle", not dup, dup)
   check("icônes : ta classe en premier, allumée, avec les neuf", #ns._WhoFrame.classes == 9 and ns._WhoFrame.classes[1].on and ns._WhoFrame.classes[1].own ~= nil)
   pick("classes", "Mage"); check("clic sur une classe : sa première spé", hub.topClass == "MAGE" and ns._WhoFrame:IsShown() and ns._WhoFrame.specs[1].on, hub.topClass)
-  pick("specs", "Givre"); check("puis une de ses spés d'un clic", hub.topClass == "MAGE" and tostring(hub.topSpec):find("FROST") and ns._WhoFrame.name:GetText():find("Givre", 1, true) ~= nil and reset() ~= nil, hub.topSpec)
+  pick("specs", "Givre"); check("puis une de ses spés d'un clic", hub.topClass == "MAGE" and tostring(hub.topSpec):find("FROST") and (function() for _, b in ipairs(ns._WhoFrame.specs) do if b.on and b:IsShown() then return b.label:IsShown() and b.label:GetText():find("Givre", 1, true) ~= nil end end end)() and reset() ~= nil, hub.topSpec)
+  do -- Chaque spé porte son nom ; fenêtre trop étroite : seule la choisie le garde, et rien ne dépasse
+    local F = ns._WhoFrame
+    local function named() local n, all = 0, 0; for _, b in ipairs(F.specs) do if b:IsShown() then all = all + 1; if b.label:IsShown() then n = n + 1 end end end return n, all end
+    local keep = F.right
+    F.right = { GetWidth = function() return 5000 end }; F.Fill("MAGE", hub.topSpec); local n, all = named()
+    check("spés : toutes nommées quand il y a la place", all > 1 and n == all, n .. "/" .. all)
+    F.right = { GetWidth = function() return 120 end }; F.Fill("MAGE", hub.topSpec); n, all = named()
+    check("spés : la choisie seule nommée quand c'est étroit", all > 1 and n == 1, n .. "/" .. all)
+    F.right = keep; F.Fill("MAGE", hub.topSpec)
+  end
   ns:ShowHub("best3"); check("autre vue : les icônes partent", not ns._WhoFrame:IsShown()); ns:ShowHub("upgrades"); pick("classes", "Mage")
   reset()._scripts.OnClick(reset()); check("« Réinitialiser » : ta spé, et le bouton part", not hub.topClass and not hub.topSpec and not reset())
   ns:ShowHub("lookup"); ns._LookFilters.slot = "head"; ns:ShowHub("lookup"); check("un emplacement choisi : le bouton est là", reset() ~= nil)

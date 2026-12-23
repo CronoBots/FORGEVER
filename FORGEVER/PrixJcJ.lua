@@ -130,6 +130,46 @@ local function sealPrice(s)
   local c = ns.isStr(raw) and parse(raw)
   return c and c.honor or s[2]
 end
+-- Déjà acheté (23/12/2026, « ne pas me reproposer ce que j'ai déjà, par exemple les sceaux si je possède déjà les épiques ») :
+-- « have » : l'objet est à toi ; « epic » : sa version épique l'est, le sceau ou la pièce bleue ne servent plus ; nil : non.
+-- Une monture apprise n'est plus dans les sacs : la collection du jeu le dit.
+local epics -- pièces épiques « Premier » : { d }
+local function epicsWorn()
+  if not epics then
+    epics = {}
+    for id, n in pairs(ns.ITEMS_NAME or {}) do
+      local d = ns.isStr(n) and n:find("^Premier .-'s ") and ns.DBItem(id)
+      if d and (d.q or 0) >= 4 and SEAL[d.loc] then epics[#epics + 1] = d end
+    end
+  end
+  local locs, from = {}, {}
+  for _, d in ipairs(epics) do
+    if count(d.id) > 0 then
+      locs[flat(d.loc)] = true
+      local fam = ns.ITEMS_NAME[d.id]:match("^Premier .-'s (%S+) ")
+      if fam then from[flat(d.loc) .. ":" .. fam] = true end
+    end
+  end
+  return locs, from
+end
+local function mountKnown(id)
+  local M = C_MountJournal
+  if not (M and M.GetMountFromItem and M.GetMountInfoByID) then return false end
+  local ok, m = pcall(M.GetMountFromItem, id)
+  if not (ok and ns.isNum(m)) then return false end
+  local r = { pcall(M.GetMountInfoByID, m) }
+  return r[1] and r[12] == true
+end
+function ns.PvPOwned(id)
+  if count(id) > 0 or mountKnown(id) then return "have" end
+  local loc = SEAL_LOC[id]
+  local d = not loc and ns.DBItem(id)
+  local n = d and d.q == 3 and SEAL[d.loc] and ns.ITEMS_NAME and ns.ITEMS_NAME[id]
+  local fam = ns.isStr(n) and n:match("^Premier (%S+) ")
+  if not (loc or fam) then return nil end
+  local locs, from = epicsWorn()
+  if loc and locs[flat(loc)] or fam and from[flat(d.loc) .. ":" .. fam] then return "epic" end
+end
 -- Les huit sceaux : { id, loc, honor }
 function ns.PvPSeals()
   local t = {}
@@ -199,7 +239,10 @@ function ns.PvPShop()
   local t = {}
   for id, raw in pairs(ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop or {}) do
     local c = not SEAL_LOC[id] and ns.isStr(raw) and parse(raw) -- (les sceaux ont leur ligne, au rang voulu)
-    if c then t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c) } end
+    if c then 
+      local ok, n = pcall(function() return C_Item.GetItemMaxStackSizeByID(id) end)
+      t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c), stack = ok and ns.isNum(n) and n or 1 }
+    end
   end
   table.sort(t, function(a, b) return a.id < b.id end)
   return t
@@ -273,7 +316,7 @@ function ns.PvPWant(ids, other)
   for _, id in ipairs(ids) do
     local c = ns.PvPItemCost(id, other)
     if c then
-      local e = { id = id, c = c, have = not other and count(id) > 0 }
+      local e = { id = id, c = c, have = not other and ns.PvPOwned(id) ~= nil }
       w.list[#w.list + 1] = e
       if c.honor or c.marks then
         w.n = w.n + 1

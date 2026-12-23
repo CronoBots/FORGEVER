@@ -25,8 +25,8 @@ ns.GoTo = function(map, x, y, label) GO = { map, x, y, label }; return true end
 ns:ShowHub("books"); local hub = WFOHubFrame
 check("page ouverte", hub.page == "books" and hub.pageTitle._text == "Livres de bibliothèque", hub.pageTitle._text)
 check("bibliothécaire de la Horde", tostring(hub.pageSub._text):find("Owen Thadd", 1, true) ~= nil, hub.pageSub._text)
-check("tuile : 12 / 38", hub.cards[1].value._text == "12 / 38", hub.cards[1].value._text)
-check("tuile : 8 livres avant la prochaine récompense", hub.cards[4].value._text == "8", hub.cards[4].value._text)
+check("tuile : 12 / 38", FORGEVER_NS._HeroFrame:IsShown() and FORGEVER_NS._HeroFrame.stats[1].value._text == "12 / 38", FORGEVER_NS._HeroFrame.stats[1].value._text)
+check("tuile : 8 livres avant la prochaine récompense", FORGEVER_NS._HeroFrame.todo._text:find("encore 8 ", 1, true) ~= nil, FORGEVER_NS._HeroFrame.todo._text)
 local L = hub.list
 local heads, keys, items = {}, {}, 0
 for i = 1, #L do

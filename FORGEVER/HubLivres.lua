@@ -82,14 +82,31 @@ PAGE_FUNCS.books = function()
   -- Prochaine récompense : la première pas encore reçue
   local nextT
   for _, t in ipairs(TIERS) do if not done(t.q) then nextT = t; break end end
-  showTiles({
-    { n.done .. " / " .. #books, "Livres rapportés", BOOK, #books > 0 and n.done / #books * 100 or nil, n.done == #books and GOLD_T or nil },
-    { tostring(n.bag + n.bank), "À rapporter", "Interface\\Icons\\INV_Misc_Bag_08" },
-    { tostring(n.todo), "Encore à trouver", "Interface\\Icons\\INV_Misc_Map_01" },
-    { nextT and (n.done >= nextT.need and "Maintenant" or tostring(nextT.need - n.done)) or "—",
-      nextT and (n.done >= nextT.need and "Récompense à prendre" or "Livres avant la récompense") or "Toutes les récompenses reçues", "Interface\\Icons\\INV_Jewelry_Necklace_07" },
-  })
-  placeList(LIST_TOP - 88)
+  -- Les zones où il en reste le plus : une sortie, plusieurs livres
+  local zones, byZone = {}, {}
+  for _, b in ipairs(books) do
+    if b.state == "todo" then
+      local z = byZone[b.map]
+      if not z then z = { n = 0, b = b, map = b.map }; byZone[b.map] = z; zones[#zones + 1] = z end
+      z.n = z.n + 1
+    end
+  end
+  table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.map < b.map end)
+  local rows = {}
+  if n.bag + n.bank > 0 then
+    rows[1] = { icon = "Interface\\Icons\\INV_Misc_Bag_08", title = ns.FrEn("Rapporter tes livres", "Turn in your books"), sub = ns.FrEn("À " .. who, "To " .. who), right = tostring(n.bag + n.bank), color = GOLD_T,
+      tip = "Pose un repère et ouvre la carte", go = function() ns.GoTo(map, x, y, who, true) end }
+  end
+  for _, z in ipairs(zones) do
+    if #rows >= 3 then break end
+    rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Map_01", title = ns.UiMapName(z.map), sub = z.b.title, right = ns.N(z.n, ns.FrEn("livre", "book"), ns.FrEn("livres", "books")),
+      tip = "Pose un repère et ouvre la carte", go = function() ns.GoTo(z.b.map, z.b.x, z.b.y, z.b.title, true) end }
+  end
+  ns._Hero({ icon = BOOK, over = ns.FrEn("Ta collection", "Your collection"), title = ns.N(n.done, ns.FrEn("livre rapporté", "book turned in"), ns.FrEn("livres rapportés", "books turned in")) .. ns.FrEn(" sur ", " out of ") .. #books, pct = #books > 0 and n.done / #books * 100 or nil,
+    line = nextT and ns.Tr(nextT.name) or ns.Tr("Toutes les récompenses reçues"),
+    todo = nextT and (n.done >= nextT.need and ns.Tr("Récompense à prendre") or string.format(ns.FrEn("encore %d avant la récompense", "%d to go to the reward"), nextT.need - n.done)) or "",
+    stats = { { n.done .. " / " .. #books, "Livres rapportés", n.done == #books and GOLD_T or nil }, { n.bag + n.bank, "À rapporter" }, { n.todo, "Encore à trouver" } },
+    head = ns.FrEn("Par où commencer", "Where to start"), rows = rows, none = ns.FrEn("Tu as trouvé tous les livres.", "You found every book.") })
 
   local list = {}
   local function bookRow(b, extra)

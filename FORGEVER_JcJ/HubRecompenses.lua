@@ -23,10 +23,8 @@ local function pieces()
   end
   return pool
 end
-local function owned(id)
-  local ok, n = pcall((C_Item and C_Item.GetItemCount) or GetItemCount, id, true)
-  return ok and ns.isNum(n) and n > 0
-end
+local function owned(id) return ns.PvPOwned(id) ~= nil end -- (PrixJcJ.lua)
+local function ownedText(id) return ns.PvPOwned(id) == "epic" and FrEn("Tu as l'épique", "You have the epic") or FrEn("Tu l'as", "You have it") end
 local function paidWith(c, mark)
   for _, m in ipairs(c and c.marks or {}) do if m[1] == mark then return true end end
   return false
@@ -116,7 +114,7 @@ local function goalView(epic, order)
       local d = ns.DBItem(e.id)
       local need = d and ns:PvPRankRequired(d) or e.c.sealFor and ns:PvPRankRequired({ src = "p", loc = e.c.sealFor, q = 4, cls = 4 }) or 0
       local late = not other and need > ns:PvPRank()
-      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and FrEn("Tu l'as", "You have it") or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
+      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
         rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = e.c.sealFor and FrEn("Sceau", "Seal") or "" }
     end
   end
@@ -172,6 +170,7 @@ PAGE_FUNCS.pvpshop = function()
 
   local me, rank, info = ns:PlayerInfo(), ns:PvPRank(), ns:PvPInfo()
   local by, unknown, epic = {}, {}, {}
+  local got = {} -- déjà à toi : à part, tout en bas, jamais parmi ce qu'il y a à acheter
   local function put(need, e) by[need] = by[need] or {}; table.insert(by[need], e) end
   for _, d in ipairs((gear or view == "goal") and pieces() or {}) do
     local wear = ns:CanWear(d, 60)
@@ -193,9 +192,9 @@ PAGE_FUNCS.pvpshop = function()
         local buy = not have and need <= rank and ns.PvPCanBuy(d)
         local up = not have and gain and gain > 0.05
         local e = { id = d.id, _g = gain or -1e9, sub = (where and (ns.Tr(where) .. " · ") or "") .. (ns.PvPCostShort(d) or ""),
-          right = have and FrEn("Tu l'as", "You have it") or buy and FrEn("à ta portée", "within reach") or up and string.format("+%.1f", gain) or "", rightColor = GREEN,
+          right = have and ownedText(d.id) or buy and FrEn("à ta portée", "within reach") or up and string.format("+%.1f", gain) or "", rightColor = GREEN,
           right2 = up and pct and string.format("+%.0f %%", pct) or "" }
-        if c.honor or c.raw then put(need, e) else unknown[#unknown + 1] = e end
+        if have then got[#got + 1] = e elseif c.honor or c.raw then put(need, e) else unknown[#unknown + 1] = e end
       end
     end
   end
@@ -205,9 +204,10 @@ PAGE_FUNCS.pvpshop = function()
     if (not view or view == "seals") and not LOOK.mark and (not LOOK.slot or S.of[x.loc] == LOOK.slot) and (not LOOK.rank or LOOK.rank == need) then
       local c, have = { honor = x.honor, marks = {} }, owned(x.id)
       local where = S.label[S.of[x.loc] or ""]
-      put(need, { id = x.id, _seal = true, _g = 0, sub = (where and (ns.Tr(where) .. " · ") or "") .. ns._PvPCostText(c),
-        right = have and FrEn("Tu l'as", "You have it") or need <= rank and ns._PvPEnough(c) and FrEn("à ta portée", "within reach") or "", rightColor = GREEN,
-        right2 = FrEn("Sceau", "Seal") })
+      local e = { id = x.id, _seal = true, _g = 0, sub = (where and (ns.Tr(where) .. " · ") or "") .. (have and "" or ns._PvPCostText(c)),
+        right = have and ownedText(x.id) or need <= rank and ns._PvPEnough(c) and FrEn("à ta portée", "within reach") or "", rightColor = GREEN,
+        right2 = FrEn("Sceau", "Seal") }
+      if have then e.sub = where and ns.Tr(where) or ""; got[#got + 1] = e else put(need, e) end
     end
   end
   local list = {}
@@ -250,13 +250,17 @@ PAGE_FUNCS.pvpshop = function()
     local rows = {}
     for _, x in ipairs(ns.PvPShop()) do
       if not LOOK.mark or paidWith(x.c, LOOK.mark) then
-        rows[#rows + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = x.text,
-          right = owned(x.id) and FrEn("Tu l'as", "You have it") or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
+        -- (une potion déjà dans tes sacs se rachète ; une monture ou un tabard, non)
+        local once = owned(x.id) and not (ns.isNum(x.stack) and x.stack > 1)
+        local to = once and got or rows
+        to[#to + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = x.text,
+          right = once and ownedText(x.id) or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
       end
     end
     group(FrEn("Autres objets des vendeurs", "Other vendor items"), rows)
   end
   group(FrEn("Prix pas encore relevé : ouvre le vendeur JcJ une fois", "Price not read yet: open the PvP vendor once"), unknown)
+  group(FrEn("Déjà à toi", "Already yours"), got)
   showRows(list, view == "other" and not LOOK.mark and FrEn("Ouvre une fois un vendeur JcJ : ses montures, potions et tabards seront listés ici.", "Open a PvP vendor once: its mounts, potions and tabards will be listed here.")
     or FrEn("Aucune récompense avec ces choix.", "No reward matches these choices."))
 end

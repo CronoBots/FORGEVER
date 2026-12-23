@@ -132,7 +132,7 @@ PAGE_FUNCS.sets = function()
   local _, mine = UnitClass("player")
   if S.class == nil then S.class = mine end
   hub.pageTitle:SetText("Ensembles")
-  hub.pageSub:SetText("Tous les ensembles du jeu et les pièces que tu as déjà. Clique sur un ensemble pour voir ses pièces ; survole l'icône pour ses bonus.")
+  hub.pageSub:SetText("Clique sur un ensemble pour ses pièces et où les trouver ; survole l'icône pour ses bonus.")
   local classes = { { false, ns.FrEn("Toutes", "All") } }
   for _, c in ipairs(CLASS_ORDER) do classes[#classes + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(1, "Classe", classes, S.class, function(v) S.class = v; S.open = nil; resetScroll(); ns:ShowHub("sets") end)
@@ -153,6 +153,7 @@ PAGE_FUNCS.sets = function()
   local tierSub = S.tier and TIER_SUB[S.tier]
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
+  local sum = { full = 0, on = 0, lit = 0, n = 0, rows = {} } -- (la fiche en tête)
   for _, g in ipairs(GROUPS) do
     local rows, nsets = {}, 0
     for _, s in ipairs(ns:SetCatalog(S.class or nil, g[1], S.soon)) do
@@ -163,6 +164,13 @@ PAGE_FUNCS.sets = function()
           local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
           local open = S.open == s.id
           nsets = nsets + 1
+          sum.n, sum.lit = sum.n + 1, sum.lit + (lit or 0)
+          if have > 0 and have == #s.i then sum.full = sum.full + 1
+          elseif have > 0 then
+            sum.on = sum.on + 1
+            sum.rows[#sum.rows + 1] = { _k = have / #s.i, _id = s.id, icon = d and itemIcon(s.i[1]) or nil, title = name, sub = ns.FrEn("il manque ", "missing ") .. ns.N(#s.i - have, ns.FrEn("pièce", "piece"), ns.FrEn("pièces", "pieces")),
+              right = have .. " / " .. #s.i, tip = "Clic : les pièces qui manquent et où les trouver", go = function() S.open = s.id; S.started = true; resetScroll(); ns:ShowHub("sets") end }
+          end
           local bits = {}
           if s.sub then bits[#bits + 1] = ns.Tr(s.sub) end
           if s.arm then bits[#bits + 1] = ns.Tr(ARMOR[s.arm]) end
@@ -197,6 +205,14 @@ PAGE_FUNCS.sets = function()
     end
   end
   ns._SetsAll = function() S.started = false; ns:ShowHub("sets") end
+  table.sort(sum.rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a._id < b._id end)
+  ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Chain_15", over = S.class and className(S.class) or ns.FrEn("Toutes les classes", "All classes"),
+    title = sum.full > 0 and ns.N(sum.full, ns.FrEn("ensemble complet", "complete set"), ns.FrEn("ensembles complets", "complete sets")) or ns.N(sum.on, ns.FrEn("ensemble commencé", "set started"), ns.FrEn("ensembles commencés", "sets started")),
+    line = ns.N(sum.n, ns.FrEn("ensemble affiché", "set shown"), ns.FrEn("ensembles affichés", "sets shown")),
+    pct = sum.rows[1] and sum.rows[1]._k * 100 or 0, todo = sum.rows[1] and ns.FrEn("le plus avancé : ", "furthest along: ") .. sum.rows[1].right or "",
+    stats = { { sum.full, ns.FrEn("complets", "complete"), sum.full > 0 and { 0.35, 1, 0.45 } or nil }, { sum.on, ns.FrEn("commencés", "started") }, { sum.lit, ns.FrEn("bonus portés", "bonuses worn") } },
+    head = ns.FrEn("Presque complets", "Almost complete"), rows = sum.rows,
+    none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") })
   showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
 end
 end)

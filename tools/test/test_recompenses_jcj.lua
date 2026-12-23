@@ -90,6 +90,21 @@ wipe(w); nav("pvpshop:goal"); for _, r in ipairs(hub.list) do if r.key == "goal:
 local n = 0; for _ in pairs(w) do n = n + 1 end
 check("toute l'armure épique : huit pièces voulues, un seul total", n == 8 and plain(read()["Pour tout ce que tu veux"][1].right):find("/ 75850", 1, true), read()["Pour tout ce que tu veux"][1].right)
 nav("pvpshop"); check("page entière : le total en tête", read()["À réunir"][1].right == "8" and read()["À réunir"][1].sub:find("60291 honneur", 1, true), read()["À réunir"][1].sub)
+-- Déjà acheté : plus parmi ce qu'il y a à prendre (23/12/2026)
+do
+  local MINE = "Déjà à toi"
+  local function where(id) local g = read(); for h, l in pairs(g) do if type(h) == "string" then for _, r in ipairs(l) do if r.id == id then return h, r end end end end end
+  bag[epic] = 1; nav("pvpshop:seals")
+  local h, r = where(275241); check("épique de tête à toi : son sceau n'est plus proposé", h == MINE and r.right == "Tu as l'épique", h)
+  h = where(275238); check("les autres sceaux restent", h ~= nil and h ~= MINE, h)
+  nav("pvpshop:armor"); h = where(epic); check("l'épique elle-même : à part, en bas", h == MINE and hub.list[#hub.list].header == nil and read()[#read()] == MINE, h)
+  local blue = ns._PvPBlueOf(ns.DBItem(epic)); h, r = where(blue.id); check("sa pièce bleue non plus", h == nil or h == MINE and r.right == "Tu as l'épique", h)
+  wipe(w); w[275241] = true; w[blue.id] = true; check("dans tes souhaits : plus rien à payer", ns.PvPWantOf(w).honor == 0, ns.PvPWantOf(w).honor)
+  local again = false; for _, g in ipairs(ns:PvPGear()) do if g.d.id == epic or g.d.id == blue.id then again = true end end
+  check("Mon JcJ : plus dans les meilleures pièces", not again)
+  bag[epic] = nil; bag[275241] = 1; nav("pvpshop:seals"); h, r = where(275241); check("sceau dans tes sacs : à part aussi", h == MINE and r.right == "Tu l'as", h); bag[275241] = nil
+  bag[29466] = 1; nav("pvpshop:other"); h = where(29466); check("monture déjà là : à part", h == MINE, h); bag[29466] = nil
+end
 -- Les autres pages : liste de souhaits et recherche d'équipement
 wipe(w); w[275241] = true; w[272594] = true
 ns:ShowHub("wish"); RunTimers()

@@ -44,7 +44,7 @@ ns._RepsView = S -- (tests)
 PAGE_FUNCS.reps = function()
   clearToolbar()
   hub.pageTitle:SetText("Réputations")
-  hub.pageSub:SetText("Toutes les factions, ton rang, leurs intendants et ce qu'ils vendent. Clique sur une faction pour ses récompenses ; clique sur un intendant pour un repère.")
+  hub.pageSub:SetText("Clique sur une faction : ses intendants et ce qu'ils vendent à chaque rang.")
   local kinds = {}
   for _, k in ipairs(KINDS) do kinds[#kinds + 1] = { k[1], k[2] } end
   ns._ToolChoice(1, "Récompenses", kinds, S.kind or false, function(v) S.kind = v; resetScroll(); ns:ShowHub("reps") end)
@@ -122,6 +122,29 @@ PAGE_FUNCS.reps = function()
       for _, r in ipairs(rows) do list[#list + 1] = r end
     end
   end
+  -- La fiche : où tu en es, et les factions les plus près du rang suivant
+  local met, by, near = 0, { [6] = 0, [7] = 0, [8] = 0 }, {}
+  for _, e in ipairs(entries) do
+    if e.f.st ~= 0 and e.st and (e.st ~= 4 or (e.cur or 0) > 0) then
+      met = met + 1
+      if by[e.st] then by[e.st] = by[e.st] + 1 end
+      if e.st < 8 and e.cur and (e.max or 0) > 0 then near[#near + 1] = e end
+    end
+  end
+  table.sort(near, function(a, b) local x, y = a.cur / a.max, b.cur / b.max; if x ~= y then return x > y end return a.f.id < b.f.id end)
+  local rows = {}
+  for i = 1, math.min(3, #near) do
+    local e = near[i]
+    rows[i] = { icon = "Interface\\Icons\\INV_Misc_Note_02", title = e.name, right = string.format("%d %%", math.floor(e.cur / e.max * 100)),
+      sub = string.format(ns.FrEn("encore %s avant %s", "%s to go to %s"), ns.BigNum(e.max - e.cur), ns.Tr(RANK[e.st + 1] or "?")),
+      tip = "Clic : ses intendants et ses récompenses", go = function() S.open = e.f.id; resetScroll(); ns:ShowHub("reps") end }
+  end
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_02", over = ns.FrEn("Ta renommée", "Your standing"),
+    title = by[8] > 0 and ns.N(by[8], ns.FrEn("faction exaltée", "exalted faction"), ns.FrEn("factions exaltées", "exalted factions")) or ns.N(met, ns.FrEn("faction rencontrée", "faction met"), ns.FrEn("factions rencontrées", "factions met")),
+    line = string.format(ns.FrEn("%d rencontrées sur %d", "%d met out of %d"), met, #entries), pct = #entries > 0 and met / #entries * 100 or nil,
+    stats = { { by[8], ns.Tr("Exalté"), by[8] > 0 and { 0.35, 1, 0.45 } or nil }, { by[7], ns.Tr("Révéré") }, { by[6], ns.Tr("Honoré") } },
+    head = ns.FrEn("Au plus près du rang suivant", "Closest to the next rank"), rows = rows,
+    none = ns.FrEn("Aucune réputation commencée pour l'instant : elles s'afficheront ici.", "No reputation started yet: they will show up here.") })
   showRows(list, "Aucune faction.")
 end
 end)

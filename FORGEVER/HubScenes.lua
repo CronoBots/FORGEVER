@@ -136,4 +136,111 @@ function ns._Card(r, d)
   r.iconHit:Hide()
   c:Show()
 end
+
+---------------------------------------------------------------------------
+-- La fiche en tête d'une page (23/12/2026, « je veux cette qualité pour tous les onglets, menus et sous-menus », après
+-- l'onglet JcJ) : à gauche où tu en es (dessin, titre, barre, trois chiffres), à droite quoi faire maintenant.
+-- x = { icon, over, title, pct, line, todo, stats = { { valeur, nom, couleur } }, head, rows = { { icon, title, sub, right, color, id, go } }, none }
+---------------------------------------------------------------------------
+local HERO_H, SIDE_W, HERO_ROWS = 152, 356, 3
+ns.HERO_H = HERO_H
+local hero
+local function buildHero()
+  local v = CreateFrame("Frame", nil, hub.body)
+  v:SetHeight(HERO_H)
+  local m, s = CreateFrame("Frame", nil, v), CreateFrame("Frame", nil, v)
+  v.main, v.side = m, s
+  s:SetPoint("TOPRIGHT"); s:SetSize(SIDE_W, HERO_H); s.box = box(s, "BACKGROUND", 8)
+  m:SetPoint("TOPLEFT"); m:SetPoint("BOTTOMRIGHT", s, "BOTTOMLEFT", -12, 0); m.box = box(m, "BACKGROUND", 8)
+  v.ring = m:CreateTexture(nil, "ARTWORK", nil, 1); v.ring:SetTexture(MEDIA .. "circle"); v.ring:SetSize(70, 70); v.ring:SetPoint("TOPLEFT", 18, -14)
+  v.icon = m:CreateTexture(nil, "ARTWORK", nil, 2); v.icon:SetSize(64, 64); v.icon:SetPoint("CENTER", v.ring, "CENTER")
+  pcall(v.icon.SetMask, v.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  local X = 106
+  v.over = text(m, "GameFontHighlightSmall", 12, "medium"); v.over:SetPoint("TOPLEFT", X, -13); v.over:SetPoint("RIGHT", -16, 0); v.over:SetJustifyH("LEFT"); v.over:SetWordWrap(false)
+  v.title = text(m, "GameFontNormalHuge", 22, "bold"); v.title:SetPoint("TOPLEFT", X, -30); v.title:SetPoint("RIGHT", -16, 0); v.title:SetJustifyH("LEFT"); v.title:SetWordWrap(false)
+  v.todo = text(m, "GameFontHighlightSmall", 12, "medium"); v.todo:SetPoint("TOPRIGHT", -16, -61); v.todo:SetJustifyH("RIGHT")
+  v.line = text(m, "GameFontHighlightSmall", 12); v.line:SetPoint("TOPLEFT", X, -61); v.line:SetPoint("RIGHT", v.todo, "LEFT", -10, 0); v.line:SetJustifyH("LEFT"); v.line:SetWordWrap(false)
+  v.track = m:CreateTexture(nil, "BACKGROUND", nil, 5); v.track:SetTexture(WHITE); v.track:SetHeight(6); v.track:SetPoint("TOPLEFT", X, -81); v.track:SetPoint("RIGHT", -16, 0)
+  v.fill = m:CreateTexture(nil, "ARTWORK"); v.fill:SetTexture(WHITE); v.fill:SetHeight(6); v.fill:SetPoint("TOPLEFT", X, -81)
+  v.stats = {}
+  for i = 1, 3 do
+    local c = CreateFrame("Frame", nil, m); c:SetHeight(44); c.box = box(c, "BACKGROUND", 6)
+    c.value = text(c, "GameFontNormalLarge", 16, "bold"); c.value:SetPoint("LEFT", 12, 0)
+    c.label = text(c, "GameFontHighlightSmall", 11); c.label:SetPoint("LEFT", c.value, "RIGHT", 8, -1); c.label:SetPoint("RIGHT", -8, -1); c.label:SetJustifyH("LEFT"); c.label:SetMaxLines(2)
+    v.stats[i] = c
+  end
+  s.head = text(s, "GameFontHighlightSmall", 12, "medium"); s.head:SetPoint("TOPLEFT", 14, -11)
+  s.none = text(s, "GameFontHighlight", 12); s.none:SetPoint("TOPLEFT", 14, -40); s.none:SetWidth(SIDE_W - 28); s.none:SetJustifyH("LEFT")
+  s.rows = {}
+  for i = 1, HERO_ROWS do
+    local r = CreateFrame("Button", nil, s); r:SetSize(SIDE_W - 12, 37); r:SetPoint("TOPLEFT", 6, -30 - (i - 1) * 39)
+    r.x = false
+    r.box = box(r, "BACKGROUND", 6)
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 8, 0)
+    r.right = text(r, "GameFontHighlightSmall", 12, "medium"); r.right:SetPoint("RIGHT", -8, 0); r.right:SetJustifyH("RIGHT")
+    r.title = text(r, "GameFontHighlight", 13, "medium"); r.title:SetPoint("TOPLEFT", 44, -4); r.title:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
+    r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", 44, -20); r.sub:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
+    r:SetScript("OnEnter", function(self)
+      local x = self.x
+      if not x then return end
+      if x.go then self.box:SetColors(skin().hover, accent()) end
+      tipNearCursor(self)
+      if x.id then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.id)
+      else GameTooltip:SetText(ns.Tr(x.title or ""), 1, 0.82, 0); if (x.sub or "") ~= "" then GameTooltip:AddLine(ns.Tr(x.sub), 1, 1, 1, true) end end
+      if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.6, 0.6, 0.6, true) end
+      GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function(self) self.box:SetColors(ns._Tones().card, skin().border); GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self) if self.x and self.x.go then self.x.go() end end)
+    s.rows[i] = r
+  end
+  ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
+  ns._EXTRA_VIEWS.hero = v -- (cachée avec les autres quand la page change)
+  ns._HeroFrame = v -- (tests)
+  return v
+end
+function ns._Hero(x)
+  hero = hero or buildHero()
+  local v, s, a, t = hero, skin(), accent(), ns._Tones()
+  v:ClearAllPoints(); v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); v:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+  v.main.box:SetColors(t.well, s.border); v.side.box:SetColors(t.well, s.border)
+  v.ring:SetVertexColor(a[1], a[2], a[3], 0.9)
+  v.icon:SetTexture(x.icon); pcall(v.icon.SetTexCoord, v.icon, 0.08, 0.92, 0.08, 0.92)
+  v.over:SetText(x.over or ""); v.over:SetTextColor(rgb(s.muted))
+  v.title:SetText(x.title or ""); v.title:SetTextColor(rgb(s.text))
+  v.line:SetText(x.line or ""); v.line:SetTextColor(rgb(s.muted))
+  v.todo:SetText(x.todo or ""); v.todo:SetTextColor(1, 0.82, 0.3)
+  local w = BODY_W - SIDE_W - 12
+  v.track:SetShown(x.pct and true or false); v.fill:SetShown(x.pct and x.pct > 0 and true or false)
+  v.track:SetVertexColor(1, 1, 1, 0.08); v.fill:SetVertexColor(rgb(a))
+  if x.pct then ns.Motion.Width(v.fill, math.max(2, math.min(1, x.pct / 100) * (w - 106 - 16))) end
+  local n = math.max(1, math.min(3, #(x.stats or {})))
+  local cw = (w - 28 - (n - 1) * 8) / n
+  for i, c in ipairs(v.stats) do
+    local st = x.stats and x.stats[i]
+    c:SetShown(st and true or false)
+    if st then
+      c:SetWidth(cw); c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", 14 + (i - 1) * (cw + 8), 12)
+      c.box:SetColors(t.card, s.border)
+      c.value:SetText(tostring(st[1])); c.value:SetTextColor(rgb(st[3] or s.text)); c.label:SetText(st[2]); c.label:SetTextColor(rgb(s.muted))
+    end
+  end
+  local side = v.side
+  side.head:SetText(x.head or ns.FrEn("À faire maintenant", "To do now")); side.head:SetTextColor(rgb(s.text))
+  local rows = x.rows or {}
+  side.none:SetShown(#rows == 0); side.none:SetText(x.none or ""); side.none:SetTextColor(rgb(s.muted))
+  for i, r in ipairs(side.rows) do
+    local e = rows[i]
+    r.x = e or false; r:SetShown(e and true or false)
+    if e then
+      r.box:SetColors(t.card, s.border)
+      r.icon:SetTexture(e.icon or (e.id and itemIcon(e.id)) or "Interface\\Icons\\INV_Misc_Note_02"); pcall(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
+      r.title:SetText(e.title or ""); r.title:SetTextColor(rgb(s.text))
+      r.sub:SetText(e.sub or ""); r.sub:SetTextColor(rgb(s.muted))
+      r.right:SetText(e.right or ""); r.right:SetTextColor(rgb(e.color or a))
+    end
+  end
+  v:Show()
+  placeList(LIST_TOP - HERO_H - 12)
+end
 end)

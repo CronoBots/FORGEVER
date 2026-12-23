@@ -129,6 +129,7 @@ local function placeText(map, x, y)
   return (x and x > 0) and string.format("%s (%.1f, %.1f)", z, x, y) or z
 end
 
+local sum -- { done, on, n, rows } : la fiche en tête, remplie par les lignes de la page
 local function milestoneRows(list, class, races, q)
   local lvl = UnitLevel and UnitLevel("player") or 1
   for mi, m in ipairs((ns.CLASS_QUESTS or {})[class] or {}) do
@@ -136,6 +137,15 @@ local function milestoneRows(list, class, races, q)
     if q == "" or ns.Fold(label):find(q, 1, true) then
       local st = ns:ClassMilestone(m, races)
       local key = class .. ":" .. mi
+      if #st.quests > 0 then
+        sum.n = sum.n + 1
+        if st.finished then sum.done = sum.done + 1 elseif st.done > 0 then sum.on = sum.on + 1 end
+        if st.next and not st.finished and lvl >= m[2] then
+          local i = st.next
+          sum.rows[#sum.rows + 1] = { _k = st.done / #st.quests, icon = "Interface\\Icons\\" .. m[3], title = title(i.id, i.name), sub = label .. (person(i.giver) and " · " .. person(i.giver) or ""),
+            right = st.done .. " / " .. #st.quests, tip = "Clic : un repère chez son donneur", go = goGiver(i.giver, i.map, i.x, i.y) }
+        end
+      end
       local open = S.open == key
       local sub = string.format(ns.FrEn("Dès le niveau %d", "From level %d"), m[2])
       if st.next then
@@ -177,6 +187,8 @@ local function specialRows(list, class, q)
       local steps = ids(c.q)
       local nDone = 0
       for _, id in ipairs(steps) do if questDone(id) then nDone = nDone + 1 end end
+      sum.n = sum.n + 1
+      if nDone == #steps then sum.done = sum.done + 1 elseif nDone > 0 then sum.on = sum.on + 1 end
       local key = "sq:" .. ci
       local open = S.open == key
       local name = ns.ItemLinkOrName and ns:ItemLinkOrName(c.n) or nil
@@ -217,7 +229,7 @@ PAGE_FUNCS.cquests = function()
   local _, mine = UnitClass("player")
   if type(S.class) ~= "string" then S.class = mine end
   hub.pageTitle:SetText("Quêtes de classe")
-  hub.pageSub:SetText("Les quêtes qui donnent un sort, une monture ou un objet de ta classe, et ce qu'il te reste à faire. Clique sur une quête pour un repère chez son donneur.")
+  hub.pageSub:SetText("Un sort, une monture ou un objet de ta classe. Clique sur une suite pour ses étapes, puis sur une quête pour un repère.")
   local classes = {}
   for _, c in ipairs(CLASS_ORDER) do classes[#classes + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(1, "Classe", classes, S.class, function(v) S.class = v; S.open = nil; resetScroll(); redraw() end)
@@ -231,8 +243,15 @@ PAGE_FUNCS.cquests = function()
   end
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
+  sum = { done = 0, on = 0, n = 0, rows = {} }
   milestoneRows(list, S.class, races, q)
   specialRows(list, S.class, q)
+  table.sort(sum.rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a.title < b.title end)
+  ns._Hero({ icon = classIcon(S.class), over = className(S.class),
+    title = ns.N(sum.done, ns.FrEn("suite terminée", "chain done"), ns.FrEn("suites terminées", "chains done")) .. ns.FrEn(" sur ", " out of ") .. sum.n, pct = sum.n > 0 and sum.done / sum.n * 100 or nil,
+    line = ns.FrEn("Sorts, montures et objets de ta classe", "Spells, mounts and items of your class"),
+    stats = { { sum.done, ns.FrEn("terminées", "done"), sum.done > 0 and { 0.35, 1, 0.45 } or nil }, { sum.on, ns.FrEn("en cours", "in progress") }, { sum.n - sum.done - sum.on, ns.FrEn("à commencer", "to start") } },
+    rows = sum.rows, none = ns.FrEn("Rien à faire à ton niveau pour l'instant.", "Nothing to do at your level for now.") })
   showRows(list, "Aucune quête de classe.")
 end
 end)

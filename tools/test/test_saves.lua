@@ -55,7 +55,7 @@ check("commencé : boss vaincus", (find("save:2981:" .. me) or {}).right == "Com
 check("pas fait : libre", (find("save:3052:" .. me) or {}).right == "Libre")
 check("autre personnage de niveau 60 : présent", (find("save:249:Autre-") or {}).right == "Fait")
 check("niveau 30 : absent", find("save:249:Petit-") == nil)
-check("tuile : 2 raids sur 3", WFOHubFrame.cards[1].value._text == "2 / 3", WFOHubFrame.cards[1].value._text)
+check("tuile : 2 raids sur 3", ns._HeroFrame.stats[1].value._text == "2 / 3", ns._HeroFrame.stats[1].value._text)
 do -- Raid enregistré, sans que le jeu dise combien de boss ; fiche du raid seulement si son butin est connu
   local l = ns.db.saves["Autre-"].l[1]; l.d, l.k = 0, 0; ns:ShowHub("saves")
   local x = find("save:249:Autre-"); check("nombre de boss inconnu : fait, sans « 0 boss »", x and x.right == "Fait" and not x.sub:find("boss", 1, true), x and x.sub)

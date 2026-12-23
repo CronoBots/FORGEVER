@@ -179,27 +179,22 @@ function ns._KeyIcon(k)
   local names, tree = ns.CLASS_SPECS[class or ""], ns._TreeOfKey(k)
   return names and tree and ns.SpecIcon({ ms = names[tree] }, class) or classIcon(class)
 end
-local ICON, GAP = 28, 5
-ns.WHO_H = 2 * ICON + 8 -- hauteur des deux rangées
+-- Refaite le 23/12/2026 (« moyen de mieux faire pour les filtres de classe et spé ») : les classes toujours en couleur, celle
+-- qui est choisie entourée de sa couleur et nommée ; chaque spé est un bouton avec son icône et son nom.
+local ICON, GAP, PILL = 32, 6, 30
+ns.WHO_H = ICON + 8 + PILL -- hauteur des deux rangées
+local function classRGB(c)
+  local k = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
+  if k and ns.isNum(k.r) then return { k.r, k.g, k.b } end
+  return accent()
+end
 -- Une barre par page (Améliorations, liste BiS de la page Équipement) ; after : ce qu'il faut redessiner après un clic
 function ns._WhoBar(parent, after)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(9 * (ICON + GAP), ns.WHO_H)
   f.classes, f.specs = {}, {}
-  local function icon(list, i, y)
-    local b = list[i]
-    if b then return b end
-    b = CreateFrame("Button", nil, f); list[i] = b
-    b:SetSize(ICON, ICON); b:SetPoint("TOPLEFT", (i - 1) * (ICON + GAP), y)
-    b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetAllPoints()
-    b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("TOPLEFT", 2, -2); b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
-    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.on = false; b:Show()
-    function b.Look(over)
-      b.tex:SetDesaturated(not b.on and not over); b.tex:SetAlpha((b.on or over) and 1 or 0.6)
-      local c = b.on and accent() or skin().border
-      b.edge:SetColorTexture(c[1], c[2], c[3], 1)
-    end
+  local function wire(b)
+    b.on, b.color = false, false
     b:SetScript("OnEnter", function()
       b.Look(true)
       GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(b.name, 1, 0.82, 0)
@@ -208,30 +203,75 @@ function ns._WhoBar(parent, after)
     end)
     b:SetScript("OnLeave", function() b.Look(false); GameTooltip:Hide() end)
     b:SetScript("OnClick", function() if b.on then return end ns._WhoPick(b.pick); resetScroll(); after() end)
+    b:Show()
     return b
   end
-  f.name = text(f, "GameFontNormal", 14, "medium"); f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
+  local function classButton(i)
+    local b = f.classes[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, f); f.classes[i] = b
+    b:SetSize(ICON, ICON); b:SetPoint("TOPLEFT", (i - 1) * (ICON + GAP), 0)
+    b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetAllPoints()
+    b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("TOPLEFT", 2, -2); b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    function b.Look(over)
+      b.tex:SetAlpha((b.on or over) and 1 or 0.7)
+      local c = (b.on or over) and b.color or skin().border
+      b.edge:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    return wire(b)
+  end
+  local function specButton(i)
+    local b = f.specs[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, f); f.specs[i] = b
+    b:SetHeight(PILL); b.box = box(b, "BACKGROUND", 6)
+    b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetSize(PILL - 8, PILL - 8); b.tex:SetPoint("LEFT", 4, 0)
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", PILL + 2, 0); b.label:SetWordWrap(false)
+    function b.Look(over)
+      local s, t, c = skin(), ns._Tones(), b.color
+      b.box:SetColors((b.on or over) and s.hover or t.card, b.on and c or s.border)
+      b.label:SetTextColor(rgb(b.on and c or over and s.text or s.muted))
+    end
+    return wire(b)
+  end
+  f.name = text(f, "GameFontNormal", 15, "medium"); f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
   function f.Fill(class, key)
     local _, mine = UnitClass("player")
-    local own = ns:GetProfileKey()
+    local own, color = ns:GetProfileKey(), classRGB(class)
     local order = { mine }
     for _, c in ipairs(CLASS_ORDER) do if c ~= mine then order[#order + 1] = c end end
     for i, c in ipairs(order) do
-      local b = icon(f.classes, i, 0)
+      local b = classButton(i)
       b.on, b.name, b.own = c == class, ns.Tr(className(c)), c == mine and ns.FrEn("Ta classe", "Your class") or nil
-      b.pick = c .. ":" .. tostring(c == mine and own or classBisKeys(c)[1])
+      b.pick, b.color = c .. ":" .. tostring(c == mine and own or classBisKeys(c)[1]), classRGB(c)
       b.tex:SetTexture(classIcon(c)); b.Look(false)
     end
+    f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.classes[#order], "RIGHT", 12, 0)
+    f.name:SetText(ns.Tr(className(class))); f.name:SetTextColor(rgb(color))
     local keys = class == mine and ns:ClassProfileKeys() or classBisKeys(class)
+    -- Place de la liste ; si tous les noms n'y tiennent pas, seule la spé choisie garde le sien (les autres au survol)
+    local room = tonumber((f.right or parent):GetWidth()) or 0
+    local widths, total = {}, 0
     for i, k in ipairs(keys) do
-      local b = icon(f.specs, i, -(ICON + 8))
+      local b = specButton(i)
       b.on, b.name, b.own = k == key, ns.Tr(short(k)), k == own and ns.FrEn("Ta spé", "Your spec") or nil
-      b.pick = class .. ":" .. k
-      b.tex:SetTexture(ns._KeyIcon(k)); b.Look(false); b:Show()
+      b.pick, b.color = class .. ":" .. k, color
+      b.tex:SetTexture(ns._KeyIcon(k)); b.label:SetText(b.name)
+      widths[i] = PILL + 14 + (tonumber(b.label:GetStringWidth()) or 0)
+      total = total + widths[i] + GAP
+    end
+    f.tight = room > 100 and total - GAP > room
+    local x = 0
+    for i = 1, #keys do
+      local b = f.specs[i]
+      local named = b.on or not f.tight
+      local w = named and widths[i] or PILL
+      b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(ICON + 8)); x = x + w + GAP
+      b.label:SetShown(named); b.Look(false); b:Show()
     end
     for i = #keys + 1, #f.specs do f.specs[i]:Hide() end
-    f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.specs[#keys] or f, "RIGHT", 10, 0); f.name:SetPoint("RIGHT", f.right or f, "RIGHT", 0, 0)
-    f.name:SetText(key and ns.Tr(short(key)) or ""); f.name:SetTextColor(rgb(accent()))
     f:Show()
   end
   return f
@@ -241,7 +281,7 @@ local function whoTool(class, key)
   if not whoBar then
     whoBar = ns._WhoBar(hub.body, function() ns:ShowHub("upgrades") end)
     whoBar:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
-    whoBar.right = hub.scroll -- (le nom s'arrête où finit la liste)
+    whoBar.right = hub.scroll -- (les spés s'arrêtent où finit la liste)
     ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}; ns._EXTRA_VIEWS.who = whoBar; ns._WhoFrame = whoBar
   end
   whoBar.Fill(class, key)
@@ -763,6 +803,40 @@ PAGE_FUNCS.wish = function()
   table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
   local total = ns.PvPCostTotal(pvp, who and true or false, 1) -- (récompenses JcJ : ce qu'il faut pour toutes)
   if total then table.insert(list, 1, { header = total }) end
+  -- La fiche : combien, et où aller pour en prendre le plus à la fois
+  if #list > 0 then
+    local n, up, bought, by, places = 0, 0, 0, {}, {}
+    for _, r in ipairs(list) do
+      if r.id then
+        n = n + 1
+        if r._g > 0 then up = up + 1 end
+        if not who and ns.OwnedCount(ns, r.id) > 0 then bought = bought + 1
+        else
+          local d = ns.DBItem(r.id)
+          local shop = ns.PvPItemCost(r.id, true) and true or false
+          local src = shop and ns.Tr("Récompenses JcJ") or d and tostring(ns:SourceText(d)):gsub(" · .*$", "") or ""
+          local place = shop and src or src:match("%(([^()]+)%)%s*$") or src
+          if place ~= "" then
+            local p = by[place]
+            if not p then p = { n = 0, name = place, id = r.id, shop = shop }; by[place] = p; places[#places + 1] = p end
+            p.n = p.n + 1
+          end
+        end
+      end
+    end
+    table.sort(places, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    local rows = {}
+    for i = 1, math.min(3, #places) do
+      local p = places[i]
+      local go = p.shop and ns._ShopOpen and function() ns._ShopOpen("goal") end or ns.SetPieceAction and (ns.SetPieceAction(p.id)) or nil
+      rows[i] = { icon = itemIcon(p.id), title = p.name, sub = p.n > 1 and ns.FrEn("plusieurs de tes souhaits d'un coup", "several of your wishes at once") or itemName(p.id) or "", right = ns.N(p.n, ns.FrEn("objet", "item"), ns.FrEn("objets", "items")),
+        tip = go and "Clic : voir où l'obtenir" or nil, go = go }
+    end
+    ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
+      line = who and "" or string.format(ns.FrEn("%d déjà à toi", "%d already yours"), bought), pct = not who and bought / n * 100 or nil,
+      stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { n - bought, ns.FrEn("à trouver", "to find") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
+      head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
+  end
   showRows(list, who and string.format(ns.FrEn("La liste de %s est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.",
     "%s's list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it."), name)
     or "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
@@ -1045,6 +1119,23 @@ PAGE_FUNCS.trainer = function()
     else list[#list + 1] = spellRow(e, "|cff808080Niveau " .. e.lvl .. " · ignoré|r", nil, true) end
   end
   for _, w in ipairs(armsIgn) do list[#list + 1] = armRow(w, true) end
+  do
+    -- La fiche : combien, à quel prix, et ce qui vient ensuite
+    local total = #now + #soon + #P.later + #P.blocked + #P.known
+    local gold = GetMoney and ns.isNum(GetMoney()) and GetMoney() or 0
+    local rows = {}
+    for _, e in ipairs(soon) do
+      if #rows < 3 then
+        local sn, sr = ns:SpellLabel(e.id)
+        rows[#rows + 1] = { icon = ns:SpellIcon(e.id), title = sn .. (sr and (" (" .. sr .. ")") or ""), sub = M(priced(e.cost, P.pct) or 0), right = ns.FrEn("Niveau ", "Level ") .. e.lvl }
+      end
+    end
+    ns._Hero({ icon = classIcon(myClass), over = className(myClass), title = #now > 0 and ns.N(#now, ns.FrEn("sort à apprendre", "spell to learn"), ns.FrEn("sorts à apprendre", "spells to learn")) or ns.FrEn("Rien à apprendre pour l'instant", "Nothing to learn for now"),
+      pct = total > 0 and #P.known / total * 100 or nil, line = string.format(ns.FrEn("%d sorts connus sur %d", "%d spells known out of %d"), #P.known, total),
+      todo = #now > 0 and (gold >= cost and ns.FrEn("tu as assez d'or", "you have enough gold") or ns.FrEn("il te manque ", "you need ") .. ns.MoneyShort(cost - gold) .. ns.FrEn("", " more")) or "",
+      stats = { { #now > 0 and ns.MoneyShort(cost) or "—", ns.FrEn("à payer", "to pay") }, { #P.blocked, ns.FrEn("bloqués", "blocked") }, { #P.known, ns.FrEn("déjà appris", "already known") } },
+      head = ns.FrEn("Bientôt", "Coming up"), rows = rows, none = ns.FrEn("Aucun nouveau sort dans les prochains niveaux.", "No new spell in the next levels.") })
+  end
   showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
 end
 
@@ -1821,6 +1912,7 @@ PAGE_FUNCS.attune = function()
   local rec = ns:UpdateMyRecord()
   local groups = { open = {}, soon = {} }
   local doneCount, shown, anyOpen = 0, 0, false
+  local todo, started = {}, 0 -- (la fiche : l'étape suivante de chaque accès)
   local set05 = ns.DungeonSet() -- (set de donjon amélioré : à part des accès, voir SetDonjon.lua)
   for _, a in ipairs(ns.ATTUNEMENTS) do
     local st, when = ns:AttuneState(a.key)
@@ -1845,6 +1937,11 @@ PAGE_FUNCS.attune = function()
       if open == nil then open = not done and doneSteps > 0 end
       if open and p.total > 0 then anyOpen = true end
       local nx = p.next and p.steps[p.next]
+      if not done and doneSteps > 0 then started = started + 1 end
+      if not done and nx and not e.when then
+        todo[#todo + 1] = { _k = doneSteps / math.max(1, p.total), _n = #todo, icon = attIcon(a), title = ns.Tr(ns.AttStepName(nx.step)), sub = ns.Tr(a.name), right = doneSteps .. " / " .. p.total,
+          tip = "Clic : voir la chaîne", go = function() hub.attOpen[a.key] = true; ns:ShowHub("attune") end }
+      end
       local sub
       if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
       elseif p.total == 0 then sub = "Clé à ramasser en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
@@ -1935,7 +2032,13 @@ PAGE_FUNCS.attune = function()
     hub.attOpen[set05.key] = not anyOpen
     ns:ShowHub("attune")
   end)
-  hub.pageSub:SetText(string.format("%d sur %d terminées, pour les donjons et raids ouverts. Clic : les étapes · clic droit : corriger ton statut.", doneCount, shown))
+  hub.pageSub:SetText("Clique sur un accès pour ses étapes, puis sur une étape pour un repère. Clic droit : corriger ton statut.")
+  table.sort(todo, function(a, b) if a._k ~= b._k then return a._k > b._k end return a._n < b._n end)
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Key_03", over = ns.FrEn("Donjons et raids ouverts", "Open dungeons and raids"),
+    title = string.format(ns.FrEn("%d accès sur %d", "%d accesses out of %d"), doneCount, shown), pct = shown > 0 and doneCount / shown * 100 or nil,
+    line = ns.FrEn("Clés et harmonisations", "Keys and attunements"),
+    stats = { { doneCount, ns.FrEn("terminés", "done"), doneCount > 0 and { 0.35, 1, 0.45 } or nil }, { started, ns.FrEn("en cours", "in progress") }, { math.max(0, shown - doneCount - started), ns.FrEn("à commencer", "to start") } },
+    rows = todo, none = ns.FrEn("Tu as tous les accès des instances ouvertes.", "You have every access for the open instances.") })
   showRows(list, "Aucune harmonisation disponible pour l'instant.")
 end
 
@@ -2021,9 +2124,15 @@ local function charMenu(key, c)
     end
   end)
 end
+-- Or de tous tes personnages, lu à leur dernière connexion
+local function allGold()
+  local t = 0
+  for key, r in pairs(ns.db.inv or {}) do if key ~= ns.charKey and type(r) == "table" and ns.isNum(r.money) then t = t + r.money end end
+  return t + (GetMoney and ns.isNum(GetMoney()) and GetMoney() or 0)
+end
 PAGE_FUNCS.chars = function()
   hub.pageTitle:SetText("Mes personnages")
-  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon, puis les recharges de leurs métiers. Clique sur un personnage pour son détail ; clic droit pour le cacher ou l'oublier.")
+  hub.pageSub:SetText("Ceux qui ont lancé l'addon, puis les recharges de leurs métiers. Clic droit : cacher ou oublier un personnage.")
   clearToolbar()
   local nHidden = 0
   for key in pairs(ns.db.chars or {}) do if ns.CharHidden(key) and key ~= ns.charKey then nHidden = nHidden + 1 end end
@@ -2079,6 +2188,22 @@ PAGE_FUNCS.chars = function()
     end
   end
   table.sort(chars, function(a, b) return a._k > b._k end)
+  local rows, nReady, n60 = {}, 0, 0
+  for _, r in ipairs(chars) do
+    if (tonumber(r._c.level) or 0) >= 60 then n60 = n60 + 1 end
+    local l = ready[ns.ShortName(r._key)]
+    if l then
+      nReady = nReady + #l
+      rows[#rows + 1] = { icon = classIcon(r._c.class), title = ns.ShortName(r._key), sub = table.concat(l, ", "), right = ns.FrEn("Prêt", "Ready"), color = { 0.35, 1, 0.45 },
+        tip = "Clic : son détail", go = function() CS.open = r._key; ns:ShowHub("chars") end }
+    end
+  end
+  if not CS.hidden then
+    ns._Hero({ icon = classIcon(select(2, UnitClass("player"))), over = ns.FrEn("Ta famille", "Your roster"), title = ns.N(#chars, ns.FrEn("personnage", "character"), ns.FrEn("personnages", "characters")),
+      line = ns.FrEn("Clique sur un personnage pour son détail", "Click a character for details"), pct = #chars > 0 and n60 / #chars * 100 or nil, todo = string.format(ns.FrEn("%d au niveau 60", "%d at level 60"), n60),
+      stats = { { n60, ns.FrEn("au niveau 60", "at level 60") }, { ns.MoneyShort(allGold()), ns.FrEn("en tout", "in total") }, { nReady, ns.FrEn("recharges prêtes", "cooldowns ready"), nReady > 0 and { 0.35, 1, 0.45 } or nil } },
+      head = ns.FrEn("Recharges prêtes", "Cooldowns ready"), rows = rows, none = ns.FrEn("Aucune recharge prête : transmutation, étoffe lunaire et tamis à sel s'afficheront ici.", "No cooldown ready: transmutes, mooncloth and salt shaker will show up here.") })
+  end
   for _, r in ipairs(chars) do
     list[#list + 1] = r
     if CS.open == r._key then charDetailRows(list, r._key, r._c) end

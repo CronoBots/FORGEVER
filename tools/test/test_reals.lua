@@ -78,7 +78,7 @@ check("ses recettes sont retenues", ns:RealCost(13518) == 50)
 ns:ShowHub("reals"); local hub = WFOHubFrame
 local function rows() local t = {}; for _, r in ipairs(hub.rows) do if r:IsShown() and r.data then t[#t + 1] = r.data end end return t end
 check("titre de la page", hub.pageTitle._text == "Réaux de Terremine", hub.pageTitle._text)
-check("tuile : combien tu en as", hub.cards[1].value._text == "39 / 250", hub.cards[1].value._text)
+check("tuile : combien tu en as", FORGEVER_NS._HeroFrame.title._text:find("39 / 250", 1, true) == 1, FORGEVER_NS._HeroFrame.title._text)
 local gain, dun = 0, 0
 for _, d in ipairs(rows()) do if tostring(d.key):find("^reel:") then gain = gain + 1 elseif tostring(d.key):find("^reeld:") then dun = dun + 1 end end
 check("objets qui t'améliorent, donjons du jour", gain > 0 and dun >= 5, gain .. "/" .. dun)

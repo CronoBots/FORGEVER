@@ -50,13 +50,18 @@ PAGE_FUNCS.reals = function()
   -- Ce que tu vises : la meilleure amélioration, celle à portée d'abord dans la liste
   local best
   for _, x in ipairs(shop) do if x.gain and x.gain > 0.05 and not best then best = x end end
-  showTiles({
-    { max and have .. " / " .. max or tostring(have), "Tes Réaux", icon, max and have / max * 100 or nil, max and have >= max * 0.9 and GOLD_T or nil },
-    { tostring(done), "Reçus aujourd'hui", icon },
-    { tostring(left), "Encore possibles aujourd'hui", "Interface\\Icons\\INV_Misc_Key_10" },
-    { best and (have >= best.cost and "Maintenant" or tostring(best.cost - have)) or "—", best and (have >= best.cost and "Ta meilleure amélioration" or "Avant ta meilleure amélioration") or "Rien ne t'améliore chez lui", "Interface\\Icons\\Spell_ChargePositive", best and math.min(100, have / best.cost * 100) or nil },
-  })
-  placeList(LIST_TOP - 88)
+  local rows = {}
+  for _, d in ipairs(dungeons) do
+    if #d.left > 0 and #rows < 3 then
+      rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Key_10", title = d.name, sub = table.concat(names(d.left), ", "), right = "+" .. d.n, tip = "Clic : ses boss et leur butin",
+        go = function() hub.instSel, hub.instTab, hub.instBoss = d.zid, "boss", false; resetScroll(); ns:ShowHub("instances") end }
+    end
+  end
+  ns._Hero({ icon = icon, over = ns.FrEn("Ta bourse", "Your purse"), title = (max and have .. " / " .. max or tostring(have)) .. " " .. ns.FrEn("Réaux", "Reals"), pct = max and have / max * 100 or nil,
+    line = best and (ns.Tr("Ta meilleure amélioration") .. " : " .. (itemName(best.id) or "?")) or ns.Tr("Rien de mieux que ton équipement"),
+    todo = best and (have >= best.cost and ns.FrEn("tu peux l'acheter", "you can buy it") or string.format(ns.FrEn("encore %d", "%d to go"), best.cost - have)) or "",
+    stats = { { done, "Reçus aujourd'hui" }, { left, "Encore possibles aujourd'hui", left > 0 and GOLD_T or nil }, { best and best.cost or "—", ns.FrEn("prix de ta cible", "price of your target") } },
+    head = ns.FrEn("Où en gagner aujourd'hui", "Where to earn some today"), rows = rows, none = ns.FrEn("Tous les boss d'aujourd'hui t'ont donné leur Réal.", "Every boss already gave you today's Real.") })
 
   local list = {}
   if max and have >= max * 0.9 then

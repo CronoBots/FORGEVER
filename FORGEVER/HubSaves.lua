@@ -30,6 +30,7 @@ PAGE_FUNCS.saves = function()
   hub.pageSub:SetText((reset and "Remise à zéro " .. ns.ResetText(reset) .. ". " or "") .. "Tes personnages de niveau 60, lus à leur connexion.")
   local raids, chars = ns:OpenRaids(), sixties()
   local list, free, mine = {}, 0, 0
+  local todo = {} -- (la fiche : tes raids encore libres)
   for _, r in ipairs(raids) do
     local n, rows = 0, {}
     local z = r.zid and ns:InstanceIndex()[r.zid]
@@ -38,6 +39,11 @@ PAGE_FUNCS.saves = function()
       local s, unknown = ns:SaveOf(x.key, r)
       local me = x.key == ns.charKey
       if s and me then mine = mine + 1 end
+      if me and not (s and (s.k or 0) > 0 and s.d >= s.k) and not (s and (s.k or 0) == 0) then
+        todo[#todo + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = ns.RaidName(r), sub = s and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", s.k) or ns.FrEn("pas encore fait cette semaine", "not done yet this week"),
+          right = ns.N(r.size, "joueur", "joueurs"), tip = loot and "Clic : boss et butin de ce raid" or nil,
+          go = loot and function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end or nil }
+      end
       if not s and not unknown then n = n + 1 end
       local total = s and s.k or 0 -- (0 : le jeu ne dit pas combien de boss, seulement que le raid est enregistré)
       local all = s and total > 0 and s.d >= total
@@ -92,13 +98,11 @@ PAGE_FUNCS.saves = function()
     list[#list + 1] = { title = "Aucun donjon", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", sub = "Le jeu permet " .. max .. " entrées par heure dans un même donjon." }
   end
   local me60 = (UnitLevel("player") or 0) >= 60
-  showTiles({
-    { me60 and (mine .. " / " .. #raids) or "—", "Tes raids faits cette semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01", me60 and #raids > 0 and mine / #raids * 100 or nil },
-    { reset and ns.SpanText(reset - t) or "—", "Avant la remise à zéro", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
-    { tostring(free), "Places encore libres en tout", "Interface\\Icons\\Achievement_Character_Orc_Male" },
-    { most .. " / " .. max, "Entrées cette heure, même donjon", "Interface\\Icons\\INV_Misc_Key_10", most / max * 100 },
-  })
-  placeList(LIST_TOP - 88)
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", over = reset and ns.Tr("Avant la remise à zéro") .. " : " .. ns.SpanText(reset - t) or ns.FrEn("Cette semaine", "This week"),
+    title = me60 and ns.N(mine, ns.FrEn("raid fait", "raid done"), ns.FrEn("raids faits", "raids done")) .. ns.FrEn(" sur ", " out of ") .. #raids or ns.FrEn("Au niveau 60", "At level 60"), pct = me60 and #raids > 0 and mine / #raids * 100 or nil,
+    line = me60 and ns.FrEn("Ton personnage, cette semaine", "Your character, this week") or ns.FrEn("Les raids s'ouvrent au niveau 60", "Raids open at level 60"),
+    stats = { { me60 and (mine .. " / " .. #raids) or "—", "Tes raids faits cette semaine" }, { tostring(free), "Places encore libres en tout" }, { most .. " / " .. max, "Entrées cette heure, même donjon", most >= max and RED_T or nil } },
+    head = ns.FrEn("Encore libres pour toi", "Still open for you"), rows = me60 and todo or {}, none = me60 and ns.FrEn("Tous tes raids de la semaine sont faits.", "All your raids are done this week.") or "" })
   showRows(list)
 end
 end)
