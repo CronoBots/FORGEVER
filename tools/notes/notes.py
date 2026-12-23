@@ -29,7 +29,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-tem
 GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
 IN_GAME_FROM = (3, 9, 4)   # premières notes gardées dans l'addon
-IN_GAME_MAX = 11           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
+IN_GAME_MAX = 12           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November", "December"]
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",

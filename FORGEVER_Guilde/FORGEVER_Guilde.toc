@@ -4,7 +4,7 @@
 ## Notes: Guild space: members, raids, reservations, map and rankings.
 ## Notes-frFR: Espace guilde : membres, raids, réservations, carte et classements.
 ## Author: Drakotan Hurlesang
-## Version: 3.11.0
+## Version: 3.12.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

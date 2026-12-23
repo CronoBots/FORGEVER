@@ -18,7 +18,7 @@ OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "TalentClassesData.lua"
 # Rangs changés par le jeu depuis cette source (TraitNodeEntry des fichiers du jeu, comparé à chaque nouveau build)
 RANKS = {12962: 3}  # Volonté de fer (Guerrier, Protection) : 5 → 3, build 1.60.1.71542 du 18/12/2026
-CHECKED = "1.60.1.71542 (2026-12-18)"
+CHECKED = "1.60.1.71619 (2026-12-23)"
 ORDER = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
 
 

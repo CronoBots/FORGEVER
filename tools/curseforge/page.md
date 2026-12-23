@@ -1,4 +1,4 @@
-# Page CurseForge — à jour pour la 3.11.0
+# Page CurseForge — en ligne : celle de la 3.11.0
 
 Section « New in 3.11 » / « Nouveau dans la 3.11 » en tête (à remplacer à chaque grosse version), puis le détail par sujet.
 Le Discord, et la section « Soutenir » (les dons ne se demandent jamais en jeu : règle de Blizzard). Rien de ce qui n'est pas

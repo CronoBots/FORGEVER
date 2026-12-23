@@ -4,7 +4,7 @@
 ## Notes: The game's Legacy challenges and points, with a full progression guide: what is left and how to get it.
 ## Notes-frFR: Les défis Héritage du jeu et leurs points, avec un guide d'évolution complet : ce qui reste et comment l'obtenir.
 ## Author: Drakotan Hurlesang
-## Version: 3.11.0
+## Version: 3.12.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

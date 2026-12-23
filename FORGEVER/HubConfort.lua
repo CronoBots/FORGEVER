@@ -192,7 +192,7 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setBar", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
-  "lmRecipesMini", "hubPad", "tomeTip", "sellWhere", "useClass", "usePet", "destroyWarn", "bgHelper", "bgRankSay", "honorCap", "achievements", "threatBar", "queueCard", "drainPreview", "bagSectionsEdit", "homeClass" }
+  "lmRecipesMini", "hubPad", "tomeTip", "sellWhere", "useClass", "usePet", "destroyWarn", "bgHelper", "bgRankSay", "honorCap", "achievements", "threatBar", "drainPreview", "bagSectionsEdit", "homeClass" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)
@@ -451,7 +451,7 @@ end
 local DISCOVER = {
   { title = "En quête", keys = { "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
   { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
-  { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho", "queueCard" } },
+  { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho" } },
   { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },
   { title = "Équipement et infobulles", keys = { "tooltip", "charSheet", "itemCounts" } },
   { title = "Rappels", keys = { "buffReminder", "trainerAlert", "petAlert" } },

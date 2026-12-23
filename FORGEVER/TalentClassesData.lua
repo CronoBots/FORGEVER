@@ -2,10 +2,10 @@ local _, ns = ...
 
 -- Arbres de talents de toutes les classes (page Talents › Planifier). Généré par tools/gen_talent_classes.py :
 -- ne pas modifier à la main. Source : talentsforever.com (CC BY 4.0), dans la forme de OneForAll - Forever
--- (Smoergi, GPL-3.0-or-later). Version des arbres : 1.60.1.70755 (2026-12-12), revus sur 1.60.1.71542 (2026-12-18).
+-- (Smoergi, GPL-3.0-or-later). Version des arbres : 1.60.1.70755 (2026-12-12), revus sur 1.60.1.71619 (2026-12-23).
 -- Talent, dans l'ordre des codes de build (arbre, rangée, colonne) : { arbre, rangée, colonne, rangs, sort,
 --   « nom anglais », prérequis (numéro du talent dans cette liste) } ; noms affichés : ceux du jeu, par le sort.
-ns.TALENT_CLASSES_BUILD = "1.60.1.71542 (2026-12-18)"
+ns.TALENT_CLASSES_BUILD = "1.60.1.71619 (2026-12-23)"
 ns.TALENT_CLASSES = {
   WARRIOR = { id = 1, trees = { "Armes|Arms", "Fureur|Fury", "Protection|Protection" }, t = {
     { 1, 1, 1, 3, 12282, "Improved Heroic Strike", 0 },

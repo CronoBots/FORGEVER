@@ -106,22 +106,33 @@ GetMaxBattlefieldID = function() return 1 end
 GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
 GetBattlefieldTimeWaited = function() return WAITED end
 GetBattlefieldEstimatedWaitTime = function() return EST end
-ns:SetConfort("bgLive", true); ns:SetConfort("queueCard", true)
+ns:SetConfort("bgLive", true)
 FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
-WAITED, EST = 95000, 300000; local card = ns._QueueCard()
-local live
-check("en file : le compteur de partie reste caché, le cadre de recherche s'ouvre", not (ns._BGLive() and ns._BGLive():IsShown()) and card:IsShown() and card.rows[1].name:GetText() == "Bassin Arathi" and card.rows[1].time:GetText() == "1:35")
-check("en file : tes victoires, défaites et durée sur ce champ de bataille", card.lines[1]:IsShown() and card.lines[1]:GetText():find("victoire") ~= nil and card.lines[1].v:GetText():find("partie moyenne") ~= nil, card.lines[1]:GetText())
-check("en file : honneur et points de rang par partie", card.lines[2]:IsShown() and card.lines[2]:GetText() == "Par partie" and card.lines[2].v:GetText():find("honneur") ~= nil and card.lines[2].v:GetText():find("points de rang") ~= nil)
-check("en file : l'écran de chargement du bassin d'Arathi en fond", rawget(card, "artTex") and card.artTex:IsShown() and card.artFile == 131820)
-EST = 0
+WAITED, EST = 95000, 300000; local live = ns._BGLive()
+
+check("en file : une ligne, temps passé / attente estimée, sans ~", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35  |cff9a9a9a/ 5 min|r", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText())))
+check("en file : tes victoires, défaites et durée sur ce champ de bataille", live.lines[1]:IsShown() and live.lines[1]:GetText():find("victoire") ~= nil and live.lines[1]:GetText():find("défaite") ~= nil and live.lines[1].v:GetText():find("^partie moyenne %d+ min$") ~= nil, live.lines[1]:GetText() .. " | " .. live.lines[1].v:GetText())
+check("en file : honneur et points de rang par partie", live.lines[2]:IsShown() and live.lines[2]:GetText() == "Par partie" and live.lines[2].v:GetText():find("honneur") ~= nil and live.lines[2].v:GetText():find("points de rang") ~= nil, live.lines[2] and live.lines[2].v:GetText())
+check("en file : la barre avance vers l'attente estimée", ns._BGLiveBar() and ns._BGLiveBar():IsShown())
+local art, artFile = ns._BGLiveArt()
+check("en file : l'écran de chargement du bassin d'Arathi en fond", art and art:IsShown() and artFile == 131820, artFile)
+EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas, pas de moyenne : le temps passé seul", live.right:GetText() == "1:35" and not ns._BGLiveBar():IsShown(), live.right:GetText())
+-- Deux files : une ligne chacune, la fenêtre s'élargit pour tout montrer (19/12/2026 : noms coupés)
+GetMaxBattlefieldID = function() return 2 end
+GetBattlefieldStatus = function(i) return QS, i == 1 and "Îles des Sombrelances" or "Bassin Arathi" end
+EST = 1860000; ns._BGLive()
+check("deux files : titre et une ligne par champ de bataille", live.title:GetText() == "En file : 2 champs de bataille"
+  and live.lines[1]:GetText() == "Îles des Sombrelances" and live.lines[1].v:GetText() == "1:35  ·  31 min" and live.lines[2]:GetText() == "Bassin Arathi", live.lines[1].v:GetText())
+GetMaxBattlefieldID = function() return 1 end
+GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
+EST = 0; ns._BGLive(); check("de nouveau une file", live.title:GetText() == "En file : Bassin Arathi" and live.lines[1]:GetText():find("victoire") ~= nil)
 -- Historique d'avant, d'après les statistiques du jeu (19/12/2026 : « historique d'avant ? »)
 GetStatistic = function(id) return ({ [55] = "40", [51] = "25", [1114] = "300", [1496] = "50", [59] = "--" })[id] or "--" end
 local L = ns.BGLifetime(529)
 check("historique du jeu : batailles, victoires, victoires honorables", L and L.n == 40 and L.w == 25 and L.hk == 300 and L.deaths == 0, L and (L.n .. "/" .. L.w))
 check("pas de partie dans le jeu : pas d'historique", ns.BGLifetime(30) == nil)
-ns._QueueCard()
-check("en file : victoires et défaites depuis toujours", card.lines[1]:GetText() == "25 victoires · 15 défaites", card.lines[1]:GetText())
+ns._BGLive()
+check("en file : victoires et défaites depuis toujours", live.lines[1]:GetText() == "25 victoires · 15 défaites", live.lines[1]:GetText())
 GetStatistic = nil
 -- (19/12/2026 : « moyenne notée ne bouge jamais » : à la place proposée, le jeu remet l'attente à zéro)
 WAITED = 240000; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)

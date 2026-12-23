@@ -1,4 +1,4 @@
 {
-  "jeu": {"build": "1.60.1.71542", "relu": "2026-12-22", "note": "tables comparées au build d'avant : objets, enchantements, ensembles, rangs des talents"},
+  "jeu": {"build": "1.60.1.71619", "relu": "2026-12-23", "note": "tables comparées au build 71542 : 2 objets, 159 sorts (mage, boss) ; enchantements, ensembles et rangs des talents inchangés"},
   "talents": {"relu": "2026-12-22", "note": "6 sources de tools/talent_sources (28 spés)"}
 }

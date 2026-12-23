@@ -961,11 +961,9 @@ function ns:InitDB()
     end
     db.optsV = 14
   end
-  -- 23/12/2026 : le compteur de file du JcJ est devenu le cadre de recherche en cours : resté allumé chez qui l'avait
-  if not db.queueMoved then
-    db.queueMoved = true
-    for _, c in ipairs({ db.confort or false }) do if type(c) == "table" and c.bgLive == true and c.queueCard == nil then c.queueCard = true end end
-  end
+  -- 23/12/2026 : cadre de recherche en cours, essayé puis retiré avant d'être publié
+  if type(db.confort) == "table" then db.confort.queueCard = nil end
+  db.queueMoved = nil
   -- 23/12/2026 : bouton de cible des quêtes retiré (demandé) : son réglage et sa place oubliés
   if type(db.confort) == "table" then db.confort.questTarget = nil end
   if type(db.confortPos) == "table" then db.confortPos.cibleQuete = nil end

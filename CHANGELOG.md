@@ -2,6 +2,46 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.12.0
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
+
+### Nouveautés
+- **L'onglet Familiers.** 697 bêtes en 3D pour les chasseurs. Dis ce que tu cherches : une technique, la meilleure bête, une belle apparence ou une bête près de toi. <!-- jeu: L'onglet Familiers | 697 bêtes en 3D, et celles qui te conviennent le mieux. | Ability_Hunter_BeastTaming | pets -->
+- **Les bêtes rares sur la carte.** Où elles apparaissent, quand tu les as vues, et une alerte quand l'une d'elles est près de toi. À allumer dans les Réglages.
+- **Récompenses JcJ.** Armures par rang, armes et sceaux. Choisis ce que tu veux : l'addon additionne l'honneur et les marques à farmer, et te dit le rang nécessaire. <!-- jeu: Récompenses JcJ | L'honneur, les marques et le rang qu'il te faut pour ce que tu veux. | INV_BannerPVP_02 | pvpshop -->
+- **Aperçu de tes drains.** Sur la barre de vie d'un monstre, jusqu'où tes sorts en cours vont la faire descendre. À allumer dans les Réglages. <!-- jeu: Aperçu de tes drains | Jusqu'où tes sorts en cours vont faire descendre la cible. | Spell_Shadow_LifeDrain02 | set:drainPreview -->
+- **Barre d'ensembles.** Raid, JcJ, ce que tu veux : un clic change tout ton équipement. À allumer dans les Réglages. <!-- jeu: Barre d'ensembles | Un clic change tout ton équipement. | INV_Chest_Plate06 | set:setBar -->
+- **L'argent de tes ventes.** En bas du sac : ce que l'hôtel des ventes te doit, et dans combien de temps le courrier arrive. <!-- jeu: L'argent de tes ventes | En bas du sac : ce que l'hôtel des ventes te doit, et quand. | INV_Letter_15 | set:bagSales -->
+- **Marques et monnaies en bas du sac.** Tes marques avec leur maximum, tes munitions, et le total en po si tu vends tout. <!-- jeu: Marques et monnaies en bas du sac | Tes marques, tes munitions, et le total si tu vends tout. | INV_Misc_Coin_01 | set:bagView -->
+- **Avant raid, raid ou JcJ.** Un seul choix, gardé pour chaque spé : conseils, étoiles et enchantements le suivent partout.
+- **Toutes les classes et spés.** Regarde la liste BiS de n'importe quelle spé, d'un clic sur son icône.
+- **Comparer deux objets.** Côte à côte, avec ce que chacun t'apporte.
+- **Où vendre ton équipement.** « HV » ou « PNJ » sur chaque pièce à vendre de ton sac. À allumer dans les Réglages.
+- **Rang moyen dit au raid.** Au début d'un champ de bataille, un message avec le rang moyen des deux camps. À allumer dans les Réglages.
+
+### Améliorations
+- **Des pages plus claires.** En haut de chaque page : où tu en es, et quoi faire maintenant. Avec Précédent et Suivant, et moins de lignes dans le menu.
+- **Onglet JcJ refait.** Ton rang, tes champs de bataille et tes récompenses, chacun sa page.
+- **Donjons et raids.** Le plus utile pour toi d'abord, avec l'état de chaque instance.
+- **Infobulles plus courtes.** L'essentiel en une ligne. Garde Maj enfoncé pour tout le détail.
+- **Jauge de menace redessinée.** Plus fine, avec le pourcentage sur ta cible, et jamais sur les joueurs.
+- **Îles des Sombrelances.** Le temps avant la prise de chaque base attaquée est de retour.
+- **L'étoile aussi sur les enchantements.** Quand le tien est le meilleur pour ta spé et ton objectif.
+- **Fenêtre du personnage.** Celle du jeu a maintenant l'allure de la page Équipement.
+- **Meilleur équipement à jour.** Les listes sont relues au 23 décembre, après la mise à jour du jeu. Le chasseur Maîtrise des bêtes change le plus.
+- **L'addon se vérifie tout seul.** Il compare ses données à ce que tu vois en jeu. Rien ne quitte ton PC.
+- **Des aides déjà allumées.** Un nouveau joueur commence avec quinze aides discrètes. Tes réglages à toi ne changent pas.
+- **Bouton de cible et bilan de fin de champ de bataille retirés.** Ils n'apportaient pas assez.
+
+### Corrections
+- **Prix de l'hôtel des ventes.** Un objet « … du singe » n'affiche plus un vieux prix au-dessus du marché.
+- **Gains justes.** Plus de pourcentages gonflés sur les pièces conseillées par les guides.
+- **Tableau des scores.** Regarder l'onglet d'un camp ne cache plus l'autre dans l'aide en champ de bataille.
+- **Plus d'objets grisés pour rien.** Les sacs reprennent leurs couleurs quand tu quittes un marchand.
+- **Montures et insignes.** L'infobulle ne les dit plus inutiles.
+- **Pièces d'ensemble à fabriquer.** Un clic ouvre leur recette.
+
 ## 3.11.0
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.

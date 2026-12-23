@@ -7,6 +7,7 @@ Garde les objets équipables disponibles en jeu (phase 1) et ceux des prochaines
 avec : emplacement, type d'armure/arme, niveau requis, niveau d'objet, qualité, classes, faction,
 stats (+ valeur moyenne des effets « Utiliser » et des procs à N par minute), DPS, vitesse,
 ensemble, objet unique, date d'ouverture (contenu annoncé) et la première source.
+WoWSims 55cd345 (23/12/2026) a perdu les vendeurs JcJ (prix, camp, rang) de 276 pièces : comparer avant de remplacer le fichier.
 Le butin des raids que la base ne situe pas encore vient de tools/raids/loot.json (Wowhead Forever et Method).
 """
 import json, os, sys, math

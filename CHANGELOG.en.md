@@ -2,6 +2,46 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.12.0
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **The Pets tab.** 697 beasts in 3D for hunters. Say what you want: an ability, the best beast, a great look, or one near you. <!-- game: The Pets tab | 697 beasts in 3D, and the ones that suit you best. | Ability_Hunter_BeastTaming | pets -->
+- **Rare beasts on the map.** Where they spawn, when you last saw them, and an alert when one is near you. Turn it on in Settings.
+- **PvP rewards.** Armor by rank, weapons and seals. Pick what you want: the addon adds up the honor and marks to farm, and tells you the rank you need. <!-- game: PvP rewards | The honor, marks and rank you need for what you want. | INV_BannerPVP_02 | pvpshop -->
+- **Drain preview.** On a monster's health bar, how low your running spells will bring it. Turn it on in Settings. <!-- game: Drain preview | How low your running spells will bring your target. | Spell_Shadow_LifeDrain02 | set:drainPreview -->
+- **Gear set bar.** Raid, PvP, anything you like: one click swaps all your gear. Turn it on in Settings. <!-- game: Gear set bar | One click swaps all your gear. | INV_Chest_Plate06 | set:setBar -->
+- **Your sales money.** At the bottom of your bag: what the auction house owes you, and when the mail arrives. <!-- game: Your sales money | At the bottom of your bag: what the auction house owes you, and when. | INV_Letter_15 | set:bagSales -->
+- **Marks and currencies in your bag.** Your marks with their cap, your ammo, and your total gold if you sell everything. <!-- game: Marks and currencies in your bag | Your marks, your ammo, and your total if you sell everything. | INV_Misc_Coin_01 | set:bagView -->
+- **Pre-raid, raid or PvP.** One choice, kept for each spec: advice, stars and enchants follow it everywhere.
+- **Every class and spec.** Look at the BiS list of any spec, one click on its icon.
+- **Compare two items.** Side by side, with what each one brings you.
+- **Where to sell your gear.** "AH" or "NPC" on every piece to sell in your bag. Turn it on in Settings.
+- **Average rank told to the raid.** At the start of a battleground, one message with the average rank of both sides. Turn it on in Settings.
+
+### Improvements
+- **Clearer pages.** At the top of each page: where you stand, and what to do now. With Back and Forward, and fewer lines in the menu.
+- **PvP tab redone.** Your rank, your battlegrounds and your rewards, each on its own page.
+- **Dungeons and raids.** What helps you most comes first, with the state of each instance.
+- **Shorter tooltips.** The essentials in one line. Hold Shift for all the details.
+- **Threat bar redrawn.** Thinner, with the percentage on your target, and never on players.
+- **Darkspear Islands.** The time before each attacked base is captured is back.
+- **The star on enchants too.** When yours is the best for your spec and your goal.
+- **Character window.** The game's own window now looks like the Gear page.
+- **Best gear up to date.** The lists were re-read on December 23, after the game update. Beast Mastery hunters see the most changes.
+- **The addon checks itself.** It compares its data with what you see in game. Nothing leaves your PC.
+- **Helpers already on.** New players start with fifteen discreet helpers. Your own settings do not change.
+- **Target button and end-of-battleground recap removed.** They did not bring enough.
+
+### Fixes
+- **Auction house prices.** An item "of the Monkey" no longer shows an old price above the market.
+- **Honest gains.** No more inflated percentages on the pieces guides recommend.
+- **Scoreboard.** Looking at one side's tab no longer hides the other in the battleground helper.
+- **No more items greyed for nothing.** Bags get their colors back when you leave a vendor.
+- **Mounts and trinkets.** The tooltip no longer calls them useless.
+- **Set pieces to craft.** One click opens their recipe.
+
 ## 3.11.0
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.

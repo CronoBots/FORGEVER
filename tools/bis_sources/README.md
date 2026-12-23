@@ -30,6 +30,9 @@ Relu le 22 décembre : les cinq sources et ForeverDB en entier. Wowhead (28 page
 au 18 décembre, avec de vraies listes de raid), Method (prêtre Sacré et paladin Protection : listes de raid), WoWSims
 (sets d'Équilibre, d'Amélioration, d'Ombre, et set de raid du guerrier Protection ajoutés), ForeverDB (16 spés),
 Overgear (aucune).
+Relu le 23 décembre, après le build 71619 : dates des 28 pages comparées chez Wowhead et Icy Veins. Wowhead (7 pages : les
+trois démonistes, Maîtrise des bêtes refaite, Élémentaire, chaman et druide Restauration), Icy Veins (mage Givre et guerrier
+Protection : première liste de raid ; Ombre), WoWSims (set Démonologie), Method et Overgear (aucune).
 
 Une seule liste de raid existait le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
@@ -43,7 +46,7 @@ de raid) et « Raid » (avec le butin de raid). Le classement de raid (`ns.BIS_R
 |---|---|---|
 | WoWSims Forever | `BisData.lua` (`BIS_RAID_SETS`, sets `raid*`, `bis_*`, `p1_unsealed_wrath`, sets de raid des voleurs) | mages, chasseurs, voleurs, guerriers, paladin Vindicte |
 | Wowhead | `wowhead-raid.json` (onglet « Raid BiS » de chaque emplacement, sinon le tableau unique qui range tout ensemble ; Vindicte : onglet « Unsealed Wrath ») | spés dont la page cite du butin de raid |
-| Icy Veins | `icy-veins-raid.json` (« Full Raid Best in Slot », puis les options par emplacement) | toutes sauf mage Givre et guerrier Protection (listes encore vides) |
+| Icy Veins | `icy-veins-raid.json` (« Full Raid Best in Slot », puis les options par emplacement) | les 28 spés sauf celles sans liste de raid sur leur page |
 | Method | `method-raid.json` (« BIS Gear » avant « Pre-Raid ») | prêtre Sacré, paladin Protection |
 
 Overgear n'a que l'avant raid. Une seule source suffit pour une spé (elle n'en a pas d'autre) ; l'addon le dit

@@ -2,7 +2,7 @@
  "source": "method-raid",
  "name": "Method (avec le butin de raid)",
  "site": "https://www.method.gg/wow-forever/class-guides",
- "read": "2026-12-22",
+ "read": "2026-12-23",
  "updated": "pages updated between 9th Nov, 2026 and 19th Dec, 2026",
  "specs": {
   "holy-priest": {"url": "https://www.method.gg/wow-forever/class-guides/holy-priest/bis-gear-and-stats", "updated": "16th Dec, 2026", "slots": {"head": [280918, 278318], "neck": [18723, 278453, 19426], "shoulders": [280917, 279487], "back": [18510, 278317], "chest": [14154, 278420, 280912], "wrist": [278505, 19595, 278434], "hands": [280913, 278508], "waist": [278272, 278548], "legs": [280915, 278448, 278203], "feet": [278501, 280914, 278306], "finger": [278498, 275983, 278519, 275979], "trinket": [19288, 18469, 272439, 17064, 11819], "twohand": [266153, 278664, 266152], "mainhand": [278551, 278223], "offhand": [19312, 278405], "ranged": [278305, 278667, 279246]}},

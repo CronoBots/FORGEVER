@@ -13,7 +13,7 @@ ns.ConfortDefine("general", "Découvrir FORGEVER", {
 -- Moment → aide proposée, avec sa phrase
 local TIPS = {
   pvp = { key = "bgHelper", text = "Une aide pendant la partie : score, fin estimée, bases et drapeaux." },
-  queue = { key = "queueCard", text = "Un cadre pour ta recherche en cours, à la place de l'œil : temps passé et attente estimée." },
+  queue = { key = "bgLive", text = "Un compteur pendant la file : temps passé et attente estimée." },
   dungeon = { key = "dungeonWindow", text = "Une petite fenêtre du donjon : boss, butin et quêtes d'ici." },
   merchant = { key = "sellJunk", text = "Vendre tes objets gris tout seul chez le marchand." },
   loot = { key = "quickLoot", text = "Ramasser le butin plus vite, sans fenêtre à cliquer." },
