@@ -16,7 +16,7 @@ check("une pièce par ligne, l'une sous l'autre", #L > 3 and cards == 0 and low,
 local r = L.row[2]
 check("la ligne est dessinée : icône, nom, gain", r and r.icon:IsShown() and (r.name:GetText() or "") ~= "" and (r.right:GetText() or ""):find("^%+") ~= nil)
 -- Les lignes resservent : une page en liste n'a plus aucune carte
-L = show("chars")
+show("chars"); L = show("reps") -- (cartes, puis lignes)
 local left = 0
 for _, x in ipairs(hub.rows) do local c = rawget(x, "cardF"); if x:IsShown() and c and c:IsShown() then left = left + 1 end end
 check("page en liste : plus aucune carte", left == 0, left)

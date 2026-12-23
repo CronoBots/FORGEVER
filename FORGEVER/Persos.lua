@@ -61,6 +61,105 @@ function ns.RestedNow(m, now)
 end
 
 ---------------------------------------------------------------------------
+-- Vue d'un personnage, et ce qu'il lui reste à faire (page « Mes personnages », 23/12/2026) : tout vient de ce que
+-- l'addon garde déjà de lui (fiche, sacs, courrier, ventes, recharges, raids). Rien n'est deviné : pas lu, pas montré.
+---------------------------------------------------------------------------
+-- Fiche d'un personnage : { key, name, me, level, class, race, sex, rec, more, inv, money, cds, raids, sales, mail, seen }
+function ns:CharView(key, cds)
+  local c = self.db and self.db.chars and self.db.chars[key]
+  if not c then return nil end
+  local short = tostring(key):match("^(.-)%-[^%-]*$") or tostring(key)
+  local rec = self.MyChars and self:MyChars()[short]
+  rec = type(rec) == "table" and rec or nil
+  local me = key == self.charKey
+  local v = { key = key, c = c, rec = rec, me = me, name = ns.ShortName(key), class = c.class, more = ns.CharDetail(key), level = me and UnitLevel("player") or c.level or 0 }
+  v.race, v.sex = rec and rec.race, rec and rec.sex
+  v.inv = self.db.inv and self.db.inv[key]
+  v.money = me and GetMoney and ns.isNum(GetMoney()) and GetMoney() or v.inv and ns.isNum(v.inv.money) and v.inv.money or nil
+  v.seen = math.max(c.t or 0, v.more and v.more.t or 0, v.inv and v.inv.t or 0)
+  -- Recharges de ses métiers : prêtes d'abord, puis la plus proche
+  v.cds = {}
+  for _, r in ipairs(cds or {}) do
+    if r.mine and r.who == v.name then
+      local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+      local txt, ready = self:CooldownText(r.e)
+      v.cds[#v.cds + 1] = { name = lb:match("%[(.-)%]") or lb, key = r.key, e = r.e or 0, ready = ready and true or false, text = txt }
+    end
+  end
+  table.sort(v.cds, function(a, b) if a.ready ~= b.ready then return a.ready end if a.e ~= b.e then return a.e < b.e end return a.name < b.name end)
+  -- Raids de la semaine : fait, commencé, accès à finir, libre, ou pas encore lu
+  v.raids, v.raidDone, v.raidTodo = {}, 0, 0
+  if v.level >= 60 then
+    for _, r in ipairs(self:OpenRaids()) do
+      local s, unknown = self:SaveOf(key, r)
+      local lock = not s and self:RaidLockOf(key, rec, r.map) or nil
+      local st = s and ((s.k == 0 or s.d >= s.k) and "done" or "started") or lock and "lock" or unknown and "unknown" or "free"
+      if st == "done" then v.raidDone = v.raidDone + 1 elseif st == "free" or st == "started" then v.raidTodo = v.raidTodo + 1 end
+      v.raids[#v.raids + 1] = { r = r, st = st, save = s, lock = lock }
+    end
+  end
+  v.sales = self.SalesPending and self:SalesPending(key) or nil
+  v.mail = 0
+  for _, n in pairs(v.inv and type(v.inv.mail) == "table" and v.inv.mail or {}) do v.mail = v.mail + (ns.isNum(n) and n or 1) end
+  return v
+end
+
+local GOOD, GOLD, BLUE = { 0.35, 1, 0.45 }, { 1, 0.82, 0.3 }, { 0.55, 0.72, 1 }
+-- Ce qu'il lui reste à faire, le plus pressé d'abord : { icon, title, sub, right, color, page }
+function ns:CharTasks(v)
+  local out = {}
+  local function add(t) out[#out + 1] = t end
+  local I = "Interface\\Icons\\"
+  local s = v.sales
+  if s and (s.here > 0 or s.late) then
+    add({ kind = "gold", icon = I .. "INV_Letter_15", title = ns.FrEn("Or à prendre au courrier", "Gold waiting in the mail"), sub = ns.FrEn("tes ventes à l'hôtel des ventes", "from your auction sales"),
+      right = s.here > 0 and ns.MoneyShort(s.here) or "", color = GOLD })
+  end
+  local names = {}
+  for _, c in ipairs(v.cds) do if c.ready then names[#names + 1] = c.name end end
+  if #names > 0 then
+    add({ kind = "cd", icon = I .. "Trade_Alchemy", title = ns.N(#names, ns.FrEn("recharge prête", "cooldown ready"), ns.FrEn("recharges prêtes", "cooldowns ready")), sub = table.concat(names, ", "),
+      right = ns.FrEn("Prêt", "Ready"), color = GOOD, page = "profs" })
+  end
+  names = {}
+  local lock
+  for _, r in ipairs(v.raids) do
+    if r.st == "free" or r.st == "started" then names[#names + 1] = ns.RaidName(r.r) or "?" elseif r.st == "lock" then lock = lock or r end
+  end
+  if #names > 0 then
+    add({ kind = "raid", icon = I .. "INV_Misc_Head_Dragon_01", title = ns.N(#names, "raid à faire", "raids à faire"), sub = table.concat(names, ", "),
+      right = v.raidDone .. " / " .. #v.raids, color = GOLD, page = "saves" })
+  end
+  if lock then
+    add({ kind = "lock", icon = I .. "INV_Misc_Key_10", title = ns.FrEn("Accès à finir", "Access to finish"), sub = ns.Tr(lock.lock.a.name), right = lock.lock.total > 0 and (lock.lock.done .. " / " .. lock.lock.total) or "",
+      color = GOLD, page = "attune", att = lock.lock.a.key })
+  end
+  if v.mail > 0 then
+    add({ kind = "mail", icon = I .. "INV_Letter_15", title = ns.N(v.mail, ns.FrEn("objet au courrier", "item in the mail"), ns.FrEn("objets au courrier", "items in the mail")), sub = ns.FrEn("à la dernière boîte aux lettres ouverte", "when the mailbox was last opened"), color = BLUE })
+  end
+  local m = v.more
+  if v.level < 60 then
+    local rest = m and (v.me and (m.rested or 0) or ns.RestedNow(m)) or 0
+    local pct = m and ns.isNum(m.xpMax) and m.xpMax > 0 and rest and rest > 0 and math.floor(rest / m.xpMax * 100 + 0.5) or 0
+    add({ kind = "level", icon = I .. "INV_Misc_PocketWatch_01", title = string.format(ns.FrEn("Monter au niveau %d", "Reach level %d"), v.level + 1),
+      sub = pct > 0 and string.format(ns.FrEn("repos : %d %% d'un niveau", "rested: %d%% of a level"), pct) or ns.FrEn("sans repos", "no rested bonus"), right = m and ns.isNum(m.xpMax) and m.xpMax > 0 and math.floor((m.xp or 0) / m.xpMax * 100) .. " %" or "", color = BLUE })
+  end
+  add({ kind = "gear", icon = I .. "INV_Chest_Plate06", title = v.me and ns.FrEn("Améliorer ton équipement", "Improve your gear") or ns.FrEn("Améliorer son équipement", "Improve their gear"), sub = ns.FrEn("les pièces qui comptent le plus pour la spé", "the pieces that matter most for the spec"),
+    right = v.level >= 60 and ns.isNum(v.c.pct) and string.format("%.0f %%", v.pct or v.c.pct) or "", color = GOLD, page = "upgrades" })
+  return out
+end
+-- « à l'instant », « il y a 3 h », « il y a 5 jours »
+function ns.AgoText(t)
+  if not ns.isNum(t) or t <= 0 then return ns.FrEn("jamais lu", "never read") end
+  local s = math.max(0, time() - t)
+  if s < 120 then return ns.FrEn("à l'instant", "just now") end
+  if s >= 2 * 86400 then local d = math.floor(s / 86400); return string.format(ns.FrEn("il y a %d jours", "%d days ago"), d) end
+  if s >= 86400 then return ns.FrEn("hier", "yesterday") end
+  if s >= 3600 then return string.format(ns.FrEn("il y a %d h", "%d h ago"), math.floor(s / 3600)) end
+  return string.format(ns.FrEn("il y a %d min", "%d min ago"), math.floor(s / 60))
+end
+
+---------------------------------------------------------------------------
 -- Cacher, oublier
 ---------------------------------------------------------------------------
 function ns.CharHidden(key)

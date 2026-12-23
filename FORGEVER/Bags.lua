@@ -308,9 +308,12 @@ function ns:ScanSaleMail()
   salesChanged()
 end
 -- Ce qui est en route et ce qui t'attend : { list (la plus proche d'abord), coming, here, unknown } ; rien : nil
-function ns:SalesPending()
+function ns:SalesPending(key)
   if not self.db then return nil end
-  local r, now = self:MyInventory(), time()
+  -- (key : un autre de tes personnages, d'après ce qu'il attendait à sa dernière connexion)
+  local other = key and key ~= self.charKey
+  local r, now = other and (self.db.inv or {})[key] or not other and self:MyInventory(), time()
+  if type(r) ~= "table" then return nil end
   local o = { list = {}, coming = 0, here = r.mailGold or 0, unknown = 0 }
   for _, s in ipairs(r.sales or {}) do
     if s.eta > now then

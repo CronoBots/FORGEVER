@@ -2126,50 +2126,112 @@ PAGE_FUNCS.attune = function()
   showRows(list, "Aucune harmonisation disponible pour l'instant.")
 end
 
--- Détail d'un personnage (lignes sous le sien) : lieu, expérience et repos, or, réputations, équipement porté
+-- Fiche d'un personnage, en tuiles sous les cartes : à faire, raids, métiers et recharges, état, réputations, équipement
 local CHAR_REP = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
-local function charDetailRows(list, key, c)
-  local m = ns.CharDetail and ns.CharDetail(key) or nil
-  local me = key == ns.charKey
-  if me and ns.SaveCharDetail then pcall(ns.SaveCharDetail, ns); m = ns.CharDetail(key) end
+local RAID_ST = { done = { "Fait", { 1, 0.35, 0.3 } }, started = { "Commencé", { 1, 0.82, 0.3 } }, lock = { "Accès à faire", { 1, 0.82, 0.3 } }, free = { "Libre", { 0.35, 1, 0.45 } }, unknown = { "?", { 0.62, 0.62, 0.62 } } }
+local function profIcon(name)
+  local f = ns.Fold(name)
+  for _, l in ipairs(ns.RECIPE_LINES or {}) do if ns.Fold(l[2]) == f or ns.Fold(ns.RecipeLineLabel(l[1]) or "") == f then return l[3], l[1] end end
+  return "Interface\\Icons\\INV_Misc_Book_08"
+end
+-- Aller faire la chose : pour toi, la page qui en parle ; pour un autre, préparer son équipement (le reste se fait avec lui)
+local function taskGo(v, t)
+  if v.me then
+    if not t.page or not ns.PageOn(t.page) then return nil end
+    return function() if t.att then hub.attOpen[t.att] = true end; ns:ShowHub(t.page) end
+  end
+  if t.kind == "gear" and v.class and ns.PageOn("upgrades") then return function() ns.PlanAs(v.key, "upgrades") end end
+end
+local function charDetailRows(list, v, tasks)
+  local I = "Interface\\Icons\\"
+  local n = 0
+  local function tile(d) n = n + 1; d.key, d.cell, d.cellH, d.draw, d.noWish, d.quality = d.key or ("ct:" .. n), 3, 50, ns._DrawTile, d.noWish ~= false, d.quality or 1; list[#list + 1] = d end
+  list[#list + 1] = { header = v.me and ns.FrEn("À faire maintenant", "To do now") or string.format(ns.FrEn("À faire avec %s", "To do with %s"), v.name), count = #tasks }
+  for _, t in ipairs(tasks) do
+    local go = taskGo(v, t)
+    tile({ key = "task:" .. t.kind, title = t.title, sub = t.sub, icon = t.icon, tileRight = t.right, tileColor = t.color, onClick = go, tipLines = { t.sub, go and (v.me and "Clic : ouvrir la page" or "Clic : planifier pour lui") or nil } })
+  end
+  if #v.raids > 0 then
+    list[#list + 1] = { header = ns.FrEn("Raids de la semaine", "Raids this week"), count = v.raidDone .. " / " .. #v.raids }
+    for _, r in ipairs(v.raids) do
+      local st, sv = RAID_ST[r.st], r.save
+      tile({ key = "craid:" .. r.r.map, title = ns.RaidName(r.r), icon = I .. "INV_Misc_Head_Dragon_01", tileRight = ns.Tr(st[1]), tileColor = st[2],
+        sub = sv and ((sv.k or 0) > 0 and ns.N(sv.d, "boss vaincu", "boss vaincus") .. " / " .. sv.k .. " · " or "") .. ns.FrEn("libre dans ", "free in ") .. ns.SpanText(sv.at - ns.ServerNow())
+          or r.lock and ns.Tr(r.lock.a.name) or r.st == "unknown" and ns.FrEn("connecte-le une fois", "log in with them once") or ns.N(r.r.size, "joueur", "joueurs"),
+        onClick = ns.PageOn("saves") and function() ns:ShowHub("saves") end or nil })
+    end
+  end
+  local profs = v.rec and type(v.rec.profs) == "table" and v.rec.profs or v.more and type(v.more.profs) == "table" and v.more.profs or {}
+  if #profs + #v.cds > 0 then
+    list[#list + 1] = { header = ns.FrEn("Métiers et recharges", "Professions and cooldowns") }
+    for _, p in ipairs(profs) do
+      if type(p) == "table" and ns.isStr(p.n) then
+        local rank, max = tonumber(p.r) or 0, tonumber(p.m) or 300
+        local ic, line = profIcon(p.n)
+        tile({ key = "cprof:" .. p.n, title = ns.Tr(p.n), icon = ic, sub = ns.isStr(p.s) and p.s ~= "" and p.s or rank >= 300 and ns.FrEn("au maximum", "at maximum") or string.format(ns.FrEn("encore %d points", "%d points to go"), math.max(0, 300 - rank)),
+          tileRight = rank .. " / " .. math.max(max, rank), tileColor = rank >= 300 and { 0.35, 1, 0.45 } or nil, part = rank / 300,
+          onClick = v.me and line and ns.PageOn("profs") and function() ns._CraftOpen(line) end or nil })
+      end
+    end
+    for _, c in ipairs(v.cds) do
+      tile({ key = "ccd:" .. c.key, title = c.name, icon = I .. "INV_Misc_PocketWatch_01", sub = c.ready and ns.FrEn("recharge finie", "cooldown over") or date(ns.FrEn("prêt le %d/%m à %H:%M", "ready on %d/%m at %H:%M"), c.e),
+        tileRight = c.ready and ns.FrEn("Prêt", "Ready") or ns.CooldownShortWait(c.e), tileColor = c.ready and { 0.35, 1, 0.45 } or nil })
+    end
+  end
+  -- Son état : lieu et repos, or et ventes, sacs
+  local m = v.more
+  list[#list + 1] = { header = v.me and ns.FrEn("Où tu en es", "Where you stand") or ns.FrEn("Où il en est", "Where they stand") }
+  if m and m.zone then
+    tile({ key = "cplace", title = m.zone, icon = I .. "INV_Misc_Map_01", sub = (m.sub and (m.sub .. " · ") or "") .. (m.resting and ns.Tr("à l'auberge ou en ville") or ns.Tr("en pleine nature")) })
+  end
+  if v.level < 60 and m and ns.isNum(m.xpMax) and m.xpMax > 0 then
+    local rested = v.me and (m.rested or 0) or ns.RestedNow(m) or 0
+    tile({ key = "cxp", title = string.format(ns.FrEn("Expérience : %d / %d", "Experience: %d / %d"), m.xp or 0, m.xpMax), icon = I .. "INV_Misc_PocketWatch_01", part = (m.xp or 0) / m.xpMax,
+      sub = rested > 0 and string.format(ns.FrEn("repos : %d %% d'un niveau%s", "rested: %d %% of a level%s"), math.floor(rested / m.xpMax * 100 + 0.5), v.me and "" or ns.FrEn(" (estimé)", " (estimated)")) or ns.Tr("pas de repos") })
+  end
+  if v.money then
+    local sale = v.sales and v.sales.coming > 0 and ("+ " .. ns.MoneyShort(v.sales.coming) .. ns.FrEn(" de ventes en route", " of sales on the way")) or v.inv and v.inv.ah and #v.inv.ah > 0 and ns.N(#v.inv.ah, ns.FrEn("vente en cours", "auction running"), ns.FrEn("ventes en cours", "auctions running")) or v.me and ns.FrEn("or sur toi", "gold on you") or ns.Tr("or sur lui")
+    tile({ key = "cgold", title = ns.MoneyText(v.money), icon = I .. "INV_Misc_Coin_02", sub = sale, onClick = v.me and ns.PageOn("ah") and function() ns:ShowHub("ah") end or nil })
+  end
+  local inv = v.inv
+  if inv and ns.isNum(inv.free) and ns.isNum(inv.size) and inv.size > 0 then
+    tile({ key = "cbags", title = ns.N(inv.free, ns.FrEn("place libre dans les sacs", "free bag slot"), ns.FrEn("places libres dans les sacs", "free bag slots")), icon = I .. "INV_Misc_Bag_08", titleColor = inv.free < 5 and { 1, 0.5, 0.4 } or nil,
+      sub = ns.isNum(inv.bankFree) and string.format(ns.FrEn("%d à la banque", "%d in the bank"), inv.bankFree) or string.format(ns.FrEn("sur %d", "out of %d"), inv.size), part = (inv.size - inv.free) / inv.size,
+      onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
+  end
   if not m then
-    list[#list + 1] = { indent = 24, title = ns.Tr("Rien de plus pour l'instant"), quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
-      sub = ns.Tr("Le détail arrive à sa prochaine connexion.") }
+    tile({ key = "cmore", title = ns.FrEn("Garder aussi le lieu et l'équipement", "Also keep place and gear"), icon = I .. "INV_Misc_Spyglass_02",
+      sub = ns:ConfortOn("charDetail") and ns.Tr("Le détail arrive à sa prochaine connexion.") or ns.FrEn("Clique pour l'activer", "Click to turn it on"),
+      onClick = not ns:ConfortOn("charDetail") and function() ns:SetConfort("charDetail", true); if ns.SaveCharDetail then pcall(ns.SaveCharDetail, ns) end; ns:ShowHub("chars") end or nil })
     return
-  end
-  if m.zone then
-    list[#list + 1] = { indent = 24, title = m.zone .. (m.sub and (" · " .. m.sub) or ""), quality = 1, icon = "Interface\\Icons\\INV_Misc_Map_01",
-      sub = (m.resting and ns.Tr("à l'auberge ou en ville") or ns.Tr("en pleine nature")) .. (m.t and (" · " .. date("%d/%m %H:%M", m.t)) or "") }
-  end
-  local max = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
-  if (m.level or c.level or 0) < max and ns.isNum(m.xpMax) and m.xpMax > 0 then
-    local rested = me and (m.rested or 0) or ns.RestedNow(m)
-    list[#list + 1] = { indent = 24, title = string.format(ns.FrEn("Expérience : %d / %d", "Experience: %d / %d"), m.xp or 0, m.xpMax), quality = 1,
-      icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", pct = (m.xp or 0) / m.xpMax * 100,
-      sub = rested and rested > 0 and string.format(ns.FrEn("repos : %d %% d'un niveau%s", "rested: %d %% of a level%s"), math.floor(rested / m.xpMax * 100 + 0.5),
-        me and "" or ns.FrEn(" (estimé)", " (estimated)")) or ns.Tr("pas de repos") }
-  end
-  local inv = ns.db.inv and ns.db.inv[key]
-  if inv and ns.isNum(inv.money) and ns.MoneyText then
-    list[#list + 1] = { indent = 24, title = ns.MoneyText(inv.money), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02", sub = ns.Tr("or sur lui") }
   end
   local reps = {}
   for _, f in ipairs(ns.REP_CATALOG or {}) do
     local st = m.reps and m.reps[f.id]
-    if st then reps[#reps + 1] = { name = (ns.FactionName and ns.FactionName(f.id)) or f.en, st = st } end
+    if st and st > 4 then reps[#reps + 1] = { id = f.id, name = (ns.FactionName and ns.FactionName(f.id)) or f.en, st = st } end
   end
-  table.sort(reps, function(a, b) if a.st ~= b.st then return a.st > b.st end return a.name < b.name end)
+  table.sort(reps, function(x, y) if x.st ~= y.st then return x.st > y.st end return x.name < y.name end)
   if #reps > 0 then
-    local bits = {}
-    for _, r in ipairs(reps) do bits[#bits + 1] = r.name .. " (" .. ns.Tr(CHAR_REP[r.st] or "?") .. ")" end
-    list[#list + 1] = { indent = 24, title = ns.Tr("Réputations"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = table.concat(bits, ", ") }
+    list[#list + 1] = { header = ns.Tr("Réputations"), count = #reps }
+    for _, r in ipairs(reps) do
+      tile({ key = "crep:" .. r.id, title = r.name, icon = ns._FactionIcon and ns._FactionIcon(r.id) or I .. "INV_Misc_Note_02", sub = ns.Tr(CHAR_REP[r.st] or "?"), subColor = r.st >= 8 and { 0.35, 1, 0.45 } or r.st >= 7 and { 1, 0.82, 0.3 } or nil,
+        onClick = v.me and ns.PageOn("reps") and function() ns:ShowHub("reps") end or nil })
+    end
   end
   local slots = {}
-  for s in pairs(m.gear or {}) do slots[#slots + 1] = s end
+  for sl in pairs(m.gear or {}) do slots[#slots + 1] = sl end
   table.sort(slots)
-  for _, s in ipairs(slots) do
-    local l = m.gear[s]
-    list[#list + 1] = { indent = 24, link = l, id = ns.GetItemID and ns.GetItemID(l) or nil, sub = ns.Tr("porté") }
+  if #slots > 0 then list[#list + 1] = { header = ns.FrEn("Équipement porté", "Gear worn"), count = #slots } end
+  for _, sl in ipairs(slots) do
+    local l = m.gear[sl]
+    local id = ns.GetItemID and ns.GetItemID(l) or nil
+    local name, _, known = itemName(id)
+    local d = id and ns.DBItem(id)
+    local q = d and d.q or C_Item and C_Item.GetItemQualityByID and select(2, pcall(C_Item.GetItemQualityByID, id)) or 1
+    local col = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[ns.isNum(q) and q or 1]
+    col = col and { col.r, col.g, col.b } or nil
+    tile({ key = "cgear:" .. sl, link = l, id = id, title = name or tostring(l):match("%[(.-)%]") or "?", titleColor = col, edgeColor = col, icon = itemIcon(id), sub = ns.Tr(ns.SLOT_NAMES[sl] or (sl == 4 and "Chemise") or (sl == 19 and "Tabard") or ""),
+      tileRight = d and (d.ilvl or 0) > 0 and tostring(d.ilvl) or nil, noWish = false })
   end
 end
 local CS = {}
@@ -2216,95 +2278,103 @@ local function allGold()
 end
 PAGE_FUNCS.chars = function()
   hub.pageTitle:SetText("Mes personnages")
-  hub.pageSub:SetText("Ceux qui ont lancé l'addon, puis les recharges de leurs métiers. Clic droit : cacher ou oublier un personnage.")
+  hub.pageSub:SetText("Où en est chacun, et quoi faire ensuite. Clic droit : préparer, cacher ou oublier un personnage.")
   clearToolbar()
   local nHidden = 0
   for key in pairs(ns.db.chars or {}) do if ns.CharHidden(key) and key ~= ns.charKey then nHidden = nHidden + 1 end end
-  if nHidden > 0 or CS.hidden then
+  if nHidden == 0 then CS.hidden = false end
+  if nHidden > 0 then
     ns._ToolCheck(1, ns.FrEn("Persos cachés", "Hidden characters") .. " (" .. nHidden .. ")", CS.hidden, function() CS.hidden = not CS.hidden; resetScroll(); ns:ShowHub("chars") end)
       .tip = "Montre les personnages cachés, pour en remettre un dans la liste"
   end
-  local list, chars = {}, {}
-  -- Recharges prêtes de chacun (transmutation, étoffe lunaire…), d'après celles de la page des métiers
-  local ready = {}
-  local okA, all = pcall(ns.AllCooldowns, ns)
-  for _, r in ipairs(okA and type(all) == "table" and all or {}) do
-    if r.mine and select(2, ns:CooldownText(r.e)) then
-      local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
-      ready[r.who] = ready[r.who] or {}
-      table.insert(ready[r.who], lb:match("%[(.-)%]") or lb)
-    end
-  end
-  local planned = ns:PlanForKey()
-  for key, c in pairs(ns.db.chars or {}) do
+  -- (toi : le détail de maintenant)
+  if ns:ConfortOn("charDetail") and ns.SaveCharDetail then pcall(ns.SaveCharDetail, ns) end
+  local okA, cds = pcall(ns.AllCooldowns, ns)
+  local planned, views = ns:PlanForKey(), {}
+  for key in pairs(ns.db.chars or {}) do
     local hid = key ~= ns.charKey and ns.CharHidden(key)
-    if (hid and true or false) == (CS.hidden and true or false) or key == ns.charKey and not CS.hidden then
-      local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
-      local open = CS.open == key
-      -- Métiers et leur rang (fiche lue à sa dernière connexion)
-      local rec = charRec(key)
-      local profs = {}
-      -- (pas encore de fiche : les métiers repris de l'ancien addon, gardés avec son détail)
-      local more = not (rec and type(rec.profs) == "table") and ns.CharDetail and ns.CharDetail(key)
-      for _, p in ipairs(rec and type(rec.profs) == "table" and rec.profs or (more and type(more.profs) == "table" and more.profs) or {}) do
-        if type(p) == "table" and ns.isStr(p.n) then profs[#profs + 1] = p.n .. " " .. (tonumber(p.r) or 0) end
-      end
-      -- Repos : à l'auberge ou en ville à sa dernière connexion (Zzz), toi : maintenant
-      local m = ns.CharDetail and ns.CharDetail(key)
-      local resting
-      if key == ns.charKey then resting = IsResting and IsResting() and true or false else resting = m and m.resting and true or false end
-      local cds = ready[ns.ShortName(key)]
-      local tips = {}
-      if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (key == ns.charKey and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
-      if cds then tips[#tips + 1] = "|cff59ff70" .. ns.Tr("Recharge prête") .. " : " .. table.concat(cds, ", ") .. "|r" end
-      if planned == key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
+    if CS.hidden and hid or not CS.hidden and not hid then
+      local v = ns:CharView(key, okA and type(cds) == "table" and cds or nil)
       -- (toi : le même chiffre que l'accueil et la page Équipement, pour l'objectif choisi)
-      local gearPct = c.pct
-      if key == ns.charKey then local okP, p = pcall(ns.Progress, ns); if okP and type(p) == "table" and ns.isNum(p.pct) then gearPct = p.pct end end
-      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▼ " or "► ") .. ns.ShortName(key)
-          .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
-          .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
-        quality = 1, icon = classIcon(c.class), tipLines = #tips > 0 and tips or nil,
-        sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
-          .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
-          .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
-        right = string.format("%.0f %%", gearPct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0) .. ((c.gs and ns.GearScoreOn()) and ("  " .. ns.GearScoreText(c.gs)) or ""), pct = gearPct,
-        rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,
-        onClick = function() CS.open = (not open) and key or nil; ns:ShowHub("chars") end,
-        onRightClick = key ~= ns.charKey and function() charMenu(key, c) end or nil }
+      v.pct = v.c.pct
+      if v.me then local okP, p = pcall(ns.Progress, ns); if okP and type(p) == "table" and ns.isNum(p.pct) then v.pct = p.pct end end
+      v.hid, v.tasks = hid, ns:CharTasks(v)
+      views[#views + 1] = v
     end
   end
-  table.sort(chars, function(a, b) return a._k > b._k end)
-  local rows, nReady, n60 = {}, 0, 0
-  for _, r in ipairs(chars) do
-    if (tonumber(r._c.level) or 0) >= 60 then n60 = n60 + 1 end
-    local l = ready[ns.ShortName(r._key)]
-    if l then
-      nReady = nReady + #l
-      rows[#rows + 1] = { icon = classIcon(r._c.class), title = ns.ShortName(r._key), sub = table.concat(l, ", "), right = ns.FrEn("Prêt", "Ready"), color = { 0.35, 1, 0.45 },
-        tip = "Clic : son détail", go = function() CS.open = r._key; ns:ShowHub("chars") end }
+  -- Toi d'abord, puis les plus hauts niveaux et les mieux équipés
+  table.sort(views, function(a, b)
+    if a.me ~= b.me then return a.me end
+    if a.level ~= b.level then return a.level > b.level end
+    if (a.c.ilvl or 0) ~= (b.c.ilvl or 0) then return (a.c.ilvl or 0) > (b.c.ilvl or 0) end
+    return a.key < b.key
+  end)
+  local sel
+  for _, v in ipairs(views) do if v.key == CS.open then sel = v end end
+  sel = sel or views[1]
+  local function open(key) return function() CS.open = key; ns:ShowHub("chars") end end
+  local cards, rows, nReady, nRaid = {}, {}, 0, 0
+  for _, v in ipairs(views) do
+    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[v.class]
+    local c, m = v.c, v.more
+    local resting = v.me and IsResting and IsResting() or not v.me and m and m.resting
+    local profs = {}
+    for _, p in ipairs(v.rec and type(v.rec.profs) == "table" and v.rec.profs or m and type(m.profs) == "table" and m.profs or {}) do
+      if type(p) == "table" and ns.isStr(p.n) then profs[#profs + 1] = ns.Tr(p.n) .. " " .. (tonumber(p.r) or 0) end
+    end
+    local ready = 0
+    for _, x in ipairs(v.cds) do if x.ready then ready = ready + 1 end end
+    nReady, nRaid = nReady + ready, nRaid + v.raidTodo
+    local tips = {}
+    if #profs > 0 then tips[#tips + 1] = table.concat(profs, ", ") end
+    if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (v.me and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
+    for _, t in ipairs(v.tasks) do if t.kind ~= "gear" then tips[#tips + 1] = t.title .. (t.sub and (" : " .. t.sub) or "") end end
+    if planned == v.key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
+    local xp = v.level < 60 and m and ns.isNum(m.xpMax) and m.xpMax > 0 and (m.xp or 0) / m.xpMax or nil
+    local first
+    if v.level >= 60 then
+      local known = false
+      for _, r in ipairs(v.raids) do if r.st ~= "unknown" then known = true end end
+      first = { ns.FrEn("Raids de la semaine", "Raids this week"), known and string.format(ns.FrEn("%d fait sur %d", "%d done of %d"), v.raidDone, #v.raids) or "?", v.raidTodo > 0 and { 1, 0.82, 0.3 } or nil }
+    else first = { ns.FrEn("Expérience", "Experience"), xp and (math.floor(xp * 100) .. " %") or "?" } end
+    local spec = ns.SpecOnly(c.spec)
+    local where = v.me and ns.FrEn("En jeu", "Playing now") or ns.AgoText(v.seen)
+    if m and m.zone then where = m.zone .. (v.me and "" or " · " .. where) end
+    cards[#cards + 1] = { key = "char:" .. v.key, title = v.name, rawTitle = true, titleColor = col and { col.r, col.g, col.b } or nil, quality = 1, noWish = true, cell = 2, cellH = 166, draw = ns._DrawChar,
+      icon = v.rec and ns.SpecIcon(v.rec, v.class) or classIcon(v.class), tipLines = #tips > 0 and tips or nil, _key = v.key, resting = resting and true or false, ready = ready,
+      planned = planned == v.key,
+      ch = { race = v.race, sex = v.sex, sub = string.format(ns.FrEn("Niveau %s · %s", "Level %s · %s"), v.level, ns.Tr(spec or "?")),
+        foot = where .. (resting and " · Zzz" or "") .. (planned == v.key and " · " .. ns.Tr("(planifié)") or "") .. (v.hid and (" · " .. (v.hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
+        footColor = planned == v.key and { 1, 0.82, 0.3 } or resting and { 0.55, 0.72, 1 } or nil,
+        big = string.format("iLvl %.0f", c.ilvl or 0), small = v.level >= 60 and ns.isNum(v.pct) and string.format(ns.FrEn("équipement %.0f %%", "gear %.0f%%"), v.pct) or "",
+        facts = { first, { ns.FrEn("Métiers", "Professions"), #profs > 0 and table.concat(profs, " · ") or ns.FrEn("aucun", "none"), ready > 0 and { 0.35, 1, 0.45 } or nil },
+          { ns.FrEn("Or", "Gold"), v.money and ns.MoneyShort(v.money) or "?" } },
+        part = xp, task = v.tasks[1] },
+      onClick = open(v.key), onRightClick = not v.me and function() charMenu(v.key, c) end or nil }
+  end
+  -- Ce qui attend en premier, un personnage après l'autre (jamais trois lignes pour le même tant qu'un autre attend)
+  for i = 1, 3 do
+    for _, v in ipairs(views) do
+      local t = v.tasks[i]
+      if t and t.kind ~= "gear" and #rows < 3 then
+        rows[#rows + 1] = { icon = t.icon, title = t.title, sub = v.name .. (t.sub and (" · " .. t.sub) or ""), right = t.right, color = t.color, tip = "Clic : sa fiche", go = open(v.key) }
+      end
     end
   end
   if not CS.hidden then
-    ns._Hero({ icon = classIcon(select(2, UnitClass("player"))), over = ns.FrEn("Ta famille", "Your roster"), title = ns.N(#chars, ns.FrEn("personnage", "character"), ns.FrEn("personnages", "characters")),
-      line = ns.FrEn("Clique sur un personnage pour son détail", "Click a character for details"), pct = #chars > 0 and n60 / #chars * 100 or nil,
-      stats = { { n60, ns.FrEn("au niveau 60", "at level 60") }, { ns.MoneyShort(allGold()), ns.FrEn("en tout", "in total") }, { nReady, ns.FrEn("recharges prêtes", "cooldowns ready"), nReady > 0 and { 0.35, 1, 0.45 } or nil } },
-      head = ns.FrEn("Recharges prêtes", "Cooldowns ready"), rows = rows, none = ns.FrEn("Aucune recharge prête : transmutation, étoffe lunaire et tamis à sel s'afficheront ici.", "No cooldown ready: transmutes, mooncloth and salt shaker will show up here.") })
+    ns._Hero({ icon = classIcon(select(2, UnitClass("player"))), over = ns.FrEn("Ta famille", "Your roster"), title = ns.N(#views, ns.FrEn("personnage", "character"), ns.FrEn("personnages", "characters")),
+      line = #views > 1 and ns.FrEn("Clique sur un personnage pour voir sa fiche", "Click a character to see their sheet") or ns.FrEn("Connecte tes autres personnages une fois : ils arrivent ici", "Log in with your other characters once: they show up here"),
+      stats = { { ns.MoneyShort(allGold()), ns.FrEn("en tout", "in total") }, { nRaid, ns.FrEn("raids à faire", "raids to do"), nRaid > 0 and { 1, 0.82, 0.3 } or nil, ns.FrEn("raid à faire", "raid to do") },
+        { nReady, ns.FrEn("recharges prêtes", "cooldowns ready"), nReady > 0 and { 0.35, 1, 0.45 } or nil, ns.FrEn("recharge prête", "cooldown ready") } },
+      head = ns.FrEn("Ce qui attend tes personnages", "What is waiting for your characters"), rows = rows, none = ns.FrEn("Rien n'attend : raids faits, recharges lancées, courrier vide.", "Nothing is waiting: raids done, cooldowns used, mailbox empty.") })
   end
-  for _, r in ipairs(chars) do
-    list[#list + 1] = r
-    if CS.open == r._key then charDetailRows(list, r._key, r._c) end
-  end
-  -- Recharges des métiers de tous tes personnages (transmutation, étoffe lunaire, tamis à sel…)
-  local ok, cds = pcall(ns.CooldownRows, ns, nil, true)
-  for _, r in ipairs(ok and cds or {}) do
-    if r.header then r.header = "Recharge · " .. r.header end
-    list[#list + 1] = r
+  local list = cards
+  if sel then
+    hub.selKey = "char:" .. sel.key
+    charDetailRows(list, sel, sel.tasks)
   end
   showRows(list)
 end
-
-
 
 ---------------------------------------------------------------------------
 -- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent

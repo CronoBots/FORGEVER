@@ -72,6 +72,13 @@ function ns:RaidLock(map)
     end
   end
 end
+-- Le même pour un autre de tes personnages, d'après sa fiche (sans l'avancée) ; pas de fiche : on ne sait pas, nil
+function ns:RaidLockOf(char, rec, map)
+  if char == self.charKey then return self:RaidLock(map) end
+  local key = ns.RaidAccessOf(map)
+  if not key or type(rec) ~= "table" or self:AttuneState(key) ~= "open" or ns.AttOf(rec, key) then return nil end
+  for _, a in ipairs(ns.ATTUNEMENTS or {}) do if a.key == key then return { a = a, done = 0, total = 0 } end end
+end
 -- Raids que tu peux faire cette semaine : ouverts, pas encore faits, accès obtenu. Rend la liste, et combien attendent un accès
 function ns:RaidsToDo()
   local out, locked = {}, 0

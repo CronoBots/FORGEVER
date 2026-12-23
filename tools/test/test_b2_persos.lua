@@ -22,16 +22,16 @@ ns.AllCooldowns = function() return { { who = "Alt Nom", mine = true, key = "tr"
 ns:ShowHub("chars")
 local hub = WFOHubFrame
 local alt = find(function(d) return d.key == "char:" .. ALT end)
-check("métiers et leur rang", alt and alt.sub:find("Alchimie 300", 1, true) and alt.sub:find("Herboristerie 285", 1, true), alt and alt.sub)
-check("Zzz : en repos à sa dernière connexion", alt and alt.title:find("Zzz", 1, true), alt and alt.title)
-check("recharge prête : une icône", alt and alt.title:find("INV_Fabric_Moonrag_01", 1, true))
+check("métiers et leur rang", alt and alt.ch.facts[2][2]:find("Alchimie 300", 1, true) and alt.ch.facts[2][2]:find("Herboristerie 285", 1, true), alt and alt.ch.facts[2][2])
+check("Zzz : en repos à sa dernière connexion", alt and alt.ch.foot:find("Zzz", 1, true), alt and alt.ch.foot)
+check("recharge prête : la prochaine chose à faire", alt and alt.ch.task.kind == "cd" and alt.ready == 1, alt and alt.ch.task.kind)
 local tips = alt and alt.tipLines and table.concat(alt.tipLines, " / ") or ""
 check("infobulle : repos et recharge prête (pas celle qui attend)", tips:find("Transmutation : arcanite", 1, true) and tips:find("repos", 1, true) and not tips:find("Étoffe lunaire", 1, true), tips)
 local me = find(function(d) return d.key == "char:" .. ns.charKey end)
-check("toi, hors auberge : pas de Zzz", me and not me.title:find("Zzz", 1, true))
+check("toi, hors auberge : pas de Zzz", me and not me.ch.foot:find("Zzz", 1, true))
 ns.db.charMore[ALT].resting = false; ns:ShowHub("chars")
 alt = find(function(d) return d.key == "char:" .. ALT end)
-check("plus en repos : plus de Zzz", not alt.title:find("Zzz", 1, true))
+check("plus en repos : plus de Zzz", not alt.ch.foot:find("Zzz", 1, true))
 
 -- Sa liste de souhaits : vue et modifiée depuis la page
 ns:Wishlist()[19019] = true
@@ -59,7 +59,7 @@ ns.PlanAs(ALT, "upgrades")
 check("planifier : améliorations de sa classe", hub.page == "upgrades" and hub.topClass == "MAGE", hub.topClass)
 ns:ShowHub("chars")
 alt = find(function(d) return d.key == "char:" .. ALT end)
-check("planifié : marqué dans la liste", alt.title:find("planifié", 1, true), alt.title)
+check("planifié : marqué dans la liste", alt.ch.foot:find("planifié", 1, true) and alt.planned, alt.ch.foot)
 ns.PlanAs(nil, "chars")
 check("arrêter : de nouveau pour toi", ns:PlanForKey() == nil and rawget(hub, "topClass") == nil and not hub.ahFor, tostring(ns:PlanForKey()) .. "|" .. tostring(rawget(hub, "topClass")) .. "|" .. tostring(hub.ahFor))
 -- Un personnage oublié : plus de planification pour lui

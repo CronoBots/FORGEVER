@@ -70,6 +70,7 @@ local function drawWho(c, r, d, w, h)
   for _, k in ipairs(ITEM) do c[k]:Hide() end
   for _, k in ipairs(WHO) do c[k]:Show() end
   c.star:Hide()
+  c.ring:ClearAllPoints(); c.ring:SetSize(82, 82); c.ring:SetPoint("TOP", 0, -20); c.face:SetSize(76, 76) -- (« Mes personnages » les change)
   local col = d.titleColor or { 1, 1, 1 }
   c.plate:SetVertexColor(col[1] * 0.16, col[2] * 0.16, col[3] * 0.16, 1)
   -- Décor de sa race, teinté par la couleur de sa classe ; hors ligne : éteint
@@ -136,6 +137,98 @@ function ns._Card(r, d)
   r.iconHit:Hide()
   c:Show()
 end
+
+---------------------------------------------------------------------------
+-- « Mes personnages » (23/12/2026) : une carte par personnage (portrait et décor de sa race, trois repères, et en bas la
+-- prochaine chose à faire), puis des tuiles pour sa fiche. d.ch : { race, sex, name, sub, foot, big, small, facts = { {
+-- nom, valeur, couleur } }, part, task = { icon, title, right, color } }
+---------------------------------------------------------------------------
+local function charParts(c)
+  if rawget(c, "charP") then return c.charP end
+  local x = { facts = {} }
+  local function keep(t) c.extra[#c.extra + 1] = t; return t end
+  x.strip = keep(c:CreateTexture(nil, "BACKGROUND", nil, 5)); x.strip:SetTexture(WHITE); x.strip:SetPoint("BOTTOMLEFT", 1, 1); x.strip:SetPoint("BOTTOMRIGHT", -1, 1); x.strip:SetHeight(32)
+  x.track = keep(c:CreateTexture(nil, "ARTWORK", nil, 1)); x.track:SetTexture(WHITE); x.track:SetHeight(3); x.track:SetPoint("BOTTOMLEFT", 1, 33); x.track:SetPoint("BOTTOMRIGHT", -1, 33)
+  x.fill = keep(c:CreateTexture(nil, "ARTWORK", nil, 2)); x.fill:SetTexture(WHITE); x.fill:SetHeight(3); x.fill:SetPoint("BOTTOMLEFT", 1, 33)
+  x.icon = keep(c:CreateTexture(nil, "ARTWORK", nil, 3)); x.icon:SetSize(20, 20); x.icon:SetPoint("BOTTOMLEFT", 14, 7); x.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local function line(size, weight) local t = keep(text(c, "GameFontHighlightSmall", size, weight)); t:SetWordWrap(false); t:SetJustifyH("LEFT"); pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1); return t end
+  x.right = line(12, "medium"); x.right:SetJustifyH("RIGHT"); x.right:SetPoint("BOTTOMRIGHT", -14, 11)
+  x.task = line(12, "medium"); x.task:SetPoint("BOTTOMLEFT", 42, 11); x.task:SetPoint("RIGHT", x.right, "LEFT", -10, 0)
+  x.small = line(11); x.small:SetJustifyH("RIGHT"); x.small:SetPoint("TOPRIGHT", -14, -34)
+  for i = 1, 3 do x.facts[i] = { label = line(11), value = line(13, "medium") } end
+  c.charP = x
+  return x
+end
+local function drawChar(c, r, d, w, h)
+  local m, s, x = d.ch, skin(), charParts(c)
+  local col = d.titleColor or { 1, 1, 1 }
+  for _, t in ipairs(c.extra) do t:Show() end
+  c.plate:SetVertexColor(col[1] * 0.10, col[2] * 0.10, col[3] * 0.10, 1)
+  local art = ns.isStr(m.race) and raceArt(c.art, m.race, w, h)
+  c.art:SetShown(art and true or false); c.art:SetAlpha(0.55); pcall(c.art.SetDesaturated, c.art, false)
+  -- (décor assombri : tout le texte reste lisible dessus)
+  c.tint:SetVertexColor(0.03, 0.04, 0.09, 0.62); c.tint:Show()
+  c.ring:ClearAllPoints(); c.ring:SetSize(66, 66); c.ring:SetPoint("TOPLEFT", 14, -12); c.ring:SetVertexColor(col[1], col[2], col[3], 1); c.ring:Show()
+  c.face:SetSize(60, 60); c.face:SetAlpha(1); pcall(c.face.SetDesaturated, c.face, false); c.face:Show()
+  local atlas = ns.isStr(m.race) and GetRaceAtlas and select(2, pcall(GetRaceAtlas, m.race:lower(), m.sex == 3 and "female" or "male"))
+  local okA = ns.isStr(atlas) and pcall(c.face.SetAtlas, c.face, atlas)
+  if not okA then c.face:SetTexture(d.icon); pcall(c.face.SetTexCoord, c.face, 0.08, 0.92, 0.08, 0.92) end
+  c.badge:SetShown(okA and true or false); c.badgeBg:SetShown(okA and true or false)
+  if okA then c.badge:SetTexture(d.icon); pcall(c.badge.SetTexCoord, c.badge, 0.08, 0.92, 0.08, 0.92); c.badge:SetAlpha(1); c.badgeBg:SetVertexColor(0.04, 0.05, 0.1, 1) end
+  c.edge = { col[1] * 0.45, col[2] * 0.45, col[3] * 0.45 }
+  for _, t in ipairs({ c.name, c.sub, c.foot, c.val }) do t:ClearAllPoints(); t:SetAlpha(1) end
+  c.val:SetPoint("TOPRIGHT", -14, -13); c.val:SetJustifyH("RIGHT")
+  for i, t in ipairs({ c.name, c.sub, c.foot }) do t:SetJustifyH("LEFT"); t:SetPoint("TOPLEFT", 96, -14 - (i == 1 and 0 or 5 + (i - 1) * 16)); t:SetWidth(w - 96 - 110) end
+  ns.SetShownText(c.name, d.title or ""); c.name:SetTextColor(col[1], col[2], col[3], 1)
+  ns.SetShownText(c.sub, m.sub or ""); c.sub:SetTextColor(rgb(s.text))
+  ns.SetShownText(c.foot, m.foot or ""); c.foot:SetTextColor(rgb(m.footColor or s.muted))
+  c.val:SetText(m.big or ""); c.val:SetTextColor(rgb(s.text))
+  ns.SetShownText(x.small, m.small or ""); x.small:SetTextColor(rgb(s.muted))
+  local fw = (w - 28) / 3
+  for i, f in ipairs(x.facts) do
+    local e = m.facts[i]
+    for k, t in pairs(f) do t:ClearAllPoints(); t:SetPoint("TOPLEFT", 14 + (i - 1) * fw, k == "label" and -90 or -106); t:SetWidth(fw - 10) end
+    ns.SetShownText(f.label, e and e[1] or ""); f.label:SetTextColor(rgb(s.muted))
+    ns.SetShownText(f.value, e and e[2] or ""); f.value:SetTextColor(rgb(e and e[3] or s.text))
+  end
+  x.strip:SetVertexColor(0.02, 0.03, 0.07, 0.78)
+  for _, t in ipairs({ x.track, x.fill }) do t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", 1, 33) end
+  x.track:SetPoint("BOTTOMRIGHT", -1, 33)
+  x.track:SetShown(m.part ~= nil); x.fill:SetShown((m.part or 0) > 0)
+  x.track:SetVertexColor(1, 1, 1, 0.08); x.fill:SetVertexColor(rgb(accent()))
+  if m.part then x.fill:SetWidth(math.max(2, (w - 2) * math.min(1, m.part))) end
+  local k = m.task
+  x.icon:SetShown(k ~= nil)
+  if k then x.icon:SetTexture(k.icon) end
+  ns.SetShownText(x.task, k and k.title or ""); x.task:SetTextColor(rgb(s.text))
+  ns.SetShownText(x.right, k and k.right or ""); x.right:SetTextColor(rgb(k and k.color or s.text))
+end
+ns._DrawChar = drawChar
+-- Tuile de sa fiche : image, nom, une ligne, une valeur à droite (d.tileRight, d.tileColor), une barre (d.part)
+local function drawTile(c, r, d, w)
+  local s = skin()
+  local x = charParts(c)
+  c.plate:SetVertexColor(rgb(ns._Tones().row))
+  local q = d.edgeColor or s.border
+  c.ib:ClearAllPoints(); c.ib:SetSize(36, 36); c.ib:SetPoint("LEFT", 8, 0); c.ib:SetVertexColor(q[1], q[2], q[3], 1); c.ib:Show()
+  c.ic:SetSize(32, 32); c.ic:SetTexture(d.icon); c.ic:Show()
+  for _, t in ipairs({ c.name, c.sub, c.foot, c.val }) do t:ClearAllPoints(); t:SetAlpha(1) end
+  c.foot:SetText("")
+  c.val:SetPoint("RIGHT", -10, 0); c.val:SetJustifyH("RIGHT")
+  ns.SetShownText(c.val, d.tileRight or ""); c.val:SetTextColor(rgb(d.tileColor or s.text))
+  local vw = c.val:GetStringWidth(); vw = (d.tileRight or "") ~= "" and (ns.isNum(vw) and vw or 60) + 8 or 0
+  for _, t in ipairs({ c.name, c.sub }) do t:SetJustifyH("LEFT"); t:SetWidth(math.max(40, w - 52 - 10 - vw)) end
+  c.name:SetPoint("TOPLEFT", 52, -9); c.sub:SetPoint("TOPLEFT", 52, -28)
+  ns.SetShownText(c.name, d.title or ""); c.name:SetTextColor(rgb(d.titleColor or s.text))
+  ns.SetShownText(c.sub, d.sub or ""); c.sub:SetTextColor(rgb(d.subColor or s.muted))
+  if d.part then
+    for _, t in ipairs({ x.track, x.fill }) do t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", 1, 1) end
+    x.track:SetPoint("BOTTOMRIGHT", -1, 1)
+    x.track:SetVertexColor(1, 1, 1, 0.08); x.track:Show(); x.fill:SetVertexColor(rgb(accent())); x.fill:SetShown(d.part > 0)
+    x.fill:SetWidth(math.max(2, (w - 2) * math.min(1, d.part)))
+  end
+end
+ns._DrawTile = drawTile
 
 ---------------------------------------------------------------------------
 -- La fiche en tête d'une page (23/12/2026, « je veux cette qualité pour tous les onglets, menus et sous-menus », après
