@@ -22,6 +22,7 @@
 	<Binding name="FORGEVER_FOOD" category="FORGEVER">FORGEVER_Key("food")</Binding>
 	<Binding name="CLICK FORGEVERObjetQuete:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERPecheMode:LeftButton" category="FORGEVER"/>
+	<Binding name="CLICK FORGEVERDesenchanter:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou1:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou2:LeftButton" category="FORGEVER"/>
 </Bindings>

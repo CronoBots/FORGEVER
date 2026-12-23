@@ -63,9 +63,21 @@ FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : |cffffffff|Hitem:11084::::::
 BAG[3] = {}; FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
 check("objet parti : le suivant est prêt", b:GetAttribute("type1") == "spell" and b:GetAttribute("target-slot") == 8, b:GetAttribute("target-slot"))
 check("total des composants obtenus", (w.right:GetText() or ""):find("90", 1, true), w.right:GetText())
+-- (24/12/2026) total depuis toujours, par personnage
+local T = ns._DisenchantTotal()
+check("depuis toujours : un objet compté, avec sa valeur", T.n == 1 and T.value > 0 and (w.foot:GetText() or ""):find("Depuis toujours : 1 objet · +", 1, true), tostring(T.n) .. " / " .. tostring(w.foot:GetText()))
 FireEvent("UNIT_SPELLCAST_START", "player", "guid", 13262); RunTimers()
 FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "guid", 13262); RunTimers()
 check("sort interrompu : le même objet revient", w.first.x.id == 900008 and b:GetAttribute("type1") == "spell")
+check("sort interrompu : rien de compté", ns._DisenchantTotal().n == 1)
+-- (24/12/2026) « plus tard » : clic droit, cet exemplaire attend la prochaine ouverture
+w.first:GetScript("OnMouseUp")(w.first, "LeftButton"); RunTimers()
+check("clic gauche sur la ligne : rien", w.first.x.id == 900008)
+w.first:GetScript("OnMouseUp")(w.first, "RightButton"); RunTimers()
+check("clic droit : passé, le suivant est prêt", w.first.x.id == 900001 and b:GetAttribute("target-slot") == 1 and (w.foot:GetText() or ""):find("1 objet remis à plus tard", 1, true), tostring(w.first.x and w.first.x.id) .. " / " .. tostring(w.foot:GetText()))
+ns:DisenchantToggle(false); ns:DisenchantToggle(); RunTimers()
+check("fenêtre rouverte : il est de nouveau proposé, le total est gardé", w.first.x.id == 900008 and ns._DisenchantTotal().n == 1 and not (w.foot:GetText() or ""):find("plus tard", 1, true), w.first.x.id)
+check("touche : nommée dans les raccourcis du jeu", type(_G["BINDING_NAME_CLICK FORGEVERDesenchanter:LeftButton"]) == "string")
 
 -- Le jeu refuse l'objet
 SPELL_FAILED_CANT_BE_DISENCHANTED_SKILL = "Votre compétence d'enchantement est trop basse."

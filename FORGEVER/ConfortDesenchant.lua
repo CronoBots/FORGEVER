@@ -35,6 +35,22 @@ ns.ConfortDefine("metiers", "Désenchanter", {
 -- Ce qui peut partir
 ---------------------------------------------------------------------------
 local refused = {} -- [numéro d'objet] : le jeu a dit non (pas désenchantable, compétence trop basse)
+-- 24/12/2026, trois ajouts (idées de l'addon « Disenchantry », MIT, voir NOTICE.md ; code écrit pour FORGEVER) :
+-- « plus tard » (clic droit sur une ligne : cet exemplaire attend la prochaine ouverture), le total depuis toujours
+-- (par personnage), et une touche à choisir dans les raccourcis du jeu : un appui = un clic sur le bouton, un objet.
+local skipped = {} -- [sac:case:lien] : passé pour cette fois
+local function skipKey(x) return x.bag .. ":" .. x.slot .. ":" .. x.link end
+_G["BINDING_NAME_CLICK FORGEVERDesenchanter:LeftButton"] = ns.FrEn("Désenchanter l'objet prêt (fenêtre ouverte)", "Disenchant the ready item (window open)")
+-- Total depuis toujours, par personnage : { n = objets désenchantés, value = valeur des composants reçus }
+local function total()
+  local c = ns.ConfortChar and ns.ConfortChar()
+  if type(c) ~= "table" then return nil end
+  if type(c.disTotal) ~= "table" then c.disTotal = { n = 0, value = 0 } end
+  local t = c.disTotal
+  t.n, t.value = ns.isNum(t.n) and t.n or 0, ns.isNum(t.value) and t.value or 0
+  return t
+end
+ns._DisenchantTotal = total -- (tests)
 local function slotLink(bag, slot)
   local i = ask(C_Container and C_Container.GetContainerItemInfo, bag, slot)
   if type(i) == "table" then return str(i.hyperlink), i.isLocked == true end
@@ -96,6 +112,7 @@ local function tip(self)
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, x.link) then GameTooltip:SetText(x.link) end
   ns.TrAdd2(GameTooltip, "Ses composants, en moyenne", valueText(x), 1, 0.82, 0, 1, 1, 1)
   if x.sale >= 1 then ns.TrAdd2(GameTooltip, "S'il est vendu", money(x.sale), 1, 0.82, 0, 1, 1, 1) end
+  ns.TrAdd(GameTooltip, "Clic droit : plus tard", 0.65, 0.65, 0.68)
   GameTooltip:Show()
 end
 local function line(parent, size)
@@ -116,6 +133,11 @@ local function line(parent, size)
     r.right:ClearAllPoints(); r.right:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 0); r.right:SetJustifyH("LEFT")
   end
   r:SetScript("OnEnter", tip); r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- (clic droit : cet exemplaire attend la prochaine ouverture de la fenêtre)
+  r:SetScript("OnMouseUp", function(self, b)
+    if b ~= "RightButton" or not self.x or not calm() then return end
+    skipped[skipKey(self.x)] = true; GameTooltip:Hide(); update()
+  end)
   return r
 end
 local function fill(r, x)
@@ -163,7 +185,10 @@ local function place()
 end
 -- Le sort est parti : on attend que l'objet quitte sa case (au plus 8 s après le départ du sort, si tu tardes à ramasser les composants)
 local function waiting()
-  if busy and (now() - busy.t > 8 or slotLink(busy.bag, busy.slot) ~= busy.link) then busy = false end
+  if busy and slotLink(busy.bag, busy.slot) ~= busy.link then
+    local t = total(); if t then t.n = t.n + 1 end -- (l'objet a quitté sa case : un de plus)
+    busy = false
+  elseif busy and now() - busy.t > 8 then busy = false end
   return busy and true or false
 end
 function update()
@@ -175,18 +200,25 @@ function update()
   list, better = ns:DisenchantList()
   local wait = waiting()
   if wait then for i, x in ipairs(list) do if x.bag == busy.bag and x.slot == busy.slot then table.remove(list, i) break end end end
+  local later = 0
+  for i = #list, 1, -1 do if skipped[skipKey(list[i])] then table.remove(list, i); later = later + 1 end end
   local x = list[1]
   fill(win.first, x)
-  ns.SetShownText(win.say, not x and ns.Tr(#better > 0 and "Plus rien à désenchanter : le reste se vend mieux." or "Plus rien à désenchanter dans tes sacs.") or "")
+  ns.SetShownText(win.say, not x and ns.Tr(later > 0 and "Plus rien pour cette fois." or #better > 0 and "Plus rien à désenchanter : le reste se vend mieux." or "Plus rien à désenchanter dans tes sacs.") or "")
   for i, r in ipairs(win.rows) do fill(r, list[i + 1]) end
   local more = math.max(0, #list - 1)
   win.next:SetText(more > 0 and ns.FrEn("Ensuite", "Next") .. " · " .. more or ""); win.next:SetTextColor(0.65, 0.65, 0.68)
   local foot = {}
-  if #better > 0 and x then foot[1] = ns.N(#better, "objet laissé de côté : il se vend mieux", "objets laissés de côté : ils se vendent mieux") end
-  win.foot:SetText(foot[1] or ""); win.foot:SetTextColor(0.65, 0.65, 0.68)
+  if #better > 0 and x then foot[#foot + 1] = ns.N(#better, "objet laissé de côté : il se vend mieux", "objets laissés de côté : ils se vendent mieux") end
+  if later > 0 then foot[#foot + 1] = ns.N(later, "objet remis à plus tard", "objets remis à plus tard") end
+  local all = total()
+  if all and all.n > 0 then
+    foot[#foot + 1] = ns.Tr("Depuis toujours :") .. " " .. ns.N(all.n, "objet", "objets") .. (all.value >= 1 and " · +" .. money(all.value) or "")
+  end
+  win.foot:SetText(table.concat(foot, "\n")); win.foot:SetTextColor(0.65, 0.65, 0.68)
   win.right:SetText(got.value >= 1 and "+" .. money(got.value) or got.n > 0 and "+" .. got.n or "")
   local shown = math.min(MAX, more)
-  win:SetHeight(x and (108 + (shown > 0 and 18 + shown * ROW or 0) + (foot[1] and 22 or 0)) or 68)
+  win:SetHeight((x and (108 + (shown > 0 and 18 + shown * ROW or 0)) or 68) + (#foot > 0 and 6 + 16 * #foot or 0))
   win:Paint(); win:Show()
   button.x = x or false
   if x and not wait then
@@ -217,7 +249,12 @@ f:SetScript("OnEvent", function(_, ev, a, b, c)
   elseif not calm() then return -- (en combat, la fenêtre est cachée et le jeu cache ces valeurs)
   elseif ev == "CHAT_MSG_LOOT" then
     local id, _, n = ns.LootMessage(a)
-    if id and busy and (ns.DIS_MATS or {})[id] then got.n = got.n + n; got.value = got.value + (num(ns:AHPrice(id)) or 0) * n; later() end
+    if id and busy and (ns.DIS_MATS or {})[id] then
+      local v = (num(ns:AHPrice(id)) or 0) * n
+      got.n = got.n + n; got.value = got.value + v
+      local t = total(); if t then t.value = t.value + v end
+      later()
+    end
   elseif ev == "UI_ERROR_MESSAGE" then
     -- (le jeu refuse cet objet : il ne revient pas, le suivant est prêt)
     local x = button and button.x
@@ -240,6 +277,7 @@ function ns:DisenchantToggle(on)
     return
   end
   got.n, got.value = 0, 0
+  skipped = {}
   if not ns.DIS_MATS then
     ns.DIS_MATS = {}
     for _, g in ipairs(ns.DISENCHANT_GREEN) do ns.DIS_MATS[g[2]] = true; ns.DIS_MATS[g[5]] = true; if g[8] then ns.DIS_MATS[g[8]] = true end end

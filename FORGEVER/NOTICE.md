@@ -122,7 +122,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   code écrit pour FORGEVER.
 - **Désenchantement (ConfortCadresData.lua)** : la liste des baguettes d'enchanteur que le jeu refuse de désenchanter
   vient de l'addon « Disenchantry » de x_Raven_x, licence MIT (« Copyright (c) 2026 x_Raven_x », « Copyright (c) 2026
-  Rakuga »).
+  Rakuga »). Du même addon, des idées seulement (ConfortDesenchant.lua, code écrit pour FORGEVER) : remettre un objet à
+  plus tard, le total depuis toujours et la touche de raccourci.
 - **Crâne de l'aperçu des drains (ConfortDrains.lua)** : le montage qui laisse le jeu comparer la vie cachée d'un monstre à
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER. Du même
