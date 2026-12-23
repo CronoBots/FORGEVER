@@ -108,6 +108,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   (Fusionpit), version WoW Forever, licence MIT (texte ci-dessous). Règle de prix de Forever (10 % à Honoré, 10 % de plus
   au grade 3 en JcJ) relevée par What's Training (Pricing.lua). Générés par tools/gen_trainer_extra.lua et
   tools/gen_recipe_quest_givers.lua.
+- **Variantes des objets à enchantement aléatoire (VariantesData.lua)** : arbres de variantes, parts de budget et noms
+  (« de la chouette »…) lus dans les tables du client WoW Forever sur [wago.tools](https://wago.tools) (ItemXBonusTree,
+  ItemBonusTreeNode, ItemBonus, ItemNameDescription, RandPropPoints) ; valeurs contrôlées sur les infobulles de
+  [Wowhead Forever](https://www.wowhead.com/forever). Généré par tools/gen_variantes.py.
 - **Crâne de l'aperçu des drains (ConfortDrains.lua)** : le montage qui laisse le jeu comparer la vie cachée d'un monstre à
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER.

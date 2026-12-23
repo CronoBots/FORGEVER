@@ -19,6 +19,7 @@ TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
 ItemResistData.lua
+VariantesData.lua
 BisData.lua
 LevelWeightsData.lua
 BisConsensus.lua
@@ -34,6 +35,7 @@ Locale.lua
 QuestNames.lua
 QuestItemLevelsData.lua
 Core.lua
+Variantes.lua
 Items.lua
 Enchants.lua
 EnchantEffectsData.lua

@@ -717,7 +717,15 @@ local function info(link)
     }
     -- Suffixe aléatoire (« … du singe ») : stats propres à cet exemplaire, à lire sur le client
     local suffix = tonumber(link:match("item:%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)") or "") or 0
-    if i.id and suffix == 0 and ns.DBItem then i.db = ns.DBItem(i.id) end
+    -- Dans Forever la variante est une liste de bonus du lien (Variantes.lua) : connue, ses caractéristiques s'ajoutent à
+    -- celles de la base ; inconnue sur un objet à variantes, tout se lit sur le client
+    local plain = suffix == 0
+    if plain and i.id and ns.VariantOfLink then
+      local okV, list, bonus = pcall(ns.VariantOfLink, link, i.id)
+      if okV and list then i.var = list
+      elseif okV and bonus and ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[i.id] then plain = false end
+    end
+    if i.id and plain and ns.DBItem then i.db = ns.DBItem(i.id) end
     if i.db then i.loc = i.loc or i.db.loc; i.ilvl = i.db.ilvl; i.sub = i.sub or i.db.sub end
   end
   remember(link, i)
@@ -1577,7 +1585,18 @@ function ns:GetItemStatTable(link)
   if t then return t, t._raw end
   -- Base intégrée (fichiers du jeu) : mêmes valeurs pour l'objet porté, en sac ou à aller chercher
   local i = info(link)
-  if i and i.db then return i.db.stats, nil end
+  if i and i.db and not i.var then return i.db.stats, nil end
+  if i and i.db then
+    -- Objet à variante (« de la chouette ») : les caractéristiques de la base plus celles de sa variante
+    local vs = ns.VariantStats and ns.VariantStats(i.id, i.var)
+    if vs then
+      t = {}
+      for k, v in pairs(i.db.stats) do t[k] = v end
+      for k, v in pairs(vs) do t[k] = (t[k] or 0) + v end
+      remember(link, nil, t)
+      return t, nil
+    end
+  end
   if not GetItemStatsF then return nil end
   local ok, raw = pcall(GetItemStatsF, link)
   if not ok or type(raw) ~= "table" then return nil end
@@ -1617,6 +1636,11 @@ function ns:ScoreItem(link, opts)
   end
   local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local w = self:GetWeights(key)
+  -- Objet de la base à enchantement aléatoire : noté avec sa meilleure variante pour cette spé (Variantes.lua)
+  if ns.VariantBest and link:sub(1, 4) == "wfo:" then
+    local vb = ns.VariantBest(self, tonumber(link:sub(5)), key, w)
+    if vb then stats = vb.merged end
+  end
   local equipLoc = ns.GetEquipLoc(link)
   -- Arme de jet portée par un chasseur : ne compte pas (n'importe quel arc, fusil ou arbalète la remplace)
   if ns.IsExcludedLoc(equipLoc) then scoreCache[ck] = 0; return 0, itemStats[link] end

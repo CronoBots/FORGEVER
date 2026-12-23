@@ -1839,7 +1839,18 @@ local function rowOnEnter(self)
   elseif d.link then GameTooltip:SetHyperlink(d.link)
   elseif d.hyper then GameTooltip:SetHyperlink(d.hyper)
   elseif d.spellID then GameTooltip:SetSpellByID(d.spellID)
-  elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
+  elseif d.id then
+    -- La variante retenue pour toi, sinon l'objet nu (lien refusé par le jeu, ou infobulle restée vide)
+    local okV = d._vlink and pcall(GameTooltip.SetHyperlink, GameTooltip, d._vlink)
+    if okV then
+      local okN, n = pcall(GameTooltip.NumLines, GameTooltip)
+      okV = okN and ns.isNum(n) and n > 0
+    end
+    if not okV then GameTooltip:SetHyperlink("item:" .. d.id) end
+    if d._vlink then
+      ns.TrAdd(GameTooltip, ns.FrEn("Enchantement au hasard : gain compté avec la meilleure variante pour toi", "Random enchantment: gain counted with the best variant for you")
+        .. (d._vcount and d._vcount > 1 and ns.FrEn(" (une sur ", " (one of ") .. d._vcount .. ")" or "") .. ".", 0.6, 0.8, 1, true)
+    end
   elseif d.tip then ns.TrAdd(GameTooltip, d.tip, 1, 1, 1, true) end
   local extra = type(d.extraTip) == "function" and d.extraTip() or d.extraTip
   if extra then ns.TrAdd(GameTooltip, extra, 0.6, 0.8, 1, true) end
@@ -2098,7 +2109,17 @@ local function fillRow(r, d)
   if rawget(r, "ribbon") then r.ribbon:Hide() end
   r:EnableMouse(true)
   local name, q
-  if d.title then name, q = d.title, d.quality or 1 else name, q = itemName(d.id, d.link) end
+  if d.title then name, q = d.title, d.quality or 1
+  else
+    -- Objet à enchantement aléatoire de la base : sa meilleure variante pour toi (ou pour la spé de la ligne, d.vkey), nommée
+    -- comme en jeu (« … de la chouette ») ; le survol montre cette variante-là
+    local vlink, vsuf, vb
+    if d.id and not d.link and ns.VariantRow then vlink, vsuf, vb = ns:VariantRow(d.id, d.vkey) end
+    d._vlink, d._vcount = vlink, vb and vb.count or nil
+    name, q = itemName(d.id, d.link or vlink)
+    -- (le jeu écrit l'apostrophe courbe, les données la droite : comparer sans elle)
+    if vsuf and ns.isStr(name) and not name:gsub("’", "'"):find(vsuf, 1, true) then name = name .. " " .. vsuf end
+  end
   -- badge : insigne d'un rang JcJ (dessin du jeu, sans rognage)
   if d.badge then ns.PvPBadge(r.icon, d.badge, d.horde)
   else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end

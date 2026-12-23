@@ -149,6 +149,8 @@ local function worn()
     local ok, link = pcall(GetInventoryItemLink, "player", slot)
     local id = ok and linkId(link)
     if id then noteItem(id) end
+    -- (objet à variante : ses caractéristiques calculées, comparées à celles du jeu)
+    if id and ns.VariantCheck then pcall(ns.VariantCheck, link) end
   end
 end
 
@@ -251,6 +253,9 @@ function ns.CheckReport()
   for id, v in pairs(c.item or {}) do
     local d = ns.DBItem(id)
     if d then out[#out + 1] = string.format("item %d · iLvl|req %s|%s · %s", id, tostring(d.ilvl), tostring(d.req or 0), tostring(v)) end
+  end
+  for k, v in pairs(type(c.variants) == "table" and c.variants.bad or {}) do
+    out[#out + 1] = string.format("variant %s · calc/jeu %s", tostring(k), tostring(v))
   end
   for npc, e in pairs(c.beast or {}) do
     out[#out + 1] = string.format("beast %s · %s (%s) %s-%s · %s", tostring(npc), tostring(e.name or "?"), tostring(e.fam), tostring(e.lo), tostring(e.hi),

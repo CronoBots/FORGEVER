@@ -217,10 +217,12 @@ function ns:LighterArmor(link)
   return sub < best
 end
 
--- Vert du monde sans autre bonus que son armure : ses stats viennent de l'enchantement aléatoire, inconnues avant de
--- l'avoir trouvé. Rien à classer ni à aller chercher (même règle dans le tri rapide ci-dessous).
+-- Vert du monde sans autre bonus que son armure, et dont on ne connaît pas les variantes : rien à classer ni à aller
+-- chercher (même règle dans le tri rapide ci-dessous). Celui dont les variantes sont connues (VariantesData.lua) est classé
+-- avec sa meilleure variante.
 local function bareDrop(d)
   if d.src ~= "w" or d.cls ~= 4 or (d.dps or 0) > 0 then return false end
+  if ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[d.id] then return false end
   local st = d.stats
   return st ~= nil and st.ARMOR ~= nil and next(st) == "ARMOR" and next(st, "ARMOR") == nil
 end
@@ -229,10 +231,11 @@ end
 -- niveau (sans source, emplacement inconnu, niveau requis, classes, type d'armure ou d'arme). Les pièces retenues
 -- passent ensuite les contrôles complets (CanWear…) : mêmes listes qu'avant, sans garder en mémoire les ~4 500
 -- fiches lues pour rien à chaque connexion.
-local function rawMayWear(raw, class, maxLevel)
+local function rawMayWear(raw, class, maxLevel, id)
   if type(raw) ~= "string" then return true end
   if raw:sub(-1) == "|" then return false end -- 15e champ (source) vide
-  if raw:find("^[^|]*|4|.*|ARMOR=%d+||||||w$") then return false end -- vert du monde sans autre bonus que son armure
+  -- vert du monde sans autre bonus que son armure, aux variantes inconnues
+  if not (id and ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[id]) and raw:find("^[^|]*|4|.*|ARMOR=%d+||||||w$") then return false end
   local loc, cls, sub, req, mask = raw:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|[^|]*|[^|]*|([^|]*)|")
   local bit = CLASS_BIT[class]
   if not loc or not bit then return true end -- format ou classe inattendus : lecture complète
@@ -854,7 +857,7 @@ function ns:WearableIndex()
   idx = { level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
   local pre = not ns._noRawFilter
   for id, raw in pairs(ns.ITEMS_DB or {}) do
-    local d = (not pre or rawMayWear(raw, p.class, p.level)) and ns.DBItem(id)
+    local d = (not pre or rawMayWear(raw, p.class, p.level, id)) and ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
     -- Objet JcJ dont le rang requis n'est pas atteint : pas « disponible maintenant »
     if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d) and ns.LevelToGet(d) <= p.level and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
@@ -870,7 +873,7 @@ end
 -- Base du classement : tout l'équipement du jeu sorti à ce jour que ta classe peut porter au niveau maximum
 -- (sans tenir compte de ton niveau, de ton rang JcJ ni de ce que tu portes) : un classement fixe pour la spé
 local function rankAdd(self, idx, id, raw)
-  local d = (ns._noRawFilter or rawMayWear(raw, idx.class, idx.maxLvl)) and ns.DBItem(id)
+  local d = (ns._noRawFilter or rawMayWear(raw, idx.class, idx.maxLvl, id)) and ns.DBItem(id)
   if d and d.loc and d.src ~= "" and not bareDrop(d) and self:CanWear(d, idx.maxLvl) and self:IsOpen(d, idx.today) then
     local l = idx.byLoc[d.loc]
     if not l then l = {}; idx.byLoc[d.loc] = l end
@@ -1399,12 +1402,13 @@ function ns:LevelTop(class, key, lo, hi)
   local w = ns._WeightsAt(key, hi, base) or base
   local by, today = {}, ns.ContentToday()
   for id, raw in pairs(ns.ITEMS_DB or {}) do
-    local d = (ns._noRawFilter or rawMayWear(raw, class, hi)) and ns.DBItem(id)
+    local d = (ns._noRawFilter or rawMayWear(raw, class, hi, id)) and ns.DBItem(id)
     if d and d.loc and d.src ~= "" and not bareDrop(d) and ns.ClassCanWear(d, class, hi) and self:IsOpen(d, today) then
       local lvl = ns.LevelToGet(d)
       local fac = self:PlayerInfo().faction
       if lvl >= lo and lvl <= hi and (d.fac == 0 or fac == 0 or d.fac == fac) then
-        local s = self:StatsScore(d.stats, key, w)
+        local vb = ns.VariantBest and ns.VariantBest(self, d.id, key, w)
+        local s = self:StatsScore(vb and vb.merged or d.stats, key, w)
         if s >= 0.05 then by[d.loc] = by[d.loc] or {}; table.insert(by[d.loc], { d = d, s = s }) end
       end
     end

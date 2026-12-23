@@ -481,12 +481,23 @@ end
 -- Suffixe d'un lien pour l'hôtel des ventes ; nil : objet ordinaire, ou correspondance pas encore apprise
 -- Les deux numérotations se suivent (bonus 12725 → suffixe 14305, 12730 → 14310) : deux correspondances apprises qui
 -- donnent le même écart suffisent pour les autres, si cette variante de l'objet a vraiment été vue en vente.
+-- Numéro que l'hôtel des ventes donne à la variante d'un lien. D'abord ce que tes relevés ont vu ; sinon les tables du jeu
+-- (VariantesData.lua : le numéro du nom de la variante ; 38 variantes apprises en jeu sur 38 identiques, 23/12/2026) ;
+-- sinon l'écart constant entre les deux numéros, quand les relevés n'en montrent qu'un.
+local function tableSuffix(link)
+  local vid = ns.isStr(link) and tonumber(link:match("item:(%d+)"))
+  local vlist = vid and ns.VariantOfLink and ns.VariantOfLink(link, vid)
+  if not vlist then return nil end
+  for _, v in ipairs(ns.VariantsOf(vid) or {}) do if v.list == vlist then return v.name end end
+end
 local function suffixOf(link)
   local b = bonusOf(link)
   local known = b and ns.db and ns.db.ahSuffix
-  if not known then return nil end
-  local s = known[b]
+  local s = known and known[b]
   if s then return s ~= 0 and s or nil end
+  local ts = tableSuffix(link)
+  if ts then return ts end
+  if not known then return nil end
   local gap, n = nil, 0
   for k, v in pairs(known) do
     if v ~= 0 then
@@ -498,6 +509,7 @@ local function suffixOf(link)
   local data = id and ns.db.ah and ns.db.ah[realmKey()]
   return data and ns._AHVariantPrice(data, tonumber(id), b + gap) and b + gap or nil
 end
+ns._AHSuffix = suffixOf -- (tests)
 -- Variante la moins chère de chaque objet (à sa dernière lecture) : la réponse prudente quand on ne sait pas laquelle
 -- c'est. Le 11/12/2026, une hache ramassée à 10 pa s'affichait 65 pa, le prix d'une autre variante.
 -- cheap[objet] = { v = ses variantes, p = prix, h = heure }, refait quand la chaîne de l'objet a changé
