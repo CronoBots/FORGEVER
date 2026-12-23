@@ -21,7 +21,7 @@ GetTime = function() return now end
 local tick
 C_Timer.NewTicker = function(_, fn) tick = fn; return { Cancel = function() tick = nil end } end
 local HB = CreateFrame("StatusBar")
-local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "namePlateUnitToken", "nameplate1")
+local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "unitToken", "nameplate1")
 C_NamePlate = { GetNamePlateForUnit = function(u) return (u == "nameplate1" or u == "target") and PLATE or nil end, GetNamePlates = function() return { PLATE } end }
 TargetFrame = nil
 -- Vie cachée par le jeu : la moindre comparaison serait une erreur
@@ -65,6 +65,27 @@ FireEvent("UNIT_AURA", "nameplate1"); check("débuff caché, rien lancé : rien 
 DESC[13555] = nil; FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555)
 check("débuff caché : d'après ton sort", looks.nameplate1 and looks.nameplate1.hp._v == 500, looks.nameplate1 and looks.nameplate1.hp._v)
 now = now + 16; tick(); check("terminé : retiré, plus de vérification", looks.nameplate1 == nil and tick == nil)
+-- Deux monstres, débuffs cachés : chacun garde le sien quand tu changes de cible, ou quand sa barre de nom s'en va un instant
+local HB2 = CreateFrame("StatusBar")
+local PLATE2 = CreateFrame("Frame"); rawset(PLATE2, "UnitFrame", { healthBar = HB2 }); rawset(PLATE2, "unitToken", "nameplate2")
+local THB = CreateFrame("StatusBar"); TargetFrame = CreateFrame("Frame"); rawset(TargetFrame, "healthbar", THB)
+local plates, aim = { nameplate1 = PLATE, nameplate2 = PLATE2 }, "nameplate1"
+C_NamePlate.GetNamePlateForUnit = function(u) return plates[u == "target" and aim or u] end
+for _, hidden in ipairs({ false, true }) do -- (GUID lisible, puis caché lui aussi)
+  local how = hidden and " (GUID caché)" or ""
+  UnitGUID = function(u) if hidden then return SECRET end u = u == "target" and aim or u; return "Creature-0-0-0-0-1-" .. u end
+  aim = "nameplate1"; FireEvent("PLAYER_TARGET_CHANGED"); FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555)
+  check("sur la barre de nom et le cadre de la cible" .. how, looks.nameplate1 and looks.nameplate1.hp._v == 500 and looks.target and looks.target.hp._v == 500)
+  aim = "nameplate2"; FireEvent("PLAYER_TARGET_CHANGED")
+  check("autre cible : rien sur elle, l'autre garde le sien" .. how, looks.target == nil and looks.nameplate2 == nil and looks.nameplate1 and looks.nameplate1.hp._v == 500)
+  aim = "nameplate1"; FireEvent("PLAYER_TARGET_CHANGED"); check("retour sur la première : retrouvé" .. how, looks.target and looks.target.hp._v == 500)
+  if not hidden then
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    check("barre de nom revenue : retrouvé", looks.nameplate1 and looks.nameplate1.hp._v == 500)
+  end
+  now = now + 16; tick(); check("fini : tout retiré" .. how, next(looks) == nil)
+end
+C_NamePlate.GetNamePlateForUnit = function(u) return (u == "nameplate1" or u == "target") and PLATE or nil end; TargetFrame = nil; UnitGUID = function() return nil end
 -- Coup de grâce : seulement si le jeu donne sa force
 AURAS[1] = { spellId = 11275, expirationTime = now + 6 }; FireEvent("UNIT_AURA", "nameplate1")
 check("Rupture sans sa force : rien", looks.nameplate1 == nil)

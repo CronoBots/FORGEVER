@@ -20,7 +20,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local HB = CreateFrame("StatusBar")
 rawset(HB, "GetStatusBarTexture", function() return { GetTexture = function() return 7777777 end } end) -- (planche de dessins du jeu)
-local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "namePlateUnitToken", "nameplate1")
+local PLATE = CreateFrame("Frame"); rawset(PLATE, "UnitFrame", { healthBar = HB }); rawset(PLATE, "unitToken", "nameplate1")
 C_NamePlate = { GetNamePlateForUnit = function(u) return u == "nameplate1" and PLATE or nil end, GetNamePlates = function() return { PLATE } end }
 local THREAT = { false, 1, 40 }
 UnitCanAttack = function() return true end

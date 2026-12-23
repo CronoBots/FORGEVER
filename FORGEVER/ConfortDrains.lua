@@ -15,7 +15,9 @@ ns.ConfortDefine("combat", "Barres de vie des monstres", {
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local MANA = 0
 local looks = {} -- unité (« nameplate3 », « target ») → { hp, mp, bar }
-local casts = {} -- unité → { [famille] = { id, exp } } : tes sorts lancés, quand le jeu cache les débuffs
+-- Tes sorts lancés, quand le jeu cache les débuffs : monstre (son GUID, sinon l'unité) → { [famille] = { id, exp } }. Par
+-- monstre : changer de cible, ou perdre sa barre de nom un instant, n'efface rien
+local casts = {}
 local ticker
 
 local function ask(fn, ...)
@@ -57,6 +59,10 @@ end
 -- Tes drains en cours sur une unité : vie et mana qu'ils retireront encore
 ---------------------------------------------------------------------------
 local function left(now, exp, d, tick) return math.max(0, math.ceil((exp - now) / d[4] - 0.05)) * tick end
+local function castsOf(unit)
+  local g = ns.SafeGUID(unit)
+  return g and casts[g] or casts[unit]
+end
 local function drains(unit)
   local now, hp, mp = GetTime(), 0, 0
   local blind, any = false, false
@@ -83,8 +89,9 @@ local function drains(unit)
   -- Débuffs cachés : ce que tu as lancé fait foi ; aucun débuff de toi : rien n'est en cours (raté, dissipé)
   if blind then
     hp, mp = 0, 0
-    for fam, c in pairs(casts[unit] or {}) do
-      if c.exp <= now then casts[unit][fam] = nil else add(c.id, c.exp) end
+    local mine = castsOf(unit) or {}
+    for fam, c in pairs(mine) do
+      if c.exp <= now then mine[fam] = nil else add(c.id, c.exp) end
     end
   end
   return hp, mp, any
@@ -104,6 +111,9 @@ local function segment(bar)
   s:SetPoint("TOPRIGHT", fill, "TOPRIGHT"); s:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
   s.line = s:CreateTexture(nil, "OVERLAY"); s.line:SetTexture(WHITE); s.line:SetVertexColor(1, 0.92, 0.6); s.line:SetWidth(2)
   s.line:SetPoint("TOPLEFT", s:GetStatusBarTexture(), "TOPLEFT"); s.line:SetPoint("BOTTOMLEFT", s:GetStatusBarTexture(), "BOTTOMLEFT")
+  -- (cadre de la cible : bouts arrondis comme sa barre de vie)
+  local mask = rawget(bar, "HealthBarMask") or rawget(bar, "ManaBarMask")
+  if mask then pcall(function() s:GetStatusBarTexture():AddMaskTexture(mask) end) end
   s.clip, s.bar = clip, bar
   return s
 end
@@ -193,18 +203,23 @@ refresh = function()
 end
 local function targetPlate()
   local p = ask(C_NamePlate and C_NamePlate.GetNamePlateForUnit, "target")
-  local u = type(p) == "table" and p.namePlateUnitToken
-  return not secret(u) and type(u) == "string" and u or nil
+  return ns.PlateUnit(p)
 end
 local function cast(id)
   local list = num(id) and ns.DRAINS[id]
   if not list or ask(UnitCanAttack, "player", "target") == false then return end
   local c = { id = id, exp = GetTime() + list[1][5], channel = list[1][6] == "c" }
-  for _, unit in ipairs({ "target", targetPlate() }) do
-    casts[unit] = casts[unit] or {}
-    casts[unit][list[1][1]] = c
-    look(unit)
+  for k, l in pairs(casts) do -- (les sorts finis ne s'accumulent pas)
+    for fam, old in pairs(l) do if old.exp <= GetTime() then l[fam] = nil end end
+    if next(l) == nil then casts[k] = nil end
   end
+  local units = { "target", targetPlate() }
+  local g = ns.SafeGUID("target")
+  for _, k in ipairs(g and { g } or units) do
+    casts[k] = casts[k] or {}
+    casts[k][list[1][1]] = c
+  end
+  for _, unit in ipairs(units) do look(unit) end
 end
 ns.ConfortWhen("drainPreview", function(v)
   on = v and true or false
@@ -216,8 +231,8 @@ ns.ConfortWhen("drainPreview", function(v)
   end
   look("target")
   for _, p in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
-    local u = type(p) == "table" and p.namePlateUnitToken
-    if type(u) == "string" then look(u) end
+    local u = ns.PlateUnit(p)
+    if u then look(u) end
   end
 end)
 ns.ConfortEvent("drainPreview", { "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_STOP", "NAME_PLATE_UNIT_ADDED",

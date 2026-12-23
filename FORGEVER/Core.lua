@@ -495,6 +495,16 @@ function ns.SafeGUID(unit)
   return g
 end
 
+-- Unité d'une barre de nom (« nameplate3 »). Sur Forever le jeu la range dans « unitToken » (Blizzard_NamePlateBase.lua) ;
+-- « namePlateUnitToken », le nom d'avant, n'y existe pas (23/12/2026 : l'aperçu des drains perdait la barre de la cible)
+function ns.PlateUnit(p)
+  if type(p) ~= "table" then return nil end
+  for _, u in ipairs({ p.unitToken or false, p.namePlateUnitToken or false, type(p.UnitFrame) == "table" and p.UnitFrame.unit or false }) do
+    if not (issecret and issecret(u)) and type(u) == "string" then return u end
+  end
+  return nil
+end
+
 -- Couleur d'une classe, en « rrggbb », pour un texte
 function ns.ClassHex(class)
   if class == "SHAMAN" then return "3399ff" end -- (son bleu se lit mal sur un fond sombre)

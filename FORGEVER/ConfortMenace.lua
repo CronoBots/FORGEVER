@@ -161,7 +161,7 @@ end
 local function all()
   for unit in pairs(bars) do update(unit) end
   for _, p in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
-    local unit = type(p) == "table" and p.namePlateUnitToken
+    local unit = ns.PlateUnit(p)
     if unit and not bars[unit] then update(unit) end
   end
 end
