@@ -464,6 +464,21 @@ end
 -- que le code d'un addon ne doit jamais passer à UnitGUID (erreur « Secret values are only allowed during
 -- untainted execution »). Le GUID des données de l'infobulle sert d'abord, s'il est lisible ; sinon l'unité,
 -- seulement si elle n'est pas secrète ; sinon rien.
+-- Butin que tous les monstres d'un donjon ou d'un raid peuvent faire tomber (source « d:zone:0 » : aucun monstre précis) :
+-- [zone] = "objet,objet…", dressé une fois (23/12/2026 : le butin utile aussi sur les monstres ordinaires d'un donjon)
+local zoneLoot
+local function lootOfZone(zid)
+  if not zoneLoot then
+    local t = {}
+    for id, raw in pairs(ns.ITEMS_DB or {}) do
+      local z = type(raw) == "string" and raw:match("|d:(%d+):0:%d+$")
+      if z then z = tonumber(z); t[z] = t[z] and (t[z] .. "," .. id) or tostring(id) end
+    end
+    zoneLoot = t
+  end
+  return zid and zoneLoot[zid] or nil
+end
+ns._ZoneLoot = lootOfZone -- (tests)
 local function OnTooltipUnit(tooltip, data)
   if not ns.opts or not ns.opts.npcLoot or not ns.NPC_LOOT then return end
   local guid = type(data) == "table" and data.guid
@@ -473,13 +488,24 @@ local function OnTooltipUnit(tooltip, data)
     guid = ns.SafeGUID(unit)
   end
   local id = npcIdFromGUID(guid)
-  local loot = id and ns.NPC_LOOT[id]
+  if not id then return end
+  local loot = ns.NPC_LOOT[id]
+  -- Monstre sans butin à lui, dans un donjon ou un raid : ce que tous les monstres de l'endroit peuvent faire tomber
+  local shared = false
+  if not loot and ns.HereInstance then
+    local ok, zid = pcall(ns.HereInstance)
+    loot = ok and lootOfZone(zid) or nil
+    shared = loot ~= nil
+  end
   if not loot then return end
   local ups = ns:UpgradesAmong(loot, 3)
   if #ups == 0 then return end
-  ns.TrAdd(tooltip, "|cff33ccffButin utile pour toi :|r")
+  ns.TrAdd(tooltip, shared and "|cff33ccffButin des monstres d'ici, utile pour toi :|r" or "|cff33ccffButin utile pour toi :|r")
   for _, x in ipairs(ups) do
-    ns.TrAdd(tooltip, "  " .. ns:ItemLinkOrName(x.d.id) .. "  " .. gainText(x))
+    -- La chance qu'il tombe, quand elle est connue (monstre précis seulement)
+    local p = not shared and ns.DropChance and ns.DropChance(id, x.d.id)
+    local chance = p and ("  |cffb0b0b0" .. ns.ChanceText(p) .. "|r") or ""
+    ns.TrAdd(tooltip, "  " .. ns:ItemLinkOrName(x.d.id) .. "  " .. gainText(x) .. chance)
   end
 end
 

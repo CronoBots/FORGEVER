@@ -1245,6 +1245,7 @@ ns._DungeonBuild = build -- (tests)
 
 -- Dans un donjon ou un raid, /wfo et la touche de FORGEVER ouvrent la fiche de cette instance (option « wfoDungeon ») ;
 -- la fenêtre déjà ouverte se ferme comme d'habitude. Rend true quand la fiche a été ouverte.
+ns.HereInstance = parentZone -- (le donjon ou le raid où tu es : sa zone, ou nil dehors)
 function ns.OpenHereDungeon()
   if not (ns.ConfortOn and ns:ConfortOn("wfoDungeon")) then return false end
   if ns.IsHubShown and ns:IsHubShown() then return false end

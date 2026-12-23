@@ -724,6 +724,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Butin de ce farm"] = "Loot from this farm",
   ["Butin des PNJ et des boss"] = "NPC and boss loot",
   ["Butin des boss"] = "Boss loot",
+  ["Butin des monstres d'ici, utile pour toi"] = "Loot from the monsters here, useful for you",
   ["Butin du groupe"] = "Group loot",
   ["Butin en monde extérieur"] = "World drops",
   ["Butin et marchands"] = "Loot and merchants",
