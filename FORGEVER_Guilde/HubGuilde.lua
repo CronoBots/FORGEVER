@@ -2039,13 +2039,15 @@ GUILD_TABS.gear = function()
         else rows[#rows + 1] = { _k = missing, icon = classIcon(m.class), title = ns.ShortName(name), sub = ns.FrEn("pièces sans enchantement", "pieces without an enchant"), right = tostring(missing), color = { 1, 0.45, 0.4 },
           tip = "Clic : son équipement pièce par pièce", go = function() openSheet(name) end } end
       end
+      -- (bien équipé, mais presque rien pour sa spé principale : il porte la tenue de l'autre ; « 2 % » ne disait rien)
+      local odd = ns.isNum(m.pct) and m.pct < 25 and (m.ilvl or 0) >= 55
       list[#list + 1] = { rawTitle = true, title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
         sub = string.format("%s%s%s", "Niv " .. (m.level or "?") .. " · ",
           ((ns.SpecLine(m) or m.spec or className(m.class)):gsub("^MS : ", "")),
           gear and (missing > 0 and string.format("  ·  |cffff6060%d pièce%s sans enchantement ni renfort|r", missing, missing > 1 and "s" or "") or "  ·  |cff59ff70tout est enchanté|r")
             or "  ·  |cff888888équipement pas encore partagé|r"),
-        right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = m.pct and string.format("%.0f %% de l'équipement idéal", m.pct) or "",
-        pct = m.pct, onClick = function() openSheet(name) end, tip = "Clic : son équipement pièce par pièce",
+        right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = odd and "Équipement d'une autre spé" or m.pct and string.format("%.0f %% de l'équipement idéal", m.pct) or "",
+        pct = not odd and m.pct or nil, onClick = function() openSheet(name) end, tip = "Clic : son équipement pièce par pièce",
         _ilvl = m.ilvl or 0 }
     end
   end

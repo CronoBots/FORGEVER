@@ -22,6 +22,19 @@ local function sixties()
   return out
 end
 
+-- Ce que ce raid peut t'apporter : le meilleur objet de chaque emplacement, trois au plus
+local function raidGains(zid)
+  local z, out, seen = ns:InstanceIndex()[zid], {}, {}
+  for _, e in ipairs(z and ns:GearEntries(z.ids) or {}) do
+    local loc = e.d.loc or ""
+    if e.wear and e.gain > 0.05 and not seen[loc] then
+      seen[loc] = true
+      out[#out + 1] = e
+      if #out == 3 then break end
+    end
+  end
+  return out
+end
 PAGE_FUNCS.saves = function()
   ns:AskSaves()
   clearToolbar()
@@ -60,6 +73,13 @@ PAGE_FUNCS.saves = function()
     if #rows > 0 then
       list[#list + 1] = { header = ns.RaidName(r) .. " · " .. r.size .. " joueurs", count = n .. " libre" .. (n > 1 and "s" or "") }
       for _, x in ipairs(rows) do list[#list + 1] = x end
+      if loot and (UnitLevel("player") or 0) >= 60 then
+        for _, e in ipairs(raidGains(r.zid)) do
+          list[#list + 1] = { id = e.d.id, indent = 24, sub = ns:SourceText(e.d), right = string.format("+%.1f", e.gain), rightColor = GREEN_T,
+            right2 = string.format("+%.0f %%", e.pct), extraTip = "Clic : boss et butin de ce raid",
+            onClick = function() hub.instSel, hub.instTab, hub.instBoss = r.zid, "boss", false; ns:ShowHub("instances") end }
+        end
+      end
     end
   end
   if #chars == 0 then

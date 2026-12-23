@@ -146,7 +146,8 @@ local function milestoneRows(list, class, races, q)
             right = st.done .. " / " .. #st.quests, tip = "Clic : un repère chez son donneur", go = goGiver(i.giver, i.map, i.x, i.y) }
         end
       end
-      local open = S.open == key
+      -- (rien de choisi : la suite qu'il te reste à faire est déjà ouverte ; S.open = false : tout refermé)
+      local open = S.open == key or (S.open == nil and class == select(2, UnitClass("player")) and not st.finished and st.next ~= nil and lvl >= m[2])
       local sub = string.format(ns.FrEn("Dès le niveau %d", "From level %d"), m[2])
       if st.next then
         local who = person(st.next.giver)
@@ -159,7 +160,7 @@ local function milestoneRows(list, class, races, q)
       else right, color = st.done .. " / " .. #st.quests, { 1, 0.82, 0.2 } end
       list[#list + 1] = { key = "cq:" .. key, title = (open and "▼ " or "► ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,
         sub = sub, right = right, rightColor = color,
-        onClick = function() S.open = (not open) and key or nil; redraw() end }
+        onClick = function() S.open = (not open) and key; redraw() end }
       if open then
         for _, i in ipairs(st.quests) do
           local d = questDone(i.id)

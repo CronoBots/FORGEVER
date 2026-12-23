@@ -252,6 +252,15 @@ function ns:GuildMapMessage(sender, payload)
   refreshSoon()
 end
 
+-- Zone de la position partagée d'un membre (Guild.lua) : la liste du jeu est souvent en retard ; nil : pas de position récente
+function ns.GuildMapZoneOf(name)
+  local e = pos[name]
+  if not e or GetTime() - e.t > KEEP then return nil end
+  if e.kind ~= "o" then return ns.isStr(e.inst) and e.inst ~= "" and e.inst or nil end
+  local ok, info = pcall(C_Map.GetMapInfo, e.map)
+  return ok and type(info) == "table" and ns.isStr(info.name) and info.name ~= "" and info.name or nil
+end
+
 -- Membres en ligne : ceux qui sont sur la carte « target » (x, y de 0 à 1) et les autres (ailleurs, en champ de
 -- bataille, position inconnue). Chaque membre : name, class, level, zone, kind (o / i / p), inst, approx, me, map.
 function ns:GuildMapMembers(target)

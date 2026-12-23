@@ -209,6 +209,7 @@ for _, d in ipairs(dots) do
 end
 check("deux membres à la même entrée : points écartés", cael and dun and cael._pt and dun._pt
   and (cael._pt[4] ~= dun._pt[4] or cael._pt[5] ~= dun._pt[5]))
+check("deux membres au même endroit : noms de côtés différents", cael.label._pt[1] ~= dun.label._pt[1], tostring(cael.label._pt[1]) .. " / " .. tostring(dun.label._pt[1]))
 check("contour doré en donjon", dun.ring._color[1] == 1 and dun.ring._color[2] == 0.82)
 check("sous-titre : 4 membres sur cette carte", W.pageSub:GetText():find("^4 membres sur cette carte%.") ~= nil)
 -- Infobulle et clic

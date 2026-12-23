@@ -126,11 +126,13 @@ HX.FILTERS.sets = { t = S, def = { class = function() return (select(2, UnitClas
 -- Menu de gauche, sous « Ensembles » : une origine par ligne (un nouveau clic les montre toutes)
 local GROUP_NAV = { raid = { "De raid", "INV_Misc_Head_Dragon_01" }, dungeon = { "De donjon", "INV_Misc_Key_10" }, pvp = { "JcJ", "INV_BannerPVP_02" },
   crafted = { "Fabriqués", "Trade_BlackSmithing" }, world = { "Du monde", "INV_Misc_Map_01" } }
+-- Clic sur « Ensembles » : toutes les origines
+function ns._SetsHome() S.group, S.tier, S.open = nil, nil, nil; resetScroll(); ns:ShowHub("sets") end
 function ns._SetGroups()
   local out = {}
   for _, g in ipairs(GROUPS) do
     local n = GROUP_NAV[g[1]]
-    out[#out + 1] = { key = g[1], name = n[1], icon = "Interface\\Icons\\" .. n[2], on = hub.page == "sets" and S.group == g[1],
+    out[#out + 1] = { key = g[1], solo = true, name = n[1], icon = "Interface\\Icons\\" .. n[2], on = hub.page == "sets" and S.group == g[1],
       click = function() S.group, S.tier, S.open = (hub.page ~= "sets" or S.group ~= g[1]) and g[1] or nil, nil, nil; resetScroll(); ns:ShowHub("sets") end }
   end
   return out
@@ -162,6 +164,15 @@ PAGE_FUNCS.sets = function()
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
   local sum = { full = 0, on = 0, lit = 0, n = 0, rows = {}, near = {} } -- (la fiche en tête ; near : pas commencés, à ton niveau)
+  local function kept(s, have, name)
+    return (not S.group or S.group == s.g) and (not tierSub or s.sub == tierSub) and (not S.started or have > 0)
+      and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true))
+  end
+  -- Une origine de trois ensembles au plus : leurs pièces se voient sans clic (la page restait presque vide)
+  local few = S.group and 0 or 99
+  if S.group then for _, s in ipairs(ns:SetCatalog(S.class or nil, S.group, S.soon)) do local _, have = ns:SetPieces(s); if kept(s, have, ns.SetCatalogName(s)) then few = few + 1 end end end
+  few = few <= 3
+  S.shut = S.shut or {}
   for _, g in ipairs(GROUPS) do
     local rows, nsets = {}, 0
     -- Les tiens d'abord (le plus avancé en tête), puis ceux de ton niveau, du plus haut au plus bas ; trop hauts : à la fin
@@ -172,7 +183,7 @@ PAGE_FUNCS.sets = function()
       local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
       local need = d and ns.LevelToGet(d) or 60
       at[s] = (have > 0 and -1000 - have / #s.i * 100 or need <= lvl and 100 - need or 200 + need) + i / 1000
-      if have == 0 and need <= lvl and s.st ~= 0 and ns._SetSourceKnown(s) then sum.near[#sum.near + 1] = { s = s, d = d, need = need, i = i } end
+      if have == 0 and need <= lvl and s.st ~= 0 and (S.group == g[1] or ns._SetSourceKnown(s)) then sum.near[#sum.near + 1] = { s = s, d = d, need = need, i = i } end
     end
     table.sort(cat, function(x, y) return at[x] < at[y] end)
     for _, s in ipairs(cat) do
@@ -181,7 +192,7 @@ PAGE_FUNCS.sets = function()
         local pieces, have, on, lit = ns:SetPieces(s)
         if (not S.started or have > 0) and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true)) then
           local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
-          local open = S.open == s.id
+          local open = S.open == s.id or (few and not S.shut[s.id])
           nsets = nsets + 1
           sum.n, sum.lit = sum.n + 1, sum.lit + (lit or 0)
           sum.nPieces, sum.nBonus = (sum.nPieces or 0) + #s.i, (sum.nBonus or 0) + (s.bt and #s.bt or 0)
@@ -206,7 +217,7 @@ PAGE_FUNCS.sets = function()
             right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
             right2 = (s.bt and #s.bt > 0) and (lit > 0 and string.format(ns.FrEn("%d bonus sur %d portés", "%d of %d bonuses worn"), lit, #s.bt)
               or ns.N(#s.bt, "bonus", "bonus")) or nil,
-            onClick = function() S.open = (S.open ~= s.id) and s.id or nil; ns:ShowHub("sets") end }
+            onClick = function() S.open = not open and s.id or nil; S.shut[s.id] = open or nil; ns:ShowHub("sets") end }
           if open then
             for _, p in ipairs(pieces) do
               local pd = ns.LookItem(p.id)
@@ -249,7 +260,7 @@ PAGE_FUNCS.sets = function()
     pct = sum.rows[1] and sum.rows[1]._k * 100 or sum.full > 0 and 100 or 0, todo = sum.rows[1] and ns.FrEn("le plus avancé : ", "furthest along: ") .. sum.rows[1].right or "",
     stats = { { sum.full, ns.FrEn("complets", "complete"), sum.full > 0 and { 0.35, 1, 0.45 } or nil, ns.FrEn("complet", "complete") }, { sum.on, ns.FrEn("commencés", "started"), nil, ns.FrEn("commencé", "started") }, { sum.lit, ns.FrEn("bonus portés", "bonuses worn"), nil, ns.FrEn("bonus porté", "bonus worn") } },
     head = ns.FrEn("En cours", "In progress"), rows = sum.rows,
-    none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") }) end
+    none = sum.full > 0 and ns.FrEn("Aucun autre ensemble commencé ici.", "No other set started here.") or ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") }) end
   showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
 end
 end)

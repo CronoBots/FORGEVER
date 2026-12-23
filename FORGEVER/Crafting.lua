@@ -259,6 +259,7 @@ end
 local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet, au départ (Réglages › Hôtel des ventes)
 function ns.ProfitMin() return math.max(1, tonumber(ns:Confort("profitMin")) or PROFIT_MIN) end
 local profits = { t = -1e9 }
+function ns._ProfitsReset() profits.t = -1e9 end
 function ns:CraftProfits()
   local now, read, least = GetTime(), self:AHData().t or 0, ns.ProfitMin()
   if profits.list and profits.read == read and profits.least == least and now - profits.t < 20 and now >= profits.t then return profits.list end
@@ -511,10 +512,16 @@ function ns:IsReagentScanning() return busy end
 -- Marchand ou hôtel des ventes ? (achat et revente)
 ---------------------------------------------------------------------------
 -- Prix de rachat d'un objet par un marchand (ce qu'il te paie), lu dans les données de l'objet
+local sellAsked = {}
 function ns:VendorSellPrice(id)
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(GetInfo, id)
   if ok and name and type(sell) == "number" and sell > 0 then return sell end
+  -- Pas encore chargé : demandé une fois, et la page des coûts est refaite à son arrivée (Hub.lua, RefreshHubItems)
+  if ok and not name and ns.isNum(id) and not sellAsked[id] and C_Item and C_Item.RequestLoadItemDataByID then
+    sellAsked[id] = true; ns._sellWait = true
+    pcall(C_Item.RequestLoadItemDataByID, id)
+  end
 end
 
 -- Phrases de conseil d'une comparaison (vue « Vendre » de la page HV) : liste de textes, vide sans prix à l'HV

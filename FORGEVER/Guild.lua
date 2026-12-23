@@ -589,6 +589,13 @@ function ns:GuildRoster()
   -- Ta zone à toi : la vraie. Celle de la liste du jeu reste parfois celle d'avant (Orgrimmar au milieu du cratère d'Un'Goro)
   local me = roster[ns.GuildMe and ns.GuildMe() or ""]
   local here = GetRealZoneText and GetRealZoneText()
+  -- Les autres : leur position partagée, sinon la liste, sans le nom anglais que Forever ajoute entre parenthèses
+  for name, r in pairs(roster) do
+    if r.online then
+      local z = ns.GuildMapZoneOf and ns.GuildMapZoneOf(name)
+      if z then r.zone = z elseif ns.isStr(r.zone) and ns.NoParen then r.zone = ns.NoParen(r.zone) end
+    end
+  end
   if me and ns.isStr(here) and here ~= "" then me.zone = here end
   return roster
 end

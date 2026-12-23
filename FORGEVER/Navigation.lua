@@ -27,12 +27,17 @@ function HX.sawPage(key)
   for i = #l, 11, -1 do l[i] = nil end -- (quelques-unes de plus : une page éteinte ne laisse pas de trou)
 end
 function HX.homeLines(f)
-  local out, used = {}, {}
+  local out, used, names = {}, {}, {} -- (deux pages du même nom, « Hauts faits » et ceux de la guilde : une seule des deux)
   if not ns:ConfortOn("hubRecent") then return out end
   local function group(title, keys)
     local g = { title = title }
     for _, k in ipairs(keys) do
-      if #g < MAX_SEEN and not used[k] and f.navButtons[k] then used[k] = true; g[#g + 1] = k end
+      local b = f.navButtons[k]
+      local name = b and b.label and b.label.GetText and b.label:GetText()
+      if #g < MAX_SEEN and not used[k] and b and not (ns.isStr(name) and names[name]) then
+        used[k] = true; g[#g + 1] = k
+        if ns.isStr(name) then names[name] = true end
+      end
     end
     if #g > 0 then out[#out + 1] = g end
   end

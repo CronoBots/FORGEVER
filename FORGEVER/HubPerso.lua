@@ -2400,7 +2400,7 @@ PAGE_FUNCS.lookup = function()
         id = ok and ns.isNum(id) and id or nil
         l[#l + 1] = { key = "slot:" .. g, title = GROUP_LABEL[g] or g, quality = 1, noWish = true, icon = id and itemIcon(id) or ns._SlotArt(INV[g]),
           sub = id and ns.FrEn("Tu portes : ", "You wear: ") .. (itemName(id) or "?") or "Rien de porté", tip = "Clic : tout ce qui existe pour cet emplacement",
-          right = up and string.format("+%.0f %%", up.pct) or nil, rightColor = up and { 0.35, 1, 0.45 } or nil, right2 = up and itemName(up.d.id) or nil,
+          right = up and string.format("+%.0f %%", up.pct) or nil, rightColor = up and { 0.35, 1, 0.45 } or nil, right2Item = up and up.d.id or nil,
           onClick = function() LOOK.slot = g; resetScroll(); ns:ShowHub("lookup") end }
       end
       showRows(l) return

@@ -8,6 +8,7 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local RANK = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+ns.REP_RANKS = RANK -- (aussi pour le plan du jour, à l'accueil)
 local KINDS = { { false, "Toutes" }, { "g", "Équipement" }, { "r", "Recettes" }, { "o", "Autres" } }
 local KIND_LABEL = { g = "équipement", r = "recette", o = "autre" }
 

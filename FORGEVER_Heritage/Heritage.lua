@@ -126,26 +126,57 @@ local function children(id)
 end
 local function matches(a, q) return q == "" or ns.Fold(a.name or ""):find(q, 1, true) or ns.Fold(a.desc or ""):find(q, 1, true) end
 
+local function missing(crit)
+  local out = {}
+  for _, c in ipairs(crit or {}) do if not c.ok and ns.isStr(c.s) and c.s ~= "" then out[#out + 1] = c.s end end
+  return out
+end
+local function short(names, n)
+  if #names <= n then return table.concat(names, ", ") end
+  local t = {}
+  for i = 1, n do t[i] = names[i] end
+  return table.concat(t, ", ") .. string.format(FrEn(" et %d autres", " and %d more"), #names - n)
+end
+
+-- Nom d'un donjon ou d'un raid dans un défi : sa page s'ouvre d'un clic
+local instOf
+local function goInstance(name)
+  if not (ns.InstanceList and ns.PageOn("instances")) then return nil end
+  if not instOf then
+    instOf = {}
+    for _, x in ipairs(ns:InstanceList()) do if ns.isStr(x.name) then instOf[ns.Fold(x.name)] = x.zid end end
+  end
+  local zid = instOf[ns.Fold(name)]
+  return zid and function() hub.instSel, hub.instTab, hub.instBoss = zid, "boss", false; ns:ShowHub("instances") end or nil
+end
+local few = false -- (quatre défis au plus dans la catégorie : ceux qui restent à faire sont dépliés)
 local function achRow(a, list)
   local v, goal, crit
   if not a.done then v, goal, crit = progress(a.id) end
   local sub = a.desc
+  -- Commencé : ce qui reste, à la place de « Terminer les donjons listés ci-dessous »
+  local rest = v and goal and goal > 1 and v > 0 and missing(crit) or {}
+  if #rest > 0 then sub = FrEn("Reste : ", "Left: ") .. short(rest, 4) end
   if a.other then sub = sub .. "  ·  " .. FrEn("obtenu sur un autre personnage", "earned on another character") end
   local key = a.id
+  local shown = open[key]
+  if shown == nil then shown = few and not a.done end
   list[#list + 1] = { title = a.name, titleColor = a.done and GOLD or GREY, quality = 1, noWish = true, icon = a.icon, sub = sub,
     right = a.points and ("+" .. a.points) or "", rightColor = a.done and GOLD or GREY,
     right2 = a.done and (FrEn("obtenu le ", "earned ") .. (a.date or "")) or (v and goal and (goal > 1 and (int(v) .. " / " .. int(goal)) or FrEn("à faire", "to do")) or FrEn("à faire", "to do")),
     pct = (not a.done and v and goal and goal > 0 and v > 0) and (v / goal * 100) or nil, barColor = GOLD, offline = not a.done or nil,
-    onClick = function() open[key] = not open[key] or nil; ns:ShowHub(hub.secView) end,
+    onClick = function() open[key] = not shown; ns:ShowHub(hub.secView) end,
     tip = a.reward and a.reward ~= "" and a.reward or nil }
   -- Déplié : ses critères, cochés ou non (comme la fiche du haut fait dans le jeu)
-  if open[key] then
+  if shown then
     if not crit then _, _, crit = progress(a.id) end
     for _, c in ipairs(crit or {}) do
-      if ns.isStr(c.s) and c.s ~= "" then
+      if ns.isStr(c.s) and c.s ~= "" and c.s ~= a.name then
+        local go = not c.ok and goInstance(c.s) or nil
         list[#list + 1] = { title = (c.ok and "|cff59ff73✓|r " or "") .. c.s, titleColor = c.ok and GREEN or GREY, quality = 1, noWish = true, indent = 26,
           icon = c.ok and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
-          right2 = (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }
+          onClick = go, tip = go and "Clic : boss et butin" or nil,
+          right2 = go and ns.Tr("Afficher ›") or (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }
       end
     end
   end
@@ -169,6 +200,8 @@ local function gameCategory(cat, list, q)
       if not (title and ns.HubFolded and ns.HubFolded("her" .. id)) then for _, a in ipairs(show) do achRow(a, list) end end
     end
   end
+  local function count(id) local n = #catAll(id); for _, c in ipairs(children(id)) do n = n + count(c) end return n end
+  few = count(cat) <= 4
   section(cat, nil)
   local function walk(id, depth)
     for _, c in ipairs(children(id)) do
@@ -266,17 +299,6 @@ local BG_REP = { [62046] = { 729, 730 }, [64026] = { 729, 730 }, [62047] = { 510
 local REACTION = { FrEn("Détesté", "Hated"), FrEn("Hostile", "Hostile"), FrEn("Inamical", "Unfriendly"), FrEn("Neutre", "Neutral"),
   FrEn("Amical", "Friendly"), FrEn("Honoré", "Honored"), FrEn("Révéré", "Revered"), FrEn("Exalté", "Exalted") }
 
-local function missing(crit)
-  local out = {}
-  for _, c in ipairs(crit or {}) do if not c.ok and ns.isStr(c.s) and c.s ~= "" then out[#out + 1] = c.s end end
-  return out
-end
-local function short(names, n)
-  if #names <= n then return table.concat(names, ", ") end
-  local t = {}
-  for i = 1, n do t[i] = names[i] end
-  return table.concat(t, ", ") .. string.format(FrEn(" et %d autres", " and %d more"), #names - n)
-end
 -- Niveaux d'une zone, d'après son nom dans le défi (cartes des deux continents du jeu)
 local zoneMaps
 local function zoneLevels(achName)

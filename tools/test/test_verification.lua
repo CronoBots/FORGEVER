@@ -117,7 +117,7 @@ print(why); print(ns.ProofText(up)); print(ns.ProofText(boss))
 local e = ns._BestDungeon()
 check("donjon du jour : ouvert, avec des améliorations", e and e.n >= 1 and ns:InstanceOpen(e.zone) ~= false and not ns.IsRaidInstance(e.zone), e and e.zone)
 local plan = ns._HomeTodo()
-check("plan du jour : cinq lignes au plus, chacune mène quelque part", #plan >= 1 and #plan <= 5)
+check("plan du jour : huit lignes au plus, chacune mène quelque part", #plan >= 1 and #plan <= 8)
 for _, p in ipairs(plan) do print("   " .. p.title .. " | " .. tostring(p.sub) .. " | " .. tostring(p.right)) end
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
 print("VERIFICATION OK")

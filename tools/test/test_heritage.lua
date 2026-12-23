@@ -84,6 +84,7 @@ check("déplié : conseils sourcés", shownRows():find("150 points de rang", 1, 
 
 ns:ShowHub("her:cat:15596")
 local av = shownRows()
+check("commencé : ce qui reste est nommé", av:find("Reste : Le lac Pierre-Ventre, Le camp Narache", 1, true) ~= nil, av)
 check("catégorie Aventure, sous-catégorie Kalimdor", clean(hub.pageTitle._text) == "Aventure" and av:find("Kalimdor | 1 / 2", 1, true) ~= nil, av)
 ns:ShowHub("her:stats")
 check("statistiques du jeu", shownRows():find("Morts totales", 1, true) ~= nil, shownRows())

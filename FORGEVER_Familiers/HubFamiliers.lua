@@ -184,7 +184,14 @@ local function familyRows(list, q, owned)
 end
 
 local function abilityRows(list, q, fam)
-  for _, a in ipairs(ns.PET_ABILITIES or {}) do
+  -- Ce qui te reste à apprendre d'abord : commencées, puis pas apprises, puis finies
+  local all, at = {}, {}
+  for i, a in ipairs(ns.PET_ABILITIES or {}) do
+    local best = ns:PetBestRank(a)
+    all[i] = a; at[a] = (best == #a.r and 2000 or best == 0 and 1000 or 0) + i
+  end
+  table.sort(all, function(x, y) return at[x] < at[y] end)
+  for _, a in ipairs(all) do
     local name = abilityName(a)
     local fits = not fam or a[4] == "*" or ("," .. a[4] .. ","):find("," .. fam .. ",", 1, true)
     local byName = q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(a[1]):find(q, 1, true)

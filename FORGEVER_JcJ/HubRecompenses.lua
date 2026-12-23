@@ -217,6 +217,21 @@ PAGE_FUNCS.pvpshop = function()
   local by, unknown, epic = {}, {}, {}
   local got = {} -- déjà à toi : à part, tout en bas, jamais parmi ce qu'il y a à acheter
   local function put(need, e) by[need] = by[need] or {}; table.insert(by[need], e) end
+  -- La même pièce existe en deux exemplaires (un par camp : même nom, mêmes statistiques) : une seule ligne. Celle que tu
+  -- as, sinon celle de tes souhaits, sinon celle dont le prix a été lu.
+  local twin, wished = {}, ns:HubWishlist()
+  local function sign(d)
+    local t = {}
+    for k, v in pairs(d.stats or {}) do t[#t + 1] = k .. "=" .. tostring(v) end
+    table.sort(t)
+    return table.concat({ tostring(ns.KeptItemName(d.id)), d.loc or "", ((d.fac or 0) == 0 or d.fac == me.faction) and "" or tostring(d.fac), tostring(d.sub), tostring(d.ilvl), table.concat(t, ",") }, "|")
+  end
+  local function worth(d) return owned(d.id) and 3 or wished[d.id] and 2 or not (ns.PvPCost(d) or {}).est and 1 or 0 end
+  for _, d in ipairs(gear and pieces() or {}) do
+    local k = ns:IsOpen(d) and sign(d)
+    local was = k and twin[k]
+    if k and (not was or worth(d) > worth(was)) then twin[k] = d end
+  end
   for _, d in ipairs((gear or view == "goal") and pieces() or {}) do
     local wear = ns:CanWear(d, 60)
     local mine
@@ -232,7 +247,7 @@ PAGE_FUNCS.pvpshop = function()
         local was = epic[g]
         if not was or (have and not was.have) or (have == was.have and (gain or -1e9) > was.gain) then epic[g] = { d = d, have = have, gain = gain or -1e9 } end
       end
-      if gear and mine and (not view or (view == "arms") == (ARM[d.loc] or false)) and (not LOOK.slot or S.of[d.loc] == LOOK.slot) and (not LOOK.mark or paidWith(c, LOOK.mark)) and (not LOOK.rank or LOOK.rank == need) then
+      if gear and mine and twin[sign(d)] == d and (not view or (view == "arms") == (ARM[d.loc] or false)) and (not LOOK.slot or S.of[d.loc] == LOOK.slot) and (not LOOK.mark or paidWith(c, LOOK.mark)) and (not LOOK.rank or LOOK.rank == need) then
         local where = S.label[S.of[d.loc] or ""]
         local buy = not have and need <= rank and ns.PvPCanBuy(d)
         local up = not have and gain and gain > 0.05

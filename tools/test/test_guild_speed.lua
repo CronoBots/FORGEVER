@@ -50,5 +50,10 @@ check("page : un donjon par ligne, podium et record", b and b.name == "Profondeu
 check("page : ta place", b and b.right2 == "Toi : 32:05 (2e / 3)", b and b.right2)
 local hub = WFOHubFrame
 check("menu : dans « Classements »", hub.navButtons["g:speed"].bar:IsShown() and clean(hub.pageTitle._text):find("Vitesse des donjons", 1, true) ~= nil, clean(hub.pageTitle._text))
+do
+  local at, free, dup = nil, 0, false
+  for i, d in ipairs(hub.list) do if d.header == "Record à prendre" then at = i elseif at and tostring(d.key):find("^speed:") then free = free + 1; dup = dup or d.title == "Profondeurs de Rochenoire" end end
+  check("donjons sans temps : proposés, sans ceux déjà classés (" .. free .. ")", at and free > 0 and not dup and hub.list[at].count == free, free)
+end
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

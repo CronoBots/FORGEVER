@@ -242,7 +242,7 @@ end
 -- Points des membres sur la carte ; plusieurs au même endroit (entrée d'un donjon, centre d'une zone) : en rosace
 local function drawDots(f, mapID)
   local on, off = ns:GuildMapMembers(mapID)
-  local stack = {}
+  local stack, put = {}, {}
   f.list.dots = {}
   for i, m in ipairs(on) do
     local d = f.dots[i]
@@ -266,8 +266,26 @@ local function drawDots(f, mapID)
     d:Show()
     if #on <= LABELS_MAX then
       d.label:SetText(ns.ShortName(m.name)); d.label:SetTextColor(ns.GuildMapClassRGB(m.class))
-      d.label:ClearAllPoints(); d.label:SetPoint("LEFT", d, "RIGHT", 2, 0); d.label:Show()
+      d.label:Show()
+      put[#put + 1] = { d = d, x = m.x * f.vw + ox, y = m.y * f.vh + oy }
     else d.label:Hide() end
+  end
+  -- Noms : à droite du point, sinon à gauche, dessous ou dessus, là où ils n'en couvrent pas un autre
+  local taken = {}
+  for _, p in ipairs(put) do taken[#taken + 1] = { p.x - 5, p.x + 5, p.y - 5, p.y + 5, p } end
+  for _, p in ipairs(put) do
+    local w = p.d.label:GetStringWidth()
+    w = ns.isNum(w) and w > 0 and w or 70
+    local best, low
+    for _, s in ipairs({ { "LEFT", "RIGHT", 2, 0, p.x + 7, p.y - 6 }, { "RIGHT", "LEFT", -2, 0, p.x - 7 - w, p.y - 6 },
+      { "TOP", "BOTTOM", 0, -1, p.x - w / 2, p.y + 6 }, { "BOTTOM", "TOP", 0, 1, p.x - w / 2, p.y - 18 } }) do
+      local x0, y0, hits = s[5], s[6], 0
+      for _, t in ipairs(taken) do if t[5] ~= p and x0 < t[2] and x0 + w > t[1] and y0 < t[4] and y0 + 12 > t[3] then hits = hits + 1 end end
+      if x0 < 0 or x0 + w > f.vw then hits = hits + 1 end
+      if not low or hits < low then best, low = s, hits end
+    end
+    p.d.label:ClearAllPoints(); p.d.label:SetPoint(best[1], p.d, best[2], best[3], best[4])
+    taken[#taken + 1] = { best[5], best[5] + w, best[6], best[6] + 12 }
   end
   for i = #on + 1, #f.dots do f.dots[i]:Hide(); f.dots[i].label:Hide() end
   return on, off

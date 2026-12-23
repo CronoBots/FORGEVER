@@ -84,6 +84,29 @@ local function realRow(add)
       sub = string.format(ns.FrEn("%s en donne %d", "%s gives %d"), top.name, top.n), right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("reals") end })
   end
 end
+-- Pour la semaine : le champ de bataille à l'honneur, et la faction tout près du rang suivant (sept dixièmes au moins)
+local function nearRows(add)
+  if ns.PageOn("pvp") and ns.CallToArms and (UnitLevel("player") or 0) >= 10 then
+    local c = ns:CallToArms()
+    if c and ns.isStr(c.name) then
+      add({ key = "todo:call", title = c.name, icon = "INV_BannerPVP_02", sub = ns.FrEn("Appel aux armes : plus d'honneur cette semaine", "Call to arms: more honor this week"),
+        right = c.left and ns.SpanText(c.left) or "Voir", rightColor = "accent", onClick = function() ns:ShowHub("pvp") end })
+    end
+  end
+  if ns.PageOn("reps") and ns.RepCatalog and ns.REP_RANKS then
+    local best, r
+    for _, f in ipairs(ns:RepCatalog()) do
+      local st, name, cur, max = ns:RepStatus(f)
+      if ns.isNum(st) and st >= 4 and st < 8 and ns.isNum(cur) and ns.isNum(max) and max > 0 and cur / max >= 0.7 and (not r or cur / max > r) then
+        r, best = cur / max, { f = f, name = name, left = max - cur, rank = ns.REP_RANKS[st + 1] }
+      end
+    end
+    if best and best.rank then
+      add({ key = "todo:rep", title = best.name, icon = "INV_Misc_Note_02", sub = string.format(ns.FrEn("encore %s avant %s", "%s to go to %s"), ns.BigNum(best.left), ns.Tr(best.rank)),
+        right = string.format("%d %%", math.floor(r * 100)), rightColor = "accent", onClick = function() if ns._RepsView then ns._RepsView.open = best.f.id end; ns:ShowHub("reps") end })
+    end
+  end
+end
 local function todoRows()
   local out = {}
   local function add(d) d.quality, d.col = 1, 2; d.icon = ICON .. d.icon; out[#out + 1] = d end
@@ -152,6 +175,7 @@ local function todoRows()
     end
   end
   pcall(realRow, add)
+  pcall(nearRows, add)
   while #out > MAX_TODO do table.remove(out) end
   return out
 end
@@ -358,19 +382,23 @@ end
 -- Le personnage de l'accueil (23/12/2026, « je n'aime pas l'aperçu écrasé de l'accueil ») : même cadre et même caméra que la
 -- page Équipement. La caméra est reposée à l'image suivante : à la première ouverture, le jeu la réglait avant que le
 -- cadre ait sa taille.
+local FEET, FEET_IN = 0.76, 0.825 -- (page Équipement : les pieds à 76 % du cadre, à 82,5 % de la vue 3D)
 local function pose(h, H)
   local m = h.model
   local w, mh = ns._ArmoryModelSize()
-  mh = math.min(mh, H - 58 - 150)
+  -- Le décor remplit tout le cadre, plus haut que celui de la page Équipement : le personnage grandit d'autant, sans
+  -- changer de proportions, et ses pieds restent au même endroit du sol (23/12/2026, « le personnage est trop haut »)
+  local k = math.min(H / (mh + 128), (HERO_W + 2 * GAP) / w)
+  w, mh = w * k, mh * k
   m:ClearAllPoints(); m:SetSize(w, mh)
-  m:SetPoint("TOP", h, "TOP", 0, -58 - (H - 58 - 150 - mh) / 2)
+  m:SetPoint("TOP", h, "TOP", 0, FEET_IN * mh - FEET * H)
   local function camera()
     pcall(m.SetUnit, m, "player")
     if m.RefreshCamera then pcall(m.RefreshCamera, m) end
     pcall(m.SetFacing, m, m.facing or 0)
   end
   camera()
-  local key = w .. "x" .. math.floor(mh)
+  local key = math.floor(w) .. "x" .. math.floor(mh)
   if m.posed ~= key then m.posed = key; C_Timer.After(0, function() if m:IsVisible() then camera() end end) end
 end
 local function build(v)

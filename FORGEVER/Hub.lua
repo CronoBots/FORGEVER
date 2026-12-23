@@ -2045,6 +2045,7 @@ local function fillRow(r, d)
   if r.dot then r.dot:SetShown(d.online and true or false); r.dotRing:SetShown(d.online and true or false); r.icon:SetDesaturated(d.offline and true or false); r.icon:SetAlpha(d.offline and 0.55 or 1) end
   -- Nom d'objet pas encore chargé par le jeu : recalculé à chaque affichage (arrive quelques instants après)
   if d.titleItem then d.title = (d.titlePrefix or "") .. ns.PlainItemName(ns:ItemLinkOrName(d.titleItem)) end
+  if d.right2Item then d.right2 = itemName(d.right2Item) end
   local s = skin()
   local isHead = d.header ~= nil
   r.isHead = isHead
@@ -3325,6 +3326,7 @@ local function topButton(bar, n)
   b:SetScript("OnClick", n.click or function(_, btn)
     if btn == "RightButton" then if HX.togglePin then HX.togglePin(n[1]) end return end -- (Navigation.lua)
     if n[1] == "recipes" and ns._CraftAll then ns._CraftAll() return end -- (toutes les recettes)
+    if n[1] == "sets" and ns._SetsHome then ns._SetsHome() return end -- (toutes les origines)
     if n[1] == "pvp" and ns._PvpHome then ns._PvpHome() return end -- (JcJ : clic sur la page, sa première vue, sans filtre)
     if n[1] == "pvpshop" and ns._ShopHome then ns._ShopHome() return end
     if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
@@ -3417,7 +3419,7 @@ function HX.fillNav(f)
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
   if f.navButtons.pets then f.navButtons.pets.navName, f.navButtons.pets.subOn = "Familiers", false end
-  for _, k in ipairs({ "pvp", "pvpshop" }) do if f.navButtons[k] then f.navButtons[k].subOn = false end end
+  for _, k in ipairs({ "pvp", "pvpshop", "sets" }) do if f.navButtons[k] then f.navButtons[k].subOn = false end end
   if f.page == "settings" then
     f.subject = false
     if ns._SettingsRow then for _, b in ipairs(ns._SettingsRow()) do b:Show(); bar.row[#bar.row + 1] = { b = b } end end
@@ -5860,6 +5862,12 @@ function ns:RefreshHubItems()
   end
   if ns.RefreshCraftBook then ns:RefreshCraftBook() end
   if ns._HomeRefill then ns._HomeRefill() end
+  -- Un prix marchand manquait : le dépôt comptait pour rien et le bénéfice changeait d'une page à l'autre
+  if ns._sellWait then
+    ns._sellWait = nil
+    if ns._ProfitsReset then ns._ProfitsReset() end
+    if hub.page == "profs" then ns:RefreshHubSoon("profs") end
+  end
   -- Recherche d'une recette : le nom manquant d'un objet de la guilde est arrivé, la liste est refaite
   if hub.page == "guild" and hub.gtab == "crafts" and (hub.cbQuery or hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
     for _, id in ipairs(ns._craftersMissing or {}) do

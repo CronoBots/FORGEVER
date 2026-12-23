@@ -23,13 +23,13 @@ do
   local m, gw, gh = v.hero.model, nil, nil
   m.SetSize = function(_, x, y) gw, gh = x, y end
   ns:ShowHub("home"); RunTimers()
-  check("personnage : le même cadre que la page Équipement", gw == w and gh and gh > 300 and gh <= h, tostring(gw) .. " x " .. tostring(gh) .. " / " .. h)
+  check("personnage : les proportions de la page Équipement", gw and gh and gh > 300 and math.abs(gw / gh - w / h) < 0.001, tostring(gw) .. " x " .. tostring(gh) .. " / " .. h)
 end
 check("la part du meilleur équipement", (v.hero.pct._text or ""):find("^%d+ ?%%$") ~= nil, v.hero.pct._text)
 check("les derniers jours : deux barres, la plus récente à droite", v.hero.days[14]:IsShown() and v.hero.days[13]:IsShown() and not v.hero.days[12]:IsShown() and v.hero.days[14].e.pct == 44)
 
 local todo = shown(v.todo.rows)
-check("à faire : quelque chose, cinq lignes au plus", #todo >= 1 and #todo <= 5, #todo)
+check("à faire : quelque chose, huit lignes au plus", #todo >= 1 and #todo <= 8, #todo)
 for _, r in ipairs(todo) do check("« " .. tostring(r.data.title) .. " » mène quelque part", type(r.data.onClick) == "function") end
 local gains, ids, twice = shown(v.gain.rows), {}, false
 for _, r in ipairs(gains) do twice = twice or ids[r.data.id]; ids[r.data.id] = true end
