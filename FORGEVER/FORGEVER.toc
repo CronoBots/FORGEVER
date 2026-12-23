@@ -112,6 +112,8 @@ RecoltesData.lua
 Recoltes.lua
 ConfortFarm.lua
 ConfortCrane.lua
+ConfortInspecter.lua
+ConfortRepas.lua
 ConfortPeche.lua
 ConfortDesenchant.lua
 ConfortRendre.lua

@@ -434,6 +434,7 @@ local HELP = {
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
   "|cffffd100/wfo crane|r : ajouter ta cible aux monstres à marquer dans cette zone (ou « /wfo crane Nom du monstre »)",
+  "|cffffd100/wfo repas|r : la nourriture et les boissons de tes sacs, sous la souris",
   "|cffffd100/wfo farm|r : démarrer ou arrêter le compteur de farm (po gagnées, po par heure)",
   "|cffffd100/wfo peche|r : sortir ta canne, puis la ranger",
   "|cffffd100/wfo desenchanter|r : désenchanter tes sacs, un clic par objet",
@@ -721,6 +722,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowRolls()
   elseif cmd == "crane" or cmd == "crâne" or cmd == "skull" then -- (ConfortCrane.lua)
     ns.SkullCommand(rest)
+  elseif cmd == "repas" or cmd == "manger" or cmd == "food" then -- (ConfortRepas.lua)
+    ns.FoodMenu()
   elseif cmd == "rares" then -- (module FORGEVER_Rares)
     ns:ShowHub("rares")
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then

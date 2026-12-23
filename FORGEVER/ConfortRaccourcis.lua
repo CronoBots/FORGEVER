@@ -23,6 +23,7 @@ function FORGEVER_Key(what)
   end
   if what == "guild" then return ns.ToggleHubGuild and ns:ToggleHubGuild() end
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
+  if what == "food" then return ns.FoodMenu and ns.FoodMenu() end
   if what == "profguide" then return ns.PlanGuideToggle and ns:PlanGuideToggle() end
   -- Métiers : monter son métier, coûts et bénéfices, liste de courses (deuxième appui : fermée)
   local tab = PROF_TABS[what]
