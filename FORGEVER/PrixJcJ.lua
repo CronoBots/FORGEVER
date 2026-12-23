@@ -213,7 +213,8 @@ local function long(id) return ns.FrEn(BG[id][3], BG[id][4]) end
 local OKC, NOC = "|cff40ff40", "|cffffa64d"
 local function part(have, need, what, other)
   if other then return ns.BigNum(need) .. " " .. what end -- (préparé pour un autre personnage : ses réserves ne sont pas connues ici)
-  return (have >= need and OKC or NOC) .. ns.BigNum(have) .. "/" .. ns.BigNum(need) .. "|r " .. what
+  if have >= need then return OKC .. ns.BigNum(need) .. "|r " .. what end -- (assez : « 19 412/2 650 » ne disait rien de plus que le vert)
+  return NOC .. ns.BigNum(have) .. "/" .. ns.BigNum(need) .. "|r " .. what
 end
 -- Assez d'honneur et de marques pour l'acheter ? nil : prix jamais relevé
 local function enough(c)

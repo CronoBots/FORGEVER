@@ -440,7 +440,7 @@ end
 function HX.leftEntry(k)
   for _, n in ipairs(guildOnly() and GUILD_NAV or NAV) do
     -- L'accueil porte le nom du personnage (21/12/2026, « au lieu de mon héros, afficher le nom du personnage »)
-    if k == "home" and n[1] == k then local me = ns:PlayerFullName() or ns._LEFT_NAMES.home; return { k, me, n[3], n.desc or NAV_DESC[k] or "", n.title or n[2] } end
+    if k == "home" and n[1] == k then local me = (ns:PlayerFullName() or ""):match("^%S+") or ns._LEFT_NAMES.home; return { k, me, n[3], n.desc or NAV_DESC[k] or "", n.title or n[2] } end
     for _, v in ipairs(n.views or {}) do
       if v[1] == k then return { k, ns._LEFT_NAMES[k] or v[2], v[3], v.desc or NAV_DESC[k] or (n[1] == k and n.desc) or "", v.title or v[2] } end
     end
@@ -1930,8 +1930,11 @@ local function makeRow(parent)
   r.sub:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 12, 1); r.sub:SetPoint("RIGHT", r, "RIGHT", -140, 0)
   r.right = text(r, "GameFontHighlight", 14, "bold"); r.right:SetPoint("TOPRIGHT", -12, -5); r.right:SetJustifyH("RIGHT")
   r.right2 = text(r, "GameFontHighlightSmall", 11); r.right2:SetPoint("BOTTOMRIGHT", -14, 6); r.right2:SetJustifyH("RIGHT")
-  r.bar = r:CreateTexture(nil, "BORDER"); r.bar:SetTexture(WHITE); r.bar:SetHeight(2)
-  r.bar:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, -4)
+  -- Barre d'avancement : une piste pâle sur toute sa longueur, sinon elle a l'air d'un texte souligné (23/12/2026)
+  r.track = r:CreateTexture(nil, "BORDER", nil, 0); r.track:SetTexture(WHITE); r.track:SetHeight(3); r.track:Hide()
+  r.track:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 12, -5)
+  r.bar = r:CreateTexture(nil, "BORDER", nil, 1); r.bar:SetTexture(WHITE); r.bar:SetHeight(3)
+  r.bar:SetPoint("LEFT", r.track, "LEFT", 0, 0)
   r.star = r:CreateTexture(nil, "OVERLAY"); r.star:SetTexture(MEDIA .. "circle"); r.star:SetSize(9, 9)
   r.star:SetPoint("TOPLEFT", r.iconBorder, "TOPLEFT", -3, 3); r.star:Hide()
   -- Signe juste après le nom (« mark » : ex. logo de l'addon à côté d'un membre qui l'a)
@@ -2080,7 +2083,7 @@ local function fillRow(r, d)
     if ns._OffHead(r, ns._Off.on) then
       r.headCount:SetPoint("LEFT", r.ribbon, "RIGHT", 8, 0)
     elseif colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMLEFT", r.head, "BOTTOMRIGHT", 8, 1) end
-    r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
+    r.bar:Hide(); r.track:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
     if ns._RowPlan then ns._RowPlan(r, d) end
     if ns._Card then ns._Card(r, d) end
@@ -2158,12 +2161,14 @@ local function fillRow(r, d)
     end
   end
   if d.pct and d.pct > 0 and not d.id then -- (objet : son gain est déjà écrit à droite)
-    ns.Motion.Width(r.bar, math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
+    local long = math.max(10, w - 190 - (d.indent or 0))
+    ns.Motion.Width(r.bar, math.max(2, math.min(1, d.pct / 100) * long))
+    r.track:SetWidth(long); r.track:SetVertexColor(1, 1, 1, 0.08); r.track:Show()
     local bc = d.barColor
     if bc then r.bar:SetVertexColor(bc[1], bc[2], bc[3], 0.75) else r.bar:SetVertexColor(0.12, 1, 0.2, 0.55) end
     r.bar:Show()
   else
-    r.bar:Hide()
+    r.bar:Hide(); r.track:Hide()
   end
   if d.id and ns:HubWishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
   if ns._RowPlan then ns._RowPlan(r, d) end
@@ -2181,6 +2186,11 @@ local ARMORY_BOTTOM = { 16, 17, 18 }
 local SLOT_FRAME = { [1] = "HeadSlot", [2] = "NeckSlot", [3] = "ShoulderSlot", [4] = "ShirtSlot", [5] = "ChestSlot", [6] = "WaistSlot",
   [7] = "LegsSlot", [8] = "FeetSlot", [9] = "WristSlot", [10] = "HandsSlot", [11] = "Finger0Slot", [12] = "Finger1Slot", [13] = "Trinket0Slot",
   [14] = "Trinket1Slot", [15] = "BackSlot", [16] = "MainHandSlot", [17] = "SecondaryHandSlot", [18] = "RangedSlot", [19] = "TabardSlot" }
+-- Dessin du jeu pour un emplacement vide
+function ns._SlotArt(slot)
+  local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
+  return ok and tex or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
 local EXTRA_SLOT_NAMES = { [4] = "Chemise", [19] = "Tabard" }
 local function slotLabel(slot) return ns.SLOT_NAMES[slot] or EXTRA_SLOT_NAMES[slot] or "" end
 local function slotLink(slot) return ns:Equipped().links[slot] or (GetInventoryItemLink and GetInventoryItemLink("player", slot)) end
@@ -2235,8 +2245,7 @@ local function makeSlot(parent, slot, side)
   b.star:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
   if not (b.star.SetAtlas and pcall(b.star.SetAtlas, b.star, "PetJournal-FavoritesIcon")) then b.star:SetTexture("Interface\\Common\\FavoritesIcon") end
   b.star:Hide()
-  local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
-  b.emptyTex = (ok and tex) or "Interface\\Icons\\INV_Misc_QuestionMark"
+  b.emptyTex = ns._SlotArt(slot)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnEnter", function(self)
     local l = slotLink(self.slot)

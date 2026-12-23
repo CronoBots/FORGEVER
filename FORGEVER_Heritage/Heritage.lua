@@ -197,14 +197,11 @@ end
 local function summary(list)
   local doneN, all, pts, per = totals()
   list[#list + 1] = { header = FrEn("Avancement", "Progress") }
-  list[#list + 1] = { title = string.format(FrEn(doneN > 1 and "%d défis obtenus sur %d" or "%d défi obtenu sur %d", "%d of %d challenges earned"), doneN, all), titleColor = GOLD, quality = 1, noWish = true,
-    icon = I .. "Achievement_Level_60", sub = pts > 0 and string.format(FrEn(pts > 1 and "%d points hérités" or "%d point hérité", "%d legacy points"), pts) or nil,
-    right = string.format("%d %%", all > 0 and math.floor(doneN / all * 100) or 0), pct = all > 0 and doneN / all * 100 or nil, barColor = GOLD }
   for _, c in ipairs(topCats()) do
     local p = per[c.id]
     if p and p.all > 0 then
-      list[#list + 1] = { title = c.name, quality = 1, noWish = true, icon = catIcon(c.id), sub = p.done .. " / " .. p.all,
-        right = string.format("%d %%", math.floor(p.done / p.all * 100)), pct = p.done > 0 and p.done / p.all * 100 or nil, barColor = GOLD,
+      list[#list + 1] = { title = c.name, quality = 1, noWish = true, icon = catIcon(c.id), sub = p.done == p.all and FrEn("Tout est obtenu", "All earned") or ns.N(p.all - p.done, FrEn("défi à faire", "challenge to do"), FrEn("défis à faire", "challenges to do")),
+        right = p.done .. " / " .. p.all, right2 = string.format("%d %%", math.floor(p.done / p.all * 100)), pct = p.done > 0 and p.done / p.all * 100 or nil, barColor = GOLD,
         onClick = function() ns:ShowHub("her:cat:" .. c.id) end }
     end
   end
@@ -229,14 +226,18 @@ local function statistics(list, q)
   if type(cats) ~= "table" then return end
   for _, cat in ipairs(cats) do
     local n = call(rawget(_G, "GetCategoryNumAchievements"), cat) or 0
-    local rows = {}
+    local rows, zero = {}, {}
     for i = 1, n do
       local id, name = call(GetAchievementInfo, cat, i)
       if id and ns.isStr(name) and (q == "" or ns.Fold(name):find(q, 1, true)) then
         local v = call(rawget(_G, "GetStatistic"), id)
-        rows[#rows + 1] = { title = name, quality = 1, noWish = true, icon = I .. "INV_Misc_Note_01", right = (v == nil or v == "" or v == "--") and "0" or tostring(v) }
+        v = (v == nil or v == "" or v == "--") and "0" or tostring(v)
+        -- (ce qui est encore à zéro passe après ce que tu as déjà fait ; les grands nombres par paquets de trois chiffres)
+        local to = v == "0" and zero or rows
+        to[#to + 1] = { title = name, quality = 1, noWish = true, icon = I .. "INV_Misc_Note_01", right = v:find("^%d%d%d%d+$") and ns.BigNum(v) or v, rightColor = v == "0" and GREY or nil }
       end
     end
+    for _, r in ipairs(zero) do rows[#rows + 1] = r end
     if #rows > 0 then
       local title, parent = catInfo(cat)
       local pname = parent and parent ~= -1 and catInfo(parent)
@@ -396,7 +397,9 @@ local function howTo(a, cat, crit, v, goal)
 end
 
 local guideOpen = {}
-local function guide(list, q)
+-- Tous les défis à faire, rangés par catégorie : { catégorie = { name, items } }, l'ordre, les points à gagner, leur nombre,
+-- et les plus avancés toutes catégories confondues (cinq au plus)
+local function gather(q)
   local groups, gain, left = {}, 0, 0
   local function collect(id, top, topName)
     for _, a in ipairs(catAll(id)) do
@@ -413,25 +416,43 @@ local function guide(list, q)
   end
   local order = {}
   for _, c in ipairs(topCats()) do order[#order + 1] = c.id; collect(c.id, c.id, c.name) end
+  local best = {}
+  for _, g in pairs(groups) do for _, it in ipairs(g.items) do if it.ratio > 0 and it.ratio < 1 then best[#best + 1] = it end end end
+  table.sort(best, function(x, y) if x.ratio ~= y.ratio then return x.ratio > y.ratio end return x.a.id < y.a.id end)
+  while #best > 5 do table.remove(best) end
+  return groups, order, gain, left, best
+end
+local function guideRow(list, it)
+  local a, key = it.a, it.a.id
+  list[#list + 1] = { title = a.name, quality = 1, noWish = true, icon = a.icon, sub = it.line,
+    right = a.points and ("+" .. a.points) or "", rightColor = GOLD, right2 = it.ratio > 0 and string.format("%d %%", math.floor(it.ratio * 100)) or FrEn("à faire", "to do"),
+    pct = it.ratio > 0 and it.ratio * 100 or nil, barColor = GOLD,
+    onClick = function() guideOpen[key] = not guideOpen[key] or nil; ns:ShowHub("her:guide") end }
+  if guideOpen[key] then
+    for _, t in ipairs(it.tips) do list[#list + 1] = { title = t, quality = 1, noWish = true, indent = 26, titleColor = GREY, icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" } end
+  end
+end
+local function guide(list, q)
+  local groups, order, gain, left, best = gather(q)
+  -- (les mieux avancés étaient noyés sous vingt-quatre personnages à créer)
+  local top5 = {}
+  if #best > 0 then
+    list[#list + 1] = { header = FrEn("Les plus proches de la fin", "Closest to done"), count = #best }
+    for _, it in ipairs(best) do top5[it] = true; guideRow(list, it) end
+  end
   for _, top in ipairs(order) do
     local g = groups[top]
     if g then
+      for i = #g.items, 1, -1 do if top5[g.items[i]] then table.remove(g.items, i) end end -- (déjà en tête)
+    end
+    if g and #g.items > 0 then
       table.sort(g.items, function(x, y) if x.ratio ~= y.ratio then return x.ratio > y.ratio end if (x.a.points or 0) ~= (y.a.points or 0) then return (x.a.points or 0) < (y.a.points or 0) end return x.a.id < y.a.id end)
       local pts = 0
       for _, it in ipairs(g.items) do pts = pts + (it.a.points or 0) end
       local fold = "herg" .. top
       list[#list + 1] = { header = g.name, count = ns.N(#g.items, "défi", "défis") .. (pts > 0 and string.format(FrEn(" · %d points", " · %d points"), pts) or ""), fold = fold }
       if not ns.HubFolded(fold) then
-        for _, it in ipairs(g.items) do
-          local a, key = it.a, it.a.id
-          list[#list + 1] = { title = a.name, quality = 1, noWish = true, icon = a.icon, sub = it.line,
-            right = a.points and ("+" .. a.points) or "", rightColor = GOLD, right2 = it.ratio > 0 and string.format("%d %%", math.floor(it.ratio * 100)) or FrEn("à faire", "to do"),
-            pct = it.ratio > 0 and it.ratio * 100 or nil, barColor = GOLD,
-            onClick = function() guideOpen[key] = not guideOpen[key] or nil; ns:ShowHub("her:guide") end }
-          if guideOpen[key] then
-            for _, t in ipairs(it.tips) do list[#list + 1] = { title = t, quality = 1, noWish = true, indent = 26, titleColor = GREY, icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" } end
-          end
-        end
+        for _, it in ipairs(g.items) do guideRow(list, it) end
       end
     end
   end
@@ -439,18 +460,15 @@ local function guide(list, q)
 end
 
 -- Parcours Héritage : tes points (niveau de la faction du parcours), le total possible, les prochaines récompenses
-local function track(list)
+local function track(list, head)
   local MF, TR, K = rawget(_G, "C_MajorFactions"), rawget(_G, "C_Traits"), rawget(_G, "Constants")
   local fid = K and K.LegacyConsts and K.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID or 2802
   local cur = MF and MF.GetCurrentRenownLevel and call(MF.GetCurrentRenownLevel, fid)
   if not ns.isNum(cur) then return end
   local cid = K and K.LegacyConsts and K.LegacyConsts.LEGACY_POINTS_TRAIT_CURRENCY_ID or 4225
   local max = TR and TR.GetMaxAvailableTraitCurrency and call(TR.GetMaxAvailableTraitCurrency, cid, false)
-  list[#list + 1] = { header = FrEn("Parcours Héritage", "Legacy track") }
-  list[#list + 1] = { title = string.format(FrEn(cur > 1 and "%d points d'héritage" or "%d point d'héritage", "%d legacy points"), cur) .. (ns.isNum(max) and max > 0 and (" / " .. max) or ""), titleColor = GOLD, quality = 1, noWish = true,
-    icon = I .. "Achievement_Level_60", pct = ns.isNum(max) and max > 0 and math.min(100, cur / max * 100) or nil, barColor = GOLD,
-    sub = FrEn("Le guide d'évolution, dans le menu, dit où trouver les points qui manquent.", "The progression guide, in the menu, tells where to find the missing points."),
-    onClick = function() ns:ShowHub("her:guide") end }
+  head.title = string.format(FrEn(cur > 1 and "%d points d'héritage" or "%d point d'héritage", "%d legacy points"), cur) .. (ns.isNum(max) and max > 0 and (" / " .. max) or "")
+  head.pct = ns.isNum(max) and max > 0 and math.min(100, cur / max * 100) or nil
   local levels = MF.GetRenownLevels and call(MF.GetRenownLevels, fid)
   local shown = 0
   for _, l in ipairs(type(levels) == "table" and levels or {}) do
@@ -459,6 +477,10 @@ local function track(list)
       for _, r in ipairs(type(rewards) == "table" and rewards or {}) do
         local name = r.name or (r.itemID and C_Item and C_Item.GetItemInfo and (C_Item.GetItemInfo(r.itemID)))
         if ns.isStr(name) and shown < 3 then
+          if shown == 0 then
+            list[#list + 1] = { header = FrEn("Prochaines récompenses", "Next rewards") }
+            head.line, head.todo = FrEn("Prochaine récompense : ", "Next reward: ") .. name, string.format(FrEn("encore %d", "%d to go"), l.level - cur)
+          end
           shown = shown + 1
           list[#list + 1] = { title = name, quality = 1, noWish = true, icon = r.icon or I .. "INV_Misc_Gift_01",
             sub = string.format(FrEn("Récompense à %d points (encore %d)", "Reward at %d points (%d to go)"), l.level, l.level - cur) }
@@ -513,7 +535,21 @@ PAGE_FUNCS.heritage = function()
   hub.pageTitle:SetText("Héritage")
   hub.pageSub:SetText(FrEn("Les défis du jeu, par catégorie dans le menu. Ceux obtenus en or avec leur date, les autres en gris avec leur avancement.",
     "The game's challenges, by category in the menu. Earned ones in gold with their date, the rest in grey with their progress."))
-  pcall(track, list)
+  local doneN, all, pts = totals()
+  local head = {}
+  pcall(track, list, head)
+  local _, _, gain, left, best = gather("")
+  local rows = {}
+  for i = 1, math.min(3, #best) do
+    local it = best[i]
+    rows[i] = { icon = it.a.icon, title = it.a.name, sub = it.line, right = string.format("%d %%", math.floor(it.ratio * 100)), color = GOLD, tip = FrEn("Clic : le détail dans le guide d'évolution", "Click: details in the progression guide"),
+      go = function() guideOpen[it.a.id] = true; ns:ShowHub("her:guide") end }
+  end
+  ns._Hero({ icon = I .. "Achievement_Level_60", over = FrEn("Parcours Héritage", "Legacy track"),
+    title = head.title or string.format(FrEn(doneN > 1 and "%d défis obtenus sur %d" or "%d défi obtenu sur %d", "%d of %d challenges earned"), doneN, all),
+    pct = head.pct or all > 0 and doneN / all * 100 or nil, line = head.line or "", todo = head.todo or "",
+    stats = { { doneN .. " / " .. all, FrEn("défis obtenus", "challenges earned") }, { left, FrEn("à faire", "to do") }, { gain, FrEn("points à gagner", "points to earn") } },
+    head = FrEn("Les plus proches de la fin", "Closest to done"), rows = rows, none = FrEn("Tes défis commencés s'afficheront ici.", "The challenges you started will show up here.") })
   summary(list)
   showRows(list)
 end

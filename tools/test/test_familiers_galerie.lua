@@ -179,7 +179,7 @@ print("recherchées", #hub.list)
 S.kind = "all"; S.sort = "speed"; ns:ShowHub("pets")
 check("tri par vitesse : la plus rapide en tête", hub.list[1].beast.speed <= hub.list[2].beast.speed and hub.list[1].beast.speed <= 1.2, hub.list[1].beast.speed)
 S.sort = "level"; S.kind = "fav"; ns:ShowHub("pets")
-check("aucune bête suivie : pas de fiche", #hub.list == 0 and not sheet:IsShown())
+check("aucune bête suivie : les plus recherchées, prêtes à suivre", hub.list[1].header == "Les plus recherchées" and hub.list[2].beast and sheet:IsShown())
 S.kind = "all"
 
 -- Pour toi

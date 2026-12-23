@@ -653,12 +653,12 @@ PAGE_FUNCS.ah = function()
     return { id = x.id, link = x.link, key = x.suf and ("ah:" .. x.id .. ":" .. x.suf) or nil,
       onClick = open and function() ahBuyClick(x.id, x.suf) end or nil,
       tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes"
-        or "Hôtel des ventes ouvert, un clic le prépare à l'achat" },
+        or "Hôtel des ventes ouvert, un clic le prépare à l'achat", x.guild and ns.FrEn("Prix lu par ", "Price read by ") .. ns.ShortName(x.guild) or nil },
       sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
         .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
         .. (x.avg and (" (d'habitude " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
-        .. (x.guild and (" · prix lu par " .. ns.ShortName(x.guild)) or "") .. " · vs " .. (x.where or ""),
+        .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
       right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
   end
@@ -850,8 +850,8 @@ PAGE_FUNCS.wish = function()
         tip = go and "Clic : voir où l'obtenir" or nil, go = go }
     end
     local two = ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
-      line = total or who and "" or string.format(ns.FrEn("%d déjà à toi", "%d already yours"), bought), pct = not who and bought / n * 100 or nil,
-      stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { n - bought, ns.FrEn("à trouver", "to find") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
+      line = total or who and "" or bought < n and ns.FrEn("Il en reste " .. (n - bought) .. " à trouver", (n - bought) .. " left to find") or "", pct = not who and bought / n * 100 or nil,
+      stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { bought, ns.FrEn("déjà à toi", "already yours") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
       head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
     -- (le panneau de détail prend la droite : où aller passe en tête de la liste)
     if not two and #rows > 0 then
@@ -1975,6 +1975,16 @@ PAGE_FUNCS.attune = function()
   local function block(entries, header)
     if #entries == 0 then return end
     list[#list + 1] = { header = header, count = #entries }
+    -- En cours d'abord (la plus avancée en tête), puis à commencer, et les accès que tu as déjà à la fin
+    local at = {}
+    for i, e in ipairs(entries) do
+      local p = ns:AttuneProgress(e.a)
+      local n, fini = 0, p.done
+      if not e.a.set then fini = ns.AttOf(rec, e.a.key) end
+      for _, x in ipairs(p.steps) do if x.state == "done" then n = n + 1 end end
+      at[e] = (fini and 2000 or n == 0 and 1000 or 500 - n / math.max(1, p.total) * 100) + i / 1000
+    end
+    table.sort(entries, function(x, y) return at[x] < at[y] end)
     for _, e in ipairs(entries) do
       local a = e.a
       if not a.set then shown = shown + 1 end
@@ -2233,7 +2243,7 @@ PAGE_FUNCS.chars = function()
       chars[#chars + 1] = { key = "char:" .. key, title = (open and "▼ " or "► ") .. ns.ShortName(key)
           .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
           .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
-        quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01", tipLines = #tips > 0 and tips or nil,
+        quality = 1, icon = classIcon(c.class), tipLines = #tips > 0 and tips or nil,
         sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
           .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
           .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
@@ -2256,7 +2266,7 @@ PAGE_FUNCS.chars = function()
   end
   if not CS.hidden then
     ns._Hero({ icon = classIcon(select(2, UnitClass("player"))), over = ns.FrEn("Ta famille", "Your roster"), title = ns.N(#chars, ns.FrEn("personnage", "character"), ns.FrEn("personnages", "characters")),
-      line = ns.FrEn("Clique sur un personnage pour son détail", "Click a character for details"), pct = #chars > 0 and n60 / #chars * 100 or nil, todo = string.format(ns.FrEn("%d au niveau 60", "%d at level 60"), n60),
+      line = ns.FrEn("Clique sur un personnage pour son détail", "Click a character for details"), pct = #chars > 0 and n60 / #chars * 100 or nil,
       stats = { { n60, ns.FrEn("au niveau 60", "at level 60") }, { ns.MoneyShort(allGold()), ns.FrEn("en tout", "in total") }, { nReady, ns.FrEn("recharges prêtes", "cooldowns ready"), nReady > 0 and { 0.35, 1, 0.45 } or nil } },
       head = ns.FrEn("Recharges prêtes", "Cooldowns ready"), rows = rows, none = ns.FrEn("Aucune recharge prête : transmutation, étoffe lunaire et tamis à sel s'afficheront ici.", "No cooldown ready: transmutes, mooncloth and salt shaker will show up here.") })
   end
@@ -2376,7 +2386,7 @@ PAGE_FUNCS.lookup = function()
       for _, g in ipairs(GROUP_ORDER) do
         local ok, id = pcall(GetInventoryItemID, "player", INV[g])
         id = ok and ns.isNum(id) and id or nil
-        l[#l + 1] = { key = "slot:" .. g, title = GROUP_LABEL[g] or g, quality = 1, noWish = true, icon = id and itemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark",
+        l[#l + 1] = { key = "slot:" .. g, title = GROUP_LABEL[g] or g, quality = 1, noWish = true, icon = id and itemIcon(id) or ns._SlotArt(INV[g]),
           sub = id and ns.FrEn("Tu portes : ", "You wear: ") .. (itemName(id) or "?") or "Rien de porté", tip = "Clic : tout ce qui existe pour cet emplacement",
           onClick = function() LOOK.slot = g; resetScroll(); ns:ShowHub("lookup") end }
       end

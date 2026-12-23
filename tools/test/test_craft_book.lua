@@ -324,7 +324,7 @@ v.list._scripts.OnMouseWheel(v.list, -3)
 check("longue liste : défile", v.list.offC == 3, v.list.offC)
 ns:CraftListClear()
 ns:ShowHub("profs")
-check("liste vidée : explication affichée", shown(v.list.empty) and #ns:CraftList() == 0)
+check("liste vidée : explication affichée", not shown(v) and #ns:CraftList() == 0 and hub.list[2].key == "shop:book")
 
 -- Petite fenêtre de suivi : seulement ce qui manque, refaite quand les sacs changent
 check("suivi : fermé par défaut", not ns:CraftTrackerShown())

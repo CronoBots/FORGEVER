@@ -65,8 +65,8 @@ local function shownRows()
   return table.concat(out, "\n")
 end
 local sum = shownRows()
-check("résumé : tes points sur le total, prochaines récompenses", sum:find("12 points d'héritage / 300", 1, true) and sum:find("Récompense 15 | Récompense à 15 points (encore 3)", 1, true) and not sum:find("Récompense 10", 1, true), sum)
-check("résumé : défis obtenus sur le total (singulier)", sum:find("1 défi obtenu sur 6", 1, true) ~= nil, sum)
+check("résumé : tes points sur le total, prochaines récompenses", clean(ns._HeroFrame.title._text) == "12 points d'héritage / 300" and sum:find("Récompense 15 | Récompense à 15 points (encore 3)", 1, true) and not sum:find("Récompense 10", 1, true), sum)
+check("résumé : défis obtenus sur le total (singulier)", clean(ns._HeroFrame.stats[1].value._text) == "1 / 6", ns._HeroFrame.stats[1].value._text)
 
 ns:ShowHub("her:guide")
 local g = shownRows()
@@ -78,6 +78,7 @@ check("rang : où tu en es", g:find("Rang 10 | Ton rang :", 1, true) ~= nil, g)
 check("aventure : l'étape suivante", g:find("Seigneur Valthalak tué | Étape suivante : Garder le meilleur pour la fin", 1, true) ~= nil, g)
 check("obtenus absents du guide", g:find("forêt d'Elwynn", 1, true) == nil, g)
 -- Clic : le détail
+check("guide : les plus proches de la fin en tête, une seule fois", hub.list[1].header == "Les plus proches de la fin" and hub.list[2].title == "Forgeron (compagnon)" and select(2, g:gsub("Forgeron %(compagnon%)", "")) == 1, g)
 for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.title == "Rang 10" then r.data.onClick() end end
 check("déplié : conseils sourcés", shownRows():find("150 points de rang", 1, true) ~= nil, shownRows())
 

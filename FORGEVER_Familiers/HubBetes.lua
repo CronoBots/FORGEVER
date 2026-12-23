@@ -767,6 +767,24 @@ HX.FILTERS.pets = { t = S, def = { fam = false, kind = "all" }, when = function(
 function VIEWS.beast(list, q)
   S.kind, S.sort = S.kind or "all", S.sort or "level"
   local function set(k) return function(v) S[k] = v; resetScroll(); ns:ShowHub("pets") end end
+  -- Rien de suivi encore : la page propose les bêtes les plus recherchées, un clic sur « Suivre » dans leur fiche suffit
+  if S.kind == "fav" and not next(favs()) then
+    local lvl, hot = myLevel(), {}
+    for _, b in ipairs(load()) do if ns.PetWanted(b) and hit(b, q) then hot[#hot + 1] = b end end
+    table.sort(hot, function(x, y)
+      local a, b = x.lo > 0 and x.lo <= lvl, y.lo > 0 and y.lo <= lvl
+      if a ~= b then return a end
+      if x.speed ~= y.speed then return x.speed < y.speed end
+      return x.id < y.id
+    end)
+    if #hot > 0 then
+      list[#list + 1] = { header = ns.FrEn("Les plus recherchées", "Most sought after"), count = math.min(12, #hot) }
+      for i = 1, math.min(12, #hot) do list[#list + 1] = card(hot[i]) end
+    end
+    hub.pageSub:SetText(ns.FrEn("Tu ne suis pas encore de bête. Ouvre une fiche et clique sur « Suivre » : elle t'attendra ici, avec l'heure où tu l'as vue.",
+      "You don't follow any beast yet. Open a sheet and click “Follow”: it will wait for you here, with the time you last saw it."))
+    return withSheet(list, "Aucune bête ne correspond.")
+  end
   ns._ToolChoice(1, "Famille", famChoices(), S.fam or false, set("fam"))
   ns._ToolChoice(2, "Trier", SORTS, S.sort, set("sort"))
   -- (rares et suivies ont leur ligne dans la liste de gauche)
@@ -797,7 +815,7 @@ function VIEWS.beast(list, q)
   if #got == 0 then hub.pageSub:SetText("")
   else hub.pageSub:SetText(ns.N(#got, ns.FrEn("bête", "beast"), ns.FrEn("bêtes", "beasts")) .. ns.FrEn(" à apprivoiser. À droite des cartes : le temps entre deux attaques ; en vert, les rangs qui te manquent.",
     " to tame. On the cards: time between attacks; in green, the ranks you are missing.")) end
-  withSheet(list, S.kind == "fav" and "Tu ne suis pas encore de bête : ouvre sa fiche et clique sur « Suivre »." or "Aucune bête ne correspond.")
+  withSheet(list, "Aucune bête ne correspond.")
 end
 
 -- Les meilleures à ton niveau : une bête par famille (la plus rapide, puis la plus haute), rangée par ce qu'on en attend.

@@ -1408,6 +1408,40 @@ function ns._CraftTitle(tex)
   if tex then t:SetTexture(tex); t:Show() else t:Hide() end
   hub.titleX = tex and 38 or 0
 end
+-- Liste de courses vide : de quoi la remplir (choisir une recette, le plan d'un métier, ce qui rapporte à la revente)
+local function shopStart()
+  local list = { { header = ns.FrEn("Par où commencer", "Where to start") } }
+  list[2] = { key = "shop:book", title = ns.FrEn("Choisir une recette", "Pick a recipe"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Book_09",
+    sub = ns.FrEn("Règle la quantité, puis « + Liste de courses » (ou clic droit sur la recette)", "Set the quantity, then “+ Shopping list” (or right-click the recipe)"), onClick = function() setTab("book"); again() end }
+  local mine = {}
+  for _, p in ipairs(ns:MyProfessions()) do
+    mine[ns.Fold(p.name or "")] = true
+    if p.skillLine and not ns.GATHERING[p.skillLine] and #ns:SkillTargets(p.skillLine, p.rank, p.max) > 0 then
+      list[#list + 1] = { key = "shop:plan" .. p.skillLine, title = ns.FrEn("Monter ton métier : ", "Level your profession: ") .. ns.RecipeLineLabel(p.skillLine), quality = 1, noWish = true, icon = ns.RecipeLineIcon(p.skillLine), right = p.rank .. " / 300",
+        sub = ns.FrEn("Son plan met tous ses composants dans ta liste d'un clic", "Its plan puts every reagent in your list in one click"), onClick = function() hub.profTab, hub.planLine = "plan", p.skillLine; resetScroll(); again() end }
+    end
+  end
+  local pays, least = {}, ns.ProfitMin()
+  for key, r in pairs(ns:CraftDB()) do
+    if r.p and mine[ns.Fold(r.p)] and ns.CraftKnown(r) then
+      local e = type(key) == "number" and ns:RecipeBySpell(ns.RecipeSpellOfItem(key) or 0) or ns:RecipeBySpell(tonumber(tostring(key):match("^s(%d+)$")) or 0)
+      local c = e and ns:RecipeCost(key)
+      if c and c.missing == 0 and (c.margin or -1) >= least then pays[#pays + 1] = { e = e, c = c } end
+    end
+  end
+  table.sort(pays, function(a, b) if a.c.margin ~= b.c.margin then return a.c.margin > b.c.margin end return a.e.spell < b.e.spell end)
+  if #pays > 0 then
+    list[#list + 1] = { header = "À fabriquer pour revendre", count = math.min(8, #pays) }
+    for i = 1, math.min(8, #pays) do
+      local e, c = pays[i].e, pays[i].c
+      local n, col = nameOf(e)
+      list[#list + 1] = { key = "shop:pay" .. e.spell, title = n, titleColor = col, quality = 1, noWish = true, icon = ns:RecipeIcon(e), sub = ns.FrEn("Composants : ", "Reagents: ") .. ns.MoneyText(math.floor(c.total + 0.5)),
+        right = "+" .. ns.MoneyShort(math.floor(c.margin + 0.5)), rightColor = { 0.35, 1, 0.45 }, right2 = ns.FrEn("de bénéfice", "profit"), tip = ns.FrEn("Clic : une fabrication dans ta liste de courses", "Click: one craft into your shopping list"),
+        onClick = function() ns:CraftListAdd(e.spell, 1); again() end }
+    end
+  end
+  return list
+end
 -- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
 function ns:ShowCraftBook(tab)
   ns._HideRows()
@@ -1415,6 +1449,13 @@ function ns:ShowCraftBook(tab)
   hub.scroll:Hide()
   if tab == "list" then
     if side() ~= "guild" then hub.pageTitle:SetText("Liste de courses") end
+    if side() ~= "guild" and #ns:CraftList() == 0 then
+      if hub.craftView then hub.craftView:Hide() end
+      hub.pageSub:SetText(ns.FrEn("Ta liste de courses est vide. Ajoute des fabrications : l'addon additionne les composants et te dit ce qu'il manque.",
+        "Your shopping list is empty. Add crafts: the addon adds up the reagents and tells you what is missing."))
+      hub.scroll:Show(); placeList(LIST_TOP); showRows(shopStart())
+      return
+    end
     drawList(view({ list = true }))
     hub.pageSub:SetText("Ajoute des fabrications : l'addon additionne les composants et te dit ce qu'il manque.")
     return

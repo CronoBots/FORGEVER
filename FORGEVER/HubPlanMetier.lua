@@ -276,6 +276,36 @@ local function lockpickPage(left)
   showRows(list, "Rien à proposer pour l'instant.")
 end
 
+-- Métier au maximum : plus rien à monter, la page dit à quoi il sert maintenant (recettes qui manquent, ce qui rapporte) et
+-- lequel de tes autres métiers reste à monter
+local function maxedPage(line, name, rank, max, left, profs)
+  local function go(tab) return function() hub.profTab, hub.profSel = tab, line; resetScroll(); again() end end
+  local list, others = { { header = ns.FrEn("Et maintenant ?", "What now?") } }, {}
+  local total, known = 0, 0
+  if ns._CraftCountOf then total, known = ns._CraftCountOf(line) end
+  list[2] = { key = "max:learn", title = ns.FrEn("Trouver les recettes qui te manquent", "Find the recipes you are missing"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Scroll_03",
+    sub = ns.FrEn("Celles qui t'améliorent d'abord, et où les trouver", "The ones that upgrade you first, and where to find them"), right = total > known and tostring(total - known) or "", onClick = go("learn") }
+  if not ns.GATHERING[line] then
+    list[#list + 1] = { key = "max:cost", title = ns.FrEn("Fabriquer pour revendre", "Craft to resell"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Coin_02",
+      sub = ns.FrEn("Ce que chaque recette coûte et rapporte, aux prix de ton royaume", "What each recipe costs and earns, at your realm's prices"), onClick = go("cost") }
+  end
+  list[#list + 1] = { key = "max:book", title = ns.FrEn("Voir toutes ses recettes", "See all its recipes"), quality = 1, noWish = true, icon = ns.RecipeLineIcon(line),
+    sub = total > 0 and ns.FrEn(known .. (known > 1 and " connues" or " connue") .. " sur " .. total, known .. " of " .. total .. " known") or "", pct = total > 0 and known / total * 100 or nil, onClick = function() ns._CraftOpen(line) end }
+  for _, p in ipairs(profs) do
+    if p.skillLine ~= line and p.skillLine and #ns:SkillTargets(p.skillLine, p.rank, p.max) > 0 then others[#others + 1] = p end
+  end
+  if #others > 0 then
+    list[#list + 1] = { header = ns.FrEn("Il te reste à monter", "Still to level"), count = #others }
+    for _, p in ipairs(others) do
+      list[#list + 1] = { key = "max:p" .. p.skillLine, title = ns.RecipeLineLabel(p.skillLine), quality = 1, noWish = true, icon = p.icon or ns.RecipeLineIcon(p.skillLine), right = p.rank .. " / 300", pct = p.rank / 3,
+        sub = ns.FrEn("Son chemin le moins cher, étape par étape", "Its cheapest path, step by step"), onClick = function() hub.planLine = p.skillLine; resetScroll(); again() end }
+    end
+  end
+  showTiles({}, nil, left); placeList(LIST_TOP, left)
+  hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". " .. ns.Tr("Métier au maximum, bravo ! Plus un point à gagner."))
+  showRows(list)
+end
+
 ---------------------------------------------------------------------------
 -- La page
 ---------------------------------------------------------------------------
@@ -320,7 +350,7 @@ function ns._ProfPlan(profs)
   local targets = ns:SkillTargets(line, rank, max)
   if #targets == 0 then
     hub.pageSub:SetText(name .. " " .. rank .. "/" .. max)
-    showText("Métier au maximum, bravo ! Plus un point à gagner.")
+    maxedPage(line, name, rank, max, left, profs)
     return
   end
   -- Plan suivi à l'écran : la page montre le même, étapes faites comprises

@@ -27,7 +27,7 @@ check("monnaie sans nom : le prix de l'emplacement sert", ns.PvPCost(D(272483)).
 check("autre personnage : seulement le prix", plain(ns.PvPCostShort(D(272601), true)) == "22500 honneur · 20 marques Alterac")
 -- Armure épique : la bleue, puis le sceau
 t = plain(ns.PvPCostShort(D(272498)))
-check("armure épique : pièce bleue puis sceau", t:find("^~ ") and t:find("/11650", 1, true) and t:find("pièce bleue + sceau", 1, true), t)
+check("armure épique : pièce bleue puis sceau", t:find("^~ ") and t:find("11650 honneur", 1, true) and t:find("pièce bleue + sceau", 1, true), t)
 do -- Bleue déjà prise : il ne reste que le sceau ; les deux : à utiliser ; autre personnage : le prix entier
   local d = D(272498); local blue = ns._PvPBlueOf(d)
   check("la bleue de la même famille", blue and ns.ITEMS_NAME[blue.id]:find("^Premier Magus") and blue.loc == d.loc, blue and ns.ITEMS_NAME[blue.id])

@@ -302,6 +302,10 @@ PAGE_FUNCS.pvpshop = function()
           right = once and ownedText(x.id) or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
       end
     end
+    if view == "other" and #rows == 0 and #got > 0 and not LOOK.mark then
+      list[#list + 1] = { key = "other:how", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10", title = FrEn("Ouvre un vendeur JcJ pour voir le reste", "Open a PvP vendor to see the rest"),
+        sub = FrEn("Ses montures, potions et tabards seront listés ici, avec leur prix.", "Its mounts, potions and tabards will be listed here, with their price.") }
+    end
     group(FrEn("Autres objets des vendeurs", "Other vendor items"), rows)
   end
   group(FrEn("Prix pas encore relevé : ouvre le vendeur JcJ une fois", "Price not read yet: open the PvP vendor once"), unknown)

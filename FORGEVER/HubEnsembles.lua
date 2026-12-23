@@ -161,10 +161,21 @@ PAGE_FUNCS.sets = function()
   local tierSub = S.tier and TIER_SUB[S.tier]
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
-  local sum = { full = 0, on = 0, lit = 0, n = 0, rows = {} } -- (la fiche en tête)
+  local sum = { full = 0, on = 0, lit = 0, n = 0, rows = {}, near = {} } -- (la fiche en tête ; near : pas commencés, à ton niveau)
   for _, g in ipairs(GROUPS) do
     local rows, nsets = {}, 0
-    for _, s in ipairs(ns:SetCatalog(S.class or nil, g[1], S.soon)) do
+    -- Les tiens d'abord (le plus avancé en tête), puis ceux de ton niveau, du plus haut au plus bas ; trop hauts : à la fin
+    local cat, at = ns:SetCatalog(S.class or nil, g[1], S.soon), {}
+    local lvl = UnitLevel("player") or 60
+    for i, s in ipairs(cat) do
+      local _, have = ns:SetPieces(s)
+      local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
+      local need = d and ns.LevelToGet(d) or 60
+      at[s] = (have > 0 and -1000 - have / #s.i * 100 or need <= lvl and 100 - need or 200 + need) + i / 1000
+      if have == 0 and need <= lvl and s.st ~= 0 and ns._SetSourceKnown(s) then sum.near[#sum.near + 1] = { s = s, d = d, need = need, i = i } end
+    end
+    table.sort(cat, function(x, y) return at[x] < at[y] end)
+    for _, s in ipairs(cat) do
       if (not S.group or S.group == g[1]) and (not tierSub or s.sub == tierSub) then
         local name = ns.SetCatalogName(s)
         local pieces, have, on, lit = ns:SetPieces(s)
@@ -173,6 +184,7 @@ PAGE_FUNCS.sets = function()
           local open = S.open == s.id
           nsets = nsets + 1
           sum.n, sum.lit = sum.n + 1, sum.lit + (lit or 0)
+          sum.nPieces, sum.nBonus = (sum.nPieces or 0) + #s.i, (sum.nBonus or 0) + (s.bt and #s.bt or 0)
           if have > 0 and have == #s.i then sum.full = sum.full + 1
           elseif have > 0 then
             sum.on = sum.on + 1
@@ -214,13 +226,30 @@ PAGE_FUNCS.sets = function()
   end
   ns._SetsAll = function() S.started = false; ns:ShowHub("sets") end
   table.sort(sum.rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a._id < b._id end)
-  ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Chain_15", over = S.class and className(S.class) or ns.FrEn("Toutes les classes", "All classes"),
+  -- Rien de commencé : par où commencer, au lieu de trois zéros
+  local start = sum.on + sum.full == 0
+  if start then
+    table.sort(sum.near, function(a, b) if a.need ~= b.need then return a.need > b.need end return a.i < b.i end)
+    for i, x in ipairs(sum.near) do
+      if i > 3 or not (not S.group or S.group == x.s.g) or tierSub and x.s.sub ~= tierSub then break end
+      sum.rows[i] = { icon = x.d and itemIcon(x.s.i[1]) or nil, title = ns.SetCatalogName(x.s), sub = x.s.sub and ns.Tr(x.s.sub) or "", right = ns.N(#x.s.i, ns.FrEn("pièce", "piece"), ns.FrEn("pièces", "pieces")),
+        tip = "Clic : les pièces qui manquent et où les trouver", go = function() S.open = x.s.id; resetScroll(); ns:ShowHub("sets") end }
+    end
+  end
+  if start and not S.started then
+    ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Chain_15", over = S.class and className(S.class) or ns.FrEn("Toutes les classes", "All classes"),
+      title = ns.N(sum.n, ns.FrEn("ensemble à réunir", "set to collect"), ns.FrEn("ensembles à réunir", "sets to collect")),
+      line = ns.FrEn("Aucune pièce sur toi pour l'instant", "You own no piece yet"),
+      stats = { { sum.nPieces or 0, ns.FrEn("pièces en tout", "pieces in total") }, { sum.nBonus or 0, ns.FrEn("bonus à gagner", "bonuses to earn") } },
+      head = ns.FrEn("Par où commencer", "Where to start"), rows = sum.rows,
+      none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") })
+  else ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Chain_15", over = S.class and className(S.class) or ns.FrEn("Toutes les classes", "All classes"),
     title = sum.full > 0 and ns.N(sum.full, ns.FrEn("ensemble complet", "complete set"), ns.FrEn("ensembles complets", "complete sets")) or ns.N(sum.on, ns.FrEn("ensemble commencé", "set started"), ns.FrEn("ensembles commencés", "sets started")),
     line = ns.N(sum.n, ns.FrEn("ensemble affiché", "set shown"), ns.FrEn("ensembles affichés", "sets shown")),
     pct = sum.rows[1] and sum.rows[1]._k * 100 or sum.full > 0 and 100 or 0, todo = sum.rows[1] and ns.FrEn("le plus avancé : ", "furthest along: ") .. sum.rows[1].right or "",
     stats = { { sum.full, ns.FrEn("complets", "complete"), sum.full > 0 and { 0.35, 1, 0.45 } or nil, ns.FrEn("complet", "complete") }, { sum.on, ns.FrEn("commencés", "started"), nil, ns.FrEn("commencé", "started") }, { sum.lit, ns.FrEn("bonus portés", "bonuses worn"), nil, ns.FrEn("bonus porté", "bonus worn") } },
     head = ns.FrEn("En cours", "In progress"), rows = sum.rows,
-    none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") })
+    none = ns.FrEn("Dès ta première pièce, l'ensemble s'affiche ici avec ce qu'il lui manque.", "From your first piece on, the set shows up here with what it still needs.") }) end
   showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
 end
 end)

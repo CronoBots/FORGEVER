@@ -58,7 +58,14 @@ PAGE_FUNCS.reps = function()
     local st, name, cur, max = ns:RepStatus(f)
     entries[#entries + 1] = { f = f, st = st, name = name, cur = cur, max = max }
   end
-  table.sort(entries, function(a, b) return ns.Fold(a.name) < ns.Fold(b.name) end)
+  -- Le plus haut rang d'abord, puis la plus avancée dans ce rang ; le nom départage
+  table.sort(entries, function(a, b)
+    local x, y = a.st or 0, b.st or 0
+    if x ~= y then return x > y end
+    x, y = (a.max or 0) > 0 and (a.cur or 0) / a.max or 0, (b.max or 0) > 0 and (b.cur or 0) / b.max or 0
+    if x ~= y then return x > y end
+    return ns.Fold(a.name) < ns.Fold(b.name)
+  end)
   for _, e in ipairs(entries) do
     local f = e.f
     local vendorHit = false
@@ -77,7 +84,7 @@ PAGE_FUNCS.reps = function()
       local n = 0
       for _, it in ipairs(f.i) do if not S.kind or it[3] == S.kind then n = n + 1 end end
       local rankText = e.st and ns.Tr(RANK[e.st] or "?") or ns.Tr("pas encore rencontrée")
-      if e.cur and e.max then rankText = rankText .. string.format(" · %d / %d", e.cur, e.max) end
+      if e.cur and e.max then rankText = rankText .. " · " .. ns.BigNum(e.cur) .. " / " .. ns.BigNum(e.max) end
       local vnames = {}
       for _, v in ipairs(f.v) do vnames[#vnames + 1] = (ns.NpcName and ns.NpcName(v[1])) or v[5] end
       rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▼ " or "► ") .. e.name, quality = 1,
@@ -85,6 +92,7 @@ PAGE_FUNCS.reps = function()
         sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", ")) or ns.Tr("Pas d'intendant connu"),
         right = rankText, rightColor = (e.st and e.st >= 8) and { 0.3, 1, 0.4 } or (e.st and e.st >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
         right2 = ns.N(n, ns.FrEn("récompense", "reward"), ns.FrEn("récompenses", "rewards")),
+        pct = met and e.cur and (e.max or 0) > 0 and e.cur / e.max * 100 or nil, barColor = (e.st or 0) >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 },
         onClick = function() S.open = (S.open ~= f.id) and f.id or nil; ns:ShowHub("reps") end }
       if open then
         for _, v in ipairs(f.v) do

@@ -17,7 +17,8 @@ local WARN, BAD, GOOD = { 1, 0.62, 0.3 }, { 1, 0.42, 0.38 }, { 0.36, 0.9, 0.48 }
 
 ---------------------------------------------------------------------------
 -- Ton plan du jour (22/12/2026) : ce qui presse et se règle vite d'abord (réparer, sacs, enchanter, sorts, recharge), puis
--- ce qui prend une soirée (le raid pas encore fait, le donjon qui a le plus pour toi). Cinq lignes au plus.
+-- ce que tu as déjà gagné et pas encore pris (récompense JcJ, caisses, livres), et ce qui prend une soirée (raid, donjon,
+-- Réaux). Huit lignes au plus ; la carte en montre autant que sa hauteur en tient.
 ---------------------------------------------------------------------------
 -- Le donjon ouvert où le plus d'emplacements ont une amélioration, dans les trois meilleures de chacun
 local function bestDungeon()
@@ -43,6 +44,46 @@ local function bestDungeon()
   return best
 end
 ns._BestDungeon = bestDungeon -- (tests)
+local MAX_TODO = 8
+-- Ce qui attend d'être pris ou rendu, et ce que rapporte la journée ; chaque ligne mène à sa page
+local function gainedRows(add)
+  local function open(page) return function() ns:ShowHub(page) end end
+  if ns.PageOn("pvpshop") and ns.PvPWantOf and ns._ShopOpen then
+    local n, first = 0, nil
+    for _, e in ipairs(ns.PvPWantOf(ns:Wishlist(), false).list) do
+      if not e.have and ns._PvPEnough(e.c) and ns.PvPNeedRank(e.id) <= ns:PvPRank() then n = n + 1; first = first or e.id end
+    end
+    if n > 0 then
+      add({ key = "todo:pvp", title = ns.N(n, ns.FrEn("récompense JcJ à prendre", "PvP reward to claim"), ns.FrEn("récompenses JcJ à prendre", "PvP rewards to claim")), icon = "INV_BannerPVP_01",
+        sub = itemName(first) or "", right = "Voir", rightColor = "accent", onClick = function() ns._ShopOpen("goal") end })
+    end
+  end
+  if ns.PageOn("crates") and ns.CrateList then
+    local n = 0
+    for _, c in ipairs(ns:CrateList()) do n = n + (tonumber(c.have) or 0) end
+    if n > 0 then
+      add({ key = "todo:crates", title = ns.N(n, ns.FrEn("caisse à rendre", "crate to turn in"), ns.FrEn("caisses à rendre", "crates to turn in")), icon = "INV_Crate_03",
+        sub = ns.FrEn("Des faveurs marchandes t'attendent", "Trade favors are waiting for you"), right = "Voir", rightColor = "accent", onClick = open("crates") })
+    end
+  end
+  if ns.PageOn("books") and ns.LibraryBooks then
+    local _, b = ns.LibraryBooks()
+    local n = (b.bag or 0) + (b.bank or 0)
+    if n > 0 then
+      add({ key = "todo:books", title = ns.N(n, ns.FrEn("livre à rapporter", "book to turn in"), ns.FrEn("livres à rapporter", "books to turn in")), icon = "INV_Misc_Book_09",
+        sub = (b.bag or 0) > 0 and ns.FrEn("Au bibliothécaire de ta capitale", "To the librarian in your capital") or ns.FrEn("Il attend à la banque", "Waiting in your bank"), right = "Voir", rightColor = "accent", onClick = open("books") })
+    end
+  end
+end
+local function realRow(add)
+  if not ((UnitLevel("player") or 0) >= 60 and ns.PageOn("reals") and ns.RealDungeons) then return end
+  local left, top = 0, nil
+  for _, d in ipairs(ns:RealDungeons()) do left = left + d.n; if d.n > 0 then top = top or d end end
+  if top then
+    add({ key = "todo:reals", title = ns.N(left, ns.FrEn("Réal à gagner aujourd'hui", "Real to earn today"), ns.FrEn("Réaux à gagner aujourd'hui", "Reals to earn today")), icon = "INV_Misc_Coin_04",
+      sub = string.format(ns.FrEn("%s en donne %d", "%s gives %d"), top.name, top.n), right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("reals") end })
+  end
+end
 local function todoRows()
   local out = {}
   local function add(d) d.quality, d.col = 1, 2; d.icon = ICON .. d.icon; out[#out + 1] = d end
@@ -90,6 +131,7 @@ local function todoRows()
         sub = name or "", right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("profs") end })
     end
   end
+  pcall(gainedRows, add)
   if (UnitLevel("player") or 0) >= 60 and ns.PageOn("saves") then
     local ok, first, left = pcall(function()
       local f, k = nil, 0
@@ -109,7 +151,8 @@ local function todoRows()
         onClick = function() hub.instSel, hub.instBoss = d.zone, false; ns:ShowHub("instances") end })
     end
   end
-  while #out > 5 do table.remove(out) end
+  pcall(realRow, add)
+  while #out > MAX_TODO do table.remove(out) end
   return out
 end
 ns._HomeTodo = todoRows -- (tests)

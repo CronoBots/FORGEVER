@@ -1262,7 +1262,7 @@ local function lines(t)
           T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side], k = "team", side = side, T = T }
         out[#out].healers = healers ~= "" and healers or nil
         out[#out + 1] = { classList(T), "", nil, true, k = "team", side = side, classes = true }
-        local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))
+        local tot = ns.N(T.kb, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(T.deaths, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")) .. string.format(ns.FrEn(" · dégâts %s · soins %s", " · damage %s · healing %s"), short(T.dmg), short(T.hp))
         local obj = {}
         for _, e in pairs(T.stats) do obj[#obj + 1] = e end
         table.sort(obj, function(x, y) return x.o < y.o end)
@@ -1278,7 +1278,7 @@ local function lines(t)
   end
   if on("bgHelperMe") and game.me then
     local m = game.me
-    out[#out + 1] = { m.blind and " " or string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
+    out[#out + 1] = { m.blind and " " or ns.FrEn("Toi : ", "You: ") .. ns.N(m.kb or 0, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(m.hk or 0, ns.FrEn("victoire honorable", "honorable kill"), ns.FrEn("victoires honorables", "honorable kills")) .. " · " .. ns.N(m.deaths or 0, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")),
       m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 }, k = "me", blind = m.blind, vals = m.blind or { m.kb or 0, m.hk or 0, m.deaths or 0, m.honor } }
     -- (version courte de l'aperçu : ce qui vaut zéro n'est pas dit)
     local b = {}

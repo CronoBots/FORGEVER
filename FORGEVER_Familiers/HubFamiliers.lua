@@ -121,9 +121,25 @@ local function myPetRows(list, q)
   list[#list + 1] = { header = "Familles" }
 end
 
+-- Ce qu'une famille a de plus ou de moins que la moyenne : « +7 % dégâts · −9 % vie » ; rien : dans la moyenne
+local function traits(f)
+  local out = {}
+  local v = { f[7]:match("([^,]+),([^,]+),([^,]+)") }
+  for i, w in ipairs({ ns.FrEn("vie", "health"), ns.FrEn("armure", "armor"), ns.FrEn("dégâts", "damage") }) do
+    local p = math.floor(((tonumber(v[i]) or 1) - 1) * 100 + 0.5)
+    if p ~= 0 then out[#out + 1] = (p > 0 and "|cff59ff73+" or "|cffff8a66−") .. math.abs(p) .. " %|r " .. w end
+  end
+  return #out > 0 and table.concat(out, " · ") or ns.FrEn("dans la moyenne", "average")
+end
 local function familyRows(list, q, owned)
   myPetRows(list, q)
+  -- Les tiennes d'abord, puis par nom ; celles qu'on n'a pas encore vues dans Forever à la fin
+  local fams, rank, label = {}, {}, {}
   for _, f in ipairs(ns.PET_FAMILIES or {}) do
+    fams[#fams + 1] = f; label[f] = ns.Fold(word(f[1])); rank[f] = f[8] and 2 or owned[f[1]] and 0 or 1
+  end
+  table.sort(fams, function(a, b) if rank[a] ~= rank[b] then return rank[a] < rank[b] end return label[a] < label[b] end)
+  for _, f in ipairs(fams) do
     local name = word(f[1])
     local byName = q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(f[1]):find(q, 1, true)
     -- Sinon, ses bêtes qui répondent à la recherche (nom ou zone) : la famille s'ouvre sur elles seules
@@ -135,9 +151,7 @@ local function familyRows(list, q, owned)
     end
     if byName or hits then
       local open = S.open == "f:" .. f[1] or hits ~= nil
-      local hp, ar, dm = f[7]:match("([^,]+),([^,]+),([^,]+)")
-      local bits = { ns.Tr(ROLE[f[3]] or "Général"), ns.Tr("mange") .. " : " .. words(f[4]),
-        string.format(ns.FrEn("vie ×%s · armure ×%s · dégâts ×%s", "health ×%s · armor ×%s · damage ×%s"), hp, ar, dm) }
+      local bits = { ns.Tr(ROLE[f[3]] or "Général"), traits(f), ns.Tr("mange") .. " : " .. words(f[4]) }
       if f[8] then table.insert(bits, 1, "|cffff9933" .. ns.Tr("bêtes pas encore confirmées dans Forever") .. "|r") end
       local uniq = only(f)
       list[#list + 1] = { key = "pf:" .. f[1], title = (open and "▼ " or "► ") .. name .. (owned[f[1]] and (" · " .. owned[f[1]]) or ""),
@@ -220,13 +234,17 @@ end
 local function trainerRows(list, q)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
-  for _, t in ipairs(ns.PET_TRAINERS or {}) do
+  -- Le plus près de toi d'abord (distance inconnue, autre continent : à la fin)
+  local near, far = {}, {}
+  for i, t in ipairs(ns.PET_TRAINERS or {}) do near[i] = t; far[t] = ns.DistanceTo and ns.DistanceTo(t[3], t[4], t[5]) or 1e9 + i end
+  table.sort(near, function(a, b) return far[a] < far[b] end)
+  for _, t in ipairs(near) do
     local name = ns.PetNpcName(t[1], t[6])
     if (not fac or t[2]:find(fac, 1, true)) and (q == "" or ns.Fold(name):find(q, 1, true)) then
       local b = { t[1], "", t[3], t[4], t[5], 0, t[6] }
       local go = goTo(b)
       list[#list + 1] = { title = name, icon = "Interface\\Icons\\Ability_Hunter_BeastCall", quality = 1, sub = place(b),
-        right = go and ns.Tr("Repère") or nil, onClick = go }
+        right = far[t] < 1e9 and ns.DistanceText(far[t]) or go and ns.Tr("Repère") or nil, right2 = far[t] < 1e9 and go and ns.Tr("Repère") or nil, onClick = go }
     end
   end
 end
@@ -235,7 +253,7 @@ PAGE_FUNCS.pets = function()
   clearToolbar()
   S.view = S.view or "home"
   hub.pageTitle:SetText("Familiers")
-  hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête (recherche par nom ou par zone). Clique sur une bête pour un repère sur la carte ; clic droit sur un rang pour le marquer connu.")
+  hub.pageSub:SetText(ns.FrEn("Ce que vaut chaque famille face à la moyenne. Clique dessus : ses techniques et ses bêtes.", "How each family compares to average. Click one: its abilities and beasts."))
   -- (vues : lignes de la liste de gauche, ns._PetLines, HubBetes.lua)
   local name = ns._PetViewName and ns._PetViewName()
   if name then hub.pageTitle:SetText(name) end
