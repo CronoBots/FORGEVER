@@ -42,6 +42,8 @@ ns.ConfortDefine("equip", "Dans tes sacs", {
   { key = "setArrows", opt = "setArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé ; deux flèches, verte et bleue, quand il améliore aussi ta spé." },
 }, 10)
 ns.ConfortDefine("equip", "Ton équipement", {
+  { key = "blockedList", kind = "action", button = "Liste…", label = "Objets écartés", desc = "Les objets que tu ne veux plus te faire conseiller, pour ce personnage. Pour en écarter un : sa fiche, « Ne plus me le conseiller ».",
+    run = function() ns:ShowConfortList("blocked") end },
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
   { key = "charSheetLook", parent = "charSheet", label = "Comme la page Équipement", desc = "Le décor de ta race en couleurs, des pièces au bord fin et le gain possible sur chacune.", def = true,

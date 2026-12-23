@@ -1945,8 +1945,30 @@ function ns:_BestHand(slot, except)
   return c[k] or nil
 end
 
+-- Objets écartés (24/12/2026, « liste noire ») : un objet que tu ne veux pas (introuvable, trop cher, pas ton goût) sort de
+-- tes conseils : plus de rang, plus de gain, plus de flèche, plus proposé dans les listes. Par personnage. Rien n'est
+-- supprimé : la fiche de l'objet et Réglages › Équipement le remettent.
+function ns:Blocked()
+  if not (self.db and self.charKey) then return {} end
+  self.db.blocked = type(self.db.blocked) == "table" and self.db.blocked or {}
+  local b = self.db.blocked[self.charKey]
+  if type(b) ~= "table" then b = {}; self.db.blocked[self.charKey] = b end
+  return b
+end
+function ns:IsBlocked(id)
+  local all = self.db and self.db.blocked
+  local b = all and self.charKey and all[self.charKey]
+  return b ~= nil and id ~= nil and b[id] == true
+end
+function ns:SetBlocked(id, on)
+  if not ns.isNum(id) or not (self.db and self.charKey) then return end
+  self:Blocked()[id] = on and true or nil
+  self._slotRanks = nil -- (classements et comparaisons à refaire)
+  self.valGen = (self.valGen or 0) + 1
+end
 -- Gain (en %) d'un objet par rapport à l'équipement porté ; nil si pas comparable
 function ns:UpgradeGain(link, key)
+  if self:IsBlocked(ns.GetItemID(link)) then return nil end -- (objet écarté : jamais un conseil)
   local new, old, where = self:CompareToEquipped(link, key)
   if not isNum(new) or where == "porté" then return nil end
   local diff = new - (old or 0)

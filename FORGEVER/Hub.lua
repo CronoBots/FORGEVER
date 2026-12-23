@@ -1266,6 +1266,7 @@ local function buildDetail(f)
   p.matFoot = text(p, "GameFontHighlightSmall", 11); p.matFoot:SetWidth(DETAIL_W - 36); p.matFoot:SetWordWrap(false); p.matFoot:Hide()
   p.primary = makeButton(p, "", DETAIL_W - 32, 32, nil, "primary"); p.primary:SetPoint("BOTTOM", 0, 54)
   p.secondary = makeButton(p, "", DETAIL_W - 32, 30, nil, "secondary"); p.secondary:SetPoint("BOTTOM", 0, 16)
+  p.third = makeButton(p, "", DETAIL_W - 32, 24, nil, "ghost"); p.third:SetPoint("BOTTOM", 0, 92) -- (troisième action, discrète)
   p.empty = text(p, "GameFontHighlight", 12); p.empty:SetPoint("CENTER", 0, 20); p.empty:SetWidth(DETAIL_W - 60); p.empty:SetJustifyH("CENTER")
   p:Hide()
   return p
@@ -1280,7 +1281,7 @@ function HX.detailWide(w)
   if not p then return end
   p:SetWidth(w)
   p.name:SetWidth(w - 104); p.kind:SetWidth(w - 104); p.matFoot:SetWidth(w - 36); p.empty:SetWidth(w - 60)
-  p.primary:SetWidth(math.min(w - 32, 420)); p.secondary:SetWidth(math.min(w - 32, 420))
+  p.primary:SetWidth(math.min(w - 32, 420)); p.secondary:SetWidth(math.min(w - 32, 420)); p.third:SetWidth(math.min(w - 32, 420))
 end
 -- Composants d'un bonus à poser (« À faire ») : une ligne par objet (icône, combien tu en as) ; clic → recherche dans
 -- la fenêtre de l'hôtel des ventes (ouverte), Maj + clic → lien dans la discussion. L'achat reste à toi.
@@ -1432,6 +1433,7 @@ local function setDetail(info)
   hideMats(p)
   if show and info.primary then p.primary:Show() else p.primary:Hide() end
   if show and info.secondary then p.secondary:Show() else p.secondary:Hide() end
+  if show and info.third then p.third:Show() else p.third:Hide() end
   if not show then
     p.empty:SetText(hub.detailEmpty or ""); p.empty:SetTextColor(rgb(s.muted)); p.empty:Show()
     return
@@ -1462,7 +1464,7 @@ local function setDetail(info)
   -- Lignes « libellé : valeur »
   -- Place jusqu'aux boutons du bas : au-delà, les lignes sont coupées (jamais par-dessus les boutons)
   local ph = p:GetHeight()
-  local limit = (ns.isNum(ph) and ph > 200) and -(ph - ((info.primary and 64 or 0) + (info.secondary and 44 or 0) + 16)) or nil
+  local limit = (ns.isNum(ph) and ph > 200) and -(ph - ((info.primary and 64 or 0) + (info.secondary and 44 or 0) + (info.third and 30 or 0) + 16)) or nil
   for i, kv in ipairs(info.lines or {}) do
     if limit and y < limit + 14 then break end
     local l = p.lines[i]
@@ -1519,6 +1521,10 @@ local function setDetail(info)
   end
   if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
   if info.secondary then p.secondary.text:SetText(info.secondary[1]); p.secondary:SetScript("OnClick", info.secondary[2]); p.secondary:Restyle() end
+  if info.third then
+    p.third.text:SetText(info.third[1]); p.third:SetScript("OnClick", info.third[2]); p.third:Restyle()
+    p.third:ClearAllPoints(); p.third:SetPoint("BOTTOM", 0, (info.primary and 92 or 54) - (info.secondary and 0 or 38))
+  end
 end
 
 -- Couleur de texte d'une qualité d'objet
@@ -1702,6 +1708,16 @@ local function itemDetail(d)
     local pk = ns:PlanForKey()
     info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
       or (pk and "Ajouter à sa liste de souhaits" or "Ajouter à ma liste de souhaits"), function() ns:ToggleWish(id, pk) end }
+  end
+  -- (24/12/2026) écarter l'objet de tes conseils, ou le remettre : seulement pour une pièce d'équipement, pour toi
+  if id and not ns:PlanForKey() and ns.DBItem and ns.DBItem(id) then
+    local off = ns:IsBlocked(id)
+    info.third = { off and "Me le conseiller de nouveau" or "Ne plus me le conseiller", function()
+      ns:SetBlocked(id, not off)
+      ns.Notice(string.format(off and ns.FrEn("%s est de nouveau conseillé.", "%s is advised again.") or ns.FrEn("%s n'est plus conseillé.", "%s is no longer advised."), (itemName(id))))
+      ns:RefreshHub()
+    end }
+    if off then info.lines[#info.lines + 1] = { "Écarté", GREY .. "Tu as choisi de ne plus te le faire conseiller.|r", block = true } end
   end
   if giver and giver.map then
     -- (la suite n'est pas finie : le repère est plus utile que le lien dans le chat)
@@ -4505,7 +4521,7 @@ local function applySkin()
   p.box:SetColors(s.panel, s.border)
   p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
   p.artFade:SetVertexColor(rgb(s.panel))
-  p.primary:Restyle(); p.secondary:Restyle()
+  p.primary:Restyle(); p.secondary:Restyle(); p.third:Restyle()
   if hub.thumb then if s.flat then hub.thumb:SetVertexColor(rgb(s.muted, 0.45)) else hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end end
   hub.free:SetTextColor(rgb(s.text))
 end

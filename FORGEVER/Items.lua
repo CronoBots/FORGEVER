@@ -976,6 +976,7 @@ end
 -- L'objet compte-t-il dans le choix suivi (gains, « du meilleur équipement », étoiles) ? Avant raid : pas le butin de raid.
 -- JcJ : tout ce qui est hors raid, les récompenses JcJ et les pièces de la liste JcJ.
 function ns:InGearMode(d, key)
+  if self:IsBlocked(d.id) then return false end -- (objet écarté par le joueur)
   local mode = self:BisMode()
   return mode == "raid" or not isRaidItem(d) or (mode == "pvp" and (isPvPItem(d) or mayHead(key or self:GetProfileKey(), d.id))) or false
 end
@@ -1465,6 +1466,8 @@ function ns:BestInGame(n, key, all)
       end
       if not skip then
         for _, d in ipairs(idx.byLoc[loc] or {}) do
+          -- (« all » : la mesure commune à tous, fiche de guilde et historique : les objets écartés y comptent toujours,
+          -- écarter un objet ne doit pas gonfler ton avancement partagé ; InGearMode les retire de tes conseils)
           if not worn[d.id] and (all or self:InGearMode(d, key)) and not (g.key == "oh" and d.unique and d.id == takenUnique) then
             local ref = "wfo:" .. d.id
             local new, old
