@@ -65,6 +65,16 @@ check("plus de menace : jauge retirée", bars.nameplate1 == nil)
 THREAT[3] = 50
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); ns:SetConfort("threatBar", false)
 check("option coupée : tout retiré", next(bars) == nil)
+-- Joueurs et familiers de joueurs : jamais de jauge, même quand le jeu cache la valeur (capture « 0 % » en champ de bataille)
+ns:SetConfort("threatBar", true); THREAT[1], THREAT[3] = SECRET, SECRET; STATUS = 1
+local WHO, OWNED = true, true; UnitIsPlayer = function() return WHO end; UnitPlayerControlled = function() return OWNED end
+FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("un joueur : pas de jauge", bars.nameplate1 == nil)
+WHO = false; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("le familier d'un joueur : pas de jauge", bars.nameplate1 == nil)
+WHO, OWNED = SECRET, SECRET; IsInInstance = function() return true, "pvp" end
+FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("réponse cachée en champ de bataille : pas de jauge", bars.nameplate1 == nil)
+WHO, OWNED = false, false; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("un monstre : la jauge", bars.nameplate1 ~= nil)
+STATUS = nil; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); check("hors de sa liste de menace : pas de « 0 % »", bars.nameplate1 == nil)
+ns:SetConfort("threatBar", false)
 -- Tank : les couleurs s'inversent
 ns.GetProfileKey = function() return "WARRIOR_PROT" end
 ns:SetConfort("threatBar", true); THREAT[1], THREAT[3] = true, 100; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1

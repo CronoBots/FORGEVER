@@ -88,7 +88,7 @@ ns.API_USED = {
   "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsVisible", "UnitLevel", "UnitName",
   "UnitOnTaxi", "UnitPVPName", "UnitPlayerControlled", "UnitPosition", "UnitPower",
   "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex", "UnitStat",
-  "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage",
+  "UnitThreatSituation", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",

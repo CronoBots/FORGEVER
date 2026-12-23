@@ -97,13 +97,33 @@ local function paintBlind(b, unit)
 end
 -- Seul et sans familier, tout monstre est forcément sur toi : une jauge rouge n'apprendrait rien
 local function useful() return ask(IsInGroup) == true or ask(UnitExists, "pet") == true end
+-- Un joueur, ou son familier, choisit lui-même sa cible : aucune menace (23/12/2026, capture en champ de bataille : le jeu
+-- cachait la valeur, la jauge montrait 0 %). Réponse cachée : en champ de bataille et en arène, pas de jauge non plus.
+local function byPlayer(unit)
+  for _, f in ipairs({ UnitIsPlayer or false, UnitPlayerControlled or false }) do
+    local v = f and ask(f, unit)
+    if secret(v) then
+      local _, kind = ask(IsInInstance)
+      if kind == "pvp" or kind == "arena" then return true end
+    elseif v == true then return true end
+  end
+  return false
+end
+-- Valeur cachée, mais le jeu dit que tu n'es pas dans la liste de menace de ce monstre
+local function offList(unit)
+  if type(UnitThreatSituation) ~= "function" then return false end
+  local ok, s = pcall(UnitThreatSituation, "player", unit)
+  return ok and not secret(s) and s == nil
+end
 local function update(unit)
   if type(unit) ~= "string" or not unit:find("^nameplate") then return end
   local p = plateOf(unit)
   local canHit = p and ask(UnitCanAttack, "player", unit)
+  if p and byPlayer(unit) then release(unit); return end
   local tanking, _, pct = ask(UnitDetailedThreatSituation, "player", unit)
   if secret(canHit) then canHit = true end -- (une menace existe : c'est donc un ennemi)
   local hidden = secret(pct)
+  if hidden and offList(unit) then release(unit); return end
   if not (canHit and useful() and (hidden or type(pct) == "number" and pct > 0)) then release(unit); return end
   local b = bars[unit]
   if not b or b:GetParent() ~= p then
