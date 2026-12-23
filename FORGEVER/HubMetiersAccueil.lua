@@ -130,17 +130,17 @@ function ns._CraftHome()
     ranks[p.skillLine] = p
     local total, k = countOf(p.skillLine)
     mine[#mine + 1] = { name = ns.RecipeLineLabel(p.skillLine), icon = ns.RecipeLineIcon(p.skillLine), part = p.max > 0 and p.rank / p.max or 0,
-      sub = ns.FrEn("Compétence ", "Skill ") .. p.rank .. "/" .. p.max .. (total > 0 and known(k) or ""), go = function() ns._CraftOpen(p.skillLine) end }
+      sub = p.rank .. "/" .. p.max .. (total > 0 and ("|cff9d9d9d · " .. ns.FrEn(k .. " recettes sur " .. total, k .. " of " .. total .. " recipes") .. "|r") or ""), go = function() ns._CraftOpen(p.skillLine) end }
   end
   local h = 1
   if #mine > 0 then y = head(h, "Tes métiers", y); h = h + 1; cards(mine) end
-  y = head(h, "Tous les métiers", y); h = h + 1
+  y = head(h, #mine > 0 and "Les autres métiers" or "Tous les métiers", y); h = h + 1
   local all = {}
   for _, l in ipairs(ns.RECIPE_LINES) do
     local total, k = countOf(l[1])
-    all[#all + 1] = { name = ns.RecipeLineLabel(l[1]), icon = l[3],
+    if not ranks[l[1]] then all[#all + 1] = { name = ns.RecipeLineLabel(l[1]), icon = l[3],
       sub = total > 0 and (ns.FrEn(total .. (total > 1 and " recettes" or " recette"), total .. (total > 1 and " recipes" or " recipe")) .. known(k))
-        or ranks[l[1]] and (ns.FrEn("Compétence ", "Skill ") .. ranks[l[1]].rank) or ns.Tr("Métier de récolte"), go = function() ns._CraftOpen(l[1]) end }
+        or ns.Tr("Métier de récolte"), go = function() ns._CraftOpen(l[1]) end } end
   end
   cards(all)
   local more = {}
@@ -166,7 +166,7 @@ function ns._CraftHome()
       for _, l in ipairs(ns.RECIPE_LINES) do if l[2] == x.prof then icon, label = l[3], ns.RecipeLineLabel(l[1]) end end
       r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_Map_01")
       r.name:SetText(label); r.name:SetTextColor(rgb(x.mine and a or s.text))
-      local zone = x.t.zone and ns.ZoneName and ns.ZoneName(x.t.zone)
+      local zone = (x.t.zone and ns.ZoneName and ns.ZoneName(x.t.zone)) or ns.MapNameOrNil(x.t.map)
       r.who:SetText(x.t.name .. (ns.isStr(zone) and (", " .. zone) or "")); r.who:SetTextColor(rgb(s.muted))
       r.t, r.dist = x.t, x.dist or false
       r:Show()

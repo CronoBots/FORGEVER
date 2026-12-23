@@ -495,7 +495,11 @@ function ns:MemberUpgrade(rec, id)
   else return nil end
   local gain = new - (old or 0)
   if gain <= 0.05 then return nil end
-  return gain, (old and old > 0) and (gain / old * 100) or 100
+  if (old or 0) > 0 then return gain, gain / old * 100 end
+  -- (rien de compté à cet emplacement : en % d'une de ses pièces ordinaires, comme ns:GainPct)
+  local s, n = 0, 0
+  for sl in pairs(gear) do local v = scoreOf(worn(sl), key); if v > 0 then s, n = s + v, n + 1 end end
+  return gain, n > 0 and gain / (s / n) * 100 or 100
 end
 -- Membres du groupe (ou du raid) qui ont l'addon, toi exclu : { name, rec }
 function ns:GroupMembersWithAddon()
@@ -717,7 +721,8 @@ function ns:SourceText(d, noChance)
     if title and title:find("^Quête n° ") then title = nil end
     local wz = ns.WingOf and ns.WingOf(a, "q", b)
     local z = noParen(wz and ns.InstanceName(wz)) or zoneName(a)
-    return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")
+    -- (nom demandé au jeu, pas encore reçu : pas de numéro, qui ne dit rien au joueur)
+    return "Quête" .. (title and (" : " .. title) or "") .. (z and (" (" .. z .. ")") or "")
   elseif t == "v" then
     local npc = ns.NpcName(b)
     local z = zoneName(a)
@@ -1454,7 +1459,7 @@ function ns:BestInGame(n, key, all)
             end
             -- (moins d'un demi pour cent : pareil, pas une amélioration ; la page écrivait « +0% »)
             if new and new - (old or 0) > 0.05 and not (old and old > 0 and (new - old) / old < 0.005) then
-              list[#list + 1] = { d = d, s = new, gain = new - (old or 0), pct = (old and old > 0) and ((new - old) / old * 100) or 100 }
+              list[#list + 1] = { d = d, s = new, gain = new - (old or 0), pct = self:GainPct(new - (old or 0), old, key) }
             end
           end
         end

@@ -307,7 +307,7 @@ function ns:BuildReport()
   else
     add(string.format("%s, gain total |cff00ff00+%.1f|r :", ns.N(#res.changes, "amélioration", "améliorations"), res.gain))
     for _, c in ipairs(res.changes) do
-      local pct = c.oldScore > 0 and ((c.newScore - c.oldScore) / c.oldScore * 100) or 100
+      local pct = self:GainPct(c.newScore - c.oldScore, c.oldScore, key)
       local tag = c.bound and "" or "  |cffff8800(lié quand équipé : à mettre à la main)|r"
       add(string.format("  |cffffffff%s|r : %s  %s%s", ns.SLOT_NAMES[c.target] or c.target, c.link, fmtGain(c.newScore - c.oldScore, pct), tag))
     end

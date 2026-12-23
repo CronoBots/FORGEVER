@@ -154,7 +154,7 @@ local function BuildLines(link, short)
     elseif worn then right = isMine and (GREY .. "porté|r") or ""
     else
       local diff = n - (o or 0)
-      local pct = (o and o > 0) and (diff / o * 100) or 100
+      local pct = ns:GainPct(diff, o, k)
       if isMine then right = gainText(diff, pct, k)
       else -- autres spés : le pourcentage suffit
         local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
@@ -227,7 +227,7 @@ local function BuildLines(link, short)
     end
     if nextUp then
       local g = nextUp.s and (nextUp.s - new) or nextUp.gain
-      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, new > 0 and (g / new * 100) or 100) }
+      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, ns:GainPct(g, new)) }
       lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
       if rank == 1 and ns.UpgradeContext and ns:UpgradeContext(nextUp.d.id) then
         lines[#lines + 1] = { "|cffffd100   Gain dû seulement à ton toucher au-dessus du plafond : ta pièce reste la meilleure dans l'absolu.|r" }

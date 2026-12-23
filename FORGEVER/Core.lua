@@ -1749,6 +1749,24 @@ function ns:SetDelta(link, slots, key)
 end
 
 -- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label (résultat mis en cache)
+-- Gain en % de la pièce portée. Rien de compté à cet emplacement (vide, ou bijou à effet) : en % d'une pièce ordinaire de
+-- ton équipement ; avant, « +100 % » pour tout, un bijou vert de niveau 38 comme le meilleur (vu le 23/12/2026)
+local typical = {}
+function ns:GainPct(gain, old, key)
+  if old and old > 0 then return gain / old * 100 end
+  key = key or self:GetProfileKey()
+  local e = self:Equipped()
+  if typical.gen ~= self.valGen or typical.e ~= e then typical = { gen = self.valGen, e = e } end
+  if not typical[key] then
+    local s, n = 0, 0
+    for slot, l in pairs(e.links) do
+      local v = self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(l), profileKey = key })
+      if ns.isNum(v) and v > 0 then s, n = s + v, n + 1 end
+    end
+    typical[key] = n > 0 and s / n or 0
+  end
+  return typical[key] > 0 and gain / typical[key] * 100 or 100
+end
 function ns:CompareToEquipped(link, key)
   key = key or self:GetProfileKey()
   if cmpGen ~= self.valGen or cmpCount > cacheMax() then wipe(cmpCache); cmpGen, cmpCount = self.valGen, 0 end

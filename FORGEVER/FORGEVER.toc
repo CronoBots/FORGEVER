@@ -176,6 +176,7 @@ Ensembles.lua
 DungeonWindow.lua
 DungeonShare.lua
 ClassementJoueurs.lua
+Captures.lua
 Transmog.lua
 CharacterStudio.lua
 GuildMap.lua

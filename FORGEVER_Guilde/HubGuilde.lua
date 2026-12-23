@@ -360,12 +360,13 @@ GUILD_TABS.overview = function()
   local members = ns:GuildMembers()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local total, online, addon, atMax = 0, 0, 0, 0
-  local byClass, byBand, byRank, rankNames = {}, {}, {}, {}
+  local byClass, byBand, byRank, rankNames, onClass = {}, {}, {}, {}, {}
   for name, r in pairs(roster) do
     total = total + 1
     if r.online then online = online + 1 end
     if members[name] then addon = addon + 1 end
     if (r.level or 0) >= maxLvl then atMax = atMax + 1 end
+    if r.online and (hub.gAllLevels or (r.level or 0) >= maxLvl) then onClass[r.class or "?"] = (onClass[r.class or "?"] or 0) + 1 end
     if hub.gAllLevels or (r.level or 0) >= maxLvl then byClass[r.class or "?"] = (byClass[r.class or "?"] or 0) + 1 end
     local b = bandOf(r.level)
     byBand[b] = (byBand[b] or 0) + 1
@@ -436,7 +437,7 @@ GUILD_TABS.overview = function()
   -- Composition
   local classTotal = 0
   for _, n in pairs(byClass) do classTotal = classTotal + n end
-  list[#list + 1] = { header = hub.gAllLevels and "Composition · tous niveaux" or ("Composition · niveau " .. maxLvl), count = classTotal }
+  list[#list + 1] = { header = hub.gAllLevels and "Personnages · tous niveaux" or ("Personnages de niveau " .. maxLvl), count = classTotal }
   local order, known = {}, {}
   for _, c in ipairs(CLASS_ORDER) do known[c] = true; if byClass[c] then order[#order + 1] = c end end
   for c in pairs(byClass) do if not known[c] then order[#order + 1] = c end end
@@ -444,12 +445,12 @@ GUILD_TABS.overview = function()
     local n = byClass[c]
     local share = n / math.max(1, classTotal) * 100
     list[#list + 1] = { key = "ov:class:" .. c, title = className(c), titleColor = classColor(c), icon = classIcon(c), quality = 1,
-      sub = n .. " personnage" .. (n > 1 and "s" or ""), right = tostring(n), right2 = string.format("%.0f %%", share),
+      sub = (onClass[c] or 0) > 0 and (onClass[c] .. " en ligne") or "", right = tostring(n), right2 = string.format("%.0f %%", share),
       pct = share, barColor = classColor(c),
       onClick = function() showMembers({ class = c }) end, tip = "Clic : voir ces membres" }
   end
   -- Niveaux
-  list[#list + 1] = { header = "Niveaux", count = total }
+  list[#list + 1] = { header = "Personnages par niveau", count = total }
   for i, b in ipairs(LEVEL_BANDS) do
     local n = byBand[i] or 0
     if n > 0 then

@@ -128,7 +128,7 @@ PAGE_FUNCS.books = function()
   list[#list + 1] = { header = "Récompenses du bibliothécaire", count = #TIERS }
   for i, t in ipairs(TIERS) do
     local got, ready = done(t.q), n.done >= t.need and level >= t.lvl and (i == 1 or done(TIERS[i - 1].q))
-    local need = ns.FrEn(t.need .. " livres" .. (t.unsure and " (à confirmer)" or ""), t.need .. " books" .. (t.unsure and " (to confirm)" or ""))
+    local need = ns.FrEn((t.unsure and "environ " or "") .. t.need .. " livres", (t.unsure and "about " or "") .. t.need .. " books")
     local left = math.max(0, t.need - n.done)
     list[#list + 1] = { key = "livret:" .. t.q, title = ns.Tr(t.name) .. " · " .. need, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02",
       sub = got and ns.Tr("Reçue") or (level < t.lvl and ns.FrEn("À partir du niveau " .. t.lvl .. ". ", "From level " .. t.lvl .. ". ") or "") ..

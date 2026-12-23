@@ -840,6 +840,11 @@ PAGE_FUNCS.wish = function()
     local rows = {}
     for i = 1, math.min(3, #places) do
       local p = places[i]
+      -- (nom pas encore donné par le jeu : anglais en attendant ; la page se refait une fois, un instant après)
+      if p.n == 1 and not select(3, itemName(p.id)) and not hub.wishAsk and C_Timer then
+        hub.wishAsk = true
+        C_Timer.After(1.5, function() if hub:IsShown() and hub.page == "wish" then ns:ShowHub("wish") end; hub.wishAsk = false end)
+      end
       local go = p.shop and ns._ShopOpen and function() ns._ShopOpen("goal") end or ns.SetPieceAction and (ns.SetPieceAction(p.id)) or nil
       rows[i] = { icon = itemIcon(p.id), title = p.name, sub = p.n > 1 and ns.FrEn("plusieurs de tes souhaits d'un coup", "several of your wishes at once") or itemName(p.id) or "", right = ns.N(p.n, ns.FrEn("objet", "item"), ns.FrEn("objets", "items")),
         tip = go and "Clic : voir où l'obtenir" or nil, go = go }

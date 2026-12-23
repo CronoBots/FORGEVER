@@ -16,6 +16,7 @@ check("connexion : rien dans la discussion (" .. #CHAT .. ")", #CHAT == 0)
 local ALLOWED = {
   ["Main.lua"] = true,            -- réponses aux commandes /wfo
   ["CharacterStudio.lua"] = true, -- /wfo atelier
+  ["Captures.lua"] = true,        -- /wfo captures
   ["Guide.lua"] = true,           -- /wfo zone
   ["DungeonWindow.lua"] = true,   -- /wfo donjon
   ["Guild.lua"] = true, -- exemple d'une commande mal tapée

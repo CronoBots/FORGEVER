@@ -45,11 +45,19 @@ local function compute()
   local roster, fav, me = ns:GuildRoster(), favs(), ns.GuildMe()
   local g = { fav = {}, on = {}, off = {} }
   local favOn, q = 0, ns.Fold(query)
+  -- Hors ligne : une ligne par membre, son principal, comme le compte de la page (en cherchant : tous ses personnages)
+  local alts = {}
+  for _, p in ipairs(q == "" and ns.GuildPlayers and ns:GuildPlayers() or {}) do
+    local here = p.main == me or (roster[p.main] or {}).online
+    for _, n in ipairs(p.chars) do if n == me or (roster[n] or {}).online then here = true end end
+    if here then alts[p.main] = true end
+    for _, n in ipairs(p.chars) do if here or roster[p.main] then alts[n] = true end end
+  end
   for name, r in pairs(roster) do
     if name ~= me and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(r.zone or ""):find(q, 1, true)) then
       local x = { name = name, r = r }
       if fav[name] then g.fav[#g.fav + 1] = x; if r.online then favOn = favOn + 1 end
-      elseif r.online then g.on[#g.on + 1] = x else g.off[#g.off + 1] = x end
+      elseif r.online then g.on[#g.on + 1] = x elseif not alts[name] then g.off[#g.off + 1] = x end
     end
   end
   local function order(a, b)
@@ -90,7 +98,7 @@ local function portrait(p, size)
 end
 local function stateText(r)
   if not r.online then local t = since(r); return t and ns.FrEn("Hors ligne depuis " .. t, "Offline for " .. t) or ns.FrEn("Hors ligne", "Offline") end
-  local z = ns.isStr(r.zone) and r.zone ~= "" and r.zone or nil
+  local z = ns.isStr(r.zone) and r.zone ~= "" and ns.NoParen(r.zone) or nil -- (sans le nom anglais que Forever ajoute)
   local st = r.status == 1 and ns.FrEn("Absent", "Away") or r.status == 2 and ns.FrEn("Occupé", "Busy") or nil
   if st then return st .. (z and " · " .. z or "") end
   return z or ns.FrEn("En ligne", "Online")

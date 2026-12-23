@@ -1,0 +1,86 @@
+-- FORGEVER — Une capture de chaque page (23/12/2026, « une capture automatique sur mon PC de toutes les pages, afin de
+-- l'optimiser au mieux »). « /wfo captures » ouvre les pages une à une et demande au jeu sa propre capture d'écran ; les
+-- images restent sur le PC, dans le dossier Screenshots du jeu. Rien n'est envoyé. S'arrête en combat, si la fenêtre est
+-- fermée ou en retapant la commande. L'ordre et l'heure de chaque page : WFO_DB.pageShots.
+local _, ns = ...
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local WAIT = 2.5          -- le temps que les images et les personnages 3D arrivent
+local todo, seen, back, turn = nil, {}, nil, 0
+local ev = CreateFrame("Frame")
+local nextPage
+
+local function stop(why)
+  local n = #(ns.db.pageShots or {})
+  todo = nil; turn = turn + 1
+  ev:UnregisterAllEvents()
+  if hub and hub:IsShown() and back then ns:ShowHub(back) end
+  ns.Print(why or ns.FrEn(n .. " captures prises, dans le dossier Screenshots du jeu.", n .. " screenshots taken, in the game's Screenshots folder."))
+end
+local function add(at, key, open)
+  if seen[key] then return at end
+  seen[key] = true
+  table.insert(todo, at, { key = key, open = open or function() ns:ShowHub(key) end })
+  return at + 1
+end
+-- Les lignes de gauche que la page ouverte vient de montrer (ses parties), et ses autres vues : juste après elle
+local function more(key)
+  local at = 1
+  for _, k in ipairs(hub.topNav and hub.topNav.kids or {}) do
+    at = add(at, k, function()
+      local b = hub.navButtons[k]
+      local fn = b and b:GetScript("OnClick")
+      if fn then fn(b, "LeftButton") else ns:ShowHub(k) end
+    end)
+  end
+  if key == "settings" and ns._SettingsRow then
+    for i, b in ipairs(ns._SettingsRow()) do at = add(at, "settings:" .. i, function() b:GetScript("OnClick")(b, "LeftButton") end) end
+  end
+  for _, v in ipairs(HX.VIEWS[key] or {}) do if v[1] ~= key and ns.PageOn(v[1]) then at = add(at, v[1]) end end
+end
+local function shot(x)
+  if not todo then return end
+  if not hub:IsShown() then return stop(ns.FrEn("Captures arrêtées : fenêtre fermée.", "Screenshots stopped: window closed.")) end
+  GameTooltip:Hide()
+  ns.db.pageShots[#ns.db.pageShots + 1] = { x.key, date("%H:%M:%S") }
+  turn = turn + 1
+  local mine = turn
+  if not pcall(Screenshot) then return stop(ns.FrEn("Le jeu refuse la capture d'écran.", "The game refuses the screenshot.")) end
+  -- (le jeu dit quand l'image est écrite ; sans réponse, on continue)
+  C_Timer.After(4, function() if turn == mine then nextPage() end end)
+end
+nextPage = function()
+  turn = turn + 1
+  if not todo then return end
+  local x = table.remove(todo, 1)
+  if not x then return stop() end
+  local ok, err = pcall(x.open)
+  if not ok then
+    if ns.LogError then pcall(ns.LogError, ns, err) end
+    return nextPage()
+  end
+  more(x.key)
+  C_Timer.After(WAIT, function() shot(x) end)
+end
+ev:SetScript("OnEvent", function(_, e)
+  if not todo then return end
+  if e == "PLAYER_REGEN_DISABLED" then return stop(ns.FrEn("Captures arrêtées : combat.", "Screenshots stopped: combat.")) end
+  local mine = turn
+  C_Timer.After(0.3, function() if turn == mine then nextPage() end end)
+end)
+
+function ns.PageShots()
+  if todo then return stop(ns.FrEn("Captures arrêtées.", "Screenshots stopped.")) end
+  if type(Screenshot) ~= "function" then return ns.Print(ns.FrEn("Le jeu ne permet pas la capture d'écran ici.", "The game does not allow screenshots here.")) end
+  if InCombatLockdown and InCombatLockdown() then return ns.Print(ns.FrEn("Pas en combat.", "Not in combat.")) end
+  ns:ShowHub("home")
+  back = "home"
+  todo, seen, ns.db.pageShots = {}, {}, {}
+  for _, e in ipairs({ "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, s in ipairs(HX.subjects()) do
+    for _, k in ipairs((HX.pagesOf(s))) do if k ~= "-" then add(#todo + 1, k) end end
+  end
+  add(#todo + 1, "settings")
+  nextPage()
+end

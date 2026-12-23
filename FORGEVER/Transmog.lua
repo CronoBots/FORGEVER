@@ -280,7 +280,7 @@ local function matText(set, worn, short)
     if m ~= nil then n = n + 1; if m then ok = ok + 1 end end
   end
   if n == 0 then return nil end
-  if ok == n then return short and "|cff4dff66bon matériau partout|r" or "|cff4dff66Bon matériau partout pour ce que tu portes|r" end
+  if ok == n then return not short and "|cff4dff66Bon matériau partout pour ce que tu portes|r" or nil end -- (liste : seulement quand il en manque)
   return string.format(short and "|cffffb84d%d / %d au bon matériau|r" or "|cffffb84d%d / %d au bon matériau pour ce que tu portes|r", ok, n)
 end
 -- Mailles ou plaques avant le niveau 40 : pas encore portables
@@ -370,7 +370,13 @@ local function howSet(set)
   end
   local parts = {}
   for _, k in ipairs(order) do
-    local l = by[k].list
+    -- (« Monastère écarlate » et « Monastère écarlate – Armurerie » : l'aile suffit)
+    local l = {}
+    for _, z in ipairs(by[k].list) do
+      local wing = false
+      for _, o in ipairs(by[k].list) do if o:sub(1, #z + 5) == z .. " – " then wing = true end end
+      if not wing then l[#l + 1] = z end
+    end
     if #l > 0 then
       parts[#parts + 1] = k .. " : " .. table.concat(l, ", ", 1, math.min(#l, 3)) .. (#l > 3 and "…" or "")
     else

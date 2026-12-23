@@ -19,9 +19,15 @@ local ME_H = 116
 -- La liste prend toute la hauteur : autant de lignes entières que possible, étirées pour finir au bord
 -- (fenêtre plus basse que celle de départ : la page garde sa forme, en plus petit)
 local MIN_PAGE = 590
+local FIG = 104 -- largeur d'un personnage du podium (voir placeCell, HubGuilde.lua)
 local function measure()
   PAGE_H = math.max(MIN_PAGE, BODY_H + LIST_TOP - 2)
-  TROPHY_H = PAGE_H - STAGE_H - RACE_H - 2 * GAP
+  -- Trophées : jamais plus hauts que leurs trois lignes ; la place en plus va au podium, dont les personnages grandissent
+  -- (23/12/2026 : quatre grands cadres presque vides)
+  local room = PAGE_H - RACE_H - 2 * GAP
+  STAGE_H = math.max(262, math.min(400, room - 112))
+  TROPHY_H = room - STAGE_H
+  FIG = math.floor(104 * (1 + (STAGE_H - 262) / 262 * 0.75))
   LIST_H = PAGE_H - ME_H - GAP - 34 - 6
   ROWS = math.max(1, math.floor(LIST_H / 36.5))
   ROW_H = LIST_H / ROWS
@@ -71,7 +77,7 @@ end
 ---------------------------------------------------------------------------
 -- Le podium
 ---------------------------------------------------------------------------
-local STEP_W, STEP_H, FIG = 258, { 94, 79, 66 }, 104 -- marches ; largeur d'un personnage (voir placeCell, HubGuilde.lua)
+local STEP_W, STEP_H = 258, { 94, 79, 66 } -- marches
 local MEDAL_ART = { "challenges-medal-gold", "challenges-medal-silver", "challenges-medal-bronze" }
 local function buildStage(f)
   local s = CreateFrame("Frame", nil, f); s:SetSize(MAIN_W, STAGE_H); s:SetPoint("TOPLEFT")
@@ -492,6 +498,8 @@ local function drawSide(f, list)
     local g = hi and gapTo(hi, me)
     m.ahead:SetText(not hi and (ns.RankAll and ns.RankAll() and "Tu mènes le classement !" or "Tu mènes la guilde !")
       or FrEn("À rattraper : ", "Next target: ") .. ns.ShortName(hi.name) .. (g and (FrEn(", encore ", ", ") .. g .. FrEn("", " to go")) or ""))
+    -- (premier : la ligne du dessus est courte, celle-ci a la place de deux)
+    m.behind:SetWordWrap(not hi); m.behind:SetMaxLines(hi and 1 or 2)
     g = lo and gapTo(me, lo)
     m.behind:SetText(lo and (FrEn("Derrière toi : ", "Behind you: ") .. ns.ShortName(lo.name) .. (g and (FrEn(", à ", ", by ") .. g) or "")) or "")
   end

@@ -58,7 +58,7 @@ local v = ns._CraftHomeView
 local function find(name) for _, c in ipairs(v.cards) do if c:IsShown() and c.name:GetText() == name then return c end end end
 check("tes métiers d'abord, avec ta compétence", v.cards[1].name:GetText() == "Forge" and v.cards[1].sub:GetText():find("150/225", 1, true) ~= nil, v.cards[1].sub:GetText())
 local n = 0; for _, c in ipairs(v.cards) do if c:IsShown() then n = n + 1 end end
-check("douze métiers, campement et faveur", n == 15, n)
+check("douze métiers (le tien une seule fois), campement et faveur", n == 14, n)
 find("Couture"):GetScript("OnClick")(find("Couture"))
 check("clic : les recettes du métier, sa ligne allumée à gauche", hub.page == "profs" and hub.navButtons["recipes:197"].bar:IsShown() and not v:IsShown())
 ns:ShowHub("camp"); check("campement : sa ligne", hub.profView == "camp" and hub.navButtons.learn.bar:IsShown())

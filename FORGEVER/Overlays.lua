@@ -360,7 +360,7 @@ function ns:UpdateCharacterSheet()
             local cur = e.links[sl]
             local okS, cs = pcall(self.ScoreItem, self, cur, { slot = sl, profileKey = key })
             cs = (okS and ns.isNum(cs)) and cs or 0
-            if not cur or top.s > cs + 0.05 then upSlots[sl] = cs > 0 and ((top.s - cs) / cs * 100) or 100 end
+            if not cur or top.s > cs + 0.05 then upSlots[sl] = self:GainPct(top.s - cs, cs, key) end
           end
         end
       end

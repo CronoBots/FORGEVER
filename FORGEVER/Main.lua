@@ -782,6 +782,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     printGameAPI(ns:CheckGameAPI())
   elseif cmd == "atelier" then -- prototype d'essai : personnage 3D de chaque race et sexe (CharacterStudio.lua)
     ns:ShowCharacterStudio()
+  elseif cmd == "captures" or cmd == "photos" or cmd == "screenshots" then -- (Captures.lua)
+    ns.PageShots()
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
   elseif cmd == "souhaits" or cmd == "wish" then
