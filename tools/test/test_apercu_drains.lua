@@ -98,6 +98,47 @@ check("Rupture sans sa force : rien", looks.nameplate1 == nil)
 AURAS[1].points = { 113 }; FireEvent("UNIT_AURA", "nameplate1")
 check("Rupture, force donnée par le jeu", looks.nameplate1 and looks.nameplate1.hp._v == 339, looks.nameplate1 and looks.nameplate1.hp._v)
 FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); check("barre partie : retiré", looks.nameplate1 == nil)
+-- Coups mesurés (23/12/2026) : les dégâts que le jeu annonce sur le monstre remplacent l'estimation, avec prudence
+AURAS[1] = nil; FireEvent("UNIT_AURA", "nameplate1")
+local function v() return looks.nameplate1 and looks.nameplate1.hp._v end
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555)
+AURAS[1] = { spellId = 13555, expirationTime = now + 15 }; FireEvent("UNIT_AURA", "nameplate1")
+check("mesure : au départ, l'estimation (5 coups de 100)", v() == 500, v())
+now = now + 1; FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 130, 8); now = now + 2
+FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "CRITICAL", 130, 8)
+FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 130, 1)
+FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 900, 8)
+IsInGroup = function() return true end
+FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 130, 8); FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 130, 8)
+IsInGroup = function() return false end
+now = now + 3; FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 130, 8); tick()
+check("… un coup hors du rythme, critique, physique, démesuré ou reçu en groupe ne compte pas ; un seul coup ne suffit pas", v() == 300, v())
+now = now + 3; FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", 132, 8); tick()
+check("… deux coups d'accord (130 et 132) : les 2 coups restants valent 131", v() == 262, v())
+FireEvent("UNIT_COMBAT", "nameplate1", "WOUND", "", SECRET, 8)
+check("… un montant caché par le jeu : ignoré, sans erreur", v() == 262, v())
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555); AURAS[1].expirationTime = now + 15; FireEvent("UNIT_AURA", "nameplate1")
+check("… relancé sur le même monstre : la mesure reste (5 coups de 131)", v() == 655, v())
+FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); AURAS[1] = nil
+-- Sort résisté ou monstre insensible : quand le jeu cache les débuffs, ton lancer ne compte plus
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+C_UnitAuras.GetAuraDataByIndex = function() error("caché") end
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555)
+check("débuffs cachés : ton lancer fait foi (même monstre : coups de 131)", v() == 655, v())
+FireEvent("UNIT_COMBAT", "nameplate1", "RESIST", "", 0, 8)
+check("… le jeu annonce « résisté » juste après : plus rien à attendre", looks.nameplate1 == nil)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13555); now = now + 2
+FireEvent("UNIT_COMBAT", "nameplate1", "IMMUNE", "", 0, 8)
+check("… « insensible » deux secondes plus tard : ce n'est pas ce sort-là, il reste", v() == 655, v())
+C_UnitAuras.GetAuraDataByIndex = function(_, i) return AURAS[i] end
+FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+-- Malédiction d'agonie : quatre coups faibles, quatre moyens, quatre forts
+local ag = ns.DRAINS[980][1]
+check("agonie : les données donnent 12 coups", ag[5] / ag[4] == 12 and ns._DrainShapes[980] ~= nil)
+check("… entière : 12 fois le coup moyen", ns._DrainLeft(0, 24, ag, 10, 980) == 120)
+check("… après les quatre premiers coups : il en reste plus que la part égale (100 et non 80)", ns._DrainLeft(8, 24, ag, 10, 980) == 100)
+check("… les quatre derniers : 60", ns._DrainLeft(16, 24, ag, 10, 980) == 60)
+check("… un autre sort : coups égaux", ns._DrainLeft(16, 24, ag, 10, 13555) == 40)
 FireEvent("UNIT_AURA", "nameplate1"); ns:SetConfort("drainPreview", false)
 check("option coupée : tout retiré", next(looks) == nil and tick == nil)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

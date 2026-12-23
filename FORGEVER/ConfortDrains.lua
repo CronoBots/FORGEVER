@@ -11,6 +11,9 @@ local ADDON, ns = ...
 -- monstre, un crâne à gauche de sa barre. Là aussi le jeu mesure : une petite barre invisible graduée de « tes dégâts à
 -- venir » à « un point de plus », à qui la vie du monstre est donnée sans être lue. Vide : le monstre va mourir, et le
 -- crâne accroché au bout de son remplissage est dans la fenêtre ; pleine, il en est poussé dehors.
+-- Plus juste (23/12/2026, relecture de l'addon « Does It Die », MIT) : la force d'un coup est mesurée sur le monstre quand
+-- le jeu annonce ses dégâts (UNIT_COMBAT, pas le journal de combat), la malédiction d'agonie monte au fil de sa durée, et
+-- un sort résisté ou sans effet n'est plus compté.
 
 ns.ConfortDefine("combat", "Barres de vie des monstres", {
   { key = "drainPreview", label = "Aperçu de tes drains", desc = "Assombrit la vie que tes sorts en cours vont encore retirer, avec un trait là où elle s'arrêtera. Pour un drain de mana, une fine barre bleue dessous.", def = false },
@@ -63,7 +66,23 @@ end
 ---------------------------------------------------------------------------
 -- Tes drains en cours sur une unité : vie et mana qu'ils retireront encore
 ---------------------------------------------------------------------------
-local function left(now, exp, d, tick) return math.max(0, math.ceil((exp - now) / d[4] - 0.05)) * tick end
+-- Malédiction d'agonie : ses coups montent (quatre faibles, quatre moyens, quatre forts ; la moyenne vaut le coup des
+-- tables). Relevé en jeu sur Forever par l'addon « Does It Die » (Joe Greive, MIT, voir NOTICE.md).
+local AGONY = { 0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 1.5, 1.5, 1.5, 1.5 }
+local SHAPES = { [980] = AGONY, [1014] = AGONY, [6217] = AGONY, [11711] = AGONY, [11712] = AGONY, [11713] = AGONY }
+ns._DrainShapes = SHAPES -- (tests)
+-- Coups qui restent à venir (les derniers de la durée)
+local function ticksLeft(now, exp, d) return math.max(0, math.ceil((exp - now) / d[4] - 0.05)) end
+-- Ce que le sort retirera encore ; tick : son coup moyen
+local function left(now, exp, d, tick, id)
+  local n = ticksLeft(now, exp, d)
+  local shape = id and SHAPES[id]
+  if not shape or n <= 0 then return n * tick end
+  local total, sum = #shape, 0
+  for i = math.max(1, total - n + 1), total do sum = sum + shape[i] end
+  return sum * tick
+end
+ns._DrainLeft = left -- (tests)
 local function castsOf(unit)
   local g = ns.SafeGUID(unit)
   return g and casts[g] or casts[unit]
@@ -72,12 +91,17 @@ local function drains(unit)
   local now, hp, mp = GetTime(), 0, 0
   local blind, any = false, false
   local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+  local mine = castsOf(unit)
   local function add(id, exp, a)
     for _, d in ipairs(ns.DRAINS[id] or {}) do
+      -- Ton lancer sur ce monstre : la fin lue sur le débuff fait foi, et le coup mesuré sur lui remplace l'estimation
+      local c = mine and mine[d[1]]
+      if c and c.id ~= id then c = nil end
+      if c and a then c.exp = exp end
       local tick
-      if d[6] == "f" then tick = fromPoints(a, d) else tick = perTick(id, d) end
+      if d[6] == "f" then tick = fromPoints(a, d) else tick = (c and d[2] == "h" and c.real) or perTick(id, d) end
       if tick then
-        local v = left(now, exp, d, tick)
+        local v = left(now, exp, d, tick, id)
         if d[2] == "m" then mp = mp + v else hp = hp + v end
       end
     end
@@ -94,8 +118,7 @@ local function drains(unit)
   -- Débuffs cachés : ce que tu as lancé fait foi ; aucun débuff de toi : rien n'est en cours (raté, dissipé)
   if blind then
     hp, mp = 0, 0
-    local mine = castsOf(unit) or {}
-    for fam, c in pairs(mine) do
+    for fam, c in pairs(mine or {}) do
       if c.exp <= now then mine[fam] = nil else add(c.id, c.exp) end
     end
   end
@@ -245,7 +268,7 @@ end
 local function cast(id)
   local list = num(id) and ns.DRAINS[id]
   if not list or ask(UnitCanAttack, "player", "target") == false then return end
-  local c = { id = id, exp = GetTime() + list[1][5], channel = list[1][6] == "c" }
+  local c = { id = id, at = GetTime(), exp = GetTime() + list[1][5], channel = list[1][6] == "c" }
   for k, l in pairs(casts) do -- (les sorts finis ne s'accumulent pas)
     for fam, old in pairs(l) do if old.exp <= GetTime() then l[fam] = nil end end
     if next(l) == nil then casts[k] = nil end
@@ -254,10 +277,66 @@ local function cast(id)
   local g = ns.SafeGUID("target")
   for _, k in ipairs(g and { g } or units) do
     casts[k] = casts[k] or {}
+    -- (relancé sur le même monstre : le coup déjà mesuré sur lui reste vrai)
+    local old = casts[k][list[1][1]]
+    if old and old.id == id and old.real then c.real = old.real end
     casts[k][list[1][1]] = c
   end
   for _, unit in ipairs(units) do look(unit) end
 end
+-- Les dégâts que le jeu annonce sur un monstre (UNIT_COMBAT), pour mesurer tes coups au lieu de les estimer : résistances
+-- du monstre, malédictions et talents compris. Prudence : seulement quand tu joues seul (en groupe, les coups des autres
+-- se mêlent aux tiens), jamais un coup physique (il ressemble à tes coups blancs), jamais un coup critique, un seul de tes
+-- sorts attendu à cet instant (à 0,3 s près), et deux coups d'accord avant d'y croire. Sinon l'estimation reste.
+local WINDOW, AGREE = 0.3, 0.25
+local function solo() return ask(IsInGroup) ~= true end
+local function hit(unit, action, flag, amount, school)
+  local mine = castsOf(unit)
+  if not mine or secret(action) or secret(amount) or secret(school) or secret(flag) then return end
+  local now = GetTime()
+  if action == "IMMUNE" or action == "RESIST" then
+    -- Le sort que tu viens de lancer n'a pas pris : il n'y a rien à attendre de lui
+    local dropped
+    for fam, c in pairs(mine) do
+      if c.at and now - c.at <= 1 and not c.first then mine[fam] = nil; dropped = true end -- (aucun coup vu depuis ce lancer)
+    end
+    if dropped then refresh() end
+    return
+  end
+  amount = action == "WOUND" and ns.isNum(amount) and amount > 0 and amount or nil
+  if not amount or school == 1 or flag == "CRITICAL" or flag == "CRUSHING" or flag == "GLANCING" then return end
+  local found, fd
+  for _, c in pairs(mine) do
+    local d = c.exp > now and (ns.DRAINS[c.id] or {})[1]
+    if d and d[2] == "h" and d[6] ~= "f" then
+      local phase = (c.exp - now) % d[4]
+      if phase < WINDOW or d[4] - phase < WINDOW then
+        if found then return end -- deux sorts attendus en même temps : on ne sait pas lequel a frappé
+        found, fd = c, d
+      end
+    end
+  end
+  if not found then return end
+  -- Ramené au coup moyen (malédiction d'agonie : selon le rang du coup dans la durée)
+  local shape = SHAPES[found.id]
+  if shape then
+    local k = #shape - math.floor((found.exp - now) / fd[4] + 0.5)
+    local f = shape[math.max(1, math.min(#shape, k))]
+    amount = amount / f
+  end
+  local guess = perTick(found.id, fd)
+  if amount < guess * 0.4 or amount > guess * 2.6 then return end
+  if found.first and math.abs(amount - found.first) <= math.max(1, found.first * AGREE) then
+    found.real = (amount + found.first) / 2
+    refresh()
+  end
+  found.first = amount
+end
+ns._DrainHit = hit -- (tests)
+ns.ConfortEvent("drainPreview", { "UNIT_COMBAT" }, function(_, unit, action, flag, amount, school)
+  if secret(unit) or type(unit) ~= "string" or not solo() then return end
+  if unit == "target" or unit:find("^nameplate") then hit(unit, action, flag, amount, school) end
+end)
 ns.ConfortWhen("drainKill", function() if on then refresh() end end)
 ns.ConfortWhen("drainPreview", function(v)
   on = v and true or false
