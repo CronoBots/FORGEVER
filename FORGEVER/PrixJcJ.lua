@@ -273,7 +273,8 @@ function ns.PvPCostLines(d, other)
   if c.seal then
     local function step(ok, a, b) t[#t + 1] = (ok and OKC or NOC) .. a .. "|r" .. (ok and " · " .. ns.FrEn("tu l'as", "you have it") or " · " .. b) end
     step(c.hasBlue, ns.FrEn("Pièce bleue", "Blue piece"), ns._PvPCostText(c.blueCost, true))
-    step(c.hasSeal, ns.FrEn("Sceau", "Seal"), ns.BigNum(c.seal[2]) .. " " .. ns.FrEn("honneur", "honor"))
+    -- (il ne manque que le sceau : son prix est la ligne d'après)
+    step(c.hasSeal, ns.FrEn("Sceau", "Seal"), c.hasBlue and ns.FrEn("à acheter", "to buy") or ns.BigNum(c.seal[2]) .. " " .. ns.FrEn("honneur", "honor"))
     if c.hasBlue and c.hasSeal then t[#t + 1] = ns.FrEn("Utilise le sceau pour améliorer ta pièce.", "Use the seal to upgrade your piece."); return t end
   end
   local function line(have, need, what, wins)

@@ -1129,6 +1129,23 @@ local function plan()
   p.ranks[p.fam] = p.ranks[p.fam] or {}
   return p, pet
 end
+-- Plan conseillé : la technique propre à la famille, les attaques, la course, puis l'endurance et l'armure avec les points
+-- qui restent ; chaque fois le plus haut rang possible. Résistances, Dérobade et Rôder : au choix de chacun.
+local GENERIC = { Bite = true, Claw = true, Cower = true, Dash = true, Dive = true, Prowl = true }
+local function advised(f, level, total)
+  local order, out, left = {}, {}, total
+  for key in f[5]:gmatch("[^,]+") do if not GENERIC[key] then order[#order + 1] = key end end
+  for _, key in ipairs({ "Claw", "Bite", "Dash", "Dive" }) do if ("," .. f[5] .. ","):find("," .. key .. ",", 1, true) then order[#order + 1] = key end end
+  for _, key in ipairs({ "Growl", "Great Stamina", "Natural Armor" }) do if ("," .. f[6] .. ","):find("," .. key .. ",", 1, true) then order[#order + 1] = key end end
+  for _, key in ipairs(order) do
+    local a = ability(key)
+    for i = a and #a.r or 0, 1, -1 do
+      if a.r[i][1] <= level and a.r[i][2] <= left then out[key] = i; left = left - a.r[i][2]; break end
+    end
+  end
+  return out
+end
+ns._PetAdvised = advised -- (tests)
 function VIEWS.plan(list, q)
   local p, pet = plan()
   local mine = pet and pet.out and pet.family == p.fam and pet or nil
@@ -1145,7 +1162,11 @@ function VIEWS.plan(list, q)
   ns._ToolChoice(1, "Famille", fams, p.fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
   ns._ToolChoice(2, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
   ns._ToolChoice(3, "Loyauté", ly, p.loyal or false, function(v) p.loyal = v or nil; ns:ShowHub("pets") end)
-  toolButton(4, "Vider", 70, function() p.ranks[p.fam] = {}; ns:ShowHub("pets") end, nil, "ghost")
+  if next(ranks) then toolButton(4, "Vider", 70, function() p.ranks[p.fam] = {}; ns:ShowHub("pets") end, nil, "ghost")
+  else
+    toolButton(4, "Plan conseillé", 120, function() p.ranks[p.fam] = advised(f, level, total); ns:ShowHub("pets") end).tip =
+      "Remplit le plan : attaques et course d'abord, puis endurance et armure avec les points qui restent. Tu peux tout changer ensuite."
+  end
   local spent, wild = 0, 0
   local groups = { { "Techniques des bêtes sauvages", {} }, { "Chez le maître des familiers", {} } }
   for gi, keys in ipairs({ f[5], f[6] }) do
@@ -1181,7 +1202,7 @@ function VIEWS.plan(list, q)
   ns._Hero({ icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", over = real and "Points de ton familier" or "Points à ce niveau", title = spent .. " / " .. total .. ns.FrEn(" points", " points"), pct = total > 0 and math.min(100, spent / total * 100) or nil,
     line = left < 0 and ns.FrEn(-left .. " de trop : retire une technique", -left .. " too many: remove an ability") or left > 0 and ns.FrEn("il t'en reste " .. left .. " à placer", left .. " left to spend") or ns.FrEn("tout est placé", "all spent"),
     stats = { { math.abs(left), left < 0 and "Points en trop" or "Points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { wild, "Techniques de bêtes choisies" } },
-    head = ns.FrEn("Dans ton plan", "In your plan"), rows = ns._HeroRows(list, function(d) return d.right2 ~= nil end), none = ns.FrEn("Clique sur une technique pour l'ajouter.", "Click an ability to add it.") })
+    head = ns.FrEn("Dans ton plan", "In your plan"), rows = ns._HeroRows(list, function(d) return d.right2 ~= nil end), none = ns.FrEn("Clique sur une technique pour l'ajouter, ou sur « Plan conseillé ».", "Click an ability to add it, or “Suggested plan”.") })
   showRows(list, "Rien à montrer.")
 end
 end)

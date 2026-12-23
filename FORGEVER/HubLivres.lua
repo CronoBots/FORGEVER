@@ -136,7 +136,14 @@ PAGE_FUNCS.books = function()
       right = got and "Reçue" or ready and "À prendre" or ns.FrEn("Encore " .. left, left .. " to go"), rightColor = (got or ready) and GREEN_T or nil,
       right2 = "", pct = not got and math.min(100, n.done / t.need * 100) or nil }
     if not got then
-      for _, id in ipairs(t.items) do list[#list + 1] = { id = id, key = "livreo:" .. id, indent = 18, sub = ns.FrEn("Au choix", "Your choice"), right = "", right2 = "" } end
+      -- (l'emplacement et ce que ça t'apporterait : « Au choix » était déjà dit au-dessus)
+      for _, id in ipairs(t.items) do
+        local d = ns.DBItem(id)
+        local where = d and ns._Slots.label[ns._Slots.of[d.loc or ""] or ""]
+        local ok, _, pct = pcall(ns.UpgradeGain, ns, "wfo:" .. id)
+        local better = ok and ns.isNum(pct) and pct > 0
+        list[#list + 1] = { id = id, key = "livreo:" .. id, indent = 18, sub = where and ns.Tr(where) or ns.FrEn("Au choix", "Your choice"), right = better and string.format("+%.0f %%", pct) or "", rightColor = GREEN_T, right2 = "" }
+      end
     end
   end
   -- À trouver : par ensemble (repliable), puis par zone ; le camp de la zone à droite

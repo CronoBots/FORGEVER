@@ -269,7 +269,15 @@ function ns:GuildMapMembers(target)
       local m = { name = name, class = r.class, level = r.level, zone = r.zone, me = name == myName }
       if m.me then e = ns:GuildMapMyPosition() end
       local map, x, y
-      if e then m.kind, m.inst, m.shared, map, x, y = e.kind, e.inst, true, e.map, e.x, e.y end
+      if e then
+        m.kind, m.inst, m.shared, map, x, y = e.kind, e.inst, true, e.map, e.x, e.y
+        -- La zone de son point : la liste de guilde du jeu est souvent en retard (« Tanaris » écrit, point à Durotar)
+        if e.kind ~= "o" then if ns.isStr(e.inst) and e.inst ~= "" then m.zone = e.inst end
+        elseif map then
+          local okZ, info = pcall(C_Map.GetMapInfo, map)
+          if okZ and type(info) == "table" and ns.isStr(info.name) and info.name ~= "" then m.zone = info.name end
+        end
+      end
       if not map and m.kind ~= "p" then
         local z = norm(r.zone)
         local ent, zone = z ~= "" and idx.byName[z], z ~= "" and idx.zones[z]

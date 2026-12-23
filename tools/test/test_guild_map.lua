@@ -265,6 +265,20 @@ check("réglage coupé : plus de points sur la carte du jeu", #shownPins() == 0)
 ns.opts.mapPins = true
 ns.GuildMapDot = orig
 
+-- 6 bis. Liste de guilde en retard : la zone écrite est celle du point
+do
+  local real = ns.GuildRoster
+  ns.GuildRoster = function(...)
+    local out = {}
+    for name, r in pairs(real(...)) do local c = {}; for k, v in pairs(r) do c[k] = v end; if name:find("^Aube") then c.zone = "Durotar" end; out[name] = c end
+    return out
+  end
+  L("Aube", "1413^5000^5000^o^")
+  local a; for _, m in ipairs((ns:GuildMapMembers(1414))) do if m.name:find("^Aube") then a = m end end
+  check("liste en retard : la zone du point (Les Tarides), pas celle de la liste", a and a.zone == "Les Tarides", a and a.zone)
+  ns.GuildRoster = real
+end
+
 -- 7. Positions oubliées après 5 min 30 sans nouvelles
 CLOCK = CLOCK + 400
 on, off = ns:GuildMapMembers(1415)

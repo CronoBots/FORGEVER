@@ -167,7 +167,7 @@ local function goalView(epic, order)
       local need = ns.PvPNeedRank(e.id)
       local late = not other and need > ns:PvPRank()
       list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
-        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = (e.c.sealFor and FrEn("Sceau", "Seal") or "") .. (not late and not e.have and need > 0 and (e.c.sealFor and " · " or "") .. FrEn("rang ", "rank ") .. need or "") }
+        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = not late and not e.have and need > 0 and FrEn("rang ", "rank ") .. need or "" }
     end
   end
   -- L'armure épique : seulement les pièces qui ne sont pas déjà parmi celles que tu veux, au-dessus
@@ -250,8 +250,7 @@ PAGE_FUNCS.pvpshop = function()
       local c, have = { honor = x.honor, marks = {} }, owned(x.id)
       local where = S.label[S.of[x.loc] or ""]
       local e = { id = x.id, _seal = true, _g = 0, sub = (where and (ns.Tr(where) .. " · ") or "") .. (have and "" or ns._PvPCostText(c)),
-        right = have and ownedText(x.id) or need <= rank and ns._PvPEnough(c) and FrEn("à ta portée", "within reach") or "", rightColor = GREEN,
-        right2 = FrEn("Sceau", "Seal") }
+        right = have and ownedText(x.id) or need <= rank and ns._PvPEnough(c) and FrEn("à ta portée", "within reach") or "", rightColor = GREEN }
       if have then e.sub = where and ns.Tr(where) or ""; got[#got + 1] = e else put(need, e) end
     end
   end

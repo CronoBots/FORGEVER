@@ -1333,7 +1333,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
       sub = string.format("|cffff8000%d composant%s sans prix|r · connu : %s", c.missing, c.missing > 1 and "s" or "", M(math.floor(c.total + 0.5)))
     else
       sub = "Coût de revient " .. M(math.floor(c.unit + 0.5)) .. ((r.m or 1) > 1 and string.format(" l'unité (%g par fabrication)", r.m) or "")
-        .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
+        .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) >= c.sale * 0.01 and (c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
     end
     if x.unknown then sub = "|cff9d9d9d" .. ns.Tr("pas encore apprise") .. "|r · " .. sub end
     -- Compétence demandée (en rouge au-dessus de la tienne), spécialisation exigée, recharge, âge des prix
@@ -1362,7 +1362,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
       if t and (not oldest or t < oldest) then oldest = t end
     end
     local age = oldest and ns.AHAge(oldest)
-    if age then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
+    if age and time() - oldest > 2 * 86400 then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
     if qtyOf(x.key) > 1 then extra[#extra + 1] = "|cffffd100" .. ns.FrEn(qtyOf(x.key) .. " fabrications", qtyOf(x.key) .. " crafts") .. "|r" end
     if #extra > 0 then sub = sub .. " · " .. table.concat(extra, " · ") end
     local picked = sel[x.key]
@@ -1564,6 +1564,10 @@ PAGE_FUNCS.profs = function()
     local repText, repOk = ns:RecipeRep(r)
     local srcs = {}
     for c in r.src:gmatch(".") do srcs[#srcs + 1] = ns.PROF_SOURCE_FR[c] or c end
+    -- (ni maître ni vendeur : « butin » ne disait pas où aller ; le boss, la créature ou la quête)
+    local e0 = not r.rank and #where == 0 and not r.src:find("[tv]") and ns:RecipeBySpell(r.spell)
+    local okS, from = pcall(function() return e0 and ns:RecipeShortSource(e0) end)
+    if okS and ns.isStr(from) then srcs = { from } end
     local sub = head .. "compétence " .. r.skill .. (r.level and r.level > 0 and (" · niveau " .. r.level) or "")
       .. (#srcs > 0 and (" · " .. table.concat(srcs, ", ")) or "")
       .. (#where > 0 and (" · " .. table.concat(where, ", ", 1, math.min(3, #where)) .. (#where > 3 and "…" or "")) or "")
@@ -2382,12 +2386,21 @@ PAGE_FUNCS.lookup = function()
     -- Rien de choisi : tes emplacements, avec ce que tu portes ; un clic montre ce qui existe pour lui
     if q == "" then
       local INV = { head = 1, neck = 2, shoulder = 3, back = 15, chest = 5, wrist = 9, hands = 10, waist = 6, legs = 7, feet = 8, finger = 11, trinket = 13, mh = 16, oh = 17, ranged = 18 }
+      local TWIN = { finger = 12, trinket = 14 }
+      local okB, best = pcall(bestBySlot)
+      best = okB and best or {}
       local l = { { header = "Choisis un emplacement, ou tape un nom dans la recherche" } }
       for _, g in ipairs(GROUP_ORDER) do
+        -- Le plus gros gain à aller chercher pour cet emplacement (anneaux et bijoux : la moins bonne de tes deux pièces)
+        local up = best[INV[g]]
+        local two = TWIN[g] and best[TWIN[g]]
+        if two and (not up or (two.pct or 0) > (up.pct or 0)) then up = two end
+        if not (up and up.d and (up.pct or 0) > 0) then up = nil end
         local ok, id = pcall(GetInventoryItemID, "player", INV[g])
         id = ok and ns.isNum(id) and id or nil
         l[#l + 1] = { key = "slot:" .. g, title = GROUP_LABEL[g] or g, quality = 1, noWish = true, icon = id and itemIcon(id) or ns._SlotArt(INV[g]),
           sub = id and ns.FrEn("Tu portes : ", "You wear: ") .. (itemName(id) or "?") or "Rien de porté", tip = "Clic : tout ce qui existe pour cet emplacement",
+          right = up and string.format("+%.0f %%", up.pct) or nil, rightColor = up and { 0.35, 1, 0.45 } or nil, right2 = up and itemName(up.d.id) or nil,
           onClick = function() LOOK.slot = g; resetScroll(); ns:ShowHub("lookup") end }
       end
       showRows(l) return

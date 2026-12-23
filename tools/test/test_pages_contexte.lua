@@ -13,6 +13,7 @@ local function find(key) for _, d in ipairs(hub.list or {}) do if d.key == key t
 local function heads() local t = {} for _, d in ipairs(hub.list or {}) do if d.header then t[#t + 1] = d.header end end return table.concat(t, "|") end
 
 -- Accueil : ce qui attend d'être pris ou rendu
+local LB = ns.LibraryBooks
 ns.LibraryBooks = function() return {}, { done = 0, bag = 1, bank = 0, todo = 3 } end
 ns.CrateList = function() return { { id = 1, have = 4 }, { id = 2, have = 2 } } end
 ns.RealDungeons = function() return { { name = "Scholomance", n = 11 }, { name = "Ombrecroc", n = 0 } } end
@@ -94,5 +95,38 @@ hub.profTab, hub.planLine = "plan", 165; ns:ShowHub("profs")
 local bars = 0
 for _, r in ipairs(hub.rows) do if r:IsShown() then if r.data.pct and r.data.pct > 0 and not r.data.id then bars = bars + 1; check("barre et piste ensemble", r.bar:IsShown() and r.track:IsShown()) else check("sans avancement : ni barre ni piste", not r.bar:IsShown() and not r.track:IsShown()) end end end
 check("au moins une barre", bars > 0)
+-- Tous les objets : le plus gros gain de chaque emplacement à droite
+hub.query = ""; ns:ShowHub("lookup")
+local withGain, rows = 0, 0
+for _, d in ipairs(hub.list) do if d.key and d.key:find("^slot:") then rows = rows + 1; if d.right then withGain = withGain + 1; check("gain et objet ensemble", d.right:find("^%+%d+ %%$") and d.right2 ~= nil, d.right) end end end
+check("tous les objets : un gain par emplacement à améliorer", rows == 15 and withGain > 5, withGain .. " / " .. rows)
+
+-- Plan de dressage conseillé : jamais plus de points qu'on en a, sans Dérobade ; un clic le remplit, puis « Vider »
+for _, f in ipairs(ns.PET_FAMILIES) do
+  for _, c in ipairs({ { 60, 300 }, { 60, 0 }, { 20, 80 } }) do
+    local r, n = ns._PetAdvised(f, c[1], c[2]), 0
+    for key, i in pairs(r) do for _, a in ipairs(ns.PET_ABILITIES) do if a[1] == key then n = n + a.r[i][2]; if a.r[i][1] > c[1] then n = 1e9 end end end end
+    if n > c[2] or r.Cower then check("plan conseillé " .. f[1], false, n) end
+  end
+end
+V.view = "plan"; ns:ShowHub("pets")
+local b = hub.toolButtons[4]
+check("plan vide : le bouton propose un plan", b and b:IsShown(), b and b.text and b.text._text)
+b._scripts.OnClick(b)
+check("plan rempli, dans les points", ns._PetPlanSum.spent > 0 and ns._PetPlanSum.spent <= ns._PetPlanSum.total, ns._PetPlanSum.spent)
+hub.toolButtons[4]._scripts.OnClick(hub.toolButtons[4])
+check("puis vidé", ns._PetPlanSum.spent == 0)
+
+-- Recettes à apprendre : le boss ou la quête, pas seulement « butin »
+hub.profTab, hub.profSel = "learn", 165; ns:ShowHub("profs")
+local vague, named = 0, 0
+for _, d in ipairs(hub.list) do if tostring(d.key):find("^rec:") and d.sub then if plain(d.sub):find("· butin$") then vague = vague + 1 elseif plain(d.sub):find("Butin : ", 1, true) or plain(d.sub):find("Boss : ", 1, true) then named = named + 1 end end end
+print("recettes nommées", named, "vagues", vague)
+check("recettes : la source est nommée", named > 5 and vague == 0, named .. " / " .. vague)
+
+-- Livres : l'emplacement au lieu de « Au choix »
+ns.LibraryBooks = LB; ns:ShowHub("books")
+local b1; for _, d in ipairs(hub.list) do if tostring(d.key):find("^livreo:") then if d.id == 281634 then b1 = d end end end
+check("livres : l'emplacement et le gain de la récompense", b1 and b1.sub == "Anneaux" and b1.right:find("%%") ~= nil, b1 and b1.sub)
 print(fails == 0 and "OK" or fails .. " échec(s)")
 if fails > 0 then error(fails .. " échec(s)") end
