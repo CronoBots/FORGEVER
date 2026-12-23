@@ -177,6 +177,11 @@ def where(b):
     return [b.get("npcID", 0), q(str(b.get("level", ""))), b.get("mapID", 0), b.get("x", 0), b.get("y", 0), area, q(b["name"])]
 
 
+# Points absents de la source, lus dans la table SkillLineAbility du client (wago.tools, wowf, 23/12/2026) ; les autres
+# techniques propres à Forever y sont à 0 : gratuites
+COST = {"Dismember": 1, "Sonic Blast": 1, "Trickster's Dance": 10}
+
+
 def main():
     pets = OFA / "Data" / "HunterPets.lua"
     tames = OFA / "Data" / "HunterPetTames.lua"
@@ -236,7 +241,7 @@ def main():
                     npcs[b["npcID"]] = b["name"]
                     fr_.append("{ " + ", ".join(str(x) for x in where(b)) + ", " + q(b.get("family", "")) + " }")
             sid = rank_spell.get(a["name"], {}).get(r["rank"], 0)
-            rl.append("{ " + ", ".join([str(r.get("level", 0)), str(r.get("tp", 0)), both(r.get("desc", "")), str(sid)])
+            rl.append("{ " + ", ".join([str(r.get("level", 0)), str(r.get("tp", 0) or COST.get(a["name"], 0)), both(r.get("desc", "")), str(sid)])
                       + ", f = { " + ", ".join(fr_) + " } }")
         out.append("  { " + ", ".join([q(a["name"]), q(a.get("icon", "")), q("t" if a.get("source") == "trainer" else "w"),
                                         q(fam), both(a.get("effect", ""))]) + ",")

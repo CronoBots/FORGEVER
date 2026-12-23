@@ -129,6 +129,21 @@ local function petRank(name)
   return 0
 end
 
+-- Livre du familier présent : [nom de technique] = rang ; nil quand il n'est pas là ou que le jeu ne le dit pas
+function ns.PetBook()
+  local B = C_SpellBook
+  if not (B and B.HasPetSpells and B.GetSpellBookItemInfo and UnitExists and UnitExists("pet")) then return nil end
+  local ok, n = pcall(B.HasPetSpells)
+  n = ok and num(n) or 0
+  if n == 0 then return nil end
+  local bank, out = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet or 1, {}
+  for i = 1, n do
+    local ok2, it = pcall(B.GetSpellBookItemInfo, i, bank)
+    if ok2 and type(it) == "table" and str(it.name) then out[it.name] = math.max(out[it.name] or 0, tonumber((str(it.subName) or ""):match("%d+")) or 1) end
+  end
+  return out
+end
+
 ---------------------------------------------------------------------------
 -- Alerte : une petite carte, dix secondes
 ---------------------------------------------------------------------------

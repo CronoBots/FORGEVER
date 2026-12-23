@@ -203,15 +203,28 @@ check("apparence : les bêtes qui la portent", sheet.lines[1]:IsShown())
 
 -- Plan de dressage
 S.view = "plan"; ns:ShowHub("pets")
+local function drop() for _ = 1, 12 do local d = find(function(x) return x.key == "plan:Bite" end); if d.right:find("^rang") then d.onRightClick() end end end
 check("points : niveau × (loyauté - 1)", ns._PetPlanSum.total == 125, ns._PetPlanSum.total)
 local bite = find(function(d) return d.key == "plan:Bite" end)
-bite.onClick()
-check("un rang de Morsure : ses points comptés", ns._PetPlanSum.spent > 0, ns._PetPlanSum.spent)
-for _ = 1, 12 do local d = find(function(x) return x.key == "plan:Bite" end); if d.right:find("rang", 1, true) then d.onRightClick() end end
-check("clic droit : revenu à zéro", ns._PetPlanSum.spent == 0, ns._PetPlanSum.spent)
+check("plan montré tout de suite, pas encore le tien", bite.right:find("^rang") and ns._PetPlanSum.spent > 0 and not ns._PetPlanSum.own, bite.right)
+local s0 = ns._PetPlanSum.spent
+drop()
+check("clic droit : Morsure retirée, le plan devient le tien", ns._PetPlanSum.spent < s0 and ns._PetPlanSum.own and not find(function(d) return d.key == "plan:Bite" end).right:find("^rang"), ns._PetPlanSum.spent)
+find(function(d) return d.key == "plan:Bite" end).onClick()
+check("un clic : rang 1", find(function(d) return d.key == "plan:Bite" end).right:find("^rang 1") ~= nil)
+hub.toolButtons[4]._scripts.OnClick(hub.toolButtons[4])
+check("retour au plan conseillé", ns._PetPlanSum.spent == s0 and not ns._PetPlanSum.own)
 UNITS.pet = { family = "Félin", name = "Griffe", level = 20 }
 ns:ShowHub("pets")
 check("ton familier : ses vrais points", ns._PetPlanSum.total == 80, ns._PetPlanSum.total)
+do -- (son livre, donné par le jeu : ce qu'il a déjà n'est plus à faire)
+  local was = ns.PetBook; ns.PetBook = function() return setmetatable({}, { __index = function() return 99 end }) end
+  ns:ShowHub("pets")
+  check("familier complet : plus rien à faire", #ns._PetPlanSum.steps == 0, #ns._PetPlanSum.steps)
+  ns.PetBook = function() return {} end; ns:ShowHub("pets")
+  check("familier neuf : chaque rang à enseigner ou à apprendre", #ns._PetPlanSum.steps > 0, #ns._PetPlanSum.steps)
+  ns.PetBook = was
+end
 S.view = "beast"; S.pick = 5828; ns:ShowHub("pets")
 check("familier avec toi : à laisser à l'écurie d'abord", sheet.note:GetText():find("Griffe", 1, true), sheet.note:GetText())
 UNITS.pet = nil

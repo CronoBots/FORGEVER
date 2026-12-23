@@ -104,18 +104,21 @@ check("tous les objets : un gain par emplacement à améliorer", rows == 15 and 
 -- Plan de dressage conseillé : jamais plus de points qu'on en a, sans Dérobade ; un clic le remplit, puis « Vider »
 for _, f in ipairs(ns.PET_FAMILIES) do
   for _, c in ipairs({ { 60, 300 }, { 60, 0 }, { 20, 80 } }) do
-    local r, n = ns._PetAdvised(f, c[1], c[2]), 0
+    for _, goal in ipairs({ "dmg", "solo", "pvp" }) do
+    local r, n = ns._PetAdvised(f, c[1], c[2], goal), 0
     for key, i in pairs(r) do for _, a in ipairs(ns.PET_ABILITIES) do if a[1] == key then n = n + a.r[i][2]; if a.r[i][1] > c[1] then n = 1e9 end end end end
-    if n > c[2] or r.Cower then check("plan conseillé " .. f[1], false, n) end
+    if n > c[2] or r.Cower then check("plan conseillé " .. f[1] .. " " .. goal, false, n) end
+    if c[2] == 300 and n < 280 then check("points bien utilisés " .. f[1] .. " " .. goal, false, n) end
+    if goal == "solo" and not r.Growl then check("seul : Grondement " .. f[1], false) end
+    end
   end
 end
 V.view = "plan"; ns:ShowHub("pets")
 local b = hub.toolButtons[4]
-check("plan vide : le bouton propose un plan", b and b:IsShown(), b and b.text and b.text._text)
-b._scripts.OnClick(b)
-check("plan rempli, dans les points", ns._PetPlanSum.spent > 0 and ns._PetPlanSum.spent <= ns._PetPlanSum.total, ns._PetPlanSum.spent)
-hub.toolButtons[4]._scripts.OnClick(hub.toolButtons[4])
-check("puis vidé", ns._PetPlanSum.spent == 0)
+check("plan déjà rempli, dans les points, sans rien demander", not (b and b:IsShown()) and ns._PetPlanSum.spent > 0 and ns._PetPlanSum.spent <= ns._PetPlanSum.total, ns._PetPlanSum.spent)
+check("la suite : où apprendre les rangs qui manquent", #ns._PetPlanSum.steps > 0 and ns._PetPlanSum.steps[1].sub ~= nil)
+for _, s in ipairs(ns._PetPlanSum.steps) do if s.go then s.go(); check("un clic mène à la bête ou au maître", V.view == "beast" or V.view == "trainer", V.view) break end end
+V.view = "plan"; V.fam = nil; ns:ShowHub("pets")
 
 -- Recettes à apprendre : le boss ou la quête, pas seulement « butin »
 hub.profTab, hub.profSel = "learn", 165; ns:ShowHub("profs")

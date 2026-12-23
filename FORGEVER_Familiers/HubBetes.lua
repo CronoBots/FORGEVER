@@ -1125,28 +1125,62 @@ function VIEWS.look(list, q)
   withSheet(list, "Aucune bête ne correspond.")
 end
 
--- Plan de dressage : les rangs à donner à un familier et les points qu'ils demandent
+-- Plan de dressage (refait le 23/12/2026) : le meilleur choix pour ton familier, montré tout de suite ; un clic sur une
+-- technique le change, et il devient le tien. p = { fam, level, goal, ranks = { [famille] = { [technique] = rang } }, own }
 local function plan()
   local c = ns.ConfortChar()
   c.petPlan = type(c.petPlan) == "table" and c.petPlan or {}
   local p = c.petPlan
   local ok, pets = pcall(ns.PetStableList or function() return {} end)
   local pet = ok and type(pets) == "table" and pets[1] or nil
-  p.fam = p.fam or pet and pet.family or "Cat"
   p.ranks = type(p.ranks) == "table" and p.ranks or {}
-  p.ranks[p.fam] = p.ranks[p.fam] or {}
-  return p, pet
+  p.own = type(p.own) == "table" and p.own or {}
+  p.loyal = nil -- (loyauté : la plus haute, ou celle du familier présent)
+  local fam = p.fam or pet and pet.family or "Cat"
+  local r = p.ranks[fam]
+  if type(r) ~= "table" then r = {}; p.ranks[fam] = r end
+  return p, pet, fam, r, (p.own[fam] or next(r) ~= nil) and true or false
 end
--- Plan conseillé : la technique propre à la famille, les attaques, la course, puis l'endurance et l'armure avec les points
--- qui restent ; chaque fois le plus haut rang possible. Résistances, Dérobade et Rôder : au choix de chacun.
+-- Plan conseillé. D'abord ce qui sert à l'objectif, au plus haut rang possible ; puis tous les points qui restent partagés
+-- entre Endurance et Armure : tous les couples de rangs sont essayés, le plus solide gagne (aucun point perdu pour rien).
+--   dmg  : technique de la famille, attaques, course · solo : Grondement, technique, une attaque, le reste en résistance
+--   pvp  : technique, camouflage, course, attaques, et l'endurance avant l'armure
 local GENERIC = { Bite = true, Claw = true, Cower = true, Dash = true, Dive = true, Prowl = true }
-local function advised(f, level, total)
-  local order, out, left = {}, {}, total
+local GOAL = { dmg = { { "Claw", "Bite", "Dash", "Dive" }, 1.3, 1 }, solo = { { "Growl", "Claw|Bite" }, 1, 1.1 }, pvp = { { "Prowl", "Dash", "Dive", "Bite", "Claw" }, 2, 1 } }
+local function has(f, key) return ("," .. f[5] .. "," .. f[6] .. ","):find("," .. key .. ",", 1, true) ~= nil end
+local function amount(r) return tonumber(tostring(r[3]):match("(%d+)%.?|")) or 0 end
+local function advised(f, level, total, goal)
+  local g = GOAL[goal] or GOAL.dmg
+  local out, left, order = {}, total, {}
   for key in f[5]:gmatch("[^,]+") do if not GENERIC[key] then order[#order + 1] = key end end
-  for _, key in ipairs({ "Claw", "Bite", "Dash", "Dive" }) do if ("," .. f[5] .. ","):find("," .. key .. ",", 1, true) then order[#order + 1] = key end end
-  for _, key in ipairs({ "Growl", "Great Stamina", "Natural Armor" }) do if ("," .. f[6] .. ","):find("," .. key .. ",", 1, true) then order[#order + 1] = key end end
+  for _, k in ipairs(g[1]) do
+    for key in k:gmatch("[^|]+") do if has(f, key) then order[#order + 1] = key break end end
+  end
   for _, key in ipairs(order) do
     local a = ability(key)
+    for i = a and #a.r or 0, 1, -1 do
+      if a.r[i][1] <= level and a.r[i][2] <= left then out[key] = i; left = left - a.r[i][2]; break end
+    end
+  end
+  local st, ar = has(f, "Great Stamina") and ability("Great Stamina"), has(f, "Natural Armor") and ability("Natural Armor")
+  if not (st and ar) then return out end
+  local topS, topA, best, bs, ba, bc = amount(st.r[#st.r]), amount(ar.r[#ar.r]), 0, 0, 0, 0
+  for i = 0, #st.r do
+    for j = 0, #ar.r do
+      local x, y = st.r[i], ar.r[j]
+      local cost = (x and x[2] or 0) + (y and y[2] or 0)
+      if cost <= left and (not x or x[1] <= level) and (not y or y[1] <= level) then
+        local v = (x and amount(x) / topS or 0) * g[2] + (y and amount(y) / topA or 0) * g[3]
+        if v > best + 1e-9 or v > best - 1e-9 and cost < bc then best, bs, ba, bc = v, i, j, cost end
+      end
+    end
+  end
+  if bs > 0 then out["Great Stamina"] = bs end
+  if ba > 0 then out["Natural Armor"] = ba end
+  -- (un reste trop petit pour la résistance : encore une attaque ou la course, au rang qui rentre)
+  left = left - bc
+  for _, key in ipairs({ "Claw", "Bite", "Dash", "Dive" }) do
+    local a = not out[key] and has(f, key) and ability(key)
     for i = a and #a.r or 0, 1, -1 do
       if a.r[i][1] <= level and a.r[i][2] <= left then out[key] = i; left = left - a.r[i][2]; break end
     end
@@ -1154,29 +1188,53 @@ local function advised(f, level, total)
   return out
 end
 ns._PetAdvised = advised -- (tests)
+-- Bête la plus simple qui enseigne ce rang, à ton niveau
+local function teacher(key, rank)
+  local best, score
+  local lvl, map = myLevel(), hereMap()
+  for _, b in ipairs(load()) do
+    if b.lo > 0 and b.lo <= lvl and #b.places > 0 then
+      for _, t in ipairs(b.teach) do
+        if t.key == key and t.rank == rank then
+          local sc = (isHere(b, map) and 0 or 1000) + (bestPlace(b) and 0 or 400) + (b.elite and 300 or 0) + (b.call and 300 or 0) + (b.rare and 200 or 0) + b.lo
+          if not score or sc < score then best, score = b, sc end
+        end
+      end
+    end
+  end
+  return best
+end
 function VIEWS.plan(list, q)
-  local p, pet = plan()
-  local mine = pet and pet.out and pet.family == p.fam and pet or nil
+  local p, pet, fam, saved, own = plan()
+  local mine = pet and pet.out and pet.family == fam and pet or nil
   local level = p.level or mine and mine.level or myLevel()
-  local loyal = p.loyal or 6
   local real, spentNow
-  if mine and not p.level and not p.loyal then real, spentNow = ns.PetPointsNow() end
-  local total = real or ns.PetPoints(level, loyal)
-  local f, ranks = T.familyOf(p.fam) or ns.PET_FAMILIES[1], p.ranks[p.fam]
-  local fams, lv, ly = {}, { { false, mine and ns.FrEn("celui de ", "same as ") .. mine.name or ns.FrEn("le tien", "yours") } }, { { false, real and ns.FrEn("celle de ", "same as ") .. mine.name or "6" } }
+  if mine and not p.level then real, spentNow = ns.PetPointsNow() end
+  local total = real or ns.PetPoints(level, 6)
+  local f = T.familyOf(fam) or ns.PET_FAMILIES[1]
+  local goal = GOAL[p.goal] and p.goal or "dmg"
+  local ranks = own and saved or advised(f, level, total, goal)
+  -- (premier changement : le plan montré devient le tien)
+  local function change(key, r)
+    if not own then for k in pairs(saved) do saved[k] = nil end; for k, v in pairs(ranks) do saved[k] = v end; p.own[fam] = true end
+    saved[key] = r
+    ns:ShowHub("pets")
+  end
+  local function advise() p.own[fam], p.ranks[fam] = nil, nil end
+  local fams, lv = {}, { { false, mine and ns.FrEn("celui de ", "same as ") .. mine.name or ns.FrEn("le tien", "yours") } }
   for _, x in ipairs(ns.PET_FAMILIES) do fams[#fams + 1] = { x[1], T.word(x[1]) } end
   for i = 10, 60, 5 do lv[#lv + 1] = { i, tostring(i) } end
-  for i = 1, 6 do ly[#ly + 1] = { i, tostring(i) } end
-  ns._ToolChoice(1, "Famille", fams, p.fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
-  ns._ToolChoice(2, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
-  ns._ToolChoice(3, "Loyauté", ly, p.loyal or false, function(v) p.loyal = v or nil; ns:ShowHub("pets") end)
-  if next(ranks) then toolButton(4, "Vider", 70, function() p.ranks[p.fam] = {}; ns:ShowHub("pets") end, nil, "ghost")
-  else
-    toolButton(4, "Plan conseillé", 120, function() p.ranks[p.fam] = advised(f, level, total); ns:ShowHub("pets") end).tip =
-      "Remplit le plan : attaques et course d'abord, puis endurance et armure avec les points qui restent. Tu peux tout changer ensuite."
+  ns._ToolChoice(1, "Famille", fams, fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
+  ns._ToolChoice(2, "Pour", { { "dmg", ns.FrEn("Dégâts en groupe", "Group damage") }, { "solo", ns.FrEn("Seul, tenir l'ennemi", "Solo, hold the enemy") }, { "pvp", ns.FrEn("JcJ", "PvP") } }, goal,
+    function(v) p.goal = v; advise(); ns:ShowHub("pets") end).tip = "Refait le plan pour cet objectif"
+  ns._ToolChoice(3, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
+  if own then
+    toolButton(4, "Plan conseillé", 120, function() advise(); ns:ShowHub("pets") end, nil, "ghost").tip = "Oublie tes changements et remet le meilleur choix"
   end
-  local spent, wild = 0, 0
-  local groups = { { "Techniques des bêtes sauvages", {} }, { "Chez le maître des familiers", {} } }
+  -- Ce que ton familier a déjà, ce que tu peux lui enseigner, ce que tu dois encore apprendre
+  local book = mine and ns.PetBook and ns.PetBook() or nil
+  local spent, chosen, missing = 0, 0, 0
+  local inPlan, others, steps = {}, {}, {}
   for gi, keys in ipairs({ f[5], f[6] }) do
     for key in keys:gmatch("[^,]+") do
       local a = ability(key)
@@ -1184,33 +1242,57 @@ function VIEWS.plan(list, q)
         local top = 0
         for i, r in ipairs(a.r) do if r[1] <= level then top = i end end
         local r = math.min(ranks[key] or 0, top)
-        local best = ns:PetBestRank(a)
-        if r > 0 then spent = spent + a.r[r][2]; if gi == 1 then wild = wild + 1 end end
-        if q == "" or ns.Fold(abilityName(a)):find(q, 1, true) then
-          local def, nxt = a.r[r > 0 and r or 1], a.r[r + 1]
-          groups[gi][2][#groups[gi][2] + 1] = { key = "plan:" .. key, title = abilityName(a), icon = "Interface\\Icons\\" .. a[2], quality = r > 0 and 2 or 1, noWish = true,
+        local name, icon = abilityName(a), "Interface\\Icons\\" .. a[2]
+        local say, col, go, tip
+        if r > 0 then
+          spent, chosen = spent + a.r[r][2], chosen + 1
+          local sub
+          if book and (book[name] or 0) >= r then say, col = ns.FrEn("il l'a déjà", "already has it"), GREEN
+          elseif r <= ns:PetBestRank(a) then
+            say, col = book and ns.FrEn("à lui enseigner", "teach it") or ns.FrEn("tu la connais", "you know it"), book and GOLD or GREEN
+            if book then sub = ns.FrEn("tu connais ce rang : ouvre Dressage des bêtes", "you know this rank: open Beast Training") end
+          else
+            missing = missing + 1
+            say, col = ns.Tr("à apprendre"), GOLD
+            if gi == 2 then
+              sub, tip = ns.FrEn("chez un maître des familiers", "at a pet trainer"), "Clic : les maîtres des familiers"
+              go = function() openView("trainer") end
+            else
+              local b = teacher(key, r)
+              sub = b and string.format(ns.FrEn("apprivoise %s", "tame %s"), nameOf(b)) or ns.FrEn("aucune bête de ton niveau ne l'enseigne", "no beast at your level teaches it")
+              if b then tip = "Clic : sa fiche et son lieu"; go = function() S.view, S.kind, S.fam, S.pick = "beast", nil, b.fam, b.id; hub.query = nil; resetScroll(); ns:ShowHub("pets") end end
+            end
+          end
+          if sub then steps[#steps + 1] = { icon = icon, title = string.format(ns.FrEn("%s, rang %d", "%s, rank %d"), name, r), sub = sub, right = say, color = col, tip = tip, go = go } end
+        end
+        if q == "" or ns.Fold(name):find(q, 1, true) then
+          local def, nxt = a.r[r > 0 and r or math.max(1, top)], a.r[top + 1]
+          local cost = a.r[r] and a.r[r][2]
+          local t = r > 0 and inPlan or others
+          t[#t + 1] = { key = "plan:" .. key, title = name, icon = icon, quality = r > 0 and 2 or 1, noWish = true, _c = cost or -1, _n = #t,
             sub = T.txt(def and def[3] ~= "|" and def[3] or a[5]), spellID = def and def[4] > 0 and def[4] or nil,
-            right = r > 0 and string.format(ns.FrEn("rang %d / %d", "rank %d / %d"), r, #a.r) or (top == 0 and nxt and string.format(ns.FrEn("niveau %d", "level %d"), nxt[1])) or "—", rightColor = r > 0 and GREEN or GREY,
-            right2 = r > 0 and (ns.N(a.r[r][2], ns.FrEn("point", "point"), ns.FrEn("points", "points")) .. (r > best and " · " .. ns.Tr("à apprendre") or "")) or nil,
-            onClick = top > 0 and function() ranks[key] = r < top and r + 1 or nil; ns:ShowHub("pets") end or nil,
-            onRightClick = top > 0 and function() ranks[key] = r > 1 and r - 1 or (r == 0 and top or nil); ns:ShowHub("pets") end or nil }
+            right = r > 0 and string.format(ns.FrEn("rang %d / %d", "rank %d / %d"), r, #a.r) or top == 0 and nxt and string.format(ns.FrEn("niveau %d", "level %d"), nxt[1]) or string.format(ns.FrEn("jusqu'au rang %d", "up to rank %d"), top), rightColor = r > 0 and col or GREY,
+            right2 = r > 0 and ((cost == 0 and ns.FrEn("gratuit", "free") or ns.N(cost, ns.FrEn("point", "point"), ns.FrEn("points", "points"))) .. " · " .. say) or nil,
+            onClick = top > 0 and function() change(key, r < top and r + 1 or nil) end or nil,
+            onRightClick = top > 0 and function() change(key, r > 1 and r - 1 or (r == 0 and top or nil)) end or nil }
         end
       end
     end
   end
-  for _, g in ipairs(groups) do
+  for _, g in ipairs({ { own and ns.FrEn("Ton plan", "Your plan") or ns.FrEn("Plan conseillé", "Suggested plan"), inPlan }, { ns.FrEn("À ajouter si tu veux", "Add if you like"), others } }) do
     if #g[2] > 0 then
       list[#list + 1] = { header = g[1], count = #g[2] }
       for _, d in ipairs(g[2]) do list[#list + 1] = d end
     end
   end
-  ns._PetPlanSum = { total = total, spent = spent } -- (tests)
-  hub.pageSub:SetText("Clic : un rang de plus. Clic droit : un rang de moins. Ton plan est gardé pour chaque famille.")
+  ns._PetPlanSum = { total = total, spent = spent, own = own, steps = steps } -- (tests)
+  hub.pageSub:SetText("Clic : un rang de plus. Clic droit : un rang de moins. Tes changements sont gardés pour chaque famille.")
   local left = total - spent
-  ns._Hero({ icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", over = real and "Points de ton familier" or "Points à ce niveau", title = spent .. " / " .. total .. ns.FrEn(" points", " points"), pct = total > 0 and math.min(100, spent / total * 100) or nil,
-    line = left < 0 and ns.FrEn(-left .. " de trop : retire une technique", -left .. " too many: remove an ability") or left > 0 and ns.FrEn("il t'en reste " .. left .. " à placer", left .. " left to spend") or ns.FrEn("tout est placé", "all spent"),
-    stats = { { math.abs(left), left < 0 and "Points en trop" or "Points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { wild, "Techniques de bêtes choisies" } },
-    head = ns.FrEn("Dans ton plan", "In your plan"), rows = ns._HeroRows(list, function(d) return d.right2 ~= nil end), none = ns.FrEn("Clique sur une technique pour l'ajouter, ou sur « Plan conseillé ».", "Click an ability to add it, or “Suggested plan”.") })
+  ns._Hero({ icon = "Interface\\Icons\\" .. f[2], over = mine and mine.name .. " · " .. T.word(fam) or T.word(fam) .. " · " .. ns.FrEn("niveau ", "level ") .. level, title = spent .. " / " .. total .. ns.FrEn(" points", " points"), pct = total > 0 and math.min(100, spent / total * 100) or nil,
+    line = left < 0 and ns.FrEn(-left .. " de trop : retire une technique", -left .. " too many: remove an ability") or not real and ns.FrEn("Points d'un familier fidèle (loyauté 6)", "Points of a loyal pet (loyalty 6)") or left > 0 and ns.FrEn("il t'en reste " .. left .. " à placer", left .. " left to spend") or ns.FrEn("tout est placé", "all spent"),
+    stats = { { math.abs(left), left < 0 and "Points en trop" or "Points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { chosen, ns.FrEn("techniques", "abilities") },
+      { missing, ns.FrEn("rangs à apprendre", "ranks to learn"), missing > 0 and GOLD or nil, ns.FrEn("rang à apprendre", "rank to learn") } },
+    head = ns.FrEn("Pour y arriver", "How to get there"), rows = steps, none = ns.FrEn("Tu connais déjà tous les rangs de ce plan.", "You already know every rank in this plan.") })
   showRows(list, "Rien à montrer.")
 end
 end)
