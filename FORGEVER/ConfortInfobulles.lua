@@ -203,9 +203,13 @@ function ns.DisenchantParts(quality, ilvl, weapon)
   if quality == 2 then
     for _, g in ipairs(ns.DISENCHANT_GREEN) do
       if ilvl <= g[1] then
+        -- (24/12/2026, relu sur warcraft.wiki.gg « Disenchanting tables ») l'éclat : 5 %, mais 10 % de 21 à 25 et
+        -- 3 % sur les armes à partir de 51 ; le composant le moins courant prend le reste
         local much = g[8] and 0.75 or 0.8
-        local out = { { g[2], weapon and 0.2 or much, g[3], g[4] }, { g[5], weapon and much or 0.2, g[6], g[7] } }
-        if g[8] then out[3] = { g[8], 0.05, 1, 1 } end
+        local shard = not g[8] and 0 or g[1] == 25 and 0.10 or (weapon and g[1] >= 55) and 0.03 or 0.05
+        local few = math.floor((1 - much - shard) * 100 + 0.5) / 100
+        local out = { { g[2], weapon and few or much, g[3], g[4] }, { g[5], weapon and much or few, g[6], g[7] } }
+        if g[8] then out[3] = { g[8], shard, 1, 1 } end
         table.sort(out, function(a, b) return a[2] > b[2] end)
         return out
       end

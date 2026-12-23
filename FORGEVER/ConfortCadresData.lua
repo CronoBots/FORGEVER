@@ -9,6 +9,9 @@ local ADDON, ns = ...
 -- WoW Forever peut s'en écarter un peu.
 -- Vert : { niveau d'objet le plus haut, poussière, min, max, essence, min, max, éclat }. Une armure donne surtout de la
 -- poussière (75 %), une arme surtout des essences (75 %), un éclat dans 5 % des cas ; sans éclat possible : 80 %.
+-- Relu le 24/12/2026 sur warcraft.wiki.gg (« Disenchanting tables ») : mêmes paliers et mêmes quantités ; écarts corrigés
+-- (éclat à 10 % de 21 à 25, 3 % sur les armes dès 51 ; épiques 51-55 : petit éclat brillant). Ce que WoW Forever
+-- change peut-être (essence des armes vertes 21-30, composant en plus sur les épiques de raid) n'a pas de source sûre.
 -- Baguettes fabriquées par les enchanteurs : le jeu refuse de les désenchanter, quels que soient leur qualité et leur
 -- niveau (liste reprise de l'addon « Disenchantry » de x_Raven_x, licence MIT, voir NOTICE.md ; 24/12/2026).
 ns.NO_DISENCHANT = { [11287] = true, [11288] = true, [11289] = true, [11290] = true, -- (baguettes d'origine)
@@ -34,7 +37,7 @@ ns.DISENCHANT_HIGH = {
     { 999, { 14344, 0.995, 1, 1 }, { 20725, 0.005, 1, 1 } },
   },
   [4] = {
-    { 45, { 11177, 1, 2, 4 } }, { 50, { 11178, 1, 2, 4 } }, { 55, { 14344, 1, 2, 4 } }, { 60, { 20725, 1, 1, 1 } },
+    { 45, { 11177, 1, 2, 4 } }, { 50, { 11178, 1, 2, 4 } }, { 55, { 14343, 1, 2, 4 } }, { 60, { 20725, 1, 1, 1 } }, -- (51-55 : petit éclat brillant, corrigé le 24/12/2026)
     { 999, { 20725, 1, 1, 2 } },
   },
 }

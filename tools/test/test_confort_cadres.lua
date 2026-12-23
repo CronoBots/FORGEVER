@@ -148,6 +148,25 @@ for q = 2, 4 do for ilvl = 5, 90, 5 do for _, wp in ipairs({ false, true }) do
   if math.abs(sum - 1) > 0.001 then check("chances qui font 100 %", false, q .. "/" .. ilvl .. " = " .. sum) end
 end end end
 check("gris, blanc : rien à désenchanter", ns.DisenchantParts(1, 20, false) == nil)
+-- (24/12/2026) tables relues sur warcraft.wiki.gg
+do
+  local function of(q, il, wp) local t = {}; for _, p in ipairs(ns.DisenchantParts(q, il, wp) or {}) do t[p[1]] = p end; return t end
+  local near = function(a, b) return a and math.abs(a - b) < 1e-9 end
+  local g = of(2, 23, false)
+  check("armure verte 21-25 : 75 % poussière, 15 % essence, 10 % éclat", near(g[10940][2], 0.75) and near(g[10998][2], 0.15) and near(g[10978][2], 0.10))
+  g = of(2, 23, true)
+  check("arme verte 21-25 : 75 % essence, 15 % poussière, 10 % éclat", near(g[10998][2], 0.75) and near(g[10940][2], 0.15) and near(g[10978][2], 0.10))
+  g = of(2, 53, true)
+  check("arme verte 51-55 : 22 % poussière, 3 % éclat", near(g[16202][2], 0.75) and near(g[11176][2], 0.22) and near(g[14343][2], 0.03))
+  g = of(2, 53, false)
+  check("armure verte 51-55 : 75 / 20 / 5", near(g[11176][2], 0.75) and near(g[16202][2], 0.20) and near(g[14343][2], 0.05))
+  g = of(2, 12, true)
+  check("arme verte de bas niveau : 80 / 20, sans éclat", near(g[10938][2], 0.8) and near(g[10940][2], 0.2))
+  g = of(4, 53, false)
+  check("épique 51-55 : petits éclats brillants, 2 à 4", g[14343] and g[14343][3] == 2 and g[14343][4] == 4 and not g[14344])
+  g = of(4, 58, false); check("épique 56-60 : un cristal de nexus", g[20725] and g[20725][4] == 1)
+  g = of(3, 53, false); check("bleu 51-55 : un petit éclat brillant", near(g[14343][2], 1))
+end
 local total, missing = ns:DisenchantValue(a)
 check("valeur moyenne : chances × quantités × tes prix", math.abs(total - (1000 * 0.75 * 1.5 + 40000 * 0.2 * 1.5 + 100000 * 0.05)) < 1 and not missing, total)
 
