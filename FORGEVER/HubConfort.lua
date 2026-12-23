@@ -184,7 +184,20 @@ ns.ConfortDefine("general", "Messages", {
 }, 30)
 ns.ConfortDefine("classe", "Spé", {
   { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
+  { key = "talentPlanNext", label = "Prochain point de ton plan", desc = "À chaque niveau, un mot à l'écran te rappelle le talent suivant de ton plan de talents.", def = false },
 })
+-- Prochain point de ton plan de talents (TalentPlans.lua, 24/12/2026) : un mot à l'écran à chaque niveau, coupé d'office ;
+-- rien dans la discussion, rien d'appris à ta place
+ns.ConfortEvent("talentPlanNext", { "PLAYER_LEVEL_UP" }, function(_, level)
+  if not (ns.isNum(level) and level >= 10) then return end
+  C_Timer.After(2, function()
+    if not ns:ConfortOn("talentPlanNext") then return end
+    local ok, _, token = pcall(UnitClass, "player")
+    if not ok or not ns.isStr(token) then return end
+    local e, _, tree = ns.TalentPlanNext(token)
+    if e then ns.Notice(string.format(ns.Tr("Ton plan de talents : %s (%s)."), e.name or e.en, tree or "")) end
+  end)
+end)
 -- Nouveautés de la version : coupées au départ, chacun allume ce qu'il veut (demandé le 12/12/2026 : « désactiver par
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",

@@ -96,4 +96,51 @@ hub.talTab = "trees"; ns:ShowHub("talents"); RunTimers()
 ns.TalentTrees = realTrees
 check("mes talents : la grille ne planifie pas", not hub.talGrid.onTalentClick)
 
+-- Prochain point de ton plan (24/12/2026)
+do
+  local H = ns.TalentClassTrees("HUNTER")
+  local a, b2
+  for _, e in ipairs(H.all) do if e.tier == 1 and e.max >= 3 then if not a then a = e elseif e.tab == a.tab and not b2 then b2 = e end end end
+  ns.TalentPlanClear("HUNTER")
+  check("sans plan : rien", ns.TalentPlanNext("HUNTER", {}) == nil)
+  ns.TalentPlanAdd("HUNTER", a.code); ns.TalentPlanAdd("HUNTER", a.code); ns.TalentPlanAdd("HUNTER", b2.code); ns.TalentPlanAdd("HUNTER", a.code)
+  local e, lvl, tree = ns.TalentPlanNext("HUNTER", {})
+  check("rien d'appris : le premier point, niveau 10, avec son arbre", e == a and lvl == 10 and tree == H[a.tab].name, tostring(lvl) .. "/" .. tostring(tree))
+  e, lvl = ns.TalentPlanNext("HUNTER", { [a.code] = 2 })
+  check("deux rangs appris : le point suivant de l'ordre", e == b2 and lvl == 12, tostring(lvl))
+  e, lvl = ns.TalentPlanNext("HUNTER", { [a.code] = 1, [b2.code] = 1 })
+  check("appris dans un autre ordre : le premier point qui manque", e == a and lvl == 11, tostring(lvl))
+  check("plan fini : rien", ns.TalentPlanNext("HUNTER", { [a.code] = 3, [b2.code] = 1 }) == nil)
+  check("plus de rangs que le plan : rien", ns.TalentPlanNext("HUNTER", { [a.code] = 5, [b2.code] = 2 }) == nil)
+  check("classe inconnue, arbre illisible : rien, sans erreur", ns.TalentPlanNext("MONK") == nil and ns.TalentPlanNext(nil) == nil)
+  -- Le mot à chaque niveau : seulement option allumée, jamais avant le niveau 10
+  local said = {}
+  local oldNotice, oldMine = ns.Notice, ns.TalentMineByCode
+  ns.Notice = function(m) if tostring(m):find("plan de talents", 1, true) then said[#said + 1] = m end end -- (les autres mots du niveau : pas ici)
+  ns.TalentMineByCode = function() return { [a.code] = 2 } end
+  FireEvent("PLAYER_LEVEL_UP", 12); RunTimers()
+  check("option coupée d'office : pas un mot", #said == 0 and ns:ConfortOn("talentPlanNext") == false, said[1])
+  ns:SetConfort("talentPlanNext", true)
+  FireEvent("PLAYER_LEVEL_UP", 12); RunTimers()
+  check("option allumée : le talent et son arbre", #said == 1 and said[1]:find(b2.name or b2.en, 1, true) and said[1]:find(H[b2.tab].name, 1, true), said[1])
+  FireEvent("PLAYER_LEVEL_UP", 5); RunTimers(); check("avant le niveau 10 : rien", #said == 1)
+  ns.TalentMineByCode = function() return { [a.code] = 3, [b2.code] = 1 } end
+  FireEvent("PLAYER_LEVEL_UP", 14); RunTimers(); check("plan fini : rien", #said == 1)
+  ns.TalentMineByCode = function() return nil end
+  FireEvent("PLAYER_LEVEL_UP", 15); RunTimers(); check("arbre du jeu illisible : rien", #said == 1)
+  ns:SetConfort("talentPlanNext", false); ns.Notice = oldNotice
+  -- La page « Mes talents » : ton plan passe devant le build suivi, tant qu'il te reste des points à placer
+  local realT = ns.TalentTrees
+  ns.TalentTrees = function() return { { tab = 1, name = "Arbre", spent = 0, talents = { { tab = 1, index = 1, name = "x", tier = 1, column = 1, rank = 0, max = 1 } } } } end
+  ns.TalentMineByCode = function() return { [a.code] = 2 } end
+  hub.talTab = "trees"; ns:ShowHub("talents"); RunTimers()
+  local sub = hub.pageSub:GetText() or ""
+  check("page : « Prochain point de ton plan », avec le talent et son arbre", sub:find("Prochain point de ton plan : " .. (b2.name or b2.en), 1, true) ~= nil and sub:find("(" .. H[b2.tab].name .. ")", 1, true) ~= nil, sub)
+  ns.TalentMineByCode = function() return { [a.code] = 3, [b2.code] = 1 } end
+  ns:ShowHub("talents"); RunTimers()
+  check("plan fini : la ligne s'en va", not (hub.pageSub:GetText() or ""):find("de ton plan", 1, true), hub.pageSub:GetText())
+  ns.TalentTrees, ns.TalentMineByCode = realT, oldMine
+  ns.TalentPlanClear("HUNTER")
+end
+
 print(fails == 0 and "PLANIFICATEUR DE TALENTS OK" or (fails .. " échec(s)"))

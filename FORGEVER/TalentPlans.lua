@@ -284,3 +284,22 @@ function ns.TalentMineByCode(token)
   if found == 0 then return nil end
   return out
 end
+
+---------------------------------------------------------------------------
+-- Prochain point de ton plan (24/12/2026) : le premier point du plan que tu n'as pas encore appris, dans l'ordre où tu
+-- l'as construit. Renvoie le talent, le niveau prévu pour ce point et le nom de son arbre ; nil sans plan, plan fini,
+-- ou si l'arbre du jeu ne se lit pas. « mine » : { [code] = rang } (tests), sinon tes talents appris.
+---------------------------------------------------------------------------
+function ns.TalentPlanNext(token, mine)
+  local trees = token and ns.TalentClassTrees(token)
+  if not trees then return nil end
+  mine = mine or ns.TalentMineByCode(token)
+  if type(mine) ~= "table" then return nil end
+  local seen = {}
+  for i, k in ipairs(ns.TalentPlanOf(token).order) do
+    seen[k] = (seen[k] or 0) + 1
+    local e = trees.all[k]
+    if e and seen[k] > (mine[k] or 0) then return e, i + 9, trees[e.tab] and trees[e.tab].name end
+  end
+end
+-- (le mot à l'écran à chaque niveau : HubConfort.lua, option « Prochain point de ton plan »)
