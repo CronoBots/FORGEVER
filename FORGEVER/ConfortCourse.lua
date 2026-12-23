@@ -518,9 +518,10 @@ end
 ns.RunStartMode = startMode
 -- Classement de vitesse de la guilde : pour chaque donjon, le meilleur temps de chaque personnage (membres qui ont
 -- l'addon et tes personnages), comptés de la même façon. → { { zid, name, list = { { name, s, class, me } } } }
-function ns:DungeonRanking(mode)
+-- all : tous les joueurs connus (ClassementJoueurs.lua), pas seulement la guilde
+function ns:DungeonRanking(mode, all)
   mode = mode or startMode()
-  local members = self.GuildMembersAndMe and self:GuildMembersAndMe() or {}
+  local members = all and ns.WorldPlayers and ns.WorldPlayers() or self.GuildMembersAndMe and self:GuildMembersAndMe() or {}
   local mine = self.MyChars and self:MyChars() or {}
   local by = {}
   for name, rec in pairs(members) do

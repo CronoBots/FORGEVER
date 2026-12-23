@@ -53,7 +53,7 @@ local function memberTip(owner, x)
       .. ((x.gain and x.wHK) and " · " or "") .. (x.wHK and kills(x.wHK) or ""), 1, 1, 1)
   end
   ns.TrAdd(GameTooltip, FrEn("Victoires honorables : ", "Honorable kills: ") .. int(x.hk), 0.75, 0.75, 0.8)
-  ns.TrAdd(GameTooltip, "Clic : sa fiche", 0.55, 0.55, 0.6)
+  if not x.world then ns.TrAdd(GameTooltip, "Clic : sa fiche", 0.55, 0.55, 0.6) end -- (hors de la guilde : pas de fiche)
   GameTooltip:Show()
 end
 -- Un bouton qui représente un membre (b.x)
@@ -64,7 +64,7 @@ local function memberButton(b)
     if self.x then memberTip(self, self.x) end
   end)
   b:SetScript("OnLeave", function(self) if self.hl then self.hl:SetShown(false) end; GameTooltip:Hide() end)
-  b:SetScript("OnClick", function(self) if self.x then GameTooltip:Hide(); openSheet(self.x.name) end end)
+  b:SetScript("OnClick", function(self) if self.x and not self.x.world then GameTooltip:Hide(); openSheet(self.x.name) end end)
   return b
 end
 
@@ -98,7 +98,7 @@ local function buildStage(f)
     c:SetSize(STEP_W, h + FIG * 1.5); c:SetPoint("BOTTOM", clip, "BOTTOMLEFT", cx - 1, 0)
     -- Personnage, pieds sur la marche ; le socle passe devant le bas de sa scène
     c.shade = c:CreateTexture(nil, "ARTWORK", nil, 1); c.shade:SetSize(150, 46); c.shade:SetPoint("CENTER", c, "BOTTOM", 0, h + 3)
-    c.ms = ns.NewModelScene(c, function() if c.x then GameTooltip:Hide(); openSheet(c.x.name) end end) or false
+    c.ms = ns.NewModelScene(c, function() if c.x and not c.x.world then GameTooltip:Hide(); openSheet(c.x.name) end end) or false
     c.actor, c.dressKey, c.mode = false, false, false
     if c.ms then
       ns.NoSceneZoom(c.ms)
@@ -316,7 +316,7 @@ local function drawRace(r, list, run)
     m.num:SetText(tostring(n)); m.num:SetTextColor(rgb(on and S.text or S.muted))
     local c, reward = count[n] or 0, ns:PvPRewards(n)[1]
     m.tip = { { FrEn("Rang ", "Rank ") .. n .. " · " .. ns.Tr(ns:PvPRankTitle(n, H) or ""), 1, 0.82, 0.3 }, { reward and reward.text or "", 1, 1, 1 },
-      { c > 0 and (c .. FrEn(c > 1 and " membres à ce rang" or " membre à ce rang", c > 1 and " members at this rank" or " member at this rank"))
+      { c > 0 and (c .. FrEn(c > 1 and " joueurs à ce rang" or " joueur à ce rang", c > 1 and " players at this rank" or " player at this rank"))
         or "Personne à ce rang pour l'instant", 0.75, 0.75, 0.8 } }
   end
   -- Jetons : toi d'abord (toujours sur le chemin), puis du premier au dernier ; sans rang ni victoire, pas encore partis
@@ -349,7 +349,7 @@ local TROPHIES = {
   kills = { "Lame de la semaine", "Le plus de victoires honorables cette semaine.", "Ability_DualWield", kills, "Abats un ennemi" },
   climb = { "Plus belle remontée", "Le plus de places gagnées depuis le début de la semaine.", "Ability_Rogue_Sprint",
     function(v) return "+" .. v .. FrEn(v > 1 and " places" or " place", v == 1 and " spot" or " spots") end, "Dépasse un rival" },
-  life = { "Vétéran de la guilde", "Le plus de victoires honorables depuis toujours.", "Ability_Warrior_Rampage", kills, "Abats un ennemi" },
+  life = { "Vétéran", "Le plus de victoires honorables depuis toujours.", "Ability_Warrior_Rampage", kills, "Abats un ennemi" },
 }
 local function buildTrophies(f)
   f.trophies = {}
@@ -490,7 +490,7 @@ local function drawSide(f, list)
     end
     local hi, lo = list[me.place - 1], list[me.place + 1]
     local g = hi and gapTo(hi, me)
-    m.ahead:SetText(not hi and "Tu mènes la guilde !"
+    m.ahead:SetText(not hi and (ns.RankAll and ns.RankAll() and "Tu mènes le classement !" or "Tu mènes la guilde !")
       or FrEn("À rattraper : ", "Next target: ") .. ns.ShortName(hi.name) .. (g and (FrEn(", encore ", ", ") .. g .. FrEn("", " to go")) or ""))
     g = lo and gapTo(me, lo)
     m.behind:SetText(lo and (FrEn("Derrière toi : ", "Behind you: ") .. ns.ShortName(lo.name) .. (g and (FrEn(", à ", ", by ") .. g) or "")) or "")
@@ -518,7 +518,9 @@ local function build()
   return f
 end
 GUILD_TABS.pvp = function()
-  local list = ns:GuildPvP()
+  local all = ns.RankAll and ns.RankAll()
+  if all and not ns:ConfortOn("worldRank") then return {}, ns.WORLD_OFF end
+  local list = ns:GuildPvP(all)
   if #list == 0 then return {}, "Personne dans le classement pour l'instant. Les membres qui ont l'addon y entrent tout seuls, dès leur connexion." end
   ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()

@@ -51,7 +51,7 @@ local NAV = {
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
     { "pvp", "Mon JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
     { "pvpshop", "Récompenses", "Interface\\Icons\\INV_Misc_Coin_02", desc = "Ce qui s'achète avec ton honneur et tes marques" },
-    { "g:pvp", "Ma guilde", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
+    { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
   { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
   { sep = true },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
@@ -84,7 +84,7 @@ local NAV = {
   { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_10_Blue", title = "Banque de guilde", desc = "Contenu, dépôts et retraits" },
   { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
   { "g:speed", "Classements", "Interface\\Icons\\INV_BannerPVP_01", desc = "Les meilleurs temps et les classements de la guilde", views = {
-    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" },
+    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde ou de tous les joueurs, donjon par donjon" },
     { "g:ach", "Hauts faits", "Interface\\Icons\\Achievement_Level_60", desc = "Tes hauts faits, la guilde et les joueurs de l'addon croisés" } } },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
@@ -121,7 +121,7 @@ local GUILD_NAV = {
   { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", desc = "Niveau d'objet, pièces à enchanter" },
   -- Classements : la vitesse des donjons ici ; le JcJ et les hauts faits ajoutés par leur module (ns.AddGuildView)
   { "g:speed", "Classements", "Interface\\Icons\\INV_BannerPVP_01", title = "Vitesse des donjons", desc = "Les meilleurs temps et les classements de la guilde", views = {
-    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
+    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde ou de tous les joueurs, donjon par donjon" } } },
   { sep = true },
   { "g:crafts", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", desc = "Toutes les recettes, qui les fait, où les trouver" },
   { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
@@ -139,11 +139,11 @@ ns._SUBJECTS = { perso = {
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "-", "reals" } },
+  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "g:speed", "-", "reals" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Progression", "Achievement_Level_60", { "cquests", "reps", "books", "achievements", "heritage" } },
-  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:speed", "g:ach" } },
+  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
   { "members", "Membres", "Achievement_Character_Orc_Male", { "g:members", "g:gear", "g:map", "g:me" } },
@@ -261,7 +261,7 @@ local function viewOk(key)
   if s and PAGE_FUNCS[s.page] then return true end
   -- (page de la guilde : son module chargé, et une guilde ; celle d'un autre module, « g:pvp », ajoutée par lui)
   return type(key) == "string" and key:find("^g:") ~= nil and PAGE_FUNCS.guild ~= nil and ns._GuildEntry(key) ~= nil
-    and (guildOnly() or ns.GuildKey() ~= nil)
+    and (guildOnly() or ns.GuildKey() ~= nil or key == "g:speed" or key == "g:pvp") -- (classements : aussi tous les joueurs)
 end
 ns._ViewOk = viewOk -- (tests)
 -- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
@@ -4710,7 +4710,7 @@ function ns._CallToArms(page)
   if not b then
     b = CreateFrame("Frame", nil, page)
     ns._Calls[page] = b
-    b:SetHeight(36); b:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, 4); b:EnableMouse(true)
+    b:SetHeight(36); b:EnableMouse(true)
     b.box = box(b, "BACKGROUND", 8)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("LEFT", 6, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.over = text(b, "GameFontHighlightSmall", 10, "medium"); b.over:SetPoint("TOPLEFT", 40, -4)
@@ -4736,6 +4736,10 @@ function ns._CallToArms(page)
   b:SetShown(ok)
   if not ok then return end
   b.c = c
+  -- (à gauche des boutons de la page, s'il y en a)
+  local tw = 0
+  for _, x in ipairs(hub.toolButtons) do if x:IsShown() then local w = rawget(x, "segW") or x:GetWidth(); tw = tw + (ns.isNum(w) and w or 100) + 12 end end
+  b:ClearAllPoints(); b:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", -tw, 4)
   local l, t = b.c.left, ""
   if l then
     local d, h = math.floor(l / 86400), math.max(1, math.floor(l / 3600))

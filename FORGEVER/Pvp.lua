@@ -420,11 +420,12 @@ local function byPoints(field)
     return a.name < b.name
   end
 end
-function ns:GuildPvP()
+-- all : tous les joueurs connus (ClassementJoueurs.lua), pas seulement la guilde
+function ns:GuildPvP(all)
   local out = {}
-  if not (self.GuildKey and self.GuildKey()) then return out end
+  if not all and not (self.GuildKey and self.GuildKey()) then return out end
   local mine, myRec = self.GuildMe and self.GuildMe(), nil
-  for name, m in pairs(self.GuildMembersAndMe and self:GuildMembersAndMe() or {}) do
+  for name, m in pairs(all and ns.WorldPlayers and ns.WorldPlayers() or self.GuildMembersAndMe and self:GuildMembersAndMe() or {}) do
     local pvp, share = m.pvp, m.pvpw
     if name == mine and self.MyChars then
       -- (toi : lu dans le jeu, sans attendre le prochain envoi)
@@ -440,7 +441,7 @@ function ns:GuildPvP()
       local known = w.points ~= nil and w.points >= base and w.points <= top
       local pts = known and w.points or base
       hk = tonumber(hk) or 0
-      out[#out + 1] = { name = name, me = name == mine, hk = hk, rank = r, class = m.class, rec = m, known = known, points = pts, unsure = r == 0 and not known and hk > 0,
+      out[#out + 1] = { name = name, me = name == mine, hk = hk, rank = r, class = m.class, rec = m, world = m.world, known = known, points = pts, unsure = r == 0 and not known and hk > 0,
         gain = known and w.gain or nil, wHK = w.hk, wHonor = w.honor, start = pts - (known and w.gain or 0) }
     end
   end

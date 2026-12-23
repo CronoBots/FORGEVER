@@ -34,7 +34,7 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) L'onglet « Guilde » : ses pages à gauche (21/12/2026, « Onglets + pages à gauche »)
 local function row() local t = {} for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and clean(o.b.label._text) or "|" end return table.concat(t, " ") end
-local ROW = "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits"
+local ROW = "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits"
 check("onglet Guilde : douze pages avec le JcJ", count() == 12 and row() == ROW and hub.subject[1] == "guild", count() .. " " .. row())
 check("liste à gauche (topNav), plus l'ancien menu", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)

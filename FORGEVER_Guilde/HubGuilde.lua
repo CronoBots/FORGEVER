@@ -2453,9 +2453,10 @@ PAGE_FUNCS.guild = function()
   local g = ns.GuildKey()
   -- Titre : la page ouverte
   local _, title = ns._GuildEntry(ns._GuildPageKey())
-  hub.pageTitle:SetText(g and title or "Guilde")
+  local ranks = hub.gtab == "speed" or hub.gtab == "pvp" -- (classements : aussi tous les joueurs, même sans guilde)
+  hub.pageTitle:SetText((g or ranks) and title or "Guilde")
   clearToolbar()
-  if not g then
+  if not g and not ranks then
     hub.pageSub:SetText("")
     showText("Tu n'es pas dans une guilde.\n\nL'espace guilde partage automatiquement, entre les membres qui ont l'addon : personnages et rerolls, classes, spés, rôles, iLvl, métiers et recettes, accès (clés, harmonisations), disponibilités et inscriptions aux sorties.")
     return
@@ -2591,6 +2592,8 @@ PAGE_FUNCS.guild = function()
       toolButton(x + 2, string.format("Page %d / %d", pg, pages), 84, function() end, nil, "ghost")
       toolButton(x + 3, "›", 30, function() hub.gShowPage = math.min(pages, pg + 1); ns:ShowHub("guild") end):SetUsable(pg < pages)
     end
+  elseif ranks and ns.RankTools then
+    ns.RankTools(x + 1)
   elseif tab == "me" then
     -- (rôle : plus de choix à la main, il suit la spé principale)
   end

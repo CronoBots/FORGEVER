@@ -175,6 +175,7 @@ HubCaisses.lua
 Ensembles.lua
 DungeonWindow.lua
 DungeonShare.lua
+ClassementJoueurs.lua
 Transmog.lua
 CharacterStudio.lua
 GuildMap.lua

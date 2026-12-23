@@ -40,13 +40,13 @@ local PAGES = {
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations | Réaux de Terremine", { "instances", "saves", "attune", "reals" } },
-  { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Ma guilde", { "pvp", "pvpshop", "g:pvp" } },
+  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Vitesse des donjons | Réaux de Terremine", { "instances", "saves", "attune", "g:speed", "reals" } },
+  { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
     { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Quêtes de classe Réputations Livres Hauts faits Héritage", { "cquests", "reps", "books", "achievements", "heritage" } },
-  { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Vitesse des donjons Hauts faits",
-    { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:speed", "g:ach" } } }
+  { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits",
+    { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
   ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", pvpshop = "Récompenses JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
@@ -75,7 +75,7 @@ ns:ShowHub("g:overview")
 local ys, down = {}, true
 for _, o in ipairs(hub.topNav.row) do if o.b then local pt = rawget(o.b, "_lastPoint"); ys[#ys + 1] = pt and pt[3] or 0 end end
 for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
-check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 11 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
+check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 10 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
 check("seules les pages du sujet ouvert sont à gauche", shownNav() == 11, shownNav())
@@ -197,7 +197,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : ni onglet Guilde ni « Ma guilde »", tabs() == "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets" and not ns.PageOn("g:gear"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass
