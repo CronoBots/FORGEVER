@@ -72,6 +72,20 @@ IsShiftKeyDown = function() return true end
 s2 = tip(900001)
 check("Maj : tout le détail", s2:find("-2.8", 1, true) and s2:find("Meilleur :", 1, true) and s2:find("possèdes mieux", 1, true) and true)
 IsShiftKeyDown = function() return false end
+-- Aucune stat, seulement un effet (carotte de monture, insigne JcJ) : rien plutôt que « inutile »
+do
+  local stats = ns.GetItemStatTable
+  ns.GetItemStatTable = function() return {} end
+  N = 0; ns.valGen = ns.valGen + 1
+  local e = tip(900003, true)
+  check("objet à effet : aucune ligne de note, ni source en double", not e:find("inutile", 1, true) and not e:find("Meilleur", 1, true) and not e:find("Quête", 1, true), e)
+  IsShiftKeyDown = function() return true end
+  check("objet à effet, Maj : « effet non noté »", tip(900003, true):find("effet non noté", 1, true) ~= nil)
+  IsShiftKeyDown = function() return false end
+  ns.GetItemStatTable = function() return { INT = 5 } end; ns.valGen = ns.valGen + 1
+  check("stats sans intérêt pour ta spé : « inutile »", tip(900003, true):find("inutile", 1, true) ~= nil)
+  ns.GetItemStatTable = stats
+end
 N = 40; ns.valGen = ns.valGen + 1; s2 = tip(900001)
 check("moins bonne : le score et l'écart, rien de plus", s2:find("40.0", 1, true) and not s2:find("Meilleur :", 1, true) and not s2:find("possèdes mieux", 1, true) and true)
 N = 56; ns.valGen = ns.valGen + 1; s2 = tip(900001)

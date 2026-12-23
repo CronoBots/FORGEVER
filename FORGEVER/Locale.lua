@@ -5524,6 +5524,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["e ta puissance d'attaque"] = "of your attack power",
   ["e ton armure et 10"] = "of your armor and 10",
   ["e vie"] = "health",
+  ["effet non noté"] = "effect not scored",
   ["elle devrait être revenue"] = "it should be back",
   ["elle est dans ton journal"] = "it is in your quest log",
   ["elle est dans ton journal : la suite s'ouvre quand tu la rends"] = "it is in your quest log: the next one opens when you hand it in",

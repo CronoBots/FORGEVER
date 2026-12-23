@@ -108,12 +108,22 @@ end
 -- Infobulles allégées (23/12/2026, « comment alléger la description d'un objet ») : une pièce sans intérêt pour ta spé tient
 -- en une ligne, une pièce moins bonne ne cite plus la meilleure du jeu. Maj enfoncée : tout le détail.
 local function isShort() return ns.ConfortOn and ns:ConfortOn("tipShort") and not (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
+-- Aucune stat, seulement un effet (carotte de monture, insigne JcJ) : la note ne sait rien en dire, et « inutile » serait faux
+-- (23/12/2026, capture : « les commentaires sont bizarres et inutiles »)
+local function onlyEffect(link)
+  local t = ns:GetItemStatTable(link)
+  if type(t) ~= "table" then return false end
+  for _, v in pairs(t) do if ns.isNum(v) and v > 0 then return false end end
+  return true
+end
 local function BuildLines(link, short)
   local lines = {}
   local new, old, where = ns:CompareToEquipped(link)
   if not ns.isNum(new) then return lines end
   local profile, key = ns:GetProfile()
   local worn = where == "porté" or new == old
+  local effect = math.abs(new) < 0.05 and onlyEffect(link)
+  if effect and short then lines.useless, lines.effect = true, true; return lines end
 
   -- Titre, puis une ligne par spécialisation de la classe (la tienne d'abord) : rang, score, gain
   local rank, total, label, best, pair
@@ -140,7 +150,7 @@ local function BuildLines(link, short)
     local right
     if n < 0.05 then
       -- Aucune stat utile pour cette spé : pas de rang ni de pourcentage trompeurs
-      right, r = GREY .. "inutile|r", nil
+      right, r = GREY .. (effect and "effet non noté" or "inutile") .. "|r", nil
     elseif worn then right = isMine and (GREY .. "porté|r") or ""
     else
       local diff = n - (o or 0)
@@ -436,7 +446,7 @@ local function OnTooltipItem(tooltip)
   end
   -- D'où vient l'objet (boss, quête, marchand…), aussi sans le score : Réglages › Infobulles › Objets
   if not (lines and #lines > 0 and lines.source and not (held or bound)) and ns:ConfortOn("bossDrops") and not isCompareTip(tooltip) then
-    local src = not (short and lines and (lines.worse or lines.useless)) and sourceLine(link) or nil
+    local src = not (short and (held or bound or lines and (lines.worse or lines.useless and not lines.effect))) and sourceLine(link) or nil
     if src then head(); ns.TrAdd(tooltip, src .. ns.CheckText(id), 1, 1, 1) end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
