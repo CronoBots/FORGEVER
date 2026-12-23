@@ -145,6 +145,11 @@ end
 local function shownPrice(info, cat)
   if cat == "junk" then return sellPrice(info) end
   if not (info and ns.AHValue) then return 0 end
+  -- (équipement pas encore lié : le mieux des deux, l'HV — composants d'enchantement compris — ou le marchand)
+  if cat == "boe" then
+    local okA, a = pcall(ns.SellAdvice, ns, info.itemID, info.hyperlink)
+    if okA and a and a.best then return a.best == "ah" and a.ah or a.sell, a.best == "vendor" end
+  end
   local ok, p = pcall(ns.AHValue, ns, info.itemID, info.hyperlink)
   return (ok and ns.isNum(p) and p > 0) and math.floor(p * (info.stackCount or 1)) or 0
 end
@@ -665,7 +670,8 @@ function layout()
         local cat, why = ns.BagCategory(info, q)
         if cat == "free" and special then cat = special end
         if cat == "free" then free = free + 1 end
-        local price = PRICED[cat] and shownPrice(info, cat) or 0
+        local price, vendor = 0, nil
+        if PRICED[cat] then price, vendor = shownPrice(info, cat) end
         if info and info.itemID then natural[info.itemID] = cat end
         local cat0 = cat
         if edit then cat = placed(cat, info and info.itemID, t) end
@@ -688,6 +694,7 @@ function layout()
           local junk = junkShown(b)
           priceText[b]:ClearAllPoints(); priceText[b]:SetPoint("TOPLEFT", junk and 15 or 2, -2)
           priceText[b]:SetText(ns.BagPriceHint(price)); priceText[b]:SetShown(price > 0)
+          if vendor then priceText[b]:SetTextColor(0.6, 0.6, 0.6) else priceText[b]:SetTextColor(1, 1, 1) end -- (gris : au marchand)
         end
         -- Objet d'une quête finie : grisé, reconnaissable dans Inutile (et dégrisé s'il ne l'est plus)
         doneID[b] = why == "done" and info and info.itemID or nil

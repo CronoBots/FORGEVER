@@ -619,7 +619,8 @@ PAGE_FUNCS.ah = function()
     -- Où vendre ce que tu as dans tes sacs, puis les occasions marchand ↔ HV
     local function vrow(c, right, right2, color)
       local adv = table.concat(c.advice or {}, " ")
-      return { id = c.id, sub = (c.count and (c.count .. " dans tes sacs · ") or "") .. "HV " .. M(math.floor(c.ah + 0.5)) .. " l'unité"
+      return { id = c.id, sub = (c.count and (c.count .. " dans tes sacs · ") or "") .. "HV " .. (c.guess and ns.FrEn("environ ", "about ") or "") .. M(math.floor(c.ah + 0.5)) .. " l'unité"
+          .. ((c.guess or c.wanted) and ns.FrEn(" · |cffc080ffrecherché par les enchanteurs|r", " · |cffc080ffwanted by enchanters|r") or "")
           .. (c.sell and (" · le marchand t'en donne " .. M(c.sell)) or "") .. (c.buy and (" · prix marchand " .. M(c.buy)) or ""),
         right = right, right2 = right2, rightColor = color, tipLines = adv ~= "" and { adv } or nil }
     end

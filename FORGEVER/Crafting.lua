@@ -551,6 +551,26 @@ local COMPARE = { __index = function(c, k)
   return a
 end }
 
+-- Où vendre une pièce d'équipement pas encore liée (23/12/2026, demande d'un membre : « certains objets se vendent mieux à
+-- l'HV, les enchanteurs les achètent pour leurs composants ») : { ah = prix à demander, net, sell = marchand, mats = valeur
+-- des composants, guess = prix déduit des composants (aucun prix sûr à l'HV), wanted = un enchanteur y gagne, best = "ah"/"vendor" }
+-- nil : pas une pièce qui se désenchante, ou qui ne se vend pas (liée quand ramassée)
+local ENCH_SHARE = 0.8 -- (un enchanteur garde sa marge : il paie moins que les composants)
+function ns:SellAdvice(id, link)
+  local mats, missing
+  if ns.DisenchantOf then mats, missing = self:DisenchantOf(link or id) end
+  if not mats then return nil end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local okB, bind = pcall(function() return (select(14, GetInfo(link or id))) end)
+  if okB and bind == 1 then return nil end
+  local c = { id = id, sell = self:VendorSellPrice(link or id) or self:VendorSellPrice(id), mats = mats, ah = self:AHValue(id, link) }
+  if not c.ah and mats > 0 then c.ah = math.floor(mats * ENCH_SHARE + 0.5); c.guess = true end
+  c.wanted = c.ah and mats > 0 and c.ah <= mats * 0.9 or nil
+  c.net = c.ah and c.ah * (1 - ns.AHCutRate()) or nil
+  if c.net and c.net > (c.sell or 0) then c.best = "ah" elseif c.sell and c.ah and not (c.guess and missing) then c.best = "vendor" end -- (un composant sans prix connu : on ne tranche pas)
+  return c
+end
+
 -- Comparaison pour un objet : { buy (marchand), sell (rachat marchand), ah, net (HV après commission), save, resale,
 -- better (écarts, s'ils sont à ton avantage), advice = { … } }
 function ns:PriceCompare(id)
@@ -582,8 +602,20 @@ function ns:PriceCompareList()
   end
   -- Tes sacs : où vendre chaque objet (HV ou marchand)
   local inv = self.MyInventory and self:MyInventory()
+  local free, tied = {}, {} -- (objets encore à vendre ; objets déjà liés à toi)
+  if ns.ConfortEachBagSlot then
+    ns.ConfortEachBagSlot(function(i)
+      if not i.itemID then return end
+      if i.isBound then tied[i.itemID] = true else free[i.itemID] = i.hyperlink or i.itemID end
+    end)
+  end
   for id, n in pairs(inv and inv.bags or {}) do
     local c = self:PriceCompare(id)
+    local a = free[id] and self:SellAdvice(id, free[id])
+    if a and a.ah then
+      c.ah, c.net, c.guess, c.wanted, c.save, c.resale = a.ah, a.net, a.guess, a.wanted, nil, nil
+      c.better = a.best == "ah" and a.net - (a.sell or 0) or nil
+    elseif tied[id] and not free[id] then c.ah = nil end
     if c.ah and c.sell then c.count = n; bags[#bags + 1] = c end
   end
   table.sort(resale, function(a, b) return a.resale > b.resale end)

@@ -14,6 +14,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "shortStats", label = "Bonus verts en version courte", desc = "« Équipé : Augmente de 1 % vos chances de toucher » devient « +1 % Toucher ». Les lignes que l'addon ne connaît pas restent telles quelles.", def = false, ofa = "shortStats" },
   { key = "tipItemLevel", label = "Niveau d'objet", desc = "Le niveau de la pièce, dans son infobulle.", def = false, ofa = "tipItemLevel" },
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
+  { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
   { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
@@ -243,6 +244,18 @@ local function chanceText(c)
   local t = p >= 1 and string.format("%d", math.floor(p + 0.5)) or string.format("%.1f", p)
   return ns.LANG == "en" and (t .. "%") or (t:gsub("%.", ",") .. " %")
 end
+-- Où vendre une pièce pas encore liée (Crafting.lua, SellAdvice)
+local function whereLine(tooltip, id, link, head, bound)
+  if bound or not ns:ConfortOn("sellWhere") then return end
+  local a = ns:SellAdvice(id, link)
+  if not (a and a.best) then return end
+  head()
+  if a.best == "vendor" then row(tooltip, "Où le vendre", "|cffffd100" .. ns.FrEn("Marchand, ", "Vendor, ") .. ns.MoneyShort(a.sell) .. "|r") return end
+  row(tooltip, "Où le vendre", "|cff40ff40" .. ns.FrEn("Hôtel des ventes, ", "Auction house, ") .. (a.guess and ns.FrEn("environ ", "about ") or "") .. ns.MoneyShort(a.ah) .. "|r")
+  if a.guess or a.wanted then
+    tooltip:AddLine(ns.FrEn("Recherché par les enchanteurs : ", "Wanted by enchanters: ") .. ns.MoneyShort(a.mats) .. ns.FrEn(" de composants", " of materials"), 0.6, 0.6, 0.6)
+  end
+end
 local function disenchantLines(tooltip, _, link, head)
   local value, mats = ns:ConfortOn("deValue"), ns:ConfortOn("deMats")
   if not (value or mats) then return end
@@ -325,7 +338,7 @@ local function ownLine(tooltip, _, link, head)
   head()
   tooltip:AddLine("|cffff8080" .. ns.Tr("Tu possèdes mieux :") .. "|r " .. b.link .. " |cff9a9a9a· " .. ns.Tr(b.where == "bank" and "banque" or "sacs") .. "|r")
 end
-ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine, leftLine, ownLine }
+ns.TOOLTIP_EXTRA = { whereLine, disenchantLines, recipeLines, markLine, leftLine, ownLine }
 
 ---------------------------------------------------------------------------
 -- Herbes et filons : compétence nécessaire
