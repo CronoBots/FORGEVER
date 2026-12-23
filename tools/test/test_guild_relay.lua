@@ -13,7 +13,7 @@ ns = LoadAddon("FORGEVER")
 local firstQ
 do
   -- Demande envoyée à la connexion (avant de vider SENT)
-  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  FireEvent("ADDON_LOADED", "FORGEVER"); ns:SetConfort("worldRank", false); --[[ (ses messages : test_classement_joueurs) ]] FireEvent("PLAYER_LOGIN"); RunTimers()
   for _, m in ipairs(SENT) do local p = m[2]:match("^%d+~Q~(.*)$"); if p then firstQ = p end end
 end
 local fails = 0

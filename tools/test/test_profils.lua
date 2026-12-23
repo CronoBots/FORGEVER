@@ -2,7 +2,7 @@
 -- personnage ; réglages envoyés à un joueur (chuchotement d'addon), qui accepte ou refuse
 dofile("tools/test/wowmock.lua")
 ns = LoadAddon("FORGEVER")
-FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+FireEvent("ADDON_LOADED", "FORGEVER"); ns:SetConfort("worldRank", false); --[[ (ses messages : test_classement_joueurs) ]] FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local RELOADED = 0

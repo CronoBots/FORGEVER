@@ -29,7 +29,7 @@ local function advance(s)
   end
   NOW = stop
 end
-FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); advance(200)
+FireEvent("ADDON_LOADED", "FORGEVER"); ns:SetConfort("worldRank", false); --[[ (ses messages : test_classement_joueurs) ]] FireEvent("PLAYER_LOGIN"); advance(200)
 
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end

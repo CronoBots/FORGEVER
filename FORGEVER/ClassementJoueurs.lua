@@ -3,7 +3,7 @@
 -- Un addon n'a pas Internet, et les serveurs de Forever coupent un canal de discussion dès que beaucoup de joueurs y sont :
 -- les records passent donc par le groupe et la guilde, et chacun retransmet les meilleurs qu'il connaît. Ils font ainsi le tour
 -- des joueurs, même de ceux qui ne se sont jamais croisés. Messages d'addons, invisibles et rares ; rien dans la discussion.
--- Option « worldRank », coupée au départ : rien n'est envoyé ni gardé sans elle. La couper retire tes fiches chez ceux qui
+-- Option « worldRank », allumée au départ pour tous (choix du 23/12/2026) : rien n'est envoyé ni gardé sans elle. La couper retire tes fiches chez ceux qui
 -- sont là ; ailleurs elles s'effacent d'elles-mêmes après KEEP_DAYS jours sans nouvelles.
 --   1~V~nom^classe^heure^victoires.rang^points.gain.…   rang JcJ (dernier reçu gardé)
 --   1~D~nom^classe^heure^zone.secondes.façon,…          records (le plus rapide gardé)
@@ -283,7 +283,14 @@ local function changed()
   heard, peers = {}, {}
 end
 ns.ConfortDefine("general", "Classement de tous les joueurs", {
-  { key = "worldRank", def = false, label = "Participer au classement", changed = changed,
+  -- (rangé à part : ni un profil, ni les réglages d'un autre joueur, ni « Réglages de départ » ne rallument ce partage)
+  { key = "worldRank", def = true, noReset = true, label = "Participer au classement",
+    get = function() return ns.db ~= nil and not ns.db.worldRankOff end,
+    set = function(v)
+      if not ns.db then return end
+      ns.db.worldRankOff = not v or nil
+      changed()
+    end,
     desc = "Tes records de donjon et ton rang JcJ, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs »." },
 }, 55)
 

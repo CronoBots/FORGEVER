@@ -1,5 +1,5 @@
 -- Classement de tous les joueurs de l'addon (23/12/2026) : records de donjon et rang JcJ, passés de joueur en joueur par le
--- groupe et la guilde (ClassementJoueurs.lua). Coupé au départ : rien n'est envoyé, reçu ni gardé.
+-- groupe et la guilde (ClassementJoueurs.lua). Allumé au départ ; coupé : rien n'est envoyé, reçu ni gardé.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
@@ -25,7 +25,8 @@ local function V(name, class, pvp, share, t) return "1~V~" .. name .. "^" .. cla
 local function get(name) return type(ns.db.world) == "table" and ns.db.world[name] or nil end
 
 -- 1) Coupé : rien ne part, rien n'est gardé
-check("coupé au départ", ns:Confort("worldRank") ~= true)
+check("allumé au départ, même chez qui avait déjà l'addon", ns:Confort("worldRank") == true)
+ns:SetConfort("worldRank", false); RunTimers(); SENT = {}
 INGROUP = true
 FireEvent("GROUP_JOINED"); RunTimers(); ns._WorldTick(); ns._WorldGroup(); RunTimers()
 FireEvent("CHAT_MSG_ADDON", "WFOW", D("Vif-Autre", "ROGUE", "1584.1500.e"), "PARTY", "Vif-Autre")
@@ -116,5 +117,10 @@ local bye = 0; for _, m in ipairs(SENT) do if m.t:find("1~U~" .. me .. "^", 1, t
 check("coupé : ta fiche retirée au groupe et à la guilde, plus rien ici", bye == 2 and ns.db.world == nil, bye)
 ns.db.rankAll = true; ns:ShowHub("g:speed"); RunTimers()
 check("coupé : la page le dit", tostring(hub.free._text):find("Participer", 1, true) ~= nil or tostring(hub.empty and hub.empty._text):find("Participer", 1, true) ~= nil, hub.free._text)
+-- Un partage coupé le reste : réglages d'un autre joueur recopiés, réglages de départ, reconnexion
+ns.ApplySettings(ns.ParseSettings("FORGEVER2;c.quickLoot=b1;c.worldRank=b1")); RunTimers()
+check("coupé : les réglages d'un autre ne le rallument pas", ns:Confort("worldRank") == false and not tostring(ns.SettingsText()):find("worldRank", 1, true))
+check("coupé : ni « Réglages de départ »", ns.ConfortDefault(ns.ConfortRow("worldRank")) == false)
+ns:InitDB(); check("coupé : ni une reconnexion", ns:Confort("worldRank") == false)
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end
