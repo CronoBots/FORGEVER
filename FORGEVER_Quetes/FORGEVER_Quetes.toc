@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : Quests
 ## Title-frFR: FORGEVER : Quêtes
-## Notes: Your objectives on the map, target button, dungeon and class quests, quest rewards.
-## Notes-frFR: Tes objectifs sur la carte, bouton de cible, quêtes des donjons et de classe, récompenses des quêtes.
+## Notes: Your objectives on the map, dungeon and class quests, quest rewards.
+## Notes-frFR: Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses des quêtes.
 ## Author: Drakotan Hurlesang
 ## Version: 3.11.0
 ## Dependencies: FORGEVER
@@ -25,7 +25,6 @@ ConfortQuetesFRData.lua
 ConfortButinQuetesData.lua
 ConfortQuetes.lua
 QuetesCarte.lua
-QuetesCible.lua
 Preparation.lua
 PrepWindow.lua
 HubQuetesClasse.lua

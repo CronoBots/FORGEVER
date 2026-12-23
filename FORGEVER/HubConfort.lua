@@ -449,7 +449,7 @@ local function unfolded(r)
 end
 -- « À découvrir » : les aides les plus parlantes, par moment de jeu (les vraies lignes des Réglages : même interrupteur)
 local DISCOVER = {
-  { title = "En quête", keys = { "questTarget", "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
+  { title = "En quête", keys = { "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
   { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
   { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho", "queueCard" } },
   { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },
@@ -489,7 +489,7 @@ local ESSENTIAL = {
   sacs = { "bagView", "bagIlvl", "bagGreyJunk", "bagsFull" },
   butin = { "farm", "quickLoot", "autoRepair", "sellJunk", "restock", "destroyWarn", "lootToast" },
   metiers = { "disChain", "gatherMap", "cdAlert", "profLearnTab", "nodeGlow", "peche" },
-  quetes = { "autoAccept", "autoTurnIn", "questDropTip", "questMarks", "questTarget", "questReward", "questXP", "questItem" },
+  quetes = { "autoAccept", "autoTurnIn", "questDropTip", "questMarks", "questReward", "questXP", "questItem" },
   donjons = { "groupFinder", "dungeonWindow", "bossAlert", "rollMarks", "rollWindow", "prepWindow" },
   carte = { "questAreas", "arrow", "flightTimes", "mapLandmarks", "mapFog", "mapZoneLevel" },
   social = { "inviteOn", "duelOn", "autoSummon", "copyChat", "chatHistory" },

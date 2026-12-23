@@ -142,26 +142,180 @@ end
 
 -- Tes ventes en cours à l'hôtel des ventes (pour les infobulles) : la liste du jeu, relue à chaque fois qu'il la donne ;
 -- une vente compte jusqu'à sa fin prévue, ou jusqu'à ce que le jeu l'annonce vendue, expirée ou retirée
+local function auctionName(link, id)
+  local n = ns.isStr(link) and link:match("%[(.-)%]")
+  if n then return n end
+  local ok, v = pcall(function() return C_Item.GetItemNameByID(id) end)
+  return ok and ns.isStr(v) and v or nil
+end
 local BAND = { [0] = 1800, [1] = 7200, [2] = 43200, [3] = 172800 } -- (durée restante approximative : 30 min, 2 h, 12 h, 48 h)
 function ns:NoteOwnedAuctions()
   local AH = C_AuctionHouse
   if not (self.db and AH and AH.GetNumOwnedAuctions) then return end
   local now, out = time(), {}
   local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+  local unit = {} -- (prix à l'unité de chaque vente, dit par Auction.lua)
+  local okO, owned = pcall(function() return ns.AHOwned and ns:AHOwned() or {} end)
+  for _, x in ipairs(okO and owned or {}) do if x.id then unit[x.id] = x.p end end
   for i = 1, AH.GetNumOwnedAuctions() or 0 do
     local ok, a = pcall(AH.GetOwnedAuctionInfo, i)
     if ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.status ~= sold then
       local left = ns.isNum(a.timeLeftSeconds) and a.timeLeftSeconds or BAND[a.timeLeft] or BAND[3]
-      out[#out + 1] = { a.itemKey.itemID, a.quantity or 1, now + left, a.auctionID }
+      out[#out + 1] = { a.itemKey.itemID, a.quantity or 1, now + left, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID) }
+    elseif ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.auctionID and ns.isNum(a.timeLeftSeconds) and a.timeLeftSeconds <= 7200 then
+      -- Vendue, argent pas encore envoyé : le temps restant de la liste est celui de la livraison
+      ns:NoteSale({ a.itemKey.itemID, a.quantity or 1, 0, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID) },
+        now + a.timeLeftSeconds)
     end
   end
   local r = self:MyInventory()
   r.ah, r.ahT = out, now
 end
+-- Argent des ventes en route (23/12/2026 : « indiquer que du courrier est en cours, pas encore reçu, et le montant ») :
+-- le jeu annonce la vente tout de suite et envoie l'argent plus tard. r.sales = { { id, name, n, amount, eta, exact }, ... }
+-- Montant : prix moins la commission plus le dépôt rendu (calcul du courrier du jeu), exact dès que la boîte est ouverte.
+local function endsWith(text, name) return ns.isStr(text) and ns.isStr(name) and name ~= "" and text:sub(-#name) == name end
+local SALE_DELAY = 3600 -- (une heure ; remplacé par le délai que le jeu écrit dans le courrier provisoire)
+local function salesChanged()
+  if ns._BagSales then pcall(ns._BagSales) end
+end
+function ns:NoteSale(a, eta)
+  local r = self:MyInventory()
+  r.sales = r.sales or {}
+  local now, x = time(), nil
+  for _, s in ipairs(r.sales) do if a[4] and s.id == a[4] then x = s end end
+  if eta and eta <= now then return end
+  -- (déjà connue par la discussion ou le courrier, sans son numéro)
+  if not x and a[4] and a[6] then for _, s in ipairs(r.sales) do if not s.id and s.eta > now and endsWith(s.name, a[6]) then x = s; x.id = a[4]; break end end end
+  if not x then x = { id = a[4], eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
+  x.name, x.n, x.eta = a[6] or x.name, a[2], eta or x.eta
+  if not x.amount and ns.isNum(a[5]) and a[5] > 0 then
+    local okD, dep = pcall(self.AHDepositFor, self, a[1])
+    x.amount = math.floor(a[5] * a[2] * (1 - (ns.AHCutRate and ns.AHCutRate() or 0.05)) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
+  end
+  salesChanged()
+end
+-- Une même vente arrive deux fois (annonce du jeu avec son numéro, message de la discussion avec son nom), dans un ordre
+-- inconnu : les deux sont réunies une seconde plus tard, et comptées une fois
+local heard, hearing = { ids = {}, names = {} }, false
+local function saleName(text)
+  local pre = ns.isStr(ERR_AUCTION_SOLD_S) and ERR_AUCTION_SOLD_S:match("^(.-)%s*[|%%]")
+  if not (ns.isStr(text) and pre and pre ~= "" and text:sub(1, #pre) == pre) then return nil end
+  return strtrim((text:sub(#pre + 1):gsub("|2", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("[%[%]]", ""):gsub("%.%s*$", "")))
+end
+ns._SaleName = saleName -- (tests)
+local function flushSales()
+  local ids, names = heard.ids, heard.names
+  heard, hearing = { ids = {}, names = {} }, false
+  local r = ns:MyInventory()
+  r.ah = r.ah or {}
+  local function take(test)
+    local best
+    for i, a in ipairs(r.ah) do if test(a) and (not best or (a[5] or 0) * a[2] < (r.ah[best][5] or 0) * r.ah[best][2]) then best = i end end
+    return best and table.remove(r.ah, best)
+  end
+  local ends = endsWith
+  local seen = {}
+  for _, h in ipairs(ids) do
+    local a = h.a
+    local text = h.text and (saleName(h.text) or h.text) or a and a[6] or ""
+    seen[#seen + 1] = text
+    ns:NoteSale(a or { nil, 1, 0, h.id, nil, text ~= "" and text or nil })
+  end
+  for _, text in ipairs(names) do
+    local dup
+    for i, t in ipairs(seen) do if t == text or ends(text, t) or ends(t, text) then dup = i; break end end
+    if dup then table.remove(seen, dup)
+    else
+      -- (« de Serre cruelle », « d'Huile… » : le nom est à la fin ; plusieurs lots pareils : le moins cher, vendu en premier)
+      local a = take(function(x) return ends(text, x[6]) end)
+      ns:NoteSale(a or { nil, 1, 0, nil, nil, text })
+    end
+  end
+end
+function ns:HearSale(auctionID, text)
+  if not self.db then return end
+  if auctionID then
+    -- (retirée tout de suite de tes ventes en cours)
+    local ah, a = self:MyInventory().ah or {}, nil
+    for i = #ah, 1, -1 do if ah[i][4] == auctionID then a = table.remove(ah, i) end end
+    heard.ids[#heard.ids + 1] = { id = auctionID, text = ns.isStr(text) and text or nil, a = a }
+  else
+    local name = saleName(text)
+    if not name then return end
+    heard.names[#heard.names + 1] = name
+  end
+  if not hearing then hearing = true; C_Timer.After(1, function() pcall(flushSales) end) end
+end
+-- Boîte aux lettres ouverte : les courriers provisoires donnent le montant exact et l'heure ; l'or déjà là est à prendre
+function ns:ScanSaleMail()
+  if not (self.db and GetInboxNumItems) then return end
+  local ok, n = pcall(GetInboxNumItems)
+  if not (ok and ns.isNum(n)) then return end
+  local r, now, here, used = self:MyInventory(), time(), 0, {}
+  r.sales = r.sales or {}
+  for i = 1, n do
+    local okH, _, _, _, _, money = pcall(GetInboxHeaderInfo, i)
+    if okH and ns.isNum(money) then here = here + money end
+    local okI, kind, name, _, bid, _, dep, cut, delay, h, m = pcall(GetInboxInvoiceInfo, i)
+    if okI and kind == "seller_temp_invoice" and ns.isNum(bid) then
+      local amount = bid + (ns.isNum(dep) and dep or 0) - (ns.isNum(cut) and cut or 0)
+      if ns.isNum(delay) and delay >= 1 and delay <= 1440 then self.db.saleDelay = delay * 60 end
+      local x
+      for _, s in ipairs(r.sales) do
+        if not used[s] and s.eta > now - 300 and (not s.name or endsWith(s.name, name))
+          and (not x or math.abs((s.amount or 0) - amount) < math.abs((x.amount or 0) - amount)) then x = s end
+      end
+      if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
+      used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
+      -- (heure du serveur, à la minute : l'écart avec l'heure du jeu, sur douze heures au plus)
+      if ns.isNum(h) and ns.isNum(m) and GetGameTime then
+        local okT, gh, gm = pcall(GetGameTime)
+        if okT and ns.isNum(gh) and ns.isNum(gm) then
+          local left = ((h * 60 + m) - (gh * 60 + gm)) % 1440
+          x.eta = left <= 720 and now + left * 60 or now
+        end
+      end
+    end
+  end
+  for i = #r.sales, 1, -1 do if r.sales[i].eta <= now and not used[r.sales[i]] then table.remove(r.sales, i) end end
+  r.mailGold = here > 0 and here or nil
+  salesChanged()
+end
+-- Ce qui est en route et ce qui t'attend : { list (la plus proche d'abord), coming, here, unknown } ; rien : nil
+function ns:SalesPending()
+  if not self.db then return nil end
+  local r, now = self:MyInventory(), time()
+  local o = { list = {}, coming = 0, here = r.mailGold or 0, unknown = 0 }
+  for _, s in ipairs(r.sales or {}) do
+    if s.eta > now then
+      o.list[#o.list + 1] = s
+      if s.amount then o.coming = o.coming + s.amount else o.unknown = o.unknown + 1 end
+    else o.here = o.here + (s.amount or 0); if not s.amount then o.late = true end end
+  end
+  table.sort(o.list, function(a, b) return a.eta < b.eta end)
+  return (#o.list > 0 or o.here > 0 or o.late) and o or nil
+end
+function ns.SalesTip(tt, o)
+  o = o or ns:SalesPending()
+  if not o then return end
+  if o.here > 0 then tt:AddDoubleLine(ns.Tr("À prendre à la boîte aux lettres"), ns.MoneyText(o.here), 1, 0.82, 0, 1, 1, 1)
+  elseif o.late then ns.TrAdd(tt, "À prendre à la boîte aux lettres", 1, 0.82, 0) end
+  if #o.list == 0 then return end
+  ns.TrAdd(tt, "Ventes en route", 1, 0.82, 0)
+  for i, s in ipairs(o.list) do
+    if i > 12 then ns.TrAdd(tt, "…", 0.7, 0.7, 0.7); break end
+    tt:AddDoubleLine((s.name or "?") .. ((s.n or 1) > 1 and " ×" .. s.n or ""), (s.amount and ((s.exact and "" or "≈ ") .. ns.MoneyText(s.amount)) or ns.Tr("montant inconnu"))
+      .. "  |cff9d9d9d" .. math.max(1, math.ceil((s.eta - time()) / 60)) .. " min|r", 1, 1, 1, 1, 1, 1)
+  end
+end
+
 -- Le jeu annonce une vente finie (vendue, expirée, retirée), où que tu sois
 local GONE = { [1] = true, [4] = true, [5] = true }
-function ns:AuctionGone(notification, auctionID)
+local SOLD = 4
+function ns:AuctionGone(notification, auctionID, text)
   if not (self.db and GONE[notification] and auctionID) then return end
+  if notification == SOLD then return self:HearSale(auctionID, text) end -- (l'argent arrive plus tard)
   local r = self:MyInventory()
   for i = #(r.ah or {}), 1, -1 do if r.ah[i][4] == auctionID then table.remove(r.ah, i) end end
 end
@@ -487,11 +641,12 @@ function ns:InitBags()
     "MAIL_SHOW", "MAIL_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "BANKFRAME_CLOSED" }) do
     pcall(mail.RegisterEvent, mail, ev)
   end
-  local curPending = false
+  local curPending, boxOpen = false, false
   mail:SetScript("OnEvent", function(_, event)
+    if event == "MAIL_SHOW" then boxOpen = true elseif event == "MAIL_CLOSED" then boxOpen = false end
     -- (boutons « Déposer », « Joindre », « Vendre » de la page « Sacs et banque »)
     if PLACES[event] then if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end return end
-    if event == "MAIL_INBOX_UPDATE" then pcall(ns.ScanMail, ns)
+    if event == "MAIL_INBOX_UPDATE" then pcall(ns.ScanMail, ns); if boxOpen then pcall(ns.ScanSaleMail, ns) end
     elseif event == "MAIL_SEND_INFO_UPDATE" then pcall(ns.NoteMailAttachments, ns)
     elseif event == "MAIL_SEND_SUCCESS" then pcall(ns.MailSent, ns)
     elseif event == "MAIL_FAILED" then sendTo = nil
@@ -513,7 +668,7 @@ function ns:InitBags()
   -- l'hôtel des ventes : on ne demande rien au jeu avant ton premier clic.
   local ah, ahOpen, ahWait = CreateFrame("Frame"), false, 0
   for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED",
-    "AUCTION_CANCELED", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" }) do
+    "AUCTION_CANCELED", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", "CHAT_MSG_SYSTEM" }) do
     pcall(ah.RegisterEvent, ah, ev)
   end
   local function ask() if ahOpen and ns.AHAskOwned then pcall(ns.AHAskOwned, ns) end end
@@ -521,7 +676,8 @@ function ns:InitBags()
     if event == "AUCTION_HOUSE_SHOW" then ahOpen = true
     elseif event == "AUCTION_HOUSE_CLOSED" then ahOpen = false; ahWait = ahWait + 1
     elseif event == "OWNED_AUCTIONS_UPDATED" then pcall(ns.NoteOwnedAuctions, ns)
-    elseif event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then pcall(ns.AuctionGone, ns, a1, a3)
+    elseif event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then pcall(ns.AuctionGone, ns, a1, a3, a2)
+    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.HearSale, ns, nil, a1)
     else
       ahWait = ahWait + 1
       local mine = ahWait

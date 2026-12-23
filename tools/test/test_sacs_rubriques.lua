@@ -130,6 +130,16 @@ do
     ns:SetConfort("bagMoneyPlus", true); GetMoney = old; ns._BagViewLayout()
   end
   check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)
+do -- argent des ventes en route, à côté de l'or
+  local real, txt = ns.SalesPending, nil
+  local function cell() ns._BagViewLayout(); local _, cells = ns._BagLow(); for _, c in ipairs(cells) do if c:IsShown() and c.x and c.x.sales then return c end end end
+  check("aucune vente : rien en bas", not cell())
+  ns.SalesPending = function() return { list = { { name = "Serre", amount = 84000, eta = time() + 600 } }, coming = 84000, here = 0, unknown = 0 } end
+  local c = cell(); check("vente en route : son montant en bas du sac", c and c.text:GetText() == "+ " .. ns.MoneyShort(84000), c and c.text:GetText())
+  check("survol : sans erreur", c and pcall(c._scripts.OnEnter, c))
+  ns:SetConfort("bagSales", false); check("réglage coupé : rien", not cell()); ns:SetConfort("bagSales", true)
+  ns.SalesPending = real; ns._BagViewLayout()
+end
 check("indice du prix : la plus grande pièce", ns.BagPriceHint(12500):find("^1|T") ~= nil and ns.BagPriceHint(250):find("^2|T.-Silver") ~= nil and ns.BagPriceHint(0) == "")
 
 
@@ -236,7 +246,7 @@ do
   check("bas du sac : coupé au départ", not ns:ConfortOn("bagLowMoney") and not ns:ConfortOn("bagLowAmmo"))
   ns._BagViewLayout(); G = ns._BagViewGroups
   local ammo, cells = ns._BagLow()
-  check("coupé : tout reste dans les cases", #G.ammo == 16 and #G.marks == 3 and not ammo and #cells == 0)
+  check("coupé : tout reste dans les cases", #G.ammo == 16 and #G.marks == 3 and not ammo and not (cells[1] and cells[1]:IsShown()))
   ns:SetConfort("bagLowMoney", true); ns:SetConfort("bagLowAmmo", true); RunTimers(); ns._BagViewLayout(); G = ns._BagViewGroups
   ammo, cells = ns._BagLow()
   local function low() local t = {}; for _, c in ipairs(cells) do if c:IsShown() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " ") end

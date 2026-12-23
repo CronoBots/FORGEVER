@@ -17,7 +17,7 @@ local TIPS = {
   dungeon = { key = "dungeonWindow", text = "Une petite fenêtre du donjon : boss, butin et quêtes d'ici." },
   merchant = { key = "sellJunk", text = "Vendre tes objets gris tout seul chez le marchand." },
   loot = { key = "quickLoot", text = "Ramasser le butin plus vite, sans fenêtre à cliquer." },
-  quest = { key = "questTarget", text = "Un bouton qui cible le monstre de ta quête, avec sa chance de butin." },
+  quest = { key = "questMarks", text = "Un repère sur les monstres de tes quêtes, avec ta progression." },
 }
 ns._SUGGEST_TIPS = TIPS -- (tests)
 

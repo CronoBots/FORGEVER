@@ -20,7 +20,6 @@
 	<Binding name="FORGEVER_BOOKS" category="FORGEVER">FORGEVER_Key("books")</Binding>
 	<Binding name="FORGEVER_PETS" category="FORGEVER">FORGEVER_Key("pets")</Binding>
 	<Binding name="CLICK FORGEVERObjetQuete:LeftButton" category="FORGEVER"/>
-	<Binding name="CLICK FORGEVERCibleQuete:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERPecheMode:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou1:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou2:LeftButton" category="FORGEVER"/>

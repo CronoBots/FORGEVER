@@ -73,7 +73,6 @@ ns.ConfortDefine("quetes", "Repères", {
   { key = "questMarkGlow", parent = "questMarks", label = "Halo autour de la barre de vie", desc = "Doré sur un monstre à tuer, vert sur celui qui porte un objet de ta quête : tu les repères de loin.", def = true },
   { key = "questMarkSize", parent = "questMarks", kind = "choice", label = "Taille du repère", desc = "L'épée ou le sac, et ta progression à côté.", def = 20,
     options = { { 20, "Normale" }, { 26, "Grande" }, { 32, "Très grande" } } },
-  { key = "questTarget", label = "Bouton de cible", desc = "Un bouton qui montre le monstre à tuer ou celui qui porte un objet de ta quête, avec sa chance de le donner. Clic : il est ciblé ; clic droit : le suivant. Seulement les quêtes de ton journal.", def = false },
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
@@ -418,7 +417,6 @@ function chanceText(p)
   if p >= 100 then return ns.FrEn("toujours", "always") end
   return "≈ " .. (ns.LANG == "en" and t .. "%" or t:gsub("%.", ",") .. " %")
 end
-ns._QuestDropChance, ns._QuestChanceText = dropChance, chanceText -- (bouton de cible, QuetesCible.lua)
 -- Sur un monstre : les objets de tes quêtes qu'il peut donner. Le jeu cite déjà cet objectif : seule la chance s'ajoute à
 -- sa ligne.
 local function dropTip(tip, data)

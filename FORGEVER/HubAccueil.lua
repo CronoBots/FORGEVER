@@ -312,6 +312,24 @@ local function card(v, title)
   return c
 end
 
+-- Le personnage de l'accueil (23/12/2026, « je n'aime pas l'aperçu écrasé de l'accueil ») : même cadre et même caméra que la
+-- page Équipement. La caméra est reposée à l'image suivante : à la première ouverture, le jeu la réglait avant que le
+-- cadre ait sa taille.
+local function pose(h, H)
+  local m = h.model
+  local w, mh = ns._ArmoryModelSize()
+  mh = math.min(mh, H - 58 - 150)
+  m:ClearAllPoints(); m:SetSize(w, mh)
+  m:SetPoint("TOP", h, "TOP", 0, -58 - (H - 58 - 150 - mh) / 2)
+  local function camera()
+    pcall(m.SetUnit, m, "player")
+    if m.RefreshCamera then pcall(m.RefreshCamera, m) end
+    pcall(m.SetFacing, m, m.facing or 0)
+  end
+  camera()
+  local key = w .. "x" .. math.floor(mh)
+  if m.posed ~= key then m.posed = key; C_Timer.After(0, function() if m:IsVisible() then camera() end end) end
+end
 local function build(v)
   -- Le héros : décor de sa race, personnage, nom en haut, progression en bas
   local h = card(v); v.hero = h
@@ -322,8 +340,9 @@ local function build(v)
   local lvl = (h.bg:GetFrameLevel() or 1)
   local m = CreateFrame("DressUpModel", nil, h); h.model = m
   ns.Fade3D(m)
-  m:SetPoint("TOPLEFT", 6, -58); m:SetPoint("BOTTOMRIGHT", -6, 150); m:SetFrameLevel(lvl + 4)
-  m.facing = 0
+  -- (taille et place : pose, plus bas)
+  m:SetFrameLevel(lvl + 4)
+  m.facing, m.posed = 0, false
   m:EnableMouse(true)
   m:SetScript("OnMouseDown", function(self) self.dragX, self.downX = GetCursorPosition(), (GetCursorPosition()) end)
   m:SetScript("OnMouseUp", function(self)
@@ -522,9 +541,7 @@ PAGE_FUNCS.home = function()
   end
   h.act:SetShown(#bags.changes > 0 or ns.PageOn("gear"))
   h.act:Restyle()
-  pcall(h.model.SetUnit, h.model, "player")
-  if h.model.RefreshCamera then pcall(h.model.RefreshCamera, h.model) end
-  pcall(h.model.SetFacing, h.model, h.model.facing or 0)
+  pose(h, math.max(300, H))
 
   -- « Que veux-tu faire ? »
   local x, right = HERO_W + GAP, BODY_W - HERO_W - GAP

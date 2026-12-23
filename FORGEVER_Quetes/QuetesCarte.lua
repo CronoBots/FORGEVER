@@ -46,7 +46,7 @@ local function spots(map)
   spotMemo[map] = s
   return s
 end
-ns._QuestSpots = spots -- (bouton de cible, page d'un donjon)
+ns._QuestSpots = spots -- (page d'un donjon)
 
 -- Sortes d'objectifs : couleur de la zone et image au centre
 local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }

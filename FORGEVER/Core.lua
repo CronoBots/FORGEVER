@@ -966,6 +966,9 @@ function ns:InitDB()
     db.queueMoved = true
     for _, c in ipairs({ db.confort or false }) do if type(c) == "table" and c.bgLive == true and c.queueCard == nil then c.queueCard = true end end
   end
+  -- 23/12/2026 : bouton de cible des quêtes retiré (demandé) : son réglage et sa place oubliés
+  if type(db.confort) == "table" then db.confort.questTarget = nil end
+  if type(db.confortPos) == "table" then db.confortPos.cibleQuete = nil end
   self.db = db
   self.opts = db.opts
   self.charKey = nil

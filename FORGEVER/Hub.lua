@@ -2843,6 +2843,8 @@ end
 -- règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
 local ARMORY_W, ARMORY_MODEL_W = 500, 342
 ns._ARMORY_W, ns._ARMORY_MODEL_W = ARMORY_W, ARMORY_MODEL_W
+-- Place du personnage sur la page Équipement (largeur, hauteur) : l'accueil prend la même, pour la même silhouette
+function ns._ArmoryModelSize() return ARMORY_MODEL_W, math.min(740, BODY_H + LIST_TOP - 22 - 56) - 128 end
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)

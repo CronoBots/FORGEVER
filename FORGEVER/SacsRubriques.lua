@@ -550,7 +550,8 @@ local function newCell()
     local x = self.x
     if not x then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    if x.cur then pcall(GameTooltip.SetCurrencyByID, GameTooltip, x.cur)
+    if x.sales then ns.SalesTip(GameTooltip)
+    elseif x.cur then pcall(GameTooltip.SetCurrencyByID, GameTooltip, x.cur)
     elseif x.id then pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
     else
       ns.TrAdd(GameTooltip, "Munitions", 1, 0.82, 0)
@@ -611,6 +612,13 @@ local function drawLow()
   end
   for i = nReg + 1, #regCells do regCells[i]:Hide() end
   local list, rows = {}, 0
+  -- Argent de l'hôtel des ventes pas encore reçu (gris), ou qui t'attend à la boîte aux lettres (vert)
+  local sales = ns:ConfortOn("bagSales") and ns.SalesPending and ns:SalesPending()
+  if sales then
+    local wait = #sales.list > 0
+    list[1] = { sales = true, wait = wait, icon = "Interface\\Icons\\INV_Letter_15",
+      s = wait and (sales.coming > 0 and "+ " .. ns.MoneyShort(sales.coming) or ns.N(#sales.list, "vente", "sale")) or sales.here > 0 and ns.MoneyShort(sales.here) or ns.FrEn("Courrier", "Mail") }
+  end
   if lowOn("marks") then
     -- (de droite à gauche, en partant de l'argent)
     for _, m in ipairs(sorted(low.marks)) do list[#list + 1] = { kind = "marks", id = m.id, n = m.n, icon = itemIconOf(m.id) } end
@@ -623,8 +631,9 @@ local function drawLow()
     local b = cells[i] or newCell(); cells[i] = b
     -- (marques : « 12/30 », en orange une fois au maximum : les suivantes seraient perdues)
     local top = x.kind == "marks" and (HONOR_MARKS[x.id] or 30) or nil
-    fill(b, x, top and x.n .. "/" .. top or tostring(x.n))
-    if top and x.n >= top then b.text:SetTextColor(1, 0.55, 0.2) else b.text:SetTextColor(1, 1, 1) end
+    fill(b, x, x.s or top and x.n .. "/" .. top or tostring(x.n))
+    if x.sales then if x.wait then b.text:SetTextColor(0.66, 0.66, 0.66) else b.text:SetTextColor(0.35, 1, 0.45) end
+    elseif top and x.n >= top then b.text:SetTextColor(1, 0.55, 0.2) else b.text:SetTextColor(1, 1, 1) end
     local w = b.w
     if used + w > room then rows = rows + 1; used, prev = 0, nil end
     b:ClearAllPoints()
@@ -641,6 +650,7 @@ local function countLow()
     for id in pairs(l) do local ok, n = pcall(C_Item.GetItemCount, id); if ok and ns.isNum(n) then l[id] = n end end
   end
 end
+ns._BagSales = function() if win and win:IsShown() then drawLow() end end
 ns._BagLow = function() return ammoCell, cells, regCells end -- (tests)
 
 -- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
