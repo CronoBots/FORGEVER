@@ -599,7 +599,7 @@ do
   COMBAT = false; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
   check("hors butin, sacs pleins : la fenêtre s'ouvre et le dit", w2:IsShown() and tostring(w2.hint:GetText()):find("pas pu entrer", 1, true) ~= nil, w2.hint:GetText())
   local grey; for _, r in ipairs(rows(w2)) do if not r.x.kind and r.x.d.quality == 0 then grey = r end end
-  if not grey then for _, r in ipairs(rows(w2)) do if not r.x.kind then grey = r; break end end; click(grey.btn) end
+  if not grey then for _, r in ipairs(rows(w2)) do if not r.x.kind then grey = r; break end end; click(grey.btn); pass(1) end
   click(grey.btn)
   FireEvent("BAG_UPDATE_DELAYED"); pass(1)
   check("place faite : la fenêtre le dit", ns._BagNormalFree() > 0 and tostring(w2.hint:GetText()):find("Place faite", 1, true) ~= nil, w2.hint:GetText())
@@ -639,6 +639,9 @@ do
   local by = {}; for _, x in ipairs(u) do by[x.id] = x.verb end
   check("recette apprenable : « Apprendre » ; objet qui lance une quête : « Commencer » ; anneau lié, un doigt vide : « Équiper »",
     by[320] == "Apprendre" and by[321] == "Commencer" and by[322] == "Équiper", tostring(by[320]) .. " " .. tostring(by[321]) .. " " .. tostring(by[322]))
+  ns.ConfortMark(320, "keep")
+  check("recette marquée « à garder » (pour un autre personnage) : pas proposée à apprendre", (function() for _, x in ipairs(ns._BagUsable()) do if x.id == 320 then return false end end return true end)())
+  ns.ConfortMark(320)
   KNOWN = true; RING[12] = 1
   check("recette déjà connue, les deux doigts pris : plus proposés", (function() for _, x in ipairs(ns._BagUsable()) do if x.id ~= 321 then return false end end return true end)())
   KNOWN = false
@@ -722,7 +725,8 @@ STARTS = 182; check("objet qui donne une quête : gardé", #ns._QuestLeftovers()
 ns:ShowQuestLeftovers()
 w = FORGEVERQuestLeftovers
 click(rows(w)[1].btn); check("premier clic : confirmation", #DELETED == 1)
-click(rows(w)[1].btn); pass(1); check("deuxième clic : jeté", #DELETED == 2 and DELETED[2] == 182 and #rows(w) == 0)
+click(rows(w)[1].btn); check("double-clic : rien n'est jeté (le second clic ne compte qu'après une demi-seconde)", #DELETED == 1)
+pass(1); click(rows(w)[1].btn); pass(1); check("deuxième clic : jeté", #DELETED == 2 and DELETED[2] == 182 and #rows(w) == 0)
 w:Hide()
 
 ---------------------------------------------------------------------------

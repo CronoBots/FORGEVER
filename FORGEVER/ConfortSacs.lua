@@ -192,7 +192,8 @@ local function lossless()
             for _, s in ipairs(t) do
               if not s.special then
                 local d = details(s.link or id)
-                if d then out[#out + 1] = { kind = "move", id = id, bag = s.bag, slot = s.slot, n = s.n, toBag = r.bag, d = d, link = s.link } end
+                -- (un sac ou un carquois de rechange n'entre pas dans un autre : jamais proposé à ranger)
+                if d and d.class ~= 1 and d.class ~= 11 then out[#out + 1] = { kind = "move", id = id, bag = s.bag, slot = s.slot, n = s.n, toBag = r.bag, d = d, link = s.link } end
                 break
               end
             end
@@ -224,6 +225,8 @@ local function usable()
   ns.ConfortEachBagSlot(function(i, bag, slot)
     local id = num(i.itemID) or itemID(i.hyperlink)
     if not id or i.isLocked or (num(i.stackCount) or 1) ~= 1 then return end
+    -- (ce que tu as marqué « à garder » — une recette pour un autre personnage — n'est pas proposé à utiliser)
+    if ns.ConfortIsKept and ns.ConfortIsKept(id) then return end
     local d = details(i.hyperlink or id)
     if not d then return end
     local verb, why
@@ -249,7 +252,14 @@ local function usable()
       local okU, can = pcall(function() return C_Item.IsUsableItem(id) end)
       if not okU or can ~= false then
         for _, s in ipairs(ns.LOC_SLOTS[d.loc]) do
-          if not GetInventoryItemID("player", s) then verb, why = ns.FrEn("Équiper", "Equip"), ns.FrEn("emplacement vide", "empty slot"); break end
+          -- (main gauche vide sous une arme à deux mains : l'équiper ôterait l'arme, aucune case gagnée)
+          local twoHands = false
+          if s == 17 then
+            local main = GetInventoryItemID("player", 16)
+            local okL, _, _, _, loc = pcall(function() return main and C_Item.GetItemInfoInstant(main) end)
+            twoHands = okL and loc == "INVTYPE_2HWEAPON"
+          end
+          if not twoHands and not GetInventoryItemID("player", s) then verb, why = ns.FrEn("Équiper", "Equip"), ns.FrEn("emplacement vide", "empty slot"); break end
         end
       end
     end
@@ -285,12 +295,22 @@ end
 ---------------------------------------------------------------------------
 -- Jeter un objet : seulement depuis un clic
 ---------------------------------------------------------------------------
-local sure = {} -- objet cliqué une première fois : la même ligne redemande (« Sûr ? »)
+-- Objet cliqué une première fois : la même ligne redemande (« Sûr ? »). Retenu par sa case et son contenu, pas par
+-- la ligne (elle est refaite à chaque mouvement des sacs) ; un double-clic ne vaut pas confirmation : le second clic
+-- compte à partir d'une demi-seconde (relecture du 24/12/2026 : un double-clic jetait l'objet tout de suite).
+local sure = {}
+local function sureKey(x) return x.bag .. ":" .. x.slot .. ":" .. x.id .. ":" .. x.n end
+local function isSure(x) return sure.key ~= nil and sure.key == sureKey(x) and now() - sure.at < 5 end
 local function askTwice(x, redraw)
-  if sure.x == x and now() - sure.at < 5 then sure.x = nil return true end
-  sure.x, sure.at = x, now()
+  local key = sureKey(x)
+  if sure.key == key and now() - sure.at < 5 then
+    if now() - sure.at < 0.5 then return false end
+    sure.key = nil
+    return true
+  end
+  sure.key, sure.at = key, now()
   redraw()
-  C_Timer.After(5.1, function() if sure.x == x then sure.x = nil; redraw() end end)
+  C_Timer.After(5.1, function() if sure.key == key and now() - sure.at >= 5 then sure.key = nil; redraw() end end)
   return false
 end
 local function throwAway(x)
@@ -436,10 +456,10 @@ function drawFull()
     end
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
       info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.first and " · |cffffd100" .. x.first .. "|r" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""),
-      button = shop and ns.FrEn("Vendre", "Sell") or (sure.x == x and "Sûr ?" or "Jeter"),
+      button = shop and ns.FrEn("Vendre", "Sell") or (isSure(x) and "Sûr ?" or "Jeter"),
       act = function()
         if shop and counterOpen() == "MerchantFrame" then if sellIt(x) then again = true else drawFull() end return end
-        if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(sure.x == x and "Sûr ?" or "Jeter") end end) then return end
+        if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(isSure(x) and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
@@ -625,7 +645,7 @@ function drawLeft()
   left:List(leftovers(), function(r, x)
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), link = x.link or "item:" .. x.id, button = "Jeter",
       act = function()
-        if not askTwice(x, function() if left:IsShown() then r.btn.text:SetText(sure.x == x and "Sûr ?" or "Jeter") end end) then return end
+        if not askTwice(x, function() if left:IsShown() then r.btn.text:SetText(isSure(x) and "Sûr ?" or "Jeter") end end) then return end
         throwAway(x)
         C_Timer.After(0.5, function() if left:IsShown() then drawLeft() end end)
       end,
