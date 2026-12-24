@@ -40,6 +40,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   worldRank = true, -- (classement de tous les joueurs : records et rang JcJ partagés ; décidé le 23/12/2026, se coupe)
   dataCheck = true, -- (comparer avec le jeu : silencieux, rien d'envoyé ; accord du 22/12/2026)
   hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
+  deLearn = true, -- (apprendre de ses désenchantements : silencieux, rien d'envoyé, rien de plus à l'écran ; accord du 24/12/2026)
   hubMotion = true, -- (allure de la grande fenêtre, demandée le 22/12/2026 : rien de plus à l'écran)
   discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}

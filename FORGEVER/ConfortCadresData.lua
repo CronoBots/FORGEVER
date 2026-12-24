@@ -11,11 +11,12 @@ local ADDON, ns = ...
 -- poussière (75 %), une arme surtout des essences (75 %), un éclat dans 5 % des cas ; sans éclat possible : 80 %.
 -- Relu le 24/12/2026 sur warcraft.wiki.gg (« Disenchanting tables ») : mêmes paliers et mêmes quantités ; écarts corrigés
 -- (éclat à 10 % de 21 à 25, 3 % sur les armes dès 51 ; épiques 51-55 : petit éclat brillant). Ce que WoW Forever
--- change peut-être (essence des armes vertes 21-30, composant en plus sur les épiques de raid) n'a pas de source sûre.
+-- change (essence des armes vertes 21-30, bleus de bas niveau, épiques dès 56) : plus bas, « Ce que WoW Forever change ».
 -- Baguettes fabriquées par les enchanteurs : le jeu refuse de les désenchanter, quels que soient leur qualité et leur
 -- niveau (liste reprise de l'addon « Disenchantry » de x_Raven_x, licence MIT, voir NOTICE.md ; 24/12/2026).
-ns.NO_DISENCHANT = { [11287] = true, [11288] = true, [11289] = true, [11290] = true, -- (baguettes d'origine)
-  [247789] = true, [249144] = true, [249234] = true, [249232] = true, [249237] = true, [249385] = true } -- (WoW Forever)
+-- La liste complète vient maintenant des fichiers du jeu (DesenchantData.lua) ; ces deux baguettes n'y sont pas marquées.
+ns.NO_DISENCHANT = ns.NO_DISENCHANT or {}
+ns.NO_DISENCHANT[11290], ns.NO_DISENCHANT[247789] = true, true
 ns.DISENCHANT_GREEN = {
   { 15, 10940, 1, 2, 10938, 1, 2 },
   { 20, 10940, 2, 3, 10939, 1, 2, 10978 },
@@ -41,6 +42,36 @@ ns.DISENCHANT_HIGH = {
     { 999, { 20725, 1, 1, 2 } },
   },
 }
+-- Ce que WoW Forever change (24/12/2026). Relevé par l'addon « Disenchant Forever » d'aur3o (MIT, voir NOTICE.md) sur
+-- les désenchantements de Forever comptés par Wowhead, le 22/12/2026 ; les paliers sont ceux de la table
+-- ItemDisenchantLoot du client. « unsure » : trop peu de relevés, l'addon le dit au joueur et apprend de ses résultats.
+-- Armes vertes de 21 à 30 : l'essence de magie supérieure, jamais l'essence astrale.
+ns.DISENCHANT_WEAPON_ESSENCE = { [25] = 10939, [30] = 10939 }
+-- Bleus sous le niveau 21 : poussière et essence, comme un vert. { niveau le plus haut, armure, arme }
+ns.DISENCHANT_RARE_LOW = {
+  { 15, { unsure = true, { 10940, 0.77, 2, 3 }, { 10938, 0.23, 2, 3 } }, { unsure = true, { 10938, 0.77, 2, 3 }, { 10940, 0.23, 2, 3 } } },
+  { 20, { unsure = true, { 10940, 0.75, 2, 3 }, { 10939, 0.20, 1, 2 }, { 10978, 0.05, 1, 1 } },
+    { { 10939, 0.75, 2, 3 }, { 10940, 0.20, 2, 3 }, { 10978, 0.05, 1, 1 } } },
+}
+-- Épiques dès 56 : le cristal n'est pas sûr (70 à 90 % selon l'objet), sinon de grands éclats brillants
+ns.DISENCHANT_EPIC_HIGH = {
+  { 60, { unsure = true, { 20725, 0.8, 1, 1 }, { 14344, 0.2, 2, 4 } } },
+  { 999, { unsure = true, { 20725, 0.8, 1, 2 }, { 14344, 0.2, 2, 4 } } },
+}
+-- Bleus qui donnent ce que donne un vert : [objet] = niveau du vert auquel il ressemble
+ns.DISENCHANT_LIKE_GREEN = {
+  [1934] = 20, [1936] = 18, [5444] = 20, [6632] = 20, [6898] = 25, [3562] = 29,
+  [6686] = 34, [6688] = 34, [9450] = 34, [10333] = 36, [10329] = 37, [10331] = 38, [9398] = 40,
+  [7747] = 41, [7749] = 41, [17508] = 41, [6832] = 42, [10772] = 42, [11265] = 42, [1604] = 45,
+  [9419] = 47, [17751] = 51, [10803] = 54, [10804] = 54, [10805] = 54, [12018] = 54, [12041] = 54,
+  [11902] = 56, [18345] = 60, [18346] = 60,
+  [18347] = 61, [18350] = 61, [18351] = 61, [18352] = 61, [18353] = 61,
+}
+-- Trois essences inférieures en font une supérieure, et l'inverse : sans prix pour l'une, celui de l'autre sert
+ns.ESSENCE_PAIRS = { [10938] = 10939, [10998] = 11082, [11134] = 11135, [11174] = 11175, [16202] = 16203 }
+-- Récupérateur arcanique (objet 279985, effet 1283701 « Boosted Disenchanting ») : à côté, chaque lot d'un objet vert
+-- peut compter un composant de plus ; les éclats, toujours un par un, ne changent pas.
+ns.SALVAGER_ITEM, ns.SALVAGER_BUFF = 279985, 1283701
 
 ---------------------------------------------------------------------------
 -- Herbes et filons : compétence à avoir pour les récolter

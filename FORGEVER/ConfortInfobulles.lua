@@ -16,6 +16,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
+  { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
   { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
   { key = "questLeftTip", label = "Objet de quête à jeter", desc = "Dit dans l'infobulle quand ses quêtes sont finies ou abandonnées.", def = false },
@@ -203,37 +204,81 @@ end)
 local WEAPON, ARMOR, RECIPE = 2, 4, 9 -- Enum.ItemClass
 local NOT_GEAR = { INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_BAG = true, INVTYPE_AMMO = true, INVTYPE_QUIVER = true }
 -- Ce que donne un objet : { { composant, chance, min, max }, … } ou rien s'il ne se désenchante pas
-function ns.DisenchantParts(quality, ilvl, weapon)
-  if not (quality and ilvl) then return nil end
+-- Champs en plus : key (palier, pour ce que tu as appris : DesenchantAppris.lua), unsure (taux encore mal connus sur
+-- Forever), salvager (compté avec le Récupérateur arcanique)
+local function copyParts(row, key)
+  local out = { unsure = row.unsure, key = key }
+  for i, p in ipairs(row) do if type(p) == "table" then out[#out + 1] = { p[1], p[2], p[3], p[4] } end end
+  return out
+end
+function ns.DisenchantParts(quality, ilvl, weapon, id, salvager)
+  if not (quality and ilvl) or ilvl < 5 then return nil end
+  if id and ns.DISENCHANT_OWN_LOOT and ns.DISENCHANT_OWN_LOOT[id] then return nil end
+  local like = quality == 3 and id and ns.DISENCHANT_LIKE_GREEN[id]
+  if like then quality, ilvl = 2, like end
+  local kind = weapon and "w" or "a"
+  if quality == 3 then
+    for _, g in ipairs(ns.DISENCHANT_RARE_LOW) do
+      if ilvl <= g[1] then return copyParts(g[weapon and 3 or 2], kind .. "3:" .. g[1]) end
+    end
+  elseif quality == 4 and ilvl >= 56 then
+    for _, g in ipairs(ns.DISENCHANT_EPIC_HIGH) do
+      if ilvl <= g[1] then return copyParts(g[2], "4:" .. g[1]) end
+    end
+  end
   if quality == 2 then
     for _, g in ipairs(ns.DISENCHANT_GREEN) do
       if ilvl <= g[1] then
+        local essence = weapon and ns.DISENCHANT_WEAPON_ESSENCE[g[1]] or g[5]
         -- (24/12/2026, relu sur warcraft.wiki.gg « Disenchanting tables ») l'éclat : 5 %, mais 10 % de 21 à 25 et
         -- 3 % sur les armes à partir de 51 ; le composant le moins courant prend le reste
         local much = g[8] and 0.75 or 0.8
         local shard = not g[8] and 0 or g[1] == 25 and 0.10 or (weapon and g[1] >= 55) and 0.03 or 0.05
         local few = math.floor((1 - much - shard) * 100 + 0.5) / 100
-        local out = { { g[2], weapon and few or much, g[3], g[4] }, { g[5], weapon and much or few, g[6], g[7] } }
+        local out = { { g[2], weapon and few or much, g[3], g[4] }, { essence, weapon and much or few, g[6], g[7] } }
         if g[8] then out[3] = { g[8], shard, 1, 1 } end
         table.sort(out, function(a, b) return a[2] > b[2] end)
+        if like then out.unsure = true -- (un bleu à part : il ne dit rien des autres, pas de palier)
+        else
+          out.key = kind .. "2:" .. g[1]
+          if salvager then
+            out.salvager, out.key = true, out.key .. "+"
+            for _, p in ipairs(out) do if p[4] > p[3] then p[4] = p[4] + 1 end end
+          end
+        end
         return out
       end
     end
   end
   for _, g in ipairs(ns.DISENCHANT_HIGH[quality] or {}) do
     if ilvl <= g[1] then
-      local out = {}
-      for i = 2, #g do out[#out + 1] = g[i] end
+      local out = { key = (quality == 3 and "3:" or "4:") .. g[1] }
+      for i = 2, #g do out[#out + 1] = { g[i][1], g[i][2], g[i][3], g[i][4] } end
       return out
     end
   end
+end
+-- Es-tu à côté d'un Récupérateur arcanique ? nil : impossible à savoir (combat)
+function ns.NearSalvager()
+  local f = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+  if type(f) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return nil end
+  local ok, aura = pcall(f, ns.SALVAGER_BUFF)
+  if not ok then return nil end
+  return aura ~= nil
 end
 -- Valeur moyenne ; second retour : un composant n'a pas de prix connu
 function ns:DisenchantValue(parts)
   local total, missing = 0, false
   for _, p in ipairs(parts or {}) do
     local price = self:AHPrice(p[1])
-    if price then total = total + price * p[2] * (p[3] + p[4]) / 2
+    if not price then
+      -- (essence sans prix : celui de sa jumelle, trois inférieures valant une supérieure)
+      for low, high in pairs(ns.ESSENCE_PAIRS) do
+        if p[1] == low then local o = self:AHPrice(high); price = o and o / 3
+        elseif p[1] == high then local o = self:AHPrice(low); price = o and o * 3 end
+      end
+    end
+    if price then total = total + price * p[2] * (p[5] or (p[3] + p[4]) / 2)
     elseif p[2] >= 0.05 then missing = true end
   end
   return total, missing
@@ -242,15 +287,28 @@ local function itemParts(link)
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not f then return nil end
   local id = type(link) == "number" and link or type(link) == "string" and tonumber(link:match("item:(%d+)"))
-  if id and ns.NO_DISENCHANT[id] then return nil end -- (baguettes d'enchanteur : le jeu refuse)
+  if id and ns.NO_DISENCHANT[id] then return nil end -- (le jeu refuse : baguettes d'enchanteur, équipement JcJ…)
   local ok, _, _, quality, ilvl, _, _, _, _, loc, _, _, class = pcall(f, link)
   if not ok or (class ~= WEAPON and class ~= ARMOR) or NOT_GEAR[loc or ""] then return nil end
-  return ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON)
+  local parts = ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON, id, ns.NearSalvager() == true)
+  -- (corrigé par ce que tes propres désenchantements ont donné : DesenchantAppris.lua)
+  if parts and ns.DisenchantLearned then parts = ns.DisenchantLearned(parts) end
+  return parts
 end
+ns._ItemDisenchantParts = itemParts
 -- (bonnes affaires de l'hôtel des ventes) valeur moyenne, et vrai s'il manque un prix
 function ns:DisenchantOf(link)
   local parts = itemParts(link)
   if parts then return self:DisenchantValue(parts) end
+end
+-- Ce qu'il faut savoir de ces chances : comptées avec le Récupérateur, tirées de tes résultats, ou encore mal connues
+function ns.DisenchantNoteText(parts)
+  local out = {}
+  if parts.salvager then out[#out + 1] = ns.FrEn("avec le ", "with the ") .. tostring(ns.CraftItemName and ns.CraftItemName(ns.SALVAGER_ITEM) or ns.FrEn("Récupérateur arcanique", "Arcane Salvager")) end
+  if parts.learned == "own" then out[#out + 1] = string.format(ns.FrEn("d'après tes %d désenchantements", "from your %d disenchants"), parts.own)
+  elseif parts.unsure then out[#out + 1] = ns.FrEn("chances encore mal connues sur Forever", "chances not well known on Forever yet") end
+  if #out == 0 then return nil end
+  return ns.CapFirst(table.concat(out, ", "))
 end
 local function chanceText(c)
   local p = c * 100
@@ -290,6 +348,9 @@ local function disenchantLines(tooltip, _, link, head)
     local n = p[3] == p[4] and tostring(p[3]) or (p[3] .. "-" .. p[4])
     tooltip:AddDoubleLine("  " .. tostring(ns.CraftItemName(p[1])) .. " ×" .. n, chanceText(p[2]), 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
   end
+  -- D'où viennent ces chances, en une ligne grise
+  local note = ns.DisenchantNoteText(parts)
+  if note then tooltip:AddLine("  " .. note, 0.55, 0.55, 0.55) end
 end
 
 ---------------------------------------------------------------------------

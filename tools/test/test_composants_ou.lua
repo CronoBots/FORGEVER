@@ -27,6 +27,10 @@ ns.REAGENT_WHERE[2447] = sold
 check("poussière étrange : objets verts de bas niveau", (ns.DisenchantSources(10940) or ""):find("verts (niveau 5 à 25)", 1, true), ns.DisenchantSources(10940))
 local shard = ns.DisenchantSources(10978) or ""
 check("petit éclat scintillant : verts et bleus", shard:find("verts", 1, true) and shard:find("bleus", 1, true), shard)
+-- (24/12/2026) ce que WoW Forever change au désenchantement
+check("grand éclat brillant : aussi les épiques dès 56", (ns.DisenchantSources(14344) or ""):find("épiques (niveau 56 et plus)", 1, true), ns.DisenchantSources(14344))
+check("petit éclat scintillant : bleus de 16 à 25", (ns.DisenchantSources(10978) or ""):find("bleus (niveau 16 à 25)", 1, true), ns.DisenchantSources(10978))
+check("poussière étrange : aussi les bleus sous 21", (ns.DisenchantSources(10940) or ""):find("bleus (niveau 5 à 20)", 1, true), ns.DisenchantSources(10940))
 check("cristal du Néant : épiques", (ns.DisenchantSources(20725) or ""):find("épiques", 1, true), ns.DisenchantSources(20725))
 check("dans « où le trouver »", flat(ns.ReagentWhere(10940)):find("Désenchantement=objets", 1, true), flat(ns.ReagentWhere(10940)))
 check("rien à désenchanter : rien", ns.DisenchantSources(2589) == nil)

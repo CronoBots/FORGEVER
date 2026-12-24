@@ -100,8 +100,10 @@ ConfortSacsData.lua
 ConfortSacs.lua
 ConfortFamilier.lua
 ConfortCourse.lua
+DesenchantData.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
+DesenchantAppris.lua
 GearScore.lua
 PrixJcJ.lua
 Jetons.lua

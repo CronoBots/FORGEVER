@@ -124,6 +124,12 @@ Copyright (c) 2026 Vincent (CronoBots).
   vient de l'addon « Disenchantry » de x_Raven_x, licence MIT (« Copyright (c) 2026 x_Raven_x », « Copyright (c) 2026
   Rakuga »). Du même addon, des idées seulement (ConfortDesenchant.lua, code écrit pour FORGEVER) : remettre un objet à
   plus tard, le total depuis toujours et la touche de raccourci.
+- **Désenchantement sur WoW Forever (ConfortCadresData.lua, DesenchantAppris.lua, tools/gen_desenchant.py)** : ce que
+  Forever change aux chances (essence des armes vertes de 21 à 30, bleus sous le niveau 21, épiques dès 56, bleus qui
+  donnent ce que donne un vert), l'effet du Récupérateur arcanique, les deux drapeaux des fichiers du jeu à lire, et les
+  règles pour corriger la table d'après les résultats du joueur viennent de l'addon « Disenchant Forever » d'aur3o,
+  licence MIT (« Copyright (c) 2026 aur3o »). La liste des objets refusés est tirée par FORGEVER des fichiers du jeu ;
+  code écrit pour FORGEVER.
 - **Crâne de l'aperçu des drains (ConfortDrains.lua)** : le montage qui laisse le jeu comparer la vie cachée d'un monstre à
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER. Du même

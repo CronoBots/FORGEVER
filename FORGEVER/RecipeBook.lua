@@ -467,15 +467,26 @@ function ns.DisenchantSources(id)
   local function span(lo, hi) return hi >= 999 and ns.FrEn(lo .. " et plus", lo .. " and up") or ns.FrEn(lo .. " à " .. hi, lo .. " to " .. hi) end
   local lo, a, b = 5, nil, nil
   for _, g in ipairs(ns.DISENCHANT_GREEN or {}) do
-    if g[2] == id or g[5] == id or g[8] == id then a = a or lo; b = g[1] end
+    if g[2] == id or g[5] == id or g[8] == id or (ns.DISENCHANT_WEAPON_ESSENCE or {})[g[1]] == id then a = a or lo; b = g[1] end
     lo = g[1] + 1
   end
   if a then parts[#parts + 1] = ns.FrEn("verts (niveau ", "green (level ") .. span(a, b) .. ")" end
   for q, name in pairs({ [3] = { "bleus", "blue" }, [4] = { "épiques", "epic" } }) do
-    lo, a, b = 5, nil, nil
+    lo, a, b = q == 3 and 21 or 5, nil, nil
     for _, g in ipairs(ns.DISENCHANT_HIGH and ns.DISENCHANT_HIGH[q] or {}) do
       for k = 2, #g do if g[k][1] == id then a = a or lo; b = g[1] end end
       lo = g[1] + 1
+    end
+    -- (WoW Forever : les bleus sous 21 donnent poussière et essence, les épiques dès 56 parfois de grands éclats)
+    for _, g in ipairs(q == 3 and ns.DISENCHANT_RARE_LOW or q == 4 and ns.DISENCHANT_EPIC_HIGH or {}) do
+      for _, row in ipairs({ g[2], g[3] }) do
+        for _, p in ipairs(row) do
+          if p[1] == id then
+            local from = q == 3 and (g[1] == 15 and 5 or 16) or (g[1] == 60 and 56 or 61)
+            a = math.min(a or from, from); b = math.max(b or g[1], g[1])
+          end
+        end
+      end
     end
     if a then parts[q] = ns.FrEn(name[1] .. " (niveau ", name[2] .. " (level ") .. span(a, b) .. ")" end
   end
