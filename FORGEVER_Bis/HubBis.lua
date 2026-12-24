@@ -134,6 +134,8 @@ end
 local function makeCell(c, x)
   local b = CreateFrame("Button", nil, c)
   b.isHead, b.hover = false, false
+  -- (le panneau de droite donne déjà la source, le prix, le coût et le classement : pas redits dans l'infobulle)
+  b.tipHas = { source = true, best = true, craft = true, sell = true, bis = true }
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b.bg = b:CreateTexture(nil, "BACKGROUND", nil, 4); b.bg:SetAllPoints(); b.bg:SetTexture(WHITE)
   b.bar = b:CreateTexture(nil, "ARTWORK", nil, 5); b.bar:SetTexture(WHITE); b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetWidth(2)

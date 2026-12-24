@@ -10,7 +10,7 @@
 -- Usage, depuis la racine du dépôt : lua tools/gen_reagent_sources.lua <OneForAll> <QuestieDB>
 local OFA, QDB = arg[1], arg[2]
 assert(OFA and QDB, "usage : lua tools/gen_reagent_sources.lua <OneForAll> <QuestieDB>")
-local MAX_VENDORS, MAX_DROPS, MAX_SKIN = 18, 5, 4
+local MAX_VENDORS, MAX_DROPS, MAX_SKIN = 18, 16, 4 -- (16 créatures : avec 5, la plus proche manquait souvent, 24/12/2026)
 local BOX = { ["Big-mouth Clam"] = 7973, ["Evergreen Herb Casing"] = 11024 } -- (QuestieDB, foreverItemDB.lua)
 -- Zones de pêche : numéro de la carte du jeu (qui en donne le nom dans ta langue)
 local MAP = { ["Alterac Mountains"] = 1416, ["Alterac Valley"] = 1459, ["Arathi Highlands"] = 1417, ["Azshara"] = 1447,

@@ -5150,7 +5150,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Une juste compensation"] = "Just Compensation",
   ["Une ligne par boss avec son nom et l'heure où il est tombé, au lieu des portraits"] = "One line per boss with its name and when it fell, instead of portraits",
   ["Une ligne par sujet, pour toi et ta guilde. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."] = "One line per topic, for you and your guild. Only what you turned on in General › What you use. A golden dot: something new you haven't opened yet.",
-  ["Une ligne pour une pièce sans intérêt pour toi. Garde Maj enfoncé pour tout le détail."] = "One line for a piece that is no use to you. Hold Shift for all the details.",
+  ["Une ligne pour une pièce sans intérêt pour toi, et rien que la page ou tes sacs te montrent déjà. Garde Maj enfoncé pour tout le détail."] = "One line for a piece that is no use to you, and nothing the page or your bags already show. Hold Shift for all the details.",
   ["Une lueur dorée sur la plante ou le filon le plus proche, si tu as le métier. Allume la touche d'interaction du jeu ; tout redevient comme avant quand tu l'éteins"] = "A golden glow on the nearest herb or vein, if you have the profession. Turns on the game's interact key; everything goes back to how it was when you switch it off",
   ["Une lueur douce pour les remarquer"] = "A soft glow so you notice them",
   ["Une main"] = "One-Hand",

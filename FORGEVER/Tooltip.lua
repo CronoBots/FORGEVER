@@ -256,7 +256,7 @@ local function BuildLines(link, short)
   if not (short and lines.worse) and rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
     -- (sur l'objet porté : ce que tu gagnerais ; sinon son score, à comparer à celui de l'objet)
     lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id),
-      worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s) }
+      worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s), best = true }
   end
 
   lines.basics = basics -- (comparaison à côté d'un autre objet, version courte : le score et le rang seulement)
@@ -408,6 +408,24 @@ local function sourceLine(link)
   return s or nil
 end
 
+-- Selon l'endroit (demande du 24/12/2026) : sur une page de l'addon, l'infobulle ne redit pas ce que la page montre
+-- déjà. Le cadre survolé (ou un de ses parents) le déclare dans « tipHas » : { source, best, craft, sell, bis } ; sans
+-- déclaration, une page de la fenêtre principale montre au moins d'où vient l'objet. Maj enfoncé : tout revient.
+local HUB_HAS = { source = true }
+local function tipPlace(tooltip)
+  local o = tooltip.GetOwner and tooltip:GetOwner()
+  local has
+  for _ = 1, 16 do
+    if type(o) ~= "table" then return nil end
+    has = has or rawget(o, "tipHas")
+    local n = o.GetName and o:GetName()
+    if n == "WFOHubFrame" then return type(has) == "table" and has or HUB_HAS end
+    o = o.GetParent and o:GetParent()
+  end
+  return nil
+end
+ns._TipPlace = tipPlace -- (tests)
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -434,6 +452,10 @@ local function OnTooltipItem(tooltip)
     if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, a, b, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, a .. "  " .. b) end
   end
   local n, suffix, held = heldItem(tooltip)
+  -- (version courte : rien que la page montre déjà, et sur un objet à toi rien sur la façon de l'obtenir)
+  local okP, has = pcall(tipPlace, tooltip)
+  has = short and okP and has or nil
+  local own = short and held or false
   -- (tu en as un dans tes sacs : d'où il vient ne t'apprend plus rien)
   if short and not held and C_Item and C_Item.GetItemCount then
     local okC, c = pcall(C_Item.GetItemCount, id)
@@ -452,29 +474,33 @@ local function OnTooltipItem(tooltip)
     local max = short and isCompareTip(tooltip) and lines.basics or #lines
     for i, l in ipairs(lines) do
       if i > max then break end
-      if l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
+      if l.best and has and has.best then -- (la page classe déjà les pièces de l'emplacement)
+      elseif l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
     end
     -- (objet à toi, dans tes sacs ou sur toi : tu sais déjà où tu l'as eu)
-    if lines.source and not (held or bound) and not (short and lines.worse) then ns.TrAdd(tooltip, lines.source .. ns.CheckText(id), 1, 1, 1) end
+    if lines.source and not (held or bound) and not (short and lines.worse) and not (has and has.source) then ns.TrAdd(tooltip, lines.source .. ns.CheckText(id), 1, 1, 1) end
   end
   -- D'où vient l'objet (boss, quête, marchand…), aussi sans le score : Réglages › Infobulles › Objets
-  if not (lines and #lines > 0 and lines.source and not (held or bound)) and ns:ConfortOn("bossDrops") and not isCompareTip(tooltip) then
+  if not (lines and #lines > 0 and lines.source and not (held or bound)) and ns:ConfortOn("bossDrops") and not isCompareTip(tooltip)
+    and not (has and has.source) then
     local src = not (short and (held or bound or lines and (lines.worse or lines.useless and not lines.effect))) and sourceLine(link) or nil
     if src then head(); ns.TrAdd(tooltip, src .. ns.CheckText(id), 1, 1, 1) end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
-  if ns.db and ns.CraftTooltipLines then
-    local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
-    if okC and cl and #cl > 0 then
+  -- (pas sur une page qui le donne ; sur un objet à toi, seulement quand le fabriquer rapporte)
+  if ns.db and ns.CraftTooltipLines and not (has and has.craft) then
+    local okC, cl, loss = pcall(ns.CraftTooltipLines, ns, id)
+    if okC and cl and #cl > 0 and not (own and loss) then
       head()
       for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
     end
   end
   -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
-  if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) then
+  if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) and not (has and has.sell) then
     if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound) end
     local okV, c = pcall(ns.PriceCompare, ns, id)
-    if okV and c and c.ah and c.buy then
+    -- (objet à toi : où l'acheter ne t'apprend plus rien, sauf s'il se revend plus cher)
+    if okV and c and c.ah and c.buy and not (own and not c.resale) then
       head()
       dbl("Achat marchand", ns.MoneyShort(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r"))
       if c.resale then dbl("|cff40ff40Revente marchand → HV|r", string.format("|cff40ff40+%s l'unité|r", ns.MoneyShort(math.floor(c.resale + 0.5)))) end
@@ -482,7 +508,7 @@ local function OnTooltipItem(tooltip)
   end
   -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
   if ns.db and not isCompareTip(tooltip) then
-    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound, short and lines) end
+    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound, short and lines, (has or own) and { has = has, own = own } or nil) end
   end
   -- Dans ta liste de souhaits (étoile dorée)
   if ns.db and id and ns.charKey and ns.db.wish and (ns.db.wish[ns.charKey] or {})[id] and not isCompareTip(tooltip) then
@@ -491,7 +517,7 @@ local function OnTooltipItem(tooltip)
   -- Quantités sur tes personnages et dans la banque de guilde
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head, held and n or nil) end
   -- Classes et spés pour qui l'objet est BiS
-  if ns.db and id and ns:Opt("tooltipBis") ~= false and not isCompareTip(tooltip) then
+  if ns.db and id and ns:Opt("tooltipBis") ~= false and not isCompareTip(tooltip) and not (has and has.bis) then
     -- Liste choisie (Réglages) : avant raid, raid (palier 1), ou les deux
     local pick = ns.Confort and ns:Confort("bisTipList") or "pre"
     for _, which in ipairs(pick == "both" and { "pre", "raid" } or { pick == "raid" and "raid" or "pre" }) do

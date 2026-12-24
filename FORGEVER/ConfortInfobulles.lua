@@ -66,7 +66,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
 }, 20)
 ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
-  { key = "tipShort", parent = "tooltip", label = "Version courte", desc = "Une ligne pour une pièce sans intérêt pour toi. Garde Maj enfoncé pour tout le détail.", def = true, changed = function() ns.gen = (ns.gen or 0) + 1 end },
+  { key = "tipShort", parent = "tooltip", label = "Version courte", desc = "Une ligne pour une pièce sans intérêt pour toi, et rien que la page ou tes sacs te montrent déjà. Garde Maj enfoncé pour tout le détail.", def = true, changed = function() ns.gen = (ns.gen or 0) + 1 end },
   { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
   { key = "tipMode", parent = "tooltip", kind = "choice", def = "item", label = "Le gain se compte", desc = "Par rapport à la pièce que tu portes, ou sur tout ton équipement.", ofa = "gvMode", ofaDef = "overall",
     options = { { "item", "Sur la pièce portée" }, { "overall", "Sur tout l'équipement" }, { "both", "Les deux" } },

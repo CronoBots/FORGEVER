@@ -506,7 +506,7 @@ function ns:CraftTooltipLines(id)
     if rc.margin >= 0 then out[#out + 1] = { rc.via and "Bénéfice au marchand" or "Bénéfice à l'HV", "|cff40ff40+" .. m(rc.margin) .. "|r" }
     else out[#out + 1] = { "Perte à l'HV", "|cffff6060−" .. m(-rc.margin) .. "|r" } end
   end
-  return out
+  return out, rc.margin ~= nil and rc.margin < 0 -- (vrai : le fabriquer fait perdre de l'argent)
 end
 
 -- Ancienne forme (une ligne), gardée pour les autres appels

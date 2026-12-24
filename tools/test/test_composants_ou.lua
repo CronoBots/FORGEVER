@@ -80,5 +80,18 @@ if item then
   for _, l in ipairs(lines) do if l.way and l.way.zone == npc.area then hit = l end end
   check("son entrée, nommée", hit and hit[2]:find("(entrée)", 1, true) and hit.way.name:find("entrée", 1, true), hit and hit[2])
 end
+-- Essence de terre au cratère d'Un'Goro (capture du 24/12/2026) : avec cinq créatures gardées, l'infobulle envoyait à
+-- Gangrebois alors qu'une créature du cratère en donne
+do
+  C_Map.GetBestMapForUnit = function() return 1449 end
+  local realDist = ns.DistanceTo
+  ns.DistanceTo = function(map) return map == 1449 and 300 or 12500 end -- (tu es dans le cratère)
+  local where = ns.ReagentWhere(7076, 2)
+  ns.DistanceTo = realDist
+  check("Essence de terre à Un'Goro : la première créature est sur ta carte", where and where[1] and where[1].way and where[1].way.map == 1449, where and where[1] and where[1][2])
+  local n = 0
+  for _ in tostring(ns.REAGENT_WHERE[7076]):match("d%d*:([%d,]+)"):gmatch("%d+") do n = n + 1 end
+  check("jusqu'à 16 créatures gardées par composant", n == 16, n)
+end
 print(fails == 0 and "OK     où trouver un composant, suite" or ("ÉCHEC  " .. fails))
 if fails > 0 then os.exit(1) end

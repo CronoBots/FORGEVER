@@ -42,8 +42,10 @@ ns.ConfortEvent("listCraftDone", "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _
 end)
 
 -- Où trouver un composant (ComposantsData.lua) : deux lignes au plus
-table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, _, _, place)
   if not (id and ns:ConfortOn("reagentTip")) then return end
+  -- (version courte : pas sur un composant que tu as en main, ni sur une page qui dit déjà d'où il vient)
+  if place and (place.own or place.has and place.has.source) then return end
   local where = ns.ReagentWhere(id, 2)
   if not where then return end
   head()
