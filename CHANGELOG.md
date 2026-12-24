@@ -2,6 +2,46 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.13.0
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers et de nouveaux modules.
+
+### Nouveautés
+- **L'onglet BiS.** Le meilleur équipement de toutes les classes et spés, emplacement par emplacement : avant raid, avec le raid, par phase de niveau et en JcJ. <!-- jeu: L'onglet BiS | Le meilleur équipement de chaque classe, emplacement par emplacement. | INV_Sword_39 | bis -->
+- **Rares et coffres.** Un module à part : les monstres rares et les coffres sur la carte, ce qu'ils donnent, et une alerte quand un rare est près de toi. <!-- jeu: Rares et coffres | Sur la carte, avec leur butin et une alerte quand l'un d'eux est près de toi. | INV_Misc_Head_Dragon_01 | rares -->
+- **Sacs pleins.** Quand un objet n'entre plus, l'addon te dit lequel et comment faire de la place : regrouper, ranger, utiliser, vendre, et seulement ensuite jeter ce qui vaut le moins. <!-- jeu: Sacs pleins | L'objet qui n'entre pas, et comment lui faire de la place sans rien perdre. | INV_Misc_Bag_10 | set:bagsFull -->
+- **Tes objets.** Une fenêtre qui range tes sacs et ta banque par ce qu'il y a à en faire : quêtes, métier, à ouvrir, à vendre. Avec tes listes, tes notes et tes marques. <!-- jeu: Tes objets | Tes sacs et ta banque, rangés par ce qu'il y a à en faire. | INV_Misc_Note_01 | set:reviewOpen -->
+- **À quoi sert cet objet ?** L'infobulle te le dit : les quêtes et les métiers qui le demandent, ce qu'ouvre une clé, ce qu'un repas ou une potion t'apporte. Chaque ligne s'allume dans les Réglages. <!-- jeu: À quoi sert cet objet ? | Quêtes, métiers, clés, repas : l'infobulle te le dit. | INV_Misc_Book_09 | set:useQuest -->
+- **Macro du crâne.** Un bouton pour ta barre d'action : il cible le monstre que tu as choisi pour la zone et lui met un crâne. <!-- jeu: Macro du crâne | Un appui cible le monstre choisi et lui met un crâne. | INV_Misc_Bone_HumanSkull_01 | set:skullMacro -->
+- **Fiche d'un objet.** Tout ce que l'addon sait d'un objet, d'où il vient, ta note et tes listes. Une touche l'ouvre sur l'objet survolé, ou écris /wfo objet suivi de son nom.
+- **Classement de tous les joueurs.** Vitesse des donjons et rang JcJ, entre tous ceux qui ont l'addon, même sans guilde.
+- **Hôtel des ventes.** Trois nouvelles vues : Portefeuille, Tendances et Lot du jour, qui te dit quoi fabriquer avec ton or.
+- **Désenchantement.** Les chances de WoW Forever sur chaque objet, et l'addon apprend de tes résultats.
+- **Ensemble complet.** Les pièces qui vont le mieux ensemble, avec tes minimums de stats.
+- **Objets écartés.** Un objet, un boss ou un donjon dont tu ne veux pas : il n'est plus conseillé.
+- **Banque rangée comme le sac.** Les mêmes rubriques, tous les onglets réunis.
+- **Bancs de poissons sur la carte.** Les endroits connus, et ceux où tu en pêches un. À allumer dans les Réglages.
+- **Champ de bataille.** Le temps qu'il te reste pour accepter ta place.
+- **Coup de grâce.** Son icône apparaît quand il suffirait à finir ta cible. À allumer dans les Réglages.
+
+### Améliorations
+- **Mes personnages.** Une carte par personnage, avec sa prochaine chose à faire.
+- **Talents.** Le prochain point de ton plan, et les talents d'un joueur que tu inspectes.
+- **Aperçu des drains.** Un crâne quand tes sorts en cours suffisent à tuer le monstre.
+- **Infobulles plus lisibles.** Un fond plein sur nos fenêtres, les prix écrits comme ceux du jeu, et la date du prix de l'hôtel des ventes.
+- **Prix sur chaque case du sac.** Celui qui rapporte le plus, marchand ou hôtel des ventes.
+- **Monstres à marquer.** Tous les monstres de la zone, pas seulement les rares.
+- **Noms d'objets en français.** Dans les listes de butin et les ensembles.
+- **Chaque page revue.** Moins de vide, les mêmes nombres partout, et rien de proposé que tu as déjà.
+- **Meilleur équipement à jour.** Les listes des guides sont relues au 23 décembre.
+
+### Corrections
+- **Donjons et raids.** Une erreur à l'ouverture de la page est corrigée.
+- **Objets « … du singe » et autres.** Leurs vraies caractéristiques partout.
+- **Gain des bijoux.** Plus de « +100 % » sur tous les bijoux.
+- **Ventes en route.** Le prix est noté dès la mise en vente.
+- **Baguettes d'enchanteur.** Leur désenchantement n'est plus estimé à tort.
+
 ## 3.12.0
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.

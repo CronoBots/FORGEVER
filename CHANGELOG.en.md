@@ -2,6 +2,46 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.13.0
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files and new modules.
+
+### New
+- **The BiS tab.** The best gear for every class and spec, slot by slot: pre-raid, with raids, by level phase and for PvP. <!-- game: The BiS tab | The best gear for every class, slot by slot. | INV_Sword_39 | bis -->
+- **Rares and chests.** A module of its own: rare monsters and chests on the map, what they drop, and an alert when a rare is near you. <!-- game: Rares and chests | On the map, with their loot and an alert when one is near you. | INV_Misc_Head_Dragon_01 | rares -->
+- **Full bags.** When an item no longer fits, the addon tells you which one and how to make room: combine, move, use, sell, and only then destroy what is worth the least. <!-- game: Full bags | The item that does not fit, and how to make room without losing anything. | INV_Misc_Bag_10 | set:bagsFull -->
+- **Your items.** A window that sorts your bags and bank by what to do with them: quests, profession, to open, to sell. With your lists, notes and marks. <!-- game: Your items | Your bags and bank, sorted by what to do with them. | INV_Misc_Note_01 | set:reviewOpen -->
+- **What is this item for?** The tooltip tells you: the quests and professions that need it, what a key opens, what a meal or a potion gives you. Each line is turned on in Settings. <!-- game: What is this item for? | Quests, professions, keys, meals: the tooltip tells you. | INV_Misc_Book_09 | set:useQuest -->
+- **Skull macro.** A button for your action bar: it targets the monster you picked for the zone and puts a skull on it. <!-- game: Skull macro | One press targets the chosen monster and puts a skull on it. | INV_Misc_Bone_HumanSkull_01 | set:skullMacro -->
+- **Item sheet.** Everything the addon knows about an item, where it comes from, your note and your lists. A key opens it on the hovered item, or type /wfo item followed by its name.
+- **Ranking of all players.** Dungeon speed and PvP rank, among everyone who has the addon, even without a guild.
+- **Auction house.** Three new views: Portfolio, Trends and Deal of the day, which tells you what to craft with your gold.
+- **Disenchanting.** WoW Forever's chances on every item, and the addon learns from your results.
+- **Full set.** The pieces that work best together, with your stat minimums.
+- **Set-aside items.** An item, a boss or a dungeon you do not want: it is no longer suggested.
+- **Bank sorted like the bag.** The same sections, all tabs together.
+- **Fishing pools on the map.** The known spots, and the ones where you fish one. Turn it on in Settings.
+- **Battlegrounds.** The time you have left to accept your place.
+- **Finishing blow.** Its icon appears when it would be enough to finish your target. Turn it on in Settings.
+
+### Improvements
+- **My characters.** One card per character, with its next thing to do.
+- **Talents.** The next point of your plan, and the talents of a player you inspect.
+- **Drain preview.** A skull when your current spells are enough to kill the monster.
+- **Clearer tooltips.** A solid background over our windows, prices written like the game's, and the date of the auction house price.
+- **Price on every bag slot.** The one that pays the most, merchant or auction house.
+- **Monsters to mark.** Every monster of the zone, not only the rares.
+- **Item names in your language.** In loot lists and sets.
+- **Every page reviewed.** Less empty space, the same numbers everywhere, and nothing suggested that you already have.
+- **Best gear up to date.** The guides' lists were re-read on December 23.
+
+### Fixes
+- **Dungeons and raids.** An error when opening the page is fixed.
+- **Items “… of the Monkey” and the like.** Their real stats everywhere.
+- **Trinket gain.** No more “+100%” on every trinket.
+- **Sales on the way.** The price is recorded as soon as you list the item.
+- **Enchanter's rods.** Their disenchanting is no longer wrongly estimated.
+
 ## 3.12.0
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.

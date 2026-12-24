@@ -4,7 +4,7 @@
 ## Notes: Rare monsters of every zone: where to find them, what they drop, an alert when one is near, and chests on the map.
 ## Notes-frFR: Les monstres rares de chaque zone : où les trouver, leur butin, une alerte quand l'un d'eux est proche, et les coffres sur la carte.
 ## Author: Drakotan Hurlesang
-## Version: 3.12.0
+## Version: 3.13.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER
