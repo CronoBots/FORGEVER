@@ -39,6 +39,7 @@ ns.ConfortDefine("hv", "Hôtel des ventes", {
   { key = "ahGameLook", hide = noHV, parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
   { key = "ahOpen", hide = noHV, parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
   { key = "ahChart", hide = noHV, parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
+  { key = "ahRecipeSay", label = "Recettes manquantes en vente", desc = "Après une lecture des prix, un mot à l'écran quand des recettes de tes métiers que tu ne connais pas sont en vente.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
   -- Fabriquer pour revendre (onglet de l'HV, Métiers › Coûts et bénéfices) : sous ce bénéfice par objet, la recette n'y est pas

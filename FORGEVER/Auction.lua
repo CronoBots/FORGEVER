@@ -863,6 +863,12 @@ local function readReplicate()
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
     if #rows > 0 then ns:AHFindDeals(rows) end
+    -- Recettes que tu ne connais pas, en vente : un mot à l'écran, seulement si tu as allumé l'option
+    local okR, onSale = pcall(ns.RecipesOnSale, ns)
+    if okR and type(onSale) == "table" and #onSale > 0 then
+      ns.NoticeAuto("ahRecipeSay", #onSale > 1 and string.format(ns.FrEn("%d recettes que tu ne connais pas sont en vente.", "%d recipes you don't know are on sale."), #onSale)
+        or ns.FrEn("Une recette que tu ne connais pas est en vente.", "A recipe you don't know is on sale."))
+    end
   end
   local function run(list, from, waiting)
     -- Hôtel des ventes refermé avant la fin du premier passage : rien n'est gardé (une liste à moitié lue fausserait tout)

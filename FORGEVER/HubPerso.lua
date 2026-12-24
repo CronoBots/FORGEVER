@@ -794,6 +794,22 @@ PAGE_FUNCS.ah = function()
       right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
   end
   local list = {}
+  -- Recettes de tes métiers que tu ne connais pas, en vente (pour toi seulement)
+  if not hub.ahFor then
+    local okR, onSale = pcall(ns.RecipesOnSale, ns)
+    if okR and #onSale > 0 then
+      list[#list + 1] = { header = ns.FrEn("Recettes que tu ne connais pas, en vente", "Recipes you don't know, on sale"), count = #onSale }
+      for i, x in ipairs(onSale) do
+        if i <= 20 then
+          list[#list + 1] = { id = x.id, key = "ahrec:" .. x.id, onClick = open and function() ahBuyClick(x.id) end or nil,
+            tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes" or "Hôtel des ventes ouvert, un clic le prépare à l'achat" },
+            sub = tostring(x.prof) .. " · " .. (x.ready and ns.FrEn("à apprendre tout de suite", "ready to learn") or ns.FrEn("à la compétence ", "at skill ") .. x.skill)
+              .. (x.gain > 0 and ns.FrEn(" · |cff59ff70fabrique une amélioration pour toi|r", " · |cff59ff70crafts an upgrade for you|r") or ""),
+            right = ns.MoneyText(x.price), rightColor = { 1, 0.82, 0 }, right2 = ns.FrEn("à l'HV", "at the AH") }
+        end
+      end
+    end
+  end
   -- Meilleur achat pour le budget (un objet par emplacement)
   if budget > 0 and #ups > 0 then
     local plan, used, gain = ns:AHBudgetPlan(budget, ups)

@@ -204,6 +204,43 @@ function ns:RecipeGain(r)
   return nil
 end
 
+-- Recettes que tu ne connais pas et qui sont en vente (24/12/2026) : celles de tes métiers, à ta portée (compétence
+-- atteinte ou dans les 25 prochains points), dont le patron a un prix lu depuis moins d'un jour à l'hôtel des ventes et
+-- que tu n'as pas déjà dans tes sacs ou ta banque. { id (le patron), spell, prof, skill, ready, price, gain }, ce que tu
+-- peux apprendre tout de suite d'abord, puis ce qui t'améliore, puis le moins cher.
+function ns:RecipesOnSale()
+  -- (la page se redessine souvent : le même résultat sert cinq secondes, et jusqu'à la prochaine lecture des prix)
+  local stamp = tostring((self.AHData and (self:AHData() or {}).t) or 0)
+  local c = self._ros
+  if c and c.stamp == stamp and (GetTime and GetTime() or 0) - c.at < 5 then return c.out end
+  local out, seen, now = {}, {}, time()
+  for _, p in ipairs(self:MyProfessions() or {}) do
+    local ok, plan = pcall(self.ProfessionPlan, self, p, 25)
+    if ok and type(plan) == "table" then
+      for _, k in ipairs({ "elsewhere", "otherSide", "now", "soon" }) do
+        for _, r in ipairs(plan[k] or {}) do
+          if ns.isNum(r.teach) and not seen[r.teach] then
+            seen[r.teach] = true
+            local price, t = self:AHPriceInfo(r.teach)
+            if ns.isNum(price) and price > 0 and ns.isNum(t) and now - t < 86400 and (self:OwnedCount(r.teach) or 0) == 0 then
+              out[#out + 1] = { id = r.teach, spell = r.spell, prof = p.name, skill = r.skill or 0, ready = (r.skill or 0) <= (p.rank or 0),
+                price = price, gain = self:RecipeGain(r) or 0 }
+            end
+          end
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.ready ~= b.ready then return a.ready end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    if a.price ~= b.price then return a.price < b.price end
+    return a.id < b.id
+  end)
+  self._ros = { stamp = stamp, at = GetTime and GetTime() or 0, out = out }
+  return out
+end
+
 -- Classement des recettes d'un métier
 -- now : maître, compétence et niveau atteints ; ranks : rang suivant ; soon : maître, dans les 25 prochains points ;
 -- elsewhere : autres sources, compétence atteinte (ou dans les 25 prochains points)
