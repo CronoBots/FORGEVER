@@ -209,6 +209,7 @@ function ns._OfaProfileConfort(qol)
 end
 -- L'aide doit-elle travailler ? (option active, et son option mère aussi)
 function ns:ConfortOn(key)
+  if ns._sheetAll and ns.SHEET_KEYS and ns.SHEET_KEYS[key] then return true end -- (fiche d'un objet : tout est montré)
   local v = self:Confort(key)
   if not v or v == 0 or v == "off" then return false end
   local r = BY_KEY[key]

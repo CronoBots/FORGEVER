@@ -1,0 +1,231 @@
+local _, ns = ...
+
+-- Fiche d'un objet (24/12/2026) : tout ce que FORGEVER sait d'un objet, que tu l'aies ou non, équipement ou pas :
+-- à quoi il sert (quêtes, métiers, sorts, caisses), d'où il vient, qui en a, ce qu'il vaut, ta note et ta marque.
+-- Ouverte par une touche sur l'objet survolé, ou par /wfo objet <nom, lien ou numéro>.
+-- La fiche réunit les lignes de l'infobulle, toutes options comprises et sans version courte : rien n'y est inventé.
+-- Notes : une par objet, pour tout le compte, écrite dans la fiche et rappelée en bas de l'infobulle.
+
+ns.ConfortDefine("infobulles", "Fiche et notes", {
+  { key = "noteTip", label = "Ta note dans l'infobulle", desc = "La note que tu as écrite sur un objet, rappelée en bas de son infobulle.", def = false },
+  { key = "sheetOpen", kind = "action", button = "Ouvrir…", label = "Fiche d'un objet", desc = "Tout ce que l'addon sait d'un objet. Une touche l'ouvre sur l'objet survolé : Options du jeu, Raccourcis, FORGEVER.",
+    run = function() ns:ShowItemSheet() end },
+})
+
+-- Options que la fiche montre toujours, même éteintes dans l'infobulle
+ns.SHEET_KEYS = { useQuest = true, useProf = true, useProfFull = true, useSkill = true, useClass = true, usePet = true, useTool = true, useFood = true,
+  useAlt = true, useNone = true, crateTip = true, recipeTip = true }
+
+---------------------------------------------------------------------------
+-- Notes
+---------------------------------------------------------------------------
+local function notes()
+  if not ns.db then return {} end
+  if type(ns.db.itemNotes) ~= "table" then ns.db.itemNotes = {} end
+  return ns.db.itemNotes
+end
+function ns.ItemNote(id) local n = notes()[tonumber(id) or 0]; return ns.isStr(n) and n ~= "" and n or nil end
+function ns.SetItemNote(id, text)
+  id = tonumber(id)
+  if not id then return end
+  text = ns.isStr(text) and text:gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if #text > 200 then text = text:sub(1, 200) end
+  notes()[id] = text ~= "" and text or nil
+  -- (ta première note allume son rappel dans l'infobulle, une fois : c'est pour la relire que tu l'écris ; éteint
+  -- ensuite par toi, il le reste)
+  if text ~= "" and ns.db and not ns.db.noteTipSet then
+    ns.db.noteTipSet = true
+    if not ns:ConfortOn("noteTip") then ns:SetConfort("noteTip", true) end
+  end
+end
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+  if ns._sheetAll or not id or not ns:ConfortOn("noteTip") then return end
+  local n = ns.ItemNote(id)
+  if n then head(); tip:AddLine("|cffffd100" .. ns.FrEn("Note", "Note") .. " :|r |cffffffff" .. n .. "|r", 1, 1, 1, true) end
+end)
+
+---------------------------------------------------------------------------
+-- Trouver un objet par son nom (nos noms français et anglais), son lien ou son numéro
+---------------------------------------------------------------------------
+-- Minuscules et sans accents (« Étoffe », « étoffe » et « Etoffe » — c'est ainsi que le jeu l'écrit — se trouvent
+-- tous en tapant l'un ou l'autre) ; l'apostrophe courbe vaut la droite
+local FOLD = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["î"] = "i", ["ï"] = "i",
+  ["ô"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ÿ"] = "y", ["ñ"] = "n" }
+local function fold(s)
+  s = s:lower():gsub("\195([\128-\158])", function(c) local b = c:byte(); return b ~= 151 and "\195" .. string.char(b + 32) or nil end)
+  s = s:gsub("\195[\160-\191]", FOLD):gsub("\226\128\153", "'"):gsub("\197\147", "oe"):gsub("\197\146", "oe")
+  return s
+end
+ns._FoldName = fold -- (tests)
+local function scan(all, q, found)
+  if not ns.isStr(all) then return end
+  local low = fold(all)
+  local at = 1
+  while #found < 40 do
+    local s = low:find(q, at, true)
+    if not s then break end
+    local ls = s
+    while ls > 1 and low:byte(ls - 1) ~= 10 do ls = ls - 1 end
+    local le = low:find("\n", s, true) or (#low + 1)
+    local id, names = low:sub(ls, le - 1):match("^(%d+)=(.*)$")
+    if id then found[#found + 1] = { id = tonumber(id), names = names } end
+    at = le + 1
+  end
+end
+-- Le numéro de l'objet, ou nil ; et combien d'objets portent ce nom ou le contiennent
+function ns.FindItem(text)
+  if not ns.isStr(text) then return nil, 0 end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local id = tonumber(text) or tonumber(text:match("item:(%d+)"))
+  if id then return id, 1 end
+  local q = fold(text)
+  if #q < 3 then return nil, 0 end
+  local found = {}
+  scan(ns.OBJETS_NOMS, q, found)
+  scan(ns.ITEMS_NAME_FR, q, found)
+  local best, rank
+  for _, f in ipairs(found) do
+    local r = 3
+    for name in (f.names .. "|"):gmatch("([^|]*)|") do
+      if name == q then r = 1 elseif r > 2 and name:sub(1, #q) == q then r = 2 end
+    end
+    -- (le nom exact d'abord, puis celui qui commence ainsi, puis le plus court)
+    if not best or r < rank or (r == rank and #f.names < #best.names) then best, rank = f, r end
+  end
+  return best and best.id or nil, #found
+end
+
+---------------------------------------------------------------------------
+-- Les lignes de la fiche : celles de l'infobulle, toutes options comprises
+---------------------------------------------------------------------------
+local function strip(s) return (tostring(s or ""):gsub("^%s+", "")) end
+function ns.ItemSheetLines(id)
+  id = tonumber(id)
+  local out = {}
+  if not id then return out end
+  local okI, name, link = pcall(function() return C_Item.GetItemInfo(id) end)
+  link = okI and ns.isStr(link) and link or ("item:" .. id)
+  local C = {}
+  function C:AddLine(t) out[#out + 1] = { tostring(t or "") } end
+  function C:AddDoubleLine(a, b) out[#out + 1] = { tostring(a or ""), tostring(b or "") } end
+  function C:GetItem() return okI and name or nil, link end
+  function C:NumLines() return #out end
+  ns._sheetAll = true
+  pcall(ns._OnTooltipItem, C)
+  ns._sheetAll = false
+  -- (sans la ligne vide ni le titre « FORGEVER » de l'infobulle)
+  local clean = {}
+  for _, l in ipairs(out) do
+    local a = strip(l[1])
+    if not (l[2] == nil and (a == "" or a:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "FORGEVER")) then clean[#clean + 1] = l end
+  end
+  return clean
+end
+
+---------------------------------------------------------------------------
+-- Fenêtre
+---------------------------------------------------------------------------
+local win, shown
+local LINES, W = 16, 440
+local function mark(id) return ns.ConfortIsKept and ns.ConfortIsKept(id) and "keep" or ns.ConfortIsJunk and ns.ConfortIsJunk(id) and "junk" or nil end
+local function draw()
+  if not (win and shown) then return end
+  local E = ns.HubEnv
+  local id = shown
+  local okI, name, _, quality, _, _, _, _, _, _, icon = pcall(function() return C_Item.GetItemInfo(id) end)
+  name = okI and ns.isStr(name) and name or (ns.KeptItemName and ns.KeptItemName(id)) or ("#" .. id)
+  win.box:SetColors(E.skin().panel, E.skin().border)
+  win.icon:SetTexture(okI and icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  win.title:SetText(name)
+  local col = E.QCOLOR[okI and ns.isNum(quality) and quality or 1] or E.skin().text
+  win.title:SetTextColor(col[1], col[2], col[3])
+  local lines = ns.ItemSheetLines(id)
+  win.off = math.max(0, math.min(win.off, #lines - LINES))
+  for i = 1, LINES do
+    local l = lines[win.off + i]
+    win.left[i]:SetText(l and l[1] or ""); win.right[i]:SetText(l and l[2] or "")
+    win.left[i]:SetWidth(l and l[2] and (W - 28) * 0.45 or (W - 28))
+  end
+  win.none:SetText(#lines == 0 and ns.FrEn("Rien de connu sur cet objet pour l'instant.", "Nothing known about this item yet.") or "")
+  win.none:SetTextColor(E.rgb(E.skin().muted))
+  win.more:SetText(#lines > LINES and string.format(ns.FrEn("Molette : %d lignes de plus", "Wheel: %d more lines"), #lines - LINES) or "")
+  win.more:SetTextColor(E.rgb(E.skin().muted))
+  if not win.note:HasFocus() then win.note:SetText(ns.ItemNote(id) or "") end
+  win.note:SetTextColor(E.rgb(E.skin().text)); win.noteBox:SetColors(E.skin().panel, E.skin().border)
+  win.noteLabel:SetTextColor(E.rgb(E.skin().muted))
+  local m = mark(id)
+  win.keep.text:SetText((m == "keep" and "|cff59ff73" or "") .. ns.FrEn("À garder", "Keep") .. (m == "keep" and " ✓|r" or "")); win.keep:Restyle()
+  win.sell.text:SetText((m == "junk" and "|cffffd100" or "") .. ns.FrEn("À vendre", "Sell") .. (m == "junk" and " ✓|r" or "")); win.sell:Restyle()
+  win.close:Restyle()
+end
+local function build()
+  local E = ns.HubEnv
+  local f = CreateFrame("Frame", "FORGEVERFicheObjet", UIParent)
+  f:SetSize(W, 78 + LINES * 16 + 74); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  if f.SetToplevel then f:SetToplevel(true) end
+  E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
+  f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetSize(32, 32); f.icon:SetPoint("TOPLEFT", 14, -12)
+  if f.icon.SetTexCoord then f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+  f.title = E.text(f, "GameFontNormal", 15, "bold"); f.title:SetPoint("LEFT", f.icon, "RIGHT", 10, 0); f.title:SetWidth(W - 110); f.title:SetJustifyH("LEFT")
+  f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
+  f.left, f.right, f.off = {}, {}, 0
+  for i = 1, LINES do
+    local l = E.text(f, "GameFontHighlightSmall", 12); l:SetPoint("TOPLEFT", 14, -54 - (i - 1) * 16); l:SetJustifyH("LEFT"); l:SetWordWrap(false)
+    local r = E.text(f, "GameFontHighlightSmall", 12); r:SetPoint("TOPRIGHT", -14, -54 - (i - 1) * 16); r:SetJustifyH("RIGHT"); r:SetWordWrap(false)
+    r:SetWidth((W - 28) * 0.55)
+    f.left[i], f.right[i] = l, r
+  end
+  f.none = E.text(f, "GameFontHighlight", 12); f.none:SetPoint("TOPLEFT", 14, -58); f.none:SetWidth(W - 28); f.none:SetJustifyH("LEFT")
+  f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 70)
+  f.noteLabel = E.text(f, "GameFontHighlightSmall", 11); f.noteLabel:SetPoint("BOTTOMLEFT", 14, 70); f.noteLabel:SetText(ns.FrEn("Ta note", "Your note"))
+  local eb = CreateFrame("EditBox", nil, f)
+  eb:SetSize(W - 28, 26); eb:SetPoint("BOTTOMLEFT", 14, 40); eb:SetAutoFocus(false); eb:SetMaxLetters(200)
+  if eb.SetFontObject then eb:SetFontObject("GameFontHighlightSmall") end
+  eb:SetTextInsets(8, 8, 0, 0)
+  f.noteBox = E.box(eb, "BACKGROUND", 6)
+  local function save() if shown then ns.SetItemNote(shown, eb:GetText()) end end
+  eb:SetScript("OnEnterPressed", function(self) save(); self:ClearFocus() end)
+  eb:SetScript("OnEscapePressed", function(self) self:SetText(shown and ns.ItemNote(shown) or ""); self:ClearFocus() end)
+  eb:SetScript("OnEditFocusLost", save)
+  f.note = eb
+  local function toggle(kind)
+    if not shown then return end
+    ns.ConfortMark(shown, mark(shown) ~= kind and kind or nil)
+    draw()
+  end
+  f.keep = E.makeButton(f, "", 130, 24, function() toggle("keep") end); f.keep:SetPoint("BOTTOMLEFT", 14, 10)
+  f.sell = E.makeButton(f, "", 130, 24, function() toggle("junk") end); f.sell:SetPoint("LEFT", f.keep, "RIGHT", 8, 0)
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 3; draw() end)
+  f:SetScript("OnHide", function() if shown and eb:HasFocus() then save(); eb:ClearFocus() end end)
+  f:Hide()
+  if UISpecialFrames then table.insert(UISpecialFrames, "FORGEVERFicheObjet") end
+  return f
+end
+ns._ItemSheet = function() return win, shown end -- (tests)
+
+-- what : numéro, lien ou nom ; sans rien, l'objet survolé
+function ns:ShowItemSheet(what)
+  local id, n
+  if what == nil or what == "" then
+    local ok, _, link = pcall(function() return GameTooltip:GetItem() end)
+    id = ok and ns.isStr(link) and tonumber(link:match("item:(%d+)")) or nil
+    if not id then ns.Notice(ns.FrEn("Survole un objet, ou écris /wfo objet suivi de son nom.", "Hover an item, or type /wfo item followed by its name.")) return end
+  else
+    id, n = ns.FindItem(what)
+    if not id then ns.Notice(ns.FrEn("Aucun objet de ce nom.", "No item by that name.")) return end
+    if (n or 0) > 1 then ns.Notice(string.format(ns.FrEn("%d objets portent ce nom : voici le plus proche.", "%d items match: here is the closest."), n)) end
+  end
+  if win and win:IsShown() and shown == id and (what == nil or what == "") then win:Hide() return end -- (même touche, même objet : fermée)
+  if not win then win = build() end
+  shown = id; win.off = 0
+  if ns.ItemUsesWarm then ns.ItemUsesWarm() end
+  if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  win:Show(); draw()
+  -- (objet pas encore chargé par le jeu : nom et lignes relus un instant après)
+  C_Timer.After(0.6, function() if win:IsShown() and shown == id then draw() end end)
+  return id
+end
+_G["BINDING_NAME_FORGEVER_ITEM"] = ns.FrEn("Fiche de l'objet survolé", "Sheet of the hovered item")

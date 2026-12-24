@@ -807,6 +807,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     printGameAPI(ns:CheckGameAPI())
   elseif cmd == "atelier" then -- prototype d'essai : personnage 3D de chaque race et sexe (CharacterStudio.lua)
     ns:ShowCharacterStudio()
+  elseif cmd == "objet" or cmd == "item" or cmd == "fiche" then -- (FicheObjet.lua)
+    if ns.ShowItemSheet then ns:ShowItemSheet(rest) end
   elseif cmd == "place" or cmd == "room" then -- (ConfortSacs.lua : faire de la place)
     if ns.ShowMakeRoom then ns:ShowMakeRoom() end
   elseif cmd == "captures" or cmd == "photos" or cmd == "screenshots" then -- (Captures.lua)

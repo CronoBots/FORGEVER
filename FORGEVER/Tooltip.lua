@@ -106,7 +106,7 @@ end
 
 -- Infobulles allégées (23/12/2026, « comment alléger la description d'un objet ») : une pièce sans intérêt pour ta spé tient
 -- en une ligne, une pièce moins bonne ne cite plus la meilleure du jeu. Maj enfoncée : tout le détail.
-local function isShort() return ns.ConfortOn and ns:ConfortOn("tipShort") and not (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
+local function isShort() return not ns._sheetAll and ns.ConfortOn and ns:ConfortOn("tipShort") and not (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
 -- Aucune stat, seulement un effet (carotte de monture, insigne JcJ) : la note ne sait rien en dire, et « inutile » serait faux
 -- (23/12/2026, capture : « les commentaires sont bizarres et inutiles »)
 local function onlyEffect(link)

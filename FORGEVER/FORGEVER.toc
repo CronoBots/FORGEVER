@@ -161,6 +161,7 @@ Hub.lua
 Export.lua
 Modules.lua
 Tooltip.lua
+FicheObjet.lua
 Overlays.lua
 SacsRubriques.lua
 SacsBanque.lua

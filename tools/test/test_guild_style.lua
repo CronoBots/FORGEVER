@@ -92,14 +92,15 @@ check("roue des réglages : sans texte", info("settings") == "")
 local G = ns:GuildDB()
 G.events = G.events or {}
 G.events.loin = { raid = "BWL", date = time() + 5 * 86400, signups = {} }
-G.events.pres = { raid = "MC", date = time() + 2 * 86400, signups = {} }
+local presAt = time() + 2 * 86400 -- (lu une seule fois : la minute peut changer pendant le test)
+G.events.pres = { raid = "MC", date = presAt, signups = {} }
 G.events.annule = { raid = "ZG", date = time() + 3600, cancel = true }
 ns:ShowHub("g:overview")
 check("gardé quelques secondes (rien n'est recompté à chaque clic)", info("g:events") == "Rien de prévu")
 local t0 = GetTime()
 GetTime = function() return t0 + 30 end
 ns:ShowHub("g:overview")
-check("sorties : la plus proche, sans les annulées", info("g:events"):find(date("%d/%m à %H:%M", time() + 2 * 86400), 1, true) ~= nil, info("g:events"))
+check("sorties : la plus proche, sans les annulées", info("g:events"):find(date("%d/%m à %H:%M", presAt), 1, true) ~= nil, info("g:events"))
 ns:GBank().contents["Banque de guilde"] = { items = {}, money = 12345678, t = time() }
 GetTime = function() return t0 + 60 end
 ns:ShowHub("g:overview")
