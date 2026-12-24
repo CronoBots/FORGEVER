@@ -406,13 +406,16 @@ end
 -- Seulement quand l'infobulle vient d'un de nos cadres (« WFO… ») ; ailleurs, et dès qu'elle se ferme, le fond du jeu.
 do
   local saved = setmetatable({}, { __mode = "k" })
+  -- (24/12/2026, « retire l'opacité dans cette fenêtre-là aussi » : la fenêtre du personnage et celle d'inspection,
+  -- où nos notes, étoiles et chiffres sont posés ; et nos fenêtres nommées « FORGEVER… »)
+  local FULL = { CharacterFrame = true, PaperDollFrame = true, InspectFrame = true, InspectPaperDollFrame = true }
   local function ours(tip)
     local o = tip.GetOwner and tip:GetOwner()
     for _ = 1, 16 do
       if type(o) ~= "table" then return false end
       if o ~= tip and saved[o] then return true end -- (infobulle de comparaison : comme celle qu'elle accompagne)
       local n = o.GetName and o:GetName()
-      if type(n) == "string" and n:find("^WFO") then return true end
+      if type(n) == "string" and (n:find("^WFO") or n:find("^FORGEVER") or FULL[n]) then return true end
       o = o.GetParent and o:GetParent()
     end
     return false
