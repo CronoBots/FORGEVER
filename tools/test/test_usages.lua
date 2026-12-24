@@ -81,5 +81,53 @@ OWN[264068] = 1
 check("ta commission l'attend", tip(7922):find("Pour ta commission d'artisan > 1 · +225", 1, true), tip(7922))
 ns:SetConfort("useProf", false); ns:SetConfort("useQuest", false); ns:SetConfort("crateTip", false)
 check("réglages coupés : plus rien", tip(765) == "", (tip(765)))
+
+-- Ce qui fait encore monter ton métier (24/12/2026) : étoffe de laine, Couture à 200 puis à 60
+do
+  ns:SetConfort("useProf", true); ns:SetConfort("useSkill", true); RunTimers()
+  local oldKnown = ns.RecipeKnown
+  ns.RecipeKnown = function() return false end
+  local s = ns.ItemSkillUse(2592, 197, 60)
+  check("laine, couture à 60 : rien de connu, des recettes à apprendre", s and s.up == 0 and s.learn >= 1, s and s.learn)
+  check("phrase : « N recettes à apprendre »", tostring(ns._SkillText(s)):find("apprendre", 1, true) ~= nil, ns._SkillText(s))
+  local s0 = ns.ItemSkillUse(2592, 197, 1)
+  check("couture à 1 : dit à partir de quelle compétence", s0 and s0.later and s0.later > 1 and tostring(ns._SkillText(s0)):find("dès " .. s0.later, 1, true) ~= nil, s0 and s0.later)
+  -- Une recette connue : orange à 60, grise à 300
+  ns.RecipeKnown = function() return true end
+  local k = ns.ItemSkillUse(2592, 197, 60)
+  check("recettes connues à 60 : elles donnent des points, la meilleure couleur d'abord", k and k.up >= 1 and k.best ~= nil and k.learn == 0, k and k.up)
+  check("phrase : « N donnent des points »", tostring(ns._SkillText(k)):find("donne", 1, true) ~= nil, ns._SkillText(k))
+  local g = ns.ItemSkillUse(2592, 197, 300)
+  check("à 300 : connues, plus de point", g and g.up == 0 and g.grey >= 1 and tostring(ns._SkillText(g)):find("plus de point", 1, true) ~= nil, g and g.up)
+  local t2 = tip(2592)
+  check("infobulle : la phrase suit ton métier", t2:find("Couture (", 1, true) ~= nil, t2)
+  ns:SetConfort("useProfFull", true); RunTimers()
+  check("une ligne par métier : la phrase à droite pour ton métier", tip(2592):find("|t Couture > .-point") ~= nil or tip(2592):find("|t Couture > .-donne") ~= nil, tip(2592))
+  ns:SetConfort("useProfFull", false); ns:SetConfort("useSkill", false); RunTimers()
+  check("option éteinte : plus de phrase", tip(2592):find("Couture (", 1, true) == nil, tip(2592))
+  ns.RecipeKnown = oldKnown
+  check("métier que tu n'as pas : rien", ns.ItemSkillUse(2592, 164) == nil)
+end
+
+-- « Aucun usage trouvé pour toi » : seulement quand on peut l'affirmer
+do
+  local old = C_Item.GetItemInfoInstant
+  local CLASS = { [4865] = 15, [2592] = 7, [777001] = 15, [4866] = 2 }
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, CLASS[id] or 15, 0 end
+  C_Item.GetItemSpell = function(id) return id == 4867 and "Ouvrir" or nil end
+  local ok, why = ns.ItemNoUse(4865)
+  check("objet divers sans quête ni métier : aucun usage", ok == true, why)
+  check("matériau d'un métier : pas de verdict", ns.ItemNoUse(2592) == false and (select(2, ns.ItemNoUse(2592)) == "usage" or select(2, ns.ItemNoUse(2592)) == "quête"), select(2, ns.ItemNoUse(2592)))
+  check("équipement : pas de verdict", select(2, ns.ItemNoUse(4866)) == "classe")
+  check("objet qui s'utilise : pas de verdict", select(2, ns.ItemNoUse(4867)) == "s'utilise")
+  check("objet propre à Forever : pas de verdict", select(2, ns.ItemNoUse(777001)) == "inconnu")
+  check("objet demandé par une quête : pas de verdict", select(2, ns.ItemNoUse(3853)) == "quête", select(2, ns.ItemNoUse(3853)))
+  check("option éteinte : rien dans l'infobulle", tip(4865):find("Aucun usage", 1, true) == nil)
+  ns:SetConfort("useNone", true); RunTimers()
+  check("option allumée : la ligne est écrite", tip(4865):find("Aucun usage trouvé pour toi", 1, true) ~= nil, tip(4865))
+  check("jamais sous un matériau utile", tip(2592):find("Aucun usage", 1, true) == nil)
+  ns:SetConfort("useNone", false)
+  C_Item.GetItemInfoInstant = old
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

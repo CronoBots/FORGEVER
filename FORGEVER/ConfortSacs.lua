@@ -8,6 +8,8 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin, une récompense ou un courrier ne rentre pas : d'abord ce qui libère une place sans rien perdre, puis tes objets les moins chers. Tu choisis.", def = false, ofa = "bagsFull" },
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
+  { key = "bagsUse", parent = "bagsFull", label = "Proposer d'abord d'apprendre ou d'équiper", desc = "Une recette que tu peux apprendre, un objet qui lance une quête, une pièce pour un emplacement vide : un clic et la case est libre.", def = true },
+  { key = "bagsSound", parent = "bagsFull", label = "Un son quand la fenêtre s'ouvre", desc = "Pour ne pas manquer un butin resté par terre.", def = false },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées ou abandonnées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
@@ -30,6 +32,20 @@ local QUEST, RECIPE, KEY, WEAPON, FISHING, AMMO = 12, 9, 13, 2, 20, 6
 -- Jamais proposés non plus (24/12/2026) : les munitions où qu'elles soient, ce qui s'ouvre (coffret, huître…), une
 -- pièce enchantée, un achat encore remboursable
 local function enchanted(link) local e = str(link) and tonumber(link:match("item:%d+:(%d+)")); return e ~= nil and e > 0 end
+-- Un jouet : la ligne « Jouet » de son infobulle (retenu par objet)
+local toys = {}
+local function toy(id, bag, slot)
+  if toys[id] ~= nil then return toys[id] end
+  local word, found = rawget(_G, "TOY"), false
+  local ok, data = pcall(function() return C_TooltipInfo.GetBagItem(bag, slot) end)
+  if ok and type(data) == "table" and str(word) then
+    for _, l in ipairs(type(data.lines) == "table" and data.lines or {}) do
+      if type(l) == "table" and l.leftText == word then found = true; break end
+    end
+    toys[id] = found
+  end
+  return found
+end
 local function refundable(bag, slot)
   local f = C_Container and C_Container.GetContainerItemPurchaseInfo
   local ok, p = pcall(f or function() end, bag, slot, false)
@@ -38,9 +54,9 @@ end
 
 local function details(link)
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local ok, name, _, quality, _, _, _, _, _, _, icon, sell, class, sub, _, _, set = pcall(f or function() end, link)
+  local ok, name, _, quality, _, _, _, _, _, loc, icon, sell, class, sub, _, _, set = pcall(f or function() end, link)
   if not (ok and str(name) and num(class)) then return nil end -- (pas encore connu du jeu : jamais proposé)
-  return { name = name, quality = num(quality) or 1, icon = icon, sell = num(sell) or 0, class = class, sub = num(sub), set = num(set) }
+  return { name = name, quality = num(quality) or 1, icon = icon, sell = num(sell) or 0, class = class, sub = num(sub), set = num(set), loc = str(loc) }
 end
 local function isQuest(bag, slot, id, class)
   local f = C_Container and C_Container.GetContainerItemQuestInfo
@@ -68,7 +84,7 @@ local function candidates()
     local d = details(i.hyperlink or id)
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
-    if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) then return end
+    if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) or toy(id, bag, slot) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
     -- Encore utile (composant de tes sorts, ton métier, ta caisse, une quête…) : jamais proposé ; un usage plus
     -- lointain (métier d'un autre personnage, familier) est dit sur la ligne
@@ -156,6 +172,59 @@ local function lossless()
 end
 ns._BagLossless = lossless -- (tests)
 
+-- Un guichet est ouvert (marchand, banque, courrier, échange, hôtel des ventes) : un clic sur un objet y ferait autre
+-- chose que l'utiliser
+local function counterOpen()
+  for _, n in ipairs({ "MerchantFrame", "BankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "AuctionFrame" }) do
+    local f = rawget(_G, n)
+    if type(f) == "table" and f.IsShown and f:IsShown() then return n end
+  end
+end
+-- Libérer une case en se servant de l'objet (24/12/2026) : une recette que tu peux apprendre maintenant, un objet qui
+-- lance une quête que tu n'as pas, une pièce déjà liée pour un emplacement vide. { kind = « use », verb, … } ; un seul
+-- exemplaire dans sa case (le reste d'une pile resterait là), jamais en combat ni devant un guichet.
+local function usable()
+  local out = {}
+  if not ns:ConfortOn("bagsUse") or ns.Restricted() or counterOpen() then return out end
+  local ranks
+  ns.ConfortEachBagSlot(function(i, bag, slot)
+    local id = num(i.itemID) or itemID(i.hyperlink)
+    if not id or i.isLocked or (num(i.stackCount) or 1) ~= 1 then return end
+    local d = details(i.hyperlink or id)
+    if not d then return end
+    local verb, why
+    if d.class == RECIPE and ns.RecipeTaughtBy then
+      local okS, spell = pcall(ns.RecipeTaughtBy, id)
+      local okE, e = pcall(function() return okS and spell and ns:RecipeBySpell(spell) end)
+      if okE and e then
+        ranks = ranks or ns:MyProfessionRanks() or {}
+        local rank = ranks[e.line]
+        if rank and rank >= (e.skill or 0) and not ns:RecipeKnown(e, ranks) then
+          verb, why = ns.FrEn("Apprendre", "Learn"), ns.FrEn("tu peux l'apprendre", "you can learn it")
+        end
+      end
+    else
+      local okQ, q = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+      local qid = okQ and type(q) == "table" and num(q.questID)
+      if qid and qid > 0 and not q.isActive then
+        local okD, done = pcall(function() return C_QuestLog.IsQuestFlaggedCompleted(qid) end)
+        if not (okD and done) then verb, why = ns.FrEn("Commencer", "Start"), ns.FrEn("lance une quête", "starts a quest") end
+      end
+    end
+    if not verb and i.isBound and d.loc and ns.LOC_SLOTS and ns.LOC_SLOTS[d.loc] then
+      local okU, can = pcall(function() return C_Item.IsUsableItem(id) end)
+      if not okU or can ~= false then
+        for _, s in ipairs(ns.LOC_SLOTS[d.loc]) do
+          if not GetInventoryItemID("player", s) then verb, why = ns.FrEn("Équiper", "Equip"), ns.FrEn("emplacement vide", "empty slot"); break end
+        end
+      end
+    end
+    if verb then out[#out + 1] = { kind = "use", verb = verb, why = why, id = id, bag = bag, slot = slot, n = 1, d = d, link = str(i.hyperlink) } end
+  end)
+  return out
+end
+ns._BagUsable = usable -- (tests)
+
 -- Butin resté dans la fenêtre : { slot, id, n, value, name }, le plus cher d'abord
 -- Butins qui n'ouvrent jamais la fenêtre (Réglages › Sacs pleins › Ne s'ouvre jamais pour)
 local function noOpen() local c = ns.ConfortChar(); c.bagsNoOpen = c.bagsNoOpen or {}; return c.bagsNoOpen end
@@ -203,6 +272,32 @@ local function throwAway(x)
 end
 
 -- Regrouper ou ranger : la pile est prise puis posée, case relue juste avant comme pour jeter. Rien n'est perdu.
+-- Devant un marchand, l'objet se vend au lieu d'être détruit : il reste rachetable
+local function sellIt(x)
+  local i = C_Container.GetContainerItemInfo(x.bag, x.slot)
+  if not i or i.isLocked or (num(i.itemID) or itemID(i.hyperlink)) ~= x.id or (num(i.stackCount) or 1) ~= x.n then return false end
+  if GetCursorInfo() then ClearCursor() end
+  C_Container.UseContainerItem(x.bag, x.slot)
+  return true
+end
+-- Le bouton du jeu qui se sert de l'objet : c'est ton clic qui l'utilise. Un seul, posé sur la première ligne.
+local useBtn
+local function armUse(row, x)
+  if InCombatLockdown and InCombatLockdown() then return false end
+  if not useBtn then
+    useBtn = CreateFrame("Button", "FORGEVERBagsFullUse", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    useBtn:SetFrameStrata("TOOLTIP"); useBtn:RegisterForClicks("LeftButtonUp"); useBtn:SetAttribute("useOnKeyDown", false)
+    useBtn:SetAttribute("type1", "item")
+  end
+  if not row then useBtn:Hide(); useBtn.x = false return true end
+  useBtn.x = x
+  useBtn:SetAttribute("item", "item:" .. x.id)
+  useBtn:ClearAllPoints(); useBtn:SetAllPoints(row.btn)
+  if useBtn.SetText then useBtn:SetText(x.verb) end
+  useBtn:Show()
+  return true
+end
+ns._BagUseButton = function() return useBtn end -- (tests)
 local function carry(x)
   if ns.Restricted() then ns.Notice("Attends la fin du combat.") return false end
   local i = C_Container.GetContainerItemInfo(x.bag, x.slot)
@@ -235,12 +330,17 @@ function drawFull()
   if not win then return end
   local loot = waiting()
   items = {}
+  -- (une seule ligne « apprendre, commencer, équiper » : le bouton du jeu est posé sur la première ligne)
+  local use = usable()[1]
+  if use then items[1] = use end
   for _, x in ipairs(lossless()) do items[#items + 1] = x end
   local first = #items
   for _, x in ipairs(candidates()) do items[#items + 1] = x end
   local hint = loot[1] and "À ramasser : " .. loot[1].name .. (loot[1].n > 1 and " x" .. loot[1].n or "")
     .. (loot[1].value > 0 and " (" .. ns.MoneyShort(loot[1].value) .. ")" or "") .. (#loot > 1 and " et " .. (#loot - 1) .. " de plus" or "") .. "." or ""
   local cheap = items[first + 1]
+  local shop = counterOpen() == "MerchantFrame"
+  local armed = false
   if loot[1] and not loot[1].quest and first == 0 and cheap and loot[1].value <= cheap.value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
   if outside and not loot[1] then
     hint = normalFree() > 0 and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
@@ -249,6 +349,12 @@ function drawFull()
   win.hint:SetText(hint)
   local E = ns.HubEnv
   win:List(items, function(r, x)
+    if x.kind == "use" then
+      r:Fill(x, { icon = x.d.icon, name = x.d.name, color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
+        info = "|cff59ff73" .. x.why .. "|r", button = x.verb, act = function() end })
+      if r == win.rows[1] then armed = armUse(r, x) end
+      return
+    end
     if x.kind then
       r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
         info = "|cff59ff73" .. (x.kind == "merge" and ns.FrEn("deux piles en une, rien n'est perdu", "two stacks into one, nothing lost")
@@ -258,13 +364,16 @@ function drawFull()
       return
     end
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
-      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""), button = sure.x == x and "Sûr ?" or "Jeter",
+      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""),
+      button = shop and ns.FrEn("Vendre", "Sell") or (sure.x == x and "Sûr ?" or "Jeter"),
       act = function()
+        if shop and counterOpen() == "MerchantFrame" then if sellIt(x) then again = true else drawFull() end return end
         if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(sure.x == x and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
   end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.")
+  if not armed then armUse(nil) end
 end
 local function showFull()
   local looting = (num(GetNumLootItems and GetNumLootItems()) or 0) > 0
@@ -279,9 +388,20 @@ local function showFull()
   end
   if not win then
     win = ns.ToolWindow("FORGEVERBagsFull", "Tes sacs sont pleins", 420, 78, 5, function() drawFull() end)
-    win.moved = false
+    -- (posée ailleurs par le joueur : elle y revient les fois suivantes, d'une séance à l'autre)
+    local c = ns.ConfortChar()
+    local at = type(c.bagsFullAt) == "table" and c.bagsFullAt or nil
+    win.moved = at ~= nil
+    if at and num(at[1]) and num(at[2]) then win:ClearAllPoints(); win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at[1], at[2]) end
     win:HookScript("OnDragStart", function(self) self.moved = true end)
+    local function keep(self)
+      local x, y = num(self:GetLeft()), num(self:GetTop())
+      if self.moved and x and y then ns.ConfortChar().bagsFullAt = { math.floor(x), math.floor(y) } end
+    end
+    win:HookScript("OnDragStop", keep); win:HookScript("OnMouseUp", keep)
+    win:HookScript("OnHide", function() if useBtn and not (InCombatLockdown and InCombatLockdown()) then useBtn:Hide() end end)
   end
+  if not win:IsShown() and ns:ConfortOn("bagsSound") and PlaySound then pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.TELL_MESSAGE or 3081, "Master") end
   -- À côté du butin, tant que le joueur ne l'a pas posée ailleurs
   if not win.moved and type(LootFrame) == "table" and LootFrame:IsShown() then
     win:ClearAllPoints(); win:SetPoint("TOPLEFT", LootFrame, "TOPRIGHT", 12, 0)

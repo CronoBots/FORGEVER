@@ -9,6 +9,8 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useQuest", label = "Les quêtes qui le demandent", desc = "Celle de ton journal, sinon celles que tu pourras faire. Les quêtes déjà rendues n'y sont plus.", def = false },
   { key = "useProf", label = "Les métiers qui s'en servent", desc = "En vert, les tiens. Le nom de ton autre personnage quand c'est lui qui a le métier.", def = false },
   { key = "useProfFull", parent = "useProf", label = "Une ligne par métier", desc = "Chaque métier sur sa ligne, avec son icône et le nombre de recettes qui s'en servent. Éteint : tout tient sur une ligne.", def = false },
+  { key = "useSkill", parent = "useProf", label = "Ce qui fait encore monter ton métier", desc = "Pour tes métiers : combien de recettes donnent encore des points avec cet objet, à apprendre, ou à partir de quelle compétence.", def = false },
+  { key = "useNone", label = "Dire quand un objet ne sert à rien", desc = "« Aucun usage trouvé pour toi » sous un objet qui ne sert à aucune quête, aucun métier, aucun sort. Jamais dit d'un objet que l'addon ne connaît pas assez.", def = false },
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
@@ -73,6 +75,7 @@ end
 ---------------------------------------------------------------------------
 -- (lu dans les lignes de données : le livre des métiers, 4 Mo, n'est fait qu'à l'ouverture de sa page)
 local uses, built = {}, 0
+local detail = {} -- objet → { [métier] = { sort, compétence pour l'apprendre, jaune à, gris à, sort, … } } (à plat : peu de mémoire)
 local function buildNext()
   built = built + 1
   local l = ns.RECIPE_LINES[built]
@@ -82,17 +85,29 @@ local function buildNext()
     local s, list = raw:match("^(%d+)|.*|([^|]*)$")
     if s then reag[s] = list end
   end
+  local tiers = {}
+  for _, raw in ipairs((ns.RECIPE_DETAILS or {})[line] or {}) do
+    local s, y, gr = raw:match("^(%d+)|[^|]*|(%d*)|(%d*)|")
+    if s then tiers[s] = { tonumber(y) or 0, tonumber(gr) or 0 } end
+  end
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
   for _, raw in ipairs((ns.RECIPES or {})[line] or {}) do
     -- sort | … | rang (8e champ) | … | camp (10e) : ni les rangs de métier, ni les recettes de l'autre camp
-    local s, rank, side = raw:match("^(%d+)|[^|]*|[^|]*|[^|]*|[^|]*|[^|]*|[^|]*|([^|]*)|[^|]*|([^|]*)|")
+    local s, need, rank, side = raw:match("^(%d+)|([^|]*)|[^|]*|[^|]*|[^|]*|[^|]*|[^|]*|([^|]*)|[^|]*|([^|]*)|")
     if s and rank == "" and (side == "" or not fac or side == fac) and reag[s] then
+      local tr = tiers[s] or { 0, 0 }
       for id in reag[s]:gmatch("(%d+):%d+") do
         id = tonumber(id)
         local u = uses[id]
         if not u then u = {}; uses[id] = u end
         u[line] = (u[line] or 0) + 1
+        local d = detail[id]
+        if not d then d = {}; detail[id] = d end
+        local t = d[line]
+        if not t then t = {}; d[line] = t end
+        local k = #t
+        t[k + 1], t[k + 2], t[k + 3], t[k + 4] = tonumber(s), tonumber(need) or 0, tr[1], tr[2]
       end
       reag[s] = nil
     end
@@ -101,6 +116,7 @@ local function buildNext()
 end
 ns._ItemUses = uses -- (tests)
 ns.ConfortWhen("useProf", function(on) if on and built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end)
+ns.ConfortWhen("useNone", function(on) if on and built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end)
 -- Métiers de tes personnages : [métier] = { toi = vrai, qui = { noms } }
 local function mine()
   local t = {}
@@ -126,14 +142,53 @@ function ns.ItemProfessions(id)
   table.sort(out, function(a, b) if rank(a) ~= rank(b) then return rank(a) < rank(b) end if a.n ~= b.n then return a.n > b.n end return a.line < b.line end)
   return out
 end
+-- Ce que cet objet fait encore pour un de TES métiers (24/12/2026) : { up = recettes connues qui donnent des points,
+-- best = « orange », « yellow » ou « green », grey = connues qui n'en donnent plus, learn = à apprendre dès maintenant
+-- et qui en donneraient, later = la plus petite compétence qui ouvre une recette de plus }
+function ns.ItemSkillUse(id, line, rank)
+  local t = detail[id] and detail[id][line]
+  rank = rank or (ns:MyProfessionRanks() or {})[line]
+  if not (t and ns.isNum(rank)) then return nil end
+  local out = { up = 0, grey = 0, learn = 0 }
+  local ORDER = { orange = 1, yellow = 2, green = 3 }
+  local ranks = { [line] = rank }
+  for i = 1, #t, 4 do
+    local spell, need, y, gr = t[i], t[i + 1], t[i + 2], t[i + 3]
+    local g = math.floor((y + gr) / 2)
+    local tier = gr > 0 and (rank < y and "orange" or rank < g and "yellow" or rank < gr and "green" or "grey") or nil
+    local ok, e = pcall(ns.RecipeBySpell, ns, spell)
+    local known = ok and e and ns:RecipeKnown(e, ranks) or false
+    if known then
+      if tier and tier ~= "grey" then
+        out.up = out.up + 1
+        if not out.best or ORDER[tier] < ORDER[out.best] then out.best = tier end
+      else out.grey = out.grey + 1 end
+    elseif need > rank then
+      if not out.later or need < out.later then out.later = need end
+    elseif tier ~= "grey" then out.learn = out.learn + 1 end
+  end
+  return out
+end
+local TIER_HEX = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40bf40" }
+-- La phrase courte : « 3 donnent des points », « 2 à apprendre », « dès 250 », « plus de point »
+local function skillText(s)
+  if not s then return nil end
+  if s.up > 0 then return TIER_HEX[s.best] .. ns.N(s.up, ns.FrEn("donne des points", "gives skill"), ns.FrEn("donnent des points", "give skill")) .. "|r" end
+  if s.learn > 0 then return "|cff66ccff" .. ns.N(s.learn, ns.FrEn("recette à apprendre", "recipe to learn"), ns.FrEn("recettes à apprendre", "recipes to learn")) .. "|r" end
+  if s.later then return "|cffff5555" .. string.format(ns.FrEn("dès %d de compétence", "from skill %d"), s.later) .. "|r" end
+  if s.grey > 0 then return "|cff9a9a9a" .. ns.FrEn("plus de point à gagner", "no more skill to gain") .. "|r" end
+end
+ns._SkillText = skillText -- (tests)
 local function profLine(tip, id, head)
   local l = ns.ItemProfessions(id)
   if #l == 0 then return end
+  local skill = ns:ConfortOn("useSkill")
   local t = {}
   for i, x in ipairs(l) do
     if i > 3 then t[#t] = t[#t] .. " |cff9a9a9a+" .. (#l - 3) .. "|r" break end
     local name = ns.RecipeLineLabel(x.line)
-    t[i] = x.you and "|cff59ff73" .. name .. "|r" or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
+    local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
+    t[i] = x.you and "|cff59ff73" .. name .. "|r" .. (st and " (" .. st .. ")" or "") or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
   end
   head()
   -- (au choix : une ligne par métier, avec son icône et le nombre de recettes ; demande du 24/12/2026)
@@ -142,8 +197,9 @@ local function profLine(tip, id, head)
       if i > 4 then tip:AddLine("|cff9a9a9a" .. string.format(ns.FrEn("et %d autres métiers", "and %d more professions"), #l - 4) .. "|r") break end
       local color = x.you and "|cff59ff73" or #x.who > 0 and "|cffffffff" or "|cff9a9a9a"
       local who = not x.you and #x.who > 0 and " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")" or ""
+      local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
       tip:AddDoubleLine("|T" .. ns.RecipeLineIcon(x.line) .. ":14:14:0:0:64:64:5:59:5:59|t " .. color .. ns.RecipeLineLabel(x.line) .. who .. "|r",
-        color .. ns.N(x.n, ns.FrEn("recette", "recipe"), ns.FrEn("recettes", "recipes")) .. "|r", 1, 1, 1, 1, 1, 1)
+        st or (color .. ns.N(x.n, ns.FrEn("recette", "recipe"), ns.FrEn("recettes", "recipes")) .. "|r"), 1, 1, 1, 1, 1, 1)
     end
     return
   end
@@ -249,6 +305,34 @@ function ns.ItemStrongReason(id) for _, r in ipairs(ns.ItemReasons(id)) do if r[
 -- (les métiers se lisent un à un après la connexion : lancé aussi pour les avertissements)
 function ns.ItemUsesWarm() if built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end
 
+-- « Aucun usage trouvé pour toi » (24/12/2026) : seulement quand on peut l'affirmer. Il faut que les métiers soient
+-- tous lus et les quêtes connues (module Quêtes), que l'objet soit un simple objet (ni équipement, ni consommable, ni
+-- sac, ni recette, ni clé, ni munition, ni objet de quête, ni rien qui s'ouvre ou s'utilise) et qu'il ne soit pas propre à Forever
+-- (nos quêtes viennent surtout de Classic). Renvoie vrai, ou faux avec la raison (tests).
+local PLAIN = { [7] = true, [15] = true } -- artisanat, divers
+function ns.ItemNoUse(id, link)
+  id = tonumber(id)
+  if not id then return false, "id" end
+  if built <= #ns.RECIPE_LINES then return false, "métiers" end
+  if not (ns._QuestLib and ns.ITEM_QUESTS) then return false, "quêtes" end
+  local f = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+  local ok, _, _, _, _, _, class = pcall(f or function() end, id)
+  if not ok or not PLAIN[class] then return false, "classe" end
+  if (ns.QUEST_ITEMS or {})[id] or (ns.ITEM_QUESTS or {})[id] then return false, "quête" end
+  local okS, spell = pcall(function() return C_Item.GetItemSpell and C_Item.GetItemSpell(id) end)
+  if okS and spell then return false, "s'utilise" end
+  -- (objet ajouté par Forever : nos quêtes viennent surtout de Classic, on ne peut pas affirmer qu'il ne sert à rien)
+  if id >= 200000 then return false, "inconnu" end
+  if #ns.ItemReasons(id) > 0 or uses[id] then return false, "usage" end
+  if ns.CrateGood and ns.CrateGood(id) then return false, "usage" end
+  return true
+end
+local function noneLine(tip, id, head, link)
+  if not ns.ItemNoUse(id, link) then return end
+  head()
+  tip:AddLine("|cff9a9a9a" .. ns.FrEn("Aucun usage trouvé pour toi", "No use found for you") .. "|r")
+end
+
 local function classLine(tip, id, head)
   local kind, others = ns.ClassItem(id)
   if kind then head(); line(tip, kind == TOOL and "Outil de" or "Composant de", "|cff59ff73" .. ns.Tr("tes sorts") .. "|r")
@@ -276,6 +360,7 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   if ns:ConfortOn("useAlt") then altLine(tip, id, head, bound) end
   crateLine(tip, id, head)
   goodLine(tip, id, head)
+  if ns:ConfortOn("useNone") then noneLine(tip, id, head) end
 end)
 
 -- Infobulle d'un grimoire (démoniste), comme What's Training chez le marchand : le sort qu'il enseigne à quel démon,

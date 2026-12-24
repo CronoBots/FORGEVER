@@ -9,13 +9,19 @@ local hub
 check("module chargé, page allumée", ns.BisBoard ~= nil and ns.PageOn("bis") == true)
 check("ns:BisSpecs (infobulle) toujours là", type(ns.BisSpecs) == "function")
 local specs, bad, empty, slow = 0, nil, nil, 0
+local slowKey, slowList, ref = nil, nil, nil
+-- (l'horloge de Windows compte aussi le temps pris par les autres tests lancés en même temps : une boucle témoin,
+-- mesurée au même moment, dit de combien la machine est ralentie)
+local function witness() local t = os.clock(); local x = 0; for i = 1, 3000000 do x = x + i % 7 end return os.clock() - t end
+ref = witness()
 for key, p in pairs(ns.PROFILES) do
   if p.class then
     specs = specs + 1
     for _, l in ipairs(ns.BIS_LISTS) do
       local t = os.clock()
       local b = ns.BisBoard(key, l[1])
-      slow = math.max(slow, os.clock() - t)
+      local took = os.clock() - t
+      if took > slow then slow, slowKey, slowList = took, key, l[1] end
       if #b.rows == 0 and l[1] ~= "pvp" then empty = key .. " " .. l[1] end
       for _, r in ipairs(b.rows) do
         local seen = {}
@@ -33,7 +39,9 @@ for key, p in pairs(ns.PROFILES) do
 end
 check("toutes les spés (" .. specs .. ") × 7 listes : objets portables, du bon camp, sans doublon, 5 au plus", specs >= 30 and not bad, bad)
 check("aucune liste vide hors JcJ", not empty, empty)
-check("calcul le plus long sous 80 ms", slow < 0.08, string.format("%.0f ms", slow * 1000))
+local load = math.max(1, witness() / math.max(ref, 1e-6), ref / 0.02)
+print(string.format("  (le plus long : %.0f ms, %s %s ; témoin %.0f ms, ralentissement ×%.1f)", slow * 1000, tostring(slowKey), tostring(slowList), ref * 1000, load))
+check("calcul le plus long sous 80 ms (à machine libre)", slow < 0.08 * load, string.format("%.0f ms, ×%.1f", slow * 1000, load))
 -- Classement des guides : l'ordre de la liste, premier portable en tête
 local b = ns.BisBoard("WARRIOR_FURY", "pre")
 local want

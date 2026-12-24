@@ -20,6 +20,8 @@ issecretvalue = function(v) return rawequal(v, SECRET) end
 function MockFrame:UnregisterEvent(e) self._events[e] = nil end
 function MockFrame:UnregisterAllEvents() self._events = {} end
 function MockFrame:GetLeft() return 100 end
+function MockFrame:SetAttribute(k, v) self._attr = self._attr or {}; self._attr[k] = v end
+function MockFrame:GetAttribute(k) return self._attr and self._attr[k] end
 function MockFrame:GetTop() return 500 end
 function MockFrame:GetWidth() return 236 end
 function MockFrame:GetHeight() return 48 end
@@ -551,6 +553,68 @@ do
   while #DELETED > before do DELETED[#DELETED] = nil end
   BAGS = keep
   C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem = oldSlots, oldFree, oldPick
+end
+-- Se servir de l'objet pour libérer la case : apprendre, commencer une quête, équiper ; jouets ; vente chez le marchand
+do
+  local keep = BAGS
+  BAGS = { [0] = {} }
+  ITEMS[320] = { "Patron appris", 1, 30, 9, 2, 0 }; ITEMS[321] = { "Lettre", 1, 0, 12, 0, 0 }; ITEMS[322] = { "Anneau", 1, 40, 4, 0, 0 }; ITEMS[323] = { "Jouet", 1, 60, 15, 0, 0 }
+  put(1, 320); put(2, 321); put(3, 322, 1, true); put(4, 323); put(5, 100, 2)
+  local oldInfo, oldQ, oldInv = C_Item.GetItemInfo, C_Container.GetContainerItemQuestInfo, GetInventoryItemID
+  C_Item.GetItemInfo = function(x)
+    local a, b2, c2, d2, e2, f2, g2, h2 = oldInfo(x)
+    local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
+    return a, b2, c2, d2, e2, f2, g2, h2, id == 322 and "INVTYPE_FINGER" or "", select(10, oldInfo(x))
+  end
+  C_Container.GetContainerItemQuestInfo = function(_, s2) return { isQuestItem = s2 == 2, questID = s2 == 2 and 4321 or nil, isActive = false } end
+  local RING = { [11] = 1 }
+  GetInventoryItemID = function(_, slot) return RING[slot] end
+  local oldTaught, oldBy, oldRanks, oldKnown = ns.RecipeTaughtBy, ns.RecipeBySpell, ns.MyProfessionRanks, ns.RecipeKnown
+  local KNOWN = false
+  ns.RecipeTaughtBy = function(id) return id == 320 and 9001 or nil end
+  ns.RecipeBySpell = function(_, sp) return sp == 9001 and { line = 197, skill = 100, spell = 9001 } or nil end
+  ns.MyProfessionRanks = function() return { [197] = 150 } end
+  ns.RecipeKnown = function() return KNOWN end
+  C_TooltipInfo.GetBagItem = function(_, s2) return { lines = { { leftText = "x" }, { leftText = s2 == 4 and TOY or "y" } } } end
+  TOY = "Jouet"
+  local u = ns._BagUsable()
+  local by = {}; for _, x in ipairs(u) do by[x.id] = x.verb end
+  check("recette apprenable : « Apprendre » ; objet qui lance une quête : « Commencer » ; anneau lié, un doigt vide : « Équiper »",
+    by[320] == "Apprendre" and by[321] == "Commencer" and by[322] == "Équiper", tostring(by[320]) .. " " .. tostring(by[321]) .. " " .. tostring(by[322]))
+  KNOWN = true; RING[12] = 1
+  check("recette déjà connue, les deux doigts pris : plus proposés", (function() for _, x in ipairs(ns._BagUsable()) do if x.id ~= 321 then return false end end return true end)())
+  KNOWN = false
+  COMBAT = true; check("en combat : aucune ligne « se servir »", #ns._BagUsable() == 0); COMBAT = false
+  MerchantFrame = CreateFrame("Frame"); MerchantFrame:Show()
+  check("devant un marchand : aucune ligne « se servir » (le clic vendrait)", #ns._BagUsable() == 0)
+  local c = {}; for _, x in ipairs(ns._BagCandidates()) do c[x.id] = true end
+  check("un jouet n'est jamais proposé à jeter", not c[323] and c[100])
+  -- Devant le marchand, « Vendre » au lieu de « Jeter »
+  local SOLD = {}
+  C_Container.UseContainerItem = function(bg, s2) SOLD[#SOLD + 1] = BAGS[bg][s2].itemID; BAGS[bg][s2] = nil end
+  for s2 = 6, 16 do put(s2, 101, 1) end
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  local w3 = ns._BagsFull()
+  local sellRow; for _, r in ipairs(rows(w3)) do if not r.x.kind and r.x.id == 100 then sellRow = r end end
+  local before = #DELETED
+  check("marchand ouvert : le bouton dit « Vendre »", sellRow and sellRow.btn.text:GetText() == "Vendre", sellRow and sellRow.btn.text:GetText())
+  if sellRow then click(sellRow.btn) end
+  check("clic : vendu, pas détruit", SOLD[1] == 100 and #DELETED == before)
+  MerchantFrame:Hide()
+  FireEvent("BAG_UPDATE_DELAYED"); pass(1)
+  LOOT = true; put(5, 100, 2); FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  local first = rows(w3)[1]
+  check("hors marchand : la ligne « se servir » vient en premier, avec le bouton du jeu posé dessus", first and first.x.kind == "use"
+    and ns._BagUseButton() and ns._BagUseButton():IsShown() and ns._BagUseButton().x == first.x, first and first.x.kind)
+  check("le bouton du jeu utilise cet objet-là", ns._BagUseButton():GetAttribute("item") == "item:" .. first.x.id and ns._BagUseButton():GetAttribute("type1") == "item")
+  LOOT = false; FireEvent("LOOT_CLOSED"); pass(1)
+  for _, fn in ipairs(w3._hooks.OnHide or {}) do fn(w3) end -- (le banc d'essai ne prévient pas quand une fenêtre se cache)
+  check("fenêtre fermée : le bouton du jeu aussi", not ns._BagUseButton():IsShown())
+  ns:SetConfort("bagsUse", false); check("option éteinte : aucune ligne « se servir »", #ns._BagUsable() == 0); ns:SetConfort("bagsUse", true)
+  BAGS = keep
+  C_Item.GetItemInfo, C_Container.GetContainerItemQuestInfo, GetInventoryItemID = oldInfo, oldQ, oldInv
+  ns.RecipeTaughtBy, ns.RecipeBySpell, ns.MyProfessionRanks, ns.RecipeKnown = oldTaught, oldBy, oldRanks, oldKnown
+  C_TooltipInfo.GetBagItem = function() return { lines = {} } end
 end
 -- Avant de détruire : une note sous la fenêtre du jeu dit à quoi l'objet sert encore
 ns:SetConfort("destroyWarn", true)

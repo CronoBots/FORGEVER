@@ -376,6 +376,7 @@ local function taughtBy(id)
   end
   return taught[id]
 end
+ns.RecipeTaughtBy = taughtBy
 local function recipeLines(tooltip, id, _, head)
   if not ns:ConfortOn("recipeTip") then return end
   local f = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
