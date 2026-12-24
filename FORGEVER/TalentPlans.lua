@@ -7,8 +7,11 @@ local ADDON, ns = ...
 --    où chaque point se prend en découle (le premier au niveau 10).
 --  * Règles du jeu : 51 points, 5 points par rangée dans l'arbre, prérequis au rang maximum. Chaque étape de la suite
 --    doit les respecter (on ne retire pas un point dont d'autres dépendent).
---  * Codes de build : liens de talentsforever.com et wowforevertalents.com, et notre texte « FORGEVER1:… » (un
---    chiffre par talent, dans l'ordre arbre, rangée, colonne ; arbres séparés par « - »).
+--  * Codes de build : liens de talentsforever.com, de wowforevertalents.com et de Wowhead (talent-calc), et notre
+--    texte « FORGEVER2:… » (un chiffre par talent, dans l'ordre arbre, rangée, colonne ; arbres séparés par « - » ; puis
+--    l'ordre des points : pour chacun, le numéro de l'arbre et la lettre du talent). L'ancien « FORGEVER1:… », sans
+--    ordre, se lit toujours. Le format des liens Wowhead est celui de son calculateur Classic (chiffres par arbre) :
+--    le site refuse les lectures automatiques, il n'a pas pu être relu pour Forever (24/12/2026).
 --  * Rien n'est jamais appris dans le jeu : le plan sert de modèle.
 
 local MAX_POINTS = 51
@@ -202,17 +205,28 @@ function ns.TalentPlanCode(token)
     for k, e in ipairs(codeList(trees, tab)) do d[k] = tostring(r[e.code] or 0); n = n + (r[e.code] or 0) end
     parts[tab] = (table.concat(d):gsub("0+$", "")); sums[tab] = n
   end
-  return string.format("FORGEVER1:%s:%d/%d/%d:%s", token, sums[1], sums[2], sums[3], table.concat(parts, "-"))
+  -- L'ordre des points (24/12/2026) : arbre (1 à 3) et lettre du talent dans son arbre, point après point
+  local at, seq = {}, {}
+  for tab = 1, 3 do for k, e in ipairs(codeList(trees, tab)) do at[e.code] = tab .. string.char(96 + k) end end
+  for i, c in ipairs(plan.order) do seq[i] = at[c] or "" end
+  return string.format("FORGEVER2:%s:%d/%d/%d:%s:%s", token, sums[1], sums[2], sums[3], table.concat(parts, "-"), table.concat(seq))
 end
--- Texte collé → classe, { [code] = rang } ; ou nil, raison
+-- Texte collé → classe, { [code] = rang }, et l'ordre des points quand le texte le donne ; ou nil, raison
 function ns.TalentParseBuild(text)
   text = ns.isStr(text) and text:gsub("%s", "") or ""
-  local token, codes
+  local token, codes, seq
   local own = text:match("^FORGEVER1:(.+)$") or text:match("^OFA1:(.+)$")
-  if own then
+  local own2 = text:match("^FORGEVER2:(.+)$")
+  if own2 then
+    local parts = {}
+    for p in (own2 .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = p end
+    token, codes, seq = parts[1], parts[3], parts[4]
+  elseif own then
     local parts = {}
     for p in (own .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = p end
     token, codes = parts[1], parts[#parts]
+  elseif text:lower():find("wowhead.com", 1, true) and text:lower():find("talent-calc/", 1, true) then
+    token, codes = text:lower():match("talent%-calc/(%a+)/([%d%-]+)")
   elseif text:lower():find("wowforevertalents", 1, true) then
     token = text:lower():match("wowforevertalents%.com/(%a+)")
     codes = text:match("[?&][tT]=([%w%-]+)")
@@ -220,8 +234,8 @@ function ns.TalentParseBuild(text)
   elseif text:lower():find("talentsforever", 1, true) then
     token, codes = text:lower():match("talentsforever%.com/(%a+)/%d+/([%w%-]+)")
   else
-    return nil, ns.FrEn("Colle un lien de talentsforever.com ou de wowforevertalents.com, ou un texte de build de FORGEVER.",
-      "Paste a talentsforever.com or wowforevertalents.com link, or a FORGEVER build text.")
+    return nil, ns.FrEn("Colle un lien de talentsforever.com, de wowforevertalents.com ou de Wowhead, ou un texte de build de FORGEVER.",
+      "Paste a talentsforever.com, wowforevertalents.com or Wowhead link, or a FORGEVER build text.")
   end
   token = token and token:upper()
   local trees = token and ns.TalentClassTrees(token)
@@ -243,7 +257,23 @@ function ns.TalentParseBuild(text)
   end
   if total > MAX_POINTS then return nil, ns.FrEn("Ce build a plus de 51 points.", "This build has more than 51 points.") end
   if not check(trees, ranks) then return nil, wrong end
-  return token, ranks
+  -- L'ordre des points, s'il est donné et qu'il dit bien ces rangs ; sinon il est refait (arbre par arbre)
+  local order
+  if ns.isStr(seq) and seq ~= "" then
+    local lists, got = { codeList(trees, 1), codeList(trees, 2), codeList(trees, 3) }, {}
+    order = {}
+    for tab, letter in seq:gmatch("([1-3])(%l)") do
+      local e = lists[tonumber(tab)][letter:byte() - 96]
+      if not e then order = nil break end
+      order[#order + 1] = e.code; got[e.code] = (got[e.code] or 0) + 1
+    end
+    if order and #order * 2 ~= #seq then order = nil end
+    if order then
+      for c, n in pairs(ranks) do if got[c] ~= n then order = nil break end end
+      if order then for c in pairs(got) do if not ranks[c] then order = nil break end end end
+    end
+  end
+  return token, ranks, order
 end
 -- Rangs → suite de points possible : arbre par arbre, rangée par rangée
 local function orderFrom(trees, ranks)
@@ -256,10 +286,11 @@ local function orderFrom(trees, ranks)
   return order
 end
 -- Remplace le plan ouvert par ces rangs : true, ou false et la raison
-function ns.TalentPlanSet(token, ranks)
+function ns.TalentPlanSet(token, ranks, given)
   local trees = ns.TalentClassTrees(token)
   if not trees then return false end
-  local order = orderFrom(trees, ranks)
+  -- (l'ordre du build importé est gardé quand il respecte les règles ; sinon arbre par arbre)
+  local order = type(given) == "table" and orderOK(trees, given) and given or orderFrom(trees, ranks)
   if not orderOK(trees, order) then return false, ns.FrEn("Ce build ne respecte pas les règles des talents.", "This build breaks the talent rules.") end
   ns.TalentPlanOf(token).order = order
   return true
@@ -268,8 +299,12 @@ end
 function ns.TalentMineByCode(token)
   local _, mine = UnitClass("player")
   if token ~= mine or not ns.TalentTrees then return nil end
-  local trees, client = ns.TalentClassTrees(token), ns:TalentTrees()
-  if not trees or not client or #client == 0 then return nil end
+  return ns.TalentRanksByCode(token, ns:TalentTrees())
+end
+-- Des arbres lus dans le jeu (les tiens, ou ceux d'un joueur inspecté), rangés comme le plan
+function ns.TalentRanksByCode(token, client)
+  local trees = ns.TalentClassTrees(token)
+  if not trees or type(client) ~= "table" or #client == 0 then return nil end
   local out, found = {}, 0
   for ti = 1, 3 do
     for _, c in ipairs(client[ti] and client[ti].talents or {}) do

@@ -57,14 +57,16 @@ local function entryInfo(config, entryID)
   return name, icon, spell
 end
 
-function ns:TraitTrees()
+-- cfg, ids : une autre configuration que la tienne (celle d'un joueur inspecté) et ses arbres quand le jeu ne les dit pas
+function ns:TraitTrees(cfg, ids)
   if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
-  local config = traitConfig()
+  local config = cfg or traitConfig()
   if not config then return nil end
   local ci = call(C_Traits.GetConfigInfo, config)
-  if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return nil end
+  local treeIDs = type(ci) == "table" and type(ci.treeIDs) == "table" and #ci.treeIDs > 0 and ci.treeIDs or (cfg and ids) or nil
+  if type(treeIDs) ~= "table" then return nil end
   local nodes, treeID = {}, nil
-  for _, tid in ipairs(ci.treeIDs) do
+  for _, tid in ipairs(treeIDs) do
     for _, id in ipairs(call(C_Traits.GetTreeNodes, tid) or {}) do
       local ni = call(C_Traits.GetNodeInfo, config, id)
       if type(ni) == "table" and ni.ID and ni.ID ~= 0 and ni.posX and ni.posY and ni.isVisible ~= false then

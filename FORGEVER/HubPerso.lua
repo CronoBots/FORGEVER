@@ -1913,17 +1913,20 @@ local function talentPlanPage()
   local mine = ns.TalentMineByCode(token)
   local acts = { { "import", ns.FrEn("Importer un build…", "Import a build…") }, { "export", ns.FrEn("Copier ce plan", "Copy this plan") } }
   if mine then acts[#acts + 1] = { "mine", ns.FrEn("Reprendre mes talents", "Use my talents") } end
+  -- (24/12/2026) les talents du dernier joueur inspecté, le temps de la session
+  local seen = ns.InspectedTalents and ns.InspectedTalents()
+  if seen then acts[#acts + 1] = { "seen", string.format(ns.FrEn("Reprendre les talents de %s", "Use %s's talents"), seen.name) } end
   acts[#acts + 1] = { "clear", ns.FrEn("Effacer ce plan", "Clear this plan") }
   toolButton(4, "Build ▾", 90, function(self)
     openChoiceMenu(self, acts, function(k)
       if k == "import" then
-        ns.Ask({ text = ns.FrEn("Colle ici un lien de talentsforever.com ou de wowforevertalents.com, ou un texte de build (Ctrl+V).",
-            "Paste a talentsforever.com or wowforevertalents.com link, or a build text (Ctrl+V)."), edit = "", max = 0,
+        ns.Ask({ text = ns.FrEn("Colle ici un lien de talentsforever.com, de wowforevertalents.com ou de Wowhead, ou un texte de build (Ctrl+V).",
+            "Paste a talentsforever.com, wowforevertalents.com or Wowhead link, or a build text (Ctrl+V)."), edit = "", max = 0,
           accept = ns.FrEn("Importer", "Import"), onAccept = function(t)
-            local cls, ranks = ns.TalentParseBuild(t)
+            local cls, ranks, order = ns.TalentParseBuild(t)
             if not cls then ns.Notice(ranks) return end
             hub.talClass = cls
-            local ok, why = ns.TalentPlanSet(cls, ranks)
+            local ok, why = ns.TalentPlanSet(cls, ranks, order)
             if not ok then ns.Notice(why) return end
             ns.Notice(string.format(ns.FrEn("Build importé dans le plan %d (%s).", "Build imported into plan %d (%s)."), ns.TalentPlanSlot(cls), className(cls)))
             ns:ShowHub("talents")
@@ -1933,6 +1936,12 @@ local function talentPlanPage()
       elseif k == "mine" then
         local ok, why = ns.TalentPlanSet(token, mine)
         if not ok then ns.Notice(why) end
+        ns:ShowHub("talents")
+      elseif k == "seen" then
+        hub.talClass = seen.token
+        local ok, why = ns.TalentPlanSet(seen.token, seen.ranks)
+        if not ok then ns.Notice(why)
+        else ns.Notice(string.format(ns.FrEn("Talents de %s repris dans le plan %d (%s).", "%s's talents copied into plan %d (%s)."), seen.name, ns.TalentPlanSlot(seen.token), className(seen.token))) end
         ns:ShowHub("talents")
       elseif k == "clear" then
         ns.Ask({ text = string.format(ns.FrEn("Effacer le plan %d ?", "Clear plan %d?"), slot), accept = ns.FrEn("Effacer", "Clear"),

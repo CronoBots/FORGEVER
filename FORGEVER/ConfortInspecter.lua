@@ -128,6 +128,28 @@ function ns.InspectTalentTab(unit)
   return bestTab, table.concat(pts, "/")
 end
 
+-- Les talents du joueur inspecté, rangés comme un plan de talents (24/12/2026) : gardés le temps de la session pour la
+-- page Talents (« Reprendre les talents de… »). Rien n'est gardé quand le jeu ne les donne pas ou qu'aucun point n'est lu.
+local lastSeen
+function ns.InspectedTalents() return lastSeen end
+function ns.InspectTalentsKeep(unit, class, name)
+  local T = C_Traits
+  if not (T and ns.TraitTrees and ns.TalentRanksByCode and ns.isStr(class) and ns.isStr(name)) then return nil end
+  if T.HasValidInspectData and call(T.HasValidInspectData) ~= true then return nil end
+  local cfg = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+  local ids
+  if C_SpecializationInfo and C_ClassTalents then
+    local spec = call(C_SpecializationInfo.GetInspectSpecialization, unit)
+    local tid = ns.isNum(spec) and spec > 0 and call(C_ClassTalents.GetTraitTreeForSpec, spec)
+    if ns.isNum(tid) then ids = { tid } end
+  end
+  local ok, client = pcall(ns.TraitTrees, ns, cfg, ids)
+  local ranks = ok and ns.TalentRanksByCode(class, client) or nil
+  if type(ranks) ~= "table" or next(ranks) == nil then return nil end
+  lastSeen = { token = class, name = name, ranks = ranks }
+  return lastSeen
+end
+
 -- Ce que porte le joueur inspecté. Renvoie links, et true si une pièce n'est pas encore lisible.
 local function wornBy(unit)
   local links, pending = {}, false
@@ -155,6 +177,7 @@ function ns.InspectSummary(unit)
   r.pending = r.pending or pending
   r.class, r.split, r.guessed = class, split, guessed
   r.name = call(UnitName, unit)
+  if split and ns.isStr(r.name) then pcall(ns.InspectTalentsKeep, unit, class, r.name) end
   r.level = call(UnitLevel, unit)
   r.gs = ns.GearScoreOn() and ns.GearScoreOf(links, class) or nil
   return r, r.pending

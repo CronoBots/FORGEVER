@@ -53,9 +53,76 @@ check("plan 1 : gardé", #ns.TalentPlanOf("WARRIOR").order == 13)
 
 -- Codes de build : le nôtre, aller et retour
 local code = ns.TalentPlanCode("WARRIOR")
-check("texte FORGEVER", code:match("^FORGEVER1:WARRIOR:13/0/0:") ~= nil, code)
+check("texte FORGEVER", code:match("^FORGEVER2:WARRIOR:13/0/0:") ~= nil, code)
 local c2, ranks = ns.TalentParseBuild(code)
 check("relu : même classe, mêmes rangs", c2 == "WARRIOR" and ranks[ihs.code] == 3 and ranks[defl.code] == 5 and ranks[tm.code] == 3, c2)
+-- (24/12/2026) l'ordre des points fait l'aller et retour
+do
+  local _, rk, order = ns.TalentParseBuild(code)
+  local plan = ns.TalentPlanOf("WARRIOR").order
+  local same = type(order) == "table" and #order == #plan
+  for i = 1, #plan do same = same and order[i] == plan[i] end
+  check("relu : le même ordre des points", same, order and #order)
+  -- un ordre qui n'est pas « arbre par arbre » : le dernier talent pris au milieu
+  local mixed = {}; for i, c in ipairs(plan) do mixed[i] = c end
+  local keep = { table.unpack(plan) }
+  ns.TalentPlanOf("WARRIOR").order = mixed
+  local c1 = ns.TalentPlanCode("WARRIOR")
+  local short = c1:gsub("^FORGEVER2:", "FORGEVER1:"):gsub(":[%w]*$", "")
+  local tk, r1, o1 = ns.TalentParseBuild(short)
+  check("ancien texte sans ordre : toujours lu", tk == "WARRIOR" and r1[ihs.code] == 3 and o1 == nil, short)
+  local _, _, bad = ns.TalentParseBuild(c1:sub(1, -3))
+  check("ordre incomplet : ignoré, les rangs restent", bad == nil and select(2, ns.TalentParseBuild(c1:sub(1, -3)))[ihs.code] == 3)
+  local _, _, odd = ns.TalentParseBuild((c1:gsub(":[%w]*$", ":1z1z")))
+  check("ordre qui ne dit pas ces rangs : ignoré", odd == nil)
+  ns.TalentPlanSlot("WARRIOR", 2)
+  local okS = ns.TalentPlanSet("WARRIOR", rk, order)
+  local got = ns.TalentPlanOf("WARRIOR").order
+  local kept = okS and #got == #order
+  for i = 1, #order do kept = kept and got[i] == order[i] end
+  check("import : l'ordre du build est gardé", kept)
+  local rev = {}; for i = #order, 1, -1 do rev[#rev + 1] = order[i] end
+  okS = ns.TalentPlanSet("WARRIOR", rk, rev)
+  check("ordre interdit par les règles : refait arbre par arbre", okS and #ns.TalentPlanOf("WARRIOR").order == #order and ns.TalentPlanOf("WARRIOR").order[1] ~= rev[1])
+  ns.TalentPlanClear("WARRIOR"); ns.TalentPlanSlot("WARRIOR", 1)
+  ns.TalentPlanOf("WARRIOR").order = keep
+  -- Lien Wowhead (calculateur) : chiffres par arbre
+  local digits = code:match("^FORGEVER2:WARRIOR:[%d/]+:([%d%-]*):")
+  local cw, rw = ns.TalentParseBuild("https://www.wowhead.com/forever/talent-calc/warrior/" .. digits)
+  check("lien Wowhead : même classe, mêmes rangs", cw == "WARRIOR" and rw[ihs.code] == 3 and rw[defl.code] == 5 and rw[tm.code] == 3, cw)
+  local cf = ns.TalentParseBuild("https://www.wowhead.com/forever/fr/talent-calc/mage/05-2")
+  check("lien Wowhead en français", cf == "MAGE", cf)
+  local cn, en = ns.TalentParseBuild("https://www.wowhead.com/forever/talent-calc/warrior")
+  check("lien Wowhead sans talents : refusé avec une raison", cn == nil and en ~= nil)
+  -- Talents d'un joueur inspecté
+  check("personne d'inspecté : rien", ns.InspectedTalents() == nil)
+  local trees = ns.TalentClassTrees("MAGE")
+  local client, want, n = {}, {}, 0
+  for ti = 1, 3 do
+    client[ti] = { tab = ti, talents = {} }
+    for _, e in ipairs(trees[ti].talents) do
+      local rank = (ti == 1 and e.tier == 1) and e.max or 0
+      if rank > 0 then want[e.code] = rank; n = n + 1 end
+      client[ti].talents[#client[ti].talents + 1] = { tier = e.tier, column = e.column, rank = rank }
+    end
+  end
+  C_Traits = C_Traits or {}
+  local oldValid, oldTT = C_Traits.HasValidInspectData, ns.TraitTrees
+  C_Traits.HasValidInspectData = function() return false end
+  ns.TraitTrees = function() return client end
+  check("le jeu ne donne pas ses talents : rien de gardé", ns.InspectTalentsKeep("target", "MAGE", "Jaina") == nil and ns.InspectedTalents() == nil)
+  C_Traits.HasValidInspectData = function() return true end
+  local seen = ns.InspectTalentsKeep("target", "MAGE", "Jaina")
+  local okR = seen ~= nil and seen.token == "MAGE" and seen.name == "Jaina" and n > 0
+  for c, r in pairs(want) do okR = okR and seen.ranks[c] == r end
+  for c in pairs(seen and seen.ranks or {}) do okR = okR and want[c] ~= nil end
+  check("joueur inspecté : ses talents rangés comme un plan", okR and ns.InspectedTalents() == seen, n)
+  check("ses talents entrent dans un plan", ns.TalentPlanSet("MAGE", seen.ranks) == true)
+  ns.TalentPlanClear("MAGE")
+  ns.TraitTrees = function() return {} end
+  check("inspection vide : le dernier joueur lu reste", ns.InspectTalentsKeep("target", "MAGE", "Autre") == nil and ns.InspectedTalents().name == "Jaina")
+  C_Traits.HasValidInspectData, ns.TraitTrees = oldValid, oldTT
+end
 -- Liens des sites
 local c3, r3 = ns.TalentParseBuild("https://talentsforever.com/warrior/60/35-0-0-1")
 check("lien talentsforever.com", c3 == "WARRIOR" and r3[ihs.code] == 3 and r3[defl.code] == 5, r3)
