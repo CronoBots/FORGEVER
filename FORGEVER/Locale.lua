@@ -3627,6 +3627,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Polaire"] = "Polar",
   ["Porte la bannière à Falrin"] = "Bring the banner to Falrin",
   ["Porte le paquet à Mux Manascrambler"] = "Bring the package to Mux Manascrambler",
+  ["Portefeuille"] = "Portfolio",
   ["Portraits des boss par rangée"] = "Boss portraits per row",
   ["Pose l'alambic, puis tue des morts-vivants tout près"] = "Place the distiller, then kill undead right next to it",
   ["Pose la bannière au centre de l'arène et bats Theldren et ses gladiateurs"] = "Place the banner in the middle of the arena and beat Theldren and his gladiators",

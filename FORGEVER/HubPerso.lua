@@ -606,6 +606,55 @@ function ns._AHTrendView(scanTxt)
   showRows(list, t.n > 0 and ns.FrEn("Aucun prix ne s'écarte de son prix habituel aujourd'hui.", "No price is away from its usual price today.")
     or ns.FrEn("Pas encore assez de jours de prix : reviens lire les prix demain.", "Not enough days of prices yet: come back and read the prices tomorrow."))
 end
+-- Hôtel des ventes › Portefeuille (24/12/2026) : ce que tes achats t'ont rapporté une fois revendus, et ce qu'il te reste
+function ns._AHPortfolioView(scanTxt)
+  local p = ns:AHPortfolio(30)
+  local M = ns.MoneyText
+  local GREEN, RED, GREY = { 0.35, 1, 0.45 }, { 1, 0.45, 0.4 }, { 0.7, 0.7, 0.72 }
+  local function signed(v) return (v >= 0 and "+" or "−") .. M(math.floor(math.abs(v) + 0.5)) end
+  local soldN = 0
+  for _, x in ipairs(p.rows) do if x.sold > 0 then soldN = soldN + 1 end end
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Bag_10", over = ns.FrEn("Tes achats des 30 derniers jours", "Your purchases of the last 30 days"),
+    title = p.n == 0 and ns.FrEn("Aucun achat noté", "No purchase recorded")
+      or soldN > 0 and (ns.FrEn("Gain réel : ", "Real gain: ") .. signed(p.gain)) or ns.FrEn("Rien de revendu pour l'instant", "Nothing resold yet"),
+    line = p.n > 0 and ns.FrEn("Ce que tu as reçu, commission retirée, moins ce que tu avais payé", "What you received, fee removed, minus what you had paid") or nil,
+    stats = { { M(math.floor(p.paid + 0.5)), ns.FrEn("dépensés", "spent") },
+      { M(math.floor(p.back + 0.5)), ns.FrEn("reçus à la revente", "received from resale") },
+      { M(math.floor(p.tied + 0.5)), ns.FrEn("pas encore revendus", "not resold yet") } },
+    none = p.n == 0 and ns.FrEn("Achète à l'hôtel des ventes : chaque achat est noté, et tu verras ici ce que la revente te rapporte vraiment.",
+      "Buy at the auction house: each purchase is recorded, and you will see here what reselling really earns you.") or nil })
+  local list, held = {}, {}
+  local function row(x)
+    local unit = M(math.floor(x.avg + 0.5))
+    local r = { id = x.id, tipLines = { ns.FrEn("Prix d'achat moyen : ", "Average purchase price: ") .. unit,
+      ns.FrEn("Seules les reventes faites après l'achat comptent.", "Only resales made after the purchase count.") } }
+    if x.sold > 0 then
+      r.sub = string.format(ns.FrEn("Acheté %d à %s · revendu %d pour %s", "Bought %d at %s · resold %d for %s"), x.bought, unit, x.sold, M(math.floor(x.back + 0.5)))
+        .. (x.left > 0 and string.format(ns.FrEn(" · reste %d", " · %d left"), x.left) or "")
+      r.right, r.rightColor, r.right2 = signed(x.gain), x.gain >= 0 and GREEN or RED, x.gain >= 0 and ns.FrEn("gain réel", "real gain") or ns.FrEn("perte", "loss")
+    else
+      r.sub = string.format(ns.FrEn("Acheté %d à %s", "Bought %d at %s"), x.bought, unit) .. (x.now and (ns.FrEn(" · aujourd'hui ", " · today ") .. M(x.now)) or "")
+      if x.latent then
+        r.right, r.rightColor, r.right2 = signed(x.latent), x.latent >= 0 and GREEN or RED, ns.FrEn("si tu vends aujourd'hui", "if you sell today")
+        r.tipLines[#r.tipLines + 1] = ns.FrEn("Prix du jour, commission retirée, moins ton prix d'achat.", "Today's price, fee removed, minus your purchase price.")
+      else
+        r.right, r.rightColor, r.right2 = M(math.floor(x.paid + 0.5)), GREY, ns.FrEn("payé", "paid")
+      end
+    end
+    return r
+  end
+  if soldN > 0 then
+    list[#list + 1] = { header = ns.FrEn("Revendus", "Resold"), count = soldN }
+    for _, x in ipairs(p.rows) do if x.sold > 0 and #list <= 60 then list[#list + 1] = row(x) end end
+  end
+  for _, x in ipairs(p.rows) do if x.sold == 0 then held[#held + 1] = x end end
+  if #held > 0 then
+    list[#list + 1] = { header = ns.FrEn("Pas encore revendus", "Not resold yet"), count = #held }
+    for i, x in ipairs(held) do if i <= 60 then list[#list + 1] = row(x) end end
+  end
+  hub.pageSub:SetText(scanTxt .. ns.FrEn(" · Tous tes personnages de ce royaume.", " · All your characters on this realm."))
+  showRows(list, ns.FrEn("Aucun achat à l'hôtel des ventes ces 30 derniers jours.", "No auction house purchase in the last 30 days."))
+end
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
@@ -633,10 +682,13 @@ PAGE_FUNCS.ah = function()
   -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
   -- Trois vues : ce qu'il faut acheter (améliorations), ce qu'il faut vendre (tes sacs, revente), et les prix qui bougent
   -- (un seul bouton à trois choix : la ligne du titre garde quatre boutons au plus)
-  ns._ToolChoice(1, "", { { "buy", "Acheter" }, { "sell", "Vendre" }, { "trend", "Tendances" } }, hub.ahTrend and "trend" or hub.ahVendor and "sell" or "buy", function(v)
-    hub.ahVendor, hub.ahTrend = v == "sell", v == "trend"
+  -- (24/12/2026 : une quatrième vue, « Portefeuille », ce que tes achats t'ont rapporté)
+  ns._ToolChoice(1, "", { { "buy", "Acheter" }, { "sell", "Vendre" }, { "trend", "Tendances" }, { "wallet", "Portefeuille" } },
+    hub.ahWallet and "wallet" or hub.ahTrend and "trend" or hub.ahVendor and "sell" or "buy", function(v)
+    hub.ahVendor, hub.ahTrend, hub.ahWallet = v == "sell", v == "trend", v == "wallet"
     resetScroll(); ns:ShowHub("ah")
   end)
+  if hub.ahWallet then return ns._AHPortfolioView(scanTxt) end
   if hub.ahTrend then
     local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
     toolButton(2, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)

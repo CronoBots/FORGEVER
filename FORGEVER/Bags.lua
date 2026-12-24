@@ -218,6 +218,11 @@ function ns:NoteSale(a, eta)
     local okD, dep = pcall(self.AHDepositFor, self, a[1])
     x.amount = math.floor(a[5] * a[2] * (1 - (ns.AHCutRate and ns.AHCutRate() or 0.05)) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
   end
+  -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois
+  if not x.led and ns.isNum(a[1]) and ns.isNum(a[5]) and a[5] > 0 and self.AHNoteSold then
+    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], a[5] * a[2] * (1 - (ns.AHCutRate and ns.AHCutRate() or 0.05)))
+    if okL and k then x.led = k end
+  end
   salesChanged()
 end
 -- Une même vente arrive deux fois (annonce du jeu avec son numéro, message de la discussion avec son nom), dans un ordre
@@ -293,6 +298,7 @@ function ns:ScanSaleMail()
       end
       if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
       used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
+      if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0)) end
       -- (heure du serveur, à la minute : l'écart avec l'heure du jeu, sur douze heures au plus)
       if ns.isNum(h) and ns.isNum(m) and GetGameTime then
         local okT, gh, gm = pcall(GetGameTime)

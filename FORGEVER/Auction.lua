@@ -1462,6 +1462,78 @@ local function noteBuy(b)
   if ns._AHSeen then ns._AHSeen("buys") end
 end
 function ns:AHBuys() return self:AHData(true).buys or {} end
+
+---------------------------------------------------------------------------
+-- Portefeuille (24/12/2026) : ce que tes achats à l'hôtel des ventes t'ont vraiment rapporté.
+-- AHData().sold = { { t, id, n, a = reçu commission retirée (sans le dépôt rendu), k = repère de la vente, w }, … }, la
+-- plus récente d'abord : notée quand le jeu annonce la vente (Bags.lua), montant corrigé à l'ouverture du courrier.
+---------------------------------------------------------------------------
+local SOLD_MAX, soldSeq = 300, 0
+function ns:AHNoteSold(id, n, amount, k)
+  if not (ns.isNum(id) and ns.isNum(n) and n > 0 and ns.isNum(amount) and amount > 0) then return nil end
+  local d = self:AHData(true)
+  local l = d.sold or {}
+  d.sold = l
+  if k then
+    for _, o in ipairs(l) do if o.k == k then o.n, o.a = n, math.floor(amount + 0.5) return k end end
+  else
+    soldSeq = soldSeq + 1
+    k = "s" .. time() .. "." .. soldSeq
+  end
+  table.insert(l, 1, { t = time(), id = id, n = n, a = math.floor(amount + 0.5), k = k, w = ns.charKey })
+  while #l > SOLD_MAX do table.remove(l) end
+  return k
+end
+-- Montant exact lu dans le courrier pour une vente déjà notée
+function ns:AHFixSold(k, amount)
+  if not (k and ns.isNum(amount) and amount > 0) then return end
+  for _, o in ipairs(self:AHData(true).sold or {}) do if o.k == k then o.a = math.floor(amount + 0.5) return true end end
+end
+-- Par objet acheté ces « days » derniers jours (30) : { id, bought, paid, avg, sold (revendus, au plus ce que tu as
+-- acheté), back (reçu pour eux), gain (reçu moins leur prix d'achat moyen), left (pas revendus), tied (leur prix
+-- d'achat), now (prix du jour), latent (ce que le reste rapporterait vendu aujourd'hui, commission retirée) }.
+-- Seules les ventes faites après le premier achat comptent ; ce que tu vends sans l'avoir acheté n'est pas ici.
+-- Renvoie { rows (revendus d'abord, du plus gros gain à la plus grosse perte ; puis le reste, le plus cher d'abord),
+-- gain, paid, back, tied, latent, n }.
+function ns:AHPortfolio(days)
+  local d = self:AHData(true)
+  local since = time() - (days or 30) * 86400
+  local by, rows = {}, {}
+  for _, b in ipairs(d.buys or {}) do
+    if ns.isNum(b.id) and ns.isNum(b.n) and b.n > 0 and ns.isNum(b.p) and (b.t or 0) >= since then
+      local x = by[b.id]
+      if not x then x = { id = b.id, bought = 0, paid = 0, first = b.t, soldAll = 0, backAll = 0 }; by[b.id] = x; rows[#rows + 1] = x end
+      x.bought, x.paid = x.bought + b.n, x.paid + b.p
+      if b.t < x.first then x.first = b.t end
+      x.link = x.link or b.link
+    end
+  end
+  for _, s in ipairs(d.sold or {}) do
+    local x = by[s.id]
+    if x and (s.t or 0) >= x.first then x.soldAll, x.backAll = x.soldAll + s.n, x.backAll + s.a end
+  end
+  local out = { rows = rows, gain = 0, paid = 0, back = 0, tied = 0, latent = 0, n = #rows }
+  local cut = 1 - ns.AHCutRate()
+  for _, x in ipairs(rows) do
+    x.avg = x.paid / x.bought
+    x.sold = math.min(x.soldAll, x.bought)
+    x.back = x.soldAll > 0 and x.backAll * x.sold / x.soldAll or 0
+    x.gain = x.back - x.avg * x.sold
+    x.left = x.bought - x.sold
+    x.tied = x.avg * x.left
+    x.now = self:AHPrice(x.id)
+    x.latent = x.now and x.left > 0 and (x.now * cut - x.avg) * x.left or nil
+    out.gain, out.paid, out.back, out.tied = out.gain + x.gain, out.paid + x.paid, out.back + x.back, out.tied + x.tied
+    out.latent = out.latent + (x.latent or 0)
+  end
+  table.sort(rows, function(a, b)
+    if (a.sold > 0) ~= (b.sold > 0) then return a.sold > 0 end
+    if a.sold > 0 and a.gain ~= b.gain then return a.gain > b.gain end
+    if a.sold == 0 and a.paid ~= b.paid then return a.paid > b.paid end
+    return a.id < b.id
+  end)
+  return out
+end
 function ns:AHDropBuy(b) for i, o in ipairs(self:AHBuys()) do if o == b then table.remove(self:AHBuys(), i) return end end end
 -- Enchère que l'on s'apprête à acheter depuis notre panneau : son vendeur est connu
 function ns.AHNoteBid(id, p, key, link, by) bids[id] = { id = key.itemID, lvl = key.itemLevel, suf = key.itemSuffix, link = link, n = 1, p = p, by = by } end
