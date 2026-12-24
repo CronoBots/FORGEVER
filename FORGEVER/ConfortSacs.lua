@@ -12,6 +12,8 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsSound", parent = "bagsFull", label = "Un son quand la fenêtre s'ouvre", desc = "Pour ne pas manquer un butin resté par terre.", def = false },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
+  { key = "roomShop", label = "Faire de la place chez le marchand", desc = "Quand il te reste deux places ou moins, la liste de ce que tu peux vendre s'ouvre à côté du marchand, le moins cher d'abord. Tout reste rachetable.", def = false },
+  { key = "roomNow", kind = "action", button = "Ouvrir…", label = "Faire de la place maintenant", desc = "La même liste, où que tu sois : regrouper, ranger, puis ce qui vaut le moins.", run = function() ns:ShowMakeRoom() end },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées ou abandonnées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
 
@@ -326,6 +328,29 @@ end
 local win, drawFull, items
 local again = false -- un objet vient d'être jeté : le butin est repris dès que la place est libre
 local outside = false -- ouverte sans fenêtre de butin : récompense de quête, courrier, banque, achat…
+local room = false -- ouverte par toi ou chez le marchand, pour faire de la place (24/12/2026) : rien à ramasser
+local SELL_MAX = 12 -- (ce que le marchand garde à racheter : jamais plus d'objets vendus d'un coup)
+-- Ce qui part sans regret : gris, ou sans aucun usage trouvé ; jamais ce que tu as dû confirmer
+local function easy(x) return not x.kind and not x.why and (x.d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(x.id) == true and x.d.quality <= 1 and not x.ah)) end
+local selling, sellAllBtn = false, nil
+local function sellEasy()
+  if selling or counterOpen() ~= "MerchantFrame" then return 0 end
+  local list = {}
+  for _, x in ipairs(items or {}) do if easy(x) and #list < SELL_MAX then list[#list + 1] = x end end
+  if #list == 0 then return 0 end
+  selling = true
+  local k = 0
+  local function step()
+    k = k + 1
+    local x = list[k]
+    if not x or counterOpen() ~= "MerchantFrame" then selling = false; if win and win:IsShown() then drawFull() end return end
+    sellIt(x)
+    C_Timer.After(0.2, step)
+  end
+  step()
+  return #list
+end
+ns._BagSellEasy = sellEasy -- (tests)
 function drawFull()
   if not win then return end
   local loot = waiting()
@@ -342,7 +367,10 @@ function drawFull()
   local shop = counterOpen() == "MerchantFrame"
   local armed = false
   if loot[1] and not loot[1].quest and first == 0 and cheap and loot[1].value <= cheap.value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
-  if outside and not loot[1] then
+  if room and not loot[1] then
+    hint = shop and ns.FrEn("Ce que tu peux vendre, le moins cher d'abord. Tout reste rachetable.", "What you can sell, cheapest first. Everything can be bought back.")
+      or ns.FrEn("Ce qui libère une case sans rien perdre, puis ce qui vaut le moins.", "What frees a slot without losing anything, then what is worth least.")
+  elseif outside and not loot[1] then
     hint = normalFree() > 0 and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
       or ns.FrEn("Un objet n'a pas pu entrer dans tes sacs. Fais de la place, puis reprends-le.", "An item did not fit in your bags. Make room, then take it again.")
   end
@@ -372,20 +400,36 @@ function drawFull()
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
-  end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.")
+  end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", (room and shop) and 34 or 0)
   if not armed then armUse(nil) end
+  -- Chez le marchand : tout ce qui part sans regret, d'un clic (12 au plus : tout reste rachetable)
+  local n = 0
+  if room and shop then for _, x in ipairs(items) do if easy(x) then n = n + 1 end end end
+  if n > 0 and not sellAllBtn then
+    sellAllBtn = E.makeButton(win, "", 240, 24, function() sellEasy() end)
+    sellAllBtn:SetPoint("BOTTOM", 0, 8)
+  end
+  if sellAllBtn then
+    sellAllBtn:SetShown(n > 0)
+    if n > 0 then
+      sellAllBtn.text:SetText(string.format(ns.FrEn("Vendre ce qui ne sert à rien (%d)", "Sell what has no use (%d)"), math.min(n, SELL_MAX)))
+      sellAllBtn:Restyle()
+    end
+  end
 end
-local function showFull()
+local function showFull(asked)
   local looting = (num(GetNumLootItems and GetNumLootItems()) or 0) > 0
-  if looting then
+  if asked then outside, room = true, true
+  elseif looting then
     if #waiting() == 0 then return end
-    outside = false
+    outside, room = false, false
   else
     -- Hors butin (24/12/2026) : jamais en combat (un sort qui crée un objet, comme le fragment d'âme, la rouvrirait
     -- à chaque fois), et seulement si les sacs ordinaires sont vraiment pleins
     if (InCombatLockdown and InCombatLockdown()) or normalFree() > 0 then return end
-    outside = true
+    outside, room = true, false
   end
+  if win then win.title:SetText(room and ns.FrEn("Faire de la place", "Make room") or ns.Tr("Tes sacs sont pleins")) end
   if not win then
     win = ns.ToolWindow("FORGEVERBagsFull", "Tes sacs sont pleins", 420, 78, 5, function() drawFull() end)
     -- (posée ailleurs par le joueur : elle y revient les fois suivantes, d'une séance à l'autre)
@@ -406,9 +450,25 @@ local function showFull()
   if not win.moved and type(LootFrame) == "table" and LootFrame:IsShown() then
     win:ClearAllPoints(); win:SetPoint("TOPLEFT", LootFrame, "TOPRIGHT", 12, 0)
   end
+  win.title:SetText(room and ns.FrEn("Faire de la place", "Make room") or ns.Tr("Tes sacs sont pleins"))
   win:Show(); drawFull()
 end
 ns._BagsFull = function() return win, items end -- (tests)
+function ns:ShowMakeRoom()
+  if InCombatLockdown and InCombatLockdown() then ns.Notice("Attends la fin du combat.") return end
+  if ns.ItemUsesWarm then ns.ItemUsesWarm() end
+  showFull(true)
+end
+-- Chez le marchand, quand la place manque
+ns.ConfortEvent("roomShop", "MERCHANT_SHOW", function()
+  if normalFree() > 2 or (InCombatLockdown and InCombatLockdown()) then return end
+  C_Timer.After(0.1, function()
+    if counterOpen() ~= "MerchantFrame" then return end
+    showFull(true)
+    if win and not win.moved and type(MerchantFrame) == "table" then win:ClearAllPoints(); win:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 12, 0) end
+  end)
+end)
+ns.ConfortEvent("roomShop", "MERCHANT_CLOSED", function() if win and room then win:Hide() end end)
 
 local pending = false
 ns.ConfortEvent("bagsFull", "UI_ERROR_MESSAGE", function(_, a, b)
@@ -421,6 +481,7 @@ ns.ConfortEvent("bagsFull", "UI_ERROR_MESSAGE", function(_, a, b)
 end)
 ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
   if not (win and win:IsShown()) then return end
+  if room then again = false; drawFull() return end
   if outside then
     -- (rien à reprendre pour toi : la fenêtre dit que la place est faite, puis se range)
     again = false; drawFull()

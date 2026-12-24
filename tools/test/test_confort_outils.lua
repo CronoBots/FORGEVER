@@ -591,7 +591,7 @@ do
   check("un jouet n'est jamais proposé à jeter", not c[323] and c[100])
   -- Devant le marchand, « Vendre » au lieu de « Jeter »
   local SOLD = {}
-  C_Container.UseContainerItem = function(bg, s2) SOLD[#SOLD + 1] = BAGS[bg][s2].itemID; BAGS[bg][s2] = nil end
+  C_Container.UseContainerItem = function(bg, s2) if BAGS[bg][s2] then SOLD[#SOLD + 1] = BAGS[bg][s2].itemID; BAGS[bg][s2] = nil end end
   for s2 = 6, 16 do put(s2, 101, 1) end
   LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
   local w3 = ns._BagsFull()
@@ -610,6 +610,25 @@ do
   LOOT = false; FireEvent("LOOT_CLOSED"); pass(1)
   for _, fn in ipairs(w3._hooks.OnHide or {}) do fn(w3) end -- (le banc d'essai ne prévient pas quand une fenêtre se cache)
   check("fenêtre fermée : le bouton du jeu aussi", not ns._BagUseButton():IsShown())
+  -- Faire de la place chez le marchand (24/12/2026)
+  check("option éteinte : rien ne s'ouvre chez le marchand", (function() MerchantFrame:Show(); FireEvent("MERCHANT_SHOW"); pass(1); local o = w3:IsShown(); MerchantFrame:Hide(); return not o end)())
+  local hadJunk = ns:ConfortOn("sellJunk"); ns:SetConfort("sellJunk", false); ns:SetConfort("roomShop", true); RunTimers(); pass(1)
+  BAGS[0][16] = nil; BAGS[0][15] = nil; BAGS[0][14] = nil
+  MerchantFrame:Show(); FireEvent("MERCHANT_SHOW"); pass(1)
+  check("trois places libres : rien", not w3:IsShown())
+  for s2 = 1, 14 do if not BAGS[0][s2] then put(s2, s2 == 5 and 100 or 101, s2 == 5 and 2 or 1) end end; FireEvent("MERCHANT_SHOW"); pass(1)
+  check("deux places ou moins : la liste s'ouvre, titre « Faire de la place »", w3:IsShown() and w3.title:GetText() == "Faire de la place", w3.title:GetText())
+  check("elle dit que tout reste rachetable", tostring(w3.hint:GetText()):find("rachetable", 1, true) ~= nil, w3.hint:GetText())
+  SOLD = {}
+  local n = ns._BagSellEasy()
+  pass(4)
+  check("« Vendre ce qui ne sert à rien » : les gris, 12 au plus, rien d'autre", n >= 1 and n <= 12 and #SOLD == n and (function() for _, id in ipairs(SOLD) do if id ~= 100 then return false end end return true end)(), n)
+  FireEvent("MERCHANT_CLOSED"); MerchantFrame:Hide(); pass(1)
+  check("marchand quitté : la liste se ferme", not w3:IsShown())
+  ns:ShowMakeRoom(); pass(1)
+  check("« Faire de la place maintenant » : s'ouvre où que tu sois, sans rien à ramasser", w3:IsShown() and tostring(w3.hint:GetText()):find("sans rien perdre", 1, true) ~= nil, w3.hint:GetText())
+  check("hors marchand : rien n'est vendu d'un coup", ns._BagSellEasy() == 0)
+  w3:Hide(); ns:SetConfort("roomShop", false); ns:SetConfort("sellJunk", hadJunk)
   ns:SetConfort("bagsUse", false); check("option éteinte : aucune ligne « se servir »", #ns._BagUsable() == 0); ns:SetConfort("bagsUse", true)
   BAGS = keep
   C_Item.GetItemInfo, C_Container.GetContainerItemQuestInfo, GetInventoryItemID = oldInfo, oldQ, oldInv
