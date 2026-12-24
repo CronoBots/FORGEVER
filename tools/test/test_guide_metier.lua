@@ -81,6 +81,32 @@ local lin, roll; for _, m in ipairs(mats) do if m.id == 2589 then lin = m end; i
 check("couture : des étoffes de lin, pas des rouleaux", lin and lin.miss > 20 and not roll, lin and lin.need)
 HAVE[2589] = 1000; local _, less = ns:PlanShopping(p); HAVE[2589] = nil
 check("ce que tu as déjà n'est pas à racheter", less < cost and cost > 0, less .. "/" .. cost)
+-- (24/12/2026) acheter en quantité : palier par palier quand les offres de l'objet ont été lues
+do
+  local unit, miss = lin.unit, lin.miss
+  check("sans offres lues : tant de fois le prix", lin.src ~= "ah" or (lin.cost == miss * unit and not lin.rising), lin.cost)
+  if lin.src == "ah" then
+    local d = ns:AHData(); d.depth = d.depth or {}
+    d.depth[2589] = time() .. "|" .. unit .. ":5," .. (unit * 2) .. ":10," .. (unit * 4) .. ":100000"
+    local m2, c2 = ns:PlanShopping(p)
+    local l2; for _, m in ipairs(m2) do if m.id == 2589 then l2 = m end end
+    local want = 5 * unit + 10 * unit * 2 + (miss - 15) * unit * 4
+    check("offres lues : chaque palier à son prix", l2.rising == true and not l2.thin and l2.cost == want and math.abs((c2 - cost) - (want - miss * unit)) < 1, l2.cost .. " / " .. want)
+    d.depth[2589] = time() .. "|" .. unit .. ":5"
+    m2 = ns:PlanShopping(p); for _, m in ipairs(m2) do if m.id == 2589 then l2 = m end end
+    check("pas assez en vente : dit, le reste au dernier prix", l2.thin == true and l2.cost == miss * unit and not l2.rising, l2.cost)
+    d.depth[2589] = (time() - 90 * 86400) .. "|" .. (unit * 9) .. ":999999"
+    m2 = ns:PlanShopping(p); for _, m in ipairs(m2) do if m.id == 2589 then l2 = m end end
+    check("offres trop vieilles : ignorées", not l2.rising and not l2.thin and l2.cost == miss * unit)
+    d.depth[2589] = nil
+  else check("le lin s'achète à l'hôtel des ventes dans ce test", false, lin.src) end
+  check("quantité : sans offres, rien", ns:AHQuantityCost(2589, 10, 5) == nil and ns:AHQuantityCost(2589, 0, 5) == nil)
+  local d = ns:AHData(); d.depth = d.depth or {}
+  d.depth[1] = time() .. "|10:5,50:5"
+  local t, thin = ns:AHQuantityCost(1, 8, 10, 30)
+  check("quantité : le marchand prend le relais dès qu'il est moins cher", t == 5 * 10 + 3 * 30 and thin == false, t)
+  d.depth[1] = nil
+end
 
 -- Récolte : où aller
 p = ns:GatherPlan(182, 1, 75, 300)

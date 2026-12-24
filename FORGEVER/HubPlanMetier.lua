@@ -164,8 +164,10 @@ local function shopRows(mats)
         local go = not act and where and function() ns.ReagentGo(m.id) end or nil
         rows[#rows + 1] = { key = "plans:" .. m.id, id = m.id, title = ns.CraftItemName(m.id), titleColor = m.miss == 0 and GREY_T or nil, quality = 1, icon = itemIcon(m.id), noWish = true, miss = m.miss,
           sub = m.have .. " / " .. m.need .. ((m.others or 0) > 0 and " · " .. ns.FrEn("dont " .. m.others .. " sur tes autres personnages", m.others .. " of them on your other characters") or "")
-            .. (m.unit and m.unit > 0 and " · " .. M(m.unit) .. " l'unité" or ""),
-          right = m.miss == 0 and "réuni" or m.unit and m.unit > 0 and M(m.unit * m.miss) or "", rightColor = m.miss == 0 and GREEN_T or nil, right2 = m.miss > 0 and ns.FrEn("il en manque " .. m.miss, m.miss .. " missing") or nil,
+            .. (m.unit and m.unit > 0 and " · " .. M(m.unit) .. " l'unité" or "")
+            .. (m.miss > 0 and (m.thin and ns.FrEn(" · |cffffb347pas assez en vente|r", " · |cffffb347not enough on sale|r")
+              or m.rising and ns.FrEn(" · plus cher en quantité", " · dearer in bulk")) or ""),
+          right = m.miss == 0 and "réuni" or m.unit and m.unit > 0 and M(math.floor((m.cost or m.unit * m.miss) + 0.5)) or "", rightColor = m.miss == 0 and GREEN_T or nil, right2 = m.miss > 0 and ns.FrEn("il en manque " .. m.miss, m.miss .. " missing") or nil,
           tip = map and "Clic : voir où le récolter" or act and "Clic : le chercher à l'hôtel des ventes" or go and "Clic : repère sur la carte" or nil, onClick = act or go, tipLines = tips }
       end
     end

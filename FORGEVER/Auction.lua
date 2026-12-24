@@ -641,6 +641,24 @@ function ns:AHDepth(id)
   for p, n in rest:gmatch("(%d+):(%d+)") do out[#out + 1] = { p = tonumber(p), n = tonumber(n) } end
   return out, t
 end
+-- Ce que coûtent « n » exemplaires achetés d'un coup (24/12/2026) : palier par palier, d'après les offres lues pour cet
+-- objet. alt : prix sans limite ailleurs (marchand), le reste y est pris dès qu'il est moins cher. Sans marchand, ce que
+-- l'hôtel des ventes n'a pas est compté au prix du dernier palier (au moins « unit »), et le 2e retour dit qu'il n'y en a
+-- pas assez. nil : offres jamais lues (ou trop vieilles).
+function ns:AHQuantityCost(id, n, unit, alt)
+  local depth = self:AHDepth(id)
+  if not depth or #depth == 0 or not ns.isNum(n) or n <= 0 then return nil end
+  local total, left, top = 0, n, 0
+  for _, lv in ipairs(depth) do
+    if left <= 0 then break end
+    if alt and alt <= lv.p then break end
+    local take = math.min(left, lv.n)
+    total, top, left = total + take * lv.p, lv.p, left - take
+  end
+  local thin = left > 0 and not alt
+  if left > 0 then total = total + left * (alt or math.max(top, unit or 0)) end
+  return total, thin
+end
 -- Offres lues pour un objet marqué « une des tiennes » (ns:AHOwnCheck) : prix le plus bas des autres vendeurs
 ownResolved = function(id, offers)
   local data = ns.db and ns.db.ah and ns.db.ah[realmKey()]

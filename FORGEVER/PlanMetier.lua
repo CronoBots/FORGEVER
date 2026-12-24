@@ -583,7 +583,16 @@ function ns:PlanShopping(plan, rank)
     local have, others = self:PlanOwned(id)
     local u = plan.unit[id]
     local m = { id = id, need = need[id], have = have, others = others, miss = math.max(0, need[id] - have), unit = u and u[1] or nil, src = plan.src[id] }
-    cost = cost + m.miss * (m.unit or 0)
+    -- (24/12/2026) acheter beaucoup coûte plus que tant de fois le premier prix : quand les offres de l'objet ont été
+    -- lues, la quantité est comptée palier par palier ; m.rising : plus cher en quantité, m.thin : pas assez en vente
+    m.cost = m.miss * (m.unit or 0)
+    if m.miss > 1 and m.src == "ah" and m.unit and self.AHQuantityCost then
+      local x = self:ItemCost(id)
+      local total, thin = self:AHQuantityCost(id, m.miss, m.unit, x.vendor and not x.limited and x.vendor or nil)
+      if total and total > m.cost + 0.5 then m.cost, m.rising = total, true end
+      if total and thin then m.thin = true end
+    end
+    cost = cost + m.cost
     out[#out + 1] = m
   end
   return out, cost
