@@ -152,7 +152,7 @@ local function mark(r, dead, map, x, y)
 end
 -- La traque des Familiers prévient déjà pour cette bête : une seule carte
 local function petsTellIt(id)
-  if not (ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end
+  if not (ns.IsHunter and ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end -- (module Familiers décoché : ns.IsHunter n'existe pas)
   local b = ns.PetBeast(id)
   return b ~= nil and (ns.PetFollows()[id] == true or (b.rare and ns:ConfortOn("petTrack"))) or false
 end
@@ -379,7 +379,7 @@ local function tip(d)
 end
 local only -- { id, map } : un rare montré depuis sa fiche, même avec les points coupés
 local function petsShowIt(id)
-  if not (ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end
+  if not (ns.IsHunter and ns:IsHunter() and ns.PetBeast and ns.PetFollows) then return false end -- (module Familiers décoché : ns.IsHunter n'existe pas)
   local b = ns.PetBeast(id)
   return b ~= nil and (ns.PetFollows()[id] == true or (b.rare and ns:ConfortOn("petDots"))) or false
 end

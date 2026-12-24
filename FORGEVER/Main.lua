@@ -474,6 +474,7 @@ local HELP = {
   "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
   "|cffffd100/wfo chercher|r : meilleurs objets à aller chercher en jeu, emplacement par emplacement",
+  "|cffffd100/wfo bis|r : ouvrir l'onglet BiS",
   "|cffffd100/wfo vendre|r : objets des sacs inutiles pour toutes tes spés",
   "|cffffd100/wfo options|r : options (flèches dans les sacs, fiche perso, quêtes, alertes…)",
   "|cffffd100/wfo zone|r : améliorations à obtenir dans la zone actuelle",
@@ -523,7 +524,8 @@ local HELP_EN = {
   "|cffffd100/wfo recipes|r: read your recipes now and share them with the guild",
   "|cffffd100/wfo link 13404|r (or [item]): Wowhead and JudgeHype links to copy",
   "|cffffd100/wfo tooltip|r: turn the score in tooltips on / off",
-  "|cffffd100/wfo bis|r: best items to go get in game, slot by slot",
+  "|cffffd100/wfo find|r: best items to go get in game, slot by slot",
+  "|cffffd100/wfo bis|r: open the BiS tab",
   "|cffffd100/wfo sell|r: bag items useless for all your specs",
   "|cffffd100/wfo options|r: options (bag arrows, character sheet, quests, alerts…)",
   "|cffffd100/wfo zone|r: upgrades to get in the current zone",
@@ -921,6 +923,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     else
       ns.Print(string.format("Plafonds actuels : mêlée %s %%, distance %s %%, sorts %s %%. Ex. : /wfo cap spell 16",
         ns.db.caps.melee, ns.db.caps.ranged, ns.db.caps.spell))
+      ns.Print(string.format(ns.FrEn("Objectif d'expertise : %s %%, tank %s %% (0 = aucun). Ex. : /wfo cap exp 6.5", "Expertise goal: %s%%, tank %s%% (0 = none). E.g. /wfo cap exp 6.5"),
+        tostring(ns.db.caps.exp or 0), tostring(ns.db.caps.exptank or 0)))
     end
   elseif cmd == "maitre" or cmd == "maître" or cmd == "trainer" then
     ns:ShowHub("trainer")
@@ -999,7 +1003,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:RefreshUI()
   elseif cmd == "options" or cmd == "config" then
     ns:OpenOptions()
-  elseif cmd == "chercher" or cmd == "bis" then
+  elseif cmd == "chercher" then
     local best = ns:BestInGame(3)
     local any = false
     for _, r in ipairs(best) do

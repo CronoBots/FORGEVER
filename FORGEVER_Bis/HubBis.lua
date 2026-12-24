@@ -196,7 +196,7 @@ local function drawSlot(c, _, d, w, h)
   c.plate:SetAlpha(1); c.plate:SetVertexColor(rgb(ns._Tones().row))
   clearText(c)
   c.name:SetPoint("LEFT", 12, row.pair and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
-  ns.SetShownText(c.name, row.label); c.name:SetTextColor(rgb(s.text))
+  ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("les deux", "both")); c.sub:SetTextColor(rgb(s.muted))

@@ -1465,9 +1465,25 @@ local function PAGE_CRAFT_COSTS(cur, left)
       if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) * q end
     end
   end
+  -- (24/12/2026) même calcul que le Lot du jour dès que tout est chiffré : matières communes comptées ensemble, palier
+  -- par palier (sinon la même sélection n'affichait pas le même coût que le lot dont elle vient)
+  if selN > 0 and selUnknown == 0 then
+    local plan, full = {}, true
+    for _, x in ipairs(recipes) do
+      if sel[x.key] then
+        if not x.cost.margin then full = false end
+        plan[#plan + 1] = { x = x, n = qtyOf(x.key) }
+      end
+    end
+    local okP, spendP, gainP = pcall(ns.CraftPlanCost, ns, plan)
+    if okP and ns.isNum(spendP) then
+      invest = spendP
+      if full and ns.isNum(gainP) then gain = gainP end
+    end
+  end
   if selN > 0 then
-    toolButton(4, ns.FrEn("Vider la sélection", "Clear selection"), 130, function() hub.costSel = {}; again() end)
-    toolButton(5, "Ajouter à mes courses", 160, function()
+    -- (« Vider la sélection » : un clic sur la ligne de la sélection ; la ligne du titre garde quatre boutons au plus)
+    toolButton(4, "Ajouter à mes courses", 160, function()
       for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, qtyOf(x.key)) end end
       ns:OpenCraftList()
     end).tip = "Chaque recette choisie va dans ta liste de courses, autant de fois que de fabrications prévues"
@@ -1492,7 +1508,8 @@ local function PAGE_CRAFT_COSTS(cur, left)
           or ns.FrEn(crafts .. " fabrications : il faut ", crafts .. " crafts: costs ")) .. M(math.floor(invest + 0.5))
         .. (selUnknown > 0 and ns.FrEn(" (sans " .. selUnknown .. " sans prix)", " (" .. selUnknown .. " without price)") or ""),
       right = (gain >= 0 and "+" or "-") .. M(math.floor(math.abs(gain) + 0.5)), rightColor = gain >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 },
-      right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss") }
+      right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss"),
+      tipLines = { ns.FrEn("Clic : vider la sélection", "Click: clear the selection") }, onClick = function() hub.costSel = {}; again() end }
   end
   -- Lot du jour (24/12/2026) : quoi fabriquer et combien avec l'or de ce personnage ; un clic le met en sélection
   local okB, batch = pcall(ns.CraftBatch, ns, recipes, ns.isNum(GetMoney and GetMoney()) and GetMoney() or nil)

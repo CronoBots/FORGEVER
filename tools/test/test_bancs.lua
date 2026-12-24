@@ -39,6 +39,13 @@ local deviate
 for k, d in ipairs(ns.FISH_POOL_KINDS) do if d[1] == "School of Deviate Fish" then deviate = k end end
 check("banc de poissons déviants : son poisson (6522) en tête", deviate and ns.FishPoolKind(deviate).loot[1].id == 6522 and ns.FishPoolKind(deviate).loot[1].pct > 50)
 check("sorte inconnue : rien", ns.FishPoolKind(999) == nil)
+-- (audit du 24/12/2026) aucun objet d'essai : pas d'herbe en tête du butin d'un banc (le « banc » de pacifique)
+local herb = false
+for k = 1, nk do local l = ns.FishPoolKind(k).loot[1]; if l and l.id == 2447 then herb = true end end
+check("aucun banc ne donne du pacifique", not herb)
+local trunks = 0
+for k, d in ipairs(ns.FISH_POOL_KINDS) do if d[1] == "Floating Wreckage" then local n = 0; for _, pct in d[2]:gmatch("(%d+):(%d+)") do if tonumber(pct) > 0 then n = n + 1 end end; trunks = math.max(trunks, n) end end
+check("épaves : chaque sorte a son propre coffre, pas trois à la fois", trunks == 1, trunks)
 
 -- Coupé au départ
 check("option coupée au départ : ni écoute ni point", not ns:ConfortOn("fishPools") and ns._FishOn() == false and #ns._FishDots() == 0)

@@ -72,6 +72,52 @@ check("annoncée une seconde fois : toujours une ligne", #d.sold == 1)
 ns:NoteSale({ nil, 1, 0, 4243, nil, "Inconnu" })
 check("vente sans objet ni prix : pas au relevé", #d.sold == 1)
 
+local keepBuys = d.buys
+-- (audit du 24/12/2026) acheter, revendre, racheter le même jour : la revente du milieu reste comptée
+do
+  local real = time
+  local T0 = math.floor(now / DAY) * DAY + 3600 -- (même jour pour les trois moments)
+  d.buys, d.sold = {}, nil
+  time = function() return T0 end
+  ns._AHNoteBuy({ id = 611, n = 1, p = 1000 })
+  time = function() return T0 + 600 end
+  ns:AHNoteSold(611, 1, 1900)
+  time = function() return T0 + 1200 end
+  ns._AHNoteBuy({ id = 611, n = 1, p = 1000 })
+  time = function() return T0 + 1800 end
+  local f = ns:AHPortfolio(30)
+  local x = f.rows[1]
+  check("deux achats du jour : une ligne, l'heure du premier gardée", #d.buys == 1 and d.buys[1].n == 2 and d.buys[1].t0 == T0 and d.buys[1].t == T0 + 1200, d.buys[1] and d.buys[1].t0)
+  check("acheté, revendu, racheté : la revente compte", x and x.bought == 2 and x.sold == 1 and x.back == 1900 and x.gain == 900 and x.left == 1, x and (x.sold .. " " .. x.back))
+  time = real
+end
+-- (audit du 24/12/2026) vente faite hors ligne : le courrier provisoire la met au relevé, une seule fois
+do
+  d.buys, d.sold = { { t = now - DAY, id = 612, n = 1, p = 10000, w = ns.charKey } }, nil
+  local inv = ns:MyInventory()
+  inv.sales = {}
+  local name = "Objet douze"
+  local old = C_Item.GetItemNameByID
+  C_Item.GetItemNameByID = function(id) if id == 612 then return name end return old and old(id) end
+  local BOX = { { "seller_temp_invoice", name, "Acheteur", 20000, 20000, 150, 1000, 60, 12, 0, 1 } }
+  GetInboxNumItems = function() return #BOX end
+  GetInboxHeaderInfo = function() return nil, nil, "HV", "s", 0 end
+  GetInboxInvoiceInfo = function(i) return unpack(BOX[i], 1, 11) end
+  ns:ScanSaleMail()
+  check("vente hors ligne : au relevé, prix moins la commission", d.sold and #d.sold == 1 and d.sold[1].id == 612 and d.sold[1].n == 1 and d.sold[1].a == 19000, d.sold and d.sold[1] and d.sold[1].a)
+  ns:ScanSaleMail(); ns:ScanSaleMail()
+  check("boîte relue : toujours une seule vente", #d.sold == 1, #d.sold)
+  local f = ns:AHPortfolio(30)
+  check("le Portefeuille la compte", f.rows[1] and f.rows[1].sold == 1 and f.rows[1].gain == 9000 and f.rows[1].left == 0, f.rows[1] and f.rows[1].gain)
+  BOX[1][2] = "Objet jamais vu"; inv.sales = {}
+  ns:ScanSaleMail()
+  check("courrier d'un objet inconnu : rien d'inventé", #d.sold == 1)
+  C_Item.GetItemNameByID = old
+  GetInboxNumItems = function() return 0 end
+  inv.sales = {}
+end
+d.buys = keepBuys
+
 -- La page
 d.sold = {
   { t = now - 2 * DAY, id = 601, n = 4, a = 8000, k = 1 }, { t = now - DAY / 2, id = 601, n = 2, a = 4000, k = 2 },

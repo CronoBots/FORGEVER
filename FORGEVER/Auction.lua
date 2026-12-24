@@ -359,9 +359,21 @@ do
   out:SetScript("OnEvent", function() if tidying then pcall(tidying, math.huge); tidying = nil end end)
 end
 
+-- Recettes que tu ne connais pas, en vente : un mot à l'écran après une lecture des prix (la nôtre ou une lecture
+-- complète), seulement si tu as allumé l'option
+function ns._AHSayRecipes()
+  if not (ns.RecipesOnSale and ns.ConfortOn and ns:ConfortOn("ahRecipeSay")) then return end
+  ns._ros = nil -- (la liste d'avant la lecture ne compte plus)
+  local okR, onSale = pcall(ns.RecipesOnSale, ns)
+  if okR and type(onSale) == "table" and #onSale > 0 then
+    ns.NoticeAuto("ahRecipeSay", #onSale > 1 and string.format(ns.FrEn("%d recettes que tu ne connais pas sont en vente.", "%d recipes you don't know are on sale."), #onSale)
+      or ns.FrEn("Une recette que tu ne connais pas est en vente.", "A recipe you don't know is on sale."))
+  end
+end
 local function finish(data, count, rows, low)
   if not scanning then return end
   scanning = false
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(ns._AHSayRecipes) end) end
   -- Résultat partiel (autre recherche faite pendant le scan, catégorie filtrée…) : on fusionne avec
   -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
   -- Fusion seulement avec un scan complet de moins d'un jour (son heure ne bouge pas lors d'une fusion)
@@ -881,12 +893,7 @@ local function readReplicate()
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
     if #rows > 0 then ns:AHFindDeals(rows) end
-    -- Recettes que tu ne connais pas, en vente : un mot à l'écran, seulement si tu as allumé l'option
-    local okR, onSale = pcall(ns.RecipesOnSale, ns)
-    if okR and type(onSale) == "table" and #onSale > 0 then
-      ns.NoticeAuto("ahRecipeSay", #onSale > 1 and string.format(ns.FrEn("%d recettes que tu ne connais pas sont en vente.", "%d recipes you don't know are on sale."), #onSale)
-        or ns.FrEn("Une recette que tu ne connais pas est en vente.", "A recipe you don't know is on sale."))
-    end
+    ns._AHSayRecipes()
   end
   local function run(list, from, waiting)
     -- Hôtel des ventes refermé avant la fin du premier passage : rien n'est gardé (une liste à moitié lue fausserait tout)
@@ -1451,7 +1458,9 @@ local function noteBuy(b)
     if date("%Y%m%d", o.t) ~= date("%Y%m%d", b.t) then break end
     if o.id == b.id and (o.suf or 0) == (b.suf or 0) and (o.lvl or 0) == (b.lvl or 0) and o.w == b.w then
       table.remove(l, i)
+      o.t0 = o.t0 or o.t -- (heure du premier achat du jour : le Portefeuille compte les reventes faites après)
       o.n, o.p, o.t = o.n + b.n, o.p + b.p, b.t
+      b.t0 = nil
       if o.by ~= b.by then o.by = nil end
       b = o
       break
@@ -1461,7 +1470,18 @@ local function noteBuy(b)
   while #l > BUY_MAX do table.remove(l) end
   if ns._AHSeen then ns._AHSeen("buys") end
 end
+ns._AHNoteBuy = noteBuy -- (tests)
 function ns:AHBuys() return self:AHData(true).buys or {} end
+-- En vente à la dernière lecture (24/12/2026) : prix et heure, ou rien. Pas le dernier prix connu (ns:AHPriceInfo le
+-- garde des jours) : seulement ce que la dernière lecture complète a vu, ou une recherche faite depuis.
+function ns:AHOnSaleNow(id)
+  local d = self:AHData()
+  local p = d.prices and d.prices[id]
+  if type(p) == "table" and ns.isNum(p.p) and p.p > 0 and ns.isNum(d.t) and d.t > 0 then return p.p, d.t end
+  local r = d.reagents and d.reagents[id]
+  if type(r) == "table" and ns.isNum(r.p) and r.p > 0 and ns.isNum(r.t) and r.t >= (d.fullT or d.t or 0) then return r.p, r.t end
+  return nil
+end
 
 ---------------------------------------------------------------------------
 -- Portefeuille (24/12/2026) : ce que tes achats à l'hôtel des ventes t'ont vraiment rapporté.
@@ -1502,9 +1522,10 @@ function ns:AHPortfolio(days)
   for _, b in ipairs(d.buys or {}) do
     if ns.isNum(b.id) and ns.isNum(b.n) and b.n > 0 and ns.isNum(b.p) and (b.t or 0) >= since then
       local x = by[b.id]
-      if not x then x = { id = b.id, bought = 0, paid = 0, first = b.t, soldAll = 0, backAll = 0 }; by[b.id] = x; rows[#rows + 1] = x end
+      local t0 = ns.isNum(b.t0) and b.t0 or b.t -- (plusieurs achats le même jour tiennent sur une ligne : le premier)
+      if not x then x = { id = b.id, bought = 0, paid = 0, first = t0, soldAll = 0, backAll = 0 }; by[b.id] = x; rows[#rows + 1] = x end
       x.bought, x.paid = x.bought + b.n, x.paid + b.p
-      if b.t < x.first then x.first = b.t end
+      if t0 < x.first then x.first = t0 end
       x.link = x.link or b.link
     end
   end

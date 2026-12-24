@@ -190,6 +190,28 @@ local lang = ns.LANG
 ns.LANG = "en"
 ns:ShowHub("bis"); RunTimers()
 check("anglais : sous-titre traduit", clean(hub.pageSub._text):find("guides", 1, true) ~= nil and not clean(hub.pageSub._text):find("classement", 1, true), hub.pageSub._text)
+-- (audit du 24/12/2026) les noms d'emplacement du tableau suivent la langue
+do
+  -- (le test change de langue en cours de route : les phrases anglaises ne sont pas chargées, on vérifie le passage par ns.Tr ;
+  -- tools/i18n/en.json a bien chaque emplacement)
+  local keepTr = ns.Tr
+  ns.Tr = function(t) if t == "Tête" then return "Head" end return keepTr(t) end
+  ns:ShowHub("bis"); RunTimers()
+  ns.Tr = keepTr
+  local label
+  for _, r in ipairs(hub.rows) do
+    local c = r._shown and rawget(r, "cardF")
+    if c and r.data and r.data.row and not label then label = clean(c.name._text) end
+  end
+  check("anglais : première ligne « Head », pas « Tête »", label == "Head", label)
+  local help = {}
+  local keep = ns.Print
+  ns.Print = function(t) help[#help + 1] = tostring(t) end
+  SlashCmdList.WFOPTIMIZER("aide")
+  ns.Print = keep
+  local all = table.concat(help, "\n")
+  check("aide anglaise : /wfo bis ouvre l'onglet, /wfo find cherche", all:find("/wfo bis|r: open the BiS tab", 1, true) ~= nil and all:find("/wfo find|r: best items", 1, true) ~= nil)
+end
 ns.LANG = lang
 -- Menu : des noms de spés qui tiennent et qui se distinguent (24/12/2026 : deux « Démonologie (Marq… »)
 do

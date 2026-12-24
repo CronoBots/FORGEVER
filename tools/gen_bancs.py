@@ -72,10 +72,10 @@ col = lambda t, name: cols[t].index(name)
 
 # --- Sortes de bancs : objets de type 25, et ce qu'on y pêche -----------------------------------------------------
 T = "gameobject_template"
-holes = {}
+raw_holes = {}
 for r in rows[T]:
     if r[col(T, "type")] == "25":
-        holes[int(r[col(T, "entry")])] = (r[col(T, "name")], int(r[col(T, "data1")]))
+        raw_holes[int(r[col(T, "entry")])] = (r[col(T, "name")], int(r[col(T, "data1")]))
 L = "gameobject_loot_template"
 loot = defaultdict(list)
 for r in rows[L]:
@@ -83,6 +83,23 @@ for r in rows[L]:
     if ref > 0:
         loot[int(r[col(L, "entry")])].append((int(r[col(L, "item")]), abs(float(r[col(L, "ChanceOrQuestChance")]))))
 items = {int(r["ID"]) for r in table("ItemSparse")}
+# Herbes (classe 7, sous-classe 9) : un « banc » qui donne une herbe est un objet d'essai (180184, pacifique à 100 %)
+HERBS = {int(r["ID"]) for r in table("Item") if r.get("ClassID") == "7" and r.get("SubclassID") == "9"}
+
+
+def loot_of(lid):
+    got = sorted(((it, ch) for it, ch in loot.get(lid, ()) if it in items), key=lambda v: (-v[1], v[0]))[:3]
+    return tuple(got)
+
+
+# Une sorte = un nom ET un butin : les épaves de chaque tranche de niveau gardent leur propre coffre. Écartés : les objets
+# d'essai (butin d'herbes) et ceux d'une autre extension (numéro au-delà de 182000).
+holes = {}
+for e, (name, lid) in raw_holes.items():
+    lo = loot_of(lid)
+    if e >= 182000 or (lo and lo[0][0] in HERBS):  # (l'algue étrangleuse, en second, est un vrai butin de banc)
+        continue
+    holes[e] = (name, lo)
 
 # --- Cartes de zone : bornes dans le monde -----------------------------------------------------------------------
 zone_maps = {int(r["ID"]) for r in table("UiMap") if r.get("Type") == "3"}
@@ -117,20 +134,22 @@ for r in rows[G]:
     if e in holes and r[col(G, "map")] in ("0", "1"):
         p = place(int(r[col(G, "map")]), float(r[col(G, "position_x")]), float(r[col(G, "position_y")]))
         if p:
-            spots[p[0]][holes[e][0]].append((p[1], p[2]))
+            spots[p[0]][holes[e]].append((p[1], p[2]))
         else:
             lost += 1
 
 # --- QuestieDB : contrôle, et points en plus ------------------------------------------------------------------------
-names = {n for n, _ in holes.values()}
+names = set(holes.values())
 added = 0
 if questie:
     s = open(os.path.join(questie, "data", "Forever", "foreverObjectDB.lua"), encoding="utf-8").read()
     ok = bad = 0
     extra = defaultdict(lambda: defaultdict(list))
-    for m in re.finditer(r'^\[\d+\] = \{"([^"]*)",(.*)$', s, re.M):
-        if m[1] not in names:
+    for m in re.finditer(r'^\[(\d+)\] = \{"([^"]*)",(.*)$', s, re.M):
+        kind = holes.get(int(m[1]))
+        if not kind or kind[0] != m[2]:
             continue
+        m = (None, kind, m[3])
         for z, pts in re.findall(r"\[(\d+)\]=\{((?:\{[^{}]*\},?)+)\}", m[2]):
             mp = AREA.get(int(z))
             if not mp:
@@ -152,15 +171,7 @@ if questie:
 # Sortes : tous les trous de pêche connus (un banc pêché en jeu se reconnaît à son numéro) ; butin : les trois objets
 # les plus fréquents
 kinds = sorted(names)
-kind_loot = {}
-for n in kinds:
-    got = defaultdict(float)
-    for e, (name, lid) in holes.items():
-        if name == n:
-            for it, ch in loot.get(lid, ()):
-                if it in items:
-                    got[it] = max(got[it], ch)
-    kind_loot[n] = sorted(got.items(), key=lambda v: (-v[1], v[0]))[:3]
+kind_loot = {n: list(n[1]) for n in kinds}
 
 lines, total = [], 0
 for mp in sorted(spots):
@@ -192,10 +203,10 @@ ns.FISH_POOLS = {
 }
 -- Numéro de l'objet du jeu → sorte (pour reconnaître le banc où tu viens de pêcher)
 ns.FISH_POOL_IDS = { %s }
-""" % ("\n".join("  { %s, %s }," % (lua(n), lua(",".join("%d:%d" % (i, round(c)) for i, c in kind_loot[n]))) for n in kinds), "\n".join(lines),
-       ", ".join("[%d] = %d" % (e, kinds.index(holes[e][0]) + 1) for e in sorted(holes)))
+""" % ("\n".join("  { %s, %s }," % (lua(n[0]), lua(",".join("%d:%d" % (i, round(c)) for i, c in kind_loot[n]))) for n in kinds), "\n".join(lines),
+       ", ".join("[%d] = %d" % (e, kinds.index(holes[e]) + 1) for e in sorted(holes)))
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FORGEVER_Rares", "BancsData.lua")
 open(path, "w", encoding="utf-8", newline="\n").write(text)
 print(os.path.normpath(path), len(text) // 1024, "Ko ·", len(kinds), "sortes ·", len(lines), "cartes ·", total, "points (dont", added, "de QuestieDB) · hors carte :", lost)
 for n in kinds:
-    print("  ", n, kind_loot[n], sum(len(m.get(n, ())) for m in spots.values()))
+    print("  ", n[0], kind_loot[n], sum(len(m.get(n, ())) for m in spots.values()))

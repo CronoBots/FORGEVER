@@ -289,18 +289,68 @@ end
 --  * Seulement les recettes connues (de toi ou d'un de tes personnages, comme la page), au prix complet et sûr, qui rapportent au moins le bénéfice
 --    minimum par objet (Réglages).
 --  * Combien : pas plus de la moitié de ce qui est déjà en vente (pour ne pas faire tomber le prix), 20 au plus ; une
---    seule fois pour une recette à temps de recharge ; ce qui se revend au marchand n'a que la limite de 20.
+--    seule fois par recharge (les transmutations la partagent : une en tout), et pas du tout tant qu'elle court ; ce
+--    qui se revend au marchand n'a que la limite de 20.
 --  * Les matières achetées en quantité coûtent plus cher palier par palier (ns:AHQuantityCost), et deux recettes qui
 --    prennent la même matière se la partagent : chaque fabrication ajoutée est celle qui rapporte le plus par pièce
 --    dépensée, tant qu'elle rapporte encore le minimum et que le budget suit.
 -- Renvoie { rows = { { key, x, n, spend, gain } }, spend, gain, crafts } (du plus gros gain au plus petit), ou nil.
 ---------------------------------------------------------------------------
 local BATCH_MAX, BATCH_RECIPES = 20, 30
+-- Recettes à temps de recharge : sort → groupe. Les transmutations partagent la même recharge (catégorie 310 des
+-- fichiers du jeu, build 1.60.1.71619 : arcanite, essences, légionite…) : une seule par recharge, toutes confondues.
+local TRANSMUTES = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 22430, 25146, 1289305, 1317279 }
+local cdGroup
+local function cooldownGroup(spell)
+  if not cdGroup then
+    cdGroup = {}
+    for _, c in ipairs(ns.CD_SPELLS or {}) do for _, sp in ipairs(c.spells) do cdGroup[sp] = c.key end end
+    for _, sp in ipairs(TRANSMUTES) do cdGroup[sp] = "tr" end
+    for sp in pairs(ns.COOLDOWN_RECIPES or {}) do cdGroup[sp] = cdGroup[sp] or ("s" .. sp) end
+  end
+  return spell and cdGroup[spell] or nil
+end
+-- La recharge de ce groupe court encore pour qui connaît la recette (toi d'abord)
+local function cooldownRunning(group, r)
+  local cds = ns.db and ns.db.cds
+  if type(cds) ~= "table" then return false end
+  local who = r and type(r.by) == "table" and (r.by[ns.charKey] and ns.charKey or next(r.by)) or ns.charKey
+  local e = type(cds[who]) == "table" and cds[who][group]
+  return type(e) == "table" and ns.isNum(e.e) and e.e > time() or false
+end
+-- Coût des matières palier par palier : cum(ligne, q) = ce que coûtent q exemplaires de cette matière
+local function tierCost(self)
+  local memo = {}
+  return function(l, q)
+    if q <= 0 then return 0 end
+    local unit = l.cost.unit or 0
+    if l.cost.src ~= "ah" then return q * unit end
+    local m = memo[l.id]
+    if not m then m = {}; memo[l.id] = m end
+    if not m[q] then
+      local total = self:AHQuantityCost(l.id, q, unit, l.cost.vendor and not l.cost.limited and l.cost.vendor or nil)
+      m[q] = math.max(total or 0, q * unit)
+    end
+    return m[q]
+  end
+end
+-- Ce que coûte et rapporte un ensemble de fabrications { { x = recette chiffrée, n = fois } }, les matières communes
+-- comptées ensemble et palier par palier : dépense, bénéfice. Même calcul que le Lot du jour.
+function ns:CraftPlanCost(list)
+  local cum, need, line, net = tierCost(self), {}, {}, 0
+  for _, e in ipairs(list or {}) do
+    local c = e.x.cost
+    local made = math.max(1, e.x.r and e.x.r.m or 1)
+    net = net + ((c.margin or 0) * made + (c.total or 0)) * e.n
+    for _, l in ipairs(c.lines or {}) do need[l.id] = (need[l.id] or 0) + l.n * e.n; line[l.id] = l end
+  end
+  local spend = 0
+  for id, q in pairs(need) do spend = spend + cum(line[id], q) end
+  return spend, net - spend
+end
 function ns:CraftBatch(recipes, budget)
   local least, cands = ns.ProfitMin(), {}
   local prices = self:AHData().prices or {}
-  local onCd = {}
-  for _, c in ipairs(ns.CD_SPELLS or {}) do for _, sp in ipairs(c.spells) do onCd[sp] = true end end
   for _, x in ipairs(recipes or {}) do
     local c = x.cost
     if not x.unknown and type(c) == "table" and c.missing == 0 and c.margin and c.margin >= least and not c.unsure and c.total and c.total > 0 then
@@ -313,27 +363,17 @@ function ns:CraftBatch(recipes, budget)
         cap = math.max(1, math.min(BATCH_MAX, math.floor(listed / 2 / made)))
       end
       local spell = x.e and x.e.spell or (type(x.key) == "number" and ns.RecipeSpellOfItem(x.key, x.r)) or nil
-      if spell and onCd[spell] then cap = 1 end
-      cands[#cands + 1] = { x = x, made = made, cap = cap, n = 0, spend = 0, gain = 0, net = c.margin * made + c.total, margin = c.margin }
+      local group = cooldownGroup(spell)
+      if group then cap = cooldownRunning(group, x.r) and 0 or 1 end
+      if cap > 0 then
+        cands[#cands + 1] = { x = x, made = made, cap = cap, n = 0, spend = 0, gain = 0, net = c.margin * made + c.total, margin = c.margin, group = group }
+      end
     end
   end
   if #cands == 0 then return nil end
   table.sort(cands, function(a, b) if a.margin ~= b.margin then return a.margin > b.margin end return tostring(a.x.key) < tostring(b.x.key) end)
   for i = #cands, BATCH_RECIPES + 1, -1 do cands[i] = nil end
-  -- Coût de « q » exemplaires d'une matière : palier par palier quand elle vient de l'hôtel des ventes
-  local memo, used = {}, {}
-  local function cum(l, q)
-    if q <= 0 then return 0 end
-    local unit = l.cost.unit or 0
-    if l.cost.src ~= "ah" then return q * unit end
-    local m = memo[l.id]
-    if not m then m = {}; memo[l.id] = m end
-    if not m[q] then
-      local total = self:AHQuantityCost(l.id, q, unit, l.cost.vendor and not l.cost.limited and l.cost.vendor or nil)
-      m[q] = math.max(total or 0, q * unit)
-    end
-    return m[q]
-  end
+  local cum, used, groupUsed = tierCost(self), {}, {}
   local function extra(c)
     local s = 0
     for _, l in ipairs(c.x.cost.lines) do local u = used[l.id] or 0; s = s + cum(l, u + l.n) - cum(l, u) end
@@ -343,7 +383,7 @@ function ns:CraftBatch(recipes, budget)
   while true do
     local best, bestCost, bestGain, bestRatio
     for _, c in ipairs(cands) do
-      if c.n < c.cap then
+      if c.n < c.cap and not (c.group and groupUsed[c.group]) then
         local mc = extra(c)
         local g = c.net - mc
         if g >= least * c.made and (not budget or spend + mc <= budget) then
@@ -354,6 +394,7 @@ function ns:CraftBatch(recipes, budget)
     end
     if not best then break end
     for _, l in ipairs(best.x.cost.lines) do used[l.id] = (used[l.id] or 0) + l.n end
+    if best.group then groupUsed[best.group] = true end
     best.n, best.spend, best.gain = best.n + 1, best.spend + bestCost, best.gain + bestGain
     spend, gain, crafts = spend + bestCost, gain + bestGain, crafts + 1
   end

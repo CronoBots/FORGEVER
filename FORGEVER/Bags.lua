@@ -200,6 +200,19 @@ local function lastPost(text)
   end
   return best
 end
+-- L'objet d'un courrier de vente, d'après son nom : une de tes mises en vente, sinon un de tes achats (le Portefeuille ne
+-- suit que ce que tu as acheté)
+local function soldItem(name)
+  local p = lastPost(name)
+  if p then return p.id, p.n end
+  local d = ns.AHData and ns:AHData(true)
+  local best, len
+  for _, b in ipairs(d and d.buys or {}) do
+    local n = ns.isNum(b.id) and auctionName(nil, b.id)
+    if n and endsWith(name, n) and (not len or #n > len) then best, len = b.id, #n end
+  end
+  return best
+end
 function ns:NoteSale(a, eta)
   if not a[5] and a[6] then
     local ok, p = pcall(lastPost, a[6])
@@ -287,7 +300,7 @@ function ns:ScanSaleMail()
   for i = 1, n do
     local okH, _, _, _, _, money = pcall(GetInboxHeaderInfo, i)
     if okH and ns.isNum(money) then here = here + money end
-    local okI, kind, name, _, bid, _, dep, cut, delay, h, m = pcall(GetInboxInvoiceInfo, i)
+    local okI, kind, name, _, bid, _, dep, cut, delay, h, m, count = pcall(GetInboxInvoiceInfo, i)
     if okI and kind == "seller_temp_invoice" and ns.isNum(bid) then
       local amount = bid + (ns.isNum(dep) and dep or 0) - (ns.isNum(cut) and cut or 0)
       if ns.isNum(delay) and delay >= 1 and delay <= 1440 then self.db.saleDelay = delay * 60 end
@@ -298,7 +311,17 @@ function ns:ScanSaleMail()
       end
       if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
       used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
-      if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0)) end
+      if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0))
+      elseif not x.led and self.AHNoteSold then
+        -- Vente faite hors ligne, ou annoncée sans prix : le courrier la donne. L'objet se retrouve par son nom parmi
+        -- tes mises en vente ; la vente reste dans la liste tant que le courrier est là : notée une seule fois.
+        local okP, id, posted = pcall(soldItem, name)
+        if okP and ns.isNum(id) then
+          local qty = ns.isNum(count) and count > 0 and count or x.n or posted or 1
+          local okL, k = pcall(self.AHNoteSold, self, id, qty, bid - (ns.isNum(cut) and cut or 0))
+          x.led = okL and k or x.led
+        end
+      end
       -- (heure du serveur, à la minute : l'écart avec l'heure du jeu, sur douze heures au plus)
       if ns.isNum(h) and ns.isNum(m) and GetGameTime then
         local okT, gh, gm = pcall(GetGameTime)

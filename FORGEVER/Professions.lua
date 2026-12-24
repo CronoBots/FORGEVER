@@ -221,7 +221,8 @@ function ns:RecipesOnSale()
         for _, r in ipairs(plan[k] or {}) do
           if ns.isNum(r.teach) and not seen[r.teach] then
             seen[r.teach] = true
-            local price, t = self:AHPriceInfo(r.teach)
+            -- (en vente à la dernière lecture, pas « dernier prix connu » : une recette partie n'est plus annoncée)
+            local price, t = self:AHOnSaleNow(r.teach)
             if ns.isNum(price) and price > 0 and ns.isNum(t) and now - t < 86400 and (self:OwnedCount(r.teach) or 0) == 0 then
               out[#out + 1] = { id = r.teach, spell = r.spell, prof = p.name, skill = r.skill or 0, ready = (r.skill or 0) <= (p.rank or 0),
                 price = price, gain = self:RecipeGain(r) or 0 }

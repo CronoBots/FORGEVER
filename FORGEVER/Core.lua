@@ -85,7 +85,7 @@ do
   end
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
-    chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
+    chercher = "find", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
     hv = "ah", guilde = "guild", verif = "check", ["vérif"] = "check", atelier = "studio", rangs = "ranks" }

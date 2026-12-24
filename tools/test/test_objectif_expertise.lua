@@ -81,6 +81,15 @@ ok(near(score("item:900003", KEY, { slot = 3 }), 50 * per), "objectif à 10 % : 
 SlashCmdList.WFOPTIMIZER("cap exp 0")
 ok(ns:ExpCap(ns.PROFILES[KEY]) == nil and near(score("item:900003", KEY, { slot = 3 }), 100 * per), "objectif à 0 : plus de limite")
 SlashCmdList.WFOPTIMIZER("cap exp 6.5")
+-- (audit du 24/12/2026) « /wfo cap » seul dit aussi l'objectif d'expertise
+do
+  local out, keep = {}, ns.Print
+  ns.Print = function(t) out[#out + 1] = tostring(t) end
+  SlashCmdList.WFOPTIMIZER("cap")
+  ns.Print = keep
+  local all = table.concat(out, " | ")
+  ok(all:find("expertise", 1, true) ~= nil and all:find("6.5", 1, true) ~= nil and all:find("14", 1, true) ~= nil, "/wfo cap : les objectifs d'expertise sont affichés", all)
+end
 
 -- Tout l'ensemble au niveau 60 : même règle, et le résumé le dit
 worn = {}; ns.Equipped = function() return { links = worn } end; reset()

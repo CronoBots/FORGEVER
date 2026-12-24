@@ -69,6 +69,42 @@ for _, r in ipairs(hub.list or {}) do if tostring(r.key):find("^ahrec:") then in
 check("page Vendre : pas ce groupe", not inSell)
 hub.ahVendor = false
 
+-- (audit du 24/12/2026) une recette que la dernière lecture complète n'a plus trouvée n'est plus « en vente »
+do
+  local keepR, keepT, keepF = d.reagents, d.t, d.fullT
+  local id = picks[1].teach
+  d.reagents = { [id] = { p = 50000, t = now - 3 * 3600 } } -- vue il y a trois heures dans une recherche
+  d.t, d.fullT = now - 300, now - 300                       -- lecture complète il y a cinq minutes : elle n'y est plus
+  d.prices[id] = nil
+  d.hist = d.hist or {}
+  local keepH = d.hist[id]
+  d.hist[id] = nil
+  ns._ros = nil
+  check("partie depuis la dernière lecture : plus annoncée", #ns:RecipesOnSale() == 0, #ns:RecipesOnSale())
+  check("ns:AHOnSaleNow : rien", ns:AHOnSaleNow(id) == nil)
+  d.prices[id] = { p = 42000, n = 1 }
+  ns._ros = nil
+  local l2 = ns:RecipesOnSale()
+  check("trouvée par la dernière lecture : annoncée à ce prix", #l2 == 1 and l2[1].price == 42000, #l2)
+  d.prices[id] = nil
+  d.reagents[id] = { p = 51000, t = now - 60 } -- revue dans une recherche APRÈS la lecture complète
+  ns._ros = nil
+  check("revue depuis dans une recherche : annoncée", #ns:RecipesOnSale() == 1 and select(1, ns:AHOnSaleNow(id)) == 51000)
+  -- Le mot à l'écran après NOTRE lecture des prix : rien tant que l'option est éteinte, un mot une fois allumée
+  local said = {}
+  local keepN = ns.NoticeAuto
+  ns.NoticeAuto = function(key, text) said[#said + 1] = key .. ":" .. tostring(text) end
+  ns._AHSayRecipes()
+  check("option éteinte : pas un mot", #said == 0)
+  ns:SetConfort("ahRecipeSay", true)
+  ns._AHSayRecipes()
+  check("option allumée : un mot après la lecture", #said == 1 and said[1]:find("ahRecipeSay", 1, true) and said[1]:find("recette", 1, true), said[1])
+  ns:SetConfort("ahRecipeSay", false)
+  ns.NoticeAuto = keepN
+  d.reagents, d.t, d.fullT, d.hist[id] = keepR, keepT, keepF, keepH
+  ns._ros = nil
+end
+
 -- Le mot à l'écran : éteint au départ
 check("option éteinte au départ", not ns:ConfortOn("ahRecipeSay"))
 print(fails == 0 and "OK     Recettes en vente" or ("ÉCHEC  " .. fails))

@@ -16,6 +16,7 @@ local _, ns = ...
 local CAP = { Journeyman = 150, Expert = 225, Artisan = 300 }
 local COOLDOWN = { [22430] = true, [17187] = true, [11479] = true, [11480] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true,
   [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true, [1317279] = true }
+ns.COOLDOWN_RECIPES = COOLDOWN -- (Crafting.lua : le Lot du jour)
 -- Le cuir se dépèce ou s'achète, jamais fabriqué avec le cuir du dessous comme composant : une retaille bon marché
 -- donnait 360 retailles pour un cuir épais (léger, moyen, lourd, épais, robuste). Ces recettes restent des étapes du plan.
 ns.SKINNED_LEATHER = { [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true }
