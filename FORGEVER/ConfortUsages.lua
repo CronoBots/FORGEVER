@@ -13,6 +13,8 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useNone", label = "Dire quand un objet ne sert à rien", desc = "« Aucun usage trouvé pour toi » sous un objet qui ne sert à aucune quête, aucun métier, aucun sort. Jamais dit d'un objet que l'addon ne connaît pas assez.", def = false },
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
+  { key = "useTool", label = "Outils de métier et objets de campement", desc = "Sous un outil, les métiers qui en ont besoin et pour combien de recettes. Sous un objet de campement, ce qu'il apporte.", def = false },
+  { key = "useFood", label = "Ce qu'un repas te rend vraiment", desc = "La part de ta vie ou de ton mana qu'il rend. Dit aussi quand il rend du mana dont tu ne te sers pas.", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
 }, 15)
 ns.ConfortDefine("butin", "Avant de jeter", {
@@ -67,7 +69,19 @@ local function questLine(tip, id, head)
   if not ns.isStr(name) then return end
   head()
   local color = q.state == "on" and "|cff59ff73" or q.state == "open" and "|cffffffff" or "|cff9a9a9a"
-  line(tip, q.state == "on" and "Pour ta quête" or q.state == "open" and "Pour une quête à prendre" or "Pour une quête, plus tard", color .. name .. "|r" .. (#l > 1 and " |cff9a9a9a+" .. (#l - 1) .. "|r" or ""))
+  -- (24/12/2026) prête à rendre, répétable, et ce qui manque pour une quête « plus tard »
+  local lib = ns._QuestLib
+  local ready = q.state == "on" and lib.log.complete and lib.log.complete[q.id]
+  local more = ""
+  if q.rep and q.state ~= "later" then more = " |cff66ccff" .. ns.FrEn("répétable", "repeatable") .. "|r" end
+  if q.state == "later" then
+    local info = lib.questInfo(q.id)
+    local okL, lvl = pcall(UnitLevel, "player")
+    if info and ns.isNum(info.req) and okL and ns.isNum(lvl) and info.req > lvl then more = " |cffff5555" .. string.format(ns.FrEn("niveau %d", "level %d"), info.req) .. "|r"
+    else more = " |cff9a9a9a" .. ns.FrEn("après une autre quête", "after another quest") .. "|r" end
+  end
+  line(tip, ready and "Quête prête à rendre" or q.state == "on" and "Pour ta quête" or q.state == "open" and "Pour une quête à prendre" or "Pour une quête, plus tard",
+    color .. name .. "|r" .. more .. (#l > 1 and " |cff9a9a9a+" .. (#l - 1) .. "|r" or ""))
 end
 
 ---------------------------------------------------------------------------
@@ -299,11 +313,93 @@ function ns.ItemReasons(id)
   if crate then out[#out + 1] = { string.format(ns.Tr("Remplit ta caisse : %s"), ns.CrateName(crate.crate)), true }
   elseif ns.CrateGood and ns.CrateGood(id) then add("Demandé par une caisse de commerce", false) end
   if petEats(id) then add("Ton familier le mange", false) end
+  for _, x in ipairs(ns.ToolProfessions(id)) do
+    if x.you then out[#out + 1] = { string.format(ns.Tr("Outil de ton métier : %s"), ns.RecipeLineLabel(x.line)), true }; break end
+  end
+  -- (un autre de tes personnages s'en sert pour ses sorts)
+  for name, rec in pairs(ns:MyChars()) do
+    if name ~= me() and rec.class and CLASS_ITEMS[rec.class] and CLASS_ITEMS[rec.class][id] and rec.class ~= myClass() then
+      out[#out + 1] = { string.format(ns.Tr("Sert aux sorts de %s"), ns.ShortName(name)), false }; break
+    end
+  end
   return out
 end
 function ns.ItemStrongReason(id) for _, r in ipairs(ns.ItemReasons(id)) do if r[2] then return r[1] end end end
 -- (les métiers se lisent un à un après la connexion : lancé aussi pour les avertissements)
 function ns.ItemUsesWarm() if built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end
+
+-- Outil de métier (24/12/2026) : outil → { [métier] = nombre de recettes qui le demandent }, dressé au premier survol
+local toolOf
+function ns.ToolProfessions(id)
+  if not toolOf then
+    toolOf = {}
+    for _, n in ipairs(ns.PLAN_NEEDS or {}) do
+      if type(n[2]) == "table" and #n[2] > 0 then
+        for s in n[3]:gmatch("%d+") do
+          local l = ns.RecipeLineOfSpell(tonumber(s))
+          if l then
+            for _, tool in ipairs(n[2]) do
+              toolOf[tool] = toolOf[tool] or {}
+              toolOf[tool][l] = (toolOf[tool][l] or 0) + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  local out = {}
+  local ranks = ns:MyProfessionRanks() or {}
+  for l, n in pairs(toolOf[id] or {}) do out[#out + 1] = { line = l, n = n, you = ranks[l] ~= nil } end
+  table.sort(out, function(a, b) if a.you ~= b.you then return a.you end if a.n ~= b.n then return a.n > b.n end return a.line < b.line end)
+  return out
+end
+-- Objet de campement : objet → { métier, effet }
+local campOf
+function ns.CampItem(id)
+  if not campOf then
+    campOf = {}
+    for l, rows in pairs(ns.CAMPING or {}) do
+      for _, raw in ipairs(rows) do
+        local a, b, _, _, fr, en = raw:match("^(%d*)|(%d*)|(%d*)|(%d*)|([^|]*)|(.*)$")
+        for _, it in ipairs({ tonumber(a), tonumber(b) }) do campOf[it] = { line = l, fr = fr, en = en } end
+      end
+    end
+  end
+  return campOf[id]
+end
+local function toolLine(tip, id, head)
+  local l = ns.ToolProfessions(id)
+  if #l > 0 then
+    local t = {}
+    for i, x in ipairs(l) do
+      if i > 3 then break end
+      t[i] = (x.you and "|cff59ff73" or "|cff9a9a9a") .. ns.RecipeLineLabel(x.line) .. " (" .. x.n .. ")|r"
+    end
+    head(); line(tip, "Outil de", table.concat(t, ", "))
+  end
+  local c = ns.CampItem(id)
+  if c then
+    head(); line(tip, "Campement", ((ns:MyProfessionRanks() or {})[c.line] and "|cff59ff73" or "|cff9a9a9a") .. ns.RecipeLineLabel(c.line) .. "|r")
+    tip:AddLine("|cffffffff" .. ns.FrEn(c.fr, c.en) .. "|r", 1, 1, 1, true)
+  end
+end
+-- Repas : la part de ta vie et de ton mana qu'il rend
+local function foodLine(tip, id, head)
+  local f = ns.FoodOf and ns.FoodOf(id)
+  if not f then return end
+  local okH, hpMax = pcall(UnitHealthMax, "player")
+  local okM, mpMax = pcall(UnitPowerMax, "player", 0)
+  local okT, kind = pcall(UnitPowerType, "player")
+  local mana = okT and kind == 0 and okM and ns.isNum(mpMax) and mpMax > 0
+  local t = {}
+  local function part(v, max) local p = math.floor(v / max * 100 + 0.5); return (p >= 60 and "|cff59ff73" or p >= 30 and "|cffffff00" or "|cffff5555") .. math.min(p, 100) .. " %|r" end
+  if f.hp > 0 and okH and ns.isNum(hpMax) and hpMax > 0 then t[#t + 1] = part(f.hp, hpMax) .. " " .. ns.FrEn("de ta vie", "of your health") end
+  if f.mp > 0 then
+    if mana then t[#t + 1] = part(f.mp, mpMax) .. " " .. ns.FrEn("de ton mana", "of your mana")
+    elseif f.hp == 0 then t[#t + 1] = "|cff9a9a9a" .. ns.FrEn("du mana, dont tu ne te sers pas", "mana, which you do not use") .. "|r" end
+  end
+  if #t > 0 then head(); line(tip, "Te rend", table.concat(t, ", ")) end
+end
 
 -- « Aucun usage trouvé pour toi » (24/12/2026) : seulement quand on peut l'affirmer. Il faut que les métiers soient
 -- tous lus et les quêtes connues (module Quêtes), que l'objet soit un simple objet (ni équipement, ni consommable, ni
@@ -324,6 +420,7 @@ function ns.ItemNoUse(id, link)
   -- (objet ajouté par Forever : nos quêtes viennent surtout de Classic, on ne peut pas affirmer qu'il ne sert à rien)
   if id >= 200000 then return false, "inconnu" end
   if #ns.ItemReasons(id) > 0 or uses[id] then return false, "usage" end
+  if #ns.ToolProfessions(id) > 0 or ns.CampItem(id) then return false, "usage" end
   if ns.CrateGood and ns.CrateGood(id) then return false, "usage" end
   return true
 end
@@ -357,6 +454,8 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   if ns:ConfortOn("useProf") then profLine(tip, id, head) end
   if ns:ConfortOn("useClass") then classLine(tip, id, head) end
   if ns:ConfortOn("usePet") then petLine(tip, id, head) end
+  if ns:ConfortOn("useTool") then toolLine(tip, id, head) end
+  if ns:ConfortOn("useFood") then foodLine(tip, id, head) end
   if ns:ConfortOn("useAlt") then altLine(tip, id, head, bound) end
   crateLine(tip, id, head)
   goodLine(tip, id, head)

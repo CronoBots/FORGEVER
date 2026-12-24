@@ -111,6 +111,8 @@ function ns:RecipeBook(line)
   return b
 end
 
+-- Métier d'une recette (son numéro de sort), sans dresser le livre
+function ns.RecipeLineOfSpell(spell) index(); return lineOf[spell] end
 function ns:RecipeBySpell(spell)
   if not spell then return nil end
   if bySpell[spell] then return bySpell[spell] end

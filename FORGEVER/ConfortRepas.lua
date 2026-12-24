@@ -60,6 +60,8 @@ local function foodOf(id)
   return k
 end
 
+ns.FoodOf = foodOf
+
 -- Ce que tu peux manger et boire : { id, name, icon, count, hp, mp }, le plus utile d'abord.
 -- Sans mana (guerrier, voleur) : la nourriture seule. Sinon, ce qui te manque le plus passe devant.
 function ns.FoodList()

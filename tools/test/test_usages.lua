@@ -129,5 +129,40 @@ do
   ns:SetConfort("useNone", false)
   C_Item.GetItemInfoInstant = old
 end
+-- Outils de métier, campement, repas, états de quête (24/12/2026)
+do
+  local tp = ns.ToolProfessions(5956) -- marteau de forgeron
+  check("marteau de forgeron : outil de la Forge, avec le nombre de recettes", tp[1] and tp[1].n > 50 and ns.RecipeLineLabel(tp[1].line) == "Forge", tp[1] and tp[1].n)
+  check("option éteinte : pas de ligne", tip(5956):find("Outil de", 1, true) == nil)
+  ns:SetConfort("useTool", true); RunTimers()
+  check("ligne « Outil de > Forge (N) »", tip(5956):find("Outil de > Forge %(%d+%)") ~= nil, tip(5956))
+  local c = ns.CampItem(279956)
+  check("objet de campement : son métier et son effet", c and c.line == 171 and tip(279956):find("Campement > Alchimie", 1, true) ~= nil and tip(279956):find("mana", 1, true) ~= nil, tip(279956))
+  check("un outil n'est jamais « sans usage »", (function() for _, r in ipairs(ns.ItemReasons(5956)) do if r[1]:find("Outil", 1, true) then return false end end return true end)())
+  ns.MyProfessions = function() return { { name = "Forge", rank = 200, max = 225, skillLine = 164 } } end
+  check("ton métier : l'outil est une raison forte de le garder", (ns.ItemStrongReason(5956) or ""):find("Outil de ton métier", 1, true) ~= nil, ns.ItemStrongReason(5956))
+  ns.MyProfessions = function() return { { name = "Couture", rank = 200, max = 225, skillLine = 197 } } end
+  ns:SetConfort("useTool", false)
+  -- Repas
+  local oldFood = ns.FoodOf
+  local FOOD = { [4599] = { hp = 1200, mp = 0 }, [1645] = { hp = 0, mp = 900 } }
+  ns.FoodOf = function(id) return FOOD[id] or false end
+  UnitHealthMax = function() return 4000 end; UnitPowerMax = function() return 3000 end
+  local POWER = 0
+  UnitPowerType = function() return POWER end
+  ns:SetConfort("useFood", true); RunTimers()
+  check("repas : la part de ta vie", tip(4599):find("Te rend > 30 %% de ta vie") ~= nil, tip(4599))
+  check("boisson : la part de ton mana", tip(1645):find("Te rend > 30 %% de ton mana") ~= nil, tip(1645))
+  POWER = 1
+  check("sans mana : la boisson le dit", tip(1645):find("dont tu ne te sers pas", 1, true) ~= nil, tip(1645))
+  ns:SetConfort("useFood", false)
+  check("option éteinte : rien", tip(4599) == "", tip(4599))
+  ns.FoodOf = oldFood
+  -- Sorts d'un autre personnage
+  ns:MyChars()["Zorg Hurlesang"] = { class = "SHAMAN", level = 40 }
+  local alt = false
+  for _, r in ipairs(ns.ItemReasons(17030)) do if r[1]:find("Zorg", 1, true) then alt = true end end
+  check("ankh : sert aux sorts de ton chaman", alt)
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)
