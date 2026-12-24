@@ -107,8 +107,10 @@ local function firstWhy(id, d, idle)
   return nil
 end
 local counterOpen
-local function candidates()
+-- kept (facultatif) : table remplie avec ce qui n'est jamais proposé et pourquoi, objet → raison (la page du plan)
+local function candidates(kept)
   local out, sets, wish, special = {}, ns:EquipmentSetItemIDs(), ns:Wishlist() or {}, {}
+  local function no(id, fr, en) if kept and id and not kept[id] then kept[id] = ns.FrEn(fr, en) end end
   local top = ns:Confort("bagsLowOnly") and 1 or 3
   local shop = counterOpen() == "MerchantFrame"
   local lastOn = ns:ConfortOn("planLast")
@@ -119,26 +121,42 @@ local function candidates()
       special[bag] = num(family) and family ~= 0 or false
     end
     local id = num(i.itemID) or itemID(i.hyperlink)
-    if special[bag] or not id or i.isLocked or sets[id] then return end
+    if not id or i.isLocked then return end
+    if special[bag] then return no(id, "dans un sac spécial", "in a special bag") end
+    if sets[id] then return no(id, "dans un de tes ensembles", "in one of your gear sets") end
     -- Ce que tu as marqué « à vendre » est toujours dans la liste (relecture du 24/12/2026 : un objet bleu ou sans
     -- prix marqué n'y était pas) ; il garde les protections qui évitent une perte sûre (quête, ensemble, remboursable…)
     local junk = (ns.ConfortIsJunk and ns.ConfortIsJunk(id)) and true or false
-    if not junk and (TOOLS[id] or wish[id]) then return end
+    if not junk and TOOLS[id] then return no(id, "un outil", "a tool") end
+    if not junk and wish[id] then return no(id, "dans ta liste de souhaits", "on your wish list") end
     local d = details(i.hyperlink or id)
     if not d then return end
     -- Sans prix : le marchand n'en veut pas ; ailleurs, c'est ce qui coûte le moins à jeter — seulement un objet gris,
     -- marqué « à vendre » ou sans aucun usage trouvé
     local free = d.sell <= 0 or i.hasNoValue == true
-    if free and (shop or not (junk or d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(id) == true))) then return end
+    if free and (shop or not (junk or d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(id) == true))) then
+      return no(id, shop and "le marchand n'en veut pas" or "sans prix, mais il peut servir", shop and "the merchant will not buy it" or "no price, but it may be useful")
+    end
     -- (la règle « équipement lié qui ne te sert pas » fait entrer des pièces vertes et bleues, au choix du joueur)
     local idle = gearIdle(i, bag, slot, d)
     if not junk then
-      if not idle and (d.quality > top or (d.quality >= 3 and i.isBound ~= false)) then return end
-      if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) then return end
+      if not idle and (d.quality > top or (d.quality >= 3 and i.isBound ~= false)) then return no(id, "trop précieux", "too valuable") end
+      if d.class == RECIPE then return no(id, "une recette", "a recipe") end
+      if d.class == KEY then return no(id, "une clé", "a key") end
+      if d.class == WEAPON and d.sub == FISHING then return no(id, "ta canne à pêche", "your fishing pole") end
     end
-    if d.set and d.set > 0 then return end
-    if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) or toy(id, bag, slot) then return end
-    if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
+    if d.set and d.set > 0 then return no(id, "pièce d'un ensemble", "part of a set") end
+    if d.class == AMMO then return no(id, "des munitions", "ammunition") end
+    if i.hasLoot then return no(id, "à ouvrir d'abord", "open it first") end
+    if enchanted(i.hyperlink) then return no(id, "enchanté", "enchanted") end
+    if refundable(bag, slot) then return no(id, "encore remboursable", "still refundable") end
+    if toy(id, bag, slot) then return no(id, "un jouet", "a toy") end
+    if isQuest(bag, slot, id, d.class) then return no(id, "objet de quête", "quest item") end
+    local keptWhy = ns.KeptItem(id)
+    if keptWhy then
+      return no(id, keptWhy == "garder" and "marqué « à garder »" or keptWhy == "ensemble" and "dans un de tes ensembles" or keptWhy == "quest" and "une quête le demande" or "à garder",
+        keptWhy == "garder" and "marked “keep”" or keptWhy == "ensemble" and "in one of your gear sets" or keptWhy == "quest" and "a quest needs it" or "kept")
+    end
     -- Encore utile (composant de tes sorts, ta caisse, une quête…) : jamais proposé ; un usage plus lointain (métier
     -- d'un autre personnage, familier) est dit sur la ligne. Ce qui ne sert qu'à ton métier peut venir « en dernier
     -- recours », tout à la fin, si tu l'as choisi.
@@ -147,7 +165,7 @@ local function candidates()
     if not junk then
       for _, r in ipairs(why) do
         if r[2] then
-          if not (lastOn and r[3] == "prof") then return end
+          if not (lastOn and r[3] == "prof") then if kept and not kept[id] then kept[id] = r[1] end return end
           last = r[1]
         end
       end
@@ -169,6 +187,22 @@ local function candidates()
   return out
 end
 ns._BagCandidates = candidates -- (tests)
+-- Le plan en entier (page « Tes objets », vue « plan ») : ce qui partirait, dans l'ordre, et ce qui n'est jamais proposé.
+-- { go = { { id, n, value, level = 1 en premier · 2 si besoin · 3 en dernier recours, why } }, kept = { [objet] = raison } }
+function ns.BagPlan()
+  local kept, go, at = {}, {}, {}
+  local ok, list = pcall(candidates, kept)
+  for _, x in ipairs(ok and list or {}) do
+    local g = at[x.id]
+    if not g then
+      g = { id = x.id, n = 0, value = 0, level = x.last and 3 or x.first and 1 or 2, why = x.first or x.why, free = x.free }
+      at[x.id] = g; go[#go + 1] = g
+    end
+    g.n, g.value = g.n + x.n, g.value + x.value
+  end
+  for id in pairs(at) do kept[id] = nil end -- (une pile proposée, une autre non : il est dans le plan)
+  return { go = go, kept = kept }
+end
 
 -- Places libres dans les sacs ordinaires (un carquois ou un sac de métier ne prend pas n'importe quoi)
 local function normalFree()
@@ -243,7 +277,7 @@ ns._BagLossless = lossless -- (tests)
 -- Un guichet est ouvert (marchand, banque, courrier, échange, hôtel des ventes) : un clic sur un objet y ferait autre
 -- chose que l'utiliser
 function counterOpen()
-  for _, n in ipairs({ "MerchantFrame", "BankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "AuctionFrame" }) do
+  for _, n in ipairs({ "MerchantFrame", "BankFrame", "GuildBankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "AuctionFrame" }) do
     local f = rawget(_G, n)
     if type(f) == "table" and f.IsShown and f:IsShown() then return n end
   end
@@ -279,6 +313,17 @@ local function usable()
       if qid and qid > 0 and not q.isActive then
         local okD, done = pcall(function() return C_QuestLog.IsQuestFlaggedCompleted(qid) end)
         if not (okD and done) then verb, why = ns.FrEn("Commencer", "Start"), ns.FrEn("lance une quête", "starts a quest") end
+      end
+    end
+    -- Un parchemin ou un élixir seul dans sa case, dont l'effet dure au moins une demi-heure : s'en servir vaut mieux
+    -- que le détruire (jamais un repas : il faut s'asseoir, et son bonus ne se cumule pas)
+    if not verb and d.class == 0 and ns.ItemConso then
+      local okC, code, _, minutes = pcall(ns.ItemConso, id)
+      if okC and code == "S" and num(minutes) and minutes >= 30 then
+        local okU, can = pcall(function() return C_Item.IsUsableItem(id) end)
+        if not okU or can ~= false then
+          verb, why = ns.FrEn("Utiliser", "Use"), string.format(ns.FrEn("son effet dure %d min", "its effect lasts %d min"), minutes)
+        end
       end
     end
     if not verb and i.isBound and d.loc and ns.LOC_SLOTS and ns.LOC_SLOTS[d.loc] then

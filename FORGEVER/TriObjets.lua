@@ -118,8 +118,48 @@ ns.REVIEW_SORTS = { "quality", "name", "price", "count", "ilvl", "recent" }
 local SORT_NAME = { quality = { "Qualité", "Quality" }, name = { "Nom", "Name" }, price = { "Prix", "Price" }, count = { "Nombre", "Count" },
   ilvl = { "Niveau d'objet", "Item level" }, recent = { "Récent", "Recent" } }
 -- Ce qu'on montre : tout, ou seulement une marque
-ns.REVIEW_SHOWS = { "all", "keep", "junk", "none" }
-local SHOW_NAME = { all = { "tout", "all" }, keep = { "à garder", "keep" }, junk = { "à vendre", "sell" }, none = { "sans marque", "no mark" } }
+ns.REVIEW_SHOWS = { "all", "keep", "junk", "none", "plan" }
+local SHOW_NAME = { all = { "tout", "all" }, keep = { "à garder", "keep" }, junk = { "à vendre", "sell" }, none = { "sans marque", "no mark" },
+  plan = { "plan de place", "room plan" } }
+-- Vue « plan de place » : tes sacs rangés dans l'ordre où « Sacs pleins » proposerait de s'en défaire, puis ce qu'il
+-- ne propose jamais, avec la raison sur chaque ligne
+local PLAN_GROUPS = { { "plan1", "Partirait en premier", "Would go first" }, { "plan2", "Seulement s'il le faut", "Only if needed" },
+  { "plan3", "En dernier recours", "Last resort" } }
+local function planRows(q, searching)
+  local rows = {}
+  local ok, plan = pcall(ns.BagPlan)
+  if not (ok and type(plan) == "table") then return rows end
+  local fold = state().fold
+  local function push(key, title, items)
+    if #items == 0 then return end
+    local folded = not searching and fold[key] and true or false
+    rows[#rows + 1] = { head = true, key = key, title = title, n = #items, folded = folded }
+    if not folded then for _, it in ipairs(items) do rows[#rows + 1] = it end end
+  end
+  local function match(name, why) return not searching or ns._FoldName(name):find(q, 1, true) or ns._FoldName((tostring(why or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))):find(q, 1, true) end
+  local by = { {}, {}, {} }
+  for i, g in ipairs(plan.go) do
+    local name, qual = nameOf(g.id)
+    if match(name, g.why) then
+      local t = by[g.level]
+      t[#t + 1] = { id = g.id, n = g.n, name = name, quality = qual or 1, order = i,
+        extra = (g.free and "|cff9a9a9a" .. ns.FrEn("sans valeur", "worthless") .. "|r" or "|cffffffff" .. ns.MoneyShort(g.value) .. "|r") .. (g.why and "  " .. g.why or "") }
+    end
+  end
+  -- (dans l'ordre du plan : le moins cher d'abord, comme la fenêtre « Sacs pleins »)
+  for i, g in ipairs(PLAN_GROUPS) do push(g[1], ns.FrEn(g[2], g[3]), by[i]) end
+  local never = {}
+  for id, why in pairs(plan.kept) do
+    local name, qual = nameOf(id)
+    if match(name, why) then
+      local okC, n = pcall(function() return C_Item.GetItemCount(id) end)
+      never[#never + 1] = { id = id, n = okC and ns.isNum(n) and n or 1, name = name, quality = qual or 1, extra = why }
+    end
+  end
+  table.sort(never, function(a, b) if a.extra ~= b.extra then return a.extra < b.extra end if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
+  push("plan0", ns.FrEn("Jamais proposé", "Never offered"), never)
+  return rows
+end
 local function itemLevel(id)
   local ok, _, _, _, lvl = pcall(function() return C_Item.GetItemInfo(id) end)
   return ok and ns.isNum(lvl) and lvl or 0
@@ -183,6 +223,7 @@ function ns.ItemReviewRows(withBank, query, sort, show)
   local searching = q ~= ""
   sort = SORT_NAME[sort] and sort or "quality"
   show = SHOW_NAME[show] and show or "all"
+  if show == "plan" then return planRows(q, searching) end
   local function shown(id)
     if show == "all" then return true end
     local kept, junk = ns.ConfortIsKept and ns.ConfortIsKept(id), ns.ConfortIsJunk and ns.ConfortIsJunk(id)
@@ -261,7 +302,8 @@ local function draw()
   local S = E.skin()
   win.box:SetColors(S.panel, S.border)
   win.title:SetTextColor(E.rgb(S.text))
-  local query = win.search:GetText() or ""
+  local query = win.search:GetText()
+  if not ns.isStr(query) then query = "" end
   if state().sort == "recent" and not seeded then pcall(noteBags) end
   local rows = ns.ItemReviewRows(state().bank, query, state().sort, state().show)
   win.data = rows

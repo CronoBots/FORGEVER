@@ -391,6 +391,24 @@ local function recipeLines(tooltip, id, _, head)
   for _, who in ipairs(ns:RecipeAlts(e)) do mine[#mine + 1] = who end
   head()
   row(tooltip, "Recette connue par", #mine > 0 and ("|cff40ff40" .. table.concat(mine, ", ") .. "|r") or ("|cff9d9d9d" .. ns.Tr("aucun de tes personnages") .. "|r"))
+  -- Tes autres personnages qui ont ce métier sans la connaître : ceux qui peuvent l'apprendre, ceux à qui il manque
+  -- de la compétence (« Thalya 210 / 250 »)
+  local known = {}
+  for _, who in ipairs(mine) do known[who] = true end
+  local can, later = {}, {}
+  for name, rec in pairs(ns.MyChars and ns:MyChars() or {}) do
+    local short = ns.ShortName and ns.ShortName(name) or name
+    if name ~= ns.charKey and not known[short] then
+      for _, p in ipairs(type(rec) == "table" and type(rec.profs) == "table" and rec.profs or {}) do
+        if ns.RecipeLineOf and ns.RecipeLineOf(p.n) == e.line and ns.isNum(p.r) then
+          if p.r >= (e.skill or 0) then can[#can + 1] = short else later[#later + 1] = short .. " " .. p.r .. " / " .. (e.skill or 0) end
+        end
+      end
+    end
+  end
+  table.sort(can); table.sort(later)
+  if #can > 0 then row(tooltip, "Peut l'apprendre", "|cff40ff40" .. table.concat(can, ", ") .. "|r") end
+  if #later > 0 then row(tooltip, "Compétence trop basse", "|cffffa040" .. table.concat(later, ", ") .. "|r") end
   if not (IsInGuild and IsInGuild()) then return end
   local guild = {}
   for _, who in ipairs(ns:RecipeKnowers(e)) do

@@ -648,11 +648,42 @@ do
   KNOWN = true; RING[12] = 1
   check("recette déjà connue, les deux doigts pris : plus proposés", (function() for _, x in ipairs(ns._BagUsable()) do if x.id ~= 321 then return false end end return true end)())
   KNOWN = false
+  -- Un parchemin seul dont l'effet dure : s'en servir plutôt que le détruire
+  do
+    ITEMS[324] = { "Parchemin long", 1, 25, 0, 4, 0 }; ITEMS[325] = { "Parchemin court", 1, 25, 0, 4, 0 }
+    put(6, 324); put(7, 325); put(8, 324, 3)
+    local oldConso = ns.ItemConso
+    ns.ItemConso = function(id) if id == 324 then return "S", {}, 30 elseif id == 325 then return "S", {}, 10 end end
+    local use, n324 = {}, 0
+    for _, x in ipairs(ns._BagUsable()) do use[x.id] = x; if x.id == 324 then n324 = n324 + 1 end end
+    check("parchemin seul, effet d'une demi-heure : « Utiliser », et la durée est dite", use[324] and use[324].verb == "Utiliser" and use[324].why:find("30 min", 1, true) ~= nil and n324 == 1, tostring(use[324] and use[324].verb) .. " " .. tostring(use[324] and use[324].why) .. " " .. n324 .. " " .. tostring((select(12, C_Item.GetItemInfo(324)))))
+    check("effet trop court : pas proposé", use[325] == nil)
+    ns.ItemConso = oldConso
+    BAGS[0][6], BAGS[0][7], BAGS[0][8] = nil, nil, nil
+  end
+  GuildBankFrame = CreateFrame("Frame"); GuildBankFrame:Show()
+  check("banque de guilde ouverte : un comptoir, aucune ligne « se servir »", #ns._BagUsable() == 0)
+  GuildBankFrame:Hide(); GuildBankFrame = nil
   COMBAT = true; check("en combat : aucune ligne « se servir »", #ns._BagUsable() == 0); COMBAT = false
   MerchantFrame = CreateFrame("Frame"); MerchantFrame:Show()
   check("devant un marchand : aucune ligne « se servir » (le clic vendrait)", #ns._BagUsable() == 0)
   local c = {}; for _, x in ipairs(ns._BagCandidates()) do c[x.id] = true end
   check("un jouet n'est jamais proposé à jeter", not c[323] and c[100])
+  -- Le plan en entier : ce qui partirait, et pourquoi le reste n'est jamais proposé
+  do
+    local plan = ns.BagPlan()
+    local go = {}
+    for _, g in ipairs(plan.go) do go[g.id] = g end
+    check("le plan dit pourquoi un objet n'est jamais proposé", plan.kept[323] == "un jouet" and plan.kept[320] == "une recette" and plan.kept[321] ~= nil, tostring(plan.kept[323]) .. " / " .. tostring(plan.kept[320]) .. " / " .. tostring(plan.kept[321]))
+    check("ce qui partirait : une ligne par objet, piles comptées ensemble, avec son niveau", go[100] and go[100].n == 2 and go[100].level >= 1 and go[100].level <= 3 and plan.kept[100] == nil, go[100] and go[100].n)
+    local rows = ns.ItemReviewRows(false, "", nil, "plan")
+    local heads, at, cur = {}, {}, nil
+    for _, r in ipairs(rows) do if r.head then cur = r.key; heads[#heads + 1] = r.key else at[r.id] = { cur, r.extra } end end
+    check("« Tes objets », vue plan : les niveaux puis « Jamais proposé »", heads[#heads] == "plan0" and heads[1]:find("^plan[123]$") ~= nil, table.concat(heads, " "))
+    check("chaque objet gardé porte sa raison", at[323] and at[323][1] == "plan0" and at[323][2] == "un jouet" and at[100] and at[100][1] ~= "plan0", at[323] and at[323][2])
+    local found = ns.ItemReviewRows(false, "jouet", nil, "plan")
+    check("la recherche trouve par le nom ou par la raison", #found == 2 and found[2].id == 323, #found)
+  end
   -- Devant le marchand, « Vendre » au lieu de « Jeter »
   local SOLD = {}
   C_Container.UseContainerItem = function(bg, s2) if BAGS[bg][s2] then SOLD[#SOLD + 1] = BAGS[bg][s2].itemID; BAGS[bg][s2] = nil end end

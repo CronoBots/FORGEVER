@@ -86,6 +86,42 @@ do
   ns.ITEM_QUESTS[one[1]] = old
   T = T + 10
 end
+-- Niveau de la quête devant son nom, à la couleur de sa difficulté
+do
+  local realInfo = lib.questInfo
+  lib.questInfo = function(q) if q == 990001 then return { lvl = 30 } elseif q == 990002 then return { lvl = -1 } end return realInfo(q) end
+  local keep = level
+  level = 30; check("quête de ton niveau : jaune", ns.QuestLevelTag(990001) == "|cffffff00[30]|r ", ns.QuestLevelTag(990001))
+  level = 24; check("six niveaux au-dessus : rouge", ns.QuestLevelTag(990001):find("ff3333", 1, true) ~= nil)
+  level = 27; check("trois au-dessus : orange", ns.QuestLevelTag(990001):find("ff8040", 1, true) ~= nil)
+  level = 35; check("un peu en dessous : verte", ns.QuestLevelTag(990001):find("40c040", 1, true) ~= nil)
+  level = 60; check("bien en dessous : grise", ns.QuestLevelTag(990001):find("808080", 1, true) ~= nil)
+  check("quête qui suit ton niveau, ou inconnue : rien", ns.QuestLevelTag(990002) == "" and ns.QuestLevelTag(990003) == "")
+  level = keep
+  lib.questInfo = realInfo
+end
+-- Recette à lire : tes personnages qui peuvent l'apprendre, et ceux à qui il manque de la compétence
+do
+  local oldI, oldCode, oldKnown, oldAlts, oldLine, oldGuild = C_Item.GetItemInfoInstant, ns.RecipeByCode, ns.RecipeKnown, ns.RecipeAlts, ns.RecipeLineOf, IsInGuild
+  local book
+  for _, rows in pairs(ns.RECIPES) do for _, raw in ipairs(rows) do local sp, b = raw:match("^(%d+)|%d*|%d*|(%d+)|"); if b then book = { tonumber(b), tonumber(sp) } break end end if book then break end end
+  C_Item.GetItemInfoInstant = function(id) if id == book[1] then return id, "", "", "", 1, 9, 0 end return oldI(id) end
+  ns.RecipeByCode = function(_, code) if code == "s" .. book[2] then return { line = 171, skill = 250, spell = book[2] } end return oldCode(ns, code) end
+  ns.RecipeKnown = function() return false end
+  ns.RecipeAlts = function() return {} end
+  IsInGuild = function() return false end
+  ns:MyChars()["Thalya Hurlesang"] = { class = "PRIEST", level = 60, profs = { { n = "Alchimie", r = 300, m = 300 } } }
+  ns:MyChars()["Borak Hurlesang"] = { class = "WARRIOR", level = 40, profs = { { n = "Alchimie", r = 210, m = 225 } } }
+  ns:SetConfort("recipeTip", true); RunTimers()
+  local s = tip(book[1])
+  check("recette : celui qui peut l'apprendre", s:find("Peut l'apprendre > Thalya", 1, true) ~= nil, s)
+  check("recette : celui à qui il manque de la compétence, avec les chiffres", s:find("Compétence trop basse > " .. ns.ShortName("Borak Hurlesang") .. " 210 / 250", 1, true) ~= nil, s)
+  ns.RecipeAlts = function() return { ns.ShortName("Thalya Hurlesang") } end
+  s = tip(book[1])
+  check("recette déjà connue de lui : il n'est plus dans « peut l'apprendre »", s:find("Recette connue par > Thalya", 1, true) ~= nil and s:find("Peut l'apprendre", 1, true) == nil, s)
+  ns:MyChars()["Borak Hurlesang"] = nil
+  C_Item.GetItemInfoInstant, ns.RecipeByCode, ns.RecipeKnown, ns.RecipeAlts, ns.RecipeLineOf, IsInGuild = oldI, oldCode, oldKnown, oldAlts, oldLine, oldGuild
+end
 LOG, DONE = {}, { one[2] }
 check("déjà rendue : plus de ligne", state(one[1]) == nil)
 check("déjà rendue, mais à refaire : reste", (function() for _, q in ipairs(ns.ItemQuests(3857)) do if q.id == 3375 then return q.rep end end return lib.questInfo(3375) == nil or lib.questInfo(3375).side == "A" end)())

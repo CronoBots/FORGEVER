@@ -299,6 +299,8 @@ do
     rw.show._scripts.OnClick(rw.show)
     check("« sans marque » : ni l'un ni l'autre", ns.db.review.show == "none" and not idsShown():find("4869", 1, true) and not idsShown():find("4870", 1, true) and idsShown():find("4867", 1, true) ~= nil, idsShown())
     rw.show._scripts.OnClick(rw.show)
+    check("« plan de place » : le bouton le dit", ns.db.review.show == "plan" and rw.show.text:GetText():find("plan de place", 1, true) ~= nil, rw.show.text:GetText())
+    rw.show._scripts.OnClick(rw.show)
     check("puis tout, et rien n'est retenu", ns.db.review.show == nil and idsShown():find("4869", 1, true) ~= nil)
     -- Deux clics droits sur « À vendre » : toutes ces marques s'en vont
     ns.ConfortMark(4868, "junk")

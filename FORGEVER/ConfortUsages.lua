@@ -73,6 +73,20 @@ function ns.ItemQuests(id)
   table.sort(out, function(a, b) if a.state ~= b.state then return RANK[a.state] < RANK[b.state] end return a.id < b.id end)
   return out
 end
+-- « [35] » devant le nom d'une quête, à la couleur de sa difficulté pour toi (rouge, orange, jaune, vert, gris) ;
+-- rien pour une quête qui suit ton niveau ou dont on ignore le niveau
+function ns.QuestLevelTag(q)
+  local lib = ns._QuestLib
+  local info = lib and lib.questInfo(q)
+  local ql = info and info.lvl
+  if not (ns.isNum(ql) and ql > 0) then return "" end
+  local okL, me = pcall(UnitLevel, "player")
+  me = okL and ns.isNum(me) and me or 1
+  -- (niveau en dessous duquel une quête ne rapporte plus d'expérience)
+  local grey = me <= 5 and 0 or me <= 39 and me - math.floor(me / 10) - 5 or me <= 59 and me - math.floor(me / 5) - 1 or me - 9
+  local col = ql >= me + 5 and "ff3333" or ql >= me + 3 and "ff8040" or ql >= me - 2 and "ffff00" or ql > grey and "40c040" or "808080"
+  return "|cff" .. col .. "[" .. ql .. "]|r "
+end
 local function questLine(tip, id, head)
   if (ns.QUEST_ITEMS or {})[id] then return end -- (objet de quête : ConfortQuetes.lua donne déjà sa quête et combien il en manque)
   local l = ns.ItemQuests(id)
@@ -106,13 +120,14 @@ local function questLine(tip, id, head)
     if ns.isStr(n) then
       local c = o.state == "on" and "|cff59ff73" or o.state == "open" and "|cffffffff" or "|cff9a9a9a"
       local right = o.state == "on" and ns.FrEn("dans ton journal", "in your log") or o.state == "open" and ns.FrEn("à prendre", "to take") or ns.FrEn("plus tard", "later")
+      n = ns.QuestLevelTag(o.id) .. c .. n
       if o.state == "later" then
         local info = lib.questInfo(o.id)
         local okL, lvl = pcall(UnitLevel, "player")
         if info and ns.isNum(info.req) and okL and ns.isNum(lvl) and info.req > lvl then right = string.format(ns.FrEn("niveau %d", "level %d"), info.req) end
       end
       if o.rep and o.state ~= "later" then right = right .. " · " .. ns.FrEn("répétable", "repeatable") end
-      tip:AddDoubleLine("   " .. c .. n .. "|r", c .. right .. "|r", 1, 1, 1, 1, 1, 1)
+      tip:AddDoubleLine("   " .. n .. "|r", c .. right .. "|r", 1, 1, 1, 1, 1, 1)
     end
   end
 end
