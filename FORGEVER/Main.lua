@@ -724,6 +724,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns.SkullCommand(rest)
   elseif cmd == "repas" or cmd == "manger" or cmd == "food" then -- (ConfortRepas.lua)
     ns.FoodMenu()
+  elseif cmd == "bis" then -- (module FORGEVER_Bis)
+    ns:ShowHub("bis")
   elseif cmd == "rares" then -- (module FORGEVER_Rares)
     ns:ShowHub("rares")
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then

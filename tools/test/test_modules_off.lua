@@ -31,8 +31,8 @@ local function session(off)
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } }, { "Héritage décoché", { FORGEVER_Heritage = true } },
-  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } },
-  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true } } }) do
+  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "BiS décoché", { FORGEVER_Bis = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Bis = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
@@ -46,6 +46,7 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
   check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
     and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
+  check(case[1] .. " : BiS (page, calcul) là seulement avec son module", (n.BisBoard ~= nil) == not off.FORGEVER_Bis and (n.PageOn("bis") == true) == not off.FORGEVER_Bis)
   check(case[1] .. " : rares (page, alerte) là seulement avec leur module", (n.RareList ~= nil) == not off.FORGEVER_Rares and (n.ConfortRow("rareAlert") ~= nil) == not off.FORGEVER_Rares)
   -- Réglages › Ce que tu utilises : chaque module, coché s'il est chargé ; bouton Guilde de la minimap avec son module
   local rowsOk = true

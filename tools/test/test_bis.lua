@@ -1,0 +1,173 @@
+-- Module BiS (24/12/2026) : le meilleur équipement de chaque classe et de chaque spé, en tableau par emplacement.
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local hub
+
+-- 1. Le calcul : toutes les spés, toutes les listes
+check("module chargé, page allumée", ns.BisBoard ~= nil and ns.PageOn("bis") == true)
+check("ns:BisSpecs (infobulle) toujours là", type(ns.BisSpecs) == "function")
+local specs, bad, empty, slow = 0, nil, nil, 0
+for key, p in pairs(ns.PROFILES) do
+  if p.class then
+    specs = specs + 1
+    for _, l in ipairs(ns.BIS_LISTS) do
+      local t = os.clock()
+      local b = ns.BisBoard(key, l[1])
+      slow = math.max(slow, os.clock() - t)
+      if #b.rows == 0 and l[1] ~= "pvp" then empty = key .. " " .. l[1] end
+      for _, r in ipairs(b.rows) do
+        local seen = {}
+        if #r.items == 0 or #r.items > 5 then bad = key .. " " .. l[1] .. " " .. r.slot .. " : " .. #r.items .. " objets" end
+        for _, e in ipairs(r.items) do
+          if seen[e.id] then bad = key .. " " .. l[1] .. " : doublon " .. e.id end
+          seen[e.id] = true
+          if not ns.ClassCanWear(e.d, p.class, b.level or 60) then bad = key .. " " .. l[1] .. " : " .. e.id .. " pas pour la classe" end
+          if not (e.d.fac == 0 or e.d.fac == ns:PlayerInfo().faction) then bad = key .. " : " .. e.id .. " de l'autre camp" end
+          if b.level and (ns.LevelToGet(e.d) > b.level or ns.LevelToGet(e.d) < b.level - 9) then bad = key .. " " .. l[1] .. " : " .. e.id .. " hors des niveaux" end
+        end
+      end
+    end
+  end
+end
+check("toutes les spés (" .. specs .. ") × 7 listes : objets portables, du bon camp, sans doublon, 5 au plus", specs >= 30 and not bad, bad)
+check("aucune liste vide hors JcJ", not empty, empty)
+check("calcul le plus long sous 80 ms", slow < 0.08, string.format("%.0f ms", slow * 1000))
+-- Classement des guides : l'ordre de la liste, premier portable en tête
+local b = ns.BisBoard("WARRIOR_FURY", "pre")
+local want
+for _, v in ipairs(ns.BIS_CONSENSUS.WARRIOR_FURY.head) do local d = ns.DBItem(v[1]); if d and ns.ClassCanWear(d, "WARRIOR", 60) and (d.fac == 0 or d.fac == ns:PlayerInfo().faction) then want = v[1] break end end
+check("guides : la tête de la liste des guides en premier", b.from == "guides" and b.sources == 5 and b.rows[1].slot == "head" and b.rows[1].items[1].id == want, b.rows[1].items[1].id)
+check("même tableau redemandé : gardé", ns.BisBoard("WARRIOR_FURY", "pre") == b)
+check("liste inconnue : avant raid", ns.BisBoard("WARRIOR_FURY", "zzz").list == "pre" and ns.BisBoard("ZZZ", "pre") == nil)
+-- Variante sans guide : le set simulé en tête, jamais de butin de raid avant raid
+local sim
+for key, p in pairs(ns.PROFILES) do if p.class and not ns.BIS_CONSENSUS[key] and ns.BIS_SETS[key] then sim = key break end end
+if sim then
+  local sb, raid, headOk = ns.BisBoard(sim, "pre"), nil, true
+  for _, r in ipairs(sb.rows) do
+    for i, e in ipairs(r.items) do
+      if ns.IsRaidItem(e.d) then raid = e.id end
+      if e.sim and i > 2 then headOk = false end
+    end
+  end
+  check("variante sans guide (" .. sim .. ") : set simulé en tête, pas de butin de raid", sb.from == "sim" and not raid and headOk, raid)
+end
+-- Style d'armes
+for key, p in pairs(ns.PROFILES) do
+  if p.class and p.weapons == "2h" then
+    local x, oh = ns.BisBoard(key, "l40"), false
+    for _, r in ipairs(x.rows) do if r.slot == "oh" or r.slot == "1h" then oh = true end end
+    check("spé à deux mains (" .. key .. ") : pas de main gauche ni d'arme à une main en montée", not oh)
+    break
+  end
+end
+local heads = ns.BisHeads(b)
+local n = 0
+for _, r in ipairs(b.rows) do n = n + math.min(#r.items, r.pair and 2 or 1) end
+check("premiers choix : un par emplacement, deux pour les anneaux et les bijoux", #heads == n and n >= 15, #heads)
+local places, total = ns.BisPlaces(b), 0
+for _, pl in ipairs(places) do total = total + pl.n end
+check("lieux : chaque premier choix compté une fois, le plus fourni d'abord", total == #heads and (not places[2] or places[1].n >= places[2].n), total)
+
+-- 2. La page
+ns:ShowHub("bis"); RunTimers()
+hub = WFOHubFrame
+local S = ns._BisView
+check("s'ouvre sur ta classe et ta spé, liste d'avant raid au niveau 60", hub.page == "bis" and S.class == "HUNTER" and S.key == ns:GetProfileKey() and S.list == "pre", tostring(S.key) .. " " .. tostring(S.list))
+check("titre : classe · spé", clean(hub.pageTitle._text):find("Chasseur", 1, true) ~= nil and clean(hub.pageTitle._text):find(" · ", 1, true) ~= nil, hub.pageTitle._text)
+check("sous-titre : d'où vient le classement", clean(hub.pageSub._text):find("5 guides", 1, true) ~= nil, hub.pageSub._text)
+-- Colonne de gauche
+local lines = ns._BisNavLines()
+local classes, kids, firstClass = 0, 0, nil
+for _, l in ipairs(lines) do if l.child then kids = kids + 1 else classes = classes + 1; firstClass = firstClass or l.key end end
+check("à gauche : 9 classes, la tienne d'abord, ses spés dessous", classes == 9 and firstClass == "HUNTER" and kids == #ns.BisProfiles("HUNTER") and kids >= 3, classes .. " / " .. kids)
+check("boutons de gauche créés, spés en retrait", hub.navButtons["bis:HUNTER"] ~= nil and hub.navButtons["bis:" .. S.key] ~= nil and hub.navButtons["bis:" .. S.key].child == true and not hub.navButtons["bis:HUNTER"].child)
+check("onglet BiS en haut, à lui seul", (function() for _, t in ipairs(hub.tabRow) do if t.subject[1] == "bis" and #t.subject[4] == 1 then return true end end end)() == true)
+-- Clic sur une autre classe : sa spé par défaut
+for _, l in ipairs(lines) do if l.key == "WARRIOR" then l.click() end end
+RunTimers()
+check("clic sur Guerrier : sa spé par défaut, ses spés à gauche", S.class == "WARRIOR" and S.key == ns.CLASSES.WARRIOR.default and hub.navButtons["bis:WARRIOR_ARMS"] ~= nil and hub.navButtons["bis:WARRIOR_ARMS"]._shown, S.key)
+for _, l in ipairs(ns._BisNavLines()) do if l.key == "WARRIOR_ARMS" then l.click() end end
+RunTimers()
+check("clic sur Armes", S.key == "WARRIOR_ARMS" and clean(hub.pageTitle._text):find("Armes", 1, true) ~= nil, hub.pageTitle._text)
+-- Les cases
+local function cells()
+  local out = {}
+  for _, r in ipairs(hub.rows) do
+    local c = r._shown and rawget(r, "cardF")
+    local x = c and rawget(c, "bisP")
+    if x and r.data and r.data.row then for _, cb in ipairs(x.cells) do if cb._shown and cb.data then out[#out + 1] = cb end end end
+  end
+  return out
+end
+local cs = cells()
+local board = ns.BisBoard("WARRIOR_ARMS", "pre")
+check("tableau dessiné : au moins trois choix sur la première ligne", #cs >= 3 and cs[1].data.id == board.rows[1].items[1].id, #cs)
+check("case : nom et provenance", cs[1].name._text ~= "" and clean(cs[1].sub._text) ~= "", cs[1].sub._text)
+check("autre classe : pas de coche « à toi »", (function() for _, cb in ipairs(cs) do if cb.have._shown then return false end end return true end)())
+check("fiche de droite : le premier objet du tableau", hub.selKey == "i" .. board.rows[1].items[1].id, hub.selKey)
+-- Clic sur une case : sa fiche
+local target = cs[2]
+target._scripts.OnClick(target, "LeftButton"); RunTimers()
+check("clic sur une case : objet choisi, gardé au redessin", hub.selKey == "i" .. target.data.id and S.sel == target.data.id, hub.selKey)
+ns:ShowHub("bis"); RunTimers()
+check("page redessinée : toujours le même objet", hub.selKey == "i" .. S.sel and hub.selData and hub.selData.id == S.sel)
+-- Clic droit : liste de souhaits
+cs = cells()
+local id = cs[3].data.id
+local before = ns:HubWishlist()[id]
+cs[3]._scripts.OnClick(cs[3], "RightButton"); RunTimers()
+check("clic droit : dans la liste de souhaits", (ns:HubWishlist()[id] and true or false) ~= (before and true or false))
+ns:ToggleWish(id, ns:PlanForKey())
+-- Le choix de la liste
+local function pick(label)
+  for _, tb in pairs(hub.toolButtons) do if tb._shown and PickChoice and tb.choices then for _, c in ipairs(tb.choices) do if c[2] == label then PickChoice(tb, label) return true end end end end
+end
+S.list = "raid"; ns:ShowHub("bis"); RunTimers()
+check("liste « Avec le raid »", ns.BisBoard(S.key, "raid").list == "raid" and S.list == "raid")
+S.list = "l30"; ns:ShowHub("bis"); RunTimers()
+check("liste « Niveau 30 » : sous-titre des niveaux", clean(hub.pageSub._text):find("21", 1, true) ~= nil and clean(hub.pageSub._text):find("30", 1, true) ~= nil, hub.pageSub._text)
+-- Ta spé : le bouton des souhaits et les coches
+ns._BisHome(); S.list = "pre"; ns:ShowHub("bis"); RunTimers()
+local btn
+for _, tb in pairs(hub.toolButtons) do if tb._shown and tostring(tb.text and tb.text._text or tb._text):find("souhaits", 1, true) then btn = tb end end
+local mineBoard = ns.BisBoard(S.key, "pre")
+local todo = 0
+for _, e in ipairs(ns.BisHeads(mineBoard)) do if not ns.BisOwned(e.id) and not e.soon and not ns:HubWishlist()[e.id] then todo = todo + 1 end end
+check("ta spé : bouton « Premiers choix en souhaits »", (btn ~= nil) == (todo > 0), todo)
+if btn then
+  btn._scripts.OnClick(btn, "LeftButton"); RunTimers()
+  local left = 0
+  for _, e in ipairs(ns.BisHeads(mineBoard)) do if not ns.BisOwned(e.id) and not e.soon and not ns:HubWishlist()[e.id] then left = left + 1 end end
+  check("clic : tous les premiers choix manquants en souhaits", left == 0, left)
+end
+-- Recherche
+local name = ns.KeptItemName(mineBoard.rows[3].items[1].id)
+hub.query = name; ns:ShowHub("bis"); RunTimers()
+local shown = 0
+for _, d in ipairs(hub.list) do if d.row then shown = shown + 1 end end
+check("recherche d'un nom : seulement ses emplacements", shown >= 1 and shown < #mineBoard.rows, shown)
+hub.query = "zzqqxx"; ns:ShowHub("bis"); RunTimers()
+check("recherche sans résultat : dit", clean(hub.free._text):find("Aucun objet", 1, true) ~= nil, hub.free._text)
+hub.query = nil
+-- Niveau 34 : la liste de départ est celle du niveau
+ns._BisView.list = nil
+local lvl = UnitLevel
+UnitLevel = function() return 34 end
+ns:ShowHub("bis"); RunTimers()
+check("personnage de niveau 34 : s'ouvre sur « Niveau 40 »", ns._BisView.list == "l40", ns._BisView.list)
+UnitLevel = lvl
+-- Commande
+ns._BisView.list = "pre"; ns:ShowHub("home"); RunTimers()
+SlashCmdList.WFOPTIMIZER("bis"); RunTimers()
+check("/wfo bis ouvre la page", hub.page == "bis")
+-- En anglais
+local lang = ns.LANG
+ns.LANG = "en"
+ns:ShowHub("bis"); RunTimers()
+check("anglais : sous-titre traduit", clean(hub.pageSub._text):find("guides", 1, true) ~= nil and not clean(hub.pageSub._text):find("classement", 1, true), hub.pageSub._text)
+ns.LANG = lang
+print(fails == 0 and "BIS : TOUT OK" or (fails .. " échec(s)"))
+if fails > 0 then error(fails .. " échec(s)") end

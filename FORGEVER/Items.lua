@@ -920,6 +920,7 @@ local function isRaidItem(d)
 end
 -- Récompense JcJ (vendeur d'honneur, source « p »)
 local function isPvPItem(d) return d and ns.isStr(d.src) and d.src:sub(1, 1) == "p" or false end
+ns.IsRaidItem = isRaidItem -- (module BiS)
 -- Pièces mises en tête du classement d'une spé, avec la raison.
 -- Les 28 spés que traitent les guides (BisConsensus.lua) : dans chaque emplacement, l'objet que le plus des 5 sources
 -- de confiance mettent en premier (à égalité : le plus cité par les sources, puis le mieux placé dans leurs listes),

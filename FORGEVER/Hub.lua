@@ -35,6 +35,7 @@ local NAV = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
     { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
   { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
+  { "bis", "BiS", "Interface\\Icons\\INV_Misc_Gem_Variety_01", title = "Meilleur équipement" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
     { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
     { "best3", "Mes 3 meilleures", "Interface\\Icons\\INV_Misc_Gem_Variety_01" },
@@ -102,7 +103,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", masters = "Les rangs de tes métiers et tous les maîtres de ton camp", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
-  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", skull = "La macro qui cible un monstre et lui met un crâne",
+  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", bis = "Le meilleur équipement de chaque classe et de chaque spé", skull = "La macro qui cible un monstre et lui met un crâne",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- « Guilde seulement » (la partie « Mon personnage » coupée) : ce menu à la place du précédent. Il donne aussi leur titre
@@ -139,6 +140,8 @@ local GUILD_NAV = {
 ns._SUBJECTS = { perso = {
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
+  -- (24/12/2026 : les listes de toutes les classes, un onglet à elles — module FORGEVER_Bis)
+  { "bis", "BiS", "INV_Misc_Gem_Variety_01", { "bis" } },
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
@@ -346,7 +349,7 @@ function HX.pathOf(key)
   return a == b and a or a .. " › " .. b
 end
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
-HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", bis = "FORGEVER_Bis", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes" }
 function HX.moduleOff(key)
   local m = HX.PAGE_MODULE[key]
   if m then local _, on, loaded = ns.ModuleState(m); if not (on and loaded) then return true end end
@@ -475,6 +478,7 @@ local DETAIL_PAGES = {
   top = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   best3 = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   fullset = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
+  bis = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",
@@ -3409,6 +3413,7 @@ local function topButton(bar, n)
     if n[1] == "pvp" and ns._PvpHome then ns._PvpHome() return end -- (JcJ : clic sur la page, sa première vue, sans filtre)
     if n[1] == "pvpshop" and ns._ShopHome then ns._ShopHome() return end
     if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
+    if n[1] == "bis" and ns._BisHome then ns._BisHome() return end -- (ta classe et ta spé)
     ns:ShowHub(n[1])
   end)
   b:SetScript("OnEnter", function(self)
@@ -3498,6 +3503,7 @@ function HX.fillNav(f)
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
   if f.navButtons.pets then f.navButtons.pets.navName, f.navButtons.pets.subOn = "Familiers", false end
+  if f.navButtons.bis then f.navButtons.bis.navName, f.navButtons.bis.subOn = "BiS", false end
   for _, k in ipairs({ "pvp", "pvpshop", "sets" }) do if f.navButtons[k] then f.navButtons[k].subOn = false end end
   if f.page == "settings" then
     f.subject = false
@@ -3522,17 +3528,17 @@ function HX.fillNav(f)
     elseif b then
       b:Show(); bar.row[#bar.row + 1] = { b = b }
       -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
-      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines
+      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines or k == "bis" and ns._BisNavLines
         or k == "pvp" and ns._PvpLines or k == "pvpshop" and ns._ShopLines
       if parts then
-        local own = k == "pets" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
-        if own then b.navName = "Vue d'ensemble" end
+        local own = k == "pets" or k == "bis" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
+        if own then b.navName = k == "bis" and "Ma spé" or "Vue d'ensemble" end
         for _, g in ipairs(parts()) do
           if own and g.cut then addSep() end
           if (own or g.solo) and g.on then b.subOn = true end -- (solo : seule la vue ouverte s'allume, pas sa page)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
-          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own, true; bar.buttons[key] = c end
+          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own or g.child or false, true; bar.buttons[key] = c end
           c.active = g.on; c:Show(); f.navButtons[key] = c
           bar.kids[#bar.kids + 1] = key; bar.row[#bar.row + 1] = { b = c }
         end
@@ -3625,7 +3631,7 @@ end
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
 -- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
-ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true }
+ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true, bis = true }
 function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
 function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
 function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end

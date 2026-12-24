@@ -33,11 +33,12 @@ local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftBu
 local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b:IsShown() then n = n + 1 end end return n end
 
 -- 1) Neuf onglets (Familiers : chasseur), et les pages de chacun
-local TABS = "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression Guilde"
-check("neuf onglets en haut", tabs() == TABS, tabs())
+local TABS = "Accueil Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression Guilde"
+check("dix onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
+  { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance mêlée / distance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Vitesse des donjons | Réaux de Terremine", { "instances", "saves", "attune", "g:speed", "reals" } },
@@ -114,9 +115,9 @@ check("et sur l'onglet Personnage", hub.tabButtons.char.badge:IsShown() and not 
 check("la liste de souhaits compte sur sa ligne, pas sur Améliorations", c.wish == 1 and clean(hub.navButtons.wish.badge.text._text) == "1" and hub.navButtons.upgrades.badge:IsShown() == (c.upgrades ~= nil))
 
 -- 6) Réglages › Ce que tu utilises : un interrupteur par petit sujet, celui de son module s'il en a un
-local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", cquests = "addon:FORGEVER_Quetes", pets = "addon:FORGEVER_Familiers", rares = "addon:FORGEVER_Rares" }
+local SWITCH = { ah = "addon:FORGEVER_HV", pvp = "addon:FORGEVER_JcJ", achievements = "addon:FORGEVER_HautsFaits", heritage = "addon:FORGEVER_Heritage", cquests = "addon:FORGEVER_Quetes", pets = "addon:FORGEVER_Familiers", bis = "addon:FORGEVER_Bis", rares = "addon:FORGEVER_Rares" }
 local miss = {}
-for _, k in ipairs({ "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "rares", "achievements", "heritage", "pets", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed" }) do
+for _, k in ipairs({ "gear", "transmog", "talents", "upgrades", "bags", "instances", "profs", "chars", "ah", "pvp", "cquests", "bis", "rares", "achievements", "heritage", "pets", "g:overview", "g:events", "g:bank", "g:artisans", "g:speed" }) do
   local r = ns.ConfortRow(SWITCH[k] or "page:" .. k)
   if not (r and r.get() == true and r.parent == (k:find("^g:") and "module:guild" or "module:perso")) then miss[#miss + 1] = k end
 end
@@ -197,7 +198,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Équipement Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass
@@ -219,9 +220,9 @@ do
   local oldMenu = ns._OpenChoiceMenu
   ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
   ns.ConfortRow("navOrderPerso").run(CreateFrame("Button"))
-  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and #menu.e == 9, #menu.e)
+  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and #menu.e == 10, #menu.e)
   menu.pick("guild")
-  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Équipement Personnage Familiers Donjons JcJ Métiers Progression", tabs())
+  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression", tabs())
   menu.pick("crafts")
   check("puis Métiers ; la liste reste ouverte, dans le nouvel ordre", tabs():find("^Accueil Métiers Guilde") and menu.e[2][1] == "crafts", tabs())
   menu.pick("_reset")
@@ -240,7 +241,7 @@ hub.navButtons.recipes._scripts.OnLeave(hub.navButtons.recipes)
 if ns._HubPadButton then
   ns:SetConfort("hubPad", true); C_GamePad = { IsEnabled = function() return true end }
   ns:ShowHub("gear"); ns._HubPadButton("PADRTRIGGER"); check("manette : page suivante", hub.page == "sets", hub.page)
-  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "char", onTab())
+  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "bis", onTab())
   ns:SetConfort("hubPad", false)
 end
 

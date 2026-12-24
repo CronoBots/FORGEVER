@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: FORGEVER : BiS
+## Title-frFR: FORGEVER : BiS
+## Notes: The best gear of every class and spec, slot by slot: before raids, with raid loot, in PvP and while levelling.
+## Notes-frFR: Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau.
+## Author: Drakotan Hurlesang
+## Version: 3.12.0
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Lien.lua
+Bis.lua
+HubBis.lua
