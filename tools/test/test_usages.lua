@@ -155,6 +155,20 @@ do
   check("boisson : la part de ton mana", tip(1645):find("Te rend > 30 %% de ton mana") ~= nil, tip(1645))
   POWER = 1
   check("sans mana : la boisson le dit", tip(1645):find("dont tu ne te sers pas", 1, true) ~= nil, tip(1645))
+  -- Potions, bandages, parchemins, élixirs (ConsoData.lua, tables du jeu ; valeurs vérifiées sur les infobulles du jeu)
+  POWER = 0
+  local k, a1, b1 = ns.ItemConso(118)
+  check("données : potion de soins mineure 100 de vie, bandage en lin 84 en 6 s", k == "P" and a1 == 100 and b1 == 0 and select(2, ns.ItemConso(1251)) == 84 and select(3, ns.ItemConso(1251)) == 6)
+  check("objet qui n'est pas un consommable : rien", ns.ItemConso(2592) == nil)
+  check("potion de soins : la part de ta vie", tip(13446):find("Te rend > 44 %% de ta vie") ~= nil, tip(13446))
+  check("potion de mana : la part de ton mana", tip(2455):find("Te rend > 5 %% de ton mana") ~= nil, tip(2455))
+  check("bandage : la part de ta vie et en combien de temps", tip(14530):find("Te rend > 63 %% de ta vie en 8 s") ~= nil, tip(14530))
+  UnitStat = function(_, i) return 100, i == 2 and 250 or 100 end
+  UnitArmor = function() return 1000, 3000 end
+  check("élixir : ce qu'il ajoute, en part de ta caractéristique, et sa durée", tip(13452):find("T'apporte > +25 Agilité (10 %) · 1 h", 1, true) ~= nil, tip(13452))
+  check("parchemin d'armure", tip(13445):find("+450 armure (15 %) · 1 h", 1, true) ~= nil, tip(13445))
+  check("flacon : vie en plus, deux heures", tip(13510):find("+1200 vie (30 %) · 2 h", 1, true) ~= nil, tip(13510))
+  check("parchemin trop faible : moins de 1 %", (function() UnitStat = function() return 100, 2000 end; return tip(3012):find("+5 Agilité (< 1 %) · 30 min", 1, true) ~= nil end)(), tip(3012))
   ns:SetConfort("useFood", false)
   check("option éteinte : rien", tip(4599) == "", tip(4599))
   ns.FoodOf = oldFood

@@ -15,7 +15,7 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "useTool", label = "Outils de métier et objets de campement", desc = "Sous un outil, les métiers qui en ont besoin et pour combien de recettes. Sous un objet de campement, ce qu'il apporte.", def = false },
   { key = "useSpecial", label = "Coffrets, montures, compagnons", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête.", def = false },
-  { key = "useFood", label = "Ce qu'un repas te rend vraiment", desc = "La part de ta vie ou de ton mana qu'il rend. Dit aussi quand il rend du mana dont tu ne te sers pas.", def = false },
+  { key = "useFood", label = "Ce qu'un repas, une potion ou un parchemin t'apporte vraiment", desc = "La part de ta vie ou de ton mana qu'un repas, une potion ou un bandage rend ; ce qu'un parchemin ou un élixir ajoute à tes caractéristiques. Dit aussi quand il rend du mana dont tu ne te sers pas.", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
 }, 15)
 ns.ConfortDefine("butin", "Avant de jeter", {
@@ -470,8 +470,72 @@ local function toolLine(tip, id, head)
   end
 end
 -- Repas : la part de ta vie et de ton mana qu'il rend
+-- Potions, bandages, parchemins, élixirs (ConsoData.lua, tables du jeu) : « P » vie et mana rendus d'un coup, « B »
+-- vie rendue et secondes, « S » ce qui est ajouté et minutes
+local conso = {}
+function ns.ItemConso(id)
+  id = tonumber(id)
+  if not id then return nil end
+  local k = conso[id]
+  if k == nil then
+    local code, rest = (ns.CONSO or ""):match(" " .. id .. "(%u)([^ ]*) ")
+    k = false
+    if code == "P" or code == "B" then
+      local a, b = rest:match("^(%d+),(%d+)$")
+      if a then k = { code, tonumber(a), tonumber(b) } end
+    elseif code == "S" then
+      local list, min = rest:match("^(.-),(%d+)$")
+      if list then
+        local stats = {}
+        for l, n in list:gmatch("(%l)(%d+)") do stats[#stats + 1] = { l, tonumber(n) } end
+        k = { code, stats, tonumber(min) }
+      end
+    end
+    conso[id] = k
+  end
+  if k then return k[1], k[2], k[3] end
+end
+local STAT = { s = { 1, "Force", "Strength" }, a = { 2, "Agilité", "Agility" }, e = { 3, "Endurance", "Stamina" }, i = { 4, "Intelligence", "Intellect" }, p = { 5, "Esprit", "Spirit" } }
+local function buffLine(tip, head, stats, minutes)
+  local t = {}
+  for _, s in ipairs(stats) do
+    local l, n = s[1], s[2]
+    local name, have
+    if STAT[l] then
+      name = ns.FrEn(STAT[l][2], STAT[l][3])
+      local ok, _, eff = pcall(UnitStat, "player", STAT[l][1])
+      have = ok and ns.isNum(eff) and eff or nil
+    elseif l == "r" then
+      name = ns.FrEn("armure", "armor")
+      local ok, _, eff = pcall(UnitArmor, "player")
+      have = ok and ns.isNum(eff) and eff or nil
+    elseif l == "h" then
+      name = ns.FrEn("vie", "health")
+      local ok, max = pcall(UnitHealthMax, "player")
+      have = ok and ns.isNum(max) and max or nil
+    elseif l == "t" then name = ns.FrEn("à toutes tes caractéristiques", "to all your stats") end
+    if name then
+      local share = ""
+      if have and have > 0 then
+        local p = math.floor(n / have * 100 + 0.5)
+        share = " " .. (p >= 5 and "|cff59ff73" or p >= 2 and "|cffffff00" or "|cff9a9a9a") .. "(" .. (p < 1 and "< 1" or p) .. " %)|r"
+      end
+      t[#t + 1] = "|cffffffff+" .. n .. " " .. name .. "|r" .. share
+    end
+  end
+  if #t == 0 then return end
+  local long = minutes >= 60 and (minutes % 60 == 0 and math.floor(minutes / 60) .. " h" or string.format("%d h %02d", math.floor(minutes / 60), minutes % 60)) or (minutes .. " min")
+  head(); line(tip, "T'apporte", table.concat(t, ", ") .. " |cff9a9a9a· " .. long .. "|r")
+end
 local function foodLine(tip, id, head)
   local f = ns.FoodOf and ns.FoodOf(id)
+  local after = ""
+  if not f then
+    local kind, a, b = ns.ItemConso(id)
+    if kind == "S" then return buffLine(tip, head, a, b) end
+    if kind == "P" then f = { hp = a, mp = b }
+    elseif kind == "B" then f = { hp = a, mp = 0 }; after = " " .. string.format(ns.FrEn("en %d s", "in %d s"), b) end
+  end
   if not f then return end
   local okH, hpMax = pcall(UnitHealthMax, "player")
   local okM, mpMax = pcall(UnitPowerMax, "player", 0)
@@ -484,7 +548,7 @@ local function foodLine(tip, id, head)
     if mana then t[#t + 1] = part(f.mp, mpMax) .. " " .. ns.FrEn("de ton mana", "of your mana")
     elseif f.hp == 0 then t[#t + 1] = "|cff9a9a9a" .. ns.FrEn("du mana, dont tu ne te sers pas", "mana, which you do not use") .. "|r" end
   end
-  if #t > 0 then head(); line(tip, "Te rend", table.concat(t, ", ")) end
+  if #t > 0 then head(); line(tip, "Te rend", table.concat(t, ", ") .. after) end
 end
 
 -- « Aucun usage trouvé pour toi » (24/12/2026) : seulement quand on peut l'affirmer. Il faut que les métiers soient
