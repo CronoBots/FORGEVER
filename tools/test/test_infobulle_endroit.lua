@@ -104,5 +104,38 @@ out = tip(comp, bag, true)
 check("dans tes sacs, revente qui rapporte : le prix du marchand reste", has(out, "Achat marchand") and has(out, "Revente marchand"), out)
 out = tip(comp, hubRow)
 check("page qui dit d'où vient l'objet : pas de « où le trouver »", not has(out, "Lhara"), out)
+-- Filet au-dessus du bloc « FORGEVER »
+do
+  local t = { out = {}, hooks = {} }
+  local made = 0
+  function t:GetTooltipData() return {} end
+  function t:GetOwner() return nil end
+  function t:AddLine(l) self.out[#self.out + 1] = l end
+  function t:AddDoubleLine(a, b) self.out[#self.out + 1] = a .. b end
+  function t:GetName() return "WFORuleTip" end
+  function t:NumLines() return #self.out end
+  function t:HookScript(k, fn) self.hooks[k] = fn end
+  function t:CreateTexture()
+    made = made + 1
+    local x = { shown = false }
+    function x:SetColorTexture() end
+    function x:SetHeight(h) self.h = h end
+    function x:ClearAllPoints() self.at = nil end
+    function x:SetPoint(_, rel) self.at = self.at or rel end
+    function x:Show() self.shown = true end
+    function x:Hide() self.shown = false end
+    return x
+  end
+  t.GetItem = function() return "x", LINK(item) end
+  local blank = {}
+  rawset(_G, "WFORuleTipTextLeft1", blank)
+  ns.gen = ns.gen + 1; ns._OnTooltipItem(t)
+  local r = ns._TipRule(t)
+  check("filet : posé sur la ligne vide, au-dessus de « FORGEVER »", r and r.shown and r.at == blank and r.h == 1 and t.out[1] == " " and tostring(t.out[2]):find("FORGEVER", 1, true) ~= nil, t.out[2])
+  t.hooks.OnTooltipCleared()
+  check("filet : rangé quand l'infobulle se vide", not r.shown)
+  t.out = {}; ns.gen = ns.gen + 1; ns._OnTooltipItem(t)
+  check("filet : un seul trait par infobulle, remontré", made == 1 and r.shown, made)
+end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("INFOBULLE SELON L'ENDROIT OK")

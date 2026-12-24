@@ -426,6 +426,28 @@ local function tipPlace(tooltip)
 end
 ns._TipPlace = tipPlace -- (tests)
 
+-- Filet au-dessus du bloc « FORGEVER » (demande du 24/12/2026) : un trait fin sur la ligne vide qui le précède, pour
+-- le détacher du texte du jeu. Un trait par infobulle, rangé dès qu'elle se vide ou se ferme.
+local rules = setmetatable({}, { __mode = "k" })
+local function tipRule(tooltip)
+  if not (tooltip.NumLines and tooltip.GetName and tooltip.CreateTexture and tooltip.HookScript) then return end
+  local n, name = tooltip:NumLines(), tooltip:GetName()
+  local line = ns.isNum(n) and ns.isStr(name) and rawget(_G, name .. "TextLeft" .. n)
+  if type(line) ~= "table" then return end
+  local r = rules[tooltip]
+  if not r then
+    r = tooltip:CreateTexture(nil, "ARTWORK")
+    r:SetColorTexture(0.36, 0.5, 0.72, 0.55); r:SetHeight(1)
+    rules[tooltip] = r
+    tooltip:HookScript("OnTooltipCleared", function() r:Hide() end)
+    tooltip:HookScript("OnHide", function() r:Hide() end)
+  end
+  r:ClearAllPoints()
+  r:SetPoint("LEFT", line, "LEFT", 0, 0); r:SetPoint("RIGHT", tooltip, "RIGHT", -10, 0)
+  r:Show()
+end
+ns._TipRule = function(tooltip) return rules[tooltip] end -- (tests)
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -467,6 +489,7 @@ local function OnTooltipItem(tooltip)
     if started then return end
     started = true
     ns.TrAdd(tooltip, " ")
+    pcall(tipRule, tooltip)
     if not (lines and #lines > 0) then ns.TrAdd(tooltip, "|cff33ccffFORGEVER|r") end
   end
   if lines and #lines > 0 then
