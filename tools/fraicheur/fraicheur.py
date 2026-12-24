@@ -52,6 +52,8 @@ def coherence(n):
         bad.append(f"ItemEffectsData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_item_effects.py)")
     if n["jeu"] not in lire("FORGEVER", "VariantesData.lua")[:600]:
         bad.append(f"VariantesData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_variantes.py, avec --verifie)")
+    if n["jeu"] not in lire("FORGEVER", "ObjetsSpeciauxData.lua")[:700]:
+        bad.append(f"ObjetsSpeciauxData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_objets_speciaux.py)")
     return bad
 
 

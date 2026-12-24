@@ -164,5 +164,27 @@ do
   for _, r in ipairs(ns.ItemReasons(17030)) do if r[1]:find("Zorg", 1, true) then alt = true end end
   check("ankh : sert aux sorts de ton chaman", alt)
 end
+-- Coffrets, montures, compagnons, objets qui lancent une quête (ObjetsSpeciauxData.lua, tables du jeu)
+do
+  local c, n = ns.ItemSpecial(5758)
+  check("coffret en mithril : crochetage 225", c == "L" and n == 225, tostring(c) .. tostring(n))
+  check("bride de cheval : une monture ; panier à chat : un compagnon ; sac suintant : s'ouvre", ns.ItemSpecial(5656) == "M" and ns.ItemSpecial(8485) == "C" and ns.ItemSpecial(20768) == "O")
+  check("étoffe de laine : rien de particulier", ns.ItemSpecial(2592) == nil)
+  check("option éteinte : pas de ligne", tip(5758):find("Coffret", 1, true) == nil)
+  ns:SetConfort("useSpecial", true); RunTimers()
+  local RANK
+  ns.LockpickSkill = function() return RANK, 300 end
+  check("pas voleur : « un voleur, Crochetage 225 »", tip(5758):find("Coffret verrouillé > un voleur, Crochetage 225", 1, true) ~= nil, tip(5758))
+  RANK = 150; check("voleur trop bas : ce qu'il faut et ce que tu as", tip(5758):find("Crochetage 225 (tu as 150)", 1, true) ~= nil, tip(5758))
+  RANK = 240; check("voleur assez haut : tu peux l'ouvrir", tip(5758):find("tu peux l'ouvrir", 1, true) ~= nil, tip(5758))
+  local KNOWN = false
+  IsPlayerSpell = function(sp) return KNOWN and sp == 458 end
+  check("monture pas encore apprise", tip(5656):find("Monture > pas encore appris", 1, true) ~= nil, tip(5656))
+  check("raison forte de la garder", (ns.ItemStrongReason(5656) or ""):find("monture", 1, true) ~= nil, ns.ItemStrongReason(5656))
+  KNOWN = true
+  check("monture déjà apprise : dit, et plus une raison de la garder", tip(5656):find("Monture > déjà appris", 1, true) ~= nil and ns.ItemStrongReason(5656) == nil, tip(5656))
+  check("ce qui s'ouvre n'est jamais « sans usage » et reste à garder", (ns.ItemStrongReason(20768) or ""):find("ouvre", 1, true) ~= nil and ns.ItemNoUse(20768) == false)
+  ns:SetConfort("useSpecial", false)
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

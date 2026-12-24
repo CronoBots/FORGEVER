@@ -19,6 +19,7 @@ TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
 ItemLimitsData.lua
+ObjetsSpeciauxData.lua
 ItemEffectsData.lua
 ItemResistData.lua
 MonstresZoneData.lua

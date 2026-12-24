@@ -13,7 +13,7 @@ ns.ConfortDefine("infobulles", "Fiche et notes", {
 })
 
 -- Options que la fiche montre toujours, même éteintes dans l'infobulle
-ns.SHEET_KEYS = { useQuest = true, useProf = true, useProfFull = true, useSkill = true, useClass = true, usePet = true, useTool = true, useFood = true,
+ns.SHEET_KEYS = { useQuest = true, useProf = true, useProfFull = true, useSkill = true, useClass = true, usePet = true, useTool = true, useFood = true, useSpecial = true,
   useAlt = true, useNone = true, crateTip = true, recipeTip = true }
 
 ---------------------------------------------------------------------------
