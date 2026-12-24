@@ -130,6 +130,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   règles pour corriger la table d'après les résultats du joueur viennent de l'addon « Disenchant Forever » d'aur3o,
   licence MIT (« Copyright (c) 2026 aur3o »). La liste des objets refusés est tirée par FORGEVER des fichiers du jeu ;
   code écrit pour FORGEVER.
+- **Bancs de poissons (FORGEVER_Rares/BancsData.lua)** : les endroits où un banc peut apparaître et ce qu'on y pêche
+  viennent de [cMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPL-3.0 ; valeurs de Classic), avec quelques
+  points de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Généré par tools/gen_bancs.py ; code écrit pour
+  FORGEVER.
 - **Crâne de l'aperçu des drains (ConfortDrains.lua)** : le montage qui laisse le jeu comparer la vie cachée d'un monstre à
   tes dégâts à venir (longue barre invisible dans une petite fenêtre) vient de l'addon « Does It Die » de Joe Greive,
   licence MIT, « Copyright (c) 2026 Joe Greive » (texte de la licence ci-dessous) ; code écrit pour FORGEVER. Du même

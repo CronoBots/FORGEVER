@@ -10,6 +10,7 @@ ns.ConfortDefine("carte", "Rares et coffres", {
   { key = "rareSound", parent = "rareAlert", label = "Avec un son", desc = "Un son court quand la carte s'affiche.", def = true },
   { key = "rareDots", label = "Rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où un rare peut apparaître. En gris, ceux que tu as déjà tués.", def = false },
   { key = "rareChests", label = "Coffres sur la carte", desc = "Les endroits où un coffre du monde peut apparaître. Il n'y en a que quelques-uns à la fois.", def = false },
+  { key = "fishPools", label = "Bancs de poissons sur la carte", desc = "Les endroits où un banc peut apparaître, et ceux où tu en as pêché un : la carte se complète quand tu pêches.", def = false },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end

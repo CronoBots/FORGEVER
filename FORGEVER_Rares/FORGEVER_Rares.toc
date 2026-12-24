@@ -14,5 +14,7 @@
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
 Lien.lua
 RaresData.lua
+BancsData.lua
 Rares.lua
+Bancs.lua
 HubRares.lua
