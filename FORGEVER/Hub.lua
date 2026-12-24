@@ -5912,6 +5912,7 @@ function ns:RefreshHubItems()
   end
   if ns.RefreshCraftBook then ns:RefreshCraftBook() end
   if ns._HomeRefill then ns._HomeRefill() end
+  if ns._InstLootRefill then ns._InstLootRefill() end
   -- Un prix marchand manquait : le dépôt comptait pour rien et le bénéfice changeait d'une page à l'autre
   if ns._sellWait then
     ns._sellWait = nil

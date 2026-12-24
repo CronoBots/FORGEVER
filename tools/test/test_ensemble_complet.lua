@@ -154,6 +154,60 @@ if btn then
   for _, x in ipairs(full.rows) do if x.worn and w[x.id] then wornIn = true end end
   check("un clic : toutes les pièces manquantes en souhaits, pas celles portées", miss == 0 and not wornIn, miss)
 end
+-- Minimums de stats : l'ensemble les respecte d'abord, la page dit où on en est
+do
+  bump()
+  local free = ns:BestFullSet()
+  check("sans minimum : rien d'annoncé", free.mins == nil and ns:GearMins() == nil)
+  local function gearSum(rows, k)
+    local s = 0
+    for _, x in ipairs(rows) do
+      if k:sub(1, 3) == "RES" then s = s + (tonumber((ns.ITEM_RESIST[x.id] or ""):match(k .. "=(%d+)")) or 0)
+      else s = s + ((ns:GetItemStatTable(x.link) or {})[k] or 0) end
+    end
+    return s
+  end
+  local fire0, sta0 = gearSum(free.rows, "RESFIRE"), gearSum(free.rows, "STA")
+  ns:SetGearMin("RESFIRE", fire0 + 60)
+  local f = ns:BestFullSet()
+  local m = f.mins and f.mins[1]
+  check("résistance au feu demandée : atteinte", m and m.k == "RESFIRE" and m.ok and m.got >= fire0 + 60 and m.got == gearSum(f.rows, "RESFIRE"), m and m.got)
+  check("… au prix d'un peu de note, jamais plus", f.total <= free.total + 1e-6 and f.total > free.total * 0.5, f.total .. " / " .. free.total)
+  check("gardé pour ce personnage et cette spé seulement", ns.db.gearMin[ns.charKey][f.key].RESFIRE == fire0 + 60 and ns:GearMins("MAGE_FROST") == nil)
+  ns:SetGearMin("STA", sta0 + 40)
+  local g = ns:BestFullSet()
+  check("deux minimums : les deux atteints, dans l'ordre de la liste (endurance d'abord)", #g.mins == 2 and g.mins[1].k == "STA" and g.mins[1].ok and g.mins[2].ok, g.mins[1].got .. " / " .. g.mins[2].got)
+  -- Impossible : dit « non atteint », avec le mieux possible, sans erreur
+  ns:SetGearMin("RESFIRE", 9999)
+  local imp = ns:BestFullSet()
+  local mf
+  for _, x in ipairs(imp.mins) do if x.k == "RESFIRE" then mf = x end end
+  check("minimum impossible : non atteint, mais le plus de résistance possible", mf and not mf.ok and mf.got > fire0 + 60 and mf.need == 9999, mf and mf.got)
+  -- La page : bouton, résumé coloré, saisie
+  ns:SetGearMin("RESFIRE", fire0 + 60); ns:ShowHub("fullset"); RunTimers()
+  local bm
+  for i = 1, 4 do local b2 = hub.toolButtons[i]; if b2 and b2:IsShown() and tostring(b2.text:GetText()):find("Minimums (2)", 1, true) then bm = b2 end end
+  check("page : bouton « Minimums (2) »", bm ~= nil)
+  local sub2 = hub.pageSub:GetText() or ""
+  check("page : le résumé donne chaque minimum, en vert s'il est atteint", sub2:find("|cff40e060Résistance au feu", 1, true) ~= nil and sub2:find("|cff40e060Endurance", 1, true) ~= nil, sub2)
+  local asked
+  local realAsk = ns.Ask
+  ns.Ask = function(o) asked = o end
+  PickChoice(bm, "Endurance")
+  check("un choix : la question, avec la valeur actuelle", asked and asked.edit == tostring(sta0 + 40) and asked.text:find("Endurance", 1, true) ~= nil, asked and asked.edit)
+  asked.onAccept("0"); RunTimers()
+  check("0 : ce minimum part", ns:GearMins().STA == nil and ns:GearMins().RESFIRE ~= nil)
+  asked.onAccept("abc 120 "); RunTimers()
+  check("saisie avec autre chose que des chiffres : le nombre seul", ns:GearMins().STA == 120, ns:GearMins().STA)
+  for i = 1, 4 do local b2 = hub.toolButtons[i]; if b2 and b2:IsShown() and tostring(b2.text:GetText()):find("Minimums", 1, true) then bm = b2 end end
+  PickChoice(bm, "Aucun minimum"); RunTimers()
+  check("« Aucun minimum » : tout part, rien ne reste en mémoire", ns:GearMins() == nil and ns.db.gearMin[ns.charKey] == nil)
+  ns.Ask = realAsk
+  ns:SetGearMin("PASUNESTAT", 5); ns:SetGearMin("STA", -3)
+  check("stat inconnue ou valeur négative : rien", ns:GearMins() == nil)
+  local back = ns:BestFullSet()
+  check("minimums retirés : le même ensemble qu'au départ", math.abs(back.total - free.total) < 1e-6 and back.mins == nil)
+end
 -- Le choix « Voir » la propose, et la page se coupe dans les réglages
 check("page allumée d'office, et coupable", ns.PageOn("fullset") == true)
 ns:SetConfort("page:fullset", false); check("coupée dans les réglages", ns.PageOn("fullset") == false); ns:SetConfort("page:fullset", true)

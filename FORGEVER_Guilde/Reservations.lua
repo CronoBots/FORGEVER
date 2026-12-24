@@ -328,7 +328,7 @@ end
 local function itemTitle(id)
   local f = (C_Item and C_Item.GetItemNameByID) or function() end
   local ok, name = pcall(f, id)
-  return ok and ns.isStr(name) and name ~= "" and name or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or ""
+  return ok and ns.isStr(name) and name ~= "" and name or (ns.KeptItemName and ns.KeptItemName(id)) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or ""
 end
 local function itemRow(e, x, boss, l, shut)
   local id, mine = x.d.id, false

@@ -284,6 +284,28 @@ end
 -- puis le nom anglais de la base. Certains objets de Forever ne sont jamais donnés par le serveur : sans cela, la page
 -- montrait « objet n° 279961 » (22/12/2026).
 ---------------------------------------------------------------------------
+-- Nom français d'une pièce d'équipement de la base (NomsEquipementData.lua), pour l'attente du jeu (24/12/2026 : la
+-- fenêtre montrait le nom anglais tant que le jeu n'avait pas chargé l'objet). Lu une fois, à la première demande.
+do
+  local fr, folded
+  local function all()
+    if not fr then
+      fr = {}
+      for id, name in tostring(ns.ITEMS_NAME_FR or ""):gmatch("(%d+)=([^\n]+)") do fr[tonumber(id)] = name end
+    end
+    return fr
+  end
+  function ns.ItemNameFr(id) return all()[tonumber(id) or 0] end
+  -- (pour la recherche : en minuscules et sans accent, gardé par objet)
+  function ns.ItemNameFrFolded(id)
+    local n = all()[id]
+    if not n then return nil end
+    folded = folded or {}
+    local f = folded[id]
+    if not f then f = ns.Fold and ns.Fold(n) or n:lower(); folded[id] = f end
+    return f
+  end
+end
 do
   local found = {}
   function ns.KeptItemName(id)
@@ -303,7 +325,8 @@ do
       end
     end
     local n = found[id]
-    return n and ns.FrEn(n[1], n[2]) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or (ns.RARE_ITEM_NAMES and ns.RARE_ITEM_NAMES[id]) or nil
+    return n and ns.FrEn(n[1], n[2]) or (ns.LANG ~= "en" and ns.ItemNameFr(id)) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id])
+      or (ns.RARE_ITEM_NAMES and ns.RARE_ITEM_NAMES[id]) or nil
   end
 end
 

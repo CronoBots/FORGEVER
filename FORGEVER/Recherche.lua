@@ -404,9 +404,21 @@ SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
       r = rank(en, q, words)
       if r == 1 and ns.LANG ~= "en" then r = 2 end -- (nom anglais, pas celui qui s'affiche : après les noms affichés)
     end
+    local game
     if GetInfo and (not cached or cached(id)) then
       local ok, fr = pcall(GetInfo, id)
-      if ok and ns.isStr(fr) and fr ~= en then local r2 = rank(fr, q, words); if r2 and (not r or r2 < r) then r = r2 end end
+      if ok and ns.isStr(fr) then
+        game = true
+        if fr ~= en then local r2 = rank(fr, q, words); if r2 and (not r or r2 < r) then r = r2 end end
+      end
+    end
+    if not game and ns.LANG ~= "en" then
+      -- (pas encore chargé par le jeu : son nom français de la base, celui qui s'affichera. Nom déjà en minuscules et
+      -- sans accent, gardé : le classement n'est fait que s'il contient le premier mot)
+      local ff = ns.ItemNameFrFolded(id)
+      if ff and ff:find(words[1], 1, true) then
+        local r2 = rank(ns.ItemNameFr(id), q, words); if r2 and (not r or r2 < r) then r = r2 end
+      end
     end
     if r then hits[#hits + 1] = { id, r } end
   end

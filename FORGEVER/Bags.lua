@@ -420,7 +420,7 @@ function ns:SearchInventories(query)
         if not seen[id] then
           seen[id] = true
           local ok, name = pcall(GetInfo, id)
-          name = (ok and ns.isStr(name) and name) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or ""
+          name = (ok and ns.isStr(name) and name) or (ns.KeptItemName and ns.KeptItemName(id)) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or ""
           if ns.ItemMatches(id, name, q) then res[#res + 1] = { id = id, name = name } end
         end
       end

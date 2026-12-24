@@ -419,6 +419,27 @@ end
 PAGE_FUNCS.fullset = function()
   hub.pageTitle:SetText("Ensemble complet")
   clearToolbar()
+  -- Minimums : un seul bouton, la liste des stats avec leur valeur ; un choix ouvre la saisie (0 : plus de minimum)
+  local mins = ns:GearMins() or {}
+  local nMin, entries = 0, {}
+  for _, st in ipairs(ns.GEAR_MIN_STATS) do
+    local v = mins[st[1]]
+    if v then nMin = nMin + 1 end
+    entries[#entries + 1] = { st[1], ns.Tr(st[2]) .. (v and (" : " .. v) or "") }
+  end
+  if nMin > 0 then entries[#entries + 1] = { "none", ns.Tr("Aucun minimum") } end
+  ns._ToolMenu(1, nMin > 0 and string.format(ns.Tr("Minimums (%d)"), nMin) or ns.Tr("Minimums"), entries, function(k)
+    if k == "none" then
+      for _, st in ipairs(ns.GEAR_MIN_STATS) do ns:SetGearMin(st[1], 0) end
+      return ns:RefreshHub()
+    end
+    local label
+    for _, st in ipairs(ns.GEAR_MIN_STATS) do if st[1] == k then label = ns.Tr(st[2]) end end
+    ns.Ask({ text = string.format(ns.Tr("%s : combien au moins sur ton équipement ? (0 : pas de minimum)"), label or k), edit = tostring(mins[k] or ""), max = 4,
+      accept = ns.FrEn("Valider", "OK"), onAccept = function(txt)
+        ns:SetGearMin(k, tonumber((tostring(txt or ""):gsub("[^%d]", ""))) or 0); ns:RefreshHub()
+      end })
+  end).tip = "Une stat à garder au-dessus d'une valeur : résistance au feu, endurance… L'ensemble la respecte d'abord."
   local ok, r = pcall(ns.BestFullSet, ns)
   if not ok or type(r) ~= "table" or #r.rows == 0 then
     hub.pageSub:SetText("Les pièces qui vont le mieux ensemble pour ta spé, à ton niveau.")
@@ -444,9 +465,13 @@ PAGE_FUNCS.fullset = function()
     end
     parts[#parts + 1] = string.format(ns.FrEn("%s (%d pièces)", "%s (%d pieces)"), nm or ns.FrEn("bonus d'ensemble", "set bonus"), s.n)
   end
+  -- Minimums : atteint en vert, manqué en rouge avec ce que l'ensemble donne au mieux
+  for _, m in ipairs(r.mins or {}) do
+    parts[#parts + 1] = (m.ok and "|cff40e060" or "|cffff5050") .. string.format(ns.FrEn("%s %d sur %d", "%s %d of %d"), ns.Tr(m.label), m.got, m.need) .. "|r"
+  end
   hub.pageSub:SetText(ns.Tr("Les pièces qui vont le mieux ensemble pour ta spé, à ton niveau.") .. " " .. table.concat(parts, " · ") .. ".")
   if r.changes > 0 then
-    toolButton(1, "Tout ajouter aux souhaits", 190, function()
+    toolButton(2, "Tout ajouter aux souhaits", 190, function()
       local w, n = ns:Wishlist(), 0
       for _, x in ipairs(r.rows) do if not x.worn and not w[x.id] then w[x.id] = true; n = n + 1 end end
       ns.Notice(n > 0 and string.format(ns.Tr("%s dans ta liste de souhaits."), ns.N(n, ns.FrEn("objet ajouté", "item added"), ns.FrEn("objets ajoutés", "items added")))
@@ -2621,6 +2646,11 @@ PAGE_FUNCS.lookup = function()
       local ok, fr = pcall(GetInfo, id)
       hit = ok and ns.isStr(fr) and ns.Fold(fr):find(q, 1, true)
     end
+    -- (nom français de la base : trouve aussi l'objet que le jeu n'a pas encore chargé)
+    if not hit and ns.LANG ~= "en" then
+      local f = ns.ItemNameFrFolded(id)
+      hit = f and f:find(q, 1, true)
+    end
     if hit then
       local d = ns.DBItem(id)
       if d and keep(d) then ids[#ids + 1] = { id = id, d = d } end
@@ -3291,6 +3321,7 @@ end
 -- pour la chance qu'il le donne (relevé de Wowhead Forever)
 local function fillLoot(c, x, npc)
   c.data = { id = x.d.id }
+  c.x, c.npc = x, npc -- (pour la reprise du nom quand le jeu a chargé l'objet : ns._InstLootRefill)
   local wish = ns.db and ns:Wishlist()[x.d.id]
   c.star:SetShown(wish and true or false)
   -- Patron, plans, formule… : clic, la recette qu'il apprend
@@ -3830,6 +3861,12 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     fillLoot(c, x, sel.npc)
   end
   for i = n + 1, #v.loot do v.loot[i]:Hide() end
+  -- (24/12/2026) nom d'un objet arrivé du jeu : les cases affichées le reprennent (avant, le nom d'attente restait
+  -- jusqu'au prochain changement de boss)
+  ns._InstLootRefill = function()
+    if not v:IsShown() then return end
+    for _, c in ipairs(v.loot) do if c:IsShown() and c.x then pcall(fillLoot, c, c.x, c.npc) end end
+  end
   moreHint(v, "right", RX, W - RX, n, #items, first)
   if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -top0 - 6); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
   v:Show()

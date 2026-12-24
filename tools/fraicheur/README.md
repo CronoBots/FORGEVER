@@ -10,6 +10,8 @@
    github.com/wowsims/forever. Relire les différences avant d'enregistrer.
    Puis les effets chiffrés : `python tools/gen_item_effects.py <db.json> <dossier des CSV wago>` (SpellEffect,
    SpellMisc, SpellDuration, SpellAuraOptions, ItemEffect, ItemXItemEffect, et BUILD.txt).
+   Et les noms français de l'équipement : `python tools/gen_noms_equipement.py <dossier des CSV> <build> <build Classic>`
+   (ItemSparse du jeu et de WoW Classic, en français et en anglais).
 3. Rangs de talents changés : `RANKS` et `CHECKED` de `tools/gen_talent_classes.py`, puis `tools/talent_sources/trees.txt`.
 4. Écrire le build dans `releve.json`.
 

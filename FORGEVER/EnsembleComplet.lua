@@ -8,7 +8,48 @@ local ADDON, ns = ...
 -- meilleur de chacun, puis on reprend chaque emplacement tour à tour en gardant ce qui monte le total, jusqu'à ce que
 -- plus rien ne bouge. Toujours le même résultat pour les mêmes données.
 local isNum = ns.isNum
-local KEEP, KEEP_SET, PASSES = 8, 4, 8
+local KEEP, KEEP_SET, KEEP_MIN, PASSES = 8, 4, 5, 8
+-- Manque sur un minimum : coûte bien plus que n'importe quel gain de note, en proportion de ce qui manque
+local MIN_COST = 1e5
+
+-- Minimums de stats (24/12/2026) : « au moins 150 de résistance au feu », « au moins 300 d'endurance ». Comptés sur
+-- les pièces de l'ensemble (pas les enchantements ni les améliorations). Par personnage et par spé.
+ns.GEAR_MIN_STATS = { { "STA", "Endurance" }, { "INT", "Intelligence" }, { "SPI", "Esprit" }, { "ARMOR", "Armure" }, { "DEF", "Défense" },
+  { "MP5", "Mana / 5 s" }, { "RESFIRE", "Résistance au feu" }, { "RESNAT", "Résistance à la nature" }, { "RESFROST", "Résistance au givre" },
+  { "RESSHA", "Résistance à l'ombre" }, { "RESARC", "Résistance aux arcanes" } }
+local MIN_OK = {}
+for _, s in ipairs(ns.GEAR_MIN_STATS) do MIN_OK[s[1]] = true end
+function ns:GearMins(key)
+  key = key or self:GetProfileKey()
+  local all = self.db and self.db.gearMin
+  local mine = type(all) == "table" and self.charKey and all[self.charKey]
+  local t = type(mine) == "table" and mine[key]
+  return type(t) == "table" and t or nil
+end
+function ns:SetGearMin(stat, value, key)
+  if not (self.db and self.charKey and MIN_OK[stat]) then return end
+  key = key or self:GetProfileKey()
+  value = isNum(value) and math.floor(value + 0.5) or 0
+  if value > 9999 then value = 9999 end
+  self.db.gearMin = type(self.db.gearMin) == "table" and self.db.gearMin or {}
+  local mine = self.db.gearMin[self.charKey]
+  if type(mine) ~= "table" then mine = {}; self.db.gearMin[self.charKey] = mine end
+  local t = type(mine[key]) == "table" and mine[key] or {}
+  t[stat] = value > 0 and value or nil
+  mine[key] = next(t) and t or nil
+  if not next(mine) then self.db.gearMin[self.charKey] = nil end
+  self.valGen = (self.valGen or 0) + 1
+end
+-- Ce qu'une pièce apporte à une stat à minimum (résistances : ItemResistData.lua, hors de la note)
+local function minStat(self, link, id, k)
+  if k:sub(1, 3) == "RES" then
+    local raw = ns.ITEM_RESIST and ns.ITEM_RESIST[id]
+    return raw and tonumber(raw:match(k .. "=(%d+)")) or 0
+  end
+  local t = self:GetItemStatTable(link)
+  local v = t and t[k]
+  return isNum(v) and v or 0
+end
 
 -- Emplacements dans l'ordre de la fenêtre : { emplacement, groupe d'objets }
 local SLOTS = { { 1, "head" }, { 2, "neck" }, { 3, "shoulder" }, { 15, "back" }, { 5, "chest" }, { 9, "wrist" }, { 10, "hands" },
@@ -31,7 +72,7 @@ local function mhOk(style, loc)
 end
 
 -- Candidats d'un emplacement : { id, s (note seule, toucher entier), hit, set, two }
-local function candidates(self, key, slot, group, style, idx)
+local function candidates(self, key, slot, group, style, idx, mins)
   local locked = self:IsLocked(slot)
   local out, seen = {}, {}
   local function add(link, id, loc)
@@ -39,8 +80,13 @@ local function candidates(self, key, slot, group, style, idx)
     local s = self:ScoreItem(link, { slot = slot, profileKey = key, intrinsic = true })
     if not isNum(s) then return end
     seen[id] = true
-    out[#out + 1] = { id = id, link = link, s = s, hit = self:HitOf(link), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil,
+    local c = { id = id, link = link, s = s, hit = self:HitOf(link), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil,
       two = ns.TWOH_LOCS[loc or ""] and true or nil, loc = loc }
+    if mins then
+      c.m = {}
+      for k in pairs(mins) do c.m[k] = minStat(self, link, id, k) end
+    end
+    out[#out + 1] = c
   end
   local worn = self:Equipped().links[slot]
   local wornId = worn and ns.GetItemID(worn)
@@ -58,10 +104,19 @@ local function candidates(self, key, slot, group, style, idx)
   end
   table.sort(out, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.id < b.id end)
   -- Les mieux notés, plus les meilleures pièces d'ensemble (leur bonus peut les faire passer devant)
-  local keep, nSet = {}, 0
+  local keep, nSet, kept = {}, 0, {}
   for i, c in ipairs(out) do
-    if i <= KEEP then keep[#keep + 1] = c
-    elseif c.set and nSet < KEEP_SET and c.s > 0 then keep[#keep + 1] = c; nSet = nSet + 1 end
+    if i <= KEEP then keep[#keep + 1] = c; kept[c] = true
+    elseif c.set and nSet < KEEP_SET and c.s > 0 then keep[#keep + 1] = c; kept[c] = true; nSet = nSet + 1 end
+  end
+  -- Minimums : pour chaque stat demandée, les pièces qui en donnent le plus (à égalité : la mieux notée)
+  if mins then
+    for k in pairs(mins) do
+      local by = {}
+      for _, c in ipairs(out) do if c.m[k] > 0 then by[#by + 1] = c end end
+      table.sort(by, function(a, b) if a.m[k] ~= b.m[k] then return a.m[k] > b.m[k] end if a.s ~= b.s then return a.s > b.s end return a.id < b.id end)
+      for i = 1, math.min(KEEP_MIN, #by) do if not kept[by[i]] then kept[by[i]] = true; keep[#keep + 1] = by[i] end end
+    end
   end
   -- (ta pièce reste un choix possible, même hors de la liste suivie : l'ensemble calculé ne fait jamais moins bien)
   if worn and wornId and not seen[wornId] and not (slot == 16 and not mhOk(style, ns.GetEquipLoc(worn) or ""))
@@ -69,15 +124,19 @@ local function candidates(self, key, slot, group, style, idx)
     local n = #out
     add(worn, wornId, ns.GetEquipLoc(worn))
     if #out > n then keep[#keep + 1] = out[#out] end
+  elseif worn and wornId and seen[wornId] then
+    for _, c in ipairs(out) do if c.id == wornId and not kept[c] then keep[#keep + 1] = c end end
   end
   return keep, false
 end
 
 -- Total d'un choix { [emplacement] = candidat } : notes, moins le toucher au-delà du plafond, plus les bonus d'ensemble
-local function total(self, key, pick, hitRoom, hitW)
+local function total(self, key, pick, hitRoom, hitW, mins)
   local s, hit, sets, ids = 0, 0, nil, nil
+  local got = mins and {}
   for _, c in pairs(pick) do
     s = s + c.s; hit = hit + c.hit
+    if got and c.m then for k, v in pairs(c.m) do got[k] = (got[k] or 0) + v end end
     if c.set then
       sets = sets or {}; ids = ids or {}
       if not ids[c.id] then ids[c.id] = true; sets[c.set] = (sets[c.set] or 0) + 1 end
@@ -85,7 +144,10 @@ local function total(self, key, pick, hitRoom, hitW)
   end
   if hitRoom and hit > hitRoom then s = s - (hit - hitRoom) * hitW end
   if sets then for sid, n in pairs(sets) do s = s + self:SetBonusValue(sid, n, key) end end
-  return s, hit, sets
+  -- (la note sans le coût des minimums, puis ce coût : le choix se fait sur la différence)
+  local cost = 0
+  if mins then for k, need in pairs(mins) do local g = got[k] or 0; if g < need then cost = cost + (need - g) / need * MIN_COST end end end
+  return s, hit, sets, cost, got
 end
 
 -- Le toucher : place sous le plafond pour l'équipement (plafond moins ce qui ne vient pas des pièces), et ce que
@@ -118,10 +180,11 @@ function ns:BestFullSet(key)
   local groups = {}
   for _, g in ipairs(ns.ITEM_GROUPS) do groups[g.key] = g end
   local room, hitW, cap, base, rpp = hitInfo(self, key)
+  local mins = self:GearMins(key)
 
   local cands, lockedSlot = {}, {}
   for _, sg in ipairs(SLOTS) do
-    cands[sg[1]], lockedSlot[sg[1]] = candidates(self, key, sg[1], groups[sg[2]], style, idx)
+    cands[sg[1]], lockedSlot[sg[1]] = candidates(self, key, sg[1], groups[sg[2]], style, idx, mins)
   end
   -- Un choix est permis si l'objet n'est pas déjà pris ailleurs, et si les armes vont ensemble
   local pick = {}
@@ -129,7 +192,7 @@ function ns:BestFullSet(key)
     for sl, c in pairs(pick) do if sl ~= except and c.id == id then return true end end
     return false
   end
-  local function value() return (total(self, key, pick, room, hitW)) end
+  local function value() local s, _, _, cost = total(self, key, pick, room, hitW, mins); return s - cost end
 
   -- Départ : le mieux noté de chaque emplacement
   for _, sg in ipairs(SLOTS) do
@@ -194,7 +257,7 @@ function ns:BestFullSet(key)
 
   -- Résultat, et ton équipement mesuré de la même façon
   local e = self:Equipped()
-  local sum, hit, sets = total(self, key, pick, room, hitW)
+  local sum, hit, sets, _, got = total(self, key, pick, room, hitW, mins)
   local wornPick = {}
   for _, sg in ipairs(SLOTS) do
     local sl = sg[1]
@@ -202,10 +265,14 @@ function ns:BestFullSet(key)
     local id = l and ns.GetItemID(l)
     if l and id then
       local s = self:ScoreItem(l, { slot = sl, profileKey = key, intrinsic = true })
-      if isNum(s) then wornPick[sl] = { id = id, s = s, hit = self:HitOf(l), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil } end
+      if isNum(s) then
+        local wc = { id = id, s = s, hit = self:HitOf(l), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil }
+        if mins then wc.m = {}; for k in pairs(mins) do wc.m[k] = minStat(self, l, id, k) end end
+        wornPick[sl] = wc
+      end
     end
   end
-  local wornSum = total(self, key, wornPick, room, hitW)
+  local wornSum, _, _, _, wornGot = total(self, key, wornPick, room, hitW, mins)
   local res = { key = key, rows = {}, total = sum, worn = wornSum, gain = sum - wornSum,
     pct = wornSum > 0 and (sum - wornSum) / wornSum * 100 or nil, sets = {}, changes = 0 }
   for _, sg in ipairs(SLOTS) do
@@ -224,6 +291,14 @@ function ns:BestFullSet(key)
   for sid, n in pairs(sets or {}) do
     local v = self:SetBonusValue(sid, n, key)
     if n >= 2 and v > 0 then res.sets[#res.sets + 1] = { id = sid, n = n, value = v } end
+  end
+  -- Minimums demandés : ce que l'ensemble donne, ce que tu portes, atteint ou non (dans l'ordre de la liste)
+  if mins then
+    res.mins = {}
+    for _, st in ipairs(ns.GEAR_MIN_STATS) do
+      local need = mins[st[1]]
+      if need then res.mins[#res.mins + 1] = { k = st[1], label = st[2], need = need, got = got[st[1]] or 0, worn = wornGot[st[1]] or 0, ok = (got[st[1]] or 0) >= need } end
+    end
   end
   table.sort(res.sets, function(a, b) if a.value ~= b.value then return a.value > b.value end return a.id < b.id end)
   cache[key] = res

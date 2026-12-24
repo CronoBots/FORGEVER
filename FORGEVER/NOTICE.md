@@ -219,6 +219,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos
   propres mots, à partir des arbres et effets des talents publiés par ForeverDB (consulté le 07/12/2026).
+- **Noms français de l'équipement (NomsEquipementData.lua)** : table ItemSparse du client Forever et de WoW Classic
+  (wago.tools), noms du jeu © Blizzard Entertainment, montrés en attendant que le jeu charge l'objet.
 - **Effets d'objets chiffrés (ItemEffectsData.lua)** : fréquence de chaque effet (fois par minute, chance par coup,
   temps de recharge) lue dans la base de WoWSims Forever (assets/database/db.json), licence MIT, « Copyright (c) 2022
   wowsims team » ; dégâts, durées et déclencheurs lus dans les tables du jeu Forever (wago.tools). Données seulement,

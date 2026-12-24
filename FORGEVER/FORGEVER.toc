@@ -71,6 +71,7 @@ TrainerMinData.lua
 Professions.lua
 PrixMarchandsData.lua
 NomsObjetsData.lua
+NomsEquipementData.lua
 Crafting.lua
 RecipeBook.lua
 PlanMetierData.lua
