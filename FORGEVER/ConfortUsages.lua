@@ -307,7 +307,7 @@ function ns.ItemReasons(id)
   if kind then add(kind == TOOL and "Outil de tes sorts" or "Composant de tes sorts", true)
   elseif others[1] then out[#out + 1] = { string.format(ns.Tr("Composant de sort (%s)"), ns.Tr(CLASS_FR[others[1]] or others[1])), false } end
   for _, x in ipairs(ns.ItemProfessions(id)) do
-    if x.you then out[#out + 1] = { string.format(ns.Tr("Sert à ton métier : %s"), ns.RecipeLineLabel(x.line)), true }; break end
+    if x.you then out[#out + 1] = { string.format(ns.Tr("Sert à ton métier : %s"), ns.RecipeLineLabel(x.line)), true, "prof" }; break end
     if x.who[1] then out[#out + 1] = { string.format(ns.Tr("Sert à %s (%s)"), ns.RecipeLineLabel(x.line), x.who[1]), false }; break end
   end
   local crate = ns.CratesWanting and ns.CratesWanting(id)

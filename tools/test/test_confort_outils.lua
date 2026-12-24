@@ -687,6 +687,47 @@ do
   local n = ns._BagSellEasy()
   pass(4)
   check("« Vendre ce qui ne sert à rien » : les gris, 12 au plus, rien d'autre", n >= 1 and n <= 12 and #SOLD == n and (function() for _, id in ipairs(SOLD) do if id ~= 100 then return false end end return true end)(), n)
+  -- Suite du 24/12/2026 : bouton sur le marchand, seuil, lignes cochées, confirmation
+  do
+    local sb = ns._RoomShopButton()
+    put(5, 100, 2); put(14, 101, 3); FireEvent("BAG_UPDATE_DELAYED")
+    check("un bouton sur la fenêtre du marchand, avec les places libres", sb and sb:IsShown() and sb.free == ns._BagNormalFree(), sb and sb.free)
+    local function rowOf(id) for _, r in ipairs(rows(w3)) do if type(r) == "table" and r.x and not r.x.kind and r.x.id == id then return r end end end
+    local lin = rowOf(101)
+    check("chez le marchand : chaque ligne a sa case à cocher", lin ~= nil and lin.check:IsShown())
+    SOLD = {}
+    lin._scripts.OnClick(lin)
+    local sell = ns._BagSellButton()
+    check("une ligne cochée : le bouton devient « Vendre la sélection (1) » avec ce que le marchand en donne", sell ~= nil and tostring(sell.text:GetText()):find("Vendre la sélection (1) · ", 1, true) ~= nil, sell and sell.text:GetText())
+    ns:SetConfort("roomAsk", true); RunTimers()
+    if sell then click(sell) end
+    check("option « confirmer » : un premier clic ne vend rien et demande « Sûr ? »", #SOLD == 0 and sell and tostring(sell.text:GetText()):find("^Sûr %? ") ~= nil, sell and sell.text:GetText())
+    if sell then click(sell) end
+    check("double-clic : toujours rien", #SOLD == 0)
+    pass(1); if sell then click(sell) end; pass(2)
+    check("second clic : seule la ligne cochée est vendue, pas l'objet gris", #SOLD == 1 and SOLD[1] == 101, table.concat(SOLD, ","))
+    ns:SetConfort("roomAsk", false); RunTimers()
+    -- Seuil
+    FireEvent("MERCHANT_CLOSED"); MerchantFrame:Hide(); pass(1)
+    for s2 = 1, 16 do BAGS[0][s2] = nil end
+    for s2 = 1, 11 do put(s2, s2 == 5 and 100 or 101, 1) end
+    MerchantFrame:Show(); FireEvent("MERCHANT_SHOW"); pass(1)
+    check("cinq places libres, seuil à deux : rien", not w3:IsShown())
+    FireEvent("MERCHANT_CLOSED"); ns:SetConfort("roomShopAt", 5); RunTimers()
+    FireEvent("MERCHANT_SHOW"); pass(1)
+    check("seuil réglé à cinq places : la liste s'ouvre", w3:IsShown())
+    FireEvent("MERCHANT_CLOSED"); pass(1)
+    ns:SetConfort("sellJunk", true); RunTimers()
+    FireEvent("MERCHANT_SHOW"); pass(0.3)
+    check("vente des gris allumée : la liste attend qu'elle soit passée", not w3:IsShown())
+    pass(1); check("l'objet gris vendu a fait la place : la liste ne s'ouvre pas pour rien", ns._BagNormalFree() == 6 and not w3:IsShown(), ns._BagNormalFree())
+    ns:SetConfort("sellJunk", false); ns:SetConfort("roomShopAt", 2); RunTimers()
+    click(sb); check("clic sur le bouton du marchand : la liste s'ouvre", w3:IsShown())
+    ns:SetConfort("roomShopBtn", false); RunTimers()
+    check("bouton éteint dans les réglages : caché", not sb:IsShown())
+    ns:SetConfort("roomShopBtn", true); RunTimers()
+    for s2 = 12, 14 do put(s2, 101, 1) end
+  end
   FireEvent("MERCHANT_CLOSED"); MerchantFrame:Hide(); pass(1)
   check("marchand quitté : la liste se ferme", not w3:IsShown())
   ns:ShowMakeRoom(); pass(1)
@@ -892,7 +933,7 @@ do
   ns._BagTaking.UseContainerItem(-1, 3)
   FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
   check("banque : seul l'objet sorti de la banque est nommé", tostring(w.hint:GetText()):find("Bijou", 1, true) and tostring(w.hint:GetText()):find("(banque)", 1, true) ~= nil, w.hint:GetText())
-  w:Hide(); BankFrame:Hide(); BAGS[-1] = nil
+  w:Hide(); BankFrame:Hide(); BankFrame = nil; BAGS[-1] = nil
   FireEvent("LOOT_ITEM_ROLL_WON", "|Hitem:403|h[Bijou]|h", 1); pass(4)
   FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
   check("jet gagné, l'objet arrive quatre secondes après et n'entre pas : nommé", w:IsShown() and tostring(w.hint:GetText()):find("(jet gagné)", 1, true) ~= nil, w.hint:GetText())
@@ -947,6 +988,52 @@ do
   LOOT = false; FireEvent("LOOT_CLOSED")
   C_Item.GetItemMaxStackSizeByID = oldMax
   ns:SetConfort("bagsWorth", false); RunTimers(); ns.ItemNoUse = oldNoUse
+end
+
+---------------------------------------------------------------------------
+-- Faire de la place, suite (24/12/2026) : « à vendre » toujours listé, objets sans valeur, dernier recours, clic sur la ligne
+---------------------------------------------------------------------------
+do
+  local w = ns._BagsFull()
+  ITEMS[410] = { "Épée bleue marquée", 3, 900, 2, 7, 0 }; ITEMS[411] = { "Caillou", 1, 0, 15, 0, 0 }; ITEMS[412] = { "Gemme utile", 1, 0, 15, 0, 0 }
+  ITEMS[413] = { "Minerai", 1, 20, 7, 7, 0 }; ITEMS[414] = { "Griffe demandée", 1, 20, 7, 7, 0 }; ITEMS[415] = { "Recette marquée", 1, 0, 9, 1, 0 }
+  local oldNoUse, oldReasons = ns.ItemNoUse, ns.ItemReasons
+  ns.ItemNoUse = function(id) return id == 411 end
+  ns.ItemReasons = function(id)
+    if id == 413 then return { { "Sert à ton métier : Forge", true, "prof" } } end
+    if id == 414 then return { { "Pour ta quête « Griffes »", true } } end
+    return {}
+  end
+  BAGS = { [0] = {} }
+  put(1, 101, 20); put(2, 410, 1, true); put(3, 411); put(4, 412); put(5, 413, 5); put(6, 414); put(7, 415)
+  ns.ConfortMark(410, "junk"); ns.ConfortMark(415, "junk")
+  ns:SetConfort("planLast", false); RunTimers()
+  local function ids() local t = {}; for _, x in ipairs(ns._BagCandidates()) do t[#t + 1] = x.id end return table.concat(t, ",") end
+  local function cand(id) for _, x in ipairs(ns._BagCandidates()) do if x.id == id then return x end end end
+  check("hors marchand : la recette sans prix et l'épée bleue marquées « à vendre » sont là, en premier ; le caillou sans valeur ni usage aussi ; jamais la gemme utile, le minerai de ton métier ni l'objet de quête",
+    ids() == "415,410,411,101", ids())
+  check("l'objet sans prix est dit « sans valeur » et compte pour zéro", cand(411).free == true and cand(411).value == 0)
+  MerchantFrame:Show()
+  check("chez le marchand : ce qui n'a pas de prix n'est pas proposé (il n'en veut pas)", ids() == "410,101", ids())
+  MerchantFrame:Hide()
+  ns:SetConfort("planLast", true); RunTimers()
+  check("option « en dernier recours » : le minerai de ton métier vient tout à la fin, jamais l'objet de quête", ids() == "415,410,411,101,413", ids())
+  check("avec son usage", cand(413).last == true and cand(413).why == "Sert à ton métier : Forge" and cand(413).first == nil)
+  ns:ShowMakeRoom(); pass(1)
+  local function rowOf(id) for off = 0, 3 do w.off = off; FireEvent("BAG_UPDATE_DELAYED"); for _, r in ipairs(rows(w)) do if type(r) == "table" and r.x and r.x.id == id then return r end end end end
+  local r = rowOf(411)
+  check("dans la fenêtre : « sans valeur » sur la ligne", r ~= nil and tostring(r.info:GetText()):find("sans valeur", 1, true) ~= nil, r and r.info:GetText())
+  r._scripts.OnClick(r)
+  check("clic sur la ligne hors marchand : l'objet clignote dans tes sacs", ns._BagShown() == 411)
+  pass(7); check("six secondes plus tard : plus rien ne clignote", ns._BagShown() == nil)
+  r = rowOf(413)
+  local before = #DELETED
+  check("dernier recours : usage écrit sur la ligne", r ~= nil and tostring(r.info:GetText()):find("Sert à ton métier", 1, true) ~= nil, r and r.info:GetText())
+  click(r.btn)
+  check("le jeter demande deux clics", #DELETED == before and r.btn.text:GetText() == "Sûr ?")
+  pass(6); w:Hide()
+  ns.ConfortMark(410); ns.ConfortMark(415)
+  ns:SetConfort("planLast", false); RunTimers(); ns.ItemNoUse, ns.ItemReasons = oldNoUse, oldReasons
 end
 check("aucun sort lancé, aucun objet jeté sans clic", CASTS == 0 and #DELETED == 2)
 print(fails == 0 and "CONFORT OUTILS OK" or fails .. " ÉCHEC(S)")

@@ -218,13 +218,23 @@ local ICON_KEYS = { "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltS
 local painted = true -- (au démarrage : un passage pour partir propre)
 local function anyIcon() for _, k in ipairs(ICON_KEYS) do if on(k) then return true end end return false end
 function ns.UpdateBagIcons()
-  local any = anyIcon()
+  local any = anyIcon() or same ~= nil
   if not any and not painted then return end
   painted = any
   setIds = nil
   if on("bagSetMark") and ns.EquipmentSetItemIDs then local ok, ids = pcall(ns.EquipmentSetItemIDs, ns); setIds = ok and ids or nil end
   buttons(paint)
 end
+-- Montrer un objet dans les sacs : ses cases clignotent six secondes (depuis un clic). Les sacs ne sont pas ouverts
+-- par l'addon (ce serait toucher à l'interface du jeu) : ouverts dans ce délai, ils clignotent aussi.
+function ns.BagShowItem(id)
+  id = tonumber(id)
+  if not id then return end
+  same = id
+  ns.UpdateBagIcons()
+  C_Timer.After(6, function() if same == id then same = nil; ns.UpdateBagIcons() end end)
+end
+ns._BagShown = function() return same end -- (tests)
 local pending = false
 function ns.ScheduleBagIcons()
   if pending then return end

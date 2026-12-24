@@ -13,12 +13,17 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsSound", parent = "bagsFull", label = "Un son quand la fenêtre s'ouvre", desc = "Pour ne pas manquer un butin resté par terre.", def = false },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
-  { key = "roomShop", label = "Faire de la place chez le marchand", desc = "Quand il te reste deux places ou moins, la liste de ce que tu peux vendre s'ouvre à côté du marchand, le moins cher d'abord. Tout reste rachetable.", def = false },
+  { key = "roomShop", label = "Faire de la place chez le marchand", desc = "Quand la place manque, la liste de ce que tu peux vendre s'ouvre à côté du marchand, le moins cher d'abord. Tout reste rachetable.", def = false },
+  { key = "roomShopAt", parent = "roomShop", kind = "choice", label = "S'ouvre quand il reste", desc = "Le nombre de places libres à partir duquel la liste s'ouvre toute seule.", def = 2,
+    options = { { 0, "Aucune place" }, { 1, "1 place" }, { 2, "2 places" }, { 3, "3 places" }, { 5, "5 places" }, { 10, "10 places" }, { 999, "Toujours" } } },
+  { key = "roomShopBtn", parent = "roomShop", label = "Un bouton sur la fenêtre du marchand", desc = "Il dit combien de places il te reste et ouvre la liste d'un clic.", def = true },
+  { key = "roomAsk", parent = "roomShop", label = "Confirmer avant de vendre plusieurs objets", desc = "Le bouton qui vend plusieurs objets demande un second clic.", def = false },
   -- Le plan (24/12/2026) : trois niveaux. « En premier » : les objets gris, ce que tu as marqué « à vendre », et ce
   -- que ces deux règles ajoutent ; « si besoin » : le reste, le moins cher d'abord ; « jamais » : ce que tu as marqué
   -- « à garder », et tout ce qui te sert encore.
   { key = "planNoUse", label = "En premier : ce qui n'a aucun usage trouvé", desc = "Dans les listes « faire de la place », ces objets passent devant, avec les objets gris et ceux que tu as marqués « à vendre ».", def = false },
   { key = "planGear", label = "En premier : l'équipement lié qui ne te sert pas", desc = "Les pièces liées, vertes ou bleues, que tu ne peux pas porter ou qui ne t'améliorent pas. Jamais une pièce d'un de tes ensembles, ni une pièce épique.", def = false },
+  { key = "planLast", label = "En dernier recours : ce qui sert à ton métier", desc = "Quand il ne reste rien d'autre, les composants de ton métier sont proposés tout à la fin, avec leur usage. Jamais un objet de quête.", def = false },
   { key = "roomNow", kind = "action", button = "Ouvrir…", label = "Faire de la place maintenant", desc = "La même liste, où que tu sois : regrouper, ranger, puis ce qui vaut le moins.", run = function() ns:ShowMakeRoom() end },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées ou abandonnées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
@@ -99,9 +104,12 @@ local function firstWhy(id, d, idle)
   if ns:ConfortOn("planNoUse") and ns.ItemNoUse and ns.ItemNoUse(id) == true then return ns.FrEn("aucun usage trouvé", "no use found") end
   return nil
 end
+local counterOpen
 local function candidates()
   local out, sets, wish, special = {}, ns:EquipmentSetItemIDs(), ns:Wishlist() or {}, {}
   local top = ns:Confort("bagsLowOnly") and 1 or 3
+  local shop = counterOpen() == "MerchantFrame"
+  local lastOn = ns:ConfortOn("planLast")
   ns.ConfortEachBagSlot(function(i, bag, slot)
     if special[bag] == nil then
       -- (carquois, sac de métier : s'y défaire d'un objet ne fait pas de place pour le reste)
@@ -109,26 +117,48 @@ local function candidates()
       special[bag] = num(family) and family ~= 0 or false
     end
     local id = num(i.itemID) or itemID(i.hyperlink)
-    if special[bag] or not id or i.isLocked or i.hasNoValue or TOOLS[id] or sets[id] or wish[id] then return end
+    if special[bag] or not id or i.isLocked or sets[id] then return end
+    -- Ce que tu as marqué « à vendre » est toujours dans la liste (relecture du 24/12/2026 : un objet bleu ou sans
+    -- prix marqué n'y était pas) ; il garde les protections qui évitent une perte sûre (quête, ensemble, remboursable…)
+    local junk = (ns.ConfortIsJunk and ns.ConfortIsJunk(id)) and true or false
+    if not junk and (TOOLS[id] or wish[id]) then return end
     local d = details(i.hyperlink or id)
-    if not d or d.sell <= 0 then return end
+    if not d then return end
+    -- Sans prix : le marchand n'en veut pas ; ailleurs, c'est ce qui coûte le moins à jeter — seulement un objet gris,
+    -- marqué « à vendre » ou sans aucun usage trouvé
+    local free = d.sell <= 0 or i.hasNoValue == true
+    if free and (shop or not (junk or d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(id) == true))) then return end
     -- (la règle « équipement lié qui ne te sert pas » fait entrer des pièces vertes et bleues, au choix du joueur)
     local idle = gearIdle(i, bag, slot, d)
-    if not idle and (d.quality > top or (d.quality >= 3 and i.isBound ~= false)) then return end
-    if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
+    if not junk then
+      if not idle and (d.quality > top or (d.quality >= 3 and i.isBound ~= false)) then return end
+      if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) then return end
+    end
+    if d.set and d.set > 0 then return end
     if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) or toy(id, bag, slot) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
-    -- Encore utile (composant de tes sorts, ton métier, ta caisse, une quête…) : jamais proposé ; un usage plus
-    -- lointain (métier d'un autre personnage, familier) est dit sur la ligne
+    -- Encore utile (composant de tes sorts, ta caisse, une quête…) : jamais proposé ; un usage plus lointain (métier
+    -- d'un autre personnage, familier) est dit sur la ligne. Ce qui ne sert qu'à ton métier peut venir « en dernier
+    -- recours », tout à la fin, si tu l'as choisi.
     local why = ns.ItemReasons and ns.ItemReasons(id) or {}
-    for _, r in ipairs(why) do if r[2] then return end end
+    local last
+    if not junk then
+      for _, r in ipairs(why) do
+        if r[2] then
+          if not (lastOn and r[3] == "prof") then return end
+          last = r[1]
+        end
+      end
+    end
     local one, ah = worth(id, d, i.isBound, str(i.hyperlink))
+    if free then one, ah = 0, false end
     local n = num(i.stackCount) or 1
-    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = why[1] and why[1][1],
-      first = firstWhy(id, d, idle) }
+    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = last or (why[1] and why[1][1]),
+      first = not last and firstWhy(id, d, idle) or nil, last = last and true or nil, free = free or nil }
   end)
-  -- (« en premier » d'abord, puis « si besoin » ; dans chaque niveau, le moins cher d'abord)
+  -- (« en premier » d'abord, puis « si besoin », puis « en dernier recours » ; dans chaque niveau, le moins cher d'abord)
   table.sort(out, function(a, b)
+    if (a.last ~= nil) ~= (b.last ~= nil) then return b.last ~= nil end
     if (a.first ~= nil) ~= (b.first ~= nil) then return a.first ~= nil end
     if a.value ~= b.value then return a.value < b.value end
     if a.bag ~= b.bag then return a.bag < b.bag end
@@ -210,7 +240,7 @@ ns._BagLossless = lossless -- (tests)
 
 -- Un guichet est ouvert (marchand, banque, courrier, échange, hôtel des ventes) : un clic sur un objet y ferait autre
 -- chose que l'utiliser
-local function counterOpen()
+function counterOpen()
   for _, n in ipairs({ "MerchantFrame", "BankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "AuctionFrame" }) do
     local f = rawget(_G, n)
     if type(f) == "table" and f.IsShown and f:IsShown() then return n end
@@ -460,24 +490,42 @@ local function easy(x)
   return x.first ~= nil and (not x.ah or (ns.ConfortIsJunk and ns.ConfortIsJunk(x.id)) == true)
 end
 local selling, sellAllBtn = false, nil
+-- Lignes cochées chez le marchand (« sac:case:objet:nombre ») ; cochées, elles partent ensemble ; sinon le bouton
+-- vend ce qui part sans regret. 12 au plus : tout reste rachetable.
+local picked, bulkAt = {}, nil
+local function bulkList()
+  local list, sel = {}, false
+  for _, x in ipairs(items or {}) do
+    if not x.kind and picked[sureKey(x)] then sel = true; if #list < SELL_MAX then list[#list + 1] = x end end
+  end
+  if sel then return list, true end
+  for _, x in ipairs(items or {}) do if easy(x) and #list < SELL_MAX then list[#list + 1] = x end end
+  return list, false
+end
 local function sellEasy()
   if selling or counterOpen() ~= "MerchantFrame" then return 0 end
-  local list = {}
-  for _, x in ipairs(items or {}) do if easy(x) and #list < SELL_MAX then list[#list + 1] = x end end
+  local list = bulkList()
   if #list == 0 then return 0 end
   selling = true
-  local k = 0
+  local k, sold = 0, 0
   local function step()
     k = k + 1
     local x = list[k]
-    if not x or counterOpen() ~= "MerchantFrame" then selling = false; if win and win:IsShown() then drawFull() end return end
-    sellIt(x)
+    if not x or counterOpen() ~= "MerchantFrame" then
+      selling = false; picked = {}
+      -- (arrêtée en route — marchand fermé, objet déplacé : le compte est dit)
+      if sold < #list then ns.Notice(string.format(ns.FrEn("Vendu : %d sur %d.", "Sold: %d of %d."), sold, #list)) end
+      if win and win:IsShown() then drawFull() end
+      return
+    end
+    if sellIt(x) then sold = sold + 1 end
     C_Timer.After(0.2, step)
   end
   step()
   return #list
 end
 ns._BagSellEasy = sellEasy -- (tests)
+ns._BagSellButton = function() return sellAllBtn end -- (tests)
 local leaveBtn
 ns._BagLeaveButton = function() return leaveBtn end -- (tests)
 function drawFull()
@@ -509,8 +557,8 @@ function drawFull()
   -- terre, seul celui-ci est laissé : le suivant est pesé à son tour.
   local leave = loot[1] ~= nil and not loot[1].quest and first == 0 and (not cheap or loot[1].value <= cheap.value)
   if room and not loot[1] then
-    hint = shop and ns.FrEn("Ce qui part en premier, puis le moins cher d'abord. Tout reste rachetable.", "What goes first, then cheapest first. Everything can be bought back.")
-      or ns.FrEn("Ce qui libère une case sans rien perdre, ce qui part en premier, puis ce qui vaut le moins.", "What frees a slot without losing anything, what goes first, then what is worth least.")
+    hint = shop and ns.FrEn("Ce qui part en premier, puis le moins cher d'abord. Coche des lignes pour les vendre ensemble. Tout reste rachetable.", "What goes first, then cheapest first. Tick rows to sell them together. Everything can be bought back.")
+      or ns.FrEn("Ce qui libère une case sans rien perdre, ce qui part en premier, puis ce qui vaut le moins. Un clic sur une ligne la fait clignoter dans tes sacs.", "What frees a slot without losing anything, what goes first, then what is worth least. Click a row to make it flash in your bags.")
   elseif outside and not loot[1] then
     local free, need = normalFree(), needSlots()
     local d = what and details("item:" .. what.id)
@@ -547,12 +595,21 @@ function drawFull()
         act = function() if carry(x) then again = true else drawFull() end end })
       return
     end
+    local key = sureKey(x)
+    local tick = room and shop
+    local ticked = nil
+    if tick then ticked = picked[key] and true or false end
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
-      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.first and " · |cffffd100" .. x.first .. "|r" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""),
+      info = (x.free and ns.FrEn("sans valeur", "no value") or ns.MoneyShort(x.value) .. (x.ah and " HV" or "")) .. (x.first and " · |cffffd100" .. x.first .. "|r" or "")
+        .. (x.why and " · " .. (x.last and "|cffff9933" or "|cff9a9a9a") .. x.why .. "|r" or ""),
       button = shop and ns.FrEn("Vendre", "Sell") or (isSure(x) and "Sûr ?" or "Jeter"),
+      -- (chez le marchand, un clic sur la ligne la coche ; ailleurs, il montre l'objet dans tes sacs)
+      check = ticked,
+      click = tick and function() picked[key] = not picked[key] or nil; bulkAt = nil; drawFull() end
+        or function() if ns.BagShowItem then ns.BagShowItem(x.id) end end,
       act = function()
         if shop and counterOpen() == "MerchantFrame" then if sellIt(x) then again = true else drawFull() end return end
-        if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(isSure(x) and "Sûr ?" or "Jeter") end end) then return end
+        if (x.d.quality > 0 or x.last) and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(isSure(x) and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
@@ -576,16 +633,34 @@ function drawFull()
   end
   if not armed then armUse(nil) end
   -- Chez le marchand : tout ce qui part sans regret, d'un clic (12 au plus : tout reste rachetable)
-  local n = 0
-  if room and shop then for _, x in ipairs(items) do if easy(x) then n = n + 1 end end end
+  local list, sel = {}, false
+  if room and shop then list, sel = bulkList() end
+  local n = #list
   if n > 0 and not sellAllBtn then
-    sellAllBtn = E.makeButton(win, "", 240, 24, function() sellEasy() end)
+    sellAllBtn = E.makeButton(win, "", 340, 24, function()
+      -- (option : un second clic, au moins une demi-seconde après le premier)
+      if ns:ConfortOn("roomAsk") then
+        if not bulkAt or now() - bulkAt >= 5 then
+          bulkAt = now(); drawFull()
+          C_Timer.After(5.1, function() if bulkAt and now() - bulkAt >= 5 then bulkAt = nil; if win and win:IsShown() then drawFull() end end end)
+          return
+        end
+        if now() - bulkAt < 0.5 then return end
+        bulkAt = nil
+      end
+      sellEasy()
+    end)
     sellAllBtn:SetPoint("BOTTOM", 0, 8)
   end
   if sellAllBtn then
     sellAllBtn:SetShown(n > 0)
     if n > 0 then
-      sellAllBtn.text:SetText(string.format(ns.FrEn("Vendre ce qui ne sert à rien (%d)", "Sell what has no use (%d)"), math.min(n, SELL_MAX)))
+      -- (ce que le marchand en donne : son prix à lui, pas celui de l'hôtel des ventes)
+      local total = 0
+      for _, x in ipairs(list) do total = total + x.d.sell * x.n end
+      sellAllBtn.text:SetText(((bulkAt and now() - bulkAt < 5) and "Sûr ? " or "")
+        .. string.format(sel and ns.FrEn("Vendre la sélection (%d)", "Sell the selection (%d)") or ns.FrEn("Vendre ce qui ne sert à rien (%d)", "Sell what has no use (%d)"), n)
+        .. " · " .. ns.MoneyShort(total))
       sellAllBtn:Restyle()
     end
   end
@@ -648,14 +723,52 @@ function ns:ShowMakeRoom()
   showFull(true)
 end
 -- Chez le marchand, quand la place manque
+local function openAtShop()
+  if InCombatLockdown and InCombatLockdown() then ns.Notice("Attends la fin du combat.") return end
+  if counterOpen() ~= "MerchantFrame" then return end
+  if ns.ItemUsesWarm then ns.ItemUsesWarm() end
+  picked, bulkAt = {}, nil
+  showFull(true)
+  if win and not win.moved and type(MerchantFrame) == "table" then win:ClearAllPoints(); win:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 12, 0) end
+end
+-- Le bouton posé sur la fenêtre du marchand : les places qu'il te reste, et la liste d'un clic
+local shopBtn
+local function shopButton()
+  local mf = rawget(_G, "MerchantFrame")
+  if type(mf) ~= "table" then return end
+  local want = ns:ConfortOn("roomShop") and ns:ConfortOn("roomShopBtn")
+  if not shopBtn then
+    if not want then return end
+    shopBtn = CreateFrame("Button", "FORGEVERRoomButton", mf, "UIPanelButtonTemplate")
+    shopBtn:SetSize(120, 22); shopBtn:SetPoint("BOTTOMRIGHT", mf, "TOPRIGHT", -30, 1)
+    shopBtn:SetScript("OnClick", function() openAtShop() end)
+    shopBtn:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(ns.FrEn("Faire de la place", "Make room"))
+      GameTooltip:AddLine(ns.FrEn("Ce que tu peux vendre, le moins cher d'abord.", "What you can sell, cheapest first."), 0.8, 0.8, 0.8, true)
+      GameTooltip:Show()
+    end)
+    shopBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  shopBtn:SetShown(want)
+  if want then
+    shopBtn.free = normalFree()
+    shopBtn:SetText(string.format(ns.FrEn("Places : %d", "Free slots: %d"), shopBtn.free))
+  end
+end
+ns._RoomShopButton = function() return shopBtn end -- (tests)
 ns.ConfortEvent("roomShop", "MERCHANT_SHOW", function()
-  if normalFree() > 2 or (InCombatLockdown and InCombatLockdown()) then return end
-  C_Timer.After(0.1, function()
-    if counterOpen() ~= "MerchantFrame" then return end
-    showFull(true)
-    if win and not win.moved and type(MerchantFrame) == "table" then win:ClearAllPoints(); win:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 12, 0) end
+  shopButton()
+  if InCombatLockdown and InCombatLockdown() then return end
+  local at = num(ns:Confort("roomShopAt")) or 2
+  -- (la vente automatique des objets gris passe d'abord : les places sont comptées après elle)
+  C_Timer.After(ns:ConfortOn("sellJunk") and 0.8 or 0.1, function()
+    if counterOpen() ~= "MerchantFrame" or normalFree() > at or (InCombatLockdown and InCombatLockdown()) then return end
+    openAtShop()
   end)
 end)
+ns.ConfortEvent("roomShop", "BAG_UPDATE_DELAYED", function() if shopBtn and shopBtn:IsShown() then shopButton() end end)
+ns.ConfortWhen({ "roomShop", "roomShopBtn" }, function() shopButton() end)
 ns.ConfortEvent("roomShop", "MERCHANT_CLOSED", function() if win and room then hide() end end)
 
 -- Les messages du jeu qui disent « plus de place ». Celui des quêtes porte le nom de la quête : comparé par sa forme.
