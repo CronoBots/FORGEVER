@@ -9,8 +9,12 @@ jamais les proposer à jeter (24/12/2026).
   C<s>   compagnon (sort <s>)
   Q<q>   lance la quête <q>
 
+Et deux autres listes :
+  ns.ITEM_COMBINE   ce qui s'assemble (cartes de Sombrelune, fragments de carte, essences) : « résultat=pièce*n,pièce*n »
+  ns.ITEM_CURRENCY  ce qu'un marchand peut prendre en paiement à la place de l'or
+
 Source : tables du client WoW Forever (wago.tools, produit « wowf ») : ItemSparse (Flags, LockID, StartQuestID), Lock,
-ItemXItemEffect, ItemEffect, SpellEffect. Rien n'est repris d'un autre addon.
+ItemXItemEffect, ItemEffect, SpellEffect, SpellReagents, ItemExtendedCost, Item. Rien n'est repris d'un autre addon.
 
 Usage : python tools/gen_objets_speciaux.py <dossier des CSV>
 """
@@ -38,19 +42,49 @@ def main(d):
             elif t == 1 and idx > 0:
                 key = idx
         locks[int(r["ID"])] = (skill, key)
-    mount, pet = set(), set()
+    mount, pet, create = set(), set(), {}
     for r in rows(d, "SpellEffect.csv"):
         s = int(r["SpellID"])
+        if int(r["Effect"]) == 24 and int(r["EffectItemType"]) > 0:
+            create[s] = int(r["EffectItemType"])
         if int(r["EffectAura"]) == MOUNTED:
             mount.add(s)
         elif int(r["Effect"]) == SUMMON and int(r["EffectMiscValue_1"]) == CRITTER:
             pet.add(s)
     effect = {int(r["ID"]): int(r["SpellID"]) for r in rows(d, "ItemEffect.csv")}
-    spells = {}
+    used = {int(r["ID"]) for r in rows(d, "ItemEffect.csv") if int(r["TriggerType"]) == 0}
+    spells, onuse = {}, {}
     for r in rows(d, "ItemXItemEffect.csv"):
         s = effect.get(int(r["ItemEffectID"]))
         if s:
             spells.setdefault(int(r["ItemID"]), []).append(s)
+            if int(r["ItemEffectID"]) in used:
+                onuse.setdefault(int(r["ItemID"]), []).append(s)
+    # Ce qui s'assemble : un objet dont l'usage crée un autre objet à partir de lui-même et d'autres pièces
+    names = {int(r["ID"]): r["Display_lang"].strip() for r in rows(d, "ItemSparse.csv")}
+    klass = {int(r["ID"]): int(r["ClassID"]) for r in rows(d, "Item.csv")}
+
+    def real(i):
+        n = names.get(i, "")
+        u = n.upper()
+        return bool(n) and not u.startswith(("[PH]", "OLD", "TEST ", "DEBUG", "MONSTER -")) and "DEPRECATED" not in u and "(DND)" not in u
+
+    reagents = {}
+    for r in rows(d, "SpellReagents.csv"):
+        reagents[int(r["SpellID"])] = [(int(r[f"Reagent_{k}"]), int(r[f"ReagentCount_{k}"])) for k in range(8) if int(r[f"Reagent_{k}"]) > 0]
+    combine = {}
+    for i in sorted(onuse):
+        for s in onuse[i]:
+            parts = reagents.get(s)
+            if s in create and parts and any(x == i for x, _ in parts) and real(i) and real(create[s]) and all(real(x) for x, _ in parts):
+                combine.setdefault((create[s], tuple(parts)), None)
+    # Ce qu'un marchand peut prendre en paiement
+    currency = set()
+    for r in rows(d, "ItemExtendedCost.csv"):
+        for k in range(5):
+            x = int(r[f"ItemID_{k}"])
+            if x > 0 and real(x) and klass.get(x) not in (2, 4):
+                currency.add(x)
     out, count = [], {}
     for r in rows(d, "ItemSparse.csv"):
         i = int(r["ID"])
@@ -83,7 +117,12 @@ def main(d):
             f"-- Source : tables du client WoW Forever {build} (wago.tools) : ItemSparse, Lock, ItemEffect, SpellEffect.\n"
             "-- Généré par tools/gen_objets_speciaux.py : ne pas modifier à la main.\n"
             f'ns.ITEM_SPECIAL_BUILD = "{build}"\n'
-            'ns.ITEM_SPECIAL = " ' + " ".join(out) + ' "\n')
+            'ns.ITEM_SPECIAL = " ' + " ".join(out) + ' "\n'
+            "-- Ce qui s'assemble : résultat=pièce*nombre,… (SpellReagents ; l'objet qui porte le sort d'assemblage est une des pièces)\n"
+            'ns.ITEM_COMBINE = "' + ";".join(f"{res}=" + ",".join(f"{x}*{c}" for x, c in parts) for res, parts in sorted(combine)) + '"\n'
+            "-- Ce qu'un marchand peut prendre en paiement (ItemExtendedCost), hors armes et armures\n"
+            'ns.ITEM_CURRENCY = " ' + " ".join(str(x) for x in sorted(currency)) + ' "\n')
+    print(len(combine), "assemblages,", len(currency), "monnaies")
     open(OUT, "w", encoding="utf-8", newline="\n").write(text)
     print(len(out), "objets :", " ".join(f"{k}={v}" for k, v in sorted(count.items())), "·", len(text) // 1024, "Ko")
 

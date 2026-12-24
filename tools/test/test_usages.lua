@@ -228,5 +228,33 @@ do
   C_Container.GetContainerItemInfo = oldInfo
   C_Item.GetItemInfoInstant = old
 end
+-- Ce qui s'assemble et les monnaies de marchands (ObjetsSpeciauxData.lua, tables du jeu)
+do
+  local oldInst = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, (id == 3859 or id == 3466 or id == 7068 or id == 3486 or id == 10998) and 7 or 15, 0 end
+  ns._CombineReset()
+  local set = ns.ItemCombine(19227)
+  C_Item.GetItemInfoInstant = oldInst
+  check("as de Fauves : une des huit pièces de la suite", set and set.result == 19228 and #set.parts == 8 and ns.ItemCombine(19236) == set)
+  check("barre d'acier d'une lame à reforger : pas une pièce ; la lame brisée oui", ns.ItemCombine(3859) == nil and ns.ItemCombine(9719) ~= nil)
+  check("étoffe de laine : ni pièce ni monnaie ; pièce de monnaie des anciens : monnaie", ns.ItemCombine(2592) == nil and not ns.ItemIsCurrency(2592) and ns.ItemIsCurrency(21100))
+  local HAVE = { [19227] = 1, [19230] = 1, [19231] = 1, [19232] = 1, [19233] = 1, [19234] = 1 }
+  local oldCount, oldInfo = C_Item.GetItemCount, C_Item.GetItemInfo
+  C_Item.GetItemCount = function(id) return HAVE[id] or 0 end
+  local NAMES = { [19228] = "Suite de Fauves", [19235] = "Sept de Fauves", [19236] = "Huit de Fauves", [11082] = "Essence astrale supérieure" }
+  C_Item.GetItemInfo = function(x) local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)")); if NAMES[id] then return NAMES[id] end return oldInfo(x) end
+  check("option éteinte : rien", tip(19227):find("assemble", 1, true) == nil)
+  ns:SetConfort("useSpecial", true); RunTimers()
+  check("six cartes sur huit : le résultat, le compte et ce qui manque", tip(19227):find("S'assemble > Suite de Fauves · 6 sur 8 · manque : Sept de Fauves, Huit de Fauves", 1, true) ~= nil, tip(19227))
+  HAVE[19235], HAVE[19236] = 1, 1
+  check("les huit : tu as tout", tip(19227):find("tu as tout", 1, true) ~= nil, tip(19227))
+  HAVE[10998] = 1
+  check("essence inférieure : combien il en faut, combien tu en as", tip(10998):find("il en faut 2, tu en as 1", 1, true) ~= nil, tip(10998))
+  check("monnaie de marchand : dite", tip(21100):find("Monnaie > un marchand peut la prendre en paiement", 1, true) ~= nil, tip(21100))
+  check("une carte : à garder, jamais « sans usage » ; une monnaie non plus", (ns.ItemStrongReason(19227) or ""):find("assembler", 1, true) ~= nil and ns.ItemNoUse(19227) == false and ns.ItemNoUse(21100) == false)
+  check("essence : pas retenue pour autant (une simple conversion)", ns.ItemStrongReason(10998) == nil or not ns.ItemStrongReason(10998):find("assembler", 1, true))
+  ns:SetConfort("useSpecial", false)
+  C_Item.GetItemCount, C_Item.GetItemInfo = oldCount, oldInfo
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

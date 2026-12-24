@@ -14,7 +14,7 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "useTool", label = "Outils de métier et objets de campement", desc = "Sous un outil, les métiers qui en ont besoin et pour combien de recettes. Sous un objet de campement, ce qu'il apporte.", def = false },
-  { key = "useSpecial", label = "Coffrets, montures, compagnons", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête.", def = false },
+  { key = "useSpecial", label = "Coffrets, montures, pièces à assembler, monnaies", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête, les pièces qui s'assemblent et celles qu'il te manque, ce qu'un marchand peut prendre en paiement.", def = false },
   { key = "useFood", label = "Ce qu'un repas, une potion ou un parchemin t'apporte vraiment", desc = "La part de ta vie ou de ton mana qu'un repas, une potion ou un bandage rend ; ce qu'un parchemin ou un élixir ajoute à tes caractéristiques. Dit aussi quand il rend du mana dont tu ne te sers pas.", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
 }, 15)
@@ -317,6 +317,10 @@ function ns.ItemReasons(id)
   for _, x in ipairs(ns.ToolProfessions(id)) do
     if x.you then out[#out + 1] = { string.format(ns.Tr("Outil de ton métier : %s"), ns.RecipeLineLabel(x.line)), true }; break end
   end
+  -- Une pièce d'un assemblage à plusieurs pièces (carte de Sombrelune, fragment de carte) ; une monnaie de marchand
+  local set = ns.ItemCombine(id)
+  if set and #set.parts > 1 then add("Une pièce à assembler avec d'autres", true) end
+  if ns.ItemIsCurrency(id) then add("Un marchand peut le prendre en paiement") end
   -- Ce qui s'ouvre, une monture ou un compagnon pas encore appris, l'objet d'une quête pas encore faite
   local code, n = ns.ItemSpecial(id)
   if code == "L" or code == "K" or code == "O" then add("Il s'ouvre : regarde d'abord ce qu'il contient", true)
@@ -411,6 +415,71 @@ local function specialLine(tip, id, head)
     local on = lib.log and lib.log.on and lib.log.on[n]
     head(); line(tip, "Lance une quête", (done and "|cff9a9a9a" or on and "|cff59ff73" or "|cffffffff") .. name .. "|r"
       .. (done and " |cff9a9a9a" .. ns.FrEn("déjà faite", "already done") .. "|r" or ""))
+  end
+end
+
+-- Ce qui s'assemble (ObjetsSpeciauxData.lua : cartes de Sombrelune, fragments de carte, essences…) et ce qu'un
+-- marchand peut prendre en paiement. Une « pièce » : l'unique composant d'un assemblage, ou un composant qui n'est
+-- pas un simple matériau d'artisanat (les barres d'acier d'une lame à reforger n'en sont pas).
+local pieceOf
+function ns.ItemCombine(id)
+  id = tonumber(id)
+  if not id then return nil end
+  if not pieceOf then
+    pieceOf = {}
+    local f = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    for res, list in (ns.ITEM_COMBINE or ""):gmatch("(%d+)=([^;]+)") do
+      local set = { result = tonumber(res), parts = {} }
+      for p, n in list:gmatch("(%d+)%*(%d+)") do set.parts[#set.parts + 1] = { tonumber(p), tonumber(n) } end
+      for _, p in ipairs(set.parts) do
+        local ok, _, _, _, _, _, class = pcall(f or function() end, p[1])
+        if (#set.parts == 1 or not (ok and class == 7)) and not pieceOf[p[1]] then pieceOf[p[1]] = set end
+      end
+    end
+  end
+  return pieceOf[id]
+end
+ns._CombineReset = function() pieceOf = nil end -- (tests)
+function ns.ItemIsCurrency(id)
+  id = tonumber(id)
+  return id ~= nil and (ns.ITEM_CURRENCY or ""):find(" " .. id .. " ", 1, true) ~= nil
+end
+local function itemName(id)
+  local ok, name = pcall(function() return C_Item.GetItemInfo(id) end)
+  if ok and ns.isStr(name) then return name end
+  if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end -- (connu au prochain survol)
+  return ns.KeptItemName and ns.KeptItemName(id) or nil
+end
+local function have(id)
+  local ok, n = pcall(function() return C_Item.GetItemCount(id, true) end)
+  return ok and ns.isNum(n) and n or 0
+end
+local function combineLine(tip, id, head)
+  local set = ns.ItemCombine(id)
+  if set then
+    local name = itemName(set.result)
+    local t
+    if #set.parts == 1 then
+      local need, got = set.parts[1][2], have(id)
+      t = got >= need and "|cff59ff73" .. string.format(ns.FrEn("il en faut %d, tu les as", "takes %d, you have them"), need) .. "|r"
+        or "|cffffffff" .. string.format(ns.FrEn("il en faut %d, tu en as %d", "takes %d, you have %d"), need, got) .. "|r"
+    else
+      local got, missing = 0, {}
+      for _, p in ipairs(set.parts) do
+        if have(p[1]) >= p[2] then got = got + 1 else missing[#missing + 1] = itemName(p[1]) or false end
+      end
+      if got == #set.parts then t = "|cff59ff73" .. ns.FrEn("tu as tout : utilise une pièce", "you have it all: use a piece") .. "|r"
+      else
+        t = "|cffffffff" .. string.format(ns.FrEn("%d sur %d", "%d of %d"), got, #set.parts) .. "|r"
+        local named = #missing <= 3
+        for _, m in ipairs(missing) do if not m then named = false end end
+        if named then t = t .. " |cff9a9a9a· " .. ns.FrEn("manque", "missing") .. " : " .. table.concat(missing, ", ") .. "|r" end
+      end
+    end
+    head(); line(tip, "S'assemble", (name and "|cffffd100" .. name .. "|r · " or "") .. t)
+  end
+  if ns.ItemIsCurrency(id) then
+    head(); line(tip, "Monnaie", "|cffffffff" .. ns.FrEn("un marchand peut la prendre en paiement", "a vendor may take it as payment") .. "|r")
   end
 end
 
@@ -571,7 +640,7 @@ function ns.ItemNoUse(id, link)
   if id >= 200000 then return false, "inconnu" end
   if #ns.ItemReasons(id) > 0 or uses[id] then return false, "usage" end
   if #ns.ToolProfessions(id) > 0 or ns.CampItem(id) then return false, "usage" end
-  if ns.ItemSpecial(id) then return false, "usage" end
+  if ns.ItemSpecial(id) or ns.ItemCombine(id) or ns.ItemIsCurrency(id) then return false, "usage" end
   if ns.CrateGood and ns.CrateGood(id) then return false, "usage" end
   return true
 end
@@ -606,7 +675,7 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   if ns:ConfortOn("useClass") then classLine(tip, id, head) end
   if ns:ConfortOn("usePet") then petLine(tip, id, head) end
   if ns:ConfortOn("useTool") then toolLine(tip, id, head) end
-  if ns:ConfortOn("useSpecial") then specialLine(tip, id, head) end
+  if ns:ConfortOn("useSpecial") then specialLine(tip, id, head); combineLine(tip, id, head) end
   if ns:ConfortOn("useFood") then foodLine(tip, id, head) end
   if ns:ConfortOn("useAlt") then altLine(tip, id, head, bound) end
   crateLine(tip, id, head)
