@@ -63,6 +63,28 @@ for key, p in pairs(ns.PROFILES) do
     break
   end
 end
+-- (25/12/2026, « aucune arme ? ») les armes à deux mains ont leur ligne ; chaque spé a au moins une ligne d'arme
+local noWeapon, thin, fillBad
+for key, p in pairs(ns.PROFILES) do
+  if p.class then
+    for _, l in ipairs({ "pre", "raid" }) do
+      local x, weapon = ns.BisBoard(key, l), false
+      for _, r in ipairs(x.rows) do
+        if r.slot == "2h" or r.slot == "mh" then weapon = true end
+        if x.from == "guides" and #r.items < 3 and r.slot ~= "oh" and r.slot ~= "ranged" then thin = key .. " " .. l .. " " .. r.slot .. " : " .. #r.items end
+        for i, e in ipairs(r.items) do if e.fill and (i == 1 or (l == "pre" and ns.IsRaidItem(e.d))) then fillBad = key .. " " .. r.slot end end
+      end
+      if not weapon then noWeapon = key .. " " .. l end
+    end
+  end
+end
+check("chaque spé a une ligne d'arme (avant raid et raid)", not noWeapon, noWeapon)
+local arms = ns.BisBoard("WARRIOR_ARMS", "pre")
+local two
+for _, r in ipairs(arms.rows) do if r.slot == "2h" then two = r end end
+check("guerrier Armes : ligne « Deux mains », la tête des guides en premier", two and two.items[1].id == ns.BIS_CONSENSUS.WARRIOR_ARMS["2h"][1][1] and #two.items >= 3, two and #two.items)
+check("lignes des guides complétées à trois choix par les stats", not thin, thin)
+check("un objet ajouté par les stats n'est jamais en tête, ni un butin de raid avant raid", not fillBad, fillBad)
 local heads = ns.BisHeads(b)
 local n = 0
 for _, r in ipairs(b.rows) do n = n + math.min(#r.items, r.pair and 2 or 1) end

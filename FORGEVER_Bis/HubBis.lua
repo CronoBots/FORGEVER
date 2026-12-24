@@ -94,6 +94,7 @@ local function repaintAll()
   end
 end
 local function whyText(e, board)
+  if e.fill then return FrEn("Ajouté d'après les stats de la spé : les guides n'en citent pas plus", "Added from the spec's stats: the guides list no more") end
   if board.from ~= "guides" or not e.of then return nil end
   if board.list == "pvp" then return nil end
   if (e.first or 0) >= 2 then return string.format(FrEn("1er choix de %d guides sur %d", "First pick of %d guides out of %d"), e.first, e.of) end
@@ -195,10 +196,11 @@ local function drawSlot(c, _, d, w, h)
       local kind, place = ns:SourceBrief(e.d)
       local sub = ns.Tr(kind or "Autre") .. (ns.isStr(place) and place ~= "" and (" · " .. place) or "")
       if e.soon then sub = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. sub end
+      if e.fill then sub = FrEn("stats", "stats") .. " · " .. sub end
       if e.sim then sub = FrEn("set simulé", "simulated set") .. " · " .. sub end
       b.sub:SetText(sub); b.sub:SetTextColor(rgb(s.muted))
       -- (même rang que le voisin : les guides ne les départagent pas)
-      local tie = board.from == "guides" and ((row.items[i - 1] and row.items[i - 1].rank == e.rank) or (row.items[i + 1] and row.items[i + 1].rank == e.rank))
+      local tie = board.from == "guides" and not e.fill and ((row.items[i - 1] and not row.items[i - 1].fill and row.items[i - 1].rank == e.rank) or (row.items[i + 1] and not row.items[i + 1].fill and row.items[i + 1].rank == e.rank))
       b.rank:SetText(tie and "=" or ""); b.rank:SetTextColor(1, 0.82, 0.3)
       b.have:SetShown(own and ns.BisOwned(e.id) or false)
       b.star:SetShown(wish[e.id] and true or false)
@@ -241,7 +243,9 @@ PAGE_FUNCS.bis = function()
   local from
   if board.level then from = string.format(FrEn("Ce qui s'obtient du niveau %d au niveau %d, classé par les stats qui comptent pour cette spé.", "What you can get from level %d to %d, ranked by the stats that matter for this spec."), board.level - 9, board.level)
   elseif board.from == "guides" and board.list == "pvp" then from = FrEn("La liste JcJ de la spé, du premier choix au suivant.", "The spec's PvP list, from first pick down.")
-  elseif board.from == "guides" then from = string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), board.sources or 1)
+  elseif board.from == "guides" then
+    from = string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), board.sources or 1)
+    if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats, quand les guides en citent moins de trois.", " “stats”: added from stats when the guides list fewer than three.") end
   elseif board.from == "sim" then from = FrEn("Le set simulé pour cette spé, puis les stats qui comptent pour elle.", "The simulated set for this spec, then the stats that matter for it.")
   else from = FrEn("Aucun guide pour cette spé et cette liste : classé par les stats qui comptent pour elle.", "No guide for this spec and list: ranked by the stats that matter for it.") end
   hub.pageSub:SetText(from)

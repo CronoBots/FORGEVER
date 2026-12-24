@@ -13,16 +13,18 @@ ns.BIS_LISTS = {
 }
 local LEVEL = {}
 for _, l in ipairs(ns.BIS_LISTS) do LEVEL[l[1]] = l[3] end
-local SLOTS = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "mh", "oh", "ranged" }
+local SLOTS = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "2h", "mh", "oh", "ranged" }
 local LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets", hands = "Mains", waist = "Taille",
-  legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux", mh = "Arme", oh = "Main gauche", ranged = "Distance",
+  legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux", mh = "Main droite", oh = "Main gauche", ranged = "Distance",
   ["2h"] = "Deux mains", ["1h"] = "Une main" }
 local PAIRED = { finger = true, trinket = true }
 local KEEP = 5 -- objets gardés par emplacement
+local FILL = 3 -- (25/12/2026) une ligne des guides plus courte est complétée par les stats de la spé
 local GROUP_OF = {} -- emplacement du jeu → ligne du tableau
 for _, g in ipairs(ns.ITEM_GROUPS or {}) do
   for loc in pairs(g.locs) do if not (g.key == "oh" and loc == "INVTYPE_WEAPON") then GROUP_OF[loc] = g.key end end
 end
+GROUP_OF.INVTYPE_2HWEAPON = "2h" -- (sa ligne à elle, comme dans les listes des guides)
 
 -- Les spés d'une classe : ses trois arbres, puis ses variantes, par nom
 -- (ns:BisSpecs existe déjà : les spés qui citent un objet, pour l'infobulle)
@@ -57,8 +59,8 @@ end
 local function styleOk(style, slot, loc)
   local two = ns.TWOH_LOCS and ns.TWOH_LOCS[loc]
   if style == "2h" then return slot ~= "oh" and (slot ~= "mh" or two) end
-  if style == "shield" then return not (slot == "mh" and two) and (slot ~= "oh" or loc == "INVTYPE_SHIELD") end
-  if style == "dw" then return not (slot == "mh" and two) and (slot ~= "oh" or loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND") end
+  if style == "shield" then return slot ~= "2h" and not (slot == "mh" and two) and (slot ~= "oh" or loc == "INVTYPE_SHIELD") end
+  if style == "dw" then return slot ~= "2h" and not (slot == "mh" and two) and (slot ~= "oh" or loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND") end
   return true
 end
 
@@ -78,7 +80,7 @@ local function fromRanking(c, class, fac, today)
   return rows
 end
 -- D'après les poids de stats : tout ce que la classe peut porter et obtenir aujourd'hui. keep(d) : la liste le garde-t-elle ?
-local function fromWeights(class, key, w, keep, head, fac, today)
+local function fromWeights(class, key, w, keep, head, fac, today, many)
   local style = ns.PROFILES[key].weapons
   local by = {}
   for id in pairs(ns.ITEMS_DB or {}) do
@@ -98,7 +100,7 @@ local function fromWeights(class, key, w, keep, head, fac, today)
     if list then
       table.sort(list, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.id < b.id end)
       local items = {}
-      for i = 1, math.min(KEEP, #list) do items[i] = list[i]; items[i].rank = i end
+      for i = 1, math.min(many or KEEP, #list) do items[i] = list[i]; items[i].rank = i end
       rows[#rows + 1] = { slot = slot, label = LABEL[slot], pair = PAIRED[slot], items = items }
     end
   end
@@ -141,6 +143,24 @@ function ns.BisBoard(key, list)
     if c then
       b.rows, b.from, b.sources = fromRanking(c, p.class, fac, today), "guides", 0
       for _, l in pairs(c) do for _, v in ipairs(l) do if v[3] > b.sources then b.sources = v[3] end end end
+      -- Ligne plus courte que le tableau : la suite d'après les stats de la spé, dite comme telle (« fill »). Seulement
+      -- les emplacements que les guides traitent : ils disent quelles armes la spé porte.
+      local short = false
+      for _, r in ipairs(b.rows) do if #r.items < FILL then short = true end end
+      if short then
+        local w = list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w
+        local keep = list == "raid" and function() return true end or function(d) return not raidItem(d) end
+        local more = {}
+        for _, r in ipairs(fromWeights(p.class, key, w, keep, nil, fac, today, KEEP + FILL)) do more[r.slot] = r.items end
+        for _, r in ipairs(b.rows) do
+          local seen = {}
+          for _, e in ipairs(r.items) do seen[e.id] = true end
+          for _, e in ipairs(more[r.slot] or {}) do
+            if #r.items >= FILL then break end
+            if not seen[e.id] then e.fill, e.rank = true, #r.items + 1; r.items[#r.items + 1] = e; b.filled = true end
+          end
+        end
+      end
     else
       local w = list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w
       local head = list == "pre" and ns.BIS_SETS and ns.BIS_SETS[key] or nil
