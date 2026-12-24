@@ -117,6 +117,10 @@ do
     if not PHRASES or type(s) ~= "string" or s == "" then return s end
     local m = memo[s]
     if m then return m end
+    -- Le texte entier est une expression connue (« %d à %d », « (aucun) »…) : une expression qui ne commence pas par une
+    -- lettre n'était jamais trouvée mot à mot, et « %d victoires » devenait « %d kills » (24/12/2026)
+    m = PHRASES[s]
+    if m then return m end
     local out, i, n = {}, 1, #s
     while i <= n do
       -- Codes protégés : liens (|H…|h…|h), textures (|T…|t), icônes (|A…|a), couleurs (|cff…, |r), retours (|n)

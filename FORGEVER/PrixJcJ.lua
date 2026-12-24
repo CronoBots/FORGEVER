@@ -21,7 +21,25 @@ local function read()
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)") or "")
     local d = id and ns.DBItem and ns.DBItem(id)
     local n = id and (GetMerchantItemCostInfo(i) or 0) or 0
-    local gear = d and (d.src or ""):sub(1, 1) == "p"
+    local gear = d and ((d.src or ""):sub(1, 1) == "p" or d.pvpOld)
+    -- Ce que ce personnage ne peut pas encore utiliser (rang, niveau, monte) : dit par le jeu à l'étal, gardé par
+    -- personnage ; « à ta portée » ne s'écrit plus pour ces objets-là (une monture au rang 0, 24/12/2026)
+    if id and ns.charKey then
+      local usable
+      if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+        local okI, info = pcall(C_MerchantFrame.GetItemInfo, i)
+        if okI and type(info) == "table" then usable = info.isUsable end
+      elseif GetMerchantItemInfo then
+        local okI, _, _, _, _, _, _, can = pcall(GetMerchantItemInfo, i)
+        if okI then usable = can end
+      end
+      if usable ~= nil then
+        ns.db.pvpShopLocked = type(ns.db.pvpShopLocked) == "table" and ns.db.pvpShopLocked or {}
+        local mine = ns.db.pvpShopLocked[ns.charKey]
+        if type(mine) ~= "table" then mine = {}; ns.db.pvpShopLocked[ns.charKey] = mine end
+        mine[id] = (usable == false or usable == 0) and true or nil
+      end
+    end
     if id and ns.isNum(n) and n > 0 then
       local parts = {}
       for j = 1, n do
@@ -32,7 +50,11 @@ local function read()
         end
       end
       local text = table.concat(parts, " + ")
-      if #parts > 0 and gear then t = t or costs(); t[id] = text
+      if #parts > 0 and gear then
+        t = t or costs()
+        local fresh = t[id] == nil
+        t[id] = text
+        if fresh and d.pvpOld and ns.DBForget then ns.DBForget(id); if ns.InvalidateCaches then pcall(ns.InvalidateCaches, ns, "equip") end end
       elseif #parts > 0 and parse(text) then shop()[id] = text end
     end
   end
@@ -242,7 +264,8 @@ function ns.PvPShop()
     local c = not SEAL_LOC[id] and ns.isStr(raw) and parse(raw) -- (les sceaux ont leur ligne, au rang voulu)
     if c then 
       local ok, n = pcall(function() return C_Item.GetItemMaxStackSizeByID(id) end)
-      t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c), stack = ok and ns.isNum(n) and n or 1 }
+      local locked = ns.charKey and type(ns.db.pvpShopLocked) == "table" and type(ns.db.pvpShopLocked[ns.charKey]) == "table" and ns.db.pvpShopLocked[ns.charKey][id]
+      t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c) and not locked, locked = locked or nil, stack = ok and ns.isNum(n) and n or 1 }
     end
   end
   table.sort(t, function(a, b) return a.id < b.id end)

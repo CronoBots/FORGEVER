@@ -205,14 +205,16 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setBar", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
-  "lmRecipesMini", "hubPad", "tomeTip", "sellWhere", "useClass", "usePet", "destroyWarn", "bgHelper", "bgRankSay", "honorCap", "achievements", "threatBar", "drainPreview", "bagSectionsEdit", "bagSets", "homeClass" }
+  "lmRecipesMini", "hubPad", "tomeTip", "sellWhere", "useClass", "usePet", "destroyWarn", "bgHelper", "honorCap", "achievements", "threatBar", "drainPreview", "bagSectionsEdit", "bagSets", "homeClass" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
+-- (une option qui écrit toute seule dans la discussion ne s'allume jamais en lot : il faut la choisir, 24/12/2026)
+ns.CHAT_OPTIONS = { bgRankSay = true }
 function ns.ConfortAllOn(list)
   local n = 0
   local function on(k, depth)
     local r = ns.ConfortRow(k)
-    if not r or depth > 4 then return end
+    if not r or depth > 4 or ns.CHAT_OPTIONS[k] then return end
     if r.parent then on(r.parent, depth + 1) end
     if ns:Confort(k) ~= true and ns:SetConfort(k, true) then n = n + 1 end
   end

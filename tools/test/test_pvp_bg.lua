@@ -79,7 +79,7 @@ local L = rows()
 local r = findRow(L, "name", "Bassin Arathi")
 check("page JcJ : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
 check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.name:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.name)))
-check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("partie moyenne 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
+check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("100 % gagnées (1/1)", 1, true) and r.sub:find("partie moyenne 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
 ns:SetConfort("bgStats", false); ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("option éteinte : une ligne pour l'allumer", findRow(rows(), "name", "Savoir lequel rapporte le plus") ~= nil)
 -- Grade avec le pseudo dans les listes JcJ (demandé le 18/12/2026)
@@ -96,8 +96,21 @@ C_Reputation.GetFactionDataByID = function(id) return { reaction = 5, currentSta
 enter("Goulet des Chanteguerres", 489); NOW = NOW + 1200; MARKS, REP = MARKS + 3, REP + 70; HONOR = HONOR + 400; WINNER = 0
 FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); leave(); WINNER = nil
 list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
-check("marques gagnées notées par partie", by[489].marksGame and math.abs(by[489].marksGame - 3) < 0.01, by[489].marksGame)
+-- (les parties d'avant n'ont rapporté aucune marque : elles comptent pour zéro dans la moyenne depuis le 24/12/2026)
+check("marques gagnées notées : 3 sur cette partie", by[489].marksGame and math.abs(by[489].marksGame * by[489].n - 3) < 0.01, by[489].marksGame)
 check("réputation gagnée notée à l'heure", by[489].repH and math.abs(by[489].repH - 210) < 0.5, by[489].repH)
+-- (24/12/2026 : les marques sont des objets des sacs sur Forever ; elles n'étaient jamais mesurées)
+do
+  local keepStats, keepCount, bag = ns.db.bgStats, GetItemCount, 4
+  ns.db.bgStats = nil
+  GetItemCount = function(id, ...) if id == 20559 then return bag end return keepCount(id, ...) end
+  enter("Bassin Arathi", 529); NOW = NOW + 900; bag = 7; WINNER = 0
+  FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); leave(); WINNER = nil
+  local m
+  for _, x in ipairs(ns:BGStats()) do if not x.call and x.map == 529 then m = x end end
+  check("marques des sacs : 3 gagnées dans la partie (4 → 7)", m and m.marksGame and math.abs(m.marksGame - 3) < 0.01, m and m.marksGame)
+  GetItemCount, ns.db.bgStats = keepCount, keepStats
+end
 local today, week = ns:BGDays()
 check("parties d'aujourd'hui et de la semaine", today.n >= 1 and today.w >= 1 and week.n >= today.n, today.n .. "/" .. week.n)
 -- File d'attente : temps noté quand la place est proposée
@@ -234,7 +247,9 @@ check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous le
 ns._PvpOpen("bg"); check("vue Champs de bataille : tous ensemble, puis chacun", findRow(rows(), "name", "Tous les champs de bataille") ~= nil and findRow(rows(), "name", "Bassin Arathi") ~= nil); ns._PvpHome()
 -- Points de rang attendus (100 par victoire, 25 par défaite)
 list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
-check("points attendus : 1 victoire sur 3 = 73,3 par partie (150 / 35)", by[529].ptsExp and math.abs(by[529].ptsExp - 220 / 3) < 0.01, by[529].ptsExp)
+-- (24/12/2026 : les deux parties quittées sans vainqueur lu ne sont ni gagnées ni perdues)
+check("points attendus : 1 victoire sur 1 résultat connu = 150 par partie", by[529].ptsExp and math.abs(by[529].ptsExp - 150) < 0.01, by[529].ptsExp)
+check("parties sans résultat : comptées à part", by[529].n == 3 and by[529].known == 1, tostring(by[529].known))
 -- Quêtes Field of Honor : reconnues dans le journal, faites comptées
 QLOG = { { title = "Field of Honor: Week 1", questID = 90001 } }
 COMPLETE = false

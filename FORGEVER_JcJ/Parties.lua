@@ -39,11 +39,20 @@ end
 local function marksNow()
   local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
   if type(p) ~= "table" then return nil, nil end
+  -- Les marques sont des objets des sacs sur Forever (Goulet, Arathi, Alterac, Sombrelances) : comptées là d'abord. Avant
+  -- le 24/12/2026 seules les monnaies étaient lues, et les marques gagnées par partie n'étaient jamais mesurées.
   local marks
+  local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if count then
+    for _, id in ipairs({ 20558, 20559, 20560, 274895 }) do
+      local ok, n = pcall(count, id, true)
+      if ok and num(n) then marks = (marks or 0) + n end
+    end
+  end
+  -- (plus une monnaie qui porterait le nom d'une marque, si le jeu en a une : toujours la même somme, avant et après)
   for _, c in ipairs(p.currencies or {}) do
     local low = c.name:lower()
-    -- (« Marque d'honneur du goulet » est une marque : seul l'honneur lui-même est écarté, avec les points de rang)
-    if not (isHonor(c.name) or low:find("rang", 1, true) or low:find("rank", 1, true)) then
+    if low:find("marque", 1, true) or low:find("mark", 1, true) then
       marks = (marks or 0) + (num(c.qty) or 0)
     end
   end
@@ -165,6 +174,8 @@ local function finish(now)
   -- (partie finie seulement : sortie avant la fin, sa durée n'est pas connue)
   if c.done and c.run and c.run >= MIN_GAME then m.gsec, m.gn = (m.gsec or 0) + c.run, (m.gn or 0) + 1 end
   if c.won then m.w = m.w + 1 end
+  -- (partie quittée avant la fin, ou vainqueur jamais lu : ni gagnée ni perdue, hors du taux de victoire)
+  if c.won == nil then m.u = (m.u or 0) + 1 end
   -- (temps et gains comptés seulement sur les parties où le gain a pu être lu)
   if honor then m.honor, m.hn, m.hsec = m.honor + honor, m.hn + 1, (m.hsec or 0) + sec end
   if pts then m.pts, m.pn, m.psec = m.pts + pts, m.pn + 1, (m.psec or 0) + sec end
@@ -424,8 +435,8 @@ local function queueStats(name)
   local f, out = ns.Fold(name), nil
   for _, x in ipairs(list) do
     if ns.isStr(x.name) and ns.Fold(x.name) == f then
-      if not out then out = { n = 0, w = 0, dsum = 0, dn = 0, map = x.map } end
-      out.n, out.w = out.n + x.n, out.w + x.w
+      if not out then out = { n = 0, w = 0, known = 0, dsum = 0, dn = 0, map = x.map } end
+      out.n, out.w, out.known = out.n + x.n, out.w + x.w, out.known + (x.known or x.n)
       if x.dur then out.dsum, out.dn = out.dsum + x.dur * x.durN, out.dn + x.durN end
       local week = x.call or not x.callWeek
       if week or not out.pick then out.pick = x end
@@ -434,7 +445,7 @@ local function queueStats(name)
   if not out then return nil end
   out.dur = out.dn > 0 and out.dsum / out.dn or nil
   out.honorGame, out.ptsGame = out.pick.honorGame, out.pick.ptsGame
-  local wr = out.w / out.n
+  local wr = out.known > 0 and out.w / out.known or 0
   out.ptsExp = out.map == 30 and 0 or wr * PTS_WIN + (1 - wr) * PTS_LOSS
   return out
 end
@@ -661,7 +672,8 @@ function ns:BGStats()
   for _, src in ipairs({ { s.maps, false }, { s.callMaps or {}, true } }) do
   for map, m in pairs(src[1]) do
     if type(m) == "table" and (m.n or 0) > 0 then
-      local x = { map = map, name = m.name or ("n° " .. map), n = m.n, w = m.w or 0, winPct = (m.w or 0) / m.n * 100,
+      local known = math.max(0, m.n - (m.u or 0))
+      local x = { map = map, name = m.name or ("n° " .. map), n = m.n, w = m.w or 0, known = known, winPct = known > 0 and (m.w or 0) / known * 100 or 0,
         min = m.sec / m.n / 60, dur = (m.gn or 0) > 0 and m.gsec / m.gn / 60 or nil, durN = m.gn or 0, call = src[2] or nil, callWeek = map == callMap or nil }
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorH = m.honor / m.hsec * 3600; x.honorGame = m.honor / m.hn end
       if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsH = m.pts / m.psec * 3600; x.ptsGame = m.pts / m.pn end

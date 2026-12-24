@@ -18,11 +18,14 @@ cats = {}
 for r in csv.DictReader(open(os.path.join(WAGO, "ItemLimitCategory.csv"), encoding="utf-8")):
     if int(r["Flags"] or 0) & 1 and int(r["Quantity"] or 0) > 0:
         cats[int(r["ID"])] = (int(r["Quantity"]), r["Name_lang"])
-items = {}
+items, ranks = {}, {}
 for r in csv.DictReader(open(os.path.join(WAGO, "ItemSparse.csv"), encoding="utf-8")):
     c = int(r["LimitCategory"] or 0)
     if c in cats and int(r["ID"]) in ours:
         items[int(r["ID"])] = c
+    # (colonne RequiredPVPRank : rang + 4, comme dans le jeu d'origine)
+    pr = int(r["RequiredPVPRank"] or 0)
+    if pr > 4 and int(r["ID"]) in ours: ranks[int(r["ID"])] = pr - 4
 used = sorted(set(items.values()))
 out = ["local ADDON, ns = ...", "",
        "-- Familles « Unique - Équipé » (généré par tools/gen_item_limits.py depuis les fichiers du jeu, build " + build + " ;",
@@ -37,6 +40,13 @@ for i in sorted(items):
     line.append(f"[{i}] = {items[i]},")
     if len(line) == 10: out.append("  " + " ".join(line)); line = []
 if line: out.append("  " + " ".join(line))
+out += ["}", "", "-- Rang JcJ demandé par l'objet lui-même (fichiers du jeu ; les pièces de rang de Forever n'en portent pas : leur rang",
+        "-- vient du vendeur). Objet -> rang", "ns.ITEM_PVP_RANK = {"]
+line = []
+for i in sorted(ranks):
+    line.append(f"[{i}] = {ranks[i]},")
+    if len(line) == 10: out.append("  " + " ".join(line)); line = []
+if line: out.append("  " + " ".join(line))
 out += ["}", ""]
 open(os.path.join(ROOT, "FORGEVER", "ItemLimitsData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
-print(len(items), "objets dans", len(used), "familles")
+print(len(items), "objets dans", len(used), "familles ;", len(ranks), "objets avec un rang JcJ")

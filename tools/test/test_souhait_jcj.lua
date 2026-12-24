@@ -44,7 +44,15 @@ do -- Bleue déjà prise : il ne reste que le sceau ; les deux : à utiliser ; a
   for id, en in pairs(ns.ITEMS_NAME) do if en:find("^Premier ") then local e = D(id); if e and ns.PvPCost(e) and ns.PvPCost(e).seal and not ns._PvPBlueOf(e) then none = none + 1 end end end
   check("chaque épique a sa pièce bleue", none == 0, none)
 end
-check("pièce d'avant, prix inconnu : dit d'ouvrir le vendeur", plain(ns.PvPCostShort(D(16416))):find("vendeur JcJ", 1, true))
+-- (24/12/2026) ancienne pièce de rang : pas une récompense tant qu'aucun vendeur ne l'a montrée ; ensuite, avec le rang
+-- écrit sur l'objet dans les fichiers du jeu (10 pour « Lieutenant Commander's »)
+check("ancienne pièce de rang jamais vue chez un vendeur : pas une récompense", D(16416).src == "" and D(16416).pvpOld == true and ns:PvPRankRequired(D(16416)) == 0)
+ns.db.pvpCosts = ns.db.pvpCosts or {}
+ns.db.pvpCosts[16416] = "5000 Points d'honneur"
+ns.DBForget(16416)
+check("vue chez un vendeur : récompense, rang 10 (fichiers du jeu)", D(16416).src == "p" and ns:PvPRankRequired(D(16416)) == 10, ns:PvPRankRequired(D(16416)))
+ns.db.pvpCosts[16416] = nil; ns.DBForget(16416)
+check("vraie pièce de rang de Forever : toujours une récompense", D(272494).src == "p" and D(272494).fac == 2 and not D(272494).pvpOld)
 check("butin de donjon : rien", ns.PvPCost(D(15062)) == nil and ns.PvPCostLines(D(15062)) == nil)
 -- Toutes les pièces « Premier » ont un prix
 local none = 0

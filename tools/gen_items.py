@@ -227,6 +227,10 @@ def previous_npcs(path):
     return {int(i): json.loads('"' + n + '"') for i, n in re.findall(r'\[(\d+)\] = "((?:[^"\\]|\\.)*)"', s[a:b])}
 
 
+PVP_FORCE = {274444: 2, 274445: 1}  # Greater Insignia of the Horde / of the Alliance
+pvp_legacy = []
+
+
 PALUNS = {286982, 286983, 286984, 286985, 286986, 287068}
 
 
@@ -327,7 +331,12 @@ def main(path):
                 t, v = next(iter(s.items()))
                 if t in ("soldBy", "quest"): fs.add(v.get("faction") or None)
                 elif t == "rep": fs.add(v.get("factionId") or None)
-                elif t == "pvp": continue  # simple étiquette JcJ : ne dit rien de la faction
+                elif t == "pvp":
+                    # Pièce de rang de Forever : la base dit son camp (ceintures, brassards, capes et collier « Premier »
+                    # n'avaient aucun camp : chacun voyait ceux de l'autre, 24/12/2026). Pas les sceaux, qu'elle range
+                    # tous côté Alliance alors qu'ils servent aux deux camps.
+                    if v.get("rankGear") and v.get("faction") and "Seal" not in it.get("name", ""): fs.add(v["faction"])
+                    continue
                 else: fs.add(None)
             if len(fs) == 1 and None not in fs: fac = fs.pop()
         # (camp déjà relevé et que la base ne donne plus : il reste — récompenses de quête propres à un camp, vendeurs JcJ)
@@ -357,6 +366,13 @@ def main(path):
         if src == "p" and prev.startswith("v:"):
             src = prev
             if not fac: fac = PREV_FAC.get(it["id"], 0)
+        # Bijou de rang 2 (« Requires Corporal / Grunt (Rank 2) » dans son infobulle) que la base range chez un simple
+        # vendeur : récompense de rang, avec son camp
+        if it["id"] in PVP_FORCE: src, fac = "p", PVP_FORCE[it["id"]]
+        # Ancienne pièce de rang (« Knight-Captain's… », « Marshal's… », insignes de classe) que la base étiquette JcJ sans
+        # la compter parmi les pièces de rang de Forever : listée à part, montrée seulement si un vendeur la vend
+        if src == "p" and it["id"] not in PVP_FORCE and not any(x.get("pvp", {}).get("rankGear") for x in srcs):
+            pvp_legacy.append(it["id"])
         # Boss déjà connu, que WoWSims ne nomme pas : il reste, avec le lieu de WoWSims (Tor'Rel, « Ravasaur Hunters »)
         a, b = prev.split(":"), src.split(":")
         if a[0] == b[0] == "d" and a[2] not in ("0", "-1") and b[2] == "0" and a[1] in ("0", b[1]):
@@ -455,6 +471,10 @@ def main(path):
     lines += [f'  [{i}] = {json.dumps(names.get(i, ""), ensure_ascii=False)},' for i, _ in sorted(out)]
     lines += ["}", "", "-- Enchantements disponibles en jeu", "ns.ENCHANTS_DB = {"]
     lines += [f'  "{x}",' for x in ench]
+    lines += ["}", "", "-- Anciennes pièces de rang, étiquetées JcJ par la base sans être des pièces de rang de Forever : hors des",
+              "-- récompenses tant qu'aucun vendeur JcJ ne les a montrées (Items.lua)", "ns.PVP_LEGACY = {"]
+    ids = sorted(set(pvp_legacy))
+    lines += ["  " + " ".join(f"[{i}] = true," for i in ids[k:k + 12]) for k in range(0, len(ids), 12)]
     lines += ["}", ""]
     open(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
     print(len(out), "objets,", len(used_npcs), "PNJ")

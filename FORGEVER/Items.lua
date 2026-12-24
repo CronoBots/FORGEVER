@@ -61,6 +61,8 @@ ns.SOURCE_NOTE = {
 }
 -- Récompenses de quête que la base donne sans source : arc et bâton du chasseur (Gangrebois, quêtes 7635 et 7636)
 local SRC_FIX = { [18713] = "q:361:7635", [18715] = "q:361:7636" }
+-- Fiche à relire (ancienne pièce de rang qu'un vendeur vient de montrer)
+function ns.DBForget(id) parsed[id] = nil end
 function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end
@@ -90,6 +92,13 @@ function ns.DBItem(id)
   -- Objet vert à enchantement aléatoire marqué JcJ par la base WoWSims (« Champion's Armor of the Bear »,
   -- « Warlord's Axe ») : butin dans le monde, sans camp (LooksData.lua, tools/gen_looks.py)
   if d.src == "p" and ns.NOT_PVP and ns.NOT_PVP[id] then d.src = "" end
+  -- Ancienne pièce de rang que rien ne dit en vente sur Forever : pas une récompense tant qu'aucun vendeur JcJ ouvert
+  -- par un de tes personnages ne l'a montrée (elles restaient pour toujours sous « Prix pas encore relevé », devant
+  -- les vraies pièces, 24/12/2026)
+  if d.src == "p" and ns.PVP_LEGACY and ns.PVP_LEGACY[id] then
+    local seen = ns.db and type(ns.db.pvpCosts) == "table" and ns.db.pvpCosts[id]
+    if not seen then d.src = ""; d.pvpOld = true end
+  end
   if d.src == "" and SRC_FIX[id] then d.src = SRC_FIX[id] end
   if d.fac == 0 and d.src:sub(1, 1) == "p" then d.fac = pvpFaction(id) end
   -- Sets JcJ « Premier » de Forever : un set par camp, pièces bleues sans grade dans leur nom (« Premier Chain
@@ -318,6 +327,9 @@ local PVP_EPIC_RANK = { INVTYPE_WRIST = 8, INVTYPE_WAIST = 8, INVTYPE_FEET = 9, 
   INVTYPE_LEGS = 12, INVTYPE_SHOULDER = 12, INVTYPE_CHEST = 13, INVTYPE_ROBE = 13, INVTYPE_HEAD = 13 }
 function ns:PvPRankRequired(d)
   if not (d and ns.isStr(d.src) and d.src:sub(1, 1) == "p") then return 0 end
+  -- (ancienne pièce de rang : le rang écrit sur l'objet dans les fichiers du jeu)
+  local own = d.id and ns.ITEM_PVP_RANK and ns.ITEM_PVP_RANK[d.id]
+  if own then return own end
   if d.loc == "INVTYPE_CLOAK" then return 3 end
   if d.loc == "INVTYPE_NECK" then return 4 end
   if d.loc == "INVTYPE_TRINKET" then return 2 end

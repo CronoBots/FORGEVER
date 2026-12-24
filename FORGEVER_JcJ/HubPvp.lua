@@ -479,7 +479,7 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
-      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.n) .. (x.dur and " · " .. ns.BGLengthText(x.map, x.dur, x.call or false) or "")
+      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.known or x.n) .. (x.dur and " · " .. ns.BGLengthText(x.map, x.dur, x.call or false) or "")
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
         .. (not only and x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
@@ -531,7 +531,7 @@ PAGE_FUNCS.pvp = function()
         art = BG_ART[e.map], artFmt = BG_FMT[e.map],
         sub = string.format(ns.Tr(L.n > 1 and "%d parties" or "%d partie"), L.n) .. " · " .. string.format(ns.Tr("%.0f %% gagnées"), L.w / L.n * 100)
           .. " · " .. int(L.hk) .. " " .. ns.Tr("victoires honorables") .. " · " .. int(L.kb) .. " " .. ns.Tr("coups fatals"),
-        right = int(L.w) .. " / " .. int(L.n), right2 = ns.Tr("victoires") }
+        right = int(L.w) .. " / " .. int(L.n), right2 = ns.FrEn("victoires", "wins") }
     end
   end
   end
@@ -565,7 +565,7 @@ PAGE_FUNCS.pvp = function()
         local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
         list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[g.map], artFmt = BG_FMT[g.map],
           titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
-          sub = (g.won and ns.Tr("gagnée") or ns.Tr("perdue")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
+          sub = (g.won and ns.Tr("gagnée") or g.won == false and ns.Tr("perdue") or ns.FrEn("quittée avant la fin", "left before the end")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
             .. ns.N(g.kb or 0, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(g.deaths or 0, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")),
           right = g.honor and ("+" .. int(g.honor)) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
       end

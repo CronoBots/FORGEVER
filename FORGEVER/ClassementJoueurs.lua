@@ -193,8 +193,9 @@ function ns.WorldMessage(text, sender, ch)
   if not on() or not ns.isStr(text) or #text > 255 then return nil end
   local kind, body = text:match("^1~([VDU])~(.+)$")
   if not kind then return nil end
-  local who = ns.GuildClean(sender, 60)
-  if who and not who:find("-", 1, true) and GetNormalizedRealmName then who = who .. "-" .. (GetNormalizedRealmName() or "") end
+  -- (sur Forever l'envoyeur arrive « Prénom Nom- », royaume vide : mis sous la même forme que le nom des fiches, sinon
+  -- le retrait d'une fiche par son auteur n'était jamais accepté)
+  local who = ns.GuildFullName(ns.GuildClean(sender, 60) or "")
   if who and ch == "GUILD" then peers[who] = clock() end
   local f = {}
   for p in (body .. "^"):gmatch("([^%^]*)%^") do f[#f + 1] = p end
