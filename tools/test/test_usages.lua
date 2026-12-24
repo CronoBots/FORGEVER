@@ -29,6 +29,12 @@ check("étoffe de laine : couture d'abord, c'est ton métier", l[1] and l[1].lin
 check("plusieurs métiers s'en servent", #l >= 2, #l)
 local t = tip(2592)
 check("ligne des métiers", t:find("Sert en > Couture", 1, true), t)
+ns:SetConfort("useProfFull", true); RunTimers()
+local full = tip(2592)
+check("une ligne par métier : Couture sur sa ligne, avec son icône et ses recettes", full:find("|T.-|t Couture > %d+ recettes?") ~= nil and not full:find("Sert en", 1, true), full)
+check("une ligne par métier : autant de lignes que de métiers (4 au plus)", select(2, full:gsub("recettes?", "")) == math.min(#l, 4), full)
+ns:SetConfort("useProfFull", false); RunTimers()
+check("éteint : de nouveau une seule ligne", tip(2592):find("Sert en > Couture", 1, true) ~= nil)
 check("un objet sans usage connu : aucune ligne", tip(999999) == "", (tip(999999)))
 -- Un autre personnage a le métier
 ns:MyChars()["Thalya Hurlesang"] = { class = "PRIEST", level = 60, spec = "Sacré", profs = { { n = "Alchimie", r = 300, m = 300 } } }

@@ -8,6 +8,7 @@ local _, ns = ...
 ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useQuest", label = "Les quêtes qui le demandent", desc = "Celle de ton journal, sinon celles que tu pourras faire. Les quêtes déjà rendues n'y sont plus.", def = false },
   { key = "useProf", label = "Les métiers qui s'en servent", desc = "En vert, les tiens. Le nom de ton autre personnage quand c'est lui qui a le métier.", def = false },
+  { key = "useProfFull", parent = "useProf", label = "Une ligne par métier", desc = "Chaque métier sur sa ligne, avec son icône et le nombre de recettes qui s'en servent. Éteint : tout tient sur une ligne.", def = false },
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
@@ -135,6 +136,17 @@ local function profLine(tip, id, head)
     t[i] = x.you and "|cff59ff73" .. name .. "|r" or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
   end
   head()
+  -- (au choix : une ligne par métier, avec son icône et le nombre de recettes ; demande du 24/12/2026)
+  if ns:ConfortOn("useProfFull") then
+    for i, x in ipairs(l) do
+      if i > 4 then tip:AddLine("|cff9a9a9a" .. string.format(ns.FrEn("et %d autres métiers", "and %d more professions"), #l - 4) .. "|r") break end
+      local color = x.you and "|cff59ff73" or #x.who > 0 and "|cffffffff" or "|cff9a9a9a"
+      local who = not x.you and #x.who > 0 and " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")" or ""
+      tip:AddDoubleLine("|T" .. ns.RecipeLineIcon(x.line) .. ":14:14:0:0:64:64:5:59:5:59|t " .. color .. ns.RecipeLineLabel(x.line) .. who .. "|r",
+        color .. ns.N(x.n, ns.FrEn("recette", "recipe"), ns.FrEn("recettes", "recipes")) .. "|r", 1, 1, 1, 1, 1, 1)
+    end
+    return
+  end
   line(tip, "Sert en", table.concat(t, ", "))
 end
 

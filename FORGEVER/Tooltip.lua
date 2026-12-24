@@ -437,7 +437,11 @@ local function tipRule(tooltip)
   local r = rules[tooltip]
   if not r then
     r = tooltip:CreateTexture(nil, "ARTWORK")
-    r:SetColorTexture(0.36, 0.5, 0.72, 0.55); r:SetHeight(1)
+    -- (fondu vers la droite, comme les filets du jeu ; sans dégradé possible, un trait uni)
+    r:SetColorTexture(1, 1, 1, 1); r:SetHeight(1)
+    if not (CreateColor and pcall(r.SetGradient, r, "HORIZONTAL", CreateColor(0.2, 0.8, 1, 0.9), CreateColor(0.2, 0.8, 1, 0))) then
+      r:SetColorTexture(0.2, 0.8, 1, 0.6)
+    end
     rules[tooltip] = r
     tooltip:HookScript("OnTooltipCleared", function() r:Hide() end)
     tooltip:HookScript("OnHide", function() r:Hide() end)
