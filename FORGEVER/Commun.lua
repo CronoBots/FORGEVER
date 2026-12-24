@@ -101,8 +101,10 @@ end
 -- « ~ » : pas de signe sur un PNJ qui en a déjà un
 function ns.TargetMacro(name, mark)
   mark = mark or ns.TargetMark()
-  if mark <= 0 then return "/targetexact " .. name end
-  return "/cleartarget\n/targetexact " .. name .. "\n" .. markCommand() .. " ~" .. mark
+  -- (jamais un mort, comme la macro du crâne : /targetexact prend aussi le cadavre d'un monstre du même nom ;
+  -- la cible morte est lâchée avant le signe, qui ne tombe alors sur rien, 24/12/2026)
+  if mark <= 0 then return "/targetexact " .. name .. "\n/cleartarget [dead]" end
+  return "/cleartarget\n/targetexact " .. name .. "\n/cleartarget [dead]\n" .. markCommand() .. " ~" .. mark
 end
 local targetBtn
 local function targetButton()

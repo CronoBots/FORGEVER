@@ -50,7 +50,7 @@ check("carte : la bête et sa technique", card and card:IsShown() and card.title
 check("carte : boutons Cibler et Ignorer", card.target and card.ignore and card.target:GetText() == "Cibler" and card.ignore:GetText() == "Ignorer cette technique")
 card.target._scripts.OnEnter(card.target)
 local sb = ns._TargetButton()
-check("Cibler : bouton sécurisé du jeu posé dessus, macro /targetexact", sb and sb:IsShown() and sb._attr and sb._attr.macrotext1 == "/targetexact Loup gris", sb and sb._attr and sb._attr.macrotext1)
+check("Cibler : bouton sécurisé du jeu posé dessus, macro /targetexact", sb and sb:IsShown() and sb._attr and sb._attr.macrotext1 == "/targetexact Loup gris\n/cleartarget [dead]", sb and sb._attr and sb._attr.macrotext1)
 sb._scripts.PostClick(sb, "LeftButton")
 check("Cibler : pas de crâne sur la bête", MARKS == 0, MARKS)
 -- La carte reste tant que la souris est dessus

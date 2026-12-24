@@ -298,10 +298,21 @@ function ns:ScanSaleMail()
   if not (ok and ns.isNum(n)) then return end
   local r, now, here, used = self:MyInventory(), time(), 0, {}
   r.sales = r.sales or {}
+  local finals = {} -- courriers définitifs de vente dans la boîte, par signature
   for i = 1, n do
-    local okH, _, _, _, _, money = pcall(GetInboxHeaderInfo, i)
+    local okH, _, _, _, _, money, _, daysLeft = pcall(GetInboxHeaderInfo, i)
     if okH and ns.isNum(money) then here = here + money end
-    local okI, kind, name, _, bid, _, dep, cut, delay, h, m, count = pcall(GetInboxInvoiceInfo, i)
+    local okI, kind, name, buyer, bid, _, dep, cut, delay, h, m, count = pcall(GetInboxInvoiceInfo, i)
+    if okI and kind == "seller" and ns.isNum(bid) and ns.isStr(name) then
+      local sig = table.concat({ name, tostring(buyer or ""), bid, ns.isNum(cut) and cut or 0, ns.isNum(count) and count or 0 }, "|")
+      local f = finals[sig] or { n = 0, name = name, net = bid - (ns.isNum(cut) and cut or 0), count = ns.isNum(count) and count > 0 and count or nil }
+      finals[sig] = f
+      f.n = f.n + 1
+      -- (un courrier de l'hôtel des ventes reste 30 jours : son âge donne le jour de la vente)
+      local age = okH and ns.isNum(daysLeft) and daysLeft >= 0 and daysLeft <= 30 and (30 - daysLeft) * 86400 or 0
+      f.ages = f.ages or {}
+      f.ages[#f.ages + 1] = age
+    end
     if okI and kind == "seller_temp_invoice" and ns.isNum(bid) then
       local amount = bid + (ns.isNum(dep) and dep or 0) - (ns.isNum(cut) and cut or 0)
       if ns.isNum(delay) and delay >= 1 and delay <= 1440 then self.db.saleDelay = delay * 60 end
@@ -334,6 +345,34 @@ function ns:ScanSaleMail()
     end
   end
   for i = #r.sales, 1, -1 do if r.sales[i].eta <= now and not used[r.sales[i]] then table.remove(r.sales, i) end end
+  -- Courriers définitifs (vente faite hors ligne, lue plus d'une heure après : le cas le plus courant) : chacun entre
+  -- une fois dans le relevé des ventes. Une vente déjà notée à l'annonce ou par son courrier provisoire est reconnue
+  -- (même objet, même personnage, pas encore confirmée) : son montant est corrigé, rien n'est compté deux fois.
+  -- r.invSeen : combien de courriers de chaque signature étaient déjà là à la dernière lecture.
+  local before = type(r.invSeen) == "table" and r.invSeen or {}
+  local seenNow, d = {}, self.AHData and self:AHData(true)
+  for sig, f in pairs(finals) do
+    seenNow[sig] = f.n
+    table.sort(f.ages)
+    for j = 1, f.n - (tonumber(before[sig]) or 0) do
+      local okP, id, posted = pcall(soldItem, f.name)
+      if okP and ns.isNum(id) and d and self.AHNoteSold then
+        local qty = f.count or posted or 1
+        local when = now - (f.ages[j] or 0)
+        local match
+        for _, o in ipairs(d.sold or {}) do
+          if o.id == id and not o.f and (o.w == nil or o.w == ns.charKey) and (o.t or 0) >= when - 3 * 86400 and (o.t or 0) <= when + 2 * 86400
+            and (not match or math.abs((o.a or 0) - f.net) < math.abs((match.a or 0) - f.net)) then match = o end
+        end
+        if match then match.a, match.f = f.net, true
+        else
+          local okL, k = pcall(self.AHNoteSold, self, id, qty, f.net, nil, when)
+          if okL and k then for _, o in ipairs(d.sold or {}) do if o.k == k then o.f = true break end end end
+        end
+      end
+    end
+  end
+  r.invSeen = next(seenNow) and seenNow or nil
   r.mailGold = here > 0 and here or nil
   salesChanged()
 end

@@ -13,13 +13,13 @@ SetRaidTarget = function() marked = marked + 1 end
 local row = ns.ConfortRow("targetMark")
 check("réglage « Signe posé par « Cibler » » dans Donjons", row and row.kind == "choice" and #row.options == 9 and row.def == 8)
 check("au départ : le crâne (comme avant)", ns.TargetMark() == 8)
-check("macro : cible vidée, PNJ ciblé, crâne s'il n'a pas de signe", ns.TargetMacro("Arugal") == "/cleartarget\n/targetexact Arugal\n/targetmarker ~8", ns.TargetMacro("Arugal"))
+check("macro : cible vidée, PNJ ciblé, crâne s'il n'a pas de signe", ns.TargetMacro("Arugal") == "/cleartarget\n/targetexact Arugal\n/cleartarget [dead]\n/targetmarker ~8", ns.TargetMacro("Arugal"))
 SLASH_TARGET_MARKER1, SLASH_TARGET_MARKER2 = "/tm", "/marqueur"
 check("commande du jeu lue (pas « /tm », souvent prise par un autre addon)", ns.TargetMacro("Arugal"):find("/marqueur ~8", 1, true) ~= nil or ns.TargetMacro("Arugal"):find("/targetmarker ~8", 1, true) ~= nil)
 ns:SetConfort("targetMark", 1)
 check("étoile choisie", ns.TargetMark() == 1 and ns.TargetMacro("Arugal"):find(" ~1$") ~= nil, ns.TargetMacro("Arugal"))
 ns:SetConfort("targetMark", 0)
-check("aucun signe : la cible seule, comme un simple /targetexact", ns.TargetMacro("Arugal") == "/targetexact Arugal")
+check("aucun signe : la cible seule, comme un simple /targetexact", ns.TargetMacro("Arugal") == "/targetexact Arugal\n/cleartarget [dead]")
 
 -- Page d'un boss : le choix à côté de « Cibler », et l'infobulle qui montre le signe
 ns:SetConfort("targetMark", 8)
@@ -57,7 +57,7 @@ head.GetEffectiveScale = function() return 1 end
 ns.TargetOver(head, "Arugal", "alt")
 check("Alt + clic : même macro", sb:GetAttribute("alt-macrotext1") == ns.TargetMacro("Arugal"))
 ns.TargetOver(head, "Loup des bois", nil, true)
-check("bête à apprivoiser (noMark) : cibler sans signe", sb:GetAttribute("macrotext1") == "/targetexact Loup des bois", sb:GetAttribute("macrotext1"))
+check("bête à apprivoiser (noMark) : cibler sans signe", sb:GetAttribute("macrotext1") == "/targetexact Loup des bois\n/cleartarget [dead]", sb:GetAttribute("macrotext1"))
 -- Quêtes : le donneur, même choix
 hub.instTab = "quests"; ns:ShowHub("instances")
 check("quêtes : l'infobulle de « Cibler » dit le signe", type(v.target.tip) == "string" and (v.target.tip:find("UI-RaidTargetingIcon_5", 1, true) ~= nil or not v.target._shown))

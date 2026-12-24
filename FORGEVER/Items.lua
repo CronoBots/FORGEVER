@@ -308,7 +308,17 @@ end
 -- 5 500 points par niveau, sans rapport avec les rangs de Forever ; ils ne servent plus.)
 function ns:PvPRank()
   local info = self:PvPProgression()
-  if info then return math.max(0, math.min(14, math.floor(info.renownLevel))) end
+  if info then
+    -- (relevé pour trancher une fois ce que rend UnitPVPRank sur Forever, rang ou rang + 4 : WFO_DB.checked.rank)
+    if UnitPVPRank and ns.db then
+      local ok, v = pcall(UnitPVPRank, "player")
+      if ok and ns.isNum(v) then
+        ns.db.checked = ns.db.checked or {}
+        ns.db.checked.rank = { game = v, rank = math.floor(info.renownLevel) }
+      end
+    end
+    return math.max(0, math.min(14, math.floor(info.renownLevel)))
+  end
   -- Client sans cette faction : rang du jeu, sinon meilleur rang de la saison
   local r = 0
   if UnitPVPRank then
@@ -386,7 +396,8 @@ ns.NoParen = noParen
 local rawZone = zoneName
 zoneName = function(id)
   local n, i = noParen(rawZone(id)), ns.INSTANCE_INFO and ns.INSTANCE_INFO[tonumber(id) or 0]
-  return n or (i and i.map and i[4]) or nil -- (nouveaux raids : pas de nom de zone dans le client)
+  -- (nouveaux raids : pas de nom de zone dans le client ; le nôtre, en anglais dans l'interface anglaise)
+  return n or (i and i.map and (ns.Tr and ns.Tr(i[4]) or i[4])) or nil
 end
 
 -- Deux objets différents d'une même famille « Unique - Équipé » (ItemLimitsData.lua) : le jeu refuse de les porter

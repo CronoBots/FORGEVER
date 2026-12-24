@@ -99,7 +99,9 @@ function ns.StatValue(id)
   local s = tostring(v or "")
   if s:find("Icon", 1, true) or s:find("|T", 1, true) then
     local total = 0
-    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%s%.,\194\160]", "")
+    -- (séparateurs de milliers : espace, point, virgule, espace insécable U+00A0 et espace fine U+202F du client
+    -- français, retirées en entier : « 1 234 » se lisait 234 avec l'espace fine, 24/12/2026)
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\226\128\175", ""):gsub("\194\160", ""):gsub("[%s%.,]", "")
     for n, kind in s:gmatch("(%d+)|T[^|]-(%a+)Icon") do
       n = tonumber(n) or 0
       if kind:find("Gold") then total = total + n * 10000 elseif kind:find("Silver") then total = total + n * 100 else total = total + n end

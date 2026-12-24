@@ -68,5 +68,42 @@ local missing = {}
 for k in tostring(list):gmatch('"([%w_]+)"') do if not keys[k] then missing[#missing + 1] = k end end
 check("options suivies par l'aide de champ de bataille : toutes existent", list ~= nil and #missing == 0, table.concat(missing, " "))
 check("« bgHelperInc » (jamais proposée) n'est plus attendue", not jcj:find('"bgHelperInc"', 1, true))
+-- 6) Or ramassé : les milliers séparés par l'espace fine du client français sont lus en entier
+do
+  local old = GetStatistic
+  local G, S2 = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
+  for label, sep in pairs({ ["espace fine"] = "\226\128\175", ["espace insécable"] = "\194\160", ["espace"] = " ", ["virgule"] = ",", ["rien"] = "" }) do
+    GetStatistic = function() return "1" .. sep .. "234" .. G .. " 56" .. S2 end
+    check("or ramassé, milliers séparés par : " .. label, ns.StatValue(333) == 12345600, ns.StatValue(333))
+  end
+  GetStatistic = old
+end
+-- 7) « Cibler » : jamais un mort
+check("Cibler sans signe : la cible morte est lâchée", ns.TargetMacro("Arugal", 0) == "/targetexact Arugal\n/cleartarget [dead]")
+check("Cibler avec signe : la cible morte est lâchée avant le signe", ns.TargetMacro("Arugal", 8):find("/targetexact Arugal\n/cleartarget [dead]\n", 1, true) ~= nil)
+-- 8) Désenchantement : rien pour un objet sans prix chez le marchand
+do
+  local f = C_Item.GetItemInfo
+  local price = 0
+  C_Item.GetItemInfo = function(l) if l == "item:18608" or l == 18608 then return "Bénédiction", "item:18608", 4, 75, 60, "Arme", "Bâton", 1, "INVTYPE_2HWEAPON", 1, price, 2, 10 end return f(l) end
+  check("sans prix marchand : pas de valeur de désenchantement", ns._ItemDisenchantParts("item:18608") == nil)
+  price = 250000
+  check("avec un prix : une valeur", ns._ItemDisenchantParts("item:18608") ~= nil)
+  C_Item.GetItemInfo = f
+end
+-- 9) Relevés pour le jeu : rang JcJ et toucher, notés pour trancher une fois
+do
+  ns.db.checked = nil
+  local oldP, oldU, oldH = ns.PvPProgression, UnitPVPRank, GetHitModifier
+  ns.PvPProgression = function() return { renownLevel = 7 } end
+  UnitPVPRank = function() return 11 end
+  check("rang lu", ns:PvPRank() == 7)
+  check("relevé du rang : ce que rend le jeu à côté du vrai rang", ns.db.checked and ns.db.checked.rank and ns.db.checked.rank.game == 11 and ns.db.checked.rank.rank == 7)
+  GetHitModifier = function() return 3 end
+  ns:HitBreakdown("melee")
+  local h = ns.db.checked and ns.db.checked.hit and ns.db.checked.hit.melee
+  check("relevé du toucher : nombre du jeu et toucher de l'équipement", h and h.mod == 3 and type(h.gear) == "number")
+  ns.PvPProgression, UnitPVPRank, GetHitModifier = oldP, oldU, oldH
+end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("PETITS CONSTATS (ANALYSE) OK")

@@ -148,5 +148,51 @@ if ns.WorldMessage and ns.db then
     check("message de classement accepté", false, "refusé")
   end
 end
+-- 6) Vente faite hors ligne, lue dans son courrier définitif : une fois dans le relevé, à sa date
+do
+  unpack = unpack or table.unpack
+  local now = time()
+  local names = { [11] = "Serre cruelle", [12] = "Cuir épais" }
+  C_Item.GetItemNameByID = function(id) return names[id] end
+  local d = ns:AHData(true)
+  d.buys = { { t = now - 6 * DAY, id = 11, n = 2, p = 20000, w = ns.charKey }, { t = now - 6 * DAY, id = 12, n = 1, p = 500, w = ns.charKey } }
+  d.sold, d.posts = nil, { [11] = { { t = now - 5 * DAY, p = 20000, n = 1, each = true } } }
+  local r = ns:MyInventory(); r.sales, r.ah, r.invSeen = nil, {}, nil
+  -- (type, nom, acheteur, enchère, achat immédiat, dépôt, commission, délai, heure, minute, quantité)
+  local BOX = { { "seller", "Serre cruelle", "Ana", 20000, 20000, 150, 1000, 0, 0, 0, 1 } }
+  local LEFT = { 28 }
+  GetInboxNumItems = function() return #BOX end
+  GetInboxHeaderInfo = function(i) return nil, nil, "HV", "s", 19150, 0, LEFT[i] end
+  GetInboxInvoiceInfo = function(i) return unpack(BOX[i], 1, 11) end
+  GetGameTime = function() return 21, 10 end
+  FireEvent("MAIL_SHOW"); FireEvent("MAIL_INBOX_UPDATE")
+  check("courrier définitif : la vente entre dans le relevé", d.sold and #d.sold == 1 and d.sold[1].id == 11 and d.sold[1].a == 19000 and d.sold[1].n == 1, d.sold and #d.sold)
+  check("à sa date (courrier vieux de deux jours)", d.sold and d.sold[1] and math.abs(d.sold[1].t - (now - 2 * DAY)) < 5)
+  FireEvent("MAIL_INBOX_UPDATE"); FireEvent("MAIL_SHOW"); FireEvent("MAIL_INBOX_UPDATE")
+  check("boîte relue : rien n'est compté deux fois", #d.sold == 1, #d.sold)
+  local p = ns:AHPortfolio(30)
+  local row
+  for _, x in ipairs(p.rows) do if x.id == 11 then row = x end end
+  check("Portefeuille : un revendu, un restant, gain réel", row and row.sold == 1 and row.left == 1 and row.gain == 9000, row and row.gain)
+  -- un second courrier identique (même acheteur, même prix) : une seconde vente
+  BOX[2], LEFT[2] = { "seller", "Serre cruelle", "Ana", 20000, 20000, 150, 1000, 0, 0, 0, 1 }, 30
+  FireEvent("MAIL_INBOX_UPDATE")
+  check("deux courriers pareils : deux ventes", #d.sold == 2 and d.sold[1].t > d.sold[2].t, #d.sold)
+  -- une vente déjà notée par son courrier provisoire n'est pas recomptée quand le courrier devient définitif
+  BOX, LEFT = { { "seller_temp_invoice", "Cuir épais", "Bob", 3000, 3000, 10, 150, 60, 21, 40, 1 } }, { 30 }
+  FireEvent("MAIL_INBOX_UPDATE")
+  local n12 = 0
+  for _, o in ipairs(d.sold) do if o.id == 12 then n12 = n12 + 1 end end
+  check("courrier provisoire : noté", n12 == 1, n12)
+  BOX[1][1] = "seller"
+  FireEvent("MAIL_INBOX_UPDATE"); FireEvent("MAIL_INBOX_UPDATE")
+  n12 = 0
+  for _, o in ipairs(d.sold) do if o.id == 12 then n12 = n12 + 1 end end
+  check("le même courrier devenu définitif : toujours une seule vente", n12 == 1 and #d.sold == 3, n12 .. " / " .. #d.sold)
+  -- un objet que tu n'as ni posté ni acheté avec l'addon : pas dans le relevé (le Portefeuille ne suit que tes achats)
+  BOX[2], LEFT[2] = { "seller", "Objet inconnu", "Zed", 500, 500, 1, 25, 0, 0, 0, 1 }, 30
+  FireEvent("MAIL_INBOX_UPDATE")
+  check("objet inconnu : rien d'ajouté, sans erreur", #d.sold == 3, #d.sold)
+end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("ÉCONOMIE ET DIVERS (ANALYSE) OK")

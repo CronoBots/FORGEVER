@@ -402,7 +402,9 @@ end
 local function instName(zid)
   local info = ns.INSTANCE_INFO[zid]
   if wingOf[zid] then return info[4] end
-  return (ns.ZoneName and ns.ZoneName(zid)) or (info and info[4]) or ("Zone " .. zid)
+  -- (nom écrit par nous quand le jeu n'en donne pas, Sommet d'Hyjal et Profondeurs des Saisons : en anglais dans
+  -- l'interface anglaise, comme les noms que donne le jeu)
+  return (ns.ZoneName and ns.ZoneName(zid)) or (info and (ns.Tr and ns.Tr(info[4]) or info[4])) or ("Zone " .. zid)
 end
 ns.InstanceName = instName
 

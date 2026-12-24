@@ -289,8 +289,11 @@ local function itemParts(link)
   if not f then return nil end
   local id = type(link) == "number" and link or type(link) == "string" and tonumber(link:match("item:(%d+)"))
   if id and ns.NO_DISENCHANT[id] then return nil end -- (le jeu refuse : baguettes d'enchanteur, équipement JcJ…)
-  local ok, _, _, quality, ilvl, _, _, _, _, loc, _, _, class = pcall(f, link)
+  local ok, _, _, quality, ilvl, _, _, _, _, loc, _, price, class = pcall(f, link)
   if not ok or (class ~= WEAPON and class ~= ARMOR) or NOT_GEAR[loc or ""] then return nil end
+  -- Sans prix chez le marchand (Bénédiction, charmes de Zul'Gurub, récompenses de quête…) : le jeu ne laisse pas
+  -- désenchanter. Aucune valeur plutôt qu'une valeur trompeuse (conseil de vente, affaires de l'HV, à la chaîne).
+  if price == 0 then return nil end
   local parts = ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON, id, ns.NearSalvager() == true)
   -- (corrigé par ce que tes propres désenchantements ont donné : DesenchantAppris.lua)
   if parts and ns.DisenchantLearned then parts = ns.DisenchantLearned(parts) end

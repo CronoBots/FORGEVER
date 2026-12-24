@@ -64,6 +64,7 @@ check("aide en anglais", helpEN and not helpFR, CHAT[#CHAT])
 local raid, when = ns:ParseEventText("MC saturday 9pm On Discord")
 check("sortie en anglais : samedi 21 h", raid == "MC" and date("*t", when).wday == 7 and date("*t", when).hour == 21)
 check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainhand == 16)
+check("raids sans nom dans le jeu : en anglais", ns.InstanceName(16871) == "The Barrow Deeps" and ns.InstanceName(16597) == "Hyjal Summit", tostring(ns.InstanceName(16871)))
 check("PNJ en anglais", ns.NpcName(247207) == "Blackmaw Behemoth" or ns.NpcName(247207) == nil)
 -- Toutes les pages du menu (leur liste réelle), les onglets de la guilde, les réglages des deux côtés ; infobulles
 -- de chaque élément survolé

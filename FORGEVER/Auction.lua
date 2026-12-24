@@ -1499,7 +1499,7 @@ end
 -- plus récente d'abord : notée quand le jeu annonce la vente (Bags.lua), montant corrigé à l'ouverture du courrier.
 ---------------------------------------------------------------------------
 local SOLD_MAX, soldSeq = 300, 0
-function ns:AHNoteSold(id, n, amount, k)
+function ns:AHNoteSold(id, n, amount, k, when)
   if not (ns.isNum(id) and ns.isNum(n) and n > 0 and ns.isNum(amount) and amount > 0) then return nil end
   local d = self:AHData(true)
   local l = d.sold or {}
@@ -1510,7 +1510,11 @@ function ns:AHNoteSold(id, n, amount, k)
     soldSeq = soldSeq + 1
     k = "s" .. time() .. "." .. soldSeq
   end
-  table.insert(l, 1, { t = time(), id = id, n = n, a = math.floor(amount + 0.5), k = k, w = ns.charKey })
+  -- (when : vente lue après coup dans un courrier, à sa date ; la liste reste de la plus récente à la plus ancienne)
+  local e = { t = ns.isNum(when) and when <= time() and when or time(), id = id, n = n, a = math.floor(amount + 0.5), k = k, w = ns.charKey }
+  local at = 1
+  while l[at] and (l[at].t or 0) > e.t do at = at + 1 end
+  table.insert(l, at, e)
   while #l > SOLD_MAX do table.remove(l) end
   return k
 end

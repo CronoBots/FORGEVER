@@ -130,7 +130,7 @@ local RECIPES = {}
 local oldInstant = C_Item.GetItemInfoInstant
 C_Item.GetItemInfo = function(l)
   local i = ITEM[tonumber(l) or tonumber(tostring(l):match("item:(%d+)"))]
-  if i then return "Objet", l, i[1], i[2], 50, "", "", 1, i[3], 0, 0, i[4] end
+  if i then return "Objet", l, i[1], i[2], 50, "", "", 1, i[3], 0, 5000, i[4] end -- (un prix marchand : sans lui, pas de désenchantement)
 end
 C_Item.GetItemInfoInstant = function(l)
   local id = tonumber(l) or tonumber(tostring(l):match("item:(%d+)"))

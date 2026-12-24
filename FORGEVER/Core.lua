@@ -1565,6 +1565,13 @@ function ns:HitBreakdown(hitType)
       mod = m
       extra = (m >= gearPct - 0.05) and (m - gearPct) or m
       if extra < 0 then extra = 0 end
+      -- (relevé pour trancher une fois : le jeu compte-t-il l'équipement dans ce nombre ? WFO_DB.checked.hit)
+      local db = ns.db
+      if db and not (InCombatLockdown and InCombatLockdown()) then
+        db.checked = db.checked or {}
+        db.checked.hit = db.checked.hit or {}
+        db.checked.hit[hitType or "melee"] = { mod = math.floor(m * 100 + 0.5) / 100, gear = math.floor(gearPct * 100 + 0.5) / 100 }
+      end
     end
   end
   return gearPct + extra, gearPct, extra, mod
