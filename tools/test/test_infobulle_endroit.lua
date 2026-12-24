@@ -115,11 +115,13 @@ do
   function t:GetName() return "WFORuleTip" end
   function t:NumLines() return #self.out end
   function t:HookScript(k, fn) self.hooks[k] = fn end
+  function t:GetWidth() return 320 end
   function t:CreateTexture()
     made = made + 1
     local x = { shown = false }
     function x:SetColorTexture() end
     function x:SetHeight(h) self.h = h end
+    function x:SetWidth(w) self.w = w end
     function x:ClearAllPoints() self.at = nil end
     function x:SetPoint(_, rel) self.at = self.at or rel end
     function x:Show() self.shown = true end
@@ -130,12 +132,13 @@ do
   local blank = {}
   rawset(_G, "WFORuleTipTextLeft1", blank)
   ns.gen = ns.gen + 1; ns._OnTooltipItem(t)
-  local r = ns._TipRule(t)
+  local r, r2 = ns._TipRule(t)
+  check("filet : deux moitiés de même largeur, pour le fondu des deux côtés", r and r2 and r2.shown and r.w == 150 and r2.w == 150 and r2.at == r, r and r.w)
   check("filet : posé sur la ligne vide, au-dessus de « FORGEVER »", r and r.shown and r.at == blank and r.h == 1 and t.out[1] == " " and tostring(t.out[2]):find("FORGEVER", 1, true) ~= nil, t.out[2])
   t.hooks.OnTooltipCleared()
-  check("filet : rangé quand l'infobulle se vide", not r.shown)
+  check("filet : rangé quand l'infobulle se vide", not r.shown and not r2.shown)
   t.out = {}; ns.gen = ns.gen + 1; ns._OnTooltipItem(t)
-  check("filet : un seul trait par infobulle, remontré", made == 1 and r.shown, made)
+  check("filet : les deux mêmes moitiés resservent", made == 2 and r.shown and r2.shown, made)
 end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("INFOBULLE SELON L'ENDROIT OK")

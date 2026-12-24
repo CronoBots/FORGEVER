@@ -27,7 +27,7 @@ local function tip(data)
   ns._OnTooltipItem(t)
   return plain(table.concat(t.out, "\n"))
 end
-local function shows(s, price) return s:find("Vente à l'HV  ||  " .. plain(ns.MoneyShort(price)), 1, true) ~= nil end
+local function shows(s, price) return s:find("Prix de vente à l'HV : " .. plain(ns.MoneyShort(price)), 1, true) ~= nil end
 local title = { { leftText = NAMES[PLAN] } }
 local a = tip({ id = PLAN, lines = title })
 check("numéro du plan : prix du plan", shows(a, P[PLAN]) and not shows(a, P[MADE]), a)
@@ -39,7 +39,7 @@ local c = tip({ id = MADE, lines = title })
 check("nom du plan pas encore chargé : prix du plan", shows(c, P[PLAN]), c)
 NAMES[PLAN] = keep
 P[PLAN] = nil
-check("plan sans prix connu : pas celui de l'objet", not tip({ id = PLAN, lines = title }):find("Vente à l'HV", 1, true))
+check("plan sans prix connu : pas celui de l'objet", not tip({ id = PLAN, lines = title }):find("Prix de vente à l'HV", 1, true))
 local d = tip({ id = MADE, lines = { { leftText = NAMES[MADE] } } })
 check("l'objet lui-même : son prix", shows(d, P[MADE]), d)
 print(fails == 0 and "PLAN OK" or "ERROR " .. fails .. " échec(s)")

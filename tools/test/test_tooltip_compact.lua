@@ -48,13 +48,13 @@ check("objet que tu n'as pas sur toi : où l'obtenir", src ~= "" and free:find(p
 check("le même dans tes sacs : pas de source", not tip(VEST, { own = true }):find(plain(src), 1, true))
 
 -- Prix : celui du marchand n'est redit que s'il est le meilleur
-check("le jeu ne donne pas le prix : on le donne", tip(GLOVES, {}):find("Vente marchand", 1, true))
+check("le jeu ne donne pas le prix : on le donne", tip(GLOVES, {}):find("Prix de vente aux marchands", 1, true))
 PRICE = 50000
 local ah = tip(GLOVES, { own = true, gamePrice = true })
-check("l'hôtel des ventes paie mieux : lui seul", ah:find("Vente à l'HV", 1, true) and not ah:find("Vente marchand", 1, true))
+check("l'hôtel des ventes paie mieux : lui seul", ah:find("Prix de vente à l'HV", 1, true) and not ah:find("Prix de vente aux marchands", 1, true))
 PRICE = 12000
 local v = tip(GLOVES, { own = true, gamePrice = true })
-check("le marchand paie mieux : les deux, pour comparer", v:find("Vente à l'HV", 1, true) and v:find("Vente marchand", 1, true))
+check("le marchand paie mieux : les deux, pour comparer", v:find("Prix de vente à l'HV", 1, true) and v:find("Prix de vente aux marchands", 1, true))
 
 -- Possédé : dès qu'il y en a d'autres
 mine.bags[15063] = 1

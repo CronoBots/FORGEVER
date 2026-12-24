@@ -383,11 +383,30 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
     return (best and "|cff40ff40" or "") .. ns.MoneyShort(p) .. (n > 1 and string.format(" (×%d : %s)", n, ns.MoneyShort(p * n)) or "") .. (best and "|r" or "")
   end
   local atAH = price and price * (1 - ns.AHCutRate()) > (vendor or 0)
-  if sell then dbl("Vente marchand", amount(sell, price and not atAH)) end
+  -- Écrits comme le « Prix de vente » du jeu, l'un sous l'autre (demande du 24/12/2026) : « Prix de vente aux
+  -- marchands : … », « Prix de vente à l'HV : … ». Le dernier prix vu à l'HV, rien d'autre.
+  local VENDOR, AH = ns.FrEn("Prix de vente aux marchands", "Sell price to vendors"), ns.FrEn("Prix de vente à l'HV", "Sell price at the AH")
+  local sep = ns.FrEn(" : ", ": ")
+  if sell then tooltip:AddLine(VENDOR .. sep .. amount(sell, price and not atAH), 1, 1, 1) end
   if not price then return end
   local age = ns.AHAge(t)
-  -- (le dernier prix vu à l'HV, rien d'autre : la ligne « Prix habituel à l'HV » est retirée, demande du 24/12/2026)
-  dbl("Vente à l'HV" .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), amount(price, vendor and atAH))
+  tooltip:AddLine(AH .. sep .. amount(price, vendor and atAH) .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), 1, 1, 1)
+  -- La ligne du jeu, juste au-dessus, prend le même nom que la nôtre : « Prix de vente aux marchands »
+  pcall(function()
+    local name = tooltip.GetName and tooltip:GetName()
+    local pre = ns.isStr(name) and rawget(_G, name .. "MoneyFrame1PrefixText")
+    local game = rawget(_G, "SELL_PRICE")
+    if type(pre) ~= "table" or not ns.isStr(game) then return end
+    local now = pre:GetText()
+    if not (ns.isStr(now) and now:find(game, 1, true) == 1) then return end
+    local before = pre:GetStringWidth()
+    pre:SetText(VENDOR .. sep)
+    local grow = pre:GetStringWidth() - before
+    local frame = rawget(_G, name .. "MoneyFrame1")
+    if ns.isNum(grow) and grow > 0 and type(frame) == "table" and tooltip.SetMinimumWidth then
+      tooltip:SetMinimumWidth(math.max(tooltip.GetMinimumWidth and tooltip:GetMinimumWidth() or 0, frame:GetWidth() + grow + 20))
+    end
+  end)
 end
 
 -- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)
@@ -436,21 +455,34 @@ local function tipRule(tooltip)
   if type(line) ~= "table" then return end
   local r = rules[tooltip]
   if not r then
-    r = tooltip:CreateTexture(nil, "ARTWORK")
-    -- (fondu vers la droite, comme les filets du jeu ; sans dégradé possible, un trait uni)
-    r:SetColorTexture(1, 1, 1, 1); r:SetHeight(1)
-    if not (CreateColor and pcall(r.SetGradient, r, "HORIZONTAL", CreateColor(0.2, 0.8, 1, 0.9), CreateColor(0.2, 0.8, 1, 0))) then
-      r:SetColorTexture(0.2, 0.8, 1, 0.6)
+    -- (deux moitiés : plein au milieu, estompé aux deux bouts, comme les filets du jeu ; sans dégradé, un trait uni)
+    local function half(from, to)
+      local t = tooltip:CreateTexture(nil, "ARTWORK")
+      t:SetColorTexture(1, 1, 1, 1); t:SetHeight(1)
+      if not (CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(0.2, 0.8, 1, from), CreateColor(0.2, 0.8, 1, to))) then
+        t:SetColorTexture(0.2, 0.8, 1, 0.6)
+      end
+      return t
     end
+    r = { half(0, 0.9), half(0.9, 0) }
+    local function size()
+      local w = tooltip.GetWidth and tooltip:GetWidth()
+      w = math.max(2, ((ns.isNum(w) and w or 200) - 20) / 2)
+      r[1]:SetWidth(w); r[2]:SetWidth(w)
+    end
+    r.size = size
     rules[tooltip] = r
-    tooltip:HookScript("OnTooltipCleared", function() r:Hide() end)
-    tooltip:HookScript("OnHide", function() r:Hide() end)
+    local function hide() r[1]:Hide(); r[2]:Hide() end
+    tooltip:HookScript("OnTooltipCleared", hide)
+    tooltip:HookScript("OnHide", hide)
+    tooltip:HookScript("OnSizeChanged", function() pcall(size) end)
   end
-  r:ClearAllPoints()
-  r:SetPoint("LEFT", line, "LEFT", 0, 0); r:SetPoint("RIGHT", tooltip, "RIGHT", -10, 0)
-  r:Show()
+  r[1]:ClearAllPoints(); r[2]:ClearAllPoints()
+  r[1]:SetPoint("LEFT", line, "LEFT", 0, 0); r[2]:SetPoint("LEFT", r[1], "RIGHT", 0, 0)
+  pcall(r.size)
+  r[1]:Show(); r[2]:Show()
 end
-ns._TipRule = function(tooltip) return rules[tooltip] end -- (tests)
+ns._TipRule = function(tooltip) local r = rules[tooltip]; return r and r[1], r and r[2] end -- (tests)
 
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
