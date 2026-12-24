@@ -43,3 +43,6 @@ moi · ConfortBarre.lua:843: attempt to index local 'T' (a nil value)
 moi · ConfortBuffs.lua:499: attempt to index local 'T' (a nil value)
 moi · Main.lua:149: attempt to call a nil value
 moi · Action bloquée : UNKNOWN()
+Terydan Plainsrunner · HubPerso.lua:3368: attempt to concatenate a nil value
+moi · FORGEVER_Familiers/HubBetes.lua:284: attempt to index field 'model' (a number value)
+moi · Texture:SetTextCoord(): Cannot set tex coords when texture has mask.

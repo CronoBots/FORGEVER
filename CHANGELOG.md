@@ -39,6 +39,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Gains justes.** Plus de pourcentages gonflés sur les pièces conseillées par les guides.
 - **Tableau des scores.** Regarder l'onglet d'un camp ne cache plus l'autre dans l'aide en champ de bataille.
 - **Plus d'objets grisés pour rien.** Les sacs reprennent leurs couleurs quand tu quittes un marchand.
+- **Donjons et raids.** La page s'affiche à nouveau quand un raid est déjà fait cette semaine.
 - **Montures et insignes.** L'infobulle ne les dit plus inutiles.
 - **Pièces d'ensemble à fabriquer.** Un clic ouvre leur recette.
 

@@ -3836,21 +3836,23 @@ local function drawInstCards(v, list, bands, hidden, lines)
           .. (zone and ("  |cff" .. string.format("%02x%02x%02x", math.floor(s.muted[1] * 255 + 0.5), math.floor(s.muted[2] * 255 + 0.5), math.floor(s.muted[3] * 255 + 0.5)) .. "· " .. zone .. "|r") or "")
           .. (terr and ("  · " .. terr) or ""))
         local st = stateText(states[x.zid])
-        if st ~= "" then c.lvl:SetText(c.lvl:GetText() .. "  ·  " .. st) end
+        if st ~= "" then c.lvl:SetText((c.lvl:GetText() or "") .. "  ·  " .. st) end
         c.lvl:SetTextColor(levelColor(x, lvl))
         -- Le nom laisse la place aux quêtes et à la clé (et à « Nouveau » juste après lui)
         local tw = c.tag:GetStringWidth()
-        c.name:SetWidth(math.max(80, cw - 110 - ((ns.isNum(tw) and tw or 60) + 90) - (c.new:GetText() ~= "" and 70 or 0)))
+        c.name:SetWidth(math.max(80, cw - 110 - ((ns.isNum(tw) and tw or 60) + 90) - ((c.new:GetText() or "") ~= "" and 70 or 0)))
       else
         setInstArt(c.art, x.zid, cw, ch)
         c.name:SetText(x.name); c.name:SetTextColor(1, 1, 1)
         local k = fillInstCommon(c, x, crest)
         c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
         -- (sous le nom : « Nouveau », et le territoire de l'entrée ; le bas de la carte garde le niveau et les gains)
-        local isNew = c.new:GetText() ~= ""
+        -- (GetText rend nil quand le texte est vide : jamais de concaténation sur nil, rapport du 23/12/2026)
+        local isNew = (c.new:GetText() or "") ~= ""
         if terr then c.new:SetText((isNew and "Nouveau  ·  " or "") .. terr) end
         local st = stateText(states[x.zid])
-        if st ~= "" then c.new:SetText((c.new:GetText() ~= "" and c.new:GetText() .. "  ·  " or "") .. st) end
+        local cur = c.new:GetText() or ""
+        if st ~= "" then c.new:SetText((cur ~= "" and cur .. "  ·  " or "") .. st) end
         c.lvl:SetText(lvlText .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
         c.lvl:SetTextColor(levelColor(x, lvl))
       end

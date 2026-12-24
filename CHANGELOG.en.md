@@ -39,6 +39,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Honest gains.** No more inflated percentages on the pieces guides recommend.
 - **Scoreboard.** Looking at one side's tab no longer hides the other in the battleground helper.
 - **No more items greyed for nothing.** Bags get their colors back when you leave a vendor.
+- **Dungeons and raids.** The page shows again when a raid is already done this week.
 - **Mounts and trinkets.** The tooltip no longer calls them useless.
 - **Set pieces to craft.** One click opens their recipe.
 
