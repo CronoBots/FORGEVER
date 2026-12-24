@@ -7,9 +7,10 @@ local _, ns = ...
 
 ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useQuest", label = "Les quêtes qui le demandent", desc = "Celle de ton journal, sinon celles que tu pourras faire. Les quêtes déjà rendues n'y sont plus.", def = false },
-  { key = "useProf", label = "Les métiers qui s'en servent", desc = "En vert, les tiens. Le nom de ton autre personnage quand c'est lui qui a le métier.", def = false },
+  { key = "useProf", label = "Les métiers qui s'en servent", desc = "En vert, les tiens. Le nom de ton autre personnage quand c'est lui qui a le métier. Garde Maj enfoncé pour le nom des recettes de ton métier.", def = false },
   { key = "useProfFull", parent = "useProf", label = "Une ligne par métier", desc = "Chaque métier sur sa ligne, avec son icône et le nombre de recettes qui s'en servent. Éteint : tout tient sur une ligne.", def = false },
   { key = "useSkill", parent = "useProf", label = "Ce qui fait encore monter ton métier", desc = "Pour tes métiers : combien de recettes donnent encore des points avec cet objet, à apprendre, ou à partir de quelle compétence.", def = false },
+  { key = "useCap", label = "Trois lignes au plus", desc = "Sous un objet, les trois premiers usages seulement. Garde Maj enfoncé pour voir les autres.", def = false },
   { key = "useNone", label = "Dire quand un objet ne sert à rien", desc = "« Aucun usage trouvé pour toi » sous un objet qui ne sert à aucune quête, aucun métier, aucun sort. Jamais dit d'un objet que l'addon ne connaît pas assez.", def = false },
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
@@ -29,6 +30,17 @@ for item, q in pairs({ [18539] = "5526", [12368] = "4771", [13289] = "5282", [11
   if not ns.QUEST_ITEMS[item] then ns.QUEST_ITEMS[item] = q end
 end
 local function me() return ns.GuildMe and ns.GuildMe() or ns.charKey end
+-- Un autre de tes personnages ne compte que s'il peut recevoir l'objet : même camp que toi (relecture du 24/12/2026).
+-- Camp inconnu (pas reconnecté depuis longtemps) : compté.
+local function sameSide(name)
+  local ok, inv = pcall(function() return ns:Inventories()[name] end)
+  local f = ok and type(inv) == "table" and inv.faction or nil
+  local my = UnitFactionGroup and UnitFactionGroup("player")
+  return not f or not my or f == my
+end
+ns._SameSide = sameSide -- (tests)
+-- Maj enfoncée (ou la fiche d'objet, qui montre tout) : le détail
+local function more() return ns._sheetAll or (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
 local function line(tip, left, right) tip:AddDoubleLine("|cffffd100" .. ns.Tr(left) .. "|r", right, 1, 1, 1, 1, 1, 1) end
 
 ---------------------------------------------------------------------------
@@ -137,7 +149,7 @@ local function mine()
   local t = {}
   for _, p in ipairs(ns:MyProfessions() or {}) do t[p.skillLine] = { you = true, who = {} } end
   for name, rec in pairs(ns:MyChars()) do
-    if name ~= me() then
+    if name ~= me() and sameSide(name) then
       for _, p in ipairs(type(rec.profs) == "table" and rec.profs or {}) do
         local l = ns.RecipeLineOf(p.n)
         if l then t[l] = t[l] or { who = {} }; table.insert(t[l].who, ns.ShortName(name)) end
@@ -194,6 +206,55 @@ local function skillText(s)
   if s.grey > 0 then return "|cff9a9a9a" .. ns.FrEn("plus de point à gagner", "no more skill to gain") .. "|r" end
 end
 ns._SkillText = skillText -- (tests)
+-- Les recettes de TON métier qui se servent de l'objet, une par une (Maj enfoncée) : { name, state, need } ; state :
+-- « orange », « yellow », « green » (connue, donne des points), « grey » (connue, n'en donne plus), « learn » (à
+-- apprendre dès maintenant), « later » (dès « need » de compétence). Celles qui donnent des points d'abord.
+function ns.ItemRecipes(id, line, rank)
+  local t = detail[id] and detail[id][line]
+  rank = rank or (ns:MyProfessionRanks() or {})[line]
+  local out = {}
+  if not (t and ns.isNum(rank)) then return out end
+  local ranks = { [line] = rank }
+  local ORDER = { orange = 1, yellow = 2, green = 3, learn = 4, later = 5, grey = 6 }
+  for i = 1, #t, 4 do
+    local spell, need, y, gr = t[i], t[i + 1], t[i + 2], t[i + 3]
+    local g = math.floor((y + gr) / 2)
+    local tier = gr > 0 and (rank < y and "orange" or rank < g and "yellow" or rank < gr and "green" or "grey") or "grey"
+    local ok, e = pcall(ns.RecipeBySpell, ns, spell)
+    if ok and e then
+      local known = ns:RecipeKnown(e, ranks) or false
+      local okN, name = pcall(ns.RecipeName, ns, e)
+      if okN and ns.isStr(name) then
+        out[#out + 1] = { name = name, need = need, state = known and tier or (need > rank and "later" or "learn") }
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if ORDER[a.state] ~= ORDER[b.state] then return ORDER[a.state] < ORDER[b.state] end
+    if a.need ~= b.need then return a.need > b.need end
+    return a.name < b.name
+  end)
+  return out
+end
+local STATE_HEX = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40bf40", grey = "|cff9a9a9a", learn = "|cff66ccff", later = "|cffff5555" }
+local function recipeLines(tip, id, l)
+  local shown = 0
+  for _, x in ipairs(l) do
+    if x.you then
+      local list = ns.ItemRecipes(id, x.line)
+      for i, r in ipairs(list) do
+        if shown >= 5 then
+          tip:AddLine("   |cff9a9a9a" .. string.format(ns.FrEn("et %d autres recettes", "and %d more recipes"), #list - i + 1) .. "|r")
+          return
+        end
+        shown = shown + 1
+        local right = r.state == "learn" and ns.FrEn("à apprendre", "to learn") or r.state == "later" and string.format(ns.FrEn("dès %d", "from %d"), r.need)
+          or r.state == "grey" and ns.FrEn("plus de point", "no skill") or ns.FrEn("donne des points", "gives skill")
+        tip:AddDoubleLine("   " .. STATE_HEX[r.state] .. r.name .. "|r", STATE_HEX[r.state] .. right .. "|r", 1, 1, 1, 1, 1, 1)
+      end
+    end
+  end
+end
 local function profLine(tip, id, head)
   local l = ns.ItemProfessions(id)
   if #l == 0 then return end
@@ -216,9 +277,11 @@ local function profLine(tip, id, head)
       tip:AddDoubleLine("|T" .. ns.RecipeLineIcon(x.line) .. ":14:14:0:0:64:64:5:59:5:59|t " .. color .. ns.RecipeLineLabel(x.line) .. who .. "|r",
         st or (color .. ns.N(x.n, ns.FrEn("recette", "recipe"), ns.FrEn("recettes", "recipes")) .. "|r"), 1, 1, 1, 1, 1, 1)
     end
+    if more() then recipeLines(tip, id, l) end
     return
   end
   line(tip, "Sert en", table.concat(t, ", "))
+  if more() then recipeLines(tip, id, l) end
 end
 
 ---------------------------------------------------------------------------
@@ -227,7 +290,7 @@ end
 function ns.ItemAlts(id)
   local out = {}
   for name, rec in pairs(ns:MyChars()) do
-    if name ~= me() then
+    if name ~= me() and sameSide(name) then
       local ok, gain = pcall(ns.MemberUpgrade, ns, rec, id)
       if ok and ns.isNum(gain) then out[#out + 1] = { name = name, class = rec.class, gain = gain } end
     end
@@ -328,7 +391,7 @@ function ns.ItemReasons(id)
   elseif code == "Q" and ns._QuestLib and n and not (ns._QuestLib.log.done and ns._QuestLib.log.done[n]) then add("Il lance une quête que tu n'as pas faite", true) end
   -- (un autre de tes personnages s'en sert pour ses sorts)
   for name, rec in pairs(ns:MyChars()) do
-    if name ~= me() and rec.class and CLASS_ITEMS[rec.class] and CLASS_ITEMS[rec.class][id] and rec.class ~= myClass() then
+    if name ~= me() and sameSide(name) and rec.class and CLASS_ITEMS[rec.class] and CLASS_ITEMS[rec.class][id] and rec.class ~= myClass() then
       out[#out + 1] = { string.format(ns.Tr("Sert aux sorts de %s"), ns.ShortName(name)), false }; break
     end
   end
@@ -552,7 +615,7 @@ function ns.ItemConso(id)
     if code == "P" or code == "B" then
       local a, b = rest:match("^(%d+),(%d+)$")
       if a then k = { code, tonumber(a), tonumber(b) } end
-    elseif code == "S" then
+    elseif code == "S" or code == "W" then
       local list, min = rest:match("^(.-),(%d+)$")
       if list then
         local stats = {}
@@ -565,7 +628,10 @@ function ns.ItemConso(id)
   if k then return k[1], k[2], k[3] end
 end
 local STAT = { s = { 1, "Force", "Strength" }, a = { 2, "Agilité", "Agility" }, e = { 3, "Endurance", "Stamina" }, i = { 4, "Intelligence", "Intellect" }, p = { 5, "Esprit", "Spirit" } }
-local function buffLine(tip, head, stats, minutes)
+-- (bonus des repas « bien nourri » qui ne sont pas des caractéristiques : dits tels quels, sans part)
+local OTHER = { d = { "aux dégâts des sorts", "spell damage" }, g = { "aux soins", "healing" }, k = { "puissance d'attaque", "attack power" },
+  m = { "mana toutes les 5 s", "mana per 5 s" }, v = { "vie toutes les 5 s", "health per 5 s" }, c = { "% de critique", "% crit" } }
+local function buffLine(tip, head, stats, minutes, label)
   local t = {}
   for _, s in ipairs(stats) do
     local l, n = s[1], s[2]
@@ -582,7 +648,8 @@ local function buffLine(tip, head, stats, minutes)
       name = ns.FrEn("vie", "health")
       local ok, max = pcall(UnitHealthMax, "player")
       have = ok and ns.isNum(max) and max or nil
-    elseif l == "t" then name = ns.FrEn("à toutes tes caractéristiques", "to all your stats") end
+    elseif l == "t" then name = ns.FrEn("à toutes tes caractéristiques", "to all your stats")
+    elseif OTHER[l] then name = ns.FrEn(OTHER[l][1], OTHER[l][2]) end
     if name then
       local share = ""
       if have and have > 0 then
@@ -594,22 +661,48 @@ local function buffLine(tip, head, stats, minutes)
   end
   if #t == 0 then return end
   local long = minutes >= 60 and (minutes % 60 == 0 and math.floor(minutes / 60) .. " h" or string.format("%d h %02d", math.floor(minutes / 60), minutes % 60)) or (minutes .. " min")
-  head(); line(tip, "T'apporte", table.concat(t, ", ") .. " |cff9a9a9a· " .. long .. "|r")
+  head(); line(tip, label or "T'apporte", table.concat(t, ", ") .. " |cff9a9a9a· " .. long .. "|r")
+end
+-- Un repas ou une potion dépassés pour toi (24/12/2026) : un repas qui rend moins du quart de ta vie (et de ton mana,
+-- si tu t'en sers), une potion moins du dixième. Jamais un repas « bien nourri », ni un bandage. Faux dans le doute.
+function ns.ItemOutgrown(id)
+  id = tonumber(id)
+  if not id then return false end
+  local kind, a, b = ns.ItemConso(id)
+  if kind == "W" or kind == "B" or kind == "S" then return false end
+  local f, floor = nil, 0.25
+  if kind == "P" then f, floor = { hp = a, mp = b }, 0.10
+  else f = ns.FoodOf and ns.FoodOf(id) end
+  if type(f) ~= "table" then return false end
+  local okH, hpMax = pcall(UnitHealthMax, "player")
+  local okM, mpMax = pcall(UnitPowerMax, "player", 0)
+  local okT, power = pcall(UnitPowerType, "player")
+  if not (okH and ns.isNum(hpMax) and hpMax > 0 and okT) then return false end
+  local mana = power == 0 and okM and ns.isNum(mpMax) and mpMax > 0
+  local best
+  if (f.hp or 0) > 0 then best = f.hp / hpMax end
+  if (f.mp or 0) > 0 and mana then best = math.max(best or 0, f.mp / mpMax) end
+  if best == nil then return (f.mp or 0) > 0 end -- (du mana seulement, et tu ne t'en sers pas)
+  return best < floor
 end
 local function foodLine(tip, id, head)
   local f = ns.FoodOf and ns.FoodOf(id)
   local after = ""
+  local kind, a, b = ns.ItemConso(id)
   if not f then
-    local kind, a, b = ns.ItemConso(id)
     if kind == "S" then return buffLine(tip, head, a, b) end
     if kind == "P" then f = { hp = a, mp = b }
     elseif kind == "B" then f = { hp = a, mp = 0 }; after = " " .. string.format(ns.FrEn("en %d s", "in %d s"), b) end
   end
-  if not f then return end
+  if not f then
+    if kind == "W" then buffLine(tip, head, a, b, "Bien nourri") end
+    return
+  end
+  if ns.ItemOutgrown(id) then after = after .. " |cff9a9a9a· " .. ns.FrEn("dépassé pour toi", "outgrown") .. "|r" end
   local okH, hpMax = pcall(UnitHealthMax, "player")
   local okM, mpMax = pcall(UnitPowerMax, "player", 0)
-  local okT, kind = pcall(UnitPowerType, "player")
-  local mana = okT and kind == 0 and okM and ns.isNum(mpMax) and mpMax > 0
+  local okT, power = pcall(UnitPowerType, "player")
+  local mana = okT and power == 0 and okM and ns.isNum(mpMax) and mpMax > 0
   local t = {}
   local function part(v, max) local p = math.floor(v / max * 100 + 0.5); return (p >= 60 and "|cff59ff73" or p >= 30 and "|cffffff00" or "|cffff5555") .. math.min(p, 100) .. " %|r" end
   if f.hp > 0 and okH and ns.isNum(hpMax) and hpMax > 0 then t[#t + 1] = part(f.hp, hpMax) .. " " .. ns.FrEn("de ta vie", "of your health") end
@@ -618,6 +711,7 @@ local function foodLine(tip, id, head)
     elseif f.hp == 0 then t[#t + 1] = "|cff9a9a9a" .. ns.FrEn("du mana, dont tu ne te sers pas", "mana, which you do not use") .. "|r" end
   end
   if #t > 0 then head(); line(tip, "Te rend", table.concat(t, ", ") .. after) end
+  if kind == "W" then buffLine(tip, head, a, b, "Bien nourri") end
 end
 
 -- « Aucun usage trouvé pour toi » (24/12/2026) : seulement quand on peut l'affirmer. Il faut que les métiers soient
@@ -636,18 +730,24 @@ function ns.ItemNoUse(id, link)
   if (ns.QUEST_ITEMS or {})[id] or (ns.ITEM_QUESTS or {})[id] then return false, "quête" end
   local okS, spell = pcall(function() return C_Item.GetItemSpell and C_Item.GetItemSpell(id) end)
   if okS and spell then return false, "s'utilise" end
-  -- (objet ajouté par Forever : nos quêtes viennent surtout de Classic, on ne peut pas affirmer qu'il ne sert à rien)
-  if id >= 200000 then return false, "inconnu" end
   if #ns.ItemReasons(id) > 0 or uses[id] then return false, "usage" end
   if #ns.ToolProfessions(id) > 0 or ns.CampItem(id) then return false, "usage" end
   if ns.ItemSpecial(id) or ns.ItemCombine(id) or ns.ItemIsCurrency(id) then return false, "usage" end
   if ns.CrateGood and ns.CrateGood(id) then return false, "usage" end
+  -- (objet ajouté par Forever, sans usage connu de nous : nos quêtes viennent surtout de Classic, on ne peut pas
+  -- affirmer qu'il ne sert à rien — l'infobulle dit « usage inconnu »)
+  if id >= 200000 then return false, "inconnu" end
   return true
 end
 local function noneLine(tip, id, head, link)
-  if not ns.ItemNoUse(id, link) then return end
-  head()
-  tip:AddLine("|cff9a9a9a" .. ns.FrEn("Aucun usage trouvé pour toi", "No use found for you") .. "|r")
+  local none, why = ns.ItemNoUse(id, link)
+  if none then
+    head()
+    tip:AddLine("|cff9a9a9a" .. ns.FrEn("Aucun usage trouvé pour toi", "No use found for you") .. "|r")
+  elseif why == "inconnu" then
+    head()
+    tip:AddLine("|cffffd100" .. ns.FrEn("Usage inconnu : mieux vaut le garder", "Unknown use: better keep it") .. "|r")
+  end
 end
 
 local function classLine(tip, id, head)
@@ -668,8 +768,20 @@ local function goodLine(tip, id, head)
   if g then head(); line(tip, "Demandé par", g.n .. " × " .. ns.CrateName(g.crate)) end
 end
 
-table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
+-- « Trois lignes au plus » : les lignes d'usage passent par un compteur ; au-delà de trois, elles sont retenues et une
+-- dernière ligne dit combien il en reste. Maj enfoncée : tout est montré.
+local CAP = 3
+local function capped(tip)
+  local n = 0
+  local c = { hidden = 0 }
+  function c:AddLine(...) n = n + 1; if n <= CAP then tip:AddLine(...) else self.hidden = self.hidden + 1 end end
+  function c:AddDoubleLine(...) n = n + 1; if n <= CAP then tip:AddDoubleLine(...) else self.hidden = self.hidden + 1 end end
+  return c
+end
+table.insert(ns.TOOLTIP_EXTRA, function(real, id, _, head, bound)
   if not id then return end
+  local tip = real
+  if ns:ConfortOn("useCap") and not more() then tip = capped(real) end
   if ns:ConfortOn("useQuest") then questLine(tip, id, head) end
   if ns:ConfortOn("useProf") then profLine(tip, id, head) end
   if ns:ConfortOn("useClass") then classLine(tip, id, head) end
@@ -681,6 +793,9 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   crateLine(tip, id, head)
   goodLine(tip, id, head)
   if ns:ConfortOn("useNone") then noneLine(tip, id, head) end
+  if tip ~= real and tip.hidden > 0 then
+    real:AddLine("|cff9a9a9a" .. string.format(ns.FrEn("Maj : %d de plus", "Shift: %d more"), tip.hidden) .. "|r")
+  end
 end)
 
 -- Infobulle d'un grimoire (démoniste), comme What's Training chez le marchand : le sort qu'il enseigne à quel démon,

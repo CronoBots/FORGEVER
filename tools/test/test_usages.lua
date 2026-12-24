@@ -256,5 +256,90 @@ do
   ns:SetConfort("useSpecial", false)
   C_Item.GetItemCount, C_Item.GetItemInfo = oldCount, oldInfo
 end
+
+-- Infobulle, suite (24/12/2026) : autres personnages du même camp seulement, nom des recettes avec Maj, trois lignes
+-- au plus, repas et potions dépassés, « bien nourri », usage inconnu
+do
+  for _, k in ipairs({ "useQuest", "useProf", "useAlt", "crateTip", "useProfFull", "useSkill", "useFood", "useNone", "useCap", "useTool", "useSpecial", "useClass" }) do ns:SetConfort(k, false) end
+  ns:SetConfort("useProf", true); RunTimers()
+  -- Camp
+  ns:Inventories()["Thalya Hurlesang"] = { bags = {}, bank = {}, faction = "Alliance" }
+  local l = ns.ItemProfessions(765)
+  check("autre personnage du camp opposé : il ne peut pas recevoir l'objet, son métier n'est pas compté", l[1] and #l[1].who == 0 and ns._SameSide("Thalya Hurlesang") == false, l[1] and l[1].who[1])
+  ns:Inventories()["Thalya Hurlesang"].faction = "Horde"
+  check("même camp : compté", ns.ItemProfessions(765)[1].who[1] ~= nil)
+  ns:Inventories()["Thalya Hurlesang"] = nil
+  check("camp inconnu : compté", ns.ItemProfessions(765)[1].who[1] ~= nil and ns._SameSide("Inconnu") == true)
+  -- Nom des recettes avec Maj
+  local SHIFT = false
+  local oldShift, oldKnown = IsShiftKeyDown, ns.RecipeKnown
+  IsShiftKeyDown = function() return SHIFT end
+  ns.RecipeKnown = function() return false end
+  local rs = ns.ItemRecipes(2592, 197, 60)
+  check("recettes de couture qui prennent de la laine : nommées, avec leur état", #rs >= 1 and ns.isStr(rs[1].name) and (rs[1].state == "learn" or rs[1].state == "later"), #rs)
+  local okOrder = true
+  for i = 2, #rs do if rs[i - 1].state == "later" and rs[i].state == "learn" then okOrder = false end end
+  check("celles à apprendre maintenant avant celles pour plus tard", okOrder)
+  check("métier que tu n'as pas : aucune recette", #ns.ItemRecipes(2592, 164) == 0)
+  local plain = tip(2592)
+  SHIFT = true
+  local with = tip(2592)
+  check("sans Maj : pas de nom de recette ; avec Maj : les recettes de ton métier, cinq au plus", not plain:find(rs[1].name, 1, true) and with:find(rs[1].name, 1, true) ~= nil
+    and select(2, with:gsub("\n   ", "")) <= 6, with)
+  check("au-delà de cinq : « et N autres recettes »", #rs <= 5 or with:find("autres recettes", 1, true) ~= nil, with)
+  SHIFT = false
+  -- Trois lignes au plus
+  ns:SetConfort("useProfFull", true); RunTimers()
+  -- (un objet dont se servent au moins quatre métiers : barre de cuivre, étoffe de lin, fiole, cuir léger…)
+  local CAPPED = 2592
+  for _, c in ipairs({ 2840, 2589, 3371, 2318, 2592 }) do if #ns.ItemProfessions(c) >= 4 then CAPPED = c; break end end
+  local all = tip(CAPPED)
+  local n = select(2, all:gsub("\n", "")) + 1
+  ns:SetConfort("useCap", true); RunTimers()
+  local cut = tip(CAPPED)
+  check("« trois lignes au plus » : trois lignes d'usage, puis « Maj : N de plus »", n > 3 and select(2, cut:gsub("\n", "")) + 1 == 4 and cut:find("Maj : " .. (n - 3) .. " de plus", 1, true) ~= nil, cut)
+  SHIFT = true
+  check("Maj enfoncée : tout est montré, sans la ligne « Maj »", tip(CAPPED):find("Maj : ", 1, true) == nil and select(2, tip(CAPPED):gsub("\n", "")) + 1 >= n)
+  SHIFT = false
+  ns:SetConfort("useCap", false); ns:SetConfort("useProfFull", false); ns:SetConfort("useProf", false); RunTimers()
+  check("trois lignes ou moins : rien n'est ajouté", tip(2592):find("Maj : ", 1, true) == nil)
+  IsShiftKeyDown, ns.RecipeKnown = oldShift, oldKnown
+  -- Repas « bien nourri » (ConsoData.lua, tables du jeu ; vérifié sur les infobulles : steak de coyote 3 Agilité 15 min)
+  local kind, st, min = ns.ItemConso(2684)
+  check("données : steak de coyote, bien nourri, 3 Agilité, 15 minutes", kind == "W" and st[1][1] == "a" and st[1][2] == 3 and min == 15, kind)
+  check("données : soupe de sombrenageoire, 22 aux dégâts des sorts", select(2, ns.ItemConso(13931))[1][1] == "d" and select(2, ns.ItemConso(13931))[1][2] == 22)
+  local oldFood = ns.FoodOf
+  local FOOD = { [2684] = { hp = 295, mp = 0 }, [4599] = { hp = 1200, mp = 0 }, [117] = { hp = 61, mp = 0 }, [1645] = { hp = 0, mp = 900 } }
+  ns.FoodOf = function(id) return FOOD[id] or false end
+  UnitHealthMax = function() return 4000 end; UnitPowerMax = function() return 3000 end
+  local POWER = 0
+  UnitPowerType = function() return POWER end
+  UnitStat = function() return 100, 150 end
+  ns:SetConfort("useFood", true); RunTimers()
+  local wf = tip(2684)
+  check("infobulle : ce que le repas rend, puis « Bien nourri » avec la part de ta caractéristique et la durée", wf:find("Te rend > 7 %% de ta vie") ~= nil and wf:find("Bien nourri > +3 Agilité (2 %) · 15 min", 1, true) ~= nil, wf)
+  check("soupe : « +22 aux dégâts des sorts », sans part", tip(13931):find("Bien nourri > +22 aux dégâts des sorts · 15 min", 1, true) ~= nil, tip(13931))
+  -- Dépassés
+  check("repas qui rend moins du quart de ta vie : dépassé", ns.ItemOutgrown(117) == true and tip(117):find("dépassé pour toi", 1, true) ~= nil, tip(117))
+  check("repas qui en rend 30 % : non", ns.ItemOutgrown(4599) == false and tip(4599):find("dépassé", 1, true) == nil)
+  check("repas « bien nourri », même faible : jamais dépassé", ns.ItemOutgrown(2684) == false and wf:find("dépassé", 1, true) == nil)
+  check("potion qui rend moins du dixième de ta vie : dépassée ; une forte, non", ns.ItemOutgrown(118) == true and ns.ItemOutgrown(13446) == false)
+  check("bandage, parchemin : jamais", ns.ItemOutgrown(1251) == false and ns.ItemOutgrown(3012) == false)
+  POWER = 1
+  check("boisson quand tu n'as pas de mana : dépassée", ns.ItemOutgrown(1645) == true)
+  POWER = 0
+  check("boisson qui rend 30 % de ton mana : non", ns.ItemOutgrown(1645) == false)
+  check("objet qui n'est ni un repas ni une potion : non", ns.ItemOutgrown(2592) == false)
+  ns:SetConfort("useFood", false); ns.FoodOf = oldFood
+  -- Usage inconnu
+  local old = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, 15, 0 end
+  ns:SetConfort("useNone", true); RunTimers()
+  check("objet propre à Forever sans usage connu : « Usage inconnu : mieux vaut le garder »", tip(777001):find("Usage inconnu : mieux vaut le garder", 1, true) ~= nil and tip(777001):find("Aucun usage", 1, true) == nil, tip(777001))
+  check("objet de Classic sans usage : toujours « Aucun usage trouvé pour toi »", tip(4865):find("Aucun usage trouvé pour toi", 1, true) ~= nil)
+  check("objet propre à Forever qui a un usage (campement) : pas de ligne « inconnu »", select(2, ns.ItemNoUse(279956)) == "usage" and tip(279956):find("Usage inconnu", 1, true) == nil, select(2, ns.ItemNoUse(279956)))
+  ns:SetConfort("useNone", false); RunTimers()
+  C_Item.GetItemInfoInstant = old
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

@@ -102,6 +102,8 @@ local function firstWhy(id, d, idle)
   if d.quality == 0 then return ns.FrEn("objet gris", "grey item") end
   if idle then return idle end
   if ns:ConfortOn("planNoUse") and ns.ItemNoUse and ns.ItemNoUse(id) == true then return ns.FrEn("aucun usage trouvé", "no use found") end
+  -- (un repas ou une potion devenus trop faibles pour toi : même règle)
+  if ns:ConfortOn("planNoUse") and ns.ItemOutgrown and ns.ItemOutgrown(id) == true then return ns.FrEn("dépassé pour toi", "outgrown") end
   return nil
 end
 local counterOpen

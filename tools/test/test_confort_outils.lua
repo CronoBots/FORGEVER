@@ -1032,6 +1032,13 @@ do
   click(r.btn)
   check("le jeter demande deux clics", #DELETED == before and r.btn.text:GetText() == "Sûr ?")
   pass(6); w:Hide()
+  -- Un repas ou une potion dépassés partent « en premier », avec la règle « aucun usage trouvé »
+  local oldOut = ns.ItemOutgrown
+  ns.ItemOutgrown = function(id) return id == 101 end
+  check("règle éteinte : un repas dépassé reste « si besoin »", cand(101).first == nil)
+  ns:SetConfort("planNoUse", true); RunTimers()
+  check("règle allumée : il part en premier, et la ligne dit « dépassé pour toi »", cand(101).first == "dépassé pour toi", cand(101).first)
+  ns:SetConfort("planNoUse", false); RunTimers(); ns.ItemOutgrown = oldOut
   ns.ConfortMark(410); ns.ConfortMark(415)
   ns:SetConfort("planLast", false); RunTimers(); ns.ItemNoUse, ns.ItemReasons = oldNoUse, oldReasons
 end
