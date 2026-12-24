@@ -1442,6 +1442,30 @@ local function PAGE_CRAFT_COSTS(cur, left)
       right = (gain >= 0 and "+" or "-") .. M(math.floor(math.abs(gain) + 0.5)), rightColor = gain >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 },
       right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss") }
   end
+  -- Lot du jour (24/12/2026) : quoi fabriquer et combien avec l'or de ce personnage ; un clic le met en sélection
+  local okB, batch = pcall(ns.CraftBatch, ns, recipes, ns.isNum(GetMoney and GetMoney()) and GetMoney() or nil)
+  if selN == 0 and okB and batch then
+    local names, tips = {}, {}
+    for i, b in ipairs(batch.rows) do
+      local nm = b.x.r.n or ns.CraftItemName(b.key)
+      if i <= 3 then names[#names + 1] = b.n .. " × " .. nm end
+      if i <= 12 then tips[#tips + 1] = b.n .. " × " .. nm .. " : +" .. M(math.floor(b.gain + 0.5)) end
+    end
+    if #batch.rows > 3 then names[#names + 1] = ns.FrEn("et " .. (#batch.rows - 3) .. " de plus", "and " .. (#batch.rows - 3) .. " more") end
+    tips[#tips + 1] = ns.FrEn("Avec l'or que tu as sur toi. Jamais plus de la moitié de ce qui est déjà en vente, pour ne pas faire tomber le prix.",
+      "With the gold you carry. Never more than half of what is already on sale, so the price holds.")
+    tips[#tips + 1] = ns.FrEn("Les matières achetées en quantité sont comptées à leur vrai prix, palier par palier.", "Materials bought in bulk are counted at their real price, tier by tier.")
+    tips[#tips + 1] = ns.FrEn("Clic : choisir ce lot (puis « Ajouter à mes courses »)", "Click: select this batch (then “Add to my shopping”)")
+    list[#list + 1] = { key = "costbatch", title = ns.FrEn("Lot du jour : ", "Today's batch: ") .. ns.N(batch.crafts, ns.FrEn("fabrication", "craft"), ns.FrEn("fabrications", "crafts")),
+      quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Green", noWish = true, titleColor = { 1, 0.82, 0 },
+      sub = table.concat(names, ", ") .. ns.FrEn(" · matières ", " · materials ") .. M(math.floor(batch.spend + 0.5)),
+      right = "+" .. M(math.floor(batch.gain + 0.5)), rightColor = { 0.3, 1, 0.4 }, right2 = ns.FrEn("bénéfice", "profit"), tipLines = tips,
+      onClick = function()
+        hub.costSel = {}
+        for _, b in ipairs(batch.rows) do hub.costSel[b.key] = true; COST.qty[b.key] = b.n > 1 and b.n or nil end
+        again()
+      end }
+  end
   if #recipes > 0 then
     list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
       sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),

@@ -283,6 +283,87 @@ function ns:CraftProfits()
   return list
 end
 
+---------------------------------------------------------------------------
+-- Lot du jour (24/12/2026) : quoi fabriquer, et combien, avec l'or que tu as. recipes : les recettes chiffrées de la
+-- page Coûts et bénéfices ({ key, r, cost, e, unknown }) ; budget : en cuivre (nil : sans limite).
+--  * Seulement les recettes connues (de toi ou d'un de tes personnages, comme la page), au prix complet et sûr, qui rapportent au moins le bénéfice
+--    minimum par objet (Réglages).
+--  * Combien : pas plus de la moitié de ce qui est déjà en vente (pour ne pas faire tomber le prix), 20 au plus ; une
+--    seule fois pour une recette à temps de recharge ; ce qui se revend au marchand n'a que la limite de 20.
+--  * Les matières achetées en quantité coûtent plus cher palier par palier (ns:AHQuantityCost), et deux recettes qui
+--    prennent la même matière se la partagent : chaque fabrication ajoutée est celle qui rapporte le plus par pièce
+--    dépensée, tant qu'elle rapporte encore le minimum et que le budget suit.
+-- Renvoie { rows = { { key, x, n, spend, gain } }, spend, gain, crafts } (du plus gros gain au plus petit), ou nil.
+---------------------------------------------------------------------------
+local BATCH_MAX, BATCH_RECIPES = 20, 30
+function ns:CraftBatch(recipes, budget)
+  local least, cands = ns.ProfitMin(), {}
+  local prices = self:AHData().prices or {}
+  local onCd = {}
+  for _, c in ipairs(ns.CD_SPELLS or {}) do for _, sp in ipairs(c.spells) do onCd[sp] = true end end
+  for _, x in ipairs(recipes or {}) do
+    local c = x.cost
+    if not x.unknown and type(c) == "table" and c.missing == 0 and c.margin and c.margin >= least and not c.unsure and c.total and c.total > 0 then
+      local made = math.max(1, x.r and x.r.m or 1)
+      local cap = BATCH_MAX
+      if c.via ~= "vendor" then
+        local listed = 0
+        for _, lv in ipairs(type(x.key) == "number" and self:AHDepth(x.key) or {}) do listed = listed + lv.n end
+        if listed == 0 then local p = prices[x.key]; listed = type(p) == "table" and tonumber(p.n) or 0 end
+        cap = math.max(1, math.min(BATCH_MAX, math.floor(listed / 2 / made)))
+      end
+      local spell = x.e and x.e.spell or (type(x.key) == "number" and ns.RecipeSpellOfItem(x.key, x.r)) or nil
+      if spell and onCd[spell] then cap = 1 end
+      cands[#cands + 1] = { x = x, made = made, cap = cap, n = 0, spend = 0, gain = 0, net = c.margin * made + c.total, margin = c.margin }
+    end
+  end
+  if #cands == 0 then return nil end
+  table.sort(cands, function(a, b) if a.margin ~= b.margin then return a.margin > b.margin end return tostring(a.x.key) < tostring(b.x.key) end)
+  for i = #cands, BATCH_RECIPES + 1, -1 do cands[i] = nil end
+  -- Coût de « q » exemplaires d'une matière : palier par palier quand elle vient de l'hôtel des ventes
+  local memo, used = {}, {}
+  local function cum(l, q)
+    if q <= 0 then return 0 end
+    local unit = l.cost.unit or 0
+    if l.cost.src ~= "ah" then return q * unit end
+    local m = memo[l.id]
+    if not m then m = {}; memo[l.id] = m end
+    if not m[q] then
+      local total = self:AHQuantityCost(l.id, q, unit, l.cost.vendor and not l.cost.limited and l.cost.vendor or nil)
+      m[q] = math.max(total or 0, q * unit)
+    end
+    return m[q]
+  end
+  local function extra(c)
+    local s = 0
+    for _, l in ipairs(c.x.cost.lines) do local u = used[l.id] or 0; s = s + cum(l, u + l.n) - cum(l, u) end
+    return s
+  end
+  local spend, gain, crafts = 0, 0, 0
+  while true do
+    local best, bestCost, bestGain, bestRatio
+    for _, c in ipairs(cands) do
+      if c.n < c.cap then
+        local mc = extra(c)
+        local g = c.net - mc
+        if g >= least * c.made and (not budget or spend + mc <= budget) then
+          local ratio = g / math.max(1, mc)
+          if not best or ratio > bestRatio then best, bestCost, bestGain, bestRatio = c, mc, g, ratio end
+        end
+      end
+    end
+    if not best then break end
+    for _, l in ipairs(best.x.cost.lines) do used[l.id] = (used[l.id] or 0) + l.n end
+    best.n, best.spend, best.gain = best.n + 1, best.spend + bestCost, best.gain + bestGain
+    spend, gain, crafts = spend + bestCost, gain + bestGain, crafts + 1
+  end
+  if crafts == 0 then return nil end
+  local rows = {}
+  for _, c in ipairs(cands) do if c.n > 0 then rows[#rows + 1] = { key = c.x.key, x = c.x, n = c.n, spend = c.spend, gain = c.gain } end end
+  table.sort(rows, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return tostring(a.key) < tostring(b.key) end)
+  return { rows = rows, spend = spend, gain = gain, crafts = crafts }
+end
+
 -- Sort d'une recette d'après l'objet qu'elle crée (données des recettes de Forever : sort|compétence|objet créé|…)
 -- made : la recette telle que le personnage la connaît. Quelques objets se font de deux façons (les essences transmutées) :
 -- c'est alors celle qui a les mêmes composants.
