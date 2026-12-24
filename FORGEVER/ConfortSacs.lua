@@ -495,6 +495,12 @@ ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
     C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then win:Hide() else drawFull() end end end)
   else drawFull() end
 end)
+-- Le bouton du jeu ne se touche pas en combat : rangé juste avant, et au retour au calme si la fenêtre s'est fermée
+ns.ConfortEvent("bagsFull", "PLAYER_REGEN_DISABLED", function() if useBtn then pcall(useBtn.Hide, useBtn) end end)
+ns.ConfortEvent("bagsFull", "PLAYER_REGEN_ENABLED", function()
+  if not useBtn then return end
+  if win and win:IsShown() then drawFull() else useBtn:Hide() end
+end)
 ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win and not outside then win:Hide() end end)
 ns.ConfortWhen("bagsFull", function(on)
   if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end
