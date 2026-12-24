@@ -170,6 +170,12 @@ function ns:RefreshUI()
       lines[#lines + 1] = string.format("Toucher : |cff%s%.1f %%|r / plafond %.0f %% (%s)", color, pct, cap,
         profile.hit == "spell" and "sorts" or (profile.hit == "ranged" and "distance" or "mêlée"))
     end
+    local expCap = self:ExpCap(profile, (self:GetWeights(key)))
+    if expCap then
+      local _, pct = self:GetCurrentExp()
+      lines[#lines + 1] = string.format(ns.FrEn("Expertise : |cff%s%.1f %%|r / objectif %s %%", "Expertise: |cff%s%.1f%%|r / goal %s%%"),
+        pct >= expCap and "00ff00" or "ffd100", pct, (tostring(expCap):gsub("%.", ns.FrEn(",", "."))))
+    end
     local m = {}
     for _, s in ipairs({ "HIT", "CRIT" }) do
       local r = self:RatingPerPercent(s)

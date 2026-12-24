@@ -456,6 +456,10 @@ PAGE_FUNCS.fullset = function()
     parts[#parts + 1] = string.format(ns.FrEn("toucher %s %% sur %s %%", "hit %s%% of %s%%"),
       (string.format("%.1f", (r.hit.gear + r.hit.base) / r.hit.rpp):gsub("%.0$", "")), (string.format("%.1f", r.hit.cap / r.hit.rpp):gsub("%.0$", "")))
   end
+  if r.exp and r.exp.cap > 0 and r.exp.gear + r.exp.base > 0 then
+    parts[#parts + 1] = string.format(ns.FrEn("expertise %s %% sur %s %%", "expertise %s%% of %s%%"),
+      (string.format("%.1f", (r.exp.gear + r.exp.base) / r.exp.rpp):gsub("%.0$", "")), (string.format("%.1f", r.exp.cap / r.exp.rpp):gsub("%.0$", "")))
+  end
   for _, s in ipairs(r.sets) do
     -- (nom du jeu ; s'il ne répond pas encore : « bonus d'ensemble »)
     local nm

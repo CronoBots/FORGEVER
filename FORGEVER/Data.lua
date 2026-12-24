@@ -78,7 +78,8 @@ ns.RATING_FALLBACK = { HIT = 10, CRIT = 14, HASTE = 10, EXP = 10 }
 
 -- Plafonds de toucher contre un boss de raid, lus sur la feuille de personnage du client Forever
 -- (Blizzard ne publie pas de chiffre). Modifiables avec /wfo cap
-ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17 }
+-- exp, exptank : objectifs d'expertise (frapper de dos ; tank, de face), voir ns:ExpCap dans Core.lua
+ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14 }
 
 -- Poids des stats : simulations WoWSims Forever publiées par swingtimer.com
 -- (build de jeu 1.60.1.71542, correctifs de Blizzard jusqu'au 19/12/2026 compris, calcul du 2026-12-19, niveau 60
@@ -105,7 +106,7 @@ ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17 }
 -- Voleurs : préréglage de chaque build (Venin → Attaque pernicieuse, Hémorragie / Coup du destin → Finesse).
 -- Tanks (guerrier « Balanced », ours) : préréglages qui mêlent la menace et les dégâts subis.
 -- Paladin Protection : aucun préréglage, expertise non comptée.
--- Pas de plafond appliqué (6,5 % chez WoWSims) : l'équipement en donne au plus 2 % par pièce.
+-- Objectif appliqué depuis le 24/12/2026 (6,5 % de dos, 14 % pour un tank) : voir ns:ExpCap dans Core.lua.
 local P = {}
 ns.PROFILES = P
 ns.WEIGHTS_SOURCE = "WoWSims Forever via swingtimer.com — build 1.60.1.71542 (2026-12-19)"

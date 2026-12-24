@@ -88,7 +88,7 @@ function ns:ComputeBestSet(key)
 
   local function sc(item, slot, replaced)
     if not item then return 0 end
-    return self:ScoreItem(item.link, { slot = slot, replacedHit = self:HitOf(replaced and replaced.link), profileKey = key }) or 0
+    return self:ScoreItem(item.link, { slot = slot, replacedHit = self:HitOf(replaced and replaced.link), replacedExp = self:ExpOf(replaced and replaced.link), profileKey = key }) or 0
   end
   local function addChange(item, target, newScore, oldScore, oldItem)
     res.changes[#res.changes + 1] = {
@@ -181,12 +181,15 @@ function ns:ComputeBestSet(key)
 
   -- Toucher : on part du toucher actuel sans les deux armes portées ; la main droite prend la place
   -- disponible sous le plafond, la main gauche ce qui reste (« before » = toucher de la main droite choisie)
-  local function weaponScore(it, slot, before)
-    return self:ScoreItem(it.link, { slot = slot, replacedHit = hitMH + hitOH - (before or 0), profileKey = key }) or 0
+  local expMH, expOH = self:ExpOf(mh and mh.link), self:ExpOf(oh and oh.link)
+  -- (l'expertise suit la même règle : « beforeExp » = expertise de la main droite choisie)
+  local function weaponScore(it, slot, before, beforeExp)
+    return self:ScoreItem(it.link, { slot = slot, replacedHit = hitMH + hitOH - (before or 0),
+      replacedExp = expMH + expOH - (beforeExp or 0), profileKey = key }) or 0
   end
   -- Score de la main droite seule, puis de la paire, calculés de la même façon pour l'actuel et les candidats
   local curM = mh and weaponScore(mh, 16) or 0
-  local curScore = curM + (oh and weaponScore(oh, 17, hitMH) or 0)
+  local curScore = curM + (oh and weaponScore(oh, 17, hitMH, expMH) or 0)
   local mhList, ohList, twoList = {}, {}, {}
   -- Maniement de deux armes : même règle que la recherche en jeu (Items.lua)
   local canDW = self.CanDW and self:CanDW() or false
@@ -220,11 +223,11 @@ function ns:ComputeBestSet(key)
   local bestPair, bestPairScore = nil, -1
   for _, m in ipairs(mhList) do
     local ms = weaponScore(m, 16)
-    local mHit = self:HitOf(m.link)
+    local mHit, mExp = self:HitOf(m.link), self:ExpOf(m.link)
     if ms > bestPairScore then bestPair, bestPairScore = { m, nil }, ms end
     for _, o in ipairs(ohList) do
       if o.id ~= m.id then
-        local total = ms + weaponScore(o, 17, mHit)
+        local total = ms + weaponScore(o, 17, mHit, mExp)
         if total > bestPairScore then bestPair, bestPairScore = { m, o }, total end
       end
     end

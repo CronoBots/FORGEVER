@@ -5731,6 +5731,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["et dépôt"] = "and deposit",
   ["ex aequo entre les sources, départagé par les stats"] = "tied between the sources, decided by stats",
   ["exalté"] = "exalted",
+  ["exp / exptank <n> : changer l'objectif d'expertise (%, 0 = aucun"] = "exp / exptank <n>: change the expertise goal (%, 0 = none",
   ["expertise : préréglages WoWSims Forever"] = "expertise: WoWSims Forever presets",
   ["expertise : préréglages WoWSims Forever (2026-12-08"] = "expertise: WoWSims Forever presets (2026-12-08",
   ["exporter les poids au format Pawn (import : /wfo import ( Pawn: v1"] = "export the weights in Pawn format (import: /wfo import ( Pawn: v1",

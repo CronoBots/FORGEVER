@@ -1483,6 +1483,7 @@ function ns:InvalidateCaches(what)
   if what == nil or what == "equip" or what == "level" or what == "profil" then
     wipe(self.ratingCache)
     self.hitCache = nil
+    self.expCache = nil
     self._equipped = nil
   end
   if what == nil or what == "profil" then self._detected = nil; self._classKeys = nil end
@@ -1619,6 +1620,54 @@ function ns:HitOf(link)
   return (t and t.HIT) or 0
 end
 
+---------------------------------------------------------------------------
+-- Objectif d'expertise (24/12/2026). L'expertise retire de l'esquive (et de la parade, de face) à la cible ; au-delà de
+-- ce que la cible a, elle ne sert plus. Contre un boss (3 niveaux de plus), d'après le code de WoWSims Forever
+-- (sim/core/target.go et spell_result.go, révision 4226019 du 23/12/2026) : esquive 6,5 %, parade 14 % ; 10 points
+-- d'expertise = 1 %. Qui frappe de dos vise donc 6,5 % ; un tank, de face, 14 %. Réglable : /wfo cap exp 6.5,
+-- /wfo cap exptank 14 (0 = aucun objectif). Comme pour le toucher, l'expertise au-delà de l'objectif ne compte plus
+-- dans la note d'un objet.
+---------------------------------------------------------------------------
+function ns:ExpOf(link)
+  if not link then return 0 end
+  local t = self:GetItemStatTable(link)
+  return (t and t.EXP) or 0
+end
+-- L'objectif (en %) de cette spé, ou nil : spé qui ne compte pas l'expertise, ou objectif coupé
+function ns:ExpCap(profile, w)
+  if type(profile) ~= "table" or profile.dps ~= "melee" then return nil end
+  if not w then
+    for k, p in pairs(ns.PROFILES) do if p == profile then w = self:GetWeights(k) break end end
+  end
+  if not (w and isNum(w.EXP) and w.EXP ~= 0) then return nil end
+  local caps = self.db and self.db.caps
+  local cap = caps and caps[profile.threat and "exptank" or "exp"]
+  return isNum(cap) and cap > 0 and cap or nil
+end
+-- Ton expertise : en points d'objet et en %. Ce que dit le jeu (talents et race compris), au moins ce que porte ton
+-- équipement.
+function ns:GetCurrentExp()
+  local c = self.expCache
+  if c then return c.rating, c.pct end
+  local rpp = self:RatingPerPercent("EXP")
+  local gear = 0
+  for _, l in pairs(self:Equipped().links) do gear = gear + self:ExpOf(l) end
+  local pct
+  if GetExpertisePercent then
+    local ok, a = pcall(GetExpertisePercent)
+    if ok and isNum(a) then pct = a end
+  end
+  if not pct and GetCombatRatingBonus and isNum(_G.CR_EXPERTISE) then
+    local ok, a = pcall(GetCombatRatingBonus, _G.CR_EXPERTISE)
+    if ok and isNum(a) then pct = a end
+  end
+  pct = max(pct or 0, gear / rpp)
+  local rating = pct * rpp
+  if InCombatLockdown and InCombatLockdown() then self._combatScored = true
+  else self.expCache = { rating = rating, pct = pct } end
+  return rating, pct
+end
+
 -- Poids d'un point de PROC (dégâts par seconde d'un effet d'objet) pour une spé : celui du DPS d'arme, ou à défaut
 -- 14 points de puissance d'attaque (1 DPS). 0 quand l'effet ne partirait pas : lanceur de sorts, druide, objet de
 -- mêlée pour qui tire, arme à distance pour qui frappe ; 0 aussi quand l'option est coupée.
@@ -1639,8 +1688,9 @@ function ns:ScoreItem(link, opts)
   opts = opts or EMPTY
   local key = opts.profileKey or self:GetProfileKey()
   local rh = opts.replacedHit or 0
+  local rexp = opts.replacedExp or 0
   if scoreGen ~= self.valGen then wipe(scoreCache); scoreGen = self.valGen; scoreCount = 0 end
-  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "")
+  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "") .. (rexp ~= 0 and ("\1" .. rexp) or "")
   local hit = scoreCache[ck]
   if hit then return hit, itemStats[link] end
 
@@ -1676,6 +1726,13 @@ function ns:ScoreItem(link, opts)
         local current = self:GetCurrentHit(profile.hit)
         local room = max(0, capRating - (current - rh))
         v = min(val, room)
+      elseif stat == "EXP" and not opts.intrinsic then
+        -- Expertise : seule la part sous l'objectif compte (voir ns:ExpCap)
+        local capPct = self:ExpCap(profile, w)
+        if capPct then
+          local room = max(0, capPct * self:RatingPerPercent("EXP") - (self:GetCurrentExp() - rexp))
+          v = min(val, room)
+        end
       end
       if ns.PERCENT_STATS[stat] then
         weight = weight / self:RatingPerPercent(stat)
@@ -1814,7 +1871,7 @@ function ns:GainPct(gain, old, key)
   if not typical[key] then
     local s, n = 0, 0
     for slot, l in pairs(e.links) do
-      local v = self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(l), profileKey = key })
+      local v = self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(l), replacedExp = self:ExpOf(l), profileKey = key })
       if ns.isNum(v) and v > 0 then s, n = s + v, n + 1 end
     end
     typical[key] = n > 0 and s / n or 0
@@ -1852,7 +1909,7 @@ function ns:UpgradeContext(id)
   local profile = self:GetProfile()
   if not profile.hit then return nil end
   if math.abs(self:SetDelta(link, slots, key) or 0) > 0.05 then return nil end
-  local real = self:ScoreItem(cur, { slot = slots[1], replacedHit = self:HitOf(cur), profileKey = key })
+  local real = self:ScoreItem(cur, { slot = slots[1], replacedHit = self:HitOf(cur), replacedExp = self:ExpOf(cur), profileKey = key })
   if not (ns.isNum(real) and real < iw - 0.05) then return nil end
   return "Dans l'absolu, ta pièce vaut plus que celle-ci ; celle-ci rapporte plus seulement parce que ton toucher dépasse déjà le plafond et qu'une partie du toucher de ta pièce est perdue."
 end
@@ -1873,7 +1930,7 @@ function ns:CompareRaw(link, key)
   local function twin(l) return l ~= nil and (l == link or d ~= nil and d.unique and tonumber(tostring(l):match("item:(%d+)")) == id) end
   local function score(l, slot, replaced)
     if not l then return 0 end
-    return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), profileKey = key }) or 0
+    return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), replacedExp = self:ExpOf(replaced), profileKey = key }) or 0
   end
 
   if slots and #slots == 1 then
@@ -1897,7 +1954,7 @@ function ns:CompareRaw(link, key)
     local mh, oh = eq(16), eq(17)
     local old = score(mh, 16, mh) + score(oh, 17, oh)
     local repHit = self:HitOf(mh) + self:HitOf(oh)
-    local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit, profileKey = key }) or 0) + self:SetDelta(link, { 16, 17 }, key)
+    local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit, replacedExp = self:ExpOf(mh) + self:ExpOf(oh), profileKey = key }) or 0) + self:SetDelta(link, { 16, 17 }, key)
     return new, old, "deux mains"
   elseif ns.MH_LOCS[equipLoc] then
     local mh, oh = eq(16), eq(17)

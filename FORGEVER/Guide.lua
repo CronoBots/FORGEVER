@@ -120,7 +120,7 @@ function ns:EquippedScore(key)
   local s = 0
   for slot = 1, 18 do
     local l = e.links[slot]
-    if l then s = s + (self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(l), profileKey = key }) or 0) end
+    if l then s = s + (self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(l), replacedExp = self:ExpOf(l), profileKey = key }) or 0) end
   end
   for sid, n in pairs(e.sets) do s = s + self:SetBonusValue(sid, n, key) end
   return s

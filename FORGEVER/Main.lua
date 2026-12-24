@@ -466,6 +466,7 @@ local HELP = {
   "|cffffd100/wfo poids|r : éditer les poids",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 … : importer des poids",
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
+  "|cffffd100/wfo cap|r exp / exptank <n> : changer l'objectif d'expertise (%, 0 = aucun)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo maitre|r : sorts à apprendre chez ton maître de classe (et leur coût)",
   "|cffffd100/wfo harmo|r : harmonisations et clés, chaîne de quêtes étape par étape",
@@ -911,7 +912,11 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     if kind and ns.DEFAULT_CAPS[kind] and tonumber(val) then
       ns.db.caps[kind] = tonumber(val)
       ns:InvalidateCaches("equip")
-      ns.Print("Plafond de toucher " .. kind .. " : " .. val .. " %")
+      if kind == "exp" or kind == "exptank" then
+        ns.Print(ns.FrEn("Objectif d'expertise", "Expertise goal") .. (kind == "exptank" and ns.FrEn(" (tank)", " (tank)") or "") .. " : " .. val .. " %")
+      else
+        ns.Print("Plafond de toucher " .. kind .. " : " .. val .. " %")
+      end
       ns:RefreshUI()
     else
       ns.Print(string.format("Plafonds actuels : mêlée %s %%, distance %s %%, sorts %s %%. Ex. : /wfo cap spell 16",

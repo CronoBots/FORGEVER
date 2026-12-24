@@ -80,7 +80,7 @@ local function candidates(self, key, slot, group, style, idx, mins)
     local s = self:ScoreItem(link, { slot = slot, profileKey = key, intrinsic = true })
     if not isNum(s) then return end
     seen[id] = true
-    local c = { id = id, link = link, s = s, hit = self:HitOf(link), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil,
+    local c = { id = id, link = link, s = s, hit = self:HitOf(link), exp = self:ExpOf(link), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil,
       two = ns.TWOH_LOCS[loc or ""] and true or nil, loc = loc }
     if mins then
       c.m = {}
@@ -131,11 +131,12 @@ local function candidates(self, key, slot, group, style, idx, mins)
 end
 
 -- Total d'un choix { [emplacement] = candidat } : notes, moins le toucher au-delà du plafond, plus les bonus d'ensemble
-local function total(self, key, pick, hitRoom, hitW, mins)
+local function total(self, key, pick, hitRoom, hitW, mins, ex)
   local s, hit, sets, ids = 0, 0, nil, nil
+  local exp = 0
   local got = mins and {}
   for _, c in pairs(pick) do
-    s = s + c.s; hit = hit + c.hit
+    s = s + c.s; hit = hit + c.hit; exp = exp + (c.exp or 0)
     if got and c.m then for k, v in pairs(c.m) do got[k] = (got[k] or 0) + v end end
     if c.set then
       sets = sets or {}; ids = ids or {}
@@ -143,11 +144,13 @@ local function total(self, key, pick, hitRoom, hitW, mins)
     end
   end
   if hitRoom and hit > hitRoom then s = s - (hit - hitRoom) * hitW end
+  -- (l'expertise au-delà de l'objectif ne compte pas non plus)
+  if ex and exp > ex.room then s = s - (exp - ex.room) * ex.w end
   if sets then for sid, n in pairs(sets) do s = s + self:SetBonusValue(sid, n, key) end end
   -- (la note sans le coût des minimums, puis ce coût : le choix se fait sur la différence)
   local cost = 0
   if mins then for k, need in pairs(mins) do local g = got[k] or 0; if g < need then cost = cost + (need - g) / need * MIN_COST end end end
-  return s, hit, sets, cost, got
+  return s, hit, sets, cost, got, exp
 end
 
 -- Le toucher : place sous le plafond pour l'équipement (plafond moins ce qui ne vient pas des pièces), et ce que
@@ -165,6 +168,19 @@ local function hitInfo(self, key)
   return math.max(0, cap - base), w.HIT / rpp, cap, base, rpp
 end
 
+-- Expertise : la place sous l'objectif hors équipement, et ce que vaut un point ; nil sans objectif pour cette spé
+local function expInfo(self, key)
+  local profile, w = ns.PROFILES[key], self:GetWeights(key)
+  local capPct = self.ExpCap and self:ExpCap(profile, w)
+  local rpp = self:RatingPerPercent("EXP")
+  if not (capPct and isNum(rpp) and rpp > 0) then return nil end
+  local gear = 0
+  for _, l in pairs(self:Equipped().links) do gear = gear + self:ExpOf(l) end
+  local base = math.max(0, (self:GetCurrentExp() or 0) - gear)
+  local cap = capPct * rpp
+  return { room = math.max(0, cap - base), w = w.EXP / rpp, cap = cap, base = base, rpp = rpp }
+end
+
 local cache
 -- { rows = { { slot, group, id, link, worn (déjà porté), score } }, total, worn (total de ton équipement, même calcul),
 --   gain, pct, hit = { gear, base, cap, rpp }, sets = { { id, n, value } }, key }
@@ -180,6 +196,7 @@ function ns:BestFullSet(key)
   local groups = {}
   for _, g in ipairs(ns.ITEM_GROUPS) do groups[g.key] = g end
   local room, hitW, cap, base, rpp = hitInfo(self, key)
+  local ex = expInfo(self, key)
   local mins = self:GearMins(key)
 
   local cands, lockedSlot = {}, {}
@@ -192,7 +209,7 @@ function ns:BestFullSet(key)
     for sl, c in pairs(pick) do if sl ~= except and c.id == id then return true end end
     return false
   end
-  local function value() local s, _, _, cost = total(self, key, pick, room, hitW, mins); return s - cost end
+  local function value() local s, _, _, cost = total(self, key, pick, room, hitW, mins, ex); return s - cost end
 
   -- Départ : le mieux noté de chaque emplacement
   for _, sg in ipairs(SLOTS) do
@@ -257,7 +274,7 @@ function ns:BestFullSet(key)
 
   -- Résultat, et ton équipement mesuré de la même façon
   local e = self:Equipped()
-  local sum, hit, sets, _, got = total(self, key, pick, room, hitW, mins)
+  local sum, hit, sets, _, got, expGot = total(self, key, pick, room, hitW, mins, ex)
   local wornPick = {}
   for _, sg in ipairs(SLOTS) do
     local sl = sg[1]
@@ -266,13 +283,13 @@ function ns:BestFullSet(key)
     if l and id then
       local s = self:ScoreItem(l, { slot = sl, profileKey = key, intrinsic = true })
       if isNum(s) then
-        local wc = { id = id, s = s, hit = self:HitOf(l), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil }
+        local wc = { id = id, s = s, hit = self:HitOf(l), exp = self:ExpOf(l), set = ns.ITEM_SET and ns.ITEM_SET[id] or nil }
         if mins then wc.m = {}; for k in pairs(mins) do wc.m[k] = minStat(self, l, id, k) end end
         wornPick[sl] = wc
       end
     end
   end
-  local wornSum, _, _, _, wornGot = total(self, key, wornPick, room, hitW, mins)
+  local wornSum, _, _, _, wornGot = total(self, key, wornPick, room, hitW, mins, ex)
   local res = { key = key, rows = {}, total = sum, worn = wornSum, gain = sum - wornSum,
     pct = wornSum > 0 and (sum - wornSum) / wornSum * 100 or nil, sets = {}, changes = 0 }
   for _, sg in ipairs(SLOTS) do
@@ -288,6 +305,7 @@ function ns:BestFullSet(key)
     end
   end
   if room then res.hit = { gear = hit, base = base, cap = cap, rpp = rpp, over = math.max(0, hit - room) } end
+  if ex then res.exp = { gear = expGot, base = ex.base, cap = ex.cap, rpp = ex.rpp, over = math.max(0, expGot - ex.room) } end
   for sid, n in pairs(sets or {}) do
     local v = self:SetBonusValue(sid, n, key)
     if n >= 2 and v > 0 then res.sets[#res.sets + 1] = { id = sid, n = n, value = v } end

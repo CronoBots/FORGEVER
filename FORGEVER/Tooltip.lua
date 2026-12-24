@@ -204,6 +204,23 @@ local function BuildLines(link, short)
         or string.format("Toucher : |cffffd100%.1f %% utile sur %.1f %%|r", useful, itemPct),
       string.format("%stu es à %.1f / %g %%|r", GREY, curPct or 0, cap) }
   end
+  -- Expertise : pareil, la part utile sous l'objectif
+  local expStat = (ns:GetItemStatTable(link) or {}).EXP
+  local expCap = ns.isNum(expStat) and expStat > 0 and ns.ExpCap and ns:ExpCap(profile) or nil
+  if expCap then
+    local per = ns:RatingPerPercent("EXP")
+    per = per > 0 and per or 1
+    local _, curPct = ns:GetCurrentExp()
+    local itemPct = expStat / per
+    local eq, removed = ns:Equipped().links, 0
+    if where == "deux mains" then removed = ns:ExpOf(eq[16]) + ns:ExpOf(eq[17])
+    else for sl, nm in pairs(ns.SLOT_NAMES) do if nm == where then removed = ns:ExpOf(eq[sl]) end end end
+    local without = (curPct or 0) - (worn and itemPct or removed / per)
+    local useful = math.max(0, math.min(itemPct, expCap - without))
+    lines[#lines + 1] = { useful >= itemPct - 0.05 and string.format(ns.FrEn("Expertise : |cff40ff40%.1f %% utile|r", "Expertise: |cff40ff40%.1f%% useful|r"), useful)
+        or string.format(ns.FrEn("Expertise : |cffffd100%.1f %% utile sur %.1f %%|r", "Expertise: |cffffd100%.1f%% useful of %.1f%%|r"), useful, itemPct),
+      string.format(ns.FrEn("%stu es à %.1f / %g %%|r", "%syou are at %.1f / %g%%|r"), GREY, curPct or 0, expCap) }
+  end
 
   -- Objet porté : prochaine amélioration disponible en jeu ; sinon, le meilleur objet de l'emplacement
   local nextUp

@@ -1203,7 +1203,7 @@ function ns:BisFloor(link, key, opts)
     -- (rangées par valeur brute, que les conditions ne font que baisser : rien de mieux plus loin)
     if not x.bis then
       if x.s <= best then break end
-      local s = self:ScoreItem("wfo:" .. x.id, { slot = opts.slot, replacedHit = opts.replacedHit, profileKey = key })
+      local s = self:ScoreItem("wfo:" .. x.id, { slot = opts.slot, replacedHit = opts.replacedHit, replacedExp = opts.replacedExp, profileKey = key })
       if ns.isNum(s) and s > best then best = s end
     end
   end
@@ -1485,8 +1485,8 @@ function ns:BestInGame(n, key, all)
               -- arme à une main : comparée à l'arme de l'emplacement du groupe (main droite ou main gauche)
               local sl = g.slots[1]
               local cur = e.links[sl]
-              new = (self:ScoreItem(ref, { slot = sl, replacedHit = self:HitOf(cur), profileKey = key }) or 0) + self:SetDelta(ref, { sl }, key)
-              old = cur and (self:ScoreItem(cur, { slot = sl, replacedHit = self:HitOf(cur), profileKey = key }) or 0) or 0
+              new = (self:ScoreItem(ref, { slot = sl, replacedHit = self:HitOf(cur), replacedExp = self:ExpOf(cur), profileKey = key }) or 0) + self:SetDelta(ref, { sl }, key)
+              old = cur and (self:ScoreItem(cur, { slot = sl, replacedHit = self:HitOf(cur), replacedExp = self:ExpOf(cur), profileKey = key }) or 0) or 0
             else
               new, old = self:CompareToEquipped(ref, key)
             end
