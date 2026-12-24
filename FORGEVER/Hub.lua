@@ -1704,6 +1704,35 @@ local function itemDetail(d)
     for _, sl in ipairs(slots) do if ns:Equipped().links[sl] then any = true end end
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
+  -- (24/12/2026, « comment savoir pour quelle classe c'est un BiS ? ») les classes et spés qui mettent l'objet dans
+  -- leurs cinq premiers, d'après les guides : avant raid, puis avec le butin de raid. Toutes les classes, ici.
+  if db and id and ns.BisSpecs then
+    local any = false
+    for _, which in ipairs({ "pre", "raid" }) do
+      local okB, rows = pcall(ns.BisSpecs, ns, id, which)
+      if okB and type(rows) == "table" and #rows > 0 then
+        local groups, at = {}, {}
+        for _, x in ipairs(rows) do
+          local k = x.class .. x.rank
+          local g = at[k]
+          if not g then g = { class = x.class, rank = x.rank, specs = {} }; at[k] = g; groups[#groups + 1] = g end
+          if x.spec then g.specs[#g.specs + 1] = x.spec end
+        end
+        local out = {}
+        for _, g in ipairs(groups) do
+          local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class]
+          local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"
+          local cls = g.class
+          for _, p in pairs(ns.PROFILES) do if p.class == g.class then cls = ns.Tr(p.name):match("^(.-)%s*–") or cls break end end
+          out[#out + 1] = "|cff" .. hex .. cls .. (#g.specs > 0 and (" · " .. table.concat(g.specs, ", ")) or "") .. "|r " .. GREY
+            .. (g.rank == 1 and ns.FrEn("(le meilleur)", "(the best)") or string.format(ns.FrEn("(%de)", "(#%d)"), g.rank)) .. "|r"
+        end
+        info.lines[#info.lines + 1] = { which == "raid" and "En tête avec le raid" or "En tête avant raid", table.concat(out, "\n"), block = true }
+        any = true
+      end
+    end
+    if not any then info.lines[#info.lines + 1] = { "En tête pour", GREY .. ns.Tr("Aucune spé ne le met dans ses cinq premiers.") .. "|r", block = true } end
+  end
   -- (24/12/2026) effet chiffré : dit ce qui est compté dans la note, pour la spé suivie
   local fxv = db and db.stats and db.stats.PROC
   if ns.isNum(fxv) and fxv > 0 then
