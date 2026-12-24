@@ -417,25 +417,29 @@ do
     end
     return false
   end
+  -- (24/12/2026, capture en jeu : changer la couleur du fond du jeu ne suffisait pas, son dessin est lui-même
+  -- translucide. Un aplat à nous est posé dessous, à l'intérieur de la bordure, le temps que l'infobulle est chez nous.)
+  local plates = setmetatable({}, { __mode = "k" })
   local function restore(tip)
-    local c = saved[tip]
-    if not c then return end
     saved[tip] = nil
-    local nine = tip.NineSlice
-    if type(nine) == "table" and nine.SetCenterColor then pcall(nine.SetCenterColor, nine, c[1], c[2], c[3], c[4]) end
+    local p = plates[tip]
+    if p then p:Hide() end
   end
   local function solid(tip)
     local okO, mine = pcall(ours, tip)
     if not (okO and mine) then return restore(tip) end
-    local nine = tip.NineSlice
-    if type(nine) ~= "table" or not (nine.GetCenterColor and nine.SetCenterColor) then return end
-    local ok, r, g, b, a = pcall(nine.GetCenterColor, nine)
-    if not (ok and ns.isNum(r) and ns.isNum(g) and ns.isNum(b)) then return end
-    a = ns.isNum(a) and a or 1
-    if a >= 1 then return end
-    saved[tip] = saved[tip] or { r, g, b, a }
-    pcall(nine.SetCenterColor, nine, r, g, b, 1)
+    local p = plates[tip]
+    if not p then
+      if not tip.CreateTexture then return end
+      p = tip:CreateTexture(nil, "BACKGROUND", nil, -8)
+      p:SetPoint("TOPLEFT", 3, -3); p:SetPoint("BOTTOMRIGHT", -3, 3)
+      p:SetColorTexture(0.03, 0.03, 0.07, 1)
+      plates[tip] = p
+    end
+    p:Show()
+    saved[tip] = true
   end
+  ns._SolidTipPlate = function(tip) return plates[tip] end -- (tests)
   ns._SolidTip, ns._SolidTipRestore = solid, restore -- (tests)
   for _, name in ipairs({ "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
     local tip = rawget(_G, name)
