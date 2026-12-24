@@ -324,6 +324,17 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag", "armoryView" }) do ns.db[k] = nil end
     if ns.db.opts then ns.db.opts.devShots, ns.db.opts.ahAutoScan = nil, nil end
     ns.db.bgChat = nil -- (relevé du chat fermé en match, retiré avec les messages d'un clic, 22/12/2026)
+    -- (les objets écartés du 24/12/2026 étaient rangés sous le nom de cet ancien relevé : déplacés avant de l'effacer)
+    if type(ns.db.blocked) == "table" then
+      for k, t in pairs(ns.db.blocked) do
+        local ok = type(k) == "string" and type(t) == "table" and next(t) ~= nil
+        if ok then for id, v in pairs(t) do if not (ns.isNum(id) and v == true) then ok = false end end end
+        if ok then
+          ns.db.itemsOff = type(ns.db.itemsOff) == "table" and ns.db.itemsOff or {}
+          if type(ns.db.itemsOff[k]) ~= "table" then ns.db.itemsOff[k] = t end
+        end
+      end
+    end
     ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
     pcall(ns.PruneSavedData, ns)
     -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion

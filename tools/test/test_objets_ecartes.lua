@@ -21,7 +21,7 @@ check("au départ : pas écarté", not ns:IsBlocked(id) and next(ns:Blocked()) =
 
 -- Écarté
 ns:SetBlocked(id, true)
-check("écarté : noté pour ce personnage", ns:IsBlocked(id) and ns.db.blocked[ns.charKey][id] == true)
+check("écarté : noté pour ce personnage", ns:IsBlocked(id) and ns.db.itemsOff[ns.charKey][id] == true)
 check("écarté : plus de rang", ns:SlotRank(ref) == nil, tostring(ns:SlotRank(ref)))
 check("écarté : plus de gain", ns:UpgradeGain(ref) == nil)
 check("écarté : plus proposé", not proposed(ns:BestInGame(40)))
@@ -64,5 +64,49 @@ check("numéro invalide : rien d'ajouté", ns:Blocked()["x"] == nil)
 check("sans numéro : pas écarté, sans erreur", ns:IsBlocked(nil) == false)
 ns:SetBlocked(id, false)
 check("fin : liste vide", next(ns:Blocked()) == nil)
+
+-- Tout un boss, tout un donjon (24/12/2026)
+do
+  local bid, zid, npc
+  for _, x in ipairs(flat(ns:BestInGame(60))) do
+    local d = ns.DBItem(x)
+    local kind, z, n = ns.ParseSource(d and d.src)
+    if kind == "d" and z ~= "" and n ~= "" and not bid then bid, zid, npc = x, z, n end
+  end
+  check("un objet de boss parmi les propositions", bid ~= nil)
+  local bref = "wfo:" .. tostring(bid)
+  check("au départ : conseillé", not ns:IsBlocked(bid) and not ns:IsSourceBlocked(zid, npc) and ns.isNum(ns:SlotRank(bref)))
+  ns:SetSourceBlocked(zid, npc, true)
+  check("boss écarté : son butin n'est plus conseillé", ns:IsBlocked(bid) and ns:IsSourceBlocked(zid, npc) and ns:SlotRank(bref) == nil and ns:UpgradeGain(bref) == nil)
+  check("boss écarté : la liste des objets ne change pas", next(ns:Blocked()) == nil)
+  check("boss écarté : un autre boss du donjon reste conseillé", not ns:IsSourceBlocked(zid, "999999"))
+  local mine = ns.charKey
+  ns.charKey = "Autre Perso-"
+  check("boss écarté : pas pour un autre personnage", not ns:IsBlocked(bid))
+  ns.charKey = mine
+  ns:SetSourceBlocked(zid, npc, false)
+  check("boss remis : de nouveau conseillé", not ns:IsBlocked(bid) and ns.isNum(ns:SlotRank(bref)) and next(ns:BlockedSources()) == nil)
+  ns:SetSourceBlocked(zid, nil, true)
+  check("donjon écarté : tout son butin sort", ns:IsBlocked(bid) and ns:IsSourceBlocked(zid, npc) and ns:IsSourceBlocked(zid, "999999"))
+  -- Le menu du clic droit
+  local picked
+  local entries, pick = ns._BossAsideMenu(WFOHubFrame or UIParent, zid, npc)
+  check("menu : deux choix, le donjon coché", #entries == 2 and entries[2].on == true and entries[1].on == false and entries[2][2]:find("de nouveau", 1, true) ~= nil, entries[2][2])
+  pick("all")
+  check("menu : le donjon est remis", not ns:IsBlocked(bid) and next(ns:BlockedSources()) == nil)
+  entries, pick = ns._BossAsideMenu(WFOHubFrame or UIParent, zid, npc)
+  pick("boss")
+  check("menu : le boss est écarté", ns:IsBlocked(bid) and ns:BlockedSources()[ns.SourceKey(zid, npc)] == true)
+  ns:SetSourceBlocked(zid, npc, false)
+  check("sans zone : rien, sans erreur", ns:IsSourceBlocked(nil) == false and ns:SetSourceBlocked(nil, nil, true) == nil and next(ns:BlockedSources()) == nil)
+end
+-- Les objets écartés survivent à la connexion (ils étaient effacés à chaque /reload : rangés sous le nom d'un ancien relevé)
+ns:SetBlocked(id, true)
+ns.db.blocked = { ["Vieux Perso-"] = { [4242] = true }, releve = { texte = "ancien" }, ["Autre-"] = { [1] = "x" } }
+FireEvent("PLAYER_LOGIN"); RunTimers()
+check("connexion : les objets écartés sont toujours là", ns:IsBlocked(id))
+check("connexion : ceux rangés sous l'ancien nom sont repris, pas l'ancien relevé", ns.db.blocked == nil and ns.db.itemsOff["Vieux Perso-"] and ns.db.itemsOff["Vieux Perso-"][4242] == true
+  and ns.db.itemsOff["releve"] == nil and ns.db.itemsOff["Autre-"] == nil)
+ns:SetBlocked(id, false)
 print(fails == 0 and "OBJETS ÉCARTÉS : TOUT OK" or (fails .. " échec(s)"))
 if fails > 0 then error(fails .. " échec(s)") end

@@ -888,6 +888,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ces 7 derniers jours"] = "Last 7 days",
   ["Ces butins n'ouvrent pas la fenêtre « Tes sacs sont pleins"] = "This loot does not open the \"Your bags are full",
   ["Ces objets ne te sont plus conseillés. × : de nouveau conseillé."] = "These items are no longer advised to you. ×: advised again.",
+  ["Ces objets ne te sont plus conseillés. × : de nouveau conseillé. Pour tout un boss ou un donjon : clic droit sur le boss, page Donjons."] = "These items are no longer advised to you. ×: advised again. For a whole boss or dungeon: right-click the boss, Dungeons page.",
   ["Ces sorts de tes barres existent à un rang plus élevé. La croix garde le rang actuel"] = "These spells on your bars have a higher rank available. The cross keeps the current rank",
   ["Ces sorts ne te sont plus proposés au nouveau rang. × : de nouveau proposé"] = "These spells are no longer offered at the new rank. ×: offered again",
   ["Cet objet n'est pas reconnu."] = "This item isn't recognized.",

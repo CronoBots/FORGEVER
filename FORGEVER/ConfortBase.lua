@@ -271,7 +271,7 @@ ns.CONFORT_LISTS = {
     remove = function(id) stock()[id] = nil end,
     amount = function(id, n) if n then stock()[id] = math.max(1, math.min(9999, n)) end return stock()[id] end },
   -- (24/12/2026) objets écartés de tes conseils d'équipement (Core.lua, ns:SetBlocked)
-  blocked = { title = "Objets écartés", hint = "Ces objets ne te sont plus conseillés. × : de nouveau conseillé.", empty = "Aucun objet. Ouvre la fiche d'un objet et choisis « Ne plus me le conseiller ».",
+  blocked = { title = "Objets écartés", hint = "Ces objets ne te sont plus conseillés. × : de nouveau conseillé. Pour tout un boss ou un donjon : clic droit sur le boss, page Donjons.", empty = "Aucun objet. Ouvre la fiche d'un objet et choisis « Ne plus me le conseiller ».",
     ids = function() return ns:Blocked() end,
     add = function(id) ns:SetBlocked(id, true); if ns.RefreshHub then ns:RefreshHub() end end,
     remove = function(id) ns:SetBlocked(id, false); if ns.RefreshHub then ns:RefreshHub() end end },

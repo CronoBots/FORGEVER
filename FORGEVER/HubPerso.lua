@@ -3323,6 +3323,22 @@ local function instLine(v, i)
   return c
 end
 
+-- Clic droit sur un boss : écarter son butin, ou celui de tout le donjon, de tes conseils (Core.lua, ns:SetSourceBlocked)
+function ns._BossAsideMenu(anchor, zid, npc)
+  local bossOff, allOff = ns:BlockedSources()[ns.SourceKey(zid, npc)] == true, ns:BlockedSources()[ns.SourceKey(zid)] == true
+  local entries = {
+    { "boss", bossOff and ns.FrEn("Me conseiller de nouveau le butin de ce boss", "Advise this boss's loot again") or ns.FrEn("Ne plus me conseiller le butin de ce boss", "Stop advising this boss's loot"), on = bossOff },
+    { "all", allOff and ns.FrEn("Me conseiller de nouveau le butin de ce donjon", "Advise this dungeon's loot again") or ns.FrEn("Ne plus me conseiller le butin de tout ce donjon", "Stop advising this whole dungeon's loot"), on = allOff },
+  }
+  local function pick(k)
+    if k == "boss" then ns:SetSourceBlocked(zid, npc, not bossOff) else ns:SetSourceBlocked(zid, nil, not allOff) end
+    local off = (k == "boss" and not bossOff) or (k == "all" and not allOff)
+    ns.Notice(off and ns.FrEn("Ce butin n'est plus conseillé.", "This loot is no longer advised.") or ns.FrEn("Ce butin est de nouveau conseillé.", "This loot is advised again."))
+    ns:RefreshHub()
+  end
+  openChoiceMenu(anchor, entries, pick)
+  return entries, pick -- (tests)
+end
 local function bossRow(v, i)
   local r = v.bossRows[i]
   if r then return r end
@@ -3335,9 +3351,20 @@ local function bossRow(v, i)
   r.rare = r:CreateTexture(nil, "OVERLAY"); r.rare:SetSize(19, 19); r.rare:SetPoint("CENTER", r.ring, "TOPRIGHT", -6, -6); r.rare:SetAtlas(ns.RARE_ATLAS); r.rare:Hide()
   r.name = text(r, "GameFontHighlight", 13, "medium"); r.name:SetPoint("TOPLEFT", r.ring, "TOPRIGHT", 10, -3); r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
-  r:SetScript("OnEnter", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end end)
-  r:SetScript("OnLeave", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)) end end)
-  r:SetScript("OnClick", function(self) hub.instBoss = self.npc; hub.lootOff = 0; ns:ShowHub("instances") end)
+  r:SetScript("OnEnter", function(self)
+    if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end
+    if GameTooltip and self.zid then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(ns.FrEn("Clic droit : écarter ce butin de tes conseils, ou le remettre", "Right-click: set this loot aside from your advice, or bring it back"), 0.75, 0.75, 0.78, true)
+      GameTooltip:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)) end; if GameTooltip then GameTooltip:Hide() end end)
+  pcall(r.RegisterForClicks, r, "LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self, button)
+    if button == "RightButton" and self.zid then return ns._BossAsideMenu(self, self.zid, self.npc) end
+    hub.instBoss = self.npc; hub.lootOff = 0; ns:ShowHub("instances")
+  end)
   v.bossRows[i] = r
   return r
 end
@@ -3791,7 +3818,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     n = n + 1
     local r = bossRow(v, n)
     r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -26 - (n - 1) * (rh + 4))
-    r.npc, r.sel = g.npc, g == sel
+    r.npc, r.sel, r.zid = g.npc, g == sel, zid
     local ups, bestX = 0, nil
     for _, x in ipairs(g.items) do
       if x.wear and x.gain > 0.05 then ups = ups + 1 end
@@ -3808,6 +3835,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     local head = (bi and bi.side and ((ns.BossOtherSide(g.npc) and "|cffff6060" or "|cffffb347") .. ns.BossRank(g.npc) .. "|r · ") or "")
       .. (bi and bi.level and (ns.FrEn("niv. ", "lvl ") .. bi.level .. " · ") or "")
     r.sub:SetText(head .. string.format("%s%d objet%s%s", rare and "Boss rare · " or "", #g.items, #g.items > 1 and "s" or "", ups > 0 and string.format(" · |cff59ff70%d pour toi|r", ups) or "")
+      .. (ns:IsSourceBlocked(zid, g.npc) and ns.FrEn(" · |cffff9060écarté|r", " · |cffff9060set aside|r") or "")
       .. (nr > 0 and (" · " .. nr .. (nr > 1 and " recettes" or " recette")) or "") .. (real == "left" and (" · " .. COIN) or ""))
     r.sub:SetTextColor(rgb(s.muted))
     pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))

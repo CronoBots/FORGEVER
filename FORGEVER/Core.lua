@@ -1967,17 +1967,54 @@ end
 -- Objets écartés (24/12/2026, « liste noire ») : un objet que tu ne veux pas (introuvable, trop cher, pas ton goût) sort de
 -- tes conseils : plus de rang, plus de gain, plus de flèche, plus proposé dans les listes. Par personnage. Rien n'est
 -- supprimé : la fiche de l'objet et Réglages › Équipement le remettent.
-function ns:Blocked()
+-- Rangés dans WFO_DB.itemsOff (le premier nom, « blocked », était celui d'un ancien relevé effacé à chaque connexion :
+-- les objets écartés repartaient au /reload ; corrigé le 24/12/2026, Main.lua les déplace).
+-- Écarter tout un boss ou tout un donjon (24/12/2026) : WFO_DB.sourcesOff[personnage]["d:zone:pnj"] ou ["d:zone"] ; tout
+-- son butin sort des conseils d'un coup, sans toucher à la liste des objets.
+local function charTable(self, name)
   if not (self.db and self.charKey) then return {} end
-  self.db.blocked = type(self.db.blocked) == "table" and self.db.blocked or {}
-  local b = self.db.blocked[self.charKey]
-  if type(b) ~= "table" then b = {}; self.db.blocked[self.charKey] = b end
+  self.db[name] = type(self.db[name]) == "table" and self.db[name] or {}
+  local b = self.db[name][self.charKey]
+  if type(b) ~= "table" then b = {}; self.db[name][self.charKey] = b end
   return b
 end
-function ns:IsBlocked(id)
-  local all = self.db and self.db.blocked
+function ns:Blocked() return charTable(self, "itemsOff") end
+function ns:BlockedSources() return charTable(self, "sourcesOff") end
+-- Clé d'un boss (zone et pnj) ou d'un donjon entier (zone seule)
+function ns.SourceKey(zid, npc) return "d:" .. tostring(zid) .. (npc and (":" .. tostring(npc)) or "") end
+function ns:IsSourceBlocked(zid, npc)
+  local all = self.db and self.db.sourcesOff
   local b = all and self.charKey and all[self.charKey]
-  return b ~= nil and id ~= nil and b[id] == true
+  if not b then return false end
+  return b[ns.SourceKey(zid)] == true or (npc ~= nil and b[ns.SourceKey(zid, npc)] == true) or false
+end
+local srcOff, srcAny -- [objet] = vrai ou faux, refait quand la liste change ; srcAny : au moins un boss ou donjon écarté
+function ns:SetSourceBlocked(zid, npc, on)
+  if not (zid and self.db and self.charKey) then return end
+  self:BlockedSources()[ns.SourceKey(zid, npc)] = on and true or nil
+  srcOff, srcAny = nil, nil
+  self._slotRanks = nil
+  self.valGen = (self.valGen or 0) + 1
+end
+function ns:IsBlocked(id)
+  if id == nil or not (self.db and self.charKey) then return false end
+  local all = self.db.itemsOff
+  local b = all and all[self.charKey]
+  if b and b[id] == true then return true end
+  if srcAny == nil or srcOff == nil or srcOff.who ~= self.charKey then
+    local s = self.db.sourcesOff and self.db.sourcesOff[self.charKey]
+    srcAny, srcOff = (type(s) == "table" and next(s) ~= nil) or false, { who = self.charKey }
+  end
+  if not srcAny then return false end
+  local off = srcOff[id]
+  if off == nil then
+    off = false
+    local d = ns.DBItem and ns.DBItem(id)
+    local kind, zid, npc = ns.ParseSource(d and d.src)
+    if kind == "d" and zid ~= "" then off = self:IsSourceBlocked(zid, npc ~= "" and npc or nil) end
+    srcOff[id] = off
+  end
+  return off
 end
 function ns:SetBlocked(id, on)
   if not ns.isNum(id) or not (self.db and self.charKey) then return end
