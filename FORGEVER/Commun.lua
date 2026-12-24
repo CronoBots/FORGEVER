@@ -399,3 +399,49 @@ do
       function() o.k = to; if to == 0 then o:SetShown(false) end end, to)
   end
 end
+
+---------------------------------------------------------------------------
+-- Infobulle au-dessus d'une fenêtre de l'addon : fond plein. Le fond des infobulles du jeu laisse voir ce qui est
+-- dessous ; sur nos pages pleines de texte, les deux se mélangeaient (captures du 24/12/2026 : onglet BiS, sacs).
+-- Seulement quand l'infobulle vient d'un de nos cadres (« WFO… ») ; ailleurs, et dès qu'elle se ferme, le fond du jeu.
+do
+  local saved = setmetatable({}, { __mode = "k" })
+  local function ours(tip)
+    local o = tip.GetOwner and tip:GetOwner()
+    for _ = 1, 16 do
+      if type(o) ~= "table" then return false end
+      if o ~= tip and saved[o] then return true end -- (infobulle de comparaison : comme celle qu'elle accompagne)
+      local n = o.GetName and o:GetName()
+      if type(n) == "string" and n:find("^WFO") then return true end
+      o = o.GetParent and o:GetParent()
+    end
+    return false
+  end
+  local function restore(tip)
+    local c = saved[tip]
+    if not c then return end
+    saved[tip] = nil
+    local nine = tip.NineSlice
+    if type(nine) == "table" and nine.SetCenterColor then pcall(nine.SetCenterColor, nine, c[1], c[2], c[3], c[4]) end
+  end
+  local function solid(tip)
+    local okO, mine = pcall(ours, tip)
+    if not (okO and mine) then return restore(tip) end
+    local nine = tip.NineSlice
+    if type(nine) ~= "table" or not (nine.GetCenterColor and nine.SetCenterColor) then return end
+    local ok, r, g, b, a = pcall(nine.GetCenterColor, nine)
+    if not (ok and ns.isNum(r) and ns.isNum(g) and ns.isNum(b)) then return end
+    a = ns.isNum(a) and a or 1
+    if a >= 1 then return end
+    saved[tip] = saved[tip] or { r, g, b, a }
+    pcall(nine.SetCenterColor, nine, r, g, b, 1)
+  end
+  ns._SolidTip, ns._SolidTipRestore = solid, restore -- (tests)
+  for _, name in ipairs({ "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
+    local tip = rawget(_G, name)
+    if type(tip) == "table" and tip.HookScript then
+      tip:HookScript("OnShow", function(t) pcall(solid, t) end)
+      tip:HookScript("OnHide", function(t) pcall(restore, t) end)
+    end
+  end
+end
