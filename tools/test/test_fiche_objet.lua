@@ -252,7 +252,75 @@ do
     for _, r in ipairs(rw.data) do if not r.head and r.price then priced = true end end
     check("tri par prix : chaque ligne porte son prix", ns.db.review.sort == "price" and priced == true)
     rw.sort._scripts.OnClick(rw.sort); rw.sort._scripts.OnClick(rw.sort)
+    local CLOCK, realTime = 1000, GetTime
+    GetTime = function() return CLOCK end
+    local function pass(n) CLOCK = CLOCK + n end
+    -- Tri par niveau d'objet
+    local oldInfo = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(id) local a, b, c = oldInfo(id); return a or ("Objet " .. id), b, c or 1, ({ [4866] = 45, [4870] = 12 })[id] or 1 end
+    ns.RefreshItemReview()
+    local lv
+    for _, r in ipairs(rw.data) do if r.id == 4866 then lv = r.ilvl end end
+    check("tri par niveau d'objet : chaque ligne porte le sien", ns.db.review.sort == "ilvl" and lv == 45 and rw.sort.text:GetText():find("Niveau d'objet", 1, true) ~= nil, lv)
+    local shownLv
+    for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.id == 4866 then shownLv = rw.rows[i].right:GetText() end end
+    check("et sa ligne le dit", shownLv and shownLv:find("niv. 45", 1, true) ~= nil, shownLv)
+    C_Item.GetItemInfo = oldInfo
+    -- Tri « récent » : ce qui est entré depuis la connexion
+    local ids0 = C_Container.GetContainerItemID
+    C_Container.GetContainerItemID = function(bag, slot) local x = bag == 0 and BAG[slot]; return x and x[1] or nil end
+    ns._ReviewNoteBags()
+    BAG[#BAG + 1] = { 4871, 1, 1 }
+    pass(3); ns._ReviewNoteBags()
+    rw.sort._scripts.OnClick(rw.sort)
+    local newest, old
+    for _, r in ipairs(rw.data) do if r.id == 4871 then newest = r.at end; if r.id == 4870 then old = r.at end end
+    check("tri « récent » : le nouvel objet passe devant ceux d'avant", ns.db.review.sort == "recent" and (newest or 0) > (old or 0), newest)
+    local newTxt
+    for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.id == 4871 then newTxt = rw.rows[i].right:GetText() end end
+    check("sa ligne dit « nouveau »", newTxt and newTxt:find("nouveau", 1, true) ~= nil, newTxt)
+    table.remove(BAG); ns._ReviewNoteBags()
+    BAG[#BAG + 1] = { 4871, 1, 1 }; pass(2); ns._ReviewNoteBags()
+    ns.RefreshItemReview()
+    local again
+    for _, r in ipairs(rw.data) do if r.id == 4871 then again = r.at end end
+    check("parti puis revenu : de nouveau récent", (again or 0) > newest, again)
+    table.remove(BAG); ns._ReviewNoteBags()
+    C_Container.GetContainerItemID = ids0
+    rw.sort._scripts.OnClick(rw.sort)
     check("après le dernier tri, on revient au premier", ns.db.review.sort == "quality")
+    -- Voir : tout, ou une seule marque
+    local function idsShown() local t = {}; for _, r in ipairs(rw.data) do if not r.head then t[#t + 1] = r.id end end return table.concat(t, ",") end
+    ns.ConfortMark(4870, "junk")
+    rw.show._scripts.OnClick(rw.show)
+    check("« Voir : à garder » : seulement ce qui porte cette marque", ns.db.review.show == "keep" and idsShown() == "4869" and rw.show.text:GetText():find("à garder", 1, true) ~= nil, idsShown())
+    rw.show._scripts.OnClick(rw.show)
+    check("« à vendre »", ns.db.review.show == "junk" and idsShown() == "4870", idsShown())
+    rw.show._scripts.OnClick(rw.show)
+    check("« sans marque » : ni l'un ni l'autre", ns.db.review.show == "none" and not idsShown():find("4869", 1, true) and not idsShown():find("4870", 1, true) and idsShown():find("4867", 1, true) ~= nil, idsShown())
+    rw.show._scripts.OnClick(rw.show)
+    check("puis tout, et rien n'est retenu", ns.db.review.show == nil and idsShown():find("4869", 1, true) ~= nil)
+    -- Deux clics droits sur « À vendre » : toutes ces marques s'en vont
+    ns.ConfortMark(4868, "junk")
+    ns.RefreshItemReview()
+    local function head(key) for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.head and r.key == key then return rw.rows[i] end end end
+    local h = head("sell")
+    h._scripts.OnClick(h, "RightButton")
+    check("premier clic droit : rien ne part, la fenêtre demande confirmation", ns.ConfortIsJunk(4870) and rw.more:GetText():find("2 marques", 1, true) ~= nil, rw.more:GetText())
+    pass(6)
+    h = head("sell"); h._scripts.OnClick(h, "RightButton")
+    check("second clic trop tard : toujours rien", ns.ConfortIsJunk(4870) and ns.ConfortIsJunk(4868))
+    h = head("sell"); h._scripts.OnClick(h, "RightButton")
+    check("second clic à temps : les marques « à vendre » s'en vont, « à garder » reste", not ns.ConfortIsJunk(4870) and not ns.ConfortIsJunk(4868) and ns.ConfortIsKept(4869) and #ns.ConfortMarked("junk") == 0)
+    check("la demande s'efface", (rw.more:GetText() or ""):find("marques", 1, true) == nil, rw.more:GetText())
+    -- Remplissage des sacs
+    local free0 = C_Container.GetContainerNumFreeSlots
+    C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and 2 or 0 end
+    ns.RefreshItemReview()
+    check("à côté du titre : cases prises sur le total", rw.fill:GetText() == "Sacs " .. (#BAG - 2) .. " / " .. #BAG, rw.fill:GetText())
+    C_Container.GetContainerNumFreeSlots = free0
+    GetTime = realTime
+    ns.RefreshItemReview()
     rw.search:SetText("racheter"); rw.search._scripts.OnTextChanged(rw.search)
     check("écrire dans la case : la liste se réduit", #rw.data == 2 and rw.data[2].id == 9999, #rw.data)
     rw.search._scripts.OnEscapePressed(rw.search)

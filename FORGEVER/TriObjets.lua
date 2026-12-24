@@ -13,6 +13,7 @@ ns.ConfortDefine("infobulles", "Fiche et notes", {
 })
 
 local ROWS, W, RH = 18, 460, 20
+local clearing -- (marques à retirer : premier clic droit donné, { kind, n, at })
 local win
 local GROUPS = { -- (dans l'ordre d'affichage, après tes listes)
   { "quest", "Quêtes" }, { "prof", "Ton métier" }, { "open", "À ouvrir" }, { "gear", "Équipement" }, { "keep", "À garder" },
@@ -53,6 +54,34 @@ local function owned(withBank)
   return out
 end
 
+-- Ce qui est entré dans tes sacs depuis ta connexion : objet → moment (rien de gardé d'une session à l'autre). Le premier
+-- passage ne marque rien : tout ce que tu avais déjà est « ancien ». Un objet parti puis revenu est de nouveau récent.
+local gotAt, seeded = {}, false
+local function noteBags()
+  local have = {}
+  for bag = 0, NUM_BAGS or 4 do
+    local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+    for slot = 1, okN and ns.isNum(n) and n or 0 do
+      local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
+      if ok and ns.isNum(id) then have[id] = true end
+    end
+  end
+  local now = GetTime and GetTime() or 0
+  for id in pairs(have) do if gotAt[id] == nil then gotAt[id] = seeded and now or 0 end end
+  for id in pairs(gotAt) do if not have[id] then gotAt[id] = nil end end
+  seeded = true
+end
+ns._ReviewNoteBags = noteBags -- (tests)
+do
+  local f, pending = CreateFrame("Frame"), false
+  f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("BAG_UPDATE_DELAYED")
+  f:SetScript("OnEvent", function()
+    if pending then return end
+    pending = true
+    C_Timer.After(1, function() pending = false; pcall(noteBags) end)
+  end)
+end
+
 -- Le groupe d'un objet que tu portes
 local function verdict(id, o)
   if ns.ConfortIsKept and ns.ConfortIsKept(id) then return "keep" end
@@ -85,8 +114,16 @@ local function unitPrice(id)
   return v
 end
 -- Tris : ce qui compte le plus (qualité), nom, prix de la pile, nombre
-ns.REVIEW_SORTS = { "quality", "name", "price", "count" }
-local SORT_NAME = { quality = { "Qualité", "Quality" }, name = { "Nom", "Name" }, price = { "Prix", "Price" }, count = { "Nombre", "Count" } }
+ns.REVIEW_SORTS = { "quality", "name", "price", "count", "ilvl", "recent" }
+local SORT_NAME = { quality = { "Qualité", "Quality" }, name = { "Nom", "Name" }, price = { "Prix", "Price" }, count = { "Nombre", "Count" },
+  ilvl = { "Niveau d'objet", "Item level" }, recent = { "Récent", "Recent" } }
+-- Ce qu'on montre : tout, ou seulement une marque
+ns.REVIEW_SHOWS = { "all", "keep", "junk", "none" }
+local SHOW_NAME = { all = { "tout", "all" }, keep = { "à garder", "keep" }, junk = { "à vendre", "sell" }, none = { "sans marque", "no mark" } }
+local function itemLevel(id)
+  local ok, _, _, _, lvl = pcall(function() return C_Item.GetItemInfo(id) end)
+  return ok and ns.isNum(lvl) and lvl or 0
+end
 local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 -- Ce que les quêtes de ton journal demandent encore (24/12/2026) : { [objet] = { have, need, quest } }. Les objets
@@ -138,13 +175,20 @@ ns._QuestNeedsReset = function() needAt = -1e9 end -- (tests)
 
 -- Les lignes à afficher : { head = true, key, title, n } ou { id, n, bank, name, quality, price }
 -- query : texte cherché dans le nom, ta note, la raison et le nom de la liste (sans majuscules ni accents)
-function ns.ItemReviewRows(withBank, query, sort)
+function ns.ItemReviewRows(withBank, query, sort, show)
   local have = owned(withBank)
   local fold = state().fold
   local rows = {}
   local q = ns.isStr(query) and ns._FoldName(query:gsub("^%s+", ""):gsub("%s+$", "")) or ""
   local searching = q ~= ""
   sort = SORT_NAME[sort] and sort or "quality"
+  show = SHOW_NAME[show] and show or "all"
+  local function shown(id)
+    if show == "all" then return true end
+    local kept, junk = ns.ConfortIsKept and ns.ConfortIsKept(id), ns.ConfortIsJunk and ns.ConfortIsJunk(id)
+    if show == "keep" then return kept elseif show == "junk" then return junk end
+    return not kept and not junk
+  end
   local function group(key, title, ids, extra)
     if #ids == 0 then return end
     local whole = searching and key:sub(1, 5) == "list:" and ns._FoldName(title):find(q, 1, true) ~= nil -- (le nom de la liste : toute la liste)
@@ -152,10 +196,11 @@ function ns.ItemReviewRows(withBank, query, sort)
     for _, id in ipairs(ids) do
       local name, qual = nameOf(id)
       local o = have[id]
-      if not searching or whole or ns._FoldName(name):find(q, 1, true) or ns._FoldName(plain(why(id))):find(q, 1, true) then
+      if shown(id) and (not searching or whole or ns._FoldName(name):find(q, 1, true) or ns._FoldName(plain(why(id))):find(q, 1, true)) then
         local n = o and o.n or 0
         items[#items + 1] = { id = id, n = n, bank = o and o.bank, name = name, quality = (o and o.quality) or qual or 1,
-          price = sort == "price" and unitPrice(id) * math.max(n, 1) or nil, extra = extra and extra[id] or nil }
+          price = sort == "price" and unitPrice(id) * math.max(n, 1) or nil, extra = extra and extra[id] or nil,
+          ilvl = sort == "ilvl" and itemLevel(id) or nil, at = sort == "recent" and (gotAt[id] or 0) or nil }
       end
     end
     if #items == 0 then return end
@@ -163,6 +208,8 @@ function ns.ItemReviewRows(withBank, query, sort)
       if not extra and (a.n > 0) ~= (b.n > 0) then return a.n > 0 end -- (ce que tu as d'abord)
       if sort == "price" and a.price ~= b.price then return a.price > b.price end
       if sort == "count" and a.n ~= b.n then return a.n > b.n end
+      if sort == "ilvl" and a.ilvl ~= b.ilvl then return a.ilvl > b.ilvl end
+      if sort == "recent" and a.at ~= b.at then return a.at > b.at end
       if sort == "quality" and a.quality ~= b.quality then return a.quality > b.quality end
       if a.name ~= b.name then return a.name < b.name end
       return a.id < b.id
@@ -215,7 +262,8 @@ local function draw()
   win.box:SetColors(S.panel, S.border)
   win.title:SetTextColor(E.rgb(S.text))
   local query = win.search:GetText() or ""
-  local rows = ns.ItemReviewRows(state().bank, query, state().sort)
+  if state().sort == "recent" and not seeded then pcall(noteBags) end
+  local rows = ns.ItemReviewRows(state().bank, query, state().sort, state().show)
   win.data = rows
   win.off = math.max(0, math.min(win.off, #rows - ROWS))
   for i = 1, ROWS do
@@ -243,20 +291,36 @@ local function draw()
         local where = not r.extra and r.n == 0 and ns.FrEn("pas sur toi", "not on you") or (r.bank and r.bank >= r.n) and ns.FrEn("en banque", "in the bank") or nil
         local t = r.extra or why(r.id)
         if r.price and r.price > 0 then t = ns.MoneyShort(r.price) .. (t ~= "" and "  " or "") .. t end
+        if r.ilvl and r.ilvl > 1 then t = "|cffffffff" .. string.format(ns.FrEn("niv. %d", "lvl %d"), r.ilvl) .. "|r" .. (t ~= "" and "  " or "") .. t end
+        if r.at and r.at > 0 then t = "|cff59ff73" .. ns.FrEn("nouveau", "new") .. "|r" .. (t ~= "" and "  " or "") .. t end
         b.right:SetText(where and ("|cff9a9a9a" .. where .. "|r" .. (t ~= "" and "  " or "")) .. t or t)
         b.right:SetTextColor(E.rgb(S.muted))
       end
     end
   end
-  win.none:SetText(#rows == 0 and (query:gsub("%s", "") ~= "" and ns.FrEn("Rien ne correspond à ta recherche.", "Nothing matches your search.") or ns.FrEn("Tes sacs sont vides.", "Your bags are empty.")) or "")
+  local showing = SHOW_NAME[state().show] and state().show or "all"
+  win.none:SetText(#rows == 0 and (query:gsub("%s", "") ~= "" and ns.FrEn("Rien ne correspond à ta recherche.", "Nothing matches your search.")
+    or showing ~= "all" and ns.FrEn("Aucun objet avec ce choix.", "No item with this choice.") or ns.FrEn("Tes sacs sont vides.", "Your bags are empty.")) or "")
+  -- Remplissage des sacs, à côté du titre
+  local used, total = 0, 0
+  for bag = 0, NUM_BAGS or 4 do
+    local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+    local okF, free = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    if okN and ns.isNum(n) and n > 0 then total = total + n; used = used + n - (okF and ns.isNum(free) and free or 0) end
+  end
+  win.fill:SetText(total > 0 and string.format(ns.FrEn("Sacs %d / %d", "Bags %d / %d"), used, total) or "")
+  if total > 0 and used >= total then win.fill:SetTextColor(1, 0.35, 0.35) else win.fill:SetTextColor(E.rgb(S.muted)) end
   win.none:SetTextColor(E.rgb(S.muted))
   local renaming = win.rename:IsShown()
-  win.more:SetText(renaming and ns.FrEn("Entrée : renommer · vide : supprimer la liste · Échap : annuler", "Enter: rename · empty: delete the list · Esc: cancel") or #rows > ROWS and string.format(ns.FrEn("Molette : %d sur %d", "Wheel: %d of %d"), math.min(win.off + ROWS, #rows), #rows) or "")
+  local armed = clearing and GetTime() - clearing.at < 5 and clearing or nil
+  win.more:SetText(armed and string.format(ns.FrEn("Clic droit encore : retirer ces %d marques", "Right-click again: remove these %d marks"), armed.n) or renaming and ns.FrEn("Entrée : renommer · vide : supprimer la liste · Échap : annuler", "Enter: rename · empty: delete the list · Esc: cancel") or #rows > ROWS and string.format(ns.FrEn("Molette : %d sur %d", "Wheel: %d of %d"), math.min(win.off + ROWS, #rows), #rows) or "")
   win.more:SetTextColor(E.rgb(S.muted))
   local wb = state().bank
   win.bank.text:SetText(wb == "only" and ns.FrEn("Où : banque", "Where: bank") or wb and ns.FrEn("Où : sacs et banque", "Where: bags and bank") or ns.FrEn("Où : sacs", "Where: bags")); win.bank:Restyle()
   local sn = SORT_NAME[state().sort] or SORT_NAME.quality
   win.sort.text:SetText(ns.FrEn("Tri : ", "Sort: ") .. ns.FrEn(sn[1], sn[2])); win.sort:Restyle()
+  local vn = SHOW_NAME[showing]
+  win.show.text:SetText((showing ~= "all" and "|cffffd100" or "") .. ns.FrEn("Voir : ", "Show: ") .. ns.FrEn(vn[1], vn[2]) .. (showing ~= "all" and "|r" or "")); win.show:Restyle()
   win.searchBox:SetColors(S.panel, S.border); win.search:SetTextColor(E.rgb(S.text))
   win.searchHint:SetTextColor(E.rgb(S.muted)); win.searchHint:SetShown(query == "" and not win.search:HasFocus())
   win.close:Restyle()
@@ -266,12 +330,13 @@ function ns.RefreshItemReview() draw() end
 local function build()
   local E = ns.HubEnv
   local f = CreateFrame("Frame", "FORGEVERTesObjets", UIParent)
-  f:SetSize(W, 52 + ROWS * RH + 44); f:SetPoint("CENTER", -260, 30); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+  f:SetSize(W, 52 + ROWS * RH + 60); f:SetPoint("CENTER", -260, 30); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   if f.SetToplevel then f:SetToplevel(true) end
   E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
   f.title = E.text(f, "GameFontNormal", 15, "bold"); f.title:SetPoint("TOPLEFT", 14, -14); f.title:SetText(ns.FrEn("Tes objets", "Your items"))
+  f.fill = E.text(f, "GameFontHighlightSmall", 11); f.fill:SetPoint("BOTTOMLEFT", f.title, "BOTTOMRIGHT", 10, 1)
   f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
   -- Recherche : le nom, ta note, la raison, ou le nom d'une de tes listes
   local sb = CreateFrame("EditBox", nil, f)
@@ -302,6 +367,18 @@ local function build()
       if r.head and button == "RightButton" then
         -- (une de tes listes : son nom s'écrit sur place)
         local old = r.key:match("^list:(.+)$")
+        -- (« À garder » et « À vendre » : deux clics droits retirent toutes les marques de cette sorte)
+        local kind = r.key == "keep" and "keep" or r.key == "sell" and "junk" or nil
+        if kind then
+          local ids = ns.ConfortMarked(kind)
+          local c = clearing
+          if c and c.kind == kind and c.at and GetTime() - c.at < 5 then
+            for _, id in ipairs(ids) do ns.ConfortMark(id, nil) end
+            clearing = nil
+          elseif #ids > 0 then clearing = { kind = kind, n = #ids, at = GetTime() } end
+          draw()
+          return
+        end
         if not old then return end
         local e = f.rename
         e.old = old
@@ -324,7 +401,14 @@ local function build()
     end)
     b:SetScript("OnEnter", function(self)
       local r = self.row
-      if not (r and r.id and GameTooltip) then return end
+      if type(r) == "table" and r.head and GameTooltip and (r.key == "keep" or r.key == "sell" or r.key:sub(1, 5) == "list:") then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(r.key:sub(1, 5) == "list:" and ns.FrEn("Clic droit : renommer ou supprimer la liste", "Right-click: rename or delete the list")
+          or ns.FrEn("Deux clics droits : retirer toutes ces marques", "Two right-clicks: remove all these marks"), 0.8, 0.8, 0.8)
+        GameTooltip:Show()
+        return
+      end
+      if not (type(r) == "table" and r.id and GameTooltip) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. r.id)
       if ok then
@@ -367,15 +451,15 @@ local function build()
   e:Hide()
   f.rename = e
   f.none = E.text(f, "GameFontHighlight", 12); f.none:SetPoint("TOPLEFT", 14, -48)
-  f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 16)
+  f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 40) -- (sur sa ligne, au-dessus des boutons)
   -- (tes sacs, tes sacs et ta banque, ta banque seule — d'après ta dernière visite)
-  f.bank = E.makeButton(f, "", 170, 24, function()
+  f.bank = E.makeButton(f, "", 150, 24, function()
     local s = state()
     if s.bank == "only" then s.bank = nil elseif s.bank then s.bank = "only" else s.bank = true end
     f.off = 0; draw()
   end)
   f.bank:SetPoint("BOTTOMLEFT", 14, 10)
-  f.sort = E.makeButton(f, "", 120, 24, function()
+  f.sort = E.makeButton(f, "", 140, 24, function()
     local s = state()
     local at = 1
     for i, k in ipairs(ns.REVIEW_SORTS) do if k == s.sort then at = i end end
@@ -383,6 +467,16 @@ local function build()
     f.off = 0; draw()
   end)
   f.sort:SetPoint("LEFT", f.bank, "RIGHT", 8, 0)
+  -- (tout, ou une seule marque)
+  f.show = E.makeButton(f, "", W - 28 - 150 - 140 - 16, 24, function()
+    local s = state()
+    local at = 1
+    for i, k in ipairs(ns.REVIEW_SHOWS) do if k == s.show then at = i end end
+    local nxt = ns.REVIEW_SHOWS[at % #ns.REVIEW_SHOWS + 1]
+    s.show = nxt ~= "all" and nxt or nil
+    f.off = 0; draw()
+  end)
+  f.show:SetPoint("LEFT", f.sort, "RIGHT", 8, 0)
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(self, d) if self.rename:IsShown() then return end; self.off = self.off - d * 3; draw() end)
   -- (les sacs changent : la liste suit, tant que la fenêtre est ouverte)

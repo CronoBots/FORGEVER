@@ -231,6 +231,13 @@ local function stock() local c = ns.ConfortChar(); c.restock = c.restock or {}; 
 local function keep() local c = ns.ConfortChar(); c.never = c.never or {}; return c.never end -- (aussi ce que « Sacs pleins » ne propose pas)
 function ns.ConfortIsJunk(id) return id and junk()[id] and true or false end
 function ns.ConfortIsKept(id) return id and ns.db and ns.PersoLoaded() and keep()[id] and true or false end
+-- Tous les objets qui portent cette marque (« junk » ou « keep ») : { numéro, … }
+function ns.ConfortMarked(mark)
+  local out = {}
+  if not (ns.db and ns.PersoLoaded()) then return out end
+  for id, on in pairs(mark == "keep" and keep() or mark == "junk" and junk() or {}) do if on and ns.isNum(id) then out[#out + 1] = id end end
+  return out
+end
 -- mark : « junk », « keep » ou rien. Un objet n'a jamais les deux marques.
 function ns.ConfortMark(id, mark)
   junk()[id] = mark == "junk" or nil
