@@ -377,6 +377,14 @@ zoneName = function(id)
   return n or (i and i.map and i[4]) or nil -- (nouveaux raids : pas de nom de zone dans le client)
 end
 
+-- Deux objets différents d'une même famille « Unique - Équipé » (ItemLimitsData.lua) : le jeu refuse de les porter
+-- ensemble (familles à un seul objet permis ; il n'y en a pas d'autre sur Forever)
+function ns.ItemClash(a, b)
+  local L = ns.ITEM_LIMIT
+  if not (L and a and b) or a == b then return false end
+  local c = L[a]
+  return c ~= nil and c == L[b] and ((ns.ITEM_LIMIT_MAX or {})[c] or 1) <= 1
+end
 -- « d:zone:pnj:difficulté », « q:zone:quête », « v:zone:pnj », « c:métier », « r:faction:niveau », « p »
 function ns.ParseSource(src)
   return (src or ""):match("^([^:]*):?([^:]*):?([^:]*):?([^:]*)")

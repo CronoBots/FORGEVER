@@ -57,7 +57,7 @@ ns.BIS_RAID_SETS = {
   MAGE_FROST = { [14152] = true, [18405] = true, [228166] = true, [272438] = true, [275982] = true, [278226] = true, [278304] = true, [278546] = true, [278981] = true, [280205] = true, [280208] = true, [280451] = true, [280452] = true, [280453] = true, [280454] = true, [280455] = true },
   MAGE_FROSTFIRE = { [14152] = true, [18405] = true, [272438] = true, [278226] = true, [278229] = true, [278270] = true, [278304] = true, [278389] = true, [278395] = true, [278495] = true, [278946] = true, [278971] = true, [278981] = true, [279047] = true, [280452] = true, [280455] = true },
   MAGE_FROST_AM = { [14152] = true, [18405] = true, [228166] = true, [272438] = true, [275982] = true, [278226] = true, [278304] = true, [278546] = true, [278981] = true, [280205] = true, [280208] = true, [280451] = true, [280452] = true, [280453] = true, [280454] = true, [280455] = true },
-  PALADIN_RET = { [22321] = true, [23203] = true, [270275] = true, [273908] = true, [273909] = true, [273910] = true, [273911] = true, [278217] = true, [278308] = true, [278311] = true, [278446] = true, [278475] = true, [278488] = true, [278921] = true, [280211] = true, [280928] = true },
+  PALADIN_RET = { [11815] = true, [22321] = true, [23203] = true, [278446] = true, [278452] = true, [278459] = true, [278488] = true, [278678] = true, [278915] = true, [278921] = true, [278932] = true, [278948] = true, [278989] = true, [279498] = true, [279503] = true, [280212] = true },
   ROGUE_ASSA = { [12590] = true, [18204] = true, [19120] = true, [22321] = true, [278260] = true, [278308] = true, [278461] = true, [278488] = true, [278945] = true, [278977] = true, [279498] = true, [280212] = true, [280872] = true, [280875] = true, [280876] = true, [280878] = true, [280879] = true },
   ROGUE_COMBAT = { [17068] = true, [18204] = true, [19289] = true, [22321] = true, [278218] = true, [278260] = true, [278308] = true, [278488] = true, [278945] = true, [278977] = true, [279498] = true, [280212] = true, [280872] = true, [280875] = true, [280876] = true, [280878] = true, [280879] = true },
   ROGUE_COMBAT_BS = { [18204] = true, [19120] = true, [22321] = true, [272596] = true, [278218] = true, [278260] = true, [278308] = true, [278488] = true, [278945] = true, [278977] = true, [279498] = true, [280212] = true, [280872] = true, [280875] = true, [280876] = true, [280878] = true, [280879] = true },
@@ -73,4 +73,34 @@ ns.BIS_RAID_SETS = {
   WARRIOR_FURY = { [11815] = true, [17068] = true, [22321] = true, [278218] = true, [278308] = true, [278311] = true, [278412] = true, [278452] = true, [278486] = true, [278488] = true, [278537] = true, [278666] = true, [278977] = true, [279498] = true, [280212] = true, [280900] = true, [280903] = true },
   WARRIOR_FURY_2H = { [11815] = true, [18204] = true, [22321] = true, [278217] = true, [278239] = true, [278308] = true, [278311] = true, [278486] = true, [278488] = true, [278509] = true, [278666] = true, [278977] = true, [279498] = true, [280212] = true, [280900] = true, [280903] = true },
   WARRIOR_PROT = { [18466] = true, [272437] = true, [272591] = true, [275981] = true, [278297] = true, [278303] = true, [278311] = true, [278475] = true, [278486] = true, [278549] = true, [278550] = true, [278666] = true, [280207] = true, [280899] = true, [280902] = true, [280904] = true, [280906] = true },
+}
+
+-- Main droite et main gauche de ces sets (24/12/2026) : une arme à une main tenue en main gauche garde sa place
+-- dans les classements et dans le tableau BiS. { main droite, main gauche }
+ns.BIS_SET_HANDS = {
+  HUNTER_SV_MELEE = { 1728, 18392 },
+  MAGE_ARCANE = { 22383, 19315 },
+  MAGE_ARCANE_FIRE = { 22383, 19315 },
+  PALADIN_HOLY = { 20648, 276754 },
+  PALADIN_PROT = { 22383, 19321 },
+  ROGUE_ASSA = { 12590, 18392 },
+  ROGUE_COMBAT = { 22384, 871 },
+  ROGUE_COMBAT_BS = { 12590, 18392 },
+  ROGUE_COMBAT_VENOM = { 22384, 871 },
+  ROGUE_HEMO_SF = { 22384, 871 },
+  ROGUE_SUB = { 22384, 871 },
+  WARLOCK_DEMO = { 22383, 19315 },
+  WARRIOR_FURY = { 22384, 871 },
+  WARRIOR_PROT = { 11684, 19321 },
+}
+ns.BIS_RAID_SET_HANDS = {
+  HUNTER_SV_MELEE = { 17068, 18202 },
+  ROGUE_ASSA = { 278461, 12590 },
+  ROGUE_COMBAT = { 17068, 278218 },
+  ROGUE_COMBAT_BS = { 272596, 278218 },
+  ROGUE_COMBAT_VENOM = { 278218, 18202 },
+  ROGUE_HEMO_SF = { 17068, 18202 },
+  ROGUE_SUB = { 17068, 18202 },
+  WARRIOR_FURY = { 17068, 278218 },
+  WARRIOR_PROT = { 280207, 272591 },
 }

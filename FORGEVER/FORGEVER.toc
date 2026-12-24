@@ -18,6 +18,7 @@ ReputationsData.lua
 TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
+ItemLimitsData.lua
 ItemEffectsData.lua
 ItemResistData.lua
 MonstresZoneData.lua

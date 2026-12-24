@@ -76,6 +76,23 @@ ns.PERCENT_STATS = { HIT = true, CRIT = true, HASTE = true, EXP = true }
 -- 1 % = toucher 10, critique 14, hâte 10, expertise 10. Utilisées si le client ne fournit pas sa propre conversion.
 ns.RATING_FALLBACK = { HIT = 10, CRIT = 14, HASTE = 10, EXP = 10 }
 
+-- Toucher et critique d'une seule sorte (24/12/2026). Quelques objets et enchantements disent « avec les armes à
+-- distance » ou « des sorts » : ils ne valent que pour qui s'en sert (tools/gen_items.py, school_stats). Avant, ils
+-- comptaient pour tout le monde : un bijou de critique des sorts montait dans la liste d'un voleur.
+--   RHIT / RCRIT : à distance (chasseurs) ; PCRIT : mêlée et distance, pas les sorts ; SCRIT : sorts (lanceurs, soigneurs)
+ns.SCHOOL_STATS = { RHIT = { "HIT", "ranged" }, RCRIT = { "CRIT", "ranged" }, PCRIT = { "CRIT", "phys" }, SCRIT = { "CRIT", "spell" } }
+ns.SCHOOL_LABELS = { RHIT = "Toucher à distance", RCRIT = "Critique à distance", PCRIT = "Critique (mêlée et distance)", SCRIT = "Critique des sorts" }
+-- La stat que compte cette spé pour « stat » : elle-même, « HIT » ou « CRIT » pour une stat d'une seule sorte dont la spé
+-- se sert, nil sinon
+function ns.SchoolStat(stat, profile)
+  local s = ns.SCHOOL_STATS[stat]
+  if not s then return stat end
+  local dps = type(profile) == "table" and profile.dps or nil
+  if s[2] == "ranged" then return dps == "ranged" and s[1] or nil end
+  if s[2] == "phys" then return dps and s[1] or nil end
+  return (not dps) and s[1] or nil
+end
+
 -- Plafonds de toucher contre un boss de raid, lus sur la feuille de personnage du client Forever
 -- (Blizzard ne publie pas de chiffre). Modifiables avec /wfo cap
 -- exp, exptank : objectifs d'expertise (frapper de dos ; tank, de face), voir ns:ExpCap dans Core.lua

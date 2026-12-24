@@ -51,8 +51,12 @@ for _, cls in ipairs(classes) do
       if prof:match("^(%u+)_") == cls then
         for g, list in pairs(groups) do
           local avail, heads = 0, 0
+          -- (24/12/2026) une arme à une main peut être citée en main droite ET en main gauche : en main gauche, celle
+          -- qui est aussi dans la liste de main droite n'est pas recomptée
+          local also = {}
+          if g == "oh" then for _, v in ipairs(groups.mh or {}) do also[v[1]] = true end end
           for _, v in ipairs(list) do
-            if listed[v[1]] then
+            if listed[v[1]] and not also[v[1]] then
               avail = avail + 1
               if ns:IsRankBis(v[1], prof) then
                 heads = heads + 1
@@ -83,6 +87,18 @@ for _, prof in ipairs(profs) do
     #p.miss > 0 and ("  écarts : " .. table.concat(p.miss, " ")) or ""), p.n >= 12 and p.ok == p.n)
 end
 check("28 spés classées par les sources", #profs == 28)
+-- (audit du 24/12/2026) main gauche des spés à deux armes : l'arme que les sources y mettent, pas un reste
+do
+  local oh = consensus.WARRIOR_FURY.oh
+  check("Fureur, main gauche : Rafaleuse (871), premier choix de 4 sources sur 5", oh[1][1] == 871 and oh[1][2] == 4 and oh[1][3] == 5, oh[1][1] .. " " .. oh[1][2] .. "/" .. oh[1][3])
+  local inMh = false
+  for _, v in ipairs(consensus.WARRIOR_FURY.mh) do if v[1] == 871 then inMh = true end end
+  check("… et plus rangée en main droite", not inMh)
+  local feet = consensus.HUNTER_SV_WEAVE.feet
+  check("Chasseur Survie, pieds : les bottes du set de donjon 2 (226881), 3 sources sur 5", feet[1][1] == 226881 and feet[1][2] == 3 and feet[1][3] == 5, feet[1][1])
+  local hands = FORGEVER_NS and FORGEVER_NS.BIS_SET_HANDS
+  check("mains des sets simulés connues", type(hands) == "table" and hands.WARRIOR_FURY and hands.WARRIOR_FURY[2] == 871)
+end
 check("dans le jeu, chaque pièce en tête est 1re (deux camps)" .. (#notFirst > 0 and (" : " .. table.concat(notFirst, " ")) or ""), #notFirst == 0)
 check("dans le jeu, une pièce en tête par emplacement (deux pour les paires)" .. (#countBad > 0 and (" : " .. table.concat(countBad, " ")) or ""), #countBad == 0)
 

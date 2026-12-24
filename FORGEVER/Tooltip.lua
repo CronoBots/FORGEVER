@@ -187,7 +187,7 @@ local function BuildLines(link, short)
   local basics = #lines
 
   -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
-  local hitStat = (ns:GetItemStatTable(link) or {}).HIT
+  local hitStat = ns:GetItemStatTable(link) and ns:HitOf(link) or nil -- (toucher à distance compris, pour qui tire)
   if ns.isNum(hitStat) and hitStat > 0 and profile.hit and ns.db and ns.db.caps then
     local per = ns:RatingPerPercent("HIT")
     local cap = ns.db.caps[profile.hit] or 0

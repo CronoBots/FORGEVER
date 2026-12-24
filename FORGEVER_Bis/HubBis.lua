@@ -124,9 +124,12 @@ local function whyText(e, board)
   if e.fill then return FrEn("Ajouté d'après les stats de la spé : les guides n'en citent pas plus", "Added from the spec's stats: the guides list no more") end
   if board.from ~= "guides" or not e.of then return nil end
   if board.list == "pvp" then return nil end
+  -- (un seul guide : son rang est déjà dans la case, « cité par 1 guides sur 1 » ne disait rien)
+  if e.of <= 1 then return nil end
   if (e.first or 0) >= 2 then return string.format(FrEn("1er choix de %d guides sur %d", "First pick of %d guides out of %d"), e.first, e.of) end
   if e.first == 1 then return string.format(FrEn("1er choix d'un guide sur %d", "First pick of one guide out of %d"), e.of) end
-  return string.format(FrEn("Cité par %d guides sur %d", "Listed by %d guides out of %d"), e.cited or 1, e.of)
+  if (e.cited or 1) <= 1 then return string.format(FrEn("Cité par un guide sur %d", "Listed by one guide out of %d"), e.of) end
+  return string.format(FrEn("Cité par %d guides sur %d", "Listed by %d guides out of %d"), e.cited, e.of)
 end
 local function makeCell(c, x)
   local b = CreateFrame("Button", nil, c)
@@ -224,6 +227,7 @@ local function drawSlot(c, _, d, w, h)
       local sub = ns.Tr(kind or "Autre") .. (ns.isStr(place) and place ~= "" and (" · " .. place) or "")
       if e.soon then sub = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. sub end
       if e.fill then sub = FrEn("stats", "stats") .. " · " .. sub end
+      if e.late then sub = FrEn("au niveau 40", "at level 40") .. " · " .. sub end
       if e.sim then sub = FrEn("set simulé", "simulated set") .. " · " .. sub end
       b.sub:SetText(sub); b.sub:SetTextColor(rgb(s.muted))
       -- (même rang que le voisin : les guides ne les départagent pas)
@@ -256,7 +260,9 @@ PAGE_FUNCS.bis = function()
   local have, todo = 0, {}
   if own then
     for _, e in ipairs(heads) do
-      if ns.BisOwned(e.id) then have = have + 1 elseif not e.soon and not ns:HubWishlist()[e.id] then todo[#todo + 1] = e.id end
+      -- (pièce portée au niveau 40 seulement : pas dans les souhaits d'un personnage plus bas)
+      local tooEarly = e.late and (UnitLevel("player") or 60) < 40
+      if ns.BisOwned(e.id) then have = have + 1 elseif not e.soon and not tooEarly and not ns:HubWishlist()[e.id] then todo[#todo + 1] = e.id end
     end
     if #todo > 0 then
       toolButton(2, "Premiers choix en souhaits", 190, function()
@@ -269,7 +275,9 @@ PAGE_FUNCS.bis = function()
   -- D'où vient le classement, en une phrase
   local from
   if board.level then from = string.format(FrEn("Ce qui s'obtient du niveau %d au niveau %d, classé par les stats qui comptent pour cette spé.", "What you can get from level %d to %d, ranked by the stats that matter for this spec."), board.level - 9, board.level)
-  elseif board.from == "guides" and board.list == "pvp" then from = FrEn("La liste JcJ de la spé, du premier choix au suivant.", "The spec's PvP list, from first pick down.")
+  elseif board.from == "guides" and board.list == "pvp" then
+    from = FrEn("La liste JcJ de la spé, du premier choix au suivant.", "The spec's PvP list, from first pick down.")
+    if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats JcJ, quand la liste en cite moins de trois.", " “stats”: added from PvP stats when the list has fewer than three.") end
   elseif board.from == "guides" then
     local n = board.sources or 1
     from = n > 1 and string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), n)

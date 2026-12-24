@@ -206,7 +206,7 @@ function ns:BestFullSet(key)
   -- Un choix est permis si l'objet n'est pas déjà pris ailleurs, et si les armes vont ensemble
   local pick = {}
   local function taken(id, except)
-    for sl, c in pairs(pick) do if sl ~= except and c.id == id then return true end end
+    for sl, c in pairs(pick) do if sl ~= except and (c.id == id or ns.ItemClash(c.id, id)) then return true end end
     return false
   end
   local function value() local s, _, _, cost = total(self, key, pick, room, hitW, mins, ex); return s - cost end

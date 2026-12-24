@@ -148,7 +148,8 @@ function ns:ComputeBestSet(key)
     for _, it in ipairs(pool) do
       local dup = false
       for _, c in ipairs(chosen) do
-        if c.itemID and c.itemID == it.itemID then dup = true end
+        -- (même objet, ou même famille « Unique - Équipé » : le jeu n'en laisse porter qu'un)
+        if c.itemID and (c.itemID == it.itemID or ns.ItemClash(c.itemID, it.itemID)) then dup = true end
       end
       if not dup then chosen[#chosen + 1] = it end
       if #chosen == #slots then break end

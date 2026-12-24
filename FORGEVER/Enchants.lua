@@ -499,9 +499,11 @@ function ns:EnchantStatsText(e)
   for k, v in pairs(e.stats) do
     if k == "DPS" and e.dmg then
       -- (déjà dit en dégâts par tir)
-    elseif ns.PERCENT_STATS[k] then
-      local per = (self.RatingPerPercent and self:RatingPerPercent(k)) or (ns.RATING_FALLBACK[k] or 1)
-      local label = ({ HIT = "de toucher", CRIT = "de critique", HASTE = "de hâte", EXP = "d'expertise" })[k] or k
+    elseif ns.PERCENT_STATS[ns.SCHOOL_STATS[k] and ns.SCHOOL_STATS[k][1] or k] then
+      local base = ns.SCHOOL_STATS[k] and ns.SCHOOL_STATS[k][1] or k
+      local per = (self.RatingPerPercent and self:RatingPerPercent(base)) or (ns.RATING_FALLBACK[base] or 1)
+      local label = ({ HIT = "de toucher", CRIT = "de critique", HASTE = "de hâte", EXP = "d'expertise", RHIT = "de toucher à distance",
+        RCRIT = "de critique à distance", PCRIT = "de critique (mêlée et distance)", SCRIT = "de critique des sorts" })[k] or k
       t[#t + 1] = string.format("+%s %% %s", (string.format("%.1f", v / per):gsub("%.0$", "")), label)
     else
       t[#t + 1] = string.format("+%s %s", v, ns.STAT_LABELS[k] or k)

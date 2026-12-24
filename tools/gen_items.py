@@ -27,7 +27,30 @@ STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 
         6: "SPARC", 7: "SPFIRE", 8: "SPFROST", 9: "SPHOLY", 10: "SPNAT", 11: "SPSHA"}
 # Bonus « Équipé » absents des stats de la base WoWSims, vérifiés sur Wowhead Forever (score : 14 par % de critique)
 # https://www.wowhead.com/forever/item=13965 (critique mêlée et distance +1,0 %), https://www.wowhead.com/forever/item=13968 (critique des sorts +1,0 %)
-ITEM_FIX = {13965: {"CRIT": 14}, 13968: {"CRIT": 14}}
+# (24/12/2026 : la base les donne maintenant, en pourcentages par sorte ; voir school_stats. Gardé pour une base plus ancienne.)
+ITEM_FIX = {13965: {"PCRIT": 14}, 13968: {"SCRIT": 14}}
+# Étiquettes de table de butin de WoWSims (« Guzzler », « Dark Coffer »…) à la place d'un nom de PNJ : le nom anglais
+# officiel du PNJ de ce numéro (le français vient déjà de NpcNamesFR.lua : Hurley Blackbreath, Gardien noir Bethek…)
+NPC_LABEL = {5716: "Zul'Lor", 9034: "Hate'rel", 9438: "Dark Keeper Bethek", 9537: "Hurley Blackbreath",
+             15275: "Emperor Vek'nilash", 15543: "Princess Yauj"}
+
+
+def school_stats(ps, st):
+    """Pourcentages de toucher et de critique d'un objet ou d'un enchantement, par sorte (PseudoStat de WoWSims, voir
+    sim/core/stats/stats.go : 12 toucher mêlée, 24 toucher à distance EN TOUT, 14 critique mêlée, 25 critique à distance
+    en tout, 15 critique des sorts). Avant le 24/12/2026 tout allait dans HIT / CRIT : « toucher avec les armes à
+    distance » comptait pour un guerrier, « critique des sorts » pour un voleur.
+      HIT / CRIT : vaut pour tous ; RHIT / RCRIT : à distance seulement ; PCRIT : mêlée et distance, pas les sorts ;
+      SCRIT : sorts seulement. L'addon les compte selon la spé (ns.SchoolStat, Data.lua)."""
+    def pv(i): return ps[i] if i < len(ps) else 0
+    mh, rh, mc, rc, sc = pv(12), pv(24), pv(14), pv(25), pv(15)
+    if mh: st["HIT"] = st.get("HIT", 0) + mh * 10
+    if rh > mh: st["RHIT"] = st.get("RHIT", 0) + (rh - mh) * 10
+    both = min(mc, sc)
+    if both: st["CRIT"] = st.get("CRIT", 0) + both * 14
+    if mc > both: st["PCRIT"] = st.get("PCRIT", 0) + (mc - both) * 14
+    if sc > both: st["SCRIT"] = st.get("SCRIT", 0) + (sc - both) * 14
+    if rc > mc: st["RCRIT"] = st.get("RCRIT", 0) + (rc - mc) * 14
 # Butin de donjon de Forever absent de la base WoWSims (relevé par OneForAll 6.19.1, 20/12/2026) : caractéristiques,
 # niveaux et lien relevés sur l'infobulle de Wowhead Forever (https://www.wowhead.com/forever/item=<id>), même schéma
 # que la base (stats : 0 For, 1 Agi, 2 End, 3 Int, 13 Esp, 4 soins, 5 dégâts des sorts, 7 feu, 27 armure). Source :
@@ -97,7 +120,8 @@ def shape(it):
         elif wt == 5: loc, cls, sub = "INVTYPE_HOLDABLE", 4, 0
         else:
             loc = {4: "INVTYPE_2HWEAPON", 1: "INVTYPE_WEAPONMAINHAND", 3: "INVTYPE_WEAPONOFFHAND"}.get(ht, "INVTYPE_WEAPON")
-            cls, sub = 2, WEAPON_SUB.get(wt, (0, 0))[1 if ht == 4 else 0]
+            # (sans type d'arme : canne à pêche, sous-classe 20 du jeu ; avant le 24/12/2026 elle passait pour une hache)
+            cls, sub = 2, WEAPON_SUB.get(wt, (20, 20))[1 if ht == 4 else 0]
     elif it.get("type") == 14:
         r = RANGED.get(it.get("rangedWeaponType"))
         if r: loc, cls, sub = r
@@ -121,11 +145,13 @@ def stats_of(raw, into, mult=1.0):
     else:
         if heal: into["HEAL"] = into.get("HEAL", 0) + heal * mult
         if dmg: into["SPDMG"] = into.get("SPDMG", 0) + dmg * mult
+    # la puissance d'attaque des fichiers du jeu vaut en mêlée et à distance : comptée une fois (comparée dans le bloc lu,
+    # pas sur le total : un effet ajouté à une base déjà réduite laissait la sienne comptée deux fois, 24/12/2026)
+    same_ap = raw.get("14") and raw.get("14") == raw.get("15")
     for k, v in raw.items():
         key = STAT.get(int(k))
+        if key == "RAP" and same_ap: continue
         if key and v: into[key] = into.get(key, 0) + v * mult
-    # la puissance d'attaque des fichiers du jeu vaut en mêlée et à distance : comptée une fois
-    if into.get("AP") and into.get("AP") == into.get("RAP"): into.pop("RAP")
 
 
 def extra_sources():
@@ -178,6 +204,29 @@ def previous_sources(path):
 
 
 PREV_SRC = {}
+PREV_FAC = {}  # camp déjà relevé de chaque objet (les vendeurs JcJ retirés de la base WoWSims le 23/12/2026)
+
+
+def previous_factions(path):
+    import re
+    if not os.path.exists(path): return {}
+    s = open(path, encoding="utf-8").read()
+    a, b = s.find("ns.ITEMS_DB"), s.find("ns.ITEMS_NPC")
+    out = {}
+    for i, row in re.findall(r'\[(\d+)\] = "([^"]*\|[^"]*)"', s[a:b]):
+        f = row.split("|")
+        if len(f) == 15 and f[7]: out[int(i)] = int(f[7])
+    return out
+
+
+def previous_npcs(path):
+    import re
+    if not os.path.exists(path): return {}
+    s = open(path, encoding="utf-8").read()
+    a, b = s.find("ns.ITEMS_NPC"), s.find("ns.NPC_LOOT")
+    return {int(i): json.loads('"' + n + '"') for i, n in re.findall(r'\[(\d+)\] = "((?:[^"\\]|\\.)*)"', s[a:b])}
+
+
 PALUNS = {286982, 286983, 286984, 286985, 286986, 287068}
 
 
@@ -217,6 +266,7 @@ def source(srcs):
 def main(path):
     PREV_SRC.update(previous_sources(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     PREV_ENCH.update(previous_enchant_items(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
+    PREV_FAC.update(previous_factions(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     db = json.load(open(path, encoding="utf-8"))
     have = {it["id"] for it in db["items"]}
     db["items"] += [it for it in EXTRA_ITEMS if it["id"] not in have]
@@ -280,6 +330,8 @@ def main(path):
                 elif t == "pvp": continue  # simple étiquette JcJ : ne dit rien de la faction
                 else: fs.add(None)
             if len(fs) == 1 and None not in fs: fac = fs.pop()
+        # (camp déjà relevé et que la base ne donne plus : il reste — récompenses de quête propres à un camp, vendeurs JcJ)
+        if not fac: fac = PREV_FAC.get(it["id"], 0)
         so = it.get("scalingOptions", {}).get("0", {})
         st = {}
         stats_of(so.get("stats", {}), st)
@@ -289,11 +341,10 @@ def main(path):
             if raw and up: stats_of(raw, st, up)
         # Bonus en pourcentage portés par l'objet (« Équipé : critique +1 % ») : même conversion que les enchantements
         ps = it.get("pseudoStats") or so.get("pseudoStats") or []
-        def ipv(i): return ps[i] if i < len(ps) else 0
-        if ipv(24) or ipv(12): st["HIT"] = st.get("HIT", 0) + max(ipv(24), ipv(12)) * 10
-        if ipv(25) or ipv(14): st["CRIT"] = st.get("CRIT", 0) + max(ipv(25), ipv(14)) * 14
-        for k, v in ITEM_FIX.get(it["id"], {}).items():
-            if not st.get(k): st[k] = v
+        school_stats(ps, st)
+        if not any(ps):
+            for k, v in ITEM_FIX.get(it["id"], {}).items():
+                if not st.get(k): st[k] = v
         mask = 0
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
@@ -301,6 +352,11 @@ def main(path):
         prev = PREV_SRC.get(it["id"], "")
         # L'ordre des sources change d'une base à l'autre : celle déjà affichée reste tant que WoWSims la donne encore
         if prev and prev != src and prev in [source([x]) for x in srcs]: src = prev
+        # Vendeur JcJ déjà relevé (vendeur, camp), que la base WoWSims a remplacé le 23/12/2026 par une simple étiquette
+        # « JcJ » : il reste, avec son camp (sinon chaque camp voyait les récompenses de l'autre)
+        if src == "p" and prev.startswith("v:"):
+            src = prev
+            if not fac: fac = PREV_FAC.get(it["id"], 0)
         # Boss déjà connu, que WoWSims ne nomme pas : il reste, avec le lieu de WoWSims (Tor'Rel, « Ravasaur Hunters »)
         a, b = prev.split(":"), src.split(":")
         if a[0] == b[0] == "d" and a[2] not in ("0", "-1") and b[2] == "0" and a[1] in ("0", b[1]):
@@ -363,6 +419,9 @@ def main(path):
     ]
     lines += [f'  [{i}] = "{s}",' for i, s in sorted(out)]
     lines += ["}", "", "-- PNJ des sources (noms des fichiers du jeu, en anglais)", "ns.ITEMS_NPC = {"]
+    for n, name in previous_npcs(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua").items():
+        npcs.setdefault(n, name)  # (PNJ d'une source gardée du fichier précédent : son nom reste)
+    npcs.update(NPC_LABEL)
     lines += [f'  [{n}] = {json.dumps(npcs[n], ensure_ascii=False)},' for n in sorted(used_npcs) if n in npcs]
     lines += ["}", "", "-- Butin équipable de chaque PNJ (boss compris)", "ns.NPC_LOOT = {"]
     lines += [f'  [{n}] = "{",".join(str(i) for i in sorted(set(ids)))}",' for n, ids in sorted(npc_loot.items())]
@@ -379,9 +438,7 @@ def main(path):
         # Bonus en pourcentage des fichiers du jeu (PseudoStat de WoWSims) convertis en score : toucher 10 et critique 14
         # par point de pourcentage (table gtCombatRatings de Forever), comme ns.RATING_FALLBACK
         ps = e.get("pseudoStats") or us.get("pseudoStats") or []
-        def pv(i): return ps[i] if i < len(ps) else 0
-        if pv(24) or pv(12): st["HIT"] = st.get("HIT", 0) + max(pv(24), pv(12)) * 10
-        if pv(25) or pv(14): st["CRIT"] = st.get("CRIT", 0) + max(pv(25), pv(14)) * 14
+        school_stats(ps, st)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0),
                     PREV_ENCH.get((str(e.get("effectId", 0)), (e.get("name") or "").replace("|", "/").replace('"', "'")))

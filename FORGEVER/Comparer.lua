@@ -12,7 +12,8 @@ ns.ConfortDefine("equip", "Ton équipement", {
 
 local W, LABEL, COL, ROWH = 580, 156, 196, 22
 local GOLD = { 1, 0.82, 0.25 }
-local ORDER = { "DPS", "PROC", "SPEED", "ARMOR", "STR", "AGI", "STA", "INT", "SPI", "AP", "RAP", "FAP", "SP", "SPDMG", "HEAL", "HIT", "CRIT", "HASTE", "EXP",
+local ORDER = { "DPS", "PROC", "SPEED", "ARMOR", "STR", "AGI", "STA", "INT", "SPI", "AP", "RAP", "FAP", "SP", "SPDMG", "HEAL", "HIT", "RHIT", "CRIT", "PCRIT",
+  "SCRIT", "RCRIT", "HASTE", "EXP",
   "MP5", "HP5", "HP", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVAL", "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT", "SPSHA", "SPEN" }
 local win, A, B
 
@@ -48,10 +49,11 @@ local function statRows(a, b)
     local x, y = sa[k], sb[k]
     x, y = ns.isNum(x) and x or 0, ns.isNum(y) and y or 0
     if x ~= 0 or y ~= 0 then
-      local label, f = ns.Tr(ns.STAT_LABELS[k] or k), "%g"
-      if ns.PERCENT_STATS[k] then
+      local label, f = ns.Tr(ns.SCHOOL_LABELS[k] or ns.STAT_LABELS[k] or k), "%g"
+      local base = ns.SCHOOL_STATS[k] and ns.SCHOOL_STATS[k][1] or k
+      if ns.PERCENT_STATS[base] then
         -- (gardé en points dans les données : montré en pour cent)
-        local per = ns:RatingPerPercent(k)
+        local per = ns:RatingPerPercent(base)
         if not (ns.isNum(per) and per > 0) then per = 1 end
         x, y, f = x / per, y / per, "%.1f %%"
         label = label:gsub("%s*%(.-%)$", "")

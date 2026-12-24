@@ -181,6 +181,51 @@ UnitLevel = function() return 34 end
 ns:ShowHub("bis"); RunTimers()
 check("personnage de niveau 34 : s'ouvre sur « Niveau 40 »", ns._BisView.list == "l40", ns._BisView.list)
 UnitLevel = lvl
+-- (audit du 24/12/2026) liste « Niveau 40 » : les mailles d'un chasseur sous le niveau 40 sont dites « au niveau 40 »
+do
+  local b40 = ns.BisBoard("HUNTER_BM", "l40")
+  local late, wrong = 0, nil
+  for _, r in ipairs(b40.rows) do
+    for _, e in ipairs(r.items) do
+      local mail = e.d.cls == 4 and e.d.sub == 3
+      if e.late then late = late + 1 end
+      if (mail and (e.d.req or 0) < 40) ~= (e.late == true) and mail then wrong = e.id end
+    end
+  end
+  check("chasseur, niveau 40 : les mailles portées seulement à 40 sont marquées", late > 0 and wrong == nil, tostring(late) .. " " .. tostring(wrong))
+  local none = true
+  for _, r in ipairs(ns.BisBoard("MAGE_FIRE", "l40").rows) do for _, e in ipairs(r.items) do if e.late then none = false end end end
+  check("mage : rien de marqué", none)
+  -- Main gauche d'une spé à deux armes : l'arme des guides, pas un reste
+  local fury = ns.BisBoard("WARRIOR_FURY", "pre")
+  local oh, mh
+  for _, r in ipairs(fury.rows) do if r.slot == "oh" then oh = r elseif r.slot == "mh" then mh = r end end
+  check("Fureur : main gauche = Rafaleuse (871), premier choix de 4 guides sur 5", oh and oh.items[1].id == 871 and oh.items[1].first == 4 and oh.items[1].of == 5, oh and oh.items[1].id)
+  check("Fureur : main droite toujours là, sans Rafaleuse en 2e", mh and mh.items[1].id == 22384 and mh.items[2].id ~= 871)
+  -- Variante sans guide : les deux armes du set simulé, chacune en tête de sa ligne
+  local v = ns.BisBoard("ROGUE_COMBAT_VENOM", "pre")
+  local voh, vmh
+  for _, r in ipairs(v.rows) do if r.slot == "oh" then voh = r elseif r.slot == "mh" then vmh = r end end
+  local hands = ns.BIS_SET_HANDS.ROGUE_COMBAT_VENOM
+  check("variante : main droite et main gauche du set simulé en tête de leur ligne", vmh and voh and vmh.items[1].id == hands[1] and voh.items[1].id == hands[2] and voh.items[1].sim == true)
+  -- JcJ : aucune ligne ne disparaît (emplacements cités dont les objets ne sont pas encore en jeu : remplis par les stats JcJ)
+  local ARM = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket" }
+  local missing = {}
+  for key, p in pairs(ns.PROFILES) do
+    if p.class and ns.BIS_PVP[key] then
+      local has = {}
+      for _, r in ipairs(ns.BisBoard(key, "pvp").rows) do has[r.slot] = #r.items end
+      for _, sl in ipairs(ARM) do if not has[sl] then missing[#missing + 1] = key .. ":" .. sl end end
+      if not (has.mh or has["2h"] or has.ranged) then missing[#missing + 1] = key .. ":arme" end
+      if (p.dps == "melee") and not (has.mh or has["2h"]) then missing[#missing + 1] = key .. ":mêlée" end
+    end
+  end
+  table.sort(missing)
+  check("JcJ : les 12 emplacements et une arme pour chaque spé", #missing == 0, table.concat(missing, " "))
+  -- Liste de raid d'une variante : dite « set simulé », pas « un guide »
+  local sv = ns.BisBoard("HUNTER_SV", "raid")
+  check("raid d'une variante : vient du set simulé", sv.from == "sim" and sv.rows[1].items[1].sim == true, sv.from)
+end
 -- Commande
 ns._BisView.list = "pre"; ns:ShowHub("home"); RunTimers()
 SlashCmdList.WFOPTIMIZER("bis"); RunTimers()

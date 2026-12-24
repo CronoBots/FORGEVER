@@ -1617,7 +1617,14 @@ end
 function ns:HitOf(link)
   if not link then return 0 end
   local t = self:GetItemStatTable(link)
-  return (t and t.HIT) or 0
+  if not t then return 0 end
+  -- (« toucher avec les armes à distance » : compte pour qui tire, 24/12/2026)
+  local far = t.RHIT
+  if far then
+    local p = ns.PROFILES[self:GetProfileKey()]
+    if not (p and p.dps == "ranged") then far = nil end
+  end
+  return (t.HIT or 0) + (far or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -1711,7 +1718,11 @@ function ns:ScoreItem(link, opts)
   if ns.IsExcludedLoc(equipLoc) then scoreCache[ck] = 0; return 0, itemStats[link] end
   local score = 0
 
-  for stat, val in pairs(stats) do
+  local SCHOOL = ns.SCHOOL_STATS
+  for rawStat, val in pairs(stats) do
+    -- (toucher / critique d'une seule sorte : compté comme toucher ou critique par la spé qui s'en sert, sinon pas du tout)
+    local stat = rawStat
+    if SCHOOL[rawStat] then stat = ns.SchoolStat(rawStat, profile) or "_raw" end
     local weight = stat ~= "_raw" and w[stat] or 0
     -- Effet chiffré de l'objet (24/12/2026, ItemEffectsData.lua) : des dégâts par seconde, comptés comme du DPS d'arme
     -- pour qui tape avec (mêlée pour un objet de mêlée, distance pour une arme à distance). Jamais pour un druide
@@ -1769,7 +1780,10 @@ function ns:StatsScore(stats, key, w)
   key = key or self:GetProfileKey()
   w = w or self:GetWeights(key)
   local s = 0
-  for stat, val in pairs(stats or EMPTY) do
+  local SCHOOL, profile = ns.SCHOOL_STATS, ns.PROFILES[key]
+  for rawStat, val in pairs(stats or EMPTY) do
+    local stat = rawStat
+    if SCHOOL[rawStat] then stat = ns.SchoolStat(rawStat, profile) or "_raw" end
     local weight = w[stat] or 0
     if weight ~= 0 then
       if ns.PERCENT_STATS[stat] then weight = weight / self:RatingPerPercent(stat) end
@@ -1928,6 +1942,11 @@ function ns:CompareRaw(link, key)
   local id = tonumber(tostring(link):match("^wfo:(%d+)") or tostring(link):match("item:(%d+)"))
   local d = id and ns.DBItem(id)
   local function twin(l) return l ~= nil and (l == link or d ~= nil and d.unique and tonumber(tostring(l):match("item:(%d+)")) == id) end
+  -- Même famille « Unique - Équipé » qu'un objet porté (deux chevalières des Guetteurs…) : il ne peut que le remplacer
+  local function clash(l)
+    local o = l and tonumber(tostring(l):match("item:(%d+)"))
+    return o ~= nil and id ~= nil and ns.ItemClash(id, o)
+  end
   local function score(l, slot, replaced)
     if not l then return 0 end
     return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), replacedExp = self:ExpOf(replaced), profileKey = key }) or 0
@@ -1942,6 +1961,12 @@ function ns:CompareRaw(link, key)
     if twin(a) or twin(b) then
       local v = score(link, slots[1], link)
       return v, v, "porté"
+    end
+    local ca, cb = clash(a), clash(b)
+    if ca or cb then
+      local s, cur = ca and slots[1] or slots[2], ca and a or b
+      if self:IsLocked(s) then return nil end
+      return score(link, s, cur) + self:SetDelta(link, { s }, key), score(cur, s, cur), ns.SLOT_NAMES[s]
     end
     -- Emplacement verrouillé : son objet reste en place, seul l'autre peut être remplacé (les deux : rien)
     local la, lb = self:IsLocked(slots[1]), self:IsLocked(slots[2])

@@ -68,6 +68,7 @@ RAID_MAP = {
 }
 
 out, raid_out, missing, checks = {}, {}, [], []
+hands, raid_hands = {}, {}  # profil -> (main droite, main gauche) du set : la main gauche garde sa place dans les classements
 for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"), recursive=True)):
     key = f.replace(os.sep, "/").split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
     profs = MAP.get(key)
@@ -84,7 +85,9 @@ for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/**/*.gear.*"
                 i = resolve(m.group(2))
                 if i: worn.append((m.group(1), i))
                 else: missing.append((key, m.group(2)))
+    w = dict(worn)
     for p in profs:
+        if w.get("off_hand"): (hands if dest is out else raid_hands)[p] = (w.get("main_hand", 0), w["off_hand"])
         dest.setdefault(p, set()).update(i for _, i in worn)
         if dest is out: checks += [(p, key, s, i) for s, i in worn]
 # Un set renommé ou retiré par WoWSims se voit ici : son profil perdrait sa source sans bruit
@@ -102,6 +105,11 @@ lines += ["}", "", "-- Sets avec le butin de raid (classement « Raid ») : l'un
           "ns.BIS_RAID_SETS = {"]
 for p in sorted(raid_out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(raid_out[p]))} }},")
+lines += ["}", "", "-- Main droite et main gauche de ces sets (24/12/2026) : une arme à une main tenue en main gauche garde sa place",
+          "-- dans les classements et dans le tableau BiS. { main droite, main gauche }", "ns.BIS_SET_HANDS = {"]
+for p in sorted(hands): lines.append(f"  {p} = {{ {hands[p][0]}, {hands[p][1]} }},")
+lines += ["}", "ns.BIS_RAID_SET_HANDS = {"]
+for p in sorted(raid_hands): lines.append(f"  {p} = {{ {raid_hands[p][0]}, {raid_hands[p][1]} }},")
 lines += ["}", ""]
 open("FORGEVER/BisData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(lines))
 # Mêmes sets, emplacement par emplacement, pour le contrôle des rangs (tools/test/test_rank_pair.lua)
