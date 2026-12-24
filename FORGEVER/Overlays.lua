@@ -95,6 +95,31 @@ local function bagMark(button, id)
   t:Show()
 end
 
+-- À quoi sert l'objet (option « bagPurpose ») : un petit signe en bas à gauche
+local purposeMarks = setmetatable({}, { __mode = "k" }) -- (rien n'est écrit sur les boutons du jeu)
+local PURPOSE_ICON = { quest = "Interface\\GossipFrame\\AvailableQuestIcon", open = "Interface\\Buttons\\UI-GroupLoot-Coin-Up", none = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" }
+local function purposeMark(button, id, on)
+  local kind, line
+  if on and id and ns.ItemPurpose then
+    local ok, k, l = pcall(ns.ItemPurpose, id)
+    if ok then kind, line = k, l end
+  end
+  local t = purposeMarks[button]
+  if not kind then if t then t:Hide() end return end
+  if not t then
+    t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetSize(13, 13); t:SetPoint("BOTTOMLEFT", 1, 1)
+    purposeMarks[button] = t
+  end
+  t:SetTexture(kind == "prof" and ns.RecipeLineIcon(line) or PURPOSE_ICON[kind])
+  if t.SetTexCoord then if kind == "prof" then t:SetTexCoord(0.07, 0.93, 0.07, 0.93) else t:SetTexCoord(0, 1, 0, 1) end end
+  if t.SetDesaturated then t:SetDesaturated(kind == "none") end
+  t:SetAlpha(kind == "none" and 0.8 or 1)
+  t.kind = kind
+  t:Show()
+end
+ns._BagPurposeMarks = purposeMarks -- (tests)
+
 -- Deuxième flèche, bleue, à côté de la verte : la pièce améliore ta spé ET l'ensemble d'une autre de tes spés
 local bothArrows = setmetatable({}, { __mode = "k" }) -- (rien n'est écrit sur les boutons du jeu)
 local function bothArrow(button, on)
@@ -114,10 +139,12 @@ ns._BagBothArrows = bothArrows -- (tests)
 
 function ns:UpdateBagArrows()
   local enabled, sets = self:Opt("bagArrows"), self.OtherSetGain and self:Opt("setArrows")
+  local purpose = ns.ConfortOn and ns:ConfortOn("bagPurpose")
   bagButtons(function(button, bag, slot)
     local show, link, other, both = false, nil, false, false
     local mine = bag >= 0 and bag <= NUM_BAGS + 1 and C_Container and C_Container.GetContainerItemInfo(bag, slot)
     bagMark(button, mine and mine.itemID)
+    purposeMark(button, mine and mine.itemID, purpose and bag <= NUM_BAGS)
     if enabled and mine and bag <= NUM_BAGS then
       link = mine.hyperlink -- (une seule lecture de la case)
       if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
@@ -659,3 +686,6 @@ function ns:CheckNewLoot()
   known = now
 end
 end)
+
+-- (le signe d'usage suit son option, et les métiers lus un à un après la connexion)
+if ns.ConfortWhen then ns.ConfortWhen("bagPurpose", function(on) if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end; if ns.UpdateBagArrows then ns:UpdateBagArrows() end end) end

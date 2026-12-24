@@ -22,6 +22,7 @@ ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagLowAmmo", parent = "bagView", label = "Munitions et composants en bas à gauche", desc = "Selon ta classe : flèches et balles, fragments d'âme, runes et poudres, ankhs… Ils quittent les cases du sac et leur nombre s'affiche en bas. Un clic les remontre dans le sac.", def = false },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
+  { key = "bagPurpose", label = "À quoi sert l'objet, d'un coup d'œil", desc = "Un petit signe en bas à gauche de l'icône : une quête, ton métier, à ouvrir, ou aucun usage trouvé.", def = false },
   { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = false },
   { key = "bagFade", label = "Assombrir ce qui ne sert pas chez le PNJ", desc = "Chez un marchand : ce qui ne se vend pas. À l'hôtel des ventes, au courrier et en échange : ce qui est lié.", def = false },
   { key = "bagAltSame", label = "Alt : les objets identiques clignotent", desc = "Garde Alt enfoncé en survolant un objet de tes sacs.", def = false },

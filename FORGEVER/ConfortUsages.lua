@@ -330,6 +330,36 @@ function ns.ItemReasons(id)
   end
   return out
 end
+-- À quoi sert surtout l'objet, pour le signe sur les cases du sac (24/12/2026) : « quest », « prof » (et le métier),
+-- « open », « none » ou rien. Retenu vingt secondes par objet : les sacs se redessinent souvent.
+local purposes, purposeAt = {}, 0
+function ns.ItemPurpose(id)
+  id = tonumber(id)
+  if not id then return nil end
+  local now = GetTime()
+  if now - purposeAt > 20 or now < purposeAt then purposes, purposeAt = {}, now end
+  local p = purposes[id]
+  if p == nil then
+    p = false
+    local okC, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, id)
+    if okC and class ~= 2 and class ~= 4 then -- (armes et armures : elles ont déjà leurs flèches et leur niveau)
+      local kept = ns.KeptItem(id)
+      local q = ns.ItemQuests(id)[1]
+      local code = ns.ItemSpecial(id)
+      -- (la quête de ton journal d'abord, puis ce qui s'ouvre, ton métier, et seulement après une quête à prendre)
+      if kept == "quest" or (ns.QUEST_ITEMS or {})[id] or (q and q.state == "on") then p = { "quest" }
+      elseif code == "L" or code == "K" or code == "O" then p = { "open" }
+      else
+        for _, x in ipairs(ns.ItemProfessions(id)) do if x.you then p = { "prof", x.line }; break end end
+        if not p then for _, x in ipairs(ns.ToolProfessions(id)) do if x.you then p = { "prof", x.line }; break end end end
+        if not p and q and q.state == "open" then p = { "quest" } end
+        if not p and ns.ItemNoUse(id) == true then p = { "none" } end
+      end
+    end
+    purposes[id] = p
+  end
+  if p then return p[1], p[2] end
+end
 function ns.ItemStrongReason(id) for _, r in ipairs(ns.ItemReasons(id)) do if r[2] then return r[1] end end end
 -- (les métiers se lisent un à un après la connexion : lancé aussi pour les avertissements)
 function ns.ItemUsesWarm() if built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end

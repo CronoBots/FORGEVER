@@ -186,5 +186,33 @@ do
   check("ce qui s'ouvre n'est jamais « sans usage » et reste à garder", (ns.ItemStrongReason(20768) or ""):find("ouvre", 1, true) ~= nil and ns.ItemNoUse(20768) == false)
   ns:SetConfort("useSpecial", false)
 end
+-- Le signe d'usage sur les cases du sac (24/12/2026)
+do
+  local old = C_Item.GetItemInfoInstant
+  local CLASS = { [4866] = 2 }
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, CLASS[id] or 15, 0 end
+  T = T + 100
+  local k, l = ns.ItemPurpose(2592)
+  check("étoffe de laine, tu es couturier : ton métier", k == "prof" and l == 197, tostring(k) .. " " .. tostring(l))
+  check("coffret : à ouvrir", ns.ItemPurpose(5758) == "open")
+  check("objet sans aucun usage : « none »", ns.ItemPurpose(4865) == "none", ns.ItemPurpose(4865))
+  check("arme : pas de signe", ns.ItemPurpose(4866) == nil)
+  check("objet de Forever inconnu : pas de signe", ns.ItemPurpose(777001) == nil)
+  -- (dessiné sur la case)
+  local cf = MockFrame.new("ContainerFrame1"); cf._id = 0; cf.size = 2; cf._shown = true
+  for j = 1, 2 do local b2 = MockFrame.new("ContainerFrame1Item" .. j); b2._id = j end
+  local oldInfo = C_Container.GetContainerItemInfo
+  C_Container.GetContainerItemInfo = function(_, s2) return { itemID = s2 == 1 and 2592 or 4866, stackCount = 1, hyperlink = "|Hitem:" .. (s2 == 1 and 2592 or 4866) .. "|h[x]|h" } end
+  ns:UpdateBagArrows()
+  local marks = ns._BagPurposeMarks
+  check("option éteinte : aucun signe", not (marks[ContainerFrame1Item1] and marks[ContainerFrame1Item1]._shown))
+  ns:SetConfort("bagPurpose", true); RunTimers(); ns:UpdateBagArrows()
+  check("option allumée : le signe du métier sur l'étoffe, rien sur l'arme", marks[ContainerFrame1Item1] and marks[ContainerFrame1Item1]._shown and marks[ContainerFrame1Item1].kind == "prof"
+    and not (marks[ContainerFrame1Item2] and marks[ContainerFrame1Item2]._shown))
+  ns:SetConfort("bagPurpose", false); RunTimers(); ns:UpdateBagArrows()
+  check("éteinte de nouveau : le signe s'en va", not marks[ContainerFrame1Item1]._shown)
+  C_Container.GetContainerItemInfo = oldInfo
+  C_Item.GetItemInfoInstant = old
+end
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)
