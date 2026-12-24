@@ -917,6 +917,31 @@ function VIEWS.near(list, q)
   group(ns.FrEn("Trop hautes pour toi", "Too high for you"), high)
   local zone = map and ns.MapNameOrNil(map)
   hub.pageSub:SetText(zone and string.format(ns.FrEn("Les bêtes de ta zone : %s.", "Beasts in your zone: %s."), zone) or ns.FrEn("Ta zone n'est pas connue pour l'instant.", "Your zone is unknown right now."))
+  -- Rien dans ta zone (une ville) : les bêtes à ta portée les plus proches, avec leur distance (24/12/2026 : page vide)
+  local around = false
+  if #now == 0 and #high == 0 and (q or "") == "" and ns.DistanceTo then
+    local t, far, at = {}, {}, {}
+    for _, b in ipairs(load()) do
+      if b.lo > 0 and b.lo <= lvl then
+        for _, p in ipairs(b.places) do
+          local pt = p.map and p.pts and p.pts[1]
+          local d = pt and ns.DistanceTo(p.map, pt[1], pt[2])
+          if d and (not far[b] or d < far[b]) then far[b], at[b] = d, p end
+        end
+        if far[b] then t[#t + 1] = b end
+      end
+    end
+    table.sort(t, function(x, y) if far[x] ~= far[y] then return far[x] < far[y] end return x.id < y.id end)
+    if #t > 0 then
+      around = true
+      list[#list + 1] = { header = ns.FrEn("Les plus proches d'ici", "Closest to here"), count = math.min(12, #t) }
+      for i = 1, math.min(12, #t) do
+        local b = t[i]
+        list[#list + 1] = card(b, { key = "near:", line = ns.DistanceText(far[b]) .. " · " .. placeName(at[b]) })
+      end
+    end
+  end
+  if around then hub.pageSub:SetText(zone and string.format(ns.FrEn("Aucune bête à apprivoiser ici (%s) : voici les plus proches.", "No beast to tame here (%s): these are the closest."), zone) or ns.FrEn("Aucune bête à apprivoiser ici : voici les plus proches.", "No beast to tame here: these are the closest.")) end
   withSheet(list, ns.FrEn("Aucune bête à apprivoiser ici. Change de zone, la liste suivra.", "No beast to tame here. Change zone and the list will follow."))
 end
 

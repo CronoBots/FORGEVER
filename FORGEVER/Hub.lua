@@ -3420,7 +3420,15 @@ local function topButton(bar, n)
     self.hover = true; ns.StyleNavButton(self)
     if not GameTooltip then return end
     -- (menu déplié : le nom est écrit, l'infobulle cachait la page ; 21/12/2026)
-    if not (ns.db and ns.db.navCollapsed) then return end
+    if not (ns.db and ns.db.navCollapsed) then
+      -- … sauf un nom abrégé ou coupé : son nom entier, seul (24/12/2026)
+      local full = ns.isStr(rawget(self, "fullName")) and self.fullName or n[2]
+      local okT, cut = pcall(self.label.IsTruncated, self.label)
+      if ns.Tr(full) ~= self.label:GetText() or (okT and cut == true) then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, full, 1, 0.82, 0); GameTooltip:Show()
+      end
+      return
+    end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     ns.TrAdd(GameTooltip, n[5] or n[2], 1, 0.82, 0)
     if (n[4] or "") ~= "" then ns.TrAdd(GameTooltip, n[4], 1, 1, 1, true) end
@@ -3539,6 +3547,7 @@ function HX.fillNav(f)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
           if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own or g.child or false, true; bar.buttons[key] = c end
+          c.fullName = g.full or false -- (nom entier, montré au survol quand la ligne l'abrège ou le coupe)
           c.active = g.on; c:Show(); f.navButtons[key] = c
           bar.kids[#bar.kids + 1] = key; bar.row[#bar.row + 1] = { b = c }
         end

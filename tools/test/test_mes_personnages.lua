@@ -74,4 +74,19 @@ check("depuis", ns.AgoText(T - 90 * 60) == "il y a 1 h" and ns.AgoText(T - 30 * 
 -- Une autre page après celle-ci : les lignes redeviennent des lignes
 ns:ShowHub("reps"); RunTimers(); ns:ShowHub("guild"); RunTimers(); ns:ShowHub("chars"); RunTimers()
 check("aucune erreur en changeant de page", errs() == 0)
+-- Après le tableau BiS, les cartes des personnages ne gardent rien de lui (24/12/2026 : ses cases restaient par-dessus)
+ns:ShowHub("bis"); RunTimers(); ns:ShowHub("chars"); RunTimers()
+do
+  local seen, left = 0, 0
+  for _, r in ipairs(hub.rows) do
+    local c = rawget(r, "cardF"); local b = c and rawget(c, "bisP")
+    if b and r._shown then
+      seen = seen + 1
+      for _, x in ipairs(b.cells) do if x._shown then left = left + 1 end end
+      for _, x in ipairs(b.heads) do if x._shown then left = left + 1 end end
+      if b.line._shown then left = left + 1 end
+    end
+  end
+  check("cartes passées par le tableau BiS : rien de lui ne reste", seen > 0 and left == 0, seen .. " / " .. left)
+end
 print(fails == 0 and "TOUT OK" or (fails .. " échec(s)")); if fails > 0 then os.exit(1) end

@@ -56,6 +56,32 @@ local function specIcon(key, class)
   local p = ns.PROFILES[key]
   return ns.SpecIcon and ns.SpecIcon({ spec = p.name }, class) or classIcon(class)
 end
+-- Nom d'une spé dans le menu : entier s'il tient, sinon « Base (premier mot) », sinon ce qui la distingue (24/12/2026 :
+-- « Démonologie (Marq… » s'affichait deux fois, impossible de les départager)
+local NAV_MAX = 20
+local function ulen(s) return select(2, s:gsub("[^\128-\191]", "")) end
+function ns._BisNavNames(class)
+  local keys, full, out, seen = ns.BisProfiles(class), {}, {}, {}
+  for i, k in ipairs(keys) do full[i] = select(2, ns.BisNames(k)) or k end
+  for i, name in ipairs(full) do
+    local base, inner = name:match("^(.-)%s*%((.+)%)$")
+    if ulen(name) <= NAV_MAX or not base then out[i] = name
+    else
+      -- (premier mot de la précision, sinon son dernier : « Démonologie (ombre) », « Démonologie (feu) »)
+      for _, pat in ipairs({ "^[^%s,/]+", "[^%s,/']+$" }) do
+        local short, same = base .. " (" .. (inner:match(pat) or inner) .. ")", 0
+        for _, other in ipairs(full) do
+          local b2, i2 = other:match("^(.-)%s*%((.+)%)$")
+          if b2 and (b2 .. " (" .. (i2:match(pat) or i2) .. ")") == short then same = same + 1 end
+        end
+        if not out[i] and ulen(short) <= NAV_MAX and same == 1 then out[i] = short end
+      end
+      out[i] = out[i] or ns.CapFirst(inner)
+    end
+  end
+  for i, k in ipairs(keys) do seen[k] = out[i] end
+  return seen
+end
 function ns._BisNavLines()
   local out = {}
   if hub.page ~= "bis" then return out end
@@ -67,8 +93,9 @@ function ns._BisNavLines()
     out[#out + 1] = { key = class, name = ns.BisClassName(class), icon = classIcon(class), on = false, cut = i == 1 or (i == 2 and me ~= nil),
       click = function() if S.class ~= class then open((ns.CLASSES[class] or {}).default) end end }
     if class == S.class then
+      local short = ns._BisNavNames(class)
       for _, k in ipairs(ns.BisProfiles(class)) do
-        out[#out + 1] = { key = k, name = select(2, ns.BisNames(k)), icon = specIcon(k, class), on = S.key == k and k ~= home, child = true, click = function() open(k) end }
+        out[#out + 1] = { key = k, name = short[k], full = select(2, ns.BisNames(k)), icon = specIcon(k, class), on = S.key == k and k ~= home, child = true, click = function() open(k) end }
       end
     end
   end
@@ -244,7 +271,9 @@ PAGE_FUNCS.bis = function()
   if board.level then from = string.format(FrEn("Ce qui s'obtient du niveau %d au niveau %d, classé par les stats qui comptent pour cette spé.", "What you can get from level %d to %d, ranked by the stats that matter for this spec."), board.level - 9, board.level)
   elseif board.from == "guides" and board.list == "pvp" then from = FrEn("La liste JcJ de la spé, du premier choix au suivant.", "The spec's PvP list, from first pick down.")
   elseif board.from == "guides" then
-    from = string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), board.sources or 1)
+    local n = board.sources or 1
+    from = n > 1 and string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), n)
+      or FrEn("Le classement d'un guide, du premier choix au suivant.", "One guide's ranking, from first pick down.")
     if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats, quand les guides en citent moins de trois.", " “stats”: added from stats when the guides list fewer than three.") end
   elseif board.from == "sim" then from = FrEn("Le set simulé pour cette spé, puis les stats qui comptent pour elle.", "The simulated set for this spec, then the stats that matter for it.")
   else from = FrEn("Aucun guide pour cette spé et cette liste : classé par les stats qui comptent pour elle.", "No guide for this spec and list: ranked by the stats that matter for it.") end

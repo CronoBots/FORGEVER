@@ -285,4 +285,29 @@ check("survol : coupé au départ", #tip.lines == 0)
 ns:SetConfort("petTip", true)
 ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
 check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1.5", 1, true) and tip.lines[2]:find("mieux : rang", 1, true), table.concat(tip.lines, " / "))
+-- Près de moi, dans une ville sans bête : les plus proches, de la plus près à la plus loin (24/12/2026 : page vide)
+do
+  CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(v) return v.x, v.y end } end
+  C_Map.GetWorldPosFromMapPos = function(map, v) return 1, CreateVector2D(v.x * 1000 + (map % 50) * 400, v.y * 1000) end
+  C_Map.GetBestMapForUnit = function() return 99999 end
+  C_Map.GetPlayerMapPosition = function() return CreateVector2D(0.5, 0.5) end
+  hub.query = ""; ns._PetsView.view = "home"; ns:ShowHub("pets"); RunTimers(); nav("pets:near"); RunTimers()
+  local n, sorted, last, lvl = 0, true, -1, UnitLevel("player")
+  local okLevel = true
+  for _, d in ipairs(hub.list) do
+    if d.beast then
+      n = n + 1
+      local num = d.line:match("^([%d,%.]+) km") and tonumber((d.line:match("^([%d,%.]+) km"):gsub(",", "."))) * 1000 or tonumber(d.line:match("^(%d+) m"))
+      if not num or num < last then sorted = false end
+      last = num or last
+      if d.beast.lo > lvl then okLevel = false end
+    end
+  end
+  check("ville sans bête : les plus proches à la place d'une page vide", hub.list[1] and hub.list[1].header == "Les plus proches d'ici" and n > 0 and n <= 12, n)
+  check("… de la plus près à la plus loin, à ta portée", sorted and okLevel)
+  check("… et le sous-titre le dit", tostring(hub.pageSub._text):find("les plus proches", 1, true) ~= nil, hub.pageSub._text)
+  hub.query = "zzzz"; ns:ShowHub("pets"); RunTimers()
+  check("une recherche sans résultat reste vide", #hub.list == 0, #hub.list)
+  hub.query = ""
+end
 if fails > 0 then error(fails .. " échec(s)") end

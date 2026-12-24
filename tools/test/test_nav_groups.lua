@@ -38,7 +38,7 @@ check("dix onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
   { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
-  { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance mêlée / distance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
+  { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Vitesse des donjons | Réaux de Terremine", { "instances", "saves", "attune", "g:speed", "reals" } },

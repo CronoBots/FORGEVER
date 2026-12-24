@@ -145,8 +145,8 @@ end
 ---------------------------------------------------------------------------
 local function charParts(c)
   if rawget(c, "charP") then return c.charP end
-  local x = { facts = {} }
-  local function keep(t) c.extra[#c.extra + 1] = t; return t end
+  local x = { facts = {}, all = {} }
+  local function keep(t) c.extra[#c.extra + 1] = t; x.all[#x.all + 1] = t; return t end
   x.strip = keep(c:CreateTexture(nil, "BACKGROUND", nil, 5)); x.strip:SetTexture(WHITE); x.strip:SetPoint("BOTTOMLEFT", 1, 1); x.strip:SetPoint("BOTTOMRIGHT", -1, 1); x.strip:SetHeight(32)
   x.track = keep(c:CreateTexture(nil, "ARTWORK", nil, 1)); x.track:SetTexture(WHITE); x.track:SetHeight(3); x.track:SetPoint("BOTTOMLEFT", 1, 33); x.track:SetPoint("BOTTOMRIGHT", -1, 33)
   x.fill = keep(c:CreateTexture(nil, "ARTWORK", nil, 2)); x.fill:SetTexture(WHITE); x.fill:SetHeight(3); x.fill:SetPoint("BOTTOMLEFT", 1, 33)
@@ -162,7 +162,7 @@ end
 local function drawChar(c, r, d, w, h)
   local m, s, x = d.ch, skin(), charParts(c)
   local col = d.titleColor or { 1, 1, 1 }
-  for _, t in ipairs(c.extra) do t:Show() end
+  for _, t in ipairs(x.all) do t:Show() end -- (les siennes seulement : la carte a pu servir à une autre page)
   c.plate:SetVertexColor(col[1] * 0.10, col[2] * 0.10, col[3] * 0.10, 1)
   local art = ns.isStr(m.race) and raceArt(c.art, m.race, w, h)
   c.art:SetShown(art and true or false); c.art:SetAlpha(0.55); pcall(c.art.SetDesaturated, c.art, false)

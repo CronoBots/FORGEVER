@@ -191,5 +191,33 @@ ns.LANG = "en"
 ns:ShowHub("bis"); RunTimers()
 check("anglais : sous-titre traduit", clean(hub.pageSub._text):find("guides", 1, true) ~= nil and not clean(hub.pageSub._text):find("classement", 1, true), hub.pageSub._text)
 ns.LANG = lang
+-- Menu : des noms de spés qui tiennent et qui se distinguent (24/12/2026 : deux « Démonologie (Marq… »)
+do
+  local function ulen(x) return select(2, x:gsub("[^\128-\191]", "")) end
+  local bad, twice = {}, {}
+  for class in pairs(ns.CLASSES) do
+    local seen = {}
+    for k, name in pairs(ns._BisNavNames(class)) do
+      if seen[name] then twice[#twice + 1] = name end
+      seen[name] = true
+      local full = select(2, ns.BisNames(k))
+      if name ~= full and ulen(name) > 22 and ulen(full) > 22 and not full:find(name:sub(2), 1, true) then bad[#bad + 1] = name end
+    end
+  end
+  check("menu : aucun nom en double dans une classe", #twice == 0, table.concat(twice, ", "))
+  check("menu : noms abrégés tirés du nom entier", #bad == 0, table.concat(bad, ", "))
+  local w = ns._BisNavNames("WARLOCK")
+  local list = {}; for _, v in pairs(w) do list[#list + 1] = v end; table.sort(list)
+  check("démoniste : les deux Démonologie se lisent", table.concat(list, "|"):find("Démonologie (ombre)", 1, true) and table.concat(list, "|"):find("Démonologie (feu)", 1, true), table.concat(list, "|"))
+  local h = ns._BisNavNames("HUNTER"); local hl = {}; for _, v in pairs(h) do hl[#hl + 1] = v end; table.sort(hl)
+  check("chasseur : Survie garde son nom", table.concat(hl, "|"):find("Survie (alternance)", 1, true) ~= nil, table.concat(hl, "|"))
+  -- Un seul guide : pas de « 1 guides »
+  local one
+  for key in pairs(ns.BIS_RAID) do local b = ns.BisBoard(key, "raid"); if b and b.from == "guides" and (b.sources or 1) == 1 then one = key break end end
+  if one then
+    ns.ShowBis(one, "raid"); RunTimers()
+    check("un seul guide : phrase au singulier", not clean(hub.pageSub._text):find("1 guides", 1, true) and clean(hub.pageSub._text):find("un guide", 1, true) ~= nil, hub.pageSub._text)
+  else check("un seul guide : une spé à tester", false) end
+end
 print(fails == 0 and "BIS : TOUT OK" or (fails .. " échec(s)"))
 if fails > 0 then error(fails .. " échec(s)") end

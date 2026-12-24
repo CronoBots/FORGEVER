@@ -854,7 +854,7 @@ local function buildDetailPanel(v)
   if d.effect.body.SetSpacing then d.effect.body:SetSpacing(3) end
   d.comps = panel(c, "Composants"); d.compRows = {}
   d.guild = panel(c, "Dans ta guilde"); d.members = {}
-  d.guild.note = text(d.guild, "GameFontHighlightSmall", 12); d.guild.note:SetWidth(RIGHT_W - 24)
+  d.guild.note = text(d.guild, "GameFontHighlightSmall", 12); d.guild.note:SetWidth(RIGHT_W - 24); pcall(d.guild.note.SetSpacing, d.guild.note, 3) -- (lignes aérées : elles se touchaient, 24/12/2026)
   d.guild.off = makeButton(d.guild, "", 120, 22, function() ns.db.craftOffline = not ns.db.craftOffline; drawDetail(v) end, "ghost")
   d.guild.off:SetPoint("TOPRIGHT", -6, -6)
 
