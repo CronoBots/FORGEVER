@@ -383,6 +383,22 @@ do
   check("rien sur toi : rien sous le nom", (sw.sub:GetText() or "") == "", sw.sub:GetText())
   C_Item.GetItemCount = oldCount
 end
+-- La molette ne recalcule pas les lignes de la fiche ; une marque, si
+do
+  local sw = select(1, ns._ItemSheet())
+  ns:ShowItemSheet("2589")
+  local calls, real = 0, ns.ItemSheetLines
+  ns.ItemSheetLines = function(id) calls = calls + 1; return real(id) end
+  sw._scripts.OnMouseWheel(sw, -1); sw._scripts.OnMouseWheel(sw, 1)
+  check("molette : les lignes déjà calculées sont reprises", calls == 0, calls)
+  sw.keep._scripts.OnClick(sw.keep)
+  check("une marque : les lignes sont refaites", calls == 1, calls)
+  sw.keep._scripts.OnClick(sw.keep)
+  ns:ShowItemSheet("2320")
+  sw._scripts.OnMouseWheel(sw, -1)
+  check("autre objet : jamais les lignes du précédent", calls == 3 and sw.linesOf == 2320, calls)
+  ns.ItemSheetLines = real
+end
 ns.Notice = realNotice
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

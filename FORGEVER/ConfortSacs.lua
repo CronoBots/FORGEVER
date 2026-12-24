@@ -111,6 +111,7 @@ local counterOpen
 local function candidates(kept)
   local out, sets, wish, special = {}, ns:EquipmentSetItemIDs(), ns:Wishlist() or {}, {}
   local function no(id, fr, en) if kept and id and not kept[id] then kept[id] = ns.FrEn(fr, en) end end
+  local reasons = {} -- (les raisons d'un objet, cherchées une fois même s'il tient dix cases)
   local top = ns:Confort("bagsLowOnly") and 1 or 3
   local shop = counterOpen() == "MerchantFrame"
   local lastOn = ns:ConfortOn("planLast")
@@ -160,7 +161,8 @@ local function candidates(kept)
     -- Encore utile (composant de tes sorts, ta caisse, une quête…) : jamais proposé ; un usage plus lointain (métier
     -- d'un autre personnage, familier) est dit sur la ligne. Ce qui ne sert qu'à ton métier peut venir « en dernier
     -- recours », tout à la fin, si tu l'as choisi.
-    local why = ns.ItemReasons and ns.ItemReasons(id) or {}
+    local why = reasons[id]
+    if not why then why = ns.ItemReasons and ns.ItemReasons(id) or {}; reasons[id] = why end
     local last
     if not junk then
       for _, r in ipairs(why) do

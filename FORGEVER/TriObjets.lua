@@ -61,10 +61,14 @@ local function noteBags()
   local have = {}
   for bag = 0, NUM_BAGS or 4 do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
-    for slot = 1, okN and ns.isNum(n) and n or 0 do
-      local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
-      if ok and ns.isNum(id) then have[id] = true end
-    end
+    n = okN and ns.isNum(n) and n or 0
+    -- (un seul appel protégé par sac, pas un par case : ce relevé tourne à chaque mouvement dans tes sacs)
+    pcall(function()
+      for slot = 1, n do
+        local id = C_Container.GetContainerItemID(bag, slot)
+        if id then have[id] = true end
+      end
+    end)
   end
   local now = GetTime and GetTime() or 0
   for id in pairs(have) do if gotAt[id] == nil then gotAt[id] = seeded and now or 0 end end
@@ -98,12 +102,21 @@ local function nameOf(id)
   return (ns.KeptItemName and ns.KeptItemName(id)) or ("#" .. id), nil
 end
 
+-- La raison d'un objet, retenue le temps d'un affichage : la liste la demande pour la recherche puis pour chaque
+-- ligne montrée, et chaque lettre tapée refait la liste (vidée au début de ns.ItemReviewRows)
+local whyMemo = {}
 local function why(id)
+  local t = whyMemo[id]
+  if t ~= nil then return t end
   local note = ns.ItemNote(id)
-  if note then return "|cffffd100" .. note .. "|r" end
-  local ok, r = pcall(ns.ItemReasons, id)
-  local first = ok and type(r) == "table" and r[1]
-  return first and first[1] or ""
+  if note then t = "|cffffd100" .. note .. "|r"
+  else
+    local ok, r = pcall(ns.ItemReasons, id)
+    local first = ok and type(r) == "table" and r[1]
+    t = first and first[1] or ""
+  end
+  whyMemo[id] = t
+  return t
 end
 -- Ce que vaut une unité : le marchand, ou le dernier prix vu à l'hôtel des ventes s'il est plus haut
 local function unitPrice(id)
@@ -125,9 +138,20 @@ local SHOW_NAME = { all = { "tout", "all" }, keep = { "à garder", "keep" }, jun
 -- ne propose jamais, avec la raison sur chaque ligne
 local PLAN_GROUPS = { { "plan1", "Partirait en premier", "Would go first" }, { "plan2", "Seulement s'il le faut", "Only if needed" },
   { "plan3", "En dernier recours", "Last resort" } }
+-- (le plan relit chaque case de tes sacs et tout ce qu'on sait de chaque objet : gardé une demi-seconde, le temps que
+-- la recherche se tape et que la molette tourne)
+local planAt, planMemo = -1e9, nil
+local function bagPlan()
+  local now = GetTime and GetTime() or 0
+  if planMemo and now - planAt < 0.5 and now >= planAt then return true, planMemo end
+  local ok, plan = pcall(ns.BagPlan)
+  if ok and type(plan) == "table" then planAt, planMemo = now, plan end
+  return ok, plan
+end
+ns._ReviewPlanReset = function() planMemo = nil end
 local function planRows(q, searching)
   local rows = {}
-  local ok, plan = pcall(ns.BagPlan)
+  local ok, plan = bagPlan()
   if not (ok and type(plan) == "table") then return rows end
   local fold = state().fold
   local function push(key, title, items)
@@ -170,6 +194,26 @@ local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 -- viennent de nos données de quêtes, le compte de l'objectif du jeu qui porte le nom de l'objet ; un objectif déjà
 -- rempli, ou sans compte lisible, n'est pas listé.
 local needAt, needMemo = -1e9, {}
+-- quête → objets qu'elle demande, dressé une fois (nos données de quêtes ne changent pas en cours de jeu) : sans lui,
+-- chaque relecture parcourait toutes les quêtes connues pour les quelques-unes de ton journal
+local byQuest
+local function questItems()
+  if byQuest then return byQuest end
+  byQuest = {}
+  for _, src in ipairs({ ns.ITEM_QUESTS, ns.QUEST_ITEMS }) do
+    for id, raw in pairs(type(src) == "table" and src or {}) do
+      if ns.isNum(id) then
+        for q in tostring(raw):gmatch("%d+") do
+          q = tonumber(q)
+          local t = byQuest[q]
+          if not t then t = {}; byQuest[q] = t end
+          t[#t + 1] = id
+        end
+      end
+    end
+  end
+  return byQuest
+end
 function ns.QuestNeeds()
   local now = GetTime and GetTime() or 0
   if now - needAt < 5 and now >= needAt then return needMemo end
@@ -194,28 +238,29 @@ function ns.QuestNeeds()
     if not t or needMemo[id] then return end
     local okN, name = pcall(function() return C_Item.GetItemInfo(id) end)
     name = okN and ns.isStr(name) and name:lower() or nil
+    -- (l'objectif qui commence par le nom de l'objet d'abord : « Griffe » ne prend pas celui de « Griffe acérée »)
+    local hit
     for _, o in ipairs(name and t or {}) do
-      if o.text:find(name, 1, true) then
-        local okQ, qn = pcall(lib.questName, q)
-        needMemo[id] = { have = o.have, need = o.need, quest = okQ and ns.isStr(qn) and qn or nil }
-        return
-      end
+      if o.text:sub(1, #name) == name and not o.text:sub(#name + 1, #name + 1):find("[%a\128-\255]") then hit = o break end
+    end
+    if not hit then for _, o in ipairs(name and t or {}) do if o.text:find(name, 1, true) then hit = o break end end end
+    if hit then
+      local okQ, qn = pcall(lib.questName, q)
+      needMemo[id] = { have = hit.have, need = hit.need, quest = okQ and ns.isStr(qn) and qn or nil }
     end
   end
-  for id, raw in pairs(ns.ITEM_QUESTS) do
-    for q in tostring(raw):gmatch("%d+") do match(id, tonumber(q)) end
-  end
-  -- (les objets de quête proprement dits : objet → sa quête)
-  for id, raw in pairs(type(ns.QUEST_ITEMS) == "table" and ns.QUEST_ITEMS or {}) do
-    if ns.isNum(id) then for q in tostring(raw):gmatch("%d+") do match(id, tonumber(q)) end end
+  local index = questItems()
+  for q in pairs(goals) do
+    for _, id in ipairs(index[q] or {}) do match(id, q) end
   end
   return needMemo
 end
-ns._QuestNeedsReset = function() needAt = -1e9 end -- (tests)
+ns._QuestNeedsReset = function() needAt = -1e9; byQuest = nil end -- (tests)
 
 -- Les lignes à afficher : { head = true, key, title, n } ou { id, n, bank, name, quality, price }
 -- query : texte cherché dans le nom, ta note, la raison et le nom de la liste (sans majuscules ni accents)
 function ns.ItemReviewRows(withBank, query, sort, show)
+  whyMemo = {}
   local have = owned(withBank)
   local fold = state().fold
   local rows = {}
@@ -417,7 +462,10 @@ local function build()
           if c and c.kind == kind and c.at and GetTime() - c.at < 5 then
             for _, id in ipairs(ids) do ns.ConfortMark(id, nil) end
             clearing = nil
-          elseif #ids > 0 then clearing = { kind = kind, n = #ids, at = GetTime() } end
+          elseif #ids > 0 then
+            clearing = { kind = kind, n = #ids, at = GetTime() }
+            C_Timer.After(5.1, function() if win and win:IsShown() then draw() end end) -- (la demande s'efface d'elle-même)
+          else clearing = nil end
           draw()
           return
         end
@@ -436,6 +484,7 @@ local function build()
         local kept = ns.ConfortIsKept and ns.ConfortIsKept(r.id)
         local junk = ns.ConfortIsJunk and ns.ConfortIsJunk(r.id)
         ns.ConfortMark(r.id, (not kept and not junk) and "keep" or kept and "junk" or nil)
+        planMemo = nil
         draw()
       elseif IsShiftKeyDown and IsShiftKeyDown() then
         if ns.ShareItem then ns.ShareItem(r.id) end -- (Maj + clic : son lien dans la discussion)

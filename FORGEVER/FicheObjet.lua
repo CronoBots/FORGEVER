@@ -270,7 +270,11 @@ local function draw()
   if bank > 0 then sub[#sub + 1] = string.format(ns.FrEn("Banque : %d", "Bank: %d"), bank) end
   win.sub:SetText(table.concat(sub, "  ·  ")); win.sub:SetTextColor(E.rgb(E.skin().muted))
   win.title:ClearAllPoints(); win.title:SetPoint("LEFT", win.icon, "RIGHT", 10, #sub > 0 and 7 or 0)
-  local lines = ns.ItemSheetLines(id)
+  -- (les lignes refont toute l'infobulle et cherchent d'où vient l'objet : la molette reprend celles déjà calculées ;
+  -- tout autre affichage — une marque, une liste, l'objet enfin chargé — les refait)
+  local lines = win.wheel == true and win.linesOf == id and type(win.lines) == "table" and win.lines or nil
+  if not lines then lines = ns.ItemSheetLines(id); win.lines, win.linesOf = lines, id end
+  win.wheel = false
   win.off = math.max(0, math.min(win.off, #lines - LINES))
   for i = 1, LINES do
     local l = lines[win.off + i]
@@ -385,7 +389,7 @@ local function build()
   f.panel = P
   f.lists = E.makeButton(f, "", 130, 24, function() P:SetShown(not P:IsShown()); draw() end); f.lists:SetPoint("LEFT", f.sell, "RIGHT", 8, 0)
   f:EnableMouseWheel(true)
-  f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 3; draw() end)
+  f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 3; self.wheel = true; draw() end)
   f:SetScript("OnHide", function() if shown and eb:HasFocus() then save(); eb:ClearFocus() end end)
   f:Hide()
   if UISpecialFrames then table.insert(UISpecialFrames, "FORGEVERFicheObjet") end
