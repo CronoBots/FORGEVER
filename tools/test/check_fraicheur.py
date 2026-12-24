@@ -15,6 +15,9 @@ cas = [
     ("sites injoignables : pas de blocage", f.compare(n, None, None) == []),
     ("talents de 7 jours acceptés", f.age(n, D(2026, 12, 29), 7) == []),
     ("talents de 8 jours refusés", len(f.age(n, D(2026, 12, 30), 7)) == 1),
+    ("builds ForeverDB de 8 jours refusés", len(f.age(dict(n, talents="2026-12-29", builds="2026-12-22"), D(2026, 12, 30), 7)) == 1),
+    ("builds ForeverDB de 7 jours acceptés", f.age(dict(n, talents="2026-12-29", builds="2026-12-23"), D(2026, 12, 30), 7) == []),
+    ("relecture des builds non annoncée : refusée", any("TalentBuildsData" in b for b in f.coherence(dict(f.nos_dates(), builds="2027-01-02")))),
     ("l'addon annonce les mêmes dates", f.coherence(f.nos_dates()) == []),
 ]
 for nom, ok in cas: print("OK   " if ok else "ÉCHEC", nom)

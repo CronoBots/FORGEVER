@@ -86,6 +86,7 @@ Talents.lua
 TalentPlans.lua
 TalentBuilds.lua
 TalentBuildsData.lua
+TalentWhyEN.lua
 TalentConsensusData.lua
 Mana.lua
 Pvp.lua

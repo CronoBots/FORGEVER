@@ -581,7 +581,7 @@ function ns._AHTrendView(scanTxt)
   local list = {}
   local function row(x, color)
     return { id = x.id, right = pctText(x.pct), rightColor = color, right2 = M(x.now),
-      sub = ns.FrEn("D'habitude ", "Usually ") .. M(math.floor(x.usual + 0.5)) .. ns.FrEn(" · maintenant ", " · now ") .. M(x.now),
+      sub = ns.FrEn("D'habitude ", "Usually ") .. M(math.floor(x.usual + 0.5)) .. (x.old and ns.FrEn(" · hier ", " · yesterday ") or ns.FrEn(" · maintenant ", " · now ")) .. M(x.now),
       tipLines = { ns.FrEn("Prix habituel : celui du milieu des ", "Usual price: the middle one of the last ") .. x.days .. ns.FrEn(" derniers jours lus", " days read") } }
   end
   if #t.fam > 0 then
@@ -626,8 +626,9 @@ function ns._AHPortfolioView(scanTxt)
   local list, held = {}, {}
   local function row(x)
     local unit = M(math.floor(x.avg + 0.5))
-    local r = { id = x.id, tipLines = { ns.FrEn("Prix d'achat moyen : ", "Average purchase price: ") .. unit,
+    local r = { id = x.id, link = x.suf and x.link or nil, tipLines = { ns.FrEn("Prix d'achat moyen : ", "Average purchase price: ") .. unit,
       ns.FrEn("Seules les reventes faites après l'achat comptent.", "Only resales made after the purchase count.") } }
+    if x.mixed then r.tipLines[#r.tipLines + 1] = ns.FrEn("Tu as acheté plusieurs variantes de cet objet : leurs reventes ne sont pas comptées ici.", "You bought several variants of this item: their resales are not counted here.") end
     if x.sold > 0 then
       r.sub = string.format(ns.FrEn("Acheté %d à %s · revendu %d pour %s", "Bought %d at %s · resold %d for %s"), x.bought, unit, x.sold, M(math.floor(x.back + 0.5)))
         .. (x.left > 0 and string.format(ns.FrEn(" · reste %d", " · %d left"), x.left) or "")

@@ -696,7 +696,7 @@ local function drawLow()
   if sales then
     local wait = #sales.list > 0
     list[1] = { sales = true, wait = wait, icon = "Interface\\Icons\\INV_Letter_15",
-      s = wait and (sales.coming > 0 and "+ " .. ns.MoneyShort(sales.coming) or ns.N(#sales.list, "vente", "sale")) or sales.here > 0 and ns.MoneyShort(sales.here) or ns.FrEn("Courrier", "Mail") }
+      s = wait and (sales.coming > 0 and "+ " .. ns.MoneyShort(sales.coming) or ns.N(#sales.list, ns.FrEn("vente", "sale"), ns.FrEn("ventes", "sales"))) or sales.here > 0 and ns.MoneyShort(sales.here) or ns.FrEn("Courrier", "Mail") }
   end
   if lowOn("marks") then
     -- (de droite à gauche, en partant de l'argent)

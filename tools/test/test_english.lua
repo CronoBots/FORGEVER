@@ -13,6 +13,12 @@ GameTooltip.SetText = function(_, t) TIPS[#TIPS + 1] = t end
 WFO_DB = { lang = "en" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+-- Ce que la traduction a rendu, et d'où : un texte traduit à moitié se reconnaît à ses mots outils français
+local PAIRS = {}
+do
+  local tr = ns.Tr
+  ns.Tr = function(x, ...) local y = tr(x, ...); if type(x) == "string" and type(y) == "string" and x ~= y then PAIRS[y] = x end; return y end
+end
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 check("langue : anglais", ns.LANG == "en")
@@ -116,4 +122,37 @@ print(string.format("   textes affichés : %d, encore en français : %d", total,
 if os.getenv("SHOW_FR") then for _, l in ipairs(left) do print("   FR> " .. l) end end
 if os.getenv("SHOW_ALL") then for t in pairs(seen) do print("   ALL> " .. t:gsub("\n", " / ")) end end
 check("moins de 3 % des textes encore en français", #left <= total * 0.03)
+-- Traduits à moitié (analyse du 24/12/2026 : « Click: all ce qui existe for cet slot », « +10% de health: survival in
+-- all les cas ») : un texte que la traduction a changé ne garde aucun mot outil français.
+local WORDS = {}
+for w in ("le la les des du de un une pour avec sans ta tes que qui et ou où sur dans ne pas ce cet cette ces ses sa au aux tu il elle je"):gmatch("%S+") do WORDS[w] = true end
+local half = {}
+for t in pairs(seen) do
+  if PAIRS[t] then
+    local plain = t:gsub("|H.-|h.-|h", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
+    for w in plain:lower():gmatch("[%a\128-\255]+") do if WORDS[w] then half[#half + 1] = PAIRS[t] .. "  =>  " .. plain break end end
+  end
+end
+table.sort(half)
+for i = 1, math.min(#half, 15) do print("   à moitié> " .. half[i]:gsub("\n", " / ")) end
+check("aucun texte traduit à moitié à l'écran (" .. #half .. ")", #half == 0)
+-- Explications des talents : la phrase écrite en anglais, une par talent
+local nFr, nEn, same = 0, 0, true
+for cls, trees in pairs(ns.TALENT_WHY) do
+  local en = ns.TALENT_WHY_EN and ns.TALENT_WHY_EN[cls]
+  for ti, list in ipairs(trees) do
+    for k, fr in ipairs(list) do
+      nFr = nFr + 1
+      local e = en and en[ti] and en[ti][k]
+      if type(e) == "string" and e ~= "" and not e:find("[\195][\128-\191]") then nEn = nEn + 1 end
+    end
+    if not (en and en[ti] and #en[ti] == #list) then same = false end
+  end
+end
+check("talents : " .. nFr .. " explications, autant en anglais, arbre par arbre", same and nFr == nEn and nFr > 400)
+check("talents : en anglais la phrase anglaise, jamais la française", ns.TalentWhyText("+10 % de vie : survie.", "+10% health: survival.") == "+10% health: survival."
+  and ns.TalentWhyText("+10 % de vie : survie.", nil) == nil and ns.TalentWhyText(false, "x") == nil)
+local old = ns.LANG; ns.LANG = "fr"
+check("talents : en français la phrase française", ns.TalentWhyText("+10 % de vie : survie.", "x") == "+10 % de vie : survie.")
+ns.LANG = old
 if fails > 0 then os.exit(1) end

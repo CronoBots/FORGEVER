@@ -454,10 +454,26 @@ function ns.AchievementSendGroup(force)
   pcall(C_ChatInfo.SendAddonMessage, HPREFIX, "1~P~" .. p .. "~" .. n .. "~" .. (class or ""), ch)
   return true
 end
+local renamed = false
 local function seen()
   ns.db.achSeen = type(ns.db.achSeen) == "table" and ns.db.achSeen or {}
+  -- (une fois par session : les fiches gardées sous « Prénom Nom- » prennent le nom complet, la plus récente reste)
+  if not renamed and ns.GuildFullName then
+    renamed = true
+    local s, move = ns.db.achSeen, {}
+    for k in pairs(s) do if type(k) == "string" and k:sub(-1) == "-" then move[#move + 1] = k end end
+    for _, k in ipairs(move) do
+      local full, v = ns.GuildFullName(k), s[k]
+      s[k] = nil
+      if full and full ~= "" and type(v) == "table" then
+        local old = s[full]
+        if type(old) ~= "table" or (tonumber(v.t) or 0) >= (tonumber(old.t) or 0) then s[full] = v end
+      end
+    end
+  end
   return ns.db.achSeen
 end
+ns._AchSeenRenameAgain = function() renamed = false end -- (tests)
 function ns.AchievementGroupMessage(text, ch, sender)
   if not shareOn() then return nil end
   if ch ~= "PARTY" and ch ~= "RAID" and ch ~= "INSTANCE_CHAT" then return nil end
@@ -465,7 +481,10 @@ function ns.AchievementGroupMessage(text, ch, sender)
   p, n = tonumber(p), tonumber(n)
   local name = ns.GuildClean and ns.GuildClean(sender, 60) or nil
   if not (p and n and p <= 5000 and n <= 500 and name) then return nil end
-  if not name:find("-", 1, true) and GetNormalizedRealmName then name = name .. "-" .. (GetNormalizedRealmName() or "") end
+  -- (nom complet de Forever « Prénom Nom- » : même clé que la fiche de guilde du joueur, sinon il était classé deux fois)
+  if ns.GuildFullName then name = ns.GuildFullName(name)
+  elseif not name:find("-", 1, true) and GetNormalizedRealmName then name = name .. "-" .. (GetNormalizedRealmName() or "") end
+  if not (ns.isStr(name) and name ~= "") then return nil end
   local s = seen()
   s[name] = { p = p, n = n, class = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) and class or nil, t = time() }
   -- (les plus anciens partent en premier)

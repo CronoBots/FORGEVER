@@ -15,7 +15,8 @@ local _, ns = ...
 -- À l'écran : PlanGuide.lua suit le plan étape par étape ; page : HubPlanMetier.lua.
 local CAP = { Journeyman = 150, Expert = 225, Artisan = 300 }
 local COOLDOWN = { [22430] = true, [17187] = true, [11479] = true, [11480] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true,
-  [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true, [1317279] = true }
+  [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true, [1317279] = true,
+  [25146] = true } -- (Transmutation : feu élémentaire, 10 min sur Forever : SpellCooldowns du client, ajoutée le 24/12/2026)
 ns.COOLDOWN_RECIPES = COOLDOWN -- (Crafting.lua : le Lot du jour)
 -- Le cuir se dépèce ou s'achète, jamais fabriqué avec le cuir du dessous comme composant : une retaille bon marché
 -- donnait 360 retailles pour un cuir épais (léger, moyen, lourd, épais, robuste). Ces recettes restent des étapes du plan.

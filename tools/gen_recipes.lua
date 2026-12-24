@@ -83,9 +83,18 @@ local ids = {}
 for id in pairs(ns.Recipes) do ids[#ids + 1] = id end
 table.sort(ids)
 local n = 0
+-- Compétence demandée par le livre sur Forever (tools/gen_niveaux_livres.py, tables du client) : elle remplace celle de
+-- la source quand Forever l'a changée (plans de forge : 25 points de moins que dans le jeu d'origine). 24/12/2026.
+local BOOKS, bookFixes = {}, 0
+do
+  local f = loadfile("tools/wt/niveaux_livres.lua")
+  if f then BOOKS = f() else print("ATTENTION : tools/wt/niveaux_livres.lua absent, compétences des livres non recoupées") end
+end
 for _, skill in ipairs(ids) do
   out[#out + 1] = "  [" .. skill .. "] = {"
   for _, r in ipairs(ns.Recipes[skill]) do
+    local bk = r.teach and BOOKS[tonumber(r.teach)]
+    if bk and bk[1] == tonumber(skill) and bk[2] ~= (r.skill or 0) then r.skill = bk[2]; bookFixes = bookFixes + 1 end
     local srcs = {}
     for _, s in ipairs(r.source or {}) do srcs[#srcs + 1] = SRC[s] or s:sub(1, 1) end
     local rep = {}
@@ -130,6 +139,7 @@ table.sort(fids)
 for _, id in ipairs(fids) do out[#out + 1] = string.format("  [%d] = %q,", id, loc[id]) end
 out[#out + 1] = "}"
 out[#out + 1] = ""
+print(bookFixes .. " compétences reprises du livre de Forever")
 local fh = io.open("FORGEVER/RecipesData.lua", "w")
 fh:write(table.concat(out, "\n"))
 fh:close()

@@ -5,6 +5,8 @@ Chaque chaîne : « version.arbre1-arbre2-arbre3 », un chiffre par talent dans 
 l'arbre du client (fixture tools/test/fixture_trees.lua, tables de talents de Forever 1.60.1).
 Vérifie : rang <= rang max, total = niveau - 9, chaque étape contient la précédente (sinon les étapes
 d'avant sont écartées, la suite des points ne pouvant pas retirer un talent).
+Attention : le fichier écrit ne contient que les builds ; les explications (ns.TALENT_WHY, tools/talent_why)
+sont ajoutées après. Relancer ensuite ce second outil, sinon elles disparaissent du fichier.
 """
 import re, sys, glob, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +51,7 @@ def main(src):
     """Écrit les chaînes brutes : l'addon les décode sur l'arbre réel du jeu (le seul à jour).
     Le décodage ici, sur l'arbre de la fixture, ne sert que de rapport."""
     lua = ["-- Généré par tools/gen_talent_builds.py : ne pas modifier à la main.",
-           "-- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, consultés le 06/12/2026).",
+           "-- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, relevés le 06/12/2026 ; relus le 24/12/2026 : identiques).",
            "-- Chaîne « version.arbre1-arbre2-arbre3 » : un chiffre par talent, dans l'ordre rangée puis colonne.",
            "-- L'addon la décode sur l'arbre de ton jeu et écarte un build qui ne colle pas (rang, total, étapes).",
            "local ADDON, ns = ...", "ns.TALENT_BUILDS_FDB = {"]

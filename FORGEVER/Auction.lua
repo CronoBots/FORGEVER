@@ -121,6 +121,7 @@ local function noteDay(data, id, price, keep)
   end
   if not found then out[#out + 1] = day .. ":" .. math.floor(price) end
   data.hist[id] = table.concat(out, ",")
+  if ns._AHTrendsStale then ns._AHTrendsStale() end -- (la liste « En hausse / En baisse » suit ce prix)
 end
 -- Aujourd'hui, heure par heure : le prix le plus bas de chaque heure où il a été lu (« heure:prix,… », heure comptée
 -- depuis le début du jour de l'historique). Oublié le lendemain : son prix le plus bas reste dans l'historique.
@@ -209,10 +210,12 @@ local TREND_MIN, TREND_DAYS, TREND_FLOOR = 10, 3, 20 -- % d'écart, jours d'hist
 local FAMILIES = { [5] = "cloth", [6] = "leather", [7] = "metal", [9] = "herb", [12] = "enchant" } -- sous-classes des composants
 ns.AH_FAMILIES = { "cloth", "metal", "herb", "leather", "enchant" }
 local trendCache
+local trendEpoch = 0 -- (un prix lu en passant refait la liste : ns._AHTrendsStale, appelé là où les prix changent)
+function ns._AHTrendsStale() trendEpoch = trendEpoch + 1 end
 function ns:AHTrends()
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local today = math.floor(time() / 86400)
-  local stamp = tostring(data and data.t) .. ":" .. today .. ":" .. realmKey()
+  local stamp = tostring(data and data.t) .. ":" .. today .. ":" .. realmKey() .. ":" .. trendEpoch
   if trendCache and trendCache.stamp == stamp then return trendCache end
   local out = { stamp = stamp, up = {}, down = {}, fam = {}, n = 0 }
   local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
@@ -230,6 +233,13 @@ function ns:AHTrends()
           else before[#before + 1] = v end
         end
       end
+      -- « Maintenant » : le dernier prix lu aujourd'hui, pas le plus bas de la journée que garde l'historique (une
+      -- hausse dans la journée n'était jamais montrée, 24/12/2026). Dernier relevé d'hier : la ligne dit « hier ».
+      local old = now and last < today or nil
+      if now and last == today then
+        local okP, p, t = pcall(self.AHPriceInfo, self, id)
+        if okP and ns.isNum(p) and ns.isNum(t) and math.floor(t / 86400) == today then now = p end
+      end
       if now and today - last <= 1 and #before >= TREND_DAYS then
         table.sort(before)
         local nb = #before
@@ -245,7 +255,7 @@ function ns:AHTrends()
           end
           if math.abs(pct) >= TREND_MIN then
             local t = pct > 0 and out.up or out.down
-            t[#t + 1] = { id = id, pct = pct, now = now, usual = usual, days = nb }
+            t[#t + 1] = { id = id, pct = pct, now = now, usual = usual, days = nb, old = old }
           end
         end
       end
@@ -1518,19 +1528,32 @@ end
 function ns:AHPortfolio(days)
   local d = self:AHData(true)
   local since = time() - (days or 30) * 86400
-  local by, rows = {}, {}
+  -- Une ligne par variante (« … du singe », « … de l'ours » : même numéro d'objet, pas le même objet ni le même prix).
+  -- Avant le 24/12/2026 elles étaient mêlées : prix moyen faux et fausses pertes. Le relevé des ventes ne dit pas
+  -- quelle variante est partie : quand tu en as acheté plusieurs du même objet, leurs reventes ne sont pas attribuées
+  -- (mixed), plutôt que comptées au hasard.
+  local by, rows, kinds = {}, {}, {}
   for _, b in ipairs(d.buys or {}) do
     if ns.isNum(b.id) and ns.isNum(b.n) and b.n > 0 and ns.isNum(b.p) and (b.t or 0) >= since then
-      local x = by[b.id]
+      local suf = ns.isNum(b.suf) and b.suf ~= 0 and b.suf or nil
+      local key = b.id .. ":" .. (suf or 0)
+      local x = by[key]
       local t0 = ns.isNum(b.t0) and b.t0 or b.t -- (plusieurs achats le même jour tiennent sur une ligne : le premier)
-      if not x then x = { id = b.id, bought = 0, paid = 0, first = t0, soldAll = 0, backAll = 0 }; by[b.id] = x; rows[#rows + 1] = x end
+      if not x then
+        x = { id = b.id, suf = suf, bought = 0, paid = 0, first = t0, soldAll = 0, backAll = 0 }
+        by[key] = x; rows[#rows + 1] = x
+        kinds[b.id] = kinds[b.id] or {}
+        table.insert(kinds[b.id], x)
+      end
       x.bought, x.paid = x.bought + b.n, x.paid + b.p
       if t0 < x.first then x.first = t0 end
       x.link = x.link or b.link
     end
   end
+  for _, l in pairs(kinds) do if #l > 1 then for _, x in ipairs(l) do x.mixed = true end end end
   for _, s in ipairs(d.sold or {}) do
-    local x = by[s.id]
+    local l = kinds[s.id]
+    local x = l and #l == 1 and l[1]
     if x and (s.t or 0) >= x.first then x.soldAll, x.backAll = x.soldAll + s.n, x.backAll + s.a end
   end
   local out = { rows = rows, gain = 0, paid = 0, back = 0, tied = 0, latent = 0, n = #rows }
@@ -1542,7 +1565,7 @@ function ns:AHPortfolio(days)
     x.gain = x.back - x.avg * x.sold
     x.left = x.bought - x.sold
     x.tied = x.avg * x.left
-    x.now = self:AHPrice(x.id)
+    x.now = self:AHPrice(x.id, x.link, x.suf)
     x.latent = x.now and x.left > 0 and (x.now * cut - x.avg) * x.left or nil
     out.gain, out.paid, out.back, out.tied = out.gain + x.gain, out.paid + x.paid, out.back + x.back, out.tied + x.tied
     out.latent = out.latent + (x.latent or 0)
@@ -1563,15 +1586,18 @@ local posted -- mise en vente qui vient de partir : notée quand le jeu la confi
 -- juste avant ») : le prix est connu dès ton clic, sans attendre la liste de tes enchères. On écoute, rien n'est changé.
 local function hookPosts()
   local AH = C_AuctionHouse
-  local function note(loc, dur, n, p)
+  -- each : pas une marchandise. Le jeu crée alors une enchère par exemplaire (et l'annonce une par une) : chacune se
+  -- vend à part. Avant le 24/12/2026, trois épées postées d'un clic étaient gardées comme UNE vente de trois : la
+  -- première vendue comptait pour les trois (montant en route et relevé des ventes triplés).
+  local function note(loc, dur, n, p, each)
     local ok, id = pcall(C_Item.GetItemID, loc)
-    if ok and ns.isNum(id) and ns.isNum(n) then posted = { id = id, n = n, p = ns.isNum(p) and p > 0 and p or nil, dur = dur } end
+    if ok and ns.isNum(id) and ns.isNum(n) then posted = { id = id, n = n, p = ns.isNum(p) and p > 0 and p or nil, dur = dur, each = each or nil } end
   end
   for _, f in ipairs({ "PostCommodity", "ConfirmPostCommodity" }) do
     if AH[f] then hooksecurefunc(AH, f, function(loc, dur, n, p) pcall(note, loc, dur, n, p) end) end
   end
   for _, f in ipairs({ "PostItem", "ConfirmPostItem" }) do
-    if AH[f] then hooksecurefunc(AH, f, function(loc, dur, n, _, p) pcall(note, loc, dur, n, p) end) end
+    if AH[f] then hooksecurefunc(AH, f, function(loc, dur, n, _, p) pcall(note, loc, dur, n, p, true) end) end
   end
 end
 local hookedBuys = false
@@ -1660,12 +1686,21 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
         local d = ns:AHData(true)
         d.posts = d.posts or {}
         local l = d.posts[posted.id] or {}
-        table.insert(l, 1, { t = time(), p = posted.p, n = posted.n })
-        l[6] = nil
+        if not posted.noted then
+          table.insert(l, 1, { t = time(), p = posted.p, n = posted.n, each = posted.each })
+          l[6] = nil
+        end
         d.posts[posted.id] = l
       end
-      if ns.NotePosted then pcall(ns.NotePosted, ns, arg, posted) end
-      posted = nil
+      if posted.each and posted.n > 1 then
+        -- (une enchère par exemplaire : chacune notée pour un seul objet, jusqu'à la dernière annoncée)
+        if ns.NotePosted then pcall(ns.NotePosted, ns, arg, { id = posted.id, n = 1, p = posted.p, dur = posted.dur }) end
+        posted.noted = (posted.noted or 0) + 1
+        if posted.noted >= posted.n then posted = nil end
+      else
+        if ns.NotePosted then pcall(ns.NotePosted, ns, arg, posted) end
+        posted = nil
+      end
     end
   else
     noteRows(type(arg) == "table" and arg or select(2, pcall(C_AuctionHouse.GetBrowseResults)) or {})
@@ -1780,7 +1815,7 @@ function ns:AHPost(x, qty, duration, price, confirm)
     if x.commodity then need = AH.PostCommodity(x.loc, duration, qty, price) else need = AH.PostItem(x.loc, duration, qty, nil, price) end
     if need then return "confirm" end
   end
-  posted = { id = x.id, p = price, n = qty, dur = duration }
+  posted = { id = x.id, p = price, n = qty, dur = duration, each = not x.commodity or nil }
   return true
 end
 function ns:AHPosts(id) local p = self:AHData(true).posts; return p and p[id] or {} end

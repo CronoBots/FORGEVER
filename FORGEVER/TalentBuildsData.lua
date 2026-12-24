@@ -1,5 +1,5 @@
 -- Généré par tools/gen_talent_builds.py : ne pas modifier à la main.
--- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, consultés le 06/12/2026).
+-- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, relevés le 06/12/2026 ; relus le 24/12/2026 : identiques).
 -- Chaîne « version.arbre1-arbre2-arbre3 » : un chiffre par talent, dans l'ordre rangée puis colonne.
 -- L'addon la décode sur l'arbre de ton jeu et écarte un build qui ne colle pas (rang, total, étapes).
 local ADDON, ns = ...

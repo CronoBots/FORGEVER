@@ -1412,5 +1412,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   elseif tick and game and event == "UPDATE_BATTLEFIELD_SCORE" then game.stale = true return end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgRankSay", "bgHelperInc", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperOverlay", "bgHelperOne", "bgHelperMore", "bgRankSay", "bgHelperMap", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end

@@ -29,7 +29,8 @@ def num(build):
 def nos_dates():
     r = json.load(open(os.path.join(HERE, "releve.json"), encoding="utf-8"))
     m = re.search(r'ns\.WEIGHTS_SOURCE = "[^"]*build ([\d.]+) \((\d{4}-\d\d-\d\d)\)"', lire("FORGEVER", "Data.lua"))
-    return {"jeu": r["jeu"]["build"], "talents": r["talents"]["relu"], "poids_build": m and m[1], "poids": m and m[2]}
+    return {"jeu": r["jeu"]["build"], "talents": r["talents"]["relu"], "builds": r["builds"]["relu"],
+            "poids_build": m and m[1], "poids": m and m[2]}
 
 
 def coherence(n):
@@ -38,6 +39,11 @@ def coherence(n):
     d = datetime.date.fromisoformat(n["talents"]).strftime("%d/%m/%Y")
     if d not in lire("FORGEVER", "TalentConsensusData.lua")[:900]:
         bad.append(f"TalentConsensusData.lua n'annonce pas le relevé du {d} : relancer tools/gen_talent_consensus.py")
+    # Builds de montée de niveau et de JcJ (ForeverDB) : hors de tout contrôle jusqu'au 24/12/2026
+    if n.get("builds"):
+        d = datetime.date.fromisoformat(n["builds"]).strftime("%d/%m/%Y")
+        if d not in lire("FORGEVER", "TalentBuildsData.lua")[:400]:
+            bad.append(f"TalentBuildsData.lua n'annonce pas la relecture du {d} : relancer tools/gen_talent_builds.py")
     if n["jeu"] not in re.search(r'ns\.TALENT_CLASSES_BUILD = "([^"]*)"', lire("FORGEVER", "TalentClassesData.lua"))[1]:
         bad.append(f"TalentClassesData.lua n'a pas été revu sur le build {n['jeu']} (tools/gen_talent_classes.py)")
     if n["jeu"] not in lire("FORGEVER", "NomsEquipementData.lua")[:500]:
@@ -50,8 +56,13 @@ def coherence(n):
 
 
 def age(n, today, limit):
+    bad = []
     a = (today - datetime.date.fromisoformat(n["talents"])).days
-    return [f"builds de talents relus il y a {a} jours (au plus {limit})"] if a > limit else []
+    if a > limit: bad.append(f"builds de talents relus il y a {a} jours (au plus {limit})")
+    if n.get("builds"):
+        b = (today - datetime.date.fromisoformat(n["builds"])).days
+        if b > limit: bad.append(f"builds ForeverDB (montée de niveau, JcJ) relus il y a {b} jours (au plus {limit})")
+    return bad
 
 
 def compare(n, jeu, poids):
@@ -76,7 +87,8 @@ def web(url):
 def main(argv):
     def arg(k): return argv[argv.index(k) + 1] if k in argv else None
     n = nos_dates()
-    print(f"jeu {n['jeu']} ; poids du {n['poids']} (build {n['poids_build']}) ; talents relus le {n['talents']}")
+    print(f"jeu {n['jeu']} ; poids du {n['poids']} (build {n['poids_build']}) ; talents relus le {n['talents']} ; "
+          f"builds ForeverDB relus le {n['builds']}")
     bad = coherence(n)
     if arg("--max"):
         bad += age(n, datetime.date.fromisoformat(arg("--date") or datetime.date.today().isoformat()), int(arg("--max")))

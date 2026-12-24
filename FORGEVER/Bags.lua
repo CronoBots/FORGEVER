@@ -196,7 +196,8 @@ local function lastPost(text)
   local best, len
   for id, l in pairs(d and d.posts or {}) do
     local n = l[1] and auctionName(nil, id)
-    if n and endsWith(text, n) and (not len or #n > len) then best, len = { id = id, n = l[1].n, p = l[1].p, name = n }, #n end
+    -- (objets postés un par un : une vente annoncée est celle d'un seul exemplaire)
+    if n and endsWith(text, n) and (not len or #n > len) then best, len = { id = id, n = l[1].each and 1 or l[1].n, p = l[1].p, name = n }, #n end
   end
   return best
 end

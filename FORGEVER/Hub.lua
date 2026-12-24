@@ -1876,8 +1876,8 @@ local function rowOnEnter(self)
   -- Titre de section avec une action (clic droit) : son aide
   if d and self.isHead and (d.headTip or d.foldMark) then
     tipNearCursor(self)
-    GameTooltip:SetText(d.header, 1, 0.82, 0)
-    if d.headTip then GameTooltip:AddLine(d.headTip, 0.6, 0.6, 0.6, true) end
+    GameTooltip:SetText(ns.Tr(d.header), 1, 0.82, 0)
+    if d.headTip then GameTooltip:AddLine(ns.Tr(d.headTip), 0.6, 0.6, 0.6, true) end
     if d.foldMark then GameTooltip:AddLine(ns.Tr(d.foldMark == "+" and "Clic : déplier la section" or "Clic : replier la section"), 0.6, 0.6, 0.6, true) end
     GameTooltip:Show()
     return
@@ -2416,6 +2416,11 @@ local function talentTags(why)
   t.group = has("groupe", "raid")
   return t
 end
+function ns.TalentWhyText(fr, en)
+  if not fr or fr == "" then return nil end
+  if ns.LANG ~= "en" then return fr end
+  return type(en) == "string" and en ~= "" and en or nil
+end
 function ns.TalentWhyContext(why, role, want, max, treePts, treeRank, isLast)
   local tags = talentTags(why)
   local usage = ROLE_LABEL[role or ""] or "cet usage"
@@ -2482,8 +2487,11 @@ local function talentButton(g, i)
       GameTooltip:AddLine(nextText, 0.75, 0.82, 0.92, true)
     end
     ns.TrAdd(GameTooltip, " ")
-    if self.whyTalent then
-      ns.TrAdd(GameTooltip, "À quoi il sert : " .. self.whyTalent, 0.55, 0.85, 1, true)
+    -- En anglais : la phrase écrite en anglais (TalentWhyEN.lua), jamais la phrase française passée mot à mot dans
+    -- la traduction (« +10% de health: survival in all les cas », 24/12/2026) ; sans elle, pas de ligne.
+    local whyShown = ns.TalentWhyText(self.whyTalent, self.whyTalentEN)
+    if whyShown then
+      GameTooltip:AddLine(ns.FrEn("À quoi il sert : ", "What it does: ") .. whyShown, 0.55, 0.85, 1, true)
       ns.TrAdd(GameTooltip, " ")
     end
     local cmp = self.grid.cmp
@@ -2678,6 +2686,8 @@ local function drawTalentGrid(g, trees, cmp)
         -- Seulement si l'arbre du jeu a exactement les mêmes talents (rangs max, dans le même ordre) que nos textes :
         -- sinon, aucune explication plutôt qu'une explication sur le mauvais talent
         b.whyTalent = W and W[ti] and MX and MX[ti] == t._maxSig and W[ti][t._order[e]] or false
+        local WE = ns.TALENT_WHY_EN and ns.TALENT_WHY_EN[myCls or ""]
+        b.whyTalentEN = b.whyTalent and WE and WE[ti] and WE[ti][t._order[e]] or nil
         local cx, cy = pos(e.tier, e.column)
         b:ClearAllPoints()
         b:SetSize(size, size)

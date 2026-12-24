@@ -3,8 +3,12 @@
 Source : Data/Armory.lua de l'addon OneForAll - Forever (Smoergi, GPL-3.0-or-later), tirée des tables du client WoW
 Forever (wago.tools), de Wowhead Forever et de QuestieDB. On n'en garde que les faits : pièces, classes, type d'armure,
 paliers des bonus, origine et disponibilité. Les noms et le texte des bonus viennent du jeu, dans sa langue.
-Usage : python tools/gen_set_catalog.py [chemin de Armory.lua]
+Usage : python tools/gen_set_catalog.py [chemin de Armory.lua] [dossier des CSV du client (ItemSetSpell.csv)]
+
+Recoupé le 24/12/2026 avec les tables du client (wago.tools, ItemSetSpell) : les paliers des bonus viennent de la table
+du jeu quand l'ensemble y est (six ensembles en avaient de faux ou aucun), et FIX corrige ce que la source classe mal.
 """
+import csv
 import re
 import sys
 from pathlib import Path
@@ -12,6 +16,16 @@ from pathlib import Path
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
            r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1/Data/Armory.lua")
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "EnsemblesData.lua"
+CLIENT = Path(sys.argv[2] if len(sys.argv) > 2 else r"C:/Users/vince/Documents/WOWFOREVER_sources/wago_csv")
+# Corrections de la source, chacune vérifiée dans les tables du client (ItemSparse, ItemSet) :
+#  522 « Champion's Vestments » : l'ensemble JcJ rare du voleur de la Horde (pièces rares, niveau requis 55), pas le
+#      palier 3 de Naxxramas ; rangé comme son pendant de l'Alliance (348).
+#  261 « L'Esprit d'Eskhandar » : deux armes de pugilat, une cape et un collier de mêlée, ouverts sur des boss de
+#      Forever ; ni tissu, ni réservé aux lanceurs de sorts.
+FIX = {
+    522: {"g": "pvp", "st": 1, "sub": "Rangs 7 à 10 (rare)"},
+    261: {"st": 1, "cls": "WARRIOR,ROGUE,HUNTER,SHAMAN,DRUID", "arm": None},
+}
 
 # Origine en français (noms des instances : ceux du jeu en français)
 SUB = {
@@ -60,7 +74,14 @@ def main():
         "--   i = pièces, name = nom quand le jeu n'en a pas }",
         "ns.SET_CATALOG = {",
     ]
-    n = 0
+    tiers = {}
+    table = CLIENT / "ItemSetSpell.csv"
+    if table.exists():
+        for r in csv.DictReader(table.open(encoding="utf8")):
+            tiers.setdefault(int(r["ItemSetID"]), set()).add(int(r["Threshold"]))
+    else:
+        print("ATTENTION : ItemSetSpell.csv absent, paliers de la source gardés tels quels")
+    n, changed = 0, []
     for line in body.splitlines():
         m = re.match(r"\s*\{id=(\d+), n=\"([^\"]*)\"(.*)$", line)
         if not m:
@@ -78,6 +99,13 @@ def main():
         cls = ",".join(re.findall(r'"(\w+)"', cls.group(1))) if cls else ""
         bt = sorted({int(x) for x in re.findall(r"\{(\d+),\"", rest.split("i={{")[0])})
         items = [int(x) for x in re.findall(r"\{(\d+),(?:\"|nil)", "i={{" + rest.split("i={{", 1)[1])] if "i={{" in rest else []
+        if sid in tiers and sorted(tiers[sid]) != bt:
+            changed.append((sid, bt, sorted(tiers[sid])))
+            bt = sorted(tiers[sid])
+        fix = FIX.get(sid, {})
+        g, st, sub, cls = fix.get("g", g), fix.get("st", st), fix.get("sub", sub), fix.get("cls", cls)
+        if "arm" in fix:
+            arm = fix["arm"]
         parts = [f"id = {sid}", f'g = "{g}"', f"st = {st}"]
         if sub:
             parts.append(f"sub = {q(sub)}")
@@ -101,6 +129,7 @@ def main():
     out.append("}")
     OUT.write_text("\n".join(out) + "\n", encoding="utf8", newline="\n")
     missing = sorted({s for s in re.findall(r'sub="([^"]*)"', body)} - set(SUB))
+    print("paliers repris de la table du jeu :", changed)
     print(f"{OUT.name} : {n} ensembles" + (f" ; origines sans traduction : {missing}" if missing else ""))
 
 

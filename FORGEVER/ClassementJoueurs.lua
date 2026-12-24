@@ -48,6 +48,8 @@ local function pvpOf(s)
   return hk and hk <= 1e6 and rank <= 14 and s or nil
 end
 local function mineToo(name) return ns.MyChars and ns:MyChars()[name] ~= nil end
+local count -- (fiches en mémoire, compté une fois puis tenu à jour)
+local function countAll() local n = 0; for _ in pairs(store()) do n = n + 1 end return n end
 local function prune()
   local w, cut, list = store(), server() - KEEP_DAYS * 86400, {}
   for name, x in pairs(w) do
@@ -203,23 +205,40 @@ function ns.WorldMessage(text, sender, ch)
   if not name or name ~= f[1] or mineToo(name) then return nil end
   local w, now = store(), server()
   if kind == "U" then
-    if name == who then w[name] = nil end
+    if name == who and w[name] then w[name] = nil; count = nil end
     return nil
   end
   local class, t = f[2], tonumber(f[3])
   if not (t and t <= now + 3600 and t >= now - KEEP_DAYS * 86400) then return nil end
   local x = w[name]
+  -- Ce que le joueur dit lui-même fait foi (24/12/2026) : sa fiche REMPLACE ce qui a été relayé sur lui, et une fois
+  -- entendu en personne, ce que d'autres relaient à son nom n'est plus pris. Avant, n'importe qui pouvait inscrire un
+  -- faux record au nom d'un autre, que celui-ci ne pouvait plus corriger (seul le meilleur temps était gardé).
+  local own = name == who
+  local fresh = x == nil
   if kind == "V" then
     local pvp = pvpOf(f[4])
     if not pvp then return nil end
     x = x or { t = 0 }
-    if t >= (x.vt or 0) then x.vt, x.pvp, x.pvpw = t, pvp, ns.ParsePvPShare and ns.ParsePvPShare(f[5]) and f[5] or nil end
+    if own or (not x.ownV and t >= (x.vt or 0)) then
+      x.vt, x.pvp, x.pvpw = t, pvp, ns.ParsePvPShare and ns.ParsePvPShare(f[5]) and f[5] or nil
+      x.ownV = own or nil
+    end
   else
     local runs = runsOf(f[4])
     if not runs then return nil end
     x = x or { t = 0 }
-    x.runs = x.runs or {}
-    for k, s in pairs(runs) do if not x.runs[k] or s < x.runs[k] then x.runs[k] = s end end
+    if own then x.runs, x.ownD = runs, true
+    elseif not x.ownD then
+      x.runs = x.runs or {}
+      for k, s in pairs(runs) do if not x.runs[k] or s < x.runs[k] then x.runs[k] = s end end
+    end
+  end
+  -- (la table ne grossit plus sans limite pendant la session : au-delà de MAX fiches, les plus anciennes partent)
+  x.t = math.max(x.t, t)
+  if fresh then
+    count = (count or countAll()) + 1
+    if count > MAX then w[name] = x; prune(); count = countAll(); if not w[name] then return nil end end
   end
   x.t = math.max(x.t, t)
   x.class = CLASSES[class] and class or x.class
@@ -292,7 +311,7 @@ ns.ConfortDefine("general", "Classement de tous les joueurs", {
       ns.db.worldRankOff = not v or nil
       changed()
     end,
-    desc = "Tes records de donjon et ton rang JcJ, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs »." },
+    desc = "Tes records de donjon et ton rang JcJ, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs ». Chacun annonce ses propres records : le jeu ne les vérifie pas." },
 }, 55)
 
 local ev, waiting = CreateFrame("Frame"), false
