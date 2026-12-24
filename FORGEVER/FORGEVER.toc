@@ -20,6 +20,7 @@ LooksData.lua
 ItemsData.lua
 ItemLimitsData.lua
 ObjetsSpeciauxData.lua
+ObjetsConnusData.lua
 ConsoData.lua
 ItemEffectsData.lua
 ItemResistData.lua

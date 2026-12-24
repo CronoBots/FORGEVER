@@ -15,7 +15,7 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "useTool", label = "Outils de métier et objets de campement", desc = "Sous un outil, les métiers qui en ont besoin et pour combien de recettes. Sous un objet de campement, ce qu'il apporte.", def = false },
-  { key = "useSpecial", label = "Coffrets, montures, pièces à assembler, monnaies", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête, les pièces qui s'assemblent et celles qu'il te manque, ce qu'un marchand peut prendre en paiement.", def = false },
+  { key = "useSpecial", label = "Coffrets, montures, pièces à assembler, monnaies", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête, les pièces qui s'assemblent et celles qu'il te manque, ce qu'un marchand peut prendre en paiement, et ce qu'ouvre une clé ou un objet d'accès connu.", def = false },
   { key = "useFood", label = "Ce qu'un repas, une potion ou un parchemin t'apporte vraiment", desc = "La part de ta vie ou de ton mana qu'un repas, une potion ou un bandage rend ; ce qu'un parchemin ou un élixir ajoute à tes caractéristiques. Dit aussi quand il rend du mana dont tu ne te sers pas.", def = false },
   { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
 }, 15)
@@ -404,6 +404,9 @@ function ns.ItemReasons(id)
   local set = ns.ItemCombine(id)
   if set and #set.parts > 1 then add("Une pièce à assembler avec d'autres", true) end
   if ns.ItemIsCurrency(id) then add("Un marchand peut le prendre en paiement") end
+  -- Une clé, un objet d'accès ou d'invocation
+  local known = ns.ItemKnown(id)
+  if known then add(known == "k" and "Une clé : elle ouvre quelque chose" or known == "a" and "Il donne accès à un lieu" or "Il fait venir un boss", true) end
   -- Ce qui s'ouvre, une monture ou un compagnon pas encore appris, l'objet d'une quête pas encore faite
   local code, n = ns.ItemSpecial(id)
   if code == "L" or code == "K" or code == "O" then add("Il s'ouvre : regarde d'abord ce qu'il contient", true)
@@ -472,7 +475,28 @@ local function knownSpell(spell)
   return ok and v == true
 end
 ns._KnownSpell = knownSpell
+-- Clés et objets d'accès : ce qu'on en sait (ObjetsConnusData.lua, écrit à la main), sinon la ligne générale des
+-- clés (ObjetsSpeciauxData.lua, tiré des tables du jeu). Rend la sorte (« k », « a », « s ») et le texte, ou nil.
+local keyIds = {}
+function ns.ItemKnown(id)
+  id = tonumber(id)
+  if not id then return nil end
+  local k = (ns.ITEM_KNOWN or {})[id]
+  if k then return k[1], ns.LANG == "en" and k[3] or k[2] end
+  local is = keyIds[id]
+  if is == nil then is = (ns.ITEM_KEYS or ""):find(" " .. id .. " ", 1, true) ~= nil; keyIds[id] = is end
+  if is then return "k", nil end
+end
+local KNOWN_TITLE = { k = "Clé", a = "Accès", s = "Fait venir un boss" }
+local function knownLine(tip, id, head)
+  local kind, text = ns.ItemKnown(id)
+  if not kind then return end
+  head()
+  if text then tip:AddLine("|cffffd100" .. ns.Tr(KNOWN_TITLE[kind]) .. " :|r |cffffffff" .. text .. "|r", 1, 1, 1, true)
+  else line(tip, "Clé", "|cffffffff" .. ns.FrEn("ouvre quelque chose : garde-la", "opens something: keep it") .. "|r") end
+end
 local function specialLine(tip, id, head)
+  knownLine(tip, id, head)
   local code, n = ns.ItemSpecial(id)
   if not code then return end
   if code == "L" then

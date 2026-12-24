@@ -12,6 +12,7 @@ jamais les proposer à jeter (24/12/2026).
 Et deux autres listes :
   ns.ITEM_COMBINE   ce qui s'assemble (cartes de Sombrelune, fragments de carte, essences) : « résultat=pièce*n,pièce*n »
   ns.ITEM_CURRENCY  ce qu'un marchand peut prendre en paiement à la place de l'or
+  ns.ITEM_KEYS      les clés (classe d'objet 13) et les objets divers qu'une serrure demande (Lock, type 1)
 
 Source : tables du client WoW Forever (wago.tools, produit « wowf ») : ItemSparse (Flags, LockID, StartQuestID), Lock,
 ItemXItemEffect, ItemEffect, SpellEffect, SpellReagents, ItemExtendedCost, Item. Rien n'est repris d'un autre addon.
@@ -122,7 +123,23 @@ def main(d):
             'ns.ITEM_COMBINE = "' + ";".join(f"{res}=" + ",".join(f"{x}*{c}" for x, c in parts) for res, parts in sorted(combine)) + '"\n'
             "-- Ce qu'un marchand peut prendre en paiement (ItemExtendedCost), hors armes et armures\n"
             'ns.ITEM_CURRENCY = " ' + " ".join(str(x) for x in sorted(currency)) + ' "\n')
-    print(len(combine), "assemblages,", len(currency), "monnaies")
+    # (classe 13 sans serrure et sans « key » dans le nom : objets que Forever range au trousseau, pas des clés)
+    # Clés : la classe « clé » du jeu, plus les objets divers (classe 15) qu'une serrure demande. Les objets de quête
+    # (classe 12) ont déjà leur ligne, et une étoffe ou un cuissot qu'une « serrure » consomme n'est pas une clé.
+    klass = {int(r["ID"]): int(r["ClassID"]) for r in rows(d, "Item.csv")}
+    names = {int(r["ID"]): r["Display_lang"] for r in rows(d, "ItemSparse.csv")}
+    opener = set()
+    for r in rows(d, "Lock.csv"):
+        for i in range(8):
+            if int(r[f"Type_{i}"]) == 1:
+                opener.add(int(r[f"_Index_{i}"]))
+    dead = ("deprecated", "(old)", "unused", "pvp - ", "nyi", "test")
+    keys = sorted(i for i, n in names.items()
+                  if ((klass.get(i) == 13 and (i in opener or "key" in n.lower())) or (klass.get(i) == 15 and i in opener))
+                  and not any(w in n.lower() for w in dead))
+    text += ("-- Clés et objets qu'une serrure demande (Item : classe 13 ; Lock : type 1, classe 15)\n"
+             'ns.ITEM_KEYS = " ' + " ".join(str(x) for x in keys) + ' "\n')
+    print(len(combine), "assemblages,", len(currency), "monnaies,", len(keys), "clés")
     open(OUT, "w", encoding="utf-8", newline="\n").write(text)
     print(len(out), "objets :", " ".join(f"{k}={v}" for k, v in sorted(count.items())), "·", len(text) // 1024, "Ko")
 
