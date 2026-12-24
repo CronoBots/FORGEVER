@@ -161,10 +161,26 @@ function ns.FindItem(text)
     for name in (f.names .. "|"):gmatch("([^|]*)|") do
       if name == q then r = 1 elseif r > 2 and name:sub(1, #q) == q then r = 2 end
     end
+    f.rank = r
     -- (le nom exact d'abord, puis celui qui commence ainsi, puis le plus court)
     if not best or r < rank or (r == rank and #f.names < #best.names) then best, rank = f, r end
   end
-  return best and best.id or nil, #found
+  return best and best.id or nil, #found, rank, found
+end
+-- Tous les objets dont le nom contient ce texte (40 au plus), sans doublon : le nom exact d'abord, puis ceux qui
+-- commencent ainsi, puis les autres, les plus courts d'abord. { { id, rank }, … }
+function ns.FindItems(text)
+  local _, _, _, found = ns.FindItem(text)
+  local out, seen = {}, {}
+  for _, f in ipairs(found or {}) do
+    if not seen[f.id] then seen[f.id] = true; out[#out + 1] = { id = f.id, rank = f.rank or 3, len = #f.names } end
+  end
+  table.sort(out, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.len ~= b.len then return a.len < b.len end
+    return a.id < b.id
+  end)
+  return out
 end
 
 ---------------------------------------------------------------------------
@@ -191,7 +207,40 @@ function ns.ItemSheetLines(id)
     local a = strip(l[1])
     if not (l[2] == nil and (a == "" or a:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "FORGEVER")) then clean[#clean + 1] = l end
   end
+  -- D'où il vient (24/12/2026) : la recette qui le fabrique, puis marchands, butin, dépeçage, pêche, récolte et
+  -- désenchantement — nos propres données, les mêmes que la page des métiers
+  local from = ns.ItemFrom(id)
+  if #from > 0 then
+    clean[#clean + 1] = { "|cffffd100" .. ns.FrEn("D'où il vient", "Where it comes from") .. "|r" }
+    -- (une ligne entière chacune : un nom, un lieu et une distance ne tiennent pas dans la moitié droite)
+    for _, l in ipairs(from) do clean[#clean + 1] = { "   " .. (l[1] ~= "" and "|cff9a9a9a" .. l[1] .. " :|r " or "   ") .. "|cffffffff" .. l[2] .. "|r" } end
+  end
   return clean
+end
+-- { { titre, texte }, … } : huit lignes au plus
+function ns.ItemFrom(id)
+  id = tonumber(id)
+  local out = {}
+  if not id then return out end
+  local okR, e = pcall(function() return ns.RecipeSpellOfItem and ns.RecipeSpellOfItem(id) and ns:RecipeByCode("i" .. id) end)
+  if okR and type(e) == "table" and e.line then
+    out[#out + 1] = { ns.FrEn("Fabriqué", "Crafted"), ns.RecipeLineLabel(e.line) .. ((e.skill or 0) > 0 and " (" .. e.skill .. ")" or "") }
+  end
+  local okW, where = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(id, 7) end)
+  for _, l in ipairs(okW and type(where) == "table" and where or {}) do
+    if #out >= 8 then break end
+    if ns.isStr(l[2]) and l[2] ~= "" then out[#out + 1] = { ns.isStr(l[1]) and l[1] or "", l[2] } end
+  end
+  -- (vendu par un marchand, d'après ce que tu as vu ou nos prix de base, quand rien d'autre ne le dit)
+  local hasVendor = false
+  for _, l in ipairs(out) do if l[1] == ns.Tr("Marchand") then hasVendor = true end end
+  if not hasVendor and #out < 8 then
+    local okV, price = pcall(function() return ns:VendorPrice(id) end)
+    if okV and ns.isNum(price) and price > 0 then
+      out[#out + 1] = { ns.Tr("Marchand"), ns.MoneyShort(price) .. (ns.VendorLimited and ns.VendorLimited(id) and " · " .. ns.Tr("stock limité") or "") }
+    end
+  end
+  return out
 end
 
 ---------------------------------------------------------------------------
@@ -211,6 +260,16 @@ local function draw()
   win.title:SetText(name)
   local col = E.QCOLOR[okI and ns.isNum(quality) and quality or 1] or E.skin().text
   win.title:SetTextColor(col[1], col[2], col[3])
+  -- Sous le nom : combien tu en as, dans tes sacs et à la banque
+  local okB, bags = pcall(function() return C_Item.GetItemCount(id) end)
+  local okA, all = pcall(function() return C_Item.GetItemCount(id, true) end)
+  bags = okB and ns.isNum(bags) and bags or 0
+  local bank = math.max(0, (okA and ns.isNum(all) and all or bags) - bags)
+  local sub = {}
+  if bags > 0 then sub[#sub + 1] = string.format(ns.FrEn("Sacs : %d", "Bags: %d"), bags) end
+  if bank > 0 then sub[#sub + 1] = string.format(ns.FrEn("Banque : %d", "Bank: %d"), bank) end
+  win.sub:SetText(table.concat(sub, "  ·  ")); win.sub:SetTextColor(E.rgb(E.skin().muted))
+  win.title:ClearAllPoints(); win.title:SetPoint("LEFT", win.icon, "RIGHT", 10, #sub > 0 and 7 or 0)
   local lines = ns.ItemSheetLines(id)
   win.off = math.max(0, math.min(win.off, #lines - LINES))
   for i = 1, LINES do
@@ -263,6 +322,8 @@ local function build()
   f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetSize(32, 32); f.icon:SetPoint("TOPLEFT", 14, -12)
   if f.icon.SetTexCoord then f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
   f.title = E.text(f, "GameFontNormal", 15, "bold"); f.title:SetPoint("LEFT", f.icon, "RIGHT", 10, 0); f.title:SetWidth(W - 110); f.title:SetJustifyH("LEFT")
+  f.title:SetWordWrap(false)
+  f.sub = E.text(f, "GameFontHighlightSmall", 11); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
   f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
   f.left, f.right, f.off = {}, {}, 0
   for i = 1, LINES do
@@ -332,6 +393,35 @@ local function build()
 end
 ns._ItemSheet = function() return win, shown end -- (tests)
 
+-- Plusieurs objets portent ce nom : la liste, un clic ouvre la fiche
+local found, foundList
+local function drawFound()
+  if not found then return end
+  local E = ns.HubEnv
+  found:List(foundList or {}, function(r, x)
+    local ok, name, _, quality, _, _, _, _, _, _, icon = pcall(function() return C_Item.GetItemInfo(x.id) end)
+    name = ok and ns.isStr(name) and name or (ns.CraftItemName and ns.CraftItemName(x.id)) or ("#" .. x.id)
+    local have = 0
+    pcall(function() have = C_Item.GetItemCount(x.id, true) or 0 end)
+    r:Fill(x, { icon = ok and icon or nil, name = name, color = E.QCOLOR[ok and ns.isNum(quality) and quality or 1], link = "item:" .. x.id,
+      info = ns.isNum(have) and have > 0 and string.format(ns.FrEn("tu en as %d", "you have %d"), have) or "",
+      click = function() ns:ShowItemSheet(tostring(x.id)) end })
+  end, ns.FrEn("Aucun objet de ce nom.", "No item by that name."))
+end
+ns._ItemFound = function() return found, foundList end -- (tests)
+local function showFound(text, list)
+  if not found then found = ns.ToolWindow("FORGEVERObjetsTrouves", "Objets trouvés", 400, 58, 12, function() drawFound() end) end
+  foundList = list
+  found.off = 0
+  found.title:SetText(ns.FrEn("Objets trouvés", "Items found"))
+  found.hint:SetText(string.format(ns.FrEn("%d objets pour « %s ». Clique celui que tu cherches.", "%d items for “%s”. Click the one you want."), #list, text)
+    .. (#list >= 40 and " " .. ns.FrEn("Écris un nom plus long pour en voir moins.", "Type a longer name to see fewer.") or ""))
+  for _, x in ipairs(list) do if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, x.id) end end
+  found:Show(); drawFound()
+  -- (noms pas encore chargés par le jeu : relus un instant après)
+  C_Timer.After(0.6, function() if found:IsShown() and foundList == list then drawFound() end end)
+end
+
 -- what : numéro, lien ou nom ; sans rien, l'objet survolé
 function ns:ShowItemSheet(what)
   local id, n
@@ -340,9 +430,14 @@ function ns:ShowItemSheet(what)
     id = ok and ns.isStr(link) and tonumber(link:match("item:(%d+)")) or nil
     if not id then ns.Notice(ns.FrEn("Survole un objet, ou écris /wfo objet suivi de son nom.", "Hover an item, or type /wfo item followed by its name.")) return end
   else
-    id, n = ns.FindItem(what)
+    local rank
+    id, n, rank = ns.FindItem(what)
     if not id then ns.Notice(ns.FrEn("Aucun objet de ce nom.", "No item by that name.")) return end
-    if (n or 0) > 1 then ns.Notice(string.format(ns.FrEn("%d objets portent ce nom : voici le plus proche.", "%d items match: here is the closest."), n)) end
+    -- (plusieurs objets et aucun ne porte exactement ce nom : la liste, tu choisis)
+    if (n or 0) > 1 and rank ~= 1 then
+      local list = ns.FindItems(what)
+      if #list > 1 then showFound(tostring(what):gsub("^%s+", ""):gsub("%s+$", ""), list) return end
+    end
   end
   if win and win:IsShown() and shown == id and (what == nil or what == "") then win:Hide() return end -- (même touche, même objet : fermée)
   if not win then win = build() end

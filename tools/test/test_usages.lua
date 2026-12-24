@@ -63,6 +63,29 @@ check("autre camp : rien", state(other[1]) == nil, state(other[1]))
 LOG = { one[2] }
 check("dans le journal : pour ta quête", state(one[1]) == "on")
 check("sa ligne", tip(one[1]):find("Pour ta quête > Quête " .. one[2], 1, true), tip(one[1]))
+-- Plusieurs quêtes pour un objet : « +1 » d'ordinaire, une par ligne avec Maj
+do
+  local two
+  for id, raw in pairs(ns.ITEM_QUESTS) do
+    local q = raw:match("^(%d+)$")
+    local info = q and tonumber(q) ~= one[2] and lib.questInfo(tonumber(q))
+    if info and not info.one and not info.all and info.side ~= "A" and not info.race and info.class == 0 and not info.excl and info.req > 10 and info.req < 60 and info.max == 0 and not info.to and (not two or id < two[1]) then two = { id, tonumber(q) } end
+  end
+  local old, oldShift = ns.ITEM_QUESTS[one[1]], IsShiftKeyDown
+  ns.ITEM_QUESTS[one[1]] = one[2] .. "," .. two[2]
+  T = T + 10
+  local s = tip(one[1])
+  check("deux quêtes : la première et « +1 »", s:find("Quête " .. one[2], 1, true) ~= nil and s:find("+1", 1, true) ~= nil and s:find("° " .. two[2], 1, true) == nil, s)
+  IsShiftKeyDown = function() return true end
+  s = tip(one[1])
+  check("avec Maj : une quête par ligne, sans « +1 »", s:find("Quête " .. one[2], 1, true) ~= nil and s:find("° " .. two[2], 1, true) ~= nil and s:find("+1", 1, true) == nil and s:find("à prendre", 1, true) ~= nil, s)
+  IsShiftKeyDown = oldShift
+  local inSheet = 0
+  for _, l in ipairs(ns.ItemSheetLines(one[1])) do if l[1]:find("° " .. two[2], 1, true) or (l[2] or ""):find("Quête " .. one[2], 1, true) then inSheet = inSheet + 1 end end
+  check("dans la fiche : toutes, sans touche", inSheet == 2, inSheet)
+  ns.ITEM_QUESTS[one[1]] = old
+  T = T + 10
+end
 LOG, DONE = {}, { one[2] }
 check("déjà rendue : plus de ligne", state(one[1]) == nil)
 check("déjà rendue, mais à refaire : reste", (function() for _, q in ipairs(ns.ItemQuests(3857)) do if q.id == 3375 then return q.rep end end return lib.questInfo(3375) == nil or lib.questInfo(3375).side == "A" end)())

@@ -84,6 +84,7 @@ local function questLine(tip, id, head)
   local color = q.state == "on" and "|cff59ff73" or q.state == "open" and "|cffffffff" or "|cff9a9a9a"
   -- (24/12/2026) prête à rendre, répétable, et ce qui manque pour une quête « plus tard »
   local lib = ns._QuestLib
+  local all = more() -- (lu ici : plus bas, « more » est le texte ajouté à la ligne)
   local ready = q.state == "on" and lib.log.complete and lib.log.complete[q.id]
   local more = ""
   if q.rep and q.state ~= "later" then more = " |cff66ccff" .. ns.FrEn("répétable", "repeatable") .. "|r" end
@@ -93,8 +94,27 @@ local function questLine(tip, id, head)
     if info and ns.isNum(info.req) and okL and ns.isNum(lvl) and info.req > lvl then more = " |cffff5555" .. string.format(ns.FrEn("niveau %d", "level %d"), info.req) .. "|r"
     else more = " |cff9a9a9a" .. ns.FrEn("après une autre quête", "after another quest") .. "|r" end
   end
+  -- (Maj enfoncée ou fiche de l'objet : toutes les quêtes, une par ligne — huit au plus dans l'infobulle)
   line(tip, ready and "Quête prête à rendre" or q.state == "on" and "Pour ta quête" or q.state == "open" and "Pour une quête à prendre" or "Pour une quête, plus tard",
-    color .. name .. "|r" .. more .. (#l > 1 and " |cff9a9a9a+" .. (#l - 1) .. "|r" or ""))
+    color .. name .. "|r" .. more .. (not all and #l > 1 and " |cff9a9a9a+" .. (#l - 1) .. "|r" or ""))
+  if not all then return end
+  local cap = ns._sheetAll and 30 or 8
+  for i = 2, #l do
+    if i > cap then tip:AddLine("   |cff9a9a9a" .. string.format(ns.FrEn("et %d autres quêtes", "and %d more quests"), #l - cap) .. "|r") break end
+    local o = l[i]
+    local n = lib.questName(o.id)
+    if ns.isStr(n) then
+      local c = o.state == "on" and "|cff59ff73" or o.state == "open" and "|cffffffff" or "|cff9a9a9a"
+      local right = o.state == "on" and ns.FrEn("dans ton journal", "in your log") or o.state == "open" and ns.FrEn("à prendre", "to take") or ns.FrEn("plus tard", "later")
+      if o.state == "later" then
+        local info = lib.questInfo(o.id)
+        local okL, lvl = pcall(UnitLevel, "player")
+        if info and ns.isNum(info.req) and okL and ns.isNum(lvl) and info.req > lvl then right = string.format(ns.FrEn("niveau %d", "level %d"), info.req) end
+      end
+      if o.rep and o.state ~= "later" then right = right .. " · " .. ns.FrEn("répétable", "repeatable") end
+      tip:AddDoubleLine("   " .. c .. n .. "|r", c .. right .. "|r", 1, 1, 1, 1, 1, 1)
+    end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -243,7 +263,7 @@ local function recipeLines(tip, id, l)
     if x.you then
       local list = ns.ItemRecipes(id, x.line)
       for i, r in ipairs(list) do
-        if shown >= 5 then
+        if shown >= (ns._sheetAll and 20 or 5) then
           tip:AddLine("   |cff9a9a9a" .. string.format(ns.FrEn("et %d autres recettes", "and %d more recipes"), #list - i + 1) .. "|r")
           return
         end

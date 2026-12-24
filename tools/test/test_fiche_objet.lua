@@ -162,7 +162,72 @@ do
   local n, bank
   for _, r in ipairs(rw.data) do if r.id == 2592 then n = r.n end; if r.id == 11111 then bank = r.bank end end
   check("« Avec la banque » : ce qui y est s'ajoute", n == 30 and bank == 5 and ns.db.review.bank == true, n)
+  check("le bouton dit où l'on regarde", rw.bank.text:GetText():find("sacs et banque", 1, true) ~= nil, rw.bank.text:GetText())
   rw.bank._scripts.OnClick(rw.bank)
+  local only, bagItem
+  for _, r in ipairs(rw.data) do if r.id == 2592 then only = r.n end; if r.id == 4867 then bagItem = true end end
+  check("troisième choix : la banque seule", ns.db.review.bank == "only" and only == 10 and not bagItem and rw.bank.text:GetText():find("banque", 1, true) ~= nil, only)
+  rw.bank._scripts.OnClick(rw.bank)
+  check("puis retour aux sacs", ns.db.review.bank == nil and rw.bank.text:GetText():find("sacs", 1, true) ~= nil)
+  -- Clic droit sur un objet : sa marque tourne ; Maj + clic : son lien dans la discussion
+  do
+    local function row(id) for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.id == id then return rw.rows[i] end end end
+    local l = row(4870)
+    l._scripts.OnClick(l, "RightButton")
+    check("clic droit : à garder", ns.ConfortIsKept(4870) and not ns.ConfortIsJunk(4870))
+    l = row(4870)
+    check("la ligne porte le signe de la marque", l and l.name:GetText():find("✓", 1, true) ~= nil, l and l.name:GetText())
+    l._scripts.OnClick(l, "RightButton")
+    check("encore : à vendre", ns.ConfortIsJunk(4870) and not ns.ConfortIsKept(4870))
+    l = row(4870)
+    check("la ligne porte la pièce", l and l.name:GetText():find("UI-GoldIcon", 1, true) ~= nil, l and l.name:GetText())
+    l._scripts.OnClick(l, "RightButton")
+    check("encore : plus de marque", not ns.ConfortIsJunk(4870) and not ns.ConfortIsKept(4870))
+    l = row(4870)
+    local shared, oldShare, oldShift = nil, ns.ShareItem, IsShiftKeyDown
+    ns.ShareItem = function(id) shared = id end
+    IsShiftKeyDown = function() return true end
+    sw:Hide()
+    l._scripts.OnClick(l, "LeftButton")
+    check("Maj + clic : le lien part dans la discussion, la fiche ne s'ouvre pas", shared == 4870 and not sw:IsShown(), shared)
+    ns.ShareItem, IsShiftKeyDown = oldShare, oldShift
+  end
+  -- Ce que tes quêtes demandent encore
+  do
+    local real, oldObj = ns._QuestLib, C_QuestLog.GetQuestObjectives
+    local oldInfo = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(id) if id == 4867 then return "Griffe d'essai" elseif id == 4868 then return "Croc d'essai" elseif id == 4869 then return "Dent d'essai" end return oldInfo(id) end
+    local name = "Griffe d'Essai" -- (le jeu écrit l'objectif à sa façon : les majuscules ne comptent pas)
+    ns._QuestLib = setmetatable({ log = { on = { [77777] = true }, done = {}, complete = {} }, refresh = function() end,
+      questName = function(q) return q == 77777 and "Quête d'essai" or nil end }, { __index = real })
+    local old = ns.ITEM_QUESTS[4867]
+    ns.ITEM_QUESTS[4867] = "77777"
+    ns.ITEM_QUESTS[4868] = "77777"
+    local oldQI = ns.QUEST_ITEMS[4869]
+    ns.QUEST_ITEMS[4869] = "5,77777"
+    C_QuestLog.GetQuestObjectives = function(q)
+      return q == 77777 and { { type = "item", text = name .. " : 3/8", numFulfilled = 3, numRequired = 8 },
+        { type = "item", text = (C_Item.GetItemInfo(4868)) .. " : 2/2", numFulfilled = 2, numRequired = 2 }, { type = "monster", text = "x", numFulfilled = 0, numRequired = 4 },
+        { type = "item", text = "Dent d'essai : 1/5", numFulfilled = 1, numRequired = 5 } } or {}
+    end
+    ns._QuestNeedsReset()
+    local needs = ns.QuestNeeds()
+    check("ce que la quête demande encore : 3 sur 8", needs[4867] and needs[4867].have == 3 and needs[4867].need == 8 and needs[4867].quest == "Quête d'essai")
+    check("objectif déjà rempli : pas listé", needs[4868] == nil)
+    check("objet de quête proprement dit : listé aussi", needs[4869] and needs[4869].have == 1 and needs[4869].need == 5)
+    ns.QUEST_ITEMS[4869] = oldQI; ns._QuestNeedsReset()
+    local rows = ns.ItemReviewRows(false)
+    check("le groupe vient tout en haut", rows[1].head and rows[1].key == "need" and rows[2].id == 4867 and rows[2].extra:find("3 / 8", 1, true) ~= nil and rows[2].extra:find("Quête d'essai", 1, true) ~= nil, rows[1].key)
+    ns.RefreshItemReview()
+    check("sa ligne dit « 3 / 8 » et la quête", rw.rows[2].right:GetText():find("3 / 8", 1, true) ~= nil, rw.rows[2].right:GetText())
+    ns.ITEM_QUESTS[4867], ns.ITEM_QUESTS[4868] = old, nil
+    C_QuestLog.GetQuestObjectives = oldObj
+    C_Item.GetItemInfo = oldInfo
+    ns._QuestLib = real
+    ns._QuestNeedsReset()
+    check("plus de quête : plus de groupe", ns.ItemReviewRows(false)[1].key ~= "need")
+    ns.RefreshItemReview()
+  end
   FORGEVER_Key("review")
   check("la touche : fermée, puis rouverte", not rw:IsShown())
   FORGEVER_Key("review"); check("rouverte", rw:IsShown())
@@ -196,6 +261,57 @@ do
   rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton"); rw.rename:SetText("  "); rw.rename._scripts.OnEnterPressed(rw.rename)
   check("nom vidé : la liste est supprimée, ses objets retrouvent leur groupe", #ns.ItemLists() == 1 and ns.ItemLists()[1].name == "Enchères")
   C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_Item.GetItemInfoInstant, ns.ItemPurpose = n0, i0, inst, purp
+end
+-- Plusieurs objets du même nom : la liste des résultats
+do
+  local list = ns.FindItems("étoffe")
+  local seen, dup = {}, false
+  for _, x in ipairs(list) do if seen[x.id] then dup = true end; seen[x.id] = true end
+  check("tous les objets de ce nom, sans doublon", #list > 3 and not dup and seen[2592], #list)
+  local sorted = true
+  for i = 2, #list do if list[i].rank < list[i - 1].rank then sorted = false end end
+  check("les plus proches d'abord", sorted)
+  local sw = select(1, ns._ItemSheet())
+  sw:Hide()
+  NOTES = {}
+  ns:ShowItemSheet("étoffe")
+  local fw, fl = ns._ItemFound()
+  check("nom vague : la liste s'ouvre, pas la fiche", fw and fw:IsShown() and not sw:IsShown() and #fl == #list and #NOTES == 0, #NOTES)
+  check("elle dit combien", fw.hint:GetText():find(tostring(#list), 1, true) ~= nil and fw.hint:GetText():find("étoffe", 1, true) ~= nil, fw.hint:GetText())
+  fw.rows[2]._scripts.OnClick(fw.rows[2])
+  check("clic sur une ligne : sa fiche", sw:IsShown() and select(2, ns._ItemSheet()) == fl[2].id)
+  sw:Hide(); fw:Hide()
+  ns:ShowItemSheet("étoffe de laine")
+  check("nom exact : la fiche tout de suite", sw:IsShown() and select(2, ns._ItemSheet()) == 2592 and not fw:IsShown())
+  ns:ShowItemSheet("2589")
+  check("un numéro : la fiche tout de suite", select(2, ns._ItemSheet()) == 2589 and not fw:IsShown())
+end
+-- D'où il vient
+do
+  local function text(id) local t = {}; for _, l in ipairs(ns.ItemFrom(id)) do t[#t + 1] = l[1] .. " > " .. l[2] end return table.concat(t, " | ") end
+  check("rouleau d'étoffe de lin : fabriqué en couture", text(2996):find("Fabriqué > " .. ns.RecipeLineLabel(197), 1, true) ~= nil, text(2996))
+  check("étoffe de lin : du butin", text(2589):find("Butin", 1, true) ~= nil, text(2589))
+  check("fil grossier : un marchand", text(2320):find("Marchand", 1, true) ~= nil, text(2320))
+  check("huit lignes au plus", #ns.ItemFrom(2589) <= 8 and #ns.ItemFrom(2320) <= 8)
+  check("objet inconnu : rien", #ns.ItemFrom(987654) == 0 and #ns.ItemFrom(nil) == 0)
+  local has
+  for _, l in ipairs(ns.ItemSheetLines(2589)) do if l[1]:find("D'où il vient", 1, true) then has = true end end
+  check("la fiche le montre", has == true)
+  local whole = true
+  local seenFrom = false
+  for _, l in ipairs(ns.ItemSheetLines(2589)) do
+    if seenFrom and l[2] ~= nil then whole = false end
+    if l[1]:find("D'où il vient", 1, true) then seenFrom = true end
+  end
+  check("chaque source tient sur une ligne entière", whole)
+  local sw = select(1, ns._ItemSheet())
+  local oldCount = C_Item.GetItemCount
+  C_Item.GetItemCount = function(id, bank) return id == 2589 and (bank and 30 or 20) or 0 end
+  ns:ShowItemSheet("2589")
+  check("sous le nom : sacs et banque", sw.sub:GetText() == "Sacs : 20  ·  Banque : 10", sw.sub:GetText())
+  ns:ShowItemSheet("2320")
+  check("rien sur toi : rien sous le nom", (sw.sub:GetText() or "") == "", sw.sub:GetText())
+  C_Item.GetItemCount = oldCount
 end
 ns.Notice = realNotice
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))

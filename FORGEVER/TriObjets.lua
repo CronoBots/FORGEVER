@@ -28,7 +28,8 @@ end
 -- Ce que tu portes : objet → { n, quality } ; avec la banque : la copie gardée à ta dernière visite
 local function owned(withBank)
   local out = {}
-  for bag = 0, NUM_BAGS or 4 do
+  -- (« only » : la banque seule, d'après ta dernière visite)
+  for bag = 0, withBank == "only" and -1 or (NUM_BAGS or 4) do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, okN and ns.isNum(n) and n or 0 do
       local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
@@ -88,6 +89,53 @@ ns.REVIEW_SORTS = { "quality", "name", "price", "count" }
 local SORT_NAME = { quality = { "Qualité", "Quality" }, name = { "Nom", "Name" }, price = { "Prix", "Price" }, count = { "Nombre", "Count" } }
 local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
+-- Ce que les quêtes de ton journal demandent encore (24/12/2026) : { [objet] = { have, need, quest } }. Les objets
+-- viennent de nos données de quêtes, le compte de l'objectif du jeu qui porte le nom de l'objet ; un objectif déjà
+-- rempli, ou sans compte lisible, n'est pas listé.
+local needAt, needMemo = -1e9, {}
+function ns.QuestNeeds()
+  local now = GetTime and GetTime() or 0
+  if now - needAt < 5 and now >= needAt then return needMemo end
+  needAt, needMemo = now, {}
+  local lib = ns._QuestLib
+  if not (lib and lib.log and type(lib.log.on) == "table" and type(ns.ITEM_QUESTS) == "table" and C_QuestLog and C_QuestLog.GetQuestObjectives) then return needMemo end
+  pcall(lib.refresh)
+  local goals = {} -- quête → { [nom d'objet en minuscules] = { have, need } }
+  for q in pairs(lib.log.on) do
+    local ok, list = pcall(C_QuestLog.GetQuestObjectives, q)
+    local t = {}
+    for _, o in ipairs(ok and type(list) == "table" and list or {}) do
+      if type(o) == "table" and o.type == "item" and ns.isNum(o.numRequired) and ns.isNum(o.numFulfilled) and o.numFulfilled < o.numRequired and ns.isStr(o.text) then
+        t[#t + 1] = { text = o.text:lower(), have = o.numFulfilled, need = o.numRequired }
+      end
+    end
+    if #t > 0 then goals[q] = t end
+  end
+  if next(goals) == nil then return needMemo end
+  local function match(id, q)
+    local t = goals[q]
+    if not t or needMemo[id] then return end
+    local okN, name = pcall(function() return C_Item.GetItemInfo(id) end)
+    name = okN and ns.isStr(name) and name:lower() or nil
+    for _, o in ipairs(name and t or {}) do
+      if o.text:find(name, 1, true) then
+        local okQ, qn = pcall(lib.questName, q)
+        needMemo[id] = { have = o.have, need = o.need, quest = okQ and ns.isStr(qn) and qn or nil }
+        return
+      end
+    end
+  end
+  for id, raw in pairs(ns.ITEM_QUESTS) do
+    for q in tostring(raw):gmatch("%d+") do match(id, tonumber(q)) end
+  end
+  -- (les objets de quête proprement dits : objet → sa quête)
+  for id, raw in pairs(type(ns.QUEST_ITEMS) == "table" and ns.QUEST_ITEMS or {}) do
+    if ns.isNum(id) then for q in tostring(raw):gmatch("%d+") do match(id, tonumber(q)) end end
+  end
+  return needMemo
+end
+ns._QuestNeedsReset = function() needAt = -1e9 end -- (tests)
+
 -- Les lignes à afficher : { head = true, key, title, n } ou { id, n, bank, name, quality, price }
 -- query : texte cherché dans le nom, ta note, la raison et le nom de la liste (sans majuscules ni accents)
 function ns.ItemReviewRows(withBank, query, sort)
@@ -97,7 +145,7 @@ function ns.ItemReviewRows(withBank, query, sort)
   local q = ns.isStr(query) and ns._FoldName(query:gsub("^%s+", ""):gsub("%s+$", "")) or ""
   local searching = q ~= ""
   sort = SORT_NAME[sort] and sort or "quality"
-  local function group(key, title, ids)
+  local function group(key, title, ids, extra)
     if #ids == 0 then return end
     local whole = searching and key:sub(1, 5) == "list:" and ns._FoldName(title):find(q, 1, true) ~= nil -- (le nom de la liste : toute la liste)
     local items = {}
@@ -107,12 +155,12 @@ function ns.ItemReviewRows(withBank, query, sort)
       if not searching or whole or ns._FoldName(name):find(q, 1, true) or ns._FoldName(plain(why(id))):find(q, 1, true) then
         local n = o and o.n or 0
         items[#items + 1] = { id = id, n = n, bank = o and o.bank, name = name, quality = (o and o.quality) or qual or 1,
-          price = sort == "price" and unitPrice(id) * math.max(n, 1) or nil }
+          price = sort == "price" and unitPrice(id) * math.max(n, 1) or nil, extra = extra and extra[id] or nil }
       end
     end
     if #items == 0 then return end
     table.sort(items, function(a, b)
-      if (a.n > 0) ~= (b.n > 0) then return a.n > 0 end -- (ce que tu as d'abord)
+      if not extra and (a.n > 0) ~= (b.n > 0) then return a.n > 0 end -- (ce que tu as d'abord)
       if sort == "price" and a.price ~= b.price then return a.price > b.price end
       if sort == "count" and a.n ~= b.n then return a.n > b.n end
       if sort == "quality" and a.quality ~= b.quality then return a.quality > b.quality end
@@ -123,6 +171,16 @@ function ns.ItemReviewRows(withBank, query, sort)
     local folded = not searching and fold[key] and true or false
     rows[#rows + 1] = { head = true, key = key, title = title, n = #items, folded = folded }
     if not folded then for _, it in ipairs(items) do rows[#rows + 1] = it end end
+  end
+  -- Ce que tes quêtes demandent encore, tout en haut : « 3 / 8 » et le nom de la quête
+  do
+    local ok, needs = pcall(ns.QuestNeeds)
+    local ids, extra = {}, {}
+    for id, x in pairs(ok and type(needs) == "table" and needs or {}) do
+      ids[#ids + 1] = id
+      extra[id] = "|cffffffff" .. x.have .. " / " .. x.need .. "|r" .. (x.quest and "  " .. x.quest or "")
+    end
+    group("need", ns.FrEn("Tes quêtes demandent encore", "Your quests still need"), ids, extra)
   end
   -- Tes listes : tout ce que tu y as mis, que tu l'aies sur toi ou non
   local listed = {}
@@ -177,11 +235,13 @@ local function draw()
         if b.icon.SetDesaturated then b.icon:SetDesaturated(r.n == 0) end
         b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.name:SetWidth(200)
         local count = r.n > 1 and (" |cffffffff×" .. r.n .. "|r") or ""
-        b.name:SetText(r.name .. count)
+        -- (ta marque, d'un signe : ✓ vert « à garder », pièce dorée « à vendre »)
+        local badge = (ns.ConfortIsKept and ns.ConfortIsKept(r.id)) and " |cff59ff73✓|r" or (ns.ConfortIsJunk and ns.ConfortIsJunk(r.id)) and " |TInterface\\MoneyFrame\\UI-GoldIcon:11:11|t" or ""
+        b.name:SetText(r.name .. count .. badge)
         local col = r.n == 0 and S.muted or E.QCOLOR[r.quality] or S.text
         b.name:SetTextColor(col[1], col[2], col[3])
-        local where = r.n == 0 and ns.FrEn("pas sur toi", "not on you") or (r.bank and r.bank >= r.n) and ns.FrEn("en banque", "in the bank") or nil
-        local t = why(r.id)
+        local where = not r.extra and r.n == 0 and ns.FrEn("pas sur toi", "not on you") or (r.bank and r.bank >= r.n) and ns.FrEn("en banque", "in the bank") or nil
+        local t = r.extra or why(r.id)
         if r.price and r.price > 0 then t = ns.MoneyShort(r.price) .. (t ~= "" and "  " or "") .. t end
         b.right:SetText(where and ("|cff9a9a9a" .. where .. "|r" .. (t ~= "" and "  " or "")) .. t or t)
         b.right:SetTextColor(E.rgb(S.muted))
@@ -193,7 +253,8 @@ local function draw()
   local renaming = win.rename:IsShown()
   win.more:SetText(renaming and ns.FrEn("Entrée : renommer · vide : supprimer la liste · Échap : annuler", "Enter: rename · empty: delete the list · Esc: cancel") or #rows > ROWS and string.format(ns.FrEn("Molette : %d sur %d", "Wheel: %d of %d"), math.min(win.off + ROWS, #rows), #rows) or "")
   win.more:SetTextColor(E.rgb(S.muted))
-  win.bank.text:SetText((state().bank and "|cff59ff73✓|r " or "") .. ns.FrEn("Avec la banque", "With the bank")); win.bank:Restyle()
+  local wb = state().bank
+  win.bank.text:SetText(wb == "only" and ns.FrEn("Où : banque", "Where: bank") or wb and ns.FrEn("Où : sacs et banque", "Where: bags and bank") or ns.FrEn("Où : sacs", "Where: bags")); win.bank:Restyle()
   local sn = SORT_NAME[state().sort] or SORT_NAME.quality
   win.sort.text:SetText(ns.FrEn("Tri : ", "Sort: ") .. ns.FrEn(sn[1], sn[2])); win.sort:Restyle()
   win.searchBox:SetColors(S.panel, S.border); win.search:SetTextColor(E.rgb(S.text))
@@ -251,6 +312,14 @@ local function build()
         local fold = state().fold
         fold[r.key] = not fold[r.key] or nil
         draw()
+      elseif button == "RightButton" then
+        -- (clic droit : ta marque tourne — à garder, à vendre, plus de marque)
+        local kept = ns.ConfortIsKept and ns.ConfortIsKept(r.id)
+        local junk = ns.ConfortIsJunk and ns.ConfortIsJunk(r.id)
+        ns.ConfortMark(r.id, (not kept and not junk) and "keep" or kept and "junk" or nil)
+        draw()
+      elseif IsShiftKeyDown and IsShiftKeyDown() then
+        if ns.ShareItem then ns.ShareItem(r.id) end -- (Maj + clic : son lien dans la discussion)
       else ns:ShowItemSheet(tostring(r.id)) end
     end)
     b:SetScript("OnEnter", function(self)
@@ -258,7 +327,12 @@ local function build()
       if not (r and r.id and GameTooltip) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. r.id)
-      if ok then GameTooltip:Show() end
+      if ok then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(ns.FrEn("Clic : sa fiche · Clic droit : à garder, à vendre, sans marque", "Click: its sheet · Right-click: keep, sell, no mark"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(ns.FrEn("Maj + clic : son lien dans la discussion", "Shift-click: its link in chat"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+      end
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     f.rows[i] = b
@@ -294,7 +368,13 @@ local function build()
   f.rename = e
   f.none = E.text(f, "GameFontHighlight", 12); f.none:SetPoint("TOPLEFT", 14, -48)
   f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 16)
-  f.bank = E.makeButton(f, "", 150, 24, function() local s = state(); s.bank = not s.bank or nil; f.off = 0; draw() end); f.bank:SetPoint("BOTTOMLEFT", 14, 10)
+  -- (tes sacs, tes sacs et ta banque, ta banque seule — d'après ta dernière visite)
+  f.bank = E.makeButton(f, "", 170, 24, function()
+    local s = state()
+    if s.bank == "only" then s.bank = nil elseif s.bank then s.bank = "only" else s.bank = true end
+    f.off = 0; draw()
+  end)
+  f.bank:SetPoint("BOTTOMLEFT", 14, 10)
   f.sort = E.makeButton(f, "", 120, 24, function()
     local s = state()
     local at = 1
