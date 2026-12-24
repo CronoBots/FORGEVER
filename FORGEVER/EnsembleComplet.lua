@@ -161,7 +161,7 @@ local function hitInfo(self, key)
   if not (profile and profile.hit and isNum(w.HIT) and w.HIT ~= 0) then return nil end
   local rpp = self:RatingPerPercent("HIT")
   if not (isNum(rpp) and rpp > 0) then return nil end
-  local cap = ((self.db and self.db.caps and self.db.caps[profile.hit]) or 0) * rpp
+  local cap = self:HitCap(profile) * rpp
   local gear = 0
   for _, l in pairs(self:Equipped().links) do gear = gear + self:HitOf(l) end
   local base = math.max(0, (self:GetCurrentHit(profile.hit) or 0) - gear)

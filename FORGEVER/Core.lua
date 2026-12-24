@@ -1640,9 +1640,29 @@ function ns:ExpOf(link)
   local t = self:GetItemStatTable(link)
   return (t and t.EXP) or 0
 end
--- L'objectif (en %) de cette spé, ou nil : spé qui ne compte pas l'expertise, ou objectif coupé
+-- Spé qui tape avec deux armes : voleurs, spés « deux armes » (si tu sais les manier)
+function ns:DualWields(profile)
+  if type(profile) ~= "table" or profile.hit ~= "melee" then return false end
+  if profile.class == "ROGUE" then return true end
+  return profile.weapons == "dw" and self:CanDW() and true or false
+end
+-- Plafond de toucher (en %) de cette spé : contre un boss, ou contre un joueur quand tu prépares le JcJ ; deux armes :
+-- la tranche des coups blancs en plus (voir ns.DEFAULT_CAPS, Data.lua). 0 : spé sans toucher.
+function ns:HitCap(profile)
+  if type(profile) ~= "table" or not profile.hit then return 0 end
+  local caps = self.db and self.db.caps or ns.DEFAULT_CAPS
+  local pvp = self.BisMode and self:BisMode() == "pvp"
+  local cap = pvp and caps["pvp" .. profile.hit] or caps[profile.hit]
+  if not isNum(cap) then cap = ns.DEFAULT_CAPS[(pvp and "pvp" or "") .. profile.hit] or 0 end
+  if cap > 0 and self:DualWields(profile) then cap = cap + (isNum(caps.dw) and caps.dw or ns.DEFAULT_CAPS.dw) end
+  return cap
+end
+-- L'objectif (en %) de cette spé, ou nil : spé qui ne compte pas l'expertise, objectif coupé, ou choix JcJ (l'esquive
+-- d'un joueur n'a pas de valeur fixe). Toute spé dont les poids comptent l'expertise en a un (le chasseur en alternance
+-- mêlée / distance aussi : avant le 24/12/2026 son expertise comptait sans limite).
 function ns:ExpCap(profile, w)
-  if type(profile) ~= "table" or profile.dps ~= "melee" then return nil end
+  if type(profile) ~= "table" then return nil end
+  if self.BisMode and self:BisMode() == "pvp" then return nil end
   if not w then
     for k, p in pairs(ns.PROFILES) do if p == profile then w = self:GetWeights(k) break end end
   end
@@ -1732,7 +1752,7 @@ function ns:ScoreItem(link, opts)
       local v = val
       -- « intrinsic » : valeur propre de l'objet, sans tenir compte du toucher déjà porté (classement stable)
       if stat == "HIT" and profile.hit and not opts.intrinsic then
-        local capPct = self.db.caps[profile.hit] or 0
+        local capPct = self:HitCap(profile)
         local capRating = capPct * self:RatingPerPercent("HIT")
         local current = self:GetCurrentHit(profile.hit)
         local room = max(0, capRating - (current - rh))
@@ -1928,6 +1948,17 @@ function ns:UpgradeContext(id)
   return "Dans l'absolu, ta pièce vaut plus que celle-ci ; celle-ci rapporte plus seulement parce que ton toucher dépasse déjà le plafond et qu'une partie du toucher de ta pièce est perdue."
 end
 
+-- Style d'armes à respecter pour cette spé, ou nil : « 2h » quand tu portes une arme à deux mains, « dw » si tu sais
+-- manier deux armes, « shield » ; rien quand une spé à deux armes ou à bouclier porte une arme à deux mains
+function ns:WeaponStyle(key)
+  local style = ns.PROFILES[key] and ns.PROFILES[key].weapons
+  if not style then return nil end
+  local mh = self:Equipped().links[16]
+  local twoHanded = mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] and true or false
+  if style == "2h" then return twoHanded and style or nil end
+  if twoHanded or (style == "dw" and not self:CanDW()) then return nil end
+  return style
+end
 function ns:CompareRaw(link, key)
   local equipLoc = ns.GetEquipLoc(link)
   if not equipLoc then return nil end
@@ -1950,6 +1981,18 @@ function ns:CompareRaw(link, key)
   local function score(l, slot, replaced)
     if not l then return 0 end
     return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), replacedExp = self:ExpOf(replaced), profileKey = key }) or 0
+  end
+
+  -- Style d'armes de la spé (même règle que les améliorations et le meilleur set des sacs) : une spé à arme à deux mains
+  -- qui en porte une ne se voit pas conseiller une arme à une main (ses poids ne savent pas comparer les deux), une spé
+  -- à deux armes ou à bouclier pas d'arme à deux mains. L'objet que tu portes reste toujours noté.
+  local style = self:WeaponStyle(key)
+  if style and link ~= eq(16) and link ~= eq(17) then
+    if style == "2h" then
+      if ns.MH_LOCS[equipLoc] or ns.OH_LOCS[equipLoc] then return nil end
+    elseif ns.TWOH_LOCS[equipLoc] then return nil
+    elseif style == "dw" and ns.OH_LOCS[equipLoc] and equipLoc ~= "INVTYPE_WEAPONOFFHAND" then return nil
+    elseif style == "shield" and equipLoc == "INVTYPE_WEAPONOFFHAND" then return nil end
   end
 
   if slots and #slots == 1 then
@@ -1993,7 +2036,7 @@ function ns:CompareRaw(link, key)
     local new, old, where = score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
     -- Deux armes : une arme à une main peut aussi aller en main gauche (on garde le meilleur gain)
     local ohLoc = oh and ns.GetEquipLoc(oh)
-    if equipLoc == "INVTYPE_WEAPON" and link ~= mh and self:CanDW() and not (mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""])
+    if equipLoc == "INVTYPE_WEAPON" and link ~= mh and self:CanDW() and style ~= "shield" and not (mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""])
        and (not oh or ohLoc == "INVTYPE_WEAPON" or ohLoc == "INVTYPE_WEAPONOFFHAND") and not self:IsLocked(17) then
       if oh == link or d and d.unique and (twin(oh) or twin(mh)) then
         local v = score(link, 17, link)

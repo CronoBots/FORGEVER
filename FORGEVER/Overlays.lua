@@ -358,7 +358,7 @@ function ns:UpdateCharacterSheet()
           else
             -- Paire (anneaux, bijoux) : l'amélioration ne vaut que pour l'objet qu'elle bat vraiment
             local cur = e.links[sl]
-            local okS, cs = pcall(self.ScoreItem, self, cur, { slot = sl, profileKey = key })
+            local okS, cs = pcall(self.ScoreItem, self, cur, { slot = sl, profileKey = key, replacedHit = cur and self:HitOf(cur) or 0, replacedExp = cur and self:ExpOf(cur) or 0 })
             cs = (okS and ns.isNum(cs)) and cs or 0
             if not cur or top.s > cs + 0.05 then upSlots[sl] = self:GainPct(top.s - cs, cs, key) end
           end

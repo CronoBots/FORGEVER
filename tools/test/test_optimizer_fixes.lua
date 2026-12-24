@@ -88,6 +88,9 @@ check(#res.changes == 1 and res.changes[1].target == 11 and res.changes[1].oldSc
 ---------------------------------------------------------------------------
 -- 3) Toucher des armes : pas compté deux fois au-delà du plafond
 ---------------------------------------------------------------------------
+-- (plafond simple de 8 % : la tranche des coups blancs à deux armes, ajoutée le 24/12/2026, a son test dans
+-- test_analyse_notation.lua)
+ns.db.caps.dw = 0; ns:InvalidateCaches("equip")
 local A = item("INVTYPE_WEAPON", { STR = 10, DPS = 40 })
 local B = item("INVTYPE_WEAPON", { STR = 10, DPS = 40, HIT = 20 })
 local C = item("INVTYPE_WEAPON", { STR = 10, DPS = 40, HIT = 20 })

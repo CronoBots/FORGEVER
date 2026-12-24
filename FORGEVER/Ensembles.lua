@@ -778,14 +778,16 @@ function ns:CompareToSet(link, key)
   local set = key and self:GearSet(key)
   local slots = set and ns.LOC_SLOTS[ns.GetEquipLoc(link) or ""]
   if not slots then return nil end
-  local new = self:ScoreItem(link, { slot = slots[1] })
-  if not new then return nil end
-  local old
+  -- (chaque pièce avec son propre toucher et sa propre expertise, pour la spé de l'ensemble ; l'objet comparé prend la
+  -- place de la plus faible)
+  local old, oldLink
   for _, sl in ipairs(slots) do
     local l = set.s[sl]
-    local v = l and (self:ScoreItem(l, { slot = sl }) or 0) or 0
-    if not old or v < old then old = v end
+    local v = l and (self:ScoreItem(l, { slot = sl, profileKey = key, replacedHit = self:HitOf(l), replacedExp = self:ExpOf(l) }) or 0) or 0
+    if not old or v < old then old, oldLink = v, l end
   end
+  local new = self:ScoreItem(link, { slot = slots[1], profileKey = key, replacedHit = self:HitOf(oldLink), replacedExp = self:ExpOf(oldLink) })
+  if not new then return nil end
   return new - (old or 0)
 end
 table.insert(ns.TOOLTIP_EXTRA, function(tip, _, link, head)

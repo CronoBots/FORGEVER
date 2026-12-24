@@ -781,7 +781,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local total, gear, extra, mod = ns:HitBreakdown(ht)
     local rb
     if GetCombatRatingBonus and _G.CR_HIT_RANGED then local ok, v = pcall(GetCombatRatingBonus, _G.CR_HIT_RANGED); rb = ok and ns.isNum(v) and v or nil end
-    ns.Print(string.format("Toucher (%s) : %.2f %% = équipement %.2f %% + talents et effets %.2f %% · plafond %g %%", ht, total, gear, extra, ns.db.caps[ht] or 0))
+    ns.Print(string.format("Toucher (%s) : %.2f %% = équipement %.2f %% + talents et effets %.2f %% · plafond %g %%", ht, total, gear, extra, p and ns:HitCap(p) or ns.db.caps[ht] or 0))
     ns.Print(string.format("|cff9d9d9dJeu : modificateur %s, bonus de combat %s|r", mod and string.format("%.2f %%", mod) or "?", rb and string.format("%.2f %%", rb) or "?"))
   elseif (cmd == "erreurs" or cmd == "errors") and (rest == "guilde" or rest == "guild") then
     local list = ns:GuildErrorReports()
@@ -925,6 +925,9 @@ SlashCmdList.WFOPTIMIZER = function(msg)
         ns.db.caps.melee, ns.db.caps.ranged, ns.db.caps.spell))
       ns.Print(string.format(ns.FrEn("Objectif d'expertise : %s %%, tank %s %% (0 = aucun). Ex. : /wfo cap exp 6.5", "Expertise goal: %s%%, tank %s%% (0 = none). E.g. /wfo cap exp 6.5"),
         tostring(ns.db.caps.exp or 0), tostring(ns.db.caps.exptank or 0)))
+      ns.Print(string.format(ns.FrEn("Deux armes : %s %% de plus pour les coups blancs (dw). Contre un joueur : mêlée %s %%, distance %s %%, sorts %s %% (pvpmelee, pvpranged, pvpspell).",
+        "Dual wield: %s%% more for white hits (dw). Against a player: melee %s%%, ranged %s%%, spells %s%% (pvpmelee, pvpranged, pvpspell)."),
+        tostring(ns.db.caps.dw or 0), tostring(ns.db.caps.pvpmelee or 0), tostring(ns.db.caps.pvpranged or 0), tostring(ns.db.caps.pvpspell or 0)))
     end
   elseif cmd == "maitre" or cmd == "maître" or cmd == "trainer" then
     ns:ShowHub("trainer")
@@ -1029,11 +1032,19 @@ end
 -- des objets. Quand il change hors combat, les scores sont recalculés (au plus une fois par seconde).
 do
   local hf, pending, last = CreateFrame("Frame"), false, nil
+  -- (toucher en mêlée, toucher des sorts et expertise ensemble : avant le 24/12/2026 seul le premier était suivi, un
+  -- effet de toucher des sorts ou d'expertise laissait les anciens scores)
   local function hitNow()
-    local fn = GetHitModifier
-    local ok, m = pcall(fn or function() return 0 end)
-    return (ok and ns.isNum(m)) and m or nil
+    local sum, any = 0, false
+    for i, fn in ipairs({ GetHitModifier or false, GetSpellHitModifier or false, GetExpertisePercent or false }) do
+      if fn then
+        local ok, m = pcall(fn)
+        if ok and ns.isNum(m) then sum, any = sum + m * (100 ^ (i - 1)), true end
+      end
+    end
+    return any and sum or nil
   end
+  ns._HitWatchNow = hitNow
   pcall(hf.RegisterUnitEvent or hf.RegisterEvent, hf, "UNIT_AURA", "player")
   pcall(hf.RegisterEvent, hf, "PLAYER_REGEN_ENABLED") -- effet gagné ou perdu pendant le combat
   hf:SetScript("OnEvent", function(_, _, unit)

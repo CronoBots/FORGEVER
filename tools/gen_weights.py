@@ -40,6 +40,7 @@ STAT = {"str": "STR", "agi": "AGI", "int": "INT", "spi": "SPI", "mp5": "MP5", "c
         "spellHit": "HIT", "haste": "HASTE", "sta": "STA"}
 ORDER = ["HEAL", "SP", "SPDMG", "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT", "SPSHA", "RAP", "AP", "FAP", "STR", "AGI", "INT",
          "MP5", "CRIT", "HIT", "HASTE", "SPI", "STA", "EXP", "DPS"]
+HAND_INT = {"PALADIN_RET", "PALADIN_SHOCK", "SHAMAN_ENH"}
 STEP, CAP = 2, 8  # % de toucher ajoutés par la simulation ; plafond en mêlée
 
 
@@ -71,7 +72,8 @@ def main(path):
     for key, w in new.items():
         m = re.search(r"(P\.%s = .*?\r?\n  w = \{ )(.*?)( \} \})" % key, s)
         old = dict((a, float(v)) for a, v in re.findall(r"(\w+) = ([\d.]+)", m[2]))
-        res = {k: v for k, v in old.items() if k not in STAT.values()}
+        # (Vindicte, Shockadin, Amélioration : l'Intelligence vient des préréglages de WoWSims, swingtimer ne la mesure pas)
+        res = {k: v for k, v in old.items() if k not in STAT.values() or (k == "INT" and key in HAND_INT and "INT" not in w)}
         for k, v in w.items():
             if v >= 0.005 or k in ("HIT", "INT"):
                 res[k] = v

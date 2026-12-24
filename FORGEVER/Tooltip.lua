@@ -65,11 +65,10 @@ local wornTotal = { t = -10, key = nil, v = 0 }
 local function totalWorn(key)
   local now = GetTime and GetTime() or 0
   if wornTotal.key == key and now - wornTotal.t < 2 then return wornTotal.v end
-  local v = 0
-  for slot, l in pairs(ns:Equipped().links or {}) do
-    local ok, s = pcall(ns.ScoreItem, ns, l, { slot = slot, profileKey = key })
-    if ok and ns.isNum(s) and s > 0 then v = v + s end
-  end
+  -- (la même mesure que partout : chaque pièce avec son propre toucher et sa propre expertise, bonus d'ensemble compris.
+  -- Avant le 24/12/2026, près du plafond, le toucher de tes pièces ne comptait presque plus et le « % en tout » gonflait.)
+  local ok, v = pcall(ns.EquippedScore, ns, key)
+  v = ok and ns.isNum(v) and v or 0
   wornTotal.t, wornTotal.key, wornTotal.v = now, key, v
   return v
 end
@@ -190,7 +189,7 @@ local function BuildLines(link, short)
   local hitStat = ns:GetItemStatTable(link) and ns:HitOf(link) or nil -- (toucher à distance compris, pour qui tire)
   if ns.isNum(hitStat) and hitStat > 0 and profile.hit and ns.db and ns.db.caps then
     local per = ns:RatingPerPercent("HIT")
-    local cap = ns.db.caps[profile.hit] or 0
+    local cap = ns:HitCap(profile)
     local _, curPct = ns:GetCurrentHit(profile.hit)
     local itemPct = hitStat / (per > 0 and per or 1)
     -- Pièce que la comparaison remplace vraiment (« where ») : même toucher retiré que dans le score
@@ -244,7 +243,8 @@ local function BuildLines(link, short)
     end
     if nextUp then
       local g = nextUp.s and (nextUp.s - new) or nextUp.gain
-      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, ns:GainPct(g, new)) }
+      -- (pas « Amélioration » seul, que l'anglais lit comme la spé du chaman)
+      lines[#lines + 1] = { ns.FrEn("Amélioration : ", "Upgrade: ") .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, ns:GainPct(g, new)) }
       lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
       if rank == 1 and ns.UpgradeContext and ns:UpgradeContext(nextUp.d.id) then
         lines[#lines + 1] = { "|cffffd100   Gain dû seulement à ton toucher au-dessus du plafond : ta pièce reste la meilleure dans l'absolu.|r" }
@@ -386,12 +386,8 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   if sell then dbl("Vente marchand", amount(sell, price and not atAH)) end
   if not price then return end
   local age = ns.AHAge(t)
+  -- (le dernier prix vu à l'HV, rien d'autre : la ligne « Prix habituel à l'HV » est retirée, demande du 24/12/2026)
   dbl("Vente à l'HV" .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), amount(price, vendor and atAH))
-  -- Prix habituel : seulement s'il s'écarte nettement de celui du moment
-  local usual, days = ns:AHHistory(id)
-  if usual and days >= 3 and not (suffix and suffix ~= 0) and math.abs(price - usual) >= usual * 0.2 then
-    dbl("|cff9a9a9aPrix habituel à l'HV|r", "|cff9a9a9a" .. ns.MoneyShort(usual) .. "|r")
-  end
 end
 
 -- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)

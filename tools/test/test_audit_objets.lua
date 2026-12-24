@@ -295,6 +295,9 @@ C_Item.GetItemInfo = realInfo
 function GetCombatRating() return 80 end
 function GetCombatRatingBonus(cr) if cr == CR_HIT then return 8 else return 80 / 14 end end -- 10 points = 1 %
 start("ROGUE", 60)
+-- (plafond simple de 8 % : la tranche des coups blancs à deux armes, ajoutée le 24/12/2026, a son test dans
+-- test_analyse_notation.lua)
+ns.db.caps.dw = 0; ns:InvalidateCaches("equip")
 local function hitLine(link)
   local tip = { _link = link, t = {} }
   function tip:AddLine(x) self.t[#self.t + 1] = tostring(x) end

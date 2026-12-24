@@ -96,7 +96,15 @@ end
 -- Plafonds de toucher contre un boss de raid, lus sur la feuille de personnage du client Forever
 -- (Blizzard ne publie pas de chiffre). Modifiables avec /wfo cap
 -- exp, exptank : objectifs d'expertise (frapper de dos ; tank, de face), voir ns:ExpCap dans Core.lua
-ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14 }
+ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14,
+  -- Deux armes : les coups blancs ratent 19 % de plus (WoWSims Forever, sim/core/spell_outcome.go : « missChance += 0.19 »
+  -- quand IsDualWielding), le toucher leur sert donc jusqu'à 8 + 19 = 27 %. Le poids publié pour ces spés (voleurs,
+  -- guerrier Fureur) est mesuré entre 11 et 15 % de toucher : c'est déjà la valeur de cette tranche.
+  dw = 19,
+  -- Contre un joueur de ton niveau (choix JcJ) : 5 % de coups ratés en mêlée et à distance, 4 % pour les sorts
+  -- (sim/core/target.go : BaseMissChance 0.05, spellMissChance 0.04 à niveau égal). Pas d'objectif d'expertise en JcJ :
+  -- l'esquive d'un joueur dépend de son Agilité et de ses talents.
+  pvpmelee = 5, pvpranged = 5, pvpspell = 4 }
 
 -- Poids des stats : simulations WoWSims Forever publiées par swingtimer.com
 -- (build de jeu 1.60.1.71542, correctifs de Blizzard jusqu'au 19/12/2026 compris, calcul du 2026-12-19, niveau 60
@@ -118,8 +126,11 @@ ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14 }
 
 -- Expertise (EXP, « réduit le risque d'être esquivé ou paré », valeur d'1 %) : swingtimer.com ne la publie pas ; elle
 -- vient des préréglages de poids de WoWSims Forever (ui/specs/*/presets.ts et druid/feral_ep.ts, licence MIT,
--- commit fafb170627 du 2026-12-22) : poids d'un point d'expertise ÷ poids d'un point de PA (PA à distance pour la
+-- commit 59d831b du 2026-12-24) : poids d'un point d'expertise ÷ poids d'un point de PA (PA à distance pour la
 -- Survie en alternance) × 10 points par 1 %. Même échelle que les poids ci-dessus (la Force y vaut aussi ≈ 2,2 PA).
+-- Vindicte, Shockadin et Amélioration tapent aussi avec des sorts : dégâts des sorts, du Sacré / de la Nature / du Feu et
+-- Intelligence viennent des mêmes préréglages (swingtimer ne les mesure pas pour ces trois spés ; ajouté le 24/12/2026,
+-- avant ils valaient 0 et une pièce à dégâts du Sacré ne comptait pas pour un paladin Vindicte).
 -- Voleurs : préréglage de chaque build (Venin → Attaque pernicieuse, Hémorragie / Coup du destin → Finesse).
 -- Tanks (guerrier « Balanced », ours) : préréglages qui mêlent la menace et les dégâts subis.
 -- Paladin Protection : aucun préréglage, expertise non comptée.
@@ -150,9 +161,11 @@ P.PALADIN_HOLY = healer{ class = "PALADIN", name = "Paladin – Sacré",
 P.PALADIN_PROT = tank{ weapons = "shield", class = "PALADIN", name = "Paladin – Protection (menace)",
   w = { AP = 1, STR = 2.24, AGI = 1.496, CRIT = 40.18, HIT = 0, HASTE = 40.087, STA = 0.301, DPS = 14 } }
 P.PALADIN_RET = melee{ weapons = "2h", class = "PALADIN", name = "Paladin – Vindicte",
-  w = { AP = 1, STR = 2.399, AGI = 1.924, CRIT = 35.13, HIT = 0, HASTE = 47.399, EXP = 54.5, DPS = 14 } }
+  w = { AP = 1, STR = 2.399, AGI = 1.924, CRIT = 35.13, HIT = 0, HASTE = 47.399, EXP = 53.4, DPS = 14,
+    SP = 1.46, SPDMG = 1.46, SPHOLY = 1.46, INT = 1.11 } }
 P.PALADIN_SHOCK = melee{ class = "PALADIN", name = "Paladin – Shockadin (Horion sacré)",
-  w = { AP = 1, STR = 2.456, AGI = 1.806, CRIT = 32.173, HIT = 35.76, HASTE = 28.966, EXP = 48.1, DPS = 14 } }
+  w = { AP = 1, STR = 2.456, AGI = 1.806, CRIT = 32.173, HIT = 35.76, HASTE = 28.966, EXP = 46.1, DPS = 14,
+    SP = 1.76, SPDMG = 1.76, SPHOLY = 1.76, INT = 0.97 } }
 
 -- Chasseur
 P.HUNTER_BM = ranged{ class = "HUNTER", name = "Chasseur – Maîtrise des bêtes",
@@ -192,7 +205,8 @@ P.PRIEST_SHADOW = caster{ class = "PRIEST", name = "Prêtre – Ombre",
 P.SHAMAN_ELE = caster{ class = "SHAMAN", name = "Chaman – Élémentaire",
   w = { SP = 1, SPDMG = 1, SPNAT = 1, INT = 0.193, CRIT = 10.914, HIT = 14.806 } }
 P.SHAMAN_ENH = melee{ class = "SHAMAN", name = "Chaman – Amélioration",
-  w = { AP = 1, STR = 2.24, AGI = 1.62, CRIT = 28.67, HIT = 50.614, HASTE = 36.667, EXP = 50.2, DPS = 14 } }
+  w = { AP = 1, STR = 2.24, AGI = 1.62, CRIT = 28.67, HIT = 50.614, HASTE = 36.667, EXP = 50.2, DPS = 14,
+    SP = 1.38, SPDMG = 1.38, SPFIRE = 0.69, SPNAT = 0.69, INT = 2.21 } }
 P.SHAMAN_RESTO = healer{ class = "SHAMAN", name = "Chaman – Restauration",
   w = { HEAL = 1, SP = 1, INT = 3.6, MP5 = 3.092, CRIT = 19.329, SPI = 0.884 } }
 

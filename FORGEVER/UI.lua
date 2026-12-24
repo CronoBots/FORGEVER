@@ -165,7 +165,7 @@ function ns:RefreshUI()
       custom and "  |cffffd100poids perso|r" or "")
     if profile.hit then
       local _, pct = self:GetCurrentHit(profile.hit)
-      local cap = self.db.caps[profile.hit] or 0
+      local cap = self:HitCap(profile)
       local color = pct >= cap and "00ff00" or "ffd100"
       lines[#lines + 1] = string.format("Toucher : |cff%s%.1f %%|r / plafond %.0f %% (%s)", color, pct, cap,
         profile.hit == "spell" and "sorts" or (profile.hit == "ranged" and "distance" or "mêlée"))

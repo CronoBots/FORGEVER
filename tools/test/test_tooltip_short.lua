@@ -50,9 +50,9 @@ local pile = tip("Torse", 13)
 print(pile)
 check("pile : total entre parenthèses, âge du prix", pile:find("Vente marchand  ||  20 (×13 : 2 60)", 1, true) ~= nil
   and pile:find("Vente à l'HV · hier  ||  70 21 (×13 : 9 13)", 1, true) ~= nil)
-check("prix habituel quand il s'écarte nettement", pile:find("Prix habituel à l'HV  ||  95", 1, true) ~= nil)
+check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
-check("prix habituel proche : pas de ligne", not tip("Torse", 13):find("habituel", 1, true))
+check("prix habituel proche : pas de ligne non plus", not tip("Torse", 13):find("habituel", 1, true))
 -- Après la commission de 5 %, 2 100 ne rapporte que 1 995 : le marchand est devant
 P[ID] = 2100
 tip("Torse")
