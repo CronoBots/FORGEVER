@@ -72,7 +72,9 @@ ns:ShowHub("gear"); check("autre page : liste refermée, barre vide", not panel(
 
 -- Une page qui filtre elle-même
 ns:ShowHub("lookup"); typed("crown")
-check("page « Tous les objets » : elle filtre, et pas d'objet en double dans la liste", hub.page == "lookup" and hub.query == "crown" and (not panel():IsShown() or not show(panel().list):find("Objet:", 1, true)))
+-- (24/12/2026, demande : les objets doivent aussi être proposés pendant la frappe ; avant, seulement le reste de l'addon)
+check("page « Tous les objets » : elle filtre, et les objets sont proposés pendant la frappe", hub.page == "lookup" and hub.query == "crown" and panel():IsShown()
+  and show(panel().list):find("Objet:", 1, true) ~= nil and not show(panel().list):find("Voir les", 1, true), show(panel().list))
 sb._scripts.OnEnterPressed(sb); check("Entrée y garde la recherche", hub.page == "lookup" and hub.query == "crown")
 ns:ShowHub("settings:perso"); typed("transmo"); check("réglages : ailleurs dans l'addon", panel():IsShown() and panel().own and panel().list[1].kind == "Page", panel().head._text)
 panel().rows[1]._scripts.OnClick(panel().rows[1]); check("clic : ouvre la page", hub.page == "transmog")

@@ -3746,6 +3746,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Progrès avec tes armes"] = "Weapon skill gains",
   ["Progrès de tes métiers"] = "Profession skill gains",
   ["Proposer l'équipement de la spé"] = "Offer the spec's gear",
+  ["Propositions"] = "Suggestions",
   ["Protection (menace"] = "Protection (threat",
   ["Près de moi"] = "Near me",
   ["Près de toi, leur vrai visage ; sinon seulement leur tenue"] = "Near you, their real face; otherwise only their outfit",

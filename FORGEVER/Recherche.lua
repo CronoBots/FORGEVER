@@ -483,7 +483,9 @@ end
 ---------------------------------------------------------------------------
 -- La page affichée filtre-t-elle son contenu avec la recherche ? Les sortes qu'elle couvre, ou nil
 ---------------------------------------------------------------------------
-local OWN = { settings = { setting = true }, lookup = { item = true }, bags = {} }
+-- (24/12/2026, « les recherches n'apparaissent pas dans les propositions ») « Tous les objets » propose aussi les
+-- objets pendant la frappe : quelques lettres suffisent, un clic écrit le nom entier et ouvre sa fiche
+local OWN = { settings = { setting = true }, lookup = {}, bags = {} }
 local OWN_GUILD = { bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
   if hub.page == "guild" then
@@ -563,17 +565,18 @@ function ns._FindShow(q)
   if not P then build() end
   if not P:IsShown() then world, extra = nil, nil end
   local own = ns._FindOwn()
-  local list, _, items = ns:FindAnything(q, own, own and 4 or MAX)
+  local onItems = own and hub.page == "lookup"
+  local list, _, items = ns:FindAnything(q, own, own and (onItems and 6 or 4) or MAX)
   if own and #list == 0 then return P:Hide() end
   local n = 0
   for _, x in ipairs(list) do if x._o == #ORDER then n = n + 1 end end
-  if items > n then
+  if items > n and not onItems then
     list[#list + 1] = { name = "Voir les " .. items .. " objets", sub = "Dans « Tous les objets »", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", kind = "", open = function() openFiltered("lookup", q) end }
   end
   local s = skin()
   P.q, P.own, P.moved, P.sel, P.list = q, own and true or false, false, own and 0 or 1, list
   P.box:SetColors(s.panel, s.border)
-  P.head:SetText(#list == 0 and "Rien trouvé pour « " .. q .. " »." or (own and "Ailleurs dans FORGEVER" or "Résultats")); P.head:SetTextColor(rgb(s.muted))
+  P.head:SetText(#list == 0 and "Rien trouvé pour « " .. q .. " »." or (onItems and "Propositions" or own and "Ailleurs dans FORGEVER" or "Résultats")); P.head:SetTextColor(rgb(s.muted))
   P.foot:SetText(own and "↑ ↓ puis Entrée : ouvrir" or "Entrée : ouvrir   ·   ↑ ↓ : choisir   ·   Échap : effacer"); P.foot:SetTextColor(rgb(s.muted))
   P.foot:SetShown(#list > 0)
   local waiting = false

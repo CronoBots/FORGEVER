@@ -65,5 +65,17 @@ if cell then
   check("le jeu répond : la case reprend son nom, sans rien toucher", cell.name._text == "Nom donné par le jeu", cell.name._text)
   C_Item.GetItemInfo = real
 end
+-- « Tous les objets » : les objets sont proposés pendant la frappe (avant : seulement le reste de l'addon)
+ns:ShowHub("lookup"); RunTimers()
+ns._FindShow("incand")
+local P = ns._FindPanel
+local prop
+for _, x in ipairs(P and P._shown and P.list or {}) do if x.id == 1263 then prop = x end end
+check("page des objets : « incand » propose Incandescente", prop ~= nil and prop.name == "Incandescente", prop and prop.name)
+check("page des objets : titre « Propositions », pas de ligne « Voir les N objets »", P.head._text == ns.Tr("Propositions") and not tostring(P.list[#P.list].name):find("Voir les", 1, true), P.head._text)
+if prop then
+  prop.open(); RunTimers()
+  check("clic sur la proposition : le nom entier est cherché", ns.Fold(tostring(hub.query)) == "incandescente", hub.query)
+end
 print(fails == 0 and "NOMS FRANÇAIS : TOUT OK" or (fails .. " échec(s)"))
 if fails > 0 then error(fails .. " échec(s)") end
