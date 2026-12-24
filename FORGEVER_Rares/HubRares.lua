@@ -104,10 +104,11 @@ local function sheet(list, r)
   end
   -- Le mettre dans la macro du crâne de sa zone (ConfortCrane.lua)
   local first = r.places[1]
-  if first and ns.SkullAdd then
-    local has = ns.SkullHas(r.name, first.map)
+  local tname = ns.RareTargetName(r)
+  if first and ns.SkullAdd and tname then
+    local has = ns.SkullHas(tname, first.map)
     list[#list + 1] = { title = has and FrEn("Dans ta macro du crâne", "In your skull macro") or FrEn("Ajouter à la macro du crâne", "Add to the skull macro"), key = "rskull:" .. r.id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Bone_HumanSkull_01",
-      sub = ns.UiMapName(first.map), titleColor = has and GREEN or nil, onClick = function() if has then ns:ShowHub("skull") else ns.SkullAdd(r.name, first.map, ns.UiMapName(first.map)); ns:ShowHub("rares") end end }
+      sub = ns.UiMapName(first.map), titleColor = has and GREEN or nil, onClick = function() if has then ns:ShowHub("skull") else ns.SkullAdd(tname, first.map, ns.UiMapName(first.map)); ns:ShowHub("rares") end end }
   end
   local notes = {}
   if ns.RareRespawnText(r) then notes[#notes + 1] = FrEn("Réapparition de ", "Respawns in ") .. ns.RareRespawnText(r) .. FrEn(", d'après Classic", ", from Classic") end

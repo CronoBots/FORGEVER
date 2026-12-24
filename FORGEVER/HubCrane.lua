@@ -63,13 +63,15 @@ PAGE_FUNCS.skull = function()
   if here and ns.RareList then
     local rares = {}
     for _, r in ipairs(ns.RareList()) do
-      for _, p in ipairs(r.places) do if p.map == here and not ns.SkullHas(r.name, here) and not offered[r.name] then rares[#rares + 1] = r; offered[r.name] = true break end end
+      -- (le nom mis dans la macro est celui de ton jeu : ns.RareTargetName ; sans nom sûr, le rare n'est pas proposé)
+      local tn = ns.RareTargetName and ns.RareTargetName(r) or r.name
+      for _, p in ipairs(r.places) do if tn and p.map == here and not ns.SkullHas(tn, here) and not offered[tn] then rares[#rares + 1] = r; offered[tn] = true break end end
     end
     if #rares > 0 then
       list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
       for _, r in ipairs(rares) do
         list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", sub = ns.RareLevelText(r), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
-          onClick = function() ns.SkullAdd(r.name, here, zone); again() end }
+          onClick = function() ns.SkullAdd(ns.RareTargetName and ns.RareTargetName(r) or r.name, here, zone); again() end }
       end
     end
   end

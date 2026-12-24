@@ -109,6 +109,14 @@ function ns.InspectTalentTab(unit)
   end
   if #nodes < 3 then return nil end
   table.sort(nodes, function(a, b) return a.x < b.x end)
+  -- Position aberrante des données de Forever (un zéro de trop : 102800 au lieu de 10280), ramenée comme dans
+  -- Talents.lua : sinon elle crée un faux arbre et la répartition, donc la spé jugée, est fausse (24/12/2026)
+  local med = nodes[math.ceil(#nodes / 2)].x
+  for _, nd in ipairs(nodes) do
+    local guard = 0
+    while med > 0 and nd.x > med * 4 and guard < 3 do nd.x = nd.x / 10; guard = guard + 1 end
+  end
+  table.sort(nodes, function(a, b) return a.x < b.x end)
   local gaps = {}
   for i = 2, #nodes do
     local dx = nodes[i].x - nodes[i - 1].x

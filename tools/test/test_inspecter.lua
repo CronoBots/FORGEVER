@@ -67,6 +67,16 @@ local tab, pts = ns.InspectTalentTab("target")
 check("talents lus : arbre 1, répartition 30/20/0", tab == 1 and pts == "30/20/0", tostring(tab) .. " " .. tostring(pts))
 s = ns.InspectSummary("target")
 check("la spé vient des talents, avec la répartition", s and s.key == "WARRIOR_ARMS" and s.split == "30/20/0" and not s.guessed, s and s.key)
+-- (24/12/2026) une position avec un zéro de trop (données de Forever) ne crée plus un faux arbre
+do
+  local keepX = NODES[30].posX
+  for i = 21, 30 do NODES[i].activeRank = 1 end
+  NODES[30].posX = keepX * 10
+  local t2, p2 = ns.InspectTalentTab("target")
+  check("position aberrante ramenée : toujours 30/20/10", t2 == 1 and p2 == "30/20/10", tostring(p2))
+  NODES[30].posX = keepX
+  for i = 21, 30 do NODES[i].activeRank = 0 end
+end
 C_Traits.HasValidInspectData = function() return false end
 check("talents pas donnés : retour à l'équipement", ns.InspectSummary("target").guessed == true)
 

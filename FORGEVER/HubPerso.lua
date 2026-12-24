@@ -2014,6 +2014,16 @@ local function talentPlanPage()
   local seen = ns.InspectedTalents and ns.InspectedTalents()
   if seen then acts[#acts + 1] = { "seen", string.format(ns.FrEn("Reprendre les talents de %s", "Use %s's talents"), seen.name) } end
   acts[#acts + 1] = { "clear", ns.FrEn("Effacer ce plan", "Clear this plan") }
+  -- Un plan qui a déjà des points n'est jamais remplacé sans le demander (celui de la classe du build, qui n'est pas
+  -- toujours la classe affichée) ; un plan vide est rempli tout de suite
+  local function replacePlan(cls, apply)
+    local n = #ns.TalentPlanOf(cls).order
+    if n == 0 then apply() return end
+    C_Timer.After(0, function()
+      ns.Ask({ text = string.format(ns.FrEn("Le plan %d (%s) a déjà %d points : le remplacer ?", "Plan %d (%s) already has %d points: replace it?"), ns.TalentPlanSlot(cls), className(cls), n),
+        accept = ns.FrEn("Remplacer", "Replace"), onAccept = apply })
+    end)
+  end
   toolButton(4, "Build ▾", 90, function(self)
     openChoiceMenu(self, acts, function(k)
       if k == "import" then
@@ -2022,24 +2032,30 @@ local function talentPlanPage()
           accept = ns.FrEn("Importer", "Import"), onAccept = function(t)
             local cls, ranks, order = ns.TalentParseBuild(t)
             if not cls then ns.Notice(ranks) return end
-            hub.talClass = cls
-            local ok, why = ns.TalentPlanSet(cls, ranks, order)
-            if not ok then ns.Notice(why) return end
-            ns.Notice(string.format(ns.FrEn("Build importé dans le plan %d (%s).", "Build imported into plan %d (%s)."), ns.TalentPlanSlot(cls), className(cls)))
-            ns:ShowHub("talents")
+            replacePlan(cls, function()
+              hub.talClass = cls
+              local ok, why = ns.TalentPlanSet(cls, ranks, order)
+              if not ok then ns.Notice(why) return end
+              ns.Notice(string.format(ns.FrEn("Build importé dans le plan %d (%s).", "Build imported into plan %d (%s)."), ns.TalentPlanSlot(cls), className(cls)))
+              ns:ShowHub("talents")
+            end)
           end })
       elseif k == "export" then
         ns:ShowText(ns.FrEn("Ton plan de talents", "Your talent plan"), ns.FrEn("Ctrl+C pour copier ; il s'importe dans la page Talents.", "Ctrl+C to copy; it imports on the Talents page."), ns.TalentPlanCode(token))
       elseif k == "mine" then
-        local ok, why = ns.TalentPlanSet(token, mine)
-        if not ok then ns.Notice(why) end
-        ns:ShowHub("talents")
+        replacePlan(token, function()
+          local ok, why = ns.TalentPlanSet(token, mine)
+          if not ok then ns.Notice(why) end
+          ns:ShowHub("talents")
+        end)
       elseif k == "seen" then
-        hub.talClass = seen.token
-        local ok, why = ns.TalentPlanSet(seen.token, seen.ranks)
-        if not ok then ns.Notice(why)
-        else ns.Notice(string.format(ns.FrEn("Talents de %s repris dans le plan %d (%s).", "%s's talents copied into plan %d (%s)."), seen.name, ns.TalentPlanSlot(seen.token), className(seen.token))) end
-        ns:ShowHub("talents")
+        replacePlan(seen.token, function()
+          hub.talClass = seen.token
+          local ok, why = ns.TalentPlanSet(seen.token, seen.ranks)
+          if not ok then ns.Notice(why)
+          else ns.Notice(string.format(ns.FrEn("Talents de %s repris dans le plan %d (%s).", "%s's talents copied into plan %d (%s)."), seen.name, ns.TalentPlanSlot(seen.token), className(seen.token))) end
+          ns:ShowHub("talents")
+        end)
       elseif k == "clear" then
         ns.Ask({ text = string.format(ns.FrEn("Effacer le plan %d ?", "Clear plan %d?"), slot), accept = ns.FrEn("Effacer", "Clear"),
           onAccept = function() ns.TalentPlanClear(token); ns:ShowHub("talents") end })
@@ -2047,6 +2063,11 @@ local function talentPlanPage()
     end)
   end).tip = "Importer ou copier un build, reprendre tes talents, effacer le plan"
   local plan = ns.TalentPlanOf(token)
+  -- (points qu'une mise à jour du jeu a rendus impossibles : retirés, dit une fois en ouvrant la page)
+  local lost = ns.TalentPlanFixed(token)
+  if lost then
+    ns.Notice(string.format(ns.FrEn("Le jeu a changé ces talents : %d point(s) de ton plan %d ont été retirés.", "The game changed these talents: %d point(s) of your plan %d were removed."), lost, slot))
+  end
   local ranks = ns.TalentPlanRanks(plan)
   local toLearn = 0
   for ti = 1, 3 do
@@ -4511,7 +4532,11 @@ PAGE_FUNCS.bags = function()
     resetScroll(); ns:ShowHub("bags")
   end)
   -- (enchanteur : un clic par objet, ConfortDesenchant.lua)
-  if ns:CanDisenchant() then toolButton(view == "chars" and 2 or 3, "Désenchanter", 130, function() ns:DisenchantToggle(true) end).tip = "Une petite fenêtre prépare chaque objet : un clic, et il part" end
+  -- (quatre boutons au plus sur la ligne : chez le banquier avec une recherche tapée, « Déposer » et « Retirer » prennent
+  -- deux places, « Désenchanter » laisse alors la sienne ; il reste dans le sac et par /wfo désenchanter. 24/12/2026)
+  local twoMoves = view ~= "chars" and (hub.query or "") ~= "" and ns.Fold(hub.query) ~= "" and ns.TransferPlace and ns.TransferPlace() == "bank"
+  local deButton = ns:CanDisenchant() and not twoMoves
+  if deButton then toolButton(view == "chars" and 2 or 3, "Désenchanter", 130, function() ns:DisenchantToggle(true) end).tip = "Une petite fenêtre prépare chaque objet : un clic, et il part" end
   if view == "chars" then charsList() return end
   local r = ns:Inventories()[who] or {}
   local name = ns.ShortName(who)
@@ -4521,7 +4546,7 @@ PAGE_FUNCS.bags = function()
     if ns.db then ns.db.pbLayout = (v ~= "type") and v or nil end
     resetScroll(); ns:ShowHub("bags")
   end)
-  transferButtons(ns:CanDisenchant() and 4 or 3, q)
+  transferButtons(deButton and 4 or 3, q)
   -- Sacs d'un personnage : les mêmes vues que la banque
   if bagsOf then
     if who == myCharKey() then pcall(ns.ScanInventory, ns); r = ns:Inventories()[who] or r end

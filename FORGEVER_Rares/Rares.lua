@@ -40,7 +40,7 @@ local function load()
   local side = UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "H" or "A"
   for id, d in pairs(ns.RARES or {}) do
     if not d[5]:find(side, 1, true) then -- (ami de ton camp : pas à tuer)
-      local r = { id = id, en = d[1], name = ns.LANG ~= "en" and d[2] or d[1], lo = d[3], hi = d[4], elite = d[5]:find("e", 1, true) ~= nil, green = d[5]:find("g", 1, true) ~= nil,
+      local r = { id = id, en = d[1], fr = d[2], name = ns.LANG ~= "en" and d[2] or d[1], lo = d[3], hi = d[4], elite = d[5]:find("e", 1, true) ~= nil, green = d[5]:find("g", 1, true) ~= nil,
         unseen = d[5]:find("?", 1, true) ~= nil, disp = d[6], places = {}, loot = {} }
       local a, b = d[7]:match("(%d+):(%d+)")
       if a then r.back = { tonumber(a), tonumber(b) } end
@@ -56,6 +56,28 @@ local function load()
   return ALL
 end
 function ns.RareList() return load() end
+-- Le nom à CIBLER (« /targetexact ») : celui que ton jeu affiche, pas celui de la langue choisie pour l'addon (un jeu
+-- en anglais avec l'addon en français ciblait « Ame égarée », qui n'existe pas dans ce jeu ; 24/12/2026).
+-- D'abord le nom lu sur le rare lui-même, sinon celui des données pour un jeu en français ou en anglais ; nil dans une
+-- autre langue tant que le rare n'a pas été vu : les boutons qui ciblent ne sont alors pas proposés.
+local function nameStore()
+  if not ns.db then return {} end
+  local loc = GetLocale and GetLocale() or "frFR"
+  local s = ns.db.rareNames
+  if type(s) ~= "table" or s.loc ~= loc then s = { loc = loc, n = {} }; ns.db.rareNames = s end
+  s.n = type(s.n) == "table" and s.n or {}
+  return s.n
+end
+function ns.RareTargetName(r)
+  if type(r) ~= "table" then return nil end
+  local seen = nameStore()[r.id]
+  if str(seen) then return seen end
+  if r.learned then return r.name end -- (appris en jeu : déjà le nom de ton jeu)
+  local loc = GetLocale and GetLocale() or "frFR"
+  if loc == "frFR" then return r.fr or r.en end
+  if loc == "enUS" or loc == "enGB" then return r.en end
+  return nil
+end
 function ns.RareOf(id) load(); return BY[tonumber(id) or 0] end
 -- Butin connu : celui des données, et ce que tu as vraiment ramassé dessus (own = nombre de fois)
 function ns.RareLoot(r)
@@ -142,11 +164,23 @@ local function myPlace()
   return map
 end
 ns._RarePlace = myPlace
-local function mark(r, dead, map, x, y)
+-- L'heure de la mort : la première fois qu'on voit CE corps (la plus proche de la vraie mort). Un autre corps (autre
+-- numéro d'apparition), ou une mort plus vieille que la plus longue réapparition, repart de maintenant : avant le
+-- 24/12/2026 un corps tout frais gardait l'heure d'une mort vue des jours plus tôt (« mort à l'instant » et « il
+-- devrait être revenu » en même temps).
+local function mark(r, dead, map, x, y, guid)
   if not map then map, x, y = myPlace() end
   local s = seenStore()[r.id] or {}
   seenStore()[r.id] = s
-  s.t, s.dead = clock(), dead and (s.dead or clock()) or nil
+  local t = clock()
+  if not dead then s.dead, s.dg = nil, nil
+  else
+    local limit = r.back and r.back[2] or 600
+    local same = not (str(guid) and str(s.dg) and guid ~= s.dg)
+    if not (s.dead and same and t - s.dead <= limit) then s.dead = t end
+    if str(guid) then s.dg = guid end
+  end
+  s.t = t
   if map then s.map, s.x, s.y = map, x, y end
   redraw()
 end
@@ -196,11 +230,10 @@ local function look(unit)
     if ok and own == true then return end
   end
   local dead = UnitIsDead and UnitIsDead(unit) == true or false
-  if unit == "target" and not dead then
-    local ok, other = pcall(UnitIsTapDenied or function() end, unit)
-    mine[guid] = not (ok and other == true) and clock() or nil
-  end
-  mark(r, dead)
+  -- (son nom dans ton jeu, pour le cibler plus tard)
+  local shown = str((UnitName(unit)))
+  if shown and not r.learned then nameStore()[r.id] = shown end
+  mark(r, dead, nil, nil, nil, guid)
   if not dead then announce(r, unit) end
 end
 ns._RareLook = look -- (tests)
@@ -209,17 +242,23 @@ local function killed(r)
   k.n, k.t = k.n + 1, clock()
   kills()[r.id] = k
 end
+-- Tué par toi : il meurt alors qu'il est ta cible et qu'il n'est pas à quelqu'un d'autre, ou tu ouvres son butin.
+-- (Avant le 24/12/2026 : il suffisait de l'avoir ciblé dans les dix minutes ; un rare tué par un autre joueur après
+-- ton passage comptait pour toi, et « Seulement ceux jamais tués » ne t'en parlait plus.)
+local function credit(r, guid)
+  if mine[guid] then return end
+  mine[guid] = clock()
+  killed(r)
+end
 local function died(guid)
   local id = npcOf(guid)
   local r = id and ns.RareOf(id)
   if not r then return end
-  -- (pris en cible par toi dans les dix minutes, et pas à quelqu'un d'autre : il est à toi)
-  if mine[guid] and clock() - mine[guid] < 600 then
+  if ns.SafeGUID("target") == guid then
     local ok, other = pcall(UnitIsTapDenied or function() end, "target")
-    if not (ns.SafeGUID("target") == guid and ok and other == true) then killed(r) end
-    mine[guid] = nil
+    if not (ok and other == true) then credit(r, guid) end
   end
-  mark(r, true)
+  mark(r, true, nil, nil, nil, guid)
 end
 -- Son butin, compté une fois par corps
 local opened = {}
@@ -229,6 +268,7 @@ local function looted()
     local ok, guid = pcall(GetLootSourceInfo, i)
     local id = ok and npcOf(guid)
     local r = id and ns.RareOf(id)
+    if r then credit(r, guid) end -- (son butin est à toi : tu y étais, même sans l'avoir en cible à sa mort)
     if r and not (opened[guid] and opened[guid][i]) then
       opened[guid] = opened[guid] or {}; opened[guid][i] = true
       local ok2, link = pcall(GetLootSlotLink, i)
@@ -255,7 +295,7 @@ local function vignettes()
     local r = id and ns.RareOf(id)
     if r and not (told["v" .. id] and clock() - told["v" .. id] < 30) then
       told["v" .. id] = clock()
-      mark(r, v.isDead == true)
+      mark(r, v.isDead == true, nil, nil, nil, v.objectGUID)
       if v.isDead ~= true then announce(r) end
     end
   end
@@ -331,7 +371,9 @@ end
 function showCard(r, unit)
   card = card or newCard()
   local name = unit and str((UnitName(unit))) or r.name
-  card.who, card.id = name, r.id
+  -- (le bouton « Cibler » prend le nom de ton jeu ; aucun nom sûr : pas de bouton)
+  card.who, card.id = unit and name or ns.RareTargetName(r), r.id
+  if card.target then card.target:SetShown(card.who ~= nil) end
   local s, a = ns.Theme.skin(), ns.Theme.accent()
   card.box:SetColors(s.bg, a, 0.95); card.ring:SetVertexColor(a[1], a[2], a[3], 1)
   card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); card.loot:SetTextColor(1, 0.82, 0.3)

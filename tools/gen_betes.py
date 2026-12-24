@@ -7,6 +7,17 @@ QuestieDB (GPL-3.0), EG Link d'Efficient Games (CC BY 4.0), warcraft.wiki.gg (CC
 contenu de ces fichiers de données est lu, jamais son code. Complété par FamiliersData.lua et ConfortFamilierData.lua.
 Apparences : CreatureDisplayInfo du client (wago.tools) ; deux numéros au même modèle et aux mêmes textures = une apparence.
 Usage : python -X utf8 tools/gen_betes.py <dossier de données, avec reapparition.json> <CreatureDisplayInfo.csv>
+                                           [niveaux_forever.json, écrit par tools/gen_rares.py]
+Puis : python -X utf8 tools/completer_rares.py
+
+Accord entre les tables (24/12/2026) :
+  * Techniques : trois sources (ce fichier de bêtes, ns.PET_TEACHERS, les listes « f » de FamiliersData.lua). Une
+    technique que la famille de la bête ne peut pas apprendre est écartée. Quand les sources donnent des rangs
+    différents : le rang que le niveau de la bête permet, le plus cité, sinon le plus haut ; tout est imprimé.
+    Un rang au-dessus du niveau de la bête, donné par une seule source, est gardé et imprimé « à vérifier en jeu ».
+  * Niveau : celui du fichier de bêtes ; vide, il est repris de QuestieDB Forever (ou de FamiliersData.lua) ; quand
+    QuestieDB et FamiliersData.lua disent la même chose et pas lui, c'est eux (faute de frappe : Panther 32-43).
+    Une bête rare prend le niveau et le rang de QuestieDB Forever, comme la page Rares : les deux pages disent pareil.
 """
 import csv
 import json
@@ -78,6 +89,19 @@ def main():
     nranks = dict(zip(keys, (len(x.split(",")) for x in re.findall(r'"([\d,]+)" \},', teach_src))))
     teachers = {int(n): [tuple(map(int, t.split(":"))) for t in v.split(",")]
                 for n, v in re.findall(r'\[(\d+)\]="([\d:,]+)"', teach_src)}
+    # Familles qui peuvent apprendre chaque technique (« * » : toutes)
+    can = dict(re.findall(r'^  \{ "([^"]+)", "[^"]*", "([^"]*)",', teach_src[teach_src.index("ns.PET_TEACH = {"):teach_src.index("ns.PET_TEACHERS")], re.M))
+    # Niveau du familier demandé par chaque rang, et bêtes citées par rang (listes « f » de FamiliersData.lua)
+    need, cited = {}, {}
+    for m in re.finditer(r'^  \{ "([^"]+)", "[^"]*", "[a-z]", "[^"]*", "(?:[^"\\]|\\.)*",\n    r = \{(.*)$', ours, re.M):
+        ranks = re.split(r'(?=\{ \d+, \d+, "(?:[^"\\]|\\.)*", \d+, f = \{)', m[2])[1:]
+        need[m[1]] = [int(re.match(r"\{ (\d+),", x)[1]) for x in ranks]
+        for rk, x in enumerate(ranks, 1):
+            for b in re.findall(r'\{ (\d+), "[^"]*", \d+, [\d.]+, [\d.]+, \d+, "', x[x.index("f = {"):]):
+                cited.setdefault((int(b), m[1]), set()).add(rk)
+    levels = json.loads(Path(ARGS[2]).read_text(encoding="utf8")) if len(ARGS) > 2 else {}
+    if not levels:
+        print("ATTENTION : sans niveaux_forever.json, les niveaux ne sont pas recoupés avec QuestieDB Forever")
     # Réapparition (tools/gen_reapparition.py), en secondes
     back = json.loads((src / "reapparition.json").read_text(encoding="utf8"))
     # Apparence : le plus petit numéro du même modèle et des mêmes textures
@@ -102,6 +126,7 @@ def main():
             rows.append({"id": n, "n": k[6], "f": k[0], "l": re.sub(r"[^\d-].*", "", k[1]), "z": [],
                          "rare": "Rare" in k[1], "elite": "Elite" in k[1], "new": n > 200000})
     out, warn, clash, stats = [], set(), [], {"look": set(), "speed": 0, "spot": 0, "teach": 0}
+    check, lvfix = [], []
     for r in sorted(rows, key=lambda r: r["id"]):
         n = r["id"]
         if n in banned or r["f"] not in fams:
@@ -110,19 +135,56 @@ def main():
         lv = [int(x) for x in re.findall(r"\d+", str(r["l"]))] or [0]
         rank = ("r" if r.get("rare") else "") + ("e" if r.get("elite") else "")
         k = known.get(n)
+        # Niveau et rang : recoupés (voir en tête)
+        fg = (lv[0], lv[-1])
+        qd = levels.get(str(n))
+        qv = (qd[0], qd[1]) if qd else None
+        kl = [int(x) for x in re.findall(r"\d+", k[1])] if k else []
+        kv = (kl[0], kl[-1]) if kl else None
+        new = fg
+        if qd and qd[2] in (2, 4):  # (rare : comme la page Rares)
+            new, rank = qv, ("r" if qd[2] in (2, 4) else "") + ("e" if qd[2] == 2 else "")
+        elif not fg[0]:
+            new = qv or kv or fg
+            if qd and not rank:
+                rank = {1: "e", 2: "re", 4: "r"}.get(qd[2], "")
+        elif qv and kv and qv == kv and qv != fg:
+            new = qv
+        if new != fg:
+            lvfix.append("%d %s : %s → %s" % (n, r["n"], "%d-%d" % fg, "%d-%d" % new))
+        elif (qv and qv != fg) or (kv and kv != fg):
+            warn.add("niveau à vérifier en jeu : %d %s, ici %d-%d, QuestieDB %s, FamiliersData %s" % (n, r["n"], fg[0], fg[1], qv, kv))
+        lv = list(new)
         speed = r.get("s") or (k and k[7]) or SPEED.get(n, 0)
         d = r.get("m") or 0
         lk = first[look[d]] if d in look else 0
         # Techniques : les deux sources réunies ; en désaccord, celle du client (chaque rang n'est qu'un des deux)
-        t = {}
+        votes = {}
         for a, rk in teachers.get(n, []):
-            t.setdefault(a, rk)
+            votes.setdefault(a, []).append(rk)
         for name, rk in (r.get("t") or {}).items():
             if name in keys and rk <= nranks[name]:
-                a = keys.index(name) + 1
-                if a in t and t[a] != rk:
-                    clash.append((n, r["n"], name, t[a], rk))
-                t[a] = rk
+                votes.setdefault(keys.index(name) + 1, []).append(rk)
+        for a, name in enumerate(keys, 1):
+            for rk in cited.get((n, name), ()):
+                if a in votes:  # (les listes « f » ne font que départager : une bête qu'elles seules citent n'est pas ajoutée ici)
+                    votes[a].append(rk)
+        t = {}
+        for a, rks in sorted(votes.items()):
+            name = keys[a - 1]
+            if can.get(name, "*") != "*" and r["f"] not in can[name].split(","):
+                warn.add("technique écartée (famille) : %d %s (%s) ne peut pas apprendre %s" % (n, r["n"], r["f"], name))
+                continue
+            lvl = lambda rk: need.get(name, [0] * 99)[rk - 1] if rk <= len(need.get(name, [])) else 0
+            kinds = sorted(set(rks))
+            pick = kinds[0]
+            if len(kinds) > 1:
+                fit = [x for x in kinds if not lv[-1] or lvl(x) <= lv[-1]] or kinds[:1]
+                pick = max(fit, key=lambda x: (rks.count(x), x))
+                clash.append((n, r["n"], name, kinds, pick))
+            if lv[-1] and lvl(pick) > lv[-1]:
+                check.append("%d %s (niveau %d) : %s %d demande le niveau %d" % (n, r["n"], lv[-1], name, pick, lvl(pick)))
+            t[a] = pick
         # Lieux : carte et points ; donjon : numéro de zone
         places, seen = [], set()
         zs = r.get("z") or []
@@ -179,7 +241,11 @@ def main():
     (MOD / "BetesData.lua").write_text("\n".join(head + out + end) + "\n", encoding="utf8", newline="\n")
     print("%d bêtes, %d apparences, %d vitesses, %d avec repère, %d enseignent, %d noms français ajoutés" % (
         len(out), len(stats["look"] - {0}), stats["speed"], stats["spot"], stats["teach"], len(frl)))
-    print("désaccords sur un rang :", len(clash), clash[:40])
+    print("désaccords sur un rang (bête, technique, rangs cités, rang gardé) :", len(clash), clash[:40])
+    print("rangs au-dessus du niveau de la bête, à vérifier en jeu :", len(check))
+    print("\n".join("  " + x for x in check))
+    print("niveaux corrigés :", len(lvfix))
+    print("\n".join("  " + x for x in lvfix))
     print("\n".join(sorted(warn)))
 
 

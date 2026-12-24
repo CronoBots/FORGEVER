@@ -3283,6 +3283,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Oublie tes changements et remet le meilleur choix"] = "Drops your changes and brings back the best choice",
   ["Oublier"] = "Remove",
   ["Oublier ce personnage (supprimé"] = "Forget this character (deleted",
+  ["Oublier…"] = "Forget…",
   ["Oui"] = "Yes",
   ["Ours"] = "Bear",
   ["Outil de"] = "Tool for",

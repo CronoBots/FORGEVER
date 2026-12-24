@@ -465,16 +465,28 @@ end
 function ns.DisenchantSources(id)
   local parts = {}
   local function span(lo, hi) return hi >= 999 and ns.FrEn(lo .. " et plus", lo .. " and up") or ns.FrEn(lo .. " à " .. hi, lo .. " to " .. hi) end
+  -- Verts : armures et armes à part quand elles ne donnent pas la même chose (sur Forever, de 21 à 30, une arme donne
+  -- l'essence de magie supérieure et jamais l'essence astrale ; avant le 24/12/2026 la ligne disait « verts » pour tout)
   local lo, a, b = 5, nil, nil
+  local wa, wb
   for _, g in ipairs(ns.DISENCHANT_GREEN or {}) do
-    if g[2] == id or g[5] == id or g[8] == id or (ns.DISENCHANT_WEAPON_ESSENCE or {})[g[1]] == id then a = a or lo; b = g[1] end
+    local wEss = (ns.DISENCHANT_WEAPON_ESSENCE or {})[g[1]] or g[5]
+    if g[2] == id or g[5] == id or g[8] == id then a = a or lo; b = g[1] end
+    if g[2] == id or wEss == id or g[8] == id then wa = wa or lo; wb = g[1] end
     lo = g[1] + 1
   end
-  if a then parts[#parts + 1] = ns.FrEn("verts (niveau ", "green (level ") .. span(a, b) .. ")" end
+  if a and a == wa and b == wb then parts[#parts + 1] = ns.FrEn("verts (niveau ", "green (level ") .. span(a, b) .. ")"
+  else
+    local t = {}
+    if wa then t[#t + 1] = ns.FrEn("armes vertes (niveau ", "green weapons (level ") .. span(wa, wb) .. ")" end
+    if a then t[#t + 1] = ns.FrEn("armures vertes (niveau ", "green armour (level ") .. span(a, b) .. ")" end
+    if #t > 0 then parts[#parts + 1] = table.concat(t, ", ") end
+  end
   for q, name in pairs({ [3] = { "bleus", "blue" }, [4] = { "épiques", "epic" } }) do
     lo, a, b = q == 3 and 21 or 5, nil, nil
     for _, g in ipairs(ns.DISENCHANT_HIGH and ns.DISENCHANT_HIGH[q] or {}) do
-      for k = 2, #g do if g[k][1] == id then a = a or lo; b = g[1] end end
+      -- (palier mal connu, épiques sous 40 : pas annoncé comme une source)
+      if not g.unsure then for k = 2, #g do if g[k][1] == id then a = a or lo; b = g[1] end end end
       lo = g[1] + 1
     end
     -- (WoW Forever : les bleus sous 21 donnent poussière et essence, les épiques dès 56 parfois de grands éclats)

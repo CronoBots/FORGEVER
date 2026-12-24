@@ -66,6 +66,17 @@ function ns.DisenchantForget()
   if ns.db then ns.db.disSeen = {} end
   totals = {}
 end
+-- Réglages : repartir de zéro (après une mise à jour du jeu qui change les chances, par exemple), demandé avant
+function ns.DisenchantAskForget()
+  local n = ns.DisenchantSeenCount()
+  if n == 0 then ns.Notice(ns.FrEn("Aucun désenchantement relevé pour l'instant.", "No disenchant recorded yet.")) return end
+  ns.Ask({ text = string.format(ns.FrEn("Oublier tes %d désenchantements relevés ? Les chances affichées reviennent à celles de départ.",
+      "Forget your %d recorded disenchants? The chances shown go back to the starting ones."), n),
+    accept = ns.FrEn("Oublier", "Forget"), onAccept = function()
+      ns.DisenchantForget()
+      ns.Notice(ns.FrEn("Relevés de désenchantement oubliés.", "Disenchant records forgotten."))
+    end })
+end
 
 ---------------------------------------------------------------------------
 -- La table, corrigée par ce qui a été vu
@@ -181,25 +192,31 @@ end
 local R = {}
 ns._DisRecorder = R -- (tests)
 function R.Dropped() return dropped end
-function R.Start()
+-- guid : l'identifiant que le jeu donne à cette incantation. Un second appui pendant l'incantation fait dire au jeu
+-- « échec » pour une AUTRE incantation : il ne doit ni effacer le relevé en cours ni le valider (24/12/2026).
+function R.Start(guid)
   resolve(true)
   cast = nil
   if not on() then return end
   local salvager = ns.NearSalvager and ns.NearSalvager()
   if salvager == nil then return drop("récupérateur illisible") end
-  cast = { t = now(), bags = gear(), salvager = salvager }
+  cast = { t = now(), bags = gear(), salvager = salvager, guid = guid }
 end
-function R.Stop() if cast and not cast.done then cast = nil end end
+local function other(guid) return cast and cast.guid ~= nil and guid ~= nil and guid ~= cast.guid end
+function R.Stop(guid) if cast and not cast.done and not other(guid) then cast = nil end end
 local function expired() if cast and now() > cast.t + WAIT then drop("trop long") end end
-function R.Success()
+function R.Success(guid)
   expired()
-  if not cast then return end
+  if not cast or other(guid) then return end
   cast.done, cast.t = true, now()
   if (ns.NearSalvager and ns.NearSalvager()) ~= cast.salvager then return drop("récupérateur changé en route") end
   resolve()
 end
-function R.Loot(id, n)
+-- kind : la sorte du message (ns.LootMessage). Un composant que tu viens de fabriquer n'est pas le butin d'un
+-- désenchantement.
+function R.Loot(id, n, kind)
   expired()
+  if kind == "craft" then return end
   if not (cast and ns.isNum(id) and materials()[id]) then return end
   if cast.mat and cast.mat ~= id then return drop("deux composants") end
   cast.mat, cast.count = id, (cast.count or 0) + (ns.isNum(n) and n or 1)
@@ -212,17 +229,17 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_S
   pcall(f.RegisterUnitEvent, f, e, "player")
 end
 pcall(f.RegisterEvent, f, "CHAT_MSG_LOOT"); pcall(f.RegisterEvent, f, "BAG_UPDATE_DELAYED")
-f:SetScript("OnEvent", function(_, ev, a, _, spell)
+f:SetScript("OnEvent", function(_, ev, a, guid, spell)
   -- (une erreur ici ne doit jamais gêner un désenchantement ; en combat le jeu cache ces valeurs)
   pcall(function()
     if ev == "CHAT_MSG_LOOT" then
       if not cast then return end
-      local id, _, n = ns.LootMessage(a)
-      if id then R.Loot(id, n) end
+      local id, _, n, _, kind = ns.LootMessage(a)
+      if id then R.Loot(id, n, kind) end
     elseif ev == "BAG_UPDATE_DELAYED" then if cast then R.Bags() end
     elseif not ns.isNum(spell) or spell ~= SPELL then return
-    elseif ev == "UNIT_SPELLCAST_START" then R.Start()
-    elseif ev == "UNIT_SPELLCAST_SUCCEEDED" then R.Success()
-    else R.Stop() end
+    elseif ev == "UNIT_SPELLCAST_START" then R.Start(ns.isStr(guid) and guid or nil)
+    elseif ev == "UNIT_SPELLCAST_SUCCEEDED" then R.Success(ns.isStr(guid) and guid or nil)
+    else R.Stop(ns.isStr(guid) and guid or nil) end
   end)
 end)

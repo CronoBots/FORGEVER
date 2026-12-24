@@ -38,6 +38,9 @@ ns.DISENCHANT_HIGH = {
     { 999, { 14344, 0.995, 1, 1 }, { 20725, 0.005, 1, 1 } },
   },
   [4] = {
+    -- (épiques sous le niveau d'objet 40 : la table du jeu n'a aucun palier pour eux ; Forever en a pourtant, de niveau
+    -- 30 à 35. Palier à part, dit « mal connu », que tes propres désenchantements règlent, 24/12/2026)
+    { 39, unsure = true, { 11177, 1, 2, 4 } },
     { 45, { 11177, 1, 2, 4 } }, { 50, { 11178, 1, 2, 4 } }, { 55, { 14343, 1, 2, 4 } }, { 60, { 20725, 1, 1, 1 } }, -- (51-55 : petit éclat brillant, corrigé le 24/12/2026)
     { 999, { 20725, 1, 1, 2 } },
   },

@@ -4,7 +4,7 @@
 Usage : python tools/gen_rares.py <dossier QuestieDB> <classic-db .sql.gz> <dossier des CSV du client>
   QuestieDB (Forever)      : data/Forever, src/corrections/Forever, l10n/Forever, src/corrections/enum/zones.lua
   classic-db de cMaNGOS    : Full_DB/ClassicDB_*.sql.gz (butin, réapparition, apparence)
-  CSV (wago.tools, wowf)   : ItemSparse, UiMap, UiMapAssignment
+  CSV (wago.tools, wowf)   : ItemSparse, UiMap, UiMapAssignment, FactionTemplate
 Un rare vu en jeu sur Forever (relevés de QuestieDB) est confirmé ; un rare de Classic jamais relevé est gardé, marqué.
 Rien du contenu ni du code d'un autre addon de rares n'est utilisé."""
 import csv, gzip, os, re, sys
@@ -169,15 +169,31 @@ FR = french("Npcs")
 RANK = {"RARE": 4, "RAREELITE": 2, "RARE_ELITE": 2}
 blk = txt[txt.index("ns.NPC_LOOT = {"):]
 OURS = {int(m[1]): [int(x) for x in m[2].split(",") if x] for m in re.finditer(r'\[(\d+)\] = "([\d,]*)"', blk[:blk.index("\n}")])}
-out, stat = [], defaultdict(int)
+# Ami d'un camp : lu dans FactionTemplate du client (FriendGroup : 1 tous les joueurs, 2 Alliance, 4 Horde), comme
+# gen_monstres_zone.py. QuestieDB écrit « AH » aussi pour un monstre neutre (jaune, attaquable) : avec sa valeur, onze
+# vrais rares neutres manquaient (Brontus, Swiftmane, Ironback, Olm the Wise…). Corrigé le 24/12/2026. Sans camp
+# connu dans les tables du client, la valeur de QuestieDB reste.
+FRIEND = {int(r["ID"]): int(r["FriendGroup"]) for r in table("FactionTemplate")}
+def friend_of(faction, questie):
+    if faction not in FRIEND:
+        return questie or ""
+    g = FRIEND[faction]
+    return ("A" if g & 3 else "") + ("H" if g & 5 else "")
+out, stat, LEVELS = [], defaultdict(int), {}
 for i in sorted(set(N) | set(B) | set(F) | set(T)):
     n, d = N.get(i, {}), {}
-    d["rank"], d["name"], d["minLevel"], d["maxLevel"], d["spawns"], d["friendlyToFaction"] = (n.get(k) for k in (6, 1, 4, 5, 7, 13))
+    d["rank"], d["name"], d["minLevel"], d["maxLevel"], d["spawns"], d["friendlyToFaction"], d["factionID"] = (n.get(k) for k in (6, 1, 4, 5, 7, 13, 12))
     base = d["spawns"]
     for c in (B, F, T):
         d.update({k: v for k, v in c.get(i, {}).items() if k in d and v is not None})
     rank = RANK.get(d["rank"], d["rank"])
-    if rank not in (2, 4) or d["friendlyToFaction"] == "AH":
+    # (niveau et rang de chaque créature, corrections de Forever comprises : repris par tools/gen_betes.py)
+    if d["minLevel"]:
+        LEVELS[i] = [d["minLevel"], max(d["minLevel"], d["maxLevel"] or 0), rank if isinstance(rank, int) else 0, 1 if i in T or i in F else 0]
+    if rank not in (2, 4):
+        continue
+    d["friendlyToFaction"] = friend_of(d["factionID"], d["friendlyToFaction"])
+    if d["friendlyToFaction"] == "AH":
         continue
     name = d["name"]
     if not name or re.search(r"\bDNT\b|UNUSED|\bTest\b|\[", name):
@@ -259,3 +275,6 @@ ns.RARE_CHESTS = {
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FORGEVER_Rares", "RaresData.lua")
 open(path, "w", encoding="utf-8", newline="\n").write(text)
 print(os.path.normpath(path), len(text) // 1024, "Ko", dict(stat))
+import json
+json.dump(LEVELS, open(q("niveaux_forever.json"), "w", encoding="utf-8"), separators=(",", ":"))
+print("niveaux de %d créatures écrits dans niveaux_forever.json (dossier QuestieDB)" % len(LEVELS))

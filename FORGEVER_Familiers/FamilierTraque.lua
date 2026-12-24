@@ -108,15 +108,18 @@ local function mark(b, dead, lay, map, x, y)
   local s = store[b.id] or {}
   store[b.id] = s
   if not map then map, x, y = myPlace() end
-  -- (déjà notée morte : l'heure de la première fois est la plus proche de sa vraie mort)
-  s.dead = dead and (s.dead or t) or nil
+  -- (déjà notée morte : l'heure de la première fois est la plus proche de sa vraie mort ; mais une mort plus vieille que
+  -- sa plus longue réapparition est celle d'un autre corps : on repart de maintenant, 24/12/2026)
+  local limit = b.back and b.back[2] or 600
+  local function stamp(old) return dead and ((old and t - old <= limit) and old or t) or nil end
+  s.dead = stamp(s.dead)
   s.t = t
   if lay then
     s.l = type(s.l) == "table" and s.l or {}
     for k, e in pairs(s.l) do if t - e.t > KEEP then s.l[k] = nil end end
     local e = s.l[lay] or {}
     s.l[lay] = e
-    e.dead = dead and (e.dead or t) or nil
+    e.dead = stamp(e.dead)
     e.t = t
     s.dead = e.dead
   end

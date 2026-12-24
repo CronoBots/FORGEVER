@@ -176,7 +176,8 @@ function ns:TraitTrees(cfg, ids)
     table.sort(t.talents, function(a, b) if a.tier ~= b.tier then return a.tier < b.tier end return a.column < b.column end)
   end
   -- Points accordés par le jeu (dépensés + libres) : remplacent le calcul « niveau - 9 »
-  if C_Traits.GetTreeCurrencyInfo and treeID then
+  -- (tes arbres seulement : lire ceux d'un joueur inspecté remplaçait ton nombre de points, 24/12/2026)
+  if not cfg and C_Traits.GetTreeCurrencyInfo and treeID then
     local list = call(C_Traits.GetTreeCurrencyInfo, config, treeID, false)
     if type(list) == "table" and type(list[1]) == "table" then
       local total

@@ -260,9 +260,10 @@ f:SetScript("OnEvent", function(_, ev, a, b, c)
     local x = button and button.x
     if x and str(b) and (b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED") or b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED_SKILL")) then refused[x.id] = true; busy = false; later() end
   elseif ev == "UNIT_SPELLCAST_START" then
-    if c == SPELL and button and button.x then busy = { bag = button.x.bag, slot = button.x.slot, link = button.x.link, t = now() }; later() end
+    if c == SPELL and button and button.x then busy = { bag = button.x.bag, slot = button.x.slot, link = button.x.link, t = now(), guid = str(b) and b or nil }; later() end
   elseif ev == "UNIT_SPELLCAST_FAILED" or ev == "UNIT_SPELLCAST_INTERRUPTED" then
-    if c == SPELL and busy then busy = false; later() end
+    -- (l'échec d'un second appui pendant l'incantation porte un autre identifiant : l'incantation en cours continue)
+    if c == SPELL and busy and not (busy.guid and str(b) and b ~= busy.guid) then busy = false; later() end
   else later() end
 end)
 function ns:DisenchantToggle(on)

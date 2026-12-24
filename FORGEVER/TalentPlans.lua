@@ -90,11 +90,13 @@ function ns.TalentPlanSlot(token, set)
   if set == 1 or set == 2 then s[token].cur = set end
   return s[token].cur or 1
 end
+local upkeep
 function ns.TalentPlanOf(token, slot)
   local s = store()
   s[token] = s[token] or { cur = 1 }
   slot = slot or s[token].cur or 1
   s[token][slot] = s[token][slot] or { order = {} }
+  upkeep(token, s[token][slot])
   return s[token][slot], slot
 end
 local function ranksOf(order, upto)
@@ -134,6 +136,66 @@ local function orderOK(trees, order)
   end
   return true
 end
+---------------------------------------------------------------------------
+-- Un plan enregistré reste lisible quand le jeu change ses arbres (24/12/2026)
+--  * Chaque point est aussi gardé par sa case (« arbre:rangée:colonne », plan.at) : si une mise à jour ajoute, retire
+--    ou déplace un talent, les numéros de la liste générée se décalent, mais les cases retrouvent les bons talents.
+--  * Un point devenu impossible (rang maximum réduit : Volonté de fer 5 → 3 ; case disparue) est retiré, les autres
+--    restent, dans l'ordre. Avant, un tel plan ne se modifiait plus du tout.
+--  * plan.fixed : nombre de points retirés, que la page dit une fois (ns.TalentPlanFixed).
+---------------------------------------------------------------------------
+local function posOf(e) return e.tab .. ":" .. e.tier .. ":" .. e.column end
+local function sync(token, plan)
+  local trees = ns.TalentClassTrees(token)
+  if not trees then return end
+  local at = {}
+  for i, k in ipairs(plan.order) do local e = trees.all[k]; at[i] = e and posOf(e) or "" end
+  plan.at = at
+end
+local seenPlan = setmetatable({}, { __mode = "k" })
+upkeep = function(token, plan)
+  if seenPlan[plan] then return end
+  local trees = ns.TalentClassTrees(token)
+  if not trees then return end
+  seenPlan[plan] = true
+  if type(plan.order) ~= "table" then plan.order = {} end
+  local order, lost = plan.order, 0
+  -- Cases gardées : elles font foi sur les numéros
+  if type(plan.at) == "table" and #plan.at == #order and #order > 0 then
+    local byPos = {}
+    for _, e in ipairs(trees.all) do byPos[posOf(e)] = e.code end
+    local fresh, moved = {}, false
+    for i, p in ipairs(plan.at) do
+      local k = byPos[p]
+      if k ~= order[i] then moved = true end
+      if k then fresh[#fresh + 1] = k else lost = lost + 1 end
+    end
+    if moved then order = fresh end
+  end
+  -- Règles : chaque point rejoué, celui que les arbres d'aujourd'hui refusent est retiré
+  if not orderOK(trees, order) then
+    local r, kept = {}, {}
+    for _, k in ipairs(order) do
+      local ok = trees.all[k] ~= nil and #kept < MAX_POINTS
+      if ok then
+        r[k] = (r[k] or 0) + 1
+        if not check(trees, r) then ok = false; r[k] = r[k] > 1 and r[k] - 1 or nil end
+      end
+      if ok then kept[#kept + 1] = k else lost = lost + 1 end
+    end
+    order = kept
+  end
+  plan.order = order
+  if lost > 0 then plan.fixed = (ns.isNum(plan.fixed) and plan.fixed or 0) + lost end
+  sync(token, plan)
+end
+-- Points retirés d'un plan par une mise à jour du jeu : le nombre, une seule fois (la page le dit), sinon nil
+function ns.TalentPlanFixed(token, slot)
+  local plan = ns.TalentPlanOf(token, slot)
+  local n = plan.fixed
+  plan.fixed = nil
+  return ns.isNum(n) and n > 0 and n or nil
+end
 local function whyText(why, e)
   if why == "pre" then return string.format(ns.FrEn("Il faut d'abord %s au rang maximum.", "First put %s at its maximum rank."), e.pre.name)
   elseif why == "tier" then return string.format(ns.FrEn("Il faut %d points plus haut dans cet arbre.", "You need %d points higher in this tree."), (e.tier - 1) * 5)
@@ -151,6 +213,7 @@ function ns.TalentPlanAdd(token, code)
   local ok, why, bad = check(trees, r)
   if not ok then return false, whyText(why, bad) end
   plan.order[#plan.order + 1] = code
+  sync(token, plan)
   return true
 end
 -- Un point de moins (clic droit) : le dernier pris dans ce talent, si rien n'en dépend
@@ -164,6 +227,7 @@ function ns.TalentPlanRemove(token, code)
         return false, ns.FrEn("D'autres points en dépendent : retire-les d'abord.", "Other points depend on it: remove them first.")
       end
       table.remove(plan.order, i)
+      sync(token, plan)
       return true
     end
   end
@@ -172,6 +236,7 @@ end
 function ns.TalentPlanClear(token)
   local plan = ns.TalentPlanOf(token)
   plan.order = {}
+  sync(token, plan)
 end
 -- Niveaux de chaque talent : { [e] = { premier, dernier } } (1er point au niveau 10)
 function ns.TalentPlanLevels(token)
@@ -256,6 +321,8 @@ function ns.TalentParseBuild(text)
     end
   end
   if total > MAX_POINTS then return nil, ns.FrEn("Ce build a plus de 51 points.", "This build has more than 51 points.") end
+  -- (un build vide effaçait le plan ouvert en disant « Build importé », 24/12/2026)
+  if total == 0 then return nil, ns.FrEn("Aucun talent dans ce build.", "No talents in this build.") end
   if not check(trees, ranks) then return nil, wrong end
   -- L'ordre des points, s'il est donné et qu'il dit bien ces rangs ; sinon il est refait (arbre par arbre)
   local order
@@ -292,7 +359,9 @@ function ns.TalentPlanSet(token, ranks, given)
   -- (l'ordre du build importé est gardé quand il respecte les règles ; sinon arbre par arbre)
   local order = type(given) == "table" and orderOK(trees, given) and given or orderFrom(trees, ranks)
   if not orderOK(trees, order) then return false, ns.FrEn("Ce build ne respecte pas les règles des talents.", "This build breaks the talent rules.") end
-  ns.TalentPlanOf(token).order = order
+  local plan = ns.TalentPlanOf(token)
+  plan.order = order
+  sync(token, plan)
   return true
 end
 -- Tes talents appris (ta classe), rangés comme le plan : { [code] = rang }, ou nil si l'arbre du jeu ne correspond pas
@@ -308,12 +377,18 @@ function ns.TalentRanksByCode(token, client)
   local out, found = {}, 0
   for ti = 1, 3 do
     for _, c in ipairs(client[ti] and client[ti].talents or {}) do
+      local cell
       for _, e in ipairs(trees[ti].talents) do
         if e.tier == c.tier and e.column == c.column then
+          cell = e
           found = found + 1
           if (c.rank or 0) > 0 then out[e.code] = c.rank end
         end
       end
+      -- Des points dans une case que nos arbres n'ont pas, ou plus de rangs qu'ils n'en connaissent : l'arbre du jeu
+      -- n'est pas celui de nos données (mise à jour, colonne décalée). Rien n'est rendu plutôt que des rangs faux
+      -- (avant le 24/12/2026 ces points disparaissaient sans rien dire).
+      if (c.rank or 0) > 0 and (not cell or c.rank > cell.max) then return nil, "partial" end
     end
   end
   if found == 0 then return nil end

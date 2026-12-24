@@ -16,7 +16,8 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
-  { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true },
+  { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true,
+    more = { { key = "deForget", kind = "action", button = "Oublier…", run = function() ns.DisenchantAskForget() end } } },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
   { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
   { key = "questLeftTip", label = "Objet de quête à jeter", desc = "Dit dans l'infobulle quand ses quêtes sont finies ou abandonnées.", def = false },
@@ -252,7 +253,7 @@ function ns.DisenchantParts(quality, ilvl, weapon, id, salvager)
   end
   for _, g in ipairs(ns.DISENCHANT_HIGH[quality] or {}) do
     if ilvl <= g[1] then
-      local out = { key = (quality == 3 and "3:" or "4:") .. g[1] }
+      local out = { key = (quality == 3 and "3:" or "4:") .. g[1], unsure = g.unsure }
       for i = 2, #g do out[#out + 1] = { g[i][1], g[i][2], g[i][3], g[i][4] } end
       return out
     end
@@ -312,9 +313,11 @@ function ns.DisenchantNoteText(parts)
 end
 local function chanceText(c)
   local p = c * 100
-  local t = p >= 1 and string.format("%d", math.floor(p + 0.5)) or string.format("%.1f", p)
+  -- (une décimale sous 1 % et entre 99 et 100 % : « 100 % » à côté d'un « 0,5 % » faisait 100,5 % en tout)
+  local t = (p >= 1 and not (p > 99 and p < 100)) and string.format("%d", math.floor(p + 0.5)) or string.format("%.1f", p)
   return ns.LANG == "en" and (t .. "%") or (t:gsub("%.", ",") .. " %")
 end
+ns._DisChanceText = chanceText -- (tests)
 -- Où vendre une pièce pas encore liée (Crafting.lua, SellAdvice)
 local function whereLine(tooltip, id, link, head, bound)
   if bound or not ns:ConfortOn("sellWhere") then return end
