@@ -319,6 +319,21 @@ do
   check("recoupé : le bas du sac redevient simple", low() == "" and not ammo:IsShown() and #ns._BagViewGroups.marks == 3, low())
   ITEMS, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.GetContainerItemInfo, C_CurrencyInfo = wasI, wasN, wasF, wasInfo, wasC
 end
+-- Un prix de l'HV change (recherche, mise en vente) : les cases sont repeintes, comme l'infobulle (24/12/2026)
+do
+  local was, reads = C_Container.GetContainerItemInfo, 0
+  C_Container.GetContainerItemInfo = function(...) reads = reads + 1; return was(...) end
+  check("fenêtre ouverte pour l'essai", ns.BagViewShown())
+  RunTimers(); reads = 0
+  ns.BagPricesSoon(); ns.BagPricesSoon(); RunTimers()
+  local once = reads
+  check("prix de l'HV changé : les cases sont relues", once > 0, once)
+  ns:SetConfort("bagView", false); RunTimers(); reads = 0
+  ns.BagPricesSoon(); RunTimers()
+  check("fenêtre fermée : rien n'est relu", reads == 0, reads)
+  ns:SetConfort("bagView", true); RunTimers()
+  C_Container.GetContainerItemInfo = was
+end
 -- Coupé : la fenêtre se ferme
 ns:SetConfort("bagView", false); RunTimers()
 check("coupé : fenêtre fermée", not ns.BagViewShown())

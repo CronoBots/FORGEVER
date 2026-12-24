@@ -1,0 +1,278 @@
+local _, ns = ...
+
+-- « Tes objets » (24/12/2026) : tout ce que tu portes (et, au choix, ta banque telle qu'elle était à ta dernière
+-- visite), rangé par ce qu'il y a à en faire : tes listes, les quêtes, ton métier, ce qui s'ouvre, l'équipement, ce
+-- que tu gardes, le reste, ce qui ne sert à rien, ce qui est à vendre ; puis les objets notés que tu n'as plus.
+-- Un clic sur une ligne ouvre sa fiche (FicheObjet.lua) ; un clic sur un titre replie le groupe ; un clic droit sur
+-- le titre d'une de tes listes la renomme (nom vidé : la liste est supprimée).
+-- Ouverte par /wfo tri, par Réglages, ou par une touche.
+
+ns.ConfortDefine("infobulles", "Fiche et notes", {
+  { key = "reviewOpen", kind = "action", button = "Ouvrir…", label = "Tes objets, par ce qu'il y a à en faire", desc = "Tes listes, les quêtes, ton métier, ce qui s'ouvre, ce qui ne sert à rien. Un clic sur un objet ouvre sa fiche.",
+    run = function() ns:ShowItemReview() end },
+})
+
+local ROWS, W, RH = 18, 460, 20
+local win
+local GROUPS = { -- (dans l'ordre d'affichage, après tes listes)
+  { "quest", "Quêtes" }, { "prof", "Ton métier" }, { "open", "À ouvrir" }, { "gear", "Équipement" }, { "keep", "À garder" },
+  { "rest", "Le reste" }, { "none", "Aucun usage trouvé" }, { "sell", "À vendre" },
+}
+local function state()
+  if not ns.db then return {} end
+  if type(ns.db.review) ~= "table" then ns.db.review = { fold = {} } end
+  if type(ns.db.review.fold) ~= "table" then ns.db.review.fold = {} end
+  return ns.db.review
+end
+
+-- Ce que tu portes : objet → { n, quality } ; avec la banque : la copie gardée à ta dernière visite
+local function owned(withBank)
+  local out = {}
+  for bag = 0, NUM_BAGS or 4 do
+    local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+    for slot = 1, okN and ns.isNum(n) and n or 0 do
+      local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+      if ok and type(info) == "table" and ns.isNum(info.itemID) then
+        local o = out[info.itemID]
+        if not o then o = { n = 0, quality = info.quality }; out[info.itemID] = o end
+        o.n = o.n + (ns.isNum(info.stackCount) and info.stackCount or 1)
+      end
+    end
+  end
+  if withBank and ns.MyInventory then
+    local ok, r = pcall(ns.MyInventory, ns)
+    for id, n in pairs(ok and type(r) == "table" and type(r.bank) == "table" and r.bank or {}) do
+      if ns.isNum(id) and ns.isNum(n) then
+        local o = out[id]
+        if not o then o = { n = 0 }; out[id] = o end
+        o.n, o.bank = o.n + n, (o.bank or 0) + n
+      end
+    end
+  end
+  return out
+end
+
+-- Le groupe d'un objet que tu portes
+local function verdict(id, o)
+  if ns.ConfortIsKept and ns.ConfortIsKept(id) then return "keep" end
+  if (ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or o.quality == 0 then return "sell" end
+  local ok, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, id)
+  if ok and (class == 2 or class == 4) then return "gear" end
+  local okP, p = pcall(ns.ItemPurpose, id)
+  p = okP and p or nil
+  return (p == "quest" or p == "prof" or p == "open" or p == "none") and p or "rest"
+end
+local function nameOf(id)
+  local ok, name, _, quality = pcall(function() return C_Item.GetItemInfo(id) end)
+  if ok and ns.isStr(name) then return name, quality end
+  return (ns.KeptItemName and ns.KeptItemName(id)) or ("#" .. id), nil
+end
+
+-- Les lignes à afficher : { head = true, key, title, n } ou { id, n, bank, name, quality }
+function ns.ItemReviewRows(withBank)
+  local have = owned(withBank)
+  local fold = state().fold
+  local rows = {}
+  local function group(key, title, ids)
+    if #ids == 0 then return end
+    local items = {}
+    for _, id in ipairs(ids) do
+      local name, q = nameOf(id)
+      local o = have[id]
+      items[#items + 1] = { id = id, n = o and o.n or 0, bank = o and o.bank, name = name, quality = (o and o.quality) or q or 1 }
+    end
+    table.sort(items, function(a, b)
+      if (a.n > 0) ~= (b.n > 0) then return a.n > 0 end -- (ce que tu as d'abord)
+      if a.quality ~= b.quality then return a.quality > b.quality end
+      if a.name ~= b.name then return a.name < b.name end
+      return a.id < b.id
+    end)
+    rows[#rows + 1] = { head = true, key = key, title = title, n = #items, folded = fold[key] and true or false }
+    if not fold[key] then for _, it in ipairs(items) do rows[#rows + 1] = it end end
+  end
+  -- Tes listes : tout ce que tu y as mis, que tu l'aies sur toi ou non
+  local listed = {}
+  for _, l in ipairs(ns.ItemLists()) do
+    local ids = {}
+    for id in pairs(l.items) do ids[#ids + 1] = id; listed[id] = true end
+    group("list:" .. l.name, l.name, ids)
+  end
+  -- Puis ce que tu portes, par ce qu'il y a à en faire (ce qui est déjà dans une liste n'est pas redit)
+  local by = {}
+  for id, o in pairs(have) do
+    if not listed[id] then
+      local v = verdict(id, o)
+      by[v] = by[v] or {}
+      by[v][#by[v] + 1] = id
+    end
+  end
+  for _, g in ipairs(GROUPS) do group(g[1], ns.Tr(g[2]), by[g[1]] or {}) end
+  -- Enfin les objets notés que tu n'as plus sur toi
+  local noted = {}
+  for id in pairs(ns.db and type(ns.db.itemNotes) == "table" and ns.db.itemNotes or {}) do
+    if ns.isNum(id) and not have[id] and not listed[id] then noted[#noted + 1] = id end
+  end
+  group("noted", ns.FrEn("Notés, pas sur toi", "Noted, not on you"), noted)
+  return rows
+end
+
+local function why(id)
+  local note = ns.ItemNote(id)
+  if note then return "|cffffd100" .. note .. "|r" end
+  local ok, r = pcall(ns.ItemReasons, id)
+  local first = ok and type(r) == "table" and r[1]
+  return first and first[1] or ""
+end
+local function draw()
+  if not (win and win:IsShown()) then return end
+  local E = ns.HubEnv
+  local S = E.skin()
+  win.box:SetColors(S.panel, S.border)
+  win.title:SetTextColor(E.rgb(S.text))
+  local rows = ns.ItemReviewRows(state().bank)
+  win.data = rows
+  win.off = math.max(0, math.min(win.off, #rows - ROWS))
+  for i = 1, ROWS do
+    local b, r = win.rows[i], rows[win.off + i]
+    b.row = r
+    if not r then b:Hide()
+    else
+      b:Show()
+      if r.head then
+        b.icon:Hide(); b.right:SetText("")
+        b.name:ClearAllPoints(); b.name:SetPoint("LEFT", 2, 0); b.name:SetWidth(W - 40)
+        b.name:SetText((r.folded and "+ " or "– ") .. r.title .. "  |cff9a9a9a" .. r.n .. "|r")
+        b.name:SetTextColor(1, 0.82, 0)
+      else
+        local ok, icon = pcall(function() return C_Item.GetItemIconByID(r.id) end)
+        b.icon:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark"); b.icon:Show()
+        if b.icon.SetDesaturated then b.icon:SetDesaturated(r.n == 0) end
+        b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.name:SetWidth(200)
+        local count = r.n > 1 and (" |cffffffff×" .. r.n .. "|r") or ""
+        b.name:SetText(r.name .. count)
+        local col = r.n == 0 and S.muted or E.QCOLOR[r.quality] or S.text
+        b.name:SetTextColor(col[1], col[2], col[3])
+        local where = r.n == 0 and ns.FrEn("pas sur toi", "not on you") or (r.bank and r.bank >= r.n) and ns.FrEn("en banque", "in the bank") or nil
+        local t = why(r.id)
+        b.right:SetText(where and ("|cff9a9a9a" .. where .. "|r" .. (t ~= "" and "  " or "")) .. t or t)
+        b.right:SetTextColor(E.rgb(S.muted))
+      end
+    end
+  end
+  win.none:SetText(#rows == 0 and ns.FrEn("Tes sacs sont vides.", "Your bags are empty.") or "")
+  win.none:SetTextColor(E.rgb(S.muted))
+  local renaming = win.rename:IsShown()
+  win.more:SetText(renaming and ns.FrEn("Entrée : renommer · vide : supprimer la liste · Échap : annuler", "Enter: rename · empty: delete the list · Esc: cancel") or #rows > ROWS and string.format(ns.FrEn("Molette : %d sur %d", "Wheel: %d of %d"), math.min(win.off + ROWS, #rows), #rows) or "")
+  win.more:SetTextColor(E.rgb(S.muted))
+  win.bank.text:SetText((state().bank and "|cff59ff73✓|r " or "") .. ns.FrEn("Avec la banque", "With the bank")); win.bank:Restyle()
+  win.close:Restyle()
+end
+function ns.RefreshItemReview() draw() end
+
+local function build()
+  local E = ns.HubEnv
+  local f = CreateFrame("Frame", "FORGEVERTesObjets", UIParent)
+  f:SetSize(W, 52 + ROWS * RH + 44); f:SetPoint("CENTER", -260, 30); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  if f.SetToplevel then f:SetToplevel(true) end
+  E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
+  f.title = E.text(f, "GameFontNormal", 15, "bold"); f.title:SetPoint("TOPLEFT", 14, -14); f.title:SetText(ns.FrEn("Tes objets", "Your items"))
+  f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
+  f.rows, f.off = {}, 0
+  for i = 1, ROWS do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(W - 28, RH); b:SetPoint("TOPLEFT", 14, -44 - (i - 1) * RH)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 12, 0)
+    if b.icon.SetTexCoord then b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    b.name = E.text(b, "GameFontHighlightSmall", 12); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
+    b.right = E.text(b, "GameFontHighlightSmall", 11); b.right:SetPoint("RIGHT", -2, 0); b.right:SetWidth(W - 28 - 240); b.right:SetJustifyH("RIGHT"); b.right:SetWordWrap(false)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+      local r = self.row
+      if type(r) ~= "table" then return end
+      if r.head and button == "RightButton" then
+        -- (une de tes listes : son nom s'écrit sur place)
+        local old = r.key:match("^list:(.+)$")
+        if not old then return end
+        local e = f.rename
+        e.old = old
+        e:ClearAllPoints(); e:SetPoint("LEFT", self, "LEFT", 0, 0); e:SetText(old); e:Show(); e:SetFocus()
+        if e.HighlightText then e:HighlightText() end
+        draw()
+      elseif r.head then
+        local fold = state().fold
+        fold[r.key] = not fold[r.key] or nil
+        draw()
+      else ns:ShowItemSheet(tostring(r.id)) end
+    end)
+    b:SetScript("OnEnter", function(self)
+      local r = self.row
+      if not (r and r.id and GameTooltip) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. r.id)
+      if ok then GameTooltip:Show() end
+    end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.rows[i] = b
+  end
+  local e = CreateFrame("EditBox", nil, f)
+  e:SetSize(240, RH); e:SetAutoFocus(false); e:SetMaxLetters(24); e:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
+  if e.SetFontObject then e:SetFontObject("GameFontHighlightSmall") end
+  e:SetTextInsets(6, 6, 0, 0)
+  e.box = E.box(e, "BACKGROUND", 6)
+  local function done(apply)
+    if apply and e.old then
+      local name = e:GetText() or ""
+      if name:gsub("%s", "") == "" then
+        ns.ItemListDelete(e.old); state().fold["list:" .. e.old] = nil
+      else
+        local ok, new = ns.ItemListRename(e.old, name)
+        if ok then -- (repliée, elle le reste sous son nouveau nom)
+          local fold = state().fold
+          local was = fold["list:" .. e.old]
+          fold["list:" .. e.old] = nil
+          fold["list:" .. new] = was
+        else
+          ns.Notice(ns.FrEn("Une autre liste porte déjà ce nom.", "Another list already has that name."))
+        end
+      end
+    end
+    e.old = nil
+    e:ClearFocus(); e:Hide(); draw()
+  end
+  e:SetScript("OnEnterPressed", function() done(true) end)
+  e:SetScript("OnEscapePressed", function() done(false) end)
+  e:Hide()
+  f.rename = e
+  f.none = E.text(f, "GameFontHighlight", 12); f.none:SetPoint("TOPLEFT", 14, -48)
+  f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 16)
+  f.bank = E.makeButton(f, "", 150, 24, function() local s = state(); s.bank = not s.bank or nil; f.off = 0; draw() end); f.bank:SetPoint("BOTTOMLEFT", 14, 10)
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", function(self, d) if self.rename:IsShown() then return end; self.off = self.off - d * 3; draw() end)
+  -- (les sacs changent : la liste suit, tant que la fenêtre est ouverte)
+  local pending = false
+  f:SetScript("OnEvent", function()
+    if pending or not f:IsShown() then return end
+    pending = true
+    C_Timer.After(0.3, function() pending = false; draw() end)
+  end)
+  f:SetScript("OnShow", function(self) self:RegisterEvent("BAG_UPDATE_DELAYED") end)
+  f:SetScript("OnHide", function(self) self:UnregisterEvent("BAG_UPDATE_DELAYED") end)
+  f:Hide()
+  if UISpecialFrames then table.insert(UISpecialFrames, "FORGEVERTesObjets") end
+  return f
+end
+ns._ItemReview = function() return win end -- (tests)
+
+function ns:ShowItemReview()
+  if win and win:IsShown() then win:Hide() return end -- (même touche : fermée)
+  if not win then win = build() end
+  if ns.ItemUsesWarm then ns.ItemUsesWarm() end
+  win.off = 0
+  win:Show(); draw()
+  -- (métiers lus un à un après la connexion : relu un instant après)
+  C_Timer.After(1, function() if win:IsShown() then draw() end end)
+end
+_G["BINDING_NAME_FORGEVER_REVIEW"] = ns.FrEn("Tes objets, par ce qu'il y a à en faire", "Your items, by what to do with them")

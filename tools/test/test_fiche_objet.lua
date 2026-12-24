@@ -81,6 +81,95 @@ check("second clic : plus de marque", not ns.ConfortIsJunk(2592) and not ns.Conf
 NOTES = {}
 ns:ShowItemSheet("zzzqqqxxx")
 check("nom inconnu : un mot à l'écran", #NOTES == 1 and NOTES[1]:find("Aucun objet", 1, true) ~= nil, NOTES[1])
+
+-- Listes personnelles (24/12/2026)
+check("aucune liste au départ", #ns.ItemLists() == 0)
+check("premier objet : la liste naît", ns.ItemListSet(2592, "  Pour  Thalya ", true) == true and #ns.ItemLists() == 1 and ns.ItemLists()[1].name == "Pour Thalya", ns.ItemLists()[1] and ns.ItemLists()[1].name)
+check("même nom sans majuscules ni accents : la même liste", ns.ItemListSet(765, "pour thalya", true) and #ns.ItemLists() == 1)
+ns.ItemListSet(2592, "À poster", true)
+check("un objet sur deux listes", #ns.ItemListsOf(2592) == 2 and #ns.ItemListsOf(765) == 1 and #ns.ItemListsOf(1) == 0)
+check("nom vide ou fait de barres : refusé", ns.ItemListSet(2592, " | ", true) == false and #ns.ItemLists() == 2)
+check("nom trop long : coupé sans casser une lettre", ns._CutText("ééé", 3) == "é" and ns._CutText("abc", 3) == "abc")
+ns:SetConfort("noteTip", true); RunTimers()
+do
+  local seen = {}
+  local T = { AddLine = function(_, t) seen[#seen + 1] = t end, AddDoubleLine = function(_, a2, b2) seen[#seen + 1] = a2 .. " " .. b2 end,
+    GetItem = function() return "x", "|Hitem:2592:0|h[x]|h" end, NumLines = function() return #seen end }
+  ns._OnTooltipItem(T)
+  check("infobulle : « Listes : Pour Thalya, À poster »", text((function() local o = {}; for i, t in ipairs(seen) do o[i] = { t } end return o end)()):find("Listes : Pour Thalya, À poster", 1, true) ~= nil, table.concat(seen, " / "))
+end
+check("renommer vers un nom déjà pris : refusé", ns.ItemListRename("À poster", "pour thalya") == false)
+check("renommer", ns.ItemListRename("à poster", "Courrier") == true and ns.ItemListsOf(2592)[2] == "Courrier")
+-- (la fiche : bouton et volet)
+ns:ShowItemSheet("2592")
+w = ns._ItemSheet()
+check("bouton « Listes (2) »", w.lists.text:GetText():find("(2)", 1, true) ~= nil, w.lists.text:GetText())
+w.lists._scripts.OnClick(w.lists)
+check("volet ouvert : une ligne par liste, cochée", w.panel:IsShown() and w.panel.rows[1]:IsShown() and w.panel.rows[1].text:GetText():find("✓", 1, true) ~= nil and not w.panel.rows[3]:IsShown())
+w.panel.rows[2]._scripts.OnClick(w.panel.rows[2])
+check("clic sur une liste : l'objet en sort ; liste vide : elle s'en va", #ns.ItemListsOf(2592) == 1 and #ns.ItemLists() == 1)
+w.panel.new:SetText("Enchères"); w.panel.new._scripts.OnEnterPressed(w.panel.new)
+check("nouvelle liste écrite dans le volet", #ns.ItemLists() == 2 and ns.ItemListsOf(2592)[2] == "Enchères" and w.panel.new:GetText() == "")
+for i = 1, 20 do ns.ItemListSet(2592, "L" .. i, true) end
+check("douze listes au plus", #ns.ItemLists() == 12 and select(2, ns.ItemListSet(2592, "Encore", true)) == "full")
+for i = 1, 20 do ns.ItemListDelete("L" .. i) end
+check("effacer une liste", #ns.ItemLists() == 2)
+
+-- « Tes objets », par ce qu'il y a à en faire
+do
+  local BAG = { { 2592, 20, 1 }, { 765, 3, 1 }, { 5758, 1, 2 }, { 4865, 4, 0 }, { 4866, 1, 2 }, { 4867, 2, 1 }, { 4868, 1, 1 }, { 4869, 1, 1 }, { 4870, 1, 1 } }
+  local n0, i0, inst, purp = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_Item.GetItemInfoInstant, ns.ItemPurpose
+  C_Container.GetContainerNumSlots = function(bag) return bag == 0 and #BAG or 0 end
+  C_Container.GetContainerItemInfo = function(bag, slot) local x = bag == 0 and BAG[slot]; return x and { itemID = x[1], stackCount = x[2], quality = x[3] } or nil end
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, id == 4866 and 2 or 15, 0 end
+  ns.ItemPurpose = function(id) return ({ [5758] = "open", [4867] = "quest", [4868] = "none" })[id] end
+  ns.ConfortMark(4869, "keep")
+  ns.SetItemNote(9999, "à racheter")
+  local rows = ns.ItemReviewRows(false)
+  local at, heads = {}, {}
+  local cur
+  for _, r in ipairs(rows) do if r.head then cur = r.key; heads[#heads + 1] = r.key else at[r.id] = cur end end
+  check("tes listes d'abord, puis les groupes dans l'ordre, puis les notés", table.concat(heads, " ") == "list:Pour Thalya list:Enchères quest open gear keep rest none sell noted", table.concat(heads, " "))
+  check("chaque objet à sa place", at[2592] == "list:Enchères" and at[4867] == "quest" and at[5758] == "open" and at[4866] == "gear" and at[4868] == "none" and at[4865] == "sell" and at[9999] == "noted" and at[4869] == "keep" and at[4870] == "rest", tostring(at[765]))
+  check("ce qui est dans une liste n'est pas redit plus bas", at[765] == "list:Pour Thalya")
+  ns:ShowItemReview()
+  local rw = ns._ItemReview()
+  check("fenêtre ouverte, premier titre : ta liste", rw:IsShown() and rw.rows[1].row.head and rw.rows[1].name:GetText():find("Pour Thalya", 1, true) ~= nil, rw.rows[1].name:GetText())
+  local before = #rw.data
+  rw.rows[1]._scripts.OnClick(rw.rows[1])
+  check("clic sur un titre : le groupe se replie, et c'est retenu", #rw.data == before - 2 and ns.db.review.fold["list:Pour Thalya"] == true, #rw.data .. " " .. before .. " " .. tostring(ns.db.review.fold["list:Pour Thalya"]))
+  rw.rows[1]._scripts.OnClick(rw.rows[1])
+  check("second clic : déplié", #rw.data == before)
+  rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton")
+  check("clic droit sur le titre d'une liste : son nom s'écrit sur place", rw.rename:IsShown() and rw.rename:GetText() == "Pour Thalya")
+  rw.rename:SetText("Enchères"); rw.rename._scripts.OnEnterPressed(rw.rename)
+  check("nom déjà pris : rien ne change", ns.ItemLists()[1].name == "Pour Thalya" and not rw.rename:IsShown())
+  rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton"); rw.rename:SetText("Pour mon alt"); rw.rename._scripts.OnEnterPressed(rw.rename)
+  check("renommée", ns.ItemLists()[1].name == "Pour mon alt" and rw.rows[1].name:GetText():find("Pour mon alt", 1, true) ~= nil)
+  rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton"); rw.rename._scripts.OnEscapePressed(rw.rename)
+  check("Échap : rien ne change", ns.ItemLists()[1].name == "Pour mon alt")
+  local quest
+  for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.head and r.key == "quest" then quest = rw.rows[i] end end
+  quest._scripts.OnClick(quest, "RightButton")
+  check("clic droit sur un autre titre : rien", not rw.rename:IsShown())
+  ns:ShowItemSheet("765"); local sw = ns._ItemSheet(); sw:Hide()
+  local line
+  for i = 1, 18 do local r = rw.rows[i].row; if type(r) == "table" and r.id == 4867 then line = rw.rows[i] end end
+  line._scripts.OnClick(line)
+  check("clic sur un objet : sa fiche", sw:IsShown() and select(2, ns._ItemSheet()) == 4867)
+  ns:MyInventory().bank = { [11111] = 5, [2592] = 10 }
+  rw.bank._scripts.OnClick(rw.bank)
+  local n, bank
+  for _, r in ipairs(rw.data) do if r.id == 2592 then n = r.n end; if r.id == 11111 then bank = r.bank end end
+  check("« Avec la banque » : ce qui y est s'ajoute", n == 30 and bank == 5 and ns.db.review.bank == true, n)
+  rw.bank._scripts.OnClick(rw.bank)
+  FORGEVER_Key("review")
+  check("la touche : fermée, puis rouverte", not rw:IsShown())
+  FORGEVER_Key("review"); check("rouverte", rw:IsShown())
+  rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton"); rw.rename:SetText("  "); rw.rename._scripts.OnEnterPressed(rw.rename)
+  check("nom vidé : la liste est supprimée, ses objets retrouvent leur groupe", #ns.ItemLists() == 1 and ns.ItemLists()[1].name == "Enchères")
+  C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_Item.GetItemInfoInstant, ns.ItemPurpose = n0, i0, inst, purp
+end
 ns.Notice = realNotice
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

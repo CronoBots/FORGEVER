@@ -406,6 +406,7 @@ local function finish(data, count, rows, low)
   ahFrame:SetScript("OnUpdate", nil)
   ahFrame:SetScript("OnEvent", nil) -- (elle tenait la liste de toutes les offres en mémoire : 10 Mo)
   ns.ahStatus = string.format("Lecture terminée : %d offres", count)
+  if ns.BagPricesSoon then ns.BagPricesSoon() end
   ns:InvalidateCaches("bags")
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
   -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
@@ -691,6 +692,7 @@ ownResolved = function(id, offers)
   if low then data.prices[id] = { p = low, n = p.n } else data.prices[id] = nil end
   dirty = true
   upEpoch = upEpoch + 1
+  if ns.BagPricesSoon then ns.BagPricesSoon() end -- (les prix des cases du sac suivent, 24/12/2026)
 end
 ns._AHOwnResolved = function(id, offers) return ownResolved(id, offers) end -- (tests)
 local function notePrice(id, suffix, price)
@@ -698,6 +700,7 @@ local function notePrice(id, suffix, price)
   local data = ns:AHData()
   dirty = true
   upEpoch = upEpoch + 1
+  if ns.BagPricesSoon then ns.BagPricesSoon() end -- (les prix des cases du sac suivent, 24/12/2026)
   if ns.isNum(suffix) and suffix ~= 0 then noteVariant(data, id, suffix, price) return end
   data.reagents = data.reagents or {}
   data.reagents[id] = { p = price, t = time() }
@@ -728,6 +731,7 @@ local function scan()
             -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
             -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
             data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
+            if ns.BagPricesSoon then ns.BagPricesSoon() end
           end
         else lowVariant(low, id, r.itemKey.itemSuffix, r.minPrice) end
         count = count + 1
@@ -900,6 +904,7 @@ local function readReplicate()
     data.n, data.fullT, data.t = count, time(), time()
     tidy(data, true, variants) -- historique, puis prix envoyés à la guilde (GuildAH.lua)
     ns.ahStatus = string.format("Lecture terminée : %d offres", count)
+    if ns.BagPricesSoon then ns.BagPricesSoon() end
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
     if #rows > 0 then ns:AHFindDeals(rows) end

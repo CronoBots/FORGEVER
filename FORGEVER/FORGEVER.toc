@@ -163,6 +163,7 @@ Export.lua
 Modules.lua
 Tooltip.lua
 FicheObjet.lua
+TriObjets.lua
 Overlays.lua
 SacsRubriques.lua
 SacsBanque.lua

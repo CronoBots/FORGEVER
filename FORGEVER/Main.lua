@@ -809,6 +809,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowCharacterStudio()
   elseif cmd == "objet" or cmd == "item" or cmd == "fiche" then -- (FicheObjet.lua)
     if ns.ShowItemSheet then ns:ShowItemSheet(rest) end
+  elseif cmd == "tri" or cmd == "objets" or cmd == "items" then -- (TriObjets.lua : tes objets, par ce qu'il y a à en faire)
+    if ns.ShowItemReview then ns:ShowItemReview() end
   elseif cmd == "place" or cmd == "room" then -- (ConfortSacs.lua : faire de la place)
     if ns.ShowMakeRoom then ns:ShowMakeRoom() end
   elseif cmd == "captures" or cmd == "photos" or cmd == "screenshots" then -- (Captures.lua)

@@ -25,6 +25,7 @@ function FORGEVER_Key(what)
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
   if what == "food" then return ns.FoodMenu and ns.FoodMenu() end
   if what == "item" then return ns.ShowItemSheet and ns:ShowItemSheet() end
+  if what == "review" then return ns.ShowItemReview and ns:ShowItemReview() end
   if what == "profguide" then return ns.PlanGuideToggle and ns:PlanGuideToggle() end
   -- Métiers : monter son métier, coûts et bénéfices, liste de courses (deuxième appui : fermée)
   local tab = PROF_TABS[what]

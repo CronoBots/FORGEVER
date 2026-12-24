@@ -7,7 +7,7 @@ local _, ns = ...
 -- Notes : une par objet, pour tout le compte, écrite dans la fiche et rappelée en bas de l'infobulle.
 
 ns.ConfortDefine("infobulles", "Fiche et notes", {
-  { key = "noteTip", label = "Ta note dans l'infobulle", desc = "La note que tu as écrite sur un objet, rappelée en bas de son infobulle.", def = false },
+  { key = "noteTip", label = "Ta note et tes listes dans l'infobulle", desc = "La note que tu as écrite sur un objet et les listes où tu l'as mis, rappelées en bas de son infobulle.", def = false },
   { key = "sheetOpen", kind = "action", button = "Ouvrir…", label = "Fiche d'un objet", desc = "Tout ce que l'addon sait d'un objet. Une touche l'ouvre sur l'objet survolé : Options du jeu, Raccourcis, FORGEVER.",
     run = function() ns:ShowItemSheet() end },
 })
@@ -15,6 +15,13 @@ ns.ConfortDefine("infobulles", "Fiche et notes", {
 -- Options que la fiche montre toujours, même éteintes dans l'infobulle
 ns.SHEET_KEYS = { useQuest = true, useProf = true, useProfFull = true, useSkill = true, useClass = true, usePet = true, useTool = true, useFood = true, useSpecial = true,
   useAlt = true, useNone = true, crateTip = true, recipeTip = true }
+
+-- Coupe un texte à n octets sans casser une lettre accentuée
+function ns._CutText(s, n)
+  if #s <= n then return s end
+  while n > 0 and (s:byte(n + 1) or 0) >= 128 and (s:byte(n + 1) or 0) < 192 do n = n - 1 end
+  return s:sub(1, n)
+end
 
 ---------------------------------------------------------------------------
 -- Notes
@@ -29,7 +36,7 @@ function ns.SetItemNote(id, text)
   id = tonumber(id)
   if not id then return end
   text = ns.isStr(text) and text:gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
-  if #text > 200 then text = text:sub(1, 200) end
+  text = ns._CutText(text, 200)
   notes()[id] = text ~= "" and text or nil
   -- (ta première note allume son rappel dans l'infobulle, une fois : c'est pour la relire que tu l'écris ; éteint
   -- ensuite par toi, il le reste)
@@ -38,10 +45,75 @@ function ns.SetItemNote(id, text)
     if not ns:ConfortOn("noteTip") then ns:SetConfort("noteTip", true) end
   end
 end
+
+---------------------------------------------------------------------------
+-- Listes personnelles (24/12/2026) : autant de listes nommées que tu veux (douze au plus), pour tout le compte ; un
+-- objet peut être sur plusieurs. Une liste naît avec son premier objet et s'en va avec le dernier.
+---------------------------------------------------------------------------
+ns.LISTS_MAX = 12
+local function lists()
+  if not ns.db then return {} end
+  if type(ns.db.itemLists) ~= "table" then ns.db.itemLists = {} end
+  return ns.db.itemLists
+end
+local function listName(name)
+  name = ns.isStr(name) and name:gsub("|", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "") or ""
+  return ns._CutText(name, 28)
+end
+local fold -- (défini plus bas)
+local function listAt(name)
+  local q = fold(name)
+  for i, l in ipairs(lists()) do if fold(l.name) == q then return l, i end end
+end
+-- Tes listes, dans l'ordre où tu les as créées : { name, items = { [objet] = true } }
+function ns.ItemLists() return lists() end
+function ns.ItemListsOf(id)
+  id = tonumber(id)
+  local out = {}
+  for _, l in ipairs(lists()) do if id and l.items[id] then out[#out + 1] = l.name end end
+  return out
+end
+-- on : true l'y met, false l'en retire, nil bascule. Rend true, ou false et pourquoi (« name », « full »)
+function ns.ItemListSet(id, name, on)
+  id, name = tonumber(id), listName(name)
+  if not id or name == "" then return false, "name" end
+  local l, i = listAt(name)
+  if on == nil then on = not (l and l.items[id]) end
+  if on then
+    if not l then
+      if #lists() >= ns.LISTS_MAX then return false, "full" end
+      l = { name = name, items = {} }
+      table.insert(lists(), l)
+    end
+    l.items[id] = true
+  elseif l then
+    l.items[id] = nil
+    if next(l.items) == nil then table.remove(lists(), i) end
+  end
+  return true
+end
+-- Renommer une liste (rend false si le nom est vide ou déjà pris) ; l'effacer
+function ns.ItemListRename(old, new)
+  new = listName(new)
+  local l = listAt(listName(old))
+  if not l or new == "" then return false end
+  local other = listAt(new)
+  if other and other ~= l then return false end
+  l.name = new
+  return true, new
+end
+function ns.ItemListDelete(name)
+  local _, i = listAt(listName(name))
+  if i then table.remove(lists(), i) return true end
+  return false
+end
+
 table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
   if ns._sheetAll or not id or not ns:ConfortOn("noteTip") then return end
   local n = ns.ItemNote(id)
   if n then head(); tip:AddLine("|cffffd100" .. ns.FrEn("Note", "Note") .. " :|r |cffffffff" .. n .. "|r", 1, 1, 1, true) end
+  local on = ns.ItemListsOf(id)
+  if #on > 0 then head(); tip:AddLine("|cffffd100" .. ns.FrEn(#on > 1 and "Listes" or "Liste", #on > 1 and "Lists" or "List") .. " :|r |cffffffff" .. table.concat(on, ", ") .. "|r", 1, 1, 1, true) end
 end)
 
 ---------------------------------------------------------------------------
@@ -51,7 +123,7 @@ end)
 -- tous en tapant l'un ou l'autre) ; l'apostrophe courbe vaut la droite
 local FOLD = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["î"] = "i", ["ï"] = "i",
   ["ô"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ÿ"] = "y", ["ñ"] = "n" }
-local function fold(s)
+fold = function(s)
   s = s:lower():gsub("\195([\128-\158])", function(c) local b = c:byte(); return b ~= 151 and "\195" .. string.char(b + 32) or nil end)
   s = s:gsub("\195[\160-\191]", FOLD):gsub("\226\128\153", "'"):gsub("\197\147", "oe"):gsub("\197\146", "oe")
   return s
@@ -156,6 +228,28 @@ local function draw()
   local m = mark(id)
   win.keep.text:SetText((m == "keep" and "|cff59ff73" or "") .. ns.FrEn("À garder", "Keep") .. (m == "keep" and " ✓|r" or "")); win.keep:Restyle()
   win.sell.text:SetText((m == "junk" and "|cffffd100" or "") .. ns.FrEn("À vendre", "Sell") .. (m == "junk" and " ✓|r" or "")); win.sell:Restyle()
+  local mine = ns.ItemListsOf(id)
+  win.lists.text:SetText(ns.FrEn("Listes", "Lists") .. (#mine > 0 and (" (" .. #mine .. ")") or "")); win.lists:Restyle()
+  -- Volet des listes : une ligne par liste (cochée si l'objet y est), puis de quoi en créer une
+  local P = win.panel
+  if P:IsShown() then
+    P.box:SetColors(E.skin().panel, E.skin().border)
+    local all = ns.ItemLists()
+    for i = 1, ns.LISTS_MAX do
+      local b, l = P.rows[i], all[i]
+      if l then
+        local n = 0
+        for _ in pairs(l.items) do n = n + 1 end
+        b.name = l.name
+        b.text:SetText((l.items[id] and "|cff59ff73✓|r " or "    ") .. l.name .. " |cff9a9a9a(" .. n .. ")|r"); b:Restyle(); b:Show()
+      else b.name = nil; b:Hide() end
+    end
+    P.newLabel:ClearAllPoints(); P.newLabel:SetPoint("TOPLEFT", 10, -12 - #all * 26)
+    P.newLabel:SetText(#all >= ns.LISTS_MAX and ns.FrEn("Douze listes : c'est le maximum.", "Twelve lists: that is the most.") or ns.FrEn("Nouvelle liste (Entrée)", "New list (Enter)"))
+    P.newLabel:SetTextColor(E.rgb(E.skin().muted))
+    P.new:SetShown(#all < ns.LISTS_MAX); P.newBox:SetColors(E.skin().panel, E.skin().border); P.new:SetTextColor(E.rgb(E.skin().text))
+    P:SetHeight(24 + #all * 26 + (#all < ns.LISTS_MAX and 50 or 22))
+  end
   win.close:Restyle()
 end
 local function build()
@@ -197,6 +291,38 @@ local function build()
   end
   f.keep = E.makeButton(f, "", 130, 24, function() toggle("keep") end); f.keep:SetPoint("BOTTOMLEFT", 14, 10)
   f.sell = E.makeButton(f, "", 130, 24, function() toggle("junk") end); f.sell:SetPoint("LEFT", f.keep, "RIGHT", 8, 0)
+  -- Listes personnelles : un volet à droite de la fiche
+  local P = CreateFrame("Frame", nil, f)
+  P:SetSize(230, 80); P:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 4, 0); P:EnableMouse(true)
+  E.shadow(P); P.box = E.box(P, "BACKGROUND", 10)
+  P.rows = {}
+  for i = 1, ns.LISTS_MAX do
+    local b
+    b = E.makeButton(P, "", 210, 22, function()
+      if shown and b.name then ns.ItemListSet(shown, b.name); draw(); if ns.RefreshItemReview then ns.RefreshItemReview() end end
+    end, "ghost")
+    b:SetPoint("TOPLEFT", 10, -10 - (i - 1) * 26)
+    if b.text.SetJustifyH then b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 8, 0); b.text:SetJustifyH("LEFT") end
+    P.rows[i] = b
+  end
+  P.newLabel = E.text(P, "GameFontHighlightSmall", 11)
+  local nb = CreateFrame("EditBox", nil, P)
+  nb:SetSize(210, 24); nb:SetPoint("TOPLEFT", P.newLabel, "BOTTOMLEFT", 0, -4); nb:SetAutoFocus(false); nb:SetMaxLetters(24)
+  if nb.SetFontObject then nb:SetFontObject("GameFontHighlightSmall") end
+  nb:SetTextInsets(8, 8, 0, 0)
+  P.newBox = E.box(nb, "BACKGROUND", 6)
+  nb:SetScript("OnEnterPressed", function(self)
+    if shown then
+      local ok = ns.ItemListSet(shown, self:GetText(), true)
+      if ok then self:SetText("") end
+    end
+    self:ClearFocus(); draw(); if ns.RefreshItemReview then ns.RefreshItemReview() end
+  end)
+  nb:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+  P.new = nb
+  P:Hide()
+  f.panel = P
+  f.lists = E.makeButton(f, "", 130, 24, function() P:SetShown(not P:IsShown()); draw() end); f.lists:SetPoint("LEFT", f.sell, "RIGHT", 8, 0)
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 3; draw() end)
   f:SetScript("OnHide", function() if shown and eb:HasFocus() then save(); eb:ClearFocus() end end)

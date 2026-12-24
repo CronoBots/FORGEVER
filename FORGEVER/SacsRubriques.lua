@@ -931,6 +931,14 @@ local function refresh()
   if inCombat() then dirty = true; each(paint); countLow(); drawLow(); return end
   layout()
 end
+-- Un prix de l'hôtel des ventes vient de changer (recherche, mise en vente, lecture) : les cases suivent, comme
+-- l'infobulle (24/12/2026, « grosse différence entre les prix du sac et de l'HV » : la case gardait l'ancien prix)
+local pricePending = false
+function ns.BagPricesSoon()
+  if pricePending or not (win and win:IsShown()) then return end
+  pricePending = true
+  C_Timer.After(0.5, function() pricePending = false; refresh() end)
+end
 local pending = false
 local function refreshSoon()
   if pending then return end
