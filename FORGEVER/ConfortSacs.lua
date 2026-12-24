@@ -351,6 +351,8 @@ local function sellEasy()
   return #list
 end
 ns._BagSellEasy = sellEasy -- (tests)
+local leaveBtn
+ns._BagLeaveButton = function() return leaveBtn end -- (tests)
 function drawFull()
   if not win then return end
   local loot = waiting()
@@ -367,6 +369,10 @@ function drawFull()
   local shop = counterOpen() == "MerchantFrame"
   local armed = false
   if loot[1] and not loot[1].quest and first == 0 and cheap and loot[1].value <= cheap.value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
+  -- « Laisser le butin » (24/12/2026) : quand rien ne se range sans perte et que le butin ne vaut pas mieux que ce
+  -- que tu jetterais (ou qu'il n'y a rien à jeter) ; jamais pour un objet de quête
+  local leave = loot[1] ~= nil and first == 0 and (not cheap or loot[1].value <= cheap.value)
+  for _, l in ipairs(loot) do if l.quest then leave = false end end
   if room and not loot[1] then
     hint = shop and ns.FrEn("Ce que tu peux vendre, le moins cher d'abord. Tout reste rachetable.", "What you can sell, cheapest first. Everything can be bought back.")
       or ns.FrEn("Ce qui libère une case sans rien perdre, puis ce qui vaut le moins.", "What frees a slot without losing anything, then what is worth least.")
@@ -400,7 +406,16 @@ function drawFull()
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
-  end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", (room and shop) and 34 or 0)
+  end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", ((room and shop) or leave) and 34 or 0)
+  if leave and not leaveBtn then
+    leaveBtn = E.makeButton(win, "", 200, 24, function()
+      if CloseLoot then pcall(CloseLoot) end
+      win:Hide()
+    end)
+    leaveBtn:SetPoint("BOTTOM", 0, 8)
+    leaveBtn.text:SetText(ns.FrEn("Laisser le butin", "Leave the loot"))
+  end
+  if leaveBtn then leaveBtn:SetShown(leave); if leave then leaveBtn:Restyle() end end
   if not armed then armUse(nil) end
   -- Chez le marchand : tout ce qui part sans regret, d'un clic (12 au plus : tout reste rachetable)
   local n = 0

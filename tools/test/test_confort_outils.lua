@@ -439,6 +439,28 @@ for _, x in ipairs(items or {}) do ids[#ids + 1] = x.id end
 check("le moins cher d'abord ; quête, ensemble, recette, outil, sans prix, rare et vert jamais", table.concat(ids, ",") == "100,101,108", table.concat(ids, ","))
 check("prix de l'hôtel des ventes compté", items[3].value == 5000)
 check("rien de jeté sans clic", #DELETED == 0)
+-- « Laisser le butin » : seulement quand le butin ne vaut pas mieux que ce que tu jetterais
+do
+  local lb = ns._BagLeaveButton()
+  check("butin qui vaut plus que ton objet le moins cher : pas de bouton", not (lb and lb:IsShown()))
+  local oldInfo = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(x)
+    local t = { oldInfo(x) }
+    local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
+    if id == 200 then t[11] = 1 end
+    return table.unpack(t, 1, 17)
+  end
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  lb = ns._BagLeaveButton()
+  check("butin qui vaut moins que tes objets : bouton « Laisser le butin »", lb and lb:IsShown() and lb.text:GetText() == "Laisser le butin", win.hint:GetText())
+  local closed = 0
+  CloseLoot = function() closed = closed + 1 end
+  click(lb)
+  check("clic : le butin est laissé, la fenêtre se ferme, rien n'est jeté", closed == 1 and not win:IsShown() and #DELETED == 0)
+  C_Item.GetItemInfo = oldInfo
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("butin de nouveau précieux : le bouton s'en va", win:IsShown() and not lb:IsShown())
+end
 click(rows(win)[2].btn); check("objet blanc : un premier clic demande confirmation", #DELETED == 0 and rows(win)[2].btn.text:GetText() == "Sûr ?")
 pass(6); check("sans réponse : la question s'en va", rows(win)[2].btn.text:GetText() == "Jeter")
 click(rows(win)[1].btn); check("objet gris : jeté au clic", #DELETED == 1 and DELETED[1] == 100)
