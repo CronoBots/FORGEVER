@@ -554,6 +554,54 @@ for i, c in ipairs(AH_SLOTS) do SLOT_ORDER[c[1]] = i end
 local AHF = { slots = {} }
 ns._AHHubFilters = AHF -- (tests)
 local function ahSlots() return AHF.slots end
+-- Hôtel des ventes › Tendances : ce qui a baissé (à acheter), ce qui a monté (à vendre), et la moyenne par famille
+local FAMILY_NAMES = { cloth = { "Tissus", "Cloth" }, metal = { "Minerais, barres et pierres", "Ore, bars and stone" }, herb = { "Herbes", "Herbs" },
+  leather = { "Cuirs et peaux", "Leather and hides" }, enchant = { "Composants d'enchantement", "Enchanting materials" } }
+local FAMILY_ICONS = { cloth = "Interface\\Icons\\INV_Fabric_Linen_01", metal = "Interface\\Icons\\INV_Ore_Copper_01", herb = "Interface\\Icons\\INV_Misc_Flower_02",
+  leather = "Interface\\Icons\\INV_Misc_LeatherScrap_03", enchant = "Interface\\Icons\\INV_Enchant_DustStrange" }
+local function pctText(p) return (p >= 0 and "+" or "−") .. string.format("%.0f %%", math.abs(p)) end
+function ns._AHTrendView(scanTxt)
+  local t = ns:AHTrends()
+  local M = ns.MoneyText
+  local GREEN, RED = { 0.35, 1, 0.45 }, { 1, 0.45, 0.4 }
+  local best, worst = t.down[1], t.up[1]
+  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_03", over = ns.FrEn("Les prix qui bougent", "Prices on the move"),
+    title = t.n > 0 and ns.FrEn(#t.down .. " en baisse, " .. #t.up .. " en hausse", #t.down .. " down, " .. #t.up .. " up") or ns.FrEn("Pas encore de tendance", "No trend yet"),
+    line = t.n > 0 and ns.FrEn("Composants et consommables, comparés à leur prix habituel", "Materials and consumables, compared with their usual price")
+      or ns.FrEn("Il faut des prix lus sur plusieurs jours", "Prices read over several days are needed"),
+    stats = { { t.n, ns.FrEn("prix suivis", "prices followed") },
+      { best and pctText(best.pct) or "—", ns.FrEn("la plus forte baisse", "biggest drop"), best and GREEN or nil },
+      { worst and pctText(worst.pct) or "—", ns.FrEn("la plus forte hausse", "biggest rise"), worst and RED or nil } },
+    none = ns.FrEn("Lis les prix à l'hôtel des ventes plusieurs jours de suite : les hausses et les baisses s'afficheront ici.",
+      "Read the auction house prices several days in a row: rises and drops will show up here.") })
+  local list = {}
+  local function row(x, color)
+    return { id = x.id, right = pctText(x.pct), rightColor = color, right2 = M(x.now),
+      sub = ns.FrEn("D'habitude ", "Usually ") .. M(math.floor(x.usual + 0.5)) .. ns.FrEn(" · maintenant ", " · now ") .. M(x.now),
+      tipLines = { ns.FrEn("Prix habituel : celui du milieu des ", "Usual price: the middle one of the last ") .. x.days .. ns.FrEn(" derniers jours lus", " days read") } }
+  end
+  if #t.fam > 0 then
+    list[#list + 1] = { header = ns.FrEn("Par famille", "By family"), count = #t.fam }
+    for _, f in ipairs(t.fam) do
+      local flat = math.abs(f.pct) < 1
+      list[#list + 1] = { rawTitle = true, title = ns.FrEn(FAMILY_NAMES[f.key][1], FAMILY_NAMES[f.key][2]), icon = FAMILY_ICONS[f.key],
+        sub = ns.N(f.n, ns.FrEn("prix suivi", "price followed"), ns.FrEn("prix suivis", "prices followed")),
+        right = flat and ns.FrEn("stable", "steady") or pctText(f.pct), rightColor = flat and { 0.7, 0.7, 0.72 } or f.pct > 0 and RED or GREEN,
+        right2 = ns.FrEn("en moyenne", "on average") }
+    end
+  end
+  if #t.down > 0 then
+    list[#list + 1] = { header = ns.FrEn("En baisse : le moment d'acheter", "Down: time to buy"), count = #t.down }
+    for i, x in ipairs(t.down) do if i <= 40 then list[#list + 1] = row(x, GREEN) end end
+  end
+  if #t.up > 0 then
+    list[#list + 1] = { header = ns.FrEn("En hausse : le moment de vendre", "Up: time to sell"), count = #t.up }
+    for i, x in ipairs(t.up) do if i <= 40 then list[#list + 1] = row(x, RED) end end
+  end
+  hub.pageSub:SetText(scanTxt .. ns.FrEn(" · Écart avec le prix habituel des 14 derniers jours.", " · Gap with the usual price of the last 14 days."))
+  showRows(list, t.n > 0 and ns.FrEn("Aucun prix ne s'écarte de son prix habituel aujourd'hui.", "No price is away from its usual price today.")
+    or ns.FrEn("Pas encore assez de jours de prix : reviens lire les prix demain.", "Not enough days of prices yet: come back and read the prices tomorrow."))
+end
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
@@ -579,16 +627,25 @@ PAGE_FUNCS.ah = function()
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
   -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
-  toolButton(1, "Acheter", 80, function() hub.ahVendor = false; resetScroll(); ns:ShowHub("ah") end, not hub.ahVendor, "seg")
-  toolButton(2, "Vendre", 80, function() hub.ahVendor = true; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false, "seg")
-  local n = 2
+  -- Trois vues : ce qu'il faut acheter (améliorations), ce qu'il faut vendre (tes sacs, revente), et les prix qui bougent
+  -- (un seul bouton à trois choix : la ligne du titre garde quatre boutons au plus)
+  ns._ToolChoice(1, "", { { "buy", "Acheter" }, { "sell", "Vendre" }, { "trend", "Tendances" } }, hub.ahTrend and "trend" or hub.ahVendor and "sell" or "buy", function(v)
+    hub.ahVendor, hub.ahTrend = v == "sell", v == "trend"
+    resetScroll(); ns:ShowHub("ah")
+  end)
+  if hub.ahTrend then
+    local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
+    toolButton(2, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
+    return ns._AHTrendView(scanTxt)
+  end
+  local n = 1
   if not hub.ahVendor then
     -- Tri, budget et filtres dans une seule liste ; le bouton dit combien sont en place
-    n = 3
+    n = 2
     local cur = tonumber(ns.db.ahBudget) or 0
     local on = (cur > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (nSlots > 0 and 1 or 0) + (hub.ahType and 1 or 0)
       + ((AHF.lo or AHF.hi) and 1 or 0)
-    toolButton(3, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
+    toolButton(2, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
       local entries = { { header = "Trier" } }
       for _, c in ipairs(AH_SORTS) do entries[#entries + 1] = { "sort:" .. c[1], c[2], on = sortBy == c[1] } end
       entries[#entries + 1] = { "rev", "Ordre inversé", on = ns.db.ahSortRev and true or false }

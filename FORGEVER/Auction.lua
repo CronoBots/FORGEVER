@@ -201,6 +201,65 @@ function ns:AHHistory(id)
   table.sort(t)
   return (t[math.floor((n + 1) / 2)] + t[math.ceil((n + 1) / 2)]) / 2, n, low
 end
+-- Tendances (24/12/2026) : le dernier prix lu de chaque composant ou consommable, comparé à son prix habituel (celui du
+-- milieu des jours d'avant). Il faut un prix lu aujourd'hui ou hier et au moins trois jours d'avant ; l'équipement, aux
+-- prix trop changeants, n'y est pas. Rend { up = hausses, down = baisses, fam = moyenne par famille, n = objets suivis },
+-- chaque ligne { id, pct, now, usual, days }. Refait seulement après une nouvelle lecture des prix.
+local TREND_MIN, TREND_DAYS, TREND_FLOOR = 10, 3, 20 -- % d'écart, jours d'historique, prix habituel le plus bas (cuivre)
+local FAMILIES = { [5] = "cloth", [6] = "leather", [7] = "metal", [9] = "herb", [12] = "enchant" } -- sous-classes des composants
+ns.AH_FAMILIES = { "cloth", "metal", "herb", "leather", "enchant" }
+local trendCache
+function ns:AHTrends()
+  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local today = math.floor(time() / 86400)
+  local stamp = tostring(data and data.t) .. ":" .. today .. ":" .. realmKey()
+  if trendCache and trendCache.stamp == stamp then return trendCache end
+  local out = { stamp = stamp, up = {}, down = {}, fam = {}, n = 0 }
+  local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local sums = {}
+  for id, h in pairs(data and data.hist or {}) do
+    local ok, _, _, _, _, _, class, sub = pcall(instant, id)
+    if ok and (class == 7 or class == 0 or class == 5) and type(h) == "string" then
+      local last, now, before = -1, nil, {}
+      for d, v in h:gmatch("(%d+):(%d+)") do
+        d, v = tonumber(d), tonumber(v)
+        if today - d < HIST_DAYS then
+          if d > last then
+            if now then before[#before + 1] = now end
+            last, now = d, v
+          else before[#before + 1] = v end
+        end
+      end
+      if now and today - last <= 1 and #before >= TREND_DAYS then
+        table.sort(before)
+        local nb = #before
+        local usual = (before[math.floor((nb + 1) / 2)] + before[math.ceil((nb + 1) / 2)]) / 2
+        if usual >= TREND_FLOOR then
+          local pct = (now - usual) / usual * 100
+          out.n = out.n + 1
+          local fam = class == 7 and FAMILIES[sub]
+          if fam then
+            local s = sums[fam] or { sum = 0, n = 0 }
+            sums[fam] = s
+            s.sum, s.n = s.sum + pct, s.n + 1
+          end
+          if math.abs(pct) >= TREND_MIN then
+            local t = pct > 0 and out.up or out.down
+            t[#t + 1] = { id = id, pct = pct, now = now, usual = usual, days = nb }
+          end
+        end
+      end
+    end
+  end
+  table.sort(out.up, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.id < b.id end)
+  table.sort(out.down, function(a, b) if a.pct ~= b.pct then return a.pct < b.pct end return a.id < b.id end)
+  for _, k in ipairs(ns.AH_FAMILIES) do
+    local s = sums[k]
+    if s and s.n >= 3 then out.fam[#out.fam + 1] = { key = k, pct = s.sum / s.n, n = s.n } end
+  end
+  trendCache = out
+  return out
+end
 -- Jours connus, du plus ancien au plus récent : { { jour (en jours depuis 1970), prix }, … }
 function ns:AHDays(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]

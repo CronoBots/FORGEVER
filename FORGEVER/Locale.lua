@@ -4659,6 +4659,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Temps sous les points sur la carte"] = "Timers under the points on the map",
   ["Temps, expérience et or du donjon"] = "Dungeon time, experience and gold",
   ["Tempêtes"] = "Stormers and Rumblers",
+  ["Tendances"] = "Trends",
   ["Tenu en main gauche"] = "Held In Off-hand",
   ["Tenue de soirée"] = "Dressed for the Occasion",
   ["Terminer"] = "Finish",
