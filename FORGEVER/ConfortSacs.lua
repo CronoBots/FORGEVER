@@ -13,6 +13,11 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
   { key = "roomShop", label = "Faire de la place chez le marchand", desc = "Quand il te reste deux places ou moins, la liste de ce que tu peux vendre s'ouvre à côté du marchand, le moins cher d'abord. Tout reste rachetable.", def = false },
+  -- Le plan (24/12/2026) : trois niveaux. « En premier » : les objets gris, ce que tu as marqué « à vendre », et ce
+  -- que ces deux règles ajoutent ; « si besoin » : le reste, le moins cher d'abord ; « jamais » : ce que tu as marqué
+  -- « à garder », et tout ce qui te sert encore.
+  { key = "planNoUse", label = "En premier : ce qui n'a aucun usage trouvé", desc = "Dans les listes « faire de la place », ces objets passent devant, avec les objets gris et ceux que tu as marqués « à vendre ».", def = false },
+  { key = "planGear", label = "En premier : l'équipement lié qui ne te sert pas", desc = "Les pièces liées, vertes ou bleues, que tu ne peux pas porter ou qui ne t'améliorent pas. Jamais une pièce d'un de tes ensembles, ni une pièce épique.", def = false },
   { key = "roomNow", kind = "action", button = "Ouvrir…", label = "Faire de la place maintenant", desc = "La même liste, où que tu sois : regrouper, ranger, puis ce qui vaut le moins.", run = function() ns:ShowMakeRoom() end },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées ou abandonnées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
@@ -72,6 +77,27 @@ local function worth(id, d, bound, link)
   if ah > d.sell then return ah, true end
   return d.sell, false
 end
+-- Le plan : pourquoi un objet part « en premier » (nil : seulement « si besoin »)
+local ARMOR = 4
+local function gearIdle(i, bag, slot, d)
+  if not (ns:ConfortOn("planGear") and (d.class == WEAPON or d.class == ARMOR) and i.isBound == true and d.quality >= 2 and d.quality <= 3) then return nil end
+  if d.class == WEAPON and d.sub == FISHING then return nil end
+  local link = str(i.hyperlink)
+  if not link then return nil end
+  local okU, can = pcall(ns.CanUseBagItem, ns, bag, slot, link)
+  if okU and can == false then return ns.FrEn("tu ne peux pas le porter", "you cannot wear it") end
+  local okG, up = pcall(ns.IsUpgrade, ns, link)
+  local okO, other = pcall(function() return ns.OtherSetGain and ns:OtherSetGain(link) end)
+  if okU and okG and okO and not up and not other then return ns.FrEn("ne t'améliore pas", "no upgrade for you") end
+  return nil
+end
+local function firstWhy(id, d, idle)
+  if ns.ConfortIsJunk and ns.ConfortIsJunk(id) then return ns.FrEn("marqué « à vendre »", "marked “sell”") end
+  if d.quality == 0 then return ns.FrEn("objet gris", "grey item") end
+  if idle then return idle end
+  if ns:ConfortOn("planNoUse") and ns.ItemNoUse and ns.ItemNoUse(id) == true then return ns.FrEn("aucun usage trouvé", "no use found") end
+  return nil
+end
 local function candidates()
   local out, sets, wish, special = {}, ns:EquipmentSetItemIDs(), ns:Wishlist() or {}, {}
   local top = ns:Confort("bagsLowOnly") and 1 or 3
@@ -84,7 +110,10 @@ local function candidates()
     local id = num(i.itemID) or itemID(i.hyperlink)
     if special[bag] or not id or i.isLocked or i.hasNoValue or TOOLS[id] or sets[id] or wish[id] then return end
     local d = details(i.hyperlink or id)
-    if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
+    if not d or d.sell <= 0 then return end
+    -- (la règle « équipement lié qui ne te sert pas » fait entrer des pièces vertes et bleues, au choix du joueur)
+    local idle = gearIdle(i, bag, slot, d)
+    if not idle and (d.quality > top or (d.quality >= 3 and i.isBound ~= false)) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
     if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) or toy(id, bag, slot) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
@@ -94,9 +123,12 @@ local function candidates()
     for _, r in ipairs(why) do if r[2] then return end end
     local one, ah = worth(id, d, i.isBound, str(i.hyperlink))
     local n = num(i.stackCount) or 1
-    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = why[1] and why[1][1] }
+    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = why[1] and why[1][1],
+      first = firstWhy(id, d, idle) }
   end)
+  -- (« en premier » d'abord, puis « si besoin » ; dans chaque niveau, le moins cher d'abord)
   table.sort(out, function(a, b)
+    if (a.first ~= nil) ~= (b.first ~= nil) then return a.first ~= nil end
     if a.value ~= b.value then return a.value < b.value end
     if a.bag ~= b.bag then return a.bag < b.bag end
     return a.slot < b.slot
@@ -331,7 +363,12 @@ local outside = false -- ouverte sans fenêtre de butin : récompense de quête,
 local room = false -- ouverte par toi ou chez le marchand, pour faire de la place (24/12/2026) : rien à ramasser
 local SELL_MAX = 12 -- (ce que le marchand garde à racheter : jamais plus d'objets vendus d'un coup)
 -- Ce qui part sans regret : gris, ou sans aucun usage trouvé ; jamais ce que tu as dû confirmer
-local function easy(x) return not x.kind and not x.why and (x.d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(x.id) == true and x.d.quality <= 1 and not x.ah)) end
+local function easy(x)
+  if x.kind or x.why then return false end
+  if x.d.quality == 0 or (ns.ItemNoUse and ns.ItemNoUse(x.id) == true and x.d.quality <= 1 and not x.ah) then return true end
+  -- (le plan : ce qui part « en premier » ; ce qui se vend mieux à l'HV n'y part que si tu l'as marqué « à vendre »)
+  return x.first ~= nil and (not x.ah or (ns.ConfortIsJunk and ns.ConfortIsJunk(x.id)) == true)
+end
 local selling, sellAllBtn = false, nil
 local function sellEasy()
   if selling or counterOpen() ~= "MerchantFrame" then return 0 end
@@ -374,8 +411,8 @@ function drawFull()
   local leave = loot[1] ~= nil and first == 0 and (not cheap or loot[1].value <= cheap.value)
   for _, l in ipairs(loot) do if l.quest then leave = false end end
   if room and not loot[1] then
-    hint = shop and ns.FrEn("Ce que tu peux vendre, le moins cher d'abord. Tout reste rachetable.", "What you can sell, cheapest first. Everything can be bought back.")
-      or ns.FrEn("Ce qui libère une case sans rien perdre, puis ce qui vaut le moins.", "What frees a slot without losing anything, then what is worth least.")
+    hint = shop and ns.FrEn("Ce qui part en premier, puis le moins cher d'abord. Tout reste rachetable.", "What goes first, then cheapest first. Everything can be bought back.")
+      or ns.FrEn("Ce qui libère une case sans rien perdre, ce qui part en premier, puis ce qui vaut le moins.", "What frees a slot without losing anything, what goes first, then what is worth least.")
   elseif outside and not loot[1] then
     hint = normalFree() > 0 and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
       or ns.FrEn("Un objet n'a pas pu entrer dans tes sacs. Fais de la place, puis reprends-le.", "An item did not fit in your bags. Make room, then take it again.")
@@ -398,7 +435,7 @@ function drawFull()
       return
     end
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
-      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""),
+      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.first and " · |cffffd100" .. x.first .. "|r" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""),
       button = shop and ns.FrEn("Vendre", "Sell") or (sure.x == x and "Sûr ?" or "Jeter"),
       act = function()
         if shop and counterOpen() == "MerchantFrame" then if sellIt(x) then again = true else drawFull() end return end

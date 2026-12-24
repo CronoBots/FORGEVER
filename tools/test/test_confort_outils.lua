@@ -555,6 +555,42 @@ do
   check("12 + 15 + 3 : regroupement proposé", m ~= nil)
   COMBAT = false
   LOOT = false; FireEvent("LOOT_CLOSED"); pass(1)
+  -- Le plan (24/12/2026) : ce qui part « en premier » passe devant, même plus cher
+  do
+    local keepB = BAGS
+    BAGS = { [0] = {} }
+    put(1, 101, 10); put(2, 100, 2); ITEMS[990] = { "Vieille cuirasse", 3, 5000, 4, 4, 0 }; ITEMS[991] = { "Cuirasse épique", 4, 5000, 4, 4, 0 }; ITEMS[992] = { "Babiole", 1, 50, 15, 0, 0 }
+    put(3, 992, 1)
+    local function order() local t = {}; for _, x in ipairs(ns._BagCandidates()) do t[#t + 1] = x.id .. (x.first and "*" or "") end return table.concat(t, ",") end
+    local base = order()
+    check("objet gris : « en premier », dit sur la ligne", base:find("100*", 1, true) == 1, base)
+    ns.ConfortMark(101, "junk")
+    check("marqué « à vendre » : en premier lui aussi, avant ce qui vaut moins", order():find("101*", 1, true) ~= nil and (order():find("992", 1, true) or 0) > order():find("101*", 1, true), order())
+    ns.ConfortMark(101)
+    local oldNo = ns.ItemNoUse
+    ns.ItemNoUse = function(id) return id == 992 end
+    check("règle « aucun usage trouvé » éteinte : rien ne change", order() == base, order())
+    ns:SetConfort("planNoUse", true)
+    check("règle allumée : l'objet sans usage passe en premier", order():find("992*", 1, true) ~= nil, order())
+    ns:SetConfort("planNoUse", false); ns.ItemNoUse = oldNo
+    -- (équipement lié qui ne sert pas : une pièce bleue liée, jamais proposée sans la règle)
+    local oldCan, oldUp = ns.CanUseBagItem, ns.IsUpgrade
+    put(4, 990, 1, true); put(5, 991, 1, true)
+    local CAN, UP = true, false
+    ns.CanUseBagItem = function() return CAN end
+    ns.IsUpgrade = function() return UP end
+    check("pièce bleue liée, règle éteinte : jamais proposée", order():find("990", 1, true) == nil, order())
+    ns:SetConfort("planGear", true)
+    check("règle allumée : elle part en premier ; l'épique jamais", order():find("990*", 1, true) ~= nil and order():find("991", 1, true) == nil, order())
+    UP = true; check("elle t'améliore : pas proposée", order():find("990", 1, true) == nil, order())
+    UP, CAN = false, false
+    local why
+    for _, x in ipairs(ns._BagCandidates()) do if x.id == 990 then why = x.first end end
+    check("tu ne peux pas la porter : dit ainsi", why == "tu ne peux pas le porter", why)
+    ns:SetConfort("planGear", false)
+    ns.CanUseBagItem, ns.IsUpgrade = oldCan, oldUp
+    BAGS = keepB
+  end
   -- Hors butin : récompense de quête, courrier, banque, achat
   for s2 = 1, 16 do if not BAGS[0][s2] then put2(0, s2, 101, 1) end end
   check("fenêtre fermée avec le butin", not w2:IsShown())
