@@ -457,6 +457,9 @@ do
   CloseLoot = function() closed = closed + 1 end
   click(lb)
   check("clic : le butin est laissé, la fenêtre se ferme, rien n'est jeté", closed == 1 and not win:IsShown() and #DELETED == 0)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("butin laissé : la fenêtre ne revient pas pour cette fouille", not win:IsShown())
+  FireEvent("LOOT_CLOSED")
   C_Item.GetItemInfo = oldInfo
   FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
   check("butin de nouveau précieux : le bouton s'en va", win:IsShown() and not lb:IsShown())
@@ -818,6 +821,132 @@ for _, k in ipairs({ "cdAlert", "trainerAlert", "petAlert", "dungeonWindow", "bo
   local r = ns.ConfortRow(k)
   ns:SetConfort(k, false); local off = ns.opts[k] == false; ns:SetConfort(k, true)
   check("même réglage que dans les Options : " .. k, r and r.opt == k and off and ns.opts[k] == true)
+end
+
+---------------------------------------------------------------------------
+-- Sacs pleins, suite (24/12/2026) : ce qui n'est pas entré, butin de quête, un seul butin laissé, échange qui vaut la peine
+---------------------------------------------------------------------------
+do
+  local w = ns._BagsFull()
+  for _, k in ipairs({ "bagsFull", "bagsLowOnly" }) do ns:SetConfort(k, true) end
+  ns:SetConfort("bagsUse", false); ns:SetConfort("bagsWorth", false); RunTimers()
+  ITEMS[400] = { "Lettre", 1, 30, 15, 0, 0 }; ITEMS[401] = { "Étoffe de quête", 1, 1, 7, 5, 0 }; ITEMS[402] = { "Babiole", 1, 3, 15, 0, 0 }; ITEMS[403] = { "Bijou", 2, 900, 15, 0, 0 }
+  local oldNoUse = ns.ItemNoUse; ns.ItemNoUse = function() return false end
+  BAGS = { [0] = {} }
+  for s2 = 1, 16 do put(s2, 101, 20) end
+  LOOT = false; FireEvent("LOOT_CLOSED"); w:Hide()
+  -- Les messages du jeu
+  ERR_QUEST_FAILED_BAG_FULL = "%s a échoué : l'inventaire est plein."
+  ERR_BAG_FULL = "Ce sac est plein."
+  check("message de quête qui porte le nom de la quête : reconnu", ns._BagFullMessage("Les loups (fin) a échoué : l'inventaire est plein.") == true)
+  check("autre message : non", ns._BagFullMessage("Les loups a échoué.") == false)
+  check("« ce sac est plein » sans rien prendre : non (tu ranges tes sacs)", ns._BagFullMessage(ERR_BAG_FULL) == false)
+  -- Courrier : l'objet est nommé, avec sa provenance
+  GetInboxItem = function(i, a) if i == 2 and a == 1 then return "Lettre", 400, 1, 3 end end
+  ns._BagTaking.TakeInboxItem(2, 1)
+  check("« ce sac est plein » juste après une prise : oui", ns._BagFullMessage(ERR_BAG_FULL) == true)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  local h = tostring(w.hint:GetText())
+  check("courrier qui n'entre pas : la fenêtre nomme l'objet et dit d'où il vient", w:IsShown() and h:find("Lettre", 1, true) and h:find("x3", 1, true) and h:find("(courrier)", 1, true) ~= nil, h)
+  BAGS[0][16] = nil; FireEvent("BAG_UPDATE_DELAYED")
+  h = tostring(w.hint:GetText())
+  check("place faite : elle dit de reprendre cet objet-là", h:find("Place faite", 1, true) and h:find("Lettre", 1, true) ~= nil, h)
+  pass(7); check("puis elle se range", not w:IsShown())
+  -- Tout un courrier d'un coup : la première pièce jointe entre, la seconde non
+  put(16, 101, 20)
+  local MAIL = { { "Lettre", 400, 1, 1 }, { "Babiole", 402, 1, 4 } }
+  GetInboxItem = function(i, a) if i == 3 and MAIL[a] then return table.unpack(MAIL[a]) end end
+  ns._BagTaking.AutoLootMailItem(3); MAIL[1] = nil
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("courrier pris d'un coup : c'est la pièce restée dans le courrier qui est nommée", tostring(w.hint:GetText()):find("Babiole|r x4 (courrier)", 1, true) ~= nil, w.hint:GetText())
+  w:Hide(); BAGS[0][16] = nil
+  -- Une prise ancienne ne sert plus
+  put(16, 101, 20); pass(5)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("prise trop ancienne : message sans nom", w:IsShown() and tostring(w.hint:GetText()):find("Un objet n'a pas pu entrer", 1, true) ~= nil, w.hint:GetText())
+  w:Hide()
+  -- Récompense de quête : deux objets, une seule case libre
+  BAGS[0][16] = nil
+  GetQuestItemLink = function(kind, i) return kind == "choice" and i == 2 and "|Hitem:403|h[Bijou]|h" or "|Hitem:400|h[Lettre]|h" end
+  GetNumQuestRewards = function() return 1 end
+  ns._BagTaking.GetQuestReward(2)
+  FireEvent("UI_ERROR_MESSAGE", 1, "Les loups a échoué : l'inventaire est plein."); pass(1)
+  h = tostring(w.hint:GetText())
+  check("récompense à deux objets, une case libre : la fenêtre s'ouvre quand même", w:IsShown() and h:find("Bijou", 1, true) and h:find("(récompense de quête)", 1, true) ~= nil, h)
+  put(16, 101, 20); FireEvent("BAG_UPDATE_DELAYED")
+  check("sacs pleins : elle dit qu'il faut deux cases", tostring(w.hint:GetText()):find("Il te faut 2 cases", 1, true) ~= nil, w.hint:GetText())
+  BAGS[0][16] = nil; FireEvent("BAG_UPDATE_DELAYED")
+  check("une case libre sur deux : pas encore « place faite »", tostring(w.hint:GetText()):find("Place faite", 1, true) == nil, w.hint:GetText())
+  BAGS[0][15] = nil; FireEvent("BAG_UPDATE_DELAYED")
+  check("deux cases libres : place faite", tostring(w.hint:GetText()):find("Place faite", 1, true) ~= nil, w.hint:GetText())
+  w:Hide(); put(15, 101, 20); put(16, 101, 20)
+  -- Achat, rachat, banque, jet gagné
+  GetMerchantItemLink = function() return "|Hitem:402|h[Babiole]|h" end
+  ns._BagTaking.BuyMerchantItem(1, 5)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("achat qui n'entre pas : nommé", tostring(w.hint:GetText()):find("Babiole|r x5 (achat)", 1, true) ~= nil, w.hint:GetText())
+  w:Hide()
+  BankFrame = CreateFrame("Frame"); BankFrame:Show()
+  BAGS[-1] = { [3] = { itemID = 403, stackCount = 1, hyperlink = "|Hitem:403|h[x]|h" } }
+  ns._BagTaking.UseContainerItem(0, 1); pass(3)
+  ns._BagTaking.UseContainerItem(-1, 3)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("banque : seul l'objet sorti de la banque est nommé", tostring(w.hint:GetText()):find("Bijou", 1, true) and tostring(w.hint:GetText()):find("(banque)", 1, true) ~= nil, w.hint:GetText())
+  w:Hide(); BankFrame:Hide(); BAGS[-1] = nil
+  FireEvent("LOOT_ITEM_ROLL_WON", "|Hitem:403|h[Bijou]|h", 1); pass(4)
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("jet gagné, l'objet arrive quatre secondes après et n'entre pas : nommé", w:IsShown() and tostring(w.hint:GetText()):find("(jet gagné)", 1, true) ~= nil, w.hint:GetText())
+  w:Hide(); pass(8)
+
+  -- Devant un butin : deux objets par terre
+  local SLOTS = { { 402, 1 }, { 401, 1 } }
+  GetNumLootItems = function() return LOOT and #SLOTS or 0 end
+  GetLootSlotLink = function(i) return LOOT and SLOTS[i] and "|Hitem:" .. SLOTS[i][1] .. "|h[x]|h" end
+  local FLAG = {}
+  GetLootSlotInfo = function(i) return 1, "x", SLOTS[i] and SLOTS[i][2] or 1, nil, 1, false, FLAG[i] or false, nil, false end
+  local closed = 0; CloseLoot = function() closed = closed + 1 end
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  local lb = ns._BagLeaveButton()
+  check("deux butins qui valent moins que tes objets : « Laisser ce butin »", w:IsShown() and lb:IsShown() and lb.text:GetText() == "Laisser ce butin" and tostring(w.hint:GetText()):find("Babiole", 1, true) ~= nil, w.hint:GetText())
+  click(lb)
+  check("clic : seul celui-ci est laissé, le suivant est pesé, le butin reste ouvert", closed == 0 and w:IsShown() and tostring(w.hint:GetText()):find("Étoffe de quête", 1, true) ~= nil and lb.text:GetText() == "Laisser le butin", w.hint:GetText())
+  -- Le jeu dit que la case est un objet de quête : jamais « à laisser »
+  FLAG[2] = true; FireEvent("BAG_UPDATE_DELAYED")
+  check("butin que le jeu dit « de quête » (une étoffe) : plus de bouton pour le laisser, et la fenêtre le dit", not lb:IsShown() and tostring(w.hint:GetText()):find("Une quête le demande", 1, true) ~= nil, w.hint:GetText())
+  FLAG[2] = nil
+  local oldQuests = ns.ItemQuests
+  ns.ItemQuests = function(id) return id == 401 and { { state = "on" } } or {} end
+  FireEvent("BAG_UPDATE_DELAYED")
+  check("butin demandé par une quête de ton journal : pareil", not lb:IsShown())
+  ns.ItemQuests = oldQuests
+  -- Fermée par toi : elle ne revient pas pour ce butin
+  w:Hide(); for _, fn in ipairs(w._hooks.OnHide or {}) do fn(w) end
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("fermée par toi devant le butin : elle ne revient pas", not w:IsShown())
+  LOOT = false; FireEvent("LOOT_CLOSED")
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("butin suivant : elle revient, et le butin laissé avant est de nouveau pesé", w:IsShown() and tostring(w.hint:GetText()):find("Babiole", 1, true) ~= nil, w.hint:GetText())
+  LOOT = false; FireEvent("LOOT_CLOSED")
+  -- Option : seulement quand l'échange en vaut la peine
+  ns:SetConfort("bagsWorth", true); RunTimers()
+  SLOTS = { { 402, 1 } }
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("option « en vaut la peine », butin qui vaut moins que tout : la fenêtre reste fermée", not w:IsShown())
+  SLOTS = { { 403, 1 } }
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("butin qui vaut plus : elle s'ouvre et dit ce que tu y gagnes", w:IsShown() and tostring(w.hint:GetText()):find("de plus que le premier objet", 1, true) ~= nil, w.hint:GetText())
+  LOOT = false; FireEvent("LOOT_CLOSED")
+  SLOTS = { { 402, 1 } }; FLAG[1] = true
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("butin de quête sans valeur : elle s'ouvre", w:IsShown())
+  LOOT = false; FireEvent("LOOT_CLOSED"); FLAG[1] = nil
+  put(15, 101, 5); put(16, 101, 5)
+  local oldMax = C_Item.GetItemMaxStackSizeByID; C_Item.GetItemMaxStackSizeByID = function() return 20 end
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("deux piles à regrouper : elle s'ouvre et dit « sans rien perdre »", w:IsShown() and tostring(w.hint:GetText()):find("sans rien perdre", 1, true) ~= nil, w.hint:GetText())
+  LOOT = false; FireEvent("LOOT_CLOSED")
+  C_Item.GetItemMaxStackSizeByID = oldMax
+  ns:SetConfort("bagsWorth", false); RunTimers(); ns.ItemNoUse = oldNoUse
 end
 check("aucun sort lancé, aucun objet jeté sans clic", CASTS == 0 and #DELETED == 2)
 print(fails == 0 and "CONFORT OUTILS OK" or fails .. " ÉCHEC(S)")

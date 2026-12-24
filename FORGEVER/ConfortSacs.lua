@@ -9,6 +9,7 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
   { key = "bagsUse", parent = "bagsFull", label = "Proposer d'abord d'apprendre ou d'équiper", desc = "Une recette que tu peux apprendre, un objet qui lance une quête, une pièce pour un emplacement vide : un clic et la case est libre.", def = true },
+  { key = "bagsWorth", parent = "bagsFull", label = "Seulement quand l'échange en vaut la peine", desc = "Devant un butin, la fenêtre reste fermée s'il vaut moins que tout ce que tu pourrais jeter.", def = false },
   { key = "bagsSound", parent = "bagsFull", label = "Un son quand la fenêtre s'ouvre", desc = "Pour ne pas manquer un butin resté par terre.", def = false },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
@@ -276,16 +277,25 @@ ns.CONFORT_LISTS = ns.CONFORT_LISTS or {}
 ns.CONFORT_LISTS.noOpen = { title = "Ne s'ouvre jamais pour", hint = "Ces butins n'ouvrent pas la fenêtre « Tes sacs sont pleins ».",
   empty = "Aucun objet. Dépose ici un objet de tes sacs, par exemple un fragment d'âme.",
   ids = function() return noOpen() end, add = function(id) noOpen()[id] = true end, remove = function(id) noOpen()[id] = nil end }
+-- Butins que tu as choisi de laisser pendant cette fouille (« case:objet ») : ils ne sont plus pesés ni repris
+local left = {}
+-- Un butin de quête : la classe de l'objet, ce que le jeu dit de la case, ou une quête de ton journal qui le demande
+-- (relecture du 24/12/2026 : une étoffe demandée par une quête était proposée « à laisser »)
+local function questLoot(id, d, flag, qid)
+  if (d and d.class == QUEST) or flag == true or (num(qid) or 0) > 0 or (ns.QUEST_ITEMS or {})[id] ~= nil then return true end
+  local ok, on = pcall(function() local q = ns.ItemQuests and ns.ItemQuests(id)[1]; return q ~= nil and q.state == "on" end)
+  return ok and on == true
+end
 local function waiting()
   local out, skip = {}, noOpen()
   for i = 1, num(GetNumLootItems and GetNumLootItems()) or 0 do
     local link = GetLootSlotLink and str(GetLootSlotLink(i))
     local id = itemID(link)
-    if id and not skip[id] then
-      local _, name, n = GetLootSlotInfo(i)
+    if id and not skip[id] and not left[i .. ":" .. id] then
+      local _, name, n, _, _, _, flag, qid = GetLootSlotInfo(i)
       local d = details(link)
       n = num(n) or 1
-      out[#out + 1] = { slot = i, id = id, n = n, name = d and d.name or str(name) or "?", value = d and worth(id, d, false) * n or 0, quest = d and d.class == QUEST }
+      out[#out + 1] = { slot = i, id = id, n = n, name = d and d.name or str(name) or "?", value = d and worth(id, d, false) * n or 0, quest = questLoot(id, d, flag, qid) }
     end
   end
   table.sort(out, function(a, b) return a.value > b.value end)
@@ -381,6 +391,66 @@ local win, drawFull, items
 local again = false -- un objet vient d'être jeté : le butin est repris dès que la place est libre
 local outside = false -- ouverte sans fenêtre de butin : récompense de quête, courrier, banque, achat…
 local room = false -- ouverte par toi ou chez le marchand, pour faire de la place (24/12/2026) : rien à ramasser
+local quiet = false -- fermée par toi devant un butin : elle ne revient pas pour ce butin-là
+local mine = false -- (c'est nous qui la fermons, pas toi)
+local function hide() if win then mine = true; win:Hide(); mine = false end end
+-- Ce que tu étais en train de prendre hors butin : { id, n, src, need (cases), at }. Noté au moment du geste ; le
+-- message « sacs pleins » qui suit dans les deux secondes dit alors de quel objet il s'agit.
+local taking, what
+local SRC = { mail = { "courrier", "mail" }, quest = { "récompense de quête", "quest reward" }, buy = { "achat", "purchase" },
+  back = { "rachat", "buyback" }, bank = { "banque", "bank" }, roll = { "jet gagné", "roll won" } }
+local function took(src, id, n, need)
+  if num(id) then taking = { id = id, n = num(n) or 1, src = src, need = math.max(1, num(need) or 1), at = now() } end
+end
+local function fresh() return taking ~= nil and now() - taking.at < (taking.src == "roll" and 6 or 2) and now() >= taking.at end
+ns._BagTook = took -- (tests)
+-- (les gestes du jeu qui font entrer un objet dans les sacs ; suivis sans rien changer à ce qu'ils font)
+local H = {}
+function H.TakeInboxItem(i, a)
+  local _, id, _, n = GetInboxItem(i, a or 1)
+  took("mail", id, n)
+end
+-- (tout un courrier d'un coup : les pièces jointes entrent une à une ; celle qui reste au moment du message est
+-- celle qui n'est pas entrée — relue à ce moment-là, voir stillInMail)
+local function firstInMail(i)
+  for a = 1, 16 do
+    local _, id, _, n = GetInboxItem(i, a)
+    if num(id) then return id, n end
+  end
+end
+function H.AutoLootMailItem(i)
+  local id, n = firstInMail(i)
+  took("mail", id, n)
+  if taking and taking.id == id then taking.mail = i end
+end
+local function stillInMail(t)
+  if not (t and t.mail) then return end
+  local ok, id, n = pcall(firstInMail, t.mail)
+  if ok and num(id) then t.id, t.n = id, num(n) or 1 end
+end
+function H.GetQuestReward(choice)
+  choice = num(choice) or 0
+  local link = choice > 0 and GetQuestItemLink("choice", choice) or GetQuestItemLink("reward", 1)
+  took("quest", itemID(link), 1, (num(GetNumQuestRewards()) or 0) + (choice > 0 and 1 or 0))
+end
+function H.BuyMerchantItem(i, n) took("buy", itemID(GetMerchantItemLink(i)), n) end
+function H.BuybackItem(i) took("back", itemID(GetBuybackItemLink(i)), 1) end
+function H.UseContainerItem(bag, slot)
+  local bank = rawget(_G, "BankFrame")
+  if not (type(bank) == "table" and bank:IsShown()) or not num(bag) or (bag >= 0 and bag <= 5) then return end
+  local i = C_Container.GetContainerItemInfo(bag, slot)
+  if i then took("bank", num(i.itemID) or itemID(i.hyperlink), i.stackCount) end
+end
+ns._BagTaking = H -- (tests)
+if hooksecurefunc then
+  for name, fn in pairs(H) do
+    if name == "UseContainerItem" then
+      if type(C_Container) == "table" and C_Container.UseContainerItem then pcall(hooksecurefunc, C_Container, name, function(...) pcall(fn, ...) end) end
+    elseif type(rawget(_G, name)) == "function" then pcall(hooksecurefunc, name, function(...) pcall(fn, ...) end) end
+  end
+end
+-- (cases qu'il faut pour ce qui n'est pas entré : une récompense de quête peut en demander plusieurs)
+local function needSlots() return outside and not room and what and what.need or 1 end
 local SELL_MAX = 12 -- (ce que le marchand garde à racheter : jamais plus d'objets vendus d'un coup)
 -- Ce qui part sans regret : gris, ou sans aucun usage trouvé ; jamais ce que tu as dû confirmer
 local function easy(x)
@@ -420,22 +490,45 @@ function drawFull()
   for _, x in ipairs(lossless()) do items[#items + 1] = x end
   local first = #items
   for _, x in ipairs(candidates()) do items[#items + 1] = x end
-  local hint = loot[1] and "À ramasser : " .. loot[1].name .. (loot[1].n > 1 and " x" .. loot[1].n or "")
-    .. (loot[1].value > 0 and " (" .. ns.MoneyShort(loot[1].value) .. ")" or "") .. (#loot > 1 and " et " .. (#loot - 1) .. " de plus" or "") .. "." or ""
+  local hint = loot[1] and ns.FrEn("À ramasser : ", "To pick up: ") .. loot[1].name .. (loot[1].n > 1 and " x" .. loot[1].n or "")
+    .. (loot[1].value > 0 and " (" .. ns.MoneyShort(loot[1].value) .. ")" or "")
+    .. (#loot > 1 and string.format(ns.FrEn(" et %d de plus", " and %d more"), #loot - 1) or "") .. "." or ""
   local cheap = items[first + 1]
   local shop = counterOpen() == "MerchantFrame"
   local armed = false
-  if loot[1] and not loot[1].quest and first == 0 and cheap and loot[1].value <= cheap.value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
+  -- Ce que l'échange donne, en une phrase : le butin pesé est le premier, le plus cher
+  if loot[1] then
+    if loot[1].quest then hint = hint .. ns.FrEn(" Une quête le demande : fais-lui une place.", " A quest needs it: make room for it.")
+    elseif first > 0 then hint = hint .. ns.FrEn(" Tu peux le prendre sans rien perdre.", " You can take it without losing anything.")
+    elseif cheap and loot[1].value > cheap.value then
+      hint = hint .. string.format(ns.FrEn(" Il vaut %s de plus que le premier objet de la liste.", " It is worth %s more than the first item in the list."), ns.MoneyShort(loot[1].value - cheap.value))
+    elseif cheap then hint = hint .. ns.FrEn(" Il vaut moins que tes objets : tu peux le laisser.", " It is worth less than your items: you can leave it.") end
+  end
   -- « Laisser le butin » (24/12/2026) : quand rien ne se range sans perte et que le butin ne vaut pas mieux que ce
-  -- que tu jetterais (ou qu'il n'y a rien à jeter) ; jamais pour un objet de quête
-  local leave = loot[1] ~= nil and first == 0 and (not cheap or loot[1].value <= cheap.value)
-  for _, l in ipairs(loot) do if l.quest then leave = false end end
+  -- que tu jetterais (ou qu'il n'y a rien à jeter) ; jamais pour un objet de quête. S'il en reste d'autres par
+  -- terre, seul celui-ci est laissé : le suivant est pesé à son tour.
+  local leave = loot[1] ~= nil and not loot[1].quest and first == 0 and (not cheap or loot[1].value <= cheap.value)
   if room and not loot[1] then
     hint = shop and ns.FrEn("Ce qui part en premier, puis le moins cher d'abord. Tout reste rachetable.", "What goes first, then cheapest first. Everything can be bought back.")
       or ns.FrEn("Ce qui libère une case sans rien perdre, ce qui part en premier, puis ce qui vaut le moins.", "What frees a slot without losing anything, what goes first, then what is worth least.")
   elseif outside and not loot[1] then
-    hint = normalFree() > 0 and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
-      or ns.FrEn("Un objet n'a pas pu entrer dans tes sacs. Fais de la place, puis reprends-le.", "An item did not fit in your bags. Make room, then take it again.")
+    local free, need = normalFree(), needSlots()
+    local d = what and details("item:" .. what.id)
+    if d then
+      -- (l'objet qui n'est pas entré, par son nom, et d'où il venait)
+      local c = (ns.QTEXT or {})[d.quality] or { 1, 1, 1 }
+      local name = string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) .. d.name .. "|r" .. (what.n > 1 and " x" .. what.n or "")
+      local src = SRC[what.src] and " (" .. ns.FrEn(SRC[what.src][1], SRC[what.src][2]) .. ")" or ""
+      if free >= need then hint = string.format(ns.FrEn("Place faite : tu peux reprendre %s.", "Room made: you can take %s again."), name)
+      else
+        hint = string.format(ns.FrEn("N'est pas entré : %s%s.", "Did not fit: %s%s."), name, src)
+          .. (need - free > 1 and string.format(ns.FrEn(" Il te faut %d cases.", " You need %d slots."), need - free) or "")
+          .. ns.FrEn(" Fais de la place, puis reprends-le.", " Make room, then take it again.")
+      end
+    else
+      hint = free >= need and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
+        or ns.FrEn("Un objet n'a pas pu entrer dans tes sacs. Fais de la place, puis reprends-le.", "An item did not fit in your bags. Make room, then take it again.")
+    end
   end
   win.hint:SetText(hint)
   local E = ns.HubEnv
@@ -466,13 +559,21 @@ function drawFull()
   end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", ((room and shop) or leave) and 34 or 0)
   if leave and not leaveBtn then
     leaveBtn = E.makeButton(win, "", 200, 24, function()
+      local w = waiting()
+      if w[2] then left[w[1].slot .. ":" .. w[1].id] = true; drawFull() return end
+      quiet = true
       if CloseLoot then pcall(CloseLoot) end
-      win:Hide()
+      hide()
     end)
     leaveBtn:SetPoint("BOTTOM", 0, 8)
-    leaveBtn.text:SetText(ns.FrEn("Laisser le butin", "Leave the loot"))
   end
-  if leaveBtn then leaveBtn:SetShown(leave); if leave then leaveBtn:Restyle() end end
+  if leaveBtn then
+    leaveBtn:SetShown(leave)
+    if leave then
+      leaveBtn.text:SetText(#loot > 1 and ns.FrEn("Laisser ce butin", "Leave this loot") or ns.FrEn("Laisser le butin", "Leave the loot"))
+      leaveBtn:Restyle()
+    end
+  end
   if not armed then armUse(nil) end
   -- Chez le marchand : tout ce qui part sans regret, d'un clic (12 au plus : tout reste rachetable)
   local n = 0
@@ -493,13 +594,24 @@ local function showFull(asked)
   local looting = (num(GetNumLootItems and GetNumLootItems()) or 0) > 0
   if asked then outside, room = true, true
   elseif looting then
-    if #waiting() == 0 then return end
+    local w = waiting()
+    if #w == 0 or quiet then return end
+    -- (option : seulement si l'échange en vaut la peine — un butin de quête, une place sans perte, ou un butin
+    -- qui vaut plus que le moins cher de tes objets)
+    if ns:ConfortOn("bagsWorth") and not (win and win:IsShown()) then
+      local good = usable()[1] ~= nil or lossless()[1] ~= nil
+      for _, l in ipairs(w) do if l.quest then good = true end end
+      if not good then local c = candidates()[1]; good = c ~= nil and w[1].value > c.value end
+      if not good then return end
+    end
     outside, room = false, false
   else
     -- Hors butin (24/12/2026) : jamais en combat (un sort qui crée un objet, comme le fragment d'âme, la rouvrirait
-    -- à chaque fois), et seulement si les sacs ordinaires sont vraiment pleins
-    if (InCombatLockdown and InCombatLockdown()) or normalFree() > 0 then return end
-    outside, room = true, false
+    -- à chaque fois), et seulement si les sacs ordinaires n'ont pas la place qu'il faut
+    local t = fresh() and taking or nil
+    stillInMail(t)
+    if (InCombatLockdown and InCombatLockdown()) or normalFree() >= (t and t.need or 1) then return end
+    outside, room, what = true, false, t
   end
   if win then win.title:SetText(room and ns.FrEn("Faire de la place", "Make room") or ns.Tr("Tes sacs sont pleins")) end
   if not win then
@@ -516,6 +628,10 @@ local function showFull(asked)
     end
     win:HookScript("OnDragStop", keep); win:HookScript("OnMouseUp", keep)
     win:HookScript("OnHide", function() if useBtn and not (InCombatLockdown and InCombatLockdown()) then useBtn:Hide() end end)
+    -- (fermée par toi devant un butin : elle ne revient pas tant que cette fouille dure)
+    win:HookScript("OnHide", function()
+      if not mine and not outside and not room and (num(GetNumLootItems and GetNumLootItems()) or 0) > 0 then quiet = true end
+    end)
   end
   if not win:IsShown() and ns:ConfortOn("bagsSound") and PlaySound then pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.TELL_MESSAGE or 3081, "Master") end
   -- À côté du butin, tant que le joueur ne l'a pas posée ailleurs
@@ -540,14 +656,29 @@ ns.ConfortEvent("roomShop", "MERCHANT_SHOW", function()
     if win and not win.moved and type(MerchantFrame) == "table" then win:ClearAllPoints(); win:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 12, 0) end
   end)
 end)
-ns.ConfortEvent("roomShop", "MERCHANT_CLOSED", function() if win and room then win:Hide() end end)
+ns.ConfortEvent("roomShop", "MERCHANT_CLOSED", function() if win and room then hide() end end)
 
+-- Les messages du jeu qui disent « plus de place ». Celui des quêtes porte le nom de la quête : comparé par sa forme.
+-- « Ce sac est plein » vient aussi d'un objet que tu déplaces toi-même : compté seulement juste après une prise.
+local questFull
+local function fullMessage(m)
+  if m == rawget(_G, "ERR_INV_FULL") or m == rawget(_G, "ERR_LOOT_NO_SPACE") or m == rawget(_G, "ERR_TRADE_BAG_FULL") then return true end
+  if m == rawget(_G, "ERR_BAG_FULL") then return fresh() end
+  local q = str(rawget(_G, "ERR_QUEST_FAILED_BAG_FULL"))
+  if not q then return false end
+  if m == q then return true end
+  if questFull == nil then
+    questFull = q:find("%%s") and ("^" .. q:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", ".+") .. "$") or false
+  end
+  return questFull and m:find(questFull) ~= nil or false
+end
+ns._BagFullMessage = fullMessage -- (tests)
+ns.ConfortEvent("bagsFull", "LOOT_ITEM_ROLL_WON", function(_, link, n) took("roll", itemID(link), n) end)
 local pending = false
 ns.ConfortEvent("bagsFull", "UI_ERROR_MESSAGE", function(_, a, b)
   local m = str(b) or str(a)
   if not m or pending then return end
-  if m ~= rawget(_G, "ERR_INV_FULL") and m ~= rawget(_G, "ERR_LOOT_NO_SPACE") and m ~= rawget(_G, "ERR_BAG_FULL")
-    and m ~= rawget(_G, "ERR_TRADE_BAG_FULL") and m ~= rawget(_G, "ERR_QUEST_FAILED_BAG_FULL") then return end
+  if not fullMessage(m) then return end
   pending = true
   C_Timer.After(0.1, function() pending = false; showFull() end)
 end)
@@ -557,14 +688,14 @@ ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
   if outside then
     -- (rien à reprendre pour toi : la fenêtre dit que la place est faite, puis se range)
     again = false; drawFull()
-    if normalFree() > 0 then C_Timer.After(6, function() if win:IsShown() and outside and normalFree() > 0 then win:Hide() end end) end
+    if normalFree() >= needSlots() then C_Timer.After(6, function() if win:IsShown() and outside and normalFree() >= needSlots() then hide() end end) end
     return
   end
   if again then
     again = false
     -- Le plus cher d'abord ; ce qui ne rentre toujours pas refait le message du jeu, et la fenêtre revient
     for _, l in ipairs(waiting()) do LootSlot(l.slot) end
-    C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then win:Hide() else drawFull() end end end)
+    C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then hide() else drawFull() end end end)
   else drawFull() end
 end)
 -- Le bouton du jeu ne se touche pas en combat : rangé juste avant, et au retour au calme si la fenêtre s'est fermée
@@ -573,10 +704,11 @@ ns.ConfortEvent("bagsFull", "PLAYER_REGEN_ENABLED", function()
   if not useBtn then return end
   if win and win:IsShown() then drawFull() else useBtn:Hide() end
 end)
-ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win and not outside then win:Hide() end end)
+ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again, quiet, left = false, false, {}; if win and not outside then hide() end end)
 ns.ConfortWhen("bagsFull", function(on)
   if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end
-  if not on and win then win:Hide() end
+  quiet, left = false, {}
+  if not on and win then hide() end
 end)
 
 ---------------------------------------------------------------------------
