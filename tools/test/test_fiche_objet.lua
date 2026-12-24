@@ -166,6 +166,33 @@ do
   FORGEVER_Key("review")
   check("la touche : fermée, puis rouverte", not rw:IsShown())
   FORGEVER_Key("review"); check("rouverte", rw:IsShown())
+  -- Recherche et tris
+  do
+    local function ids(q, sort) local t = {}; for _, r in ipairs(ns.ItemReviewRows(false, q, sort)) do if not r.head then t[#t + 1] = r.id end end return table.concat(t, ",") end
+    check("recherche par le nom, sans majuscules ni accents", ids("ETOFFE de laine"):find("2592", 1, true) ~= nil and ids("etoffe de laine"):find("4867", 1, true) == nil, ids("ETOFFE de laine"))
+    check("recherche par ta note", ids("racheter") == "9999", ids("racheter"))
+    check("recherche par le nom d'une liste : toute la liste", ids("pour mon alt"):find("765", 1, true) ~= nil and ids("pour mon alt"):find("2592", 1, true) ~= nil, ids("pour mon alt"))
+    check("rien ne correspond : aucune ligne, pas même un titre", #ns.ItemReviewRows(false, "zzzqqq") == 0)
+    ns.db.review.fold["quest"] = true
+    local function has(q) for _, r in ipairs(ns.ItemReviewRows(false, q)) do if r.id == 4867 then return true end end return false end
+    local n4867 = ns._FoldName((C_Item.GetItemInfo(4867)) or "#4867")
+    check("groupe replié : caché sans recherche, montré pendant une recherche", not has("") and has(n4867), n4867)
+    ns.db.review.fold["quest"] = nil
+    local function order(sort) local t = {}; for _, r in ipairs(ns.ItemReviewRows(false, "", sort)) do if r.id == 2592 or r.id == 765 then t[#t + 1] = r.id end end return t[1] end
+    check("tri par nombre : la plus grosse pile d'abord", order("count") == 2592, order("count"))
+    rw.sort._scripts.OnClick(rw.sort)
+    check("bouton « Tri » : passe au suivant, et c'est retenu", ns.db.review.sort == "name" and rw.sort.text:GetText():find("Nom", 1, true) ~= nil, rw.sort.text:GetText())
+    rw.sort._scripts.OnClick(rw.sort)
+    local priced
+    for _, r in ipairs(rw.data) do if not r.head and r.price then priced = true end end
+    check("tri par prix : chaque ligne porte son prix", ns.db.review.sort == "price" and priced == true)
+    rw.sort._scripts.OnClick(rw.sort); rw.sort._scripts.OnClick(rw.sort)
+    check("après le dernier tri, on revient au premier", ns.db.review.sort == "quality")
+    rw.search:SetText("racheter"); rw.search._scripts.OnTextChanged(rw.search)
+    check("écrire dans la case : la liste se réduit", #rw.data == 2 and rw.data[2].id == 9999, #rw.data)
+    rw.search._scripts.OnEscapePressed(rw.search)
+    check("Échap : la recherche s'efface", rw.search:GetText() == "" and #rw.data > 2)
+  end
   rw.rows[1]._scripts.OnClick(rw.rows[1], "RightButton"); rw.rename:SetText("  "); rw.rename._scripts.OnEnterPressed(rw.rename)
   check("nom vidé : la liste est supprimée, ses objets retrouvent leur groupe", #ns.ItemLists() == 1 and ns.ItemLists()[1].name == "Enchères")
   C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_Item.GetItemInfoInstant, ns.ItemPurpose = n0, i0, inst, purp
