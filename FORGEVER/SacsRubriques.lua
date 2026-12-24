@@ -188,8 +188,8 @@ local function sellPrice(info)
   local ok, p = pcall(function() return select(11, C_Item.GetItemInfo(info.itemID)) end)
   return (ok and ns.isNum(p) and p or 0) * (info.stackCount or 1)
 end
--- Prix montré (19/12/2026 : « celui du marchand pour les objets inutiles et de l'HV pour le reste ») : l'inutile au prix
--- du marchand ; l'artisanat et ce qui n'est pas encore lié à ce qu'il vaut vraiment à l'HV (rien tant que l'HV n'en a pas vu)
+-- Prix montré : l'inutile au prix du marchand ; l'artisanat et ce qui n'est pas encore lié au mieux des deux, le dernier
+-- prix vu à l'HV (le même que l'infobulle) ou le marchand
 local function shownPrice(info, cat)
   if cat == "junk" then return sellPrice(info) end
   if not (info and ns.AHValue) then return 0 end
@@ -198,14 +198,20 @@ local function shownPrice(info, cat)
     local okA, a = pcall(ns.SellAdvice, ns, info.itemID, info.hyperlink)
     if okA and a and a.best then return a.best == "ah" and a.ah or a.sell, a.best end
   end
-  local ok, p = pcall(ns.AHValue, ns, info.itemID, info.hyperlink)
+  -- (24/12/2026 : le même prix que l'infobulle, le dernier vu à l'HV ; avant, le « prix habituel » plafonnait la case)
+  local ok, p = pcall(ns.AHPrice, ns, info.itemID, info.hyperlink)
   p = ok and ns.isNum(p) and p > 0 and math.floor(p * (info.stackCount or 1)) or 0
-  if cat ~= "boe" or p == 0 then return p end
+  -- (24/12/2026, « pour les autres réfléchir à ce qui est le mieux » : ce qui rapporte le plus une fois la commission
+  -- payée ; sans prix connu à l'HV, celui du marchand, qui est sûr. Le mot « HV » ou « Marchand » reste aux pièces
+  -- d'équipement : sur une pile, le coin est pris par le nombre.)
   local v = sellPrice(info)
-  if v >= p * (1 - ns.AHCutRate()) then return v, "vendor" end
-  return p, "ah"
+  local boe = cat == "boe"
+  if p == 0 then return v, boe and v > 0 and "vendor" or nil end
+  if v >= p * (1 - ns.AHCutRate()) then return v, boe and "vendor" or nil end
+  return p, boe and "ah" or nil
 end
 ns._BagSellPrice = sellPrice -- (tests)
+ns._BagShownPrice = shownPrice -- (tests)
 -- Indice du prix : la plus grande pièce seulement (« 3 » et une pièce d'or), pour tenir sur la case
 local COINS = { { 10000, "Interface\\MoneyFrame\\UI-GoldIcon" }, { 100, "Interface\\MoneyFrame\\UI-SilverIcon" }, { 1, "Interface\\MoneyFrame\\UI-CopperIcon" } }
 function ns.BagPriceHint(copper)

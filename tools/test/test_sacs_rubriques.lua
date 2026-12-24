@@ -76,6 +76,7 @@ ns.QuestLeftover = function(id) return id == 750 end
 local PRICE = { [2589] = 10, [2592] = 25, [20000] = 12500, [750] = 0 }
 local AH = { [2589] = 300, [2592] = 900 }
 ns.AHValue = function(_, id) return AH[id] end
+ns.AHPrice = ns.AHValue -- (la case montre le dernier prix vu, comme l'infobulle)
 C_Item.GetItemInfo = function(id) return "x", nil, 1, 1, 1, "", "", 1, "", 1, PRICE[id] or 5 end
 ns._BagViewLayout()
 G = ns._BagViewGroups
@@ -104,6 +105,23 @@ local junk750
 for _, x in ipairs(G.junk) do if x.id == 750 then junk750 = x end end
 check("objet de quête finie : marqué", junk750 and junk750.done == true)
 check("artisanat : le prix de l'HV, pas celui du marchand", G.craft[1].price == 300 and G.craft[2].price == 900, G.craft[1].price)
+-- Les autres objets : ce qui rapporte le plus (24/12/2026)
+do
+  local oldInfo, oldAH = C_Item.GetItemInfo, ns.AHPrice
+  local VENDOR = 500
+  C_Item.GetItemInfo = function() return "x", nil, 1, 1, 1, "", "", 20, "", 1, VENDOR end
+  local AHP
+  ns.AHPrice = function() return AHP end
+  local it = { itemID = 4242, stackCount = 2 }
+  AHP = 3000; local p, w = ns._BagShownPrice(it, "craft")
+  check("artisanat, l'HV paie mieux : son dernier prix, pile entière", p == 6000 and w == nil, p)
+  AHP = 510; p = ns._BagShownPrice(it, "craft")
+  check("artisanat, l'HV ne paie pas mieux une fois la commission payée : le marchand", p == 1000, p)
+  AHP = nil; p = ns._BagShownPrice(it, "craft")
+  check("artisanat jamais vu à l'HV : le prix du marchand", p == 1000, p)
+  p = ns._BagShownPrice(it, "junk"); check("inutile : toujours le marchand", p == 1000, p)
+  C_Item.GetItemInfo, ns.AHPrice = oldInfo, oldAH
+end
 -- Pas encore lié (21/12/2026) : son prix à l'HV ; lié, il ne se vend plus : aucun prix
 local realInfo = C_Container.GetContainerItemInfo
 local bound = false

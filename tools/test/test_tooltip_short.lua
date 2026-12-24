@@ -38,8 +38,8 @@ local free = tip("Torse")
 print(free)
 check("fabrication : coût le plus bas, arrondi (2 × 124 po 17 pa = 248 po)", free:find("Coût de fabrication  ||  248", 1, true) ~= nil)
 check("bénéfice à l'HV sur une ligne (278 po − 5 % − dépôt − 248 po), sans formule", free:find("Bénéfice à l'HV  ||  +13 77", 1, true) ~= nil and not free:find("commission", 1, true))
-check("prix de vente : marchand 3 po 29, HV arrondi (277 po 98 pa 86 pc → 278 po), lu aujourd'hui : pas d'âge",
-  free:find("Prix de vente aux marchands : 3 29", 1, true) ~= nil and (free .. "\n"):find("Prix de vente à l'HV : 278\n", 1, true) ~= nil)
+check("prix de vente : marchand 3 po 29, HV arrondi (277 po 98 pa 86 pc → 278 po), avec la date du prix",
+  free:find("Prix de vente aux marchands : 3 29", 1, true) ~= nil and (free .. "\n"):find("Prix de vente à l'HV : 278 · " .. os.date("%d/%m") .. "\n", 1, true) ~= nil)
 check("le plus rentable en vert : l'HV", RAW:find("Prix de vente à l'HV : |cff40ff40", 1, true) ~= nil and not RAW:find("Prix de vente aux marchands : |cff40ff40", 1, true))
 check("plus de « Coût en achetant », « Vends-le », « Hôtel des ventes » ni « Rapporte plus »", not free:find("achetant", 1, true)
   and not free:find("Vends-le", 1, true) and not free:find("Hôtel des ventes", 1, true) and not free:find("Rapporte plus", 1, true))
@@ -48,8 +48,8 @@ check("plus de « Coût en achetant », « Vends-le », « Hôtel des ventes » 
 P[ID], SELL, READ, USUAL, DAYS = 7021, 2000, time() - 86400, 9500, 4
 local pile = tip("Torse", 13)
 print(pile)
-check("pile : total entre parenthèses, âge du prix", pile:find("Prix de vente aux marchands : 20 (×13 : 2 60)", 1, true) ~= nil
-  and pile:find("Prix de vente à l'HV : 70 21 (×13 : 9 13) · hier", 1, true) ~= nil)
+check("pile : total entre parenthèses, date du prix", pile:find("Prix de vente aux marchands : 20 (×13 : 2 60)", 1, true) ~= nil
+  and pile:find("Prix de vente à l'HV : 70 21 (×13 : 9 13) · " .. os.date("%d/%m", os.time() - 86400), 1, true) ~= nil, pile)
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
 check("prix habituel proche : pas de ligne non plus", not tip("Torse", 13):find("habituel", 1, true))
