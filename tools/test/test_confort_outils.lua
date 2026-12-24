@@ -464,6 +464,94 @@ for _, x in ipairs(ns._BagCandidates()) do cx[x.id] = x end
 check("mage : sa poudre des arcanes n'est jamais proposée", not cx[17020])
 check("ankh d'un chaman : proposé, avec la raison", cx[17030] and tostring(cx[17030].why):find("chaman", 1, true) ~= nil, cx[17030] and cx[17030].why)
 BAGS[0][11], BAGS[0][12] = nil, nil
+-- Jamais proposés (24/12/2026) : munitions, objet qui s'ouvre, pièce enchantée, achat encore remboursable
+ITEMS[300] = { "Flèche", 1, 2, 6, 2, 0 }; ITEMS[301] = { "Coffret", 1, 5, 15, 0, 0 }; ITEMS[302] = { "Gants", 1, 7, 4, 1, 0 }; ITEMS[303] = { "Achat", 1, 9, 15, 0, 0 }
+put(11, 300, 50); put(12, 301); BAGS[0][12].hasLoot = true
+put(13, 302); BAGS[0][13].hyperlink = "|Hitem:302:1887:0:0|h[Gants]|h"; put(14, 303)
+C_Container.GetContainerItemPurchaseInfo = function(_, s2) return s2 == 14 and { refundSeconds = 3000 } or nil end
+cx = {}; for _, x in ipairs(ns._BagCandidates()) do cx[x.id] = x end
+check("munitions, coffret à ouvrir, pièce enchantée, achat remboursable : jamais proposés", not cx[300] and not cx[301] and not cx[302] and not cx[303])
+BAGS[0][13].hyperlink = "|Hitem:302:0:0:0|h[Gants]|h"; C_Container.GetContainerItemPurchaseInfo = function() return nil end
+cx = {}; for _, x in ipairs(ns._BagCandidates()) do cx[x.id] = x end
+check("la même pièce sans enchantement, l'achat qui n'est plus remboursable : proposés", cx[302] and cx[303])
+BAGS[0][11], BAGS[0][12], BAGS[0][13], BAGS[0][14] = nil, nil, nil, nil
+-- Faire de la place sans rien perdre : regrouper deux piles, ranger dans le sac fait pour l'objet
+do
+  local keep = BAGS
+  ITEMS[310] = { "Tissu", 1, 3, 7, 5, 0 }; ITEMS[311] = { "Herbe", 1, 4, 7, 9, 0 }
+  local MAXS = { [310] = 20, [311] = 20 }
+  C_Item.GetItemMaxStackSizeByID = function(id) return MAXS[id] or 1 end
+  C_Item.GetItemFamily = function(id) return id == 311 and 32 or 0 end
+  bit = bit or { band = function(a2, b2) return a2 & b2 end }
+  BAGS = { [0] = {}, [1] = {} }
+  local function put2(bag, slot, id, n) BAGS[bag][slot] = { itemID = id, stackCount = n, hyperlink = "|Hitem:" .. id .. "|h[x]|h", isBound = false, isLocked = false } end
+  local oldSlots, oldFree, oldPick = C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem
+  C_Container.GetContainerNumSlots = function(bg) return bg == 0 and 16 or bg == 1 and 4 or 0 end
+  C_Container.GetContainerNumFreeSlots = function(bg)
+    if bg > 1 then return 0, 0 end
+    local n = bg == 0 and 16 or 4; for _ in pairs(BAGS[bg]) do n = n - 1 end
+    return n, bg == 1 and 32 or 0
+  end
+  C_Container.GetContainerFreeSlots = function(bg) local t = {}; for s2 = 1, 4 do if not BAGS[bg][s2] then t[#t + 1] = s2 end end return t end
+  -- (poser la pile tenue : sur une case vide elle y va, sur la même sorte elle s'ajoute, le reste revient)
+  C_Container.PickupContainerItem = function(bg, s2)
+    if not CURSOR then local i = BAGS[bg][s2]; if i then CURSOR = { "item", i.itemID, bg, s2 } end return end
+    local src = BAGS[CURSOR[3]][CURSOR[4]]; local dst = BAGS[bg][s2]
+    if not dst then BAGS[bg][s2] = src; BAGS[CURSOR[3]][CURSOR[4]] = nil
+    elseif dst.itemID == src.itemID then
+      local room = MAXS[src.itemID] - dst.stackCount; local mv = math.min(room, src.stackCount)
+      dst.stackCount = dst.stackCount + mv; src.stackCount = src.stackCount - mv
+      if src.stackCount == 0 then BAGS[CURSOR[3]][CURSOR[4]] = nil end
+    end
+    CURSOR = nil
+  end
+  put2(0, 1, 310, 5); put2(0, 2, 310, 12); put2(0, 3, 310, 20); put2(0, 4, 311, 7)
+  local l = ns._BagLossless()
+  local kinds = {}; for _, x in ipairs(l) do kinds[x.kind] = x end
+  check("deux piles entamées : proposé de les regrouper, la petite sur la grande", kinds.merge and kinds.merge.n == 5 and kinds.merge.to.slot == 2, kinds.merge and kinds.merge.n)
+  check("herbe dans un sac ordinaire, sac d'herbes libre : proposé de la ranger", kinds.move and kinds.move.id == 311 and kinds.move.toBag == 1)
+  for s2 = 5, 16 do put2(0, s2, 101, 1) end
+  check("sacs ordinaires pleins", ns._BagNormalFree() == 0)
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  local w2, it = ns._BagsFull()
+  check("fenêtre : ce qui ne fait rien perdre vient d'abord", it[1].kind and it[2].kind and not it[3].kind, it[1].kind)
+  local before = #DELETED
+  for _, r in ipairs(rows(w2)) do if r.x.kind == "merge" then click(r.btn) break end end
+  check("regrouper : une pile de 17, une case libérée, rien de jeté", BAGS[0][1] == nil and BAGS[0][2].stackCount == 17 and #DELETED == before and CURSOR == nil)
+  FireEvent("BAG_UPDATE_DELAYED"); pass(1)
+  LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  for _, r in ipairs(rows(w2)) do if r.x.kind == "move" then click(r.btn) break end end
+  check("ranger : l'herbe est dans le sac d'herbes", BAGS[0][4] == nil and BAGS[1][1] and BAGS[1][1].itemID == 311)
+  check("12 + 15 sur 20 : pas de regroupement proposé (aucune case gagnée)", (function()
+    BAGS[0][1] = nil; put2(0, 2, 310, 12); put2(0, 3, 310, 15)
+    for _, x in ipairs(ns._BagLossless()) do if x.kind == "merge" then return false end end
+    return true end)())
+  COMBAT = true; put2(0, 1, 310, 3)
+  local m; for _, x in ipairs(ns._BagLossless()) do if x.kind == "merge" then m = x end end
+  check("12 + 15 + 3 : regroupement proposé", m ~= nil)
+  COMBAT = false
+  LOOT = false; FireEvent("LOOT_CLOSED"); pass(1)
+  -- Hors butin : récompense de quête, courrier, banque, achat
+  for s2 = 1, 16 do if not BAGS[0][s2] then put2(0, s2, 101, 1) end end
+  check("fenêtre fermée avec le butin", not w2:IsShown())
+  COMBAT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("hors butin, en combat : la fenêtre reste fermée", not w2:IsShown())
+  COMBAT = false; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("hors butin, sacs pleins : la fenêtre s'ouvre et le dit", w2:IsShown() and tostring(w2.hint:GetText()):find("pas pu entrer", 1, true) ~= nil, w2.hint:GetText())
+  local grey; for _, r in ipairs(rows(w2)) do if not r.x.kind and r.x.d.quality == 0 then grey = r end end
+  if not grey then for _, r in ipairs(rows(w2)) do if not r.x.kind then grey = r; break end end; click(grey.btn) end
+  click(grey.btn)
+  FireEvent("BAG_UPDATE_DELAYED"); pass(1)
+  check("place faite : la fenêtre le dit", ns._BagNormalFree() > 0 and tostring(w2.hint:GetText()):find("Place faite", 1, true) ~= nil, w2.hint:GetText())
+  pass(7); check("puis elle se range seule", not w2:IsShown())
+  BAGS[0][16] = nil; put2(0, 16, 101, 1); BAGS[0][15] = nil
+  FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+  check("hors butin avec une place libre : rien (c'est un autre sac qui est plein)", not w2:IsShown())
+  check("hors butin : un seul objet jeté, par ton clic", #DELETED == before + 1, #DELETED - before)
+  while #DELETED > before do DELETED[#DELETED] = nil end
+  BAGS = keep
+  C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem = oldSlots, oldFree, oldPick
+end
 -- Avant de détruire : une note sous la fenêtre du jeu dit à quoi l'objet sert encore
 ns:SetConfort("destroyWarn", true)
 StaticPopup1 = CreateFrame("Frame"); StaticPopup1.which = "DELETE_ITEM"; StaticPopup1:Show()

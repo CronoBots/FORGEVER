@@ -5,7 +5,7 @@ local ADDON, ns = ...
 -- deux pour un objet qui n'est pas gris, et la case est relue juste avant (même objet, même nombre).
 
 ns.ConfortDefine("sacs", "Sacs pleins", {
-  { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin ne rentre pas : les objets les moins chers de tes sacs sont proposés, tu choisis quoi jeter.", def = false, ofa = "bagsFull" },
+  { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin, une récompense ou un courrier ne rentre pas : d'abord ce qui libère une place sans rien perdre, puis tes objets les moins chers. Tu choisis.", def = false, ofa = "bagsFull" },
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
@@ -26,7 +26,15 @@ local function itemID(link) local l = str(link); return l and tonumber(l:match("
 local TOOLS = {}
 for _, id in ipairs({ 7005, 2901, 5956, 6219, 10498, 9149, 4471, 5060, 6948, 6218, 6339, 11130, 11145, 16207, 6217, 6338, 11128, 11144, 16206,
   6256, 6365, 6366, 6367, 12225, 19022, 19970 }) do TOOLS[id] = true end
-local QUEST, RECIPE, KEY, WEAPON, FISHING = 12, 9, 13, 2, 20
+local QUEST, RECIPE, KEY, WEAPON, FISHING, AMMO = 12, 9, 13, 2, 20, 6
+-- Jamais proposés non plus (24/12/2026) : les munitions où qu'elles soient, ce qui s'ouvre (coffret, huître…), une
+-- pièce enchantée, un achat encore remboursable
+local function enchanted(link) local e = str(link) and tonumber(link:match("item:%d+:(%d+)")); return e ~= nil and e > 0 end
+local function refundable(bag, slot)
+  local f = C_Container and C_Container.GetContainerItemPurchaseInfo
+  local ok, p = pcall(f or function() end, bag, slot, false)
+  return ok and type(p) == "table" and num(p.refundSeconds) ~= nil and p.refundSeconds > 0
+end
 
 local function details(link)
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -60,6 +68,7 @@ local function candidates()
     local d = details(i.hyperlink or id)
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
+    if d.class == AMMO or i.hasLoot or enchanted(i.hyperlink) or refundable(bag, slot) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
     -- Encore utile (composant de tes sorts, ton métier, ta caisse, une quête…) : jamais proposé ; un usage plus
     -- lointain (métier d'un autre personnage, familier) est dit sur la ligne
@@ -77,6 +86,75 @@ local function candidates()
   return out
 end
 ns._BagCandidates = candidates -- (tests)
+
+-- Places libres dans les sacs ordinaires (un carquois ou un sac de métier ne prend pas n'importe quoi)
+local function normalFree()
+  local n = 0
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local ok, free, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    if ok and num(free) and (not num(family) or family == 0) then n = n + free end
+  end
+  return n
+end
+ns._BagNormalFree = normalFree -- (tests)
+-- Faire de la place sans rien perdre (24/12/2026) : deux piles entamées du même objet à regrouper, ou un objet d'un
+-- sac ordinaire qui a sa place libre dans ton carquois ou ton sac de métier. { kind = « merge » ou « move », … }
+local function lossless()
+  local out, special, room, by, order = {}, {}, {}, {}, {}
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local ok, free, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    special[bag] = ok and num(family) and family ~= 0 and family or false
+    if special[bag] and num(free) and free > 0 then room[#room + 1] = { bag = bag, family = family } end
+  end
+  ns.ConfortEachBagSlot(function(i, bag, slot)
+    local id = num(i.itemID) or itemID(i.hyperlink)
+    if not id or i.isLocked then return end
+    if not by[id] then by[id] = {}; order[#order + 1] = id end
+    table.insert(by[id], { id = id, bag = bag, slot = slot, n = num(i.stackCount) or 1, special = special[bag] and true or false, link = str(i.hyperlink) })
+  end)
+  table.sort(order)
+  local band = type(bit) == "table" and bit.band
+  for _, id in ipairs(order) do
+    local t = by[id]
+    -- Regrouper : il faut que le compte y soit (moins de piles après qu'avant) et qu'une pile entamée soit dans un sac ordinaire
+    local okM, max = pcall(function() return C_Item.GetItemMaxStackSizeByID(id) end)
+    max = okM and num(max) or 1
+    local part, total = {}, 0
+    for _, s in ipairs(t) do if s.n < max then part[#part + 1] = s; total = total + s.n end end
+    if max > 1 and #part >= 2 and #part > math.ceil(total / max) then
+      table.sort(part, function(a, b) if a.n ~= b.n then return a.n < b.n end if a.bag ~= b.bag then return a.bag < b.bag end return a.slot < b.slot end)
+      local src
+      for _, s in ipairs(part) do if not s.special then src = s; break end end
+      local dst
+      for k = #part, 1, -1 do local s = part[k]; if s ~= src and (not dst or (dst.n + (src and src.n or 0) > max and s.n + (src and src.n or 0) <= max)) then dst = s end end
+      if src and dst then
+        local d = details(src.link or id)
+        if d then out[#out + 1] = { kind = "merge", id = id, bag = src.bag, slot = src.slot, n = src.n, to = { bag = dst.bag, slot = dst.slot }, d = d, link = src.link } end
+      end
+    end
+    -- Ranger dans le sac fait pour lui
+    if band and #room > 0 then
+      local okF, fam = pcall(function() return C_Item.GetItemFamily(id) end)
+      fam = okF and num(fam) or 0
+      if fam ~= 0 then
+        for _, r in ipairs(room) do
+          if band(fam, r.family) ~= 0 then
+            for _, s in ipairs(t) do
+              if not s.special then
+                local d = details(s.link or id)
+                if d then out[#out + 1] = { kind = "move", id = id, bag = s.bag, slot = s.slot, n = s.n, toBag = r.bag, d = d, link = s.link } end
+                break
+              end
+            end
+            break
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+ns._BagLossless = lossless -- (tests)
 
 -- Butin resté dans la fenêtre : { slot, id, n, value, name }, le plus cher d'abord
 -- Butins qui n'ouvrent jamais la fenêtre (Réglages › Sacs pleins › Ne s'ouvre jamais pour)
@@ -124,21 +202,61 @@ local function throwAway(x)
   return true
 end
 
+-- Regrouper ou ranger : la pile est prise puis posée, case relue juste avant comme pour jeter. Rien n'est perdu.
+local function carry(x)
+  if ns.Restricted() then ns.Notice("Attends la fin du combat.") return false end
+  local i = C_Container.GetContainerItemInfo(x.bag, x.slot)
+  if not i or i.isLocked or (num(i.itemID) or itemID(i.hyperlink)) ~= x.id or (num(i.stackCount) or 1) ~= x.n then return false end
+  local to = x.to
+  if not to then
+    local okF, free = pcall(C_Container.GetContainerFreeSlots, x.toBag)
+    if not (okF and type(free) == "table" and num(free[1])) then return false end
+    to = { bag = x.toBag, slot = free[1] }
+  else
+    local t = C_Container.GetContainerItemInfo(to.bag, to.slot)
+    if not t or t.isLocked or (num(t.itemID) or itemID(t.hyperlink)) ~= x.id then return false end
+  end
+  if GetCursorInfo() then ClearCursor() end
+  C_Container.PickupContainerItem(x.bag, x.slot)
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" or id ~= x.id then ClearCursor() return false end
+  C_Container.PickupContainerItem(to.bag, to.slot)
+  if GetCursorInfo() then ClearCursor() end
+  return true
+end
+
 ---------------------------------------------------------------------------
 -- Sacs pleins
 ---------------------------------------------------------------------------
 local win, drawFull, items
 local again = false -- un objet vient d'être jeté : le butin est repris dès que la place est libre
+local outside = false -- ouverte sans fenêtre de butin : récompense de quête, courrier, banque, achat…
 function drawFull()
   if not win then return end
   local loot = waiting()
-  items = candidates()
+  items = {}
+  for _, x in ipairs(lossless()) do items[#items + 1] = x end
+  local first = #items
+  for _, x in ipairs(candidates()) do items[#items + 1] = x end
   local hint = loot[1] and "À ramasser : " .. loot[1].name .. (loot[1].n > 1 and " x" .. loot[1].n or "")
     .. (loot[1].value > 0 and " (" .. ns.MoneyShort(loot[1].value) .. ")" or "") .. (#loot > 1 and " et " .. (#loot - 1) .. " de plus" or "") .. "." or ""
-  if loot[1] and not loot[1].quest and items[1] and loot[1].value <= items[1].value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
+  local cheap = items[first + 1]
+  if loot[1] and not loot[1].quest and first == 0 and cheap and loot[1].value <= cheap.value then hint = hint .. " Il vaut moins que tes objets : tu peux le laisser." end
+  if outside and not loot[1] then
+    hint = normalFree() > 0 and ns.FrEn("Place faite : tu peux reprendre ton objet.", "Room made: you can take your item again.")
+      or ns.FrEn("Un objet n'a pas pu entrer dans tes sacs. Fais de la place, puis reprends-le.", "An item did not fit in your bags. Make room, then take it again.")
+  end
   win.hint:SetText(hint)
   local E = ns.HubEnv
   win:List(items, function(r, x)
+    if x.kind then
+      r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
+        info = "|cff59ff73" .. (x.kind == "merge" and ns.FrEn("deux piles en une, rien n'est perdu", "two stacks into one, nothing lost")
+          or ns.FrEn("a sa place dans ton sac spécial", "fits in your special bag")) .. "|r",
+        button = x.kind == "merge" and ns.FrEn("Regrouper", "Combine") or ns.FrEn("Ranger", "Move"),
+        act = function() if carry(x) then again = true else drawFull() end end })
+      return
+    end
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
       info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""), button = sure.x == x and "Sûr ?" or "Jeter",
       act = function()
@@ -149,7 +267,16 @@ function drawFull()
   end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.")
 end
 local function showFull()
-  if #waiting() == 0 then return end
+  local looting = (num(GetNumLootItems and GetNumLootItems()) or 0) > 0
+  if looting then
+    if #waiting() == 0 then return end
+    outside = false
+  else
+    -- Hors butin (24/12/2026) : jamais en combat (un sort qui crée un objet, comme le fragment d'âme, la rouvrirait
+    -- à chaque fois), et seulement si les sacs ordinaires sont vraiment pleins
+    if (InCombatLockdown and InCombatLockdown()) or normalFree() > 0 then return end
+    outside = true
+  end
   if not win then
     win = ns.ToolWindow("FORGEVERBagsFull", "Tes sacs sont pleins", 420, 78, 5, function() drawFull() end)
     win.moved = false
@@ -167,12 +294,19 @@ local pending = false
 ns.ConfortEvent("bagsFull", "UI_ERROR_MESSAGE", function(_, a, b)
   local m = str(b) or str(a)
   if not m or pending then return end
-  if m ~= rawget(_G, "ERR_INV_FULL") and m ~= rawget(_G, "ERR_LOOT_NO_SPACE") and m ~= rawget(_G, "ERR_BAG_FULL") then return end
+  if m ~= rawget(_G, "ERR_INV_FULL") and m ~= rawget(_G, "ERR_LOOT_NO_SPACE") and m ~= rawget(_G, "ERR_BAG_FULL")
+    and m ~= rawget(_G, "ERR_TRADE_BAG_FULL") and m ~= rawget(_G, "ERR_QUEST_FAILED_BAG_FULL") then return end
   pending = true
   C_Timer.After(0.1, function() pending = false; showFull() end)
 end)
 ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
   if not (win and win:IsShown()) then return end
+  if outside then
+    -- (rien à reprendre pour toi : la fenêtre dit que la place est faite, puis se range)
+    again = false; drawFull()
+    if normalFree() > 0 then C_Timer.After(6, function() if win:IsShown() and outside and normalFree() > 0 then win:Hide() end end) end
+    return
+  end
   if again then
     again = false
     -- Le plus cher d'abord ; ce qui ne rentre toujours pas refait le message du jeu, et la fenêtre revient
@@ -180,7 +314,7 @@ ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
     C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then win:Hide() else drawFull() end end end)
   else drawFull() end
 end)
-ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win then win:Hide() end end)
+ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win and not outside then win:Hide() end end)
 ns.ConfortWhen("bagsFull", function(on)
   if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end
   if not on and win then win:Hide() end

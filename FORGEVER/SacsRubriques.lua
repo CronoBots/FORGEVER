@@ -659,7 +659,10 @@ local bagWorth = 0
 local function setMoney()
   if not (win.money and GetMoney) then return end
   local m, plus = GetMoney(), ""
-  if bagWorth > 0 and math.floor((m + bagWorth) / 10000) > math.floor(m / 10000) and ns:ConfortOn("bagMoneyPlus") then plus = " |cffa8a8a8(" .. ns.BigNum(math.floor((m + bagWorth) / 10000)) .. ")|r" end
+  -- (24/12/2026 : l'argent du courrier compte aussi, celui qui arrive comme celui qui t'attend à la boîte)
+  local okS, sales = pcall(function() return ns.SalesPending and ns:SalesPending() end)
+  local more = bagWorth + (okS and type(sales) == "table" and (sales.coming or 0) + (sales.here or 0) or 0)
+  if more > 0 and math.floor((m + more) / 10000) > math.floor(m / 10000) and ns:ConfortOn("bagMoneyPlus") then plus = " |cffa8a8a8(" .. ns.BigNum(math.floor((m + more) / 10000)) .. ")|r" end
   win.money:SetText(ns.MoneyShort(m) .. plus)
 end
 -- Dessine le bas du sac ; donne la hauteur en plus quand tout ne tient pas sur une ligne

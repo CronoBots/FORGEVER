@@ -137,6 +137,16 @@ do -- argent des ventes en route, à côté de l'or
   ns.SalesPending = function() return { list = { { name = "Serre", amount = 84000, eta = time() + 600 } }, coming = 84000, here = 0, unknown = 0 } end
   local c = cell(); check("vente en route : son montant en bas du sac", c and c.text:GetText() == "+ " .. ns.MoneyShort(84000), c and c.text:GetText())
   check("survol : sans erreur", c and pcall(c._scripts.OnEnter, c))
+  do -- l'argent du courrier compte dans le total gris (24/12/2026)
+    local old = GetMoney; GetMoney = function() return 5940000 end
+    ns.SalesPending = function() return nil end; ns._BagViewLayout()
+    local without = tonumber((ns._BagWindow.money:GetText():match("%((.-)%)") or "594"):gsub("%D", ""), 10)
+    ns.SalesPending = function() return { list = {}, coming = 300000, here = 200000, unknown = 0 } end; ns._BagViewLayout()
+    local with = tonumber((ns._BagWindow.money:GetText():match("%((.-)%)") or "0"):gsub("%D", ""), 10)
+    check("total gris : 50 po de courrier en plus", with == without + 50, tostring(without) .. " → " .. tostring(with))
+    GetMoney = old
+    ns.SalesPending = function() return { list = { { name = "Serre", amount = 84000, eta = time() + 600 } }, coming = 84000, here = 0, unknown = 0 } end
+  end
   ns:SetConfort("bagSales", false); check("réglage coupé : rien", not cell()); ns:SetConfort("bagSales", true)
   ns.SalesPending = real; ns._BagViewLayout()
 end
