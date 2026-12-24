@@ -40,6 +40,16 @@ local function regret(s)
   if q and q.state ~= "later" and ns._QuestLib and ns.isStr(ns._QuestLib.questName(q.id)) then return string.format(ns.Tr("Pour la quête « %s »"), ns._QuestLib.questName(q.id)) end
   local crate = ns.CratesWanting and ns.CratesWanting(id)
   if crate then return string.format(ns.Tr("Remplit ta caisse : %s"), ns.CrateName(crate.crate)) end
+  -- Au choix (24/12/2026) : un matériau qui fait encore monter un de tes métiers, un outil de ton métier
+  if ns:ConfortOn("buyBackSkill") then
+    for _, t in ipairs(ns.ToolProfessions and ns.ToolProfessions(id) or {}) do
+      if t.you then return string.format(ns.Tr("Outil de ton métier : %s"), ns.RecipeLineLabel(t.line)) end
+    end
+    for _, p in ipairs(ns.ItemProfessions and ns.ItemProfessions(id) or {}) do
+      local u = p.you and ns.ItemSkillUse(id, p.line)
+      if u and (u.up > 0 or u.learn > 0) then return string.format(ns.FrEn("Fait encore monter ton métier : %s", "Still raises your profession: %s"), ns.RecipeLineLabel(p.line)) end
+    end
+  end
   local i = ns.ItemInfo and ns.ItemInfo(s.link)
   if i and i.loc and (ns.LOC_SLOTS[i.loc] or ns.MH_LOCS[i.loc] or ns.OH_LOCS[i.loc] or ns.TWOH_LOCS[i.loc]) and not (i.db and not ns:CanWear(i.db)) then
     local ok, gain = pcall(ns.UpgradeGain, ns, s.link)

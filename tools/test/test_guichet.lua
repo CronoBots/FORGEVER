@@ -84,6 +84,23 @@ FireEvent("MERCHANT_CLOSED"); check("marchand fermé : plus de carte", not card:
 ns:SetConfort("buyBack", false); ns.ConfortMark(103); FireEvent("MERCHANT_SHOW"); sell(103, 952)
 check("option coupée : plus rien", not card:IsShown())
 ns.UpgradeGain = OLDGAIN
+-- Au choix : un matériau qui fait encore monter ton métier (24/12/2026)
+do
+  ns:SetConfort("buyBack", true); SOLD = {}; FireEvent("MERCHANT_SHOW")
+  local oldP, oldS = ns.ItemProfessions, ns.ItemSkillUse
+  ns.ItemProfessions = function(id) return id == 102 and { { line = 197, n = 3, you = true, who = {} } } or {} end
+  ns.ItemSkillUse = function() return { up = 2, grey = 0, learn = 0, best = "yellow" } end
+  local before = #select(2, ns._BuyBack())
+  sell(102, 13, 5)
+  check("matériau de ton métier vendu, option éteinte : rien de plus (il se vend souvent exprès)", #select(2, ns._BuyBack()) == before)
+  ns:SetConfort("buyBackSkill", true)
+  sell(102, 13, 6)
+  local c2, w2 = ns._BuyBack()
+  check("option allumée : la carte dit qu'il fait encore monter ton métier", #w2 == before + 1 and plain(w2[1].why or ""):find("monter ton métier", 1, true) ~= nil, w2[1] and w2[1].why)
+  ns:SetConfort("buyBackSkill", false); ns:SetConfort("buyBack", false)
+  ns.ItemProfessions, ns.ItemSkillUse = oldP, oldS
+  FireEvent("MERCHANT_CLOSED")
+end
 
 -- Tout apprendre
 ClassTrainerFrame = CreateFrame("Frame"); ClassTrainerFrame.TrainButton = CreateFrame("Button")
