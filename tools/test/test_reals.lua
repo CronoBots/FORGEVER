@@ -88,4 +88,19 @@ check("« Pour moi » décoché : tout ce qu'il vend", all > gain, all)
 hub.realAll = false
 money.quantity = 250; ns:ShowHub("reals")
 check("bourse pleine : prévenu", rows()[1].title == "Ta bourse est pleine", rows()[1].title)
+-- En-tête : le nom de la meilleure amélioration suit le jeu quand il arrive (24/12/2026 : il restait en anglais)
+do
+  local H = FORGEVER_NS._HeroFrame
+  local line = tostring(H.line._text or "")
+  if line:find("meilleure amélioration", 1, true) then
+    local old, oldC = GetItemInfo, C_Item and C_Item.GetItemInfo
+    GetItemInfo = function() return nil end; if C_Item then C_Item.GetItemInfo = GetItemInfo end
+    ns._heroWait = nil; ns:ShowHub("reals"); RunTimers()
+    check("nom pas encore chargé : la page attend le jeu", ns._heroWait == "reals", tostring(ns._heroWait))
+    GetItemInfo = function(id) return "Nom du jeu", "|Hitem:" .. tostring(id) .. "|h[x]|h", 3 end; if C_Item then C_Item.GetItemInfo = GetItemInfo end
+    ns:RefreshHubItems(); RunTimers()
+    check("nom arrivé : l'en-tête le reprend", tostring(H.line._text):find("Nom du jeu", 1, true) ~= nil and ns._heroWait == nil, H.line._text)
+    GetItemInfo = old; if C_Item then C_Item.GetItemInfo = oldC end
+  else check("en-tête : une meilleure amélioration à tester", false, line) end
+end
 print(fails == 0 and "OK     Réaux de Terremine" or ("ÉCHEC  " .. fails))

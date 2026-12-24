@@ -209,12 +209,22 @@ function ns.CheckText(id)
   if st == "other" then return " · |cffffd100" .. ns.FrEn("vu aussi ", "also seen ") .. whereText(kind, x) .. "|r" end
   return ""
 end
+-- Version du jeu dont viennent les données : la plus récente de celles écrites dans les fichiers de données
+function ns.DataBuild()
+  local best, bestN
+  for _, v in ipairs({ ns.ITEM_EFFECTS_BUILD or false, tostring(ns.WEIGHTS_SOURCE):match("build ([%d%.]+)") or false }) do
+    local n = ns.isStr(v) and tonumber(v:match("(%d+)$"))
+    if n and (not bestN or n > bestN) then best, bestN = v, n end
+  end
+  return best
+end
 -- D'où vient ce que FORGEVER dit de cet objet, et ce que tu en as vu (fiche d'un objet)
 function ns.ProofText(id)
   local d = ns.DBItem(id)
   if not d then return nil end
   local t, _, b = ns.ParseSource(d.src)
-  local out = { ns.FrEn("Fichiers du jeu, version ", "Game files, version ") .. (tostring(ns.WEIGHTS_SOURCE):match("build ([%d%.]+)") or "?") }
+  -- (la version la plus récente relue : celle des objets, pas celle des poids ; 24/12/2026, 71542 affiché pour 71619)
+  local out = { ns.FrEn("Fichiers du jeu, version ", "Game files, version ") .. (ns.DataBuild() or "?") }
   if ns.BisReason and ns:BisReason(id) and ns.BIS_SOURCES_READ then
     out[#out + 1] = ns.FrEn("Classement : guides relus le ", "Ranking: guides checked on ") .. ns.ShortDate(ns.BIS_SOURCES_READ)
   end

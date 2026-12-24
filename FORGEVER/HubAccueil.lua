@@ -196,7 +196,7 @@ local function gainRows(here)
     table.sort(src, function(p, q) if p.pct ~= q.pct then return p.pct > q.pct end return p.d.id < q.d.id end)
   end
   for i, x in ipairs(src) do
-    if i > 7 then break end
+    if i > 10 then break end -- (la carte n'en montre que ce qui tient ; à 7, il restait du vide en bas)
     local id = x.d.id
     out[i] = { col = 2, id = id, sub = ns:SourceText(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = GOOD,
       onClick = function() ns:ShowHub("upgrades"); hub.selKey = "i" .. id; ns:ShowHub("upgrades") end }
@@ -490,7 +490,7 @@ local function build(v)
     b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(40, 40); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.title = ns.UIText(b, "section"); b.title:SetPoint("TOPLEFT", b.edge, "TOPRIGHT", 10, 8); b.title:SetPoint("RIGHT", -6, 0); b.title:SetWordWrap(false)
     b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5); b.value:SetPoint("RIGHT", -6, 0); b.value:SetWordWrap(false)
-    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -6, 0); b.hint:SetWordWrap(true); pcall(b.hint.SetMaxLines, b.hint, 2)
+    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -6, 0); b.hint:SetWordWrap(true); pcall(b.hint.SetMaxLines, b.hint, 2); pcall(b.hint.SetSpacing, b.hint, 2)
     for _, t in ipairs({ b.title, b.value, b.hint }) do t:SetJustifyH("LEFT") end
     function b:Paint()
       self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border)

@@ -119,5 +119,15 @@ check("donjon du jour : ouvert, avec des améliorations", e and e.n >= 1 and ns:
 local plan = ns._HomeTodo()
 check("plan du jour : huit lignes au plus, chacune mène quelque part", #plan >= 1 and #plan <= 8)
 for _, p in ipairs(plan) do print("   " .. p.title .. " | " .. tostring(p.sub) .. " | " .. tostring(p.right)) end
+-- Version affichée : la plus récente des données, pas celle des seuls poids (24/12/2026)
+do
+  local w, e = ns.WEIGHTS_SOURCE, ns.ITEM_EFFECTS_BUILD
+  ns.WEIGHTS_SOURCE, ns.ITEM_EFFECTS_BUILD = "x — build 1.60.1.100 (2026-01-01)", "1.60.1.250"
+  check("version des données : la plus récente", ns.DataBuild() == "1.60.1.250", ns.DataBuild())
+  ns.ITEM_EFFECTS_BUILD = nil
+  check("version des données : celle des poids à défaut", ns.DataBuild() == "1.60.1.100", ns.DataBuild())
+  ns.WEIGHTS_SOURCE, ns.ITEM_EFFECTS_BUILD = w, e
+  check("version des données : écrite aujourd'hui", ns.isStr(ns.DataBuild()) and ns.DataBuild():find("^%d+%.%d+%.%d+%.%d+$") ~= nil, ns.DataBuild())
+end
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
 print("VERIFICATION OK")

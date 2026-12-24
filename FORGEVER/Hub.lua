@@ -5957,6 +5957,8 @@ function ns:RefreshHubItems()
   if ns.RefreshCraftBook then ns:RefreshCraftBook() end
   if ns._HomeRefill then ns._HomeRefill() end
   if ns._InstLootRefill then ns._InstLootRefill() end
+  -- Un nom d'objet écrit dans l'en-tête d'une page attendait le jeu : la page est refaite
+  if ns._heroWait then local w = ns._heroWait; ns._heroWait = nil; if hub.page == w then ns:RefreshHubSoon(w) end end
   -- Un prix marchand manquait : le dépôt comptait pour rien et le bénéfice changeait d'une page à l'autre
   if ns._sellWait then
     ns._sellWait = nil

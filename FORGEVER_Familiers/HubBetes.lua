@@ -996,7 +996,7 @@ function VIEWS.home(list, q)
   goal("best", "Ability_Hunter_BeastTaming", ns.FrEn("La meilleure bête pour moi", "The best beast for me"), ns.FrEn("Dégâts, résistance ou JcJ", "Damage, toughness or PvP"))
   goal("look", "Ability_Hunter_AspectOfTheMonkey", ns.FrEn("Une belle apparence", "A great look"), ns.FrEn("Choisis-la en image", "Pick it from pictures"))
   goal("near", "INV_Misc_Map_01", ns.FrEn("Ce qu'il y a près de moi", "What's near me"),
-    near > 0 and ns.N(near, ns.FrEn("bête à apprivoiser ici", "beast to tame here"), ns.FrEn("bêtes à apprivoiser ici", "beasts to tame here")) or ns.FrEn("Aucune dans ta zone", "None in your zone"), near > 0 and GREEN or nil)
+    near > 0 and ns.N(near, ns.FrEn("bête à apprivoiser ici", "beast to tame here"), ns.FrEn("bêtes à apprivoiser ici", "beasts to tame here")) or ns.FrEn("Aucune ici : les plus proches", "None here: the closest ones"), near > 0 and GREEN or nil)
   local tips, seen = {}, {}
   local function put(d) if #tips < 4 and not seen[d.beast.id] then seen[d.beast.id] = true; tips[#tips + 1] = d end end
   for _, b in ipairs(wantedBeasts("", 2)) do put(quickCard(b)) end

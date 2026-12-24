@@ -233,4 +233,16 @@ for _, t in ipairs(posed) do if t == old then again = true end end
 check("artisans : sous-titre d'avant pas reposé, le sien affiché", not again and W.pageSub:GetText() ~= old and W.pageSub:GetText() ~= "", W.pageSub:GetText())
 W.pageSub.SetText = nil
 
+-- Ma fiche : la suite « Aussi partagé avec ta guilde », chaque ligne ouvre sa page (24/12/2026)
+do
+  local h = WFOHubFrame
+  ns:ShowHub("g:me"); RunTimers()
+  local at, rows = nil, {}
+  for i, d in ipairs(h.list) do if d.header == "Aussi partagé avec ta guilde" then at = i elseif at then rows[#rows + 1] = d end end
+  check("ma fiche : le bloc partagé, quatre lignes", at ~= nil and #rows == 4, #rows)
+  local ok = true
+  for _, d in ipairs(rows) do if type(d.onClick) ~= "function" or not ns.isStr(d.sub) or d.sub == "" then ok = false end end
+  check("ma fiche : chaque ligne dit quelque chose et se clique", ok)
+  if rows[4] then rows[4].onClick(); RunTimers(); check("ma fiche : disponibilités d'un clic", ns._GuildPageKey() == "g:avail", ns._GuildPageKey()) end
+end
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PAGES DE LA GUILDE OK") end

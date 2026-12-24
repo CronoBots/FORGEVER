@@ -2200,6 +2200,30 @@ GUILD_TABS.me = function()
     right = tostring(ns:GuildDB().officerRank or 1),
     onClick = ns:CanSetOfficerRank() and function() ns:SetOfficerRank(((ns:GuildDB().officerRank or 1) + 1) % 4); ns:ShowHub("guild") end or nil }
   end
+  -- Aussi partagé avec la guilde : ce qu'elle lit de toi ailleurs, chaque ligne ouvre sa page (24/12/2026 : la page
+  -- s'arrêtait après quatre lignes)
+  do
+    local GREY = "|cff9a9a9a"
+    list[#list + 1] = { header = ns.FrEn("Aussi partagé avec ta guilde", "Also shared with your guild") }
+    local t = {}
+    for _, pr in ipairs(rec.profs or {}) do if ns.isStr(pr.n) then t[#t + 1] = ns.Tr(pr.n) .. " " .. (pr.r or 0) end end
+    list[#list + 1] = { rawTitle = true, title = ns.FrEn("Tes métiers", "Your professions"), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
+      sub = #t > 0 and table.concat(t, " · ") or ns.FrEn("Aucun métier lu : ouvre ta fenêtre de métier une fois", "No profession read yet: open your profession window once"),
+      right = GREY .. ns.FrEn("Artisans", "Crafters") .. " ›|r", onClick = function() ns:ShowHub("g:artisans") end }
+    list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton équipement", "Your gear"), quality = 1, icon = "Interface\\Icons\\INV_Chest_Chain_05",
+      sub = (rec.ilvl and string.format(ns.FrEn("Niveau d'objet %.1f", "Item level %.1f"), rec.ilvl) or ns.FrEn("Niveau d'objet pas encore lu", "Item level not read yet"))
+        .. (tonumber(rec.pct) and string.format(ns.FrEn(" · %d %% du meilleur pour ta spé principale", " · %d%% of the best for your main spec"), math.floor(rec.pct + 0.5)) or ""),
+      right = GREY .. ns.FrEn("Équipement", "Gear") .. " ›|r", onClick = function() ns:ShowHub("g:gear") end }
+    list[#list + 1] = { rawTitle = true, title = ns.FrEn("Tes accès aux raids", "Your raid accesses"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
+      sub = ns.FrEn("Clés et harmonisations, lues dans tes quêtes et tes sacs", "Keys and attunements, read from your quests and bags"),
+      right = GREY .. ns.FrEn("Accès aux raids", "Raid accesses") .. " ›|r", onClick = function() ns:ShowHub("g:att") end }
+    local week = rec.weeks and ns.WeekKey and rec.weeks[ns.WeekKey(0)]
+    local slots = ns.isStr(week) and select(2, week:gsub("1", "")) or 0
+    list[#list + 1] = { rawTitle = true, title = ns.FrEn("Tes disponibilités", "Your availability"), quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = slots > 0 and ns.N(slots, ns.FrEn("créneau indiqué cette semaine", "slot given this week"), ns.FrEn("créneaux indiqués cette semaine", "slots given this week"))
+        or ns.FrEn("Rien d'indiqué cette semaine", "Nothing given this week"),
+      right = GREY .. ns.FrEn("Disponibilités", "Availability") .. " ›|r", onClick = function() ns:ShowHub("g:avail") end }
+  end
   if onTab("me") then
     -- La fiche : ce que la guilde voit de toi, et ce qui manque
     local rows, nMine = {}, 0

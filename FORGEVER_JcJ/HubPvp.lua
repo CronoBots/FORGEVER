@@ -196,7 +196,7 @@ local function build()
     local r = CreateFrame("Frame", nil, s); r:SetSize(SIDE_W - 28, 32); r:SetPoint("TOPLEFT", 14, -120 - (i - 1) * 33)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(26, 26); r.icon:SetPoint("LEFT", 0, 0)
     r.gain = text(r, "GameFontHighlightSmall", 11, "medium"); r.gain:SetPoint("RIGHT", 0, 0); r.gain:SetJustifyH("RIGHT")
-    r.text = text(r, "GameFontHighlight", 12); r.text:SetPoint("LEFT", 36, 0); r.text:SetMaxLines(2)
+    r.text = text(r, "GameFontHighlight", 12); r.text:SetPoint("LEFT", 36, 0); r.text:SetMaxLines(2); pcall(r.text.SetSpacing, r.text, 2)
     r:EnableMouse(true)
     r:SetScript("OnEnter", function(self)
       if not self.id then return end

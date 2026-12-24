@@ -58,8 +58,11 @@ PAGE_FUNCS.reals = function()
         go = function() hub.instSel, hub.instTab, hub.instBoss = d.zid, "boss", false; resetScroll(); ns:ShowHub("instances") end }
     end
   end
+  -- (nom pas encore donné par le jeu : la page se redessine quand il arrive ; 24/12/2026, « Howler's Furs » restait en anglais)
+  local bestName, _, bestLink = false, nil, nil
+  if best then bestName, _, bestLink = itemName(best.id); if not bestLink then ns._heroWait = "reals" end end
   ns._Hero({ icon = icon, over = ns.FrEn("Ta bourse", "Your purse"), title = (max and have .. " / " .. max or tostring(have)) .. " " .. ns.FrEn("Réaux", "Reals"), pct = max and have / max * 100 or nil,
-    line = best and (ns.Tr("Ta meilleure amélioration") .. " : " .. (itemName(best.id) or "?")) or ns.Tr("Rien de mieux que ton équipement"),
+    line = best and (ns.Tr("Ta meilleure amélioration") .. " : " .. (bestName or "?")) or ns.Tr("Rien de mieux que ton équipement"),
     todo = best and (have >= best.cost and ns.FrEn("tu peux l'acheter", "you can buy it") or string.format(ns.FrEn("encore %d", "%d to go"), best.cost - have)) or "",
     stats = { { done, "Reçus aujourd'hui" }, { left, "Encore possibles aujourd'hui", left > 0 and GOLD_T or nil }, { best and best.cost or "—", ns.FrEn("Prix de ta cible", "Price of your target") } },
     head = ns.FrEn("Où en gagner aujourd'hui", "Where to earn some today"), rows = rows, none = ns.FrEn("Tous les boss d'aujourd'hui t'ont donné leur Réal.", "Every boss already gave you today's Real.") })
