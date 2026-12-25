@@ -275,7 +275,8 @@ end
 -- bénéfice par objet, p = composants, v = prix de vente, dep, via, unsure, recipe } }. Toutes les recettes connues de tes
 -- personnages ; refait au plus toutes les 20 s, ou après une nouvelle lecture des prix.
 local grade
-local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet, au départ (Réglages › Hôtel des ventes)
+local PROFIT_MIN = 10000 -- une pièce d'or au moins par objet, au départ (26/12/2026 ; avant : une pièce d'argent, la liste
+-- se remplissait de fabrications à quelques pièces d'argent). Réglages › Hôtel des ventes
 function ns.ProfitMin() return math.max(1, tonumber(ns:Confort("profitMin")) or PROFIT_MIN) end
 local profits = { t = -1e9 }
 function ns._ProfitsReset() profits.t = -1e9 end

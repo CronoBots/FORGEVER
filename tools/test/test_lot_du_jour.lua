@@ -5,6 +5,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local function clean(s) return (tostring(s or ""):gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 ns.charKey = "Drakotan-"
+ns:SetConfort("profitMin", 100) -- (calcul vérifié avec un petit minimum ; au départ : 1 pièce d'or)
 -- Deux recettes de test qui prennent la même matière (2772), une troisième à temps de recharge (étoffe lunaire, 18560)
 ns.db.crafts = {
   [7915] = { n = "Heaume test", p = "Forge", m = 1, r = { [2772] = 2 }, by = { ["Drakotan-"] = true } },

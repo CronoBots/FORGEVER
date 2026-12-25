@@ -45,7 +45,7 @@ ns.ConfortDefine("hv", "Hôtel des ventes", {
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
   -- Fabriquer pour revendre (onglet de l'HV, Métiers › Coûts et bénéfices) : sous ce bénéfice par objet, la recette n'y est pas
-  { key = "profitMin", label = "Bénéfice minimum pour revendre", desc = "Par objet fabriqué. En dessous, la recette ne compte pas parmi celles qui rapportent.", kind = "choice", def = 100,
+  { key = "profitMin", label = "Bénéfice minimum pour revendre", desc = "Par objet fabriqué. En dessous, la recette ne compte pas parmi celles qui rapportent.", kind = "choice", def = 10000,
     options = { { 100, "1 pièce d'argent" }, { 1000, "10 pièces d'argent" }, { 5000, "50 pièces d'argent" }, { 10000, "1 pièce d'or" }, { 50000, "5 pièces d'or" } } },
   -- Aucun autre addon n'est nommé devant le joueur (12/12/2026) : un seul choix pour les addons d'enchères installés
   -- (« auctionator » et « tsm » d'avant deviennent « other », voir plus bas et ns:AHPriceInfo)

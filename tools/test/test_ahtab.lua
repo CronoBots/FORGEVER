@@ -622,12 +622,14 @@ D.t = (D.t or 0) + 1
 ns.db.ahDuration, ns.db.ahDepRate = 3, nil
 local realDep = C_AuctionHouse.CalculateCommodityDeposit
 C_AuctionHouse.CalculateCommodityDeposit = function() return nil end -- (le jeu ne répond pas)
+check("bénéfice minimum : 1 pièce d'or au départ", ns:Confort("profitMin") == 10000 and ns.ProfitMin() == 10000)
+ns:SetConfort("profitMin", 100)
 local ps = ns:CraftProfits()
 check("dépôt sans tarif du jeu : 60 % du prix marchand pour 24 h", ns:AHDepositFor(90001) == 600)
 check("bénéfice : 20000 - 5 % - 600 de dépôt - 200 de composants", ps[1] and ps[1].id == 90001 and math.abs(ps[1].g - 18200) <= 1 and ps[1].p == 200 and ps[1].dep == 600)
 check("rien à l'HV mais le marchand paie plus que les composants : gain sûr, sans dépôt", ps[2] and ps[2].id == 90004 and ps[2].via == "vendor" and ps[2].g == 200 and ps[2].dep == 0)
 -- Bénéfice minimum au choix : à 1 pièce d'or, le gain de 2 pièces d'argent au marchand ne compte plus
-check("bénéfice minimum : 1 pièce d'argent au départ", ns:Confort("profitMin") == 100 and #ps == 2)
+check("à 1 pièce d'argent : les deux recettes", #ps == 2)
 ns:SetConfort("profitMin", 10000)
 ps = ns:CraftProfits()
 check("1 pièce d'or : seule la recette qui rapporte assez reste", #ps == 1 and ps[1].id == 90001, #ps)
