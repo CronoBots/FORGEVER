@@ -1267,6 +1267,10 @@ local function buildDetail(f)
   p.tags, p.lines = {}, {}
   -- Composants d'un bonus à poser : en-tête, aide des clics, pied (prix), lignes cliquables (créées à la demande)
   p.matRows = {}
+  -- Artisans de la guilde qui savent poser le bonus : lignes cliquables (message privé prêt), créées à la demande
+  p.whoRows = {}
+  p.whoHead = text(p, "GameFontHighlight", 12); p.whoHead:Hide()
+  p.whoHint = text(p, "GameFontHighlightSmall", 10); p.whoHint:SetJustifyH("RIGHT"); p.whoHint:Hide()
   p.matHead = text(p, "GameFontHighlight", 12); p.matHead:Hide()
   p.matHint = text(p, "GameFontHighlightSmall", 10); p.matHint:SetJustifyH("RIGHT"); p.matHint:Hide()
   p.matFoot = text(p, "GameFontHighlightSmall", 11); p.matFoot:SetWidth(DETAIL_W - 36); p.matFoot:SetWordWrap(false); p.matFoot:Hide()
@@ -1378,6 +1382,8 @@ function HX.bestRows(p, list, y, limit)
 end
 local function hideMats(p)
   for _, r in ipairs(rawget(p, "bestRows") or {}) do r:Hide() end
+  for _, r in ipairs(p.whoRows) do r:Hide(); r.who = nil end
+  p.whoHead:Hide(); p.whoHint:Hide()
   for _, r in ipairs(p.matRows) do r:Hide(); r.mat = nil end
   p.matHead:Hide(); p.matHint:Hide(); p.matFoot:Hide()
 end
@@ -1428,6 +1434,63 @@ local function drawMats(p, kv, y, limit)
   return y - 4
 end
 ns._DrawDetailMats = drawMats
+-- Artisans de la guilde : en ligne d'abord (point vert), un clic prépare le message privé. kv.people = { list, text }
+-- (dans un bloc : le fichier est à la limite des 200 variables locales de Lua)
+do
+local WHO_MAX = 4
+local function whoOnEnter(self)
+  self.hl:Show()
+  local w = self.who
+  if not w then return end
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+  GameTooltip:SetText(w.name, 1, 1, 1)
+  ns.TrAdd(GameTooltip, w.online and ns.FrEn("En ligne", "Online") or ns.FrEn("Hors ligne : il lira ton message à son retour seulement s'il est connecté", "Offline: a private message only reaches a connected player"), w.online and 0.3 or 0.6, w.online and 1 or 0.6, w.online and 0.4 or 0.6)
+  ns.TrAdd(GameTooltip, ns.FrEn("Clic : préparer un message privé. Rien ne part sans Entrée.", "Click: prepare a private message. Nothing is sent until you press Enter."), 0.5, 0.5, 0.5)
+  GameTooltip:Show()
+end
+local function whoOnLeave(self) self.hl:Hide(); GameTooltip:Hide() end
+local function whoOnClick(self)
+  local w = self.who
+  if w and ns.WhisperReady then ns.WhisperReady(w.raw or w.name, self.ask or "") end
+end
+function HX.people(p, kv, y, limit)
+  local s = skin()
+  local list = kv.people.list
+  if #list == 0 or (limit and y - 18 - MAT_H < limit) then return y end
+  p.whoHead:ClearAllPoints(); p.whoHead:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y)
+  p.whoHead:SetText("|cffffd100" .. ns.FrEn("Dans ta guilde, sait le poser", "In your guild, can do it") .. "|r"); p.whoHead:Show()
+  p.whoHint:ClearAllPoints(); p.whoHint:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y - 1)
+  p.whoHint:SetText(ns.FrEn("clic : lui écrire", "click: write to them")); p.whoHint:SetTextColor(rgb(s.muted)); p.whoHint:Show()
+  y = y - 18
+  local n = math.min(#list, WHO_MAX)
+  local fit = limit and math.floor((y - limit) / MAT_H) or n
+  for i = 1, math.min(n, math.max(0, fit)) do
+    local w = list[i]
+    local r = p.whoRows[i]
+    if not r then
+      r = CreateFrame("Button", nil, p)
+      r:SetHeight(MAT_H)
+      r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetTexture(WHITE); r.hl:SetAllPoints(r); r.hl:SetVertexColor(1, 1, 1, 0.07); r.hl:Hide()
+      r.count = text(r, "GameFontHighlight", 11); r.count:SetPoint("RIGHT", r, "RIGHT", -4, 0); r.count:SetJustifyH("RIGHT")
+      r.name = text(r, "GameFontHighlight", 12); r.name:SetPoint("LEFT", r, "LEFT", 6, 0); r.name:SetPoint("RIGHT", r.count, "LEFT", -8, 0)
+      r.name:SetWordWrap(false)
+      r:SetScript("OnEnter", whoOnEnter); r:SetScript("OnLeave", whoOnLeave); r:SetScript("OnClick", whoOnClick)
+      p.whoRows[i] = r
+    end
+    r.who, r.ask = w, kv.people.text
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
+    r.name:SetText((w.online and "|cff4dff66●|r " or "|cff707070●|r ") .. w.name); r.name:SetTextColor(rgb(w.online and s.text or s.muted))
+    r.count:SetText(w.online and ("|cff4dff66" .. ns.FrEn("en ligne", "online") .. "|r") or ns.FrEn("hors ligne", "offline")); r.count:SetTextColor(rgb(s.muted))
+    r:Show()
+    y = y - MAT_H
+  end
+  if #list > n then
+    -- (les autres : même métier, pas plus utiles à lister ; le nombre suffit)
+    p.whoHint:SetText(string.format(ns.FrEn("et %d autres · clic : lui écrire", "and %d more · click: write to them"), #list - n))
+  end
+  return y - 4
+end
+end
 
 -- info : { icon, name, q, nameColor, kind, tags = { { texte, couleur } }, lines = { { libellé, valeur, couleur, mats = … } }, primary = { texte, fn }, secondary = { … } }
 local function setDetail(info)
@@ -1523,6 +1586,7 @@ local function setDetail(info)
     y = y - math.max(20, hgt + 8)
     -- Composants du bloc (icône, quantité, clic → hôtel des ventes), sous son texte
     if kv.best and not cut then y = HX.bestRows(p, kv.best, y + hgt + 4, limit) end
+    if kv.people and not cut then y = HX.people(p, kv, y + 2, limit) end
     if kv.mats and not cut then y = drawMats(p, kv, y + 2, limit) end
   end
   if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
@@ -3253,9 +3317,10 @@ local function slotDetail(slot)
       end
       -- Un seul conseil : le meilleur si quelqu'un chez toi peut le faire (ou recette simple), sinon le plus facile
       local pick = ns:EnchantPick(x)
-      local v = ench(pick, OK, generic) .. how(pick)
-      local okT, trust = pcall(ns.EnchantTrust, ns, pick, slot, link)
-      if okT and ns.isStr(trust) then v = v .. "\n" .. G .. trust .. "|r" end
+      -- Artisans de la guilde : une ligne cliquable chacun (plus bas), à la place de la phrase « Guilde : … »
+      local okM, makers = pcall(ns.EnchantMakers, ns, pick)
+      makers = okM and type(makers) == "table" and makers or {}
+      local v = ench(pick, OK, generic) .. (#makers > 0 and "" or how(pick))
       -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
       local mats = {}
       local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
@@ -3275,8 +3340,32 @@ local function slotDetail(slot)
         end
         rows[#rows + 1] = { id = r.id, n = r.n, have = have }
       end
+      -- Message privé prêt pour l'artisan : ce qu'il te manque encore, ou « j'ai les composants »
+      local lacking = {}
+      for _, r in ipairs(rows) do
+        if r.have < r.n then lacking[#lacking + 1] = (r.n - r.have) .. " × " .. tostring((itemName(r.id))) end
+      end
+      local okA, ask = pcall(ns.EnchantAskText, ns, pick, lacking)
       info.lines[#info.lines + 1] = { "À faire", v, block = true, mats = #rows > 0 and rows or nil, matsAll = all,
-        matsCost = (not all and cost > 0) and cost or nil, matsUnknown = unknown }
+        matsCost = (not all and cost > 0) and cost or nil, matsUnknown = unknown,
+        people = #makers > 0 and { list = makers, text = okA and ask or "" } or nil }
+      -- Liste de courses : l'y mettre ; déjà dedans, l'ouvrir (à l'hôtel des ventes s'il est ouvert, pour acheter)
+      local okS, spell = pcall(ns.EnchantRecipeSpell, ns, pick)
+      if okS and spell and #rows > 0 then
+        if ns:CraftListGet(spell) > 0 then
+          if ns:IsAHOpen() and ns.AHShowCraftList then
+            info.third = { ns.FrEn("Acheter mes courses à l'HV", "Buy my shopping list at the AH"), function() ns.AHShowCraftList() end }
+          else
+            info.third = { ns.FrEn("Voir mes courses", "See my shopping list"), function() ns:OpenCraftList() end }
+          end
+        elseif not all then
+          info.third = { ns.FrEn("Ajouter à mes courses", "Add to my shopping list"), function()
+            ns:CraftListAdd(spell, 1)
+            ns.Notice(ns:EnchantName(pick) .. ns.FrEn(" : ajouté à ta liste de courses.", ": added to your shopping list."))
+            ns:RefreshHub()
+          end }
+        end
+      end
     elseif (x.curId or 0) > 0 then
       -- Bonus réellement posé sur la pièce (nom inconnu de la base : « Bonus appliqué »)
       local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")

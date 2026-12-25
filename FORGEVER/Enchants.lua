@@ -459,6 +459,72 @@ local function access(e)
   return { r = r, me = me, alts = alts, guild = guild, easy = easy and true or false }
 end
 
+-- Recette à mettre dans la liste de courses pour cet enchantement (nil : pas de recette connue, rien à fabriquer)
+function ns:EnchantRecipeSpell(e)
+  if not e then return nil end
+  local r = recipeOf(e)
+  for _, s in ipairs({ r and r.spell or false, e.spell or false }) do
+    if s and self.RecipeBySpell and self:RecipeBySpell(s) then return s end
+  end
+end
+-- Les membres de la guilde qui savent le poser : { { name = prénom, raw = nom pour lui écrire, online = vrai/faux } },
+-- ceux en ligne d'abord (25/12/2026, « contacter le membre de la guilde qui peut le réaliser »)
+function ns:EnchantMakers(e)
+  if not e then return {} end
+  local _, _, guild = whoKnows(e, recipeOf(e))
+  local okR, roster = pcall(self.GuildRoster, self)
+  local byShort = {}
+  for full, m in pairs(okR and type(roster) == "table" and roster or {}) do
+    byShort[tostring(full):match("^[^%-]+") or full] = m
+  end
+  local out, seen = {}, {}
+  for _, name in ipairs(guild) do
+    if not seen[name] then
+      seen[name] = true
+      local m = byShort[name]
+      out[#out + 1] = { name = name, raw = m and ns.isStr(m.raw) and m.raw or name, online = m and m.online and true or false }
+    end
+  end
+  table.sort(out, function(a, b) if a.online ~= b.online then return a.online end return a.name < b.name end)
+  return out
+end
+-- Message privé prêt pour un artisan : ce que tu demandes, et si tu as les composants. Rien ne part sans Entrée.
+function ns:EnchantAskText(e, missing)
+  local name = self:EnchantName(e)
+  local okL, link = pcall(function()
+    local s = self:EnchantRecipeSpell(e)
+    local f = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+    return s and f and f(s)
+  end)
+  local what = okL and ns.isStr(link) and link ~= "" and link or name
+  if missing and #missing > 0 then
+    local t = {}
+    for i = 1, math.min(3, #missing) do t[i] = missing[i] end
+    return string.format(ns.FrEn("Bonjour, peux-tu me poser %s ? Il me manque encore : %s.", "Hi, could you put %s on my gear? I still need: %s."), what, table.concat(t, ", "))
+  end
+  return string.format(ns.FrEn("Bonjour, peux-tu me poser %s ? J'ai les composants.", "Hi, could you put %s on my gear? I have the materials."), what)
+end
+-- Tous les enchantements conseillés qui manquent, dans la liste de courses ; rend combien de recettes ont été ajoutées
+function ns:EnchantsToCraftList()
+  local want = {}
+  local ok, adv = pcall(self.EnchantAdvice, self)
+  for _, x in ipairs(ok and adv or {}) do
+    if x.status == "missing" or x.status == "better" then
+      local pick = self:EnchantPick(x)
+      local s = pick and self:EnchantRecipeSpell(pick)
+      if s then want[s] = (want[s] or 0) + 1 end
+    end
+  end
+  local added = 0
+  for s, n in pairs(want) do
+    if self:CraftListGet(s) < n then
+      if self:CraftListGet(s) == 0 then added = added + 1 end
+      self:CraftListSet(s, n)
+    end
+  end
+  return added
+end
+
 -- Texte court « comment l'avoir » (une ligne) ; easy = quelqu'un de chez toi le fait ou la recette est simple à avoir
 function ns:EnchantHowTo(e)
   if not e then return nil end

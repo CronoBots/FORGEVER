@@ -653,7 +653,9 @@ local function buyRows()
         local dear = f and e.max and f.p > e.max
         objects = objects + 1
         if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known and not asking[x.kt] then miss = miss + 1 end
-        out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or ""), f and M(f.p) or "—",
+        -- (plusieurs à acheter : ce que la ligne coûte en tout, à côté du prix à l'unité)
+        out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or "")
+          .. (f and (e.q or 1) > 1 and not dear and (" · " .. ns.FrEn("en tout ", "total ") .. M(f.p * (e.q or 1))) or ""), f and M(f.p) or "—",
           dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and not asking[x.kt] and "pas en vente" or ""),
           dear and RED_RGB or f and e.max and GREEN_RGB or known and not f and DIM_RGB or nil, function() pick(x) end,
           remove, not l.craft and { e.max and ("Ton prix maximum : " .. MT(e.max)) or "Pour fixer un prix maximum : choisis-le, puis « Prix max »", "Clic droit : retirer de la liste" } or nil)
@@ -676,6 +678,12 @@ local function buyRows()
     end
     if known and objects > 0 then
       S.foot = "Toute la liste : environ " .. M(total) .. (miss > 0 and (" · " .. plural(miss, "introuvable")) or "") .. (over > 0 and (" · " .. plural(over, "trop cher", "trop chers")) or "")
+      -- Ton or en face du total : assez, ou combien il manque
+      local okG, gold = pcall(GetMoney)
+      if okG and ns.isNum(gold) and total > 0 then
+        S.foot = S.foot .. " · " .. (gold >= total and ns.FrEn("tu as ", "you have ") .. M(gold)
+          or "|cffff6060" .. ns.FrEn("il te manque ", "you are short ") .. M(total - gold) .. "|r")
+      end
     end
     return out, l.craft and "Rien à acheter : ajoute des recettes à ta liste de courses, page Métiers."
       or "Liste vide. Cherche un objet, puis clique sur « Ajouter à une liste »."
@@ -2176,6 +2184,17 @@ end
 -- la recherche est partie. Rien n'est demandé à la fenêtre de Blizzard (voir ns:SearchAH, Auction.lua).
 -- want = { id, suf } : la ligne de cet objet (et de cette variante « … de l'aigle ») est choisie dès la réponse ; l'achat
 -- reste à ton clic sur « Acheter », puis sur « Confirmer ».
+-- Ta liste de courses ouverte dans « Acheter » (depuis la page Équipement : enchantements à poser)
+function ns.AHShowCraftList()
+  if not ns:IsAHOpen() then return false end
+  if not panel then ns:AttachAHTab() end
+  if not (panel and panel.left) then return false end
+  if not panel:IsShown() then showPanel(true) end
+  if S.view ~= "buy" then setView("buy") end
+  S.sel = nil
+  openList(craftList())
+  return true
+end
 function ns.AHTabFind(q, want)
   q = strtrim(q or "")
   if q == "" or not ns:IsAHOpen() then return false end

@@ -294,6 +294,16 @@ typed(P.left.search, "")
 local k0 = sent("keys")
 click(find("Couture"))
 check("liste ouverte : tous ses prix en une demande, total affiché", sent("keys") == k0 + 1 and find("Étoffe").right._text == ns.MoneyShort(50) and P.left.foot._text:find("Toute la liste", 1, true))
+-- (25/12/2026) le total de la ligne, et ton or en face du total de la liste
+check("liste : ce que la ligne coûte en tout", (find("Étoffe").sub._text or ""):find("en tout " .. ns.MoneyShort(60 * 50), 1, true) ~= nil, find("Étoffe").sub._text)
+do
+  local g = GOLD
+  GOLD = 60 * 50 + 1; ns._AHSetView("buy"); RunTimers()
+  check("liste : assez d'or, « tu as … »", P.left.foot._text:find("tu as ", 1, true) ~= nil, P.left.foot._text)
+  GOLD = 100; ns._AHSetView("buy"); RunTimers()
+  check("liste : pas assez d'or, ce qu'il manque", P.left.foot._text:find("il te manque " .. ns.MoneyShort(60 * 50 - 100), 1, true) ~= nil, P.left.foot._text)
+  GOLD = g; ns._AHSetView("buy"); RunTimers()
+end
 click(find("Étoffe"))
 check("objet de la liste : sa quantité est reprise", P.form.qty:Num() == 60 and P.form.total._text:find(ns.MoneyText(20 * 50 + 40 * 52), 1, true))
 local txt = ns._AHListText({ name = "Raid", items = { { id = 2589, q = 60 }, { id = 15267, suf = 77, q = 1 } } })

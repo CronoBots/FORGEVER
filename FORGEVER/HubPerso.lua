@@ -43,6 +43,15 @@ local function gearSummary()
     primary = { "Voir les BiS", function() hub.filterSlot = false; ns:ShowHub("upgrades") end },
     secondary = { "Équiper le meilleur", function() ns:EquipBest() end },
   }
+  -- Tous les enchantements qui manquent, d'un coup dans la liste de courses (25/12/2026)
+  if #miss + #better > 0 and ns.EnchantsToCraftList then
+    info.third = { ns.FrEn("Enchantements : tout dans mes courses", "Enchants: all to my shopping list"), function()
+      local n = ns:EnchantsToCraftList()
+      ns.Notice(n > 0 and string.format(ns.FrEn("%d enchantement(s) ajouté(s) à ta liste de courses.", "%d enchant(s) added to your shopping list."), n)
+        or ns.FrEn("Tout est déjà dans ta liste de courses.", "Everything is already in your shopping list."))
+      if ns:IsAHOpen() and ns.AHShowCraftList then ns.AHShowCraftList() elseif ns.OpenCraftList then ns:OpenCraftList() end
+    end }
+  end
   setDetail(info)
 end
 ns._GearSummary = gearSummary
