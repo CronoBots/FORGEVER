@@ -214,6 +214,12 @@ function ns.PvPOwned(id)
   local locs, from = epicsWorn()
   if loc and locs[flat(loc)] or fam and from[flat(d.loc) .. ":" .. fam] then return "epic" end
 end
+-- Acheté une fois pour toutes ? Une potion ou un bandage encore dans tes sacs se rachète : son prix reste utile.
+function ns.PvPOwnedOnce(id)
+  if ns.PvPOwned(id) ~= "have" then return false end
+  local ok, n = pcall(function() return C_Item.GetItemMaxStackSizeByID(id) end)
+  return not (ok and ns.isNum(n) and n > 1)
+end
 -- Les huit sceaux : { id, loc, honor }
 function ns.PvPSeals()
   local t = {}
@@ -317,7 +323,7 @@ ns._PvPCostText = costText
 -- Le détail : une ligne par chose à farmer, avec ce qui manque
 function ns.PvPCostLines(d, other)
   local c = ns.PvPCost(d, other)
-  if not c or (not other and ns.PvPOwned(d.id) == "have") then return nil end -- (déjà à toi : plus rien à farmer)
+  if not c or (not other and ns.PvPOwnedOnce(d.id)) then return nil end -- (déjà à toi : plus rien à farmer)
   if not (c.honor or c.marks) then
     return { c.raw or ns.FrEn("Prix pas encore relevé : ouvre une fois le vendeur JcJ, il sera gardé.", "Price not read yet: open the PvP vendor once, it will be kept.") }
   end
@@ -438,7 +444,7 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, _, _, page)
   local d = id and ns.DBItem(id)
   local p = d and ns.PvPCost(d)
   if not (p and (p.honor or p.raw)) then return end -- (prix inconnu : rien dans l'infobulle)
-  if not ns:PlanForKey() and ns.PvPOwned(id) == "have" then return end -- (déjà à toi : son prix ne sert plus)
+  if not ns:PlanForKey() and ns.PvPOwnedOnce(id) then return end -- (déjà à toi : son prix ne sert plus)
   local c = ns.PvPCostShort(d)
   -- Sur une page de l'addon, la ligne « rang 13 requis, tu es rang 11 » n'est pas dans l'infobulle : le rang va avec le prix
   local need = ns:PvPRankRequired(d)

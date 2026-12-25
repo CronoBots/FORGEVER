@@ -299,8 +299,10 @@ local function oneLine(list)
       return a < b
     end)
     g.npc = g.npcs[1]
-    g.boss, g.varies = 0, chance(g.npcs[1]) ~= chance(g.npcs[#g.npcs])
+    g.boss = 0
     for _, n in ipairs(g.npcs) do if ns.NpcName(n) then g.boss = g.boss + 1 end end
+    -- (« jusqu'à » parle des boss comptés sur la ligne, rangés en tête : pas des monstres ordinaires qui suivent)
+    g.varies = chance(g.npcs[1]) ~= chance(g.npcs[g.boss > 0 and g.boss or #g.npcs])
   end
   return out
 end

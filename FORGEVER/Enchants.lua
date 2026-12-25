@@ -241,6 +241,9 @@ function ns:EnchantAdvice()
       -- (liste JcJ : l'enchantement JcJ se conseille aussi à la place d'un enchantement à effet, Vitesse mineure comprise)
       local pvp = not aimed and self:PvPEnchant(slot, link)
       if aimed then status = curId == we.effect and "ok" or curId == 0 and "missing" or "better"
+      -- (épaules de la liste JcJ : personne ne l'a encore vu en vente dans Forever. Posé, il est reconnu ; absent, la case
+      -- reste comme avant, ni « à poser » ni « mieux possible ». Il se lit dans « Tous les enchantements ».)
+      elseif pvp and slot == 3 and curId ~= pvp.effect then status = curId == 0 and "none" or "proc"
       elseif pvp then status = curId == pvp.effect and "ok" or curId == 0 and "missing" or "better"
       elseif curId > 0 and (ns.PROC_ENCHANTS[curId] or unmeasured) then status = "proc"
       elseif curId == 0 then status = best and "missing" or "none"
@@ -322,8 +325,6 @@ function ns:EnchantBoxInfo(slot, link, x)
     if better then
       local okL, more = pcall(howLines, self, x.best, "Mieux possible : ")
       for _, l in ipairs(okL and more or {}) do lines[#lines + 1] = l end
-      local okT, trust = pcall(self.EnchantTrust, self, x.best, slot, link)
-      if okT and ns.isStr(trust) then lines[#lines + 1] = "|cff9a9a9a" .. trust .. "|r" end
     end
     return { icon = enchIcon(en) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
       title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best", top = x and x.top or false,
@@ -337,8 +338,6 @@ function ns:EnchantBoxInfo(slot, link, x)
       local okL, l = pcall(howLines, self, pick, "À poser : ")
       lines = okL and l or {}
       if pick ~= x.best then lines[#lines + 1] = "Le meilleur, plus dur à avoir : " .. self:EnchantName(x.best) end
-      local okT, trust = pcall(self.EnchantTrust, self, pick, slot, link)
-      if okT and ns.isStr(trust) then lines[#lines + 1] = "|cff9a9a9a" .. trust .. "|r" end
     end
     return { plus = true, icon = pick and enchIcon(pick) or nil, state = "missing",
       title = "Sans " .. ((okW and w) or "enchantement"), sub = #lines > 0 and table.concat(lines, "\n") or nil }

@@ -41,6 +41,7 @@ ns._b36 = b36
 ---------------------------------------------------------------------------
 -- Prix gardés : AHData(true).guild[objet] = { p = prix, t = heure où il a été lu, by = qui l'a lu }
 ---------------------------------------------------------------------------
+local knownCount = setmetatable({}, { __mode = "k" }) -- [table des prix] = { n = nombre de prix connus, at = heure du compte }
 local function store()
   if not (ns.db and ns.AHData) then return nil end
   local d = ns:AHData(true)
@@ -218,8 +219,14 @@ function ns:GuildAHMessage(sender, payload)
   if not g then return end
   local by = ns.GuildClean and ns.GuildClean(sender, 60) or sender
   local now, n = time(), 0
-  local known = 0
-  for _ in pairs(g) do known = known + 1 end
+  -- (compté une fois par minute au plus : un envoi complet arrive en centaines de messages)
+  local kc = knownCount[g]
+  if not kc or now - kc.at > 60 then
+    kc = { n = 0, at = now }
+    for _ in pairs(g) do kc.n = kc.n + 1 end
+    knownCount[g] = kc
+  end
+  local known = kc.n
   for a, b, c in list:gmatch("(%w+)%.(%w+)%.(%w+)") do
     n = n + 1
     if n > 2 * BATCH then break end
@@ -229,7 +236,7 @@ function ns:GuildAHMessage(sender, payload)
       local e = g[id]
       if (not e or t > (e.t or 0)) and id == math.floor(id) and not farFromMine(d, id, p)
         and (e or (known < MAX_KNOWN and not unknownItem(id))) then
-        if not e then known = known + 1 end
+        if not e then known = known + 1; kc.n = known end
         g[id] = { p = p, t = t, by = by }
       end
     end

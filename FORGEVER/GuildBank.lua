@@ -187,9 +187,14 @@ local contentSig, shareTime
 local SAME_FOR = 5 * 86400
 
 -- Contenu déjà connu d'un onglet qu'on ne peut pas lire : repris tel quel, compté dans « items ». Faux s'il n'y a rien.
+-- Gardé sept jours au plus sans qu'un membre qui voit l'onglet le renvoie : un onglet qu'un officier a cessé de partager
+-- pendant ton absence ne reste pas chez toi pour toujours (le retrait ne t'était jamais arrivé).
+local KEEP_FOR = 7 * 86400
 local function keepKnown(L, prev, items)
   if not (prev and not prev.hidden and not prev.missing and next(prev.slots or {})) then return false end
-  L.kept = true
+  local since = tonumber(prev.since) or time()
+  if time() - since > KEEP_FOR then return false end
+  L.kept, L.since = true, since
   for slot, v in pairs(prev.slots) do
     L.slots[slot] = v
     local id, cnt = tostring(v):match("^(%d+):(%d+)$")

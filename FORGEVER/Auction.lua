@@ -427,7 +427,15 @@ local function finish(data, count, rows, low, complete, cut)
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
   -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
   if ns.RefreshHub then ns:RefreshHub("ah") end
-  if count > 0 and rows and #rows > 0 then ns:AHFindDeals(rows, data, cut) end
+  if count > 0 and rows and #rows > 0 then
+    -- (lecture interrompue : les bonnes affaires d'une partie de l'hôtel des ventes ne remplacent pas une liste plus longue)
+    local old = data.deals
+    ns:AHFindDeals(rows, data, cut)
+    local new = data.deals
+    if not complete and type(old) == "table" and type(old.list) == "table" and (type(new) ~= "table" or type(new.list) ~= "table" or #old.list > #new.list) then
+      data.deals = old
+    end
+  end
   if count > 0 then ns:AHOwnCheck(rows, data) end
 end
 

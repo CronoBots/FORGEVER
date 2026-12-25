@@ -83,7 +83,7 @@ jobs:
           # Envoi déjà tenté sans release au bout : le zip est peut-être déjà sur CurseForge
           marque=$(git ls-remote origin "refs/envois/v$v") || { echo "Marques d'envoi illisibles : publication annulée."; exit 1; }
           if [ -n "$marque" ] && [ "$RENVOYER" != "true" ]; then
-            stop "Un envoi de v$v a déjà été tenté et n'a pas fini : le zip est peut-être déjà sur CurseForge. Regarde la liste des fichiers là-bas ; s'il n'y est pas, relance avec la case « Renvoyer » (Actions > Publication CurseForge > Run workflow)."
+            stop "Un envoi de v$v a déjà été tenté et n'a pas fini : le zip est peut-être déjà sur CurseForge. Regarde la liste des fichiers là-bas ; s'il n'y est pas, relance avec la case « Renvoyer » (Actions > Publication CurseForge > Run workflow), ou retire la marque depuis le PC (git push origin :refs/envois/v$v) puis repousse l'étiquette."
           fi
           # Une publication par jour au plus (jour de Paris) : la dernière release publiée ne doit pas dater d'aujourd'hui.
           # Liste illisible : on ne publie pas.

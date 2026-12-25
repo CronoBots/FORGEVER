@@ -433,7 +433,8 @@ function ns.GroupActivitiesOf(zid)
   table.sort(out)
   return out
 end
-local pendingZid, showHooked
+local pendingZid, pendingAt, showHooked
+local PENDING_FOR = 60 -- (secondes : une demande plus vieille est oubliée, la fenêtre ouverte plus tard ne cherche rien)
 local function searchNow(zid)
   if ns.Restricted() then return false end
   local acts = ns.GroupActivitiesOf(zid)
@@ -455,7 +456,8 @@ local function hookShow()
   showHooked = true
   f:HookScript("OnShow", function()
     local z = pendingZid
-    pendingZid = nil
+    if z and pendingAt and GetTime() - pendingAt > PENDING_FOR then z = nil end
+    pendingZid, pendingAt = nil, nil
     if z then C_Timer.After(0.2, function() searchOrSay(z) end) end
   end)
 end
@@ -464,7 +466,7 @@ function ns.SearchGroupFor(zid)
   if #ns.GroupActivitiesOf(zid) == 0 then return false end
   local f = browse()
   if f and f:IsShown() then return searchOrSay(zid) end
-  pendingZid = zid
+  pendingZid, pendingAt = zid, GetTime()
   hookShow()
   ns.Notice(string.format(ns.Tr("Ouvre la recherche de groupe du jeu (touche %s) : elle cherchera %s."),
     (GetBindingKey and GetBindingKey("TOGGLELFGPARENT")) or "I", ns.InstanceName(zid)))

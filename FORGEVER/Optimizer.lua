@@ -13,14 +13,15 @@ end
 -- En combat, l'infobulle peut écrire en rouge ce qui ne se fait pas à cet instant (ConfortSacsIcones.lua) : ce rouge-là
 -- n'est pas gardé, et les sacs sont relus à la fin du combat (25/12/2026).
 local unusable, redInCombat = {}, false
+local redNow = {} -- (refus vus pendant ce combat : gardés jusqu'à sa fin seulement, pour ne pas relire l'infobulle à chaque butin)
 function ns:CanUseBagItem(bag, slot, link)
   self._usable = self._usable or {}
   if link and self._usable[link] then return true end
-  if link and unusable[link] then return false end
+  if link and (unusable[link] or redNow[link]) then return false end
   local ok = self:CanUseBagItemRaw(bag, slot)
   if link then
     if ok then self._usable[link] = true
-    elseif InCombatLockdown and InCombatLockdown() then redInCombat = true
+    elseif InCombatLockdown and InCombatLockdown() then redInCombat = true; redNow[link] = true
     else unusable[link] = true end
   end
   return ok
@@ -31,6 +32,7 @@ do
   pcall(f.RegisterEvent, f, "PLAYER_REGEN_ENABLED")
   f:SetScript("OnEvent", function(_, event)
     if event ~= "PLAYER_REGEN_ENABLED" then wipe(unusable) return end
+    wipe(redNow)
     if not redInCombat then return end
     redInCombat = false
     if not ns.db then return end

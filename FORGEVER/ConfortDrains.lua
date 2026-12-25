@@ -343,6 +343,8 @@ end)
 local auras = CreateFrame("Frame")
 auras:SetScript("OnEvent", function(_, _, unit)
   if not on or secret(unit) or type(unit) ~= "string" then return end
+  -- (aucun de tes sorts en cours et rien d'affiché sur cette barre : rien à calculer, même avec vingt barres en raid)
+  if next(casts) == nil and not looks[unit] then return end
   if unit == "target" or unit:find("^nameplate") then look(unit) end
 end)
 ns.ConfortWhen("drainKill", function() if on then refresh() end end)

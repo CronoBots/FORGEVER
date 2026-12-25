@@ -143,7 +143,7 @@ try {
     $aEnvoyer = if (Git-Ok rev-parse --verify --quiet refs/remotes/origin/correction-pc) { Git-Compte 'origin/correction-pc..correction-pc' } else { Git-Compte 'origin/main..correction-pc' }
     $changes = @(git -c core.quotePath=false diff --name-only origin/main correction-pc)
     if ($LASTEXITCODE -ne 0) { throw 'liste des fichiers changés illisible' }
-    $proteges = @($changes | Where-Object { $_ -match '\.(toc|py|ps1|sh|bat|cmd|yml|yaml)$|^\.|^tools/test/wowmock\.lua$|^tools/errors/tache_pc/' })
+    $proteges = @($changes | Where-Object { $_ -match '\.(toc|py|ps1|sh|bat|cmd|yml|yaml)$|^\.|^tools/test/wowmock\.lua$|^tools/errors/tache_pc/|^tools/errors/lire_rapports\.lua$|(^|/)CLAUDE\.md$' })
     if (git status --porcelain) { $etat = 'ECHEC'; $envoi = 'changements pas enregistrés : rien envoyé' }
     elseif ($proteges.Count -gt 0) { $etat = 'ECHEC'; $envoi = "fichiers protégés modifiés ($($proteges -join ', ')) : rien envoyé"
       # (branche mise de côté : sinon tous les passages suivants seraient refusés pour la même raison)

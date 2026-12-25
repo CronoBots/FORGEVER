@@ -599,7 +599,8 @@ local function thank(guid, name, till)
   if not ns:ConfortOn("thanksBuff") then return end
   local t = now()
   till = till or t + THANK_WAIT
-  -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on attend la fin, trois minutes au plus)
+  -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on attend la fin, trois minutes au plus ;
+  -- ns.Restricted compte aussi le combat ordinaire)
   if ns.Restricted() or t - lastThank < THANK_GAP then
     if t < till then C_Timer.After(THANK_GAP, function() thank(guid, name, till) end) else thanked[guid] = nil end
     return
