@@ -301,7 +301,7 @@ P("tooltipBis", function()
     { "|cfff58cba" .. L("Paladin · Vindicte", "Paladin · Retribution") .. "|r", UNCO .. L("4e BiS", "4th BiS") .. "|r" } } }
 end)
 P("itemCounts", function()
-  return { kind = "tip", title = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r", lines = {
+  return { kind = "tip", title = WHITE_Q .. L("Etoffe runique", "Runecloth") .. "|r", lines = {
     G(L("Composant d'artisanat", "Crafting reagent")), HEAD,
     { L("Possédé (245)", "Owned (245)"), "|cffabd473Drakotan|r |cff9d9d9d" .. L("40 sacs", "40 bags") .. "|r  ·  |cfff58cbaJin'sora|r |cff9d9d9d" .. L("5 HV", "5 AH") .. "|r" },
     { " ", "|cff40c0ff" .. L("Banque de guilde", "Guild Bank") .. "|r |cff9d9d9d200|r" } } }
@@ -318,7 +318,7 @@ P("useQuest", function()
     { gold(L("Pour ta quête", "For your quest")), "|cff59ff73" .. L("Un don de laine", "A Donation of Wool") .. "|r" } } }
 end)
 P("useProf", function()
-  return { kind = "tip", title = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
+  return { kind = "tip", title = WHITE_Q .. L("Etoffe runique", "Runecloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
     HEAD,
     { gold(L("Sert en", "Used in")), "|cff59ff73" .. L("Couture", "Tailoring") .. "|r, |cffffffff" .. L("Secourisme", "First Aid") .. " (Jin'sora)|r" } } }
 end)
@@ -330,7 +330,7 @@ P("useCap", function()
     "|cff9a9a9a" .. L("Maj : 1 de plus", "Shift: 1 more") .. "|r" } }
 end)
 P("useNone", function()
-  return { kind = "tip", title = WHITE_Q .. L("Griffe émoussée", "Blunt Claw") .. "|r", lines = {
+  return { kind = "tip", title = WHITE_Q .. L("Croc de gorille ébréché", "Chipped Gorilla Tooth") .. "|r", lines = {
     G(L("Prix de vente : 4", "Sell price: 4") .. COIN_S), HEAD, soft(L("Aucun usage trouvé pour toi", "No use found for you")) } }
 end)
 P("useAlt", function()
@@ -443,41 +443,41 @@ end)
 
 -- Cases des sacs
 P("bagIlvl", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "63" }, { icon = I .. "INV_Sword_27", bl = "71" }, { icon = I .. "INV_Fabric_PurpleFire_01" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "63" }, { icon = I .. "INV_Sword_39", bl = "71" }, { icon = I .. "INV_Fabric_Linen_01" } },
     caption = L("Le niveau de l'objet, en bas à gauche des armes et des armures.", "The item level, at the bottom left of weapons and armour.") }
 end)
 P("bagGreyJunk", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bone_01", grey = true }, { icon = I .. "INV_Misc_Pelt_Wolf_01", grey = true }, { icon = I .. "INV_Potion_54" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Misc_MonsterClaw_04", grey = true }, { icon = I .. "INV_Misc_Pelt_Wolf_01", grey = true }, { icon = I .. "INV_Potion_54" } },
     caption = L("Ce qui part chez le marchand se voit tout de suite.", "What goes to the vendor stands out at once.") }
 end)
 P("bagUnusable", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Chest_Plate04", red = true }, { icon = I .. "INV_Scroll_03", red = true }, { icon = I .. "INV_Helmet_03" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Chest_Plate16", red = true }, { icon = I .. "INV_Scroll_03", red = true }, { icon = I .. "INV_Helmet_03" } },
     caption = L("En rouge : pas pour ta classe, ton niveau, ou recette déjà connue.", "In red: not for your class or level, or a recipe you know.") }
 end)
 P("bagFade", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bone_01" }, { icon = I .. "INV_Misc_Key_03", dim = true }, { icon = I .. "INV_Misc_Rune_01", dim = true } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Misc_MonsterClaw_04" }, { icon = I .. "INV_Misc_Key_03", dim = true }, { icon = I .. "INV_Misc_Rune_01", dim = true } },
     caption = L("Chez un marchand : ce qui ne se vend pas s'assombrit.", "At a vendor: what cannot be sold goes dark.") }
 end)
 P("bagSetMark", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Sword_27", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Potion_54" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Sword_39", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Potion_54" } },
     caption = L("Cadre bleu : la pièce fait partie d'un de tes ensembles.", "Blue frame: the piece belongs to one of your sets.") }
 end)
 P("bagBoE", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tr = "|cff8cd9ff" .. L("LqE", "BoE") .. "|r" }, { icon = I .. "INV_Sword_27" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tr = "|cff8cd9ff" .. L("LqE", "BoE") .. "|r" }, { icon = I .. "INV_Sword_39" } },
     caption = L("Pas encore lié : il peut se vendre ou s'échanger.", "Not bound yet: it can still be sold or traded.") }
 end)
 P("bagPurpose", function()
   return { kind = "icons", icons = {
-      { icon = I .. "INV_Misc_Bone_01", bl = "|TInterface\\GossipFrame\\AvailableQuestIcon:13:13|t" },
-      { icon = I .. "INV_Fabric_PurpleFire_01", bl = "|T" .. I .. "Trade_Tailoring:13:13|t" },
-      { icon = I .. "INV_Box_01", bl = "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:13:13|t" },
+      { icon = I .. "INV_Misc_MonsterClaw_04", bl = "|TInterface\\GossipFrame\\AvailableQuestIcon:13:13|t" },
+      { icon = I .. "INV_Fabric_Linen_01", bl = "|T" .. I .. "Trade_Tailoring:13:13|t" },
+      { icon = I .. "INV_Crate_01", bl = "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:13:13|t" },
       { icon = I .. "INV_Misc_Pelt_Wolf_01", bl = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:13:13|t" } },
     caption = L("En bas à gauche : une quête, ton métier, à ouvrir, aucun usage trouvé.", "Bottom left: a quest, your profession, to open, no use found.") }
 end)
 P("bagsFull", function()
   return { kind = "list", title = L("Tes sacs sont pleins", "Your bags are full"), rows = {
-    { icon = I .. "INV_Misc_Bone_01", text = "|cff9d9d9d" .. L("Griffe émoussée", "Blunt Claw") .. "|r  " .. soft("4" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
-    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = "|cff9d9d9d" .. L("Peau abîmée", "Ruined Pelt") .. " x3|r  " .. soft("15" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
+    { icon = I .. "INV_Misc_MonsterClaw_04", text = "|cff9d9d9d" .. L("Croc de gorille ébréché", "Chipped Gorilla Tooth") .. "|r  " .. soft("4" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
+    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = "|cff9d9d9d" .. L("Touffe de fourrure fine", "Patch of Fine Fur") .. " x3|r  " .. soft("15" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
     { icon = I .. "INV_Potion_54", text = WHITE_Q .. L("Potion de soins mineure", "Minor Healing Potion") .. "|r  " .. soft("30" .. COIN_S), right = L("Jeter", "Throw away") } },
     caption = L("Ce qui part en premier, puis ce qui vaut le moins.", "What goes first, then what is worth least.") }
 end)
@@ -494,7 +494,7 @@ P("lootAlert", function()
 end)
 P("lootToast", function()
   return { kind = "list", rows = {
-    { icon = I .. "INV_Fabric_PurpleFire_01", text = WHITE_Q .. "+" .. L("Étoffe runique", "Runecloth") .. "|r |cffffffffx4|r   12" .. COIN_S },
+    { icon = I .. "INV_Fabric_Linen_01", text = WHITE_Q .. "+" .. L("Etoffe runique", "Runecloth") .. "|r |cffffffffx4|r   12" .. COIN_S },
     { icon = I .. "INV_Helmet_03", text = RARE .. "+" .. L("Heaume de tyrannie", "Crown of Tyranny") .. "|r   14" .. COIN_G .. "  |cff9d9d9d" .. L("HV", "AH") .. "|r" },
     { icon = I .. "INV_Misc_Coin_01", text = "|cffffffff+|r 38" .. COIN_S } },
     caption = L("Chaque ligne apparaît, remonte un peu et s'efface.", "Each line appears, rises a little and fades out.") }

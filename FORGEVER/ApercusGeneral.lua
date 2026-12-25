@@ -14,13 +14,20 @@ local function blue(t) return "|cff3fc7eb" .. t .. "|r" end
 local function soft(t) return "|cff9a9a9a" .. t .. "|r" end
 local function hunter(t) return "|cffabd473" .. t .. "|r" end
 local function warrior(t) return "|cffc79c6e" .. t .. "|r" end
-local function shaman(t) return "|cff0070de" .. t .. "|r" end
+local function mage(t) return "|cff69ccf0" .. t .. "|r" end
+local function paladin(t) return "|cfff58cba" .. t .. "|r" end -- (Jin'sora, comme dans Apercus.lua)
 local RARE, WHITE_Q = "|cff0070dd", "|cffffffff"
 local COIN_G = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
 local I = "Interface\\Icons\\"
+-- L'icône que le jeu donne à un objet, d'après son numéro (tiré des données de l'addon) ; si le jeu ne répond pas :
+-- une icône déjà utilisée ailleurs dans l'addon.
+local function itemIcon(id, fallback)
+  local ok, t = pcall(function() return C_Item.GetItemIconByID(id) end)
+  return ok and t or (I .. fallback)
+end
 local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12|t"     -- (les flèches du jeu : sa police n'a pas les triangles)
 local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12|t"
-local RGB_HUNTER, RGB_WARRIOR, RGB_SHAMAN = { 0.67, 0.83, 0.45 }, { 0.78, 0.61, 0.43 }, { 0, 0.44, 0.87 }
+local RGB_HUNTER, RGB_WARRIOR, RGB_MAGE = { 0.67, 0.83, 0.45 }, { 0.78, 0.61, 0.43 }, { 0.41, 0.8, 0.94 }
 local function helm() return RARE .. L("Heaume de tyrannie", "Crown of Tyranny") .. "|r" end
 
 ---------------------------------------------------------------------------
@@ -94,8 +101,8 @@ end)
 -- Tooltip.lua, gainText : la flèche du jeu devant le gain ; FORGEVER_Sacs/ConfortSacsIcones.lua : la croix (m.no)
 P("colorSigns", function()
   return { kind = "tip", title = helm(), lines = { G(L("Tête · Mailles", "Head · Mail")), blue("FORGEVER"),
-    UP .. " |cff00ff00+16.4 (+3 %)|r" .. soft("   " .. L("un gain", "a gain")),
-    DOWN .. " " .. red("-8.1 (-1 %)") .. soft("   " .. L("une perte", "a loss")) },
+    UP .. " |cff00ff00" .. L("+16.4 (+42 %)", "+16.4 (+42%)") .. "|r" .. soft("   " .. L("un gain", "a gain")),
+    DOWN .. " " .. red(L("-8.1 (-13 %)", "-8.1 (-13%)")) .. soft("   " .. L("une perte", "a loss")) },
     caption = L("Dans tes sacs, une croix sur les objets marqués en rouge.", "In your bags, a cross on the items marked in red.") }
 end)
 -- Navigation.lua, arrow() : « ‹ » et « › » à gauche de la roue, leur infobulle et le nom de la page
@@ -171,7 +178,7 @@ end)
 P("profileByClass", function()
   return { kind = "list", title = L("Profil de ce personnage", "This character's profile"), rows = {
     { icon = I .. "ClassIcon_Hunter", text = hunter("Drakotan"), right = L("Chasseur", "Hunter") },
-    { icon = I .. "ClassIcon_Shaman", text = shaman("Jin'sora"), right = L("Chaman", "Shaman") } },
+    { icon = I .. "ClassIcon_Paladin", text = paladin("Jin'sora"), right = "Paladin" } },
     caption = L("Chaque classe part d'une copie de tes réglages d'aujourd'hui.", "Each class starts from a copy of your settings as they are today.") }
 end)
 -- ConfortRaccourcis.lua, ns.ProfileMessage : la question posée avant de recevoir
@@ -189,7 +196,7 @@ P("charDetail", function()
     { icon = I .. "INV_Misc_PocketWatch_01", text = L("Expérience : 41200 / 98000", "Experience: 41200 / 98000") },
     { text = soft(L("repos : 35 % d'un niveau (estimé)", "rested: 35 % of a level (estimated)")) },
     { icon = I .. "INV_Misc_Note_02", text = "Orgrimmar", right = "|cff59ff73" .. L("Exalté", "Exalted") .. "|r" },
-    { icon = I .. "INV_Helmet_03", text = helm() .. soft(" · " .. L("Tête", "Head")), right = "63" } } }
+    { icon = itemIcon(18711, "INV_Bracer_13"), text = RARE .. L("Poignets de l'arène", "Arena Bands") .. "|r" .. soft(" · " .. L("Poignets", "Wrist")), right = "50" } } }
 end)
 -- FORGEVER_Guilde/HubGuildeClassements.lua : une ligne de donjon, son podium, ta place (choix « Tous les joueurs »)
 P("worldRank", function()
@@ -243,7 +250,7 @@ P("mapPins", function()
   return { kind = "map", pins = {
     { x = 0.22, y = 0.3, color = RGB_WARRIOR, label = "Brennos" },
     { x = 0.5, y = 0.62, color = RGB_HUNTER, label = "Drakotan (" .. L("toi", "you") .. ")" },
-    { x = 0.8, y = 0.25, color = RGB_SHAMAN, label = "Kern" } },
+    { x = 0.8, y = 0.25, color = RGB_MAGE, label = "Kern" } },
     caption = L("Au survol : son niveau et sa zone. En donjon ou en raid : montré à l'entrée.", "On hover: their level and zone. In a dungeon or raid: shown at the entrance.") }
 end)
 -- FORGEVER_Guilde/HubGuilde.lua, GUILD_TABS.bank : la ligne du contenu, puis l'historique jour par jour
@@ -251,7 +258,7 @@ P("guildBankShare", function()
   return { kind = "list", title = L("Banque de guilde", "Guild Bank"), rows = {
     { icon = I .. "INV_Misc_Bag_08", text = L("Banque de guilde", "Guild Bank"), right = "412 " .. COIN_G },
     { text = gold(L("Aujourd'hui", "Today")) },
-    { icon = I .. "INV_Fabric_PurpleFire_01", text = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r" .. soft(" · Brennos"), right = "|cff4dff66+×20|r" },
+    { icon = itemIcon(14047, "INV_Fabric_Linen_01"), text = WHITE_Q .. L("Etoffe runique", "Runecloth") .. "|r" .. soft(" · Brennos"), right = "|cff4dff66+×20|r" },
     { icon = I .. "INV_Misc_Coin_01", text = "25 " .. COIN_G .. soft(" · Kern"), right = "|cffff7373-25 " .. COIN_G .. "|r" } },
     caption = L("Ce que lisent les autres membres te parvient dans tous les cas.", "What the other members read reaches you in any case.") }
 end)
@@ -270,8 +277,8 @@ end)
 P("showcaseBare", function()
   return { kind = "list", rows = {
     { text = "|cff9e9ea8" .. L("Sans l'addon", "Without the addon") .. "|r" },
-    { icon = I .. "ClassIcon_Shaman", text = shaman("Kern"), right = L("Niveau 54", "Level 54") },
-    { text = soft(L("Chaman", "Shaman") .. " · Orgrimmar") } },
+    { icon = I .. "ClassIcon_Mage", text = mage("Kern"), right = L("Niveau 54", "Level 54") },
+    { text = soft("Mage · Orgrimmar") } },
     caption = L("Une carte simple, après celles des membres qui ont l'addon.", "A simple card, after those of the members who have the addon.") }
 end)
 
@@ -374,5 +381,5 @@ P("achShare", function()
     return { text = n .. ". " .. name .. soft(" · " .. string.format(L("%d hauts faits", "%d achievements"), count)), right = pts .. " pts" }
   end
   return { kind = "list", title = L("Joueurs de l'addon croisés", "Addon players you met"), rows = {
-    row(1, warrior("Brennos"), 112, 1240), row(2, hunter("Drakotan"), 96, 1050), row(3, shaman("Kern"), 74, 810) } }
+    row(1, warrior("Brennos"), 112, 1240), row(2, hunter("Drakotan"), 96, 1050), row(3, mage("Kern"), 74, 810) } }
 end)

@@ -44,7 +44,7 @@ end)
 P("arrow", function()
   return { kind = "msg", lines = {
     white(L("320 m · 1:45", "350 yd · 1:45")),
-    gold(L("Le zhévra", "The Zhevra")),
+    gold(L("Les zhévras", "The Zhevra")),
     rgb(0.8, 0.83, 0.88, L("Vol pour La Croisée", "Flight to The Crossroads")) },
     caption = L("Au-dessus, la flèche tourne vers ta destination ; elle grisonne quand tu lui tournes le dos.", "Above, the arrow turns towards your destination; it goes grey when you turn your back on it.") }
 end)
@@ -53,7 +53,7 @@ P("arrowTravel", function()
   return { kind = "tip", title = gold(L("Ton trajet", "Your route")), lines = {
     white(L("Vol pour La Croisée", "Flight to The Crossroads")),
     white(L("Vers Mille pointes", "To Thousand Needles")),
-    white(L("Le zhévra", "The Zhevra")),
+    white(L("Les zhévras", "The Zhevra")),
     rgb(0.7, 0.72, 0.78, L("Glisser : déplacer", "Drag: move")),
     rgb(0.7, 0.72, 0.78, L("Clic droit : ne plus suivre", "Right-click: stop tracking")) } }
 end)
@@ -227,7 +227,7 @@ end)
 -- Minimap.lua : l'infobulle du bouton (icône de ta classe)
 P("minimapPerso", function()
   return { kind = "tip", title = "|T" .. CLASS_ICON .. ":0|t |cff33ccffFORGEVER|r", lines = {
-    rgb(0.8, 0.8, 0.8, L("iLvl moyen 61.4", "Average iLvl 61.4")),
+    rgb(0.8, 0.8, 0.8, L("iLvl moyen 62.4", "Average iLvl 62.4")),
     rgb(0.2, 1, 0.2, L("2 emplacements à améliorer en jeu", "2 slots to upgrade in game")),
     gold(L("Clic gauche : la fenêtre FORGEVER", "Left-click: the FORGEVER window")),
     gold(L("Clic droit : réglages · glisser : déplacer", "Right click: settings · drag: move")) } }
@@ -297,27 +297,27 @@ P("gossipBank", shortcut(I .. "INV_Misc_Coin_02", "À la banque", "At the bank",
 P("gossipOther", shortcut(I .. "INV_Misc_Coin_01", "À l'hôtel des ventes", "At the auction house", "Sa fenêtre s'ouvre aussitôt", "Its window opens at once"))
 P("gossipStable", shortcut(I .. "Ability_Hunter_BeastCall", "Chez un maître des écuries", "At a stable master", "L'écurie s'ouvre aussitôt", "The stable opens at once"))
 P("gossipTabard", shortcut(I .. "INV_Shirt_GuildTabard_01", "Chez un vendeur de tabards", "At a tabard vendor", "La fenêtre du tabard s'ouvre aussitôt", "The tabard window opens at once"))
-P("gossipBattle", shortcut(I .. "INV_Sword_27", "Chez un maître de guerre", "At a battlemaster", "L'inscription s'ouvre aussitôt", "The sign-up opens at once"))
+P("gossipBattle", shortcut(I .. "INV_BannerPVP_02", "Chez un maître de guerre", "At a battlemaster", "L'inscription s'ouvre aussitôt", "The sign-up opens at once"))
 
 -- ConfortQuetes.lua, dropTip() : titre de la quête (or), puis « objet : 2/4 · ≈ 35 % »
 P("questDropTip", function()
-  return { kind = "tip", title = "|cffff4040" .. L("Zhévra coureur", "Zhevra Runner") .. "|r", lines = {
-    G(L("Niveau 13 · Bête", "Level 13 · Beast")),
-    gold(L("Le zhévra", "The Zhevra")),
-    white("  " .. L("Sabots de zhévra : 2/4 · ≈ 35 %", "Zhevra Hooves: 2/4 · ≈ 35%")) },
+  return { kind = "tip", title = "|cffff4040" .. L("Loup Alpha des prairies", "Prairie Wolf Alpha") .. "|r", lines = {
+    G(L("Niveau 10 · Bête", "Level 10 · Beast")),
+    gold(L("Le Totem de Wildmane", "Wildmane Totem")),
+    white("  " .. L("Dent d'Alpha des prairies : 2/8 · ≈ 36 %", "Prairie Alpha Tooth: 2/8 · ≈ 36%")) },
     caption = L("Sur l'objet lui-même : « Pour ta quête », son nom et où tu en es.", "On the item itself: “For your quest”, its name and where you stand.") }
 end)
 -- ConfortQuetes.lua, drawMark() : épée (à tuer) ou sac (porte un objet), et ta progression en or à côté de la barre de vie
 P("questMarks", function()
   return { kind = "bar", bars = {
     { label = L("Chasseur Tranchecrin", "Razormane Hunter"), value = 1, color = { 0.8, 0.1, 0.1 }, right = "|TInterface\\Cursor\\Attack:14|t " .. gold("1/3") },
-    { label = L("Zhévra coureur", "Zhevra Runner"), value = 0.6, color = { 0.8, 0.1, 0.1 }, right = "|TInterface\\Cursor\\Pickup:14|t " .. gold("2/4") } },
+    { label = L("Messager zhévra", "Zhevra Runner"), value = 0.6, color = { 0.8, 0.1, 0.1 }, right = "|TInterface\\Cursor\\Pickup:14|t " .. gold("2/4") } },
     caption = L("L'épée : à tuer. Le sac : il porte un objet de ta quête. Rien en donjon.", "The sword: to kill. The bag: it carries an item for your quest. Nothing in dungeons.") }
 end)
 -- ConfortQuetes.lua, sparkle() : le réglage du jeu qui fait briller ce qui se ramasse
 P("questSparkles", function()
   return { kind = "list", rows = {
-    { icon = I .. "INV_Box_01", text = G(L("Un objet de quête posé au sol", "A quest object lying on the ground")) },
+    { icon = I .. "INV_Crate_01", text = G(L("Un objet de quête posé au sol", "A quest object lying on the ground")) },
     { text = green(L("Il brille : tu le repères de loin", "It sparkles: you spot it from afar")) } },
     caption = L("Relance le jeu pour les voir partout.", "Restart the game to see them everywhere.") }
 end)
@@ -325,37 +325,39 @@ end)
 P("questReward", function()
   return { kind = "icons", icons = {
     { icon = I .. "INV_Helmet_03", tl = "|TInterface\\Buttons\\UI-MicroStream-Green:14|t" },
-    { icon = I .. "INV_Sword_27" }, { icon = I .. "INV_Chest_Plate06" } },
-    caption = L("À l'écran : « Récompense conseillée : ", "On screen: “Suggested reward: ") .. RARE .. L("[Heaume de tyrannie]", "[Crown of Tyranny]") .. "|r  |cff00ff00+1.2 (+3 %)|r" .. L(" ».", "”.") }
+    { icon = I .. "INV_Sword_39" }, { icon = I .. "INV_Chest_Plate06" } },
+    caption = L("À l'écran : « Récompense conseillée : ", "On screen: “Suggested reward: ") .. RARE .. L("[Heaume de tyrannie]", "[Crown of Tyranny]") .. "|r  |cff00ff00" .. L("+1.2 (+3 %)", "+1.2 (+3%)") .. "|r" .. L(" ».", "”.") }
 end)
--- ConfortQuetes.lua, xpTip() : les lignes ajoutées à l'infobulle de la barre d'expérience
+-- ConfortQuetes.lua, xpTip() : les lignes ajoutées à l'infobulle de la barre d'expérience (ici celle de Jin'sora, niveau 48 :
+-- Drakotan est au niveau 60 ; deux quêtes de Tanaris)
 P("questXP", function()
   return { kind = "tip", lines = {
     G(L("Expérience 61200 / 120000", "Experience 61200 / 120000")),
     gold(L("Quêtes à rendre : +14350 d'expérience (12 %)", "Quests to turn in: +14350 experience (12 %)")),
-    { rgb(0.9, 0.9, 0.9, L("Le zhévra", "The Zhevra")), rgb(0.9, 0.9, 0.9, "+8750") },
-    { rgb(0.9, 0.9, 0.9, L("Echeyakee", "Echeyakee")), rgb(0.9, 0.9, 0.9, "+5600") } },
-    caption = L("Sur la barre d'expérience, une zone dorée montre ce que tu gagnes en les rendant.", "On the experience bar, a golden zone shows what you gain by turning them in.") }
+    { rgb(0.9, 0.9, 0.9, L("Le gobelin assoiffé", "The Thirsty Goblin")), rgb(0.9, 0.9, 0.9, "+8750") },
+    { rgb(0.9, 0.9, 0.9, L("La base des Cognedunes", "The Dunemaul Compound")), rgb(0.9, 0.9, 0.9, "+5600") } },
+    caption = L("Ici avec Jin'sora, niveau 48. Sur la barre d'expérience, une zone dorée montre ce que tu gagnes en les rendant.",
+      "Here with Jin'sora, level 48. On the experience bar, a golden zone shows what you gain by turning them in.") }
 end)
 -- ConfortQuetes.lua, drawCoins() : la pièce d'or en haut à droite de la récompense la plus chère
 P("questSellCoin", function()
   return { kind = "icons", icons = {
     { icon = I .. "INV_Helmet_03" },
-    { icon = I .. "INV_Sword_27", tr = "|TInterface\\MoneyFrame\\UI-GoldIcon:14|t" },
+    { icon = I .. "INV_Sword_39", tr = "|TInterface\\MoneyFrame\\UI-GoldIcon:14|t" },
     { icon = I .. "INV_Chest_Plate06" } },
     caption = L("La pièce marque le choix qui se revend le mieux.", "The coin marks the choice that sells for the most.") }
 end)
 -- ConfortQuetes.lua, drawShare() : la quête, ceux qui peuvent la prendre (et leur réponse), le bouton
 P("questShare", function()
   return { kind = "list", title = gold(L("Quêtes à partager", "Quests to share")), rows = {
-    { text = white(L("L'Archiviste", "The Archivist")), right = gold(L("Partager", "Share")) },
+    { text = white(L("L'archiviste", "The Archivist")), right = gold(L("Partager", "Share")) },
     { text = soft("Brennos, Kern") },
-    { text = white(L("Le Cadeau de Menethil", "Menethil's Gift")), right = gold(L("Partager", "Share")) },
+    { text = white(L("Le cadeau de Menethil", "Menethil's Gift")), right = gold(L("Partager", "Share")) },
     { text = soft(L("Kern (acceptée)", "Kern (accepted)")) } },
     caption = L("Des membres de ton groupe peuvent encore les prendre.", "Some of your group members can still take them.") }
 end)
 -- ConfortAides.lua, draw() : un bouton à l'allure de tes barres d'action, les charges en bas à droite, la quête dessous
 P("questItem", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Horn_01", br = "3" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bell_01", br = "3" } },
     caption = L("Le nom de ta quête s'écrit dessous. Il n'apparaît qu'une fois sur place ; un clic utilise l'objet.", "Your quest's name is written below. It only appears once you are on site; a click uses the item.") }
 end)

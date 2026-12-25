@@ -20,6 +20,20 @@ local COIN_S = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
 local COIN_C = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
 local I = "Interface\\Icons\\"
 local function tex(path, size) return "|T" .. path .. ":" .. size .. ":" .. size .. "|t" end
+-- L'icône que le jeu donne à un objet, d'après son numéro (tiré des données de l'addon) ; si le jeu ne répond pas :
+-- une icône déjà utilisée ailleurs dans l'addon.
+local function itemIcon(id, fallback)
+  local ok, t = pcall(function() return C_Item.GetItemIconByID(id) end)
+  return ok and t or (I .. fallback)
+end
+local function clothIcon() return itemIcon(14047, "INV_Fabric_Linen_01") end   -- Etoffe runique
+local function clawIcon() return itemIcon(4097, "INV_Misc_MonsterClaw_04") end -- Croc de gorille ébréché
+local function furIcon() return itemIcon(4581, "INV_Misc_Pelt_Wolf_01") end    -- Touffe de fourrure fine
+local function bowIcon() return itemIcon(18729, "INV_Weapon_Bow_07") end       -- Arc strident (Stratholme)
+local function glovesIcon() return itemIcon(16676, "INV_Gauntlets_29") end     -- Gants de bestiaire
+local function oreIcon() return itemIcon(10620, "Trade_Mining") end            -- Minerai de thorium
+local function herbIcon() return itemIcon(13463, "Trade_Herbalism") end        -- Feuillerêve
+local ENCHANT = I .. "Trade_Engraving"                                         -- (Enchants.lua, ENCHANTING_ICON)
 -- (ns.MoneyText : « 3 po 40 pa », les pièces en images)
 local function money(g, s, c)
   local t = {}
@@ -29,13 +43,14 @@ local function money(g, s, c)
   return table.concat(t, " ")
 end
 
--- Les mêmes exemples que dans Apercus.lua : Drakotan le chasseur, son autre personnage Jin'sora
+-- Les mêmes personnages que dans Apercus.lua : Drakotan le chasseur, son autre personnage Jin'sora. Les noms d'objets
+-- sont ceux des données (ItemsData.lua, NomsEquipementData.lua, NomsObjetsData.lua).
 local function helm() return RARE .. L("Heaume de tyrannie", "Crown of Tyranny") .. "|r" end
 local function helmLine() return G(L("Tête · Mailles", "Head · Mail")) end
-local function dragonHelm() return EPIC .. L("Casque de traqueur de dragon", "Dragonstalker's Helm") .. "|r" end
-local function cloth() return WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r" end
-local function claw() return POOR .. L("Griffe émoussée", "Blunt Claw") .. "|r" end
-local function pelt() return POOR .. L("Peau abîmée", "Ruined Pelt") .. "|r" end
+local function stinger() return EPIC .. L("Aiguillon d'Huhuran", "Huhuran's Stinger") .. "|r" end -- (objet 21616, Temple d'Ahn'Qiraj)
+local function cloth() return WHITE_Q .. L("Etoffe runique", "Runecloth") .. "|r" end
+local function claw() return POOR .. L("Croc de gorille ébréché", "Chipped Gorilla Tooth") .. "|r" end
+local function pelt() return POOR .. L("Touffe de fourrure fine", "Patch of Fine Fur") .. "|r" end
 local function specBM() return L("Maîtrise des bêtes", "Beast Mastery") end
 local function specMM() return L("Précision", "Marksmanship") end
 local function specSV() return L("Survie (distance)", "Survival (ranged)") end
@@ -44,9 +59,9 @@ local TITLE = "|cff33ccffFORGEVER|r"
 local function specLine(name, score, right, mine)
   return { (mine == false and "|cffc8c8c8" or "|cffffffff") .. name .. "|r|cff9d9d9d  " .. score .. "|r", right }
 end
--- Flèches des sacs (Overlays.lua : « bags-greenarrow », sinon UI-MicroStream-Green ; jaune pour une armure plus légère)
+-- Flèches des sacs (Overlays.lua : « bags-greenarrow », sinon UI-MicroStream-Green ; la même teintée en jaune pour une armure plus légère)
 local ARROW = tex("Interface\\Buttons\\UI-MicroStream-Green", 16)
-local ARROW_LIGHT = tex("Interface\\Buttons\\UI-MicroStream-Yellow", 16)
+local ARROW_LIGHT = "|TInterface\\Buttons\\UI-MicroStream-Green:16:16:0:0:16:16:0:16:0:16:255:209:0|t" -- (la même, teintée 1, 0.82, 0)
 local STAR = tex("Interface\\Common\\FavoritesIcon", 16)
 
 ---------------------------------------------------------------------------
@@ -54,20 +69,20 @@ local STAR = tex("Interface\\Common\\FavoritesIcon", 16)
 ---------------------------------------------------------------------------
 -- Overlays.lua, addArrow (l. 23) et UpdateBagArrows (l. 140) : flèche verte en haut à gauche de la case
 P("bagArrows", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = ARROW }, { icon = I .. "INV_Weapon_Bow_08", tl = ARROW },
-      { icon = I .. "INV_Gauntlets_04" }, { icon = I .. "INV_Potion_54" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = ARROW }, { icon = bowIcon(), tl = ARROW },
+      { icon = glovesIcon() }, { icon = I .. "INV_Potion_54" } },
     caption = L("Flèche verte : la pièce est meilleure que celle que tu portes.", "Green arrow: the piece beats the one you are wearing.") }
 end)
 -- Overlays.lua l. 33-37 : la même flèche, jaune, pour un type d'armure plus léger que celui de ta classe
 P("arrowTiers", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = ARROW }, { icon = I .. "INV_Helmet_04", tl = ARROW_LIGHT } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = ARROW }, { icon = itemIcon(13404, "INV_Misc_LeatherScrap_03"), tl = ARROW_LIGHT } },
     caption = L("Vert : des mailles, le meilleur type pour un chasseur. Jaune : elle t'améliore, mais c'est du cuir.",
       "Green: mail, the best type for a hunter. Yellow: an upgrade, but it is leather.") }
 end)
 -- Tooltip.lua l. 190-192 : la ligne bleue de l'infobulle ; la flèche bleue des sacs : Overlays.lua l. 37 et l. 125
 P("setArrows", function()
   return { kind = "tip", title = helm(), lines = { helmLine(), TITLE,
-    specLine(specBM(), "55.2", col("aaaaaa", "+0.0 (+0 %)")),
+    specLine(specBM(), "55.2", col("aaaaaa", L("+0.0 (+0 %)", "+0.0 (+0%)"))),
     { col("59b8ff", L("Mieux pour ton ensemble ", "Better for your set ") .. specMM()), col("59b8ff", L("+4 %", "+4%")) } },
     caption = L("Dans tes sacs, la pièce porte une flèche bleue ; verte et bleue si elle améliore aussi ta spé.",
       "In your bags the piece gets a blue arrow; green and blue when it also improves your spec.") }
@@ -85,17 +100,17 @@ end)
 -- d'enchantement à côté ; couleurs : Enchants.lua l. 314 (vert le meilleur, or il existe mieux, rouge il en manque un)
 P("charSheet", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tr = STAR },
-      { icon = I .. "Spell_Holy_GreaterHeal", border = { 0.30, 0.85, 0.40 } },
-      { icon = I .. "INV_Gauntlets_04" }, { icon = I .. "Spell_Holy_GreaterHeal", border = { 1, 0.78, 0.20 } },
-      { icon = I .. "INV_Boots_05" }, { icon = I .. "Spell_Holy_GreaterHeal", grey = true, dim = true, border = { 0.95, 0.30, 0.30 } } },
+      { icon = ENCHANT, border = { 0.30, 0.85, 0.40 } },
+      { icon = glovesIcon() }, { icon = ENCHANT, border = { 1, 0.78, 0.20 } },
+      { icon = itemIcon(16675, "INV_Boots_Plate_04") }, { icon = ENCHANT, grey = true, dim = true, border = { 0.95, 0.30, 0.30 } } },
     caption = L("Étoile : rien de mieux à obtenir. À côté de chaque pièce, son enchantement : vert le meilleur, or il existe mieux, rouge il en manque un.",
       "Star: nothing better to get. Next to each piece, its enchant: green the best, gold a better one exists, red missing.") }
 end)
 -- Overlays.lua, dressSlot (l. 292-301) : bord fin de la couleur de la qualité, gain possible en bas (« +3% », vert)
 P("charSheetLook", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", border = { 0, 0.44, 0.87 }, bl = col("4dff66", "+3%") },
-      { icon = I .. "INV_Weapon_Bow_08", border = { 0.64, 0.21, 0.93 }, tr = STAR },
-      { icon = I .. "INV_Gauntlets_04", border = { 0.12, 1, 0 }, bl = col("4dff66", "+12%") } },
+      { icon = bowIcon(), border = { 0.64, 0.21, 0.93 }, tr = STAR },
+      { icon = glovesIcon(), border = { 0.12, 1, 0 }, bl = col("4dff66", "+12%") } },
     caption = L("Le bord prend la couleur de la qualité ; en bas, ce que tu peux encore gagner sur la pièce.",
       "The edge takes the quality colour; at the bottom, what you can still gain on the piece.") }
 end)
@@ -112,7 +127,7 @@ end)
 -- Core.lua, levelWeights (l. 1423) : les poids changent, donc le score et le gain que l'infobulle affiche
 P("levelWeights", function()
   return { kind = "tip", title = RARE .. L("Poignets de l'arène", "Arena Bands") .. "|r", lines = {
-    G(L("Poignets · Cuir", "Wrist · Leather")), TITLE,
+    G(L("Poignets · Mailles", "Wrist · Mail")), TITLE,
     specLine(specBM(), "12.4", col("00ff00", L("+1.9 (+18 %)", "+1.9 (+18%)"))) },
     caption = L("Au niveau 48, l'Endurance et l'Esprit pèsent plus dans ce score qu'au niveau 60.",
       "At level 48, Stamina and Spirit weigh more in this score than at level 60.") }
@@ -128,7 +143,7 @@ end)
 -- Ensembles.lua, setBarButton (l. 973) et setBarDraw (l. 1014) : une case par ensemble, coche sur celui porté, puis « + »
 P("setBar", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Chest_Plate06", br = tex("Interface\\RaidFrame\\ReadyCheck-Ready", 14) },
-      { icon = I .. "INV_Helmet_03" }, { icon = I .. "INV_Weapon_Bow_08" }, { icon = "Interface\\Buttons\\UI-PlusButton-Up" } },
+      { icon = I .. "INV_Helmet_03" }, { icon = bowIcon() }, { icon = "Interface\\Buttons\\UI-PlusButton-Up" } },
     caption = L("Un clic met l'ensemble ; la coche montre celui que tu portes. « + » enregistre ce que tu portes.",
       "One click equips the set; the tick shows the one you wear. “+” saves what you are wearing.") }
 end)
@@ -166,10 +181,10 @@ end)
 P("itemCompare", function()
   return { kind = "list", title = gold(L("Comparer", "Compare")), rows = {
     { icon = I .. "INV_Helmet_03", text = helm(), right = soft("iLvl 63") },
-    { icon = I .. "INV_Helmet_04", text = RARE .. L("Coiffe de bestiaire", "Beaststalker's Cap") .. "|r", right = soft(L("porté", "equipped")) },
+    { icon = itemIcon(16677, "INV_Helmet_03"), text = RARE .. L("Coiffe de bestiaire", "Beaststalker's Cap") .. "|r", right = soft(L("porté", "equipped")) },
     { text = soft(L("Score pour ta spé", "Score for your spec")), right = gold("55.2") .. "  ·  49.3" },
-    { text = soft(L("Agilité", "Agility")), right = "8  ·  " .. gold("14") },
-    { text = soft(L("Endurance", "Stamina")), right = gold("25") .. "  ·  12" },
+    { text = soft(L("Agilité", "Agility")), right = "0  ·  " .. gold("20") },
+    { text = soft(L("Endurance", "Stamina")), right = gold("25") .. "  ·  20" },
     { text = gold(L("Pour ta spé :", "For your spec:")) },
     { text = gold(L("Heaume de tyrannie l'emporte (+12 %)", "Crown of Tyranny wins (+12%)")) } } }
 end)
@@ -236,7 +251,7 @@ end)
 -- ConfortDesenchant.lua : la fenêtre (fill l. 149, update l. 203-243) ; « disBetter » fait entrer ce qui se vend mieux (l. 86)
 P("disBetter", function()
   return { kind = "list", title = gold(L("Désenchanter", "Disenchant")), rows = {
-    { icon = I .. "INV_Belt_03", text = UNCO .. L("Ceinture runique en cuir", "Runic Leather Belt") .. "|r" },
+    { icon = itemIcon(15093, "INV_Misc_LeatherScrap_03"), text = UNCO .. L("Ceinture runique en cuir", "Runic Leather Belt") .. "|r" },
     { text = "≈ " .. money(1, 20) .. " " .. L("de composants", "of materials") },
     { text = soft(L("Ensuite", "Next step") .. " · 1") },
     { icon = I .. "INV_Helmet_03", text = helm(), right = "≈ " .. money(3, 40) } },
@@ -246,14 +261,14 @@ end)
 -- ConfortDesenchant.lua l. 83 : qualité épique admise seulement avec ce réglage
 P("disEpic", function()
   return { kind = "list", title = gold(L("Désenchanter", "Disenchant")), rows = {
-    { icon = I .. "INV_Helmet_05", text = dragonHelm() },
+    { icon = itemIcon(21616, "INV_Weapon_Bow_11"), text = stinger() },
     { text = "≈ " .. money(38) .. " " .. L("de composants", "of materials") } },
     caption = L("Éteint, aucun objet épique n'est proposé. Jamais ceux que tu gardes ni ceux qui t'améliorent.",
       "Off, no epic item is offered. Never the ones you keep or the ones that improve you.") }
 end)
 -- Recoltes.lua : un point par endroit possible, à l'image de ce qu'il donne (icon l. 380, placeSpots l. 420), et la tournée
 P("gatherMap", function()
-  local ore, herb = I .. "INV_Ore_Thorium_02", I .. "INV_Misc_Herb_DreamFoil"
+  local ore, herb = oreIcon(), herbIcon()
   return { kind = "map", pins = {
     { x = 0.10, y = 0.22, icon = ore, label = L("Riche filon de thorium", "Rich Thorium Vein") },
     { x = 0.32, y = 0.70, icon = herb, label = L("Feuillerêve", "Dreamfoil") },
@@ -264,8 +279,8 @@ P("gatherMap", function()
 end)
 -- Cooldowns.lua, ns:CheckCooldownsReady (l. 347) : « Nom (personnage) : prêt. »
 P("cdAlert", function()
-  return { kind = "msg", lines = { L("Arcanite (Drakotan) : ", "Arcanite (Drakotan): ") .. green(L("prêt", "ready")) .. ".",
-    L("Étoffe lunaire (Jin'sora) : ", "Mooncloth (Jin'sora): ") .. green(L("prêt", "ready")) .. "." } }
+  return { kind = "msg", lines = { L("Etoffe lunaire (Drakotan) : ", "Mooncloth (Drakotan): ") .. green(L("prêt", "ready")) .. ".",
+    L("Arcanite (Jin'sora) : ", "Arcanite (Jin'sora): ") .. green(L("prêt", "ready")) .. "." } }
 end)
 -- ConfortCadres.lua, learnButton (l. 360-386) : l'onglet sur le côté et son infobulle
 P("profLearnTab", function()
@@ -285,7 +300,7 @@ P("craftTimeLeft", function()
 end)
 -- ConfortCadres.lua, glowBuild (l. 540-566) : un halo doré (1, 0.76, 0.26) et quatre étincelles sur l'objet le plus proche
 P("nodeGlow", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Herb_DreamFoil", border = { 1, 0.76, 0.26 } }, { icon = I .. "INV_Ore_Thorium_02", dim = true } },
+  return { kind = "icons", icons = { { icon = herbIcon(), border = { 1, 0.76, 0.26 } }, { icon = oreIcon(), dim = true } },
     caption = L("Dans le monde : un halo doré et des étincelles sur la plante ou le filon le plus proche de toi.",
       "In the world: a golden halo and sparks on the herb or vein closest to you.") }
 end)
@@ -302,7 +317,7 @@ end)
 P("listCraftDone", function()
   return { kind = "list", title = gold(L("Liste de courses", "Shopping list")), rows = {
     { icon = I .. "INV_Misc_Bag_10", text = L("Sac en étoffe runique", "Runecloth Bag"), right = soft(L("3, puis 2", "3, then 2")) },
-    { icon = I .. "INV_Misc_Bandage_12", text = L("Bandage épais en étoffe runique", "Heavy Runecloth Bandage"), right = "10" } },
+    { icon = itemIcon(14530, "Spell_Holy_SealOfSacrifice"), text = L("Bandage épais en étoffe runique", "Heavy Runecloth Bandage"), right = "10" } },
     caption = L("Tu viens de coudre un sac : il en reste deux à faire. À zéro, la recette quitte la liste.",
       "You just sewed a bag: two left to make. At zero, the recipe leaves the list.") }
 end)
@@ -330,7 +345,7 @@ end)
 ---------------------------------------------------------------------------
 -- ConfortBase.lua l. 209-223 : tout le butin est demandé d'un coup ; rien n'est écrit
 P("quickLoot", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Fabric_PurpleFire_01", br = "4" }, { icon = I .. "INV_Misc_Bone_01" }, { icon = I .. "INV_Helmet_03" },
+  return { kind = "icons", icons = { { icon = clothIcon(), br = "4" }, { icon = clawIcon() }, { icon = I .. "INV_Helmet_03" },
       { icon = I .. "INV_Misc_Coin_01" } },
     caption = L("Tout le butin arrive d'un coup dans tes sacs, sans attendre chaque objet.",
       "All the loot lands in your bags at once, without waiting for each item.") }
@@ -351,9 +366,9 @@ end)
 -- Main.lua, SellJunk (l. 49-98) : les objets gris et ceux de ta liste « À vendre » partent ; ceux d'une quête restent (l. 60)
 P("sellJunk", function()
   return { kind = "list", title = gold(L("Vendus à l'ouverture du marchand", "Sold when the vendor opens")), rows = {
-    { icon = I .. "INV_Misc_Bone_01", text = claw() .. " ×4", right = money(nil, 16) },
-    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = pelt(), right = money(nil, 5, 40) },
-    { icon = I .. "INV_Misc_Gem_Bloodstone_01", text = WHITE_Q .. L("Sang de héros", "Blood of Heroes") .. "|r", right = soft(L("gardé", "kept")) } },
+    { icon = clawIcon(), text = claw() .. " ×4", right = money(nil, 16) },
+    { icon = furIcon(), text = pelt(), right = money(nil, 5, 40) },
+    { icon = itemIcon(12938, "INV_Misc_Gem_Variety_01"), text = WHITE_Q .. L("Sang des héros", "Blood of Heroes") .. "|r", right = soft(L("gardé", "kept")) } },
     caption = L("Jamais un objet dont une quête a besoin. Maj maintenu : rien n'est vendu.",
       "Never an item a quest needs. Shift held: nothing is sold.") }
 end)
@@ -365,7 +380,7 @@ end)
 P("restock", function()
   return { kind = "list", title = gold(L("Rachetés chez le marchand", "Bought back at the vendor")), rows = {
     { icon = I .. "INV_Ammo_Arrow_02", text = WHITE_Q .. L("Flèche pointue", "Sharp Arrow") .. "|r", right = green("+160") },
-    { icon = I .. "INV_Drink_07", text = WHITE_Q .. L("Soupe de rosée matinale", "Morning Glory Dew") .. "|r", right = green("+12") } },
+    { icon = itemIcon(8766, "INV_Drink_04"), text = WHITE_Q .. L("Soupe de rosée matinale", "Morning Glory Dew") .. "|r", right = green("+12") } },
     caption = L("Tu choisis la quantité à garder par objet ; il ne rachète que ce qui manque.",
       "You pick how many to keep per item; it only buys what is missing.") }
 end)
@@ -392,24 +407,24 @@ P("bagView", function()
 end)
 -- FORGEVER_Sacs/SacsRubriques.lua, layout (l. 584) : les piles d'un même objet tiennent en une case
 P("bagStack", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Fabric_PurpleFire_01", br = "60" }, { icon = I .. "INV_Ammo_Arrow_02", br = "3200" } },
+  return { kind = "icons", icons = { { icon = clothIcon(), br = "60" }, { icon = I .. "INV_Ammo_Arrow_02", br = "3200" } },
     caption = L("Trois piles de 20 étoffes : une seule case, avec le total.", "Three stacks of 20 cloth: one slot, with the total.") }
 end)
 P("bagFreeOne", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Fabric_PurpleFire_01", br = "20" }, { icon = "Interface\\PaperDoll\\UI-Backpack-EmptySlot", br = "9" } },
+  return { kind = "icons", icons = { { icon = clothIcon(), br = "20" }, { icon = "Interface\\Buttons\\WHITE8X8", dim = true, br = "9" } },
     caption = L("Toutes les places libres en une case ; tu peux y lâcher un objet.", "All the free slots in one; you can drop an item on it.") }
 end)
 -- FORGEVER_Sacs/ConfortSacsIcones.lua : lueur dorée qui bat (l. 155-162) sur les cases du même objet (l. 196)
 P("bagAltSame", function()
   local glow = { 1, 0.85, 0.25 }
-  return { kind = "icons", icons = { { icon = I .. "INV_Fabric_PurpleFire_01", br = "20", border = glow }, { icon = I .. "INV_Potion_54" },
-      { icon = I .. "INV_Fabric_PurpleFire_01", br = "20", border = glow }, { icon = I .. "INV_Misc_Bone_01" }, { icon = I .. "INV_Fabric_PurpleFire_01", br = "7", border = glow } },
+  return { kind = "icons", icons = { { icon = clothIcon(), br = "20", border = glow }, { icon = I .. "INV_Potion_54" },
+      { icon = clothIcon(), br = "20", border = glow }, { icon = clawIcon() }, { icon = clothIcon(), br = "7", border = glow } },
     caption = L("Alt enfoncé sur une étoffe : toutes ses piles clignotent en doré.", "Alt held over a cloth: all its stacks blink gold.") }
 end)
 -- FORGEVER_Sacs/ConfortSacsIcones.lua, paint (l. 187) : les repères des sacs aussi sur les cases de la banque
 P("bagBankToo", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "|cffffffff63|r", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Misc_Bone_01", grey = true },
-      { icon = I .. "INV_Chest_Plate04", red = true }, { icon = I .. "INV_Weapon_Bow_08", tr = col("8cd9ff", L("LqE", "BoE")) } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "|cffffffff63|r", border = { 0.3, 0.7, 1 } }, { icon = clawIcon(), grey = true },
+      { icon = itemIcon(16730, "INV_Chest_Plate16"), red = true }, { icon = bowIcon(), tr = col("8cd9ff", L("LqE", "BoE")) } },
     caption = L("À la banque : niveau d'objet, camelote, rouge, cadre bleu, « LqE »… selon ce que tu as allumé.",
       "At the bank: item level, junk, red, blue frame, “BoE”… whichever ones you turned on.") }
 end)
@@ -423,17 +438,17 @@ end)
 P("foodMenu", function()
   local function row(key, icon, name, sub, n) return { icon = icon, text = G(key) .. " " .. name .. " " .. n, right = sub } end
   return { kind = "list", rows = {
-    row("1", I .. "INV_Misc_Food_11", L("Miche de pain", "Homemade Bread"), col("40e060", L("2148 PV", "2148 HP")), "×12"),
-    row("2", I .. "INV_Drink_07", L("Soupe de rosée matinale", "Morning Glory Dew"), col("5fa8ff", "2934 mana"), "×20"),
-    row("3", I .. "INV_Misc_Food_14", L("Viande rôtie", "Roasted Meat"), col("40e060", L("1392 PV", "1392 HP")), "×5") },
+    row("1", itemIcon(13935, "INV_Misc_Food_15"), L("Pain de saumon", "Baked Salmon"), col("40e060", L("2148 PV", "2148 HP")), "×12"),
+    row("2", itemIcon(8766, "INV_Drink_04"), L("Soupe de rosée matinale", "Morning Glory Dew"), col("5fa8ff", "2934 mana"), "×20"),
+    row("3", itemIcon(12210, "INV_Misc_Food_15"), L("Rôti de raptor", "Roast Raptor"), col("40e060", L("1392 PV", "1392 HP")), "×5") },
     caption = L("Sous ta souris, le plus fort d'abord. Un clic, ou les touches 1 à 9.", "At your mouse, strongest first. A click, or keys 1 to 9.") }
 end)
 -- FORGEVER_Sacs/ConfortSacs.lua : la liste à côté du marchand (titre l. 835, lignes l. 670-673)
 P("roomShop", function()
   return { kind = "list", title = gold(L("Faire de la place", "Make room")), rows = {
-    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = pelt(), right = gold(L("Vendre", "Sell")) },
+    { icon = furIcon(), text = pelt(), right = gold(L("Vendre", "Sell")) },
     { text = money(nil, 5, 40) .. " · " .. gold(L("objet gris", "grey item")) },
-    { icon = I .. "INV_Misc_Bone_01", text = claw() .. " x4", right = gold(L("Vendre", "Sell")) },
+    { icon = clawIcon(), text = claw() .. " x4", right = gold(L("Vendre", "Sell")) },
     { text = money(nil, 16) .. " · " .. gold(L("objet gris", "grey item")) },
     { icon = I .. "INV_Potion_54", text = WHITE_Q .. L("Potion de soins mineure", "Minor Healing Potion") .. "|r x3", right = gold(L("Vendre", "Sell")) },
     { text = money(nil, nil, 75) } },
@@ -448,7 +463,7 @@ end)
 -- FORGEVER_Sacs/ConfortSacs.lua, firstWhy (l. 100-107) : la raison écrite en or sur la ligne, et l'objet passe devant
 P("planNoUse", function()
   return { kind = "list", title = gold(L("Faire de la place", "Make room")), rows = {
-    { icon = I .. "INV_Sword_04", text = WHITE_Q .. L("Épée courte usée", "Worn Shortsword") .. "|r", right = gold(L("Jeter", "Throw away")) },
+    { icon = itemIcon(5635, "inv_misc_monsterclaw_03"), text = WHITE_Q .. L("Griffe aiguisée", "Sharp Claw") .. "|r", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, 4) .. " · " .. gold(L("aucun usage trouvé", "no use found")) },
     { icon = I .. "INV_Potion_54", text = WHITE_Q .. L("Potion de soins mineure", "Minor Healing Potion") .. "|r x3", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, nil, 75) .. " · " .. gold(L("dépassé pour toi", "outgrown")) } },
@@ -458,9 +473,9 @@ end)
 -- FORGEVER_Sacs/ConfortSacs.lua, gearIdle (l. 88-99)
 P("planGear", function()
   return { kind = "list", title = gold(L("Faire de la place", "Make room")), rows = {
-    { icon = I .. "INV_Chest_Plate04", text = RARE .. L("Cuirasse de vaillance", "Breastplate of Valor") .. "|r", right = gold(L("Jeter", "Throw away")) },
+    { icon = itemIcon(16730, "INV_Chest_Plate16"), text = RARE .. L("Cuirasse de vaillance", "Breastplate of Valor") .. "|r", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, 62) .. " · " .. gold(L("tu ne peux pas le porter", "you cannot wear it")) },
-    { icon = I .. "INV_Gauntlets_04", text = RARE .. L("Gants de bestiaire", "Beaststalker's Gloves") .. "|r", right = gold(L("Jeter", "Throw away")) },
+    { icon = glovesIcon(), text = RARE .. L("Gants de bestiaire", "Beaststalker's Gloves") .. "|r", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, 38) .. " · " .. gold(L("ne t'améliore pas", "no upgrade for you")) } },
     caption = L("Seulement des pièces liées, vertes ou bleues. Jamais une pièce de tes ensembles, ni une épique.",
       "Only bound pieces, green or blue. Never a piece from your sets, nor an epic.") }
@@ -468,9 +483,9 @@ end)
 -- FORGEVER_Sacs/ConfortSacs.lua l. 119 et l. 672 : tout à la fin, l'usage écrit en orange (ConfortUsages.lua l. 453)
 P("planLast", function()
   return { kind = "list", title = gold(L("Faire de la place", "Make room")), rows = {
-    { icon = I .. "INV_Misc_Bone_01", text = claw() .. " x4", right = gold(L("Jeter", "Throw away")) },
+    { icon = clawIcon(), text = claw() .. " x4", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, 16) .. " · " .. gold(L("objet gris", "grey item")) },
-    { icon = I .. "INV_Fabric_PurpleFire_01", text = cloth() .. " x20", right = gold(L("Jeter", "Throw away")) },
+    { icon = clothIcon(), text = cloth() .. " x20", right = gold(L("Jeter", "Throw away")) },
     { text = money(nil, 80) .. " · " .. col("ff9933", L("Sert à ton métier : Couture", "Used by your profession: Tailoring")) } },
     caption = L("Tout en bas de la liste, quand il ne reste rien d'autre. Jamais un objet de quête.",
       "At the very bottom of the list, when nothing else is left. Never a quest item.") }
@@ -483,14 +498,14 @@ end)
 P("tooltipRank", function()
   return { kind = "tip", title = helm(), lines = { helmLine(), TITLE,
     { "|cffffffff" .. specBM() .. "|r|cff9d9d9d  55.2|r", col("0070dd", L("12e", "12th")) .. col("9d9d9d", " / 240") },
-    { "", col("00ff00", L("+16.4 (+2.5 %)", "+16.4 (+2.5%)")) } },
+    { "", col("00ff00", L("+16.4 (+42 %)", "+16.4 (+42%)")) } },
     caption = L("Sa place parmi tous les objets du jeu pour cet emplacement : 12e sur 240.",
       "Its place among all the game's items for this slot: 12th out of 240.") }
 end)
 -- Tooltip.lua l. 183-188 : une ligne par autre spé de ta classe, en gris clair, avec son pourcentage (l. 175-176)
 P("tooltipSpecs", function()
   return { kind = "tip", title = helm(), lines = { helmLine(), TITLE,
-    specLine(specBM(), "55.2", col("00ff00", L("+16.4 (+2.5 %)", "+16.4 (+2.5%)"))),
+    specLine(specBM(), "55.2", col("00ff00", L("+16.4 (+42 %)", "+16.4 (+42%)"))),
     specLine(specMM(), "51.7", col("00ff00", L("+2 %", "+2%")), false),
     specLine(specSV(), "44.9", col("ff4040", L("-3 %", "-3%")), false) } }
 end)

@@ -27,10 +27,32 @@ local COIN_G = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
 local COIN_S = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
 local I = "Interface\\Icons\\"
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+-- L'icône et le nom que le jeu donne à un sort ou à un objet, d'après son numéro (tiré des données de l'addon) ; si le
+-- jeu ne répond pas : une icône déjà utilisée ailleurs dans l'addon, et le nom écrit ici.
+local function spellIcon(id, fallback)
+  local ok, t = pcall(function() return ns:SpellIcon(id) end)
+  return ok and t or (I .. fallback)
+end
+local function itemIcon(id, fallback)
+  local ok, t = pcall(function() return C_Item.GetItemIconByID(id) end)
+  return ok and t or (I .. fallback)
+end
+local function spellName(id, fr, en)
+  local ok, n = pcall(function() return ns.SpellNameOf(id) end)
+  return ok and type(n) == "string" and n ~= "" and n or L(fr, en)
+end
+-- Aspect du faucon (13165) et Aura de précision (19506) : les deux buffs du chasseur dans ConfortBuffs.lua
+local function hawk() return spellIcon(13165, "Ability_Hunter_AspectOfTheMonkey") end
+local function trueshot() return spellIcon(19506, "Ability_Marksmanship") end
+-- Flèches multiples (2643) et Morsure de serpent (1978) : TrainerData.lua, chasseur
+local function multiShot() return spellIcon(2643, "Ability_Marksmanship") end
+local function serpentSting() return spellIcon(1978, "ability_poisonsting") end
+-- Le familier de Drakotan : un loup de Féralas (BetesData.lua, n° 5356)
+local function pet() return L("Grogneur", "Snarler") end
 local CLASS = { WARRIOR = "c79c6e", MAGE = "69ccf0", PRIEST = "ffffff", HUNTER = "abd473", DRUID = "ff7d0a" }
 local function who(class, name) return "|cff" .. CLASS[class] .. name .. "|r" end
 local function helm() return RARE .. L("Heaume de tyrannie", "Crown of Tyranny") .. "|r" end
-local function dragonHelm() return EPIC .. L("Casque de traqueur de dragon", "Dragonstalker's Helm") .. "|r" end
+local function stinger() return EPIC .. L("Aiguillon d'Huhuran", "Huhuran's Stinger") .. "|r" end -- (objet 21616, Temple d'Ahn'Qiraj)
 local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } } -- (ChampAide.lua)
 
 ---------------------------------------------------------------------------
@@ -39,33 +61,34 @@ local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } } -- (ChampA
 -- ConfortBuffs.lua, drawRanks : la fenêtre « De meilleurs rangs pour tes barres », une ligne par sort
 P("lowRank", function()
   return { kind = "list", title = gold(L("De meilleurs rangs pour tes barres", "Better ranks for your bars")), rows = {
-    { icon = I .. "Ability_UpgradeMoonGlaive", text = L("Flèches multiples", "Multi-Shot"), right = soft(L("Rang 3 → 4", "Rank 3 → 4")) },
-    { icon = I .. "Ability_Hunter_Quickshot", text = L("Morsure de serpent", "Serpent Sting"), right = soft(L("Rang 7 → 8", "Rank 7 → 8")) } },
+    { icon = multiShot(), text = L("Flèches multiples", "Multi-Shot"), right = soft(L("Rang 3 → 4", "Rank 3 → 4")) },
+    { icon = serpentSting(), text = L("Morsure de serpent", "Serpent Sting"), right = soft(L("Rang 7 → 8", "Rank 7 → 8")) } },
     caption = L("« Remplacer » met le nouveau rang à la place, dans tes barres.", "\"Replace\" puts the new rank in its place, on your bars.") }
 end)
 -- ConfortBijoux.lua : deux boutons, tes bijoux portés ; au survol, ceux de tes sacs
 P("trinketBar", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Eye_01" }, { icon = I .. "INV_Jewelry_Talisman_01" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Eye_01" }, { icon = I .. "INV_Jewelry_Talisman_07" } },
     caption = L("Clic : utiliser. Survol : les bijoux de tes sacs, un clic pour en changer.", "Click: use. Hover: the trinkets in your bags, one click to swap.") }
 end)
 -- ConfortBijoux.lua, badge : le numéro d'ordre, doré, en bas à gauche du bijou
 P("trinketQueue", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Eye_01", bl = gold("1"), dim = true }, { icon = I .. "INV_Jewelry_Talisman_01", bl = gold("2") } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Eye_01", bl = gold("1"), dim = true }, { icon = I .. "INV_Jewelry_Talisman_07", bl = gold("2") } },
     caption = L("Le numéro : sa place dans la rotation. Maj-clic : l'y mettre ou l'en retirer.", "The number: its place in the rotation. Shift-click: add or remove it.") }
 end)
 -- ConfortRendre.lua, update : titre, qui t'a renforcé (couleur de sa classe), ce qu'il t'a donné, le bouton de ton buff
 P("returnBuff", function()
   local ok, _, class = pcall(UnitClass, "player")
   class = ok and class or nil
-  local MINE = { DRUID = { "Spell_Nature_Regeneration", "Marque du fauve", "Mark of the Wild" }, MAGE = { "Spell_Holy_MagicalSentry", "Intelligence des arcanes", "Arcane Intellect" },
-    PRIEST = { "Spell_Holy_WordFortitude", "Mot de pouvoir : Robustesse", "Power Word: Fortitude" }, PALADIN = { "Spell_Holy_FistOfJustice", "Bénédiction de puissance", "Blessing of Might" } }
+  -- (numéro du sort dans ConfortRendre.lua, GIFTS : le premier buff que chaque classe rend à un mage ; icône et nom de secours)
+  local MINE = { DRUID = { 1126, "Spell_Nature_ResistNature", "Marque du fauve", "Mark of the Wild" }, MAGE = { 1459, "Spell_Holy_MagicalSentry", "Intelligence des arcanes", "Arcane Intellect" },
+    PRIEST = { 1243, "Spell_Holy_WordFortitude", "Mot de pouvoir : Robustesse", "Power Word: Fortitude" }, PALADIN = { 19742, "Spell_Holy_SealOfWisdom", "Bénédiction de sagesse", "Blessing of Wisdom" } }
   local mine = MINE[class or ""] or MINE.DRUID
   -- (Kern te donne un autre buff que le tien)
   local got = class == "MAGE" and MINE.PRIEST or MINE.MAGE
   return { kind = "list", title = gold(L("Rendre la pareille", "Return the favor")), rows = {
-    { icon = I .. got[1], text = who("MAGE", "Kern"), right = "25 s" },
-    { text = "|cffbfbfc7" .. L("t'a donné : ", "gave you: ") .. L(got[2], got[3]) .. "|r" },
-    { icon = I .. mine[1], text = gold(L(mine[2], mine[3])), right = soft(L("un clic", "one click")) } } }
+    { icon = spellIcon(got[1], got[2]), text = who("MAGE", "Kern"), right = "25 s" },
+    { text = "|cffbfbfc7" .. L("t'a donné : ", "gave you: ") .. spellName(got[1], got[3], got[4]) .. "|r" },
+    { icon = spellIcon(mine[1], mine[2]), text = gold(spellName(mine[1], mine[3], mine[4])), right = soft(L("un clic", "one click")) } } }
 end)
 -- ConfortBase.lua, thank : l'émote du jeu (« merci » par défaut) vers celui qui t'a renforcé
 P("thanksBuff", function()
@@ -84,20 +107,20 @@ end)
 -- ConfortBuffs.lua, paint et place : une carte par buff, son nom (couleur d'accent), dessous « Buff manquant » ou le temps
 P("buffReminder", function()
   return { kind = "list", rows = {
-    { icon = I .. "Spell_Nature_RavenForm", text = acc(L("Aspect du faucon", "Aspect of the Hawk")) },
+    { icon = hawk(), text = acc(L("Aspect du faucon", "Aspect of the Hawk")) },
     { text = L("Buff manquant", "Buff missing") },
-    { icon = I .. "Ability_TrueShot", text = acc(L("Aura de précision", "Trueshot Aura")) },
+    { icon = trueshot(), text = acc(L("Aura de précision", "Trueshot Aura")) },
     { text = L("Temps restant : 1:45", "Time left: 1:45") } },
     caption = L("Un clic sur la carte relance le sort.", "A click on the card recasts the spell.") }
 end)
 -- ConfortBuffs.lua, place (« Icônes seules ») : l'icône et le temps restant, « ! » quand le buff manque
 P("buffIconOnly", function()
-  return { kind = "icons", icons = { { icon = I .. "Spell_Nature_RavenForm", br = "!" }, { icon = I .. "Ability_TrueShot", br = "1:45" } },
+  return { kind = "icons", icons = { { icon = hawk(), br = "!" }, { icon = trueshot(), br = "1:45" } },
     caption = L("L'icône et le temps restant, sans le nom ; « ! » : le buff manque.", "The icon and the time left, without the name; \"!\": the buff is missing.") }
 end)
 -- ConfortBuffs.lua, carte : le bouton « Zz » dans le coin
 P("buffSnooze", function()
-  return { kind = "icons", icons = { { icon = I .. "Spell_Nature_RavenForm", tr = gold("Zz") } },
+  return { kind = "icons", icons = { { icon = hawk(), tr = gold("Zz") } },
     caption = L("Un clic sur « Zz » : plus de carte pour ce buff, jusqu'à ce que tu le relances.", "A click on \"Zz\": no more card for this buff until you recast it.") }
 end)
 -- ConfortMenace.lua, paint : pâle sous 50 %, jaune (WARM), orange dès 80 % (HOT), rouge quand le monstre est sur toi (BAD)
@@ -127,19 +150,19 @@ P("drainPreview", function()
 end)
 -- ConfortDrains.lua, killOf : le crâne du jeu à gauche de la barre de vie
 P("drainKill", function()
-  return { kind = "list", rows = { { icon = SKULL, text = G(L("Garde cramoisi", "Crimson Guardsman")) } },
+  return { kind = "list", rows = { { icon = SKULL, text = G(L("Garde du corps cramoisi", "Crimson Bodyguard")) } },
     caption = L("À gauche de sa barre de vie : tes sorts en cours vont le finir, passe au suivant.", "Left of its health bar: your running spells will finish it, move on.") }
 end)
--- ConfortCoupDeGrace.lua : l'icône de ton coup de grâce à gauche de la barre de vie de ta cible
+-- ConfortCoupDeGrace.lua : l'icône de ton coup de grâce à gauche de la barre de vie de ta cible (ici Exécution, 5308)
 P("executeKill", function()
-  return { kind = "list", rows = { { icon = I .. "INV_Sword_48", text = G("Balnazzar") } },
+  return { kind = "list", rows = { { icon = spellIcon(5308, "INV_Sword_39"), text = G("Balnazzar") } },
     caption = L("L'icône de ton coup de grâce, à gauche de sa barre de vie : il la finirait.", "Your finishing move's icon, left of its health bar: it would finish it.") }
 end)
 -- ConfortCrane.lua : la macro « Crâne » (icône INV_Misc_Bone_HumanSkull_01), qui cible le monstre choisi et pose le signe 8
 P("skullMacro", function()
   return { kind = "list", rows = {
     { icon = I .. "INV_Misc_Bone_HumanSkull_01", text = gold(L("Crâne", "Skull")), right = soft(L("ta barre", "your bar")) },
-    { icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", text = G(L("Garde cramoisi", "Crimson Guardsman")), right = soft(L("ciblé", "targeted")) } },
+    { icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", text = G(L("Garde du corps cramoisi", "Crimson Bodyguard")), right = soft(L("ciblé", "targeted")) } },
     caption = L("Un appui cible le monstre choisi pour la zone et lui met un crâne.", "One press targets the monster chosen for the zone and puts a skull on it.") }
 end)
 -- ConfortAides.lua, RESURRECT_REQUEST : la demande est acceptée sans fenêtre
@@ -233,7 +256,7 @@ P("dungeonWindow", function()
     { text = white("12:40") .. "    " .. soft("Boss") .. " 3 / 7", right = "3 " .. COIN_G .. " 40 " .. COIN_S },
     { text = acc(L("Pour toi", "For you")), right = soft(L("Précision", "Marksmanship")) },
     { icon = I .. "INV_Helmet_03", text = helm(), right = "|cff1eff00+16.4|r" },
-    { text = soft("Balnazzar"), right = soft(L("12 %", "12%")) },
+    { text = soft("Balnazzar"), right = soft(L("17 %", "17%")) },
     { text = acc(L("Quêtes", "Quests")) },
     { icon = "Interface\\GossipFrame\\ActiveQuestIcon", text = L("La chair ne ment pas", "The Flesh Does Not Lie"), right = "|cff1eff00" .. L("à rendre", "to turn in") .. "|r" } },
     caption = L("Au-dessus, les portraits des boss : un boss vaincu se coche.", "Above, the boss portraits: a defeated boss gets a check mark.") }
@@ -261,20 +284,20 @@ end)
 P("bossAlert", function()
   return { kind = "list", rows = {
     { icon = I .. "INV_Helmet_03", text = white("Balnazzar") .. "    " .. acc(L("2 améliorations", "2 upgrades")) },
-    { text = helm() .. "   |cff1eff00+16.4|r  " .. soft(L("12 % de chance", "12% chance")) } },
+    { text = helm() .. "   |cff1eff00+16.4|r  " .. soft(L("17 % de chance", "17% chance")) } },
     caption = L("Un bandeau et un son en ciblant le boss, une seule fois.", "A banner and a sound when you target the boss, only once.") }
 end)
--- Extras.lua, AdviseRoll : « Jet : [objet] — amélioration +16.4 (+3 %) : Besoin conseillé. »
+-- Extras.lua, AdviseRoll : « Jet : [objet] — amélioration +16.4 (+42 %) : Besoin conseillé. »
 P("rollAdvice", function()
   return { kind = "msg", lines = {
     white(L("Jet : ", "Roll: ")) .. helm(),
-    "|cff00ff00" .. L("amélioration +16.4 (+3 %)", "upgrade +16.4 (+3%)") .. "|r",
+    "|cff00ff00" .. L("amélioration +16.4 (+42 %)", "upgrade +16.4 (+42%)") .. "|r",
     white(L("Besoin conseillé.", "Suggested roll: Need.")) } }
 end)
 -- ConfortJets.lua, makeMarks : l'étoile en haut à gauche de l'icône (souhait), la flèche verte en bas à droite (amélioration)
 P("rollMarks", function()
   local star, arrow = "|TInterface\\Common\\FavoritesIcon:16:16|t", "|TInterface\\Buttons\\UI-MicroStream-Green:16:16|t"
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = star, br = arrow }, { icon = I .. "INV_Sword_27", tl = star }, { icon = I .. "INV_Chest_Plate04", br = arrow } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tl = star, br = arrow }, { icon = I .. "INV_Sword_39", tl = star }, { icon = I .. "INV_Chest_Plate16", br = arrow } },
     caption = L("Étoile : dans ta liste de souhaits. Flèche : une amélioration.", "Star: on your wishlist. Arrow: an upgrade.") }
 end)
 -- ConfortJets.lua, whoText : « Toi +16.4   Brennos +9.2 », du plus gros gain au plus petit
@@ -289,18 +312,18 @@ P("rollWindow", function()
   return { kind = "list", title = gold(L("Jets de butin", "Loot rolls")), rows = {
     { icon = I .. "INV_Helmet_03", text = helm(), right = "|cff1eff00+16.4|r" },
     { text = "|cff1eff00" .. L("Il est pour toi", "It's yours") .. "|r", right = need .. " 87" },
-    { icon = I .. "INV_Sword_27", text = RARE .. L("Lame runique", "Runeblade") .. "|r" },
+    { icon = itemIcon(13348, "INV_Sword_39"), text = RARE .. L("Fléau démoniaque", "Demonshear") .. "|r" },
     { text = need .. " 1   " .. greed .. " 3", right = soft(L("encore 1", "1 to go")) } } }
 end)
 -- Reservations.lua (module Guilde), infobulle de l'objet : « Réservé par … », et pendant le raid « Sert le plus à … »
 P("raidReserve", function()
-  return { kind = "tip", title = dragonHelm(), lines = { G(L("Tête · Mailles", "Head · Mail")),
-    gold(L("Réservé par", "Reserved by")) .. " " .. who("HUNTER", L("toi", "you")) .. ", " .. who("HUNTER", "Jin'sora"),
-    gold(L("Sert le plus à", "Best for")) .. " " .. who("HUNTER", L("toi", "you")) .. " |cff1eff00+21.3|r, " .. who("HUNTER", "Jin'sora") .. " |cff1eff00+12.0|r" } }
+  return { kind = "tip", title = stinger(), lines = { G(L("À distance · Arc", "Ranged · Bow")),
+    gold(L("Réservé par", "Reserved by")) .. " " .. who("HUNTER", L("toi", "you")) .. ", " .. who("WARRIOR", "Brennos"),
+    gold(L("Sert le plus à", "Best for")) .. " " .. who("HUNTER", L("toi", "you")) .. " |cff1eff00+21.3|r, " .. who("WARRIOR", "Brennos") .. " |cff1eff00+12.0|r" } }
 end)
 -- Reservations.lua : « [objet] : réservé par … » quand il tombe
 P("reserveSay", function()
-  return { kind = "msg", lines = { dragonHelm(), white(L("réservé par ", "reserved by ")) .. who("HUNTER", "Jin'sora") } }
+  return { kind = "msg", lines = { stinger(), white(L("réservé par ", "reserved by ")) .. who("WARRIOR", "Brennos") } }
 end)
 -- PrepWindow.lua (module Quêtes), refresh : titre, compte, puis une quête par ligne avec où la prendre et la distance
 P("prepWindow", function()
@@ -326,7 +349,7 @@ P("trainAll", function()
   return { kind = "tip", title = gold(L("Tout apprendre", "Learn all") .. " · 4 " .. COIN_G .. " 20 " .. COIN_S), lines = {
     { white(L("Flèches multiples", "Multi-Shot")), white("1 " .. COIN_G .. " 80 " .. COIN_S) },
     { white(L("Morsure de serpent", "Serpent Sting")), white("1 " .. COIN_G .. " 40 " .. COIN_S) },
-    { white(L("Piège de givre", "Freezing Trap")), white("1 " .. COIN_G) } },
+    { white(L("Salve", "Volley")), white("1 " .. COIN_G) } },
     caption = L("Le bouton est à côté d'« Entraîner » ; il te montre le prix avant d'apprendre.", "The button sits next to \"Train\"; it shows you the price before learning.") }
 end)
 -- ConfortCadres.lua, trainerButton : un bouton cerclé d'or à droite des onglets du grimoire
@@ -338,7 +361,7 @@ end)
 P("petTeach", function()
   return { kind = "list", rows = {
     { icon = I .. "Ability_Druid_FerociousBite", text = acc(L("Lupos enseigne Morsure (rang 3)", "Lupos teaches Bite (rank 3)")) },
-    { text = L("Ton rang : 2 · Pour : Hurlesang", "Your rank: 2 · For: Hurlesang") } } }
+    { text = L("Ton rang : 2 · Pour : Grogneur", "Your rank: 2 · For: Snarler") } } }
 end)
 -- FamilierTraque.lua : « <bête> est près de toi », dessous son niveau et le temps entre deux attaques
 P("petTrack", function()
@@ -353,7 +376,7 @@ P("petDots", function()
     { x = 0.16, y = 0.3, color = RARE_DOT, label = "Lupos" },
     { x = 0.4, y = 0.2, color = RARE_DOT },
     { x = 0.3, y = 0.72, color = RARE_DOT },
-    { x = 0.74, y = 0.34, color = MINE, label = L("Dent Cassée", "Broken Tooth") },
+    { x = 0.74, y = 0.34, color = MINE, label = L("Brèchedent", "Broken Tooth") },
     { x = 0.82, y = 0.7, color = SEEN, label = L("vue ici", "seen here") } },
     caption = L("Bleu : une bête rare. Doré : une bête que tu suis. Vert : là où tu l'as vue.", "Blue: a rare beast. Gold: a beast you follow. Green: where you saw it.") }
 end)
@@ -365,10 +388,10 @@ P("petTip", function()
 end)
 -- PetFood.lua, tip : l'infobulle de la petite icône (« <familier> a faim », ses dégâts, son repas)
 P("petAlert", function()
-  return { kind = "tip", title = gold(L("Hurlesang a faim", "Hurlesang is hungry")), lines = {
+  return { kind = "tip", title = gold(L("Grogneur a faim", "Snarler is hungry")), lines = {
     white(L("Satisfait : il inflige 100 % de ses dégâts.", "Content: deals 100% of its damage.")),
     "|cff73e673" .. L("Content, il en inflige 125 %.", "When happy, it deals 125%.") .. "|r",
-    "|cffcccccc" .. L("Son repas", "Its meal") .. "|r   " .. white(L("Viande rôtie (12)", "Roasted Meat (12)")),
+    "|cffcccccc" .. L("Son repas", "Its meal") .. "|r   " .. white(L("Rôti de raptor (12)", "Roast Raptor (12)")),
     "|cffbfbfbf" .. L("Hors combat, un clic le nourrit.", "Out of combat, a click feeds it.") .. "|r" },
     caption = L("Une petite icône à l'écran quand il a faim ; voici son infobulle.", "A small icon on screen when it is hungry; this is its tooltip.") }
 end)
@@ -387,9 +410,9 @@ end)
 -- HubAccueil.lua, classCells : quatre cases au plus (titre, valeur) ; ici celles d'un chasseur
 P("homeClass", function()
   return { kind = "list", rows = {
-    { icon = I .. "Ability_Hunter_BeastCall", text = soft("Hurlesang"), right = green(L("Heureux", "Happy")) },
+    { icon = I .. "Ability_Hunter_BeastCall", text = soft(pet()), right = green(L("Heureux", "Happy")) },
     { icon = I .. "INV_Ammo_Arrow_02", text = soft(L("Munitions", "Ammunition")), right = white("1840") },
-    { icon = I .. "Ability_UpgradeMoonGlaive", text = soft(L("Sort à apprendre", "Spell to learn")) },
+    { icon = multiShot(), text = soft(L("Sort à apprendre", "Spell to learn")) },
     { text = green(L("Flèches multiples", "Multi-Shot")) } },
     caption = L("Les cases changent selon ta classe : poisons, fragments d'âme, composants…", "The boxes change with your class: poisons, soul shards, reagents…") }
 end)
