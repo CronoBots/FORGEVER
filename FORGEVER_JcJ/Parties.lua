@@ -523,10 +523,89 @@ local function liveArt(map)
   if CreateColor then pcall(liveTex.SetGradient, liveTex, "HORIZONTAL", CreateColor(1, 1, 1, 0.12), CreateColor(1, 1, 1, 0.42)) else liveTex:SetAlpha(0.3) end
   liveTex:Show()
 end
-local function drawLive()
+-- Place prête : dans la fenêtre du jeu (25/12/2026, « supprimer mon cadre mais intégrer ce temps au cadre officiel avec
+-- d'autres stats »). Un bandeau collé sous la fenêtre « Champ de bataille prêt » du jeu, de sa largeur : le temps pour
+-- entrer, sa barre, et tes chiffres pour ce champ de bataille. Rien n'est posé DANS la fenêtre du jeu ni changé chez elle
+-- (ses boutons sont réservés au jeu) : on se colle dessous et on suit son affichage. Fenêtre du jeu réduite ou absente :
+-- le compteur habituel reprend.
+local strip, stripHooked
+local drawLive
+local function readyDialog()
+  local d = rawget(_G, "PVPReadyDialog")
+  if type(d) ~= "table" or not (ns.ConfortOn and ns:ConfortOn("bgReadyDialog")) then return nil end
+  if not stripHooked and d.HookScript then
+    stripHooked = true
+    pcall(d.HookScript, d, "OnShow", function() C_Timer.After(0, function() pcall(drawLive) end) end)
+    pcall(d.HookScript, d, "OnHide", function() C_Timer.After(0, function() pcall(drawLive) end) end)
+  end
+  local ok, shown = pcall(d.IsShown, d)
+  return ok and shown and d or nil
+end
+local function stripRow(n, label, value)
+  local l = strip.lines[n]
+  if not l then
+    l = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", 14, -40 - (n - 1) * 16); l:SetJustifyH("LEFT")
+    l.v = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l.v:SetPoint("TOPRIGHT", -14, -40 - (n - 1) * 16); l.v:SetJustifyH("RIGHT")
+    l:SetTextColor(0.78, 0.78, 0.78)
+    strip.lines[n] = l
+  end
+  l:SetText(label); l.v:SetText(value); l:Show(); l.v:Show()
+end
+local function readyStrip(rd)
+  local d = rd and readyDialog()
+  if not d then if strip then strip:Hide() end return false end
+  if not strip then
+    strip = CreateFrame("Frame", "FORGEVERPlacePrete", UIParent, "TooltipBackdropTemplate")
+    strip.lines = {}
+    strip.label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormal"); strip.label:SetPoint("TOPLEFT", 14, -11)
+    strip.time = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); strip.time:SetPoint("TOPRIGHT", -14, -9)
+    strip.barBg = strip:CreateTexture(nil, "ARTWORK"); strip.barBg:SetColorTexture(0, 0, 0, 0.5); strip.barBg:SetHeight(4)
+    strip.barBg:SetPoint("TOPLEFT", 12, -30); strip.barBg:SetPoint("TOPRIGHT", -12, -30)
+    strip.bar = strip:CreateTexture(nil, "ARTWORK", nil, 1); strip.bar:SetHeight(4); strip.bar:SetPoint("TOPLEFT", strip.barBg, "TOPLEFT")
+  end
+  local okW, w = pcall(d.GetWidth, d)
+  w = okW and ns.isNum(w) and w > 120 and w or 340
+  local okS, strata = pcall(d.GetFrameStrata, d)
+  if okS and ns.isStr(strata) then pcall(strip.SetFrameStrata, strip, strata) end
+  local okC, sc = pcall(d.GetEffectiveScale, d)
+  local okU, us = pcall(UIParent.GetEffectiveScale, UIParent)
+  if okC and okU and ns.isNum(sc) and ns.isNum(us) and us > 0 and sc > 0 then pcall(strip.SetScale, strip, sc / us) end
+  strip:ClearAllPoints(); strip:SetPoint("TOP", d, "BOTTOM", 0, 4)
+  local hot = rd.left <= 20
+  strip.label:SetText(ns.FrEn("Temps pour entrer", "Time to enter"))
+  strip.time:SetText((hot and "|cffff4040" or "|cffffd100") .. clock(rd.left) .. "|r")
+  strip.bar:SetColorTexture(hot and 1 or 0.62, hot and 0.25 or 0.86, hot and 0.25 or 0.38, 0.95)
+  strip.bar:SetWidth(math.max(1, (w - 24) * math.min(1, rd.left / math.max(1, rd.total))))
+  -- Tes chiffres ici : seulement ceux qu'on connaît
+  local n = 0
+  local s = queueStats(rd.name)
+  if s and s.n > 0 then
+    n = n + 1
+    stripRow(n, ns.FrEn("Tes parties ici", "Your games here"), s.known > 0
+      and string.format(ns.FrEn("%d jouées · %d %% gagnées", "%d played · %d%% won"), s.n, math.floor(s.w / s.known * 100 + 0.5))
+      or string.format(ns.FrEn("%d jouées", "%d played"), s.n))
+    if s.dur then n = n + 1; stripRow(n, ns.FrEn("Durée moyenne", "Average length"), minutes(s.dur * 60)) end
+    if s.honorGame and s.honorGame > 0 then n = n + 1; stripRow(n, ns.FrEn("Honneur par partie", "Honor per game"), plus(s.honorGame)) end
+  end
+  local st = store()
+  local day = st and st.days[date("%Y-%m-%d")]
+  if day then n = n + 1; stripRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(day.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), day.w, day.n)) end
+  for i = n + 1, #strip.lines do strip.lines[i]:Hide(); strip.lines[i].v:Hide() end
+  strip:SetSize(w, 42 + n * 16 + (n > 0 and 6 or 0))
+  strip:Show()
+  return true
+end
+ns._BGReadyStrip = function() return strip end -- (tests)
+drawLive = function()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
   local qs = on and not cur and queues() or {}
   local rd = on and not cur and ready() or nil
+  -- (place prête et fenêtre du jeu ouverte : tout est dans son bandeau, pas de deuxième fenêtre)
+  if readyStrip(rd) then
+    if live then live:Hide() end
+    if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
+    return
+  end
   if not on or (not cur and #qs == 0 and not rd) then
     liveClosed = false; if live then live:Hide() end
     if liveTick then liveTick:Cancel(); liveTick = nil end

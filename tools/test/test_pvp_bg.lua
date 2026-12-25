@@ -149,6 +149,29 @@ do
   LEFT = 15; ns._BGLive()
   check("sous 20 secondes : en rouge, la durée entière retenue pour la barre", live.right:GetText() == "|cffff40400:15|r" and ns._BGReady().total == 80 and ns._BGReady().left == 15 and ns._BGLiveBar():IsShown(), tostring(live.right:GetText()))
   LEFT = 1; ns._BGLive(); check("une seconde, au singulier", live.lines[1].v:GetText() == "encore 1 seconde")
+  -- Fenêtre « Champ de bataille prêt » du jeu ouverte : le temps et tes chiffres passent dans un bandeau collé dessous
+  LEFT = 55
+  local dlg = MockFrame.new("PVPReadyDialog"); dlg._shown = true
+  dlg.GetWidth = function() return 340 end
+  local hooks = {}
+  dlg.HookScript = function(_, ev, fn) hooks[ev] = fn end
+  PVPReadyDialog = dlg
+  ns._BGLive()
+  local strip = ns._BGReadyStrip()
+  check("fenêtre du jeu ouverte : notre compteur se cache, le bandeau la suit", strip ~= nil and strip:IsShown() and not live:IsShown())
+  check("bandeau : le temps pour entrer, en or", strip and strip.label:GetText() == "Temps pour entrer" and strip.time:GetText() == "|cffffd1000:55|r", strip and strip.time:GetText())
+  check("bandeau : tes chiffres ici quand on en a", strip and (#strip.lines == 0 or strip.lines[1]:GetText() ~= ""))
+  check("la fenêtre du jeu est suivie à l'ouverture et à la fermeture", type(hooks.OnShow) == "function" and type(hooks.OnHide) == "function")
+  LEFT = 12; ns._BGLive()
+  check("bandeau : en rouge sous 20 secondes", strip.time:GetText() == "|cffff40400:12|r")
+  dlg._shown = false; ns._BGLive()
+  check("fenêtre du jeu réduite : le compteur habituel reprend", not strip:IsShown() and live:IsShown() and live.title:GetText() == "Place prête : Bassin Arathi")
+  dlg._shown = true; ns:SetConfort("bgReadyDialog", false); ns._BGLive()
+  check("réglage coupé : le compteur à part, comme avant", not strip:IsShown() and live:IsShown())
+  ns:SetConfort("bgReadyDialog", true); ns._BGLive()
+  check("réglage rallumé : de nouveau dans la fenêtre du jeu", strip:IsShown() and not live:IsShown())
+  LEFT = 0; ns._BGLive(); check("invitation passée : plus de fenêtre ni de bandeau", ns._BGReady() == nil and not live:IsShown() and not strip:IsShown())
+  PVPReadyDialog = nil
   LEFT = 0; ns._BGLive(); check("invitation passée : plus de fenêtre", ns._BGReady() == nil and not live:IsShown())
   LEFT = 40; GetBattlefieldPortExpiration = nil; ns._BGLive(); check("jeu sans ce compteur : rien, sans erreur", ns._BGReady() == nil)
   GetBattlefieldPortExpiration = function() return 60 end

@@ -168,6 +168,10 @@ FicheObjet.lua
 Overlays.lua
 LootToast.lua
 Apercus.lua
+ApercusObjets.lua
+ApercusCarte.lua
+ApercusCombat.lua
+ApercusGeneral.lua
 UI.lua
 HubScenes.lua
 HubBank.lua

@@ -751,7 +751,10 @@ local function makeRow(v)
     self.hover = true; self:Restyle()
     local x = self.x
     if not x or x.header or x.topic or x.kind == "info" then return end
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", 12, 0)
+    -- À gauche de la ligne, à sa hauteur, jamais sur les réglages (25/12/2026 : « il ne faut pas masquer les options des
+    -- options » : l'infobulle et son aperçu descendaient sur les sous-options de la ligne survolée)
+    GameTooltip:SetOwner(self, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints(); GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -6, 0)
     ns.TrAdd(GameTooltip, x.label, 1, 0.82, 0)
     if x.desc then ns.TrAdd(GameTooltip, x.desc, 1, 1, 1, true) end
     if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.75, 0.75, 0.75, true) end

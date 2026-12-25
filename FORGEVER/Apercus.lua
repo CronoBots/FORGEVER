@@ -7,13 +7,17 @@ local ADDON, ns = ...
 --   { kind = "tip",   title = nom de l'objet, lines = { ligne… } }           une infobulle d'objet ou de PNJ
 --   { kind = "icons", icons = { { icon, tl, tr, bl, br, grey, red, dim, border } … }, caption = texte }   des cases de sac
 --   { kind = "msg",   lines = { ligne… } }                                    un message à l'écran
---   { kind = "list",  rows = { { icon, text, right } … } }                    des lignes avec une icône
+--   { kind = "list",  title = titre, rows = { { icon, text, right } … } }     des lignes avec une icône (petite fenêtre, liste)
+--   { kind = "bar",   bars = { { label, value = 0 à 1, color = { r, g, b }, right } … } }   des barres (temps, vie, progression)
+--   { kind = "map",   pins = { { x = 0 à 1, y = 0 à 1, color = { r, g, b }, icon, label } … } }   un coin de carte avec ses repères
+-- Tous acceptent « caption » : une phrase grise sous l'exemple.
 -- Une ligne est un texte, ou { gauche, droite }. Les lignes que l'option AJOUTE portent leurs vraies couleurs ; celles du
 -- jeu sont en gris, pour qu'on voie d'un coup d'œil ce qui change.
 -- Réglage « settingsPreview » (Réglages › Général) : coupé, seule l'infobulle du réglage reste.
 
 local SPECS = {}
-local KINDS = { tip = true, icons = true, msg = true, list = true }
+local KINDS = { tip = true, icons = true, msg = true, list = true, bar = true, map = true }
+local MAX_BARS, MAX_PINS, MAP_H = 4, 8, 96
 local WIDTH, PAD, LINE, ICON = 280, 10, 15, 34
 local MAX_LINES, MAX_ICONS = 12, 6
 
@@ -34,6 +38,12 @@ function ns.PreviewSpec(key)
     if type(s.icons) ~= "table" or #s.icons == 0 then return nil end
   elseif s.kind == "list" then
     if type(s.rows) ~= "table" or #s.rows == 0 then return nil end
+  elseif s.kind == "bar" then
+    if type(s.bars) ~= "table" or #s.bars == 0 then return nil end
+    for _, b in ipairs(s.bars) do if type(b) ~= "table" or type(b.value) ~= "number" then return nil end end
+  elseif s.kind == "map" then
+    if type(s.pins) ~= "table" or #s.pins == 0 then return nil end
+    for _, p in ipairs(s.pins) do if type(p) ~= "table" or type(p.x) ~= "number" or type(p.y) ~= "number" then return nil end end
   elseif type(s.lines) ~= "table" or #s.lines == 0 then return nil end
   return s
 end
@@ -81,6 +91,27 @@ local function build()
     end
     f.icons[i] = b
   end
+  f.bars = {}
+  for i = 1, MAX_BARS do
+    local b = CreateFrame("Frame", nil, f); b:SetSize(WIDTH - 2 * PAD, 16)
+    b.back = b:CreateTexture(nil, "BACKGROUND"); b.back:SetAllPoints(); b.back:SetTexture("Interface\\Buttons\\WHITE8X8"); b.back:SetVertexColor(0, 0, 0, 0.55)
+    b.fill = b:CreateTexture(nil, "ARTWORK"); b.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    b.fill:SetPoint("TOPLEFT"); b.fill:SetPoint("BOTTOMLEFT")
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.label:SetPoint("LEFT", 4, 0); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
+    b.right = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.right:SetPoint("RIGHT", -4, 0); b.right:SetJustifyH("RIGHT")
+    f.bars[i] = b
+  end
+  -- Un coin de carte : un fond de parchemin sombre, des repères ronds ou en icône, leur nom à côté
+  local m = CreateFrame("Frame", nil, f); m:SetSize(WIDTH - 2 * PAD, MAP_H)
+  m.back = m:CreateTexture(nil, "BACKGROUND"); m.back:SetAllPoints(); m.back:SetTexture("Interface\\Buttons\\WHITE8X8"); m.back:SetVertexColor(0.16, 0.13, 0.09, 0.95)
+  m.pins = {}
+  for i = 1, MAX_PINS do
+    local p = CreateFrame("Frame", nil, m); p:SetSize(12, 12)
+    p.tex = p:CreateTexture(nil, "ARTWORK"); p.tex:SetAllPoints()
+    p.label = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); p.label:SetWordWrap(false)
+    m.pins[i] = p
+  end
+  f.map = m
   frame = f
   return f
 end
@@ -89,6 +120,43 @@ local function hideAll(f)
   f.title:Hide(); f.caption:Hide()
   for i = 1, MAX_LINES do f.left[i]:Hide(); f.right[i]:Hide(); f.rowIcon[i]:Hide() end
   for i = 1, MAX_ICONS do f.icons[i]:Hide() end
+  for i = 1, MAX_BARS do f.bars[i]:Hide() end
+  f.map:Hide()
+end
+local function putBars(f, bars, y)
+  local w = WIDTH - 2 * PAD
+  for i = 1, math.min(#bars, MAX_BARS) do
+    local d, b = bars[i], f.bars[i]
+    local c = type(d.color) == "table" and d.color or { 0.2, 0.7, 0.25 }
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", PAD, y)
+    b.fill:SetWidth(math.max(1, w * math.max(0, math.min(1, d.value))))
+    b.fill:SetVertexColor(c[1] or 1, c[2] or 1, c[3] or 1, 1)
+    b.label:SetText(tostring(d.label or "")); b.right:SetText(tostring(d.right or ""))
+    b:Show()
+    y = y - 20
+  end
+  return y
+end
+local function putMap(f, pins, y)
+  local m, w = f.map, WIDTH - 2 * PAD
+  m:ClearAllPoints(); m:SetPoint("TOPLEFT", PAD, y); m:Show()
+  for i = 1, MAX_PINS do
+    local d, p = pins[i], m.pins[i]
+    if d then
+      local x, py = math.max(0, math.min(1, d.x)), math.max(0, math.min(1, d.y))
+      p:ClearAllPoints(); p:SetPoint("CENTER", m, "TOPLEFT", 8 + x * (w - 16), -(8 + py * (MAP_H - 16)))
+      local c = type(d.color) == "table" and d.color or { 1, 0.82, 0 }
+      if d.icon then
+        p.tex:SetTexture(d.icon); p.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92); p.tex:SetVertexColor(1, 1, 1)
+      else
+        p.tex:SetTexture("Interface\\COMMON\\Indicator-Gray"); p.tex:SetTexCoord(0, 1, 0, 1); p.tex:SetVertexColor(c[1] or 1, c[2] or 1, c[3] or 1)
+      end
+      p.label:ClearAllPoints()
+      if x > 0.6 then p.label:SetPoint("RIGHT", p, "LEFT", -2, 0) else p.label:SetPoint("LEFT", p, "RIGHT", 2, 0) end
+      p.label:SetText(tostring(d.label or "")); p:Show()
+    else p:Hide() end
+  end
+  return y - MAP_H - 6
 end
 -- Lignes de texte à partir de y ; rend le y suivant et le nombre de lignes posées
 local function putLines(f, lines, y, big)
@@ -110,12 +178,16 @@ local function putLines(f, lines, y, big)
     if big then
       l:SetPoint("TOP", f, "TOP", 0, y); l:SetJustifyH("CENTER"); l:SetWidth(WIDTH - 2 * PAD)
     else
-      l:SetPoint("TOPLEFT", x, y); l:SetJustifyH("LEFT"); l:SetWidth(right and (WIDTH - x - PAD - 70) or (WIDTH - x - PAD))
+      -- (la droite prend la place de son texte, comme une ligne à deux colonnes du jeu ; la gauche a le reste)
+      local rw = 0
+      if right then
+        r:SetPoint("TOPRIGHT", -PAD, y); r:SetWidth(0); r:SetText(tostring(right)); r:Show()
+        local okW, sw = pcall(function() return r:GetStringWidth() end)
+        rw = math.min(okW and tonumber(sw) or 70, WIDTH - x - PAD - 40) + 6
+      end
+      l:SetPoint("TOPLEFT", x, y); l:SetJustifyH("LEFT"); l:SetWidth(WIDTH - x - PAD - rw)
     end
     l:SetText(tostring(left or "")); l:Show()
-    if right and not big then
-      r:SetPoint("TOPRIGHT", -PAD, y); r:SetWidth(70); r:SetText(tostring(right)); r:Show()
-    end
     y = y - (big and LINE + 6 or LINE)
     n = n + 1
   end
@@ -158,7 +230,16 @@ function ns.ShowPreview(key, anchor)
   elseif s.kind == "msg" then
     y = putLines(f, s.lines, y - 4, true)
   elseif s.kind == "list" then
+    if s.title then
+      f.title:ClearAllPoints(); f.title:SetPoint("TOPLEFT", PAD, y); f.title:SetWidth(WIDTH - 2 * PAD)
+      f.title:SetText(s.title); f.title:Show()
+      y = y - LINE - 3
+    end
     y = putLines(f, s.rows, y)
+  elseif s.kind == "bar" then
+    y = putBars(f, s.bars, y - 2)
+  elseif s.kind == "map" then
+    y = putMap(f, s.pins, y - 2)
   else
     y = putIcons(f, s.icons, y - 2)
   end
@@ -195,6 +276,7 @@ local function red(t) return "|cffff4040" .. t .. "|r" end
 local function gold(t) return "|cffffd100" .. t .. "|r" end
 local function blue(t) return "|cff3fc7eb" .. t .. "|r" end
 local function soft(t) return "|cff9a9a9a" .. t .. "|r" end
+local HEAD = "|cff33ccffFORGEVER|r" -- (l'en-tête que l'addon met au-dessus de ses lignes, sous un objet)
 local RARE, EPIC, UNCO, WHITE_Q = "|cff0070dd", "|cffa335ee", "|cff1eff00", "|cffffffff"
 local COIN_G = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
 local COIN_S = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
@@ -206,77 +288,80 @@ local P = ns.Preview
 -- Infobulles d'objet
 P("tooltip", function()
   local a, b = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, b, blue("FORGEVER"),
-    { L("Maîtrise des bêtes", "Beast Mastery") .. "  55.2", green("+16.4 (+2.5 %)") },
-    L("Meilleur : ", "Best: ") .. EPIC .. L("[Casque de traqueur de dragon]", "[Dragonstalker's Helm]") .. "|r " .. soft(L("(rang 13)", "(rank 13)")) } }
+  return { kind = "tip", title = helm(), lines = { a, b, HEAD,
+    { WHITE_Q .. L("Précision", "Marksmanship") .. "|r|cff9d9d9d  55.2|r", "|cff0070dd13e|r|cff9d9d9d / 131|r  |cff00ff00" .. L("+16.4 (+42 %)", "+16.4 (+42%)") .. "|r" },
+    { L("Meilleur : ", "Best: ") .. EPIC .. L("[Coiffe de belluaire]", "[Beastmaster's Cap]") .. "|r", "|cff9d9d9d71.6|r" },
+    "|cff9d9d9d" .. L("Donjon : Balnazzar (Stratholme) · 17 % de chance", "Dungeon: Balnazzar (Stratholme) · 17% chance") .. "|r" } }
 end)
 P("tooltipBis", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a,
-    gold("BiS") .. " " .. L("avant raid", "pre-raid"),
-    { "|cffabd473" .. L("Chasseur", "Hunter") .. "|r · " .. L("Précision", "Marksmanship"), soft("n° 2") },
-    { "|cfff58cba" .. L("Paladin", "Paladin") .. "|r · " .. L("Vindicte", "Retribution"), soft("n° 4") } } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD, " ",
+    { gold(L("BiS · Pré-raid", "BiS · Pre-raid")), "|cff9d9d9d5 sources|r" },
+    { "|cffabd473" .. L("Chasseur · Précision", "Hunter · Marksmanship") .. "|r", EPIC .. L("2e BiS", "2nd BiS") .. "|r" },
+    { "|cfff58cba" .. L("Paladin · Vindicte", "Paladin · Retribution") .. "|r", UNCO .. L("4e BiS", "4th BiS") .. "|r" } } }
 end)
 P("itemCounts", function()
   return { kind = "tip", title = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r", lines = {
-    G(L("Composant d'artisanat", "Crafting reagent")),
-    { L("Drakotan (sacs 40, banque 120)", "Drakotan (bags 40, bank 120)"), "160" },
-    { L("Jin'sora (courrier)", "Jin'sora (mail)"), "20" },
-    { L("Banque de guilde", "Guild bank"), "200" },
-    { gold("Total"), gold("380") } } }
+    G(L("Composant d'artisanat", "Crafting reagent")), HEAD,
+    { L("Possédé (245)", "Owned (245)"), "|cffabd473Drakotan|r |cff9d9d9d" .. L("40 sacs", "40 bags") .. "|r  ·  |cfff58cbaJin'sora|r |cff9d9d9d" .. L("5 HV", "5 AH") .. "|r" },
+    { " ", "|cff40c0ff" .. L("Banque de guilde", "Guild Bank") .. "|r |cff9d9d9d200|r" } } }
 end)
 P("npcLoot", function()
   return { kind = "tip", title = WHITE_Q .. "Balnazzar|r", lines = { G(L("Niveau 62 · Démon (Élite)", "Level 62 · Demon (Elite)")),
-    blue(L("Ce qu'il donne pour toi", "What it drops for you")),
-    { helm(), green("+2.5 %") },
-    { RARE .. L("Bottes des arpenteurs", "Wanderer's Boots") .. "|r", green("+1.1 %") } } }
+    "|cff33ccff" .. L("Butin utile pour toi :", "Loot useful to you:") .. "|r",
+    "  " .. RARE .. L("[Heaume de tyrannie]", "[Crown of Tyranny]") .. "|r  |cff00ff00" .. L("+16.4 (+42 %)", "+16.4 (+42%)") .. "|r  |cffb0b0b0" .. L("17 %", "17%") .. "|r",
+    "  " .. RARE .. L("[Fléau démoniaque]", "[Demonshear]") .. "|r  |cff00ff00" .. L("+9.1 (+20 %)", "+9.1 (+20%)") .. "|r  |cffb0b0b0" .. L("18 %", "18%") .. "|r" } }
 end)
 P("useQuest", function()
-  return { kind = "tip", title = WHITE_Q .. L("Sang de héros", "Blood of Heroes") .. "|r", lines = { G(L("Objet de quête", "Quest item")),
-    gold(L("Quête : ", "Quest: ")) .. L("L'armure du champion (2/5)", "The Champion's Armor (2/5)") } }
+  return { kind = "tip", title = WHITE_Q .. L("Étoffe de laine", "Wool Cloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
+    HEAD,
+    { gold(L("Pour ta quête", "For your quest")), "|cff59ff73" .. L("Un don de laine", "A Donation of Wool") .. "|r" } } }
 end)
 P("useProf", function()
   return { kind = "tip", title = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
-    green(L("Couture : 14 recettes (les tiennes)", "Tailoring: 14 recipes (yours)")),
-    L("Secourisme : 2 recettes", "First Aid: 2 recipes"),
-    soft(L("Jin'sora : Travail du cuir", "Jin'sora: Leatherworking")) } }
+    HEAD,
+    { gold(L("Sert en", "Used in")), "|cff59ff73" .. L("Couture", "Tailoring") .. "|r, |cffffffff" .. L("Secourisme", "First Aid") .. " (Jin'sora)|r" } } }
 end)
 P("useCap", function()
-  return { kind = "tip", title = WHITE_Q .. L("Cuir robuste", "Rugged Leather") .. "|r", lines = {
-    green(L("Travail du cuir : 31 recettes", "Leatherworking: 31 recipes")),
-    L("Couture : 4 recettes", "Tailoring: 4 recipes"),
-    L("Forge : 2 recettes", "Blacksmithing: 2 recipes"),
-    soft(L("Maj : 3 autres usages", "Shift: 3 more uses")) } }
+  return { kind = "tip", title = WHITE_Q .. L("Chair de raptor", "Raptor Flesh") .. "|r", lines = { HEAD,
+    { gold(L("Pour ta quête", "For your quest")), "|cff59ff73" .. L("Festin de raptor", "Raptor Feast") .. "|r" },
+    { gold(L("Sert en", "Used in")), "|cff59ff73" .. L("Cuisine", "Cooking") .. "|r" },
+    { gold(L("Familier", "Pet")), "|cff59ff73" .. L("Ton familier le mange", "Your pet eats it") .. "|r" },
+    "|cff9a9a9a" .. L("Maj : 1 de plus", "Shift: 1 more") .. "|r" } }
 end)
 P("useNone", function()
   return { kind = "tip", title = WHITE_Q .. L("Griffe émoussée", "Blunt Claw") .. "|r", lines = {
-    G(L("Prix de vente : 4 ", "Sell price: 4 ") .. COIN_S), soft(L("Aucun usage trouvé pour toi", "No use found for you")) } }
+    G(L("Prix de vente : 4", "Sell price: 4") .. COIN_S), HEAD, soft(L("Aucun usage trouvé pour toi", "No use found for you")) } }
 end)
 P("useAlt", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, G(L("Lié quand équipé", "Binds when equipped")),
-    green(L("Améliore Jin'sora : +3.4 %", "Upgrade for Jin'sora: +3.4%")) } }
+  return { kind = "tip", title = helm(), lines = { a, G(L("Lié quand équipé", "Binds when equipped")), HEAD,
+    { gold(L("Améliore aussi", "Also upgrades")), "|cfff58cbaJin'sora|r |cff1eff00+3.4|r" } } }
 end)
 P("useClass", function()
   return { kind = "tip", title = WHITE_Q .. L("Poudre des arcanes", "Arcane Powder") .. "|r", lines = { G(L("Composant", "Reagent")),
-    "|cff69ccf0" .. L("Mage", "Mage") .. "|r : " .. L("Illumination des arcanes", "Arcane Brilliance") } }
+    HEAD,
+    { gold(L("Composant de", "Reagent for")), "|cff59ff73" .. L("tes sorts", "your spells") .. "|r" } } }
 end)
 P("useTool", function()
   return { kind = "tip", title = WHITE_Q .. L("Marteau de forgeron", "Blacksmith Hammer") .. "|r", lines = { G(L("Outil", "Tool")),
-    L("Forge : 212 recettes", "Blacksmithing: 212 recipes"), L("Ingénierie : 48 recettes", "Engineering: 48 recipes") } }
+    HEAD,
+    { gold(L("Outil de", "Tool for")), "|cff59ff73" .. L("Forge (212)", "Blacksmithing (212)") .. "|r, |cff9a9a9a" .. L("Ingénierie (48)", "Engineering (48)") .. "|r" } } }
 end)
 P("useSpecial", function()
   return { kind = "tip", title = WHITE_Q .. L("Coffret en thorium", "Thorium Lockbox") .. "|r", lines = { G(L("Verrouillé", "Locked")),
-    red(L("Crochetage 225 : il te manque 40 points", "Lockpicking 225: you are 40 points short")) } }
+    HEAD,
+    { gold(L("Coffret verrouillé", "Locked box")), "|cffff5555" .. L("Crochetage 225 (tu as 185)", "Lockpicking 225 (you have 185)") .. "|r" } } }
 end)
 P("useFood", function()
   return { kind = "tip", title = WHITE_Q .. L("Miche de pain", "Homemade Bread") .. "|r", lines = {
-    G(L("Utiliser : Rend 2148 points de vie en 30 s", "Use: Restores 2148 health over 30 sec")),
-    green(L("46 % de ta vie", "46% of your health")) } }
+    G(L("Utiliser : Rend 2148 points de vie en 30 s", "Use: Restores 2148 health over 30 sec")), HEAD,
+    { gold(L("Te rend", "Gives you back")), "|cffffff0046 %|r " .. L("de ta vie", "of your health") } } }
 end)
 P("usePet", function()
   return { kind = "tip", title = WHITE_Q .. L("Viande rôtie", "Roasted Meat") .. "|r", lines = { G(L("Nourriture", "Food")),
-    green(L("Hurlesang en mange : très nourrissant", "Hurlesang eats it: very filling")) } }
+    HEAD,
+    { gold(L("Familier", "Pet")), "|cff59ff73" .. L("Ton familier le mange", "Your pet eats it") .. "|r" } } }
 end)
 P("shortStats", function()
   return { kind = "tip", title = helm(), lines = {
@@ -284,74 +369,82 @@ P("shortStats", function()
     soft(L("devient", "becomes")), green(L("+1 % Toucher", "+1% Hit")) } }
 end)
 P("tipItemLevel", function()
-  local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { gold(L("Niveau d'objet 63", "Item Level 63")), a } }
+  local a, b = gameHelm()
+  return { kind = "tip", title = helm(), lines = { a, b, HEAD, { gold(L("Niveau d'objet", "Item level")), "63" } } }
 end)
 P("deValue", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, { L("Désenchantement", "Disenchant"), "≈ 3 " .. COIN_G .. " 40 " .. COIN_S } } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD,
+    { L("Désenchantement", "Disenchanting"), L("environ ", "about ") .. "3" .. COIN_G .. " 40" .. COIN_S } } }
 end)
 P("sellWhere", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a,
-    { L("Prix de vente aux marchands", "Sell price to vendors"), "2 " .. COIN_G .. " 60 " .. COIN_S },
-    { L("Prix de vente à l'HV", "Sell price at the AH"), green("14 " .. COIN_G) .. soft(" · 25/12") } } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD,
+    { L("Où le vendre", "Where to sell it"), green(L("Hôtel des ventes, ", "Auction house, ") .. "14" .. COIN_G) } } }
 end)
 P("deMats", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, blue(L("Désenchantement", "Disenchant")),
-    { RARE .. L("Grand éclat brillant", "Large Brilliant Shard") .. "|r", "99 %" },
-    { EPIC .. L("Cristal de nexus", "Nexus Crystal") .. "|r", "1 %" } } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD, L("Désenchantement", "Disenchanting"),
+    { "|cffbfbfbf  " .. L("Grand éclat brillant", "Large Brilliant Shard") .. " ×1|r", "|cffbfbfbf" .. L("99,5 %", "99.5%") .. "|r" },
+    { "|cffbfbfbf  " .. L("Cristal de nexus", "Nexus Crystal") .. " ×1|r", "|cffbfbfbf" .. L("0,5 %", "0.5%") .. "|r" },
+    "|cff8c8c8c  " .. L("Chances de WoW Classic", "WoW Classic chances") .. "|r" } }
 end)
 P("recipeTip", function()
   return { kind = "tip", title = UNCO .. L("Patron : sac en étoffe runique", "Pattern: Runecloth Bag") .. "|r", lines = { G(L("Couture (260)", "Tailoring (260)")),
-    green(L("Tu la connais déjà", "You already know it")), L("Jin'sora : peut l'apprendre", "Jin'sora: can learn it"),
-    soft(L("Guilde : Brennos, Kern", "Guild: Brennos, Kern")) } }
+    HEAD,
+    { L("Recette connue par", "Recipe known by"), green(L("toi", "you")) },
+    { L("Peut l'apprendre", "Can learn it"), green("Jin'sora") },
+    { L("Dans la guilde", "In the guild"), "|cff40c0ffBrennos, Kern|r" } } }
 end)
 P("bossDrops", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a,
-    "|T" .. I .. "INV_Misc_Bag_10:0|t " .. gold("Balnazzar") .. " · " .. L("Stratholme, Grande porte", "Stratholme, Main Gate") } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD,
+    "|cff9d9d9d" .. L("Donjon : Balnazzar (Stratholme) · 17 % de chance", "Dungeon: Balnazzar (Stratholme) · 17% chance") .. "|r" } }
 end)
 P("questLeftTip", function()
   return { kind = "tip", title = WHITE_Q .. L("Clé du coffre de Jordan", "Jordan's Chest Key") .. "|r", lines = { G(L("Objet de quête", "Quest item")),
-    red(L("Quête finie : tu peux le jeter", "Quest done: you can throw it away")) } }
+    HEAD, "|cff9e9e9e" .. L("Quête finie : tu peux le jeter", "Quest done: you can throw it away") .. "|r" } }
 end)
 P("ownBetter", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a,
-    "|cffff8080" .. L("Tu possèdes mieux :", "You own better:") .. "|r " .. EPIC .. L("[Casque de traqueur de dragon]", "[Dragonstalker's Helm]") .. "|r " .. soft(L("· banque", "· bank")) } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD,
+    "|cffff8080" .. L("Tu possèdes mieux :", "You own better:") .. "|r " .. EPIC .. L("[Heaume de Narv]", "[Helm of Narv]") .. "|r " .. soft(L("· banque", "· bank")) } }
 end)
 P("nodeSkillTip", function()
-  return { kind = "tip", title = WHITE_Q .. L("Filon de thorium riche", "Rich Thorium Vein") .. "|r", lines = {
-    { L("Minage 275", "Mining 275"), green(L("toi : 290", "you: 290")) } } }
+  return { kind = "tip", title = WHITE_Q .. L("Riche filon de thorium", "Rich Thorium Vein") .. "|r", lines = {
+    { green(L("Minage 275", "Mining 275")), L("la tienne : 290", "yours: 290") } } }
 end)
 P("unitTarget", function()
   return { kind = "tip", title = "|cffc79c6e" .. "Brennos" .. "|r", lines = { G(L("Guerrier Tauren de niveau 60", "Level 60 Tauren Warrior")),
-    L("Cible : ", "Target: ") .. red("Balnazzar") } }
+    { gold(L("Cible", "Target")), "Balnazzar" } } }
 end)
 P("tomeTip", function()
-  return { kind = "tip", title = UNCO .. L("Grimoire de Tourment (rang 4)", "Grimoire of Torment (Rank 4)") .. "|r", lines = { G(L("Marcheur du Vide", "Voidwalker")),
-    green(L("Déjà appris par ton démon", "Already learned by your demon")) } }
+  return { kind = "tip", title = UNCO .. L("Grimoire de Tourment (rang 4)", "Grimoire of Torment (Rank 4)") .. "|r", lines = { HEAD,
+    { gold(L("Marcheur du Vide", "Voidwalker")) .. " · " .. L("Tourment", "Torment"), green(L("déjà appris", "already learned")) } } }
 end)
 P("noteTip", function()
   local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, gold(L("Ta note : ", "Your note: ")) .. L("à garder pour le JcJ", "keep for PvP"),
-    soft(L("Liste : Souhaits", "List: Wishes")) } }
+  return { kind = "tip", title = helm(), lines = { a, HEAD,
+    gold("Note :") .. " " .. WHITE_Q .. L("à garder pour le JcJ", "keep for PvP") .. "|r",
+    gold(L("Liste :", "List :")) .. " " .. WHITE_Q .. L("Souhaits", "Wishes") .. "|r" } }
 end)
 P("crateTip", function()
-  return { kind = "tip", title = WHITE_Q .. L("Caisse détournée", "Diverted Crate") .. "|r", lines = {
-    { L("Lot le moins cher", "Cheapest batch"), "1 " .. COIN_G .. " 20 " .. COIN_S }, soft(L("10 lingots de fer", "10 iron bars")) } }
+  return { kind = "tip", title = WHITE_Q .. L("Caisse : lingots d'apprenti", "Crate: Apprentice Ingots") .. "|r", lines = { HEAD,
+    { gold(L("Faveurs marchandes", "Merchant's Favors")), "+10" },
+    { gold(L("Le moins cher", "Cheapest")) .. " 20 × " .. L("Barre de cuivre", "Copper Bar"), "1" .. COIN_G .. " 20" .. COIN_S },
+    { soft(L("ou", "or")) .. " 20 × " .. L("Barre d'étain", "Tin Bar"), "2" .. COIN_G .. " 40" .. COIN_S },
+    { soft(L("ou", "or")) .. " 10 × " .. L("Barre de bronze", "Bronze Bar"), "3" .. COIN_G } } }
 end)
 P("hideAppearance", function()
-  local a = gameHelm()
-  return { kind = "tip", title = helm(), lines = { a, "|cff606060" .. L("Apparence non collectée", "Appearance not collected") .. "|r  " .. red(L("← retirée", "← removed")) } }
+  local a, b = gameHelm()
+  return { kind = "tip", title = helm(), lines = { a, b },
+    caption = L("La ligne du jeu sur l'apparence non collectée disparaît de l'infobulle.", "The game's line about the uncollected appearance is removed from the tooltip.") }
 end)
 
 -- Cases des sacs
 P("bagIlvl", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "|cff0070dd63|r" }, { icon = I .. "INV_Sword_27", bl = "|cffa335ee71|r" }, { icon = I .. "INV_Fabric_PurpleFire_01" } },
-    caption = L("Le niveau de l'objet en bas à gauche, de la couleur de sa qualité.", "The item level at the bottom left, in its quality colour.") }
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", bl = "63" }, { icon = I .. "INV_Sword_27", bl = "71" }, { icon = I .. "INV_Fabric_PurpleFire_01" } },
+    caption = L("Le niveau de l'objet, en bas à gauche des armes et des armures.", "The item level, at the bottom left of weapons and armour.") }
 end)
 P("bagGreyJunk", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bone_01", grey = true }, { icon = I .. "INV_Misc_Pelt_Wolf_01", grey = true }, { icon = I .. "INV_Potion_54" } },
@@ -366,24 +459,27 @@ P("bagFade", function()
     caption = L("Chez un marchand : ce qui ne se vend pas s'assombrit.", "At a vendor: what cannot be sold goes dark.") }
 end)
 P("bagSetMark", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", border = { 0.25, 0.6, 1 } }, { icon = I .. "INV_Sword_27", border = { 0.25, 0.6, 1 } }, { icon = I .. "INV_Potion_54" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Sword_27", border = { 0.3, 0.7, 1 } }, { icon = I .. "INV_Potion_54" } },
     caption = L("Cadre bleu : la pièce fait partie d'un de tes ensembles.", "Blue frame: the piece belongs to one of your sets.") }
 end)
 P("bagBoE", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tr = "|cff40ff40" .. L("LqE", "BoE") .. "|r" }, { icon = I .. "INV_Sword_27" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Helmet_03", tr = "|cff8cd9ff" .. L("LqE", "BoE") .. "|r" }, { icon = I .. "INV_Sword_27" } },
     caption = L("Pas encore lié : il peut se vendre ou s'échanger.", "Not bound yet: it can still be sold or traded.") }
 end)
 P("bagPurpose", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bone_01", bl = "|cffffd100!|r" }, { icon = I .. "INV_Fabric_PurpleFire_01", bl = "|cff40ff40" .. L("M", "P") .. "|r" },
-      { icon = I .. "INV_Box_01", bl = "|cff3fc7eb" .. L("O", "O") .. "|r" }, { icon = I .. "INV_Misc_Pelt_Wolf_01", bl = "|cff9a9a9a–|r" } },
-    caption = L("Un signe par usage : quête, ton métier, à ouvrir, aucun usage.", "One sign per use: quest, your profession, to open, no use.") }
+  return { kind = "icons", icons = {
+      { icon = I .. "INV_Misc_Bone_01", bl = "|TInterface\\GossipFrame\\AvailableQuestIcon:13:13|t" },
+      { icon = I .. "INV_Fabric_PurpleFire_01", bl = "|T" .. I .. "Trade_Tailoring:13:13|t" },
+      { icon = I .. "INV_Box_01", bl = "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:13:13|t" },
+      { icon = I .. "INV_Misc_Pelt_Wolf_01", bl = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:13:13|t" } },
+    caption = L("En bas à gauche : une quête, ton métier, à ouvrir, aucun usage trouvé.", "Bottom left: a quest, your profession, to open, no use found.") }
 end)
 P("bagsFull", function()
-  return { kind = "list", rows = {
-    { icon = I .. "INV_Misc_Bone_01", text = soft(L("Griffe émoussée", "Blunt Claw")), right = L("à vendre", "sell") },
-    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = soft(L("Peau abîmée", "Ruined Pelt")), right = L("à vendre", "sell") },
-    { icon = I .. "INV_Potion_54", text = L("Potion de soins mineure ×3", "Minor Healing Potion ×3"), right = L("à boire", "drink") } },
-    caption = L("Sacs pleins : ce qui libère une place, le moins utile d'abord.", "Bags full: what frees a slot, least useful first.") }
+  return { kind = "list", title = L("Tes sacs sont pleins", "Your bags are full"), rows = {
+    { icon = I .. "INV_Misc_Bone_01", text = "|cff9d9d9d" .. L("Griffe émoussée", "Blunt Claw") .. "|r  " .. soft("4" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
+    { icon = I .. "INV_Misc_Pelt_Wolf_01", text = "|cff9d9d9d" .. L("Peau abîmée", "Ruined Pelt") .. " x3|r  " .. soft("15" .. COIN_S .. " · ") .. gold(L("objet gris", "grey item")), right = L("Jeter", "Throw away") },
+    { icon = I .. "INV_Potion_54", text = WHITE_Q .. L("Potion de soins mineure", "Minor Healing Potion") .. "|r  " .. soft("30" .. COIN_S), right = L("Jeter", "Throw away") } },
+    caption = L("Ce qui part en premier, puis ce qui vaut le moins.", "What goes first, then what is worth least.") }
 end)
 P("quiverAmmo", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Misc_Quiver_09", br = "3200" } },
@@ -392,19 +488,27 @@ end)
 
 -- Butin
 P("lootAlert", function()
-  return { kind = "msg", lines = { green(L("Amélioration ramassée !", "Upgrade looted!")), helm() .. "  " .. green("+2.5 %") } }
+  return { kind = "msg", lines = { "|cff00ff00" .. L("Amélioration ramassée", "Upgrade looted") .. "|r" .. WHITE_Q .. L(" :", ":") .. "|r",
+    RARE .. L("[Heaume de tyrannie]", "[Crown of Tyranny]") .. "|r", WHITE_Q .. L("+16.4 (+42 %)", "+16.4 (+42%)") .. "|r" },
+    caption = L("En haut de l'écran, quelques secondes.", "At the top of the screen, for a few seconds.") }
 end)
 P("lootToast", function()
   return { kind = "list", rows = {
-    { icon = I .. "INV_Fabric_PurpleFire_01", text = WHITE_Q .. L("Étoffe runique", "Runecloth") .. "|r ×4", right = "12 " .. COIN_S },
-    { icon = I .. "INV_Helmet_03", text = helm(), right = "14 " .. COIN_G },
-    { icon = I .. "INV_Misc_Coin_01", text = gold(L("Or ramassé", "Gold looted")), right = "38 " .. COIN_S } },
+    { icon = I .. "INV_Fabric_PurpleFire_01", text = WHITE_Q .. "+" .. L("Étoffe runique", "Runecloth") .. "|r |cffffffffx4|r   12" .. COIN_S },
+    { icon = I .. "INV_Helmet_03", text = RARE .. "+" .. L("Heaume de tyrannie", "Crown of Tyranny") .. "|r   14" .. COIN_G .. "  |cff9d9d9d" .. L("HV", "AH") .. "|r" },
+    { icon = I .. "INV_Misc_Coin_01", text = "|cffffffff+|r 38" .. COIN_S } },
     caption = L("Chaque ligne apparaît, remonte un peu et s'efface.", "Each line appears, rises a little and fades out.") }
 end)
 P("buyBack", function()
-  return { kind = "list", rows = { { icon = I .. "INV_Helmet_03", text = helm(), right = green(L("Racheter", "Buy back")) } },
+  return { kind = "list", title = L("Vendu par erreur ?", "Sold by mistake?"), rows = {
+    { icon = I .. "INV_Helmet_03", text = helm(), right = gold(L("Racheter", "Buy back")) },
+    { text = soft(L("Il t'améliorait : +16.4 pour ta spé", "It was an upgrade: +16.4 for your spec")) } },
     caption = L("À côté du marchand, quand tu viens de vendre un objet utile.", "Next to the vendor, when you just sold a useful item.") }
 end)
 P("destroyWarn", function()
-  return { kind = "msg", lines = { red(L("Cet objet sert encore", "This item is still useful")), L("Quête : L'armure du champion", "Quest: The Champion's Armor") } }
+  return { kind = "list", title = L("Cet objet sert encore", "This item is still useful"), rows = {
+    { text = "|cffff7f3f• " .. L("Pour ta quête « Un don de laine »", "For your quest « A Donation of Wool »") .. "|r" },
+    { text = "|cffff7f3f• " .. L("Sert à ton métier : Couture", "Used by your profession: Tailoring") .. "|r" },
+    { text = "|cffbbbbbb• " .. L("Ton familier le mange", "Your pet eats it") .. "|r" } },
+    caption = L("Sous la fenêtre « Détruire ? » du jeu.", "Under the game's \"Destroy?\" window.") }
 end)
