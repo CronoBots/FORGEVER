@@ -1,5 +1,6 @@
 {
   "jeu": {"build": "1.60.1.71619", "relu": "2026-12-23", "note": "tables comparées au build 71542 : 2 objets, 159 sorts (mage, boss) ; enchantements, ensembles et rangs des talents inchangés"},
   "talents": {"relu": "2026-12-22", "note": "6 sources de tools/talent_sources (28 spés)"},
-  "builds": {"relu": "2026-12-24", "note": "ForeverDB, tools/talent_builds : les 408 builds (9 classes) sont encore sur le site, à l'identique"}
+  "builds": {"relu": "2026-12-24", "note": "ForeverDB, tools/talent_builds : les 408 builds (9 classes) sont encore sur le site, à l'identique"},
+  "revus": {"LooksData.lua": "1.60.1.71619", "SetsData.lua": "1.60.1.71619"}
 }

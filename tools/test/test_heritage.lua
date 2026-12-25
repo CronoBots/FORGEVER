@@ -88,5 +88,10 @@ check("commencé : ce qui reste est nommé", av:find("Reste : Le lac Pierre-Vent
 check("catégorie Aventure, sous-catégorie Kalimdor", clean(hub.pageTitle._text) == "Aventure" and av:find("Kalimdor | 1 / 2", 1, true) ~= nil, av)
 ns:ShowHub("her:stats")
 check("statistiques du jeu", shownRows():find("Morts totales", 1, true) ~= nil, shownRows())
+-- Fiche du haut (25/12/2026) : le compte des lieux, pas leurs noms, qui étaient coupés
+ACH[15588] = {}; ns:ShowHub("her:summary")
+local brief = {}
+for _, r in ipairs(ns._HeroFrame.side.rows) do if r.x and r.x.title == "Exploration de Mulgore" then brief = clean(r.x.sub) end end
+check("fiche du haut : « 2 lieux à découvrir », sans les noms", brief == "2 lieux à découvrir", brief)
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

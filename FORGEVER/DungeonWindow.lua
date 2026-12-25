@@ -279,6 +279,33 @@ local function questTargets(qlist)
   end
   return out
 end
+-- Une ligne par objet, même quand plusieurs boss le donnent (Scholomance : six fois le même arc, 25/12/2026) : npcs, tous
+-- ceux qui le donnent ; npc, celui qui le donne le plus souvent (un vrai boss avant les monstres)
+local function oneLine(list)
+  local out, by = {}, {}
+  for _, x in ipairs(list) do
+    local g = by[x.d.id]
+    if not g then g = x; g.npcs = {}; by[x.d.id] = g; out[#out + 1] = g end
+    g.npcs[#g.npcs + 1] = x.npc
+  end
+  for _, g in ipairs(out) do
+    local id = g.d.id
+    local function chance(n) return ns.DropChance and ns.DropChance(n, id) or -1 end
+    table.sort(g.npcs, function(a, b)
+      local na, nb = ns.NpcName(a) ~= nil, ns.NpcName(b) ~= nil
+      if na ~= nb then return na end
+      local ca, cb = chance(a), chance(b)
+      if ca ~= cb then return ca > cb end
+      return a < b
+    end)
+    g.npc = g.npcs[1]
+    g.boss, g.varies = 0, chance(g.npcs[1]) ~= chance(g.npcs[#g.npcs])
+    for _, n in ipairs(g.npcs) do if ns.NpcName(n) then g.boss = g.boss + 1 end end
+  end
+  return out
+end
+-- « 6,2 % », et « (Classic) » quand la chance vient de Classic : Forever peut différer
+local function chanceText(p, est) return ns.ChanceText(p) .. (est == "classic" and " (Classic)" or "") end
 local function build(zid)
   local all, mine, quests, forGroup = {}, {}, {}, {}
   local wl = ns.Wishlist and ns:Wishlist() or {}
@@ -382,7 +409,7 @@ local function build(zid)
     b.skipped = skipped
   end
   local bosses, trash = split(forGroup)
-  return all, mine, quests, bosses, #group, trash, over, qcount
+  return all, oneLine(mine), quests, oneLine(bosses), #group, oneLine(trash), over, qcount
 end
 ns._DungeonBuild = function(zid) return build(zid) end -- (tests)
 
@@ -484,15 +511,24 @@ end
 local function lineEnter(self)
   if self.more then self.sel:Show() return end
   if not self.id then if self.extra then questTip(self) end return end
-  if self.npc then glow(self.npc, true) end
+  local many = self.entry and self.entry.npcs and #self.entry.npcs > 1 and self.entry.npcs or nil
+  for _, n in ipairs(many or { self.npc or nil }) do glow(n, true) end
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
   if not okL then ns.TrTip(GameTooltip, ns:ItemLinkOrName(self.id)) end
   local x = self.entry
   ns.TrAdd(GameTooltip, " ")
   if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
-  if self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), (ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(self.npc) and " " .. ns.RareMark(14) or ""), 0.8, 0.8, 0.8, 1, 1, 1) end
-  if self.drop then
+  if many then
+    -- (plusieurs boss le donnent : chacun avec sa chance)
+    GameTooltip:AddLine(ns.Tr("Vient de"), 0.8, 0.8, 0.8)
+    for _, n in ipairs(many) do
+      local p, est
+      if ns.DropChance then local _; p, _, est = ns.DropChance(n, self.id) end
+      GameTooltip:AddDoubleLine("  " .. (ns.NpcName(n) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(n) and " " .. ns.RareMark(14) or ""), p and chanceText(p, est) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
+    end
+  elseif self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), (ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(self.npc) and " " .. ns.RareMark(14) or ""), 0.8, 0.8, 0.8, 1, 1, 1) end
+  if self.drop and not many then
     if self.kills then
       ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
     elseif self.est == "forever" then
@@ -521,7 +557,7 @@ local function lineEnter(self)
 end
 local function lineLeave(self)
   if self.more then self.sel:Hide() return end
-  if self.npc then glow(self.npc, false) end
+  for _, n in ipairs(self.entry and self.entry.npcs or { self.npc or nil }) do glow(n, false) end
   GameTooltip:Hide()
   if ShoppingTooltip1 then ShoppingTooltip1:Hide() end
   if ShoppingTooltip2 then ShoppingTooltip2:Hide() end
@@ -570,8 +606,9 @@ local function headEnter(self)
   if b.quest then GameTooltip:AddLine(ns.Tr("Pour ta quête : ") .. b.quest, 1, 0.82, 0, true) end
   if self.real then GameTooltip:AddLine(COIN_MARK .. " " .. ns.Tr(self.real), 0.95, 0.85, 0.55) end
   for _, x in ipairs(b.ups) do
-    local p = ns.DropChance and ns.DropChance(b.npc, x.d.id)
-    GameTooltip:AddDoubleLine(itemName(x.d), string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (p and "  " .. ns.ChanceText(p) or ""), 1, 1, 1, 0.8, 0.8, 0.8)
+    local p, est
+    if ns.DropChance then local _; p, _, est = ns.DropChance(b.npc, x.d.id) end
+    GameTooltip:AddDoubleLine(itemName(x.d), string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (p and "  " .. chanceText(p, est) or ""), 1, 1, 1, 0.8, 0.8, 0.8)
   end
   for _, s in ipairs(self.tip) do ns.TrAdd(GameTooltip, s, 0.8, 0.8, 0.8, true) end
   -- Ce qu'il a donné pendant cette course, et à qui
@@ -944,6 +981,11 @@ local function showHeads(all, y)
     h.tip = {}
     local any = up and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
+    for _, x in ipairs(any and b.ups or {}) do
+      if ns.DropChance and select(3, ns.DropChance(b.npc, x.d.id)) == "classic" then
+        h.tip[2] = ns.FrEn("Taux en partie repris de Classic : Forever peut différer.", "Rates partly taken from Classic: Forever may differ.")
+      end
+    end
     -- Liste : le nom (gris une fois tombé) et l'heure, ou « sauté »
     h.name:SetShown(list); h.when:SetShown(list)
     if list then
@@ -1029,10 +1071,14 @@ function ns:RefreshDungeonWindow()
   for k, x in ipairs(mine) do
     if k > (state.allMine and ALL_MINE or MAX_MINE) then break end
     i = i + 1
+    -- (le boss visé parmi ceux qui le donnent : c'est lui qui est écrit)
+    local aim = false
+    for _, n in ipairs(x.npcs) do if state.focus and n == state.focus then x.npc, aim = n, true end end
+    local lot = x.boss > 1 and not aim
     local b = itemLine(i, y, x, true)
     raw(b.right, string.format("|cff%s+%.1f|r", GREEN, x.gain))
-    raw(b.side, b.drop and ns.ChanceText(b.drop) or "")
-    raw(b.sub, (ns.NpcName(x.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(x.npc) and " " .. ns.RareMark(13) or "")
+    raw(b.side, b.drop and (lot and x.varies and ns.FrEn("jusqu'à ", "up to ") or "") .. chanceText(b.drop, b.est) or "")
+    raw(b.sub, (lot and ns.FrEn(x.boss .. " boss", x.boss .. " bosses") or ns.NpcName(x.npc) or ns.Tr("Monstres de l'instance")) .. (not lot and ns.IsRareBoss(x.npc) and " " .. ns.RareMark(13) or "")
       .. (x.group and #x.group > 0 and " · " .. ns.FrEn("aussi", "also") .. " " .. groupText(x.group, 2, true) or ""))
     if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
     y = y + TALL
@@ -1053,6 +1099,7 @@ function ns:RefreshDungeonWindow()
     for k, x in ipairs(list) do
       if k > (state[key] and ALL_GROUP or max) then break end
       i = i + 1
+      for _, n in ipairs(x.npcs) do if state.focus and n == state.focus then x.npc = n end end
       local b = itemLine(i, y, x)
       raw(b.right, groupText(x.group, 1))
       if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
@@ -1137,9 +1184,10 @@ local function showAlert(boss)
   tint(alert.title, s.text)
   alert.title:SetText(ns.NpcName(boss.npc) or "")
   tint(alert.line, s.text)
-  local p = ns.DropChance and ns.DropChance(boss.npc, x.d.id)
+  local p, est
+  if ns.DropChance then local _; p, _, est = ns.DropChance(boss.npc, x.d.id) end
   alert.line:SetText(itemName(x.d) .. string.format("   |cff%s+%.1f|r", GREEN, x.gain)
-    .. (p and string.format("  |cff%s%s de chance|r", hex(s.muted), ns.ChanceText(p)) or string.format("  |cff%s(+%.0f %%)|r", hex(s.muted), x.pct or 0)))
+    .. (p and string.format(est == "classic" and "  |cff%s%s|r" or "  |cff%s%s de chance|r", hex(s.muted), chanceText(p, est)) or string.format("  |cff%s(+%.0f %%)|r", hex(s.muted), x.pct or 0)))
   alert.t, alert.dur = 0, 8
   alert:SetAlpha(ns.Motion.On() and 0 or 1); alert:Show()
   if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end

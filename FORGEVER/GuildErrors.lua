@@ -3,8 +3,9 @@ local ADDON, ns = ...
 -- Rapports d'erreurs : une erreur de l'addon (ou une action bloquée par le jeu à cause de lui) rencontrée par un
 -- membre part, une fois par version, en un court message technique sur le canal caché de la guilde. Chaque addon
 -- de la guilde garde les derniers rapports reçus (WFO_DB.errReports) : le développeur les lit dans sa sauvegarde.
--- Rien n'est visible en jeu, rien de personnel n'est envoyé (texte de l'erreur, fichier et ligne, version).
--- Réglage « Envoyer les erreurs au développeur » (shareErrors), activé par défaut.
+-- Rien n'est visible en jeu. Envoyés : texte de l'erreur, fichier et ligne, version ; pour une action bloquée, aussi le nom
+-- des autres addons qui ont touché aux mêmes valeurs du jeu. Seulement si le développeur est dans la guilde.
+-- Réglage « Envoyer les erreurs au développeur » (shareErrors), coupé au départ.
 
 local MAX_PER_SESSION, MAX_KEPT = 8, 80
 local sentSession, sentCount = {}, 0
@@ -16,6 +17,10 @@ local version = ns.WFOVersion -- (Core.lua)
 function ns:ReportError(kind, key, msg, where)
   if not (self.db and self.opts and self.opts.shareErrors ~= false) then return end
   if not (ns._guildSend and IsInGuild and IsInGuild()) then return end
+  -- Développeur absent de cette guilde : personne ne lirait ce rapport (l'erreur reste notée chez toi). Liste de la guilde
+  -- pas encore reçue : on ne sait pas, il part
+  local okN, members = pcall(GetNumGuildMembers or function() end)
+  if okN and (tonumber(members) or 0) > 0 and ns.CreatorInGuild and not ns.CreatorInGuild() then return end
   local v = version()
   self.db.errSent = self.db.errSent or {}
   local sk = clean(key, 200)

@@ -178,6 +178,16 @@ function ns.GoTo(map, x, y, label, open)
   end
   return done
 end
+-- Source d'un objet pour une ligne étroite : la chance de butin ou l'état de réputation d'abord (c'était la fin, coupée),
+-- « Donjon : » et « Raid : » retirés (25/12/2026) ; le texte habituel reste dans la fiche
+function ns.SourceLine(d)
+  local s, t = ns:SourceText(d) or "", ns.ParseSource(d.src)
+  if t ~= "d" and t ~= "v" then return s end
+  local head, tail = s:match("^(.-%b()) · (.+)$")
+  if not head then head, tail = s:match("^(.-) · (.+)$") end
+  if not head then return s end
+  return tail .. " · " .. head:gsub("^Donjon : ", ""):gsub("^Raid : ", "")
+end
 ---------------------------------------------------------------------------
 -- Points lumineux sur la carte du monde (bêtes des Familiers, rares et coffres)
 ---------------------------------------------------------------------------
@@ -211,7 +221,9 @@ function ns.MapDots(draw, tip, on)
     dots[i] = d
     return d
   end
+  local drawn = false -- (les points de la carte affichée sont posés)
   function o:Draw()
+    drawn = false
     for _, d in ipairs(dots) do d:Hide() end
     local c = canvas()
     if not (layer and c and WorldMapFrame:IsShown() and on()) then return end
@@ -225,11 +237,23 @@ function ns.MapDots(draw, tip, on)
       n = n + 1
       local d = dot(n)
       d.data = data
+      d.size = size
       d:SetSize(size / z, size / z); d.core:SetSize(size * 0.42 / z, size * 0.42 / z)
       d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
       d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
       d:Show()
     end, map)
+    drawn = true
+  end
+  -- Zoom (appelé à chaque image pendant l'animation) : les points déjà posés changent seulement de taille ; leur place suit
+  -- la carte (25/12/2026 : tout était refait à chaque image)
+  function o:Rescale()
+    if not drawn then return o:Draw() end
+    local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
+    z = ns.isNum(z) and z > 0 and z or 1
+    for _, d in ipairs(dots) do
+      if d:IsShown() then d:SetSize(d.size / z, d.size / z); d.core:SetSize(d.size * 0.42 / z, d.size * 0.42 / z) end
+    end
   end
   function o:Hook()
     if layer or not (WorldMapFrame and canvas()) then return end
@@ -238,7 +262,7 @@ function ns.MapDots(draw, tip, on)
     layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2) -- (au-dessus des zones explorées, qui les cachaient)
     WorldMapFrame:HookScript("OnShow", function() o:Draw() end)
     hooksecurefunc(WorldMapFrame, "OnMapChanged", function() o:Draw() end)
-    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Draw() end) end
+    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Rescale() end) end
   end
   function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
   return o

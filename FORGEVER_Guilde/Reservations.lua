@@ -64,6 +64,22 @@ local function push(e)
   local x = e.res and e.res[me()]
   if x and ns._guildSend then ns._guildSend("B", e.id .. "^" .. (x.l or "") .. "^" .. (x.t or 0)) end
 end
+-- Vrai si on était connecté quand les réservations de cette sortie ont fermé (retenu dans la sortie : un /reload en
+-- plein raid n'y change rien)
+local since = now()
+local function shutSeen(e)
+  if (e.date or 0) > now() then e.resShut = nil return false end
+  if since < (e.date or 0) then e.resShut = true end
+  return e.resShut == true
+end
+do
+  local f = CreateFrame("Frame")
+  pcall(f.RegisterEvent, f, "PLAYER_LOGOUT")
+  f:SetScript("OnEvent", function()
+    local d = ns.db and ns:GuildDB()
+    for _, e in pairs(d and d.events or {}) do shutSeen(e) end
+  end)
+end
 function ns:GuildReserveMessage(d, sender, payload)
   local id, l, t = strsplit("^", payload)
   local e = id and d.events[id]
@@ -73,6 +89,9 @@ function ns:GuildReserveMessage(d, sender, payload)
   e.res = type(e.res) == "table" and e.res or {}
   local old = e.res[sender]
   if old and (old.t or 0) >= t then return end
+  -- Déjà fermées sous nos yeux : l'heure écrite par l'envoyeur ne suffit pas (antidatée, elle changeait une réservation
+  -- pendant le raid). Connecté après l'heure du raid, on prend encore ce que les autres renvoient
+  if shutSeen(e) then return end
   e.res[sender] = { l = l or "", t = t }
   changed()
 end
@@ -295,7 +314,7 @@ function ns._RaidRes.tools(x)
   hub.toolFirst = true
   toolButton(x + 1, "← Retour", 90, function() hub.gEvView = "list"; reload() end)
   if not e then return end
-  hub.pageTitle:SetText(e.raid .. " · " .. ns.Tr(ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]) .. " " .. date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), e.date))
+  hub.pageTitle:SetText(e.raid .. " · " .. ns.Tr(ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]) .. " " .. date(#l > 1 and "%d/%m" or ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), e.date)) -- (deux sorties : le choix prend la place de l'heure)
   local n = x + 2
   if #l > 1 then
     local choices = {}

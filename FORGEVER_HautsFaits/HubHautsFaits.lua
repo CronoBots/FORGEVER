@@ -166,7 +166,7 @@ end
 local A = "Interface\\AchievementFrame\\"
 local GOLD_BORDER = { 1, 0.675, 0.125 }
 local RED_BORDER = { 0.7, 0.15, 0.05 }
-local CW = 190 -- largeur des catégories
+local CW = 206 -- largeur des catégories
 local P -- le cadre en train d'être dessiné : celui de FORGEVER ou celui de la fenêtre du personnage
 local panels = { hub = false, char = false }
 local charOpen -- (plus bas)
@@ -380,6 +380,12 @@ local function catButton(i)
     if b.label.SetWordWrap then b.label:SetWordWrap(false) end
     local own = P
     b:SetScript("OnClick", function(self) selected = false; go(self.view, own) end)
+    -- Nom coupé (fenêtre du personnage, plus étroite) : entier en infobulle
+    b:SetScript("OnEnter", function(self)
+      if not (GameTooltip and self.label.IsTruncated and self.label:IsTruncated()) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.label:GetText() or ""); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     c.buttons[i] = b
   end
   return b
@@ -452,7 +458,7 @@ local function paintCategories(view)
     b.view = e[1]
     b:ClearAllPoints()
     if e.child then
-      b:SetPoint("TOPLEFT", P.cats, "TOPLEFT", 25, y); b:SetPoint("TOPRIGHT", P.cats, "TOPRIGHT", -8, y)
+      b:SetPoint("TOPLEFT", P.cats, "TOPLEFT", 18, y); b:SetPoint("TOPRIGHT", P.cats, "TOPRIGHT", -8, y)
       b.label:SetFontObject("GameFontHighlight"); b.bg:SetVertexColor(0.6, 0.6, 0.6)
     else
       b:SetPoint("TOPLEFT", P.cats, "TOPLEFT", 8, y); b:SetPoint("TOPRIGHT", P.cats, "TOPRIGHT", -8, y)

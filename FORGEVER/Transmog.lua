@@ -274,12 +274,12 @@ local function matOK(p, worn)
 end
 -- Emplacements du set au bon matériau ; « short » : texte court pour la colonne de droite de la liste
 local function matText(set, worn, short)
-  local n, ok = 0, 0
+  local n, ok, any = 0, 0, false
   for _, p in ipairs(set.pieces) do
-    local m = matOK(p, worn)
-    if m ~= nil then n = n + 1; if m then ok = ok + 1 end end
+    local m, on = matOK(p, worn)
+    if m ~= nil then n = n + 1; any = any or on ~= false; if m then ok = ok + 1 end end
   end
-  if n == 0 then return nil end
+  if n == 0 or not any then return nil end -- (rien de porté à ces emplacements : rien à comparer)
   if ok == n then return not short and "|cff4dff66Bon matériau partout pour ce que tu portes|r" or nil end -- (liste : seulement quand il en manque)
   return string.format(short and "|cffffb84d%d / %d au bon matériau|r" or "|cffffb84d%d / %d au bon matériau pour ce que tu portes|r", ok, n)
 end
@@ -477,10 +477,12 @@ local function pieceTip(b)
     local need = ARMOR_PART[p.armor]
     if m then
       ns.TrAdd(GameTooltip, ICON_OK .. " |cff4dff66Bon matériau : tu portes " .. need .. " à cet emplacement|r", 1, 1, 1)
+    elseif worn == false then
+      ns.TrAdd(GameTooltip, string.format(ns.FrEn("Rien d'équipé à cet emplacement : il faudra y porter %s", "Nothing equipped in this slot: you will need to wear %s there"), ns.Tr(need)), 0.7, 0.7, 0.7)
     else
       ns.TrAdd(GameTooltip, ICON_NO .. " |cffff6060Mauvais matériau : il faut porter " .. need .. " à cet emplacement|r", 1, 1, 1)
       ns.TrAdd(GameTooltip, worn and worn ~= 0 and ("(tu portes " .. ARMOR_PART[worn] .. ")")
-        or (worn == 0 and "(tu portes autre chose)" or "(rien d'équipé)"), 0.7, 0.7, 0.7)
+        or "(tu portes autre chose)", 0.7, 0.7, 0.7)
     end
     if lateArmor(p.armor) then ns.TrAdd(GameTooltip, "Tu pourras porter " .. need .. " au niveau 40", 1, 0.82, 0) end
   end
@@ -526,7 +528,8 @@ local function fillSlot(b, p, worn)
     local qc = QCOLOR[p.quality or 1] or QCOLOR[1]
     b.edge:SetVertexColor(qc[1], qc[2], qc[3], 1)
     b.check:SetText(p.have and "|cff4dff66✓|r" or ""); b.okBg:SetShown(p.have and true or false)
-    local bad = matOK(p, worn) == false
+    local m, on = matOK(p, worn)
+    local bad = m == false and on ~= false -- (emplacement vide : pas de ✗, rien n'est porté)
     b.mat:SetText(bad and "|cffff6060✗|r" or ""); b.badBg:SetShown(bad)
   else
     b.icon:Hide()
@@ -735,6 +738,19 @@ local function buildView()
   v.legend = text(top, "GameFontHighlightSmall", 10); v.legend:SetPoint("BOTTOM", v, "BOTTOM", 0, 42)
   v.legend:SetText("✓ apparence collectée · ✗ autre matériau que ta pièce portée")
   v.legend:SetTextColor(0.62, 0.62, 0.66)
+  -- Au survol : d'où vient la règle du matériau (des guides, pas du jeu)
+  local lh = CreateFrame("Frame", nil, top); v.legendHit = lh
+  lh:SetAllPoints(v.legend); lh:EnableMouse(true)
+  lh:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(ns.FrEn("Règle du matériau", "Material rule"), 1, 0.82, 0)
+    GameTooltip:AddLine(ns.FrEn("Règle de Forever d'après les guides (Method, Warcraft Tavern, Mobalytics) : une pièce ne prend que l'apparence d'une pièce du même matériau.",
+      "Forever's rule according to the guides (Method, Warcraft Tavern, Mobalytics): a piece only takes the look of a piece of the same material."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Rien de porté à un emplacement : pas de ✗, à vérifier une fois équipé.", "Nothing worn in a slot: no ✗, to be checked once equipped."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Le ✓ collecté vient du jeu.", "The collected ✓ comes from the game."), 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+  end)
+  lh:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- Deux choix côte à côte (celui en cours encadré), et la vue de départ
   local function mode(alone)
     ns.db.tmogAlone = alone

@@ -432,13 +432,17 @@ function ns._ProfPlan(profs)
   local rows = ns._HeroRows(list, function(d) return d.key ~= "planreach" and d.key and d.rightColor == nil and d.right ~= "fait" and d.right ~= "réuni" end)
   local spot = 0
   for _, st in ipairs(plan.steps) do if st.kind == "gather" then spot = spot + 1 end end
+  -- Plan arrêté avant l'objectif (prix manquants, ou rang fermé par ton niveau) : ce n'est pas « Objectif atteint »
+  local stop = done <= 0 and to > rank and not plan.gather and (plan.blocked and "level" or plan.gap and "price") or nil
   local learn = plan.learn > 0 and ns.MoneyShort(plan.learn) or "0"
   ns._Hero({ left = left, icon = ns.RecipeLineIcon(line), over = name, title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / " .. to, pct = to > 0 and rank / to * 100 or nil,
-    line = done > 0 and ns.N(done, ns.FrEn("point à gagner", "point to gain"), ns.FrEn("points à gagner", "points to gain")) or ns.FrEn("Objectif atteint", "Goal reached"),
+    line = done > 0 and ns.N(done, ns.FrEn("point à gagner", "point to gain"), ns.FrEn("points à gagner", "points to gain"))
+      or stop == "level" and ns.FrEn("Ton niveau ne permet pas encore d'aller plus loin", "Your level does not allow going further yet")
+      or stop and ns.FrEn("Plan arrêté à " .. plan.to .. " : il manque des prix", "Plan stopped at " .. plan.to .. ": prices are missing") or ns.FrEn("Objectif atteint", "Goal reached"),
     stats = plan.gather and { { spot, "Endroits où aller" }, { learn, "Rangs à apprendre" } }
       or { { done > 0 and ns.MoneyShort(plan.cost + 0.5) or "—", done > 0 and ns.FrEn("Pour arriver à " .. plan.to, "To reach " .. plan.to) or "Coût du plan" },
         { missing >= 1 and ns.MoneyShort(missing) or "0", ns.FrEn("à acheter encore", "left to buy") }, { learn, ns.FrEn("à apprendre", "to learn") } },
-    head = view == "shop" and ns.FrEn("À acheter d'abord", "Buy these first") or ns.FrEn("Prochaines étapes", "Next steps"), rows = rows, none = ns.FrEn("Rien à faire pour l'instant.", "Nothing to do for now.") })
+    head = view == "shop" and ns.FrEn("À acheter d'abord", "Buy these first") or ns.FrEn("Prochaines étapes", "Next steps"), rows = rows, none = stop == "price" and ns.FrEn("Lis les prix à l'hôtel des ventes pour voir la suite.", "Read the prices at the auction house to see what comes next.") or ns.FrEn("Rien à faire pour l'instant.", "Nothing to do for now.") })
   showRows(list, "Rien à proposer pour l'instant.")
 end
 -- Depuis la petite fenêtre ou /wfo metier ; sans métier : tous comparés

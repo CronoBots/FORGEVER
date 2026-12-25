@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Combats numérotés par le jeu -> boss de la base, par donjon et dans l'ordre du jeu (« combat:boss » ; plusieurs boss : le
 -- premier donne son rang). Noms français officiels des boss que la base connaît sous un autre nom.
--- Source : table DungeonEncounter du client WoW Forever (wago.tools, produit « wowf », build 1.60.1.71346).
+-- Source : table DungeonEncounter du client WoW Forever (wago.tools, produit « wowf », build 1.60.1.71619).
 -- Généré par tools/gen_encounters.py. Ne pas modifier à la main.
 ns.ENCOUNTERS = [[
   2748:3914 2749:3886 2750:3887 2751:4278 2752:4279 2753:4274 2754:3927 2755:4275
@@ -26,7 +26,7 @@ ns.ENCOUNTERS = [[
   422:13282 423:12258 427:13601 424:12236 425:12225 426:12203 428:13596 429:12201
   2732:11517 2733:11520 2734:11518 2735:11519
   663:12118 664:11982 671:12018 672:11502
-  343:11490 344:13280 345:14327 346:11492 3759:16097 350:11489 347:11488 348:11487 349:11496 361:11486 362:14326 363:14322 366:14325 367:14324 368:11501 2793:14506 2794:11467
+  343:11490 344:13280 345:14327 2792:14354 346:11492 3759:16097 350:11489 347:11488 348:11487 349:11496 361:11486 362:14326 363:14322 366:14325 367:14324 368:11501 2793:14506 2794:11467
   610:12435 611:13020 612:12017 613:11983 614:14601 615:11981 616:14020 617:11583
   719:15341 720:15340 721:15370 722:15369
   709:15263 710:15543 711:15516 712:15510 713:15299 714:15509 715:15275 716:15517 717:15727
@@ -75,6 +75,7 @@ for id, name in pairs({
   [13282] = "Noxcion",
   [13601] = "Bricoleur Kadenaz",
   [14325] = "Capitaine Kromcrabouille",
+  [14354] = "Pusillin",
   [16080] = "Mor Sabot-Gris",
   [245999] = "Anomalie arcanique",
   [246003] = "Ancien gangrené",

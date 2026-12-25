@@ -31,6 +31,9 @@ local function P(name, class, lvl, main, t)
 end
 ns:OnGuildMessage("WFOG", P("Glaras-Hurlesang", "PALADIN", 13, nil, now - 100), "GUILD", "Glaras-Hurlesang")
 ns:OnGuildMessage("WFOG", P("Mox-Hurlesang", "WARRIOR", 60, "Glaras-Hurlesang", now - 100), "GUILD", "Mox-Hurlesang")
+-- Glaras publie lui-même Mox comme son reroll : la preuve qu'ils sont au même joueur (sans elle, l'échange est refusé
+-- depuis le 25/12/2026 : le principal que Mox est seul à déclarer ne prouve rien)
+ns:OnGuildMessage("WFOG", P("Mox-Hurlesang", "WARRIOR", 60, "Glaras-Hurlesang", now - 100), "GUILD", "Glaras-Hurlesang")
 -- Mox devient principal : il publie d'abord sa propre fiche (sans principal), puis Glaras comme son reroll
 ns:OnGuildMessage("WFOG", P("Mox-Hurlesang", "WARRIOR", 60, nil, now), "GUILD", "Mox-Hurlesang")
 ns:OnGuildMessage("WFOG", P("Glaras-Hurlesang", "PALADIN", 13, "Mox-Hurlesang", now), "GUILD", "Mox-Hurlesang")

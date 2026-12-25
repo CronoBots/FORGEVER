@@ -949,7 +949,7 @@ do
   check("sacs pleins : elle dit qu'il faut deux cases", tostring(w.hint:GetText()):find("Il te faut 2 cases", 1, true) ~= nil, w.hint:GetText())
   BAGS[0][16] = nil; FireEvent("BAG_UPDATE_DELAYED")
   check("une case libre sur deux : pas encore « place faite »", tostring(w.hint:GetText()):find("Place faite", 1, true) == nil, w.hint:GetText())
-  BAGS[0][15] = nil; FireEvent("BAG_UPDATE_DELAYED")
+  BAGS[0][15] = nil; FireEvent("BAG_UPDATE_DELAYED"); pass(1) -- (mouvements trop proches : regroupés, 25/12/2026)
   check("deux cases libres : place faite", tostring(w.hint:GetText()):find("Place faite", 1, true) ~= nil, w.hint:GetText())
   w:Hide(); put(15, 101, 20); put(16, 101, 20)
   -- Achat, rachat, banque, jet gagné

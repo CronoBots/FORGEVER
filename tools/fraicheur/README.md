@@ -13,7 +13,9 @@
    Et les noms français de l'équipement : `python tools/gen_noms_equipement.py <dossier des CSV> <build> <build Classic>`
    (ItemSparse du jeu et de WoW Classic, en français et en anglais).
 3. Rangs de talents changés : `RANKS` et `CHECKED` de `tools/gen_talent_classes.py`, puis `tools/talent_sources/trees.txt`.
-4. Écrire le build dans `releve.json`.
+4. Les autres fichiers tirés des tables du client (liste `TABLES` de `fraicheur.py`, avec le générateur de chacun) : les
+   régénérer. Un fichier fait à la main ou inchangé se compare, puis son build se note dans `revus` de `releve.json`.
+5. Écrire le build dans `releve.json`.
 
 ## Poids des statistiques
 `python tools/gen_weights.py <stat-weights.json>` (adresse dans le script), puis la date et le build dans

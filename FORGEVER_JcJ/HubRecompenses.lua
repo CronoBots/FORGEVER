@@ -137,6 +137,13 @@ local function goalHead(w, other, done8, all8)
   -- (la fiche montre trois sortes de marques : la quatrième, s'il y en a une, reste dans la liste)
   return side[4] and rows[side[4]._i] or nil
 end
+-- Un rang que le jeu ne laisse pas encore atteindre (son plafond de la semaine, son dernier rang de la saison) ; nil :
+-- atteignable, ou le jeu n'a rien dit
+local function shutRank(info, r)
+  if r <= (info.rank or 0) then return nil end
+  if ns.isNum(info.seasonMax) and info.seasonMax > 0 and r > info.seasonMax then return FrEn("pas accessible cette saison", "not available this season") end
+  if ns.isNum(info.weekRank) and info.weekRank > 0 and r > info.weekRank then return FrEn("pas encore accessible cette semaine", "not available yet this week") end
+end
 -- La vue « À réunir » : le total, ce que tu veux, puis l'armure épique qui te manque
 local function goalView(epic, order)
   local other = ns:PlanForKey() and true or false
@@ -159,6 +166,19 @@ local function goalView(epic, order)
     local more = goalHead(w, other, n, all8)
     if more then list[1] = more end
     list[#list + 1] = { header = FrEn("Ce que tu veux", "What you want"), count = #w.list }
+    -- Ce que le jeu ne permet pas d'un coup : plus d'honneur que son plafond, un rang fermé cette semaine (25/12/2026)
+    local info = ns:PvPInfo()
+    if not other and ns.isNum(info.honorMax) and w.honor > info.honorMax then
+      list[#list + 1] = { key = "goal:cap", noWish = true, quality = 1, icon = coinIcon(false), title = FrEn("Plafond d'honneur : ", "Honor cap: ") .. ns.BigNum(info.honorMax),
+        sub = FrEn("Tu ne peux pas en garder plus à la fois : achète au fur et à mesure.", "You can't hold more at once: buy as you go.") }
+    end
+    local need = ns.PvPWantRank(w)
+    local shut = not other and shutRank(info, need)
+    if shut then
+      list[#list + 1] = { key = "goal:week", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = FrEn("Rang ", "Rank ") .. need .. " : " .. shut,
+        sub = (ns.isNum(info.seasonMax) and info.seasonMax > 0 and need > info.seasonMax) and FrEn("Le jeu s'arrête au rang " .. info.seasonMax .. " cette saison.", "The game stops at rank " .. info.seasonMax .. " this season.")
+          or FrEn("Cette semaine, le jeu te laisse monter jusqu'au rang " .. info.weekRank .. ".", "This week, the game lets you go up to rank " .. info.weekRank .. ".") }
+    end
     -- (ce que tu as déjà à la fin ; le reste, du rang le plus bas au plus haut)
     local rows, at = {}, {}
     for i, e in ipairs(w.list) do rows[i] = e; at[e] = (e.have and 1000 or 0) + (ns.PvPNeedRank(e.id) or 0) + i / 1000 end
@@ -301,6 +321,8 @@ PAGE_FUNCS.pvpshop = function()
       elseif ns.isNum(info.rankPoints) then
         t = t .. " · " .. string.format(FrEn("encore %s points de rang", "%s rank points to go"), ns.BigNum(math.max(0, ns:PvPRankTotal(r) - info.rankPoints)))
       end
+      local shut = shutRank(info, r)
+      if shut then t = t .. " · " .. shut end
     end
     group(t, by[r] or {})
   end

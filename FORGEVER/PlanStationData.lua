@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Fichier généré par tools/gen_plan_station.py : ne pas modifier à la main.
 -- Atelier de campement demandé par une recette (tables SpellCastingRequirements et SpellFocusObject du client WoW Forever,
--- wago.tools, build 1.60.1.71542) ; l'objet qui le pose, sa compétence et son sort de campement : CampementData.lua.
+-- wago.tools, build 1.60.1.71619) ; l'objet qui le pose, sa compétence et son sort de campement : CampementData.lua.
 -- { nom du jeu (anglais), objet qui le pose (son nom français vient du jeu), compétence, sort de campement, recettes }
 ns.PLAN_STATIONS = {
   { "Alchemy Lab", 279990, 300, 1263078, "17632 17634 17635 17636 17637 17638 1293559 1293560 1293561 1293562" },

@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Consommables de WoW Forever : GÉNÉRÉ par tools/gen_consumables.py, ne pas modifier à la main.
--- Source : tables du client WoW Forever lues sur wago.tools.
+-- Source : tables du client WoW Forever 1.60.1.71619 lues sur wago.tools.
 -- Champs : f plat, e élixir, l flacon, w huile ou pierre, p poison | sort du buff | caractéristiques (CRIT et HIT en %, WDMG :
 -- dégâts de l'arme) | niveau | types d'arme permis (masque des sous-classes, 0 : toutes)
 ns.CONSUMABLES = {

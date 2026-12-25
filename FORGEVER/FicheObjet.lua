@@ -148,7 +148,7 @@ end
 function ns.FindItem(text)
   if not ns.isStr(text) then return nil, 0 end
   text = text:gsub("^%s+", ""):gsub("%s+$", "")
-  local id = tonumber(text) or tonumber(text:match("item:(%d+)"))
+  local id = tonumber(text:match("^%d+$")) or tonumber(text:match("item:(%d+)"))
   if id then return id, 1 end
   local q = fold(text)
   if #q < 3 then return nil, 0 end
@@ -186,6 +186,20 @@ end
 ---------------------------------------------------------------------------
 -- Les lignes de la fiche : celles de l'infobulle, toutes options comprises
 ---------------------------------------------------------------------------
+-- Nombre de victoires relevées derrière la chance écrite par ns:SourceText (même boss, même jeton), ou nil
+function ns.ItemDropKills(id)
+  local ok, n = pcall(function()
+    local info = ns.ItemInfo("item:" .. id)
+    local d = info and info.db
+    if not (d and ns.isStr(d.src)) then return nil end
+    local t, _, npc = ns.ParseSource(d.src)
+    if t ~= "d" then return nil end
+    if npc == "-1" and ns.LearnedBoss then npc = ns.LearnedBoss(d.id) or npc end
+    local p, kills = ns.DropChance(npc, ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id] or d.id)
+    return p and kills
+  end)
+  return ok and ns.isNum(n) and n or nil
+end
 local function strip(s) return (tostring(s or ""):gsub("^%s+", "")) end
 function ns.ItemSheetLines(id)
   id = tonumber(id)
@@ -207,6 +221,9 @@ function ns.ItemSheetLines(id)
     local a = strip(l[1])
     if not (l[2] == nil and (a == "" or a:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "FORGEVER")) then clean[#clean + 1] = l end
   end
+  -- Sur combien de victoires repose la chance de butin d'un boss (fiche seulement ; la chance de Classic est déjà dite)
+  local kills = ns.ItemDropKills(id)
+  if kills then clean[#clean + 1] = { "|cff9a9a9a" .. string.format(ns.FrEn("Chance de butin : %s victoires relevées (Wowhead Forever)", "Drop chance: %s recorded kills (Wowhead Forever)"), ns.BigNum(kills)) .. "|r" } end
   -- D'où il vient (24/12/2026) : la recette qui le fabrique, puis marchands, butin, dépeçage, pêche, récolte et
   -- désenchantement — nos propres données, les mêmes que la page des métiers
   local from = ns.ItemFrom(id)
@@ -249,6 +266,21 @@ end
 local win, shown
 local LINES, W = 16, 440
 local function mark(id) return ns.ConfortIsKept and ns.ConfortIsKept(id) and "keep" or ns.ConfortIsJunk and ns.ConfortIsJunk(id) and "junk" or nil end
+-- Largeur des deux colonnes d'une ligne : la moitié gauche prend ce que la droite laisse, et l'inverse ; à défaut 45 et 55 %
+local function wide(fs)
+  local f = fs.GetUnboundedStringWidth or fs.GetStringWidth
+  local ok, w = pcall(f, fs)
+  return ok and ns.isNum(w) and w > 0 and w + 2 or nil
+end
+local function columns(left, right)
+  local all = W - 28
+  local l, r = wide(left), wide(right)
+  if l and r then
+    if r <= all * 0.55 then return all - r - 6, r end
+    if l <= all * 0.45 then return l, all - l - 6 end
+  end
+  return all * 0.45, all * 0.55
+end
 local function draw()
   if not (win and shown) then return end
   local E = ns.HubEnv
@@ -279,7 +311,9 @@ local function draw()
   for i = 1, LINES do
     local l = lines[win.off + i]
     win.left[i]:SetText(l and l[1] or ""); win.right[i]:SetText(l and l[2] or "")
-    win.left[i]:SetWidth(l and l[2] and (W - 28) * 0.45 or (W - 28))
+    local lw, rw = W - 28, (W - 28) * 0.55
+    if l and l[2] then lw, rw = columns(win.left[i], win.right[i]) end
+    win.left[i]:SetWidth(lw); win.right[i]:SetWidth(rw)
   end
   win.none:SetText(#lines == 0 and ns.FrEn("Rien de connu sur cet objet pour l'instant.", "Nothing known about this item yet.") or "")
   win.none:SetTextColor(E.rgb(E.skin().muted))

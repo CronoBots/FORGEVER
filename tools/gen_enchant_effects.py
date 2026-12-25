@@ -14,7 +14,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUILD = "1.60.1.71346"
+BUILD = "1.60.1.71619"
 PROFS = {"129", "164", "165", "171", "182", "185", "186", "197", "202", "333", "356", "393"}
 
 

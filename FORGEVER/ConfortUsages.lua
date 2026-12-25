@@ -29,7 +29,15 @@ for item, q in pairs({ [18539] = "5526", [12368] = "4771", [13289] = "5282", [11
   ns.QUEST_ITEMS = ns.QUEST_ITEMS or {}
   if not ns.QUEST_ITEMS[item] then ns.QUEST_ITEMS[item] = q end
 end
-local function me() return ns.GuildMe and ns.GuildMe() or ns.charKey end
+-- (ton nom, gardé une demi-seconde : demandé pour chaque case des sacs et chacun de tes personnages, et le retrouver peut
+-- parcourir toute la liste de la guilde)
+local meName, meAt = nil, -1e9
+local function me()
+  local t = GetTime()
+  if meName and t - meAt < 0.5 and t >= meAt then return meName end
+  meName, meAt = ns.GuildMe and ns.GuildMe() or ns.charKey, t
+  return meName
+end
 -- Un autre de tes personnages ne compte que s'il peut recevoir l'objet : même camp que toi (relecture du 24/12/2026).
 -- Camp inconnu (pas reconnecté depuis longtemps) : compté.
 local function sameSide(name)
@@ -50,7 +58,17 @@ local readAt = -1e9
 -- { { id, état = « on », « open » ou « later », rep }, … } : celle de ton journal d'abord
 function ns.ItemQuests(id)
   local raw, lib = (ns.ITEM_QUESTS or {})[id], ns._QuestLib
-  if not (raw and lib) then return {} end
+  if not raw then return {} end
+  if not lib then
+    -- (module Quêtes décoché : le journal du jeu dit au moins si une de tes quêtes le demande)
+    local on, f = {}, C_QuestLog and C_QuestLog.IsOnQuest
+    for q in raw:gmatch("%d+") do
+      q = tonumber(q)
+      local ok, v = pcall(f or function() end, q)
+      if ok and not (issecretvalue and issecretvalue(v)) and v == true then on[#on + 1] = { id = q, state = "on", rep = false } end
+    end
+    return on
+  end
   local now = GetTime()
   if now - readAt > 5 or now < readAt then readAt = now; lib.refresh() end -- (le journal, relu au plus toutes les 5 secondes)
   local out = {}
@@ -141,7 +159,14 @@ local detail = {} -- objet → { [métier] = { sort, compétence pour l'apprendr
 local function buildNext()
   built = built + 1
   local l = ns.RECIPE_LINES[built]
-  if not l then return end
+  if not l then
+    -- (tout est lu : ce qui était affiché ou retenu sans les métiers est refait)
+    if ns._PurposesReset then ns._PurposesReset() end
+    if ns._ReviewPlanReset then ns._ReviewPlanReset() end
+    if ns.RefreshMakeRoom then pcall(ns.RefreshMakeRoom) end
+    if ns.RefreshItemReview then pcall(ns.RefreshItemReview) end
+    return
+  end
   local line, reag = l[1], {}
   for _, raw in ipairs((ns.RECIPE_DETAILS or {})[line] or {}) do
     local s, list = raw:match("^(%d+)|.*|([^|]*)$")
@@ -177,6 +202,23 @@ local function buildNext()
   C_Timer.After(0.2, buildNext)
 end
 ns._ItemUses = uses -- (tests)
+function ns.ItemUsesReady() return built > #ns.RECIPE_LINES end
+-- Composant d'une recette, quel que soit le métier : cherché dans les lignes de données, sans attendre leur lecture
+local reagent = {}
+function ns.IsReagent(id)
+  id = tonumber(id)
+  if not id then return false end
+  if reagent[id] == nil then
+    reagent[id] = false
+    for _, rows in pairs(ns.RECIPE_DETAILS or {}) do
+      for _, raw in ipairs(rows) do
+        local list = raw:match("|([^|]*)$")
+        if list and ("," .. list):find("%D" .. id .. ":") then reagent[id] = true return true end
+      end
+    end
+  end
+  return reagent[id]
+end
 ns.ConfortWhen("useProf", function(on) if on and built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end)
 ns.ConfortWhen("useNone", function(on) if on and built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end)
 -- Métiers de tes personnages : [métier] = { toi = vrai, qui = { noms } }
@@ -305,7 +347,7 @@ local function profLine(tip, id, head)
   -- (au choix : une ligne par métier, avec son icône et le nombre de recettes ; demande du 24/12/2026)
   if ns:ConfortOn("useProfFull") then
     for i, x in ipairs(l) do
-      if i > 4 then tip:AddLine("|cff9a9a9a" .. string.format(ns.FrEn("et %d autres métiers", "and %d more professions"), #l - 4) .. "|r") break end
+      if i > 4 then tip:AddLine("|cff9a9a9a" .. (#l == 5 and ns.FrEn("et 1 autre métier", "and 1 more profession") or string.format(ns.FrEn("et %d autres métiers", "and %d more professions"), #l - 4)) .. "|r") break end
       local color = x.you and "|cff59ff73" or #x.who > 0 and "|cffffffff" or "|cff9a9a9a"
       local who = not x.you and #x.who > 0 and " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")" or ""
       local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
@@ -399,8 +441,11 @@ function ns.ItemReasons(id)
   local q = kept ~= "quest" and ns.ItemQuests(id)[1]
   if q and ns._QuestLib then
     local name = ns._QuestLib.questName(q.id)
-    if ns.isStr(name) then out[#out + 1] = { string.format(ns.Tr(q.state == "on" and "Pour ta quête « %s »" or "Pour la quête « %s »"), name), q.state ~= "later" } end
-  end
+    -- (nom pas encore donné par le jeu : pas de numéro)
+    if ns.isStr(name) and name:find("^Quête n°") then
+      out[#out + 1] = { q.state == "on" and ns.Tr("Une quête de ton journal le demande") or ns.FrEn("Une quête le demande", "A quest asks for it"), q.state ~= "later" }
+    elseif ns.isStr(name) then out[#out + 1] = { string.format(ns.Tr(q.state == "on" and "Pour ta quête « %s »" or "Pour la quête « %s »"), name), q.state ~= "later" } end
+  elseif q then add("Une quête de ton journal le demande", true) end
   local kind, others = ns.ClassItem(id)
   if kind then add(kind == TOOL and "Outil de tes sorts" or "Composant de tes sorts", true)
   elseif others[1] then out[#out + 1] = { string.format(ns.Tr("Composant de sort (%s)"), ns.Tr(CLASS_FR[others[1]] or others[1])), false } end
@@ -424,9 +469,13 @@ function ns.ItemReasons(id)
   if known then add(known == "k" and "Une clé : elle ouvre quelque chose" or known == "a" and "Il donne accès à un lieu" or "Il fait venir un boss", true) end
   -- Ce qui s'ouvre, une monture ou un compagnon pas encore appris, l'objet d'une quête pas encore faite
   local code, n = ns.ItemSpecial(id)
-  if code == "L" or code == "K" or code == "O" then add("Il s'ouvre : regarde d'abord ce qu'il contient", true)
+  if code == "L" then
+    local rank = ns.LockpickSkill and ns.LockpickSkill()
+    out[#out + 1] = { rank and rank >= (n or 0) and ns.FrEn("Coffret verrouillé : tu peux l'ouvrir", "Locked box: you can open it")
+      or string.format(ns.FrEn("Coffret verrouillé : Crochetage %d", "Locked box: Lockpicking %d"), n or 0), true }
+  elseif code == "K" or code == "O" then out[#out + 1] = { ns.FrEn("S'ouvre : regarde ce qu'il contient", "Can be opened: look inside first"), true }
   elseif (code == "M" or code == "C") and not (n and ns._KnownSpell(n)) then add(code == "M" and "Une monture que tu n'as pas apprise" or "Un compagnon que tu n'as pas appris", true)
-  elseif code == "Q" and ns._QuestLib and n and not (ns._QuestLib.log.done and ns._QuestLib.log.done[n]) then add("Il lance une quête que tu n'as pas faite", true) end
+  elseif code == "Q" and ns._QuestLib and n and not (ns._QuestLib.log.done and ns._QuestLib.log.done[n]) then out[#out + 1] = { ns.FrEn("Lance une quête pas encore faite", "Starts a quest not done yet"), true } end
   -- (un autre de tes personnages s'en sert pour ses sorts)
   for name, rec in pairs(ns:MyChars()) do
     if name ~= me() and sameSide(name) and rec.class and CLASS_ITEMS[rec.class] and CLASS_ITEMS[rec.class][id] and rec.class ~= myClass() then
@@ -438,6 +487,7 @@ end
 -- À quoi sert surtout l'objet, pour le signe sur les cases du sac (24/12/2026) : « quest », « prof » (et le métier),
 -- « open », « none » ou rien. Retenu vingt secondes par objet : les sacs se redessinent souvent.
 local purposes, purposeAt = {}, 0
+ns._PurposesReset = function() purposes = {} end
 function ns.ItemPurpose(id)
   id = tonumber(id)
   if not id then return nil end
@@ -487,7 +537,14 @@ local function knownSpell(spell)
   local ok, v = pcall(function() return C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(spell) end)
   if ok and v == true then return true end
   ok, v = pcall(function() return IsPlayerSpell and IsPlayerSpell(spell) end)
-  return ok and v == true
+  if ok and v == true then return true end
+  -- (une monture apprise peut n'être que dans la collection du jeu, pas dans le grimoire)
+  ok, v = pcall(function()
+    local M = C_MountJournal
+    local mount = M and M.GetMountFromSpell and M.GetMountFromSpell(spell)
+    return mount and M.GetMountInfoByID and (select(11, M.GetMountInfoByID(mount))) or false
+  end)
+  return ok and not (issecretvalue and issecretvalue(v)) and v == true
 end
 ns._KnownSpell = knownSpell
 -- Clés et objets d'accès : ce qu'on en sait (ObjetsConnusData.lua, écrit à la main), sinon la ligne générale des
@@ -532,11 +589,13 @@ local function specialLine(tip, id, head)
   elseif code == "Q" and not (ns.QUEST_ITEMS or {})[id] then
     local lib = ns._QuestLib
     local name = lib and n and lib.questName(n)
-    if not ns.isStr(name) then return end
+    if not lib then return end
+    -- (nom pas encore donné par le jeu : pas de numéro, qui ne dit rien au joueur)
+    if not ns.isStr(name) or name:find("^Quête n°") then name = "" end
     local done = lib.log and lib.log.done and lib.log.done[n]
     local on = lib.log and lib.log.on and lib.log.on[n]
     head(); line(tip, "Lance une quête", (done and "|cff9a9a9a" or on and "|cff59ff73" or "|cffffffff") .. name .. "|r"
-      .. (done and " |cff9a9a9a" .. ns.FrEn("déjà faite", "already done") .. "|r" or ""))
+      .. (done and (name ~= "" and " " or "") .. "|cff9a9a9a" .. ns.FrEn("déjà faite", "already done") .. "|r" or ""))
   end
 end
 
@@ -601,7 +660,7 @@ local function combineLine(tip, id, head)
     head(); line(tip, "S'assemble", (name and "|cffffd100" .. name .. "|r · " or "") .. t)
   end
   if ns.ItemIsCurrency(id) then
-    head(); line(tip, "Monnaie", "|cffffffff" .. ns.FrEn("un marchand peut la prendre en paiement", "a vendor may take it as payment") .. "|r")
+    head(); line(tip, ns.FrEn("Paiement", "Payment"), "|cffffffff" .. ns.FrEn("un marchand peut en demander", "a vendor may ask for it") .. "|r")
   end
 end
 
@@ -735,9 +794,10 @@ function ns.ItemOutgrown(id)
   if type(f) ~= "table" then return false end
   local okH, hpMax = pcall(UnitHealthMax, "player")
   local okM, mpMax = pcall(UnitPowerMax, "player", 0)
-  local okT, power = pcall(UnitPowerType, "player")
-  if not (okH and ns.isNum(hpMax) and hpMax > 0 and okT) then return false end
-  local mana = power == 0 and okM and ns.isNum(mpMax) and mpMax > 0
+  if not (okH and ns.isNum(hpMax) and hpMax > 0) then return false end
+  -- (la réserve de mana, pas la ressource du moment : un druide en ours ou en félin garde son mana)
+  if not (okM and ns.isNum(mpMax)) then return false end
+  local mana = mpMax > 0
   local best
   if (f.hp or 0) > 0 then best = f.hp / hpMax end
   if (f.mp or 0) > 0 and mana then best = math.max(best or 0, f.mp / mpMax) end
@@ -760,8 +820,7 @@ local function foodLine(tip, id, head)
   if ns.ItemOutgrown(id) then after = after .. " |cff9a9a9a· " .. ns.FrEn("dépassé pour toi", "outgrown") .. "|r" end
   local okH, hpMax = pcall(UnitHealthMax, "player")
   local okM, mpMax = pcall(UnitPowerMax, "player", 0)
-  local okT, power = pcall(UnitPowerType, "player")
-  local mana = okT and power == 0 and okM and ns.isNum(mpMax) and mpMax > 0
+  local mana = okM and ns.isNum(mpMax) and mpMax > 0
   local t = {}
   local function part(v, max) local p = math.floor(v / max * 100 + 0.5); return (p >= 60 and "|cff59ff73" or p >= 30 and "|cffffff00" or "|cffff5555") .. math.min(p, 100) .. " %|r" end
   if f.hp > 0 and okH and ns.isNum(hpMax) and hpMax > 0 then t[#t + 1] = part(f.hp, hpMax) .. " " .. ns.FrEn("de ta vie", "of your health") end

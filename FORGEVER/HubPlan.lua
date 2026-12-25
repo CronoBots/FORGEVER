@@ -73,6 +73,8 @@ function ns._PlanDelta()
     if links[slot] then add(links[slot], -1) end
   end
   if twoHand(t[16]) and links[17] and not t[17] then add(links[17], -1) end
+  -- (main gauche essayée avec une arme à deux mains portée : le jeu retirerait l'arme)
+  if t[17] and not t[16] and links[16] and twoHand(ns.GetItemID(links[16])) then add(links[16], -1) end
   return out
 end
 -- Bagues, bijoux, armes à une main : l'emplacement choisi, sinon le premier libre d'essai
@@ -168,7 +170,7 @@ local function row(d, pct, extra)
   -- (récompense JcJ : l'honneur et les marques à réunir, plus utiles que « honneur » tout court ; le rang reste s'il manque)
   local pvp = ns.PvPCostShort and ns.PvPCostShort(d, ns:PlanForKey() ~= nil and ns:PlanForKey() ~= false)
   if pvp and ns:PvPRankRequired(d) > ns:PvPRank() then pvp = pvp .. " · " .. ns.FrEn("rang ", "rank ") .. ns:PvPRankRequired(d) end
-  return { id = d.id, plan = true, cat = catOf(d), quest = quest and true or false, mark2 = quest and "Interface\\GossipFrame\\AvailableQuestIcon" or nil, sub = pvp and ((extra or "") .. pvp) or lvl .. (extra or "") .. (ns:SourceText(d) or ""),
+  return { id = d.id, plan = true, cat = catOf(d), quest = quest and true or false, mark2 = quest and "Interface\\GossipFrame\\AvailableQuestIcon" or nil, sub = pvp and ((extra or "") .. pvp) or lvl .. (extra or "") .. ns.SourceLine(d),
     right = pct and pctText(pct) or "", rightColor = pct and (pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }) or nil, _p = pct or -1e9,
     mark = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or nil, extraTip = on and "Clic : ne plus l'essayer" or "Clic : l'essayer sur ton personnage",
     onClick = function() ns._PlanTry(d.id) end }

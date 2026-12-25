@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- en décembre 2026 ; ce fichier est désormais la référence) :
 --   pièces = fichiers du jeu (via WoWSims Forever) ;
 --   bonus = sorts que le jeu attache à chaque palier (ItemSetSpell) et leur valeur exacte (SpellEffect),
---   build 1.60.1.71309, contrôlés contre le texte officiel de l'API Blizzard (static-forever-eu) ;
+--   build 1.60.1.71309 (revus sur le build 1.60.1.71619), contrôlés contre le texte officiel de l'API Blizzard (static-forever-eu) ;
 --   à défaut de sort lisible, texte officiel converti avec les conversions officielles (gtCombatRatings).
 -- Palier 1 de Forever (2098 à 2115) : pièces de raid et pièces fabriquées du même ensemble, n = emplacements. Bonus à 4
 -- pièces ajoutés par Blizzard le 09/12/2026 (+14 puissance des sorts ou +24 puissance d'attaque,

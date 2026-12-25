@@ -17,6 +17,7 @@ local FASTEST = 180                -- un donjon en moins de 3 minutes n'est pas 
 local LOCKED = Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.AddOnMessageLockdown or 11
 
 local queue, sending = {}, false
+local newBy, NEW_MAX = {}, 100     -- envoyeur → noms inconnus apportés depuis une heure
 local heard, peers = {}, {}        -- « nom|V » → heure où c'est passé dans la guilde ; envoyeurs récents
 local lastGroup, lastGuild, sentMine = -1e9, -1e9, nil
 
@@ -56,7 +57,13 @@ local function prune()
     if type(x) ~= "table" or type(x.t) ~= "number" or x.t < cut then w[name] = nil else list[#list + 1] = name end
   end
   if #list > MAX then
-    table.sort(list, function(a, b) return w[a].t < w[b].t end)
+    -- (les fiches jamais dites par leur joueur partent d'abord : de faux noms ne peuvent pas chasser les vraies)
+    local function said(x) return (x.ownD or x.ownV) and 1 or 0 end
+    table.sort(list, function(a, b)
+      local x, y = said(w[a]), said(w[b])
+      if x ~= y then return x < y end
+      return w[a].t < w[b].t
+    end)
     for i = 1, #list - MAX do w[list[i]] = nil end
   end
 end
@@ -209,13 +216,20 @@ function ns.WorldMessage(text, sender, ch)
     return nil
   end
   local class, t = f[2], tonumber(f[3])
-  if not (t and t <= now + 3600 and t >= now - KEEP_DAYS * 86400) then return nil end
+  if not (t and t <= now + 600 and t >= now - KEEP_DAYS * 86400) then return nil end
   local x = w[name]
   -- Ce que le joueur dit lui-même fait foi (24/12/2026) : sa fiche REMPLACE ce qui a été relayé sur lui, et une fois
   -- entendu en personne, ce que d'autres relaient à son nom n'est plus pris. Avant, n'importe qui pouvait inscrire un
   -- faux record au nom d'un autre, que celui-ci ne pouvait plus corriger (seul le meilleur temps était gardé).
   local own = name == who
-  local fresh = x == nil
+  local fresh, taken = x == nil, true
+  -- Un même joueur n'apporte pas plus de NEW_MAX noms inconnus par heure (l'envoi normal en fait une trentaine)
+  if fresh and not own and who then
+    local c = newBy[who]
+    if not c or clock() - c.at >= 3600 then c = { at = clock(), n = 0 }; newBy[who] = c end
+    if c.n >= NEW_MAX then return nil end
+    c.n = c.n + 1
+  end
   if kind == "V" then
     local pvp = pvpOf(f[4])
     if not pvp then return nil end
@@ -223,16 +237,25 @@ function ns.WorldMessage(text, sender, ch)
     if own or (not x.ownV and t >= (x.vt or 0)) then
       x.vt, x.pvp, x.pvpw = t, pvp, ns.ParsePvPShare and ns.ParsePvPShare(f[5]) and f[5] or nil
       x.ownV = own or nil
-    end
+    else taken = false end
   else
     local runs = runsOf(f[4])
     if not runs then return nil end
     x = x or { t = 0 }
-    if own then x.runs, x.ownD = runs, true
-    elseif not x.ownD then
+    -- (une longue liste arrive en plusieurs messages de même heure : le premier remplace, les suivants s'ajoutent)
+    if own and x.ownD and x.ownT == t and x.runs then for k, s in pairs(runs) do x.runs[k] = s end
+    elseif own then x.runs, x.ownD, x.ownT = runs, true, t
+    elseif x.ownD then taken = false
+    else
       x.runs = x.runs or {}
       for k, s in pairs(runs) do if not x.runs[k] or s < x.runs[k] then x.runs[k] = s end end
     end
+  end
+  -- Relais ignoré : la date ne bouge pas, pour que la fiche entendue en personne finisse par s'effacer (KEEP_DAYS) et
+  -- laisse la place aux nouvelles ; repoussée à chaque relais, elle restait figée pour toujours
+  if not taken then
+    if ch == "GUILD" then heard[name .. "|" .. kind] = clock() end
+    return name
   end
   -- (la table ne grossit plus sans limite pendant la session : au-delà de MAX fiches, les plus anciennes partent)
   x.t = math.max(x.t, t)
@@ -314,11 +337,14 @@ ns.ConfortDefine("general", "Classement de tous les joueurs", {
     desc = "Tes records de donjon et ton rang JcJ, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs ». Chacun annonce ses propres records : le jeu ne les vérifie pas." },
 }, 55)
 
+local CHANNELS = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true }
 local ev, waiting = CreateFrame("Frame"), false
 for _, e in ipairs({ "PLAYER_LOGIN", "GROUP_JOINED", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, e, prefix, text, ch, sender)
   if e == "CHAT_MSG_ADDON" then
-    if ns.isStr(prefix) and prefix == PREFIX and ns.isStr(text) and ns.isStr(sender) then pcall(ns.WorldMessage, text, sender, ns.isStr(ch) and ch or nil) end
+    -- (groupe et guilde seulement : un inconnu pouvait remplir le classement en chuchotant)
+    if not (ns.isStr(ch) and CHANNELS[ch]) then return end
+    if ns.isStr(prefix) and prefix == PREFIX and ns.isStr(text) and ns.isStr(sender) then pcall(ns.WorldMessage, text, sender, ch) end
     return
   end
   if e == "PLAYER_LOGIN" then

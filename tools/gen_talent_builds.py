@@ -2,7 +2,7 @@
 """Génère FORGEVER/TalentBuildsData.lua depuis les builds ForeverDB (chaînes t= du planificateur).
 
 Chaque chaîne : « version.arbre1-arbre2-arbre3 », un chiffre par talent dans l'ordre rangée puis colonne de
-l'arbre du client (fixture tools/test/fixture_trees.lua, tables de talents de Forever 1.60.1).
+l'arbre actuel (fixture tools/test/fixture_trees_live.lua : celle d'avant la refonte levait 152 fausses alertes).
 Vérifie : rang <= rang max, total = niveau - 9, chaque étape contient la précédente (sinon les étapes
 d'avant sont écartées, la suite des points ne pouvant pas retirer un talent).
 Attention : le fichier écrit ne contient que les builds ; les explications (ns.TALENT_WHY, tools/talent_why)
@@ -10,7 +10,7 @@ sont ajoutées après. Relancer ensuite ce second outil, sinon elles disparaisse
 """
 import re, sys, glob, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-T = open(os.path.join(ROOT, "tools/test/fixture_trees.lua")).read()
+T = open(os.path.join(ROOT, "tools/test/fixture_trees_live.lua"), encoding="utf-8").read()
 
 def tree_nodes(cls):
     b = T[T.index(f" {cls} = "):]
@@ -29,7 +29,8 @@ def decode(cls, s):
             r = int(ch)
             if r and i < len(ns):
                 n = ns[i]
-                if r > n["max"]: errs.append(f"{n['name']} {r}>{n['max']}")
+                # (talent réduit de 2 rangs au plus depuis le build : accepté, comme dans TalentBuilds.lua)
+                if r - n["max"] > 2 or n["max"] < 1: errs.append(f"{n['name']} {r}>{n['max']}")
                 out[n["id"]] = (n, r)
     return out, errs
 

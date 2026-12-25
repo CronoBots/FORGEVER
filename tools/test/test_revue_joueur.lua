@@ -7,6 +7,7 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 C_DateAndTime = C_DateAndTime or {}
 C_DateAndTime.GetSecondsUntilWeeklyReset = function() return 5 * 86400 end
 function GetNumSavedInstances() return 0 end
+function GetSavedInstanceInfo() end -- (toujours là en jeu : sans elle, les sauvegardes restaient « pas encore lues »)
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 FireEvent("UPDATE_INSTANCE_INFO"); RunTimers()

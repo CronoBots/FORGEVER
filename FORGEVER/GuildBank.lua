@@ -274,7 +274,7 @@ local MAX_TABS = 8
 local shareTimer, lastShared = false, 0
 local function cleanName(s) return (tostring(s or ""):gsub("[%^~|%c,;]", ""):sub(1, 40)) end
 -- Heure donnée à la guilde pour une copie : celle du contenu qu'elle connaît déjà, sinon celle de la lecture
-shareTime = function(c) return math.floor(c.shareT or c.t or 0) end
+shareTime = function(c) return math.floor(c.shareT or c.mt or c.t or 0) end
 local function encodeTab(t, tab, L, n)
   local parts = {}
   if L.hidden then parts[1] = "x" else
@@ -365,14 +365,16 @@ function ns:GuildBankMessage(sender, payload)
     -- Copie vide (version ancienne qui a lu trop tôt) : la banque connue est gardée
     if blank(new) and not blank(cur) then return end
     -- Plus ancienne que la nôtre : ignorée, sauf si la nôtre est une copie vide
-    if (cur.t or 0) >= t and not (blank(cur) and not blank(new)) then
+    if (cur.mt == t or (cur.t or 0) >= t) and not (blank(cur) and not blank(new)) then
       -- (la guilde vient pourtant de l'adopter, car plus récente que le contenu partagé : le nôtre, relu depuis,
       -- repartira à la prochaine arrivée)
       if cur.shareT and t > cur.shareT then cur.shareT, b.sentSig = nil, nil end
       return
     end
   end
-  b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = t, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
+  -- (heure en avance sur la nôtre : ramenée à maintenant, sinon les vraies lectures des autres seraient refusées ensuite ;
+  -- « mt », l'heure du message, sert à reconnaître ses onglets)
+  b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = math.min(t, time()), mt = t > time() and t or nil, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
 end
 -- Rangement d'un onglet : accepté pour la copie de même heure (le « K » qui le précède), cases et objets vérifiés
 function ns:GuildBankTabMessage(sender, payload)
@@ -380,7 +382,7 @@ function ns:GuildBankTabMessage(sender, payload)
   tab, n, t = tonumber(tab), tonumber(n), tonumber(t)
   if not (tab and n and t and list) or n < 1 or n > MAX_TABS or tab < 1 or tab > n or tab ~= math.floor(tab) then return end
   local c = self:GBank().contents["Banque de guilde"]
-  if not c or math.floor(c.t or 0) ~= t then return end
+  if not c or math.floor(c.mt or c.t or 0) ~= t then return end
   c.layout = c.layout or {}
   for k = n + 1, #c.layout do c.layout[k] = nil end
   local L = { name = cleanName(name) ~= "" and cleanName(name) or ("Onglet " .. tab), icon = tonumber(icon), slots = {} }

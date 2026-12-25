@@ -203,8 +203,11 @@ local function abilityRows(list, q, fam)
     if fits and (byName or hit) then
       local open = S.open == "a:" .. a[1] or hit
       local ignored = a[3] == "w" and ns.PetAlertIgnored and ns.PetAlertIgnored(a[1])
+      -- (plus de trois familles : leur nombre, la liste au survol ; elle était coupée)
+      local nf = select(2, a[4]:gsub("[^,]+", ""))
+      local who = a[4] == "*" and ns.Tr("toutes les familles") or nf > 3 and string.format(ns.FrEn("%d familles", "%d families"), nf) or words(a[4])
       list[#list + 1] = { key = "pa:" .. a[1], title = (open and "▼ " or "► ") .. name, icon = "Interface\\Icons\\" .. a[2], quality = 1,
-        sub = txt(a[5]) .. " · " .. (a[4] == "*" and ns.Tr("toutes les familles") or words(a[4])),
+        sub = txt(a[5]) .. " · " .. who, tip = a[4] ~= "*" and nf > 3 and words(a[4]) or nil,
         right = rankText(a),
         right2 = a[3] == "t" and ns.Tr("Maître des familiers") or (ignored and ("|cff9a9a9a" .. ns.Tr("sans alerte") .. "|r") or ns.Tr("Bêtes sauvages")),
         onClick = function() S.open = (not open) and ("a:" .. a[1]) or nil; redraw() end }

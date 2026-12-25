@@ -138,8 +138,8 @@ if ns.WorldMessage and ns.db then
     check("le joueur lui-même : sa fiche remplace le faux record", ns.db.world[victim].runs[k] == 1500, ns.db.world[victim].runs[k])
     ns.WorldMessage(fake, "Tricheur X-", "PARTY")
     check("le faux record relayé de nouveau n'est plus pris", ns.db.world[victim].runs[k] == 1500, ns.db.world[victim].runs[k])
-    -- la table ne grossit pas sans limite
-    for i = 1, 650 do ns.WorldMessage("1~D~Joueur" .. i .. " Test-Hurlesang^MAGE^" .. (t - 1000 + i) .. "^1584.900.e", "Relais Y-", "PARTY") end
+    -- la table ne grossit pas sans limite (dix envoyeurs : un seul est limité à 100 noms par heure, 25/12/2026)
+    for i = 1, 650 do ns.WorldMessage("1~D~Joueur" .. i .. " Test-Hurlesang^MAGE^" .. (t - 1000 + i) .. "^1584.900.e", "Relais" .. i % 10 .. " Y-", "PARTY") end
     local n = 0
     for _ in pairs(ns.db.world) do n = n + 1 end
     check("au plus 600 fiches en mémoire", n <= 600, n)

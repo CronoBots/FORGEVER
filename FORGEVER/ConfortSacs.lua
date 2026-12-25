@@ -107,6 +107,8 @@ local function firstWhy(id, d, idle)
   return nil
 end
 local counterOpen
+-- Tes métiers sont encore en cours de lecture (sans métier, il n'y a rien à attendre)
+local function usesPending() return ns.ItemUsesReady ~= nil and not ns.ItemUsesReady() and #(ns:MyProfessions() or {}) > 0 end
 -- kept (facultatif) : table remplie avec ce qui n'est jamais proposé et pourquoi, objet → raison (la page du plan)
 local function candidates(kept)
   local out, sets, wish, special = {}, ns:EquipmentSetItemIDs(), ns:Wishlist() or {}, {}
@@ -115,6 +117,8 @@ local function candidates(kept)
   local top = ns:Confort("bagsLowOnly") and 1 or 3
   local shop = counterOpen() == "MerchantFrame"
   local lastOn = ns:ConfortOn("planLast")
+  -- (métiers pas encore tous lus après la connexion : on ne sait pas encore si l'objet sert à l'un des tiens)
+  local reading = usesPending()
   ns.ConfortEachBagSlot(function(i, bag, slot)
     if special[bag] == nil then
       -- (carquois, sac de métier : s'y défaire d'un objet ne fait pas de place pour le reste)
@@ -128,7 +132,7 @@ local function candidates(kept)
     -- Ce que tu as marqué « à vendre » est toujours dans la liste (relecture du 24/12/2026 : un objet bleu ou sans
     -- prix marqué n'y était pas) ; il garde les protections qui évitent une perte sûre (quête, ensemble, remboursable…)
     local junk = (ns.ConfortIsJunk and ns.ConfortIsJunk(id)) and true or false
-    if not junk and TOOLS[id] then return no(id, "un outil", "a tool") end
+    if not junk and TOOLS[id] then return no(id, id == 6948 and "ta pierre de foyer" or "un outil", id == 6948 and "your hearthstone" or "a tool") end
     if not junk and wish[id] then return no(id, "dans ta liste de souhaits", "on your wish list") end
     local d = details(i.hyperlink or id)
     if not d then return end
@@ -158,6 +162,7 @@ local function candidates(kept)
       return no(id, keptWhy == "garder" and "marqué « à garder »" or keptWhy == "ensemble" and "dans un de tes ensembles" or keptWhy == "quest" and "une quête le demande" or "à garder",
         keptWhy == "garder" and "marked “keep”" or keptWhy == "ensemble" and "in one of your gear sets" or keptWhy == "quest" and "a quest needs it" or "kept")
     end
+    if reading and not junk and d.quality > 0 then return no(id, "métiers en cours de lecture", "professions still loading") end
     -- Encore utile (composant de tes sorts, ta caisse, une quête…) : jamais proposé ; un usage plus lointain (métier
     -- d'un autre personnage, familier) est dit sur la ligne. Ce qui ne sert qu'à ton métier peut venir « en dernier
     -- recours », tout à la fin, si tu l'as choisi.
@@ -248,7 +253,8 @@ local function lossless()
       for k = #part, 1, -1 do local s = part[k]; if s ~= src and (not dst or (dst.n + (src and src.n or 0) > max and s.n + (src and src.n or 0) <= max)) then dst = s end end
       if src and dst then
         local d = details(src.link or id)
-        if d then out[#out + 1] = { kind = "merge", id = id, bag = src.bag, slot = src.slot, n = src.n, to = { bag = dst.bag, slot = dst.slot }, d = d, link = src.link } end
+        -- (more : aucune paire ne tient en une pile, un premier clic en remplit une et le suivant libère la case)
+        if d then out[#out + 1] = { kind = "merge", id = id, bag = src.bag, slot = src.slot, n = src.n, to = { bag = dst.bag, slot = dst.slot }, d = d, link = src.link, more = dst.n + src.n > max or nil } end
       end
     end
     -- Ranger dans le sac fait pour lui
@@ -424,6 +430,8 @@ local function sellIt(x)
   return true
 end
 -- Le bouton du jeu qui se sert de l'objet : c'est ton clic qui l'utilise. Un seul, posé sur la première ligne.
+-- Posé en coordonnées d'écran, jamais attaché à la ligne : un cadre du jeu attaché à la fenêtre la rendrait impossible à
+-- déplacer en combat.
 local useBtn
 local function armUse(row, x)
   if InCombatLockdown and InCombatLockdown() then return false end
@@ -433,9 +441,13 @@ local function armUse(row, x)
     useBtn:SetAttribute("type1", "item")
   end
   if not row then useBtn:Hide(); useBtn.x = false return true end
+  local b = row.btn
+  local left, top, w, h = num(b:GetLeft()), num(b:GetTop()), num(b:GetWidth()), num(b:GetHeight())
+  if not (left and top and w and h) then useBtn:Hide(); useBtn.x = false return true end
+  local s = (num(b:GetEffectiveScale()) or 1) / (num(UIParent:GetEffectiveScale()) or 1)
   useBtn.x = x
   useBtn:SetAttribute("item", "item:" .. x.id)
-  useBtn:ClearAllPoints(); useBtn:SetAllPoints(row.btn)
+  useBtn:ClearAllPoints(); useBtn:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * s, top * s); useBtn:SetSize(w * s, h * s)
   if useBtn.SetText then useBtn:SetText(x.verb) end
   useBtn:Show()
   return true
@@ -638,10 +650,10 @@ function drawFull()
     end
     if x.kind then
       r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
-        info = "|cff59ff73" .. (x.kind == "merge" and ns.FrEn("deux piles en une, rien n'est perdu", "two stacks into one, nothing lost")
+        info = "|cff59ff73" .. (x.more and ns.FrEn("en plusieurs clics, rien n'est perdu", "takes several clicks, nothing lost") or x.kind == "merge" and ns.FrEn("deux piles en une, rien n'est perdu", "two stacks into one, nothing lost")
           or ns.FrEn("a sa place dans ton sac spécial", "fits in your special bag")) .. "|r",
         button = x.kind == "merge" and ns.FrEn("Regrouper", "Combine") or ns.FrEn("Ranger", "Move"),
-        act = function() if carry(x) then again = true else drawFull() end end })
+        act = function() if carry(x) then again = not x.more else drawFull() end end })
       return
     end
     local key = sureKey(x)
@@ -657,12 +669,14 @@ function drawFull()
       click = tick and function() picked[key] = not picked[key] or nil; bulkAt = nil; drawFull() end
         or function() if ns.BagShowItem then ns.BagShowItem(x.id) end end,
       act = function()
-        if shop and counterOpen() == "MerchantFrame" then if sellIt(x) then again = true else drawFull() end return end
+        -- (marchand parti depuis l'affichage : le bouton disait « Vendre », il ne doit rien jeter)
+        if shop then if counterOpen() == "MerchantFrame" and sellIt(x) then again = true else drawFull() end return end
         if (x.d.quality > 0 or x.last) and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(isSure(x) and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
       end,
       drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
-  end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", ((room and shop) or leave) and 34 or 0)
+  end, usesPending() and ns.FrEn("Tes métiers sont en cours de lecture : la liste se complète dans quelques secondes.", "Your professions are still loading: the list fills in a few seconds.")
+    or "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.", ((room and shop) or leave) and 34 or 0)
   if leave and not leaveBtn then
     leaveBtn = E.makeButton(win, "", 200, 24, function()
       local w = waiting()
@@ -714,6 +728,44 @@ function drawFull()
     end
   end
 end
+-- La fenêtre suit tes sacs tant qu'elle est ouverte, quelle que soit l'option qui l'a ouverte (« Faire de la place
+-- maintenant » et le marchand marchent avec « Sacs pleins » éteint). Les mouvements qui se suivent de près sont
+-- regroupés, et une vente groupée n'est redessinée qu'à la fin.
+local drawnAt, drawLate = -1e9, false
+local function redraw(wait)
+  if selling or drawLate then return end
+  local t = now()
+  if not wait and (t - drawnAt >= 0.15 or t < drawnAt) then drawnAt = t; drawFull() return end
+  drawLate = true
+  C_Timer.After(0.15, function() drawLate = false; drawnAt = now(); if win and win:IsShown() and not selling then drawFull() end end)
+end
+local function bagsMoved()
+  if room then again = false; redraw() return end
+  if outside then
+    -- (rien à reprendre pour toi : la fenêtre dit que la place est faite, puis se range)
+    again = false; redraw()
+    if normalFree() >= needSlots() then C_Timer.After(6, function() if win:IsShown() and outside and not room and normalFree() >= needSlots() then hide() end end) end
+    return
+  end
+  if again then
+    again = false
+    -- Le plus cher d'abord ; ce qui ne rentre toujours pas refait le message du jeu, et la fenêtre revient
+    for _, l in ipairs(waiting()) do LootSlot(l.slot) end
+    C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then hide() else drawFull() end end end)
+  else redraw() end
+end
+local function follow(_, event)
+  if not (win and win:IsShown()) then return end
+  if event == "BAG_UPDATE_DELAYED" then bagsMoved()
+  -- Le bouton du jeu ne se touche pas en combat : rangé juste avant, reposé au retour au calme
+  elseif event == "PLAYER_REGEN_DISABLED" then if useBtn then pcall(useBtn.Hide, useBtn) end
+  elseif event == "PLAYER_REGEN_ENABLED" then if useBtn then drawFull() end
+  -- (marchand ouvert ou parti : « Vendre » et « Jeter » changent, une fois sa fenêtre en place)
+  else redraw(true) end
+end
+-- Tes métiers viennent d'être tous lus (ConfortUsages.lua) : la liste ouverte se complète
+function ns.RefreshMakeRoom() if win and win:IsShown() and not selling then drawFull() end end
+local FOLLOW = { "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }
 local function showFull(asked)
   local looting = (num(GetNumLootItems and GetNumLootItems()) or 0) > 0
   if asked then outside, room = true, true
@@ -745,12 +797,21 @@ local function showFull(asked)
     local at = type(c.bagsFullAt) == "table" and c.bagsFullAt or nil
     win.moved = at ~= nil
     if at and num(at[1]) and num(at[2]) then win:ClearAllPoints(); win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at[1], at[2]) end
-    win:HookScript("OnDragStart", function(self) self.moved = true end)
+    -- (le bouton du jeu n'est pas attaché à la fenêtre : rangé pendant qu'elle bouge, reposé après)
+    local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+    win:HookScript("OnDragStart", function(self) self.moved = true; if useBtn and calm() then useBtn:Hide() end end)
+    win:HookScript("OnMouseDown", function(self) if self.moving and useBtn and calm() then useBtn:Hide() end end)
+    win:HookScript("OnDragStop", function(self) if useBtn and useBtn.x and calm() and self:IsShown() then drawFull() end end)
+    win:HookScript("OnMouseUp", function(self) if useBtn and useBtn.x and calm() and self:IsShown() then drawFull() end end)
     local function keep(self)
       local x, y = num(self:GetLeft()), num(self:GetTop())
       if self.moved and x and y then ns.ConfortChar().bagsFullAt = { math.floor(x), math.floor(y) } end
     end
     win:HookScript("OnDragStop", keep); win:HookScript("OnMouseUp", keep)
+    local ears = CreateFrame("Frame")
+    ears:SetScript("OnEvent", follow)
+    win:HookScript("OnShow", function() for _, e in ipairs(FOLLOW) do ears:RegisterEvent(e) end end)
+    win:HookScript("OnHide", function() for _, e in ipairs(FOLLOW) do ears:UnregisterEvent(e) end end)
     win:HookScript("OnHide", function() if useBtn and not (InCombatLockdown and InCombatLockdown()) then useBtn:Hide() end end)
     -- (fermée par toi devant un butin : elle ne revient pas tant que cette fouille dure)
     win:HookScript("OnHide", function()
@@ -844,28 +905,7 @@ ns.ConfortEvent("bagsFull", "UI_ERROR_MESSAGE", function(_, a, b)
   pending = true
   C_Timer.After(0.1, function() pending = false; showFull() end)
 end)
-ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
-  if not (win and win:IsShown()) then return end
-  if room then again = false; drawFull() return end
-  if outside then
-    -- (rien à reprendre pour toi : la fenêtre dit que la place est faite, puis se range)
-    again = false; drawFull()
-    if normalFree() >= needSlots() then C_Timer.After(6, function() if win:IsShown() and outside and normalFree() >= needSlots() then hide() end end) end
-    return
-  end
-  if again then
-    again = false
-    -- Le plus cher d'abord ; ce qui ne rentre toujours pas refait le message du jeu, et la fenêtre revient
-    for _, l in ipairs(waiting()) do LootSlot(l.slot) end
-    C_Timer.After(0.4, function() if win:IsShown() then if #waiting() == 0 then hide() else drawFull() end end end)
-  else drawFull() end
-end)
--- Le bouton du jeu ne se touche pas en combat : rangé juste avant, et au retour au calme si la fenêtre s'est fermée
-ns.ConfortEvent("bagsFull", "PLAYER_REGEN_DISABLED", function() if useBtn then pcall(useBtn.Hide, useBtn) end end)
-ns.ConfortEvent("bagsFull", "PLAYER_REGEN_ENABLED", function()
-  if not useBtn then return end
-  if win and win:IsShown() then drawFull() else useBtn:Hide() end
-end)
+-- (sacs, combat et marchand : suivis par la fenêtre elle-même tant qu'elle est ouverte, voir follow)
 ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again, quiet, left = false, false, {}; if win and not outside then hide() end end)
 ns.ConfortWhen("bagsFull", function(on)
   if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end
@@ -914,6 +954,8 @@ local function leftover(id)
     if not (questDone(q) or gave[q]) then return false end
     if onQuest(q) then return false end
   end
+  -- (il sert encore ailleurs : composant d'une recette, autre quête, paiement chez un marchand, caisse)
+  if (ns.ITEM_QUESTS or {})[id] or (ns.IsReagent and ns.IsReagent(id)) or (ns.ItemIsCurrency and ns.ItemIsCurrency(id)) or (ns.CrateGood and ns.CrateGood(id)) then return false end
   return true
 end
 -- Objet de quête à jeter : ses quêtes sont finies ou abandonnées (ligne de l'infobulle, ConfortInfobulles.lua)

@@ -212,10 +212,10 @@ do
   ns:SetConfort("useFood", true); RunTimers()
   check("repas : la part de ta vie", tip(4599):find("Te rend > 30 %% de ta vie") ~= nil, tip(4599))
   check("boisson : la part de ton mana", tip(1645):find("Te rend > 30 %% de ton mana") ~= nil, tip(1645))
-  POWER = 1
+  POWER = 1; UnitPowerMax = function() return 0 end
   check("sans mana : la boisson le dit", tip(1645):find("dont tu ne te sers pas", 1, true) ~= nil, tip(1645))
   -- Potions, bandages, parchemins, élixirs (ConsoData.lua, tables du jeu ; valeurs vérifiées sur les infobulles du jeu)
-  POWER = 0
+  POWER = 0; UnitPowerMax = function() return 3000 end
   local k, a1, b1 = ns.ItemConso(118)
   check("données : potion de soins mineure 100 de vie, bandage en lin 84 en 6 s", k == "P" and a1 == 100 and b1 == 0 and select(2, ns.ItemConso(1251)) == 84 and select(3, ns.ItemConso(1251)) == 6)
   check("objet qui n'est pas un consommable : rien", ns.ItemConso(2592) == nil)
@@ -308,8 +308,8 @@ do
   HAVE[19235], HAVE[19236] = 1, 1
   check("les huit : tu as tout", tip(19227):find("tu as tout", 1, true) ~= nil, tip(19227))
   HAVE[10998] = 1
-  check("essence inférieure : combien il en faut, combien tu en as", tip(10998):find("il en faut 2, tu en as 1", 1, true) ~= nil, tip(10998))
-  check("monnaie de marchand : dite", tip(21100):find("Monnaie > un marchand peut la prendre en paiement", 1, true) ~= nil, tip(21100))
+  check("essence inférieure : combien il en faut, combien tu en as", tip(10998):find("il en faut 3, tu en as 1", 1, true) ~= nil, tip(10998))
+  check("monnaie de marchand : dite", tip(21100):find("Paiement > un marchand peut en demander", 1, true) ~= nil, tip(21100))
   check("une carte : à garder, jamais « sans usage » ; une monnaie non plus", (ns.ItemStrongReason(19227) or ""):find("assembler", 1, true) ~= nil and ns.ItemNoUse(19227) == false and ns.ItemNoUse(21100) == false)
   check("essence : pas retenue pour autant (une simple conversion)", ns.ItemStrongReason(10998) == nil or not ns.ItemStrongReason(10998):find("assembler", 1, true))
   ns:SetConfort("useSpecial", false)
@@ -384,9 +384,9 @@ do
   check("repas « bien nourri », même faible : jamais dépassé", ns.ItemOutgrown(2684) == false and wf:find("dépassé", 1, true) == nil)
   check("potion qui rend moins du dixième de ta vie : dépassée ; une forte, non", ns.ItemOutgrown(118) == true and ns.ItemOutgrown(13446) == false)
   check("bandage, parchemin : jamais", ns.ItemOutgrown(1251) == false and ns.ItemOutgrown(3012) == false)
-  POWER = 1
+  POWER = 1; UnitPowerMax = function() return 0 end
   check("boisson quand tu n'as pas de mana : dépassée", ns.ItemOutgrown(1645) == true)
-  POWER = 0
+  POWER = 0; UnitPowerMax = function() return 3000 end
   check("boisson qui rend 30 % de ton mana : non", ns.ItemOutgrown(1645) == false)
   check("objet qui n'est ni un repas ni une potion : non", ns.ItemOutgrown(2592) == false)
   ns:SetConfort("useFood", false); ns.FoodOf = oldFood

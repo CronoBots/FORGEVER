@@ -12,7 +12,7 @@ ns.ConfortDefine("infobulles", "Fiche et notes", {
     run = function() ns:ShowItemReview() end },
 })
 
-local ROWS, W, RH = 18, 460, 20
+local ROWS, W, RH = 18, 520, 20
 local clearing -- (marques à retirer : premier clic droit donné, { kind, n, at })
 local win
 local GROUPS = { -- (dans l'ordre d'affichage, après tes listes)
@@ -26,11 +26,13 @@ local function state()
   return ns.db.review
 end
 
+-- Le dernier de tes sacs (avec celui des composants quand le jeu en a un, comme SacsRubriques.lua)
+local function lastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 -- Ce que tu portes : objet → { n, quality } ; avec la banque : la copie gardée à ta dernière visite
 local function owned(withBank)
   local out = {}
   -- (« only » : la banque seule, d'après ta dernière visite)
-  for bag = 0, withBank == "only" and -1 or (NUM_BAGS or 4) do
+  for bag = 0, withBank == "only" and -1 or lastBag() do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, okN and ns.isNum(n) and n or 0 do
       local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
@@ -59,7 +61,7 @@ end
 local gotAt, seeded = {}, false
 local function noteBags()
   local have = {}
-  for bag = 0, NUM_BAGS or 4 do
+  for bag = 0, lastBag() do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
     n = okN and ns.isNum(n) and n or 0
     -- (un seul appel protégé par sac, pas un par case : ce relevé tourne à chaque mouvement dans tes sacs)
@@ -79,8 +81,11 @@ ns._ReviewNoteBags = noteBags -- (tests)
 do
   local f, pending = CreateFrame("Frame"), false
   f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("BAG_UPDATE_DELAYED")
-  f:SetScript("OnEvent", function()
+  f:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_ENABLED" then self:UnregisterEvent(event) end
     if pending then return end
+    -- (en combat, fenêtre fermée : un seul relevé, à la fin du combat)
+    if seeded and InCombatLockdown and InCombatLockdown() and not (win and win:IsShown()) then self:RegisterEvent("PLAYER_REGEN_ENABLED") return end
     pending = true
     C_Timer.After(1, function() pending = false; pcall(noteBags) end)
   end)
@@ -368,7 +373,7 @@ local function draw()
         local ok, icon = pcall(function() return C_Item.GetItemIconByID(r.id) end)
         b.icon:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark"); b.icon:Show()
         if b.icon.SetDesaturated then b.icon:SetDesaturated(r.n == 0) end
-        b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.name:SetWidth(200)
+        b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.name:SetWidth(230)
         local count = r.n > 1 and (" |cffffffff×" .. r.n .. "|r") or ""
         -- (ta marque, d'un signe : ✓ vert « à garder », pièce dorée « à vendre »)
         local badge = (ns.ConfortIsKept and ns.ConfortIsKept(r.id)) and " |cff59ff73✓|r" or (ns.ConfortIsJunk and ns.ConfortIsJunk(r.id)) and " |TInterface\\MoneyFrame\\UI-GoldIcon:11:11|t" or ""
@@ -390,7 +395,7 @@ local function draw()
     or showing ~= "all" and ns.FrEn("Aucun objet avec ce choix.", "No item with this choice.") or ns.FrEn("Tes sacs sont vides.", "Your bags are empty.")) or "")
   -- Remplissage des sacs, à côté du titre
   local used, total = 0, 0
-  for bag = 0, NUM_BAGS or 4 do
+  for bag = 0, lastBag() do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
     local okF, free = pcall(C_Container.GetContainerNumFreeSlots, bag)
     if okN and ns.isNum(n) and n > 0 then total = total + n; used = used + n - (okF and ns.isNum(free) and free or 0) end
@@ -445,7 +450,7 @@ local function build()
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 12, 0)
     if b.icon.SetTexCoord then b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
     b.name = E.text(b, "GameFontHighlightSmall", 12); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
-    b.right = E.text(b, "GameFontHighlightSmall", 11); b.right:SetPoint("RIGHT", -2, 0); b.right:SetWidth(W - 28 - 240); b.right:SetJustifyH("RIGHT"); b.right:SetWordWrap(false)
+    b.right = E.text(b, "GameFontHighlightSmall", 11); b.right:SetPoint("RIGHT", -2, 0); b.right:SetWidth(W - 28 - 270); b.right:SetJustifyH("RIGHT"); b.right:SetWordWrap(false)
     local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
@@ -504,6 +509,9 @@ local function build()
       local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. r.id)
       if ok then
         GameTooltip:AddLine(" ")
+        -- (la raison en entier : sur la ligne, un texte long est coupé)
+        local full = r.extra or why(r.id)
+        if full ~= "" then GameTooltip:AddLine(full, 0.8, 0.8, 0.8, true) end
         GameTooltip:AddLine(ns.FrEn("Clic : sa fiche · Clic droit : à garder, à vendre, sans marque", "Click: its sheet · Right-click: keep, sell, no mark"), 0.6, 0.6, 0.6)
         GameTooltip:AddLine(ns.FrEn("Maj + clic : son lien dans la discussion", "Shift-click: its link in chat"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
@@ -591,7 +599,7 @@ function ns:ShowItemReview()
   if ns.ItemUsesWarm then ns.ItemUsesWarm() end
   win.off = 0
   win:Show(); draw()
-  -- (métiers lus un à un après la connexion : relu un instant après)
+  -- (relu un instant après ; et de nouveau quand tes métiers sont tous lus, voir buildNext dans ConfortUsages.lua)
   C_Timer.After(1, function() if win:IsShown() then draw() end end)
 end
 _G["BINDING_NAME_FORGEVER_REVIEW"] = ns.FrEn("Tes objets, par ce qu'il y a à en faire", "Your items, by what to do with them")

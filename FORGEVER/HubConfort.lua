@@ -422,6 +422,10 @@ ns.ConfortDefine("aide", "Les clics utiles de la guilde", {
 ns.ConfortDefine("aide", "D'où viennent les données", {
   info("help:data", "Objets, ensembles, enchantements", "Fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") .. " · expertise : préréglages WoWSims Forever (2026-12-08)"),
   info("help:rank", "Classement des objets", "En tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear). Variantes que les guides ne traitent pas : set simulé par WoWSims Forever. Ensuite, poids de stats. Listes relues le " .. (ns.BIS_SOURCES_READ or "?") .. "."),
+  info("help:drops", "Chances de butin", "Relevés de Wowhead Forever. Sans relevé fiable, une chance de secours : celle de WoW Classic est alors écrite « (Classic) »."),
+  info("help:disenchant", "Désenchantement", "Chances de WoW Classic, corrigées par tes propres désenchantements. Forever peut s'en écarter un peu."),
+  info("help:vendor", "Prix des marchands", "Les fichiers du jeu WoW Forever, puis les prix que tu vois chez les marchands."),
+  info("help:uses", "Quêtes et usages des objets", "Base de quêtes communautaire pour WoW Forever, les recettes et les fichiers du jeu."),
   info("help:tmog", "Transmogrification", "Sets d'objets des fichiers du jeu (WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées. Noms des sets et apparences collectées : le jeu. Règle du matériau (même type d'armure que la pièce portée) : method.gg, warcrafttavern.com"),
 }, 20).side = "perso"
 ns.ConfortDefine("aide", "FORGEVER", {
@@ -465,10 +469,11 @@ end
 -- « À découvrir » : les aides les plus parlantes, par moment de jeu (les vraies lignes des Réglages : même interrupteur)
 local DISCOVER = {
   { title = "En quête", keys = { "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
-  { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
+  { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "bagsFull", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
   { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho" } },
   { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },
   { title = "Équipement et infobulles", keys = { "tooltip", "charSheet", "itemCounts" } },
+  { title = "Dans l'infobulle d'un objet", keys = { "useQuest", "useProf", "useSpecial" } },
   { title = "Rappels", keys = { "buffReminder", "trainerAlert", "petAlert" } },
   { title = "Écran et carte", keys = { "infoBar", "mapLandmarks", "cameraZoom", "chatHistory" } },
 }
@@ -554,7 +559,7 @@ local function shortRows(cat, c)
   if n > 0 then
     local open = state.all[cat]
     out[#out + 1] = { key = "more:" .. cat, fold = true, kind = "action", button = open and "Masquer" or "Afficher", label = "Plus de réglages",
-      desc = string.format(on > 0 and ns.FrEn("%d autres, dont %d allumés.", "%d more, %d of them on.") or ns.FrEn("%d autres.", "%d more."), n, on),
+      desc = string.format(on > 0 and ns.FrEn(on == 1 and "%d autres, dont %d allumé." or "%d autres, dont %d allumés.", "%d more, %d of them on.") or ns.FrEn("%d autres.", "%d more."), n, on),
       run = function() state.all[cat] = not open or nil; draw() end }
     if open then for _, x in ipairs(rest) do out[#out + 1] = x end end
   end
@@ -824,7 +829,7 @@ fill = function(row, x, y, h)
   if x.topic then
     local on, all = counts(x.topic.key)
     row.icon:SetTexture(x.topic.icon); row.icon:Show()
-    row.count:SetText(all > 0 and string.format(ns.FrEn("%d sur %d allumés", "%d of %d on"), on, all) or "")
+    row.count:SetText(all > 0 and string.format(ns.FrEn(on > 1 and "%d sur %d allumés" or "%d sur %d allumé", "%d of %d on"), on, all) or "")
     row.count:SetTextColor(rgb(on > 0 and s.text or s.muted))
     row.fold:SetText(x.open and "–" or "+"); row.fold:SetTextColor(rgb(s.muted))
     row.name:SetPoint("TOPLEFT", TEXT_X, -11); row.name:SetPoint("RIGHT", row, "RIGHT", -190, 0)

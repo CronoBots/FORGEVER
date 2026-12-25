@@ -310,6 +310,14 @@ local function otherClassBisPage(class)
   end
   showRows(list, "Aucune liste pour cette spé.")
 end
+-- Niveau où une pièce s'obtient : « niv. 56 » s'il est écrit (sur la pièce, ou connu pour sa quête), « vers niv. 55 » s'il
+-- est seulement estimé d'après son niveau d'objet (ns.LevelToGet)
+local function levelText(d)
+  local l = ns.LevelToGet(d)
+  local q = ns.isStr(d.src) and d.src:match("^q:%-?%d*:(%d+)")
+  local sure = l == d.req and l > 1 or q and l == (ns.QUEST_ITEM_LEVELS or {})[tonumber(q)]
+  return sure and ns.FrEn("niv. ", "lvl ") .. l or ns.FrEn("vers niv. ", "around lvl ") .. l, l
+end
 local function bisPage()
   local _, myClass = UnitClass("player")
   if hub.topClass == myClass then hub.topClass = false end
@@ -326,11 +334,13 @@ local function bisPage()
   local mode = ns:BisMode()
   local noRaid = mode == "raid" and not ns:BisSourceRanking(key)
   local pvpList = mode == "pvp" and ns:BisSourceRanking(key)
-  hub.pageSub:SetText(pvpList and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", d'après ForeverDB ; le grade requis est indiqué.")
+  local myLvl = UnitLevel("player") or 60
+  hub.pageSub:SetText((myLvl < 60 and ns.FrEn("Objectif du niveau 60. ", "Goal for level 60. ") or "") .. (pvpList and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", d'après ForeverDB ; le grade requis est indiqué.")
     or mode == "pvp" and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", rangés par tes poids de stats ; le grade requis est indiqué.")
     or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
+    or myLvl < 60 and ns.FrEn("Ce que tu peux porter maintenant : « Mes 3 meilleures ».", "What you can wear now: \"My top 3\".")
     or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
-    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
+    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie.")))
   clearToolbar()
   ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
   whoTool(myClass, key)
@@ -374,8 +384,10 @@ local function bisPage()
         if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
         if x.bis then tags[#tags + 1] = "|cffffd100" .. (ns:BisReason(x.id, key) or "BiS") .. "|r" end
         if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
+        local lvlTxt, lvl = "", 0
+        if d and myLvl < 60 then lvlTxt, lvl = levelText(d) end
         list[#list + 1] = { id = x.id,
-          sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
+          sub = (lvl > myLvl and "|cff9a9a9a" .. lvlTxt .. "|r · " or "") .. (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
           right = rankText(x.rank, x.pair), rightColor = rankColor(x.rank), right2 = string.format("score %.1f", x.score) }
       end
       -- Ta pièce portée hors des 5 BiS : juste dessous, avec son rang et l'écart au BiS 1
@@ -709,8 +721,9 @@ PAGE_FUNCS.ah = function()
       entries[#entries + 1] = { header = "Afficher" }
       entries[#entries + 1] = { "deals", "Bonnes affaires seulement", on = ns.db.ahDeals }
       entries[#entries + 1] = { header = "Niveau requis" }
-      entries[#entries + 1] = { "lvl:", (AHF.lo or AHF.hi) and ns.FrEn(string.format("Niveaux %d à %d", AHF.lo or 1, AHF.hi or 60),
-        string.format("Levels %d to %d", AHF.lo or 1, AHF.hi or 60)) or "Choisir une fourchette…", on = (AHF.lo or AHF.hi) and true or false }
+      local top = AHF.hi or (ns:PlayerInfo() or {}).level or 60 -- (pas de maximum choisi : ton niveau)
+      entries[#entries + 1] = { "lvl:", (AHF.lo or AHF.hi) and ns.FrEn(string.format("Niveaux %d à %d", AHF.lo or 1, top),
+        string.format("Levels %d to %d", AHF.lo or 1, top)) or "Choisir une fourchette…", on = (AHF.lo or AHF.hi) and true or false }
       if AHF.lo or AHF.hi then entries[#entries + 1] = { "lvl:me", "Jusqu'à mon niveau" } end
       entries[#entries + 1] = { column = true }
       entries[#entries + 1] = { header = "Prix maximum" }
@@ -789,12 +802,17 @@ PAGE_FUNCS.ah = function()
   for _, c in ipairs(bags) do if c.better then sellGain = sellGain + c.better * c.count; sellN = sellN + 1 end end
   local bestUp, deals = 0, 0
   for _, x in ipairs(ups) do if (x.pct or 0) > bestUp then bestUp = x.pct end; if x.deal then deals = deals + 1 end end
+  -- Des prix sont connus (lus par toi ou par ta guilde) : le conseil « lis les prix » n'a plus de sens
+  local readAt = math.max(tonumber(t) or 0, gcount > 0 and tonumber(gtime) or 0)
+  local nothing = readAt > 0 and string.format(ns.FrEn("Rien dans tes sacs ne se vend mieux à l'hôtel des ventes qu'au marchand, d'après les prix lus le %s.",
+    "Nothing in your bags sells better at the auction house than to a vendor, going by the prices read on %s."), date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), readAt)) or nil
   if hub.ahVendor then
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_02", over = ns.FrEn("Ce que tu as à vendre", "What you have to sell"),
       title = sellN > 0 and ns.FrEn("+ ", "+ ") .. M(math.floor(sellGain + 0.5)) or ns.FrEn("Rien de plus à gagner", "Nothing more to earn"),
       line = sellN > 0 and ns.FrEn("de plus en passant par l'hôtel des ventes", "more by going through the auction house") or ns.FrEn("Le marchand paie aussi bien", "The vendor pays just as well"),
       stats = { { sellN, ns.FrEn("à vendre à l'HV", "to sell at the AH"), sellN > 0 and { 0.35, 1, 0.45 } or nil }, { #resale, ns.FrEn("à acheter et revendre", "to buy and resell") }, { #cheaper, ns.FrEn("moins chers qu'au marchand", "cheaper than the vendor") } },
-      none = ns.FrEn("Ouvre l'hôtel des ventes et lis les prix : ce qui rapporte s'affichera ici.", "Open the auction house and read the prices: what pays will show up here.") })
+      none = sellN > 0 and ns.FrEn("Le détail est dans la liste, objet par objet.", "The details are in the list, item by item.") or nothing
+        or ns.FrEn("Ouvre l'hôtel des ventes et lis les prix : ce qui rapporte s'affichera ici.", "Open the auction house and read the prices: what pays will show up here.") })
   else
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
       title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
@@ -831,7 +849,7 @@ PAGE_FUNCS.ah = function()
       for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
     end
     hub.pageSub:SetText(scanTxt .. " · Prix de l'HV par unité ; gains calculés après la commission.")
-    showRows(vl, "Pas encore de prix à comparer : lis les prix à l'hôtel des ventes, et passe chez des marchands (leurs prix sont notés).")
+    showRows(vl, nothing or "Pas encore de prix à comparer : lis les prix à l'hôtel des ventes, et passe chez des marchands (leurs prix sont notés).")
     return
   end
   local open = ns:IsAHOpen()
@@ -1021,12 +1039,13 @@ PAGE_FUNCS.wish = function()
   local total = ns.PvPCostTotal(pvp, who and true or false, 1) -- (récompenses JcJ : ce qu'il faut pour toutes)
   -- La fiche : combien, et où aller pour en prendre le plus à la fois
   if #list > 0 then
-    local n, up, bought, by, places = 0, 0, 0, {}, {}
+    local n, up, bought, losing, by, places = 0, 0, 0, 0, {}, {}
     for _, r in ipairs(list) do
       if r.id then
         n = n + 1
         if r._g > 0 then up = up + 1 end
         if not who and ns.OwnedCount(ns, r.id) > 0 then bought = bought + 1
+        elseif r._g < 0 and r._g > -1e9 then losing = losing + 1 -- (te ferait perdre : reste dans ta liste, mais pas « où aller d'abord »)
         else
           local d = ns.DBItem(r.id)
           local shop = ns.PvPItemCost(r.id, true) and true or false
@@ -1034,13 +1053,18 @@ PAGE_FUNCS.wish = function()
           local place = shop and src or src:match("%(([^()]+)%)%s*$") or src
           if place ~= "" then
             local p = by[place]
-            if not p then p = { n = 0, name = place, id = r.id, shop = shop }; by[place] = p; places[#places + 1] = p end
+            if not p then p = { n = 0, name = place, id = r.id, shop = shop, g = r._g }; by[place] = p; places[#places + 1] = p end
             p.n = p.n + 1
+            p.g = math.max(p.g, r._g)
           end
         end
       end
     end
-    table.sort(places, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    table.sort(places, function(a, b)
+      if a.n ~= b.n then return a.n > b.n end
+      if a.g ~= b.g then return a.g > b.g end -- (autant d'objets : le plus gros gain d'abord)
+      return a.name < b.name
+    end)
     local rows = {}
     for i = 1, math.min(3, #places) do
       local p = places[i]
@@ -1056,7 +1080,7 @@ PAGE_FUNCS.wish = function()
     local two = ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_01", over = who and name or ns.FrEn("Ce que tu vises", "What you are after"), title = ns.N(n, ns.FrEn("objet voulu", "wanted item"), ns.FrEn("objets voulus", "wanted items")),
       line = total or who and "" or bought < n and ns.FrEn("Il en reste " .. (n - bought) .. " à trouver", (n - bought) .. " left to find") or "", pct = not who and bought / n * 100 or nil,
       stats = { { up, ns.FrEn("t'améliorent", "upgrades"), up > 0 and { 0.35, 1, 0.45 } or nil }, { bought, ns.FrEn("déjà à toi", "already yours") }, { #places, ns.FrEn("endroits où aller", "places to go") } },
-      head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
+      head = ns.FrEn("Où aller d'abord", "Where to go first"), rows = rows, none = losing > 0 and ns.FrEn("Rien de ce qui reste ne t'améliore pour l'instant.", "Nothing left on the list is an upgrade right now.") or ns.FrEn("Tu as déjà tout ce que tu voulais.", "You already have everything you wanted.") })
     -- (le panneau de détail prend la droite : où aller passe en tête de la liste)
     if not two and #rows > 0 then
       for i = #rows, 1, -1 do
@@ -1585,17 +1609,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
     -- Compétence demandée (en rouge au-dessus de la tienne), spécialisation exigée, recharge, âge des prix
     local spell = x.e and x.e.spell
     local extra = {}
-    if x.e and x.e.skill then
-      extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
-    end
-    local prof = cur.prof or ns.ProfFrName and ns.ProfFrName(cur.name) or cur.name
-    local need = spell and ns:RecipeSpec(spell, prof)
-    if need then
-      local mineSpec = ns:ProfessionSpec(prof)
-      extra[#extra + 1] = (mineSpec == need and "" or "|cffff5050") .. ns.FrEn("spécialisation " .. need, need .. " specialization") .. (mineSpec == need and "" or "|r")
-    end
-    local cd = craftCooldown(spell)
-    if cd then extra[#extra + 1] = ns.FrEn("recharge : ", "cooldown: ") .. cd end
+    -- (l'âge des prix d'abord : en bout de ligne, il était coupé le premier)
     local oldest
     for _, l in ipairs(c.lines) do
       if l.cost.src == "ah" then
@@ -1609,6 +1623,17 @@ local function PAGE_CRAFT_COSTS(cur, left)
     end
     local age = oldest and ns.AHAge(oldest)
     if age and time() - oldest > 2 * 86400 then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
+    if x.e and x.e.skill then
+      extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
+    end
+    local prof = cur.prof or ns.ProfFrName and ns.ProfFrName(cur.name) or cur.name
+    local need = spell and ns:RecipeSpec(spell, prof)
+    if need then
+      local mineSpec = ns:ProfessionSpec(prof)
+      extra[#extra + 1] = (mineSpec == need and "" or "|cffff5050") .. ns.FrEn("spécialisation " .. need, need .. " specialization") .. (mineSpec == need and "" or "|r")
+    end
+    local cd = craftCooldown(spell)
+    if cd then extra[#extra + 1] = ns.FrEn("recharge : ", "cooldown: ") .. cd end
     if qtyOf(x.key) > 1 then extra[#extra + 1] = "|cffffd100" .. ns.FrEn(qtyOf(x.key) .. " fabrications", qtyOf(x.key) .. " crafts") .. "|r" end
     if #extra > 0 then sub = sub .. " · " .. table.concat(extra, " · ") end
     local picked = sel[x.key]
@@ -1763,7 +1788,13 @@ PAGE_FUNCS.profs = function()
   if tab == "plan" then return ns._ProfPlan(profs) end -- (HubPlanMetier.lua)
   if #profs == 0 then
     hub.pageSub:SetText("")
-    showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
+    local none = "Aucun métier appris (ou le client ne donne pas encore tes métiers)."
+    if #(ns.NearestTrainers and ns:NearestTrainers() or {}) == 0 then showText(none) return end
+    -- (la suite : les maîtres les plus proches, sur la Vue d'ensemble)
+    hub.pageSub:SetText(none)
+    showRows({ { key = "prof:near", title = ns.FrEn("Voir les maîtres les plus proches", "See the nearest trainers"), quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns.FrEn("Pour apprendre un premier métier", "To learn a first profession"),
+      onClick = function() hub.profTab = "sum"; resetScroll(); ns:ShowHub("profs") end } })
     return
   end
   if not hub.profSel then hub.profSel = profs[1].skillLine end
@@ -2200,6 +2231,12 @@ PAGE_FUNCS.talents = function()
       if st.e.rank < st.rank then nextTxt = string.format(" Prochain point conseillé : %s (%s).", st.e.name, st.t.name); break end
     end
   end
+  local lvl = UnitLevel("player") or 60
+  if budget == 0 and spent == 0 and lvl < 10 then
+    hub.pageSub:SetText(string.format(ns.FrEn("Premier point de talent au niveau 10 (dans %s).", "First talent point at level 10 (in %s)."),
+      ns.N(10 - lvl, ns.FrEn("niveau", "level"), ns.FrEn("niveaux", "levels"))))
+    return
+  end
   hub.pageSub:SetText(string.format("Tes talents : %s · %d / %d points%s.%s", table.concat(per, "/"), spent, budget,
     free > 0 and string.format(" (%d à placer dans la fenêtre des talents du jeu)", free) or "", nextTxt))
 end
@@ -2317,6 +2354,13 @@ PAGE_FUNCS.attune = function()
         sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", ns.AttStepName(nx.step), nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
       end
       if a.set and doneSteps == 0 and (UnitLevel("player") or 60) < 58 then sub = "Dès le niveau 58, avec les brassards de ton set de donjon" end
+      -- Pas encore le niveau de l'étape suivante (celui de sa quête, sinon celui de son donjon)
+      if not done and nx and not a.set then
+        local aq = ns.AttuneQuest(nx.step)
+        local info = nx.step.inst and ns.INSTANCE_INFO[nx.step.inst]
+        local from = aq and aq.req or info and info[1] or 0
+        if from > (UnitLevel("player") or 60) then sub = "|cffff8000" .. ns.FrEn("dès le niveau ", "from level ") .. from .. "|r · " .. sub end
+      end
       if e.when then sub = "|cffffd100Ouvre le " .. e.when:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
       list[#list + 1] = { key = "att:" .. a.key, title = a.name, quality = 1, icon = attIcon(a), sub = sub,
         titleColor = done and { 0.3, 1, 0.4 } or nil,
@@ -3572,7 +3616,9 @@ local function fillLoot(c, x, npc)
   if sub then parts[#parts + 1] = sub end
   if not x.other then parts[#parts + 1] = "iLvl " .. (x.d.ilvl or 0) end
   local subLine = table.concat(parts, ", ")
-  local p = npc and ns.DropChance and ns.DropChance(npc, x.d.id)
+  local p, est
+  if npc and ns.DropChance then local _; p, _, est = ns.DropChance(npc, x.d.id) end
+  local soon
   if x.recipe then
     -- Recette que ce boss peut donner : son métier, et qui la connaît déjà dans la guilde
     local e = x.recipe
@@ -3581,8 +3627,9 @@ local function fillLoot(c, x, npc)
       .. (#who > 0 and (" · connue par " .. table.concat(who, ", ", 1, math.min(3, #who)) .. (#who > 3 and "…" or "")) or " · personne dans la guilde")
   elseif x.other then subLine = subLine ~= "" and subLine or ns.Tr("Objet")
   elseif not x.wear then subLine = subLine .. " · |cff999999autre classe|r"
-  elseif not ns:IsOpen(x.d) then subLine = subLine .. " · |cffff8000" .. ns.OpenDateText(x.d) .. "|r" end
-  if p then subLine = ns.ChanceText(p) .. " · " .. subLine end
+  elseif not ns:IsOpen(x.d) then soon = "|cffff8000" .. ns.OpenDateText(x.d) .. "|r · " end
+  if p then subLine = ns.ChanceText(p) .. (est == "classic" and " (Classic)" or "") .. " · " .. subLine end -- (chance de Classic : Forever peut différer)
+  if soon then subLine = soon .. subLine end -- (pas encore ouvert : la date en tête, en bout de ligne elle était coupée)
   c.sub:SetText(subLine); c.sub:SetTextColor(rgb(skin().muted))
   if x.wear and (x.gain or 0) > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show() else c.gain:Hide() end
   pcall(c.bg.SetColorTexture, c.bg, rgb(skin().row))
@@ -4227,8 +4274,22 @@ PAGE_FUNCS.instances = function()
       ns._DrawInstMap(hub.instView, zid, bosses)
       return
     elseif hub.instTab == "loot" then
-      local all = {}
-      for _, g in ipairs(groups) do for _, x in ipairs(keep(g.items)) do x.from = g.name; all[#all + 1] = x end end
+      -- Une ligne par objet : s'il tombe sur plusieurs boss, leur nombre (leurs noms au survol)
+      local all, byId = {}, {}
+      for _, g in ipairs(groups) do
+        for _, x in ipairs(keep(g.items)) do
+          local y = byId[x.d.id]
+          if not y then
+            y = { d = x.d, wear = x.wear, gain = x.gain, pct = x.pct, names = {}, boss = true }
+            byId[x.d.id] = y; all[#all + 1] = y
+          end
+          y.names[#y.names + 1] = g.name
+          y.boss = y.boss and g.kind == "boss" and ns.NpcName(g.npc) ~= nil
+        end
+      end
+      for _, y in ipairs(all) do
+        y.from = #y.names == 1 and y.names[1] or y.boss and #y.names .. " boss" or ns.FrEn(#y.names .. " sources", #y.names .. " sources")
+      end
       table.sort(all, function(a, b)
         if a.wear ~= b.wear then return a.wear end
         if a.gain ~= b.gain then return a.gain > b.gain end
@@ -4239,6 +4300,11 @@ PAGE_FUNCS.instances = function()
       for i, x in ipairs(all) do
         if i > 200 then break end
         itemEntries(list, { x }, 1, x.from .. " · ")
+        if #x.names > 1 then
+          local e = list[#list]
+          e.tipLines = e.tipLines or {}
+          table.insert(e.tipLines, 1, ns.FrEn("Vient de : ", "From: ") .. table.concat(x.names, ", "))
+        end
       end
     else
       hub.scroll:Hide()
@@ -4369,7 +4435,8 @@ end
 PAGE_FUNCS.upcoming = function()
   clearToolbar()
   hub.pageTitle:SetText("Objets à venir")
-  hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
+  hub.pageSub:SetText(ns.FrEn("Objets que ta classe pourra porter, déjà dans les fichiers du jeu mais pas encore ouverts d'après la base WoWSims Forever ; ils peuvent changer d'ici là.",
+    "Items your class will be able to wear, already in the game files but not open yet according to the WoWSims Forever database; they may change before then."))
   ns._ToolCheck(1, "Pour moi", hub.upMine, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end).tip = "Seulement les objets qui améliorent ta spé"
   local list = {}
   local cur, n = nil, 0
@@ -4382,7 +4449,7 @@ PAGE_FUNCS.upcoming = function()
       end
       n = n + 1
       if n <= 120 then
-        local e = { id = x.d.id, sub = "niv. " .. (x.d.req or 1) .. " · " .. ns:SourceText(x.d) }
+        local e = { id = x.d.id, sub = levelText(x.d) .. " · " .. ns:SourceText(x.d) }
         if x.gain > 0.05 then
           e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
         end
@@ -4435,7 +4502,7 @@ local function bankWho()
 end
 local function notSeenText(who)
   return (who == myCharKey() and "Ta banque" or ("La banque de " .. ns.ShortName(who)))
-    .. " n'est pas encore connue case par case : ouvre-la une fois chez un banquier, l'addon la garde ensuite en mémoire. " .. PRIVATE
+    .. " n'est pas encore connue case par case : ouvre-la une fois chez un banquier, l'addon la garde ensuite en mémoire."
 end
 local BANK_SRC = { tabKey = "pbTab", noWho = true, noLog = true }
 
@@ -4554,7 +4621,8 @@ PAGE_FUNCS.bags = function()
   if bagsOf then
     if who == myCharKey() then pcall(ns.ScanInventory, ns); r = ns:Inventories()[who] or r end
     local titleB = "Sacs de " .. name
-    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date("%d/%m à %H:%M", r.t)) or "pas encore vus") .. ". " .. PRIVATE)
+    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date("%d/%m à %H:%M", r.t)) or "pas encore vus") .. ". "
+      .. ns.FrEn("Gardés sur ton ordinateur, jamais partagés avec les autres joueurs.", "Kept on your computer, never shared with other players."))
     local none = "Les sacs de " .. name .. " seront connus à sa prochaine connexion."
     local empty = q ~= "" and "Aucun objet de ces sacs ne correspond à la recherche." or "Sacs vides."
     if not r.bagLayout then showRows({}, none) return end

@@ -1413,7 +1413,8 @@ function ns._WeightsAt(key, lvl, w)
 end
 -- Tes propres poids : un jeu pour le JcE, un autre pour le JcJ (« … |pvp »), chacun gardé quand tu changes de choix
 local function ownKey(self, key) return self.BisMode and self:BisMode() == "pvp" and (key .. "|pvp") or key end
-function ns:GetWeights(key)
+-- noLevel : sans l'adaptation à ton niveau (Réglages › Scores adaptés à ton niveau)
+function ns:GetWeights(key, noLevel)
   key = key or self:GetProfileKey()
   local ok = ownKey(self, key)
   local custom = self.db and self.db.weights[ok]
@@ -1437,7 +1438,7 @@ function ns:GetWeights(key)
     end
     w = c.w
   end
-  return levelWeights(self, key, w) or w, false
+  return not noLevel and levelWeights(self, key, w) or w, false
 end
 
 function ns:SetWeights(key, weights)
@@ -1807,7 +1808,9 @@ end
 -- Ensembles (bonus officiels des fichiers du jeu, voir SetsData.lua)
 ---------------------------------------------------------------------------
 -- Score d'un tableau de stats (sans plafond de toucher) pour le profil donné
-function ns:StatsScore(stats, key, w)
+-- d : l'objet de la base dont ce sont les stats ; mêmes règles que ScoreItem : DPS d'une arme du mauvais type (mêlée ou
+-- distance) compté au dixième, effet chiffré et vitesse de l'arme
+function ns:StatsScore(stats, key, w, d)
   key = key or self:GetProfileKey()
   w = w or self:GetWeights(key)
   local s = 0
@@ -1816,11 +1819,16 @@ function ns:StatsScore(stats, key, w)
     local stat = rawStat
     if SCHOOL[rawStat] then stat = ns.SchoolStat(rawStat, profile) or "_raw" end
     local weight = w[stat] or 0
+    if d and stat == "PROC" then weight = ns.ProcWeight(self, profile, w, d.loc) end
     if weight ~= 0 then
-      if ns.PERCENT_STATS[stat] then weight = weight / self:RatingPerPercent(stat) end
+      if ns.PERCENT_STATS[stat] then weight = weight / self:RatingPerPercent(stat)
+      elseif d and stat == "DPS" and profile and (ns.RANGED_LOCS[d.loc or ""] or false) ~= (profile.dps == "ranged") then weight = weight * 0.1 end
       s = s + weight * val
     end
   end
+  local ws, loc = w.SPEED, d and d.loc
+  if ws and ws ~= 0 and loc and ns.isNum(d.speed) and d.speed > 0
+    and (ns.TWOH_LOCS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.RANGED_LOCS[loc]) then s = s + ws * d.speed end
   return s
 end
 
@@ -1869,13 +1877,14 @@ function ns:EquippedLink(slot) return self:Equipped().links[slot] end
 function ns:EquippedSetCounts(exclude)
   local e = self:Equipped()
   if not exclude then return e.sets end
-  local counts = {}
-  for sid, n in pairs(e.sets) do counts[sid] = n end
-  for slot in pairs(exclude) do
-    local sid = e.setOf[slot]
-    if sid then counts[sid] = counts[sid] - 1 end
+  -- (deux pièces identiques comptent pour une : en retirer une laisse le compte de l'autre)
+  local counts, seen = {}, {}
+  for sid in pairs(e.sets) do counts[sid] = 0 end
+  for slot, sid in pairs(e.setOf) do
+    local id = ns.GetItemID(e.links[slot]) or slot
+    if not exclude[slot] and not seen[id] then seen[id] = true; counts[sid] = (counts[sid] or 0) + 1 end
   end
-  return counts
+  return counts, seen
 end
 
 -- Variation des bonus d'ensemble si « link » remplace les emplacements « slots »
@@ -1892,8 +1901,8 @@ function ns:SetDelta(link, slots, key)
   local exclude = {}
   for _, sl in ipairs(slots) do exclude[sl] = true end
   local before = e.sets
-  local after = self:EquippedSetCounts(exclude)
-  if sid then after[sid] = (after[sid] or 0) + 1 end
+  local after, left = self:EquippedSetCounts(exclude)
+  if sid and not left[ns.GetItemID(link) or 0] then after[sid] = (after[sid] or 0) + 1 end
   local delta, seen = 0, {}
   for k in pairs(before) do seen[k] = true end
   for k in pairs(after) do seen[k] = true end
@@ -2003,7 +2012,7 @@ function ns:CompareRaw(link, key)
       if ns.MH_LOCS[equipLoc] or ns.OH_LOCS[equipLoc] then return nil end
     elseif ns.TWOH_LOCS[equipLoc] then return nil
     elseif style == "dw" and ns.OH_LOCS[equipLoc] and equipLoc ~= "INVTYPE_WEAPONOFFHAND" then return nil
-    elseif style == "shield" and equipLoc == "INVTYPE_WEAPONOFFHAND" then return nil end
+    elseif style == "shield" and ns.OH_LOCS[equipLoc] and equipLoc ~= "INVTYPE_SHIELD" then return nil end
   end
 
   if slots and #slots == 1 then

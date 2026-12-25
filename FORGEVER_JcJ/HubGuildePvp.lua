@@ -368,7 +368,7 @@ local function buildTrophies(f)
     c.ring = c:CreateTexture(nil, "BORDER"); c.ring:SetSize(56, 56); -- (fond noir : derrière l'icône)
     c.ring:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
     -- Trois lignes, toujours : le nom est à la hauteur du centre de la médaille
-    c.textW = w - 64 - 6
+    c.textW = w - 64 - 2
     c.name = text(c, "GameFontNormal", 13, "bold"); c.name:SetPoint("LEFT", 64, 0); c.name:SetWidth(c.textW); c.name:SetWordWrap(false)
     c.title = text(c, "GameFontHighlightSmall", 11); c.title:SetPoint("BOTTOMLEFT", c.name, "TOPLEFT", 0, 3); c.title:SetWidth(c.textW); c.title:SetWordWrap(false)
     c.value = text(c, "GameFontHighlightSmall", 12, "medium"); c.value:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.value:SetWidth(c.textW); c.value:SetWordWrap(false)
@@ -407,6 +407,7 @@ end
 ---------------------------------------------------------------------------
 -- À droite : ta place, tes deux voisins, puis tout le classement
 ---------------------------------------------------------------------------
+local NAME_W = SIDE_W - 14 - 68 - 70
 local drawList
 local function buildSide(f)
   local m = CreateFrame("Frame", nil, f); m:SetSize(SIDE_W, ME_H); m:SetPoint("TOPRIGHT")
@@ -438,7 +439,7 @@ local function buildSide(f)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 32, 0)
     r.gain = text(r, "GameFontHighlightSmall", 12, "medium"); r.gain:SetPoint("TOPRIGHT", -8, -5); r.gain:SetJustifyH("RIGHT")
     r.up = text(r, "GameFontHighlightSmall", 10, "medium"); r.up:SetPoint("BOTTOMRIGHT", -8, 5); r.up:SetJustifyH("RIGHT")
-    r.name = text(r, "GameFontNormal", 13, "medium"); r.name:SetPoint("TOPLEFT", 68, -4); r.name:SetWidth(SIDE_W - 14 - 68 - 70); r.name:SetWordWrap(false)
+    r.name = text(r, "GameFontNormal", 13, "medium"); r.name:SetPoint("TOPLEFT", 68, -4); r.name:SetWidth(NAME_W); r.name:SetWordWrap(false)
     r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("BOTTOMLEFT", 68, 4); r.sub:SetWidth(SIDE_W - 14 - 68 - 50); r.sub:SetWordWrap(false)
     l.rows[i] = r
   end
@@ -454,11 +455,19 @@ drawList = function(l)
     if x then
       local c = classColor(x.class)
       r.mine:SetColor(a[1], a[2], a[3], 0.16); r.mine:SetShown(x.me)
-      r.num:SetText(tostring(x.place)); r.num:SetTextColor(rgb(MEDAL[x.place] or S.muted))
+      -- (ni rang ni victoire : pas encore dans la course, comme le dit la carte « Ta place »)
+      local out = x.points <= 0 and x.hk <= 0
+      r.num:SetText(out and "–" or tostring(x.place)); r.num:SetTextColor(rgb(not out and MEDAL[x.place] or S.muted))
       ns.PvPBadge(r.icon, x.rank, H); r.icon:SetAlpha(x.rank > 0 and 1 or 0.5)
       r.name:SetText(ns:PvPRankedName(x.name, x.rank, H)); r.name:SetTextColor(c[1], c[2], c[3])
+      -- Grade et nom trop longs pour la ligne : le nom seul, et le grade en dessous à la place du numéro du rang
+      local grade
+      if x.rank > 0 and (r.name.GetUnboundedStringWidth or r.name.GetStringWidth)(r.name) > NAME_W then
+        Figure.fit(r.name, ns.ShortName(x.name), NAME_W)
+        grade = ns:PvPRankTitle(x.rank, H)
+      end
       r.sub:SetText(x.unsure and kills(x.hk)
-        or (x.rank > 0 and (FrEn("Rang ", "Rank ") .. x.rank) or FrEn("Sans rang", "No rank")) .. " · " .. (x.known and points(x.points) or kills(x.hk)))
+        or (grade and ns.Tr(grade) or x.rank > 0 and (FrEn("Rang ", "Rank ") .. x.rank) or FrEn("Sans rang", "No rank")) .. " · " .. (x.known and points(x.points) or kills(x.hk)))
       r.sub:SetTextColor(rgb(S.muted))
       r.gain:SetText((x.gain and x.gain > 0) and ("+" .. int(x.gain)) or ""); r.gain:SetTextColor(rgb(GREEN))
       r.up:SetText(x.up > 0 and ("▲ " .. x.up) or x.up < 0 and ("▼ " .. -x.up) or ""); r.up:SetTextColor(rgb(x.up > 0 and GREEN or RED))

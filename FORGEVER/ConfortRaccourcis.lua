@@ -310,6 +310,8 @@ local function layoutOk(k, v)
   if k == "hubScale" then return type(v) == "number" and v >= 0.5 and v <= 2 end
   return type(v) == "table"
 end
+-- Partages avec la guilde : chacun décide des siens. Ni donnés, ni repris avec les réglages d'un autre joueur
+local OWN = { mapShare = true, recordShare = true, guildBankShare = true, ahShare = true, shareErrors = true }
 function ns.SettingsText()
   local keys = {}
   for k, v in pairs(ns.db and ns.db.confort or {}) do
@@ -318,7 +320,7 @@ function ns.SettingsText()
   end
   local def = ns.DEFAULT_OPTS or {}
   for k, v in pairs(ns.opts or {}) do
-    local e = type(k) == "string" and def[k] ~= nil and v ~= def[k] and enc(v)
+    local e = type(k) == "string" and def[k] ~= nil and not OWN[k] and v ~= def[k] and enc(v)
     if e then keys[#keys + 1] = "o." .. k .. "=" .. e end
   end
   for _, k in ipairs(LAYOUT) do
@@ -343,7 +345,7 @@ function ns.ParseSettings(text)
     local val = v and dec(v)
     if val ~= nil and kind == "l" then
       if IS_LAYOUT[k] and layoutOk(k, val) then out.layout = out.layout or {}; out.layout[k] = val end
-    elseif val ~= nil and ((kind == "c" and shareable(k)) or (kind == "o" and def[k] ~= nil and type(def[k]) == type(val))) then
+    elseif val ~= nil and ((kind == "c" and shareable(k)) or (kind == "o" and def[k] ~= nil and not OWN[k] and type(def[k]) == type(val))) then
       out[#out + 1] = { kind, k, val }
     end
   end
@@ -358,10 +360,11 @@ function ns.ApplySettings(list)
   local def = ns.DEFAULT_OPTS or {}
   -- Ce qui n'est pas dans le texte revient au départ : le résultat est bien celui de l'ami
   for k in pairs(ns.db.confort or {}) do if type(k) == "string" and shareable(k) then ns.db.confort[k] = nil end end
-  for k, v in pairs(def) do if type(v) ~= "table" then ns.opts[k] = v end end
+  for k, v in pairs(def) do if type(v) ~= "table" and not OWN[k] then ns.opts[k] = v end end
   if list.before310 then
     for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do
-      if def[k] ~= nil then ns.opts[k] = true else ns.db.confort[k] = true end
+      if OWN[k] then -- (les tiens restent)
+      elseif def[k] ~= nil then ns.opts[k] = true else ns.db.confort[k] = true end
     end
   end
   for _, x in ipairs(list) do
@@ -424,9 +427,12 @@ end
 -- Profil fait d'un texte de réglages (reçu d'un joueur) : son départ, ses réglages, sa disposition (sinon la tienne)
 local function fromList(list)
   local s = { c = {}, o = {}, l = {} }
-  for k, d in pairs(ns.DEFAULT_OPTS or {}) do if type(d) ~= "table" then s.o[k] = d end end
+  for k, d in pairs(ns.DEFAULT_OPTS or {}) do
+    if type(d) ~= "table" then s.o[k] = d end
+    if OWN[k] and ns.opts and type(ns.opts[k]) == type(d) then s.o[k] = ns.opts[k] end -- (tes partages, pas les siens)
+  end
   if list.before310 then
-    for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do if s.o[k] ~= nil then s.o[k] = true else s.c[k] = true end end
+    for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do if OWN[k] then elseif s.o[k] ~= nil then s.o[k] = true else s.c[k] = true end end
   end
   for _, x in ipairs(list) do if x[1] == "c" then s.c[x[2]] = x[3] elseif x[1] == "o" then s.o[x[2]] = x[3] end end
   for _, k in ipairs(LAYOUT) do s.l[k] = copy(list.layout and list.layout[k] or (not list.layout and ns.db[k]) or nil) end
@@ -613,6 +619,7 @@ ns.ConfortDefine("general", "Profils", {
 -- place tout seul. Sans réponse en une minute : abandon.
 ---------------------------------------------------------------------------
 local PPREFIX, CHUNK, MAXPARTS = "WFOProfil", 200, 120
+local LOCKED = Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.AddOnMessageLockdown or 11
 local outgoing, incoming
 local function short(name) return tostring(name or ""):gsub("%-.*$", ""):lower() end
 local function psend(text, target)
@@ -672,18 +679,26 @@ function ns.ProfileMessage(text, sender)
   if kind == "Q" then
     if not ns:ConfortOn("profileReceive") or (incoming and pnow() - incoming.t < 60) then return end
     local n, pname = rest:match("^(%d+)~(.*)$")
-    n = tonumber(n)
+    n, pname = tonumber(n), ns.GuildClean(pname, 60)
     if not n or n < 1 or n > MAXPARTS then return end
     local offer = { id = id, from = sender, who = who, n = n, parts = {}, got = 0, t = pnow() }
     incoming = offer
     ns.Ask({ text = string.format(ns.FrEn("%s veut t'envoyer ses réglages (« %s »). Ils arriveront dans un profil à part : rien ne change chez toi.",
-        "%s wants to send you their settings (« %s »). They will arrive in a separate profile: nothing changes for you."), who, pname ~= "" and pname or "?"),
+        "%s wants to send you their settings (« %s »). They will arrive in a separate profile: nothing changes for you."), who, pname or "?"),
       accept = ns.FrEn("Recevoir", "Receive"), cancel = ns.FrEn("Refuser", "Decline"),
       onAccept = function()
         if incoming ~= offer then return end
         offer.ok, offer.t = true, pnow()
         psend("A~" .. id, sender)
-        after(60, function() if incoming == offer then incoming = nil; ns.Notice(string.format(ns.FrEn("Réception des réglages de %s interrompue.", "Receiving settings from %s was interrupted."), who)) end end)
+        -- (une minute sans rien recevoir : chaque morceau repousse l'abandon)
+        local function watch()
+          if incoming ~= offer then return end
+          local left = offer.t + 60 - pnow()
+          if left > 0.5 and offer.got > 0 and C_Timer and C_Timer.After then after(left, watch) return end
+          incoming = nil
+          ns.Notice(string.format(ns.FrEn("Réception des réglages de %s interrompue.", "Receiving settings from %s was interrupted."), who))
+        end
+        after(60, watch)
       end,
       onCancel = function() if incoming == offer then incoming = nil; psend("N~" .. id, sender) end end })
   elseif kind == "D" then
@@ -703,13 +718,35 @@ function ns.ProfileMessage(text, sender)
       return
     end
     o.sent = true
-    for i = 1, o.n do
-      after(0.2 * i, function() psend("D~" .. o.id .. "~" .. i .. "~" .. o.n .. "~" .. o.text:sub((i - 1) * CHUNK + 1, i * CHUNK), o.target) end)
+    if o.going then return end
+    o.going = true
+    -- Un morceau à la fois : 8 de suite, puis un par seconde (le jeu refuse au-delà), et sa réponse est lue. Chat des
+    -- addons verrouillé (boss, JcJ) : nouvel essai 10 s plus tard ; autre refus : 5 essais
+    local i, tries = 1, 0
+    local function step()
+      if outgoing ~= o then return end
+      if i > o.n then
+        outgoing = nil
+        ns.Notice(string.format(ns.FrEn("Réglages envoyés à %s.", "Settings sent to %s."), o.target))
+        return
+      end
+      local ok, res = psend("D~" .. o.id .. "~" .. i .. "~" .. o.n .. "~" .. o.text:sub((i - 1) * CHUNK + 1, i * CHUNK), o.target)
+      o.t = pnow()
+      if not ok or res == false or (type(res) == "number" and res ~= 0) then
+        tries = tries + 1
+        if tries > 5 then
+          outgoing = nil
+          ns.Notice(string.format(ns.FrEn("Réglages pas envoyés à %s : le jeu refuse le message. Réessaie plus tard.",
+            "Settings not sent to %s: the game refuses the message. Try again later."), o.target))
+          return
+        end
+        after(res == LOCKED and 10 or tries, step)
+        return
+      end
+      i, tries = i + 1, 0
+      after(i <= 8 and 0.2 or 1, step)
     end
-    after(0.2 * o.n + 0.1, function()
-      if outgoing == o then outgoing = nil end
-      ns.Notice(string.format(ns.FrEn("Réglages envoyés à %s.", "Settings sent to %s."), o.target))
-    end)
+    after(0.2, step)
   end
 end
 do

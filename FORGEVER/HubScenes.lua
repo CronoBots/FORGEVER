@@ -246,9 +246,9 @@ local function sideRows(s, n, w, rh)
     r.x = false
     r.box = box(r, "BACKGROUND", 6)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 8, 0)
-    r.right = text(r, "GameFontHighlightSmall", 12, "medium"); r.right:SetPoint("RIGHT", -8, 0); r.right:SetJustifyH("RIGHT")
+    r.right = text(r, "GameFontHighlightSmall", 12, "medium"); r.right:SetPoint("TOPRIGHT", -8, -5); r.right:SetJustifyH("RIGHT") -- (à la hauteur du titre : la ligne du dessous a toute la largeur)
     r.title = text(r, "GameFontHighlight", 13, "medium"); r.title:SetPoint("TOPLEFT", 44, -4); r.title:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
-    r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", 44, -20); r.sub:SetPoint("RIGHT", r.right, "LEFT", -8, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
+    r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", 44, -20); r.sub:SetPoint("RIGHT", -8, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
     r:SetScript("OnEnter", function(self)
       local x = self.x
       if not x then return end

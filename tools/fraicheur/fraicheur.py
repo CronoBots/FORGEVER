@@ -30,7 +30,19 @@ def nos_dates():
     r = json.load(open(os.path.join(HERE, "releve.json"), encoding="utf-8"))
     m = re.search(r'ns\.WEIGHTS_SOURCE = "[^"]*build ([\d.]+) \((\d{4}-\d\d-\d\d)\)"', lire("FORGEVER", "Data.lua"))
     return {"jeu": r["jeu"]["build"], "talents": r["talents"]["relu"], "builds": r["builds"]["relu"],
-            "poids_build": m and m[1], "poids": m and m[2]}
+            "poids_build": m and m[1], "poids": m and m[2], "revus": r.get("revus", {})}
+
+
+# Autres fichiers tirés des tables du client (25/12/2026 : hors de tout contrôle jusque-là) : le build est écrit en tête
+# par leur générateur. Un fichier que le nouveau build ne change pas peut rester tel quel : on le compare, puis on écrit
+# le build comparé dans « revus » de releve.json.
+TABLES = {("FORGEVER", "RecipeDetailsData.lua"): "gen_recipe_details.py", ("FORGEVER", "PlanStationData.lua"): "gen_plan_station.py",
+          ("FORGEVER", "EnchantEffectsData.lua"): "gen_enchant_effects.py", ("FORGEVER", "EncounterData.lua"): "gen_encounters.py",
+          ("FORGEVER", "DrainsData.lua"): "gen_drains.py", ("FORGEVER", "ConsommablesData.lua"): "gen_consumables.py",
+          ("FORGEVER", "CaissesData.lua"): "gen_caisses.py", ("FORGEVER", "DesenchantData.lua"): "gen_desenchant.py",
+          ("FORGEVER", "ItemLimitsData.lua"): "gen_item_limits.py", ("FORGEVER", "NomsObjetsData.lua"): "gen_noms_objets.py",
+          ("FORGEVER_HautsFaits", "HautsFaitsData.lua"): "gen_hauts_faits.py", ("FORGEVER", "LooksData.lua"): "gen_looks.py",
+          ("FORGEVER", "SetsData.lua"): "comparer ItemSetSpell et SpellEffect"}
 
 
 def coherence(n):
@@ -56,6 +68,9 @@ def coherence(n):
         bad.append(f"ObjetsSpeciauxData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_objets_speciaux.py)")
     if n["jeu"] not in lire("FORGEVER", "ConsoData.lua")[:700]:
         bad.append(f"ConsoData.lua n'a pas été refait sur le build {n['jeu']} (tools/gen_conso.py)")
+    for p, gen in TABLES.items():
+        if n["jeu"] not in lire(*p)[:1500] and n.get("revus", {}).get(p[1]) != n["jeu"]:
+            bad.append(f"{p[1]} n'a pas été refait ni revu sur le build {n['jeu']} ({gen})")
     return bad
 
 

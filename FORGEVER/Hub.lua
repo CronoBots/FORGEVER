@@ -485,7 +485,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Donjon, raid, boss…", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
 
 ---------------------------------------------------------------------------
 -- Thèmes
@@ -1708,6 +1708,20 @@ local function itemDetail(d)
     for _, sl in ipairs(slots) do if ns:Equipped().links[sl] then any = true end end
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
+  -- « Unique - Équipé » d'une même famille : le jeu refuse de porter les deux (une pièce au même emplacement est remplacée)
+  if id and slots and ns.ItemClash then
+    for sl, l in pairs(ns:Equipped().links) do
+      local cid = ns.GetItemID(l)
+      if ns.ItemClash(id, cid) and not (#slots == 1 and sl == slots[1]) then
+        info.lines[#info.lines + 1] = { ns.FrEn("Pas ensemble", "Not together"), string.format(ns.FrEn("Ne se porte pas avec %s (Unique - Équipé)", "Cannot be worn with %s (Unique-Equipped)"), (itemName(cid, l))),
+          { 1, 0.55, 0.2 }, block = true }
+        break
+      end
+    end
+  end
+  -- (avant les listes « En tête… », longues : placée en dernier, la preuve était la première coupée)
+  local okP, proof = pcall(ns.ProofText, id)
+  if okP and proof then info.lines[#info.lines + 1] = { "D'où vient l'info", GREY .. proof .. "|r", block = true } end
   -- (24/12/2026, « comment savoir pour quelle classe c'est un BiS ? ») les classes et spés qui mettent l'objet dans
   -- leurs cinq premiers, d'après les guides : avant raid, puis avec le butin de raid. Toutes les classes, ici.
   if db and id and ns.BisSpecs then
@@ -1746,8 +1760,6 @@ local function itemDetail(d)
       info.lines[#info.lines + 1] = { "Effet compté", GREY .. string.format(ns.Tr("Environ %s dégâts par seconde, dans la note."), (string.format("%.1f", fxv):gsub("%.0$", ""))) .. "|r", block = true }
     end
   end
-  local okP, proof = pcall(ns.ProofText, id)
-  if okP and proof then info.lines[#info.lines + 1] = { "D'où vient l'info", GREY .. proof .. "|r", block = true } end
   if id then
     local pk = ns:PlanForKey()
     info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")

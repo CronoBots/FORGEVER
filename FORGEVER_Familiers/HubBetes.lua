@@ -1295,7 +1295,7 @@ function VIEWS.plan(list, q)
           local cost = a.r[r] and a.r[r][2]
           local t = r > 0 and inPlan or others
           t[#t + 1] = { key = "plan:" .. key, title = name, icon = icon, quality = r > 0 and 2 or 1, noWish = true, _c = cost or -1, _n = #t,
-            sub = T.txt(def and def[3] ~= "|" and def[3] or a[5]), spellID = def and def[4] > 0 and def[4] or nil,
+            sub = T.txt(def and def[3] ~= "|" and def[3] or a[5]):match("^(.-%.)%s") or T.txt(def and def[3] ~= "|" and def[3] or a[5]), --[[ première phrase ; le texte entier est dans l'infobulle du sort ]] spellID = def and def[4] > 0 and def[4] or nil,
             right = r > 0 and string.format(ns.FrEn("rang %d / %d", "rank %d / %d"), r, #a.r) or top == 0 and nxt and string.format(ns.FrEn("niveau %d", "level %d"), nxt[1]) or string.format(ns.FrEn("jusqu'au rang %d", "up to rank %d"), top), rightColor = r > 0 and col or GREY,
             right2 = r > 0 and ((cost == 0 and ns.FrEn("gratuit", "free") or ns.N(cost, ns.FrEn("point", "point"), ns.FrEn("points", "points"))) .. " · " .. say) or nil,
             onClick = top > 0 and function() change(key, r < top and r + 1 or nil) end or nil,

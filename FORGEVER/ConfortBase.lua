@@ -790,12 +790,17 @@ local function setHidden(on, timed)
 end
 function ns:ToggleChat() setHidden(not hidden) end
 function ns.ChatHidden() return hidden end
-local function restartTimer()
+-- (une seule minuterie : chaque ligne reçue note seulement l'heure, et l'échéance attend ce qu'il reste)
+local lastLine = 0
+local function restartTimer(rest)
   if hideTimer then hideTimer:Cancel(); hideTimer = nil end
   local s = ns:ConfortOn("chatAutoHide") and tonumber(ns:Confort("chatAutoHide")) or 0
   if s <= 0 then return end
-  hideTimer = C_Timer.NewTimer(s, function()
+  if not rest then lastLine = GetTime() end
+  hideTimer = C_Timer.NewTimer(rest or s, function()
     hideTimer = nil
+    local left = s - (GetTime() - lastLine)
+    if left > 0.05 and left <= s then restartTimer(left) return end
     local eb = ns.ActiveChat()
     local over = ChatFrame1 and ChatFrame1.IsMouseOver and ChatFrame1:IsMouseOver()
     if (eb and eb.HasFocus and eb:HasFocus()) or over then restartTimer() else setHidden(true, true) end
@@ -804,12 +809,14 @@ end
 local function chatActivity()
   if not ns:ConfortOn("chatAutoHide") then return end
   if byTimer then setHidden(false) end
-  restartTimer()
+  lastLine = GetTime()
+  if not hideTimer then restartTimer() end
 end
 local function hookChat()
   if hideHook then return end
   hideHook = true
-  chatFrames(function(cf) if cf.AddMessage then hooksecurefunc(cf, "AddMessage", chatActivity) end end)
+  -- (pas le journal de combat, la fenêtre 2 : ses lignes tombent sans cesse et rouvriraient la discussion)
+  chatFrames(function(cf, i) if i ~= 2 and cf.AddMessage then hooksecurefunc(cf, "AddMessage", chatActivity) end end)
   onChatOpened(function() if hidden then setHidden(false) end; chatActivity() end)
 end
 ns.ConfortWhen("chatHide", function(on)

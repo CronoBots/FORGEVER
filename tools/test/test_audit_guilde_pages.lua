@@ -239,10 +239,10 @@ do
   ns:ShowHub("g:me"); RunTimers()
   local at, rows = nil, {}
   for i, d in ipairs(h.list) do if d.header == "Aussi partagé avec ta guilde" then at = i elseif at then rows[#rows + 1] = d end end
-  check("ma fiche : le bloc partagé, quatre lignes", at ~= nil and #rows == 4, #rows)
+  check("ma fiche : le bloc partagé, quatre lignes, la position et le reste", at ~= nil and #rows >= 6, #rows)
   local ok = true
-  for _, d in ipairs(rows) do if type(d.onClick) ~= "function" or not ns.isStr(d.sub) or d.sub == "" then ok = false end end
-  check("ma fiche : chaque ligne dit quelque chose et se clique", ok)
+  for i, d in ipairs(rows) do if i < #rows and type(d.onClick) ~= "function" or not ns.isStr(d.sub) or d.sub == "" then ok = false end end
+  check("ma fiche : chaque ligne dit quelque chose et se clique (sauf la dernière, qui résume le reste)", ok)
   if rows[4] then rows[4].onClick(); RunTimers(); check("ma fiche : disponibilités d'un clic", ns._GuildPageKey() == "g:avail", ns._GuildPageKey()) end
 end
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PAGES DE LA GUILDE OK") end

@@ -664,6 +664,8 @@ function ns:CheckNewLoot()
         local up, diff = false, nil
         if ns.GetEquipLoc(link) and self:CanUseBagItem(w[1], w[2], link) then up, diff = self:IsUpgrade(link) end
         if up then
+          self._autoLoot = self._autoLoot or {}
+          self._autoLoot[link] = true
           ups = ups + 1 -- compté même sans alerte : l'équipement automatique n'en dépend pas
           if self:Opt("lootAlert") and alerts < 3 then
             alerts = alerts + 1
@@ -676,8 +678,9 @@ function ns:CheckNewLoot()
         end
       end
     end
+    if not self:Opt("autoEquip") then self._autoLoot = nil end
     if ups > 0 and self:Opt("autoEquip") and not InCombatLockdown() then
-      C_Timer.After(0.5, function() ns:EquipBest(true) end)
+      C_Timer.After(0.5, function() ns:EquipBest(true, 0, nil, ns._autoLoot) end)
     end
   end
   -- (on garde le plus grand nombre vu : un objet rangé à la banque ou envoyé par courrier puis repris ne redevient pas

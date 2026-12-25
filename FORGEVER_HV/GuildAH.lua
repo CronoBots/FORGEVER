@@ -194,6 +194,21 @@ end
 ---------------------------------------------------------------------------
 -- Réception
 ---------------------------------------------------------------------------
+-- Prix invraisemblable : plus de FAR fois au-dessus ou au-dessous du prix que tu as lu toi-même depuis moins de 7 jours.
+-- Le tien est alors gardé (un membre pouvait faire proposer 1 cuivre pour un objet rare)
+local FAR, MAX_KNOWN = 5, 20000
+local function farFromMine(d, id, p)
+  local t0, mine, mt = time() - KEEP, nil, 0
+  local a, r = d.prices and d.prices[id], d.reagents and d.reagents[id]
+  if type(a) == "table" and ns.isNum(a.p) and (d.t or 0) >= t0 then mine, mt = a.p, d.t end
+  if type(r) == "table" and ns.isNum(r.p) and (r.t or 0) >= t0 and (r.t or 0) > mt then mine = r.p end
+  return mine and mine >= 1 and (p > mine * FAR or p * FAR < mine) or false
+end
+-- Nouvel objet : seulement s'il existe dans le jeu (« non » du jeu), et MAX_KNOWN objets au plus
+local function unknownItem(id)
+  local ok, there = pcall(C_Item and C_Item.DoesItemExistByID or function() end, id)
+  return ok and there == false
+end
 local refreshPending = false
 function ns:GuildAHMessage(sender, payload)
   local kind, to, list = strsplit("^", payload)
@@ -203,6 +218,8 @@ function ns:GuildAHMessage(sender, payload)
   if not g then return end
   local by = ns.GuildClean and ns.GuildClean(sender, 60) or sender
   local now, n = time(), 0
+  local known = 0
+  for _ in pairs(g) do known = known + 1 end
   for a, b, c in list:gmatch("(%w+)%.(%w+)%.(%w+)") do
     n = n + 1
     if n > 2 * BATCH then break end
@@ -210,7 +227,11 @@ function ns:GuildAHMessage(sender, payload)
     if id and p and age and id > 0 and id < 10000000 and p >= 1 and p < 1e11 and age <= KEEP / 60 then
       local t = now - age * 60
       local e = g[id]
-      if not e or t > (e.t or 0) then g[id] = { p = p, t = t, by = by } end
+      if (not e or t > (e.t or 0)) and id == math.floor(id) and not farFromMine(d, id, p)
+        and (e or (known < MAX_KNOWN and not unknownItem(id))) then
+        if not e then known = known + 1 end
+        g[id] = { p = p, t = t, by = by }
+      end
     end
   end
   d.ahSyncT = now

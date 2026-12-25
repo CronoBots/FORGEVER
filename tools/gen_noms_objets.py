@@ -22,6 +22,13 @@ def table(p):
         return {int(x["ID"]): x["Display_lang"].strip() for x in csv.DictReader(f)}
 
 
+def dead(n):
+    """Objet retiré du jeu ou d'essai (même tri que gen_objets_speciaux.py) : jamais proposé à la recherche (25/12/2026)."""
+    u = n.upper()
+    return (n.startswith("OLD") or u.startswith(("[PH]", "DEBUG", "MONSTER -")) or "DEPRECATED" in u or "DEPRICATED" in u or "(DND)" in u
+            or "(OLD)" in u or re.search(r"\bTEST\b", u) is not None)
+
+
 def main(en, fr, build):
     en, fr = table(en), table(fr)
     src = open(os.path.join(ROOT, "FORGEVER", "ItemsData.lua"), encoding="utf-8").read()
@@ -32,8 +39,8 @@ def main(en, fr, build):
             continue
         got = {int(x) for x in re.findall(r"(?<![\d.])(\d{3,6})(?![\d.])", open(p, encoding="utf-8").read())} & set(en)
         ids |= {i for i in got if i >= 240000 or (os.path.basename(p) in METIERS and i not in known)}
-    rows = []
-    for i in sorted(ids):
+    rows, lost = [], [i for i in ids if dead(en[i])]
+    for i in sorted(ids.difference(lost)):
         e, f = en[i], fr.get(i) or en[i]
         assert e and "|" not in e + f and "\n" not in e + f and "]]" not in e + f, (i, e, f)
         rows.append(f"{i}={f}|{e}" if f != e else f"{i}={e}")
@@ -41,7 +48,7 @@ def main(en, fr, build):
             f"-- Source : ItemSparse du client Forever {build} (wago.tools). Généré par tools/gen_noms_objets.py, ne pas modifier.\n"
             "ns.OBJETS_NOMS = [[\n" + "\n".join(rows) + "\n]]\n")
     open(OUT, "w", encoding="utf-8", newline="\n").write(text)
-    print(len(rows), "noms,", len(text.encode("utf-8")) // 1024, "Ko")
+    print(len(rows), "noms,", len(lost), "objets retirés du jeu écartés,", len(text.encode("utf-8")) // 1024, "Ko")
 
 
 if __name__ == "__main__":

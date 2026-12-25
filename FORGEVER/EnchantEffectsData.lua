@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Effet officiel de chaque enchantement de métier : sort = « français|anglais ». Généré par
--- tools/gen_enchant_effects.py depuis les tables du client WoW Forever (wago.tools, build 1.60.1.71346).
+-- tools/gen_enchant_effects.py depuis les tables du client WoW Forever (wago.tools, build 1.60.1.71619).
 ns.ENCHANT_EFFECTS = {
   [7418] = "+2 Endurance|+2 Stamina",
   [7420] = "+2 Endurance|+2 Stamina",

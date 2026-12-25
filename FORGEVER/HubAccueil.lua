@@ -113,8 +113,9 @@ local function todoRows()
   local free, worst = 0, 1
   if C_Container and C_Container.GetContainerNumFreeSlots then
     for bag = 0, (NUM_BAG_SLOTS or 4) do
-      local ok, n = pcall(C_Container.GetContainerNumFreeSlots, bag)
-      if ok and ns.isNum(n) then free = free + n end
+      -- (carquois, sac d'âmes, sac de métier : leurs places ne prennent pas le butin)
+      local ok, n, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+      if ok and ns.isNum(n) and (not ns.isNum(family) or family == 0) then free = free + n end
     end
   end
   if GetInventoryItemDurability then
@@ -198,7 +199,7 @@ local function gainRows(here)
   for i, x in ipairs(src) do
     if i > 10 then break end -- (la carte n'en montre que ce qui tient ; à 7, il restait du vide en bas)
     local id = x.d.id
-    out[i] = { col = 2, id = id, sub = ns:SourceText(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = GOOD,
+    out[i] = { col = 2, id = id, sub = ns.SourceLine(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = GOOD,
       onClick = function() ns:ShowHub("upgrades"); hub.selKey = "i" .. id; ns:ShowHub("upgrades") end }
   end
   return out, #src
@@ -236,14 +237,14 @@ function wantAuto()
   -- M'équiper : ce qui attend dans les sacs, sinon la part du meilleur équipement
   local n = try(function() return #ns:ComputeBestSet().changes end) or 0
   if not add("gear", "M'équiper", n > 0 and ns.N(n, "pièce à équiper", "pièces à équiper")
-      or string.format(ns.Tr("%.0f %% du meilleur"), try(function() return ns:Progress().pct end) or 0),
+      or try(function() local p = ns:Progress(); return p.best > 0 and string.format(ns.Tr("%.0f %% du meilleur"), p.pct) end) or ns.FrEn("Trouver des pièces", "Find some gear"),
       "Équipement et ensembles", "INV_Chest_Plate06", n > 0 and GOOD or nil) then
     add("upgrades", "M'équiper", "Les objets qui t'améliorent", "Où les trouver, leur gain", "Spell_ChargePositive")
   end
   local raids = top60 and ns.PageOn("saves") and try(function()
-    local list, locked = ns:RaidsToDo()
+    local list, locked, unread = ns:RaidsToDo()
     if #list > 0 then return ns.N(#list, "raid à faire", "raids à faire") end
-    if locked == 0 and #ns:OpenRaids() > 0 then return "Raids tous faits" end
+    if locked == 0 and unread == 0 and #ns:OpenRaids() > 0 then return "Raids tous faits" end
   end)
   add("instances", "Faire un donjon", raids or "Lequel à ton niveau", "Boss, butin et quêtes", "INV_Misc_Key_10")
   add("pvp", "Jouer en JcJ", try(function()
@@ -584,12 +585,16 @@ PAGE_FUNCS.home = function()
   h.sub:SetText(string.format("%s %s, niveau %d", className(class), st.short, UnitLevel("player") or 0)); h.sub:SetTextColor(rgb(t.label))
   local sw = h.sub.GetUnboundedStringWidth and h.sub:GetUnboundedStringWidth()
   h.spec:SetWidth(math.min((ns.isNum(sw) and sw or 200) + 18, HERO_W - 2 * PADC)); h.spec.arrow:SetTextColor(rgb(t.label))
-  h.pct:SetText(string.format("%.0f %%", p.pct or 0)); h.pct:SetTextColor(rgb(s.text))
+  -- (rien de porté et rien de connu à ce niveau : pas de part à donner, « 100 % » était faux)
+  local known = (p.best or 0) > 0
+  h.pct:SetText(known and string.format("%.0f %%", p.pct or 0) or "—"); h.pct:SetTextColor(rgb(s.text))
   local mode = ns:BisMode()
-  h.pctSub:SetText(string.format(mode == "pvp" and "du meilleur équipement JcJ, iLvl %.1f" or mode == "raid" and "du meilleur équipement de raid, iLvl %.1f"
+  -- (avant le niveau 60, le calcul compare aux objets portables à ton niveau, pas à l'équipement d'avant raid)
+  h.pctSub:SetText(string.format((UnitLevel("player") or 60) < 60 and ns.FrEn("du meilleur équipement à ton niveau, iLvl %.1f", "of the best gear at your level, iLvl %.1f")
+    or mode == "pvp" and "du meilleur équipement JcJ, iLvl %.1f" or mode == "raid" and "du meilleur équipement de raid, iLvl %.1f"
     or "du meilleur équipement avant raid, iLvl %.1f", p.ilvl or 0)); h.pctSub:SetTextColor(rgb(t.label))
   h.track:SetVertexColor(1, 1, 1, 0.14)
-  h.fill:SetVertexColor(rgb(a)); ns.Motion.Width(h.fill, math.max(2, math.min(1, (p.pct or 0) / 100) * (HERO_W - 2 * PADC)))
+  h.fill:SetVertexColor(rgb(a)); ns.Motion.Width(h.fill, math.max(2, math.min(1, (known and p.pct or 0) / 100) * (HERO_W - 2 * PADC)))
   local hist = ns.db.history and ns.db.history[ns.charKey] or {}
   local n = math.min(#h.days, #hist)
   for i, d in ipairs(h.days) do
@@ -670,7 +675,11 @@ PAGE_FUNCS.home = function()
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
   for i, b in ipairs(c.where) do b:SetShown(#here > 0); b:SetActive((i == 2) == (useHere and true or false)) end
   fill(c, gains, hB, 40)
-  c.empty:SetShown(#gains == 0); c.empty:SetText("Tu portes déjà le meilleur équipement disponible en jeu. Bravo !"); c.empty:SetTextColor(rgb(t.label))
+  -- (« Bravo » seulement au niveau 60 et sans emplacement vide : sinon l'addon n'a simplement rien à proposer)
+  local bare, worn = (UnitLevel("player") or 60) < 60, ns:Equipped().links or {}
+  for slot = 1, 16 do if slot ~= 4 and not worn[slot] then bare = true end end
+  c.empty:SetShown(#gains == 0); c.empty:SetText(bare and ns.FrEn("Rien de mieux connu à ton niveau pour l'instant.", "Nothing better known at your level for now.")
+    or "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !"); c.empty:SetTextColor(rgb(t.label))
   c.all:SetShown(#gains > 0); c.all:Restyle()
 end
 end)

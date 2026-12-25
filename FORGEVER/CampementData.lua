@@ -2,7 +2,8 @@ local ADDON, ns = ...
 
 -- Fichier généré par tools/gen_camping.lua : ne pas modifier à la main.
 -- Objets de campement de chaque métier et leur effet, d'après l'addon OneForAll - Forever (GPL-3.0-or-later), textes
--- français compris. Composants et noms : lus en jeu.
+-- français compris. Composants et noms : lus en jeu. Trois effets raccourcis à la main (25/12/2026 : ils parlaient encore
+-- de la bêta) : à reprendre si le fichier est régénéré.
 
 -- Métier → { « objet|objet de l'Alliance|compétence|sort|effet français|effet anglais » }, dans l'ordre des rangs
 ns.CAMPING = {
@@ -47,7 +48,7 @@ ns.CAMPING = {
     "279938||300|1262982|Contient un piège et inclut l'avantage critique de la Chaise de camp.|Contains a trap and includes the Camp Chair crit benefit.",
   },
   [197] = {
-    "279972|279973|20|1229504|Amélioration d'Esprit pour les joueurs au repos de même faction ; exclusive avec Esprit divin. La valeur exacte dépend du niveau dans les infobulles bêta actuelles.|Spirit buff for same-faction resting players; exclusive with Divine Spirit. The exact amount scales by level in current beta tooltips.",
+    "279972|279973|20|1229504|Amélioration d'Esprit pour les joueurs au repos de même faction ; exclusive avec Esprit divin. La valeur exacte dépend du niveau.|Spirit buff for same-faction resting players; exclusive with Divine Spirit. The exact amount scales by level.",
     "279943||140|1263032|Crée certains composants et inclut l'avantage de la Bannière de faction.|Creates certain reagents and includes the Faction Banner benefit.",
     "279959||300|1263080|Permet les recettes nécessitant un métier à tisser et inclut l'avantage de la Bannière de faction.|Enables recipes requiring a Loom and includes the Faction Banner benefit.",
   },
@@ -60,8 +61,8 @@ ns.CAMPING = {
   },
   [129] = {
     "279968||20|1230117|Fournit une amélioration de camp de type Endurance.|Provides a Stamina-style camp buff.",
-    "279940||140|1262996|Outil de campement pour potions de soins et antivenin ; le comportement exact en bêta est encore en cours de documentation.|Camping utility for healing potions and antivenom; exact beta behavior is still being documented.",
-    "279951||300|1263001|Outil de campement avancé de soins/cataplasmes ; le comportement exact en bêta est encore en cours de documentation.|Advanced campsite healing/poultice utility; exact beta behavior is still being documented.",
+    "279940||140|1262996|Outil de campement pour potions de soins et antivenin ; effet exact à confirmer en jeu.|Camping utility for healing potions and antivenom; exact effect to be confirmed in game.",
+    "279951||300|1263001|Outil de campement avancé de soins/cataplasmes ; effet exact à confirmer en jeu.|Advanced campsite healing/poultice utility; exact effect to be confirmed in game.",
   },
   [356] = {
     "279967||20|1229745|Caractéristiques augmentées de 8 % pour les joueurs au repos ; exclusive avec Bénédiction des rois.|8% increased stats for resting players; exclusive with Blessing of Kings.",

@@ -741,6 +741,17 @@ end
 ns._BagSales = function() if win and win:IsShown() then drawLow() end end
 ns._BagLow = function() return ammoCell, cells, regCells end -- (tests)
 
+-- « Piles identiques réunies » : ce qui s'empile, par numéro ; le reste, seulement si le lien entier est le même
+local stacks = {}
+local function stackKey(x)
+  if x.id == 0 then return 0 end
+  if stacks[x.id] == nil then
+    local ok, max = pcall(function() return C_Item.GetItemMaxStackSizeByID(x.id) end)
+    if ok and ns.isNum(max) then stacks[x.id] = max > 1 end -- (objet pas encore connu du jeu : redemandé)
+  end
+  if stacks[x.id] or x.n > 1 then return x.id end
+  return ns.isStr(x.link) and x.link or x.id
+end
 -- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
 local laidOut = false
 function layout()
@@ -789,7 +800,7 @@ function layout()
         if away then b:Hide() end
         local g = away and {} or groups[cat] or groups.other
         slotCat[bag] = slotCat[bag] or {}; slotCat[bag][slot] = groups[cat] and cat or "other"
-        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1 }
+        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, done = why == "done", n = info and info.stackCount or 1, link = info and info.hyperlink }
         putPrice(b, info, price, where)
         markDone(b, info, why)
       end
@@ -837,13 +848,15 @@ function layout()
       elseif o[1] ~= "free" and stackOn then
         local out, by = {}, {}
         for _, x in ipairs(list) do
-          local keep = x.id ~= 0 and by[x.id]
+          -- (seulement ce qui s'empile : deux pièces du même numéro peuvent avoir un suffixe ou un enchantement différent)
+          local key = stackKey(x)
+          local keep = x.id ~= 0 and by[key]
           if keep then
             keep.m.slots[#keep.m.slots + 1] = { x.bag, x.slot }; keep.price = keep.price + (x.price or 0); keep.total = keep.total + x.n
             x.b:Hide()
           else
             x.m, x.total = { id = x.id, slots = { { x.bag, x.slot } } }, x.n
-            out[#out + 1] = x; by[x.id] = x
+            out[#out + 1] = x; by[key] = x
           end
         end
         for _, x in ipairs(out) do

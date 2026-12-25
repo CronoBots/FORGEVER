@@ -10,19 +10,33 @@ end
 -- Texte rouge dans l'infobulle = objet inutilisable (niveau, armure, classe…).
 -- Lire l'infobulle coûte cher : « utilisable » est gardé par lien jusqu'au prochain niveau ; « inutilisable » aussi,
 -- jusqu'au prochain niveau, métier, sort ou recette appris (audit du 19/12/2026 : relu à chaque changement de sac).
-local unusable = {}
+-- En combat, l'infobulle peut écrire en rouge ce qui ne se fait pas à cet instant (ConfortSacsIcones.lua) : ce rouge-là
+-- n'est pas gardé, et les sacs sont relus à la fin du combat (25/12/2026).
+local unusable, redInCombat = {}, false
 function ns:CanUseBagItem(bag, slot, link)
   self._usable = self._usable or {}
   if link and self._usable[link] then return true end
   if link and unusable[link] then return false end
   local ok = self:CanUseBagItemRaw(bag, slot)
-  if link then if ok then self._usable[link] = true else unusable[link] = true end end
+  if link then
+    if ok then self._usable[link] = true
+    elseif InCombatLockdown and InCombatLockdown() then redInCombat = true
+    else unusable[link] = true end
+  end
   return ok
 end
 do
   local f = CreateFrame("Frame")
   for _, e in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "NEW_RECIPE_LEARNED" }) do pcall(f.RegisterEvent, f, e) end
-  f:SetScript("OnEvent", function() wipe(unusable) end)
+  pcall(f.RegisterEvent, f, "PLAYER_REGEN_ENABLED")
+  f:SetScript("OnEvent", function(_, event)
+    if event ~= "PLAYER_REGEN_ENABLED" then wipe(unusable) return end
+    if not redInCombat then return end
+    redInCombat = false
+    if not ns.db then return end
+    ns:InvalidateCaches("bags")
+    if ns.ScheduleBagArrows then ns:ScheduleBagArrows() end
+  end)
 end
 
 -- Données d'infobulle (C_TooltipInfo) sans ligne rouge ; true si le client ne les fournit pas
@@ -117,6 +131,10 @@ function ns:ComputeBestSet(key)
   end
 
   -- 2) Paires (anneaux, bijoux)
+  local function twice(id)
+    local d = id and ns.DBItem and ns.DBItem(id)
+    return d and not d.unique or false
+  end
   for _, pair in ipairs({ { 11, 12, "INVTYPE_FINGER" }, { 13, 14, "INVTYPE_TRINKET" } }) do
     -- un emplacement verrouillé garde son objet : seul l'autre est remplaçable (et l'objet verrouillé,
     -- souvent unique, n'est pas proposé une deuxième fois)
@@ -140,7 +158,7 @@ function ns:ComputeBestSet(key)
     if a then pool[#pool + 1] = a end
     if b then pool[#pool + 1] = b end
     for _, it in ipairs(bags) do
-      if it.loc == pair[3] and not (lockedID and it.itemID == lockedID) then pool[#pool + 1] = it end
+      if it.loc == pair[3] and not (lockedID and it.itemID == lockedID and not twice(lockedID)) then pool[#pool + 1] = it end
     end
     for _, it in ipairs(pool) do it._s = sc(it, slots[1], it.equipped and it or weakest) end
     table.sort(pool, function(x, y) return x._s > y._s end)
@@ -149,7 +167,8 @@ function ns:ComputeBestSet(key)
       local dup = false
       for _, c in ipairs(chosen) do
         -- (même objet, ou même famille « Unique - Équipé » : le jeu n'en laisse porter qu'un)
-        if c.itemID and (c.itemID == it.itemID or ns.ItemClash(c.itemID, it.itemID)) then dup = true end
+        -- (deux exemplaires d'un objet que la base sait non unique : les deux se portent)
+        if c.itemID and (c.itemID == it.itemID and not twice(it.itemID) or ns.ItemClash(c.itemID, it.itemID)) then dup = true end
       end
       if not dup then chosen[#chosen + 1] = it end
       if #chosen == #slots then break end
@@ -500,17 +519,27 @@ end
 
 local equipPass = 0
 -- key : spé visée (la tienne si absente)
-function ns:EquipBest(quiet, tries, key)
+-- only : { [lien] = vrai }, équipement automatique : seulement ces objets (le butin ramassé), retirés de la table une fois
+-- traités ; une carotte de monture ou une pièce de résistance mise exprès reste en place (25/12/2026)
+local HANDS = { [16] = true, [17] = true }
+function ns:EquipBest(quiet, tries, key, only)
   equipPass = equipPass + 1
   local pass = equipPass
   if InCombatLockdown() then if not quiet then ns.Notice("Impossible en combat.") end return end
   if not quiet and self:_EquipStop(function() ns:EquipBest(false, tries, key) end) then return end
   local res = self:ComputeBestSet(key)
   local queue, skipped = {}, 0
+  local mine, hands = {}, false
+  for l in pairs(only or mine) do mine[l] = true end
+  -- (une arme ramassée va avec l'autre main choisie pour elle : les deux, ou aucune)
+  for _, c in ipairs(res.changes) do if mine[c.link] and HANDS[c.target] then hands = true end end
   for _, c in ipairs(res.changes) do
-    if c.bound then queue[#queue + 1] = c else skipped = skipped + 1 end
+    if only and not mine[c.link] and not (hands and HANDS[c.target]) then -- (pas ramassé : laissé là)
+    elseif c.bound then queue[#queue + 1] = c else skipped = skipped + 1 end
   end
+  local function treated() if only then for l in pairs(mine) do only[l] = nil end end end
   if #queue == 0 then
+    treated()
     if quiet then return end
     if skipped > 0 then
       ns.Notice(ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer.", "objets liés quand équipés : équipe-les toi-même pour confirmer."))
@@ -527,10 +556,11 @@ function ns:EquipBest(quiet, tries, key)
       ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
       if ns.RefreshUI then ns:RefreshUI() end
     end
+    if why ~= "busy" then treated() end
     -- Tout est recalculé au nouvel essai (l'objet a pu bouger) ; un butin arrivé entre-temps relance déjà sa passe
     if why == "busy" and (tries or 0) < EQUIP_TRIES then
       C_Timer.After(1, function()
-        if pass == equipPass and ns:Opt("autoEquip") then ns:EquipBest(true, (tries or 0) + 1) end
+        if pass == equipPass and ns:Opt("autoEquip") then ns:EquipBest(true, (tries or 0) + 1, key, only) end
       end)
     end
   end })

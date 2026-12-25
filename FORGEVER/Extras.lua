@@ -37,7 +37,14 @@ function ns:AllSlotsLocked(loc)
     return true
   end
   if ns.TWOH_LOCS[loc] then return (L[16] or L[17]) and true or false end
-  if ns.MH_LOCS[loc] then return L[16] and true or false end
+  if ns.MH_LOCS[loc] then
+    if not L[16] then return false end
+    -- Arme à une main : la main gauche reste possible pour qui manie deux armes (mêmes conditions que CompareRaw, Core.lua)
+    if loc ~= "INVTYPE_WEAPON" or L[17] or not self:CanDW() or self:WeaponStyle(self:GetProfileKey()) == "shield" then return true end
+    local mh, oh = self:EquippedLink(16), self:EquippedLink(17)
+    local ohLoc = oh and ns.GetEquipLoc(oh)
+    return (mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] or oh and ohLoc ~= "INVTYPE_WEAPON" and ohLoc ~= "INVTYPE_WEAPONOFFHAND") and true or false
+  end
   if ns.OH_LOCS[loc] then
     if L[17] then return true end
     local mh = self:EquippedLink(16)

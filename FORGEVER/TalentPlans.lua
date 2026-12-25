@@ -37,7 +37,7 @@ function ns.TalentPlanClasses()
   local out = {}
   for token in pairs(ns.TALENT_CLASSES or {}) do out[#out + 1] = token end
   table.sort(out, function(a, b)
-    if a == mine then return true elseif b == mine then return false end
+    if a == mine then return b ~= mine elseif b == mine then return false end
     return (ns.TALENT_CLASSES[a].id or 0) < (ns.TALENT_CLASSES[b].id or 0)
   end)
   return out

@@ -183,7 +183,8 @@ PAGE_FUNCS.sets = function()
       local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
       local need = d and ns.LevelToGet(d) or 60
       at[s] = (have > 0 and -1000 - have / #s.i * 100 or need <= lvl and 100 - need or 200 + need) + i / 1000
-      if have == 0 and need <= lvl and s.st ~= 0 and (S.group == g[1] or ns._SetSourceKnown(s)) then sum.near[#sum.near + 1] = { s = s, d = d, need = need, i = i } end
+      -- (pas un ensemble dont la première pièce demande un rang JcJ que tu n'as pas)
+      if have == 0 and need <= lvl and s.st ~= 0 and not (d and ns:PvPRankRequired(d) > ns:PvPRank()) and (S.group == g[1] or ns._SetSourceKnown(s)) then sum.near[#sum.near + 1] = { s = s, d = d, need = need, i = i } end
     end
     table.sort(cat, function(x, y) return at[x] < at[y] end)
     for _, s in ipairs(cat) do
@@ -210,13 +211,17 @@ PAGE_FUNCS.sets = function()
             for c in s.cls:gmatch("[^,]+") do cn[#cn + 1] = className(c) end
             bits[#bits + 1] = table.concat(cn, ", ")
           end
+          -- (niveau de sa première pièce, celui du tri : seulement s'il est au-dessus du tien)
+          local from = d and ns.LevelToGet(d) or 0
+          if from > lvl then bits[#bits + 1] = ns.FrEn("dès le niveau ", "from level ") .. from end
           if s.st == 0 then bits[#bits + 1] = "|cffff9933" .. ns.Tr("pas encore dans Forever") .. "|r"
           elseif s.st == 2 and not ns._SetSourceKnown(s) then bits[#bits + 1] = "|cffaaaaaa" .. ns.Tr("source pas encore connue") .. "|r" end
           rows[#rows + 1] = { key = "set:" .. s.id, title = (open and "▼ " or "► ") .. name, quality = d and d.q or 4,
             link = s.i[1] and ("item:" .. s.i[1]) or nil, sub = table.concat(bits, " · "),
             right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
             right2 = (s.bt and #s.bt > 0) and (lit > 0 and string.format(ns.FrEn("%d bonus sur %d portés", "%d of %d bonuses worn"), lit, #s.bt)
-              or ns.N(#s.bt, "bonus", "bonus")) or nil,
+              or have > 0 and string.format(ns.FrEn("prochain bonus à %d pièces", "next bonus at %d pieces"), s.bt[1])
+              or string.format(ns.FrEn("bonus à %s pièces", "bonuses at %s pieces"), table.concat(s.bt, ", "))) or nil,
             onClick = function() S.open = not open and s.id or nil; S.shut[s.id] = open or nil; ns:ShowHub("sets") end }
           if open then
             for _, p in ipairs(pieces) do

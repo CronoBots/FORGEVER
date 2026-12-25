@@ -1008,7 +1008,7 @@ drawDetail = function(v)
     if showOff then for _, x in ipairs(off) do put(x, false) end end
     local note
     if #who == 0 then
-      note = "Personne ne la connaît encore."
+      note = mine and ns.FrEn("Personne d'autre dans la guilde ne l'a encore partagée.", "Nobody else in the guild has shared it yet.") or "Personne ne la connaît encore."
       local able = ns:RecipeLearners(e)
       if #able > 0 then
         local t = {}

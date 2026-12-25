@@ -7,6 +7,7 @@ SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment, SpellEquippedItems,
 Usage : python tools/gen_consumables.py <dossier des CSV>"""
 import collections, csv, os, sys
 SRC = sys.argv[1]
+BUILD = open(os.path.join(SRC, "BUILD.txt"), encoding="utf8").read().split()[0]
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "FORGEVER/ConsommablesData.lua")
 def rows(t): return csv.DictReader(open(os.path.join(SRC, t + ".csv"), encoding="utf8"))
 def num(v):
@@ -101,7 +102,7 @@ for i, spells in sorted(use.items()):
             break
 with open(OUT, "w", encoding="utf8", newline="\n") as f:
     f.write("local ADDON, ns = ...\n\n-- Consommables de WoW Forever : GÉNÉRÉ par tools/gen_consumables.py, ne pas modifier à la main.\n"
-            "-- Source : tables du client WoW Forever lues sur wago.tools.\n"
+            "-- Source : tables du client WoW Forever " + BUILD + " lues sur wago.tools.\n"
             "-- Champs : f plat, e élixir, l flacon, w huile ou pierre, p poison | sort du buff | caractéristiques (CRIT et HIT en %, WDMG :\n"
             "-- dégâts de l'arme) | niveau | types d'arme permis (masque des sous-classes, 0 : toutes)\n"
             "ns.CONSUMABLES = {\n")

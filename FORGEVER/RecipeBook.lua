@@ -950,12 +950,15 @@ function ns:RecipeSources(e)
     if req and (not q.fac or not fac or q.fac == fac) and not done(q.id) then
       for kind, list in req:gmatch("(%a):([^;]+)") do
         local ids, missing = {}, {}
+        -- (une quête par race, toutes du même nom : le nom une seule fois)
+        local seen = {}
+        local function miss(id) local n = qName(id); if not seen[n] then seen[n] = true; missing[#missing + 1] = n end end
         for id in list:gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
-        if kind == "a" then for _, id in ipairs(ids) do if not done(id) then missing[#missing + 1] = qName(id) end end
+        if kind == "a" then for _, id in ipairs(ids) do if not done(id) then miss(id) end end
         elseif kind == "o" then
           local any = false
           for _, id in ipairs(ids) do any = any or done(id) end
-          if not any then for _, id in ipairs(ids) do missing[#missing + 1] = qName(id) end end
+          if not any then for _, id in ipairs(ids) do miss(id) end end
         elseif kind == "s" then
           local sp = ids[1] and ns:SpellLabel(ids[1])
           if sp and not (IsPlayerSpell and IsPlayerSpell(ids[1])) then before[#before + 1] = sp end
@@ -966,7 +969,8 @@ function ns:RecipeSources(e)
   end
   local vq = ns.RECIPE_VENDOR_QUEST and ns.RECIPE_VENDOR_QUEST[e.spell]
   if vq and not done(vq) then before[#before + 1] = qName(vq) .. " " .. ns.Tr("(pour que le vendeur la propose)") end
-  for _, t in ipairs(before) do out[#out + 1] = { "Avant", t } end
+  local told = {}
+  for _, t in ipairs(before) do if not told[t] then told[t] = true; out[#out + 1] = { "Avant", t } end end
   local l, o = dropLines(e), otherLine(e)
   if l then addAll(l) elseif has("d") and not o and not worldLevels(e.spell) then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end
   if o and not (o[1] == "Apprise" and r.auto) then out[#out + 1] = o end

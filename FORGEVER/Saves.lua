@@ -79,15 +79,17 @@ function ns:RaidLockOf(char, rec, map)
   if not key or type(rec) ~= "table" or self:AttuneState(key) ~= "open" or ns.AttOf(rec, key) then return nil end
   for _, a in ipairs(ns.ATTUNEMENTS or {}) do if a.key == key then return { a = a, done = 0, total = 0 } end end
 end
--- Raids que tu peux faire cette semaine : ouverts, pas encore faits, accès obtenu. Rend la liste, et combien attendent un accès
+-- Raids que tu peux faire cette semaine : ouverts, pas encore faits, accès obtenu. Rend la liste, combien attendent un accès, et combien ne
+-- sont pas encore lus (à la connexion, avant la réponse du jeu : ni faits, ni à faire)
 function ns:RaidsToDo()
-  local out, locked = {}, 0
+  local out, locked, unread = {}, 0, 0
   for _, r in ipairs(self:OpenRaids()) do
-    if not self:SaveOf(self.charKey, r) then
-      if self:RaidLock(r.map) then locked = locked + 1 else out[#out + 1] = r end
+    local s, unknown = self:SaveOf(self.charKey, r)
+    if not s then
+      if self:RaidLock(r.map) then locked = locked + 1 elseif unknown then unread = unread + 1 else out[#out + 1] = r end
     end
   end
-  return out, locked
+  return out, locked, unread
 end
 function ns.RaidOfText(txt)
   local t = " " .. ns.Fold(txt or ""):gsub("[’`]", "'") .. " "
@@ -292,7 +294,7 @@ f:SetScript("OnEvent", function(_, event, msg)
   if event == "CHAT_MSG_SYSTEM" then if ns.db.lastIn then wasReset(msg) end
   elseif event == "UPDATE_INSTANCE_INFO" then
     if ns:ReadSaves() then
-      ns:RefreshHubSoon("saves")
+      for _, page in ipairs({ "saves", "home", "chars" }) do ns:RefreshHubSoon(page) end -- (seule la page affichée se redessine)
       if ns.RecordSoon then ns:RecordSoon(10) end -- la guilde le sait aussi (envois regroupés : RecordSoon)
     end
   elseif event == "ENCOUNTER_END" then C_Timer.After(4, function() ns:AskSaves() end)

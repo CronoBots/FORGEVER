@@ -5,21 +5,21 @@ Le jeu annonce la fin d'un combat par son numéro et un nom, dans la langue du j
 (« Balnazzar » pour le grand croisé Dathrohan) ni celui de la base (« Hearthsinger Forresten » pour « Chanteloge Forrestin »).
 Signalé le 11/12/2026, capture à l'appui : Forrestin vaincu, mais pas coché dans la fenêtre du donjon.
 
-Source : table DungeonEncounter du client WoW Forever (wago.tools, produit « wowf », build 1.60.1.71346), en anglais et en
-français : https://wago.tools/db2/DungeonEncounter/csv?build=1.60.1.71346&locale=enUS (puis frFR)
+Source : table DungeonEncounter du client WoW Forever (wago.tools, produit « wowf », build 1.60.1.71619), en anglais et en
+français : https://wago.tools/db2/DungeonEncounter/csv?build=1.60.1.71619&locale=enUS (puis frFR)
 Les raids ajoutés par Forever n'y sont pas encore : leurs numéros sont dans Instances.lua.
 
 Usage : python3 tools/gen_encounters.py <enUS.csv> <frFR.csv>"""
 import csv, re, sys, unicodedata
 from collections import defaultdict
 
-BUILD = "1.60.1.71346"
+BUILD = "1.60.1.71619"
 # Carte du jeu → zone de la base
 ZONES = {33: 209, 34: 717, 36: 1581, 43: 718, 47: 491, 48: 719, 70: 1337, 90: 721, 109: 1477, 129: 722, 189: 796, 209: 1176, 229: 1583,
          230: 1584, 249: 2159, 289: 2057, 309: 1977, 329: 2017, 349: 2100, 389: 2437, 409: 2717, 429: 2557, 469: 2677, 509: 3429, 531: 3428,
          533: 3456, 2959: 16544, 2970: 16550, 2974: 16554, 2994: 16620, 2998: 16732, 2999: 16611, 3001: 16667, 3039: 16842, 3065: 16919}
 # Combats dont le nom ne suffit pas, ou qui comptent plusieurs boss (le premier donne son rang dans la liste)
-HAND = {238: [9537], 243: [9034], 367: [14324], 450: [3977, 3976], 548: [6906, 6908, 6907], 600: [7267, 7797], 710: [15543], 2742: [643, 642],
+HAND = {238: [9537], 243: [9034], 367: [14324], 450: [3977, 3976], 548: [6906, 6908, 6907], 600: [7267, 7797], 710: [15543], 715: [15275], 2742: [643, 642],
         2763: [6243], 2914: [6243], 2805: [10506], 2810: [10508], 2957: [5710, 5711], 3063: [10429, 10339]}
 # Nom de groupe, d'un autre personnage du combat, ou raccourci : pas celui du boss
 NOT_A_NAME = {478, 715, 1121, 243, 367, 548, 710, 2763, 2914, 2957, 2805, 2810}

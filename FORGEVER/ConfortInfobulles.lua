@@ -15,7 +15,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "tipItemLevel", label = "Niveau d'objet", desc = "Le niveau de la pièce, dans son infobulle.", def = false, ofa = "tipItemLevel" },
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
-  { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
+  { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances (celles de WoW Classic, corrigées par tes résultats).", def = false, ofa = "deMats" },
   { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true,
     more = { { key = "deForget", kind = "action", button = "Oublier…", run = function() ns.DisenchantAskForget() end } } },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
@@ -64,14 +64,16 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…).", hide = ns.ClassHide("HUNTER", "PALADIN", "SHAMAN", "DRUID") },
 }, 20)
+-- (les lignes gardées par Tooltip.lua ne se refont que quand valGen avance)
+local function tipLinesChanged() ns.gen, ns.valGen = (ns.gen or 0) + 1, (ns.valGen or 0) + 1 end
 ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
-  { key = "tipShort", parent = "tooltip", label = "Version courte", desc = "Une ligne pour une pièce sans intérêt pour toi, et rien que la page ou tes sacs te montrent déjà. Garde Maj enfoncé pour tout le détail.", def = true, changed = function() ns.gen = (ns.gen or 0) + 1 end },
+  { key = "tipShort", parent = "tooltip", label = "Version courte", desc = "Une ligne pour une pièce sans intérêt pour toi, et rien que la page ou tes sacs te montrent déjà. Garde Maj enfoncé pour tout le détail.", def = true, changed = function() tipLinesChanged() end },
   { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
   { key = "tipMode", parent = "tooltip", kind = "choice", def = "item", label = "Le gain se compte", desc = "Par rapport à la pièce que tu portes, ou sur tout ton équipement.", ofa = "gvMode", ofaDef = "overall",
     options = { { "item", "Sur la pièce portée" }, { "overall", "Sur tout l'équipement" }, { "both", "Les deux" } },
     fromOfa = function(v) return (v == "item" or v == "overall" or v == "both") and v or nil end,
-    changed = function() ns.gen = (ns.gen or 0) + 1 end },
+    changed = function() tipLinesChanged() end },
   { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe.",
     more = { { key = "tooltipSpecsPick", kind = "action", button = "Choisir…", run = function() ns:ShowTipSpecChoice() end } } },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
@@ -310,7 +312,10 @@ function ns.DisenchantNoteText(parts)
   local out = {}
   if parts.salvager then out[#out + 1] = ns.FrEn("avec le ", "with the ") .. tostring(ns.CraftItemName and ns.CraftItemName(ns.SALVAGER_ITEM) or ns.FrEn("Récupérateur arcanique", "Arcane Salvager")) end
   if parts.learned == "own" then out[#out + 1] = string.format(ns.FrEn("d'après tes %d désenchantements", "from your %d disenchants"), parts.own)
-  elseif parts.unsure then out[#out + 1] = ns.FrEn("chances encore mal connues sur Forever", "chances not well known on Forever yet") end
+  elseif parts.unsure then out[#out + 1] = ns.FrEn("chances encore mal connues sur Forever", "chances not well known on Forever yet")
+  -- (tables de WoW Classic, ConfortCadresData.lua : jamais présentées comme sûres sur Forever)
+  elseif parts.learned == "blend" then out[#out + 1] = string.format(ns.FrEn("chances de WoW Classic, corrigées par tes %d désenchantements", "WoW Classic chances, adjusted by your %d disenchants"), parts.own)
+  else out[#out + 1] = ns.FrEn("chances de WoW Classic", "WoW Classic chances") end
   if #out == 0 then return nil end
   return ns.CapFirst(table.concat(out, ", "))
 end
@@ -600,7 +605,7 @@ local function drawSpecs()
   for _, k in ipairs(ns:ClassProfileKeys()) do if k ~= mine then rows[#rows + 1] = k end end
   specWin:List(rows, function(r, k)
     r:Fill(k, { check = not hiddenSpecs()[k], name = ns.SpecShortName(k), icon = "Interface\\Icons\\INV_Misc_Note_01",
-      click = function() hiddenSpecs()[k] = (not hiddenSpecs()[k]) or nil; ns.gen = (ns.gen or 0) + 1; drawSpecs() end })
+      click = function() hiddenSpecs()[k] = (not hiddenSpecs()[k]) or nil; tipLinesChanged(); drawSpecs() end })
   end, "Ta classe n'a pas d'autre spé.")
 end
 function ns:ShowTipSpecChoice()

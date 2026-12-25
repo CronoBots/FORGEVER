@@ -13,6 +13,13 @@ local function names(list)
   for _, b in ipairs(list) do if b.name then out[#out + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") .. (b.gives > 1 and " (" .. b.gives .. ")" or "") end end
   return out
 end
+-- Les max premiers noms, puis « et 8 autres » (la liste entière est au survol et dans la fiche du donjon)
+local function someNames(list, max)
+  local n = names(list)
+  local more = #list - max
+  if #n <= max or more <= 1 then return table.concat(n, ", ") end
+  return table.concat(n, ", ", 1, max) .. string.format(ns.FrEn(" et %d autres", " and %d more"), more)
+end
 -- Quête de la semaine : dans ton journal, rendue, ou à prendre
 local function weekly(list)
   local rows = {}
@@ -54,7 +61,7 @@ PAGE_FUNCS.reals = function()
   local rows = {}
   for _, d in ipairs(dungeons) do
     if #d.left > 0 and #rows < 3 then
-      rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Key_10", title = d.name, sub = table.concat(names(d.left), ", "), right = "+" .. d.n, tip = "Clic : ses boss et leur butin",
+      rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Key_10", title = d.name, sub = someNames(d.left, 1), right = "+" .. d.n, tip = "Clic : ses boss et leur butin",
         go = function() hub.instSel, hub.instTab, hub.instBoss = d.zid, "boss", false; resetScroll(); ns:ShowHub("instances") end }
     end
   end
@@ -96,7 +103,7 @@ PAGE_FUNCS.reals = function()
     for _, b in ipairs(d.left) do if b.name then tip[#tip + 1] = b.name .. (b.rare and " " .. ns.RareMark(12) or "") end end
     for _, b in ipairs(d.done) do if b.name then tip[#tip + 1] = "|cff59ff73" .. b.name .. " +" .. b.got .. "|r" end end
     list[#list + 1] = { key = "reeld:" .. d.zid, title = d.name, quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_10",
-      sub = #d.left > 0 and (#names(d.left) > 0 and "Reste : " .. table.concat(names(d.left), ", ") or ns.N(#d.left, "boss", "boss")) or "Tous ses boss t'ont déjà donné leur Réal.",
+      sub = #d.left > 0 and (#names(d.left) > 0 and string.format(ns.FrEn("Reste %s : ", "%s left: "), ns.N(#d.left, "boss", ns.FrEn("boss", "bosses"))) .. someNames(d.left, 3) or ns.N(#d.left, "boss", "boss")) or "Tous ses boss t'ont déjà donné leur Réal.",
       right = #d.left > 0 and d.n .. "" or "Fait", rightColor = #d.left == 0 and GREEN_T or nil, right2 = #d.done > 0 and #d.left > 0 and #d.done .. " / " .. total or "",
       pct = #d.done > 0 and #d.done / total * 100 or nil, tipLines = tip, tip = "Clic : ses boss et leur butin",
       onClick = function() hub.instSel, hub.instTab, hub.instBoss = d.zid, "boss", false; resetScroll(); ns:ShowHub("instances") end }

@@ -95,6 +95,8 @@ function ns:CharView(key, cds)
       local lock = not s and self:RaidLockOf(key, rec, r.map) or nil
       local st = s and ((s.k == 0 or s.d >= s.k) and "done" or "started") or lock and "lock" or unknown and "unknown" or "free"
       if st == "done" then v.raidDone = v.raidDone + 1 elseif st == "free" or st == "started" then v.raidTodo = v.raidTodo + 1 end
+      -- (toi, avant la réponse du jeu : la page dit « lecture en cours », pas « connecte-le une fois »)
+      if st == "unknown" and me then lock = { a = { name = ns.FrEn("lecture en cours…", "reading…") }, done = 0, total = 0 } end
       v.raids[#v.raids + 1] = { r = r, st = st, save = s, lock = lock }
     end
   end

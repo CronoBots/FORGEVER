@@ -44,11 +44,12 @@ GROUP = {"INVTYPE_HEAD": "head", "INVTYPE_NECK": "neck", "INVTYPE_SHOULDER": "sh
 ORDER = ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket",
          "2h", "mh", "oh", "ranged"]
 PAIRED = ("finger", "trinket")
-items = {}
+items, worn = {}, {}
 for m in re.finditer(r'\[(\d+)\] = "([^"]*)"', open(os.path.join(ADDON, "ItemsData.lua"), encoding="utf-8").read()):
     f = m.group(2).split("|")
     if len(f) != 15: continue   # autres tables du fichier (noms, sources…)
     items[int(m.group(1))] = (LOCS[int(f[0]) - 1] if f[0].isdigit() and 0 < int(f[0]) <= len(LOCS) else None, f[13])
+    worn[int(m.group(1))] = tuple(int(x or 0) for x in (f[1], f[2], f[6]))  # classe d'objet, sous-classe, masque de classes
 
 # Ensemble de donjon 2 (T0.5) : certains guides renvoient au numéro de Classic, WoW Forever a ses propres objets
 ALIAS = {21996: 226863, 21997: 226862, 21998: 226861, 22000: 226859, 22002: 226832, 22004: 226830, 22005: 226829,
@@ -104,6 +105,24 @@ def is_raid(i):
     z = re.match(r"d:(-?\d+):", src_of.get(i, ""))
     return bool(z and int(z.group(1)) in RAID_ZONES)
 
+# Objet que la classe ne peut pas porter (25/12/2026) : cité par erreur (sceau du voleur chez un chaman, ceinture en mailles
+# chez un druide), le jeu ne le montrait pas et le rang suivant sautait. Mêmes règles que ns.ClassCanWear (Items.lua).
+_il = open(os.path.join(ADDON, "Items.lua"), encoding="utf-8").read()
+def _lua_sets(name):
+    part = _il.split(f"local {name} = {{", 1)[1].split("\n}", 1)[0]
+    return {c: {int(x) for x in l.split(",")} for c, l in re.findall(r"(\w+) = set\{([\d, ]+)\}", part)}
+CLASS_BIT = {c: int(b) for c, b in re.findall(r"(\w+) = (\d+)", _il.split("local CLASS_BIT = {", 1)[1].split("}", 1)[0])}
+ARMOR_OK, WEAPON_OK = _lua_sets("ARMOR_OK"), _lua_sets("WEAPON_OK")
+assert len(CLASS_BIT) == len(ARMOR_OK) == len(WEAPON_OK) == 9
+not_for = set()
+def wearable(i, prof):
+    if i not in worn: return True   # (hors base : écarté plus loin, et compté à part)
+    cls = prof.split("_")[0]
+    kind, sub, mask = worn[i]
+    ok = (not mask or mask & CLASS_BIT[cls]) and (kind != 4 or sub in ARMOR_OK[cls]) and (kind != 2 or sub in WEAPON_OK[cls])
+    if not ok: not_for.add((prof, i))
+    return bool(ok)
+
 def group_of(i, slot):
     """Groupe de classement d'un objet listé par une source dans « slot » ; None s'il est écarté."""
     loc, date = items.get(i, (None, ""))
@@ -135,13 +154,14 @@ def sim_groups(ids, hands):
         tmp[g].append(i)
     return tmp, lost
 
-def source_lists(sd, name, strict):
+def source_lists(sd, name, strict, prof):
     """Listes d'une source par groupe : [(objet, place dans la liste de la source)]. Un objet inconnu garde sa place :
     le suivant n'avance pas. Un objet pas encore ouvert en jeu laisse la sienne (le premier qu'on peut obtenir)."""
     tmp, pos = defaultdict(list), defaultdict(int)
     for slot, l in sd["slots"].items():
         for i in l:
             i = ALIAS.get(i, i)
+            if not wearable(i, prof): continue
             g = group_of(i, slot)
             if not g:
                 skipped[name] += 1
@@ -168,7 +188,7 @@ for spec, prof in PROF.items():
     for s, d in guides.items():
         sd = d["specs"].get(spec)
         if not sd: continue
-        for g, l in source_lists(sd, s, True).items(): lists[(spec, g)][s] = l
+        for g, l in source_lists(sd, s, True, prof).items(): lists[(spec, g)][s] = l
 
 # Classement « Raid » : les listes avec le butin de raid (WoWSims : BIS_RAID_SETS ; Wowhead : wowhead-raid.json, seulement
 # pour les spés dont la page cite du butin de raid : les autres pages n'ont encore que l'avant raid)
@@ -182,7 +202,7 @@ for spec, prof in PROF.items():
         sd = d["specs"].get(spec)
         if not sd or not any(is_raid(ALIAS.get(i, i)) for l in sd["slots"].values() for i in l): continue
         raid_srcs[spec].append(s_)
-        for g, l in source_lists(sd, s_, True).items(): raid_lists[(spec, g)][s_] = l
+        for g, l in source_lists(sd, s_, True, prof).items(): raid_lists[(spec, g)][s_] = l
 
 def ranking(spec, g, src=None, least=2):
     """Objets de l'emplacement, du plus soutenu au moins soutenu : [(objet, 1ers choix, sources qui classent
@@ -297,6 +317,7 @@ for s_, d in pvp_guides.items():
         tmp = defaultdict(list)
         for slot, l in sd["slots"].items():
             for i in l:
+                if not wearable(ALIAS.get(i, i), prof): continue
                 g = group_of(ALIAS.get(i, i), slot)
                 if g and i not in [x for x, _ in tmp[g]]: tmp[g].append((i, len(tmp[g])))
             # (24/12/2026) emplacement que la source traite et dont aucun objet n'est encore dans le jeu : noté vide,
@@ -366,6 +387,7 @@ open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n
 open(os.path.join(ROOT, "tools", "test", "bis_heads.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(fx))
 print("sources :", ", ".join(["wowsims"] + sorted(guides)), "| date :", TODAY)
 print("écartés (hors base, pas encore ouverts, main gauche à une main) :", dict(skipped))
+print("écartés (la classe ne peut pas les porter) :", sorted(not_for))
 print("objets en tête :", " ".join(report))
 print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")
 print("classement de raid (profil:sources) :", " ".join(rreport))

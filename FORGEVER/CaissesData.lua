@@ -1,6 +1,6 @@
 -- Fichier généré par tools/gen_caisses.py : ne pas modifier à la main.
--- Caisses détournées et commissions d'artisan de WoW Forever. Sources : tables du client (wago.tools), theforeverera.com et
--- zockify.com (lots et faveurs), correctif de Blizzard du 08/12/2026 (réputation), metaforge.app (quantités demandées).
+-- Caisses détournées et commissions d'artisan de WoW Forever. Sources : tables du client (wago.tools, build 1.60.1.71619), theforeverera.com
+-- et zockify.com (lots et faveurs), correctif de Blizzard du 08/12/2026 (réputation), metaforge.app (quantités demandées).
 local _, ns = ...
 -- caisse=rang qualité:objet x quantité, … (un seul lot la remplit)
 ns.CRATES = [[

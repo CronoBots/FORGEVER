@@ -125,18 +125,21 @@ end
 -- La meilleure variante d'un objet de la base pour une spé : { list, name, stats, merged, score, count }.
 -- merged : les caractéristiques de l'objet avec cette variante. nil si l'objet n'a pas de variante, ou si aucune ne compte
 -- pour cette spé (l'objet garde alors ses caractéristiques de base).
-local best, bestGen = {}, nil
+-- w : poids voulus (autre niveau, JcJ) ; un résultat est gardé pour les poids qui l'ont donné, jamais resservi pour d'autres.
+local best, bestGen = setmetatable({}, { __mode = "k" }), nil
 function ns:VariantBest(id, key, w)
   if not isNum(id) or not (ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[id]) then return nil end
   key = key or self:GetProfileKey()
-  if bestGen ~= self.valGen then best = {}; bestGen = self.valGen end
+  if bestGen ~= self.valGen then best = setmetatable({}, { __mode = "k" }); bestGen = self.valGen end
+  w = w or self:GetWeights(key)
+  local kept = best[w]
+  if not kept then kept = {}; best[w] = kept end
   local ck = id .. "\1" .. key
-  local hit = best[ck]
+  local hit = kept[ck]
   if hit ~= nil then return hit or nil end
   local vs, d = ns.VariantsOf(id), ns.DBItem and ns.DBItem(id)
   local res = false
   if vs and d then
-    w = w or self:GetWeights(key)
     local top, topScore, topStats
     -- (24/12/2026) le budget lu une fois, et la note de chaque variante sans table de plus : seule la gagnante en
     -- reçoit une (ns.VariantStats). Avant, chaque variante relisait toute la liste : 27 ms pour un seul emplacement.
@@ -164,7 +167,7 @@ function ns:VariantBest(id, key, w)
       res = { list = top.list, name = top.name, stats = topStats, merged = merged, score = topScore, count = #vs }
     end
   end
-  best[ck] = res
+  kept[ck] = res
   return res or nil
 end
 

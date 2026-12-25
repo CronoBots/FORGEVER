@@ -98,7 +98,7 @@ local function startText(x)
 end
 -- Pourquoi pas tout de suite
 local function waits(x)
-  if x.after then return "S'ouvre après « " .. (x.after.stepName or x.after.name) .. " »" end
+  if x.after then return ns.FrEn("Après « ", "After « ") .. (x.after.stepName or x.after.name) .. " »" end -- (court : la ligne est étroite)
   if x.prof then return profText(x.prof) end
   if type(x.req) == "number" then return "À partir du niveau " .. x.req end
   if not x.why and (x.q.req or 0) > (UnitLevel("player") or 60) then return "À partir du niveau " .. x.q.req end
@@ -561,8 +561,8 @@ function ns._DrawInstQuests(v, zid, keep)
       cell:ClearAllPoints(); cell:SetSize(cw, ch)
       cell:SetPoint("TOPLEFT", v, "TOPLEFT", RX + ((j - 1) % 2) * (cw + gap), -y0 - math.floor((j - 1) / 2) * (ch + gap))
       I.fill(cell, later[j])
-      -- (texte déjà traduit par la case : seule l'étape l'est ici)
-      ns.SetShownText(cell.sub, ns.Tr("« " .. later[j].from .. " »  ·  ") .. (cell.sub:GetText() or ""))
+      -- (l'étape seule : avec l'emplacement et l'iLvl, déjà dans l'infobulle de l'objet, le texte était coupé)
+      ns.SetShownText(cell.sub, ns.Tr("« " .. later[j].from .. " »"))
     end
   else v.nextHead:Hide() end
   v:Show()

@@ -184,7 +184,9 @@ check("cadre : nom du set, « 2 / 8 apparences collectées », le matériau et c
 check("pièces dans leurs cases : casque en haut à gauche, bottes en bas à droite ; rien dessous", view.pieces[1].piece.itemID == 16677
   and view.slots[3].piece.itemID == 16674 and view.slots[8].piece.itemID == 16675 and not view.pieces[9]._shown
   and view.pieces[1].piece.have == true and view.pieces[2].piece.have == false)
-check("casque : ✗ sur fond sombre (rien sur la tête) ; bottes : pas de ✗", clean(view.pieces[1].mat._text) == "✗" and view.pieces[1].badBg._shown
+-- (25/12/2026 : rien sur la tête, donc pas de ✗ ; la légende dit « autre matériau que ta pièce portée »)
+check("plastron : ✗ sur fond sombre (tissu porté) ; casque (rien sur la tête) et bottes : pas de ✗", clean(view.pieces[3].mat._text) == "✗" and view.pieces[3].badBg._shown
+  and clean(view.pieces[1].mat._text) == "" and not view.pieces[1].badBg._shown
   and clean(view.pieces[8].mat._text) == "" and not view.pieces[8].badBg._shown)
 check("casque collecté : ✓ ; plastron pas encore : icône grisée", clean(view.pieces[1].check._text) == "✓" and view.pieces[1].okBg._shown
   and not view.pieces[3].okBg._shown)

@@ -370,13 +370,14 @@ end
 
 -- Ce qu'il faut faire pour un défi : ligne courte, conseils (dépliés), avancement 0…1
 local function howTo(a, cat, crit, v, goal)
-  local tips, line = {}, nil
+  local tips, line, brief = {}, nil, nil -- (brief : sans les noms, pour la fiche étroite du haut)
   local ratio = (v and goal and goal > 0) and math.min(1, v / goal) or 0
   local miss = missing(crit)
   if EXPLO[cat] then
     local lo, hi = zoneLevels(a.name)
     line = (lo and string.format(FrEn("Zone de niveau %s · ", "Level %s zone · "), lo == hi and lo or (lo .. "-" .. hi)) or "")
       .. (#miss > 0 and (ns.N(#miss, "lieu à découvrir", "lieux à découvrir") .. " : " .. short(miss, 3)) or FrEn("Parcours la zone pour lever le voile de la carte.", "Travel the zone to lift the map's veil."))
+    if #miss > 0 then brief = ns.N(#miss, "lieu à découvrir", "lieux à découvrir") end
     for _, m in ipairs(miss) do tips[#tips + 1] = FrEn("À découvrir : ", "To find: ") .. m end
     tips[#tips + 1] = FrEn("Un lieu se découvre en y passant : la carte du monde montre les parties encore voilées.", "A place is found by going there: the world map shows the parts still veiled.")
   elseif CLASS_CAT[cat] then
@@ -438,7 +439,7 @@ local function howTo(a, cat, crit, v, goal)
     line = #miss > 0 and (FrEn("Étape suivante : ", "Next step: ") .. miss[1]) or a.desc
     for _, m in ipairs(miss) do tips[#tips + 1] = FrEn("À faire : ", "To do: ") .. m end
   end
-  return line, tips, ratio
+  return line, tips, ratio, brief
 end
 
 local guideOpen = {}
@@ -450,10 +451,10 @@ local function gather(q)
     for _, a in ipairs(catAll(id)) do
       if not a.done and matches(a, q) then
         local v, goal, crit = progress(a.id)
-        local line, tips, ratio = howTo(a, id, crit, v, goal)
+        local line, tips, ratio, brief = howTo(a, id, crit, v, goal)
         local g = groups[top] or { name = topName, items = {} }
         groups[top] = g
-        g.items[#g.items + 1] = { a = a, line = line, tips = tips, ratio = ratio or 0 }
+        g.items[#g.items + 1] = { a = a, line = line, brief = brief, tips = tips, ratio = ratio or 0 }
         gain, left = gain + (a.points or 0), left + 1
       end
     end
@@ -587,7 +588,7 @@ PAGE_FUNCS.heritage = function()
   local rows = {}
   for i = 1, math.min(3, #best) do
     local it = best[i]
-    rows[i] = { icon = it.a.icon, title = it.a.name, sub = it.line, right = string.format("%d %%", math.floor(it.ratio * 100)), color = GOLD, tip = FrEn("Clic : le détail dans le guide d'évolution", "Click: details in the progression guide"),
+    rows[i] = { icon = it.a.icon, title = it.a.name, sub = it.brief or it.line, right = string.format("%d %%", math.floor(it.ratio * 100)), color = GOLD, tip = FrEn("Clic : le détail dans le guide d'évolution", "Click: details in the progression guide"),
       go = function() guideOpen[it.a.id] = true; ns:ShowHub("her:guide") end }
   end
   ns._Hero({ icon = I .. "Achievement_Level_60", over = FrEn("Parcours Héritage", "Legacy track"),

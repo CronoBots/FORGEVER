@@ -3,6 +3,8 @@
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local sent = {}
+-- (depuis le 25/12/2026, un rapport ne part que si le développeur est dans la guilde)
+table.insert(GUILD_ROSTER, { "Drakotan Hurlesang-", "Membre", 3, 60, "", "", "", "", false, 0, "MAGE" })
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0

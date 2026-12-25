@@ -58,8 +58,19 @@ local function build(v)
   local cv = CreateFrame("Frame", nil, vp); m.cv = cv; cv:SetSize(2, 2); cv:SetPoint("CENTER")
   local top = CreateFrame("Frame", nil, vp); m.top = top; top:SetAllPoints(); top:SetFrameLevel((cv:GetFrameLevel() or 1) + 5)
   m.tex, m.pins, m.zoom, m.ox, m.oy = {}, {}, 1, 0, 0
+  m.far = {}
   m.hint = text(m, "GameFontHighlightSmall", 12); m.hint:SetPoint("BOTTOMLEFT", 4, 3); m.hint:SetPoint("RIGHT", m, "RIGHT", -110, 0); m.hint:SetJustifyH("LEFT")
   pcall(m.hint.SetWordWrap, m.hint, false)
+  -- (les noms des boss sans place connue, au survol de la ligne)
+  m.hintTip = CreateFrame("Frame", nil, m); m.hintTip:SetAllPoints(m.hint); m.hintTip:EnableMouse(true)
+  m.hintTip:SetScript("OnEnter", function(self)
+    if not m.far or #m.far == 0 then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:AddLine(ns.FrEn("Place non connue", "Place unknown"), 1, 0.86, 0.45)
+    for _, name in ipairs(m.far) do GameTooltip:AddLine(name, 0.9, 0.9, 0.9) end
+    GameTooltip:Show()
+  end)
+  m.hintTip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   m.fit = CreateFrame("Button", nil, m); m.fit:SetSize(100, 20); m.fit:SetPoint("BOTTOMRIGHT", -4, 0)
   m.fit.label = text(m.fit, "GameFontHighlightSmall", 12, "medium"); m.fit.label:SetPoint("RIGHT"); m.fit.label:SetText("Tout le plan")
   m.fit:SetScript("OnClick", function() m.zoom, m.ox, m.oy = 1, 0, 0; place(m) end)
@@ -226,6 +237,7 @@ end
 
 function ns._DrawInstMap(v, zid, bosses)
   ns._InstParts.clear(v)
+  if v.banner then v.banner:Hide() end -- (le bandeau du boss choisi restait sous le plan)
   local m = v.carte or build(v)
   v.carte = m
   local plan = ns.DungeonPlan(zid)
@@ -263,7 +275,8 @@ function ns._DrawInstMap(v, zid, bosses)
   m.hint:SetTextColor(rgb(skin().muted)); m.fit.label:SetTextColor(rgb(accent()))
   m.far = far
   m.hint:SetText(ns.FrEn("Clic sur un boss : son butin · molette : zoom · glisser : déplacer", "Click a boss: its loot · wheel: zoom · drag: move")
-    .. (#far > 0 and (" · " .. ns.FrEn("place non connue : ", "place unknown: ") .. table.concat(far, ", ")) or ""))
+    .. (#far > 0 and (" · " .. (#far > 2 and ns.FrEn(#far .. " boss sans place connue", #far .. " bosses with no known place")
+      or ns.FrEn("place non connue : ", "place unknown: ") .. table.concat(far, ", "))) or "")) -- (une seule ligne : au-delà de deux noms, ils passent au survol)
   m:Show(); v:Show()
   place(m)
 end

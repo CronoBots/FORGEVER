@@ -1034,8 +1034,13 @@ local function headSet(self, key)
     idx.ids = ids
   end
   s = {}
+  local hands = {} -- [objet] = « mh » ou « oh » : en tête de cette main seulement ; « both » : des deux
   for g, list in pairs(c) do
     local k = PAIRED[g] and 2 or 1
+    local function put(v, why)
+      s[v[1]] = why
+      if g == "mh" or g == "oh" then hands[v[1]] = hands[v[1]] and hands[v[1]] ~= g and "both" or g end
+    end
     -- Objets que le personnage peut porter et obtenir, dans l'ordre des sources
     local ok = {}
     for _, v in ipairs(list) do if ids[v[1]] then ok[#ok + 1] = v end end
@@ -1053,14 +1058,38 @@ local function headSet(self, key)
         sc[v] = tonumber((self:ScoreItem("wfo:" .. v[1], { profileKey = key, intrinsic = true }))) or 0
       end
       table.sort(tied, function(a, b) if sc[a] ~= sc[b] then return sc[a] > sc[b] end return a[1] < b[1] end)
-      for _, v in ipairs(keep) do s[v[1]] = headReason(v, tied[1]) end
-      for i = 1, k - #keep do if tied[i] then s[tied[i][1]] = headReason(tied[i], nil, true) end end
+      for _, v in ipairs(keep) do put(v, headReason(v, tied[1])) end
+      for i = 1, k - #keep do if tied[i] then put(tied[i], headReason(tied[i], nil, true)) end end
     else
-      for i = 1, k do if ok[i] then s[ok[i][1]] = headReason(ok[i], nxt) end end
+      for i = 1, k do if ok[i] then put(ok[i], headReason(ok[i], nxt)) end end
     end
   end
   heads[mode .. key] = s
+  idx.headHands = idx.headHands or {}
+  idx.headHands[mode .. key] = hands
   return s, true
+end
+-- Pièce en tête à cet emplacement ? Une arme à une main que les guides mettent en main gauche n'est pas leur choix pour la
+-- main droite, et l'inverse (25/12/2026 : elle passait devant une meilleure arme de main droite). slot : 17 pour la main
+-- gauche, la main droite sinon ; sans effet pour les autres objets. Le classement « Une main » garde les deux en tête :
+-- seuls les gains, main par main, en dépendent.
+local function headAt(self, key, id, slot)
+  local head, sources = headSet(self, key)
+  if not (head and head[id]) then return nil end
+  local hand
+  if sources then
+    local h = self:RankIndex().headHands
+    hand = h and h[self:BisMode() .. key]
+    hand = hand and hand[id]
+  else
+    local h = ns.BIS_SET_HANDS and ns.BIS_SET_HANDS[key] -- (set simulé : { main droite, main gauche })
+    if h and h[1] ~= h[2] then hand = id == h[2] and "oh" or id == h[1] and "mh" or nil end
+  end
+  if hand and hand ~= "both" and (hand == "oh") ~= (slot == 17) then
+    local d = ns.DBItem(id)
+    if d and d.loc == "INVTYPE_WEAPON" then return nil end
+  end
+  return head[id]
 end
 -- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
 local function groupList(self, g, key)
@@ -1224,15 +1253,14 @@ end
 function ns:BisFloor(link, key, opts)
   key = key or self:GetProfileKey()
   local id = ns.GetItemID(link)
-  local head = id and mayHead(key, id) and headSet(self, key)
-  if not (head and head[id]) then return nil end
+  if not (id and mayHead(key, id) and headAt(self, key, id, opts and opts.slot)) then return nil end
   local _, e = groupEntry(self, link, key)
   if not e then return nil end
   if not opts then return e.bestPre + 0.1 end
   local best = 0
   for _, x in ipairs(e.list) do
     -- (rangées par valeur brute, que les conditions ne font que baisser : rien de mieux plus loin)
-    if not x.bis then
+    if not x.bis or x.id ~= id and not headAt(self, key, x.id, opts.slot) then
       if x.s <= best then break end
       local s = self:ScoreItem("wfo:" .. x.id, { slot = opts.slot, replacedHit = opts.replacedHit, replacedExp = opts.replacedExp, profileKey = key })
       if ns.isNum(s) and s > best then best = s end
@@ -1317,7 +1345,9 @@ function ns:BisSpecs(id, which)
   if not bisIdx[which] then bisSetup(which, SRC) end
   local bisIndex, bisSpecN = bisIdx[which][1], bisIdx[which][2]
   local active = self:GetProfileKey()
-  local variant = which == "pre" and not ns.BIS_CONSENSUS[active] and ns.PROFILES[active] and self:IsRankBis(id, active)
+  -- (le set d'avant raid, quelle que soit la liste suivie : en mode raid, du butin de raid était dit « Pré-raid »)
+  local variant = which == "pre" and not ns.BIS_CONSENSUS[active] and ns.PROFILES[active]
+    and ns.BIS_SETS and ns.BIS_SETS[active] and ns.BIS_SETS[active][id] and not isRaidItem(ns.DBItem(id))
   local at = bisIndex[id]
   if not at and not variant then return nil end
   local fac, today = self:PlayerInfo().faction or 0, ns.ContentToday()
@@ -1444,7 +1474,7 @@ function ns:LevelTop(class, key, lo, hi)
   local ck = table.concat({ class, key, lo, hi, tostring(self.valGen), ns.ContentToday() }, "#")
   local c = self._levelTop
   if c and c.ck == ck then return c.out end
-  local base = self:GetWeights(key)
+  local base = self:GetWeights(key, true) -- (pas encore adaptés à ton niveau : ils le sont à « hi », une seule fois)
   local w = ns._WeightsAt(key, hi, base) or base
   local by, today = {}, ns.ContentToday()
   for id, raw in pairs(ns.ITEMS_DB or {}) do
@@ -1454,7 +1484,7 @@ function ns:LevelTop(class, key, lo, hi)
       local fac = self:PlayerInfo().faction
       if lvl >= lo and lvl <= hi and (d.fac == 0 or fac == 0 or d.fac == fac) then
         local vb = ns.VariantBest and ns.VariantBest(self, d.id, key, w)
-        local s = self:StatsScore(vb and vb.merged or d.stats, key, w)
+        local s = self:StatsScore(vb and vb.merged or d.stats, key, w, d)
         if s >= 0.05 then by[d.loc] = by[d.loc] or {}; table.insert(by[d.loc], { d = d, s = s }) end
       end
     end

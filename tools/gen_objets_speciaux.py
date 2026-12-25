@@ -23,6 +23,7 @@ import csv, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "FORGEVER", "ObjetsSpeciauxData.lua")
+HEARTHSTONE = 6948
 HAS_LOOT, LOCKPICKING, MOUNTED, SUMMON, CRITTER = 0x4, 1, 78, 28, 41
 
 
@@ -53,6 +54,9 @@ def main(d):
         elif int(r["Effect"]) == SUMMON and int(r["EffectMiscValue_1"]) == CRITTER:
             pet.add(s)
     effect = {int(r["ID"]): int(r["SpellID"]) for r in rows(d, "ItemEffect.csv")}
+    # (charges négatives : l'objet utilisé se consomme, en plus des composants de son sort)
+    spent = {int(r["ID"]) for r in rows(d, "ItemEffect.csv") if int(r["Charges"]) < 0}
+    burns = set()
     used = {int(r["ID"]) for r in rows(d, "ItemEffect.csv") if int(r["TriggerType"]) == 0}
     spells, onuse = {}, {}
     for r in rows(d, "ItemXItemEffect.csv"):
@@ -61,6 +65,8 @@ def main(d):
             spells.setdefault(int(r["ItemID"]), []).append(s)
             if int(r["ItemEffectID"]) in used:
                 onuse.setdefault(int(r["ItemID"]), []).append(s)
+                if int(r["ItemEffectID"]) in spent:
+                    burns.add((int(r["ItemID"]), s))
     # Ce qui s'assemble : un objet dont l'usage crée un autre objet à partir de lui-même et d'autres pièces
     names = {int(r["ID"]): r["Display_lang"].strip() for r in rows(d, "ItemSparse.csv")}
     klass = {int(r["ID"]): int(r["ClassID"]) for r in rows(d, "Item.csv")}
@@ -78,13 +84,25 @@ def main(d):
         for s in onuse[i]:
             parts = reagents.get(s)
             if s in create and parts and any(x == i for x, _ in parts) and real(i) and real(create[s]) and all(real(x) for x, _ in parts):
+                # (25/12/2026) l'objet utilisé et consommé s'ajoute aux composants : 2 essences demandées par le sort, plus
+                # celle qu'on utilise, font 3 ; de même 39 + 1 éclats pour Atiesh
+                parts = [(x, c + 1 if x == i and (i, s) in burns else c) for x, c in parts]
                 combine.setdefault((create[s], tuple(parts)), None)
-    # Ce qu'un marchand peut prendre en paiement
+    # Ce qu'un marchand peut prendre en paiement. ItemExtendedCost liste tous les coûts prévus par le client, sans dire
+    # si un marchand s'en sert : les objets ordinaires (consommables, sacs, munitions, recettes, matériaux de Classic,
+    # montures, pierre de foyer) n'y sont pas gardés, rien ne montre qu'un marchand de Forever les prenne (25/12/2026).
+    kind = {int(r["ID"]): (int(r["ClassID"]), int(r["SubclassID"])) for r in rows(d, "Item.csv")}
+
+    def ordinary(x):
+        c, s = kind.get(x, (15, 0))
+        return (c in (1, 6, 9) or (c == 0 and s != 8) or (c == 7 and x < 200000) or (c, s) == (15, 5) or x == HEARTHSTONE
+                or any(q in mount for q in spells.get(x, [])))
+
     currency = set()
     for r in rows(d, "ItemExtendedCost.csv"):
         for k in range(5):
             x = int(r[f"ItemID_{k}"])
-            if x > 0 and real(x) and klass.get(x) not in (2, 4):
+            if x > 0 and real(x) and klass.get(x) not in (2, 4) and not ordinary(x):
                 currency.add(x)
     out, count = [], {}
     for r in rows(d, "ItemSparse.csv"):
@@ -119,9 +137,10 @@ def main(d):
             "-- Généré par tools/gen_objets_speciaux.py : ne pas modifier à la main.\n"
             f'ns.ITEM_SPECIAL_BUILD = "{build}"\n'
             'ns.ITEM_SPECIAL = " ' + " ".join(out) + ' "\n'
-            "-- Ce qui s'assemble : résultat=pièce*nombre,… (SpellReagents ; l'objet qui porte le sort d'assemblage est une des pièces)\n"
+            "-- Ce qui s'assemble : résultat=pièce*nombre,… (SpellReagents ; l'objet qui porte le sort d'assemblage est une des pièces,\n"
+            "-- et compte une fois de plus quand l'utiliser le consomme : ItemEffect, charges)\n"
             'ns.ITEM_COMBINE = "' + ";".join(f"{res}=" + ",".join(f"{x}*{c}" for x, c in parts) for res, parts in sorted(combine)) + '"\n'
-            "-- Ce qu'un marchand peut prendre en paiement (ItemExtendedCost), hors armes et armures\n"
+            "-- Ce qu'un marchand peut prendre en paiement (ItemExtendedCost), hors équipement et objets ordinaires\n"
             'ns.ITEM_CURRENCY = " ' + " ".join(str(x) for x in sorted(currency)) + ' "\n')
     # (classe 13 sans serrure et sans « key » dans le nom : objets que Forever range au trousseau, pas des clés)
     # Clés : la classe « clé » du jeu, plus les objets divers (classe 15) qu'une serrure demande. Les objets de quête

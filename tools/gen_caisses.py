@@ -5,8 +5,9 @@
 # Lots de chaque caisse (texte de la caisse en jeu) : theforeverera.com et zockify.com, identiques.
 # Faveurs marchandes par rang et qualité : zockify.com, timesaver.gg (d'après wow-professions.com), mobalytics.gg.
 # Réputation des commissions : correctif de Blizzard du 08/12/2026 (175, 225, 300) ; quantités demandées : metaforge.app.
-import csv, re, sys
+import csv, os, re, sys
 sparse, french, effects, links, spells = sys.argv[1:6]
+BUILD = open(os.path.join(os.path.dirname(sparse), "BUILD.txt"), encoding="utf8").read().split()[0]  # (à côté de la table)
 def load(p): return list(csv.DictReader(open(p, encoding="utf8")))
 items = load(sparse)
 def key(n): return re.sub(r"[^a-z0-9]", "", n.lower())
@@ -82,8 +83,8 @@ for r in items:
 assert len(out) == 30 and len(writs) == 150
 def block(l, w=6): return "\n".join("  " + " ".join(l[i:i + w]) for i in range(0, len(l), w))
 open("FORGEVER/CaissesData.lua", "w", encoding="utf8", newline="\n").write("""-- Fichier généré par tools/gen_caisses.py : ne pas modifier à la main.
--- Caisses détournées et commissions d'artisan de WoW Forever. Sources : tables du client (wago.tools), theforeverera.com et
--- zockify.com (lots et faveurs), correctif de Blizzard du 08/12/2026 (réputation), metaforge.app (quantités demandées).
+-- Caisses détournées et commissions d'artisan de WoW Forever. Sources : tables du client (wago.tools, build %s), theforeverera.com
+-- et zockify.com (lots et faveurs), correctif de Blizzard du 08/12/2026 (réputation), metaforge.app (quantités demandées).
 local _, ns = ...
 -- caisse=rang qualité:objet x quantité, … (un seul lot la remplit)
 ns.CRATES = [[
@@ -97,5 +98,5 @@ ns.CRATE_NAMES = [[
 ns.WRITS = [[
 %s
 ]]
-""" % (block(out, 2), "\n".join(names), block(writs)))
+""" % (BUILD, block(out, 2), "\n".join(names), block(writs)))
 print(len(out), "caisses,", len(writs), "commissions")

@@ -532,7 +532,7 @@ local HELP_EN = {
   "|cffffd100/wfo lock|r <slot>: lock / unlock (also Alt + right-click on the character sheet)",
   "|cffffd100/wfo pawn|r: export the weights in Pawn format (import: /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo save|r: save what you are wearing for your spec · |cffffd100/wfo set <spec>|r: put a spec's gear back on",
-  "|cffffd100/wfo minimap|r: show / hide the character minimap button (|cffffd100/wfo minimap guild|r: the guild button)",
+  "|cffffd100/wfo minimap|r: show / hide the FORGEVER minimap button",
   "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
   "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
   "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",

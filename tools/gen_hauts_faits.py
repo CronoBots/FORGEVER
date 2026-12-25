@@ -4,7 +4,7 @@ Exploration, JcJ, Donjons et raids, Métiers, Réputation, Tours de force), recr
 Sources (wago.tools, tables du client, en anglais et en français) :
   - noms, descriptions, points et icônes d'origine : produit wow_classic, build 5.5.4.71317 (Achievement,
     Achievement_Category) ;
-  - ce qui existe sur Forever : produit wowf, build 1.60.1.71542 (Achievement : hauts faits d'exploration et
+  - ce qui existe sur Forever : produit wowf, build 1.60.1.71619 (Achievement : hauts faits d'exploration et
     statistiques du serveur, Faction).
 Seuls les hauts faits que FORGEVER peut suivre sur Forever sont gardés ; les descriptions des donjons reprennent le boss
 de fin de Forever (nom lu dans la statistique « Morts de … » du serveur), pas celui des versions suivantes.
@@ -246,7 +246,7 @@ for key, cid in CAT_IDS.items():
 with open(OUT, "w", encoding="utf8", newline="\n") as f:
     f.write("-- FORGEVER — Hauts faits : la collection d'origine de WoW, recréée pour Forever. Fichier écrit par\n")
     f.write("-- tools/gen_hauts_faits.py (ne pas modifier à la main) ; sources : tables du client (wago.tools, wow_classic\n")
-    f.write("-- 5.5.4.71317 pour les noms, descriptions, points et icônes d'origine ; wowf 1.60.1.71542 pour ce qui existe sur Forever).\n")
+    f.write("-- 5.5.4.71317 pour les noms, descriptions, points et icônes d'origine ; wowf 1.60.1.71619 pour ce qui existe sur Forever).\n")
     f.write("-- t : lvl (niveau v), money (statistique s, v pièces d'or), stat (statistique s >= v), quest (quêtes q finies),\n")
     f.write("-- game (haut fait g du jeu obtenu par ce personnage), all (tous les hauts faits ids), hk (victoires honorables v),\n")
     f.write("-- rep (exalté auprès de f), reps (exalté auprès de chaque f), prof (un métier à v), item (objet i ou sort sp),\n")

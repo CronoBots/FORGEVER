@@ -131,9 +131,25 @@ local function whyText(e, board)
   if (e.cited or 1) <= 1 then return string.format(FrEn("Cité par un guide sur %d", "Listed by one guide out of %d"), e.of) end
   return string.format(FrEn("Cité par %d guides sur %d", "Listed by %d guides out of %d"), e.cited, e.of)
 end
+-- Largeur d'un texte entier, même quand il est coupé à l'écran
+local function wide(f)
+  local w = (f.GetUnboundedStringWidth or f.GetStringWidth)(f)
+  return ns.isNum(w) and w or 0
+end
+-- Provenance d'un objet, de la plus longue à la plus courte : « Donjon · Pic Rochenoire inférieur (LBRS) », « Donjon · LBRS »,
+-- puis le lieu seul (25/12/2026 : la fin était coupée dans les cases étroites)
+function ns._BisSubs(kind, place)
+  local k = ns.Tr(kind or "Autre")
+  if not (ns.isStr(place) and place ~= "") then return { k } end
+  local short = place:match("%((%u[%u%d]+)%)%s*$")
+  local out = { k .. " · " .. place }
+  if short then out[2] = k .. " · " .. short end
+  out[#out + 1] = short or place
+  return out
+end
 local function makeCell(c, x)
   local b = CreateFrame("Button", nil, c)
-  b.isHead, b.hover = false, false
+  b.isHead, b.hover, b.why, b.from = false, false, false, false
   -- (le panneau de droite donne déjà la source, le prix, le coût et le classement : pas redits dans l'infobulle)
   b.tipHas = { source = true, best = true, craft = true, sell = true, bis = true }
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -153,6 +169,7 @@ local function makeCell(c, x)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.data.id)
     if self.why then GameTooltip:AddLine(self.why, 1, 0.82, 0) end
+    if self.from then GameTooltip:AddLine(self.from, 0.75, 0.75, 0.8, true) end
     ns.TrAdd(GameTooltip, "Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
@@ -200,11 +217,14 @@ local function drawSlot(c, _, d, w, h)
   local row, board = d.row, d.board
   c.plate:SetAlpha(1); c.plate:SetVertexColor(rgb(ns._Tones().row))
   clearText(c)
-  c.name:SetPoint("LEFT", 12, row.pair and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
+  c.name:SetPoint("LEFT", 12, (row.pair or row.alt) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
   ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("les deux", "both")); c.sub:SetTextColor(rgb(s.muted))
+  elseif row.alt then
+    c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
+    c.sub:SetText(FrEn("variante", "variant")); c.sub:SetTextColor(rgb(s.muted))
   end
   x.line:ClearAllPoints(); x.line:SetPoint("TOPLEFT", LABEL_W - 2, -6); x.line:SetPoint("BOTTOMLEFT", LABEL_W - 2, 6); x.line:SetVertexColor(rgb(s.border, 0.8)); x.line:Show()
   local n = colsFor(w)
@@ -216,7 +236,7 @@ local function drawSlot(c, _, d, w, h)
     local b = x.cells[i] or makeCell(c, x)
     if e then
       b.data = { id = e.id }
-      b.why = whyText(e, board)
+      b.why = whyText(e, board) or false
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + (i - 1) * cw, -2); b:SetSize(cw - 2, h - 4)
       pcall(b.SetFrameLevel, b, (c:GetFrameLevel() or 1) + 2) -- (au-dessus de la ligne : c'est la case qui reçoit le clic)
       local name, q = itemName(e.id)
@@ -225,13 +245,33 @@ local function drawSlot(c, _, d, w, h)
       b.icon:SetTexture(itemIcon(e.id))
       b.qb:SetVertexColor(qc[1], qc[2], qc[3], 0.9)
       b.name:SetText(name); b.name:SetTextColor(rgb(ns.QTEXT[q] or qc))
+      -- Nom trop long pour la case : sur deux lignes, la provenance en bas (25/12/2026 : « … en anneaux », « … lamellaire »,
+      -- la fin qui distingue les pièces JcJ, était coupée)
+      local room = cw - 2 - 56
+      local two = wide(b.name) > room
+      b.name:ClearAllPoints(); b.sub:ClearAllPoints()
+      if two then
+        b.name:SetPoint("TOPLEFT", b, "TOPLEFT", 50, -2); b.name:SetWidth(room); b.name:SetWordWrap(true); b.name:SetMaxLines(2)
+        b.sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 50, 1); b.sub:SetWidth(room)
+      else
+        b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 8, -2); b.name:SetWidth(room); b.name:SetWordWrap(false); b.name:SetMaxLines(1)
+        b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.sub:SetWidth(room)
+      end
       local kind, place = ns:SourceBrief(e.d)
-      local sub = ns.Tr(kind or "Autre") .. (ns.isStr(place) and place ~= "" and (" · " .. place) or "")
-      if e.soon then sub = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. sub end
-      if e.fill then sub = FrEn("stats", "stats") .. " · " .. sub end
-      if e.late then sub = FrEn("au niveau 40", "at level 40") .. " · " .. sub end
-      if e.sim then sub = FrEn("set simulé", "simulated set") .. " · " .. sub end
-      b.sub:SetText(sub); b.sub:SetTextColor(rgb(s.muted))
+      local pre = ""
+      if e.soon then pre = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. pre end
+      if e.fill then pre = FrEn("stats", "stats") .. " · " .. pre end
+      if e.late then pre = FrEn("au niveau 40", "at level 40") .. " · " .. pre end
+      if e.sim then pre = FrEn("set simulé", "simulated set") .. " · " .. pre end
+      -- (trop long : la forme la plus longue qui tient ; la provenance entière est alors au survol)
+      local subs = ns._BisSubs(kind, place)
+      for i2, sub in ipairs(subs) do
+        b.sub:SetText(pre .. sub)
+        b.from = i2 > 1 and subs[1] or false
+        if wide(b.sub) <= room then break end
+      end
+      if wide(b.sub) > room then b.from = subs[1] end
+      b.sub:SetTextColor(rgb(s.muted))
       -- (même rang que le voisin : les guides ne les départagent pas)
       local tie = board.from == "guides" and not e.fill and ((row.items[i - 1] and not row.items[i - 1].fill and row.items[i - 1].rank == e.rank) or (row.items[i + 1] and not row.items[i + 1].fill and row.items[i + 1].rank == e.rank))
       b.rank:SetText(tie and "=" or ""); b.rank:SetTextColor(1, 0.82, 0.3)
@@ -248,6 +288,15 @@ end
 -- La page
 ---------------------------------------------------------------------------
 local function listName(k) for _, l in ipairs(ns.BIS_LISTS) do if l[1] == k then return ns.Tr(l[2]) end end return "" end
+-- Les guides d'un classement, nommés seulement quand on les connaît tous : les cinq d'avant raid (BisConsensus.lua), ceux de
+-- raid par spé (ns.BIS_RAID_SOURCES) ; « (WoWSims, Icy Veins) » ou ""
+local GUIDES = { wowsims = "WoWSims", ["icy-veins-raid"] = "Icy Veins", ["wowhead-raid"] = "Wowhead", ["method-raid"] = "Method" }
+local function guideNames(board, n)
+  if board.list == "pre" then return n == 5 and " (WoWSims, Icy Veins, Wowhead, Method, Overgear)" or "" end
+  local t = {}
+  for _, k in ipairs(board.list == "raid" and ns.BIS_RAID_SOURCES and ns.BIS_RAID_SOURCES[board.key] or {}) do t[#t + 1] = GUIDES[k] end
+  return #t == n and " (" .. table.concat(t, ", ") .. ")" or ""
+end
 PAGE_FUNCS.bis = function()
   clearToolbar()
   ensure()
@@ -278,12 +327,14 @@ PAGE_FUNCS.bis = function()
   local from
   if board.level then from = string.format(FrEn("Ce qui s'obtient du niveau %d au niveau %d, classé par les stats qui comptent pour cette spé.", "What you can get from level %d to %d, ranked by the stats that matter for this spec."), board.level - 9, board.level)
   elseif board.from == "guides" and board.list == "pvp" then
-    from = FrEn("La liste JcJ de la spé, du premier choix au suivant.", "The spec's PvP list, from first pick down.")
+    local day = ns.ShortDate(ns.BIS_PVP_READ)
+    from = FrEn("La liste JcJ de ForeverDB, relevée le " .. day .. ", butin de raid compris.", "ForeverDB's PvP list, read on " .. day .. ", raid loot included.")
     if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats JcJ, quand la liste en cite moins de trois.", " “stats”: added from PvP stats when the list has fewer than three.") end
   elseif board.from == "guides" then
     local n = board.sources or 1
-    from = n > 1 and string.format(FrEn("Le classement de %d guides, du plus cité au moins cité.", "The ranking of %d guides, most cited first."), n)
-      or FrEn("Le classement d'un guide, du premier choix au suivant.", "One guide's ranking, from first pick down.")
+    local who, day = guideNames(board, n), ns.ShortDate(ns.BIS_SOURCES_READ)
+    from = n > 1 and FrEn("Le classement de " .. n .. " guides" .. who .. ", relus le " .. day .. ".", "The ranking of " .. n .. " guides" .. who .. ", checked on " .. day .. ".")
+      or FrEn("Le classement d'un guide" .. who .. ", relu le " .. day .. ".", "One guide's ranking" .. who .. ", checked on " .. day .. ".")
     if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats, quand les guides en citent moins de trois.", " “stats”: added from stats when the guides list fewer than three.") end
   elseif board.from == "sim" then from = FrEn("Le set simulé pour cette spé, puis les stats qui comptent pour elle.", "The simulated set for this spec, then the stats that matter for it.")
   else from = FrEn("Aucun guide pour cette spé et cette liste : classé par les stats qui comptent pour elle.", "No guide for this spec and list: ranked by the stats that matter for it.") end
@@ -313,10 +364,13 @@ PAGE_FUNCS.bis = function()
   for i = 1, math.min(3, #places) do
     local pl = places[i]
     names[#names + 1] = (pl.kind == pl.name and ns.Tr(pl.name) or pl.name) .. " (" .. pl.n .. ")"
+    -- (récompenses JcJ : le rang qu'il faut, et un clic pour les voir, si le module JcJ est là)
+    local pvp = pl.kind == "JcJ" and pl.rank > 0
+    local shop = pl.kind == "JcJ" and ns._ShopOpen and ns.PageOn("pvpshop")
     rows[i] = { icon = pl.kind == "Raid" and I .. "INV_Misc_Head_Dragon_01" or pl.kind == "Donjon" and I .. "INV_Misc_Key_10" or pl.kind == "Quête" and I .. "INV_Misc_Book_08" or pl.kind == "JcJ" and I .. "INV_BannerPVP_02" or I .. "INV_Misc_Bag_10",
-      title = pl.kind == pl.name and ns.Tr(pl.name) or pl.name, sub = pl.kind ~= pl.name and ns.Tr(pl.kind) or "", right = ns.N(pl.n, FrEn("pièce", "piece"), FrEn("pièces", "pieces")),
-      go = pl.zid and ns.PageOn("instances") and function() hub.instSel, hub.instTab = pl.zid, "boss"; ns:ShowHub("instances") end or nil,
-      tip = pl.zid and "Clic : ouvrir ce donjon" or nil }
+      title = pl.kind == pl.name and ns.Tr(pl.name) or pl.name, sub = pl.kind ~= pl.name and ns.Tr(pl.kind) or pvp and FrEn("jusqu'au rang ", "up to rank ") .. pl.rank or "", right = ns.N(pl.n, FrEn("pièce", "piece"), FrEn("pièces", "pieces")),
+      go = pl.zid and ns.PageOn("instances") and function() hub.instSel, hub.instTab = pl.zid, "boss"; ns:ShowHub("instances") end or shop and function() ns._ShopOpen(false) end or nil,
+      tip = pl.zid and "Clic : ouvrir ce donjon" or shop and FrEn("Clic : ouvrir les récompenses JcJ", "Click: open the PvP rewards") or nil }
   end
   local stats = { { #heads, FrEn("premiers choix", "first picks"), nil, FrEn("premier choix", "first pick") } }
   if own then table.insert(stats, 1, { have, FrEn("déjà à toi", "already yours"), have > 0 and GREEN or nil, FrEn("déjà à toi", "already yours") }) end

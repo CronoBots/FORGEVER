@@ -380,12 +380,14 @@ local function callFromCalendar()
     if k and here and from and to and here >= from and here < to and to - from < 10 * 86400 then return k, to - here end
   end
 end
--- → { name, icon, left (secondes qui restent), next = les deux suivants, dans l'ordre }
+-- → { name, icon, left (secondes qui restent), next = les deux suivants, dans l'ordre, sure = annoncé par le jeu (sinon
+-- déduit de la ronde ; les suivants le sont toujours) }
 function ns:CallToArms()
   local now, names = callFromList()
   local k, rest = callFromCalendar()
   local reset = num(call(C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset))
   if reset and (reset <= 0 or reset > WEEK) then reset = nil end
+  local sure = (now or k) and true or false
   if not (now or k) then
     local t = GetServerTime and num(GetServerTime()) or time()
     -- (la remise à zéro tombe le mardi ou le mercredi selon la région : au plus près du mardi de la table)
@@ -394,7 +396,7 @@ function ns:CallToArms()
   elseif now and now ~= k then k, rest = now, nil end
   local function one(i) local c = CALLS[(i - 1) % 3 + 1]; return { name = names[(i - 1) % 3 + 1] or (ns.LANG == "en" and c.en or c.fr), icon = c.icon, map = c.map } end
   local c = one(k)
-  c.left, c.next = rest or reset, { one(k + 1), one(k + 2) }
+  c.left, c.next, c.sure = rest or reset, { one(k + 1), one(k + 2) }, sure
   return c
 end
 

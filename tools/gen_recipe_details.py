@@ -19,7 +19,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUILD = "1.60.1.71542"
+BUILD = "1.60.1.71619"
 # Lignes de compétence des métiers (les sous-lignes du client, 2937 à 2950, n'apparaissent que dans les catégories)
 # Recettes de Forever absentes de « What's Training? » mais vendues en jeu (relevé de OneForAll, noms vérifiés sur
 # Wowhead Forever) : zone du jeu et noms des vendeurs

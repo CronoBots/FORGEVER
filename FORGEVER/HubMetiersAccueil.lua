@@ -130,7 +130,7 @@ function ns._CraftHome()
     ranks[p.skillLine] = p
     local total, k = countOf(p.skillLine)
     mine[#mine + 1] = { name = ns.RecipeLineLabel(p.skillLine), icon = ns.RecipeLineIcon(p.skillLine), part = p.max > 0 and p.rank / p.max or 0,
-      sub = p.rank .. "/" .. p.max .. (total > 0 and ("|cff9d9d9d · " .. ns.FrEn(k .. " recettes sur " .. total, k .. " of " .. total .. " recipes") .. "|r") or ""), go = function() ns._CraftOpen(p.skillLine) end }
+      sub = p.rank .. "/" .. p.max .. (total > 0 and ("|cff9d9d9d · " .. ns.FrEn(ns.N(k, "recette", "recettes") .. " sur " .. total, k .. " of " .. total .. " recipes") .. "|r") or ""), go = function() ns._CraftOpen(p.skillLine) end }
   end
   local h = 1
   if #mine > 0 then y = head(h, "Tes métiers", y); h = h + 1; cards(mine) end

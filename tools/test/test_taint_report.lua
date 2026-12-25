@@ -1,6 +1,8 @@
 -- Action bloquée par le jeu : le rapport envoyé au développeur nomme les valeurs du jeu touchées par un addon
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+-- (depuis le 25/12/2026, un rapport ne part que si le développeur est dans la guilde)
+table.insert(GUILD_ROSTER, { "Drakotan Hurlesang-", "Membre", 3, 60, "", "", "", "", false, 0, "MAGE" })
 ns = LoadAddon("FORGEVER")
 local fails = 0
 local function check(c, m) print((c and "OK     " or "ÉCHEC  ") .. m); if not c then fails = fails + 1 end end

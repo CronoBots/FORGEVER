@@ -112,7 +112,9 @@ def main(d):
                 elif e == AURA and aura == PERIODIC_HEAL and int(r["EffectAuraPeriod"]) > 0:
                     tick, period = base, int(r["EffectAuraPeriod"])
                 elif e == AURA and aura == MOD_STAT and misc in STAT:
-                    stats.append(f"{STAT[misc]}{round(base)}")
+                    # (25/12/2026) le même gain donné à toi et à ta cible (boisson pétillante, 23164) : deux effets, un seul gain
+                    if f"{STAT[misc]}{round(base)}" not in stats:
+                        stats.append(f"{STAT[misc]}{round(base)}")
                 elif e == AURA and aura in (MOD_RESIST, MOD_ARMOR) and misc == 1:
                     stats.append(f"r{round(base)}")
                 elif e == AURA and aura == MOD_HEALTH:

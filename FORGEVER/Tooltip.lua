@@ -94,7 +94,7 @@ local function gainText(diff, pct, key)
 end
 
 -- Lignes ajoutées à l'infobulle, mises en cache par lien (l'infobulle est redessinée très souvent)
-local lineCache, lineGen = {}, -1
+local lineCache, lineGen, lineSets = {}, -1, nil -- (lineSets : version des ensembles enregistrés, Ensembles.lua)
 
 -- Bloc de l'addon, regroupé sous un titre : chaque ligne = { gauche, droite (facultatif) }
 local GREY = "|cff9d9d9d"
@@ -115,14 +115,30 @@ local function onlyEffect(link)
   for _, v in pairs(t) do if ns.isNum(v) and v > 0 then return false end end
   return true
 end
+-- Cet objet est-il sur toi (ou sa copie exacte) ? Une même note ne suffit pas : ce peut être une autre pièce de même valeur
+local function isWorn(link)
+  local id = ns.GetItemID(link)
+  for _, l in pairs(ns:Equipped().links) do if l == link or id and ns.GetItemID(l) == id then return true end end
+  return false
+end
 local function BuildLines(link, short)
   local lines = {}
   local new, old, where = ns:CompareToEquipped(link)
   if not ns.isNum(new) then return lines end
   local profile, key = ns:GetProfile()
-  local worn = where == "porté" or new == old
+  local worn = where == "porté" or new == old and isWorn(link)
   local effect = math.abs(new) < 0.05 and onlyEffect(link)
   if effect and short then lines.useless, lines.effect = true, true; return lines end
+
+  -- Pièce que ta classe ne porte à aucun niveau : ni gain ni rang, ils la faisaient passer pour une amélioration
+  local base = ns.ItemInfo(link)
+  base = base and base.db
+  if base and not worn and ns.ClassCanWear and ns.PlayerInfo and ns:PlayerInfo().class and not ns.ClassCanWear(base, ns:PlayerInfo().class, 60) then
+    lines[1] = { "|cff33ccffFORGEVER|r", GREY .. ns.FrEn("ta classe ne peut pas le porter", "your class cannot wear it") .. "|r" }
+    lines.useless, lines.basics = true, 1
+    if base.src ~= "" then lines.source = GREY .. ns:SourceText(base) .. "|r" end
+    return lines
+  end
 
   -- Titre, puis une ligne par spécialisation de la classe (la tienne d'abord) : rang, score, gain
   local rank, total, label, best, pair
@@ -496,7 +512,7 @@ local function OnTooltipItem(tooltip)
   local short = isShort()
   if ns.opts and ns.opts.tooltip then
     -- (gardées tant que la valeur des objets ne change pas : du butin ou des munitions dans les sacs ne les refont pas)
-    if lineGen ~= ns.valGen then wipe(lineCache); lineGen = ns.valGen end
+    if lineGen ~= ns.valGen or lineSets ~= ns._setGen then wipe(lineCache); lineGen, lineSets = ns.valGen, ns._setGen end
     local ck = short and "s" .. link or link
     lines = lineCache[ck]
     if not lines then

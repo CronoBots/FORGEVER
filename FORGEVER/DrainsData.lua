@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- Fichier généré par tools/gen_drains.py (tables du jeu Forever, wago.tools) : ne pas modifier à la main
+-- Fichier généré par tools/gen_drains.py (tables du jeu Forever, wago.tools, build 1.60.1.71619) : ne pas modifier à la main
 -- [sort] = { { famille, "h" vie ou "m" mana, par coup, secondes entre deux coups, durée, "c" canalisé · "f" coup de grâce } }
 ns.DRAINS = {
   [133] = { { 2, "h", 1, 2, 4, "" } },

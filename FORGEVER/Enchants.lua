@@ -48,13 +48,14 @@ local function load()
       local stats = {}
       -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
       for k, v in (f[7] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
-      -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
-      if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
+      -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection),
+      -- en points comme les autres (10 pour 1 % de hâte, 12 pour 1 % d'esquive)
+      if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = ns.RATING_FALLBACK.HASTE or 10 end
       -- Lunettes à dégâts : +N dégâts par tir, comptés en DPS de l'arme (tir toutes les 2,9 s environ)
       local SCOPE_DMG = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 5, ["Sniper Scope"] = 7 }
       local dmg = SCOPE_DMG[f[8] or ""]
       if dmg and not next(stats) then stats.DPS = dmg / 2.9 end
-      if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = 1 end
+      if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = ns.RATING_FALLBACK.DODGE or 12 end
       list[#list + 1] = { effect = tonumber(f[1]) or 0, spell = tonumber(f[2]) or 0, item = tonumber(f[3]), type = tonumber(f[4]) or 0,
         slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8], dmg = dmg }
     end

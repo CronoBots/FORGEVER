@@ -1,6 +1,6 @@
 -- FORGEVER — Hauts faits : la collection d'origine de WoW, recréée pour Forever. Fichier écrit par
 -- tools/gen_hauts_faits.py (ne pas modifier à la main) ; sources : tables du client (wago.tools, wow_classic
--- 5.5.4.71317 pour les noms, descriptions, points et icônes d'origine ; wowf 1.60.1.71542 pour ce qui existe sur Forever).
+-- 5.5.4.71317 pour les noms, descriptions, points et icônes d'origine ; wowf 1.60.1.71619 pour ce qui existe sur Forever).
 -- t : lvl (niveau v), money (statistique s, v pièces d'or), stat (statistique s >= v), quest (quêtes q finies),
 -- game (haut fait g du jeu obtenu par ce personnage), all (tous les hauts faits ids), hk (victoires honorables v),
 -- rep (exalté auprès de f), reps (exalté auprès de chaque f), prof (un métier à v), item (objet i ou sort sp),

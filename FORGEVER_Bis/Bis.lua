@@ -110,7 +110,8 @@ local function fromWeights(class, key, w, keep, head, fac, today, many, ohW, han
     local slot = d and GROUP_OF[d.loc or ""]
     if slot and d.src ~= "" and fits(d, class, 60, fac) and styleOk(style, slot, d.loc) and keep(d) and ns:IsOpen(d, today) then
       local vb = ns.VariantBest and ns.VariantBest(ns, id, key, w)
-      local s = ns:StatsScore(vb and vb.merged or d.stats, key, w)
+      -- (d : le DPS d'une arme du mauvais type compte dix fois moins et son effet est compté, comme dans l'infobulle, 25/12/2026)
+      local s = ns:StatsScore(vb and vb.merged or d.stats, key, w, d)
       if s >= 0.05 then
         local sim = head and head[id] and true or false
         local both = ohW and d.loc == "INVTYPE_WEAPON"
@@ -178,6 +179,11 @@ function ns.BisBoard(key, list)
     if c then
       b.rows, b.from, b.sources = fromRanking(c, p.class, fac, today), "guides", 0
       for _, l in pairs(c) do for _, v in ipairs(l) do if v[3] > b.sources then b.sources = v[3] end end end
+      -- (spé à deux armes ou à bouclier dont un guide cite aussi une arme à deux mains : la ligne reste, dite « variante »,
+      -- et ne compte pas parmi les premiers choix, 25/12/2026)
+      if p.weapons == "dw" or p.weapons == "shield" then
+        for _, r in ipairs(b.rows) do if r.slot == "2h" then r.alt = true end end
+      end
       -- Ligne plus courte que le tableau : la suite d'après les stats de la spé, dite comme telle (« fill »). Seulement
       -- les emplacements que les guides traitent : ils disent quelles armes la spé porte.
       -- (spé à arme à deux mains dont la source cite la « main droite » sans objet encore en jeu : sa ligne est « Deux mains »)
@@ -231,11 +237,12 @@ end
 function ns.BisHeads(b)
   local out = {}
   for _, r in ipairs(b and b.rows or {}) do
-    for i = 1, r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
+    for i = 1, r.alt and 0 or r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
   end
   return out
 end
--- Où vont ces premiers choix : { { name, kind, n, zid } … }, le lieu qui en donne le plus d'abord
+-- Où vont ces premiers choix : { { name, kind, n, zid, rank } … }, le lieu qui en donne le plus d'abord
+-- (rank : le plus haut rang demandé, pour les récompenses JcJ ; 0 : aucun)
 function ns.BisPlaces(b)
   local at, out = {}, {}
   for _, x in ipairs(ns.BisHeads(b)) do
@@ -245,10 +252,11 @@ function ns.BisPlaces(b)
     local e = at[name]
     if not e then
       local t, a, npc = ns.ParseSource(x.d.src)
-      e = { name = name, kind = kind, n = 0, zid = t == "d" and (ns.WingOf and ns.WingOf(a, "d", npc) or tonumber(a)) or nil }
+      e = { name = name, kind = kind, n = 0, rank = 0, zid = t == "d" and (ns.WingOf and ns.WingOf(a, "d", npc) or tonumber(a)) or nil }
       at[name] = e; out[#out + 1] = e
     end
     e.n = e.n + 1
+    if kind == "JcJ" and ns.PvPNeedRank then e.rank = math.max(e.rank, ns.PvPNeedRank(x.id) or 0) end
   end
   table.sort(out, function(a, c) if a.n ~= c.n then return a.n > c.n end return a.name < c.name end)
   return out

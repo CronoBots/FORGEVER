@@ -354,6 +354,18 @@ PAGE_FUNCS.pvp = function()
     view = view or build()
     view:Show()
     ns._CallToArms(view)
+    -- Au survol du bandeau : dit quand le champ de bataille est déduit de la rotation, pas annoncé par le jeu
+    local band = ns._Calls and ns._Calls[view]
+    if band and not rawget(band, "sureTip") then
+      band.sureTip = true
+      band:HookScript("OnEnter", function(self)
+        local c = self.c
+        if not c then return end
+        GameTooltip:AddLine(c.sure and FrEn("Les suivants : d'après la rotation des tables du jeu.", "Next ones: from the rotation in the game's tables.")
+          or FrEn("D'après la rotation des tables du jeu, pas encore confirmé par le jeu.", "From the rotation in the game's tables, not confirmed by the game yet."), 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+      end)
+    end
     draw()
     local pct = (progress(p).pct or 0) / 100
     view.med:Fill(pct, shown.pct ~= pct or GetTime() - shown.seen > 0.5)
@@ -366,6 +378,7 @@ PAGE_FUNCS.pvp = function()
   local noted = ns:ConfortOn("bgStats")
   local function hkRows()
   list[#list + 1] = { header = "Victoires honorables" }
+  local head = #list
   local function hkRow(label, icon, hk, honor)
     if not (ns.isNum(hk) or ns.isNum(honor)) then return end
     list[#list + 1] = { title = label, quality = 1, icon = "Interface\\Icons\\" .. icon, noWish = true,
@@ -376,6 +389,7 @@ PAGE_FUNCS.pvp = function()
   hkRow("Cette semaine", "INV_BannerPVP_01", p.wHK, p.wHonor)
   hkRow("Semaine dernière", "INV_BannerPVP_02", p.lwHK, p.lwHonor)
   hkRow("À vie", "INV_Misc_Bone_HumanSkull_01", p.hk)
+  if #list == head then list[head] = nil end -- (aucun chiffre lu par le jeu : pas de titre seul)
   end
   local function optionRows()
   if not ns:ConfortOn("bgStats") then
@@ -425,7 +439,8 @@ PAGE_FUNCS.pvp = function()
       if #foh.list == 0 then
         list[#list + 1] = { title = ns.Tr("Quête du Champ d'honneur"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
           sub = ns.Tr("Niveau 60, une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée se rattrape.")
-            .. (foh.done > 0 and (" · " .. string.format(ns.Tr(foh.done > 1 and "%d faites" or "%d faite"), foh.done)) or "") }
+            .. (foh.done > 0 and (" · " .. string.format(ns.Tr(foh.done > 1 and "%d faites" or "%d faite"), foh.done)) or ""),
+          tip = ns.Tr("Quête du Champ d'honneur"), tipLines = { FrEn("Points de rang : guides JcJ Wowhead (16/12/2026) et Icy Veins, pas vérifiés en jeu.", "Rank points: Wowhead (2026-12-16) and Icy Veins PvP guides, not checked in game.") } }
       end
     end
     if #list == head then list[head] = nil end
@@ -473,13 +488,23 @@ PAGE_FUNCS.pvp = function()
       or string.format(ns.Tr("Points de rang attendus : %d par partie (150 par victoire, 35 par défaite)."), math.floor(x.ptsExp + 0.5))
     if x.marksGuess then tip[#tip + 1] = ns.Tr("Marques pas encore lues : 3 par victoire, 1 par défaite.") end
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
+    -- (d'où viennent ces règles, en dernier : seul le gain d'une victoire a été vu dans une partie notée)
+    local rule = "|cff9d9d9d" .. (x.map == 30 and FrEn("Règle : guide JcJ Wowhead du 16/12/2026, pas vérifiée en jeu.", "Rule: Wowhead PvP guide of 2026-12-16, not checked in game.")
+      or FrEn("Règles : guide JcJ Wowhead du 16/12/2026 ; seuls les 150 points par victoire ont été vérifiés.", "Rules: Wowhead PvP guide of 2026-12-16; only the 150 points per win were checked.")) .. "|r"
     if x.call then tip[#tip + 1] = ns.Tr("Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang.")
     elseif x.callWeek then tip[#tip + 1] = ns.Tr("Appel aux armes cette semaine : pas encore de partie notée pendant l'appel, chiffres des parties ordinaires.") end
+    tip[#tip + 1] = rule
     local tag = x.call and ("  |cffffd100" .. ns.FrEn("pendant l'appel aux armes", "during the call to arms") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.FrEn("parties ordinaires", "regular games") .. "|r")) or ""
+    -- (page d'accueil, colonne étroite : une seule étiquette dans le titre, l'autre en tête de la deuxième ligne)
+    local lead = ""
+    if only and best and tag ~= "" then
+      lead = "|cff40ff40" .. ns.Tr(best) .. "|r · "
+      best = nil
+    end
     list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
-      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.known or x.n) .. (x.dur and " · " .. ns.BGLengthText(x.map, x.dur, x.call or false) or "")
+      sub = lead .. string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.known or x.n) .. (x.dur and " · " .. ns.BGLengthText(x.map, x.dur, x.call or false) or "")
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
         .. (not only and x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
@@ -593,7 +618,10 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { header = "Pièces JcJ pour toi", count = #gear, col = 2 }
     for _, g in ipairs(gear) do
       local ok = g.rank <= p.rank
-      list[#list + 1] = { id = g.d.id, col = 2, sub = FrEn("Rang ", "Rank ") .. g.rank .. (ok and (ns.PvPCanBuy(g.d) and FrEn(" · à ta portée", " · within reach") or FrEn(" · rang atteint", " · rank reached")) or ""),
+      -- (pièce portée plus tard : le niveau qu'il faut, à la place de « à ta portée »)
+      local lvl, req = UnitLevel("player"), g.d.req
+      local low = ns.isNum(lvl) and lvl > 0 and ns.isNum(req) and req > lvl
+      list[#list + 1] = { id = g.d.id, col = 2, sub = FrEn("Rang ", "Rank ") .. g.rank .. (low and FrEn(" · niveau ", " · level ") .. req or ok and (ns.PvPCanBuy(g.d) and FrEn(" · à ta portée", " · within reach") or FrEn(" · rang atteint", " · rank reached")) or ""),
         right = string.format("+%.1f", g.gain), rightColor = { 0.12, 1, 0.2 }, right2 = string.format("+%.0f %%", g.pct) }
     end
   end

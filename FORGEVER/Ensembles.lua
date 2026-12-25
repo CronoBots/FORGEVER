@@ -15,12 +15,25 @@ local function store()
   ns.db.gearSets[ns.charKey] = ns.db.gearSets[ns.charKey] or {}
   return ns.db.gearSets[ns.charKey]
 end
--- Objet, enchantement et suffixe d'un lien : le reste (niveau, spé du personnage) change sans que la pièce change
-local function sig(link)
+-- Objet, enchantement, suffixe et variante (« de l'aigle », Variantes.lua) d'un lien : le reste (niveau, spé du
+-- personnage) change sans que la pièce change
+local sigs, sigN = {}, 0 -- (gardées par lien : la lecture d'une variante parcourt tout le lien)
+local function readSig(link)
   local id, ench, suffix = tostring(link):match("item:(%d+):(%-?%d*):[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
   if not id then id = tostring(link):match("item:(%d+)") end
   if not id then return nil end
   return id .. ":" .. (ench ~= "" and ench ~= "0" and ench or "") .. ":" .. (suffix ~= "" and suffix ~= "0" and suffix or "")
+    .. ":" .. (ns.VariantOfLink and ns.VariantOfLink(link, tonumber(id)) or "")
+end
+local function sig(link)
+  if link == nil then return nil end
+  local s = sigs[link]
+  if s == nil then
+    if sigN >= 1000 then sigs, sigN = {}, 0 end
+    s = readSig(link) or false
+    sigs[link], sigN = s, sigN + 1
+  end
+  return s or nil
 end
 local function same(a, b) return a ~= nil and b ~= nil and (a == b or sig(a) == sig(b)) end
 local function sameItem(a, b) return a ~= nil and b ~= nil and ns.GetItemID(a) == ns.GetItemID(b) end
@@ -153,7 +166,7 @@ function ns:GearSetPlan(key)
   for _, slot in ipairs(SLOTS) do
     if todo[slot] then
       local want, to = set.s[slot], usedSlot[slot] and PAIR[slot] or slot
-      local it = take(want, same)
+      local it = take(want, rawequal) or take(want, same)
       local worn = not it and sameItem(e[slot], want) -- (réenchanté depuis, en le portant)
       if not it and not worn then it = take(want, sameItem) end
       if it then queue[#queue + 1] = { link = it.link, bag = it.bag, bagSlot = it.bagSlot, target = to } -- (bague : sa voisine est restée là, elle prend l'autre place)
@@ -423,10 +436,13 @@ local function gainFor(key, set, link, loc)
   else return nil end
   if unread or opaque then return nil, nil, nil, unread end
   -- Bonus d'ensemble (« Tenue du tigre »…) : comptés avec les pièces de cette spé
-  local e = { links = s, sets = {}, setOf = {} }
+  local e, seen = { links = s, sets = {}, setOf = {} }, {}
   for slot, l in pairs(s) do
-    local sid = ns:ItemSetID(l)
-    if sid then e.setOf[slot] = sid; e.sets[sid] = (e.sets[sid] or 0) + 1 end
+    local sid, id = ns:ItemSetID(l), ns.GetItemID(l) or 0
+    if sid then
+      e.setOf[slot] = sid
+      if not seen[id] then seen[id] = true; e.sets[sid] = (e.sets[sid] or 0) + 1 end
+    end
   end
   local keep = ns._equipped
   ns._equipped = e
@@ -514,10 +530,11 @@ function ns:OwnedForSlot(slot)
   local function add(link, where)
     local loc = ns.GetEquipLoc(link)
     local id = ns.GetItemID(link)
-    if not (loc and id and fits(loc)) or seen[id] then return end
+    local k = sig(link) or id -- (deux variantes d'un même objet : deux pièces différentes)
+    if not (loc and id and fits(loc)) or seen[k] then return end
     local i = ns.ItemInfo(link)
     if i and i.db and not self:CanWear(i.db) then return end
-    seen[id] = true
+    seen[k] = true
     out[#out + 1] = { link = link, where = where, score = self:ScoreItem(link, { slot = slot, profileKey = key, intrinsic = true }) or 0 }
   end
   for _, it in ipairs(self:ScanBags()) do add(it.link, "bags") end
@@ -833,8 +850,9 @@ function ns:PickGearSetPiece(key, slot, anchor)
   local cur = self:Equipped().links[slot]
   local function add(link, where)
     local id = ns.GetItemID(link)
-    if not id or seen[id] then return end
-    seen[id] = true; n = n + 1
+    local k = id and sig(link) or id
+    if not id or seen[k] then return end
+    seen[k] = true; n = n + 1
     entries[#entries + 1] = { "pick:" .. n, tostring(link) .. "  " .. whereText(where), icon = itemIcon(link), on = same(set.s[slot], link), link = link }
   end
   if cur then add(cur, "worn") end
@@ -845,7 +863,12 @@ function ns:PickGearSetPiece(key, slot, anchor)
     if v == "clear:x" then set.s[slot] = nil
     else
       local i = tonumber(v:match("^pick:(%d+)$") or "")
-      for _, e in ipairs(entries) do if e[1] == v and e.link then set.s[slot] = e.link end end
+      for _, e in ipairs(entries) do if e[1] == v and e.link then
+        set.s[slot] = e.link
+        -- (une arme à deux mains et une main gauche ne se portent pas ensemble : la dernière choisie reste)
+        if slot == 16 and ns.TWOH_LOCS[ns.GetEquipLoc(e.link) or ""] then set.s[17] = nil
+        elseif slot == 17 and set.s[16] and ns.TWOH_LOCS[ns.GetEquipLoc(set.s[16]) or ""] then set.s[16] = nil end
+      end end
       if not i then return end
     end
     set.auto = nil -- (choisi à la main : rien ne le change plus tout seul)

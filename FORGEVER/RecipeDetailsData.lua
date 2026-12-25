@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Composants, paliers de couleur, catégorie et quantité fabriquée de chaque recette de métier.
--- Source : tables du client WoW Forever 1.60.1.71542 (wago.tools) : SpellReagents, SkillLineAbility, SpellEffect,
+-- Source : tables du client WoW Forever 1.60.1.71619 (wago.tools) : SpellReagents, SkillLineAbility, SpellEffect,
 -- TradeSkillCategory, et correctifs de composants de Blizzard (08/12/2026) ; contrôlées avec les recettes de
 -- OneForAll (GPL-3.0-or-later).
 -- Généré par tools/gen_recipe_details.py. Ne pas modifier à la main.

@@ -20,7 +20,7 @@ def need(q, seen=()):
     return max([Q[q][0]] + [need(p, seen + (q,)) for p in Q[q][3]])
 items = {}
 for a, c in re.findall(r'\[(\d+)\] = "(.*?)",', read('FORGEVER/ItemsData.lua')):
-    m = re.search(r'\|q:\d*:(\d+)$', c)
+    m = re.search(r'\|q:-?\d*:(\d+)$', c) # (zone négative : quête de classe)
     if m: items[int(a)] = (int(m[1]), c.split('|'))
 qs = sorted({q for q, _ in items.values() if q in Q})
 out = ['local ADDON, ns = ...', '', "-- Niveau demandé par les quêtes qui donnent une pièce d'équipement.",

@@ -32,7 +32,10 @@ ITEM_FIX = {13965: {"PCRIT": 14}, 13968: {"SCRIT": 14}}
 # Étiquettes de table de butin de WoWSims (« Guzzler », « Dark Coffer »…) à la place d'un nom de PNJ : le nom anglais
 # officiel du PNJ de ce numéro (le français vient déjà de NpcNamesFR.lua : Hurley Blackbreath, Gardien noir Bethek…)
 NPC_LABEL = {5716: "Zul'Lor", 9034: "Hate'rel", 9438: "Dark Keeper Bethek", 9537: "Hurley Blackbreath",
-             15275: "Emperor Vek'nilash", 15543: "Princess Yauj"}
+             15275: "Emperor Vek'nilash", 15543: "Princess Yauj",
+             # (25/12/2026) sources sans nom dans la base : boss du Cœur du Magma (DungeonEncounter du client) et monstre
+             # d'Azshara (Wowhead Forever)
+             11502: "Ragnaros", 11982: "Magmadar", 12018: "Majordomo Executus", 12118: "Lucifron", 247237: "Blackmaw Berserker"}
 
 
 def school_stats(ps, st):
