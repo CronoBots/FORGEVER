@@ -167,6 +167,7 @@ Tooltip.lua
 FicheObjet.lua
 Overlays.lua
 LootToast.lua
+Apercus.lua
 UI.lua
 HubScenes.lua
 HubBank.lua

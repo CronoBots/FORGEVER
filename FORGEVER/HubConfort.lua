@@ -761,8 +761,10 @@ local function makeRow(v)
       if was then ns.TrAdd(GameTooltip, "Au départ : " .. ns.Tr(was), 0.6, 0.7, 0.85) end
     end
     GameTooltip:Show()
+    -- Ce que le réglage affiche dans le jeu, sous son infobulle (Apercus.lua)
+    if ns.ShowPreview then pcall(ns.ShowPreview, x.key, GameTooltip) end
   end)
-  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
+  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide(); if ns.HidePreview then ns.HidePreview() end end)
   r:SetScript("OnClick", function(self)
     local x = self.x
     if not x or x.header or (x.kind and not x.fold) then return end
