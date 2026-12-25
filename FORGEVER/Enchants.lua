@@ -526,6 +526,53 @@ function ns:EnchantsToCraftList()
 end
 
 -- Texte court « comment l'avoir » (une ligne) ; easy = quelqu'un de chez toi le fait ou la recette est simple à avoir
+-- Arcanums : ce que demande la quête du libram, objet par objet, et comment l'avoir (25/12/2026, « la démarche n'est pas
+-- bien expliquée, je voudrais savoir quoi prendre, quel ingrédient et où »). Composants : quêtes 4463, 4481 à 4484 et
+-- 7483 à 7485 lues sur Wowhead Forever le 25/12/2026, avec ce qui est lié quand ramassé ; les lieux viennent de
+-- WoW classique. Un objet sans lieu sûr ne dit que ce qu'on sait de lui.
+local function HOW(fr, en) return { fr, en } end
+local H = {
+  libram = HOW("Butin rare des monstres de haut niveau (donjons de niveau 50 et plus). Non lié : regarde d'abord à l'hôtel des ventes.",
+    "Rare drop from high-level monsters (level 50+ dungeons). Not bound: check the auction house first."),
+  libramDM = HOW("Butin de Hache-tripes. Non lié : regarde d'abord à l'hôtel des ventes.", "Drops in Dire Maul. Not bound: check the auction house first."),
+  diamond = HOW("Butin des Profondeurs de Rochenoire surtout. Non lié : se trouve à l'hôtel des ventes.", "Mostly drops in Blackrock Depths. Not bound: found at the auction house."),
+  pristine = HOW("Butin de Hache-tripes. Non lié : se trouve à l'hôtel des ventes.", "Drops in Dire Maul. Not bound: found at the auction house."),
+  shard = HOW("Désenchantement d'objets épiques de haut niveau. Non lié : se trouve à l'hôtel des ventes.", "From disenchanting high-level epic items. Not bound: found at the auction house."),
+  tuber = HOW("Lié quand ramassé : à récolter toi-même, à Gangrebois. Soigne une navetille corrompue avec 1 baume végétal cénarien, puis ramasse ses tubercules. Les baumes s'échangent au Cercle cénarien de Gangrebois contre des fragments d'âme corrompus, pris sur les monstres de la zone avec la balise cénarienne dans le sac.",
+    "Bind on pickup: gather it yourself, in Felwood. Heal a corrupted whipper root with 1 Cenarion plant salve, then pick its tubers. Salves are traded by the Cenarion Circle in Felwood for corrupted soul shards, looted in the zone with the Cenarion beacon in your bags."),
+  breath = HOW("Lié quand ramassé : à récolter toi-même, à Gangrebois. Soigne un dragon nocturne corrompu avec 4 baumes végétaux cénariens, puis ramasse ses fruits. Les baumes s'échangent au Cercle cénarien de Gangrebois contre des fragments d'âme corrompus.",
+    "Bind on pickup: gather it yourself, in Felwood. Heal a corrupted night dragon with 4 Cenarion plant salves, then pick its fruit. Salves are traded by the Cenarion Circle in Felwood for corrupted soul shards."),
+  force = HOW("Lié quand ramassé : à faire toi-même, au cratère d'Un'Goro. Donne 10 cristaux de puissance verts et 10 bleus à un pylône de cristal (après la quête « Cristaux de puissance » de J.D. Collie, au refuge des Marshal).",
+    "Bind on pickup: make it yourself, in Un'Goro Crater. Give 10 green and 10 blue power crystals to a crystal pylon (after J.D. Collie's quest “Crystals of Power”, at Marshal's Refuge)."),
+  ward = HOW("Lié quand ramassé : à faire toi-même, au cratère d'Un'Goro. Donne 10 cristaux de puissance rouges et 10 verts à un pylône de cristal (après la quête « Cristaux de puissance » de J.D. Collie).",
+    "Bind on pickup: make it yourself, in Un'Goro Crater. Give 10 red and 10 green power crystals to a crystal pylon (after J.D. Collie's quest “Crystals of Power”)."),
+  spire = HOW("Lié quand ramassé : à faire toi-même, au cratère d'Un'Goro. Donne 10 cristaux de puissance bleus et 10 jaunes à un pylône de cristal (après la quête « Cristaux de puissance » de J.D. Collie).",
+    "Bind on pickup: make it yourself, in Un'Goro Crater. Give 10 blue and 10 yellow power crystals to a crystal pylon (after J.D. Collie's quest “Crystals of Power”)."),
+  blasted = HOW("Lié quand ramassé : récompense d'une quête répétable des mages de sang, dans les Terres foudroyées.", "Bind on pickup: reward of a repeatable Bloodmage quest, in the Blasted Lands."),
+  bound = HOW("Lié quand ramassé : butin de donjon, à trouver toi-même. Son lieu n'est pas encore vérifié dans Forever.", "Bind on pickup: a dungeon drop, to find yourself. Its place is not verified in Forever yet."),
+  heroes = HOW("Lié quand ramassé : à ramasser toi-même, au sol dans les Maleterres.", "Bind on pickup: pick it up yourself, on the ground in the Plaguelands."),
+}
+local MATH, LYD = 1, 2
+local ARCANUM_QUEST = {
+  [11645] = { who = MATH, gold = 30, { 11737, 1, H.libram }, { 11754, 1, H.diamond }, { 11951, 4, H.tuber }, { 11563, 4, H.force } },
+  [11642] = { who = MATH, gold = 30, { 11733, 1, H.libram }, { 11754, 1, H.diamond }, { 8411, 1, H.blasted }, { 11952, 4, H.breath } },
+  [11622] = { who = MATH, gold = 30, { 11732, 1, H.libram }, { 11754, 1, H.diamond }, { 11752, 1, H.bound }, { 8424, 1, H.blasted } },
+  [11643] = { who = MATH, gold = 30, { 11734, 1, H.libram }, { 11754, 1, H.diamond }, { 11564, 4, H.ward }, { 11753, 1, H.bound } },
+  [11644] = { who = MATH, gold = 30, { 11736, 1, H.libram }, { 11754, 1, H.diamond }, { 11567, 4, H.spire }, { 11751, 1, H.bound } },
+  [18329] = { who = LYD, { 18332, 1, H.libramDM }, { 18335, 1, H.pristine }, { 14344, 2, H.shard }, { 12938, 2, H.heroes } },
+  [18330] = { who = LYD, { 18333, 1, H.libramDM }, { 18335, 1, H.pristine }, { 14344, 4, H.shard }, { 12753, 2, H.bound } },
+  [18331] = { who = LYD, { 18334, 1, H.libramDM }, { 18335, 1, H.pristine }, { 14344, 2, H.shard }, { 12735, 1, H.bound } },
+}
+for id = 11646, 11649 do ARCANUM_QUEST[id] = ARCANUM_QUEST[11645] end
+-- { gold = cuivre demandé par le PNJ, mats = { { id, n, how } } }, ou nil : cet enchantement n'est pas une quête de libram
+function ns:EnchantQuest(e)
+  local q = e and e.item and ARCANUM_QUEST[e.item]
+  if not q then return nil end
+  local out = { gold = (q.gold or 0) * 10000, mats = {} }
+  for i, m in ipairs(q) do out.mats[i] = { id = m[1], n = m[2], how = ns.FrEn(m[3][1], m[3][2]), bound = m[3][1]:find("^Lié") ~= nil } end
+  return out
+end
+
 function ns:EnchantHowTo(e)
   if not e then return nil end
   local a = access(e)
@@ -559,15 +606,18 @@ function ns:EnchantHowTo(e)
   -- Arcanums : quête de libram chez un PNJ (données de WoW classique, reprises par Forever)
   local M = "Mathredis Firestar, Steppes ardentes (quête niv. 55)"
   local L = "Lydros, Hache-tripes Ouest (après « Légendes elfiques »)"
+  -- (25/12/2026 : 11622 est la rumination et 11642 la constitution, les deux étaient inversés ; ce qu'il faut est listé
+  -- ligne par ligne sous le conseil, ns:EnchantQuest)
+  local GIVE = " Apporte-lui tout ce qui est listé ci-dessous."
   local ARC_SRC = {
-    [11645] = "Quête « Libram de voracité » : " .. M .. ". Il faut le libram (butin d'humanoïdes niv. 42-55), un diamant noir, des composants et 30 po. Tu choisis la caractéristique.",
-    [11622] = "Quête « Libram de constitution » : " .. M .. ".",
-    [11642] = "Quête « Libram de rumination » : " .. M .. ".",
-    [11643] = "Quête « Libram de ténacité » : " .. M .. ".",
-    [11644] = "Quête « Libram de résilience » : " .. M .. ".",
-    [18329] = "Quête « Libram de rapidité » : " .. L .. ". Diamant noir parfait, 2 grands éclats brillants, 2 sangs de héros.",
-    [18330] = "Quête « Libram de focalisation » : " .. L .. ".",
-    [18331] = "Quête « Libram de protection » : " .. L .. ".",
+    [11645] = "Quête « Libram de voracité » : " .. M .. "." .. GIVE .. " Tu choisis la caractéristique.",
+    [11642] = "Quête « Libram de constitution » : " .. M .. "." .. GIVE,
+    [11622] = "Quête « Libram de rumination » : " .. M .. "." .. GIVE,
+    [11643] = "Quête « Libram de ténacité » : " .. M .. "." .. GIVE,
+    [11644] = "Quête « Libram de résistance » : " .. M .. "." .. GIVE,
+    [18329] = "Quête « Libram de rapidité » : " .. L .. "." .. GIVE,
+    [18330] = "Quête « Libram de focalisation » : " .. L .. "." .. GIVE,
+    [18331] = "Quête « Libram de protection » : " .. L .. "." .. GIVE,
   }
   for id = 11646, 11649 do ARC_SRC[id] = ARC_SRC[11645] end
   if e.item and ARC_SRC[e.item] then

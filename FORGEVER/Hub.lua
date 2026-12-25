@@ -1305,6 +1305,8 @@ local function matOnEnter(self)
   GameTooltip:SetHyperlink("item:" .. m.id)
   ns.TrAdd(GameTooltip, " ")
   ns.TrAdd(GameTooltip, string.format("Il en faut %d · tu en as %d (sacs et banque)", m.n, ns:OwnedCount(m.id)), 1, 0.82, 0)
+  -- (objet d'une quête de libram : comment l'avoir, en clair)
+  if ns.isStr(m.how) then GameTooltip:AddLine(m.how, 0.9, 0.91, 0.94, true) end
   local ah, vend = ns:AHPrice(m.id), ns:VendorPrice(m.id)
   if ah then ns.TrAdd(GameTooltip, "Prix vu à l'hôtel des ventes : " .. ns.MoneyText(ah), 1, 1, 1) end
   if vend then ns.TrAdd(GameTooltip, "Vendu par les marchands : " .. ns.MoneyText(vend), 1, 1, 1) end
@@ -1396,9 +1398,9 @@ local function drawMats(p, kv, y, limit)
   if kv.matsAll then
     p.matHead:SetText("|cff4dff66Tu as tout|r |cff9a9a9a(sacs et banque)|r")
   else
-    p.matHead:SetText("|cffffd100Composants|r")
+    p.matHead:SetText(kv.matsQuest and ("|cffffd100" .. ns.FrEn("À apporter pour la quête", "To bring for the quest") .. "|r") or "|cffffd100Composants|r")
     p.matHint:ClearAllPoints(); p.matHint:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y - 1)
-    p.matHint:SetText("clic : chercher à l'HV"); p.matHint:SetTextColor(rgb(s.muted)); p.matHint:Show()
+    p.matHint:SetText(kv.matsQuest and ns.FrEn("survole : où le trouver", "hover: where to find it") or "clic : chercher à l'HV"); p.matHint:SetTextColor(rgb(s.muted)); p.matHint:Show()
   end
   p.matHead:Show()
   y = y - 18
@@ -1416,6 +1418,8 @@ local function drawMats(p, kv, y, limit)
     r.ic:SetTexture(itemIcon(m.id))
     r.name:SetText(m.n .. " × " .. nm); r.name:SetTextColor(rgb(s.text))
     r.count:SetText(m.have >= m.n and ("|cff4dff66✓ " .. m.have .. "|r") or string.format("|cffff6060%d / %d|r", m.have, m.n))
+    -- (lié quand ramassé : dit sur la ligne, il ne se cherche pas à l'hôtel des ventes)
+    if m.bound and m.have < m.n then r.count:SetText("|cffffa64d" .. ns.FrEn("à trouver", "to find") .. "|r  " .. r.count:GetText()) end
     r:Show()
     y = y - MAT_H
   end
@@ -1425,6 +1429,8 @@ local function drawMats(p, kv, y, limit)
   elseif kv.matsCost then
     foot = "Il te manque pour " .. ns.MoneyText(kv.matsCost)
       .. (((kv.matsUnknown or 0) > 0) and string.format(" (prix inconnu pour %d)", kv.matsUnknown) or "")
+    -- (quête de libram : l'or que prend le PNJ est compté dedans)
+    if (kv.matsQuest or 0) > 0 then foot = foot .. string.format(ns.FrEn(" · dont %s pour la quête", " · %s of it for the quest"), ns.MoneyText(kv.matsQuest)) end
   end
   if foot and (not limit or y - 16 >= limit) then
     p.matFoot:ClearAllPoints(); p.matFoot:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 3)
@@ -3324,22 +3330,33 @@ local function slotDetail(slot)
       -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
       local mats = {}
       local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
+      -- (arcanum : ce que demande la quête du libram, avec pour chaque objet comment l'avoir ; tu as déjà l'arcanum : lui seul)
+      local okQ, quest = pcall(ns.EnchantQuest, ns, pick)
+      quest = okQ and quest and not (pick.item and ns:OwnedCount(pick.item) > 0) and quest or nil
       if okR and reag then
         for _, r in ipairs(reag) do mats[#mats + 1] = r end
+      elseif quest then
+        for _, r in ipairs(quest.mats) do mats[#mats + 1] = r end
       elseif pick.item then
         mats[1] = { id = pick.item, n = 1 }
       end
       -- Composants : une ligne par objet (icône, combien tu en as), clic → recherche à l'hôtel des ventes
-      local rows, all, cost, unknown = {}, true, 0, 0
+      local rows, all, cost, unknown, gather = {}, true, 0, 0, 0
       for _, r in ipairs(mats) do
         local have = ns:OwnedCount(r.id)
         if have < r.n then
           all = false
-          local unit = ns:AHPrice(r.id) or ns:VendorPrice(r.id)
-          if unit then cost = cost + unit * (r.n - have) else unknown = unknown + 1 end
+          -- (lié quand ramassé : il ne s'achète pas, il se trouve)
+          if r.bound then gather = gather + 1
+          else
+            local unit = ns:AHPrice(r.id) or ns:VendorPrice(r.id)
+            if unit then cost = cost + unit * (r.n - have) else unknown = unknown + 1 end
+          end
         end
-        rows[#rows + 1] = { id = r.id, n = r.n, have = have }
+        rows[#rows + 1] = { id = r.id, n = r.n, have = have, how = r.how, bound = r.bound }
       end
+      -- (l'or que demande le PNJ de la quête compte dans ce qu'il te manque)
+      if quest and quest.gold > 0 and not all then cost = cost + quest.gold end
       -- Message privé prêt pour l'artisan : ce qu'il te manque encore, ou « j'ai les composants »
       local lacking = {}
       for _, r in ipairs(rows) do
@@ -3348,6 +3365,7 @@ local function slotDetail(slot)
       local okA, ask = pcall(ns.EnchantAskText, ns, pick, lacking)
       info.lines[#info.lines + 1] = { "À faire", v, block = true, mats = #rows > 0 and rows or nil, matsAll = all,
         matsCost = (not all and cost > 0) and cost or nil, matsUnknown = unknown,
+        matsQuest = quest and quest.gold or nil, matsGather = gather > 0 and gather or nil,
         people = #makers > 0 and { list = makers, text = okA and ask or "" } or nil }
       -- Liste de courses : l'y mettre ; déjà dedans, l'ouvrir (à l'hôtel des ventes s'il est ouvert, pour acheter)
       local okS, spell = pcall(ns.EnchantRecipeSpell, ns, pick)
