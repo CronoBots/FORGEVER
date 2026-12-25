@@ -4410,6 +4410,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Sacs de"] = "Bags of",
   ["Sacs de tous tes personnages, sans la banque"] = "Bags of all your characters, without the bank",
   ["Sacs et banque"] = "Bags and bank",
+  ["Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, la fenêtre « Tes objets »."] = "Bags and bank sorted by use, markers on items, what to do when bags are full, the “Your items” window.",
   ["Sacs et munitions"] = "Bags and ammo",
   ["Sacs et personnage"] = "Bags and character",
   ["Sacs pleins"] = "Full bags",

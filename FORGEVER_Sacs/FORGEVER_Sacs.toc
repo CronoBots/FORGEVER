@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: FORGEVER : Sacs
+## Title-frFR: FORGEVER : Sacs
+## Notes: Bags and bank sorted by use, markers on items, what to do when bags are full, and the “Your items” window.
+## Notes-frFR: Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, et la fenêtre « Tes objets ».
+## Author: Drakotan Hurlesang
+## Version: 3.13.0
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Lien.lua
+ConfortSacs.lua
+ConfortSacsIcones.lua
+TriObjets.lua
+SacsRubriques.lua
+SacsBanque.lua

@@ -274,6 +274,14 @@ local function BuildLines(link, short)
     -- (récompense JcJ d'un rang que tu n'as pas : dit à côté de son nom, 25/12/2026)
     local need = ns:PvPRankRequired(ns.DBItem(best.id))
     local ask = need > ns:PvPRank() and " |cffffa64d(" .. ns.FrEn("rang ", "rank ") .. need .. ")|r" or ""
+    -- Même nom que l'objet survolé (capture du 25/12/2026 : la pièce d'artisanat et celle du palier de raid s'appellent
+    -- pareil, « Meilleur : » semblait nommer l'objet lui-même) : d'où vient l'autre, pour les distinguer
+    local names = ns.ITEMS_NAME or {}
+    local mine, theirs = names[ns.GetItemID(link) or 0], names[best.id]
+    if ns.isStr(mine) and mine == theirs then
+      local okS, src = pcall(ns.SourceText, ns, ns.DBItem(best.id))
+      ask = ask .. " " .. GREY .. "(" .. (okS and ns.isStr(src) and src ~= "" and src or ns.FrEn("autre version, même nom", "other version, same name")) .. ")|r"
+    end
     lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id) .. ask,
       worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s), best = true }
   end

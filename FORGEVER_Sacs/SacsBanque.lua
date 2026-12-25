@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS
 
 -- La banque rangée comme le sac (23/12/2026, « j'aimerais que la banque personnelle puisse être triée de la même manière
 -- que le sac ») : dans la fenêtre de banque du jeu, à la place de ses cases, tous les onglets réunis avec les rubriques du

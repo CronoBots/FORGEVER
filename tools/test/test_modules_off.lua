@@ -25,14 +25,19 @@ local function session(off)
   try("message de guilde", function() ns:OnGuildMessage("WFOG", "1~H~d^1^2589.1a.0", "GUILD", "Orizine-Hurlesang"); RunTimers() end)
   try("donjon, onglet Quêtes", function() WFOHubFrame.instSel = 1581; WFOHubFrame.instTab = "quests"; ns:ShowHub("instances"); RunTimers() end)
   try("infobulle d'objet", function() if ns.ItemUsageLines then ns.ItemUsageLines(2589) end end)
+  -- Sacs (module à part depuis le 25/12/2026) : la page Banque, les commandes, le marchand et un sac qui change
+  try("page Banque", function() ns:ShowHub("bank"); RunTimers() end)
+  try("commandes des sacs", function() for _, c in ipairs({ "objets", "place", "sacs" }) do SlashCmdList.WFOPTIMIZER(c) end RunTimers() end)
+  try("marchand et sacs", function() FireEvent("MERCHANT_SHOW"); FireEvent("BAG_UPDATE", 0); FireEvent("BAG_UPDATE_DELAYED"); FireEvent("MERCHANT_CLOSED"); RunTimers() end)
+  try("sacs pleins", function() FireEvent("UI_ERROR_MESSAGE", 0, ERR_INV_FULL or "Inventaire plein."); RunTimers() end)
   try("champ de bataille", function() FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers() end)
   for _, e in ipairs(logged) do ERR[#ERR + 1] = "noté : " .. e end
   return ns
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } }, { "Héritage décoché", { FORGEVER_Heritage = true } },
-  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "BiS décoché", { FORGEVER_Bis = true } },
-  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Bis = true } } }) do
+  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "BiS décoché", { FORGEVER_Bis = true } }, { "Sacs décoché", { FORGEVER_Sacs = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Bis = true, FORGEVER_Sacs = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
@@ -47,6 +52,11 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
   check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
     and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
   check(case[1] .. " : BiS (page, calcul) là seulement avec son module", (n.BisBoard ~= nil) == not off.FORGEVER_Bis and (n.PageOn("bis") == true) == not off.FORGEVER_Bis)
+  check(case[1] .. " : sacs (rangement, sacs pleins, « Tes objets ») là seulement avec leur module", (n.BagViewEach ~= nil) == not off.FORGEVER_Sacs
+    and (n.ConfortRow("bagView") ~= nil) == not off.FORGEVER_Sacs and (n.ConfortRow("bagsFull") ~= nil) == not off.FORGEVER_Sacs
+    and (n.ShowItemReview ~= nil) == not off.FORGEVER_Sacs)
+  check(case[1] .. " : la page Banque range avec les mêmes rubriques, module Sacs ou non", n.BagSectionOf ~= nil and n.BagRules ~= nil
+    and n.BagSectionOf(6948, "Pierre de foyer", 1) == "hearth" and #n._BagSections() >= 10)
   check(case[1] .. " : rares (page, alerte) là seulement avec leur module", (n.RareList ~= nil) == not off.FORGEVER_Rares and (n.ConfortRow("rareAlert") ~= nil) == not off.FORGEVER_Rares)
   -- Réglages › Ce que tu utilises : chaque module, coché s'il est chargé ; bouton Guilde de la minimap avec son module
   local rowsOk = true

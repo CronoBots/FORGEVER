@@ -28,7 +28,7 @@ end
 check("réglages repris de l'ancien addon : dans Réglages › Messages", ns.ConfortRow("importSay") and ns.ConfortRow("importSay").def == false)
 -- Chaque appel muet a son option
 for _, f in ipairs({ "FORGEVER/Main.lua", "FORGEVER/ConfortBase.lua", "FORGEVER/ConfortAides.lua", "FORGEVER/Confort.lua",
-  "FORGEVER/ImportOneForAll.lua", "FORGEVER/ConfortSacsIcones.lua", "FORGEVER/ConfortCourse.lua", "FORGEVER/ConfortCourses.lua",
+  "FORGEVER/ImportOneForAll.lua", "FORGEVER_Sacs/ConfortSacsIcones.lua", "FORGEVER/ConfortCourse.lua", "FORGEVER/ConfortCourses.lua",
   "FORGEVER/Guild.lua", "FORGEVER_Guilde/Reservations.lua" }) do
   local h = assert(io.open(f)); local s = h:read("*a"); h:close()
   for key in s:gmatch('ns%.NoticeAuto%("(%w+)"') do

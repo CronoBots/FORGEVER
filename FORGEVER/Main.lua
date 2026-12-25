@@ -811,9 +811,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "objet" or cmd == "item" or cmd == "fiche" then -- (FicheObjet.lua)
     if ns.ShowItemSheet then ns:ShowItemSheet(rest) end
   elseif cmd == "tri" or cmd == "objets" or cmd == "items" then -- (TriObjets.lua : tes objets, par ce qu'il y a à en faire)
-    if ns.ShowItemReview then ns:ShowItemReview() end
+    -- (module FORGEVER_Sacs décoché : dit, plutôt qu'une commande muette)
+    if ns.ShowItemReview then ns:ShowItemReview() else ns.Print(ns.FrEn("Le module Sacs est éteint : Réglages › Ce que tu utilises.", "The Bags module is off: Settings › What you use.")) end
   elseif cmd == "place" or cmd == "room" then -- (ConfortSacs.lua : faire de la place)
-    if ns.ShowMakeRoom then ns:ShowMakeRoom() end
+    if ns.ShowMakeRoom then ns:ShowMakeRoom() else ns.Print(ns.FrEn("Le module Sacs est éteint : Réglages › Ce que tu utilises.", "The Bags module is off: Settings › What you use.")) end
   elseif cmd == "captures" or cmd == "photos" or cmd == "screenshots" then -- (Captures.lua)
     ns.PageShots()
   elseif cmd == "talents" or cmd == "talent" then

@@ -51,7 +51,12 @@ local function watch(b, j)
   rawset(b, "CreateFontString", function(self) local t = MockFrame.new(); table.insert(made[j].fs, t); return t end)
 end
 for j = 1, 3 do watch(_G["ContainerFrame1Item" .. j], j) end
-local function setMark(j) return made[j].tex[5] and made[j].tex[5]._shown and made[j].tex[8]._shown end
+-- (module Sacs chargé après le cœur : une autre aide dessine sur la case avant lui, ses dessins sont un rang plus loin)
+local function setMark(j)
+  local t = made[j].tex
+  for _, o in ipairs({ 0, 1 }) do if t[5 + o] and t[5 + o]._shown and t[8 + o] and t[8 + o]._shown and not (o == 0 and t[9] and t[9]._shown) then return true end end
+  return false
+end
 local function boe(j) local f = made[j].fs[2]; return f and f._shown and f._text end
 
 cf:Show(); RunTimers()

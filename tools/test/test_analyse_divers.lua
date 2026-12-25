@@ -51,7 +51,7 @@ end
 -- 4) Texte des ventes en route : « 1 vente », « 2 ventes »
 check("une vente au singulier", ns.N(1, ns.FrEn("vente", "sale"), ns.FrEn("ventes", "sales")) == "1 vente")
 check("deux ventes au pluriel", ns.N(2, ns.FrEn("vente", "sale"), ns.FrEn("ventes", "sales")) == "2 ventes")
-local src = io.open("FORGEVER/SacsRubriques.lua"):read("a")
+local src = io.open("FORGEVER_Sacs/SacsRubriques.lua"):read("a")
 check("le bas des sacs n'écrit plus « vente(s) »", not src:find("vente(s)", 1, true) and not src:find("sale(s)", 1, true))
 
 -- 5) Aide de champ de bataille : chaque option suivie existe dans les Réglages

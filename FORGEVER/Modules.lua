@@ -51,6 +51,7 @@ ns.MODULES = {
   { name = "FORGEVER_Quetes", label = "Quêtes", desc = "Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses." },
   { name = "FORGEVER_HautsFaits", label = "Hauts faits", desc = "La collection d'origine de WoW recréée pour Forever, annoncée comme dans le jeu, et son classement." },
   { name = "FORGEVER_Heritage", label = "Héritage", desc = "Les défis Héritage du jeu et leurs points, avec un guide d'évolution complet." },
+  { name = "FORGEVER_Sacs", label = "Sacs", desc = "Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, la fenêtre « Tes objets »." },
   { name = "FORGEVER_Bis", label = "BiS", desc = "Le meilleur équipement de chaque classe et de chaque spé, en tableau : avant raid, avec le raid, en JcJ et pendant la montée en niveau." },
   { name = "FORGEVER_Rares", label = "Rares", desc = "Les monstres rares de chaque zone et leur butin, une alerte quand l'un d'eux est proche, les coffres sur la carte." },
   { name = "FORGEVER_Familiers", label = "Familiers", desc = "Pour les chasseurs : familles, techniques à apprendre, bêtes à apprivoiser, repas du familier." },

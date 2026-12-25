@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS
 
 -- Confort, sacs du jeu (12/12/2026, pour se passer de Baganator) : niveau d'objet sur les armes et armures, camelote en
 -- noir et blanc, teinte rouge sur ce que tu ne peux pas utiliser, objets sans intérêt assombris chez le PNJ ouvert (marchand : ce qui ne se vend pas ;

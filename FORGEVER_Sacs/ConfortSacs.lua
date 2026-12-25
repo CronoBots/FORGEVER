@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS
 
 -- Confort, « Butin et marchands » : place à faire quand un butin ne rentre plus dans les sacs, objets de quête oubliés.
 -- Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER. Rien n'est jamais jeté tout seul : un clic par objet,

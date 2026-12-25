@@ -61,6 +61,7 @@ Saves.lua
 Reals.lua
 ItemSearch.lua
 Bags.lua
+RubriquesObjets.lua
 GuildBank.lua
 Auction.lua
 Guild.lua
@@ -103,7 +104,6 @@ ConfortBarre.lua
 ConsommablesData.lua
 ConfortBuffs.lua
 ConfortSacsData.lua
-ConfortSacs.lua
 ConfortFamilier.lua
 ConfortCourse.lua
 DesenchantData.lua
@@ -118,7 +118,6 @@ ConfortMenace.lua
 DrainsData.lua
 ConfortDrains.lua
 ConfortCoupDeGrace.lua
-ConfortSacsIcones.lua
 LieuxData.lua
 ServicesData.lua
 Services.lua
@@ -166,10 +165,7 @@ Export.lua
 Modules.lua
 Tooltip.lua
 FicheObjet.lua
-TriObjets.lua
 Overlays.lua
-SacsRubriques.lua
-SacsBanque.lua
 LootToast.lua
 UI.lua
 HubScenes.lua

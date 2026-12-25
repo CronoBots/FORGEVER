@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS
 
 -- « Tes objets » (24/12/2026) : tout ce que tu portes (et, au choix, ta banque telle qu'elle était à ta dernière
 -- visite), rangé par ce qu'il y a à en faire : tes listes, les quêtes, ton métier, ce qui s'ouvre, l'équipement, ce
