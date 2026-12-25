@@ -15,6 +15,11 @@ Points forts de la fenêtre en jeu : une puce suivie d'un commentaire, invisible
 | page que le bouton « Ouvrir » de la carte affiche, facultative : « ah », « g:map », « set:<réglage> »…)
 devient une carte : icône, titre court, une phrase. Les autres puces ne montrent que leur titre (le gras), le détail
 au survol. Mêmes puces en points forts dans les deux langues.
+
+Interrupteur dans la fenêtre en jeu : une nouveauté qui a son réglage le nomme, et le joueur l'allume ou l'éteint
+sur place. Carte : cinquième champ (… | page | réglage), ou la page « set:<réglage> » ; autre puce :
+    - **Bancs de poissons sur la carte.** … <!-- option: fishPools -->
+Même réglage dans les deux langues ; il doit exister dans le code de l'addon.
 """
 import argparse
 import datetime
@@ -90,8 +95,14 @@ def check_groups(v, fr, en):
             elif line.startswith("- "):
                 s.append("-*" if CARD_RE.search(line) else "-")
                 card = CARD_RE.search(line)
-                if card and not (2 <= len(card.group(1).split("|")) <= 4):
-                    fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône | page) : {card.group(0)}")
+                if card and not (2 <= len(card.group(1).split("|")) <= 5):
+                    fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône | page | réglage) : {card.group(0)}")
+                k = option_of(line)
+                if k:
+                    # (depuis la 3.13.0 : les notes plus anciennes nomment des réglages retirés depuis)
+                    if vkey(v) >= (3, 13, 0) and k not in option_keys():
+                        fail(f"{v} ({lang}) : réglage « {k} » inconnu de l'addon : {line[:70]}")
+                    s.append("k:" + k)
         shape[lang] = s
     if shape["fr"] != shape["en"]:
         fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes, puces et points forts")
@@ -114,6 +125,7 @@ def release(v, date):
     d = datetime.date.fromisoformat(date) if date else datetime.date.today()
     page = read(TEMPLATE)
     en, fr = CARD_RE.sub("", en), CARD_RE.sub("", fr)   # points forts de la fenêtre en jeu : pas sur CurseForge
+    en, fr = OPT_RE.sub("", en), OPT_RE.sub("", fr)
     for k, val in {"version": v, "game": game_version(), "en": en, "fr": fr,
                    "date_en": f"{MONTHS_EN[d.month - 1]} {d.day}, {d.year}",
                    "date_fr": f"{'1er' if d.day == 1 else d.day} {MONTHS_FR[d.month - 1]} {d.year}"}.items():
@@ -126,6 +138,36 @@ def release(v, date):
 # ---------------------------------------------------------------------------------------------------------------
 GOLD, CODE = "|cffffd100", "|cff8fd3ff"
 CARD_RE = re.compile(r"\s*<!--\s*(?:jeu|game)\s*:\s*(.*?)\s*-->")
+OPT_RE = re.compile(r"\s*<!--\s*option\s*:\s*([\w:]+)\s*-->")
+_KEYS = None
+
+
+def option_keys():
+    """Réglages que l'addon déclare ({ key = "…" } dans ses fichiers Lua)."""
+    global _KEYS
+    if _KEYS is None:
+        _KEYS = set()
+        for d in sorted(os.listdir(ROOT)):
+            if d == "FORGEVER" or d.startswith("FORGEVER_"):
+                for f in sorted(os.listdir(os.path.join(ROOT, d))):
+                    if f.endswith(".lua") and f != "UpdateNotes.lua":
+                        _KEYS.update(re.findall(r'\{ key = "(\w+)"', read(os.path.join(ROOT, d, f))))
+    return _KEYS
+
+
+def option_of(line):
+    """Réglage qu'une puce allume : « <!-- option: clé --> », le cinquième champ d'une carte, ou sa page « set:clé »."""
+    m = OPT_RE.search(line)
+    if m:
+        return m.group(1)
+    card = CARD_RE.search(line)
+    if card:
+        parts = [p.strip() for p in card.group(1).split("|")]
+        if len(parts) > 4 and parts[4]:
+            return parts[4]
+        if len(parts) > 3 and parts[3].startswith("set:"):
+            return parts[3][4:]
+    return None
 
 
 def wow_text(md):
@@ -164,7 +206,8 @@ def lua_items(body, lang):
         elif line.startswith("- "):
             md = line[2:].strip()
             card = CARD_RE.search(md)
-            md = CARD_RE.sub("", md).strip()
+            key = option_of(md)
+            md = OPT_RE.sub("", CARD_RE.sub("", md)).strip()
             title, rest = split_bullet(md)
             grp = g
             imp = re.match(r"^Important\s*:\s*(.+)$", title)
@@ -178,6 +221,8 @@ def lua_items(body, lang):
                     it["i"] = parts[2]
                 if len(parts) > 3 and parts[3]:
                     it["o"] = parts[3]
+            if key:
+                it["k"] = key
             items.append(it)
         elif line.strip() and items:
             # sous-puce ou paragraphe : ajouté au détail de la puce précédente
@@ -185,7 +230,7 @@ def lua_items(body, lang):
             items[-1]["d"] = (items[-1]["d"] + "\n" + wow_text(sub)).strip()
     out = []
     for it in items:
-        fields = ["g = " + str(it["g"])] + [k + " = " + lua_str(it[k]) for k in ("t", "c", "s", "i", "o", "d") if it.get(k)]
+        fields = ["g = " + str(it["g"])] + [k + " = " + lua_str(it[k]) for k in ("t", "c", "s", "i", "o", "k", "d") if it.get(k)]
         out.append("{ " + ", ".join(fields) + " }")
     return out
 

@@ -147,6 +147,54 @@ local function opener(o)
 end
 ns._NotesOpener = opener -- (tests)
 
+-- Réglage d'une nouveauté (25/12/2026) : allumé ou éteint sur place, sans passer par les Réglages. Seulement un
+-- vrai interrupteur de l'addon (ni bouton d'action, ni liste de choix, ni réglage du jeu) qui concerne ce personnage.
+local function switchOf(it)
+  local key = it and (ns.isStr(it.k) and it.k or (ns.isStr(it.o) and it.o:match("^set:(.+)$")))
+  local r = key and ns.ConfortRow and ns.ConfortRow(key)
+  if not r or r.kind == "action" or r.kind == "choice" or r.cvar or key:find(":", 1, true) then return nil end
+  if r.hide then local ok, hidden = pcall(r.hide); if not ok or hidden then return nil end end
+  return key, r
+end
+-- Allumer : ses réglages parents aussi, sinon il resterait sans effet. Éteindre : lui seul.
+local function flip(key)
+  if ns:ConfortOn(key) then ns:SetConfort(key, false) return end
+  local chain, k, guard = {}, key, 0
+  while k and guard < 6 do
+    chain[#chain + 1] = k
+    local r = ns.ConfortRow(k)
+    k, guard = r and r.parent, guard + 1
+  end
+  for i = #chain, 1, -1 do
+    local r = ns.ConfortRow(chain[i])
+    -- (un module ou une page éteints se rallument dans les Réglages : rechargement à la clé)
+    if r and not chain[i]:find(":", 1, true) and not ns:Confort(chain[i]) then ns:SetConfort(chain[i], true) end
+  end
+  if not ns:ConfortOn(key) then
+    ns.Notice(ns.FrEn("Ce réglage dépend d'une partie de l'addon qui est éteinte : ouvre les Réglages.", "This option depends on a part of the addon that is off: open Settings."))
+  end
+end
+ns._NotesSwitchOf, ns._NotesFlip = switchOf, flip -- (tests)
+
+-- Aides conseillées, éteintes chez ce joueur : proposées en bas de la fenêtre, jamais allumées à sa place.
+-- (Rien qui écrive dans la discussion ou agisse tout seul : seulement de l'affichage.)
+ns.NOTES_ADVISED = { "rareDots", "sellWhere", "bagPurpose", "roomShop", "questAreas", "tipItemLevel", "inspectGear", "bagSlots", "fishPools" }
+local function advised()
+  local out, seen = {}, {}
+  local function add(key)
+    if seen[key] then return end
+    seen[key] = true
+    local k, r = switchOf({ k = key })
+    if k and not ns:ConfortOn(k) and ns.isStr(r.label) then
+      out[#out + 1] = { t = ns.Tr(r.label), d = ns.isStr(r.desc) and ns.Tr(r.desc) or "", k = k }
+    end
+  end
+  for _, key in ipairs(ns.START_ON or {}) do add(key) end
+  for _, key in ipairs(ns.NOTES_ADVISED) do add(key) end
+  return out
+end
+ns._NotesAdvised = advised
+
 -- Choix d'une version déjà parue : ses notes seules
 local function versionMenu(btn)
   local cur, shown, list = installed(), frame and frame.shownV, {}
@@ -172,7 +220,7 @@ local function build()
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   tinsert(UISpecialFrames, "WFOUpdateNotesFrame")
-  f.texts, f.cards, f.rows, f.toggles, f.open = {}, {}, {}, {}, {}
+  f.texts, f.cards, f.rows, f.toggles, f.open, f.switches = {}, {}, {}, {}, {}, {}
   f.banner, f.labels, f.contentH = false, {}, 0
   if T then T.shadow(f) end
   f.frame = box(f, 12)
@@ -250,6 +298,45 @@ local function paint(f)
 end
 
 -- Morceaux réutilisés d'une ouverture à l'autre ---------------------------------------------------------------
+-- Interrupteur : une glissière, son bouton à droite quand c'est allumé, et le mot à côté
+local SW_W, SW_H = 30, 16
+local function switch(f, parent)
+  local b = CreateFrame("Button", nil, parent); b:SetSize(SW_W + 62, 22)
+  b.track = CreateFrame("Frame", nil, b); b.track:SetSize(SW_W, SW_H); b.track:SetPoint("LEFT", 0, 0)
+  b.box = box(b.track, SW_H / 2)
+  b.knob = b.track:CreateTexture(nil, "OVERLAY"); b.knob:SetSize(SW_H - 4, SW_H - 4); b.knob:SetTexture(media("circle"))
+  b.t = newFS(f, b, "medium", 11); b.t:SetPoint("LEFT", b.track, "RIGHT", 7, 0); b.t:SetJustifyV("MIDDLE")
+  function b:Paint()
+    local s, a = S(), ACC()
+    local on = self.key and ns:ConfortOn(self.key) or false
+    self.on = on
+    self.box:SetColors(on and a or s.panel, on and a or s.border)
+    self.knob:ClearAllPoints(); self.knob:SetPoint(on and "RIGHT" or "LEFT", self.track, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+    self.knob:SetVertexColor(on and 0.06 or s.muted[1], on and 0.07 or s.muted[2], on and 0.1 or s.muted[3], 1)
+    self.t:SetText(on and ns.FrEn("Allumé", "On") or ns.FrEn("Éteint", "Off"))
+    if on then color(self.t, a) else color(self.t, s.muted) end
+  end
+  b:SetScript("OnClick", function(self)
+    if not self.key then return end
+    flip(self.key)
+    if PlaySound and SOUNDKIT then pcall(PlaySound, self.on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+    -- (un réglage allume parfois son parent, affiché sur une autre ligne : tous les interrupteurs sont repeints)
+    for _, o in ipairs(f.switches) do if o:IsShown() then o:Paint() end end
+  end)
+  b:SetScript("OnEnter", function(self)
+    local r = self.key and ns.ConfortRow(self.key)
+    if not r then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(ns.Tr(r.label), 1, 0.82, 0, 1, true)
+    if ns.isStr(r.desc) and r.desc ~= "" then GameTooltip:AddLine(ns.Tr(r.desc), 0.9, 0.91, 0.94, true) end
+    GameTooltip:AddLine(ns.FrEn("Clic : allumer ou éteindre. Tu le retrouves dans les Réglages.", "Click: turn on or off. You will find it again in Settings."), 0.5, 0.5, 0.5, true)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", tipLeave)
+  f.switches[#f.switches + 1] = b
+  return b
+end
+
 local function card(f, i)
   local c = f.cards[i]
   if c then return c end
@@ -268,6 +355,7 @@ local function card(f, i)
   b:SetScript("OnEnter", function(self) local a = ACC(); self.box:SetColors({ math.min(1, a[1] + 0.1), math.min(1, a[2] + 0.1), math.min(1, a[3] + 0.1) }) end)
   b:SetScript("OnLeave", function(self) self.box:SetColors(ACC()) end)
   c.openBtn = b
+  c.sw = switch(f, c); c.sw:SetPoint("BOTTOMLEFT", 14, 10)
   f.cards[i] = c
   return c
 end
@@ -281,6 +369,7 @@ local function row(f, i)
   r.text = newFS(f, r, "regular", 12, true); r.text:SetPoint("TOPLEFT", 30, -3); r.text:SetWidth(BODY_W - 44)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.04)
   r:SetScript("OnEnter", tipEnter); r:SetScript("OnLeave", tipLeave)
+  r.sw = switch(f, r); r.sw:SetPoint("TOPRIGHT", -6, 0)
   f.rows[i] = r
   return r
 end
@@ -352,7 +441,10 @@ function layout(f)
           local go = opener(it.o)
           c.openBtn.go = go or false; c.openBtn:SetShown(go ~= nil)
           if go then c.openBtn.box:SetColors(a); c.openBtn.t:SetTextColor(0.06, 0.07, 0.1) end
-          rowH = math.max(rowH, 14 + height(c.title, 16) + 5 + height(c.short, 30) + 14 + (go and 28 or 0))
+          local key = switchOf(it)
+          c.sw.key = key; c.sw:SetShown(key ~= nil)
+          if key then c.sw:Paint() end
+          rowH = math.max(rowH, 14 + height(c.title, 16) + 5 + height(c.short, 30) + 14 + ((go or key) and 28 or 0))
           pair[#pair + 1] = c
         end
       end
@@ -367,14 +459,17 @@ function layout(f)
   -- Le reste, replié : « N autres changements », « N corrections » ; dépliés, un titre par ligne
   local any = (#d.more + #d.fixes) > 0
   if any and #d.cards > 0 then label("rest", "Et aussi") end
-  for _, key in ipairs({ "more", "fixes" }) do
-    local list = d[key]
+  for _, key in ipairs({ "more", "fixes", "advice" }) do
+    local list = d[key] or {}
     local t = f.toggles[key]
     if #list > 0 then
       t = toggle(f, key)
       t.box:SetColors(s.panel, s.border)
       t.sign:SetText(f.open[key] and "–" or "+"); color(t.sign, a)
       if key == "more" then t.text:SetText(#list .. (#list > 1 and " autres changements" or " autre changement"))
+      elseif key == "advice" then
+        t.text:SetText(string.format(#list > 1 and ns.FrEn("%d aides conseillées, éteintes chez toi", "%d recommended helpers, off for you")
+          or ns.FrEn("%d aide conseillée, éteinte chez toi", "%d recommended helper, off for you"), #list))
       else t.text:SetText(#list .. (#list > 1 and " corrections" or " correction")) end
       color(t.text, s.text)
       t:ClearAllPoints(); t:SetPoint("TOPLEFT", 0, -y); t:Show()
@@ -385,9 +480,13 @@ function layout(f)
           nr = nr + 1
           local r = row(f, nr)
           r.item = it
+          local sk = switchOf(it)
+          r.sw.key = sk; r.sw:SetShown(sk ~= nil)
+          if sk then r.sw:Paint() end
+          r.text:SetWidth(BODY_W - 44 - (sk and (SW_W + 74) or 0))
           r.text:SetText(it.t); color(r.text, s.text)
           r.dot:SetVertexColor(a[1], a[2], a[3], 0.9)
-          local h = height(r.text, 15) + 8
+          local h = math.max(height(r.text, 15) + 8, sk and 24 or 0)
           r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetSize(BODY_W, h); r:Show()
           y = y + h
         end
@@ -448,6 +547,8 @@ function ns:ShowUpdateNotes(list, since)
   if since and since ~= list[1].v then sub = sub .. "  ·  " .. ns.Tr("Depuis ta version") .. " " .. since end
   frame.sub:SetText(sub)
   frame.data = gather(list)
+  -- (liste figée à l'ouverture : une aide qu'on vient d'allumer reste à sa place, pour pouvoir l'éteindre)
+  frame.data.advice = advised()
   frame.shownV = list[1].v
   local older = 0
   for _, n in ipairs(ns.UPDATE_NOTES or {}) do if not newer(n.v, cur or "999") then older = older + 1 end end

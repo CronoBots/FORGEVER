@@ -8,7 +8,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 
 ### New
 - **The BiS tab.** The best gear for every class and spec, slot by slot: pre-raid, with raids, by level phase and for PvP. <!-- game: The BiS tab | The best gear for every class, slot by slot. | INV_Sword_39 | bis -->
-- **Rares and chests.** A module of its own: rare monsters and chests on the map, what they drop, and an alert when a rare is near you. <!-- game: Rares and chests | On the map, with their loot and an alert when one is near you. | INV_Misc_Head_Dragon_01 | rares -->
+- **Rares and chests.** A module of its own: rare monsters and chests on the map, what they drop, and an alert when a rare is near you. <!-- game: Rares and chests | On the map, with their loot and an alert when one is near you. | INV_Misc_Head_Dragon_01 | rares | rareAlert -->
 - **Full bags.** When an item no longer fits, the addon tells you which one and how to make room: combine, move, use, sell, and only then destroy what is worth the least. <!-- game: Full bags | The item that does not fit, and how to make room without losing anything. | INV_Misc_Bag_10 | set:bagsFull -->
 - **Your items.** A window that sorts your bags and bank by what to do with them: quests, profession, to open, to sell. With your lists, notes and marks. <!-- game: Your items | Your bags and bank, sorted by what to do with them. | INV_Misc_Note_01 | set:reviewOpen -->
 - **What is this item for?** The tooltip tells you: the quests and professions that need it, what a key opens, what a meal or a potion gives you. Each line is turned on in Settings. <!-- game: What is this item for? | Quests, professions, keys, meals: the tooltip tells you. | INV_Misc_Book_09 | set:useQuest -->
@@ -20,14 +20,14 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Full set.** The pieces that work best together, with your stat minimums.
 - **Set-aside items.** An item, a boss or a dungeon you do not want: it is no longer suggested.
 - **Bank sorted like the bag.** The same sections, all tabs together.
-- **Fishing pools on the map.** The known spots, and the ones where you fish one. Turn it on in Settings.
+- **Fishing pools on the map.** The known spots, and the ones where you fish one. Turn it on in Settings. <!-- option: fishPools -->
 - **Battlegrounds.** The time you have left to accept your place.
-- **Finishing blow.** Its icon appears when it would be enough to finish your target. Turn it on in Settings.
+- **Finishing blow.** Its icon appears when it would be enough to finish your target. Turn it on in Settings. <!-- option: executeKill -->
 
 ### Improvements
 - **My characters.** One card per character, with its next thing to do.
 - **Talents.** The next point of your plan, and the talents of a player you inspect.
-- **Drain preview.** A skull when your current spells are enough to kill the monster.
+- **Drain preview.** A skull when your current spells are enough to kill the monster. <!-- option: drainKill -->
 - **Clearer tooltips.** A solid background over our windows, prices written like the game's, and the date of the auction house price.
 - **Price on every bag slot.** The one that pays the most, merchant or auction house.
 - **Monsters to mark.** Every monster of the zone, not only the rares.

@@ -8,7 +8,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Nouveautés
 - **L'onglet BiS.** Le meilleur équipement de toutes les classes et spés, emplacement par emplacement : avant raid, avec le raid, par phase de niveau et en JcJ. <!-- jeu: L'onglet BiS | Le meilleur équipement de chaque classe, emplacement par emplacement. | INV_Sword_39 | bis -->
-- **Rares et coffres.** Un module à part : les monstres rares et les coffres sur la carte, ce qu'ils donnent, et une alerte quand un rare est près de toi. <!-- jeu: Rares et coffres | Sur la carte, avec leur butin et une alerte quand l'un d'eux est près de toi. | INV_Misc_Head_Dragon_01 | rares -->
+- **Rares et coffres.** Un module à part : les monstres rares et les coffres sur la carte, ce qu'ils donnent, et une alerte quand un rare est près de toi. <!-- jeu: Rares et coffres | Sur la carte, avec leur butin et une alerte quand l'un d'eux est près de toi. | INV_Misc_Head_Dragon_01 | rares | rareAlert -->
 - **Sacs pleins.** Quand un objet n'entre plus, l'addon te dit lequel et comment faire de la place : regrouper, ranger, utiliser, vendre, et seulement ensuite jeter ce qui vaut le moins. <!-- jeu: Sacs pleins | L'objet qui n'entre pas, et comment lui faire de la place sans rien perdre. | INV_Misc_Bag_10 | set:bagsFull -->
 - **Tes objets.** Une fenêtre qui range tes sacs et ta banque par ce qu'il y a à en faire : quêtes, métier, à ouvrir, à vendre. Avec tes listes, tes notes et tes marques. <!-- jeu: Tes objets | Tes sacs et ta banque, rangés par ce qu'il y a à en faire. | INV_Misc_Note_01 | set:reviewOpen -->
 - **À quoi sert cet objet ?** L'infobulle te le dit : les quêtes et les métiers qui le demandent, ce qu'ouvre une clé, ce qu'un repas ou une potion t'apporte. Chaque ligne s'allume dans les Réglages. <!-- jeu: À quoi sert cet objet ? | Quêtes, métiers, clés, repas : l'infobulle te le dit. | INV_Misc_Book_09 | set:useQuest -->
@@ -20,14 +20,14 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Ensemble complet.** Les pièces qui vont le mieux ensemble, avec tes minimums de stats.
 - **Objets écartés.** Un objet, un boss ou un donjon dont tu ne veux pas : il n'est plus conseillé.
 - **Banque rangée comme le sac.** Les mêmes rubriques, tous les onglets réunis.
-- **Bancs de poissons sur la carte.** Les endroits connus, et ceux où tu en pêches un. À allumer dans les Réglages.
+- **Bancs de poissons sur la carte.** Les endroits connus, et ceux où tu en pêches un. À allumer dans les Réglages. <!-- option: fishPools -->
 - **Champ de bataille.** Le temps qu'il te reste pour accepter ta place.
-- **Coup de grâce.** Son icône apparaît quand il suffirait à finir ta cible. À allumer dans les Réglages.
+- **Coup de grâce.** Son icône apparaît quand il suffirait à finir ta cible. À allumer dans les Réglages. <!-- option: executeKill -->
 
 ### Améliorations
 - **Mes personnages.** Une carte par personnage, avec sa prochaine chose à faire.
 - **Talents.** Le prochain point de ton plan, et les talents d'un joueur que tu inspectes.
-- **Aperçu des drains.** Un crâne quand tes sorts en cours suffisent à tuer le monstre.
+- **Aperçu des drains.** Un crâne quand tes sorts en cours suffisent à tuer le monstre. <!-- option: drainKill -->
 - **Infobulles plus lisibles.** Un fond plein sur nos fenêtres, les prix écrits comme ceux du jeu, et la date du prix de l'hôtel des ventes.
 - **Prix sur chaque case du sac.** Celui qui rapporte le plus, marchand ou hôtel des ventes.
 - **Monstres à marquer.** Tous les monstres de la zone, pas seulement les rares.
