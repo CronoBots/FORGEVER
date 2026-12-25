@@ -19,7 +19,7 @@ ns.ITEM_EFFECTS = {
   [1481] = "PROC=1.4", -- Grimclaw
   [1482] = "PROC=1.4", -- Shadowfang
   [1726] = "PROC=1.7", -- Poison-tipped Bone Spear
-  [1728] = "PROC=4.4", -- Teebu's Blazing Longsword
+  [1728] = "PROC=4.5", -- Teebu's Blazing Longsword
   [1982] = "PROC=7.5", -- Nightblade
   [2099] = "PROC=3.3", -- Dwarven Hand Cannon
   [2163] = "PROC=2.1", -- Shadowblade

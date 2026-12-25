@@ -34,6 +34,12 @@ Relu le 23 décembre, après le build 71619 : dates des 28 pages comparées chez
 trois démonistes, Maîtrise des bêtes refaite, Élémentaire, chaman et druide Restauration), Icy Veins (mage Givre et guerrier
 Protection : première liste de raid ; Ombre), WoWSims (set Démonologie), Method et Overgear (aucune).
 
+Relu le 25 décembre : Wowhead (12 pages : les trois démonistes, les trois voleurs, les trois chasseurs, guerrier Protection,
+ours, druide Restauration ; les pages des chasseurs nomment maintenant leurs onglets « phase-1-bis », « p1-bis » et
+« pre-bis » : les deux scripts de relevé les reconnaissent), Method (druide Équilibre refait le 23 : nouvelle mise en page, première
+liste de raid, lue à la main car `check_method.py` ne lit pas encore ce format), Icy Veins (paladin Sacré du 22 : liste de
+raid), ForeverDB (brassards de 12 spés), WoWSims (sets inchangés), Overgear (aucune).
+
 Une seule liste de raid existait le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
 

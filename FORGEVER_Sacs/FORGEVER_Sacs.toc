@@ -4,7 +4,7 @@
 ## Notes: Bags and bank sorted by use, markers on items, what to do when bags are full, and the “Your items” window.
 ## Notes-frFR: Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, et la fenêtre « Tes objets ».
 ## Author: Drakotan Hurlesang
-## Version: 3.13.0
+## Version: 3.14.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

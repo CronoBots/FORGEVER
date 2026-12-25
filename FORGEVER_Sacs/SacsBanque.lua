@@ -73,7 +73,8 @@ local function create()
   view.off = 0
   view:EnableMouseWheel(true)
   view:SetScript("OnMouseWheel", function(_, d) scrollTo(view.off - d * (SIZE + GAP) * 2) end)
-  ns._BankView = view -- (tests)
+  -- (pas « ns._BankView » : c'est la fonction de la page Banque de guilde, que ce nom écrasait — erreur à l'ouverture de la page)
+  ns._BankSortedView = view -- (tests)
 end
 -- La place des cases du jeu : du haut de sa première case jusqu'au-dessus des sacs de banque
 local function place()

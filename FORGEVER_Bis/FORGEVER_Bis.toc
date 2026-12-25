@@ -4,7 +4,7 @@
 ## Notes: The best gear of every class and spec, slot by slot: before raids, with raid loot, in PvP and while levelling.
 ## Notes-frFR: Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau.
 ## Author: Drakotan Hurlesang
-## Version: 3.13.0
+## Version: 3.14.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

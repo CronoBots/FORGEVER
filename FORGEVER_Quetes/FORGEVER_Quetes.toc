@@ -4,7 +4,7 @@
 ## Notes: Your objectives on the map, dungeon and class quests, quest rewards.
 ## Notes-frFR: Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses des quêtes.
 ## Author: Drakotan Hurlesang
-## Version: 3.13.0
+## Version: 3.14.0
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER

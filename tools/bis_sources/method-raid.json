@@ -2,9 +2,10 @@
  "source": "method-raid",
  "name": "Method (avec le butin de raid)",
  "site": "https://www.method.gg/wow-forever/class-guides",
- "read": "2026-12-23",
+ "read": "2026-12-25",
  "updated": "pages updated between 9th Nov, 2026 and 19th Dec, 2026",
  "specs": {
+  "balance-druid": {"url": "https://www.method.gg/wow-forever/class-guides/balance-druid/bis-gear-and-stats", "updated": "23rd Dec, 2026", "slots": {"head": [278457, 278615, 22267, 278280, 226773], "neck": [278495, 278546, 19426, 22403, 18404], "shoulders": [278946, 278607, 279482, 278441, 226778], "back": [278270, 278539, 272411, 278917, 17078], "chest": [278307, 278236, 278541, 226776, 278964], "wrist": [280208, 278210, 278542, 19595, 278948], "hands": [278941, 278971, 278552, 279485, 278923], "waist": [18405, 278204, 278428, 278659, 20163], "legs": [278414, 252486, 278934, 278389, 278970], "feet": [278274, 278966, 278501, 281002, 226774], "finger": [278395, 278981, 275977, 12545, 22339], "trinket": [278304, 272438, 270276, 12930, 278975, 270225], "twohand": [278229, 228166, 278671, 20220, 13937], "offhand": [19315, 11904, 17067, 18316, 19308], "ranged": [272430, 278460, 23197, 249441, 249396]}},
   "holy-priest": {"url": "https://www.method.gg/wow-forever/class-guides/holy-priest/bis-gear-and-stats", "updated": "16th Dec, 2026", "slots": {"head": [280918, 278318], "neck": [18723, 278453, 19426], "shoulders": [280917, 279487], "back": [18510, 278317], "chest": [14154, 278420, 280912], "wrist": [278505, 19595, 278434], "hands": [280913, 278508], "waist": [278272, 278548], "legs": [280915, 278448, 278203], "feet": [278501, 280914, 278306], "finger": [278498, 275983, 278519, 275979], "trinket": [19288, 18469, 272439, 17064, 11819], "twohand": [266153, 278664, 266152], "mainhand": [278551, 278223], "offhand": [19312, 278405], "ranged": [278305, 278667, 279246]}},
   "protection-paladin": {"url": "https://www.method.gg/wow-forever/class-guides/protection-paladin/bis-gear-and-stats", "updated": "19th Dec, 2026", "slots": {"head": [280937], "neck": [278323], "shoulders": [280929], "back": [278446], "chest": [280928], "wrist": [278507], "hands": [280938], "waist": [278240], "legs": [280940], "feet": [280939], "finger": [275984, 278927], "trinket": [272440, 20512], "mainhand": [22383], "offhand": [278216], "ranged": [272435]}}
  }

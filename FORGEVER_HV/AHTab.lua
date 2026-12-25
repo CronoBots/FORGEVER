@@ -2192,7 +2192,10 @@ function ns.AHShowCraftList()
   if not panel then ns:AttachAHTab() end
   if not (panel and panel.left) then return false end
   if not panel:IsShown() then showPanel(true) end
+  -- (la vue où tu travailles d'habitude reste retenue : les courses ne font qu'un passage par « Acheter »)
+  local keep = ns.db.ahView
   if S.view ~= "buy" then setView("buy") end
+  ns.db.ahView = keep
   S.sel = nil
   openList(craftList())
   return true

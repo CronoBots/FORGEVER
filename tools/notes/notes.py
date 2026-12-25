@@ -34,7 +34,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-tem
 GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
 IN_GAME_FROM = (3, 9, 4)   # premières notes gardées dans l'addon
-IN_GAME_MAX = 13           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
+IN_GAME_MAX = 14           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November", "December"]
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -98,11 +98,20 @@ def check_groups(v, fr, en):
                 if card and not (2 <= len(card.group(1).split("|")) <= 5):
                     fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône | page | réglage) : {card.group(0)}")
                 k = option_of(line)
+                if vkey(v) >= (3, 13, 0) and card and OPT_RE.search(line):
+                    parts = [p.strip() for p in card.group(1).split("|")]
+                    if len(parts) > 4 and parts[4] and parts[4] != OPT_RE.search(line).group(1):
+                        fail(f"{v} ({lang}) : deux réglages différents sur la même puce : {line[:70]}")
                 if k:
                     # (depuis la 3.13.0 : les notes plus anciennes nomment des réglages retirés depuis)
                     if vkey(v) >= (3, 13, 0) and k not in option_keys():
                         fail(f"{v} ({lang}) : réglage « {k} » inconnu de l'addon : {line[:70]}")
                     s.append("k:" + k)
+            # Commentaire mal tapé (« options: », « Jeu: ») ou posé sur une sous-puce : il s'afficherait tel quel aux joueurs
+            if vkey(v) >= (3, 13, 0):
+                rest = OPT_RE.sub("", CARD_RE.sub("", line)) if line.startswith("- ") else line
+                if "<!--" in rest or "-->" in rest:
+                    fail(f"{v} ({lang}) : commentaire non reconnu, ou ailleurs que sur une puce : {line[:80]}")
         shape[lang] = s
     if shape["fr"] != shape["en"]:
         fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes, puces et points forts")
@@ -152,6 +161,10 @@ def option_keys():
                 for f in sorted(os.listdir(os.path.join(ROOT, d))):
                     if f.endswith(".lua") and f != "UpdateNotes.lua":
                         _KEYS.update(re.findall(r'\{ key = "(\w+)"', read(os.path.join(ROOT, d, f))))
+        # (les sujets des Réglages s'écrivent pareil, « { key = "sacs" … » : ce ne sont pas des réglages)
+        cats = read(os.path.join(ROOT, "FORGEVER", "Confort.lua")).split("ns.CONFORT_CATS = {", 1)
+        if len(cats) == 2:
+            _KEYS -= set(re.findall(r'\{ key = "(\w+)"', cats[1].split("\n}", 1)[0]))
     return _KEYS
 
 

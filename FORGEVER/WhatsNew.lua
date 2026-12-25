@@ -152,7 +152,8 @@ ns._NotesOpener = opener -- (tests)
 local function switchOf(it)
   local key = it and (ns.isStr(it.k) and it.k or (ns.isStr(it.o) and it.o:match("^set:(.+)$")))
   local r = key and ns.ConfortRow and ns.ConfortRow(key)
-  if not r or r.kind == "action" or r.kind == "choice" or r.cvar or key:find(":", 1, true) then return nil end
+  -- (r.kind : bouton, liste de choix, texte, simple information ; un interrupteur n'en a pas)
+  if not r or r.kind ~= nil or r.cvar or key:find(":", 1, true) then return nil end
   if r.hide then local ok, hidden = pcall(r.hide); if not ok or hidden then return nil end end
   return key, r
 end
@@ -179,8 +180,10 @@ ns._NotesSwitchOf, ns._NotesFlip = switchOf, flip -- (tests)
 -- Aides conseillées, éteintes chez ce joueur : proposées en bas de la fenêtre, jamais allumées à sa place.
 -- (Rien qui écrive dans la discussion ou agisse tout seul : seulement de l'affichage.)
 ns.NOTES_ADVISED = { "rareDots", "sellWhere", "bagPurpose", "roomShop", "questAreas", "tipItemLevel", "inspectGear", "bagSlots", "fishPools" }
-local function advised()
-  local out, seen = {}, {}
+-- skip : réglages déjà montrés plus haut dans la fenêtre (une carte ou une ligne de la version), pas deux fois
+local function advised(skip)
+  local out, seen = {}, { updateNotes = true } -- (cette fenêtre elle-même : pas un conseil à s'y faire)
+  for k in pairs(skip or {}) do seen[k] = true end
   local function add(key)
     if seen[key] then return end
     seen[key] = true
@@ -221,6 +224,17 @@ local function build()
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   tinsert(UISpecialFrames, "WFOUpdateNotesFrame")
   f.texts, f.cards, f.rows, f.toggles, f.open, f.switches = {}, {}, {}, {}, {}, {}
+  -- Un réglage changé ailleurs (les Réglages restent utilisables derrière la fenêtre) : les interrupteurs suivent,
+  -- deux fois par seconde, et seuls ceux dont la valeur a bougé sont repeints
+  local tick = 0
+  f:SetScript("OnUpdate", function(self, dt)
+    tick = tick + (dt or 0)
+    if tick < 0.5 then return end
+    tick = 0
+    for _, o in ipairs(self.switches) do
+      if o.key and o:IsShown() and (ns:ConfortOn(o.key) and true or false) ~= o.on then o:Paint() end
+    end
+  end)
   f.banner, f.labels, f.contentH = false, {}, 0
   if T then T.shadow(f) end
   f.frame = box(f, 12)
@@ -322,6 +336,8 @@ local function switch(f, parent)
     if PlaySound and SOUNDKIT then pcall(PlaySound, self.on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
     -- (un réglage allume parfois son parent, affiché sur une autre ligne : tous les interrupteurs sont repeints)
     for _, o in ipairs(f.switches) do if o:IsShown() then o:Paint() end end
+    -- (les Réglages ouverts derrière : leur page se redessine avec la nouvelle valeur)
+    if ns.RefreshHubSoon then ns:RefreshHubSoon("settings") end
   end)
   b:SetScript("OnEnter", function(self)
     local r = self.key and ns.ConfortRow(self.key)
@@ -548,7 +564,11 @@ function ns:ShowUpdateNotes(list, since)
   frame.sub:SetText(sub)
   frame.data = gather(list)
   -- (liste figée à l'ouverture : une aide qu'on vient d'allumer reste à sa place, pour pouvoir l'éteindre)
-  frame.data.advice = advised()
+  local shown = {}
+  for _, part in pairs(frame.data) do
+    for _, it in ipairs(part) do local k = switchOf(it); if k then shown[k] = true end end
+  end
+  frame.data.advice = advised(shown)
   frame.shownV = list[1].v
   local older = 0
   for _, n in ipairs(ns.UPDATE_NOTES or {}) do if not newer(n.v, cur or "999") then older = older + 1 end end

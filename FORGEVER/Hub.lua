@@ -1310,8 +1310,10 @@ local function matOnEnter(self)
   local ah, vend = ns:AHPrice(m.id), ns:VendorPrice(m.id)
   if ah then ns.TrAdd(GameTooltip, "Prix vu à l'hôtel des ventes : " .. ns.MoneyText(ah), 1, 1, 1) end
   if vend then ns.TrAdd(GameTooltip, "Vendu par les marchands : " .. ns.MoneyText(vend), 1, 1, 1) end
-  ns.TrAdd(GameTooltip, ns:IsAHOpen() and "Clic : le chercher à l'hôtel des ventes"
-    or "Clic, avec l'hôtel des ventes ouvert : l'y chercher", 0.5, 0.5, 0.5)
+  if not m.bound then
+    ns.TrAdd(GameTooltip, ns:IsAHOpen() and "Clic : le chercher à l'hôtel des ventes"
+      or "Clic, avec l'hôtel des ventes ouvert : l'y chercher", 0.5, 0.5, 0.5)
+  end
   ns.TrAdd(GameTooltip, "Maj + clic : lien dans la discussion", 0.5, 0.5, 0.5)
   GameTooltip:Show()
 end
@@ -1323,6 +1325,8 @@ local function matOnClick(self)
     ns.ShareItem(m.id)
     return
   end
+  -- (lié quand ramassé : il ne se vend pas, inutile de le chercher à l'hôtel des ventes)
+  if m.bound then return end
   ns:SearchAH(m.id)
 end
 local function matRow(p, i)
@@ -1457,7 +1461,10 @@ end
 local function whoOnLeave(self) self.hl:Hide(); GameTooltip:Hide() end
 local function whoOnClick(self)
   local w = self.who
-  if w and ns.WhisperReady then ns.WhisperReady(w.raw or w.name, self.ask or "") end
+  -- (texte fait au clic : les noms des composants sont chargés, ce qui n'est pas sûr quand le panneau se dessine)
+  local ask = self.ask
+  if type(ask) == "function" then local ok, t = pcall(ask); ask = ok and t or "" end
+  if w and ns.WhisperReady then ns.WhisperReady(w.raw or w.name, ask or "") end
 end
 function HX.people(p, kv, y, limit)
   local s = skin()
@@ -1470,7 +1477,8 @@ function HX.people(p, kv, y, limit)
   y = y - 18
   local n = math.min(#list, WHO_MAX)
   local fit = limit and math.floor((y - limit) / MAT_H) or n
-  for i = 1, math.min(n, math.max(0, fit)) do
+  local shown = math.min(n, math.max(0, fit))
+  for i = 1, shown do
     local w = list[i]
     local r = p.whoRows[i]
     if not r then
@@ -1485,14 +1493,15 @@ function HX.people(p, kv, y, limit)
     end
     r.who, r.ask = w, kv.people.text
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
-    r.name:SetText((w.online and "|cff4dff66●|r " or "|cff707070●|r ") .. w.name); r.name:SetTextColor(rgb(w.online and s.text or s.muted))
+    -- (un nom de joueur ne se traduit pas : « Lune » restait « Moon » en anglais)
+    ns.SetShownText(r.name, (w.online and "|cff4dff66●|r " or "|cff707070●|r ") .. w.name); r.name:SetTextColor(rgb(w.online and s.text or s.muted))
     r.count:SetText(w.online and ("|cff4dff66" .. ns.FrEn("en ligne", "online") .. "|r") or ns.FrEn("hors ligne", "offline")); r.count:SetTextColor(rgb(s.muted))
     r:Show()
     y = y - MAT_H
   end
-  if #list > n then
+  if #list > shown then
     -- (les autres : même métier, pas plus utiles à lister ; le nombre suffit)
-    p.whoHint:SetText(string.format(ns.FrEn("et %d autres · clic : lui écrire", "and %d more · click: write to them"), #list - n))
+    p.whoHint:SetText(string.format(ns.FrEn("et %d autres · clic : lui écrire", "and %d more · click: write to them"), #list - shown))
   end
   return y - 4
 end
@@ -3330,6 +3339,15 @@ local function slotDetail(slot)
       -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
       local mats = {}
       local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
+      -- (recette jamais vue dans une fenêtre de métier : les composants du livre de recettes, ceux que compte la liste
+      -- de courses ; sans cela la « formule » passait pour le seul composant)
+      if not (okR and reag) then
+        local okB, e = pcall(function() local s = ns:EnchantRecipeSpell(pick); return s and ns:RecipeBySpell(s) end)
+        if okB and type(e) == "table" and type(e.reag) == "table" and #e.reag >= 2 then
+          okR, reag = true, {}
+          for i = 1, #e.reag, 2 do reag[#reag + 1] = { id = e.reag[i], n = e.reag[i + 1] } end
+        end
+      end
       -- (arcanum : ce que demande la quête du libram, avec pour chaque objet comment l'avoir ; tu as déjà l'arcanum : lui seul)
       local okQ, quest = pcall(ns.EnchantQuest, ns, pick)
       quest = okQ and quest and not (pick.item and ns:OwnedCount(pick.item) > 0) and quest or nil
@@ -3358,21 +3376,29 @@ local function slotDetail(slot)
       -- (l'or que demande le PNJ de la quête compte dans ce qu'il te manque)
       if quest and quest.gold > 0 and not all then cost = cost + quest.gold end
       -- Message privé prêt pour l'artisan : ce qu'il te manque encore, ou « j'ai les composants »
-      local lacking = {}
-      for _, r in ipairs(rows) do
-        if r.have < r.n then lacking[#lacking + 1] = (r.n - r.have) .. " × " .. tostring((itemName(r.id))) end
+      local function ask()
+        local lacking, unnamed = {}, false
+        for _, r in ipairs(rows) do
+          if r.have < r.n then
+            local nm = itemName(r.id)
+            if nm and nm ~= LOADING then lacking[#lacking + 1] = (r.n - r.have) .. " × " .. tostring(nm) else unnamed = true end
+          end
+        end
+        -- (aucun nom encore chargé : « des composants », plutôt que « j'ai les composants » qui serait faux)
+        if unnamed and #lacking == 0 then lacking[1] = ns.FrEn("des composants", "some materials") end
+        return ns:EnchantAskText(pick, lacking)
       end
-      local okA, ask = pcall(ns.EnchantAskText, ns, pick, lacking)
       info.lines[#info.lines + 1] = { "À faire", v, block = true, mats = #rows > 0 and rows or nil, matsAll = all,
         matsCost = (not all and cost > 0) and cost or nil, matsUnknown = unknown,
         matsQuest = quest and quest.gold or nil, matsGather = gather > 0 and gather or nil,
-        people = #makers > 0 and { list = makers, text = okA and ask or "" } or nil }
+        people = #makers > 0 and { list = makers, text = ask } or nil }
       -- Liste de courses : l'y mettre ; déjà dedans, l'ouvrir (à l'hôtel des ventes s'il est ouvert, pour acheter)
       local okS, spell = pcall(ns.EnchantRecipeSpell, ns, pick)
       if okS and spell and #rows > 0 then
         if ns:CraftListGet(spell) > 0 then
           if ns:IsAHOpen() and ns.AHShowCraftList then
-            info.third = { ns.FrEn("Acheter mes courses à l'HV", "Buy my shopping list at the AH"), function() ns.AHShowCraftList() end }
+            -- (onglet de l'hôtel des ventes éteint : rien ne s'y ouvre, la liste s'ouvre alors dans la fenêtre)
+            info.third = { ns.FrEn("Acheter mes courses à l'HV", "Buy my shopping list at the AH"), function() if not ns.AHShowCraftList() then ns:OpenCraftList() end end }
           else
             info.third = { ns.FrEn("Voir mes courses", "See my shopping list"), function() ns:OpenCraftList() end }
           end

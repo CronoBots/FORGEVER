@@ -13,6 +13,8 @@ local ICONS = { book09 = "Interface\\Icons\\INV_Misc_Book_09", book11 = "Interfa
 local ICON_DEF = { spellbookTrainerIcon = "book09", profLearnTabIcon = "book11" }
 function ns.ConfortIcon(key) return ICONS[ns:Confort(key) or ""] or ICONS[ICON_DEF[key]] end
 ns.ConfortDefine("sacs", "Sacs", {
+  -- (ici et non dans le module Sacs : le signe se pose sur les sacs du jeu, module coché ou non — Overlays.lua)
+  { key = "bagPurpose", label = "À quoi sert l'objet, d'un coup d'œil", desc = "Un petit signe en bas à gauche de l'icône : une quête, ton métier, à ouvrir, ou aucun usage trouvé.", def = false },
   -- (le nombre lui-même est un réglage du jeu, Échap › Options › Interface : « Places libres dans les sacs » ; retiré
   -- d'ici le 20/12/2026, il ne reste que ce que le jeu ne fait pas)
   { key = "bagSlots", label = "Places libres en rouge quand le sac est presque plein", desc = "Le nombre des places libres sur le sac à dos (réglage du jeu) passe en rouge à 2 places ou moins.", def = false },

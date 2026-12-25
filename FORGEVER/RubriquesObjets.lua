@@ -21,7 +21,8 @@ ns.BAG_VIEW_ORDER = ORDER -- (tests)
 -- (bagSections = { order, hidden, items = { [objet] = rubrique }, custom = { [clé] = nom }, next }).
 local LABEL = {}
 for _, o in ipairs(ORDER) do LABEL[o[1]] = o[2] end
-local function editOn() return ns.ConfortOn and ns:ConfortOn("bagSectionsEdit") end
+-- (module Sacs décoché : ses deux réglages n'existent plus, plus d'interrupteur ; le rangement revient alors à celui de base)
+local function editOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow("bagSectionsEdit") and ns:ConfortOn("bagSectionsEdit") end
 -- Équipement par ensemble (23/12/2026, « à la banque et dans les sacs, trier les équipements en fonction du set : T0, T0.5,
 -- T1… ») : une rubrique par palier, juste avant l'équipement ; origine des ensembles d'EnsemblesData.lua → rubrique
 local SETS = { { "set-t0", "T0" }, { "set-t05", "T0.5" }, { "set-t1f", "T1 Forever" }, { "set-t1", "T1" }, { "set-t2", "T2" }, { "set-t3", "T3" },
@@ -33,7 +34,7 @@ local SUB_KEY = { ["Ensemble de donjon 1"] = "set-t0", ["Ensemble de donjon 2"] 
   ["Palier 1 · Cœur du Magma"] = "set-t1", ["Palier 2 · Repaire de l'Aile noire"] = "set-t2", ["Palier 3 · Naxxramas"] = "set-t3",
   ["Zul'Gurub"] = "set-zg", ["Ruines d'Ahn'Qiraj"] = "set-aq", ["Temple d'Ahn'Qiraj"] = "set-aq",
   ["Rangs 7 à 10 (rare)"] = "set-pvpr", ["Rangs 12 et 13 (épique)"] = "set-pvpe", ["Armes du rang 14"] = "set-pvp14" }
-local function setsOn() return ns.ConfortOn and ns:ConfortOn("bagSets") end
+local function setsOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow("bagSets") and ns:ConfortOn("bagSets") end
 local setKey, setOf -- (rubrique et ensemble de chaque pièce, lus une fois)
 local function readSets()
   setKey, setOf = {}, {}

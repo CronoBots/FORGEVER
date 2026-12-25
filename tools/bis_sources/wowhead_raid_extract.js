@@ -24,7 +24,8 @@
     for (let el = h.nextElementSibling; el && !/^H[23]$/.test(el.tagName); el = el.nextElementSibling)
       tables.push(...(el.tagName === 'TABLE' ? [el] : el.querySelectorAll('table')));
     const pane = t => { const p = t.closest('[id^="tab-"]'); return p ? p.id : ''; };
-    const raid = tables.filter(t => /raid/i.test(pane(t)) && !/pre-?raid/i.test(pane(t)));
+    // 25/12/2026 : onglets « phase-1-bis » ou « p1-bis » (raid) et « pre-bis » (avant raid) des pages des chasseurs
+    const raid = tables.filter(t => /raid|(phase-?|p)\d-bis/i.test(pane(t)) && !/pre-?(raid|bis)/i.test(pane(t)));
     // (Survie : onglets « full melee » / « melee weaving » ; l'addon suit le tissage, HUNTER_SV_WEAVE)
     const weave = tables.filter(t => /weav/i.test(pane(t)));
     const use = raid.length ? raid : weave.length ? weave : tables.filter(t => !pane(t)).slice(0, 1);

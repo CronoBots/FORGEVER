@@ -46,8 +46,9 @@
     for (let el = h.nextElementSibling; el && !/^H[23]$/.test(el.tagName); el = el.nextElementSibling)
       tables.push(...(el.tagName === 'TABLE' ? [el] : el.querySelectorAll('table')));
     const pane = t => { const p = t.closest('[id^="tab-"]'); return p ? p.id : ''; };
-    const pre = tables.filter(t => /pre-?raid/i.test(pane(t)));
-    const use = pre.length ? pre : tables.filter(t => !/raid/i.test(pane(t))).slice(0, 1);
+    // 25/12/2026 : les pages des chasseurs nomment leurs onglets « phase-1-bis » ou « p1-bis » (avec le butin de raid) et « pre-bis »
+    const pre = tables.filter(t => /pre-?(raid|bis)/i.test(pane(t)));
+    const use = pre.length ? pre : tables.filter(t => !/raid|(phase-?|p)\d-bis/i.test(pane(t))).slice(0, 1);
     if (!use.length) { notes.push('notable:' + t); continue; }
     const cur = slots[m[1]] = slots[m[1]] || [];
     for (const tr of use.flatMap(t => [...t.querySelectorAll('tr')])) {

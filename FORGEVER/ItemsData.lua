@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- WoWSims Forever, tirée des fichiers du jeu). Ne pas modifier à la main.
 -- Champs : emplacement|classe|sous-classe|niveau requis|niveau d'objet|qualité|classes (masque)|faction|
 --          stats|DPS|vitesse|ensemble|unique|date d'ouverture|source
-ns.ITEMS_COUNT = 7894
+ns.ITEMS_COUNT = 7895
 ns.ITEMS_DB = {
   [647] = "16|2|8|52|57|4|||STR=46.3|53.9|3.6||||d:2017:10558:1",
   [720] = "7|4|2|23|28|3|||ARMOR=62,STA=7,STR=8||||||w",
@@ -6914,7 +6914,7 @@ ns.ITEMS_DB = {
   [276745] = "5|4|1|50|55|3|||ARMOR=78,INT=16,SPI=16||||||d:16620:255702:1",
   [276746] = "9|4|2|50|55|3|||AGI=20,ARMOR=138,HIT=10|||2136|||d:16620:255702:1",
   [276754] = "17|4|6|1|55|3|||ARMOR=1898,BLOCKVAL=34,HEAL=18,MP5=3,SPDMG=6,STA=12||||||q:616:92959",
-  [276786] = "13|2|7|60|70|4|||AP=20,CRIT=14,STA=-11|51.6|2.5|||2026-12-09|d:16871:259912:2",
+  [276786] = "13|2|7|60|70|4|||AP=37,CRIT=14,STA=-11|51.6|2.5|||2026-12-09|d:16871:259912:2",
   [276877] = "1|4|1|50|55|3|||ARMOR=64,INT=8,SPSHA=29,STA=12||||||d:1584:9499:1",
   [276879] = "17|4|6|51|56|3|||ARMOR=1930,BLOCKVAL=35,HEAL=18,SPDMG=6,SPI=8,STA=12||||||d:1584:9502:1",
   [276884] = "6|4|1|51|56|3|||ARMOR=35,HEAL=20,SPDMG=7,SPI=14||||||d:1584:9042:1",
@@ -7688,6 +7688,7 @@ ns.ITEMS_DB = {
   [284066] = "17|4|6|59|64|2|||ARMOR=1946,BLOCKVAL=37,HEAL=18,SPDMG=6,SPI=12||||||d:28:1851:0",
   [284067] = "2|4||49|54|2|||CRIT=7,SPI=10||||||d:28:1847:0",
   [284070] = "20|2|19|55|60|2|||STA=11|53.4|1.6||||d:28:1849:0",
+  [284072] = "13|2|4|57|62|3|||INT=11|40.8|2||||d:28:1837:0",
   [284079] = "11|4||60|65|3|||HEAL=16,SPDMG=5,SPI=14,STA=11||||||d:28:1839:0",
   [284086] = "1|4|2|57|62|3|||ARMOR=141,HIT=15,SPI=17,STR=24||||||d:28:1841:0",
   [284091] = "6|4|4|59|64|3|||AGI=11,ARMOR=292,STA=11||||||d:28:1843:0",
@@ -7950,6 +7951,7 @@ ns.ITEMS_NPC = {
   [1732] = "Defias Squallshaper",
   [1754] = "Lord Gregor Lescovar",
   [1763] = "Gilnid",
+  [1837] = "Scarlet Judge",
   [1838] = "Scarlet Interrogator",
   [1839] = "Scarlet High Clerist",
   [1841] = "Scarlet Executioner",
@@ -8618,6 +8620,7 @@ ns.NPC_LOOT = {
   [1732] = "1951",
   [1754] = "1717",
   [1763] = "1156,5199,273297",
+  [1837] = "284072",
   [1838] = "278570",
   [1839] = "284079",
   [1841] = "284086",
@@ -17055,6 +17058,7 @@ ns.ITEMS_NAME = {
   [284066] = "Husk of the Husk",
   [284067] = "Rusted Family Memento",
   [284070] = "Dreadwhisper's Touch",
+  [284072] = "Scarlet Judge's Mace",
   [284079] = "High Clerist's Seal",
   [284086] = "Scarlet Executioner's Guise",
   [284091] = "Scarlet Forgemaster's Bindings",

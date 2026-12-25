@@ -2,6 +2,32 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.14.0
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers et un nouveau module.
+
+### Nouveautés
+- **Enchantements : tes courses en un clic.** Sur chaque pièce, les composants de l'enchantement conseillé et ce que tu as déjà. Un bouton les met dans ta liste de courses, un autre y met tous ceux qui te manquent. <!-- jeu: Enchantements en courses | Les composants de l'enchantement conseillé, dans ta liste de courses en un clic. | Trade_Engraving | gear -->
+- **Courses à l'hôtel des ventes.** Ta liste avec le prix de chaque ligne, le total et l'or qu'il te manque. Un rappel discret te dit combien il reste à acheter, sans rien ouvrir à ta place. <!-- jeu: Courses à l'hôtel des ventes | Ta liste, le prix de chaque ligne et le total, avec un rappel discret. | INV_Misc_Coin_02 | set:ahShopHint | ahShopHint -->
+- **Arcanums : la quête du libram expliquée.** Ce qu'il faut apporter, objet par objet, où le trouver, et l'or que demande le PNJ. <!-- jeu: Quête du libram | Ce qu'il faut apporter pour ton arcanum, et où le trouver. | INV_Misc_Book_11 | gear -->
+- **Artisans de ta guilde.** Ceux qui savent poser l'enchantement, en ligne d'abord. Un clic sur un nom prépare ton message : il ne reste qu'à l'envoyer.
+- **Réglages dans les nouveautés.** Chaque nouveauté s'allume ou s'éteint dans cette fenêtre, et les aides conseillées encore éteintes chez toi y sont proposées.
+- **Module Sacs.** Les sacs rangés, le tri et « Tes objets » forment un module à part, que tu peux décocher.
+- **Enchantements JcJ.** Cou, épaules et main gauche sont conseillés. Le cou ne l'était jamais.
+
+### Améliorations
+- **« Meilleur » dans l'infobulle.** Quand deux objets portent le même nom, la ligne dit d'où vient le meilleur.
+- **Équipement.** Un objet qui demande un métier n'est plus conseillé si tu ne l'as pas, et un objet écarté laisse sa place au choix suivant.
+- **Hôtel des ventes.** Une lecture interrompue n'efface plus les prix ni les bonnes affaires.
+- **Banque de guilde.** Tu choisis les onglets partagés, et un onglet que tu ne vois pas garde ce qu'on en savait.
+- **Meilleur équipement à jour.** Les listes des guides sont relues au 25 décembre.
+
+### Corrections
+- **Banque de guilde.** Une erreur à l'ouverture de la page, après avoir ouvert ta banque, est corrigée.
+- **Sacs pleins.** Sans marchand, un objet de valeur marqué « à vendre » n'est plus proposé à jeter en premier.
+- **Jeu en anglais.** Les maîtres de métier et les bénéfices sont retrouvés.
+- **Carte.** Un seul point quand un banc de poissons et un coffre sont au même endroit.
+
 ## 3.13.0
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers et de nouveaux modules.

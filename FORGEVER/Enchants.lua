@@ -471,7 +471,9 @@ end
 -- ceux en ligne d'abord (25/12/2026, « contacter le membre de la guilde qui peut le réaliser »)
 function ns:EnchantMakers(e)
   if not e then return {} end
-  local _, _, guild = whoKnows(e, recipeOf(e))
+  local me, alts, guild = whoKnows(e, recipeOf(e))
+  -- (toi ou un de tes personnages sait le faire : c'est ce que dit le conseil, pas « demande à la guilde »)
+  if me or #alts > 0 then return {} end
   local okR, roster = pcall(self.GuildRoster, self)
   local byShort = {}
   for full, m in pairs(okR and type(roster) == "table" and roster or {}) do
@@ -506,23 +508,25 @@ function ns:EnchantAskText(e, missing)
 end
 -- Tous les enchantements conseillés qui manquent, dans la liste de courses ; rend combien de recettes ont été ajoutées
 function ns:EnchantsToCraftList()
-  local want = {}
+  local want, skipped = {}, 0
   local ok, adv = pcall(self.EnchantAdvice, self)
   for _, x in ipairs(ok and adv or {}) do
     if x.status == "missing" or x.status == "better" then
       local pick = self:EnchantPick(x)
       local s = pick and self:EnchantRecipeSpell(pick)
-      if s then want[s] = (want[s] or 0) + 1 end
+      if s then want[s] = (want[s] or 0) + 1 elseif pick then skipped = skipped + 1 end
     end
   end
-  local added = 0
+  -- Renvoie : recettes ajoutées ou dont le nombre a monté, recettes voulues en tout, conseils sans recette (quête, objet)
+  local added, total = 0, 0
   for s, n in pairs(want) do
+    total = total + 1
     if self:CraftListGet(s) < n then
-      if self:CraftListGet(s) == 0 then added = added + 1 end
+      added = added + 1
       self:CraftListSet(s, n)
     end
   end
-  return added
+  return added, total, skipped
 end
 
 -- Texte court « comment l'avoir » (une ligne) ; easy = quelqu'un de chez toi le fait ou la recette est simple à avoir

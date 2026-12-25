@@ -2,6 +2,32 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.14.0
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files and a new module.
+
+### New
+- **Enchants: your shopping in one click.** On each piece, the materials of the advised enchant and what you already own. One button adds them to your shopping list, another adds everything you are missing. <!-- game: Enchants to your list | The materials of the advised enchant, in your shopping list in one click. | Trade_Engraving | gear -->
+- **Shopping at the auction house.** Your list with the price of each line, the total and the gold you are short of. A discreet reminder tells you how much is left to buy, without opening anything for you. <!-- game: Shopping at the auction house | Your list, the price of each line and the total, with a discreet reminder. | INV_Misc_Coin_02 | set:ahShopHint | ahShopHint -->
+- **Arcanums: the libram quest explained.** What to bring, item by item, where to find it, and the gold the NPC asks for. <!-- game: Libram quest | What to bring for your arcanum, and where to find it. | INV_Misc_Book_11 | gear -->
+- **Crafters in your guild.** Those who can apply the enchant, online first. A click on a name prepares your message: you only have to send it.
+- **Settings in the what's new window.** Each new feature turns on or off in this window, and the advised helpers that are still off for you are offered there.
+- **Bags module.** Sorted bags, sorting and "Your items" are now a module of their own, which you can untick.
+- **PvP enchants.** Neck, shoulders and off hand are advised. The neck never was.
+
+### Improvements
+- **"Best" in the tooltip.** When two items share the same name, the line says where the best one comes from.
+- **Gear.** An item that requires a profession is no longer advised if you do not have it, and an item you set aside gives way to the next choice.
+- **Auction house.** An interrupted scan no longer erases prices or good deals.
+- **Guild bank.** You choose which tabs are shared, and a tab you cannot see keeps what was known about it.
+- **Best gear up to date.** The guides' lists were re-read on December 25.
+
+### Fixes
+- **Guild bank.** An error when opening the page, after opening your own bank, is fixed.
+- **Full bags.** Without a merchant, a valuable item marked "to sell" is no longer the first one offered for destruction.
+- **English game client.** Profession trainers and profits are found again.
+- **Map.** A single dot when a fishing pool and a chest are in the same place.
+
 ## 3.13.0
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files and new modules.

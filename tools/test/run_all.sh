@@ -29,6 +29,7 @@ fail=0
 # Notes de version : celles du jeu (UpdateNotes.lua) à jour, celles de CurseForge constructibles pour la version du .toc
 "$PY" tools/notes/notes.py lua --check || fail=1
 "$PY" tools/notes/notes.py release > /dev/null || fail=1
+"$PY" tools/test/check_notes_options.py > /dev/null || { echo "ÉCHEC tools/test/check_notes_options.py"; fail=1; }
 # Annonce Discord par le bot après chaque publication (réseau simulé)
 "$PY" tools/test/check_discord_annonce.py > /dev/null || { echo "ÉCHEC tools/test/check_discord_annonce.py"; fail=1; }
 for t in tools/test/test_*.lua; do

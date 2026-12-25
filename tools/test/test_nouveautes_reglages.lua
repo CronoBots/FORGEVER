@@ -12,10 +12,12 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 
 -- Les notes nomment leurs réglages
+local N3130
+for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == "3.13.0" then N3130 = n end end
 local keys = {}
-for _, it in ipairs(ns.UPDATE_NOTES[1].fr) do if it.k then keys[it.k] = it end end
+for _, it in ipairs(N3130.fr) do if it.k then keys[it.k] = it end end
 check("notes : les réglages de la version sont nommés", keys.bagsFull and keys.skullMacro and keys.executeKill and keys.drainKill and true)
-check("même réglage en anglais", (function() for i, it in ipairs(ns.UPDATE_NOTES[1].fr) do if it.k ~= ns.UPDATE_NOTES[1].en[i].k then return false end end return true end)())
+check("même réglage en anglais", (function() for _, n in ipairs(ns.UPDATE_NOTES) do for i, it in ipairs(n.fr) do if it.k ~= n.en[i].k then return false end end end return true end)())
 
 -- Ce qui a droit à un interrupteur
 check("un vrai réglage : interrupteur", ns._NotesSwitchOf({ k = "skullMacro" }) == "skullMacro" and ns._NotesSwitchOf({ o = "set:bagsFull" }) == "bagsFull")
@@ -31,7 +33,7 @@ check("éteindre : lui seul", ns:Confort("drainKill") == false and ns:Confort("d
 
 -- La fenêtre
 ns:SetConfort("skullMacro", false); ns:SetConfort("bagsFull", true); ns:SetConfort("questXP", false)
-ns:ShowUpdateNotes()
+ns:ShowUpdateNotes({ N3130 })
 RunTimers()
 local f = WFOUpdateNotesFrame
 check("fenêtre ouverte", f ~= nil and f:IsShown())
@@ -69,7 +71,7 @@ check("clic : l'aide est allumée et reste dans la liste", ns:Confort("questXP")
 
 -- Tout allumé : plus de ligne de conseils
 for _, it in ipairs(adv) do ns:SetConfort(it.k, true) end
-ns:ShowUpdateNotes(); RunTimers()
+ns:ShowUpdateNotes({ N3130 }); RunTimers()
 check("tout est allumé : pas de ligne de conseils", #f.data.advice == 0 and not (f.toggles.advice and f.toggles.advice:IsShown()), #f.data.advice)
 
 print(fails == 0 and "=== NOUVEAUTÉS : RÉGLAGES OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
