@@ -645,6 +645,29 @@ CLOCK = CLOCK + 60
 check("à l'hôtel des ventes : le tarif vient du jeu", math.abs(ns:AHDepositFor(90001) - 300) < 0.01 and math.abs(ns.db.ahDepRate[3] - 0.3) < 1e-6 and acts() == a9)
 C_AuctionHouse.CalculateCommodityDeposit = function() return nil end
 ns.db.ahDepRate = nil
+-- Ce que vaut le bénéfice (26/12/2026) : rapporté à la mise, concurrence, prix frais, marge fragile
+do
+  local keepT = D.t
+  D.t = time(); ns._ProfitsReset()
+  local p2 = ns:CraftProfits()
+  local helm, toy
+  for _, d in ipairs(p2) do if d.id == 90001 then helm = d elseif d.id == 90004 then toy = d end end
+  check("prix lus à l'instant : bénéfice rapporté à la mise, nombre en vente", helm and helm.pct and helm.pct > 1000 and not helm.old and not helm.thin and helm.rank == 1 and (ns.AHCountInfo == nil or helm.n == 5), helm and (tostring(helm.pct) .. " " .. tostring(helm.rank) .. " " .. tostring(helm.n)))
+  check("revente au marchand, composants frais : sûre aussi, rangée par bénéfice", toy and toy.rank == 1 and p2[1] == helm and p2[2] == toy, toy and toy.rank)
+  -- marge fragile : 230 de composants (2 × 115), vendu 300 au mieux → moins de 10 % ? on règle les prix pour 5 %
+  D.prices[90001], D.prices[90002] = { p = 2000, n = 5 }, { p = 610, n = 50 }; D.t = D.t + 1; ns._ProfitsReset()
+  ns:SetConfort("profitMin", 1)
+  p2 = ns:CraftProfits(); helm = nil
+  for _, d in ipairs(p2) do if d.id == 90001 then helm = d end end
+  check("bénéfice sous 10 % de la mise : marge fragile, rangée après", helm and helm.thin and helm.rank == 2 and helm.pct < 10, helm and (tostring(helm.pct) .. " " .. tostring(helm.g)))
+  ns:SetConfort("profitMin", 100)
+  D.prices[90001], D.prices[90002] = { p = 20000, n = 5 }, { p = 100, n = 50 }
+  D.t = time() - 3 * 86400; ns._ProfitsReset()
+  p2 = ns:CraftProfits(); helm = nil
+  for _, d in ipairs(p2) do if d.id == 90001 then helm = d end end
+  check("prix de trois jours : prix ancien, rangé à la fin", helm and helm.old and helm.rank == 3)
+  D.t = keepT; ns._ProfitsReset()
+end
 -- Une seule offre jamais vue : signalé et rangé à la fin
 D.prices[90001] = { p = 20000, n = 1 }; D.t = D.t + 1
 ps = ns:CraftProfits()

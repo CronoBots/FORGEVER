@@ -125,6 +125,67 @@ local function centered(f)
   if not (ns.isNum(cx) and ns.isNum(ux) and ns.isNum(top) and ns.isNum(utop)) or math.abs(cx - ux) >= SNAP then return nil end
   return top - utop
 end
+-- Deux petites fenêtres au même endroit (vol en cours et file d'attente, 26/12/2026) : celle du dessous descend sous
+-- l'autre tant que les deux sont montrées, puis reprend sa place. La place gardée (celle que le joueur a choisie) ne change
+-- pas. rects : { { top, bottom, left, right } } dans l'ordre de priorité ; renvoie de combien descendre chacune.
+local STACK_GAP = 6
+local function stackShifts(rects)
+  local out, placed = {}, {}
+  for i, r in ipairs(rects) do
+    local shift = 0
+    for _ = 1, #placed + 1 do
+      local hit
+      for _, p in ipairs(placed) do
+        local top, bottom = r.top - shift, r.bottom - shift
+        if r.left < p.right and r.right > p.left and bottom < p.top and top > p.bottom then hit = p; break end
+      end
+      if not hit then break end
+      shift = r.top - (hit.bottom - STACK_GAP)
+    end
+    out[i] = shift
+    placed[#placed + 1] = { top = r.top - shift, bottom = r.bottom - shift, left = r.left, right = r.right }
+  end
+  return out
+end
+ns._StackShifts = stackShifts
+local stackAll, stackBusy, stackAsked = {}, false, false
+local function home(f)
+  local h = f.home
+  f:ClearAllPoints(); f:SetPoint(h[1], UIParent, h[2] or h[1], h[3] or 0, (h[4] or 0) - (rawget(f, "stackShift") or 0))
+end
+local function rectOf(f)
+  local okR, l, b, w, h = pcall(f.GetRect, f)
+  local okS, s = pcall(f.GetEffectiveScale, f)
+  if not (okR and ns.isNum(l) and ns.isNum(b) and ns.isNum(w) and ns.isNum(h)) then return nil end
+  s = okS and ns.isNum(s) and s or 1
+  return { top = (b + h) * s, bottom = b * s, left = l * s, right = (l + w) * s, s = s }
+end
+local function stackNow()
+  stackAsked = false
+  if stackBusy then return end
+  stackBusy = true
+  local shown, rects = {}, {}
+  for _, f in ipairs(stackAll) do
+    if rawget(f, "home") and f:IsShown() and not rawget(f, "dragging") then
+      f.stackShift = 0; home(f)
+      local r = rectOf(f)
+      if r then shown[#shown + 1] = { f = f, r = r } end
+    end
+  end
+  -- (la plus haute garde sa place ; à égalité, la première créée)
+  table.sort(shown, function(a, b) if a.r.top ~= b.r.top then return a.r.top > b.r.top end return a.f.stackN < b.f.stackN end)
+  for i, e in ipairs(shown) do rects[i] = e.r end
+  for i, shift in ipairs(stackShifts(rects)) do
+    if shift > 0 then shown[i].f.stackShift = shift / shown[i].r.s; home(shown[i].f) end
+  end
+  stackBusy = false
+end
+local function stackSoon()
+  if stackAsked or stackBusy then return end
+  stackAsked = true
+  if C_Timer and C_Timer.After then C_Timer.After(0, stackNow) else stackNow() end
+end
+ns._StackWindows = stackNow
 -- at : place de départ { point, x, y } ; sinon en haut de l'écran, y plus bas
 local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
@@ -132,9 +193,9 @@ local function window(name, w, h, y, onClose, at)
   f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
   if ns.Theme and ns.Theme.hud then ns.Theme.hud(f); f.bnet = true end -- (style Battle.net : fond plat, filet d'un pixel)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStart", function(self) self.dragging = true; self:StartMoving() end)
   f:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
+    self:StopMovingOrSizing(); self.dragging = nil; self.stackShift = 0
     local p, _, rp, x, dy = self:GetPoint()
     local top = centered(self)
     if top then
@@ -142,6 +203,7 @@ local function window(name, w, h, y, onClose, at)
       self:ClearAllPoints(); self:SetPoint("TOP", UIParent, "TOP", 0, top)
     end
     places()[name] = { p, rp, x, dy }
+    self.home = { p, rp, x, dy }; stackSoon()
   end)
   f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("TOPRIGHT", -64, -9)
   f.right = fs(f, "medium", 13); f.right:SetPoint("TOPRIGHT", onClose and -30 or -10, -8); f.right:SetJustifyH("RIGHT")
@@ -160,9 +222,13 @@ local function window(name, w, h, y, onClose, at)
   local p = places()[name]
   -- (place gardée avant le recentrage : un peu à côté du milieu, remise au milieu)
   if type(p) == "table" and p[1] == "TOP" and (p[2] or "TOP") == "TOP" and ns.isNum(p[3]) and p[3] ~= 0 and math.abs(p[3]) < SNAP then p[3] = 0 end
-  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) elseif at then f:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
+  if type(p) == "table" and p[1] then f.home = { p[1], p[2] or p[1], p[3] or 0, p[4] or 0 } elseif at then f.home = { at[1], at[1], at[2], at[3] } else f.home = { "TOP", "TOP", 0, y } end
+  f:SetPoint(f.home[1], UIParent, f.home[2], f.home[3], f.home[4])
   f:Hide()
-  f:HookScript("OnShow", function() ns.Motion.Fade(f, 0, 0.2) end)
+  stackAll[#stackAll + 1] = f; f.stackN = #stackAll
+  f:HookScript("OnShow", function() ns.Motion.Fade(f, 0, 0.2); stackSoon() end)
+  f:HookScript("OnHide", stackSoon)
+  f:HookScript("OnSizeChanged", stackSoon)
   return f
 end
 

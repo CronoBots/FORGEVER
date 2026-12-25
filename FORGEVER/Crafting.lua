@@ -274,10 +274,41 @@ end
 -- Fabrications qui rapportent, de la meilleure à la moins bonne (les prix pas sûrs à la fin) : { { kind = "craft", id, g =
 -- bénéfice par objet, p = composants, v = prix de vente, dep, via, unsure, recipe } }. Toutes les recettes connues de tes
 -- personnages ; refait au plus toutes les 20 s, ou après une nouvelle lecture des prix.
+local grade
 local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet, au départ (Réglages › Hôtel des ventes)
 function ns.ProfitMin() return math.max(1, tonumber(ns:Confort("profitMin")) or PROFIT_MIN) end
 local profits = { t = -1e9 }
 function ns._ProfitsReset() profits.t = -1e9 end
+-- Ce que vaut vraiment une fabrication qui rapporte (26/12/2026, « la logique des objets affichés et des prix ») : un gros
+-- bénéfice sur le papier ne dit pas s'il est fiable. Chaque ligne reçoit :
+--   pct   le bénéfice rapporté à ce que coûtent les composants (%) ;
+--   n     combien il y en avait en vente à la dernière lecture (la concurrence), quand on le sait ;
+--   old   un des prix du calcul (l'objet, ou un composant acheté à l'HV) a plus de deux jours ou un âge inconnu ;
+--   thin  marge fragile : moins de 10 % de la mise, une petite baisse du prix de vente l'efface ;
+--   rank  1 = prix frais et vraie marge (ou revente au marchand), 2 = marge fragile, 3 = prix ancien ou pas sûr.
+local PROFIT_OLD, PROFIT_THIN = 2 * 86400, 10
+ns.PROFIT_THIN = PROFIT_THIN
+grade = function(self, d, c)
+  d.pct = c.unit and c.unit > 0 and math.floor(c.margin / c.unit * 100 + 0.5) or nil
+  d.n, d.old, d.thin = nil, false, false
+  local now = time()
+  local function stale(id)
+    local ok, _, t = pcall(self.AHPriceInfo, self, id)
+    return not (ok and ns.isNum(t) and t > 0 and now - t <= PROFIT_OLD)
+  end
+  if not d.via then
+    if stale(d.id) then d.old = true end
+    if ns.AHCountInfo then
+      local ok, n, t = pcall(ns.AHCountInfo, ns, d.id)
+      if ok and ns.isNum(n) and ns.isNum(t) and now - t <= PROFIT_OLD then d.n = n end
+    end
+    d.thin = d.pct ~= nil and d.pct < PROFIT_THIN
+  end
+  for _, l in ipairs(c.lines or {}) do
+    if not d.old and l.cost and l.cost.src == "ah" and stale(l.id) then d.old = true end
+  end
+  d.rank = (d.unsure or d.old) and 3 or d.thin and 2 or 1
+end
 function ns:CraftProfits()
   local now, read, least = GetTime(), self:AHData().t or 0, ns.ProfitMin()
   if profits.list and profits.read == read and profits.least == least and now - profits.t < 20 and now >= profits.t then return profits.list end
@@ -289,12 +320,13 @@ function ns:CraftProfits()
       if ok and c and c.margin and c.margin >= least then
         local d = old[key] or { kind = "craft", id = key } -- (même fiche tant qu'elle rapporte : la ligne choisie le reste)
         d.g, d.p, d.v, d.dep, d.via, d.unsure, d.recipe = math.floor(c.margin), c.unit, c.sale, c.deposit, c.via, c.unsure and true or false, r
+        grade(self, d, c)
         profits.by[key] = d; list[#list + 1] = d
       end
     end
   end
   table.sort(list, function(a, b)
-    if a.unsure ~= b.unsure then return b.unsure end
+    if a.rank ~= b.rank then return a.rank < b.rank end
     if a.g ~= b.g then return a.g > b.g end
     return a.id < b.id
   end)

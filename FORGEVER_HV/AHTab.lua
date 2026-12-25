@@ -735,6 +735,7 @@ local function craftRows(out)
   local list = ns:CraftProfits()
   if #list == 0 then return end
   out[#out + 1] = { head = DEAL.craft[1] .. " (" .. #list .. ")" }
+  S.craftRank = nil
   for i, d in ipairs(list) do
     if i > 60 then break end
     local x, mine, who = dealItem(d), false, nil
@@ -742,8 +743,18 @@ local function craftRows(out)
     local tip = { d.via and "Le marchand paie ce prix : le gain est sûr." or "Prix de vente, moins la commission, le dépôt et les composants.",
       not d.via and "Le jeu te rend le dépôt si l'objet se vend : il est compté ici par prudence." or nil }
     if d.unsure then tip[#tip + 1] = "Une seule offre, jamais vue avant : ce prix n'est pas sûr." end
+    if d.old then tip[#tip + 1] = "Un des prix du calcul a plus de deux jours : relis les prix avant d'acheter." end
+    if d.thin then tip[#tip + 1] = "Marge fragile : une petite baisse du prix de vente efface le bénéfice." end
+    if d.n then tip[#tip + 1] = d.n == 0 and "Aucun en vente à la dernière lecture." or (plural(d.n, "exemplaire") .. " en vente à la dernière lecture.") end
+    -- Sous le bénéfice : ce qui dit s'il est fiable (prix pas sûr, prix ancien, marge fragile), sinon ce qu'il rapporte
+    -- par rapport à la mise, et la concurrence
+    local note = d.unsure and "prix pas sûr" or d.old and "prix ancien" or d.thin and "marge fragile"
+      or d.via and "gain sûr" or ((d.pct and ("+" .. d.pct .. " %") or "par objet") .. (d.n and d.n > 0 and (" · " .. d.n .. " en vente") or ""))
+    local doubt = d.unsure or d.old or d.thin
+    if (d.rank or 1) >= 2 and S.craftRank == 1 then out[#out + 1] = { head = "Moins sûres" } end
+    S.craftRank = d.rank or 1
     out[#out + 1] = row(x, "Composants " .. M(d.p) .. (d.via and " · marchand " or " · HV ") .. M(d.v) .. (not mine and who and (" · par " .. ns.ShortName(who)) or ""),
-      "+" .. M(d.g), d.unsure and "prix pas sûr" or "par objet", d.unsure and GOLD_RGB or GREEN_RGB, function() pick(x) end, nil, tip)
+      "+" .. M(d.g), note, doubt and GOLD_RGB or GREEN_RGB, function() pick(x) end, nil, tip)
   end
 end
 local function dealRows()
@@ -1329,9 +1340,11 @@ function FORM.craft(F, x)
   local d, n = x.craft, qty()
   F.all:SetLabel("+10")
   local cut = d.via and 0 or d.v * ns.AHCutRate()
-  return "Vendu " .. M(d.v * n) .. " · composants " .. M(d.p * n) .. " · bénéfice |cff40ff40+" .. M(d.g * n) .. "|r",
-    d.via and "Le marchand paie ce prix : le gain est sûr." or ("Commission (" .. M(cut * n) .. ") et dépôt (" .. M(d.dep * n) .. ") retirés. Le dépôt t'est rendu si l'objet se vend."),
-    d.unsure and GOLD_RGB or GREEN_RGB, "Acheter les composants", ns.RecipeSpellOfItem(x.id) ~= nil
+  local warn = d.unsure and "Une seule offre, jamais vue avant : ce prix n'est pas sûr." or d.old and "Un des prix du calcul a plus de deux jours : relis les prix avant d'acheter."
+    or d.thin and "Marge fragile : une petite baisse du prix de vente efface le bénéfice." or nil
+  return "Vendu " .. M(d.v * n) .. " · composants " .. M(d.p * n) .. " · bénéfice |cff40ff40+" .. M(d.g * n) .. "|r" .. (d.pct and (" (+" .. d.pct .. " %)") or ""),
+    warn or d.via and "Le marchand paie ce prix : le gain est sûr." or ("Commission (" .. M(cut * n) .. ") et dépôt (" .. M(d.dep * n) .. ") retirés. Le dépôt t'est rendu si l'objet se vend."),
+    (d.unsure or d.old or d.thin) and GOLD_RGB or GREEN_RGB, "Acheter les composants", ns.RecipeSpellOfItem(x.id) ~= nil
 end
 FORM.got = FORM.buy
 function FORM.deals(F, x, gold) return FORM[x.craft and "craft" or "buy"](F, x, gold) end
