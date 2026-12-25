@@ -226,15 +226,19 @@ do
   end
   local cur = io.open("FORGEVER/FORGEVER.toc"):read("a")
   local curV = cur:match("## Version: *([%d%.]+)")
-  local tags = io.popen("git tag --list v* --sort=-v:refname 2>nul")
+  -- (« nul » sous Linux serait un vrai fichier, au nom refusé par Windows)
+  local vide = package.config:sub(1, 1) == "\\" and "nul" or "/dev/null"
+  -- (publication en cours, release.yml : l'étiquette de cette version peut déjà exister sans qu'elle soit publiée)
+  local aPublier = os.getenv("VERSION_A_PUBLIER") == "1"
+  local tags = io.popen("git tag --list \"v*\" --sort=-v:refname 2>" .. vide)
   local prev, published = nil, false
   for tg in (tags and tags:read("a") or ""):gmatch("[^\r\n]+") do
     -- (version du .toc déjà publiée : les fichiers ajoutés depuis iront dans la suivante, vérifiés quand elle sera prête)
-    if tg == "v" .. curV then published = true end
+    if tg == "v" .. curV and not aPublier then published = true end
     if tg ~= "v" .. curV and not prev then prev = not published and tg or false end
   end
   if tags then tags:close() end
-  local old = prev and io.popen("git show " .. prev .. ":FORGEVER/FORGEVER.toc 2>nul")
+  local old = prev and io.popen("git show " .. prev .. ":FORGEVER/FORGEVER.toc 2>" .. vide)
   local oldTxt = old and old:read("a") or ""
   if old then old:close() end
   if oldTxt ~= "" then

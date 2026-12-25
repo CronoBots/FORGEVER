@@ -176,7 +176,7 @@ function ns:BuildSequence(build, trees)
   -- gardés en cache) pointent vers l'arbre lu à ce moment-là, dont les rangs ne bougent plus
   local byKey = {}
   for _, t in ipairs(trees) do for _, e in ipairs(t.talents) do byKey[t.tab .. ":" .. tostring(e.index)] = { t = t, e = e } end end
-  local ranks, seq, missing = {}, {}, {}
+  local ranks, seq, missing, late = {}, {}, {}, {}
   local function rankOf(_, e) return ranks[e] or 0 end
   local function legal(x, r)
     local e = x.e
@@ -218,11 +218,13 @@ function ns:BuildSequence(build, trees)
         end
       end
       if not done then
-        for _, p in ipairs(pending) do missing[p.x.e.name .. " (ordre impossible)"] = true end
+        for _, p in ipairs(pending) do late[#late + 1] = p end
         break
       end
     end
   end
+  -- Point impossible à une étape mais posé à une suivante (talent réduit par le jeu, guerrier Protection) : rien ne manque
+  for _, p in ipairs(late) do if (ranks[p.x.e] or 0) < p.r then missing[p.x.e.name .. " (ordre impossible)"] = true end end
   return seq, missing
 end
 

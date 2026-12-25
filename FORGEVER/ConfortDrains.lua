@@ -338,9 +338,17 @@ ns.ConfortEvent("drainPreview", { "UNIT_COMBAT" }, function(_, unit, action, fla
   if secret(unit) or type(unit) ~= "string" or not solo() then return end
   if unit == "target" or unit:find("^nameplate") then hit(unit, action, flag, amount, school) end
 end)
+-- Débuffs posés ou retirés sur la cible et les barres de nom : cadre à part, car ns.ConfortEvent n'écoute UNIT_AURA que pour
+-- le joueur (le sort encore en vol au moment du lancer n'était jamais vu arriver). Écouté seulement option allumée.
+local auras = CreateFrame("Frame")
+auras:SetScript("OnEvent", function(_, _, unit)
+  if not on or secret(unit) or type(unit) ~= "string" then return end
+  if unit == "target" or unit:find("^nameplate") then look(unit) end
+end)
 ns.ConfortWhen("drainKill", function() if on then refresh() end end)
 ns.ConfortWhen("drainPreview", function(v)
   on = v and true or false
+  if on then auras:RegisterEvent("UNIT_AURA") else auras:UnregisterEvent("UNIT_AURA") end
   if not on then
     for unit in pairs(looks) do hide(unit) end
     casts = {}
@@ -353,7 +361,7 @@ ns.ConfortWhen("drainPreview", function(v)
     if u then look(u) end
   end
 end)
-ns.ConfortEvent("drainPreview", { "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_STOP", "NAME_PLATE_UNIT_ADDED",
+ns.ConfortEvent("drainPreview", { "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_STOP", "NAME_PLATE_UNIT_ADDED",
   "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED" }, function(event, unit, _, id)
   if event == "PLAYER_TARGET_CHANGED" then
     local u = targetPlate()

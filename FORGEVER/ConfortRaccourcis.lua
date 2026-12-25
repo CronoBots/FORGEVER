@@ -64,7 +64,20 @@ local NAMES = {
   { "BOOKS", "Livres de bibliothèque", "Library books" },
   { "PETS", "Familiers", "Pets" },
 }
-for _, n in ipairs(NAMES) do _G["BINDING_NAME_FORGEVER_" .. n[1]] = ns.FrEn(n[2], n[3]) end
+-- Touches nommées par d'autres fichiers à leur chargement (FicheObjet, TriObjets, ConfortRepas, ConfortDesenchant)
+local OTHERS = {
+  { "FORGEVER_ITEM", "Fiche de l'objet survolé", "Sheet of the hovered item" },
+  { "FORGEVER_REVIEW", "Tes objets, par ce qu'il y a à en faire", "Your items, by what to do with them" },
+  { "FORGEVER_FOOD", "Manger et boire (liste sous la souris)", "Eat and drink (list at the mouse)" },
+  { "CLICK FORGEVERDesenchanter:LeftButton", "Désenchanter l'objet prêt (fenêtre ouverte)", "Disenchant the ready item (window open)" },
+}
+-- Au chargement, puis de nouveau quand la langue est choisie (ns.SetLanguage, Core.lua) : les fichiers sont lus avant, et
+-- les touches restaient en français dans un jeu en anglais
+function ns.BindingNames()
+  for _, n in ipairs(NAMES) do _G["BINDING_NAME_FORGEVER_" .. n[1]] = ns.FrEn(n[2], n[3]) end
+  for _, n in ipairs(OTHERS) do _G["BINDING_NAME_" .. n[1]] = ns.FrEn(n[2], n[3]) end
+end
+ns.BindingNames()
 
 -- /rl
 SLASH_FORGEVERRELOAD1 = "/rl"
@@ -303,12 +316,43 @@ local function shareable(k)
   local r = ns.ConfortRow(k)
   return r and not r.cvar and not r.get and not r.opt and r.kind ~= "action" and r.kind ~= "info" and r.kind ~= "text"
 end
+-- Contenu des places et des listes : une valeur du mauvais type (texte retouché) arrêtait le démarrage de l'addon, et
+-- restait dans la sauvegarde
+local POINT = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+local function typed(v, t) return v == nil or type(v) == t end
+local function each(t, ok)
+  if t == nil then return true end
+  if type(t) ~= "table" then return false end
+  for _, x in pairs(t) do if not ok(x) then return false end end
+  return true
+end
+local function spotOk(p, rp, x, y) return (p == nil or POINT[p] == true) and (rp == nil or POINT[rp] == true) and typed(x, "number") and typed(y, "number") end
+local function pairOk(v) return type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" end
+local function placeOk(v) return type(v) == "table" and spotOk(v[1], v[2], v[3], v[4]) end
+local function angleOk(v) return typed(v.angle, "number") end
+local INSIDE = { minimap = angleOk, minimapGuild = angleOk, minimapBar = angleOk,
+  hubPos = function(v) return placeOk(v) and v[1] ~= nil and v[2] ~= nil and v[3] ~= nil and v[4] ~= nil end,
+  lootToastPos = pairOk,
+  petTeachPos = function(v) return v.p ~= nil and v.rp ~= nil and v.x ~= nil and v.y ~= nil and spotOk(v.p, v.rp, v.x, v.y) end,
+  dungeonWin = function(v) return spotOk(v.p, v.rp, v.x, v.y) end,
+  confortPos = function(v) return each(v, placeOk) end,
+  confortWin = function(v) return each(v.pos, pairOk) and each(v.scale, function(x) return type(x) == "number" and x > 0 end) end,
+  toolBar = function(v) return (v.pos == nil or pairOk(v.pos)) and typed(v.items, "table") and typed(v.order, "table") end,
+  navOrder = function(v) return each(v, function(x) return type(x) == "table" end) end,
+}
 -- Disposition reçue : le thème et la couleur sont des mots, la taille un nombre, le reste des tables
 local function layoutOk(k, v)
   if k == "skin" or k == "accent" then return type(v) == "string" and #v <= 32 end
   if k == "hubHeight" then return type(v) == "number" and v >= 680 and v <= 1200 end
   if k == "hubScale" then return type(v) == "number" and v >= 0.5 and v <= 2 end
-  return type(v) == "table"
+  return type(v) == "table" and (not INSIDE[k] or INSIDE[k](v))
+end
+-- Réglage du confort reçu : du même type que sa valeur de départ, ou l'un de ses choix (« automatique », ou une ville)
+local function confortOk(k, v)
+  local r = ns.ConfortRow(k)
+  if r.def == nil or type(r.def) == type(v) then return true end
+  for _, o in ipairs(type(r.options) == "table" and r.options or {}) do if o == v or (type(o) == "table" and o[1] == v) then return true end end
+  return false
 end
 -- Partages avec la guilde : chacun décide des siens. Ni donnés, ni repris avec les réglages d'un autre joueur
 local OWN = { mapShare = true, recordShare = true, guildBankShare = true, ahShare = true, shareErrors = true }
@@ -345,7 +389,7 @@ function ns.ParseSettings(text)
     local val = v and dec(v)
     if val ~= nil and kind == "l" then
       if IS_LAYOUT[k] and layoutOk(k, val) then out.layout = out.layout or {}; out.layout[k] = val end
-    elseif val ~= nil and ((kind == "c" and shareable(k)) or (kind == "o" and def[k] ~= nil and not OWN[k] and type(def[k]) == type(val))) then
+    elseif val ~= nil and ((kind == "c" and shareable(k) and confortOk(k, val)) or (kind == "o" and def[k] ~= nil and not OWN[k] and type(def[k]) == type(val))) then
       out[#out + 1] = { kind, k, val }
     end
   end

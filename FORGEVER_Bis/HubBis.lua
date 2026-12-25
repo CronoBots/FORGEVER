@@ -265,6 +265,13 @@ local function drawSlot(c, _, d, w, h)
       if e.sim then pre = FrEn("set simulé", "simulated set") .. " · " .. pre end
       -- (trop long : la forme la plus longue qui tient ; la provenance entière est alors au survol)
       local subs = ns._BisSubs(kind, place)
+      -- Récompense JcJ : le rang qu'il faut (orange : pas encore le tien, 25/12/2026)
+      local need = ns:PvPRankRequired(e.d)
+      if need > 0 then
+        local col = own and (need > ns:PvPRank() and "|cffffa64d" or "|cff40ff40")
+        local ask = " · " .. (col or "") .. FrEn("rang ", "rank ") .. need .. (col and "|r" or "")
+        for i2, t in ipairs(subs) do subs[i2] = t .. ask end
+      end
       for i2, sub in ipairs(subs) do
         b.sub:SetText(pre .. sub)
         b.from = i2 > 1 and subs[1] or false

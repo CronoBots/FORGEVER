@@ -69,3 +69,8 @@ ROLL_LINK = BAGS[0][2]; FireEvent("START_LOOT_ROLL", 1)
 ns:InitMinimap(); WFOMinimapButton._scripts.OnEnter(WFOMinimapButton)
 print("vendre (8309 protégé par set) :", #ns:JunkItems())
 for _, m in ipairs(CHAT) do print("CHAT", (m:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""))) end
+assert(report:find("%S"), "ÉCHEC rapport vide")
+assert(tip.lines > 0, "ÉCHEC infobulle vide")
+assert(CharacterHeadSlot.WFOEnchBox and CharacterHeadSlot.WFOEnchBox._shown, "ÉCHEC repère d'enchantement de la tête")
+assert(not ns:BuildReport():find("Jambes : |c"), "ÉCHEC emplacement verrouillé encore conseillé")
+print("OK chasseur : rapport, infobulle, repères, verrou")

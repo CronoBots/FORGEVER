@@ -295,7 +295,18 @@ local function vignettes()
     local r = id and ns.RareOf(id)
     if r and not (told["v" .. id] and clock() - told["v" .. id] < 30) then
       told["v" .. id] = clock()
-      mark(r, v.isDead == true, nil, nil, nil, v.objectGUID)
+      -- (à la place de la marque, quand le jeu la donne ; sinon la tienne)
+      local map, x, y = (myPlace())
+      if map and V.GetVignettePosition then
+        local ok3, p = pcall(V.GetVignettePosition, g, map)
+        if ok3 and type(p) == "table" then
+          x, y = p.x, p.y
+          if p.GetXY then x, y = p:GetXY() end
+        end
+      end
+      if num(x) and num(y) and x > 0 and x <= 1 and y > 0 and y <= 1 then x, y = math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
+      else map, x, y = nil, nil, nil end
+      mark(r, v.isDead == true, map, x, y, v.objectGUID)
       if v.isDead ~= true then announce(r) end
     end
   end
@@ -492,7 +503,12 @@ local function refresh()
   ensureDots()
 end
 ns._RareOn = function() return listening end -- (tests)
-for _, k in ipairs({ "rareAlert", "rareDots", "rareChests" }) do ns.ConfortWhen(k, function() refresh() end) end
+for _, k in ipairs({ "rareAlert", "rareDots", "rareChests" }) do
+  ns.ConfortWhen(k, function(on)
+    if k == "rareDots" and not on then only = nil end -- (points coupés : le rare montré depuis sa fiche s'efface aussi)
+    refresh()
+  end)
+end
 local start = CreateFrame("Frame")
 start:RegisterEvent("PLAYER_LOGIN")
 start:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); C_Timer.After(3, refresh) end)

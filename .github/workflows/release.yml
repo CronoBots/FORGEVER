@@ -1,6 +1,6 @@
 # Publication automatique sur CurseForge (et en release GitHub), sans aucun geste manuel :
 # - dès qu'un commit sur main change « ## Version » dans FORGEVER.toc, l'étiquette vX.Y.Z est créée ici
-#   puis le zip est construit et envoyé ;
+#   une fois les tests passés, puis le zip est construit et envoyé ;
 # - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi.
 # Verrou : rien n'est publié tant que la variable du dépôt CF_PUBLISH ne vaut pas « true »
 # (Settings > Secrets and variables > Actions > Variables). Elle reste absente tant que CurseForge n'a pas validé le projet.
@@ -43,6 +43,7 @@ jobs:
           CF_PUBLISH_SECRET: ${{ secrets.CF_PUBLISH }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_TODAY: ${{ inputs.force_today }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' FORGEVER/FORGEVER.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
@@ -82,12 +83,11 @@ jobs:
             stop "Une version a déjà été publiée aujourd'hui ($(TZ=Europe/Paris date -d "$last" '+%d/%m à %H:%M'), heure de Paris) : au plus une publication par jour. Demain, relance ce workflow (Actions > Publication CurseForge > Run workflow) pour publier v$v."
             fi
           fi
-          # Nouvelle version poussée sur main : étiquette légère sur ce commit (une étiquette annotée plus récente que
-          # le commit est ignorée par le packager)
-          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            git tag -f "v$v"
-            git push -f origin "v$v"
-          fi
+          # Sans la clé, le packager saute CurseForge sans erreur, puis crée la release : version notée publiée, et annoncée
+          if [ -z "$CF_API_KEY" ]; then echo "::error::Secret CF_API_KEY absent : v$v ne peut pas partir sur CurseForge."; exit 1; fi
+          # Commit de l'étiquette vX.Y.Z chez GitHub avant les tests (vide si elle n'existe pas) : voir « Étiquette de la version »
+          echo "tag_avant=$(git ls-remote origin "refs/tags/v$v" "refs/tags/v$v^{}" | tail -1 | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Listes des guides relues depuis 3 jours au plus (sinon rien n'est publié)
@@ -100,6 +100,8 @@ jobs:
 
       - name: Tests (rien n'est publié si un seul échoue, cohérence de l'infobulle comprise)
         if: steps.gate.outputs.publish == 'true'
+        env:
+          VERSION_A_PUBLIER: "1"   # test_update_notes.lua : l'étiquette de cette version ne veut pas dire « déjà publiée »
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq liblua5.4-0 >/dev/null
           bash tools/test/run_all.sh
@@ -111,7 +113,26 @@ jobs:
           # date de Paris et version du jeu. Une version sans ses notes dans les deux langues n'est pas publiée.
           python3 tools/notes/notes.py release --date "$(TZ=Europe/Paris date +%F)" > RELEASE_NOTES.md
 
+      # Nouvelle version poussée sur main : étiquette légère sur ce commit (une étiquette annotée plus récente que
+      # le commit est ignorée par le packager). Après les tests : un commit cassé ne garde pas l'étiquette de la version.
+      - name: Étiquette de la version
+        if: steps.gate.outputs.publish == 'true' && github.ref_type == 'branch'
+        env:
+          V: ${{ steps.gate.outputs.version }}
+          TAG_AVANT: ${{ steps.gate.outputs.tag_avant }}
+        run: |
+          git tag -f "v$V"
+          distant=$(git ls-remote origin "refs/tags/v$V" "refs/tags/v$V^{}" | tail -1 | cut -f1)
+          if [ "$distant" = "$GITHUB_SHA" ]; then
+            echo "v$V est déjà sur ce commit."
+          elif [ "$distant" = "$TAG_AVANT" ]; then
+            git push -f origin "refs/tags/v$V"
+          else
+            echo "::error::L'étiquette v$V a été posée sur un autre commit pendant les tests : rien n'est publié par ce passage."; exit 1
+          fi
+
       - name: Empaqueter et publier
+        id: packager
         if: steps.gate.outputs.publish == 'true'
         uses: BigWigsMods/packager@v2
         # Nom court : FORGEVER-v3.9.5.zip, affiché « v3.9.5 » (par défaut le packager ajoutait « -forever » aux deux,
@@ -121,3 +142,18 @@ jobs:
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Échec de l'envoi (à vérifier avant de relancer)
+        if: failure() && steps.packager.outcome == 'failure'
+        run: echo "::error::Le zip est peut-être déjà sur CurseForge (envoyé avant la release GitHub). Regarde la liste des fichiers sur CurseForge avant de relancer, sinon la version peut y être deux fois."
+
+      # Sur un simple envoi de main, le packager s'arrête sans rien envoyer quand une étiquette est sur le commit
+      - name: La version est-elle partie ?
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ steps.gate.outputs.version }}
+        run: |
+          code=$(gh api -i "repos/$GITHUB_REPOSITORY/releases/tags/v$V" 2>/dev/null | head -1 | awk '{print $2}')
+          if [ "$code" = "200" ]; then echo "Release v$V présente."; exit 0; fi
+          echo "::warning::Pas de release v$V vue à la fin de ce passage (réponse ${code:-aucune}) : la version n'est sans doute pas partie. Si l'étiquette v$V a été poussée à la main, son propre passage la publie ; sinon : Actions > Publication CurseForge > Run workflow."

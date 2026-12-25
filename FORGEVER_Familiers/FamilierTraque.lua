@@ -44,7 +44,7 @@ function ns.PetRespawnText(b)
   return span(b.back[1]) .. ns.FrEn(" à ", " to ") .. span(b.back[2])
 end
 local function day(t)
-  local a, b = date("%d/%m", t), date("%d/%m", clock())
+  local a, b = date(ns.FrEn("%d/%m", "%m/%d"), t), date(ns.FrEn("%d/%m", "%m/%d"), clock())
   return (a ~= b and a .. " " or "") .. date("%H:%M", t)
 end
 function ns.PetSeenText(s)

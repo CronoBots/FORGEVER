@@ -35,9 +35,17 @@ for _, class in ipairs({ "WARRIOR" }) do
     if sum < 51 then reduced = reduced + 1 end
   end
   print(n .. " builds gardés, " .. reduced .. " réduits ; écartés : " .. table.concat(ns.db.talentBuildsRejected or {}, " ; "))
-  -- Protection JcJ : sans ces 2 points, Heurt de bouclier n'est plus atteint ; ce build-là n'est plus jouable tel quel
+  -- Protection JcJ : un palier manque aux étapes basses, mais tous les points sont posés à l'étape 60 (25/12/2026)
   local r = ns.db.talentBuildsRejected or {}
-  assert(#r == 1 and r[1]:find("^protection%-pvp "), "seul le build de protection JcJ est écarté")
+  assert(#r == 0, "aucun build écarté")
+  for _, b in ipairs(ns:FdbBuilds(trees)) do
+    local seq, missing = ns:BuildSequence(b, trees)
+    local sum, set = 0, {}
+    for _, x in ipairs(b.steps[60]) do sum = sum + x.rank end
+    for _, x in ipairs(seq) do set[x.e] = x.rank end
+    assert(#seq == sum and next(missing) == nil, b.key .. " : tous les points posés")
+    for _, x in ipairs(b.steps[60]) do assert(set[x.e] == x.rank, b.key .. " : " .. x.e.name) end
+  end
   assert(reduced > 0 and over == 0, "rangs ramenés au maximum du jeu")
   -- Arbre trop changé : 4 points en trop, build écarté
   local t = { { tab = 1, talents = { { tier = 1, column = 1, max = 1, name = "A" }, { tier = 1, column = 2, max = 5, name = "B" } } } }

@@ -7,6 +7,7 @@ local ADDON, ns = ...
 -- Écrit d'après la documentation et la fenêtre de Blizzard (Blizzard_AuctionHouseUI).
 
 local scanning = false
+local upEpoch = 0 -- prix lu à l'unité, offre à toi résolue : la liste des améliorations en vente est à refaire
 local ahFrame = CreateFrame("Frame")
 
 -- Hôtels des ventes neutres (Baie-du-Butin, Gadgetzan, Long-Guet) : d'autres offres que celles de ton camp, et une commission
@@ -143,15 +144,16 @@ end
 -- Après une lecture complète, par paquets (des milliers d'objets : d'un seul coup, le jeu marquait un arrêt).
 -- Rend une fonction à rappeler jusqu'à ce qu'elle dise vrai ; many : objets à traiter cette fois.
 -- low : prix de variantes lus par cette lecture ({ [objet] = { [suffixe] = prix } }), rangés d'abord, un objet à la fois
-local function historyWork(data, low)
+-- only : les seuls prix lus par une lecture interrompue (les autres, plus vieux, n'entrent pas dans la journée)
+local function historyWork(data, low, only)
   data.hist = data.hist or {}
   local day, ids, i = math.floor(time() / 86400), {}, 0
   local chart = charting()
   local keep = chart and CHART_DAYS or HIST_DAYS
   if not chart then data.today = nil end
-  for id in pairs(data.prices) do ids[#ids + 1] = id end
+  for id in pairs(only or data.prices) do ids[#ids + 1] = id end
   local sold = #ids
-  for id in pairs(data.hist) do if not data.prices[id] then ids[#ids + 1] = id end end
+  for id in pairs(data.hist) do if not (only or data.prices)[id] then ids[#ids + 1] = id end end
   local vids, k = {}, 0
   for id in pairs(low or {}) do vids[#vids + 1] = id end
   return function(many)
@@ -163,8 +165,9 @@ local function historyWork(data, low)
       i = i + 1
       local id = ids[i]
       if not id then return true end
-      local p = data.prices[id]
-      if p then
+      local p = (only or data.prices)[id]
+      if p and p.own then -- (peut-être ton prix : noté par ownResolved, une fois celui des autres connu)
+      elseif p then
         noteDay(data, id, p.p, keep)
         if chart then noteHour(data, id, p.p) end
       elseif i > sold then
@@ -182,9 +185,9 @@ end
 ns._AHHistoryWork = historyWork -- (tests)
 
 -- Prix habituel (celui du milieu des jours précédents, sans aujourd'hui : une offre folle ne le fausse pas), nombre de
--- jours, prix le plus bas vu
-function ns:AHHistory(id)
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+-- jours, prix le plus bas vu ; data : les prix d'un autre hôtel des ventes que celui du moment
+function ns:AHHistory(id, data)
+  data = data or self.db and self.db.ah and self.db.ah[realmKey()]
   local h = data and data.hist and data.hist[id]
   if not h then return nil end
   local today = math.floor(time() / 86400)
@@ -348,8 +351,8 @@ end
 -- Rangement après une lecture complète : historique, oubli des vieux prix, envoi à la guilde, un peu par image.
 -- Déconnexion avant la fin : l'historique est terminé d'un coup (la sauvegarde s'écrit juste après).
 local tidying, HIST_STEP = nil, 500
-local function tidy(data, share, low)
-  local work = historyWork(data, low)
+local function tidy(data, share, low, only)
+  local work = historyWork(data, low, only)
   tidying = work
   local function step()
     if tidying ~= work then return end
@@ -380,39 +383,52 @@ function ns._AHSayRecipes()
       or ns.FrEn("Une recette que tu ne connais pas est en vente.", "A recipe you don't know is on sale."))
   end
 end
-local function finish(data, count, rows, low)
+-- complete : tout l'hôtel des ventes a été lu (faux : fenêtre fermée ou jeu muet en route) ; cut : sa commission
+local function finish(data, count, rows, low, complete, cut)
   if not scanning then return end
   scanning = false
   if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(ns._AHSayRecipes) end) end
   -- Résultat partiel (autre recherche faite pendant le scan, catégorie filtrée…) : on fusionne avec
   -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
-  -- Fusion seulement avec un scan complet de moins d'un jour (son heure ne bouge pas lors d'une fusion)
+  -- Lecture complète mais courte : fusion seulement avec un scan complet de moins d'un jour. Lecture interrompue : fusion
+  -- toujours. L'heure des anciens prix ne bouge pas : seuls ceux qui viennent d'être lus sont datés de maintenant.
   local prev, prevN, prevT = data._prev, data.n or 0, data.fullT or 0
-  if count == 0 and prev and next(prev) then
+  local had = prev and next(prev) ~= nil
+  if count == 0 and had then
     -- Aucune offre lue (hôtel des ventes refermé avant la réponse, serveur muet) : les prix d'avant, à leur date
     restorePrev(data)
   else
-    if prev and prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400 then
+    local only
+    if had and (not complete or prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400) then
+      only, data.reagents = {}, data.reagents or {}
+      for id, p in pairs(data.prices) do
+        -- (peut-être le tien : le prix d'avant reste)
+        if p.own then data.prices[id] = prev[id]
+        else only[id] = p; data.reagents[id] = { p = p.p, t = time() } end
+      end
       restorePrev(data)
-      count = prevN
-    else
-      data.n, data.fullT = count, time()
+      if complete then count = prevN end
+      upEpoch = upEpoch + 1
+    elseif complete then
+      data.n, data.fullT, data.t = count, time(), time()
+    elseif count > 0 then
+      data.t = time() -- (première lecture, interrompue : rien à garder d'avant)
     end
     data._prev = nil
-    data.t = time()
-    tidy(data, count > 0, low) -- puis prix envoyés à la guilde (GuildAH.lua)
+    tidy(data, count > 0, low, only) -- puis prix envoyés à la guilde (GuildAH.lua)
   end
   ahFrame:UnregisterAllEvents()
   ahFrame:SetScript("OnUpdate", nil)
   ahFrame:SetScript("OnEvent", nil) -- (elle tenait la liste de toutes les offres en mémoire : 10 Mo)
-  ns.ahStatus = string.format("Lecture terminée : %d offres", count)
+  ns.ahStatus = complete and string.format("Lecture terminée : %d offres", count)
+    or string.format(ns.FrEn("Lecture interrompue : %d offres lues", "Reading interrupted: %d listings read"), count)
   if ns.BagPricesSoon then ns.BagPricesSoon() end
   ns:InvalidateCaches("bags")
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
   -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
   if ns.RefreshHub then ns:RefreshHub("ah") end
-  if count > 0 and rows and #rows > 0 then ns:AHFindDeals(rows) end
-  if count > 0 then ns:AHOwnCheck(rows) end
+  if count > 0 and rows and #rows > 0 then ns:AHFindDeals(rows, data, cut) end
+  if count > 0 then ns:AHOwnCheck(rows, data) end
 end
 
 -- Tes propres enchères ne comptent pas dans « le prix le plus bas » : la liste du jeu ne dit que « une des tiennes est
@@ -421,8 +437,8 @@ end
 -- écarte les offres dont tu es le vendeur.
 local OWN_MAX = 20
 local ownResolved -- (plus bas, avec les prix lus en passant)
-function ns:AHOwnCheck(rows)
-  local data, n = self:AHData(), 0
+function ns:AHOwnCheck(rows, from)
+  local data, n = from or self:AHData(), 0
   for _, r in ipairs(rows or {}) do
     local p = r.own and r.suf == 0 and data.prices[r.id]
     if p and p.own and n < OWN_MAX then
@@ -446,12 +462,12 @@ local DEAL_PCT = 0.75     -- 25 % au moins sous le prix habituel
 local DEAL_ORDER = { vendor = 1, dis = 2, market = 3 }
 local DEAL_MAX = 100      -- par sorte
 -- Prix au-dessus duquel l'affaire n'en est plus une
-local function dealLimit(kind, value)
-  if kind == "vendor" then return value - 1 elseif kind == "dis" then return value * (1 - ns.AHCutRate()) * 0.9 end
+local function dealLimit(kind, value, cut)
+  if kind == "vendor" then return value - 1 elseif kind == "dis" then return value * (1 - (cut or ns.AHCutRate())) * 0.9 end
   return value * DEAL_PCT
 end
 -- Une ligne : l'affaire trouvée, faux s'il n'y en a pas, nil si le jeu n'a pas encore chargé l'objet
-local function dealOf(r, enchanter)
+local function dealOf(r, enchanter, data, cut)
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local ok, name, _, quality, _, _, _, _, _, _, _, sell = pcall(GetInfo, r.id)
   if not (ok and name) then
@@ -465,15 +481,15 @@ local function dealOf(r, enchanter)
   local best
   if enchanter and ns.isNum(quality) and quality >= 2 and quality <= 4 and ns.DisenchantOf then
     local value, missing = ns:DisenchantOf(r.id)
-    if value and not missing and r.p <= dealLimit("dis", value) then
-      local gain = value * (1 - ns.AHCutRate()) - r.p
+    if value and not missing and r.p <= dealLimit("dis", value, cut) then
+      local gain = value * (1 - cut) - r.p
       if gain >= ns.AH_DEAL_MIN then best = deal("dis", value, gain) end
     end
   end
   if r.suf == 0 then
-    local usual, days = ns:AHHistory(r.id)
+    local usual, days = ns:AHHistory(r.id, data)
     if usual and days >= 3 and r.p <= dealLimit("market", usual) then
-      local gain = usual * (1 - ns.AHCutRate()) - r.p
+      local gain = usual * (1 - cut) - r.p
       if gain >= ns.AH_DEAL_MIN and not (best and best.g >= gain) then best = deal("market", usual, gain) end
     end
   end
@@ -482,7 +498,9 @@ end
 local dealRun, dealing = 0, false
 function ns:AHFindingDeals() return dealing end
 -- Par petits paquets, pour ne pas figer le jeu ; les objets que le jeu n'a pas encore en mémoire sont repris ensuite
-function ns:AHFindDeals(rows)
+-- data, cut : les prix et la commission de l'hôtel des ventes qui a été lu (sa fenêtre peut se fermer avant la fin)
+function ns:AHFindDeals(rows, data, cut)
+  data, cut = data or self:AHData(), cut or ns.AHCutRate()
   dealRun = dealRun + 1
   local run, found, pass = dealRun, {}, 0
   local okR, ranks = pcall(self.MyProfessionRanks or function() return {} end, self)
@@ -501,14 +519,14 @@ function ns:AHFindDeals(rows)
       n[d.kind] = n[d.kind] + 1
       if n[d.kind] <= DEAL_MAX then list[#list + 1] = d end
     end
-    self:AHData().deals = { t = time(), list = list }
+    data.deals = { t = time(), list = list }
     if ns._AHSeen then ns._AHSeen("deals") end
   end
   step = function(list, i, left)
     if run ~= dealRun then return end
     local stop = math.min(i + 199, #list)
     for j = i, stop do
-      local ok, d = pcall(dealOf, list[j], enchanter)
+      local ok, d = pcall(dealOf, list[j], enchanter, data, cut)
       if ok and d == nil then left[#left + 1] = list[j] elseif ok and d then found[#found + 1] = d end
     end
     if stop < #list then C_Timer.After(0.02, function() step(list, stop + 1, left) end) return end
@@ -633,7 +651,6 @@ end
 ns._AHVariantPrice = variantPrice
 -- Prix d'un objet lu à l'instant, hors lecture complète (une recherche, une fiche ouverte à l'hôtel des ventes)
 local dirty = false
-local upEpoch = 0 -- prix lu à l'unité, offre à toi résolue : la liste des améliorations en vente est à refaire
 -- Ce qui est en vente, palier par palier (les offres des autres vendeurs, de la moins chère à la plus chère) : acheter
 -- beaucoup d'un objet fait monter son prix (calculateur de faveurs, Caisses.lua). Gardé sous la forme courte
 -- « heure|prix:nombre,prix:nombre… », 40 paliers au plus, pour les seuls objets dont les offres ont été lues.
@@ -659,7 +676,8 @@ function ns:AHDepth(id)
   local raw = data and data.depth and data.depth[id]
   local t, rest = tostring(raw or ""):match("^(%d+)|(.*)$")
   t = tonumber(t)
-  if not t or t < time() - KEEP then return nil end
+  -- (plus vieux que la dernière lecture complète : le prix du jour est plus juste)
+  if not t or t < math.max(time() - KEEP, data.fullT or 0) then return nil end
   local out = {}
   for p, n in rest:gmatch("(%d+):(%d+)") do out[#out + 1] = { p = tonumber(p), n = tonumber(n) } end
   return out, t
@@ -689,7 +707,11 @@ ownResolved = function(id, offers)
   if not (p and p.own) then return end
   local low
   for _, o in ipairs(offers) do if o.n - (o.mine or 0) > 0 then low = o.p break end end
-  if low then data.prices[id] = { p = low, n = p.n } else data.prices[id] = nil end
+  if low then
+    data.prices[id] = { p = low, n = p.n }
+    noteDay(data, id, low)
+    if charting() then noteHour(data, id, low) end
+  else data.prices[id] = nil end
   dirty = true
   upEpoch = upEpoch + 1
   if ns.BagPricesSoon then ns.BagPricesSoon() end -- (les prix des cases du sac suivent, 24/12/2026)
@@ -719,6 +741,7 @@ local function scan()
   data._prev = prev
   wipe(data.prices)
   local count, rows, low = 0, {}, {}
+  local cut = ns.AHCutRate() -- (la fenêtre fermée, l'hôtel des ventes neutre ne se reconnaît plus)
   local function add(results)
     for _, r in ipairs(results) do
       local id = r.itemKey and r.itemKey.itemID
@@ -754,7 +777,7 @@ local function scan()
     if not more then idle = 0; pcall(AH.RequestMoreBrowseResults) end
   end
   ahFrame:SetScript("OnEvent", function(_, event, added)
-    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count, rows, low) return end
+    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count, rows, low, false, cut) return end
     -- Lot suivant : ses seules lignes ; nouvelle recherche (ou lot reçu sans sa liste) : tout est relu
     if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table" then add(added) else collect() end
     idle = 0
@@ -762,13 +785,13 @@ local function scan()
       setStatus(string.format("Lecture en cours… %d offres", count), true)
       askMore()
     else
-      finish(data, count, rows, low)
+      finish(data, count, rows, low, true, cut)
     end
   end)
   -- Sécurité : fin du scan si le serveur ne répond plus
   ahFrame:SetScript("OnUpdate", function(_, elapsed)
     idle = idle + elapsed
-    if idle > 15 then finish(data, count, rows, low) return end
+    if idle > 15 then finish(data, count, rows, low, false, cut) return end
     if more then askMore() end
   end)
   -- Tout l'hôtel des ventes (11/12/2026 ; avant : seulement l'équipement à ta portée, donc jamais le prix d'une étoffe,
@@ -803,7 +826,6 @@ function ns:ScanAH()
   if replicating then ns.Notice("Attends la fin de la lecture en cours.") return end
   -- Recherche des composants en cours : deux séries de demandes à la fois, le jeu en perdrait
   if self.IsReagentScanning and self:IsReagentScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
-  if ns._AHDropSearch then ns._AHDropSearch() end
   if not self:IsAHOpen() then
     ns.Notice("Ouvre l'hôtel des ventes (parle à un commissaire-priseur), puis relance le scan.")
     return
@@ -813,6 +835,7 @@ function ns:ScanAH()
     return
   end
   scanning = true
+  if ns._AHDropSearch then ns._AHDropSearch() end
   scan()
 end
 
@@ -838,7 +861,7 @@ local function readReplicate()
   local okN, total = pcall(AH.GetNumReplicateItems)
   if not (okN and ns.isNum(total) and total > 0) then return end
   replicating, repAt = true, GetTime()
-  local data = ns:AHData()
+  local data, cut = ns:AHData(), ns.AHCutRate()
   local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   local Level = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
   local gearOf, prices, rows, byKey, variants = {}, {}, {}, {}, {}
@@ -907,7 +930,7 @@ local function readReplicate()
     if ns.BagPricesSoon then ns.BagPricesSoon() end
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
-    if #rows > 0 then ns:AHFindDeals(rows) end
+    if #rows > 0 then ns:AHFindDeals(rows, data, cut) end
     ns._AHSayRecipes()
   end
   local function run(list, from, waiting)
@@ -1361,11 +1384,14 @@ function ns:AHBrowse(send, done, mine)
     job = false
     done(me.rows)
   end
-  ns.AHAsk("browse", function()
-    if job ~= me then return end
-    me.sent, me.t = true, GetTime()
-    if not pcall(send) then me.finish() end
-  end, true)
+  function me.ask()
+    ns.AHAsk("browse", function()
+      if job ~= me then return end
+      me.sent, me.t = true, GetTime()
+      if not pcall(send) then me.finish() end
+    end, true)
+  end
+  me.ask()
   function me.read()
     local ok, rows = pcall(C_AuctionHouse.GetBrowseResults)
     rows = ok and type(rows) == "table" and rows or {}
@@ -1380,7 +1406,12 @@ function ns:AHBrowse(send, done, mine)
     else ns.AHAsk("more", function() if job == me then pcall(C_AuctionHouse.RequestMoreBrowseResults) end end) end
   end
 end
-function ns._AHDropSearch() job = false; wipe(asks) end
+-- Lecture complète qui commence : la recherche en cours laisse la place, et repart d'elle-même après (avant le 25/12/2026,
+-- elle était oubliée sans prévenir : « Recherche en cours… » restait affiché sans fin)
+function ns._AHDropSearch()
+  wipe(asks)
+  if job then job.sent, job.rows, job.t = false, {}, GetTime(); job.ask() end
+end
 function ns:AHSearchName(name, done) self:AHBrowse(function() C_AuctionHouse.SendBrowseQuery(ns.AHQuery(name)) end, done) end
 -- Prix de beaucoup d'objets d'un coup (le contenu de tes sacs, tes enchères, une liste) : 50 par demande, au lieu d'une
 -- recherche par objet. done(trouvés) : clé de l'objet → { p, n, own }
@@ -1523,10 +1554,17 @@ function ns:AHNoteSold(id, n, amount, k, when)
   while #l > SOLD_MAX do table.remove(l) end
   return k
 end
--- Montant exact lu dans le courrier pour une vente déjà notée
-function ns:AHFixSold(k, amount)
+-- Montant exact lu dans le courrier pour une vente déjà notée ; n : combien d'exemplaires il paie (une pile peut partir en
+-- plusieurs fois)
+function ns:AHFixSold(k, amount, n)
   if not (k and ns.isNum(amount) and amount > 0) then return end
-  for _, o in ipairs(self:AHData(true).sold or {}) do if o.k == k then o.a = math.floor(amount + 0.5) return true end end
+  for _, o in ipairs(self:AHData(true).sold or {}) do
+    if o.k == k then
+      o.a = math.floor(amount + 0.5)
+      if ns.isNum(n) and n > 0 then o.n = n end
+      return true
+    end
+  end
 end
 -- Par objet acheté ces « days » derniers jours (30) : { id, bought, paid, avg, sold (revendus, au plus ce que tu as
 -- acheté), back (reçu pour eux), gain (reçu moins leur prix d'achat moyen), left (pas revendus), tied (leur prix
@@ -1630,7 +1668,8 @@ local function noteRows(rows)
   local low = {}
   for _, r in ipairs(rows) do
     local k = r.itemKey
-    if k and ns.isNum(k.itemID) and ns.isNum(r.minPrice) and r.minPrice > 0 then
+    -- (une de tes enchères est dedans : le prix est peut-être le tien, celui des autres vient de la fiche de l'objet)
+    if k and ns.isNum(k.itemID) and ns.isNum(r.minPrice) and r.minPrice > 0 and not r.containsOwnerItem then
       local n = k.itemID .. ":" .. (k.itemSuffix or 0)
       if not low[n] or r.minPrice < low[n][3] then low[n] = { k.itemID, k.itemSuffix or 0, r.minPrice } end
     end
@@ -1810,6 +1849,7 @@ function ns:AHDepositFor(id)
 end
 -- Mise en vente, depuis ton clic seulement. Vrai : partie ; « confirm » : le jeu demande un second clic (confirm = true)
 function ns:AHPost(x, qty, duration, price, confirm)
+  if ns.Restricted() then return false end -- (vente fermée par le jeu pendant un combat)
   local AH = C_AuctionHouse
   -- L'objet a pu changer de place dans les sacs depuis
   local now

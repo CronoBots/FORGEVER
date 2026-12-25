@@ -34,7 +34,12 @@ ns.ConfortDefine("metiers", "Désenchanter", {
 ---------------------------------------------------------------------------
 -- Ce qui peut partir
 ---------------------------------------------------------------------------
-local refused = {} -- [numéro d'objet] : le jeu a dit non (pas désenchantable, compétence trop basse)
+local refused = {} -- [numéro d'objet] : le jeu a dit non (pas désenchantable)
+local tooLow = {} -- [numéro d'objet] : ton niveau d'enchantement quand le jeu l'a dit trop bas ; reproposé dès qu'il a changé
+local function enchantRank()
+  for _, p in ipairs(ns:MyProfessions() or {}) do if p.skillLine == 333 then return p.rank or 0 end end
+  return 0
+end
 -- 24/12/2026, trois ajouts (idées de l'addon « Disenchantry », MIT, voir NOTICE.md ; code écrit pour FORGEVER) :
 -- « plus tard » (clic droit sur une ligne : cet exemplaire attend la prochaine ouverture), le total depuis toujours
 -- (par personnage), et une touche à choisir dans les raccourcis du jeu : un appui = un clic sur le bouton, un objet.
@@ -71,11 +76,12 @@ end
 function ns:DisenchantList()
   local out, better, wish = {}, {}, self:Wishlist() or {}
   local epic, all = ns:ConfortOn("disEpic"), ns:ConfortOn("disBetter")
+  local rank = next(tooLow) and enchantRank()
   ns.ConfortEachBagSlot(function(i, bag, slot)
     local link = str(i.hyperlink)
     local id = num(i.itemID) or link and tonumber(link:match("item:(%d+)"))
     local q = num(i.quality)
-    if not (link and id) or refused[id] or (q and (q < 2 or q > (epic and 4 or 3))) then return end
+    if not (link and id) or refused[id] or (tooLow[id] and tooLow[id] == rank) or (q and (q < 2 or q > (epic and 4 or 3))) then return end
     if wish[id] or ns.KeptItem(id) then return end
     local value, missing = ns:DisenchantOf(link)
     if not value or improves(link) then return end
@@ -258,7 +264,11 @@ f:SetScript("OnEvent", function(_, ev, a, b, c)
   elseif ev == "UI_ERROR_MESSAGE" then
     -- (le jeu refuse cet objet : il ne revient pas, le suivant est prêt)
     local x = button and button.x
-    if x and str(b) and (b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED") or b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED_SKILL")) then refused[x.id] = true; busy = false; later() end
+    local never, low = str(b) and b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED"), str(b) and b == rawget(_G, "SPELL_FAILED_CANT_BE_DISENCHANTED_SKILL")
+    if x and (never or low) then
+      if low then tooLow[x.id] = enchantRank() else refused[x.id] = true end
+      busy = false; later()
+    end
   elseif ev == "UNIT_SPELLCAST_START" then
     if c == SPELL and button and button.x then busy = { bag = button.x.bag, slot = button.x.slot, link = button.x.link, t = now(), guid = str(b) and b or nil }; later() end
   elseif ev == "UNIT_SPELLCAST_FAILED" or ev == "UNIT_SPELLCAST_INTERRUPTED" then

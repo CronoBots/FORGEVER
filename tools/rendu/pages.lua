@@ -8,7 +8,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLA
 -- RENDU_SETUP : fichier Lua lancé avant les pages (données d'exemple : parties notées, etc.)
 if os.getenv("RENDU_SETUP") then RENDU_NS = ns; dofile(os.getenv("RENDU_SETUP")); RunTimers() end
 local OUT = os.getenv("RENDU_OUT") or "tools/rendu/sortie"
-os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
+if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
+else os.execute('mkdir -p "' .. OUT .. '"') end
 local PAGES = os.getenv("RENDU_PAGES")
 local list = {}
 if PAGES == "reglages" then for _, c in ipairs(ns.CONFORT_CATS) do list[#list + 1] = "set:" .. c.key end

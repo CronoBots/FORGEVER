@@ -82,6 +82,7 @@ do
       LOCALE = nil
     end
     WFO_LOCALE = nil
+    if ns.BindingNames then pcall(ns.BindingNames) end -- (noms des touches, posés au chargement : ConfortRaccourcis.lua)
   end
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
@@ -865,6 +866,15 @@ function ns:InitDB()
   WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
   local db = WFO_DB
   if fresh then db.optsV = 14 end
+  -- Une valeur du mauvais type (sauvegarde retouchée ou réparée à la main) empêchait tout l'addon de démarrer : celle-là
+  -- seule est oubliée, le reste est gardé
+  for _, k in ipairs({ "override", "weights", "caps", "opts", "confort", "ah", "minimap", "minimapGuild", "minimapBar" }) do
+    if db[k] ~= nil and type(db[k]) ~= "table" then db[k] = nil end
+  end
+  for _, k in ipairs({ "minimap", "minimapGuild", "minimapBar" }) do
+    if db[k] and db[k].angle ~= nil and type(db[k].angle) ~= "number" then db[k].angle = nil end
+  end
+  if db.optsV ~= nil then db.optsV = tonumber(db.optsV) end
   db.override = db.override or {}
   db.weights = db.weights or {}
   db.caps = db.caps or {}
@@ -991,6 +1001,17 @@ function ns:InitDB()
   -- 23/12/2026 : bouton de cible des quêtes retiré (demandé) : son réglage et sa place oubliés
   if type(db.confort) == "table" then db.confort.questTarget = nil end
   if type(db.confortPos) == "table" then db.confortPos.cibleQuete = nil end
+  -- Erreurs notées pendant le chargement, avant que la sauvegarde soit lue : ajoutées au journal
+  local early = ns._errBuffer
+  if type(db.errLog) ~= "table" and (db.errLog ~= nil or early) then db.errLog = {} end
+  if early and early ~= db.errLog then
+    for msg, e in pairs(early) do
+      local old = db.errLog[msg]
+      if type(old) == "table" then e.n = e.n + (tonumber(old.n) or 0) end
+      db.errLog[msg] = e
+    end
+  end
+  ns._errBuffer = nil
   self.db = db
   self.opts = db.opts
   self.charKey = nil

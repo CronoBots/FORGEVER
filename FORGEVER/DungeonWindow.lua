@@ -532,9 +532,9 @@ local function lineEnter(self)
     if self.kills then
       ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
     elseif self.est == "forever" then
-      ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (mesurée sur Forever)", ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
+      GameTooltip:AddLine(string.format(ns.Tr("Chance de butin : %s (mesurée sur Forever)"), ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
     else
-      ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (celle de Classic, Forever peut différer)", ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
+      GameTooltip:AddLine(string.format(ns.Tr("Chance de butin : %s (celle de Classic, Forever peut différer)"), ns.ChanceText(self.drop)), 0.8, 0.8, 0.8)
     end
   end
   local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)

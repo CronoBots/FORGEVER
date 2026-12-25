@@ -323,7 +323,7 @@ C_Spell = { GetSpellName = function(id) return specNames[id] end, IsSpellDataCac
   RequestLoadSpellData = function() asked = asked + 1 end }
 UnitGUID = function() return "Creature-0-0-0-0-3007-0000" end
 GetNumTrainerServices = function() return 1 end
-GetTrainerServiceInfo = function() return "Travail du cuir (artisan)", "", "used" end
+GetTrainerServiceInfo = function() return "Travail du cuir (artisan)", "used", 1, 0, "" end
 local gen, val = ns.gen, ns.valGen
 ns:ReadProfessionTrainer()
 UnitGUID = function(u) return "Player-1-" .. tostring(u) end

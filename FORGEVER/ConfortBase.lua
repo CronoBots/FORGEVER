@@ -563,7 +563,7 @@ end)
 ---------------------------------------------------------------------------
 -- Remercier ceux qui te renforcent : buff de plus de 2 minutes, posé à l'instant par un joueur hors de ton groupe
 ---------------------------------------------------------------------------
-local THANK_MIN, THANK_FRESH, THANK_AGAIN, THANK_GAP = 120, 3, 300, 3
+local THANK_MIN, THANK_FRESH, THANK_AGAIN, THANK_GAP, THANK_WAIT = 120, 3, 300, 3, 180 -- (THANK_WAIT : au-delà, on ne remercie plus)
 local thanked, lastThank, quietUntil = {}, 0, 0
 ns._ThanksLog = {}
 -- /wfo merci : les derniers buffs reçus de joueurs hors de ton groupe, pendant cette connexion (lignes de texte ;
@@ -595,12 +595,15 @@ local function nameOf(guid)
   n = n and n ~= "" and n:match("^([^%-]+)") or nil
   return n, n and str(sur) and sur ~= "" and not n:find(" ", 1, true) and n .. " " .. sur or n
 end
-local function thank(guid, name)
+local function thank(guid, name, till)
   if not ns:ConfortOn("thanksBuff") then return end
   local t = now()
-  -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on n'essaie même pas)
-  if ns.Restricted() then return end
-  if not calm() or t - lastThank < THANK_GAP then C_Timer.After(THANK_GAP, function() thank(guid, name) end) return end
+  till = till or t + THANK_WAIT
+  -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on attend la fin, trois minutes au plus)
+  if ns.Restricted() or t - lastThank < THANK_GAP then
+    if t < till then C_Timer.After(THANK_GAP, function() thank(guid, name, till) end) else thanked[guid] = nil end
+    return
+  end
   lastThank = t
   local emote = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
   local which = ns:Confort("thanksEmote")

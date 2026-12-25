@@ -79,10 +79,17 @@ function ns:MyProfessions()
   return out
 end
 
+-- Nom français d'un métier, celui des données (« Leatherworking » du client anglais : « Travail du cuir »)
+function ns.DataProfName(p)
+  local n = ns.RecipeLineName and ns.RecipeLineName(p.skillLine) or ""
+  return n ~= "" and n or p.name
+end
+
 -- Recettes qu'un maître n'enseigne qu'à un camp (What's Training? 12.1.1, MIT, Crafting/RecipeSources/Index.lua,
 -- « sourceSides ») : ailes de busard (4094) chez Slagg pour la Horde, fer en or et mithril en vrai-argent (11479, 11480)
 -- chez les maîtres des mineurs de l'Alliance
 local TRAINER_SIDE = { [4094] = "H", [11479] = "A", [11480] = "A" }
+ns.TRAINER_SIDE = TRAINER_SIDE
 local function myFaction()
   local f = UnitFactionGroup and UnitFactionGroup("player")
   return f == "Alliance" and "A" or (f == "Horde" and "H" or nil)
@@ -252,7 +259,8 @@ function ns:ProfessionPlan(p, ahead, light)
   -- ignored : recettes ignorées (clic droit) ; otherSide : recettes que seul l'autre camp trouve (vendeur, quête) ;
   -- on peut les acheter à l'hôtel des ventes
   local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, locked = {}, ignored = {}, otherSide = {}, costNow = 0, known = 0, total = 0 }
-  local prof = p.prof or ns.ProfFrName and ns.ProfFrName(p.name) or p.name
+  -- (maîtres et spécialisations sont rangés par nom français : lu par la ligne de compétence, dans toutes les langues)
+  local prof = p.prof or ns.DataProfName(p)
   local mySpec = self:ProfessionSpec(prof) or self:InferProfessionSpec(prof, p.skillLine)
   res.spec = mySpec
   local blockedList, trainers = self:TrainerBlocked(), self:ProfTrainers(prof)
@@ -515,11 +523,21 @@ function ns:ReadProfessionTrainer()
     end
   end
   local hasTip = C_TooltipInfo and C_TooltipInfo.GetTrainerService
-  local offers = { t = time(), s = {}, n = {} }
+  local offers = { t = time(), s = {}, n = {}, part = {} }
+  -- Le filtre de la fenêtre cache des recettes : une absence ne compte que si tout était montré (full), ou, pour ce
+  -- personnage et ce qu'il ne connaît pas, si seules les recettes déjà connues étaient masquées (part)
+  local function shown(kind)
+    if not GetTrainerServiceTypeFilter then return false end
+    local okF, v = pcall(GetTrainerServiceTypeFilter, kind)
+    return okF and (v == true or v == 1)
+  end
+  if shown("available") and shown("unavailable") then
+    if shown("used") then offers.full = true elseif self.charKey then offers.part[self.charKey] = true end
+  end
   local total, avail = 0, 0
   local okC, n = pcall(GetNumTrainerServices)
   for i = 1, (okC and tonumber(n)) or 0 do
-    local okI, sname, _, kind = pcall(GetTrainerServiceInfo, i)
+    local okI, sname, kind = pcall(GetTrainerServiceInfo, i) -- (nom, état, icône, niveau, sous-texte)
     if okI and ns.isStr(sname) and kind ~= "header" then
       offers.n[sname] = kind
       total = total + 1
@@ -555,6 +573,8 @@ function ns:ReadProfessionTrainer()
     if type(old) == "table" then
       for k, v in pairs(old.s or {}) do if offers.s[k] == nil then offers.s[k] = v end end
       for k, v in pairs(old.n or {}) do if offers.n[k] == nil then offers.n[k] = v end end
+      offers.full = offers.full or old.full
+      for k in pairs(old.part or {}) do offers.part[k] = true end
     end
     self.db.trainerOffers[trainer.id] = offers
   end
@@ -655,15 +675,18 @@ function ns:RecipeTeachers(r, prof, req, trainers, myMap)
   trainers = trainers or self:ProfTrainers(prof)
   -- Un maître ordinaire de rang suffisant, visité, ne l'a pas dans sa liste : c'est une recette de maître de spécialisation
   local genericMiss = false
+  -- (visite dont le filtre cachait des recettes : l'absence ne prouve rien, comme si le maître n'avait pas été vu)
+  local mineToo = not isKnown(r)
+  local function complete(o) return o and (o.full or (mineToo and o.part and self.charKey and o.part[self.charKey])) end
   for _, t in ipairs(trainers) do
     local o = offers[t.id]
-    if o and not t.spec and t.cap >= r.skill and not offered(o) then genericMiss = true end
+    if complete(o) and not t.spec and t.cap >= r.skill and not offered(o) then genericMiss = true end
   end
   local list, sure = {}, {}
   for _, t in ipairs(trainers) do
     local o = offers[t.id]
     if offered(o) then sure[#sure + 1] = t
-    elseif not o and t.cap >= r.skill then
+    elseif not complete(o) and t.cap >= r.skill then
       if req then
         if t.spec == req then list[#list + 1] = t end
       elseif genericMiss then

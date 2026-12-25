@@ -13,9 +13,10 @@ local function shop()
   ns.db.pvpShop = type(ns.db.pvpShop) == "table" and ns.db.pvpShop or {}
   return ns.db.pvpShop
 end
+-- (rend vrai s'il a manqué le nom d'une monnaie : à relire)
 local function read()
   if not (ns.db and GetMerchantNumItems and GetMerchantItemCostInfo and GetMerchantItemCostItem and GetMerchantItemLink) then return end
-  local t
+  local t, again
   for i = 1, GetMerchantNumItems() or 0 do
     local link = GetMerchantItemLink(i)
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)") or "")
@@ -41,16 +42,18 @@ local function read()
       end
     end
     if id and ns.isNum(n) and n > 0 then
-      local parts = {}
+      local parts, missing = {}, false
       for j = 1, n do
         local ok, _, value, clink, cname = pcall(GetMerchantItemCostItem, i, j)
         if ok and ns.isNum(value) and value > 0 then
           local name = ns.isStr(cname) and cname or (ns.isStr(clink) and clink:match("%[(.-)%]")) or nil
-          if name then parts[#parts + 1] = value .. " " .. name end
-        end
+          if name then parts[#parts + 1] = value .. " " .. name else missing = true end
+        elseif not ok then missing = true end
       end
       local text = table.concat(parts, " + ")
-      if #parts > 0 and gear then
+      -- (marque pas encore chargée par le jeu : un prix amputé ne remplace pas le vrai, 25/12/2026)
+      if missing then again = true
+      elseif #parts > 0 and gear then
         t = t or costs()
         local fresh = t[id] == nil
         t[id] = text
@@ -58,10 +61,29 @@ local function read()
       elseif #parts > 0 and parse(text) then shop()[id] = text end
     end
   end
+  return again
 end
 local f = CreateFrame("Frame")
-for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_UPDATE" }) do pcall(f.RegisterEvent, f, e) end
-f:SetScript("OnEvent", function() pcall(read) end)
+for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED" }) do pcall(f.RegisterEvent, f, e) end
+-- Lecture incomplète : refaite une seconde après, trois fois au plus, tant que le vendeur est ouvert
+local open, tries, waiting = false, 0, false
+local function look()
+  local ok, again = pcall(read)
+  if not (ok and again) or waiting or tries >= 3 or not (C_Timer and C_Timer.After) then return end
+  tries, waiting = tries + 1, true
+  C_Timer.After(1, function()
+    waiting = false
+    if not open then return end
+    look()
+    if ns.RefreshHubSoon then ns:RefreshHubSoon("pvpshop") end
+  end)
+end
+f:SetScript("OnEvent", function(_, e)
+  if e == "MERCHANT_CLOSED" then open = false; return end
+  if e == "MERCHANT_SHOW" then tries = 0 end
+  open = true
+  look()
+end)
 
 ---------------------------------------------------------------------------
 -- Ce qu'il faut farmer pour une récompense JcJ (22/12/2026, « rien ne me dit ce que je dois farmer comme marque/honneur si je
@@ -238,9 +260,16 @@ local function part(have, need, what, other)
   if have >= need then return OKC .. ns.BigNum(need) .. "|r " .. what end -- (assez : « 19 412/2 650 » ne disait rien de plus que le vert)
   return NOC .. ns.BigNum(have) .. "/" .. ns.BigNum(need) .. "|r " .. what
 end
--- Assez d'honneur et de marques pour l'acheter ? nil : prix jamais relevé
+-- Refusé par le vendeur à ta dernière visite (rang, niveau ou monte) : dit par le jeu à l'étal
+local function lockedFor(id)
+  local t = ns.db and ns.charKey and ns.db.pvpShopLocked
+  t = type(t) == "table" and t[ns.charKey]
+  return type(t) == "table" and t[id] and true or nil
+end
+-- Assez d'honneur et de marques pour l'acheter ? nil : prix jamais relevé (faux aussi pour un objet que le vendeur te refuse)
 local function enough(c)
   if not c or not (c.honor or c.marks) then return nil end
+  if c.locked then return false end
   if (c.honor or 0) > haveHonor() then return false end
   for _, m in ipairs(c.marks or {}) do if haveMarks(m[1]) < m[2] then return false end end
   return true
@@ -264,8 +293,8 @@ function ns.PvPShop()
     local c = not SEAL_LOC[id] and ns.isStr(raw) and parse(raw) -- (les sceaux ont leur ligne, au rang voulu)
     if c then 
       local ok, n = pcall(function() return C_Item.GetItemMaxStackSizeByID(id) end)
-      local locked = ns.charKey and type(ns.db.pvpShopLocked) == "table" and type(ns.db.pvpShopLocked[ns.charKey]) == "table" and ns.db.pvpShopLocked[ns.charKey][id]
-      t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c) and not locked, locked = locked or nil, stack = ok and ns.isNum(n) and n or 1 }
+      c.locked = lockedFor(id)
+      t[#t + 1] = { id = id, c = c, text = costText(c), ok = enough(c), locked = c.locked, stack = ok and ns.isNum(n) and n or 1 }
     end
   end
   table.sort(t, function(a, b) return a.id < b.id end)
@@ -288,7 +317,7 @@ ns._PvPCostText = costText
 -- Le détail : une ligne par chose à farmer, avec ce qui manque
 function ns.PvPCostLines(d, other)
   local c = ns.PvPCost(d, other)
-  if not c then return nil end
+  if not c or (not other and ns.PvPOwned(d.id) == "have") then return nil end -- (déjà à toi : plus rien à farmer)
   if not (c.honor or c.marks) then
     return { c.raw or ns.FrEn("Prix pas encore relevé : ouvre une fois le vendeur JcJ, il sera gardé.", "Price not read yet: open the PvP vendor once, it will be kept.") }
   end
@@ -325,7 +354,9 @@ function ns.PvPItemCost(id, other)
   local loc = SEAL_LOC[id]
   if loc then return { honor = sealPrice(SEAL[loc]), marks = {}, sealFor = loc } end
   local raw = ns.db and type(ns.db.pvpShop) == "table" and ns.db.pvpShop[id]
-  return ns.isStr(raw) and parse(raw) or nil
+  local shopCost = ns.isStr(raw) and parse(raw) or nil
+  if shopCost and not other then shopCost.locked = lockedFor(id) end
+  return shopCost
 end
 -- Tout ce que tu veux, ensemble (23/12/2026, « si j'ajoute un sceau à mes souhaits, me dire combien d'honneur et de marques je
 -- dois avoir avec les autres pièces ») : { honor, marks = { [marque] = nombre }, list = { { id, c, have } }, n = prix connus }.
@@ -402,12 +433,16 @@ function ns.PvPCostTotal(items, other, least)
   return ns.FrEn("À farmer : ", "To farm: ") .. table.concat(t, " · ")
 end
 
-table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, _, _, page)
   if not ns.db or not (ns:ConfortOn("bossDrops") or ns:Opt("tooltip") ~= false) then return end
   local d = id and ns.DBItem(id)
   local p = d and ns.PvPCost(d)
   if not (p and (p.honor or p.raw)) then return end -- (prix inconnu : rien dans l'infobulle)
+  if not ns:PlanForKey() and ns.PvPOwned(id) == "have" then return end -- (déjà à toi : son prix ne sert plus)
   local c = ns.PvPCostShort(d)
+  -- Sur une page de l'addon, la ligne « rang 13 requis, tu es rang 11 » n'est pas dans l'infobulle : le rang va avec le prix
+  local need = ns:PvPRankRequired(d)
+  if need > ns:PvPRank() and page and page.has and page.has.source then c = c .. " · " .. NOC .. ns.FrEn("rang ", "rank ") .. need .. "|r" end
   head()
   tip:AddDoubleLine(ns.Tr("Prix JcJ"), c, 1, 0.82, 0, 1, 1, 1)
 end)

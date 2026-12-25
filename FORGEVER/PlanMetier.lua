@@ -180,7 +180,9 @@ local function learnCost(e)
   if repOk == false then return nil end
   if FIRST[e.spell] or (r.src == "" and (e.skill or 0) <= 1) then return 0 end -- (sue dès le premier jour, avec le métier)
   local cost, how
-  if r.src:find("t", 1, true) and not ns:TrainerBlocked()[e.spell] then cost, how = ns.TrainerCostSeen(e.spell) or r.cost or 0, "t" end
+  -- (maître d'un seul camp : l'autre l'apprend par le livre, comme dans Professions.lua)
+  local only = ns.TRAINER_SIDE and ns.TRAINER_SIDE[e.spell]
+  if r.src:find("t", 1, true) and not (only and not forMe(only)) and not ns:TrainerBlocked()[e.spell] then cost, how = ns.TrainerCostSeen(e.spell) or r.cost or 0, "t" end
   if r.teach then
     if ns:OwnedCount(r.teach) > 0 then return 0, "bag" end
     -- (Réglages › Monter son métier : recettes achetées aux marchands, à l'hôtel des ventes)
@@ -485,8 +487,8 @@ local function build(self, line, rank, max, to, rare)
   end
   -- Ce que tu as déjà (sacs, banque) ne compte pas dans le coût du plan (Réglages › Monter son métier)
   if ns:Confort("planOwnFree") ~= false then
-    local saved = 0
-    for _, m in ipairs(self:PlanShopping(res)) do saved = saved + math.min(m.have, m.need) * (m.unit or 0) end
+    local list, _, saved = self:PlanShopping(res) -- (saved : ce que valent les composants déjà fabriqués)
+    for _, m in ipairs(list) do saved = saved + math.min(m.have, m.need) * (m.unit or 0) end
     res.owned = saved
     res.cost = math.max(0, res.cost - saved)
   end
@@ -546,15 +548,20 @@ function ns:PlanOwned(id)
   end
   return mine + others, others
 end
--- Ce qu'il faut réunir pour tout le plan : { { id, need, have, others, miss, unit, src } }, coût de ce qui manque. Ce que
+-- Ce qu'il faut réunir pour tout le plan : { { id, need, have, others, miss, unit, src } }, coût de ce qui manque,
+-- valeur des composants fabriqués que tu as déjà et qui servent. Ce que
 -- ton métier fabrique lui-même est compté par ses matières. rank (plan suivi) : seulement ce qui reste à partir de ta
 -- compétence d'aujourd'hui ; les étapes finies ou passées à la main ne comptent plus.
 function ns:PlanShopping(plan, rank)
   local need, order, cost = {}, {}, 0
+  local pool, saved = {}, 0 -- (composants déjà fabriqués : chacun ne sert qu'une fois, toutes étapes comprises)
   local function add(id, n, deep)
     local e = plan.src[id] == "made" and plan.makes[id]
     if e and deep < 4 then
-      n = n - self:PlanOwned(id) -- (déjà fabriqués)
+      pool[id] = pool[id] or self:PlanOwned(id)
+      local use = math.min(pool[id], n)
+      pool[id], n = pool[id] - use, n - use
+      saved = saved + use * (plan.unit[id] and plan.unit[id][1] or 0)
       if n <= 0 then return end
       local times = math.ceil(n / math.max(1, e.made))
       for i = 1, #e.reag, 2 do add(e.reag[i], e.reag[i + 1] * times, deep + 1) end
@@ -597,7 +604,7 @@ function ns:PlanShopping(plan, rank)
     cost = cost + m.cost
     out[#out + 1] = m
   end
-  return out, cost
+  return out, cost, saved
 end
 
 ---------------------------------------------------------------------------
@@ -788,6 +795,7 @@ function ns.PlanFreeze(plan, to, mode)
       local o = {}
       for _, k in ipairs(KEEP) do o[k] = st[k] end
       if st.e then o.spell = st.e.spell end
+      if st.kind == "tool" then o.camp = st.camp end -- (atelier de campement ; celui d'une fabrication est relu par PlanThaw)
       if st.mats then
         o.mats = {}
         for k, m in ipairs(st.mats) do
@@ -824,7 +832,9 @@ function ns.PlanThaw(p)
   for _, o in ipairs(p.steps) do
     local st = {}
     for _, k in ipairs(KEEP) do st[k] = o[k] end
+    st.camp = o.camp
     if o.spell then
+      if o.at == "rare" and not o.tool then st.camp = ns.RecipeStation(o.spell) end
       st.e = ns:RecipeBySpell(o.spell)
       if not st.e then return nil end
       st.mats = {}

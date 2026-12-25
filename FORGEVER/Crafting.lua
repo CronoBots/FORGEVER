@@ -184,6 +184,19 @@ function ns.VendorLimited(id)
   if not LIMITED then LIMITED = {}; for x in tostring(ns.VENDOR_LIMITED or ""):gmatch("%d+") do LIMITED[tonumber(x)] = true end end
   return LIMITED[id] or false
 end
+-- Recettes à temps de recharge : sort → groupe. Les transmutations partagent la même recharge (catégorie 310 des
+-- fichiers du jeu, build 1.60.1.71619 : arcanite, essences, légionite…) : une seule par recharge, toutes confondues.
+local TRANSMUTES = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 22430, 25146, 1289305, 1317279 }
+local cdGroup
+local function cooldownGroup(spell)
+  if not cdGroup then
+    cdGroup = {}
+    for _, c in ipairs(ns.CD_SPELLS or {}) do for _, sp in ipairs(c.spells) do cdGroup[sp] = c.key end end
+    for _, sp in ipairs(TRANSMUTES) do cdGroup[sp] = "tr" end
+    for sp in pairs(ns.COOLDOWN_RECIPES or {}) do cdGroup[sp] = cdGroup[sp] or ("s" .. sp) end
+  end
+  return spell and cdGroup[spell] or nil
+end
 -- Meilleure façon d'obtenir une unité : { unit, src = "vendor"|"ah"|"craft", vendor, ah, craft = { unit, recipe, missing }, limited }
 function ns:ItemCost(id, depth, seen)
   depth, seen = depth or 0, seen or {}
@@ -208,7 +221,11 @@ function ns:ItemCost(id, depth, seen)
   res.limited = res.vendor and ns.VendorLimited(id) or nil
   if res.vendor and not (res.limited and res.ah) then res.src, res.unit = "vendor", res.vendor end
   if res.ah and (not res.unit or res.ah < res.unit) then res.src, res.unit = "ah", res.ah end
-  if res.craft and (not res.unit or res.craft.unit < res.unit) then res.src, res.unit = "craft", res.craft.unit end
+  if res.craft and (not res.unit or res.craft.unit < res.unit) then
+    -- (à temps de recharge, arcanite par exemple : une à la fois, jamais le prix d'une quantité)
+    if cooldownGroup(ns.RecipeSpellOfItem(id, r)) then res.craft.cd = true
+    else res.src, res.unit = "craft", res.craft.unit end
+  end
   return res
 end
 
@@ -297,19 +314,6 @@ end
 -- Renvoie { rows = { { key, x, n, spend, gain } }, spend, gain, crafts } (du plus gros gain au plus petit), ou nil.
 ---------------------------------------------------------------------------
 local BATCH_MAX, BATCH_RECIPES = 20, 30
--- Recettes à temps de recharge : sort → groupe. Les transmutations partagent la même recharge (catégorie 310 des
--- fichiers du jeu, build 1.60.1.71619 : arcanite, essences, légionite…) : une seule par recharge, toutes confondues.
-local TRANSMUTES = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 22430, 25146, 1289305, 1317279 }
-local cdGroup
-local function cooldownGroup(spell)
-  if not cdGroup then
-    cdGroup = {}
-    for _, c in ipairs(ns.CD_SPELLS or {}) do for _, sp in ipairs(c.spells) do cdGroup[sp] = c.key end end
-    for _, sp in ipairs(TRANSMUTES) do cdGroup[sp] = "tr" end
-    for sp in pairs(ns.COOLDOWN_RECIPES or {}) do cdGroup[sp] = cdGroup[sp] or ("s" .. sp) end
-  end
-  return spell and cdGroup[spell] or nil
-end
 -- La recharge de ce groupe court encore pour qui connaît la recette (toi d'abord)
 local function cooldownRunning(group, r)
   local cds = ns.db and ns.db.cds
@@ -470,10 +474,13 @@ function ns:ComponentAdvice(line)
     local who = whoText(c.craft.recipe.by)
     local buy = (c.vendor and c.ah) and math.min(c.vendor, c.ah) or c.vendor or c.ah
     if c.src == "craft" and buy then
-      parts[#parts + 1] = string.format("|cff40ff40Plus avantageux de le fabriquer|r : %s (%s) le fait pour %s l'unité au lieu de %s à l'achat, " .. ns.FrEn("soit %s d'économie.", "saving %s."),
+      parts[#parts + 1] = string.format("|cff40ff40Plus avantageux de le fabriquer|r : %s (%s) le fait pour %s l'unité au lieu de %s " .. ns.FrEn("à l'achat, soit %s d'économie.", "to buy, saving %s."),
         who, c.craft.recipe.p or "métier", M(math.floor(c.craft.unit + 0.5)), M(math.floor(buy + 0.5)), M(math.floor((buy - c.craft.unit) * line.n + 0.5)))
     elseif c.src == "craft" then
       parts[#parts + 1] = string.format("Fabriqué par %s (%s) : seule source chiffrée.", who, c.craft.recipe.p or "métier")
+    elseif c.craft.cd then
+      parts[#parts + 1] = string.format(ns.FrEn("%s (%s) peut le fabriquer pour %s l'unité, mais une seule fois par temps de recharge.", "%s (%s) can craft it for %s each, but only once per cooldown."),
+        who, ns.Tr(c.craft.recipe.p or "métier"), M(math.floor(c.craft.unit + 0.5)))
     else
       parts[#parts + 1] = string.format("%s (%s) pourrait le fabriquer pour %s l'unité : l'acheter reste moins cher.", who, c.craft.recipe.p or "métier", M(math.floor(c.craft.unit + 0.5)))
     end

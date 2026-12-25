@@ -2196,7 +2196,8 @@ local function fillRow(r, d)
   if d.badge then ns.PvPBadge(r.icon, d.badge, d.horde)
   else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   -- (nom de joueur : jamais traduit mot à mot, « Lune » reste « Lune » en anglais ; audit du 19/12/2026)
-  if d.rawTitle then ns.SetShownText(r.name, name or "") else r.name:SetText(name or "") end
+  -- (nom d'un objet : déjà dans la bonne langue ; retraduit, « The Unstoppable Force » devenait « The Unstoppable Strength »)
+  if d.rawTitle or (not d.title and name ~= "Objet en chargement…") then ns.SetShownText(r.name, name or "") else r.name:SetText(name or "") end
   local c = d.titleColor or ns.QTEXT[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
   local plain = d.title and not d.id

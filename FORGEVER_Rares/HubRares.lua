@@ -19,6 +19,8 @@ local function zones(r)
   for _, p in ipairs(r.places) do out[#out + 1] = ns.UiMapName(p.map) end
   return table.concat(out, ", ")
 end
+-- Rares tués et butin : retenus seulement avec l'alerte ou les points allumés (Rares.lua)
+local function tracked() return ns:ConfortOn("rareAlert") or ns:ConfortOn("rareDots") end
 local function setZone(z) S.zone = z; S.open = nil; resetScroll(); ns:ShowHub("rares") end
 
 -- La carte d'un rare : portrait, nom, niveau, où tu en es, et son butin en icônes
@@ -93,7 +95,8 @@ local function sheet(list, r)
   end
   if #drops == 0 then
     list[#list + 1] = { title = r.green and FrEn("Un objet vert au hasard à chaque fois", "A random green item every time") or FrEn("Pas de butin connu à lui", "No known drop of its own"), quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Bag_10",
-      sub = FrEn("Ce que tu ramasses sur lui s'ajoutera ici.", "What you loot from it will show up here.") }
+      sub = tracked() and FrEn("Ce que tu ramasses sur lui s'ajoutera ici.", "What you loot from it will show up here.")
+        or FrEn("Avec l'alerte ou les points allumés, ce que tu ramasses sur lui s'ajoutera ici.", "With the alert or the points on, what you loot from it will show up here.") }
   end
   local near, dist = ns.RareNearest(r)
   for _, p in ipairs(r.places) do
@@ -125,14 +128,16 @@ PAGE_FUNCS.rares = function()
   -- Zones qui ont des rares, par nom
   local count, choices = {}, {}
   for _, r in ipairs(all) do for _, p in ipairs(r.places) do count[p.map] = (count[p.map] or 0) + 1 end end
-  if S.zone == nil and not (here and count[here]) then S.zone = "lvl" end
-  if S.zone ~= nil and S.zone ~= "lvl" and not count[S.zone] then S.zone = "lvl" end
-  local map = S.zone == nil and here or S.zone ~= "lvl" and S.zone or nil
+  -- (repli pour cet affichage seulement : S.zone reste le choix du joueur, « Ta zone » revient en changeant de zone)
+  local zone = S.zone
+  if zone == nil and not (here and count[here]) then zone = "lvl" end
+  if zone ~= nil and zone ~= "lvl" and not count[zone] then zone = "lvl" end
+  local map = zone == nil and here or zone ~= "lvl" and zone or nil
   for m in pairs(count) do if ns.MapNameOrNil(m) then choices[#choices + 1] = { m, ns.UiMapName(m) } end end
   table.sort(choices, function(a, b) return ns.Fold(a[2]) < ns.Fold(b[2]) end)
   table.insert(choices, 1, { "lvl", FrEn("Partout, à ton niveau", "Everywhere, at your level") })
   if here and count[here] then table.insert(choices, 1, { false, FrEn("Ta zone", "Your zone") }) end
-  ns._ToolChoice(1, "Zone", choices, S.zone or false, function(v) setZone(v or nil) end)
+  ns._ToolChoice(1, "Zone", choices, zone or false, function(v) setZone(v or nil) end)
   ns._ToolChoice(2, "Afficher", { { "all", FrEn("Tous", "All") }, { "todo", FrEn("Jamais tués", "Never killed") }, { "good", FrEn("Butin utile", "Useful loot") } }, S.show, function(v) S.show = v; resetScroll(); ns:ShowHub("rares") end)
   local alert = ns:ConfortOn("rareAlert")
   toolButton(3, alert and "Alerte allumée" or "Allumer l'alerte", 130, function() ns:SetConfort("rareAlert", not alert); ns:ShowHub("rares") end, nil, alert and "ghost" or "primary").tip = "Une petite carte à l'écran quand un rare est près de toi"
@@ -196,7 +201,8 @@ PAGE_FUNCS.rares = function()
   end
   ns._Hero({ icon = I .. "Ability_Hunter_MarkedForDeath", over = q ~= "" and FrEn("Ta recherche", "Your search") or map and ns.UiMapName(map) or string.format(FrEn("À ton niveau (%d)", "At your level (%d)"), lvl),
     title = done .. " / " .. ns.N(total, FrEn("rare tué", "rare killed"), FrEn("rares tués", "rares killed")), pct = total > 0 and done / total * 100 or nil,
-    line = alert and FrEn("L'alerte est allumée.", "The alert is on.") or FrEn("Allume l'alerte pour ne plus en rater.", "Turn on the alert so you never miss one."),
+    line = alert and FrEn("L'alerte est allumée.", "The alert is on.") or tracked() and FrEn("Allume l'alerte pour ne plus en rater.", "Turn on the alert so you never miss one.")
+      or FrEn("Alerte et points coupés : tes rares tués ne sont pas comptés.", "Alert and points off: your rare kills are not counted."),
     stats = { { total - done, FrEn("à trouver", "to find") }, { good, FrEn("avec butin utile", "with useful loot"), good > 0 and GREEN or nil }, map and { places, FrEn("endroits à coffre", "chest spots") } or { #all, FrEn("rares connus", "known rares") } },
     head = FrEn("À chasser d'abord", "Hunt these first"), rows = rows, none = FrEn("Aucun rare à ta portée ici : choisis une autre zone.", "No rare within reach here: pick another zone.") })
   showRows(list, q ~= "" and FrEn("Aucun rare ne correspond.", "No rare matches.") or FrEn("Rien ici avec ce choix.", "Nothing here with this choice."))

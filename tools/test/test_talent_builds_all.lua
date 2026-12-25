@@ -1,6 +1,7 @@
 dofile("tools/test/test_drakotan.lua")
 -- Chaque classe : arbre de la fixture (client 1.60.1 70450) dans un C_Traits simulé, builds ForeverDB décodés
 local ALL = dofile("tools/test/fixture_trees.lua")
+local kept = 0
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
   local F = ALL[class]
   local N, list = {}, {}
@@ -32,4 +33,8 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     if #seq ~= 51 or m > 0 then bad = bad + 1; local k = {} for x in pairs(missing) do k[#k + 1] = x end; print("  ", b.key, #seq, table.concat(k, ", ")) end
   end
   print(string.format("%-8s gardés %2d  écartés %2d  séquences en erreur %d", class, #fdb, #(ns.db.talentBuildsRejected or {}), bad))
+  kept = kept + #fdb
+  assert(bad == 0, "ÉCHEC séquences de talents en erreur pour " .. class .. " : " .. bad)
 end
+assert(kept > 0, "ÉCHEC aucun build de talents gardé")
+print("OK séquences de talents de toutes les classes")

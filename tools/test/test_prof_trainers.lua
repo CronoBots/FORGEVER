@@ -7,7 +7,7 @@ for k, v in pairs(by) do print("chez", k, v) end
 -- Visite d'Una : elle ne propose pas la recette X -> elle n'est plus proposée pour X
 local x = plan.now[#plan.now]
 if x then
-  ns.db.trainerOffers = { [3007] = { t = 1, s = {} } }
+  ns.db.trainerOffers = { [3007] = { t = 1, full = true, s = {} } }
   local tt = ns:RecipeTeachers(x, "Travail du cuir", nil)
   print("après visite d'Una", x.spell, tt[1] and tt[1].name)
   for _, t in ipairs(tt) do assert(t.id ~= 3007, "Una proposée alors qu'elle n'a pas la recette") end
@@ -29,7 +29,7 @@ local q = plan2.now[1]
 if q then
   local t1 = ns:RecipeTeachers(q, "Travail du cuir", nil)[1]
   if t1 then
-    ns.db.trainerOffers = { [t1.id] = { t = 1, s = {}, n = { ["Travail du cuir (compagnon)"] = "used" } } }
+    ns.db.trainerOffers = { [t1.id] = { t = 1, full = true, s = {}, n = { ["Travail du cuir (compagnon)"] = "used" } } }
     for _, t in ipairs(ns:RecipeTeachers(q, "Travail du cuir", nil)) do assert(t.id ~= t1.id, "maître visité sans la recette encore proposé") end
   end
 end

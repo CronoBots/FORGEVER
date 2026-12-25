@@ -666,7 +666,7 @@ local function fillSheet(b)
     v.note:SetText(table.concat(note, "\n"))
   end
   local y = 12
-  v.name:ClearAllPoints(); v.name:SetPoint("TOPLEFT", 14, -y); ns.SetShownText(v.name, nameOf(b)); v.name:SetTextColor(rgb((b.rare or b.elite) and col or s.text))
+  v.name:ClearAllPoints(); v.name:SetPoint("TOPLEFT", 14, -y); ns.SetShownText(v.name, nameOf(b)); v.name:SetTextColor(rgb((b.rare or b.elite) and rankColor(b) or s.text))
   v.kind:ClearAllPoints(); v.kind:SetPoint("TOPLEFT", v.name, "BOTTOMLEFT", 0, -3)
   ns.SetShownText(v.kind, T.word(b.fam) .. " · " .. string.format(ns.FrEn("niveau %s", "level %s"), levels(b)) .. (rankWord(b) and " · " .. rankWord(b) or "") .. (b.new and " · " .. ns.Tr("nouvelle dans Forever") or ""))
   v.kind:SetTextColor(rgb(b.lo > myLevel() and { 1, 0.45, 0.35 } or s.muted))

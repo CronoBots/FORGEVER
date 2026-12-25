@@ -130,16 +130,21 @@ local function pinTip(p)
   end
   GameTooltip:Show()
 end
+-- Survol seulement : une zone couvre une bonne part de la carte, ses clics (dézoomer, glisser, repère) restent à la carte
+local function letClicks(p)
+  if not p.through and p.SetMouseClickEnabled and not (InCombatLockdown and InCombatLockdown()) then p.through = pcall(p.SetMouseClickEnabled, p, false) end
+  return p
+end
 local function pin(i)
   local p = pins[i]
-  if p then return p end
-  p = CreateFrame("Frame", nil, layer)
+  if p then return letClicks(p) end
+  p = CreateFrame("Frame", nil, layer); p.through = false
   p.zone = p:CreateTexture(nil, "BACKGROUND"); p.zone:SetAllPoints(); p.zone:SetTexture(DOT)
   p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetSize(18, 18); p.icon:SetPoint("CENTER")
   p:EnableMouse(true)
   p:SetScript("OnEnter", pinTip); p:SetScript("OnLeave", function() GameTooltip:Hide() end)
   pins[i] = p
-  return p
+  return letClicks(p)
 end
 local function layout()
   local cv = canvas()

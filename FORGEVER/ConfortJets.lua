@@ -36,8 +36,7 @@ local function wanted(link)
 end
 
 -- Ce que l'objet vaut pour toi : gain de ta spé, sinon ce qu'il se vend
-local function worth(d)
-  if d.worth ~= nil then return d.worth end
+local function compute(d)
   d.worth = false
   local i = ns.ItemInfo and ns.ItemInfo(d.link)
   local id = i and i.id or tonumber(d.link:match("item:(%d+)"))
@@ -57,13 +56,27 @@ local function worth(d)
   if ok and num(v) and v > 0 then d.worth = ns.MoneyShort(v) end
   return d.worth
 end
+local function worth(d)
+  if d.worth ~= nil then return d.worth end
+  local v = compute(d)
+  -- (objet pas encore chargé par le jeu : la valeur est refaite au dessin suivant, au lieu de rester vide pour tout le jet)
+  local ok, name = pcall((C_Item and C_Item.GetItemInfo) or GetItemInfo, d.link)
+  if not (ok and name) then d.worth = nil end
+  return v
+end
 
 -- Un jet lu dans le jeu
+-- L'objet du lien, sans son nom (le nom peut arriver plus tard)
+local function body(link) return tostring(link):match("item:[%-%d:]+") or link end
 local function read(enc, key)
   local ok, i = pcall(function() return C_LootHistory.GetSortedInfoForDrop(enc, key) end)
   if not (ok and type(i) == "table" and str(i.itemHyperlink)) then return end
   local id = enc .. ":" .. key
-  local d = drops[id] or { id = id, at = now(), link = i.itemHyperlink }
+  local d = drops[id]
+  -- Même numéro repris pour un autre objet, ou pour un jet lancé après la fin du précédent (donjon refait) : une fiche neuve
+  local start = num(i.startTime)
+  if d and (body(d.link) ~= body(i.itemHyperlink) or d.done and start and d.start and d.len and start > d.start + d.len) then d = nil end
+  d = d or { id = id, at = now(), link = i.itemHyperlink }
   drops[id] = d
   if d.link ~= i.itemHyperlink then d.link, d.worth, d.gain = i.itemHyperlink, nil, nil end
   d.rolls, d.n, d.start, d.len = {}, {}, num(i.startTime), num(i.duration)

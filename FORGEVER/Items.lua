@@ -436,9 +436,10 @@ end
 -- Nom d'un PNJ dans la langue du jeu (pas celle de l'interface) : celui que /targetexact reconnaît. nil si inconnu
 function ns.NpcClientName(id)
   id = tonumber(id) or 0
-  local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
-  if learned then return learned end
   local loc = (GetLocale and GetLocale() or "enUS"):sub(1, 2)
+  -- (jamais sur un client anglais : les noms appris viennent toujours d'un client dans une autre langue)
+  local learned = loc ~= "en" and ns.db and ns.db.npcNames and ns.db.npcNames[id]
+  if learned then return learned end
   if loc == "fr" then return ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id] or nil end
   if loc == "en" then return ns.ITEMS_NPC and ns.ITEMS_NPC[id] or nil end
   return nil
@@ -654,6 +655,13 @@ function ns:LearnNpcName(unit)
   end
 end
 function ns:InitNpcNames()
+  -- Noms appris dans une autre langue que celle du client d'aujourd'hui : oubliés, ils seront réappris. Un client anglais
+  -- n'en apprend pas : il laisse ceux d'avant en place
+  local loc = GetLocale and GetLocale()
+  if ns.isStr(loc) and loc ~= "enUS" and loc ~= "enGB" then
+    if self.db.npcLoc and self.db.npcLoc ~= loc then self.db.npcNames = nil end
+    self.db.npcLoc = loc
+  end
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event, unit)

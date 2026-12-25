@@ -412,8 +412,11 @@ ns.ConfortEvent("peche", { "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED", "SKILL_
   if holding() then later() end
 end)
 ns.ConfortEvent("peche", "PLAYER_LOGOUT", function() setVars("cast", nil); setVars("sound", nil) end)
-ns.ConfortWhen({ "peche", "pecheAppat", "pecheSon" }, function()
+-- (nom de la touche dans les options du jeu : toujours donné, même quand l'aide est coupée)
+ns.ConfortAtStart(function()
   _G["BINDING_NAME_CLICK FORGEVERPecheMode:LeftButton"] = ns.FrEn("Sortir ou ranger la canne à pêche", "Take out or put away the fishing pole")
+end)
+ns.ConfortWhen({ "peche", "pecheAppat", "pecheSon" }, function()
   if not FORGEVERPecheMode then
     local b = CreateFrame("Button", "FORGEVERPecheMode", UIParent)
     b:SetSize(1, 1); b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)

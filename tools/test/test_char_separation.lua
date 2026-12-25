@@ -24,7 +24,7 @@ local realUnitName = UnitName
 UnitName = function(u) if u == "npc" then return "Una" end return realUnitName(u) end
 local SERV = { { "Travail du cuir (artisan)", "used" } }
 GetNumTrainerServices = function() return #SERV end
-GetTrainerServiceInfo = function(i) return SERV[i][1], "", SERV[i][2] end
+GetTrainerServiceInfo = function(i) return SERV[i][1], SERV[i][2], 1, 0, "" end
 ns.Print = function() end
 ns:ReadProfessionTrainer()
 SERV = { { "Armure en cuir épais", "available" } }

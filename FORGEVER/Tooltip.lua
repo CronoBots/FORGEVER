@@ -80,8 +80,8 @@ local function gainBare(diff, pct, key)
     local all = totalWorn(key)
     if all > 0 then
       local whole = diff / all * 100
-      if mode == "overall" then return string.format("|cff%s%+.1f (%+.1f %% en tout)|r", color, diff, whole) end
-      return string.format("|cff%s%+.1f (%+.0f %% · %+.1f %% en tout)|r", color, diff, pct, whole)
+      if mode == "overall" then return string.format("|cff%s%+.1f (%+.1f %% %s)|r", color, diff, whole, ns.FrEn("en tout", "overall")) end
+      return string.format("|cff%s%+.1f (%+.0f %% · %+.1f %% %s)|r", color, diff, pct, whole, ns.FrEn("en tout", "overall"))
     end
   end
   return string.format("|cff%s%+.1f (%+.0f %%)|r", color, diff, pct)
@@ -271,7 +271,10 @@ local function BuildLines(link, short)
   local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((nextUp.s or (new + nextUp.gain)) - (best and best.s or 0)) < 0.1)
   if not (short and lines.worse) and rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
     -- (sur l'objet porté : ce que tu gagnerais ; sinon son score, à comparer à celui de l'objet)
-    lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id),
+    -- (récompense JcJ d'un rang que tu n'as pas : dit à côté de son nom, 25/12/2026)
+    local need = ns:PvPRankRequired(ns.DBItem(best.id))
+    local ask = need > ns:PvPRank() and " |cffffa64d(" .. ns.FrEn("rang ", "rank ") .. need .. ")|r" or ""
+    lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id) .. ask,
       worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s), best = true }
   end
 

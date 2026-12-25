@@ -21,7 +21,7 @@ local function subsShown()
   return subs
 end
 for _, t in ipairs({ { "t1", "Palier 1 · Cœur du Magma" }, { "t2", "Palier 2 · Repaire de l'Aile noire" }, { "t3", "Palier 3 · Naxxramas" },
-  { "t0", "Ensemble de donjon 1" }, { "t05", "Ensemble de donjon 2" }, { "t1f", "Palier 1 de Forever" }, { "pvpr", "Rangs 7 à 10 (rare)" } }) do
+  { "t0", "Ensemble de donjon 1" }, { "t05", "Ensemble de donjon 2" }, { "t1f", "Palier 1 de Forever" }, { "pvpr", "Sans rang (rare)" } }) do
   S.tier = t[1]; ns:ShowHub("sets")
   local subs, ok = subsShown(), true
   for _, s in ipairs(subs) do if not s:find(t[2], 1, true) then ok = false end end

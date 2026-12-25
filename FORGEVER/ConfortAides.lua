@@ -206,6 +206,15 @@ local function place()
   local l, r, y = onDungeon()
   if l then button:ClearAllPoints(); button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l > 200 and l - 95 or r + 95, y) end
 end
+local function dropButton()
+  if not (button and button.moving) then return end
+  button.moving = false
+  button:StopMovingOrSizing()
+  local p, _, rp, x, y = button:GetPoint()
+  ns.db.confortPos = ns.db.confortPos or {}
+  ns.db.confortPos.objetQuete = { p, rp, x, y }
+end
+ns.ConfortEvent("questItem", "PLAYER_REGEN_DISABLED", dropButton) -- (en combat, le jeu ne laisse plus le lâcher)
 local function build()
   local b = CreateFrame("Button", "FORGEVERObjetQuete", UIParent, "SecureActionButtonTemplate")
   b.e, b.moving = false, false
@@ -222,14 +231,7 @@ local function build()
   b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); b.count:SetPoint("BOTTOMRIGHT", -5, 5)
   b:SetMovable(true); b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function(self) if calm() then self:StartMoving(); self.moving = true end end)
-  b:SetScript("OnDragStop", function(self)
-    if not self.moving then return end
-    self.moving = false
-    self:StopMovingOrSizing()
-    local p, _, rp, x, y = self:GetPoint()
-    ns.db.confortPos = ns.db.confortPos or {}
-    ns.db.confortPos.objetQuete = { p, rp, x, y }
-  end)
+  b:SetScript("OnDragStop", dropButton)
   b:SetScript("OnEnter", function(self)
     if not self.e then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -264,8 +266,14 @@ end
 ns.ConfortEvent("questItem", { "QUEST_LOG_UPDATE", "SUPER_TRACKING_CHANGED", "BAG_UPDATE_DELAYED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }, refresh)
 ns.ConfortEvent("questItem", "BAG_UPDATE_COOLDOWN", cooldown)
 local walk
-ns.ConfortWhen("questItem", function(on)
+-- Noms des touches dans les options du jeu : toujours donnés, même quand l'aide est coupée (la touche y figure quand même)
+ns.ConfortAtStart(function()
   _G["BINDING_NAME_CLICK FORGEVERObjetQuete:LeftButton"] = ns.FrEn("Utiliser l'objet de quête", "Use the quest item")
+  -- (la barre de bijoux, ConfortBijoux.lua, ne les donne qu'une fois allumée)
+  _G["BINDING_NAME_CLICK FORGEVERBijou1:LeftButton"] = ns.FrEn("Utiliser le bijou de gauche", "Use the left trinket")
+  _G["BINDING_NAME_CLICK FORGEVERBijou2:LeftButton"] = ns.FrEn("Utiliser le bijou de droite", "Use the right trinket")
+end)
+ns.ConfortWhen("questItem", function(on)
   if on and not walk then walk = C_Timer.NewTicker(3, function() if near then refresh() end end) -- (tu approches d'un objectif, ou tu t'en vas)
   elseif not on and walk then walk:Cancel(); walk = nil end
   refresh()

@@ -229,8 +229,20 @@ def restricted_calls():
         if DATA.search(f):
             continue
         lines = nostr(strip(open(f, encoding="utf-8").read())).split("\n")
+        # Raccourcis du fichier (« local AH = C_AuctionHouse », « local AH, out = C_AuctionHouse, {} ») : même espace de noms
+        alias = {}
+        for line in lines:
+            for m in re.finditer(r"\blocal\s+([A-Za-z_][\w, ]*?)\s*=\s*([^;]*)", line):
+                for a, v in zip(m.group(1).split(","), m.group(2).split(",")):
+                    v = re.match(r"\s*(C_\w+)\s*(?:$|and\b|or\b|local\b)", v)
+                    if v:
+                        alias.setdefault(v.group(1), set()).add(a.strip())
         for n in names:
-            use = re.compile(r"(?<![\w.:])" + re.escape(n) + r"\b(?!\s+(?:and|then)\b)")
+            space, _, func = n.rpartition(".")
+            who = "(?:%s)" % "|".join(sorted({space} | alias.get(space, set()))) + r"\." if space else ""
+            if not any(func in line for line in lines):
+                continue
+            use = re.compile(r"(?<![\w.:])" + who + re.escape(func) + r"\b(?!\s+(?:and|then)\b)")
             for i, line in enumerate(lines):
                 if "hooksecurefunc" in line or not use.search(line):
                     continue

@@ -508,8 +508,9 @@ local function OnTooltipUnit(tooltip, data)
   ns.TrAdd(tooltip, shared and "|cff33ccffButin des monstres d'ici, utile pour toi :|r" or "|cff33ccffButin utile pour toi :|r")
   for _, x in ipairs(ups) do
     -- La chance qu'il tombe, quand elle est connue (monstre précis seulement)
-    local p = not shared and ns.DropChance and ns.DropChance(id, x.d.id)
-    local chance = p and ("  |cffb0b0b0" .. ns.ChanceText(p) .. "|r") or ""
+    local p, est
+    if not shared and ns.DropChance then local _; p, _, est = ns.DropChance(id, x.d.id) end
+    local chance = p and ("  |cffb0b0b0" .. ns.ChanceText(p) .. (est == "classic" and " (Classic)" or "") .. "|r") or ""
     ns.TrAdd(tooltip, "  " .. ns:ItemLinkOrName(x.d.id) .. "  " .. gainText(x) .. chance)
   end
 end

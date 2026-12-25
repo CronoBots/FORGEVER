@@ -15,7 +15,9 @@ local vs = {}
 for _, n in ipairs(ns.UPDATE_NOTES) do vs[#vs + 1] = n.v end
 check("anciennes versions gardées dans l'addon (3.9.4 comprise)", #vs >= 6 and table.concat(vs, " "):find("3.9.4", 1, true) ~= nil, table.concat(vs, " "))
 -- Le fichier en jeu est à jour avec les journaux
-local ok = os.execute('python -X utf8 tools/notes/notes.py lua --check > NUL 2>&1') or os.execute('python -X utf8 tools/notes/notes.py lua --check > /dev/null 2>&1')
+-- (« NUL » sous Linux serait un vrai fichier, au nom refusé par Windows)
+local vide = package.config:sub(1, 1) == "\\" and "NUL" or "/dev/null"
+local ok = os.execute("python -X utf8 tools/notes/notes.py lua --check > " .. vide .. " 2>&1") or os.execute("python3 -X utf8 tools/notes/notes.py lua --check > " .. vide .. " 2>&1")
 check("UpdateNotes.lua à jour (notes.py lua --check)", ok == true or ok == 0)
 
 -- Les pages des points forts

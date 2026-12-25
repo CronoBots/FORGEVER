@@ -8,7 +8,8 @@ aux serveurs qui suivent le salon). Lancé par .github/workflows/annonce-discord
 
 Dans l'ordre :
 1. la version doit avoir sa release GitHub (créée par la publication), parue depuis 3 jours au plus ;
-2. un message déjà posté par le bot depuis la release n'est pas reposté (passage interrompu ou relancé). Le bot ne
+2. un message déjà posté par le bot depuis la release n'est pas reposté (passage interrompu ou relancé), même si les
+   notes ont été corrigées depuis (--remplacer pour reposter l'annonce avec les notes corrigées). Le bot ne
    reconnaît que ses propres messages : sans l'option « Message Content » (que l'application n'a pas), Discord lui
    cache le texte des messages des autres. Une annonce postée à la main ne l'arrête donc pas ;
 3. attente du fichier sur CurseForge : la version vue sur api.cfwidget.com, ou au plus ATTENTE minutes après la release
@@ -107,6 +108,25 @@ def mes_messages(auth, moi, depuis):
     return sorted(miens, key=lambda m: m["timestamp"])
 
 
+def deja_postes(miens, msgs):
+    """Pour chaque message de l'annonce, celui du bot qui en tient lieu (None : à poster). Le texte exact d'abord ; si
+    les notes ont changé depuis, le rang du message dans l'annonce de cette version."""
+    titres = {c.splitlines()[0] for c in msgs if c.startswith("## ")}
+    suite, dedans = [], False
+    for m in miens:
+        c = m.get("content") or ""
+        if c.startswith("## "):  # titre d'une annonce : celle de cette version, ou d'une autre parue entre-temps
+            dedans = c.splitlines()[0] in titres
+        elif c in msgs and c != texte_annonce.LIEN:
+            dedans = True
+        if dedans:
+            suite.append(m)
+    textes = {m.get("content"): m for m in suite}
+    if all(c in msgs for c in textes):
+        return [textes.get(c) for c in msgs]
+    return [suite[i] if i < len(suite) else None for i in range(len(msgs))]
+
+
 def attendre(v, parue, dormir=time.sleep, horloge=None):
     """Attend que cfwidget montre la version, ou ATTENTE minutes après la release. Rend la raison du départ."""
     horloge = horloge or (lambda: datetime.now(timezone.utc))
@@ -177,12 +197,12 @@ def main(argv):
                 requete(f"{API}/channels/{SALON}/messages/{m['id']}", auth, None, "DELETE")
             print(f"{len(miens)} message(s) du bot effacé(s) pour être remplacés.")
             miens = []
-        deja = {m.get("content"): m for m in miens}
-        if any(c not in deja for c in msgs):
+        deja = deja_postes(miens, msgs)
+        if any(m is None for m in deja):
             print(f"Départ : {attendre(v, parue)}.")
         for i, contenu in enumerate(msgs, 1):
             nom = f"{i}/{len(msgs)} « {resume(contenu)} »"
-            msg = deja.get(contenu)
+            msg = deja[i - 1]
             if msg is not None:
                 print(f"{nom} est déjà dans #announcements.")
             else:

@@ -851,15 +851,15 @@ local function putPrice(p)
   local f = panel.form
   f.gold:Put(math.floor(p / 10000)); f.silver:Put(math.floor(p / 100) % 100); f.copper:Put(p % 100)
 end
--- Coût de n objets vendus à l'unité, en commençant par les moins chers ; combien on en trouve
+-- Coût de n objets vendus à l'unité, en commençant par les moins chers ; combien on en trouve ; prix du plus cher d'entre eux
 local function costOf(n)
-  local cost, left = 0, n
+  local cost, left, top = 0, n, 0
   for _, o in ipairs(offers()) do
     local k = math.min(left, o.n - (o.mine or 0))
-    if k > 0 then cost, left = cost + o.p * k, left - k end
+    if k > 0 then cost, left, top = cost + o.p * k, left - k, o.p end
     if left <= 0 then break end
   end
-  return cost, n - left
+  return cost, n - left, top
 end
 -- Liste à toi (pas la liste de courses des métiers), et la ligne choisie dedans
 local function myEntry() return S.view == "buy" and S.list and not S.list.craft and S.sel and S.sel.entry or nil end
@@ -943,6 +943,7 @@ local sellGuard -- (plus bas, avec les conseils de prix)
 local function doSell(forced)
   local x = S.sel
   if not x then return end
+  if ns.Restricted() then S.phase = false; say("Attends la fin du combat.", RED_RGB) return end
   local warn = forced ~= true and S.phase ~= "confirm" and sellGuard and sellGuard(x, price())
   if warn then
     ns.Ask({ text = warn .. "\n\n" .. ns.Tr("Le mettre en vente quand même ?"), accept = "Mettre en vente",
@@ -1279,16 +1280,17 @@ function FORM.sell(F, x, gold)
     label, sellReady() and n <= x.n and p > 0 and gold >= dep, "Passer"
 end
 function FORM.buy(F, x, gold)
-  local total, cost, got, note, color
+  local total, cost, got, top, note, color
   if x.commodity then
     local n = qty()
-    cost, got = costOf(n)
+    cost, got, top = costOf(n)
     F.all:SetLabel(S.units and S.units.n > 0 and ("Bon prix (" .. S.units.n .. ")") or "+10")
     total = not S.loaded and "Lecture des offres…" or got == 0 and "Aucune offre."
       or ("Total " .. MT(cost) .. (got > 1 and (" · " .. M(cost / got) .. " l'unité") or "") .. (got < n and (" · seulement " .. got .. " en vente") or ""))
   else
     local o = S.offer
     cost, got = o and o.p or 0, o and 1 or 0
+    top = cost
     total = not S.loaded and "Lecture des offres…" or not o and "Aucune offre." or ("Offre choisie : " .. MT(o.p) .. (o.owner and (" · " .. o.owner) or ""))
   end
   if S.units and S.units.n > 0 then note, color = UNITS[x.deal.kind]:format(S.units.n, M(x.deal.v), M(S.units.gain)), GREEN_RGB end
@@ -1297,7 +1299,10 @@ function FORM.buy(F, x, gold)
     note, color = "Bien plus cher que d'habitude (" .. M(usual) .. ").", RED_RGB
   end
   local cap = priceCap()
-  if cap and got > 0 and cost / got > cap then note, color = "Au-dessus de ton prix maximum (" .. M(cap) .. ").", RED_RGB end
+  if cap and got > 0 and cost / got > cap then note, color = "Au-dessus de ton prix maximum (" .. M(cap) .. ").", RED_RGB
+  elseif cap and got > 0 and top > cap then -- (la moyenne passe, pas les derniers exemplaires)
+    note, color = ns.FrEn("Les derniers dépassent ton prix maximum (", "The last ones are above your maximum price (") .. M(cap) .. ").", RED_RGB
+  end
   if got > 0 and gold < cost then note, color = "Pas assez d'or.", RED_RGB end
   local label, usable = "Acheter", got > 0 and gold >= cost
   if S.phase == "quote" then label = "Prix demandé…"

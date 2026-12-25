@@ -440,7 +440,14 @@ local function searchNow(zid)
   local info = acts[1] and ask(C_LFGList.GetActivityInfoTable, acts[1])
   local cat = type(info) == "table" and info.categoryID
   if not (cat and C_LFGList.Search) then return false end
-  return (pcall(C_LFGList.Search, cat, acts))
+  -- (ordre du jeu : catégorie, deux filtres en nombres, langues, autre camp, filtre avancé, puis les activités voulues)
+  return (pcall(C_LFGList.Search, cat, 0, 0, nil, false, nil, acts))
+end
+-- La recherche n'a pas pu partir : le joueur le sait, au lieu d'attendre des résultats
+local function searchOrSay(zid)
+  if searchNow(zid) then return true end
+  ns.Notice(ns.FrEn("La recherche n'a pas pu partir : choisis le donjon dans la fenêtre du jeu.", "The search could not start: pick the dungeon in the game window."))
+  return false
 end
 local function hookShow()
   local f = browse()
@@ -449,14 +456,14 @@ local function hookShow()
   f:HookScript("OnShow", function()
     local z = pendingZid
     pendingZid = nil
-    if z then C_Timer.After(0.2, function() searchNow(z) end) end
+    if z then C_Timer.After(0.2, function() searchOrSay(z) end) end
   end)
 end
 function ns.SearchGroupFor(zid)
   if ns.Restricted() then ns.Notice("Pas pendant un combat.") return false end
   if #ns.GroupActivitiesOf(zid) == 0 then return false end
   local f = browse()
-  if f and f:IsShown() then return searchNow(zid) end
+  if f and f:IsShown() then return searchOrSay(zid) end
   pendingZid = zid
   hookShow()
   ns.Notice(string.format(ns.Tr("Ouvre la recherche de groupe du jeu (touche %s) : elle cherchera %s."),

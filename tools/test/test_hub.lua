@@ -12,6 +12,7 @@ local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 ns:ToggleWish(22673)
 for _, p in ipairs({ "home", "gear", "upgrades", "lookup", "ah", "wish", "progress", "chars", "settings" }) do
   ns:ShowHub(p)
+  assert(tostring(WFOHubFrame.pageTitle._text or "") ~= "", "ÉCHEC page sans titre : " .. p)
   local n, heads = 0, 0
   local rows = WFOHubFrame.rows or {}
   for _, r in ipairs(rows) do if r._shown then if r.isHead then heads = heads + 1 else n = n + 1 end end end
@@ -21,6 +22,7 @@ end
 -- Équipement : vue armurerie, clic sur la tête → détail de l'emplacement
 ns:ShowHub("gear")
 local a = WFOHubFrame.armory
+assert(a._shown, "ÉCHEC vue armurerie de la page Équipement")
 print("armurerie affichée :", a._shown, "liste cachée :", not WFOHubFrame.scroll._shown)
 for _, slot in ipairs({ 1, 7, 16, 18 }) do
   local b = a.slots[slot]
@@ -57,3 +59,6 @@ print("réglages : sections =", table.concat(sections, " / "), "· interrupteurs
 local before = WFOHubFrame
 ns.db.skin = "gold"; ns:RebuildHub(); print("thème Taverne :", WFOHubFrame.page, "même fenêtre :", before == WFOHubFrame)
 print("enchant conseillé jambes :", ns:EnchantName((ns:BestEnchant(7, EQUIPPED[7]))))
+assert(first and first.sel._shown and clean(d.name._text) ~= "", "ÉCHEC clic sur une amélioration : pas de détail")
+assert(before == WFOHubFrame and WFOHubFrame.page == "settings", "ÉCHEC changement de thème : page ou fenêtre changée")
+print("OK pages de la fenêtre")

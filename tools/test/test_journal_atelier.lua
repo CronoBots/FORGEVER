@@ -20,7 +20,11 @@ check("activité de la recherche de groupe", #acts > 0 and acts[1] == 811, acts[
 C_LFGList = C_LFGList or {}
 local searched
 C_LFGList.GetActivityInfoTable = function(a) return { categoryID = 2, fullName = "BRD" } end
-C_LFGList.Search = function(cat, ids) searched = { cat, ids } end
+-- (ordre du jeu : catégorie, deux filtres en nombres, langues, autre camp, filtre avancé, activités ; un mauvais type est refusé)
+C_LFGList.Search = function(cat, filter, preferred, lang, cross, adv, ids)
+  if type(cat) ~= "number" or type(filter) ~= "number" or type(preferred) ~= "number" or type(ids) ~= "table" then error("mauvais type") end
+  searched = { cat, ids }
+end
 LFGBrowseFrame = MockFrame.new("LFGBrowseFrame"); LFGBrowseFrame._shown = false
 SCREEN = {}
 check("fenêtre du jeu fermée : on dit de l'ouvrir, rien n'est cherché", ns.SearchGroupFor(1584) and not searched and SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("touche", 1, true), SCREEN[#SCREEN])

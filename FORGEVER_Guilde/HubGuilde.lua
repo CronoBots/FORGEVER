@@ -2165,7 +2165,7 @@ GUILD_TABS.att = function()
         elseif known > 0 then
           -- (nom court : la parenthèse passe en seconde ligne, la colonne est étroite)
           local short, where = ns.Tr(a.name):match("^(.-) %((.+)%)$")
-          rows[#rows + 1] = { _k = #done / known, _n = #rows, icon = attIcon(a), title = short or ns.Tr(a.name), sub = (where and where .. " · " or "") .. ns.N(known - #done, ns.FrEn("membre ne l'a pas encore", "member still needs it"), ns.FrEn("membres ne l'ont pas encore", "members still need it")), right = #done .. " / " .. known,
+          rows[#rows + 1] = { _k = #done / known, _n = #rows, icon = attIcon(a), title = short or ns.Tr(a.name), sub = where and (where .. " · " .. (known - #done) .. ns.FrEn(" sans l'accès", " without it")) or ns.N(known - #done, ns.FrEn("membre ne l'a pas encore", "member still needs it"), ns.FrEn("membres ne l'ont pas encore", "members still need it")), right = #done .. " / " .. known,
             tip = "Clic : voir qui l'a", go = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = true; ns:ShowHub("guild") end }
         end
       end

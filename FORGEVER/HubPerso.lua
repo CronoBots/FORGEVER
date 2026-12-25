@@ -296,7 +296,7 @@ local function otherClassBisPage(class)
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
   hub.pageTitle:SetText("Améliorations · BiS par emplacement")
-  hub.pageSub:SetText(className(class) .. " " .. specName .. " : le choix des sources de confiance, emplacement par emplacement.")
+  hub.pageSub:SetText(className(class) .. " " .. specName .. ns.FrEn(" : le choix des sources de confiance, emplacement par emplacement.", ": the picks of trusted sources, slot by slot."))
   clearToolbar()
   whoTool(class, key)
   local list = {}
@@ -628,7 +628,7 @@ function ns._AHPortfolioView(scanTxt)
   for _, x in ipairs(p.rows) do if x.sold > 0 then soldN = soldN + 1 end end
   ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Bag_10", over = ns.FrEn("Tes achats des 30 derniers jours", "Your purchases of the last 30 days"),
     title = p.n == 0 and ns.FrEn("Aucun achat noté", "No purchase recorded")
-      or soldN > 0 and (ns.FrEn("Gain réel : ", "Real gain: ") .. signed(p.gain)) or ns.FrEn("Rien de revendu pour l'instant", "Nothing resold yet"),
+      or soldN > 0 and (ns.FrEn("Gain réel : ", "Real profit: ") .. signed(p.gain)) or ns.FrEn("Rien de revendu pour l'instant", "Nothing resold yet"),
     line = p.n > 0 and ns.FrEn("Ce que tu as reçu, commission retirée, moins ce que tu avais payé", "What you received, fee removed, minus what you had paid") or nil,
     stats = { { M(math.floor(p.paid + 0.5)), ns.FrEn("dépensés", "spent") },
       { M(math.floor(p.back + 0.5)), ns.FrEn("reçus à la revente", "received from resale") },
@@ -681,12 +681,12 @@ PAGE_FUNCS.ah = function()
   for _ in pairs(slots) do nSlots = nSlots + 1 end
   hub.pageTitle:SetText("Hôtel des ventes")
   local scanTxt = ns:IsScanning() and (ns.ahStatus or "Lecture en cours…")
-    or ((t and t > 0) and ("Prix lus le " .. date("%d/%m à %H:%M", t)) or "Prix pas encore lus")
+    or ((t and t > 0) and ("Prix lus le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), t)) or "Prix pas encore lus")
   -- Prix lus par la guilde (GuildAH.lua)
   local gcount, gtime, gwho = 0, 0, nil
   if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
   if gcount > 0 and not ns:IsScanning() then
-    scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date("%d/%m à %H:%M", gtime))
+    scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), gtime))
   end
   if busy then scanTxt = scanTxt .. " · Calcul des améliorations en vente…" end
   hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · Hôtel des ventes ouvert : clique sur « Lire les prix ».")
@@ -805,7 +805,7 @@ PAGE_FUNCS.ah = function()
   -- Des prix sont connus (lus par toi ou par ta guilde) : le conseil « lis les prix » n'a plus de sens
   local readAt = math.max(tonumber(t) or 0, gcount > 0 and tonumber(gtime) or 0)
   local nothing = readAt > 0 and string.format(ns.FrEn("Rien dans tes sacs ne se vend mieux à l'hôtel des ventes qu'au marchand, d'après les prix lus le %s.",
-    "Nothing in your bags sells better at the auction house than to a vendor, going by the prices read on %s."), date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), readAt)) or nil
+    "Nothing in your bags sells better at the auction house than to a vendor, going by the prices read on %s."), date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), readAt)) or nil
   if hub.ahVendor then
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_02", over = ns.FrEn("Ce que tu as à vendre", "What you have to sell"),
       title = sellN > 0 and ns.FrEn("+ ", "+ ") .. M(math.floor(sellGain + 0.5)) or ns.FrEn("Rien de plus à gagner", "Nothing more to earn"),
@@ -816,8 +816,8 @@ PAGE_FUNCS.ah = function()
   else
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
       title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
-      line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), gtime)
-        or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date(ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
+      line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), gtime)
+        or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
       stats = { { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", ns.FrEn("le meilleur gain", "biggest upgrade"), bestUp > 0 and { 0.35, 1, 0.45 } or nil }, { deals, ns.FrEn("à bon prix", "good deals"), nil, ns.FrEn("à bon prix", "good deal") }, { sellN, ns.FrEn("objets à vendre dans tes sacs", "items to sell in your bags") } },
       none = ns.FrEn("Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».", "Open the auction house, then click \"Read prices\".") })
   end
@@ -1457,8 +1457,9 @@ local function PAGE_CRAFT_COSTS(cur, left)
     return (e.skill or 0) <= cur.rank and (e.gr or 0) > cur.rank
   end
   local recipes, seen = {}, {}
+  local curProf = ns.DataProfName(cur) -- (nom français : celui des recettes lues, dans toutes les langues)
   for key, r in pairs(ns:CraftDB()) do
-    if r.p and ns.CraftKnown(r) and fold(r.p) == fold(cur.name) then
+    if r.p and ns.CraftKnown(r) and (fold(r.p) == fold(curProf) or fold(r.p) == fold(cur.name)) then
       local e = type(key) == "number" and ns:RecipeBySpell(ns.RecipeSpellOfItem(key) or 0) or ns:RecipeBySpell(tonumber(tostring(key):match("^s(%d+)$")) or 0)
       seen[key] = true
       if skillOk(e) then recipes[#recipes + 1] = { key = key, r = r, e = e, cost = ns:RecipeCost(key) } end
@@ -1472,7 +1473,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
         seen[key] = true
         local parts = {}
         for i = 1, #e.reag, 2 do parts[e.reag[i]] = (parts[e.reag[i]] or 0) + e.reag[i + 1] end
-        local rec = { n = ns:RecipeTitle(e), p = cur.name, m = e.made, r = parts, unknown = true }
+        local rec = { n = ns:RecipeTitle(e), p = curProf, m = e.made, r = parts, unknown = true }
         recipes[#recipes + 1] = { key = key, r = rec, e = e, cost = ns:RecipeCost(key, rec), unknown = true }
       end
     end
@@ -1626,7 +1627,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
     if x.e and x.e.skill then
       extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
     end
-    local prof = cur.prof or ns.ProfFrName and ns.ProfFrName(cur.name) or cur.name
+    local prof = cur.prof or curProf
     local need = spell and ns:RecipeSpec(spell, prof)
     if need then
       local mineSpec = ns:ProfessionSpec(prof)
@@ -2500,7 +2501,7 @@ local function charDetailRows(list, v, tasks)
       end
     end
     for _, c in ipairs(v.cds) do
-      tile({ key = "ccd:" .. c.key, title = c.name, icon = I .. "INV_Misc_PocketWatch_01", sub = c.ready and ns.FrEn("recharge finie", "cooldown over") or date(ns.FrEn("prêt le %d/%m à %H:%M", "ready on %d/%m at %H:%M"), c.e),
+      tile({ key = "ccd:" .. c.key, title = c.name, icon = I .. "INV_Misc_PocketWatch_01", sub = c.ready and ns.FrEn("recharge finie", "cooldown over") or date(ns.FrEn("prêt le %d/%m à %H:%M", "ready on %m/%d at %H:%M"), c.e),
         tileRight = c.ready and ns.FrEn("Prêt", "Ready") or ns.CooldownShortWait(c.e), tileColor = c.ready and { 0.35, 1, 0.45 } or nil })
     end
   end
@@ -2526,7 +2527,7 @@ local function charDetailRows(list, v, tasks)
       onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
   end
   if not m then
-    tile({ key = "cmore", title = ns.FrEn("Garder aussi le lieu et l'équipement", "Also keep place and gear"), icon = I .. "INV_Misc_Spyglass_02",
+    tile({ key = "cmore", title = ns.FrEn("Garder aussi le lieu et l'équipement", "Also keep location and gear"), icon = I .. "INV_Misc_Spyglass_02",
       sub = ns:ConfortOn("charDetail") and ns.Tr("Le détail arrive à sa prochaine connexion.") or ns.FrEn("Clique pour l'activer", "Click to turn it on"),
       onClick = not ns:ConfortOn("charDetail") and function() ns:SetConfort("charDetail", true); if ns.SaveCharDetail then pcall(ns.SaveCharDetail, ns) end; ns:ShowHub("chars") end or nil })
     return
@@ -4534,8 +4535,8 @@ local function charsList()
     local r, who = c.r, c.who
     list[#list + 1] = { key = "char:" .. who, rawTitle = true, title = ns.ShortName(who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
       sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
-        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
-      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date("%d/%m %H:%M", r.t)) or "",
+        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date(ns.FrEn("%d/%m", "%m/%d"), r.bankT or 0)) or " · banque : pas encore vue"),
+      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date(ns.FrEn("%d/%m %H:%M", "%m/%d %H:%M"), r.t)) or "",
       tip = (r.bankLayout and "Clic : sa banque, case par case" or "")
         .. (who ~= myCharKey() and ((r.bankLayout and "\n" or "") .. "Clic droit : l'oublier") or ""),
       onClick = r.bankLayout and function() hub.pbWho, hub.pbWhat = who, "bank"; hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end or nil,
@@ -4621,9 +4622,9 @@ PAGE_FUNCS.bags = function()
   if bagsOf then
     if who == myCharKey() then pcall(ns.ScanInventory, ns); r = ns:Inventories()[who] or r end
     local titleB = "Sacs de " .. name
-    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date("%d/%m à %H:%M", r.t)) or "pas encore vus") .. ". "
+    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.t)) or "pas encore vus") .. ". "
       .. ns.FrEn("Gardés sur ton ordinateur, jamais partagés avec les autres joueurs.", "Kept on your computer, never shared with other players."))
-    local none = "Les sacs de " .. name .. " seront connus à sa prochaine connexion."
+    local none = ns.FrEn("Les sacs de " .. name .. " seront connus à sa prochaine connexion.", name .. "'s bags will be known at their next login.")
     local empty = q ~= "" and "Aucun objet de ces sacs ne correspond à la recherche." or "Sacs vides."
     if not r.bagLayout then showRows({}, none) return end
     if view == "type" then ns.ShowBankByType(r.bagLayout, q, empty) return end
@@ -4641,7 +4642,7 @@ PAGE_FUNCS.bags = function()
     showRows(list, empty)
     return
   end
-  local seen = r.bankT and r.bankLayout and ("vue le " .. date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
+  local seen = r.bankT and r.bankLayout and ("vue le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.bankT)) or "pas encore vue"
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
   -- Comme le sac : tous les onglets réunis, dans les rubriques du sac (HubBank.lua)
   if view == "type" then
@@ -4661,7 +4662,7 @@ PAGE_FUNCS.bags = function()
   end
   local list = {}
   if r.bankLayout then
-    list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. date("%d/%m à %H:%M", r.bankT or 0),
+    list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.bankT or 0),
       tip = PRIVATE, right = r.bankSize and ((r.bankSize - (r.bankFree or 0)) .. "/" .. r.bankSize .. " cases") or nil }
     ns.BankTypeRows(r.bankLayout, q, list)
   end

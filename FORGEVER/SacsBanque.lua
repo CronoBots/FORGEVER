@@ -97,6 +97,18 @@ local function place()
   return math.max(200, W)
 end
 
+-- Mêmes cases réunies que dans le sac (stackKey de SacsRubriques.lua) : un objet qui s'empile par son numéro ; une pièce
+-- d'équipement seulement avec le même lien (« de l'Ours » et « du Singe » ont le même numéro)
+local stacks = {}
+local function stackKey(x)
+  if x.id == 0 then return 0 end
+  if stacks[x.id] == nil then
+    local ok, max = pcall(function() return C_Item.GetItemMaxStackSizeByID(x.id) end)
+    if ok and ns.isNum(max) then stacks[x.id] = max > 1 end -- (objet pas encore connu du jeu : redemandé)
+  end
+  if stacks[x.id] or x.n > 1 then return x.id end
+  return ns.isStr(x.link) and x.link or x.id
+end
 local function layout()
   local list = on() and tabs()
   if not list then if view then view:Hide() end return end
@@ -130,7 +142,7 @@ local function layout()
         local price = B.price(b, info, cat)
         cat = B.placed(cat, info and info.itemID)
         local g = groups[cat] or groups.other
-        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, n = info and info.stackCount or 1 }
+        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot, price = price, n = info and info.stackCount or 1, link = info and info.hyperlink }
         B.done(b, info, why)
       end
     end
@@ -163,11 +175,12 @@ local function layout()
       if stackOn and not isFree then
         local out, by = {}, {}
         for _, x in ipairs(l) do
-          local keep = by[x.id]
+          local key = stackKey(x)
+          local keep = by[key]
           if keep then
             keep.m.slots[#keep.m.slots + 1] = { x.bag, x.slot }; keep.n = keep.n + x.n; keep.price = keep.price + x.price
             x.b:Hide()
-          else x.m = { id = x.id, slots = { { x.bag, x.slot } } }; out[#out + 1] = x; by[x.id] = x end
+          else x.m = { id = x.id, slots = { { x.bag, x.slot } } }; out[#out + 1] = x; by[key] = x end
         end
         for _, x in ipairs(out) do
           if #x.m.slots > 1 then

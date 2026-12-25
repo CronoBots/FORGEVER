@@ -80,9 +80,17 @@ local TIERS = {
   { "t0", "T0 · Donjon 1", "Ensemble de donjon 1" }, { "t05", "T0.5 · Donjon 2", "Ensemble de donjon 2" },
   { "t1f", "T1 de Forever", "Palier 1 de Forever" }, { "t1", "T1 · Cœur du Magma", "Palier 1 · Cœur du Magma" },
   { "t2", "T2 · Repaire de l'Aile noire", "Palier 2 · Repaire de l'Aile noire" }, { "t3", "T3 · Naxxramas", "Palier 3 · Naxxramas" },
-  { "pvpr", "JcJ rare (rangs 7 à 10)", "Rangs 7 à 10 (rare)" }, { "pvpe", "JcJ épique (rangs 12 et 13)", "Rangs 12 et 13 (épique)" },
+  { "pvpr", "JcJ rare (sans rang)", "Rangs 7 à 10 (rare)", en = "Rare PvP (no rank)" }, { "pvpe", "JcJ épique (rangs 9 à 13)", "Rangs 12 et 13 (épique)", en = "Epic PvP (ranks 9 to 13)" },
   { "pvp14", "Armes du rang 14", "Armes du rang 14" },
 }
+-- Les rangs d'EnsemblesData.lua sont ceux de Classic : sur Forever, le bleu « Premier » se prend sans rang et l'épique du
+-- rang 9 (bottes) au rang 13 (ns:PvPRankRequired). Le texte du catalogue reste la clé, ici on montre le vrai (25/12/2026).
+local function subText(sub)
+  if sub == "Rangs 7 à 10 (rare)" then return ns.FrEn("Sans rang (rare)", "No rank needed (rare)") end
+  if sub == "Rangs 12 et 13 (épique)" then return ns.FrEn("Rangs 9 à 13 (épique)", "Ranks 9 to 13 (epic)") end
+  return ns.Tr(sub or "")
+end
+local function tierText(t) return t.en and ns.FrEn(t[2], t.en) or ns.Tr(t[2]) end
 local TIER_SUB = {}
 for _, t in ipairs(TIERS) do TIER_SUB[t[1]] = t[3] end
 
@@ -149,8 +157,8 @@ PAGE_FUNCS.sets = function()
   -- Origine et palier dans la même liste (quatre boutons au plus sur la ligne du titre) : un palier remplace l'origine
   local groups = { { false, ns.FrEn("Tous", "All") } }
   for _, g in ipairs(GROUPS) do groups[#groups + 1] = { g[1], g[2] } end
-  for _, t in ipairs(TIERS) do groups[#groups + 1] = { "tier:" .. t[1], ns.FrEn("Palier · ", "Tier · ") .. ns.Tr(t[2]),
-    (ns.Tr(t[2]):match("^(.-)%s*[·(]") or ns.Tr(t[2])) } end -- (sur le bouton : le début, « T1 », « JcJ rare »)
+  for _, t in ipairs(TIERS) do groups[#groups + 1] = { "tier:" .. t[1], ns.FrEn("Palier · ", "Tier · ") .. tierText(t),
+    (tierText(t):match("^(.-)%s*[·(]") or tierText(t)) } end -- (sur le bouton : le début, « T1 », « JcJ rare »)
   ns._ToolChoice(2, "Origine", groups, S.tier and ("tier:" .. S.tier) or S.group or false, function(v)
     local t = type(v) == "string" and v:match("^tier:(.+)$")
     S.tier, S.group = t or nil, (not t) and v or nil
@@ -166,7 +174,7 @@ PAGE_FUNCS.sets = function()
   local sum = { full = 0, on = 0, lit = 0, n = 0, rows = {}, near = {} } -- (la fiche en tête ; near : pas commencés, à ton niveau)
   local function kept(s, have, name)
     return (not S.group or S.group == s.g) and (not tierSub or s.sub == tierSub) and (not S.started or have > 0)
-      and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true))
+      and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(subText(s.sub)):find(q, 1, true))
   end
   -- Une origine de trois ensembles au plus : leurs pièces se voient sans clic (la page restait presque vide)
   local few = S.group and 0 or 99
@@ -191,7 +199,7 @@ PAGE_FUNCS.sets = function()
       if (not S.group or S.group == g[1]) and (not tierSub or s.sub == tierSub) then
         local name = ns.SetCatalogName(s)
         local pieces, have, on, lit = ns:SetPieces(s)
-        if (not S.started or have > 0) and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true)) then
+        if (not S.started or have > 0) and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(subText(s.sub)):find(q, 1, true)) then
           local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
           local open = S.open == s.id or (few and not S.shut[s.id])
           nsets = nsets + 1
@@ -204,7 +212,7 @@ PAGE_FUNCS.sets = function()
               right = have .. " / " .. #s.i, tip = "Clic : les pièces qui manquent et où les trouver", go = function() S.open = s.id; S.started = true; resetScroll(); ns:ShowHub("sets") end }
           end
           local bits = {}
-          if s.sub then bits[#bits + 1] = ns.Tr(s.sub) end
+          if s.sub then bits[#bits + 1] = subText(s.sub) end
           if s.arm then bits[#bits + 1] = ns.Tr(ARMOR[s.arm]) end
           if s.cls and s.cls ~= "" and not S.class then
             local cn = {}
@@ -248,7 +256,7 @@ PAGE_FUNCS.sets = function()
     table.sort(sum.near, function(a, b) if a.need ~= b.need then return a.need > b.need end return a.i < b.i end)
     for i, x in ipairs(sum.near) do
       if i > 3 or not (not S.group or S.group == x.s.g) or tierSub and x.s.sub ~= tierSub then break end
-      sum.rows[i] = { icon = x.d and itemIcon(x.s.i[1]) or nil, title = ns.SetCatalogName(x.s), sub = x.s.sub and ns.Tr(x.s.sub) or "", right = ns.N(#x.s.i, ns.FrEn("pièce", "piece"), ns.FrEn("pièces", "pieces")),
+      sum.rows[i] = { icon = x.d and itemIcon(x.s.i[1]) or nil, title = ns.SetCatalogName(x.s), sub = subText(x.s.sub), right = ns.N(#x.s.i, ns.FrEn("pièce", "piece"), ns.FrEn("pièces", "pieces")),
         tip = "Clic : les pièces qui manquent et où les trouver", go = function() S.open = x.s.id; resetScroll(); ns:ShowHub("sets") end }
     end
   end

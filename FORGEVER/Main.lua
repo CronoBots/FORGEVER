@@ -279,10 +279,11 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     if not ns.db then ns:InitDB() end
     if not ns.SessionUsageMode() then ns:ApplyLanguage(); ns:RunModules() end
     ns:RefreshCharKey()
-    ns:InitTooltip()
-    ns:InitOptions()
-    ns:InitMinimap()
-    ns:InitGuide()
+    -- Chacun à part (25/12/2026) : une erreur dans l'un, par exemple un réglage abîmé, n'empêche plus les suivants de démarrer
+    for _, init in ipairs({ "InitTooltip", "InitOptions", "InitMinimap", "InitGuide" }) do
+      local okI, errI = pcall(ns[init], ns)
+      if not okI and geterrorhandler then geterrorhandler()(errI) end
+    end
     for e in pairs(EVENTS) do
       -- Équipement des autres joueurs du groupe ou du raid : jamais transmis à l'addon (moins d'appels en raid)
       if not (e == "UNIT_INVENTORY_CHANGED" and self.RegisterUnitEvent and pcall(self.RegisterUnitEvent, self, e, "player")) then

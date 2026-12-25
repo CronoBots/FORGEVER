@@ -133,8 +133,12 @@ local function targetButton()
     end
   end)
   local ev = CreateFrame("Frame")
-  ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-  ev:SetScript("OnEvent", function() if b:IsShown() and not b:IsMouseOver() then hide(b) end end)
+  ev:RegisterEvent("PLAYER_REGEN_ENABLED"); ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+  ev:SetScript("OnEvent", function(_, event)
+    -- (le combat commence : dernier instant où le jeu permet de le cacher, sinon il garderait les clics jusqu'à la fin)
+    if event == "PLAYER_REGEN_DISABLED" then b:Hide(); b.owner = false return end
+    if b:IsShown() and not b:IsMouseOver() then hide(b) end
+  end)
   targetBtn = b
   return b
 end
@@ -210,7 +214,8 @@ function ns.MapDots(draw, tip, on)
       if a then a:SetFromAlpha(0.65); a:SetToAlpha(0.15); a:SetDuration(1.1); g:SetLooping("BOUNCE"); g:Play() end
     end
     d:EnableMouse(true)
-    if d.SetMouseClickEnabled and not (InCombatLockdown and InCombatLockdown()) then pcall(d.SetMouseClickEnabled, d, false) end
+    -- (en combat aussi : ce point n'est pas protégé ; sans ça il garderait les clics de la carte jusqu'au /reload)
+    if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
     d:SetScript("OnEnter", function(self)
       if not self.data then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

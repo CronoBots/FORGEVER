@@ -352,7 +352,7 @@ local function readAuras()
 end
 -- Noms cachés (combat, champ de bataille) : le jeu dit encore si TU as ce buff, sort par sort (18/12/2026 : « il faut
 -- qu'il soit visible si pas actif »). true = présent, false = absent, nil = on ne sait pas. Si le jeu répond « absent »
--- pour un buff qu'on sait encore actif, on ne le croit plus de la session (aucun faux rappel).
+-- pour un buff qu'on sait encore actif, on ne le croit plus (aucun faux rappel) jusqu'à ce que la liste redevienne lisible.
 local lookupLies = false
 -- Son « absent » ne vaut que s'il a déjà répondu « présent » pour un de tes buffs depuis que les noms sont cachés : en
 -- champ de bataille, il peut répondre « absent » pour tout (19/12/2026 : Aura de précision dite manquante, active depuis
@@ -620,7 +620,7 @@ function check()
   local due, nextIn = {}, nil
   if active and not quiet() then
     local map, blind = readAuras()
-    if not blind then lookupWorks = false
+    if not blind then lookupWorks, lookupLies = false, false
     elseif not lookupWorks then
       for _, e in ipairs(entries()) do
         if e.cast and not e.track then
@@ -681,7 +681,7 @@ function check()
     -- Dehors, hors combat : rien à montrer, mais les buffs lus maintenant servent dès le combat, où le jeu cache leurs
     -- noms (19/12/2026 : Aura de précision dite manquante en combat alors qu'active ; rien n'avait été lu avant)
     local map, blind = readAuras()
-    if not blind then lookupWorks = false; for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
+    if not blind then lookupWorks, lookupLies = false, false; for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
   end
   if not ns:ConfortOn("buffReminder") then due = {} end
   if next(due) == nil and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
@@ -721,10 +721,35 @@ ns._BuffCards = function() return cards, secures, holder end -- (tests)
 local learned = CreateFrame("Frame")
 learned:RegisterEvent("SPELLS_CHANGED")
 learned:SetScript("OnEvent", function() book, listed = nil, nil end)
+-- La mort enlève tes buffs : ce qu'on savait d'eux ne vaut plus. Sans ça, noms cachés (champ de bataille), le jeu les disait
+-- absents à raison, on croyait qu'il se trompait, et plus aucune carte ne venait.
+local function died()
+  for k in pairs(last) do last[k] = nil end
+  for _, e in ipairs(entries()) do if e.cast and not e.track and not e.weapon then gone[e.key] = true end end
+end
+-- Sort lancé sur un allié (son nom est donné au départ du lancer) : ton propre buff n'a pas changé
+local sentTo, sentN = {}, 0 -- [identifiant du lancer] = nom visé
+local function first(n) return str(n) and n:match("^([^%- ]+)") or nil end -- (sans le royaume ni le nom de famille)
+local function onAlly(guid)
+  local to = str(guid) and first(sentTo[guid])
+  if not to or to == first(UnitName("player")) then return false end
+  for _, u in ipairs({ "target", "mouseover", "focus" }) do
+    if first(UnitName(u)) == to and UnitIsFriend and UnitIsFriend("player", u) == true then return true end
+  end
+  local n, unit = 4, "party"
+  if IsInRaid and IsInRaid() then n, unit = 40, "raid" end
+  for i = 1, n do if first(UnitName(unit .. i)) == to then return true end end
+  return false
+end
 -- Événements à part (pas ConfortEvent) : ceux des buffs ne sont demandés que pour le joueur
 local ev = CreateFrame("Frame")
-ev:SetScript("OnEvent", function(_, event, unit, _, spell)
+ev:SetScript("OnEvent", function(_, event, unit, guid, spell)
   if not active then return end
+  if event == "UNIT_SPELLCAST_SENT" then -- (ici : unité, nom visé, identifiant du lancer)
+    if sentN >= 20 then sentTo, sentN = {}, 0 end
+    if str(guid) and str(spell) then sentTo[spell] = guid; sentN = sentN + 1 end
+    return
+  end
   if event == "PLAYER_REGEN_DISABLED" then
     fighting = true
     if holder then holder:StopMovingOrSizing() end
@@ -740,13 +765,15 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     if bagsLater then bagsLater, bagList = false, nil end
     if not inside() then C_Timer.After(AFTER + 0.1, function() if active then check() end end) end -- (dehors : rangées après)
   elseif event == "SPELLS_CHANGED" then book = nil
+  elseif event == "PLAYER_DEAD" then died()
+  elseif event == "PLAYER_ENTERING_WORLD" then lookupLies = false
   elseif event == "BAG_UPDATE_DELAYED" then
     if not calm() then bagsLater = true return end -- (en combat, rien à utiliser : les cartes gardent les sacs d'avant, relus à la fin)
     bagList = nil
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     -- Relancé (peut-être pendant que les buffs sont illisibles : combat, champ de bataille même au calme) : la durée
     -- connue repart de zéro
-    local name = num(spell) and spellName(spell)
+    local name = num(spell) and not onAlly(guid) and spellName(spell)
     for _, e in ipairs(name and entries() or {}) do
       local l = last[e.key]
       if e.cast and select(2, castOf(e)) == name then
@@ -764,7 +791,7 @@ ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly",
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD",
       "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED",
       "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end -- (spé changée : rappels pour celle-ci)
-    for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
+    for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   end
   for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
   local shown = ns:ConfortOn("buffReminder") -- (sinon, seule la lueur des barres est demandée : ConfortLueur.lua)
@@ -772,6 +799,8 @@ ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly",
   if holder then holder:SetScale((tonumber(ns:Confort("buffScale")) or 100) / 100) end
   if on then C_Timer.After(1, check) end
   if not shown and holder then check() end
+  -- (coupé en plein combat : les boutons ne peuvent être cachés qu'à la fin, et plus rien d'autre ne l'écoute)
+  if not on then ns.ConfortCalm("buffCartes", function() if not active then fighting, pins = false, nil; sync() end end) end
 end)
 function ns:TestBuffCards()
   if not self:ConfortOn("buffReminder") then ns.Notice("Active d'abord le rappel de tes buffs.") return end

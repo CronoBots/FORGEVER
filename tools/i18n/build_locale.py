@@ -37,11 +37,14 @@ out = ["-- FORGEVER · English — généré par tools/i18n/build_locale.py depu
        "-- traduit ses textes à l'affichage quand la langue est l'anglais (client anglais, ou Réglages › Langue) ;",
        "-- en français, ces textes sont libérés de la mémoire au démarrage.",
        'WFO_LOCALE = { lang = "en", phrases = {']
+# Expressions déjà anglaises gardées telles quelles : sans elles, un mot plus court (« place », « points », « artisan ») les
+# retraduirait en partie (25/12/2026)
+GARDER = ['Cooldown', 'Exact place', 'Place the button', 'an artisan trainer', 'place to go', 'points to gain']
 for k in sorted(d):
     if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2: continue
     # Mot identique dans les deux langues : inutile, sauf s'il en faut un pour retenir celui en minuscules
     # (« Artisan », rang de métier du jeu, à côté de « artisan » → « crafter »)
-    if k == d[k] and d.get(k.lower(), k.lower()) == k.lower(): continue
+    if k == d[k] and k not in GARDER and d.get(k.lower(), k.lower()) == k.lower(): continue
     out.append(f"  [{q(k)}] = {q(d[k])},")
 out.append("} }")
 open(os.path.join(ROOT, 'FORGEVER/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")

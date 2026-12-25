@@ -98,7 +98,7 @@ do
   local realGUID = UnitGUID
   UnitGUID = function(u) if u == "npc" then return "Creature-0-0-0-0-" .. t.id .. "-0" end return realGUID(u) end
   GetNumTrainerServices = function() return 1 end
-  GetTrainerServiceInfo = function() return "Rouleau", nil, "available" end
+  GetTrainerServiceInfo = function() return "Rouleau", "available", 1, 0, "" end
   GetTrainerServiceCost = function() return 95 end
   C_TooltipInfo = C_TooltipInfo or {}
   local realTip = C_TooltipInfo.GetTrainerService

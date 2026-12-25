@@ -25,6 +25,9 @@ local function pieces()
 end
 local function owned(id) return ns.PvPOwned(id) ~= nil end -- (PrixJcJ.lua)
 local function ownedText(id) return ns.PvPOwned(id) == "epic" and FrEn("Tu as l'épique", "You have the epic") or FrEn("Tu l'as", "You have it") end
+-- Montures, tabards… que le vendeur t'a refusés à ta dernière visite (PrixJcJ.lua)
+local function lockText() return FrEn("refusé par le vendeur", "refused by the vendor") end
+local function lockTip() return FrEn("À ta dernière visite, le vendeur ne te laissait pas l'acheter (rang, niveau ou monte). Rouvre-le pour vérifier.", "On your last visit, the vendor would not let you buy it (rank, level or riding). Open it again to check.") end
 local function paidWith(c, mark)
   for _, m in ipairs(c and c.marks or {}) do if m[1] == mark then return true end end
   return false
@@ -186,8 +189,8 @@ local function goalView(epic, order)
     for _, e in ipairs(rows) do
       local need = ns.PvPNeedRank(e.id)
       local late = not other and need > ns:PvPRank()
-      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
-        rightColor = not late and GREEN or { 1, 0.65, 0.3 }, right2 = not late and not e.have and need > 0 and FrEn("rang ", "rank ") .. need or "" }
+      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or e.c.locked and lockText() or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
+        rightColor = (e.have or not (late or e.c.locked)) and GREEN or { 1, 0.65, 0.3 }, extraTip = not e.have and e.c.locked and lockTip() or nil, right2 = not late and not e.have and need > 0 and FrEn("rang ", "rank ") .. need or "" }
     end
   end
   -- L'armure épique : seulement les pièces qui ne sont pas déjà parmi celles que tu veux, au-dessus
@@ -335,7 +338,8 @@ PAGE_FUNCS.pvpshop = function()
         local once = owned(x.id) and not (ns.isNum(x.stack) and x.stack > 1)
         local to = once and got or rows
         to[#to + 1] = { id = x.id, _g = x.ok and 1 or 0, sub = once and "" or x.text,
-          right = once and ownedText(x.id) or x.ok and FrEn("à ta portée", "within reach") or "", rightColor = GREEN, right2 = "" }
+          right = once and ownedText(x.id) or x.ok and FrEn("à ta portée", "within reach") or x.locked and lockText() or "",
+          rightColor = (once or not x.locked) and GREEN or { 1, 0.65, 0.3 }, extraTip = not once and x.locked and lockTip() or nil, right2 = "" }
       end
     end
     if view == "other" and #rows == 0 and #got > 0 and not LOOK.mark then

@@ -156,26 +156,28 @@ function ns:NotePosted(auctionID, p)
   local r = self:MyInventory()
   r.ah = r.ah or {}
   auctionID = ns.isNum(auctionID) and auctionID or nil
-  for _, a in ipairs(r.ah) do if auctionID and a[4] == auctionID then a[5] = a[5] or p.p; return end end
-  r.ah[#r.ah + 1] = { p.id, p.n, time() + (HOURS[p.dur] or 24) * 3600, auctionID, p.p, auctionName(nil, p.id) }
+  for _, a in ipairs(r.ah) do if auctionID and a[4] == auctionID then a[5] = a[5] or p.p; a.cut = ns.AHCutRate(); return end end
+  r.ah[#r.ah + 1] = { p.id, p.n, time() + (HOURS[p.dur] or 24) * 3600, auctionID, p.p, auctionName(nil, p.id),
+    cut = ns.AHCutRate() } -- (commission de cet hôtel des ventes : 15 % s'il est neutre)
 end
 function ns:NoteOwnedAuctions()
   local AH = C_AuctionHouse
   if not (self.db and AH and AH.GetNumOwnedAuctions) then return end
   local now, out = time(), {}
   local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
-  local unit = {} -- (prix à l'unité de chaque vente, dit par Auction.lua)
+  local unit, cuts = {}, {} -- (prix à l'unité de chaque vente, dit par Auction.lua ; commission de son hôtel des ventes)
   local okO, owned = pcall(function() return ns.AHOwned and ns:AHOwned() or {} end)
-  for _, a in ipairs(self:MyInventory().ah or {}) do if a[4] then unit[a[4]] = a[5] end end -- (prix de ta mise en vente)
+  for _, a in ipairs(self:MyInventory().ah or {}) do if a[4] then unit[a[4]], cuts[a[4]] = a[5], a.cut end end -- (prix de ta mise en vente)
   for _, x in ipairs(okO and owned or {}) do if x.id and (x.p or 0) > 0 then unit[x.id] = x.p end end
   for i = 1, AH.GetNumOwnedAuctions() or 0 do
     local ok, a = pcall(AH.GetOwnedAuctionInfo, i)
     if ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.status ~= sold then
       local left = ns.isNum(a.timeLeftSeconds) and a.timeLeftSeconds or BAND[a.timeLeft] or BAND[3]
-      out[#out + 1] = { a.itemKey.itemID, a.quantity or 1, now + left, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID) }
+      out[#out + 1] = { a.itemKey.itemID, a.quantity or 1, now + left, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID),
+        cut = cuts[a.auctionID] or ns.AHCutRate() }
     elseif ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.auctionID and ns.isNum(a.timeLeftSeconds) and a.timeLeftSeconds <= 7200 then
       -- Vendue, argent pas encore envoyé : le temps restant de la liste est celui de la livraison
-      ns:NoteSale({ a.itemKey.itemID, a.quantity or 1, 0, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID) },
+      ns:NoteSale({ a.itemKey.itemID, a.quantity or 1, 0, a.auctionID, unit[a.auctionID], auctionName(a.itemLink, a.itemKey.itemID), cut = cuts[a.auctionID] },
         now + a.timeLeftSeconds)
     end
   end
@@ -228,13 +230,14 @@ function ns:NoteSale(a, eta)
   if not x and a[4] and a[6] then for _, s in ipairs(r.sales) do if not s.id and s.eta > now and endsWith(s.name, a[6]) then x = s; x.id = a[4]; break end end end
   if not x then x = { id = a[4], eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
   x.name, x.n, x.eta = a[6] or x.name, a[2], eta or x.eta
+  local cut = a.cut or ns.AHCutRate and ns.AHCutRate() or 0.05 -- (celle de l'hôtel des ventes où l'objet a été posté)
   if not x.amount and ns.isNum(a[5]) and a[5] > 0 then
     local okD, dep = pcall(self.AHDepositFor, self, a[1])
-    x.amount = math.floor(a[5] * a[2] * (1 - (ns.AHCutRate and ns.AHCutRate() or 0.05)) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
+    x.amount = math.floor(a[5] * a[2] * (1 - cut) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
   end
   -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois
   if not x.led and ns.isNum(a[1]) and ns.isNum(a[5]) and a[5] > 0 and self.AHNoteSold then
-    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], a[5] * a[2] * (1 - (ns.AHCutRate and ns.AHCutRate() or 0.05)))
+    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], a[5] * a[2] * (1 - cut))
     if okL and k then x.led = k end
   end
   salesChanged()
@@ -323,7 +326,9 @@ function ns:ScanSaleMail()
       end
       if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
       used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
-      if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0))
+      -- (pile partie en plusieurs fois : ce courrier ne paie que « count » exemplaires)
+      if ns.isNum(count) and count > 0 then x.n = count end
+      if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0), count)
       elseif not x.led and self.AHNoteSold then
         -- Vente faite hors ligne, ou annoncée sans prix : le courrier la donne. L'objet se retrouve par son nom parmi
         -- tes mises en vente ; la vente reste dans la liste tant que le courrier est là : notée une seule fois.
@@ -364,7 +369,7 @@ function ns:ScanSaleMail()
           if o.id == id and not o.f and (o.w == nil or o.w == ns.charKey) and (o.t or 0) >= when - 3 * 86400 and (o.t or 0) <= when + 2 * 86400
             and (not match or math.abs((o.a or 0) - f.net) < math.abs((match.a or 0) - f.net)) then match = o end
         end
-        if match then match.a, match.f = f.net, true
+        if match then match.a, match.n, match.f = f.net, f.count or match.n, true
         else
           local okL, k = pcall(self.AHNoteSold, self, id, qty, f.net, nil, when)
           if okL and k then for _, o in ipairs(d.sold or {}) do if o.k == k then o.f = true break end end end

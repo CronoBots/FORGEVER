@@ -110,7 +110,7 @@ PAGE_FUNCS.books = function()
 
   local list = {}
   local function bookRow(b, extra)
-    local e = { key = "livre:" .. b.q, title = b.title, quality = 1, icon = BOOK, sub = ns.UiMapName(b.map) .. (b.where ~= "" and " · " .. b.where or "") }
+    local e = { key = "livre:" .. b.q, title = b.title, quality = 1, icon = BOOK, rawTitle = true, sub = ns.UiMapName(b.map) .. (b.where ~= "" and " · " .. b.where or "") }
     for k, v in pairs(extra or {}) do e[k] = v end
     return e
   end

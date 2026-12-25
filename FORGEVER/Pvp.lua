@@ -467,5 +467,8 @@ end
 -- Des points ou des victoires gagnés, ou un champ de bataille quitté : la guilde le saura (regroupé, Guild.lua)
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "UPDATE_FACTION", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function() if ns.db and ns.PvPChanged then ns:PvPChanged() end end)
+ev:SetScript("OnEvent", function(_, e)
+  if e == "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" and ns._SourceChanged then ns._SourceChanged() end -- (infobulles : « tu es rang 11 » à refaire)
+  if ns.db and ns.PvPChanged then ns:PvPChanged() end
+end)
 -- (champs de bataille notés, compteur, quêtes de la semaine : module FORGEVER_JcJ, Parties.lua)

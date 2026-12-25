@@ -202,7 +202,10 @@ function LISTS.wish(slot)
     local at = c and c.sealFor and slotsOf(c.sealFor)
     if c and (not slot or at and at[1] == slot) then
       pvp[#pvp + 1] = { id = id }
-      list[#list + 1] = { id = id, plan = true, cat = "pvp", sub = ns._PvPCostText(c, ns:PlanForKey() and true or false), right = c.sealFor and ns.FrEn("Sceau", "Seal") or "", _p = -1e9 }
+      local other = ns:PlanForKey() and true or false
+      local need = ns.PvPNeedRank(id)
+      local ask = need > (other and 0 or ns:PvPRank()) and " · " .. ns.FrEn("rang ", "rank ") .. need or ""
+      list[#list + 1] = { id = id, plan = true, cat = "pvp", sub = ns._PvPCostText(c, other) .. ask, right = c.sealFor and ns.FrEn("Sceau", "Seal") or "", _p = -1e9 }
     end
   end
   byGain(list)

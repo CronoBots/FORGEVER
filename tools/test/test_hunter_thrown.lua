@@ -10,3 +10,9 @@ for _, r in ipairs(ns:BestInGame(5)) do for _, x in ipairs(r.list) do if x.d.loc
 for _, x in ipairs(ns:AllUpgrades()) do if x.d.loc == "INVTYPE_THROWN" then bad = bad + 1 end end
 print("armes de jet proposées :", bad)
 print("score d'une arme de jet portée :", ns:ScoreItem("wfo:" .. thrown, { slot = 18 }))
+assert(thrown, "ÉCHEC aucune arme de jet dans la base")
+assert(not ns:CanWear(ns.DBItem(thrown)), "ÉCHEC un chasseur peut porter une arme de jet")
+assert(ns:CompareToEquipped("wfo:" .. thrown) == nil, "ÉCHEC arme de jet comparée à l'équipement")
+assert(bad == 0, "ÉCHEC armes de jet proposées : " .. bad)
+assert(ns:ScoreItem("wfo:" .. thrown, { slot = 18 }) == 0, "ÉCHEC une arme de jet portée ne vaut pas 0")
+print("OK arme de jet du chasseur")

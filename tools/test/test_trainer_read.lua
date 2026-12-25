@@ -6,7 +6,8 @@ C_TooltipInfo.GetTrainerService = nil
 UnitGUID = function(u) if u == "npc" then return "Creature-0-0-0-0-3007-0000" end return "Player-1" end
 UnitName = function(u) if u == "npc" then return "Una" end return "Drakotan" end
 GetNumTrainerServices = function() return 1 end
-GetTrainerServiceInfo = function(i) return "Travail du cuir (artisan)", "", "used" end
+GetTrainerServiceInfo = function(i) return "Travail du cuir (artisan)", "used", 1, 0, "" end
+GetTrainerServiceTypeFilter = function() return true end -- (rien de masqué dans la fenêtre)
 local printed
 local realPrint = ns.Print
 ns.Print = function(m) printed = m end

@@ -174,6 +174,22 @@ fins = [a[1].split("/channels/")[1] for a in m.posts()]
 check("passage interrompu : le 1er publié, les suivants postés puis publiés",
       rc == 0 and fins[0].endswith("/messages/10/crosspost") and [c["content"] for c in m.postes()] == msgs[1:], fins)
 
+# Notes corrigées après l'annonce (24/12/2026, ligne ajoutée à la 3.12.0) : le texte change, l'annonce n'est pas repostée
+corrige = [dict(d, content=d["content"] + "\n- ligne d'avant la correction") if i in (1, len(msgs)) else d
+           for i, d in enumerate(deja)]
+m = Monde(parue=parue, salon=corrige)
+rc, out = lancer(m)
+check("notes corrigées après l'annonce : rien n'est reposté", rc == 0 and not m.posts(), out)
+m = Monde(parue=parue, salon=corrige[:3])
+rc, out = lancer(m)
+check("notes corrigées pendant une annonce interrompue : seule la suite est postée",
+      rc == 0 and [c["content"] for c in m.postes()] == msgs[2:], out)
+autre = [dict(d, content=d["content"].replace("3.10.0", "3.9.10") + "\n.") for d in deja[1:]]
+m = Monde(parue=parue, salon=autre)
+rc, out = lancer(m)
+check("annonce d'une autre version dans le salon : celle-ci est postée en entier",
+      rc == 0 and [c["content"] for c in m.postes()] == msgs, out)
+
 ancien = [{"id": "5", "content": msgs[0], "author": {"id": BOT, "bot": True}, "timestamp": iso(parue - timedelta(days=3)), "flags": 1}]
 m = Monde(parue=parue, salon=ancien)
 rc, out = lancer(m)

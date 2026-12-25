@@ -1444,7 +1444,8 @@ local function optsOf(q)
   for from, to in pairs(OPTS) do
     local v = q[from]
     if v == nil then v = OPT_DEF[from] end
-    if type(v) == "boolean" then o[to] = v end
+    -- (une option de là-bas peut en régler plusieurs ici, comme dans importOpts)
+    if type(v) == "boolean" then for _, k in ipairs(type(to) == "table" and to or { to }) do o[k] = v end end
   end
   return o
 end

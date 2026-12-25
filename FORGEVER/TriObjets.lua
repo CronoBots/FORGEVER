@@ -410,7 +410,7 @@ local function draw()
   local wb = state().bank
   win.bank.text:SetText(wb == "only" and ns.FrEn("Où : banque", "Where: bank") or wb and ns.FrEn("Où : sacs et banque", "Where: bags and bank") or ns.FrEn("Où : sacs", "Where: bags")); win.bank:Restyle()
   local sn = SORT_NAME[state().sort] or SORT_NAME.quality
-  win.sort.text:SetText(ns.FrEn("Tri : ", "Sort: ") .. ns.FrEn(sn[1], sn[2])); win.sort:Restyle()
+  ns.SetShownText(win.sort.text, ns.FrEn("Tri : ", "Sort: ") .. ns.FrEn(sn[1], sn[2])); win.sort:Restyle()
   local vn = SHOW_NAME[showing]
   win.show.text:SetText((showing ~= "all" and "|cffffd100" or "") .. ns.FrEn("Voir : ", "Show: ") .. ns.FrEn(vn[1], vn[2]) .. (showing ~= "all" and "|r" or "")); win.show:Restyle()
   win.searchBox:SetColors(S.panel, S.border); win.search:SetTextColor(E.rgb(S.text))

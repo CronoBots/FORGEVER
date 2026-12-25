@@ -1417,6 +1417,7 @@ local function shopStart()
   local mine = {}
   for _, p in ipairs(ns:MyProfessions()) do
     mine[ns.Fold(p.name or "")] = true
+    mine[ns.Fold(ns.DataProfName(p) or "")] = true -- (les recettes lues sont rangées par nom français)
     if p.skillLine and not ns.GATHERING[p.skillLine] and #ns:SkillTargets(p.skillLine, p.rank, p.max) > 0 then
       list[#list + 1] = { key = "shop:plan" .. p.skillLine, title = ns.FrEn("Monter ton métier : ", "Level your profession: ") .. ns.RecipeLineLabel(p.skillLine), quality = 1, noWish = true, icon = ns.RecipeLineIcon(p.skillLine), right = p.rank .. " / 300",
         sub = ns.FrEn("Son plan met tous ses composants dans ta liste d'un clic", "Its plan puts every reagent in your list in one click"), onClick = function() hub.profTab, hub.planLine = "plan", p.skillLine; resetScroll(); again() end }

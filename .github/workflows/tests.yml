@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # les étiquettes : test_update_notes.lua compare le .toc à celui de la version d'avant
       - name: Lua 5.4
         run: sudo apt-get update -qq && sudo apt-get install -y -qq liblua5.4-0 >/dev/null
       - name: Tous les tests
