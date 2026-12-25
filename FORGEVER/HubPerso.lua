@@ -878,7 +878,7 @@ PAGE_FUNCS.ah = function()
       tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes"
         or "Hôtel des ventes ouvert, un clic le prépare à l'achat", x.guild and ns.FrEn("Prix lu par ", "Price read by ") .. ns.ShortName(x.guild) or nil },
       sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
-        .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
+        .. (x.deal and string.format("|cff00ff00" .. ns.FrEn("Bonne affaire", "Good deal") .. " −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
         .. (x.avg and (" (d'habitude " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
         .. " · vs " .. (x.where or ""),
