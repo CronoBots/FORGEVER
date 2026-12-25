@@ -799,7 +799,7 @@ ns.DEFAULT_OPTS = {
   cdAlert = false,        -- annonce quand un temps de recharge de fabrication est prêt
   mapShare = false,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
   mapPins = false,        -- membres de la guilde en ligne sur la carte du monde du jeu
-  ahShare = false,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
+  ahShare = true,         -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua) ; allumé pour tous le 25/12/2026
   ahTab = false,          -- onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
   guildBankShare = false, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
   recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
@@ -996,6 +996,10 @@ function ns:InitDB()
     end
     db.optsV = 14
   end
+  -- 25/12/2026 : prix de l'hôtel des ventes envoyés à la guilde, allumé une fois pour tous (« mes membres de guilde ont
+  -- tous des prix différents » : coupé au départ, presque personne n'envoyait ; accord « Oui, allume-les »). Ensuite, le
+  -- choix du joueur est gardé.
+  if not db.ahShareAll then db.opts.ahShare = true; db.ahShareAll = 1 end
   -- 23/12/2026 : cadre de recherche en cours, essayé puis retiré avant d'être publié
   if type(db.confort) == "table" then db.confort.queueCard = nil end
   db.queueMoved = nil

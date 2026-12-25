@@ -3,7 +3,7 @@
 --  · le nombre en vente voyage avec le prix, et se lit avec ns:AHCountInfo ;
 --  · un arrivant reçoit tous les prix lus pendant son absence, par tranches ;
 --  · les prix passent par le groupe, de joueur en joueur, puis sont relayés à la guilde ;
---  · les deux partages restent au choix du joueur (coupés au départ).
+--  · les deux partages sont allumés d'office pour tous (accord du 25/12/2026) et se coupent.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local inGroup = false
@@ -43,11 +43,16 @@ local function worldSent(from)
 end
 local function entries(list) local n = 0; for _, b in ipairs(list) do for _ in (b:match("^d%^[^%^]*%^(.*)$") or b):gmatch("[^,]+") do n = n + 1 end end return n end
 
-check("réglage « Prix échangés avec tous les joueurs » : présent, coupé au départ", ns.ConfortRow("ahShareWorld") ~= nil and ns:ConfortOn("ahShareWorld") == false)
-check("coupé : un message du groupe n'apporte rien", ns.AHWorldMessage("1~P~0~1.1.1", "Autre Joueur-") == nil)
-ns:SetConfort("ahShareWorld", true)
-ns:SetConfort("ahShare", true)
-check("allumés d'un clic chacun", ns:ConfortOn("ahShareWorld") == true and ns.opts.ahShare == true)
+check("les deux partages de prix : allumés d'office (accord du 25/12/2026)", ns.ConfortRow("ahShareWorld") ~= nil and ns:ConfortOn("ahShareWorld") == true and ns.opts.ahShare == true)
+check("… allumé une seule fois chez qui avait déjà l'addon : coupé ensuite, il le reste", (function()
+  local keep = WFO_DB
+  WFO_DB = { optsV = 14, opts = { ahShare = false } }; ns:InitDB()
+  local once = ns.opts.ahShare == true
+  ns.opts.ahShare = false; ns:InitDB()
+  local kept = ns.opts.ahShare == false
+  WFO_DB = keep; ns:InitDB()
+  return once and kept and ns.opts.ahShare == true
+end)())
 
 -- 1. Le nombre en vente voyage avec le prix
 local d = ns:AHData()

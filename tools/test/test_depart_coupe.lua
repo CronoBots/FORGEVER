@@ -19,12 +19,13 @@ for _, k in ipairs(ns.START_ON) do START[k] = true end
 local miss = {}
 for _, k in ipairs(ns.START_ON) do if not ns.ConfortRow(k) or ns:Confort(k) ~= true then miss[#miss + 1] = k end end
 check("les 16 aides conseillées : allumées d'office", #ns.START_ON == 16 and #miss == 0, table.concat(miss, " "))
-for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare", "ahShare",
+for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare",
     "autoRecipes", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
   if START[k] or ns:Confort(k) == true then check("au choix du joueur : " .. k, false) end
 end
 local on = {}
-for _, k in ipairs(ns.ON_BEFORE_3_10) do if not START[k] and ns.ConfortRow(k) and ns:Confort(k) == true then on[#on + 1] = k end end
+-- (ahShare : rallumé pour tous le 25/12/2026, sur accord)
+for _, k in ipairs(ns.ON_BEFORE_3_10) do if not START[k] and k ~= "ahShare" and ns.ConfortRow(k) and ns:Confort(k) == true then on[#on + 1] = k end end
 check("les autres fonctions d'avant : coupées", #on == 0, table.concat(on, " "))
 local nf = {}
 for _, k in ipairs(ns.NEW_FEATURES) do if not START[k] and ns.ConfortRow(k) and ns:Confort(k) == true then nf[#nf + 1] = k end end
@@ -37,6 +38,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
   scoreEffects = true, -- (calcul de la note : l'effet chiffré d'un objet compte ; accord du 24/12/2026, se coupe)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
+  ahShare = true, ahShareWorld = true, -- (prix de l'hôtel des ventes partagés avec la guilde et avec tous les joueurs : accord du 25/12/2026, se coupent)
   worldRank = true, -- (classement de tous les joueurs : records et rang JcJ partagés ; décidé le 23/12/2026, se coupe)
   dataCheck = true, -- (comparer avec le jeu : silencieux, rien d'envoyé ; accord du 22/12/2026)
   hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)

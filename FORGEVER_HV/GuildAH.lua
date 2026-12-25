@@ -250,7 +250,7 @@ end
 --   1~P~camp~objet.prix.âge.nombre,…        les prix plus récents que ceux de l'arrivant, W_MAX au plus
 -- « camp » : royaume et faction (un hôtel des ventes par camp). Un prix reçu ne remplace jamais une lecture plus récente,
 -- ni un prix connu (le tien ou celui de ta guilde) dont il s'écarte de plus de FAR fois.
--- Réglage « ahShareWorld », à part, coupé au départ : rien n'est envoyé ni pris sans lui.
+-- Réglage « ahShareWorld », à part, allumé au départ pour tous (accord du 25/12/2026) : rien n'est envoyé ni pris sans lui.
 ---------------------------------------------------------------------------
 local WPREFIX = "WFOP"
 local W_GAP, W_MAX, W_EVERY, W_MARGIN = 1.5, 300, 300, 600
@@ -492,7 +492,7 @@ end)
 
 if ns.ConfortDefine then
   ns.ConfortDefine("hv", "Prix partagés", {
-    { key = "ahShareWorld", def = false, -- (coupé au départ, comme tout partage : au choix du joueur)
+    { key = "ahShareWorld", def = true, -- (allumé pour tous, accord du 25/12/2026 ; se coupe)
       label = "Prix échangés avec tous les joueurs",
       desc = "Dans un groupe, un raid ou un champ de bataille, ton addon échange ses prix les plus récents avec ceux des autres joueurs, puis ta guilde les reçoit. Rien dans la discussion.",
       tip = "Un prix reçu ne remplace jamais une lecture plus récente, ni un prix très éloigné du tien." },
