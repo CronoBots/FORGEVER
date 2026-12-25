@@ -808,6 +808,8 @@ w:Hide()
 -- Butin à l'écran
 ---------------------------------------------------------------------------
 local LIN = "|cffffffff|Hitem:101::::::::60:::::|h[Lin]|h|r"
+check("butin à l'écran : coupé pour tous depuis le 25/12/2026", ns:Confort("lootToast") == false)
+ns:SetConfort("lootToast", true)
 local n0 = #ns._LootToasts()
 FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : " .. LIN .. ".")
 check("objet blanc montré au départ", #ns._LootToasts() == n0 + 1)

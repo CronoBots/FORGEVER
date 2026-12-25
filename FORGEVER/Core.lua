@@ -816,7 +816,7 @@ ns.ON_BEFORE_3_10 = {
   "ahShare", "ahTab", "arrow", "autoRecipes", "autoRepair", "bagArrows", "bookAlert", "bossAlert", "breathAlert",
   "cameraZoom", "cdAlert", "charSheet", "chatHistory", "copyChat", "craftTimeLeft", "dockTimer", "dungeonWindow",
   "durability", "fadeMoving", "flightMapNow", "flightRemind", "flightTimes", "guildBankShare", "itemCounts",
-  "lootAlert", "lootToast", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapShare",
+  "lootAlert", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapShare",
   "mapZoneLevel", "moveWindows", "nodeSkillTip", "npcLoot", "petAlert", "petTeach", "questDropTip",
   "questItem", "questReward", "questSellCoin", "questShare", "questXP", "quickLoot", "quiverAmmo", "recipeTip",
   "restock", "rollAdvice", "sellJunk", "setArrows", "setPrompt", "shareErrors", "specMessages", "spellbookTrainer",
@@ -1000,6 +1000,16 @@ function ns:InitDB()
   -- tous des prix différents » : coupé au départ, presque personne n'envoyait ; accord « Oui, allume-les »). Ensuite, le
   -- choix du joueur est gardé.
   if not db.ahShareAll then db.opts.ahShare = true; db.ahShareAll = 1 end
+  -- 25/12/2026 : objets reçus qui s'affichent à l'écran en remontant, coupés une fois pour tous (« désactiver les loot
+  -- qui s'affichent à l'écran avec une translation vers le haut, pour tous, par défaut »), profils de réglages compris.
+  -- Qui les veut les rallume dans Réglages ; son choix est ensuite gardé.
+  if not db.lootToastOff then
+    db.opts.lootToast = false
+    for _, pr in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+      if type(pr) == "table" and type(pr.o) == "table" and pr.o.lootToast ~= nil then pr.o.lootToast = false end
+    end
+    db.lootToastOff = 1
+  end
   -- 23/12/2026 : cadre de recherche en cours, essayé puis retiré avant d'être publié
   if type(db.confort) == "table" then db.confort.queueCard = nil end
   db.queueMoved = nil

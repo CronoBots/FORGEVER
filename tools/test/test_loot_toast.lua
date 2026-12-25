@@ -65,6 +65,19 @@ ns.opts.lootToast = true
 for _ = 1, 9 do ns:ShowLootToast(2320, FIL, 1) end
 check("six lignes au plus à l'écran", #ns._LootToasts() == 6)
 check("réglage : section Butin, coupé au départ", ns.DEFAULT_OPTS.lootToast == false)
+-- 25/12/2026 : coupé une fois pour tous, y compris chez qui l'avait depuis avant la 3.10 ; rallumé ensuite, il le reste
+check("plus dans ce que « Tout allumer » rallume", (function() for _, k in ipairs(ns.ON_BEFORE_3_10) do if k == "lootToast" then return false end end return true end)())
+check("coupé une fois chez qui l'avait allumé, puis son choix est gardé", (function()
+  local keep = WFO_DB
+  WFO_DB = { optsV = 14, opts = { lootToast = true } }; ns:InitDB()
+  local off = ns.opts.lootToast == false
+  ns.opts.lootToast = true; ns:InitDB()
+  local kept = ns.opts.lootToast == true
+  WFO_DB = { optsV = 9, opts = {} }; ns:InitDB()
+  local old = ns.opts.lootToast == false
+  WFO_DB = keep; ns:InitDB()
+  return off and kept and old
+end)())
 
 ns.VendorSellPrice, ns.AHPrice = realSell, realAH
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK objets reçus à l'écran") end
