@@ -1705,6 +1705,43 @@ local function lit(t) return type(t.LeftActive) == "table" and t.LeftActive:IsSh
 -- Un seul onglet allumé à la fois : celui qui l'était s'éteint quand notre panneau s'ouvre (et se clique à nouveau), puis
 -- se rallume quand il se ferme, sauf si un autre a été choisi entre-temps
 local below, unlit = function() return {} end, nil -- below : les autres onglets sous la fenêtre (ns:AttachAHTab)
+local replaceTab, tabHolder = function() end, nil    -- replaceTab : notre onglet remis à sa place (ns:AttachAHTab)
+-- Notre panneau passe devant tout ce qui est posé sur la fenêtre de l'hôtel des ventes (25/12/2026, captures : chez un
+-- joueur dont la fenêtre est redessinée, ses textes et ses listes se lisaient à travers notre panneau et prenaient les
+-- clics). Rien n'est caché ni changé chez les autres : on regarde seulement à quelle hauteur ils sont, et on se met
+-- au-dessus, dans la même couche. Les infobulles et les questions du jeu, ouvertes après, restent devant.
+-- (jamais plus haut que « FULLSCREEN » : nos menus de choix et nos filtres, une couche au-dessus, restent devant)
+local RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6 }
+local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN" }
+local function raisePanel()
+  local parent = panel and panel.GetParent and panel:GetParent()
+  if type(parent) ~= "table" then return end
+  local best, lvl, seen = RANK.HIGH, 0, 0
+  local function look(f, depth)
+    local ok, kids = pcall(function() return { f:GetChildren() } end)
+    for _, c in ipairs(ok and kids or {}) do
+      seen = seen + 1
+      if seen > 3000 then return end
+      if type(c) == "table" and c ~= panel and c ~= tabHolder and not (c.IsForbidden and c:IsForbidden()) and c:IsShown() then
+        local okS, s = pcall(c.GetFrameStrata, c)
+        local okL, l = pcall(c.GetFrameLevel, c)
+        local r = okS and RANK[s]
+        if r and r >= best then
+          if r > best then best, lvl = r, 0 end
+          if okL and ns.isNum(l) and l > lvl then lvl = l end
+        end
+        if depth > 1 then look(c, depth - 1) end
+      end
+    end
+  end
+  look(parent, 6)
+  pcall(panel.SetFrameStrata, panel, STRATA[best])
+  local okN, now = pcall(panel.GetFrameLevel, panel)
+  local want = math.min(lvl + 10, 9000)
+  if not (okN and ns.isNum(now) and now >= want) then pcall(panel.SetFrameLevel, panel, want) end
+  return STRATA[best], want
+end
+ns._AHRaisePanel = raisePanel -- (tests)
 local function lightTabs(on)
   if not light(tab, on) then tab:SetAlpha(on and 1 or 0.85) end
   if on then
@@ -1725,6 +1762,9 @@ showPanel = function(on)
   if not panel then return end
   panel:SetShown(on)
   if tab then lightTabs(on) end
+  -- (devant ce qu'un autre addon a posé sur la fenêtre ; les boutons du bas ont pu changer : notre onglet reprend sa place)
+  if on then raisePanel(); C_Timer.After(0.3, function() if panel:IsShown() then raisePanel() end end) end
+  C_Timer.After(0.1, replaceTab)
   -- (rappel de la liste de courses : caché tant que le panneau est ouvert, de retour quand il se range)
   if ns._AHShopHint then C_Timer.After(0, ns._AHShopHint) end
   if not on then S.run = nil; dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
@@ -2231,6 +2271,7 @@ function ns:AttachAHTab()
   local holder = CreateFrame("Frame", nil, parent)
   holder:SetSize(1, 1); holder:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, 0)
   holder.tabPadding, holder.minTabWidth = 20, 70 -- (largeurs des onglets de l'hôtel des ventes)
+  tabHolder = holder
   -- Modèle d'onglet générique (jamais celui des onglets de l'HV, qui piloterait l'affichage de Blizzard)
   local t
   for _, tpl in ipairs({ "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }) do
@@ -2254,7 +2295,9 @@ function ns:AttachAHTab()
         -- (cadre réservé au jeu : on ne le lit pas)
         if type(c) == "table" and c ~= holder and c ~= panel and not (c.IsForbidden and c:IsForbidden()) and c:IsShown() then
           local r, top, h = c:GetRight(), c:GetTop(), c:GetHeight()
-          if c:IsObjectType("Button") and ns.isNum(r) and ns.isNum(top) and ns.isNum(h) and h >= 16 and h <= 48
+          -- (un bouton, ou un cadre qui prend les clics : certains addons font leurs onglets avec de simples cadres)
+          local okM, mouse = pcall(function() return c:IsObjectType("Button") or (c.IsMouseEnabled and c:IsMouseEnabled() == true) end)
+          if okM and mouse and ns.isNum(r) and ns.isNum(top) and ns.isNum(h) and h >= 16 and h <= 48
             and top <= pb + 12 and top >= pb - 40 and top - h < pb - 8 then out[#out + 1] = { b = c, r = r, top = top } end
           if depth > 1 then look(c, depth - 1) end
         end
@@ -2263,20 +2306,36 @@ function ns:AttachAHTab()
     if ns.isNum(pb) and ns.isNum(pl) then look(parent, 3) end
     return out, pb, pl
   end
-  local function place()
+  local moved = setmetatable({}, { __mode = "k" })
+  local place
+  place = function()
     local list, pb, pl = below()
-    local right, up
+    local right, up, low
     for _, o in ipairs(list) do
       if not right or o.r > right then right, up = o.r, o.top end
+      local bottom = o.top - (o.b:GetHeight() or 0)
+      if not low or bottom < low then low = bottom end
       -- Un autre onglet cliqué : notre panneau se range
       if not hooked[o.b] and type(o.b.LeftActive) == "table" then hooked[o.b] = true; pcall(o.b.HookScript, o.b, "OnClick", away) end
+      -- Un bouton du bas cliqué : la rangée a pu changer (boutons montrés ou cachés), notre onglet reprend sa place
+      if not moved[o.b] and o.b.HookScript then moved[o.b] = true; pcall(o.b.HookScript, o.b, "OnClick", function() C_Timer.After(0.1, place) end) end
     end
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", right and right - pl + 3 or 20, right and up - pb or 2)
+    -- Plus de place à droite du dernier bouton (rangée déjà pleine chez un joueur dont la fenêtre est redessinée) : notre
+    -- onglet passe dessous, à gauche, plutôt que sur un autre bouton ou hors de la fenêtre
+    local okR, pr = pcall(function() return parent:GetRight() end)
+    local okW, w = pcall(function() return t:GetWidth() end)
+    if right and okR and ns.isNum(pr) and okW and ns.isNum(w) and w > 0 and right + 3 + w > pr and low then
+      t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 20, low - pb - 2)
+    else
+      t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", right and right - pl + 3 or 20, right and up - pb or 2)
+    end
     -- (au-dessus des autres onglets : il ne peut plus être caché par l'un d'eux)
     t:SetFrameLevel((parent:GetFrameLevel() or 1) + 30)
   end
-  local function again() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end
+  -- (un autre addon peut poser ses boutons bien après l'ouverture : la place est revue plusieurs fois)
+  local function again() place(); C_Timer.After(0.5, place); C_Timer.After(2, place); C_Timer.After(5, place) end
+  replaceTab = function() if parent:IsShown() then place() end end
   parent:HookScript("OnShow", again); again()
   -- Rappel de la liste de courses (25/12/2026, « intuitive dans l'HV, sans forcer l'onglet à l'ouverture ») : le nombre de
   -- composants qui manquent sur l'onglet, et un bouton du jeu sous la fenêtre. Rien ne s'ouvre tout seul ; le premier
@@ -2319,7 +2378,8 @@ function ns:AttachAHTab()
     hint:SetText(string.format(ns.FrEn("Mes courses : %d à acheter", "My shopping list: %d to buy"), n) .. (cost > 0 and (" · ≈ " .. M(cost)) or ""))
     local okW, w = pcall(function() return hint:GetFontString():GetStringWidth() end)
     hint:SetWidth((okW and ns.isNum(w) and w > 0 and w or 180) + 28)
-    hint:ClearAllPoints(); hint:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -8, -2)
+    -- (à droite de notre onglet, où qu'il soit : le coin droit de la fenêtre peut être pris par un autre addon)
+    hint:ClearAllPoints(); hint:SetPoint("LEFT", t, "RIGHT", 6, 0)
     hint:SetFrameLevel((parent:GetFrameLevel() or 1) + 30)
     hint:Show()
   end

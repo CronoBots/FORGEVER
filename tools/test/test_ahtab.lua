@@ -852,5 +852,54 @@ check("cadre réservé au jeu, bouton caché ou dans la fenêtre : ignorés", p 
 setup()
 p = shown()
 check("aucun onglet trouvé : sous le coin gauche de la fenêtre", p and p[2] == ah and p[4] == 20)
+
+-- Fenêtre redessinée par un autre addon (captures du 25/12/2026) : ses onglets sont de simples cadres qui prennent les
+-- clics, la rangée du bas est pleine, et ses listes sont posées plus haut que notre panneau
+ah.GetRight = function() return 840 end
+tab.GetWidth = function() return 110 end
+local function clicky(l, r) local f = at("Frame", l, r, 302, 28); f.IsMouseEnabled = function() return true end; return f end
+setup(clicky(60, 150), clicky(153, 240), clicky(243, 330))
+p = shown()
+check("onglets faits de simples cadres cliquables : vus, le nôtre se met après", p and p[4] == 330 - 40 + 3 and p[5] == 2)
+local deco = at("Frame", 60, 700, 302, 28) -- (un simple fond, qui ne prend pas les clics)
+setup(clicky(60, 150), deco)
+p = shown()
+check("un fond sans clic n'est pas pris pour un onglet", p and p[4] == 150 - 40 + 3)
+setup(clicky(60, 150), clicky(153, 240), clicky(243, 330), clicky(333, 560), at("Button", 563, 780, 302, 28))
+p = shown()
+check("rangée pleine : notre onglet passe dessous, à gauche, sur aucun bouton", p and p[2] == ah and p[4] == 20 and p[5] == (302 - 28) - 300 - 2, p and (p[4] .. " " .. p[5]))
+-- Un bouton du bas cliqué : la place est revue
+local toggled = at("Button", 333, 460, 302, 28)
+local clicks = {}
+toggled.HookScript = function(_, ev, fn) if ev == "OnClick" then clicks[#clicks + 1] = fn end end
+setup(clicky(60, 150), toggled)
+p = shown()
+check("… à droite du dernier bouton", p and p[4] == 460 - 40 + 3)
+toggled._shown = false
+pts = nil
+for _, fn in ipairs(clicks) do fn(toggled) end
+RunTimers()
+check("un bouton du bas cliqué puis caché : notre onglet reprend sa place", #clicks >= 1 and pts and pts[4] == 150 - 40 + 3, pts and pts[4])
+-- Panneau devant ce qui est posé sur la fenêtre
+local function layer(strata, level, kids) local f = at("Frame", 0, 800, 800, 500, kids); f.GetFrameStrata = function() return strata end; f.GetFrameLevel = function() return level end; return f end
+local panelF = WFOAuctionPanel or _G.WFOAuctionPanel
+local got = {}
+if panelF then
+  panelF.GetParent = function() return ah end
+  panelF.SetFrameStrata = function(_, s) got.s = s end
+  panelF.SetFrameLevel = function(_, n) got.l = n end
+  panelF.GetFrameLevel = function() return got.l or 6 end
+end
+setup(layer("MEDIUM", 40), layer("HIGH", 12, { layer("HIGH", 57) }))
+local s, l = ns._AHRaisePanel()
+check("panneau : au-dessus de tout ce qui est dans sa couche", s == "HIGH" and l == 67 and got.s == "HIGH" and got.l == 67, tostring(s) .. " " .. tostring(l))
+setup(layer("HIGH", 12), layer("DIALOG", 3, { layer("DIALOG", 8) }))
+s, l = ns._AHRaisePanel()
+check("éléments d'un autre addon dans une couche plus haute : le panneau y monte, au-dessus", s == "DIALOG" and l == 18 and got.s == "DIALOG")
+local hidden = layer("FULLSCREEN", 90); hidden._shown = false
+setup(layer("HIGH", 5), hidden, layer("TOOLTIP", 500), layer("FULLSCREEN_DIALOG", 200))
+s, l = ns._AHRaisePanel()
+check("cadre caché, infobulles et menus : jamais suivis (nos menus restent devant)", s == "HIGH" and l == 15)
+setup()
 print(fails == 0 and "=== ONGLET HV OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
 if fails > 0 then os.exit(1) end
