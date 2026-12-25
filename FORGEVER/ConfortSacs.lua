@@ -97,8 +97,8 @@ local function gearIdle(i, bag, slot, d)
   if okU and okG and okO and not up and not other then return ns.FrEn("ne t'améliore pas", "no upgrade for you") end
   return nil
 end
-local function firstWhy(id, d, idle)
-  if ns.ConfortIsJunk and ns.ConfortIsJunk(id) then return ns.FrEn("marqué « à vendre »", "marked “sell”") end
+local function firstWhy(id, d, idle, noMark)
+  if not noMark and ns.ConfortIsJunk and ns.ConfortIsJunk(id) then return ns.FrEn("marqué « à vendre »", "marked “sell”") end
   if d.quality == 0 then return ns.FrEn("objet gris", "grey item") end
   if idle then return idle end
   if ns:ConfortOn("planNoUse") and ns.ItemNoUse and ns.ItemNoUse(id) == true then return ns.FrEn("aucun usage trouvé", "no use found") end
@@ -180,8 +180,15 @@ local function candidates(kept)
     local one, ah = worth(id, d, i.isBound, str(i.hyperlink))
     if free then one, ah = 0, false end
     local n = num(i.stackCount) or 1
-    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = last or (why[1] and why[1][1]),
-      first = not last and firstWhy(id, d, idle) or nil, last = last and true or nil, free = free or nil }
+    local first, text = not last and firstWhy(id, d, idle) or nil, last or (why[1] and why[1][1])
+    -- Sans marchand, l'objet est détruit : ta marque « à vendre » ne fait plus passer un objet de valeur devant les autres
+    -- (25/12/2026) ; il garde sa place selon son prix
+    if first and junk and not shop and d.quality > 0 and one > 0 then
+      local other = firstWhy(id, d, idle, true)
+      if not other then first, text = nil, first else first = other end
+    end
+    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = text,
+      first = first, last = last and true or nil, free = free or nil }
   end)
   -- (« en premier » d'abord, puis « si besoin », puis « en dernier recours » ; dans chaque niveau, le moins cher d'abord)
   table.sort(out, function(a, b)

@@ -220,7 +220,8 @@ local function buildBankGrid(wide)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       ns.TrAdd(GameTooltip, self.L.name or "", 1, 1, 1)
       if self.L.hidden then ns.TrAdd(GameTooltip, "Onglet que le membre qui a ouvert la banque ne peut pas voir", 0.75, 0.75, 0.75, true)
-      elseif self.L.missing then ns.TrAdd(GameTooltip, "Pas encore reçu : il arrive à la prochaine ouverture de la banque", 0.75, 0.75, 0.75, true) end
+      elseif self.L.missing then ns.TrAdd(GameTooltip, "Pas encore reçu : il arrive à la prochaine ouverture de la banque", 0.75, 0.75, 0.75, true)
+      elseif self.L.kept then GameTooltip:AddLine(ns.FrEn("Dernier contenu connu : le membre qui vient d'ouvrir la banque ne voit pas cet onglet", "Last known contents: the member who just opened the bank cannot see this tab"), 0.75, 0.75, 0.75, true) end
       GameTooltip:Show()
     end)
     t:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -196,11 +196,39 @@ function ns:CanDW()
 end
 
 -- Le joueur peut-il porter cet objet de la base ? (maxLevel : pour viser les niveaux à venir)
+-- Métier exigé pour porter un objet (MetierPorterData.lua, 25/12/2026) : des lunettes d'ingénieur étaient conseillées à
+-- tous. Seul le métier compte ici ; les points qui manquent se gagnent, et le jeu les dit en rouge dans l'infobulle.
+-- Lu une fois, puis à chaque changement de compétence. « wearSig » : tes métiers utiles, pour refaire les listes.
+local wearLines, wearSig
+local function readWearLines()
+  local lines, ok, a, b, c, d, e, f = {}, pcall(GetProfessions or error)
+  for _, p in ipairs(ok and { a or false, b or false, c or false, d or false, e or false, f or false } or {}) do
+    local okI, line = pcall(function() return (select(7, GetProfessionInfo(p))) end)
+    if p and okI and ns.isNum(line) then lines[line] = true end
+  end
+  local sig = {}
+  for _, line in ipairs({ 164, 171, 202, 356 }) do if lines[line] then sig[#sig + 1] = line end end
+  -- (sans la fonction du jeu, on ne sait pas : rien n'est refusé)
+  wearLines, wearSig = ok and lines or false, table.concat(sig, ",")
+end
+do
+  local w = CreateFrame("Frame")
+  for _, ev in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED" }) do pcall(w.RegisterEvent, w, ev) end
+  w:SetScript("OnEvent", function() wearSig = nil end)
+end
+local function wearProfs() if not wearSig then readWearLines() end return wearSig end
+function ns.WearSkillOk(id)
+  local need = ns.WEAR_SKILL and ns.WEAR_SKILL[id]
+  if not need then return true end
+  wearProfs()
+  return not wearLines or wearLines[need[1]] == true
+end
 function ns:CanWear(d, maxLevel)
   local p = self:PlayerInfo()
   if d.req > (maxLevel or p.level) then return false end
   if d.mask ~= 0 and (d.mask % (CLASS_BIT[p.class] * 2)) < CLASS_BIT[p.class] then return false end
   if d.fac ~= 0 and p.faction ~= 0 and d.fac ~= p.faction then return false end
+  if d.id and not ns.WearSkillOk(d.id) then return false end
   if d.cls == 4 then
     if not (ARMOR_OK[p.class] or {})[d.sub] then return false end
     local late = LATE_ARMOR[p.class]
@@ -895,8 +923,9 @@ function ns:WearableIndex()
   local p = self:PlayerInfo()
   local dw, today, pvp = self:CanDW(), ns.ContentToday(), self:PvPRank()
   local idx = self._wearable
-  if idx and idx.level == p.level and idx.dw == dw and idx.today == today and idx.pvp == pvp then return idx end
-  idx = { level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
+  local prof = wearProfs()
+  if idx and idx.level == p.level and idx.dw == dw and idx.today == today and idx.pvp == pvp and idx.prof == prof then return idx end
+  idx = { prof = prof, level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
   local pre = not ns._noRawFilter
   for id, raw in pairs(ns.ITEMS_DB or {}) do
     local d = (not pre or rawMayWear(raw, p.class, p.level, id)) and ns.DBItem(id)
@@ -924,13 +953,13 @@ local function rankAdd(self, idx, id, raw)
 end
 local function newRankIndex()
   local _, class = UnitClass("player")
-  return { today = ns.ContentToday(), class = class, maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60, byLoc = {} }
+  return { prof = wearProfs(), today = ns.ContentToday(), class = class, maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60, byLoc = {} }
 end
 function ns:RankIndex()
   local today = ns.ContentToday()
   local _, class = UnitClass("player")
   local idx = self._rankIdx
-  if idx and idx.today == today and idx.class == class then return idx end
+  if idx and idx.today == today and idx.class == class and idx.prof == wearProfs() then return idx end
   idx = newRankIndex()
   for id, raw in pairs(ns.ITEMS_DB or {}) do rankAdd(self, idx, id, raw) end
   self._rankIdx = idx
@@ -1023,6 +1052,17 @@ function ns:InGearMode(d, key)
   local mode = self:BisMode()
   return mode == "raid" or not isRaidItem(d) or (mode == "pvp" and (isPvPItem(d) or mayHead(key or self:GetProfileKey(), d.id))) or false
 end
+-- Mesure commune (fiche de guilde, historique : BestInGame et Progress avec « all ») : les objets écartés y gardent leur
+-- place en tête, sinon en écarter un changerait l'avancement partagé. Classements gardés à part, sous « + ».
+-- (rien d'écarté : les deux mesures sont les mêmes, rien n'est calculé deux fois)
+function ns._CommonMeasure(on, fn, ...)
+  if not on or ns._measure ~= "" or not (next(ns:Blocked()) or next(ns:BlockedSources())) then return fn(...) end
+  ns._measure = "+"
+  local ok, a = pcall(fn, ...)
+  ns._measure = ""
+  if not ok then error(a, 0) end
+  return a
+end
 local function headSet(self, key)
   local mode = self:BisMode()
   local c = sourceRanking(key, mode)
@@ -1033,7 +1073,7 @@ local function headSet(self, key)
   local idx = self:RankIndex()
   local heads = idx.heads
   if not heads then heads = {}; idx.heads = heads end
-  local s = heads[mode .. key]
+  local s = heads[mode .. key .. ns._measure]
   if s then return s, true end
   local ids = idx.ids
   if not ids then
@@ -1049,9 +1089,10 @@ local function headSet(self, key)
       s[v[1]] = why
       if g == "mh" or g == "oh" then hands[v[1]] = hands[v[1]] and hands[v[1]] ~= g and "both" or g end
     end
-    -- Objets que le personnage peut porter et obtenir, dans l'ordre des sources
+    -- Objets que le personnage peut porter et obtenir, dans l'ordre des sources ; un objet que tu as écarté laisse sa place
+    -- au suivant (25/12/2026)
     local ok = {}
-    for _, v in ipairs(list) do if ids[v[1]] then ok[#ok + 1] = v end end
+    for _, v in ipairs(list) do if ids[v[1]] and (ns._measure ~= "" or not self:IsBlocked(v[1])) then ok[#ok + 1] = v end end
     local nxt = ok[k + 1]
     local last = ok[k]
     if last and nxt and nxt[5] == last[5] then
@@ -1072,9 +1113,9 @@ local function headSet(self, key)
       for i = 1, k do if ok[i] then put(ok[i], headReason(ok[i], nxt)) end end
     end
   end
-  heads[mode .. key] = s
+  heads[mode .. key .. ns._measure] = s
   idx.headHands = idx.headHands or {}
-  idx.headHands[mode .. key] = hands
+  idx.headHands[mode .. key .. ns._measure] = hands
   return s, true
 end
 -- Pièce en tête à cet emplacement ? Une arme à une main que les guides mettent en main gauche n'est pas leur choix pour la
@@ -1087,7 +1128,7 @@ local function headAt(self, key, id, slot)
   local hand
   if sources then
     local h = self:RankIndex().headHands
-    hand = h and h[self:BisMode() .. key]
+    hand = h and h[self:BisMode() .. key .. ns._measure]
     hand = hand and hand[id]
   else
     local h = ns.BIS_SET_HANDS and ns.BIS_SET_HANDS[key] -- (set simulé : { main droite, main gauche })
@@ -1107,9 +1148,10 @@ local function groupList(self, g, key)
   local all = self._slotRanks
   if not all or all.wv ~= wv or all.day ~= day then all = { wv = wv, day = day, byKey = {} }; self._slotRanks = all end
   local mode = self:BisMode()
-  local cache = all.byKey[key .. "|" .. mode]
+  local ck = key .. "|" .. mode .. ns._measure
+  local cache = all.byKey[ck]
   local w = self:GetWeights(key) -- (même table tant que les poids de la spé n'ont pas changé)
-  if not cache or cache.w ~= w then cache = { key = key, wv = wv, day = day, w = w, groups = {} }; all.byKey[key .. "|" .. mode] = cache end
+  if not cache or cache.w ~= w then cache = { key = key, wv = wv, day = day, w = w, groups = {} }; all.byKey[ck] = cache end
   local entry = cache.groups[g.key]
   if not entry then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
@@ -1510,7 +1552,8 @@ end
 
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
 -- (seulement les objets du choix suivi, avant raid, raid ou JcJ ; all : tout ce que tu peux porter, butin de raid compris)
-function ns:BestInGame(n, key, all)
+function ns:BestInGame(n, key, all) return ns._CommonMeasure(all, ns._BestInGame, self, n, key, all) end
+function ns:_BestInGame(n, key, all)
   n = n or 3
   key = key or self:GetProfileKey()
   -- Cache par spé : l'avancement envoyé à la guilde se calcule pour la spé principale, le guide pour la spé active

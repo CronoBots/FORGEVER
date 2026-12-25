@@ -4585,7 +4585,9 @@ PAGE_FUNCS.bags = function()
   local onBank = view ~= "chars"
   -- Une liste : la banque d'un personnage (la tienne d'abord), ou tous tes personnages ; une autre : le rangement
   local who, chars = bankWho()
-  local bagsOf = hub.pbWhat == "bags"
+  -- Rien choisi et banque jamais ouverte : tes sacs, que l'addon connaît déjà, plutôt qu'une page vide (25/12/2026)
+  local rw0 = ns:Inventories()[who]
+  local bagsOf = hub.pbWhat == "bags" or (not hub.pbWhat and rw0 ~= nil and not rw0.bankLayout and rw0.bagLayout ~= nil)
   local choices = {}
   for _, w in ipairs(chars) do
     choices[#choices + 1] = { w, "Banque de " .. ns.ShortName(w), "banque de " .. ns.ShortName(w) }

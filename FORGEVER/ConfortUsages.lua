@@ -896,8 +896,26 @@ local function capped(tip)
   function c:AddDoubleLine(...) n = n + 1; if n <= CAP then tip:AddDoubleLine(...) else self.hidden = self.hidden + 1 end end
   return c
 end
-table.insert(ns.TOOLTIP_EXTRA, function(real, id, _, head, bound)
+-- Le jeu refait l'infobulle plusieurs fois par seconde tant que la souris reste sur l'objet : les mêmes lignes sont
+-- rejouées pendant une seconde au plus au lieu d'être recalculées (25/12/2026). Oubliées dès que tes sacs, ton équipement
+-- ou tes réglages changent, ou que Maj est enfoncée ou relâchée.
+local kept = {}
+local function replay(tip, head)
+  for _, l in ipairs(kept.lines) do
+    if l == true then head() else tip[l[1]](tip, unpack(l, 2, l.n)) end
+  end
+end
+table.insert(ns.TOOLTIP_EXTRA, function(shown, id, _, showHead, bound)
   if not id then return end
+  local key = id .. (more() and "m" or "") .. (bound and "b" or "") .. "|" .. tostring(ns.gen) .. "|" .. tostring(ns.valGen) .. "|" .. tostring(ns.ItemUsesReady())
+  if kept.key == key and GetTime() - kept.at < 1 and GetTime() >= kept.at then return replay(shown, showHead) end
+  kept.key, kept.at, kept.lines = false, GetTime(), {}
+  local rec = kept.lines
+  local real = {
+    AddLine = function(_, ...) rec[#rec + 1] = { "AddLine", n = select("#", ...) + 1, ... }; shown:AddLine(...) end,
+    AddDoubleLine = function(_, ...) rec[#rec + 1] = { "AddDoubleLine", n = select("#", ...) + 1, ... }; shown:AddDoubleLine(...) end,
+  }
+  local function head() rec[#rec + 1] = true; showHead() end
   local tip = real
   if ns:ConfortOn("useCap") and not more() then tip = capped(real) end
   if ns:ConfortOn("useQuest") then questLine(tip, id, head) end
@@ -914,6 +932,7 @@ table.insert(ns.TOOLTIP_EXTRA, function(real, id, _, head, bound)
   if tip ~= real and tip.hidden > 0 then
     real:AddLine("|cff9a9a9a" .. string.format(ns.FrEn("Maj : %d de plus", "Shift: %d more"), tip.hidden) .. "|r")
   end
+  kept.key = key
 end)
 
 -- Infobulle d'un grimoire (démoniste), comme What's Training chez le marchand : le sort qu'il enseigne à quel démon,

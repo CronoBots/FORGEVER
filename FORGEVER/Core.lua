@@ -687,6 +687,7 @@ local itemCount = 0
 local dbInfo = {}     -- « wfo:ID » -> fiche (borné par la taille de la base : hors du cache limité)
 ns.gen = 1
 ns.valGen = 1
+ns._measure = "" -- « + » pendant la mesure commune (Items.lua, _CommonMeasure) : ses scores sont gardés à part
 local cmpCache, cmpGen, cmpCount = {}, 0, 0 -- comparaisons à l'équipement porté (infobulles, sacs)
 local scoreCache, scoreGen = {}, 0  -- scores d'objets
 local scoreCount = 0
@@ -1750,7 +1751,7 @@ function ns:ScoreItem(link, opts)
   local rh = opts.replacedHit or 0
   local rexp = opts.replacedExp or 0
   if scoreGen ~= self.valGen then wipe(scoreCache); scoreGen = self.valGen; scoreCount = 0 end
-  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "") .. (rexp ~= 0 and ("\1" .. rexp) or "")
+  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "") .. (rexp ~= 0 and ("\1" .. rexp) or "") .. ns._measure
   local hit = scoreCache[ck]
   if hit then return hit, itemStats[link] end
 
@@ -1956,7 +1957,7 @@ end
 function ns:CompareToEquipped(link, key)
   key = key or self:GetProfileKey()
   if cmpGen ~= self.valGen or cmpCount > cacheMax() then wipe(cmpCache); cmpGen, cmpCount = self.valGen, 0 end
-  local ck = link .. "\1" .. key
+  local ck = link .. "\1" .. key .. ns._measure
   local c = cmpCache[ck]
   if c then return c[1], c[2], c[3] end
   local n, o, w = self:CompareRaw(link, key)
@@ -2160,6 +2161,7 @@ function ns:SetSourceBlocked(zid, npc, on)
   self:BlockedSources()[ns.SourceKey(zid, npc)] = on and true or nil
   srcOff, srcAny = nil, nil
   self._slotRanks = nil
+  if self._rankIdx then self._rankIdx.heads, self._rankIdx.headHands = nil, nil end -- (le choix suivant des guides prend la place)
   self.valGen = (self.valGen or 0) + 1
 end
 function ns:IsBlocked(id)
@@ -2186,6 +2188,7 @@ function ns:SetBlocked(id, on)
   if not ns.isNum(id) or not (self.db and self.charKey) then return end
   self:Blocked()[id] = on and true or nil
   self._slotRanks = nil -- (classements et comparaisons à refaire)
+  if self._rankIdx then self._rankIdx.heads, self._rankIdx.headHands = nil, nil end -- (le choix suivant des guides prend la place)
   self.valGen = (self.valGen or 0) + 1
 end
 -- Gain (en %) d'un objet par rapport à l'équipement porté ; nil si pas comparable

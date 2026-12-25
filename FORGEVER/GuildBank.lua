@@ -186,6 +186,21 @@ end
 local contentSig, shareTime
 local SAME_FOR = 5 * 86400
 
+-- Contenu déjà connu d'un onglet qu'on ne peut pas lire : repris tel quel, compté dans « items ». Faux s'il n'y a rien.
+local function keepKnown(L, prev, items)
+  if not (prev and not prev.hidden and not prev.missing and next(prev.slots or {})) then return false end
+  L.kept = true
+  for slot, v in pairs(prev.slots) do
+    L.slots[slot] = v
+    local id, cnt = tostring(v):match("^(%d+):(%d+)$")
+    id, cnt = tonumber(id), tonumber(cnt)
+    if id and cnt then items[id] = (items[id] or 0) + cnt end
+  end
+  return true
+end
+-- Onglets que tu ne partages pas (Réglages › Guilde) : [numéro] = vrai, par guilde
+function ns.GuildTabShared(tab) local b = ns:GBank(); return not (type(b.noShare) == "table" and b.noShare[tab]) end
+
 function ns:ReadGuildBankContents()
   if not hasGuildBank() then return end
   local items = {}
@@ -202,7 +217,9 @@ function ns:ReadGuildBankContents()
     local L = { name = names[tab], icon = okT and tonumber(icon) or nil, slots = {} }
     local prev = oldLayout[tab]
     if okT and viewable == false then
-      L.hidden = true
+      -- Onglet que ton rang ne voit pas : ce que la guilde t'en avait appris est gardé (il s'effaçait, chez toi puis chez
+      -- tous), sans jamais repartir comme lu par toi (25/12/2026)
+      if not keepKnown(L, prev, items) then L.hidden = true end
     else
       local got, found, tex, links = {}, 0, 0, 0
       for slot = 1, SLOTS do
@@ -277,7 +294,9 @@ local function cleanName(s) return (tostring(s or ""):gsub("[%^~|%c,;]", ""):sub
 shareTime = function(c) return math.floor(c.shareT or c.mt or c.t or 0) end
 local function encodeTab(t, tab, L, n)
   local parts = {}
-  if L.hidden then parts[1] = "x" else
+  -- (« x » : pas visible pour toi ; « - » : tu ne le partages pas, les autres oublient ce qu'ils en savaient)
+  if not ns.GuildTabShared(tab) then parts[1] = "-"
+  elseif L.hidden or L.kept then parts[1] = "x" else
     for slot = 1, SLOTS do
       local v = L.slots and L.slots[slot]
       local id, cnt
@@ -290,6 +309,22 @@ end
 local function encodeContents(c, t)
   -- (objets dans l'ordre de leur numéro : au-delà de MAX_IDS, ce sont toujours les mêmes qui restent)
   local ids, parts = {}, {}
+  -- Seulement ce que disent les onglets envoyés : ni ceux que tu ne partages pas, ni ceux que tu ne peux pas voir
+  local part = false
+  for tab, L in ipairs(c.layout or {}) do if L.kept or not ns.GuildTabShared(tab) then part = true end end
+  if part then
+    local sum = {}
+    for tab, L in ipairs(c.layout) do
+      if not L.kept and ns.GuildTabShared(tab) then
+        for _, v in pairs(L.slots or {}) do
+          local id, cnt = tostring(v):match("^(%d+):(%d+)$")
+          id, cnt = tonumber(id), tonumber(cnt)
+          if id and cnt then sum[id] = (sum[id] or 0) + cnt end
+        end
+      end
+    end
+    c = { items = sum, money = c.money }
+  end
   for id in pairs(c.items or {}) do ids[#ids + 1] = id end
   table.sort(ids)
   for i = 1, math.min(#ids, MAX_IDS) do parts[i] = ids[i] .. ":" .. c.items[ids[i]] end
@@ -374,7 +409,7 @@ function ns:GuildBankMessage(sender, payload)
   end
   -- (heure en avance sur la nôtre : ramenée à maintenant, sinon les vraies lectures des autres seraient refusées ensuite ;
   -- « mt », l'heure du message, sert à reconnaître ses onglets)
-  b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = math.min(t, time()), mt = t > time() and t or nil, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
+  b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = math.min(t, time()), mt = t > time() and t or nil, was = cur and cur.layout or nil, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
 end
 -- Rangement d'un onglet : accepté pour la copie de même heure (le « K » qui le précède), cases et objets vérifiés
 function ns:GuildBankTabMessage(sender, payload)
@@ -386,7 +421,13 @@ function ns:GuildBankTabMessage(sender, payload)
   c.layout = c.layout or {}
   for k = n + 1, #c.layout do c.layout[k] = nil end
   local L = { name = cleanName(name) ~= "" and cleanName(name) or ("Onglet " .. tab), icon = tonumber(icon), slots = {} }
-  if list == "x" then L.hidden = true else
+  local before = c.layout[tab]
+  if list == "x" then
+    -- (l'expéditeur ne voit pas cet onglet : ce qu'on en savait reste)
+    if before and before.kept then return end
+    local prev = c.was and c.was[tab]
+    if not (prev and prev.name == L.name and keepKnown(L, prev, c.items)) then L.hidden = true end
+  elseif list == "-" then L.hidden = true else
     local k = 0
     for slot, id, cnt in list:gmatch("(%d+)%.(%d+)%.(%d+)") do
       slot, id, cnt = tonumber(slot), tonumber(id), tonumber(cnt)
@@ -396,6 +437,9 @@ function ns:GuildBankTabMessage(sender, payload)
     end
   end
   c.layout[tab] = L
+  local full = true
+  for k = 1, n do if not c.layout[k] or c.layout[k].missing then full = false end end
+  if full then c.was = nil end
   -- Onglets encore absents (message perdu) : vides en attendant, pour garder la numérotation
   for k = 1, n do c.layout[k] = c.layout[k] or { name = "Onglet " .. k, slots = {}, missing = true } end
 end
@@ -505,4 +549,33 @@ function ns:InitGuildBank()
       if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns, "guild") end
     end
   end)
+end
+
+---------------------------------------------------------------------------
+-- Réglages › Guilde : les onglets de la banque que tu partages (25/12/2026). Tous au départ, comme avant.
+---------------------------------------------------------------------------
+local tabWin
+local function drawTabs()
+  local b, list = ns:GBank(), {}
+  local c = b.contents["Banque de guilde"]
+  for tab, L in ipairs(c and c.layout or {}) do if tab <= MAX_TABS then list[#list + 1] = { tab = tab, L = L } end end
+  tabWin:List(list, function(r, x)
+    local on = ns.GuildTabShared(x.tab)
+    r:Fill(x, { check = on, icon = x.L.icon or "Interface\\Icons\\INV_Misc_Bag_08", name = ns.isStr(x.L.name) and x.L.name or tostring(x.tab), click = function()
+      b.noShare = type(b.noShare) == "table" and b.noShare or {}
+      b.noShare[x.tab] = on or nil
+      if not next(b.noShare) then b.noShare = nil end
+      -- (ta propre lecture repart avec ce nouveau choix ; celle d'un autre membre n'est jamais renvoyée par toi)
+      if c and not c.who then c.shareT, b.sentSig = nil, nil; c.t = time(); ns:ShareGuildBank() end
+      drawTabs()
+    end })
+  end, ns.FrEn("Ouvre d'abord la banque de guilde : ses onglets apparaîtront ici.", "Open the guild bank first: its tabs will appear here."))
+end
+function ns:ShowGuildTabChoice()
+  if tabWin and tabWin:IsShown() then tabWin:Hide() return end
+  if not tabWin then
+    tabWin = ns.ToolWindow("FORGEVERGuildTabs", ns.FrEn("Onglets partagés", "Shared tabs"), 320, 78, 8, function() drawTabs() end)
+    tabWin.hint:SetText(ns.FrEn("Un onglet coché part à tous les membres qui ont l'addon, quel que soit leur rang.", "A ticked tab goes to every member who has the addon, whatever their rank."))
+  end
+  tabWin:Show(); drawTabs()
 end

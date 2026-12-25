@@ -1,7 +1,10 @@
-# Publication automatique sur CurseForge (et en release GitHub), sans aucun geste manuel :
-# - dès qu'un commit sur main change « ## Version » dans FORGEVER.toc, l'étiquette vX.Y.Z est créée ici
-#   une fois les tests passés, puis le zip est construit et envoyé ;
-# - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi.
+# Publication sur CurseForge (et en release GitHub), seulement sur un geste voulu :
+# - Actions > Publication CurseForge > Run workflow : l'étiquette vX.Y.Z est créée ici une fois les tests passés, puis le
+#   zip est construit et envoyé ;
+# - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi ;
+# - un simple envoi sur main qui change FORGEVER.toc ne publie rien : il dit seulement que la version est prête.
+# Une marque refs/envois/vX.Y.Z est posée juste avant l'envoi : si l'envoi échoue en route, la version n'est pas renvoyée une
+# deuxième fois sans la case « Renvoyer » (à cocher après avoir regardé la liste des fichiers sur CurseForge).
 # Verrou : rien n'est publié tant que la variable du dépôt CF_PUBLISH ne vaut pas « true »
 # (Settings > Secrets and variables > Actions > Variables). Elle reste absente tant que CurseForge n'a pas validé le projet.
 # Une publication par jour au plus (jour de Paris) : une deuxième le même jour est refusée ; relancer le workflow le lendemain,
@@ -18,6 +21,10 @@ on:
     inputs:
       force_today:
         description: "Publier même si une version est déjà partie aujourd'hui (seulement sur demande expresse)"
+        type: boolean
+        default: false
+      renvoyer:
+        description: "Renvoyer une version dont l'envoi a échoué (j'ai vérifié : le zip n'est pas sur CurseForge)"
         type: boolean
         default: false
 
@@ -43,6 +50,7 @@ jobs:
           CF_PUBLISH_SECRET: ${{ secrets.CF_PUBLISH }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_TODAY: ${{ inputs.force_today }}
+          RENVOYER: ${{ inputs.renvoyer }}
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' FORGEVER/FORGEVER.toc | tr -d '\r')
@@ -56,6 +64,11 @@ jobs:
             if [ "$GITHUB_REF_TYPE" = "tag" ]; then echo "::error::$1"; exit 1; fi
             echo "::warning::$1"; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
           }
+          # Simple envoi sur main : jamais de publication
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            echo "::notice::Version v$v sur main : rien n'est envoyé. Pour la publier : Actions > Publication CurseForge > Run workflow, ou pousser l'étiquette v$v."
+            echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # Verrou (le même pour les deux chemins) : variable du dépôt, ou secret du même nom, « true » sans tenir compte des majuscules
           pub=$(echo "${CF_PUBLISH_VAR:-$CF_PUBLISH_SECRET}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
           echo "Verrou : variable $([ -n "$CF_PUBLISH_VAR" ] && echo présente || echo absente), secret $([ -n "$CF_PUBLISH_SECRET" ] && echo présent || echo absent)"
@@ -67,6 +80,11 @@ jobs:
             echo "v$v est déjà publiée : rien à faire."; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$code" != "404" ]; then echo "Réponse inattendue de GitHub ($code) : publication annulée."; exit 1; fi
+          # Envoi déjà tenté sans release au bout : le zip est peut-être déjà sur CurseForge
+          marque=$(git ls-remote origin "refs/envois/v$v") || { echo "Marques d'envoi illisibles : publication annulée."; exit 1; }
+          if [ -n "$marque" ] && [ "$RENVOYER" != "true" ]; then
+            stop "Un envoi de v$v a déjà été tenté et n'a pas fini : le zip est peut-être déjà sur CurseForge. Regarde la liste des fichiers là-bas ; s'il n'y est pas, relance avec la case « Renvoyer » (Actions > Publication CurseForge > Run workflow)."
+          fi
           # Une publication par jour au plus (jour de Paris) : la dernière release publiée ne doit pas dater d'aujourd'hui.
           # Liste illisible : on ne publie pas.
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft == false) | .published_at] | sort | last // ""') \
@@ -113,7 +131,7 @@ jobs:
           # date de Paris et version du jeu. Une version sans ses notes dans les deux langues n'est pas publiée.
           python3 tools/notes/notes.py release --date "$(TZ=Europe/Paris date +%F)" > RELEASE_NOTES.md
 
-      # Nouvelle version poussée sur main : étiquette légère sur ce commit (une étiquette annotée plus récente que
+      # Lancement manuel : étiquette légère sur ce commit (une étiquette annotée plus récente que
       # le commit est ignorée par le packager). Après les tests : un commit cassé ne garde pas l'étiquette de la version.
       - name: Étiquette de la version
         if: steps.gate.outputs.publish == 'true' && github.ref_type == 'branch'
@@ -131,10 +149,17 @@ jobs:
             echo "::error::L'étiquette v$V a été posée sur un autre commit pendant les tests : rien n'est publié par ce passage."; exit 1
           fi
 
+      - name: Marque d'envoi (posée avant, pour ne jamais envoyer deux fois)
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          V: ${{ steps.gate.outputs.version }}
+        run: |
+          git push -f origin "HEAD:refs/envois/v$V" || echo "::warning::Marque d'envoi refusée par GitHub. En cas d'échec plus loin, regarde CurseForge avant de relancer."
+
       - name: Empaqueter et publier
         id: packager
         if: steps.gate.outputs.publish == 'true'
-        uses: BigWigsMods/packager@v2
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0 (figée : elle reçoit la clé CurseForge)
         # Nom court : FORGEVER-v3.9.5.zip, affiché « v3.9.5 » (par défaut le packager ajoutait « -forever » aux deux,
         # comme pour toute version qui n'est pas celle du jeu moderne : « {package-name}-{project-version}{classic} »)
         with:
@@ -145,7 +170,8 @@ jobs:
 
       - name: Échec de l'envoi (à vérifier avant de relancer)
         if: failure() && steps.packager.outcome == 'failure'
-        run: echo "::error::Le zip est peut-être déjà sur CurseForge (envoyé avant la release GitHub). Regarde la liste des fichiers sur CurseForge avant de relancer, sinon la version peut y être deux fois."
+        run: |
+          echo "::error::Le zip est peut-être déjà sur CurseForge (envoyé avant la release GitHub). Regarde la liste des fichiers sur CurseForge avant de relancer : si le zip n'y est pas, relance avec la case « Renvoyer »."
 
       # Sur un simple envoi de main, le packager s'arrête sans rien envoyer quand une étiquette est sur le commit
       - name: La version est-elle partie ?

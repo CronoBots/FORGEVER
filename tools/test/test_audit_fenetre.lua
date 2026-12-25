@@ -100,7 +100,7 @@ local model, log = hub.armory.model, {}
 for _, m in ipairs({ "SetUnit", "RefreshCamera", "SetPortraitZoom", "SetFacing" }) do rawset(model, m, function() log[#log + 1] = m end) end
 FireEvent("GET_ITEM_INFO_RECEIVED", 11925, true); RunTimers()
 check("nom d'objet reçu : personnage 3D pas rechargé (" .. table.concat(log, " ") .. ")", #log == 0)
-ns:ShowHub("gear")
+FireEvent("UNIT_MODEL_CHANGED", "player"); ns:ShowHub("gear")
 check("page rouverte ou équipement changé : personnage reposé", log[1] == "SetUnit" and log[2] == "RefreshCamera")
 
 -- Étoile « rien de mieux » : pas sur un emplacement que le classement n'a pas comparé

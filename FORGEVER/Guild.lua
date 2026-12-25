@@ -1855,7 +1855,7 @@ local function relayTo(target, since)
     local r, pub = roster[name], m.by and roster[m.by]
     -- Membres hors ligne (ceux en ligne envoient leur fiche eux-mêmes), ni les nôtres, ni ceux de l'arrivant
     if r and not r.online and not (pub and pub.online) and not mine[name] and name ~= target and m.by ~= target
-      and m.main ~= target and (m.t or 0) > floor and ns.CLASS_SPECS[m.class or ""] then
+      and m.main ~= target and (m.t or 0) > floor and (m.t or 0) > (d.hushed and d.hushed[name] or 0) and ns.CLASS_SPECS[m.class or ""] then
       list[#list + 1] = name
     end
   end
@@ -1870,6 +1870,13 @@ local function relayTo(target, since)
     upto = tOf(list[#list])
   end
   send("N", target .. "^" .. #list .. "^" .. upto)
+  -- Fiches retirées par leur joueur, dont on a entendu le retrait : qui l'a manqué cesse de les transmettre (« D »)
+  local gone = {}
+  for name, t in pairs(d.retracted or {}) do
+    if #gone < 12 and roster[name] and not roster[name].online and ns.isNum(t) and t > time() - RELAY_AGE then gone[#gone + 1] = name .. "=" .. math.floor(t) end
+  end
+  table.sort(gone)
+  if #gone > 0 then send("D", table.concat(gone, ",")) end
   for _, name in ipairs(list) do send("V", relayPayload(name, d.members[name])) end
 end
 
@@ -2107,6 +2114,7 @@ local function handle(sender, kind, payload)
     rec.seen = time()
     d.members[name] = rec
     if d.retracted then d.retracted[name] = nil end
+    if d.hushed then d.hushed[name] = nil end
     -- Empreintes des recettes (versions récentes) : on ne redemande que les listes qu'on n'a pas à jour
     local sig, all = rec.rsig, rec.rsigAll
     rec.rsig, rec.rsigAll = nil, nil
@@ -2144,6 +2152,21 @@ local function handle(sender, kind, payload)
       end
     end
     ns:RefreshHub("guild")
+  elseif kind == "D" then
+    -- Retraits rapportés par un autre membre : « nom=heure,… ». Il ne peut pas prouver qu'ils viennent du joueur : la fiche
+    -- que tu as n'est donc pas effacée, tu cesses seulement de la transmettre, et une copie plus ancienne que le retrait
+    -- est refusée. Tout redevient normal dès que le joueur publie sa fiche lui-même.
+    local n = 0
+    for name, t in payload:gmatch("([^,=]+)=(%d+)") do
+      n = n + 1
+      if n > 12 then break end
+      t = tonumber(t)
+      local r = ns:GuildRoster()[name]
+      if r and not r.online and not ns:MyChars()[name] and t <= math.max(time(), now()) + 600 then
+        d.hushed = d.hushed or {}
+        d.hushed[name] = math.max(d.hushed[name] or 0, t)
+      end
+    end
   elseif kind == "R" then
     local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
     local m = name and d.members[name]
@@ -2185,6 +2208,7 @@ local function handle(sender, kind, payload)
     local old = d.members[name]
     if old and (old.t or 0) >= (rec.t or 0) then return end
     if d.retracted and d.retracted[name] and (rec.t or 0) <= d.retracted[name] then return end
+    if d.hushed and (rec.t or 0) <= (d.hushed[name] or 0) then return end
     rec.recipes = old and old.recipes or {}
     rec.cds = rec.cds or (old and old.cds) or nil
     rec.by, rec.relayed = by, sender

@@ -154,7 +154,7 @@ def sim_groups(ids, hands):
         tmp[g].append(i)
     return tmp, lost
 
-def source_lists(sd, name, strict, prof):
+def source_lists(sd, name, strict, prof, pre=False):
     """Listes d'une source par groupe : [(objet, place dans la liste de la source)]. Un objet inconnu garde sa place :
     le suivant n'avance pas. Un objet pas encore ouvert en jeu laisse la sienne (le premier qu'on peut obtenir)."""
     tmp, pos = defaultdict(list), defaultdict(int)
@@ -162,6 +162,10 @@ def source_lists(sd, name, strict, prof):
         for i in l:
             i = ALIAS.get(i, i)
             if not wearable(i, prof): continue
+            # (25/12/2026) liste d'avant raid : le butin de raid que cite un guide (chevalières des Guetteurs, réputation de
+            # raid) n'y est pas montré par l'addon ; il n'y prend plus un rang, qui manquait à l'écran
+            if pre and i in items and is_raid(i):
+                raid_in_pre.add((prof, i)); continue
             g = group_of(i, slot)
             if not g:
                 skipped[name] += 1
@@ -177,7 +181,7 @@ def source_lists(sd, name, strict, prof):
                     unknown_first.append((name, slot, first_unknown))
                 tmp[g].append((i, len(tmp[g]) + before))
     return {g: l for g, l in tmp.items() if not isinstance(g, tuple)}
-unknown_first = []
+unknown_first, raid_in_pre = [], set()
 
 lists = defaultdict(dict)   # (spé, groupe) -> {source: [objets, du meilleur au moins bon]}
 skipped = defaultdict(int)
@@ -188,7 +192,7 @@ for spec, prof in PROF.items():
     for s, d in guides.items():
         sd = d["specs"].get(spec)
         if not sd: continue
-        for g, l in source_lists(sd, s, True, prof).items(): lists[(spec, g)][s] = l
+        for g, l in source_lists(sd, s, True, prof, True).items(): lists[(spec, g)][s] = l
 
 # Classement « Raid » : les listes avec le butin de raid (WoWSims : BIS_RAID_SETS ; Wowhead : wowhead-raid.json, seulement
 # pour les spés dont la page cite du butin de raid : les autres pages n'ont encore que l'avant raid)
@@ -387,6 +391,7 @@ open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n
 open(os.path.join(ROOT, "tools", "test", "bis_heads.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(fx))
 print("sources :", ", ".join(["wowsims"] + sorted(guides)), "| date :", TODAY)
 print("écartés (hors base, pas encore ouverts, main gauche à une main) :", dict(skipped))
+print("écartés (butin de raid dans une liste d'avant raid) :", sorted(raid_in_pre))
 print("écartés (la classe ne peut pas les porter) :", sorted(not_for))
 print("objets en tête :", " ".join(report))
 print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")

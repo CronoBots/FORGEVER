@@ -438,7 +438,17 @@ local function petsShowIt(id)
 end
 local function draw(put, map)
   if ns:ConfortOn("rareChests") then
-    for _, c in ipairs(ns.RareChests(map)) do for _, p in ipairs(c.pts) do put({ chest = c.name }, p[1], p[2], CHEST, 13) end end
+    -- (plusieurs coffres possibles au même point : un seul point, qui les nomme tous ; 25/12/2026)
+    local at, order = {}, {}
+    for _, c in ipairs(ns.RareChests(map)) do
+      for _, p in ipairs(c.pts) do
+        local k = p[1] .. "," .. p[2]
+        local x = at[k]
+        if not x then x = { p = p, names = {} }; at[k] = x; order[#order + 1] = x end
+        if not x.names[c.name] then x.names[c.name] = true; x.names[#x.names + 1] = c.name end
+      end
+    end
+    for _, x in ipairs(order) do put({ chest = table.concat(x.names, "\n") }, x.p[1], x.p[2], CHEST, 13) end
   end
   local all = ns:ConfortOn("rareDots")
   for _, r in ipairs(all and load() or only and { ns.RareOf(only.id) } or {}) do

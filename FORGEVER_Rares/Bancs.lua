@@ -36,24 +36,35 @@ local function close(a, b, x, y) return (a - x) ^ 2 + (b - y) ^ 2 <= NEAR * NEAR
 -- Les bancs d'une carte : { { kind, x, y, seen = fois (pêché par toi), t } }, ceux des données puis les tiens ; un banc
 -- des données où tu as pêché n'est compté qu'une fois (le tien)
 function ns.FishPools(map)
-  local out, mine = {}, {}
+  local out, mine, at = {}, {}, {}
   for _, s in ipairs(seenStore(map) or {}) do
     if type(s) == "table" and num(s.k) and num(s.x) and num(s.y) and kind(s.k) then mine[#mine + 1] = s end
   end
   for k, pts in ((ns.FISH_POOLS or {})[map] or ""):gmatch("(%d+):([^|]+)") do
     k = tonumber(k)
-    for x, y in pts:gmatch("([%d.]+),([%d.]+)") do out[#out + 1] = { kind = k, x = tonumber(x), y = tonumber(y) } end
+    for x, y in pts:gmatch("([%d.]+),([%d.]+)") do
+      -- (plusieurs sortes possibles au même point : un seul point, qui les dit toutes ; 25/12/2026)
+      local p = at[x .. "," .. y]
+      if p then if p.kinds[#p.kinds] ~= k then p.kinds[#p.kinds + 1] = k end
+      else p = { kind = k, kinds = { k }, x = tonumber(x), y = tonumber(y) }; at[x .. "," .. y] = p; out[#out + 1] = p end
+    end
   end
-  -- (chacun de tes bancs remplace le point des données le plus proche, de la même sorte, s'il est tout près)
+  -- (chacun de tes bancs remplace le point des données le plus proche, où cette sorte peut venir, s'il est tout près)
+  local also = {}
   for _, s in ipairs(mine) do
     local best, d0
     for i, p in ipairs(out) do
       local d = (p.x - s.x) ^ 2 + (p.y - s.y) ^ 2
-      if p.kind == s.k and d <= NEAR * NEAR and (not d0 or d < d0) then best, d0 = i, d end
+      local same = false
+      for _, k in ipairs(p.kinds) do if k == s.k then same = true end end
+      if same and d <= NEAR * NEAR and (not d0 or d < d0) then best, d0 = i, d end
     end
-    if best then table.remove(out, best) end
+    if best then
+      -- (les autres sortes possibles à cet endroit restent dites, après la tienne)
+      for _, k in ipairs(table.remove(out, best).kinds) do if k ~= s.k then also[s] = also[s] or { s.k }; table.insert(also[s], k) end end
+    end
   end
-  for _, s in ipairs(mine) do out[#out + 1] = { kind = s.k, x = s.x, y = s.y, seen = num(s.n) or 1, t = num(s.t) } end
+  for _, s in ipairs(mine) do out[#out + 1] = { kind = s.k, kinds = also[s] or { s.k }, x = s.x, y = s.y, seen = num(s.n) or 1, t = num(s.t) } end
   return out
 end
 
@@ -96,17 +107,21 @@ end
 local function tip(d)
   local p = d.pool
   if not p then return end
-  local k = kind(p.kind)
   GameTooltip:AddLine(ns.FrEn("Banc de poissons", "Fishing pool"), 0.45, 0.8, 1)
-  -- Ce qu'on y pêche : d'abord ce dont la chance est connue
-  local n = 0
+  -- Ce qu'on y pêche : d'abord ce dont la chance est connue. Plusieurs sortes possibles ici : une à la fois, chacune la sienne
+  local kinds = p.kinds or { p.kind }
+  if #kinds > 1 then GameTooltip:AddLine(ns.FrEn("L'une de ces sortes à la fois :", "One of these kinds at a time:"), 0.75, 0.75, 0.8) end
+  for i, one in ipairs(kinds) do
+  if i > 4 then break end
+  local k, n = kind(one), 0
   for pass = 1, 2 do
     for _, l in ipairs(k and k.loot or {}) do
-      if n < 3 and (pass == 1) == (l.pct > 0) then
+      if n < (#kinds > 1 and 1 or 3) and (pass == 1) == (l.pct > 0) then
         n = n + 1
         GameTooltip:AddLine("  " .. ns:ItemLinkOrName(l.id) .. (l.pct > 0 and ("  |cffb0b0b8" .. l.pct .. " %|r") or ""))
       end
     end
+  end
   end
   if p.seen then
     GameTooltip:AddLine(p.seen > 1 and string.format(ns.FrEn("Tu y as pêché %d fois", "You fished here %d times"), p.seen) or ns.FrEn("Tu y as pêché", "You fished here"), 0.4, 1, 0.5)

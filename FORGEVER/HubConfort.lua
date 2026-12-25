@@ -259,7 +259,8 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
   { key = "mapShare", opt = "mapShare", label = "Ta position sur la carte", desc = "Ta place sur la carte de la guilde (en donjon : son entrée).",
     tip = "Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
   { key = "guildBankShare", opt = "guildBankShare", label = "La banque de guilde", desc = "Son contenu et son historique, quand tu ouvres la banque.",
-    tip = "Ce que lisent les autres membres te parvient dans tous les cas." },
+    tip = "Ce que lisent les autres membres te parvient dans tous les cas.",
+    more = { { key = "guildTabs", kind = "action", button = ns.FrEn("Onglets…", "Tabs…"), run = function() ns:ShowGuildTabChoice() end } } },
   { key = "ahShare", opt = "ahShare", label = "Les prix de l'hôtel des ventes", desc = "Ceux que tu lis : chacun a les prix les plus récents, même sans y passer.",
     tip = "Ce que lisent les autres membres te parvient dans tous les cas." },
 }, 10)

@@ -50,7 +50,7 @@ check("épaves : chaque sorte a son propre coffre, pas trois à la fois", trunks
 -- Coupé au départ
 check("option coupée au départ : ni écoute ni point", not ns:ConfortOn("fishPools") and ns._FishOn() == false and #ns._FishDots() == 0)
 local base = #ns.FishPools(1413)
-check("les Tarides ont des bancs", base > 15, base)
+check("les Tarides ont des bancs", base > 8, base)
 check("carte sans banc : liste vide", #ns.FishPools(1) == 0)
 -- Pêcher option coupée : rien n'est noté
 local objId

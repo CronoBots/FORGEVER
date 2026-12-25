@@ -53,7 +53,7 @@ function ns._PlanDress(only)
   local m = hub and hub.armory and hub.armory.model
   if not m then return end
   for slot, id in pairs(plan()) do
-    if (not only or only == id) and slot ~= 18 then pcall(m.TryOn, m, "item:" .. id) end
+    if (not only or only == id) and slot ~= 18 then m.sameKey = false; pcall(m.TryOn, m, "item:" .. id) end
   end
 end
 local function twoHand(id) local d = id and ns.DBItem(id); return d and ns.TWOH_LOCS[d.loc or ""] and true or false end

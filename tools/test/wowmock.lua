@@ -35,7 +35,14 @@ Frame.__index = function(self, k)
 end
 function Frame.new(name) local f = setmetatable({ _scripts = {}, _hooks = {}, _shown = false, _events = {}, _name = name }, Frame); if name then _G[name] = f end; return f end
 function Frame:Show() self._shown = true; local h = self._scripts.OnShow; if h then h(self) end; for _, x in ipairs(self._hooks.OnShow or {}) do x(self) end end
-function Frame:Hide() self._shown = false end
+-- Comme en jeu : OnHide part quand un cadre montré se ferme (25/12/2026)
+function Frame:Hide()
+  local was = self._shown
+  self._shown = false
+  if was ~= true then return end
+  local h = self._scripts.OnHide; if h then h(self) end
+  for _, x in ipairs(self._hooks.OnHide or {}) do x(self) end
+end
 function Frame:IsShown() return self._shown end
 function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
 function Frame:SetScript(n, fn) self._scripts[n] = fn end

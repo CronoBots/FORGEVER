@@ -3170,12 +3170,15 @@ local function updateArmory(keepModel)
     -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
     if hub.armoryReset then
       hub.armoryReset = false
+      a.model.sameKey = false -- (page rouverte : personnage reposé)
       a.model.zoom, a.model.facing = 0, 0
     end
-    pcall(a.model.SetUnit, a.model, "player")
+    local same = ns._ModelSame(a.model, tostring(a.model.zoom or 0))
+    if not same then pcall(a.model.SetUnit, a.model, "player") end
     -- Sans zoom : caméra d'origine du jeu (personnage en entier) ; zoom seulement s'il a été demandé (molette) :
     -- SetPortraitZoom passe la caméra en gros plan, même à 0
-    if (a.model.zoom or 0) <= 0 then
+    if same then -- (déjà posé)
+    elseif (a.model.zoom or 0) <= 0 then
       if a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
     else
       pcall(a.model.SetPortraitZoom, a.model, a.model.zoom)
@@ -4020,6 +4023,27 @@ function ns.Fade3D(obj, frame)
     p = ok and up or nil
   end
   return obj
+end
+-- Ton personnage est-il déjà posé, tel quel, sur ce cadre ? Un objet ramassé redessine la page : reposer le personnage
+-- relançait son animation (25/12/2026). Reposé si l'équipement, l'apparence ou « key » (taille, zoom) a changé, après un
+-- écran de chargement, et à chaque réouverture.
+do
+  local lookGen, f = 0, CreateFrame("Frame")
+  pcall(f.RegisterEvent, f, "PLAYER_ENTERING_WORLD")
+  pcall(f.RegisterUnitEvent, f, "UNIT_MODEL_CHANGED", "player")
+  f:SetScript("OnEvent", function() lookGen = lookGen + 1 end)
+function ns._ModelSame(m, key)
+  if not rawget(m, "sameHook") then m.sameHook = true; m:HookScript("OnHide", function(self) self.sameKey = false end) end
+  local t = { key, lookGen }
+  for slot = 1, 19 do
+    local ok, l = pcall(GetInventoryItemLink, "player", slot)
+    t[#t + 1] = ok and ns.isStr(l) and l or "-"
+  end
+  local k = table.concat(t, "|")
+  if m.sameKey == k then return true end
+  m.sameKey = m:IsVisible() and k or false
+  return false
+end
 end
 local function fade3D(a) for obj in pairs(models3D) do alpha3D(obj, a) end end
 -- Décor derrière un personnage (22/12/2026, « l'opacité ne fonctionne pas bien sur la partie avec le personnage ») : fond,

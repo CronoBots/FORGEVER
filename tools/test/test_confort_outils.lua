@@ -568,7 +568,7 @@ do
     local base = order()
     check("objet gris : « en premier », dit sur la ligne", base:find("100*", 1, true) == 1, base)
     ns.ConfortMark(101, "junk")
-    check("marqué « à vendre » : en premier lui aussi, avant ce qui vaut moins", order():find("101*", 1, true) ~= nil and (order():find("992", 1, true) or 0) > order():find("101*", 1, true), order())
+    check("marqué « à vendre », sans marchand : il a une valeur, il ne passe plus devant ce qui vaut moins", order() == "100*,992,101", order())
     ns.ConfortMark(101)
     local oldNo = ns.ItemNoUse
     ns.ItemNoUse = function(id) return id == 992 end
@@ -1041,14 +1041,14 @@ do
   ns:SetConfort("planLast", false); RunTimers()
   local function ids() local t = {}; for _, x in ipairs(ns._BagCandidates()) do t[#t + 1] = x.id end return table.concat(t, ",") end
   local function cand(id) for _, x in ipairs(ns._BagCandidates()) do if x.id == id then return x end end end
-  check("hors marchand : la recette sans prix et l'épée bleue marquées « à vendre » sont là, en premier ; le caillou sans valeur ni usage aussi ; jamais la gemme utile, le minerai de ton métier ni l'objet de quête",
-    ids() == "415,410,411,101", ids())
+  check("hors marchand : la recette marquée et le caillou, sans valeur, en premier ; l'épée bleue marquée « à vendre » à sa place selon son prix ; jamais la gemme utile, le minerai de ton métier ni l'objet de quête",
+    ids() == "415,411,101,410", ids())
   check("l'objet sans prix est dit « sans valeur » et compte pour zéro", cand(411).free == true and cand(411).value == 0)
   MerchantFrame:Show()
   check("chez le marchand : ce qui n'a pas de prix n'est pas proposé (il n'en veut pas)", ids() == "410,101", ids())
   MerchantFrame:Hide()
   ns:SetConfort("planLast", true); RunTimers()
-  check("option « en dernier recours » : le minerai de ton métier vient tout à la fin, jamais l'objet de quête", ids() == "415,410,411,101,413", ids())
+  check("option « en dernier recours » : le minerai de ton métier vient tout à la fin, jamais l'objet de quête", ids() == "415,411,101,410,413", ids())
   check("avec son usage", cand(413).last == true and cand(413).why == "Sert à ton métier : Forge" and cand(413).first == nil)
   ns:ShowMakeRoom(); pass(1)
   local function rowOf(id) for off = 0, 3 do w.off = off; FireEvent("BAG_UPDATE_DELAYED"); for _, r in ipairs(rows(w)) do if type(r) == "table" and r.x and r.x.id == id then return r end end end end

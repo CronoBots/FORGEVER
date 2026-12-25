@@ -38,6 +38,9 @@ check("molette en arrière jusqu'à 0 : personnage entier (SetUnit puis RefreshC
 -- Mise à jour de la page (équipement changé) sans zoom : jamais de gros plan
 log = {}
 ns:ShowHub("gear")
+check("page redessinée, rien de changé sur toi : personnage laissé tel quel", not seq():find("SetUnit", 1, true) and not seq():find("Camera", 1, true))
+FireEvent("UNIT_MODEL_CHANGED", "player")
+ns:ShowHub("gear")
 check("mise à jour sans zoom : pas de gros plan", not seq():find("SetPortraitZoom", 1, true) and seq():find("RefreshCamera", 1, true) ~= nil)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("ARMURERIE OK") end

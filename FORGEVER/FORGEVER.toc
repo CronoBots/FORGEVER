@@ -19,6 +19,7 @@ TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
 ItemLimitsData.lua
+MetierPorterData.lua
 ObjetsSpeciauxData.lua
 ObjetsConnusData.lua
 ConsoData.lua

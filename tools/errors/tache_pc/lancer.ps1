@@ -68,6 +68,25 @@ try {
   $codePull = $LASTEXITCODE
   $ErrorActionPreference = 'Stop'
   if ($codePull -ne 0) { throw "git pull refusé (code $codePull)" }
+  # Le travail va sur correction-pc, jamais sur main : Vincent relit avant de fusionner. Une correction pas encore fusionnée
+  # est continuée (la copie locale d'abord : un envoi refusé la dernière fois n'est pas perdu).
+  function Git-Ok { $ErrorActionPreference = 'Continue'; & git @args 2>&1 | Out-Null; return ($LASTEXITCODE -eq 0) }
+  function Git-Compte($plage) { $ErrorActionPreference = 'Continue'; $n = & git rev-list --count $plage 2>$null; if ($LASTEXITCODE -eq 0) { return [int]$n } else { return 0 } }
+  if (-not (Git-Ok fetch --quiet --prune origin)) { throw 'git fetch refusé' }
+  $aDistance = Git-Ok rev-parse --verify --quiet refs/remotes/origin/correction-pc
+  if ((Git-Compte 'origin/main..refs/heads/correction-pc') -gt 0) {
+    $ok = Git-Ok checkout --quiet correction-pc
+    if ($ok -and $aDistance) { $ok = Git-Ok merge --quiet --no-edit origin/correction-pc }
+  } elseif ($aDistance -and (Git-Compte 'origin/main..origin/correction-pc') -gt 0) {
+    $ok = Git-Ok checkout --quiet -B correction-pc origin/correction-pc
+  } else {
+    $ok = Git-Ok checkout --quiet --no-track -B correction-pc origin/main
+  }
+  if ($ok) { $ok = Git-Ok merge --quiet --no-edit origin/main }
+  if (-not $ok) {
+    Git-Ok merge --abort | Out-Null
+    throw 'branche correction-pc impossible à préparer (conflit avec main ?)'
+  }
   $claude = Trouver-Claude
   # (pas connecté : le dire clairement, au lieu d'un échec sans raison)
   $ErrorActionPreference = 'Continue'
@@ -95,13 +114,13 @@ try {
     'Bash(sh tools/test/run_all.sh)',
     'Bash(python -X utf8 tools/notes/notes.py lua)',
     'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git blame:*)',
-    'Bash(git add:*)', 'Bash(git commit:*)',
-    'Bash(git fetch origin main)', 'Bash(git rebase origin/main)',
-    'Bash(git push origin HEAD:main)'
+    'Bash(git add:*)', 'Bash(git commit:*)', 'Bash(git restore:*)'
   ) -join ','
   $interdits = @(
-    'Bash(git push --force:*)', 'Bash(git push -f:*)', 'Bash(git reset --hard:*)',
-    'Edit(**/*.toc)', 'Edit(.github/**)', 'Edit(.claude/**)',
+    'Bash(git push:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)', 'Bash(git config:*)', 'Bash(git * --output*)',
+    'Bash(lua * --idees*)',
+    'Edit(**/*.toc)', 'Edit(.github/**)', 'Edit(.claude/**)', 'Edit(.pkgmeta)',
+    'Edit(tools/**/*.py)', 'Edit(**/*.ps1)', 'Edit(**/*.sh)', 'Edit(tools/test/wowmock.lua)', 'Edit(tools/errors/tache_pc/**)',
     'WebFetch', 'WebSearch'
   ) -join ','
 
@@ -117,7 +136,25 @@ try {
   $etat = ($sortie | Select-String -Pattern '^ETAT:\s*(\w+)' | Select-Object -Last 1)
   $etat = if ($etat) { $etat.Matches[0].Groups[1].Value } else { 'ECHEC' }
   if ($code -ne 0) { $etat = 'ECHEC' }
-  Ecrire-Journal "passage terminé : $etat (résumé : $nom)"
+
+  # Envoi par le script, sur correction-pc seulement, et refusé si un fichier protégé a changé
+  $envoi = ''
+  if ($etat -eq 'NOUVEAU') {
+    $aEnvoyer = if (Git-Ok rev-parse --verify --quiet refs/remotes/origin/correction-pc) { Git-Compte 'origin/correction-pc..correction-pc' } else { Git-Compte 'origin/main..correction-pc' }
+    $changes = @(git -c core.quotePath=false diff --name-only origin/main correction-pc)
+    if ($LASTEXITCODE -ne 0) { throw 'liste des fichiers changés illisible' }
+    $proteges = @($changes | Where-Object { $_ -match '\.(toc|py|ps1|sh|bat|cmd|yml|yaml)$|^\.|^tools/test/wowmock\.lua$|^tools/errors/tache_pc/' })
+    if (git status --porcelain) { $etat = 'ECHEC'; $envoi = 'changements pas enregistrés : rien envoyé' }
+    elseif ($proteges.Count -gt 0) { $etat = 'ECHEC'; $envoi = "fichiers protégés modifiés ($($proteges -join ', ')) : rien envoyé"
+      # (branche mise de côté : sinon tous les passages suivants seraient refusés pour la même raison)
+      Git-Ok branch -m ('correction-pc-refusee-{0:yyyyMMdd-HHmmss}' -f (Get-Date)) | Out-Null }
+    elseif ($aEnvoyer -gt 0) {
+      if (Git-Ok push origin 'correction-pc:correction-pc') { $envoi = 'à relire sur la branche correction-pc' }
+      else { $etat = 'ECHEC'; $envoi = 'envoi refusé par GitHub' }
+    }
+  }
+  if ($envoi) { Add-Content -Path $fichier -Encoding UTF8 -Value "Script : $envoi" }
+  Ecrire-Journal "passage terminé : $etat (résumé : $nom) $envoi"
 
   # 5. Empreinte gardée seulement si le passage a réussi ; notification s'il y a du nouveau ou un échec
   if ($etat -ne 'ECHEC') { Set-Content -Path $Empreinte -Value $hash -Encoding ASCII }
@@ -130,5 +167,11 @@ try {
   Notifier 'FORGEVER : échec' $_.Exception.Message
   exit 1
 } finally {
+  # Retour sur main, sauf s'il reste des changements pas enregistrés (rien n'est jeté : le passage suivant le dira)
+  $ErrorActionPreference = 'Continue'
+  if ((git rev-parse --abbrev-ref HEAD) -like 'correction-pc*') {
+    if (git status --porcelain) { Ecrire-Journal 'changements en cours laissés sur correction-pc' }
+    else { git checkout --quiet main 2>&1 | Out-Null }
+  }
   $verrou.ReleaseMutex(); $verrou.Dispose()
 }

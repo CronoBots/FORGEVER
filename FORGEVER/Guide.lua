@@ -129,7 +129,8 @@ end
 -- key : spé pour laquelle mesurer l'avancement (par défaut la spé active ; la fiche de guilde passe la spé principale)
 -- all : contre tout ce qui existe, butin de raid compris (fiche de guilde, historique : même mesure pour tous, quel que
 -- soit ton choix) ; sinon contre le choix suivi (avant raid, raid ou JcJ)
-function ns:Progress(key, all)
+function ns:Progress(key, all) return ns._CommonMeasure(all, ns._Progress, self, key, all) end
+function ns:_Progress(key, all)
   key = key or self:GetProfileKey()
   local cur = self:EquippedScore(key)
   local gain, slotsTotal, slotsBest = 0, 0, 0

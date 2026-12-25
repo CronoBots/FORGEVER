@@ -397,8 +397,9 @@ local function pose(h, H)
     if m.RefreshCamera then pcall(m.RefreshCamera, m) end
     pcall(m.SetFacing, m, m.facing or 0)
   end
-  camera()
   local key = math.floor(w) .. "x" .. math.floor(mh)
+  if ns._ModelSame(m, key) then return end
+  camera()
   if m.posed ~= key then m.posed = key; C_Timer.After(0, function() if m:IsVisible() then camera() end end) end
 end
 local function build(v)

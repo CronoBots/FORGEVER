@@ -40,7 +40,7 @@ TABLES = {("FORGEVER", "RecipeDetailsData.lua"): "gen_recipe_details.py", ("FORG
           ("FORGEVER", "EnchantEffectsData.lua"): "gen_enchant_effects.py", ("FORGEVER", "EncounterData.lua"): "gen_encounters.py",
           ("FORGEVER", "DrainsData.lua"): "gen_drains.py", ("FORGEVER", "ConsommablesData.lua"): "gen_consumables.py",
           ("FORGEVER", "CaissesData.lua"): "gen_caisses.py", ("FORGEVER", "DesenchantData.lua"): "gen_desenchant.py",
-          ("FORGEVER", "ItemLimitsData.lua"): "gen_item_limits.py", ("FORGEVER", "NomsObjetsData.lua"): "gen_noms_objets.py",
+          ("FORGEVER", "ItemLimitsData.lua"): "gen_item_limits.py", ("FORGEVER", "MetierPorterData.lua"): "gen_metier_porter.py", ("FORGEVER", "NomsObjetsData.lua"): "gen_noms_objets.py",
           ("FORGEVER_HautsFaits", "HautsFaitsData.lua"): "gen_hauts_faits.py", ("FORGEVER", "LooksData.lua"): "gen_looks.py",
           ("FORGEVER", "SetsData.lua"): "comparer ItemSetSpell et SpellEffect"}
 
