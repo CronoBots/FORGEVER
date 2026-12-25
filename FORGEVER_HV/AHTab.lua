@@ -1516,6 +1516,11 @@ local function drawRight()
   local p, t = ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix)
   if usual and days >= 3 and (x.key.itemSuffix or 0) == 0 then bits[2] = "d'habitude " .. M(usual)
   elseif p then bits[2] = "HV " .. M(p) .. (ns.AHAge(t) and (" (" .. ns.AHAge(t) .. ")") or "") end
+  -- Nombre en vente à la dernière lecture connue (la tienne ou celle d'un autre joueur), avec son jour
+  if (x.key.itemSuffix or 0) == 0 and ns.AHCountInfo then
+    local cn, ct = ns:AHCountInfo(x.id)
+    if cn then bits[#bits + 1] = ns.FrEn(cn .. " en vente à la dernière lecture", cn .. " for sale at the last reading") .. (ns.AHAge(ct) and (" (" .. ns.AHAge(ct) .. ")") or "") end
+  end
   panel.info:SetText(table.concat(bits, " · ")); panel.info:SetTextColor(rgb(skin().muted))
   drawChart(x); drawForm(x); drawOffers(x)
 end

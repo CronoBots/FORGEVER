@@ -418,7 +418,15 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
   local day = ns.isNum(t) and t > 0 and date and date(ns.LANG == "en" and "%m/%d" or "%d/%m", t) or nil
-  tooltip:AddLine(AH .. sep .. amount(price, vendor and atAH) .. (day and (" |cff9a9a9a· " .. day .. "|r") or ""), 1, 1, 1)
+  -- Combien il y en avait à cette lecture (25/12/2026 : « c'est possible de savoir combien il y en avait à l'HV lors de
+  -- la dernière analyse ? ») : seulement le nombre compté à la lecture qui donne ce prix
+  local stock
+  if not suffix and ns.AHCountInfo and ns.isNum(t) then
+    local cn, ct = ns:AHCountInfo(id)
+    if cn and ct and math.abs(ct - t) < 120 then stock = ns.FrEn(cn .. " en vente", cn .. " for sale") end
+  end
+  tooltip:AddLine(AH .. sep .. amount(price, vendor and atAH) .. (day and (" |cff9a9a9a· " .. day .. "|r") or "")
+    .. (stock and (" |cff9a9a9a· " .. stock .. "|r") or ""), 1, 1, 1)
   -- La ligne du jeu, juste au-dessus, prend le même nom que la nôtre : « Prix de vente aux marchands »
   pcall(function()
     local name = tooltip.GetName and tooltip:GetName()
