@@ -304,6 +304,45 @@ do
   check("liste : pas assez d'or, ce qu'il manque", P.left.foot._text:find("il te manque " .. ns.MoneyShort(60 * 50 - 100), 1, true) ~= nil, P.left.foot._text)
   GOLD = g; ns._AHSetView("buy"); RunTimers()
 end
+-- Rappel de la liste de courses : nombre sur l'onglet, bouton du jeu sous la fenêtre, rien qui s'ouvre tout seul
+do
+  local realTot = ns.CraftListTotals
+  ns.CraftListTotals = function() return { flat = { { id = 2589, miss = 3 }, { id = 2447, miss = 0 }, { id = 4306, miss = 2 } } } end
+  local n, hint = ns._AHShopHint()
+  check("rappel : deux composants manquent, comptés sur l'onglet", n == 2 and tab:GetText() == "FORGEVER · 2", tostring(n) .. " " .. tostring(tab:GetText()))
+  check("rappel : bouton caché tant que notre panneau est ouvert", hint and P._shown and not hint._shown)
+  click(tab); RunTimers()
+  n, hint = ns._AHShopHint()
+  check("panneau rangé : le bouton « Mes courses » paraît sous la fenêtre du jeu", not P._shown and hint._shown and (hint:GetText() or ""):find("Mes courses : 2 à acheter", 1, true) ~= nil, hint:GetText())
+  click(hint); RunTimers()
+  check("clic sur le bouton : la liste de courses ouverte dans « Acheter », bouton rangé", P._shown and S.view == "buy" and S.list and S.list.craft == true and not hint._shown)
+  -- Nouvelle visite : le premier clic sur l'onglet ouvre la liste, le suivant la dernière vue
+  click(tab); RunTimers()
+  for _, f in ipairs(AuctionHouseFrame._hooks and AuctionHouseFrame._hooks.OnShow or {}) do f(AuctionHouseFrame) end
+  local hooks = AuctionHouseFrame._scripts and AuctionHouseFrame._scripts.OnShow
+  if hooks then hooks(AuctionHouseFrame) end
+  RunTimers()
+  S.list = nil
+  click(tab); RunTimers()
+  check("nouvelle visite, premier clic sur l'onglet : la liste de courses", P._shown and S.list and S.list.craft == true)
+  click(tab); RunTimers(); S.list = nil
+  click(tab); RunTimers()
+  check("clic suivant : la dernière vue, pas la liste forcée", P._shown and S.list == nil)
+  -- Liste complète, ou rappel coupé : ni nombre ni bouton
+  ns.CraftListTotals = function() return { flat = { { id = 2589, miss = 0 } } } end
+  click(tab); RunTimers()
+  n, hint = ns._AHShopHint()
+  check("rien à acheter : onglet « FORGEVER », pas de bouton", n == 0 and tab:GetText() == "FORGEVER" and not hint._shown, tab:GetText())
+  ns.CraftListTotals = function() return { flat = { { id = 2589, miss = 3 } } } end
+  ns:SetConfort("ahShopHint", false); RunTimers()
+  n, hint = ns._AHShopHint()
+  check("rappel coupé dans les Réglages : ni nombre ni bouton", n == 0 and tab:GetText() == "FORGEVER" and not hint._shown)
+  ns:SetConfort("ahShopHint", true); RunTimers()
+  ns.CraftListTotals = realTot
+  ns._AHShopHint()
+  if not P._shown then click(tab); RunTimers() end
+  ns._AHSetView("buy"); typed(P.left.search, ""); click(find("Couture")); RunTimers()
+end
 click(find("Étoffe"))
 check("objet de la liste : sa quantité est reprise", P.form.qty:Num() == 60 and P.form.total._text:find(ns.MoneyText(20 * 50 + 40 * 52), 1, true))
 local txt = ns._AHListText({ name = "Raid", items = { { id = 2589, q = 60 }, { id = 15267, suf = 77, q = 1 } } })

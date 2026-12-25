@@ -1720,6 +1720,8 @@ showPanel = function(on)
   if not panel then return end
   panel:SetShown(on)
   if tab then lightTabs(on) end
+  -- (rappel de la liste de courses : caché tant que le panneau est ouvert, de retour quand il se range)
+  if ns._AHShopHint then C_Timer.After(0, ns._AHShopHint) end
   if not on then S.run = nil; dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
   -- (cadre du jeu : le portrait du commissaire-priseur à qui tu parles)
   if panel.frame and panel.frame.SetPortraitToUnit and UnitExists and UnitExists("npc") then pcall(panel.frame.SetPortraitToUnit, panel.frame, "npc") end
@@ -2268,8 +2270,70 @@ function ns:AttachAHTab()
   end
   local function again() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end
   parent:HookScript("OnShow", again); again()
-  t:SetScript("OnClick", function() showPanel(not panel:IsShown()) end)
+  -- Rappel de la liste de courses (25/12/2026, « intuitive dans l'HV, sans forcer l'onglet à l'ouverture ») : le nombre de
+  -- composants qui manquent sur l'onglet, et un bouton du jeu sous la fenêtre. Rien ne s'ouvre tout seul ; le premier
+  -- clic sur l'onglet de la visite ouvre la liste, les suivants la dernière vue comme d'habitude.
+  local hint, hintN, hintFirst = nil, 0, true
+  local function shopNeeds()
+    if not ns:ConfortOn("ahShopHint") then return 0, 0 end
+    local n, cost = 0, 0
+    for _, e in ipairs(craftList().items) do
+      n = n + 1
+      local okP, unit = pcall(ns.AHPrice, ns, e.id)
+      if okP and ns.isNum(unit) then cost = cost + unit * (e.q or 1) end
+    end
+    return n, cost
+  end
+  local function shopHint()
+    local n, cost = shopNeeds()
+    hintN = n
+    local label = n > 0 and ("FORGEVER · " .. n) or "FORGEVER"
+    if t:GetText() ~= label then
+      t:SetText(label)
+      if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 20, nil, 70) end
+    end
+    if n > 0 and not hint then
+      hint = ns.TrFS(CreateFrame("Button", "WFOAuctionShopHint", holder, "UIPanelButtonTemplate"))
+      hint:SetHeight(22)
+      hint:SetScript("OnClick", function() hintFirst = false; ns.AHShowCraftList(); shopHint() end)
+      hint:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.FrEn("Ta liste de courses", "Your shopping list"), 1, 0.82, 0)
+        ns.TrAdd(GameTooltip, ns.FrEn("Ce qu'il te manque pour tes recettes et tes enchantements, avec les prix.", "What you still need for your recipes and enchants, with prices."), 1, 1, 1)
+        ns.TrAdd(GameTooltip, ns.FrEn("Clic : l'ouvrir dans l'onglet FORGEVER. L'achat reste à ton clic.", "Click: open it in the FORGEVER tab. Buying stays your click."), 0.5, 0.5, 0.5)
+        GameTooltip:Show()
+      end)
+      hint:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    if not hint then return end
+    -- (caché quand il n'y a rien à acheter, et quand notre panneau est déjà ouvert : la liste y est)
+    if n == 0 or panel:IsShown() then hint:Hide() return end
+    hint:SetText(string.format(ns.FrEn("Mes courses : %d à acheter", "My shopping list: %d to buy"), n) .. (cost > 0 and (" · ≈ " .. M(cost)) or ""))
+    local okW, w = pcall(function() return hint:GetFontString():GetStringWidth() end)
+    hint:SetWidth((okW and ns.isNum(w) and w > 0 and w or 180) + 28)
+    hint:ClearAllPoints(); hint:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -8, -2)
+    hint:SetFrameLevel((parent:GetFrameLevel() or 1) + 30)
+    hint:Show()
+  end
+  ns._AHShopHint = function() if tab and panel then shopHint() end return hintN, hint end -- (tests, et après un changement de la liste)
+  parent:HookScript("OnShow", function() hintFirst = true; shopHint(); C_Timer.After(1, shopHint) end)
+  -- Un achat arrive dans les sacs, la liste change : le rappel suit (hôtel des ventes ouvert seulement)
+  local hintEvents, hintSoon = CreateFrame("Frame"), false
+  pcall(hintEvents.RegisterEvent, hintEvents, "BAG_UPDATE_DELAYED")
+  hintEvents:SetScript("OnEvent", function()
+    if hintSoon or not ns:IsAHOpen() then return end
+    hintSoon = true
+    C_Timer.After(0.5, function() hintSoon = false; if ns:IsAHOpen() then shopHint() end end)
+  end)
+  t:SetScript("OnClick", function()
+    local open = not panel:IsShown()
+    if open and hintFirst and hintN > 0 then hintFirst = false; ns.AHShowCraftList()
+    else showPanel(open) end
+    shopHint()
+  end)
   tab, panel = t, build(parent)
+  C_Timer.After(0, shopHint)
+  ns.ConfortWhen("ahShopHint", function() if tab and panel then shopHint() end end)
   lightTabs(false)
   listen()
   -- Un onglet de Blizzard choisi : le panneau se range

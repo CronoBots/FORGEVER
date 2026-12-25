@@ -39,6 +39,7 @@ ns.ConfortDefine("hv", "Hôtel des ventes", {
   { key = "ahTab", hide = noHV, opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
   { key = "ahGameLook", hide = noHV, parent = "ahTab", label = "Dessiné comme l'hôtel des ventes du jeu", desc = "Cadre, fonds, lignes, onglets et boutons du jeu. Sinon, le style de FORGEVER. Change à la prochaine ouverture de l'hôtel des ventes après un /reload.", def = true },
   { key = "ahOpen", hide = noHV, parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
+  { key = "ahShopHint", hide = noHV, parent = "ahTab", label = "Rappel de ta liste de courses", desc = "Quand il te manque des composants : leur nombre sur l'onglet, et un bouton « Mes courses » sous la fenêtre du jeu. Rien ne s'ouvre tout seul.", def = true },
   { key = "ahChart", hide = noHV, parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
   { key = "ahRecipeSay", label = "Recettes manquantes en vente", desc = "Après une lecture des prix, un mot à l'écran quand des recettes de tes métiers que tu ne connais pas sont en vente.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
