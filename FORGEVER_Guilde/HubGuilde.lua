@@ -525,7 +525,7 @@ local function memberSheet(name)
       if g then
         local ench
         if g.ench > 0 then
-          local e = ns.EnchantByEffect and ns.EnchantByEffect(g.ench)
+          local e = ns.EnchantByEffect and ns.EnchantByEffect(g.ench, slot, "item:" .. g.id)
           ench = "|cff00ff00" .. (e and ns:EnchantName(e) or ("enchantement n° " .. g.ench)) .. "|r"
         elseif ns.SLOT_NAMES[slot] then
           local ok, can = pcall(ns.IsEnchantable, ns, slot, "item:" .. g.id)

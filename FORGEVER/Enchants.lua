@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Enchantements (fichiers du jeu) : le meilleur pour chaque emplacement, classé pour ta spé.
 
 -- Type d'emplacement des fichiers du jeu -> emplacements du personnage
-local ENCH_SLOT = { [1] = { 1 }, [3] = { 3 }, [4] = { 15 }, [5] = { 5 }, [6] = { 9 }, [7] = { 10 }, [9] = { 7 }, [10] = { 8 },
+local ENCH_SLOT = { [1] = { 1 }, [2] = { 2 }, [3] = { 3 }, [4] = { 15 }, [5] = { 5 }, [6] = { 9 }, [7] = { 10 }, [9] = { 7 }, [10] = { 8 },
   [13] = { 16, 17 }, [14] = { 18 } }
 -- Enchantements à effet (non chiffrables en stats, mais souvent les meilleurs) : Croisé, Arme ardente, Vol de vie,
 -- Froid glacial, Impie, Frappe et Impact supérieurs
@@ -63,7 +63,13 @@ local function load()
 end
 
 local byEffect
-function ns.EnchantByEffect(id)
+local fits
+-- slot, link : un même effet sert à plusieurs emplacements (« +5 Agilité », n° 904 : cou, brassards et bottes) ; celui de
+-- l'emplacement demandé d'abord, pour ne pas nommer « Bottes » l'enchantement d'un collier
+function ns.EnchantByEffect(id, slot, link)
+  if slot and id then
+    for _, e in ipairs(load()) do if e.effect == id and fits(e, slot, link) then return e end end
+  end
   if not byEffect then
     byEffect = {}
     for _, e in ipairs(load()) do byEffect[e.effect] = e end
@@ -115,7 +121,7 @@ function ns:EnchantName(e)
   return name or e.nameEN or ("Enchantement " .. e.effect)
 end
 
-local function fits(e, slot, link)
+function fits(e, slot, link)
   if not e.slots[slot] then return false end
   if e.type ~= 13 then return true end
   local loc = link and ns.GetEquipLoc(link) or ""
@@ -129,21 +135,29 @@ end
 
 -- Liste JcJ suivie (page Meilleur équipement) : les enchantements que les joueurs JcJ posent, qui ne se chiffrent pas en
 -- stats. Bottes : Vitesse (+8 % de vitesse de déplacement ; Vitesse mineure n'en donne que 4 % dans Forever) pour toutes
--- les spés ; cape : Résistance supérieure pour les lanceurs de sorts et les soigneurs ; arme : Croisé pour la mêlée et les
--- chasseurs (les druides farouches et les paladins Vindicte ont leurs propres choix : leurs stats décident).
--- Source : Skill Capped, « WoW Forever PvP Gear Guide », Enchants by Role (relu le 18/12/2026) ; vitesses : Wowhead Forever.
+-- les spés ; épaules : Chromatic Mantle of the Dawn (+5 à toutes les résistances) pour toutes les spés ; cape : Résistance
+-- supérieure pour les lanceurs de sorts et les soigneurs ; arme, dans les deux mains : Croisé pour la mêlée et les chasseurs
+-- (les druides farouches et les paladins Vindicte ont leurs propres choix : leurs stats décident).
+-- Objet tenu en main gauche : Intelligence supérieure pour les lanceurs de sorts et les soigneurs. Cou : les poids JcJ de la
+-- spé y donnent les choix du guide (Force, Agilité, Puissance des sorts ou des soins) ; bouclier : le guide n'en dit rien,
+-- les poids décident.
+-- Source : Skill Capped, « WoW Forever PvP Gear Guide », Enchants by Role, et la page de chaque spé pour la main gauche
+-- (relus le 25/12/2026) ; vitesses et effets : Wowhead Forever.
 local PVP_NO_CRUSADER = { DRUID_FERAL = true, DRUID_BEAR = true, PALADIN_RET = true }
 local function pvpPicks(slot, key)
   local p = ns.PROFILES and ns.PROFILES[key] or {}
   if slot == 8 then return { 8737, 911 } end
-  if slot == 15 and (p.hit == "spell" or (not p.dps and not p.threat)) then return { 1888 } end
-  if slot == 16 and not PVP_NO_CRUSADER[key] and not p.threat and (p.dps == "melee" or p.dps == "ranged") then return { 1900 } end
+  if slot == 3 then return { 2488 } end
+  local caster = p.hit == "spell" or (not p.dps and not p.threat)
+  if slot == 15 and caster then return { 1888 } end
+  if slot == 17 and caster then return { 7659 } end
+  if (slot == 16 or slot == 17) and not PVP_NO_CRUSADER[key] and not p.threat and (p.dps == "melee" or p.dps == "ranged") then return { 1900 } end
 end
 -- Enchantement JcJ à conseiller pour l'emplacement, ou nil (liste JcJ non suivie, ou rien de propre au JcJ ici)
 function ns:PvPEnchant(slot, link)
   if not self.BisMode or self:BisMode() ~= "pvp" then return nil end
   for _, id in ipairs(pvpPicks(slot, self:GetProfileKey()) or {}) do
-    local e = ns.EnchantByEffect(id)
+    local e = ns.EnchantByEffect(id, slot, link)
     if e and fits(e, slot, link) and (not ns.EnchantObtainable or ns.EnchantObtainable(e)) then return e end
   end
 end
@@ -160,7 +174,9 @@ function ns:BestEnchant(slot, link)
   end
   -- Liste JcJ : l'enchantement JcJ passe devant tout enchantement à stats
   local pvp = self:PvPEnchant(slot, link)
-  if pvp then best, bestScore = pvp, bestScore + 1 end
+  -- (épaules : conseillé, mais sans valeur, donc pas compté parmi les enchantements manquants : personne ne l'a encore vu en
+  -- vente dans Forever, voir EnchantHowTo)
+  if pvp then best, bestScore = pvp, slot == 3 and bestScore or bestScore + 1 end
   -- Lunettes : bonus de dégâts à distance (pas des stats) ; la meilleure est celle de plus haut rang
   if slot == 18 and not best then
     local rank = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 4, ["Sniper Scope"] = 5 }
@@ -174,7 +190,7 @@ function ns:BestEnchant(slot, link)
     if best then bestScore = br * 0.01 end
   end
   local curId = link and ns.GetEnchantID(link) or 0
-  local cur = curId > 0 and ns.EnchantByEffect(curId) or nil
+  local cur = curId > 0 and ns.EnchantByEffect(curId, slot, link) or nil
   local curScore = cur and self:StatsScore(cur.stats, key) or 0
   return best, bestScore, cur, curScore, curId
 end
@@ -212,7 +228,7 @@ function ns:EnchantAdvice()
       local top, topScore = best, bs
       -- Enchantement visé (choisi à la main) : c'est lui qu'on conseille
       local w = self:EnchantWish(slot)
-      local we = w and ns.EnchantByEffect(w)
+      local we = w and ns.EnchantByEffect(w, slot, link)
       local aimed = we and fits(we, slot, link) or nil
       if aimed then best, bs = we, math.max(self:StatsScore(we.stats, self:GetProfileKey()), cs + 0.1) end
       local status
@@ -294,7 +310,7 @@ function ns:EnchantBoxInfo(slot, link, x)
   if not ns.isStr(link) then return nil end
   local curId = ns.GetEnchantID(link) or 0
   if curId > 0 then
-    local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
+    local en = ns.EnchantByEffect and ns.EnchantByEffect(curId, slot, link)
     local lines = {}
     local st = en and self:EnchantStatsText(en) or ""
     if st ~= "" then lines[1] = st end
@@ -485,6 +501,14 @@ function ns:EnchantHowTo(e)
   if e.item and ARC_SRC[e.item] then
     local price = ns.AHPrice and ns:AHPrice(e.item)
     return ARC_SRC[e.item] .. (price and (" Ou à l'HV : " .. ns.MoneyText(price) .. ".") or ""), false
+  end
+  -- Épaules : insignes de l'Aube d'argent, liés quand ramassés (jamais à l'HV). ForeverDB (25/12/2026) : les cinq à une seule
+  -- résistance ont été vus en vente dans Forever ; le chromatique ne vient que des données de WoW classique.
+  if e.item and e.item >= 18169 and e.item <= 18173 then
+    return ns.FrEn("Vendu par les intendants de l'Aube d'argent, dans les Maleterres.", "Sold by the Argent Dawn quartermasters, in the Plaguelands."), false
+  elseif e.item == 18182 then
+    return ns.FrEn("Aube d'argent, dans les Maleterres. Source de WoW classique : personne ne l'a encore vu en vente dans Forever.",
+      "Argent Dawn, in the Plaguelands. Source from WoW Classic: no one has seen it sold in Forever yet."), false
   end
   -- Pas de recette : objet à appliquer soi-même (arcanum, libram…)
   local price = e.item and ns.AHPrice and ns:AHPrice(e.item)

@@ -2172,7 +2172,7 @@ end
 -- Enchantements et niveau d'objet de l'équipement porté
 ---------------------------------------------------------------------------
 -- Emplacements enchantables dans Forever (tête et jambes : arcanums ; épaules : inscriptions)
-ns.ENCHANT_SLOTS = { [1] = true, [3] = true, [5] = true, [7] = true, [8] = true, [9] = true, [10] = true, [15] = true, [16] = true }
+ns.ENCHANT_SLOTS = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true, [8] = true, [9] = true, [10] = true, [15] = true, [16] = true }
 
 function ns:IsEnchantable(slot, link)
   if ns.ENCHANT_SLOTS[slot] then return true end

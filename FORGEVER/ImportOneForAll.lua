@@ -221,7 +221,7 @@ end
 
 -- Enchantements étoilés là-bas (« ench:s<sort> » ou « ench:i<objet> » dans la liste de souhaits) : l'enchantement visé
 -- de son emplacement ici (ns.db.enchantWish[clé][emplacement] = effet), si tu n'en vises pas déjà un
-local ENCH_SLOT_ORDER = { 1, 3, 15, 5, 9, 10, 7, 8, 16, 17, 11, 12, 18 }
+local ENCH_SLOT_ORDER = { 1, 2, 3, 15, 5, 9, 10, 7, 8, 16, 17, 11, 12, 18 }
 local function importEnchantWishes(list, key)
   if not (list and key and ns.EnchantBySpell) then return 0 end
   local n = 0

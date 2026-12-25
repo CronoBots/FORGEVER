@@ -38,5 +38,40 @@ check("guerrier et farouche JcJ : cape selon leurs stats", res.WARRIOR_ARMS.pvp.
 check("guerrier et chasseur JcJ : arme Croisé", res.WARRIOR_ARMS.pvp.weap == 1900 and res.HUNTER_MM.pvp.weap == 1900)
 check("farouche et mage JcJ : pas de Croisé imposé", res.DRUID_FERAL.pvp.weap ~= 1900 and res.MAGE_FROST.pvp.weap ~= 1900)
 check("avant raid : rien ne change pour la cape du mage", res.MAGE_FROST.pre.back ~= 1888 or res.MAGE_FROST.pre.back == nil)
+-- Cou, épaules et main gauche (25/12/2026) : table « Enchants by Role » de Skill Capped
+local HELD, SHIELD = "INVTYPE_HOLDABLE", "INVTYPE_SHIELD"
+local NECK = { WARRIOR_ARMS = 856, SHAMAN_ENH = 856, HUNTER_BM = 904, ROGUE_SUB = 904, DRUID_FERAL = 904, MAGE_FROST = 8218, WARLOCK_AFF = 8218,
+  PRIEST_SHADOW = 8218, PRIEST_HOLY = 8219, PALADIN_HOLY = 8219, DRUID_RESTO = 8219 }
+local CASTER = { MAGE_FROST = true, WARLOCK_AFF = true, PRIEST_SHADOW = true, PRIEST_HOLY = true, PALADIN_HOLY = true, DRUID_RESTO = true }
+for key, neck in pairs(NECK) do
+  PLAYER = { class = key:match("^%u+"), level = 60, faction = "Horde", name = "Test" }
+  local ns = LoadAddon("FORGEVER")
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  ns:InvalidateCaches("profil"); ns._detected, ns._detectedByPoints = key, true
+  check(key .. " : le cou s'enchante", ns:IsEnchantable(2, SWORD2H) == true)
+  ns:SetBisMode("pre")
+  check(key .. " avant raid : cou selon les stats", eff(ns:BestEnchant(2)) ~= nil)
+  check(key .. " avant raid : rien d'imposé aux épaules", ns:BestEnchant(3) == nil)
+  ns:SetBisMode("pvp")
+  check(key .. " JcJ : cou du guide", eff(ns:BestEnchant(2)) == neck, eff(ns:BestEnchant(2)))
+  local sh, score = ns:BestEnchant(3)
+  check(key .. " JcJ : épaules, conseillées mais pas comptées manquantes", eff(sh) == 2488 and score == 0, score)
+  local loc = ns.GetEquipLoc
+  ns.GetEquipLoc = function() return HELD end
+  local held = eff(ns:BestEnchant(17, SWORD2H))
+  if CASTER[key] then check(key .. " JcJ : objet tenu, Intelligence supérieure", held == 7659, held) end
+  ns.GetEquipLoc = function() return SHIELD end
+  local onShield = eff(ns:BestEnchant(17, SWORD2H))
+  check(key .. " JcJ : jamais Croisé sur un bouclier", onShield ~= 1900 and onShield ~= 7659, onShield)
+  ns.GetEquipLoc = function() return "INVTYPE_WEAPON" end
+  local off = eff(ns:BestEnchant(17, SWORD2H))
+  if key == "ROGUE_SUB" or key == "SHAMAN_ENH" then check(key .. " JcJ : arme en main gauche, Croisé", off == 1900, off) end
+  ns.GetEquipLoc = loc
+  check(key .. " : source du mantelet dite incertaine, jamais l'HV", not ns:EnchantHowTo(sh):find("HV") and ns:EnchantHowTo(sh):find("classi") ~= nil)
+  -- Un même effet (n° 904) sur plusieurs emplacements : le nom suit l'emplacement
+  check(key .. " : +5 Agilité nommé selon l'emplacement", ns.EnchantByEffect(904, 2).nameEN:find("Necklace") and ns.EnchantByEffect(904, 9).nameEN:find("Bracer")
+    and ns.EnchantByEffect(904, 8).nameEN:find("Boots") and true)
+  ns:SetBisMode("pre")
+end
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK enchantements JcJ")
