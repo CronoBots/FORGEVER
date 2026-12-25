@@ -90,8 +90,9 @@ function ns:GuildReserveMessage(d, sender, payload)
   local old = e.res[sender]
   if old and (old.t or 0) >= t then return end
   -- Déjà fermées sous nos yeux : l'heure écrite par l'envoyeur ne suffit pas (antidatée, elle changeait une réservation
-  -- pendant le raid). Connecté après l'heure du raid, on prend encore ce que les autres renvoient
-  if shutSeen(e) then return end
+  -- pendant le raid). Connecté après l'heure du raid, on prend encore ce que les autres renvoient ;
+  -- celle d'un raideur en retard, jamais reçue ici, est prise aussi
+  if old and shutSeen(e) then return end
   e.res[sender] = { l = l or "", t = t }
   changed()
 end

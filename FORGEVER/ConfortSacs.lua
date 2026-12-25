@@ -604,7 +604,7 @@ function drawFull()
     .. (#loot > 1 and string.format(ns.FrEn(" et %d de plus", " and %d more"), #loot - 1) or "") .. "." or ""
   local cheap = items[first + 1]
   local shop = counterOpen() == "MerchantFrame"
-  local armed = false
+  local armed, useRow, useX = false, nil, nil
   -- Ce que l'échange donne, en une phrase : le butin pesé est le premier, le plus cher
   if loot[1] then
     if loot[1].quest then hint = hint .. ns.FrEn(" Une quête le demande : fais-lui une place.", " A quest needs it: make room for it.")
@@ -645,7 +645,7 @@ function drawFull()
     if x.kind == "use" then
       r:Fill(x, { icon = x.d.icon, name = x.d.name, color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
         info = "|cff59ff73" .. x.why .. "|r", button = x.verb, act = function() end })
-      if r == win.rows[1] then armed = armUse(r, x) end
+      if r == win.rows[1] then useRow, useX = r, x end
       return
     end
     if x.kind then
@@ -694,6 +694,8 @@ function drawFull()
       leaveBtn:Restyle()
     end
   end
+  -- (posé une fois la hauteur de la fenêtre fixée : centrée, elle déplace ses lignes en changeant de hauteur)
+  if useRow then armed = armUse(useRow, useX) end
   if not armed then armUse(nil) end
   -- Chez le marchand : tout ce qui part sans regret, d'un clic (12 au plus : tout reste rachetable)
   local list, sel = {}, false

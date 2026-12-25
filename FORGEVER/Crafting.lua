@@ -223,7 +223,8 @@ function ns:ItemCost(id, depth, seen)
   if res.ah and (not res.unit or res.ah < res.unit) then res.src, res.unit = "ah", res.ah end
   if res.craft and (not res.unit or res.craft.unit < res.unit) then
     -- (à temps de recharge, arcanite par exemple : une à la fois, jamais le prix d'une quantité)
-    if cooldownGroup(ns.RecipeSpellOfItem(id, r)) then res.craft.cd = true
+    -- Sans prix d'achat connu, la fabrication reste le seul coût chiffré
+    if res.unit and cooldownGroup(ns.RecipeSpellOfItem(id, r)) then res.craft.cd = true
     else res.src, res.unit = "craft", res.craft.unit end
   end
   return res

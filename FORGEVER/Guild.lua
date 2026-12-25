@@ -1719,6 +1719,11 @@ function ns:GuildBroadcastMe(delay, full)
         if rec.guild == g and (name == me() or roster[name]) and #names < 12 then names[#names + 1] = name end
       end
       sentRecipes, sentRec = {}, {}
+      -- Fiches et recettes encore en attente : inutiles, et une fiche rallumée ensuite doit partir après le retrait
+      for i = #queue, 1, -1 do
+        local m = queue[i]
+        if m.subject and m.subject:find("^[PR]~") and not (m.group and m.group.begun) then table.remove(queue, i) end
+      end
       if #names > 0 and (retractDue or all) then send("U", time() .. "^" .. table.concat(names, ",")) end
       retractDue = false
     end
