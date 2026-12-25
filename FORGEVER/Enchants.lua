@@ -143,6 +143,8 @@ end
 -- les poids décident.
 -- Source : Skill Capped, « WoW Forever PvP Gear Guide », Enchants by Role, et la page de chaque spé pour la main gauche
 -- (relus le 25/12/2026) ; vitesses et effets : Wowhead Forever.
+-- Date du dernier relevé du guide (dite au joueur avec le conseil : ns:EnchantTrust)
+ns.PVP_ENCHANTS_READ = "2026-12-25"
 local PVP_NO_CRUSADER = { DRUID_FERAL = true, DRUID_BEAR = true, PALADIN_RET = true }
 local function pvpPicks(slot, key)
   local p = ns.PROFILES and ns.PROFILES[key] or {}
@@ -319,6 +321,8 @@ function ns:EnchantBoxInfo(slot, link, x)
     if better then
       local okL, more = pcall(howLines, self, x.best, "Mieux possible : ")
       for _, l in ipairs(okL and more or {}) do lines[#lines + 1] = l end
+      local okT, trust = pcall(self.EnchantTrust, self, x.best, slot, link)
+      if okT and ns.isStr(trust) then lines[#lines + 1] = "|cff9a9a9a" .. trust .. "|r" end
     end
     return { icon = enchIcon(en) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
       title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best", top = x and x.top or false,
@@ -332,6 +336,8 @@ function ns:EnchantBoxInfo(slot, link, x)
       local okL, l = pcall(howLines, self, pick, "À poser : ")
       lines = okL and l or {}
       if pick ~= x.best then lines[#lines + 1] = "Le meilleur, plus dur à avoir : " .. self:EnchantName(x.best) end
+      local okT, trust = pcall(self.EnchantTrust, self, pick, slot, link)
+      if okT and ns.isStr(trust) then lines[#lines + 1] = "|cff9a9a9a" .. trust .. "|r" end
     end
     return { plus = true, icon = pick and enchIcon(pick) or nil, state = "missing",
       title = "Sans " .. ((okW and w) or "enchantement"), sub = #lines > 0 and table.concat(lines, "\n") or nil }
@@ -515,6 +521,34 @@ function ns:EnchantHowTo(e)
   return price and ("À l'HV : " .. ns.MoneyText(price)) or "À chercher à l'HV ou en récompense de quête", false
 end
 
+-- Fiabilité d'un conseil d'enchantement, en une ligne (25/12/2026, « source, date, vu dans Forever ou données Classic ») :
+-- d'où vient le choix (guide JcJ et sa date de relevé, ou calcul avec les poids de la spé), puis ce qu'on sait de sa
+-- source dans Forever. Rien n'est dit « vérifié en jeu » : l'addon ne le sait pas.
+local CLASSIC_ONLY = { [18182] = true, [11622] = true, [11642] = true, [11643] = true, [11644] = true, [11645] = true, [11646] = true,
+  [11647] = true, [11648] = true, [11649] = true, [18329] = true, [18330] = true, [18331] = true }
+function ns:EnchantTrust(e, slot, link)
+  if not e then return nil end
+  local FrEn = ns.FrEn
+  local okP, pvp = pcall(self.PvPEnchant, self, slot, link)
+  local pvpMode = self.BisMode and self:BisMode() == "pvp"
+  local why
+  if okP and pvp == e then
+    why = FrEn("guide JcJ de Skill Capped, relu le ", "Skill Capped PvP guide, checked on ") .. (ns.ShortDate and ns.ShortDate(ns.PVP_ENCHANTS_READ) or ns.PVP_ENCHANTS_READ)
+  elseif pvpMode and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[self:GetProfileKey()] and ns.BIS_PVP_READ then
+    why = FrEn("calculé avec les poids JcJ de ForeverDB, relevés le ", "computed with ForeverDB's PvP weights, read on ") .. (ns.ShortDate and ns.ShortDate(ns.BIS_PVP_READ) or ns.BIS_PVP_READ)
+  else
+    why = FrEn("calculé avec les poids de stats de ta spé", "computed with your spec's stat weights")
+  end
+  local okR, r = pcall(recipeOf, e)
+  local src
+  if UNKNOWN_SRC[e.spell] then src = FrEn("source encore inconnue dans Forever", "source still unknown in Forever")
+  elseif e.item and CLASSIC_ONLY[e.item] then src = FrEn("source reprise de WoW classique, pas encore confirmée dans Forever", "source taken from WoW Classic, not confirmed in Forever yet")
+  elseif e.item and e.item >= 18169 and e.item <= 18173 then src = FrEn("vu en vente dans Forever", "seen for sale in Forever")
+  elseif okR and r and ns.isStr(r.src) and r.src ~= "" then src = FrEn("recette connue dans Forever", "recipe known in Forever")
+  else src = FrEn("source non vérifiée", "source not verified") end
+  return FrEn("Fiabilité : ", "Reliability: ") .. why .. " · " .. src
+end
+
 -- Stats de l'enchantement en clair : « +7 Agilité »
 function ns:EnchantStatsText(e)
   if not e or not e.stats then return "" end
@@ -625,6 +659,8 @@ local function tipOf(x, st)
   if st ~= "" then t[#t + 1] = st end
   local okH, how = pcall(ns.EnchantHowTo, ns, x.e)
   if okH and ns.isStr(how) then t[#t + 1] = how end
+  local okT, trust = pcall(ns.EnchantTrust, ns, x.e, enchSlot, enchSlot and ns:EquippedLink(enchSlot))
+  if okT and ns.isStr(trust) then t[#t + 1] = "|cff9a9a9a" .. trust .. "|r" end
   if x.cur then t[#t + 1] = ns.FrEn("Posé sur ta pièce", "On your piece") end
   t[#t + 1] = x.wish and ns.FrEn("Clic : ne plus le viser", "Click: stop aiming for it") or ns.FrEn("Clic : le viser pour cet emplacement", "Click: aim for it on this slot")
   return table.concat(t, "\n")

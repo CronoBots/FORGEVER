@@ -71,7 +71,15 @@ for key, neck in pairs(NECK) do
   -- Un même effet (n° 904) sur plusieurs emplacements : le nom suit l'emplacement
   check(key .. " : +5 Agilité nommé selon l'emplacement", ns.EnchantByEffect(904, 2).nameEN:find("Necklace") and ns.EnchantByEffect(904, 9).nameEN:find("Bracer")
     and ns.EnchantByEffect(904, 8).nameEN:find("Boots") and true)
+  -- Fiabilité dite avec le conseil : le guide et sa date, ou le calcul ; la source, sans jamais dire « vérifié en jeu »
+  local t3 = ns:EnchantTrust(sh, 3)
+  check(key .. " : fiabilité du mantelet, guide daté et source de WoW classique", t3:find("Skill Capped", 1, true) and t3:find("25/12", 1, true) and t3:find("classique", 1, true) and true, t3)
+  local n = ns:BestEnchant(2)
+  local t2 = ns:EnchantTrust(n, 2)
+  check(key .. " : fiabilité du cou, calcul avec les poids JcJ et recette connue", t2:find("ForeverDB", 1, true) and t2:find("recette connue", 1, true) and true, t2)
+  check(key .. " : la fiabilité ne prétend jamais « en jeu »", not t2:find("en jeu", 1, true) and not t3:find("en jeu", 1, true))
   ns:SetBisMode("pre")
+  check(key .. " avant raid : fiabilité sans guide JcJ", not ns:EnchantTrust(n, 2):find("JcJ", 1, true), ns:EnchantTrust(n, 2))
 end
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK enchantements JcJ")

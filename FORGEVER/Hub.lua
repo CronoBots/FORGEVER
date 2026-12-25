@@ -3238,6 +3238,8 @@ local function slotDetail(slot)
       -- Un seul conseil : le meilleur si quelqu'un chez toi peut le faire (ou recette simple), sinon le plus facile
       local pick = ns:EnchantPick(x)
       local v = ench(pick, OK, generic) .. how(pick)
+      local okT, trust = pcall(ns.EnchantTrust, ns, pick, slot, link)
+      if okT and ns.isStr(trust) then v = v .. "\n" .. G .. trust .. "|r" end
       -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
       local mats = {}
       local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
