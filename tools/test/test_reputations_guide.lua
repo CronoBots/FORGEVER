@@ -82,35 +82,38 @@ check("… le don de laine : l'objet, « × 60 », une seule fois, à qui le ren
   and t.sub:find("à rendre à Rashona", 1, true) and t.right == "+" .. wool[2], t and (t.sub .. " / " .. tostring(t.right)))
 check("… une étoffe tombe partout : pas de « Butin » sur une créature au hasard", t and not t.sub:find("Butin", 1, true), t and t.sub)
 local ta = byKey["rept:76:" .. again[1]]
-check("… l'étoffe runique : « à refaire autant que tu veux »", ta and ta.sub:find("à refaire autant que tu veux", 1, true) ~= nil, ta and ta.sub)
+check("… l'étoffe runique, à refaire : combien de fois jusqu'à Exalté", ta and ta.sub:find("Exalté : encore %d+ fois") ~= nil, ta and ta.sub)
 local went
 local realGo, realNotice = ns.GoTo, ns.Notice
 ns.GoTo = function(map, x, y, who) went = { map, x, y, who }; return true end
 ns.Notice = function() end
 t.onClick()
 check("un clic : le repère là où on le rend (nos données)", went and went[1] == 1454 and went[4] == ns.RecipeNpc(ns.REP_TURN[wool[1]]).name and t.tip:find("rend", 1, true), went and went[4])
--- Déjà rendu (le jeu le sait) : en gris, « Déjà fait », sans repère, après ce qu'il reste à apporter
+-- Déjà rendu (le jeu le sait) : plus de ligne à lui ; une seule, grise, à la fin, dit combien et lesquels
 do
   local realC = C_QuestLog.IsQuestFlaggedCompleted
   C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == wool[1] or id == again[1] end
   ns:ShowHub("reps"); RunTimers()
-  local d, iDone, iLast
+  local d, sum, iSum, iLast
   for i, r in ipairs(hub.list) do
-    if r.key == "rept:76:" .. wool[1] then d, iDone = r, i end
-    if type(r.key) == "string" and r.key:find("^rept:76:") and not r.done then iLast = i end
+    if r.key == "rept:76:" .. wool[1] then d = r end
+    if r.key == "reptd:76" then sum, iSum = r, i end
+    if type(r.key) == "string" and r.key:find("^rept:76:") then iLast = i end
   end
-  check("don déjà rendu : « Déjà fait », en gris, sans clic ni « une seule fois »", d and d.done and d.right == "Déjà fait" and d.onClick == nil and d.right2 == ""
-    and d.titleColor ~= nil and not d.sub:find("une seule fois", 1, true), d and (d.sub .. " / " .. tostring(d.right)))
+  check("don déjà rendu : plus de ligne à lui", d == nil)
+  check("… une ligne grise : « 1 apport déjà rendu », sans clic", sum and sum.title == "1 apport déjà rendu" and sum.onClick == nil and sum.titleColor ~= nil and sum.right == "", sum and sum.title)
+  check("… rangée après ce qu'il reste à apporter", iSum and iLast and iSum > iLast, tostring(iSum) .. " / " .. tostring(iLast))
   local qr
   for _, r in ipairs(hub.list) do if r.key == "repq:76" then qr = r end end
   check("ses quêtes : combien sont déjà faites", qr and #G[76].q == G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
-  check("… rangé après ce qu'il reste à apporter", iDone and iLast and iDone > iLast, tostring(iDone) .. " / " .. tostring(iLast))
   for _, r in ipairs(hub.list) do
-    if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", not r.done and r.right:find("^%+") ~= nil, r.right) end
+    if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", r.right:find("^%+") ~= nil, r.right) end
   end
   C_QuestLog.IsQuestFlaggedCompleted = function() error("lecture impossible") end
   ns:ShowHub("reps"); RunTimers()
-  for _, r in ipairs(hub.list) do if r.key == "rept:76:" .. wool[1] then check("lecture en échec : la ligne reste, à faire", not r.done) end end
+  local back, none = false, true
+  for _, r in ipairs(hub.list) do if r.key == "rept:76:" .. wool[1] then back = true end if r.key == "reptd:76" then none = false end end
+  check("lecture en échec : la ligne reste, à faire, sans résumé", back and none)
   C_QuestLog.IsQuestFlaggedCompleted = realC
   ns:ShowHub("reps"); RunTimers()
 end
@@ -148,6 +151,32 @@ do
   check("étoffe runique à refaire : 412 fois, soit 8 240", cloth and cloth.sub:find("Exalté : encore 412 fois, soit 8 240", 1, true) ~= nil, cloth and cloth.sub)
   check("peau de yéti (une par fois) : 206 fois, sans « soit »", hide and hide.sub:find("Exalté : encore 206 fois", 1, true) ~= nil and not hide.sub:find("soit", 1, true), hide and hide.sub)
   for _, r in ipairs(rows) do if r.key == "rept:81:7820" then check("un don « une seule fois » : pas de compte", not r.sub:find("Exalté", 1, true), r.sub) end end
+  check("… « encore n fois » remplace « à refaire autant que tu veux »", cloth and not cloth.sub:find("autant que tu veux", 1, true))
+  -- Le prix à l'hôtel des ventes (« combien d'or pour monter exalté, en sachant qu'on les rend par pack »)
+  local realP, realO = ns.AHPrice, ns.OwnedCount
+  check("sans prix connu : pas de coût", cloth and not cloth.sub:find("hôtel des ventes", 1, true), cloth and cloth.sub)
+  ns.AHPrice = function(_, id) return id == 14047 and 1500 or nil end
+  ns.OwnedCount = function() return 0 end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 7, 437, 21000)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then cloth = r elseif r.key == "rept:81:7738" then hide = r end end
+  check("étoffe runique à 15 pa : 8 240 × 15 pa = 1 236 po", cloth and cloth.sub:find("environ " .. ns.MoneyShort(8240 * 1500) .. " à l'hôtel des ventes", 1, true) ~= nil, cloth and cloth.sub)
+  check("peau de yéti sans prix : pas de coût", hide and not hide.sub:find("hôtel des ventes", 1, true))
+  ns.OwnedCount = function(_, id) return id == 14047 and 240 or 0 end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 7, 437, 21000)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then cloth = r end end
+  check("… moins ce que tu as déjà", cloth and cloth.sub:find("environ " .. ns.MoneyShort(8000 * 1500), 1, true) ~= nil and cloth.sub:find("(tu en as 240)", 1, true) ~= nil, cloth and cloth.sub)
+  ns.OwnedCount = function() return 99999 end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 7, 437, 21000)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then cloth = r end end
+  check("… tout en stock : « tu as déjà tout »", cloth and cloth.sub:find("tu as déjà tout", 1, true) ~= nil, cloth and cloth.sub)
+  ns.AHPrice = function() error("lecture impossible") end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 7, 437, 21000)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then check("prix illisible : la ligne reste, sans coût", r.sub:find("encore 412 fois", 1, true) and not r.sub:find("hôtel", 1, true), r.sub) end end
+  ns.AHPrice, ns.OwnedCount = realP, realO
   rows = {}
   ns._RepGuideRows(rows, { id = 81 }, 8, 0, 1000)
   for _, r in ipairs(rows) do if r.key == "rept:81:7825" then check("déjà Exalté : plus de compte", not r.sub:find("encore", 1, true), r.sub) end end

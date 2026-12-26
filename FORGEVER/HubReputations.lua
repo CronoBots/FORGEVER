@@ -104,6 +104,7 @@ local function untilRank(cap)
   return string.format(ns.FrEn("jusqu'à %s", "until %s"), ns.Tr(RANK[math.min(8, cap + 1)] or "?"))
 end
 local QUEST_ICON, KILL_ICON = "Interface\\Icons\\INV_Misc_Book_08", "Interface\\Icons\\Ability_DualWield"
+local DONE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 -- En un mot, sur la ligne d'une faction sans intendant : par quoi elle se monte
 local function guideWord(g)
   local t = {}
@@ -150,12 +151,12 @@ local function guideRows(rows, f, st, cur, max)
       sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or "", right2 = "",
       right = nq > 0 and string.format(ns.FrEn(nq > 1 and "%d déjà faites" or "%d déjà faite", "%d already done"), nq) or "", rightColor = GREY }
   end
-  -- (ce qu'il te reste à apporter d'abord ; ce que tu as déjà rendu ensuite, en gris, sans repère)
-  local hand, nDone = {}, 0
-  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then nDone = nDone + 1 else hand[#hand + 1] = { t } end end
-  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then hand[#hand + 1] = { t, true } end end
+  -- (ce que tu as déjà rendu ne garde pas sa ligne : une seule, grise, à la fin, dit combien et lesquels — « est-ce
+  -- utile de laisser les quêtes déjà faites ? », 26/12/2026)
+  local hand, gone = {}, {}
+  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then gone[#gone + 1] = t else hand[#hand + 1] = { t } end end
   for _, h in ipairs(hand) do
-    local t, done = h[1], h[2]
+    local t = h[1]
     local quest, pts, again = t[1], t[2], t[3]
     local parts = { "× " .. t[5] }
     for i = 6, #t, 2 do
@@ -168,7 +169,7 @@ local function guideRows(rows, f, st, cur, max)
     local from
     local rawW = ns.REAGENT_WHERE and ns.REAGENT_WHERE[t[4]] or ns.REP_WHERE and ns.REP_WHERE[t[4]]
     local wide = (tonumber(ns.isStr(rawW) and rawW:match("d(%d+):") or nil) or 0) > 40
-    if not done and not wide then
+    if not wide then
       local okW, lines = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(t[4], 1) end)
       local l = okW and type(lines) == "table" and lines[1]
       if l and ns.isStr(l[2]) and l[2] ~= "" and not l.more then
@@ -189,25 +190,42 @@ local function guideRows(rows, f, st, cur, max)
       sub = sub .. " · " .. string.format(ns.FrEn("à rendre à %s", "hand in to %s"), spot.name) .. (ns.isStr(spot.place) and (", " .. spot.place) or "")
     elseif ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
     if again == 1 then
-      sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
       -- (« ce qu'il en faudrait pour être réputation maximum », 26/12/2026 : combien de fois, et combien d'objets quand
-      -- la quête n'en demande qu'une sorte)
+      -- la quête n'en demande qu'une sorte ; « encore n fois » dit déjà qu'elle se refait)
       if left and left > 0 and ns.isNum(pts) and pts > 0 then
         local times = math.ceil(left / pts)
         sub = sub .. " · " .. string.format(ns.FrEn("Exalté : encore %s fois", "Exalted: %s more times"), ns.BigNum(times))
         if #t == 5 and (tonumber(t[5]) or 1) > 1 then sub = sub .. string.format(ns.FrEn(", soit %s", ", that is %s"), ns.BigNum(times * t[5])) end
+        -- Ce que ça coûterait à l'hôtel des ventes, au prix du moment (26/12/2026 : « combien il nous faudrait d'or pour
+        -- monter exalté, en sachant qu'on doit les rendre par pack ») : des lots entiers, moins ce que tu as déjà ;
+        -- rien si un des objets n'a pas de prix connu (lié, jamais vu en vente)
+        local cost, have = 0, 0
+        for i = 4, #t, 2 do
+          local okP, unit = pcall(function() return ns:AHPrice(t[i]) end)
+          local okH, own = pcall(ns.OwnedCount, ns, t[i])
+          own = okH and ns.isNum(own) and own or 0
+          if not (okP and ns.isNum(unit) and unit > 0) then cost = nil break end
+          cost = cost + unit * math.max(0, times * (tonumber(t[i + 1]) or 1) - own)
+          have = have + own
+        end
+        if cost and cost > 0 then
+          sub = sub .. " · " .. string.format(ns.FrEn("environ %s à l'hôtel des ventes", "about %s at the auction house"), ns.MoneyShort(cost))
+          if have > 0 and #t == 5 then sub = sub .. string.format(ns.FrEn(" (tu en as %s)", " (you have %s)"), ns.BigNum(have)) end
+        elseif cost == 0 then
+          sub = sub .. " · " .. ns.FrEn("tu as déjà tout", "you already have it all")
+        end
+      else
+        sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
       end
-    elseif again == 0 and not done then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
+    elseif again == 0 then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
     -- Un clic : le repère là où on le rend quand tu as ce qu'il faut dans tes sacs, sinon là où trouver l'objet
-    local turnGo = not done and spot and ns.isNum(spot.x) and spot.x > 0
+    local turnGo = spot and ns.isNum(spot.x) and spot.x > 0
     local fromGo = from and from.way
     local have = 0
     if fromGo and turnGo then local okC, c = pcall(ns.OwnedCount, ns, t[4], true); have = okC and ns.isNum(c) and c or 0 end
     local toFrom = fromGo and not (turnGo and have >= (tonumber(t[5]) or 1))
     local go = toFrom or turnGo
-    rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, done = done or nil,
-      right = done and ns.FrEn("Déjà fait", "Already done") or ("+" .. ns.BigNum(pts)), rightColor = done and GREY or { 0.35, 1, 0.45 },
-      titleColor = done and GREY or nil,
+    rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 },
       right2 = go and ns.Tr("Repère") or "",
       tip = toFrom and "Clic : un repère là où le trouver" or turnGo and "Clic : un repère là où on le rend" or nil,
       onClick = go and function()
@@ -215,6 +233,13 @@ local function guideRows(rows, f, st, cur, max)
         local label = ns.isStr(w.name) and w.name or (ns.isStr(title) and title or "")
         if ns.GoTo(w.map, w.x, w.y, label) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), label)) end
       end or nil }
+  end
+  if #gone > 0 then
+    local names = {}
+    for _, t in ipairs(gone) do local nm = itemName(t[4]); if ns.isStr(nm) and nm ~= "" then names[#names + 1] = nm end end
+    rows[#rows + 1] = { key = "reptd:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = DONE_ICON, titleColor = GREY,
+      title = string.format(ns.FrEn(#gone > 1 and "%d apports déjà rendus" or "%d apport déjà rendu", #gone > 1 and "%d hand-ins already done" or "%d hand-in already done"), #gone),
+      sub = table.concat(names, ", "), right = "", right2 = "" }
   end
   for _, k in ipairs(g.k or {}) do
     local names = {}
