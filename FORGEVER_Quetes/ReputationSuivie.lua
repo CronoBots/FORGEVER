@@ -127,12 +127,20 @@ local function drawMap()
   local shown = cv and WorldMapFrame:IsShown() and tonumber(WorldMapFrame:GetMapID())
   if not (shown and ns.RepWatched()) then if layer then layer:Hide() end return end
   if not layer then layer = CreateFrame("Frame", nil, cv); layer:SetAllPoints(cv) end
-  layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2)
+  -- (carte d'OpenMap à l'écran : les repères de toutes les zones s'y posent, au-dessus de son dessin — CarteOpenMap.lua)
+  local bridge = ns.MapBridge
+  local top = bridge and bridge.top()
+  layer:SetFrameLevel(math.max((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2, (top or 0) + 2))
   layer:Show()
   local n, tex = 0, icon()
   for npc, quests in pairs((givers())) do
     local okW, w = pcall(function() return ns.RecipeNpc and ns.RecipeNpc(npc) end)
-    if okW and type(w) == "table" and w.map == shown and ns.isNum(w.x) and ns.isNum(w.y) and w.x > 0 then
+    local px, py
+    if okW and type(w) == "table" and ns.isNum(w.map) and ns.isNum(w.x) and ns.isNum(w.y) and w.x > 0 then
+      if w.map == shown then px, py = w.x / 100, w.y / 100
+      elseif bridge then px, py = bridge.place(w.map, w.x / 100, w.y / 100, shown) end
+    end
+    if px and py then
       n = n + 1
       local p = pins[n]
       if not p then
@@ -143,7 +151,7 @@ local function drawMap()
         p:SetScript("OnEnter", pinTip); p:SetScript("OnLeave", function() GameTooltip:Hide() end)
         pins[n] = p
       end
-      p.x, p.y, p.who, p.quests, p.npc = w.x / 100, w.y / 100, w.name, quests, npc
+      p.x, p.y, p.who, p.quests, p.npc = px, py, w.name, quests, npc
       p.tex = tex
       p.icon:SetTexture(tex)
       p:Show()
@@ -156,6 +164,7 @@ local hooked = false
 local function hookMap()
   if hooked or not (WorldMapFrame and WorldMapFrame.HookScript) then return end
   hooked = true
+  if ns.MapBridge then ns.MapBridge.onChange(drawMap) end
   WorldMapFrame:HookScript("OnShow", function() pcall(drawMap) end)
   if WorldMapFrame.OnMapChanged and hooksecurefunc then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() pcall(drawMap) end) end
   if WorldMapFrame.OnCanvasScaleChanged and hooksecurefunc then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() pcall(layout) end) end

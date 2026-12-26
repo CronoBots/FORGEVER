@@ -89,6 +89,41 @@ check("autre carte : aucun blason", shown == 0, shown)
 WorldMapFrame.GetMapID = function() return onMap end
 ns._RepWatchDrawMap()
 
+-- 5 bis) carte d'OpenMap à l'écran (« avec OpenMap, les points verts n'apparaissent pas ») : la carte du jeu dessous
+-- n'est plus la zone ; par son interface publique, les donneurs de toutes les zones se posent quand même
+do
+  local B = ns.MapBridge
+  check("sans OpenMap : le lien ne fait rien", B.on() == false and B.place(onMap, 0.5, 0.5, 99999) == nil and B.top() == nil and select("#", B.place(onMap, 0.5, 0.5, onMap)) == 2)
+  local stitched, heard = true, {}
+  OpenMapAPI = {
+    IsStitched = function() return stitched end,
+    WorldFromMap = function(m, x, y) if m == onMap then return x / 2, y / 2 end end, -- (les autres cartes : hors de son monde)
+    MapFromWorld = function(m, u, v) return u + 1, v - 0.25 end, -- (au-delà de 0..1 : la vue déborde de la carte hôte)
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function(owner, event, fn) heard[#heard + 1] = { event, fn } end,
+  }
+  WorldMapFrame.GetMapID = function() return 99999 end -- (la carte hôte, pas la zone)
+  ns._RepWatchDrawMap()
+  local n, mine2 = 0, nil
+  for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then n = n + 1; if p.npc == giver then mine2 = p end end end
+  check("carte d'OpenMap : le donneur a son « ! », à la place convertie", n >= 1 and mine2 ~= nil and math.abs(mine2.x - (where.x / 200 + 1)) < 1e-6 and math.abs(mine2.y - (where.y / 200 - 0.25)) < 1e-6, n)
+  check("… au-dessus du dessin de sa carte", B.top() == 5000)
+  local redrawn = 0
+  B.onChange(function() redrawn = redrawn + 1 end)
+  check("… prévenu quand sa carte prend ou rend la place", #heard == 1 and heard[1][1] == "OpenMap_StitchedChanged" and (function() heard[1][2](); return redrawn == 1 end)())
+  stitched = false
+  ns._RepWatchDrawMap()
+  n = 0
+  for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then n = n + 1 end end
+  check("sa carte pas à l'écran, autre carte du jeu : aucun « ! »", n == 0, n)
+  stitched = true
+  OpenMapAPI.WorldFromMap = function() error("changé") end
+  check("interface d'OpenMap qui change ou échoue : pas d'erreur, pas de « ! »", pcall(ns._RepWatchDrawMap) and (function() for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then return false end end return true end)())
+  OpenMapAPI = nil
+  WorldMapFrame.GetMapID = function() return onMap end
+  ns._RepWatchDrawMap()
+end
+
 -- 6) une quête prise : son donneur n'est plus marqué pour elle
 local handIn = {}
 for _, t in ipairs(G[81].t) do handIn[t[1]] = true end
