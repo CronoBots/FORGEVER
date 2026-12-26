@@ -19,7 +19,8 @@ ns:ShowHub("home"); RunTimers()
 local hub = WFOHubFrame
 local function find(k) for _, d in ipairs(hub.list or {}) do if d.key == k then return d end end end
 local function header(t) for _, d in ipairs(hub.list or {}) do if d.header == t then return d end end end
-local function show() ns:ShowHub("collection"); RunTimers() end
+local function L(kind) ns.CollectionForget(); return ns.CollectionList(kind) end
+local function show() ns.CollectionForget(); ns:ShowHub("collection"); RunTimers() end
 local V = ns._CollectionView
 
 print("== 1) Les données")
@@ -52,7 +53,7 @@ check("les salles des officiers ont un vrai nom", ns.COLLECTION_INST[450] and ns
 
 print("== 2) Sans le journal du jeu : tout est montré, rien n'est dit possédé")
 check("le jeu ne dit rien : la page le sait", ns.CollectionKnowsOwned("m") == false and ns.CollectionKnowsOwned("p") == false)
-local list = ns.CollectionList("m")
+local list = L("m")
 local byId = {}
 for _, r in ipairs(list) do byId[r.id] = r end
 check("montures de la Horde seulement, triées par nom", byId[72] and not byId[55] and byId[72].owned == nil and ns.Fold(list[1].name) <= ns.Fold(list[2].name), #list)
@@ -84,13 +85,13 @@ C_PetJournal = {
   GetNumCollectedInfo = function(id) return id == 55 and 1 or 0, 3 end,
 }
 check("le jeu dit ce que tu possèdes", ns.CollectionKnowsOwned("m") and ns.CollectionKnowsOwned("p"))
-list = ns.CollectionList("m"); byId = {}
+list = L("m"); byId = {}
 for _, r in ipairs(list) do byId[r.id] = r end
 check("possédée d'après le jeu ; image et portrait du jeu", byId[72] and byId[72].owned == true and byId[72].icon == 132261 and byId[72].face == 14348 and byId[69].owned == false)
 check("cachée par le jeu pour ce personnage : absente ; l'autre camp aussi", byId[73] == nil and byId[55] == nil)
 check("une monture que les données ne connaissent pas : montrée quand même, avec ce que dit le jeu", byId[4242] and byId[4242].name == "Monture toute neuve" and ns.CollectionWhere(byId[4242]) == "Promotion Boutique", byId[4242] and ns.CollectionWhere(byId[4242]))
 HIDDEN[73], OWNED[73] = true, true
-list = ns.CollectionList("m"); byId = {}
+list = L("m"); byId = {}
 for _, r in ipairs(list) do byId[r.id] = r end
 check("cachée mais possédée : montrée", byId[73] and byId[73].owned == true)
 HIDDEN[73], OWNED[73] = nil, nil
@@ -170,7 +171,7 @@ check("page des mascottes : « Tu as 1 des N mascottes »", sub:find("^Tu as 1 d
 row = find("coll:p55")
 check("la tienne : « Tu l'as », portrait du jeu", row and row.right == "Tu l'as" and row.face == 901)
 local quest, box, craft
-for _, r in ipairs(ns.CollectionList("p")) do
+for _, r in ipairs(L("p")) do
   for _, s in ipairs(ns.CollectionSources(r)) do
     if s.kind == "q" and not quest then quest = s end
     if s.kind == "b" and not box then box = s end
@@ -181,7 +182,7 @@ check("une mascotte de quête : « Quête : … »", quest and quest.label == "Q
 check("une mascotte dans un objet qui s'ouvre : son nom et son taux", box and box.label == "Dans" and box.text ~= "" and box.chance > 0, box and box.text)
 check("une mascotte qui se fabrique : métier et compétence", craft and craft[2].label == "Se fabrique" and craft[2].text:find("%d") ~= nil, craft and craft[2].text)
 local jub
-for _, r in ipairs(ns.CollectionList("p")) do if r.id == 106 then jub = r end end
+for _, r in ipairs(L("p")) do if r.id == 106 then jub = r end end
 check("Jubelin : la phrase écrite à la main", jub and ns.CollectionWhere(jub) and ns.CollectionWhere(jub):find("Sombrelune", 1, true) ~= nil, jub and ns.CollectionWhere(jub))
 for k in pairs(ns._CollectionNotes) do
   local kind, id = k:match("^(%a)(%d+)$")
@@ -208,6 +209,17 @@ if hub.page ~= "collection" then
 end
 check("depuis une autre page : son nom mène à sa fiche, ouverte", hub.page == "collection" and find("coll:m69") ~= nil and find("colls:m69:1") ~= nil, hub.page)
 hub.searchBox:SetText(""); hub.searchBox._scripts.OnEnterPressed(hub.searchBox); RunTimers()
+
+print("== 6 bis) La liste est gardée quelques secondes")
+local l1 = L("m")
+check("deux demandes de suite : la même liste, le jeu n'est pas réinterrogé", ns.CollectionList("m") == l1)
+FireEvent("NEW_MOUNT_ADDED", 71); RunTimers()
+check("une monture apprise : la liste se refait", ns.CollectionList("m") ~= l1)
+l1 = ns.CollectionList("m")
+local t0 = GetTime
+GetTime = function() return (t0 and t0() or 0) + 60 end
+check("au bout de quelques secondes : refaite aussi", ns.CollectionList("m") ~= l1)
+GetTime = t0
 
 print("== 7) Interrupteur, anglais, pas d'achat ni d'invocation")
 check("la page a son interrupteur, allumé au départ", ns.PageOn("collection") == true)

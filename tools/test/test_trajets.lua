@@ -229,4 +229,31 @@ check("coupe ronde : un trait dehors disparaît, un trait dedans reste entier", 
 a, b, c, d = M.clip(0, -10, 0, 3, 5, true)
 check("coupe carrée : raccourci au bord", b == -5 and d == 3, b)
 check("coupe carrée : dehors, rien ; point seul dedans, pas d'erreur", M.clip(6, 0, 9, 0, 5, true) == nil and pcall(M.clip, 1, 1, 1, 1, 5, false))
+-- (27/12/2026) Un rare qui patrouille : sa ronde aussi sans l'ajouter
+do
+  local rare, map
+  for _, r in ipairs(ns.RareList and ns.RareList() or {}) do
+    if not rare and ns.MobHasPath(r.id) and (ns.RareTargetName and ns.RareTargetName(r) or r.name) and r.places[1] then rare, map = r, r.places[1].map end
+  end
+  if rare then
+    C_Map.GetBestMapForUnit = function() return map end
+    ns:ShowHub("skull"); RunTimers()
+    local rr = find("skullrare:" .. rare.id)
+    check("rare qui patrouille : « Ronde ou ajout »", rr and rr.right == "Ronde ou ajout", rr and rr.right)
+    if rr then
+      rr.onClick(); RunTimers()
+      local see = find("skullpath:rare:" .. rare.id)
+      check("… il s'ouvre sur sa ronde et l'ajout", see ~= nil and find("skulladd:rare:" .. rare.id) ~= nil)
+      if see then
+        see.onClick(); RunTimers()
+        local tn = ns.RareTargetName and ns.RareTargetName(rare) or rare.name
+        check("… ronde tracée sans l'ajouter", ns.PathShown("skull:" .. tn) and not ns.SkullHas(tn, map) and find("skullrare:" .. rare.id).right == "Ronde tracée")
+        find("skullpath:rare:" .. rare.id).onClick(); RunTimers()
+      end
+    end
+  else
+    check("un rare qui patrouille existe dans les données", false)
+  end
+end
+
 print(fails == 0 and "TRAJETS OK" or (fails .. " ÉCHEC(S)")); os.exit(fails == 0 and 0 or 1)

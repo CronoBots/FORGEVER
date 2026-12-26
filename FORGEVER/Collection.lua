@@ -108,7 +108,13 @@ end
 -- Toutes les montures (« m ») ou mascottes (« p ») de ce personnage, triées par nom : celles du jeu et celles des
 -- données réunies. Chaque ligne : { kind, id, name, icon, face, owned (true, false, nil : le jeu ne le dit pas), e }.
 -- Écartées : l'autre camp, et ce que le jeu cache à ce personnage — sauf s'il les possède.
+-- (gardée quelques secondes : la recherche de l'en-tête la demande à chaque mot tapé, et chaque ligne interroge le jeu)
+local kept = {}
+function ns.CollectionForget() kept = {} end
 function ns.CollectionList(kind)
+  local now = GetTime and GetTime() or 0
+  local k = kept[kind]
+  if k and k.lang == ns.LANG and now - k.at < 5 and now >= k.at then return k.list end
   local out, seen, side = {}, {}, mySide()
   local function add(id)
     if seen[id] or not ns.isNum(id) then return end
@@ -138,6 +144,7 @@ function ns.CollectionList(kind)
     if fa ~= fb then return fa < fb end
     return a.id < b.id
   end)
+  kept[kind] = { list = out, at = now, lang = ns.LANG }
   return out
 end
 -- Le jeu dit-il ce que tu possèdes ? (sinon la page le dit, et ne trie pas)
@@ -199,6 +206,8 @@ end
 -- { kind (v marchand, s vu en vente, d butin, q quête, b objet qui s'ouvre, c fabriqué, g texte du jeu, n note),
 --   label (« Marchand »…), text, map, x, y (pour y aller), chance, side }
 function ns.CollectionSources(row)
+  -- (gardées sur la ligne, le temps de la liste : la page les lit deux fois ; un relevé au marchand oublie les listes)
+  if row.sources and row.sourcesLang == ns.LANG then return row.sources end
   local out, e, side = {}, row.e, mySide()
   if row.game and row.game.source then
     out[#out + 1] = { kind = "g", label = FrEn("D'après le jeu", "From the game"), text = (row.game.source:gsub("|n", " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) }
@@ -237,6 +246,7 @@ function ns.CollectionSources(row)
   end
   local note = NOTES[row.kind .. row.id]
   if note then out[#out + 1] = { kind = "n", label = FrEn("Comment l'obtenir", "How to get it"), text = note } end
+  row.sources, row.sourcesLang = out, ns.LANG
   return out
 end
 -- Réputation demandée pour l'acheter : { name, needText, ok } ou rien
@@ -302,6 +312,7 @@ function ns.CollectionScanMerchant()
       ns.db.collSeen = type(ns.db.collSeen) == "table" and ns.db.collSeen or {}
       ns.db.collSeen[id] = { n = name, m = map, x = x, y = y, p = price }
       n = n + 1
+      kept = {}
     end
   end
   return n
@@ -309,7 +320,10 @@ end
 if CreateFrame then
   local f = CreateFrame("Frame")
   pcall(f.RegisterEvent, f, "MERCHANT_SHOW")
-  f:SetScript("OnEvent", function()
+  -- (une monture ou une mascotte apprise : la liste se refait tout de suite)
+  for _, ev in ipairs({ "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "COMPANION_LEARNED" }) do pcall(f.RegisterEvent, f, ev) end
+  f:SetScript("OnEvent", function(_, event)
+    if event ~= "MERCHANT_SHOW" then kept = {} return end
     if not (ns.PageOn and ns.PageOn("collection")) then return end
     if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(ns.CollectionScanMerchant) end) else pcall(ns.CollectionScanMerchant) end
   end)
