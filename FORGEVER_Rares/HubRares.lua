@@ -105,6 +105,19 @@ local function sheet(list, r)
       sub = #p.pts == 0 and FrEn("Lieu exact pas encore connu", "Exact place not known yet") or ns.N(#p.pts, FrEn("endroit possible", "possible spot"), FrEn("endroits possibles", "possible spots")), right = #p.pts > 0 and ns.Tr("Voir sur la carte") or nil, rightColor = GOLD,
       onClick = #p.pts > 0 and function() if here and dist then ns.GoRare(r) else ns.GoRare(r, p.map, p.pts[1][1], p.pts[1][2]) end end or nil }
   end
+  -- Sa ronde sur la carte (Trajets.lua), s'il patrouille
+  if ns.MobHasPath and ns.MobHasPath(r.id) then
+    local pk = "rare:" .. r.id
+    local on = ns.PathShown(pk)
+    list[#list + 1] = { title = on and FrEn("Effacer sa ronde de la carte", "Remove its patrol from the map") or FrEn("Voir sa ronde sur la carte", "Show its patrol on the map"),
+      key = "rpath:" .. r.id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Map_01", titleColor = on and GREEN or nil,
+      sub = on and FrEn("Tracée sur la carte du monde", "Drawn on the world map") or FrEn("Le chemin qu'il parcourt, tracé sur la carte du monde", "The route it walks, drawn on the world map"),
+      onClick = function()
+        local now, map = ns.PathToggle(pk, r.id, r.name)
+        if now then ns.PathOpenMap(map) end
+        ns:ShowHub("rares")
+      end }
+  end
   -- Le mettre dans la macro du crâne de sa zone (ConfortCrane.lua)
   local first = r.places[1]
   local tname = ns.RareTargetName(r)

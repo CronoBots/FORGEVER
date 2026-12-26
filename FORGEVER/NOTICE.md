@@ -114,7 +114,11 @@ Copyright (c) 2026 Vincent (CronoBots).
   [Wowhead Forever](https://www.wowhead.com/forever). Généré par tools/gen_variantes.py.
 - Monstres de chaque zone (`MonstresZoneData.lua`, page « Monstres à marquer ») : noms anglais et français, niveaux et
   rang tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, GPL-3) ; qui peut être attaqué
-  d'après la table des camps du jeu (wago.tools). Généré par `tools/gen_monstres_zone.py`.
+  d'après la table des camps du jeu (wago.tools) ; l'apparence de chaque monstre (son portrait) vient de
+  [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3). Généré par `tools/gen_monstres_zone.py`.
+- Rondes des monstres qui patrouillent (`TrajetsData.lua`, tracées sur la carte à la demande) : points de passage de
+  [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic), posés sur les cartes du
+  jeu avec la table UiMapAssignment (wago.tools). Généré par `tools/gen_trajets.py`.
 - **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de
   l'addon « Forever Trinket Menu » de sk0lu (licence MIT, « Copyright (c) 2026 sk0lu ») ; code écrit pour FORGEVER.
 - **Talent « Heures supplémentaires » (PlanMetier.lua)** : les numéros de l'arbre et du nœud, et le relevé de 408

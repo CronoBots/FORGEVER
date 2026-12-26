@@ -139,6 +139,35 @@ S.show = "good"; ns:ShowHub("rares"); local ok = true; for _, x in ipairs(hub.li
 S.show = "all"; hub.query = r.name; ns:ShowHub("rares"); check("recherche par nom, partout", find(function(x) return x.key == "rare:" .. r.id end) ~= nil)
 hub.query = "zzzz"; ns:ShowHub("rares"); check("recherche sans réponse : une phrase, pas d'erreur", hub.list and rowsOf("rare:") == 0)
 hub.query = nil
+-- Sa ronde sur la carte (26/12/2026, Trajets.lua) : une ligne dans la fiche d'un rare qui patrouille
+do
+  local patrol, still
+  for _, x in ipairs(ns.RareList()) do
+    if ns.MobHasPath(x.id) then patrol = patrol or x else still = still or x end
+  end
+  check("des rares patrouillent, d'autres non", patrol ~= nil and still ~= nil)
+  local function sheet(x)
+    hub.query = nil; S.show = "all"; S.open = x.id
+    if S.zone ~= nil then S.zone = "all" end
+    ns:ShowHub("rares")
+    return find(function(d) return d.key == "rpath:" .. x.id end), find(function(d) return d.key == "rare:" .. x.id end)
+  end
+  local row, head = sheet(patrol)
+  if head then
+    check("fiche d'un rare qui patrouille : « Voir sa ronde sur la carte »", row and row.title == "Voir sa ronde sur la carte", row and row.title)
+    row.onClick()
+    check("un clic : sa ronde est tracée", ns.PathShown("rare:" .. patrol.id))
+    row = sheet(patrol)
+    check("… la ligne propose de l'effacer", row and row.title == "Effacer sa ronde de la carte")
+    row.onClick()
+    check("second clic : effacée", not ns.PathShown("rare:" .. patrol.id))
+    local none, h2 = sheet(still)
+    check("rare qui ne patrouille pas : pas de ligne", none == nil)
+  else
+    check("fiche du rare qui patrouille affichée", false, patrol.id)
+  end
+  S.open = nil
+end
 -- Chaque zone et chaque niveau, sans erreur
 local maps = {}
 for _, x in ipairs(all) do for _, p in ipairs(x.places) do maps[p.map] = true end end

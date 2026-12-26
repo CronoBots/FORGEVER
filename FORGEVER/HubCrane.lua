@@ -22,20 +22,40 @@ PAGE_FUNCS.skull = function()
   toolButton(2, on and "Reprendre le bouton" or "Mettre le bouton sur ma barre", on and 160 or 210, function() ns.SkullButton(); again() end, nil, "ghost").tip = "La macro vient sur ta souris : pose-la sur ta barre d'action"
 
   local list, total = {}, 0
-  -- Le portrait d'un monstre déjà choisi : retrouvé par son nom parmi les monstres et les rares de sa zone
-  local faces = {}
-  local function faceOf(key, name)
-    local f = faces[key]
-    if not f then
-      f = {}
-      for _, m in ipairs(ns.isNum(key) and ns.ZoneMobs and ns.ZoneMobs(key) or {}) do if m.disp and not f[m.name] then f[m.name] = m.disp end end
+  -- Un monstre déjà choisi, retrouvé par son nom parmi les monstres et les rares de sa zone : son portrait, ses numéros
+  local faces, numbers = {}, {}
+  local function known(key)
+    if not faces[key] then
+      local f, n = {}, {}
+      for _, m in ipairs(ns.isNum(key) and ns.ZoneMobs and ns.ZoneMobs(key) or {}) do
+        if m.disp and not f[m.name] then f[m.name] = m.disp end
+        n[m.name] = n[m.name] or m.ids
+      end
       for _, r in ipairs(ns.RareList and ns.RareList() or {}) do
         local tn = ns.RareTargetName and ns.RareTargetName(r) or r.name
         if tn and ns.isNum(r.disp) and r.disp > 0 and not f[tn] then f[tn] = r.disp end
+        if tn then n[tn] = n[tn] or { r.id } end
       end
-      faces[key] = f
+      faces[key], numbers[key] = f, n
     end
-    return f[name]
+    return faces[key], numbers[key]
+  end
+  local function faceOf(key, name) return (known(key))[name] end
+  -- Sa ronde sur la carte (Trajets.lua) : une ligne pour la tracer ou l'effacer, s'il patrouille
+  local function pathRow(key, name, id)
+    local ids = select(2, known(key))[name]
+    if not (ns.MobHasPath and ids and ns.MobHasPath(ids)) then return end
+    local pk = "skull:" .. name
+    local on = ns.PathShown(pk)
+    list[#list + 1] = { title = on and FrEn("Effacer sa ronde de la carte", "Remove its patrol from the map") or FrEn("Voir sa ronde sur la carte", "Show its patrol on the map"),
+      key = "skullpath:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Map_01", titleColor = on and GREEN or nil,
+      sub = on and FrEn("Tracée sur la carte du monde, une couleur par individu", "Drawn on the world map, one colour per individual")
+        or FrEn("Le chemin qu'il parcourt, tracé sur la carte du monde", "The route it walks, drawn on the world map"),
+      onClick = function()
+        local now, map = ns.PathToggle(pk, ids, name)
+        if now then ns.PathOpenMap(map) end
+        again()
+      end }
   end
   local function group(key, title)
     local names = ns.SkullList(key)
@@ -54,6 +74,7 @@ PAGE_FUNCS.skull = function()
         if i > 1 then
           list[#list + 1] = { title = FrEn("Cibler en premier", "Target first"), key = "skulltop:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "Ability_Hunter_SniperShot", onClick = function() ns.SkullAdd(n, key, nil, true); again() end }
         end
+        pathRow(key, n, id)
         list[#list + 1] = { title = FrEn("Retirer de la liste", "Remove from the list"), key = "skulldel:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "Spell_ChargeNegative", onClick = function() open = nil; ns.SkullRemove(n, key); again() end }
       end
     end
@@ -69,7 +90,8 @@ PAGE_FUNCS.skull = function()
     if #rows == 0 then return end
     list[#list + 1] = { header = title, count = #rows }
     for _, m in ipairs(rows) do
-      list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, face = m.disp or faceOf(here, m.name), sub = ns.SkullLevelText(m), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+      list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, face = m.disp or faceOf(here, m.name),
+        sub = ns.SkullLevelText(m) .. (ns.MobHasPath and ns.MobHasPath(m.ids or select(2, known(here))[m.name]) and " · " .. FrEn("patrouille", "patrols") or ""), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
         onClick = function() ns.SkullAdd(m.name, here, zone); again() end }
     end
   end
@@ -85,7 +107,7 @@ PAGE_FUNCS.skull = function()
     if #rares > 0 then
       list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
       for _, r in ipairs(rares) do
-        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp, sub = ns.RareLevelText(r), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp, sub = ns.RareLevelText(r) .. (ns.MobHasPath and ns.MobHasPath(r.id) and " · " .. FrEn("patrouille", "patrols") or ""), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
           onClick = function() ns.SkullAdd(ns.RareTargetName and ns.RareTargetName(r) or r.name, here, zone); again() end }
       end
     end

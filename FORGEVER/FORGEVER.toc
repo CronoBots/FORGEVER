@@ -25,6 +25,7 @@ ConsoData.lua
 ItemEffectsData.lua
 ItemResistData.lua
 MonstresZoneData.lua
+TrajetsData.lua
 VariantesData.lua
 BisData.lua
 LevelWeightsData.lua
@@ -126,6 +127,7 @@ RecoltesData.lua
 Recoltes.lua
 ConfortFarm.lua
 ConfortCrane.lua
+Trajets.lua
 ConfortInspecter.lua
 ConfortRepas.lua
 ConfortPeche.lua
