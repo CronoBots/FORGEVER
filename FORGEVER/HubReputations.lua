@@ -205,6 +205,55 @@ do
   end)
 end
 
+---------------------------------------------------------------------------
+-- Cette quête se prend-elle maintenant ? (26/12/2026 : « il faut être sûr que les quêtes sont bien disponibles, dans
+-- cette version du jeu, par rapport à l'avancement du joueur, afin de ne pas l'amener là où l'on n'a rien à prendre »)
+-- Deux sources, la plus sûre d'abord : les conditions des quêtes de Forever que connaît le module Quêtes (niveau, camp,
+-- race, classe, quêtes d'avant, quêtes qui la ferment : celles qui placent les « ! » sur la carte) ; à défaut, celles
+-- de Classic dans nos données (niveau demandé, quête d'avant). Ni l'une ni l'autre : « unknown », on n'y envoie pas.
+-- Rend "ok", "level" (+ niveau), "before" (+ quête d'avant, si on la connaît), "never", "unknown".
+---------------------------------------------------------------------------
+local libIndex
+local function libQuest(id)
+  local L = ns._QuestLib
+  if not (L and L.mapData and ns.CONFORT_QUEST_PINS) then return nil end
+  if not libIndex then
+    -- (une seule lecture de toutes les cartes, à la première liste ouverte)
+    libIndex = {}
+    for mapID in pairs(ns.CONFORT_QUEST_PINS) do
+      local ok, d = pcall(L.mapData, mapID)
+      for _, s in ipairs(ok and type(d) == "table" and d.starts or {}) do
+        for _, q in ipairs(s.quests or {}) do if q.id and not libIndex[q.id] then libIndex[q.id] = q end end
+      end
+    end
+  end
+  return libIndex[id]
+end
+local function questWhen(id, minLevel, prev)
+  if logAsk("IsOnQuest", id) then return "ok" end
+  local L, info = ns._QuestLib, libQuest(id)
+  if info then
+    local okA, yes = pcall(L.available, info, true)
+    if okA and yes then return "ok" end
+    local okW, why = pcall(L.whyNot, info)
+    if not okW then return "unknown" end
+    if why == "level" then return "level", info.req end
+    if why == "before" then
+      for _, p in ipairs(info.all or {}) do if not questDone(p) then return "before", p end end
+      return "before", info.one and info.one[1] or nil
+    end
+    return "never"
+  end
+  minLevel, prev = tonumber(minLevel) or -1, tonumber(prev) or 0
+  if minLevel < 0 then return "unknown" end
+  if (UnitLevel("player") or 0) < minLevel then return "level", minLevel end
+  if prev > 0 and not questDone(prev) then return "before", prev end
+  if prev < 0 and not logAsk("IsOnQuest", -prev) and not questDone(-prev) then return "before", -prev end
+  return "ok"
+end
+ns._RepQuestWhen = questWhen -- (tests)
+local WHEN_ORDER = { ok = 1, level = 2, before = 2, unknown = 3 }
+
 -- Une quête est-elle pour ton personnage ? (0 : tout le monde ; 1 Alliance, 2 Horde ; + 4 × les classes demandées)
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local function forMe(flag)
@@ -248,20 +297,48 @@ local function guideRows(rows, f, st, cur, max)
     for _, t in ipairs(g.t or {}) do handIn[t[1]] = true end
     local total, nq, todo = 0, 0, {}
     local q = g.q or {}
-    for i = 1, #q, 4 do
+    for i = 1, #q, 6 do
       if forMe(q[i + 3]) then
         total = total + 1
         if questDone(q[i]) then nq = nq + 1
-        elseif not handIn[q[i]] then todo[#todo + 1] = { q[i], q[i + 1], q[i + 2] } end
+        elseif not handIn[q[i]] then todo[#todo + 1] = { q[i], q[i + 1], q[i + 2], min = q[i + 4], prev = q[i + 5] } end
       end
     end
     if #q == 0 then total = g.n end
     local S = ns._RepsView or {}
     local open = S.quests == f.id and #todo > 0
+    -- Liste ouverte : ce qui se prend maintenant d'abord, puis ce qui viendra (niveau, quête d'avant), puis ce qu'on n'a
+    -- pas pu vérifier ; ce qui ne sera jamais pour toi (autre race, remplacée par une quête faite) sort de la liste
+    local nNow, nLater, nUnknown = 0, 0, 0
+    if open then
+      local L = ns._QuestLib
+      if L and L.refresh then pcall(L.refresh) end -- (ton journal et tes quêtes faites, relus une fois)
+      local kept = {}
+      for i, x in ipairs(todo) do
+        local okW, when, more = pcall(questWhen, x[1], x.min, x.prev)
+        if not okW then when, more = "unknown", nil end
+        if when ~= "never" then
+          x.when, x.more, x.i = when, more, i
+          kept[#kept + 1] = x
+          if when == "ok" then nNow = nNow + 1 elseif when == "unknown" then nUnknown = nUnknown + 1 else nLater = nLater + 1 end
+        end
+      end
+      table.sort(kept, function(a, b)
+        if WHEN_ORDER[a.when] ~= WHEN_ORDER[b.when] then return WHEN_ORDER[a.when] < WHEN_ORDER[b.when] end
+        return a.i < b.i
+      end)
+      total = total - (#todo - #kept)
+      todo = kept
+    end
     local sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or ""
-    if #todo > 0 then
-      sub = sub .. (sub ~= "" and " · " or "") .. string.format(ns.FrEn(open and "clic : replier la liste" or (#todo > 1 and "clic : les %d qu'il te reste" or "clic : celle qu'il te reste"),
-        open and "click: fold the list" or (#todo > 1 and "click: the %d left for you" or "click: the one left for you")), #todo)
+    if open then
+      local t = { string.format(ns.FrEn("%d à prendre maintenant", "%d to take now"), nNow) }
+      if nLater > 0 then t[#t + 1] = string.format(ns.FrEn("%d plus tard", "%d later"), nLater) end
+      if nUnknown > 0 then t[#t + 1] = string.format(ns.FrEn(nUnknown > 1 and "%d non vérifiées" or "%d non vérifiée", "%d not checked"), nUnknown) end
+      sub = table.concat(t, ", ") .. " · " .. ns.FrEn("clic : replier la liste", "click: fold the list")
+    elseif #todo > 0 then
+      sub = sub .. (sub ~= "" and " · " or "") .. string.format(ns.FrEn(#todo > 1 and "clic : les %d qu'il te reste" or "clic : celle qu'il te reste",
+        #todo > 1 and "click: the %d left for you" or "click: the one left for you"), #todo)
     end
     rows[#rows + 1] = { key = "repq:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = QUEST_ICON,
       title = (#todo > 0 and (open and "▼ " or "► ") or "")
@@ -299,17 +376,28 @@ local function guideRows(rows, f, st, cur, max)
         local okS, step, stepWho = pcall(questStep, quest)
         if not okS then step, stepWho = "take", who end
         local mine = fq == quest
+        -- (pas encore pour toi, ou pas vérifiée : la ligne dit pourquoi, en gris, et ne se suit pas)
+        local wait = x.when ~= "ok" and x.when or nil
+        if wait == "level" then
+          table.insert(parts, 1, string.format(ns.FrEn("à partir du niveau %d", "from level %d"), tonumber(x.more) or 0))
+        elseif wait == "before" then
+          local okB, bt = pcall(function() return x.more and ns.QuestTitle and ns.QuestTitle(x.more) end)
+          table.insert(parts, 1, okB and ns.isStr(bt) and bt ~= "" and string.format(ns.FrEn("d'abord : « %s »", "first: \"%s\""), bt)
+            or ns.FrEn("une autre quête d'abord", "another quest first"))
+        elseif wait == "unknown" then
+          table.insert(parts, 1, ns.FrEn("pas vérifiée dans cette version du jeu", "not checked in this version of the game"))
+        end
         if step == "turn" then
           parts = { stepWho and ns.isStr(stepWho.name) and (string.format(ns.FrEn("objectifs remplis : à rendre à %s", "objectives done: hand in to %s"), stepWho.name)
             .. (ns.isStr(stepWho.place) and (", " .. stepWho.place) or "")) or ns.FrEn("objectifs remplis : à rendre", "objectives done: hand it in") }
         elseif step == "do" then
           table.insert(parts, 1, ns.FrEn("dans ton journal, en cours", "in your log, in progress"))
         end
-        local can = mine or step == "do" or (stepWho and ns.isNum(stepWho.x) and stepWho.x > 0)
+        local can = mine or (not wait and (step == "do" or (stepWho and ns.isNum(stepWho.x) and stepWho.x > 0)))
         rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 48, quality = 1, rawTitle = true, icon = QUEST_ICON, followed = mine or nil,
           title = (mine and "● " or "") .. (title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest)), sub = table.concat(parts, " · "),
-          titleColor = mine and { 1, 0.82, 0.2 } or nil,
-          right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 }, right2 = mine and ns.FrEn("Suivie", "Followed") or can and ns.FrEn("Suivre", "Follow") or "",
+          titleColor = mine and { 1, 0.82, 0.2 } or wait and GREY or nil, when = x.when,
+          right = "+" .. ns.BigNum(pts), rightColor = wait and GREY or { 0.35, 1, 0.45 }, right2 = mine and ns.FrEn("Suivie", "Followed") or can and ns.FrEn("Suivre", "Follow") or "",
           tip = mine and "Clic : ne plus la suivre" or can and "Clic : la suivre, avec le repère là où aller" or nil,
           onClick = can and function()
             local now, w = ns.RepFollow(quest, f.id)

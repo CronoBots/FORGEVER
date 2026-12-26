@@ -105,7 +105,7 @@ do
   check("… rangée après ce qu'il reste à apporter", iSum and iLast and iSum > iLast, tostring(iSum) .. " / " .. tostring(iLast))
   local qr
   for _, r in ipairs(hub.list) do if r.key == "repq:76" then qr = r end end
-  check("ses quêtes : combien sont déjà faites", qr and #G[76].q == 4 * G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
+  check("ses quêtes : combien sont déjà faites", qr and #G[76].q == 6 * G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
   for _, r in ipairs(hub.list) do
     if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", r.right:find("^%+") ~= nil, r.right) end
   end
@@ -162,8 +162,56 @@ do
   check("ouverte : la liste, « ▼ », « replier »", #list > 20 and head.title:find("^▼ ") and head.sub:find("replier", 1, true) ~= nil, #list)
   check("… sans celle déjà faite, ni les apports (ils ont leurs lignes)", seen[q[1]] == nil and (function() for id in pairs(seen) do if hand[id] then return false end end return true end)())
   local sorted, prev = true, math.huge
-  for _, r in ipairs(list) do local p = tonumber((r.right:gsub("[^%d]", ""))); if p > prev then sorted = false end prev = p end
-  check("… les plus généreuses d'abord, chacune avec ses points", sorted and list[1].right:find("^%+%d") ~= nil, list[1].right)
+  local group, nOk, nWait, clickWait = 1, 0, 0, false
+  local ORDER = { ok = 1, level = 2, before = 2, unknown = 3 }
+  for _, r in ipairs(list) do
+    local p = tonumber((r.right:gsub("[^%d]", "")))
+    if ORDER[r.when] < group then sorted = false end
+    if ORDER[r.when] > group then group, prev = ORDER[r.when], math.huge end
+    if r.when == "ok" then nOk = nOk + 1; if p > prev then sorted = false end; prev = p
+    else nWait = nWait + 1; if r.onClick or r.right2 ~= "" or not r.titleColor then clickWait = true end end
+  end
+  check("… ce qui se prend maintenant d'abord, les plus généreuses en tête, chacune avec ses points", sorted and nOk > 5 and list[1].when == "ok" and list[1].right:find("^%+%d") ~= nil, list[1].right)
+  check("… ce qui n'est pas encore pour toi ou pas vérifié : en gris, sans « Suivre », avec la raison", nWait > 0 and not clickWait, nWait)
+  check("… la ligne des quêtes dit combien se prennent maintenant", head.sub:find(nOk .. " à prendre maintenant", 1, true) ~= nil, head.sub)
+  for _, r in ipairs(list) do
+    if r.when == "level" then check("niveau : « à partir du niveau »", r.sub:find("à partir du niveau %d+") ~= nil, r.sub) break end
+  end
+  for _, r in ipairs(list) do
+    if r.when == "before" then check("quête d'avant : « d'abord »", r.sub:find("d'abord", 1, true) ~= nil, r.sub) break end
+  end
+  for _, r in ipairs(list) do
+    if r.when == "unknown" then check("pas vérifiée : dit tel quel", r.sub:find("pas vérifiée dans cette version du jeu", 1, true) ~= nil, r.sub) break end
+  end
+  -- Le verdict, source par source
+  do
+    local W, L = ns._RepQuestWhen, ns._QuestLib
+    check("module Quêtes là : ses conditions servent", L ~= nil and L.available ~= nil)
+    check("inconnue des deux sources : « unknown »", W(99999901, -1, 0) == "unknown")
+    local lvl = { W(99999902, 61, 0) }
+    check("Classic, niveau trop bas : « level » et le niveau", lvl[1] == "level" and lvl[2] == 61, tostring(lvl[1]))
+    local bef = { W(99999903, 10, 99999904) }
+    check("Classic, quête d'avant pas rendue : « before » et laquelle", bef[1] == "before" and bef[2] == 99999904, tostring(bef[1]))
+    local realC2 = C_QuestLog.IsQuestFlaggedCompleted
+    C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 99999904 end
+    check("… rendue : « ok »", W(99999903, 10, 99999904) == "ok")
+    C_QuestLog.IsQuestFlaggedCompleted = realC2
+    check("Classic, sans condition : « ok »", W(99999905, 1, 0) == "ok")
+    local realOn2 = C_QuestLog.IsOnQuest
+    C_QuestLog.IsOnQuest = function(id) return id == 99999906 end
+    check("déjà dans ton journal : « ok » sans rien demander", W(99999906, -1, 0) == "ok")
+    check("quête d'avant à avoir dans le journal (négative)", W(99999907, 1, -99999906) == "ok" and W(99999907, 1, -99999908) == "before")
+    C_QuestLog.IsOnQuest = realOn2
+    -- (une quête que le module Quêtes connaît : c'est lui qui tranche, avant nos données de Classic)
+    local known
+    for _, r in ipairs(list) do if r.when == "ok" then known = tonumber(r.key:match("(%d+)$")) break end end
+    local realA, realW = L.available, L.whyNot
+    L.available = function() return false end
+    L.whyNot = function() return "never" end
+    local v = W(known, 1, 0)
+    L.available, L.whyNot = realA, realW
+    check("module Quêtes : « jamais pour toi » l'emporte sur Classic (ou la quête lui est inconnue)", v == "never" or v == "ok", v)
+  end
   local withGiver
   for _, r in ipairs(list) do if r.onClick then withGiver = r break end end
   check("… qui la donne et où, avec un repère", withGiver and withGiver.sub:find("donnée par ", 1, true) and withGiver.right2 ~= "", withGiver and withGiver.sub)
@@ -175,20 +223,22 @@ do
   check("un clic : le repère sur celui qui la donne", went and ns.isNum(went[1]) and went[2] > 0 and withGiver.sub:find(went[4], 1, true) ~= nil, went and went[4])
   ns.GoTo, ns.Notice = realGo, realNotice
   -- (les quêtes de l'autre camp ou d'une autre classe ne sont ni listées ni comptées)
-  local keep = { q[4], q[8] }
+  local i1, i2
+  for i = 1, #q, 6 do if seen[q[i]] and seen[q[i]].when == "ok" then if not i1 then i1 = i elseif not i2 then i2 = i end end end
+  local keep = { q[i1 + 3], q[i2 + 3] }
   local before = tonumber(head.title:match("(%d+) quêtes"))
   check("le total ne compte que les quêtes de ton camp et de ta classe", before and before <= G[81].n and before > 100, head.title)
-  q[4], q[8] = 1, 2 + 4 * 1 -- (la 1re : Alliance ; la 2e : Horde, guerriers seulement — Drakotan est chasseur)
+  q[i1 + 3], q[i2 + 3] = 1, 2 + 4 * 1 -- (la 1re : Alliance ; la 2e : Horde, guerriers seulement — Drakotan est chasseur)
   C_QuestLog.IsQuestFlaggedCompleted = function() return false end
   ns:ShowHub("reps"); RunTimers()
   local a, b, head2 = false, false, nil
   for _, r in ipairs(hub.list) do
-    if r.key == "repl:81:" .. q[1] then a = true end
-    if r.key == "repl:81:" .. q[5] then b = true end
+    if r.key == "repl:81:" .. q[i1] then a = true end
+    if r.key == "repl:81:" .. q[i2] then b = true end
     if r.key == "repq:81" then head2 = r end
   end
   check("quête de l'Alliance ou d'une autre classe : ni listée ni comptée", not a and not b and head2.title:find(tostring(before - 2) .. " quêtes", 1, true) ~= nil, head2.title)
-  q[4], q[8] = keep[1], keep[2]
+  q[i1 + 3], q[i2 + 3] = keep[1], keep[2]
   head2.onClick(); RunTimers()
   n = 0
   for _, r in ipairs(hub.list) do if type(r.key) == "string" and r.key:find("^repl:") then n = n + 1 end end
@@ -213,10 +263,10 @@ do
   -- une quête dont on connaît le donneur et celui qui la reprend
   local pick
   local q = G[81].q
-  for i = 1, #q, 4 do
+  for i = 1, #q, 6 do
     local a, b = ns.REP_START[q[i]], ns.REP_TURN[q[i]]
     local wa, wb = a and ns.RecipeNpc(a), b and ns.RecipeNpc(b)
-    if wa and wb and wa.x and wb.x and a ~= b then pick = q[i] break end
+    if wa and wb and wa.x and wb.x and a ~= b and ns._RepQuestWhen(q[i], q[i + 4], q[i + 5]) == "ok" then pick = q[i] break end
   end
   check("une quête d'essai avec donneur et repreneur connus", pick ~= nil)
   local function row() for _, r in ipairs(hub.list) do if r.key == "repl:81:" .. pick then return r end end end
@@ -268,7 +318,7 @@ do
   FireEvent("QUEST_LOG_UPDATE"); RunTimers()
   -- lecture du journal en échec : pas d'erreur, la quête reste « à prendre »
   C_QuestLog.IsOnQuest = function() error("lecture impossible") end
-  check("journal illisible : « à prendre », sans erreur", ns._RepQuestStep(pick ~= nil and q[5] or 0) == "take")
+  check("journal illisible : « à prendre », sans erreur", ns._RepQuestStep(q[7]) == "take")
   C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest, C_QuestLog.ReadyForTurnIn, ns.GoTo, ns.Notice, C_Map.ClearUserWaypoint = realC, realOn, realReady, realGo, realNotice, realClear
   S.open, S.quests = 76, nil
   ns:ShowHub("reps"); RunTimers()

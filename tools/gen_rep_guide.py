@@ -189,6 +189,14 @@ def who_of(q):
     return (0 if a == h else 1 if a else 2) + 4 * (int(r[qi["RequiredClasses"]]) if r else 0)
 
 
+def when_of(q):
+    """Quand on peut la prendre, d'après Classic : (niveau demandé, quête d'avant) ; (-1, 0) quand la quête n'existe que
+    dans Forever (la source ne dit pas ses conditions). Quête d'avant : positive, il faut l'avoir rendue ; négative, il
+    faut l'avoir dans son journal."""
+    r = classic.get(q)
+    return (int(r[qi["MinLevel"]]), int(r[qi["PrevQuestId"]])) if r else (-1, 0)
+
+
 guide, unknown_cat = {}, set()
 for fid, fac in sorted(factions.items()):
     mine = {q: reps[fid] for q, reps in quests.items() if fid in reps}
@@ -196,7 +204,7 @@ for fid, fac in sorted(factions.items()):
     if mine:
         g["n"], g["rep"] = len(mine), sum(mine.values())
         # (une à une, les plus généreuses d'abord : l'addon en fait la liste et compte celles déjà faites)
-        g["q"] = [(q, v, place_of(q), who_of(q)) for q, v in sorted(mine.items(), key=lambda kv: (-kv[1], kv[0]))]
+        g["q"] = [(q, v, place_of(q), who_of(q)) + when_of(q) for q, v in sorted(mine.items(), key=lambda kv: (-kv[1], kv[0]))]
         # Où sont ces quêtes : les zones qui rapportent le plus
         by = defaultdict(lambda: [0, 0])
         for q, v in mine.items():
@@ -287,7 +295,8 @@ lines = [
     "-- Sources : table Faction du client (wago.tools) ; quêtes de Forever qui donnent de la réputation et ce qu'elles",
     "-- demandent : forever.warcraftdb.com ; quêtes à refaire et monstres : cMaNGOS classic-db (GPL-3.0). Ne pas modifier à la main.",
     "-- [faction] = { en, side = A|H, city = capitale d'un peuple, n = quêtes qui en donnent, rep = leur total,",
-    "--   q = { quête, points, où (carte | \"i:donjon\" | \"c:CLASSE\" | \"k:genre\" | 0), pour qui (0 tous · 1 Alliance · 2 Horde, + 4 × classes)… },",
+    "--   q = { quête, points, où (carte | \"i:donjon\" | \"c:CLASSE\" | \"k:genre\" | 0), pour qui (0 tous · 1 Alliance · 2 Horde, + 4 × classes),",
+    "--     niveau demandé (-1 : conditions inconnues, quête propre à Forever), quête d'avant (rendue ; négative : dans le journal ; 0 : aucune)… },",
     "--   z = { { carte | \"c:CLASSE\" | \"k:genre\", points, quêtes } } où elles rapportent le plus,",
     "--   t = { { quête, points, à refaire (1 oui · 0 non · absent : pas dit), objet, nombre[, objet, nombre…] } } ce qu'on peut apporter,",
     "--   k = { { rang où cela s'arrête (5 amical … 8 exalté), combien de monstres, { pnj, nom anglais }… } } }",
@@ -301,7 +310,7 @@ for fid, g in sorted(guide.items()):
         parts.append("city = true")
     if g.get("n"):
         parts.append("n = %d, rep = %d" % (g["n"], g["rep"]))
-        parts.append("q = { " + ", ".join("%d, %d, %s, %d" % q for q in g["q"]) + " }")
+        parts.append("q = { " + ", ".join("%d, %d, %s, %d, %d, %d" % q for q in g["q"]) + " }")
     if g.get("z"):
         parts.append("z = { " + ", ".join("{ %s, %d, %d }" % z for z in g["z"]) + " }")
     if g.get("t"):

@@ -34,7 +34,7 @@ for blk in re.findall(r"\bt = \{ (\{ \d.*?) \} \}", guide):
 listed = set()
 for blk in re.findall(r"\bq = \{ (\d[^{}]*) \}", guide):
     f = [x.strip() for x in blk.split(",")]
-    listed.update(int(f[i]) for i in range(0, len(f), 4))
+    listed.update(int(f[i]) for i in range(0, len(f), 6))
 
 # --- Zone -> carte, d'après les PNJ déjà placés par l'addon --------------------------------------------------
 votes = defaultdict(Counter)
