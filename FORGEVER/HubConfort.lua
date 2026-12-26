@@ -543,7 +543,7 @@ local function shortRows(cat, c)
           local root = o or r
           local first = not main or main[root.key] or (root.parent or ""):find("^module:") ~= nil
           if not first and not o then n = n + 1; if not r.kind and ns:Confort(r.key) == true then on = on + 1 end end
-          if not o or state.opts[o.key] then
+          do -- (26/12/2026, « toutes les options d'une catégorie visibles sans devoir déplier » : plus de bouton « Options »)
             local t = first and out or rest
             -- (titres de groupe : inutiles devant quelques lignes choisies)
             if (not main or not first) and last[t] ~= g.title then last[t] = g.title; t[#t + 1] = { header = g.title } end
@@ -557,13 +557,8 @@ local function shortRows(cat, c)
     end
   end
   for _, k in ipairs(ESSENTIAL[cat] or {}) do for _, r in ipairs(blocks[k] or {}) do out[#out + 1] = r end end
-  if n > 0 then
-    local open = state.all[cat]
-    out[#out + 1] = { key = "more:" .. cat, fold = true, kind = "action", button = open and "Masquer" or "Afficher", label = "Plus de réglages",
-      desc = string.format(on > 0 and ns.FrEn(on == 1 and "%d autres, dont %d allumé." or "%d autres, dont %d allumés.", "%d more, %d of them on.") or ns.FrEn("%d autres.", "%d more."), n, on),
-      run = function() state.all[cat] = not open or nil; draw() end }
-    if open then for _, x in ipairs(rest) do out[#out + 1] = x end end
-  end
+  -- (le reste du sujet : à la suite, sous ses titres de groupe ; plus de ligne « Plus de réglages » à ouvrir)
+  for _, x in ipairs(rest) do out[#out + 1] = x end
   return out
 end
 -- Lignes d'un sujet (ou de tous, avec une recherche) ; per : nombre de réglages trouvés dans chaque sujet
@@ -861,7 +856,7 @@ fill = function(row, x, y, h)
     right = right + place(row, n, more[i], right)
   end
   -- Réglages fins de cette aide : ouverts sur place, en dessous
-  local kids = on and not x.kind and state.kids[x.key]
+  local kids = false -- (26/12/2026 : les options d'une aide allumée sont montrées sous elle, sans bouton)
   if kids then
     n = n + 1
     right = right + place(row, n, { kind = "action", key = "opts:" .. x.key, button = state.opts[x.key] and "Masquer les options" or string.format(ns.Tr("Options (%d)"), kids),
