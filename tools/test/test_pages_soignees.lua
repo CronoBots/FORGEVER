@@ -52,5 +52,67 @@ ns.PageShots(); FireEvent("PLAYER_REGEN_DISABLED"); for _ = 1, 5 do RunTimers() 
 check("combat : arrêt, plus aucune capture", shots == before, shots - before)
 stuck = true; ns.PageShots(); for _ = 1, 30 do RunTimers() end
 check("le jeu ne répond pas : la visite continue", shots - before > 40, shots - before)
+-- 5) Deux pages identiques : une seule capture (27/12/2026)
+do
+  stuck = false
+  local hubF = WFOHubFrame
+  local function fs(text, shown) return { GetObjectType = function() return "FontString" end, IsShown = function() return shown ~= false end, GetText = function() return text end } end
+  local function tex() return { GetObjectType = function() return "Texture" end, IsShown = function() return true end } end
+  local function frame(shown, regions, kids)
+    return { IsShown = function() return shown end, GetRegions = function() return table.unpack(regions or {}) end, GetChildren = function() return table.unpack(kids or {}) end }
+  end
+  check("simulateur : rien de lisible, pas de signature (la page est photographiée)", ns._ShotSign() == nil)
+  local hidden = frame(false, { fs("caché") })
+  local body = frame(true, { fs("Chasseur"), tex(), fs("pas montré", false), fs("") }, { hidden, frame(true, { fs("Tête"), fs("Cou"), fs("Épaules") }) })
+  rawset(hubF, "GetRegions", function() return fs("Titre"), fs("Sous-titre") end)
+  rawset(hubF, "GetChildren", function() return body end)
+  local one = ns._ShotSign()
+  check("signature : les textes montrés, dans l'ordre, sans le caché ni le vide", one == "Titre\nSous-titre\nChasseur\nTête\nCou\nÉpaules", one)
+  check("même page : même signature", ns._ShotSign() == one)
+  rawset(hubF, "GetRegions", function() return fs("Titre"), fs("Autre sous-titre") end)
+  check("un seul texte change : autre signature", ns._ShotSign() ~= one and ns._ShotSign() ~= nil)
+  rawset(hubF, "GetRegions", function() return fs("Titre") end)
+  rawset(hubF, "GetChildren", function() return frame(true, { fs("a"), fs("b") }) end)
+  check("presque rien d'écrit : pas de signature", ns._ShotSign() == nil)
+  local keep = issecretvalue
+  issecretvalue = function(v) return v == "Cou" end
+  rawset(hubF, "GetRegions", function() return fs("Titre"), fs("Sous-titre") end)
+  rawset(hubF, "GetChildren", function() return body end)
+  check("texte protégé : pas de signature", ns._ShotSign() == nil)
+  issecretvalue = keep
+  local loop = frame(true, { fs("1"), fs("2"), fs("3"), fs("4"), fs("5") })
+  loop.GetChildren = function() return loop, hubF end
+  rawset(hubF, "GetChildren", function() return loop end)
+  check("cadres qui se contiennent : la lecture s'arrête", ns._ShotSign() ~= nil)
+  rawset(hubF, "GetRegions", nil); rawset(hubF, "GetChildren", nil)
+
+  -- La visite : deux pages à la même signature, la seconde est sautée et notée
+  local keepSign, all = ns._ShotSign, 0
+  ns._ShotSign = function() return nil end
+  local at = shots
+  ns.PageShots(); for _ = 1, 30 do RunTimers() end
+  all = shots - at
+  check("aucune signature : tout est photographié, rien de sauté", all > 40 and #ns.db.pageShotsSame == 0, all)
+  ns._ShotSign = function() local p = hubF.page; return (p == "talents" or p == "transmog") and "pareil" or ("page " .. tostring(#ns.db.pageShots)) end
+  local said
+  local keepPrint = ns.Print
+  ns.Print = function(t) said = t end
+  at = shots
+  ns.PageShots(); for _ = 1, 30 do RunTimers() end
+  ns.Print = keepPrint
+  local got, sameN = shots - at, #ns.db.pageShotsSame
+  check("pages identiques : une capture de moins par page sautée", sameN >= 1 and got + sameN == all and got == #ns.db.pageShots, got .. " + " .. sameN .. " / " .. all)
+  check("la page sautée dit laquelle la montre déjà", ns.db.pageShotsSame[1] and ns.isStr(ns.db.pageShotsSame[1][2]) and ns.db.pageShotsSame[1][1] ~= ns.db.pageShotsSame[1][2])
+  local skippedKey = {}
+  for _, x in ipairs(ns.db.pageShotsSame) do skippedKey[x[1]] = true end
+  local both = false
+  for _, x in ipairs(ns.db.pageShots) do if skippedKey[x[1]] then both = true end end
+  check("une page sautée n'est pas aussi photographiée", not both)
+  check("le message final compte les pages sautées", ns.isStr(said) and said:find("identique", 1, true) ~= nil and said:find(got .. " captures", 1, true) ~= nil, said)
+  ns._ShotSign = keepSign
+  at = shots
+  ns.PageShots(); for _ = 1, 30 do RunTimers() end
+  check("nouvelle visite : le compte des pages sautées repart de zéro", #ns.db.pageShotsSame == 0 and shots - at == all)
+end
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

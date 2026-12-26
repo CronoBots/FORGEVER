@@ -1,13 +1,15 @@
 -- FORGEVER — Une capture de chaque page (23/12/2026, « une capture automatique sur mon PC de toutes les pages, afin de
 -- l'optimiser au mieux »). « /wfo captures » ouvre les pages une à une et demande au jeu sa propre capture d'écran ; les
 -- images restent sur le PC, dans le dossier Screenshots du jeu. Rien n'est envoyé. S'arrête en combat, si la fenêtre est
--- fermée ou en retapant la commande. L'ordre et l'heure de chaque page : WFO_DB.pageShots.
+-- fermée ou en retapant la commande. L'ordre et l'heure de chaque page : WFO_DB.pageShots ; les pages sautées parce
+-- qu'identiques à une autre : WFO_DB.pageShotsSame.
 local _, ns = ...
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local WAIT = 2.5          -- le temps que les images et les personnages 3D arrivent
 local todo, seen, back, turn = nil, {}, nil, 0
+local signs, same = {}, 0 -- ce que chaque page photographiée écrivait, et le nombre de pages identiques sautées
 local ev = CreateFrame("Frame")
 local nextPage
 
@@ -16,7 +18,39 @@ local function stop(why)
   todo = nil; turn = turn + 1
   ev:UnregisterAllEvents()
   if hub and hub:IsShown() and back then ns:ShowHub(back) end
-  ns.Print(why or ns.FrEn(n .. " captures prises, dans le dossier Screenshots du jeu.", n .. " screenshots taken, in the game's Screenshots folder."))
+  local skipped = same > 0 and ns.FrEn(" " .. same .. (same > 1 and " pages identiques à une autre sautées." or " page identique à une autre sautée."),
+    " " .. same .. (same > 1 and " pages identical to another skipped." or " page identical to another skipped.")) or ""
+  ns.Print(why or (ns.FrEn(n .. " captures prises, dans le dossier Screenshots du jeu.", n .. " screenshots taken, in the game's Screenshots folder.") .. skipped))
+end
+
+-- Deux pages identiques (27/12/2026, « fais cela aussi, ça doit être parfait » : dans BiS, « Ma spé », la classe et sa
+-- première spé donnent la même page) : tout ce que la fenêtre écrit, bout à bout. Même texte partout, menu de gauche
+-- compris : même image, une seule capture. Au moindre doute (lecture refusée, texte protégé, presque rien d'écrit,
+-- trop de texte), pas de signature : la page est photographiée. Une page dont le texte bouge (discussion de guilde,
+-- compte à rebours) n'est jamais prise pour une autre.
+local function texts(f, out, depth, done)
+  if depth > 16 or done[f] then return end
+  done[f] = true
+  if not f:IsShown() then return end
+  for _, r in ipairs({ f:GetRegions() }) do
+    if type(r) == "table" and not done[r] then
+      done[r] = true
+      if r:GetObjectType() == "FontString" and r:IsShown() then
+        local t = r:GetText()
+        if issecretvalue and issecretvalue(t) then error("secret") end
+        if type(t) == "string" and t ~= "" then out[#out + 1] = t end
+      end
+    end
+  end
+  if #out > 6000 then error("trop") end
+  for _, c in ipairs({ f:GetChildren() }) do
+    if type(c) == "table" then texts(c, out, depth + 1, done) end
+  end
+end
+function ns._ShotSign()
+  local out = {}
+  if not pcall(texts, hub, out, 1, {}) or #out < 5 then return nil end
+  return table.concat(out, "\n")
 end
 local function add(at, key, open)
   if seen[key] then return at end
@@ -43,6 +77,13 @@ local function shot(x)
   if not todo then return end
   if not hub:IsShown() then return stop(ns.FrEn("Captures arrêtées : fenêtre fermée.", "Screenshots stopped: window closed.")) end
   GameTooltip:Hide()
+  local sign = ns._ShotSign()
+  if sign and signs[sign] then
+    same = same + 1
+    ns.db.pageShotsSame[#ns.db.pageShotsSame + 1] = { x.key, signs[sign] } -- (la page sautée, et celle qui la montre déjà)
+    return nextPage()
+  end
+  if sign then signs[sign] = x.key end
   ns.db.pageShots[#ns.db.pageShots + 1] = { x.key, date("%H:%M:%S") }
   turn = turn + 1
   local mine = turn
@@ -77,6 +118,7 @@ function ns.PageShots()
   ns:ShowHub("home")
   back = "home"
   todo, seen, ns.db.pageShots = {}, {}, {}
+  signs, same, ns.db.pageShotsSame = {}, 0, {}
   for _, e in ipairs({ "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
   for _, s in ipairs(HX.subjects()) do
     for _, k in ipairs((HX.pagesOf(s))) do if k ~= "-" then add(#todo + 1, k) end end
