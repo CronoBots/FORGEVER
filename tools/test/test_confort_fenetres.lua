@@ -176,6 +176,9 @@ function lib:Refresh(n) self.refreshed = self.refreshed + 1; self.objects[n]:Set
 LibStub = setmetatable({}, { __call = function(_, n) return n == "LibDBIcon-1.0" and lib or nil end })
 lib.objects.Zygor = mmButton("LibDBIcon10_Zygor"); lib.objects.Attune = mmButton("LibDBIcon10_Attune")
 lib.objects.Attune._scripts.OnDragStart = function() end
+-- (comme la bibliothèque commune : couche et niveau verrouillés à la création)
+lib.objects.Attune:SetFrameStrata("MEDIUM"); lib.objects.Attune:SetFixedFrameStrata(true)
+lib.objects.Attune:SetFrameLevel(8); lib.objects.Attune:SetFixedFrameLevel(true)
 local autre = mmButton("AtlasMinimapButton", 32)
 local pin, jeu, grand, prot = mmButton("HandyNotesPin12", 20), mmButton("MiniMapTracking", 30), mmButton("GrosCadre", 120), mmButton("BoutonProtege", 31)
 prot._prot = true
@@ -272,6 +275,12 @@ local B = FORGEVERBarreBoutons
 check("boutons rangés, barre fermée", Z:GetParent() == B and A:GetParent() == B and autre:GetParent() == B and not B:IsShown() and WFOMinimapBarButton:IsShown())
 check("repères, boutons du jeu, grands cadres et cadres protégés : laissés", pin:GetParent() == Minimap and jeu:GetParent() == Minimap and grand:GetParent() == Minimap and prot:GetParent() == Minimap)
 check("bouton FORGEVER : sur la minicarte", P:GetParent() == Minimap)
+-- (26/12/2026, barre ouverte et places vides : le bouton gardait sa couche verrouillée, sous le fond de la barre)
+check("couche verrouillée par son addon : levée, le bouton passe au-dessus du fond de la barre",
+  A:GetFrameStrata() == B:GetFrameStrata() and A:GetFrameLevel() > B:GetFrameLevel() and not A:HasFixedFrameStrata() and not A:HasFixedFrameLevel(),
+  tostring(A:GetFrameStrata()) .. " " .. tostring(A:GetFrameLevel()))
+A:SetFixedFrameStrata(true); rawset(A, "_strata", "MEDIUM"); bar.refresh()
+check("verrouillée à nouveau par son addon : levée encore au rangement suivant", A:GetFrameStrata() == B:GetFrameStrata() and not A:HasFixedFrameStrata(), A:GetFrameStrata())
 Z:ClearAllPoints(); Z:SetPoint("CENTER", Minimap, "CENTER", 5, 5); Z:SetParent(Minimap)
 check("son addon veut le remettre : il reste dans la barre", Z:GetParent() == B and select(2, Z:GetPoint(1)) == B)
 check("rangé, il ne se glisse plus", A._dragBtn == false)
@@ -377,6 +386,7 @@ check("option coupée : les nouveaux reviennent aussi", mmNom:GetParent() == Min
 issecurevariable = nil
 check("option coupée : tout revient sur la minicarte", Z:GetParent() == Minimap and A:GetParent() == Minimap and autre:GetParent() == Minimap and select(4, autre:GetPoint(1)) == 80 and autre:GetScale() == 1 and not WFOMinimapBarButton:IsShown() and not B:IsShown(), where(autre))
 check("option coupée : glisser marche à nouveau", A._dragBtn == "LeftButton" and rawget(A, "SetParent") == nil)
+check("option coupée : sa couche d'origine, verrouillée comme avant", A:GetFrameStrata() == "MEDIUM" and A:GetFrameLevel() == 8 and A:HasFixedFrameStrata() and A:HasFixedFrameLevel(), A:GetFrameStrata())
 
 ---------------------------------------------------------------------------
 -- Minicarte carrée, et où la déplacer

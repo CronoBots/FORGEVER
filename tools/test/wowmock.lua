@@ -76,6 +76,15 @@ _G.MockFrame = Frame
 function CreateFrame(_, name, parent) local f = Frame.new(name); if type(parent) == "table" then rawset(f, "_parent", parent) end; return f end
 function Frame:GetParent() return rawget(self, "_parent") end
 function Frame:SetParent(p) rawset(self, "_parent", type(p) == "table" and p or nil) end
+-- Couche et niveau d'affichage, comme en jeu : verrouillés (SetFixedFrameStrata, SetFixedFrameLevel), ils ne changent plus
+function Frame:SetFrameStrata(s) if rawget(self, "_fixS") ~= true then rawset(self, "_strata", s) end end
+function Frame:GetFrameStrata() return rawget(self, "_strata") or "MEDIUM" end
+function Frame:SetFixedFrameStrata(v) rawset(self, "_fixS", v and true or false) end
+function Frame:HasFixedFrameStrata() return rawget(self, "_fixS") == true end
+function Frame:SetFrameLevel(n) if rawget(self, "_fixL") ~= true then rawset(self, "_level", n) end end
+function Frame:GetFrameLevel() return rawget(self, "_level") or 0 end
+function Frame:SetFixedFrameLevel(v) rawset(self, "_fixL", v and true or false) end
+function Frame:HasFixedFrameLevel() return rawget(self, "_fixL") == true end
 UIParent = Frame.new()
 GameTooltip = Frame.new()
 -- Comme en jeu : les cadres reçoivent l'événement dans l'ordre où ils se sont inscrits. La liste est relevée avant

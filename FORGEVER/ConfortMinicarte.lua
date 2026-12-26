@@ -187,12 +187,26 @@ end
 -- Rangé, un bouton ne se replace plus tout seul : son addon le remettrait sur la minicarte au moindre réglage
 local FIXED = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetParent", "SetFrameStrata", "SetFrameLevel", "SetAlpha", "SetScale" }
 local function noop() end
+-- Couche d'affichage verrouillée par l'addon du bouton (la bibliothèque commune le fait pour tous les siens) : tant
+-- qu'elle l'est, le bouton garde sa couche et passe sous le fond de la barre (signalé le 26/12/2026 : barre ouverte,
+-- places vides). Le jeu le dit par HasFixedFrameStrata et HasFixedFrameLevel ; les noms demandés avant n'existent pas
+-- dans le client, le verrou n'était donc jamais levé.
+local function fixed(b, what)
+  local f = b["HasFixedFrame" .. what]
+  if type(f) ~= "function" then return false end
+  local ok, v = pcall(f, b)
+  return ok and v == true
+end
+local function unfix(b)
+  if fixed(b, "Strata") and b.SetFixedFrameStrata then b:SetFixedFrameStrata(false) end
+  if fixed(b, "Level") and b.SetFixedFrameLevel then b:SetFixedFrameLevel(false) end
+end
 local function take(b, name)
   proto = proto or CreateFrame("Button")
   local t = { name = name, parent = b:GetParent(), points = points(b), strata = b:GetFrameStrata(), level = num(b:GetFrameLevel()),
     alpha = num(b:GetAlpha()) or 1, scale = num(b:GetScale()) or 1, raw = {}, drag = b:GetScript("OnDragStart") and true or false }
-  if b.IsFrameStrataFixed then t.fixS = b:IsFrameStrataFixed() == true; if t.fixS then b:SetFixedFrameStrata(false) end end
-  if b.IsFrameLevelFixed then t.fixL = b:IsFrameLevelFixed() == true; if t.fixL then b:SetFixedFrameLevel(false) end end
+  t.fixS, t.fixL = fixed(b, "Strata"), fixed(b, "Level")
+  unfix(b)
   for _, m in ipairs(FIXED) do t.raw[m] = rawget(b, m) or false; rawset(b, m, noop) end
   taken[b] = t
   proto.SetParent(b, bar)
@@ -212,8 +226,8 @@ local function release(b)
   for m, f in pairs(t.raw) do rawset(b, m, f or nil) end
   proto.SetParent(b, t.parent)
   proto.SetFrameStrata(b, t.strata); if t.level then proto.SetFrameLevel(b, t.level) end
-  if t.fixS then b:SetFixedFrameStrata(true) end
-  if t.fixL then b:SetFixedFrameLevel(true) end
+  if t.fixS and b.SetFixedFrameStrata then b:SetFixedFrameStrata(true) end
+  if t.fixL and b.SetFixedFrameLevel then b:SetFixedFrameLevel(true) end
   proto.SetScale(b, t.scale); proto.SetAlpha(b, t.alpha)
   proto.ClearAllPoints(b)
   for _, p in ipairs(t.points) do pcall(proto.SetPoint, b, unpack(p, 1, 5)) end
@@ -240,8 +254,7 @@ local ANCHOR = { left = { "RIGHT", "LEFT", -6, 0 }, right = { "LEFT", "RIGHT", 6
 local function hold(b)
   for _, m in ipairs(FIXED) do if rawget(b, m) ~= noop then rawset(b, m, noop) end end
   if b:GetParent() ~= bar then proto.SetParent(b, bar) end
-  if b.IsFrameStrataFixed and b:IsFrameStrataFixed() == true then b:SetFixedFrameStrata(false) end
-  if b.IsFrameLevelFixed and b:IsFrameLevelFixed() == true then b:SetFixedFrameLevel(false) end
+  unfix(b) -- (verrouillée à nouveau par son addon entre-temps)
   proto.SetFrameStrata(b, bar:GetFrameStrata()); proto.SetFrameLevel(b, (num(bar:GetFrameLevel()) or 1) + 2)
   if type(b.fadeOut) == "table" and b.fadeOut.Stop then pcall(b.fadeOut.Stop, b.fadeOut) end
   proto.SetAlpha(b, 1)

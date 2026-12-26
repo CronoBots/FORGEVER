@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # (caméra et personnage d'une scène : OrbitCameraMixin.lua et ModelSceneActorMixin.lua de Forever, lus le 23/12/2026)
 KNOWN = set("""AddDoubleLine AddLine CheckUpdateTooltip ClearLines CreateFromBagAndSlot CreateRadio EnumerateActive EnumerateValidItems GenerateMenu GetBagID
 GetBankTabID GetCanvasScale GetContainerSlotID GetNumMessages GetOwner GetPlayerActor GetRGB GetTooltipData GetXY
-IsFrameLevelFixed IsFrameStrataFixed IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
+IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
 SetHyperlink SetItemButtonTexture SetMatchesSearch SetOwner SetPortraitToAsset SetPortraitToUnit SetReadable SetSpellByID
 SetCustomOnMouseUpHandler SetFillToInterior SetTitle SetupMenu SyncAppearanceWithHasItem UpdateCooldown UpdateJunkItem UpdateNewItem UpdateQuestItem
 SetMaxZoomDistance SetMinZoomDistance SetZoomDistance SnapAllInterpolatedValues SynchronizeCamera SetNormalizedScaleAggressiveness SetRequestedScale
