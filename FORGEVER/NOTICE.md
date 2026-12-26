@@ -119,6 +119,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 - Rondes des monstres qui patrouillent (`FORGEVER_Monstres/TrajetsData.lua`, tracées sur la carte à la demande) : points de passage de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic), posés sur les cartes du
   jeu avec la table UiMapAssignment (wago.tools). Généré par `tools/gen_trajets.py`.
+- Montures et mascottes (`FORGEVER/CollectionData.lua`, page « Montures et mascottes ») : la liste, les sorts, les objets et les
+  prix viennent des tables du client WoW Forever (wago.tools : Mount, BattlePetSpecies, ItemEffect, ItemXItemEffect, ItemSparse,
+  Map, UiMapAssignment) ; les marchands, le butin et les quêtes de cMaNGOS classic-db (GPL-2) ; les quêtes propres à Forever et
+  les noms français des personnages de QuestieDB (GPL-3). Généré par `tools/gen_collection.py`. Cinq phrases écrites à la main
+  (montures de classe, Jubelin), d'après Classic.
 - Où trouver un ingrédient (`FORGEVER_Monstres/OuTrouverData.lua`, page « Où trouver ») : taux de butin et lieux des monstres de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic) ; noms des objets de la
   table ItemSparse du client (wago.tools). Depuis le 27/12/2026, des mêmes sources : ce que donnent les filons et les plants

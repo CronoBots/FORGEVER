@@ -189,6 +189,9 @@ HubSaves.lua
 HubReals.lua
 HubEnsembles.lua
 HubLivres.lua
+CollectionData.lua
+Collection.lua
+HubCollection.lua
 HubEnchantements.lua
 HubPlanMetier.lua
 HubCaisses.lua

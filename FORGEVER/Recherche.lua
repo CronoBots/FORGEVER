@@ -453,7 +453,29 @@ SOURCES.find = { kind = function() return ns.FrEn("Où trouver", "Where to find"
   end
   return #ids
 end }
-local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "find", "item" }
+-- Montures et mascottes (Collection.lua) : leur nom mène à leur fiche, depuis n'importe quelle page
+SOURCES.collection = { kind = function() return ns.FrEn("Montures et mascottes", "Mounts and pets") end, min = 3, run = function(q, words, put)
+  if not (ns.CollectionList and ns.PageOn("collection")) then return end
+  local n = 0
+  for _, kind in ipairs({ "m", "p" }) do
+    for _, row in ipairs(ns.CollectionList(kind)) do
+      local r = rank(row.name, q, words)
+      if r then
+        n = n + 1
+        if n <= 5 then
+          put(r, { name = row.name, sub = row.owned and ns.FrEn("Tu l'as déjà", "You already own it") or ns.CollectionWhere(row) or ns.FrEn("Provenance pas encore connue", "Source not known yet"),
+            icon = row.icon or (kind == "m" and "Interface\\Icons\\Ability_Mount_RidingHorse" or "Interface\\Icons\\INV_Box_PetCarrier_01"), tie = n,
+            open = function()
+              if ns._CollectionView then ns._CollectionView.kind, ns._CollectionView.show, ns._CollectionView.open = kind, "all", kind .. row.id end
+              openFiltered("collection", row.name)
+            end })
+        end
+      end
+    end
+  end
+  return n
+end }
+local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "find", "collection", "item" }
 
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)
@@ -497,7 +519,7 @@ end
 ---------------------------------------------------------------------------
 -- (24/12/2026, « les recherches n'apparaissent pas dans les propositions ») « Tous les objets » propose aussi les
 -- objets pendant la frappe : quelques lettres suffisent, un clic écrit le nom entier et ouvre sa fiche
-local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = { find = true } } -- (find : page « Où trouver »)
+local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = { find = true }, collection = {} } -- (find : page « Où trouver » ; collection : elle filtre par nom)
 local OWN_GUILD = { bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
   if hub.page == "guild" then
