@@ -108,6 +108,7 @@ do
   for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then n = n + 1; if p.npc == giver then mine2 = p end end end
   check("carte d'OpenMap : le donneur a son « ! », à la place convertie", n >= 1 and mine2 ~= nil and math.abs(mine2.x - (where.x / 200 + 1)) < 1e-6 and math.abs(mine2.y - (where.y / 200 - 0.25)) < 1e-6, n)
   check("… au-dessus du dessin de sa carte", B.top() == 5000)
+  check("… le « ! » seul, sans ombre dessous", rawget(mine2, "rim") == nil and rawget(mine2, "icon") ~= nil)
   local redrawn = 0
   B.onChange(function() redrawn = redrawn + 1 end)
   check("… prévenu quand sa carte prend ou rend la place", #heard == 1 and heard[1][1] == "OpenMap_StitchedChanged" and (function() heard[1][2](); return redrawn == 1 end)())

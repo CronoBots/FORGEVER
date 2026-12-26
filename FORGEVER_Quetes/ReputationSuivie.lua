@@ -51,9 +51,7 @@ local function icon() return MARK end
 local function crest(parent, size)
   local m = CreateFrame("Frame", nil, parent)
   m:SetSize(size, size)
-  m.rim = m:CreateTexture(nil, "BACKGROUND"); m.rim:SetTexture(MARK)
-  m.rim:SetPoint("TOPLEFT", -2, 2); m.rim:SetPoint("BOTTOMRIGHT", 2, -2)
-  pcall(m.rim.SetDesaturated, m.rim, true); m.rim:SetVertexColor(0, 0, 0, 0.85)
+  -- (pas d'ombre dessous : « il faut retirer toutes les ombres », 26/12/2026 — le « ! » seul, net)
   m.icon = m:CreateTexture(nil, "ARTWORK"); m.icon:SetAllPoints()
   pcall(m.icon.SetDesaturated, m.icon, true); m.icon:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
   return m
