@@ -33,7 +33,8 @@ end
 ns.RepWatchGivers = givers
 
 local function npcOf(guid)
-  if type(guid) ~= "string" then return nil end
+  -- (en combat le jeu rend un identifiant « secret » : illisible, et le lire lève une erreur — 832 fois le 26/12/2026)
+  if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then return nil end
   local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
   return (kind == "Creature" or kind == "Vehicle") and tonumber(id) or nil
 end

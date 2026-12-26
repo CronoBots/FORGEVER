@@ -22,7 +22,7 @@ for id, raw in pairs(ns.FIND) do
   local zones = ns.FindZones(id)
   if raw:find("#", 1, true) then
     withZones = withZones + 1
-    if #zones == 0 or #zones > 4 then bad = id end
+    if #zones == 0 or #zones > 8 then bad = id end
   elseif #zones ~= 0 then bad = id end
   local last
   for _, z in ipairs(zones) do
@@ -145,6 +145,50 @@ find("findf:herb").onClick(); RunTimers()
 check("une autre famille : la première se replie", find("find:f14047") == nil and count("find:f") == #fams[4].ids, count("find:f"))
 find("findf:herb").onClick(); RunTimers()
 check("second clic : repliée", count("find:f") == 0)
+
+-- 6 ter) passe du 26/12/2026 : dépeçage, élites faute de mieux, butin isolé écarté, recherche de partout
+ns._FindSummaryReset()
+local rug = ns.FindZones(8170)
+local nSkin = 0
+for _, z in ipairs(rug) do if z.skin then nSkin = nSkin + 1 end end
+check("cuir robuste : des zones où dépecer, les meilleures d'abord", nSkin >= 3 and rug[1].skin and rug[1].score > 50, nSkin)
+local dev = ns.FindZones(15417)
+check("cuir de diablosaure : seuls des élites le donnent, c'est dit", #dev == 1 and dev[1].elite and dev[1].skin and dev[1].map == 1449, #dev)
+local anyElite
+for id in pairs(ns.FIND) do
+  local zs = ns.FindZones(id)
+  local e, p = 0, 0
+  for _, z in ipairs(zs) do if not z.skin then if z.elite then e = e + 1 else p = p + 1 end end end
+  if e > 0 and p > 0 then anyElite = id end
+end
+check("jamais d'élites mêlés à des monstres ordinaires pour un même objet", anyElite == nil, anyElite)
+check("FindZones : lu une fois, la même liste rendue", ns.FindZones(8170) == rug)
+ns._FindView.open, ns._FindView.fam = "8170", nil
+ns:ShowHub("home"); ns:ShowHub("find"); RunTimers()
+local zr = find("findz:8170:" .. rug[1].map)
+check("page : la zone dit « À dépecer », le monstre son taux « en le dépeçant »", zr and zr.sub:find("À dépecer", 1, true) and (function()
+  for _, d in ipairs(hub.list) do if d.key and d.key:find("findm:8170:", 1, true) and d.sub:find("en le dépeçant", 1, true) then return true end end end)(), zr and zr.sub)
+ns._FindView.open = "15417"; ns._FindView.fam = "leather"; ns:ShowHub("find"); RunTimers()
+ns._FindView.open = "f15417"; ns:ShowHub("find"); RunTimers()
+local dz = find("findz:15417:1449")
+check("… diablosaure : « Monstres élites » sur la zone", dz and dz.sub:find("Monstres élites", 1, true), dz and dz.sub)
+ns._FindView.open, ns._FindView.fam = "14047", nil; ns:ShowHub("find"); RunTimers()
+local butin
+for _, d in ipairs(hub.list) do if d.key and d.key:find("findw:14047:", 1, true) and d.title == "Butin" then butin = true end end
+check("étoffe runique : pas de butin d'un monstre isolé quand des zones sont connues", not butin and not find("find:14047").sub:find("Butin", 1, true), find("find:14047").sub)
+-- (la recherche unique, depuis une autre page)
+local res = ns:FindAnything("étoffe runique")
+local hit
+for _, x in ipairs(res) do if x.kind == "Où trouver" and x.name == "Etoffe runique" then hit = x end end
+check("recherche de l'en-tête : « Où trouver » propose l'étoffe runique", hit ~= nil, #res)
+ns:ShowHub("home"); RunTimers()
+if hit then hit.open(); RunTimers() end
+check("… un clic ouvre la page sur sa fiche", hub.page == "find" and count("findz:14047:") >= 3, tostring(hub.page))
+local a1, a2, a3 = ns:FindAnything("e")
+check("une seule lettre : trois valeurs rendues, plus d'erreur (vue en jeu le 26/12/2026)", type(a1) == "table" and a2 == 0 and a3 == 0)
+hub.searchBox:SetText("e")
+check("… une lettre tapée sur la page : pas d'erreur", pcall(function() hub.searchBox._scripts.OnEnterPressed(hub.searchBox); RunTimers() end))
+hub.searchBox:SetText(""); hub.query = nil
 
 -- 7) le menu : dans Métiers, et son interrupteur
 local inNav = false

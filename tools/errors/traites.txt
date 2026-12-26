@@ -46,3 +46,5 @@ moi · Action bloquée : UNKNOWN()
 Terydan Plainsrunner · HubPerso.lua:3368: attempt to concatenate a nil value
 moi · FORGEVER_Familiers/HubBetes.lua:284: attempt to index field 'model' (a number value)
 moi · Texture:SetTextCoord(): Cannot set tex coords when texture has mask.
+moi · ReputationSuivie.lua:37: attempt to index local 'guid' (a secret string value)
+moi · Recherche.lua:573: attempt to compare number with nil

@@ -96,16 +96,20 @@ local function mobsOf(map)
   end
   return byId[map]
 end
--- Zones où le ramasser, la meilleure d'abord. score : ce qu'un tour complet de la zone rapporte, à peu près.
+-- Zones où le ramasser ou le dépecer, la meilleure d'abord. score : ce qu'un tour complet de la zone rapporte, à peu près.
 function ns.FindZones(id)
   local e = entry(id)
+  if not e then return {} end
+  if e.list then return e.list end -- (lu une fois)
   local out = {}
-  if not e or e.zones == "" then return out end
-  for part in e.zones:gmatch("[^/]+") do
-    local map, total, list = part:match("^(%d+)=([%d.]+):(.+)$")
+  e.list = out
+  local loot, cut = e.zones:match("^([^#]*)#?(.*)$")
+  for kind, text in pairs({ loot = loot, skin = cut }) do
+  for part in text:gmatch("[^/]+") do
+    local map, total, hard, list = part:match("^(%d+)=([%d.]+)(e?):(.+)$")
     map = tonumber(map)
-    -- (total : tous les monstres ordinaires de la zone comptés, pas seulement ceux cités)
-    local z = map and { map = map, score = tonumber(total) or 0, mobs = {} }
+    -- (total : tous les monstres de la zone comptés, pas seulement ceux cités ; skin : en dépeçant ; elite : faute de mieux)
+    local z = map and { map = map, score = tonumber(total) or 0, mobs = {}, skin = kind == "skin" or nil, elite = hard == "e" or nil }
     for npc, chance, count, x, y in (list or ""):gmatch("(%d+),([%d.]+),(%d+),([%d.]+),([%d.]+)") do
       local known = mobsOf(map)[tonumber(npc)]
       local m = { npc = tonumber(npc), chance = tonumber(chance), count = tonumber(count), x = tonumber(x), y = tonumber(y),
@@ -115,5 +119,12 @@ function ns.FindZones(id)
     end
     if z and #z.mobs > 0 then out[#out + 1] = z end
   end
+  end
+  -- (la meilleure d'abord, butin et dépeçage mêlés ; à égalité, le butin, puis le numéro de carte)
+  table.sort(out, function(a, b)
+    if a.score ~= b.score then return a.score > b.score end
+    if (a.skin or false) ~= (b.skin or false) then return not a.skin end
+    return a.map < b.map
+  end)
   return out
 end

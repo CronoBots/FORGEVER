@@ -441,12 +441,24 @@ SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
   return #hits > 400 and #hits or n
 end }
 -- (les objets toujours en dernier : « Voir les N objets » les compte à cette place)
-local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "item" }
+-- Où trouver un ingrédient (OuTrouver.lua) : depuis n'importe quelle page, son nom mène à sa fiche
+SOURCES.find = { kind = function() return ns.FrEn("Où trouver", "Where to find") end, min = 3, run = function(q, words, put)
+  if not (ns.FindSearch and ns.PageOn("find")) then return end
+  local ids = ns.FindSearch(q)
+  for i = 1, math.min(#ids, 5) do
+    local name = ns.FindName(ids[i])
+    local r = name and rank(name, q, words)
+    if r then put(r, { name = name, sub = ns.FrEn("Où le récupérer le plus facilement", "Where to get it most easily"), icon = "Interface\\Icons\\INV_Misc_Spyglass_02", tie = i,
+      open = function() openFiltered("find", name) end }) end
+  end
+  return #ids
+end }
+local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "find", "item" }
 
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)
   local q = strtrim(ns.Fold(text)):gsub("%s+", " ")
-  if #q < 2 then return {} end
+  if #q < 2 then return {}, 0, 0 end -- (trois valeurs toujours : une lettre tapée levait une erreur, 26/12/2026)
   local words, all, counts = {}, {}, {}
   for w in q:gmatch("%S+") do words[#words + 1] = w end
   for i, key in ipairs(ORDER) do
@@ -485,7 +497,7 @@ end
 ---------------------------------------------------------------------------
 -- (24/12/2026, « les recherches n'apparaissent pas dans les propositions ») « Tous les objets » propose aussi les
 -- objets pendant la frappe : quelques lettres suffisent, un clic écrit le nom entier et ouvre sa fiche
-local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = {} } -- (find : page « Où trouver »)
+local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = { find = true } } -- (find : page « Où trouver »)
 local OWN_GUILD = { bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
   if hub.page == "guild" then

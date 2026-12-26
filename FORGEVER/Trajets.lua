@@ -184,8 +184,9 @@ local function clip(ax, ay, bx, by, r, square)
   local dx, dy = bx - ax, by - ay
   local t0, t1 = 0, 1
   if square then
-    for _, e in ipairs({ { -dx, ax + r }, { dx, r - ax }, { -dy, ay + r }, { dy, r - ay } }) do
-      local p, q = e[1], e[2]
+    for side = 1, 4 do -- (les quatre bords, sans rien créer : appelé pour chaque trait à chaque pas)
+      local p, q
+      if side == 1 then p, q = -dx, ax + r elseif side == 2 then p, q = dx, r - ax elseif side == 3 then p, q = -dy, ay + r else p, q = dy, r - ay end
       if p == 0 then
         if q < 0 then return nil end
       else

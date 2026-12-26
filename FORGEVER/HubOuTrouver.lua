@@ -41,13 +41,43 @@ local function yield(score)
   return string.format(FrEn("environ %d par tour de la zone", "about %d per lap of the zone"), math.floor(score + 0.5))
 end
 
+-- Une ligne de ns.ReagentWhere à garder : pas les « et n autres » ; pas le butin d'un monstre isolé quand on connaît
+-- des zones entières où le ramasser (elles le disent mieux, classées)
+local function simple(l, zones)
+  if l.more or not (ns.isStr(l[2]) and l[2] ~= "") then return false end
+  if #zones > 0 and (l[1] == ns.Tr("Butin") or l[1] == ns.Tr("Dépeçage")) then return false end
+  return true
+end
+-- Le plus court chemin en une phrase, gardé quelques secondes (une famille dépliée en demande des dizaines)
+local short, shortAt = {}, {}
+local function summary(id)
+  local now = GetTime and GetTime() or 0
+  if short[id] ~= nil and now - (shortAt[id] or 0) < 15 and (shortAt.lang == ns.LANG) then return short[id] or nil end
+  if shortAt.lang ~= ns.LANG then short, shortAt = {}, { lang = ns.LANG } end
+  local best
+  local okZ, zones = pcall(ns.FindZones, id)
+  zones = okZ and type(zones) == "table" and zones or {}
+  local okW, where = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(id, 3) end)
+  for _, w in ipairs(okW and type(where) == "table" and where or {}) do
+    if simple(w, zones) and ns.isStr(w[1]) and w[1] ~= "" then best = w[1] .. " : " .. w[2] break end
+  end
+  if zones[1] then
+    local z = string.format(zones[1].skin and FrEn("À dépecer : %s", "To skin: %s") or FrEn("À ramasser : %s", "To farm: %s"), ns.UiMapName(zones[1].map))
+    best = best and (best .. " · " .. z) or z
+  end
+  short[id], shortAt[id] = best or false, now
+  return best
+end
+ns._FindSummaryReset = function() short, shortAt = {}, {} end -- (tests)
 local function detail(list, id, base)
   local n = 0
   local IN1, IN2 = base + 26, base + 52
   -- 1) Le plus simple : marchand, pêche, récolte, dépeçage, butin connu des recettes
+  local okZ, zones = pcall(ns.FindZones, id)
+  zones = okZ and type(zones) == "table" and zones or {}
   local okW, where = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(id, 6) end)
   for i, l in ipairs(okW and type(where) == "table" and where or {}) do
-    if not l.more and ns.isStr(l[2]) and l[2] ~= "" then
+    if simple(l, zones) then
       n = n + 1
       local way = type(l.way) == "table" and l.way or nil
       list[#list + 1] = { title = ns.isStr(l[1]) and l[1] ~= "" and l[1] or FrEn("Aussi", "Also"), key = "findw:" .. id .. ":" .. i, quality = 1, noWish = true, indent = IN1,
@@ -55,21 +85,23 @@ local function detail(list, id, base)
         onClick = way and function() pcall(ns.TrainerWaypoint, ns, way) end or nil }
     end
   end
-  -- 2) Les meilleures zones où le ramasser sur des monstres ordinaires
-  local okZ, zones = pcall(ns.FindZones, id)
-  for zi, z in ipairs(okZ and type(zones) == "table" and zones or {}) do
+  -- 2) Les meilleures zones où le ramasser ou le dépecer
+  for zi, z in ipairs(zones) do
     n = n + 1
     local parts = {}
+    if z.skin then parts[#parts + 1] = FrEn("À dépecer", "By skinning") end
+    if z.elite then parts[#parts + 1] = FrEn("Monstres élites", "Elite monsters") end
     if levels(z.lo, z.hi) then parts[#parts + 1] = levels(z.lo, z.hi) end
     parts[#parts + 1] = yield(z.score)
     list[#list + 1] = { title = ns.UiMapName(z.map), key = "findz:" .. id .. ":" .. z.map, quality = 1, noWish = true, indent = IN1, icon = I .. "INV_Misc_Map02",
       sub = table.concat(parts, " · "), right = zi == 1 and FrEn("Meilleure zone", "Best zone") or FrEn("Zone", "Zone"), rightColor = zi == 1 and GREEN or GREY,
-      tip = "Compté sur les monstres ordinaires de la zone, ni élites ni rares : nombre d'individus × taux de butin. Valeurs de Classic." }
+      tip = z.elite and "Aucun monstre ordinaire ne le donne : seuls des élites. Nombre d'individus × taux. Valeurs de Classic."
+        or "Compté sur les monstres ordinaires de la zone, ni élites ni rares : nombre d'individus × taux. Valeurs de Classic." }
     for _, m in ipairs(z.mobs) do
       local name = m.name or FrEn("Monstre", "Monster")
       local sub = {}
       if levels(m.lo, m.hi) then sub[#sub + 1] = levels(m.lo, m.hi) end
-      sub[#sub + 1] = string.format(FrEn("%s %% de chances", "%s%% chance"), tostring(m.chance))
+      sub[#sub + 1] = string.format(z.skin and FrEn("%s %% en le dépeçant", "%s%% by skinning") or FrEn("%s %% de chances", "%s%% chance"), tostring(m.chance))
       sub[#sub + 1] = ns.N(m.count, FrEn("individu", "spawn"), FrEn("individus", "spawns"))
       local walks = ns.MobHasPath and ns.MobHasPath(m.npc)
       if walks then sub[#sub + 1] = FrEn("patrouille", "patrols") end
@@ -100,15 +132,7 @@ local function itemRow(list, id, base, tag)
   base = base or 0
   local name = ns.FindName(id)
   if not name then return end
-  local best
-  local okZ, zones = pcall(ns.FindZones, id)
-  local okW, where = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(id, 1) end)
-  local w = okW and type(where) == "table" and where[1]
-  if w and ns.isStr(w[1]) and w[1] ~= "" and ns.isStr(w[2]) then best = w[1] .. " : " .. w[2] end
-  if okZ and zones[1] then
-    local z = string.format(FrEn("À ramasser : %s", "To farm: %s"), ns.UiMapName(zones[1].map))
-    best = best and (best .. " · " .. z) or z
-  end
+  local best = summary(id)
   local unit = price(id)
   -- (tag : le même objet peut figurer deux fois sur la page, dans « Souvent cherchés » et dans sa famille)
   local me = (tag or "") .. id

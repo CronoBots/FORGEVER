@@ -4,10 +4,12 @@ le ramasser sur des monstres ordinaires (page « Où trouver », HubOuTrouver.lu
 
 Usage : python -X utf8 tools/gen_ou_trouver.py <classic-db de cMaNGOS .sql.gz> <dossier des CSV du client>
   classic-db (cMaNGOS, GPL-3) : creature_template (butin de chaque monstre), creature (où il apparaît),
-                                creature_loot_template et reference_loot_template (ce qu'il lâche, et à quel taux)
+                                creature_loot_template, skinning_loot_template et reference_loot_template (ce qu'il lâche
+                                ou ce qu'on en tire en le dépeçant, et à quel taux)
   CSV (wago.tools, wowf)      : ItemSparse (+ frFR) pour les noms, UiMapAssignment pour les cartes
 Objets : ceux de ComposantsData.lua (composants des recettes) et de ReputationsOuData.lua (apports des réputations).
-Monstres : seulement ceux de MonstresZoneData.lua, ni élites ni rares (ce qu'on peut enchaîner seul), dans leur zone.
+Monstres : seulement ceux de MonstresZoneData.lua, jamais les rares, dans leur zone ; les élites seulement pour un objet
+qu'aucun monstre ordinaire ne donne (cuir de diablosaure).
 Une zone vaut la somme, sur ses monstres, de « nombre d'individus × taux » : ce qu'un tour complet rapporte."""
 import csv, gzip, os, re, sys
 from collections import defaultdict
@@ -27,12 +29,14 @@ for t in re.findall(r" t = \{ (.*?) \} \}", rd("FORGEVER_Quetes", "ReputationsGu
         items |= set(f[3::2])
 
 # Monstres ordinaires de chaque zone : [monstre] -> cartes
-plain = defaultdict(set)
+plain, elite = defaultdict(set), set()
 for mp, text in re.findall(r'^  \[(\d+)\] = "(.*)",$', rd("FORGEVER", "MonstresZoneData.lua"), re.M):
     for flag, ids in re.findall(r"\|([a-z]*)\|([\d,]+)\|\d*(?:\\n|$)", text):
-        if flag == "":
+        if flag in ("", "e"):  # (les élites : seulement pour un objet qu'aucun monstre ordinaire ne donne)
             for i in ids.split(","):
                 plain[int(i)].add(int(mp))
+                if flag == "e":
+                    elite.add(int(i))
 
 rect = {}
 for r in csv.DictReader(open(os.path.join(client, "UiMapAssignment.csv"), encoding="utf-8")):
@@ -42,6 +46,7 @@ for r in csv.DictReader(open(os.path.join(client, "UiMapAssignment.csv"), encodi
 
 cols, cur, ins = {}, None, None
 tpl, spawns, loot, ref = {}, defaultdict(list), defaultdict(list), defaultdict(list)
+skin = defaultdict(list)
 for l in gzip.open(sql, "rt", encoding="utf-8", errors="replace"):
     m = re.match(r"CREATE TABLE `(\w+)`", l)
     if m:
@@ -59,18 +64,18 @@ for l in gzip.open(sql, "rt", encoding="utf-8", errors="replace"):
         ins = m[1]; l = l[m.end():]
     elif not l.startswith("("):
         continue
-    if ins in ("creature_template", "creature", "creature_loot_template", "reference_loot_template"):
+    if ins in ("creature_template", "creature", "creature_loot_template", "reference_loot_template", "skinning_loot_template"):
         for r in re.findall(r"\(((?:[^()']|'(?:[^'\\]|\\.|'')*')*)\)", l):
             f = dict(zip(cols[ins], re.findall(r"'(?:[^'\\]|\\.|'')*'|[^,]+", r)))
             if ins == "creature_template":
                 if int(f["Entry"]) in plain:
-                    tpl[int(f["Entry"])] = int(f["LootId"])
+                    tpl[int(f["Entry"])] = (int(f["LootId"]), int(f["SkinningLootId"]))
             elif ins == "creature":
                 if int(f["id"]) in plain:
                     spawns[int(f["id"])].append((int(f["map"]), float(f["position_x"]), float(f["position_y"])))
             else:
                 row = (int(f["item"]), float(f["ChanceOrQuestChance"]), int(f["groupid"]), int(f["mincountOrRef"]), int(f["maxcount"]))
-                (loot if ins == "creature_loot_template" else ref)[int(f["entry"])].append(row)
+                (loot if ins == "creature_loot_template" else skin if ins == "skinning_loot_template" else ref)[int(f["entry"])].append(row)
 
 
 def chances(rows, depth=0):
@@ -95,11 +100,13 @@ def chances(rows, depth=0):
     return out
 
 
-# [objet][carte] -> [(monstre, taux, individus, x, y)]
+# [objet][carte] -> [(monstre, taux, individus, x, y)] : sur le cadavre (zones), en le dépeçant (skins)
 zones = defaultdict(lambda: defaultdict(list))
-for npc, lootid in sorted(tpl.items()):
+skins = defaultdict(lambda: defaultdict(list))
+for npc, (lootid, skinid) in sorted(tpl.items()):
     got = {it: c for it, c in chances(loot.get(lootid, [])).items() if it in items and c >= MIN_CHANCE}
-    if not got:
+    cut = {it: c for it, c in chances(skin.get(skinid, [])).items() if it in items and c >= MIN_CHANCE} if skinid else {}
+    if not (got or cut):
         continue
     for mp in sorted(plain[npc]):
         if mp not in rect:
@@ -112,6 +119,8 @@ for npc, lootid in sorted(tpl.items()):
         px, py = min(pts, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)  # (un vrai individu, au cœur du groupe)
         for it, c in got.items():
             zones[it][mp].append((npc, min(c, 100.0), len(pts), px, py))
+        for it, c in cut.items():
+            skins[it][mp].append((npc, min(c, 100.0), len(pts), px, py))
 
 names = {}
 for path, k in (("ItemSparse.csv", 1), ("ItemSparse.frFR.csv", 0)):
@@ -135,7 +144,7 @@ out = ["local ADDON, ns = ...", "",
        "-- Où trouver un ingrédient. Généré par tools/gen_ou_trouver.py : ne pas modifier à la main.",
        "-- Sources : noms de la table ItemSparse du client (wago.tools) ; butin et lieux des monstres de classic-db de cMaNGOS",
        "-- (GPL-3.0, github.com/cmangos/classic-db : valeurs de Classic), voir NOTICE.md.",
-       "-- [objet] = « nom français|nom anglais (vide : le même)#carte=total:monstre,taux en %,individus,x,y;monstre…/carte=… »",
+       "-- [objet] = « nom français|nom anglais (vide : le même)#carte=total(e : des élites, faute de mieux):monstre,taux en %,individus,x,y;monstre…/carte=…#pareil, en dépeçant »",
        "-- (total : ce qu'un tour complet de la zone rapporte, tous ses monstres ordinaires comptés, pas seulement les trois cités)",
        "-- Les zones où le ramasser sur des monstres ordinaires, la meilleure d'abord ; sans « # » : aucune zone connue.",
        "ns.FIND = {"]
@@ -147,16 +156,21 @@ for it in sorted(items):
         stat["sans nom, écartés"] += 1
         continue
     fr, en = fr or en, en or fr
-    best = []
-    for mp, mobs in zones.get(it, {}).items():
-        score = sum(c / 100.0 * n for _, c, n, _, _ in mobs)
-        if score >= MIN_SCORE:
-            mobs = sorted(mobs, key=lambda m: (-m[1] * m[2], m[0]))[:MAX_MOBS]
-            best.append((-score, mp, mobs))
-    best.sort()
-    txt = "/".join("%d=%.1f:%s" % (mp, -sc, ";".join("%d,%s,%d,%.1f,%.1f" % (n, ("%.1f" % c).rstrip("0").rstrip("."), k, x, y) for n, c, k, x, y in mobs)) for sc, mp, mobs in best[:MAX_ZONES])
-    out.append('  [%d] = "%s|%s%s",' % (it, esc(fr), "" if en == fr else esc(en), "#" + txt if txt else ""))
-    stat["objets"] += 1; stat["avec des zones"] += bool(txt)
+    def zone_text(by_map):
+        best = []
+        # (monstres ordinaires d'abord ; les élites seulement si aucun monstre ordinaire ne le donne)
+        easy = {mp: [m for m in mobs if m[0] not in elite] for mp, mobs in by_map.items()}
+        hard = not any(easy.values())
+        for mp, mobs in (by_map if hard else easy).items():
+            score = sum(c / 100.0 * n for _, c, n, _, _ in mobs)
+            if score >= MIN_SCORE:
+                mobs = sorted(mobs, key=lambda m: (-m[1] * m[2], m[0]))[:MAX_MOBS]
+                best.append((-score, mp, mobs))
+        best.sort()
+        return "/".join("%d=%.1f%s:%s" % (mp, -sc, "e" if hard else "", ";".join("%d,%s,%d,%.1f,%.1f" % (n, ("%.1f" % c).rstrip("0").rstrip("."), k, x, y) for n, c, k, x, y in mobs)) for sc, mp, mobs in best[:MAX_ZONES])
+    txt, cut_txt = zone_text(zones.get(it, {})), zone_text(skins.get(it, {}))
+    out.append('  [%d] = "%s|%s%s",' % (it, esc(fr), "" if en == fr else esc(en), ("#" + txt + ("#" + cut_txt if cut_txt else "")) if (txt or cut_txt) else ""))
+    stat["objets"] += 1; stat["avec des zones"] += bool(txt); stat["à dépecer"] += bool(cut_txt)
     fams[family.get(it, "other")].append(it)
 out.append("}")
 out.append("-- Les familles, dans l'ordre de la page : { clé, « objet,objet… » } (classe de la table Item du client)")

@@ -274,4 +274,9 @@ end
 C_NamePlate.GetNamePlateForUnit = function() error("refusé") end
 UnitGUID = function() error("refusé") end
 check("jeu qui refuse de répondre : pas d'erreur", pcall(FireEvent, "NAME_PLATE_UNIT_ADDED", "nameplate1"))
+-- Identifiant « secret » du jeu en combat (832 erreurs relevées en jeu le 26/12/2026) : ignoré sans le lire
+issecretvalue = function(v) return v == "Creature-0-1-2-3-4619-0000000000" end
+check("identifiant secret : pas lu, pas d'erreur", ns._RepWatchNpc("Creature-0-1-2-3-4619-0000000000") == nil and ns._RepWatchNpc("Creature-0-1-2-3-4620-0000000000") == 4620)
+check("… dans l'infobulle non plus", pcall(ns._RepWatchTip, GameTooltip, { guid = "Creature-0-1-2-3-4619-0000000000" }))
+issecretvalue = nil
 if fails == 0 then print("OK réputation suivie") else print("ÉCHEC " .. fails .. " vérification(s)") end
