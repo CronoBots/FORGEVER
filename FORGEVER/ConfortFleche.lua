@@ -68,9 +68,21 @@ local function far(n1, w1, n2, w2) return math.sqrt((n1 - n2) ^ 2 + (w1 - w2) ^ 
 ---------------------------------------------------------------------------
 -- Où est une quête : l'étape que donne le jeu, sinon son repère sur la carte, sinon (à rendre) notre base
 local function questPlace(q, done)
-  local ok, m, x, y = pcall((C_QuestLog and C_QuestLog.GetNextWaypoint) or function() end, q)
-  if ok and num(m) and num(x) and num(y) then return m, x, y end
   local zone, tried = myZone(), {}
+  -- Quête à rendre dont on connaît le PNJ dans la zone où tu es (26/12/2026, « bug flèche ? » : à Orgrimmar, la flèche
+  -- annonçait 727 m pour un PNJ de la ville — l'étape que donne le jeu était sur la carte d'à côté) : lui d'abord
+  local function known()
+    local lib = done and zone and ns._QuestLib
+    local d = lib and ask(lib.mapData, zone)
+    for _, e in ipairs(d and d.ends or {}) do
+      for _, id in ipairs(e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
+    end
+  end
+  local ok, m, x, y = pcall((C_QuestLog and C_QuestLog.GetNextWaypoint) or function() end, q)
+  if ok and num(m) and num(x) and num(y) then
+    if m ~= zone then local km, kx, ky = known(); if km then return km, kx, ky end end
+    return m, x, y
+  end
   local maps = { num(ask(GetQuestUiMapID, q, true)), num(ask(GetQuestUiMapID, q)), zone }
   for i = 1, 3 do
     local map = maps[i]
@@ -81,11 +93,7 @@ local function questPlace(q, done)
       end
     end
   end
-  local lib = done and zone and ns._QuestLib
-  local d = lib and ask(lib.mapData, zone)
-  for _, e in ipairs(d and d.ends or {}) do
-    for _, id in ipairs(e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
-  end
+  return known()
 end
 local function questTarget(q, tracked)
   local done = yes(ask(C_QuestLog and C_QuestLog.ReadyForTurnIn, q)) or yes(ask(C_QuestLog and C_QuestLog.IsComplete, q))
