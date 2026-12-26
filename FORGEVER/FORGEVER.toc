@@ -16,6 +16,7 @@ SetsData.lua
 EnsemblesData.lua
 ReputationsData.lua
 ReputationsGuideData.lua
+ReputationsOuData.lua
 TalentClassesData.lua
 LooksData.lua
 ItemsData.lua

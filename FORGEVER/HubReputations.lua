@@ -153,19 +153,49 @@ local function guideRows(rows, f, st)
       parts[#parts + 1] = t[i + 1] .. " × " .. (ns.isStr(nm) and nm or "?")
     end
     local sub = table.concat(parts, ", ")
+    -- D'où vient l'objet (« Peau de yéti ? Où et comment ? », 26/12/2026) : butin ou marchand, le plus près d'abord
+    -- (pas pour un butin de tout le monde, les étoffes : citer une créature n'aiderait pas)
+    local from
+    local rawW = ns.REAGENT_WHERE and ns.REAGENT_WHERE[t[4]] or ns.REP_WHERE and ns.REP_WHERE[t[4]]
+    local wide = (tonumber(ns.isStr(rawW) and rawW:match("d(%d+):") or nil) or 0) > 40
+    if not done and not wide then
+      local okW, lines = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(t[4], 1) end)
+      local l = okW and type(lines) == "table" and lines[1]
+      if l and ns.isStr(l[2]) and l[2] ~= "" and not l.more then
+        from = l
+        sub = sub .. " · " .. (ns.isStr(l[1]) and l[1] ~= "" and (l[1] .. " : ") or "") .. l[2]
+      end
+    end
+    -- À qui on le rend : nos données (ReputationsOuData.lua), sinon celles du module Quêtes
+    local title = ns.QuestTitle and ns.QuestTitle(quest)
+    local npc = ns.REP_TURN and ns.REP_TURN[quest]
+    local okN, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+    local spot = okN and type(who) == "table" and { map = who.map, x = who.x, y = who.y, name = who.name, place = who.place } or nil
+    if not (spot and ns.isNum(spot.x) and spot.x > 0) then
+      local q = ns.QuestTurnIn and ns.QuestTurnIn(quest)
+      if q and ns.isNum(q.x) and q.x > 0 then spot = { map = q.map, x = q.x, y = q.y, name = ns.isStr(q.name) and q.name or spot and spot.name, place = spot and spot.place } end
+    end
+    if spot and ns.isStr(spot.name) and spot.name ~= "" then
+      sub = sub .. " · " .. string.format(ns.FrEn("à rendre à %s", "hand in to %s"), spot.name) .. (ns.isStr(spot.place) and (", " .. spot.place) or "")
+    elseif ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
     if again == 1 then sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
     elseif again == 0 and not done then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
-    local title = ns.QuestTitle and ns.QuestTitle(quest)
-    if ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
-    local spot = ns.QuestTurnIn and ns.QuestTurnIn(quest)
-    local go = not done and spot and ns.isNum(spot.x) and spot.x > 0
+    -- Un clic : le repère là où on le rend quand tu as ce qu'il faut dans tes sacs, sinon là où trouver l'objet
+    local turnGo = not done and spot and ns.isNum(spot.x) and spot.x > 0
+    local fromGo = from and from.way
+    local have = 0
+    if fromGo and turnGo then local okC, c = pcall(ns.OwnedCount, ns, t[4], true); have = okC and ns.isNum(c) and c or 0 end
+    local toFrom = fromGo and not (turnGo and have >= (tonumber(t[5]) or 1))
+    local go = toFrom or turnGo
     rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, done = done or nil,
       right = done and ns.FrEn("Déjà fait", "Already done") or ("+" .. ns.BigNum(pts)), rightColor = done and GREY or { 0.35, 1, 0.45 },
       titleColor = done and GREY or nil,
-      right2 = go and ns.Tr("Repère") or "", tip = go and "Clic : un repère là où on le rend" or nil,
+      right2 = go and ns.Tr("Repère") or "",
+      tip = toFrom and "Clic : un repère là où le trouver" or turnGo and "Clic : un repère là où on le rend" or nil,
       onClick = go and function()
-        local who = ns.isStr(spot.name) and spot.name or (ns.isStr(title) and title or "")
-        if ns.GoTo(spot.map, spot.x, spot.y, who) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), who)) end
+        local w = toFrom and from.way or spot
+        local label = ns.isStr(w.name) and w.name or (ns.isStr(title) and title or "")
+        if ns.GoTo(w.map, w.x, w.y, label) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), label)) end
       end or nil }
   end
   for _, k in ipairs(g.k or {}) do

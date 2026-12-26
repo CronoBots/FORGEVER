@@ -1217,6 +1217,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Clic : un rang de plus. Clic droit : un rang de moins. Ton plan est gardé pour chaque famille."] = "Click: one more rank. Right-click: one less. Your plan is kept for each family.",
   ["Clic : un repère chez son donneur"] = "Click: a pin on the quest giver",
   ["Clic : un repère et ses lieux sur la carte"] = "Click: a pin and its spots on the map",
+  ["Clic : un repère là où le trouver"] = "Click: a pin where to find it",
   ["Clic : un repère là où on le rend"] = "Click: a pin where you hand it in",
   ["Clic : un repère sur la carte"] = "Click: a pin on the map",
   ["Clic : un repère sur la carte · Clic droit : le marquer rapporté"] = "Click: a marker on the map · Right-click: mark it turned in",

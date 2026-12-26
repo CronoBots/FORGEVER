@@ -65,7 +65,8 @@ ns._FactionProgress = realP
 
 -- La page : Orgrimmar ouverte
 local realTurn, realTitle = ns.QuestTurnIn, ns.QuestTitle
-ns.QuestTurnIn = function(q) return { map = 1454, x = 63.2, y = 51.0, name = "Rashona Brisepaille" } end
+local realTurnStub = function(q) return { map = 1454, x = 63.2, y = 51.0, name = "Rashona Brisepaille" } end
+ns.QuestTurnIn = realTurnStub
 ns.QuestTitle = function(q) return "Don de laine" end
 ns._RepsView.open, ns._RepsView.kind = 76, nil
 ns:ShowHub("reps"); RunTimers()
@@ -77,8 +78,9 @@ check("… sans « 0 récompense »", row and row.right2 == "", row and row.righ
 local q = byKey["repq:76"]
 check("ouverte : ses quêtes, et où elles sont", q and q.title:find(tostring(G[76].n), 1, true) and q.sub:find("Surtout", 1, true), q and q.sub)
 local t = byKey["rept:76:" .. wool[1]]
-check("… le don de laine : l'objet, « × 60 », une seule fois, les points", t and t.id == 2592 and t.sub:find("× 60", 1, true) and t.sub:find("une seule fois", 1, true)
-  and t.sub:find("Don de laine", 1, true) and t.right == "+" .. wool[2], t and (t.sub .. " / " .. tostring(t.right)))
+check("… le don de laine : l'objet, « × 60 », une seule fois, à qui le rendre, les points", t and t.id == 2592 and t.sub:find("× 60", 1, true) and t.sub:find("une seule fois", 1, true)
+  and t.sub:find("à rendre à Rashona", 1, true) and t.right == "+" .. wool[2], t and (t.sub .. " / " .. tostring(t.right)))
+check("… une étoffe tombe partout : pas de « Butin » sur une créature au hasard", t and not t.sub:find("Butin", 1, true), t and t.sub)
 local ta = byKey["rept:76:" .. again[1]]
 check("… l'étoffe runique : « à refaire autant que tu veux »", ta and ta.sub:find("à refaire autant que tu veux", 1, true) ~= nil, ta and ta.sub)
 local went
@@ -86,8 +88,7 @@ local realGo, realNotice = ns.GoTo, ns.Notice
 ns.GoTo = function(map, x, y, who) went = { map, x, y, who }; return true end
 ns.Notice = function() end
 t.onClick()
-check("un clic : le repère là où on le rend", went and went[1] == 1454 and went[2] == 63.2 and went[4] == "Rashona Brisepaille", went and went[4])
-ns.GoTo, ns.Notice = realGo, realNotice
+check("un clic : le repère là où on le rend (nos données)", went and went[1] == 1454 and went[4] == ns.RecipeNpc(ns.REP_TURN[wool[1]]).name and t.tip:find("rend", 1, true), went and went[4])
 -- Déjà rendu (le jeu le sait) : en gris, « Déjà fait », sans repère, après ce qu'il reste à apporter
 do
   local realC = C_QuestLog.IsQuestFlaggedCompleted
@@ -113,10 +114,49 @@ do
   C_QuestLog.IsQuestFlaggedCompleted = realC
   ns:ShowHub("reps"); RunTimers()
 end
--- Sans le module Quêtes : pas de repère, pas d'erreur
+-- Sans le module Quêtes : le repère reste (le PNJ est dans nos données)
 ns.QuestTurnIn = nil
 ns:ShowHub("reps"); RunTimers()
-for _, d in ipairs(hub.list) do if d.key == "rept:76:" .. wool[1] then check("sans le module Quêtes : la ligne reste, sans clic", d.onClick == nil and d.right2 == "") end end
+for _, d in ipairs(hub.list) do if d.key == "rept:76:" .. wool[1] then check("sans le module Quêtes : la ligne garde son repère", d.onClick ~= nil and d.right2 ~= "") end end
+-- PNJ absent de nos données : le lieu du module Quêtes ; ni l'un ni l'autre : le nom de la quête, sans clic
+do
+  local keep = ns.REP_TURN[wool[1]]
+  ns.REP_TURN[wool[1]] = nil
+  ns.QuestTurnIn = realTurnStub
+  ns:ShowHub("reps"); RunTimers()
+  for _, d in ipairs(hub.list) do
+    if d.key == "rept:76:" .. wool[1] then
+      went = nil; d.onClick()
+      check("PNJ inconnu de nos données : celui du module Quêtes", d.sub:find("Rashona Brisepaille", 1, true) and went and went[2] == 63.2, d.sub)
+    end
+  end
+  ns.QuestTurnIn = nil
+  ns:ShowHub("reps"); RunTimers()
+  for _, d in ipairs(hub.list) do
+    if d.key == "rept:76:" .. wool[1] then check("ni l'un ni l'autre : le nom de la quête, sans clic", d.sub:find("« Don de laine »", 1, true) and d.onClick == nil and d.right2 == "", d.sub) end
+  end
+  ns.REP_TURN[wool[1]] = keep
+end
+-- « Peau de yéti ? Où et comment ? » (26/12/2026) : d'où vient l'objet, à qui le rendre, et le bon repère
+do
+  ns._RepsView.open = 81
+  ns:ShowHub("reps"); RunTimers()
+  local y
+  for _, d in ipairs(hub.list) do if d.key == "rept:81:7738" then y = d end end
+  check("peau de yéti : son butin et à qui la rendre", y and y.sub:find("Butin", 1, true) and y.sub:find("à rendre à Jangdor", 1, true) and y.right2 ~= "", y and y.sub)
+  went = nil; y.onClick()
+  local turn = ns.RecipeNpc(ns.REP_TURN[7738])
+  check("… pas dans tes sacs : le repère là où la trouver", went and y.tip:find("trouver", 1, true) and went[4] ~= turn.name, went and went[4])
+  local realCount = ns.OwnedCount
+  ns.OwnedCount = function(_, id) return id == 18972 and 1 or 0 end
+  ns:ShowHub("reps"); RunTimers()
+  for _, d in ipairs(hub.list) do if d.key == "rept:81:7738" then y = d end end
+  went = nil; y.onClick()
+  check("… dans tes sacs : le repère là où la rendre", went and y.tip:find("rend", 1, true) and went[4] == turn.name and went[2] == turn.x, went and went[4])
+  ns.OwnedCount = realCount
+  ns._RepsView.open = 76
+end
+ns.GoTo, ns.Notice = realGo, realNotice
 ns.QuestTurnIn, ns.QuestTitle = realTurn, realTitle
 
 -- Monstres : jusqu'à quel rang, et « plus pour toi » une fois ce rang passé

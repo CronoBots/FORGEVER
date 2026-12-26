@@ -426,7 +426,8 @@ local function placeName(area, map)
 end
 function ns.RecipeNpc(id)
   id = tonumber(id)
-  local raw = id and (ns.REAGENT_NPCS and ns.REAGENT_NPCS[id] or ns.RECIPE_NPCS and ns.RECIPE_NPCS[id]) -- (composants : ComposantsData.lua, avec le camp des vendeurs)
+  local raw = id and (ns.REAGENT_NPCS and ns.REAGENT_NPCS[id] or ns.RECIPE_NPCS and ns.RECIPE_NPCS[id] -- (composants : ComposantsData.lua, avec le camp des vendeurs)
+    or ns.REP_NPCS and ns.REP_NPCS[id]) -- (guide des réputations : ReputationsOuData.lua)
   if not raw then return nil end
   local n = npcs[id]
   if not n then
@@ -513,7 +514,7 @@ end
 -- réelle, sur ton continent) ; « stock limité » quand le marchand n'en a que quelques-uns ; une créature de donjon mène
 -- à l'entrée du donjon. Puis les herbes et filons (zones) et le désenchantement.
 function ns.ReagentWhere(id, max, all)
-  local raw = id and ns.REAGENT_WHERE and ns.REAGENT_WHERE[id]
+  local raw = id and (ns.REAGENT_WHERE and ns.REAGENT_WHERE[id] or ns.REP_WHERE and ns.REP_WHERE[id]) -- (apports des réputations : ReputationsOuData.lua)
   local gather = id and ns.GatherZones(id)
   local dis = id and ns.DisenchantSources(id)
   if not (raw or gather or dis) then return nil end
