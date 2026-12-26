@@ -1,3 +1,7 @@
+-- 26/12/2026, « un écran d'accueil interactif beaucoup plus immersif », choix « Le parcours du jour » : à droite du
+-- personnage, la journée dans l'ordre, étape par étape (ns._HomeJourney) ; une étape faite se coche et la barre avance.
+-- Les six cartes « Que veux-tu faire ? » s'en vont (le menu du haut mène aux mêmes pages) : seules les pages épinglées
+-- gardent un raccourci. Les plus gros gains : une rangée d'objets à survoler, en bas.
 -- FORGEVER — Mon personnage : l'accueil (21/12/2026, choix « Ton héros », puis « Accueil avec raccourcis » : « tout doit
 -- être facile à trouver et comprendre ») : ton personnage en 3D et sa progression à gauche ; à droite « Que veux-tu
 -- faire ? », la recherche et six grandes cartes nommées par ce qu'on veut faire (seulement les modules activés) ; en
@@ -9,9 +13,13 @@ if setfenv then setfenv(1, ns.HubEnv) end
 
 local GAP = 14 -- entre deux cartes
 local PADC = 16 -- marge intérieure d'une carte
-local HERO_W, HEAD_H, CARD_H, COLS = 390, 48, 96, 3 -- (personnage élargi le 22/12/2026, « on peut élargir la partie avec le personnage » : 320 avant)
+local HERO_W, HEAD_H, CARD_H, COLS = 460, 48, 96, 3 -- (personnage : 320, puis 390 le 22/12/2026, 460 avec le parcours du jour du 26/12/2026)
 local LINE = 48 -- hauteur d'une ligne
 local CLASS_H = 54 -- hauteur d'une case « Ta classe »
+local PIN_H = 40 -- hauteur d'un raccourci de page épinglée
+local STEP_H, DONE_H, STEP_TOP, NODE_X = 46, 28, 58, 18 -- parcours : étape à faire, étape faite, haut de la liste, place du fil
+local GAIN_H, TILE, TILE_W, TILE_GAP = 122, 44, 58, 8 -- gains : hauteur de la carte, icône, largeur d'une case, écart
+local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local ICON = "Interface\\Icons\\"
 local WARN, BAD, GOOD = { 1, 0.62, 0.3 }, { 1, 0.42, 0.38 }, { 0.36, 0.9, 0.48 }
 
@@ -181,6 +189,34 @@ local function todoRows()
 end
 ns._HomeTodo = todoRows -- (tests)
 
+-- Le parcours du jour : les étapes à faire (todoRows, la première est « la suivante »), et celles qu'on a vues aujourd'hui
+-- et qui n'y sont plus : faites. Retenu par personnage, pour la journée seulement (ns.db.homeDay).
+local function journey()
+  local todo = todoRows()
+  if type(ns.db.homeDay) ~= "table" then ns.db.homeDay = {} end
+  local who, day = ns.charKey or "?", date("%Y-%m-%d")
+  local st = ns.db.homeDay[who]
+  if type(st) ~= "table" or st.d ~= day or type(st.seen) ~= "table" then st = { d = day, seen = {}, n = 0 }; ns.db.homeDay[who] = st end
+  local now = {}
+  for i, d in ipairs(todo) do
+    now[d.key] = true
+    local e = st.seen[d.key]
+    if type(e) ~= "table" then st.n = (tonumber(st.n) or 0) + 1; e = { at = st.n }; st.seen[d.key] = e end
+    e.t, e.i, e.done = d.title, d.icon, nil
+    d.next = i == 1 or nil
+  end
+  local done = {}
+  for k, e in pairs(st.seen) do
+    if type(e) == "table" and not now[k] and ns.isStr(e.t) then
+      e.done = tonumber(e.done) or time()
+      done[#done + 1] = { key = k, title = e.t, icon = e.i, done = true, at = e.done, col = 2 }
+    end
+  end
+  table.sort(done, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.key < b.key end)
+  return todo, done
+end
+ns._HomeJourney = journey -- (tests)
+
 -- Objets à aller chercher : partout, ou là où tu es
 local function gainRows(here)
   local out, src = {}, nil
@@ -224,6 +260,15 @@ local function wantCards()
   for i = #out, MAX_CARDS + 1, -1 do out[i] = nil end
   return out
 end
+-- Sur la page : seulement les pages que le joueur a épinglées (les autres cartes : le menu du haut y mène déjà)
+local function pinCards()
+  local out = {}
+  for _, c in ipairs(wantCards()) do
+    for _, p in ipairs(HX.pins and HX.pins() or {}) do if p.key == c.page then out[#out + 1] = c; break end end
+  end
+  return out
+end
+ns._HomePins = pinCards -- (tests)
 function wantAuto()
   local out = {}
   local function add(page, title, value, hint, icon, color)
@@ -467,46 +512,49 @@ local function build(v)
     h.days[i] = d
   end
 
-  v.ask = ns.UIText(v, "title"); v.ask:SetPoint("TOPLEFT", HERO_W + GAP + 2, -10); v.ask:SetText("Que veux-tu faire ?")
+  v.ask = ns.UIText(v, "title"); v.ask:SetPoint("TOPLEFT", HERO_W + GAP + 2, -10); v.ask:SetText(ns.FrEn("Ta journée", "Your day"))
   -- Place de la recherche de la fenêtre, sur cette page (ns._PlaceSearch)
   v.find = CreateFrame("Frame", nil, v); v.find:SetSize(400, 36); v.find:SetPoint("TOPRIGHT", 0, -2)
-  v.todo = card(v, "Ton plan du jour")
-  v.todo.idea = makeButton(v.todo, "Une idée pour FORGEVER ?", 200, 26, function() ns:ShowIdea() end, "ghost")
-  v.todo.idea:SetPoint("BOTTOMLEFT", PADC - 8, 8)
+  -- Le parcours : sa barre d'avancement sous le titre, puis les étapes (stepRow, plus bas)
+  v.todo = card(v, ns.FrEn("Ton parcours du jour", "Your path for today"))
+  local c = v.todo
+  c.track = c:CreateTexture(nil, "ARTWORK", nil, 0); c.track:SetTexture(WHITE); c.track:SetHeight(4)
+  c.track:SetPoint("TOPLEFT", PADC, -42); c.track:SetPoint("TOPRIGHT", -PADC, -42)
+  c.fill = c:CreateTexture(nil, "ARTWORK", nil, 1); c.fill:SetTexture(WHITE); c.fill:SetHeight(4); c.fill:SetPoint("LEFT", c.track, "LEFT")
+  c.empty:ClearAllPoints(); c.empty:SetPoint("TOPLEFT", PADC, -62); c.empty:SetPoint("RIGHT", -PADC, 0)
+  c.idea = makeButton(c, "Une idée pour FORGEVER ?", 200, 26, function() ns:ShowIdea() end, "ghost")
+  c.idea:SetPoint("BOTTOMLEFT", PADC - 8, 8)
+  -- Tes plus gros gains : une rangée d'objets (gainTile, plus bas)
   v.gain = card(v, "Tes plus gros gains")
   -- Partout, ou dans la zone où tu es (seulement s'il y a quelque chose à y prendre)
   v.gain.where = {}
   for i, l in ipairs({ "Partout", "Ici" }) do
     local b = makeButton(v.gain, l, 70, 24, function() hub.homeHere = i == 2; ns:ShowHub("home") end, "seg")
-    b:SetPoint("TOPRIGHT", -PADC - (2 - i) * 72, -10); v.gain.where[i] = b
+    b:SetPoint("TOPRIGHT", -PADC - (2 - i) * 72 - 190, -10); v.gain.where[i] = b
   end
   v.gain.where[2].tip = "Ce que tu peux trouver dans la zone où tu es."
   v.gain.all = makeButton(v.gain, "Toutes les améliorations", 180, 26, function() ns:ShowHub("upgrades") end, "ghost")
-  v.gain.all:SetPoint("BOTTOMRIGHT", -PADC + 8, 8)
+  v.gain.all:SetPoint("TOPRIGHT", -PADC + 8, -9)
+  v.gain.empty:ClearAllPoints(); v.gain.empty:SetPoint("TOPLEFT", PADC, -50); v.gain.empty:SetPoint("RIGHT", -PADC, 0)
 
+  -- Pages épinglées : un raccourci chacune, sur une rangée
   v.want = {}
   for i = 1, MAX_CARDS do
-    local b = CreateFrame("Button", nil, v); b:SetHeight(CARD_H)
+    local b = CreateFrame("Button", nil, v); b:SetHeight(PIN_H)
     b.box = box(b, "BACKGROUND", 8)
-    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetTexture(WHITE); b.edge:SetSize(42, 42); b.edge:SetPoint("LEFT", 12, 0)
-    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(40, 40); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.title = ns.UIText(b, "section"); b.title:SetPoint("TOPLEFT", b.edge, "TOPRIGHT", 10, 8); b.title:SetPoint("RIGHT", -6, 0); b.title:SetWordWrap(false)
-    b.value = ns.UIText(b, "body"); b.value:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5); b.value:SetPoint("RIGHT", -6, 0); b.value:SetWordWrap(false)
-    b.hint = ns.UIText(b, "meta"); b.hint:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -4); b.hint:SetPoint("RIGHT", -6, 0); b.hint:SetWordWrap(true); pcall(b.hint.SetMaxLines, b.hint, 2); pcall(b.hint.SetSpacing, b.hint, 2)
-    for _, t in ipairs({ b.title, b.value, b.hint }) do t:SetJustifyH("LEFT") end
-    function b:Paint()
-      self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border)
-      self.edge:SetVertexColor(rgb(self.hover and accent() or skin().border))
-    end
-    -- (textes coupés par une petite carte : entiers au survol)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(24, 24); b.icon:SetPoint("LEFT", 8, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.title = ns.UIText(b, "body"); b.title:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.title:SetPoint("RIGHT", -6, 0); b.title:SetWordWrap(false); b.title:SetJustifyH("LEFT")
+    function b:Paint() self.box:SetColors(self.hover and skin().hover or ns._Tones().well, self.hover and accent() or skin().border) end
     b:SetScript("OnEnter", function(self)
+      local d = rawget(self, "d")
+      if type(d) ~= "table" then return end
       self.hover = true; self:Paint()
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      ns.TrAdd(GameTooltip, self.d.title, 1, 0.82, 0); ns.TrAdd(GameTooltip, self.d.value, 1, 1, 1); ns.TrAdd(GameTooltip, self.d.hint, 0.7, 0.72, 0.78)
+      ns.TrAdd(GameTooltip, d.title, 1, 0.82, 0); ns.TrAdd(GameTooltip, d.value, 1, 1, 1); ns.TrAdd(GameTooltip, d.hint, 0.7, 0.72, 0.78)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); GameTooltip:Hide() end)
-    b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.page then ns:ShowHub(self.page) end end)
+    b:SetScript("OnClick", function(self) GameTooltip:Hide(); local page = rawget(self, "page"); if ns.isStr(page) then ns:ShowHub(page) end end)
     v.want[i] = b
   end
   -- Ta classe : une rangée de petites cases sous les cartes
@@ -534,19 +582,144 @@ local function build(v)
   end
 end
 
--- Lignes d'une carte (les mêmes que celles des listes) ; rend combien tiennent
-local function fill(c, list, h, foot) -- (foot : place gardée sous la dernière ligne)
-  local n = math.max(0, math.min(#list, math.floor((h - 44 - (foot or 10)) / LINE)))
-  for i = 1, math.max(n, #c.rows) do
-    local r = c.rows[i]
-    if i <= n then
-      if not r then
-        r = makeRow(c); c.rows[i] = r
-        r:SetHeight(LINE - 2); r:SetPoint("TOPLEFT", 8, -42 - (i - 1) * LINE); r:SetPoint("RIGHT", -8, 0)
-      end
+-- Une étape du parcours : le fil et son repère à gauche, l'icône, le titre et le détail, la valeur à droite ; l'étape
+-- suivante a son bouton « J'y vais ». Toute la ligne se clique.
+local function stepRow(c)
+  local r = CreateFrame("Button", nil, c)
+  r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetTexture(WHITE); r.bg:SetAllPoints(); r.bg:Hide()
+  r.line = r:CreateTexture(nil, "ARTWORK", nil, 0); r.line:SetTexture(WHITE); r.line:SetWidth(2)
+  r.line:SetPoint("TOP", r, "TOPLEFT", NODE_X, 0); r.line:SetPoint("BOTTOM", r, "BOTTOMLEFT", NODE_X, 0)
+  r.node = r:CreateTexture(nil, "ARTWORK", nil, 2); r.node:SetTexture(WHITE); r.node:SetSize(12, 12); r.node:SetPoint("CENTER", r, "LEFT", NODE_X, 0)
+  r.core = r:CreateTexture(nil, "ARTWORK", nil, 3); r.core:SetTexture(WHITE); r.core:SetSize(8, 8); r.core:SetPoint("CENTER", r.node)
+  r.check = r:CreateTexture(nil, "ARTWORK", nil, 4); r.check:SetTexture(CHECK); r.check:SetSize(16, 16); r.check:SetPoint("CENTER", r.node)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetPoint("LEFT", NODE_X + 22, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.go = makeButton(r, "", 96, 28, nil, "primary"); r.go:SetPoint("RIGHT", -8, 0)
+  r.right = ns.UIText(r, "body"); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
+  r.name = ns.UIText(r, "section"); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+  r.sub = ns.UIText(r, "meta"); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
+  r:SetScript("OnEnter", function(self)
+    local d = self.data
+    if not d then return end
+    if d.onClick then self.bg:SetVertexColor(rgb(skin().hover)); self.bg:Show() end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    ns.TrAdd(GameTooltip, d.title, 1, 0.82, 0)
+    if d.done then ns.TrAdd(GameTooltip, ns.FrEn("Fait aujourd'hui.", "Done today."), 0.36, 0.9, 0.48)
+    else
+      if (d.sub or "") ~= "" then ns.TrAdd(GameTooltip, d.sub, 1, 1, 1) end
+      if d.onClick then ns.TrAdd(GameTooltip, ns.FrEn("Clic : y aller", "Click: go there"), 0.7, 0.72, 0.78) end
+    end
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function(self) self.bg:Hide(); GameTooltip:Hide() end)
+  r:SetScript("OnClick", function(self) GameTooltip:Hide(); local d = self.data; if d and d.onClick then d.onClick() end end)
+  return r
+end
+local function paintStep(r, d, first, last)
+  local s, a, t = skin(), accent(), ns._Tones()
+  r.data = d
+  r.bg:Hide()
+  r.line:ClearAllPoints()
+  r.line:SetPoint("TOP", r, first and "LEFT" or "TOPLEFT", NODE_X, 0); r.line:SetPoint("BOTTOM", r, last and "LEFT" or "BOTTOMLEFT", NODE_X, 0)
+  r.line:SetShown(not (first and last))
+  r.line:SetVertexColor(rgb(d.done and GOOD or s.border, d.done and 0.55 or 1))
+  r.check:SetShown(d.done and true or false)
+  r.node:SetShown(not d.done); r.core:SetShown(not d.done)
+  r.node:SetVertexColor(rgb(d.next and a or s.border)); r.core:SetVertexColor(rgb(d.next and a or t.well))
+  local size = d.done and 18 or 30
+  r.icon:SetSize(size, size); r.icon:SetTexture(d.icon); r.icon:SetDesaturated(d.done and true or false); r.icon:SetAlpha(d.done and 0.55 or 1)
+  r.name:ClearAllPoints(); r.sub:ClearAllPoints(); r.right:ClearAllPoints()
+  local left = NODE_X + 22 + size + 10
+  if d.done then
+    r.name:SetPoint("LEFT", left, 0); r.name:SetPoint("RIGHT", -80, 0)
+    r.sub:Hide(); r.go:Hide()
+    r.right:SetPoint("RIGHT", -12, 0); r.right:SetText(ns.FrEn("fait", "done")); r.right:SetTextColor(rgb(GOOD)); r.right:Show()
+    r.name:SetTextColor(rgb(t.label))
+  else
+    local go = d.next and d.onClick and true or false
+    r.go:SetShown(go)
+    if go then r.go:SetLabel(ns.FrEn("J'y vais", "Go")); r.go:SetScript("OnClick", function() GameTooltip:Hide(); d.onClick() end); r.go:Restyle() end
+    -- (« Voir » n'apprend rien : la ligne se clique ; une vraie valeur — un pourcentage, un délai — reste affichée)
+    local value = d.right ~= "Voir" and d.right or nil
+    r.right:SetShown(value ~= nil); r.right:SetText(value or "")
+    if value then
+      r.right:SetPoint("RIGHT", go and -114 or -12, 0); r.right:SetText(value)
+      r.right:SetTextColor(rgb(d.rightColor == "accent" and a or type(d.rightColor) == "table" and d.rightColor or s.text))
+    end
+    local pad = (go and 114 or 12) + (value and 96 or 0)
+    r.name:SetPoint("TOPLEFT", left, -7); r.name:SetPoint("RIGHT", -pad, 0)
+    r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", -pad, 0)
+    r.sub:SetText(d.sub or ""); r.sub:SetTextColor(rgb(t.label)); r.sub:Show()
+    r.name:SetTextColor(rgb(s.text))
+  end
+  r.name:SetText(d.title or "")
+  r:Show()
+end
+-- Les étapes dans la carte : celles à faire d'abord servies (elles comptent le plus), les faites au-dessus dans la place
+-- qui reste, les plus récentes ; rend ce qui est montré
+local function fillJourney(c, todo, done, h)
+  local room = h - STEP_TOP - 40
+  local np = math.max(0, math.min(#todo, math.floor(room / STEP_H)))
+  local nd = math.max(0, math.min(#done, math.floor((room - np * STEP_H) / DONE_H)))
+  local list = {}
+  for i = #done - nd + 1, #done do list[#list + 1] = done[i] end
+  for i = 1, np do list[#list + 1] = todo[i] end
+  local y = STEP_TOP
+  for i = 1, math.max(#list, #c.rows) do
+    local r, d = c.rows[i], list[i]
+    if d then
+      if not r then r = stepRow(c); c.rows[i] = r end
+      local rh = d.done and DONE_H or STEP_H
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -y); r:SetPoint("RIGHT", -6, 0); r:SetHeight(rh)
       r.at = i
-      fillRow(r, list[i])
-    elseif r then r:Hide() end
+      paintStep(r, d, i == 1, i == #list)
+      y = y + rh
+    elseif r then r.data = nil; r:Hide() end
+  end
+  return np, nd
+end
+
+-- Un gain : l'icône de l'objet dans la couleur de sa qualité, ce qu'il t'apporte dessous ; l'infobulle du jeu au survol
+local function tileIcon(b)
+  local id = b.data and b.data.id
+  local okI, icon = pcall(function() return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) end)
+  b.icon:SetTexture(okI and icon or (ICON .. "INV_Misc_QuestionMark"))
+  local okQ, q = pcall(function() return C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id) end)
+  local col = okQ and ns.isNum(q) and type(ITEM_QUALITY_COLORS) == "table" and ITEM_QUALITY_COLORS[q] or nil
+  if type(col) == "table" and ns.isNum(col.r) then b.edge:SetVertexColor(col.r, col.g, col.b) else b.edge:SetVertexColor(rgb(skin().border)) end
+end
+local function gainTile(c)
+  local b = CreateFrame("Button", nil, c); b:SetSize(TILE_W, TILE + 20)
+  b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetTexture(WHITE); b.edge:SetSize(TILE + 2, TILE + 2); b.edge:SetPoint("TOP", 0, 0)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(TILE, TILE); b.icon:SetPoint("CENTER", b.edge); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.glow = b:CreateTexture(nil, "ARTWORK", nil, 2); b.glow:SetTexture(WHITE); b.glow:SetAllPoints(b.icon); b.glow:SetVertexColor(1, 1, 1, 0.14); b.glow:Hide()
+  b.right = ns.UIText(b, "body"); b.right:SetPoint("TOP", b.edge, "BOTTOM", 0, -4)
+  b.name = ns.UIText(b, "meta"); b.name:Hide() -- (le nom : dans l'infobulle)
+  b:SetScript("OnEnter", function(self)
+    local d = self.data
+    if not d then return end
+    self.glow:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. d.id) then GameTooltip:SetText(itemName(d.id) or "") end
+    if (d.sub or "") ~= "" then ns.TrAdd(GameTooltip, d.sub, 0.7, 0.72, 0.78) end
+    ns.TrAdd(GameTooltip, ns.FrEn("Clic : où l'obtenir", "Click: where to get it"), 0.7, 0.72, 0.78)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.data and self.data.onClick then self.data.onClick() end end)
+  return b
+end
+local function fillGains(c, list, w)
+  local n = math.max(0, math.min(#list, math.floor((w - 2 * PADC + TILE_GAP) / (TILE_W + TILE_GAP))))
+  for i = 1, math.max(n, #c.rows) do
+    local b = c.rows[i]
+    if i <= n then
+      if not b then b = gainTile(c); c.rows[i] = b; b:SetPoint("TOPLEFT", PADC + (i - 1) * (TILE_W + TILE_GAP), -44) end
+      b.data = list[i]
+      b.name:SetText(itemName(list[i].id) or "")
+      b.right:SetText(list[i].right or ""); b.right:SetTextColor(rgb(GOOD))
+      tileIcon(b)
+      b:Show()
+    elseif b then b.data = nil; b:Hide() end
   end
   return n
 end
@@ -555,7 +728,7 @@ end
 function ns._HomeRefill()
   local v = hub.homeView
   if not (v and v:IsShown()) then return end
-  for _, r in ipairs(v.gain.rows) do if r:IsShown() and r.data then fillRow(r, r.data) end end
+  for _, b in ipairs(v.gain.rows) do if b:IsShown() and b.data then b.name:SetText(itemName(b.data.id) or ""); tileIcon(b) end end
 end
 
 ---------------------------------------------------------------------------
@@ -619,30 +792,45 @@ PAGE_FUNCS.home = function()
   h.act:Restyle()
   pose(h, math.max(300, H))
 
-  -- « Que veux-tu faire ? »
+  -- À droite : les pages épinglées s'il y en a, le parcours du jour, ta classe, puis les gains en bas
   local x, right = HERO_W + GAP, BODY_W - HERO_W - GAP
   v.ask:SetTextColor(rgb(s.text))
-  local cards = wantCards()
-  local w = (right - (COLS - 1) * GAP) / COLS
+  local y = HEAD_H
+  local pins = pinCards()
+  local pw = #pins > 0 and math.min(230, (right - (#pins - 1) * GAP) / #pins) or 0
   for i, b in ipairs(v.want) do
-    local d = cards[i]
+    local d = pins[i]
     b:SetShown(d ~= nil)
     if d then
       b.d, b.page, b.hover = d, d.page, false
-      local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x + col * (w + GAP), -HEAD_H - row * (CARD_H + GAP)); b:SetWidth(w)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x + (i - 1) * (pw + GAP), -y); b:SetWidth(pw)
       b.icon:SetTexture(d.icon)
       b.title:SetText(d.title); b.title:SetTextColor(rgb(s.text))
-      b.value:SetText(d.value); b.value:SetTextColor(rgb(d.color or a))
-      b.hint:SetText(d.hint); b.hint:SetTextColor(rgb(t.label))
       b:Paint()
     end
   end
+  if #pins > 0 then y = y + PIN_H + GAP end
+  local up = ns.PageOn("upgrades")
+  local low = up and GAIN_H + GAP or 0
+  -- Ta classe (pas dans une fenêtre trop basse : le parcours passe d'abord)
+  local cls = ns:ConfortOn("homeClass") and H - y - low - CLASS_H - GAP >= 240 and classCells() or {}
+  if #cls > 0 then low = low + CLASS_H + GAP end
+  local hJ = math.max(120, H - y - low)
+  local todo, done = journey()
+  local c = v.todo
+  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(right, hJ)
+  c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text))
+  local total = #todo + #done
+  c.note:SetText(total == 0 and "" or #todo == 0 and ns.FrEn("Journée bouclée", "Day complete")
+    or string.format(ns.FrEn(#done > 1 and "%d sur %d faites" or "%d sur %d faite", "%d of %d done"), #done, total))
+  c.note:SetTextColor(rgb(#todo == 0 and total > 0 and GOOD or t.label))
+  c.track:SetShown(total > 0); c.fill:SetShown(total > 0)
+  c.track:SetVertexColor(1, 1, 1, 0.14); c.fill:SetVertexColor(rgb(#todo == 0 and GOOD or a))
+  ns.Motion.Width(c.fill, math.max(2, (total > 0 and #done / total or 0) * (right - 2 * PADC)))
+  fillJourney(c, todo, done, hJ); c.idea:Restyle()
+  c.empty:SetShown(total == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
+  y = y + hJ + GAP
 
-  -- En dessous, côte à côte : à faire, et les gains (« Améliorations » éteint : à faire prend toute la largeur)
-  local y = HEAD_H + math.ceil(#cards / COLS) * (CARD_H + GAP)
-  -- Ta classe (pas dans une fenêtre trop basse : les listes d'en dessous passent d'abord)
-  local cls = ns:ConfortOn("homeClass") and H - y - CLASS_H - GAP >= 180 and classCells() or {}
   local cw = #cls > 0 and (right - (#cls - 1) * GAP) / #cls or 0
   for i, b in ipairs(v.class) do
     local d = cls[i]
@@ -657,25 +845,16 @@ PAGE_FUNCS.home = function()
     end
   end
   if #cls > 0 then y = y + CLASS_H + GAP end
-  local up = ns.PageOn("upgrades")
-  -- (les gains, aux noms longs, ont un peu plus de place que le plan du jour)
-  local hB, half = H - y, up and math.floor((right - GAP) * 0.45) or right
-  local todo = todoRows()
-  local c = v.todo
-  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(half, hB)
-  c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
-  fill(c, todo, hB, 40); c.idea:Restyle()
-  c.empty:SetShown(#todo == 0); c.empty:SetText("Rien d'urgent : ton équipement, tes sacs et tes sorts sont à jour."); c.empty:SetTextColor(rgb(t.label))
 
-  -- Tes plus gros gains
+  -- Tes plus gros gains : une rangée d'objets
   local here = up and gainRows(true) or {}
   local useHere = hub.homeHere and #here > 0
   local gains = useHere and here or up and gainRows(false) or {}
   c = v.gain; c:SetShown(up)
-  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x + half + GAP, -y); c:SetSize(right - half - GAP, hB)
+  c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -y); c:SetSize(right, GAIN_H)
   c.box:SetColors(t.well, s.border); c.title:SetTextColor(rgb(s.text)); c.note:SetText("")
   for i, b in ipairs(c.where) do b:SetShown(#here > 0); b:SetActive((i == 2) == (useHere and true or false)) end
-  fill(c, gains, hB, 40)
+  fillGains(c, gains, right)
   -- (« Bravo » seulement au niveau 60 et sans emplacement vide : sinon l'addon n'a simplement rien à proposer)
   local bare, worn = (UnitLevel("player") or 60) < 60, ns:Equipped().links or {}
   for slot = 1, 16 do if slot ~= 4 and not worn[slot] then bare = true end end
