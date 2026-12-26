@@ -90,9 +90,9 @@ check("… placé selon la carte", math.abs(l1.from[1] - dev[1].pieces[1][1] / 1
 local cols = {}
 for _, l in ipairs(ns._PathLines) do if l._shown then cols[l.col] = true end end
 check("… une couleur par individu", cols[1] and cols[2] and cols[3] and not cols[4])
-check("… son nom une fois, au départ", shownTags() == 1 and ns._PathTags[1].label == "Diablosaure")
+check("… son nom au départ de chaque ronde", shownTags() == 3 and ns._PathTags[1].label == "Diablosaure" and ns._PathTags[3].label == "Diablosaure", shownTags())
 ns.PathToggle("b", 6560, "Garde de pierre")
-check("un second monstre s'ajoute, avec son nom", ns.PathCount() == 2 and shownLines() > segs and shownTags() == 2)
+check("un second monstre s'ajoute, avec son nom sur chacune de ses rondes", ns.PathCount() == 2 and shownLines() > segs and shownTags() == 3 + #ns.MobPaths(6560), shownTags())
 MAP = 1411; WorldMapFrame:OnMapChanged()
 check("autre carte du jeu : rien de tracé", shownLines() == 0 and shownTags() == 0)
 MAP = 1449; WorldMapFrame:OnMapChanged()

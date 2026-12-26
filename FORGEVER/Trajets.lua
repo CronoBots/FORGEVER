@@ -77,8 +77,9 @@ local function draw()
   local k, nTag, colour = 0, 0, 0
   for _, key in ipairs(order) do
     local s = shown[key]
-    local named = false
     for _, p in ipairs(ns.MobPaths(s.ids)) do
+      -- (le nom au départ de chaque ronde, de sa couleur : « on ne voit pas tous les noms ? », 26/12/2026)
+      local named = false
       colour = colour % #COLORS + 1
       local col = COLORS[colour]
       local drawn = false
@@ -96,7 +97,6 @@ local function draw()
             l:SetEndPoint("TOPLEFT", layer, nx * w, -ny * h)
             l.from, l.to, l.npc, l.col = { px, py }, { nx, ny }, p.npc, colour -- (tests)
             l:Show()
-            -- (le nom du monstre, une fois, au départ de sa première ronde visible)
             if not named then
               named = true
               nTag = nTag + 1
