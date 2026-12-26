@@ -45,7 +45,7 @@ UnitGUID = function(u) return u == "nameplate1" and guid or nil end
 check("identifiant d'un PNJ lu dans son GUID ; un joueur n'en a pas", ns._RepWatchNpc(guid) == giver and ns._RepWatchNpc("Player-1-0001") == nil and ns._RepWatchNpc(nil) == nil)
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
 local m = ns._RepWatchMarks[PLATE]
-check("barre de nom d'un donneur : le blason de la faction", m ~= nil and m:IsShown() and m.tex == ns._FactionIcon(81), m and m.tex)
+check("barre de nom d'un donneur : le « ! » vert", m ~= nil and m:IsShown() and m.tex == ns._RepWatchIcon, m and m.tex)
 guid = "Creature-0-1-2-3-999999-0000000002"
 FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
 check("barre de nom d'un autre PNJ : pas de blason", not m:IsShown())
@@ -80,7 +80,7 @@ WorldMapFrame:Show()
 ns._RepWatchDrawMap()
 local shown, mine = 0, nil
 for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then shown = shown + 1; if p.npc == giver then mine = p end end end
-check("carte : les donneurs de cette carte ont leur blason", shown >= 1 and mine ~= nil and math.abs(mine.x - where.x / 100) < 1e-6 and mine.tex == ns._FactionIcon(81), shown)
+check("carte : les donneurs de cette carte ont leur « ! » vert", shown >= 1 and mine ~= nil and math.abs(mine.x - where.x / 100) < 1e-6 and mine.tex == ns._RepWatchIcon, shown)
 WorldMapFrame.GetMapID = function() return 99999 end
 ns._RepWatchDrawMap()
 shown = 0
@@ -171,6 +171,33 @@ do
   ns:ShowHub("reps"); RunTimers()
   check("jeu sans ce réglage : pas de ligne pour la barre, le suivi reste", row("repb:81") == nil and row("repw:81") ~= nil)
   C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID = keepG, keepS
+end
+
+-- 8 ter) un apport (« pas de quête chez Jangdor ? ») : son PNJ n'est marqué que si tu as l'objet dans tes sacs
+do
+  if ns.RepWatched() ~= 81 then ns.RepWatch(81) end
+  local keep = ns.OwnedCount
+  local function marked(quest)
+    for _, quests in pairs((ns.RepWatchGivers())) do for _, e in ipairs(quests) do if e[1] == quest then return true end end end
+    return false
+  end
+  local t
+  for _, x in ipairs(G[81].t) do if x[3] == 1 and (ns.REP_TURN[x[1]] or ns.REP_START[x[1]]) then t = x break end end
+  check("Thunder Bluff a un apport à refaire dont on connaît le PNJ", t ~= nil)
+  ns.OwnedCount = function() return 0 end
+  FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+  check("sans l'objet : le PNJ n'est pas marqué pour cet apport", not marked(t[1]))
+  ns.OwnedCount = function(_, id) return id == t[4] and t[5] - 1 or 999 end
+  FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+  check("pas assez d'exemplaires : toujours pas", not marked(t[1]))
+  ns.OwnedCount = function() return 999 end
+  FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+  check("avec ce qu'il demande dans tes sacs : marqué", marked(t[1]))
+  ns.OwnedCount = function() error("refusé") end
+  FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+  check("lecture des sacs refusée : pas marqué, pas d'erreur", not marked(t[1]))
+  ns.OwnedCount = keep
+  ns.RepWatch(81)
 end
 
 -- 9) lectures refusées par le jeu : aucune erreur

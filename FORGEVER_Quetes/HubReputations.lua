@@ -311,7 +311,14 @@ local function repGivers(fid)
   end
   for _, t in ipairs(g.t or {}) do
     local quest, fl = t[1], flags[t[1]]
-    if (t[3] == 1 or not questDone(quest)) and (not fl or forMe(fl[1], fl[2])) then
+    -- (un apport ne se propose chez le PNJ que si tu as ce qu'il demande dans tes sacs — « pas de quête chez
+    -- Jangdor ? », 26/12/2026 : il était marqué pour la peau de yéti, sans la peau il n'a rien à donner)
+    local have = true
+    for i = 4, #t, 2 do
+      local okC, c = pcall(function() return ns:OwnedCount(t[i], true) end)
+      if not (okC and ns.isNum(c) and c >= (tonumber(t[i + 1]) or 1)) then have = false break end
+    end
+    if have and (t[3] == 1 or not questDone(quest)) and (not fl or forMe(fl[1], fl[2])) then
       add(ns.REP_TURN and ns.REP_TURN[quest] or ns.REP_START and ns.REP_START[quest], quest, t[2])
     end
   end
@@ -338,10 +345,10 @@ local function followRow(rows, f)
   local on = ns.RepWatched() == f.id
   local count = on and select(2, ns.RepWatchGivers()) or 0
   local sub
-  if not on then sub = ns.FrEn("Son blason sur ceux qui ont une quête pour toi : au-dessus d'eux, sur la carte, dans leur infobulle", "Its crest on those who have a quest for you: above them, on the map, in their tooltip")
+  if not on then sub = ns.FrEn("Un « ! » vert sur ceux qui ont une quête pour toi : au-dessus d'eux, sur la carte, dans leur infobulle", "A green \"!\" on those who have a quest for you: above them, on the map, in their tooltip")
   elseif count > 0 then
-    sub = string.format(ns.FrEn(count > 1 and "%d donneurs de quêtes portent son blason : au-dessus d'eux, sur la carte, dans leur infobulle" or "%d donneur de quêtes porte son blason : au-dessus de lui, sur la carte, dans son infobulle",
-      count > 1 and "%d quest givers carry its crest: above them, on the map, in their tooltip" or "%d quest giver carries its crest: above them, on the map, in their tooltip"), count)
+    sub = string.format(ns.FrEn(count > 1 and "%d donneurs de quêtes portent un « ! » vert : au-dessus d'eux, sur la carte, dans leur infobulle" or "%d donneur de quêtes porte un « ! » vert : au-dessus de lui, sur la carte, dans son infobulle",
+      count > 1 and "%d quest givers carry a green \"!\": above them, on the map, in their tooltip" or "%d quest giver carries a green \"!\": above them, on the map, in their tooltip"), count)
   else sub = ns.FrEn("Aucun donneur de quêtes à marquer pour l'instant", "No quest giver to mark for now") end
   rows[#rows + 1] = { key = "repw:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = factionIcon(f.id),
     title = (on and "● " or "") .. ns.FrEn("Suivre cette réputation", "Follow this reputation"), titleColor = on and { 1, 0.82, 0.2 } or nil,

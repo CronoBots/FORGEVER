@@ -1,7 +1,7 @@
 -- FORGEVER — Réputation suivie (26/12/2026 : « afficher un repère sur les donneurs de quêtes de la réputation que l'on
 -- suit […] qu'ils aient un signe distinctif au-dessus d'eux pour dire qu'ils ont une quête disponible qui monte cette
 -- réputation »). Une réputation à la fois, choisie sur sa ligne de la page Réputations. Tant qu'elle est suivie, le
--- blason de la faction marque ceux qui ont une quête à prendre maintenant (ou un apport à leur rendre) :
+-- « ! » vert marque ceux qui ont une quête à prendre maintenant (ou un apport à leur rendre, si tu as l'objet) :
 --   · au-dessus de leur barre de nom (si le jeu l'affiche) ;
 --   · sur la carte du monde ;
 --   · dans leur infobulle, avec les quêtes et leurs points.
@@ -32,10 +32,6 @@ local function givers()
 end
 ns.RepWatchGivers = givers
 
-local function icon()
-  local f = ns.RepWatched()
-  return f and ns._FactionIcon and ns._FactionIcon(f) or "Interface\\Icons\\INV_Misc_Note_02"
-end
 local function npcOf(guid)
   if type(guid) ~= "string" then return nil end
   local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
@@ -46,14 +42,20 @@ local function questLine(e)
   local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(e[1]) end)
   return okT and ns.isStr(title) and title or "?", "+" .. (ns.BigNum and ns.BigNum(e[2]) or tostring(e[2]))
 end
--- (un cadre carré : le blason, liseré d'or)
+-- Le signe : le « ! » des quêtes du jeu, en vert (26/12/2026 : « icône reconnaissable de couleur différente que jaune
+-- ou bleu, "!" ») — le même au-dessus des PNJ et sur la carte. L'image du jeu, grisée puis teintée ; une ombre noire
+-- dessous pour rester lisible sur une carte claire comme sur une forêt.
+local MARK, GREEN = "Interface\\GossipFrame\\AvailableQuestIcon", { 0.25, 1, 0.35 }
+ns._RepWatchIcon = MARK -- (tests)
+local function icon() return MARK end
 local function crest(parent, size)
   local m = CreateFrame("Frame", nil, parent)
   m:SetSize(size, size)
-  m.rim = m:CreateTexture(nil, "BACKGROUND"); m.rim:SetAllPoints(); m.rim:SetColorTexture(1, 0.82, 0.2, 1)
-  m.icon = m:CreateTexture(nil, "ARTWORK")
-  m.icon:SetPoint("TOPLEFT", 1.5, -1.5); m.icon:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
-  m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  m.rim = m:CreateTexture(nil, "BACKGROUND"); m.rim:SetTexture(MARK)
+  m.rim:SetPoint("TOPLEFT", -2, 2); m.rim:SetPoint("BOTTOMRIGHT", 2, -2)
+  pcall(m.rim.SetDesaturated, m.rim, true); m.rim:SetVertexColor(0, 0, 0, 0.85)
+  m.icon = m:CreateTexture(nil, "ARTWORK"); m.icon:SetAllPoints()
+  pcall(m.icon.SetDesaturated, m.icon, true); m.icon:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
   return m
 end
 
@@ -70,7 +72,7 @@ local function drawPlate(unit)
   local m = marks[plate]
   if not (npc and list[npc]) then if m then m:Hide() end return end
   if not m then
-    m = crest(plate, 22)
+    m = crest(plate, 26)
     -- (le jeu refuse parfois d'accrocher un cadre à une barre protégée : sans accroche, pas de blason)
     if not pcall(m.SetPoint, m, "BOTTOM", plate, "TOP", 0, 2) then m:Hide(); return end
     marks[plate] = m
@@ -114,7 +116,7 @@ local function layout()
   if not (w and h) or z <= 0 then return end
   for _, p in ipairs(pins) do
     if p:IsShown() then
-      p:SetSize(18 / z, 18 / z)
+      p:SetSize(22 / z, 22 / z)
       p:ClearAllPoints(); p:SetPoint("CENTER", layer, "TOPLEFT", p.x * w, -p.y * h)
     end
   end
@@ -134,7 +136,7 @@ local function drawMap()
       n = n + 1
       local p = pins[n]
       if not p then
-        p = crest(layer, 18)
+        p = crest(layer, 22)
         p:EnableMouse(true)
         -- (survol seulement : les clics — dézoomer, glisser, poser un repère — restent à la carte)
         if p.SetMouseClickEnabled and not (InCombatLockdown and InCombatLockdown()) then pcall(p.SetMouseClickEnabled, p, false) end
@@ -192,7 +194,8 @@ end
 -- Allumer, éteindre, tenir à jour
 ---------------------------------------------------------------------------
 local frame, pending
-local EVENTS = { "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }
+local EVENTS = { "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP",
+  "BAG_UPDATE_DELAYED" } -- (sacs : un apport n'est proposé que si tu as l'objet)
 local function redraw()
   cache = nil
   pcall(drawPlates); pcall(drawMap)
