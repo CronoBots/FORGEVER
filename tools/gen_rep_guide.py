@@ -167,13 +167,36 @@ def for_side(q, side):
     return s not in ("Alliance", "Horde") or s == ("Alliance" if side == "A" else "Horde")
 
 
+def place_of(q):
+    """Où est une quête, d'après sa catégorie : carte, "i:donjon", "c:CLASSE", "k:genre" ; 0 quand elle ne le dit pas"""
+    c = meta[q]["cat"]
+    c = c and MAP_ALIAS.get(c, c)
+    if not c or c in NO_PLACE:
+        return "0"
+    if c in DUNGEONS:
+        return '"i:%d"' % DUNGEONS[c]
+    if c in CLASSES:
+        return '"c:%s"' % c.upper()
+    if c in KINDS:
+        return '"k:%s"' % c
+    return str(maps[c][1]) if c in maps else "0"
+
+
+def who_of(q):
+    """Pour qui : 0 tout le monde, 1 Alliance, 2 Horde ; plus 4 × les classes demandées (Classic)"""
+    a, h = for_side(q, "A"), for_side(q, "H")
+    r = classic.get(q)
+    return (0 if a == h else 1 if a else 2) + 4 * (int(r[qi["RequiredClasses"]]) if r else 0)
+
+
 guide, unknown_cat = {}, set()
 for fid, fac in sorted(factions.items()):
     mine = {q: reps[fid] for q, reps in quests.items() if fid in reps}
     g = {"en": fac["en"], "side": fac["side"], "city": fac["city"]}
     if mine:
         g["n"], g["rep"] = len(mine), sum(mine.values())
-        g["q"] = sorted(mine)  # (leurs numéros : l'addon compte celles que le personnage a déjà faites)
+        # (une à une, les plus généreuses d'abord : l'addon en fait la liste et compte celles déjà faites)
+        g["q"] = [(q, v, place_of(q), who_of(q)) for q, v in sorted(mine.items(), key=lambda kv: (-kv[1], kv[0]))]
         # Où sont ces quêtes : les zones qui rapportent le plus
         by = defaultdict(lambda: [0, 0])
         for q, v in mine.items():
@@ -263,7 +286,8 @@ lines = [
     "-- Comment monter chaque réputation de WoW Forever (page Persos › Réputations). Généré par tools/gen_rep_guide.py.",
     "-- Sources : table Faction du client (wago.tools) ; quêtes de Forever qui donnent de la réputation et ce qu'elles",
     "-- demandent : forever.warcraftdb.com ; quêtes à refaire et monstres : cMaNGOS classic-db (GPL-3.0). Ne pas modifier à la main.",
-    "-- [faction] = { en, side = A|H, city = capitale d'un peuple, n = quêtes qui en donnent, rep = leur total, q = leurs numéros,",
+    "-- [faction] = { en, side = A|H, city = capitale d'un peuple, n = quêtes qui en donnent, rep = leur total,",
+    "--   q = { quête, points, où (carte | \"i:donjon\" | \"c:CLASSE\" | \"k:genre\" | 0), pour qui (0 tous · 1 Alliance · 2 Horde, + 4 × classes)… },",
     "--   z = { { carte | \"c:CLASSE\" | \"k:genre\", points, quêtes } } où elles rapportent le plus,",
     "--   t = { { quête, points, à refaire (1 oui · 0 non · absent : pas dit), objet, nombre[, objet, nombre…] } } ce qu'on peut apporter,",
     "--   k = { { rang où cela s'arrête (5 amical … 8 exalté), combien de monstres, { pnj, nom anglais }… } } }",
@@ -277,7 +301,7 @@ for fid, g in sorted(guide.items()):
         parts.append("city = true")
     if g.get("n"):
         parts.append("n = %d, rep = %d" % (g["n"], g["rep"]))
-        parts.append("q = { " + ", ".join(str(q) for q in g["q"]) + " }")
+        parts.append("q = { " + ", ".join("%d, %d, %s, %d" % q for q in g["q"]) + " }")
     if g.get("z"):
         parts.append("z = { " + ", ".join("{ %s, %d, %d }" % z for z in g["z"]) + " }")
     if g.get("t"):

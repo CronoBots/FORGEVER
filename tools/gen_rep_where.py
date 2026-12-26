@@ -30,6 +30,12 @@ for blk in re.findall(r"\bt = \{ (\{ \d.*?) \} \}", guide):
         quests.add(int(f[0]))
         items.update(int(f[i]) for i in range(3, len(f), 2))
 
+# (toutes les quêtes qui donnent de la réputation : qui les donne)
+listed = set()
+for blk in re.findall(r"\bq = \{ (\d[^{}]*) \}", guide):
+    f = [x.strip() for x in blk.split(",")]
+    listed.update(int(f[i]) for i in range(0, len(f), 4))
+
 # --- Zone -> carte, d'après les PNJ déjà placés par l'addon --------------------------------------------------
 votes = defaultdict(Counter)
 known = set()
@@ -89,13 +95,14 @@ for path in ("generated/foreverBaseNpc.lua", "traces/foreverNpcTraces.lua", "for
                 cur[7] = sp
         elif key == "friendlyToFaction" and re.match(r'"[AH]"', val):
             cur[13] = val[1]
-        elif key in ("questEnds", "questEnds_add"):
-            ends = cur.get(11) if isinstance(cur.get(11), dict) else {}
-            if key == "questEnds":
+        elif key in ("questEnds", "questEnds_add", "questStarts", "questStarts_add"):
+            slot = 11 if key.startswith("questEnds") else 10
+            ends = cur.get(slot) if isinstance(cur.get(slot), dict) else {}
+            if not key.endswith("_add"):
                 ends = {}
             for q in re.findall(r"\d+", val):
                 ends[len(ends) + 1] = int(q)
-            cur[11] = ends
+            cur[slot] = ends
 
 ender = {}
 for npc, r in N.items():
@@ -103,8 +110,14 @@ for npc, r in N.items():
         if q in quests and (q not in ender or npc < ender[q]):
             ender[q] = npc
 
+starter = {}
+for npc, r in N.items():
+    for q in vals(r.get(10)):
+        if q in listed and (q not in starter or npc < starter[q]):
+            starter[q] = npc
+
 # --- cMaNGOS : butin, marchands, à qui se rend une quête -------------------------------------------------------
-WANT = ("creature_loot_template", "npc_vendor", "creature_involvedrelation")
+WANT = ("creature_loot_template", "npc_vendor", "creature_involvedrelation", "creature_questrelation")
 rows = defaultdict(list)
 with gzip.open(sql, "rt", encoding="utf-8", errors="replace") as f:
     for l in f:
@@ -115,6 +128,10 @@ for r in rows["creature_involvedrelation"]:
     npc, q = int(r[0]), int(r[1])
     if q in quests and q not in ender and npc in N:
         ender[q] = npc
+for r in rows["creature_questrelation"]:
+    npc, q = int(r[0]), int(r[1])
+    if q in listed and q not in starter and npc in N:
+        starter[q] = npc
 drops, vendors = defaultdict(list), defaultdict(list)
 for r in rows["creature_loot_template"]:
     npc, item, chance, ref = int(r[0]), int(r[1]), abs(float(r[2])), int(r[4])
@@ -155,6 +172,7 @@ def cite(npc):
 
 
 turn = {q: n for q, n in sorted(ender.items()) if cite(n)}
+start = {q: n for q, n in sorted(starter.items()) if cite(n)}
 where = {}
 for item in sorted(items - has_where):
     parts = []
@@ -176,6 +194,8 @@ out = ["local ADDON, ns = ...", "",
        "-- disent pas. Sources (GPL-3) : cMaNGOS classic-db (butin, marchands), QuestieDB Forever (places, noms français).",
        "", "-- [quête] = PNJ à qui on la rend",
        "ns.REP_TURN = { " + ", ".join("[%d] = %d" % kv for kv in turn.items()) + " }",
+       "", "-- [quête] = PNJ qui la donne (les quêtes qui rapportent de la réputation)",
+       "ns.REP_START = { " + ", ".join("[%d] = %d" % kv for kv in start.items()) + " }",
        "", "-- [objet] = « v[nombre]:marchands;d[nombre]:créatures », comme ns.REAGENT_WHERE",
        "ns.REP_WHERE = {"]
 out += ['  [%d] = "%s",' % kv for kv in sorted(where.items())]
@@ -184,5 +204,6 @@ out += ["}", "", "-- PNJ cités : « nom français (vide : le même ; ? : inconn
 out += ['  [%d] = "%s",' % kv for kv in sorted(npcs.items())]
 out += ["}", ""]
 open("FORGEVER/ReputationsOuData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(out))
+print("%d quêtes, %d avec leur donneur" % (len(listed), len(start)))
 print("%d apports, %d avec leur PNJ ; %d objets, %d avec une origine (dont %d déjà connus des métiers) ; %d PNJ notés" % (
     len(quests), len(turn), len(items), len(where) + len(items & has_where), len(items & has_where), len(npcs)))

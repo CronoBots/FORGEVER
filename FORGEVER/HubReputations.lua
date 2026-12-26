@@ -122,6 +122,22 @@ local function questDone(id)
   return false
 end
 local GREY = { 0.62, 0.62, 0.62 }
+-- Une quête est-elle pour ton personnage ? (0 : tout le monde ; 1 Alliance, 2 Horde ; + 4 × les classes demandées)
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+local function forMe(flag)
+  flag = tonumber(flag) or 0
+  local side, classes = flag % 4, math.floor(flag / 4)
+  if side ~= 0 then
+    local fac = UnitFactionGroup and UnitFactionGroup("player")
+    if (fac == "Alliance" and side == 2) or (fac == "Horde" and side == 1) then return false end
+  end
+  if classes > 0 then
+    local _, token = UnitClass("player")
+    local bit = CLASS_BIT[token]
+    if bit and math.floor(classes / bit) % 2 == 0 then return false end
+  end
+  return true
+end
 -- Les lignes « Comment la monter » d'une faction ouverte : ses quêtes et où elles sont, ce qu'on peut apporter (un
 -- clic place le repère là où on le rend, quand le module Quêtes le sait), les monstres qui en donnent. st : ton rang.
 -- Les points qu'il reste jusqu'à Exalté : la fin du rang en cours, puis les rangs entiers suivants (règle du jeu)
@@ -143,13 +159,71 @@ local function guideRows(rows, f, st, cur, max)
       local n = placeName(z[1])
       if n and #places < 3 then places[#places + 1] = n end
     end
-    -- (combien tu en as déjà fait, d'après le jeu)
-    local nq = 0
-    for _, q in ipairs(g.q or {}) do if questDone(q) then nq = nq + 1 end end
+    -- Celles de ton camp et de ta classe (« 220 » comptait aussi celles des autres) ; combien tu en as déjà fait,
+    -- d'après le jeu ; celles qu'il te reste, les plus généreuses d'abord (les apports ont leurs lignes plus bas)
+    local handIn = {}
+    for _, t in ipairs(g.t or {}) do handIn[t[1]] = true end
+    local total, nq, todo = 0, 0, {}
+    local q = g.q or {}
+    for i = 1, #q, 4 do
+      if forMe(q[i + 3]) then
+        total = total + 1
+        if questDone(q[i]) then nq = nq + 1
+        elseif not handIn[q[i]] then todo[#todo + 1] = { q[i], q[i + 1], q[i + 2] } end
+      end
+    end
+    if #q == 0 then total = g.n end
+    local S = ns._RepsView or {}
+    local open = S.quests == f.id and #todo > 0
+    local sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or ""
+    if #todo > 0 then
+      sub = sub .. (sub ~= "" and " · " or "") .. string.format(ns.FrEn(open and "clic : replier la liste" or (#todo > 1 and "clic : les %d qu'il te reste" or "clic : celle qu'il te reste"),
+        open and "click: fold the list" or (#todo > 1 and "click: the %d left for you" or "click: the one left for you")), #todo)
+    end
     rows[#rows + 1] = { key = "repq:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = QUEST_ICON,
-      title = string.format(ns.FrEn(g.n > 1 and "%d quêtes donnent de la réputation" or "%d quête donne de la réputation", g.n > 1 and "%d quests give reputation" or "%d quest gives reputation"), g.n),
-      sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or "", right2 = "",
-      right = nq > 0 and string.format(ns.FrEn(nq > 1 and "%d déjà faites" or "%d déjà faite", "%d already done"), nq) or "", rightColor = GREY }
+      title = (#todo > 0 and (open and "▼ " or "► ") or "")
+        .. string.format(ns.FrEn(total > 1 and "%d quêtes donnent de la réputation" or "%d quête donne de la réputation", total > 1 and "%d quests give reputation" or "%d quest gives reputation"), total),
+      sub = sub, right2 = "",
+      right = nq > 0 and string.format(ns.FrEn(nq > 1 and "%d déjà faites" or "%d déjà faite", "%d already done"), nq) or "", rightColor = GREY,
+      onClick = #todo > 0 and function() S.quests = (S.quests ~= f.id) and f.id or nil; ns:ShowHub("reps") end or nil }
+    -- La liste (« une liste des quêtes qui permettent d'avoir de la réputation, le montant et où », 26/12/2026) : le
+    -- nom, qui la donne et où, les points ; un clic pose le repère sur celui qui la donne
+    if open then
+      local waiting = false
+      for _, x in ipairs(todo) do
+        local quest, pts = x[1], x[2]
+        local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(quest) end)
+        title = okT and ns.isStr(title) and title ~= "" and title or nil
+        -- (nom pas encore donné par le jeu : il arrive tout seul, la liste se refait une fois)
+        local okG, real = pcall(function() return C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(quest) end)
+        if ns.LANG ~= "en" and not (okG and ns.isStr(real) and real ~= "") and not (ns.KnownQuestName and ns.KnownQuestName(quest)) then waiting = true end
+        local npc = ns.REP_START and ns.REP_START[quest]
+        local okN, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+        who = okN and type(who) == "table" and who or nil
+        -- (où on la prend, puis où elle se passe quand ce n'est pas au même endroit : un donjon, une autre zone)
+        local okP, about = pcall(placeName, x[3] ~= 0 and x[3] or nil)
+        about = okP and ns.isStr(about) and about ~= "" and about or nil
+        local at = who and ns.isStr(who.place) and who.place ~= "" and who.place or nil
+        local go = who and ns.isNum(who.x) and who.x > 0
+        local parts = {}
+        if who and ns.isStr(who.name) and who.name ~= "" then
+          parts[#parts + 1] = string.format(ns.FrEn("donnée par %s", "given by %s"), who.name) .. (at and (", " .. at) or "")
+        elseif at then parts[#parts + 1] = at end
+        if about and about ~= at then parts[#parts + 1] = about end
+        rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 48, quality = 1, rawTitle = true, icon = QUEST_ICON,
+          title = title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest), sub = table.concat(parts, " · "),
+          right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 }, right2 = go and ns.Tr("Repère") or "",
+          tip = go and "Clic : un repère sur celui qui la donne" or nil,
+          onClick = go and function()
+            if ns.GoTo(who.map, who.x, who.y, who.name) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), who.name)) end
+          end or nil }
+      end
+      S.retry = waiting and (S.retryFor == f.id and S.retry or 0) + 1 or nil
+      S.retryFor = f.id
+      if waiting and S.retry <= 2 and C_Timer and C_Timer.After then
+        C_Timer.After(1.5, function() if hub and hub:IsShown() and hub.page == "reps" and S.quests == f.id then ns:ShowHub("reps") end end)
+      end
+    end
   end
   -- (ce que tu as déjà rendu ne garde pas sa ligne : une seule, grise, à la fin, dit combien et lesquels — « est-ce
   -- utile de laisser les quêtes déjà faites ? », 26/12/2026)

@@ -76,7 +76,7 @@ local row = byKey["rep:76"]
 check("Orgrimmar a sa ligne, avec par quoi elle se monte", row and row.sub:find("quêtes", 1, true) and row.sub:find("objets à apporter", 1, true), row and row.sub)
 check("… sans « 0 récompense »", row and row.right2 == "", row and row.right2)
 local q = byKey["repq:76"]
-check("ouverte : ses quêtes, et où elles sont", q and q.title:find(tostring(G[76].n), 1, true) and q.sub:find("Surtout", 1, true), q and q.sub)
+check("ouverte : ses quêtes, et où elles sont", q and q.title:find("%d+ quêtes donnent de la réputation") and q.sub:find("Surtout", 1, true), q and q.sub)
 local t = byKey["rept:76:" .. wool[1]]
 check("… le don de laine : l'objet, « × 60 », une seule fois, à qui le rendre, les points", t and t.id == 2592 and t.sub:find("× 60", 1, true) and t.sub:find("une seule fois", 1, true)
   and t.sub:find("à rendre à Rashona", 1, true) and t.right == "+" .. wool[2], t and (t.sub .. " / " .. tostring(t.right)))
@@ -105,7 +105,7 @@ do
   check("… rangée après ce qu'il reste à apporter", iSum and iLast and iSum > iLast, tostring(iSum) .. " / " .. tostring(iLast))
   local qr
   for _, r in ipairs(hub.list) do if r.key == "repq:76" then qr = r end end
-  check("ses quêtes : combien sont déjà faites", qr and #G[76].q == G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
+  check("ses quêtes : combien sont déjà faites", qr and #G[76].q == 4 * G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
   for _, r in ipairs(hub.list) do
     if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", r.right:find("^%+") ~= nil, r.right) end
   end
@@ -139,6 +139,63 @@ do
     if d.key == "rept:76:" .. wool[1] then check("ni l'un ni l'autre : le nom de la quête, sans clic", d.sub:find("« Don de laine »", 1, true) and d.onClick == nil and d.right2 == "", d.sub) end
   end
   ns.REP_TURN[wool[1]] = keep
+end
+-- « Une liste des quêtes qui permettent d'avoir de la réputation, le montant et où » (26/12/2026)
+do
+  local S = ns._RepsView
+  S.open, S.quests = 81, nil
+  ns:ShowHub("reps"); RunTimers()
+  local head, n = nil, 0
+  for _, r in ipairs(hub.list) do if r.key == "repq:81" then head = r end if type(r.key) == "string" and r.key:find("^repl:") then n = n + 1 end end
+  check("repliée : pas de liste, la ligne dit combien il en reste", n == 0 and head and head.title:find("^► ") and head.sub:find("clic : les %d+ qu'il te reste") ~= nil and head.onClick ~= nil, head and head.sub)
+  local realC = C_QuestLog.IsQuestFlaggedCompleted
+  local q = G[81].q
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == q[1] end
+  head.onClick(); RunTimers()
+  local list, hand, seen = {}, {}, {}
+  for _, t in ipairs(G[81].t) do hand[t[1]] = true end
+  for _, r in ipairs(hub.list) do
+    if r.key == "repq:81" then head = r end
+    local id = type(r.key) == "string" and tonumber(r.key:match("^repl:81:(%d+)$"))
+    if id then list[#list + 1] = r; seen[id] = r end
+  end
+  check("ouverte : la liste, « ▼ », « replier »", #list > 20 and head.title:find("^▼ ") and head.sub:find("replier", 1, true) ~= nil, #list)
+  check("… sans celle déjà faite, ni les apports (ils ont leurs lignes)", seen[q[1]] == nil and (function() for id in pairs(seen) do if hand[id] then return false end end return true end)())
+  local sorted, prev = true, math.huge
+  for _, r in ipairs(list) do local p = tonumber((r.right:gsub("[^%d]", ""))); if p > prev then sorted = false end prev = p end
+  check("… les plus généreuses d'abord, chacune avec ses points", sorted and list[1].right:find("^%+%d") ~= nil, list[1].right)
+  local withGiver
+  for _, r in ipairs(list) do if r.onClick then withGiver = r break end end
+  check("… qui la donne et où, avec un repère", withGiver and withGiver.sub:find("donnée par ", 1, true) and withGiver.right2 ~= "", withGiver and withGiver.sub)
+  local went
+  local realGo, realNotice = ns.GoTo, ns.Notice
+  ns.GoTo = function(map, x, y, who) went = { map, x, y, who }; return true end
+  ns.Notice = function() end
+  withGiver.onClick()
+  check("un clic : le repère sur celui qui la donne", went and ns.isNum(went[1]) and went[2] > 0 and withGiver.sub:find(went[4], 1, true) ~= nil, went and went[4])
+  ns.GoTo, ns.Notice = realGo, realNotice
+  -- (les quêtes de l'autre camp ou d'une autre classe ne sont ni listées ni comptées)
+  local keep = { q[4], q[8] }
+  local before = tonumber(head.title:match("(%d+) quêtes"))
+  check("le total ne compte que les quêtes de ton camp et de ta classe", before and before <= G[81].n and before > 100, head.title)
+  q[4], q[8] = 1, 2 + 4 * 1 -- (la 1re : Alliance ; la 2e : Horde, guerriers seulement — Drakotan est chasseur)
+  C_QuestLog.IsQuestFlaggedCompleted = function() return false end
+  ns:ShowHub("reps"); RunTimers()
+  local a, b, head2 = false, false, nil
+  for _, r in ipairs(hub.list) do
+    if r.key == "repl:81:" .. q[1] then a = true end
+    if r.key == "repl:81:" .. q[5] then b = true end
+    if r.key == "repq:81" then head2 = r end
+  end
+  check("quête de l'Alliance ou d'une autre classe : ni listée ni comptée", not a and not b and head2.title:find(tostring(before - 2) .. " quêtes", 1, true) ~= nil, head2.title)
+  q[4], q[8] = keep[1], keep[2]
+  head2.onClick(); RunTimers()
+  n = 0
+  for _, r in ipairs(hub.list) do if type(r.key) == "string" and r.key:find("^repl:") then n = n + 1 end end
+  check("un second clic replie la liste", n == 0 and S.quests == nil)
+  C_QuestLog.IsQuestFlaggedCompleted = realC
+  S.open = 76
+  ns:ShowHub("reps"); RunTimers()
 end
 -- « Ce qu'il en faudrait pour être réputation maximum si quête répétable » (26/12/2026)
 do
