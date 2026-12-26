@@ -132,12 +132,12 @@ local function drawMap()
   layer:Show()
   local n, tex = 0, icon()
   for npc, quests in pairs((givers())) do
-    local okW, w = pcall(function() return ns.RecipeNpc and ns.RecipeNpc(npc) end)
+    -- (un PNJ présent dans plusieurs zones a un « ! » à chacune de ses places permises à ton camp)
+    local okW, places, w = pcall(ns.RepNpcPlaces, npc)
+    for _, at in ipairs(okW and type(places) == "table" and type(w) == "table" and places or {}) do
     local px, py
-    if okW and type(w) == "table" and ns.isNum(w.map) and ns.isNum(w.x) and ns.isNum(w.y) and w.x > 0 then
-      if w.map == shown then px, py = w.x / 100, w.y / 100
-      elseif bridge then px, py = bridge.place(w.map, w.x / 100, w.y / 100, shown) end
-    end
+    if at.map == shown then px, py = at.x / 100, at.y / 100
+    elseif bridge then px, py = bridge.place(at.map, at.x / 100, at.y / 100, shown) end
     if px and py then
       n = n + 1
       local p = pins[n]
@@ -153,6 +153,7 @@ local function drawMap()
       p.tex = tex
       p.icon:SetTexture(tex)
       p:Show()
+    end
     end
   end
   layout()

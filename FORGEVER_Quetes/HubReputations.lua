@@ -136,8 +136,58 @@ local function followed()
   local st = type(all) == "table" and all[ns.charKey]
   return type(st) == "table" and ns.isNum(st.q) and st or nil
 end
+-- Où trouver un PNJ de quête. Certains sont dans plusieurs zones (le technicien des fêtes : six, dont des capitales
+-- des deux camps) et nos données n'en gardaient qu'une — « je suis Horde et j'ai une quête Alliance ? », 26/12/2026 :
+-- le « ! » était posé à Hurlevent. On garde ses places de ton camp ; à défaut les neutres ; jamais celles d'en face.
+local SIDE_MAPS = { -- (capitales et zones de départ)
+  [1429] = "Alliance", [1426] = "Alliance", [1438] = "Alliance", [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
+  [1411] = "Horde", [1412] = "Horde", [1420] = "Horde", [1454] = "Horde", [1456] = "Horde", [1458] = "Horde",
+}
+function ns.RepNpcPlaces(id)
+  local okW, w = pcall(function() return ns.RecipeNpc and ns.RecipeNpc(id) end)
+  if not (okW and type(w) == "table") then return {}, nil end
+  local all = {}
+  if ns.isNum(w.map) and ns.isNum(w.x) and ns.isNum(w.y) and w.x > 0 then all[1] = { area = w.area, map = w.map, x = w.x, y = w.y, place = w.place } end
+  local more = ns.REP_NPC_ALSO and ns.REP_NPC_ALSO[tonumber(id)]
+  if ns.isStr(more) then
+    for area, map, x, y in more:gmatch("(%d+),(%d+),([%d.]+),([%d.]+)") do
+      all[#all + 1] = { area = tonumber(area), map = tonumber(map), x = tonumber(x), y = tonumber(y) }
+    end
+  end
+  local okF, mine = pcall(function() return UnitFactionGroup and UnitFactionGroup("player") end)
+  mine = okF and ns.isStr(mine) and mine or nil
+  local okM, here = pcall(function() return C_Map.GetBestMapForUnit("player") end)
+  here = okM and here or nil
+  local own, neutral = {}, {}
+  for _, p in ipairs(all) do
+    local side = SIDE_MAPS[p.map]
+    if not side or not mine then neutral[#neutral + 1] = p
+    elseif side == mine then own[#own + 1] = p end
+  end
+  local keep = #own > 0 and own or neutral
+  -- (la zone où tu es d'abord)
+  for i, p in ipairs(keep) do if p.map == here and i > 1 then table.remove(keep, i); table.insert(keep, 1, p) break end end
+  for _, p in ipairs(keep) do
+    if not p.place then
+      local okP, name = pcall(mapName, p.map)
+      p.place = okP and ns.isStr(name) and name or nil
+    end
+  end
+  return keep, w
+end
+-- Le PNJ avec sa meilleure place (aucune de permise : son nom seul, sans place)
+function ns.RepNpc(id)
+  local places, w = ns.RepNpcPlaces(id)
+  if not w then return nil end
+  local p = places[1]
+  if p and p.map == w.map and p.x == w.x then return w end
+  local copy = {}
+  for k, v in pairs(w) do copy[k] = v end
+  copy.area, copy.map, copy.x, copy.y, copy.place = p and p.area, p and p.map, p and p.x, p and p.y, p and p.place
+  return copy
+end
 local function npcSpot(npc)
-  local ok, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+  local ok, who = pcall(function() return npc and ns.RepNpc(npc) end)
   return ok and type(who) == "table" and who or nil
 end
 local function logAsk(name, quest)
@@ -294,6 +344,9 @@ local function repGivers(fid)
   if L and L.refresh then pcall(L.refresh) end
   local function add(npc, quest, pts)
     if not npc then return end
+    -- (PNJ connu mais seulement en face : pas un donneur pour toi)
+    local okP, places, known = pcall(ns.RepNpcPlaces, npc)
+    if okP and known and #places == 0 and ns.isNum(known.map) then return end
     if not out[npc] then out[npc] = {}; n = n + 1 end
     table.insert(out[npc], { quest, pts })
   end
@@ -495,7 +548,7 @@ local function guideRows(rows, f, st, cur, max)
         local quest, pts = x[1], x[2]
         local title = x.title
         local npc = ns.REP_START and ns.REP_START[quest]
-        local okN, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+        local okN, who = pcall(function() return npc and ns.RepNpc(npc) end)
         who = okN and type(who) == "table" and who or nil
         -- (où on la prend, puis où elle se passe quand ce n'est pas au même endroit : un donjon, une autre zone)
         local okP, about = pcall(placeName, x[3] ~= 0 and x[3] or nil)
@@ -584,7 +637,7 @@ local function guideRows(rows, f, st, cur, max)
     -- À qui on le rend : nos données (ReputationsOuData.lua), sinon celles du module Quêtes
     local title = ns.QuestTitle and ns.QuestTitle(quest)
     local npc = ns.REP_TURN and ns.REP_TURN[quest]
-    local okN, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+    local okN, who = pcall(function() return npc and ns.RepNpc(npc) end)
     local spot = okN and type(who) == "table" and { map = who.map, x = who.x, y = who.y, name = who.name, place = who.place } or nil
     if not (spot and ns.isNum(spot.x) and spot.x > 0) then
       local q = ns.QuestTurnIn and ns.QuestTurnIn(quest)

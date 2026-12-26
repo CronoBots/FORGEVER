@@ -143,6 +143,7 @@ for r in rows["npc_vendor"]:
 
 # --- PNJ cités : « nom français (vide : le même ; ? : inconnu)|nom anglais|zone|carte|x|y|camp » -------------------
 npcs = {}
+also = {}  # (PNJ présent dans plusieurs zones : ses autres places — le même technicien des fêtes est dans six capitales)
 
 
 def cite(npc):
@@ -163,6 +164,13 @@ def cite(npc):
     x, y = (pts[0].get(1), pts[0].get(2)) if pts and isinstance(pts[0], dict) else (None, None)
     m = area_map.get(area)
     at = m and isinstance(x, (int, float)) and x > 0 and y > 0
+    others = []
+    for a, p in sorted(spawns.items()):
+        p, m2 = vals(p), area_map.get(a)
+        if a != area and m2 and m2 != m and p and isinstance(p[0], dict) and isinstance(p[0].get(1), (int, float)) and p[0][1] > 0 and p[0].get(2, 0) > 0:
+            others.append("%d,%d,%.1f,%.1f" % (a, m2, p[0][1], p[0][2]))
+    if at and others:
+        also[npc] = ";".join(others)
     if npc not in known:
         name = fr.get(npc, "?")
         side = r.get(13) if r.get(13) in ("A", "H") else ""
@@ -202,6 +210,9 @@ out += ['  [%d] = "%s",' % kv for kv in sorted(where.items())]
 out += ["}", "", "-- PNJ cités : « nom français (vide : le même ; ? : inconnu)|nom anglais|zone|carte|x|y|camp », comme ns.REAGENT_NPCS",
         "ns.REP_NPCS = {"]
 out += ['  [%d] = "%s",' % kv for kv in sorted(npcs.items())]
+out += ["}", "", "-- Donneurs et receveurs de quêtes présents dans plusieurs zones : leurs autres places, « zone,carte,x,y;… »",
+        "ns.REP_NPC_ALSO = {"]
+out += ['  [%d] = "%s",' % (n, also[n]) for n in sorted(set(turn.values()) | set(start.values())) if n in also]
 out += ["}", ""]
 open("FORGEVER_Quetes/ReputationsOuData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(out))
 print("%d quêtes, %d avec leur donneur, %d avec celui qui la reprend" % (len(listed), len(start), sum(1 for q in listed if q in turn)))

@@ -236,6 +236,36 @@ do
   ns.RepWatch(81)
 end
 
+-- 8 quater) un PNJ présent dans plusieurs zones (« je suis Horde et j'ai une quête Alliance ? » : le technicien des
+-- fêtes, noté à Hurlevent, est aussi en Durotar et à Tirisfal) : sa place est choisie selon ton camp
+do
+  local keepF, keepM = UnitFactionGroup, C_Map.GetBestMapForUnit
+  check("le technicien des fêtes a plusieurs places dans nos données", ns.RecipeNpc(15732).map == 1453 and type(ns.REP_NPC_ALSO[15732]) == "string")
+  UnitFactionGroup = function() return "Horde" end
+  C_Map.GetBestMapForUnit = function() return 1434 end
+  local places = ns.RepNpcPlaces(15732)
+  local maps = {}
+  for _, at in ipairs(places) do maps[at.map] = true end
+  check("Horde : Durotar et Tirisfal, rien à Hurlevent ni en Dun Morogh, pas les zones neutres", #places == 2 and maps[1411] and maps[1420], #places)
+  local w = ns.RepNpc(15732)
+  check("… sa place affichée est de ton camp, son nom reste", w.map == 1411 and w.x == 50.0 and w.name == ns.RecipeNpc(15732).name and ns.RecipeNpc(15732).map == 1453, w.map)
+  C_Map.GetBestMapForUnit = function() return 1420 end
+  check("… la zone où tu es passe d'abord", ns.RepNpc(15732).map == 1420)
+  UnitFactionGroup = function() return "Alliance" end
+  w = ns.RepNpc(15732)
+  check("Alliance : Hurlevent", w.map == 1453 and #ns.RepNpcPlaces(15732) == 2)
+  UnitFactionGroup = function() error("refusé") end
+  check("camp illisible : toutes ses places, pas d'erreur", #ns.RepNpcPlaces(15732) == 7)
+  UnitFactionGroup = function() return "Horde" end
+  -- (un PNJ qui n'est que chez l'adversaire n'est pas un donneur ; un PNJ ordinaire ne change pas)
+  local keepAlso = ns.REP_NPC_ALSO[15732]
+  ns.REP_NPC_ALSO[15732] = nil
+  check("seulement en face : aucune place, le nom seul", #ns.RepNpcPlaces(15732) == 0 and ns.RepNpc(15732).map == nil and ns.RepNpc(15732).name ~= nil)
+  ns.REP_NPC_ALSO[15732] = keepAlso
+  check("PNJ à une seule place : le même qu'avant", ns.RepNpc(giver) == ns.RecipeNpc(giver) and ns.RepNpc(-1) == nil)
+  UnitFactionGroup, C_Map.GetBestMapForUnit = keepF, keepM
+end
+
 -- 9) lectures refusées par le jeu : aucune erreur
 C_NamePlate.GetNamePlateForUnit = function() error("refusé") end
 UnitGUID = function() error("refusé") end
