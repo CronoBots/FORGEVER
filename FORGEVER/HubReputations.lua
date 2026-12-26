@@ -112,6 +112,15 @@ local function guideWord(g)
   if g.k then t[#t + 1] = ns.FrEn("des monstres à tuer", "monsters to kill") end
   return table.concat(t, " · ")
 end
+-- Quête déjà rendue par ce personnage, d'après le jeu (« l'addon doit savoir si c'est déjà fait », 26/12/2026). Une
+-- quête « à refaire » n'est jamais marquée par le jeu : elle reste proposée.
+local function questDone(id)
+  local C = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+  if C then local ok, v = pcall(C, id); if ok and v then return true end end
+  if IsQuestFlaggedCompleted then local ok, v = pcall(IsQuestFlaggedCompleted, id); if ok and v then return true end end
+  return false
+end
+local GREY = { 0.62, 0.62, 0.62 }
 -- Les lignes « Comment la monter » d'une faction ouverte : ses quêtes et où elles sont, ce qu'on peut apporter (un
 -- clic place le repère là où on le rend, quand le module Quêtes le sait), les monstres qui en donnent. st : ton rang.
 local function guideRows(rows, f, st)
@@ -123,11 +132,20 @@ local function guideRows(rows, f, st)
       local n = placeName(z[1])
       if n and #places < 3 then places[#places + 1] = n end
     end
+    -- (combien tu en as déjà fait, d'après le jeu)
+    local nq = 0
+    for _, q in ipairs(g.q or {}) do if questDone(q) then nq = nq + 1 end end
     rows[#rows + 1] = { key = "repq:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = QUEST_ICON,
       title = string.format(ns.FrEn(g.n > 1 and "%d quêtes donnent de la réputation" or "%d quête donne de la réputation", g.n > 1 and "%d quests give reputation" or "%d quest gives reputation"), g.n),
-      sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or "", right = "", right2 = "" }
+      sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or "", right2 = "",
+      right = nq > 0 and string.format(ns.FrEn(nq > 1 and "%d déjà faites" or "%d déjà faite", "%d already done"), nq) or "", rightColor = GREY }
   end
-  for _, t in ipairs(g.t or {}) do
+  -- (ce qu'il te reste à apporter d'abord ; ce que tu as déjà rendu ensuite, en gris, sans repère)
+  local hand, nDone = {}, 0
+  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then nDone = nDone + 1 else hand[#hand + 1] = { t } end end
+  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then hand[#hand + 1] = { t, true } end end
+  for _, h in ipairs(hand) do
+    local t, done = h[1], h[2]
     local quest, pts, again = t[1], t[2], t[3]
     local parts = { "× " .. t[5] }
     for i = 6, #t, 2 do
@@ -136,12 +154,14 @@ local function guideRows(rows, f, st)
     end
     local sub = table.concat(parts, ", ")
     if again == 1 then sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
-    elseif again == 0 then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
+    elseif again == 0 and not done then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
     local title = ns.QuestTitle and ns.QuestTitle(quest)
     if ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
     local spot = ns.QuestTurnIn and ns.QuestTurnIn(quest)
-    local go = spot and ns.isNum(spot.x) and spot.x > 0
-    rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 },
+    local go = not done and spot and ns.isNum(spot.x) and spot.x > 0
+    rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, done = done or nil,
+      right = done and ns.FrEn("Déjà fait", "Already done") or ("+" .. ns.BigNum(pts)), rightColor = done and GREY or { 0.35, 1, 0.45 },
+      titleColor = done and GREY or nil,
       right2 = go and ns.Tr("Repère") or "", tip = go and "Clic : un repère là où on le rend" or nil,
       onClick = go and function()
         local who = ns.isStr(spot.name) and spot.name or (ns.isStr(title) and title or "")

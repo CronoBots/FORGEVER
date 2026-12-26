@@ -88,6 +88,31 @@ ns.Notice = function() end
 t.onClick()
 check("un clic : le repère là où on le rend", went and went[1] == 1454 and went[2] == 63.2 and went[4] == "Rashona Brisepaille", went and went[4])
 ns.GoTo, ns.Notice = realGo, realNotice
+-- Déjà rendu (le jeu le sait) : en gris, « Déjà fait », sans repère, après ce qu'il reste à apporter
+do
+  local realC = C_QuestLog.IsQuestFlaggedCompleted
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == wool[1] or id == again[1] end
+  ns:ShowHub("reps"); RunTimers()
+  local d, iDone, iLast
+  for i, r in ipairs(hub.list) do
+    if r.key == "rept:76:" .. wool[1] then d, iDone = r, i end
+    if type(r.key) == "string" and r.key:find("^rept:76:") and not r.done then iLast = i end
+  end
+  check("don déjà rendu : « Déjà fait », en gris, sans clic ni « une seule fois »", d and d.done and d.right == "Déjà fait" and d.onClick == nil and d.right2 == ""
+    and d.titleColor ~= nil and not d.sub:find("une seule fois", 1, true), d and (d.sub .. " / " .. tostring(d.right)))
+  local qr
+  for _, r in ipairs(hub.list) do if r.key == "repq:76" then qr = r end end
+  check("ses quêtes : combien sont déjà faites", qr and #G[76].q == G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
+  check("… rangé après ce qu'il reste à apporter", iDone and iLast and iDone > iLast, tostring(iDone) .. " / " .. tostring(iLast))
+  for _, r in ipairs(hub.list) do
+    if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", not r.done and r.right:find("^%+") ~= nil, r.right) end
+  end
+  C_QuestLog.IsQuestFlaggedCompleted = function() error("lecture impossible") end
+  ns:ShowHub("reps"); RunTimers()
+  for _, r in ipairs(hub.list) do if r.key == "rept:76:" .. wool[1] then check("lecture en échec : la ligne reste, à faire", not r.done) end end
+  C_QuestLog.IsQuestFlaggedCompleted = realC
+  ns:ShowHub("reps"); RunTimers()
+end
 -- Sans le module Quêtes : pas de repère, pas d'erreur
 ns.QuestTurnIn = nil
 ns:ShowHub("reps"); RunTimers()

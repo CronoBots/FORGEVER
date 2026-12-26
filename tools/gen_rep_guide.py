@@ -173,6 +173,7 @@ for fid, fac in sorted(factions.items()):
     g = {"en": fac["en"], "side": fac["side"], "city": fac["city"]}
     if mine:
         g["n"], g["rep"] = len(mine), sum(mine.values())
+        g["q"] = sorted(mine)  # (leurs numéros : l'addon compte celles que le personnage a déjà faites)
         # Où sont ces quêtes : les zones qui rapportent le plus
         by = defaultdict(lambda: [0, 0])
         for q, v in mine.items():
@@ -262,7 +263,7 @@ lines = [
     "-- Comment monter chaque réputation de WoW Forever (page Persos › Réputations). Généré par tools/gen_rep_guide.py.",
     "-- Sources : table Faction du client (wago.tools) ; quêtes de Forever qui donnent de la réputation et ce qu'elles",
     "-- demandent : forever.warcraftdb.com ; quêtes à refaire et monstres : cMaNGOS classic-db (GPL-3.0). Ne pas modifier à la main.",
-    "-- [faction] = { en, side = A|H, city = capitale d'un peuple, n = quêtes qui en donnent, rep = leur total,",
+    "-- [faction] = { en, side = A|H, city = capitale d'un peuple, n = quêtes qui en donnent, rep = leur total, q = leurs numéros,",
     "--   z = { { carte | \"c:CLASSE\" | \"k:genre\", points, quêtes } } où elles rapportent le plus,",
     "--   t = { { quête, points, à refaire (1 oui · 0 non · absent : pas dit), objet, nombre[, objet, nombre…] } } ce qu'on peut apporter,",
     "--   k = { { rang où cela s'arrête (5 amical … 8 exalté), combien de monstres, { pnj, nom anglais }… } } }",
@@ -276,6 +277,7 @@ for fid, g in sorted(guide.items()):
         parts.append("city = true")
     if g.get("n"):
         parts.append("n = %d, rep = %d" % (g["n"], g["rep"]))
+        parts.append("q = { " + ", ".join(str(q) for q in g["q"]) + " }")
     if g.get("z"):
         parts.append("z = { " + ", ".join("{ %s, %d, %d }" % z for z in g["z"]) + " }")
     if g.get("t"):
