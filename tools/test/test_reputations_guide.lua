@@ -447,7 +447,7 @@ for _, d in ipairs(rows) do if d.key and d.key:find("^repk:576:") then kill = ki
 check("… exalté : « plus pour toi »", kill and kill.right == "plus pour toi", kill and kill.right)
 rows = {}
 ns._RepGuideRows(rows, { id = 999999 }, 4)
-check("faction sans guide : aucune ligne, pas d'erreur", #rows == 0)
+check("faction sans guide : seulement la ligne pour la suivre, pas d'erreur", #rows == 1 and rows[1].key == "repw:999999", #rows)
 
 -- Lieux : carte, donjon, classe, genre
 check("lieu : une carte donne son nom", ns._RepPlace(1411) == "Carte 1411", ns._RepPlace(1411))

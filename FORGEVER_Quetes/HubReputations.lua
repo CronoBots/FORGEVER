@@ -329,54 +329,54 @@ local function watchedBar()
   return ok and type(d) == "table" and tonumber(d.factionID) or 0
 end
 ns._RepBar = watchedBar -- (tests)
-local function barRow(rows, f)
+-- Suivre une réputation, d'un seul clic (26/12/2026 : « un seul clic ») : elle passe dans la barre de réputation du
+-- jeu, à côté de la barre d'expérience, et son blason marque ses donneurs de quêtes (ReputationSuivie.lua). Une seule à
+-- la fois ; un second clic retire les deux.
+local function followRow(rows, f)
+  if not ns.RepWatch then return end
   local set = C_Reputation and C_Reputation.SetWatchedFactionByID
-  local now = watchedBar()
-  if type(set) ~= "function" or not now then return end
-  local on = now == f.id
-  rows[#rows + 1] = { key = "repb:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
-    title = (on and "● " or "") .. ns.FrEn("Barre de réputation du jeu", "The game's reputation bar"), titleColor = on and { 1, 0.82, 0.2 } or nil,
-    sub = on and ns.FrEn("Cette réputation est affichée à côté de ta barre d'expérience", "This reputation is shown next to your experience bar")
-      or ns.FrEn("L'afficher à côté de ta barre d'expérience", "Show it next to your experience bar"),
-    right = "", right2 = on and ns.FrEn("Affichée", "Shown") or ns.FrEn("Afficher", "Show"),
-    tip = on and "Clic : retirer la barre de réputation" or "Clic : afficher cette réputation dans la barre du jeu",
+  local on = ns.RepWatched() == f.id
+  local count = on and select(2, ns.RepWatchGivers()) or 0
+  local bar = on and watchedBar() == f.id
+  local sub
+  if not on then
+    sub = ns.FrEn("Sa barre à côté de ta barre d'expérience, et son blason sur ceux qui ont une quête pour toi", "Its bar next to your experience bar, and its crest on those who have a quest for you")
+  else
+    local t = {}
+    if bar then t[#t + 1] = ns.FrEn("dans la barre de réputation du jeu", "in the game's reputation bar") end
+    if count > 0 then
+      t[#t + 1] = string.format(ns.FrEn(count > 1 and "%d donneurs de quêtes portent son blason (au-dessus d'eux, sur la carte, dans leur infobulle)" or "%d donneur de quêtes porte son blason (au-dessus de lui, sur la carte, dans son infobulle)",
+        count > 1 and "%d quest givers carry its crest (above them, on the map, in their tooltip)" or "%d quest giver carries its crest (above them, on the map, in their tooltip)"), count)
+    else t[#t + 1] = ns.FrEn("aucun donneur de quêtes à marquer pour l'instant", "no quest giver to mark for now") end
+    sub = table.concat(t, " · ")
+    sub = sub:sub(1, 1):upper() .. sub:sub(2)
+  end
+  rows[#rows + 1] = { key = "repw:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = factionIcon(f.id),
+    title = (on and "● " or "") .. ns.FrEn("Suivre cette réputation", "Follow this reputation"), titleColor = on and { 1, 0.82, 0.2 } or nil,
+    sub = sub, right = "", right2 = on and ns.FrEn("Suivie", "Followed") or ns.FrEn("Suivre", "Follow"),
+    tip = on and "Clic : ne plus suivre cette réputation" or "Clic : suivre cette réputation",
     onClick = function()
-      local ok = pcall(set, on and 0 or f.id)
+      local now, n = ns.RepWatch(f.id)
       local name = (ns.FactionName and ns.FactionName(f.id)) or f.en or "?"
-      if not ok then ns.Notice(ns.FrEn("Le jeu a refusé de changer la barre de réputation.", "The game refused to change the reputation bar."))
-      elseif on then ns.Notice(ns.FrEn("Barre de réputation retirée.", "Reputation bar removed."))
-      else ns.Notice(string.format(ns.FrEn("%s : affichée dans la barre de réputation du jeu.", "%s: shown in the game's reputation bar."), name)) end
-      ns:RefreshHubSoon("reps")
+      if now then
+        -- (le réglage du jeu lui-même ; refusé ou absent : le blason marche quand même)
+        if type(set) == "function" then pcall(set, f.id) end
+        ns.Notice(string.format(ns.FrEn("%s suivie : dans la barre du jeu, %s.", "%s followed: in the game's bar, %s."), name,
+          ns.N(n, ns.FrEn("donneur de quêtes marqué", "quest giver marked"), ns.FrEn("donneurs de quêtes marqués", "quest givers marked"))))
+      else
+        -- (la barre n'est retirée que si elle est encore sur cette faction : mise ailleurs dans le jeu, on n'y touche pas)
+        if type(set) == "function" and watchedBar() == f.id then pcall(set, 0) end
+        ns.Notice(string.format(ns.FrEn("%s n'est plus suivie.", "%s is no longer followed."), name))
+      end
+      ns:ShowHub("reps")
     end }
 end
 
 local function guideRows(rows, f, st, cur, max)
-  barRow(rows, f)
+  followRow(rows, f)
   local g = ns.REP_GUIDE and ns.REP_GUIDE[f.id]
   if not g then return end
   local left = toExalted(st, cur, max)
-  -- Suivre cette réputation (26/12/2026 : « que les donneurs des quêtes de cette réputation aient un signe distinctif
-  -- au-dessus d'eux ») : une seule à la fois, un clic l'allume, un autre l'éteint
-  if ns.RepWatch and (g.q or g.t) then
-    local on = ns.RepWatched() == f.id
-    local count = on and select(2, ns.RepWatchGivers()) or 0
-    rows[#rows + 1] = { key = "repw:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = factionIcon(f.id),
-      title = (on and "● " or "") .. ns.FrEn("Marquer ses donneurs de quêtes", "Mark its quest givers"), titleColor = on and { 1, 0.82, 0.2 } or nil,
-      sub = on and string.format(ns.FrEn(count > 1 and "%d ont une quête pour toi : son blason est au-dessus d'eux, sur la carte et dans leur infobulle"
-          or "%d a une quête pour toi : son blason est au-dessus de lui, sur la carte et dans son infobulle",
-          count > 1 and "%d have a quest for you: its crest is above them, on the map and in their tooltip" or "%d has a quest for you: its crest is above them, on the map and in their tooltip"), count)
-        or ns.FrEn("Son blason au-dessus de ceux qui ont une quête pour toi, sur la carte et dans leur infobulle", "Its crest above those who have a quest for you, on the map and in their tooltip"),
-      right = "", right2 = on and ns.FrEn("Suivie", "Followed") or ns.FrEn("Suivre", "Follow"),
-      tip = on and "Clic : ne plus marquer ses donneurs de quêtes" or "Clic : marquer ses donneurs de quêtes",
-      onClick = function()
-        local now, n = ns.RepWatch(f.id)
-        if now then
-          ns.Notice(string.format(ns.FrEn("%s suivie : %s. Au-dessus d'eux, le blason demande leurs barres de nom.", "%s followed: %s. Above them, the crest needs their name bars."),
-            (ns.FactionName and ns.FactionName(f.id)) or f.en or "?", ns.N(n, ns.FrEn("donneur de quêtes marqué", "quest giver marked"), ns.FrEn("donneurs de quêtes marqués", "quest givers marked"))))
-        else ns.Notice(ns.FrEn("Donneurs de quêtes : plus de blason.", "Quest givers: no more crest.")) end
-        ns:ShowHub("reps")
-      end }
-  end
   if g.n then
     local places = {}
     for _, z in ipairs(g.z or {}) do

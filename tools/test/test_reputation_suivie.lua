@@ -17,7 +17,7 @@ local function row(key) for _, r in ipairs(hub.list) do if r.key == key then ret
 check("au départ : aucune réputation suivie, aucun donneur", ns.RepWatched() == nil and select(2, ns.RepWatchGivers()) == 0)
 S.open = 81; ns:ShowHub("reps"); RunTimers()
 local w = row("repw:81")
-check("faction ouverte : la ligne « Marquer ses donneurs de quêtes », avec « Suivre »", w and w.title == "Marquer ses donneurs de quêtes" and w.right2 == "Suivre" and w.onClick ~= nil, w and w.title)
+check("faction ouverte : la ligne « Suivre cette réputation », avec « Suivre »", w and w.title == "Suivre cette réputation" and w.right2 == "Suivre" and w.onClick ~= nil, w and w.title)
 
 -- 2) un clic : suivie, des donneurs trouvés ; tous ont une quête à prendre maintenant
 w.onClick(); RunTimers()
@@ -139,8 +139,9 @@ do
   ns.RepWatch(81)
 end
 
--- 8 bis) la barre de réputation du jeu : dite sur la ligne de la faction, un clic l'y met, un autre l'enlève
+-- 8 bis) un seul clic : la barre de réputation du jeu suit aussi ; un second clic retire les deux
 do
+  if ns.RepWatched() then ns.RepWatch(ns.RepWatched()) end
   local bar, calls = 0, {}
   C_Reputation = C_Reputation or {}
   local keepG, keepS = C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID
@@ -148,22 +149,27 @@ do
   C_Reputation.SetWatchedFactionByID = function(id) calls[#calls + 1] = id; bar = id end
   S.open, S.quests = 81, nil
   ns:ShowHub("reps"); RunTimers()
-  local b = row("repb:81")
-  check("barre du jeu : la ligne, avec « Afficher » tant qu'elle n'est pas sur cette faction", b and b.title == "Barre de réputation du jeu" and b.right2 == "Afficher", b and b.title)
-  b.onClick(); RunTimers(); ns:ShowHub("reps"); RunTimers()
-  b = row("repb:81")
-  check("un clic : le jeu reçoit la faction, la ligne passe à « Affichée »", calls[1] == 81 and ns._RepBar() == 81 and b.right2 == "Affichée" and b.title:find("^● ") ~= nil, calls[1])
-  bar = 76; ns:ShowHub("reps"); RunTimers()
-  check("barre mise sur une autre faction dans le jeu : la ligne le voit", row("repb:81").right2 == "Afficher")
-  bar = 81; ns:ShowHub("reps"); RunTimers()
-  row("repb:81").onClick(); RunTimers()
-  check("second clic : la barre est retirée", calls[#calls] == 0 and ns._RepBar() == 0, calls[#calls])
+  check("une seule ligne pour suivre : pas de ligne à part pour la barre", row("repw:81") ~= nil and row("repb:81") == nil)
+  row("repw:81").onClick(); RunTimers()
+  local b = row("repw:81")
+  check("un clic : blason allumé ET barre du jeu sur la faction", ns.RepWatched() == 81 and calls[1] == 81 and ns._RepBar() == 81, calls[1])
+  check("… la ligne dit les deux", b.right2 == "Suivie" and b.sub:find("barre de réputation du jeu", 1, true) ~= nil and b.sub:find("blason", 1, true) ~= nil, b.sub)
+  b.onClick(); RunTimers()
+  check("second clic : plus de blason, barre retirée", ns.RepWatched() == nil and calls[#calls] == 0 and ns._RepBar() == 0, calls[#calls])
+  -- (barre mise ailleurs dans la fenêtre du jeu : ne plus suivre n'y touche pas)
+  row("repw:81").onClick(); RunTimers()
+  bar = 76
+  local before = #calls
+  row("repw:81").onClick(); RunTimers()
+  check("barre déplacée dans le jeu entre-temps : ne plus suivre la laisse où elle est", ns.RepWatched() == nil and #calls == before and bar == 76)
+  -- (faction sans guide : la ligne existe aussi)
+  -- (jeu qui refuse ou sans ce réglage : le blason marche quand même)
   C_Reputation.SetWatchedFactionByID = function() error("refusé") end
-  ns:ShowHub("reps"); RunTimers()
-  check("jeu qui refuse : pas d'erreur", pcall(row("repb:81").onClick))
+  check("jeu qui refuse la barre : pas d'erreur, la réputation est suivie", pcall(row("repw:81").onClick) and ns.RepWatched() == 81)
+  RunTimers()
   C_Reputation.SetWatchedFactionByID = nil
-  ns:ShowHub("reps"); RunTimers()
-  check("jeu sans ce réglage : pas de ligne", row("repb:81") == nil)
+  check("jeu sans ce réglage : la ligne reste, pour le blason", pcall(row("repw:81").onClick) and ns.RepWatched() == nil)
+  RunTimers()
   C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID = keepG, keepS
 end
 
