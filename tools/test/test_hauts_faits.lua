@@ -220,6 +220,23 @@ do
   ns.InstanceOpen = real
   check("vraies données : Naxxramas à venir", ns.AchSoon(byId.att_naxx) and true)
 end
+-- (27/12/2026, « background haut fait avec ce thème ») Le parchemin du grimoire du jeu derrière les hauts faits
+do
+  local pn = ns._AchPanel()
+  check("client sans ce dessin : l'ancien fond reste, textes clairs", pn.paper == false and pn.cats.bg:IsShown() and pn.content.bg:IsShown() and not pn.cats.paper:IsShown())
+  local ATLAS, FAIL = {}, nil
+  C_Texture = C_Texture or {}
+  local old = C_Texture.GetAtlasInfo
+  C_Texture.GetAtlasInfo = function(name) if name:find("^spellbook%-Page") and name ~= FAIL then ATLAS[name] = true; return { width = 512, height = 512 } end return old and old(name) or nil end
+  local made = ns._AchBuild()
+  check("les deux pages du grimoire sont demandées au jeu", ATLAS["spellbook-Page-Left-C60"] and ATLAS["spellbook-Page-Right-C60"])
+  check("le parchemin remplace l'ancien fond, à gauche et à droite", made.paper ~= false and made.cats.paper:IsShown() and made.content.paper:IsShown() and not made.cats.bg:IsShown() and not made.content.bg:IsShown() and not made.lift:IsShown())
+  FAIL = "spellbook-Page-Right-C60"
+  local half = ns._AchBuild()
+  check("une seule des deux pages connue : l'ancien fond partout, pas de mélange", half.paper == false and half.cats.bg:IsShown() and not half.cats.paper:IsShown() and half.content.bg:IsShown())
+  C_Texture.GetAtlasInfo = old
+end
+
 print(fails == 0 and "OK" or "")
 -- Onglet sur la fiche de personnage, sous « Statistiques » (21/12/2026)
 do

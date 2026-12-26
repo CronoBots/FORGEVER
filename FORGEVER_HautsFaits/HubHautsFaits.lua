@@ -191,6 +191,24 @@ local function fs(parent, font, layer)
   local f = parent:CreateFontString(nil, layer or "OVERLAY", font)
   return f
 end
+-- Fond « grimoire » (27/12/2026, « background haut fait avec ce thème ») : la page de parchemin du grimoire du jeu
+-- (spellbook-Page-…-C60, les dessins que l'interface de Forever pose derrière ses sorts) remplace le parchemin doré.
+-- Si le client ne connaît pas le dessin, l'ancien fond reste. Sur ce papier clair, les textes posés à même le fond
+-- s'écrivent à l'encre brune, sans ombre, comme dans le grimoire.
+local INK = { 0.22, 0.11, 0.04 }
+local function paper(box, name, old)
+  local t = box:CreateTexture(nil, "BACKGROUND", nil, 2)
+  t:SetPoint("TOPLEFT", 3, -3); t:SetPoint("BOTTOMRIGHT", -3, 3)
+  local ok = ns.GameArt and ns.GameArt(t, name) or false
+  if not ok then t:Hide() end
+  for _, x in ipairs(old) do x:SetShown(not ok) end
+  box.paper = t
+  return ok
+end
+local function ink(f, r, g, b)
+  if P and P.paper then f:SetTextColor(INK[1], INK[2], INK[3]); f:SetShadowOffset(0, 0)
+  elseif r then f:SetTextColor(r, g, b); f:SetShadowOffset(1, -1) end
+end
 -- Bord des cadres : celui des bulles d'aide du jeu, doré (catégories, contenu) ou de la couleur d'un haut fait
 local function border(f, color, level)
   local b = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -303,8 +321,9 @@ local function build(host)
   local c = CreateFrame("Frame", nil, p)
   c:SetPoint("TOPLEFT", 2, -2); c:SetPoint("BOTTOMLEFT", 2, foot); c:SetWidth(CW)
   c.bg = tex(c, "BACKGROUND", "UI-Achievement-Parchment", 0, 0.5, 0, 1); c.bg:SetPoint("TOPLEFT", 3, -3); c.bg:SetPoint("BOTTOMRIGHT", -3, 3)
-  lift(c.bg, c, "UI-Achievement-Parchment", 0, 0.5, 0, 1, 0.18)
+  local cLift = lift(c.bg, c, "UI-Achievement-Parchment", 0, 0.5, 0, 1, 0.18)
   c.wm = tex(c, "BORDER", "UI-Achievement-AchievementWatermark"); c.wm:SetSize(CW - 6, CW - 6); c.wm:SetPoint("BOTTOMLEFT", 3, 3)
+  local paperLeft = paper(c, "spellbook-Page-Left-C60", { c.bg, cLift })
   border(c, GOLD_BORDER)
   c.buttons = {}
   p.cats = c
@@ -313,6 +332,13 @@ local function build(host)
   r:SetPoint("TOPLEFT", c, "TOPRIGHT", 6, 0); r:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, foot)
   r.bg = tex(r, "BACKGROUND", "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5); r.bg:SetPoint("TOPLEFT", 3, -3); r.bg:SetPoint("BOTTOMRIGHT", -3, 3)
   p.lift = lift(r.bg, r, "UI-Achievement-AchievementBackground", 0, 1, 0, 0.5, 0.4)
+  -- (les deux pages ou aucune : un seul papier dans la fenêtre)
+  local paperRight = paper(r, "spellbook-Page-Right-C60", { r.bg, p.lift })
+  p.paper = paperLeft and paperRight
+  if not p.paper then
+    c.paper:Hide(); r.paper:Hide()
+    c.bg:Show(); cLift:Show(); r.bg:Show(); p.lift:Show()
+  end
   border(r, GOLD_BORDER, 6)
   local sf = CreateFrame("ScrollFrame", nil, r)
   sf:SetPoint("TOPLEFT", 8, -8); sf:SetPoint("BOTTOMRIGHT", -18, 8)
@@ -658,7 +684,7 @@ local function head(i, text, y, w)
     P.heads[i] = h
   end
   h:ClearAllPoints(); h:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); h:SetWidth(w - 40)
-  h.text:SetText(text); h:Show()
+  h.text:SetText(text); ink(h.text); h:Show()
   return h
 end
 -- Ligne d'un classement : rang, nom en couleur de classe, hauts faits et points
@@ -696,7 +722,7 @@ end
 local function emptyText(y, text)
   if not P.empty then P.empty = fs(P.child, "GameFontHighlight") end
   P.empty:ClearAllPoints(); P.empty:SetPoint("TOP", P.child, "TOP", 0, y)
-  P.empty:SetText(text); P.empty:Show()
+  P.empty:SetText(text); ink(P.empty); P.empty:Show()
 end
 local function innerWidth() return math.max(260, (P.W or BODY_W) - P.CW - 4 - 6 - 2 - 26) end
 
@@ -849,6 +875,9 @@ local function drawStats(view, q)
         -- (une ligne sur deux en jaune, comme le jeu)
         if i % 2 == 1 then r.bg:SetTexCoord(0, 1, 0.1875, 0.3671875); r.bg:SetBlendMode("BLEND"); r.bg:SetAlpha(1)
         else r.bg:SetTexCoord(0, 1, 0.375, 0.5390625); r.bg:SetBlendMode("ADD"); r.bg:SetAlpha(0.5) end
+        -- (sur le papier clair : la bande claire ajoutée ne se verrait pas, et le texte s'écrit à l'encre)
+        if P.paper then r.bg:SetShown(i % 2 == 1); r.bg:SetAlpha(0.45) end
+        ink(r.name, 1, 1, 1); ink(r.value, 1, 1, 1)
         r.name:SetText(x.name); r.value:SetText(x.value)
         r.isHead = false; r:Show()
         y = y - 24
@@ -870,7 +899,7 @@ local function drawRanks()
       n = n + 1
       local r = rankRow(n)
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); r:SetWidth(w - 40)
-      r.bg:SetColorTexture(0, 0, 0, 0); r.name:SetText(FrEn("Personne à classer pour l'instant.", "Nobody to rank yet.")); r.count:SetText(""); r.points:SetText(""); r.shield:Hide(); r:Show()
+      r.bg:SetColorTexture(0, 0, 0, 0); r.name:SetText(FrEn("Personne à classer pour l'instant.", "Nobody to rank yet.")); ink(r.name, 1, 1, 1); r.count:SetText(""); r.points:SetText(""); r.shield:Hide(); r:Show()
       y = y - 24
     end
     for i, x in ipairs(rows) do
@@ -878,7 +907,10 @@ local function drawRanks()
         n = n + 1
         local r = rankRow(n)
         r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); r:SetWidth(w - 40)
-        r.bg:SetColorTexture(x.me and 0.2 or 0, x.me and 0.5 or 0, 0, (x.me and 0.35) or (n % 2 == 0 and 0.18 or 0.08))
+        -- (sur le papier clair : une bande brune assez sombre pour que les couleurs de classe restent lisibles)
+        if P.paper then r.bg:SetColorTexture(x.me and 0.12 or 0.13, x.me and 0.3 or 0.08, x.me and 0.04 or 0.04, (x.me and 0.8) or (n % 2 == 0 and 0.72 or 0.6))
+        else r.bg:SetColorTexture(x.me and 0.2 or 0, x.me and 0.5 or 0, 0, (x.me and 0.35) or (n % 2 == 0 and 0.18 or 0.08)) end
+        r.name:SetTextColor(1, 1, 1); r.name:SetShadowOffset(1, -1)
         ns.SetShownText(r.name, i .. ". " .. ns.ClassColoredName(x))
         r.count:SetText(string.format(FrEn((x.n or 0) > 1 and "%d hauts faits" or "%d haut fait", "%d achievements"), x.n or 0))
         r.points:SetText(int(x.p)); r.shield:Show()
@@ -915,6 +947,12 @@ function ns._AchPanelText()
   for _, r in ipairs(P.rows) do if r:IsShown() then add("rang", r.name:GetText(), r.count:GetText(), r.points:GetText()) end end
   if P.empty and P.empty:IsShown() then add("vide", P.empty:GetText()) end
   return table.concat(out, "\n")
+end
+ns._AchBuild = function() -- (tests : un cadre neuf, sans le montrer ni prendre la place de celui de la page)
+  local keep = ns._EXTRA_VIEWS and ns._EXTRA_VIEWS.achievements
+  local p = build()
+  if ns._EXTRA_VIEWS then ns._EXTRA_VIEWS.achievements = keep end
+  return p
 end
 ns._AchPanel = function(char) return char and panels.char or panels.hub or nil end -- (tests)
 
