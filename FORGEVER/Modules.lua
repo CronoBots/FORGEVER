@@ -85,6 +85,32 @@ function ns.SetModuleEnabled(name, on)
   if A.SaveAddOns then pcall(A.SaveAddOns) end
 end
 function ns.SessionUsageMode() return running and running.mode or nil end
+-- Module qui ne sert qu'à une classe (Familiers : les chasseurs), décoché tout seul pour un personnage d'une autre
+-- classe (26/12/2026 : « alléger certaines parties » — un mégaoctet de familles et de bêtes chargé pour rien chez huit
+-- classes sur neuf). Une seule fois par personnage : qui le recoche ensuite le garde. Appliqué à la connexion suivante,
+-- sans rien demander.
+local CLASS_ONLY = { FORGEVER_Familiers = "HUNTER" }
+function ns:AutoModules()
+  local db = self.db
+  if type(db) ~= "table" or not UnitClass then return end
+  local okC, _, class = pcall(UnitClass, "player")
+  local me = who()
+  if not (okC and ns.isStr(class) and ns.isStr(me)) then return end
+  local okR, realm = pcall(GetRealmName or function() return "" end)
+  me = me .. "-" .. (okR and ns.isStr(realm) and realm or "")
+  for name, only in pairs(CLASS_ONLY) do
+    local _, on = ns.ModuleState(name)
+    db.autoOff = type(db.autoOff) == "table" and db.autoOff or {}
+    local done = type(db.autoOff[name]) == "table" and db.autoOff[name] or {}
+    db.autoOff[name] = done
+    if class ~= only and on and not done[me] then
+      done[me] = true
+      ns.SetModuleEnabled(name, false)
+    elseif class == only then
+      done[me] = nil
+    end
+  end
+end
 
 function ns:RunModules()
   if running then return end
@@ -162,6 +188,17 @@ end
 
 -- Mémoire prise par FORGEVER et chacun de ses modules chargés (/wfo verif) : { { label, Ko }, … }, le total en dernier.
 -- Le jeu ne la recompte que sur demande (UpdateAddOnMemoryUsage, pour tous les addons : seulement à la commande).
+-- Ce que pèse un module chargé, en Ko, pour Réglages › Ce que tu utilises : relevé une fois par session (le jeu
+-- recompte alors tous les addons : pas à chaque dessin de la page)
+local weights
+function ns.ModuleWeight(name)
+  if weights == nil then
+    weights = {}
+    local ok, rep = pcall(ns.MemoryReport)
+    for _, r in ipairs(ok and type(rep) == "table" and rep or {}) do if r.name then weights[r.name] = r[2] end end
+  end
+  return weights[name]
+end
 function ns.MemoryReport()
   local upd, get = UpdateAddOnMemoryUsage, GetAddOnMemoryUsage
   if not (upd and get) then return nil end
@@ -172,7 +209,7 @@ function ns.MemoryReport()
   for _, p in ipairs(parts) do
     local loaded = p[1] == "FORGEVER" or select(3, ns.ModuleState(p[1]))
     local ok, kb = pcall(get, p[1])
-    if loaded and ok and ns.isNum(kb) and kb > 0 then out[#out + 1] = { p[2], kb }; total = total + kb end
+    if loaded and ok and ns.isNum(kb) and kb > 0 then out[#out + 1] = { p[2], kb, name = p[1] }; total = total + kb end
   end
   out[#out + 1] = { "Total", total }
   return out

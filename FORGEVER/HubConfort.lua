@@ -142,6 +142,11 @@ local function moduleRow(m, page)
     note = function()
       local _, on, loaded = ns.ModuleState(m.name)
       if on ~= loaded then return "|cffffd100au prochain rechargement de l'interface|r" end
+      -- (chargé : ce qu'il pèse, pour choisir ce qu'on garde — « alléger certaines parties », 26/12/2026)
+      local kb = loaded and ns.ModuleWeight and ns.ModuleWeight(m.name)
+      if ns.isNum(kb) and kb >= 50 then
+        return "|cff8a8a8a" .. string.format(ns.FrEn("%s en mémoire", "%s in memory"), kb >= 1000 and string.format(ns.FrEn("%.1f Mo", "%.1f MB"), kb / 1024) or string.format(ns.FrEn("%d Ko", "%d KB"), kb)) .. "|r"
+      end
     end }
 end
 -- Un sujet du menu sans module à lui : éteint, il quitte le menu, l'accueil et la recherche tout de suite

@@ -278,6 +278,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "PLAYER_LOGIN" then
     if not ns.db then ns:InitDB() end
     if not ns.SessionUsageMode() then ns:ApplyLanguage(); ns:RunModules() end
+    pcall(ns.AutoModules, ns) -- (module d'une seule classe décoché chez les autres : le nom du personnage est connu ici)
     ns:RefreshCharKey()
     -- Chacun à part (25/12/2026) : une erreur dans l'un, par exemple un réglage abîmé, n'empêche plus les suivants de démarrer
     for _, init in ipairs({ "InitTooltip", "InitOptions", "InitMinimap", "InitGuide" }) do

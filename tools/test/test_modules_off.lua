@@ -117,6 +117,37 @@ for _, e in ipairs(n.NavOrdered(true)) do
   if e[1] == "ranks" then for _, k in ipairs(e[4]) do order[#order + 1] = k end end
 end
 check("Classements : vitesse des donjons, puis JcJ, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
+-- Module d'une seule classe (26/12/2026, « alléger certaines parties ») : Familiers décoché tout seul chez un personnage
+-- qui n'est pas chasseur, une seule fois ; jamais chez un chasseur
+ADDON_STATE = {}
+local hunter = session(nil)
+check("chasseur : le module Familiers reste coché", ADDON_STATE.FORGEVER_Familiers == nil)
+PLAYER = { class = "MAGE", level = 60, faction = "Horde", name = "Magette" }
+ADDON_STATE = {}
+local mage = session(nil)
+check("mage : Familiers décoché pour ce personnage, sans erreur", ADDON_STATE.FORGEVER_Familiers ~= nil and ADDON_STATE.FORGEVER_Familiers.on == false
+  and ADDON_STATE.FORGEVER_Familiers.char == "Magette" and #ERR == 0, table.concat(ERR, " | "))
+check("… les autres modules ne sont pas touchés", ADDON_STATE.FORGEVER_Rares == nil and ADDON_STATE.FORGEVER_Quetes == nil and ADDON_STATE.FORGEVER_Guilde == nil)
+local kept = WFO_DB
+mage.SetModuleEnabled("FORGEVER_Familiers", true) -- (le joueur le recoche)
+ADDON_STATE = {}
+mage:AutoModules()
+check("… recoché par le joueur : plus jamais décoché à sa place", ADDON_STATE.FORGEVER_Familiers == nil and type(kept.autoOff) == "table")
+check("réglages abîmés ou jeu muet : pas d'erreur", pcall(function()
+  mage.db.autoOff = "x"; mage:AutoModules(); mage.db.autoOff = { FORGEVER_Familiers = 3 }; mage:AutoModules()
+  local u = UnitClass; UnitClass = function() error("refusé") end; mage:AutoModules(); UnitClass = u
+end))
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+ADDON_STATE = {}
+-- Ce que pèse un module chargé, sur sa ligne des réglages
+UpdateAddOnMemoryUsage = function() end
+GetAddOnMemoryUsage = function(a) return a == "FORGEVER_Quetes" and 2600 or a == "FORGEVER_Bis" and 65 or a == "FORGEVER_Rares" and 20 or 0 end
+local w = session(nil)
+check("réglages : le poids d'un module chargé sur sa ligne (Mo, Ko ; rien si minuscule)", tostring(w.ConfortRow("addon:FORGEVER_Quetes").note()):find("2.5 Mo en mémoire", 1, true) ~= nil
+  and tostring(w.ConfortRow("addon:FORGEVER_Bis").note()):find("65 Ko en mémoire", 1, true) ~= nil and w.ConfortRow("addon:FORGEVER_Rares").note() == nil,
+  tostring(w.ConfortRow("addon:FORGEVER_Quetes").note()))
+UpdateAddOnMemoryUsage, GetAddOnMemoryUsage = nil, nil
+ADDON_STATE = {}
 -- Le zip de CurseForge emporte chaque module
 local pkg = io.open(".pkgmeta"):read("a")
 for _, m in ipairs(FORGEVER_MODULES) do check(m .. " dans le zip (.pkgmeta)", pkg:find("FORGEVER/" .. m .. ": " .. m, 1, true) ~= nil) end
