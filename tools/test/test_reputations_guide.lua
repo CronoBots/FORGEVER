@@ -137,6 +137,24 @@ do
   end
   ns.REP_TURN[wool[1]] = keep
 end
+-- « Ce qu'il en faudrait pour être réputation maximum si quête répétable » (26/12/2026)
+do
+  check("jusqu'à Exalté : la fin du rang, puis les rangs entiers", ns._RepToExalted(7, 437, 21000) == 20563 and ns._RepToExalted(6, 0, 12000) == 33000
+    and ns._RepToExalted(8, 0, 1000) == nil and ns._RepToExalted(nil) == nil)
+  local rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 7, 437, 21000)
+  local cloth, hide
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then cloth = r elseif r.key == "rept:81:7738" then hide = r end end
+  check("étoffe runique à refaire : 412 fois, soit 8 240", cloth and cloth.sub:find("Exalté : encore 412 fois, soit 8 240", 1, true) ~= nil, cloth and cloth.sub)
+  check("peau de yéti (une par fois) : 206 fois, sans « soit »", hide and hide.sub:find("Exalté : encore 206 fois", 1, true) ~= nil and not hide.sub:find("soit", 1, true), hide and hide.sub)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7820" then check("un don « une seule fois » : pas de compte", not r.sub:find("Exalté", 1, true), r.sub) end end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, 8, 0, 1000)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then check("déjà Exalté : plus de compte", not r.sub:find("encore", 1, true), r.sub) end end
+  rows = {}
+  ns._RepGuideRows(rows, { id = 81 }, nil)
+  for _, r in ipairs(rows) do if r.key == "rept:81:7825" then check("rang inconnu : pas de compte, pas d'erreur", not r.sub:find("encore", 1, true)) end end
+end
 -- « Peau de yéti ? Où et comment ? » (26/12/2026) : d'où vient l'objet, à qui le rendre, et le bon repère
 do
   ns._RepsView.open = 81

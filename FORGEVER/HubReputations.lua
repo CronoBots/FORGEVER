@@ -123,9 +123,19 @@ end
 local GREY = { 0.62, 0.62, 0.62 }
 -- Les lignes « Comment la monter » d'une faction ouverte : ses quêtes et où elles sont, ce qu'on peut apporter (un
 -- clic place le repère là où on le rend, quand le module Quêtes le sait), les monstres qui en donnent. st : ton rang.
-local function guideRows(rows, f, st)
+-- Les points qu'il reste jusqu'à Exalté : la fin du rang en cours, puis les rangs entiers suivants (règle du jeu)
+local RANK_SIZE = { 36000, 3000, 3000, 3000, 6000, 12000, 21000 }
+local function toExalted(st, cur, max)
+  if not (ns.isNum(st) and st >= 1 and st < 8 and ns.isNum(cur) and ns.isNum(max) and max > 0) then return nil end
+  local left = math.max(0, max - cur)
+  for r = st + 1, 7 do left = left + RANK_SIZE[r] end
+  return left
+end
+ns._RepToExalted = toExalted -- (tests)
+local function guideRows(rows, f, st, cur, max)
   local g = ns.REP_GUIDE and ns.REP_GUIDE[f.id]
   if not g then return end
+  local left = toExalted(st, cur, max)
   if g.n then
     local places = {}
     for _, z in ipairs(g.z or {}) do
@@ -178,7 +188,15 @@ local function guideRows(rows, f, st)
     if spot and ns.isStr(spot.name) and spot.name ~= "" then
       sub = sub .. " · " .. string.format(ns.FrEn("à rendre à %s", "hand in to %s"), spot.name) .. (ns.isStr(spot.place) and (", " .. spot.place) or "")
     elseif ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
-    if again == 1 then sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
+    if again == 1 then
+      sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
+      -- (« ce qu'il en faudrait pour être réputation maximum », 26/12/2026 : combien de fois, et combien d'objets quand
+      -- la quête n'en demande qu'une sorte)
+      if left and left > 0 and ns.isNum(pts) and pts > 0 then
+        local times = math.ceil(left / pts)
+        sub = sub .. " · " .. string.format(ns.FrEn("Exalté : encore %s fois", "Exalted: %s more times"), ns.BigNum(times))
+        if #t == 5 and (tonumber(t[5]) or 1) > 1 then sub = sub .. string.format(ns.FrEn(", soit %s", ", that is %s"), ns.BigNum(times * t[5])) end
+      end
     elseif again == 0 and not done then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
     -- Un clic : le repère là où on le rend quand tu as ce qu'il faut dans tes sacs, sinon là où trouver l'objet
     local turnGo = not done and spot and ns.isNum(spot.x) and spot.x > 0
@@ -270,7 +288,7 @@ PAGE_FUNCS.reps = function()
         pct = met and e.cur and (e.max or 0) > 0 and e.cur / e.max * 100 or nil, barColor = (e.st or 0) >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 },
         onClick = function() S.open = (S.open ~= f.id) and f.id or nil; ns:ShowHub("reps") end }
       if open then
-        guideRows(rows, f, e.st)
+        guideRows(rows, f, e.st, e.cur, e.max)
         for _, v in ipairs(f.v) do
           local vn = (ns.NpcName and ns.NpcName(v[1])) or v[5]
           local place = mapName(v[2])
