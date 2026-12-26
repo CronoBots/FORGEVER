@@ -139,7 +139,7 @@ do
   ns.RepWatch(81)
 end
 
--- 8 bis) un seul clic : la barre de réputation du jeu suit aussi ; un second clic retire les deux
+-- 8 bis) la barre de réputation du jeu : à part (« pourquoi 2 barres ? … oui, sépare »). Suivre n'y touche pas.
 do
   if ns.RepWatched() then ns.RepWatch(ns.RepWatched()) end
   local bar, calls = 0, {}
@@ -149,27 +149,27 @@ do
   C_Reputation.SetWatchedFactionByID = function(id) calls[#calls + 1] = id; bar = id end
   S.open, S.quests = 81, nil
   ns:ShowHub("reps"); RunTimers()
-  check("une seule ligne pour suivre : pas de ligne à part pour la barre", row("repw:81") ~= nil and row("repb:81") == nil)
   row("repw:81").onClick(); RunTimers()
-  local b = row("repw:81")
-  check("un clic : blason allumé ET barre du jeu sur la faction", ns.RepWatched() == 81 and calls[1] == 81 and ns._RepBar() == 81, calls[1])
-  check("… la ligne dit les deux", b.right2 == "Suivie" and b.sub:find("barre de réputation du jeu", 1, true) ~= nil and b.sub:find("blason", 1, true) ~= nil, b.sub)
+  check("suivre : les blasons, sans toucher à la barre du jeu", ns.RepWatched() == 81 and #calls == 0 and bar == 0, #calls)
+  check("… la ligne du suivi ne parle pas de barre", row("repw:81").right2 == "Suivie" and not row("repw:81").sub:find("barre", 1, true), row("repw:81").sub)
+  local b = row("repb:81")
+  check("barre du jeu : sa ligne à part, « Afficher »", b and b.title == "Barre de réputation du jeu" and b.right2 == "Afficher", b and b.title)
   b.onClick(); RunTimers()
-  check("second clic : plus de blason, barre retirée", ns.RepWatched() == nil and calls[#calls] == 0 and ns._RepBar() == 0, calls[#calls])
-  -- (barre mise ailleurs dans la fenêtre du jeu : ne plus suivre n'y touche pas)
+  b = row("repb:81")
+  check("un clic : le jeu reçoit la faction, la ligne passe à « Affichée »", calls[1] == 81 and ns._RepBar() == 81 and b.right2 == "Affichée" and b.title:find("^● ") ~= nil, calls[1])
   row("repw:81").onClick(); RunTimers()
-  bar = 76
-  local before = #calls
-  row("repw:81").onClick(); RunTimers()
-  check("barre déplacée dans le jeu entre-temps : ne plus suivre la laisse où elle est", ns.RepWatched() == nil and #calls == before and bar == 76)
-  -- (faction sans guide : la ligne existe aussi)
-  -- (jeu qui refuse ou sans ce réglage : le blason marche quand même)
+  check("ne plus suivre : la barre reste", ns.RepWatched() == nil and bar == 81 and #calls == 1)
+  bar = 76; ns:ShowHub("reps"); RunTimers()
+  check("barre mise sur une autre faction dans le jeu : la ligne le voit", row("repb:81").right2 == "Afficher")
+  bar = 81; ns:ShowHub("reps"); RunTimers()
+  row("repb:81").onClick(); RunTimers()
+  check("second clic : la barre est retirée", calls[#calls] == 0 and ns._RepBar() == 0, calls[#calls])
   C_Reputation.SetWatchedFactionByID = function() error("refusé") end
-  check("jeu qui refuse la barre : pas d'erreur, la réputation est suivie", pcall(row("repw:81").onClick) and ns.RepWatched() == 81)
-  RunTimers()
+  ns:ShowHub("reps"); RunTimers()
+  check("jeu qui refuse : pas d'erreur", pcall(row("repb:81").onClick))
   C_Reputation.SetWatchedFactionByID = nil
-  check("jeu sans ce réglage : la ligne reste, pour le blason", pcall(row("repw:81").onClick) and ns.RepWatched() == nil)
-  RunTimers()
+  ns:ShowHub("reps"); RunTimers()
+  check("jeu sans ce réglage : pas de ligne pour la barre, le suivi reste", row("repb:81") == nil and row("repw:81") ~= nil)
   C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID = keepG, keepS
 end
 
