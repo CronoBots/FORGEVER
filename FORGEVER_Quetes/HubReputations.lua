@@ -318,7 +318,7 @@ local function repGivers(fid)
       local okC, c = pcall(function() return ns:OwnedCount(t[i], true) end)
       if not (okC and ns.isNum(c) and c >= (tonumber(t[i + 1]) or 1)) then have = false break end
     end
-    if have and (t[3] == 1 or not questDone(quest)) and (not fl or forMe(fl[1], fl[2])) then
+    if have and not questDone(quest) and (not fl or forMe(fl[1], fl[2])) then
       add(ns.REP_TURN and ns.REP_TURN[quest] or ns.REP_START and ns.REP_START[quest], quest, t[2])
     end
   end
@@ -556,7 +556,9 @@ local function guideRows(rows, f, st, cur, max)
   -- (ce que tu as déjà rendu ne garde pas sa ligne : une seule, grise, à la fin, dit combien et lesquels — « est-ce
   -- utile de laisser les quêtes déjà faites ? », 26/12/2026)
   local hand, gone = {}, {}
-  for _, t in ipairs(g.t or {}) do if t[3] ~= 1 and questDone(t[1]) then gone[#gone + 1] = t else hand[#hand + 1] = { t } end end
+  -- (le jeu ne marque jamais « faite » une quête qui se refait : s'il la marque, elle ne se refait pas dans cette
+  -- version, quoi qu'en disent nos données — « j'avais déjà rendu la quête de la peau de yéti », 26/12/2026)
+  for _, t in ipairs(g.t or {}) do if questDone(t[1]) then gone[#gone + 1] = t else hand[#hand + 1] = { t } end end
   for _, h in ipairs(hand) do
     local t = h[1]
     local quest, pts, again = t[1], t[2], t[3]

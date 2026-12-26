@@ -92,7 +92,7 @@ check("un clic : le repère là où on le rend (nos données)", went and went[1]
 -- Déjà rendu (le jeu le sait) : plus de ligne à lui ; une seule, grise, à la fin, dit combien et lesquels
 do
   local realC = C_QuestLog.IsQuestFlaggedCompleted
-  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == wool[1] or id == again[1] end
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == wool[1] end
   ns:ShowHub("reps"); RunTimers()
   local d, sum, iSum, iLast
   for i, r in ipairs(hub.list) do
@@ -106,9 +106,19 @@ do
   local qr
   for _, r in ipairs(hub.list) do if r.key == "repq:76" then qr = r end end
   check("ses quêtes : combien sont déjà faites", qr and #G[76].q == 6 * G[76].n and qr.right:find("^%d+ déjà faite") ~= nil, qr and qr.right)
+  local kept
+  for _, r in ipairs(hub.list) do if r.key == "rept:76:" .. again[1] then kept = r end end
+  check("une quête à refaire, que le jeu ne marque pas : elle reste proposée", kept and kept.right:find("^%+") ~= nil, kept and kept.right)
+  -- (« j'avais déjà rendu la quête de la peau de yéti », 26/12/2026 : nos données la disent « à refaire », mais le jeu
+  -- la marque faite — il ne marque jamais une quête qui se refait, donc elle ne se refait pas : rangée avec les rendues)
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == wool[1] or id == again[1] end
+  ns:ShowHub("reps"); RunTimers()
+  local still, two
   for _, r in ipairs(hub.list) do
-    if r.key == "rept:76:" .. again[1] then check("une quête à refaire reste proposée", r.right:find("^%+") ~= nil, r.right) end
+    if r.key == "rept:76:" .. again[1] then still = true end
+    if r.key == "reptd:76" then two = r end
   end
+  check("apport « à refaire » que le jeu marque fait : plus proposé, compté parmi les rendus", not still and two and two.title == "2 apports déjà rendus", two and two.title)
   C_QuestLog.IsQuestFlaggedCompleted = function() error("lecture impossible") end
   ns:ShowHub("reps"); RunTimers()
   local back, none = false, true
