@@ -128,9 +128,10 @@ check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équip
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
-check("accueil sans « Tes plus gros gains »", not hub.homeView.gain:IsShown())
+local function upTile() for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:upgrades" then return true end end return false end
+check("accueil sans la case « Améliorations »", not upTile())
 ns:SetConfort("page:upgrades", true); ns:ShowHub("home")
-check("de retour sur l'accueil", hub.homeView.gain:IsShown() and hub.navButtons.upgrades ~= nil)
+check("de retour sur l'accueil", upTile() and hub.navButtons.upgrades ~= nil)
 ns:SetConfort("page:wish", false); ns:ShowHub("gear")
 check("une seule page éteinte : les autres restent", hub.navButtons.wish == nil and hub.navButtons.lookup ~= nil, row())
 ns:SetConfort("page:wish", true)

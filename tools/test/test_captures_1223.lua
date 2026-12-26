@@ -82,7 +82,11 @@ do
   local m, H = hub.homeView.hero.model, ns.HubEnv.BODY_H
   m.SetSize = function(self, x, y) self._w, self._h = x, y end
   m.SetPoint = function(self, ...) self._pt = { ... } end
+  -- (le cadre du personnage : la page moins « À régler », rangé dessous depuis le tableau de bord du 26/12/2026)
+  local hero = hub.homeView.hero
+  hero.SetHeight = function(self, x) self._hh = x end
   ns:ShowHub("home")
+  H = rawget(hero, "_hh") or H
   check("accueil : proportions du personnage", math.abs(m._w / m._h - w / h) < 0.001, m._w .. " x " .. m._h)
   local top = -m._pt[#m._pt]
   check("accueil : les pieds à 76 % du cadre", math.abs((top + 0.825 * m._h) / H - 0.76) < 0.001, (top + 0.825 * m._h) / H)

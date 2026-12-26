@@ -35,25 +35,72 @@ for _, r in ipairs(todo) do
 end
 todo[1]._scripts.OnEnter(todo[1]); todo[1]._scripts.OnLeave(todo[1])
 check("rien de fait encore : « 0 sur n »", (v.todo.note._text or ""):find("^0 sur %d+ faite") ~= nil or EN ~= nil, v.todo.note._text)
--- Les grandes cartes illustrées
-local cards = shown(v.cards)
-check("grandes cartes : de deux à quatre", #cards >= 2 and #cards <= 4, #cards)
-check("la première : ton meilleur gain, son objet et ce qu'il apporte", cards[1].data.key == "card:gain" and cards[1].data.id ~= nil and cards[1].icon:IsShown()
-  and (cards[1].right._text or ""):find("^%+%d+ ?%%") ~= nil, cards[1].right._text)
-local kinds, dungeon = {}, nil
-for _, c in ipairs(cards) do
-  kinds[c.data.key] = (kinds[c.data.key] or 0) + 1
-  if c.data.key == "todo:dungeon" then dungeon = c end
-  check("carte « " .. tostring(c.title._text) .. " » : un genre, un titre, un clic", (c.kind._text or "") ~= "" and (c.title._text or "") ~= "" and type(c.data.onClick) == "function", c.kind._text)
-  c._scripts.OnEnter(c); c._scripts.OnLeave(c)
+-- Le tableau de bord (26/12/2026 : « sobre, sans images », « des chiffres clairs sur ton personnage ») : une case par sujet
+check("plus de grandes cartes illustrées ni de rangée de gains", rawget(v, "cards") == nil and rawget(v, "gain") == nil)
+local stats = {}
+for _, b in ipairs(v.stats) do if b._shown ~= false and type(rawget(b, "d")) == "table" then stats[#stats + 1] = b end end
+local data = ns._HomeStats()
+check("tableau de bord : des cases, neuf au plus, toutes affichées", #stats >= 3 and #stats <= 9 and #stats == #data, #stats .. " / " .. #data)
+local keys = {}
+for i, b in ipairs(stats) do
+  local d = rawget(b, "d")
+  keys[d.key] = (keys[d.key] or 0) + 1
+  check("case « " .. tostring(d.label) .. " » : un nom, un chiffre, une icône, une page", (b.label._text or "") ~= "" and (b.value._text or "") ~= "" and ns.isStr(d.icon)
+    and (d.go ~= nil or ns._ViewOk(d.page)), tostring(b.value._text))
+  check("… son texte entier, jamais coupé d'un « … »", not (b.value._text or ""):find("…", 1, true) and not (b.sub._text or ""):find("…$"), b.sub._text)
+  check("… la jauge seulement quand il y a un but", b.track:IsShown() == (d.pct ~= nil))
+  b._scripts.OnEnter(b); b._scripts.OnLeave(b)
 end
-check("chaque sujet une seule fois", (function() for _, n in pairs(kinds) do if n > 1 then return false end end return true end)())
-check("le donjon conseillé : sur l'image du donjon", dungeon ~= nil and dungeon.data.zone ~= nil and rawget(dungeon, "flat") == false and not dungeon.big:IsShown(), dungeon and tostring(dungeon.data.zone))
-check("aucune chose à régler parmi les cartes, aucun grand sujet parmi les cases", (function()
-  for _, c in ipairs(cards) do if c.data.short then return false end end
-  for _, r in ipairs(todo) do if r.data.kind then return false end end
-  return true
-end)())
+check("chaque sujet une seule fois", (function() for _, n in pairs(keys) do if n > 1 then return false end end return true end)())
+check("les améliorations : combien d'emplacements, et jusqu'à combien", keys["stat:upgrades"] == 1 and (function()
+  for _, d in ipairs(data) do if d.key == "stat:upgrades" then return tonumber(d.value) and tonumber(d.value) >= 1 and d.sub:find("%+%d+ ?%%") ~= nil end end end)())
+check("les enchantements et la réputation la plus proche", keys["stat:ench"] == 1 and keys["stat:rep"] == 1)
+-- (une lecture du jeu qui échoue n'enlève que sa case)
+do
+  local real = ns.MissingEnchants
+  ns.MissingEnchants = function() error("lecture impossible") end
+  local n = 0
+  for _, d in ipairs(ns._HomeStats()) do n = n + 1; check("lecture en échec : pas de case « enchantements »", d.key ~= "stat:ench") end
+  check("… les autres restent", n == #data - 1, n)
+  ns.MissingEnchants = real
+end
+-- (sujet coupé : sa case part)
+ns:SetConfort("page:upgrades", false)
+check("page des améliorations coupée : pas de case", (function() for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:upgrades" then return false end end return true end)())
+ns:SetConfort("page:upgrades", true)
+-- (l'or : le tien, et celui de tes autres personnages)
+do
+  local realM = GetMoney
+  GetMoney = function() return 784412 end
+  ns.db.chars = ns.db.chars or {}
+  ns.db.chars["Essai Reroll-"] = { inv = { money = 1000000 } }
+  local gold
+  for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:gold" then gold = d end end
+  check("or : 78 po, et le total de tes personnages", gold and gold.value:find("^78") ~= nil and gold.sub:find("178", 1, true) ~= nil and gold.sub:find("2", 1, true) ~= nil, gold and (gold.value .. " / " .. gold.sub))
+  ns.db.chars["Essai Reroll-"] = nil
+  for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:gold" then gold = d end end
+  check("or, un seul personnage : l'argent et le cuivre en plus", gold and gold.sub:find("44", 1, true) ~= nil and gold.sub:find("12", 1, true) ~= nil, gold and gold.sub)
+  GetMoney = realM
+end
+-- (JcJ : les parties du jour, tous champs de bataille)
+do
+  local realT, realR = ns.BGToday, ns.PvPRank
+  ns.BGToday = function() return { n = 4, w = 3 } end
+  ns.PvPRank = function() return 6 end
+  local pvp
+  for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:pvp" then pvp = d end end
+  check("JcJ : le rang et les parties du jour", pvp and pvp.value:find("6", 1, true) ~= nil and (pvp.sub:find("3", 1, true) and pvp.sub:find("4", 1, true)) ~= nil, pvp and (pvp.value .. " / " .. pvp.sub))
+  ns.BGToday, ns.PvPRank = realT, realR
+end
+-- (un clic ouvre la page du sujet)
+do
+  local up
+  for _, b in ipairs(stats) do if rawget(b, "d").key == "stat:upgrades" then up = b end end
+  up._scripts.OnClick(up); RunTimers()
+  check("clic sur « Améliorations » : sa page", hub.page == "upgrades" and not v:IsShown(), hub.page)
+  ns:ShowHub("home"); RunTimers()
+end
+check("« À régler » sous le personnage, pas dans le tableau", v.todo:IsShown() and (function() for _, r in ipairs(todo) do if r.data.kind then return false end end return true end)())
 do
   -- Une chose vue aujourd'hui qui disparaît de la liste est faite : cochée, comptée, gardée pour la journée
   local before = ns._HomeJourney()
@@ -75,14 +122,6 @@ do
   ns:ShowHub("home"); RunTimers()
 end
 todo = shown(v.todo.rows)
-local gains, ids, twice = shown(v.gain.rows), {}, false
-for _, r in ipairs(gains) do twice = twice or ids[r.data.id]; ids[r.data.id] = true end
-check("plus gros gains : une rangée d'objets, chacun une fois", #gains >= 3 and not twice, #gains)
-gains[1]._scripts.OnEnter(gains[1]); gains[1]._scripts.OnLeave(gains[1])
-check("un gain : ce qu'il apporte sous son icône", (gains[1].right._text or ""):find("^%+%d+ ?%%") ~= nil, gains[1].right._text)
-gains[1].data.onClick(); RunTimers()
-check("clic sur un gain : les améliorations", hub.page == "upgrades" and not v:IsShown(), hub.page)
-
 ns:ShowHub("home"); RunTimers()
 local cards = ns._HomeCards()
 check("raccourcis connus : six, tous avec une valeur", #cards == 6, #cards)
@@ -110,13 +149,13 @@ if EN then
   ns:ShowHub("home"); RunTimers()
   local t = {}
   local function add(fs) if type(fs) == "table" and type(fs._text) == "string" then t[#t + 1] = fs._text end end
-  for _, c in ipairs({ v.todo, v.gain }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name) end end
-  for _, c in ipairs(shown(v.cards)) do add(c.kind); add(c.title); add(c.sub); add(c.right) end
-  add(v.none); add(v.idea.label or v.idea.text)
+  for _, c in ipairs({ v.todo }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name) end end
+  for _, c in ipairs(v.stats) do if c:IsShown() then add(c.label); add(c.value); add(c.sub) end end
+  add(v.idea.label or v.idea.text)
   add(v.ask)
   add(v.todo.note)
   for _, b in ipairs(v.want) do if b:IsShown() then add(b.title) end end
-  add(v.hero.sub); add(v.hero.pctSub); add(v.hero.act.text); add(v.gain.all.text)
+  add(v.hero.sub); add(v.hero.pctSub); add(v.hero.act.text)
   print(table.concat(t, " | "))
 end
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
