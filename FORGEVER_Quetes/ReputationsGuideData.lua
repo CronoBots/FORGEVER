@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)
 
 -- Comment monter chaque réputation de WoW Forever (page Persos › Réputations). Généré par tools/gen_rep_guide.py.
 -- Sources : table Faction du client (wago.tools) ; quêtes de Forever qui donnent de la réputation et ce qu'elles

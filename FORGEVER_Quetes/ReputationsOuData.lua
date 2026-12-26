@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)
 
 -- Fichier généré par tools/gen_rep_where.py : ne pas modifier à la main.
 -- Guide des réputations : à qui se rend chaque apport, et d'où vient l'objet quand les données des métiers ne le

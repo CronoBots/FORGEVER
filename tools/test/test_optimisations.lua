@@ -112,7 +112,7 @@ local rep = ns.MemoryReport()
 local byLabel = {}
 for _, x in ipairs(rep or {}) do byLabel[x[1]] = x[2] end
 check("mémoire : recomptée à la demande", updated)
-check("mémoire : FORGEVER, Guilde, Quêtes, JcJ et le total", byLabel.FORGEVER == 18500 and byLabel.Guilde == 410 and byLabel["Quêtes"] == 1900
+check("mémoire : FORGEVER, Guilde, Quêtes, JcJ et le total", byLabel.FORGEVER == 18500 and byLabel.Guilde == 410 and byLabel["Quêtes et réputations"] == 1900
   and byLabel.JcJ == 210 and byLabel.Total == 18500 + 410 + 1900 + 210 and rep[#rep][1] == "Total")
 check("mémoire : un module sans mémoire n'a pas de ligne", byLabel["Hauts faits"] == nil)
 local printed = {}

@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)
 
 -- Factions de WoW Forever, leurs intendants et ce qu'ils vendent à chaque rang (page Persos › Réputations).
 -- Généré par tools/gen_rep_catalog.py d'après OneForAll - Forever (Smoergi, GPL-3.0-or-later), Data/Armory.lua

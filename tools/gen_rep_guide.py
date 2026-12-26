@@ -1,4 +1,4 @@
-"""Génère FORGEVER/ReputationsGuideData.lua : pour chaque faction du jeu, comment monter sa réputation
+"""Génère FORGEVER_Quetes/ReputationsGuideData.lua : pour chaque faction du jeu, comment monter sa réputation
 (page Persos › Réputations, « Comment la monter »).
 
 Sources :
@@ -16,7 +16,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sql, client, wdb = sys.argv[1:4]
-OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "ReputationsGuideData.lua"
+OUT = Path(__file__).resolve().parent.parent / "FORGEVER_Quetes" / "ReputationsGuideData.lua"
 csv.field_size_limit(10 ** 9)
 # Factions sans intérêt pour un joueur : spécialités de métier, lignes de titre, essais des développeurs
 SKIP = {46, 83, 86, 289, 549, 550, 551, 569, 570, 571, 574, 709, 2800, 2801, 2802, 2807, 67, 469, 891, 892}
@@ -289,7 +289,7 @@ def q(s):
 
 
 lines = [
-    "local _, ns = ...",
+    "local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)",
     "",
     "-- Comment monter chaque réputation de WoW Forever (page Persos › Réputations). Généré par tools/gen_rep_guide.py.",
     "-- Sources : table Faction du client (wago.tools) ; quêtes de Forever qui donnent de la réputation et ce qu'elles",

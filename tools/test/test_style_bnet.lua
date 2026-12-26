@@ -36,7 +36,7 @@ check("panel() sans backdrop : rien à faire", pcall(T.panel, CreateFrame("Frame
 local pn = CreateFrame("Frame", nil, f); T.panel(pn)
 check("panel() dessine le fond et les quatre filets", rawget(pn, "bnetBg") ~= nil and #pn.bnetLines == 4 and pcall(pn.SetBackdropColor, pn, 1, 0, 0, 1))
 -- Aucun caractère absent de la police de l'addon : ▸ jamais, ▾ seulement à la fin d'un nom de bouton (il devient une image)
-for _, file in ipairs({ "FORGEVER/HubEnsembles.lua", "FORGEVER/HubPerso.lua", "FORGEVER/HubReputations.lua", "FORGEVER_Familiers/HubFamiliers.lua", "FORGEVER_Quetes/HubQuetesClasse.lua", "FORGEVER/WhatsNew.lua" }) do
+for _, file in ipairs({ "FORGEVER/HubEnsembles.lua", "FORGEVER/HubPerso.lua", "FORGEVER_Quetes/HubReputations.lua", "FORGEVER_Familiers/HubFamiliers.lua", "FORGEVER_Quetes/HubQuetesClasse.lua", "FORGEVER/WhatsNew.lua" }) do
   local h = io.open(file, "rb"); local src = h:read("a"); h:close()
   check(file .. " : pas de carré vide devant un nom", not src:find("▸", 1, true) and not src:find('"▾ ', 1, true))
 end

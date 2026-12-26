@@ -152,6 +152,51 @@ do
   local q = G[81].q
   C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == q[1] end
   head.onClick(); RunTimers()
+  -- Trois groupes sous leur titre : « à prendre maintenant » ouvert, les deux autres repliés jusqu'au clic
+  do
+    local g, shut = {}, true
+    for _, r in ipairs(hub.list) do
+      local gi = type(r.key) == "string" and tonumber(r.key:match("^repg:81:(%d)$"))
+      if gi then g[gi] = r end
+      if rawget(r, "when") and r.when ~= "ok" then shut = false end
+    end
+    check("groupes : « À prendre maintenant », « Plus tard », « Pas vérifiées », chacun avec son nombre",
+      g[1] and g[2] and g[3] and g[1].title == "À prendre maintenant" and g[2].title == "► Plus tard" and g[3].title == "► Pas vérifiées"
+      and tonumber(g[1].right) > 5 and tonumber(g[2].right) > 0 and tonumber(g[3].right) > 0, g[1] and g[1].title)
+    check("… le premier ne se replie pas, les deux autres sont repliés : aucune de leurs quêtes à l'écran", g[1].onClick == nil and g[2].onClick ~= nil and shut)
+    check("… « pas vérifiées » dit pourquoi une seule fois, sur son titre", g[3].sub:find("l'addon n'y envoie pas", 1, true) ~= nil, g[3].sub)
+    g[2].onClick(); RunTimers()
+    local later, other = 0, 0
+    for _, r in ipairs(hub.list) do
+      if rawget(r, "when") == "level" or rawget(r, "when") == "before" then later = later + 1 elseif rawget(r, "when") == "unknown" then other = other + 1 end
+    end
+    check("… un clic sur « Plus tard » : ses quêtes, pas celles de l'autre groupe", later == tonumber(g[2].right) and other == 0, later)
+    for _, r in ipairs(hub.list) do if r.key == "repg:81:3" then r.onClick() end end
+    RunTimers()
+  end
+  -- (une quête rangée dans « les quêtes de Druide » : pas pour Drakotan, chasseur)
+  do
+    local q81 = G[81].q
+    local n0 = 0
+    for _, r in ipairs(hub.list) do if rawget(r, "when") then n0 = n0 + 1 end end
+    local i0
+    for i = 1, #q81, 6 do
+      for _, r in ipairs(hub.list) do if r.key == "repl:81:" .. q81[i] and r.when == "ok" then i0 = i end end
+      if i0 then break end
+    end
+    local keepP = q81[i0 + 2]
+    q81[i0 + 2] = "c:DRUID"
+    ns:ShowHub("reps"); RunTimers()
+    local still = false
+    for _, r in ipairs(hub.list) do if r.key == "repl:81:" .. q81[i0] then still = true end end
+    q81[i0 + 2] = "c:HUNTER"
+    ns:ShowHub("reps"); RunTimers()
+    local back = false
+    for _, r in ipairs(hub.list) do if r.key == "repl:81:" .. q81[i0] then back = true end end
+    q81[i0 + 2] = keepP
+    ns:ShowHub("reps"); RunTimers()
+    check("quête d'une autre classe (rangée « quêtes de Druide ») : pas listée ; de la tienne : listée", not still and back)
+  end
   local list, hand, seen = {}, {}, {}
   for _, t in ipairs(G[81].t) do hand[t[1]] = true end
   for _, r in ipairs(hub.list) do
@@ -181,7 +226,7 @@ do
     if r.when == "before" then check("quête d'avant : « d'abord »", r.sub:find("d'abord", 1, true) ~= nil, r.sub) break end
   end
   for _, r in ipairs(list) do
-    if r.when == "unknown" then check("pas vérifiée : dit tel quel", r.sub:find("pas vérifiée dans cette version du jeu", 1, true) ~= nil, r.sub) break end
+    if r.when == "unknown" then check("pas vérifiée : grise, sans clic, sous le titre « Pas vérifiées »", r.onClick == nil and r.right2 == "" and r.indent == 72, r.sub) break end
   end
   -- Le verdict, source par source
   do

@@ -14,9 +14,6 @@
 Data.lua
 SetsData.lua
 EnsemblesData.lua
-ReputationsData.lua
-ReputationsGuideData.lua
-ReputationsOuData.lua
 TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
@@ -192,7 +189,6 @@ Comparer.lua
 HubSaves.lua
 HubReals.lua
 HubEnsembles.lua
-HubReputations.lua
 HubLivres.lua
 HubEnchantements.lua
 HubCrane.lua

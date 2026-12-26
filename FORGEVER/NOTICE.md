@@ -165,7 +165,7 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Ensembles (EnsemblesData.lua)** : liste des ensembles d'objets, leurs pièces, classes, camps et paliers de bonus, tirée de
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, Data/Armory.lua.
   Noms et bonus : ceux du jeu. Généré par tools/gen_set_catalog.py.
-- **Réputations (ReputationsData.lua)** : factions, intendants et ce qu'ils vendent à chaque rang, tirés de
+- **Réputations (FORGEVER_Quetes/ReputationsData.lua)** : factions, intendants et ce qu'ils vendent à chaque rang, tirés de
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, Data/Armory.lua
   (d'après Wowhead Forever et QuestieDB). Généré par tools/gen_rep_catalog.py.
 - **Familiers (FamiliersData.lua)** : familles, techniques et leurs rangs, bêtes à apprivoiser ou qui enseignent, bêtes rares

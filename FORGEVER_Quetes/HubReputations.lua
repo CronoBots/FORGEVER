@@ -1,7 +1,7 @@
 -- FORGEVER — Mon personnage : page « Réputations » (Persos › Réputations). Toutes les factions de WoW Forever
 -- (ReputationsData.lua), ton rang dans chacune, leurs intendants (un clic pose un repère) et ce qu'ils vendent à chaque
 -- rang : équipement, recettes, le reste. Noms des factions, des PNJ et des objets : ceux du jeu.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
@@ -256,8 +256,11 @@ local WHEN_ORDER = { ok = 1, level = 2, before = 2, unknown = 3 }
 
 -- Une quête est-elle pour ton personnage ? (0 : tout le monde ; 1 Alliance, 2 Horde ; + 4 × les classes demandées)
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
-local function forMe(flag)
+local function forMe(flag, place)
   flag = tonumber(flag) or 0
+  -- (rangée dans « les quêtes de Druide » : pas pour un chasseur, même quand la quête ne dit pas sa classe)
+  local own = ns.isStr(place) and place:match("^c:(%u+)$")
+  if own then local _, mine = UnitClass("player"); if mine and mine ~= own then return false end end
   local side, classes = flag % 4, math.floor(flag / 4)
   if side ~= 0 then
     local fac = UnitFactionGroup and UnitFactionGroup("player")
@@ -298,7 +301,7 @@ local function guideRows(rows, f, st, cur, max)
     local total, nq, todo = 0, 0, {}
     local q = g.q or {}
     for i = 1, #q, 6 do
-      if forMe(q[i + 3]) then
+      if forMe(q[i + 3], q[i + 2]) then
         total = total + 1
         if questDone(q[i]) then nq = nq + 1
         elseif not handIn[q[i]] then todo[#todo + 1] = { q[i], q[i + 1], q[i + 2], min = q[i + 4], prev = q[i + 5] } end
@@ -353,7 +356,28 @@ local function guideRows(rows, f, st, cur, max)
       local fq = ns.RepFollowed()
       -- (celle que tu suis en tête de liste)
       for i, x in ipairs(todo) do if x[1] == fq and i > 1 then table.insert(todo, 1, table.remove(todo, i)) break end end
+      -- Trois groupes, chacun sous son titre (« moyen de mieux présenter ça ? », 26/12/2026) : ce qui se prend
+      -- maintenant, ouvert ; « plus tard » et « pas vérifiées », repliés tant qu'on ne clique pas dessus
+      local GROUPS = {
+        { "À prendre maintenant", "To take now", "Interface\\GossipFrame\\AvailableQuestIcon", "les plus généreuses d'abord", "the most generous first" },
+        { "Plus tard", "Later", QUEST_ICON, "un niveau ou une autre quête d'abord", "a level or another quest first" },
+        { "Pas vérifiées", "Not checked", QUEST_ICON, "pas sûr qu'elles soient dans cette version du jeu : l'addon n'y envoie pas", "not sure they are in this version of the game: the addon does not send you there" },
+      }
+      local counts = { nNow, nLater, nUnknown }
+      S.groups = S.groupsFor == f.id and S.groups or {}
+      S.groupsFor = f.id
+      local lastGroup
       for _, x in ipairs(todo) do
+        local gi = (x[1] == fq) and 1 or WHEN_ORDER[x.when] or 3
+        if gi ~= lastGroup then
+          lastGroup = gi
+          local G, folded = GROUPS[gi], gi > 1 and not S.groups[gi]
+          rows[#rows + 1] = { key = "repg:" .. f.id .. ":" .. gi, indent = 48, quality = 1, rawTitle = true, icon = G[3],
+            title = (gi > 1 and (folded and "► " or "▼ ") or "") .. ns.FrEn(G[1], G[2]), sub = ns.FrEn(G[4], G[5]),
+            titleColor = gi > 1 and GREY or { 1, 0.82, 0.2 }, right = tostring(counts[gi]), rightColor = gi > 1 and GREY or nil, right2 = "",
+            onClick = gi > 1 and function() S.groups[gi] = not S.groups[gi] or nil; ns:ShowHub("reps") end or nil }
+        end
+        if not (gi > 1 and not S.groups[gi]) then
         local quest, pts = x[1], x[2]
         local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(quest) end)
         title = okT and ns.isStr(title) and title ~= "" and title or nil
@@ -384,8 +408,6 @@ local function guideRows(rows, f, st, cur, max)
           local okB, bt = pcall(function() return x.more and ns.QuestTitle and ns.QuestTitle(x.more) end)
           table.insert(parts, 1, okB and ns.isStr(bt) and bt ~= "" and string.format(ns.FrEn("d'abord : « %s »", "first: \"%s\""), bt)
             or ns.FrEn("une autre quête d'abord", "another quest first"))
-        elseif wait == "unknown" then
-          table.insert(parts, 1, ns.FrEn("pas vérifiée dans cette version du jeu", "not checked in this version of the game"))
         end
         if step == "turn" then
           parts = { stepWho and ns.isStr(stepWho.name) and (string.format(ns.FrEn("objectifs remplis : à rendre à %s", "objectives done: hand in to %s"), stepWho.name)
@@ -394,7 +416,8 @@ local function guideRows(rows, f, st, cur, max)
           table.insert(parts, 1, ns.FrEn("dans ton journal, en cours", "in your log, in progress"))
         end
         local can = mine or (not wait and (step == "do" or (stepWho and ns.isNum(stepWho.x) and stepWho.x > 0)))
-        rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 48, quality = 1, rawTitle = true, icon = QUEST_ICON, followed = mine or nil,
+        rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 72, quality = 1, rawTitle = true, followed = mine or nil,
+          icon = (step == "turn" or step == "do") and "Interface\\GossipFrame\\ActiveQuestIcon" or not wait and "Interface\\GossipFrame\\AvailableQuestIcon" or QUEST_ICON,
           title = (mine and "● " or "") .. (title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest)), sub = table.concat(parts, " · "),
           titleColor = mine and { 1, 0.82, 0.2 } or wait and GREY or nil, when = x.when,
           right = "+" .. ns.BigNum(pts), rightColor = wait and GREY or { 0.35, 1, 0.45 }, right2 = mine and ns.FrEn("Suivie", "Followed") or can and ns.FrEn("Suivre", "Follow") or "",
@@ -411,6 +434,7 @@ local function guideRows(rows, f, st, cur, max)
             end
             ns:ShowHub("reps")
           end or nil }
+        end
       end
       S.retry = waiting and (S.retryFor == f.id and S.retry or 0) + 1 or nil
       S.retryFor = f.id

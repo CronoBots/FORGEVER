@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/ReputationsOuData.lua : pour chaque objet à apporter du guide des réputations
-(FORGEVER/ReputationsGuideData.lua), à qui on le rend et d'où il vient.
+"""Génère FORGEVER_Quetes/ReputationsOuData.lua : pour chaque objet à apporter du guide des réputations
+(FORGEVER_Quetes/ReputationsGuideData.lua), à qui on le rend et d'où il vient.
 
 Usage : python -X utf8 tools/gen_rep_where.py <classic-db .sql.gz de cMaNGOS> <dossier QuestieDB>
 À lancer après tools/gen_rep_guide.py (il lit le fichier que celui-ci écrit).
@@ -22,7 +22,7 @@ MIN_CHANCE = 0.5  # (en %, butin direct : en dessous, ce n'est pas un endroit o�
 MAX_SOURCES = 40  # (au-delà : butin de tout le monde, les étoffes ; citer quatre créatures n'aiderait personne)
 
 # --- Le guide : quêtes et objets à apporter ------------------------------------------------------------------
-guide = open("FORGEVER/ReputationsGuideData.lua", encoding="utf-8").read()
+guide = open("FORGEVER_Quetes/ReputationsGuideData.lua", encoding="utf-8").read()
 quests, items = set(), set()
 for blk in re.findall(r"\bt = \{ (\{ \d.*?) \} \}", guide):
     for t in re.findall(r"\{ ([^{}]*) \}", blk + " }"):
@@ -188,7 +188,7 @@ for item in sorted(items - has_where):
     if parts:
         where[item] = ";".join(parts)
 
-out = ["local ADDON, ns = ...", "",
+out = ["local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)", "",
        "-- Fichier généré par tools/gen_rep_where.py : ne pas modifier à la main.",
        "-- Guide des réputations : à qui se rend chaque apport, et d'où vient l'objet quand les données des métiers ne le",
        "-- disent pas. Sources (GPL-3) : cMaNGOS classic-db (butin, marchands), QuestieDB Forever (places, noms français).",
@@ -203,7 +203,7 @@ out += ["}", "", "-- PNJ cités : « nom français (vide : le même ; ? : inconn
         "ns.REP_NPCS = {"]
 out += ['  [%d] = "%s",' % kv for kv in sorted(npcs.items())]
 out += ["}", ""]
-open("FORGEVER/ReputationsOuData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(out))
+open("FORGEVER_Quetes/ReputationsOuData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(out))
 print("%d quêtes, %d avec leur donneur, %d avec celui qui la reprend" % (len(listed), len(start), sum(1 for q in listed if q in turn)))
 print("%d apports, %d avec leur PNJ ; %d objets, %d avec une origine (dont %d déjà connus des métiers) ; %d PNJ notés" % (
     len(quests), len(turn), len(items), len(where) + len(items & has_where), len(items & has_where), len(npcs)))

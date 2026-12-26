@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: FORGEVER : Quests
-## Title-frFR: FORGEVER : Quêtes
-## Notes: Your objectives on the map, dungeon and class quests, quest rewards.
-## Notes-frFR: Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses des quêtes.
+## Title: FORGEVER : Quests and reputations
+## Title-frFR: FORGEVER : Quêtes et réputations
+## Notes: Your objectives on the map, dungeon and class quests, quest rewards, and how to raise every reputation.
+## Notes-frFR: Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses des quêtes, et comment monter chaque réputation.
 ## Author: Drakotan Hurlesang
 ## Version: 3.14.0
 ## Dependencies: FORGEVER
@@ -29,3 +29,7 @@ Preparation.lua
 PrepWindow.lua
 HubQuetesClasse.lua
 HubPreparation.lua
+ReputationsData.lua
+ReputationsGuideData.lua
+ReputationsOuData.lua
+HubReputations.lua

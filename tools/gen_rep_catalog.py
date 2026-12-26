@@ -1,4 +1,4 @@
-"""Génère FORGEVER/ReputationsData.lua : les factions de WoW Forever, leurs intendants et ce qu'ils vendent à chaque rang
+"""Génère FORGEVER_Quetes/ReputationsData.lua : les factions de WoW Forever, leurs intendants et ce qu'ils vendent à chaque rang
 (page Persos › Réputations).
 
 Source : Data/Armory.lua de l'addon OneForAll - Forever (Smoergi, GPL-3.0-or-later), FLT.ARMORY_REPUTATION, tirée de
@@ -12,7 +12,7 @@ from pathlib import Path
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
            r"C:/Users/vince/Documents/WOWFOREVER_sources/OneForAll-6.19.1/Data/Armory.lua")
-OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "ReputationsData.lua"
+OUT = Path(__file__).resolve().parent.parent / "FORGEVER_Quetes" / "ReputationsData.lua"
 KIND = {"gear": "g", "recipe": "r", "other": "o"}
 
 
@@ -43,7 +43,7 @@ def main():
     src = SRC.read_text(encoding="utf8")
     body = src[src.index("FLT.ARMORY_REPUTATION"):]
     out = [
-        "local _, ns = ...",
+        "local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Quêtes et réputations : la table partagée de FORGEVER, Data.lua)",
         "",
         "-- Factions de WoW Forever, leurs intendants et ce qu'ils vendent à chaque rang (page Persos › Réputations).",
         "-- Généré par tools/gen_rep_catalog.py d'après OneForAll - Forever (Smoergi, GPL-3.0-or-later), Data/Armory.lua",
