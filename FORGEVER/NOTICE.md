@@ -121,7 +121,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   jeu avec la table UiMapAssignment (wago.tools). Généré par `tools/gen_trajets.py`.
 - Où trouver un ingrédient (`FORGEVER_Monstres/OuTrouverData.lua`, page « Où trouver ») : taux de butin et lieux des monstres de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic) ; noms des objets de la
-  table ItemSparse du client (wago.tools). Généré par `tools/gen_ou_trouver.py`.
+  table ItemSparse du client (wago.tools). Depuis le 27/12/2026, des mêmes sources : ce que donnent les filons et les plants
+  (`gameobject_loot_template`), la pêche par zone (`fishing_loot_template`, zones rattachées par la table AreaTable du client),
+  les objets qui s'ouvrent (`item_loot_template`) et les objets posés dans le monde (`gameobject`). Généré par `tools/gen_ou_trouver.py`.
 - **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de
   l'addon « Forever Trinket Menu » de sk0lu (licence MIT, « Copyright (c) 2026 sk0lu ») ; code écrit pour FORGEVER.
 - **Talent « Heures supplémentaires » (PlanMetier.lua)** : les numéros de l'arbre et du nœud, et le relevé de 408

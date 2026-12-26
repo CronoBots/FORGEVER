@@ -9,6 +9,13 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partag�
 --   ns.FindSearch(texte) → { id… } : les objets dont le nom contient le texte (français ou anglais), au plus 40
 --   ns.FindFamilies()    → { { key, ids }… } : toute la liste, rangée par familles
 --   ns.FindZones(id)     → { { map, score, lo, hi, mobs = { { npc, chance, count, x, y, name, lo, hi, disp }… } }… }
+--   ns.FindGather(id)    → { line, skill, nodes = { { i, chance, name, skill }… }, zones = { { map, score, n, nodes, skill }… } }
+--                          ou nil : les filons et les plants qui le donnent, et les zones où ils sont le plus nombreux
+--   ns.FindCraft(id)     → { line, skill, made, reag = { { id, n, name }… } } ou nil : la recette qui le fabrique
+--   ns.FindFishing(id)   → { { map, chance }… } : où le pêcher, le meilleur taux par prise d'abord
+--   ns.FindBoxes(id)     → { { id, chance, name }… } : les objets qui s'ouvrent et le contiennent (palourde, caisse)
+--   ns.FindGround(id)    → { { map, n, x, y, pool }… } : posé dans le monde (cristaux, plantes de quête), par zone ;
+--                          pool : un banc de poissons
 ---------------------------------------------------------------------------
 local MAX_FOUND = 40
 local parsed = {}
@@ -21,7 +28,11 @@ local function entry(id)
   if ns.isStr(raw) then
     local names, zones = raw:match("^([^#]*)#?(.*)$")
     local fr, en = names:match("^([^|]*)|(.*)$")
-    if fr and fr ~= "" then parsed[id] = { fr = fr, en = en ~= "" and en or fr, zones = zones } end
+    -- (six parties après le nom : butin, dépeçage, récolte, pêche, contenants, posé dans le monde)
+    local loot, cut, nodes, fish, box, ground = (zones .. "#####"):match("^([^#]*)#([^#]*)#([^#]*)#([^#]*)#([^#]*)#([^#]*)")
+    if fr and fr ~= "" then
+      parsed[id] = { fr = fr, en = en ~= "" and en or fr, zones = (loot or "") .. "#" .. (cut or ""), nodes = nodes or "", fish = fish or "", box = box or "", ground = ground or "" }
+    end
   end
   return parsed[id] or nil
 end
@@ -126,5 +137,89 @@ function ns.FindZones(id)
     if (a.skin or false) ~= (b.skin or false) then return not a.skin end
     return a.map < b.map
   end)
+  return out
+end
+
+-- Récolte (27/12/2026 : « thorium », « lotus noir » ne donnaient rien, la page ne connaissait que le butin des monstres).
+-- Les filons et les plants qui donnent l'objet (le minerai à coup sûr, une gemme de temps en temps), puis les zones :
+-- chacune vaut « nombre d'endroits × taux », la meilleure d'abord. Les lieux sont ceux de la carte des récoltes
+-- (RecoltesData.lua, et ceux que tu as trouvés toi-même) : ils changent, rien n'est gardé d'une lecture à l'autre.
+local MAX_GATHER_ZONES, MIN_SPOTS = 6, 4
+function ns.FindGather(id)
+  local e = entry(id)
+  if not (e and e.nodes ~= "" and type(ns.NODES) == "table" and type(ns.NODE_SPOTS) == "table" and ns.NodePoints) then return nil end
+  local nodes, byMap, zones = {}, {}, {}
+  for i, chance in e.nodes:gmatch("(%d+),([%d.]+)") do
+    i, chance = tonumber(i), tonumber(chance)
+    local node = ns.NODES[i]
+    if node and chance and chance > 0 then
+      nodes[#nodes + 1] = { i = i, chance = chance, line = node[1], skill = node[2], name = ns.FrEn(node[5], node[4]) }
+      for map, spots in pairs(ns.NODE_SPOTS) do
+        if spots[i] then
+          local ok, pts = pcall(ns.NodePoints, map, i)
+          local c = ok and type(pts) == "table" and #pts or 0
+          if c > 0 then
+            local z = byMap[map]
+            if not z then z = { map = map, score = 0, n = 0, nodes = {}, skill = node[2] }; byMap[map] = z; zones[#zones + 1] = z end
+            z.score, z.n = z.score + c * chance / 100, z.n + c
+            z.nodes[#z.nodes + 1] = i
+            z.skill = math.min(z.skill, node[2])
+          end
+        end
+      end
+    end
+  end
+  if #nodes == 0 then return nil end
+  -- (une zone de quelques endroits seulement n'est pas un endroit où aller exprès, sauf si c'est tout ce qu'il y a)
+  local big = {}
+  for _, z in ipairs(zones) do if z.n >= MIN_SPOTS then big[#big + 1] = z end end
+  if #big > 0 then zones = big end
+  table.sort(zones, function(a, b)
+    if a.score ~= b.score then return a.score > b.score end
+    return a.map < b.map
+  end)
+  for k = #zones, MAX_GATHER_ZONES + 1, -1 do zones[k] = nil end
+  local skill = nodes[1].skill
+  for _, n in ipairs(nodes) do skill = math.min(skill, n.skill) end
+  return { line = nodes[1].line, skill = skill, nodes = nodes, zones = zones }
+end
+
+-- La recette qui le fabrique (barre, rouleau d'étoffe, cuir traité…) : métier, compétence, composants
+function ns.FindCraft(id)
+  id = tonumber(id)
+  if not (id and ns.RecipeSpellOfItem and ns.RecipeBySpell) then return nil end
+  local ok, e = pcall(function()
+    local spell = ns.RecipeSpellOfItem(id)
+    return spell and ns:RecipeBySpell(spell) or nil
+  end)
+  if not (ok and type(e) == "table" and e.item == id and type(e.reag) == "table" and #e.reag >= 2) then return nil end
+  local reag = {}
+  for k = 1, #e.reag, 2 do
+    local rid, n = e.reag[k], e.reag[k + 1]
+    reag[#reag + 1] = { id = rid, n = n, name = ns.FindName(rid) or (ns.CraftItemName and ns.CraftItemName(rid)) or ("#" .. tostring(rid)) }
+  end
+  return { line = e.line, skill = e.skill or 0, made = ns.isNum(e.made) and e.made or 1, reag = reag, spell = e.spell }
+end
+
+-- Pêche, contenants, objets posés dans le monde : lus tels quels dans OuTrouverData.lua (déjà rangés, le meilleur d'abord)
+function ns.FindFishing(id)
+  local e, out = entry(id), {}
+  for map, chance in (e and e.fish or ""):gmatch("(%d+),([%d.]+)") do out[#out + 1] = { map = tonumber(map), chance = tonumber(chance) } end
+  return out
+end
+function ns.FindBoxes(id)
+  local e, out = entry(id), {}
+  for box, chance in (e and e.box or ""):gmatch("(%d+),([%d.]+)") do
+    local raw = type(ns.FIND_BOXES) == "table" and ns.FIND_BOXES[tonumber(box)]
+    local fr, en = tostring(raw or ""):match("^([^|]*)|(.*)$")
+    if fr and fr ~= "" then out[#out + 1] = { id = tonumber(box), chance = tonumber(chance), name = ns.LANG == "en" and en ~= "" and en or fr } end
+  end
+  return out
+end
+function ns.FindGround(id)
+  local e, out = entry(id), {}
+  for map, n, x, y, pool in (e and e.ground or ""):gmatch("(%d+),(%d+),([%d.]+),([%d.]+)(p?)") do
+    out[#out + 1] = { map = tonumber(map), n = tonumber(n), x = tonumber(x), y = tonumber(y), pool = pool == "p" or nil }
+  end
   return out
 end

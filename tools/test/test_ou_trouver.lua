@@ -20,7 +20,7 @@ for id, raw in pairs(ns.FIND) do
   n = n + 1
   if not ns.FindName(id) then bad = id end
   local zones = ns.FindZones(id)
-  if raw:find("#", 1, true) then
+  if raw:match("^[^#]*#[^#]") or raw:match("^[^#]*##[^#]") then -- (butin ou dépeçage ; la récolte et la pêche : section 9)
     withZones = withZones + 1
     if #zones == 0 or #zones > 8 then bad = id end
   elseif #zones ~= 0 then bad = id end
@@ -104,7 +104,7 @@ check("en revenant sur la page : la recherche est repartie de zéro", hub.query 
 -- 6) objet sans zone ni source : une phrase le dit ; sources refusées : pas d'erreur
 local lonely
 for id, raw in pairs(ns.FIND) do
-  if not raw:find("#", 1, true) and not ns.ReagentWhere(id, 1) then lonely = id break end
+  if not raw:find("#", 1, true) and not ns.ReagentWhere(id, 1) and not ns.FindCraft(id) and not ns._FindNotes[id] then lonely = id break end
 end
 if lonely then
   ns._FindView.open = tostring(lonely); hub.query = ns.FindName(lonely); ns:ShowHub("find"); RunTimers()
@@ -205,4 +205,107 @@ for _, d in ipairs(hub.list or {}) do
   end
 end
 check("anglais : aucune phrase française", fr == nil and find("find:14047").title == "Runecloth", fr)
+
+-- 9) Récolte, fabrication, pêche, contenants, objets posés (27/12/2026 : « thorium » et « lotus noir » ne donnaient rien)
+do
+  local keepLang = ns.LANG
+  ns.LANG = "fr"; ns._FindSummaryReset()
+  -- les données : chaque filon cité existe, et son objet principal le donne à coup sûr
+  local badNode, missMain
+  for id in pairs(ns.FIND) do
+    local g = ns.FindGather(id)
+    for _, nd in ipairs(g and g.nodes or {}) do if not ns.NODES[nd.i] then badNode = id end end
+  end
+  for i, node in ipairs(ns.NODES) do
+    local g, ok = ns.FindGather(node[3]), false
+    for _, nd in ipairs(g and g.nodes or {}) do if nd.i == i and nd.chance == 100 then ok = true end end
+    if not ok then missMain = node[4] end
+  end
+  check("récolte : chaque filon cité existe dans la carte des récoltes", badNode == nil, badNode)
+  check("récolte : l'objet de chaque filon et de chaque plant est dans la page, à coup sûr", missMain == nil, missMain)
+  local th = ns.FindGather(10620)
+  check("thorium : deux filons, compétence 245, des zones", th and #th.nodes == 2 and th.skill == 245 and th.line == 186 and #th.zones >= 3 and #th.zones <= 6, th and #th.zones)
+  local sorted = true
+  for i = 2, th and #th.zones or 0 do if th.zones[i].score > th.zones[i - 1].score then sorted = false end end
+  check("thorium : la zone la plus fournie d'abord, chacune avec ses filons", sorted and th.zones[1].n >= th.zones[2].n and #th.zones[1].nodes >= 1)
+  local ac = ns.FindGather(12363)
+  check("cristal des arcanes : dans les filons de thorium, de temps en temps", ac and ac.nodes[1].chance < 10 and ac.zones[1].map == th.zones[1].map and ac.zones[1].score < th.zones[1].score)
+  check("lotus noir : herboristerie 300", (function() local g = ns.FindGather(13468); return g and g.line == 182 and g.skill == 300 and #g.zones >= 1 end)())
+  check("étoffe runique : pas de récolte", ns.FindGather(14047) == nil and ns.FindGather(999999999) == nil)
+  local bar = ns.FindCraft(2840)
+  check("barre de cuivre : se fabrique, minage, avec du minerai de cuivre", bar and bar.line == 186 and bar.reag[1].id == 2770 and bar.reag[1].n >= 1 and ns.isStr(bar.reag[1].name), bar and bar.line)
+  check("minerai de cuivre : ne se fabrique pas", ns.FindCraft(2770) == nil and ns.FindCraft(nil) == nil)
+  local fish = ns.FindFishing(6522)
+  check("poisson déviant : à pêcher, dans les Tarides", fish[1] and fish[1].map == 1413 and fish[1].chance >= 2, fish[1] and fish[1].map)
+  local box = ns.FindBoxes(5500)
+  check("perle iridescente : dans un objet qui s'ouvre, nommé", box[1] and ns.isStr(box[1].name) and box[1].name ~= "" and box[1].chance > 0)
+  local gr = ns.FindGround(11184)
+  check("cristal de puissance : posé au sol au cratère d'Un'Goro, une seule zone", #gr == 1 and gr[1].map == 1449 and gr[1].n > 10 and not gr[1].pool, #gr)
+  local pool = ns.FindGround(21071)
+  check("sagerelle : des bancs de poissons", pool[1] and pool[1].pool == true)
+  check("objet inconnu : listes vides, pas d'erreur", #ns.FindFishing(1) == 0 and #ns.FindBoxes(1) == 0 and #ns.FindGround(1) == 0)
+
+  -- la page
+  local shown
+  ns.GatherShow = function(map, item, nodes) shown = { map, nodes } end
+  local function open(q)
+    hub.searchBox:SetText(q); hub.searchBox._scripts.OnEnterPressed(hub.searchBox)
+    return hub.list
+  end
+  local function row(prefix) for _, d in ipairs(hub.list) do if d.key and d.key:sub(1, #prefix) == prefix then return d end end end
+  open("minerai de thorium")
+  local head, g1 = row("find:10620"), row("findg:10620:")
+  check("page : « minerai de thorium » dit où le récolter", head and head.sub:find("À récolter", 1, true) ~= nil, head and head.sub)
+  check("page : la zone, ses filons, le nombre d'endroits et la compétence", g1 and g1.sub:find("filon de thorium", 1, true) and g1.sub:find("endroits", 1, true) and g1.sub:find("245", 1, true) and g1.right == "Carte", g1 and g1.sub)
+  g1.onClick()
+  check("page : un clic ouvre la carte des récoltes sur ces filons", shown and shown[1] == th.zones[1].map and #shown[2] >= 1)
+  local twice = 0
+  for _, d in ipairs(hub.list) do if d.sub and d.sub:find("compétence 245", 1, true) then twice = twice + 1 end end
+  check("page : la récolte n'est pas dite deux fois", twice == 0, twice)
+  open("cristal des arcanes")
+  local c1 = row("findg:12363:")
+  check("page : une gemme rare d'un filon, avec son taux à la française", c1 and c1.sub:find("2,%d %%") ~= nil and c1.sub:find("par tour de la zone", 1, true) ~= nil, c1 and c1.sub)
+  open("barre de cuivre")
+  local made = row("findc:2840")
+  check("page : « Se fabrique », le métier, la compétence, les composants", made and made.title:find("^Se fabrique : ") and made.sub:find("Minerai de cuivre", 1, true) and row("find:2840").sub:find("Se fabrique", 1, true), made and made.title)
+  made.onClick()
+  check("page : un clic ouvre la fiche du composant", hub.query == "Minerai de cuivre" and row("findg:2770:") ~= nil, hub.query)
+  open("poisson déviant")
+  check("page : à pêcher, avec la part des prises", row("findp:6522:1413") and row("findp:6522:1413").sub:find("des prises", 1, true) ~= nil)
+  open("cristal de puissance bleu")
+  local o1 = row("findo:11184:1449")
+  SAID = {}
+  local went
+  local keepGo = ns.GoTo
+  ns.GoTo = function(map, x, y) went = map end
+  if o1 then o1.onClick() end
+  ns.GoTo = keepGo
+  check("page : posé au sol, un clic pose le repère", o1 and o1.sub:find("Posé au sol", 1, true) and went == 1449 and #SAID == 1, o1 and o1.sub)
+  open("perle iridescente")
+  check("page : « Dans : » le contenant, avec ses chances", row("findb:5500:") and row("findb:5500:").title:find("^Dans : ") and row("findb:5500:").sub:find("%% de chances à l'ouverture") ~= nil)
+  open("marque d'honneur du bassin")
+  local note = row("findn:20559")
+  check("page : une marque d'honneur dit d'où elle vient", note and note.title == "Comment l'obtenir" and note.sub:find("bassin d'Arathi", 1, true) and row("find:20559").sub:find("bassin d'Arathi", 1, true), note and note.sub)
+  -- les notes écrites à la main : seulement pour des objets de la page, et seulement quand rien d'autre ne les explique
+  local useless, unknown
+  for id in pairs(ns._FindNotes) do
+    if not ns.FindName(id) then unknown = id end
+    if #ns.FindZones(id) > 0 or ns.FindGather(id) or ns.FindCraft(id) or #ns.FindFishing(id) > 0 or #ns.FindGround(id) > 0 then useless = id end
+  end
+  check("notes : chacune porte sur un objet de la page, sans autre source", unknown == nil and useless == nil, tostring(unknown) .. " " .. tostring(useless))
+  -- combien restent sans rien : dit, et borné (il ne doit pas grossir sans qu'on le voie)
+  local none = 0
+  for id in pairs(ns.FIND) do
+    if #ns.FindZones(id) == 0 and not ns.FindGather(id) and not ns.FindCraft(id) and not ns.ReagentWhere(id, 6) and #ns.FindFishing(id) == 0 and #ns.FindBoxes(id) == 0
+      and #ns.FindGround(id) == 0 and not ns._FindNotes[id] then none = none + 1 end
+  end
+  check("objets sans aucune source : " .. none .. " (propres à Forever ou de raid), pas plus de 40", none <= 40, none)
+  -- anglais
+  ns.LANG = "en"; ns._FindSummaryReset()
+  open("arcane crystal")
+  local e1 = row("findg:12363:")
+  check("anglais : le taux s'écrit « 2.9% »", e1 and e1.sub:find("2%.%d%%") ~= nil and e1.sub:find(",%d %%") == nil, e1 and e1.sub)
+  ns.LANG = keepLang; ns._FindSummaryReset()
+  hub.searchBox:SetText(""); hub.searchBox._scripts.OnEnterPressed(hub.searchBox)
+end
 print(fails == 0 and "OÙ TROUVER OK" or (fails .. " ÉCHEC(S)")); os.exit(fails == 0 and 0 or 1)

@@ -42,8 +42,8 @@ PAGE_FUNCS.skull = function()
   end
   local function faceOf(key, name) return (known(key))[name] end
   -- Sa ronde sur la carte (Trajets.lua) : une ligne pour la tracer ou l'effacer, s'il patrouille
-  local function pathRow(key, name, id)
-    local ids = select(2, known(key))[name]
+  local function pathRow(key, name, id, ids)
+    ids = ids or select(2, known(key))[name]
     if not (ns.MobHasPath and ids and ns.MobHasPath(ids)) then return end
     local pk = "skull:" .. name
     local on = ns.PathShown(pk)
@@ -90,9 +90,22 @@ PAGE_FUNCS.skull = function()
     if #rows == 0 then return end
     list[#list + 1] = { header = title, count = #rows }
     for _, m in ipairs(rows) do
+      -- (27/12/2026, « tracer une ronde en un clic » : un monstre qui patrouille s'ouvre sur deux choix, voir sa ronde
+      --  ou l'ajouter — plus besoin de le mettre dans la macro pour voir son trajet ; les autres : un clic les ajoute)
+      local ids = m.ids or select(2, known(here))[m.name]
+      local walks = ns.MobHasPath and ids and ns.MobHasPath(ids)
+      local id = "mob:" .. m.name
+      local add = function() open = nil; ns.SkullAdd(m.name, here, zone); again() end
       list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, face = m.disp or faceOf(here, m.name),
-        sub = ns.SkullLevelText(m) .. (ns.MobHasPath and ns.MobHasPath(m.ids or select(2, known(here))[m.name]) and " · " .. FrEn("patrouille", "patrols") or ""), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
-        onClick = function() ns.SkullAdd(m.name, here, zone); again() end }
+        sub = ns.SkullLevelText(m) .. (walks and " · " .. FrEn("patrouille", "patrols") or ""),
+        right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. m.name) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Ronde ou ajout", "Patrol or add"),
+        rightColor = walks and ns.PathShown("skull:" .. m.name) and GREEN or GOLD,
+        onClick = walks and function() open = open ~= id and id or nil; again() end or add }
+      if walks and open == id then
+        pathRow(here, m.name, id, ids)
+        list[#list + 1] = { title = FrEn("Ajouter à ma liste", "Add to my list"), key = "skulladd:" .. id, quality = 1, noWish = true, indent = 26, icon = SKULL,
+          sub = FrEn("Ta macro le ciblera et lui mettra un crâne", "Your macro will target it and put a skull on it"), onClick = add }
+      end
     end
   end
   if here then offer(FrEn("Autour de toi", "Around you"), ns.SkullAround(), I .. "Ability_Hunter_SniperShot") end
@@ -107,8 +120,20 @@ PAGE_FUNCS.skull = function()
     if #rares > 0 then
       list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
       for _, r in ipairs(rares) do
-        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp, sub = ns.RareLevelText(r) .. (ns.MobHasPath and ns.MobHasPath(r.id) and " · " .. FrEn("patrouille", "patrols") or ""), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
-          onClick = function() ns.SkullAdd(ns.RareTargetName and ns.RareTargetName(r) or r.name, here, zone); again() end }
+        local tn = ns.RareTargetName and ns.RareTargetName(r) or r.name
+        local walks = ns.MobHasPath and ns.MobHasPath(r.id)
+        local id = "rare:" .. r.id
+        local add = function() open = nil; ns.SkullAdd(tn, here, zone); again() end
+        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp,
+          sub = ns.RareLevelText(r) .. (walks and " · " .. FrEn("patrouille", "patrols") or ""),
+          right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. tn) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Ronde ou ajout", "Patrol or add"),
+          rightColor = walks and ns.PathShown("skull:" .. tn) and GREEN or GOLD,
+          onClick = walks and function() open = open ~= id and id or nil; again() end or add }
+        if walks and open == id then
+          pathRow(here, tn, id, r.id)
+          list[#list + 1] = { title = FrEn("Ajouter à ma liste", "Add to my list"), key = "skulladd:" .. id, quality = 1, noWish = true, indent = 26, icon = SKULL,
+            sub = FrEn("Ta macro le ciblera et lui mettra un crâne", "Your macro will target it and put a skull on it"), onClick = add }
+        end
       end
     end
   end
