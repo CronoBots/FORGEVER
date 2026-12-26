@@ -55,6 +55,64 @@ check("chaque sujet une seule fois", (function() for _, n in pairs(keys) do if n
 check("les améliorations : combien d'emplacements, et jusqu'à combien", keys["stat:upgrades"] == 1 and (function()
   for _, d in ipairs(data) do if d.key == "stat:upgrades" then return tonumber(d.value) and tonumber(d.value) >= 1 and d.sub:find("%+%d+ ?%%") ~= nil end end end)())
 check("les enchantements et la réputation la plus proche", keys["stat:ench"] == 1 and keys["stat:rep"] == 1)
+-- 26/12/2026, « pas encore trop satisfait » (trop de vide, pas assez utile, le style) → « étonne-moi » : chaque case
+-- porte jusqu'à trois lignes de détail, « Ta prochaine étape » est en grand au-dessus, un mot d'accueil, une entrée animée
+do
+  local withLines, tidy = 0, true
+  for _, b in ipairs(stats) do
+    local d = rawget(b, "d")
+    local n = b.shownLines or 0
+    if n > 0 then withLines = withLines + 1 end
+    if n > 3 or n > #(d.lines or {}) then tidy = false end
+    -- (des lignes : la phrase d'avant leur laisse la place ; aucune : elle reste)
+    if (n > 0) == (b.sub._shown ~= false) then tidy = false end
+    for k = 1, 3 do
+      local l = b.lines[k]
+      if (k <= n) ~= (l.left._shown ~= false) or (k <= n) ~= (l.right._shown ~= false) then tidy = false end
+      if k <= n and ((l.left._text or "") == "" or (l.left._text or ""):find("…", 1, true)) then tidy = false end
+    end
+  end
+  check("cases remplies : des lignes de détail sous le chiffre, trois au plus", withLines >= 2 and tidy, withLines)
+  local up
+  for _, d in ipairs(data) do if d.key == "stat:upgrades" then up = d end end
+  check("améliorations : les objets par leur nom, avec leur gain", up and #up.lines >= 1 and ns.isStr(up.lines[1][1]) and up.lines[1][2]:find("^%+%d+ ?%%") ~= nil, up and up.lines[1] and up.lines[1][2])
+  local en
+  for _, d in ipairs(data) do if d.key == "stat:ench" then en = d end end
+  check("enchantements : les pièces sans bonus, une par ligne", en and #en.lines == math.min(3, tonumber(en.value)), en and #en.lines)
+  -- Ta prochaine étape
+  local nx = v.next
+  local all = ns._HomeTodo()
+  check("« Ta prochaine étape » : la première chose à faire, cliquable", nx._shown ~= false and type(rawget(nx, "d")) == "table" and rawget(nx, "d").key == all[1].key
+    and (nx.title._text or "") ~= "" and (nx.over._text or "") ~= "", nx.title._text)
+  check("… elle dit combien d'autres suivent", #all < 2 or (nx.sub._text or ""):find(tostring(#all - 1), 1, true) ~= nil, nx.sub._text)
+  nx._scripts.OnEnter(nx); nx._scripts.OnLeave(nx)
+  local went
+  local d0 = rawget(nx, "d")
+  local keep = d0.onClick
+  d0.onClick = function() went = true end
+  nx._scripts.OnClick(nx)
+  d0.onClick = keep
+  check("… un clic y mène", went == true)
+  check("mot d'accueil avec ton prénom", (v.ask._text or ""):find("Drakotan", 1, true) ~= nil, v.ask._text)
+  -- Entrée animée : page qui vient de s'ouvrir, réglage « Fenêtres animées » allumé — les cases partent de transparent
+  -- et finissent pleines, les chiffres finissent sur leur vraie valeur
+  local M = ns.Motion
+  local keepOn = M.On
+  M.On = function() return true end
+  M.Fresh()
+  -- (le jeu d'essai ne retient pas l'opacité d'un cadre : relevée ici)
+  for _, b in ipairs(stats) do rawset(b, "SetAlpha", function(self, a) rawset(self, "_alpha", a) end) end
+  ns:ShowHub("home")
+  local b1 = stats[#stats]
+  local a0 = b1._alpha
+  for _ = 1, 40 do M._tick(nil, 0.05) end
+  local final = true
+  for _, b in ipairs(stats) do if b._alpha ~= 1 or (not EN and b.value._text ~= rawget(b, "d").value) or (b.value._text or "") == "" then final = false end end
+  check("entrée animée : la dernière case part de transparent", ns.isNum(a0) and a0 < 1, a0)
+  check("… et tout finit plein, chaque chiffre sur sa vraie valeur", final)
+  M.On = keepOn
+  ns:ShowHub("home"); RunTimers()
+end
 -- (une lecture du jeu qui échoue n'enlève que sa case)
 do
   local real = ns.MissingEnchants
@@ -150,7 +208,8 @@ if EN then
   local t = {}
   local function add(fs) if type(fs) == "table" and type(fs._text) == "string" then t[#t + 1] = fs._text end end
   for _, c in ipairs({ v.todo }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name) end end
-  for _, c in ipairs(v.stats) do if c:IsShown() then add(c.label); add(c.value); add(c.sub) end end
+  for _, c in ipairs(v.stats) do if c:IsShown() then add(c.label); add(c.value); add(c.sub); for k = 1, c.shownLines or 0 do add(c.lines[k].left); add(c.lines[k].right) end end end
+  add(v.next.over); add(v.next.title); add(v.next.sub); add(v.next.go)
   add(v.idea.label or v.idea.text)
   add(v.ask)
   add(v.todo.note)

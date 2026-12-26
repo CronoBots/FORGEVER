@@ -21,6 +21,8 @@ local HERO_W, HEAD_H, CARD_H, COLS = 320, 48, 96, 3 -- (personnage : 320, 390 le
 local LINE = 48 -- hauteur d'une ligne
 local CLASS_H = 54 -- hauteur d'une case « Ta classe »
 local PIN_H = 40 -- hauteur d'un raccourci de page épinglée
+local NEXT_H = 74 -- hauteur de « Ta prochaine étape »
+local GOLD = { 1, 0.82, 0.2 }
 local CHORE_W, CHORE_ICON, CHORE_ROWS = 68, 36, 2 -- « À régler » : largeur d'une case, icône, rangées au plus
 local CHORE_STEP = CHORE_ICON + 28 -- d'une rangée de cases à la suivante
 local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
@@ -528,6 +530,29 @@ local function build(v)
   v.find = CreateFrame("Frame", nil, v); v.find:SetSize(360, 36); v.find:SetPoint("TOPRIGHT", 0, -2)
   v.idea = makeButton(v, ns.FrEn("Une idée ?", "An idea?"), 104, 26, function() ns:ShowIdea() end, "ghost")
   v.idea:SetPoint("RIGHT", v.find, "LEFT", -8, 0); v.idea.tip = "Une idée pour FORGEVER ?"
+  -- « Ta prochaine étape » : ce qui presse le plus, en grand, au-dessus des cases (un clic y mène)
+  local nx = CreateFrame("Button", nil, v); v.next = nx
+  nx:SetHeight(NEXT_H)
+  nx.box = box(nx, "BACKGROUND", 8)
+  nx.bar = nx:CreateTexture(nil, "ARTWORK", nil, 2); nx.bar:SetTexture(WHITE); nx.bar:SetWidth(3)
+  nx.bar:SetPoint("TOPLEFT", 1, -8); nx.bar:SetPoint("BOTTOMLEFT", 1, 8)
+  nx.icon = nx:CreateTexture(nil, "ARTWORK", nil, 1); nx.icon:SetSize(40, 40); nx.icon:SetPoint("LEFT", PADC + 2, 0); nx.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  nx.go = ns.UIText(nx, "body"); nx.go:SetPoint("RIGHT", -PADC, 0); nx.go:SetJustifyH("RIGHT"); nx.go:SetWordWrap(false)
+  nx.over = ns.UIText(nx, "meta"); nx.over:SetPoint("TOPLEFT", nx.icon, "TOPRIGHT", 14, 3); nx.over:SetJustifyH("LEFT"); nx.over:SetWordWrap(false)
+  nx.title = ns.UIText(nx, "title"); nx.title:SetPoint("TOPLEFT", nx.over, "BOTTOMLEFT", 0, -3); nx.title:SetPoint("RIGHT", nx.go, "LEFT", -12, 0)
+  nx.sub = ns.UIText(nx, "meta"); nx.sub:SetPoint("TOPLEFT", nx.title, "BOTTOMLEFT", 0, -3); nx.sub:SetPoint("RIGHT", nx.go, "LEFT", -12, 0)
+  for _, fs in ipairs({ nx.title, nx.sub }) do fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+  function nx:Paint()
+    local d = rawget(self, "d")
+    local on = self.hover and type(d) == "table" and d.onClick
+    self.box:SetColors(on and skin().hover or ns._Tones().well, on and accent() or skin().border)
+  end
+  nx:SetScript("OnEnter", function(self) self.hover = true; self:Paint() end)
+  nx:SetScript("OnLeave", function(self) self.hover = false; self:Paint() end)
+  nx:SetScript("OnClick", function(self)
+    local d = rawget(self, "d")
+    if type(d) == "table" and d.onClick then d.onClick() end
+  end)
   -- Les cases du tableau de bord (statTile, plus bas)
   v.stats = {}
   -- « À régler » : des cases sous le personnage (choreTile, plus bas), sa barre d'avancement sous le titre
@@ -660,7 +685,12 @@ local function homeStats()
       total = ns.isNum(total) and total or #rows
       local bare, worn = level < 60, try(function() return ns:Equipped().links end) or {}
       for slot = 1, 16 do if slot ~= 4 and not worn[slot] then bare = true end end
-      add({ key = "stat:upgrades", page = "upgrades", icon = "Spell_ChargePositive", label = ns.FrEn("Améliorations", "Upgrades"), value = tostring(total),
+      local lines = {}
+      for i = 1, math.min(3, #rows) do
+        local nm = try(function() return itemName(rows[i].id) end)
+        if ns.isStr(nm) and nm ~= "" then lines[#lines + 1] = { nm, rows[i].right, GOOD } end
+      end
+      add({ key = "stat:upgrades", lines = lines, page = "upgrades", icon = "Spell_ChargePositive", label = ns.FrEn("Améliorations", "Upgrades"), value = tostring(total),
         sub = total > 0 and (ns.FrEn(total > 1 and "emplacements à améliorer" or "emplacement à améliorer", total > 1 and "slots to improve" or "slot to improve")
             .. (rows[1] and (ns.FrEn(", jusqu'à ", ", up to ") .. rows[1].right) or ""))
           or bare and ns.FrEn("Rien de mieux connu à ton niveau", "Nothing better known at your level")
@@ -672,7 +702,12 @@ local function homeStats()
   if ns.PageOn("enchants") or ns.PageOn("gear") then
     local miss = try(function() return ns:MissingEnchants() end)
     if type(miss) == "table" then
-      add({ key = "stat:ench", page = ns.PageOn("enchants") and "enchants" or "gear", icon = "Trade_Engraving", label = ns.FrEn("Enchantements", "Enchants"), value = tostring(#miss),
+      local lines = {}
+      for i = 1, math.min(3, #miss) do
+        local nm = try(function() return ns.Tr(slotLabel(miss[i])) end)
+        if ns.isStr(nm) then lines[#lines + 1] = { nm, ns.FrEn("sans bonus", "no bonus"), WARN } end
+      end
+      add({ key = "stat:ench", lines = lines, page = ns.PageOn("enchants") and "enchants" or "gear", icon = "Trade_Engraving", label = ns.FrEn("Enchantements", "Enchants"), value = tostring(#miss),
         sub = #miss > 0 and ns.FrEn(#miss > 1 and "pièces sans bonus" or "pièce sans bonus", #miss > 1 and "pieces without a bonus" or "piece without a bonus")
           or ns.FrEn("Toutes tes pièces ont leur bonus", "Every piece has its bonus"), color = #miss > 0 and WARN or nil })
     end
@@ -682,16 +717,20 @@ local function homeStats()
     local info = try(function() return ns:PvPProgression() end)
     local rank = try(function() return ns:PvPRank() end)
     if ns.isNum(rank) then
-      local parts, pct = {}, nil
+      local parts, pct, lines = {}, nil, {}
       if type(info) == "table" and ns.isNum(info.renownReputationEarned) and ns.isNum(info.renownLevelThreshold) and info.renownLevelThreshold > 0 then
         parts[1] = ns.BigNum(info.renownReputationEarned) .. " / " .. ns.BigNum(info.renownLevelThreshold) .. ns.FrEn(" points", " points")
         pct = info.renownReputationEarned / info.renownLevelThreshold * 100
+        lines[#lines + 1] = { ns.FrEn("Points du rang", "Rank points"), ns.BigNum(info.renownReputationEarned) .. " / " .. ns.BigNum(info.renownLevelThreshold) }
+        lines[#lines + 1] = { ns.FrEn("Avant le rang suivant", "To the next rank"), ns.BigNum(math.max(0, info.renownLevelThreshold - info.renownReputationEarned)) }
       end
       local today = ns.BGToday and try(function() return (ns.BGToday()) end)
       if type(today) == "table" and today.n > 0 then
         parts[#parts + 1] = string.format(ns.FrEn(today.w > 1 and "%d victoires sur %d aujourd'hui" or "%d victoire sur %d aujourd'hui", "%d of %d won today"), today.w, today.n)
+        lines[#lines + 1] = { ns.FrEn("Aujourd'hui", "Today"), string.format(ns.FrEn(today.w > 1 and "%d victoires sur %d" or "%d victoire sur %d", "%d of %d won"), today.w, today.n),
+          today.w * 2 >= today.n and GOOD or nil }
       end
-      add({ key = "stat:pvp", page = "pvp", icon = "INV_BannerPVP_02", label = ns.FrEn("JcJ", "PvP"),
+      add({ key = "stat:pvp", lines = lines, page = "pvp", icon = "INV_BannerPVP_02", label = ns.FrEn("JcJ", "PvP"),
         value = rank > 0 and (ns.FrEn("Rang ", "Rank ") .. rank) or ns.FrEn("Sans rang", "No rank"), sub = table.concat(parts, " · "), pct = pct })
     end
   end
@@ -703,7 +742,13 @@ local function homeStats()
       local names = {}
       for i = 1, math.min(2, #list) do names[i] = try(function() return ns.ZoneName(list[i].zid or list[i].zone) end) or list[i].name end
       local left = try(function() local at = ns:RaidReset(); return at and ns.SpanText(at - time()) end)
-      add({ key = "stat:raids", page = "saves", icon = "INV_Misc_Head_Dragon_01", label = ns.FrEn("Raids à faire", "Raids to do"), value = tostring(#list),
+      local lines = {}
+      for i = 1, math.min(3, #list) do
+        local nm = names[i] or try(function() return ns.ZoneName(list[i].zid or list[i].zone) end) or list[i].name
+        if ns.isStr(nm) then lines[#lines + 1] = { nm, ns.FrEn("à faire", "to do"), WARN } end
+      end
+      if ns.isStr(left) and #lines < 3 then lines[#lines + 1] = { ns.FrEn("Remise à zéro", "Reset"), ns.FrEn("dans ", "in ") .. left } end
+      add({ key = "stat:raids", lines = lines, page = "saves", icon = "INV_Misc_Head_Dragon_01", label = ns.FrEn("Raids à faire", "Raids to do"), value = tostring(#list),
         sub = #list > 0 and (#names > 0 and ns.isStr(names[1]) and (table.concat(names, ", ") .. (#list > 2 and "…" or "")) or "")
           or (ns.FrEn("Tous faits cette semaine", "All done this week") .. (ns.isStr(left) and (ns.FrEn(" · retour dans ", " · back in ") .. left) or "")),
         color = #list > 0 and WARN or GOOD })
@@ -712,14 +757,21 @@ local function homeStats()
   -- Réputation : la plus proche du rang suivant
   if ns.PageOn("reps") and ns.RepCatalog and ns.REP_RANKS then
     local best, r
+    local close = {}
     for _, f in ipairs(try(function() return ns:RepCatalog() end) or {}) do
       local st, name, cur, max = ns:RepStatus(f)
-      if ns.isNum(st) and st >= 4 and st < 8 and ns.isNum(cur) and ns.isNum(max) and max > 0 and cur > 0 and (not r or cur / max > r) then
-        r, best = cur / max, { f = f, name = name, left = max - cur, rank = ns.REP_RANKS[st + 1] }
+      if ns.isNum(st) and st >= 4 and st < 8 and ns.isNum(cur) and ns.isNum(max) and max > 0 and cur > 0 then
+        if ns.isStr(name) and ns.REP_RANKS[st + 1] then close[#close + 1] = { name = name, r = cur / max, left = max - cur, rank = ns.REP_RANKS[st + 1] } end
+        if not r or cur / max > r then r, best = cur / max, { f = f, name = name, left = max - cur, rank = ns.REP_RANKS[st + 1] } end
       end
     end
+    table.sort(close, function(p, q) if p.r ~= q.r then return p.r > q.r end return p.name < q.name end)
+    local lines = {}
+    for i = 1, math.min(3, #close) do
+      lines[i] = { close[i].name, string.format(ns.FrEn("%s avant %s", "%s to %s"), ns.BigNum(close[i].left), ns.Tr(close[i].rank)) }
+    end
     if best and best.rank then
-      add({ key = "stat:rep", page = "reps", icon = "INV_Misc_Note_02", label = ns.FrEn("Réputation", "Reputation"), value = string.format("%d %%", math.floor(r * 100)),
+      add({ key = "stat:rep", lines = lines, page = "reps", icon = "INV_Misc_Note_02", label = ns.FrEn("Réputation", "Reputation"), value = string.format("%d %%", math.floor(r * 100)),
         sub = best.name .. " · " .. string.format(ns.FrEn("encore %s avant %s", "%s to go to %s"), ns.BigNum(best.left), ns.Tr(best.rank)), pct = r * 100,
         go = function() if ns._RepsView then ns._RepsView.open = best.f.id end; ns:ShowHub("reps") end })
     end
@@ -735,7 +787,12 @@ local function homeStats()
       end
       local ready = 0
       for _, x in ipairs(try(function() return (ns:CooldownRows(nil, true)) end) or {}) do if x._at == 0 then ready = ready + 1 end end
-      add({ key = "stat:profs", page = "profs", icon = "Trade_BlackSmithing", label = ns.FrEn("Métiers", "Professions"), value = table.concat(ranks, " · "),
+      local lines = {}
+      for i = 1, math.min(ready > 0 and 2 or 3, #profs) do
+        if ns.isStr(profs[i].name) then lines[#lines + 1] = { profs[i].name, profs[i].rank .. " / " .. math.max(300, profs[i].max or 0), profs[i].rank >= math.max(300, profs[i].max or 0) and GOOD or nil } end
+      end
+      if ready > 0 then lines[#lines + 1] = { ns.FrEn(ready > 1 and "Recharges prêtes" or "Recharge prête", ready > 1 and "Cooldowns ready" or "Cooldown ready"), tostring(ready), GOOD } end
+      add({ key = "stat:profs", lines = lines, page = "profs", icon = "Trade_BlackSmithing", label = ns.FrEn("Métiers", "Professions"), value = table.concat(ranks, " · "),
         sub = table.concat(names, " · ") .. (ready > 0 and (" · " .. ns.N(ready, "recharge prête", "recharges prêtes")) or ""),
         pct = max > 0 and sum / max * 100 or nil, color = ready > 0 and GOOD or nil })
     end
@@ -748,7 +805,7 @@ local function homeStats()
       if ns.isNum(n) and ns.isNum(f) and (family == nil or family == 0) then free, size = free + f, size + n end
     end
     if size > 0 then
-      add({ key = "stat:bags", page = "bags", icon = "INV_Misc_Bag_08", label = ns.FrEn("Sacs", "Bags"), value = tostring(free),
+      add({ key = "stat:bags", lines = { { ns.FrEn(free > 1 and "Places libres" or "Place libre", free == 1 and "Free slot" or "Free slots"), string.format(ns.FrEn("%d sur %d", "%d of %d"), free, size) } }, page = "bags", icon = "INV_Misc_Bag_08", label = ns.FrEn("Sacs", "Bags"), value = tostring(free),
         sub = string.format(ns.FrEn(free > 1 and "places libres sur %d" or "place libre sur %d", free == 1 and "free slot out of %d" or "free slots out of %d"), size),
         pct = (size - free) / size * 100, color = free <= 2 and BAD or free <= 5 and WARN or nil })
     end
@@ -758,11 +815,19 @@ local function homeStats()
     local mine = try(GetMoney)
     if ns.isNum(mine) then
       local all, n = mine, 1
+      local others = {}
       for key, c in pairs(ns.db and ns.db.chars or {}) do
         local m = key ~= ns.charKey and type(c) == "table" and type(c.inv) == "table" and c.inv.money
-        if ns.isNum(m) and not (ns.CharHidden and ns.CharHidden(key)) then all, n = all + m, n + 1 end
+        if ns.isNum(m) and not (ns.CharHidden and ns.CharHidden(key)) then
+          all, n = all + m, n + 1
+          if ns.isStr(key) then others[#others + 1] = { name = (key:gsub("%-.*$", "")), m = m } end
+        end
       end
-      add({ key = "stat:gold", page = ns.PageOn("chars") and "chars" or ns.PageOn("bags") and "bags" or nil, icon = "INV_Misc_Coin_02", label = ns.FrEn("Or", "Gold"),
+      table.sort(others, function(p, q) if p.m ~= q.m then return p.m > q.m end return p.name < q.name end)
+      local lines = {}
+      for i = 1, math.min(2, #others) do lines[i] = { others[i].name, ns.BigNum(math.floor(others[i].m / 10000)) .. ns.FrEn(" po", " g") } end
+      if n > 1 then lines[#lines + 1] = { ns.FrEn("En tout", "In all"), ns.BigNum(math.floor(all / 10000)) .. ns.FrEn(" po", " g"), { 1, 0.82, 0.2 } } end
+      add({ key = "stat:gold", lines = lines, page = ns.PageOn("chars") and "chars" or ns.PageOn("bags") and "bags" or nil, icon = "INV_Misc_Coin_02", label = ns.FrEn("Or", "Gold"),
         value = ns.BigNum(math.floor(mine / 10000)) .. ns.FrEn(" po", " g"),
         sub = n > 1 and string.format(ns.FrEn("%s po sur tes %d personnages", "%s g across your %d characters"), ns.BigNum(math.floor(all / 10000)), n)
           or string.format(ns.FrEn("%d pa %d pc en plus", "plus %d s %d c"), math.floor(mine / 100) % 100, mine % 100) })
@@ -774,7 +839,10 @@ local function homeStats()
     local on = type(info) == "table" and ns.isStr(info["g:overview"]) and info["g:overview"]:match("^(%d+)")
     if on then
       local ev = info["g:events"]
-      add({ key = "stat:guild", page = "g:overview", icon = "INV_Shirt_GuildTabard_01", label = ns.FrEn("Guilde", "Guild"), value = on,
+      -- (sans sortie prévue, « en ligne » sous le chiffre suffit)
+      local lines = {}
+      if ns.isStr(ev) and ev ~= "Rien de prévu" then lines = { { ns.FrEn("En ligne", "Online"), on, GOOD }, { ns.Tr("Sortie"), ev } } end
+      add({ key = "stat:guild", lines = lines, page = "g:overview", icon = "INV_Shirt_GuildTabard_01", label = ns.FrEn("Guilde", "Guild"), value = on,
         sub = ns.FrEn("en ligne", "online") .. ((ns.isStr(ev) and ev ~= "Rien de prévu") and (" · " .. ns.Tr("Sortie") .. " " .. ev) or "") })
     end
   end
@@ -784,6 +852,7 @@ ns._HomeStats = homeStats -- (tests)
 
 -- Une case du tableau de bord : le nom du sujet et son icône en haut, le chiffre en grand, une ligne dessous (deux au
 -- plus, jamais coupée d'un « … » : le texte entier est dans l'infobulle), la jauge au pied
+local STAT_LINE_Y, STAT_LINE_H = 90, 19 -- (la première ligne de détail, et d'une ligne à la suivante)
 local function statTile(v)
   local b = CreateFrame("Button", nil, v)
   b.box = box(b, "BACKGROUND", 8)
@@ -792,6 +861,18 @@ local function statTile(v)
   b.value = ns.UIText(b, "display"); b.value:SetPoint("TOPLEFT", PADC, -46); b.value:SetPoint("RIGHT", -PADC, 0); b.value:SetJustifyH("LEFT"); b.value:SetWordWrap(false)
   b.sub = ns.UIText(b, "meta"); b.sub:SetPoint("TOPLEFT", b.value, "BOTTOMLEFT", 0, -6); b.sub:SetPoint("RIGHT", -PADC, 0); b.sub:SetJustifyH("LEFT"); b.sub:SetJustifyV("TOP")
   pcall(b.sub.SetMaxLines, b.sub, 2)
+  -- Liseré de couleur en haut de la case, et jusqu'à trois lignes de détail sous le chiffre (26/12/2026, « pas encore
+  -- trop satisfait » : trop de vide, pas assez utile — « étonne-moi »)
+  b.top = b:CreateTexture(nil, "ARTWORK", nil, 2); b.top:SetTexture(WHITE); b.top:SetHeight(2)
+  b.top:SetPoint("TOPLEFT", 8, -1); b.top:SetPoint("TOPRIGHT", -8, -1)
+  b.lines = {}
+  for i = 1, 3 do
+    local l = {}
+    l.right = ns.UIText(b, "meta"); l.right:SetPoint("TOPRIGHT", b, "TOPRIGHT", -PADC, -(STAT_LINE_Y + (i - 1) * STAT_LINE_H)); l.right:SetJustifyH("RIGHT"); l.right:SetWordWrap(false)
+    l.left = ns.UIText(b, "meta"); l.left:SetPoint("TOPLEFT", b, "TOPLEFT", PADC, -(STAT_LINE_Y + (i - 1) * STAT_LINE_H)); l.left:SetPoint("RIGHT", l.right, "LEFT", -8, 0)
+    l.left:SetJustifyH("LEFT"); l.left:SetWordWrap(false)
+    b.lines[i] = l
+  end
   b.track = b:CreateTexture(nil, "ARTWORK", nil, 0); b.track:SetTexture(WHITE); b.track:SetHeight(3)
   b.track:SetPoint("BOTTOMLEFT", PADC, 12); b.track:SetPoint("BOTTOMRIGHT", -PADC, 12)
   b.fill = b:CreateTexture(nil, "ARTWORK", nil, 1); b.fill:SetTexture(WHITE); b.fill:SetHeight(3); b.fill:SetPoint("LEFT", b.track, "LEFT")
@@ -807,6 +888,7 @@ local function statTile(v)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     ns.TrAdd(GameTooltip, d.label .. " : " .. d.value, 1, 0.82, 0)
     if (d.sub or "") ~= "" then ns.TrAdd(GameTooltip, d.sub, 1, 1, 1) end
+    for _, l in ipairs(d.lines or {}) do GameTooltip:AddDoubleLine(l[1], l[2] or "", 0.85, 0.87, 0.92, 1, 1, 1) end
     if d.page or d.go then ns.TrAdd(GameTooltip, ns.FrEn("Clic : ouvrir la page", "Click: open the page"), 0.7, 0.72, 0.78) end
     GameTooltip:Show()
   end)
@@ -828,6 +910,7 @@ local function layStats(v, list, x, y, w, h)
   local n = math.min(#list, rows * STAT_COLS)
   rows = math.max(1, math.ceil(n / STAT_COLS))
   local th = math.max(STAT_MIN_H, math.min(STAT_MAX_H, (h - (rows - 1) * GAP) / rows))
+  local fresh = ns.Motion.On() and ((GetTime and GetTime() or 0) - (ns.Motion.freshAt or -9)) <= 0.3
   for i = 1, math.max(n, #v.stats) do
     local b, d = v.stats[i], i <= n and list[i] or nil
     if d then
@@ -841,6 +924,32 @@ local function layStats(v, list, x, y, w, h)
       b.label:SetText(ns.UpperFR and ns.UpperFR(d.label) or d.label); b.label:SetTextColor(rgb(t.label))
       b.value:SetText(d.value); b.value:SetTextColor(rgb(d.color or s.text))
       b.sub:SetText(d.sub or ""); b.sub:SetTextColor(rgb(t.label))
+      -- Les lignes de détail, autant que la hauteur en tient ; sans elles, la phrase d'avant
+      local room = math.max(0, math.min(3, math.floor((th - STAT_LINE_Y - (d.pct and 22 or 10)) / STAT_LINE_H)))
+      local shown = math.min(room, #(d.lines or {}))
+      b.sub:SetShown(shown == 0)
+      for k, l in ipairs(b.lines) do
+        local e = k <= shown and d.lines[k] or nil
+        l.left:SetShown(e ~= nil); l.right:SetShown(e ~= nil)
+        if e then
+          l.right:SetText(e[2] or ""); l.right:SetTextColor(rgb(e[3] or s.text))
+          l.left:SetText(e[1] or ""); l.left:SetTextColor(rgb(t.label))
+        end
+      end
+      b.shownLines = shown
+      b.top:SetVertexColor(rgb(d.color or a, d.color and 0.95 or 0.55))
+      -- Page qui vient de s'ouvrir : les cases arrivent l'une après l'autre, les chiffres montent jusqu'à leur valeur
+      if fresh then
+        local delay, span = (i - 1) * 0.045, 0.3
+        local total = delay + span
+        ns.Motion.Run(b, total, function(p) b:SetAlpha(math.max(0, math.min(1, (p * total - delay) / span))) end, function() b:SetAlpha(1) end)
+        local pre, num, post = tostring(d.value):match("^(%D*)(%d+)(%D*)$")
+        num = tonumber(num)
+        if num and num >= 3 then
+          local final = d.value
+          ns.Motion.Run(b.value, 0.6 + delay, function(p) b.value:SetText(p >= 1 and final or (pre .. math.floor(num * p + 0.5) .. post)) end, function() b.value:SetText(final) end)
+        end
+      end
       b.track:SetShown(d.pct ~= nil); b.fill:SetShown(d.pct ~= nil and d.pct > 0)
       b.track:SetVertexColor(1, 1, 1, 0.12); b.fill:SetVertexColor(rgb(a))
       if d.pct then ns.Motion.Width(b.fill, math.max(2, math.min(1, d.pct / 100) * (tw - 2 * PADC))) end
@@ -938,6 +1047,12 @@ PAGE_FUNCS.home = function()
   -- À droite : les pages épinglées s'il y en a, les cases du tableau de bord, puis ta classe
   local x, right = HERO_W + GAP, BODY_W - HERO_W - GAP
   v.ask:SetTextColor(rgb(s.text)); v.idea:Restyle()
+  -- (un mot d'accueil selon l'heure, avec ton prénom)
+  local hour = tonumber(date("%H")) or 12
+  local hello = hour < 5 and ns.FrEn("Bonne nuit", "Good night") or hour < 12 and ns.FrEn("Bonjour", "Good morning")
+    or hour < 18 and ns.FrEn("Bon après-midi", "Good afternoon") or ns.FrEn("Bonsoir", "Good evening")
+  local first = UnitName and UnitName("player")
+  v.ask:SetText(ns.isStr(first) and first ~= "" and (hello .. ", " .. first) or ns.FrEn("Ton tableau de bord", "Your dashboard"))
   local y = HEAD_H
   local pins = pinCards()
   local pw = #pins > 0 and math.min(230, (right - (#pins - 1) * GAP) / #pins) or 0
@@ -953,6 +1068,26 @@ PAGE_FUNCS.home = function()
     end
   end
   if #pins > 0 then y = y + PIN_H + GAP end
+  -- Ta prochaine étape : la première chose à faire (les plus pressantes d'abord) ; rien : « tout est en ordre »
+  local nx = v.next
+  local okN, all = pcall(allRows)
+  local step = okN and type(all) == "table" and all[1] or nil
+  nx.d, nx.hover = step or false, false
+  nx:ClearAllPoints(); nx:SetPoint("TOPLEFT", x, -y); nx:SetWidth(right)
+  local tone = step and (type(step.rightColor) == "table" and step.rightColor or GOLD) or GOOD
+  nx.bar:SetVertexColor(rgb(tone))
+  nx.icon:SetTexture(step and step.icon or CHECK)
+  nx.over:SetText(ns.UpperFR(step and ns.FrEn("Ta prochaine étape", "Your next step") or ns.FrEn("Rien ne presse", "Nothing urgent"))); nx.over:SetTextColor(rgb(tone))
+  nx.title:SetText(step and ns.Tr(step.title or "") or ns.FrEn("Tout est en ordre", "Everything is in order")); nx.title:SetTextColor(rgb(s.text))
+  local more = step and #all > 1 and string.format(ns.FrEn(#all > 2 and "puis %d autres choses à faire" or "puis %d autre chose à faire", #all > 2 and "then %d more things to do" or "then %d more thing to do"), #all - 1) or nil
+  local subText = step and ns.isStr(step.sub) and step.sub ~= "" and ns.Tr(step.sub) or nil
+  nx.sub:SetText(step and ((subText or "") .. (subText and more and " · " or "") .. (more or ""))
+    or ns.FrEn("Ton équipement, tes sacs et tes métiers n'attendent rien de toi", "Your gear, bags and professions need nothing from you")); nx.sub:SetTextColor(rgb(t.label))
+  local goText = step and ns.isStr(step.right) and step.right ~= "" and ns.Tr(step.right) or ""
+  nx.go:SetText(step and step.onClick and ((goText ~= "" and (goText .. "  ") or "") .. "→") or goText); nx.go:SetTextColor(rgb(tone))
+  nx:Paint(); nx:Show()
+  if ns.Motion.On() and ((GetTime and GetTime() or 0) - (ns.Motion.freshAt or -9)) <= 0.3 then ns.Motion.Fade(nx, 0, 0.3) end
+  y = y + NEXT_H + GAP
   local cls = ns:ConfortOn("homeClass") and classCells() or {}
   local list = homeStats()
   -- (ta classe seulement si les cases gardent leur hauteur : elles passent d'abord)
