@@ -284,10 +284,67 @@ local function toExalted(st, cur, max)
   return left
 end
 ns._RepToExalted = toExalted -- (tests)
+-- Qui a une quête pour toi dans cette réputation, maintenant (réputation suivie, ReputationSuivie.lua) : les quêtes
+-- de la liste « à prendre maintenant » et les apports qu'il te reste. Rend { [pnj] = { { quête, points }… } } et combien.
+local function repGivers(fid)
+  local g = ns.REP_GUIDE and ns.REP_GUIDE[fid]
+  local out, n = {}, 0
+  if not g then return out, 0 end
+  local L = ns._QuestLib
+  if L and L.refresh then pcall(L.refresh) end
+  local function add(npc, quest, pts)
+    if not npc then return end
+    if not out[npc] then out[npc] = {}; n = n + 1 end
+    table.insert(out[npc], { quest, pts })
+  end
+  local q, flags, handIn = g.q or {}, {}, {}
+  for _, t in ipairs(g.t or {}) do handIn[t[1]] = true end
+  for i = 1, #q, 6 do
+    local quest = q[i]
+    flags[quest] = { q[i + 3], q[i + 2] }
+    if not handIn[quest] and forMe(q[i + 3], q[i + 2]) and not questDone(quest) and not logAsk("IsOnQuest", quest) then
+      local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(quest) end)
+      local named = okT and ns.isStr(title) and title ~= "" and not title:find("^Quête n°") and not title:find("^Quest #")
+      local okW, when = pcall(questWhen, quest, q[i + 4], q[i + 5])
+      if named and okW and when == "ok" then add(ns.REP_START and ns.REP_START[quest], quest, q[i + 1]) end
+    end
+  end
+  for _, t in ipairs(g.t or {}) do
+    local quest, fl = t[1], flags[t[1]]
+    if (t[3] == 1 or not questDone(quest)) and (not fl or forMe(fl[1], fl[2])) then
+      add(ns.REP_TURN and ns.REP_TURN[quest] or ns.REP_START and ns.REP_START[quest], quest, t[2])
+    end
+  end
+  return out, n
+end
+ns._RepGivers = repGivers
+
 local function guideRows(rows, f, st, cur, max)
   local g = ns.REP_GUIDE and ns.REP_GUIDE[f.id]
   if not g then return end
   local left = toExalted(st, cur, max)
+  -- Suivre cette réputation (26/12/2026 : « que les donneurs des quêtes de cette réputation aient un signe distinctif
+  -- au-dessus d'eux ») : une seule à la fois, un clic l'allume, un autre l'éteint
+  if ns.RepWatch and (g.q or g.t) then
+    local on = ns.RepWatched() == f.id
+    local count = on and select(2, ns.RepWatchGivers()) or 0
+    rows[#rows + 1] = { key = "repw:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = factionIcon(f.id),
+      title = (on and "● " or "") .. ns.FrEn("Marquer ses donneurs de quêtes", "Mark its quest givers"), titleColor = on and { 1, 0.82, 0.2 } or nil,
+      sub = on and string.format(ns.FrEn(count > 1 and "%d ont une quête pour toi : son blason est au-dessus d'eux, sur la carte et dans leur infobulle"
+          or "%d a une quête pour toi : son blason est au-dessus de lui, sur la carte et dans son infobulle",
+          count > 1 and "%d have a quest for you: its crest is above them, on the map and in their tooltip" or "%d has a quest for you: its crest is above them, on the map and in their tooltip"), count)
+        or ns.FrEn("Son blason au-dessus de ceux qui ont une quête pour toi, sur la carte et dans leur infobulle", "Its crest above those who have a quest for you, on the map and in their tooltip"),
+      right = "", right2 = on and ns.FrEn("Suivie", "Followed") or ns.FrEn("Suivre", "Follow"),
+      tip = on and "Clic : ne plus marquer ses donneurs de quêtes" or "Clic : marquer ses donneurs de quêtes",
+      onClick = function()
+        local now, n = ns.RepWatch(f.id)
+        if now then
+          ns.Notice(string.format(ns.FrEn("%s suivie : %s. Au-dessus d'eux, le blason demande leurs barres de nom.", "%s followed: %s. Above them, the crest needs their name bars."),
+            (ns.FactionName and ns.FactionName(f.id)) or f.en or "?", ns.N(n, ns.FrEn("donneur de quêtes marqué", "quest giver marked"), ns.FrEn("donneurs de quêtes marqués", "quest givers marked"))))
+        else ns.Notice(ns.FrEn("Donneurs de quêtes : plus de blason.", "Quest givers: no more crest.")) end
+        ns:ShowHub("reps")
+      end }
+  end
   if g.n then
     local places = {}
     for _, z in ipairs(g.z or {}) do
@@ -320,6 +377,14 @@ local function guideRows(rows, f, st, cur, max)
       for i, x in ipairs(todo) do
         local okW, when, more = pcall(questWhen, x[1], x.min, x.prev)
         if not okW then when, more = "unknown", nil end
+        -- Le nom : celui du jeu, sinon le nôtre. Ni l'un ni l'autre (« encore des quêtes avec numéro », 26/12/2026) :
+        -- le jeu ne la connaît pas, ou pas encore — elle attend parmi les « pas vérifiées » et remonte si le nom arrive
+        local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(x[1]) end)
+        x.title = okT and ns.isStr(title) and title ~= "" and not title:find("^Quête n°") and not title:find("^Quest #") and title or nil
+        if not x.title and when ~= "never" then
+          x.nameless = true
+          if not logAsk("IsOnQuest", x[1]) then when, more = "unknown", nil end
+        end
         if when ~= "never" then
           x.when, x.more, x.i = when, more, i
           kept[#kept + 1] = x
@@ -352,14 +417,16 @@ local function guideRows(rows, f, st, cur, max)
     -- La liste (« une liste des quêtes qui permettent d'avoir de la réputation, le montant et où », 26/12/2026) : le
     -- nom, qui la donne et où, les points ; un clic pose le repère sur celui qui la donne
     if open then
+      -- (noms pas encore donnés par le jeu : ils arrivent tout seuls, la liste se refait deux fois)
       local waiting = false
+      for _, x in ipairs(todo) do if x.nameless then waiting = true break end end
       local fq = ns.RepFollowed()
       -- (celle que tu suis en tête de liste)
       for i, x in ipairs(todo) do if x[1] == fq and i > 1 then table.insert(todo, 1, table.remove(todo, i)) break end end
       -- Trois groupes, chacun sous son titre (« moyen de mieux présenter ça ? », 26/12/2026) : ce qui se prend
       -- maintenant, ouvert ; « plus tard » et « pas vérifiées », repliés tant qu'on ne clique pas dessus
       local GROUPS = {
-        { "À prendre maintenant", "To take now", "Interface\\GossipFrame\\AvailableQuestIcon", "les plus généreuses d'abord", "the most generous first" },
+        { "À prendre maintenant", "To take now", QUEST_ICON, "les plus généreuses d'abord", "the most generous first" },
         { "Plus tard", "Later", QUEST_ICON, "un niveau ou une autre quête d'abord", "a level or another quest first" },
         { "Pas vérifiées", "Not checked", QUEST_ICON, "pas sûr qu'elles soient dans cette version du jeu : l'addon n'y envoie pas", "not sure they are in this version of the game: the addon does not send you there" },
       }
@@ -379,11 +446,7 @@ local function guideRows(rows, f, st, cur, max)
         end
         if not (gi > 1 and not S.groups[gi]) then
         local quest, pts = x[1], x[2]
-        local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(quest) end)
-        title = okT and ns.isStr(title) and title ~= "" and title or nil
-        -- (nom pas encore donné par le jeu : il arrive tout seul, la liste se refait une fois)
-        local okG, real = pcall(function() return C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(quest) end)
-        if ns.LANG ~= "en" and not (okG and ns.isStr(real) and real ~= "") and not (ns.KnownQuestName and ns.KnownQuestName(quest)) then waiting = true end
+        local title = x.title
         local npc = ns.REP_START and ns.REP_START[quest]
         local okN, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
         who = okN and type(who) == "table" and who or nil
@@ -417,7 +480,7 @@ local function guideRows(rows, f, st, cur, max)
         end
         local can = mine or (not wait and (step == "do" or (stepWho and ns.isNum(stepWho.x) and stepWho.x > 0)))
         rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 72, quality = 1, rawTitle = true, followed = mine or nil,
-          icon = (step == "turn" or step == "do") and "Interface\\GossipFrame\\ActiveQuestIcon" or not wait and "Interface\\GossipFrame\\AvailableQuestIcon" or QUEST_ICON,
+          icon = QUEST_ICON,
           title = (mine and "● " or "") .. (title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest)), sub = table.concat(parts, " · "),
           titleColor = mine and { 1, 0.82, 0.2 } or wait and GREY or nil, when = x.when,
           right = "+" .. ns.BigNum(pts), rightColor = wait and GREY or { 0.35, 1, 0.45 }, right2 = mine and ns.FrEn("Suivie", "Followed") or can and ns.FrEn("Suivre", "Follow") or "",

@@ -33,3 +33,4 @@ ReputationsData.lua
 ReputationsGuideData.lua
 ReputationsOuData.lua
 HubReputations.lua
+ReputationSuivie.lua

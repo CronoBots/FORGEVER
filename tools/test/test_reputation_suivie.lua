@@ -1,0 +1,146 @@
+-- Réputation suivie (26/12/2026) : le blason de la faction marque ceux qui ont une quête à prendre pour elle — au-dessus
+-- de leur barre de nom, sur la carte du monde, dans leur infobulle. Une seule à la fois ; rien d'allumé sans clic.
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(name, ok, got)
+  if not ok then fails = fails + 1; print("ÉCHEC  " .. name .. (got ~= nil and (" · " .. tostring(got)) or "")) end
+end
+local G = ns.REP_GUIDE
+-- (le jeu d'essai ne connaît le nom d'aucune quête : ici il les connaît toutes)
+C_QuestLog.GetTitleForQuestID = function(id) return "Quête d'essai " .. id end
+ns:ShowHub("reps"); RunTimers()
+local hub = WFOHubFrame
+local S = ns._RepsView
+local function row(key) for _, r in ipairs(hub.list) do if r.key == key then return r end end end
+
+-- 1) rien de suivi : rien d'allumé
+check("au départ : aucune réputation suivie, aucun donneur", ns.RepWatched() == nil and select(2, ns.RepWatchGivers()) == 0)
+S.open = 81; ns:ShowHub("reps"); RunTimers()
+local w = row("repw:81")
+check("faction ouverte : la ligne « Marquer ses donneurs de quêtes », avec « Suivre »", w and w.title == "Marquer ses donneurs de quêtes" and w.right2 == "Suivre" and w.onClick ~= nil, w and w.title)
+
+-- 2) un clic : suivie, des donneurs trouvés ; tous ont une quête à prendre maintenant
+w.onClick(); RunTimers()
+local list, n = ns.RepWatchGivers()
+check("un clic : Thunder Bluff suivie, des donneurs marqués", ns.RepWatched() == 81 and n > 5, n)
+w = row("repw:81")
+check("… la ligne passe à « Suivie » et dit combien", w and w.right2 == "Suivie" and w.title:find("^● ") and w.sub:find(tostring(n), 1, true) ~= nil, w and w.sub)
+local sound, pts = true, true
+for npc, quests in pairs(list) do
+  for _, e in ipairs(quests) do
+    if C_QuestLog.IsQuestFlaggedCompleted(e[1]) and false then sound = false end
+    if not (tonumber(e[2]) and e[2] > 0) then pts = false end
+  end
+  if not (ns.REP_NPCS[npc] or ns.RecipeNpc(npc)) then sound = false end
+end
+check("… chaque donneur est connu, chaque quête a ses points", sound and pts)
+
+-- 3) au-dessus de la barre de nom : le blason pour un donneur, rien pour un autre PNJ
+local giver
+for npc in pairs(list) do giver = npc break end
+local PLATE = CreateFrame("Frame"); rawset(PLATE, "unitToken", "nameplate1")
+local guid = "Creature-0-1-2-3-" .. giver .. "-0000000001"
+C_NamePlate = { GetNamePlateForUnit = function(u) return u == "nameplate1" and PLATE or nil end, GetNamePlates = function() return { PLATE } end }
+UnitGUID = function(u) return u == "nameplate1" and guid or nil end
+check("identifiant d'un PNJ lu dans son GUID ; un joueur n'en a pas", ns._RepWatchNpc(guid) == giver and ns._RepWatchNpc("Player-1-0001") == nil and ns._RepWatchNpc(nil) == nil)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+local m = ns._RepWatchMarks[PLATE]
+check("barre de nom d'un donneur : le blason de la faction", m ~= nil and m:IsShown() and m.tex == ns._FactionIcon(81), m and m.tex)
+guid = "Creature-0-1-2-3-999999-0000000002"
+FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("barre de nom d'un autre PNJ : pas de blason", not m:IsShown())
+guid = "Creature-0-1-2-3-" .. giver .. "-0000000001"
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("… le donneur revient : le blason aussi", m:IsShown())
+
+-- 4) infobulle du donneur : la réputation, ses quêtes et leurs points ; rien sur un autre
+local lines = {}
+local tip = GameTooltip
+local realAdd, realDouble = tip.AddLine, tip.AddDoubleLine
+tip.AddLine = function(_, t) lines[#lines + 1] = t end
+tip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. " " .. b end
+ns._RepWatchTip(tip, { guid = guid })
+check("infobulle : « Réputation suivie : … » puis les quêtes avec « +points »", #lines >= 2 and lines[1]:find("Réputation suivie", 1, true) and lines[2]:find("%+%d") ~= nil, lines[1])
+local before = #lines
+ns._RepWatchTip(tip, { guid = "Creature-0-1-2-3-999999-0000000002" })
+ns._RepWatchTip(tip, nil)
+ns._RepWatchTip(CreateFrame("Frame"), { guid = guid })
+check("infobulle d'un autre PNJ, sans données, ou autre fenêtre : rien d'ajouté", #lines == before)
+tip.AddLine, tip.AddDoubleLine = realAdd, realDouble
+
+-- 5) carte du monde : un blason par donneur de la carte affichée, à sa place
+local where = ns.RecipeNpc(giver)
+local onMap
+for npc in pairs(list) do local p = ns.RecipeNpc(npc); if p and p.map and p.x and p.x > 0 then giver, where, onMap = npc, p, p.map break end end
+check("au moins un donneur a sa place sur une carte", onMap ~= nil)
+local child = CreateFrame("Frame"); child:SetSize(1000, 600)
+WorldMapFrame = CreateFrame("Frame"); WorldMapFrame.ScrollContainer = { Child = child }
+WorldMapFrame.GetMapID = function() return onMap end; WorldMapFrame.GetCanvasScale = function() return 1 end
+WorldMapFrame:Show()
+ns._RepWatchDrawMap()
+local shown, mine = 0, nil
+for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then shown = shown + 1; if p.npc == giver then mine = p end end end
+check("carte : les donneurs de cette carte ont leur blason", shown >= 1 and mine ~= nil and math.abs(mine.x - where.x / 100) < 1e-6 and mine.tex == ns._FactionIcon(81), shown)
+WorldMapFrame.GetMapID = function() return 99999 end
+ns._RepWatchDrawMap()
+shown = 0
+for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then shown = shown + 1 end end
+check("autre carte : aucun blason", shown == 0, shown)
+WorldMapFrame.GetMapID = function() return onMap end
+ns._RepWatchDrawMap()
+
+-- 6) une quête prise : son donneur n'est plus marqué pour elle
+local handIn = {}
+for _, t in ipairs(G[81].t) do handIn[t[1]] = true end
+local q1
+for npc, quests in pairs(list) do
+  for _, e in ipairs(quests) do if not handIn[e[1]] and not q1 then giver, q1 = npc, e[1] end end
+end
+local nq = #list[giver]
+local realOn = C_QuestLog.IsOnQuest
+C_QuestLog.IsOnQuest = function(id) return id == q1 end
+FireEvent("QUEST_ACCEPTED", q1); RunTimers()
+local l2 = ns.RepWatchGivers()
+local left = l2[giver] and #l2[giver] or 0
+local still = false
+for _, e in ipairs(l2[giver] or {}) do if e[1] == q1 then still = true end end
+check("quête prise : elle ne compte plus pour son donneur", not still and left <= nq, left)
+C_QuestLog.IsOnQuest = realOn
+FireEvent("QUEST_REMOVED", q1); RunTimers()
+
+-- 7) une autre réputation : elle remplace la première ; un second clic : plus rien
+local now = ns.RepWatch(76)
+check("suivre Orgrimmar : elle remplace Thunder Bluff (une seule à la fois)", now == 76 and ns.RepWatched() == 76)
+check("… le blason change", (function() FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); local l = ns.RepWatchGivers(); return (l[giver] ~= nil) == m:IsShown() end)())
+now = ns.RepWatch(76)
+shown = 0
+for _, p in ipairs(ns._RepWatchPins) do if p:IsShown() then shown = shown + 1 end end
+check("second clic : plus de réputation suivie, plus de blason nulle part", now == nil and ns.RepWatched() == nil and not m:IsShown() and shown == 0 and select(2, ns.RepWatchGivers()) == 0)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("… une barre de nom qui arrive ensuite : rien", not m:IsShown())
+
+-- 8) quête sans nom dans le jeu : rangée dans « pas vérifiées », jamais marquée
+do
+  ns.RepWatch(81)
+  local l = ns.RepWatchGivers()
+  local npc, quest
+  for k, quests in pairs(l) do if #quests == 1 then npc, quest = k, quests[1][1] break end end
+  local realTitle = ns.QuestTitle
+  ns.QuestTitle = function(id, ...) if id == quest then return "Quête n° " .. id end return realTitle(id, ...) end
+  FireEvent("PLAYER_LEVEL_UP", 60); RunTimers()
+  check("quête sans nom : son donneur n'est pas marqué", npc == nil or ns.RepWatchGivers()[npc] == nil)
+  if quest then
+    S.open, S.quests = 81, 81; S.groups = { [3] = true }; S.groupsFor = 81
+    ns:ShowHub("reps"); RunTimers()
+    local r = row("repl:81:" .. quest)
+    check("… et dans la liste elle est « pas vérifiée », sans « Suivre »", r == nil or (r.when == "unknown" and r.onClick == nil), r and r.when)
+  end
+  ns.QuestTitle = realTitle
+  ns.RepWatch(81)
+end
+
+-- 9) lectures refusées par le jeu : aucune erreur
+C_NamePlate.GetNamePlateForUnit = function() error("refusé") end
+UnitGUID = function() error("refusé") end
+check("jeu qui refuse de répondre : pas d'erreur", pcall(FireEvent, "NAME_PLATE_UNIT_ADDED", "nameplate1"))
+if fails == 0 then print("OK réputation suivie") else print("ÉCHEC " .. fails .. " vérification(s)") end
