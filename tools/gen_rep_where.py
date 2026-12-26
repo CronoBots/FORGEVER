@@ -107,7 +107,7 @@ for path in ("generated/foreverBaseNpc.lua", "traces/foreverNpcTraces.lua", "for
 ender = {}
 for npc, r in N.items():
     for q in vals(r.get(11)):
-        if q in quests and (q not in ender or npc < ender[q]):
+        if (q in quests or q in listed) and (q not in ender or npc < ender[q]):
             ender[q] = npc
 
 starter = {}
@@ -126,7 +126,7 @@ with gzip.open(sql, "rt", encoding="utf-8", errors="replace") as f:
             rows[m[1]].extend(tuples(l))
 for r in rows["creature_involvedrelation"]:
     npc, q = int(r[0]), int(r[1])
-    if q in quests and q not in ender and npc in N:
+    if (q in quests or q in listed) and q not in ender and npc in N:
         ender[q] = npc
 for r in rows["creature_questrelation"]:
     npc, q = int(r[0]), int(r[1])
@@ -204,6 +204,6 @@ out += ["}", "", "-- PNJ cités : « nom français (vide : le même ; ? : inconn
 out += ['  [%d] = "%s",' % kv for kv in sorted(npcs.items())]
 out += ["}", ""]
 open("FORGEVER/ReputationsOuData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(out))
-print("%d quêtes, %d avec leur donneur" % (len(listed), len(start)))
+print("%d quêtes, %d avec leur donneur, %d avec celui qui la reprend" % (len(listed), len(start), sum(1 for q in listed if q in turn)))
 print("%d apports, %d avec leur PNJ ; %d objets, %d avec une origine (dont %d déjà connus des métiers) ; %d PNJ notés" % (
     len(quests), len(turn), len(items), len(where) + len(items & has_where), len(items & has_where), len(npcs)))

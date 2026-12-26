@@ -197,6 +197,82 @@ do
   S.open = 76
   ns:ShowHub("reps"); RunTimers()
 end
+-- « Sélectionner une quête de réputation pour la suivre et montrer la direction, afin de la lancer / valider » (26/12/2026)
+do
+  local S = ns._RepsView
+  local realC, realOn, realReady, realGo, realNotice, realClear = C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest, C_QuestLog.ReadyForTurnIn, ns.GoTo, ns.Notice, C_Map.ClearUserWaypoint
+  local state, went, said, cleared = {}, nil, nil, 0
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return state[id] == "done" end
+  C_QuestLog.IsOnQuest = function(id) return state[id] == "do" or state[id] == "turn" end
+  C_QuestLog.ReadyForTurnIn = function(id) return state[id] == "turn" end
+  ns.GoTo = function(map, x, y, who) went = { map, x, y, who }; return true end
+  ns.Notice = function(m) said = m end
+  C_Map.ClearUserWaypoint = function() cleared = cleared + 1 end
+  S.open, S.quests = 81, 81
+  ns:ShowHub("reps"); RunTimers()
+  -- une quête dont on connaît le donneur et celui qui la reprend
+  local pick
+  local q = G[81].q
+  for i = 1, #q, 4 do
+    local a, b = ns.REP_START[q[i]], ns.REP_TURN[q[i]]
+    local wa, wb = a and ns.RecipeNpc(a), b and ns.RecipeNpc(b)
+    if wa and wb and wa.x and wb.x and a ~= b then pick = q[i] break end
+  end
+  check("une quête d'essai avec donneur et repreneur connus", pick ~= nil)
+  local function row() for _, r in ipairs(hub.list) do if r.key == "repl:81:" .. pick then return r end end end
+  local giver, taker = ns.RecipeNpc(ns.REP_START[pick]), ns.RecipeNpc(ns.REP_TURN[pick])
+  local r = row()
+  check("pas suivie : « Suivre », un clic possible", r and r.right2 == "Suivre" and not r.followed and r.onClick ~= nil, r and r.right2)
+  r.onClick(); RunTimers()
+  r = row()
+  check("suivie : le repère sur celui qui la donne", went and went[4] == giver.name and went[2] == giver.x and ns.RepFollowed() == pick, went and went[4])
+  check("… marquée « Suivie », en tête de liste, et dite à l'écran", r.followed and r.right2 == "Suivie" and r.title:find("^● ") and said:find("suivie", 1, true) ~= nil
+    and (function() for _, x in ipairs(hub.list) do if type(x.key) == "string" and x.key:find("^repl:81:") then return x.key == r.key end end end)(), said)
+  check("… retenue pour ce personnage", ns.db.repFollow[ns.charKey].q == pick and ns.db.repFollow[ns.charKey].f == 81)
+  -- prise : en cours, notre repère est retiré (le journal montre les objectifs)
+  state[pick] = "do"; went = nil; said = nil
+  FireEvent("QUEST_ACCEPTED", pick); RunTimers()
+  r = row()
+  local c1 = cleared
+  check("prise : notre repère retiré, la ligne dit « en cours », rien à l'écran", c1 >= 1 and ns.db.repFollow[ns.charKey].way == nil and went == nil and said == nil and r.sub:find("dans ton journal, en cours", 1, true) ~= nil, r.sub)
+  FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  check("… une mise à jour sans changement ne touche à rien", cleared == c1 and went == nil, cleared .. " / " .. c1)
+  -- objectifs remplis : le repère sur celui qui la reprend
+  state[pick] = "turn"
+  FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  r = row()
+  check("objectifs remplis : le repère sur celui qui la reprend", went and went[4] == taker.name and went[2] == taker.x and r.sub:find("à rendre à " .. taker.name, 1, true) ~= nil, r.sub)
+  -- à l'entrée en jeu : le repère est reposé
+  went = nil
+  FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+  check("à l'entrée en jeu : le repère est reposé", went and went[4] == taker.name)
+  -- rendue : plus suivie, repère retiré
+  state[pick] = "done"
+  local c2 = cleared
+  FireEvent("QUEST_TURNED_IN", pick); RunTimers()
+  check("rendue : plus suivie, repère retiré, la ligne part", ns.RepFollowed() == nil and cleared > c2 and row() == nil, cleared .. " / " .. c2)
+  -- un second clic arrête de suivre ; une seule quête à la fois
+  local a, b
+  for _, x in ipairs(hub.list) do if type(x.key) == "string" and x.key:find("^repl:81:") and x.onClick then if not a then a = x elseif not b then b = x end end end
+  a.onClick(); RunTimers()
+  local qa = ns.RepFollowed()
+  for _, x in ipairs(hub.list) do if x.key == b.key then x.onClick() break end end
+  RunTimers()
+  check("une seule à la fois : la nouvelle remplace l'ancienne", ns.RepFollowed() ~= nil and ns.RepFollowed() ~= qa)
+  local n = 0
+  for _, x in ipairs(hub.list) do if x.followed then n = n + 1 end end
+  check("… une seule ligne marquée", n == 1, n)
+  for _, x in ipairs(hub.list) do if x.followed then x.onClick() break end end
+  RunTimers()
+  check("clic sur la suivie : plus rien de suivi, dit à l'écran", ns.RepFollowed() == nil and said:find("ne suis plus", 1, true) ~= nil, said)
+  FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  -- lecture du journal en échec : pas d'erreur, la quête reste « à prendre »
+  C_QuestLog.IsOnQuest = function() error("lecture impossible") end
+  check("journal illisible : « à prendre », sans erreur", ns._RepQuestStep(pick ~= nil and q[5] or 0) == "take")
+  C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest, C_QuestLog.ReadyForTurnIn, ns.GoTo, ns.Notice, C_Map.ClearUserWaypoint = realC, realOn, realReady, realGo, realNotice, realClear
+  S.open, S.quests = 76, nil
+  ns:ShowHub("reps"); RunTimers()
+end
 -- « Ce qu'il en faudrait pour être réputation maximum si quête répétable » (26/12/2026)
 do
   check("jusqu'à Exalté : la fin du rang, puis les rangs entiers", ns._RepToExalted(7, 437, 21000) == 20563 and ns._RepToExalted(6, 0, 12000) == 33000

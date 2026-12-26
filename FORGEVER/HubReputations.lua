@@ -122,6 +122,89 @@ local function questDone(id)
   return false
 end
 local GREY = { 0.62, 0.62, 0.62 }
+
+---------------------------------------------------------------------------
+-- Suivre une quête de réputation (26/12/2026 : « sélectionner une quête de réputation pour la suivre et montrer la
+-- direction et le chemin pour s'y rendre afin de la lancer / valider »). Une seule à la fois, par personnage, choisie
+-- d'un clic dans la liste. Le repère du jeu va là où est la prochaine étape — celui qui la donne, puis celui qui la
+-- reprend quand ses objectifs sont remplis — et la flèche à l'écran (ConfortFleche.lua), si elle est allumée, y mène
+-- par les vols et les chemins. Entre les deux, le journal du jeu montre les objectifs : le repère est retiré.
+-- ns.db.repFollow[personnage] = { q = quête, f = faction, way = repère posé par nous }
+---------------------------------------------------------------------------
+local function followed()
+  local all = ns.db and ns.db.repFollow
+  local st = type(all) == "table" and all[ns.charKey]
+  return type(st) == "table" and ns.isNum(st.q) and st or nil
+end
+local function npcSpot(npc)
+  local ok, who = pcall(function() return npc and ns.RecipeNpc and ns.RecipeNpc(npc) end)
+  return ok and type(who) == "table" and who or nil
+end
+local function logAsk(name, quest)
+  local fn = C_QuestLog and C_QuestLog[name]
+  if type(fn) ~= "function" then return false end
+  local ok, v = pcall(fn, quest)
+  return ok and v and true or false
+end
+-- Où en est une quête : "done" (rendue), "turn" (objectifs remplis : à rendre), "do" (dans ton journal, en cours),
+-- "take" (à prendre) ; et le PNJ de l'étape, quand on sait où il est
+local function questStep(quest)
+  if questDone(quest) then return "done" end
+  if logAsk("IsOnQuest", quest) then
+    if logAsk("ReadyForTurnIn", quest) or logAsk("IsComplete", quest) then return "turn", npcSpot(ns.REP_TURN and ns.REP_TURN[quest]) end
+    return "do"
+  end
+  return "take", npcSpot(ns.REP_START and ns.REP_START[quest])
+end
+ns._RepQuestStep = questStep -- (tests)
+local function clearWay(st)
+  if st and st.way and C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+  if st then st.way = nil end
+end
+-- Met le repère sur l'étape du moment ; rend l'étape et son PNJ. Une quête rendue n'est plus suivie.
+function ns.RepFollowStep()
+  local st = followed()
+  if not st then return nil end
+  local step, who = questStep(st.q)
+  if step == "done" then
+    clearWay(st)
+    ns.db.repFollow[ns.charKey] = nil
+    return "done"
+  end
+  if st.step == step and (st.way or step == "do") then return step, who end -- (rien de neuf : le repère reste où il est)
+  st.step = step
+  if who and ns.isNum(who.x) and who.x > 0 and step ~= "do" then
+    st.way = ns.GoTo(who.map, who.x, who.y, who.name) and true or nil
+  else clearWay(st) end
+  return step, who
+end
+-- Suit cette quête (ou cesse de la suivre si c'est déjà elle) ; rend l'étape, ou nil quand on ne suit plus rien
+function ns.RepFollow(quest, faction)
+  quest = tonumber(quest)
+  if not (quest and ns.db and ns.charKey) then return nil end
+  local st = followed()
+  if st then clearWay(st) end
+  ns.db.repFollow = type(ns.db.repFollow) == "table" and ns.db.repFollow or {}
+  if st and st.q == quest then ns.db.repFollow[ns.charKey] = nil return nil end
+  ns.db.repFollow[ns.charKey] = { q = quest, f = faction }
+  return ns.RepFollowStep()
+end
+function ns.RepFollowed() local st = followed(); return st and st.q or nil, st and st.f or nil end
+do
+  -- Quête prise, avancée, rendue ou abandonnée : le repère passe à l'étape suivante, sans rien dire à l'écran
+  local fr = CreateFrame("Frame")
+  -- (à l'entrée en jeu : le repère de la dernière fois n'est plus là, il est reposé)
+  for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_LOG_UPDATE", "PLAYER_ENTERING_WORLD" }) do pcall(fr.RegisterEvent, fr, e) end
+  fr:SetScript("OnEvent", function(_, event)
+    local st = followed()
+    if not st then return end
+    local before = st.step
+    if event == "PLAYER_ENTERING_WORLD" then st.step, st.way = nil, nil end
+    local ok, step = pcall(ns.RepFollowStep)
+    if ok and step ~= before and ns.RefreshHubSoon then ns:RefreshHubSoon("reps") end
+  end)
+end
+
 -- Une quête est-elle pour ton personnage ? (0 : tout le monde ; 1 Alliance, 2 Horde ; + 4 × les classes demandées)
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local function forMe(flag)
@@ -190,6 +273,9 @@ local function guideRows(rows, f, st, cur, max)
     -- nom, qui la donne et où, les points ; un clic pose le repère sur celui qui la donne
     if open then
       local waiting = false
+      local fq = ns.RepFollowed()
+      -- (celle que tu suis en tête de liste)
+      for i, x in ipairs(todo) do if x[1] == fq and i > 1 then table.insert(todo, 1, table.remove(todo, i)) break end end
       for _, x in ipairs(todo) do
         local quest, pts = x[1], x[2]
         local okT, title = pcall(function() return ns.QuestTitle and ns.QuestTitle(quest) end)
@@ -204,18 +290,38 @@ local function guideRows(rows, f, st, cur, max)
         local okP, about = pcall(placeName, x[3] ~= 0 and x[3] or nil)
         about = okP and ns.isStr(about) and about ~= "" and about or nil
         local at = who and ns.isStr(who.place) and who.place ~= "" and who.place or nil
-        local go = who and ns.isNum(who.x) and who.x > 0
         local parts = {}
         if who and ns.isStr(who.name) and who.name ~= "" then
           parts[#parts + 1] = string.format(ns.FrEn("donnée par %s", "given by %s"), who.name) .. (at and (", " .. at) or "")
         elseif at then parts[#parts + 1] = at end
         if about and about ~= at then parts[#parts + 1] = about end
-        rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 48, quality = 1, rawTitle = true, icon = QUEST_ICON,
-          title = title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest), sub = table.concat(parts, " · "),
-          right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 }, right2 = go and ns.Tr("Repère") or "",
-          tip = go and "Clic : un repère sur celui qui la donne" or nil,
-          onClick = go and function()
-            if ns.GoTo(who.map, who.x, who.y, who.name) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), who.name)) end
+        -- Où elle en est, et si c'est elle que tu suis : un clic la suit (le repère va à l'étape du moment), un autre arrête
+        local okS, step, stepWho = pcall(questStep, quest)
+        if not okS then step, stepWho = "take", who end
+        local mine = fq == quest
+        if step == "turn" then
+          parts = { stepWho and ns.isStr(stepWho.name) and (string.format(ns.FrEn("objectifs remplis : à rendre à %s", "objectives done: hand in to %s"), stepWho.name)
+            .. (ns.isStr(stepWho.place) and (", " .. stepWho.place) or "")) or ns.FrEn("objectifs remplis : à rendre", "objectives done: hand it in") }
+        elseif step == "do" then
+          table.insert(parts, 1, ns.FrEn("dans ton journal, en cours", "in your log, in progress"))
+        end
+        local can = mine or step == "do" or (stepWho and ns.isNum(stepWho.x) and stepWho.x > 0)
+        rows[#rows + 1] = { key = "repl:" .. f.id .. ":" .. quest, indent = 48, quality = 1, rawTitle = true, icon = QUEST_ICON, followed = mine or nil,
+          title = (mine and "● " or "") .. (title or string.format(ns.FrEn("Quête n° %d", "Quest #%d"), quest)), sub = table.concat(parts, " · "),
+          titleColor = mine and { 1, 0.82, 0.2 } or nil,
+          right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 }, right2 = mine and ns.FrEn("Suivie", "Followed") or can and ns.FrEn("Suivre", "Follow") or "",
+          tip = mine and "Clic : ne plus la suivre" or can and "Clic : la suivre, avec le repère là où aller" or nil,
+          onClick = can and function()
+            local now, w = ns.RepFollow(quest, f.id)
+            local name = title or ""
+            if not now then ns.Notice(string.format(ns.FrEn("Tu ne suis plus « %s ».", "No longer following \"%s\"."), name))
+            elseif now == "do" then ns.Notice(string.format(ns.FrEn("« %s » suivie : ses objectifs sont dans ton journal, le repère reviendra pour la rendre.", "Following \"%s\": its objectives are in your log, the pin comes back to hand it in."), name))
+            else
+              local arrow = ns.ConfortOn and not ns:ConfortOn("arrow")
+              ns.Notice(string.format(ns.FrEn("« %s » suivie : repère sur %s.", "Following \"%s\": pin on %s."), name, w and w.name or "?")
+                .. (arrow and ns.FrEn(" La flèche à l'écran s'allume dans les réglages.", " The on-screen arrow is in the settings.") or ""))
+            end
+            ns:ShowHub("reps")
           end or nil }
       end
       S.retry = waiting and (S.retryFor == f.id and S.retry or 0) + 1 or nil
