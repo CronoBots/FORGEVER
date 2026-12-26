@@ -186,7 +186,7 @@ ns:SetConfort("questMarkOwn", true); check("seulement mes objectifs", not marks[
 LINES.nameplate1 = {}; GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"
 LOG = {}; quete(789, false); OBJ[789] = { { text = "Queue de scorpide : 0/10", type = "item", finished = false, numFulfilled = 0, numRequired = 10 } }; dirty()
 check("objet de quête porté par ce monstre, avec sa chance de le donner", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10" and marks[p1].chance._text == "≈ 80 %" and marks[p1].chance._shown, marks[p1].text._text)
-check("halo vert autour de la barre de vie du porteur", marks[p1].glow._shown)
+check("halo doré autour de la barre de vie du porteur", marks[p1].glow._shown)
 check("porteur : l'image de l'objet de la quête à la place du sac", marks[p1].itemId and marks[p1].edge._shown, tostring(marks[p1].itemId))
 -- (26/12/2026, « luminosité bizarre dessus ») le halo est fait de huit morceaux posés autour : aucun ne couvre la barre
 do

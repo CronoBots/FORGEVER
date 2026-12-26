@@ -61,7 +61,7 @@ ns.ConfortDefine("quetes", "Repères", {
   { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
-    more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
+    more = { { key = "questMarkPos", kind = "choice", def = "top", ofa = "questMarkPos", ofaDef = "right",
       fromOfa = function(v) local a = ofaMarkAt(); if a then return (fromMarkAt(a)) end return v end,
       options = { { "right", "À droite" }, { "left", "À gauche" }, { "top", "Au-dessus" }, { "topleft", "Au-dessus, à gauche" }, { "topright", "Au-dessus, à droite" } } } } },
   -- (le réglage vertical porte la ligne : il se place à droite, l'horizontal juste avant lui)
@@ -70,7 +70,7 @@ ns.ConfortDefine("quetes", "Repères", {
     more = { { key = "questMarkX", kind = "choice", def = 0, options = MARK_X, ofa = "questMarkAt",
       fromOfa = function(a) a = ofaMarkAt(a); return a and nearestOf(MARK_X, select(2, fromMarkAt(a))) or nil end } } },
   { key = "questMarkOwn", parent = "questMarks", label = "Seulement mes objectifs", desc = "Sans ceux des autres membres du groupe.", def = false, ofa = "questMarkOwn" },
-  { key = "questMarkGlow", parent = "questMarks", label = "Halo autour de la barre de vie", desc = "Doré sur un monstre à tuer, vert sur celui qui porte un objet de ta quête : tu les repères de loin.", def = true },
+  { key = "questMarkGlow", parent = "questMarks", label = "Halo autour de la barre de vie", desc = "Une lueur dorée autour des monstres qui comptent pour tes quêtes : tu les repères de loin.", def = true },
   { key = "questMarkSize", parent = "questMarks", kind = "choice", label = "Taille du repère", desc = "L'épée ou le sac, et ta progression à côté.", def = 20,
     options = { { 20, "Normale" }, { 26, "Grande" }, { 32, "Très grande" } } },
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
@@ -560,10 +560,13 @@ local function placeMark(plate, m, chance)
   local gap = bar ~= plate and levelW + 8 or 4
   -- Décalage choisi (vers la droite, vers le haut)
   local dx, dy = num(ns:Confort("questMarkX")) or 0, num(ns:Confort("questMarkY")) or 0
+  local wide = math.max(num(ask(m.text.GetStringWidth, m.text)) or 0, chance and num(ask(m.chance.GetStringWidth, m.chance)) or 0)
+  local half = wide > 0 and math.floor((wide + 2) / 2 + 0.5) or 0
   local function anchor(to)
     m:ClearAllPoints()
     if pos == "left" then return pcall(m.SetPoint, m, "RIGHT", to, "LEFT", -4 + dx, dy)
-    elseif pos == "top" then return pcall(m.SetPoint, m, "BOTTOM", to, "TOP", dx, 18 + dy)
+    -- (au-dessus : l'image et son texte centrés ensemble sur la barre)
+    elseif pos == "top" then return pcall(m.SetPoint, m, "BOTTOM", to, "TOP", dx - half, 18 + dy)
     elseif pos == "topleft" then return pcall(m.SetPoint, m, "BOTTOMLEFT", to, "TOPLEFT", dx, 18 + dy)
     elseif pos == "topright" then return pcall(m.SetPoint, m, "BOTTOMRIGHT", to, "TOPRIGHT", (to == bar and levelW or 0) + dx, 18 + dy) end
     return pcall(m.SetPoint, m, "LEFT", to, "RIGHT", (to == bar and gap or 4) + dx, dy)
@@ -602,6 +605,8 @@ local function drawMark(unit)
     return
   end
   local m = markFor(plate)
+  -- (les textes d'abord : la place au-dessus se centre sur leur largeur)
+  m.text:SetText(progress); m.chance:SetText(chance or "")
   placeMark(plate, m, chance)
   -- L'objet que ce monstre porte pour ta quête : son image à lui, nette, plutôt que le sac du curseur agrandi
   -- (26/12/2026, « encore moyen de mieux faire »). Sinon le dessin du jeu : l'épée ou le sac.
@@ -621,7 +626,8 @@ local function drawMark(unit)
   m.chance:SetText(chance or ""); m.chance:SetShown(chance ~= nil)
   m:Show()
   if ns:ConfortOn("questMarkGlow") and m.glowOk then
-    if kill then m.glow.tint(1, 0.78, 0.1, 0.8) else m.glow.tint(0.3, 1, 0.35, 0.75) end
+    -- (dorée pour tous, l'or des quêtes : le vert jurait avec le contour de la cible, 26/12/2026)
+    m.glow.tint(1, 0.78, 0.1, 0.8)
     m.glow:Show()
   else m.glow:Hide() end
 end
