@@ -395,9 +395,9 @@ local function carried(unit)
   for _, c in ipairs(id and carriers[id] or {}) do
     local n = itemProgress(c[1], c[2])
     if n then
-      -- Sa chance de le donner, à côté de ta progression (« 3/8 · ≈ 25 % »)
+      -- Sa chance de le donner, sous ta progression (« 3/8 », puis « ≈ 25 % » en plus petit)
       local p = dropChance and dropChance(c[2], id)
-      return false, n .. (p and (" · " .. chanceText(p)) or "")
+      return false, n, p and chanceText(p) or nil
     end
   end
   return nil
@@ -506,26 +506,47 @@ local function objective(unit)
   return carried(unit)
 end
 
+local HALO = 10 -- épaisseur du halo autour de la barre de vie
 local function markFor(plate)
   local m = marks[plate]
   if m then return m end
   m = CreateFrame("Frame", nil, plate)
   m:SetSize(20, 20)
-  -- Halo autour de la barre de vie (cadre à nous, posé sur la barre : rien n'est écrit sur celle du jeu)
+  -- Halo autour de la barre de vie (cadre à nous : rien n'est écrit sur celle du jeu). Huit morceaux posés DEHORS,
+  -- quatre bords et quatre coins taillés dans la même tache de lumière : rien ne passe sur la barre elle-même
+  -- (26/12/2026, « luminosité bizarre dessus » : la tache entière, ajoutée sur la barre, la teintait en orange).
   m.glow = CreateFrame("Frame", nil, plate)
-  m.glow.t = m.glow:CreateTexture(nil, "BACKGROUND")
-  m.glow.t:SetAllPoints(); m.glow.t:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\glow"); m.glow.t:SetBlendMode("ADD")
+  m.glow.parts = {}
+  local G, a, b = HALO, 0.496, 0.504
+  local function part(l, r, t, bt, p1, rel1, x1, y1, p2, rel2, x2, y2)
+    local t1 = m.glow:CreateTexture(nil, "BACKGROUND")
+    t1:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\glow"); t1:SetTexCoord(l, r, t, bt); t1:SetBlendMode("ADD")
+    t1:SetPoint(p1, m.glow, rel1, x1, y1); t1:SetPoint(p2, m.glow, rel2, x2, y2)
+    m.glow.parts[#m.glow.parts + 1] = t1
+  end
+  part(a, b, 0, 0.5, "TOPLEFT", "TOPLEFT", G, 0, "BOTTOMRIGHT", "TOPRIGHT", -G, -G)          -- haut
+  part(a, b, 0.5, 1, "TOPLEFT", "BOTTOMLEFT", G, G, "BOTTOMRIGHT", "BOTTOMRIGHT", -G, 0)     -- bas
+  part(0, 0.5, a, b, "TOPLEFT", "TOPLEFT", 0, -G, "BOTTOMRIGHT", "BOTTOMLEFT", G, G)         -- gauche
+  part(0.5, 1, a, b, "TOPLEFT", "TOPRIGHT", -G, -G, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, G)      -- droite
+  part(0, 0.5, 0, 0.5, "TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "TOPLEFT", G, -G)          -- coins
+  part(0.5, 1, 0, 0.5, "TOPLEFT", "TOPRIGHT", -G, 0, "BOTTOMRIGHT", "TOPRIGHT", 0, -G)
+  part(0, 0.5, 0.5, 1, "TOPLEFT", "BOTTOMLEFT", 0, G, "BOTTOMRIGHT", "BOTTOMLEFT", G, 0)
+  part(0.5, 1, 0.5, 1, "TOPLEFT", "BOTTOMRIGHT", -G, G, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0)
+  function m.glow.tint(r, g, bl, al) for _, t1 in ipairs(m.glow.parts) do t1:SetVertexColor(r, g, bl, al) end end
   m.glow:Hide()
   m.icon = m:CreateTexture(nil, "OVERLAY"); m.icon:SetAllPoints()
   m.text = ns.TrFS(m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   local font = m.text:GetFont()
   if str(font) then m.text:SetFont(font, 11, "OUTLINE") end
+  -- Sa chance de donner l'objet : sous la progression, plus petite et plus douce
+  m.chance = ns.TrFS(m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  m.chance:SetTextColor(0.82, 0.82, 0.78)
   marks[plate] = m
   return m
 end
 -- À côté de la barre de vie de Blizzard ; si un autre addon la cache, à côté de la barre entière. Le jeu refuse parfois
 -- de donner une taille ou d'accrocher un cadre (barres protégées) : chaque demande est protégée.
-local function placeMark(plate, m)
+local function placeMark(plate, m, chance)
   local uf = type(plate.UnitFrame) == "table" and plate.UnitFrame or nil
   local bar = uf and yes(ask(uf.IsShown, uf)) and type(uf.HealthBarsContainer) == "table" and uf.HealthBarsContainer or plate
   local pos = ns:Confort("questMarkPos")
@@ -550,34 +571,46 @@ local function placeMark(plate, m)
   local size = num(ns:Confort("questMarkSize")) or 20
   m:SetSize(size, size)
   local font = m.text:GetFont()
-  if str(font) then m.text:SetFont(font, math.floor(size * 0.55 + 0.5), "OUTLINE") end
+  if str(font) then
+    m.text:SetFont(font, math.floor(size * 0.55 + 0.5), "OUTLINE")
+    m.chance:SetFont(font, math.max(8, math.floor(size * 0.45 + 0.5)), "OUTLINE")
+  end
+  -- Le halo entoure la barre de vie et la case du niveau, sans les recouvrir
   m.glow:ClearAllPoints()
-  if not pcall(m.glow.SetPoint, m.glow, "TOPLEFT", bar, "TOPLEFT", -14, 12) or not pcall(m.glow.SetPoint, m.glow, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 14, -12) then m.glow:Hide() end
+  m.glowOk = pcall(m.glow.SetPoint, m.glow, "TOPLEFT", bar, "TOPLEFT", -HALO, HALO) and pcall(m.glow.SetPoint, m.glow, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", HALO + (levelW > 0 and levelW + 2 or 0), -HALO)
+  if not m.glowOk then m.glow:Hide() end
   if level then m.glow:SetFrameLevel(math.max(0, level)) end
-  m.text:ClearAllPoints()
-  if pos == "left" then m.text:SetPoint("RIGHT", m, "LEFT", -2, 0) else m.text:SetPoint("LEFT", m, "RIGHT", 2, 0) end
+  -- La progression à côté du dessin ; avec une chance, les deux lignes se partagent sa hauteur
+  local up = chance and size * 0.24 or 0
+  m.text:ClearAllPoints(); m.chance:ClearAllPoints()
+  if pos == "left" then
+    m.text:SetPoint("RIGHT", m, "LEFT", -2, up); m.chance:SetPoint("TOPRIGHT", m.text, "BOTTOMRIGHT", 0, -1)
+  else
+    m.text:SetPoint("LEFT", m, "RIGHT", 2, up); m.chance:SetPoint("TOPLEFT", m.text, "BOTTOMLEFT", 0, -1)
+  end
 end
 local function drawMark(unit)
   local plate = ask(C_NamePlate and C_NamePlate.GetNamePlateForUnit, unit)
   if type(plate) ~= "table" then return end
-  local kill, progress
+  local kill, progress, chance
   -- En instance, le jeu cache ces informations : aucun repère, plutôt qu'un repère deviné
-  if ns:ConfortOn("questMarks") and not (IsInInstance and IsInInstance()) then kill, progress = objective(unit) end
+  if ns:ConfortOn("questMarks") and not (IsInInstance and IsInInstance()) then kill, progress, chance = objective(unit) end
   if kill == nil then
     if marks[plate] then marks[plate]:Hide(); marks[plate].glow:Hide() end
     return
   end
   local m = markFor(plate)
-  placeMark(plate, m)
+  placeMark(plate, m, chance)
   local atlas = kill and "Crosshair_Attack_32" or "Crosshair_pickup_32"
   if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then m.icon:SetAtlas(atlas)
   else m.icon:SetTexture(kill and "Interface\\Cursor\\Attack" or "Interface\\Cursor\\Pickup") end
   m.kill = kill
   m.text:SetText(progress)
   m.text:SetTextColor(1, 0.82, 0)
+  m.chance:SetText(chance or ""); m.chance:SetShown(chance ~= nil)
   m:Show()
-  if ns:ConfortOn("questMarkGlow") then
-    if kill then m.glow.t:SetVertexColor(1, 0.78, 0.1, 0.9) else m.glow.t:SetVertexColor(0.3, 1, 0.35, 0.85) end
+  if ns:ConfortOn("questMarkGlow") and m.glowOk then
+    if kill then m.glow.tint(1, 0.78, 0.1, 0.8) else m.glow.tint(0.3, 1, 0.35, 0.75) end
     m.glow:Show()
   else m.glow:Hide() end
 end

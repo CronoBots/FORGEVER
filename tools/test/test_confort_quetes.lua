@@ -178,12 +178,18 @@ LINES.nameplate1 = { { type = 8, leftText = "Défense de sanglier : 4/4" } }; di
 check("objectif fini : plus de repère", not marks[p1]._shown)
 LINES.nameplate1 = { { type = 17, leftText = "Quête 500" }, { type = 18, leftText = "Godan" }, { type = 8, leftText = "Sanglier : 2/8" } }; dirty()
 check("objectif d'un membre du groupe : montré", marks[p1]._shown and marks[p1].text._text == "2/8")
+check("monstre à tuer : pas de chance affichée", not marks[p1].chance._shown and (marks[p1].chance._text or "") == "")
 ns:SetConfort("questMarkOwn", true); check("seulement mes objectifs", not marks[p1]._shown); ns:SetConfort("questMarkOwn", false)
 -- Objet porté par le monstre, que l'infobulle du jeu ne cite pas (quête 789 : griffes sur les scorpides)
 LINES.nameplate1 = {}; GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"
 LOG = {}; quete(789, false); OBJ[789] = { { text = "Queue de scorpide : 0/10", type = "item", finished = false, numFulfilled = 0, numRequired = 10 } }; dirty()
-check("objet de quête porté par ce monstre, avec sa chance de le donner", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10 · ≈ 80 %", marks[p1].text._text)
+check("objet de quête porté par ce monstre, avec sa chance de le donner", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10" and marks[p1].chance._text == "≈ 80 %" and marks[p1].chance._shown, marks[p1].text._text)
 check("halo vert autour de la barre de vie du porteur", marks[p1].glow._shown)
+-- (26/12/2026, « luminosité bizarre dessus ») le halo est fait de huit morceaux posés autour : aucun ne couvre la barre
+do
+  local g = marks[p1].glow
+  check("halo : huit morceaux autour de la barre, plus de tache entière posée dessus", #g.parts == 8 and rawget(g, "t") == nil, #g.parts)
+end
 local sz
 rawset(marks[p1], "SetSize", function(_, w) sz = w end)
 ns:SetConfort("questMarkSize", 32); check("repère très grand", sz == 32, sz)
