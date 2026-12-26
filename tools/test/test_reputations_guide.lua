@@ -1,0 +1,129 @@
+-- Réputations : « comment la monter » pour chaque faction, capitales comprises (26/12/2026, « pas de guide pour les
+-- réputations principales ? Orgrimmar, les Pitons… » puis « oui, et pour toutes les autres réputations aussi »)
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info ~= nil) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
+ns:ShowHub("home")
+local hub = WFOHubFrame
+local G = ns.REP_GUIDE
+
+-- Les données : toutes les capitales, chaque valeur lisible
+check("le guide existe", type(G) == "table")
+for _, id in ipairs({ 76, 81, 68, 530, 72, 47, 54, 69 }) do
+  local g = G[id]
+  check("capitale " .. id .. " : des quêtes, des dons de tissu, son camp", g and g.city and g.n > 50 and g.t and #g.t >= 4 and (g.side == "A" or g.side == "H"), g and g.n)
+end
+check("Orgrimmar : Horde ; Hurlevent : Alliance", G[76].side == "H" and G[72].side == "A")
+local wool = G[76].t[1]
+check("Orgrimmar : d'abord 60 laines, une seule fois", wool[4] == 2592 and wool[5] == 60 and wool[3] == 0 and wool[2] > 0, wool[4])
+local again
+for _, t in ipairs(G[76].t) do if t[4] == 14047 and t[3] == 1 then again = t end end
+check("… et l'étoffe runique à refaire", again ~= nil and again[5] == 20)
+local bad = {}
+for id, g in pairs(G) do
+  if not ns.isStr(g.en) then bad[#bad + 1] = id .. " nom" end
+  for _, z in ipairs(g.z or {}) do
+    if not ns.isNum(z[1]) then
+      local kind, v = tostring(z[1]):match("^(%a):(.+)$")
+      if kind == "k" and not ns._REP_KIND[v] then bad[#bad + 1] = id .. " genre " .. v end
+      if kind == "i" and not ns.INSTANCE_INFO[tonumber(v)] then bad[#bad + 1] = id .. " donjon " .. v end
+      if not (kind == "k" or kind == "i" or kind == "c") then bad[#bad + 1] = id .. " lieu " .. tostring(z[1]) end
+    end
+  end
+  for _, t in ipairs(g.t or {}) do
+    if not (ns.isNum(t[1]) and ns.isNum(t[2]) and t[2] > 0 and ns.isNum(t[4]) and ns.isNum(t[5]) and (#t - 3) % 2 == 0) then bad[#bad + 1] = id .. " apport" end
+  end
+  for _, k in ipairs(g.k or {}) do
+    if not (k[1] >= 4 and k[1] <= 8 and k[2] >= 1 and type(k[3]) == "table" and ns.isStr(k[3][2])) then bad[#bad + 1] = id .. " monstres" end
+  end
+end
+check("chaque ligne du guide est lisible (lieu, apport, monstres)", #bad == 0, table.concat(bad, " ; "))
+check("Grumegueules : des monstres, jusqu'à un rang", G[576] and G[576].k and G[576].k[1][1] >= 5)
+
+-- La liste : les capitales de ton camp y sont, pas celles d'en face (Drakotan est de la Horde)
+-- (le jeu d'essai répond « honoré » pour n'importe quelle faction ; le vrai ne connaît pas celles d'en face ; et il
+-- n'a pas de cartes : on lui en donne)
+local ALLY = { [72] = true, [47] = true, [54] = true, [69] = true }
+local mockP = ns._FactionProgress
+ns._FactionProgress = function(id) if ALLY[id] then return nil end return mockP(id) end
+C_Map = C_Map or {}
+C_Map.GetMapInfo = function(id) return { name = "Carte " .. id } end
+local ids = {}
+for _, f in ipairs(ns:RepCatalog()) do ids[f.id] = f end
+check("les quatre capitales de la Horde sont dans la liste", ids[76] and ids[81] and ids[68] and ids[530])
+check("pas celles de l'Alliance", not ids[72] and not ids[47] and not ids[54] and not ids[69])
+check("les factions à intendant y sont toujours", ids[529] and ids[609])
+check("filtre « recettes » : les capitales, sans récompense, n'y sont pas", (function() for _, f in ipairs(ns:RepCatalog("r")) do if f.id == 76 then return false end end return true end)())
+-- (le jeu a le dernier mot : une faction d'en face que tu aurais montée se montre)
+local realP = ns._FactionProgress
+ns._FactionProgress = function(id) if id == 72 then return 5, "Hurlevent", 100, 6000 end return realP(id) end
+check("faction d'en face jamais vue : cachée", (function() for _, f in ipairs(ns:RepCatalog()) do if f.id == 47 then return false end end return true end)())
+local seen72
+for _, f in ipairs(ns:RepCatalog()) do if f.id == 72 then seen72 = true end end
+check("faction déjà montée : montrée quoi que dise son camp", seen72 == true)
+ns._FactionProgress = realP
+
+-- La page : Orgrimmar ouverte
+local realTurn, realTitle = ns.QuestTurnIn, ns.QuestTitle
+ns.QuestTurnIn = function(q) return { map = 1454, x = 63.2, y = 51.0, name = "Rashona Brisepaille" } end
+ns.QuestTitle = function(q) return "Don de laine" end
+ns._RepsView.open, ns._RepsView.kind = 76, nil
+ns:ShowHub("reps"); RunTimers()
+local byKey = {}
+for _, d in ipairs(hub.list) do if d.key then byKey[d.key] = d end end
+local row = byKey["rep:76"]
+check("Orgrimmar a sa ligne, avec par quoi elle se monte", row and row.sub:find("quêtes", 1, true) and row.sub:find("objets à apporter", 1, true), row and row.sub)
+check("… sans « 0 récompense »", row and row.right2 == "", row and row.right2)
+local q = byKey["repq:76"]
+check("ouverte : ses quêtes, et où elles sont", q and q.title:find(tostring(G[76].n), 1, true) and q.sub:find("Surtout", 1, true), q and q.sub)
+local t = byKey["rept:76:" .. wool[1]]
+check("… le don de laine : l'objet, « × 60 », une seule fois, les points", t and t.id == 2592 and t.sub:find("× 60", 1, true) and t.sub:find("une seule fois", 1, true)
+  and t.sub:find("Don de laine", 1, true) and t.right == "+" .. wool[2], t and (t.sub .. " / " .. tostring(t.right)))
+local ta = byKey["rept:76:" .. again[1]]
+check("… l'étoffe runique : « à refaire autant que tu veux »", ta and ta.sub:find("à refaire autant que tu veux", 1, true) ~= nil, ta and ta.sub)
+local went
+local realGo, realNotice = ns.GoTo, ns.Notice
+ns.GoTo = function(map, x, y, who) went = { map, x, y, who }; return true end
+ns.Notice = function() end
+t.onClick()
+check("un clic : le repère là où on le rend", went and went[1] == 1454 and went[2] == 63.2 and went[4] == "Rashona Brisepaille", went and went[4])
+ns.GoTo, ns.Notice = realGo, realNotice
+-- Sans le module Quêtes : pas de repère, pas d'erreur
+ns.QuestTurnIn = nil
+ns:ShowHub("reps"); RunTimers()
+for _, d in ipairs(hub.list) do if d.key == "rept:76:" .. wool[1] then check("sans le module Quêtes : la ligne reste, sans clic", d.onClick == nil and d.right2 == "") end end
+ns.QuestTurnIn, ns.QuestTitle = realTurn, realTitle
+
+-- Monstres : jusqu'à quel rang, et « plus pour toi » une fois ce rang passé
+local rows = {}
+ns._RepGuideRows(rows, { id = 576 }, 4)
+local kill
+for _, d in ipairs(rows) do if d.key and d.key:find("^repk:576:") then kill = kill or d end end
+check("Grumegueules : les monstres, « jusqu'à … »", kill and kill.sub:find("jusqu'à", 1, true) and kill.right:find("jusqu'à", 1, true), kill and kill.sub)
+rows = {}
+ns._RepGuideRows(rows, { id = 576 }, 8)
+kill = nil
+for _, d in ipairs(rows) do if d.key and d.key:find("^repk:576:") then kill = kill or d end end
+check("… exalté : « plus pour toi »", kill and kill.right == "plus pour toi", kill and kill.right)
+rows = {}
+ns._RepGuideRows(rows, { id = 999999 }, 4)
+check("faction sans guide : aucune ligne, pas d'erreur", #rows == 0)
+
+-- Lieux : carte, donjon, classe, genre
+check("lieu : une carte donne son nom", ns._RepPlace(1411) == "Carte 1411", ns._RepPlace(1411))
+check("lieu : un donjon", ns.isStr(ns._RepPlace("i:3456")))
+check("lieu : un genre", ns._RepPlace("k:Crafting") == "l'artisanat")
+check("lieu inconnu : rien", ns._RepPlace("k:Inconnu") == nil and ns._RepPlace("x") == nil)
+
+-- Une faction à intendant garde ses intendants et gagne son guide
+ns._RepsView.open = 529
+ns:ShowHub("reps"); RunTimers()
+local hasGuide, hasVendor
+for _, d in ipairs(hub.list) do
+  if d.key == "repq:529" then hasGuide = true end
+  if d.right == "Repère" and not d.key then hasVendor = true end
+end
+check("Aube d'argent : le guide et les intendants", hasGuide and hasVendor)
+ns._RepsView.open = nil
+
+if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK guide des réputations") end

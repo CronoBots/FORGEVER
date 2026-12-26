@@ -23,13 +23,34 @@ function ns:RepStatus(f)
   return st, ns.isStr(name) and name or f.en, cur, max
 end
 
+-- Toutes les factions : celles qui ont un intendant (ReputationsData.lua), puis celles que seul le guide connaît
+-- (ReputationsGuideData.lua : les capitales et les autres réputations du jeu, 26/12/2026), sans intendant ni récompense
+local merged
+local function allFactions()
+  if merged then return merged end
+  merged = {}
+  local seen, ids = {}, {}
+  for _, f in ipairs(ns.REP_CATALOG or {}) do merged[#merged + 1] = f; seen[f.id] = true end
+  for id in pairs(ns.REP_GUIDE or {}) do if not seen[id] then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for _, id in ipairs(ids) do merged[#merged + 1] = { id = id, en = ns.REP_GUIDE[id].en, side = ns.REP_GUIDE[id].side, v = {}, i = {} } end
+  return merged
+end
+ns._RepFactions = allFactions -- (tests)
 -- Factions à montrer : ton camp, ce qui est dans Forever (ou aussi ce qui arrive), avec au moins une récompense du genre choisi
 function ns:RepCatalog(kind, soon)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
   local out = {}
-  for _, f in ipairs(ns.REP_CATALOG or {}) do
-    local ok = (soon or f.st ~= 0) and (not f.side or not fac or f.side == fac)
+  for _, f in ipairs(allFactions()) do
+    -- (le camp : celui de l'intendant, sinon celui que dit la table des factions du jeu)
+    local side = f.side or (ns.REP_GUIDE and ns.REP_GUIDE[f.id] and ns.REP_GUIDE[f.id].side)
+    local ok = (soon or f.st ~= 0) and (not side or not fac or side == fac)
+    -- (le jeu a le dernier mot : une faction que tu as déjà montée se montre, quoi qu'en dise la table)
+    if not ok and (soon or f.st ~= 0) and ns._FactionProgress then
+      local st, _, cur = ns._FactionProgress(f.id)
+      ok = ns.isNum(st) and (st ~= 4 or (ns.isNum(cur) and cur > 0)) or false
+    end
     if ok and kind then
       ok = false
       for _, it in ipairs(f.i) do if it[3] == kind then ok = true; break end end
@@ -44,9 +65,102 @@ local FACTION_ICON = { [529] = "INV_Jewelry_Talisman_07", [2586] = "INV_Misc_Coi
   [510] = "INV_BannerPVP_01", [509] = "INV_BannerPVP_02", [2587] = "INV_Crate_01", [2787] = "Spell_Nature_EarthShock", [577] = "Spell_Frost_FrostBolt02",
   [729] = "INV_Jewelry_FrostwolfTrinket_05", [730] = "INV_Jewelry_StormPikeTrinket_05", [369] = "INV_Misc_Gear_01", [2765] = "Ability_Racial_BearForm", [2740] = "Spell_Holy_MagicalSentry",
   [2758] = "Ability_Druid_CatForm", [2827] = "INV_Misc_Bomb_05", [470] = "INV_Misc_Coin_17", [890] = "INV_Weapon_Bow_11", [2799] = "INV_Shield_05", [59] = "Trade_BlackSmithing",
-  [576] = "INV_Misc_MonsterClaw_04", [889] = "Ability_Warrior_WarCry", [2819] = "INV_Misc_Eye_01", [910] = "INV_Misc_Head_Dragon_Bronze", [749] = "Spell_Frost_SummonWaterElemental", [270] = "INV_Misc_Idol_03" }
+  [576] = "INV_Misc_MonsterClaw_04", [889] = "Ability_Warrior_WarCry", [2819] = "INV_Misc_Eye_01", [910] = "INV_Misc_Head_Dragon_Bronze", [749] = "Spell_Frost_SummonWaterElemental", [270] = "INV_Misc_Idol_03",
+  -- (capitales : le don de leur peuple)
+  [76] = "Racial_Orc_BerserkerStrength", [81] = "Ability_WarStomp", [68] = "Spell_Shadow_RaiseDead", [530] = "Racial_Troll_Berserk",
+  [72] = "Spell_Nature_Sleep", [47] = "Spell_Shadow_UnholyStrength", [54] = "Ability_Rogue_Trip", [69] = "Ability_Ambush",
+  [87] = "INV_Helmet_66", [909] = "INV_Misc_Ticket_Tarot_Madness", [809] = "INV_Misc_Book_11", [349] = "Ability_Stealth", [471] = "Ability_Mount_Gryphon_01",
+  [589] = "Ability_Mount_PinkTiger", [630] = "Ability_Mount_Raptor", [92] = "INV_Misc_Head_Centaur_01", [93] = "INV_Misc_Head_Centaur_01", [169] = "INV_Misc_Coin_02" }
 local function factionIcon(id) return "Interface\\Icons\\" .. (FACTION_ICON[id] or "INV_Misc_Note_02") end
 ns._FactionIcon = factionIcon -- (tests)
+
+-- Comment monter une réputation (ReputationsGuideData.lua) --------------------------------------------------------
+-- Genres de quêtes qui ne sont pas un lieu
+local REP_KIND = { Crafting = { "l'artisanat", "crafting" }, Seasonal = { "les fêtes de saison", "seasonal events" }, Legendary = { "les quêtes légendaires", "legendary quests" },
+  Blacksmithing = { "la forge", "blacksmithing" }, Leatherworking = { "le travail du cuir", "leatherworking" }, Tailoring = { "la couture", "tailoring" },
+  Engineering = { "l'ingénierie", "engineering" }, Alchemy = { "l'alchimie", "alchemy" }, Enchanting = { "l'enchantement", "enchanting" },
+  Cooking = { "la cuisine", "cooking" }, Fishing = { "la pêche", "fishing" }, ["First Aid"] = { "le secourisme", "first aid" },
+  Herbalism = { "l'herboristerie", "herbalism" }, Mining = { "le minage", "mining" }, Skinning = { "le dépeçage", "skinning" },
+  ["Darkmoon Faire"] = { "la foire de Sombrelune", "the Darkmoon Faire" }, ["Nightmare Incursions"] = { "les incursions du Cauchemar", "Nightmare incursions" },
+  ["Blackrock Eruption"] = { "l'éruption de Rochenoire", "the Blackrock eruption" } }
+ns._REP_KIND = REP_KIND -- (tests : chaque genre du guide a son texte)
+-- Où sont les quêtes d'une faction : un numéro de carte, « i:donjon », « c:CLASSE » ou « k:genre »
+local function placeName(z)
+  if ns.isNum(z) then return mapName(z) end
+  local kind, v = tostring(z):match("^(%a):(.+)$")
+  if kind == "i" then
+    local ok, n = pcall(ns.ZoneName, tonumber(v))
+    return ok and ns.isStr(n) and n or nil
+  elseif kind == "c" then
+    local n = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[v]
+    return ns.isStr(n) and string.format(ns.FrEn("les quêtes de %s", "%s quests"), n) or nil
+  elseif kind == "k" then
+    return REP_KIND[v] and ns.FrEn(REP_KIND[v][1], REP_KIND[v][2]) or nil
+  end
+end
+ns._RepPlace = placeName -- (tests)
+-- Jusqu'où des monstres donnent de la réputation : « jusqu'à Révéré » (cap : dernier rang où ils en donnent encore)
+local function untilRank(cap)
+  return string.format(ns.FrEn("jusqu'à %s", "until %s"), ns.Tr(RANK[math.min(8, cap + 1)] or "?"))
+end
+local QUEST_ICON, KILL_ICON = "Interface\\Icons\\INV_Misc_Book_08", "Interface\\Icons\\Ability_DualWield"
+-- En un mot, sur la ligne d'une faction sans intendant : par quoi elle se monte
+local function guideWord(g)
+  local t = {}
+  if g.n then t[#t + 1] = ns.N(g.n, ns.FrEn("quête", "quest"), ns.FrEn("quêtes", "quests")) end
+  if g.t then t[#t + 1] = ns.FrEn("des objets à apporter", "items to hand in") end
+  if g.k then t[#t + 1] = ns.FrEn("des monstres à tuer", "monsters to kill") end
+  return table.concat(t, " · ")
+end
+-- Les lignes « Comment la monter » d'une faction ouverte : ses quêtes et où elles sont, ce qu'on peut apporter (un
+-- clic place le repère là où on le rend, quand le module Quêtes le sait), les monstres qui en donnent. st : ton rang.
+local function guideRows(rows, f, st)
+  local g = ns.REP_GUIDE and ns.REP_GUIDE[f.id]
+  if not g then return end
+  if g.n then
+    local places = {}
+    for _, z in ipairs(g.z or {}) do
+      local n = placeName(z[1])
+      if n and #places < 3 then places[#places + 1] = n end
+    end
+    rows[#rows + 1] = { key = "repq:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = QUEST_ICON,
+      title = string.format(ns.FrEn(g.n > 1 and "%d quêtes donnent de la réputation" or "%d quête donne de la réputation", g.n > 1 and "%d quests give reputation" or "%d quest gives reputation"), g.n),
+      sub = #places > 0 and (ns.FrEn("Surtout : ", "Mostly: ") .. table.concat(places, ", ")) or "", right = "", right2 = "" }
+  end
+  for _, t in ipairs(g.t or {}) do
+    local quest, pts, again = t[1], t[2], t[3]
+    local parts = { "× " .. t[5] }
+    for i = 6, #t, 2 do
+      local nm = itemName(t[i])
+      parts[#parts + 1] = t[i + 1] .. " × " .. (ns.isStr(nm) and nm or "?")
+    end
+    local sub = table.concat(parts, ", ")
+    if again == 1 then sub = sub .. " · " .. ns.FrEn("à refaire autant que tu veux", "as often as you like")
+    elseif again == 0 then sub = sub .. " · " .. ns.FrEn("une seule fois", "only once") end
+    local title = ns.QuestTitle and ns.QuestTitle(quest)
+    if ns.isStr(title) and title ~= "" then sub = sub .. " · « " .. title .. " »" end
+    local spot = ns.QuestTurnIn and ns.QuestTurnIn(quest)
+    local go = spot and ns.isNum(spot.x) and spot.x > 0
+    rows[#rows + 1] = { id = t[4], key = "rept:" .. f.id .. ":" .. quest, indent = 24, sub = sub, right = "+" .. ns.BigNum(pts), rightColor = { 0.35, 1, 0.45 },
+      right2 = go and ns.Tr("Repère") or "", tip = go and "Clic : un repère là où on le rend" or nil,
+      onClick = go and function()
+        local who = ns.isStr(spot.name) and spot.name or (ns.isStr(title) and title or "")
+        if ns.GoTo(spot.map, spot.x, spot.y, who) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), who)) end
+      end or nil }
+  end
+  for _, k in ipairs(g.k or {}) do
+    local names = {}
+    for i = 3, #k do names[#names + 1] = (ns.NpcName and ns.NpcName(k[i][1])) or k[i][2] end
+    -- (déjà au-delà du rang où ils en donnent : la ligne le dit, en gris)
+    local over = st and st > k[1]
+    rows[#rows + 1] = { key = "repk:" .. f.id .. ":" .. k[1], indent = 24, quality = 1, rawTitle = true, icon = KILL_ICON,
+      title = table.concat(names, ", ") .. (k[2] > #names and "…" or ""),
+      sub = ns.N(k[2], ns.FrEn("monstre en donne", "monster gives some"), ns.FrEn("monstres en donnent", "monsters give some")) .. " · " .. untilRank(k[1]),
+      titleColor = over and { 0.62, 0.62, 0.62 } or nil, right = over and ns.FrEn("plus pour toi", "no longer for you") or untilRank(k[1]),
+      rightColor = { 0.62, 0.62, 0.62 }, right2 = "" }
+  end
+end
+ns._RepGuideRows = guideRows -- (tests)
 
 -- Choix de la page (gardés le temps de la session) : genre de récompense, à venir, faction ouverte
 local S = {}
@@ -54,7 +168,7 @@ ns._RepsView = S -- (tests)
 PAGE_FUNCS.reps = function()
   clearToolbar()
   hub.pageTitle:SetText("Réputations")
-  hub.pageSub:SetText("Clique sur une faction : ses intendants et ce qu'ils vendent à chaque rang.")
+  hub.pageSub:SetText("Clique sur une faction : comment la monter, ses intendants et ce qu'ils vendent.")
   local kinds = {}
   for _, k in ipairs(KINDS) do kinds[#kinds + 1] = { k[1], k[2] } end
   ns._ToolChoice(1, "Récompenses", kinds, S.kind or false, function(v) S.kind = v; resetScroll(); ns:ShowHub("reps") end)
@@ -99,12 +213,14 @@ PAGE_FUNCS.reps = function()
       for _, v in ipairs(f.v) do vnames[#vnames + 1] = (ns.NpcName and ns.NpcName(v[1])) or v[5] end
       rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▼ " or "► ") .. e.name, quality = 1,
         icon = factionIcon(f.id),
-        sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", ")) or ns.Tr("Pas d'intendant connu"),
+        sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", "))
+          or (ns.REP_GUIDE and ns.REP_GUIDE[f.id] and guideWord(ns.REP_GUIDE[f.id])) or ns.Tr("Pas d'intendant connu"),
         right = rankText, rightColor = (e.st and e.st >= 8) and { 0.3, 1, 0.4 } or (e.st and e.st >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
-        right2 = ns.N(n, ns.FrEn("récompense", "reward"), ns.FrEn("récompenses", "rewards")),
+        right2 = n > 0 and ns.N(n, ns.FrEn("récompense", "reward"), ns.FrEn("récompenses", "rewards")) or "",
         pct = met and e.cur and (e.max or 0) > 0 and e.cur / e.max * 100 or nil, barColor = (e.st or 0) >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 },
         onClick = function() S.open = (S.open ~= f.id) and f.id or nil; ns:ShowHub("reps") end }
       if open then
+        guideRows(rows, f, e.st)
         for _, v in ipairs(f.v) do
           local vn = (ns.NpcName and ns.NpcName(v[1])) or v[5]
           local place = mapName(v[2])
@@ -155,7 +271,7 @@ PAGE_FUNCS.reps = function()
     local e = near[i]
     rows[i] = { icon = factionIcon(e.f.id), title = e.name, right = string.format("%d %%", math.floor(e.cur / e.max * 100)),
       sub = string.format(ns.FrEn("encore %s avant %s", "%s to go to %s"), ns.BigNum(e.max - e.cur), ns.Tr(RANK[e.st + 1] or "?")),
-      tip = "Clic : ses intendants et ses récompenses", go = function() S.open = e.f.id; resetScroll(); ns:ShowHub("reps") end }
+      tip = "Clic : comment la monter, et ses récompenses", go = function() S.open = e.f.id; resetScroll(); ns:ShowHub("reps") end }
   end
   ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Note_02", over = ns.FrEn("Ta renommée", "Your standing"),
     title = by[8] > 0 and ns.N(by[8], ns.FrEn("faction exaltée", "exalted faction"), ns.FrEn("factions exaltées", "exalted factions")) or ns.N(met, ns.FrEn("faction rencontrée", "faction met"), ns.FrEn("factions rencontrées", "factions met")),
