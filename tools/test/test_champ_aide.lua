@@ -369,7 +369,7 @@ do
   -- (22/12/2026, « plus discret et vraiment le nécessaire ») au survol par défaut ; toujours affichées avec l'option
   do
     local o, t = ns._BGOverlay(), {}
-    check("par défaut : rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("rang", 1, true) ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
+    check("par défaut : rang moyen, le reste au survol, pas de deuxième fenêtre", o.teams.Horde:IsShown() and o.teams.Horde.t:GetText():find("^%d+%.%d$") ~= nil and not ovText():find("coups fatals", 1, true) and text() == "", ovText() .. " // " .. text())
     for _, x in ipairs(o.box.tip) do t[#t + 1] = x[1] .. " " .. x[2] end
     t = table.concat(t, " | ")
     check("au survol : équipes, classes, ta partie", t:find("Toi : 9 coups fatals", 1, true) and true or false, t)
@@ -383,7 +383,7 @@ do
     ns:SetConfort("bgHelperMore", true); H.draw()
   end
   local T = ns._BGOverlay().teams
-  check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^rang %d+%.%d$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
+  check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^%d+%.%d$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
   do -- à côté des logos quand le jeu les montre
     local at, la, lh = {}, CreateFrame("Frame"), CreateFrame("Frame")
     for _, side in ipairs({ "Alliance", "Horde" }) do local sp = T[side].SetPoint; T[side].SetPoint = function(self, a, r, b, x, y) at[side] = { a, r, b }; return sp(self, a, r, b, x, y) end end

@@ -947,7 +947,8 @@ local function fillTeams(list)
   for _, x in ipairs(list) do
     if x.k == "team" and x.T and x[2] ~= "" then
       local b = teamCell(x.side)
-      b.t:SetText(x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
+      -- (à côté du logo : la moyenne seule, sans le mot « rang », 26/12/2026 ; le détail au survol garde le mot)
+      b.t:SetText(x.short or x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
       b:SetWidth(math.max(20, math.ceil(widthOf(b.t))))
       b.use, any = true, true
     end
@@ -1259,7 +1260,7 @@ local function lines(t)
         local healers = T.healKnown and ("  ·  " .. (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))) or ""
         local size = TEAM_SIZE[game.map]
         out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. healers,
-          T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side], k = "team", side = side, T = T }
+          T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side], k = "team", side = side, T = T, short = T.rn > 0 and decimal(T.rs / T.rn) or nil }
         out[#out].healers = healers ~= "" and healers or nil
         out[#out + 1] = { classList(T), "", nil, true, k = "team", side = side, classes = true }
         local tot = ns.N(T.kb, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(T.deaths, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")) .. string.format(ns.FrEn(" · dégâts %s · soins %s", " · damage %s · healing %s"), short(T.dmg), short(T.hp))
