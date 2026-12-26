@@ -541,11 +541,35 @@ local function readyDialog()
   local ok, shown = pcall(d.IsShown, d)
   return ok and shown and d or nil
 end
+-- Allure (26/12/2026, « fondu dans la fenêtre ») : la bordure et le fond des fenêtres de dialogue du jeu, le haut glissé
+-- sous le bas de la fenêtre « Champ de bataille prêt » : on voit une seule fenêtre, plus haute. Modèles du jeu essayés
+-- dans l'ordre ; aucun : la bordure dorée des dialogues posée à la main, puis l'allure d'infobulle.
+local STRIP_PAD, STRIP_TOP, STRIP_UNDER, STRIP_BOTTOM = 24, 16, 9, 18
+local function stripLook(f)
+  for _, tpl in ipairs({ "DialogBorderDarkTemplate", "DialogBorderTemplate" }) do
+    local ok, b = pcall(CreateFrame, "Frame", nil, f, tpl)
+    if ok and type(b) == "table" then
+      pcall(b.SetAllPoints, b, f)
+      if tpl == "DialogBorderTemplate" and type(b.Bg) == "table" and b.Bg.SetColorTexture then pcall(b.Bg.SetColorTexture, b.Bg, 0, 0, 0, 0.88) end
+      pcall(b.SetFrameLevel, b, math.max(0, (f:GetFrameLevel() or 1) - 1))
+      f.look = tpl
+      return
+    end
+  end
+  local ok = pcall(function()
+    local b = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    b:SetAllPoints(f)
+    b:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+      tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 11, top = 11, bottom = 11 } })
+  end)
+  f.look = ok and "backdrop" or "plain"
+  if not ok then local t = f:CreateTexture(nil, "BACKGROUND"); t:SetAllPoints(f); t:SetColorTexture(0, 0, 0, 0.88) end
+end
 local function stripRow(n, label, value)
   local l = strip.lines[n]
   if not l then
-    l = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", 14, -40 - (n - 1) * 16); l:SetJustifyH("LEFT")
-    l.v = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l.v:SetPoint("TOPRIGHT", -14, -40 - (n - 1) * 16); l.v:SetJustifyH("RIGHT")
+    l = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", STRIP_PAD, -STRIP_TOP - 31 - (n - 1) * 16); l:SetJustifyH("LEFT")
+    l.v = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); l.v:SetPoint("TOPRIGHT", -STRIP_PAD, -STRIP_TOP - 31 - (n - 1) * 16); l.v:SetJustifyH("RIGHT")
     l:SetTextColor(0.78, 0.78, 0.78)
     strip.lines[n] = l
   end
@@ -555,12 +579,13 @@ local function readyStrip(rd)
   local d = rd and readyDialog()
   if not d then if strip then strip:Hide() end return false end
   if not strip then
-    strip = CreateFrame("Frame", "FORGEVERPlacePrete", UIParent, "TooltipBackdropTemplate")
+    strip = CreateFrame("Frame", "FORGEVERPlacePrete", UIParent)
+    stripLook(strip)
     strip.lines = {}
-    strip.label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormal"); strip.label:SetPoint("TOPLEFT", 14, -11)
-    strip.time = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); strip.time:SetPoint("TOPRIGHT", -14, -9)
-    strip.barBg = strip:CreateTexture(nil, "ARTWORK"); strip.barBg:SetColorTexture(0, 0, 0, 0.5); strip.barBg:SetHeight(4)
-    strip.barBg:SetPoint("TOPLEFT", 12, -30); strip.barBg:SetPoint("TOPRIGHT", -12, -30)
+    strip.label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormal"); strip.label:SetPoint("TOPLEFT", STRIP_PAD, -STRIP_TOP - 2)
+    strip.time = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); strip.time:SetPoint("TOPRIGHT", -STRIP_PAD, -STRIP_TOP)
+    strip.barBg = strip:CreateTexture(nil, "ARTWORK"); strip.barBg:SetColorTexture(1, 1, 1, 0.12); strip.barBg:SetHeight(4)
+    strip.barBg:SetPoint("TOPLEFT", STRIP_PAD, -STRIP_TOP - 21); strip.barBg:SetPoint("TOPRIGHT", -STRIP_PAD, -STRIP_TOP - 21)
     strip.bar = strip:CreateTexture(nil, "ARTWORK", nil, 1); strip.bar:SetHeight(4); strip.bar:SetPoint("TOPLEFT", strip.barBg, "TOPLEFT")
   end
   local okW, w = pcall(d.GetWidth, d)
@@ -570,12 +595,15 @@ local function readyStrip(rd)
   local okC, sc = pcall(d.GetEffectiveScale, d)
   local okU, us = pcall(UIParent.GetEffectiveScale, UIParent)
   if okC and okU and ns.isNum(sc) and ns.isNum(us) and us > 0 and sc > 0 then pcall(strip.SetScale, strip, sc / us) end
-  strip:ClearAllPoints(); strip:SetPoint("TOP", d, "BOTTOM", 0, 4)
+  -- (juste sous la fenêtre du jeu dans l'ordre d'affichage : son bord du bas recouvre le haut du bandeau)
+  local okL, lvl = pcall(d.GetFrameLevel, d)
+  if okL and ns.isNum(lvl) then pcall(strip.SetFrameLevel, strip, math.max(1, lvl - 2)) end
+  strip:ClearAllPoints(); strip:SetPoint("TOP", d, "BOTTOM", 0, STRIP_UNDER)
   local hot = rd.left <= 20
   strip.label:SetText(ns.FrEn("Temps pour entrer", "Time to enter"))
   strip.time:SetText((hot and "|cffff4040" or "|cffffd100") .. clock(rd.left) .. "|r")
   strip.bar:SetColorTexture(hot and 1 or 0.62, hot and 0.25 or 0.86, hot and 0.25 or 0.38, 0.95)
-  strip.bar:SetWidth(math.max(1, (w - 24) * math.min(1, rd.left / math.max(1, rd.total))))
+  strip.bar:SetWidth(math.max(1, (w - STRIP_PAD * 2) * math.min(1, rd.left / math.max(1, rd.total))))
   -- Tes chiffres ici : seulement ceux qu'on connaît
   local n = 0
   local s = queueStats(rd.name)
@@ -591,7 +619,7 @@ local function readyStrip(rd)
   local day = st and st.days[date("%Y-%m-%d")]
   if day then n = n + 1; stripRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(day.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), day.w, day.n)) end
   for i = n + 1, #strip.lines do strip.lines[i]:Hide(); strip.lines[i].v:Hide() end
-  strip:SetSize(w, 42 + n * 16 + (n > 0 and 6 or 0))
+  strip:SetSize(w, STRIP_TOP + 29 + n * 16 + (n > 0 and 4 or 0) + STRIP_BOTTOM)
   strip:Show()
   return true
 end

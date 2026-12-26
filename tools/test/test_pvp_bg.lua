@@ -160,6 +160,7 @@ do
   local strip = ns._BGReadyStrip()
   check("fenêtre du jeu ouverte : notre compteur se cache, le bandeau la suit", strip ~= nil and strip:IsShown() and not live:IsShown())
   check("bandeau : le temps pour entrer, en or", strip and strip.label:GetText() == "Temps pour entrer" and strip.time:GetText() == "|cffffd1000:55|r", strip and strip.time:GetText())
+  check("bandeau : la bordure des fenêtres du jeu, glissé sous la fenêtre", strip and rawget(strip, "look") == "DialogBorderDarkTemplate", strip and tostring(rawget(strip, "look")))
   check("bandeau : tes chiffres ici quand on en a", strip and (#strip.lines == 0 or strip.lines[1]:GetText() ~= ""))
   check("la fenêtre du jeu est suivie à l'ouverture et à la fermeture", type(hooks.OnShow) == "function" and type(hooks.OnHide) == "function")
   LEFT = 12; ns._BGLive()
