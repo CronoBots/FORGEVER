@@ -163,4 +163,57 @@ for _, d in ipairs(hub.list or {}) do
   for _, t in ipairs({ d.title, d.sub }) do if type(t) == "string" and (t:find("sa ronde", 1, true) or t:find("patrouille", 1, true)) then en = false end end
 end
 check("anglais : aucune phrase française sur les rondes", en, (function() for _, d in ipairs(hub.list or {}) do for _, t in ipairs({ d.title, d.sub }) do if type(t) == "string" and (t:find("sa ronde", 1, true) or t:find("patrouille", 1, true)) then return t end end end end)())
+-- 8) la minicarte (26/12/2026 : « j'aimerais voir ces parcours sur la minimap aussi »)
+ns.LANG = "fr"
+ns.PathClear()
+local M = ns._PathMini
+local function miniShown() local n = 0 for _, l in ipairs(M.lines) do if l._shown then n = n + 1 end end return n end
+local PX, PY, RADIUS, SHAPE, INSIDE = 0.347, 0.238, 200, "ROUND", false
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_Map.GetWorldPosFromMapPos = function(_, p) return 1, { x = 3333 - p.y * 3333, y = 5000 - p.x * 5000 } end
+UnitPosition = function() return 3333 - PY * 3333, 5000 - PX * 5000, 0, 1 end
+C_Minimap = { GetViewRadius = function() return RADIUS end }
+GetMinimapShape = function() return SHAPE end
+IsInInstance = function() return INSIDE end
+Minimap.GetWidth = function() return 140 end
+getmetatable(Minimap).CreateLine = function() return CreateFrame("Frame") end
+check("minicarte : rien tant qu'aucune ronde n'est tracée", miniShown() == 0)
+ns.PathToggle("d", 6498, "Diablosaure"); M.tick()
+local near = miniShown()
+check("ronde tracée, toi tout près : des traits sur la minicarte", near > 0 and near < segs + 40, near)
+local okIn = true
+for _, l in ipairs(M.lines) do
+  if l._shown then for _, p in ipairs({ l.from, l.to }) do if p[1] * p[1] + p[2] * p[2] > 70 * 70 + 0.01 then okIn = false end end end
+end
+check("… aucun trait ne dépasse le bord rond", okIn)
+RADIUS = 5000; M.tick()
+check("vue très large : plus de traits visibles", miniShown() > near, miniShown())
+RADIUS = 200; SHAPE = "SQUARE"; M.tick()
+local okSq = miniShown() >= near
+for _, l in ipairs(M.lines) do
+  if l._shown then for _, p in ipairs({ l.from, l.to }) do if math.abs(p[1]) > 70.01 or math.abs(p[2]) > 70.01 then okSq = false end end end
+end
+check("minicarte carrée : coupé au carré, au moins autant de traits", okSq, miniShown())
+SHAPE = "ROUND"
+PX, PY = 0.9, 0.9; M.tick()
+check("toi loin de la ronde : rien", miniShown() == 0, miniShown())
+PX, PY = 0.347, 0.238; MAPHERE = 1413
+C_Map.GetBestMapForUnit = function() return MAPHERE end; M.tick()
+check("dans une autre zone : rien", miniShown() == 0)
+MAPHERE = 1449; INSIDE = true; M.tick()
+check("en donjon : rien", miniShown() == 0)
+INSIDE = false; M.tick()
+check("de retour : les traits reviennent", miniShown() == near, miniShown())
+C_Minimap.GetViewRadius = function() error("refusé") end
+check("jeu qui refuse le rayon : rien, pas d'erreur", pcall(M.tick) and miniShown() == 0)
+C_Minimap.GetViewRadius = function() return RADIUS end
+ns.PathToggle("d", 6498, "Diablosaure")
+check("ronde effacée : la minicarte se vide", miniShown() == 0)
+-- (la coupe d'un trait)
+local a, b, c, d = M.clip(-10, 0, 10, 0, 5, false)
+check("coupe ronde : un trait qui traverse est raccourci aux deux bords", a == -5 and c == 5 and b == 0 and d == 0, a)
+check("coupe ronde : un trait dehors disparaît, un trait dedans reste entier", M.clip(6, 6, 9, 9, 5, false) == nil and select(3, M.clip(1, 1, 2, 2, 5, false)) == 2)
+a, b, c, d = M.clip(0, -10, 0, 3, 5, true)
+check("coupe carrée : raccourci au bord", b == -5 and d == 3, b)
+check("coupe carrée : dehors, rien ; point seul dedans, pas d'erreur", M.clip(6, 0, 9, 0, 5, true) == nil and pcall(M.clip, 1, 1, 1, 1, 5, false))
 print(fails == 0 and "TRAJETS OK" or (fails .. " ÉCHEC(S)")); os.exit(fails == 0 and 0 or 1)

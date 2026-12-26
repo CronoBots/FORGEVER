@@ -26,6 +26,7 @@ ItemEffectsData.lua
 ItemResistData.lua
 MonstresZoneData.lua
 TrajetsData.lua
+OuTrouverData.lua
 VariantesData.lua
 BisData.lua
 LevelWeightsData.lua
@@ -128,6 +129,7 @@ Recoltes.lua
 ConfortFarm.lua
 ConfortCrane.lua
 Trajets.lua
+OuTrouver.lua
 ConfortInspecter.lua
 ConfortRepas.lua
 ConfortPeche.lua
@@ -195,6 +197,7 @@ HubEnsembles.lua
 HubLivres.lua
 HubEnchantements.lua
 HubCrane.lua
+HubOuTrouver.lua
 HubPlanMetier.lua
 HubCaisses.lua
 Ensembles.lua

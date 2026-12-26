@@ -119,6 +119,9 @@ Copyright (c) 2026 Vincent (CronoBots).
 - Rondes des monstres qui patrouillent (`TrajetsData.lua`, tracées sur la carte à la demande) : points de passage de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic), posés sur les cartes du
   jeu avec la table UiMapAssignment (wago.tools). Généré par `tools/gen_trajets.py`.
+- Où trouver un ingrédient (`OuTrouverData.lua`, page « Où trouver ») : taux de butin et lieux des monstres de
+  [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic) ; noms des objets de la
+  table ItemSparse du client (wago.tools). Généré par `tools/gen_ou_trouver.py`.
 - **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de
   l'addon « Forever Trinket Menu » de sk0lu (licence MIT, « Copyright (c) 2026 sk0lu ») ; code écrit pour FORGEVER.
 - **Talent « Heures supplémentaires » (PlanMetier.lua)** : les numéros de l'arbre et du nœud, et le relevé de 408

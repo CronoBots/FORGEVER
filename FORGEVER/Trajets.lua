@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 ---------------------------------------------------------------------------
--- FORGEVER — Trajets : la ronde d'un monstre qui patrouille, tracée sur la carte du monde à la demande (26/12/2026 :
+-- FORGEVER — Trajets : la ronde d'un monstre qui patrouille, tracée sur la carte du monde et la minicarte à la demande (26/12/2026 :
 -- « est-ce possible d'afficher les trajets de monstres que l'on veut ? exemple Diablosaure », « garde de pierre etc »).
 -- Rien n'est tracé tant que tu n'as pas choisi un monstre (pages « Monstres à marquer » et « Rares et coffres ») ;
 -- le choix ne dure que la session. Données : TrajetsData.lua (rondes de Classic, une par individu).
@@ -133,12 +133,142 @@ local function hook()
   if ns.MapBridge then ns.MapBridge.onChange(function() pcall(draw) end) end
 end
 
--- Trace ou efface la ronde d'un monstre. Rend : tracée maintenant ?, la carte de sa première ronde
+---------------------------------------------------------------------------
+-- La minicarte (26/12/2026 : « j'aimerais voir ces parcours sur la minimap aussi ») : les rondes tracées de ta zone,
+-- des mêmes couleurs que sur la carte, coupées au bord de la minicarte. Rien ne tourne tant qu'aucune ronde n'est tracée.
+---------------------------------------------------------------------------
+local mini, miniLines, miniArea, miniLast = nil, {}, nil, {}
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a, b = pcall(f, ...)
+  if ok then return a, b end
+end
+local function num(v) return ns.isNum(v) and v or nil end
+local function world(map, x, y)
+  if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+  local ok, _, p = pcall(function() return C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end)
+  if not (ok and type(p) == "table") then return nil end
+  local n, w
+  if p.GetXY then n, w = p:GetXY() else n, w = p.x, p.y end
+  if num(n) and num(w) then return n, w end
+end
+-- Les traits des rondes de ta zone, en mètres (nord, ouest) ; nil hors d'une zone connue, en donjon, sans ronde ici
+local function readMini()
+  miniArea, miniLast = nil, {}
+  if #order == 0 then return end
+  local inside = ask(IsInInstance)
+  if inside and not (issecretvalue and issecretvalue(inside)) then return end
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  if not map then return end
+  local n0, w0 = world(map, 0, 0)
+  local n1, w1 = world(map, 1, 1)
+  if not (n0 and n1) then return end
+  local segs, colour = {}, 0
+  for _, key in ipairs(order) do
+    for _, p in ipairs(ns.MobPaths(shown[key].ids)) do
+      if p.map == map then
+        colour = colour % #COLORS + 1 -- (comme sur la carte : une couleur par ronde de cette zone)
+        for _, pts in ipairs(p.pieces) do
+          for i = 3, #pts, 2 do
+            segs[#segs + 1] = { n0 + pts[i - 1] / 100 * (n1 - n0), w0 + pts[i - 2] / 100 * (w1 - w0),
+              n0 + pts[i + 1] / 100 * (n1 - n0), w0 + pts[i] / 100 * (w1 - w0), colour }
+          end
+        end
+      end
+    end
+  end
+  miniArea = { map = map, segs = segs }
+end
+-- Le morceau d'un trait qui tient dans la minicarte (ronde : un cercle ; carrée : un carré), ou nil
+local function clip(ax, ay, bx, by, r, square)
+  local dx, dy = bx - ax, by - ay
+  local t0, t1 = 0, 1
+  if square then
+    for _, e in ipairs({ { -dx, ax + r }, { dx, r - ax }, { -dy, ay + r }, { dy, r - ay } }) do
+      local p, q = e[1], e[2]
+      if p == 0 then
+        if q < 0 then return nil end
+      else
+        local t = q / p
+        if p < 0 then if t > t1 then return nil end; if t > t0 then t0 = t end
+        else if t < t0 then return nil end; if t < t1 then t1 = t end end
+      end
+    end
+  else
+    local a, b, c = dx * dx + dy * dy, 2 * (ax * dx + ay * dy), ax * ax + ay * ay - r * r
+    if a == 0 then
+      if c > 0 then return nil end
+    else
+      local disc = b * b - 4 * a * c
+      if disc < 0 then return nil end
+      local s = math.sqrt(disc)
+      t0, t1 = math.max(0, (-b - s) / (2 * a)), math.min(1, (-b + s) / (2 * a))
+      if t0 >= t1 then return nil end
+    end
+  end
+  return ax + dx * t0, ay + dy * t0, ax + dx * t1, ay + dy * t1
+end
+local function tickMini(force)
+  local k = 0
+  local n, w = ask(UnitPosition, "player")
+  local radius = num(ask(C_Minimap and C_Minimap.GetViewRadius))
+  if miniArea and mini and num(n) and num(w) and radius and radius > 0 then
+    local turn = ns.ConfortGetCVar and ns.ConfortGetCVar("rotateMinimap") == "1" and num(ask(GetPlayerFacing)) or 0
+    if not force and miniLast.n == n and miniLast.w == w and miniLast.r == radius and miniLast.t == turn then return end
+    miniLast.n, miniLast.w, miniLast.r, miniLast.t = n, w, radius, turn
+    local half = (num(Minimap:GetWidth()) or 140) / 2
+    local cos, sin = math.cos(turn), math.sin(turn)
+    local square = _G.GetMinimapShape and ask(_G.GetMinimapShape) == "SQUARE"
+    local edge, reach = radius * 0.95, radius * 1.42
+    for _, s in ipairs(miniArea.segs) do
+      local e0, u0, e1, u1 = w - s[2], s[1] - n, w - s[4], s[3] - n -- (mètres vers l'est, vers le nord)
+      if not ((e0 > reach and e1 > reach) or (e0 < -reach and e1 < -reach) or (u0 > reach and u1 > reach) or (u0 < -reach and u1 < -reach)) then
+        local ax, ay, bx, by = clip(e0 * cos + u0 * sin, u0 * cos - e0 * sin, e1 * cos + u1 * sin, u1 * cos - e1 * sin, edge, square)
+        if ax then
+          k = k + 1
+          local l = miniLines[k]
+          if not l then l = mini:CreateLine(nil, "OVERLAY"); miniLines[k] = l end
+          local col = COLORS[s[5]]
+          l:SetColorTexture(col[1], col[2], col[3], 0.9)
+          l:SetThickness(2)
+          l:SetStartPoint("CENTER", mini, ax / radius * half, ay / radius * half)
+          l:SetEndPoint("CENTER", mini, bx / radius * half, by / radius * half)
+          l.from, l.to, l.col = { ax / radius * half, ay / radius * half }, { bx / radius * half, by / radius * half }, s[5] -- (tests)
+          l:Show()
+        end
+      end
+    end
+  end
+  for i = k + 1, #miniLines do miniLines[i]:Hide() end
+end
+local function setupMini()
+  local want = #order > 0 and Minimap ~= nil
+  if want and not mini then
+    mini = CreateFrame("Frame", nil, Minimap)
+    mini:SetAllPoints(Minimap)
+    local wait, slow = 0, 0
+    mini:SetScript("OnUpdate", function(_, e)
+      wait, slow = wait + e, slow + e
+      if slow > 1 then -- (changement de zone : relu une fois par seconde, pas plus)
+        slow = 0
+        local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+        if map ~= (miniArea and miniArea.map or nil) then readMini(); pcall(tickMini, true) end
+      end
+      if wait > 0.05 then wait = 0; pcall(tickMini) end
+    end)
+  end
+  if mini then mini:SetShown(want) end
+  if want then readMini() else miniArea = nil end
+  pcall(tickMini, true)
+end
+ns._PathMini = { lines = miniLines, tick = function() readMini(); tickMini(true) end, clip = clip } -- (tests)
+
+-- Trace ou efface la ronde d'un monstre (carte du monde et minicarte). Rend : tracée maintenant ?, la carte de sa première ronde
 function ns.PathToggle(key, ids, label)
   if shown[key] then
     shown[key] = nil
     for i, k in ipairs(order) do if k == key then table.remove(order, i) break end end
-    pcall(draw)
+    pcall(draw); pcall(setupMini)
     return false
   end
   local paths = ns.MobPaths(ids)
@@ -146,12 +276,12 @@ function ns.PathToggle(key, ids, label)
   shown[key] = { ids = idList(ids), label = label }
   order[#order + 1] = key
   pcall(hook)
-  pcall(draw)
+  pcall(draw); pcall(setupMini)
   return true, paths[1].map
 end
 function ns.PathClear()
   shown, order = {}, {}
-  pcall(draw)
+  pcall(draw); pcall(setupMini)
 end
 -- Après un clic du joueur : la carte du monde s'ouvre sur la zone de la ronde (le jeu la change lui-même ; jamais en combat)
 function ns.PathOpenMap(map)

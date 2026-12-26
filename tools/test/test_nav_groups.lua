@@ -43,8 +43,8 @@ local PAGES = {
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Vitesse des donjons | Réaux de Terremine", { "instances", "saves", "attune", "g:speed", "reals" } },
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
-  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
-    { "craftsum", "recipes", "learn", "plan", "cost", "shop", "crates" } },
+  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche Où trouver | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
+    { "craftsum", "recipes", "find", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Quêtes de classe Rares et coffres Monstres à marquer Réputations Livres Hauts faits Héritage", { "cquests", "rares", "skull", "reps", "books", "achievements", "heritage" } },
   { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits",
     { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:ach" } } }

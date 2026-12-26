@@ -58,6 +58,7 @@ local NAV = {
   { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
   { "rares", "Rares et coffres", "Interface\\Icons\\Ability_Hunter_MarkedForDeath" },
   { "skull", "Monstres à marquer", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" },
+  { "find", "Où trouver", "Interface\\Icons\\INV_Misc_Spyglass_02", desc = "Où récupérer un ingrédient le plus facilement" },
   { sep = true },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
@@ -148,7 +149,7 @@ ns._SUBJECTS = { perso = {
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "g:speed", "-", "reals" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "cost", "shop", "crates" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "find", "-", "learn", "plan", "cost", "shop", "crates" } },
   { "progress", "Progression", "Achievement_Level_60", { "cquests", "rares", "skull", "reps", "books", "achievements", "heritage" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
@@ -3436,7 +3437,7 @@ ns._HubItemDetail = itemDetail -- (tests)
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or hub.page == "find" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
   if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde

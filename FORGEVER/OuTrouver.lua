@@ -1,0 +1,99 @@
+local ADDON, ns = ...
+
+---------------------------------------------------------------------------
+-- FORGEVER — Où trouver un ingrédient (26/12/2026 : « possible de rechercher un ingrédient (exemple "étoffe runique")
+-- et de dire où est-ce que cet objet est le plus facilement récupérable, sur quels monstres etc ? »).
+-- Données : OuTrouverData.lua (noms, zones où le ramasser sur des monstres ordinaires) ; le reste (marchands, pêche,
+-- dépeçage, récolte) vient de ns.ReagentWhere (RecipeBook.lua). Page : HubOuTrouver.lua.
+--   ns.FindName(id)      → son nom dans ta langue
+--   ns.FindSearch(texte) → { id… } : les objets dont le nom contient le texte (français ou anglais), au plus 40
+--   ns.FindZones(id)     → { { map, score, lo, hi, mobs = { { npc, chance, count, x, y, name, lo, hi, disp }… } }… }
+---------------------------------------------------------------------------
+local MAX_FOUND = 40
+local parsed = {}
+local function entry(id)
+  id = tonumber(id)
+  if not id then return nil end
+  if parsed[id] ~= nil then return parsed[id] or nil end
+  local raw = type(ns.FIND) == "table" and ns.FIND[id]
+  parsed[id] = false
+  if ns.isStr(raw) then
+    local names, zones = raw:match("^([^#]*)#?(.*)$")
+    local fr, en = names:match("^([^|]*)|(.*)$")
+    if fr and fr ~= "" then parsed[id] = { fr = fr, en = en ~= "" and en or fr, zones = zones } end
+  end
+  return parsed[id] or nil
+end
+function ns.FindName(id)
+  local e = entry(id)
+  return e and (ns.LANG == "en" and e.en or e.fr) or nil
+end
+
+-- Recherche : sans accents ni majuscules, dans les deux langues ; les noms qui commencent par le texte d'abord
+local folded
+function ns.FindSearch(text)
+  local q = ns.isStr(text) and ns.Fold(text) or ""
+  q = q:gsub("^%s+", ""):gsub("%s+$", "")
+  if #q < 2 then return {} end
+  if not folded then
+    folded = {}
+    for id in pairs(type(ns.FIND) == "table" and ns.FIND or {}) do
+      local e = entry(id)
+      if e then folded[#folded + 1] = { id, ns.Fold(e.fr), ns.Fold(e.en) } end
+    end
+    table.sort(folded, function(a, b) return a[2] < b[2] end)
+  end
+  local first, rest = {}, {}
+  for _, f in ipairs(folded) do
+    local a = f[2]:find(q, 1, true) or f[3]:find(q, 1, true)
+    if a then
+      if f[2]:find(q, 1, true) == 1 or f[3]:find(q, 1, true) == 1 then first[#first + 1] = f[1] else rest[#rest + 1] = f[1] end
+    end
+  end
+  -- (le nom exact passe devant tout : « étoffe runique » avant « sac en étoffe runique »)
+  local out, exact = {}, nil
+  for _, f in ipairs(folded) do if f[2] == q or f[3] == q then exact = f[1] break end end
+  if exact then
+    out[1] = exact
+    for _, list in ipairs({ first, rest }) do for i = #list, 1, -1 do if list[i] == exact then table.remove(list, i) end end end
+  end
+  for _, list in ipairs({ first, rest }) do
+    for _, id in ipairs(list) do if #out < MAX_FOUND then out[#out + 1] = id end end
+  end
+  return out, #first + #rest + (exact and 1 or 0), exact
+end
+
+-- Les monstres d'une zone par numéro (noms de ton jeu, niveaux, portrait : ns.ZoneMobs, ConfortCrane.lua)
+local byId = {}
+local function mobsOf(map)
+  if not byId[map] then
+    local t = {}
+    local ok, list = pcall(function() return ns.ZoneMobs and ns.ZoneMobs(map) end)
+    for _, m in ipairs(ok and type(list) == "table" and list or {}) do
+      for _, id in ipairs(m.ids or {}) do t[id] = t[id] or m end
+    end
+    byId[map] = t
+  end
+  return byId[map]
+end
+-- Zones où le ramasser, la meilleure d'abord. score : ce qu'un tour complet de la zone rapporte, à peu près.
+function ns.FindZones(id)
+  local e = entry(id)
+  local out = {}
+  if not e or e.zones == "" then return out end
+  for part in e.zones:gmatch("[^/]+") do
+    local map, total, list = part:match("^(%d+)=([%d.]+):(.+)$")
+    map = tonumber(map)
+    -- (total : tous les monstres ordinaires de la zone comptés, pas seulement ceux cités)
+    local z = map and { map = map, score = tonumber(total) or 0, mobs = {} }
+    for npc, chance, count, x, y in (list or ""):gmatch("(%d+),([%d.]+),(%d+),([%d.]+),([%d.]+)") do
+      local known = mobsOf(map)[tonumber(npc)]
+      local m = { npc = tonumber(npc), chance = tonumber(chance), count = tonumber(count), x = tonumber(x), y = tonumber(y),
+        name = known and known.name or nil, lo = known and known.lo or nil, hi = known and known.hi or nil, disp = known and known.disp or nil }
+      z.mobs[#z.mobs + 1] = m
+      if m.lo and m.lo > 0 then z.lo = math.min(z.lo or m.lo, m.lo); z.hi = math.max(z.hi or m.hi, m.hi) end
+    end
+    if z and #z.mobs > 0 then out[#out + 1] = z end
+  end
+  return out
+end
