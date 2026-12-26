@@ -1387,10 +1387,11 @@ local function bisSpecName(key)
   end
   return same and (base .. " (" .. detail .. ")") or base
 end
--- which : « raid » pour les listes qui comptent le butin de raid (palier 1), sinon celles d'avant raid
+-- which : « raid » pour les listes qui comptent le butin de raid (palier 1), « pvp » pour la liste JcJ, sinon celles d'avant raid
 function ns:BisSpecs(id, which)
-  which = which == "raid" and "raid" or "pre"
-  local SRC = which == "raid" and ns.BIS_RAID or ns.BIS_CONSENSUS
+  -- (« pvp » : la liste JcJ, 26/12/2026, « ajouter le pvp » dans l'infobulle)
+  which = (which == "raid" or which == "pvp") and which or "pre"
+  local SRC = which == "raid" and ns.BIS_RAID or which == "pvp" and ns.BIS_PVP or ns.BIS_CONSENSUS
   if not (id and SRC) then return nil end
   if not bisIdx[which] then bisSetup(which, SRC) end
   local bisIndex, bisSpecN = bisIdx[which][1], bisIdx[which][2]

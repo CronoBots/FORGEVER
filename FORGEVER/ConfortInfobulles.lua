@@ -78,8 +78,8 @@ ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe.",
     more = { { key = "tooltipSpecsPick", kind = "action", button = "Choisir…", run = function() ns:ShowTipSpecChoice() end } } },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
-  { key = "bisTipList", parent = "tooltipBis", kind = "choice", def = "pre", label = "Quelle liste", desc = "Celle d'avant raid, celle qui compte le butin de raid (palier 1), ou les deux.", ofa = "bisTipList",
-    options = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "both", "Les deux" } },
+  { key = "bisTipList", parent = "tooltipBis", kind = "choice", def = "pre", label = "Quelle liste", desc = "Celle d'avant raid, celle qui compte le butin de raid (palier 1), celle du JcJ, ou plusieurs.", ofa = "bisTipList",
+    options = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" }, { "both", "Avant raid et raid" }, { "all", "Les trois" } },
     -- (là-bas : « preraid » ou « t1 », palier 1)
     fromOfa = function(v) return ({ preraid = "pre", t1 = "raid", pre = "pre", raid = "raid", both = "both" })[v] end, changed = function() ns._bisSpecs = nil end },
   { key = "bisTipClass", parent = "tooltipBis", label = "Seulement ta classe", desc = "Les autres classes ne sont pas citées.", def = false, ofa = "bisTipClass" },

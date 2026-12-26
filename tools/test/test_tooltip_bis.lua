@@ -155,4 +155,26 @@ for _, x in ipairs(ns:BisSpecs(simId) or {}) do if x.spec == "Survie (mêlée)" 
 check("ta variante simulée : « Survie (mêlée) »", simHit)
 ns.GetProfileKey = get
 
+-- Liste JcJ (26/12/2026, « ajouter le pvp ») : mêmes lignes, sous le titre « BiS · JcJ »
+do
+  local id
+  for _, v in ipairs(ns.BIS_PVP.HUNTER_MM.shoulder) do id = id or (ns._BisLines(v[1], false, "pvp") and v[1]) end
+  local l = id and ns._BisLines(id, false, "pvp")
+  check("objet de la liste JcJ : lignes « BiS · JcJ »", l ~= nil and l[1][1]:find("BiS · JcJ", 1, true) ~= nil, id)
+  check("… sans le nombre de sources des guides", l ~= nil and not tostring(l[1][2]):find("sources", 1, true))
+  local row = ns.ConfortRow("bisTipList")
+  local has = {}
+  for _, o in ipairs(row.options) do has[o[1]] = true end
+  check("réglage « Quelle liste » : JcJ et les trois au choix, avant raid au départ", has.pvp and has.all and has.both and row.def == "pre")
+  local lines = {}
+  local tip = { AddLine = function(_, t) lines[#lines + 1] = tostring(t) end, AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " " .. tostring(b) end,
+    GetItem = function() return "x", "item:" .. id end, NumLines = function() return 0 end, GetName = function() return "T" end, Show = function() end }
+  ns:SetConfort("bisTipList", "all")
+  local okT = pcall(ns._OnTooltipItem, tip)
+  local seen = false
+  for _, t in ipairs(lines) do if t:find("BiS · JcJ", 1, true) or t:find("BiS · PvP", 1, true) then seen = true end end
+  check("choix « Les trois » : la ligne JcJ dans l'infobulle", okT and seen, table.concat(lines, " / "))
+  ns:SetConfort("bisTipList", "pre")
+end
+
 if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK BiS par spé dans l'infobulle") end
