@@ -2,17 +2,18 @@
 """Génère FORGEVER/MonstresZoneData.lua : les monstres de chaque zone du monde (nom anglais et français, niveaux, élite ou
 rare), pour la page « Monstres à marquer » (HubCrane.lua).
 
-Usage : python -X utf8 tools/gen_monstres_zone.py <dossier QuestieDB> <dossier des CSV du client>
+Usage : python -X utf8 tools/gen_monstres_zone.py <dossier QuestieDB> <dossier des CSV du client> <classic-db de cMaNGOS .sql.gz>
+  classic-db (cMaNGOS, GPL-3) : creature_template, l'apparence de chaque monstre (son portrait dans la liste)
   QuestieDB (Forever, GPL-3) : data/Forever/foreverNpcDB.lua, src/corrections/Forever (generated, fixes, traces),
                                l10n/Forever (lookupNpcs et traces/lookupNpcs, frFR), src/corrections/enum/zones.lua
   CSV (wago.tools, wowf)     : UiMap, UiMapAssignment, FactionTemplate
 Gardés : les monstres que tout joueur peut attaquer (ni amis d'un camp, ni marchands ou donneurs de quêtes), placés dans
 une zone du monde (pas les instances), sans les bestioles. Les numéros propres à Forever (relevés en jeu, sans camp connu :
 familiers de joueurs, tentes, nouveaux habitants…) sont écartés : la page les propose quand tu les croises."""
-import csv, os, re, sys
+import csv, gzip, os, re, sys
 from collections import defaultdict
 
-root, client = sys.argv[1:3]
+root, client, sql = sys.argv[1:4]
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, "gen_rares.py"), encoding="utf-8").read()
 tools = {"__name__": "gen_rares", "__file__": os.path.join(here, "gen_rares.py")}
@@ -47,6 +48,32 @@ def maps(spawns, least):
             out.add(mp)
     return out
 
+
+# Apparence de chaque monstre (classic-db, creature_template : Entry, …, ModelId1)
+FACE, cols, cur, ins = {}, [], None, None
+for l in gzip.open(sql, "rt", encoding="utf-8", errors="replace"):
+    m = re.match(r"CREATE TABLE `(\w+)`", l)
+    if m:
+        cur = m[1]
+        continue
+    if cur:
+        m = re.match(r"\s+`(\w+)` ", l)
+        if m and cur == "creature_template":
+            cols.append(m[1])
+        elif l.startswith(")"):
+            cur = None
+        continue
+    m = re.match(r"INSERT INTO `(\w+)` (?:\([^)]*\) )?VALUES", l)
+    if m:
+        ins = m[1]; l = l[m.end():]
+    elif not l.startswith("("):
+        continue
+    if ins == "creature_template":
+        k = cols.index("ModelId1")
+        for r in re.findall(r"\(((?:[^()']|'(?:[^'\\]|\\.|'')*')*)\)", l):
+            f = re.findall(r"'(?:[^'\\]|\\.|'')*'|[^,]+", r)
+            if int(f[k]) > 0:
+                FACE[int(f[0])] = int(f[k])
 
 zones, stat = defaultdict(dict), defaultdict(int)
 for i in sorted(set(N) | set(B) | set(F) | set(T)):
@@ -95,12 +122,15 @@ build = open(os.path.join(root, "COMMIT.txt"), encoding="utf-8").read().split()[
 out = ["local ADDON, ns = ...", "",
        "-- Monstres de chaque zone du monde, pour la page « Monstres à marquer ». Généré par tools/gen_monstres_zone.py,",
        "-- ne pas modifier à la main. Source : QuestieDB (données WoW Forever, révision %s), licence GPL-3.0 (voir NOTICE.md)." % build,
-       "-- [carte du jeu] = \"nom anglais|nom français|niveau mini|niveau maxi|e élite · r rare · b boss|numéros du monstre\" par ligne",
+       "-- [carte du jeu] = \"nom anglais|nom français|niveau mini|niveau maxi|e élite · r rare · b boss|numéros du monstre|apparence\" par ligne",
+       "-- (apparence : pour son portrait, classic-db de cMaNGOS, GPL-3.0 ; vide : pas connue)",
        "ns.ZONE_MOBS = {"]
 esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
 for mp in sorted(zones):
     z = zones[mp]
-    lines = ["%s|%s|%d|%d|%s|%s" % (k, v[0], v[1], v[2], v[3], ",".join(map(str, v[4][:4]))) for k, v in sorted(z.items(), key=lambda x: (x[1][1], x[0]))]
+    face = lambda ids: str(next((FACE[i] for i in ids if i in FACE), ""))
+    stat["avec portrait"] += sum(1 for v in z.values() if face(v[4]))
+    lines = ["%s|%s|%d|%d|%s|%s|%s" % (k, v[0], v[1], v[2], v[3], ",".join(map(str, v[4][:4])), face(v[4])) for k, v in sorted(z.items(), key=lambda x: (x[1][1], x[0]))]
     out.append('  [%d] = "%s",' % (mp, esc("\\n".join(lines)).replace("\\\\n", "\\n")))
 out.append("}")
 open(os.path.join(here, "..", "FORGEVER", "MonstresZoneData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")

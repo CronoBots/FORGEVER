@@ -22,6 +22,21 @@ PAGE_FUNCS.skull = function()
   toolButton(2, on and "Reprendre le bouton" or "Mettre le bouton sur ma barre", on and 160 or 210, function() ns.SkullButton(); again() end, nil, "ghost").tip = "La macro vient sur ta souris : pose-la sur ta barre d'action"
 
   local list, total = {}, 0
+  -- Le portrait d'un monstre déjà choisi : retrouvé par son nom parmi les monstres et les rares de sa zone
+  local faces = {}
+  local function faceOf(key, name)
+    local f = faces[key]
+    if not f then
+      f = {}
+      for _, m in ipairs(ns.isNum(key) and ns.ZoneMobs and ns.ZoneMobs(key) or {}) do if m.disp and not f[m.name] then f[m.name] = m.disp end end
+      for _, r in ipairs(ns.RareList and ns.RareList() or {}) do
+        local tn = ns.RareTargetName and ns.RareTargetName(r) or r.name
+        if tn and ns.isNum(r.disp) and r.disp > 0 and not f[tn] then f[tn] = r.disp end
+      end
+      faces[key] = f
+    end
+    return f[name]
+  end
   local function group(key, title)
     local names = ns.SkullList(key)
     if #names == 0 then return end
@@ -31,7 +46,7 @@ PAGE_FUNCS.skull = function()
       total = total + 1
       local id = key .. ":" .. n
       local shut = i > (fits or 0)
-      list[#list + 1] = { title = n, key = "skull:" .. id, quality = 1, noWish = true, icon = SKULL,
+      list[#list + 1] = { title = n, key = "skull:" .. id, quality = 1, noWish = true, icon = SKULL, face = faceOf(key, n),
         sub = shut and FrEn("La macro est pleine : retire un monstre au-dessus", "The macro is full: remove a monster above") or i == 1 and FrEn("Ciblé en premier", "Targeted first") or FrEn("S'il n'y a aucun des précédents près de toi", "If none of the previous ones is near you"),
         right = FrEn(i .. (i == 1 and "er" or "e") .. " choix", "Choice " .. i), rightColor = shut and GREY or i == 1 and GREEN or GOLD,
         onClick = function() open = open ~= id and id or nil; again() end }
@@ -54,7 +69,7 @@ PAGE_FUNCS.skull = function()
     if #rows == 0 then return end
     list[#list + 1] = { header = title, count = #rows }
     for _, m in ipairs(rows) do
-      list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, sub = ns.SkullLevelText(m), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+      list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, face = m.disp or faceOf(here, m.name), sub = ns.SkullLevelText(m), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
         onClick = function() ns.SkullAdd(m.name, here, zone); again() end }
     end
   end
@@ -70,7 +85,7 @@ PAGE_FUNCS.skull = function()
     if #rares > 0 then
       list[#list + 1] = { header = FrEn("Rares de cette zone à ajouter", "Rares of this zone to add"), count = #rares }
       for _, r in ipairs(rares) do
-        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", sub = ns.RareLevelText(r), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
+        list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp, sub = ns.RareLevelText(r), right = FrEn("Ajouter", "Add"), rightColor = GOLD,
           onClick = function() ns.SkullAdd(ns.RareTargetName and ns.RareTargetName(r) or r.name, here, zone); again() end }
       end
     end

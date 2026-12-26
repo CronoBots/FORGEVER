@@ -208,9 +208,10 @@ function ns.ZoneMobs(map)
   if type(text) == "string" and field then
     local names = trueNames()
     for line in text:gmatch("[^\n]+") do
-      local en, fr, lo, hi, flag, ids = line:match("^([^|]*)|([^|]*)|(%d+)|(%d+)|([^|]*)|([%d,]*)$")
+      local en, fr, lo, hi, flag, ids, face = line:match("^([^|]*)|([^|]*)|(%d+)|(%d+)|([^|]*)|([%d,]*)|?(%d*)$")
       if en then
-        local m = { name = field == 2 and fr ~= "" and fr or en, lo = tonumber(lo), hi = tonumber(hi), flag = flag, ids = {} }
+        local m = { name = field == 2 and fr ~= "" and fr or en, lo = tonumber(lo), hi = tonumber(hi), flag = flag, ids = {},
+          disp = tonumber(face) } -- (son apparence, pour le portrait de la liste)
         for id in ids:gmatch("%d+") do
           id = tonumber(id)
           m.ids[#m.ids + 1] = id

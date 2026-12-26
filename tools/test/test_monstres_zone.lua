@@ -46,7 +46,7 @@ check("capitale : rien", #ns.ZoneMobs(1454) == 0)
 check("zone de départ : ses premiers monstres y sont (neutres compris)", has(ns.ZoneMobs(1411), "Sanglier tacheté") ~= nil)
 check("chaque ligne se lit", (function()
   for _, text in pairs(ns.ZONE_MOBS) do for line in text:gmatch("[^\n]+") do
-    local en, _, lo, hi = line:match("^([^|]*)|([^|]*)|(%d+)|(%d+)|([^|]*)|([%d,]*)$")
+    local en, _, lo, hi = line:match("^([^|]*)|([^|]*)|(%d+)|(%d+)|([^|]*)|([%d,]*)|(%d*)$")
     if not en or en == "" or tonumber(lo) < 1 or tonumber(hi) < tonumber(lo) or en:find("[%[%];\r]") then return false end
   end end
   return true
@@ -86,6 +86,46 @@ find("skullmob:Ravasaure").onClick()
 check("ajouté depuis « Autour de toi » : plus proposé nulle part", ns.SkullHas("Ravasaure", 1449) and count("skullmob:Ravasaure") == 0 and find("skullmob:Ravasaure chasseur") ~= nil)
 local rare = find("skullrare:")
 check("les rares ne sont pas proposés deux fois", not rare or count("skullmob:" .. rare.title) == 0)
+-- Portraits (« avoir les images des monstres et rares ? », 26/12/2026) : chaque ligne porte l'apparence du monstre
+do
+  local n, with = 0, 0
+  for _, d in ipairs(hub.list or {}) do
+    -- (ceux de nos données ; un monstre croisé qu'elles ne connaissent pas garde l'icône)
+    if d.key and d.key:find("^skullmob:") and has(ns.ZoneMobs(MAP), d.title) and has(ns.ZoneMobs(MAP), d.title).disp then
+      n = n + 1; if type(d.face) == "number" and d.face > 0 then with = with + 1 end
+    end
+  end
+  check("monstres de la zone : chacun a son portrait", n > 20 and with == n, with .. " / " .. n)
+  local unknown = find("skullmob:Monstre nouveau")
+  check("monstre croisé absent des données : pas de portrait, l'icône", unknown ~= nil and unknown.face == nil and unknown.icon ~= nil)
+  check("rares de la zone : leur portrait aussi", not rare or (type(rare.face) == "number" and rare.face > 0))
+  local total, faced = 0, 0
+  for _, text in pairs(ns.ZONE_MOBS) do
+    for line in text:gmatch("[^\n]+") do total = total + 1; if line:match("|%d+$") then faced = faced + 1 end end
+  end
+  check("données : une apparence pour tous les monstres", total > 2000 and faced == total, faced .. " / " .. total)
+  -- (la ligne dessinée : le portrait par l'apparence ; jeu qui ne sait pas, ou qui refuse : l'icône, sans erreur)
+  local asked = {}
+  SetPortraitTextureFromCreatureDisplayID = function(tex, id) asked[#asked + 1] = id end
+  ns:ShowHub("skull"); RunTimers()
+  local okFace = false
+  local first
+  for _, d in ipairs(hub.list or {}) do if not first and d.key and d.key:find("^skullmob:") and d.face then first = d end end
+  for _, id in ipairs(asked) do if id == first.face then okFace = true end end
+  check("ligne dessinée : le portrait est demandé au jeu par son apparence", okFace, #asked)
+  SetPortraitTextureFromCreatureDisplayID = function() error("refusé") end
+  check("portrait refusé par le jeu : l'icône, sans erreur", pcall(function() ns:ShowHub("skull"); RunTimers() end))
+  SetPortraitTextureFromCreatureDisplayID = nil
+  check("jeu sans portraits : la page s'ouvre", pcall(function() ns:ShowHub("skull"); RunTimers() end))
+  -- (un monstre choisi garde son portrait dans ta liste)
+  ns.SkullAdd(first.title, MAP, "zone")
+  ns:ShowHub("skull"); RunTimers()
+  local picked
+  for _, d in ipairs(hub.list or {}) do if d.key and d.key:find("^skull:") and d.title == first.title then picked = d end end
+  check("monstre choisi : son portrait dans ta liste", picked and picked.face == first.face, picked and tostring(picked.face))
+  ns.SkullRemove(first.title, MAP)
+  ns:ShowHub("skull"); RunTimers()
+end
 
 -- Monstre renommé sur Forever : le vrai nom, vu en jeu, remplace celui des données
 ns:SetConfort("skullMacro", true); RunTimers()

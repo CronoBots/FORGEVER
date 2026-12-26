@@ -2274,7 +2274,11 @@ local function fillRow(r, d)
     if vsuf and ns.isStr(name) and not name:gsub("’", "'"):find(vsuf, 1, true) then name = name .. " " .. vsuf end
   end
   -- badge : insigne d'un rang JcJ (dessin du jeu, sans rognage)
+  -- face : portrait d'une créature par son apparence (« avoir les images des monstres et rares ? », 26/12/2026) ;
+  -- le jeu ne la connaît pas : l'icône de la ligne
   if d.badge then ns.PvPBadge(r.icon, d.badge, d.horde)
+  elseif ns.isNum(d.face) and d.face > 0 and SetPortraitTextureFromCreatureDisplayID
+    and pcall(SetPortraitTextureFromCreatureDisplayID, r.icon, d.face) then r.icon:SetTexCoord(0, 1, 0, 1)
   else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   -- (nom de joueur : jamais traduit mot à mot, « Lune » reste « Lune » en anglais ; audit du 19/12/2026)
   -- (nom d'un objet : déjà dans la bonne langue ; retraduit, « The Unstoppable Force » devenait « The Unstoppable Strength »)
