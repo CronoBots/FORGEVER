@@ -107,15 +107,44 @@ for id, raw in pairs(ns.FIND) do
   if not raw:find("#", 1, true) and not ns.ReagentWhere(id, 1) then lonely = id break end
 end
 if lonely then
-  ns._FindView.open = lonely; hub.query = ns.FindName(lonely); ns:ShowHub("find"); RunTimers()
+  ns._FindView.open = tostring(lonely); hub.query = ns.FindName(lonely); ns:ShowHub("find"); RunTimers()
   check("objet sans source connue : une phrase le dit", find("findn:" .. lonely) ~= nil, lonely)
   hub.query = nil
 end
 local realWhere = ns.ReagentWhere
 ns.ReagentWhere = function() error("refusé") end
-ns._FindView.open = 14047
+ns._FindView.open = "14047"
 check("sources refusées : la page s'ouvre quand même, avec ses zones", pcall(function() ns:ShowHub("find"); RunTimers() end) and count("findz:14047:") == #zones)
 ns.ReagentWhere = realWhere
+
+-- 6 bis) toute la liste, par familles (« il n'y a que ceux-là ? », « oui, par familles »)
+ns._FindView.open, ns._FindView.fam = nil, nil
+ns:ShowHub("home"); ns:ShowHub("find"); RunTimers()
+local fams = ns.FindFamilies()
+local all, seen, twice = 0, {}, nil
+for _, f in ipairs(fams) do
+  all = all + #f.ids
+  for i, id in ipairs(f.ids) do
+    if seen[id] then twice = id end
+    seen[id] = true
+    if i > 1 and ns.Fold(ns.FindName(f.ids[i - 1])) > ns.Fold(ns.FindName(id)) then twice = id end
+  end
+end
+local nAll = 0
+for _ in pairs(ns.FIND) do nAll = nAll + 1 end
+check("familles : chaque objet dans une seule, toutes rangées par nom, rien d'oublié", all == nAll and twice == nil and #fams >= 8, all .. " / " .. nAll)
+check("page : une ligne par famille, repliées, avec leur nombre", count("findf:") == #fams and count("find:f") == 0 and find("findf:cloth").sub:find("objets", 1, true), count("findf:"))
+local hasCloth
+for _, id in ipairs(fams[1].ids) do if id == 14047 then hasCloth = true end end
+check("l'étoffe runique est dans les étoffes", fams[1].key == "cloth" and hasCloth)
+find("findf:cloth").onClick(); RunTimers()
+check("un clic déplie la famille : ses objets, en retrait", count("find:f") == #fams[1].ids and find("find:f14047").indent == 26, count("find:f"))
+find("find:f14047").onClick(); RunTimers()
+check("… un clic sur un objet de la famille ouvre sa fiche, pas celle du raccourci du haut", count("findz:14047:") == #zones, count("findz:14047:"))
+find("findf:herb").onClick(); RunTimers()
+check("une autre famille : la première se replie", find("find:f14047") == nil and count("find:f") == #fams[4].ids, count("find:f"))
+find("findf:herb").onClick(); RunTimers()
+check("second clic : repliée", count("find:f") == 0)
 
 -- 7) le menu : dans Métiers, et son interrupteur
 local inNav = false
@@ -124,7 +153,7 @@ check("page au menu", inNav or hub.page == "find")
 
 -- 8) en anglais
 ns.LANG = "en"
-ns._FindView.open = 14047; ns:ShowHub("find"); RunTimers()
+ns._FindView.open = "14047"; ns:ShowHub("find"); RunTimers()
 local fr
 for _, d in ipairs(hub.list or {}) do
   for _, t in ipairs({ d.title, d.sub, d.right }) do

@@ -120,6 +120,16 @@ for path, k in (("ItemSparse.csv", 1), ("ItemSparse.frFR.csv", 0)):
         if i in items and r.get("Display_lang"):
             names.setdefault(i, ["", ""])[k] = r["Display_lang"]
 
+# Familles (classe et sous-classe de la table Item du client), dans l'ordre de la page
+FAMILIES = ["cloth", "leather", "metal", "herb", "elem", "ench", "food", "parts", "use", "quest", "other"]
+SUB7 = {5: "cloth", 6: "leather", 7: "metal", 9: "herb", 10: "elem", 12: "ench", 8: "food", 1: "parts"}
+family = {}
+for r in csv.DictReader(open(os.path.join(client, "Item.csv"), encoding="utf-8")):
+    i = int(r["ID"])
+    if i in items:
+        c, s = int(r["ClassID"]), int(r["SubclassID"])
+        family[i] = SUB7.get(s, "other") if c == 7 else "use" if c == 0 else "quest" if c in (12, 15) else "other"
+
 esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"').replace("|", "/").replace("#", "")
 out = ["local ADDON, ns = ...", "",
        "-- Où trouver un ingrédient. Généré par tools/gen_ou_trouver.py : ne pas modifier à la main.",
@@ -130,6 +140,7 @@ out = ["local ADDON, ns = ...", "",
        "-- Les zones où le ramasser sur des monstres ordinaires, la meilleure d'abord ; sans « # » : aucune zone connue.",
        "ns.FIND = {"]
 stat = defaultdict(int)
+fams = defaultdict(list)
 for it in sorted(items):
     fr, en = names.get(it, ["", ""])
     if not (fr or en):
@@ -146,6 +157,13 @@ for it in sorted(items):
     txt = "/".join("%d=%.1f:%s" % (mp, -sc, ";".join("%d,%s,%d,%.1f,%.1f" % (n, ("%.1f" % c).rstrip("0").rstrip("."), k, x, y) for n, c, k, x, y in mobs)) for sc, mp, mobs in best[:MAX_ZONES])
     out.append('  [%d] = "%s|%s%s",' % (it, esc(fr), "" if en == fr else esc(en), "#" + txt if txt else ""))
     stat["objets"] += 1; stat["avec des zones"] += bool(txt)
+    fams[family.get(it, "other")].append(it)
+out.append("}")
+out.append("-- Les familles, dans l'ordre de la page : { clé, « objet,objet… » } (classe de la table Item du client)")
+out.append("ns.FIND_FAMILIES = {")
+for f in FAMILIES:
+    if fams[f]:
+        out.append('  { "%s", "%s" },' % (f, ",".join(str(i) for i in fams[f])))
 out.append("}")
 open(os.path.join(here, "..", "FORGEVER", "OuTrouverData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print(dict(stat))

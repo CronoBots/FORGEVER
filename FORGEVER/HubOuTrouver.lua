@@ -8,7 +8,21 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local FrEn = ns.FrEn
 local GREEN, GREY, GOLD = { 0.35, 1, 0.45 }, { 0.6, 0.6, 0.62 }, { 1, 0.82, 0.3 }
 local I = "Interface\\Icons\\"
-local S = { open = nil } -- objet ouvert
+local S = { open = nil, fam = nil } -- objet ouvert, famille dépliée
+-- Les familles de la liste complète (« il n'y a que ceux-là ? », 26/12/2026 : « oui, par familles »)
+local FAMILY = {
+  cloth = { FrEn("Étoffes et fils", "Cloth and thread") },
+  leather = { FrEn("Cuirs et peaux", "Leather and hides") },
+  metal = { FrEn("Minerais, barres et pierres", "Ore, bars and stone") },
+  herb = { FrEn("Herbes", "Herbs") },
+  elem = { FrEn("Élémentaires et essences", "Elementals and essences") },
+  ench = { FrEn("Enchantement", "Enchanting") },
+  food = { FrEn("Viandes et poissons", "Meat and fish") },
+  parts = { FrEn("Pièces d'ingénierie", "Engineering parts") },
+  use = { FrEn("Potions, boissons et consommables", "Potions, drinks and consumables") },
+  quest = { FrEn("Objets de quête et de réputation", "Quest and reputation items") },
+  other = { FrEn("Divers", "Miscellaneous") },
+}
 ns._FindView = S -- (tests)
 -- Sans recherche : ce qu'on cherche le plus souvent (étoffes, cuirs)
 local OFTEN = { 2589, 2592, 4306, 4338, 14047, 2318, 2319, 4234, 4304, 8170 }
@@ -27,15 +41,16 @@ local function yield(score)
   return string.format(FrEn("environ %d par tour de la zone", "about %d per lap of the zone"), math.floor(score + 0.5))
 end
 
-local function detail(list, id)
+local function detail(list, id, base)
   local n = 0
+  local IN1, IN2 = base + 26, base + 52
   -- 1) Le plus simple : marchand, pêche, récolte, dépeçage, butin connu des recettes
   local okW, where = pcall(function() return ns.ReagentWhere and ns.ReagentWhere(id, 6) end)
   for i, l in ipairs(okW and type(where) == "table" and where or {}) do
     if not l.more and ns.isStr(l[2]) and l[2] ~= "" then
       n = n + 1
       local way = type(l.way) == "table" and l.way or nil
-      list[#list + 1] = { title = ns.isStr(l[1]) and l[1] ~= "" and l[1] or FrEn("Aussi", "Also"), key = "findw:" .. id .. ":" .. i, quality = 1, noWish = true, indent = 26,
+      list[#list + 1] = { title = ns.isStr(l[1]) and l[1] ~= "" and l[1] or FrEn("Aussi", "Also"), key = "findw:" .. id .. ":" .. i, quality = 1, noWish = true, indent = IN1,
         icon = I .. "INV_Misc_Map_01", sub = l[2], right = way and FrEn("Repère", "Pin") or nil, rightColor = GOLD,
         onClick = way and function() pcall(ns.TrainerWaypoint, ns, way) end or nil }
     end
@@ -47,7 +62,7 @@ local function detail(list, id)
     local parts = {}
     if levels(z.lo, z.hi) then parts[#parts + 1] = levels(z.lo, z.hi) end
     parts[#parts + 1] = yield(z.score)
-    list[#list + 1] = { title = ns.UiMapName(z.map), key = "findz:" .. id .. ":" .. z.map, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Map02",
+    list[#list + 1] = { title = ns.UiMapName(z.map), key = "findz:" .. id .. ":" .. z.map, quality = 1, noWish = true, indent = IN1, icon = I .. "INV_Misc_Map02",
       sub = table.concat(parts, " · "), right = zi == 1 and FrEn("Meilleure zone", "Best zone") or FrEn("Zone", "Zone"), rightColor = zi == 1 and GREEN or GREY,
       tip = "Compté sur les monstres ordinaires de la zone, ni élites ni rares : nombre d'individus × taux de butin. Valeurs de Classic." }
     for _, m in ipairs(z.mobs) do
@@ -58,7 +73,7 @@ local function detail(list, id)
       sub[#sub + 1] = ns.N(m.count, FrEn("individu", "spawn"), FrEn("individus", "spawns"))
       local walks = ns.MobHasPath and ns.MobHasPath(m.npc)
       if walks then sub[#sub + 1] = FrEn("patrouille", "patrols") end
-      list[#list + 1] = { title = name, key = "findm:" .. id .. ":" .. z.map .. ":" .. m.npc, quality = 1, noWish = true, indent = 52,
+      list[#list + 1] = { title = name, key = "findm:" .. id .. ":" .. z.map .. ":" .. m.npc, quality = 1, noWish = true, indent = IN2,
         icon = I .. "Ability_Hunter_SniperShot", face = m.disp, sub = table.concat(sub, " · "), right = FrEn("Repère", "Pin"), rightColor = GOLD,
         onClick = function()
           -- (le repère au cœur de son groupe ; s'il patrouille, sa ronde est tracée en plus)
@@ -70,18 +85,19 @@ local function detail(list, id)
   end
   -- 3) L'hôtel des ventes, pour comparer avec le temps passé à le ramasser
   local unit = price(id)
-  list[#list + 1] = { title = FrEn("Hôtel des ventes", "Auction house"), key = "finda:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_Coin_01",
+  list[#list + 1] = { title = FrEn("Hôtel des ventes", "Auction house"), key = "finda:" .. id, quality = 1, noWish = true, indent = IN1, icon = I .. "INV_Misc_Coin_01",
     sub = unit and string.format(FrEn("%s l'unité au dernier relevé", "%s each at the last scan"), ns.MoneyShort(unit))
       or FrEn("Pas de prix connu : il n'a pas été vu en vente à ton dernier passage", "No known price: not seen for sale on your last visit"),
     titleColor = not unit and GREY or nil }
   if n == 0 then
-    list[#list + 1] = { title = FrEn("Aucune source connue", "No known source"), key = "findn:" .. id, quality = 1, noWish = true, indent = 26, icon = I .. "INV_Misc_QuestionMark",
+    list[#list + 1] = { title = FrEn("Aucune source connue", "No known source"), key = "findn:" .. id, quality = 1, noWish = true, indent = IN1, icon = I .. "INV_Misc_QuestionMark",
       sub = FrEn("Il se fabrique, ou vient d'un donjon ou d'une quête.", "It is crafted, or comes from a dungeon or a quest."), titleColor = GREY }
   end
 end
 
 -- La ligne d'un objet : son nom, le plus court chemin en une phrase, son prix
-local function itemRow(list, id)
+local function itemRow(list, id, base, tag)
+  base = base or 0
   local name = ns.FindName(id)
   if not name then return end
   local best
@@ -94,11 +110,13 @@ local function itemRow(list, id)
     best = best and (best .. " · " .. z) or z
   end
   local unit = price(id)
-  list[#list + 1] = { title = name, key = "find:" .. id, quality = 1, noWish = true, icon = itemIcon(id),
+  -- (tag : le même objet peut figurer deux fois sur la page, dans « Souvent cherchés » et dans sa famille)
+  local me = (tag or "") .. id
+  list[#list + 1] = { title = name, key = "find:" .. me, quality = 1, noWish = true, icon = itemIcon(id), indent = base > 0 and base or nil,
     sub = best or FrEn("Clique pour voir d'où il vient", "Click to see where it comes from"),
     right = unit and ns.MoneyShort(unit) or "", rightColor = GOLD,
-    onClick = function() S.open = S.open ~= id and id or nil; again() end }
-  if S.open == id then detail(list, id) end
+    onClick = function() S.open = S.open ~= me and me or nil; again() end }
+  if S.open == me then detail(list, id, base) end
 end
 
 PAGE_FUNCS.find = function()
@@ -111,7 +129,7 @@ PAGE_FUNCS.find = function()
     -- (un seul résultat, ou le nom exact : sa fiche s'ouvre toute seule, une fois par recherche — on peut la refermer)
     if q ~= S.asked then
       S.asked = q
-      if #found == 1 or exact then S.open = exact or found[1] end
+      if #found == 1 or exact then S.open = tostring(exact or found[1]) end
     end
     hub.pageSub:SetText(total > #found and string.format(FrEn("%d objets trouvés, les %d premiers affichés. Précise ta recherche.", "%d items found, the first %d shown. Narrow your search."), total, #found)
       or ns.LANG == "en" and (total == 1 and "1 item found." or total .. " items found. Click one to see where it comes from.")
@@ -130,6 +148,19 @@ PAGE_FUNCS.find = function()
     "Type an ingredient's name in the search box: the page tells where to get it most easily."))
   list[#list + 1] = { header = FrEn("Souvent cherchés", "Often looked for") }
   for _, id in ipairs(OFTEN) do itemRow(list, id) end
+  -- Toute la liste, par familles : une famille dépliée à la fois
+  local fams = ns.FindFamilies()
+  local total = 0
+  for _, f in ipairs(fams) do total = total + #f.ids end
+  list[#list + 1] = { header = FrEn("Toute la liste", "The whole list"), count = total }
+  for _, f in ipairs(fams) do
+    local info = FAMILY[f.key] or FAMILY.other
+    local openF = S.fam == f.key
+    list[#list + 1] = { title = info[1], key = "findf:" .. f.key, quality = 1, noWish = true, icon = itemIcon(f.ids[1]), -- (l'image de son premier objet : toujours une image que le jeu a)
+      sub = ns.N(#f.ids, FrEn("objet", "item"), FrEn("objets", "items")), right = openF and FrEn("Replier", "Fold") or FrEn("Voir", "Show"), rightColor = GOLD,
+      onClick = function() S.fam = not openF and f.key or nil; again() end }
+    if openF then for _, id in ipairs(f.ids) do itemRow(list, id, 26, "f") end end
+  end
   showRows(list)
 end
 end)

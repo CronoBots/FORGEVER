@@ -7,6 +7,7 @@ local ADDON, ns = ...
 -- dépeçage, récolte) vient de ns.ReagentWhere (RecipeBook.lua). Page : HubOuTrouver.lua.
 --   ns.FindName(id)      → son nom dans ta langue
 --   ns.FindSearch(texte) → { id… } : les objets dont le nom contient le texte (français ou anglais), au plus 40
+--   ns.FindFamilies()    → { { key, ids }… } : toute la liste, rangée par familles
 --   ns.FindZones(id)     → { { map, score, lo, hi, mobs = { { npc, chance, count, x, y, name, lo, hi, disp }… } }… }
 ---------------------------------------------------------------------------
 local MAX_FOUND = 40
@@ -61,6 +62,25 @@ function ns.FindSearch(text)
     for _, id in ipairs(list) do if #out < MAX_FOUND then out[#out + 1] = id end end
   end
   return out, #first + #rest + (exact and 1 or 0), exact
+end
+
+-- Les familles, dans l'ordre : { { key, ids = { … } }… }, chaque liste rangée par nom dans ta langue
+local families
+function ns.FindFamilies()
+  if not families then
+    families = {}
+    for _, f in ipairs(type(ns.FIND_FAMILIES) == "table" and ns.FIND_FAMILIES or {}) do
+      local ids = {}
+      for id in tostring(f[2] or ""):gmatch("%d+") do if ns.FindName(tonumber(id)) then ids[#ids + 1] = tonumber(id) end end
+      table.sort(ids, function(a, b)
+        local na, nb = ns.Fold(ns.FindName(a)), ns.Fold(ns.FindName(b))
+        if na ~= nb then return na < nb end
+        return a < b
+      end)
+      if #ids > 0 then families[#families + 1] = { key = f[1], ids = ids } end
+    end
+  end
+  return families
 end
 
 -- Les monstres d'une zone par numéro (noms de ton jeu, niveaux, portrait : ns.ZoneMobs, ConfortCrane.lua)
