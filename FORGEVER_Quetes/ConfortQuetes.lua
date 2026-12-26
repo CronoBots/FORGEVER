@@ -397,7 +397,7 @@ local function carried(unit)
     if n then
       -- Sa chance de le donner, sous ta progression (« 3/8 », puis « ≈ 25 % » en plus petit)
       local p = dropChance and dropChance(c[2], id)
-      return false, n, p and chanceText(p) or nil
+      return false, n, p and chanceText(p) or nil, c[2]
     end
   end
   return nil
@@ -535,6 +535,8 @@ local function markFor(plate)
   function m.glow.tint(r, g, bl, al) for _, t1 in ipairs(m.glow.parts) do t1:SetVertexColor(r, g, bl, al) end end
   m.glow:Hide()
   m.icon = m:CreateTexture(nil, "OVERLAY"); m.icon:SetAllPoints()
+  -- (liseré sombre autour de l'image d'un objet, pour qu'elle se détache du décor)
+  m.edge = m:CreateTexture(nil, "ARTWORK"); m.edge:SetPoint("TOPLEFT", -1, 1); m.edge:SetPoint("BOTTOMRIGHT", 1, -1); m.edge:SetColorTexture(0, 0, 0, 0.9); m.edge:Hide()
   m.text = ns.TrFS(m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   local font = m.text:GetFont()
   if str(font) then m.text:SetFont(font, 11, "OUTLINE") end
@@ -592,18 +594,27 @@ end
 local function drawMark(unit)
   local plate = ask(C_NamePlate and C_NamePlate.GetNamePlateForUnit, unit)
   if type(plate) ~= "table" then return end
-  local kill, progress, chance
+  local kill, progress, chance, item
   -- En instance, le jeu cache ces informations : aucun repère, plutôt qu'un repère deviné
-  if ns:ConfortOn("questMarks") and not (IsInInstance and IsInInstance()) then kill, progress, chance = objective(unit) end
+  if ns:ConfortOn("questMarks") and not (IsInInstance and IsInInstance()) then kill, progress, chance, item = objective(unit) end
   if kill == nil then
     if marks[plate] then marks[plate]:Hide(); marks[plate].glow:Hide() end
     return
   end
   local m = markFor(plate)
   placeMark(plate, m, chance)
+  -- L'objet que ce monstre porte pour ta quête : son image à lui, nette, plutôt que le sac du curseur agrandi
+  -- (26/12/2026, « encore moyen de mieux faire »). Sinon le dessin du jeu : l'épée ou le sac.
+  local art = item and ask(C_Item and C_Item.GetItemIconByID, item)
+  m.itemId = art ~= nil and (num(art) or str(art)) and item or false
+  m.edge:SetShown(m.itemId ~= false)
   local atlas = kill and "Crosshair_Attack_32" or "Crosshair_pickup_32"
-  if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then m.icon:SetAtlas(atlas)
-  else m.icon:SetTexture(kill and "Interface\\Cursor\\Attack" or "Interface\\Cursor\\Pickup") end
+  if m.itemId then m.icon:SetTexture(art); m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  else
+    m.icon:SetTexCoord(0, 1, 0, 1)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then m.icon:SetAtlas(atlas)
+    else m.icon:SetTexture(kill and "Interface\\Cursor\\Attack" or "Interface\\Cursor\\Pickup") end
+  end
   m.kill = kill
   m.text:SetText(progress)
   m.text:SetTextColor(1, 0.82, 0)

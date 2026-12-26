@@ -77,6 +77,7 @@ local function quete(id, fini, titre) LOG[#LOG + 1] = { questID = id, title = ti
 GetQuestDifficultyColor = function() return { r = 1, g = 1, b = 0 } end
 local BAG = {}
 C_Item.GetItemCount = function(id) return BAG[id] or 0 end
+C_Item.GetItemIconByID = function(id) return 134000 + (id % 100) end
 
 GameTooltip.AddLine = function(s, t) s._lines[#s._lines + 1] = t end
 GameTooltip.AddDoubleLine = function(s, a, b) s._lines[#s._lines + 1] = a .. " / " .. b end
@@ -178,6 +179,7 @@ LINES.nameplate1 = { { type = 8, leftText = "Défense de sanglier : 4/4" } }; di
 check("objectif fini : plus de repère", not marks[p1]._shown)
 LINES.nameplate1 = { { type = 17, leftText = "Quête 500" }, { type = 18, leftText = "Godan" }, { type = 8, leftText = "Sanglier : 2/8" } }; dirty()
 check("objectif d'un membre du groupe : montré", marks[p1]._shown and marks[p1].text._text == "2/8")
+check("objectif lu dans l'infobulle : le dessin du jeu, pas d'image d'objet", marks[p1].itemId == false and not marks[p1].edge._shown, tostring(marks[p1].itemId) .. " " .. tostring(marks[p1].edge._shown))
 check("monstre à tuer : pas de chance affichée", not marks[p1].chance._shown and (marks[p1].chance._text or "") == "")
 ns:SetConfort("questMarkOwn", true); check("seulement mes objectifs", not marks[p1]._shown); ns:SetConfort("questMarkOwn", false)
 -- Objet porté par le monstre, que l'infobulle du jeu ne cite pas (quête 789 : griffes sur les scorpides)
@@ -185,6 +187,7 @@ LINES.nameplate1 = {}; GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"
 LOG = {}; quete(789, false); OBJ[789] = { { text = "Queue de scorpide : 0/10", type = "item", finished = false, numFulfilled = 0, numRequired = 10 } }; dirty()
 check("objet de quête porté par ce monstre, avec sa chance de le donner", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10" and marks[p1].chance._text == "≈ 80 %" and marks[p1].chance._shown, marks[p1].text._text)
 check("halo vert autour de la barre de vie du porteur", marks[p1].glow._shown)
+check("porteur : l'image de l'objet de la quête à la place du sac", marks[p1].itemId and marks[p1].edge._shown, tostring(marks[p1].itemId))
 -- (26/12/2026, « luminosité bizarre dessus ») le halo est fait de huit morceaux posés autour : aucun ne couvre la barre
 do
   local g = marks[p1].glow
