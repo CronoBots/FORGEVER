@@ -29,27 +29,49 @@ check("la part du meilleur équipement", (v.hero.pct._text or ""):find("^%d+ ?%%
 check("les derniers jours : deux barres, la plus récente à droite", v.hero.days[14]:IsShown() and v.hero.days[13]:IsShown() and not v.hero.days[12]:IsShown() and v.hero.days[14].e.pct == 44)
 
 local todo = shown(v.todo.rows)
-check("parcours du jour : des étapes, huit au plus", #todo >= 1 and #todo <= 8, #todo)
-for _, r in ipairs(todo) do check("« " .. tostring(r.data.title) .. " » mène quelque part", type(r.data.onClick) == "function") end
-check("la première étape est la suivante, avec son bouton « J'y vais »", todo[1].data.next == true and todo[1].go:IsShown() and not (todo[2] and todo[2].go:IsShown()))
-check("rien de fait encore : « 0 sur n », barre vide", (v.todo.note._text or ""):find("^0 sur %d+ faite") ~= nil or EN ~= nil, v.todo.note._text)
+check("à régler : des cases, huit au plus", #todo >= 1 and #todo <= 8, #todo)
+for _, r in ipairs(todo) do
+  check("« " .. tostring(r.data.title) .. " » mène quelque part, avec un mot et un nombre", type(r.data.onClick) == "function" and (r.name._text or "") ~= "" and (r.n._text or "") ~= "", r.n._text)
+end
+todo[1]._scripts.OnEnter(todo[1]); todo[1]._scripts.OnLeave(todo[1])
+check("rien de fait encore : « 0 sur n »", (v.todo.note._text or ""):find("^0 sur %d+ faite") ~= nil or EN ~= nil, v.todo.note._text)
+-- Les grandes cartes illustrées
+local cards = shown(v.cards)
+check("grandes cartes : de deux à quatre", #cards >= 2 and #cards <= 4, #cards)
+check("la première : ton meilleur gain, son objet et ce qu'il apporte", cards[1].data.key == "card:gain" and cards[1].data.id ~= nil and cards[1].icon:IsShown()
+  and (cards[1].right._text or ""):find("^%+%d+ ?%%") ~= nil, cards[1].right._text)
+local kinds, dungeon = {}, nil
+for _, c in ipairs(cards) do
+  kinds[c.data.key] = (kinds[c.data.key] or 0) + 1
+  if c.data.key == "todo:dungeon" then dungeon = c end
+  check("carte « " .. tostring(c.title._text) .. " » : un genre, un titre, un clic", (c.kind._text or "") ~= "" and (c.title._text or "") ~= "" and type(c.data.onClick) == "function", c.kind._text)
+  c._scripts.OnEnter(c); c._scripts.OnLeave(c)
+end
+check("chaque sujet une seule fois", (function() for _, n in pairs(kinds) do if n > 1 then return false end end return true end)())
+check("le donjon conseillé : sur l'image du donjon", dungeon ~= nil and dungeon.data.zone ~= nil and rawget(dungeon, "flat") == false and not dungeon.big:IsShown(), dungeon and tostring(dungeon.data.zone))
+check("aucune chose à régler parmi les cartes, aucun grand sujet parmi les cases", (function()
+  for _, c in ipairs(cards) do if c.data.short then return false end end
+  for _, r in ipairs(todo) do if r.data.kind then return false end end
+  return true
+end)())
 do
-  -- Une étape qui disparaît de la liste est faite : cochée, comptée, gardée pour la journée
-  local before, _ = ns._HomeJourney()
-  local key, title = before[1].key, before[1].title
-  local real = ns._HomeTodo
+  -- Une chose vue aujourd'hui qui disparaît de la liste est faite : cochée, comptée, gardée pour la journée
+  local before = ns._HomeJourney()
+  local key = before[1].key
   local st = ns.db.homeDay[ns.charKey]
-  check("la journée est retenue pour ce personnage", st and st.d == date("%Y-%m-%d") and st.seen[key] ~= nil)
-  st.seen["todo:essai"] = { at = 0, t = "Étape d'essai", i = "Interface\\Icons\\INV_Misc_Note_01" }
-  local td, dn = ns._HomeJourney()
-  check("étape vue aujourd'hui et plus à faire : faite", #dn == 1 and dn[1].done and dn[1].title == "Étape d'essai" and #td == #before)
+  check("la journée est retenue pour ce personnage", st and st.d == date("%Y-%m-%d") and st.seen[key] ~= nil and st.seen[key].s == before[1].short)
+  st.seen["todo:essai"] = { at = 0, t = "Étape d'essai", s = "Essai", i = "Interface\\Icons\\INV_Misc_Note_01" }
+  st.seen["todo:dungeon"] = { at = 0, t = "Ancienne étape sans mot" } -- (retenue par la version d'avant : ignorée)
+  local td, dn, ft = ns._HomeJourney()
+  check("chose vue aujourd'hui et plus à faire : faite", #dn == 1 and dn[1].done and dn[1].title == "Étape d'essai" and #td == #before and #ft >= 1)
   ns:ShowHub("home"); RunTimers()
   local rows = shown(v.todo.rows)
-  check("… en haut du parcours, cochée, sans bouton", rows[1].data.done and rows[1].check:IsShown() and not rows[1].go:IsShown() and rows[2].data.next == true)
+  local last = rows[#rows]
+  check("… après celles à faire, cochée, sans nombre", last.data.done and last.check:IsShown() and not last.n:IsShown() and not rows[1].data.done and last.name._text == "Essai", last.name._text)
   check("… et comptée : « 1 sur n »", EN ~= nil or (v.todo.note._text or ""):find("^1 sur %d+ faite") ~= nil, v.todo.note._text)
   st.d = "2000-01-01"
   local _, dn2 = ns._HomeJourney()
-  check("le lendemain : le parcours repart de zéro", #dn2 == 0)
+  check("le lendemain : tout repart de zéro", #dn2 == 0)
   ns:ShowHub("home"); RunTimers()
 end
 todo = shown(v.todo.rows)
@@ -88,7 +110,9 @@ if EN then
   ns:ShowHub("home"); RunTimers()
   local t = {}
   local function add(fs) if type(fs) == "table" and type(fs._text) == "string" then t[#t + 1] = fs._text end end
-  for _, c in ipairs({ v.todo, v.gain }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name); if c == v.todo then add(r.sub); add(r.right) end end end
+  for _, c in ipairs({ v.todo, v.gain }) do add(c.title); add(c.empty); for _, r in ipairs(shown(c.rows)) do add(r.name) end end
+  for _, c in ipairs(shown(v.cards)) do add(c.kind); add(c.title); add(c.sub); add(c.right) end
+  add(v.none); add(v.idea.label or v.idea.text)
   add(v.ask)
   add(v.todo.note)
   for _, b in ipairs(v.want) do if b:IsShown() then add(b.title) end end

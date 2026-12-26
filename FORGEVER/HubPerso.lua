@@ -3068,7 +3068,25 @@ ns._InstArt = function(zid)
   local key = ns.WingParent and ns.WingParent(zid) or zid
   return INST_ART[zid] or INST_ART[key] or journalLore(key) or STAND_IN[key]
 end
--- Recadre l'image au format du cadre, sans la déformer (un peu au-dessus du centre : le décor plutôt que le sol)
+-- Recadre une image du jeu au format d'un cadre, sans la déformer (un peu au-dessus du centre : le décor plutôt que le
+-- sol). g = { gauche, droite, haut, bas, largeur / hauteur } de la partie utile ; sans g : un écran de chargement classique.
+local function fitArt(tex, art, g, w, h)
+  tex:SetTexture(art)
+  pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
+  g = g or ART_LOAD43
+  local l, r, t, b, A = g[1], g[2], g[3], g[4], g[5]
+  local R = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3
+  if R >= A then
+    local vh = (b - t) * A / R
+    local top = math.max(t, math.min(b - vh, t + (b - t) * 0.48 - vh / 2))
+    pcall(tex.SetTexCoord, tex, l, r, top, top + vh)
+  else
+    local vw = (r - l) * R / A
+    local left = l + ((r - l) - vw) / 2
+    pcall(tex.SetTexCoord, tex, left, left + vw, t, b)
+  end
+end
+ns._FitArt = fitArt -- (cartes de l'accueil)
 local function setInstArt(tex, zid, w, h)
   local key = INST_ART[zid] and zid or (ns.WingParent and ns.WingParent(zid)) or zid
   local art, g = INST_ART[key], nil
@@ -3083,22 +3101,10 @@ local function setInstArt(tex, zid, w, h)
     pcall(tex.SetTexCoord, tex, 0, 1, 0, 1)
     return false
   end
-  tex:SetTexture(art)
-  pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
-  g = g or ART_REGION[key] or ART_LOAD43
-  local l, r, t, b, A = g[1], g[2], g[3], g[4], g[5]
-  local R = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3
-  if R >= A then
-    local vh = (b - t) * A / R
-    local top = math.max(t, math.min(b - vh, t + (b - t) * 0.48 - vh / 2))
-    pcall(tex.SetTexCoord, tex, l, r, top, top + vh)
-  else
-    local vw = (r - l) * R / A
-    local left = l + ((r - l) - vw) / 2
-    pcall(tex.SetTexCoord, tex, left, left + vw, t, b)
-  end
+  fitArt(tex, art, g or ART_REGION[key] or ART_LOAD43, w, h)
   return true
 end
+ns._SetInstArt = setInstArt -- (cartes de l'accueil)
 -- Blason de ton camp devant le nombre de quêtes (premier fichier du jeu trouvé ; rien s'il n'y en a pas)
 local CREST_PATHS = {
   Horde = { "Interface\\Timer\\Horde-Logo", "Interface\\PVPFrame\\PVP-Currency-Horde", "Interface\\Icons\\PVPCurrency-Honor-Horde" },
