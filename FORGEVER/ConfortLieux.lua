@@ -532,7 +532,10 @@ local GOLD, BLUE, RED, GREEN, PALE, VIOLET = { 1, 0.85, 0.4 }, { 0.62, 0.85, 1 }
 local function entries(map)
   local out, info = {}, mapInfo(map)
   local function add(kind, x, y, d, size, tex, color, atlas) out[#out + 1] = { kind = kind, x = x / 100, y = y / 100, d = d, size = size, tex = tex, color = color, atlas = atlas } end
-  local function on(k) return ns:ConfortOn(k) end
+  -- (carte assemblée à l'écran : elle dessine déjà ses maîtres de vol ; le nôtre, dessous, lui faisait une ombre noire —
+  -- « supprime l'ombre de maître de vol », 26/12/2026)
+  local stitched = ns.MapBridge and ns.MapBridge.on()
+  local function on(k) return ns:ConfortOn(k) and not (stitched and (k == "lmFlight" or k == "lmFlightCont")) end
   if info and info.mapType == 2 then -- un continent
     if on("lmFlightCont") and ns.GuildMapProject then
       for _, v in ipairs(D.vols) do

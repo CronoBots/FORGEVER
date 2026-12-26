@@ -217,7 +217,7 @@ local function drawSlot(c, _, d, w, h)
   local row, board = d.row, d.board
   c.plate:SetAlpha(1); c.plate:SetVertexColor(rgb(ns._Tones().row))
   clearText(c)
-  c.name:SetPoint("LEFT", 12, (row.pair or row.alt) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
+  c.name:SetPoint("LEFT", 12, (row.pair or row.alt or row.hand) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
   ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
@@ -225,6 +225,12 @@ local function drawSlot(c, _, d, w, h)
   elseif row.alt then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("variante", "variant")); c.sub:SetTextColor(rgb(s.muted))
+  elseif row.hand then
+    -- Deux mains ou une arme dans chaque main : lequel donne le plus à cette spé
+    c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
+    if row.hand == "best" then c.sub:SetText(FrEn("le meilleur choix", "best choice")); c.sub:SetTextColor(rgb(GREEN))
+    elseif row.hand == "tie" then c.sub:SetText(FrEn("au choix", "either")); c.sub:SetTextColor(rgb(s.muted))
+    else c.sub:SetText(string.format(FrEn("%d %% de moins", "%d%% less"), board.hands.pct)); c.sub:SetTextColor(rgb(s.muted)) end
   end
   x.line:ClearAllPoints(); x.line:SetPoint("TOPLEFT", LABEL_W - 2, -6); x.line:SetPoint("BOTTOMLEFT", LABEL_W - 2, 6); x.line:SetVertexColor(rgb(s.border, 0.8)); x.line:Show()
   local n = colsFor(w)
@@ -345,6 +351,12 @@ PAGE_FUNCS.bis = function()
     if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats, quand les guides en citent moins de trois.", " “stats”: added from stats when the guides list fewer than three.") end
   elseif board.from == "sim" then from = FrEn("Le set simulé pour cette spé, puis les stats qui comptent pour elle.", "The simulated set for this spec, then the stats that matter for it.")
   else from = FrEn("Aucun guide pour cette spé et cette liste : classé par les stats qui comptent pour elle.", "No guide for this spec and list: ranked by the stats that matter for it.") end
+  if board.hands then
+    local h = board.hands
+    from = from .. " " .. (h.best == "tie" and FrEn("Armes : deux mains ou une dans chaque main, c'est égal pour cette spé.", "Weapons: two-handed or one in each hand, it is even for this spec.")
+      or h.best == "2h" and string.format(FrEn("Armes : à deux mains, c'est %d %% de mieux pour cette spé.", "Weapons: two-handed is %d%% better for this spec."), h.pct)
+      or string.format(FrEn("Armes : une dans chaque main, c'est %d %% de mieux pour cette spé.", "Weapons: one in each hand is %d%% better for this spec."), h.pct))
+  end
   hub.pageSub:SetText(from)
 
   -- Recherche : les emplacements qui ont un objet de ce nom

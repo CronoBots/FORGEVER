@@ -300,5 +300,27 @@ do
     check("un seul guide : phrase au singulier", not clean(hub.pageSub._text):find("1 guides", 1, true) and clean(hub.pageSub._text):find("un guide", 1, true) ~= nil, hub.pageSub._text)
   else check("un seul guide : une spé à tester", false) end
 end
+-- (26/12/2026, « faire la différence si c'est mieux d'avoir une arme à deux mains ou deux armes à une main »)
+do
+  local function rows(b) local t = {}; for _, r in ipairs(b.rows) do t[r.slot] = r end return t end
+  local b = ns.BisBoard("HUNTER_BM", "pre")
+  local r, h = rows(b), b.hands
+  check("spé libre de ses armes : deux mains comparé à la paire", h ~= nil and h.two > 0 and h.pair > 0 and r["2h"].hand ~= nil and r.mh.hand ~= nil, h and h.best)
+  check("… le verdict suit les notes, les lignes le portent", (h.best == "2h") == (h.two > h.pair and h.pct >= 2) and (r["2h"].hand == "best") == (h.best == "2h") and (r.mh.hand == "best") == (h.best == "pair"))
+  local heads, lost = ns.BisHeads(b), false
+  for _, e in ipairs(heads) do for _, row in ipairs(b.rows) do if row.hand == "less" and row.items[1] == e then lost = true end end end
+  check("… seul le côté gagnant compte parmi les premiers choix", not lost)
+  -- (chasseur : deux armes ; sans ligne de main gauche, la paire compte bien deux armes)
+  if not r.oh then
+    local one = ns:StatsScore(r.mh.items[1].d.stats, "HUNTER_BM", ns.PROFILES.HUNTER_BM.w, r.mh.items[1].d)
+    check("… paire sans ligne de main gauche : deux armes comptées, la seconde à moitié de ses dégâts", h.pair > one * 1.2, h.pair .. " / " .. one)
+  end
+  local f = ns.BisBoard("WARRIOR_FURY", "pre")
+  check("style d'armes imposé (deux armes) : pas de verdict, la ligne à deux mains reste « variante »", f.hands == nil)
+  local m = ns.BisBoard("MAGE_FIRE", "pre")
+  S.class, S.key, S.list = "MAGE", "MAGE_FIRE", "pre"; ns:ShowHub("bis")
+  check("la phrase de la page dit le verdict", m.hands ~= nil and clean(hub.pageSub._text):find("Armes :", 1, true) ~= nil, hub.pageSub._text)
+end
+
 print(fails == 0 and "BIS : TOUT OK" or (fails .. " échec(s)"))
 if fails > 0 then error(fails .. " échec(s)") end

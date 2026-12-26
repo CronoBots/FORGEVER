@@ -504,7 +504,8 @@ do
   local keepHere = C_Map.GetBestMapForUnit
   C_Map.GetBestMapForUnit = function() return 99998 end
   go(99999) -- (la carte hôte : ni les Tarides ni une carte connue)
-  check("carte d'OpenMap : les repères de la zone au centre de la vue", count("entree") == plain.entree and count("vol") == plain.vol and plain.entree == 3, count("entree") .. " / " .. count("vol"))
+  check("carte d'OpenMap : les repères de la zone au centre de la vue", count("entree") == plain.entree and plain.entree == 3, count("entree") .. " / " .. count("vol"))
+  check("… sans nos maîtres de vol : cette carte dessine déjà les siens (pas d'ombre dessous)", count("vol") == 0 and plain.vol > 0, count("vol") .. " / " .. plain.vol)
   local e718, en = find("entree", function(d) return d[4] == 718 end)
   check("… à la place convertie", e718 and en.x > 1 and en.x < 1.5 and en.y > 0 and en.y < 0.5, en and en.x)
   check("… au-dessus du dessin de sa carte", e718 and e718._level >= 5001, e718 and e718._level)

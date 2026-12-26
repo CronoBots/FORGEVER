@@ -159,6 +159,55 @@ local function fromLevels(class, key, hi)
   return rows
 end
 
+-- Deux mains, ou une arme dans chaque main ? (26/12/2026, « faire la différence si c'est mieux d'avoir une arme à deux
+-- mains ou deux armes à une main ») Pour une spé qui peut les deux (aucun style d'armes imposé : ses lignes « Deux mains »
+-- et « Main droite » sont toutes là), le premier choix à deux mains est comparé à la paire des premiers choix, par les
+-- stats de la spé. Comme partout dans l'addon, les dégâts d'une arme tenue en main gauche comptent pour moitié.
+-- Résultat : b.hands = { best = "2h" | "pair" | "tie", pct, two, pair } et, sur chaque ligne d'arme, hand = "best" | "less"
+-- | "tie". Moins de 2 % d'écart : « au choix ».
+local TIE = 0.02
+local function handScore(e, key, w, off, level)
+  if not e then return 0 end
+  if level then return e.s or 0 end -- (montée en niveau : la note de ce niveau, celle qui a classé la ligne)
+  local vb = ns.VariantBest and ns.VariantBest(ns, e.id, key, w)
+  local stats = vb and vb.merged or e.d.stats
+  if off and stats and stats.DPS then
+    local half = {}
+    for k, v in pairs(stats) do half[k] = v end
+    half.DPS = stats.DPS / 2
+    stats = half
+  end
+  return ns:StatsScore(stats, key, w, e.d)
+end
+local function compareHands(b, p, w)
+  if p.weapons then return end -- (style imposé : la spé ne choisit pas, ses autres lignes sont déjà des « variantes »)
+  local two, main, off
+  for _, r in ipairs(b.rows) do
+    if r.slot == "2h" then two = r elseif r.slot == "mh" or r.slot == "1h" then main = r elseif r.slot == "oh" then off = r end
+  end
+  if not (two and main and two.items[1] and main.items[1]) then return end
+  local m, o = main.items[1], off and off.items[1]
+  -- (la même arme unique en tête des deux mains : la main gauche prend son choix suivant)
+  if o and o.id == m.id and o.d.unique then o = off.items[2] end
+  -- (classe qui manie deux armes et liste sans ligne de main gauche : la seconde main prend la même arme, ou la
+  -- suivante si elle est unique ; sinon la paire n'aurait qu'une arme face à l'arme entière)
+  if not off and ns.DUAL_WIELD[b.class] and m.d.loc == "INVTYPE_WEAPON" then
+    o = not m.d.unique and m or nil
+    for i = 2, #main.items do if not o and main.items[i].d.loc == "INVTYPE_WEAPON" then o = main.items[i] end end
+  end
+  local s2 = handScore(two.items[1], b.key, w, false, b.level)
+  local sp = handScore(m, b.key, w, false, b.level) + handScore(o, b.key, w, o and (o.d.loc == "INVTYPE_WEAPON" or o.d.loc == "INVTYPE_WEAPONOFFHAND"), b.level)
+  local hi = math.max(s2, sp)
+  if hi <= 0 then return end
+  local gap = math.abs(s2 - sp) / hi
+  local best = gap < TIE and "tie" or s2 > sp and "2h" or "pair"
+  b.hands = { best = best, pct = math.floor(gap * 100 + 0.5), two = s2, pair = sp }
+  two.hand = best == "tie" and "tie" or best == "2h" and "best" or "less"
+  local other = best == "tie" and "tie" or best == "pair" and "best" or "less"
+  main.hand = other
+  if off then off.hand = other end
+end
+
 -- Le tableau d'une spé pour une liste : { key, class, list, rows = { { slot, label, pair, items = { { id, d, rank, soon,
 -- sim } } } }, from = "guides" | "sim" | "stats", sources (nombre de guides) }. Gardé tant que rien ne change.
 local cache = {}
@@ -227,6 +276,7 @@ function ns.BisBoard(key, list)
         head and ns.BIS_SET_HANDS and ns.BIS_SET_HANDS[key] or nil), head and "sim" or "stats"
     end
   end
+  compareHands(b, p, list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w)
   -- (une seule liste gardée par spé et par choix : la table ne grossit pas au fil des jours)
   for k in pairs(cache) do if k:sub(1, #key + #list + 2) == key .. "#" .. list .. "#" then cache[k] = nil end end
   cache[sig] = b
@@ -237,7 +287,8 @@ end
 function ns.BisHeads(b)
   local out = {}
   for _, r in ipairs(b and b.rows or {}) do
-    for i = 1, r.alt and 0 or r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
+    -- (deux mains ou deux armes : seul le côté gagnant compte parmi les premiers choix)
+    for i = 1, (r.alt or r.hand == "less") and 0 or r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
   end
   return out
 end
