@@ -150,7 +150,7 @@ local function allRows()
     local names = {}
     for i = 1, math.min(3, #missing) do names[i] = ns.Tr(slotLabel(missing[i])) end
     add({ key = "todo:ench", short = ns.FrEn("Enchanter", "Enchant"), n = #missing, title = ns.N(#missing, "pièce à enchanter", "pièces à enchanter"), icon = "Trade_Engraving",
-      sub = table.concat(names, ", ") .. (#missing > 3 and "…" or ""), right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub("gear") end })
+      sub = table.concat(names, ", ") .. (#missing > 3 and "…" or ""), right = "Voir", rightColor = "accent", onClick = function() ns:ShowHub(ns.PageOn("enchants") and "enchants" or "gear") end })
   end
   local learn = tonumber((hub.pageCounts or {}).trainer) or 0
   if learn > 0 and ns.PageOn("trainer") then

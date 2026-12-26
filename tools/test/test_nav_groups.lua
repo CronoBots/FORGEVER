@@ -37,7 +37,7 @@ local TABS = "Accueil Équipement BiS Personnage Familiers Donjons JcJ Métiers 
 check("dix onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
-  { "gear", "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "sets", "upgrades", "wish", "lookup", "transmog" } },
+  { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
   { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
@@ -79,7 +79,7 @@ for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 10 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 11, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 12, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
@@ -92,7 +92,7 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 11 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 12 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
@@ -124,7 +124,7 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
@@ -240,7 +240,7 @@ hub.navButtons.recipes._scripts.OnLeave(hub.navButtons.recipes)
 -- Manette : gâchettes hautes, d'un onglet à l'autre ; gâchettes basses, d'une page à l'autre
 if ns._HubPadButton then
   ns:SetConfort("hubPad", true); C_GamePad = { IsEnabled = function() return true end }
-  ns:ShowHub("gear"); ns._HubPadButton("PADRTRIGGER"); check("manette : page suivante", hub.page == "sets", hub.page)
+  ns:ShowHub("gear"); ns._HubPadButton("PADRTRIGGER"); check("manette : page suivante", hub.page == "enchants", hub.page)
   ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "bis", onTab())
   ns:SetConfort("hubPad", false)
 end

@@ -45,20 +45,7 @@ local function gearSummary()
   }
   -- Tous les enchantements qui manquent, d'un coup dans la liste de courses (25/12/2026)
   if #miss + #better > 0 and ns.EnchantsToCraftList then
-    info.third = { ns.FrEn("Enchantements : tout dans mes courses", "Enchants: all to my shopping list"), function()
-      local n, total, skipped = ns:EnchantsToCraftList()
-      total, skipped = total or 0, skipped or 0
-      -- (arcanums, éperons, insignes : une quête ou un objet, pas une recette ; rien à mettre en courses)
-      local rest = skipped > 0 and string.format(ns.FrEn(" %d autre(s) : une quête ou un objet, à voir sur la pièce.", " %d other(s): a quest or an item, see the piece."), skipped) or ""
-      if total == 0 then
-        ns.Notice(ns.FrEn("Ces enchantements viennent d'une quête ou d'un objet : clique la pièce pour la démarche.", "These enchants come from a quest or an item: click the piece for the steps."))
-        return
-      end
-      ns.Notice((n > 0 and string.format(ns.FrEn("%d enchantement(s) ajouté(s) à ta liste de courses.", "%d enchant(s) added to your shopping list."), n)
-        or ns.FrEn("Tout est déjà dans ta liste de courses.", "Everything is already in your shopping list.")) .. rest)
-      -- (onglet de l'hôtel des ventes éteint : la liste s'ouvre dans la fenêtre)
-      if not (ns:IsAHOpen() and ns.AHShowCraftList and ns.AHShowCraftList()) and ns.OpenCraftList then ns:OpenCraftList() end
-    end }
+    info.third = { ns.FrEn("Enchantements : tout dans mes courses", "Enchants: all to my shopping list"), function() ns:EnchantsShop() end }
   end
   setDetail(info)
 end

@@ -192,6 +192,7 @@ HubReals.lua
 HubEnsembles.lua
 HubReputations.lua
 HubLivres.lua
+HubEnchantements.lua
 HubCrane.lua
 HubPlanMetier.lua
 HubCaisses.lua

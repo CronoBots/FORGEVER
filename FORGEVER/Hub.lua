@@ -29,6 +29,7 @@ local NAV = {
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", views = {
     { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
+    { "enchants", "Mes enchantements", "Interface\\Icons\\Trade_Engraving" },
     { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" } } },
   { "transmog", "Transmo", "Interface\\Icons\\INV_Chest_Cloth_17", title = "Transmogrification" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", views = {
@@ -95,7 +96,7 @@ local NAV = {
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
 ns._PERSO_VIEWS = { craftsum = "sum", masters = "learn", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
-local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
+local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", enchants = "Le meilleur pour chaque pièce, et ses composants", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", fullset = "Les pièces qui vont le mieux ensemble", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
@@ -139,7 +140,7 @@ local GUILD_NAV = {
 -- un trait fin. Une page éteinte, d'un module coupé ou qui n'est pas pour ce personnage n'est pas là ; un sujet vide non plus.
 ns._SUBJECTS = { perso = {
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
-  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
+  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
   -- (24/12/2026 : les listes de toutes les classes, un onglet à elles — module FORGEVER_Bis)
   { "bis", "BiS", "INV_Misc_Gem_Variety_01", { "bis" } },
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
@@ -3336,45 +3337,10 @@ local function slotDetail(slot)
       local okM, makers = pcall(ns.EnchantMakers, ns, pick)
       makers = okM and type(makers) == "table" and makers or {}
       local v = ench(pick, OK, generic) .. (#makers > 0 and "" or how(pick))
-      -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
-      local mats = {}
-      local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
-      -- (recette jamais vue dans une fenêtre de métier : les composants du livre de recettes, ceux que compte la liste
-      -- de courses ; sans cela la « formule » passait pour le seul composant)
-      if not (okR and reag) then
-        local okB, e = pcall(function() local s = ns:EnchantRecipeSpell(pick); return s and ns:RecipeBySpell(s) end)
-        if okB and type(e) == "table" and type(e.reag) == "table" and #e.reag >= 2 then
-          okR, reag = true, {}
-          for i = 1, #e.reag, 2 do reag[#reag + 1] = { id = e.reag[i], n = e.reag[i + 1] } end
-        end
-      end
-      -- (arcanum : ce que demande la quête du libram, avec pour chaque objet comment l'avoir ; tu as déjà l'arcanum : lui seul)
-      local okQ, quest = pcall(ns.EnchantQuest, ns, pick)
-      quest = okQ and quest and not (pick.item and ns:OwnedCount(pick.item) > 0) and quest or nil
-      if okR and reag then
-        for _, r in ipairs(reag) do mats[#mats + 1] = r end
-      elseif quest then
-        for _, r in ipairs(quest.mats) do mats[#mats + 1] = r end
-      elseif pick.item then
-        mats[1] = { id = pick.item, n = 1 }
-      end
-      -- Composants : une ligne par objet (icône, combien tu en as), clic → recherche à l'hôtel des ventes
-      local rows, all, cost, unknown, gather = {}, true, 0, 0, 0
-      for _, r in ipairs(mats) do
-        local have = ns:OwnedCount(r.id)
-        if have < r.n then
-          all = false
-          -- (lié quand ramassé : il ne s'achète pas, il se trouve)
-          if r.bound then gather = gather + 1
-          else
-            local unit = ns:AHPrice(r.id) or ns:VendorPrice(r.id)
-            if unit then cost = cost + unit * (r.n - have) else unknown = unknown + 1 end
-          end
-        end
-        rows[#rows + 1] = { id = r.id, n = r.n, have = have, how = r.how, bound = r.bound }
-      end
-      -- (l'or que demande le PNJ de la quête compte dans ce qu'il te manque)
-      if quest and quest.gold > 0 and not all then cost = cost + quest.gold end
+      -- Ce qu'il faut : composants (ou l'objet à appliquer, ou la quête du libram), ce que tu en as, ce qui manque coûte
+      -- (ns:EnchantNeeds, Enchants.lua : le même calcul que la page « Mes enchantements »)
+      local need = ns:EnchantNeeds(pick)
+      local rows, all, cost, unknown, gather, quest = need.rows, need.all, need.cost, need.unknown, need.gather, need.quest
       -- Message privé prêt pour l'artisan : ce qu'il te manque encore, ou « j'ai les composants »
       local function ask()
         local lacking, unnamed = {}, false
@@ -5124,7 +5090,7 @@ local function fitToolbar()
   tt:SetWidth(math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0)))
 end
 -- Réglages qui vont avec la page ouverte : un sujet des Réglages, ou une option (affichée encadrée)
-HX.pageSettings = { home = "general", gear = "equip", sets = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
+HX.pageSettings = { home = "general", gear = "equip", sets = "equip", enchants = "equip", transmog = "equip", upgrades = "equip", wish = "equip", upcoming = "equip",
   lookup = "equip", talents = "classe", trainer = "classe", bags = "sacs", ah = "hv", instances = "donjons", saves = "donjons", reals = "donjons",
   attune = "donjons", books = "donjons", pvp = "jcj", profs = "metiers", chars = "general", reps = "general", cquests = "classe", pets = "classe",
   guild = "guilde", achievements = "hautsfaits" }

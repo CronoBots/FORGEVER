@@ -506,6 +506,66 @@ function ns:EnchantAskText(e, missing)
   end
   return string.format(ns.FrEn("Bonjour, peux-tu me poser %s ? J'ai les composants.", "Hi, could you put %s on my gear? I have the materials."), what)
 end
+-- Ce qu'il faut réunir pour poser un enchantement conseillé (page Équipement et page « Mes enchantements ») :
+-- rows = { { id, n, have, how, bound } } ses composants (ou l'objet à appliquer, ou ce que demande la quête du libram) et
+-- combien tu en as dans tes sacs et ta banque ; all : tu as tout ; cost : ce qui manque, au prix de l'hôtel des ventes
+-- ou du marchand, l'or du PNJ de la quête compris ; unknown : composants sans prix connu ; gather : composants liés,
+-- qui ne s'achètent pas ; quest : la quête de l'arcanum, s'il y en a une.
+function ns:EnchantNeeds(pick)
+  local mats = {}
+  local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
+  -- (recette jamais vue dans une fenêtre de métier : les composants du livre de recettes, ceux que compte la liste
+  -- de courses ; sans cela la « formule » passait pour le seul composant)
+  if not (okR and reag) then
+    local okB, e = pcall(function() local sp = ns:EnchantRecipeSpell(pick); return sp and ns:RecipeBySpell(sp) end)
+    if okB and type(e) == "table" and type(e.reag) == "table" and #e.reag >= 2 then
+      okR, reag = true, {}
+      for i = 1, #e.reag, 2 do reag[#reag + 1] = { id = e.reag[i], n = e.reag[i + 1] } end
+    end
+  end
+  -- (arcanum : ce que demande la quête du libram, avec pour chaque objet comment l'avoir ; tu as déjà l'arcanum : lui seul)
+  local okQ, quest = pcall(ns.EnchantQuest, ns, pick)
+  quest = okQ and quest and not (pick.item and ns:OwnedCount(pick.item) > 0) and quest or nil
+  if okR and reag then
+    for _, r in ipairs(reag) do mats[#mats + 1] = r end
+  elseif quest then
+    for _, r in ipairs(quest.mats) do mats[#mats + 1] = r end
+  elseif pick.item then
+    mats[1] = { id = pick.item, n = 1 }
+  end
+  local rows, all, cost, unknown, gather = {}, true, 0, 0, 0
+  for _, r in ipairs(mats) do
+    local have = ns:OwnedCount(r.id)
+    if have < r.n then
+      all = false
+      -- (lié quand ramassé : il ne s'achète pas, il se trouve)
+      if r.bound then gather = gather + 1
+      else
+        local unit = ns:AHPrice(r.id) or ns:VendorPrice(r.id)
+        if unit then cost = cost + unit * (r.n - have) else unknown = unknown + 1 end
+      end
+    end
+    rows[#rows + 1] = { id = r.id, n = r.n, have = have, how = r.how, bound = r.bound }
+  end
+  -- (l'or que demande le PNJ de la quête compte dans ce qu'il te manque)
+  if quest and quest.gold > 0 and not all then cost = cost + quest.gold end
+  return { rows = rows, all = all, cost = cost, unknown = unknown, gather = gather, quest = quest }
+end
+-- Bouton « tout dans mes courses » (pages Équipement et « Mes enchantements ») : ajoute, dit ce qui a été fait, ouvre la liste
+function ns:EnchantsShop()
+  local n, total, skipped = self:EnchantsToCraftList()
+  total, skipped = total or 0, skipped or 0
+  -- (arcanums, éperons, insignes : une quête ou un objet, pas une recette ; rien à mettre en courses)
+  local rest = skipped > 0 and string.format(ns.FrEn(" %d autre(s) : une quête ou un objet, à voir sur la pièce.", " %d other(s): a quest or an item, see the piece."), skipped) or ""
+  if total == 0 then
+    ns.Notice(ns.FrEn("Ces enchantements viennent d'une quête ou d'un objet : clique la pièce pour la démarche.", "These enchants come from a quest or an item: click the piece for the steps."))
+    return
+  end
+  ns.Notice((n > 0 and string.format(ns.FrEn("%d enchantement(s) ajouté(s) à ta liste de courses.", "%d enchant(s) added to your shopping list."), n)
+    or ns.FrEn("Tout est déjà dans ta liste de courses.", "Everything is already in your shopping list.")) .. rest)
+  -- (onglet de l'hôtel des ventes éteint : la liste s'ouvre dans la fenêtre)
+  if not (ns:IsAHOpen() and ns.AHShowCraftList and ns.AHShowCraftList()) and ns.OpenCraftList then ns:OpenCraftList() end
+end
 -- Tous les enchantements conseillés qui manquent, dans la liste de courses ; rend combien de recettes ont été ajoutées
 function ns:EnchantsToCraftList()
   local want, skipped = {}, 0
