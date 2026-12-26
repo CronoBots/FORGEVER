@@ -238,6 +238,7 @@ end
 ---------------------------------------------------------------------------
 local taxi = { node = {}, name = {}, pos = {}, memo = {} } -- carte des vols ouverte : par case (slot)
 local draw -- (repères de la carte, plus bas)
+local viewZone -- (carte d'OpenMap : la zone dont les repères sont montrés)
 local function flightBook()
   local c = ns.ConfortChar()
   if type(c.vols) ~= "table" then c.vols = { known = {}, seen = {} } end
@@ -389,7 +390,9 @@ local function pinLevel()
     end
   end
   local n = explored and explored:GetFrameLevel()
-  return math.min((ns.isNum(n) and n > 0 and n or 2002) + 15, 9000)
+  -- (carte d'OpenMap à l'écran : au-dessus de son dessin — CarteOpenMap.lua)
+  local top = ns.MapBridge and ns.MapBridge.top()
+  return math.min(math.max((ns.isNum(n) and n > 0 and n or 2002) + 15, top and top + 1 or 0), 9000)
 end
 ns.MapPinLevel = pinLevel -- (points de la guilde aussi, GuildMap.lua)
 local CLICK = { entree = true, quai = true, passage = true, service = true, livre = true }
@@ -634,6 +637,24 @@ function draw()
     holder:SetAllPoints(canvas)
   end
   local list, continent = entries(map)
+  -- Carte d'OpenMap à l'écran (« Quêtes et lieux utiles », 26/12/2026) : la carte du jeu dessous n'est plus la zone.
+  -- Les repères de la zone au centre de sa vue et de celle où tu es, posés à leur place sur sa carte.
+  local bridge = ns.MapBridge
+  if bridge and bridge.on() then
+    local zones, seen = {}, { [map] = true }
+    local okH, here = pcall(function() return C_Map.GetBestMapForUnit("player") end)
+    for _, m in ipairs({ bridge.viewMap() or false, okH and here or false }) do
+      if ns.isNum(m) and not seen[m] then seen[m] = true; zones[#zones + 1] = m end
+    end
+    viewZone = zones[1]
+    -- (ceux de la carte hôte restent : un continent montré par le jeu garde ses repères de continent)
+    for _, m in ipairs(zones) do
+      for _, e in ipairs((entries(m))) do
+        local x, y = bridge.place(m, e.x, e.y, map)
+        if x and y then e.x, e.y = x, y; list[#list + 1] = e end
+      end
+    end
+  else viewZone = nil end
   local level = pinLevel()
   local ux, uy = ns.UserPinOn(map)
   shown = list
@@ -746,6 +767,11 @@ local function hookMap()
   WorldMapFrame:HookScript("OnHide", function() if button and button:IsShown() and ns._CloseChoiceMenu then ns._CloseChoiceMenu() end end)
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
+  if ns.MapBridge then
+    ns.MapBridge.onChange(function() draw() end)
+    -- (sa vue glisse : on redessine seulement quand la zone au centre change)
+    ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and ns.MapBridge.viewMap() ~= viewZone then draw() end end)
+  end
 end
 ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransportOther", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter", "lmRepair" }, function(on)
   if on then hookMap() end

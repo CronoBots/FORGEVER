@@ -276,6 +276,7 @@ local function questMaps(id)
   end
   return mapsOf[id]
 end
+ns._QuestMaps = questMaps -- (zones d'objectifs sur la carte d'OpenMap, QuetesCarte.lua)
 function ns.QuestObjectiveSpot(id)
   id = tonumber(id)
   local maps = id and questMaps(id)

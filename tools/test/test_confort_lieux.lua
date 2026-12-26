@@ -486,6 +486,48 @@ local port = find("vol", function(v) return v[1] == 80 end); port._scripts.OnEnt
 check("client anglais : noms anglais", TIP[1] == "Ratchet", TIP[1]); ns.LANG = "fr"
 
 -- Tout coupé : plus rien ne travaille
+-- Carte d'OpenMap à l'écran (« Quêtes et lieux utiles », 26/12/2026) : la carte du jeu dessous n'est plus la zone ;
+-- les repères de la zone au centre de sa vue se posent à leur place sur sa carte, au-dessus de son dessin
+do
+  go(1413)
+  local plain = { entree = count("entree"), vol = count("vol") }
+  local centre, heard = 1413, {}
+  OpenMapAPI = {
+    IsStitched = function() return true end,
+    GetView = function() return 0.5, 0.5, 4 end,
+    MapAt = function() return centre end,
+    WorldFromMap = function(m, x, y) if m == 1413 or m == 1411 then return x / 2, y / 2 end end,
+    MapFromWorld = function(m, u, v) return u + 1, v end,
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function(owner, event, fn) heard[#heard + 1] = { event, fn } end,
+  }
+  local keepHere = C_Map.GetBestMapForUnit
+  C_Map.GetBestMapForUnit = function() return 99998 end
+  go(99999) -- (la carte hôte : ni les Tarides ni une carte connue)
+  check("carte d'OpenMap : les repères de la zone au centre de la vue", count("entree") == plain.entree and count("vol") == plain.vol and plain.entree == 3, count("entree") .. " / " .. count("vol"))
+  local e718, en = find("entree", function(d) return d[4] == 718 end)
+  check("… à la place convertie", e718 and en.x > 1 and en.x < 1.5 and en.y > 0 and en.y < 0.5, en and en.x)
+  check("… au-dessus du dessin de sa carte", e718 and e718._level >= 5001, e718 and e718._level)
+  local views = 0
+  for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then views = views + 1 end end
+  check("… abonné à sa vue et à son changement de carte", views == 1 and #heard >= 2, #heard)
+  centre = 1411
+  for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then h[2]() end end
+  check("sa vue glisse vers Durotar : les repères de Durotar", count() >= 1 and not find("entree", function(d) return d[4] == 718 end), count())
+  C_Map.GetBestMapForUnit = function() return 1413 end
+  go(99999)
+  check("la zone où tu es s'ajoute à celle du centre", find("entree", function(d) return d[4] == 718 end) ~= nil)
+  centre = 1440 -- (une zone hors de son monde : rien de plus, pas d'erreur)
+  C_Map.GetBestMapForUnit = function() return 99998 end
+  check("zone hors de son monde : aucun repère, pas d'erreur", pcall(go, 99999) and count() == 0, count())
+  OpenMapAPI.MapAt = function() error("changé") end
+  check("interface d'OpenMap qui échoue : pas d'erreur", pcall(go, 99999))
+  OpenMapAPI = nil
+  C_Map.GetBestMapForUnit = keepHere
+  go(1413)
+  check("sans OpenMap : comme avant", count("entree") == plain.entree and find("vol")._level < 5000)
+end
+
 for _, g in ipairs(ns.CONFORT_ROWS) do for _, r in ipairs(g.rows) do if not r.kind and not r.opt and not r.cvar then ns:SetConfort(r.key, false) end end end
 go(1413)
 check("tout coupé : carte vide, aucune vérification", count() == 0 and T.windows().tick == nil and not btn:IsShown())

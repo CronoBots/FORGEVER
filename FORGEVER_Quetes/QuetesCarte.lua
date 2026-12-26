@@ -173,11 +173,36 @@ local function draw()
   layer:Show()
   local width = mapWidth(shown)
   areasShown = ns.QuestAreas(shown)
+  for _, a in ipairs(areasShown) do a.span = width and a.r > 0 and (a.r / width) or 0 end
+  -- Carte d'OpenMap à l'écran (« Quêtes et lieux utiles », 26/12/2026) : la carte du jeu dessous n'est plus la zone.
+  -- Les zones d'objectifs de toutes les cartes où tes quêtes se passent, posées à leur place sur sa carte.
+  local bridge = ns.MapBridge
+  if bridge and bridge.on() and ns._QuestMaps then
+    local seen = { [shown] = true }
+    for _, quest in ipairs(logQuests()) do
+      for _, m in ipairs(ns._QuestMaps(quest.q) or {}) do
+        if not seen[m] then
+          seen[m] = true
+          local wm = mapWidth(m)
+          for _, a in ipairs(ns.QuestAreas(m)) do
+            local x, y = bridge.place(m, a.x, a.y, shown)
+            if x and y and #areasShown < MAX_AREAS then
+              -- (le rayon suit : un point à un rayon de là, converti lui aussi)
+              local span = wm and a.r > 0 and (a.r / wm) or 0
+              local x2 = span > 0 and bridge.place(m, a.x + span, a.y, shown)
+              a.x, a.y, a.span = x, y, x2 and math.abs(x2 - x) or 0
+              areasShown[#areasShown + 1] = a
+            end
+          end
+        end
+      end
+    end
+  end
   for i, a in ipairs(areasShown) do
     local p = pin(i)
     local look = LOOK[a.kind]
     p.area, p.under = a, nil
-    p.span = width and a.r > 0 and (a.r / width) or 0
+    p.span = a.span or 0
     p.zone:SetVertexColor(look[1], look[2], look[3], 0.22)
     if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(look[4]) then p.icon:SetAtlas(look[4]) else p.icon:SetTexture(look[5]) end
     p:Show()
@@ -201,6 +226,7 @@ local hooked = false
 local function hook()
   if hooked or not (WorldMapFrame and WorldMapFrame.HookScript) then return end
   hooked = true
+  if ns.MapBridge then ns.MapBridge.onChange(function() draw() end) end
   WorldMapFrame:HookScript("OnShow", function() draw() end)
   if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end) end
   if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() layout() end) end

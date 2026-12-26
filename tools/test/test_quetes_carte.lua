@@ -48,6 +48,38 @@ OBJ[788][1].finished = false
 WATCHED[788] = nil; ns:SetConfort("questAreasTracked", true); RunTimers()
 check("quête pas suivie : cachée", #ns.QuestAreas(MAP) == 0)
 WATCHED[788] = 0; check("quête suivie : montrée", #ns.QuestAreas(MAP) > 0)
+-- Carte d'OpenMap à l'écran (« Quêtes et lieux utiles », 26/12/2026) : la carte du jeu dessous n'est plus la zone ;
+-- les zones d'objectifs de toutes les cartes où tes quêtes se passent se posent à leur place sur sa carte
+do
+  local plain = #ns.QuestAreas(MAP)
+  ns._QuestAreasDraw()
+  local zone = MAP
+  local a0 = ns._QuestAreasPins[1].area
+  local x0, y0, span0 = a0.x, a0.y, ns._QuestAreasPins[1].span
+  OpenMapAPI = {
+    IsStitched = function() return true end,
+    WorldFromMap = function(m, x, y) if m == zone then return x / 2, y / 2 end end,
+    MapFromWorld = function(m, u, v) return u + 1, v - 0.25 end,
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function() end,
+  }
+  MAP = 99999 -- (la carte hôte)
+  ns._QuestAreasDraw()
+  check("carte d'OpenMap : les zones de la quête sont dessinées", plain > 0 and shownPins() == plain, shownPins())
+  local p = ns._QuestAreasPins[1]
+  check("… à la place convertie", math.abs(p.area.x - (x0 / 2 + 1)) < 1e-6 and math.abs(p.area.y - (y0 / 2 - 0.25)) < 1e-6, p.area.x)
+  check("… le rayon suit l'échelle de sa carte", span0 == 0 and p.span == 0 or math.abs(p.span - span0 / 2) < 1e-6, tostring(p.span) .. " / " .. tostring(span0))
+  check("… le survol cite toujours la quête", p.under and p.under[1].text == "Tigre tué : 2/5")
+  OpenMapAPI.WorldFromMap = function() error("changé") end
+  check("interface d'OpenMap qui échoue : rien, pas d'erreur", pcall(ns._QuestAreasDraw) and shownPins() == 0, shownPins())
+  OpenMapAPI.IsStitched = function() return false end
+  ns._QuestAreasDraw()
+  check("sa carte pas à l'écran, autre carte du jeu : rien", shownPins() == 0)
+  OpenMapAPI = nil
+  MAP = zone
+  ns._QuestAreasDraw()
+  check("sans OpenMap : comme avant", shownPins() == plain and math.abs(ns._QuestAreasPins[1].area.x - x0) < 1e-9)
+end
 -- Autre carte : rien de cette quête
 MAP = 1412; check("autre carte : rien", #ns.QuestAreas(MAP) == 0)
 print(fails == 0 and "OK objectifs sur la carte" or ("ÉCHEC " .. fails))

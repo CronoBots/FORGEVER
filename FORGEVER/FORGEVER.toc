@@ -120,6 +120,7 @@ ConfortCoupDeGrace.lua
 LieuxData.lua
 ServicesData.lua
 Services.lua
+CarteOpenMap.lua
 ConfortLieux.lua
 RecoltesData.lua
 Recoltes.lua

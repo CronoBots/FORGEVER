@@ -33,5 +33,4 @@ ReputationsData.lua
 ReputationsGuideData.lua
 ReputationsOuData.lua
 HubReputations.lua
-CarteOpenMap.lua
 ReputationSuivie.lua

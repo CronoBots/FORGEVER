@@ -111,7 +111,11 @@ do
   check("… le « ! » seul, sans ombre dessous", rawget(mine2, "rim") == nil and rawget(mine2, "icon") ~= nil)
   local redrawn = 0
   B.onChange(function() redrawn = redrawn + 1 end)
-  check("… prévenu quand sa carte prend ou rend la place", #heard == 1 and heard[1][1] == "OpenMap_StitchedChanged" and (function() heard[1][2](); return redrawn == 1 end)())
+  check("… prévenu quand sa carte prend ou rend la place", (function()
+    local n = 0
+    for _, h in ipairs(heard) do if h[1] == "OpenMap_StitchedChanged" then h[2](); n = n + 1 end end
+    return n >= 1 and redrawn == 1
+  end)())
   stitched = false
   ns._RepWatchDrawMap()
   n = 0
