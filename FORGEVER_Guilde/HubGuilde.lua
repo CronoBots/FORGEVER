@@ -445,7 +445,7 @@ GUILD_TABS.overview = function()
     local n = byClass[c]
     local share = n / math.max(1, classTotal) * 100
     list[#list + 1] = { key = "ov:class:" .. c, title = className(c), titleColor = classColor(c), icon = classIcon(c), quality = 1,
-      sub = (onClass[c] or 0) > 0 and (onClass[c] .. " en ligne") or "", right = tostring(n), right2 = string.format("%.0f %%", share),
+      sub = (onClass[c] or 0) > 0 and (onClass[c] .. " en ligne") or "personne en ligne", right = tostring(n), right2 = string.format("%.0f %%", share),
       pct = share, barColor = classColor(c),
       onClick = function() showMembers({ class = c }) end, tip = "Clic : voir ces membres" }
   end

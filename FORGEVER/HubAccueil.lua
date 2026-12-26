@@ -15,6 +15,14 @@ ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
+-- Le nom d'un objet sur l'accueil ; celui que le jeu n'a pas encore donné est noté, pour refaire la carte à son arrivée
+ns._homeWait = {}
+local function homeName(id)
+  local nm, _, link = itemName(id)
+  if id and not link then ns._homeWait[id] = true end
+  return nm
+end
+
 local GAP = 14 -- entre deux cartes
 local PADC = 16 -- marge intérieure d'une carte
 local HERO_W, HEAD_H, CARD_H, COLS = 320, 48, 96, 3 -- (personnage : 320, 390 le 22/12/2026, 460 avec le parcours du jour, 320 de nouveau avec le tableau de bord du 26/12/2026 : « plus petit »)
@@ -69,7 +77,7 @@ local function gainedRows(add)
     end
     if n > 0 then
       add({ key = "todo:pvp", short = ns.FrEn("Récompense", "Reward"), n = n, title = ns.N(n, ns.FrEn("récompense JcJ à prendre", "PvP reward to claim"), ns.FrEn("récompenses JcJ à prendre", "PvP rewards to claim")), icon = "INV_BannerPVP_01",
-        sub = itemName(first) or "", right = "Voir", rightColor = "accent", onClick = function() ns._ShopOpen("goal") end })
+        sub = homeName(first) or "", right = "Voir", rightColor = "accent", onClick = function() ns._ShopOpen("goal") end })
     end
   end
   if ns.PageOn("crates") and ns.CrateList then
@@ -687,7 +695,7 @@ local function homeStats()
       for slot = 1, 16 do if slot ~= 4 and not worn[slot] then bare = true end end
       local lines = {}
       for i = 1, math.min(3, #rows) do
-        local nm = try(function() return itemName(rows[i].id) end)
+        local nm = try(function() return homeName(rows[i].id) end)
         if ns.isStr(nm) and nm ~= "" then lines[#lines + 1] = { nm, rows[i].right, GOOD } end
       end
       add({ key = "stat:upgrades", lines = lines, page = "upgrades", icon = "Spell_ChargePositive", label = ns.FrEn("Améliorations", "Upgrades"), value = tostring(total),
@@ -959,8 +967,21 @@ local function layStats(v, list, x, y, w, h)
   return n, rows * th + (rows - 1) * GAP
 end
 
--- Noms d'objets arrivés du serveur (ns:RefreshHubItems) : le tableau de bord n'en affiche plus, rien à reprendre
-function ns._HomeRefill() end
+-- Noms d'objets arrivés du serveur (ns:RefreshHubItems) : une carte écrite avec un nom d'attente (celui de la base,
+-- parfois en anglais) est refaite dès que le jeu donne le vrai. Vu en capture le 26/12 : « Gloomrunner's Ring » sur
+-- l'accueil, « Anneau de tristecourse » partout ailleurs.
+function ns._HomeRefill()
+  if hub.page ~= "home" or not next(ns._homeWait) then return end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not GetInfo then return end
+  for id in pairs(ns._homeWait) do
+    local ok, name = pcall(GetInfo, id)
+    if ok and ns.isStr(name) then
+      for k in pairs(ns._homeWait) do ns._homeWait[k] = nil end
+      return ns:RefreshHubSoon("home")
+    end
+  end
+end
 
 ---------------------------------------------------------------------------
 -- La page

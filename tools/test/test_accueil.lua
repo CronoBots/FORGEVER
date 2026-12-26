@@ -217,5 +217,25 @@ if EN then
   add(v.hero.sub); add(v.hero.pctSub); add(v.hero.act.text)
   print(table.concat(t, " | "))
 end
+-- Un nom que le jeu n'a pas encore donné : la carte s'écrit avec celui de la base, et se refait quand le vrai arrive
+-- (capture du 26/12 : « Gloomrunner's Ring » sur l'accueil, en français partout ailleurs)
+do
+  ns:ShowHub("home"); RunTimers()
+  local up
+  for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:upgrades" then up = d end end
+  check("nom en attente : la carte note l'objet", up and next(ns._homeWait) ~= nil)
+  local soon, keepSoon, keepInfo = nil, ns.RefreshHubSoon, C_Item.GetItemInfo
+  ns.RefreshHubSoon = function(_, page) soon = page end
+  ns._HomeRefill()
+  check("toujours pas de nom : rien n'est refait", soon == nil)
+  C_Item.GetItemInfo = function(id) return "Anneau de tristecourse", "|Hitem:" .. id .. "|h[x]|h", 3 end
+  ns:ShowHub("gear"); ns._HomeRefill()
+  check("autre page ouverte : l'accueil n'est pas refait", soon == nil)
+  hub.page = "home"; ns._HomeRefill()
+  check("le nom arrive : l'accueil est refait, une seule fois", soon == "home" and next(ns._homeWait) == nil)
+  soon = nil; ns._HomeRefill()
+  check("plus rien en attente : rien n'est refait", soon == nil)
+  ns.RefreshHubSoon, C_Item.GetItemInfo = keepSoon, keepInfo
+end
 if fails > 0 then print("LUA ERROR " .. fails) os.exit(1) end
 print("ACCUEIL OK")

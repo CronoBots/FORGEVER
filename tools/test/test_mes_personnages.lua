@@ -62,7 +62,7 @@ check("les recharges des autres joueurs n'y sont pas", ns._HeroFrame.stats[3].va
 
 -- Un raid jamais lu ne se dit pas libre
 ns.db.saves[MAGE] = nil; ns:ShowHub("chars")
-check("raids pas encore lus : « ? »", find("char:" .. MAGE).ch.facts[1][2] == "?")
+check("raids pas encore lus : dit en clair, pas « ? »", find("char:" .. MAGE).ch.facts[1][2] == "pas encore lus")
 
 -- Détail coupé et rien de gardé : la page le propose
 ns:SetConfort("charDetail", false); ns.db.charMore[ns.charKey] = nil

@@ -2666,8 +2666,8 @@ PAGE_FUNCS.chars = function()
     if v.level >= 60 then
       local known = false
       for _, r in ipairs(v.raids) do if r.st ~= "unknown" then known = true end end
-      first = { ns.FrEn("Raids de la semaine", "Raids this week"), known and string.format(ns.FrEn("%d fait sur %d", "%d done of %d"), v.raidDone, #v.raids) or "?", v.raidTodo > 0 and { 1, 0.82, 0.3 } or nil }
-    else first = { ns.FrEn("Expérience", "Experience"), xp and (math.floor(xp * 100) .. " %") or "?" } end
+      first = { ns.FrEn("Raids de la semaine", "Raids this week"), known and string.format(ns.FrEn("%d fait sur %d", "%d done of %d"), v.raidDone, #v.raids) or ns.FrEn("pas encore lus", "not read yet"), v.raidTodo > 0 and { 1, 0.82, 0.3 } or nil }
+    else first = { ns.FrEn("Expérience", "Experience"), xp and (math.floor(xp * 100) .. " %") or ns.FrEn("pas encore lue", "not read yet") } end
     local spec = ns.SpecOnly(c.spec)
     local where = v.me and ns.FrEn("En jeu", "Playing now") or ns.AgoText(v.seen)
     if m and m.zone then where = m.zone .. (v.me and "" or " · " .. where) end

@@ -302,7 +302,7 @@ local function fill(f)
   local others = 0
   for _, m in ipairs(on) do if not m.me then others = others + 1 end end
   f.empty:SetText(others == 0 and "Personne d'autre de la guilde en ligne sur cette carte." or "")
-  hub.pageSub:SetText((others > 0 and (others .. (others > 1 and " membres sur cette carte. " or " membre sur cette carte. ")) or "")
+  hub.pageSub:SetText((others > 0 and (others .. (others > 1 and " autres membres sur cette carte. " or " autre membre sur cette carte. ")) or "")
     .. "Survol : où ; clic : sa fiche.")
 end
 ns._GuildMapRedraw = function()
