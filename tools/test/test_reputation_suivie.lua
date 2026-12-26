@@ -139,6 +139,34 @@ do
   ns.RepWatch(81)
 end
 
+-- 8 bis) la barre de réputation du jeu : dite sur la ligne de la faction, un clic l'y met, un autre l'enlève
+do
+  local bar, calls = 0, {}
+  C_Reputation = C_Reputation or {}
+  local keepG, keepS = C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID
+  C_Reputation.GetWatchedFactionData = function() return bar ~= 0 and { factionID = bar } or nil end
+  C_Reputation.SetWatchedFactionByID = function(id) calls[#calls + 1] = id; bar = id end
+  S.open, S.quests = 81, nil
+  ns:ShowHub("reps"); RunTimers()
+  local b = row("repb:81")
+  check("barre du jeu : la ligne, avec « Afficher » tant qu'elle n'est pas sur cette faction", b and b.title == "Barre de réputation du jeu" and b.right2 == "Afficher", b and b.title)
+  b.onClick(); RunTimers(); ns:ShowHub("reps"); RunTimers()
+  b = row("repb:81")
+  check("un clic : le jeu reçoit la faction, la ligne passe à « Affichée »", calls[1] == 81 and ns._RepBar() == 81 and b.right2 == "Affichée" and b.title:find("^● ") ~= nil, calls[1])
+  bar = 76; ns:ShowHub("reps"); RunTimers()
+  check("barre mise sur une autre faction dans le jeu : la ligne le voit", row("repb:81").right2 == "Afficher")
+  bar = 81; ns:ShowHub("reps"); RunTimers()
+  row("repb:81").onClick(); RunTimers()
+  check("second clic : la barre est retirée", calls[#calls] == 0 and ns._RepBar() == 0, calls[#calls])
+  C_Reputation.SetWatchedFactionByID = function() error("refusé") end
+  ns:ShowHub("reps"); RunTimers()
+  check("jeu qui refuse : pas d'erreur", pcall(row("repb:81").onClick))
+  C_Reputation.SetWatchedFactionByID = nil
+  ns:ShowHub("reps"); RunTimers()
+  check("jeu sans ce réglage : pas de ligne", row("repb:81") == nil)
+  C_Reputation.GetWatchedFactionData, C_Reputation.SetWatchedFactionByID = keepG, keepS
+end
+
 -- 9) lectures refusées par le jeu : aucune erreur
 C_NamePlate.GetNamePlateForUnit = function() error("refusé") end
 UnitGUID = function() error("refusé") end

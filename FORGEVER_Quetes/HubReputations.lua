@@ -319,7 +319,39 @@ local function repGivers(fid)
 end
 ns._RepGivers = repGivers
 
+-- La barre de réputation du jeu, à côté de la barre d'expérience (26/12/2026, capture de la fenêtre Réputation du
+-- jeu : « il faut pouvoir activer/désactiver ceci de mon addon »). C'est le réglage du jeu lui-même, une faction à la
+-- fois : la ligne dit s'il est sur cette faction, un clic l'y met ou l'enlève.
+local function watchedBar()
+  local fn = C_Reputation and C_Reputation.GetWatchedFactionData
+  if type(fn) ~= "function" then return nil end
+  local ok, d = pcall(fn)
+  return ok and type(d) == "table" and tonumber(d.factionID) or 0
+end
+ns._RepBar = watchedBar -- (tests)
+local function barRow(rows, f)
+  local set = C_Reputation and C_Reputation.SetWatchedFactionByID
+  local now = watchedBar()
+  if type(set) ~= "function" or not now then return end
+  local on = now == f.id
+  rows[#rows + 1] = { key = "repb:" .. f.id, indent = 24, quality = 1, rawTitle = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+    title = (on and "● " or "") .. ns.FrEn("Barre de réputation du jeu", "The game's reputation bar"), titleColor = on and { 1, 0.82, 0.2 } or nil,
+    sub = on and ns.FrEn("Cette réputation est affichée à côté de ta barre d'expérience", "This reputation is shown next to your experience bar")
+      or ns.FrEn("L'afficher à côté de ta barre d'expérience", "Show it next to your experience bar"),
+    right = "", right2 = on and ns.FrEn("Affichée", "Shown") or ns.FrEn("Afficher", "Show"),
+    tip = on and "Clic : retirer la barre de réputation" or "Clic : afficher cette réputation dans la barre du jeu",
+    onClick = function()
+      local ok = pcall(set, on and 0 or f.id)
+      local name = (ns.FactionName and ns.FactionName(f.id)) or f.en or "?"
+      if not ok then ns.Notice(ns.FrEn("Le jeu a refusé de changer la barre de réputation.", "The game refused to change the reputation bar."))
+      elseif on then ns.Notice(ns.FrEn("Barre de réputation retirée.", "Reputation bar removed."))
+      else ns.Notice(string.format(ns.FrEn("%s : affichée dans la barre de réputation du jeu.", "%s: shown in the game's reputation bar."), name)) end
+      ns:RefreshHubSoon("reps")
+    end }
+end
+
 local function guideRows(rows, f, st, cur, max)
+  barRow(rows, f)
   local g = ns.REP_GUIDE and ns.REP_GUIDE[f.id]
   if not g then return end
   local left = toExalted(st, cur, max)
