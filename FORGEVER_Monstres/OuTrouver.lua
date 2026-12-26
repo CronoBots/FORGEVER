@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 ---------------------------------------------------------------------------
 -- FORGEVER — Où trouver un ingrédient (26/12/2026 : « possible de rechercher un ingrédient (exemple "étoffe runique")

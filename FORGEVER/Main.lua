@@ -737,7 +737,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
     ns:ShowRolls()
   elseif cmd == "crane" or cmd == "crâne" or cmd == "skull" then -- (ConfortCrane.lua)
-    ns.SkullCommand(rest)
+    if ns.SkullCommand then ns.SkullCommand(rest) else ns.Print(ns.FrEn("Cette commande fait partie du module Monstres, qui est coupé (Réglages › Ce que tu utilises).", "This command belongs to the Monsters module, which is off (Settings › What you use).")) end
   elseif cmd == "repas" or cmd == "manger" or cmd == "food" then -- (ConfortRepas.lua)
     ns.FoodMenu()
   elseif cmd == "bis" then -- (module FORGEVER_Bis)

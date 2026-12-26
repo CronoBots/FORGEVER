@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 -- Macro du crâne (23/12/2026 : « un filtre sur un/des monstres quand on est dans une certaine zone pour avoir une macro qui
 -- cible ce monstre et qui lui met un crâne sur la tête »). Tu choisis des monstres zone par zone ; une macro du compte,

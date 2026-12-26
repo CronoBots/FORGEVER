@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 -- Monstres de chaque zone du monde, pour la page « Monstres à marquer ». Généré par tools/gen_monstres_zone.py,
 -- ne pas modifier à la main. Source : QuestieDB (données WoW Forever, révision 5a68449a377a), licence GPL-3.0 (voir NOTICE.md).

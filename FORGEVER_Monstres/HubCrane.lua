@@ -1,6 +1,6 @@
 -- FORGEVER — page « Monstres à marquer » (Progression) : pour chaque zone, les monstres que la macro du crâne cible et marque,
 -- du premier choix au dernier. Un clic sur un monstre ouvre ce qu'on peut faire avec. Macro : ConfortCrane.lua.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end

@@ -1,7 +1,7 @@
 -- FORGEVER — page « Où trouver » (Métiers) : tu tapes le nom d'un ingrédient dans la recherche, la page dit où le
 -- récupérer le plus facilement — d'abord le plus simple (marchand, pêche, récolte, dépeçage), puis les meilleures zones
 -- où le ramasser sur des monstres ordinaires, puis son prix à l'hôtel des ventes. Données et calculs : OuTrouver.lua.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end

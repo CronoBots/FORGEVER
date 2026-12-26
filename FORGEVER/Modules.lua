@@ -54,6 +54,7 @@ ns.MODULES = {
   { name = "FORGEVER_Sacs", label = "Sacs", desc = "Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, la fenêtre « Tes objets »." },
   { name = "FORGEVER_Bis", label = "BiS", desc = "Le meilleur équipement de chaque classe et de chaque spé, en tableau : avant raid, avec le raid, en JcJ et pendant la montée en niveau." },
   { name = "FORGEVER_Rares", label = "Rares", desc = "Les monstres rares de chaque zone et leur butin, une alerte quand l'un d'eux est proche, les coffres sur la carte." },
+  { name = "FORGEVER_Monstres", label = "Monstres", desc = "Les monstres à marquer de chaque zone, leurs rondes sur la carte et la minicarte, et où trouver un ingrédient." },
   { name = "FORGEVER_Familiers", label = "Familiers", desc = "Pour les chasseurs : familles, techniques à apprendre, bêtes à apprivoiser, repas du familier." },
 }
 local function who() return UnitName and UnitName("player") or nil end

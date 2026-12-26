@@ -112,14 +112,14 @@ Copyright (c) 2026 Vincent (CronoBots).
   (« de la chouette »…) lus dans les tables du client WoW Forever sur [wago.tools](https://wago.tools) (ItemXBonusTree,
   ItemBonusTreeNode, ItemBonus, ItemNameDescription, RandPropPoints) ; valeurs contrôlées sur les infobulles de
   [Wowhead Forever](https://www.wowhead.com/forever). Généré par tools/gen_variantes.py.
-- Monstres de chaque zone (`MonstresZoneData.lua`, page « Monstres à marquer ») : noms anglais et français, niveaux et
+- Monstres de chaque zone (`FORGEVER_Monstres/MonstresZoneData.lua`, page « Monstres à marquer ») : noms anglais et français, niveaux et
   rang tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, GPL-3) ; qui peut être attaqué
   d'après la table des camps du jeu (wago.tools) ; l'apparence de chaque monstre (son portrait) vient de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3). Généré par `tools/gen_monstres_zone.py`.
-- Rondes des monstres qui patrouillent (`TrajetsData.lua`, tracées sur la carte à la demande) : points de passage de
+- Rondes des monstres qui patrouillent (`FORGEVER_Monstres/TrajetsData.lua`, tracées sur la carte à la demande) : points de passage de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic), posés sur les cartes du
   jeu avec la table UiMapAssignment (wago.tools). Généré par `tools/gen_trajets.py`.
-- Où trouver un ingrédient (`OuTrouverData.lua`, page « Où trouver ») : taux de butin et lieux des monstres de
+- Où trouver un ingrédient (`FORGEVER_Monstres/OuTrouverData.lua`, page « Où trouver ») : taux de butin et lieux des monstres de
   [classic-db de cMaNGOS](https://github.com/cmangos/classic-db) (GPL-3, valeurs de Classic) ; noms des objets de la
   table ItemSparse du client (wago.tools). Généré par `tools/gen_ou_trouver.py`.
 - **Rotation des bijoux (ConfortBijoux.lua)** : l'idée d'une liste de priorité qui change de bijou hors combat vient de

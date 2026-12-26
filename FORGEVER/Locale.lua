@@ -2773,6 +2773,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Les moins chères pour ta réputation"] = "Cheapest for your reputation",
   ["Les moins chères à remplir"] = "Cheapest to fill",
   ["Les monstres rares de chaque zone et leur butin, une alerte quand l'un d'eux est proche, les coffres sur la carte."] = "The rare monsters of each zone and their loot, an alert when one is near, chests on the map.",
+  ["Les monstres à marquer de chaque zone, leurs rondes sur la carte et la minicarte, et où trouver un ingrédient."] = "Monsters to mark in every zone, their patrol routes on the map and minimap, and where to find an ingredient.",
   ["Les métiers qui s'en servent"] = "Professions that use it",
   ["Les mêmes repères autour de toi, sur la minicarte, en dehors des donjons"] = "The same markers around you on the minimap, outside dungeons",
   ["Les mêmes repères autour de toi, sur la minicarte, en dehors des donjons."] = "The same markers around you on the minimap, outside dungeons.",

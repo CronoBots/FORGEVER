@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 -- Où trouver un ingrédient. Généré par tools/gen_ou_trouver.py : ne pas modifier à la main.
 -- Sources : noms de la table ItemSparse du client (wago.tools) ; butin et lieux des monstres de classic-db de cMaNGOS

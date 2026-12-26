@@ -36,8 +36,8 @@ local function session(off)
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } }, { "Héritage décoché", { FORGEVER_Heritage = true } },
-  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "BiS décoché", { FORGEVER_Bis = true } }, { "Sacs décoché", { FORGEVER_Sacs = true } },
-  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Bis = true, FORGEVER_Sacs = true } } }) do
+  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "Monstres décoché", { FORGEVER_Monstres = true } }, { "BiS décoché", { FORGEVER_Bis = true } }, { "Sacs décoché", { FORGEVER_Sacs = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Monstres = true, FORGEVER_Bis = true, FORGEVER_Sacs = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
@@ -57,6 +57,9 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n.ShowItemReview ~= nil) == not off.FORGEVER_Sacs)
   check(case[1] .. " : la page Banque range avec les mêmes rubriques, module Sacs ou non", n.BagSectionOf ~= nil and n.BagRules ~= nil
     and n.BagSectionOf(6948, "Pierre de foyer", 1) == "hearth" and #n._BagSections() >= 10)
+  check(case[1] .. " : monstres (à marquer, rondes, où trouver) là seulement avec leur module", (n.ZoneMobs ~= nil) == not off.FORGEVER_Monstres
+    and (n.PathToggle ~= nil) == not off.FORGEVER_Monstres and (n.FindZones ~= nil) == not off.FORGEVER_Monstres
+    and (n.PageOn("skull") == true) == not off.FORGEVER_Monstres and (n.PageOn("find") == true) == not off.FORGEVER_Monstres)
   check(case[1] .. " : rares (page, alerte) là seulement avec leur module", (n.RareList ~= nil) == not off.FORGEVER_Rares and (n.ConfortRow("rareAlert") ~= nil) == not off.FORGEVER_Rares)
   -- Réglages › Ce que tu utilises : chaque module, coché s'il est chargé ; bouton Guilde de la minimap avec son module
   local rowsOk = true

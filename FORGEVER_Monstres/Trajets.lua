@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 ---------------------------------------------------------------------------
 -- FORGEVER — Trajets : la ronde d'un monstre qui patrouille, tracée sur la carte du monde et la minicarte à la demande (26/12/2026 :

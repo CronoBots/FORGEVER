@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: FORGEVER : Monsters
+## Title-frFR: FORGEVER : Monstres
+## Notes: Monsters to mark in every zone, their patrol routes on the map and minimap, and where to find an ingredient.
+## Notes-frFR: Les monstres à marquer de chaque zone, leurs rondes sur la carte et la minicarte, et où trouver un ingrédient.
+## Author: Drakotan Hurlesang
+## Version: 3.14.0
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Lien.lua
+MonstresZoneData.lua
+ConfortCrane.lua
+TrajetsData.lua
+Trajets.lua
+OuTrouverData.lua
+OuTrouver.lua
+HubCrane.lua
+HubOuTrouver.lua

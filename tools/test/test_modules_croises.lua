@@ -65,7 +65,8 @@ for _, m in ipairs(FORGEVER_MODULES) do M[#M + 1] = m end
 table.sort(M)
 -- Les paires de modules qui se parlent (relevé du 26/12/2026 : tools/… xref) ; les autres paires : TOUTES_LES_PAIRES=1
 local LINKED = { ["FORGEVER_Bis+FORGEVER_JcJ"] = true, ["FORGEVER_Heritage+FORGEVER_Quetes"] = true, ["FORGEVER_Guilde+FORGEVER_JcJ"] = true,
-  ["FORGEVER_Familiers+FORGEVER_Rares"] = true, ["FORGEVER_Guilde+FORGEVER_HautsFaits"] = true, ["FORGEVER_HV+FORGEVER_Sacs"] = true }
+  ["FORGEVER_Familiers+FORGEVER_Rares"] = true, ["FORGEVER_Guilde+FORGEVER_HautsFaits"] = true, ["FORGEVER_HV+FORGEVER_Sacs"] = true,
+  ["FORGEVER_Monstres+FORGEVER_Rares"] = true }
 local cases = { { "tous cochés", nil } }
 for i, a in ipairs(M) do
   cases[#cases + 1] = { a:gsub("FORGEVER_", "") .. " coupé", { [a] = true } }

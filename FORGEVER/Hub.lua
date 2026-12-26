@@ -351,7 +351,7 @@ function HX.pathOf(key)
   return a == b and a or a .. " › " .. b
 end
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
-HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", bis = "FORGEVER_Bis", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes",
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", skull = "FORGEVER_Monstres", find = "FORGEVER_Monstres", bis = "FORGEVER_Bis", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes",
   reps = "FORGEVER_Quetes" } -- (réputations : rangées avec les quêtes le 26/12/2026, « il faut grouper le module quête et réputation »)
 function HX.moduleOff(key)
   local m = HX.PAGE_MODULE[key]

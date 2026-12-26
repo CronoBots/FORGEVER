@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)
 
 -- Rondes des monstres qui patrouillent. Généré par tools/gen_trajets.py : ne pas modifier à la main.
 -- Source : classic-db de cMaNGOS (GPL-3.0, github.com/cmangos/classic-db : valeurs de Classic), voir NOTICE.md.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/MonstresZoneData.lua : les monstres de chaque zone du monde (nom anglais et français, niveaux, élite ou
+"""Génère FORGEVER_Monstres/MonstresZoneData.lua : les monstres de chaque zone du monde (nom anglais et français, niveaux, élite ou
 rare), pour la page « Monstres à marquer » (HubCrane.lua).
 
 Usage : python -X utf8 tools/gen_monstres_zone.py <dossier QuestieDB> <dossier des CSV du client> <classic-db de cMaNGOS .sql.gz>
@@ -119,7 +119,7 @@ for i in sorted(set(N) | set(B) | set(F) | set(T)):
             stat["nom français"] += bool(fr)
 
 build = open(os.path.join(root, "COMMIT.txt"), encoding="utf-8").read().split()[0][:12] if os.path.exists(os.path.join(root, "COMMIT.txt")) else "?"
-out = ["local ADDON, ns = ...", "",
+out = ["local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)", "",
        "-- Monstres de chaque zone du monde, pour la page « Monstres à marquer ». Généré par tools/gen_monstres_zone.py,",
        "-- ne pas modifier à la main. Source : QuestieDB (données WoW Forever, révision %s), licence GPL-3.0 (voir NOTICE.md)." % build,
        "-- [carte du jeu] = \"nom anglais|nom français|niveau mini|niveau maxi|e élite · r rare · b boss|numéros du monstre|apparence\" par ligne",
@@ -133,5 +133,5 @@ for mp in sorted(zones):
     lines = ["%s|%s|%d|%d|%s|%s|%s" % (k, v[0], v[1], v[2], v[3], ",".join(map(str, v[4][:4])), face(v[4])) for k, v in sorted(z.items(), key=lambda x: (x[1][1], x[0]))]
     out.append('  [%d] = "%s",' % (mp, esc("\\n".join(lines)).replace("\\\\n", "\\n")))
 out.append("}")
-open(os.path.join(here, "..", "FORGEVER", "MonstresZoneData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+open(os.path.join(here, "..", "FORGEVER_Monstres", "MonstresZoneData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print(len(zones), "zones ;", dict(stat))

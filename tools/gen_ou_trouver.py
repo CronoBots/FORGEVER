@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/OuTrouverData.lua : pour chaque ingrédient, son nom (français et anglais) et les meilleures zones où
+"""Génère FORGEVER_Monstres/OuTrouverData.lua : pour chaque ingrédient, son nom (français et anglais) et les meilleures zones où
 le ramasser sur des monstres ordinaires (page « Où trouver », HubOuTrouver.lua).
 
 Usage : python -X utf8 tools/gen_ou_trouver.py <classic-db de cMaNGOS .sql.gz> <dossier des CSV du client>
@@ -30,7 +30,7 @@ for t in re.findall(r" t = \{ (.*?) \} \}", rd("FORGEVER_Quetes", "ReputationsGu
 
 # Monstres ordinaires de chaque zone : [monstre] -> cartes
 plain, elite = defaultdict(set), set()
-for mp, text in re.findall(r'^  \[(\d+)\] = "(.*)",$', rd("FORGEVER", "MonstresZoneData.lua"), re.M):
+for mp, text in re.findall(r'^  \[(\d+)\] = "(.*)",$', rd("FORGEVER_Monstres", "MonstresZoneData.lua"), re.M):
     for flag, ids in re.findall(r"\|([a-z]*)\|([\d,]+)\|\d*(?:\\n|$)", text):
         if flag in ("", "e"):  # (les élites : seulement pour un objet qu'aucun monstre ordinaire ne donne)
             for i in ids.split(","):
@@ -140,7 +140,7 @@ for r in csv.DictReader(open(os.path.join(client, "Item.csv"), encoding="utf-8")
         family[i] = SUB7.get(s, "other") if c == 7 else "use" if c == 0 else "quest" if c in (12, 15) else "other"
 
 esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"').replace("|", "/").replace("#", "")
-out = ["local ADDON, ns = ...", "",
+out = ["local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)", "",
        "-- Où trouver un ingrédient. Généré par tools/gen_ou_trouver.py : ne pas modifier à la main.",
        "-- Sources : noms de la table ItemSparse du client (wago.tools) ; butin et lieux des monstres de classic-db de cMaNGOS",
        "-- (GPL-3.0, github.com/cmangos/classic-db : valeurs de Classic), voir NOTICE.md.",
@@ -179,5 +179,5 @@ for f in FAMILIES:
     if fams[f]:
         out.append('  { "%s", "%s" },' % (f, ",".join(str(i) for i in fams[f])))
 out.append("}")
-open(os.path.join(here, "..", "FORGEVER", "OuTrouverData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+open(os.path.join(here, "..", "FORGEVER_Monstres", "OuTrouverData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print(dict(stat))

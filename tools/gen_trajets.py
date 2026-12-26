@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/TrajetsData.lua : la ronde des monstres qui patrouillent (ceux des listes de zone et les rares), pour
+"""Génère FORGEVER_Monstres/TrajetsData.lua : la ronde des monstres qui patrouillent (ceux des listes de zone et les rares), pour
 la tracer sur la carte à la demande (Trajets.lua).
 
 Usage : python -X utf8 tools/gen_trajets.py <classic-db de cMaNGOS .sql.gz> <dossier des CSV du client>
@@ -17,7 +17,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 TOL = 0.12      # (en pourcentage de la carte : un point plus près que ça de la ligne saute)
 MAX_PATHS = 12  # (individus tracés au plus par monstre et par carte : au-delà, la carte devient illisible)
 
-zone = open(os.path.join(here, "..", "FORGEVER", "MonstresZoneData.lua"), encoding="utf-8").read()
+zone = open(os.path.join(here, "..", "FORGEVER_Monstres", "MonstresZoneData.lua"), encoding="utf-8").read()
 maps_of = defaultdict(set)  # monstre -> cartes où il est listé
 for mp, text in re.findall(r'^  \[(\d+)\] = "(.*)",$', zone, re.M):
     for ids in re.findall(r"\|([\d,]+)\|\d*(?:\\n|$)", text):
@@ -139,7 +139,7 @@ for guid, (entry, cont, sx, sy) in sorted(cre.items()):
     if s and s not in paths[entry][mp]:
         paths[entry][mp].append(s)
 
-out = ["local ADDON, ns = ...", "",
+out = ["local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Monstres : la table partagée de FORGEVER, Data.lua)", "",
        "-- Rondes des monstres qui patrouillent. Généré par tools/gen_trajets.py : ne pas modifier à la main.",
        "-- Source : classic-db de cMaNGOS (GPL-3.0, github.com/cmangos/classic-db : valeurs de Classic), voir NOTICE.md.",
        "-- [monstre] = « carte:x,y x,y…/x,y…;x,y x,y…|carte:… » : une ronde par individu (en morceaux quand elle se",
@@ -155,5 +155,5 @@ for entry in sorted(paths):
     out.append('  [%d] = "%s",' % (entry, "|".join(parts)))
     stat["monstres"] += 1
 out.append("}")
-open(os.path.join(here, "..", "FORGEVER", "TrajetsData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+open(os.path.join(here, "..", "FORGEVER_Monstres", "TrajetsData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print(dict(stat))
