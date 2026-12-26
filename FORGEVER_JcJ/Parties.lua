@@ -199,6 +199,11 @@ local function finish(now)
   local day = date("%Y-%m-%d")
   local d = s.days[day] or { n = 0, w = 0, honor = 0 }
   d.n, d.w, d.honor = d.n + 1, d.w + (c.won and 1 or 0), d.honor + (honor or 0)
+  -- (et par champ de bataille : « aujourd'hui ici » sous la place prête, ns.BGToday)
+  d.m = d.m or {}
+  local dm = d.m[c.map] or { n = 0, w = 0 }
+  dm.n, dm.w = dm.n + 1, dm.w + (c.won and 1 or 0)
+  d.m[c.map] = dm
   s.days[day] = d
   local old = date("%Y-%m-%d", time() - 14 * 86400)
   for k in pairs(s.days) do if k < old then s.days[k] = nil end end
@@ -227,6 +232,33 @@ local function look()
     finish(now)
   end
 end
+
+-- Tes parties d'aujourd'hui : partout { n, w }, et sur un champ de bataille { n, w } (nil : aucune ici aujourd'hui).
+-- 26/12/2026, « je perds tout et ça met victoire ? » : sous la place prête du Goulet, « Aujourd'hui : 3 victoires sur 4 »
+-- comptait tous les champs de bataille (trois victoires ailleurs), juste sous « Tes parties ici ». Le compte par champ
+-- de bataille est tenu depuis ce jour ; pour les parties d'avant, les dernières parties gardées en détail le donnent.
+function ns.BGToday(map)
+  local s = store()
+  local day = date("%Y-%m-%d")
+  local d = s and s.days[day]
+  if not d then return nil, nil end
+  local here
+  if map then
+    local known = 0
+    for _, x in pairs(d.m or {}) do known = known + (x.n or 0) end
+    if known >= d.n then here = d.m[map]
+    else
+      for _, x in ipairs(s.last) do
+        if x.map == map and x.t and date("%Y-%m-%d", x.t) == day then
+          here = here or { n = 0, w = 0 }
+          here.n, here.w = here.n + 1, here.w + (x.won and 1 or 0)
+        end
+      end
+    end
+  end
+  return { n = d.n, w = d.w }, here and here.n > 0 and { n = here.n, w = here.w } or nil
+end
+local function winsText(x) return string.format(ns.Tr(x.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), x.w, x.n) end
 
 -- Fin de la partie : vainqueur connu, le temps d'attente avant de sortir n'est plus compté
 local function over()
@@ -615,9 +647,10 @@ local function readyStrip(rd)
     if s.dur then n = n + 1; stripRow(n, ns.FrEn("Durée moyenne", "Average length"), minutes(s.dur * 60)) end
     if s.honorGame and s.honorGame > 0 then n = n + 1; stripRow(n, ns.FrEn("Honneur par partie", "Honor per game"), plus(s.honorGame)) end
   end
-  local st = store()
-  local day = st and st.days[date("%Y-%m-%d")]
-  if day then n = n + 1; stripRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(day.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), day.w, day.n)) end
+  -- (aujourd'hui : ici d'abord, puis tous les champs de bataille, chacun dit lequel)
+  local all, here = ns.BGToday(s and s.map)
+  if here then n = n + 1; stripRow(n, ns.FrEn("Aujourd'hui ici", "Today here"), winsText(here)) end
+  if all and not (here and here.n == all.n) then n = n + 1; stripRow(n, ns.FrEn("Aujourd'hui, partout", "Today, everywhere"), winsText(all)) end
   for i = n + 1, #strip.lines do strip.lines[i]:Hide(); strip.lines[i].v:Hide() end
   strip:SetSize(w, STRIP_TOP + 29 + n * 16 + (n > 0 and 4 or 0) + STRIP_BOTTOM)
   strip:Show()
@@ -668,8 +701,9 @@ drawLive = function()
     add("Rang", cur.p0 and p1 and p1 - cur.p0)
     add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
     add("Réputation", cur.r0 and rp1 and rp1 - cur.r0)
-    local d = st and st.days[date("%Y-%m-%d")]
-    if d then n = n + 1; liveRow(n, ns.Tr("Aujourd'hui"), string.format(ns.Tr(d.w > 1 and "%d victoires sur %d" or "%d victoire sur %d"), d.w, d.n)) end
+    local all, here = ns.BGToday(cur.map)
+    if here then n = n + 1; liveRow(n, ns.FrEn("Aujourd'hui ici", "Today here"), winsText(here)) end
+    if all and not (here and here.n == all.n) then n = n + 1; liveRow(n, ns.FrEn("Aujourd'hui, partout", "Today, everywhere"), winsText(all)) end
     fitLive(n)
   elseif rd then
     -- Une place t'attend : son compte à rebours passe devant les files (rouge sous 20 secondes), la barre se vide
