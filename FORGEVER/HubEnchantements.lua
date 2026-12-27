@@ -97,7 +97,13 @@ end
 PAGE_FUNCS.enchants = function()
   clearToolbar()
   hub.pageTitle:SetText("Mes enchantements")
-  hub.pageSub:SetText(ns.FrEn("Le meilleur bonus pour chaque pièce que tu portes, ce qu'il faut pour le poser, et qui peut le faire.",
+  -- Pour qui ces conseils sont faits : ta spé et la liste que tu suis (27/12/2026, « les enchantements conseillés
+  -- s'adaptent-ils à la spécialisation désirée ? ») — avant, il fallait le deviner.
+  local prof = ns.PROFILES[ns:GetProfileKey()]
+  local mode = ns.BisMode and ns:BisMode() or "pre"
+  local listName = ns.Tr(mode == "pvp" and "JcJ" or mode == "raid" and "Avec le raid" or "Avant raid")
+  hub.pageSub:SetText((prof and prof.name and (ns.FrEn("Conseils pour ", "Advice for ") .. ns.Tr(prof.name) .. ns.FrEn(", liste ", ", list: ") .. listName .. ". ") or "")
+    .. ns.FrEn("Le meilleur bonus pour chaque pièce que tu portes, ce qu'il faut pour le poser, et qui peut le faire.",
     "The best bonus for each piece you wear, what it takes, and who can do it."))
   local all = pieces()
   local miss, better, good = {}, {}, {}

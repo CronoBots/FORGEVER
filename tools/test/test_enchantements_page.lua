@@ -125,4 +125,15 @@ for _, d in ipairs(ns._HomeTodo()) do
 end
 ns.MissingEnchants = real
 
+-- (27/12/2026) Le haut de la page dit pour quelle spé et quelle liste les conseils sont faits
+do
+  local hub = WFOHubFrame
+  ns:SetBisMode("pvp"); ns:ShowHub("enchants")
+  local a = tostring(hub.pageSub._text)
+  ns:SetBisMode("pre"); ns:ShowHub("enchants")
+  local b = tostring(hub.pageSub._text)
+  local okA, okB = a:find("Conseils pour ", 1, true) and a:find("liste JcJ", 1, true), b:find("liste Avant raid", 1, true)
+  if not (okA and okB) then fails = fails + 1; print("ÉCHEC mention de la liste suivie : " .. a .. " // " .. b) end
+end
+
 if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK page Mes enchantements") end
