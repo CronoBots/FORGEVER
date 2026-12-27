@@ -5,8 +5,8 @@ section « Nouveautés ». Les nouveautés vont seulement dans les notes de chaq
 jointes par le workflow). Ne la modifier que si une grande fonction arrive ou disparaît, ou si un partage change.
 Rien de ce qui n'est pas encore publié : ce texte décrit la 3.12.0.
 En ligne depuis le 23/12/2026, à l'identique.
-Avec la version suivante, « Privacy » / « Confidentialité » : classement entre tous les joueurs (nom, classe, records de
-donjon, rang JcJ) et où le couper.
+« Privacy » / « Confidentialité » réécrits le 27/12/2026 d'après le code de la 3.15.0 (classement et prix entre tous les
+joueurs) : à mettre en ligne.
 À coller :
 `python -X utf8 tools/curseforge/to_html.py tools/curseforge/page.md` donne le HTML de la description ; le résumé
 va dans General › Summary.
@@ -83,8 +83,13 @@ The interface follows the language of your game. Your settings can be changed at
 
 ## Privacy and safety
 
-- **Shared with your guild only**, through the game: your character sheet, the guild bank, auction prices, your position on the guild map, and a short report when an error occurs. Each one can be turned off.
-- **Never shared:** the contents of your own bags and bank. Nothing leaves the game.
+Everything goes through the game's own hidden addon messages, between players who have FORGEVER. There is no website and no outside server.
+
+- **With your guild:** your character sheet (gear, talents, professions, availability, raids done this week, dungeon and PvP records) and the auction prices you read. If you turn them on: your exact position on the guild map, the guild bank, and a short report when an error occurs.
+- **With other players:** your character's name and class, your best dungeon times and your PvP rank and progress, for the ranking of all players; and recent auction prices, without your name. They travel through your groups and your guild, from player to player.
+- **With your group:** the bosses already defeated in the current dungeon. If you turn them on: your achievement points, the dungeon quests you have done, and your addon version.
+- **Your choice.** The ranking and price sharing are on at first. Turn them off in Settings: "Take part in the ranking", "Auction house prices" (guild) and "Prices exchanged with all players". Your sheet can be turned off too. If you leave the ranking, your entry is removed for the players who are there, and disappears elsewhere after 30 days without news.
+- **Never shared:** the contents of your own bags and bank.
 - **You stay in control.** The addon never plays for you: it never buys, sells or cancels an auction on its own.
 - **Open source** (GPLv3), with no ads.
 
@@ -154,8 +159,13 @@ L'interface suit la langue de ton jeu. Tes réglages se changent à tout moment 
 
 ## Confidentialité et sécurité
 
-- **Partagé avec ta guilde seulement**, par le jeu : la fiche de ton personnage, la banque de guilde, les prix de l'hôtel des ventes, ta position sur la carte de la guilde, et un court rapport en cas d'erreur. Chaque partage se coupe.
-- **Jamais partagé :** le contenu de tes sacs et de ta banque. Rien ne sort du jeu.
+Tout passe par les messages d'addon invisibles du jeu, entre joueurs qui ont FORGEVER. Il n'y a ni site ni serveur extérieur.
+
+- **Avec ta guilde :** la fiche de ton personnage (équipement, talents, métiers, disponibilités, raids faits cette semaine, records de donjon et JcJ) et les prix de l'hôtel des ventes que tu lis. Si tu les allumes : ta position exacte sur la carte de la guilde, la banque de guilde, et un court rapport en cas d'erreur.
+- **Avec les autres joueurs :** le nom et la classe de ton personnage, tes meilleurs temps de donjon, ton rang et ta progression JcJ, pour le classement de tous les joueurs ; et les prix récents de l'hôtel des ventes, sans ton nom. Ils passent par tes groupes et ta guilde, de joueur en joueur.
+- **Avec ton groupe :** les boss déjà vaincus dans le donjon en cours. Si tu les allumes : tes points de hauts faits, les quêtes de donjon déjà faites, et ta version de l'addon.
+- **À toi de choisir.** Le classement et le partage des prix sont allumés au départ. Ils se coupent dans Réglages : « Participer au classement », « Les prix de l'hôtel des ventes » (guilde) et « Prix échangés avec tous les joueurs ». Ta fiche se coupe aussi. Si tu quittes le classement, ta fiche est retirée chez les joueurs présents, et disparaît ailleurs après 30 jours sans nouvelles.
+- **Jamais partagé :** le contenu de tes sacs et de ta banque.
 - **Tu gardes la main.** L'addon ne joue jamais à ta place : il n'achète, ne vend et n'annule aucune enchère tout seul.
 - **Code source libre** (GPLv3), sans publicité.
 
