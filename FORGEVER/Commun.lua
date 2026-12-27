@@ -227,7 +227,7 @@ function ns.MapDots(draw, tip, on)
     return d
   end
   local drawn = false -- (les points de la carte affichée sont posés)
-  local viewZone -- (carte d'un seul tenant : la zone au centre de sa vue, dont les points sont montrés)
+  local mark -- (carte d'un seul tenant : retient la zone au centre de sa vue — CarteOpenMap.lua)
   function o:Draw()
     drawn = false
     for _, d in ipairs(dots) do d:Hide() end
@@ -254,21 +254,13 @@ function ns.MapDots(draw, tip, on)
     -- Carte d'un seul tenant à l'écran (27/12/2026, « rares, poissons, coffres n'apparaissent pas ») : la carte du jeu
     -- dessous n'est plus la zone. Les points de la zone au centre de sa vue et de celle où tu es, posés à leur place
     -- sur sa carte (comme les repères : ConfortLieux.lua).
-    viewZone = nil
     local bridge = ns.MapBridge
-    if bridge and bridge.on() then
-      local seen, zones = { [map] = true }, {}
-      local okH, here = pcall(function() return C_Map.GetBestMapForUnit("player") end)
-      for _, m in ipairs({ bridge.viewMap() or false, okH and here or false }) do
-        if ns.isNum(m) and not seen[m] then seen[m] = true; zones[#zones + 1] = m end
-      end
-      viewZone = zones[1]
-      for _, m in ipairs(zones) do
-        draw(function(data, x, y, col, size)
-          local px, py = bridge.place(m, x / 100, y / 100, map)
-          if px and py then put(data, px * 100, py * 100, col, size) end
-        end, m)
-      end
+    if mark then mark() end
+    for _, m in ipairs(bridge and bridge.zones(map) or {}) do
+      draw(function(data, x, y, col, size)
+        local px, py = bridge.place(m, x / 100, y / 100, map)
+        if px and py then put(data, px * 100, py * 100, col, size) end
+      end, m)
     end
     drawn = true
   end
@@ -290,11 +282,7 @@ function ns.MapDots(draw, tip, on)
     WorldMapFrame:HookScript("OnShow", function() o:Draw() end)
     hooksecurefunc(WorldMapFrame, "OnMapChanged", function() o:Draw() end)
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Rescale() end) end
-    if ns.MapBridge then
-      ns.MapBridge.onChange(function() o:Draw() end)
-      -- (sa vue glisse : on ne redessine que quand la zone au centre change)
-      ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and on() and ns.MapBridge.viewMap() ~= viewZone then o:Draw() end end)
-    end
+    if ns.MapBridge then mark = ns.MapBridge.watch(function() o:Draw() end, on) end
   end
   function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
   return o
