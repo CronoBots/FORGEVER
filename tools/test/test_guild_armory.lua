@@ -47,7 +47,7 @@ for _, r in ipairs(shown()) do
   if r.isHead then heads[#heads + 1] = clean(r.data.header or r.head._text) end
   if r.data.key and r.data.key:match("^ov:class:") then classes = classes + 1 end
 end
-check("sections (" .. table.concat(heads, " / ") .. ")", #heads == 4 and heads[1]:find("Prochaine sortie") and ns._ContactsFrame and ns._ContactsFrame:IsShown()) -- (« Membres en ligne » : la colonne de droite, Contacts.lua)
+check("sections (" .. table.concat(heads, " / ") .. ")", #heads == 3 and heads[1]:find("Personnages") and ns._BoardFrame and ns._BoardFrame:IsShown() and ns._ContactsFrame and ns._ContactsFrame:IsShown()) -- (« Membres en ligne » : la colonne de droite, Contacts.lua)
 check("composition niveau max par défaut : 2 classes", classes == 2)
 WFOHubFrame.gAllLevels = true; ns:ShowHub("guild")
 classes = 0

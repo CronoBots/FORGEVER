@@ -18,3 +18,4 @@ HubGuildeMap.lua
 HubGuildeClassements.lua
 SoireeRaid.lua
 Reservations.lua
+TableauBord.lua

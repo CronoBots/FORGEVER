@@ -1,6 +1,14 @@
 <!-- Notes de la prochaine version, prêtes : à la publication, coller cette section en tête de CHANGELOG.md (même section en anglais : prochaine.en.md), puis vider ce fichier. Tant que le numéro du .toc n'a pas changé, elles restent ici : la fenêtre des nouveautés en jeu lit CHANGELOG.md. -->
 
 ## 3.15.1
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
+
+### Nouveautés
+- **Guilde : un vrai tableau de bord.** La vue d'ensemble montre d'un coup d'œil la prochaine sortie et qui vient, l'état de la guilde pour le raid, et ce qu'il faut surveiller. Un clic sur une ligne ouvre la bonne page.
+- **Carte : un panneau clair pour tes repères.** Le bouton FORGEVER de la carte ouvre un panneau rangé par thèmes, avec des cases à cocher et une explication au survol.
+
 ### Améliorations
+- **Chat de guilde repliable.** Il se range en bas de la vue d'ensemble : le dernier message reste visible, un clic l'ouvre en grand.
 - **Mes enchantements.** Le haut de la page dit pour quelle spé et quelle liste (avant raid, raid ou JcJ) les conseils sont faits.
 - **Enchantement d'arme du chasseur en JcJ.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.

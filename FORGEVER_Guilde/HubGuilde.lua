@@ -105,6 +105,7 @@ local function nextEvent()
   end
   return e1
 end
+ns._GuildNextEvent = nextEvent -- (tableau de bord : TableauBord.lua)
 local function dayName(t) return ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] end
 -- Infobulle de chaque entrée du menu : ce qui s'y passe maintenant (gardé 5 s)
 local navInfo = { at = -100, v = {} }
@@ -150,6 +151,10 @@ do
 local LINE_GAP, NAME_GAP, GROUP = 3, 9, 300 -- entre deux lignes, avant un nouveau nom ; même auteur en 5 min : un seul nom
 local P, rows, atEnd = nil, {}, true
 local chan = "g"
+-- Replié (au départ) : une seule bande en bas de la page, avec le dernier message ; ouvert : le fil et la ligne pour écrire
+local OPEN_H = 250
+local function isOpen() return ns.db and ns.db.gChatOpen == true end
+ns._GuildChatOpen = isOpen
 local function num(v, d) return ns.isNum(v) and v or d end
 local function dayText(t)
   local d = date("%d/%m/%Y", t)
@@ -212,6 +217,14 @@ end
 local function fill()
   local s, a = skin(), accent()
   local list = ns:GuildChatLines(chan)
+  if not isOpen() then
+    -- (replié : le dernier message sur la bande, rien d'autre à ranger)
+    local m = list[#list]
+    local c = m and classColor(m.class)
+    P.peek:SetText(m and string.format("|cff%02x%02x%02x%s|r  %s", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), ns.ShortName(m.who), (m.text:gsub("\n", " "))) or "")
+    P.peek:SetTextColor(rgb(s.muted))
+    return
+  end
   local w = num(P.scroll:GetWidth(), 440)
   if w < 100 then w = 440 end
   P.child:SetWidth(w)
@@ -259,9 +272,14 @@ local function fill()
 end
 local function look()
   local s = skin()
-  fillRow(P.head, { header = chan == "o" and "Chat des officiers" or "Chat de guilde" })
-  local off = ns:GuildChatOfficer()
-  if chan == "o" and not off then chan = "g" end
+  local open = isOpen()
+  local unread = not open and (ns:GuildChatUnread("g") + (ns:GuildChatOfficer() and ns:GuildChatUnread("o") or 0)) or 0
+  fillRow(P.head, { header = chan == "o" and "Chat des officiers" or "Chat de guilde", count = unread > 0 and unread or nil })
+  local off = ns:GuildChatOfficer() and open
+  if chan == "o" and not ns:GuildChatOfficer() then chan = "g" end
+  P.scroll:SetShown(open); P.edit:SetShown(open); P.peek:SetShown(not open)
+  if not open then P.thumb:Hide(); P.more:Hide(); P.empty:Hide() end
+  P.fold:SetLabel(open and "▼" or "▲")
   for _, b in ipairs(P.tabs) do
     local n = ns:GuildChatUnread(b.ch)
     b:SetShown(off); b:SetLabel(b.name .. ((b.ch ~= chan and n > 0) and (" (" .. n .. ")") or "")); b:SetActive(b.ch == chan)
@@ -278,7 +296,29 @@ local function build()
   P = CreateFrame("Frame", nil, hub.body)
   P.off, P.tabs = 0, {}
   P.head = makeRow(P); P.head:SetHeight(HEAD_ROW_H - 2); P.head:SetPoint("TOPLEFT"); P.head:SetPoint("TOPRIGHT")
-  local x = -6
+  -- Replier / ouvrir : la flèche, ou un clic sur la bande
+  local function toggle()
+    ns.db.gChatOpen = not isOpen() or nil
+    atEnd = true
+    ns:ShowHub("guild")
+  end
+  ns._GuildChatToggle = toggle
+  P.fold = makeButton(P, "▲", 28, 22, toggle, "seg")
+  P.fold:SetPoint("TOPRIGHT", -6, -4)
+  P.hit = CreateFrame("Button", nil, P); P.hit:SetPoint("TOPLEFT"); P.hit:SetPoint("TOPRIGHT", -40, 0); P.hit:SetHeight(HEAD_ROW_H - 2)
+  P.hit:SetScript("OnClick", toggle)
+  P.hit:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    ns.TrAdd(GameTooltip, isOpen() and "Clic : replier le chat" or "Clic : ouvrir le chat de guilde", 1, 1, 1); GameTooltip:Show()
+  end)
+  P.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  P.peek = text(P, "GameFontHighlight", 12); P.peek:SetPoint("LEFT", P, "TOPLEFT", 190, -(HEAD_ROW_H - 2) / 2); P.peek:SetPoint("RIGHT", P, "TOPRIGHT", -46, 0)
+  P.peek:SetJustifyH("LEFT"); P.peek:SetWordWrap(false)
+  if P.fold.SetFrameLevel and P.head.GetFrameLevel then
+    local lv = num(P.head:GetFrameLevel(), 1)
+    P.hit:SetFrameLevel(lv + 2); P.fold:SetFrameLevel(lv + 3)
+  end
+  local x = -40
   for _, t in ipairs({ { "o", "Officiers", 92 }, { "g", "Guilde", 80 } }) do
     local b = makeButton(P, t[2], t[3], 22, function() chan, atEnd = t[1], true; ns:GuildChatLoad(chan); ns:GuildChatRead(chan); look(); fill() end, "seg")
     b.ch, b.name = t[1], t[2]
@@ -328,6 +368,7 @@ local function build()
   hub.craftViews.gchat = P -- (gardé affiché quand la page se redessine : la ligne en train d'être écrite garde le clavier)
 end
 local due = false
+function ns._GuildChatHeight() return isOpen() and OPEN_H or HEAD_ROW_H end
 function ns._GuildChatRows() return rows end -- (tests)
 function ns._GuildChatNew(ch)
   if not P or not P:IsVisible() or due then return end
@@ -337,18 +378,22 @@ function ns._GuildChatNew(ch)
     if not P:IsVisible() then return end
     local before = atEnd
     look(); fill()
-    if ch == chan and not before then P.more:Show() end
+    if ch == chan and not before and isOpen() then P.more:Show() end
   end)
 end
 function showChat(top)
   if not P then build() end
   if not P:IsShown() then atEnd = true end
-  P:ClearAllPoints(); P:SetPoint("TOPLEFT", hub.scroll, "TOPRIGHT", 26, 0); P:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16, 0)
+  -- En bas de la page, sur toute la largeur à gauche des membres ; au-dessus : les cartes et la liste
+  local h = ns._GuildChatHeight()
+  P:ClearAllPoints(); P:SetPoint("TOPLEFT", hub.body, "BOTTOMLEFT", 10, h); P:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16, 0)
   hub.kept = P
   P:Show()
   ns._Well(P, -10, 6, 0, -5)
   ns._ShowContacts(P, top)
+  if ns._ShowBoard then ns._ShowBoard(P, top - 88, ns._CONTACTS_W + 16) end
   ns:GuildChatLoad(chan)
+  if isOpen() and atEnd then ns:GuildChatRead(chan) end
   look(); fill()
   -- (hauteurs des textes sûres une fois la police posée)
   C_Timer.After(0.2, function() if P:IsVisible() then fill() end end)
@@ -413,27 +458,12 @@ GUILD_TABS.overview = function()
     { tostring(n60), "Membres au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", pct(n60) },
     { tostring(nAddon), nAddon > 1 and "Membres avec l'addon" or "Membre avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", pct(nAddon) },
   }, top, nil, ns._CONTACTS_W + 16)
-  -- À gauche, la liste ; au milieu, le chat de guilde ; à droite, les membres (Contacts.lua)
-  placeList(top - 94)
-  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16 - math.floor((BODY_W - ns._CONTACTS_W) * 0.5), 0)
+  -- En haut, les tuiles puis les cartes du tableau de bord (TableauBord.lua) ; dessous, la liste ; en bas, le chat de
+  -- guilde, repliable ; à droite, les membres (Contacts.lua)
+  local board = ns._ShowBoard and (ns._BOARD_H + 14) or 0
+  placeList(top - 94 - board)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -ns._CONTACTS_W - 16, ns._GuildChatHeight() + 16)
   showChat(top)
-  -- Prochaine sortie
-  local d = ns:GuildDB()
-  local nextEv = nextEvent()
-  list[#list + 1] = { header = "Prochaine sortie" }
-  if nextEv then
-    local yes = 0
-    for _, s2 in pairs(nextEv.signups or {}) do if type(s2) == "table" and s2.st == "Y" then yes = yes + 1 end end
-    local mine = nextEv.signups and nextEv.signups[ns.GuildMe()]
-    list[#list + 1] = { title = nextEv.raid .. " · " .. dayName(nextEv.date) .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
-      sub = string.format("%d présent%s%s", yes, yes > 1 and "s" or "", (nextEv.note and nextEv.note ~= "") and (" · " .. nextEv.note) or ""),
-      right = mine and STATUS[mine.st] or "|cffffd100Pas inscrit|r", right2 = "clic : ouvrir les raids",
-      onClick = function() ns:ShowHub("g:events") end }
-  else
-    list[#list + 1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-      sub = ns:IsOfficer() and "Crée la prochaine dans « Prochains raids »." or "Clique pour indiquer tes disponibilités.",
-      onClick = function() ns:ShowHub(ns:IsOfficer() and "g:events" or "g:avail") end }
-  end
   -- Composition
   local classTotal = 0
   for _, n in pairs(byClass) do classTotal = classTotal + n end
@@ -2049,6 +2079,36 @@ GUILD_TABS.classes = function()
 end
 
 -- Équipement des membres : niveau d'objet, avancement, pièces sans enchantement
+-- Pièces d'un membre sans enchantement utile : le nombre, son équipement lu (nil : pas partagé ou pas encore lu) et
+-- « pas encore lu ». usefulBy : « emplacement:objet » → un bonus utile existe ? (gardé d'un membre à l'autre)
+local function enchMissing(m, usefulBy)
+  local gear = ns.ParseGear(m.gear)
+  -- (liste vide ou niveau d'objet à 0 : l'équipement n'a pas encore été lu, ce n'est pas « tout est enchanté »)
+  local unread = gear and (next(gear) == nil or m.ilvl == 0)
+  if unread then gear = nil end
+  local missing = 0
+  for slot, g in pairs(gear or {}) do
+    if g.ench == 0 and ns.SLOT_NAMES[slot] then
+      local link = "item:" .. g.id
+      local ok, can = pcall(ns.IsEnchantable, ns, slot, link)
+      if ok and can then
+        -- Comme pour toi : seulement s'il existe un bonus utile (pas les épaules à résistances). Arme à distance :
+        -- une lunette est toujours utile (pas de calcul, il relirait les recettes de toute la guilde)
+        local k = slot .. ":" .. g.id
+        local useful = slot == 18 or usefulBy[k]
+        if useful == nil then
+          local okB, best, score = pcall(ns.BestEnchant, ns, slot, link)
+          useful = not okB or (best ~= nil and (score or 0) > 0)
+          usefulBy[k] = useful
+        end
+        if useful then missing = missing + 1 end
+      end
+    end
+  end
+  return missing, gear, unread
+end
+ns._GuildEnchMissing = enchMissing -- (tableau de bord : TableauBord.lua)
+
 GUILD_TABS.gear = function()
   local list = {}
   local nEnch, nShared, rows = 0, 0, {} -- (la fiche en tête)
@@ -2059,29 +2119,7 @@ GUILD_TABS.gear = function()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   for name, m in pairs(ns:GuildMembers()) do
     if (hub.gGearAll or (m.level or 0) >= maxLvl) and (q == "" or ns.Fold(name):find(q, 1, true)) then
-      local gear = ns.ParseGear(m.gear)
-      -- (liste vide ou niveau d'objet à 0 : l'équipement n'a pas encore été lu, ce n'est pas « tout est enchanté »)
-      local unread = gear and (next(gear) == nil or m.ilvl == 0)
-      if unread then gear = nil end
-      local missing = 0
-      for slot, g in pairs(gear or {}) do
-        if g.ench == 0 and ns.SLOT_NAMES[slot] then
-          local link = "item:" .. g.id
-          local ok, can = pcall(ns.IsEnchantable, ns, slot, link)
-          if ok and can then
-            -- Comme pour toi : seulement s'il existe un bonus utile (pas les épaules à résistances). Arme à distance :
-            -- une lunette est toujours utile (pas de calcul, il relirait les recettes de toute la guilde)
-            local k = slot .. ":" .. g.id
-            local useful = slot == 18 or usefulBy[k]
-            if useful == nil then
-              local okB, best, score = pcall(ns.BestEnchant, ns, slot, link)
-              useful = not okB or (best ~= nil and (score or 0) > 0)
-              usefulBy[k] = useful
-            end
-            if useful then missing = missing + 1 end
-          end
-        end
-      end
+      local missing, gear, unread = enchMissing(m, usefulBy)
       if gear then
         nShared = nShared + 1
         if missing == 0 then nEnch = nEnch + 1

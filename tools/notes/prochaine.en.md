@@ -1,6 +1,14 @@
 <!-- Notes of the next version, ready: at release time, paste this section at the top of CHANGELOG.en.md (French twin: prochaine.md), then empty this file. -->
 
 ## 3.15.1
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **Guild: a real dashboard.** The overview shows at a glance the next raid and who is coming, how raid-ready the guild is, and what needs attention. Click a line to open the right page.
+- **Map: a clear panel for your markers.** The FORGEVER button on the map opens a panel sorted by theme, with checkboxes and an explanation on hover.
+
 ### Improvements
+- **Foldable guild chat.** It sits at the bottom of the overview: the last message stays visible, one click opens it fully.
 - **My enchants.** The top of the page says which spec and which list (pre-raid, raid or PvP) the advice is for.
 - **Hunter weapon enchant in PvP.** It is picked from your stats: Agility comes before Crusader. And a two-handed weapon is now called "Two-handed" on the page.
