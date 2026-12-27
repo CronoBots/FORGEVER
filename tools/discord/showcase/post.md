@@ -1,6 +1,8 @@
 # Post « addon-showcase » (Discord officiel de CurseForge)
 
 Image : `couverture.png` seule dans le premier message ; les captures du jeu en réponse.
+Règles du salon (27/12/2026) : dire le sujet, le stade, ce qui est unique et le retour cherché ; un seul fil par projet,
+les nouvelles versions en réponse dans ce fil ; étiquettes utiles seulement ; image conseillée.
 
 ## Titre
 
@@ -10,12 +12,16 @@ FORGEVER: know your next upgrade, and where to get it
 
 **FORGEVER reads your character and tells you what to do next in WoW Forever**: which item is an upgrade and where to get it, which talents to take, what to craft or sell, which dungeons are worth your time. All in one window, made for your class and spec.
 
+✅ **Stage:** released, and updated often (latest version: 3.15.0).
+
+**What makes it different:** everything is connected. The dungeon page knows your gear, the auction house knows your upgrades, and guild members who have the addon find each other automatically.
+
 ⚔️ **Gear**: what each item brings you, right in its tooltip, plus the best items and enchants for every slot
 🐉 **Dungeons & raids**: bosses, maps, quests, attunements, and the loot that improves *your* character
 🏹 **PvP**: rank, rewards, battleground timers and match history
 💰 **Professions & auction house**: what a craft costs and earns, shopping list, good deals
 🗺️ **World**: where to find any ingredient, rares, monster patrols, missing mounts and pets
-🛡️ **Guild**: members, crafters, raid sign-ups and guild bank, with nothing to set up
+🛡️ **Guild**: members, crafters, raid sign-ups and guild bank
 
 **Only what you want.** Every feature has its own switch, and whole modules can be unticked. The addon never plays for you: it never buys or sells on its own.
 
@@ -25,4 +31,7 @@ Free, open source (GPLv3), no ads. In English and French.
 💬 **Help and ideas:** <https://discord.gg/K9qnddkSk6>
 Type `/wfo` in game to open it.
 
-I'd love your feedback: **what is the first thing you'd want it to tell you about your character?**
+🙏 **Feedback I'm looking for:**
+- Is it clear what to do the first time you open it?
+- Which feature do you use most, and which one is missing?
+- Does any English text sound odd? I'm a French speaker.
