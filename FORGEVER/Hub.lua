@@ -185,7 +185,7 @@ function ns.AddGuildView(group, view, pos)
 end
 -- Vues sans entrée à elles : celle qui s'allume, et leur titre
 local GUILD_SUB = { ["g:classes"] = { "g:members", "Membres par classe" }, ["g:specs"] = { "g:members", "Membres par spécialisation" },
-  ["g:manage"] = { "g:members", "Gestion de la guilde" },
+  ["g:manage"] = { "g:members", "Gestion de la guilde" }, ["g:journal"] = { "g:overview", "Journal de la guilde" },
   ["g:fav"] = { "g:crafts", "Recettes favorites" }, ["g:banklog"] = { "g:bank", "Historique de la banque" } }
 -- Entrée du menu de la guilde de cette vue, et le titre de la page
 function ns._GuildEntry(key)
@@ -276,7 +276,7 @@ local function viewOk(key)
 end
 ns._ViewOk = viewOk -- (tests)
 -- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
-HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:manage"] = "g:members", ["g:banklog"] = "g:bank" }
+HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:manage"] = "g:members", ["g:journal"] = "g:overview", ["g:banklog"] = "g:bank" }
 -- Pages réunies sur une seule ligne du menu (22/12/2026, « tout doit être intuitif, sans devoir chercher dans tous les
 -- onglets ») : la ligne ouvre la première, un choix « Voir » en tête de la page mène aux autres. Chacune garde son adresse
 -- (commandes, recherche, liens) et son interrupteur. { adresse, nom du choix, on = choisi ?, set = avant d'ouvrir }
@@ -287,6 +287,7 @@ HX.VIEWS = {
     { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" },
     { "g:manage", "Gestion" } },
   ["g:events"] = { { "g:events", "Sorties" }, { "g:avail", "Disponibilités" } },
+  ["g:overview"] = { { "g:overview", "Tableau de bord" }, { "g:journal", "Journal" } },
 }
 HX.HOST = {} -- page réunie → la ligne du menu où elle est
 for host, l in pairs(HX.VIEWS) do for _, v in ipairs(l) do if v[1] ~= host then HX.HOST[v[1]] = host end end end

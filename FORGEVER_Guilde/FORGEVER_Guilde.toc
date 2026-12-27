@@ -20,3 +20,4 @@ SoireeRaid.lua
 Reservations.lua
 TableauBord.lua
 Gestion.lua
+Journal.lua

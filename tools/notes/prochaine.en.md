@@ -7,6 +7,7 @@
 ### New
 - **Guild: a real dashboard.** The overview shows at a glance the next raid and who is coming, how raid-ready the guild is, and what needs attention. Click a line to open the right page.
 - **Guild: the Management page.** In Members, the "Management" view shows who has been away for a month, which classes and roles are missing, and prepares a recruitment message to copy.
+- **Guild: the journal.** On the guild home, the "Journal" view tells arrivals, departures, promotions, level 60s and raid bosses defeated, and shows at what hours the guild is online.
 - **Map: a clear panel for your markers.** The FORGEVER button on the map opens a panel sorted by theme, with checkboxes and an explanation on hover.
 
 ### Improvements
