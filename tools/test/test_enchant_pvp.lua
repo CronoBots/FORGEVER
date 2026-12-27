@@ -35,7 +35,8 @@ for k, r in pairs(res) do
 end
 check("mage et prêtre Sacré JcJ : cape Résistance supérieure", res.MAGE_FROST.pvp.back == 1888 and res.PRIEST_HOLY.pvp.back == 1888)
 check("guerrier et farouche JcJ : cape selon leurs stats", res.WARRIOR_ARMS.pvp.back ~= 1888 and res.DRUID_FERAL.pvp.back ~= 1888)
-check("guerrier et chasseur JcJ : arme Croisé", res.WARRIOR_ARMS.pvp.weap == 1900 and res.HUNTER_MM.pvp.weap == 1900)
+check("guerrier JcJ : arme Croisé", res.WARRIOR_ARMS.pvp.weap == 1900)
+check("chasseur JcJ : pas de Croisé imposé, ses stats décident (27/12/2026)", res.HUNTER_MM.pvp.weap ~= 1900 and res.HUNTER_MM.pvp.weap ~= nil, res.HUNTER_MM.pvp.weap)
 check("farouche et mage JcJ : pas de Croisé imposé", res.DRUID_FERAL.pvp.weap ~= 1900 and res.MAGE_FROST.pvp.weap ~= 1900)
 check("avant raid : rien ne change pour la cape du mage", res.MAGE_FROST.pre.back ~= 1888 or res.MAGE_FROST.pre.back == nil)
 -- Cou, épaules et main gauche (25/12/2026) : table « Enchants by Role » de Skill Capped

@@ -3,3 +3,4 @@
 ## 3.15.1
 ### Améliorations
 - **Mes enchantements.** Le haut de la page dit pour quelle spé et quelle liste (avant raid, raid ou JcJ) les conseils sont faits.
+- **Enchantement d'arme du chasseur en JcJ.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.
