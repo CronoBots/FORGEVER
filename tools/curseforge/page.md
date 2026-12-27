@@ -3,8 +3,8 @@
 Description générale de l'addon (23/12/2026, choix de l'utilisateur) : ce qu'il permet, sans numéro de version ni
 section « Nouveautés ». Les nouveautés vont seulement dans les notes de chaque fichier (CHANGELOG.en.md puis CHANGELOG.md,
 jointes par le workflow). Ne la modifier que si une grande fonction arrive ou disparaît, ou si un partage change.
-Rien de ce qui n'est pas encore publié : ce texte décrit la 3.12.0.
-En ligne depuis le 23/12/2026, à l'identique.
+Rien de ce qui n'est pas encore publié : ce texte décrit la 3.15.0.
+En ligne depuis le 23/12/2026 : la version d'avant (3.12.0). Celle-ci, du 27/12/2026, reste à coller.
 « Privacy » / « Confidentialité » réécrits le 27/12/2026 d'après le code de la 3.15.0 (classement et prix entre tous les
 joueurs) : à mettre en ligne.
 À coller :
@@ -37,6 +37,7 @@ Free, in English and French. Join us on [Discord](https://discord.gg/K9qnddkSk6)
 ## Your character
 
 - **Gear.** What each item brings you, right in its tooltip. The best items for each slot, where to get them, and which enchants to use.
+- **Best in slot.** The best gear for every class and spec, slot by slot: pre-raid, with raid loot, in PvP and while levelling.
 - **Sets.** What you own, what is missing and where to find it. Swap a whole outfit in one click.
 - **Talents.** Recommended builds for every spec, compared with yours point by point.
 - **Bags and bank.** Your bags in one window, sorted by use, with your own sections. The banks of all your characters are one click away.
@@ -57,6 +58,9 @@ Free, in English and French. Join us on [Discord](https://discord.gg/K9qnddkSk6)
 ## Adventure
 
 - **Pets.** For hunters: hundreds of beasts in 3D, their abilities, and where to tame the one you need.
+- **Rares and chests.** Where they are, what they drop, and an alert when a rare is near you.
+- **Where to find.** Type an ingredient: see the easiest way to get it.
+- **Mounts and pets.** The ones you are missing, and where they come from.
 - **Quests and travel.** An arrow to your quest, by flight path or boat when it is faster.
 - **Achievements, reputations and Legacy.** What you have done, and what is closest to completion.
 
@@ -113,6 +117,7 @@ Gratuit, en français et en anglais. Rejoins-nous sur [Discord](https://discord.
 ## Ton personnage
 
 - **Équipement.** Ce que chaque objet t'apporte, directement dans son infobulle. Les meilleurs objets de chaque emplacement, où les obtenir, et quels enchantements choisir.
+- **BiS.** Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau.
 - **Ensembles.** Ce que tu as, ce qui te manque et où le trouver. Change toute ta tenue d'un clic.
 - **Talents.** Des builds conseillés pour chaque spé, comparés aux tiens point par point.
 - **Sacs et banque.** Tes sacs dans une seule fenêtre, rangés par usage, avec tes propres rubriques. Les banques de tous tes personnages sont à un clic.
@@ -133,6 +138,9 @@ Gratuit, en français et en anglais. Rejoins-nous sur [Discord](https://discord.
 ## Aventure
 
 - **Familiers.** Pour les chasseurs : des centaines de bêtes en 3D, leurs techniques, et où apprivoiser celle qu'il te faut.
+- **Rares et coffres.** Où ils sont, ce qu'ils donnent, et une alerte quand un rare est près de toi.
+- **Où trouver.** Tape un ingrédient : tu vois le moyen le plus facile de l'obtenir.
+- **Montures et mascottes.** Celles qui te manquent, et d'où elles viennent.
 - **Quêtes et voyages.** Une flèche vers ta quête, par les vols ou les bateaux quand c'est plus rapide.
 - **Hauts faits, réputations et héritage.** Ce que tu as accompli, et ce qui est le plus près d'être terminé.
 
