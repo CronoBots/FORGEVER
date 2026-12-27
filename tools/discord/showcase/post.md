@@ -14,7 +14,7 @@ FORGEVER: know your next upgrade, and where to get it
 
 ✅ **Stage:** released, and updated often (latest version: 3.15.0).
 
-**What makes it different:** everything is connected. The dungeon page knows your gear, the auction house knows your upgrades, and guild members who have the addon find each other automatically.
+**What makes it different:** it gives you answers, not just data. Open it and you see your biggest upgrades, how much each one brings you (like +37%), who drops it and your chance to get it. Next to it, your plan for today: raids left, pieces to enchant, quests and rewards waiting.
 
 ⚔️ **Gear**: what each item brings you, right in its tooltip, plus the best items and enchants for every slot
 🐉 **Dungeons & raids**: bosses, maps, quests, attunements, and the loot that improves *your* character
