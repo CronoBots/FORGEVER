@@ -330,6 +330,8 @@ local function fillCard(c, d, w)
       l.left:SetPoint(x.wrap and "TOPLEFT" or "LEFT", x.dot and 14 or 0, 0)
       l.left:SetPoint("RIGHT", x.right and -64 or 0, 0)
       l.left:SetWordWrap(x.wrap and true or false)
+      -- (texte sur plusieurs lignes : de l'air entre elles, elles se touchaient — capture du 27/12/2026)
+      if l.left.SetSpacing then l.left:SetSpacing(x.wrap and 5 or 0) end
       ns.SetShownText(l.left, x.text)
       -- (ligne d'alerte : le texte reste clair, la pastille porte la couleur)
       l.left:SetTextColor(rgb((x.plain or x.right) and (x.muted and s.muted or s.text) or col))
