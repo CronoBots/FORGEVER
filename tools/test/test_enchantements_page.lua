@@ -136,4 +136,21 @@ do
   if not (okA and okB) then fails = fails + 1; print("ÉCHEC mention de la liste suivie : " .. a .. " // " .. b) end
 end
 
+-- (27/12/2026, « main droite alors que j'ai une arme à deux mains ? ») L'arme à deux mains porte son nom
+do
+  local hub = WFOHubFrame
+  local keepA, keepL = ns.EnchantAdvice, ns.GetEquipLoc
+  local TWO, ONE = "|cffffffff|Hitem:2::::::::60|h[Hallebarde]|h|r", "|cffffffff|Hitem:3::::::::60|h[Dague]|h|r"
+  ns.GetEquipLoc = function(l) return l == TWO and "INVTYPE_2HWEAPON" or l == ONE and "INVTYPE_WEAPON" or keepL(l) end
+  local function title(link)
+    ns.EnchantAdvice = function() return { { slot = 16, link = link, status = "ok", cur = ns.EnchantByEffect(1891), curId = 1891, top = true } } end
+    ns:ShowHub("enchants"); RunTimers()
+    for _, r in ipairs(hub.list or {}) do if r.key == "ench:16" then return tostring(r.title) end end
+    return "?"
+  end
+  local a, b = title(TWO), title(ONE)
+  if not (a:find("^Deux mains · ") and b:find("^Main droite · ")) then fails = fails + 1; print("ÉCHEC nom de l'emplacement d'arme : " .. a .. " // " .. b) end
+  ns.EnchantAdvice, ns.GetEquipLoc = keepA, keepL
+end
+
 if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK page Mes enchantements") end
