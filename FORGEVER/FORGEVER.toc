@@ -120,6 +120,7 @@ LieuxData.lua
 ServicesData.lua
 Services.lua
 CarteOpenMap.lua
+CartePanneau.lua
 ConfortLieux.lua
 RecoltesData.lua
 Recoltes.lua

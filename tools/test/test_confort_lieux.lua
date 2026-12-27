@@ -466,19 +466,63 @@ ns:SetConfort("bookAlert", false); T.nearStep(); check("alerte coupée : rien", 
 WorldMapFrame:Show(); RunTimers()
 local btn = T.windows().bouton
 check("bouton sur la carte", btn and btn:IsShown())
+-- Le panneau (27/12/2026, à la place de la liste de 38 lignes) : deux colonnes, un titre par groupe, une case par option
 btn._scripts.OnClick(btn)
-local keys = {}
-for _, e in ipairs(menu.l) do keys[e[1]] = e[2] end
-check("menu : les repères, pas les temps de vol ni lui-même", keys.mapLandmarks and keys.lmDungeons and keys.mapBooks and not keys.flightTimes and not keys.mapButton)
-menu.fn("lmDungeons"); check("clic : option changée, menu toujours ouvert", ns:Confort("lmDungeons") == false and menu.l ~= nil)
-menu.fn("lmDungeons")
-ns:SetConfort("mapLandmarks", false); T.openMenu()
-check("repères coupés : leurs options quittent le menu", (function() for _, e in ipairs(menu.l) do if e[1] == "lmDungeons" then return false end end return true end)())
-ns:SetConfort("mapLandmarks", true)
-menu.fn(""); check("« Toutes les options » : les réglages de la carte", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte")
-ns:SetConfort("mapButton", false); check("option coupée : bouton caché", not btn:IsShown())
+local MP = ns.MapPanel
+local panel = MP._frame()
+check("clic sur le bouton : le panneau s'ouvre", MP.shown() and panel ~= nil)
+local cols = MP.model()
+local keys, titles, n = {}, {}, 0
+for c, col in ipairs(cols) do
+  for _, g in ipairs(col) do
+    titles[#titles + 1] = c .. ":" .. g.title
+    for _, r in ipairs(g.rows) do keys[r.key] = r; n = n + 1 end
+  end
+end
+print("   groupes : " .. table.concat(titles, " · ") .. " ; " .. n .. " options")
+check("panneau : les repères, pas les temps de vol ni le bouton lui-même", keys.mapLandmarks and keys.lmDungeons and keys.mapBooks and not keys.flightTimes and not keys.mapButton)
+check("deux colonnes : les repères seuls en tête de la seconde", #cols == 2 and cols[2][1].title == "Repères" and cols[1][1].title ~= "Repères")
+check("chaque groupe a son titre, sans doublon (« Voyages » réuni)", (function() local seen = {} for _, t in ipairs(titles) do local k = t:gsub("^%d:", ""); if seen[k] then return false end seen[k] = true end return true end)())
+check("retrait : une option dépendante sous la sienne", keys.mapLandmarks.depth == 0 and keys.lmDungeons.depth == 1 and keys.lmTransportOther.depth == 2)
+local function rowOf(key) for _, b in ipairs(panel.rows) do if b._shown and b.x and b.x.key == key then return b end end end
+local function headOf(title) for _, h in ipairs(panel.heads) do if h._shown and h.title._text == title then return h end end end
+check("une ligne par option, une case cochée quand elle est allumée", rowOf("lmDungeons") and rowOf("lmDungeons").check._shown == (ns:Confort("lmDungeons") and true or false))
+local was = ns:Confort("lmDungeons")
+rowOf("lmDungeons")._scripts.OnClick(rowOf("lmDungeons"))
+check("clic : option changée, panneau toujours ouvert, case à jour", ns:Confort("lmDungeons") == not was and MP.shown() and rowOf("lmDungeons").check._shown == not was)
+rowOf("lmDungeons")._scripts.OnClick(rowOf("lmDungeons"))
+check("second clic : revenue", ns:Confort("lmDungeons") == was)
+local head = headOf("Repères")
+check("titre du groupe : le compte des options allumées", head and tostring(head.count._text):find("^%d+ / %d+$") ~= nil, head and head.count._text)
+-- Repères coupés : leurs options restent à leur place, pâles, et ne se cochent plus
+local before = n
+ns:SetConfort("mapLandmarks", false); MP.redraw()
+local now = 0
+for _, col in ipairs((MP.model())) do for _, g in ipairs(col) do now = now + #g.rows end end
+check("repères coupés : aucune ligne ne quitte le panneau", now == before, now .. " / " .. before)
+local dead = rowOf("lmDungeons")
+check("repères coupés : l'option dépendante est éteinte pour le clic", dead and dead.x.live == false)
+local v = ns:Confort("lmDungeons"); dead._scripts.OnClick(dead)
+check("clic sur une option éteinte : rien ne change", ns:Confort("lmDungeons") == v)
+TIP = {}; dead._scripts.OnEnter(dead)
+check("survol : l'explication, et quoi allumer d'abord", #TIP >= 2 and table.concat(TIP, " | "):find("Allume d'abord", 1, true) ~= nil, table.concat(TIP, " | "))
+dead._scripts.OnLeave(dead)
+ns:SetConfort("mapLandmarks", true); MP.redraw()
+check("repères rallumés : l'option revit", rowOf("lmDungeons").x.live == true)
+check("sous-titre : le compte de tout le panneau", tostring(panel.sub._text):find("^%d+ options allumées sur " .. before .. "$") ~= nil, panel.sub._text)
+check("recettes favorites : le lien suit l'option", panel.fav._shown == (ns:ConfortOn("lmRecipes") and true or false))
+panel.all._scripts.OnClick(panel.all)
+check("« Tous les réglages » : la page de la carte, panneau fermé", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte" and not MP.shown())
+btn._scripts.OnClick(btn); check("rouvert d'un clic", MP.shown())
+btn._scripts.OnClick(btn); check("second clic sur le bouton : fermé", not MP.shown())
+btn._scripts.OnClick(btn); panel.x._scripts.OnClick(panel.x); check("la croix ferme", not MP.shown())
+btn._scripts.OnClick(btn); WorldMapFrame:Hide(); check("carte fermée : panneau fermé", not MP.shown())
+WorldMapFrame:Show(); RunTimers()
+btn._scripts.OnClick(btn)
+ns:SetConfort("mapButton", false); check("option coupée : bouton caché, panneau fermé", not btn:IsShown() and not MP.shown())
 ns._OpenChoiceMenu = realMenu
-ns:SetConfort("mapButton", true); WorldMapFrame:Show(); T.openMenu() -- (le vrai menu, sans erreur)
+ns:SetConfort("mapButton", true); WorldMapFrame:Show(); T.openMenu()
+check("T.openMenu : le panneau", MP.shown()); MP.close()
 
 -- Anglais
 ns.LANG = "en"; go(1413)
