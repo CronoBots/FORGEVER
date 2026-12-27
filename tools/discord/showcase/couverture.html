@@ -1,18 +1,33 @@
 <!doctype html><meta charset="utf-8">
-<!-- Couverture du post « addon-showcase » (Discord CurseForge), 1500 × 1000, rendue en double. Le bas gauche reste vide : Discord y pose les étiquettes. -->
+<!-- Couverture du post « addon-showcase » (Discord CurseForge), 1500 × 1000, rendue en double. Lisible en vignette de
+     téléphone (350 points de large) : peu de mots, gros. Le bas reste vide : Discord y pose les étiquettes. Aucune fausse capture du jeu. -->
 <style>
-@font-face{font-family:Inter;font-weight:500;src:url(../../../FORGEVER/Media/Fonts/Inter-Medium.ttf)}
+@font-face{font-family:Inter;font-weight:600;src:url(../../../FORGEVER/Media/Fonts/Inter-SemiBold.ttf)}
 *{margin:0;box-sizing:border-box}
-body{width:1500px;height:1000px;overflow:hidden;position:relative;background:#050914;text-align:center}
+body{width:1500px;height:1000px;overflow:hidden;position:relative;background:#050914;font:600 46px/1.1 Inter;color:#eef4ff}
 .sky,canvas{position:absolute;inset:0;width:1500px;height:1000px}
-.sky{background:radial-gradient(720px 520px at 50% 32%,rgba(28,116,214,.65),transparent 72%),linear-gradient(180deg,#060b1a,#0a1631 60%,#070d1f)}
-img{position:absolute;width:500px;left:500px;top:45px;filter:drop-shadow(0 0 50px rgba(40,140,255,.55))}
-h1{position:absolute;top:555px;width:100%;font:700 158px/1.1 Constantia,Georgia,"Liberation Serif",serif;letter-spacing:.035em;background:linear-gradient(180deg,#fff3d6 12%,#f0c987 45%,#b9793a 74%,#e9bd7c);-webkit-background-clip:text;color:transparent}
-p{position:absolute;top:738px;width:100%;font:500 50px/1.3 Inter;color:#dce8ff;text-shadow:0 2px 10px #000}
+.sky{background:radial-gradient(620px 520px at 19% 27%,rgba(36,134,240,.75),transparent 72%),radial-gradient(900px 500px at 95% 100%,rgba(190,110,40,.28),transparent 70%),linear-gradient(180deg,#071026,#0c1c40 55%,#070d1f)}
+.logo{position:absolute;width:480px;left:46px;top:28px;filter:drop-shadow(0 0 46px rgba(60,160,255,.65))}
+.h{position:absolute;left:560px;top:62px;width:900px}
+.name{font:700 74px/1 Constantia,Georgia,"Liberation Serif",serif;letter-spacing:.09em}
+.gold{background:linear-gradient(180deg,#fff3d6 10%,#f3cd8b 48%,#c98a45 82%,#e9bd7c);-webkit-background-clip:text;color:transparent}
+h1{font:600 116px/1.04 Inter;letter-spacing:-.035em;margin-top:28px;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+.g{position:absolute;left:60px;right:60px;top:540px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.t{height:142px;border-radius:20px;background:rgba(14,32,72,.88);border:2px solid rgba(226,172,102,.55);display:flex;align-items:center;gap:22px;padding-left:26px}
+svg{width:78px;height:78px;fill:none;stroke:#f3c680;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 </style>
 <div class="sky"></div><canvas id="c" width="3000" height="2000"></canvas>
-<img src="../../art/logo_forgever.png"><h1>FORGEVER</h1><p>Know your next upgrade, and where to get it.</p>
+<img class="logo" src="../../art/logo_forgever.png">
+<div class="h"><div class="name gold">FORGEVER</div><h1>Know your next upgrade</h1></div>
+<div class="g">
+<div class="t"><svg viewBox="0 0 24 24"><path d="M20 3l-1 5-9 9-3-3 9-9zM5 12l7 7M8.500 15.500L4 20M3 19l2 2"/></svg>Best gear</div>
+<div class="t"><svg viewBox="0 0 24 24"><path d="M4 21V10a8 8 0 0 1 16 0v11zM8 21V11a4 4 0 0 1 8 0v10M12 7v14M8 14h8"/></svg>Dungeons</div>
+<div class="t"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6zM9 9l6 6M15 9l-6 6"/></svg>PvP</div>
+<div class="t"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12v6c0 1.700 3.100 3 7 3s7-1.300 7-3v-6"/></svg>Gold</div>
+<div class="t"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/></svg>World map</div>
+<div class="t"><svg viewBox="0 0 24 24"><path d="M5 3v18M5 4h14l-3 5 3 5H5"/></svg>Guild</div>
+</div>
 <script>
 let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647,g=c.getContext('2d');g.scale(2,2);
-for(let i=0;i<420;i++){const x=r()*1500,y=r()*1000,k=r();g.globalAlpha=.25+r()*.6;g.fillStyle=r()>.8?'#ffe3b0':'#cfe3ff';g.beginPath();g.arc(x,y,k>.97?2.2:k>.8?1.4:.8,0,7);g.fill()}
+for(let i=0;i<300;i++){const x=r()*1500,y=r()*1000,k=r();g.globalAlpha=.2+r()*.5;g.fillStyle=r()>.8?'#ffe3b0':'#cfe3ff';g.beginPath();g.arc(x,y,k>.97?2.2:k>.8?1.4:.8,0,7);g.fill()}
 </script>
