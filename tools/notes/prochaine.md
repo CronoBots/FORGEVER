@@ -6,6 +6,7 @@
 
 ### Nouveautés
 - **Guilde : un vrai tableau de bord.** La vue d'ensemble montre d'un coup d'œil la prochaine sortie et qui vient, l'état de la guilde pour le raid, et ce qu'il faut surveiller. Un clic sur une ligne ouvre la bonne page.
+- **Guilde : la page Gestion.** Dans Membres, le choix « Gestion » montre qui n'est plus venu depuis un mois, les classes et les rôles qui manquent, et prépare une annonce de recrutement à copier.
 - **Carte : un panneau clair pour tes repères.** Le bouton FORGEVER de la carte ouvre un panneau rangé par thèmes, avec des cases à cocher et une explication au survol.
 
 ### Améliorations

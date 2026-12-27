@@ -2173,6 +2173,8 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Garder sous un nom…"] = "Keep under a name…",
   ["Gardée sur ton ordinateur, jamais partagée avec les autres joueurs"] = "Kept on your computer, never shared with other players",
   ["Gemmes"] = "Gems",
+  ["Gestion"] = "Management",
+  ["Gestion de la guilde"] = "Guild management",
   ["Gibernes"] = "Ammo Pouches",
   ["Givre"] = "Frost",
   ["Givre (Incinération"] = "Frost (Ignite",

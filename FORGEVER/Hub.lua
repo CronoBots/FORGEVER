@@ -185,6 +185,7 @@ function ns.AddGuildView(group, view, pos)
 end
 -- Vues sans entrée à elles : celle qui s'allume, et leur titre
 local GUILD_SUB = { ["g:classes"] = { "g:members", "Membres par classe" }, ["g:specs"] = { "g:members", "Membres par spécialisation" },
+  ["g:manage"] = { "g:members", "Gestion de la guilde" },
   ["g:fav"] = { "g:crafts", "Recettes favorites" }, ["g:banklog"] = { "g:bank", "Historique de la banque" } }
 -- Entrée du menu de la guilde de cette vue, et le titre de la page
 function ns._GuildEntry(key)
@@ -275,7 +276,7 @@ local function viewOk(key)
 end
 ns._ViewOk = viewOk -- (tests)
 -- Pages de la guilde sans onglet à elles : la même page existe déjà dans le menu
-HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:banklog"] = "g:bank" }
+HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop", ["g:classes"] = "g:members", ["g:specs"] = "g:members", ["g:manage"] = "g:members", ["g:banklog"] = "g:bank" }
 -- Pages réunies sur une seule ligne du menu (22/12/2026, « tout doit être intuitif, sans devoir chercher dans tous les
 -- onglets ») : la ligne ouvre la première, un choix « Voir » en tête de la page mène aux autres. Chacune garde son adresse
 -- (commandes, recherche, liens) et son interrupteur. { adresse, nom du choix, on = choisi ?, set = avant d'ouvrir }
@@ -283,7 +284,8 @@ HX.VIEWS = {
   upgrades = { { "upgrades", "Par emplacement" }, { "best3", "Mes 3 meilleures" }, { "fullset", "Ensemble complet" }, { "upcoming", "À venir" } },
   learn = { { "learn", "Recettes" }, { "masters", "Maîtres" }, { "favor", "Faveur des marchands" }, { "camp", "Campement" } },
   ["g:members"] = { { "g:members", "Portraits", on = function() return not ns.db.gMembersList end, set = function() ns.db.gMembersList = nil end },
-    { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" } },
+    { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" },
+    { "g:manage", "Gestion" } },
   ["g:events"] = { { "g:events", "Sorties" }, { "g:avail", "Disponibilités" } },
 }
 HX.HOST = {} -- page réunie → la ligne du menu où elle est

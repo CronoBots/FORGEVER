@@ -175,7 +175,7 @@ function ns.GuildBoard()
     B.away = away
     if away > 0 then
       alert("info", string.format(FrEn(plural(away, "%d absent depuis plus d'un mois", "%d absents depuis plus d'un mois"),
-        plural(away, "%d away for over a month", "%d away for over a month")), away), "g:members")
+        plural(away, "%d away for over a month", "%d away for over a month")), away), "g:manage")
     end
   end
   return B
