@@ -32,7 +32,7 @@ end
 local l = lines()
 for i = 1, math.min(8, #l) do print("  " .. l[i]) end
 check("boss et objets listés", #l >= 3)
-check("une partie « Pour toi », au nom de la spé", l[1]:find("^Pour toi") and l[1]:find(ns.SpecOnly(ns:GetProfile().name), 1, true))
+check("une partie « Boss », puis « Pour toi » au nom de la spé", l[1]:find("^Boss") and l[2]:find("^Pour toi") and l[2]:find(ns.SpecOnly(ns:GetProfile().name), 1, true), l[1] .. " / " .. l[2])
 check("noms des objets sans crochets", not table.concat(l, "\n"):find("[", 1, true))
 local function heads() local t = {}; for _, h in ipairs(WFODungeonFrame.heads) do if h._shown then t[#t + 1] = h end end return t end
 -- (les boss rares ne comptent pas : test_dungeon_rare.lua)
@@ -142,6 +142,49 @@ do
   check("objectif caché par le jeu (combat) : pas d'erreur, la quête reste", okR and still, errR)
   C_QuestLog.GetLogIndexForQuestID, C_QuestLog.GetQuestObjectives = oldIdx, oldObj
   ns:RefreshDungeonWindow()
+end
+
+-- Parties repliables d'un clic sur leur titre (28/12/2026, « il doit être possible de replier les quêtes, les récompenses
+-- ou les boss ») : gardé dans la sauvegarde, les autres parties ne bougent pas
+do
+  local F = WFODungeonFrame
+  local function title(key) for _, b in ipairs(F.lines) do if b._shown and b.fold == key then return b end end end
+  local function count(pick) local n = 0; for _, b in ipairs(F.lines) do if b._shown and pick(b) then n = n + 1 end end return n end
+  local function items() return count(function(b) return b.npc and rawget(b, "entry") ~= nil and rawget(b, "entry").gain ~= nil end) end
+  local function shownHeads() local n = 0; for _, h in ipairs(F.heads) do if h._shown then n = n + 1 end end return n end
+  F.SetHeight = function(self, h) rawset(self, "_h", h) end -- (le simulateur ne garde pas les hauteurs)
+  ns:RefreshDungeonWindow()
+  local function tall() return rawget(F, "_h") or 0 end
+  local h0, items0, heads0 = tall(), items(), shownHeads()
+  check("chaque partie a un titre cliquable, avec sa flèche", title("boss") and title("mine") and title("boss").arrow._shown and title("mine").arrow._shown and heads0 > 2 and items0 > 0)
+  -- « Pour toi » repliée
+  local t = title("mine"); t:GetScript("OnClick")(t, "LeftButton")
+  local _, mineAll = ns._DungeonBuild(st.zid)
+  -- (les récompenses de quête restent : seules les lignes de « Pour toi » partent)
+  check("« Pour toi » repliée : ses objets partent, le titre dit combien", ns._DungeonPartFolded("mine") and items0 - items() == math.min(6, #mineAll) and #mineAll > 0 and clean(title("mine").right._text):find("objet", 1, true) ~= nil and tall() < h0 and h0 > 0, clean(title("mine").right._text))
+  check("… les boss restent", shownHeads() == heads0)
+  check("… gardé dans la sauvegarde", ns.db.dungeonWin.parts.mine == true)
+  -- Boss repliés
+  t = title("boss"); t:GetScript("OnClick")(t, "LeftButton")
+  check("boss repliés : plus de portraits, le compte du haut reste", shownHeads() == 0 and clean(F.count._text):find("^Boss %d+ / %d+") ~= nil, shownHeads())
+  -- Tout déplié de nouveau
+  t = title("mine"); t:GetScript("OnClick")(t, "LeftButton")
+  t = title("boss"); t:GetScript("OnClick")(t, "LeftButton")
+  check("un autre clic déplie : tout revient comme avant", shownHeads() == heads0 and items() == items0 and math.abs(tall() - h0) < 0.01 and ns.db.dungeonWin.parts.mine == nil, tall() .. " / " .. h0)
+  -- Les quêtes, quand il y en a
+  local q = title("quests")
+  if q then
+    local function questRows() return count(function(b) return rawget(b, "qid") ~= nil end) end
+    local before = questRows()
+    q:GetScript("OnClick")(q, "LeftButton")
+    check("quêtes repliées : plus une ligne de quête", before > 0 and questRows() == 0, before)
+    q = title("quests"); q:GetScript("OnClick")(q, "LeftButton")
+    check("quêtes dépliées : elles reviennent", questRows() == before)
+  end
+  -- Survol du titre : dit quoi faire
+  t = title("mine"); t:GetScript("OnEnter")(t)
+  check("survol d'un titre : « Clic : replier »", true)
+  t:GetScript("OnLeave")(t)
 end
 -- Arme à deux mains : sa main gauche n'est pas libre (une arme à une main annonçait tout son score en gain)
 local two, one

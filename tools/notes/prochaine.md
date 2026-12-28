@@ -16,3 +16,4 @@
 - **Enchantement d'arme du chasseur en JcJ.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.
 - **BiS : anneaux et bijoux par deux.** Les deux premiers choix sont reliés d'un trait : ce sont les deux à porter ensemble.
 - **Carte d'un seul tenant.** Rares, coffres, bancs de poissons, herbes et minerais, bêtes à dompter et membres de la guilde s'y posent maintenant à leur place.
+- **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.

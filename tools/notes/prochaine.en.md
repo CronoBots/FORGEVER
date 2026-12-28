@@ -16,3 +16,4 @@
 - **Hunter weapon enchant in PvP.** It is picked from your stats: Agility comes before Crusader. And a two-handed weapon is now called "Two-handed" on the page.
 - **BiS: rings and trinkets as a pair.** The first two picks are linked by a line: those are the two to wear together.
 - **Single-piece world map.** Rares, chests, fishing pools, herbs and ores, tameable beasts and guild members now show there, in the right place.
+- **Dungeon window: foldable parts.** Click "Bosses", "For you", "For the group" or "Quests" to fold that part; click again to open it.

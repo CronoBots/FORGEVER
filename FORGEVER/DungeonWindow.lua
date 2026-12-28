@@ -510,7 +510,27 @@ local function questTip(self)
   if self.qid then ns.TrAdd(GameTooltip, "|cff9a9a9aMaj+clic : son nom dans la discussion|r") end
   GameTooltip:Show()
 end
+-- Parties repliées d'un clic sur leur titre (28/12/2026, « il doit être possible de replier les quêtes, les récompenses
+-- ou les boss ») : gardé pour le compte, d'un donjon à l'autre. Clés : boss, mine, group, trash, quests.
+local function partFolded(key)
+  local d = ns.db and ns.db.dungeonWin
+  return type(d) == "table" and type(d.parts) == "table" and d.parts[key] == true
+end
+local function togglePart(key)
+  ns.db.dungeonWin = type(ns.db.dungeonWin) == "table" and ns.db.dungeonWin or {}
+  local d = ns.db.dungeonWin
+  d.parts = type(d.parts) == "table" and d.parts or {}
+  d.parts[key] = not d.parts[key] or nil
+end
+ns._DungeonPartFolded, ns._DungeonTogglePart = partFolded, togglePart -- (tests)
 local function lineEnter(self)
+  if self.fold then
+    self.sel:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText(partFolded(self.fold) and ns.FrEn("Clic : déplier", "Click: unfold") or ns.FrEn("Clic : replier", "Click: fold"), 1, 1, 1)
+    GameTooltip:Show()
+    return
+  end
   if self.more then self.sel:Show() return end
   if not self.id then if self.extra then questTip(self) end return end
   local many = self.entry and self.entry.npcs and #self.entry.npcs > 1 and self.entry.npcs or nil
@@ -558,6 +578,7 @@ local function lineEnter(self)
   if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
 end
 local function lineLeave(self)
+  if self.fold then self.sel:Hide(); GameTooltip:Hide() return end
   if self.more then self.sel:Hide() return end
   for _, n in ipairs(self.entry and self.entry.npcs or { self.npc or nil }) do glow(n, false) end
   GameTooltip:Hide()
@@ -565,6 +586,7 @@ local function lineLeave(self)
   if ShoppingTooltip2 then ShoppingTooltip2:Hide() end
 end
 local function lineClick(self, button)
+  if self.fold then togglePart(self.fold); GameTooltip:Hide(); ns:RefreshDungeonWindow() return end
   if self.more then state[self.more] = not state[self.more]; ns:RefreshDungeonWindow() return end
   if not self.id then
     -- (Maj+clic sur une quête : son nom « [Nom] » dans la discussion ; jamais de lien fabriqué, que le jeu peut refuser)
@@ -813,7 +835,7 @@ local function line(i, y, h)
   local b = win.lines[i]
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -y); b:SetHeight(h)
-  b.id, b.entry, b.npc, b.drop, b.kills, b.est, b.extra, b.more, b.qid = nil, nil, false, false, false, false, false, false, nil
+  b.id, b.entry, b.npc, b.drop, b.kills, b.est, b.extra, b.more, b.qid, b.fold = nil, nil, false, false, false, false, false, false, nil, false
   for _, t in ipairs({ b.icon, b.edge, b.rule, b.arrow, b.sel, b.sub, b.side }) do t:Hide() end
   local s = S()
   tint(b.text, s.text); tint(b.right, s.text); tint(b.sub, s.muted); tint(b.side, s.muted)
@@ -822,13 +844,20 @@ local function line(i, y, h)
   b:Show()
   return b
 end
--- Titre de partie, un filet, et à droite ce qui la précise
-local function section(i, y, label, right)
+-- Titre de partie, un filet, et à droite ce qui la précise. key : la partie se replie d'un clic sur ce titre (petite
+-- flèche à gauche : vers le bas dépliée, vers la droite repliée)
+local function section(i, y, label, right, key)
   local b = line(i, y, ROW)
   local s = S()
   tint(b.text, ACC()); tint(b.right, s.muted)
   raw(b.text, ns.Tr(label)); raw(b.right, right)
-  b.text:SetPoint("LEFT"); b.right:SetPoint("RIGHT")
+  b.text:SetPoint("LEFT", key and 16 or 0, 0); b.right:SetPoint("RIGHT")
+  if key then
+    b.fold = key
+    b.arrow:SetSize(11, 11)
+    b.arrow:SetVertexColor(s.muted[1], s.muted[2], s.muted[3]); b.arrow:SetRotation(partFolded(key) and -math.pi / 2 or math.pi); b.arrow:Show()
+    b.sel:SetVertexColor(1, 1, 1, 0.05)
+  end
   b.rule:ClearAllPoints(); b.rule:SetPoint("LEFT", b.text, "RIGHT", 8, 0)
   if (right or "") ~= "" then b.rule:SetPoint("RIGHT", b.right, "LEFT", -8, 0) else b.rule:SetPoint("RIGHT") end
   b.rule:SetVertexColor(s.border[1], s.border[2], s.border[3], 1); b.rule:Show()
@@ -845,6 +874,7 @@ local function more(i, y, key, n, rest)
   local b = note(i, y, state[key] and ns.Tr("Réduire") or ns.Tr(ns.N(n, "autre objet", "autres objets")))
   b.text:SetPoint("LEFT", 25, 0)
   local m = S().muted
+  b.arrow:SetSize(15, 15)
   b.arrow:SetVertexColor(m[1], m[2], m[3]); b.arrow:SetRotation(state[key] and 0 or math.pi); b.arrow:Show() -- (vers le haut : replier)
   if state[key] and rest > 0 then
     b.right:SetPoint("RIGHT"); tint(b.right, S().muted); raw(b.right, ns.FrEn("et " .. ns.N(rest, "plus petit", "plus petits"), "and " .. rest .. " smaller"))
@@ -1065,12 +1095,22 @@ function ns:RefreshDungeonWindow()
     if not win.pinned then pin() end
     return
   end
-  y = y + showHeads(all, y)
+  -- Les boss : leur titre dit combien ont encore un objet pour toi ; repliés, les portraits partent
+  local forMe = 0
+  for _, b in ipairs(all) do if not b.dead and #b.ups > 0 then forMe = forMe + 1 end end
+  local noBoss, noMine, noQuests = partFolded("boss"), partFolded("mine"), partFolded("quests")
+  if #all > 0 then
+    y = y - 4
+    i = i + 1; section(i, y, "Boss", forMe > 0 and ns.FrEn(forMe .. " pour toi", forMe .. " for you") or "", "boss"); y = y + ROW + 3
+  end
+  if noBoss then showHeads({}, y) else y = y + showHeads(all, y) end
 
   -- Ce qui t'améliore, le plus gros gain d'abord : seulement ce qui peut encore tomber
   y = y + 2
-  i = i + 1; section(i, y, "Pour toi", ns.Tr(ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name or "")); y = y + ROW + 1
-  for k, x in ipairs(mine) do
+  i = i + 1
+  section(i, y, "Pour toi", noMine and ns.Tr(ns.N(#mine, "objet", "objets")) or ns.Tr(ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name or ""), "mine")
+  y = y + ROW + 1
+  for k, x in ipairs(noMine and {} or mine) do
     if k > (state.allMine and ALL_MINE or MAX_MINE) then break end
     i = i + 1
     -- (le boss visé parmi ceux qui le donnent : c'est lui qui est écrit)
@@ -1085,8 +1125,8 @@ function ns:RefreshDungeonWindow()
     if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
     y = y + TALL
   end
-  if #mine > MAX_MINE then i = i + 1; more(i, y, "allMine", #mine - MAX_MINE, #mine - ALL_MINE); y = y + ROW end
-  if #mine == 0 then
+  if not noMine and #mine > MAX_MINE then i = i + 1; more(i, y, "allMine", #mine - MAX_MINE, #mine - ALL_MINE); y = y + ROW end
+  if not noMine and #mine == 0 then
     local had = false
     for _, b in ipairs(all) do had = had or #b.ups > 0 end
     i = i + 1; note(i, y, ns.Tr(over and "Donjon terminé : plus rien pour toi ici." or had and "Tes boss sont vaincus : plus rien à gagner ici." or "Rien de mieux que ton équipement ici.")); y = y + ROW
@@ -1094,10 +1134,12 @@ function ns:RefreshDungeonWindow()
 
   -- Ce qui ne t'améliore pas mais sert à d'autres membres du groupe : une ligne par objet (le boss : au survol) ; à part, ce
   -- que donnent les monstres du donjon
-  local function groupList(list, label, right, key, max)
+  local function groupList(list, label, right, key, max, part)
     if #list == 0 then return end
     y = y + 5
-    i = i + 1; section(i, y, label, right); y = y + ROW + 1
+    local off = partFolded(part)
+    i = i + 1; section(i, y, label, off and ns.Tr(ns.N(#list, "objet", "objets")) or right, part); y = y + ROW + 1
+    if off then return end
     for k, x in ipairs(list) do
       if k > (state[key] and ALL_GROUP or max) then break end
       i = i + 1
@@ -1110,18 +1152,20 @@ function ns:RefreshDungeonWindow()
     if #list > max then i = i + 1; more(i, y, key, #list - max, #list - ALL_GROUP); y = y + ROW end
   end
   local who = ns.FrEn(nGroup .. " avec l'addon", nGroup .. " with the addon")
-  groupList(forGroup, "Pour le groupe", who, "allGroup", MAX_GROUP)
-  groupList(trash, "Pour le groupe, sur les monstres", #forGroup == 0 and who or "", "allTrash", MAX_TRASH)
+  groupList(forGroup, "Pour le groupe", who, "allGroup", MAX_GROUP, "group")
+  groupList(trash, "Pour le groupe, sur les monstres", #forGroup == 0 and who or "", "allTrash", MAX_TRASH, "trash")
 
   -- Quêtes dont la récompense t'améliore : la quête et son état, dessous la récompense (chez qui, et quoi faire : au survol).
   -- Réglage « Toutes les quêtes du donjon » : toutes celles pas encore rendues, et le compte (prises ou rendues / toutes)
   local allQ = ns:ConfortOn("dwAllQuests")
   if #quests > 0 or (allQ and qcount.n > 0) then
     y = y + 5
-    i = i + 1; section(i, y, "Quêtes", allQ and (qcount.got .. "/" .. qcount.n) or nil); y = y + ROW + 1
-    if #quests == 0 then i = i + 1; note(i, y, ns.Tr("Toutes les quêtes du donjon sont prises ou rendues.")); y = y + ROW end
+    i = i + 1
+    section(i, y, "Quêtes", allQ and (qcount.got .. "/" .. qcount.n) or (noQuests and tostring(#quests)) or nil, "quests")
+    y = y + ROW + 1
+    if not noQuests and #quests == 0 then i = i + 1; note(i, y, ns.Tr("Toutes les quêtes du donjon sont prises ou rendues.")); y = y + ROW end
     local maxQ = allQ and state.allQuests and 30 or MAX_QUESTS
-    for k, q in ipairs(quests) do
+    for k, q in ipairs(noQuests and {} or quests) do
       if k > maxQ then break end
       local x = q.ups[1]
       i = i + 1
@@ -1140,7 +1184,7 @@ function ns:RefreshDungeonWindow()
       b.qid = q.qid
       y = y + TALL
     end
-    if allQ and #quests > MAX_QUESTS then
+    if not noQuests and allQ and #quests > MAX_QUESTS then
       i = i + 1; local b = more(i, y, "allQuests", #quests - MAX_QUESTS, 0)
       if not state.allQuests then raw(b.text, ns.Tr(ns.N(#quests - MAX_QUESTS, "autre quête", "autres quêtes"))) end
       y = y + ROW
