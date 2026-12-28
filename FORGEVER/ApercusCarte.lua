@@ -212,6 +212,14 @@ P("rareChests", function()
     { x = 0.58, y = 0.45, color = R_CHEST },
     { x = 0.36, y = 0.80, color = R_CHEST, label = pale(L("Un coffre peut apparaître ici", "A chest can appear here")) } } }
 end)
+-- Rares.lua, ns.MiniDots : les repères de la carte, autour de toi sur la minicarte
+P("rareMini", function()
+  return { kind = "map", pins = {
+    { x = 0.34, y = 0.22, color = R_GOLD, label = L("Juge écarlate", "Scarlet Judge") },
+    { x = 0.60, y = 0.50, color = R_GOLD },
+    { x = 0.28, y = 0.78, color = R_CHEST, label = rgb(0.8, 0.6, 1, L("Coffre endommagé", "Battered Chest")) } },
+    caption = L("Sur la minicarte, quand tu passes près d'un de leurs endroits.", "On the minimap, when you pass near one of their places.") }
+end)
 -- Bancs.lua, draw() et tip() : bleu = endroit possible, turquoise = tu y as pêché
 P("fishPools", function()
   return { kind = "map", pins = {

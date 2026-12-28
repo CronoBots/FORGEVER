@@ -211,7 +211,80 @@ function ns.MapMiddle(pts)
   end
   return best
 end
-function ns.MapDots(draw, tip, on)
+-- Un point : halo, cœur, et de quoi porter une image (carte du monde et minicarte)
+local function newDot(parent)
+  local d = CreateFrame("Frame", nil, parent)
+  d.halo = d:CreateTexture(nil, "ARTWORK"); d.halo:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.halo:SetAllPoints()
+  d.core = d:CreateTexture(nil, "OVERLAY"); d.core:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.core:SetPoint("CENTER")
+  -- Point à image (28/12/2026, « avoir l'image des rares et des icônes de trésors ») : un anneau de la couleur du point,
+  -- un fond sombre, et dedans le portrait (pic : jamais recadré, le jeu lui met son masque rond) ou l'icône (icon)
+  d.ring = d:CreateTexture(nil, "ARTWORK", nil, 1); d.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.ring:SetAllPoints()
+  d.back = d:CreateTexture(nil, "ARTWORK", nil, 2); d.back:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.back:SetPoint("CENTER")
+  d.back:SetVertexColor(0.04, 0.05, 0.09, 1)
+  d.pic = d:CreateTexture(nil, "OVERLAY", nil, 1); d.pic:SetPoint("CENTER")
+  d.icon = d:CreateTexture(nil, "OVERLAY", nil, 2); d.icon:SetPoint("CENTER")
+  d.kind, d.boost, d.group, d.artKey = false, 1, false, false
+  pcall(d.halo.SetBlendMode, d.halo, "ADD")
+  -- Le halo respire doucement
+  if d.halo.CreateAnimationGroup then
+    local g = d.halo:CreateAnimationGroup()
+    local a = g and g.CreateAnimation and g:CreateAnimation("Alpha")
+    if a then a:SetFromAlpha(0.65); a:SetToAlpha(0.15); a:SetDuration(1.1); g:SetLooping("BOUNCE"); g:Play() end
+  end
+  d:EnableMouse(true)
+  -- (en combat aussi : ce point n'est pas protégé ; sans ça il garderait les clics de la carte jusqu'au /reload)
+  if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
+  return d
+end
+-- L'image d'un point. art : { disp = apparence d'un monstre, atlas = dessin du jeu, icon = icône, grey = terni }.
+-- Le portrait d'abord, sinon le dessin du jeu, sinon l'icône ; rien de tout ça : le point rond d'avant.
+-- (refait seulement quand l'image change : la carte d'un seul tenant redessine à chaque glissement)
+local function picture(d, art)
+  local key = art and (tostring(art.disp) .. "|" .. tostring(art.atlas) .. "|" .. tostring(art.icon)) or ""
+  if d.artKey ~= key then
+    d.artKey, d.kind = key, false
+    d.pic:Hide(); d.icon:Hide()
+    if art then
+      if ns.isNum(art.disp) and art.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, d.pic, art.disp) then
+        d.kind = "portrait"; d.pic:Show()
+      elseif art.atlas and ns.GameArt and ns.GameArt(d.icon, art.atlas) then
+        d.kind = "drawing"
+      elseif art.icon then
+        d.icon:SetTexture(art.icon); d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); d.icon:Show()
+        d.kind = "icon"
+      end
+    end
+  end
+  local framed = d.kind == "portrait" or d.kind == "icon"
+  d.ring:SetShown(framed); d.back:SetShown(framed); d.core:SetShown(not d.kind)
+  local grey = art and art.grey and true or false
+  if d.pic.SetDesaturated then pcall(d.pic.SetDesaturated, d.pic, grey); pcall(d.icon.SetDesaturated, d.icon, grey) end
+end
+-- Taille d'un point, en unités de son calque
+local function sizeDot(d, s)
+  d:SetSize(s, s); d.core:SetSize(s * 0.42, s * 0.42)
+  d.back:SetSize(s * 0.86, s * 0.86); d.pic:SetSize(s * 0.86, s * 0.86)
+  local k = d.kind == "drawing" and 1 or 0.56
+  d.icon:SetSize(s * k, s * k)
+end
+-- Deux points vont-ils ensemble ? group : un numéro, ou une liste (un endroit que plusieurs monstres se partagent)
+local function sameGroup(a, b)
+  if not a or not b then return false end
+  if type(a) ~= "table" then a = { a } end
+  if type(b) ~= "table" then b = { b } end
+  for _, x in ipairs(a) do for _, y in ipairs(b) do if x == y then return true end end end
+  return false
+end
+local function paintDot(d, data, col, size, art)
+  d.data = data
+  d.size, d.boost = size, 1
+  d.group = type(data) == "table" and data.group or art and art.group or false
+  picture(d, art)
+  d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
+  d.ring:SetVertexColor(col[1], col[2], col[3], 1)
+end
+-- hover(donnée, vrai/faux) : en plus, au survol d'un point (la ronde d'un rare, par exemple)
+function ns.MapDots(draw, tip, on, hover)
   local o, layer, dots = {}, nil, {}
   local resize, scale
   -- Survol d'un point : tous ceux du même groupe (data.group ou art.group : les endroits d'un même monstre) grossissent
@@ -220,7 +293,7 @@ function ns.MapDots(draw, tip, on)
     if not group then return end
     local z = scale()
     for _, d in ipairs(dots) do
-      if d:IsShown() and d.group == group then
+      if d:IsShown() and sameGroup(d.group, group) then
         d.boost = yes and (d.kind and 1.25 or 2.2) or 1
         resize(d, z)
       end
@@ -230,73 +303,24 @@ function ns.MapDots(draw, tip, on)
   local function dot(i)
     local d = dots[i]
     if d then return d end
-    d = CreateFrame("Frame", nil, layer)
-    d.halo = d:CreateTexture(nil, "ARTWORK"); d.halo:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.halo:SetAllPoints()
-    d.core = d:CreateTexture(nil, "OVERLAY"); d.core:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.core:SetPoint("CENTER")
-    -- Point à image (28/12/2026, « avoir l'image des rares et des icônes de trésors ») : un anneau de la couleur du point,
-    -- un fond sombre, et dedans le portrait (pic : jamais recadré, le jeu lui met son masque rond) ou l'icône (icon)
-    d.ring = d:CreateTexture(nil, "ARTWORK", nil, 1); d.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.ring:SetAllPoints()
-    d.back = d:CreateTexture(nil, "ARTWORK", nil, 2); d.back:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.back:SetPoint("CENTER")
-    d.back:SetVertexColor(0.04, 0.05, 0.09, 1)
-    d.pic = d:CreateTexture(nil, "OVERLAY", nil, 1); d.pic:SetPoint("CENTER")
-    d.icon = d:CreateTexture(nil, "OVERLAY", nil, 2); d.icon:SetPoint("CENTER")
-    d.kind, d.boost, d.group, d.artKey = false, 1, false, false
-    pcall(d.halo.SetBlendMode, d.halo, "ADD")
-    -- Le halo respire doucement
-    if d.halo.CreateAnimationGroup then
-      local g = d.halo:CreateAnimationGroup()
-      local a = g and g.CreateAnimation and g:CreateAnimation("Alpha")
-      if a then a:SetFromAlpha(0.65); a:SetToAlpha(0.15); a:SetDuration(1.1); g:SetLooping("BOUNCE"); g:Play() end
-    end
-    d:EnableMouse(true)
-    -- (en combat aussi : ce point n'est pas protégé ; sans ça il garderait les clics de la carte jusqu'au /reload)
-    if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
+    d = newDot(layer)
     d:SetScript("OnEnter", function(self)
       if not self.data then return end
       light(self.group, true)
+      if hover then pcall(hover, self.data, true) end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       tip(self.data)
       GameTooltip:Show()
     end)
-    d:SetScript("OnLeave", function(self) light(self.group, false); GameTooltip:Hide() end)
+    d:SetScript("OnLeave", function(self) light(self.group, false); if hover and self.data then pcall(hover, self.data, false) end; GameTooltip:Hide() end)
     dots[i] = d
     return d
-  end
-  -- L'image d'un point. art : { disp = apparence d'un monstre, atlas = dessin du jeu, icon = icône, grey = terni }.
-  -- Le portrait d'abord, sinon le dessin du jeu, sinon l'icône ; rien de tout ça : le point rond d'avant.
-  -- (refait seulement quand l'image change : la carte d'un seul tenant redessine à chaque glissement)
-  local function picture(d, art)
-    local key = art and (tostring(art.disp) .. "|" .. tostring(art.atlas) .. "|" .. tostring(art.icon)) or ""
-    if d.artKey ~= key then
-      d.artKey, d.kind = key, false
-      d.pic:Hide(); d.icon:Hide()
-      if art then
-        if ns.isNum(art.disp) and art.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, d.pic, art.disp) then
-          d.kind = "portrait"; d.pic:Show()
-        elseif art.atlas and ns.GameArt and ns.GameArt(d.icon, art.atlas) then
-          d.kind = "drawing"
-        elseif art.icon then
-          d.icon:SetTexture(art.icon); d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); d.icon:Show()
-          d.kind = "icon"
-        end
-      end
-    end
-    local framed = d.kind == "portrait" or d.kind == "icon"
-    d.ring:SetShown(framed); d.back:SetShown(framed); d.core:SetShown(not d.kind)
-    local grey = art and art.grey and true or false
-    if d.pic.SetDesaturated then pcall(d.pic.SetDesaturated, d.pic, grey); pcall(d.icon.SetDesaturated, d.icon, grey) end
   end
   function scale()
     local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
     return ns.isNum(z) and z > 0 and z or 1
   end
-  function resize(d, z)
-    local s = d.size * d.boost / z
-    d:SetSize(s, s); d.core:SetSize(s * 0.42, s * 0.42)
-    d.back:SetSize(s * 0.86, s * 0.86); d.pic:SetSize(s * 0.86, s * 0.86)
-    local k = d.kind == "drawing" and 1 or 0.56
-    d.icon:SetSize(s * k, s * k)
-  end
+  function resize(d, z) sizeDot(d, d.size * d.boost / z) end
   local drawn = false -- (les points de la carte affichée sont posés)
   local mark -- (carte d'un seul tenant : retient la zone au centre de sa vue — CarteOpenMap.lua)
   function o:Draw()
@@ -314,13 +338,8 @@ function ns.MapDots(draw, tip, on)
     local function put(data, x, y, col, size, art)
       n = n + 1
       local d = dot(n)
-      d.data = data
-      d.size, d.boost = size, 1
-      d.group = type(data) == "table" and data.group or art and art.group or false
-      picture(d, art)
+      paintDot(d, data, col, size, art)
       resize(d, z)
-      d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
-      d.ring:SetVertexColor(col[1], col[2], col[3], 1)
       d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
       d:Show()
     end
@@ -358,6 +377,125 @@ function ns.MapDots(draw, tip, on)
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Rescale() end) end
     if ns.MapBridge then mark = ns.MapBridge.watch(function() o:Draw() end, on) end
   end
+  function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
+  return o
+end
+
+---------------------------------------------------------------------------
+-- Les mêmes points sur la minicarte (28/12/2026, « j'aimerais aussi que ces points apparaissent sur la minicarte (option) »)
+---------------------------------------------------------------------------
+-- draw(put, carte), tip(donnée), on() : comme ns.MapDots. Rend { Refresh, Shown, Tick }. Rien ne tourne tant que on() est faux.
+-- Les points de ta zone sont lus une fois (Refresh, et à chaque changement de zone) ; ensuite seule leur place suit tes pas.
+function ns.MiniDots(draw, tip, on)
+  local o, frame, dots, area, last = {}, nil, {}, nil, {}
+  local function ask(f, ...)
+    if type(f) ~= "function" then return nil end
+    local ok, a, b = pcall(f, ...)
+    if ok then return a, b end
+  end
+  local function num(v) return ns.isNum(v) and v or nil end
+  local function world(map, x, y)
+    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+    local ok, _, p = pcall(function() return C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end)
+    if not (ok and type(p) == "table") then return nil end
+    local n, w
+    if p.GetXY then n, w = p:GetXY() else n, w = p.x, p.y end
+    if num(n) and num(w) then return n, w end
+  end
+  local function light(group, yes)
+    if not group then return end
+    for _, d in ipairs(dots) do
+      if d:IsShown() and sameGroup(d.group, group) then d.boost = yes and (d.kind and 1.25 or 2) or 1; sizeDot(d, d.size * d.boost) end
+    end
+  end
+  local function dot(i)
+    local d = dots[i]
+    if d then return d end
+    d = newDot(frame)
+    d:EnableMouse(true)
+    if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end -- (la minicarte garde ses clics)
+    d:SetScript("OnEnter", function(self)
+      if not self.data then return end
+      light(self.group, true)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      tip(self.data)
+      GameTooltip:Show()
+    end)
+    d:SetScript("OnLeave", function(self) light(self.group, false); GameTooltip:Hide() end)
+    dots[i] = d
+    return d
+  end
+  -- Les points de ta zone, en mètres (nord, ouest) ; rien en donjon ni hors d'une zone connue
+  local function read()
+    area, last = nil, {}
+    if not on() then return end
+    local inside = ask(IsInInstance)
+    if inside and not (issecretvalue and issecretvalue(inside)) then return end
+    local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+    if not map then return end
+    local n0, w0 = world(map, 0, 0)
+    local n1, w1 = world(map, 1, 1)
+    if not (n0 and n1) then return end
+    local list = {}
+    draw(function(data, x, y, col, size, art)
+      -- (plus petits que sur la carte : un portrait reste lisible, un petit point reste discret)
+      list[#list + 1] = { data = data, col = col, art = art, size = math.max(5, math.min(18, size * 0.66)),
+        n = n0 + y / 100 * (n1 - n0), w = w0 + x / 100 * (w1 - w0) }
+    end, map)
+    area = { map = map, list = list }
+  end
+  local function tick(force)
+    local k = 0
+    local n, w = ask(UnitPosition, "player")
+    local radius = num(ask(C_Minimap and C_Minimap.GetViewRadius))
+    if area and frame and num(n) and num(w) and radius and radius > 0 then
+      local turn = ns.ConfortGetCVar and ns.ConfortGetCVar("rotateMinimap") == "1" and num(ask(GetPlayerFacing)) or 0
+      if not force and last.n == n and last.w == w and last.r == radius and last.t == turn then return end
+      last.n, last.w, last.r, last.t = n, w, radius, turn
+      local half = (num(Minimap:GetWidth()) or 140) / 2
+      local cos, sin = math.cos(turn), math.sin(turn)
+      local square = _G.GetMinimapShape and ask(_G.GetMinimapShape) == "SQUARE"
+      local edge = radius * 0.93
+      for _, p in ipairs(area.list) do
+        local e, u = w - p.w, p.n - n -- (mètres vers l'est, vers le nord)
+        if e < radius * 1.42 and e > -radius * 1.42 and u < radius * 1.42 and u > -radius * 1.42 then
+          local x, y = e * cos + u * sin, u * cos - e * sin
+          local inside = square and math.abs(x) < edge and math.abs(y) < edge or not square and e * e + u * u < edge * edge
+          if inside then
+            k = k + 1
+            local d = dot(k)
+            if d.data ~= p.data or d.size ~= p.size then paintDot(d, p.data, p.col, p.size, p.art); sizeDot(d, p.size) end
+            d:ClearAllPoints(); d:SetPoint("CENTER", Minimap, "CENTER", x / radius * half, y / radius * half)
+            d:Show()
+          end
+        end
+      end
+    end
+    for i = k + 1, #dots do dots[i]:Hide() end
+  end
+  -- À rappeler quand le réglage ou les données changent (un rare tué, vu…)
+  function o:Refresh()
+    local want = on() and Minimap ~= nil
+    if want and not frame then
+      frame = CreateFrame("Frame", nil, Minimap)
+      frame:SetAllPoints(Minimap)
+      local wait, slow = 0, 0
+      frame:SetScript("OnUpdate", function(_, e)
+        wait, slow = wait + e, slow + e
+        if slow > 1 then -- (changement de zone : relu une fois par seconde, pas plus)
+          slow = 0
+          local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+          if map ~= (area and area.map or nil) then read(); pcall(tick, true) end
+        end
+        if wait > 0.05 then wait = 0; pcall(tick) end
+      end)
+    end
+    if frame then frame:SetShown(want and true or false) end
+    for _, d in ipairs(dots) do d.data = false end -- (tout est repeint : une couleur ou une image a pu changer)
+    if want then read() else area = nil end
+    pcall(tick, true)
+  end
+  function o:Tick() read(); tick(true) end -- (tests)
   function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
   return o
 end

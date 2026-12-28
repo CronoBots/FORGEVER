@@ -10,6 +10,7 @@ ns.ConfortDefine("carte", "Rares et coffres", {
   { key = "rareSound", parent = "rareAlert", label = "Avec un son", desc = "Un son court quand la carte s'affiche.", def = true },
   { key = "rareDots", label = "Rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où un rare peut apparaître. En gris, ceux que tu as déjà tués.", def = false },
   { key = "rareChests", label = "Coffres sur la carte", desc = "Les endroits où un coffre du monde peut apparaître. Il n'y en a que quelques-uns à la fois.", def = false },
+  { key = "rareMini", label = "Rares et coffres sur la minicarte", desc = "Ceux que tu as allumés pour la carte, aussi sur la minicarte autour de toi.", def = false },
   { key = "fishPools", label = "Bancs de poissons sur la carte", desc = "Les endroits où un banc peut apparaître, et ceux où tu en as pêché un : la carte se complète quand tu pêches.", def = false },
 })
 
@@ -56,6 +57,7 @@ local function load()
   return ALL
 end
 function ns.RareList() return load() end
+ns._RareReload = function() ALL = nil; for k in pairs(BY) do BY[k] = nil end end -- (tests)
 -- Le nom à CIBLER (« /targetexact ») : celui que ton jeu affiche, pas celui de la langue choisie pour l'addon (un jeu
 -- en anglais avec l'addon en français ciblait « Ame égarée », qui n'existe pas dans ce jeu ; 24/12/2026).
 -- D'abord le nom lu sur le rare lui-même, sinon celui des données pour un jeu en français ou en anglais ; nil dans une
@@ -145,7 +147,8 @@ end
 -- Vu, mort, ramassé
 ---------------------------------------------------------------------------
 local dots -- (points de la carte : ns.MapDots, Commun.lua)
-local function redraw() if dots then dots:Draw() end end
+local miniDots -- (les mêmes sur la minicarte : ns.MiniDots, Commun.lua)
+local function redraw() if dots then dots:Draw() end; if miniDots then miniDots:Refresh() end end
 local told, mine = {}, {} -- [monstre] = heure de l'alerte ; [identifiant] = combattu par toi
 local function npcOf(guid)
   guid = str(guid)
@@ -415,9 +418,21 @@ local function tip(d)
     ns.TrAdd(GameTooltip, "Un coffre peut apparaître ici", 0.75, 0.75, 0.8)
     return
   end
+  -- Un endroit que plusieurs rares se partagent : un seul point, qui les nomme tous
+  if d.minor and d.rs and #d.rs > 1 then
+    GameTooltip:AddLine(ns.FrEn("L'un de ces rares peut apparaître ici", "One of these rares can appear here"), 1, 0.82, 0)
+    for _, x in ipairs(d.rs) do GameTooltip:AddLine("  " .. x.name .. "  |cffb0b0b8" .. ns.RareLevelText(x) .. "|r", 1, 1, 1) end
+    return
+  end
   GameTooltip:AddLine(r.name, 1, 0.82, 0)
   GameTooltip:AddLine(ns.RareLevelText(r), 1, 1, 1)
   if d.minor then GameTooltip:AddLine(ns.FrEn("Un de ses endroits possibles", "One of its possible places"), 0.75, 0.75, 0.8) end
+  if d.rs and #d.rs > 1 then
+    local names = {}
+    for _, x in ipairs(d.rs) do if x ~= r then names[#names + 1] = x.name end end
+    GameTooltip:AddLine(ns.FrEn("Aussi possible ici : ", "Also possible here: ") .. table.concat(names, ", "), 0.75, 0.75, 0.8, true)
+  end
+  if d.walks then GameTooltip:AddLine(ns.FrEn("Il patrouille : sa ronde est tracée tant que tu le survoles", "It patrols: its route is drawn while you hover"), 0.75, 0.75, 0.8, true) end
   local k, s = ns.RareKills(r.id), ns.RareSeen(r.id)
   if k then GameTooltip:AddLine(ns.FrEn("Déjà tué par toi", "Already killed by you"), 0.6, 0.6, 0.62) end
   local n = 0
@@ -455,30 +470,85 @@ local function draw(put, map)
     for _, x in ipairs(order) do put({ chest = table.concat(x.names, "\n") }, x.p[1], x.p[2], CHEST, 20, CHEST_ART) end
   end
   local all = ns:ConfortOn("rareDots")
+  -- Les rares de cette carte, et leurs endroits : { r, pts, dead, one }
+  local list, at, order = {}, {}, {}
   for _, r in ipairs(all and load() or only and { ns.RareOf(only.id) } or {}) do
     local one = only and only.id == r.id
     if one or not petsShowIt(r.id) then
       for _, p in ipairs(r.places) do
-        if p.map == map then
-          local dead = ns.RareKills(r.id) ~= nil and not one
-          -- Un seul portrait, à l'endroit du milieu ; ses autres endroits : de petits points, qui grossissent au survol
-          local mid = ns.MapMiddle(p.pts)
-          for i, s in ipairs(p.pts) do
-            if i == mid then put({ r = r, group = r.id }, s[1], s[2], dead and GREY or GOLD, one and 32 or dead and 19 or 25, face(r, dead))
-            else put({ r = r, group = r.id, minor = true }, s[1], s[2], dead and GREY or GOLD, one and 14 or dead and 7 or 10) end
+        if p.map == map and #p.pts > 0 then
+          local e = { r = r, pts = p.pts, one = one, dead = ns.RareKills(r.id) ~= nil and not one }
+          list[#list + 1] = e
+          for _, s in ipairs(p.pts) do
+            local k = s[1] .. "," .. s[2]
+            local x = at[k]
+            if not x then x = { s = s, k = k }; at[k] = x; order[#order + 1] = x end
+            x[#x + 1] = e
           end
         end
       end
+    end
+  end
+  -- Un seul portrait par rare (28/12/2026, « sans avoir plein de fois la même icône ») : à son endroit du milieu, de
+  -- préférence un endroit qu'il ne partage pas, sinon un endroit où aucun autre portrait n'est déjà posé
+  for _, e in ipairs(list) do
+    local own, free = {}, {}
+    for _, s in ipairs(e.pts) do
+      local x = at[s[1] .. "," .. s[2]]
+      if not x.face then free[#free + 1] = s; if #x == 1 then own[#own + 1] = s end end
+    end
+    local pool = #own > 0 and own or #free > 0 and free or e.pts
+    local s = pool[ns.MapMiddle(pool)]
+    local x = at[s[1] .. "," .. s[2]]
+    x.face = x.face or {}
+    x.face[#x.face + 1] = e
+  end
+  -- Ses autres endroits : de petits points de sa couleur. Un endroit partagé par plusieurs rares (« plusieurs rares se
+  -- partagent les mêmes points jaunes ») : un seul point, qui les nomme tous ; au survol, tout ce qui va avec grossit
+  for _, x in ipairs(order) do
+    local ids, rs, alive, big = {}, {}, false, false
+    for _, e in ipairs(x) do ids[#ids + 1] = e.r.id; rs[#rs + 1] = e.r; alive = alive or not e.dead; big = big or e.one end
+    if x.face then
+      for _, e in ipairs(x.face) do
+        put({ r = e.r, rs = rs, group = ids, walks = ns.MobHasPath and ns.MobHasPath(e.r.id) or false }, x.s[1], x.s[2], e.dead and GREY or GOLD,
+          e.one and 32 or e.dead and 19 or 25, face(e.r, e.dead))
+      end
+    else
+      put({ r = rs[1], rs = rs, group = ids, minor = true, walks = false }, x.s[1], x.s[2], alive and GOLD or GREY, big and 14 or alive and 10 or 7)
+    end
+  end
+  for _, r in ipairs(all and load() or only and { ns.RareOf(only.id) } or {}) do
+    if (only and only.id == r.id) or not petsShowIt(r.id) then
       local s = ns.RareSeen(r.id)
-      if s and s.map == map and s.x and s.y then put({ r = r, group = r.id, seen = true }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 34, face(r, s.dead)) end
+      if s and s.map == map and s.x and s.y then put({ r = r, group = r.id, seen = true, walks = false }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 34, face(r, s.dead)) end
     end
   end
 end
+-- Survol du portrait d'un rare qui patrouille : sa ronde tracée le temps du survol (Trajets.lua, module Monstres), sauf si
+-- elle l'est déjà depuis sa fiche
+local hoverPath
+local function hover(d, yes)
+  if not ns.PathToggle then return end
+  if hoverPath then
+    if ns.PathShown(hoverPath) then ns.PathToggle(hoverPath) end
+    hoverPath = nil
+  end
+  if yes and type(d) == "table" and d.walks and d.r and not ns.PathShown("rare:" .. d.r.id) then
+    local key = "survol:" .. d.r.id
+    if ns.PathToggle(key, d.r.id, d.r.name) then hoverPath = key end
+  end
+end
+ns._RareHoverPath = function() return hoverPath end -- (tests)
+ns._RareMini = function() return miniDots end
 local function anyDot() return ns.db ~= nil and (ns:ConfortOn("rareDots") or ns:ConfortOn("rareChests") or only ~= nil) end
 local function ensureDots()
   if anyDot() then
-    dots = dots or ns.MapDots(draw, tip, anyDot)
+    dots = dots or ns.MapDots(draw, tip, anyDot, hover)
     dots:Hook()
+  end
+  -- Sur la minicarte (réglage) : les mêmes repères, autour de toi
+  if ns.db and ns:ConfortOn("rareMini") and anyDot() then
+    miniDots = miniDots or ns.MiniDots(draw, tip, function() return ns.db ~= nil and ns:ConfortOn("rareMini") and anyDot() end)
   end
   redraw()
 end
@@ -522,7 +592,7 @@ local function refresh()
   ensureDots()
 end
 ns._RareOn = function() return listening end -- (tests)
-for _, k in ipairs({ "rareAlert", "rareDots", "rareChests" }) do
+for _, k in ipairs({ "rareAlert", "rareDots", "rareChests", "rareMini" }) do
   ns.ConfortWhen(k, function(on)
     if k == "rareDots" and not on then only = nil end -- (points coupés : le rare montré depuis sa fiche s'efface aussi)
     refresh()

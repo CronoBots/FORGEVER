@@ -18,3 +18,4 @@
 - **Carte d'un seul tenant.** Rares, coffres, bancs de poissons, herbes et minerais, bêtes à dompter et membres de la guilde s'y posent maintenant à leur place.
 - **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.
 - **Carte : le portrait des rares et un vrai coffre.** Chaque rare montre son visage au lieu d'un simple point (terni s'il est déjà tué) : un seul portrait, ses autres endroits possibles en petits points qui grossissent au survol ; les coffres ont leur icône et les bancs de poissons celle du poisson qu'on y pêche.
+- **Rares : rondes et minicarte.** Survole le portrait d'un rare qui patrouille : sa ronde se trace sur la carte. Un endroit que plusieurs rares se partagent n'a plus qu'un point, qui les nomme tous. Nouvelle option : les rares et les coffres aussi sur la minicarte.
