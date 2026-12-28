@@ -121,6 +121,41 @@ local n = #ns._RareDots(); check("les rares de la zone sur la carte", n > 20, n)
 ns:SetConfort("rareChests", true); RunTimers()
 check("et les coffres", #ns._RareDots() > n + 10, #ns._RareDots())
 for _, d in ipairs(ns._RareDots()) do d._scripts.OnEnter(d) end
+-- Carte d'un seul tenant à l'écran (27/12/2026, « rares, poissons, coffres n'apparaissent pas ») : la carte du jeu
+-- dessous n'est plus la zone ; les points de la zone au centre de sa vue se posent à leur place, au-dessus de son dessin
+do
+  local zone, full = WorldMapFrame:GetMapID(), #ns._RareDots()
+  local centre, heard = zone, {}
+  OpenMapAPI = {
+    IsStitched = function() return true end,
+    GetView = function() return 0.5, 0.5, 4 end,
+    MapAt = function() return centre end,
+    WorldFromMap = function(m, x, y) if m == zone then return x / 2, y / 2 end end,
+    MapFromWorld = function(m, u, v) return u + 1, v end,
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function(owner, event, fn) heard[#heard + 1] = { event, fn } end,
+  }
+  local keepHere, keepMap = C_Map.GetBestMapForUnit, WorldMapFrame.GetMapID
+  C_Map.GetBestMapForUnit = function() return 99998 end
+  WorldMapFrame.GetMapID = function() return 99999 end -- (la carte hôte : pas une zone)
+  WorldMapFrame:OnMapChanged(); RunTimers()
+  local dots = ns._RareDots()
+  check("carte d'un seul tenant : les points de la zone au centre de sa vue", #dots == full and full > 30, #dots .. " / " .. full)
+  local lv = dots[1] and dots[1]:GetParent() and dots[1]:GetParent()._level
+  check("… au-dessus du dessin de cette carte", lv == nil or lv >= 5001, lv)
+  centre = 99997 -- (une zone sans rare ni coffre)
+  for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then h[2]() end end
+  check("sa vue glisse ailleurs : les points suivent", #ns._RareDots() == 0, #ns._RareDots())
+  C_Map.GetBestMapForUnit = function() return zone end
+  WorldMapFrame:OnMapChanged(); RunTimers()
+  check("la zone où tu es s'ajoute à celle du centre", #ns._RareDots() == full, #ns._RareDots())
+  OpenMapAPI.WorldFromMap = function() error("changé") end
+  check("interface de cette carte qui échoue : pas d'erreur, aucun point mal placé", pcall(function() WorldMapFrame:OnMapChanged() end) and #ns._RareDots() == 0, #ns._RareDots())
+  OpenMapAPI = nil
+  C_Map.GetBestMapForUnit, WorldMapFrame.GetMapID = keepHere, keepMap
+  WorldMapFrame:OnMapChanged(); RunTimers()
+  check("sans elle : comme avant", #ns._RareDots() == full, #ns._RareDots())
+end
 ns:SetConfort("rareDots", false); ns:SetConfort("rareChests", false); RunTimers()
 check("coupés : plus un point", #ns._RareDots() == 0, #ns._RareDots())
 

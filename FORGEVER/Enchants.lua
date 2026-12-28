@@ -154,7 +154,9 @@ local function pvpPicks(slot, key)
   local caster = p.hit == "spell" or (not p.dps and not p.threat)
   if slot == 15 and caster then return { 1888 } end
   if slot == 17 and caster then return { 7659 } end
-  if (slot == 16 or slot == 17) and not PVP_NO_CRUSADER[key] and not p.threat and (p.dps == "melee" or p.dps == "ranged") then return { 1900 } end
+  -- (chasseurs : leurs stats décident, 27/12/2026 — Croisé ne se déclenche qu'au corps à corps, et l'Agilité d'une arme
+  -- à deux mains leur sert tout le temps ; choix du joueur, contre le guide)
+  if (slot == 16 or slot == 17) and not PVP_NO_CRUSADER[key] and not p.threat and p.dps == "melee" then return { 1900 } end
 end
 -- Enchantement JcJ à conseiller pour l'emplacement, ou nil (liste JcJ non suivie, ou rien de propre au JcJ ici)
 function ns:PvPEnchant(slot, link)

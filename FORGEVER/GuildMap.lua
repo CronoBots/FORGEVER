@@ -293,7 +293,7 @@ function ns:GuildMapMembers(target)
         if ent then map, x, y, m.kind, m.inst = ent.map, ent.x, ent.y, "i", m.inst or r.zone
         elseif zone then map, x, y, m.approx = zone.map, 0.5, 0.5, true end
       end
-      m.map = map
+      m.map, m.rx, m.ry = map, x, y -- (rx, ry : sa place sur sa propre carte)
       if map and target then
         local px, py = ns:GuildMapProject(map, x, y, target)
         if px and px >= 0 and px <= 1 and py >= 0 and py <= 1 then m.x, m.y = px, py end
@@ -402,7 +402,22 @@ local function setupWorldMap()
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     if not (ns.isNum(w) and ns.isNum(h) and w > 0 and h > 0) then return end
     local n = 0
-    for _, m in ipairs((ns:GuildMapMembers(id))) do
+    local list = (ns:GuildMapMembers(id))
+    -- Carte d'un seul tenant à l'écran (27/12/2026) : tout Azeroth d'un coup, donc tous les membres, chacun à sa
+    -- place convertie depuis sa propre carte (CarteOpenMap.lua)
+    local bridge = ns.MapBridge
+    if bridge and bridge.on() then
+      local on, off = ns:GuildMapMembers(nil)
+      list = {}
+      for _, t in ipairs({ on, off }) do
+        for _, m in ipairs(t) do
+          local x, y
+          if m.map and m.rx and m.ry then x, y = bridge.place(m.map, m.rx, m.ry, id) end
+          if x and y then m.x, m.y = x, y; list[#list + 1] = m end
+        end
+      end
+    end
+    for _, m in ipairs(list) do
       -- (toi : la flèche du jeu)
       if not m.me then
         n = n + 1
@@ -420,6 +435,7 @@ local function setupWorldMap()
   map:HookScript("OnShow", safe)
   hooksecurefunc(map, "OnMapChanged", safe)
   if type(map.OnCanvasScaleChanged) == "function" then hooksecurefunc(map, "OnCanvasScaleChanged", safe) end
+  if ns.MapBridge then ns.MapBridge.onChange(safe) end
   local pending = false
   ns._GuildMapPinsRefresh = function()
     if pending or not map:IsShown() then return end

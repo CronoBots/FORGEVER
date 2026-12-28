@@ -242,6 +242,43 @@ WorldMapFrame:Hide(); for _, f in ipairs(WorldMapFrame._hooks.OnHide or {}) do f
 check("carte refermée : tes choix reviennent", has(COPPER) and has(PEACE) and saved() == mine)
 ns:SetConfort("gatherMini", false)
 
+-- Carte d'un seul tenant à l'écran (27/12/2026, « tout autre élément aussi sur la carte ? ») : la carte du jeu dessous
+-- n'est plus la zone ; les points de la zone au centre de sa vue, à leur place convertie
+do
+  local full = #ns._GatherShown()
+  local ZONE, CENTRE = 1411, 1411
+  local heard = {}
+  OpenMapAPI = {
+    IsStitched = function() return true end,
+    GetView = function() return 0.5, 0.5, 4 end,
+    MapAt = function() return CENTRE end,
+    WorldFromMap = function(m, x, y) if m == ZONE then return x / 2, y / 2 end end,
+    MapFromWorld = function(m, u, v) return u + 1, v end,
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function(owner, event, fn) heard[#heard + 1] = { event, fn } end,
+  }
+  local keepHere = C_Map.GetBestMapForUnit
+  C_Map.GetBestMapForUnit = function() return 99998 end
+  MAP = 99999; WorldMapFrame:OnMapChanged()
+  local L = ns._GatherShown()
+  check("carte d'un seul tenant : les points de la zone au centre de sa vue", L ~= nil and #L == full and full > 10 and L.map == 1411, L and #L)
+  local p = L and L[1]
+  check("… à la place convertie", p and math.abs(p.dx - (p.x / 2 + 100)) < 1e-6 and math.abs(p.dy - p.y / 2) < 1e-6, p and p.dx)
+  CENTRE = 99997
+  for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then h[2]() end end
+  check("sa vue glisse vers une zone sans rien : plus de points", ns._GatherShown() == nil)
+  C_Map.GetBestMapForUnit = function() return 1411 end
+  WorldMapFrame:OnMapChanged()
+  check("la zone où tu es sert quand le centre n'a rien", ns._GatherShown() ~= nil and #ns._GatherShown() == full)
+  OpenMapAPI.WorldFromMap = function() error("changé") end
+  check("interface de cette carte qui échoue : pas d'erreur, aucun point mal placé", pcall(function() WorldMapFrame:OnMapChanged() end) and #(ns._GatherShown() or {}) == 0)
+  OpenMapAPI = nil
+  C_Map.GetBestMapForUnit = keepHere
+  MAP = 1411; WorldMapFrame:OnMapChanged()
+  local back = ns._GatherShown()
+  check("sans elle : comme avant, sans place convertie", back and #back == full and back[1].dx == nil, (back and #back or "nil") .. " / " .. full .. " " .. tostring(back and back[1] and back[1].dx))
+end
+
 -- Sans métier de récolte : rien du tout
 MINE, HERB = nil, nil
 FireEvent("SKILL_LINES_CHANGED"); RunTimers()

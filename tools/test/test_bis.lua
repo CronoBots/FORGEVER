@@ -140,6 +140,28 @@ local function cells()
 end
 local cs = cells()
 local board = ns.BisBoard("WARRIOR_ARMS", "pre")
+-- (27/12/2026, « les bis anneaux et bijoux doivent toujours aller par deux ») la paire reliée : un trait et un « + »
+do
+  local pairs2, others, label = 0, 0, nil
+  for _, r in ipairs(hub.rows) do
+    local c = r._shown and rawget(r, "cardF")
+    local x = c and rawget(c, "bisP")
+    if x and r.data and r.data.row then
+      local row = r.data.row
+      if row.pair and row.items[2] then
+        if x.paired and x.pairF._shown then pairs2 = pairs2 + 1 end
+        label = c.sub._text
+      elseif x.paired or x.pairF._shown then others = others + 1 end
+    end
+  end
+  local want = 0
+  for _, row in ipairs(board.rows) do if row.pair and row.items[2] then want = want + 1 end end
+  check("anneaux et bijoux : les deux premières cases reliées, « par deux »", want >= 1 and pairs2 == want and label == "par deux", pairs2 .. " / " .. want .. " " .. tostring(label))
+  check("les autres emplacements : pas de paire", others == 0, others)
+  local n = 0
+  for _, e in ipairs(ns.BisHeads(board)) do for _, row in ipairs(board.rows) do if row.pair and (row.items[1] == e or row.items[2] == e) then n = n + 1 end end end
+  check("premiers choix : les deux pièces de chaque paire comptent", n == 2 * want, n)
+end
 check("tableau dessiné : au moins trois choix sur la première ligne", #cs >= 3 and cs[1].data.id == board.rows[1].items[1].id, #cs)
 check("case : nom et provenance", cs[1].name._text ~= "" and clean(cs[1].sub._text) ~= "", cs[1].sub._text)
 check("autre classe : pas de coche « à toi »", (function() for _, cb in ipairs(cs) do if cb.have._shown then return false end end return true end)())

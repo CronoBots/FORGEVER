@@ -47,6 +47,10 @@ check("historique du jeu joint, sans doublon ni message effacé", n == 1 and l[1
 -- Accueil de la guilde : le chat est affiché, écrire et envoyer
 ns:ShowHub("guild"); WFOHubFrame.gtab = "overview"; ns:ShowHub("guild"); RunTimers()
 local P = WFOHubFrame.craftViews and WFOHubFrame.craftViews.gchat
+-- (27/12/2026 : replié au départ, en bas de la page ; la bande montre le dernier message et compte les non lus)
+check("replié au départ : le dernier message sur la bande, rien de marqué lu", type(P) == "table" and P:IsShown() and not P.scroll:IsShown()
+  and tostring(P.peek._text):find("Thrallia", 1, true) ~= nil and tostring(P.peek._text):find(ns:GuildChatLines("g")[3].text, 1, true) ~= nil and ns:GuildChatUnread("g") > 0)
+ns._GuildChatToggle(); RunTimers()
 check("accueil de la guilde : le chat y est", type(P) == "table" and P:IsShown() and not P.empty:IsShown())
 check("affiché : plus rien de non lu", ns:GuildChatUnread("g") == 0)
 check("historique demandé au jeu une seule fois", asked == 1)

@@ -264,6 +264,38 @@ ns.opts.mapPins = false
 P:RefreshAllData()
 check("réglage coupé : plus de points sur la carte du jeu", #shownPins() == 0)
 ns.opts.mapPins = true
+-- Carte d'un seul tenant à l'écran (27/12/2026) : tout Azeroth d'un coup, chaque membre à sa place convertie
+do
+  P:RefreshAllData()
+  local plain = #shownPins()
+  local heard = {}
+  OpenMapAPI = {
+    IsStitched = function() return true end,
+    GetView = function() return 0.5, 0.5, 4 end,
+    MapAt = function() return 1411 end,
+    WorldFromMap = function(m, x, y) return x / 2, y / 2 end,
+    MapFromWorld = function(m, u, v) return u + 1, v end,
+    ArtTopLevel = function() return 5000 end,
+    RegisterCallback = function(owner, event, fn) heard[#heard + 1] = { event, fn } end,
+  }
+  local keep = WorldMapFrame.GetMapID
+  WorldMapFrame.GetMapID = function() return 99999 end -- (la carte hôte : pas une zone)
+  P:RefreshAllData()
+  local all = shownPins()
+  local on, off = ns:GuildMapMembers(nil)
+  local want = 0
+  for _, t in ipairs({ on, off }) do for _, m in ipairs(t) do if m.map and m.rx and not m.me then want = want + 1 end end end
+  check("carte d'un seul tenant : tous les membres qui ont une position, pas seulement un continent", #all == want and want >= plain and want >= 3)
+  local d = all[1]
+  check("… à la place convertie depuis sa propre carte", d and near(d.member.x, d.member.rx / 2 + 1) and near(d.member.y, d.member.ry / 2))
+  OpenMapAPI.WorldFromMap = function() error("changé") end
+  P:RefreshAllData()
+  check("interface de cette carte qui échoue : pas d'erreur, aucun point mal placé", #shownPins() == 0)
+  OpenMapAPI = nil
+  WorldMapFrame.GetMapID = keep
+  P:RefreshAllData()
+  check("sans elle : comme avant", #shownPins() == plain)
+end
 ns.GuildMapDot = orig
 
 -- 6 bis. Liste de guilde en retard : la zone écrite est celle du point

@@ -18,7 +18,14 @@ local function nameOf(id)
   local ok, n = pcall(function() return C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) end)
   return ok and ns.isStr(n) and n ~= "" and n or nil
 end
-local function slotName(slot) return ns.Tr(slotLabel(slot)) end
+-- (27/12/2026, « main droite alors que j'ai une arme à deux mains ? » : l'arme à deux mains porte son nom)
+local function slotName(slot, link)
+  if slot == 16 and link then
+    local ok, loc = pcall(ns.GetEquipLoc, link)
+    if ok and loc and ns.TWOH_LOCS[loc] then return ns.FrEn("Deux mains", "Two-handed") end
+  end
+  return ns.Tr(slotLabel(slot))
+end
 
 -- Chaque pièce portée qui peut recevoir un bonus : le conseil de la page Équipement, ce qu'il faut réunir, qui peut le poser
 local function pieces()
@@ -97,7 +104,13 @@ end
 PAGE_FUNCS.enchants = function()
   clearToolbar()
   hub.pageTitle:SetText("Mes enchantements")
-  hub.pageSub:SetText(ns.FrEn("Le meilleur bonus pour chaque pièce que tu portes, ce qu'il faut pour le poser, et qui peut le faire.",
+  -- Pour qui ces conseils sont faits : ta spé et la liste que tu suis (27/12/2026, « les enchantements conseillés
+  -- s'adaptent-ils à la spécialisation désirée ? ») — avant, il fallait le deviner.
+  local prof = ns.PROFILES[ns:GetProfileKey()]
+  local mode = ns.BisMode and ns:BisMode() or "pre"
+  local listName = ns.Tr(mode == "pvp" and "JcJ" or mode == "raid" and "Avec le raid" or "Avant raid")
+  hub.pageSub:SetText((prof and prof.name and (ns.FrEn("Conseils pour ", "Advice for ") .. ns.Tr(prof.name) .. ns.FrEn(", liste ", ", list: ") .. listName .. ". ") or "")
+    .. ns.FrEn("Le meilleur bonus pour chaque pièce que tu portes, ce qu'il faut pour le poser, et qui peut le faire.",
     "The best bonus for each piece you wear, what it takes, and who can do it."))
   local all = pieces()
   local miss, better, good = {}, {}, {}
@@ -126,7 +139,7 @@ PAGE_FUNCS.enchants = function()
   for i = 1, math.min(3, #first) do
     local e = first[i]
     local txt, col = costText(e.need)
-    rows[i] = { icon = ns._EnchantIcon and ns._EnchantIcon(e.pick) or ENCH, title = slotName(e.slot), sub = ns:EnchantName(e.pick), right = txt, color = col,
+    rows[i] = { icon = ns._EnchantIcon and ns._EnchantIcon(e.pick) or ENCH, title = slotName(e.slot, e.link), sub = ns:EnchantName(e.pick), right = txt, color = col,
       tip = "Clic : la pièce dans Équipement", go = function() ns:ShowHub("gear") end }
   end
   ns._Hero({ icon = ENCH, over = ns.FrEn("Tes enchantements", "Your enchants"),
@@ -148,7 +161,7 @@ PAGE_FUNCS.enchants = function()
     local st = ns:EnchantStatsText(pick) or ""
     local now = x.status == "missing" and ns.FrEn("rien de posé", "nothing on it")
       or (ns.FrEn("à la place de ", "instead of ") .. (x.cur and ns:EnchantName(x.cur) or ns.FrEn("ton bonus actuel", "your current bonus")))
-    list[#list + 1] = { key = "ench:" .. e.slot, title = slotName(e.slot) .. " · " .. ns:EnchantName(pick), rawTitle = true, quality = 1,
+    list[#list + 1] = { key = "ench:" .. e.slot, title = slotName(e.slot, e.link) .. " · " .. ns:EnchantName(pick), rawTitle = true, quality = 1,
       icon = ns._EnchantIcon and ns._EnchantIcon(pick) or ENCH, sub = (st ~= "" and (st .. " · ") or "") .. now, right = txt, rightColor = col, right2 = "",
       tip = "Clic : la pièce dans Équipement", onClick = function() ns:ShowHub("gear") end }
     -- Ses composants : ce que tu as, ce que coûte ce qui manque
@@ -197,7 +210,7 @@ PAGE_FUNCS.enchants = function()
     for _, e in ipairs(good) do
       local x = e.x
       local st = x.cur and ns:EnchantStatsText(x.cur) or ""
-      list[#list + 1] = { key = "ench:" .. e.slot, title = slotName(e.slot) .. " · " .. (x.cur and ns:EnchantName(x.cur) or ns.Tr("Bonus appliqué")), rawTitle = true, quality = 1,
+      list[#list + 1] = { key = "ench:" .. e.slot, title = slotName(e.slot, e.link) .. " · " .. (x.cur and ns:EnchantName(x.cur) or ns.Tr("Bonus appliqué")), rawTitle = true, quality = 1,
         icon = ns._EnchantIcon and ns._EnchantIcon(x.cur) or ENCH, sub = st, titleColor = GREY_T,
         right = x.top and ns.FrEn("★ le meilleur", "★ the best") or "✓", rightColor = GREEN_T, right2 = "" }
     end

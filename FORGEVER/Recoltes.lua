@@ -424,14 +424,14 @@ local function placeSpots()
   for k, p in ipairs(shown) do
     local s = spots[k]
     s.back:SetSize(15 / z, 15 / z); s.tex:SetSize(12.5 / z, 12.5 / z)
-    moveSpot(s, layer, "TOPLEFT", p.x / 100 * w, -p.y / 100 * h)
+    moveSpot(s, layer, "TOPLEFT", (p.dx or p.x) / 100 * w, -(p.dy or p.y) / 100 * h)
   end
   local t = shown.tour
   for k = 1, t and #t or 0 do
     local l, a, b = lines[k], t[k], t[k % #t + 1]
     l:SetThickness(2.5 / z)
-    l:SetStartPoint("TOPLEFT", layer, a.x / 100 * w, -a.y / 100 * h)
-    l:SetEndPoint("TOPLEFT", layer, b.x / 100 * w, -b.y / 100 * h)
+    l:SetStartPoint("TOPLEFT", layer, (a.dx or a.x) / 100 * w, -(a.dy or a.y) / 100 * h)
+    l:SetEndPoint("TOPLEFT", layer, (b.dx or b.x) / 100 * w, -(b.dy or b.y) / 100 * h)
   end
 end
 
@@ -475,7 +475,7 @@ local function hover()
       x, y = x / s - left, top - y / s
       local best = (8 / zoomOf()) ^ 2
       for _, p in ipairs(shown) do
-        local d = (p.x / 100 * w - x) ^ 2 + (p.y / 100 * h - y) ^ 2
+        local d = ((p.dx or p.x) / 100 * w - x) ^ 2 + ((p.dy or p.y) / 100 * h - y) ^ 2
         if d < best then found, best = p, d end
       end
     end
@@ -494,9 +494,19 @@ ns._GatherHover = hover -- (tests)
 
 local function active() return ns:ConfortOn("gatherMap") and (myRanks()[HERBS] or myRanks()[MINES]) and true or false end
 local paintPanel
+local mark -- (carte d'un seul tenant : retient la zone au centre de sa vue — CarteOpenMap.lua)
 function drawMap()
   local c = canvasOf()
   local map = WorldMapFrame and WorldMapFrame:IsShown() and num(WorldMapFrame:GetMapID())
+  -- Carte d'un seul tenant à l'écran (27/12/2026) : la carte du jeu dessous n'est plus la zone. Les points de la zone
+  -- au centre de sa vue (sinon de celle où tu es), posés à leur place sur sa carte.
+  local host, bridge = nil, ns.MapBridge
+  if mark then mark() end
+  if map and bridge and ns.NODE_SPOTS[map] == nil then
+    for _, zone in ipairs(bridge.zones(map)) do
+      if not host and ns.NODE_SPOTS[zone] then host, map = map, zone end
+    end
+  end
   local on = c and map and active() and ns.NODE_SPOTS[map] ~= nil
   shown, hot = nil, nil
   if on then
@@ -507,9 +517,29 @@ function drawMap()
       layer:SetScript("OnUpdate", function(_, e) wait = wait + e; if wait > 0.06 then wait = 0; hover() end end)
       layer:SetScript("OnHide", function() if GameTooltip:IsOwned(layer) then GameTooltip:Hide() end; hot = nil end)
     end
-    layer:SetFrameLevel(math.max(1, (ns.MapPinLevel and ns.MapPinLevel() or 2017) - 2)) -- (sous nos autres repères)
-    shown = pins(map)
+    -- (sous nos autres repères ; sur la carte d'un seul tenant, au-dessus de son dessin)
+    layer:SetFrameLevel(math.max(1, (ns.MapPinLevel and ns.MapPinLevel() or 2017) - (host and 0 or 2)))
+    local all = pins(map)
+    -- (carte d'un seul tenant : chaque point à sa place convertie ; la liste de la zone est gardée d'une fois sur
+    -- l'autre, on n'y retire rien : ceux qui n'ont pas de place restent hors de la liste montrée)
+    shown = all
+    if host then
+      shown = {}
+      for _, p in ipairs(all) do
+        local x, y = bridge.place(map, p.x / 100, p.y / 100, host)
+        p.dx, p.dy = x and y and x * 100 or nil, x and y and y * 100 or nil
+        if p.dx then shown[#shown + 1] = p end
+      end
+    else for _, p in ipairs(all) do p.dx, p.dy = nil, nil end end
     shown.map, shown.tour = map, choices().tour and tour(map) or nil
+    -- (la tournée est gardée d'une fois sur l'autre : on n'y retire rien ; une étape sans place, pas de tracé)
+    for _, p in ipairs(shown.tour or {}) do
+      p.dx, p.dy = nil, nil
+      if host then
+        local x, y = bridge.place(map, p.x / 100, p.y / 100, host)
+        if x and y then p.dx, p.dy = x * 100, y * 100 else shown.tour = nil break end
+      end
+    end
     for k, p in ipairs(shown) do
       local s = spots[k]
       if not s then s = newSpot(layer); spots[k] = s end
@@ -708,6 +738,7 @@ local function hookMap()
   WorldMapFrame:HookScript("OnShow", openMap)
   WorldMapFrame:HookScript("OnHide", function() if only then only = nil; setupMini() end end)
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() drawMap() end)
+  if ns.MapBridge then mark = ns.MapBridge.watch(function() drawMap() end, active) end
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() placeSpots() end)
 end
 

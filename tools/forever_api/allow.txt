@@ -92,3 +92,6 @@ GetLootSourceInfo verifier créature dont vient un objet fouillé (boss vaincu) 
 
 # Barre des boutons de la minicarte
 EnumerateFrames verifier fonction de base du client (passe les cadres un à un), utilisée seulement quand la minicarte a trop de repères pour lister ses enfants ; absente : seuls les boutons trouvés autrement
+
+# Journal de guilde du jeu (Journal.lua) : lecture documentée (GetNumGuildEvents, GetGuildEventInfo), demande à confirmer
+QueryGuildEventLog verifier demande au jeu son journal de guilde ; testée avant l'appel, appel protégé, la page marche sans (liste de guilde comparée)

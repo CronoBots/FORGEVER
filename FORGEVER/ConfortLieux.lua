@@ -680,40 +680,16 @@ end
 ---------------------------------------------------------------------------
 -- Bouton FORGEVER sur la carte : un menu avec les options d'affichage de la famille « Carte du monde »
 ---------------------------------------------------------------------------
-local CHECK = "  |TInterface\\AddOns\\FORGEVER\\Media\\mark_check:12:12|t"
 local button
+-- Le panneau des réglages de la carte (CartePanneau.lua) : groupes, cases à cocher, explication au survol
 local function menuRows()
   local out = {}
-  for _, g in ipairs(ns.CONFORT_ROWS) do
-    if g.cat == "carte" then
-      for _, r in ipairs(g.rows) do
-        if r.key and not r.kind and r.key ~= "mapButton" and r.menu ~= false and not (r.hide and r.hide()) and (not r.parent or ns:ConfortOn(r.parent)) then
-          out[#out + 1] = r
-        end
-      end
-    end
+  for _, col in ipairs((ns.MapPanel.model())) do
+    for _, g in ipairs(col) do for _, r in ipairs(g.rows) do out[#out + 1] = r end end
   end
   return out
 end
-local function openMenu()
-  if not ns._OpenChoiceMenu then return end
-  local l = {}
-  for _, r in ipairs(menuRows()) do
-    local on = ns:Confort(r.key)
-    l[#l + 1] = { r.key, (r.parent and "    " or "") .. (on and (r.label .. CHECK) or ("|cff8a8d95" .. r.label .. "|r")) }
-  end
-  if ns:ConfortOn("lmRecipes") then l[#l + 1] = { "#fav", "|cffffd100" .. ns.Tr("Recettes favorites à trouver…") .. "|r" } end
-  l[#l + 1] = { "", "|cffffd100Tous les réglages de la carte…|r" }
-  ns._OpenChoiceMenu(button, l, function(key)
-    if key == "" then
-      ns:ShowSettings("carte")
-      return
-    end
-    if key == "#fav" then ns:ShowRecipeFavSources(); return end
-    ns:SetConfort(key, not ns:Confort(key))
-    openMenu() -- (reste ouvert : on règle souvent plusieurs repères d'affilée)
-  end)
-end
+local function openMenu() ns.MapPanel.toggle(button) end
 -- Sous le menu des étages ou le petit bouton d'un autre addon, s'il y en a un dans ce coin
 local function placeButton()
   if not (button and button:IsShown()) then return end
@@ -767,7 +743,7 @@ local function hookMap()
   if hooked or not (WorldMapFrame and WorldMapFrame.ScrollContainer) then return end
   hooked = true
   WorldMapFrame:HookScript("OnShow", function() draw(); setupButton() end)
-  WorldMapFrame:HookScript("OnHide", function() if button and button:IsShown() and ns._CloseChoiceMenu then ns._CloseChoiceMenu() end end)
+  WorldMapFrame:HookScript("OnHide", function() ns.MapPanel.close() end)
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
   if ns.MapBridge then
@@ -780,7 +756,7 @@ ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTr
   if on then hookMap() end
   draw()
 end)
-ns.ConfortWhen("mapButton", function(on) if on then hookMap() end; setupButton() end)
+ns.ConfortWhen("mapButton", function(on) if on then hookMap() else ns.MapPanel.close() end; setupButton() end)
 -- Épingle du joueur posée, déplacée ou retirée : les repères dessous pâlissent ou reviennent
 ns.ConfortEvent("mapLandmarks", "USER_WAYPOINT_UPDATED", function() if WorldMapFrame and WorldMapFrame:IsShown() then draw() end end)
 ns.ConfortEvent({ "mapLandmarks", "mapButton" }, "ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookMap() end end)

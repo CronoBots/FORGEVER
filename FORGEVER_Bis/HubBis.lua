@@ -190,6 +190,12 @@ local function parts(c)
   x = { cells = {}, heads = {} }
   c.bisP = x
   x.line = c:CreateTexture(nil, "ARTWORK", nil, 1); x.line:SetTexture(WHITE); x.line:SetWidth(1); c.extra[#c.extra + 1] = x.line
+  -- Anneaux et bijoux se portent par deux (27/12/2026, « les bis anneaux et bijoux doivent toujours aller par deux ») :
+  -- un trait sous les deux premières cases et un « + » entre elles, la paire se lit d'un coup d'œil
+  -- (dans un cadre à eux, au-dessus des cases : elles couvriraient le « + »)
+  x.pairF = CreateFrame("Frame", nil, c); x.pairF:SetAllPoints(c); c.extra[#c.extra + 1] = x.pairF
+  x.pairBar = x.pairF:CreateTexture(nil, "OVERLAY", nil, 4); x.pairBar:SetTexture(WHITE); x.pairBar:SetHeight(2)
+  x.plus = text(x.pairF, "GameFontNormal", 15, "bold"); x.plus:SetText("+")
   for i = 1, MAX_COLS do
     local t = text(c, "GameFontHighlightSmall", 11, "medium"); t:SetJustifyH("LEFT"); t:SetWordWrap(false)
     c.extra[#c.extra + 1] = t; x.heads[i] = t
@@ -221,7 +227,7 @@ local function drawSlot(c, _, d, w, h)
   ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
-    c.sub:SetText(FrEn("les deux", "both")); c.sub:SetTextColor(rgb(s.muted))
+    c.sub:SetText(FrEn("par deux", "as a pair")); c.sub:SetTextColor(rgb(s.muted))
   elseif row.alt then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("variante", "variant")); c.sub:SetTextColor(rgb(s.muted))
@@ -237,6 +243,15 @@ local function drawSlot(c, _, d, w, h)
   local cw = math.floor((w - LABEL_W) / n)
   local own = board.class == myClass()
   local wish = ns.db and ns:HubWishlist() or {}
+  local paired = row.pair and row.items[2] ~= nil and n >= 2
+  x.paired = paired and true or false
+  x.pairF:SetShown(paired)
+  if paired then
+    local a = accent()
+    pcall(x.pairF.SetFrameLevel, x.pairF, (c:GetFrameLevel() or 1) + 4)
+    x.pairBar:ClearAllPoints(); x.pairBar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", LABEL_W + 2, 2); x.pairBar:SetWidth(2 * cw - 6); x.pairBar:SetVertexColor(a[1], a[2], a[3], 0.9)
+    x.plus:ClearAllPoints(); x.plus:SetPoint("CENTER", c, "LEFT", LABEL_W + cw - 1, 0); x.plus:SetTextColor(rgb(a))
+  end
   for i = 1, n do
     local e = row.items[i]
     local b = x.cells[i] or makeCell(c, x)

@@ -227,6 +227,7 @@ function ns.MapDots(draw, tip, on)
     return d
   end
   local drawn = false -- (les points de la carte affichée sont posés)
+  local mark -- (carte d'un seul tenant : retient la zone au centre de sa vue — CarteOpenMap.lua)
   function o:Draw()
     drawn = false
     for _, d in ipairs(dots) do d:Hide() end
@@ -237,8 +238,9 @@ function ns.MapDots(draw, tip, on)
     local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
     if not (ns.isNum(map) and ns.isNum(w) and ns.isNum(h) and w > 0) then return end
     z = ns.isNum(z) and z > 0 and z or 1
+    layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2)
     local n = 0
-    draw(function(data, x, y, col, size)
+    local function put(data, x, y, col, size)
       n = n + 1
       local d = dot(n)
       d.data = data
@@ -247,7 +249,19 @@ function ns.MapDots(draw, tip, on)
       d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
       d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
       d:Show()
-    end, map)
+    end
+    draw(put, map)
+    -- Carte d'un seul tenant à l'écran (27/12/2026, « rares, poissons, coffres n'apparaissent pas ») : la carte du jeu
+    -- dessous n'est plus la zone. Les points de la zone au centre de sa vue et de celle où tu es, posés à leur place
+    -- sur sa carte (comme les repères : ConfortLieux.lua).
+    local bridge = ns.MapBridge
+    if mark then mark() end
+    for _, m in ipairs(bridge and bridge.zones(map) or {}) do
+      draw(function(data, x, y, col, size)
+        local px, py = bridge.place(m, x / 100, y / 100, map)
+        if px and py then put(data, px * 100, py * 100, col, size) end
+      end, m)
+    end
     drawn = true
   end
   -- Zoom (appelé à chaque image pendant l'animation) : les points déjà posés changent seulement de taille ; leur place suit
@@ -268,6 +282,7 @@ function ns.MapDots(draw, tip, on)
     WorldMapFrame:HookScript("OnShow", function() o:Draw() end)
     hooksecurefunc(WorldMapFrame, "OnMapChanged", function() o:Draw() end)
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() o:Rescale() end) end
+    if ns.MapBridge then mark = ns.MapBridge.watch(function() o:Draw() end, on) end
   end
   function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
   return o

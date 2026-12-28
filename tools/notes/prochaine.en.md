@@ -1,1 +1,18 @@
 <!-- Notes of the next version, ready: at release time, paste this section at the top of CHANGELOG.en.md (French twin: prochaine.md), then empty this file. -->
+
+## 3.15.1
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **Guild: a real dashboard.** The overview shows at a glance the next raid and who is coming, how raid-ready the guild is, and what needs attention. Click a line to open the right page.
+- **Guild: the Management page.** In Members, the "Management" view shows who has been away for a month, which classes and roles are missing, and prepares a recruitment message to copy.
+- **Guild: the journal.** On the guild home, the "Journal" view tells arrivals, departures, promotions, level 60s and raid bosses defeated, and shows at what hours the guild is online.
+- **Map: a clear panel for your markers.** The FORGEVER button on the map opens a panel sorted by theme, with checkboxes and an explanation on hover.
+
+### Improvements
+- **Foldable guild chat.** It sits at the bottom of the overview: the last message stays visible, one click opens it fully.
+- **My enchants.** The top of the page says which spec and which list (pre-raid, raid or PvP) the advice is for.
+- **Hunter weapon enchant in PvP.** It is picked from your stats: Agility comes before Crusader. And a two-handed weapon is now called "Two-handed" on the page.
+- **BiS: rings and trinkets as a pair.** The first two picks are linked by a line: those are the two to wear together.
+- **Single-piece world map.** Rares, chests, fishing pools, herbs and ores, tameable beasts and guild members now show there, in the right place.
