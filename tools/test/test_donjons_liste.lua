@@ -119,7 +119,8 @@ ns.db.instLayout = "list"; hub.instOff = 0; ns:ShowHub("instances")
 local lines, cards = 0, 0
 for _, c in ipairs(v.lines) do if c._shown then lines = lines + 1 end end
 for _, c in ipairs(v.cards) do if c._shown then cards = cards + 1 end end
-check("vue en liste : des lignes, plus de cartes", lines >= 6 and cards == 0, lines .. " lignes, " .. cards .. " cartes")
+-- (28/12/2026 : lignes de 64 px, image de 170 px de large)
+check("vue en liste : des lignes, plus de cartes", lines >= 5 and cards == 0, lines .. " lignes, " .. cards .. " cartes")
 local seenL = sweep()
 check("vue en liste : toutes les instances", (function() local n = 0; for _ in pairs(seenL) do n = n + 1 end return n end)() == #ns:InstanceList())
 local l1 = seenL[16919]

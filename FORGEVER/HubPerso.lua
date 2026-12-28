@@ -3227,7 +3227,7 @@ ns.SetBossPortrait = setBossPortrait
 function ns.Boss3DOn() return not (ns.db and ns.db.boss3d == false) end
 function ns.BossStage(parent, mouse)
   local st = CreateFrame("Frame", nil, parent)
-  st.npc, st.ready, st.model, st.dist, st.turn, st.dragX, st.drag0 = false, false, false, 1.1, 0.4, 0, 0
+  st.npc, st.ready, st.model, st.dist, st.turn, st.dragX, st.drag0 = false, false, false, 0.9, 0.4, 0, 0
   st.ring = st:CreateTexture(nil, "ARTWORK", nil, 1); st.ring:SetSize(84, 84); st.ring:SetPoint("CENTER"); st.ring:SetTexture(MEDIA .. "circle")
   st.pic = st:CreateTexture(nil, "ARTWORK", nil, 2); st.pic:SetSize(76, 76); st.pic:SetPoint("CENTER")
   pcall(st.pic.SetMask, st.pic, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -3269,7 +3269,7 @@ function ns.BossStage(parent, mouse)
     if not self.model then self.npc = false; self:Hide(); return false end
     if self.npc ~= npc then
       local m = self.model
-      self.npc, self.ready, self.dist, self.turn = npc, false, 1.1, 0.4
+      self.npc, self.ready, self.dist, self.turn = npc, false, 0.9, 0.4
       pcall(self.ring.SetVertexColor, self.ring, rgb(accent()))
       self.pic:Show(); self.ring:Show()
       pcall(m.ClearModel, m)
@@ -3309,6 +3309,8 @@ local function clearInst(v)
   if rawget(v, "hero") then v.hero:Hide() end
   if v.pick then v.pick:Hide() end
   if v.carte then v.carte:Hide() end
+  local mini = rawget(v, "miniMap")
+  if mini then mini:Hide(); mini.title:Hide(); mini.open:Hide() end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
   for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
 end
@@ -3561,21 +3563,23 @@ local function drawHero(v, x, left, w, h, y)
 end
 
 -- Vue en liste : une ligne par instance (petite illustration, nom, niveau, zone, territoire ; quêtes, clé, gains à droite)
+-- (28/12/2026, « des screens plus grands… pareil pour la liste des donjons et raids ») lignes plus hautes, image plus large
+local LINE_H, LINE_ART = 64, 170
 local function instLine(v, i)
   local c = v.lines[i]
   if c then return c end
   c = CreateFrame("Button", nil, v)
   c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
-  c.art = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.art:SetPoint("TOPLEFT", 1, -1); c.art:SetPoint("BOTTOMLEFT", 1, 1); c.art:SetWidth(96)
-  c.name = text(c, "GameFontNormal", 14, "bold"); c.name:SetPoint("TOPLEFT", c.art, "TOPRIGHT", 12, -5)
+  c.art = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.art:SetPoint("TOPLEFT", 1, -1); c.art:SetPoint("BOTTOMLEFT", 1, 1); c.art:SetWidth(LINE_ART)
+  c.name = text(c, "GameFontNormal", 15, "bold"); c.name:SetPoint("TOPLEFT", c.art, "TOPRIGHT", 14, -10)
   c.name:SetJustifyH("LEFT"); pcall(c.name.SetWordWrap, c.name, false)
   c.new = text(c, "GameFontHighlightSmall", 11, "bold"); c.new:SetPoint("LEFT", c.name, "RIGHT", 8, 0); c.new:SetTextColor(0.4, 0.95, 0.5)
-  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", c.art, "BOTTOMRIGHT", 12, 5)
-  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 5); c.ups:SetJustifyH("RIGHT")
-  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("TOPRIGHT", -44, -5); c.tag:SetJustifyH("RIGHT")
+  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", c.art, "BOTTOMRIGHT", 14, 10)
+  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 10); c.ups:SetJustifyH("RIGHT")
+  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("TOPRIGHT", -44, -10); c.tag:SetJustifyH("RIGHT")
   c.crest = c:CreateTexture(nil, "OVERLAY", nil, 2); c.crest:SetSize(16, 16); c.crest:SetPoint("RIGHT", c.tag, "LEFT", -4, 0)
   c.tick = c:CreateTexture(nil, "OVERLAY", nil, 3); c.tick:SetSize(16, 16); c.tick:SetTexture(INST_ICON.questDone)
-  c.key = c:CreateTexture(nil, "OVERLAY", nil, 5); c.key:SetSize(20, 20); c.key:SetPoint("TOPRIGHT", -12, -4)
+  c.key = c:CreateTexture(nil, "OVERLAY", nil, 5); c.key:SetSize(20, 20); c.key:SetPoint("TOPRIGHT", -12, -9)
   pcall(c.key.SetTexCoord, c.key, 0.08, 0.92, 0.08, 0.92)
   c.line = c:CreateTexture(nil, "OVERLAY", nil, 4); c.line:SetPoint("TOPLEFT", c.art, "TOPRIGHT", 0, 0); c.line:SetPoint("BOTTOMLEFT", c.art, "BOTTOMRIGHT", 0, 0); c.line:SetWidth(2)
   c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -3866,7 +3870,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
   -- Cartes : trois rangées de trois par page, assez hautes pour voir l'illustration. Liste : une ligne par instance.
   local gap, COLS, HEAD_H = 12, 3, 30
   local ch = math.max(104, math.min(190, math.floor((H + gap - (bands == "kind" and HEAD_H + gap or 0)) / 3) - gap)) -- (un titre au-dessus de la 3e rangée)
-  if lines then gap, COLS, ch = 4, 1, 46 end
+  if lines then gap, COLS, ch = 4, 1, LINE_H end
   local cw = math.floor((W - gap * (COLS - 1)) / COLS)
   local crest = factionCrest()
   local states = ns._InstStates(list)
@@ -3947,7 +3951,7 @@ local function drawInstCards(v, list, bands, hidden, lines)
       local terr = territoryText(x.zid)
       local lvlText = "niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
       if lines then
-        setInstArt(c.art, x.zid, 96, ch - 2)
+        setInstArt(c.art, x.zid, LINE_ART, ch - 2)
         pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
         c.name:SetText(x.name); c.name:SetTextColor(1, 1, 1)
         local k = fillInstCommon(c, x, crest)
@@ -4143,11 +4147,11 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   -- (28/12/2026) le boss en 3D : bandeau plus haut, le modèle à gauche à la place du portrait rond
   local stage = rawget(v, "stage")
   if not stage then stage = ns.BossStage(b, true); rawset(v, "stage", stage) end
-  local SW, BH = 150, 82
+  local SW, BH = 200, 82
   local big = stage:SetBoss(sel.npc, top and itemIcon(top.d.id) or nil)
   rawset(v, "big3d", big)
   if big then
-    BH = 176
+    BH = 216 -- (28/12/2026, capture : le modèle était petit dans son cadre)
     b:SetSize(W - RX, BH); setInstArt(b.art, zid, W - RX, BH)
     stage:ClearAllPoints(); stage:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -4); stage:SetSize(SW, BH - 8)
   end
@@ -4179,6 +4183,10 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     .. (#recipes > 0 and ("  ·  " .. #recipes .. (#recipes > 1 and " recettes" or " recette")) or "")
     .. (real == "left" and ("  ·  " .. COIN .. " Réal de Terremine : pas encore reçu aujourd'hui") or (real == "got" and "  ·  Réal de Terremine déjà reçu aujourd'hui" or "")))
   b.sub:SetTextColor(0.85, 0.88, 0.92)
+  -- (28/12/2026, capture : la ligne passait sous le bouton « Cibler ») bandeau haut : elle va à la ligne avant les boutons
+  b.sub:SetJustifyH("LEFT")
+  if big then b.sub:SetWidth(math.max(120, W - RX - SW - 18 - 160)); pcall(b.sub.SetWordWrap, b.sub, true)
+  else b.sub:SetWidth(0); pcall(b.sub.SetWordWrap, b.sub, false) end
   b:Show()
   -- Cibler ce boss (et le marquer d'un crâne) quand il est près de toi
   local tb = targetButton(v)
@@ -4207,8 +4215,10 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     -- Bandeau haut : la description dans le bandeau, à droite du modèle, coupée à la place qu'il reste au-dessus des sorts
     v.bossDesc:Hide()
     if bi and bi.desc then
-      bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -60); bd:SetWidth(tw - 44)
-      bd:SetHeight(math.max(14, BH - 60 - spellRows * 28 - 10))
+      local sh = b.sub:GetStringHeight(); sh = (ns.isNum(sh) and sh > 0) and sh or 14
+      local dy = 42 + math.floor(sh) + 10
+      bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -dy); bd:SetWidth(tw - 44)
+      bd:SetHeight(math.max(14, BH - dy - spellRows * 28 - 10))
       bd:SetText(bi.desc); bd:SetTextColor(0.85, 0.88, 0.92); bd:Show()
     end
     top0 = BH + 12
@@ -4268,6 +4278,31 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     for _, c in ipairs(v.loot) do if c:IsShown() and c.x then pcall(fillLoot, c, c.x, c.npc) end end
   end
   moreHint(v, "right", RX, W - RX, n, #items, first)
+  -- (28/12/2026, capture : sous trois objets, la page restait vide) la place du boss dans le donjon, sur un petit plan,
+  -- quand tout son butin tient au-dessus et que sa place est connue
+  local mm = rawget(v, "miniMap")
+  local used = top0 + math.ceil(n / 2) * (chh + gap)
+  local room = H - used - 30
+  local okMap = false
+  if v.maxOff.lootOff == 0 and room >= 170 and sel.npc > 0 and ns._InstMiniMap and ns.DungeonPlan(zid) then
+    if not mm then
+      mm = CreateFrame("Frame", nil, v)
+      mm.title = text(v, "GameFontNormal", 13, "bold")
+      mm.open = makeButton(v, ns.FrEn("Toute la carte", "Whole map"), 120, 22, function()
+        hub.instTab = "map"; resetScroll(); ns:ShowHub("instances")
+      end)
+      rawset(v, "miniMap", mm)
+    end
+    mm:ClearAllPoints(); mm:SetPoint("TOPLEFT", v, "TOPLEFT", RX, -used - 30); mm:SetSize(W - RX, room)
+    okMap = ns._InstMiniMap(mm, zid, bosses, sel.npc)
+    if okMap then
+      mm.title:ClearAllPoints(); mm.title:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 2, -used - 8)
+      mm.title:SetText(ns.FrEn("Sa place dans le donjon", "Where it is in the dungeon")); mm.title:SetTextColor(rgb(s.text)); mm.title:Show()
+      mm.open:ClearAllPoints(); mm.open:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -used - 4); mm.open:Show()
+      mm:Show()
+    end
+  end
+  if mm and not okMap then mm:Hide(); mm.title:Hide(); mm.open:Hide() end
   if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -top0 - 6); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
   v:Show()
 end

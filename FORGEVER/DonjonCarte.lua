@@ -70,6 +70,7 @@ local function build(v)
   local cv = CreateFrame("Frame", nil, vp); m.cv = cv; cv:SetSize(2, 2); cv:SetPoint("CENTER")
   local top = CreateFrame("Frame", nil, vp); m.top = top; top:SetAllPoints(); top:SetFrameLevel((cv:GetFrameLevel() or 1) + 5)
   m.tex, m.pins, m.zoom, m.ox, m.oy = {}, {}, 1, 0, 0
+  m.mini, m.center, m.fnpc = false, false, false
   m.far = {}
   m.hint = text(m, "GameFontHighlightSmall", 12); m.hint:SetPoint("BOTTOMLEFT", 4, 3); m.hint:SetPoint("RIGHT", m, "RIGHT", -110, 0); m.hint:SetJustifyH("LEFT")
   pcall(m.hint.SetWordWrap, m.hint, false)
@@ -110,6 +111,7 @@ local function build(v)
   -- Molette : le point sous la souris reste sous la souris
   vp:SetScript("OnMouseWheel", function(self, delta)
     local old = m.zoom
+    m.center = false
     m.zoom = math.max(1, math.min(ZOOM_MAX, old * (delta > 0 and 1.25 or 0.8)))
     if m.zoom == old then return end
     local x, y = 0, 0
@@ -134,6 +136,7 @@ local function build(v)
     if button ~= "LeftButton" or not GetCursorPosition then return end
     m.cx, m.cy = GetCursorPosition()
     m.dx, m.dy = m.ox, m.oy
+    m.center = false
     self:SetScript("OnUpdate", drag)
   end)
   vp:SetScript("OnMouseUp", stop); vp:SetScript("OnHide", stop)
@@ -175,7 +178,7 @@ local function pin(m, i)
         if name then GameTooltip:AddDoubleLine("  " .. name, string.format("+%.0f %%", x.pct or 0), 1, 1, 1, 0.35, 1, 0.45) end
       end
       ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6)
-      m.stage:SetBoss(self.npc)
+      if not m.mini then m.stage:SetBoss(self.npc) end
     end
     GameTooltip:Show()
   end)
@@ -200,6 +203,8 @@ place = function(m)
   if not (ns.isNum(W) and ns.isNum(H) and W > 50 and H > 50) then W, H = BODY_W, 420 end
   local base = math.min((W - 30) / (b[3] - b[1]), (H - 60) / (b[4] - b[2]))
   local k = base * m.zoom
+  -- (petit plan de la page d'un boss : ce boss au milieu, tant que le joueur n'a ni zoomé ni déplacé)
+  if m.center then m.ox, m.oy = -(m.center[1] - (b[1] + b[3]) / 2) * k, -((b[2] + b[4]) / 2 - m.center[2]) * k end
   -- Le plan ne quitte jamais l'écran
   local lx, ly = (b[3] - b[1]) * k / 2, (b[4] - b[2]) * k / 2
   m.ox, m.oy = math.max(-lx, math.min(lx, m.ox)), math.max(-ly, math.min(ly, m.oy))
@@ -235,7 +240,7 @@ place = function(m)
       if j ~= i and box[1] < o[3] and box[3] > o[1] and box[2] < o[4] and box[4] > o[2] then free = false break end
     end
     if free then boxes[#boxes + 1] = box end
-    p.named = free and (m.names ~= false or not p.npc); p.name:SetShown(p.named)
+    p.named = free and (m.names ~= false or not p.npc or p.focus == true); p.name:SetShown(p.named)
   end
 end
 
@@ -286,20 +291,22 @@ local function drawPlan(m, plan)
   for i = n + 1, #m.tex do m.tex[i].t:Hide() end
 end
 
-function ns._DrawInstMap(v, zid, bosses)
-  ns._InstParts.clear(v)
-  if v.banner then v.banner:Hide() end -- (le bandeau du boss choisi restait sous le plan)
-  local m = v.carte or build(v)
-  v.carte = m
+-- Remplit un plan : le grand (onglet « Carte ») ou le petit de la page d'un boss (focus : ce boss, mis en avant et centré)
+local function fill(m, zid, bosses, focus)
   local plan = ns.DungeonPlan(zid)
-  if m.zid ~= zid then m.zid, m.plan, m.zoom, m.ox, m.oy = zid, plan, 1, 0, 0; drawPlan(m, plan) end
+  local mini = m.mini
+  if m.zid ~= zid then m.zid, m.plan, m.zoom, m.ox, m.oy, m.fnpc = zid, plan, 1, 0, 0, false; drawPlan(m, plan) end
   local at = {}
   for _, x in ipairs(plan.boss) do at[x[1]] = x end
-  m.again = function() ns._DrawInstMap(v, zid, bosses) end
-  m.names = opt("names")
-  local order, mine = opt("order"), opt("mine")
-  for _, c in ipairs(m.chips) do c:SetActive(opt(c.key)) end
+  m.names = not mini and opt("names")
+  local order, mine = mini or opt("order"), not mini and opt("mine")
+  for _, c in ipairs(m.chips) do c:SetShown(not mini); c:SetActive(opt(c.key)) end
   m.stage:Hide()
+  if mini and m.fnpc ~= focus then
+    m.fnpc = focus
+    local x = at[focus]
+    m.zoom, m.center = x and 2 or 1, x and { x[2], x[3] } or false
+  end
   local n, far, rank = 0, {}, 0
   for _, g in ipairs(bosses) do
     if g.npc > 0 then
@@ -316,7 +323,8 @@ function ns._DrawInstMap(v, zid, bosses)
         p.best, p.rank, p.rare = best, rank, ns.IsRareBoss(g.npc) and true or false
         p.info = ns.BossInfoLine and ns.BossInfoLine(g.npc) or false
         p.num:SetText(rank); p.num:SetTextColor(rgb(accent())); p.num:SetShown(order); p.numBg:SetShown(order)
-        p:SetAlpha((mine and p.ups == 0) and 0.35 or 1)
+        p.focus = mini and g.npc == focus
+        p:SetAlpha(((mine and p.ups == 0) or (mini and not p.focus)) and (mini and 0.55 or 0.35) or 1)
         p.killed = ns._DungeonKilled and ns._DungeonKilled(g.npc) or false
         ns.SetBossPortrait(p.face, g.npc)
         p.dead:SetShown(p.killed)
@@ -331,8 +339,8 @@ function ns._DrawInstMap(v, zid, bosses)
     n = n + 1
     local p = pin(m, n)
     p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn("Entrée", "Entrance"), plan.e[1], plan.e[2], 0, false
-    p.best, p.info, p.rare, p.rank = false, false, false, 0
-    p.num:Hide(); p.numBg:Hide(); p:SetAlpha(1)
+    p.best, p.info, p.rare, p.rank, p.focus = false, false, false, 0, false
+    p.num:Hide(); p.numBg:Hide(); p:SetAlpha(mini and 0.55 or 1)
     if not (p.face.SetAtlas and pcall(p.face.SetAtlas, p.face, ns.IsRaidInstance(zid) and "Raid" or "Dungeon")) then p.face:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end
     p.dead:Hide(); pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
     p.name:SetText(p.title); p.name:SetTextColor(rgb(skin().muted)); p:Show()
@@ -343,8 +351,33 @@ function ns._DrawInstMap(v, zid, bosses)
   m.hint:SetText(ns.FrEn("Clic sur un boss : son butin · molette : zoom · glisser : déplacer", "Click a boss: its loot · wheel: zoom · drag: move")
     .. (#far > 0 and (" · " .. (#far > 2 and ns.FrEn(#far .. " boss sans place connue", #far .. " bosses with no known place")
       or ns.FrEn("place non connue : ", "place unknown: ") .. table.concat(far, ", "))) or "")) -- (une seule ligne : au-delà de deux noms, ils passent au survol)
-  m:Show(); v:Show()
+  m.hint:SetShown(not mini); m.hintTip:SetShown(not mini); m.fit:SetShown(not mini)
+  m:Show()
   place(m)
+  -- (le boss mis en avant passe devant les autres)
+  for _, p in ipairs(m.pins) do if p:IsShown() and p.SetFrameLevel then p:SetFrameLevel((m.top:GetFrameLevel() or 1) + (p.focus and 10 or 1)) end end
+end
+
+function ns._DrawInstMap(v, zid, bosses)
+  ns._InstParts.clear(v)
+  if v.banner then v.banner:Hide() end -- (le bandeau du boss choisi restait sous le plan)
+  local m = v.carte or build(v)
+  v.carte = m
+  m.again = function() ns._DrawInstMap(v, zid, bosses) end
+  fill(m, zid, bosses)
+  v:Show()
+end
+-- Petit plan de la page d'un boss (28/12/2026, « il y a moyen de mieux faire ») : où il est dans le donjon. Dessiné dans
+-- « holder » ; false si le donjon n'a pas de plan ou si la place de ce boss n'est pas connue.
+function ns._InstMiniMap(holder, zid, bosses, npc)
+  local plan = ns.DungeonPlan(zid)
+  local known = false
+  for _, x in ipairs(plan and plan.boss or {}) do if x[1] == npc then known = true end end
+  if not known then return false end
+  local m = rawget(holder, "carte")
+  if not m then m = build(holder); m.mini = true; rawset(holder, "carte", m) end
+  fill(m, zid, bosses, npc)
+  return true
 end
 -- Boss vaincu pendant que la carte est ouverte : sa croix tout de suite
 function ns._InstMapKill(npc)

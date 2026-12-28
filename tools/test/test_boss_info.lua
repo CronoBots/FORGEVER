@@ -64,7 +64,27 @@ check("boss sans description : rien sous le bandeau", not v.bossDesc._shown)
 for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
 -- (sous le bandeau : ses sorts d'abord, une rangée d'icônes de 28 px, puis le butin)
 local nAb = #ns.BossAbilities(other)
-check("… le butin juste sous le bandeau et ses sorts", (nAb == 0 and y == -94) or (nAb > 0 and y < -94 and y >= -94 - 4 * 28 - 4), y)
+-- (28/12/2026) boss en 3D : bandeau de 216 px, les sorts dedans, le butin 12 px dessous ; 3D coupée : comme avant
+check("… boss en 3D : le butin juste sous le bandeau haut", y == -228, y)
+ns.db.boss3d = false; ns:ShowHub("instances")
+for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
+check("… 3D coupée : le butin juste sous le bandeau et ses sorts", (nAb == 0 and y == -94) or (nAb > 0 and y < -94 and y >= -94 - 4 * 28 - 4), y)
+ns.db.boss3d = nil
+-- (28/12/2026, capture : « il y a moyen de mieux faire ») sous le butin, la place du boss sur un petit plan du donjon
+v.GetHeight = function() return 1600 end -- (assez haut pour que tout le butin tienne)
+hub.instSel, hub.instBoss = 1176, 7273; ns:ShowHub("instances")
+local mm = rawget(v, "miniMap")
+local mc = mm and rawget(mm, "carte")
+local focus, others = nil, 0
+for _, p in ipairs(mc and mc.pins or {}) do if p._shown then if p.focus == true then focus = p elseif p.npc then others = others + 1 end end end
+check("petit plan sous le butin : ce boss mis en avant, les autres autour, centré sur lui", mm and mm._shown and mm.title._shown and mm.open._shown and mc.mini == true
+  and focus and focus.npc == 7273 and focus.name._shown and others >= 5 and mc.zoom == 2 and mc.center ~= false, others)
+check("… ses réglages et son indication restent au grand plan", not mc.chips[1]._shown and not mc.hint._shown and not mc.fit._shown)
+mm.open._scripts.OnClick(mm.open)
+check("« Toute la carte » : l'onglet Carte, le petit plan s'efface", hub.instTab == "map" and not mm._shown and not mm.title._shown)
+hub.instSel, hub.instTab, hub.instBoss = 16842, "boss", false; ns:ShowHub("instances")
+check("boss sans place connue : pas de petit plan", not mm._shown and not mm.title._shown and not mm.open._shown)
+v.GetHeight = nil
 -- Uldaman, Nains perdus : marqués, en rouge pour l'Alliance
 hub.instSel = 1337; hub.instBoss = 6906; ns:ShowHub("instances")
 check("Nains perdus : « Horde seulement » dans le bandeau", clean(v.banner.sub._text):find("Horde seulement", 1, true) ~= nil, clean(v.banner.sub._text))
