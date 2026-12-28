@@ -969,6 +969,20 @@ local function leftover(id)
 end
 -- Objet de quête à jeter : ses quêtes sont finies ou abandonnées (ligne de l'infobulle, ConfortInfobulles.lua)
 function ns.QuestLeftover(id) return id ~= nil and leftover(id) end
+-- Où en est un objet de quête (28/12/2026, infobulle) : "now", quête (une de ses quêtes est dans ton journal), "later",
+-- quête (pas encore prise ni rendue) ; rien si l'objet n'est lié à aucune quête connue ou si tout est fini (QuestLeftover)
+function ns.QuestItemState(id)
+  local quests = id and (ns.QUEST_ITEMS or {})[id]
+  if not quests then return nil end
+  local later
+  for q in quests:gmatch("%d+") do
+    q = tonumber(q)
+    if onQuest(q) then return "now", q end
+    if not later and not questDone(q) and not abandoned()[q] then later = q end
+  end
+  if later then return "later", later end
+  return nil
+end
 local function leftovers()
   local out = {}
   ns.ConfortEachBagSlot(function(i, bag, slot)

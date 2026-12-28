@@ -20,7 +20,7 @@ ns.ConfortDefine("infobulles", "Objets", {
     more = { { key = "deForget", kind = "action", button = "Oublier…", run = function() ns.DisenchantAskForget() end } } },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
   { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
-  { key = "questLeftTip", label = "Objet de quête à jeter", desc = "Dit dans l'infobulle quand ses quêtes sont finies ou abandonnées.", def = false,
+  { key = "questLeftTip", label = "Objet de quête : à garder ou à supprimer", desc = "Dit dans l'infobulle si ses quêtes sont finies ou abandonnées (tu peux le supprimer), ou pour quelle quête il sert encore.", def = false,
     hide = function() return not ns.QuestLeftover end }, -- (module Sacs décoché : l'interrupteur ne ferait rien)
   { key = "ownBetter", label = "Tu possèdes mieux", desc = "Dit dans l'infobulle quand une pièce de tes sacs ou de ta banque est meilleure pour ta spé.", def = false, ofa = "gearValue", ofaDef = true },
   { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, si ton personnage a déjà fait une commission d'artisan, et ce que peut contenir la caisse de Terremine.", def = false },
@@ -434,9 +434,20 @@ local function markLine(tooltip, id, _, head)
 end
 -- Objet de quête dont les quêtes sont finies ou abandonnées (ConfortSacs.lua)
 local function leftLine(tooltip, id, _, head)
-  if not (ns:ConfortOn("questLeftTip") and ns.QuestLeftover and ns.QuestLeftover(id)) then return end
+  if not (ns:ConfortOn("questLeftTip") and ns.QuestLeftover) then return end
+  if ns.QuestLeftover(id) then
+    head()
+    ns.TrAdd(tooltip, "Quête finie : tu peux le supprimer", 0.62, 0.62, 0.62)
+    return
+  end
+  -- (28/12/2026) sinon, à quoi il sert encore : sa quête, dans ton journal ou pas encore prise
+  local state, q = ns.QuestItemState(id)
+  if not state then return end
   head()
-  ns.TrAdd(tooltip, "Quête finie : tu peux le jeter", 0.62, 0.62, 0.62)
+  local name = ns.QuestTitle and ns.QuestTitle(q, nil)
+  local what = name and ("« " .. name .. " »") or ns.FrEn("une quête", "a quest")
+  if state == "now" then tooltip:AddLine(ns.FrEn("À garder : pour ", "Keep: for ") .. what .. ns.FrEn(", dans ton journal", ", in your quest log"), 0.45, 0.85, 0.5, true)
+  else tooltip:AddLine(ns.FrEn("À garder : pour ", "Keep: for ") .. what .. ns.FrEn(", pas encore prise", ", not taken yet"), 1, 0.82, 0.3, true) end
 end
 -- Une pièce de tes sacs ou de ta banque meilleure que cet objet pour ta spé (Ensembles.lua)
 local function ownLine(tooltip, _, link, head, _, lines)

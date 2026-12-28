@@ -12,6 +12,8 @@ local ORDER = {
   -- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV ») l'ancienne « Inutile » dit où vendre, et sa
   -- voisine reçoit ce qui vaut mieux à l'hôtel des ventes
   { "junk", "Vendre au marchand" }, { "sellah", "Vendre à l'HV" },
+  -- (28/12/2026, « savoir quel objet de quête je peux supprimer car j'ai terminé la quête ») à part : ils ne se vendent pas
+  { "trash", "À supprimer" },
   { "craft", "Artisanat" }, { "equip", "Équipement lié" }, { "boe", "Lié quand équipé" }, { "free", "Places libres" },
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
@@ -211,7 +213,7 @@ function ns.BagCategory(info, quest)
   end
   -- Objet d'une quête finie ou abandonnée : inutile (mêmes gardes que la liste des objets de quête oubliés : objet de
   -- quête ou invendable, pas verrouillé ; un objet qui se vend peut servir à autre chose)
-  if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "junk", "done" end
+  if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "trash", "done" end
   if type(quest) == "table" and quest.isQuestItem then return "quest" end
   if PROF[id] then return "prof" end
   local cat = CLASS[classID or -1] or "other"

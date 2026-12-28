@@ -83,7 +83,7 @@ G = ns._BagViewGroups
 local order = {}
 for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
 check("ordre : PdF près des consommables, artisanat et équipement juste au-dessus des places libres, munitions tout en bas",
-  table.concat(order, " ") == "hearth cons prof quest marks other junk sellah craft equip boe free ammo", table.concat(order, " "))
+  table.concat(order, " ") == "hearth cons prof quest marks other junk sellah trash craft equip boe free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
 -- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV : les objets liés reçus en donjon dont je n'ai pas besoin »)
 do
@@ -141,7 +141,7 @@ check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
 -- JcJ : marques d'Arathi même quand le jeu les dit « objet de quête », étendard de bataille, marques des Sombrelances
 check("équipement lié : rubrique « Équipement lié »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = true }, {}) == "equip")
-check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[11][2] == "Lié quand équipé")
+check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[12][2] == "Lié quand équipé")
 check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[5][2] == "JcJ", ns.BAG_VIEW_ORDER[5][2])
 check("pierre de foyer abrégée : « PdF »", ns.BAG_VIEW_ORDER[1][2] == "PdF")
 -- Commissions d'artisan : objets de quête (19/12/2026)
@@ -152,9 +152,11 @@ check("étendard de bataille de la Horde : en JcJ", ns.BagCategory({ itemID = 18
 check("marque des îles des Sombrelances : en JcJ", ns.BagCategory({ itemID = 274895, quality = 2 }, {}) == "marks")
 check("une marque d'un nouveau champ de bataille, par son nom", ns.BagCategory({ itemID = 999999, quality = 2, itemName = "Marque d’honneur de quelque part" }, {}) == "marks")
 check("métiers : la pioche", ids("prof") == "2901", ids("prof"))
-check("objet d'une quête finie : dans Inutile", ids("junk"):find("750", 1, true) ~= nil, ids("junk"))
+-- (28/12/2026 : sa propre rubrique « À supprimer », il ne se vend pas)
+check("objet d'une quête finie : dans « À supprimer », plus avec ce qui se vend", ids("trash"):find("750", 1, true) ~= nil and not ids("junk"):find("750", 1, true)
+  and ns.BAG_VIEW_ORDER[9][2] == "À supprimer" and not ns.BagRules.PRICED.trash, ids("trash"))
 local junk750
-for _, x in ipairs(G.junk) do if x.id == 750 then junk750 = x end end
+for _, x in ipairs(G.trash) do if x.id == 750 then junk750 = x end end
 check("objet de quête finie : marqué", junk750 and junk750.done == true)
 check("artisanat : le prix de l'HV, pas celui du marchand", G.craft[1].price == 300 and G.craft[2].price == 900, G.craft[1].price)
 -- Les autres objets : ce qui rapporte le plus (24/12/2026)

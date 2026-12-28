@@ -403,7 +403,7 @@ P("bossDrops", function()
 end)
 P("questLeftTip", function()
   return { kind = "tip", title = WHITE_Q .. L("Clé du coffre de Jordan", "Jordan's Chest Key") .. "|r", lines = { G(L("Objet de quête", "Quest item")),
-    HEAD, "|cff9e9e9e" .. L("Quête finie : tu peux le jeter", "Quest done: you can throw it away") .. "|r" } }
+    HEAD, "|cff9e9e9e" .. L("Quête finie : tu peux le supprimer", "Quest done: you can throw it away") .. "|r" } }
 end)
 P("ownBetter", function()
   local a = gameHelm()
