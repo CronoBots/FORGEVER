@@ -3311,6 +3311,16 @@ local function clearInst(v)
   if v.carte then v.carte:Hide() end
   local mini = rawget(v, "miniMap")
   if mini then mini:Hide(); mini.title:Hide(); mini.open:Hide() end
+  -- (28/12/2026, capture : le boss en 3D restait sur l'onglet Quêtes, qui se sert du même bandeau) le bandeau repart à neuf
+  local st, t3, bn = rawget(v, "stage"), rawget(v, "toggle3d"), rawget(v, "banner")
+  if st then st:Hide() end
+  if t3 then t3:Hide() end
+  if bn then
+    bn.ring:Show(); bn.portrait:Show()
+    bn.name:ClearAllPoints(); bn.name:SetPoint("TOPLEFT", bn.ring, "TOPRIGHT", 12, -10)
+    bn.sub:SetWidth(0); pcall(bn.sub.SetWordWrap, bn.sub, false)
+    local d = rawget(bn, "desc"); if d then d:Hide() end
+  end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
   for _, a in ipairs(rawget(v, "abilIcons") or {}) do a:Hide() end -- (sorts du boss)
 end
@@ -4076,12 +4086,15 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local LW, RX = 250, 262
   local s = skin()
   v.leftW = RX
-  v.bossHead:SetText("Boss"); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
   local sel
   for _, g in ipairs(bosses) do if g.npc == hub.instBoss then sel = g end end
   sel = sel or bosses[1]
+  -- (28/12/2026, « la bannière sur tout le dessus et les boss en dessous ») la liste des boss commence sous le bandeau (Y0)
+  local function rows(Y0)
+  v.bossHead:ClearAllPoints(); v.bossHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -Y0 - 2)
+  v.bossHead:SetText("Boss"); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
   local rh = 54
-  local perPage = math.max(1, math.floor((H - 26) / (rh + 4)))
+  local perPage = math.max(1, math.floor((H - Y0 - 26) / (rh + 4)))
   v.maxOff.bossOff = math.max(0, #bosses - perPage)
   hub.bossOff = math.min(hub.bossOff or 0, v.maxOff.bossOff)
   local n = 0
@@ -4089,7 +4102,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     local g = bosses[i]
     n = n + 1
     local r = bossRow(v, n)
-    r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -26 - (n - 1) * (rh + 4))
+    r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -Y0 - 26 - (n - 1) * (rh + 4))
     r.npc, r.sel, r.zid = g.npc, g == sel, zid
     local ups, bestX = 0, nil
     for _, x in ipairs(g.items) do
@@ -4116,13 +4129,14 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   end
   for i = n + 1, #v.bossRows do v.bossRows[i]:Hide() end
   moreHint(v, "left", 0, LW, n, #bosses, (hub.bossOff or 0) + 1)
-  -- Bandeau
+  end
+  -- Bandeau : sur toute la largeur de la page
   local b = v.banner
-  b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
-  setInstArt(b.art, zid, W - RX, 82)
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0); b:SetSize(W, 82)
+  setInstArt(b.art, zid, W, 82)
   edge(b, s.border)
   if not sel then
-    b:Hide(); v.empty:SetText("Aucun boss connu ici."); v.empty:Show(); v:Show(); return
+    rows(0); b:Hide(); v.empty:SetText("Aucun boss connu ici."); v.empty:Show(); v:Show(); return
   end
   local items = {}
   for i, x in ipairs(keep(sel.items)) do items[i] = x end
@@ -4151,10 +4165,12 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local big = stage:SetBoss(sel.npc, top and itemIcon(top.d.id) or nil)
   rawset(v, "big3d", big)
   if big then
-    BH = 216 -- (28/12/2026, capture : le modèle était petit dans son cadre)
-    b:SetSize(W - RX, BH); setInstArt(b.art, zid, W - RX, BH)
+    -- (28/12/2026, capture : le modèle était petit dans son cadre ; fenêtre basse : bandeau moins haut, la liste garde sa place)
+    BH = math.max(150, math.min(216, math.floor(H * 0.3)))
+    b:SetSize(W, BH); setInstArt(b.art, zid, W, BH)
     stage:ClearAllPoints(); stage:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -4); stage:SetSize(SW, BH - 8)
   end
+  rows(BH + 10)
   b.ring:SetShown(not big); b.portrait:SetShown(not big)
   b.name:ClearAllPoints()
   if big then b.name:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -14) else b.name:SetPoint("TOPLEFT", b.ring, "TOPRIGHT", 12, -10) end
@@ -4185,7 +4201,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   b.sub:SetTextColor(0.85, 0.88, 0.92)
   -- (28/12/2026, capture : la ligne passait sous le bouton « Cibler ») bandeau haut : elle va à la ligne avant les boutons
   b.sub:SetJustifyH("LEFT")
-  if big then b.sub:SetWidth(math.max(120, W - RX - SW - 18 - 160)); pcall(b.sub.SetWordWrap, b.sub, true)
+  if big then b.sub:SetWidth(math.max(120, W - SW - 18 - 160)); pcall(b.sub.SetWordWrap, b.sub, true)
   else b.sub:SetWidth(0); pcall(b.sub.SetWordWrap, b.sub, false) end
   b:Show()
   -- Cibler ce boss (et le marquer d'un crâne) quand il est près de toi
@@ -4200,28 +4216,28 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   mp:SetShown(tb.who ~= false); mp:SetActive(true)
   -- Ce qu'il faut savoir du boss (appelé, facultatif, quête…), sous le bandeau
   local bi = sel.npc > 0 and ns.BossInfo and ns.BossInfo(sel.npc)
-  local top0 = 94
-  -- Ses sorts (numéros de ForeverDungeons, licence MIT) : icône du jeu, infobulle du jeu dans ta langue
+  local top0 = BH + 12
+  -- Ses sorts (numéros de ForeverDungeons, licence MIT) : icône et nom du jeu, infobulle du jeu dans ta langue ; sous le
+  -- bandeau, au-dessus du butin
   local spells = sel.npc > 0 and ns.BossAbilities(sel.npc) or {}
   local tx, tw = RX + 4, W - RX - 8
-  if big then tx, tw = RX + SW + 18, W - RX - SW - 32 end
-  local perRow = math.max(1, math.floor(tw / 28))
+  local SPW = 196
+  local perRow = math.max(1, math.floor(tw / SPW))
   local spellRows = math.ceil(#spells / perRow)
   v.bossDesc = v.bossDesc or text(v, "GameFontHighlight", 12)
   local bd = rawget(b, "desc")
   if not bd then bd = text(b, "GameFontHighlight", 12); bd:SetJustifyH("LEFT"); pcall(bd.SetJustifyV, bd, "TOP"); rawset(b, "desc", bd) end
   bd:Hide()
   if big then
-    -- Bandeau haut : la description dans le bandeau, à droite du modèle, coupée à la place qu'il reste au-dessus des sorts
+    -- Bandeau haut : la description dans le bandeau, à droite du modèle, coupée à la place qu'il reste
     v.bossDesc:Hide()
     if bi and bi.desc then
       local sh = b.sub:GetStringHeight(); sh = (ns.isNum(sh) and sh > 0) and sh or 14
       local dy = 42 + math.floor(sh) + 10
-      bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -dy); bd:SetWidth(tw - 44)
-      bd:SetHeight(math.max(14, BH - dy - spellRows * 28 - 10))
+      bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -dy); bd:SetWidth(W - SW - 18 - 70)
+      bd:SetHeight(math.max(14, BH - dy - 10))
       bd:SetText(bi.desc); bd:SetTextColor(0.85, 0.88, 0.92); bd:Show()
     end
-    top0 = BH + 12
   elseif bi and bi.desc then
     v.bossDesc:ClearAllPoints(); v.bossDesc:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -90); v.bossDesc:SetWidth(W - RX - 8)
     v.bossDesc:SetJustifyH("LEFT"); v.bossDesc:SetText(bi.desc); v.bossDesc:SetTextColor(rgb(s.muted)); v.bossDesc:Show()
@@ -4230,12 +4246,14 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   else v.bossDesc:Hide() end
   local abil = rawget(v, "abilIcons") or {}
   rawset(v, "abilIcons", abil)
-  local sy = big and (BH - 4 - spellRows * 28) or top0
+  local sy = top0
   for i, id in ipairs(spells) do
     local a = abil[i]
     if not a then
-      a = CreateFrame("Button", nil, v); a:SetSize(24, 24)
-      a.t = a:CreateTexture(nil, "ARTWORK"); a.t:SetAllPoints(); a.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      a = CreateFrame("Button", nil, v)
+      a.t = a:CreateTexture(nil, "ARTWORK"); a.t:SetSize(24, 24); a.t:SetPoint("LEFT"); a.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      a.n = text(a, "GameFontHighlightSmall", 12, "medium"); a.n:SetPoint("LEFT", a.t, "RIGHT", 6, 0); a.n:SetPoint("RIGHT", -4, 0)
+      a.n:SetJustifyH("LEFT"); pcall(a.n.SetWordWrap, a.n, false)
       a:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if not pcall(GameTooltip.SetSpellByID, GameTooltip, self.id) then GameTooltip:AddLine("#" .. tostring(self.id)) end
@@ -4247,12 +4265,14 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     a.id = id
     local okT, tex = pcall(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture, id)
     a.t:SetTexture(okT and tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-    a:ClearAllPoints(); a:SetPoint("TOPLEFT", v, "TOPLEFT", tx + ((i - 1) % perRow) * 28, -sy - math.floor((i - 1) / perRow) * 28)
-    if a.SetFrameLevel then a:SetFrameLevel((b:GetFrameLevel() or 1) + 4) end -- (dans le bandeau haut : devant son image)
+    local okN, nm = pcall(C_Spell and C_Spell.GetSpellName or function() end, id)
+    a.n:SetText(okN and type(nm) == "string" and nm or ""); a.n:SetTextColor(rgb(s.text))
+    a:SetSize(SPW - 6, 24)
+    a:ClearAllPoints(); a:SetPoint("TOPLEFT", v, "TOPLEFT", tx + ((i - 1) % perRow) * SPW, -sy - math.floor((i - 1) / perRow) * 28)
     a:Show()
   end
   for i = #spells + 1, #abil do abil[i]:Hide() end
-  if #spells > 0 and not big then top0 = top0 + spellRows * 28 + 4 end
+  if #spells > 0 then top0 = top0 + spellRows * 28 + 4 end
   -- Butin en deux colonnes
   local gap, chh = 8, 50
   local cw = math.floor((W - RX - gap) / 2)

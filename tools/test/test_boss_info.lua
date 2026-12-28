@@ -33,6 +33,7 @@ ns:ShowHub("home")
 local hub = WFOHubFrame
 hub.instSel = 1176; hub.instTab = "boss"; hub.instBoss = 7273; ns:ShowHub("instances")
 local v = hub.instView
+v.GetHeight = function() return 740 end -- (hauteur de la page dans la fenêtre de départ)
 local sub = clean(v.banner.sub._text)
 check("bandeau : niveau, type et rang avant le butin", sub:find("^Niveau 46  ·  Bête  ·  Invoqué  ·  ") ~= nil, sub)
 -- (28/12/2026) boss en 3D : bandeau haut, la description y entre, à droite du modèle ; 3D coupée : sous le bandeau
@@ -65,7 +66,23 @@ for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end
 -- (sous le bandeau : ses sorts d'abord, une rangée d'icônes de 28 px, puis le butin)
 local nAb = #ns.BossAbilities(other)
 -- (28/12/2026) boss en 3D : bandeau de 216 px, les sorts dedans, le butin 12 px dessous ; 3D coupée : comme avant
-check("… boss en 3D : le butin juste sous le bandeau haut", y == -228, y)
+-- (puis : bandeau sur toute la largeur, les boss et les sorts dessous)
+check("… boss en 3D : le butin sous le bandeau haut et ses sorts", (nAb == 0 and y == -228) or (nAb > 0 and y < -228 and y >= -228 - 4 * 28 - 4), y)
+local bp, r1 = v.banner._pt, nil
+for _, r in ipairs(v.bossRows) do if r._shown then r1 = r; break end end
+check("bandeau sur toute la largeur, la liste des boss dessous", bp[4] == 0 and bp[5] == 0 and r1 and r1._pt[5] == -(216 + 10 + 26) and v.bossHead._pt[5] == -(216 + 10 + 2), r1 and r1._pt[5])
+local ab = rawget(v, "abilIcons") or {}
+check("ses sorts sous le bandeau, avec leur nom", nAb == 0 or (ab[1]._shown and ab[1]._pt[5] == -228 and ab[1].n ~= nil), ab[1] and ab[1]._pt and ab[1]._pt[5])
+v.GetHeight = function() return 440 end; ns:ShowHub("instances")
+for _, r in ipairs(v.bossRows) do if r._shown then r1 = r; break end end
+check("… la liste des boss remonte", r1._pt[5] == -(150 + 10 + 26), r1._pt[5])
+v.GetHeight = function() return 740 end; ns:ShowHub("instances")
+-- (28/12/2026, capture : le boss en 3D restait sur l'onglet Quêtes, qui se sert du même bandeau)
+hub.instTab = "quests"; ns:ShowHub("instances")
+local st2, tg2 = rawget(v, "stage"), rawget(v, "toggle3d")
+check("onglet Quêtes : plus de boss en 3D ni de bouton « 3D »", st2 and not st2._shown and not tg2._shown)
+hub.instTab = "boss"; ns:ShowHub("instances")
+check("… retour aux boss : le modèle revient", st2._shown and tg2._shown)
 ns.db.boss3d = false; ns:ShowHub("instances")
 for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
 check("… 3D coupée : le butin juste sous le bandeau et ses sorts", (nAb == 0 and y == -94) or (nAb > 0 and y < -94 and y >= -94 - 4 * 28 - 4), y)
@@ -84,7 +101,7 @@ mm.open._scripts.OnClick(mm.open)
 check("« Toute la carte » : l'onglet Carte, le petit plan s'efface", hub.instTab == "map" and not mm._shown and not mm.title._shown)
 hub.instSel, hub.instTab, hub.instBoss = 16842, "boss", false; ns:ShowHub("instances")
 check("boss sans place connue : pas de petit plan", not mm._shown and not mm.title._shown and not mm.open._shown)
-v.GetHeight = nil
+v.GetHeight = function() return 740 end
 -- Uldaman, Nains perdus : marqués, en rouge pour l'Alliance
 hub.instSel = 1337; hub.instBoss = 6906; ns:ShowHub("instances")
 check("Nains perdus : « Horde seulement » dans le bandeau", clean(v.banner.sub._text):find("Horde seulement", 1, true) ~= nil, clean(v.banner.sub._text))

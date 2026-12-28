@@ -36,6 +36,7 @@ ns:ShowHub("home")
 local hub = WFOHubFrame
 hub.instSel = 719; hub.instTab = "quests"; hub.instQuest = 6563; ns:ShowHub("instances")
 local v = hub.instView
+v.GetHeight = function() return 740 end -- (hauteur de la page dans la fenêtre de départ)
 local info = clean(v.qinfo._text)
 print(info)
 check("dans ton journal : où tu en es", info:find("Où tu en es  Saphir d'Aku'Mai : 7/20", 1, true) ~= nil)
