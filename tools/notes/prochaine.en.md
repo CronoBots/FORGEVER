@@ -17,4 +17,4 @@
 - **BiS: rings and trinkets as a pair.** The first two picks are linked by a line: those are the two to wear together.
 - **Single-piece world map.** Rares, chests, fishing pools, herbs and ores, tameable beasts and guild members now show there, in the right place.
 - **Dungeon window: foldable parts.** Click "Bosses", "For you", "For the group" or "Quests" to fold that part; click again to open it.
-- **Map: rare portraits and a real chest.** Each rare shows its face instead of a plain dot (greyed once killed), and chests have their own icon.
+- **Map: rare portraits and a real chest.** Each rare shows its face instead of a plain dot (greyed once killed), chests have their own icon and fishing pools show the fish you catch there.

@@ -65,6 +65,11 @@ check("option coupée : rien d'appris", ns.db.fishSeen == nil)
 ns:SetConfort("fishPools", true); RunTimers()
 check("allumée : écoute et points sur la carte", ns._FishOn() == true and #ns._FishDots() == base, #ns._FishDots())
 for _, d in ipairs(ns._FishDots()) do d._scripts.OnEnter(d) end
+do -- (28/12/2026 : une icône de poisson dans chaque point)
+  local all = true
+  for _, d in ipairs(ns._FishDots()) do all = all and d.kind == "icon" and d.icon._shown and d.ring._shown and not d.core._shown end
+  check("chaque banc : une icône dans un anneau, plus de simple point", all and base > 0)
+end
 FireEvent("LOOT_OPENED")
 local seen = ns.db.fishSeen and ns.db.fishSeen[1413]
 check("banc pêché : noté là où tu es", seen and #seen == 1 and seen[1].k == deviate and seen[1].x == 30 and seen[1].y == 60 and seen[1].n == 1, seen and #seen)

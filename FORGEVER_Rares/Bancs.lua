@@ -100,9 +100,24 @@ end
 local WATER, MINE = { 0.35, 0.75, 1 }, { 0.4, 1, 0.85 }
 local dots
 local function on() return ns.db ~= nil and ns:ConfortOn("fishPools") end
+-- Dans le point : l'icône du poisson qu'on y pêche (le premier de sa sorte), sinon celle de la pêche (28/12/2026)
+local FISHING = "Interface\\Icons\\Trade_Fishing"
+local arts = {}
+local function art(p)
+  local one = p.kinds and p.kinds[1] or p.kind
+  local a = arts[one or 0]
+  if a then return a end
+  local k = one and kind(one)
+  local id = k and k.loot and k.loot[1] and k.loot[1].id
+  local ok, icon = false, nil
+  if id and C_Item and C_Item.GetItemIconByID then ok, icon = pcall(C_Item.GetItemIconByID, id) end
+  a = { icon = ok and (ns.isNum(icon) or ns.isStr(icon)) and icon or FISHING }
+  arts[one or 0] = a
+  return a
+end
 local function draw(put, map)
   if not on() then return end
-  for _, p in ipairs(ns.FishPools(map)) do put({ pool = p }, p.x, p.y, p.seen and MINE or WATER, p.seen and 18 or 14) end
+  for _, p in ipairs(ns.FishPools(map)) do put({ pool = p }, p.x, p.y, p.seen and MINE or WATER, p.seen and 22 or 19, art(p)) end
 end
 local function tip(d)
   local p = d.pool
