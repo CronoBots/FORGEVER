@@ -9,7 +9,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local FrEn = ns.FrEn
 local GREEN, ORANGE = { 0.35, 1, 0.45 }, { 1, 0.5, 0 }
 local I = "Interface\\Icons\\"
-local LABEL_W, ROW_H2, MAX_COLS = 92, 46, 5
+local LABEL_W, ROW_H2, MAX_COLS = 116, 46, 5 -- (116 : « Deux mains » était coupé, 28/12/2026)
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 -- class, key : la spé montrée ; list : la liste ; sel : l'objet choisi
 local S = { class = nil, key = nil, list = nil, sel = nil }
@@ -105,6 +105,7 @@ end
 ---------------------------------------------------------------------------
 -- Une ligne du tableau : le nom de l'emplacement, puis ses premiers choix
 ---------------------------------------------------------------------------
+ns._BisLabelW = LABEL_W -- (tests)
 local function colsFor(w) return math.max(3, math.min(MAX_COLS, math.floor((w - LABEL_W) / 205))) end
 local function paintCell(b)
   local s = skin()
@@ -190,6 +191,11 @@ local function parts(c)
   x = { cells = {}, heads = {} }
   c.bisP = x
   x.line = c:CreateTexture(nil, "ARTWORK", nil, 1); x.line:SetTexture(WHITE); x.line:SetWidth(1); c.extra[#c.extra + 1] = x.line
+  -- (28/12/2026, « optimise le style de la présentation des BiS et BiS 2, BiS 3 · autre style ») la colonne du 1er choix
+  -- se détache : bande teintée et trait de couleur ; les choix suivants sont plus petits et plus discrets
+  x.best = c:CreateTexture(nil, "BACKGROUND", nil, 2); x.best:SetTexture(WHITE); c.extra[#c.extra + 1] = x.best
+  x.bestBar = c:CreateTexture(nil, "ARTWORK", nil, 2); x.bestBar:SetTexture(WHITE); x.bestBar:SetWidth(2); c.extra[#c.extra + 1] = x.bestBar
+  x.under = c:CreateTexture(nil, "ARTWORK", nil, 2); x.under:SetTexture(WHITE); x.under:SetHeight(1); c.extra[#c.extra + 1] = x.under
   -- Anneaux et bijoux se portent par deux (27/12/2026, « les bis anneaux et bijoux doivent toujours aller par deux ») :
   -- un trait sous les deux premières cases et un « + » entre elles, la paire se lit d'un coup d'œil
   -- (dans un cadre à eux, au-dessus des cases : elles couvriraient le « + »)
@@ -212,11 +218,16 @@ local function drawHead(c, _, d, w)
   clearText(c)
   local n = colsFor(w)
   local cw = math.floor((w - LABEL_W) / n)
+  local a = accent()
+  x.best:Hide(); x.bestBar:Hide()
   for i = 1, n do
     local t = x.heads[i]
     t:ClearAllPoints(); t:SetPoint("LEFT", c, "LEFT", LABEL_W + (i - 1) * cw + 8, 0); t:SetWidth(cw - 12)
-    t:SetText(i == 1 and FrEn("1er choix", "1st pick") or string.format(FrEn("%de choix", "Pick %d"), i)); t:SetTextColor(rgb(i == 1 and accent() or s.muted)); t:Show()
+    pcall(ns.Theme.font, t, "bold", i == 1 and 12 or 11)
+    t:SetText(i == 1 and FrEn("MEILLEUR CHOIX", "BEST PICK") or string.format(FrEn("%dE CHOIX", "PICK %d"), i)); t:SetTextColor(rgb(i == 1 and a or s.muted)); t:Show()
   end
+  -- (un filet sous le titre du meilleur choix, de la largeur de sa colonne)
+  x.under:ClearAllPoints(); x.under:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", LABEL_W, 1); x.under:SetWidth(cw - 2); x.under:SetVertexColor(a[1], a[2], a[3], 0.8); x.under:Show()
 end
 local function drawSlot(c, _, d, w, h)
   local x, s = parts(c), skin()
@@ -249,6 +260,13 @@ local function drawSlot(c, _, d, w, h)
   local wish = ns.db and ns:HubWishlist() or {}
   local paired = row.pair and row.items[2] ~= nil and n >= 2
   x.paired = paired and true or false
+  do
+    local a = accent()
+    x.under:Hide()
+    x.best:ClearAllPoints(); x.best:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W, -1); x.best:SetSize(cw - 2, h - 2); x.best:SetVertexColor(a[1], a[2], a[3], 0.09); x.best:Show()
+    x.bestBar:ClearAllPoints(); x.bestBar:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + 1, -4); x.bestBar:SetHeight(h - 8); x.bestBar:SetVertexColor(a[1], a[2], a[3], 0.9)
+    x.bestBar:SetShown(not paired) -- (une paire a déjà son trait, le long des deux pièces)
+  end
   x.pairF:SetShown(paired)
   if paired then
     local a = accent()
@@ -270,6 +288,14 @@ local function drawSlot(c, _, d, w, h)
       else col, hh = i - 1, math.min(h - 4, ROW_H2 - 4); top = math.floor((h - hh) / 2) end
     end
     b.col = col
+    -- Meilleur choix : icône plus grande, nom en gras ; les suivants : plus petits, un peu estompés
+    local top1 = col == 1
+    local isz = top1 and (paired and 34 or 38) or 28
+    b.qb:SetSize(isz, isz); b.icon:SetSize(isz - 4, isz - 4)
+    b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", top1 and 10 or 8, 0)
+    pcall(ns.Theme.font, b.name, top1 and "bold" or "medium", top1 and 13 or 12)
+    b.icon:SetAlpha(top1 and 1 or 0.88); b.name:SetAlpha(top1 and 1 or 0.88)
+    local left = (top1 and 10 or 8) + isz + 8
     if e then
       b.data = { id = e.id }
       b.why = whyText(e, board) or false
@@ -285,12 +311,12 @@ local function drawSlot(c, _, d, w, h)
       b.name:SetText(name); b.name:SetTextColor(rgb(ns.QTEXT[q] or qc))
       -- Nom trop long pour la case : sur deux lignes, la provenance en bas (25/12/2026 : « … en anneaux », « … lamellaire »,
       -- la fin qui distingue les pièces JcJ, était coupée)
-      local room = cw - 2 - 56
+      local room = cw - 2 - left - 6
       local two = wide(b.name) > room
       b.name:ClearAllPoints(); b.sub:ClearAllPoints()
       if two then
-        b.name:SetPoint("TOPLEFT", b, "TOPLEFT", 50, -2); b.name:SetWidth(room); b.name:SetWordWrap(true); b.name:SetMaxLines(2)
-        b.sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 50, 1); b.sub:SetWidth(room)
+        b.name:SetPoint("TOPLEFT", b, "TOPLEFT", left, -2); b.name:SetWidth(room); b.name:SetWordWrap(true); b.name:SetMaxLines(2)
+        b.sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", left, 1); b.sub:SetWidth(room)
       else
         b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 8, -2); b.name:SetWidth(room); b.name:SetWordWrap(false); b.name:SetMaxLines(1)
         b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.sub:SetWidth(room)

@@ -24,3 +24,4 @@
 - **Alerte de rare : le rare en 3D.** La carte d'alerte montre son modèle 3D à la place du portrait (réglage « Le rare en 3D »).
 - **Sacs : ce qui est à vendre, à part.** « Inutile » devient « Vendre au marchand » et reçoit aussi l'équipement lié qui ne sert à aucune de tes spés. Nouvelle rubrique « Vendre à l'HV » pour l'équipement pas encore lié qui ne t'améliore pas.
 - **Sacs : objets de quête à supprimer.** Ceux dont les quêtes sont finies ont leur rubrique « À supprimer ». Avec le réglage « Objet de quête : à garder ou à supprimer », l'infobulle dit pour quelle quête un objet sert encore.
+- **BiS : un tableau plus lisible.** Le meilleur choix se détache (bande de couleur, icône plus grande, nom en gras), les 2e et 3e choix sont plus discrets.

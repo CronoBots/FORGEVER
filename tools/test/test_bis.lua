@@ -433,6 +433,27 @@ do
   end
   check("anneaux : les deux pièces dans la colonne du 1er choix, la troisième en 2e colonne", pairOk)
   check("… sa ligne est plus haute que les autres", tall and plain and tall > plain * 1.5, tostring(tall) .. " / " .. tostring(plain))
+  -- (28/12/2026, « optimise le style de la présentation des BiS et BiS 2, BiS 3 · autre style ») le meilleur choix se
+  -- détache : bande teintée, trait de couleur, icône plus grande ; les suivants plus petits ; titres des colonnes
+  do
+    local sizes, headX, headRow, pairBar, plainBar, band = {}, nil, nil, nil, nil, true
+    local setSize = MockFrame.SetSize
+    for _, r in ipairs(hub.rows) do
+      local c = r._shown and rawget(r, "cardF")
+      local x = c and rawget(c, "bisP")
+      if x and r.data and r.data.key == "bis:cols" then headX = x end
+      local rw = x and r.data and r.data.row
+      if rw then
+        band = band and x.best._shown and not x.under._shown
+        if rw.slot == "finger" then pairBar = x.bestBar._shown elseif rw.slot == "head" then plainBar = x.bestBar._shown; headRow = x end
+      end
+    end
+    check("chaque ligne : la bande du meilleur choix", band == true)
+    check("… son trait de couleur, sauf sur une paire (elle a déjà le sien)", plainBar == true and pairBar == false)
+    check("titres : « MEILLEUR CHOIX », puis « 2E CHOIX », un filet sous le premier", headX and headX.heads[1]._text == "MEILLEUR CHOIX" and headX.heads[2]._text == "2E CHOIX"
+      and headX.under._shown and not headX.best._shown, headX and headX.heads[1]._text)
+    check("titre de ligne plus large : « Deux mains » tient", ns._BisLabelW == 116)
+  end
   local less, kept = 0, 0
   for _, rw in ipairs(hb.rows) do
     if ns._BisHiddenRow(rw) then less = less + 1; if shownSlots[rw.slot] then kept = kept + 1 end end

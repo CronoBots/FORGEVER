@@ -24,3 +24,4 @@
 - **Rare alert: the rare in 3D.** The alert card shows its 3D model instead of the portrait (setting "The rare in 3D").
 - **Bags: what to sell, set apart.** "Useless" becomes "Sell to vendor" and also takes bound gear that is no use to any of your specs. New "Sell at the AH" section for gear that is not bound yet and is no upgrade.
 - **Bags: quest items to delete.** Those whose quests are done get their own "To delete" section. With the "Quest item: keep or delete" setting, the tooltip says which quest still needs an item.
+- **BiS: an easier table to read.** The best pick stands out (coloured band, bigger icon, bold name), picks 2 and 3 are quieter.
