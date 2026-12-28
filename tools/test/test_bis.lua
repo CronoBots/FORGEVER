@@ -347,6 +347,28 @@ do
 end
 
 print(fails == 0 and "BIS : TOUT OK" or (fails .. " échec(s)"))
+-- Paladin « Horion sacré » : pas de guide, et un libram n'a pas de stats ; sa ligne « Distance » vient du set simulé
+do
+  local function row(b, slot) for _, r in ipairs(b.rows) do if r.slot == slot then return r end end end
+  local set, relic = ns.BIS_SETS.PALADIN_SHOCK, nil
+  for id in pairs(set) do local d = ns.DBItem(id); if d and d.loc == "INVTYPE_RELIC" then relic = id end end
+  for _, l in ipairs({ "pre", "raid" }) do
+    local r = row(ns.BisBoard("PALADIN_SHOCK", l), "ranged")
+    check("Horion sacré, liste « " .. l .. " » : le libram de son set simulé en ligne « Distance »", relic ~= nil and r ~= nil and #r.items == 1 and r.items[1].id == relic and r.items[1].sim == true, r and r.items[1].id)
+  end
+  check("… pas dans une liste par niveau", row(ns.BisBoard("PALADIN_SHOCK", "l40"), "ranged") == nil)
+  -- Toute spé dont le set simulé porte une relique a une ligne « Distance » avant raid
+  local missing
+  for key, st in pairs(ns.BIS_SETS) do
+    local has
+    for id in pairs(st) do local d = ns.DBItem(id); if d and d.loc == "INVTYPE_RELIC" then has = true end end
+    if has and not row(ns.BisBoard(key, "pre"), "ranged") then missing = key end
+  end
+  check("aucune spé ne perd la relique de son set simulé", missing == nil, missing)
+  local one = 0
+  for _, r in ipairs(ns.BisBoard("PALADIN_HOLY", "pre").rows) do if r.slot == "ranged" then one = one + 1 end end
+  check("spé avec guide : une seule ligne « Distance », celle des guides", one == 1, one)
+end
 -- Chasseur : carquois et munitions (28/12/2026, « on peut aussi inclure le carquois dans les bis et personne n'en parle
 -- jamais (cela change la vitesse d'attaque) »)
 do

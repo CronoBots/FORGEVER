@@ -18,5 +18,5 @@
 - **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.
 - **Carte : le portrait des rares et un vrai coffre.** Chaque rare montre son visage au lieu d'un simple point (terni s'il est déjà tué) : un seul portrait, ses autres endroits possibles en petits points qui grossissent au survol ; les coffres ont leur icône et les bancs de poissons celle du poisson qu'on y pêche.
 - **Rares : rondes et minicarte.** Survole le portrait d'un rare qui patrouille : sa ronde se trace sur la carte. Un endroit que plusieurs rares se partagent n'a plus qu'un point, qui les nomme tous. Nouvelle option : les rares et les coffres aussi sur la minicarte.
-- **BiS du chasseur : carquois et munitions.** Deux lignes de plus à ses tableaux : le carquois (ou la giberne) avec son bonus de vitesse de tir, et les munitions avec leurs dégâts.
+- **BiS du chasseur : carquois et munitions.** Deux lignes de plus à ses tableaux : le carquois (ou la giberne) avec son bonus de vitesse de tir, et les munitions avec leurs dégâts. Le paladin « Horion sacré » retrouve son libram.
 - **BiS : un tableau plus net.** Les deux anneaux et les deux bijoux sont ensemble dans la colonne du 1er choix. Pour les armes, seule la meilleure sorte est montrée (à deux mains, ou une dans chaque main).

@@ -208,6 +208,23 @@ local function compareHands(b, p, w)
   if off then off.hand = other end
 end
 
+-- Libram, totem, idole : sans stats (leur effet est un sort), les poids de la spé ne peuvent pas les classer. Une spé sans
+-- guide (paladin « Horion sacré », 28/12/2026) n'avait donc aucune ligne « Distance », alors que son set simulé en porte
+-- un : cette pièce du set fait la ligne. Listes d'avant raid et de raid seulement (le set est un set de JcE à 60).
+local function relicFromSet(b, key, fac, today)
+  if b.level or b.list == "pvp" then return end
+  for _, r in ipairs(b.rows) do if r.slot == "ranged" then return end end
+  for _, set in ipairs({ b.list == "raid" and ns.BIS_RAID_SETS and ns.BIS_RAID_SETS[key] or false, ns.BIS_SETS and ns.BIS_SETS[key] or false }) do
+    for id in pairs(set or {}) do
+      local d = ns.DBItem(id)
+      if d and d.loc == "INVTYPE_RELIC" and fits(d, b.class, 60, fac) then
+        b.rows[#b.rows + 1] = { slot = "ranged", label = LABEL.ranged, items = { { id = id, d = d, rank = 1, sim = true, soon = not ns:IsOpen(d, today) } } }
+        return
+      end
+    end
+  end
+end
+
 -- Chasseur : le carquois (ou la giberne) et les munitions (28/12/2026, « on peut aussi inclure le carquois dans les bis et
 -- personne n'en parle jamais (cela change la vitesse d'attaque) »). Deux lignes de plus à ses tableaux, d'après les tables
 -- du jeu (CarquoisData.lua) : le carquois par vitesse de tir puis par cases, les munitions par dégâts. Le carquois va
@@ -316,6 +333,7 @@ function ns.BisBoard(key, list)
     end
   end
   compareHands(b, p, list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w)
+  relicFromSet(b, key, fac, today)
   hunterRows(b)
   -- (une seule liste gardée par spé et par choix : la table ne grossit pas au fil des jours)
   for k in pairs(cache) do if k:sub(1, #key + #list + 2) == key .. "#" .. list .. "#" then cache[k] = nil end end

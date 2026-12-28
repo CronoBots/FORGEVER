@@ -18,5 +18,5 @@
 - **Dungeon window: foldable parts.** Click "Bosses", "For you", "For the group" or "Quests" to fold that part; click again to open it.
 - **Map: rare portraits and a real chest.** Each rare shows its face instead of a plain dot (greyed once killed): a single portrait, its other possible places as small dots that grow on hover; chests have their own icon and fishing pools show the fish you catch there.
 - **Rares: patrols and minimap.** Hover the portrait of a patrolling rare: its route is drawn on the map. A place shared by several rares is now a single dot that names them all. New option: rares and chests on the minimap too.
-- **Hunter BiS: quiver and ammunition.** Two more rows in the hunter tables: the quiver (or ammo pouch) with its ranged speed bonus, and the ammunition with its damage.
+- **Hunter BiS: quiver and ammunition.** Two more rows in the hunter tables: the quiver (or ammo pouch) with its ranged speed bonus, and the ammunition with its damage. The "Holy Shock" paladin gets its libram back.
 - **BiS: a cleaner table.** Both rings and both trinkets sit together in the first-pick column. For weapons, only the best kind is shown (two-handed, or one in each hand).
