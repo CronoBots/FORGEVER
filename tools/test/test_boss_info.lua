@@ -67,20 +67,26 @@ for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end
 local nAb = #ns.BossAbilities(other)
 -- (28/12/2026) boss en 3D : bandeau de 216 px, les sorts dedans, le butin 12 px dessous ; 3D coupée : comme avant
 -- (puis : bandeau sur toute la largeur, les boss et les sorts dessous)
-check("… boss en 3D : le butin sous le bandeau haut et ses sorts", (nAb == 0 and y == -228) or (nAb > 0 and y < -228 and y >= -228 - 4 * 28 - 4), y)
+check("… boss en 3D : le butin sous le bandeau haut, ses sorts et le titre « Butin »", (nAb == 0 and y == -260) or (nAb > 0 and y <= -260 - 24 - 28 - 10 and y >= -260 - 24 - 4 * 28 - 10), y)
 local bp, r1 = v.banner._pt, nil
 for _, r in ipairs(v.bossRows) do if r._shown then r1 = r; break end end
-check("bandeau sur toute la largeur, la liste des boss dessous", bp[4] == 0 and bp[5] == 0 and r1 and r1._pt[5] == -(216 + 10 + 26) and v.bossHead._pt[5] == -(216 + 10 + 2), r1 and r1._pt[5])
+check("bandeau sur toute la largeur, la liste des boss dessous", bp[4] == 0 and bp[5] == 0 and r1 and r1._pt[5] == -(216 + 10 + 34) and v.bossHead._pt[5] == -(216 + 10 + 10), r1 and r1._pt[5])
+-- (28/12/2026, « l'image d'instance en background et une disposition ultra professionnelle »)
+local bk = rawget(v, "backdrop")
+check("l'image du donjon derrière toute la page, deux panneaux dessus", bk and bk.art._shown and bk.veil._shown and bk.left._shown and bk.right._shown
+  and bk.left._pt[5] == -226 and bk.right._pt[4] == 262 and not v.banner.art._shown and not v.banner.shade._shown)
+check("titres de section : boss, butin (et techniques s'il en a)", v.bossHead._text == "BOSS" and bk.hLoot._shown and bk.hLoot._text == "BUTIN" and bk.hSpell._shown == (nAb > 0))
 local ab = rawget(v, "abilIcons") or {}
-check("ses sorts sous le bandeau, avec leur nom", nAb == 0 or (ab[1]._shown and ab[1]._pt[5] == -228 and ab[1].n ~= nil), ab[1] and ab[1]._pt and ab[1]._pt[5])
+check("ses sorts sous le bandeau, avec leur nom", nAb == 0 or (ab[1]._shown and ab[1]._pt[5] == -260 and bk.hSpell._pt[5] == -236 and ab[1].n ~= nil), ab[1] and ab[1]._pt and ab[1]._pt[5])
 v.GetHeight = function() return 440 end; ns:ShowHub("instances")
 for _, r in ipairs(v.bossRows) do if r._shown then r1 = r; break end end
-check("… la liste des boss remonte", r1._pt[5] == -(150 + 10 + 26), r1._pt[5])
+check("… la liste des boss remonte", r1._pt[5] == -(150 + 10 + 34), r1._pt[5])
 v.GetHeight = function() return 740 end; ns:ShowHub("instances")
 -- (28/12/2026, capture : le boss en 3D restait sur l'onglet Quêtes, qui se sert du même bandeau)
 hub.instTab = "quests"; ns:ShowHub("instances")
 local st2, tg2 = rawget(v, "stage"), rawget(v, "toggle3d")
 check("onglet Quêtes : plus de boss en 3D ni de bouton « 3D »", st2 and not st2._shown and not tg2._shown)
+check("… ni fond ni panneaux de la page d'un boss, le bandeau retrouve son image", not bk.art._shown and not bk.left._shown and not bk.hLoot._shown and v.banner.art._shown)
 hub.instTab = "boss"; ns:ShowHub("instances")
 check("… retour aux boss : le modèle revient", st2._shown and tg2._shown)
 ns.db.boss3d = false; ns:ShowHub("instances")
