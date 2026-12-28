@@ -44,7 +44,7 @@ for _, off in ipairs({ false, true }) do
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   local tag = off and "Sacs décoché : " or "Sacs coché : "
   ns:SetConfort("bagView", false); ns:SetConfort("bagSets", true)
-  check(tag .. "ensembles éteints tant que les sacs rangés le sont", #ns._BagSections() == 12, #ns._BagSections())
+  check(tag .. "ensembles éteints tant que les sacs rangés le sont", #ns._BagSections() == 13, #ns._BagSections()) -- (13 : « Vendre à l'HV » en plus, 28/12/2026)
   check(tag .. "« À quoi sert l'objet » a son interrupteur", ns.ConfortRow("bagPurpose") ~= nil)
   local r = ns.ConfortRow("questLeftTip")
   check(tag .. "« Objet de quête à jeter » " .. (off and "caché" or "montré"), r and r.hide and (r.hide() == off))

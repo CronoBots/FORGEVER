@@ -399,7 +399,7 @@ P("bagView", function()
   local function head(name, n, price) return gold(name) .. " " .. col("8c8c8c", n) .. (price and ("  " .. col("d0d0d0", price)) or "") end
   return { kind = "list", title = gold(L("Sacs", "Bags")) .. "   |cffffffff" .. L("9 places libres", "9 free slots") .. "|r", rows = {
     { text = head(L("PdF", "HS"), 1) }, { text = head(L("Consommables", "Consumables"), 6) }, { text = head(L("Métiers", "Professions"), 3) },
-    { text = head(L("Quêtes", "Quests"), 4) }, { text = head(L("Inutile", "Useless"), 5, money(nil, 21, 40)) },
+    { text = head(L("Quêtes", "Quests"), 4) }, { text = head(L("Vendre au marchand", "Sell to vendor"), 5, money(nil, 21, 40)) },
     { text = head(L("Artisanat", "Crafting"), 8, money(3, 40)) }, { text = head(L("Équipement lié", "Bound gear"), 7) },
     { text = head(L("Munitions", "Ammunition"), 2) } },
     caption = L("Une seule fenêtre : chaque rubrique a son titre, et ses objets dessous.",

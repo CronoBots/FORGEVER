@@ -323,6 +323,8 @@ function ns._DrawInstQuests(v, zid, keep)
   H = H - 20 -- place pour l'indication de défilement
   local s, RX = skin(), LEFT + GAP
   v.leftW = RX
+  -- (28/12/2026) comme la page d'un boss : l'image du donjon derrière toute la vue, deux panneaux dessus
+  local bk = I.back(v, zid, W, H + 20)
   if total == 0 then
     v.banner:Hide()
     v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -8)
@@ -406,8 +408,9 @@ function ns._DrawInstQuests(v, zid, keep)
   -- La quête choisie : bandeau, sa place sur la carte, ce qu'il faut savoir, ses récompenses
   local b, q, k = v.banner, sel.q, selPart[1]
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
-  I.art(b.art, zid, W - RX, 82)
-  I.edge(b, s.border)
+  b.art:Hide(); b.shade:Hide()
+  I.edge(b, s.border, 0)
+  I.panels(v, bk, { { 0, 0, LEFT }, { RX - 6, 0, W - RX + 6 } }, H + 20)
   b.portrait:SetTexture(sel.ready and DONE or selPart[5]); pcall(b.portrait.SetTexCoord, b.portrait, 0, 1, 0, 1)
   pcall(b.ring.SetVertexColor, b.ring, rgb(selPart[4]))
   local first = sel.stepName and (k == "take" or k == "inside")

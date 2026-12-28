@@ -83,13 +83,53 @@ G = ns._BagViewGroups
 local order = {}
 for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
 check("ordre : PdF près des consommables, artisanat et équipement juste au-dessus des places libres, munitions tout en bas",
-  table.concat(order, " ") == "hearth cons prof quest marks other junk craft equip boe free ammo", table.concat(order, " "))
+  table.concat(order, " ") == "hearth cons prof quest marks other junk sellah craft equip boe free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
+-- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV : les objets liés reçus en donjon dont je n'ai pas besoin »)
+do
+  local keepJ, keepG, keepA, keepK, keepKept = ns.JunkItems, ns.UpgradeGain, ns.SellAdvice, ns.ClassProfileKeys, ns.ConfortIsKept
+  local cat = function(info) ns._BagSellReset(); return ns.BagCategory(info, {}) end
+  local bound = { itemID = 13963, quality = 3, isBound = true, hyperlink = LINK(13963) }
+  local free = { itemID = 13963, quality = 3, isBound = false, hyperlink = LINK(13963) }
+  check("les deux rubriques, l'une après l'autre", ns.BAG_VIEW_ORDER[7][2] == "Vendre au marchand" and ns.BAG_VIEW_ORDER[8][2] == "Vendre à l'HV"
+    and ns.BagRules.PRICED.sellah == true and ns:ConfortOn("bagSell") == true)
+  ns.JunkItems = function() return { { itemID = 13963 } } end
+  local c, why = cat(bound)
+  check("équipement lié qui ne sert à aucune spé : « Vendre au marchand »", c == "junk" and why == "sell", c)
+  ns.ConfortIsKept = function(id) return id == 13963 end
+  check("… sauf ce que tu gardes", cat(bound) == "equip")
+  ns.ConfortIsKept = keepKept
+  cat(bound) -- (calculé ici)
+  ns.JunkItems = function() return {} end
+  check("… pas encore recalculé : même réponse (une fois par changement des sacs)", ns.BagCategory(bound, {}) == "junk")
+  FireEvent("BAG_UPDATE")
+  check("… les sacs changent : recalculé", ns.BagCategory(bound, {}) == "equip")
+  ns.ClassProfileKeys = function() return { "a" } end
+  ns.UpgradeGain = function() return -3 end
+  ns.SellAdvice = function() return { best = "ah", ah = 500, sell = 40 } end
+  check("pas encore lié, ne t'améliore pas, vaut plus à l'HV : « Vendre à l'HV »", cat(free) == "sellah", cat(free))
+  ns.SellAdvice = function() return { best = "vendor", ah = 10, sell = 40 } end
+  check("… vaut plus au marchand : « Vendre au marchand »", cat(free) == "junk", cat(free))
+  ns.UpgradeGain = function() return 2 end
+  check("… il t'améliore : reste dans « Lié quand équipé »", cat(free) == "boe", cat(free))
+  ns.UpgradeGain = function() return -3 end
+  ns.SellAdvice = function() return { best = "ah", ah = 500, sell = 40 } end
+  local inst = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) return id, "", "", "INVTYPE_TRINKET", 1, 4 end
+  check("… un bijou : jamais proposé à la vente", cat(free) == "boe", cat(free))
+  C_Item.GetItemInfoInstant = inst
+  ns:SetConfort("bagSell", false)
+  ns.JunkItems = function() return { { itemID = 13963 } } end
+  check("réglage coupé : comme avant", cat(bound) == "equip" and cat(free) == "boe")
+  ns:SetConfort("bagSell", true)
+  ns.JunkItems, ns.UpgradeGain, ns.SellAdvice, ns.ClassProfileKeys = keepJ, keepG, keepA, keepK
+  ns._BagSellReset()
+end
 check("munitions", ids("ammo") == "2512", ids("ammo"))
 check("marque d'honneur d'Alterac", ids("marks") == "20560", ids("marks"))
 -- JcJ : marques d'Arathi même quand le jeu les dit « objet de quête », étendard de bataille, marques des Sombrelances
 check("équipement lié : rubrique « Équipement lié »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = true }, {}) == "equip")
-check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[10][2] == "Lié quand équipé")
+check("pas encore lié (se revend) : « Lié quand équipé »", ns.BagCategory({ itemID = 12345, quality = 4, isBound = false }, {}) == "boe" and ns.BAG_VIEW_ORDER[11][2] == "Lié quand équipé")
 check("rubrique « JcJ »", ns.BAG_VIEW_ORDER[5][2] == "JcJ", ns.BAG_VIEW_ORDER[5][2])
 check("pierre de foyer abrégée : « PdF »", ns.BAG_VIEW_ORDER[1][2] == "PdF")
 -- Commissions d'artisan : objets de quête (19/12/2026)

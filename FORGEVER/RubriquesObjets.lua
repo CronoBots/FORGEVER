@@ -8,12 +8,15 @@ local ADDON, ns = ...
 -- au-dessus ») : en haut ce qui sert tout de suite, puis quêtes et JcJ, l'inutile à vendre, et en bas ce qu'on range
 local ORDER = {
   { "hearth", "PdF" }, { "cons", "Consommables" }, { "prof", "Métiers" },
-  { "quest", "Quêtes" }, { "marks", "JcJ" }, { "other", "Autres" }, { "junk", "Inutile" },
+  { "quest", "Quêtes" }, { "marks", "JcJ" }, { "other", "Autres" },
+  -- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV ») l'ancienne « Inutile » dit où vendre, et sa
+  -- voisine reçoit ce qui vaut mieux à l'hôtel des ventes
+  { "junk", "Vendre au marchand" }, { "sellah", "Vendre à l'HV" },
   { "craft", "Artisanat" }, { "equip", "Équipement lié" }, { "boe", "Lié quand équipé" }, { "free", "Places libres" },
   { "ammo", "Munitions" }, -- (tout en bas, 19/12/2026 : « les munitions doivent être tout en dessous »)
 }
 -- Rubriques dont chaque objet montre son prix de revente (et la rubrique le total)
-local PRICED = { junk = true, craft = true, boe = true } -- (boe : 21/12/2026, « prix des liés quand équipé »)
+local PRICED = { junk = true, sellah = true, craft = true, boe = true } -- (boe : 21/12/2026, « prix des liés quand équipé »)
 ns.BAG_VIEW_ORDER = ORDER -- (tests)
 -- Rubriques à ta façon (20/12/2026 : « il faut pouvoir déplacer et configurer comme on veut les groupes d'objets ») :
 -- glisser un titre pour changer l'ordre, cacher une rubrique (ses objets vont dans « Autres »), lâcher un objet sur un
@@ -129,6 +132,49 @@ local function named(info, fr, en)
   return n ~= nil and (n:find(fr, 1, true) ~= nil or n:find(en, 1, true) ~= nil)
 end
 local classOf = {} -- (classe d'objet par numéro, lue une fois)
+-- À vendre (28/12/2026, « exemple : les objets liés reçus en donjon dont je n'ai pas besoin ») : l'équipement lié qui ne
+-- sert à aucune de tes spés va dans « Vendre au marchand » ; l'équipement pas encore lié qui ne t'améliore pas va dans
+-- « Vendre à l'HV », ou au marchand s'il y rapporte plus. Jamais : ce que tu gardes, tes ensembles d'équipement, les
+-- bijoux et les armes (jugés seuls, ils se comparent mal — mêmes gardes que ns:JunkItems). Réglage « bagSell ».
+local function sellOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow("bagSell") and ns:ConfortOn("bagSell") end
+local useless, boeSeen, dirty = nil, {}, true
+local watch = CreateFrame("Frame")
+for _, ev in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(watch.RegisterEvent, watch, ev) end
+watch:SetScript("OnEvent", function() dirty = true end)
+-- (calculé une fois par changement des sacs ou de l'équipement, pas à chaque case)
+local function fresh()
+  if useless and not dirty then return end
+  useless, boeSeen, dirty = {}, {}, false
+  local ok, list = pcall(ns.JunkItems, ns)
+  if ok and type(list) == "table" then for _, it in ipairs(list) do if it.itemID then useless[it.itemID] = true end end end
+end
+ns._BagSellReset = function() dirty = true end
+-- Équipement pas encore lié : "sellah", "junk" (le marchand rapporte plus) ou false (il t'améliore, ou on ne sait pas)
+local function boeSell(info)
+  local link = type(info.hyperlink) == "string" and info.hyperlink or nil
+  if not (link and ns.UpgradeGain and ns.ClassProfileKeys and ns.SellAdvice) then return false end
+  fresh()
+  if boeSeen[link] ~= nil then return boeSeen[link] end
+  local out = false
+  local okL, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, info.itemID)
+  local okP, protected = pcall(ns.EquipmentSetItemIDs, ns)
+  local okK, keys = pcall(ns.ClassProfileKeys, ns)
+  if okL and type(loc) == "string" and loc ~= "INVTYPE_TRINKET" and not (ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])
+    and not (okP and type(protected) == "table" and protected[info.itemID]) and okK and type(keys) == "table" and #keys > 0 then
+    local useful = false
+    for _, k in ipairs(keys) do
+      local okG, diff = pcall(ns.UpgradeGain, ns, link, k)
+      if not okG or (diff and diff > 0.05) then useful = true; break end
+    end
+    if not useful then
+      local okA, a = pcall(ns.SellAdvice, ns, info.itemID, link)
+      if okA and type(a) == "table" and a.best == "ah" then out = "sellah"
+      elseif okA and type(a) == "table" and a.best and ns.isNum(a.sell) and a.sell > 0 then out = "junk" end
+    end
+  end
+  boeSeen[link] = out
+  return out
+end
 function ns.BagCategory(info, quest)
   if type(info) ~= "table" or not info.itemID then return "free" end
   local id = info.itemID
@@ -155,7 +201,15 @@ function ns.BagCategory(info, quest)
   local cat = CLASS[classID or -1] or "other"
   -- Équipement en deux (19/12/2026 : « les objets liés au personnage et ceux liés quand équipés, possibles de revendre ») :
   -- pas encore lié, il peut se vendre à l'HV ou s'échanger
-  if cat == "equip" and info.isBound == false then return "boe" end
+  if cat == "equip" and info.isBound == false then
+    local to = not kept and sellOn() and boeSell(info)
+    if to then return to, "sell" end
+    return "boe"
+  end
+  if cat == "equip" and info.isBound == true and not kept and sellOn() then
+    fresh()
+    if useless[id] then return "junk", "sell" end
+  end
   return cat
 end
 
@@ -171,7 +225,7 @@ local function shownPrice(info, cat)
   if cat == "junk" then return sellPrice(info) end
   if not (info and ns.AHValue) then return 0 end
   -- (équipement pas encore lié : le mieux des deux, l'HV — composants d'enchantement compris — ou le marchand)
-  if cat == "boe" then
+  if cat == "boe" or cat == "sellah" then
     local okA, a = pcall(ns.SellAdvice, ns, info.itemID, info.hyperlink)
     if okA and a and a.best then return a.best == "ah" and a.ah or a.sell, a.best end
   end
@@ -182,7 +236,7 @@ local function shownPrice(info, cat)
   -- payée ; sans prix connu à l'HV, celui du marchand, qui est sûr. Le mot « HV » ou « Marchand » reste aux pièces
   -- d'équipement : sur une pile, le coin est pris par le nombre.)
   local v = sellPrice(info)
-  local boe = cat == "boe"
+  local boe = cat == "boe" or cat == "sellah"
   if p == 0 then return v, boe and v > 0 and "vendor" or nil end
   if v >= p * (1 - ns.AHCutRate()) then return v, boe and "vendor" or nil end
   return p, boe and "ah" or nil

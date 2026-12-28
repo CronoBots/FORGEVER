@@ -5767,6 +5767,8 @@ function ns._HideViews()
   for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView", "homeView" }) do
     if hub[k] then hub[k]:Hide() end
   end
+  -- (image du donjon derrière « Tout le butin », HubPerso.lua)
+  for _, k in ipairs({ "scrollArt", "scrollVeil" }) do local t = rawget(hub, k); if t then t:Hide() end end
   -- (cadres des pages ajoutées par un module : la fenêtre des hauts faits d'origine)
   for _, v in pairs(ns._EXTRA_VIEWS or {}) do if v.Hide then v:Hide() end end
 end

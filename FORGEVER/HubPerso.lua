@@ -4077,6 +4077,40 @@ local function realState(npc, zid)
   if ns:RealGives(npc, zid) then return "left" end
 end
 
+-- Fond d'une vue de la fiche d'un donjon (28/12/2026, « l'image d'instance en background ») : l'image du donjon derrière
+-- toute la vue, assombrie vers le bas. Rend ses pièces (art, veil, left/right et leurs filets, titres de section).
+local function instBackdrop(v, zid, W, HF)
+  local bk = rawget(v, "backdrop")
+  if not bk then
+    bk = {}
+    bk.art = v:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bk.veil = v:CreateTexture(nil, "BACKGROUND", nil, -7); bk.veil:SetTexture("Interface\\Buttons\\WHITE8X8")
+    for _, k in ipairs({ "left", "right" }) do bk[k] = v:CreateTexture(nil, "BACKGROUND", nil, -6) end
+    for _, k in ipairs({ "lineL", "lineR" }) do bk[k] = v:CreateTexture(nil, "BACKGROUND", nil, -5) end
+    for _, k in ipairs({ "hSpell", "hLoot" }) do bk[k] = text(v, "GameFontNormal", 12, "bold") end
+    rawset(v, "backdrop", bk)
+  end
+  bk.art:ClearAllPoints(); bk.art:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0); bk.art:SetSize(W, HF)
+  setInstArt(bk.art, zid, W, HF); bk.art:Show()
+  bk.veil:ClearAllPoints(); bk.veil:SetAllPoints(bk.art)
+  if not (CreateColor and pcall(bk.veil.SetGradient, bk.veil, "VERTICAL", CreateColor(0.02, 0.03, 0.07, 0.95), CreateColor(0.02, 0.03, 0.07, 0.4))) then
+    pcall(bk.veil.SetColorTexture, bk.veil, 0.02, 0.03, 0.07, 0.75)
+  end
+  bk.veil:Show()
+  return bk
+end
+-- Ses deux panneaux sombres : list = { { x, y, largeur } } (gauche puis droite), jusqu'au bas de la vue
+local function instPanels(v, bk, list, HF)
+  local a = accent()
+  for i, g in ipairs(list) do
+    local t, l = bk[i == 1 and "left" or "right"], bk[i == 1 and "lineL" or "lineR"]
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", v, "TOPLEFT", g[1], -g[2]); t:SetSize(g[3], math.max(10, HF - g[2]))
+    pcall(t.SetColorTexture, t, 0.03, 0.05, 0.1, 0.72); t:Show()
+    l:ClearAllPoints(); l:SetPoint("TOPLEFT", v, "TOPLEFT", g[1], -g[2]); l:SetSize(g[3], 1)
+    pcall(l.SetColorTexture, l, a[1], a[2], a[3], 0.7); l:Show()
+  end
+end
+
 -- Vue « boss » : liste des boss à gauche, bandeau et butin en deux colonnes à droite
 -- (again : même vue, une colonne a défilé ; rien n'est caché avant, l'affichage ne clignote pas)
 local function drawInstBosses(v, zid, bosses, keep, again)
@@ -4092,32 +4126,8 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   -- toute la page, assombrie vers le bas ; dessus, deux panneaux (les boss, puis techniques et butin) et des titres de section
   local PAD = 12
   local CX, CW = RX + PAD, W - RX - 2 * PAD
-  local bk = rawget(v, "backdrop")
-  if not bk then
-    bk = {}
-    bk.art = v:CreateTexture(nil, "BACKGROUND", nil, -8)
-    bk.veil = v:CreateTexture(nil, "BACKGROUND", nil, -7); bk.veil:SetTexture("Interface\\Buttons\\WHITE8X8")
-    for _, k in ipairs({ "left", "right" }) do bk[k] = v:CreateTexture(nil, "BACKGROUND", nil, -6) end
-    for _, k in ipairs({ "lineL", "lineR" }) do bk[k] = v:CreateTexture(nil, "BACKGROUND", nil, -5) end
-    for _, k in ipairs({ "hSpell", "hLoot" }) do bk[k] = text(v, "GameFontNormal", 12, "bold") end
-    rawset(v, "backdrop", bk)
-  end
-  bk.art:ClearAllPoints(); bk.art:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0); bk.art:SetSize(W, H + 20)
-  setInstArt(bk.art, zid, W, H + 20); bk.art:Show()
-  bk.veil:ClearAllPoints(); bk.veil:SetAllPoints(bk.art)
-  if not (CreateColor and pcall(bk.veil.SetGradient, bk.veil, "VERTICAL", CreateColor(0.02, 0.03, 0.07, 0.95), CreateColor(0.02, 0.03, 0.07, 0.4))) then
-    pcall(bk.veil.SetColorTexture, bk.veil, 0.02, 0.03, 0.07, 0.75)
-  end
-  bk.veil:Show()
-  local function panels(Y0)
-    local a = accent()
-    for _, p in ipairs({ { bk.left, bk.lineL, 0, LW }, { bk.right, bk.lineR, RX, W - RX } }) do
-      p[1]:ClearAllPoints(); p[1]:SetPoint("TOPLEFT", v, "TOPLEFT", p[3], -Y0); p[1]:SetSize(p[4], math.max(10, H + 20 - Y0))
-      pcall(p[1].SetColorTexture, p[1], 0.03, 0.05, 0.1, 0.72); p[1]:Show()
-      p[2]:ClearAllPoints(); p[2]:SetPoint("TOPLEFT", v, "TOPLEFT", p[3], -Y0); p[2]:SetSize(p[4], 1)
-      pcall(p[2].SetColorTexture, p[2], a[1], a[2], a[3], 0.7); p[2]:Show()
-    end
-  end
+  local bk = instBackdrop(v, zid, W, H + 20)
+  local function panels(Y0) instPanels(v, bk, { { 0, Y0, LW }, { RX, Y0, W - RX } }, H + 20) end
   local function head(fs, label, x, y)
     fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", v, "TOPLEFT", x, -y); fs:SetText(label); fs:SetTextColor(rgb(accent())); fs:Show()
   end
@@ -4369,7 +4379,7 @@ end
 
 
 -- Outils de la fiche prêtés à la vue « Quêtes » (HubPreparation.lua)
-ns._InstParts = { clear = clearInst, more = moreHint, art = setInstArt, cell = lootCell, fill = fillLoot, edge = edge, target = targetButton,
+ns._InstParts = { clear = clearInst, more = moreHint, art = setInstArt, back = instBackdrop, panels = instPanels, cell = lootCell, fill = fillLoot, edge = edge, target = targetButton,
   mark = markPick, markTip = markTip }
 
 PAGE_FUNCS.instances = function()
@@ -4531,6 +4541,18 @@ PAGE_FUNCS.instances = function()
       return
     end
     showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu ici.")
+    -- (28/12/2026) « Tout le butin » : la même image du donjon derrière la liste (cachée par ns._HideViews)
+    local sc = hub.scroll
+    if not rawget(hub, "scrollArt") then
+      rawset(hub, "scrollArt", sc:CreateTexture(nil, "BACKGROUND", nil, -8))
+      rawset(hub, "scrollVeil", sc:CreateTexture(nil, "BACKGROUND", nil, -7)); hub.scrollVeil:SetAllPoints(hub.scrollArt)
+    end
+    local sw, sh = sc:GetWidth(), sc:GetHeight()
+    if not (ns.isNum(sw) and sw > 100) then sw = BODY_W end
+    if not (ns.isNum(sh) and sh > 100) then sh = 440 end
+    hub.scrollArt:ClearAllPoints(); hub.scrollArt:SetPoint("TOPLEFT", sc, "TOPLEFT", 0, 0); hub.scrollArt:SetSize(sw, sh)
+    setInstArt(hub.scrollArt, zid, sw, sh); hub.scrollArt:Show()
+    pcall(hub.scrollVeil.SetColorTexture, hub.scrollVeil, 0.02, 0.03, 0.07, 0.8); hub.scrollVeil:Show()
     return
   end
   hub.pageTitle:SetText("Donjons et raids")
