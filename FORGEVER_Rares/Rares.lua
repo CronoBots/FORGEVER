@@ -417,6 +417,7 @@ local function tip(d)
   end
   GameTooltip:AddLine(r.name, 1, 0.82, 0)
   GameTooltip:AddLine(ns.RareLevelText(r), 1, 1, 1)
+  if d.minor then GameTooltip:AddLine(ns.FrEn("Un de ses endroits possibles", "One of its possible places"), 0.75, 0.75, 0.8) end
   local k, s = ns.RareKills(r.id), ns.RareSeen(r.id)
   if k then GameTooltip:AddLine(ns.FrEn("Déjà tué par toi", "Already killed by you"), 0.6, 0.6, 0.62) end
   local n = 0
@@ -460,11 +461,16 @@ local function draw(put, map)
       for _, p in ipairs(r.places) do
         if p.map == map then
           local dead = ns.RareKills(r.id) ~= nil and not one
-          for _, s in ipairs(p.pts) do put({ r = r }, s[1], s[2], dead and GREY or GOLD, one and 32 or dead and 19 or 25, face(r, dead)) end
+          -- Un seul portrait, à l'endroit du milieu ; ses autres endroits : de petits points, qui grossissent au survol
+          local mid = ns.MapMiddle(p.pts)
+          for i, s in ipairs(p.pts) do
+            if i == mid then put({ r = r, group = r.id }, s[1], s[2], dead and GREY or GOLD, one and 32 or dead and 19 or 25, face(r, dead))
+            else put({ r = r, group = r.id, minor = true }, s[1], s[2], dead and GREY or GOLD, one and 14 or dead and 7 or 10) end
+          end
         end
       end
       local s = ns.RareSeen(r.id)
-      if s and s.map == map and s.x and s.y then put({ r = r }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 34, face(r, s.dead)) end
+      if s and s.map == map and s.x and s.y then put({ r = r, group = r.id, seen = true }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 34, face(r, s.dead)) end
     end
   end
 end

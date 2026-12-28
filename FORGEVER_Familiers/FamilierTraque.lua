@@ -214,8 +214,12 @@ local function anyDot() return ns.db and ns:IsHunter() and (ns:ConfortOn("petDot
 local dots = ns.MapDots(function(put, map)
   for _, e in ipairs(ns.PetDotsOn(map)) do
     -- (son portrait dans le point, comme les rares : 28/12/2026)
-    local art = { disp = e.b.disp, icon = e.b.f and e.b.f[2] and ("Interface\\Icons\\" .. e.b.f[2]) or nil }
-    for _, p in ipairs(e.pts) do put(e.b, p[1], p[2], e.mine and { 1, 0.82, 0.2 } or { 0.45, 0.72, 1 }, e.mine and 28 or 24, art) end
+    local art = { disp = e.b.disp, icon = e.b.f and e.b.f[2] and ("Interface\\Icons\\" .. e.b.f[2]) or nil, group = e.b.id }
+    -- (un seul portrait, à l'endroit du milieu ; ses autres endroits : de petits points, qui grossissent au survol)
+    local mid, col, small = ns.MapMiddle(e.pts), e.mine and { 1, 0.82, 0.2 } or { 0.45, 0.72, 1 }, { group = e.b.id }
+    for i, p in ipairs(e.pts) do
+      if i == mid then put(e.b, p[1], p[2], col, e.mine and 28 or 24, art) else put(e.b, p[1], p[2], col, e.mine and 12 or 10, small) end
+    end
     -- Là où tu l'as vue en dernier : plus grand, en vert (en rouge si elle y est morte)
     local s = ns.PetSeen(e.b.id)
     if s and s.map == map and s.x and s.y then put(e.b, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or { 0.35, 1, 0.45 }, 34, art) end

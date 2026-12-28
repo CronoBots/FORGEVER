@@ -197,8 +197,35 @@ end
 ---------------------------------------------------------------------------
 -- draw(put, carte) pose les points : put(donnée, x, y, couleur, taille) ; tip(donnée) remplit l'infobulle ; on() : quelque
 -- chose à montrer. Rend { Draw, Hook, Shown }. La carte garde ses clics : un point ne prend que le survol.
+-- Parmi les endroits { x, y } d'un même monstre, celui du milieu (le plus près de leur centre) : c'est lui qui porte le
+-- portrait, les autres restent de petits points (28/12/2026, « sans avoir plein de fois la même icône »)
+function ns.MapMiddle(pts)
+  local n, cx, cy = #pts, 0, 0
+  if n == 0 then return nil end
+  for _, p in ipairs(pts) do cx, cy = cx + p[1], cy + p[2] end
+  cx, cy = cx / n, cy / n
+  local best, d0
+  for i, p in ipairs(pts) do
+    local d = (p[1] - cx) ^ 2 + (p[2] - cy) ^ 2
+    if not d0 or d < d0 then best, d0 = i, d end
+  end
+  return best
+end
 function ns.MapDots(draw, tip, on)
   local o, layer, dots = {}, nil, {}
+  local resize, scale
+  -- Survol d'un point : tous ceux du même groupe (data.group ou art.group : les endroits d'un même monstre) grossissent
+  -- avec lui
+  local function light(group, yes)
+    if not group then return end
+    local z = scale()
+    for _, d in ipairs(dots) do
+      if d:IsShown() and d.group == group then
+        d.boost = yes and (d.kind and 1.25 or 2.2) or 1
+        resize(d, z)
+      end
+    end
+  end
   local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
   local function dot(i)
     local d = dots[i]
@@ -213,6 +240,7 @@ function ns.MapDots(draw, tip, on)
     d.back:SetVertexColor(0.04, 0.05, 0.09, 1)
     d.pic = d:CreateTexture(nil, "OVERLAY", nil, 1); d.pic:SetPoint("CENTER")
     d.icon = d:CreateTexture(nil, "OVERLAY", nil, 2); d.icon:SetPoint("CENTER")
+    d.kind, d.boost, d.group, d.artKey = false, 1, false, false
     pcall(d.halo.SetBlendMode, d.halo, "ADD")
     -- Le halo respire doucement
     if d.halo.CreateAnimationGroup then
@@ -225,11 +253,12 @@ function ns.MapDots(draw, tip, on)
     if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
     d:SetScript("OnEnter", function(self)
       if not self.data then return end
+      light(self.group, true)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       tip(self.data)
       GameTooltip:Show()
     end)
-    d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    d:SetScript("OnLeave", function(self) light(self.group, false); GameTooltip:Hide() end)
     dots[i] = d
     return d
   end
@@ -239,7 +268,7 @@ function ns.MapDots(draw, tip, on)
   local function picture(d, art)
     local key = art and (tostring(art.disp) .. "|" .. tostring(art.atlas) .. "|" .. tostring(art.icon)) or ""
     if d.artKey ~= key then
-      d.artKey, d.kind = key, nil
+      d.artKey, d.kind = key, false
       d.pic:Hide(); d.icon:Hide()
       if art then
         if ns.isNum(art.disp) and art.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, d.pic, art.disp) then
@@ -253,12 +282,16 @@ function ns.MapDots(draw, tip, on)
       end
     end
     local framed = d.kind == "portrait" or d.kind == "icon"
-    d.ring:SetShown(framed); d.back:SetShown(framed); d.core:SetShown(d.kind == nil)
+    d.ring:SetShown(framed); d.back:SetShown(framed); d.core:SetShown(not d.kind)
     local grey = art and art.grey and true or false
     if d.pic.SetDesaturated then pcall(d.pic.SetDesaturated, d.pic, grey); pcall(d.icon.SetDesaturated, d.icon, grey) end
   end
-  local function resize(d, z)
-    local s = d.size / z
+  function scale()
+    local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
+    return ns.isNum(z) and z > 0 and z or 1
+  end
+  function resize(d, z)
+    local s = d.size * d.boost / z
     d:SetSize(s, s); d.core:SetSize(s * 0.42, s * 0.42)
     d.back:SetSize(s * 0.86, s * 0.86); d.pic:SetSize(s * 0.86, s * 0.86)
     local k = d.kind == "drawing" and 1 or 0.56
@@ -282,7 +315,8 @@ function ns.MapDots(draw, tip, on)
       n = n + 1
       local d = dot(n)
       d.data = data
-      d.size = size
+      d.size, d.boost = size, 1
+      d.group = type(data) == "table" and data.group or art and art.group or false
       picture(d, art)
       resize(d, z)
       d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)

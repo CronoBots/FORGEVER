@@ -122,9 +122,9 @@ ns:SetConfort("rareChests", true); RunTimers()
 check("et les coffres", #ns._RareDots() > n + 10, #ns._RareDots())
 -- L'image dans le point (28/12/2026, « avoir l'image des rares et des icônes de trésors »)
 do
-  local function count() local c = {}; for _, d in ipairs(ns._RareDots()) do local k = (d.data.chest and "chest_" or "rare_") .. tostring(d.kind); c[k] = (c[k] or 0) + 1 end return c end
+  local function count() local c = {}; for _, d in ipairs(ns._RareDots()) do local k = (d.data.chest and "chest_" or d.data.minor and "minor_" or "rare_") .. (d.kind or "nil"); c[k] = (c[k] or 0) + 1 end return c end
   local c = count()
-  check("apparence inconnue du jeu : une icône dans un anneau, jamais un point vide", (c.rare_icon or 0) == n and (c.chest_icon or 0) > 10 and not c.rare_nil and not c.chest_nil, tostring(c.rare_icon))
+  check("apparence inconnue du jeu : une icône dans un anneau, jamais un point vide", (c.rare_icon or 0) + (c.minor_nil or 0) == n and (c.rare_icon or 0) > 5 and (c.chest_icon or 0) > 10 and not c.rare_nil and not c.chest_nil, tostring(c.rare_icon))
   local d1; for _, d in ipairs(ns._RareDots()) do if d.data.r then d1 = d break end end
   check("… anneau et fond montrés, plus de point au centre", d1.ring._shown and d1.back._shown and d1.icon._shown and not d1.core._shown)
   -- Le jeu sait dessiner les portraits et son coffre
@@ -132,19 +132,42 @@ do
   SetPortraitTextureFromCreatureDisplayID = function(tex, id) asked[#asked + 1] = id; tex._portrait = id end
   local art0 = ns.GameArt
   ns.GameArt = function(tex, name) tex._atlas = name; tex._shown = true; return name == "VignetteLoot" end
-  for _, d in ipairs(ns._RareDots()) do d.artKey = nil end
+  for _, d in ipairs(ns._RareDots()) do d.artKey = false end
   WorldMapFrame:OnMapChanged()
   c = count()
-  check("portrait du rare, coffre du jeu", (c.rare_portrait or 0) > 20 and (c.rare_portrait or 0) + (c.rare_icon or 0) == n and (c.chest_drawing or 0) > 10 and not c.chest_icon and not c.rare_nil, tostring(c.rare_portrait) .. " / " .. tostring(c.chest_drawing))
+  check("portrait du rare, coffre du jeu", (c.rare_portrait or 0) > 5 and (c.rare_portrait or 0) + (c.rare_icon or 0) + (c.minor_nil or 0) == n and (c.chest_drawing or 0) > 10 and not c.chest_icon and not c.rare_nil, tostring(c.rare_portrait) .. " / " .. tostring(c.chest_drawing))
   local p, ch
   for _, d in ipairs(ns._RareDots()) do if d.data.r then p = p or d else ch = ch or d end end
   check("… le portrait est celui de ce rare", p.pic._shown and p.pic._portrait == p.data.r.disp and p.data.r.disp > 0 and p.ring._shown)
   check("… le coffre : son dessin seul, sans anneau", ch.icon._atlas == "VignetteLoot" and not ch.ring._shown and not ch.core._shown)
+  -- Un seul portrait par rare et par carte (28/12/2026, « sans avoir plein de fois la même icône »)
+  local faces, minors, many = {}, {}, nil
+  for _, d in ipairs(ns._RareDots()) do
+    if d.data.r and not d.data.seen then -- (là où tu l'as vu en dernier : un repère de plus, à part)
+      local id = d.data.r.id
+      if d.data.minor then minors[id] = (minors[id] or 0) + 1 else faces[id] = (faces[id] or 0) + 1 end
+    end
+  end
+  local once = true
+  for id, k in pairs(faces) do once = once and k == 1 end
+  for id, k in pairs(minors) do once = once and faces[id] == 1; many = id end
+  check("un seul portrait par rare, ses autres endroits en petits points", once and many ~= nil and (c.minor_nil or 0) >= 1, tostring(c.minor_nil))
+  local head, small = nil, {}
+  for _, d in ipairs(ns._RareDots()) do if d.data.r and d.data.r.id == many then if d.data.minor then small[#small + 1] = d else head = d end end end
+  check("… les petits points sont plus petits et sans image", small[1].size < head.size / 2 and not small[1].ring._shown and small[1].core._shown)
+  head._scripts.OnEnter(head)
+  local lit = true; for _, d in ipairs(small) do lit = lit and d.boost > 1 end
+  local other; for _, d in ipairs(ns._RareDots()) do if d.data.r and d.data.r.id ~= many then other = d break end end
+  check("survol du portrait : ses petits points grossissent, pas ceux des autres", lit and other.boost == 1 and head.boost > 1)
+  head._scripts.OnLeave(head)
+  lit = false; for _, d in ipairs(small) do lit = lit or d.boost ~= 1 end
+  check("… et reviennent à leur taille", not lit and head.boost == 1)
+  check("le milieu : l'endroit le plus près du centre", ns.MapMiddle({ { 10, 10 }, { 50, 52 }, { 90, 90 } }) == 2 and ns.MapMiddle({ { 3, 4 } }) == 1 and ns.MapMiddle({}) == nil)
   local before = #asked
   WorldMapFrame:OnMapChanged()
   check("carte redessinée : les portraits ne sont pas redemandés", #asked == before, #asked - before)
   SetPortraitTextureFromCreatureDisplayID, ns.GameArt = nil, art0
-  for _, d in ipairs(ns._RareDots()) do d.artKey = nil end
+  for _, d in ipairs(ns._RareDots()) do d.artKey = false end
   WorldMapFrame:OnMapChanged()
 end
 for _, d in ipairs(ns._RareDots()) do d._scripts.OnEnter(d) end
