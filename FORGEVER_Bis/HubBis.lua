@@ -223,7 +223,7 @@ local function drawSlot(c, _, d, w, h)
   local row, board = d.row, d.board
   c.plate:SetAlpha(1); c.plate:SetVertexColor(rgb(ns._Tones().row))
   clearText(c)
-  c.name:SetPoint("LEFT", 12, (row.pair or row.alt or row.extra or row.hand) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
+  c.name:SetPoint("LEFT", 12, (row.pair or row.alt or row.extra or row.hand == "tie") and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
   ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
@@ -235,12 +235,12 @@ local function drawSlot(c, _, d, w, h)
     -- (carquois avec un arc ou une arbalète, giberne avec un fusil ; flèches ou balles de même)
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("selon ton arme", "to match your weapon")); c.sub:SetTextColor(rgb(s.muted))
-  elseif row.hand then
-    -- Deux mains ou une arme dans chaque main : lequel donne le plus à cette spé
+  elseif row.hand == "tie" then
+    -- Deux mains ou une arme dans chaque main, à égalité pour cette spé : les deux restent, « au choix ». Sinon seule la
+    -- meilleure sorte d'armes est montrée (28/12/2026, « le bis n'est pas censé être une seule sorte d'équipement ? ») :
+    -- l'autre n'a plus de ligne (PAGE_FUNCS.bis), la phrase du haut dit l'écart.
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
-    if row.hand == "best" then c.sub:SetText(FrEn("le meilleur choix", "best choice")); c.sub:SetTextColor(rgb(GREEN))
-    elseif row.hand == "tie" then c.sub:SetText(FrEn("au choix", "either")); c.sub:SetTextColor(rgb(s.muted))
-    else c.sub:SetText(string.format(FrEn("%d %% de moins", "%d%% less"), board.hands.pct)); c.sub:SetTextColor(rgb(s.muted)) end
+    c.sub:SetText(FrEn("au choix", "either")); c.sub:SetTextColor(rgb(s.muted))
   end
   x.line:ClearAllPoints(); x.line:SetPoint("TOPLEFT", LABEL_W - 2, -6); x.line:SetPoint("BOTTOMLEFT", LABEL_W - 2, 6); x.line:SetVertexColor(rgb(s.border, 0.8)); x.line:Show()
   local n = colsFor(w)
@@ -253,16 +253,27 @@ local function drawSlot(c, _, d, w, h)
   if paired then
     local a = accent()
     pcall(x.pairF.SetFrameLevel, x.pairF, (c:GetFrameLevel() or 1) + 4)
-    x.pairBar:ClearAllPoints(); x.pairBar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", LABEL_W + 2, 2); x.pairBar:SetWidth(2 * cw - 6); x.pairBar:SetVertexColor(a[1], a[2], a[3], 0.9)
-    x.plus:ClearAllPoints(); x.plus:SetPoint("CENTER", c, "LEFT", LABEL_W + cw - 1, 0); x.plus:SetTextColor(rgb(a))
+    -- (28/12/2026, « le duo d'anneaux, de bijoux, tous les deux dans la colonne BIS vu qu'il y a 2 emplacements ») : les
+    -- deux pièces l'une sous l'autre dans la colonne du 1er choix, un trait de la couleur d'accent le long des deux
+    x.pairBar:ClearAllPoints(); x.pairBar:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + 1, -4); x.pairBar:SetSize(2, h - 8); x.pairBar:SetVertexColor(a[1], a[2], a[3], 0.9)
+    x.plus:Hide()
   end
-  for i = 1, n do
+  local count = paired and n + 1 or n
+  for i = 1, count do
     local e = row.items[i]
     local b = x.cells[i] or makeCell(c, x)
+    -- Sa place : colonne, haut, hauteur. Paire : les deux premières dans la colonne 1, les suivantes au milieu des colonnes d'après
+    local col, top, hh = i, 2, h - 4
+    if paired then
+      local half = math.floor((h - 4) / 2)
+      if i <= 2 then col, top, hh = 1, 2 + (i - 1) * half, half - 1
+      else col, hh = i - 1, math.min(h - 4, ROW_H2 - 4); top = math.floor((h - hh) / 2) end
+    end
+    b.col = col
     if e then
       b.data = { id = e.id }
       b.why = whyText(e, board) or false
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + (i - 1) * cw, -2); b:SetSize(cw - 2, h - 4)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + (col - 1) * cw, -top); b:SetSize(cw - 2, hh)
       pcall(b.SetFrameLevel, b, (c:GetFrameLevel() or 1) + 2) -- (au-dessus de la ligne : c'est la case qui reçoit le clic)
       local name, q = itemName(e.id)
       -- (carquois, munitions : hors de la base d'objets, leur nom vient de leurs données tant que le jeu ne l'a pas)
@@ -316,8 +327,12 @@ local function drawSlot(c, _, d, w, h)
       paintCell(b); b:Show()
     else b.data = nil; b:Hide() end
   end
-  for i = n + 1, #x.cells do x.cells[i].data = nil; x.cells[i]:Hide() end
+  for i = count + 1, #x.cells do x.cells[i].data = nil; x.cells[i]:Hide() end
 end
+-- Une seule sorte d'armes dans le tableau : la ligne de l'autre sorte (moins bonne pour cette spé, ou « variante » d'une spé
+-- au style imposé) n'est pas montrée
+local function hiddenRow(row) return row.hand == "less" or row.alt and true or false end
+ns._BisHiddenRow = hiddenRow
 
 ---------------------------------------------------------------------------
 -- La page
@@ -388,14 +403,17 @@ PAGE_FUNCS.bis = function()
   list[#list + 1] = { key = "bis:cols", title = "", cell = 1, cellH = 18, draw = drawHead, noWish = true, quality = 1 }
   for _, row in ipairs(board.rows) do
     local keep = q == ""
-    if not keep then
+    if hiddenRow(row) then keep = false
+    elseif not keep then
       for _, e in ipairs(row.items) do local n = ns.KeptItemName(e.id) or (itemName(e.id)); if ns.isStr(n) and ns.Fold(n):find(q, 1, true) then keep = true break end end
       if not keep then keep = ns.Fold(ns.Tr(row.label)):find(q, 1, true) and true or false end
     end
     if keep then
       shown = shown + 1
       first = first or (row.items[1] and row.items[1].id)
-      list[#list + 1] = { key = "bis:" .. row.slot, title = row.label, row = row, board = board, cell = 1, cellH = ROW_H2, draw = drawSlot, noWish = true, quality = 1 }
+      -- (anneaux, bijoux : la paire l'une sous l'autre, la ligne est deux fois plus haute)
+      list[#list + 1] = { key = "bis:" .. row.slot, title = row.label, row = row, board = board, cell = 1, cellH = (row.pair and row.items[2]) and 2 * ROW_H2 - 8 or ROW_H2,
+        draw = drawSlot, noWish = true, quality = 1 }
     end
   end
   if shown == 0 then list = {} end
@@ -423,8 +441,8 @@ PAGE_FUNCS.bis = function()
   -- La fiche de droite : l'objet choisi s'il est dans le tableau, sinon le premier
   -- (objet choisi à l'instant par un clic : hub.selKey ; sinon celui d'avant)
   local sel, clicked = nil, tonumber(tostring(hub.selKey or ""):match("^i(%d+)$"))
-  for _, row in ipairs(board.rows) do for _, e in ipairs(row.items) do if e.id == clicked then sel = e.id end end end
-  if not sel then for _, row in ipairs(board.rows) do for _, e in ipairs(row.items) do if e.id == S.sel then sel = e.id end end end end
+  for _, row in ipairs(board.rows) do if not hiddenRow(row) then for _, e in ipairs(row.items) do if e.id == clicked then sel = e.id end end end end
+  if not sel then for _, row in ipairs(board.rows) do if not hiddenRow(row) then for _, e in ipairs(row.items) do if e.id == S.sel then sel = e.id end end end end end
   sel = shown > 0 and (sel or first) or nil
   if sel then hub.selKey, hub.selData = "i" .. sel, { id = sel } else hub.selKey = false end
   S.sel = sel

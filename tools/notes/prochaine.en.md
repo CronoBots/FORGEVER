@@ -14,9 +14,9 @@
 - **Foldable guild chat.** It sits at the bottom of the overview: the last message stays visible, one click opens it fully.
 - **My enchants.** The top of the page says which spec and which list (pre-raid, raid or PvP) the advice is for.
 - **Hunter weapon enchant in PvP.** It is picked from your stats: Agility comes before Crusader. And a two-handed weapon is now called "Two-handed" on the page.
-- **BiS: rings and trinkets as a pair.** The first two picks are linked by a line: those are the two to wear together.
 - **Single-piece world map.** Rares, chests, fishing pools, herbs and ores, tameable beasts and guild members now show there, in the right place.
 - **Dungeon window: foldable parts.** Click "Bosses", "For you", "For the group" or "Quests" to fold that part; click again to open it.
 - **Map: rare portraits and a real chest.** Each rare shows its face instead of a plain dot (greyed once killed): a single portrait, its other possible places as small dots that grow on hover; chests have their own icon and fishing pools show the fish you catch there.
 - **Rares: patrols and minimap.** Hover the portrait of a patrolling rare: its route is drawn on the map. A place shared by several rares is now a single dot that names them all. New option: rares and chests on the minimap too.
 - **Hunter BiS: quiver and ammunition.** Two more rows in the hunter tables: the quiver (or ammo pouch) with its ranged speed bonus, and the ammunition with its damage.
+- **BiS: a cleaner table.** Both rings and both trinkets sit together in the first-pick column. For weapons, only the best kind is shown (two-handed, or one in each hand).

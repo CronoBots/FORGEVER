@@ -14,9 +14,9 @@
 - **Chat de guilde repliable.** Il se range en bas de la vue d'ensemble : le dernier message reste visible, un clic l'ouvre en grand.
 - **Mes enchantements.** Le haut de la page dit pour quelle spé et quelle liste (avant raid, raid ou JcJ) les conseils sont faits.
 - **Enchantement d'arme du chasseur en JcJ.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.
-- **BiS : anneaux et bijoux par deux.** Les deux premiers choix sont reliés d'un trait : ce sont les deux à porter ensemble.
 - **Carte d'un seul tenant.** Rares, coffres, bancs de poissons, herbes et minerais, bêtes à dompter et membres de la guilde s'y posent maintenant à leur place.
 - **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.
 - **Carte : le portrait des rares et un vrai coffre.** Chaque rare montre son visage au lieu d'un simple point (terni s'il est déjà tué) : un seul portrait, ses autres endroits possibles en petits points qui grossissent au survol ; les coffres ont leur icône et les bancs de poissons celle du poisson qu'on y pêche.
 - **Rares : rondes et minicarte.** Survole le portrait d'un rare qui patrouille : sa ronde se trace sur la carte. Un endroit que plusieurs rares se partagent n'a plus qu'un point, qui les nomme tous. Nouvelle option : les rares et les coffres aussi sur la minicarte.
 - **BiS du chasseur : carquois et munitions.** Deux lignes de plus à ses tableaux : le carquois (ou la giberne) avec son bonus de vitesse de tir, et les munitions avec leurs dégâts.
+- **BiS : un tableau plus net.** Les deux anneaux et les deux bijoux sont ensemble dans la colonne du 1er choix. Pour les armes, seule la meilleure sorte est montrée (à deux mains, ou une dans chaque main).

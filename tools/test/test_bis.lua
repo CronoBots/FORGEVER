@@ -390,6 +390,33 @@ do
   check("case du carquois : son nom, et son bonus à la place de la provenance", nameQ and nameQ ~= "" and subQ and subQ:find("15 %", 1, true) and subQ:find("18 cases", 1, true), tostring(nameQ) .. " / " .. tostring(subQ))
   check("… sous le titre de la ligne : « selon ton arme »", labelQ == "selon ton arme", labelQ)
   check("case des munitions : ses dégâts par seconde", subA and subA:find("24.6", 1, true) ~= nil, subA)
+  -- (28/12/2026, « le duo d'anneaux, de bijoux, tous les deux dans la colonne BIS vu qu'il y a 2 emplacements ») la paire
+  -- l'une sous l'autre dans la colonne du 1er choix, sa ligne plus haute ; le 3e objet passe en 2e colonne
+  -- (28/12/2026, « le bis n'est pas censé être une seule sorte d'équipement ? ») une seule sorte d'armes montrée
+  local hb = ns.BisBoard("HUNTER_MM", "pre")
+  local pairOk, tall, plain, shownSlots = false, nil, nil, {}
+  for _, r in ipairs(hub.rows) do
+    local c = r._shown and rawget(r, "cardF")
+    local x = c and rawget(c, "bisP")
+    local rw = x and r.data and r.data.row
+    if rw then
+      shownSlots[rw.slot] = true
+      if rw.slot == "finger" and rw.items[3] then
+        local c1, c2, c3 = x.cells[1], x.cells[2], x.cells[3]
+        pairOk = c1.col == 1 and c2.col == 1 and c3.col == 2 and c1.data.id == rw.items[1].id and c2.data.id == rw.items[2].id and c3.data.id == rw.items[3].id
+          and c1._shown and c2._shown and x.pairF._shown and not x.plus._shown
+        tall = r.data.cellH
+      elseif rw.slot == "head" then plain = r.data.cellH end
+    end
+  end
+  check("anneaux : les deux pièces dans la colonne du 1er choix, la troisième en 2e colonne", pairOk)
+  check("… sa ligne est plus haute que les autres", tall and plain and tall > plain * 1.5, tostring(tall) .. " / " .. tostring(plain))
+  local less, kept = 0, 0
+  for _, rw in ipairs(hb.rows) do
+    if ns._BisHiddenRow(rw) then less = less + 1; if shownSlots[rw.slot] then kept = kept + 1 end end
+  end
+  check("armes : la sorte la moins bonne n'a plus de ligne, la phrase du haut dit l'écart", (hb.hands == nil or hb.hands.best == "tie" or less >= 1) and kept == 0
+    and (hb.hands == nil or clean(hub.pageSub._text):find("Armes :", 1, true) ~= nil), less .. " / " .. kept)
   -- Un clic sur la case : la fiche de droite s'ouvre sans erreur
   hub.selKey = "i18714"
   check("clic sur le carquois : sa fiche sans erreur", pcall(function() ns:ShowHub("bis"); RunTimers() end) and V.sel == 18714, V.sel)
