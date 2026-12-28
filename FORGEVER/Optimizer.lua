@@ -284,7 +284,7 @@ function ns:JunkItems()
     -- Les armes, boucliers et objets de main gauche non plus : jugés seuls, ils se comparent mal
     -- (bouclier contre l'arme à deux mains portée, dague meilleure en main gauche qu'en main droite…)
     local hand = ns.MH_LOCS[it.loc] or ns.OH_LOCS[it.loc] or ns.TWOH_LOCS[it.loc]
-    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not hand and not (it.itemID and (protected[it.itemID] or ns.KeptItem(it.itemID))) then
+    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not hand and not (it.itemID and (protected[it.itemID] or ns.KeptItem(it.itemID) or (ns.ItemInAnySet and ns.ItemInAnySet(it.itemID)))) then
       local useful = false
       for _, k in ipairs(keys) do
         local diff = self:UpgradeGain(it.link, k)

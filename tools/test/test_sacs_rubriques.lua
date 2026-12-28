@@ -98,6 +98,18 @@ do
   check("équipement lié qui ne sert à aucune spé : « Vendre au marchand »", c == "junk" and why == "sell", c)
   ns.ConfortIsKept = function(id) return id == 13963 end
   check("… sauf ce que tu gardes", cat(bound) == "equip")
+  -- (capture du 28/12 : « ça veut vendre au marchand ma ceinture T0.5 ? ») une pièce d'ensemble n'est jamais à vendre
+  do
+    local piece = ns.SET_CATALOG[1].i[1]
+    local info0 = C_Item.GetItemInfo
+    ns.JunkItems = function() return { { itemID = piece }, { itemID = 77001 }, { itemID = 13963 } } end
+    C_Item.GetItemInfo = function(id) return "x", nil, 3, 1, 1, "", "", 1, "", 1, 5, 4, 0, 1, 0, id == 77001 and 518 or nil end
+    check("pièce d'un ensemble de nos listes : jamais à vendre", ns.ItemInAnySet(piece) == true and cat({ itemID = piece, quality = 3, isBound = true }) ~= "junk")
+    check("pièce que le jeu dit d'un ensemble : jamais à vendre", ns.ItemInAnySet(77001) == true and cat({ itemID = 77001, quality = 3, isBound = true }) ~= "junk")
+    check("… les autres restent proposées", ns.ItemInAnySet(13963) == false)
+    C_Item.GetItemInfo = info0
+    ns.JunkItems = function() return { { itemID = 13963 } } end
+  end
   ns.ConfortIsKept = keepKept
   cat(bound) -- (calculé ici)
   ns.JunkItems = function() return {} end

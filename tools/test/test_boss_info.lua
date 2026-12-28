@@ -73,8 +73,17 @@ for _, r in ipairs(v.bossRows) do if r._shown then r1 = r; break end end
 check("bandeau sur toute la largeur, la liste des boss dessous", bp[4] == 0 and bp[5] == 0 and r1 and r1._pt[5] == -(216 + 10 + 34) and v.bossHead._pt[5] == -(216 + 10 + 10), r1 and r1._pt[5])
 -- (28/12/2026, « l'image d'instance en background et une disposition ultra professionnelle »)
 local bk = rawget(v, "backdrop")
+-- (capture du 28/12 : le titre du jeu au milieu du fond) écran de chargement : seule la bande du milieu, sans titre ni barre
+do
+  local tc
+  local probe = { SetTexture = function() end, SetVertexColor = function() end, SetColorTexture = function() end, SetTexCoord = function(_, l, r, t, b) tc = { l, r, t, b } end }
+  ns._InstParts.art(probe, 1176, 1160, 740, true)
+  check("fond de page : l'écran de chargement sans son titre ni sa barre", tc and tc[3] >= 0.36 - 1e-6 and tc[4] <= 0.84 + 1e-6, tc and (tc[3] .. " " .. tc[4]))
+  ns._InstParts.art(probe, 1176, 300, 200)
+  check("… ailleurs (cartes de la liste) : l'image entière comme avant", tc and tc[3] < 0.36, tc and tc[3])
+end
 check("l'image du donjon derrière toute la page, deux panneaux dessus", bk and bk.art._shown and bk.veil._shown and bk.left._shown and bk.right._shown
-  and bk.left._pt[5] == -226 and bk.right._pt[4] == 262 and not v.banner.art._shown and not v.banner.shade._shown)
+  and bk.left._pt[5] == -226 and bk.right._pt[4] == 284 and not v.banner.art._shown and not v.banner.shade._shown)
 check("titres de section : boss, butin (et techniques s'il en a)", v.bossHead._text == "BOSS" and bk.hLoot._shown and bk.hLoot._text == "BUTIN" and bk.hSpell._shown == (nAb > 0))
 local ab = rawget(v, "abilIcons") or {}
 check("ses sorts sous le bandeau, avec leur nom", nAb == 0 or (ab[1]._shown and ab[1]._pt[5] == -260 and bk.hSpell._pt[5] == -236 and ab[1].n ~= nil), ab[1] and ab[1]._pt and ab[1]._pt[5])

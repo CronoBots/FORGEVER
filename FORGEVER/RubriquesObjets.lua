@@ -135,7 +135,23 @@ local classOf = {} -- (classe d'objet par numéro, lue une fois)
 -- À vendre (28/12/2026, « exemple : les objets liés reçus en donjon dont je n'ai pas besoin ») : l'équipement lié qui ne
 -- sert à aucune de tes spés va dans « Vendre au marchand » ; l'équipement pas encore lié qui ne t'améliore pas va dans
 -- « Vendre à l'HV », ou au marchand s'il y rapporte plus. Jamais : ce que tu gardes, tes ensembles d'équipement, les
--- bijoux et les armes (jugés seuls, ils se comparent mal — mêmes gardes que ns:JunkItems). Réglage « bagSell ».
+-- bijoux, les armes (jugés seuls, ils se comparent mal — mêmes gardes que ns:JunkItems) et les pièces d'ensemble. Réglage « bagSell ».
+-- (28/12/2026, capture : « ça veut vendre au marchand ma ceinture T0.5 ? ») une pièce d'ensemble n'est jamais à vendre :
+-- celles de nos listes (paliers, JcJ, jetons), et toute pièce que le jeu dit d'un ensemble
+local inSet = {}
+function ns.ItemInAnySet(id)
+  if not id then return false end
+  if inSet[id] ~= nil then return inSet[id] end
+  if not setKey then readSets() end
+  local out = setKey[id] ~= nil
+  if not out and C_Item and C_Item.GetItemInfo then
+    local ok, name, sid = pcall(function() local n = C_Item.GetItemInfo(id); return n, (select(16, C_Item.GetItemInfo(id))) end)
+    if not (ok and name) then return false end -- (objet pas encore connu du jeu : on redemandera)
+    out = ns.isNum(sid) and sid > 0
+  end
+  inSet[id] = out
+  return out
+end
 local function sellOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow("bagSell") and ns:ConfortOn("bagSell") end
 local useless, boeSeen, dirty = nil, {}, true
 local watch = CreateFrame("Frame")
@@ -146,7 +162,7 @@ local function fresh()
   if useless and not dirty then return end
   useless, boeSeen, dirty = {}, {}, false
   local ok, list = pcall(ns.JunkItems, ns)
-  if ok and type(list) == "table" then for _, it in ipairs(list) do if it.itemID then useless[it.itemID] = true end end end
+  if ok and type(list) == "table" then for _, it in ipairs(list) do if it.itemID and not ns.ItemInAnySet(it.itemID) then useless[it.itemID] = true end end end
 end
 ns._BagSellReset = function() dirty = true end
 -- Équipement pas encore lié : "sellah", "junk" (le marchand rapporte plus) ou false (il t'améliore, ou on ne sait pas)
@@ -160,7 +176,7 @@ local function boeSell(info)
   local okP, protected = pcall(ns.EquipmentSetItemIDs, ns)
   local okK, keys = pcall(ns.ClassProfileKeys, ns)
   if okL and type(loc) == "string" and loc ~= "INVTYPE_TRINKET" and not (ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])
-    and not (okP and type(protected) == "table" and protected[info.itemID]) and okK and type(keys) == "table" and #keys > 0 then
+    and not (okP and type(protected) == "table" and protected[info.itemID]) and not ns.ItemInAnySet(info.itemID) and okK and type(keys) == "table" and #keys > 0 then
     local useful = false
     for _, k in ipairs(keys) do
       local okG, diff = pcall(ns.UpgradeGain, ns, link, k)

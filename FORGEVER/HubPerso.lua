@@ -3024,6 +3024,9 @@ local STAND_IN = { [16871] = 7963784, [16597] = 131850 } -- (tanière des furbol
 -- Partie utile de chaque image (coordonnées de texture) et son format (largeur / hauteur, en pixels).
 -- Écrans de chargement classiques : 4:3, sans 2 % de bord de chaque côté.
 local ART_LOAD43 = { 0.02, 0.98, 0, 1, 1.28 }
+-- (28/12/2026, capture : le titre du jeu au milieu du fond de page) le même écran sans son titre (en haut) ni sa barre de
+-- chargement (en bas) : la bande du milieu, pour les fonds de page
+local ART_LOAD43_BODY = { 0.02, 0.98, 0.36, 0.84, 2.667 }
 local ART_LORE = { 0, 0.7617, 0, 0.65625, 1.16 } -- illustration du journal (390 × 336, comme le journal du jeu la montre)
 local ART_FOREVER = { 0, 1, 0.161, 0.841, 2.61 } -- écrans propres à Forever : 2992 × 1684, bandes vides en haut et en bas
 local ART_REGION = {
@@ -3074,7 +3077,7 @@ local function fitArt(tex, art, g, w, h)
   end
 end
 ns._FitArt = fitArt -- (cartes de l'accueil)
-local function setInstArt(tex, zid, w, h)
+local function setInstArt(tex, zid, w, h, noTitle)
   local key = INST_ART[zid] and zid or (ns.WingParent and ns.WingParent(zid)) or zid
   local art, g = INST_ART[key], nil
   if not art then
@@ -3088,7 +3091,7 @@ local function setInstArt(tex, zid, w, h)
     pcall(tex.SetTexCoord, tex, 0, 1, 0, 1)
     return false
   end
-  fitArt(tex, art, g or ART_REGION[key] or ART_LOAD43, w, h)
+  fitArt(tex, art, g or ART_REGION[key] or (noTitle and ART_LOAD43_BODY) or ART_LOAD43, w, h)
   return true
 end
 ns._SetInstArt = setInstArt -- (cartes de l'accueil)
@@ -3320,6 +3323,7 @@ local function clearInst(v)
     bn.art:Show(); bn.shade:Show()
     bn.ring:Show(); bn.portrait:Show()
     bn.name:ClearAllPoints(); bn.name:SetPoint("TOPLEFT", bn.ring, "TOPRIGHT", 12, -10)
+    pcall(ns.Theme.font, bn.name, "bold", 18)
     bn.sub:SetWidth(0); pcall(bn.sub.SetWordWrap, bn.sub, false)
     local d = rawget(bn, "desc"); if d then d:Hide() end
   end
@@ -4091,9 +4095,9 @@ local function instBackdrop(v, zid, W, HF)
     rawset(v, "backdrop", bk)
   end
   bk.art:ClearAllPoints(); bk.art:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0); bk.art:SetSize(W, HF)
-  setInstArt(bk.art, zid, W, HF); bk.art:Show()
+  setInstArt(bk.art, zid, W, HF, true); bk.art:Show()
   bk.veil:ClearAllPoints(); bk.veil:SetAllPoints(bk.art)
-  if not (CreateColor and pcall(bk.veil.SetGradient, bk.veil, "VERTICAL", CreateColor(0.02, 0.03, 0.07, 0.95), CreateColor(0.02, 0.03, 0.07, 0.4))) then
+  if not (CreateColor and pcall(bk.veil.SetGradient, bk.veil, "VERTICAL", CreateColor(0.02, 0.03, 0.07, 0.95), CreateColor(0.02, 0.03, 0.07, 0.55))) then
     pcall(bk.veil.SetColorTexture, bk.veil, 0.02, 0.03, 0.07, 0.75)
   end
   bk.veil:Show()
@@ -4119,7 +4123,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 20 -- place pour l'indication de défilement
-  local LW, RX = 250, 262
+  local LW, RX = 272, 284 -- (28/12/2026, capture : « 1 pour toi » coupé au bord du panneau)
   local s = skin()
   v.leftW = RX
   -- (28/12/2026, « l'image d'instance en background et une disposition ultra professionnelle ») l'image du donjon derrière
@@ -4221,7 +4225,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   rows(BH + 10)
   b.ring:SetShown(not big); b.portrait:SetShown(not big)
   b.name:ClearAllPoints()
-  if big then b.name:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -14) else b.name:SetPoint("TOPLEFT", b.ring, "TOPRIGHT", 12, -10) end
+  if big then b.name:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -12) else b.name:SetPoint("TOPLEFT", b.ring, "TOPRIGHT", 12, -10) end
   local t3 = rawget(v, "toggle3d")
   if not t3 then
     t3 = makeButton(b, "3D", 36, 22, function()
@@ -4238,6 +4242,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   t3:ClearAllPoints(); t3:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 8)
   t3:SetShown(sel.npc > 0); t3:SetActive(ns.Boss3DOn())
   b.name:SetText(sel.name); b.name:SetTextColor(1, 1, 1)
+  pcall(ns.Theme.font, b.name, "bold", big and 24 or 18) -- (bandeau haut : le nom du boss en grand)
   local ups = 0
   for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
   local real = realState(sel.npc, zid)
@@ -4281,7 +4286,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     v.bossDesc:Hide()
     if bi and bi.desc then
       local sh = b.sub:GetStringHeight(); sh = (ns.isNum(sh) and sh > 0) and sh or 14
-      local dy = 42 + math.floor(sh) + 10
+      local dy = 48 + math.floor(sh) + 10
       bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -dy); bd:SetWidth(W - SW - 18 - 70)
       bd:SetHeight(math.max(14, BH - dy - 10))
       bd:SetText(bi.desc); bd:SetTextColor(0.85, 0.88, 0.92); bd:Show()
@@ -4551,7 +4556,7 @@ PAGE_FUNCS.instances = function()
     if not (ns.isNum(sw) and sw > 100) then sw = BODY_W end
     if not (ns.isNum(sh) and sh > 100) then sh = 440 end
     hub.scrollArt:ClearAllPoints(); hub.scrollArt:SetPoint("TOPLEFT", sc, "TOPLEFT", 0, 0); hub.scrollArt:SetSize(sw, sh)
-    setInstArt(hub.scrollArt, zid, sw, sh); hub.scrollArt:Show()
+    setInstArt(hub.scrollArt, zid, sw, sh, true); hub.scrollArt:Show()
     pcall(hub.scrollVeil.SetColorTexture, hub.scrollVeil, 0.02, 0.03, 0.07, 0.8); hub.scrollVeil:Show()
     return
   end
