@@ -208,6 +208,45 @@ local function compareHands(b, p, w)
   if off then off.hand = other end
 end
 
+-- Chasseur : le carquois (ou la giberne) et les munitions (28/12/2026, « on peut aussi inclure le carquois dans les bis et
+-- personne n'en parle jamais (cela change la vitesse d'attaque) »). Deux lignes de plus à ses tableaux, d'après les tables
+-- du jeu (CarquoisData.lua) : le carquois par vitesse de tir puis par cases, les munitions par dégâts. Le carquois va
+-- avec un arc ou une arbalète, la giberne avec un fusil : à bonus égal, ils sont à égalité (même rang). Ces lignes ne
+-- comptent pas parmi les premiers choix (extra) : ni « déjà à toi », ni « où aller ».
+local function extraItem(v, loc, score, note)
+  local n = #v
+  return { id = v[1], rank = 0, score = score, note = note,
+    -- (les mêmes champs qu'un objet de la base, ns.DBItem : tout ce qui lit une case du tableau s'en sert)
+    d = { id = v[1], q = v[n - 2], loc = loc, cls = 11, sub = 0, req = v[n - 3], ilvl = 0, mask = 0, fac = 0, stats = {}, dps = 0, speed = 0,
+      set = 0, src = "", extra = true, names = { v[n], v[n - 1] } } }
+end
+local function hunterRows(b)
+  if b.class ~= "HUNTER" then return end
+  local cap = b.level or 60
+  local function rank(items)
+    table.sort(items, function(x, y) if x.score ~= y.score then return x.score > y.score end return x.id < y.id end)
+    for i = #items, KEEP + 1, -1 do items[i] = nil end
+    for i, e in ipairs(items) do e.rank = (i > 1 and items[i - 1].score == e.score) and items[i - 1].rank or i end
+    return items
+  end
+  local q = {}
+  for _, v in ipairs(ns.BIS_QUIVERS or {}) do
+    if v[5] <= cap then
+      q[#q + 1] = extraItem(v, "INVTYPE_QUIVER", v[4] * 100 + v[3],
+        function() return string.format(FrEn("+%d %% de vitesse de tir · %d cases", "+%d%% ranged speed · %d slots"), v[4], v[3]) end)
+    end
+  end
+  if #q > 0 then b.rows[#b.rows + 1] = { slot = "quiver", label = "Carquois", extra = "quiver", items = rank(q) } end
+  local a = {}
+  for _, v in ipairs(ns.BIS_AMMO or {}) do
+    if v[4] <= cap then
+      a[#a + 1] = extraItem(v, "INVTYPE_AMMO", v[3],
+        function() return string.format(FrEn("+%.1f dégâts par seconde", "+%.1f damage per second"), v[3] / 10) end)
+    end
+  end
+  if #a > 0 then b.rows[#b.rows + 1] = { slot = "ammo", label = "Munitions", extra = "ammo", items = rank(a) } end
+end
+
 -- Le tableau d'une spé pour une liste : { key, class, list, rows = { { slot, label, pair, items = { { id, d, rank, soon,
 -- sim } } } }, from = "guides" | "sim" | "stats", sources (nombre de guides) }. Gardé tant que rien ne change.
 local cache = {}
@@ -277,6 +316,7 @@ function ns.BisBoard(key, list)
     end
   end
   compareHands(b, p, list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w)
+  hunterRows(b)
   -- (une seule liste gardée par spé et par choix : la table ne grossit pas au fil des jours)
   for k in pairs(cache) do if k:sub(1, #key + #list + 2) == key .. "#" .. list .. "#" then cache[k] = nil end end
   cache[sig] = b
@@ -288,7 +328,7 @@ function ns.BisHeads(b)
   local out = {}
   for _, r in ipairs(b and b.rows or {}) do
     -- (deux mains ou deux armes : seul le côté gagnant compte parmi les premiers choix)
-    for i = 1, (r.alt or r.hand == "less") and 0 or r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
+    for i = 1, (r.alt or r.extra or r.hand == "less") and 0 or r.pair and 2 or 1 do if r.items[i] then out[#out + 1] = r.items[i] end end
   end
   return out
 end

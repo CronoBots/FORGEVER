@@ -223,7 +223,7 @@ local function drawSlot(c, _, d, w, h)
   local row, board = d.row, d.board
   c.plate:SetAlpha(1); c.plate:SetVertexColor(rgb(ns._Tones().row))
   clearText(c)
-  c.name:SetPoint("LEFT", 12, (row.pair or row.alt or row.hand) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
+  c.name:SetPoint("LEFT", 12, (row.pair or row.alt or row.extra or row.hand) and 7 or 0); c.name:SetJustifyH("LEFT"); c.name:SetWidth(LABEL_W - 16)
   ns.SetShownText(c.name, ns.Tr(row.label)); c.name:SetTextColor(rgb(s.text))
   if row.pair then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
@@ -231,6 +231,10 @@ local function drawSlot(c, _, d, w, h)
   elseif row.alt then
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
     c.sub:SetText(FrEn("variante", "variant")); c.sub:SetTextColor(rgb(s.muted))
+  elseif row.extra then
+    -- (carquois avec un arc ou une arbalète, giberne avec un fusil ; flèches ou balles de même)
+    c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
+    c.sub:SetText(FrEn("selon ton arme", "to match your weapon")); c.sub:SetTextColor(rgb(s.muted))
   elseif row.hand then
     -- Deux mains ou une arme dans chaque main : lequel donne le plus à cette spé
     c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2); c.sub:SetJustifyH("LEFT"); c.sub:SetWidth(LABEL_W - 16)
@@ -261,6 +265,8 @@ local function drawSlot(c, _, d, w, h)
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", c, "TOPLEFT", LABEL_W + (i - 1) * cw, -2); b:SetSize(cw - 2, h - 4)
       pcall(b.SetFrameLevel, b, (c:GetFrameLevel() or 1) + 2) -- (au-dessus de la ligne : c'est la case qui reçoit le clic)
       local name, q = itemName(e.id)
+      -- (carquois, munitions : hors de la base d'objets, leur nom vient de leurs données tant que le jeu ne l'a pas)
+      if e.d.names and not (ns.isStr(name) and name ~= "") then name = FrEn(e.d.names[1], e.d.names[2]) end
       q = q or e.d.q or 1
       local qc = QCOLOR[q] or QCOLOR[1]
       b.icon:SetTexture(itemIcon(e.id))
@@ -278,16 +284,17 @@ local function drawSlot(c, _, d, w, h)
         b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 8, -2); b.name:SetWidth(room); b.name:SetWordWrap(false); b.name:SetMaxLines(1)
         b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.sub:SetWidth(room)
       end
-      local kind, place = ns:SourceBrief(e.d)
+      local kind, place = "", ""
+      if not e.note then kind, place = ns:SourceBrief(e.d) end
       local pre = ""
       if e.soon then pre = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. pre end
       if e.fill then pre = FrEn("stats", "stats") .. " · " .. pre end
       if e.late then pre = FrEn("au niveau 40", "at level 40") .. " · " .. pre end
       if e.sim then pre = FrEn("set simulé", "simulated set") .. " · " .. pre end
       -- (trop long : la forme la plus longue qui tient ; la provenance entière est alors au survol)
-      local subs = ns._BisSubs(kind, place)
+      local subs = e.note and { e.note() } or ns._BisSubs(kind, place)
       -- Récompense JcJ : le rang qu'il faut (orange : pas encore le tien, 25/12/2026)
-      local need = ns:PvPRankRequired(e.d)
+      local need = e.note and 0 or ns:PvPRankRequired(e.d)
       if need > 0 then
         local col = own and (need > ns:PvPRank() and "|cffffa64d" or "|cff40ff40")
         local ask = " · " .. (col or "") .. FrEn("rang ", "rank ") .. need .. (col and "|r" or "")

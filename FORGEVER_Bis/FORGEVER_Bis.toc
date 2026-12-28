@@ -13,5 +13,6 @@
 
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
 Lien.lua
+CarquoisData.lua
 Bis.lua
 HubBis.lua

@@ -33,7 +33,9 @@ for key, p in pairs(ns.PROFILES) do
           seen[e.id] = true
           if not ns.ClassCanWear(e.d, p.class, b.level or 60) then bad = key .. " " .. l[1] .. " : " .. e.id .. " pas pour la classe" end
           if not (e.d.fac == 0 or e.d.fac == ns:PlayerInfo().faction) then bad = key .. " : " .. e.id .. " de l'autre camp" end
-          if b.level and (ns.LevelToGet(e.d) > b.level or ns.LevelToGet(e.d) < b.level - 9) then bad = key .. " " .. l[1] .. " : " .. e.id .. " hors des niveaux" end
+          -- (carquois et munitions : le meilleur que ce niveau peut porter, même obtenu bien avant)
+          if r.extra then if e.d.req > (b.level or 60) then bad = key .. " " .. l[1] .. " : " .. e.id .. " trop haut" end
+          elseif b.level and (ns.LevelToGet(e.d) > b.level or ns.LevelToGet(e.d) < b.level - 9) then bad = key .. " " .. l[1] .. " : " .. e.id .. " hors des niveaux" end
         end
       end
     end
@@ -345,4 +347,51 @@ do
 end
 
 print(fails == 0 and "BIS : TOUT OK" or (fails .. " échec(s)"))
+-- Chasseur : carquois et munitions (28/12/2026, « on peut aussi inclure le carquois dans les bis et personne n'en parle
+-- jamais (cela change la vitesse d'attaque) »)
+do
+  local function row(b, slot) for _, r in ipairs(b.rows) do if r.slot == slot then return r end end end
+  local b = ns.BisBoard("HUNTER_MM", "pre")
+  local q, a = row(b, "quiver"), row(b, "ammo")
+  check("chasseur : une ligne « Carquois » et une ligne « Munitions », en fin de tableau", q and a and b.rows[#b.rows] == a and b.rows[#b.rows - 1] == q and q.label == "Carquois" and a.label == "Munitions")
+  check("le carquois de 15 % et 18 cases en tête", q.items[1].id == 18714 and q.items[1].note():find("15", 1, true) and q.items[1].note():find("18", 1, true), q.items[1].id)
+  check("carquois et giberne au même bonus et aux mêmes cases : à égalité", q.items[2].rank == q.items[3].rank and q.items[2].id == 19319 and q.items[3].id == 19320 and q.items[1].rank == 1 and q.items[2].rank == 2)
+  check("cinq au plus par ligne", #q.items == 5 and #a.items == 5)
+  check("munitions : les plus de dégâts d'abord, flèche et balle à égalité", a.items[1].id == 274387 and a.items[2].id == 274388 and a.items[1].rank == a.items[2].rank and a.items[3].score < a.items[1].score
+    and a.items[1].note():find("24.6", 1, true) ~= nil, a.items[1].note())
+  local heads = ns.BisHeads(b)
+  local inHeads = false
+  for _, e in ipairs(heads) do if e.id == 18714 or e.id == 274387 then inHeads = true end end
+  check("… hors des premiers choix : ni « déjà à toi », ni « où aller »", not inHeads and pcall(ns.BisPlaces, b))
+  local l20 = ns.BisBoard("HUNTER_BM", "l20")
+  local q20, a20 = row(l20, "quiver"), row(l20, "ammo")
+  local ok20 = q20 ~= nil and a20 ~= nil
+  for _, e in ipairs(ok20 and q20.items or {}) do ok20 = ok20 and e.d.req <= 20 end
+  for _, e in ipairs(ok20 and a20.items or {}) do ok20 = ok20 and e.d.req <= 20 end
+  check("liste « Niveau 20 » : seulement ce qu'on porte à ce niveau, le meilleur d'abord", ok20 and a20.items[1].id ~= 274387 and q20.items[1].id ~= 18714, a20 and a20.items[1].id)
+  for _, l in ipairs({ "raid", "pvp" }) do check("aussi dans la liste « " .. l .. " »", row(ns.BisBoard("HUNTER_SV", l), "quiver") ~= nil) end
+  local none = true
+  for _, k in ipairs({ "WARRIOR_FURY", "ROGUE_COMBAT", "MAGE_FIRE", "DRUID_FERAL", "PALADIN_RET" }) do none = none and row(ns.BisBoard(k, "pre"), "quiver") == nil and row(ns.BisBoard(k, "pre"), "ammo") == nil end
+  check("les autres classes n'ont pas ces lignes", none)
+  -- La page les dessine sans erreur, avec leur bonus à la place de la provenance
+  local V = ns._BisView
+  V.class, V.key, V.list = "HUNTER", "HUNTER_MM", "pre"
+  hub.query = nil
+  local okPage, err = pcall(function() ns:ShowHub("bis"); RunTimers() end)
+  check("la page du chasseur se dessine sans erreur", okPage, err)
+  local subQ, nameQ, labelQ, subA
+  for _, r in ipairs(hub.rows) do
+    local c = r._shown and rawget(r, "cardF")
+    local x = c and rawget(c, "bisP")
+    local rw = x and r.data and r.data.row
+    if rw and rw.slot == "quiver" then subQ, nameQ, labelQ = clean(x.cells[1].sub._text), clean(x.cells[1].name._text), clean(c.sub._text) end
+    if rw and rw.slot == "ammo" then subA = clean(x.cells[1].sub._text) end
+  end
+  check("case du carquois : son nom, et son bonus à la place de la provenance", nameQ and nameQ ~= "" and subQ and subQ:find("15 %", 1, true) and subQ:find("18 cases", 1, true), tostring(nameQ) .. " / " .. tostring(subQ))
+  check("… sous le titre de la ligne : « selon ton arme »", labelQ == "selon ton arme", labelQ)
+  check("case des munitions : ses dégâts par seconde", subA and subA:find("24.6", 1, true) ~= nil, subA)
+  -- Un clic sur la case : la fiche de droite s'ouvre sans erreur
+  hub.selKey = "i18714"
+  check("clic sur le carquois : sa fiche sans erreur", pcall(function() ns:ShowHub("bis"); RunTimers() end) and V.sel == 18714, V.sel)
+end
 if fails > 0 then error(fails .. " échec(s)") end

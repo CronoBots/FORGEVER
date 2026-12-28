@@ -830,7 +830,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Cape de faction"] = "Faction cloak",
   ["Capes"] = "Cloaks",
   ["Caporal"] = "Corporal",
-  ["Carquois"] = "Quivers",
+  ["Carquois"] = "Quiver",
   ["Carré"] = "Square",
   ["Carte"] = "Map",
   ["Carte : %d %%"] = "Map: %d%%",
