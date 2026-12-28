@@ -85,6 +85,18 @@ for _, o in ipairs(ns.BAG_VIEW_ORDER) do order[#order + 1] = o[1] end
 check("ordre : PdF près des consommables, artisanat et équipement juste au-dessus des places libres, munitions tout en bas",
   table.concat(order, " ") == "hearth cons prof quest marks other junk sellah trash craft equip boe free ammo", table.concat(order, " "))
 check("pierre de foyer à part", ids("hearth") == "6948", ids("hearth"))
+-- (29/12/2026, capture : « le livre ne va pas au bon endroit ») livre de bibliothèque : le jeu le dit « composant »
+do
+  CLASS[228140] = 5
+  local flag = C_QuestLog.IsQuestFlaggedCompleted
+  C_QuestLog.IsQuestFlaggedCompleted = function() return false end
+  check("livre de bibliothèque : avec les quêtes, pas dans Artisanat", ns.BagCategory({ itemID = 228140, quality = 1, isBound = true }, {}) == "quest")
+  C_QuestLog.IsQuestFlaggedCompleted = function(q) return q == 84401 end
+  local c, why = ns.BagCategory({ itemID = 228140, quality = 1, isBound = true }, {})
+  check("… sa quête déjà rendue : « À supprimer »", c == "trash" and why == "done", c)
+  C_QuestLog.IsQuestFlaggedCompleted = flag
+  check("un vrai composant reste dans Artisanat", ns.BagCategory({ itemID = 2589, quality = 1 }, {}) == "craft")
+end
 -- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV : les objets liés reçus en donjon dont je n'ai pas besoin »)
 do
   local keepJ, keepG, keepA, keepK, keepKept = ns.JunkItems, ns.UpgradeGain, ns.SellAdvice, ns.ClassProfileKeys, ns.ConfortIsKept
@@ -96,6 +108,22 @@ do
   ns.JunkItems = function() return { { itemID = 13963 } } end
   local c, why = cat(bound)
   check("équipement lié qui ne sert à aucune spé : « Vendre au marchand »", c == "junk" and why == "sell", c)
+  -- (29/12/2026, capture : « idole devrait être à vendre ») équipement lié que ta classe ne portera jamais
+  do
+    local keepI, keepW = ns.ItemInfo, ns.CanWear
+    ns.JunkItems = function() return {} end
+    ns.ItemInfo = function() return { db = { id = 13963 } } end
+    ns.CanWear = function() return false end
+    check("équipement lié que ta classe ne peut pas porter : « Vendre au marchand »", cat(bound) == "junk", cat(bound))
+    check("… sans valeur chez le marchand : il reste où il est", cat({ itemID = 13963, quality = 3, isBound = true, hyperlink = LINK(13963), hasNoValue = true }) == "equip")
+    ns.CanWear = function() return true end
+    check("… celui que tu peux porter et qui sert : « Équipement lié »", cat(bound) == "equip")
+    ns.ItemInfo = function() return { } end
+    ns.CanWear = function() return false end
+    check("… inconnu de la base d'objets : on ne dit rien", cat(bound) == "equip")
+    ns.ItemInfo, ns.CanWear = keepI, keepW
+    ns.JunkItems = function() return { { itemID = 13963 } } end
+  end
   ns.ConfortIsKept = function(id) return id == 13963 end
   check("… sauf ce que tu gardes", cat(bound) == "equip")
   -- (capture du 28/12 : « ça veut vendre au marchand ma ceinture T0.5 ? ») une pièce d'ensemble n'est jamais à vendre

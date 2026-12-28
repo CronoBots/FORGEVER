@@ -134,6 +134,16 @@ local function named(info, fr, en)
   return n ~= nil and (n:find(fr, 1, true) ~= nil or n:find(en, 1, true) ~= nil)
 end
 local classOf = {} -- (classe d'objet par numéro, lue une fois)
+-- Livres de bibliothèque (29/12/2026, capture : « le livre ne va pas au bon endroit ») : le jeu les dit « composant »,
+-- ils partaient dans Artisanat. Ce sont des objets de quête : chacun se rend pour sa quête (LieuxData.lua, livres).
+local bookQuest
+local function bookOf(id)
+  if not bookQuest then
+    bookQuest = {}
+    for _, b in ipairs((ns.LIEUX or {}).livres or {}) do if ns.isNum(b[2]) then bookQuest[b[2]] = b[1] end end
+  end
+  return bookQuest[id]
+end
 -- À vendre (28/12/2026, « exemple : les objets liés reçus en donjon dont je n'ai pas besoin ») : l'équipement lié qui ne
 -- sert à aucune de tes spés va dans « Vendre au marchand » ; l'équipement pas encore lié qui ne t'améliore pas va dans
 -- « Vendre à l'HV », ou au marchand s'il y rapporte plus. Jamais : ce que tu gardes, tes ensembles d'équipement, les
@@ -155,18 +165,35 @@ function ns.ItemInAnySet(id)
   return out
 end
 local function sellOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow("bagSell") and ns:ConfortOn("bagSell") end
-local useless, boeSeen, dirty = nil, {}, true
+local useless, boeSeen, noWear, dirty = nil, {}, {}, true
 local watch = CreateFrame("Frame")
 for _, ev in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(watch.RegisterEvent, watch, ev) end
 watch:SetScript("OnEvent", function() dirty = true end)
 -- (calculé une fois par changement des sacs ou de l'équipement, pas à chaque case)
 local function fresh()
   if useless and not dirty then return end
-  useless, boeSeen, dirty = {}, {}, false
+  useless, boeSeen, noWear, dirty = {}, {}, {}, false
   local ok, list = pcall(ns.JunkItems, ns)
   if ok and type(list) == "table" then for _, it in ipairs(list) do if it.itemID and not ns.ItemInAnySet(it.itemID) then useless[it.itemID] = true end end end
 end
 ns._BagSellReset = function() dirty = true end
+-- Équipement lié que ta classe ne pourra jamais porter (29/12/2026, capture : une idole de druide dans les sacs d'un
+-- chasseur restait dans « Équipement lié ») : d'après la base d'objets, au niveau 60 ; inconnu de la base : on ne dit rien
+local function cantWear(info)
+  local id = info.itemID
+  if noWear[id] ~= nil then return noWear[id] end
+  local out = false
+  local link = type(info.hyperlink) == "string" and info.hyperlink or nil
+  if link and not info.hasNoValue and ns.ItemInfo and ns.CanWear and not ns.ItemInAnySet(id) then
+    local okI, i = pcall(ns.ItemInfo, link)
+    if okI and type(i) == "table" and type(i.db) == "table" then
+      local okW, w = pcall(ns.CanWear, ns, i.db, 60)
+      out = okW and w == false
+    end
+  end
+  noWear[id] = out
+  return out
+end
 -- Équipement pas encore lié : "sellah", "junk" (le marchand rapporte plus) ou false (il t'améliore, ou on ne sait pas)
 local function boeSell(info)
   local link = type(info.hyperlink) == "string" and info.hyperlink or nil
@@ -205,6 +232,14 @@ function ns.BagCategory(info, quest)
   -- Commissions d'artisan (19/12/2026 : « doivent être considérées comme objets de quête ») : 183 objets du client
   -- Forever, tous « Commission d'… » / « …'s Writ » (ItemSparse)
   if named(info, "Commission d", "'s Writ") then return "quest" end
+  local book = bookOf(id)
+  if book then
+    -- (sa quête déjà rendue : ce livre en trop ne sert plus)
+    local Q = C_QuestLog
+    local ok, done = pcall(Q and Q.IsQuestFlaggedCompleted or function() end, book)
+    if not kept and ok and done == true then return "trash", "done" end
+    return "quest"
+  end
   local classID = classOf[id]
   if classID == nil and C_Item and C_Item.GetItemInfoInstant then
     local ok, _, _, _, _, _, c = pcall(C_Item.GetItemInfoInstant, id)
@@ -226,7 +261,7 @@ function ns.BagCategory(info, quest)
   end
   if cat == "equip" and info.isBound == true and not kept and sellOn() then
     fresh()
-    if useless[id] then return "junk", "sell" end
+    if useless[id] or cantWear(info) then return "junk", "sell" end
   end
   return cat
 end
