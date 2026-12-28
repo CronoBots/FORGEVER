@@ -21,3 +21,4 @@
 - **Hunter BiS: quiver and ammunition.** Two more rows in the hunter tables: the quiver (or ammo pouch) with its ranged speed bonus, and the ammunition with its damage. The "Holy Shock" paladin gets its libram back.
 - **BiS: a cleaner table.** Both rings and both trinkets sit together in the first-pick column. For weapons, only the best kind is shown (two-handed, or one in each hand).
 - **Dungeons: bosses in 3D.** A boss page shows it in 3D (drag to turn, mouse wheel to zoom); a "3D" button goes back to the portrait. On the dungeon map: order numbers, the hovered boss in 3D, its best pieces for you, and three settings (names, order, "for me"). Under a boss's loot, a small map shows where it is in the dungeon. The dungeon list has bigger pictures. Every open dungeon now has its map (six more), and 60 more bosses sit at their real place.
+- **Rare alert: the rare in 3D.** The alert card shows its 3D model instead of the portrait (setting "The rare in 3D").

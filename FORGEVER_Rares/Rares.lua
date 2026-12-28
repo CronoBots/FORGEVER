@@ -8,6 +8,8 @@ ns.ConfortDefine("carte", "Rares et coffres", {
   { key = "rareAlert", label = "Alerte quand un rare est proche", desc = "Une petite carte à l'écran avec son niveau et son butin utile pour toi, dès que sa barre de nom s'affiche ou que tu passes la souris dessus.", def = false },
   { key = "rareNew", parent = "rareAlert", label = "Seulement ceux jamais tués", desc = "Pas d'alerte pour un rare que ce personnage a déjà tué.", def = false },
   { key = "rareSound", parent = "rareAlert", label = "Avec un son", desc = "Un son court quand la carte s'affiche.", def = true },
+  -- (28/12/2026, « pour la détection du rare j'aimerais aussi le modèle 3D affiché à l'écran »)
+  { key = "rare3d", parent = "rareAlert", label = "Le rare en 3D", desc = "Son modèle 3D sur la carte d'alerte, à la place du portrait.", def = true },
   { key = "rareDots", label = "Rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où un rare peut apparaître. En gris, ceux que tu as déjà tués.", def = false },
   { key = "rareChests", label = "Coffres sur la carte", desc = "Les endroits où un coffre du monde peut apparaître. Il n'y en a que quelques-uns à la fois.", def = false },
   { key = "rareMini", label = "Rares et coffres sur la minicarte", desc = "Ceux que tu as allumés pour la carte, aussi sur la minicarte autour de toi.", def = false },
@@ -319,6 +321,40 @@ end
 -- La carte d'alerte
 ---------------------------------------------------------------------------
 local card, turn = nil, 0
+local STAGE_W, CARD_W, CARD_H, BIG_H = 104, 340, 96, 124
+-- Montre le rare en 3D dans le cadre de la carte : l'unité devant toi, sinon son apparence connue ; false si le réglage est
+-- coupé, si on ne connaît pas son apparence ou si le jeu refuse le modèle
+local function show3D(c, r, unit)
+  if not ns:Confort("rare3d") or not (unit or r.disp > 0) then return false end
+  if not c.model then
+    local ok, m = pcall(CreateFrame, "PlayerModel", nil, c.stage)
+    if not (ok and type(m) == "table") then return false end
+    m:SetAllPoints(c.stage); pcall(m.EnableMouse, m, false)
+    m:SetScript("OnModelLoaded", function(self) pcall(self.SetCamDistanceScale, self, 0.95); pcall(self.SetFacing, self, 0.4) end)
+    c.model = m
+  end
+  local m = c.model
+  pcall(m.ClearModel, m)
+  local ok
+  if unit then ok = pcall(m.SetUnit, m, unit) else ok = pcall(m.SetDisplayInfo, m, r.disp) end
+  if not ok then return false end
+  pcall(m.SetCamDistanceScale, m, 0.95); pcall(m.SetFacing, m, 0.4)
+  return true
+end
+-- Place des textes et des boutons : à droite du modèle 3D, ou à droite du portrait rond
+local function layout(c, big)
+  c.big = big
+  c:SetSize(big and CARD_W + STAGE_W - 50 or CARD_W, big and BIG_H or CARD_H)
+  c.stage:SetShown(big); c.ring:SetShown(not big); c.face:SetShown(not big)
+  c.title:ClearAllPoints(); c.target:ClearAllPoints()
+  if big then
+    c.title:SetPoint("TOPLEFT", c, "TOPLEFT", STAGE_W + 18, -12); c.title:SetPoint("RIGHT", -10, 0)
+    c.target:SetPoint("BOTTOMLEFT", STAGE_W + 18, 10)
+  else
+    c.title:SetPoint("TOPLEFT", c.ring, "TOPRIGHT", 11, -2); c.title:SetPoint("RIGHT", -10, 0)
+    c.target:SetPoint("BOTTOMLEFT", 70, 8)
+  end
+end
 local function newCard()
   local T = ns.Theme
   local c = CreateFrame("Button", "FORGEVERRareCard", UIParent)
@@ -328,6 +364,11 @@ local function newCard()
   T.shadow(c); c.box = T.box(c, "BACKGROUND", 8)
   c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1); c.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); c.ring:SetSize(50, 50); c.ring:SetPoint("TOPLEFT", 9, -9)
   c.face = c:CreateTexture(nil, "ARTWORK", nil, 2); c.face:SetSize(46, 46); c.face:SetPoint("CENTER", c.ring, "CENTER")
+  -- Le rare en 3D (réglage « Le rare en 3D ») : un cadre à gauche, la carte s'élargit et le texte se décale
+  c.stage = CreateFrame("Frame", nil, c); c.stage:SetPoint("TOPLEFT", 6, -6); c.stage:SetPoint("BOTTOMLEFT", 6, 6); c.stage:SetWidth(STAGE_W)
+  c.stage.bg = c.stage:CreateTexture(nil, "BACKGROUND"); c.stage.bg:SetAllPoints(); c.stage.bg:SetColorTexture(0.02, 0.03, 0.06, 0.6)
+  c.model, c.big = false, false
+  c.stage:Hide()
   local function fs(kind, size)
     local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     T.font(t, kind, size); t:SetJustifyH("LEFT"); t:SetWordWrap(false); t:SetPoint("RIGHT", -10, 0)
@@ -392,6 +433,7 @@ function showCard(r, unit)
   card.box:SetColors(s.bg, a, 0.95); card.ring:SetVertexColor(a[1], a[2], a[3], 1)
   card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); card.loot:SetTextColor(1, 0.82, 0.3)
   ns.RareFace(card.face, r, unit)
+  layout(card, show3D(card, r, unit))
   card.title:SetText(name)
   local k, lvl = ns.RareKills(r.id), num(UnitLevel and UnitLevel("player")) or 60
   card.sub:SetText(ns.RareLevelText(r) .. " · " .. (r.lo > lvl + 3 and "|cffff7359" .. ns.FrEn("trop fort pour toi", "too strong for you") .. "|r"
@@ -406,6 +448,7 @@ function showCard(r, unit)
   C_Timer.After(15, later)
 end
 ns._RareCard = function() return card end -- (tests)
+ns._RareShowCard = function(r, unit) showCard(r, unit) end
 
 ---------------------------------------------------------------------------
 -- Points sur la carte du monde
