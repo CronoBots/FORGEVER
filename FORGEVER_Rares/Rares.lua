@@ -436,6 +436,9 @@ local function petsShowIt(id)
   local b = ns.PetBeast(id)
   return b ~= nil and (ns.PetFollows()[id] == true or (b.rare and ns:ConfortOn("petDots"))) or false
 end
+-- Sur la carte : le portrait du rare (terni s'il est déjà tué) et le coffre du jeu, au lieu de simples points (28/12/2026)
+local CHEST_ART = { atlas = "VignetteLoot", icon = "Interface\\Icons\\INV_Box_02" }
+local function face(r, dead) return { disp = r.disp, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", grey = dead } end
 local function draw(put, map)
   if ns:ConfortOn("rareChests") then
     -- (plusieurs coffres possibles au même point : un seul point, qui les nomme tous ; 25/12/2026)
@@ -448,7 +451,7 @@ local function draw(put, map)
         if not x.names[c.name] then x.names[c.name] = true; x.names[#x.names + 1] = c.name end
       end
     end
-    for _, x in ipairs(order) do put({ chest = table.concat(x.names, "\n") }, x.p[1], x.p[2], CHEST, 13) end
+    for _, x in ipairs(order) do put({ chest = table.concat(x.names, "\n") }, x.p[1], x.p[2], CHEST, 20, CHEST_ART) end
   end
   local all = ns:ConfortOn("rareDots")
   for _, r in ipairs(all and load() or only and { ns.RareOf(only.id) } or {}) do
@@ -457,11 +460,11 @@ local function draw(put, map)
       for _, p in ipairs(r.places) do
         if p.map == map then
           local dead = ns.RareKills(r.id) ~= nil and not one
-          for _, s in ipairs(p.pts) do put({ r = r }, s[1], s[2], dead and GREY or GOLD, one and 26 or dead and 14 or 20) end
+          for _, s in ipairs(p.pts) do put({ r = r }, s[1], s[2], dead and GREY or GOLD, one and 32 or dead and 19 or 25, face(r, dead)) end
         end
       end
       local s = ns.RareSeen(r.id)
-      if s and s.map == map and s.x and s.y then put({ r = r }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 30) end
+      if s and s.map == map and s.x and s.y then put({ r = r }, s.x, s.y, s.dead and { 1, 0.4, 0.3 } or BLUE, 34, face(r, s.dead)) end
     end
   end
 end

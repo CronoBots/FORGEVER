@@ -17,3 +17,4 @@
 - **BiS : anneaux et bijoux par deux.** Les deux premiers choix sont reliés d'un trait : ce sont les deux à porter ensemble.
 - **Carte d'un seul tenant.** Rares, coffres, bancs de poissons, herbes et minerais, bêtes à dompter et membres de la guilde s'y posent maintenant à leur place.
 - **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.
+- **Carte : le portrait des rares et un vrai coffre.** Chaque rare montre son visage au lieu d'un simple point (terni s'il est déjà tué), et les coffres ont leur icône.

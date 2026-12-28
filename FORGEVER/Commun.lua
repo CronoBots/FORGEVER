@@ -206,6 +206,13 @@ function ns.MapDots(draw, tip, on)
     d = CreateFrame("Frame", nil, layer)
     d.halo = d:CreateTexture(nil, "ARTWORK"); d.halo:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.halo:SetAllPoints()
     d.core = d:CreateTexture(nil, "OVERLAY"); d.core:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.core:SetPoint("CENTER")
+    -- Point à image (28/12/2026, « avoir l'image des rares et des icônes de trésors ») : un anneau de la couleur du point,
+    -- un fond sombre, et dedans le portrait (pic : jamais recadré, le jeu lui met son masque rond) ou l'icône (icon)
+    d.ring = d:CreateTexture(nil, "ARTWORK", nil, 1); d.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.ring:SetAllPoints()
+    d.back = d:CreateTexture(nil, "ARTWORK", nil, 2); d.back:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); d.back:SetPoint("CENTER")
+    d.back:SetVertexColor(0.04, 0.05, 0.09, 1)
+    d.pic = d:CreateTexture(nil, "OVERLAY", nil, 1); d.pic:SetPoint("CENTER")
+    d.icon = d:CreateTexture(nil, "OVERLAY", nil, 2); d.icon:SetPoint("CENTER")
     pcall(d.halo.SetBlendMode, d.halo, "ADD")
     -- Le halo respire doucement
     if d.halo.CreateAnimationGroup then
@@ -226,6 +233,37 @@ function ns.MapDots(draw, tip, on)
     dots[i] = d
     return d
   end
+  -- L'image d'un point. art : { disp = apparence d'un monstre, atlas = dessin du jeu, icon = icône, grey = terni }.
+  -- Le portrait d'abord, sinon le dessin du jeu, sinon l'icône ; rien de tout ça : le point rond d'avant.
+  -- (refait seulement quand l'image change : la carte d'un seul tenant redessine à chaque glissement)
+  local function picture(d, art)
+    local key = art and (tostring(art.disp) .. "|" .. tostring(art.atlas) .. "|" .. tostring(art.icon)) or ""
+    if d.artKey ~= key then
+      d.artKey, d.kind = key, nil
+      d.pic:Hide(); d.icon:Hide()
+      if art then
+        if ns.isNum(art.disp) and art.disp > 0 and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, d.pic, art.disp) then
+          d.kind = "portrait"; d.pic:Show()
+        elseif art.atlas and ns.GameArt and ns.GameArt(d.icon, art.atlas) then
+          d.kind = "drawing"
+        elseif art.icon then
+          d.icon:SetTexture(art.icon); d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); d.icon:Show()
+          d.kind = "icon"
+        end
+      end
+    end
+    local framed = d.kind == "portrait" or d.kind == "icon"
+    d.ring:SetShown(framed); d.back:SetShown(framed); d.core:SetShown(d.kind == nil)
+    local grey = art and art.grey and true or false
+    if d.pic.SetDesaturated then pcall(d.pic.SetDesaturated, d.pic, grey); pcall(d.icon.SetDesaturated, d.icon, grey) end
+  end
+  local function resize(d, z)
+    local s = d.size / z
+    d:SetSize(s, s); d.core:SetSize(s * 0.42, s * 0.42)
+    d.back:SetSize(s * 0.86, s * 0.86); d.pic:SetSize(s * 0.86, s * 0.86)
+    local k = d.kind == "drawing" and 1 or 0.56
+    d.icon:SetSize(s * k, s * k)
+  end
   local drawn = false -- (les points de la carte affichée sont posés)
   local mark -- (carte d'un seul tenant : retient la zone au centre de sa vue — CarteOpenMap.lua)
   function o:Draw()
@@ -240,13 +278,15 @@ function ns.MapDots(draw, tip, on)
     z = ns.isNum(z) and z > 0 and z or 1
     layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 2)
     local n = 0
-    local function put(data, x, y, col, size)
+    local function put(data, x, y, col, size, art)
       n = n + 1
       local d = dot(n)
       d.data = data
       d.size = size
-      d:SetSize(size / z, size / z); d.core:SetSize(size * 0.42 / z, size * 0.42 / z)
+      picture(d, art)
+      resize(d, z)
       d.halo:SetVertexColor(col[1], col[2], col[3], 0.6); d.core:SetVertexColor(col[1], col[2], col[3], 1)
+      d.ring:SetVertexColor(col[1], col[2], col[3], 1)
       d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
       d:Show()
     end
@@ -257,9 +297,9 @@ function ns.MapDots(draw, tip, on)
     local bridge = ns.MapBridge
     if mark then mark() end
     for _, m in ipairs(bridge and bridge.zones(map) or {}) do
-      draw(function(data, x, y, col, size)
+      draw(function(data, x, y, col, size, art)
         local px, py = bridge.place(m, x / 100, y / 100, map)
-        if px and py then put(data, px * 100, py * 100, col, size) end
+        if px and py then put(data, px * 100, py * 100, col, size, art) end
       end, m)
     end
     drawn = true
@@ -271,7 +311,7 @@ function ns.MapDots(draw, tip, on)
     local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
     z = ns.isNum(z) and z > 0 and z or 1
     for _, d in ipairs(dots) do
-      if d:IsShown() then d:SetSize(d.size / z, d.size / z); d.core:SetSize(d.size * 0.42 / z, d.size * 0.42 / z) end
+      if d:IsShown() then resize(d, z) end
     end
   end
   function o:Hook()

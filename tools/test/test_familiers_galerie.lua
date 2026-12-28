@@ -236,6 +236,10 @@ FireEvent("PLAYER_TARGET_CHANGED")
 check("rien de suivi : rien de noté", ns.PetSeen(5828) == nil)
 sheet.fav._scripts.OnClick(sheet.fav)
 check("suivre : écoute et point sur la carte", ns._PetTrackOn() and #ns._PetDots() >= 1, #ns._PetDots())
+do -- (28/12/2026 : son image dans le point, comme les rares)
+  local d = ns._PetDots()[1]
+  check("… avec l'image de la bête dans un anneau", d.kind == "icon" and d.ring._shown and d.icon._shown and not d.core._shown, tostring(d.kind))
+end
 FireEvent("PLAYER_TARGET_CHANGED")
 local s = ns.PetSeen(5828)
 check("vue : heure et lieu", s and s.t == NOW and s.map == 1413 and s.x == 62 and not s.dead, s and s.x)

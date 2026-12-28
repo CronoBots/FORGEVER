@@ -120,6 +120,33 @@ ns:SetConfort("rareDots", true); RunTimers()
 local n = #ns._RareDots(); check("les rares de la zone sur la carte", n > 20, n)
 ns:SetConfort("rareChests", true); RunTimers()
 check("et les coffres", #ns._RareDots() > n + 10, #ns._RareDots())
+-- L'image dans le point (28/12/2026, « avoir l'image des rares et des icônes de trésors »)
+do
+  local function count() local c = {}; for _, d in ipairs(ns._RareDots()) do local k = (d.data.chest and "chest_" or "rare_") .. tostring(d.kind); c[k] = (c[k] or 0) + 1 end return c end
+  local c = count()
+  check("apparence inconnue du jeu : une icône dans un anneau, jamais un point vide", (c.rare_icon or 0) == n and (c.chest_icon or 0) > 10 and not c.rare_nil and not c.chest_nil, tostring(c.rare_icon))
+  local d1; for _, d in ipairs(ns._RareDots()) do if d.data.r then d1 = d break end end
+  check("… anneau et fond montrés, plus de point au centre", d1.ring._shown and d1.back._shown and d1.icon._shown and not d1.core._shown)
+  -- Le jeu sait dessiner les portraits et son coffre
+  local asked = {}
+  SetPortraitTextureFromCreatureDisplayID = function(tex, id) asked[#asked + 1] = id; tex._portrait = id end
+  local art0 = ns.GameArt
+  ns.GameArt = function(tex, name) tex._atlas = name; tex._shown = true; return name == "VignetteLoot" end
+  for _, d in ipairs(ns._RareDots()) do d.artKey = nil end
+  WorldMapFrame:OnMapChanged()
+  c = count()
+  check("portrait du rare, coffre du jeu", (c.rare_portrait or 0) > 20 and (c.rare_portrait or 0) + (c.rare_icon or 0) == n and (c.chest_drawing or 0) > 10 and not c.chest_icon and not c.rare_nil, tostring(c.rare_portrait) .. " / " .. tostring(c.chest_drawing))
+  local p, ch
+  for _, d in ipairs(ns._RareDots()) do if d.data.r then p = p or d else ch = ch or d end end
+  check("… le portrait est celui de ce rare", p.pic._shown and p.pic._portrait == p.data.r.disp and p.data.r.disp > 0 and p.ring._shown)
+  check("… le coffre : son dessin seul, sans anneau", ch.icon._atlas == "VignetteLoot" and not ch.ring._shown and not ch.core._shown)
+  local before = #asked
+  WorldMapFrame:OnMapChanged()
+  check("carte redessinée : les portraits ne sont pas redemandés", #asked == before, #asked - before)
+  SetPortraitTextureFromCreatureDisplayID, ns.GameArt = nil, art0
+  for _, d in ipairs(ns._RareDots()) do d.artKey = nil end
+  WorldMapFrame:OnMapChanged()
+end
 for _, d in ipairs(ns._RareDots()) do d._scripts.OnEnter(d) end
 -- Carte d'un seul tenant à l'écran (27/12/2026, « rares, poissons, coffres n'apparaissent pas ») : la carte du jeu
 -- dessous n'est plus la zone ; les points de la zone au centre de sa vue se posent à leur place, au-dessus de son dessin
