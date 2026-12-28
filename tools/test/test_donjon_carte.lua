@@ -61,6 +61,37 @@ check("boss vaincu : barré tout de suite", pins[10440].dead:IsShown() and pins[
 pins[10440]:GetScript("OnClick")(pins[10440])
 check("clic sur un boss : sa page de butin", hub.instTab == "boss" and hub.instBoss == 10440 and hub.instSel == 9020172, tostring(hub.instTab) .. " " .. tostring(hub.instBoss))
 check("la carte n'est plus derrière", not m:IsShown())
+-- (28/12/2026, « la carte du donjon avec un maximum d'infos et d'options ») numéros d'ordre, réglages du plan, infobulle
+-- plus complète, boss survolé en 3D
+hub.instSel, hub.instTab, hub.instBoss = 9020172, "map", false; ns.db.instMap = nil; ns:ShowHub("instances")
+pins = shown()
+local ranks, seen, okRank = {}, {}, true
+for _, p in pairs(pins) do ranks[#ranks + 1] = p.rank; if seen[p.rank] or p.rank < 1 or not p.num._shown or tostring(p.num._text) ~= tostring(p.rank) then okRank = false end; seen[p.rank] = true end
+check("chaque boss porte son numéro d'ordre, tous différents", okRank and #ranks >= 5, #ranks)
+local function chip(k) for _, c in ipairs(m.chips) do if c.key == k then return c end end end
+check("trois réglages : noms et ordre allumés, « pour moi » éteint", #m.chips == 3 and chip("names").active and chip("order").active and not chip("mine").active)
+chip("order")._scripts.OnClick(chip("order"))
+check("« Ordre » éteint : plus de numéros, gardé pour le compte", ns.db.instMap.order == false and not pins[10440].num._shown and not chip("order").active)
+chip("names")._scripts.OnClick(chip("names"))
+local named = 0
+for _, p in pairs(pins) do if p.name._shown then named = named + 1 end end
+check("« Noms » éteint : aucun nom écrit", named == 0, named)
+pins[10440]._scripts.OnEnter(pins[10440])
+check("… le nom revient au survol, et le boss paraît en 3D", pins[10440].name._shown and m.stage._shown and m.stage.npc == 10440)
+pins[10440]._scripts.OnLeave(pins[10440])
+check("… survol fini : la 3D et le nom s'effacent", not m.stage._shown and not pins[10440].name._shown)
+for _, p in ipairs(m.pins) do p.SetAlpha = function(self, a) rawset(self, "_alpha", a) end end -- (le faux jeu ne garde pas la transparence)
+chip("mine")._scripts.OnClick(chip("mine"))
+local dim, full = 0, 0
+for _, p in pairs(pins) do if p.ups == 0 then dim = dim + ((rawget(p, "_alpha") or 1) < 0.5 and 1 or 0) else full = full + 1 end end
+local noUps = 0
+for _, p in pairs(pins) do if p.ups == 0 then noUps = noUps + 1 end end
+check("« Pour moi » : les boss sans amélioration sont estompés", ns.db.instMap.mine == true and dim == noUps, dim .. " / " .. noUps)
+ns.db.boss3d = false
+pins[10440]._scripts.OnEnter(pins[10440])
+check("3D coupée : pas de modèle au survol", not m.stage._shown)
+pins[10440]._scripts.OnLeave(pins[10440])
+ns.db.boss3d, ns.db.instMap = nil, nil
 -- Donjon suivant : autre plan ; donjon sans plan : pas d'onglet, les boss à la place
 hub.instSel, hub.instTab = 2437, "map"; ns:ShowHub("instances")
 check("Gouffre de Ragefeu : ses 4 boss seulement", (function() local c = 0 for _ in pairs(shown()) do c = c + 1 end return c == 4 end)())

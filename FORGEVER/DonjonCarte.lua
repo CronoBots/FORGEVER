@@ -47,6 +47,18 @@ end
 
 local place -- (défini plus bas)
 
+-- Réglages du plan, gardés pour tout le compte : noms écrits (sinon au survol), numéros d'ordre, « pour moi » (les boss
+-- sans amélioration pour toi sont estompés)
+local OPTS = { { "names", "Noms", "Names", "Le nom de chaque boss sous son portrait. Éteint : seulement au survol." },
+  { "order", "Ordre", "Order", "Le numéro de chaque boss, dans l'ordre de la liste des boss." },
+  { "mine", "Pour moi", "For me", "Met en avant les boss qui ont une amélioration pour toi : les autres sont estompés." } }
+local function opt(k)
+  local o = ns.db and ns.db.instMap or nil
+  if k == "mine" then return (o and o[k]) == true end
+  return not (o and o[k] == false)
+end
+ns._InstMapOpt = opt
+
 local function build(v)
   local m = CreateFrame("Frame", nil, v)
   m:SetPoint("TOPLEFT", 0, 0); m:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -74,6 +86,26 @@ local function build(v)
   m.fit = CreateFrame("Button", nil, m); m.fit:SetSize(100, 20); m.fit:SetPoint("BOTTOMRIGHT", -4, 0)
   m.fit.label = text(m.fit, "GameFontHighlightSmall", 12, "medium"); m.fit.label:SetPoint("RIGHT"); m.fit.label:SetText("Tout le plan")
   m.fit:SetScript("OnClick", function() m.zoom, m.ox, m.oy = 1, 0, 0; place(m) end)
+  -- Réglages du plan, en haut à gauche
+  m.again = false
+  m.chips = {}
+  for i, o in ipairs(OPTS) do
+    local c = makeButton(top, ns.FrEn(o[2], o[3]), 76, 22, function()
+      ns.db.instMap = ns.db.instMap or {}
+      ns.db.instMap[o[1]] = not opt(o[1])
+      if m.again then m.again() end
+    end)
+    c:SetPoint("TOPLEFT", top, "TOPLEFT", 8 + (i - 1) * 82, -8)
+    c.tip, c.key = o[4], o[1]
+    m.chips[i] = c
+  end
+  -- Le boss survolé en 3D, en haut à droite (coupé avec l'interrupteur « 3D » de la page du boss)
+  m.stage = ns.BossStage(top, false)
+  m.stage:SetSize(150, 170); m.stage:SetPoint("TOPRIGHT", top, "TOPRIGHT", -8, -8)
+  if m.stage.SetFrameLevel then m.stage:SetFrameLevel((top:GetFrameLevel() or 1) + 30) end
+  m.stage.bg = m.stage:CreateTexture(nil, "BACKGROUND"); m.stage.bg:SetAllPoints(); m.stage.bg:SetColorTexture(0.02, 0.03, 0.06, 0.92)
+  ns._InstParts.edge(m.stage, skin().border)
+  m.stage:Hide()
   vp:EnableMouse(true); vp:EnableMouseWheel(true)
   -- Molette : le point sous la souris reste sous la souris
   vp:SetScript("OnMouseWheel", function(self, delta)
@@ -118,6 +150,11 @@ local function pin(m, i)
   p.face = p:CreateTexture(nil, "ARTWORK"); p.face:SetPoint("TOPLEFT", 2, -2); p.face:SetPoint("BOTTOMRIGHT", -2, 2)
   pcall(p.face.SetMask, p.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   p.dead = p:CreateTexture(nil, "OVERLAY"); p.dead:SetSize(24, 24); p.dead:SetPoint("CENTER"); p.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+  p.numBg = p:CreateTexture(nil, "OVERLAY", nil, 1); p.numBg:SetSize(17, 17); p.numBg:SetPoint("CENTER", p, "TOPLEFT", 3, -3); p.numBg:SetTexture(MEDIA .. "circle")
+  pcall(p.numBg.SetVertexColor, p.numBg, 0.03, 0.04, 0.08, 1)
+  p.num = text(p, "GameFontHighlightSmall", 10, "bold"); p.num:SetPoint("CENTER", p.numBg, "CENTER", 0, 0)
+  pcall(p.num.SetDrawLayer, p.num, "OVERLAY", 2)
+  p.info, p.rare, p.best, p.rank = false, false, false, 0
   p.name = text(p, "GameFontHighlightSmall", 12, "bold"); p.name:SetPoint("TOP", p, "BOTTOM", 0, -2)
   pcall(p.name.SetShadowColor, p.name, 0, 0, 0, 1); pcall(p.name.SetShadowOffset, p.name, 1, -1)
   p:SetScript("OnEnter", function(self)
@@ -126,15 +163,26 @@ local function pin(m, i)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.title, 1, 0.86, 0.45)
     if self.npc then
+      if self.info then GameTooltip:AddLine(self.info, 0.85, 0.88, 0.92) end
+      if self.rare then ns.TrAdd(GameTooltip, "Boss rare", 0.75, 0.8, 1) end
       if self.killed then ns.TrAdd(GameTooltip, "Vaincu dans cette course", 0.45, 0.95, 0.5) end
       if self.ups > 0 then ns.TrAdd(GameTooltip, ns.N(self.ups, "amélioration pour toi", "améliorations pour toi"), 0.4, 0.95, 0.5) end
+      -- Ses meilleures pièces pour toi (trois au plus)
+      for _, x in ipairs(self.best or {}) do
+        local name = ns.ITEMS_NAME and ns.ITEMS_NAME[x.d.id]
+        local okN, n2 = pcall(C_Item and C_Item.GetItemNameByID or GetItemInfo, x.d.id)
+        if okN and type(n2) == "string" and n2 ~= "" then name = n2 end
+        if name then GameTooltip:AddDoubleLine("  " .. name, string.format("+%.0f %%", x.pct or 0), 1, 1, 1, 0.35, 1, 0.45) end
+      end
       ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6)
+      m.stage:SetBoss(self.npc)
     end
     GameTooltip:Show()
   end)
   p:SetScript("OnLeave", function(self)
     pcall(self.ring.SetVertexColor, self.ring, rgb(skin().border)); self.name:SetShown(self.named or false)
     if self.SetFrameLevel then self:SetFrameLevel((m.top:GetFrameLevel() or 1) + 1) end
+    m.stage:Hide()
     GameTooltip:Hide()
   end)
   p:SetScript("OnClick", function(self)
@@ -187,7 +235,7 @@ place = function(m)
       if j ~= i and box[1] < o[3] and box[3] > o[1] and box[2] < o[4] and box[4] > o[2] then free = false break end
     end
     if free then boxes[#boxes + 1] = box end
-    p.named = free; p.name:SetShown(free)
+    p.named = free and (m.names ~= false or not p.npc); p.name:SetShown(p.named)
   end
 end
 
@@ -244,15 +292,28 @@ function ns._DrawInstMap(v, zid, bosses)
   if m.zid ~= zid then m.zid, m.plan, m.zoom, m.ox, m.oy = zid, plan, 1, 0, 0; drawPlan(m, plan) end
   local at = {}
   for _, x in ipairs(plan.boss) do at[x[1]] = x end
-  local n, far = 0, {}
+  m.again = function() ns._DrawInstMap(v, zid, bosses) end
+  m.names = opt("names")
+  local order, mine = opt("order"), opt("mine")
+  for _, c in ipairs(m.chips) do c:SetActive(opt(c.key)) end
+  m.stage:Hide()
+  local n, far, rank = 0, {}, 0
   for _, g in ipairs(bosses) do
     if g.npc > 0 then
+      rank = rank + 1
       local x = at[g.npc]
       if x then
         n = n + 1
         local p = pin(m, n)
         p.npc, p.title, p.mx, p.my, p.ups = g.npc, g.name, x[2], x[3], 0
-        for _, it in ipairs(g.items) do if it.wear and it.gain > 0.05 then p.ups = p.ups + 1 end end
+        local best = {}
+        for _, it in ipairs(g.items) do if it.wear and it.gain > 0.05 then p.ups = p.ups + 1; best[#best + 1] = it end end
+        table.sort(best, function(a, c) if a.gain ~= c.gain then return a.gain > c.gain end return a.d.id < c.d.id end)
+        for i = 4, #best do best[i] = nil end
+        p.best, p.rank, p.rare = best, rank, ns.IsRareBoss(g.npc) and true or false
+        p.info = ns.BossInfoLine and ns.BossInfoLine(g.npc) or false
+        p.num:SetText(rank); p.num:SetTextColor(rgb(accent())); p.num:SetShown(order); p.numBg:SetShown(order)
+        p:SetAlpha((mine and p.ups == 0) and 0.35 or 1)
         p.killed = ns._DungeonKilled and ns._DungeonKilled(g.npc) or false
         ns.SetBossPortrait(p.face, g.npc)
         p.dead:SetShown(p.killed)
@@ -267,6 +328,8 @@ function ns._DrawInstMap(v, zid, bosses)
     n = n + 1
     local p = pin(m, n)
     p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn("Entrée", "Entrance"), plan.e[1], plan.e[2], 0, false
+    p.best, p.info, p.rare, p.rank = false, false, false, 0
+    p.num:Hide(); p.numBg:Hide(); p:SetAlpha(1)
     if not (p.face.SetAtlas and pcall(p.face.SetAtlas, p.face, ns.IsRaidInstance(zid) and "Raid" or "Dungeon")) then p.face:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end
     p.dead:Hide(); pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
     p.name:SetText(p.title); p.name:SetTextColor(rgb(skin().muted)); p:Show()

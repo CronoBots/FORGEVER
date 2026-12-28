@@ -35,7 +35,21 @@ hub.instSel = 1176; hub.instTab = "boss"; hub.instBoss = 7273; ns:ShowHub("insta
 local v = hub.instView
 local sub = clean(v.banner.sub._text)
 check("bandeau : niveau, type et rang avant le butin", sub:find("^Niveau 46  ·  Bête  ·  Invoqué  ·  ") ~= nil, sub)
-check("description sous le bandeau", v.bossDesc and v.bossDesc._shown and v.bossDesc._text:find("bassin", 1, true) ~= nil)
+-- (28/12/2026) boss en 3D : bandeau haut, la description y entre, à droite du modèle ; 3D coupée : sous le bandeau
+local bd = rawget(v.banner, "desc")
+check("boss en 3D : la description dans le bandeau", rawget(v, "big3d") == true and bd and bd._shown and bd._text:find("bassin", 1, true) ~= nil and not v.bossDesc._shown)
+ns.db.boss3d = false; ns:ShowHub("instances")
+check("3D coupée : description sous le bandeau", v.bossDesc and v.bossDesc._shown and v.bossDesc._text:find("bassin", 1, true) ~= nil and not bd._shown)
+ns.db.boss3d = nil; ns:ShowHub("instances")
+local st, t3 = rawget(v, "stage"), rawget(v, "toggle3d")
+check("le modèle montre le boss choisi, le portrait rond lui laisse la place", st._shown and st.npc == 7273 and not v.banner.portrait._shown and t3._shown and t3.active == true)
+t3._scripts.OnClick(t3)
+check("bouton « 3D » : un clic revient au portrait, gardé pour le compte", ns.db.boss3d == false and not st._shown and v.banner.portrait._shown and rawget(v, "big3d") == false and t3.active == false)
+t3._scripts.OnClick(t3)
+check("… un autre clic remet la 3D", ns.db.boss3d == true and st._shown and rawget(v, "big3d") == true)
+hub.instBoss = 7795; ns:ShowHub("instances")
+check("autre boss : le modèle change", st.npc == 7795, st.npc)
+ns.db.boss3d = nil
 local y
 for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
 check("le butin descend sous la description", y and y < -94, y)

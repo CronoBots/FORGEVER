@@ -3221,6 +3221,70 @@ end
 
 ns.SetBossPortrait = setBossPortrait
 
+-- Le boss en 3D (28/12/2026, « des visuels 3D des boss ») : le modèle du jeu, par l'apparence déjà trouvée pour son
+-- portrait, sinon par son numéro de PNJ. Tant que le jeu ne l'a pas chargé, son portrait rond tient la place. Avec
+-- « mouse » : glisser pour le tourner, molette pour l'approcher. Un interrupteur (ns.db.boss3d) le coupe partout.
+function ns.Boss3DOn() return not (ns.db and ns.db.boss3d == false) end
+function ns.BossStage(parent, mouse)
+  local st = CreateFrame("Frame", nil, parent)
+  st.npc, st.ready, st.model, st.dist, st.turn, st.dragX, st.drag0 = false, false, false, 1.1, 0.4, 0, 0
+  st.ring = st:CreateTexture(nil, "ARTWORK", nil, 1); st.ring:SetSize(84, 84); st.ring:SetPoint("CENTER"); st.ring:SetTexture(MEDIA .. "circle")
+  st.pic = st:CreateTexture(nil, "ARTWORK", nil, 2); st.pic:SetSize(76, 76); st.pic:SetPoint("CENTER")
+  pcall(st.pic.SetMask, st.pic, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  local function stop(m) m:SetScript("OnUpdate", nil) end
+  local function make()
+    local ok, m = pcall(CreateFrame, "PlayerModel", nil, st)
+    if not (ok and type(m) == "table") then return false end
+    m:SetAllPoints(st); ns.Fade3D(m)
+    m:SetScript("OnModelLoaded", function(self)
+      pcall(self.SetCamDistanceScale, self, st.dist); pcall(self.SetFacing, self, st.turn)
+      st.ready = true; st.pic:Hide(); st.ring:Hide()
+      -- (l'apparence que le jeu vient de donner sert aussi aux portraits)
+      local okD, id = pcall(self.GetDisplayInfo, self)
+      if okD and ns.isNum(id) and id > 0 and st.npc then displayCache()[st.npc] = id end
+    end)
+    if mouse then
+      m:EnableMouse(true); m:EnableMouseWheel(true)
+      m:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not GetCursorPosition then return end
+        st.dragX, st.drag0 = GetCursorPosition(), st.turn
+        self:SetScript("OnUpdate", function(mm)
+          local x = GetCursorPosition()
+          if ns.isNum(x) then st.turn = st.drag0 + (x - st.dragX) / 80; pcall(mm.SetFacing, mm, st.turn) end
+        end)
+      end)
+      m:SetScript("OnMouseUp", stop); m:SetScript("OnHide", stop)
+      m:SetScript("OnMouseWheel", function(self, delta)
+        st.dist = math.max(0.5, math.min(2.2, st.dist * (delta > 0 and 0.88 or 1.14)))
+        pcall(self.SetCamDistanceScale, self, st.dist)
+      end)
+    else pcall(m.EnableMouse, m, false) end
+    return m
+  end
+  -- Montre ce boss ; false (et la scène cachée) si la 3D est coupée ou si le jeu refuse le modèle
+  function st:SetBoss(npc, fallback)
+    npc = tonumber(npc)
+    if not (npc and npc > 0 and ns.Boss3DOn()) then self.npc = false; self:Hide(); return false end
+    if not self.model then self.model = make() end
+    if not self.model then self.npc = false; self:Hide(); return false end
+    if self.npc ~= npc then
+      local m = self.model
+      self.npc, self.ready, self.dist, self.turn = npc, false, 1.1, 0.4
+      pcall(self.ring.SetVertexColor, self.ring, rgb(accent()))
+      self.pic:Show(); self.ring:Show()
+      pcall(m.ClearModel, m)
+      local id = displayCache()[npc]
+      local ok
+      if ns.isNum(id) and id > 0 then ok = pcall(m.SetDisplayInfo, m, id) else ok = pcall(m.SetCreature, m, npc) end
+      if not ok then self.npc = false; self:Hide(); return false end
+    end
+    if not self.ready then setBossPortrait(self.pic, npc, fallback) end
+    self:Show()
+    return true
+  end
+  return st
+end
+
 -- Indication « il y en a d'autres : molette » en bas d'une colonne
 local HINTS = setmetatable({}, { __mode = "k" })
 local function moreHint(v, key, x, w, shown, total, first)
@@ -4076,6 +4140,35 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local top = items[1] or sel.items[1]
   setBossPortrait(b.portrait, sel.npc, top and itemIcon(top.d.id) or nil)
   pcall(b.ring.SetVertexColor, b.ring, rgb(accent()))
+  -- (28/12/2026) le boss en 3D : bandeau plus haut, le modèle à gauche à la place du portrait rond
+  local stage = rawget(v, "stage")
+  if not stage then stage = ns.BossStage(b, true); rawset(v, "stage", stage) end
+  local SW, BH = 150, 82
+  local big = stage:SetBoss(sel.npc, top and itemIcon(top.d.id) or nil)
+  rawset(v, "big3d", big)
+  if big then
+    BH = 176
+    b:SetSize(W - RX, BH); setInstArt(b.art, zid, W - RX, BH)
+    stage:ClearAllPoints(); stage:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -4); stage:SetSize(SW, BH - 8)
+  end
+  b.ring:SetShown(not big); b.portrait:SetShown(not big)
+  b.name:ClearAllPoints()
+  if big then b.name:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -14) else b.name:SetPoint("TOPLEFT", b.ring, "TOPRIGHT", 12, -10) end
+  local t3 = rawget(v, "toggle3d")
+  if not t3 then
+    t3 = makeButton(b, "3D", 36, 22, function()
+      ns.db.boss3d = not ns.Boss3DOn()
+      if v.redraw then v.redraw() else ns:ShowHub("instances") end
+    end)
+    t3.tip = function(tt)
+      ns.TrAdd(tt, "Le boss en 3D", 1, 0.82, 0)
+      ns.TrAdd(tt, "Glisse pour le tourner, molette pour l'approcher.", 1, 1, 1, true)
+      ns.TrAdd(tt, ns.Boss3DOn() and "Clic : revenir au portrait." or "Clic : le montrer en 3D.", 0.6, 0.6, 0.6, true)
+    end
+    rawset(v, "toggle3d", t3)
+  end
+  t3:ClearAllPoints(); t3:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 8)
+  t3:SetShown(sel.npc > 0); t3:SetActive(ns.Boss3DOn())
   b.name:SetText(sel.name); b.name:SetTextColor(1, 1, 1)
   local ups = 0
   for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
@@ -4089,7 +4182,8 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   b:Show()
   -- Cibler ce boss (et le marquer d'un crâne) quand il est près de toi
   local tb = targetButton(v)
-  tb:ClearAllPoints(); tb:SetPoint("RIGHT", b, "RIGHT", -14, 0)
+  tb:ClearAllPoints()
+  if big then tb:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, -10) else tb:SetPoint("RIGHT", b, "RIGHT", -56, 0) end
   tb.who = sel.npc > 0 and ns.NpcClientName(sel.npc) or false
   tb.tip = markTip("boss")
   tb:SetShown(tb.who ~= false); tb:SetActive(true)
@@ -4099,18 +4193,34 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   -- Ce qu'il faut savoir du boss (appelé, facultatif, quête…), sous le bandeau
   local bi = sel.npc > 0 and ns.BossInfo and ns.BossInfo(sel.npc)
   local top0 = 94
+  -- Ses sorts (numéros de ForeverDungeons, licence MIT) : icône du jeu, infobulle du jeu dans ta langue
+  local spells = sel.npc > 0 and ns.BossAbilities(sel.npc) or {}
+  local tx, tw = RX + 4, W - RX - 8
+  if big then tx, tw = RX + SW + 18, W - RX - SW - 32 end
+  local perRow = math.max(1, math.floor(tw / 28))
+  local spellRows = math.ceil(#spells / perRow)
   v.bossDesc = v.bossDesc or text(v, "GameFontHighlight", 12)
-  if bi and bi.desc then
+  local bd = rawget(b, "desc")
+  if not bd then bd = text(b, "GameFontHighlight", 12); bd:SetJustifyH("LEFT"); pcall(bd.SetJustifyV, bd, "TOP"); rawset(b, "desc", bd) end
+  bd:Hide()
+  if big then
+    -- Bandeau haut : la description dans le bandeau, à droite du modèle, coupée à la place qu'il reste au-dessus des sorts
+    v.bossDesc:Hide()
+    if bi and bi.desc then
+      bd:ClearAllPoints(); bd:SetPoint("TOPLEFT", b, "TOPLEFT", SW + 18, -60); bd:SetWidth(tw - 44)
+      bd:SetHeight(math.max(14, BH - 60 - spellRows * 28 - 10))
+      bd:SetText(bi.desc); bd:SetTextColor(0.85, 0.88, 0.92); bd:Show()
+    end
+    top0 = BH + 12
+  elseif bi and bi.desc then
     v.bossDesc:ClearAllPoints(); v.bossDesc:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -90); v.bossDesc:SetWidth(W - RX - 8)
     v.bossDesc:SetJustifyH("LEFT"); v.bossDesc:SetText(bi.desc); v.bossDesc:SetTextColor(rgb(s.muted)); v.bossDesc:Show()
     local dh = v.bossDesc:GetStringHeight(); dh = (ns.isNum(dh) and dh > 0) and dh or 14
     top0 = 94 + math.floor(dh + 6)
   else v.bossDesc:Hide() end
-  -- Ses sorts (numéros de ForeverDungeons, licence MIT) : icône du jeu, infobulle du jeu dans ta langue
-  local spells = sel.npc > 0 and ns.BossAbilities(sel.npc) or {}
   local abil = rawget(v, "abilIcons") or {}
   rawset(v, "abilIcons", abil)
-  local perRow = math.max(1, math.floor((W - RX - 8) / 28))
+  local sy = big and (BH - 4 - spellRows * 28) or top0
   for i, id in ipairs(spells) do
     local a = abil[i]
     if not a then
@@ -4127,11 +4237,12 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     a.id = id
     local okT, tex = pcall(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture, id)
     a.t:SetTexture(okT and tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-    a:ClearAllPoints(); a:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4 + ((i - 1) % perRow) * 28, -top0 - math.floor((i - 1) / perRow) * 28)
+    a:ClearAllPoints(); a:SetPoint("TOPLEFT", v, "TOPLEFT", tx + ((i - 1) % perRow) * 28, -sy - math.floor((i - 1) / perRow) * 28)
+    if a.SetFrameLevel then a:SetFrameLevel((b:GetFrameLevel() or 1) + 4) end -- (dans le bandeau haut : devant son image)
     a:Show()
   end
   for i = #spells + 1, #abil do abil[i]:Hide() end
-  if #spells > 0 then top0 = top0 + math.ceil(#spells / perRow) * 28 + 4 end
+  if #spells > 0 and not big then top0 = top0 + spellRows * 28 + 4 end
   -- Butin en deux colonnes
   local gap, chh = 8, 50
   local cw = math.floor((W - RX - gap) / 2)
