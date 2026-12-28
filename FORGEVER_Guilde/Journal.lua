@@ -1,16 +1,15 @@
 -- FORGEVER — Guilde : le journal (27/12/2026, tableau de bord de guilde : « Journal de la guilde »). Une vue de
--- l'accueil de la guilde (choix « Voir ») : ce qui s'est passé, et les heures où la guilde est en ligne.
+-- l'accueil de la guilde (choix « Voir ») : ce qui s'est passé dans la guilde.
 -- D'où viennent les nouvelles :
 --   * le journal de guilde du jeu (GetNumGuildEvents, GetGuildEventInfo) : arrivées, départs, renvois, promotions,
 --     avec qui l'a fait et quand. Demandé au jeu à l'ouverture de la page ;
 --   * ce que ton addon voit pendant que tu joues, gardé dans ta sauvegarde : les niveaux maximum atteints, les
---     boss vaincus par un groupe de la guilde, le record de membres en ligne. Sans journal du jeu, la liste de guilde
---     comparée d'une fois sur l'autre donne aussi les arrivées, départs et changements de rang ;
---   * la présence en ligne, relevée toutes les dix minutes : la moyenne par tranche de trois heures et par jour.
+--     boss vaincus par un groupe de la guilde. Sans journal du jeu, la liste de guilde
+--     comparée d'une fois sur l'autre donne aussi les arrivées, départs et changements de rang.
+-- Les heures où la guilde est en ligne ne sont pas relevées (retiré le 28/12/2026, demandé).
 -- Rien n'est envoyé ni écrit dans la discussion. Module Guilde décoché : rien n'est relevé.
 --   ns.GuildJournal(limite)  → les nouvelles, la plus récente d'abord : { t, k, a, b, x, c, first, n }
 --   ns.GuildJournalText(e)   → sa phrase, et la précision dessous
---   ns.GuildActivity()       → { slots = { { from, to, avg } × 8 }, days = { { wday, avg } × 7 }, max, samples, peak }
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Guilde : la table partagée de FORGEVER, Data.lua)
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
@@ -20,7 +19,6 @@ if not GUILD_TABS then return end
 
 local FrEn = ns.FrEn
 local KEEP, SHOWN = 400, 60        -- nouvelles gardées dans la sauvegarde, lignes montrées
-local SAMPLE_EVERY = 600           -- secondes entre deux relevés de présence
 local DIFF_EVERY = 20              -- secondes entre deux comparaisons de la liste
 local function maxLevel() return (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60 end
 local function now() return (time and time()) or 0 end
@@ -28,7 +26,11 @@ local function store()
   local d = ns:GuildDB()
   if not d then return nil end
   d.journal = type(d.journal) == "table" and d.journal or {}
-  d.activity = type(d.activity) == "table" and d.activity or {}
+  -- (relevés de présence et record en ligne d'une version d'essai : effacés de la sauvegarde)
+  if d.activity ~= nil or d.peak ~= nil then
+    d.activity, d.peak = nil, nil
+    for i = #d.journal, 1, -1 do if d.journal[i].k == "record" then table.remove(d.journal, i) end end
+  end
   return d
 end
 local function add(d, e)
@@ -42,7 +44,7 @@ end
 ---------------------------------------------------------------------------
 -- La liste de guilde comparée à la dernière vue : seulement quand le jeu a donné tous les membres. Un quart de la
 -- guilde qui « disparaît » d'un coup est d'abord pris pour une liste incomplète : cru à la troisième lecture de suite.
-local lastDiff, lastSample, doubt = -1e9, -1e9, 0
+local lastDiff, doubt = -1e9, 0
 function ns._GuildJournalDiff(force)
   local d = store()
   if not d then return false end
@@ -52,10 +54,8 @@ function ns._GuildJournalDiff(force)
   local roster = ns:GuildRoster()
   if not (ns.GuildRosterComplete() and next(roster)) then return false end
   local snap, top = d.snap, maxLevel()
-  local total, online, fresh = 0, 0, {}
+  local fresh = {}
   for name, r in pairs(roster) do
-    total = total + 1
-    if r.online then online = online + 1 end
     fresh[name] = { l = tonumber(r.level) or 0, r = tonumber(r.rankIndex) or 99, c = r.class, n = r.rank }
   end
   if type(snap) == "table" then
@@ -79,28 +79,6 @@ function ns._GuildJournalDiff(force)
     end
   end
   d.snap = fresh
-  -- Présence en ligne : un relevé toutes les dix minutes, rangé par heure de la semaine
-  if force == "sample" or t - lastSample >= SAMPLE_EVERY then
-    lastSample = t
-    local w = date and date("*t", now())
-    if type(w) == "table" and ns.isNum(w.wday) and ns.isNum(w.hour) then
-      local k = (w.wday - 1) * 24 + w.hour
-      local a = d.activity[k]
-      if type(a) ~= "table" then a = { n = 0, s = 0 }; d.activity[k] = a end
-      a.n, a.s = a.n + 1, a.s + online
-    end
-    -- Le record : noté dès qu'il est battu (le tout premier relevé le pose sans l'annoncer)
-    local p = d.peak
-    if type(p) ~= "table" then d.peak = { n = online, t = now() }
-    elseif online > (tonumber(p.n) or 0) then
-      d.peak = { n = online, t = now() }
-      -- (une seule ligne de record dans le journal : la nouvelle remplace l'ancienne)
-      if online >= 5 then
-        for i = #d.journal, 1, -1 do if d.journal[i].k == "record" then table.remove(d.journal, i) end end
-        add(d, { k = "record", x = online })
-      end
-    end
-  end
   return true
 end
 
@@ -203,7 +181,6 @@ local LOOK = {
   down = { "Interface\\Icons\\Spell_ChargeNegative", { 0.7, 0.7, 0.74 } },
   ding = { "Interface\\Icons\\Spell_Holy_SurgeOfLight", { 1, 0.82, 0.3 } },
   kill = { "Interface\\Icons\\INV_Misc_Head_Dragon_01", { 1, 0.6, 0.25 } },
-  record = { "Interface\\Icons\\Achievement_GuildPerk_MassResurrection", { 0.5, 0.8, 1 } },
 }
 function ns.GuildJournalText(e)
   local who = ns.ShortName(e.a or "")
@@ -220,80 +197,21 @@ function ns.GuildJournalText(e)
   elseif k == "kill" then
     local sub = string.format(FrEn("%d de la guilde sur %d", "%d from the guild out of %d"), e.n or 0, e.of or 0) .. (ns.isStr(e.zone) and e.zone ~= "" and (" · " .. e.zone) or "")
     return string.format(e.first and FrEn("Première victoire : %s", "First kill: %s") or FrEn("%s vaincu", "%s defeated"), e.a or "?"), sub
-  elseif k == "record" then return string.format(FrEn("Record : %d membres en ligne", "Record: %d members online"), tonumber(e.x) or 0) end
+  end
   return who
-end
-
----------------------------------------------------------------------------
--- Présence en ligne
----------------------------------------------------------------------------
-function ns.GuildActivity()
-  local d = store()
-  local A = { slots = {}, days = {}, max = 0, samples = 0, peak = d and type(d.peak) == "table" and d.peak or nil }
-  local act = d and d.activity or {}
-  local function avg(pick)
-    local n, s = 0, 0
-    for k, a in pairs(act) do
-      if type(a) == "table" and ns.isNum(k) and pick(math.floor(k / 24) + 1, k % 24) then n, s = n + (tonumber(a.n) or 0), s + (tonumber(a.s) or 0) end
-    end
-    return n > 0 and s / n or nil, n
-  end
-  for i = 0, 7 do
-    local v, n = avg(function(_, h) return h >= i * 3 and h < i * 3 + 3 end)
-    A.slots[i + 1] = { from = i * 3, to = i * 3 + 3, avg = v, n = n }
-    A.samples = A.samples + n
-    if v and v > A.max then A.max = v end
-  end
-  -- (lundi d'abord : date("*t").wday compte 1 = dimanche)
-  for _, wd in ipairs({ 2, 3, 4, 5, 6, 7, 1 }) do
-    local v, n = avg(function(day) return day == wd end)
-    A.days[#A.days + 1] = { wday = wd, avg = v, n = n }
-  end
-  return A
 end
 
 ---------------------------------------------------------------------------
 -- La page
 ---------------------------------------------------------------------------
-local DAY = { { "dimanche", "Sunday" }, { "lundi", "Monday" }, { "mardi", "Tuesday" }, { "mercredi", "Wednesday" }, { "jeudi", "Thursday" }, { "vendredi", "Friday" }, { "samedi", "Saturday" } }
 GUILD_TABS.journal = function()
   ns._GuildJournalAsk()
   ns._GuildJournalDiff()
   local news, has = ns.GuildJournal(SHOWN)
-  local A = ns.GuildActivity()
   local roster = ns:GuildRoster()
   local list = {}
-  hub.pageSub:SetText(FrEn("Ce qui s'est passé dans la guilde, et les heures où elle est en ligne. Rien n'est envoyé d'ici.",
-    "What happened in the guild, and the hours it is online. Nothing is sent from here."))
+  hub.pageSub:SetText(FrEn("Ce qui s'est passé dans la guilde. Rien n'est envoyé d'ici.", "What happened in the guild. Nothing is sent from here."))
 
-  -- 1. Quand la guilde est en ligne
-  list[#list + 1] = { header = FrEn("Quand la guilde est en ligne", "When the guild is online") }
-  if A.samples < 6 then
-    list[#list + 1] = { title = FrEn("Encore trop peu de relevés", "Not enough readings yet"), quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-      sub = FrEn("Ton addon note la présence toutes les dix minutes pendant que tu joues : reviens dans quelques jours.",
-        "Your addon notes who is online every ten minutes while you play: come back in a few days.") }
-  else
-    local best
-    for _, s in ipairs(A.slots) do if s.avg and (not best or s.avg > best.avg) then best = s end end
-    for _, s in ipairs(A.slots) do
-      list[#list + 1] = { key = "jr:slot:" .. s.from, rawTitle = true, title = string.format(FrEn("%d h à %d h", "%d:00 to %d:00"), s.from, s.to), quality = 1,
-        icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = s == best and ("|cff40ff40" .. FrEn("Le meilleur moment", "The best time") .. "|r") or (not s.avg and FrEn("Pas encore relevé", "No reading yet") or nil),
-        right = s.avg and string.format("%.1f", s.avg) or "–", right2 = s.avg and FrEn("en ligne en moyenne", "online on average") or nil,
-        pct = s.avg and A.max > 0 and s.avg / A.max * 100 or 0 }
-    end
-    local bestDay
-    for _, x in ipairs(A.days) do if x.avg and (not bestDay or x.avg > bestDay.avg) then bestDay = x end end
-    if bestDay then
-      list[#list + 1] = { key = "jr:day", rawTitle = true, title = string.format(FrEn("Le jour le plus actif : %s", "Busiest day: %s"), FrEn(DAY[bestDay.wday][1], DAY[bestDay.wday][2])),
-        quality = 2, icon = "Interface\\Icons\\INV_Misc_Note_01", right = string.format("%.1f", bestDay.avg), right2 = FrEn("en ligne en moyenne", "online on average"),
-        sub = A.peak and string.format(FrEn("Record : %d en ligne", "Record: %d online"), tonumber(A.peak.n) or 0) or nil }
-    end
-    list[#list + 1] = { title = FrEn("D'après ce que ton addon a vu pendant que tu jouais", "From what your addon saw while you were playing"), quality = 0,
-      icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = string.format(FrEn("%d relevés", "%d readings"), A.samples) }
-  end
-
-  -- 2. Les nouvelles
   list[#list + 1] = { header = FrEn("Dernières nouvelles", "Latest news"), count = #news }
   if #news == 0 then
     list[#list + 1] = { title = FrEn("Rien pour l'instant", "Nothing yet"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02",
@@ -302,7 +220,7 @@ GUILD_TABS.journal = function()
   for i, e in ipairs(news) do
     local look = LOOK[e.k] or LOOK.join
     local title, sub = ns.GuildJournalText(e)
-    local member = e.k ~= "kill" and e.k ~= "record" and e.a or nil
+    local member = e.k ~= "kill" and e.a or nil
     local full = member and (roster[member] and member or (roster[ns.GuildFullName(member) or ""] and ns.GuildFullName(member))) or nil
     list[#list + 1] = { key = "jr:" .. i, rawTitle = true, title = title, titleColor = (e.k == "ding" or e.k == "join") and e.c and classColor(e.c) or nil,
       icon = (member and e.c and classIcon(e.c)) or look[1], quality = 1, sub = sub, right = ago(e.t), color = look[2],
