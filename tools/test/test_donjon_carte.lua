@@ -17,7 +17,9 @@ for zid, c in pairs(ns.DONJON_CARTES) do
   if not p or #p.tiles + #p.ground == 0 then bad[#bad + 1] = zid .. " plan vide" else
     local has = {}
     for _, g in ipairs(ns:InstanceContent(zid)) do if g.kind == "boss" then has[g.npc] = true end end
-    if #p.boss == 0 then bad[#bad + 1] = zid .. " sans boss" end
+    -- (les cinq donjons propres à Forever tirés des fichiers du jeu : aucune source ne donne la place de leurs boss)
+    local NEW = { [16550] = true, [16554] = true, [16620] = true, [16667] = true, [16842] = true }
+    if (#p.boss == 0) ~= (NEW[zid] == true) then bad[#bad + 1] = zid .. " sans boss" end
     for _, b in ipairs(p.boss) do
       if not has[b[1]] then bad[#bad + 1] = zid .. " boss " .. b[1] .. " inconnu" end
       if b[2] < p.b[1] or b[2] > p.b[3] or b[3] < p.b[2] or b[3] > p.b[4] then bad[#bad + 1] = zid .. " boss " .. b[1] .. " hors du plan" end
@@ -26,7 +28,19 @@ for zid, c in pairs(ns.DONJON_CARTES) do
     if p.mask then files["Interface\\AddOns\\FORGEVER\\Media\\Cartes\\" .. p.mask[1]] = true end
   end
 end
-check("32 donjons et raids ont leur plan, boss connus et dans le cadre", n == 32 and #bad == 0, n .. " · " .. table.concat(bad, " ; "))
+check("38 donjons et raids ont leur plan, boss connus et dans le cadre", n == 38 and #bad == 0, n .. " · " .. table.concat(bad, " ; "))
+-- (28/12/2026, « ça doit être 100 % ») tout donjon ou raid ouvert aujourd'hui a son plan
+local noPlan = {}
+for _, x in ipairs(ns:InstanceList()) do if ns:InstanceOpen(x.zid) and not ns.DungeonPlan(x.zid) then noPlan[#noPlan + 1] = x.zid end end
+check("chaque donjon ou raid ouvert a son plan", #noPlan == 0, table.concat(noPlan, " "))
+-- Boss placés d'après le serveur : les Mortemines et Zul'Farrak au complet, les Profondeurs de Brassenoire avec leur entrée
+local function placed(zid) local c, t = 0, 0; local at = {} for _, b in ipairs(ns.DungeonPlan(zid).boss) do at[b[1]] = true end
+  for _, g in ipairs(ns:InstanceContent(zid)) do if g.kind == "boss" and g.npc > 0 then t = t + 1; if at[g.npc] then c = c + 1 end end end return c, t end
+for _, zid in ipairs({ 1581, 1176, 719, 209, 717, 1337, 2100 }) do local c, t = placed(zid); check("donjon " .. zid .. " : tous ses boss sont placés", c == t and t > 0, c .. "/" .. t) end
+local bfd = ns.DungeonPlan(719)
+check("Profondeurs de Brassenoire : plan fait des images du jeu, entrée connue", #bfd.tiles >= 40 and bfd.e ~= nil and #bfd.ground == 0)
+local kd = ns.DungeonPlan(16842)
+check("Bastion Krol'dok : plan fait du terrain du jeu, sans masque", #kd.ground == 12 and kd.sol == true and kd.mask == nil and #kd.tiles == 0)
 local lost = {}
 for f in pairs(files) do
   local path = f:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")
@@ -95,7 +109,11 @@ ns.db.boss3d, ns.db.instMap = nil, nil
 -- Donjon suivant : autre plan ; donjon sans plan : pas d'onglet, les boss à la place
 hub.instSel, hub.instTab = 2437, "map"; ns:ShowHub("instances")
 check("Gouffre de Ragefeu : ses 4 boss seulement", (function() local c = 0 for _ in pairs(shown()) do c = c + 1 end return c == 4 end)())
-hub.instSel, hub.instTab = 719, "map"; ns:ShowHub("instances")
-check("donjon sans plan : ses boss, sans carte", hub.instTab == "boss" and not m:IsShown() and ns.DungeonPlan(719) == nil)
+hub.instSel, hub.instTab = 16842, "map"; ns:ShowHub("instances")
+local grounds = 0
+for _, r in ipairs(m.tex) do if r.t._shown then grounds = grounds + 1 end end
+check("Bastion Krol'dok : ses 12 carrés de terrain dessinés, les boss sans place annoncés", m:IsShown() and grounds == 12 and #m.far >= 5 and next(shown()) == nil, grounds .. " " .. #m.far)
+hub.instSel, hub.instTab = 2717, "map"; ns:ShowHub("instances")
+check("raid sans plan : ses boss, sans carte", hub.instTab == "boss" and not m:IsShown() and ns.DungeonPlan(2717) == nil)
 for zid in pairs(ns.DONJON_CARTES) do hub.instSel, hub.instTab = zid, "map"; local ok, e = pcall(ns.ShowHub, ns, "instances"); if not ok then check("carte de " .. zid, false, e) end end
 print(fails == 0 and "CARTE DES DONJONS OK" or ("ÉCHEC : " .. fails)); if fails > 0 then os.exit(1) end

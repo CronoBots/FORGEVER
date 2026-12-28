@@ -296,6 +296,11 @@ Copyright (c) 2026 Vincent (CronoBots).
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Sommet d'Hyjal et
   Profondeurs des Saisons : plans du même addon, place des boss d'après Forever Dungeon Routes de Checkov23, licence GPL-3.0.
   Les images des salles sont celles de la mini-carte du jeu. Généré par tools/gen_donjon_cartes.lua.
+  Boss que ces plans ne placent pas : place réelle sur le serveur d'après [cMaNGOS classic-db](https://github.com/cmangos/classic-db),
+  licence GPL-3.0 (tools/gen_boss_places.py). Profondeurs de Brassenoire, Cité engloutie, Repaire des Noiregueules, prison
+  d'Alcaz, Terrasse du Façonneur et Bastion Krol'dok : plans calculés pour FORGEVER à partir des fichiers du jeu lui-même
+  (tables et fichiers du client WoW Forever lus sur wago.tools, tools/gen_donjon_plans_jeu.py), entrée des Profondeurs de
+  Brassenoire d'après cMaNGOS classic-db.
 - **Gear Score (GearScore.lua)** : formule et nombres (poids des emplacements, tables par qualité, règles du chasseur et des
   deux armes à deux mains) du module GearScore de [TacoTip](https://github.com/kebabstorm/TacoTip) de kebabstorm, licence
   MIT (texte ci-dessous), d'après GearScoreLite de Mirrikat45 ; code écrit pour FORGEVER.

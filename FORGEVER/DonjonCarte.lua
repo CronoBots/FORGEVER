@@ -275,7 +275,10 @@ local function drawPlan(m, plan)
     t:Show()
   end
   local dim = #plan.tiles > 0 and not plan.sol and 0.6 or 1
-  if mask and plan.mask then -- (sans masque, le terrain couvrirait tout d'un carré)
+  if plan.sol and not plan.mask then
+    -- Donjon fait de terrain, sans masque (plans tirés des fichiers du jeu) : ses carrés entiers, le cadre choisit la vue
+    for _, x in ipairs(plan.ground) do put(x, "BACKGROUND", 0, 1, false) end
+  elseif mask and plan.mask then -- (sans masque, le terrain couvrirait tout d'un carré)
     for _, x in ipairs(plan.ground) do put(x, "BACKGROUND", 0, dim, true) end
     for _, x in ipairs(plan.art) do put(x, "BACKGROUND", 1, 1, true) end
   end
