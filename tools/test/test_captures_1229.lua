@@ -52,6 +52,27 @@ local gmap = src("FORGEVER_Guilde/HubGuildeMap.lua")
 check("carte de guilde : fond sombre sous les noms", gmap:find("d.labelBg:SetColorTexture(0.03, 0.04, 0.08, 0.72)", 1, true) ~= nil
   and select(2, gmap:gsub("labelBg:Hide%(%)", "")) == 2 and gmap:find("d.label:Show(); d.labelBg:Show()", 1, true) ~= nil)
 
+-- Tableau BiS : jamais deux fois le même nom dans un emplacement (toutes les spés, les trois listes)
+do
+  local twice
+  for key in pairs(ns.PROFILES) do
+    for _, mode in ipairs({ "pre", "raid", "pvp" }) do
+      local ok, b = pcall(ns.BisBoard, key, mode)
+      if ok and type(b) == "table" then
+        for _, r in ipairs(b.rows or {}) do
+          local seen = {}
+          for _, e in ipairs(r.items or {}) do
+            local n = ns.ITEMS_NAME[e.id]
+            if n and seen[n] then twice = twice or (key .. " " .. mode .. " " .. tostring(r.slot) .. " : " .. n) end
+            if n then seen[n] = true end
+          end
+        end
+      end
+    end
+  end
+  check("bis : un nom n'occupe qu'une case par emplacement", twice == nil, twice)
+end
+
 -- Les traductions des nouveaux textes
 local loc = src("FORGEVER/Locale.lua")
 for _, t in ipairs({ "points qui restent", "points en trop" }) do

@@ -337,6 +337,17 @@ function ns.BisBoard(key, list)
   compareHands(b, p, list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w)
   relicFromSet(b, key, fac, today)
   hunterRows(b)
+  -- (capture du 29/12/2026 : « Manchettes de dryade » en 2e et en 3e choix — la même récompense à trois niveaux de
+  -- réputation, trois objets du même nom ; un nom n'occupe qu'une case, la première, la mieux classée)
+  for _, r in ipairs(b.rows or {}) do
+    local seenName = {}
+    for i = 1, #r.items do
+      local e = r.items[i]
+      local n = e and ns.ITEMS_NAME and ns.ITEMS_NAME[e.id]
+      if n and seenName[n] then r.items[i] = false elseif n then seenName[n] = true end
+    end
+    for i = #r.items, 1, -1 do if r.items[i] == false then table.remove(r.items, i) end end
+  end
   -- (une seule liste gardée par spé et par choix : la table ne grossit pas au fil des jours)
   for k in pairs(cache) do if k:sub(1, #key + #list + 2) == key .. "#" .. list .. "#" then cache[k] = nil end end
   cache[sig] = b
