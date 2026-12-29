@@ -2358,7 +2358,7 @@ PAGE_FUNCS.attune = function()
       elseif not nx then sub = "Toutes les étapes sont faites" .. (manual == false and " · décoché à la main" or "")
       elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. ns.AttStepName(nx.step) .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
       else
-        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", ns.AttStepName(nx.step), nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
+        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", ns.AttStepName(nx.step), nx.step.z, nx.state == "log" and (nx.ready and " · |cff4dff66objectif accompli, à rendre|r" or " · |cff4dff66dans ton journal|r") or "")
       end
       if a.set and doneSteps == 0 and (UnitLevel("player") or 60) < 58 then sub = "Dès le niveau 58, avec les brassards de ton set de donjon" end
       -- Pas encore le niveau de l'étape suivante (celui de sa quête, sinon celui de son donjon)
@@ -2395,7 +2395,7 @@ PAGE_FUNCS.attune = function()
           local st = x.step
           local isNext = i == p.next
           local needs = a.set and x.state ~= "done" and ns.SetStepNeeds(st) or nil
-          local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and "|cffffd100Dans ton journal|r"
+          local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and (x.ready and "|cff4dff66Objectif accompli : à rendre|r" or "|cffffd100Dans ton journal|r")
             or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
           -- Départ et rendu de la quête (repères), son niveau et son objectif (HarmonisationsData.lua, d'après QuestieDB)
           local aq = ns.AttuneQuest(st)

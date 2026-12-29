@@ -28,6 +28,7 @@
 - **Bags: library books go with quest items.** They were filed under Crafting.
 - **Sales on their way, on the game's mail icon.** Setting to tick (Tooltips). Hover the letter near the minimap: your sales, their amount and the total. Amounts no longer show a "≈".
 - **Map: icons no longer vanish.** On the one-piece world map, every visible zone keeps its rares, chests and landmarks, not only the one in the centre.
+- **Attunements: followed live.** A quest whose objective is done says "turn it in", and the page updates as soon as your quest log changes.
 - **Gear: the "BiS by slot" page shows the same picks as the BiS tab, the guides' ones.** No more items added from stats, in the BiS tab either.
 - **Tooltips: the wishlist star now shows properly.**
 - **The window adapts when the screen size changes.**

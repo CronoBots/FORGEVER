@@ -806,6 +806,25 @@ local function questInLog(id)
   return false
 end
 
+-- Quête du journal dont les objectifs sont accomplis : il ne reste qu'à la rendre (29/12/2026, capture : « ne suit pas
+-- l'évolution en direct ? j'ai déjà tué Clairvoyant mais pas encore ramené la quête » ; l'étape disait « Dans ton journal »)
+local function questReady(id)
+  local Q = C_QuestLog
+  for _, fn in ipairs({ Q and Q.ReadyForTurnIn or false, Q and Q.IsComplete or false }) do
+    if fn then
+      local ok, v = pcall(fn, id)
+      if ok and v == true then return true end
+    end
+  end
+  return false
+end
+-- Le journal de quêtes bouge : la page des harmonisations suit, si elle est affichée
+do
+  local w = CreateFrame("Frame")
+  for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do pcall(w.RegisterEvent, w, e) end
+  w:SetScript("OnEvent", function() if ns.RefreshHubSoon then ns:RefreshHubSoon("attune") end end)
+end
+
 -- Étapes de la chaîne pour la faction du joueur (nil : accès sans chaîne de quêtes, clé ramassée en jeu)
 function ns:AttuneSteps(a)
   local s = a.steps
@@ -822,7 +841,8 @@ function ns.AttStepName(st)
   return ns.QuestTitle and ns.QuestTitle(st.q[1], st.en) or st.en or ("Quête n° " .. tostring(st.q[1]))
 end
 
--- Progression du joueur dans un accès : { done, reached, total, steps = { { step, state = "done"|"log"|"todo" } }, next }
+-- Progression du joueur dans un accès : { done, reached, total, steps = { { step, state = "done"|"log"|"todo", ready } }, next }
+-- (ready : étape du journal dont les objectifs sont accomplis, à rendre)
 -- « reached » : dernière étape terminée (les étapes d'avant comptent comme faites, sauf celles à faire dans
 -- n'importe quel ordre, qui ne comptent que si elles sont terminées)
 function ns:AttuneProgress(a)
@@ -843,7 +863,9 @@ function ns:AttuneProgress(a)
   local res = { reached = reached, total = #steps, steps = {} }
   for i, st in ipairs(steps) do
     local state = (doneFlags[i] or (i < reached and not st.par and not st.opt)) and "done" or (stepInLog(st) and "log" or "todo")
-    res.steps[i] = { step = st, state = state }
+    local ready = false
+    if state == "log" then for _, id in ipairs(st.q or {}) do if questInLog(id) and questReady(id) then ready = true end end end
+    res.steps[i] = { step = st, state = state, ready = ready }
     if state ~= "done" and not st.opt and not res.next then res.next = i end
   end
   local done = #steps > 0 and res.next == nil

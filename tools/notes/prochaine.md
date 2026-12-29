@@ -28,6 +28,7 @@
 - **Sacs : les livres de bibliothèque avec les quêtes.** Ils étaient rangés dans Artisanat.
 - **Ventes en route sur la lettre du jeu.** Réglage à cocher (Infobulles). Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme. Les montants s'affichent sans « ≈ ».
 - **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
+- **Harmonisations : suivies en direct.** Une quête dont l'objectif est accompli est dite « à rendre », et la page se met à jour dès que ton journal change.
 - **Équipement : la page « BiS par emplacement » montre les mêmes choix que l'onglet BiS, ceux des guides.** Plus aucun objet ajouté d'après les stats, dans l'onglet BiS non plus.
 - **Infobulles : l'étoile de ta liste de souhaits s'affiche bien.**
 - **La fenêtre s'adapte quand la taille de l'écran change.**

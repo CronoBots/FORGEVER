@@ -211,6 +211,35 @@ print("   " .. tostring(attRow and attRow.sub._text))
 -- (avant l'ouverture des raids, la ligne commence par « Ouvre le 10/12 · toi : … » ; depuis le 10/12/2026 à 0 h 01,
 -- heure de Paris, « Toi : … » vient en tête, avec sa majuscule)
 check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:lower():find("toi : 9/14", 1, true) ~= nil)
+-- 29/12/2026, capture : « ne suit pas l'évolution en direct ? j'ai déjà tué Clairvoyant mais pas encore ramené la
+-- quête » : l'étape du journal dont l'objectif est accompli est dite « à rendre », et la page suit le journal
+do
+  local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function stepSub()
+    for _, r in ipairs(WFOHubFrame.rows) do
+      if r._shown and r.data and clean(r.name._text):find("L'épreuve des crânes, Clairvoyant", 1, true) and not (r.data.key or ""):find("^att:ony$") then return clean(r.sub._text) end
+    end
+  end
+  local function step() for _, x in ipairs(ns:AttuneProgress(att("ony")).steps) do if x.state == "log" then return x end end end
+  WFOHubFrame.attOpen.ony = true
+  ns:ShowHub("attune")
+  check("quête prise, objectif pas encore fait : « Dans ton journal »", step() and step().ready == false and (stepSub() or ""):find("Dans ton journal", 1, true) ~= nil)
+  local ready = false
+  C_QuestLog.IsComplete = function(id) return id == 6582 and ready end
+  C_QuestLog.ReadyForTurnIn = function() error("absent") end
+  ready = true
+  local draws, keepRefresh = 0, ns.RefreshHub
+  ns.RefreshHub = function(self, ...) draws = draws + 1; return keepRefresh(self, ...) end
+  FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  check("le journal change : la page est redessinée toute seule", draws >= 1)
+  check("objectif accompli : l'étape dit « à rendre »", step() and step().ready == true and (stepSub() or ""):find("Objectif accompli : à rendre", 1, true) ~= nil, stepSub())
+  ns:ShowHub("gear"); draws = 0
+  FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  check("autre page affichée : rien n'est redessiné", draws == 0)
+  ns.RefreshHub = keepRefresh
+  C_QuestLog.IsComplete = function() return false end
+  check("objectif plus accompli : « Dans ton journal » revient", step() and step().ready == false)
+end
 -- Quête rendue : l'étape avance et la fiche est republiée
 DONE[6582] = true; INLOG[6582] = nil
 SENT = {}
