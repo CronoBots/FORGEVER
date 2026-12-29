@@ -64,7 +64,7 @@ r.sales = nil
 FireEvent("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère de Serre cruelle."); RunTimers(); ns:NoteOwnedAuctions()
 o = ns:SalesPending(); check("message puis liste : une seule vente, avec son montant", #o.list == 1 and o.list[1].name == "Serre cruelle" and o.coming == 19100, #o.list .. " / " .. o.coming)
 local L = {}; local tt = { AddLine = function(_, a) L[#L + 1] = tostring(a) end, AddDoubleLine = function(_, a, b) L[#L + 1] = a .. " = " .. b end }
-ns.SalesTip(tt); check("infobulle : objet, montant, minutes", table.concat(L, "\n"):find("Serre cruelle = .*10 min") ~= nil, table.concat(L, " / "))
+ns.SalesTip(tt); check("infobulle : objet, minutes, puis le montant seul à droite", table.concat(L, "\n"):find("Serre cruelle .*10 min|r = 1|T") ~= nil and not table.concat(L, "\n"):find("= .*min"), table.concat(L, " / "))
 -- Mise en vente depuis la fenêtre du jeu, hôtel des ventes refermé aussitôt : la vente a son montant
 do
   hooksecurefunc = function(t, k, f) local old = t[k]; t[k] = function(...) local x = old(...); f(...); return x end end

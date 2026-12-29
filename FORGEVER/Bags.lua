@@ -407,8 +407,9 @@ function ns.SalesTip(tt, o)
   ns.TrAdd(tt, "Ventes en route", 1, 0.82, 0)
   for i, s in ipairs(o.list) do
     if i > 12 then ns.TrAdd(tt, "…", 0.7, 0.7, 0.7); break end
-    tt:AddDoubleLine((s.name or "?") .. ((s.n or 1) > 1 and " ×" .. s.n or ""), (s.amount and ns.MoneyText(s.amount) or ns.Tr("montant inconnu"))
-      .. "  |cff9d9d9d" .. math.max(1, math.ceil((s.eta - time()) / 60)) .. " min|r", 1, 1, 1, 1, 1, 1)
+    -- (29/12/2026, « le montant toujours à droite et les minutes avant ») le montant au bord droit, aligné sur le total
+    tt:AddDoubleLine((s.name or "?") .. ((s.n or 1) > 1 and " ×" .. s.n or "") .. "  |cff9d9d9d" .. math.max(1, math.ceil((s.eta - time()) / 60)) .. " min|r",
+      s.amount and ns.MoneyText(s.amount) or ns.Tr("montant inconnu"), 1, 1, 1, 1, 1, 1)
   end
   -- (29/12/2026, « j'aimerais que la somme et les ventes soient affichées ») la somme, dès qu'il y a plusieurs ventes
   if #o.list > 1 and o.coming > 0 then tt:AddDoubleLine(ns.Tr("Total"), ns.MoneyText(o.coming), 1, 0.82, 0, 1, 1, 1) end
