@@ -418,7 +418,52 @@ end
 -- les marques des champs de bataille qui m'attendent dans la boîte ? »). Loin de la boîte, le jeu ne donne que le nom
 -- des trois derniers expéditeurs : un maître de guerre n'envoie que les marques de son champ de bataille (leur nombre
 -- reste inconnu) ; le reste est ce qui était encore dans la boîte à ta dernière visite (ScanMail). Rend vrai s'il a écrit.
-local BATTLE = { { "arathi", 20559 }, { "chanteguerre", 20558 }, { "warsong", 20558 }, { "alterac", 20560 } }
+local BATTLE = { { "arathi", 20559 }, { "chanteguerre", 20558 }, { "warsong", 20558 }, { "alterac", 20560 }, { "sombrelance", 274895 }, { "darkspear", 274895 } }
+-- Leur nombre (29/12/2026, « pas le nombre de marques pour chaque ? ») : le jeu ne le dit pas loin de la boîte, alors il
+-- est compté à la fin de chaque partie. Une partie donne 3 marques au vainqueur, 1 au perdant ; celles qui n'arrivent pas
+-- dans les sacs (sacs pleins, maximum atteint) partent au courrier. Compté pour ce personnage (r.mailWait), remis à zéro
+-- à l'ouverture de la boîte, où le vrai contenu est relu (ScanMail).
+local MARK_OF = { [489] = 20558, [2996] = 20558, [529] = 20559, [30] = 20560, [2997] = 274895 } -- (numéro d'instance)
+local IS_MARK = { [20558] = true, [20559] = true, [20560] = true, [274895] = true }
+local match -- { id = marque, base = dans les sacs en entrant, done }
+local function markCount(id)
+  local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+  local ok, n = pcall(fn or function() end, id)
+  return ok and ns.isNum(n) and n or 0
+end
+local function matchClose()
+  local m = match
+  if not (m and m.won ~= nil and not m.done and ns.db) then return end
+  m.done = true
+  local lost = (m.won and 3 or 1) - math.max(0, markCount(m.id) - m.base)
+  if lost <= 0 then return end
+  local ok, r = pcall(ns.MyInventory, ns)
+  if not (ok and type(r) == "table") then return end
+  r.mailWait = type(r.mailWait) == "table" and r.mailWait or {}
+  r.mailWait[m.id] = (r.mailWait[m.id] or 0) + lost
+end
+ns._MatchClose = matchClose
+do
+  local f = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PVP_MATCH_COMPLETE", "UPDATE_BATTLEFIELD_STATUS" }) do pcall(f.RegisterEvent, f, e) end
+  f:SetScript("OnEvent", function(_, event)
+    local ok, _, kind, _, _, _, _, _, inst = pcall(GetInstanceInfo or function() end)
+    local id = ok and kind == "pvp" and MARK_OF[inst] or nil
+    if event == "PLAYER_ENTERING_WORLD" then
+      matchClose() -- (sorti avant le délai : compté maintenant)
+      match = id and { id = id, base = markCount(id) } or nil
+      return
+    end
+    local m = match
+    if not (m and id == m.id) or m.won ~= nil then return end
+    local okW, w = pcall(GetBattlefieldWinner or function() end)
+    if not (okW and (w == 0 or w == 1)) then return end
+    local okF, fac = pcall(UnitFactionGroup, "player")
+    m.won = okF and ((w == 0 and fac == "Horde") or (w == 1 and fac == "Alliance")) or false
+    -- (les marques arrivent dans les sacs à la fin de la partie : on leur laisse quelques secondes)
+    if C_Timer and C_Timer.After then C_Timer.After(5, matchClose) end
+  end)
+end
 function ns.BattleMailMark(sender)
   if type(sender) ~= "string" then return nil end
   local s = sender:lower()
@@ -432,20 +477,32 @@ function ns.MailItemsTip(tt)
     return ok and type(n) == "string" and n or ("#" .. tostring(id))
   end
   local wrote, marks = false, {}
+  local okR, r = pcall(ns.MyInventory, ns)
+  r = okR and type(r) == "table" and r or {}
+  local inBox, wait = type(r.mail) == "table" and r.mail or {}, type(r.mailWait) == "table" and r.mailWait or {}
+  -- Marques : celles restées dans la boîte, celles comptées en fin de partie, et celles qu'annonce un expéditeur
+  for id in pairs(IS_MARK) do
+    local n = (ns.isNum(inBox[id]) and inBox[id] or 0) + (ns.isNum(wait[id]) and wait[id] or 0)
+    if n > 0 then marks[id] = n end
+  end
   local senders = { pcall(GetLatestThreeSenders or function() end) }
   if senders[1] then
     for i = 2, 4 do
       local id = ns.BattleMailMark(senders[i])
-      if id and not marks[id] then
-        marks[id] = true
-        if not wrote then ns.TrAdd(tt, "Marques à prendre", 1, 0.82, 0); wrote = true end
-        tt:AddDoubleLine(name(id), "|cff9d9d9d" .. ns.Tr("envoyées par le maître de guerre") .. "|r", 1, 1, 1, 1, 1, 1)
-      end
+      if id and not marks[id] then marks[id] = 0 end
     end
   end
-  local okR, r = pcall(ns.MyInventory, ns)
+  local ml = {}
+  for id, n in pairs(marks) do ml[#ml + 1] = { id, n, name(id) } end
+  table.sort(ml, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
+  for _, x in ipairs(ml) do
+    if not wrote then ns.TrAdd(tt, "Marques à prendre", 1, 0.82, 0); wrote = true end
+    -- (nombre inconnu : partie jouée avant ce décompte, ou sur un autre ordinateur)
+    if x[2] > 0 then tt:AddDoubleLine(x[3], "×" .. x[2], 1, 1, 1, 1, 1, 1)
+    else tt:AddDoubleLine(x[3], "|cff9d9d9d" .. ns.Tr("envoyées par le maître de guerre") .. "|r", 1, 1, 1, 1, 1, 1) end
+  end
   local list = {}
-  for id, n in pairs(okR and type(r) == "table" and r.mail or {}) do
+  for id, n in pairs(inBox) do
     if ns.isNum(id) and ns.isNum(n) and n > 0 and not marks[id] then list[#list + 1] = { id, n, name(id) } end
   end
   if #list > 0 then
@@ -570,6 +627,7 @@ function ns:ScanMail()
   end
   local r = self:MyInventory()
   r.mail, r.mailT = items, time()
+  r.mailWait = nil -- (marques comptées en fin de partie : la boîte ouverte dit maintenant le vrai nombre)
 end
 
 -- Pièces jointes du courrier en préparation, gardées jusqu'à l'envoi

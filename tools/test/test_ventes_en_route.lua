@@ -147,7 +147,49 @@ do
     and t3:find("Dans la boîte à ta dernière visite", 1, true) and t3:find("×12", 1, true) and not t3:find("Ventes en route", 1, true) and shown == 1, t3)
   r.mail = { [20559] = 3 }
   lines = {}; hooks[1][2](mail)
-  check("marque déjà annoncée par son expéditeur : pas deux fois", select(2, table.concat(lines, "\n"):gsub("Dans la boîte", "")) == 0, table.concat(lines, " / "))
+  check("marque restée à la boîte : une seule ligne, avec son nombre", select(2, table.concat(lines, "\n"):gsub("Dans la boîte", "")) == 0
+    and table.concat(lines, "\n"):find("×3", 1, true) and not table.concat(lines, "\n"):find("envoyées par", 1, true), table.concat(lines, " / "))
+  -- (29/12/2026, « pas le nombre de marques pour chaque ? ») compté en fin de partie : 3 au vainqueur, 1 au perdant,
+  -- moins celles arrivées dans les sacs
+  do
+    local kI, kW, kF, kC, kC2 = GetInstanceInfo, GetBattlefieldWinner, UnitFactionGroup, GetItemCount, C_Item and C_Item.GetItemCount
+    local bag, winner = 30, nil
+    GetInstanceInfo = function() return "Bassin d'Arathi", "pvp", 1, "", 15, 0, false, 529 end
+    GetBattlefieldWinner = function() return winner end
+    UnitFactionGroup = function() return "Horde" end
+    GetItemCount = function(id) return id == 20559 and bag or 0 end
+    if C_Item then C_Item.GetItemCount = GetItemCount end
+    r.mail, r.mailWait = nil, nil
+    FireEvent("PLAYER_ENTERING_WORLD")
+    FireEvent("UPDATE_BATTLEFIELD_STATUS")
+    check("partie en cours : rien de compté", r.mailWait == nil)
+    winner = 0
+    FireEvent("PVP_MATCH_COMPLETE"); FireEvent("UPDATE_BATTLEFIELD_STATUS")
+    ns._MatchClose(); ns._MatchClose()
+    check("victoire, sacs au maximum : 3 marques au courrier, comptées une fois", r.mailWait and r.mailWait[20559] == 3, r.mailWait and r.mailWait[20559])
+    FireEvent("PLAYER_ENTERING_WORLD"); winner = 1; bag = 30
+    FireEvent("PVP_MATCH_COMPLETE")
+    GetInstanceInfo = function() return "Kalimdor", "none", 1, "", 0, 0, false, 1 end
+    FireEvent("PLAYER_ENTERING_WORLD")
+    check("défaite puis sortie avant le délai : 1 de plus", r.mailWait[20559] == 4, r.mailWait[20559])
+    GetInstanceInfo = function() return "Bassin d'Arathi", "pvp", 1, "", 15, 0, false, 529 end
+    bag = 10; FireEvent("PLAYER_ENTERING_WORLD"); winner = 0; FireEvent("PVP_MATCH_COMPLETE"); bag = 13; ns._MatchClose()
+    check("marques arrivées dans les sacs : rien au courrier", r.mailWait[20559] == 4, r.mailWait[20559])
+    bag = 29; FireEvent("PLAYER_ENTERING_WORLD"); FireEvent("PVP_MATCH_COMPLETE"); bag = 30; ns._MatchClose()
+    check("une seule place dans les sacs : les 2 autres au courrier", r.mailWait[20559] == 6, r.mailWait[20559])
+    GetInstanceInfo = function() return "Kalimdor", "none", 1, "", 0, 0, false, 1 end
+    FireEvent("PLAYER_ENTERING_WORLD")
+    r.mail = { [274895] = 6 }
+    lines = {}; hooks[1][2](mail)
+    local t4 = table.concat(lines, "\n")
+    check("infobulle : le nombre pour chaque marque", t4:find("×6", 1, true) and select(2, t4:gsub("×6", "")) == 2 and not t4:find("envoyées par", 1, true) and not t4:find("Dans la boîte", 1, true), t4)
+    GetInboxNumItems = GetInboxNumItems or function() return 0 end
+    ns:ScanMail()
+    check("boîte ouverte : le décompte repart de zéro (le vrai contenu est relu)", r.mailWait == nil)
+    GetInstanceInfo, GetBattlefieldWinner, UnitFactionGroup, GetItemCount = kI, kW, kF, kC
+    if C_Item then C_Item.GetItemCount = kC2 end
+  end
+  r.mail = { [20559] = 3 }
   local many = {}
   for i = 1, 11 do many[2588 + i] = 1 end
   r.mail = many

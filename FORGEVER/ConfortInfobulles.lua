@@ -50,7 +50,7 @@ do
     local okS, a, b, c = pcall(GetLatestThreeSenders or function() end)
     if okS and ns.BattleMailMark then for _, s in ipairs({ a or false, b or false, c or false }) do if s and ns.BattleMailMark(s) then items = true end end end
     local okR, r = pcall(ns.MyInventory, ns)
-    if okR and type(r) == "table" and type(r.mail) == "table" and next(r.mail) then items = true end
+    if okR and type(r) == "table" and ((type(r.mail) == "table" and next(r.mail)) or (type(r.mailWait) == "table" and next(r.mailWait))) then items = true end
     if not (o or items) then return end
     local tt = GameTooltip
     if not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
