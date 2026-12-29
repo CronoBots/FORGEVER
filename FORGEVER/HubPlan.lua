@@ -255,7 +255,7 @@ function LISTS.bis(slot)
     if #list > 0 then table.insert(list, 1, { header = lo > 1 and ns.FrEn("Les meilleures pièces, niveaux " .. lo .. " à " .. hi, "The best pieces, levels " .. lo .. " to " .. hi) or ns.FrEn("Les meilleures pièces jusqu'au niveau " .. hi, "The best pieces up to level " .. hi) }) end
     return list, "Aucun objet classé avec ces filtres."
   end
-  if own then ok, top = pcall(ns.SlotTop, ns, 5, key) else ok, top = pcall(ns.OtherClassBis, ns, key) end
+  if own then ok, top = pcall(ns.SlotChoices, ns, 5, key) else ok, top = pcall(ns.OtherClassBis, ns, key) end
   for _, g in ipairs(ok and top or {}) do
     local part = {}
     for _, x in ipairs(g.items) do

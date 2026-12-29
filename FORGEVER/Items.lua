@@ -1519,6 +1519,83 @@ function ns:SlotTop(n, key)
   return out
 end
 
+-- Les choix d'un emplacement dans l'ordre de l'onglet BiS (29/12/2026, « pourquoi selon l'onglet les bis ne sont pas les
+-- mêmes ? ») : d'abord ce que citent les guides, dans leur ordre (le tableau de l'onglet BiS s'il est chargé, complément
+-- compris), puis le reste d'après les stats de la spé. Gardé avec le classement de l'emplacement.
+local function choiceOrder(self, g, key)
+  local e = groupList(self, g, key)
+  local mode = self:BisMode()
+  local sig = tostring(ns.valGen) .. (ns.BisBoard and "b" or "")
+  if e.order and e.orderSig == sig then return e end
+  local at = {}
+  for _, x in ipairs(e.list) do at[x.id] = x end
+  local lead, guide = {}, {}
+  local okB, b = false, nil
+  if ns.BisBoard then okB, b = pcall(ns.BisBoard, key, mode) end
+  if okB and type(b) == "table" and type(b.rows) == "table" then
+    for _, r in ipairs(b.rows) do
+      if r.slot == g.key and not r.extra then
+        for _, it in ipairs(r.items or {}) do lead[#lead + 1] = it.id; if b.from ~= "stats" and not it.fill then guide[it.id] = true end end
+      end
+    end
+  else
+    local c = sourceRanking(key, mode)
+    local l = {}
+    for _, v in ipairs(c and c[g.key] or {}) do l[#l + 1] = v end
+    table.sort(l, function(a, c2) if a[5] ~= c2[5] then return a[5] < c2[5] end return a[1] < c2[1] end)
+    for _, v in ipairs(l) do lead[#lead + 1] = v[1]; guide[v[1]] = true end
+  end
+  local order, pos = {}, {}
+  for _, id in ipairs(lead) do
+    if at[id] and not pos[id] then order[#order + 1] = at[id]; pos[id] = #order end
+  end
+  for _, x in ipairs(e.list) do
+    if x.s < 0.05 then break end -- sans intérêt pour cette spé
+    if not pos[x.id] then order[#order + 1] = x; pos[x.id] = #order end
+  end
+  e.order, e.pos, e.guide, e.orderSig = order, pos, guide, sig
+  return e
+end
+-- Même forme que SlotTop ; rank : la place dans cet ordre (anneaux et bijoux : les deux premiers forment la paire) ;
+-- guide : cité par les guides. Dès que les guides traitent la spé, eux seuls comptent (29/12/2026, « il ne faut garder
+-- que celle des guides et non au poids des stats ») : rien d'après les stats, et pas d'emplacement qu'ils ne citent pas.
+-- Une spé sans guide garde le classement d'après ses stats. 2e retour : la spé a des guides.
+function ns:SlotChoices(n, key)
+  n = n or 5
+  key = key or self:GetProfileKey()
+  local es, guides = {}, false
+  for i, g in ipairs(RANK_GROUPS) do
+    es[i] = choiceOrder(self, g, key)
+    if next(es[i].guide) then guides = true end
+  end
+  local out = {}
+  for gi, g in ipairs(RANK_GROUPS) do
+    local e = es[gi]
+    local items = {}
+    for i, x in ipairs(e.order) do
+      if #items >= n then break end
+      local gd = e.guide[x.id] or false
+      if gd or not guides then
+        local pair = PAIRED[g.key] and i <= 2
+        items[#items + 1] = { id = x.id, score = x.s, rank = pair and 1 or i, bis = x.bis, raid = x.raid, pair = pair, guide = gd }
+      end
+    end
+    if #items > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, total = #e.list, items = items } end
+  end
+  return out, guides
+end
+-- Place d'un objet dans cet ordre (nil : pas classé) ; 2e retour : il forme la paire ; 3e : cité par les guides
+function ns:ChoiceRank(link, key)
+  key = key or self:GetProfileKey()
+  local g = groupEntry(self, link, key)
+  if not g then return nil end
+  local e, id = choiceOrder(self, g, key), ns.GetItemID(link) or 0
+  local p = e.pos[id]
+  if not p then return nil end
+  local pair = PAIRED[g.key] and p <= 2
+  return pair and 1 or p, pair or false, e.guide[id] or false
+end
+
 -- Meilleures pièces d'une classe et d'une spé pour une tranche de niveaux sous le maximum (23/12/2026, « Pour un level 30 ? ») :
 -- les listes BiS sont faites pour le niveau 60. { { key, label, list = { { d, s }, … } }, … }, du meilleur au moins bon.
 function ns:LevelTop(class, key, lo, hi)

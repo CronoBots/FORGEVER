@@ -33,12 +33,14 @@ for _, s in ipairs(secs) do
   local top = 0
   for i, r in ipairs(s.rows) do
     if r.name:find("^Voir ") then okNoMore = false end
-    if not r.right:find("^BiS %d+") then okRanks = false; print("   rang : " .. r.right) end
+    -- (29/12/2026 : seuls les choix des guides ont un rang ; une pièce portée qu'ils ne citent pas est « hors guides »)
+    local out = r.sub:find("[Tt]a pièce portée") and r.right == "hors guides"
+    if not (r.right:find("^BiS %d+") or out) then okRanks = false; print("   rang : " .. r.right) end
     if r.sub:find("[Tt]a pièce portée") then
       wornBelow = wornBelow + 1
       if i <= top then okMax = false end
       local n = tonumber(r.right:match("^BiS (%d+)"))
-      if not n or n <= 5 then okMax = false; print("   pièce portée ajoutée alors qu'elle est BiS " .. tostring(n)) end
+      if not out and (not n or n <= 5) then okMax = false; print("   pièce portée ajoutée alors qu'elle est BiS " .. tostring(n)) end
     else
       top = top + 1
       if r.sub:find("porté", 1, true) then worn = worn + 1 end

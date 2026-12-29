@@ -192,7 +192,7 @@ function ns:ShowCharacterStudio()
     local f = CreateFrame("Frame", "WFOCharacterStudio", UIParent, "BasicFrameTemplateWithInset")
     studio = f
     f:SetSize(560, 520); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
-    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOCharacterStudio")
     local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

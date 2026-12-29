@@ -344,7 +344,7 @@ local function bisPage()
     or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
     or myLvl < 60 and ns.FrEn("Ce que tu peux porter maintenant : « Mes 3 meilleures ».", "What you can wear now: \"My top 3\".")
     or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
-    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie.")))
+    " (les choix des guides, comme dans l'onglet BiS) ; ta pièce portée dessous si elle n'en fait pas partie.")))
   clearToolbar()
   ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
   whoTool(myClass, key)
@@ -373,8 +373,9 @@ local function bisPage()
   end
   local wish = ns.Wishlist and ns:Wishlist() or {}
   local list = {}
-  local ok, top = pcall(ns.SlotTop, ns, BIS_N, key)
-  if not ok or type(top) ~= "table" then top = {} end
+  -- (29/12/2026 : le même ordre que l'onglet BiS, les choix des guides d'abord)
+  local ok, top, guides = pcall(ns.SlotChoices, ns, BIS_N, key)
+  if not ok or type(top) ~= "table" then top, guides = {}, false end
   local function rankText(r, pair) return "BiS " .. r .. (pair and " (paire)" or "") end
   local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and ns.QTEXT[4] or (r <= BIS_N and ns.QTEXT[3] or { 0.62, 0.62, 0.62 })) end
   for _, g in ipairs(top) do
@@ -398,12 +399,13 @@ local function bisPage()
       for _, l in ipairs(wornBy[g.key] or {}) do
         local id = ns.GetItemID(l)
         if id and not shown[id] then
-          local okR, r, _, _, _, pair = pcall(ns.SlotRank, ns, l, key)
+          local okR, r, pair, cited = pcall(ns.ChoiceRank, ns, l, key)
+          if guides and not (okR and cited) then okR, r = true, false end -- (les guides ne la citent pas : pas de rang)
           local sc = ns:RankScore(l, key)
           local best = g.items[1] and g.items[1].score
           list[#list + 1] = { link = l, id = id,
             sub = "|cff40ff40ta pièce portée|r" .. ((sc and best and best > 0) and string.format("  ·  %.0f %% du BiS 1", sc / best * 100) or ""),
-            right = (okR and r) and rankText(r, pair) or "?", rightColor = (okR and r) and rankColor(r) or nil,
+            right = (okR and r) and rankText(r, pair) or (guides and "hors guides" or "?"), rightColor = (okR and r) and rankColor(r) or nil,
             right2 = sc and string.format("score %.1f", sc) or "" }
         end
       end

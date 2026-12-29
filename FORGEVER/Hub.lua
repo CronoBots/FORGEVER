@@ -4562,6 +4562,24 @@ local function build()
   f.scaleText:SetText(string.format("%d %%", math.floor(sc * 100 + 0.5)))
   if ns.db.hubHeight then HX.applyH(f, HX.fitH(ns.db.hubHeight, sc)) end
   HX.sizers(f)
+  -- (29/12/2026, « certains cadres étaient coupés » chez un ami en diffusion) La taille n'était ajustée à l'écran qu'à la
+  -- première ouverture : résolution, mode fenêtré ou échelle de l'interface changés ensuite, la fenêtre dépassait. Elle
+  -- se refait à chaque ouverture et à chaque changement d'écran, sans toucher au réglage enregistré.
+  local function refit()
+    local s = fit(ns.db.hubScale or 1)
+    local changed = math.abs(s - (tonumber(f:GetScale()) or 1)) > 0.001
+    if changed then f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5))) end
+    if ns.db.hubHeight then
+      local h = math.floor(HX.fitH(ns.db.hubHeight, s) + 0.5)
+      if h ~= H then HX.applyH(f, h); changed = true end
+    end
+    return changed
+  end
+  ns._HubRefit = refit
+  f:HookScript("OnShow", refit)
+  local scr = CreateFrame("Frame")
+  for _, e in ipairs({ "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do pcall(scr.RegisterEvent, scr, e) end
+  scr:SetScript("OnEvent", function() if refit() and f:IsShown() then ns:ShowHub() end end)
   return f
 end
 

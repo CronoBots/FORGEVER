@@ -50,10 +50,15 @@ check("anneau porté : infobulle de l'objet porté (emplacement 11)", log.inv[1]
 check("anneau porté : comparaisons masquées", log.hidden == 2)
 
 -- Ta pièce portée dans le classement (ligne sans lien) : objet porté aussi
-local mask = rows["item:13404"]
-check("ligne « Mask of the Unforgiven » (portée) trouvée", mask ~= nil)
+-- (29/12/2026 : la page ne montre plus que les choix des guides ; la pièce portée qu'ils citent est cherchée parmi eux)
+local mask, maskSlot
+for slot, l in pairs(EQUIPPED) do
+  local r = rows["item:" .. tostring(ns.GetItemID(l))]
+  if r and not r.data.link and not mask then mask, maskSlot = r, slot end
+end
+check("ligne d'une pièce portée citée par les guides (sans lien) trouvée", mask ~= nil)
 hover(mask)
-check("pièce portée sans lien : objet porté (emplacement 1)", log.inv[1] == "player:1" and #log.hyper == 0)
+check("pièce portée sans lien : objet porté (son emplacement)", log.inv[1] == "player:" .. tostring(maskSlot) and #log.hyper == 0, tostring(log.inv[1]))
 
 -- Même objet, autre exemplaire : pièce d'un membre (avec son enchantement) ou autre lien → son propre lien
 local saved = julio.data

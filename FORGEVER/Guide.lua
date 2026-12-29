@@ -389,7 +389,7 @@ function ns:ShowGuide(tab)
     f:SetPoint("CENTER", 40, 0)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true) -- au-dessus de la fenêtre principale (même couche) quand on clique dessus
-    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOGuideFrame")
     local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))

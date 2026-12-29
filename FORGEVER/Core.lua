@@ -179,9 +179,19 @@ do
     if set then set(fs, t) else fs:SetText(t) end
   end
   -- Lignes d'infobulle ajoutées par l'addon
-  function ns.TrAdd(tt, t, ...) return tt:AddLine(ns.Tr(t), ...) end
-  function ns.TrAdd2(tt, a, b, ...) return tt:AddDoubleLine(ns.Tr(a), ns.Tr(b), ...) end
-  function ns.TrTip(tt, t, ...) return tt:SetText(ns.Tr(t), ...) end
+  -- (29/12/2026, capture : un carré vide devant « Dans ta liste de souhaits ») La police des infobulles du jeu n'a ni
+  -- étoile, ni coche, ni croix, ni flèche : un dessin du jeu ou un signe simple à la place. Nos pages ont leur police.
+  local GLYPH = { ["★"] = "|TInterface\\Common\\FavoritesIcon:14:14:0:0:64:64:2:38:2:38|t",
+    ["✓"] = "|A:UI-LFG-ReadyMark:14:14|a", ["✗"] = "|A:UI-LFG-DeclineMark:14:14|a",
+    ["→"] = ">", ["←"] = "<", ["►"] = ">", ["●"] = "•" }
+  function ns.TipGlyphs(t)
+    if type(t) ~= "string" or not t:find("\226", 1, true) then return t end
+    return (t:gsub("\226[\128-\191][\128-\191]", GLYPH))
+  end
+  local G = ns.TipGlyphs
+  function ns.TrAdd(tt, t, ...) return tt:AddLine(G(ns.Tr(t)), ...) end
+  function ns.TrAdd2(tt, a, b, ...) return tt:AddDoubleLine(G(ns.Tr(a)), G(ns.Tr(b)), ...) end
+  function ns.TrTip(tt, t, ...) return tt:SetText(G(ns.Tr(t)), ...) end
 end
 
 -- Mot qui n'a pas la même traduction partout (« Armes » : la spé du guerrier, ou un type d'objet) : choisi sur place
