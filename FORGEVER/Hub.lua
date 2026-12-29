@@ -705,6 +705,28 @@ local function fade(owner, layer, sub, dir)
   elseif dir == "left" then t:SetTexCoord(1, 0, 0, 1) end
   return t
 end
+-- Fondu en bas d'une liste qui défile (29/12/2026, captures : la dernière ligne coupée net sur une quarantaine de pages ;
+-- choix « Fondu ») : la liste s'efface vers le fond de la page tant qu'il reste des lignes dessous, et plus du tout une
+-- fois en bas. Ne prend pas la souris : la molette et les clics passent.
+function HX.scrollFade(sf, h)
+  local fr = CreateFrame("Frame", nil, sf:GetParent())
+  fr:SetPoint("BOTTOMLEFT", sf, "BOTTOMLEFT", 0, 0); fr:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", 0, 0); fr:SetHeight(h or 34)
+  pcall(fr.SetFrameLevel, fr, (tonumber(sf:GetFrameLevel()) or 1) + 50)
+  fr.t = fade(fr, "OVERLAY", 0, "up"); fr.t:SetAllPoints()
+  function fr.sync()
+    local range, at = sf:GetVerticalScrollRange(), sf:GetVerticalScroll()
+    fr.more = ns.isNum(range) and ns.isNum(at) and range - at > 2 or false
+    fr:SetShown(fr.more)
+    local c = ns._Tones and ns._Tones().card
+    if c then fr.t:SetVertexColor(c[1], c[2], c[3], 1) end
+  end
+  for _, e in ipairs({ "OnVerticalScroll", "OnScrollRangeChanged", "OnShow" }) do sf:HookScript(e, fr.sync) end
+  fr:Hide()
+  HX.fades = HX.fades or {}
+  HX.fades[#HX.fades + 1] = fr
+  return fr
+end
+ns._ScrollFade = HX.scrollFade
 -- Treillis discret des zones foncées (Media\motif, 128 × 128, répété sans raccord)
 function ns._Motif(owner, layer, sub)
   local t = owner:CreateTexture(nil, layer, nil, sub)
@@ -4537,6 +4559,7 @@ local function build()
   f.list, f.spare = false, {}
   sf:HookScript("OnVerticalScroll", function() ns._DrawRows() end)
   sf:HookScript("OnSizeChanged", function() ns._DrawRows() end)
+  f.scrollFade = HX.scrollFade(sf)
   f.free = text(content, "GameFontHighlight", 13)
   f.free:SetPoint("TOPLEFT", 4, -4)
   f.free:SetWidth(BODY_W - 40)
@@ -4766,6 +4789,7 @@ local function applySkin()
   p.artFade:SetVertexColor(rgb(s.panel))
   p.primary:Restyle(); p.secondary:Restyle(); p.third:Restyle()
   if hub.thumb then if s.flat then hub.thumb:SetVertexColor(rgb(s.muted, 0.45)) else hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end end
+  for _, fr in ipairs(HX.fades or {}) do fr.sync() end -- (le fondu des listes prend la couleur du thème)
   hub.free:SetTextColor(rgb(s.text))
 end
 

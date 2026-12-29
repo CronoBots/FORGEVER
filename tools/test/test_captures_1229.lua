@@ -73,6 +73,23 @@ do
   check("bis : un nom n'occupe qu'une case par emplacement", twice == nil, twice)
 end
 
+-- Fondu en bas des listes (choix « Fondu ») : là tant qu'il reste des lignes dessous, parti une fois en bas
+do
+  ns:ShowHub("upgrades")
+  local hub = WFOHubFrame
+  local fr, sf = hub.scrollFade, hub.scroll
+  check("fondu : posé sur la liste, sans prendre la souris", fr ~= nil and fr.t ~= nil and not (rawget(fr, "_mouse") == true))
+  local kR, kO = rawget(sf, "GetVerticalScrollRange"), rawget(sf, "GetVerticalScroll")
+  local range, at = 400, 0
+  rawset(sf, "GetVerticalScrollRange", function() return range end)
+  rawset(sf, "GetVerticalScroll", function() return at end)
+  fr.sync(); check("liste plus longue que la page : le fondu est là", fr.more == true and fr:IsShown())
+  at = 399; fr.sync(); check("tout en bas : plus de fondu", fr.more == false and not fr:IsShown())
+  range, at = 0, 0; fr.sync(); check("liste courte : pas de fondu", fr.more == false and not fr:IsShown())
+  rawset(sf, "GetVerticalScrollRange", kR); rawset(sf, "GetVerticalScroll", kO)
+  check("fondu : pas d'erreur sans mesure du jeu", pcall(fr.sync))
+end
+
 -- Les traductions des nouveaux textes
 local loc = src("FORGEVER/Locale.lua")
 for _, t in ipairs({ "points qui restent", "points en trop" }) do

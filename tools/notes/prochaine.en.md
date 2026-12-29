@@ -36,3 +36,4 @@
 - **Tooltips: the wishlist star now shows properly.**
 - **The window adapts when the screen size changes.**
 - **Small polish on every page.** From a new set of screenshots: singular wording where needed, cleaner numbers, "New" well placed in the dungeon list, readable headers in achievements, better spaced buttons.
+- **Lists: a fade at the bottom.** While more rows are below, the list fades out softly instead of being cut off.
