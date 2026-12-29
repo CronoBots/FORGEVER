@@ -47,6 +47,11 @@ check("nombre seul : virgule en français", HXdec and HXdec("+42.7") == "+42,7" 
 check("texte plus long ou entier : pas touché", HXdec and HXdec("1.60.1") == "1.60.1" and HXdec("iLvl 60.2") == "iLvl 60.2" and HXdec("+47") == "+47" and HXdec(nil) == nil)
 do local keep = ns.LANG; ns.LANG = "en"; check("anglais : le point reste", HXdec and HXdec("+42.7") == "+42.7"); ns.LANG = keep end
 
+-- Carte de guilde : un fond sombre sous chaque nom, caché avec lui
+local gmap = src("FORGEVER_Guilde/HubGuildeMap.lua")
+check("carte de guilde : fond sombre sous les noms", gmap:find("d.labelBg:SetColorTexture(0.03, 0.04, 0.08, 0.72)", 1, true) ~= nil
+  and select(2, gmap:gsub("labelBg:Hide%(%)", "")) == 2 and gmap:find("d.label:Show(); d.labelBg:Show()", 1, true) ~= nil)
+
 -- Les traductions des nouveaux textes
 local loc = src("FORGEVER/Locale.lua")
 for _, t in ipairs({ "points qui restent", "points en trop" }) do

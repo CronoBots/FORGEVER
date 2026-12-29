@@ -249,7 +249,11 @@ local function drawDots(f, mapID)
     if not d then
       d = ns.GuildMapDot(f.pins, DOT); d.openSheet = true
       d:SetScript("OnClick", function(self) if self.member then GameTooltip:Hide(); openSheet(self.member.name) end end)
-      d.label = text(f.pins, "GameFontHighlightSmall", 10); d.label:SetWordWrap(false)
+      d.label = text(f.pins, "GameFontHighlightSmall", 11, "medium"); d.label:SetWordWrap(false)
+      -- (capture du 29/12/2026 : un nom vert de chasseur sur le jaune de la carte ne se lisait pas ; un fond sombre dessous)
+      d.labelBg = f.pins:CreateTexture(nil, "ARTWORK")
+      d.labelBg:SetColorTexture(0.03, 0.04, 0.08, 0.72)
+      d.labelBg:SetPoint("TOPLEFT", d.label, "TOPLEFT", -3, 2); d.labelBg:SetPoint("BOTTOMRIGHT", d.label, "BOTTOMRIGHT", 3, -2)
       f.dots[i] = d
     end
     ns.GuildMapPaint(d, m)
@@ -266,9 +270,9 @@ local function drawDots(f, mapID)
     d:Show()
     if #on <= LABELS_MAX then
       d.label:SetText(ns.ShortName(m.name)); d.label:SetTextColor(ns.GuildMapClassRGB(m.class))
-      d.label:Show()
+      d.label:Show(); d.labelBg:Show()
       put[#put + 1] = { d = d, x = m.x * f.vw + ox, y = m.y * f.vh + oy }
-    else d.label:Hide() end
+    else d.label:Hide(); d.labelBg:Hide() end
   end
   -- Noms : à droite du point, sinon à gauche, dessous ou dessus, là où ils n'en couvrent pas un autre
   local taken = {}
@@ -287,7 +291,7 @@ local function drawDots(f, mapID)
     p.d.label:ClearAllPoints(); p.d.label:SetPoint(best[1], p.d, best[2], best[3], best[4])
     taken[#taken + 1] = { best[5], best[5] + w, best[6], best[6] + 12 }
   end
-  for i = #on + 1, #f.dots do f.dots[i]:Hide(); f.dots[i].label:Hide() end
+  for i = #on + 1, #f.dots do f.dots[i]:Hide(); f.dots[i].label:Hide(); f.dots[i].labelBg:Hide() end
   return on, off
 end
 
