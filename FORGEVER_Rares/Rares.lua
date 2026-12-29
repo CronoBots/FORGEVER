@@ -9,7 +9,7 @@ ns.ConfortDefine("carte", "Rares et coffres", {
   { key = "rareNew", parent = "rareAlert", label = "Seulement ceux jamais tués", desc = "Pas d'alerte pour un rare que ce personnage a déjà tué.", def = false },
   { key = "rareSound", parent = "rareAlert", label = "Avec un son", desc = "Un son court quand la carte s'affiche.", def = true },
   -- (28/12/2026, « pour la détection du rare j'aimerais aussi le modèle 3D affiché à l'écran »)
-  { key = "rare3d", parent = "rareAlert", label = "Le rare en 3D", desc = "Son modèle 3D sur la carte d'alerte, à la place du portrait.", def = true },
+  { key = "rare3d", parent = "rareAlert", label = "Le rare en 3D", desc = "Son modèle 3D à l'écran, sans fond, avec son nom dessous. Coupé : une petite carte avec son portrait.", def = true },
   { key = "rareDots", label = "Rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où un rare peut apparaître. En gris, ceux que tu as déjà tués.", def = false },
   { key = "rareChests", label = "Coffres sur la carte", desc = "Les endroits où un coffre du monde peut apparaître. Il n'y en a que quelques-uns à la fois.", def = false },
   { key = "rareMini", label = "Rares et coffres sur la minicarte", desc = "Ceux que tu as allumés pour la carte, aussi sur la minicarte autour de toi.", def = false },
@@ -321,7 +321,11 @@ end
 -- La carte d'alerte
 ---------------------------------------------------------------------------
 local card, turn = nil, 0
-local STAGE_W, CARD_W, CARD_H, BIG_H = 104, 340, 96, 124
+local CARD_W, CARD_H = 340, 96
+-- (29/12/2026, capture de Rikane : « modèle 3D sans fond avec son nom en dessous », choix « Modèle + nom + boutons ») le
+-- rare en 3D flotte à l'écran, sans carte ni carré sombre ; dessous, au centre : son nom, la ligne de niveau, l'objet
+-- utile, puis les deux boutons
+local FLOAT_W, STAGE_H = 270, 150
 -- Montre le rare en 3D dans le cadre de la carte : l'unité devant toi, sinon son apparence connue ; false si le réglage est
 -- coupé, si on ne connaît pas son apparence ou si le jeu refuse le modèle
 local function show3D(c, r, unit)
@@ -341,18 +345,35 @@ local function show3D(c, r, unit)
   pcall(m.SetCamDistanceScale, m, 0.95); pcall(m.SetFacing, m, 0.4)
   return true
 end
--- Place des textes et des boutons : à droite du modèle 3D, ou à droite du portrait rond
+-- Place des textes et des boutons : sous le modèle 3D qui flotte, ou à droite du portrait rond dans la carte
 local function layout(c, big)
   c.big = big
-  c:SetSize(big and CARD_W + STAGE_W - 50 or CARD_W, big and BIG_H or CARD_H)
+  local loot = (c.loot:GetText() or "") ~= ""
+  c:SetSize(big and FLOAT_W or CARD_W, big and STAGE_H + (loot and 86 or 70) or CARD_H)
   c.stage:SetShown(big); c.ring:SetShown(not big); c.face:SetShown(not big)
-  c.title:ClearAllPoints(); c.target:ClearAllPoints()
+  c.back:SetShown(not big) -- (le fond et l'ombre de la carte : seulement sans la 3D)
+  for _, t in ipairs({ c.title, c.sub, c.loot }) do
+    t:ClearAllPoints(); t:SetJustifyH(big and "CENTER" or "LEFT")
+    -- (sans fond derrière lui, le texte garde une ombre nette pour se lire sur le décor du jeu)
+    if t.SetShadowOffset then t:SetShadowOffset(big and 1 or 0, big and -1 or 0) end
+    if t.SetShadowColor then t:SetShadowColor(0, 0, 0, big and 1 or 0) end
+  end
+  c.target:ClearAllPoints()
   if big then
-    c.title:SetPoint("TOPLEFT", c, "TOPLEFT", STAGE_W + 18, -12); c.title:SetPoint("RIGHT", -10, 0)
-    c.target:SetPoint("BOTTOMLEFT", STAGE_W + 18, 10)
+    c.title:SetPoint("TOP", c.stage, "BOTTOM", 0, -2); c.title:SetPoint("LEFT", 4, 0); c.title:SetPoint("RIGHT", -4, 0)
+    c.sub:SetPoint("TOP", c.title, "BOTTOM", 0, -3); c.sub:SetPoint("LEFT", 4, 0); c.sub:SetPoint("RIGHT", -4, 0)
+    c.loot:SetPoint("TOP", c.sub, "BOTTOM", 0, -3); c.loot:SetPoint("LEFT", 4, 0); c.loot:SetPoint("RIGHT", -4, 0)
+    -- (les deux boutons au centre ; « Cibler » absent : la fiche seule au centre)
+    local both = c.target:IsShown()
+    c.target:SetPoint("BOTTOMLEFT", c, "BOTTOM", -(80 + 6 + 110) / 2, 2)
+    c.page:ClearAllPoints()
+    if both then c.page:SetPoint("LEFT", c.target, "RIGHT", 6, 0) else c.page:SetPoint("BOTTOM", c, "BOTTOM", 0, 2) end
   else
     c.title:SetPoint("TOPLEFT", c.ring, "TOPRIGHT", 11, -2); c.title:SetPoint("RIGHT", -10, 0)
+    c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -3); c.sub:SetPoint("RIGHT", -10, 0)
+    c.loot:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -3); c.loot:SetPoint("RIGHT", -10, 0)
     c.target:SetPoint("BOTTOMLEFT", 70, 8)
+    c.page:ClearAllPoints(); c.page:SetPoint("LEFT", c.target, "RIGHT", 6, 0)
   end
 end
 local function newCard()
@@ -361,12 +382,14 @@ local function newCard()
   c:SetSize(340, 96); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true)
   local p = ns.db.rarePos
   if p then c:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else c:SetPoint("TOP", UIParent, "TOP", 0, -200) end
-  T.shadow(c); c.box = T.box(c, "BACKGROUND", 8)
+  -- (le fond de la carte et son ombre sur un cadre à part, pour les cacher d'un coup quand le rare flotte en 3D)
+  c.back = CreateFrame("Frame", nil, c); c.back:SetAllPoints(c)
+  pcall(c.back.SetFrameLevel, c.back, math.max(0, (tonumber(c:GetFrameLevel()) or 1) - 1))
+  T.shadow(c.back); c.box = T.box(c.back, "BACKGROUND", 8)
   c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1); c.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\circle"); c.ring:SetSize(50, 50); c.ring:SetPoint("TOPLEFT", 9, -9)
   c.face = c:CreateTexture(nil, "ARTWORK", nil, 2); c.face:SetSize(46, 46); c.face:SetPoint("CENTER", c.ring, "CENTER")
-  -- Le rare en 3D (réglage « Le rare en 3D ») : un cadre à gauche, la carte s'élargit et le texte se décale
-  c.stage = CreateFrame("Frame", nil, c); c.stage:SetPoint("TOPLEFT", 6, -6); c.stage:SetPoint("BOTTOMLEFT", 6, 6); c.stage:SetWidth(STAGE_W)
-  c.stage.bg = c.stage:CreateTexture(nil, "BACKGROUND"); c.stage.bg:SetAllPoints(); c.stage.bg:SetColorTexture(0.02, 0.03, 0.06, 0.6)
+  -- Le rare en 3D (réglage « Le rare en 3D ») : en haut, sans aucun fond ; le texte passe dessous
+  c.stage = CreateFrame("Frame", nil, c); c.stage:SetPoint("TOPLEFT", 0, 0); c.stage:SetPoint("TOPRIGHT", 0, 0); c.stage:SetHeight(STAGE_H)
   c.model, c.big = false, false
   c.stage:Hide()
   local function fs(kind, size)
@@ -433,13 +456,14 @@ function showCard(r, unit)
   card.box:SetColors(s.bg, a, 0.95); card.ring:SetVertexColor(a[1], a[2], a[3], 1)
   card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); card.loot:SetTextColor(1, 0.82, 0.3)
   ns.RareFace(card.face, r, unit)
-  layout(card, show3D(card, r, unit))
+  local big = show3D(card, r, unit)
   card.title:SetText(name)
   local k, lvl = ns.RareKills(r.id), num(UnitLevel and UnitLevel("player")) or 60
   card.sub:SetText(ns.RareLevelText(r) .. " · " .. (r.lo > lvl + 3 and "|cffff7359" .. ns.FrEn("trop fort pour toi", "too strong for you") .. "|r"
     or k and ns.FrEn("déjà tué " .. k.n .. " fois", "killed " .. ns.N(k.n, "time", "times")) or ns.FrEn("jamais tué", "never killed")))
   local up = ns.RareUseful(r)[1]
   card.loot:SetText(up and ns.FrEn("Utile pour toi : ", "Useful for you: ") .. ns:ItemLinkOrName(up.d.id) or r.green and ns.FrEn("Un objet vert à chaque fois", "A green item every time") or "")
+  layout(card, big) -- (après les textes : la hauteur dépend de la ligne du butin)
   card:Show()
   if ns:Confort("rareSound") and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
   turn = turn + 1

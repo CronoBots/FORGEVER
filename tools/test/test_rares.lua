@@ -70,8 +70,30 @@ local card = ns._RareCard()
 check("sa carte, avec son nom", card and card.title:GetText() == r.name, card and card.title:GetText())
 -- (28/12/2026, « pour la détection du rare j'aimerais aussi le modèle 3D affiché à l'écran »)
 check("le rare en 3D sur la carte, à la place du portrait rond", ns:Confort("rare3d") == true and card.big == true and card.stage._shown and card.model ~= false and not card.face._shown and not card.ring._shown)
+-- (29/12/2026, capture de Rikane : « modèle 3D sans fond avec son nom en dessous », choix « Modèle + nom + boutons »)
+local first, size = {}, {}
+do
+  -- (le faux jeu ne garde ni ancrages ni tailles : on relève le premier ancrage posé après chaque remise à zéro)
+  for _, k in ipairs({ "title", "sub", "target" }) do
+    local f = card[k]
+    rawset(f, "ClearAllPoints", function() first[k] = nil end)
+    rawset(f, "SetPoint", function(_, ...) if not first[k] then first[k] = { ... } end end)
+  end
+  rawset(card.title, "SetJustifyH", function(_, v) first.justify = v end)
+  rawset(card, "SetSize", function(_, w, h) size.w, size.h = w, h end)
+  ns._RareShowCard(r, "nameplate1")
+  local tp, sp, bp = first.title, first.sub, first.target
+  check("3D : plus de carte ni de carré sombre derrière le modèle", not card.back:IsShown() and rawget(card.stage, "bg") == nil)
+  check("3D : le nom sous le modèle, au centre", tp[1] == "TOP" and tp[2] == card.stage and tp[3] == "BOTTOM" and first.justify == "CENTER", tostring(tp[1]) .. " " .. tostring(tp[3]))
+  check("3D : la ligne de niveau sous le nom, les boutons en bas", sp[1] == "TOP" and sp[2] == card.title and bp[1] == "BOTTOMLEFT" and bp[3] == "BOTTOM")
+  check("3D : la fenêtre tient le modèle, les textes et les boutons", size.h >= 150 + 70 and size.w == 270, size.h)
+end
 ns:SetConfort("rare3d", false); ns._RareShowCard(r, "nameplate1")
 check("« Le rare en 3D » coupé : le portrait rond revient", card.big == false and not card.stage._shown and card.face._shown)
+do
+  local tp = first.title
+  check("… avec sa carte sombre et le texte à droite du portrait", card.back:IsShown() and tp[1] == "TOPLEFT" and tp[2] == card.ring and first.justify == "LEFT" and size.w == 340 and size.h == 96)
+end
 ns:SetConfort("rare3d", true); ns._RareShowCard(r, "nameplate1")
 check("… rallumé : le modèle revient", card.big == true and card.stage._shown)
 check("retenu : vivant, ici", ns.RareSeen(r.id) and ns.RareSeen(r.id).map == zone and not ns.RareSeen(r.id).dead)

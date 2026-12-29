@@ -4653,7 +4653,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Son contenu et son historique, quand tu ouvres la banque"] = "Its contents and history, when you open the bank",
   ["Son illustration, assombrie, derrière le titre et le temps"] = "Its artwork, darkened, behind the title and the timer",
   ["Son lieu exact n'est pas encore connu."] = "Its exact location is not known yet.",
-  ["Son modèle 3D sur la carte d'alerte, à la place du portrait."] = "Its 3D model on the alert card, instead of the portrait.",
+  ["Son modèle 3D à l'écran, sans fond, avec son nom dessous. Coupé : une petite carte avec son portrait."] = "Its 3D model on screen, no background, with its name below. Off: a small card with its portrait.",
   ["Son vrai personnage, près de toi (groupe, cible ou nom affiché)"] = "Their real character, near you (party, target or name shown)",
   ["Sort"] = "Spell",
   ["Sort à apprendre"] = "Spell to learn",
