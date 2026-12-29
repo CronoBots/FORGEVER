@@ -197,7 +197,13 @@ end
 -- Mot qui n'a pas la même traduction partout (« Armes » : la spé du guerrier, ou un type d'objet) : choisi sur place
 function ns.FrEn(fr, en) return ns.LANG == "en" and en or fr end
 -- « 1 objet gris vendu », « 3 objets gris vendus » (zéro : singulier en français, pluriel en anglais)
-function ns.N(n, one, many) return n .. " " .. ((n > 1 or n == 0 and ns.LANG == "en") and many or one) end
+-- (capture du 29/12/2026, ma fiche de guilde : « 5671 victoires honorables » à côté de « 20 490 » ailleurs ; à partir de
+-- mille, un nombre entier s'écrit avec son séparateur de milliers)
+function ns.N(n, one, many)
+  local shown = n
+  if type(n) == "number" and n >= 1000 and n == math.floor(n) and ns.BigNum then shown = ns.BigNum(n) end
+  return shown .. " " .. ((n > 1 or n == 0 and ns.LANG == "en") and many or one)
+end
 -- Heure d'une opération de la banque, connue à une heure près
 function ns.AroundHour(t) return "vers " .. date("%H", t or 0) .. ns.FrEn(" h", ":00") end
 

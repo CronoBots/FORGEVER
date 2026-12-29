@@ -90,6 +90,17 @@ do
   check("fondu : pas d'erreur sans mesure du jeu", pcall(fr.sync))
 end
 
+-- Milliers : « 5 671 victoires honorables », et le nombre de tête d'une statistique du jeu
+check("N choses : séparateur de milliers à partir de mille", ns.N(5671, "victoire", "victoires") == "5 671 victoires" and ns.N(999, "victoire", "victoires") == "999 victoires"
+  and ns.N(1, "victoire", "victoires") == "1 victoire" and ns.N(1234567, "point", "points") == "1 234 567 points", ns.N(5671, "victoire", "victoires"))
+do
+  local hf = src("FORGEVER_HautsFaits/HubHautsFaits.lua")
+  check("statistiques : le nombre de tête prend son séparateur", hf:find('val = val:gsub("^(%d%d%d%d+)(%D?)"', 1, true) ~= nil)
+  local function fmt(val) return (val:gsub("^(%d%d%d%d+)(%D?)", function(d, nxt) if nxt == "/" or nxt == ":" or nxt == "." or nxt == "," then return d .. nxt end return ns.BigNum(d) .. nxt end, 1)) end
+  check("statistiques : « 9301 (Humanoïdes) » → « 9 301 (Humanoïdes) », le reste intact",
+    fmt("9301 (Humanoïdes)") == "9 301 (Humanoïdes)" and fmt("2009") == "2 009" and fmt("20 490") == "20 490" and fmt("--") == "--" and fmt("2026/12/29") == "2026/12/29" and fmt("1234.5") == "1234.5", fmt("9301 (Humanoïdes)"))
+end
+
 -- Les traductions des nouveaux textes
 local loc = src("FORGEVER/Locale.lua")
 for _, t in ipairs({ "points qui restent", "points en trop" }) do

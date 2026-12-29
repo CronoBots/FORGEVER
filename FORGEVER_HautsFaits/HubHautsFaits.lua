@@ -444,7 +444,11 @@ local function statRows(cat)
     local ok, id, name = pcall(GetAchievementInfo, cat, i)
     if ok and ns.isNum(id) and ns.isStr(name) then
       local okV, v = pcall(GetStatistic, id)
-      out[#out + 1] = { name = name, value = (okV and (ns.isStr(v) or ns.isNum(v))) and tostring(v) or "--" }
+      -- (capture du 29/12/2026 : « 9301 (Humanoïdes) » et « 2009 » pièces d'or sous « 20 490 » : le nombre de tête
+      -- prend son séparateur de milliers, le reste du texte du jeu n'est pas touché)
+      local val = (okV and (ns.isStr(v) or ns.isNum(v))) and tostring(v) or "--"
+      val = val:gsub("^(%d%d%d%d+)(%D?)", function(d, nxt) if nxt == "/" or nxt == ":" or nxt == "." or nxt == "," then return d .. nxt end return ns.BigNum(d) .. nxt end, 1)
+      out[#out + 1] = { name = name, value = val }
     end
   end
   return out
