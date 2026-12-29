@@ -487,8 +487,8 @@ local ITEMS = {
   { key = "mail", label = "Courrier", icon = "INV_Letter_15", on = true, events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED" },
     text = function() return HasNewMail and HasNewMail() and "Courrier" or nil end,
     tip = function(tt)
-      if ns.SalesTip then ns.SalesTip(tt) end
-      if ns.MailItemsTip then pcall(ns.MailItemsTip, tt) end
+      local wrote = ns.SalesTip and ns.SalesTip(tt)
+      if ns.MailItemsTip then pcall(ns.MailItemsTip, tt, wrote and true or false) end
       add(tt, "Du courrier t'attend à la boîte aux lettres.")
       local ok, a, b, c = pcall(GetLatestThreeSenders or function() end)
       if ok and (str(a) or str(b) or str(c)) then

@@ -401,9 +401,12 @@ end
 function ns.SalesTip(tt, o)
   o = o or ns:SalesPending()
   if not o then return end
+  local top = o.here > 0 or o.late
   if o.here > 0 then tt:AddDoubleLine(ns.Tr("À prendre à la boîte aux lettres"), ns.MoneyText(o.here), 1, 0.82, 0, 1, 1, 1)
   elseif o.late then ns.TrAdd(tt, "À prendre à la boîte aux lettres", 1, 0.82, 0) end
-  if #o.list == 0 then return end
+  if #o.list == 0 then return top and true or nil end
+  -- (29/12/2026, « espace, retour, etc. ? ») une ligne vide entre deux blocs
+  if top then tt:AddLine(" ") end
   ns.TrAdd(tt, "Ventes en route", 1, 0.82, 0)
   for i, s in ipairs(o.list) do
     if i > 12 then ns.TrAdd(tt, "…", 0.7, 0.7, 0.7); break end
@@ -413,6 +416,7 @@ function ns.SalesTip(tt, o)
   end
   -- (29/12/2026, « j'aimerais que la somme et les ventes soient affichées ») la somme, dès qu'il y a plusieurs ventes
   if #o.list > 1 and o.coming > 0 then tt:AddDoubleLine(ns.Tr("Total"), ns.MoneyText(o.coming), 1, 0.82, 0, 1, 1, 1) end
+  return true
 end
 
 -- Les objets qui attendent à la boîte (29/12/2026, « possible également de savoir ce qu'il y a d'autre comme objet ?
@@ -471,8 +475,10 @@ function ns.BattleMailMark(sender)
   if not (s:find("tre de guerre", 1, true) or s:find("battlemaster", 1, true)) then return nil end
   for _, b in ipairs(BATTLE) do if s:find(b[1], 1, true) then return b[2] end end
 end
-function ns.MailItemsTip(tt)
+function ns.MailItemsTip(tt, gap)
   if not ns.db then return false end
+  -- (gap : quelque chose est déjà écrit au-dessus ; une ligne vide avant chaque bloc)
+  local function head(text) if gap then tt:AddLine(" ") end ns.TrAdd(tt, text, 1, 0.82, 0); gap = true end
   local function name(id)
     local ok, n = pcall(ns.ItemLinkOrName, ns, id)
     return ok and type(n) == "string" and n or ("#" .. tostring(id))
@@ -497,7 +503,7 @@ function ns.MailItemsTip(tt)
   for id, n in pairs(marks) do ml[#ml + 1] = { id, n, name(id) } end
   table.sort(ml, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
   for _, x in ipairs(ml) do
-    if not wrote then ns.TrAdd(tt, "Marques à prendre", 1, 0.82, 0); wrote = true end
+    if not wrote then head("Marques à prendre"); wrote = true end
     -- (nombre inconnu : partie jouée avant ce décompte, ou sur un autre ordinateur)
     if x[2] > 0 then tt:AddDoubleLine(x[3], "×" .. x[2], 1, 1, 1, 1, 1, 1)
     else tt:AddDoubleLine(x[3], "|cff9d9d9d" .. ns.Tr("envoyées par le maître de guerre") .. "|r", 1, 1, 1, 1, 1, 1) end
@@ -508,7 +514,7 @@ function ns.MailItemsTip(tt)
   end
   if #list > 0 then
     table.sort(list, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
-    ns.TrAdd(tt, "Dans la boîte à ta dernière visite", 1, 0.82, 0)
+    head("Dans la boîte à ta dernière visite")
     for i, x in ipairs(list) do
       if i > 8 then ns.TrAdd(tt, string.format(ns.Tr("… et %d de plus"), #list - 8), 0.7, 0.7, 0.7); break end
       ns.TrAdd(tt, x[3] .. (x[2] > 1 and " ×" .. x[2] or ""), 1, 1, 1)

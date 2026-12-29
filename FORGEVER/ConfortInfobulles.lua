@@ -54,8 +54,8 @@ do
     if not (o or items) then return end
     local tt = GameTooltip
     if not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
-    if o then ns.SalesTip(tt, o) end
-    if items and ns.MailItemsTip then pcall(ns.MailItemsTip, tt) end
+    local wrote = o and ns.SalesTip(tt, o)
+    if items and ns.MailItemsTip then pcall(ns.MailItemsTip, tt, wrote and true or false) end
     tt:Show()
   end
   ns._MailIconTip = onEnter -- (tests)

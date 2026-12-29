@@ -182,6 +182,20 @@ do
     r.mail = { [274895] = 6 }
     lines = {}; hooks[1][2](mail)
     local t4 = table.concat(lines, "\n")
+    do -- (29/12/2026, « espace, retour, etc. ? ») une ligne vide entre deux blocs, aucune en tête ni à la fin
+      local out = {}
+      local t = { AddLine = function(_, a) out[#out + 1] = tostring(a) end, AddDoubleLine = function(_, a) out[#out + 1] = tostring(a) end }
+      r.mail = { [274895] = 6, [2589] = 2 }
+      local w = ns.SalesTip(t, { list = { { name = "Serre", amount = 100, eta = time() + 600 } }, coming = 100, here = 500, unknown = 0 })
+      ns.MailItemsTip(t, w)
+      local s = table.concat(out, "|")
+      local function before(title) for i, l in ipairs(out) do if l:find(title, 1, true) then return out[i - 1] end end end
+      check("blocs séparés d'une ligne vide", w == true and before("Ventes en route") == " " and before("Marques à prendre") == " " and before("Dans la boîte") == " "
+        and out[1] ~= " " and out[#out] ~= " ", s)
+      out = {}; ns.MailItemsTip(t)
+      check("seul dans l'infobulle : pas de ligne vide en tête", out[1] ~= " " and before("Dans la boîte") == " ", table.concat(out, "|"))
+      r.mail = { [274895] = 6 }
+    end
     check("infobulle : le nombre pour chaque marque", t4:find("×6", 1, true) and select(2, t4:gsub("×6", "")) == 2 and not t4:find("envoyées par", 1, true) and not t4:find("Dans la boîte", 1, true), t4)
     GetInboxNumItems = GetInboxNumItems or function() return 0 end
     ns:ScanMail()
