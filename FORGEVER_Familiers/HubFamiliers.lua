@@ -254,7 +254,8 @@ local function trainerRows(list, q)
       local b = { t[1], "", t[3], t[4], t[5], 0, t[6] }
       local go = goTo(b)
       list[#list + 1] = { title = name, icon = "Interface\\Icons\\Ability_Hunter_BeastCall", quality = 1, sub = place(b),
-        right = far[t] < 1e9 and ns.DistanceText(far[t]) or go and ns.Tr("Repère") or nil, right2 = far[t] < 1e9 and go and ns.Tr("Repère") or nil, onClick = go }
+        -- (capture du 29/12/2026 : sans distance, « Repère » passait en grand à la place ; même forme pour toutes les lignes)
+        right = far[t] < 1e9 and ns.DistanceText(far[t]) or go and "—" or nil, right2 = go and ns.Tr("Repère") or nil, onClick = go }
     end
   end
 end

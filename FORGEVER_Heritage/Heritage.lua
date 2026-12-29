@@ -135,8 +135,11 @@ local function short(names, n)
   if #names <= n then return table.concat(names, ", ") end
   local t = {}
   for i = 1, n do t[i] = names[i] end
-  return table.concat(t, ", ") .. string.format(FrEn(" et %d autres", " and %d more"), #names - n)
+  -- (« … et 1 autres », capture du 29/12/2026 : au singulier quand il n'en reste qu'un)
+  local more = #names - n
+  return table.concat(t, ", ") .. (more == 1 and FrEn(" et 1 autre", " and 1 more") or string.format(FrEn(" et %d autres", " and %d more"), more))
 end
+ns._HeritageShort = short -- (tests)
 
 -- Nom d'un donjon ou d'un raid dans un défi : sa page s'ouvre d'un clic
 local instOf

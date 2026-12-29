@@ -295,7 +295,7 @@ local function build(host)
   local p = CreateFrame("Frame", nil, host or hub.body)
   p.char, p.redraw, p.lastView, p.W = host ~= nil, false, false, false
   if host then p:SetFrameStrata("HIGH"); p:SetFrameLevel(700) end -- (avant ses enfants, posés à partir de ce niveau)
-  local CW, foot = host and 170 or CW, host and 2 or 32
+  local CW, foot = host and 170 or CW, host and 2 or 38 -- (38 : les onglets du bas ne touchent plus le bord, capture du 29/12/2026)
   p.CW = CW
   if not host then
     p:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
@@ -309,9 +309,13 @@ local function build(host)
   if not (ns.GameArt and ns.GameArt(p.rock, "UI-Background-Rock-Brown")) then p.rock:Show(); p.rock:SetColorTexture(0.12, 0.08, 0.05, 1) end
   -- Points de hauts faits, dans le cadre du haut de la fenêtre d'origine
   p.points = CreateFrame("Frame", nil, p)
-  p.points:SetSize(133, 39); p.points:SetPoint("BOTTOM", p, "TOP", CW / 2, 0)
+  -- (capture du 29/12/2026 : posé à cheval sur le trait du titre et sur le sous-titre ; dans la page : à droite, sur
+  -- la ligne du titre, son libellé à sa gauche)
+  p.points:SetSize(133, 39)
+  if host then p.points:SetPoint("BOTTOM", p, "TOP", CW / 2, 0) else p.points:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", -6, 24) end
   p.points.bg = tex(p.points, "ARTWORK", "UI-Achievement-Header", 0.419921875, 0.6796875, 0.4140625, 0.56640625); p.points.bg:SetAllPoints()
-  p.points.title = fs(p.points, "GameFontNormalSmall"); p.points.title:SetPoint("BOTTOM", p.points, "TOP", 0, -2)
+  p.points.title = fs(p.points, "GameFontNormalSmall")
+  if host then p.points.title:SetPoint("BOTTOM", p.points, "TOP", 0, -2) else p.points.title:SetPoint("RIGHT", p.points, "LEFT", -4, 1) end
   p.points.title:SetText(FrEn("Points de hauts faits", "Achievement Points"))
   p.points.value = fs(p.points, "GameFontHighlight"); p.points.value:SetPoint("CENTER", -8, 1)
   p.points.shield = tex(p.points, "OVERLAY", "UI-Achievement-TinyShield", 0, 0.625, 0, 0.625); p.points.shield:SetSize(20, 20)
@@ -684,7 +688,8 @@ local function head(i, text, y, w)
     P.heads[i] = h
   end
   h:ClearAllPoints(); h:SetPoint("TOPLEFT", P.child, "TOPLEFT", 20, y); h:SetWidth(w - 40)
-  h.text:SetText(text); ink(h.text); h:Show()
+  -- (capture du 29/12/2026 : écrit à l'encre sombre sur le bandeau brun, le titre ne se lisait pas ; doré comme dans le jeu)
+  h.text:SetText(text); h.text:SetTextColor(1, 0.82, 0); h.text:SetShadowOffset(1, -1); h:Show()
   return h
 end
 -- Ligne d'un classement : rang, nom en couleur de classe, hauts faits et points

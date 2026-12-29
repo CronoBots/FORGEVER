@@ -35,3 +35,4 @@
 - **Équipement : la page « BiS par emplacement » montre les mêmes choix que l'onglet BiS, ceux des guides.** Plus aucun objet ajouté d'après les stats, dans l'onglet BiS non plus.
 - **Infobulles : l'étoile de ta liste de souhaits s'affiche bien.**
 - **La fenêtre s'adapte quand la taille de l'écran change.**
+- **Petites finitions sur toutes les pages.** D'après une nouvelle série de captures : textes au singulier quand il le faut, nombres à virgule, « Nouveau » bien placé dans la liste des donjons, titres lisibles dans les hauts faits, boutons mieux espacés.

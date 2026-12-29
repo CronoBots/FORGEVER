@@ -1982,7 +1982,7 @@ PAGE_FUNCS.profs = function()
           "Favor · " .. c[2] .. (known > 0 and (" · " .. known .. " known") or "")), count = #g }
         for _, e in ipairs(g) do
           local x = row(e.r, e.known and "|cff40ff40Connue|r · " or "")
-          if e.known then x.right, x.right2, x.rightColor, x.pct = "Connue", nil, { 0.25, 1, 0.25 }, nil end
+          if e.known then x.right, x.right2, x.rightColor, x.pct = "connue", nil, { 0.25, 1, 0.25 }, nil end
           list[#list + 1] = x
         end
       end
@@ -3985,6 +3985,11 @@ local function drawInstCards(v, list, bands, hidden, lines)
         -- Le nom laisse la place aux quêtes et à la clé (et à « Nouveau » juste après lui)
         local tw = c.tag:GetStringWidth()
         c.name:SetWidth(math.max(80, cw - 110 - ((ns.isNum(tw) and tw or 60) + 90) - ((c.new:GetText() or "") ~= "" and 70 or 0)))
+        -- (capture du 29/12/2026 : « Nouveau » se posait au bout de la place réservée au nom, sur l'icône des quêtes ;
+        -- il suit maintenant la fin du nom écrit)
+        local nw, room = c.name:GetStringWidth(), c.name:GetWidth()
+        nw = ns.isNum(nw) and nw or 0
+        c.new:ClearAllPoints(); c.new:SetPoint("LEFT", c.name, "LEFT", math.min(nw, ns.isNum(room) and room or nw) + 8, 0)
       else
         setInstArt(c.art, x.zid, cw, ch)
         c.name:SetText(x.name); c.name:SetTextColor(1, 1, 1)

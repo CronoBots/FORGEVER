@@ -607,6 +607,14 @@ function HX.setTextUp(n)
 end
 -- Réglages › Apparence › Signes en plus des couleurs : ▲ devant un gain, ▼ devant une perte
 HX.signs = false
+-- Nombre à virgule (captures du 29/12/2026 : « +42.7 » à droite des lignes, à côté de « 4,4 km » et « ~1,2 marques ») :
+-- en français, un nombre seul s'écrit avec une virgule ; un texte plus long (version du jeu, phrase) n'est pas touché
+function HX.dec(t)
+  if type(t) ~= "string" or ns.LANG == "en" then return t end
+  local a, b = t:match("^([%+%-]?%d+)%.(%d+)$")
+  return a and (a .. "," .. b) or t
+end
+ns._HubDec = HX.dec -- (tests)
 function HX.signed(t)
   if not HX.signs or type(t) ~= "string" then return t end
   if t:find("^%+%d") then return "▲ " .. t elseif t:find("^%-%d") then return "▼ " .. t end
@@ -1698,13 +1706,14 @@ local function itemDetail(d)
   if db and not wear then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
   if id and ns:HubWishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
 
-  -- Pour ta spé
-  if ns.isNum(pct) or ns.isNum(diff) then
+  -- Pour ta spé (capture du 29/12/2026 : « -122 % par rapport à ce que tu portes » sur une pièce d'une autre classe ;
+  -- une pièce que ta classe ne porte pas n'est plus comparée)
+  if (ns.isNum(pct) or ns.isNum(diff)) and (wear or not db) then
     local t
     if ns.isNum(pct) and pct > 0.05 then t = GREEN .. HX.signed(string.format("+%.0f %% par rapport à ce que tu portes", pct)) .. "|r"
     elseif ns.isNum(pct) and pct < -0.05 then t = RED .. HX.signed(string.format("%.0f %% par rapport à ce que tu portes", pct)) .. "|r"
     else t = GREY .. "Équivalent à ce que tu portes|r" end
-    if ns.isNum(diff) then t = t .. "\n" .. GREY .. string.format("%+.1f points de score", diff) .. "|r" end
+    if ns.isNum(diff) then t = t .. "\n" .. GREY .. HX.dec(string.format("%+.1f", diff)) .. " " .. ns.Tr("points de score") .. "|r" end
     if db and db.stats and db.stats.INT and ns.ManaFactor then
       local f, n, pm = ns:ManaFactor()
       if n and n >= 5 and f < 0.999 then
@@ -2304,14 +2313,15 @@ local function fillRow(r, d)
     setSwitch(r.switch, d.toggle)
   else
     r.switch:Hide()
-    r.right:SetText(HX.signed(d.right) or "")
+    r.right:SetText(HX.signed(HX.dec(d.right)) or "")
     if d.rightColor == "accent" then r.right:SetTextColor(rgb(accent()))
     elseif d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
     r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
     -- Deuxième valeur mise en avant (ex. : grade de guilde) : texte clair et plus gras au lieu du gris
     local kind2 = d.right2Strong and "medium" or "regular"
     if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 12); allTexts[r.right2] = { kind2, 12 } end
-    r.right2:SetTextColor(rgb(d.right2Strong and s.text or s.muted))
+    -- (capture du 29/12/2026 : en gris sur l'illustration d'un champ de bataille, « 105 points/h » ne se lisait pas)
+    r.right2:SetTextColor(rgb((d.right2Strong or (d.art and not isHead)) and s.text or s.muted))
     r.right:ClearAllPoints()
     if (r.right2:GetText() or "") == "" then r.right:SetPoint("RIGHT", -14, 0) else r.right:SetPoint("TOPRIGHT", r, "RIGHT", -14, 16) end
   end
@@ -5085,7 +5095,12 @@ local function fitToolbar()
     x0 = num(b:GetWidth(), 90) + 14
   end
   tt:ClearAllPoints(); tt:SetPoint("TOPLEFT", x0, y)
-  local function gapOf(a, b) return (b.style ~= a.style) and 12 or (b.style == "tab" and 2 or 6) end
+  -- (capture du 29/12/2026, membres de la guilde : « … Gestion Montrer Tous … », deux groupes de choix collés ; un vrai
+  -- écart entre deux groupes à libellé)
+  local function gapOf(a, b)
+    if rawget(a, "segW") and rawget(b, "segW") then return 28 end
+    return (b.style ~= a.style) and 12 or (b.style == "tab" and 2 or 6)
+  end
   local function total(pad, gapMul)
     local w = 0
     for i, b in ipairs(shown) do

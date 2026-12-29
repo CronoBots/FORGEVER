@@ -317,7 +317,13 @@ local function drawSlot(c, _, d, w, h)
       if two then
         b.name:SetPoint("TOPLEFT", b, "TOPLEFT", left, -2); b.name:SetWidth(room); b.name:SetWordWrap(true); b.name:SetMaxLines(2)
         b.sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", left, 1); b.sub:SetWidth(room)
-      else
+        -- (capture du 29/12/2026 : un nom à peine trop long tenait pourtant sur une ligne, et laissait une ligne vide
+        -- avant sa provenance)
+        local nl = b.name.GetNumLines and b.name:GetNumLines()
+        if ns.isNum(nl) and nl <= 1 then two = false end
+      end
+      if not two then
+        b.name:ClearAllPoints(); b.sub:ClearAllPoints()
         b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 8, -2); b.name:SetWidth(room); b.name:SetWordWrap(false); b.name:SetMaxLines(1)
         b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.sub:SetWidth(room)
       end
@@ -327,7 +333,8 @@ local function drawSlot(c, _, d, w, h)
       if e.soon then pre = "|cffff8000" .. FrEn("bientôt", "soon") .. "|r · " .. pre end
       if e.fill then pre = FrEn("stats", "stats") .. " · " .. pre end
       if e.late then pre = FrEn("au niveau 40", "at level 40") .. " · " .. pre end
-      if e.sim then pre = FrEn("set simulé", "simulated set") .. " · " .. pre end
+      local preShort = pre
+      if e.sim then pre, preShort = FrEn("set simulé", "simulated set") .. " · " .. pre, FrEn("simulé", "sim") .. " · " .. pre end
       -- (trop long : la forme la plus longue qui tient ; la provenance entière est alors au survol)
       local subs = e.note and { e.note() } or ns._BisSubs(kind, place)
       -- Récompense JcJ : le rang qu'il faut (orange : pas encore le tien, 25/12/2026)
@@ -337,9 +344,13 @@ local function drawSlot(c, _, d, w, h)
         local ask = " · " .. (col or "") .. FrEn("rang ", "rank ") .. need .. (col and "|r" or "")
         for i2, t in ipairs(subs) do subs[i2] = t .. ask end
       end
-      for i2, sub in ipairs(subs) do
-        b.sub:SetText(pre .. sub)
-        b.from = i2 > 1 and subs[1] or false
+      -- (capture du 29/12/2026 : « set simulé · Vallée de Stra… » ; le préfixe passe à « simulé » avant de couper le lieu)
+      for _, pr in ipairs(pre ~= preShort and { pre, preShort } or { pre }) do
+        for i2, sub in ipairs(subs) do
+          b.sub:SetText(pr .. sub)
+          b.from = i2 > 1 and subs[1] or false
+          if wide(b.sub) <= room then break end
+        end
         if wide(b.sub) <= room then break end
       end
       if wide(b.sub) > room then b.from = subs[1] end

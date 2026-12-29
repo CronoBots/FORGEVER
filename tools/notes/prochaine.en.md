@@ -35,3 +35,4 @@
 - **Gear: the "BiS by slot" page shows the same picks as the BiS tab, the guides' ones.** No more items added from stats, in the BiS tab either.
 - **Tooltips: the wishlist star now shows properly.**
 - **The window adapts when the screen size changes.**
+- **Small polish on every page.** From a new set of screenshots: singular wording where needed, cleaner numbers, "New" well placed in the dungeon list, readable headers in achievements, better spaced buttons.

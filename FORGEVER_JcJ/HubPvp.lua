@@ -506,7 +506,7 @@ PAGE_FUNCS.pvp = function()
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[x.map], artFmt = BG_FMT[x.map],
       sub = lead .. string.format(ns.Tr("%.0f %% gagnées (%d/%d)"), x.winPct, x.w, x.known or x.n) .. (x.dur and " · " .. ns.BGLengthText(x.map, x.dur, x.call or false) or "")
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
-        .. (not only and x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
+        .. (not only and x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. (x.marksGame <= 1 and ns.FrEn("marque/partie", "mark/game") or ns.Tr("marques/partie"))) or ""), -- (« 1 marques/partie », capture du 29/12/2026)
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
       right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }

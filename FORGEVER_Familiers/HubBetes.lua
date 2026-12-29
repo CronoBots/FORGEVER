@@ -1315,7 +1315,7 @@ function VIEWS.plan(list, q)
   local left = total - spent
   ns._Hero({ icon = "Interface\\Icons\\" .. f[2], over = mine and mine.name .. " · " .. T.word(fam) or T.word(fam) .. " · " .. ns.FrEn("niveau ", "level ") .. level, title = spent .. " / " .. total .. ns.FrEn(" points", " points"), pct = total > 0 and math.min(100, spent / total * 100) or nil,
     line = left < 0 and ns.FrEn(-left .. " de trop : retire une technique", -left .. " too many: remove an ability") or not real and ns.FrEn("Points d'un familier fidèle (loyauté 6)", "Points of a loyal pet (loyalty 6)") or left > 0 and ns.FrEn("il t'en reste " .. left .. " à placer", left .. " left to spend") or ns.FrEn("tout est placé", "all spent"),
-    stats = { { math.abs(left), left < 0 and "Points en trop" or "Points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { chosen, ns.FrEn("techniques", "abilities") },
+    stats = { { math.abs(left), left < 0 and "points en trop" or "points qui restent", left < 0 and { 1, 0.45, 0.35 } or nil }, spentNow and { spentNow, ns.FrEn("déjà dépensés en vrai", "already spent for real") } or { chosen, ns.FrEn("techniques", "abilities") },
       { missing, ns.FrEn("rangs à apprendre", "ranks to learn"), missing > 0 and GOLD or nil, ns.FrEn("rang à apprendre", "rank to learn") } },
     head = ns.FrEn("Pour y arriver", "How to get there"), rows = steps, none = ns.FrEn("Tu connais déjà tous les rangs de ce plan.", "You already know every rank in this plan.") })
   showRows(list, "Rien à montrer.")

@@ -96,7 +96,7 @@ do
     if d.key == "rec:1252265" then beltRow = d end
   end
   check(slots >= 2 and waist and waist:find("1 connue", 1, true), "faveur : un titre par emplacement (" .. slots .. "), « Taille · 1 connue » · " .. tostring(waist))
-  check(beltRow and beltRow.right == "Connue" and clean(beltRow.sub):find("Connue", 1, true), "ceinture connue : marquée « Connue »")
+  check(beltRow and beltRow.right == "connue" and clean(beltRow.sub):find("Connue", 1, true), "ceinture connue : marquée « Connue »")
   -- (hors jeu, les noms ne sont pas chargés : « Recette 1252265 », le nom entier ne désigne qu'elle)
   ns._FavorFind.q = ns:RecipeName(belt)
   pcall(ns.ShowHub, ns, "profs")

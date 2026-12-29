@@ -1927,7 +1927,8 @@ GUILD_TABS.crafts = function()
       ns._Hero({ icon = "Interface\\Icons\\Trade_BlackSmithing", over = ns.FrEn("Les métiers de ta guilde", "Your guild's professions"), title = ns.N(#profs, ns.FrEn("métier pratiqué", "profession covered"), ns.FrEn("métiers pratiqués", "professions covered")),
         line = ns.FrEn("Clique sur un métier pour voir ses artisans", "Click a profession to see its crafters"), pct = nMax / #profs * 100,
         stats = { { nMax, ns.FrEn("avec un artisan au maximum", "with a maxed crafter") }, { nAddon, ns.FrEn("avec leurs recettes connues", "with known recipes") }, { total > 0 and ready .. " / " .. total or "—", ns.FrEn("fabrications prêtes", "cooldowns ready"), ready > 0 and { 0.35, 1, 0.45 } or nil } },
-        head = ns.FrEn("Il manque un artisan au maximum", "Missing a maxed crafter"), rows = gaps, none = ns.FrEn("Chaque métier d'artisanat a son artisan au maximum.", "Every crafting profession has a maxed crafter.") })
+        -- (capture du 29/12/2026 : « Il manque un artisan au maximum » au-dessus de « Chaque métier … a son artisan »)
+        head = #gaps > 0 and ns.FrEn("Il manque un artisan au maximum", "Missing a maxed crafter") or ns.FrEn("Artisans au maximum", "Maxed crafters"), rows = gaps, none = ns.FrEn("Chaque métier d'artisanat a son artisan au maximum.", "Every crafting profession has a maxed crafter.") })
     end
     return list, "Aucun métier connu pour l'instant. Les recettes d'un membre qui a l'addon sont lues quand il ouvre sa fenêtre de métier ; ouvre la fenêtre de guilde du jeu pour les autres."
   end

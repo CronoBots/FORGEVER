@@ -1,0 +1,56 @@
+-- 29/12/2026, « screen fait, optimise tout » : les défauts vus sur les 144 captures des pages (/wfo captures).
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
+local function src(p) local f = assert(io.open(p, "rb")); local s = f:read("a"); f:close(); return s end
+
+-- Héritage : « Reste : … et 1 autres »
+local short = ns._HeritageShort
+check("héritage : « et 1 autre » au singulier", short and short({ "a", "b", "c" }, 2) == "a, b et 1 autre", short and short({ "a", "b", "c" }, 2))
+check("héritage : « et 2 autres » au pluriel", short and short({ "a", "b", "c", "d" }, 2) == "a, b et 2 autres")
+check("héritage : liste courte, entière", short and short({ "a", "b" }, 2) == "a, b")
+
+-- Champs de bataille : « 1 marques/partie »
+check("jcj : « marque/partie » au singulier", src("FORGEVER_JcJ/HubPvp.lua"):find('x.marksGame <= 1 and ns.FrEn("marque/partie", "mark/game")', 1, true) ~= nil)
+
+-- Guilde, artisans : le titre ne dit plus « il manque » quand rien ne manque
+check("guilde : titre des artisans selon ce qui manque", src("FORGEVER_Guilde/HubGuilde.lua"):find('head = #gaps > 0 and ns.FrEn("Il manque un artisan au maximum"', 1, true) ~= nil)
+
+-- Donjons, liste : « Nouveau » suit la fin du nom écrit
+check("donjons : « Nouveau » posé après le nom, pas au bout de sa place", src("FORGEVER/HubPerso.lua"):find('c.new:SetPoint("LEFT", c.name, "LEFT", math.min(nw,', 1, true) ~= nil)
+
+-- Détail d'un objet : pas de « par rapport à ce que tu portes » pour une pièce d'une autre classe
+check("détail : une pièce que ta classe ne porte pas n'est pas comparée", src("FORGEVER/Hub.lua"):find("if (ns.isNum(pct) or ns.isNum(diff)) and (wear or not db) then", 1, true) ~= nil)
+
+-- Tableau BiS : nom sur une ligne, pas de ligne vide ; « set simulé » raccourci avant de couper le lieu
+local bis = src("FORGEVER_Bis/HubBis.lua")
+check("bis : un nom qui tient sur une ligne garde sa provenance juste dessous", bis:find("if ns.isNum(nl) and nl <= 1 then two = false end", 1, true) ~= nil)
+check("bis : « simulé » avant de couper le lieu", bis:find('FrEn("simulé", "sim")', 1, true) ~= nil and bis:find("for _, pr in ipairs(pre ~= preShort", 1, true) ~= nil)
+
+-- Familiers : libellés des tuiles en minuscules, lignes des maîtres de la même forme
+check("familiers : « points qui restent »", src("FORGEVER_Familiers/HubBetes.lua"):find('"points qui restent"', 1, true) ~= nil)
+check("familiers : sans distance, un tiret et « Repère » dessous", src("FORGEVER_Familiers/HubFamiliers.lua"):find('or go and "—" or nil, right2 = go and ns.Tr("Repère")', 1, true) ~= nil)
+
+-- Hauts faits : bandeaux dorés, points sur la ligne du titre, onglets décollés du bord
+local ach = src("FORGEVER_HautsFaits/HubHautsFaits.lua")
+check("hauts faits : titres des bandeaux dorés", ach:find("h.text:SetText(text); h.text:SetTextColor(1, 0.82, 0)", 1, true) ~= nil)
+check("hauts faits : points à droite du titre, onglets décollés", ach:find('p.points:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", -6, 24)', 1, true) ~= nil and ach:find("host and 2 or 38", 1, true) ~= nil)
+
+-- Barre de boutons : deux groupes de choix séparés ; ligne illustrée : sa seconde valeur en clair
+local hubSrc = src("FORGEVER/Hub.lua")
+check("barre : un vrai écart entre deux groupes à libellé", hubSrc:find('if rawget(a, "segW") and rawget(b, "segW") then return 28 end', 1, true) ~= nil)
+check("ligne illustrée : la seconde valeur à droite en clair", hubSrc:find("(d.right2Strong or (d.art and not isHead)) and s.text or s.muted", 1, true) ~= nil)
+
+-- Nombres à virgule en français
+local HXdec = ns._HubDec
+check("nombre seul : virgule en français", HXdec and HXdec("+42.7") == "+42,7" and HXdec("-3.5") == "-3,5" and HXdec("12.25") == "12,25", HXdec and HXdec("+42.7"))
+check("texte plus long ou entier : pas touché", HXdec and HXdec("1.60.1") == "1.60.1" and HXdec("iLvl 60.2") == "iLvl 60.2" and HXdec("+47") == "+47" and HXdec(nil) == nil)
+do local keep = ns.LANG; ns.LANG = "en"; check("anglais : le point reste", HXdec and HXdec("+42.7") == "+42.7"); ns.LANG = keep end
+
+-- Les traductions des nouveaux textes
+local loc = src("FORGEVER/Locale.lua")
+for _, t in ipairs({ "points qui restent", "points en trop" }) do
+  check("anglais : " .. t, loc:find('["' .. t .. '"] = ', 1, true) ~= nil)
+end
+print(fails == 0 and "TOUT OK" or (fails .. " ÉCHEC(S)"))
+if fails > 0 then os.exit(1) end
