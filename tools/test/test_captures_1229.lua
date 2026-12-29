@@ -101,6 +101,17 @@ do
     fmt("9301 (Humanoïdes)") == "9 301 (Humanoïdes)" and fmt("2009") == "2 009" and fmt("20 490") == "20 490" and fmt("--") == "--" and fmt("2026/12/29") == "2026/12/29" and fmt("1234.5") == "1234.5", fmt("9301 (Humanoïdes)"))
 end
 
+-- Détail d'une recette : une quête par ligne, et de l'air entre les lignes d'une valeur
+check("recette : une quête par ligne", src("FORGEVER/RecipeBook.lua"):find('table.concat(t, "\\n", 1, math.min(2, #t))', 1, true) ~= nil)
+check("recette : interligne des valeurs sur plusieurs lignes", src("FORGEVER/HubMetiers.lua"):find("if l.v.SetSpacing then l.v:SetSpacing(3) end", 1, true) ~= nil)
+
+-- Quêtes de classe : une suite pas encore ouverte n'est pas comptée, et c'est dit
+do
+  local cq = src("FORGEVER_Quetes/HubQuetesClasse.lua")
+  check("quêtes de classe : les suites à venir comptées à part et annoncées", cq:find("if not st.soon then sum.n = sum.n + 1 else sum.soon = sum.soon + 1 end", 1, true) ~= nil
+    and cq:find('" à venir, pas comptée" .. (sum.soon > 1 and "s" or "")', 1, true) ~= nil)
+end
+
 -- Les traductions des nouveaux textes
 local loc = src("FORGEVER/Locale.lua")
 for _, t in ipairs({ "points qui restent", "points en trop" }) do

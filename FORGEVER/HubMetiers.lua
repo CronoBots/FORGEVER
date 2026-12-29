@@ -659,6 +659,7 @@ local function detailLine(d, i)
   l:SetWidth(RIGHT_W - 24)
   l.k = text(l, "GameFontHighlightSmall", 12); l.k:SetPoint("TOPLEFT", 0, 0); l.k:SetWidth(80)
   l.v = text(l, "GameFontHighlightSmall", 12); l.v:SetPoint("TOPLEFT", 84, 0); l.v:SetWidth(RIGHT_W - 24 - 84); l.v:SetJustifyV("TOP")
+  if l.v.SetSpacing then l.v:SetSpacing(3) end -- (une valeur sur plusieurs lignes respire)
   l.way = false
   l:SetScript("OnEnter", function(self)
     if not self.way then return end

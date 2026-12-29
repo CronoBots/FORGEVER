@@ -929,7 +929,9 @@ function ns:RecipeSources(e)
       end
     end
     local side = #t == 0 and #r.quests > 0 and otherSide({ quests = r.quests })
-    out[#out + 1] = side or { "Quête", #t > 0 and (table.concat(t, ", ", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
+    -- (capture du 29/12/2026, Tente du camp : deux quêtes à la suite sur deux lignes collées, coupées n'importe où ;
+    -- une quête par ligne)
+    out[#out + 1] = side or { "Quête", #t > 0 and (table.concat(t, "\n", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
     if giver and not side then
       local z = ns.ServiceMapName and ns.ServiceMapName(giver.map)
       out[#out + 1] = { "Donnée par", giver.name .. (z and z ~= "?" and (" · " .. z) or ""), way = giver }

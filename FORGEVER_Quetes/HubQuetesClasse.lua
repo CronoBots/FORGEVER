@@ -144,7 +144,7 @@ local function milestoneRows(list, class, races, q)
       local st = ns:ClassMilestone(m, races)
       local key = class .. ":" .. mi
       if #st.quests > 0 then
-        if not st.soon then sum.n = sum.n + 1 end
+        if not st.soon then sum.n = sum.n + 1 else sum.soon = sum.soon + 1 end
         if st.finished then sum.done = sum.done + 1 elseif st.done > 0 then sum.on = sum.on + 1 end
         if st.next and not st.finished and lvl >= m[2] then
           local i = st.next
@@ -253,13 +253,16 @@ PAGE_FUNCS.cquests = function()
   end
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
-  sum = { done = 0, on = 0, n = 0, rows = {} }
+  sum = { done = 0, on = 0, n = 0, soon = 0, rows = {} }
   milestoneRows(list, S.class, races, q)
   specialRows(list, S.class, q)
   table.sort(sum.rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a.title < b.title end)
   ns._Hero({ icon = classIcon(S.class), over = className(S.class),
     title = ns.N(sum.done, ns.FrEn("suite terminée", "chain done"), ns.FrEn("suites terminées", "chains done")) .. ns.FrEn(" sur ", " out of ") .. sum.n, pct = sum.n > 0 and sum.done / sum.n * 100 or nil,
-    line = ns.FrEn("Sorts, montures et objets de ta classe", "Spells, mounts and items of your class"),
+    -- (capture du 29/12/2026 : « 2 suites terminées sur 2 » au-dessus de trois lignes ; la suite pas encore ouverte
+    -- n'est pas comptée, alors on le dit)
+    line = ns.FrEn("Sorts, montures et objets de ta classe", "Spells, mounts and items of your class")
+      .. (sum.soon > 0 and " · " .. sum.soon .. ns.FrEn(" à venir, pas comptée" .. (sum.soon > 1 and "s" or ""), " coming, not counted") or ""),
     stats = { { sum.done, ns.FrEn("terminées", "done"), sum.done > 0 and { 0.35, 1, 0.45 } or nil }, { sum.on, ns.FrEn("en cours", "in progress") }, { sum.n - sum.done - sum.on, ns.FrEn("à commencer", "to start") } },
     rows = sum.rows, none = ns.FrEn("Rien à faire à ton niveau pour l'instant.", "Nothing to do at your level for now.") })
   showRows(list, "Aucune quête de classe.")
