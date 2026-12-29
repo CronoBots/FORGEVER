@@ -49,6 +49,36 @@ def parse(html):
         cur += [x for x in ids if x not in cur]
     return date and date.group(1), slots, unknown, re.findall(r"item=(\d+)", raid)
 
+# Nouvelle mise en page (druide Équilibre le 23/12/2026, les trois guerriers le 26) : un équipement complet (« Loadout »)
+# puis un onglet par emplacement, pour le raid (« guide-bis ») et l'avant raid (« guide-pre-raid-bis »). L'objet de
+# l'équipement complet passe en tête de son emplacement, le classement de l'onglet suit. « Main Hand » d'une spé à deux
+# mains se range sous « twohand » dans method.json, à la main.
+NEW_KEY = {"shoulder": "shoulders", "main_hand": "mainhand", "off_hand": "offhand", "two_hand": "twohand"}
+NEW_LABEL = {"Head": "head", "Necklace": "neck", "Shoulders": "shoulders", "Back": "back", "Chest": "chest", "Wrists": "wrist",
+             "Hands": "hands", "Waist": "waist", "Legs": "legs", "Feet": "feet", "Ring 1": "finger", "Ring 2": "finger",
+             "Trinket 1": "trinket", "Trinket 2": "trinket", "Main Hand": "mainhand", "Off Hand": "offhand", "Two Hand": "twohand",
+             "Ranged": "ranged", "Relic": "ranged"}
+
+def parse_new(html):
+    """{"pre": {emplacement: [objets]}, "raid": {…}} de la nouvelle mise en page ; vide si la page n'en est pas."""
+    out = {}
+    for kind, pref in (("pre", "guide-pre-raid-bis"), ("raid", "guide-bis")):
+        slots = {}
+        for m in re.finditer(r'(?s)<div[^>]*id="%s-ranking-([a-z_]+)"[^>]*role="tabpanel".*?</table>' % pref, html):
+            cur = slots.setdefault(NEW_KEY.get(m.group(1), m.group(1)), [])
+            cur += [int(x) for x in re.findall(r"item=(\d+)", m.group(0)) if int(x) not in cur]
+        lm = re.search(r'(?s)<h3[^>]*id="%s-loadout-heading".*?(?=<h3)' % pref, html)
+        first = {}
+        for li in re.findall(r"(?s)<li.*?</li>", lm.group(0)) if lm else []:
+            lab = re.search(r"(?s)<span[^>]*>\s*<span[^>]*>(.*?)</span>", li)
+            it = re.search(r"(?s)<strong[^>]*>\s*<a[^>]*item=(\d+)", li)
+            g = lab and NEW_LABEL.get(text(lab.group(1)))
+            if g and it: first.setdefault(g, []).append(int(it.group(1)))
+        for g, ids in first.items():
+            slots[g] = ids + [x for x in slots.get(g, []) if x not in ids]
+        if slots: out[kind] = slots
+    return out
+
 if __name__ == "__main__":
     J = json.load(open(PATH, encoding="utf-8"))
     changed = 0
@@ -62,4 +92,6 @@ if __name__ == "__main__":
         changed += 1
         print("CHANGÉE   ", spec, v["updated"], "->", date)
         print("   ", json.dumps(slots))
+        new = parse_new(html)
+        if new: print("    nouvelle mise en page :", json.dumps(new))
     print(changed, "page(s) changée(s) depuis le relevé du", J["read"])

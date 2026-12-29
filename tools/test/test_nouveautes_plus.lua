@@ -4,7 +4,7 @@ dofile("tools/test/wowmock.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-VERSION = "3.15.0"
+VERSION = "3.15.1"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
 WFO_DB = { usageMode = "all", notesSeen = "3.10.3" }
 ns = LoadAddon("FORGEVER")
@@ -34,11 +34,16 @@ PLAYER.class = "HUNTER"
 -- La fenêtre : bouton « Ouvrir » sur les cartes, et il ouvre la fonction
 SlashCmdList.WFOPTIMIZER("notes")
 local f = WFOUpdateNotesFrame
-check("fenêtre ouverte sur ta version (3.15.0)", f._shown and f.shownV == "3.15.0", f.shownV)
+check("fenêtre ouverte sur ta version (3.15.1)", f._shown and f.shownV == "3.15.1", f.shownV)
 local function notesOf(v) for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == v then return n end end end
 do
   -- (la 3.14.0 : les courses d'enchantement et la quête du libram ouvrent la page Équipement, le rappel son réglage)
   local go = {}
+  -- (la 3.15.1 : le tableau de bord de la guilde, l'onglet BiS et les donjons ouvrent leur page)
+  for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o and c.openBtn.go ~= false then go[c.item.o] = (go[c.item.o] or 0) + 1 end end
+  check("3.15.1 : trois points forts, boutons Ouvrir", #f.data.cards == 3 and go["guild"] and go["bis"] and go["instances"], #f.data.cards)
+  ns:ShowUpdateNotes({ notesOf("3.15.0") })
+  go = {}
   -- (la 3.15.0 : Où trouver, montures et mascottes, rondes, réputations et accueil ouvrent leur page)
   for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o and c.openBtn.go ~= false then go[c.item.o] = (go[c.item.o] or 0) + 1 end end
   check("3.15.0 : cinq points forts, boutons Ouvrir", #f.data.cards == 5 and go["find"] and go["collection"] and go["skull"] and go["reps"] and go["home"], #f.data.cards)
@@ -102,7 +107,7 @@ local picked, entries
 local real = ns._OpenChoiceMenu
 ns._OpenChoiceMenu = function(anchor, list, onPick, cur) entries, picked = list, onPick end
 f.versions._scripts.OnClick(f.versions)
-check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.15.0", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
+check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.15.1", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
   entries and entries[1][2])
 picked("3.9.8"); RunTimers()
 check("version choisie : ses notes seules", f._shown and f.shownV == "3.9.8" and tostring(f.sub._text):find("3.9.8", 1, true) and not tostring(f.sub._text):find("Depuis", 1, true),

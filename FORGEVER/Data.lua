@@ -107,7 +107,7 @@ ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14,
   pvpmelee = 5, pvpranged = 5, pvpspell = 4 }
 
 -- Poids des stats : simulations WoWSims Forever publiées par swingtimer.com
--- (build de jeu 1.60.1.71542, correctifs de Blizzard jusqu'au 19/12/2026 compris, calcul du 2026-12-19, niveau 60
+-- (build de jeu 1.60.1.71619, correctifs de Blizzard jusqu'au 28/12/2026 compris, calcul du 2026-12-28, niveau 60
 --  contre cible niv. 63, 120 s, 20 000 combats par build). https://swingtimer.com/wow-forever/stat-weights/
 -- Mis à jour par tools/gen_weights.py, qui explique aussi la correction du toucher près du plafond.
 --
@@ -137,7 +137,7 @@ ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17, exp = 6.5, exptank = 14,
 -- Objectif appliqué depuis le 24/12/2026 (6,5 % de dos, 14 % pour un tank) : voir ns:ExpCap dans Core.lua.
 local P = {}
 ns.PROFILES = P
-ns.WEIGHTS_SOURCE = "WoWSims Forever via swingtimer.com — build 1.60.1.71542 (2026-12-19)"
+ns.WEIGHTS_SOURCE = "WoWSims Forever via swingtimer.com — build 1.60.1.71619 (2026-12-28)"
 
 local function melee(t) t.hit = "melee"; t.dps = "melee"; return t end
 local function ranged(t) t.hit = "ranged"; t.dps = "ranged"; return t end
@@ -147,104 +147,104 @@ local function tank(t) t.hit = "melee"; t.dps = "melee"; t.threat = true; return
 
 -- Guerrier
 P.WARRIOR_ARMS = melee{ weapons = "2h", class = "WARRIOR", name = "Guerrier – Armes",
-  w = { AP = 1, STR = 2.16, AGI = 2.05, CRIT = 37.23, HIT = 0, HASTE = 21.942, EXP = 15.7, DPS = 14 } }
+  w = { AP = 1, STR = 2.16, AGI = 1.959, CRIT = 35.775, HIT = 0, HASTE = 19.413, EXP = 15.7, DPS = 14 } }
 P.WARRIOR_FURY = melee{ weapons = "dw", class = "WARRIOR", name = "Guerrier – Fureur (2 armes)",
-  w = { AP = 1, STR = 2.16, AGI = 1.919, CRIT = 35.386, HIT = 17.669, HASTE = 19.107, EXP = 23.5, DPS = 14 } }
+  w = { AP = 1, STR = 2.24, AGI = 2.095, CRIT = 37.493, HIT = 15.068, HASTE = 19.208, EXP = 23.5, DPS = 14 } }
 P.WARRIOR_FURY_2H = melee{ weapons = "2h", class = "WARRIOR", name = "Guerrier – Fureur (deux mains)",
-  w = { AP = 1, STR = 2.16, AGI = 2.089, CRIT = 37.349, HIT = 0, HASTE = 16.976, EXP = 22.6, DPS = 14 } }
+  w = { AP = 1, STR = 2.16, AGI = 1.976, CRIT = 35.572, HIT = 0, HASTE = 22.146, EXP = 22.6, DPS = 14 } }
 P.WARRIOR_PROT = tank{ weapons = "shield", class = "WARRIOR", name = "Guerrier – Protection (menace)",
-  w = { AP = 1, STR = 2.316, AGI = 0.945, CRIT = 24.383, HIT = 45.499, HASTE = 13.853, STA = 0.256, EXP = 80, DPS = 14 } }
+  w = { AP = 1, STR = 2.252, AGI = 1.046, CRIT = 24.846, HIT = 45.499, HASTE = 11.982, STA = 0.199, EXP = 80, DPS = 14 } }
 
 -- Paladin
 P.PALADIN_HOLY = healer{ class = "PALADIN", name = "Paladin – Sacré",
-  w = { HEAL = 1, SP = 1, INT = 2.8, MP5 = 2.561, CRIT = 34.708, SPI = 0.436 } }
+  w = { HEAL = 1, SP = 1, INT = 2.876, MP5 = 2.545, CRIT = 36.391, SPI = 0.483 } }
 P.PALADIN_PROT = tank{ weapons = "shield", class = "PALADIN", name = "Paladin – Protection (menace)",
-  w = { AP = 1, STR = 2.24, AGI = 1.496, CRIT = 40.18, HIT = 0, HASTE = 40.087, STA = 0.301, DPS = 14 } }
+  w = { AP = 1, STR = 2.243, AGI = 1.41, CRIT = 39.922, HIT = 0, HASTE = 37.769, STA = 0.344, DPS = 14 } }
 P.PALADIN_RET = melee{ weapons = "2h", class = "PALADIN", name = "Paladin – Vindicte",
-  w = { AP = 1, STR = 2.399, AGI = 1.924, CRIT = 35.13, HIT = 0, HASTE = 47.399, EXP = 53.4, DPS = 14,
+  w = { AP = 1, STR = 2.48, AGI = 1.928, CRIT = 34.086, HIT = 0, HASTE = 47.988, EXP = 53.4, DPS = 14,
     SP = 1.46, SPDMG = 1.46, SPHOLY = 1.46, INT = 1.11 } }
 P.PALADIN_SHOCK = melee{ class = "PALADIN", name = "Paladin – Shockadin (Horion sacré)",
-  w = { AP = 1, STR = 2.456, AGI = 1.806, CRIT = 32.173, HIT = 35.76, HASTE = 28.966, EXP = 46.1, DPS = 14,
+  w = { AP = 1, STR = 2.424, AGI = 1.725, CRIT = 30.725, HIT = 43.462, HASTE = 44.193, EXP = 46.1, DPS = 14,
     SP = 1.76, SPDMG = 1.76, SPHOLY = 1.76, INT = 0.97 } }
 
 -- Chasseur
 P.HUNTER_BM = ranged{ class = "HUNTER", name = "Chasseur – Maîtrise des bêtes",
-  w = { RAP = 1, AP = 1, AGI = 3, INT = 1.122, CRIT = 40.99, HIT = 0, DPS = 14 } }
+  w = { RAP = 1, AP = 1, AGI = 2.985, INT = 1.123, CRIT = 40.379, HIT = 0, DPS = 14 } }
 P.HUNTER_MM = ranged{ class = "HUNTER", name = "Chasseur – Précision",
-  w = { RAP = 1, AP = 1, AGI = 2.998, INT = 1.096, CRIT = 40.243, HIT = 0, DPS = 14 } }
+  w = { RAP = 1, AP = 1, AGI = 2.998, INT = 1.131, CRIT = 40.231, HIT = 0, DPS = 14 } }
 P.HUNTER_SV = ranged{ class = "HUNTER", name = "Chasseur – Survie (distance)",
-  w = { RAP = 1, AP = 1, AGI = 3.27, INT = 1.128, CRIT = 33.384, HIT = 0, DPS = 14 } }
+  w = { RAP = 1, AP = 1, AGI = 3.177, INT = 1.103, CRIT = 33.785, HIT = 0, DPS = 14 } }
 P.HUNTER_SV_WEAVE = ranged{ class = "HUNTER", name = "Chasseur – Survie (alternance mêlée / distance)",
-  w = { RAP = 1, AP = 1, AGI = 4.922, INT = 2.009, CRIT = 56.546, HIT = 0, EXP = 33.7, DPS = 14 } }
+  w = { RAP = 1, AP = 1, AGI = 4.922, INT = 2.012, CRIT = 56.028, HIT = 0, EXP = 33.7, DPS = 14 } }
 P.HUNTER_SV_MELEE = melee{ class = "HUNTER", name = "Chasseur – Survie (mêlée)",
-  w = { AP = 1, STR = 1.12, AGI = 2.828, CRIT = 43.691, HIT = 0, HASTE = 18.187, EXP = 54.1, DPS = 14 } }
+  w = { AP = 1, STR = 1.12, AGI = 2.725, CRIT = 44.261, HIT = 0, HASTE = 28.627, EXP = 54.1, DPS = 14 } }
 
 -- Voleur
 P.ROGUE_ASSA = melee{ class = "ROGUE", name = "Voleur – Assassinat (Mutilation)",
-  w = { AP = 1, STR = 1.08, AGI = 2.064, CRIT = 24.301, HIT = 14.877, HASTE = 13.124, EXP = 27.7, DPS = 14 } }
+  w = { AP = 1, STR = 1.08, AGI = 2.103, CRIT = 24.588, HIT = 15.047, HASTE = 14.558, EXP = 27.7, DPS = 14 } }
 P.ROGUE_COMBAT = melee{ class = "ROGUE", name = "Voleur – Combat (Attaque pernicieuse)",
-  w = { AP = 1, STR = 1.08, AGI = 1.792, CRIT = 18.982, HIT = 14.33, HASTE = 12.291, EXP = 25.5, DPS = 14 } }
+  w = { AP = 1, STR = 1.08, AGI = 1.809, CRIT = 19.05, HIT = 13.134, HASTE = 12.995, EXP = 25.5, DPS = 14 } }
 P.ROGUE_COMBAT_BS = melee{ class = "ROGUE", name = "Voleur – Combat (Attaque sournoise)",
-  w = { AP = 1, STR = 1.08, AGI = 1.944, CRIT = 21.138, HIT = 13.606, HASTE = 14.691, EXP = 22.1, DPS = 14 } }
+  w = { AP = 1, STR = 1.08, AGI = 1.939, CRIT = 21.046, HIT = 13.374, HASTE = 13.959, EXP = 22.1, DPS = 14 } }
 P.ROGUE_COMBAT_VENOM = melee{ class = "ROGUE", name = "Voleur – Combat (Venin)",
-  w = { AP = 1, STR = 1.08, AGI = 1.764, CRIT = 18.266, HIT = 14.43, HASTE = 13.124, EXP = 25.5, DPS = 14 } }
+  w = { AP = 1, STR = 1.12, AGI = 1.887, CRIT = 19.679, HIT = 14.541, HASTE = 14.697, EXP = 25.5, DPS = 14 } }
 P.ROGUE_SUB = melee{ class = "ROGUE", name = "Voleur – Finesse (Hémorragie)",
-  w = { AP = 1, STR = 1.081, AGI = 2.011, CRIT = 22.916, HIT = 9.606, HASTE = 8.373, EXP = 24.2, DPS = 14 } }
+  w = { AP = 1, STR = 1.121, AGI = 2.012, CRIT = 22.86, HIT = 9.391, HASTE = 9.397, EXP = 24.2, DPS = 14 } }
 P.ROGUE_HEMO_SF = melee{ class = "ROGUE", name = "Voleur – Hémorragie / Coup du destin",
-  w = { AP = 1, STR = 1.08, AGI = 1.854, CRIT = 20.634, HIT = 11.832, HASTE = 11.51, EXP = 24.2, DPS = 14 } }
+  w = { AP = 1, STR = 1.12, AGI = 1.954, CRIT = 21.273, HIT = 11.148, HASTE = 10.628, EXP = 24.2, DPS = 14 } }
 
 -- Prêtre
 P.PRIEST_DISC = healer{ class = "PRIEST", name = "Prêtre – Discipline",
-  w = { HEAL = 1, SP = 1, INT = 2.58, MP5 = 3.463, CRIT = 17.25, SPI = 1.384 } }
+  w = { HEAL = 1, SP = 1, INT = 3.856, MP5 = 4.032, CRIT = 17.847, SPI = 1.229 } }
 P.PRIEST_HOLY = healer{ class = "PRIEST", name = "Prêtre – Sacré",
-  w = { HEAL = 1, SP = 1, INT = 4.078, MP5 = 5.973, CRIT = 11.806, SPI = 2.626 } }
+  w = { HEAL = 1, SP = 1, INT = 3.47, MP5 = 3.998, CRIT = 12.564, SPI = 1.846 } }
 P.PRIEST_SHADOW = caster{ class = "PRIEST", name = "Prêtre – Ombre",
-  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.29, CRIT = 14.6, HIT = 12.145 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.289, CRIT = 14.671, HIT = 12.145 } }
 
 -- Chaman
 P.SHAMAN_ELE = caster{ class = "SHAMAN", name = "Chaman – Élémentaire",
-  w = { SP = 1, SPDMG = 1, SPNAT = 1, INT = 0.193, CRIT = 10.914, HIT = 14.806 } }
+  w = { SP = 1, SPDMG = 1, SPNAT = 1, INT = 0.197, CRIT = 10.971, HIT = 14.806 } }
 P.SHAMAN_ENH = melee{ class = "SHAMAN", name = "Chaman – Amélioration",
-  w = { AP = 1, STR = 2.24, AGI = 1.62, CRIT = 28.67, HIT = 50.614, HASTE = 36.667, EXP = 50.2, DPS = 14,
+  w = { AP = 1, STR = 2.24, AGI = 1.532, CRIT = 28.584, HIT = 50.614, HASTE = 29.501, EXP = 50.2, DPS = 14,
     SP = 1.38, SPDMG = 1.38, SPFIRE = 0.69, SPNAT = 0.69, INT = 2.21 } }
 P.SHAMAN_RESTO = healer{ class = "SHAMAN", name = "Chaman – Restauration",
-  w = { HEAL = 1, SP = 1, INT = 3.6, MP5 = 3.092, CRIT = 19.329, SPI = 0.884 } }
+  w = { HEAL = 1, SP = 1, INT = 3.653, MP5 = 2.763, CRIT = 20.501, SPI = 0.79 } }
 
 -- Mage
 P.MAGE_ARCANE = caster{ class = "MAGE", name = "Mage – Arcanes",
-  w = { SP = 1, SPDMG = 1, SPARC = 1, INT = 1.113, CRIT = 11.047, HIT = 11.262, SPI = 0.267 } }
+  w = { SP = 1, SPDMG = 1, SPARC = 1, INT = 1.147, CRIT = 12.053, HIT = 11.064, SPI = 0.275 } }
 P.MAGE_ARCANE_FIRE = caster{ class = "MAGE", name = "Mage – Arcanes / Feu",
-  w = { SP = 1, SPDMG = 1, SPARC = 0.5, SPFIRE = 0.5, INT = 1.217, CRIT = 12.602, HIT = 16.516, SPI = 0.44 } }
+  w = { SP = 1, SPDMG = 1, SPARC = 0.5, SPFIRE = 0.5, INT = 1.198, CRIT = 13.593, HIT = 17.84, SPI = 0.434 } }
 P.MAGE_FIRE = caster{ class = "MAGE", name = "Mage – Feu",
-  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.402, CRIT = 12.447, HIT = 17.563, SPI = 0.044 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.385, CRIT = 12.801, HIT = 17.563, SPI = 0.019 } }
 P.MAGE_FROSTFIRE = caster{ class = "MAGE", name = "Mage – Éclair de givrefeu",
-  w = { SP = 1, SPDMG = 1, SPFIRE = 0.5, SPFROST = 0.5, INT = 0.391, CRIT = 14.131, HIT = 16.085, SPI = 0.043 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 0.5, SPFROST = 0.5, INT = 0.466, CRIT = 14.45, HIT = 16.085, SPI = 0.132 } }
 P.MAGE_FROST = caster{ class = "MAGE", name = "Mage – Givre (Incinération)",
-  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.238, CRIT = 9.978, HIT = 17.661, SPI = 0.024 } }
+  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.202, CRIT = 10.133, HIT = 17.661, SPI = 0.018 } }
 P.MAGE_FROST_AM = caster{ class = "MAGE", name = "Mage – Givre (Méditation des Arcanes)",
-  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.204, CRIT = 10.133, HIT = 16.061, SPI = 0.017 } }
+  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.209, CRIT = 10.145, HIT = 16.061, SPI = 0.026 } }
 
 -- Démoniste
 P.WARLOCK_AFF = caster{ class = "WARLOCK", name = "Démoniste – Affliction",
-  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.3, CRIT = 10.745, HIT = 6.901 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.335, CRIT = 10.757, HIT = 6.901, SPI = 0.006 } }
 P.WARLOCK_SMRUIN = caster{ class = "WARLOCK", name = "Démoniste – SM / Ruine",
-  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.5, CRIT = 13.595, HIT = 10.739, SPI = 0.244 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.533, CRIT = 14.044, HIT = 10.739, SPI = 0.206 } }
 P.WARLOCK_DEMO = caster{ class = "WARLOCK", name = "Démoniste – Démonologie (Marque de l'ombre)",
-  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.551, CRIT = 12.895, HIT = 13.593, SPI = 0.099 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.53, CRIT = 13.243, HIT = 12.153, SPI = 0.103 } }
 P.WARLOCK_DEMO_FIRE = caster{ class = "WARLOCK", name = "Démoniste – Démonologie (Marque du feu)",
-  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.525, CRIT = 7.749, HIT = 11.787, SPI = 0.066 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.544, CRIT = 7.849, HIT = 10.88, SPI = 0.087 } }
 P.WARLOCK_DESTRO = caster{ class = "WARLOCK", name = "Démoniste – Destruction",
-  w = { SP = 1, SPDMG = 1, SPFIRE = 0.5, SPSHA = 0.5, INT = 0.448, CRIT = 10.108, HIT = 11.643, SPI = 0.151 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 0.5, SPSHA = 0.5, INT = 0.428, CRIT = 10.074, HIT = 11.643, SPI = 0.152 } }
 
 -- Druide
 P.DRUID_BALANCE = caster{ class = "DRUID", name = "Druide – Équilibre",
-  w = { SP = 1, SPDMG = 1, SPARC = 0.5, SPNAT = 0.5, INT = 0.21, CRIT = 10.004, HIT = 10.609 } }
+  w = { SP = 1, SPDMG = 1, SPARC = 0.5, SPNAT = 0.5, INT = 0.233, CRIT = 10.377, HIT = 10.609, SPI = 0.024 } }
 P.DRUID_FERAL = melee{ class = "DRUID", name = "Druide – Farouche (chat)",
-  w = { AP = 1, FAP = 1, STR = 2.4, AGI = 2.685, CRIT = 28.645, HIT = 20.903, HASTE = 10.894, EXP = 22.5 } }
+  w = { AP = 1, FAP = 1, STR = 2.416, AGI = 2.678, CRIT = 28.612, HIT = 20.903, HASTE = 11.406, EXP = 22.5 } }
 P.DRUID_BEAR = tank{ class = "DRUID", name = "Druide – Farouche (ours, menace)",
-  w = { AP = 1, FAP = 1, STR = 2.24, AGI = 1.08, CRIT = 20.808, HIT = 28.965, HASTE = 9.181, STA = 0.195, EXP = 102.9 } }
+  w = { AP = 1, FAP = 1, STR = 2.16, AGI = 1.079, CRIT = 21.372, HIT = 28.965, HASTE = 10.353, STA = 0.223, EXP = 102.9 } }
 P.DRUID_RESTO = healer{ class = "DRUID", name = "Druide – Restauration",
-  w = { HEAL = 1, SP = 1, INT = 2.303, MP5 = 1.082, CRIT = 13.291, SPI = 3.626 } }
+  w = { HEAL = 1, SP = 1, INT = 2.481, MP5 = 1.572, CRIT = 13.637, SPI = 3.741 } }
 
 -- Secours (classe inconnue) : poids neutres, non simulés
 P.GENERIC = { name = "Générique (non simulé)",

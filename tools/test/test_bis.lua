@@ -101,7 +101,7 @@ check("chaque spé a une ligne d'arme (avant raid et raid)", not noWeapon, noWea
 local arms = ns.BisBoard("WARRIOR_ARMS", "pre")
 local two
 for _, r in ipairs(arms.rows) do if r.slot == "2h" then two = r end end
-check("guerrier Armes : ligne « Deux mains », la tête des guides en premier", two and two.items[1].id == ns.BIS_CONSENSUS.WARRIOR_ARMS["2h"][1][1] and #two.items >= 3, two and #two.items)
+check("guerrier Armes : ligne « Deux mains », la tête des guides en premier", two and two.items[1].id == ns.BIS_CONSENSUS.WARRIOR_ARMS["2h"][1][1] and #two.items >= 2, two and #two.items)
 check("tableau des guides : jamais un choix des guides complété d'après les stats", not fillBad, fillBad)
 do
   local hb = ns.BisBoard("HUNTER_BM", "pre")

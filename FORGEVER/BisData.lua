@@ -69,8 +69,8 @@ ns.BIS_RAID_SETS = {
   WARLOCK_DEMO_FIRE = { [18405] = true, [18467] = true, [272438] = true, [278226] = true, [278229] = true, [278236] = true, [278389] = true, [278395] = true, [278463] = true, [278495] = true, [278539] = true, [278615] = true, [278946] = true, [278971] = true, [278981] = true, [279047] = true },
   WARLOCK_DESTRO = { [18405] = true, [18467] = true, [272438] = true, [278226] = true, [278229] = true, [278236] = true, [278389] = true, [278395] = true, [278495] = true, [278501] = true, [278539] = true, [278615] = true, [278946] = true, [278971] = true, [278981] = true, [279047] = true },
   WARLOCK_SMRUIN = { [14153] = true, [18405] = true, [18467] = true, [19595] = true, [272438] = true, [275982] = true, [278226] = true, [278229] = true, [278280] = true, [278463] = true, [278495] = true, [278539] = true, [278946] = true, [278971] = true, [278981] = true, [279495] = true },
-  WARRIOR_ARMS = { [11815] = true, [22321] = true, [272604] = true, [278239] = true, [278308] = true, [278311] = true, [278412] = true, [278486] = true, [278488] = true, [278509] = true, [278666] = true, [278977] = true, [279498] = true, [280212] = true, [280900] = true, [280903] = true },
-  WARRIOR_FURY = { [11815] = true, [17068] = true, [22321] = true, [278218] = true, [278308] = true, [278311] = true, [278412] = true, [278452] = true, [278486] = true, [278488] = true, [278537] = true, [278666] = true, [278977] = true, [279498] = true, [280212] = true, [280900] = true, [280903] = true },
+  WARRIOR_ARMS = { [11815] = true, [18204] = true, [22321] = true, [272604] = true, [278239] = true, [278308] = true, [278311] = true, [278452] = true, [278459] = true, [278486] = true, [278488] = true, [278666] = true, [278915] = true, [278948] = true, [279498] = true, [280212] = true },
+  WARRIOR_FURY = { [17068] = true, [18204] = true, [19289] = true, [22321] = true, [276786] = true, [278308] = true, [278311] = true, [278452] = true, [278459] = true, [278486] = true, [278488] = true, [278537] = true, [278666] = true, [278915] = true, [278948] = true, [279498] = true, [280212] = true },
   WARRIOR_FURY_2H = { [11815] = true, [18204] = true, [22321] = true, [278217] = true, [278239] = true, [278308] = true, [278311] = true, [278486] = true, [278488] = true, [278509] = true, [278666] = true, [278977] = true, [279498] = true, [280212] = true, [280900] = true, [280903] = true },
   WARRIOR_PROT = { [18466] = true, [272437] = true, [272591] = true, [275981] = true, [278297] = true, [278303] = true, [278311] = true, [278475] = true, [278486] = true, [278549] = true, [278550] = true, [278666] = true, [280207] = true, [280899] = true, [280902] = true, [280904] = true, [280906] = true },
 }
@@ -101,6 +101,6 @@ ns.BIS_RAID_SET_HANDS = {
   ROGUE_COMBAT_VENOM = { 278218, 18202 },
   ROGUE_HEMO_SF = { 17068, 18202 },
   ROGUE_SUB = { 17068, 18202 },
-  WARRIOR_FURY = { 17068, 278218 },
+  WARRIOR_FURY = { 17068, 276786 },
   WARRIOR_PROT = { 280207, 272591 },
 }

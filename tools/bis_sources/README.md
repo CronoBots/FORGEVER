@@ -40,6 +40,11 @@ ours, druide Restauration ; les pages des chasseurs nomment maintenant leurs ong
 liste de raid, lue à la main car `check_method.py` ne lit pas encore ce format), Icy Veins (paladin Sacré du 22 : liste de
 raid), ForeverDB (brassards de 12 spés), WoWSims (sets inchangés), Overgear (aucune).
 
+Relu le 29 décembre : Wowhead (9 pages : les trois voleurs, guerriers Armes et Fureur, druides Équilibre et Restauration,
+paladin Sacré, chaman Restauration), Method (les trois guerriers refaits le 26 dans la nouvelle mise en page, avec leur
+première liste de raid ; `check_method.py` lit maintenant ce format), Icy Veins (chamans Élémentaire et Restauration du 28),
+ForeverDB (11 spés : arme principale surtout), WoWSims (version 8e3e958, un set changé), Overgear (aucune).
+
 Une seule liste de raid existait le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
 

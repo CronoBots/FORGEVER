@@ -9,6 +9,7 @@ l'expertise (préréglages de WoWSims), le DPS d'arme et les règles du jeu écr
 
 Toucher : la simulation ajoute 2 % de toucher à un équipement qui en porte déjà. Quand une partie de ces 2 % passe le
 plafond de 8 % (arme à deux mains, ou une main et bouclier), elle ne compte pas : la valeur est ramenée au toucher utile.
+Même règle pour les sorts, plafond de 17 %.
 Au plafond, ou presque (moins de 10 % de la valeur du critique), la mesure ne dit rien du toucher sous le plafond : la
 dernière valeur mesurée sous le plafond reste ; sans aucune, 0, et Data.lua prend la valeur du critique.
 """
@@ -42,6 +43,7 @@ ORDER = ["HEAL", "SP", "SPDMG", "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT",
          "MP5", "CRIT", "HIT", "HASTE", "SPI", "STA", "EXP", "DPS"]
 HAND_INT = {"PALADIN_RET", "PALADIN_SHOCK", "SHAMAN_ENH"}
 STEP, CAP = 2, 8  # % de toucher ajoutés par la simulation ; plafond en mêlée
+SPELL_CAP = 17  # plafond des sorts (ns.DEFAULT_CAPS.spell de Data.lua)
 
 
 def main(path):
@@ -63,6 +65,11 @@ def main(path):
             useful = CAP - sheet["hit"]
             if 0 < useful < STEP:
                 w["HIT"] = w["HIT"] * STEP / useful
+        # (29/12/2026) pareil pour les sorts : équipement simulé à 16,5 % de toucher, seul 0,5 % des 2 % ajoutés sert
+        if "spellHit" in {x["key"] for x in b["weights"]} and w.get("HIT"):
+            useful = SPELL_CAP - sheet["spellHit"]
+            if 0 < useful < STEP:
+                w["HIT"] = w["HIT"] * STEP / useful
         new[key] = w
     miss = set(BUILDS.values()) - set(new)
     assert not miss, miss
@@ -70,7 +77,12 @@ def main(path):
     with open(p, encoding="utf-8", newline="") as f:
         s = f.read()
     for key, w in new.items():
-        m = re.search(r"(P\.%s = .*?\r?\n  w = \{ )(.*?)( \} \})" % key, s)
+        # (une deuxième ligne, écrite à la main, suit parfois : puissance des sorts et Intelligence des spés à deux
+        # écoles ; elle reste telle quelle, et ses stats ne sont pas réécrites sur la première)
+        m = re.search(r"(P\.%s = .*?\r?\n  w = \{ )(.*?)( \} \}|,\r?\n    (.*?) \} \})" % key, s)
+        assert m, key
+        hand = set(re.findall(r"(\w+) = [\d.]+", m[4] or ""))
+        w = {k: v for k, v in w.items() if k not in hand}
         old = dict((a, float(v)) for a, v in re.findall(r"(\w+) = ([\d.]+)", m[2]))
         # (Vindicte, Shockadin, Amélioration : l'Intelligence vient des préréglages de WoWSims, swingtimer ne la mesure pas)
         res = {k: v for k, v in old.items() if k not in STAT.values() or (k == "INT" and key in HAND_INT and "INT" not in w)}

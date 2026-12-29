@@ -4,7 +4,7 @@
 ## Notes: Monsters to mark in every zone, their patrol routes on the map and minimap, and where to find an ingredient.
 ## Notes-frFR: Les monstres à marquer de chaque zone, leurs rondes sur la carte et la minicarte, et où trouver un ingrédient.
 ## Author: Drakotan Hurlesang
-## Version: 3.15.0
+## Version: 3.15.1
 ## Dependencies: FORGEVER
 ## Group: FORGEVER
 ## Category: FORGEVER
