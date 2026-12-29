@@ -26,7 +26,8 @@
 - **Sacs : objets de quête à supprimer.** Ceux dont les quêtes sont finies ont leur rubrique « À supprimer ». Avec le réglage « Objet de quête : à garder ou à supprimer », l'infobulle dit pour quelle quête un objet sert encore.
 - **BiS : un tableau plus lisible.** Le meilleur choix se détache (bande de couleur, icône plus grande, nom en gras), les 2e et 3e choix sont plus discrets.
 - **Sacs : les livres de bibliothèque avec les quêtes.** Ils étaient rangés dans Artisanat.
-- **Ventes en route sur la lettre du jeu.** Allumé pour tout le monde, se coupe dans Réglages › Infobulles. Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme. Les montants s'affichent sans « ≈ ».
+- **Ventes en route sur la lettre du jeu.** Allumé pour tout le monde, se coupe dans Réglages › Infobulles. Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme, les marques envoyées par un maître de guerre et les objets restés dans ta boîte. Les montants s'affichent sans « ≈ ».
+- **Sacs : l'argent des ventes n'est plus affiché en bas du sac.** Il reste compté dans le total gris entre parenthèses, et se voit sur la lettre du jeu. Pour le revoir en bas du sac : Réglages › Sacs › « Argent des ventes en route ».
 - **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
 - **Harmonisations : suivies en direct.** Une quête dont l'objectif est accompli est dite « à rendre », et la page se met à jour dès que ton journal change.
 - **Bouton de la minicarte : plus simple.** Clic pour la fenêtre, clic droit pour les réglages. Les raccourcis avec Maj, Ctrl et Alt sont retirés, et l'infobulle est plus courte. Tu peux aussi l'agrandir : Réglages › Minicarte › « Taille des boutons », 135 % pour la taille de la lune du jeu.

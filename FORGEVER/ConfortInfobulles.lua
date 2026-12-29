@@ -29,7 +29,7 @@ ns.ConfortDefine("infobulles", "Objets", {
 ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },
   { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
-  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
+  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme, et les objets qui t'attendent à la boîte.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
 })
 -- Lettre du jeu près de la minicarte (29/12/2026, « j'aimerais que la somme et les ventes soient affichées sur la lettre
 -- du jeu officiel ») : nos lignes s'ajoutent à l'infobulle du jeu, après la sienne (HookScript : rien n'est remplacé).
@@ -44,10 +44,18 @@ do
   local function onEnter(self)
     if not (ns.db and ns:ConfortOn("mailIconSales") and ns.SalesTip) then return end
     local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)
-    if not (ok and o) then return end
+    o = ok and o or nil
+    -- (y a-t-il quelque chose à dire ? des ventes, des marques d'un maître de guerre, ou des objets restés à la boîte)
+    local items = false
+    local okS, a, b, c = pcall(GetLatestThreeSenders or function() end)
+    if okS and ns.BattleMailMark then for _, s in ipairs({ a or false, b or false, c or false }) do if s and ns.BattleMailMark(s) then items = true end end end
+    local okR, r = pcall(ns.MyInventory, ns)
+    if okR and type(r) == "table" and type(r.mail) == "table" and next(r.mail) then items = true end
+    if not (o or items) then return end
     local tt = GameTooltip
     if not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
-    ns.SalesTip(tt, o)
+    if o then ns.SalesTip(tt, o) end
+    if items and ns.MailItemsTip then pcall(ns.MailItemsTip, tt) end
     tt:Show()
   end
   ns._MailIconTip = onEnter -- (tests)

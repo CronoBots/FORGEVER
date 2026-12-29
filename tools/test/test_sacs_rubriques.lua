@@ -235,7 +235,10 @@ do -- argent des ventes en route, à côté de l'or
   local function cell() ns._BagViewLayout(); local _, cells = ns._BagLow(); for _, c in ipairs(cells) do if c:IsShown() and c.x and c.x.sales then return c end end end
   check("aucune vente : rien en bas", not cell())
   ns.SalesPending = function() return { list = { { name = "Serre", amount = 84000, eta = time() + 600 } }, coming = 84000, here = 0, unknown = 0 } end
-  local c = cell(); check("vente en route : son montant en bas du sac", c and c.text:GetText() == "+ " .. ns.MoneyShort(84000), c and c.text:GetText())
+  -- (29/12/2026, « pas besoin de les afficher ici, mais bien compter dans la parenthèse grise ») coupé au départ
+  check("réglage coupé au départ : la vente en route n'est plus en bas du sac", ns:Confort("bagSales") == false and not cell())
+  ns:SetConfort("bagSales", true)
+  local c = cell(); check("réglage rallumé : son montant en bas du sac", c and c.text:GetText() == "+ " .. ns.MoneyShort(84000), c and c.text:GetText())
   check("survol : sans erreur", c and pcall(c._scripts.OnEnter, c))
   do -- l'argent du courrier compte dans le total gris (24/12/2026)
     local old = GetMoney; GetMoney = function() return 5940000 end
@@ -247,7 +250,16 @@ do -- argent des ventes en route, à côté de l'or
     GetMoney = old
     ns.SalesPending = function() return { list = { { name = "Serre", amount = 84000, eta = time() + 600 } }, coming = 84000, here = 0, unknown = 0 } end
   end
-  ns:SetConfort("bagSales", false); check("réglage coupé : rien", not cell()); ns:SetConfort("bagSales", true)
+  ns:SetConfort("bagSales", false); check("réglage coupé : rien", not cell())
+  do -- … mais l'argent du courrier compte toujours dans le total gris
+    local old = GetMoney; GetMoney = function() return 5940000 end
+    ns.SalesPending = function() return nil end; ns._BagViewLayout()
+    local without = tonumber((ns._BagWindow.money:GetText():match("%((.-)%)") or "594"):gsub("%D", ""), 10)
+    ns.SalesPending = function() return { list = {}, coming = 300000, here = 200000, unknown = 0 } end; ns._BagViewLayout()
+    local with = tonumber((ns._BagWindow.money:GetText():match("%((.-)%)") or "0"):gsub("%D", ""), 10)
+    check("réglage coupé : le courrier compte toujours dans le total gris", with == without + 50, tostring(without) .. " → " .. tostring(with))
+    GetMoney = old
+  end
   ns.SalesPending = real; ns._BagViewLayout()
 end
 check("indice du prix : la plus grande pièce", ns.BagPriceHint(12500):find("^1|T") ~= nil and ns.BagPriceHint(250):find("^2|T.-Silver") ~= nil and ns.BagPriceHint(0) == "")

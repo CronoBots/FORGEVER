@@ -133,6 +133,33 @@ do
   r.sales = nil
   hooks[1][2](mail)
   check("aucune vente en route : rien d'ajouté", #lines == 0 and shown == 0)
+  -- « les marques des champs de bataille qui m'attendent dans la boîte ? » : d'après l'expéditeur, et ce qui restait
+  check("maître de guerre : la marque de son champ de bataille", ns.BattleMailMark("Maître de guerre du bassin d'Arathi") == 20559
+    and ns.BattleMailMark("Warsong Gulch Battlemaster") == 20558 and ns.BattleMailMark("Maître de guerre de la vallée d'Alterac") == 20560)
+  check("autre expéditeur : rien", ns.BattleMailMark("Hôtel des ventes de la Horde") == nil and ns.BattleMailMark(nil) == nil and ns.BattleMailMark("Arathi") == nil)
+  local keepSenders = GetLatestThreeSenders
+  GetLatestThreeSenders = function() return "Hôtel des ventes de la Horde", "Maître de guerre du bassin d'Arathi" end
+  r.mail = { [2589] = 12, [4306] = 1 }
+  lines, shown, owned = {}, 0, true
+  hooks[1][2](mail)
+  local t3 = table.concat(lines, "\n")
+  check("sans vente : les marques du maître de guerre et les objets restés à la boîte", t3:find("Marques à prendre", 1, true) and t3:find("envoyées par le maître de guerre", 1, true)
+    and t3:find("Dans la boîte à ta dernière visite", 1, true) and t3:find("×12", 1, true) and not t3:find("Ventes en route", 1, true) and shown == 1, t3)
+  r.mail = { [20559] = 3 }
+  lines = {}; hooks[1][2](mail)
+  check("marque déjà annoncée par son expéditeur : pas deux fois", select(2, table.concat(lines, "\n"):gsub("Dans la boîte", "")) == 0, table.concat(lines, " / "))
+  local many = {}
+  for i = 1, 11 do many[2588 + i] = 1 end
+  r.mail = many
+  GetLatestThreeSenders = function() return nil end
+  lines = {}; hooks[1][2](mail)
+  check("boîte bien remplie : huit objets, puis « … et 3 de plus »", table.concat(lines, "\n"):find("et 3 de plus", 1, true) ~= nil, #lines)
+  r.mail = nil
+  lines, shown = {}, 0; hooks[1][2](mail)
+  check("ni vente, ni marque, ni objet : rien d'ajouté", #lines == 0 and shown == 0)
+  GetLatestThreeSenders = function() error("absent") end
+  check("expéditeurs illisibles : pas d'erreur", pcall(hooks[1][2], mail))
+  GetLatestThreeSenders = keepSenders
   GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.Show, GameTooltip.IsOwned, GameTooltip.SetOwner = kA, kD, kS, kO, kW
   MinimapCluster = nil
 end

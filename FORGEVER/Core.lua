@@ -1020,6 +1020,13 @@ function ns:InitDB()
     end
     db.lootToastOff = 1
   end
+  -- 29/12/2026 : l'argent des ventes en route en bas du sac, coupé une fois pour tous (« du coup pas besoin de les
+  -- afficher ici, mais bien compter dans la parenthèse grise avec les objets à vendre du sac » : il est sur la lettre du
+  -- jeu et dans le total gris). Qui le veut le rallume dans Réglages ; son choix est ensuite gardé.
+  if not db.bagSalesOff then
+    if type(db.confort) == "table" then db.confort.bagSales = false end
+    db.bagSalesOff = 1
+  end
   -- 23/12/2026 : cadre de recherche en cours, essayé puis retiré avant d'être publié
   if type(db.confort) == "table" then db.confort.queueCard = nil end
   db.queueMoved = nil

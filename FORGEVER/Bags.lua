@@ -414,6 +414,52 @@ function ns.SalesTip(tt, o)
   if #o.list > 1 and o.coming > 0 then tt:AddDoubleLine(ns.Tr("Total"), ns.MoneyText(o.coming), 1, 0.82, 0, 1, 1, 1) end
 end
 
+-- Les objets qui attendent à la boîte (29/12/2026, « possible également de savoir ce qu'il y a d'autre comme objet ?
+-- les marques des champs de bataille qui m'attendent dans la boîte ? »). Loin de la boîte, le jeu ne donne que le nom
+-- des trois derniers expéditeurs : un maître de guerre n'envoie que les marques de son champ de bataille (leur nombre
+-- reste inconnu) ; le reste est ce qui était encore dans la boîte à ta dernière visite (ScanMail). Rend vrai s'il a écrit.
+local BATTLE = { { "arathi", 20559 }, { "chanteguerre", 20558 }, { "warsong", 20558 }, { "alterac", 20560 } }
+function ns.BattleMailMark(sender)
+  if type(sender) ~= "string" then return nil end
+  local s = sender:lower()
+  if not (s:find("tre de guerre", 1, true) or s:find("battlemaster", 1, true)) then return nil end
+  for _, b in ipairs(BATTLE) do if s:find(b[1], 1, true) then return b[2] end end
+end
+function ns.MailItemsTip(tt)
+  if not ns.db then return false end
+  local function name(id)
+    local ok, n = pcall(ns.ItemLinkOrName, ns, id)
+    return ok and type(n) == "string" and n or ("#" .. tostring(id))
+  end
+  local wrote, marks = false, {}
+  local senders = { pcall(GetLatestThreeSenders or function() end) }
+  if senders[1] then
+    for i = 2, 4 do
+      local id = ns.BattleMailMark(senders[i])
+      if id and not marks[id] then
+        marks[id] = true
+        if not wrote then ns.TrAdd(tt, "Marques à prendre", 1, 0.82, 0); wrote = true end
+        tt:AddDoubleLine(name(id), "|cff9d9d9d" .. ns.Tr("envoyées par le maître de guerre") .. "|r", 1, 1, 1, 1, 1, 1)
+      end
+    end
+  end
+  local okR, r = pcall(ns.MyInventory, ns)
+  local list = {}
+  for id, n in pairs(okR and type(r) == "table" and r.mail or {}) do
+    if ns.isNum(id) and ns.isNum(n) and n > 0 and not marks[id] then list[#list + 1] = { id, n, name(id) } end
+  end
+  if #list > 0 then
+    table.sort(list, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
+    ns.TrAdd(tt, "Dans la boîte à ta dernière visite", 1, 0.82, 0)
+    for i, x in ipairs(list) do
+      if i > 8 then ns.TrAdd(tt, string.format(ns.Tr("… et %d de plus"), #list - 8), 0.7, 0.7, 0.7); break end
+      ns.TrAdd(tt, x[3] .. (x[2] > 1 and " ×" .. x[2] or ""), 1, 1, 1)
+    end
+    wrote = true
+  end
+  return wrote
+end
+
 -- Le jeu annonce une vente finie (vendue, expirée, retirée), où que tu sois
 local GONE = { [1] = true, [4] = true, [5] = true }
 local SOLD = 4
