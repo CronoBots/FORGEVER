@@ -1027,6 +1027,14 @@ function ns:InitDB()
     if type(db.confort) == "table" then db.confort.bagSales = false end
     db.bagSalesOff = 1
   end
+  -- 29/12/2026 : bouton de la minicarte à 115 % au départ, chez tout le monde (« par défaut le bouton de mini carte soit
+  -- à 115 % chez tout le monde, avec toujours la possibilité de la changer dans les options »). Une seule fois : qui
+  -- était à l'ancienne taille de départ (100 %) passe à 115 % ; une autre taille déjà choisie est gardée, et le choix
+  -- fait ensuite aussi.
+  if not db.minimap115 then
+    if type(db.confort) == "table" and (tonumber(db.confort.minimapSize) or 100) == 100 then db.confort.minimapSize = nil end
+    db.minimap115 = 1
+  end
   -- 23/12/2026 : cadre de recherche en cours, essayé puis retiré avant d'être publié
   if type(db.confort) == "table" then db.confort.queueCard = nil end
   db.queueMoved = nil

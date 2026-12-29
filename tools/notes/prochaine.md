@@ -31,7 +31,7 @@
 - **Sacs : l'argent des ventes n'est plus affiché en bas du sac.** Il reste compté dans le total gris entre parenthèses, et se voit sur la lettre du jeu. Pour le revoir en bas du sac : Réglages › Sacs › « Argent des ventes en route ».
 - **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
 - **Harmonisations : suivies en direct.** Une quête dont l'objectif est accompli est dite « à rendre », et la page se met à jour dès que ton journal change.
-- **Bouton de la minicarte : plus simple.** Clic pour la fenêtre, clic droit pour les réglages. Les raccourcis avec Maj, Ctrl et Alt sont retirés, et l'infobulle est plus courte. Tu peux aussi l'agrandir : Réglages › Minicarte › « Taille des boutons », 135 % pour la taille de la lune du jeu.
+- **Bouton de la minicarte : plus simple.** Clic pour la fenêtre, clic droit pour les réglages. Les raccourcis avec Maj, Ctrl et Alt sont retirés, et l'infobulle est plus courte. Il est un peu plus grand, à 115 % pour tout le monde ; la taille se change dans Réglages › Minicarte › « Taille des boutons » (135 % : la taille de la lune du jeu).
 - **Équipement : la page « BiS par emplacement » montre les mêmes choix que l'onglet BiS, ceux des guides.** Plus aucun objet ajouté d'après les stats, dans l'onglet BiS non plus.
 - **Infobulles : l'étoile de ta liste de souhaits s'affiche bien.**
 - **La fenêtre s'adapte quand la taille de l'écran change.**

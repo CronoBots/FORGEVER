@@ -139,7 +139,19 @@ do
   local row = ns.ConfortRow("minimapSize")
   local has150, moon = false, false
   for _, o in ipairs(row.options) do if o[1] == 150 then has150 = true end if o[1] == 135 and o[2]:find("lune", 1, true) then moon = true end end
-  check("taille de départ des boutons : 100 %, comme avant ; 135 % « comme la lune » et 150 % au choix", row.def == 100 and has150 and moon)
+  -- (puis « par défaut le bouton de mini carte soit à 115 % chez tout le monde, avec toujours la possibilité de la changer »)
+  local has115, has100 = false, false
+  for _, o in ipairs(row.options) do if o[1] == 115 then has115 = true end if o[1] == 100 then has100 = true end end
+  check("taille de départ des boutons : 115 % ; 100 %, 135 % « comme la lune » et 150 % au choix", row.def == 115 and has115 and has100 and has150 and moon)
+  do
+    local keep = ns.db.confort.minimapSize
+    ns.db.confort.minimapSize = nil; ns:UpdateMinimapButton()
+    check("sans choix : le bouton est à 115 %", math.abs(ns.minimapButton:GetScale() - 1.15) < 0.01, ns.minimapButton:GetScale())
+    ns.db.confort.minimapSize = keep
+    local core = io.open("FORGEVER/Core.lua", "rb"):read("a")
+    check("bascule unique : l'ancienne taille de départ passe à 115 %, un autre choix est gardé",
+      core:find("if not db.minimap115 then", 1, true) ~= nil and core:find("(tonumber(db.confort.minimapSize) or 100) == 100 then db.confort.minimapSize = nil end", 1, true) ~= nil)
+  end
   ns:SetConfort("minimapSize", 135)
   check("135 % : la taille de la lune", math.abs(ns.minimapButton:GetScale() - 1.35) < 0.01)
   ns:SetConfort("minimapSize", 150)

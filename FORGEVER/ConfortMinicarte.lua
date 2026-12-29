@@ -16,7 +16,7 @@ end
 
 ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
   { key = "minimapPerso", opt = "minimap", label = "Bouton FORGEVER", desc = "Icône de ta classe. Clic : la fenêtre · clic droit : réglages." },
-  { key = "minimapSize", kind = "choice", def = 100, label = "Taille des boutons", desc = "Les boutons de FORGEVER autour de la minicarte. 135 % : la taille de la lune du jeu.",
+  { key = "minimapSize", kind = "choice", def = 115, label = "Taille des boutons", desc = "Les boutons de FORGEVER autour de la minicarte. 135 % : la taille de la lune du jeu.",
     options = { { 70, "70 %" }, { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 115, "115 %" }, { 130, "130 %" }, { 135, "135 % (comme la lune)" }, { 150, "150 %" } }, ofa = "logoSize", -- (135 : mesuré sur la capture du 29/12/2026)
     fromOfa = function(v) v = tonumber(v); if not v then return nil end local b = 100; for _, o in ipairs({ 70, 80, 90, 100, 115, 130 }) do if math.abs(o - v) < math.abs(b - v) then b = o end end return b end,
     changed = function() ns:UpdateMinimapButton() end },
