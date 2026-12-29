@@ -27,6 +27,7 @@
 - **BiS : un tableau plus lisible.** Le meilleur choix se détache (bande de couleur, icône plus grande, nom en gras), les 2e et 3e choix sont plus discrets.
 - **Sacs : les livres de bibliothèque avec les quêtes.** Ils étaient rangés dans Artisanat.
 - **Ventes en route sur la lettre du jeu.** Allumé pour tout le monde, se coupe dans Réglages › Infobulles. Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme, les marques qui t'attendent (comptées à la fin de chaque partie) et les objets restés dans ta boîte. Les montants s'affichent sans « ≈ ».
+- **La lettre reste tant qu'il y a du courrier à ramasser.** Courrier lu mais pas pris : la lettre de la minicarte ne disparaît plus, et montre ce qu'il y a dedans.
 - **Sacs : l'argent des ventes n'est plus affiché en bas du sac.** Il reste compté dans le total gris entre parenthèses, et se voit sur la lettre du jeu. Pour le revoir en bas du sac : Réglages › Sacs › « Argent des ventes en route ».
 - **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
 - **Harmonisations : suivies en direct.** Une quête dont l'objectif est accompli est dite « à rendre », et la page se met à jour dès que ton journal change.

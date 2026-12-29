@@ -216,6 +216,32 @@ do
   GetLatestThreeSenders = function() error("absent") end
   check("expéditeurs illisibles : pas d'erreur", pcall(hooks[1][2], mail))
   GetLatestThreeSenders = keepSenders
+  -- (29/12/2026, « j'ai lu ma boîte sans ramasser mais la lettre a disparu, il faudrait la laisser avec ce qui est dedans »)
+  do
+    local kH, unread = HasNewMail, false
+    HasNewMail = function() return unread end
+    local vis, lay = nil, 0
+    rawset(mail, "SetShown", function(_, v) vis = v end)
+    MinimapCluster.IndicatorFrame.Layout = function() lay = lay + 1 end
+    r.mail = nil; ns._MailIconSync()
+    check("courrier lu, boîte vide : la lettre n'est pas touchée", vis == nil)
+    r.mail = { [2589] = 4 }; ns._MailIconSync()
+    check("courrier lu, objets restés dedans : la lettre est remontrée", vis == true and lay == 1)
+    lines, setOwner = {}, 0; hooks[1][2](mail)
+    check("son infobulle : « Courrier à ramasser », pas « non lu »", lines[1] == "Courrier à ramasser" and lines[2] == " " and table.concat(lines, "\n"):find("×4", 1, true) and setOwner == 1, table.concat(lines, " / "))
+    ns:SetConfort("mailIconKeep", false)
+    check("réglage coupé : la lettre recachée", vis == false)
+    ns:SetConfort("mailIconKeep", true)
+    check("réglage rallumé : de retour", vis == true)
+    r.mail = {}; FireEvent("MAIL_INBOX_UPDATE"); RunTimers()
+    check("tout ramassé : la lettre repart", vis == false)
+    vis = nil; ns._MailIconSync()
+    check("… et n'est plus touchée ensuite", vis == nil)
+    r.mail = { [2589] = 4 }; unread = true; ns._MailIconSync()
+    check("courrier non lu : le jeu s'en occupe", vis == nil)
+    HasNewMail = kH; r.mail = nil
+    rawset(mail, "SetShown", nil); MinimapCluster.IndicatorFrame.Layout = nil
+  end
   GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.Show, GameTooltip.IsOwned, GameTooltip.SetOwner = kA, kD, kS, kO, kW
   MinimapCluster = nil
 end

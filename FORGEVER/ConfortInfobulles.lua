@@ -30,6 +30,7 @@ ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },
   { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
   { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme, et les objets qui t'attendent à la boîte.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
+  { key = "mailIconKeep", parent = "mailIconSales", label = "Garder la lettre tant qu'il reste du courrier", desc = "Courrier lu mais pas ramassé : la lettre reste, avec ce qu'il y a dedans.", def = true, changed = function() if ns._MailIconSync then ns._MailIconSync() end end },
 })
 -- Lettre du jeu près de la minicarte (29/12/2026, « j'aimerais que la somme et les ventes soient affichées sur la lettre
 -- du jeu officiel ») : nos lignes s'ajoutent à l'infobulle du jeu, après la sienne (HookScript : rien n'est remplacé).
@@ -53,7 +54,13 @@ do
     if okR and type(r) == "table" and ((type(r.mail) == "table" and next(r.mail)) or (type(r.mailWait) == "table" and next(r.mailWait))) then items = true end
     if not (o or items) then return end
     local tt = GameTooltip
-    if not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
+    -- (lettre gardée par nous, courrier déjà lu : le jeu écrirait « courrier non lu » ; notre titre à la place)
+    local read = type(HasNewMail) == "function" and not HasNewMail()
+    if read then
+      tt:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+      if tt.ClearLines then tt:ClearLines() end
+      ns.TrAdd(tt, "Courrier à ramasser", 1, 0.82, 0); tt:AddLine(" ")
+    elseif not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
     local wrote = o and ns.SalesTip(tt, o)
     if items and ns.MailItemsTip then pcall(ns.MailItemsTip, tt, wrote and true or false) end
     tt:Show()
@@ -66,9 +73,36 @@ do
     hooked = pcall(f.HookScript, f, "OnEnter", onEnter)
   end
   ns._MailIconHook = hook
+  -- La lettre reste tant qu'il y a quelque chose à ramasser (29/12/2026, « j'ai lu ma boîte sans ramasser mais la lettre a
+  -- disparu, il faudrait la laisser avec ce qui est dedans ») : le jeu ne la montre que pour du courrier non lu. Courrier
+  -- lu mais de l'argent ou des objets restés dedans (relevés à l'ouverture de la boîte) : on la remontre ; plus rien : on
+  -- la recache, seulement si c'est nous qui l'avions montrée.
+  local kept = false
+  local function sync()
+    local f = mailFrame()
+    if not (f and ns.db and type(HasNewMail) == "function") then return end
+    if HasNewMail() then kept = false return end -- (courrier non lu : le jeu s'en occupe)
+    local want = false
+    if ns:ConfortOn("mailIconSales") and ns:ConfortOn("mailIconKeep") then
+      local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)
+      if ok and type(o) == "table" and (o.here or 0) > 0 then want = true end
+      local okR, r = pcall(ns.MyInventory, ns)
+      if okR and type(r) == "table" and type(r.mail) == "table" and next(r.mail) then want = true end
+    end
+    if not (want or kept) then return end
+    kept = want
+    pcall(f.SetShown, f, want)
+    local c = type(MinimapCluster) == "table" and MinimapCluster.IndicatorFrame
+    if type(c) == "table" and type(rawget(c, "Layout") or (getmetatable(c) and c.Layout)) == "function" then pcall(c.Layout, c) end
+  end
+  ns._MailIconSync = sync
   local w = CreateFrame("Frame")
-  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_PENDING_MAIL" }) do pcall(w.RegisterEvent, w, e) end
-  w:SetScript("OnEvent", hook)
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_PENDING_MAIL", "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }) do pcall(w.RegisterEvent, w, e) end
+  w:SetScript("OnEvent", function()
+    hook()
+    -- (après le relevé de la boîte et la mise à jour du jeu)
+    if C_Timer and C_Timer.After then C_Timer.After(0.3, sync) else sync() end
+  end)
 end
 ns.ConfortDefine("infobulles", "Infobulle à la souris", {
   { key = "tipMouse", label = "Infobulles à côté de la souris", desc = "Au lieu du coin de l'écran. La liste règle de quel côté elles se placent.", def = false, ofa = "tipMouse",

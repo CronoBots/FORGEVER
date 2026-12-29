@@ -27,6 +27,7 @@
 - **BiS: an easier table to read.** The best pick stands out (coloured band, bigger icon, bold name), picks 2 and 3 are quieter.
 - **Bags: library books go with quest items.** They were filed under Crafting.
 - **Sales on their way, on the game's mail icon.** On for everyone, can be turned off in Settings › Tooltips. Hover the letter near the minimap: your sales, their amount and the total, the marks waiting for you (counted at the end of each match) and the items left in your mailbox. Amounts no longer show a "≈".
+- **The mail icon stays while there is mail to pick up.** Mail read but not taken: the minimap mail icon no longer disappears, and shows what is inside.
 - **Bags: sales money no longer shows at the bottom of the bag.** It still counts in the grey total in brackets, and shows on the game's mail icon. To see it again in the bag: Settings › Bags › "Money from sales on their way".
 - **Map: icons no longer vanish.** On the one-piece world map, every visible zone keeps its rares, chests and landmarks, not only the one in the centre.
 - **Attunements: followed live.** A quest whose objective is done says "turn it in", and the page updates as soon as your quest log changes.
