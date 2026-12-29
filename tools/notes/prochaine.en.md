@@ -29,7 +29,7 @@
 - **Sales on their way, on the game's mail icon.** On for everyone, can be turned off in Settings › Tooltips. Hover the letter near the minimap: your sales, their amount and the total. Amounts no longer show a "≈".
 - **Map: icons no longer vanish.** On the one-piece world map, every visible zone keeps its rares, chests and landmarks, not only the one in the centre.
 - **Attunements: followed live.** A quest whose objective is done says "turn it in", and the page updates as soon as your quest log changes.
-- **Minimap button: simpler.** Click for the window, right-click for settings. The Shift, Ctrl and Alt shortcuts are gone, and the tooltip is shorter. The button is also bigger, like the game's tracking button (size in Settings › Minimap).
+- **Minimap button: simpler.** Click for the window, right-click for settings. The Shift, Ctrl and Alt shortcuts are gone, and the tooltip is shorter. You can also make it bigger: Settings › Minimap › "Button size", 135% for the size of the game's moon.
 - **Gear: the "BiS by slot" page shows the same picks as the BiS tab, the guides' ones.** No more items added from stats, in the BiS tab either.
 - **Tooltips: the wishlist star now shows properly.**
 - **The window adapts when the screen size changes.**

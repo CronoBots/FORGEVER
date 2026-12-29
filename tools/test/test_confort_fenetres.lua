@@ -412,7 +412,7 @@ check("option coupée : sa couche d'origine, verrouillée comme avant", A:GetFra
 -- Minicarte carrée, et où la déplacer
 ---------------------------------------------------------------------------
 local function edge(b) local _, _, _, x, y = b:GetPoint(1); return math.max(math.abs(x), math.abs(y)), math.sqrt(x * x + y * y) end
-ns:SetConfort("minimapSize", 100) -- (les distances ci-dessous sont celles d'un bouton à 100 % ; la taille de départ est 150 % depuis le 29/12/2026)
+ns:SetConfort("minimapSize", 100) -- (les distances ci-dessous sont celles d'un bouton à 100 %)
 local _, r0 = edge(P); check("ronde : les boutons sur un cercle", math.abs(r0 - 109) < 0.5, r0)
 lib.refreshed = 0
 -- Bouton d'un autre addon posé à la main sur le bord du rond, et anneaux des zones de quête (19/12/2026)

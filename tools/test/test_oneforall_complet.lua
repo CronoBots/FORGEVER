@@ -133,12 +133,15 @@ ns:SetConfort("minimapSize", 130)
 check("boutons agrandis", ns.minimapButton ~= nil and math.abs(ns.minimapButton:GetScale() - 1.3) < 0.01, ns.minimapButton and ns.minimapButton:GetScale())
 ns:SetConfort("minimapSize", 100)
 -- (29/12/2026, « possible d'augmenter la taille du bouton comme celui de l'œil ? », « il faut donc que le logo suive la
--- taille ») taille de départ : celle du bouton de recherche du jeu ; tout le bouton grandit, logo compris
+-- taille », puis « remets la taille comme avant, mais ajoute une option pour l'agrandir (la meilleure taille serait la
+-- même que la lune) ») taille de départ : 100 % ; choix 135 % « comme la lune » et 150 % ; tout le bouton grandit
 do
   local row = ns.ConfortRow("minimapSize")
-  local has150 = false
-  for _, o in ipairs(row.options) do if o[1] == 150 then has150 = true end end
-  check("taille de départ des boutons : 150 %, proposée dans la liste", row.def == 150 and has150)
+  local has150, moon = false, false
+  for _, o in ipairs(row.options) do if o[1] == 150 then has150 = true end if o[1] == 135 and o[2]:find("lune", 1, true) then moon = true end end
+  check("taille de départ des boutons : 100 %, comme avant ; 135 % « comme la lune » et 150 % au choix", row.def == 100 and has150 and moon)
+  ns:SetConfort("minimapSize", 135)
+  check("135 % : la taille de la lune", math.abs(ns.minimapButton:GetScale() - 1.35) < 0.01)
   ns:SetConfort("minimapSize", 150)
   check("150 % : le bouton entier est agrandi (anneau, fond et logo ensemble)", math.abs(ns.minimapButton:GetScale() - 1.5) < 0.01 and ns.minimapButton.icon ~= nil)
   ns:SetConfort("minimapSize", 100)
