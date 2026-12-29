@@ -122,7 +122,7 @@ local function repaintAll()
   end
 end
 local function whyText(e, board)
-  if e.fill then return FrEn("Ajouté d'après les stats de la spé : les guides n'en citent pas plus", "Added from the spec's stats: the guides list no more") end
+  if e.fill then return FrEn("D'après les stats de la spé : la liste ne cite ici aucun objet encore en jeu", "From the spec's stats: the list names no item in game yet for this slot") end
   if board.from ~= "guides" or not e.of then return nil end
   if board.list == "pvp" then return nil end
   -- (un seul guide : son rang est déjà dans la case, « cité par 1 guides sur 1 » ne disait rien)
@@ -405,13 +405,13 @@ PAGE_FUNCS.bis = function()
   elseif board.from == "guides" and board.list == "pvp" then
     local day = ns.ShortDate(ns.BIS_PVP_READ)
     from = FrEn("La liste JcJ de ForeverDB, relevée le " .. day .. ", butin de raid compris.", "ForeverDB's PvP list, read on " .. day .. ", raid loot included.")
-    if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats JcJ, quand la liste en cite moins de trois.", " “stats”: added from PvP stats when the list has fewer than three.") end
+    if board.filled then from = from .. FrEn(" « stats » : d'après les stats JcJ, là où la liste ne cite aucun objet encore en jeu.", " “stats”: from PvP stats, where the list names no item in game yet.") end
   elseif board.from == "guides" then
     local n = board.sources or 1
     local who, day = guideNames(board, n), ns.ShortDate(ns.BIS_SOURCES_READ)
     from = n > 1 and FrEn("Le classement de " .. n .. " guides" .. who .. ", relus le " .. day .. ".", "The ranking of " .. n .. " guides" .. who .. ", checked on " .. day .. ".")
       or FrEn("Le classement d'un guide" .. who .. ", relu le " .. day .. ".", "One guide's ranking" .. who .. ", checked on " .. day .. ".")
-    if board.filled then from = from .. FrEn(" « stats » : ajouté d'après les stats, quand les guides en citent moins de trois.", " “stats”: added from stats when the guides list fewer than three.") end
+    if board.filled then from = from .. FrEn(" « stats » : d'après les stats, là où les guides ne citent aucun objet encore en jeu.", " “stats”: from stats, where the guides name no item in game yet.") end
   elseif board.from == "sim" then from = FrEn("Le set simulé pour cette spé, puis les stats qui comptent pour elle.", "The simulated set for this spec, then the stats that matter for it.")
   else from = FrEn("Aucun guide pour cette spé et cette liste : classé par les stats qui comptent pour elle.", "No guide for this spec and list: ranked by the stats that matter for it.") end
   if board.hands then

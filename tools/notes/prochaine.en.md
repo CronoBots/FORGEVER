@@ -26,6 +26,6 @@
 - **Bags: quest items to delete.** Those whose quests are done get their own "To delete" section. With the "Quest item: keep or delete" setting, the tooltip says which quest still needs an item.
 - **BiS: an easier table to read.** The best pick stands out (coloured band, bigger icon, bold name), picks 2 and 3 are quieter.
 - **Bags: library books go with quest items.** They were filed under Crafting.
-- **Gear: the "BiS by slot" page shows the same picks as the BiS tab, the guides' ones.**
+- **Gear: the "BiS by slot" page shows the same picks as the BiS tab, the guides' ones.** No more items added from stats, in the BiS tab either.
 - **Tooltips: the wishlist star now shows properly.**
 - **The window adapts when the screen size changes.**

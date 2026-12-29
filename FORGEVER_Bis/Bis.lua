@@ -19,7 +19,7 @@ local LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos
   ["2h"] = "Deux mains", ["1h"] = "Une main" }
 local PAIRED = { finger = true, trinket = true }
 local KEEP = 5 -- objets gardés par emplacement
-local FILL = 3 -- (25/12/2026) une ligne des guides plus courte est complétée par les stats de la spé
+local FILL = 3 -- choix d'après les stats pour un emplacement que la liste cite sans objet encore en jeu
 local GROUP_OF = {} -- emplacement du jeu → ligne du tableau
 for _, g in ipairs(ns.ITEM_GROUPS or {}) do
   for loc in pairs(g.locs) do if not (g.key == "oh" and loc == "INVTYPE_WEAPON") then GROUP_OF[loc] = g.key end end
@@ -289,8 +289,10 @@ function ns.BisBoard(key, list)
       if p.weapons == "dw" or p.weapons == "shield" then
         for _, r in ipairs(b.rows) do if r.slot == "2h" then r.alt = true end end
       end
-      -- Ligne plus courte que le tableau : la suite d'après les stats de la spé, dite comme telle (« fill »). Seulement
-      -- les emplacements que les guides traitent : ils disent quelles armes la spé porte.
+      -- (29/12/2026, « oui, retire-les ») Une ligne des guides plus courte que le tableau n'est plus complétée d'après
+      -- les stats : seuls leurs choix sont montrés, ici comme sur la page « BiS par emplacement ». Reste un seul cas :
+      -- l'emplacement que la liste cite sans aucun objet encore en jeu (liste JcJ) ; plutôt qu'une ligne qui disparaît,
+      -- les stats de la spé, dites comme telles (« fill »).
       -- (spé à arme à deux mains dont la source cite la « main droite » sans objet encore en jeu : sa ligne est « Deux mains »)
       if p.weapons == "2h" then
         local two
@@ -299,20 +301,20 @@ function ns.BisBoard(key, list)
           if r.slot == "mh" and #r.items == 0 and not two then r.slot, r.label, two = "2h", LABEL["2h"], true end
         end
       end
-      local short = false
-      for _, r in ipairs(b.rows) do if #r.items < FILL then short = true end end
-      if short then
+      local empty = false
+      for _, r in ipairs(b.rows) do if #r.items == 0 then empty = true end end
+      if empty then
         local w = list == "pvp" and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[key] or p.w
         local keep = list == "raid" and function() return true end or function(d) return not raidItem(d) end
         local more = {}
         for _, r in ipairs(fromWeights(p.class, key, w, keep, nil, fac, today, KEEP + FILL, offhandWeapon(key, c, list))) do more[r.slot] = r.items end
         for _, r in ipairs(b.rows) do
-          local seen = {}
-          for _, e in ipairs(r.items) do seen[e.id] = true end
-          for _, e in ipairs(more[r.slot] or {}) do
-            if #r.items >= FILL then break end
-            -- (copie : la même arme peut compléter la main droite et la main gauche)
-            if not seen[e.id] then r.items[#r.items + 1] = { id = e.id, d = e.d, s = e.s, fill = true, rank = #r.items + 1 }; b.filled = true end
+          if #r.items == 0 then
+            for _, e in ipairs(more[r.slot] or {}) do
+              if #r.items >= FILL then break end
+              -- (copie : la même arme peut remplir la main droite et la main gauche)
+              r.items[#r.items + 1] = { id = e.id, d = e.d, s = e.s, fill = true, rank = #r.items + 1 }; b.filled = true
+            end
           end
         end
       end
