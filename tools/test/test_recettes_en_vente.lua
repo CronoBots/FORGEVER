@@ -16,11 +16,10 @@ for _, k in ipairs({ "elsewhere", "otherSide" }) do for _, r in ipairs(plan[k]) 
 check("des recettes à trouver ailleurs, avec leur patron", #picks == 3, #picks)
 local d = ns:AHData()
 local now = time()
-d.reagents = d.reagents or {}
 check("rien en vente : liste vide", #ns:RecipesOnSale() == 0)
-d.reagents[picks[1].teach] = { p = 50000, t = now - 60 }
-d.reagents[picks[2].teach] = { p = 20000, t = now - 60 }
-d.reagents[picks[3].teach] = { p = 10, t = now - 3 * 86400 } -- lu il y a trois jours : pas « en vente »
+ns.AHSetReagent(d, picks[1].teach, 50000, now - 60)
+ns.AHSetReagent(d, picks[2].teach, 20000, now - 60)
+ns.AHSetReagent(d, picks[3].teach, 10, now - 3 * 86400) -- lu il y a trois jours : pas « en vente »
 ns._ros = nil
 local l = ns:RecipesOnSale()
 local ids = {}; for _, x in ipairs(l) do ids[x.id] = x end
@@ -71,7 +70,8 @@ hub.ahVendor = false
 
 -- (audit du 24/12/2026) une recette que la dernière lecture complète n'a plus trouvée n'est plus « en vente »
 do
-  local keepR, keepT, keepF = d.reagents, d.t, d.fullT
+  local keepRp, keepRt = ns.AHReagents(d)
+  local keepT, keepF = d.t, d.fullT
   local id = picks[1].teach
   d.reagents = { [id] = { p = 50000, t = now - 3 * 3600 } } -- vue il y a trois heures dans une recherche
   d.t, d.fullT = now - 300, now - 300                       -- lecture complète il y a cinq minutes : elle n'y est plus
@@ -87,7 +87,7 @@ do
   local l2 = ns:RecipesOnSale()
   check("trouvée par la dernière lecture : annoncée à ce prix", #l2 == 1 and l2[1].price == 42000, #l2)
   d.prices[id] = nil
-  d.reagents[id] = { p = 51000, t = now - 60 } -- revue dans une recherche APRÈS la lecture complète
+  ns.AHSetReagent(d, id, 51000, now - 60) -- revue dans une recherche APRÈS la lecture complète
   ns._ros = nil
   check("revue depuis dans une recherche : annoncée", #ns:RecipesOnSale() == 1 and select(1, ns:AHOnSaleNow(id)) == 51000)
   -- Le mot à l'écran après NOTRE lecture des prix : rien tant que l'option est éteinte, un mot une fois allumée
@@ -101,7 +101,7 @@ do
   check("option allumée : un mot après la lecture", #said == 1 and said[1]:find("ahRecipeSay", 1, true) and said[1]:find("recette", 1, true), said[1])
   ns:SetConfort("ahRecipeSay", false)
   ns.NoticeAuto = keepN
-  d.reagents, d.t, d.fullT, d.hist[id] = keepR, keepT, keepF, keepH
+  d.reagents, d.rp, d.rt, d.t, d.fullT, d.hist[id] = nil, keepRp, keepRt, keepT, keepF, keepH
   ns._ros = nil
 end
 

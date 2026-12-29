@@ -93,11 +93,12 @@ local function ownPrices(d, since)
       if ns.isNum(id) and type(p) == "table" and ns.isNum(p.p) and p.p >= 1 then out[id] = { id, p.p, gt, nil, ns.isNum(p.n) and p.n or nil } end
     end
   end
-  for id, r in pairs(d.reagents or {}) do
-    local t = type(r) == "table" and r.t or 0
-    if ns.isNum(id) and t > since and t >= t0 - KEEP and ns.isNum(r.p) and r.p >= 1 then
+  local rp, rt = ns.AHReagents(d)
+  for id, p in pairs(rp) do
+    local t = rt[id] or 0
+    if ns.isNum(id) and t > since and t >= t0 - KEEP and ns.isNum(p) and p >= 1 then
       local x = out[id]
-      if not x or t > x[3] then out[id] = { id, r.p, t } end
+      if not x or t > x[3] then out[id] = { id, p, t } end
     end
   end
   return out
@@ -391,9 +392,10 @@ end
 local FAR, MAX_KNOWN = 5, 20000
 local function farFromMine(d, id, p)
   local t0, mine, mt = time() - KEEP, nil, 0
-  local a, r = d.prices and d.prices[id], d.reagents and d.reagents[id]
+  local a = d.prices and d.prices[id]
+  local rp, rt = ns.AHReagent(d, id)
   if type(a) == "table" and ns.isNum(a.p) and (d.t or 0) >= t0 then mine, mt = a.p, d.t end
-  if type(r) == "table" and ns.isNum(r.p) and (r.t or 0) >= t0 and (r.t or 0) > mt then mine = r.p end
+  if ns.isNum(rp) and (rt or 0) >= t0 and (rt or 0) > mt then mine = rp end
   return mine and mine >= 1 and (p > mine * FAR or p * FAR < mine) or false
 end
 -- Nouvel objet : seulement s'il existe dans le jeu (« non » du jeu), et MAX_KNOWN objets au plus

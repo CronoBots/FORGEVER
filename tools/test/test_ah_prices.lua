@@ -30,7 +30,7 @@ check("prix d'hier lu par un membre : il passe devant", p == 800 and who == "gui
 d.reagents = { [100] = { p = 900, t = now - 60 } }
 p, t, who = ns:AHPriceInfo(100)
 check("vu par toi à l'instant : il passe devant, sans âge affiché", p == 900 and who == "me" and ns.AHAge(t) == nil)
-d.reagents[101] = { p = 50, t = now - 20 * DAY }
+ns.AHSetReagent(d, 101, 50, now - 20 * DAY)
 check("lu il y a 20 jours : plus montré", ns:AHPriceInfo(101) == nil)
 d.hist = { [102] = (day - 3) .. ":400," .. (day - 2) .. ":600," .. (day - 1) .. ":500" }
 check("plus en vente : le dernier jour où on l'a vu", ns:AHPrice(102) == 500 and ns.AHAge(select(2, ns:AHPriceInfo(102))) == "hier")

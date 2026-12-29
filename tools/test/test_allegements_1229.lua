@@ -170,5 +170,42 @@ do
   end
 end
 
+-- 8) Prix lus un par un : deux colonnes au lieu d'une petite table par objet ---------------------------------------------
+do
+  local d = ns:AHData()
+  local t = time()
+  -- (sauvegarde d'avant : l'ancienne forme est reprise telle quelle, puis disparaît)
+  d.rp, d.rt = nil, nil
+  d.reagents = { [2589] = { p = 120, t = t - 60 }, [2592] = { p = 300, t = t - 20 * 86400 }, [4306] = { p = 75 }, [1] = "abîmé" }
+  local p, at = ns.AHReagent(d, 2589)
+  check("ancienne sauvegarde : le prix et son heure sont repris", p == 120 and at == t - 60, tostring(p) .. " / " .. tostring(at))
+  check("… l'ancienne forme a disparu, rangée en deux colonnes", d.reagents == nil and type(d.rp) == "table" and type(d.rt) == "table")
+  check("… une entrée sans heure garde son prix, à l'heure zéro", select(2, ns.AHReagent(d, 4306)) == 0 and ns.AHReagent(d, 4306) == 75)
+  check("… une entrée abîmée est laissée de côté, un objet inconnu ne renvoie rien", ns.AHReagent(d, 1) == nil and ns.AHReagent(d, 999999) == nil)
+  local tables = 0
+  for _, v in pairs(d.rp) do if type(v) == "table" then tables = tables + 1 end end
+  for _, v in pairs(d.rt) do if type(v) == "table" then tables = tables + 1 end end
+  check("… plus aucune petite table par objet", tables == 0, tables)
+  -- (écriture, puis lecture par les prix affichés)
+  ns.AHSetReagent(d, 3371, 444, t - 10)
+  check("prix écrit : relu avec son heure", ns.AHReagent(d, 3371) == 444 and select(2, ns.AHReagent(d, 3371)) == t - 10)
+  d.prices[3371] = nil
+  local shown = ns:AHPrice(3371)
+  check("… et c'est lui que l'addon affiche", shown == 444, tostring(shown))
+  -- (colonnes parcourues ensemble : même nombre d'objets des deux côtés)
+  local rp, rt = ns.AHReagents(d)
+  local np, nt = 0, 0
+  for _ in pairs(rp) do np = np + 1 end
+  for _ in pairs(rt) do nt = nt + 1 end
+  check("deux colonnes de même longueur", np == nt and np == 4, np .. " / " .. nt)
+  -- (sauvegarde sans rien : pas d'erreur, deux colonnes vides)
+  local empty = { t = 0, prices = {} }
+  check("aucun prix lu seul : rien, sans erreur", ns.AHReagent(empty, 5) == nil and next((ns.AHReagents(empty))) == nil and ns.AHReagent(nil, 5) == nil)
+  -- (une colonne perdue : l'autre n'est pas lue de travers)
+  local broken = { t = 0, prices = {}, rp = { [7] = 10 } }
+  ns.AHSetReagent(broken, 8, 20, t)
+  check("colonne manquante : réparée à l'écriture, l'autre gardée", ns.AHReagent(broken, 8) == 20 and type(broken.rt) == "table" and ns.AHReagent(broken, 7) == 10)
+end
+
 print(fails == 0 and "TOUT OK" or ("ÉCHECS : " .. fails))
 if fails > 0 then os.exit(1) end

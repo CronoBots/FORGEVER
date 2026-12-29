@@ -177,7 +177,7 @@ PRICE[101] = 11
 FireEvent("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 101 })
 PRICE[102] = 22
 FireEvent("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 102 })
-check("réponse en retard : le prix cherché n'est pas perdu", data.reagents[102] and data.reagents[102].p == 22 and data.reagents[101] == nil)
+check("réponse en retard : le prix cherché n'est pas perdu", ns.AHReagent(data, 102) == 22 and ns.AHReagent(data, 101) == nil)
 -- Le jeu retient les demandes : rien n'est envoyé, puis la recherche reprend
 ready = false
 AH.IsThrottledMessageSystemReady = function() return ready end

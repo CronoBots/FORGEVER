@@ -42,6 +42,41 @@ local function restorePrev(d)
 end
 
 -- home : toujours l'hôtel des ventes de ton camp (prix de la guilde, tes achats, tes mises en vente)
+-- Prix lus un par un (recherche, lecture partielle) : deux colonnes, data.rp[objet] = prix et data.rt[objet] = heure,
+-- au lieu d'une petite table { p, t } par objet (29/12/2026 : 6 000 petites tables, 430 Ko de moins en mémoire et une
+-- sauvegarde plus courte). L'ancienne forme data.reagents, d'une sauvegarde d'avant ou écrite par une reprise, est
+-- rangée en colonnes dès qu'on la rencontre : tout passe par les trois fonctions ci-dessous.
+-- (l'ancienne forme, quand elle est là, dit tout : elle remplace les colonnes, comme une sauvegarde d'avant)
+local function packReagents(d)
+  local old = d.reagents
+  d.reagents = nil
+  if type(old) == "table" then d.rp, d.rt = {}, {} end
+  if type(d.rp) ~= "table" then d.rp = {} end
+  if type(d.rt) ~= "table" then d.rt = {} end
+  if type(old) ~= "table" then return end
+  for id, r in pairs(old) do
+    if type(r) == "table" and ns.isNum(r.p) then d.rp[id], d.rt[id] = r.p, ns.isNum(r.t) and r.t or 0 end
+  end
+end
+-- Prix et heure d'un objet lu seul, ou rien
+function ns.AHReagent(d, id)
+  if type(d) ~= "table" then return nil end
+  if d.reagents ~= nil then packReagents(d) end
+  local p = d.rp and d.rp[id]
+  if p == nil then return nil end
+  return p, d.rt and d.rt[id] or 0
+end
+function ns.AHSetReagent(d, id, p, t)
+  if d.reagents ~= nil or type(d.rp) ~= "table" or type(d.rt) ~= "table" then packReagents(d) end
+  d.rp[id], d.rt[id] = p, t
+end
+-- Les deux colonnes, pour tout parcourir : prix par objet, heure par objet
+function ns.AHReagents(d)
+  if type(d) ~= "table" then return {}, {} end
+  if d.reagents ~= nil or type(d.rp) ~= "table" or type(d.rt) ~= "table" then packReagents(d) end
+  return d.rp, d.rt
+end
+
 function ns:AHData(home)
   self.db.ah = self.db.ah or {}
   local k = home and homeKey() or realmKey()
@@ -341,7 +376,9 @@ end
 -- Prix lus un par un et variantes : oubliés au bout de 14 jours
 local function prune(data)
   local old = time() - KEEP
-  for id, r in pairs(data.reagents or {}) do if type(r) ~= "table" or (r.t or 0) < old then data.reagents[id] = nil end end
+  local rp, rt = ns.AHReagents(data)
+  for id in pairs(rp) do if (rt[id] or 0) < old then rp[id], rt[id] = nil, nil end end
+  for id in pairs(rt) do if rp[id] == nil then rt[id] = nil end end
   for id, r in pairs(data.depth or {}) do if (tonumber(tostring(r):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end
   for id, v in pairs(data.variants or {}) do
     for h in v:gmatch("@(%d+)") do if tonumber(h) * 3600 < old then mergeVariants(data, id, nil, old) break end end
@@ -400,11 +437,11 @@ local function finish(data, count, rows, low, complete, cut)
   else
     local only
     if had and (not complete or prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400) then
-      only, data.reagents = {}, data.reagents or {}
+      only = {}
       for id, p in pairs(data.prices) do
         -- (peut-être le tien : le prix d'avant reste)
         if p.own then data.prices[id] = prev[id]
-        else only[id] = p; data.reagents[id] = { p = p.p, t = time() } end
+        else only[id] = p; ns.AHSetReagent(data, id, p.p, time()) end
       end
       restorePrev(data)
       if complete then count = prevN end
@@ -732,8 +769,7 @@ local function notePrice(id, suffix, price)
   upEpoch = upEpoch + 1
   if ns.BagPricesSoon then ns.BagPricesSoon() end -- (les prix des cases du sac suivent, 24/12/2026)
   if ns.isNum(suffix) and suffix ~= 0 then noteVariant(data, id, suffix, price) return end
-  data.reagents = data.reagents or {}
-  data.reagents[id] = { p = price, t = time() }
+  ns.AHSetReagent(data, id, price, time())
   noteDay(data, id, price)
   if charting() then noteHour(data, id, price) end
 end
@@ -1311,8 +1347,8 @@ function ns:AHPriceInfo(id, link, suffix)
   elseif data then
     local p = data.prices[id]
     if p and (data.t or 0) >= old then price, t, who = p.p, data.t, "me" end
-    local r = data.reagents and data.reagents[id]
-    if r and (r.t or 0) >= old and (not price or r.t > t) then price, t, who = r.p, r.t, "me" end
+    local rp, rt = ns.AHReagent(data, id)
+    if rp and rt >= old and (not price or rt > t) then price, t, who = rp, rt, "me" end
     -- Prix lu par un membre de la guilde (GuildAH.lua), gardé 7 jours
     local g = data.guild and data.guild[id]
     if g and ns.isNum(g.p) and time() - (g.t or 0) < 7 * 86400 and (not price or (g.t or 0) > t) then price, t, who, by = g.p, g.t, "guild", g.by end
@@ -1532,8 +1568,8 @@ function ns:AHOnSaleNow(id)
   local d = self:AHData()
   local p = d.prices and d.prices[id]
   if type(p) == "table" and ns.isNum(p.p) and p.p > 0 and ns.isNum(d.t) and d.t > 0 then return p.p, d.t end
-  local r = d.reagents and d.reagents[id]
-  if type(r) == "table" and ns.isNum(r.p) and r.p > 0 and ns.isNum(r.t) and r.t >= (d.fullT or d.t or 0) then return r.p, r.t end
+  local rp, rt = ns.AHReagent(d, id)
+  if ns.isNum(rp) and rp > 0 and ns.isNum(rt) and rt >= (d.fullT or d.t or 0) then return rp, rt end
   return nil
 end
 

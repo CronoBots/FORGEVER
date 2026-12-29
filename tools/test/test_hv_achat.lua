@@ -141,7 +141,7 @@ check("rien n'est acheté ni posté", acts() == 0)
 -- Prix lu en passant (une fiche ouverte) : ta propre offre n'y compte pas non plus
 d.reagents = {}
 C_AuctionHouse.SendSearchQuery(key(2589)); RunTimers()
-check("fiche de l'étoffe lue : 50, pas ta propre offre à 40", d.reagents[2589] and d.reagents[2589].p == 50)
+check("fiche de l'étoffe lue : 50, pas ta propre offre à 40", ns.AHReagent(d, 2589) == 50)
 
 ---------------------------------------------------------------------------
 -- Objets à suffixe : la variante « du singe » est proposée comme amélioration
