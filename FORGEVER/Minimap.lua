@@ -136,23 +136,15 @@ function ns:InitMinimap()
   -- section vue (Personnage, Guilde, Hauts faits), clic droit les réglages
   local icon, square = ns.PersoMinimapIcon()
   local b = makeButton("WFOMinimapButton", "minimap", 210, icon, square)
+  -- (29/12/2026, capture : « supprimer les raccourcis et info inutile ») Deux gestes seulement : clic, la fenêtre ; clic
+  -- droit, les réglages. Plus de Maj, Ctrl ni Alt, et l'infobulle ne garde que ton niveau d'objet et ce qui reste à améliorer.
   b:SetScript("OnClick", function(_, button)
-    -- (Maj + clic droit : ta liste de courses)
-    if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.OpenCraftList then ns:OpenCraftList()
-    elseif button == "RightButton" then ns:OpenOptions()
-    elseif IsShiftKeyDown and IsShiftKeyDown() and not (ns.GuildOnlyMode and ns.GuildOnlyMode()) then SlashCmdList.WFOPTIMIZER("chercher")
-    elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
-    elseif IsAltKeyDown and IsAltKeyDown() and ns.PlanGuideToggle then ns:PlanGuideToggle() -- (ton guide de métier, PlanGuide.lua)
-    else ns:ToggleHub() end
+    if button == "RightButton" then ns:OpenOptions() else ns:ToggleHub() end
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r")
-    ns.TrAdd(GameTooltip, ns.AuthorText(), 0.62, 0.64, 0.7)
-    local guildOnly = ns.GuildOnlyMode and ns.GuildOnlyMode()
-    if not guildOnly then
-      local profile = ns:GetProfile()
-      ns.TrAdd(GameTooltip, profile.name, 1, 1, 1)
+    if not (ns.GuildOnlyMode and ns.GuildOnlyMode()) then
       local ok, ilvl = pcall(ns.AverageItemLevel, ns)
       if ok then ns.TrAdd(GameTooltip, string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
       local ok2, best = pcall(ns.BestInGame, ns, 1)
@@ -162,20 +154,8 @@ function ns:InitMinimap()
         ns.TrAdd(GameTooltip, n > 0 and (ns.N(n, "emplacement à améliorer en jeu", "emplacements à améliorer en jeu")) or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
       end
     end
-    if ns.GuildSpaceLoaded and ns.GuildSpaceLoaded() then
-      local okG, gname = pcall(GetGuildInfo, "player")
-      local okN, total, online = pcall(GetNumGuildMembers)
-      if okG and ns.isStr(gname) then
-        ns.TrAdd(GameTooltip, gname .. ((okN and ns.isNum(total) and total > 0 and ns.isNum(online)) and ("  ·  " .. string.format(ns.Tr("%d en ligne sur %d membres"), online, total)) or ""), 0.55, 0.85, 1)
-      end
-    end
-    ns.TrAdd(GameTooltip, " ")
     ns.TrAdd(GameTooltip, "Clic gauche : la fenêtre FORGEVER", 1, 0.82, 0)
-    if not guildOnly then ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0) end
-    ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
-    if ns.PlanGuideToggle then ns.TrAdd(GameTooltip, "Alt + clic : ton guide de métier", 1, 0.82, 0) end
     ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Maj + clic droit : ta liste de courses", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   self.minimapButton = b

@@ -412,7 +412,7 @@ rankingKeyOnce()
 ---------------------------------------------------------------------------
 local function info(key, label, desc, hide) return { key = key, kind = "info", label = label, desc = desc, hide = hide } end
 ns.ConfortDefine("aide", "Les clics utiles", {
-  info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
+  info("help:mini", "Bouton FORGEVER de la minicarte", "Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer"),
   info("help:sections", "Menu", "Un onglet en haut par sujet, ses pages à gauche. Seulement ce que tu as allumé dans Général › Ce que tu utilises. Un point doré : une nouveauté pas encore ouverte."),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:gear", "Roue en haut de la fenêtre", "Les réglages, ouverts sur ceux de la page affichée. Un autre clic te ramène à ta page."),

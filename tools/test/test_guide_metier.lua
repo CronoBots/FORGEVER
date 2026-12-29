@@ -275,7 +275,7 @@ local back; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._te
 check("bouton pour remettre les écartées", back ~= nil)
 back:GetScript("OnClick")(back)
 check("remise : de nouveau dans le calcul", not ns.PlanIgnored()[spell0])
--- Touches des métiers, et Alt + clic sur le bouton de la minicarte pour le guide
+-- Touches des métiers (29/12/2026 : plus d'Alt + clic sur le bouton de la minicarte, « supprimer les raccourcis »)
 check("touches : monter son métier, guide, bénéfices, courses", BINDING_NAME_FORGEVER_PROFPLAN and BINDING_NAME_FORGEVER_PROFGUIDE and BINDING_NAME_FORGEVER_PROFCOST and BINDING_NAME_FORGEVER_SHOPPING and true)
 hub:Hide()
 FORGEVER_Key("profcost"); check("touche : coûts et bénéfices", hub:IsShown() and hub.page == "profs" and hub.profTab == "cost", tostring(hub.page) .. " " .. tostring(hub.profTab))
@@ -288,7 +288,7 @@ local realAlt = IsAltKeyDown
 IsAltKeyDown = function() return true end
 WFOMinimapButton:GetScript("OnClick")(WFOMinimapButton, "LeftButton")
 IsAltKeyDown = realAlt
-check("Alt + clic sur le bouton de la minicarte : le guide de métier", win()._shown)
+check("Alt + clic sur le bouton de la minicarte : plus de raccourci, le guide reste caché", not win()._shown)
 ns:PlanGuideStop()
 print(fails == 0 and "OK     guide des métiers" or ("ÉCHEC  " .. fails))
 if fails > 0 then os.exit(1) end

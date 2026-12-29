@@ -1141,7 +1141,6 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Clic : l'inviter"] = "Click: invite them",
   ["Clic : l'utiliser · Clic droit : ignorer · Glisser : déplacer"] = "Click: use it · Right-click: ignore · Drag: move",
   ["Clic : la carte d'arrivée"] = "Click: the destination map",
-  ["Clic : la fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"] = "Click: the window · Shift + click: upgrades in chat · Ctrl + click: guide · right-click: these settings · drag: move",
   ["Clic : la fenêtre · clic droit : ces réglages · glisser : déplacer"] = "Click: the window · right-click: these settings · drag: move",
   ["Clic : la page de ce boss"] = "Click: this boss's page",
   ["Clic : la page des métiers"] = "Click: the professions page",

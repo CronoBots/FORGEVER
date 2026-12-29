@@ -132,6 +132,17 @@ end
 ns:SetConfort("minimapSize", 130)
 check("boutons agrandis", ns.minimapButton ~= nil and math.abs(ns.minimapButton:GetScale() - 1.3) < 0.01, ns.minimapButton and ns.minimapButton:GetScale())
 ns:SetConfort("minimapSize", 100)
+-- (29/12/2026, « possible d'augmenter la taille du bouton comme celui de l'œil ? », « il faut donc que le logo suive la
+-- taille ») taille de départ : celle du bouton de recherche du jeu ; tout le bouton grandit, logo compris
+do
+  local row = ns.ConfortRow("minimapSize")
+  local has150 = false
+  for _, o in ipairs(row.options) do if o[1] == 150 then has150 = true end end
+  check("taille de départ des boutons : 150 %, proposée dans la liste", row.def == 150 and has150)
+  ns:SetConfort("minimapSize", 150)
+  check("150 % : le bouton entier est agrandi (anneau, fond et logo ensemble)", math.abs(ns.minimapButton:GetScale() - 1.5) < 0.01 and ns.minimapButton.icon ~= nil)
+  ns:SetConfort("minimapSize", 100)
+end
 
 -- Partager ses réglages
 ns:SetConfort("bagsLowOnly", false)

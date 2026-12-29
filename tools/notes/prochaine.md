@@ -29,6 +29,7 @@
 - **Ventes en route sur la lettre du jeu.** Allumé pour tout le monde, se coupe dans Réglages › Infobulles. Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme. Les montants s'affichent sans « ≈ ».
 - **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
 - **Harmonisations : suivies en direct.** Une quête dont l'objectif est accompli est dite « à rendre », et la page se met à jour dès que ton journal change.
+- **Bouton de la minicarte : plus simple.** Clic pour la fenêtre, clic droit pour les réglages. Les raccourcis avec Maj, Ctrl et Alt sont retirés, et l'infobulle est plus courte. Le bouton est aussi plus grand, comme celui de la recherche du jeu (taille dans Réglages › Minicarte).
 - **Équipement : la page « BiS par emplacement » montre les mêmes choix que l'onglet BiS, ceux des guides.** Plus aucun objet ajouté d'après les stats, dans l'onglet BiS non plus.
 - **Infobulles : l'étoile de ta liste de souhaits s'affiche bien.**
 - **La fenêtre s'adapte quand la taille de l'écran change.**

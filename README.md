@@ -138,7 +138,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Discussion** : toutes les tailles de texte de 10 à 24.
 - **Marchand** : Maj maintenu en ouvrant le marchand suspend la réparation ; un mot à l'écran quand l'or manque.
 - **Sacs** : places libres en rouge à 2 ou moins ; Maj + Alt + clic droit au choix pour marquer un objet.
-- **Minicarte carrée** : boutons du zoom au coin ; Maj + clic droit sur un bouton de FORGEVER pour la liste de courses ;
+- **Minicarte carrée** : boutons du zoom au coin ;
   le bouton de la barre se remet à sa place.
 - **Jets de butin** : accrochés à la fenêtre du donjon, du côté choisi ou en les glissant près d'un bord.
 - **Équipement** :

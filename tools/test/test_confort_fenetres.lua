@@ -330,7 +330,7 @@ local ailleurs = mmButton("LibDBIcon10_Ailleurs", 31, CreateFrame("Frame", "Autr
 bar.refresh(); check("bouton déjà rangé par un autre addon : laissé chez lui", ailleurs:GetParent()._name == "AutreBarre")
 COMBAT = true; local enCombat = mmButton("LibDBIcon10_Combat"); lib.objects.Combat = enCombat; bar.refresh()
 check("en combat : on attend", enCombat:GetParent() == Minimap); COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); check("fin du combat : rangé", enCombat:GetParent() == B)
--- Maj + clic droit : la liste de courses ; clic droit seul : les réglages
+-- (29/12/2026, « supprimer les raccourcis ») clic droit : les réglages, avec ou sans Maj ; plus de liste de courses ici
 local craftList, settingsOpen = 0, 0
 local oldCraft, oldSettings = ns.OpenCraftList, ns.ShowSettings
 ns.OpenCraftList = function() craftList = craftList + 1 end
@@ -339,11 +339,31 @@ IsShiftKeyDown = function() return true end
 WFOMinimapBarButton._scripts.OnClick(WFOMinimapBarButton, "RightButton")
 IsShiftKeyDown = function() return false end
 WFOMinimapBarButton._scripts.OnClick(WFOMinimapBarButton, "RightButton")
-check("bouton de la barre : Maj + clic droit, la liste de courses ; clic droit, les réglages", craftList == 1 and settingsOpen == 1, craftList .. "/" .. settingsOpen)
+check("bouton de la barre : clic droit, les réglages, avec ou sans Maj", craftList == 0 and settingsOpen == 2, craftList .. "/" .. settingsOpen)
 IsShiftKeyDown = function() return true end
 WFOMinimapButton._scripts.OnClick(WFOMinimapButton, "RightButton")
 IsShiftKeyDown = function() return false end
-check("bouton « Mon personnage » : Maj + clic droit, la liste de courses", craftList == 2)
+check("bouton « Mon personnage » : plus de raccourci avec Maj", craftList == 0)
+do
+  local said, add = {}, ns.TrAdd
+  ns.TrAdd = function(tt, t, ...) said[#said + 1] = tostring(t); return add(tt, t, ...) end
+  WFOMinimapButton._scripts.OnEnter(WFOMinimapButton)
+  ns.TrAdd = add
+  local all = table.concat(said, "|")
+  check("son infobulle : ni Maj, ni Ctrl, ni Alt, ni « Créé par », ni la guilde", not all:find("Maj", 1, true) and not all:find("Ctrl", 1, true) and not all:find("Alt +", 1, true)
+    and not all:find("Créé par", 1, true) and not all:find("en ligne", 1, true), all)
+  check("… le titre, puis deux gestes : clic, clic droit", said[1]:find("FORGEVER", 1, true) and said[#said - 1] == "Clic gauche : la fenêtre FORGEVER" and said[#said] == "Clic droit : réglages · glisser : déplacer" and #said <= 5, all)
+  local hub, opts, chat, guide = 0, 0, 0, 0
+  local kH, kO, kG, kS = ns.ToggleHub, ns.OpenOptions, ns.ShowGuide, SlashCmdList.WFOPTIMIZER
+  ns.ToggleHub = function() hub = hub + 1 end; ns.OpenOptions = function() opts = opts + 1 end; ns.ShowGuide = function() guide = guide + 1 end
+  SlashCmdList.WFOPTIMIZER = function() chat = chat + 1 end
+  local kSh, kC, kA = IsShiftKeyDown, IsControlKeyDown, IsAltKeyDown
+  IsShiftKeyDown = function() return true end; IsControlKeyDown = function() return true end; IsAltKeyDown = function() return true end
+  WFOMinimapButton._scripts.OnClick(WFOMinimapButton, "LeftButton"); WFOMinimapButton._scripts.OnClick(WFOMinimapButton, "RightButton")
+  IsShiftKeyDown, IsControlKeyDown, IsAltKeyDown = kSh, kC, kA
+  check("clic : la fenêtre ; clic droit : les réglages ; les touches n'y changent rien", hub == 1 and opts == 1 and chat == 0 and guide == 0, hub .. "/" .. opts .. "/" .. chat .. "/" .. guide)
+  ns.ToggleHub, ns.OpenOptions, ns.ShowGuide, SlashCmdList.WFOPTIMIZER = kH, kO, kG, kS
+end
 ns.OpenCraftList, ns.ShowSettings = oldCraft, oldSettings
 -- Bouton de la barre glissé ailleurs, puis remis à sa place
 ns.db.minimapBar.angle = 45; ns.PlaceMinimapButton(WFOMinimapBarButton)
@@ -392,6 +412,7 @@ check("option coupée : sa couche d'origine, verrouillée comme avant", A:GetFra
 -- Minicarte carrée, et où la déplacer
 ---------------------------------------------------------------------------
 local function edge(b) local _, _, _, x, y = b:GetPoint(1); return math.max(math.abs(x), math.abs(y)), math.sqrt(x * x + y * y) end
+ns:SetConfort("minimapSize", 100) -- (les distances ci-dessous sont celles d'un bouton à 100 % ; la taille de départ est 150 % depuis le 29/12/2026)
 local _, r0 = edge(P); check("ronde : les boutons sur un cercle", math.abs(r0 - 109) < 0.5, r0)
 lib.refreshed = 0
 -- Bouton d'un autre addon posé à la main sur le bord du rond, et anneaux des zones de quête (19/12/2026)

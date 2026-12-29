@@ -16,8 +16,8 @@ end
 
 ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
   { key = "minimapPerso", opt = "minimap", label = "Bouton FORGEVER", desc = "Icône de ta classe. Clic : la fenêtre · clic droit : réglages." },
-  { key = "minimapSize", kind = "choice", def = 100, label = "Taille des boutons", desc = "Les boutons de FORGEVER autour de la minicarte.",
-    options = { { 70, "70 %" }, { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 115, "115 %" }, { 130, "130 %" } }, ofa = "logoSize",
+  { key = "minimapSize", kind = "choice", def = 150, label = "Taille des boutons", desc = "Les boutons de FORGEVER autour de la minicarte.",
+    options = { { 70, "70 %" }, { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 115, "115 %" }, { 130, "130 %" }, { 150, "150 %" } }, ofa = "logoSize",
     fromOfa = function(v) v = tonumber(v); if not v then return nil end local b = 100; for _, o in ipairs({ 70, 80, 90, 100, 115, 130 }) do if math.abs(o - v) < math.abs(b - v) then b = o end end return b end,
     changed = function() ns:UpdateMinimapButton() end },
 }, 10)
@@ -328,9 +328,7 @@ local function build()
   ns.db.minimapBar = ns.db.minimapBar or { angle = 180 }
   opener = ns.MakeMinimapButton("WFOMinimapBarButton", "minimapBar", 180, "Interface\\Icons\\INV_Misc_Bag_10", true)
   opener:SetScript("OnClick", function(_, button)
-    if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.OpenCraftList then
-      ns:OpenCraftList() -- (ta liste de courses)
-    elseif button == "RightButton" then
+    if button == "RightButton" then
       ns:ShowSettings("minicarte")
     elseif bar:IsShown() then closeBar()
     else ns._ConfortBar.open() end
@@ -340,7 +338,6 @@ local function build()
     ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r · Boutons des addons")
     ns.TrAdd(GameTooltip, "Clic : ouvrir ou fermer la barre", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Maj + clic droit : ta liste de courses", 1, 0.82, 0)
     GameTooltip:Show()
   end)
 end
