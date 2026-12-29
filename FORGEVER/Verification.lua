@@ -116,19 +116,30 @@ local function rewards()
 end
 
 -- Bête sauvage survolée ou ciblée : gardée seulement si nous ne la connaissons pas, ou si son niveau sort du nôtre
-local beastSeen = {}
+-- (beastOk : créature déjà regardée à ce niveau pendant la session, rien à relire à chaque survol ; -1 : pas une bête)
+local beastSeen, beastOk = {}, {}
+local function beastRead(f, ...)
+  local ok, v = pcall(f, ...)
+  if not ok then return nil, true end
+  if issecretvalue and v ~= nil and issecretvalue(v) then return nil, true end
+  return v
+end
 local function beast(unit)
   local npc = npcOf(ns.SafeGUID(unit))
-  if not npc or beastSeen[npc] == 2 or not ns.PET_BEASTS then return end
-  local function read(f, ...) local ok, v = pcall(f, ...); if ok and not (issecretvalue and v ~= nil and issecretvalue(v)) then return v end end
+  if not npc or beastSeen[npc] == 2 or beastOk[npc] == -1 or not ns.PET_BEASTS then return end
+  local read = beastRead
+  local lvl = read(UnitLevel, unit)
+  if lvl ~= nil and beastOk[npc] == lvl then return end
   if read(UnitPlayerControlled, unit) ~= false then return end -- (familier d'un joueur)
-  local fam, lvl = read(UnitCreatureFamily, unit), read(UnitLevel, unit)
+  local fam, hidden = read(UnitCreatureFamily, unit)
+  -- (le jeu a bien répondu « pas de famille » : ni bête ni familier possible, jamais à relire)
+  if fam == nil and not hidden then beastOk[npc] = -1 return end
   if type(fam) ~= "string" or fam == "" or not ns.isNum(lvl) or lvl < 1 then return end
   local ours = ns.PET_BEASTS[npc]
-  if ours and lvl >= ours[3] and lvl <= ours[4] then return end
+  if ours and lvl >= ours[3] and lvl <= ours[4] then beastOk[npc] = lvl return end
   local c = store()
   local e = c.beast[npc]
-  if e and lvl >= e.lo and lvl <= e.hi then return end
+  if e and lvl >= e.lo and lvl <= e.hi then beastOk[npc] = lvl return end
   if not e then
     local n = 0
     for _ in pairs(c.beast) do n = n + 1 end
@@ -141,6 +152,7 @@ local function beast(unit)
     c.beast[npc] = e
   end
   e.lo, e.hi = math.min(e.lo, lvl), math.max(e.hi, lvl)
+  beastOk[npc] = lvl -- (notée : plus rien à relire à ce niveau)
 end
 ns._CheckBeast = beast -- (tests)
 

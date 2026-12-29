@@ -445,6 +445,9 @@ function ns.MiniDots(draw, tip, on)
     area = { map = map, list = list }
   end
   local function tick(force)
+    -- (rien à poser dans cette zone, ou en instance : pas de position à lire vingt fois par seconde ; les points
+    -- d'avant ont été rangés par le passage forcé du changement de zone)
+    if not force and not (area and area.list[1]) then return end
     local k = 0
     local n, w = ask(UnitPosition, "player")
     local radius = num(ask(C_Minimap and C_Minimap.GetViewRadius))
@@ -496,6 +499,7 @@ function ns.MiniDots(draw, tip, on)
     pcall(tick, true)
   end
   function o:Tick() read(); tick(true) end -- (tests)
+  function o:Step() tick() end -- (tests : un pas ordinaire, comme vingt fois par seconde en jeu)
   function o:Shown() local n = {}; for _, d in ipairs(dots) do if d:IsShown() then n[#n + 1] = d end end return n end
   return o
 end

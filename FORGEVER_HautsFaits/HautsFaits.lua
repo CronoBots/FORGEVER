@@ -386,10 +386,12 @@ ns._AchievementAlert = function() return alert end -- (tests)
 -- Suivi : relu au chargement, à certains événements et toutes les 30 s hors combat. La première fois, ce qui est déjà
 -- fait est noté sans message (comme les hauts faits d'avant leur arrivée dans le jeu).
 ---------------------------------------------------------------------------
+local lastCheck = -1e9 -- (heure de la dernière relecture : celle des 30 s ne la refait pas juste derrière un événement)
 function ns.AchievementCheck(silent)
   if not on() then if ns.AchTrackRefresh then pcall(ns.AchTrackRefresh) end return 0 end
   local c = state()
   if not c then return 0 end
+  lastCheck = GetTime and GetTime() or 0
   -- (première fois, ou nouvelle liste : la collection d'origine depuis le 19/12/2026 : ce qui est déjà fait est noté
   -- sans message)
   local first = not c.achInit or c.achV ~= 2
@@ -426,7 +428,11 @@ do
     if e == "PLAYER_LOGIN" then
       if C_Timer and C_Timer.NewTicker then
         C_Timer.After(8, function() pcall(ns.AchievementCheck) end)
-        C_Timer.NewTicker(30, function() if not (InCombatLockdown and InCombatLockdown()) then pcall(ns.AchievementCheck) end end)
+        -- (un événement vient de tout relire, fin de combat, argent reçu… : rien à refaire avant la fois suivante)
+        C_Timer.NewTicker(30, function()
+          if (GetTime and GetTime() or 0) - lastCheck < 20 and on() then return end
+          if not (InCombatLockdown and InCombatLockdown()) then pcall(ns.AchievementCheck) end
+        end)
       end
       return
     end

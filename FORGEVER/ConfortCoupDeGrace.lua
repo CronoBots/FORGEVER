@@ -159,7 +159,7 @@ local function hideAll()
     local m = marks[hb]
     if m then m.clip:Hide() end
   end
-  shown = {}
+  for hb in pairs(shown) do shown[hb] = nil end -- (la même liste, vidée : appelé cinq fois par seconde)
 end
 local function usable(id)
   local ok = ask(C_Spell and C_Spell.IsSpellUsable, id)
@@ -200,6 +200,8 @@ local sent -- ton dernier coup de grâce : { id, at, hit attendu sans la part }
 local function stop() if ticker then ticker:Cancel(); ticker = nil end end
 local function refresh()
   if not on then return end
+  -- (classe sans coup de grâce, ou sort pas encore appris : rien à surveiller cinq fois par seconde)
+  if not mine() then hideAll(); stop() return end
   local live = draw()
   -- Cinq vérifications par seconde, seulement tant que tu as une cible à attaquer
   if live and not ticker then ticker = C_Timer.NewTicker(0.2, function() if not draw() then stop() end end)

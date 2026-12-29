@@ -256,4 +256,34 @@ do
   end
 end
 
+-- Allègement du 29/12/2026 : les traits de la minicarte gardent leurs deux tables d'un pas à l'autre (rien de créé
+-- pendant que tu marches), et sans ronde tracée la position n'est plus lue
+do
+  local M2 = ns._PathMini
+  local function firstShown() M2.tick(); for _, l in ipairs(M2.lines) do if l._shown then return l end end end
+  INSIDE, SHAPE, PX, PY = false, "ROUND", 0.347, 0.238
+  C_Map.GetBestMapForUnit = function() return 1449 end
+  ns.PathToggle("d", 6498, "Diablosaure")
+  local first = firstShown()
+  check("une ronde tracée près de toi : des traits sur la minicarte", first ~= nil)
+  if first then
+    local from, to = rawget(first, "from"), rawget(first, "to")
+    PX = PX + 0.0005; M2.step()
+    check("un pas plus loin : les mêmes tables resservent", rawget(first, "from") == from and rawget(first, "to") == to)
+  end
+  local reads, up = 0, UnitPosition
+  UnitPosition = function(...) reads = reads + 1; return up(...) end
+  M2.step()
+  check("ronde tracée : la position est lue", reads == 1, reads)
+  local best = C_Map.GetBestMapForUnit
+  C_Map.GetBestMapForUnit = function() return 99999 end
+  M2.tick(); reads = 0
+  for _ = 1, 20 do M2.step() end
+  local shown = 0
+  for _, l in ipairs(M2.lines) do if l._shown then shown = shown + 1 end end
+  check("zone sans ronde : vingt pas, aucune lecture, aucun trait", reads == 0 and shown == 0, reads .. " / " .. shown)
+  C_Map.GetBestMapForUnit = best
+  UnitPosition = up
+end
+
 print(fails == 0 and "TRAJETS OK" or (fails .. " ÉCHEC(S)")); os.exit(fails == 0 and 0 or 1)

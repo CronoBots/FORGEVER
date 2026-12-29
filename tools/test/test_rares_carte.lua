@@ -106,5 +106,24 @@ ns:SetConfort("rareMini", false); RunTimers()
 check("coupé : plus un point", #m:Shown() == 0)
 ns:SetConfort("rareMini", true); ns:SetConfort("rareDots", false); RunTimers()
 check("rares coupés sur la carte : rien non plus sur la minicarte", #m:Shown() == 0, #m:Shown())
+-- Allègement du 29/12/2026 : dans une zone sans rare, la position n'est plus lue vingt fois par seconde
+do
+  ns:SetConfort("rareDots", true); RunTimers()
+  local reads, up = 0, UnitPosition
+  UnitPosition = function(...) reads = reads + 1; return up(...) end
+  m:Tick(); reads = 0
+  PX = PX + 0.001; m:Step()
+  check("zone avec des rares : la position est lue à chaque pas", reads == 1 and #m:Shown() > 0, reads)
+  local best = C_Map.GetBestMapForUnit
+  C_Map.GetBestMapForUnit = function() return 99999 end
+  m:Tick(); reads = 0
+  for _ = 1, 20 do m:Step() end
+  check("zone sans rare : vingt pas, aucune lecture, aucun point", reads == 0 and #m:Shown() == 0, reads)
+  C_Map.GetBestMapForUnit = best
+  m:Tick(); reads = 0
+  PX = PX + 0.001; m:Step()
+  check("de retour dans la zone : les points reviennent et suivent", reads == 1 and #m:Shown() > 0, reads)
+  UnitPosition = up
+end
 if fails > 0 then error(fails .. " échec(s)") end
 print("RARES CARTE OK")

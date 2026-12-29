@@ -232,7 +232,9 @@ local function build()
   w:SetScript("OnMouseWheel", function(_, dir) if manual then off = math.max(0, off - dir); draw() end end)
   w:SetScript("OnUpdate", function(self, e)
     self.wait = (tonumber(self.wait) or 0) + e
-    if self.wait >= 0.25 then self.wait = 0; draw() end
+    -- (fenêtre ouverte à la demande, ou résultats gardés « jusqu'à la fermeture », sans jet en cours : rien ne bouge
+    -- d'un quart de seconde à l'autre, elle est relue toutes les 2 s ; un jet qui arrive la redessine tout de suite)
+    if self.wait >= (self.still and 2 or 0.25) then self.wait = 0; draw() end
   end)
   return w
 end
@@ -306,6 +308,7 @@ draw = function()
   end
   local live = 0
   for _, d in ipairs(list) do if not d.done then live = live + 1 end end
+  win.still = live == 0 and (manual or (tonumber(ns:Confort("rollDelay")) or AFTER) <= 0) or false
   win.right:SetText(live > 0 and ns.N(live, "en cours", "en cours") or "")
   win.none:SetShown(#list == 0)
   win:SetHeight(36 + math.max(1, math.min(#list, MAX)) * ROW)

@@ -298,8 +298,9 @@ local function vignettes()
     local ok2, v = pcall(V.GetVignetteInfo, g)
     local id = ok2 and type(v) == "table" and npcOf(v.objectGUID)
     local r = id and ns.RareOf(id)
-    if r and not (told["v" .. id] and clock() - told["v" .. id] < 30) then
-      told["v" .. id] = clock()
+    local vk = r and "v" .. id
+    if r and not (told[vk] and clock() - told[vk] < 30) then
+      told[vk] = clock()
       -- (à la place de la marque, quand le jeu la donne ; sinon la tienne)
       local map, x, y = (myPlace())
       if map and V.GetVignettePosition then
@@ -640,11 +641,28 @@ function ns.GoRare(r, map, x, y)
   redraw()
 end
 
+-- Le jeu annonce ses marques par rafales (plusieurs fois par seconde près d'une marque) : lues tout de suite la
+-- première fois de chaque seconde, puis une seule fois de plus au bout de 0,3 s pour tout ce qui est arrivé entre-temps
+local vAt, vAgain = -1e9, false
+local function vignettesSoon()
+  local t = clock()
+  if t - vAt >= 0.3 or t < vAt or not (C_Timer and C_Timer.After) then vAt = t; return vignettes() end
+  if vAgain then return end
+  vAgain = true
+  C_Timer.After(0.3, function()
+    vAgain = false
+    vAt = clock()
+    local ok, err = pcall(vignettes)
+    if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+  end)
+end
+ns._RareVignettes = vignettes -- (tests)
+
 ---------------------------------------------------------------------------
 -- Écoute : seulement avec l'alerte ou les points allumés
 ---------------------------------------------------------------------------
 local ON = { NAME_PLATE_UNIT_ADDED = look, PLAYER_TARGET_CHANGED = function() look("target") end, UPDATE_MOUSEOVER_UNIT = function() look("mouseover") end,
-  UNIT_DIED = died, LOOT_OPENED = looted, VIGNETTES_UPDATED = vignettes, VIGNETTE_MINIMAP_UPDATED = vignettes }
+  UNIT_DIED = died, LOOT_OPENED = looted, VIGNETTES_UPDATED = vignettesSoon, VIGNETTE_MINIMAP_UPDATED = vignettesSoon }
 local ev, listening = CreateFrame("Frame"), false
 ev:SetScript("OnEvent", function(_, event, arg)
   local ok, err = pcall(ON[event], arg)

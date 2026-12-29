@@ -210,6 +210,9 @@ local function clip(ax, ay, bx, by, r, square)
   return ax + dx * t0, ay + dy * t0, ax + dx * t1, ay + dy * t1
 end
 local function tickMini(force)
+  -- (aucun trajet dans cette zone : pas de position à lire vingt fois par seconde ; les traits d'avant ont été rangés
+  -- par le passage forcé du changement de zone)
+  if not force and not (miniArea and miniArea.segs and miniArea.segs[1]) then return end
   local k = 0
   local n, w = ask(UnitPosition, "player")
   local radius = num(ask(C_Minimap and C_Minimap.GetViewRadius))
@@ -234,7 +237,10 @@ local function tickMini(force)
           l:SetThickness(2)
           l:SetStartPoint("CENTER", mini, ax / radius * half, ay / radius * half)
           l:SetEndPoint("CENTER", mini, bx / radius * half, by / radius * half)
-          l.from, l.to, l.col = { ax / radius * half, ay / radius * half }, { bx / radius * half, by / radius * half }, s[5] -- (tests)
+          -- (tests ; les deux mêmes tables resservent : rien de créé à chaque pas pendant que tu marches)
+          local from, to = rawget(l, "from"), rawget(l, "to")
+          if not (from and to) then from, to = {}, {}; l.from, l.to = from, to end
+          from[1], from[2], to[1], to[2], l.col = ax / radius * half, ay / radius * half, bx / radius * half, by / radius * half, s[5]
           l:Show()
         end
       end
@@ -262,7 +268,7 @@ local function setupMini()
   if want then readMini() else miniArea = nil end
   pcall(tickMini, true)
 end
-ns._PathMini = { lines = miniLines, tick = function() readMini(); tickMini(true) end, clip = clip } -- (tests)
+ns._PathMini = { lines = miniLines, tick = function() readMini(); tickMini(true) end, step = function() tickMini() end, clip = clip } -- (tests)
 
 -- Trace ou efface la ronde d'un monstre (carte du monde et minicarte). Rend : tracée maintenant ?, la carte de sa première ronde
 function ns.PathToggle(key, ids, label)

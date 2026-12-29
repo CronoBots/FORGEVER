@@ -1371,7 +1371,8 @@ local function recipeDot(i)
   return d
 end
 local function recipeTick(force)
-  if not rArea then for _, d in ipairs(rDots) do d:Hide() end return end
+  -- (aucune recette à montrer dans cette zone : rien à ranger ni de position à lire dix fois par seconde)
+  if not (rArea and rArea.list[1]) then for _, d in ipairs(rDots) do d:Hide() end return end
   local okP, n, w = pcall(UnitPosition, "player")
   local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
   if not (okP and ns.isNum(n) and ns.isNum(w) and ns.isNum(radius) and radius > 0) then for _, d in ipairs(rDots) do d:Hide() end return end
@@ -1380,7 +1381,8 @@ local function recipeTick(force)
   rLast.n, rLast.w, rLast.r, rLast.t = n, w, radius, turn
   local half = (Minimap:GetWidth() or 140) / 2
   local cos, sin = math.cos(turn), math.sin(turn)
-  local okS, shape = pcall(function() return _G.GetMinimapShape and _G.GetMinimapShape() end)
+  local okS, shape = false, nil
+  if _G.GetMinimapShape then okS, shape = pcall(_G.GetMinimapShape) end -- (appel direct : rien de créé à chaque pas)
   local square = okS and shape == "SQUARE"
   local edge = radius * 0.93
   local size = math.floor(14 * (tonumber(ns:Confort("lmRecipesSize")) or 100) / 100 + 0.5)

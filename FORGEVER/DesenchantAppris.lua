@@ -229,17 +229,21 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_S
   pcall(f.RegisterUnitEvent, f, e, "player")
 end
 pcall(f.RegisterEvent, f, "CHAT_MSG_LOOT"); pcall(f.RegisterEvent, f, "BAG_UPDATE_DELAYED")
+-- (une seule fonction, écrite une fois : avant, une nouvelle était créée à chaque sort lancé, chaque butin et chaque
+-- changement des sacs, chez toutes les classes)
+local function handle(ev, a, guid, spell)
+  if ev == "CHAT_MSG_LOOT" then
+    local id, _, n, _, kind = ns.LootMessage(a)
+    if id then R.Loot(id, n, kind) end
+  elseif ev == "BAG_UPDATE_DELAYED" then R.Bags()
+  elseif not ns.isNum(spell) or spell ~= SPELL then return
+  elseif ev == "UNIT_SPELLCAST_START" then R.Start(ns.isStr(guid) and guid or nil)
+  elseif ev == "UNIT_SPELLCAST_SUCCEEDED" then R.Success(ns.isStr(guid) and guid or nil)
+  else R.Stop(ns.isStr(guid) and guid or nil) end
+end
 f:SetScript("OnEvent", function(_, ev, a, guid, spell)
+  -- (aucun désenchantement en cours : le butin et les sacs ne nous apprennent rien)
+  if not cast and (ev == "CHAT_MSG_LOOT" or ev == "BAG_UPDATE_DELAYED") then return end
   -- (une erreur ici ne doit jamais gêner un désenchantement ; en combat le jeu cache ces valeurs)
-  pcall(function()
-    if ev == "CHAT_MSG_LOOT" then
-      if not cast then return end
-      local id, _, n, _, kind = ns.LootMessage(a)
-      if id then R.Loot(id, n, kind) end
-    elseif ev == "BAG_UPDATE_DELAYED" then if cast then R.Bags() end
-    elseif not ns.isNum(spell) or spell ~= SPELL then return
-    elseif ev == "UNIT_SPELLCAST_START" then R.Start(ns.isStr(guid) and guid or nil)
-    elseif ev == "UNIT_SPELLCAST_SUCCEEDED" then R.Success(ns.isStr(guid) and guid or nil)
-    else R.Stop(ns.isStr(guid) and guid or nil) end
-  end)
+  pcall(handle, ev, a, guid, spell)
 end)

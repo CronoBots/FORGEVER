@@ -99,15 +99,17 @@ end
 local function useful() return ask(IsInGroup) == true or ask(UnitExists, "pet") == true end
 -- Un joueur, ou son familier, choisit lui-même sa cible : aucune menace (23/12/2026, capture en champ de bataille : le jeu
 -- cachait la valeur, la jauge montrait 0 %). Réponse cachée : en champ de bataille et en arène, pas de jauge non plus.
-local function byPlayer(unit)
-  for _, f in ipairs({ UnitIsPlayer or false, UnitPlayerControlled or false }) do
-    local v = f and ask(f, unit)
-    if secret(v) then
-      local _, kind = ask(IsInInstance)
-      if kind == "pvp" or kind == "arena" then return true end
-    elseif v == true then return true end
+local function byPlayerSays(f, unit)
+  local v = f and ask(f, unit)
+  if secret(v) then
+    local _, kind = ask(IsInInstance)
+    return kind == "pvp" or kind == "arena"
   end
-  return false
+  return v == true
+end
+-- (les deux questions l'une après l'autre, sans liste créée à chaque appel : appelé à chaque variation de menace)
+local function byPlayer(unit)
+  return byPlayerSays(UnitIsPlayer, unit) or byPlayerSays(UnitPlayerControlled, unit) or false
 end
 -- Valeur cachée, mais le jeu dit que tu n'es pas dans la liste de menace de ce monstre
 local function offList(unit)
@@ -117,6 +119,8 @@ local function offList(unit)
 end
 local function update(unit)
   if type(unit) ~= "string" or not unit:find("^nameplate") then return end
+  -- (seul et sans familier : aucune jauge, rien d'autre à demander au jeu)
+  if not useful() then release(unit); return end
   local p = plateOf(unit)
   local canHit = p and ask(UnitCanAttack, "player", unit)
   if p and byPlayer(unit) then release(unit); return end
