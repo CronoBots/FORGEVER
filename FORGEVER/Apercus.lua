@@ -418,6 +418,13 @@ P("unitTarget", function()
   return { kind = "tip", title = "|cffc79c6e" .. "Brennos" .. "|r", lines = { G(L("Guerrier Tauren de niveau 60", "Level 60 Tauren Warrior")),
     { gold(L("Cible", "Target")), "Balnazzar" } } }
 end)
+P("mailIconSales", function()
+  return { kind = "tip", title = "|cffffffff" .. L("Courrier de :", "Mail from:") .. "|r", lines = { G(L("Hôtel des ventes", "Auction House")), " ",
+    gold(L("Ventes en route", "Sales on their way")),
+    { L("Ichor de non-mort", "Ichor of Undeath"), ns.MoneyText(611) .. "  " .. soft("22 min") },
+    { L("Houx préservé ×10", "Preserved Holly ×10"), ns.MoneyText(913) .. "  " .. soft("40 min") },
+    { gold("Total"), ns.MoneyText(1524) } } }
+end)
 P("tomeTip", function()
   return { kind = "tip", title = UNCO .. L("Grimoire de Tourment (rang 4)", "Grimoire of Torment (Rank 4)") .. "|r", lines = { HEAD,
     { gold(L("Marcheur du Vide", "Voidwalker")) .. " · " .. L("Tourment", "Torment"), green(L("déjà appris", "already learned")) } } }

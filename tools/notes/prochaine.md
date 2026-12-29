@@ -26,6 +26,8 @@
 - **Sacs : objets de quête à supprimer.** Ceux dont les quêtes sont finies ont leur rubrique « À supprimer ». Avec le réglage « Objet de quête : à garder ou à supprimer », l'infobulle dit pour quelle quête un objet sert encore.
 - **BiS : un tableau plus lisible.** Le meilleur choix se détache (bande de couleur, icône plus grande, nom en gras), les 2e et 3e choix sont plus discrets.
 - **Sacs : les livres de bibliothèque avec les quêtes.** Ils étaient rangés dans Artisanat.
+- **Ventes en route sur la lettre du jeu.** Réglage à cocher (Infobulles). Au survol de la lettre près de la minicarte : tes ventes, leur montant et la somme. Les montants s'affichent sans « ≈ ».
+- **Carte : les icônes ne disparaissent plus.** Sur la carte d'un seul tenant, toutes les zones visibles gardent leurs rares, coffres et repères, plus seulement celle du centre.
 - **Équipement : la page « BiS par emplacement » montre les mêmes choix que l'onglet BiS, ceux des guides.** Plus aucun objet ajouté d'après les stats, dans l'onglet BiS non plus.
 - **Infobulles : l'étoile de ta liste de souhaits s'affiche bien.**
 - **La fenêtre s'adapte quand la taille de l'écran change.**

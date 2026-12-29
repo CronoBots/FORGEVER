@@ -88,4 +88,52 @@ do
   FireEvent("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère d'Essence de terre."); RunTimers()
   o = ns:SalesPending(); check("sans la liste : la dernière mise en vente", o and o.coming == 57200 and o.list[1].name == "Essence de terre", o and o.coming)
 end
+-- 29/12/2026, captures : « j'aimerais que la somme et les ventes soient affichées sur la lettre du jeu officiel » et
+-- « pas besoin d'estimation (le symbole avant) »
+do
+  r.sales = { { name = "Ichor de non-mort", amount = 611, eta = T + 1300 }, { name = "Houx préservé", n = 10, amount = 913, eta = T + 2400, exact = true } }
+  r.mailGold = nil
+  local L2 = {}
+  local t2 = { AddLine = function(_, a) L2[#L2 + 1] = tostring(a) end, AddDoubleLine = function(_, a, b) L2[#L2 + 1] = a .. " = " .. b end }
+  ns.SalesTip(t2)
+  local all = table.concat(L2, "\n")
+  check("plus de « ≈ » devant les montants", not all:find("≈", 1, true), all)
+  check("plusieurs ventes : la somme en dernière ligne", L2[#L2] == "Total = " .. ns.MoneyText(1524), L2[#L2])
+  r.sales = { r.sales[1] }
+  L2 = {}; ns.SalesTip(t2)
+  check("une seule vente : pas de ligne de somme", not table.concat(L2, "\n"):find("Total", 1, true))
+  -- La lettre du jeu
+  r.sales = { { name = "Ichor de non-mort", amount = 611, eta = T + 1300 }, { name = "Houx préservé", n = 10, amount = 913, eta = T + 2400 } }
+  local mail = CreateFrame("Frame")
+  local hooks = {}
+  mail.HookScript = function(_, ev, f) hooks[#hooks + 1] = { ev, f } end
+  MinimapCluster = { IndicatorFrame = { MailFrame = mail } }
+  FireEvent("UPDATE_PENDING_MAIL"); FireEvent("UPDATE_PENDING_MAIL")
+  check("lettre du jeu : une seule accroche, au survol", #hooks == 1 and hooks[1][1] == "OnEnter", #hooks)
+  local lines, shown, owned = {}, 0, true
+  local kA, kD, kS, kO, kW = GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.Show, GameTooltip.IsOwned, GameTooltip.SetOwner
+  GameTooltip.AddLine = function(_, a) lines[#lines + 1] = tostring(a) end
+  GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. " = " .. b end
+  GameTooltip.Show = function() shown = shown + 1 end
+  GameTooltip.IsOwned = function() return owned end
+  local setOwner = 0
+  GameTooltip.SetOwner = function() setOwner = setOwner + 1 end
+  ns:SetConfort("mailIconSales", true)
+  hooks[1][2](mail)
+  local txt = table.concat(lines, "\n")
+  check("survol : tes ventes et la somme à la suite de l'infobulle du jeu", lines[1] == " " and txt:find("Ventes en route", 1, true) and txt:find("Houx préservé ×10", 1, true) and txt:find("Total = ", 1, true) and shown == 1 and setOwner == 0, txt)
+  lines, owned = {}, false
+  hooks[1][2](mail)
+  check("infobulle du jeu absente : la nôtre s'ouvre seule", setOwner == 1 and lines[1] ~= " " and #lines >= 3)
+  lines, shown = {}, 0
+  ns:SetConfort("mailIconSales", false)
+  hooks[1][2](mail)
+  check("réglage éteint : rien d'ajouté", #lines == 0 and shown == 0)
+  ns:SetConfort("mailIconSales", true)
+  r.sales = nil
+  hooks[1][2](mail)
+  check("aucune vente en route : rien d'ajouté", #lines == 0 and shown == 0)
+  GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.Show, GameTooltip.IsOwned, GameTooltip.SetOwner = kA, kD, kS, kO, kW
+  MinimapCluster = nil
+end
 print(fails == 0 and "VENTES EN ROUTE OK" or fails .. " échec(s)"); os.exit(fails == 0 and 0 or 1)

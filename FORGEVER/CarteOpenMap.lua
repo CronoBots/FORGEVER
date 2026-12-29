@@ -8,8 +8,9 @@
 --   ns.MapBridge.onChange(fn)                 → fn() quand sa carte prend ou rend la place
 --   ns.MapBridge.viewMap()                    → la zone au centre de sa vue, ou nil
 --   ns.MapBridge.onView(fn)                   → fn() quand sa vue bouge (quelques fois par seconde au plus)
---   ns.MapBridge.zones(affichée)              → les zones dont on montre les points (centre de sa vue, puis la tienne)
---   ns.MapBridge.watch(dessin, actif)         → dessin() quand sa carte arrive, part, ou change de zone au centre
+--   ns.MapBridge.viewMaps()                   → les zones visibles dans sa vue, celle du centre d'abord
+--   ns.MapBridge.zones(affichée)              → les zones dont on montre les points (visibles dans sa vue, puis la tienne)
+--   ns.MapBridge.watch(dessin, actif)         → dessin() quand sa carte arrive, part, ou que les zones visibles changent
 -- (dans le cœur de l'addon : les repères de la carte s'en servent, comme le module Quêtes et réputations)
 local ADDON, ns = ...
 
@@ -65,6 +66,39 @@ function B.viewMap()
   local m = call2(a.MapAt, u, v)
   return ns.isNum(m) and m or nil
 end
+-- Les zones visibles dans sa vue (29/12/2026, captures : « de temps en temps les icônes disparaissent puis reviennent
+-- avec le zoom/dézoom ») : seule la zone au centre de la vue avait ses points ; dès que le centre passait la frontière,
+-- ceux de la zone voisine, encore à l'écran, s'effaçaient. La vue est sondée en 25 endroits : une zone qui en tient au
+-- moins deux est à l'écran. Celle du centre d'abord, six au plus (vue de loin : pas tout Azeroth d'un coup).
+local STEPS, MAX_ZONES = { -0.42, -0.21, 0, 0.21, 0.42 }, 6
+function B.viewMaps()
+  local out = {}
+  local a = api()
+  if not (a and B.on() and type(a.GetView) == "function") then return out end
+  local ok, u, v, zoom = pcall(a.GetView)
+  if not (ok and ns.isNum(u) and ns.isNum(v)) then return out end
+  zoom = ns.isNum(zoom) and zoom > 0 and zoom or 1
+  local centre = call2(a.MapAt, u, v)
+  centre = ns.isNum(centre) and centre or nil
+  local count, order = {}, {}
+  for _, dv in ipairs(STEPS) do
+    for _, du in ipairs(STEPS) do
+      local m = (du == 0 and dv == 0) and centre or call2(a.MapAt, u + du / zoom, v + dv / zoom)
+      if ns.isNum(m) then
+        if not count[m] then count[m] = 0; order[#order + 1] = m end
+        count[m] = count[m] + 1
+      end
+    end
+  end
+  if centre then out[1] = centre end
+  local rest = {}
+  for i, m in ipairs(order) do if m ~= centre and count[m] >= 2 then rest[#rest + 1] = { m, count[m], i } end end
+  table.sort(rest, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[3] < y[3] end)
+  for _, r in ipairs(rest) do if #out < MAX_ZONES then out[#out + 1] = r[1] end end
+  return out
+end
+-- (une ligne qui change dès que ces zones changent)
+function B.viewKey() return table.concat(B.viewMaps(), ",") end
 local function listen(event, fn)
   local key = event .. tostring(fn)
   if type(fn) ~= "function" or hooked[key] then return end
@@ -79,27 +113,29 @@ function B.onView(fn) listen("OpenMap_ViewChanged", fn) end
 -- Le même chemin pour tout ce qui se dessine sur la carte (27/12/2026, « il faut un module map ») : rares, coffres,
 -- bancs, bêtes, herbes et minerais, membres de la guilde, contour d'une bête passent par ces deux fonctions.
 ---------------------------------------------------------------------------
--- Les zones dont on montre les points quand sa carte est à l'écran : celle au centre de sa vue, puis celle où tu es
--- (sans « shown », la carte du jeu dessous). Rien sans sa carte.
+-- Les zones dont on montre les points quand sa carte est à l'écran : celles qui sont visibles dans sa vue (le centre
+-- d'abord), puis celle où tu es (sans « shown », la carte du jeu dessous). Rien sans sa carte.
 function B.zones(shown)
   local out = {}
   if not B.on() then return out end
   local seen = { [shown or 0] = true }
   local okH, here = pcall(function() return C_Map.GetBestMapForUnit("player") end)
-  for _, m in ipairs({ B.viewMap() or false, okH and here or false }) do
+  local list = B.viewMaps()
+  list[#list + 1] = okH and here or false
+  for _, m in ipairs(list) do
     if ns.isNum(m) and not seen[m] then seen[m] = true; out[#out + 1] = m end
   end
   return out
 end
--- draw() rappelé quand sa carte prend ou rend la place, et quand la zone au centre de sa vue change (pas à chaque
+-- draw() rappelé quand sa carte prend ou rend la place, et quand les zones visibles dans sa vue changent (pas à chaque
 -- glissement) ; active() : y a-t-il quelque chose à montrer
 function B.watch(draw, active)
   local last
-  local function run() last = B.viewMap(); draw() end
+  local function run() last = B.viewKey(); draw() end
   B.onChange(run)
   B.onView(function()
     if not (WorldMapFrame and WorldMapFrame:IsShown()) or (active and not active()) then return end
-    if B.viewMap() ~= last then run() end
+    if B.viewKey() ~= last then run() end
   end)
-  return function() last = B.viewMap() end -- (à appeler quand draw() tourne pour une autre raison)
+  return function() last = B.viewKey() end -- (à appeler quand draw() tourne pour une autre raison)
 end

@@ -644,12 +644,9 @@ function draw()
   -- Les repères de la zone au centre de sa vue et de celle où tu es, posés à leur place sur sa carte.
   local bridge = ns.MapBridge
   if bridge and bridge.on() then
-    local zones, seen = {}, { [map] = true }
-    local okH, here = pcall(function() return C_Map.GetBestMapForUnit("player") end)
-    for _, m in ipairs({ bridge.viewMap() or false, okH and here or false }) do
-      if ns.isNum(m) and not seen[m] then seen[m] = true; zones[#zones + 1] = m end
-    end
-    viewZone = zones[1]
+    -- (29/12/2026 : toutes les zones visibles dans sa vue, plus seulement celle du centre — CarteOpenMap.lua)
+    local zones = bridge.zones(map)
+    viewZone = bridge.viewKey()
     -- (ceux de la carte hôte restent : un continent montré par le jeu garde ses repères de continent)
     for _, m in ipairs(zones) do
       for _, e in ipairs((entries(m))) do
@@ -748,8 +745,8 @@ local function hookMap()
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
   if ns.MapBridge then
     ns.MapBridge.onChange(function() draw() end)
-    -- (sa vue glisse : on redessine seulement quand la zone au centre change)
-    ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and ns.MapBridge.viewMap() ~= viewZone then draw() end end)
+    -- (sa vue glisse : on redessine seulement quand les zones visibles changent)
+    ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and ns.MapBridge.viewKey() ~= viewZone then draw() end end)
   end
 end
 ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransportOther", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter", "lmRepair" }, function(on)

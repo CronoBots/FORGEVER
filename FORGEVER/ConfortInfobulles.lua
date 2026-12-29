@@ -29,7 +29,39 @@ ns.ConfortDefine("infobulles", "Objets", {
 ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },
   { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
+  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme.", def = false },
 })
+-- Lettre du jeu près de la minicarte (29/12/2026, « j'aimerais que la somme et les ventes soient affichées sur la lettre
+-- du jeu officiel ») : nos lignes s'ajoutent à l'infobulle du jeu, après la sienne (HookScript : rien n'est remplacé).
+do
+  local hooked = false
+  local function mailFrame()
+    local c = type(MinimapCluster) == "table" and MinimapCluster.IndicatorFrame
+    local f = type(c) == "table" and c.MailFrame or nil
+    if type(f) ~= "table" then f = _G["MiniMapMailFrame"] end
+    return type(f) == "table" and type(f.HookScript) == "function" and f or nil
+  end
+  local function onEnter(self)
+    if not (ns.db and ns:ConfortOn("mailIconSales") and ns.SalesTip) then return end
+    local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)
+    if not (ok and o) then return end
+    local tt = GameTooltip
+    if not (tt.IsOwned and tt:IsOwned(self)) then tt:SetOwner(self, "ANCHOR_BOTTOMLEFT") else tt:AddLine(" ") end
+    ns.SalesTip(tt, o)
+    tt:Show()
+  end
+  ns._MailIconTip = onEnter -- (tests)
+  local function hook()
+    if hooked then return end
+    local f = mailFrame()
+    if not f then return end
+    hooked = pcall(f.HookScript, f, "OnEnter", onEnter)
+  end
+  ns._MailIconHook = hook
+  local w = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_PENDING_MAIL" }) do pcall(w.RegisterEvent, w, e) end
+  w:SetScript("OnEvent", hook)
+end
 ns.ConfortDefine("infobulles", "Infobulle à la souris", {
   { key = "tipMouse", label = "Infobulles à côté de la souris", desc = "Au lieu du coin de l'écran. La liste règle de quel côté elles se placent.", def = false, ofa = "tipMouse",
     more = { { key = "tipMousePos", kind = "choice", options = CORNERS, def = "BOTTOMRIGHT", ofa = "tipMousePos", ofaDef = "BOTTOMRIGHT" } } },
