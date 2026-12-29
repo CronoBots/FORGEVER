@@ -38,3 +38,4 @@
 - **Small polish on every page.** From a new set of screenshots: singular wording where needed, cleaner numbers, "New" well placed in the dungeon list, readable headers in achievements, better spaced buttons.
 - **Lists: a fade at the bottom.** While more rows are below, the list fades out softly instead of being cut off.
 - **Lighter during play.** The addon no longer repeats the same work for nothing: creatures already seen on mouseover, minimap marks, dots and routes in zones with nothing to show. Auction house prices also take less room.
+- **Boss loot: a number on every piece.** Green for what it brings you, grey for what you would lose, “worn” if you already have it.

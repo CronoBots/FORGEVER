@@ -80,6 +80,35 @@ local l = 0
 for _, c in ipairs(v.loot) do if c._shown then l = l + 1; if l <= 4 then print("  butin", clean(c.name._text), "|", clean(c.sub._text), "|", c.gain._shown and clean(c.gain._text) or "") end end end
 print("bandeau :", clean(v.banner.name._text), "|", clean(v.banner.sub._text))
 assert(b > 0 and l > 0, "boss et butin affichés")
+-- (29/12/2026) chaque pièce que tu peux porter a son chiffre : vert si elle t'améliore, gris avec l'écart sinon, « porté »
+do
+  local up, down = 0, 0
+  for _, c in ipairs(v.loot) do
+    if c._shown and c.x and c.x.wear and c.x.known then
+      local t = clean(c.gain._text)
+      assert(c.gain._shown and t ~= "", "pièce portable sans chiffre : " .. clean(c.name._text))
+      if c.x.gain > 0.05 then up = up + 1; assert(t:find("^%+%d+ %%$"), t)
+      else down = down + 1; assert(t == "0 %" or t:find("^%-%d+ %%$"), t); assert(tonumber(t:match("%-?%d+")) >= -100, t) end
+    elseif c._shown and c.x and not c.x.wear then assert(not c.gain._shown, "autre classe : pas de chiffre") end
+  end
+  assert(up > 0 and down > 0, "des pièces meilleures et des pièces moins bien : " .. up .. " / " .. down)
+  local c = v.loot[1]
+  local x0 = c.x
+  ns._InstParts.fill(c, { d = x0.d, wear = true, gain = 0, pct = 0, known = false, worn = true }, c.npc)
+  assert(c.gain._shown and clean(c.gain._text) == "porté", "déjà sur toi : porté")
+  ns._InstParts.fill(c, { d = x0.d, wear = true, gain = 0, pct = 0 }, c.npc)
+  assert(not c.gain._shown, "objet écarté ou non comparé : rien")
+  ns._InstParts.fill(c, { d = x0.d, wear = true, gain = -3, pct = -250, known = true }, c.npc)
+  assert(clean(c.gain._text) == "-100 %", "jamais sous -100 %")
+  ns._InstParts.fill(c, x0, c.npc)
+  -- la pièce que tu portes est reconnue par la liste elle-même
+  local realCmp = ns.CompareToEquipped
+  ns.CompareToEquipped = function(self, link, key) if link == "wfo:" .. x0.d.id then return 10, 10, "porté" end return realCmp(self, link, key) end
+  local e = ns:GearEntries({ x0.d.id })[1]
+  ns.CompareToEquipped = realCmp
+  assert(e.worn and not e.known and e.gain == 0, "pièce portée : worn")
+  print("OK chiffre sur chaque pièce portable")
+end
 -- clic sur le 2e boss
 local r2 = v.bossRows[2]
 if r2 and r2._shown then r2._scripts.OnClick(r2); print("après clic :", clean(v.banner.name._text)); assert(WFOHubFrame.instBoss == r2.npc) end

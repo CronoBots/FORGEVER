@@ -38,3 +38,4 @@
 - **Petites finitions sur toutes les pages.** D'après une nouvelle série de captures : textes au singulier quand il le faut, nombres à virgule, « Nouveau » bien placé dans la liste des donjons, titres lisibles dans les hauts faits, boutons mieux espacés.
 - **Listes : un fondu en bas.** Tant qu'il reste des lignes dessous, la liste s'efface doucement au lieu d'être coupée net.
 - **Plus léger pendant le jeu.** L'addon ne refait plus le même travail pour rien : créatures déjà vues au survol, marques de la minicarte, points et trajets dans les zones où il n'y a rien à montrer. Les prix de l'hôtel des ventes prennent aussi moins de place.
+- **Butin des boss : un chiffre sur chaque pièce.** En vert ce qu'elle t'apporte, en gris ce qu'elle te ferait perdre, « porté » si tu l'as déjà.

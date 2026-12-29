@@ -530,7 +530,13 @@ function ns:GearEntries(ids)
       local wear = self:CanWear(d, 60)
       local diff, pct
       if wear then diff, pct = self:UpgradeGain("wfo:" .. id) end
-      list[#list + 1] = { d = d, wear = wear, gain = diff or 0, pct = pct or 0 }
+      -- (29/12/2026, capture : des objets sans chiffre) comparé mais moins bien : son écart se dit aussi ; déjà sur toi : « porté »
+      local worn = false
+      if wear and diff == nil and not self:IsBlocked(id) then
+        local ok, _, _, where = pcall(self.CompareToEquipped, self, "wfo:" .. id)
+        worn = ok and where == "porté"
+      end
+      list[#list + 1] = { d = d, wear = wear, gain = diff or 0, pct = pct or 0, known = diff ~= nil, worn = worn }
     end
   end
   table.sort(list, function(a, b)

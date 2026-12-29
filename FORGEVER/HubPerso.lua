@@ -3728,7 +3728,14 @@ local function fillLoot(c, x, npc)
   if p then subLine = ns.ChanceText(p) .. (est == "classic" and " (Classic)" or "") .. " · " .. subLine end -- (chance de Classic : Forever peut différer)
   if soon then subLine = soon .. subLine end -- (pas encore ouvert : la date en tête, en bout de ligne elle était coupée)
   c.sub:SetText(subLine); c.sub:SetTextColor(rgb(skin().muted))
-  if x.wear and (x.gain or 0) > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show() else c.gain:Hide() end
+  -- (29/12/2026) chaque pièce que tu peux porter a son chiffre : en vert ce qu'elle t'apporte, en gris ce qu'elle te
+  -- ferait perdre, « porté » pour celle que tu as déjà sur toi
+  if x.wear and (x.gain or 0) > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show()
+  elseif x.worn then c.gain:SetText(ns.FrEn("porté", "worn")); c.gain:SetTextColor(rgb(skin().muted)); c.gain:Show()
+  elseif x.wear and x.known then
+    local n = math.max(-100, math.min(0, math.floor((x.pct or 0) + 0.5)))
+    c.gain:SetText(n == 0 and "0 %" or string.format("%d %%", n)); c.gain:SetTextColor(rgb(skin().muted)); c.gain:Show()
+  else c.gain:Hide() end
   pcall(c.bg.SetColorTexture, c.bg, rgb(skin().row))
   c:Show()
 end
