@@ -29,7 +29,7 @@ ns.ConfortDefine("infobulles", "Objets", {
 ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },
   { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
-  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme.", def = false },
+  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
 })
 -- Lettre du jeu près de la minicarte (29/12/2026, « j'aimerais que la somme et les ventes soient affichées sur la lettre
 -- du jeu officiel ») : nos lignes s'ajoutent à l'infobulle du jeu, après la sienne (HookScript : rien n'est remplacé).

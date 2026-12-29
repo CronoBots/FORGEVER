@@ -45,6 +45,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
   deLearn = true, -- (apprendre de ses désenchantements : silencieux, rien d'envoyé, rien de plus à l'écran ; accord du 24/12/2026)
   hubMotion = true, -- (allure de la grande fenêtre, demandée le 22/12/2026 : rien de plus à l'écran)
+  mailIconSales = true, -- (tes ventes dans l'infobulle de la lettre du jeu : « on pour tout le monde », demandé le 29/12/2026)
   discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}
 for _, g in ipairs(ns.CONFORT_ROWS) do

@@ -118,7 +118,7 @@ do
   GameTooltip.IsOwned = function() return owned end
   local setOwner = 0
   GameTooltip.SetOwner = function() setOwner = setOwner + 1 end
-  ns:SetConfort("mailIconSales", true)
+  check("réglage allumé au départ, pour tout le monde", ns:Confort("mailIconSales") == true)
   hooks[1][2](mail)
   local txt = table.concat(lines, "\n")
   check("survol : tes ventes et la somme à la suite de l'infobulle du jeu", lines[1] == " " and txt:find("Ventes en route", 1, true) and txt:find("Houx préservé ×10", 1, true) and txt:find("Total = ", 1, true) and shown == 1 and setOwner == 0, txt)
