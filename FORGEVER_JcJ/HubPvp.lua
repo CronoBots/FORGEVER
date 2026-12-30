@@ -485,13 +485,18 @@ PAGE_FUNCS.pvp = function()
     if x.marksHQ then tip[#tip + 1] = "  " .. dec(x.marksHQ) .. " " .. ns.Tr("marques") end
     if not x.waitMin then tip[#tip + 1] = ns.Tr("Temps de file pas encore noté : compté sans file.") end
     tip[#tip + 1] = x.map == 30 and ns.Tr("La vallée d'Alterac ne rapporte aucun point de rang.")
-      or string.format(ns.Tr("Points de rang attendus : %d par partie (150 par victoire, 35 par défaite)."), math.floor(x.ptsExp + 0.5))
+      or (function()
+        local g = ns.BGGamePoints()
+        local win, loss = g[x.call and "wc" or "w"], g[x.call and "lc" or "l"]
+        return string.format(FrEn("Points de rang attendus : %d par partie (%s par victoire, %s par défaite).", "Expected rank points: %d a game (%s a win, %s a loss)."),
+          math.floor(x.ptsExp + 0.5), win and tostring(win) or "?", loss and tostring(loss) or "?")
+      end)()
     if x.marksGuess then tip[#tip + 1] = ns.Tr("Marques pas encore lues : 3 par victoire, 1 par défaite.") end
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
     -- (d'où viennent ces règles, en dernier : seul le gain d'une victoire a été vu dans une partie notée)
     local rule = "|cff9d9d9d" .. (x.map == 30 and FrEn("Règle : guide JcJ Wowhead du 16/12/2026, pas vérifiée en jeu.", "Rule: Wowhead PvP guide of 2026-12-16, not checked in game.")
-      or FrEn("Règles : guide JcJ Wowhead du 16/12/2026 ; seuls les 150 points par victoire ont été vérifiés.", "Rules: Wowhead PvP guide of 2026-12-16; only the 150 points per win were checked.")) .. "|r"
-    if x.call then tip[#tip + 1] = ns.Tr("Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang.")
+      or FrEn("Points de rang : relevés sur les parties notées ; « ? » : pas encore vu.", "Rank points: read from recorded games; “?”: not seen yet.")) .. "|r"
+    if x.call then tip[#tip + 1] = FrEn("Parties jouées pendant l'appel aux armes : plus d'honneur, de réputation et de points de rang.", "Games played during the call to arms: more honor, reputation and rank points.")
     elseif x.callWeek then tip[#tip + 1] = ns.Tr("Appel aux armes cette semaine : pas encore de partie notée pendant l'appel, chiffres des parties ordinaires.") end
     tip[#tip + 1] = rule
     local tag = x.call and ("  |cffffd100" .. ns.FrEn("pendant l'appel aux armes", "during the call to arms") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.FrEn("parties ordinaires", "regular games") .. "|r")) or ""

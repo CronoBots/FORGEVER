@@ -129,7 +129,7 @@ do
   local r = listFind("title", "Goulet des Chanteguerres")
   check("accueil : une seule étiquette dans le titre, l'autre dessous", r and clean(r.title) == "Goulet des Chanteguerres  pendant l'appel aux armes" and clean(r.sub):find("le plus d'honneur · ", 1, true) == 1, r and clean(r.title) .. " / " .. clean(r.sub))
   local last = r and clean(r.tipLines[#r.tipLines]) or ""
-  check("infobulle : source des points de rang en dernier", last:find("guide JcJ Wowhead du 16/12/2026", 1, true) and last:find("seuls les 150 points", 1, true), last)
+  check("infobulle : source des points de rang en dernier", last:find("relevés sur les parties notées", 1, true) ~= nil, last)
   local av = listFind("title", "Vallée d'Alterac")
   check("Alterac : règle pas vérifiée en jeu", av and clean(av.tipLines[#av.tipLines]):find("pas vérifiée en jeu", 1, true))
   ns._PvpOpen("bg"); RunTimers()

@@ -37,3 +37,5 @@
 - **Les buffs des autres joueurs.** En donjon et en raid, une carte te dit quel buff utile te manque et qui peut le lancer ; un clic lui envoie un petit message. Tu coches ceux que tu veux dans « Choisir… ». <!-- option: buffAsk -->
 - **Les BiS en mannequin.** Les classes en icônes en haut, les spés et les listes juste dessous. Chaque emplacement montre son meilleur choix autour du personnage ; un clic ouvre ses autres choix en bas. Au centre : ce qui est déjà à toi et où aller d'abord.
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.
+- **Tes points de rang JcJ en barre.** Une fine barre à l'écran, comme celle d'une réputation. Passe la souris dessus : elle te dit combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankBar -->
+- **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.

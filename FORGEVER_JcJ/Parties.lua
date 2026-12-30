@@ -17,7 +17,12 @@ local function call(f, ...)
   return after(pcall(f, ...))
 end
 
-local PTS_WIN, PTS_LOSS = 150, 35 -- points de rang d'une partie (voir ns:BGStats)
+-- Points de rang d'une partie, hors vallée d'Alterac (aucun). Relevés le 30/12/2026 sur vingt parties notées par l'addon :
+-- victoire 100, et 150 pendant l'appel aux armes ; défaite pendant l'appel 35 ; défaite hors appel : jamais vue, donc
+-- pas de chiffre. (Le guide JcJ Wowhead du 16/12/2026 donnait 150 et 35 pour toutes les parties : vrai pendant l'appel
+-- seulement.) Tes propres parties passent avant ces chiffres : ns.BGGamePoints.
+local PTS_KNOWN = { w = 100, wc = 150, lc = 35 }
+local function ptsKey(won, call) return (won and "w" or "l") .. (call and "c" or "") end
 local MIN_GAME = 60   -- secondes : en dessous, ce n'était pas une partie (sortie aussitôt entré)
 local KEEP_LAST = 20  -- dernières parties gardées en détail
 
@@ -71,7 +76,40 @@ local function store()
   if type(s) ~= "table" then s = { maps = {}, last = {} }; ns.db.bgStats[ns.charKey] = s end
   s.maps, s.last, s.days, s.wait = s.maps or {}, s.last or {}, s.days or {}, s.wait or {}
   s.callMaps = s.callMaps or {} -- (parties jouées pendant l'appel aux armes : récompenses différentes, comptées à part)
+  -- (points de rang vus par sorte de partie, { w = { [100] = 12 }, … } ; les parties d'avant « seenFrom » sont lues dans s.last)
+  if type(s.seen) ~= "table" then s.seen, s.seenFrom = {}, time() end
   return s
+end
+-- Ce que rapporte une partie en points de rang : { w, wc, l, lc } (victoire, victoire pendant l'appel aux armes, défaite,
+-- défaite pendant l'appel ; nil : jamais vu) et, de même, « seen » : vrai si le chiffre vient de tes parties. Le chiffre
+-- le plus souvent vu l'emporte (une quête rendue pendant la partie fausserait une partie, pas vingt).
+function ns.BGGamePoints()
+  local out, seen, count = {}, {}, {}
+  local function add(k, pts, n)
+    if not (ns.isStr(k) and num(pts) and pts > 0 and num(n) and n > 0) then return end
+    count[k] = count[k] or {}
+    count[k][pts] = (count[k][pts] or 0) + n
+  end
+  local s = store()
+  if s then
+    for k, t in pairs(s.seen) do if type(t) == "table" then for pts, n in pairs(t) do add(k, tonumber(pts), n) end end end
+    for _, x in ipairs(s.last) do
+      if type(x) == "table" and x.map ~= 30 and x.won ~= nil and (num(x.t) or 0) < (num(s.seenFrom) or 0) then add(ptsKey(x.won, x.call), x.pts, 1) end
+    end
+  end
+  for k, t in pairs(count) do
+    local top = 0
+    for pts, n in pairs(t) do if n > top or (n == top and pts > (out[k] or 0)) then out[k], top = pts, n end end
+    seen[k] = true
+  end
+  for k, v in pairs(PTS_KNOWN) do out[k] = out[k] or v end
+  return out, seen
+end
+-- Points attendus par partie, d'après le taux de victoire (0 à 1) ; une défaite jamais vue compte pour rien
+local function expPts(map, wr, call)
+  if map == 30 then return 0 end
+  local g = ns.BGGamePoints()
+  return wr * (g[call and "wc" or "w"] or 0) + (1 - wr) * (g[call and "lc" or "l"] or 0)
 end
 
 local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won, me }
@@ -179,6 +217,17 @@ local function finish(now)
   -- (temps et gains comptés seulement sur les parties où le gain a pu être lu)
   if honor then m.honor, m.hn, m.hsec = m.honor + honor, m.hn + 1, (m.hsec or 0) + sec end
   if pts then m.pts, m.pn, m.psec = m.pts + pts, m.pn + 1, (m.psec or 0) + sec end
+  -- Ce que rapporte cette sorte de partie (ns.BGGamePoints) : partie finie, résultat connu, hors Alterac, et pas au
+  -- plafond de la semaine (au plafond, le jeu ne donne plus rien)
+  if pts and pts > 0 and c.won ~= nil and c.map ~= 30 then
+    local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
+    local capped = type(p) == "table" and num(p.weekPoints) and num(p.rankPoints) and p.rankPoints >= p.weekPoints
+    if not capped then
+      local k = ptsKey(c.won, c.call)
+      s.seen[k] = type(s.seen[k]) == "table" and s.seen[k] or {}
+      s.seen[k][pts] = (s.seen[k][pts] or 0) + 1
+    end
+  end
   if marks then m.marks, m.mn = (m.marks or 0) + marks, (m.mn or 0) + 1 end
   if rep then m.rep, m.rn, m.rsec = (m.rep or 0) + rep, (m.rn or 0) + 1, (m.rsec or 0) + sec end
   -- Tes chiffres de la partie : totaux (moyennes sur la page) et records
@@ -222,7 +271,7 @@ local function look()
     if not cur then
       local h0, hk = honorNow()
       local m0, r0 = marksNow()
-      -- Appel aux armes : plus d'honneur et de réputation, mêmes points de rang (guide JcJ Wowhead du 16/12/2026)
+      -- Appel aux armes : plus d'honneur, de réputation et de points de rang (150 par victoire au lieu de 100, relevé le 30/12/2026)
       local ca = ns.CallToArms and select(2, pcall(ns.CallToArms, ns))
       board = { t = -99 }
       cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow(), m0 = m0, r0 = r0,
@@ -478,7 +527,7 @@ local function queueStats(name)
   out.dur = out.dn > 0 and out.dsum / out.dn or nil
   out.honorGame, out.ptsGame = out.pick.honorGame, out.pick.ptsGame
   local wr = out.known > 0 and out.w / out.known or 0
-  out.ptsExp = out.map == 30 and 0 or wr * PTS_WIN + (1 - wr) * PTS_LOSS
+  out.ptsExp = expPts(out.map, wr, out.pick.call)
   return out
 end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
@@ -823,10 +872,10 @@ function ns:BGStats()
       local wt = s.wait[x.name]
       if type(wt) == "table" and (wt.n or 0) > 0 and (wt.sec or 0) >= wt.n * 5 then x.waitMin = wt.sec / wt.n / 60 end
       x.repGame = (m.rn or 0) > 0 and m.rep / m.rn or nil
-      -- Attendu par partie (guide JcJ Wowhead du 16/12/2026, confirmé par une victoire notée à 150 points) : 150 points
-      -- de rang par victoire, 35 par défaite, aucun dans la vallée d'Alterac ; 3 marques par victoire, 1 par défaite
+      -- Attendu par partie : les points de rang d'une victoire et d'une défaite (ns.BGGamePoints), aucun dans la vallée
+      -- d'Alterac ; 3 marques par victoire, 1 par défaite (guide JcJ Wowhead du 16/12/2026)
       local wr = x.winPct / 100
-      x.ptsExp = map == 30 and 0 or wr * PTS_WIN + (1 - wr) * PTS_LOSS
+      x.ptsExp = expPts(map, wr, src[2])
       x.marksExp = wr * 3 + (1 - wr) * 1
       -- Par heure, file comprise : chaque partie compte aussi le temps passé en file avant elle
       local w = (x.waitMin or 0) * 60

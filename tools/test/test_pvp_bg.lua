@@ -269,10 +269,31 @@ check("page : ta moyenne, tes records, tes dernières parties", findRow(L, "name
   and findRow(L, "sub", "Perdue · ") ~= nil, findRow(L, "name", "Ta moyenne par partie") and findRow(L, "name", "Ta moyenne par partie").sub)
 check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous les champs de bataille") ~= nil)
 ns._PvpOpen("bg"); check("vue Champs de bataille : tous ensemble, puis chacun", findRow(rows(), "name", "Tous les champs de bataille") ~= nil and findRow(rows(), "name", "Bassin Arathi") ~= nil); ns._PvpHome()
--- Points de rang attendus (100 par victoire, 25 par défaite)
+-- Points de rang attendus (100 par victoire hors appel aux armes ; défaite hors appel : jamais relevée)
 list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 -- (24/12/2026 : les deux parties quittées sans vainqueur lu ne sont ni gagnées ni perdues)
-check("points attendus : 1 victoire sur 1 résultat connu = 150 par partie", by[529].ptsExp and math.abs(by[529].ptsExp - 150) < 0.01, by[529].ptsExp)
+-- (30/12/2026 : ce que rapporte une partie vient d'abord de tes parties notées — ici une victoire à 300 points)
+do
+  local g, seen = ns.BGGamePoints()
+  check("points d'une victoire : ceux de tes parties notées", g.w == 300 and seen.w == true, tostring(g.w))
+  check("jamais vu chez toi (défaite pendant l'appel aux armes) : le chiffre relevé, 35", g.lc == 35 and not seen.lc, tostring(g.wc) .. " " .. tostring(g.lc) .. " " .. tostring(g.l))
+  check("points attendus : 1 victoire sur 1 résultat connu = les points d'une victoire", by[529].ptsExp and math.abs(by[529].ptsExp - g.w) < 0.01, by[529].ptsExp)
+  -- Le chiffre le plus souvent vu l'emporte ; sans partie notée, les chiffres relevés
+  local st = ns.db.bgStats[ns.charKey]
+  local keep, keepLast = st.seen, st.last
+  st.seen, st.last = { w = { [100] = 5, [250] = 1 }, l = { [20] = 2 } }, {}
+  g, seen = ns.BGGamePoints()
+  check("le chiffre le plus souvent vu l'emporte", g.w == 100 and g.l == 20 and seen.l == true and g.wc == 150, tostring(g.w) .. " " .. tostring(g.l))
+  st.seen = {}
+  g, seen = ns.BGGamePoints()
+  check("aucune partie notée : victoire 100, 150 pendant l'appel ; défaite 35 pendant l'appel, inconnue sinon", g.w == 100 and g.wc == 150 and g.lc == 35 and g.l == nil and next(seen) == nil)
+  -- Parties d'avant ce relevé : lues dans les dernières parties gardées
+  st.seenFrom = 1000
+  st.last = { { map = 529, t = 500, won = true, pts = 120 }, { map = 529, t = 500, won = true, pts = 120 }, { map = 30, t = 500, won = false, pts = 0 }, { map = 489, t = 500, won = false, call = true, pts = 40 }, { map = 489, t = 2000, won = false, pts = 77 } }
+  g, seen = ns.BGGamePoints()
+  check("parties d'avant : lues dans les dernières parties, Alterac à part, pas deux fois", g.w == 120 and g.lc == 40 and g.l == nil, tostring(g.w) .. " " .. tostring(g.lc) .. " " .. tostring(g.l))
+  st.seen, st.last = keep, keepLast
+end
 check("parties sans résultat : comptées à part", by[529].n == 3 and by[529].known == 1, tostring(by[529].known))
 -- Quêtes Field of Honor : reconnues dans le journal, faites comptées
 QLOG = { { title = "Field of Honor: Week 1", questID = 90001 } }

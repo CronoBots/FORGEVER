@@ -37,3 +37,5 @@
 - **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->
 - **BiS as a paper doll.** Class icons on top, specs and lists right below. Each slot shows its best pick around the character; one click opens its other picks at the bottom. In the centre: what is already yours and where to go first.
 - **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar.
+- **Your PvP rank points as a bar.** A thin bar on screen, like a reputation bar. Hover it: it tells you how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankBar -->
+- **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games.
