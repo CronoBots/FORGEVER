@@ -2,9 +2,10 @@
 -- faut réorganiser les BiS d'une autre manière, beaucoup plus pro et intuitive » ; choix : « Mannequin », « En haut,
 -- icônes » ; à corriger : trop de texte, l'essentiel ne se voit pas, navigation confuse, pas assez beau).
 -- 31/12/2026, « annule le modèle 3D, mais garde ces boutons en beaucoup plus professionnel, et les niveaux sous 60 dans
--- une liste de choix », choix « tableau pleine largeur » : en haut un bandeau — classe, spé, liste (les listes de montée
--- de niveau dans un menu), ce qui est déjà à toi et où aller d'abord ; dessous, sur toute la largeur, une ligne par
--- emplacement avec ses choix côte à côte, le meilleur d'abord. Calcul : Bis.lua. (Du 24 au 30/12/2026 : un tableau et une
+-- une liste de choix », puis une capture « j'aime beaucoup cette présentation » : en haut un bandeau — classe, spé, liste
+-- (les listes de montée de niveau dans un menu), ce qui est déjà à toi et où aller d'abord ; dessous, trois colonnes :
+-- les emplacements en cartes à gauche et à droite (armes sous l'armure), et au milieu l'emplacement ouvert — son meilleur
+-- choix en grand, puis les autres, chacun avec sa provenance. Calcul : Bis.lua. (Du 24 au 30/12/2026 : un tableau et une
 -- fiche à droite ; le 30 : des cases autour de l'emblème de la spé ; le 31 au matin : ton personnage en 3D, retiré.)
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module BiS : la table partagée de FORGEVER, Data.lua)
 
@@ -154,6 +155,7 @@ end
 local function makeItem(parent)
   local b = CreateFrame("Button", nil, parent)
   b.isHead, b.hover, b.why, b.from, b.entry, b.slot, b.on, b.side, b.dim, b.isz, b.slotName = false, false, false, false, false, false, false, "L", false, false, false
+  b.card, b.num, b.track, b.fill, b.plus, b.tag, b.share = false, false, false, false, false, false, false
   -- (la fiche de droite donne déjà la source, le prix, le coût et le classement : pas redits dans l'infobulle)
   b.tipHas = { source = true, best = true, craft = true, sell = true, bis = true }
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -187,6 +189,15 @@ local function makeItem(parent)
     if self.on then self.bg:SetVertexColor(a[1], a[2], a[3]); self.bg:SetAlpha(0.14)
     elseif self.hover then self.bg:SetVertexColor(rgb(s.hover)); self.bg:SetAlpha(0.6) else self.bg:SetAlpha(0) end
     self.ring:SetVertexColor(a[1], a[2], a[3], self.on and 1 or 0)
+    -- (carte : un liseré autour d'un fond plein ; ouverte, le liseré prend la couleur du thème)
+    local c = self.card
+    if c then
+      local p = PANEL_RGB
+      self.bg:SetAlpha(0); self.ring:SetVertexColor(a[1], a[2], a[3], 0)
+      if self.on then c.edge:SetVertexColor(a[1], a[2], a[3], 1); c.bg:SetVertexColor(p[1] * 0.8 + a[1] * 0.2, p[2] * 0.8 + a[2] * 0.2, p[3] * 0.8 + a[3] * 0.2, 1)
+      elseif self.hover then c.edge:SetVertexColor(a[1], a[2], a[3], 0.6); c.bg:SetVertexColor(p[1] * 0.92 + a[1] * 0.08, p[2] * 0.92 + a[2] * 0.08, p[3] * 0.92 + a[3] * 0.08, 1)
+      else c.edge:SetVertexColor(rgb(s.border, 0.9)); c.bg:SetVertexColor(p[1], p[2], p[3], 1) end
+    end
   end
   -- e : l'objet ; side : « L » (icône à gauche), « R » (icône à droite), « P » (autre choix : icône à gauche, nom sur deux lignes)
   function b:Fill(e, slot, label, side, board, own, wish, on, dim)
@@ -200,7 +211,7 @@ local function makeItem(parent)
     self.icon:SetTexture(itemIcon(e.id))
     self.qb:SetVertexColor(qc[1], qc[2], qc[3], 0.9)
     self.qb:ClearAllPoints(); self.label:ClearAllPoints(); self.name:ClearAllPoints()
-    local w, isz = self:GetWidth(), side == "P" and (self.isz or 28) or side == "D" and 44 or ICON
+    local w, isz = self:GetWidth(), self.isz or (side == "P" and 28 or side == "D" and 44 or ICON)
     if not (ns.isNum(w) and w > 0) then w = 200 end
     self.qb:SetSize(isz, isz)
     local room = w - isz - 14
@@ -277,7 +288,7 @@ local function setList(k)
 end
 local function build()
   local v = CreateFrame("Frame", nil, hub.body)
-  v.classes, v.specs, v.lists, v.cells, v.picks, v.places, v.rows, v.caps = {}, {}, {}, {}, {}, {}, {}, {}
+  v.classes, v.specs, v.lists, v.cells, v.picks, v.places, v.caps = {}, {}, {}, {}, {}, {}, {}
   v.sized, v.have, v.heads, v.found = false, 0, 0, 0
   -- En haut : un bandeau — classe, spé, liste ; à sa droite, ce qui est déjà à toi et où aller d'abord
   local band = CreateFrame("Frame", nil, v); v.band = band
@@ -354,8 +365,15 @@ local function build()
   end)
   c.info:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   v.hands = text(v, "GameFontHighlightSmall", 11, "medium"); v.hands:SetJustifyH("RIGHT"); v.hands:SetWordWrap(false)
-  v.cols = {}
-  for i = 1, 5 do v.cols[i] = text(v, "GameFontHighlightSmall", 10, "bold"); v.cols[i]:SetJustifyH("LEFT"); v.cols[i]:SetWordWrap(false) end
+  -- Sous le bandeau : les titres des deux colonnes de cartes, et au milieu le panneau de l'emplacement ouvert
+  v.heads2 = {}
+  for i = 1, 3 do v.heads2[i] = text(v, "GameFontHighlightSmall", 10, "bold"); v.heads2[i]:SetJustifyH("LEFT"); v.heads2[i]:SetWordWrap(false) end
+  local mid = CreateFrame("Frame", nil, v); v.mid = mid
+  v.midBox = ns.Theme.box(mid, "BACKGROUND", 8)
+  mid.title = text(mid, "GameFontHighlightSmall", 11, "bold"); mid.title:SetPoint("TOPLEFT", 16, -14); mid.title:SetJustifyH("LEFT"); mid.title:SetWordWrap(false)
+  mid.worn = text(mid, "GameFontHighlight", 12); mid.worn:SetPoint("TOPLEFT", 16, -34); mid.worn:SetPoint("RIGHT", -16, 0); mid.worn:SetJustifyH("LEFT"); mid.worn:SetWordWrap(false)
+  mid.others = text(mid, "GameFontHighlightSmall", 10, "bold"); mid.others:SetJustifyH("LEFT"); mid.others:SetWordWrap(false)
+  mid.rows = {}
   v.none = text(v, "GameFontHighlight", 13); v.none:SetJustifyH("CENTER")
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}; ns._EXTRA_VIEWS.bis = v -- (cachée avec les autres quand la page change)
   -- (fenêtre agrandie ou rétrécie à la souris : tout se replace)
@@ -367,15 +385,64 @@ local function build()
   end)
   return v
 end
--- Une ligne du tableau : le nom de l'emplacement, puis ses choix côte à côte
-local function makeRow(v)
-  local r = CreateFrame("Frame", nil, v)
-  r.picks, r.row, r.open = {}, false, false
-  r.bg = r:CreateTexture(nil, "BACKGROUND", nil, 2); r.bg:SetAllPoints(); r.bg:SetTexture(WHITE)
-  r.mark = r:CreateTexture(nil, "ARTWORK", nil, 1); r.mark:SetTexture(WHITE); r.mark:SetWidth(2); r.mark:SetPoint("TOPLEFT"); r.mark:SetPoint("BOTTOMLEFT")
-  r.label = text(r, "GameFontHighlight", 12, "medium"); r.label:SetPoint("LEFT", 12, 0); r.label:SetWidth(96); r.label:SetJustifyH("LEFT"); r.label:SetWordWrap(false)
-  return r
+-- Une carte : la case d'objet dans un cadre, un trait de couleur à gauche (vert : à toi ; or : en souhaits)
+local function makeCard(parent)
+  local b = makeItem(parent)
+  local c = {}
+  c.edge = b:CreateTexture(nil, "BACKGROUND", nil, 1); c.edge:SetAllPoints(); c.edge:SetTexture(WHITE)
+  c.bg = b:CreateTexture(nil, "BACKGROUND", nil, 2); c.bg:SetPoint("TOPLEFT", 1, -1); c.bg:SetPoint("BOTTOMRIGHT", -1, 1); c.bg:SetTexture(WHITE)
+  c.state = b:CreateTexture(nil, "ARTWORK", nil, 0); c.state:SetTexture(WHITE); c.state:SetWidth(3); c.state:SetPoint("TOPLEFT", 1, -1); c.state:SetPoint("BOTTOMLEFT", 1, 1)
+  b.card = c
+  return b
 end
+-- Un choix du panneau du milieu : son rang, l'objet, sa provenance, sa part des guides (ou des stats) en barre, et un
+-- bouton pour la liste de souhaits
+local function makePick(parent, hero)
+  local b = hero and makeCard(parent) or makeItem(parent)
+  b.num = text(b, "GameFontHighlight", hero and 15 or 13, "bold"); b.num:SetPoint("LEFT", 12, 0); b.num:SetWidth(34); b.num:SetJustifyH("LEFT")
+  b.track = b:CreateTexture(nil, "ARTWORK", nil, 1); b.track:SetTexture(WHITE); b.track:SetHeight(3)
+  b.fill = b:CreateTexture(nil, "ARTWORK", nil, 2); b.fill:SetTexture(WHITE); b.fill:SetHeight(3); b.fill:SetPoint("LEFT", b.track, "LEFT", 0, 0)
+  local p = CreateFrame("Button", nil, b); b.plus = p
+  p.on, p.hover = false, false
+  p:SetSize(26, 26); p:SetPoint("RIGHT", -12, 0)
+  p.edge = p:CreateTexture(nil, "BACKGROUND", nil, 1); p.edge:SetAllPoints(); p.edge:SetTexture(WHITE)
+  p.bg = p:CreateTexture(nil, "BACKGROUND", nil, 2); p.bg:SetPoint("TOPLEFT", 1, -1); p.bg:SetPoint("BOTTOMRIGHT", -1, 1); p.bg:SetTexture(WHITE)
+  p.t = text(p, "GameFontHighlight", 15, "bold"); p.t:SetPoint("CENTER", 0, 0)
+  p.star = p:CreateTexture(nil, "ARTWORK"); p.star:SetSize(14, 14); p.star:SetPoint("CENTER"); p.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+  function p:Paint()
+    local s, a, pr = skin(), accent(), PANEL_RGB
+    self.edge:SetVertexColor(self.hover and a[1] or s.border[1], self.hover and a[2] or s.border[2], self.hover and a[3] or s.border[3], 0.9)
+    self.bg:SetVertexColor(pr[1], pr[2], pr[3], 1)
+    self.t:SetText(self.on and "" or "+"); self.t:SetTextColor(rgb(self.hover and s.text or s.muted)); self.star:SetShown(self.on)
+  end
+  p:SetScript("OnEnter", function(self)
+    self.hover = true; self:Paint()
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:AddLine(self.on and FrEn("Retirer de ta liste de souhaits", "Remove from your wishlist") or FrEn("Ajouter à ta liste de souhaits", "Add to your wishlist"), 1, 0.82, 0)
+      GameTooltip:Show()
+    end
+  end)
+  p:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); if GameTooltip then GameTooltip:Hide() end end)
+  p:SetScript("OnClick", function()
+    if not b.entry then return end
+    ns:ToggleWish(b.entry.id, ns:PlanForKey())
+    ns:ShowHub("bis")
+  end)
+  return b
+end
+-- Emplacement de la page → emplacement du personnage (ce que tu portes là)
+local INV = { head = 1, neck = 2, shoulder = 3, back = 15, chest = 5, wrist = 9, hands = 10, waist = 6, legs = 7, feet = 8, finger = 11, finger2 = 12,
+  trinket = 13, trinket2 = 14, ["2h"] = 16, mh = 16, ["1h"] = 16, oh = 17, ranged = 18 }
+-- Part d'un choix, de 0 à 1 : celle des guides qui le citent ; sans guides, ses stats face à celles du premier
+local function share(e, row, board)
+  if e.fill then return nil end
+  if board.from == "guides" and ns.isNum(e.of) and e.of > 1 then return math.min(1, (e.cited or 1) / e.of) end
+  local s1 = row.items[1] and row.items[1].s
+  if ns.isNum(e.s) and ns.isNum(s1) and s1 > 0 then return math.max(0, math.min(1, e.s / s1)) end
+  return nil
+end
+ns._BisShare = share -- (tests)
 ns._BisDoll = function() return V end -- (tests)
 
 local function listName(k) for _, l in ipairs(ns.BIS_LISTS) do if l[1] == k then return ns.Tr(l[2]) end end return "" end
@@ -602,59 +669,125 @@ function draw()
   v.hands:SetText(hands); v.hands:SetTextColor(rgb(s.muted)); v.hands:SetShown(hands ~= "" and #slots > 0)
   y = y + 20
 
-  -- Le tableau : tous les choix de chaque emplacement, côte à côte, le meilleur d'abord
-  local LW = 112 -- (colonne du nom de l'emplacement)
-  local rows = {}
-  for _, row in ipairs(board.rows or {}) do if not hiddenRow(row) and row.items[1] then rows[#rows + 1] = row end end
-  local ncol = math.max(2, math.min(5, math.floor((w - LW) / 168)))
-  local pw = math.floor((w - LW) / ncol)
-  for i = 1, 5 do
-    local f = v.cols[i]
-    f:ClearAllPoints(); f:SetPoint("TOPLEFT", LW + (i - 1) * pw + 6, -y)
-    f:SetText(i == 1 and FrEn("MEILLEUR CHOIX", "BEST PICK") or string.format(FrEn("%dE CHOIX", "PICK %d"), i))
-    f:SetTextColor(rgb(i == 1 and a or s.muted)); f:SetShown(i <= ncol and #rows > 0)
+  -- Trois colonnes : les emplacements en cartes de chaque côté, l'emplacement ouvert au milieu
+  local left, right = {}, {}
+  for _, sl in ipairs(slots) do
+    if sl.side == "L" then left[#left + 1] = sl elseif sl.side == "R" then right[#right + 1] = sl end
   end
-  y = y + 18
-  local rh = math.max(24, math.min(48, math.floor((h - y) / math.max(1, #rows))))
+  local nArmor = #left
+  -- (les armes sous l'armure à gauche ; l'arme à distance, le carquois et les munitions à droite, sous les bijoux)
+  for _, sl in ipairs(slots) do
+    if sl.side == "B" then
+      if sl.key == "ranged" or sl.key == "quiver" or sl.key == "ammo" then right[#right + 1] = sl else left[#left + 1] = sl end
+    end
+  end
+  local hasWeapons = #left > nArmor
+  local GAP = 14
+  local cwd = math.floor(math.max(210, math.min(330, (w - 2 * GAP) * 0.3)))
+  local mw = math.max(240, w - 2 * cwd - 2 * GAP)
+  local top = y
+  local avail = h - top
+  local lines = math.max(#left + (hasWeapons and 0.6 or 0), #right, 1)
+  local chh = math.max(30, math.min(52, math.floor(avail / lines)))
+  local used = {}
+  for k in pairs(v.cells) do used[k] = false end
+  local function card(sl, x, yy)
+    local b = v.cells[sl.key]
+    if not b then b = makeCard(v); v.cells[sl.key] = b end
+    used[sl.key] = true
+    b.isz = chh - 4 - 10
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -yy); b:SetSize(cwd, chh - 4)
+    local label = ns.Tr(sl.label)
+    local tip = sl.row.hand == "tie" and FrEn("au choix", "either") or sl.row.extra and FrEn("selon ton arme", "to match your weapon") or false
+    b:Fill(sl.e, sl.key, "", "L", board, own, wish, open1 == sl, not matches(sl))
+    b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 10, 0)
+    local owned = own and ns.BisOwned(sl.e.id)
+    local tag = owned and "|cff59ff73" .. FrEn("À TOI", "YOURS") .. "|r" or wish[sl.e.id] and "|cffffd100" .. FrEn("EN SOUHAITS", "ON WISHLIST") .. "|r" or tip and ns.UpperFR(tip) or false
+    b.tag = tag
+    b.label:SetText(ns.UpperFR(label) .. (tag and "   " .. tag or ""))
+    b.slotName = label .. (tip and " · " .. tip or "")
+    b.card.state:SetVertexColor(owned and 0.35 or 1, owned and 1 or 0.82, owned and 0.45 or 0, (owned or wish[sl.e.id]) and 1 or 0)
+    b.first = sl.e.id -- (tests : le premier choix de l'emplacement)
+    b:Paint()
+  end
+  local yy = top
+  for i, sl in ipairs(left) do
+    if i == nArmor + 1 then
+      v.heads2[1]:ClearAllPoints(); v.heads2[1]:SetPoint("LEFT", v, "TOPLEFT", 2, -(yy + chh * 0.3))
+      yy = yy + math.floor(chh * 0.6)
+    end
+    card(sl, 0, yy); yy = yy + chh
+  end
+  v.heads2[1]:SetText(FrEn("ARMES", "WEAPONS")); v.heads2[1]:SetTextColor(rgb(s.muted)); v.heads2[1]:SetShown(hasWeapons)
+  v.heads2[2]:Hide(); v.heads2[3]:Hide()
+  yy = top
+  for _, sl in ipairs(right) do card(sl, w - cwd, yy); yy = yy + chh end
+  for k, b in pairs(v.cells) do if not used[k] then b.entry, b.data = false, nil; b:Hide(); v.cells[k] = nil end end
+
+  -- Au milieu : l'emplacement ouvert — le meilleur choix en grand, puis les autres
+  local mid = v.mid
+  mid:ClearAllPoints(); mid:SetPoint("TOPLEFT", cwd + GAP, -top); mid:SetSize(mw, math.max(120, avail - 4))
+  mid:SetShown(open1 ~= nil)
   for i = 1, #v.picks do v.picks[i] = nil end
-  for k in pairs(v.cells) do v.cells[k] = nil end
-  for i, row in ipairs(rows) do
-    local r = v.rows[i]
-    if not r then r = makeRow(v); v.rows[i] = r end
-    r.row = row
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -(y + (i - 1) * rh)); r:SetSize(w, rh - 2)
-    local isOpen = open1 ~= nil and open1.row == row
-    r.open = isOpen
-    r.bg:SetVertexColor(rgb(isOpen and a or t.row)); r.bg:SetAlpha(isOpen and 0.1 or (i % 2 == 0 and 0.16 or 0.32))
-    r.mark:SetVertexColor(a[1], a[2], a[3], isOpen and 1 or 0)
-    local label = ns.Tr(row.label)
-    if row.hand == "tie" then r.tip = FrEn("au choix", "either") elseif row.extra then r.tip = FrEn("selon ton arme", "to match your weapon") else r.tip = false end
-    r.label:SetText(label); r.label:SetTextColor(rgb(isOpen and s.text or s.muted))
-    local n = math.min(ncol, #row.items)
+  if open1 then
+    local row = open1.row
+    local tip = row.hand == "tie" and FrEn("au choix", "either") or row.extra and FrEn("selon ton arme", "to match your weapon") or false
+    mid.title:SetText(ns.UpperFR(ns.Tr(row.label)) .. (tip and "  |cff9d9d9d· " .. tip .. "|r" or "")); mid.title:SetTextColor(rgb(a))
+    -- (ta classe : ce que tu portes là, pour comparer d'un coup d'œil)
+    local worn = ""
+    local inv = own and INV[open1.key]
+    if inv then
+      local link = slotLink(inv)
+      local id = link and ns.GetItemID(link)
+      if id and id == open1.e.id then worn = "|cff59ff73" .. FrEn("Tu portes déjà le meilleur choix.", "You already wear the best pick.") .. "|r"
+      elseif id then
+        local name, q = itemName(id, link)
+        local qc = QCOLOR[q or 1] or QCOLOR[1]
+        worn = FrEn("Tu portes : ", "You wear: ") .. string.format("|cff%02x%02x%02x%s|r", math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255), name or "")
+      else worn = FrEn("Tu ne portes rien ici.", "You wear nothing here.") end
+    end
+    mid.worn:SetText(worn); mid.worn:SetTextColor(rgb(s.muted)); mid.worn:SetShown(worn ~= "")
+    local my = worn ~= "" and 58 or 38
+    local n = #row.items
+    local heroH = 66
+    local restH = math.max(120, avail - 4) - my - heroH - 34
+    local rr = n > 1 and math.max(34, math.min(54, math.floor(restH / (n - 1)))) or 0
+    while n > 1 and (n - 1) * rr > restH do n = n - 1 end
     for k = 1, n do
       local e = row.items[k]
-      local b = r.picks[k]
-      if not b then b = makeItem(r); r.picks[k] = b end
-      b.isz = math.max(18, rh - 8)
-      b:ClearAllPoints(); b:SetPoint("LEFT", LW + (k - 1) * pw, 0); b:SetSize(pw - 6, rh - 2)
+      local b = mid.rows[k]
+      if not b then b = makePick(mid, k == 1); mid.rows[k] = b end
+      local hh = k == 1 and heroH or rr - 4
+      b.isz = k == 1 and 44 or math.min(34, hh - 8)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 14, -(k == 1 and my or my + heroH + 34 + (k - 2) * rr)); b:SetSize(mw - 28, hh)
       -- (anneaux, bijoux : les deux premières pièces se portent ensemble, chacune son emplacement)
       local key = (row.pair and k == 2 and SIDE_OF[row.slot .. "2"]) and row.slot .. "2" or row.slot
-      b:Fill(e, key, "", "P", board, own, wish, isOpen and sel == e, not matchRow(row))
-      b.slotName = label .. (r.tip and " · " .. r.tip or "")
-      b.label:SetText(""); b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.qb, "RIGHT", 7, 0); b.name:SetWidth(pw - 6 - b.isz - 16)
-      b.name:SetWordWrap(rh >= 38); if b.name.SetMaxLines then b.name:SetMaxLines(rh >= 38 and 2 or 1) end
-      -- (même rang que le voisin : pas départagés)
-      local tie = board.from == "guides" and not e.fill and ((row.items[k - 1] and not row.items[k - 1].fill and row.items[k - 1].rank == e.rank) or (row.items[k + 1] and not row.items[k + 1].fill and row.items[k + 1].rank == e.rank))
-      b.rank:SetText((row.pair and k <= 2 and row.items[2]) and "" or tie and "=" or ""); b.rank:SetTextColor(1, 0.82, 0.3)
-      b.first = e.id
-      if k == 1 or key ~= row.slot then v.cells[key] = b end -- (tests : le premier choix de chaque emplacement)
-      if isOpen then v.picks[#v.picks + 1] = b end
+      b:Fill(e, key, "", "L", board, own, wish, sel == e, false)
+      b.slotName = false
+      b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 50, 0)
+      local tw = mw - 28 - 50 - b.isz - 10 - 48
+      b.name:ClearAllPoints(); b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 10, k == 1 and -2 or 1); b.name:SetWidth(tw)
+      b.label:ClearAllPoints(); b.label:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.label:SetWidth(tw)
+      b.label:SetText(b.from or ""); b.label:SetShown(hh >= 40)
+      -- (rang : « BiS » pour le premier — et le deuxième d'une paire, qui se porte avec lui ; « = » : pas départagés)
+      local tie = board.from == "guides" and not e.fill and row.items[k - 1] and not row.items[k - 1].fill and row.items[k - 1].rank == e.rank
+      local best = k == 1 or (row.pair and k == 2)
+      b.num:SetText(best and "BiS" or (tie and "=" or "#") .. k); b.num:SetTextColor(rgb(best and { 1, 0.82, 0.3 } or s.muted))
+      local sh = share(e, row, board)
+      b.share = sh or false
+      local bw = math.min(150, tw)
+      b.track:ClearAllPoints(); b.track:SetPoint("BOTTOMLEFT", b.qb, "BOTTOMRIGHT", 10, k == 1 and 1 or -1); b.track:SetWidth(bw); b.track:SetVertexColor(rgb(s.border, 0.9))
+      b.track:SetShown(sh ~= nil and hh >= 52)
+      b.fill:SetWidth(math.max(1, bw * (sh or 0))); b.fill:SetVertexColor(1, 0.82, 0.3, 1); b.fill:SetShown(sh ~= nil and hh >= 52)
+      b.plus.on = wish[e.id] and true or false; b.plus.hover = false; b.plus:Paint()
+      b.star:Hide() -- (l'étoile des souhaits est sur le bouton de droite)
+      b:Paint()
+      v.picks[#v.picks + 1] = b
     end
-    for k = n + 1, #r.picks do r.picks[k].entry, r.picks[k].data = false, nil; r.picks[k]:Hide() end
-    r.label:SetAlpha(matchRow(row) and 1 or 0.3); r.bg:SetShown(matchRow(row))
-    r:Show()
+    for k = n + 1, #mid.rows do mid.rows[k].entry, mid.rows[k].data = false, nil; mid.rows[k]:Hide() end
+    mid.others:ClearAllPoints(); mid.others:SetPoint("TOPLEFT", 16, -(my + heroH + 12))
+    mid.others:SetText(FrEn("AUTRES CHOIX", "OTHER PICKS")); mid.others:SetTextColor(rgb(s.muted)); mid.others:SetShown(n > 1)
   end
-  for i = #rows + 1, #v.rows do v.rows[i].row = false; v.rows[i]:Hide() end
   v.none:ClearAllPoints(); v.none:SetWidth(w - 40)
   if #slots == 0 then v.none:SetPoint("TOP", v, "TOP", 0, -(y + 40)) else v.none:SetPoint("BOTTOM", v, "BOTTOM", 0, 4) end
   v.none:SetText(#slots == 0 and FrEn("Rien à montrer pour cette spé et cette liste.", "Nothing to show for this spec and this list.")
@@ -690,8 +823,8 @@ PAGE_FUNCS.bis = function()
       end, nil, "ghost").tip = "Ajoute à ta liste de souhaits les premiers choix que tu n'as pas encore"
     end
   end
-  hub.pageSub:SetText(FrEn("Les choix de chaque emplacement, du meilleur au moins bon.", "The picks for each slot, best first."))
-  -- La vue prend toute la page : le bandeau des choix en haut, le tableau dessous
+  hub.pageSub:SetText(FrEn("Le meilleur choix de chaque emplacement. Clique sur un emplacement pour voir les autres.", "The best pick for each slot. Click a slot to see the others."))
+  -- La vue prend toute la page : le bandeau des choix en haut, les trois colonnes dessous
   hub.scroll:Hide()
   ns._HideRows()
   if hub.detail then hub.detail:Hide() end

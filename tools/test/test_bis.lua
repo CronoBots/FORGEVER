@@ -125,7 +125,7 @@ hub = WFOHubFrame
 local S = ns._BisView
 check("s'ouvre sur ta classe et ta spé, liste d'avant raid au niveau 60", hub.page == "bis" and S.class == "HUNTER" and S.key == ns:GetProfileKey() and S.list == "pre", tostring(S.key) .. " " .. tostring(S.list))
 check("titre : classe · spé", clean(hub.pageTitle._text):find("Chasseur", 1, true) ~= nil and clean(hub.pageTitle._text):find(" · ", 1, true) ~= nil, hub.pageTitle._text)
-check("sous-titre : ce que fait la page, en une phrase", clean(hub.pageSub._text):find("du meilleur au moins bon", 1, true) ~= nil, hub.pageSub._text)
+check("sous-titre : ce que fait la page, en une phrase", clean(hub.pageSub._text):find("Le meilleur choix de chaque emplacement", 1, true) ~= nil, hub.pageSub._text)
 -- En haut : classes en icônes, spés de la classe ouverte, listes en onglets (30/12/2026 : plus rien dans la colonne de gauche)
 local V = ns._BisDoll()
 local function shownOf(t) local n = 0; for _, x in ipairs(t) do if x._shown then n = n + 1 end end return n end
@@ -181,13 +181,12 @@ do
   check("premiers choix : les deux pièces de chaque paire comptent", n == 2 * want, n)
   check("chaque case montre le premier choix de son emplacement", cs[1].data.id == board.rows[1].items[1].id and V.cells.head.data.id == board.rows[1].items[1].id)
 end
--- (31/12/2026, « il faut que ce soit exactement comme la présentation du personnage ») le cadre de la page Équipement :
--- personnage en 3D, pièces autour en icônes seules, armes en bas
-check("case : l'icône et le nom de l'objet, le nom de l'emplacement au survol", cs[1].name._shown and cs[1].name._text ~= "" and cs[1].slotName == "Tête" and rawget(cs[1], "sub") == nil, tostring(cs[1].slotName))
+-- (31/12/2026, capture « j'aime beaucoup cette présentation ») des cartes de chaque côté, l'emplacement ouvert au milieu
+check("carte : l'emplacement en capitales et le nom de l'objet", clean(cs[1].label._text) == "TÊTE" and cs[1].name._text ~= "" and cs[1].slotName == "Tête" and cs[1].card ~= false and rawget(cs[1], "sub") == nil, cs[1].label._text)
 check("… sa provenance est au survol", type(cs[1].from) == "string" and cs[1].from ~= "")
 check("autre classe : pas de coche « à toi »", (function() for _, cb in ipairs(cs) do if cb.have._shown then return false end end return true end)())
 check("pas de fiche à droite : tout est sur la page et au survol", hub.selKey == false and not hub.detailOn, tostring(hub.selKey))
-check("plus de personnage en 3D : le tableau prend toute la largeur", rawget(V, "model") == nil and rawget(V, "box") == nil)
+check("plus de personnage en 3D", rawget(V, "model") == nil and rawget(V, "box") == nil)
 -- L'en-tête et le dessous du cadre : la spé, le nombre de premiers choix, où aller d'abord
 do
   local c = V.center
@@ -198,29 +197,32 @@ do
   check("sous le cadre : les trois lieux qui donnent le plus de premiers choix", V.places[1]._shown and V.places[1].place.name == places[1].name and clean(V.places[1].n._text) == tostring(places[1].n) and shownOf(V.places) == math.min(3, #places), shownOf(V.places))
   check("d'où vient le classement : au survol de l'en-tête, la phrase entière", type(c.tip) == "string" and c.tip:find("5 guides", 1, true) ~= nil and c.tip:find("WoWSims", 1, true) ~= nil, c.tip)
 end
--- À droite : tous les choix de chaque emplacement, côte à côte (« on ne voit qu'un choix »)
+-- Au milieu : l'emplacement ouvert — le meilleur choix en grand, puis les autres avec leur provenance
 do
-  local shownRows, wantRows = 0, 0
-  for _, r in ipairs(V.rows) do if r._shown then shownRows = shownRows + 1 end end
-  for _, row in ipairs(board.rows) do if not ns._BisHiddenRow(row) and row.items[1] then wantRows = wantRows + 1 end end
-  local r1 = V.rows[1]
-  local n1 = 0
-  for _, b in ipairs(r1.picks) do if b._shown and b.data then n1 = n1 + 1 end end
-  check("à droite : une ligne par emplacement", shownRows == wantRows and wantRows >= 12, shownRows .. " / " .. wantRows)
-  check("… ses choix côte à côte, le meilleur d'abord, sans cliquer", clean(r1.label._text) == "Tête" and n1 == math.min(5, #board.rows[1].items) and n1 >= 3 and r1.picks[1].data.id == board.rows[1].items[1].id
-    and r1.picks[2].data.id == board.rows[1].items[2].id and r1.picks[2].name._text ~= "", n1)
-  check("… titres des colonnes", clean(V.cols[1]._text) == "MEILLEUR CHOIX" and clean(V.cols[2]._text) == "2E CHOIX" and V.cols[1]._shown)
   local ps = picks()
   local row = board.rows[1]
-  check("emplacement ouvert : sa ligne allumée, sa case aussi, le premier choix porté", r1.open and not V.rows[2].open and #ps == n1 and ps[1].on and not ps[2].on and V.cells.head.on and not V.cells.neck.on)
+  check("au milieu : tous les choix de l'emplacement ouvert, le meilleur d'abord", V.mid._shown and #ps == #row.items and #ps >= 3 and ps[1].data.id == row.items[1].id and ps[2].data.id == row.items[2].id, #ps)
+  check("… titre : l'emplacement ; « BiS » pour le premier, « #2 » pour le suivant", clean(V.mid.title._text) == "TÊTE" and clean(ps[1].num._text) == "BiS" and clean(ps[2].num._text):find("2", 1, true) ~= nil and clean(V.mid.others._text) == "AUTRES CHOIX", V.mid.title._text)
+  check("… chaque choix dit d'où il vient, sans survol", clean(ps[1].label._text) == clean(ps[1].from) and ps[1].label._text ~= "" and clean(ps[2].label._text) == clean(ps[2].from))
+  check("… sa part des guides en barre", ps[1].share == ns._BisShare(row.items[1], row, board) and type(ps[1].share) == "number" and ps[1].share > 0 and ps[1].share <= 1 and ps[1].track._shown, tostring(ps[1].share))
+  check("… autre classe : pas de ligne « tu portes »", not V.mid.worn._shown)
+  check("emplacement ouvert : sa carte allumée, le premier choix aussi", ps[1].on and not ps[2].on and V.cells.head.on and not V.cells.neck.on)
   ps[2]._scripts.OnClick(ps[2], "LeftButton"); RunTimers()
-  check("clic sur un autre choix : c'est lui qui est allumé, la ligne reste ouverte", S.sel == row.items[2].id and S.slot == "head" and picks()[2].on and not picks()[1].on and V.rows[1].open
+  check("clic sur un autre choix : c'est lui qui est allumé, l'emplacement reste ouvert", S.sel == row.items[2].id and S.slot == "head" and picks()[2].on and not picks()[1].on and V.cells.head.on
     and V.cells.head.data.id == row.items[1].id, tostring(S.sel))
+  -- le bouton « + » : liste de souhaits
+  local id = row.items[3].id
+  local was = ns:HubWishlist()[id] and true or false
+  ps = picks()
+  ps[3].plus._scripts.OnClick(ps[3].plus); RunTimers()
+  check("bouton « + » d'un choix : dans la liste de souhaits, le bouton le montre", (ns:HubWishlist()[id] and true or false) ~= was and picks()[3].plus.on == not was)
+  picks()[3].plus._scripts.OnClick(picks()[3].plus); RunTimers()
+  check("… un second clic l'en retire", (ns:HubWishlist()[id] and true or false) == was and picks()[3].plus.on == was)
 end
--- Clic sur le premier choix d'une autre ligne : elle s'ouvre
+-- Clic sur une autre carte : son emplacement s'ouvre au milieu
 local target = V.cells.neck
 target._scripts.OnClick(target, "LeftButton"); RunTimers()
-check("clic dans une autre ligne : elle s'ouvre, l'autre s'éteint", S.sel == target.data.id and S.slot == "neck" and V.cells.neck.on and not V.cells.head.on and picks()[1].data.id == target.data.id
+check("clic sur une autre carte : son emplacement s'ouvre, l'autre s'éteint", S.sel == target.data.id and S.slot == "neck" and V.cells.neck.on and not V.cells.head.on and picks()[1].data.id == target.data.id
   and V.cells.head.data.id == board.rows[1].items[1].id, tostring(S.sel))
 ns:ShowHub("bis"); RunTimers()
 check("page redessinée : toujours le même objet", S.sel == target.data.id and S.slot == "neck")
@@ -259,6 +261,8 @@ ns._BisHome(); S.list = "pre"; ns:ShowHub("bis"); RunTimers()
 local btn
 for _, tb in pairs(hub.toolButtons) do if tb._shown and tostring(tb.text and tb.text._text or tb._text):find("souhaits", 1, true) then btn = tb end end
 local mineBoard = ns.BisBoard(S.key, "pre")
+check("ta classe : le panneau du milieu dit ce que tu portes à cet emplacement", V.mid.worn._shown and (clean(V.mid.worn._text):find("Tu ne portes rien ici", 1, true) or clean(V.mid.worn._text):find("Tu portes", 1, true)) ~= nil, V.mid.worn._text)
+check("les armes à gauche sous leur titre, l'arme à distance à droite", V.heads2[1]._shown and clean(V.heads2[1]._text) == "ARMES" and V.cells.ranged ~= nil)
 local todo = 0
 for _, e in ipairs(ns.BisHeads(mineBoard)) do if not ns.BisOwned(e.id) and not e.soon and not ns:HubWishlist()[e.id] then todo = todo + 1 end end
 check("ta spé : bouton « Premiers choix en souhaits »", (btn ~= nil) == (todo > 0), todo)
@@ -348,7 +352,7 @@ check("/wfo bis ouvre la page", hub.page == "bis")
 local lang = ns.LANG
 ns.LANG = "en"
 ns:ShowHub("bis"); RunTimers()
-check("anglais : sous-titre et en-tête traduits", clean(hub.pageSub._text):find("best first", 1, true) ~= nil and clean(ns._BisDoll().center.from._text):find("guides · checked", 1, true) ~= nil, hub.pageSub._text)
+check("anglais : sous-titre et en-tête traduits", clean(hub.pageSub._text):find("The best pick for each slot", 1, true) ~= nil and clean(ns._BisDoll().center.from._text):find("guides · checked", 1, true) ~= nil, hub.pageSub._text)
 -- (audit du 24/12/2026) les noms d'emplacement du tableau suivent la langue
 do
   -- (le test change de langue en cours de route : les phrases anglaises ne sont pas chargées, on vérifie le passage par ns.Tr ;
@@ -357,7 +361,7 @@ do
   ns.Tr = function(t) if t == "Tête" then return "Head" end return keepTr(t) end
   ns:ShowHub("bis"); RunTimers()
   ns.Tr = keepTr
-  local label = clean(V.rows[1].label._text)
+  local label = clean(V.cells.head.slotName)
   check("anglais : première case « Head », pas « Tête »", label == "Head", label)
   local help = {}
   local keep = ns.Print
