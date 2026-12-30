@@ -61,7 +61,7 @@ do
       break
     end
   end
-  check("sous le titre : quelques mots seulement", (function() ns.ShowBis("WARRIOR_FURY", "pre"); RunTimers(); local t2 = clean(WFOHubFrame.pageSub._text); return t2:find("5 guides", 1, true) ~= nil and #t2 < 60 end)())
+  check("sous le titre : quelques mots seulement", (function() ns.ShowBis("WARRIOR_FURY", "pre"); RunTimers(); local t2 = clean(ns._BisDoll().center.from._text); return t2:find("5 guides", 1, true) ~= nil and #t2 < 60 end)())
   -- Les cases ne portent que deux noms ; la provenance entière est au survol
   local D = ns._BisDoll()
   local cells, lost = 0, nil
@@ -80,7 +80,7 @@ do
   GameTooltip.AddLine = function(_, t2) lines[#lines + 1] = clean(t2) end
   local b = D.cells.head
   b.why = false; b._scripts.OnEnter(b)
-  check("survol : provenance entière", lines[1] == clean(b.from), lines[1])
+  check("survol : le nom de l'emplacement, puis la provenance entière", lines[1] == "Tête" and lines[2] == clean(b.from), lines[2])
   GameTooltip.AddLine = add
 end
 

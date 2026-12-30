@@ -96,6 +96,13 @@ do
     check("dessinée au-dessus du décor du jeu : même plan que ses barres de suivi, niveau plus haut", strata == "MEDIUM" and level == 24, tostring(strata) .. " " .. tostring(level))
   end
   check("au-dessus de la barre de suivi du jeu, à sa largeur", at and at[1] == "BOTTOM" and at[2] == host and at[3] == "TOP" and w == 571, at and at[1])
+  -- (31/12/2026) le jeu ne montre aucune barre dans son emplacement : la nôtre s'y pose ; il en montre une : juste au-dessus
+  host.bars = { { IsShown = function() return false end } }
+  ns._RankBarDraw()
+  check("emplacement du jeu vide : la barre s'y pose", at[1] == "CENTER" and at[2] == host and at[3] == "CENTER", at[1])
+  host.bars = { { IsShown = function() return true end } }
+  ns._RankBarDraw()
+  check("le jeu y montre une barre : la nôtre juste au-dessus", at[1] == "BOTTOM" and at[2] == host and at[3] == "TOP", at[1])
   bar.GetCenter = function() return 400.4, 300.6 end
   bar:GetScript("OnDragStart")(bar); bar:GetScript("OnDragStop")(bar)
   check("déplacée à la souris : place gardée", ns.db.rankBarPos and ns.db.rankBarPos[1] == 400 and ns.db.rankBarPos[2] == 301 and at[1] == "CENTER" and at[4] == 400)

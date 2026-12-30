@@ -495,7 +495,6 @@ local DETAIL_PAGES = {
   top = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   best3 = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   fullset = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
-  bis = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",

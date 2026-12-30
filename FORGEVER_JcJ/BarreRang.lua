@@ -103,10 +103,21 @@ local function place(f)
     f.host = false
     return
   end
-  local host
-  for _, name in ipairs({ "SecondaryStatusTrackingBarContainer", "MainStatusTrackingBarContainer" }) do
+  -- (31/12/2026, captures : choix « dans l'emplacement du bas ») l'emplacement des barres de suivi du jeu : dedans quand
+  -- le jeu n'y montre aucune barre, juste au-dessus quand il en montre une (l'emplacement du dessus est alors libre)
+  local function busy(c)
+    local bars = rawget(c, "bars")
+    if type(bars) ~= "table" then return true end
+    for _, b in pairs(bars) do if type(b) == "table" and b.IsShown and b:IsShown() then return true end end
+    return false
+  end
+  local host, inside
+  for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
     local c = _G[name]
-    if not host and type(c) == "table" and c.IsShown and c:IsShown() then host = c end
+    if type(c) == "table" and c.IsShown and c:IsShown() then
+      if not host and not busy(c) then host, inside = c, true
+      elseif not inside then host = c end
+    end
   end
   local hw = host and num(host:GetWidth())
   f:SetSize(hw and hw > 100 and hw or W, H)
@@ -116,12 +127,14 @@ local function place(f)
   local lvl = host and num(host:GetFrameLevel()) or 0
   pcall(f.SetFrameStrata, f, host and ns.isStr(host:GetFrameStrata()) and host:GetFrameStrata() ~= "" and host:GetFrameStrata() or "MEDIUM")
   pcall(f.SetFrameLevel, f, math.min(9000, lvl + 20))
-  if not (host and pcall(f.SetPoint, f, "BOTTOM", host, "TOP", 0, 2)) then f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 40) end
+  f.inside = inside or false
+  local ok = host and (inside and pcall(f.SetPoint, f, "CENTER", host, "CENTER", 0, 0) or not inside and pcall(f.SetPoint, f, "BOTTOM", host, "TOP", 0, 2))
+  if not ok then f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 40) end
 end
 
 local function build()
   local f = CreateFrame("Button", "FORGEVERRankBar", UIParent)
-  f.host, f.st, f.moving = false, false, false
+  f.host, f.st, f.moving, f.inside = false, false, false, false
   f:SetFrameStrata("MEDIUM"); f:SetSize(W, H)
   f:SetMovable(true); f:SetClampedToScreen(true)
   f:RegisterForClicks("LeftButtonUp", "RightButtonUp"); f:RegisterForDrag("LeftButton")

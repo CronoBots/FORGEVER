@@ -35,7 +35,7 @@
 - **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->
 - **A rare's name is no longer written twice.** On hover on the map, its name stays in the tooltip, no longer above its portrait.
 - **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->
-- **BiS as a paper doll.** Class icons on top, specs and lists right below. Each slot shows its best pick around the character; one click opens its other picks at the bottom. In the centre: what is already yours and where to go first.
+- **BiS like your character sheet.** Your character in 3D wears the best picks, with the pieces around it as on the Gear page. On the right: classes, specs, lists, and every pick of each slot side by side. Click a pick: your character tries it on.
 - **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar.
 - **Your PvP rank points as a bar.** A thin bar on screen, like a reputation bar. Hover it: it tells you how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankBar -->
 - **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games.
