@@ -171,6 +171,7 @@ local function scanNodes(t)
       end
       n.name = p.name
       n.seen = t
+      n.atlas, n.tex = str(p.atlasName), num(p.textureIndex) -- (son dessin sur la carte, repris devant son nom)
       -- (dessin en retard sur la prise : l'annonce, ou le temps écoulé, donne déjà le camp ; 21/12/2026, « 4 sur 3 » avec
       -- les cinq bases)
       n.owner = iconOwner(game.map, p.textureIndex) or (n.tookAt and t - n.tookAt < 10 and n.took) or (n.ends and n.ends <= t and t - n.ends < 15 and n.side) or nil
@@ -954,9 +955,46 @@ local function chip(i)
   b.c = gameText(b); b.c:SetPoint("RIGHT", -7, 0)
   b.s = gameText(b); b.s:SetPoint("TOP", b, "BOTTOM", 0, -4)
   b.bar = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.bar:SetPoint("TOPLEFT", 0, -1); b.bar:SetPoint("BOTTOMLEFT", 0, 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 4, 0); b.icon:Hide()
   hoverable(b)
   ov.cells[i] = b
   return b
+end
+-- Dessin de la base devant son nom (30/12/2026, « avoir les icônes de tours/cimetière/mine en haut avec les captures ») :
+-- celui que le jeu pose sur la carte, tour, cimetière ou mine. Rend true s'il est montré.
+local POI_ICONS = "Interface\\Minimap\\POIIcons"
+local function chipIcon(tex, x)
+  tex:Hide()
+  if str(x.atlas) and x.atlas ~= "" and ns.GameArt and ns.GameArt(tex, x.atlas) then tex:Show() return true end
+  if not (num(x.tex) and C_Minimap and C_Minimap.GetPOITextureCoords) then return false end
+  local ok, l, r, t, b = pcall(C_Minimap.GetPOITextureCoords, x.tex)
+  if not (ok and num(l) and num(r) and num(t) and num(b)) then return false end
+  tex:SetTexture(POI_ICONS); tex:SetTexCoord(l, r, t, b); tex:Show()
+  return true
+end
+-- Place des cases : l'Alliance à gauche du milieu, la Horde à droite (30/12/2026, « mettre Alliance à gauche et Horde à
+-- droite »), chaque camp sur la moitié des cases d'une ligne, la plus proche du milieu d'abord ; les bases sans camp connu
+-- dessous, centrées. sides : camp de chaque case, dans l'ordre ; rend { { x, line } } (x depuis le milieu) et le nombre de lignes.
+function ns.BGChipSpots(sides, cw, per, gap)
+  gap = gap or GAP
+  local half = math.max(1, math.floor(per / 2))
+  local out, nA, nH, rest = {}, 0, 0, {}
+  for i, side in ipairs(sides) do
+    if side == "Alliance" then
+      local col = nA % half
+      out[i] = { -gap / 2 - (col + 1) * cw - col * gap, math.floor(nA / half) }; nA = nA + 1
+    elseif side == "Horde" then
+      local col = nH % half
+      out[i] = { gap / 2 + col * (cw + gap), math.floor(nH / half) }; nH = nH + 1
+    else rest[#rest + 1] = i end
+  end
+  local lines = math.max(math.ceil(nA / half), math.ceil(nH / half))
+  for k, i in ipairs(rest) do
+    local line, col = math.floor((k - 1) / per), (k - 1) % per
+    local n = math.min(per, #rest - line * per) -- (la dernière ligne, plus courte, reste centrée)
+    out[i] = { -(n * (cw + gap) - gap) / 2 + col * (cw + gap), lines + line }
+  end
+  return out, lines + math.ceil(#rest / per)
 end
 -- Remplit les cases et rend leur largeur (la même pour toutes)
 -- Cases par ligne : ce qui tient dans ROW_W, quatre au plus, une au moins
@@ -977,11 +1015,14 @@ local function fillChips(bases, bars)
     b.s:SetText(alliesText(x.allies) or ""); alliesColor(b.s, x)
     b.bar:SetColorTexture(x.col[1] * 0.7, x.col[2] * 0.7, x.col[3] * 0.7, 0.8)
     b.part = math.max(0, math.min(1, (x.ends - now()) / duration(game.map)))
-    w = math.max(w, widthOf(b.t) + widthOf(b.c) + 26)
+    local drawn = chipIcon(b.icon, x)
+    b.t:ClearAllPoints(); b.t:SetPoint("LEFT", drawn and 24 or 7, 0)
+    w = math.max(w, widthOf(b.t) + widthOf(b.c) + 26 + (drawn and 17 or 0))
   end
   for i = #bases + 1, #ov.cells do ov.cells[i]:Hide(); ov.cells[i].x = nil end
   return math.ceil(w)
 end
+ns._BGChipFill = function(bases) return fillChips(bases, false) end -- (tests)
 local function teamCell(side)
   local b = ov.teams[side]
   if b then return b end
@@ -1224,16 +1265,16 @@ local function drawOverlay(list)
     local tall = false
     for i = 1, #bases do tall = tall or bases[i].allies end
     local step = CHIP_H + (tall and 22 or 8)
+    local sides = {}
+    for i = 1, #bases do sides[i] = bases[i].side or false end
+    local spots, lines = ns.BGChipSpots(sides, cw, per)
     for i = 1, #bases do
       local b = ov.cells[i]
-      local line, col = math.floor((i - 1) / per), (i - 1) % per
-      local n = math.min(per, #bases - line * per) -- (cases de cette ligne : la dernière, plus courte, reste centrée)
-      local at = -(n * (cw + GAP) - GAP) / 2
-      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at + col * (cw + GAP), y - 2 - line * step)
+      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", spots[i][1], y - 2 - spots[i][2] * step)
       b.bar:SetWidth(math.max(1, cw * b.part)); b:Show()
-      b.line = line
+      b.line, b.at = spots[i][2], spots[i][1]
     end
-    y = y - 2 - math.ceil(#bases / per) * step
+    y = y - 2 - lines * step
   end
   if ranks and not placeTeams(logos, y) then y = y - ICON - 2 end
   -- La fin, dans la couleur du camp qui gagne, seulement quand elle est sûre
@@ -1298,7 +1339,7 @@ local function lines(t)
       local al = game.allies and n.x and (game.allies[n.id] or 0) or nil
       if al then who = who .. " · " .. alliesText(al) end
       out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, clock(left),
-        col, k = "base", short = n.name, time = clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id }
+        col, k = "base", short = n.name, time = clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id, atlas = n.atlas, tex = n.tex }
     end
   end
   if on("bgHelperFlags") then

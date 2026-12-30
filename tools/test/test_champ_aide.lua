@@ -95,6 +95,20 @@ do
   check("… aucune base : rien", #ns.BGMapSpots({}, W, HH, TW, TH, R) == 0)
 end
 -- Cases de capture en haut de l'écran : plusieurs lignes, jamais plus de quatre de front
+-- (30/12/2026, « mettre Alliance à gauche et Horde à droite ») chaque camp de son côté du milieu, sans camp : dessous
+do
+  local sp, lines = ns.BGChipSpots({ "Horde", false, false, "Alliance", "Horde", "Horde", "Alliance" }, 100, 4, 12)
+  check("Alliance à gauche du milieu, Horde à droite", sp[4][1] == -106 and sp[7][1] == -218 and sp[1][1] == 6 and sp[5][1] == 118, sp[4][1] .. " " .. sp[7][1] .. " " .. sp[1][1] .. " " .. sp[5][1])
+  check("deux par camp et par ligne, la troisième dessous", sp[1][2] == 0 and sp[5][2] == 0 and sp[6][2] == 1 and sp[6][1] == 6 and sp[4][2] == 0 and sp[7][2] == 0)
+  check("sans camp connu : dessous, centrées", sp[2][2] == 2 and sp[3][2] == 2 and sp[2][1] == -106 and sp[3][1] == 6 and lines == 3, sp[2][1] .. " " .. sp[3][1] .. " " .. lines)
+  local one, l1 = ns.BGChipSpots({ "Alliance", "Horde" }, 300, 2, 12)
+  check("cases larges : une par camp et par ligne", one[1][1] == -306 and one[2][1] == 6 and l1 == 1)
+  local none, l0 = ns.BGChipSpots({ false, false, false, false, false }, 100, 4, 12)
+  check("aucun camp connu : lignes centrées comme avant", none[1][1] == -218 and none[4][1] == 118 and none[5][1] == -50 and none[5][2] == 1 and l0 == 2, none[1][1] .. " " .. none[5][1])
+  local seen = {}
+  for i, x in ipairs(sp) do for j = i + 1, #sp do if sp[j][2] == x[2] and math.abs(sp[j][1] - x[1]) < 100 then seen[#seen + 1] = i .. "/" .. j end end end
+  check("jamais deux cases l'une sur l'autre", #seen == 0, table.concat(seen, " "))
+end
 check("cases : quatre étroites par ligne, deux larges, une au moins", ns.BGChipsPerRow(110) == 4 and ns.BGChipsPerRow(180) == 4 and ns.BGChipsPerRow(300) == 2 and ns.BGChipsPerRow(245) == 3 and ns.BGChipsPerRow(900) == 1 and ns.BGChipsPerRow(nil) == 4)
 NOW = NOW + 20; H.draw()
 check("le temps descend", text():find("0:40", 1, true) ~= nil, text())
@@ -381,6 +395,20 @@ do
     check("pas de vide sous les icônes", oy == -14, tostring(oy))
     ic.tooltip = "Forge"; H.draw()
     check("icône d'une autre base : la case revient", not o.times[1]:IsShown() and o.cells[1]:IsShown())
+    -- (30/12/2026, « avoir les icônes de tours/cimetière/mine en haut avec les captures ») le dessin de la carte devant le nom
+    do
+      local c = o.cells[1]
+      local asked, wasMini = nil, C_Minimap
+      c.x.tex, c.x.atlas = 9, nil
+      C_Minimap = { GetPOITextureCoords = function(i) asked = i; return 0.25, 0.5, 0, 0.25 end }
+      local w0 = ns._BGChipFill({ c.x })
+      check("case : le dessin de la base, lu sur la planche du jeu", asked == 9 and c.icon:IsShown())
+      C_Minimap = nil; c.x.tex = 9
+      local w1 = ns._BGChipFill({ c.x })
+      check("jeu sans cette planche : pas de dessin, jamais plus large", not c.icon:IsShown() and w1 <= w0, w1 .. " " .. w0)
+      C_Minimap = wasMini; c.x.tex = nil; ns._BGChipFill({ c.x })
+      check("base sans dessin connu : rien devant le nom", not c.icon:IsShown())
+    end
     UIWidgetTopCenterContainerFrame = nil; H.draw()
   end
   check("la mine n'a qu'une case, sans « ~ »", select(2, t:gsub("Mine", "")) == 1 and t:find("Mine d'or 0:59", 1, true) ~= nil, t)
