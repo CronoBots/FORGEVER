@@ -16,6 +16,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
     def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
+  { key = "arrowPath", parent = "arrow", label = "Chemin tracé sur la carte", desc = "Des points sur la carte du monde, de toi à ta destination : à pied en contournant le relief, puis les vols et les bateaux en bleu.", def = true },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
 }, 45)
 
@@ -490,5 +491,7 @@ ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "Q
 end)
 ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize" }, function() leg = nil; setup() end)
 
+-- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
+function ns.ArrowTrip() return target, leg, plan end
 ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan end, forget = function() points = nil end } -- (tests)

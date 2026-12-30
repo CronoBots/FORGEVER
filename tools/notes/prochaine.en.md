@@ -10,3 +10,4 @@
 - **What to do now.** On the home page, three cards: your nearest quest, your best upgrade and a dungeon at your level. A big “Take me there” button places the pin and starts the arrow. Turn it on in Settings › Map and travel. <!-- option: homeNow -->
 - **Coexistence.** Another installed addon does the same thing as one of FORGEVER's helpers? In Settings › Coexistence, you choose for each part: both, FORGEVER, or the other addon. FORGEVER never touches the other addon's settings: it only stands its own part back. If you choose nothing, nothing changes.
 - **German, Spanish, Portuguese, Russian.** FORGEVER shows in your game's language, with the game's own words. What is not translated yet stays in English. To change it: Settings › General › Language.
+- **Path drawn on the map.** With the arrow, your route shows on the world map: dots that go around the terrain on foot, then flights and boats in blue. Settings › Map and travel. <!-- option: arrowPath -->

@@ -58,6 +58,17 @@ P("arrowTravel", function()
     rgb(0.7, 0.72, 0.78, L("Clic droit : ne plus suivre", "Right-click: stop tracking")) } }
 end)
 
+-- FlecheChemin.lua : points de la couleur du thème à pied, bleu pâle en vol ou en bateau
+P("arrowPath", function()
+  local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
+  return { kind = "map", pins = {
+    { x = 0.16, y = 0.14, color = { 1, 1, 1 }, label = L("Toi", "You") },
+    { x = 0.30, y = 0.36, color = a, label = L("À pied, par le relief", "On foot, around the terrain") },
+    { x = 0.52, y = 0.60, color = { 0.62, 0.84, 1 }, label = L("En vol ou en bateau", "By flight or boat") },
+    { x = 0.40, y = 0.90, color = a, label = L("Les zhévras", "The Zhevra") } },
+    caption = L("Le chemin se voit sur la carte du monde ; il raccourcit quand tu avances.", "The path shows on the world map; it gets shorter as you move.") }
+end)
+
 -- ConfortBase.lua, GOSSIP_SHOW : la réponse « vol » du maître de vol est choisie d'office
 P("flightMapNow", function()
   return { kind = "list", title = gold(L("Au maître de vol", "At the flight master")), rows = {
