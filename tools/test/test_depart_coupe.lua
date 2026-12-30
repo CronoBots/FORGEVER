@@ -43,6 +43,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   worldRank = true, -- (classement de tous les joueurs : records et rang JcJ partagés ; décidé le 23/12/2026, se coupe)
   dataCheck = true, -- (comparer avec le jeu : silencieux, rien d'envoyé ; accord du 22/12/2026)
   cohabFirst = true, -- (la page Cohabitation proposée une fois par addon en doublon, à l'ouverture de la fenêtre par le joueur ; lot du 30/12/2026)
+  safeStop = true, -- (une aide en panne s'arrête seule après cinq erreurs : une protection, rien de plus à l'écran ; lot du 30/12/2026)
   findNear = true, -- (la recherche de la grande fenêtre pardonne une faute de frappe : rien de plus à l'écran, lot du 30/12/2026)
   hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
   deLearn = true, -- (apprendre de ses désenchantements : silencieux, rien d'envoyé, rien de plus à l'écran ; accord du 24/12/2026)

@@ -32,3 +32,4 @@
 - **Page d'avant, à la souris.** Souris sur la fenêtre, les boutons latéraux reviennent à la page d'avant et repartent. <!-- option: hubMouseNav -->
 - **Tout couper d'un clic.** Dans les réglages, chaque sujet a maintenant « Tout couper », à côté de « Réglages de départ ».
 - **La cohabitation se propose toute seule.** Un nouvel addon fait pareil qu'une de tes aides ? À ta prochaine ouverture de FORGEVER, la page Cohabitation s'ouvre, une seule fois. <!-- option: cohabFirst -->
+- **Une aide en panne ne gêne plus.** Après cinq erreurs de suite, elle s'arrête seule jusqu'au rechargement ; le reste continue. <!-- option: safeStop -->

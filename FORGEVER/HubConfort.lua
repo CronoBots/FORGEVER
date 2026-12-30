@@ -381,6 +381,14 @@ local function orderMenu(anchor, guildMenu)
 end
 ns.ConfortDefine("menu", "Ordre du menu", {
   { key = "cohabFirst", label = "Cohabitation proposée pour un nouvel addon", desc = "Quand tu ouvres FORGEVER pour la première fois après l'arrivée d'un addon qui fait pareil qu'une de tes aides, la page Cohabitation s'ouvre. Une seule fois par addon.", def = true },
+  { key = "safeStop", label = "Une aide en panne s'arrête seule", desc = "Après cinq erreurs de suite, l'aide fautive s'arrête jusqu'au prochain rechargement ; tout le reste continue.", def = true,
+    note = function()
+      local l = ns.ConfortStopped and ns.ConfortStopped() or {}
+      if #l == 0 then return nil end
+      local names = {}
+      for _, x in ipairs(l) do local r = ns.ConfortRow(x.key); names[#names + 1] = r and r.label and ns.Tr(r.label) or tostring(x.key) end
+      return ns.FrEn("Arrêtée jusqu'au rechargement : ", "Stopped until reload: ") .. table.concat(names, ", ")
+    end },
   { key = "findNear", label = "Recherche qui pardonne une faute de frappe", desc = "Quand rien ne correspond, la recherche propose ce qui s'écrit presque pareil.", def = true },
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, false) end },
 }, 5).side = "perso"

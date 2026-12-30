@@ -112,6 +112,13 @@ P("hubHistory", function()
     { text = "›   " .. gold(L("Page suivante", "Next page")), right = L("Métiers", "Professions") } },
     caption = L("En haut à droite de la fenêtre, à côté de la roue des réglages.", "At the top right of the window, next to the settings gear.") }
 end)
+-- Confort.lua, dispatch : cinq erreurs de suite et la réaction n'est plus appelée ; la note du réglage dit laquelle
+P("safeStop", function()
+  return { kind = "list", rows = {
+    { text = L("Une aide en panne s'arrête seule", "A broken helper stops itself"), right = green(L("allumé", "on")) },
+    { text = soft(L("Arrêtée jusqu'au rechargement : Vente auto des objets gris", "Stopped until reload: Auto-sell grey items")) } },
+    caption = L("Le reste de FORGEVER continue comme si de rien n'était.", "The rest of FORGEVER carries on as if nothing happened.") }
+end)
 -- Cohabitation.lua, ns.CohabFirstVisit : la page Cohabitation ouverte une fois, avec ce message
 P("cohabFirst", function()
   return { kind = "list", title = L("Cohabitation", "Coexistence"), rows = {

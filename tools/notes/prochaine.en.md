@@ -32,3 +32,4 @@
 - **Previous page, with the mouse.** With the mouse over the window, the side buttons go back to the previous page and forward again. <!-- option: hubMouseNav -->
 - **Turn everything off in one click.** In the settings, each topic now has "Turn all off", next to "Starting settings".
 - **Coexistence offers itself.** A new addon does the same as one of your helpers? The next time you open FORGEVER, the Coexistence page opens, only once. <!-- option: cohabFirst -->
+- **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->

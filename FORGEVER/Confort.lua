@@ -262,16 +262,34 @@ function ns.ConfortEvent(keys, events, fn)
   end
   if started then sync() end
 end
+-- Une aide en panne s'arrête seule (30/12/2026) : cinq erreurs de suite sur le même événement, et cette réaction-là n'est
+-- plus appelée jusqu'au prochain rechargement. Le reste de l'addon continue ; un appel réussi remet le compte à zéro.
+-- Rien n'est écrit dans la discussion : la panne est notée avec les erreurs, et dite dans Réglages › Aide.
+local STOP_AFTER = 5
+local stopped = {}
+local function stopOn() return not (ns.ConfortRow and ns.ConfortRow("safeStop") and ns:Confort("safeStop") == false) end
 local function dispatch(_, event, ...)
   local list = subs[event]
   if not list then return end
   for _, s in ipairs(list) do
-    if s.on then
+    if s.on and not s.dead then
       local ok, err = pcall(s.fn, event, ...)
-      if not ok then report(err) end
+      if ok then s.errs = nil
+      else
+        report(err)
+        s.errs = (s.errs or 0) + 1
+        if s.errs >= STOP_AFTER and stopOn() then
+          s.dead = true
+          local key = type(s.keys) == "table" and s.keys[1] or s.keys
+          stopped[#stopped + 1] = { key = key, event = event }
+          if ns.LogError then pcall(ns.LogError, ns, "aide arrêtée après " .. STOP_AFTER .. " erreurs : " .. tostring(key) .. " (" .. event .. ")", "") end
+        end
+      end
     end
   end
 end
+-- Aides arrêtées depuis le chargement : { { key, event } }
+function ns.ConfortStopped() return stopped end
 frame:SetScript("OnEvent", dispatch)
 playerFrame:SetScript("OnEvent", dispatch)
 ns._ConfortFrame = frame -- (tests)
