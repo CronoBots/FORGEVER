@@ -205,5 +205,42 @@ function ns.CohabStart()
     end
   end
   rebuild()
+  -- La page se propose seule, une fois par addon (30/12/2026) : à la première ouverture de la fenêtre par le joueur après
+  -- qu'un addon qui fait pareil qu'une aide allumée est apparu. Jamais au démarrage, jamais deux fois pour le même addon.
+  for _, name in ipairs({ "ToggleHub", "ToggleHubPerso" }) do
+    local was = ns[name]
+    if type(was) == "function" then
+      ns[name] = function(self, ...)
+        was(self, ...)
+        local ok, err = pcall(ns.CohabFirstVisit)
+        if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+      end
+    end
+  end
+end
+-- Addons en doublon pas encore montrés au joueur, dont une aide concernée est allumée chez nous : leurs titres
+function ns.CohabNew()
+  local seen = type(ns.db.cohabSeen) == "table" and ns.db.cohabSeen or {}
+  local out = {}
+  for _, n in ipairs(live) do
+    if not seen[n.dir] then
+      local busy = false
+      for _, p in ipairs(n.parts) do for _, k in ipairs(p.keys) do if ns:Confort(k) == true then busy = true end end end
+      if busy then out[#out + 1] = n.title end
+    end
+  end
+  return out
+end
+function ns.CohabFirstVisit()
+  if not (ns.db and ns.IsHubShown and ns:IsHubShown()) then return false end
+  if ns.db.startNew and not ns.db.tourDone then return false end -- (la petite visite d'abord)
+  local new = ns:ConfortOn("cohabFirst") and ns.CohabNew() or {}
+  -- (vus, qu'ils soient montrés ou non : un addon déjà là quand le réglage est coupé ne surgit pas plus tard)
+  ns.db.cohabSeen = type(ns.db.cohabSeen) == "table" and ns.db.cohabSeen or {}
+  for _, n in ipairs(live) do ns.db.cohabSeen[n.dir] = true end
+  if #new == 0 then return false end
+  ns:ShowSettings("cohab")
+  ns.Notice(string.format(ns.FrEn("%s fait aussi certaines choses que FORGEVER : à toi de dire qui s'en occupe.", "%s also does some of what FORGEVER does: you decide who handles it."), table.concat(new, ", ")))
+  return true
 end
 ns._CohabParts = partsOf -- (tests)

@@ -124,5 +124,33 @@ ns:ShowHub("confort"); RunTimers()
 local hub = WFOHubFrame
 check("la page Réglages s'ouvre", hub and hub:IsShown() and not tostring(hub.free._text):find("pas pu", 1, true), hub and hub.free._text)
 
+-- (30/12/2026) la page se propose seule, une fois par addon, quand le joueur ouvre la fenêtre
+do
+  local said = {}
+  local oldNotice = ns.Notice
+  ns.Notice = function(t) said[#said + 1] = tostring(t) end
+  ns.db.startNew, ns.db.tourDone, ns.db.cohabSeen = nil, true, nil
+  ns:SetConfort("arrow", true); RunTimers()
+  local new = table.concat(ns.CohabNew(), ",")
+  check("addons en doublon pas encore montrés, aide concernée allumée", new:find("TomTom", 1, true) ~= nil, new)
+  hub:Hide(); ns:ToggleHub(); RunTimers()
+  check("ouverture de la fenêtre : la page Cohabitation, avec un mot", hub:IsShown() and hub.page == "settings" and ns._ConfortPage.cat == "cohab" and #said == 1 and said[1]:find("TomTom", 1, true) ~= nil, tostring(hub.page) .. " " .. tostring(ns._ConfortPage.cat) .. " " .. #said)
+  hub:Hide(); ns:ShowHub("home"); hub:Hide(); ns:ToggleHub(); RunTimers()
+  check("deuxième ouverture : plus rien, la page habituelle", #said == 1 and not (hub.page == "settings" and ns._ConfortPage.cat == "cohab"), hub.page)
+  check("retenu pour chaque addon", ns.db.cohabSeen.TomTom == true and #ns.CohabNew() == 0)
+  -- réglage coupé : rien ne s'ouvre, et l'addon est quand même compté comme vu
+  ns.db.cohabSeen = nil; ns:SetConfort("cohabFirst", false)
+  hub:Hide(); ns:ShowHub("home"); hub:Hide(); ns:ToggleHub(); RunTimers()
+  check("réglage coupé : rien ne s'ouvre", #said == 1 and hub.page ~= "settings", hub.page)
+  ns:SetConfort("cohabFirst", true)
+  hub:Hide(); ns:ToggleHub(); RunTimers()
+  check("… rallumé : un addon déjà là ne surgit pas après coup", #said == 1)
+  -- petite visite pas finie : elle passe d'abord
+  ns.db.cohabSeen = nil; ns.db.startNew, ns.db.tourDone = true, nil
+  check("nouveau joueur en pleine visite : pas maintenant", ns.CohabFirstVisit() == false and ns.db.cohabSeen == nil)
+  ns.db.startNew, ns.db.tourDone = nil, true
+  ns.Notice = oldNotice
+end
+
 print(fails == 0 and "COHABITATION OK" or ("ÉCHEC : " .. fails))
 if fails > 0 then os.exit(1) end
