@@ -80,37 +80,31 @@ do
   INFO = keep
 end
 
--- 6. Sa place : au-dessus des barres de suivi du jeu ; déplacée, gardée ; clic droit, remise
+-- 6. Sa place : sous la minicarte (31/12/2026 : rien de libre près des barres d'action) ; déplacée, gardée ; clic droit, remise
 do
-  local host = CreateFrame("Frame"); host.IsShown = function() return true end; host.GetWidth = function() return 571 end
-  MainStatusTrackingBarContainer = host
+  local keepMap = Minimap
+  local host = CreateFrame("Frame"); host.IsShown = function() return true end; host.GetWidth = function() return 230 end; host.GetEffectiveScale = function() return 1 end
+  UIParent.GetEffectiveScale = function() return 1 end
+  Minimap = host
   local at, w
   rawset(bar, "SetPoint", function(_, a, r, b, x, y) at = { a, r, b, x, y } end)
   rawset(bar, "SetSize", function(_, ww) w = ww end)
   ns._RankBarDraw()
-  do -- (capture du 30/12/2026 : elle passait sous le décor de la barre d'action)
-    local strata, level
-    host.GetFrameStrata = function() return "MEDIUM" end; host.GetFrameLevel = function() return 4 end
-    rawset(bar, "SetFrameStrata", function(_, v) strata = v end); rawset(bar, "SetFrameLevel", function(_, v) level = v end)
-    ns._RankBarDraw()
-    check("dessinée au-dessus du décor du jeu : même plan que ses barres de suivi, niveau plus haut", strata == "MEDIUM" and level == 24, tostring(strata) .. " " .. tostring(level))
-  end
-  check("au-dessus de la barre de suivi du jeu, à sa largeur", at and at[1] == "BOTTOM" and at[2] == host and at[3] == "TOP" and w == 571, at and at[1])
-  -- (31/12/2026) le jeu ne montre aucune barre dans son emplacement : la nôtre s'y pose ; il en montre une : juste au-dessus
-  host.bars = { { IsShown = function() return false end } }
+  check("sous la minicarte, à sa largeur", at and at[1] == "TOP" and at[2] == host and at[3] == "BOTTOM" and w == 230, at and at[1])
+  check("assez large : le nom du rang dans le texte", bar.t._text:find(" · ", 1, true) ~= nil, bar.t._text)
+  host.GetWidth = function() return 160 end
   ns._RankBarDraw()
-  check("emplacement du jeu vide : la barre s'y pose", at[1] == "CENTER" and at[2] == host and at[3] == "CENTER", at[1])
-  host.bars = { { IsShown = function() return true end } }
-  ns._RankBarDraw()
-  check("le jeu y montre une barre : la nôtre juste au-dessus", at[1] == "BOTTOM" and at[2] == host and at[3] == "TOP", at[1])
+  check("carte étroite : texte court, sans le nom du rang", w == 160 and bar.t._text:find(" · ", 1, true) == nil and bar.t._text:find("/", 1, true) ~= nil, bar.t._text)
+  host.GetWidth = function() return 230 end
   bar.GetCenter = function() return 400.4, 300.6 end
   bar:GetScript("OnDragStart")(bar); bar:GetScript("OnDragStop")(bar)
   check("déplacée à la souris : place gardée", ns.db.rankBarPos and ns.db.rankBarPos[1] == 400 and ns.db.rankBarPos[2] == 301 and at[1] == "CENTER" and at[4] == 400)
   bar:GetScript("OnClick")(bar, "RightButton")
-  check("clic droit : remise à sa place", ns.db.rankBarPos == nil and at[1] == "BOTTOM" and at[2] == host)
-  MainStatusTrackingBarContainer = nil
+  check("clic droit : remise à sa place", ns.db.rankBarPos == nil and at[1] == "TOP" and at[2] == host)
+  Minimap = nil
   ns._RankBarDraw()
-  check("sans barre du jeu : en bas de l'écran", at[1] == "BOTTOM" and at[2] == UIParent)
+  check("sans minicarte : en haut de l'écran", at[1] == "TOP" and at[2] == UIParent)
+  Minimap = keepMap
   ns:ShowHub("home"); RunTimers()
   bar:GetScript("OnClick")(bar, "LeftButton"); RunTimers()
   check("clic : la page JcJ", WFOHubFrame.page == "pvp", WFOHubFrame.page)

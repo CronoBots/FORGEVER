@@ -5,13 +5,13 @@
 -- points qui manquent, et le nombre de victoires ou de défaites qu'il faut encore, hors appel aux armes et pendant.
 -- Les points du rang : ceux du panneau JcJ du jeu (ns:PvPInfo, faction n° 2800). Les points d'une partie : ceux de tes
 -- parties notées, sinon les chiffres relevés (ns.BGGamePoints, Parties.lua) ; un chiffre jamais vu n'est pas inventé.
--- Posée au-dessus des barres de suivi du jeu ; elle se déplace à la souris, un clic droit la remet à sa place.
+-- Posée sous la minicarte ; elle se déplace à la souris, un clic droit la remet à sa place.
 local ADDON, ns = "FORGEVER", FORGEVER_NS
 local FrEn = ns.FrEn
 local function num(v) return ns.isNum(v) and v or nil end
 local function int(v) return ns.BigNum and ns.BigNum(v) or tostring(v) end
 
-local W, H = 560, 13
+local W, H = 240, 14
 local COLOR = { 0.86, 0.42, 0.1 } -- (l'orange de l'honneur : ni le vert d'une réputation, ni le violet de l'expérience)
 local bar
 
@@ -47,8 +47,8 @@ local function needs(left)
 end
 ns.PvPRankNeeds = needs
 
-local function label(st)
-  local who = FrEn("Rang ", "Rank ") .. st.rank .. (st.name and " · " .. st.name or "")
+local function label(st, short)
+  local who = FrEn("Rang ", "Rank ") .. st.rank .. (st.name and not short and " · " .. st.name or "")
   if st.top then return who .. "  —  " .. FrEn("rang maximum", "highest rank") end
   return who .. "  —  " .. st.cur .. " / " .. st.max -- (écrit comme le panneau JcJ du jeu : « 1300 / 2650 »)
 end
@@ -92,75 +92,37 @@ local function tipLines(st)
 end
 ns._RankBarTip = tipLines
 
--- Sa place : celle choisie à la souris, sinon juste au-dessus des barres de suivi du jeu (expérience, réputation)
+-- Sa place : celle choisie à la souris, sinon sous la minicarte
 local function place(f)
   f:ClearAllPoints()
   local pos = ns.db and ns.db.rankBarPos
   if type(pos) == "table" and num(pos[1]) and num(pos[2]) then
+    f.w = W
     f:SetSize(W, H)
     pcall(f.SetFrameStrata, f, "MEDIUM"); pcall(f.SetFrameLevel, f, 20)
     f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", pos[1], pos[2])
     f.host = false
     return
   end
-  -- (31/12/2026, captures : choix « dans l'emplacement du bas ») l'emplacement des barres de suivi du jeu : dedans quand
-  -- le jeu n'y montre aucune barre, juste au-dessus quand il en montre une (l'emplacement du dessus est alors libre)
-  local function busy(c)
-    local bars = rawget(c, "bars")
-    if type(bars) ~= "table" then return true end
-    for _, b in pairs(bars) do if type(b) == "table" and b.IsShown and b:IsShown() then return true end end
-    return false
-  end
-  local host, inside
-  for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
-    local c = _G[name]
-    if type(c) == "table" and c.IsShown and c:IsShown() then
-      if not host and not busy(c) then host, inside = c, true
-      elseif not inside then host = c end
-    end
-  end
-  -- (31/12/2026, captures : la barre n'est toujours pas dans la bande) relevé des barres de suivi du jeu, lu dans la
-  -- sauvegarde pour la caler sur leurs vraies places ; rien n'est montré au joueur
-  if ns.db then
-    local pr = { ui = { num(UIParent:GetWidth()) or 0, num(UIParent:GetHeight()) or 0 }, zone = (IsInInstance and select(2, IsInInstance())) or "" }
-    for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "StatusTrackingBarManager", "MainMenuBar", "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do
-      local c = _G[name]
-      if type(c) == "table" and c.GetRect then
-        local ok, l, bt, w, h = pcall(c.GetRect, c)
-        local e = { shown = c.IsShown and c:IsShown() and true or false, rect = ok and { num(l) or -1, num(bt) or -1, num(w) or -1, num(h) or -1 } or false,
-          scale = c.GetEffectiveScale and num(c:GetEffectiveScale()) or -1, strata = c.GetFrameStrata and c:GetFrameStrata() or "", level = c.GetFrameLevel and num(c:GetFrameLevel()) or -1,
-          idx = tostring(rawget(c, "shownBarIndex")), bars = {} }
-        local bars = rawget(c, "bars")
-        if type(bars) == "table" then
-          for k, bar in pairs(bars) do
-            if type(bar) == "table" and bar.IsShown then
-              local okB, bl, bb, bw, bh = pcall(bar.GetRect, bar)
-              e.bars[#e.bars + 1] = { k = tostring(k), shown = bar:IsShown() and true or false, rect = okB and { num(bl) or -1, num(bb) or -1, num(bw) or -1, num(bh) or -1 } or false }
-            end
-          end
-        end
-        pr[name] = e
-      end
-    end
-    ns.db.rankBarProbe = ns.db.rankBarProbe or {}
-    ns.db.rankBarProbe[pr.zone == "pvp" and "bg" or "world"] = pr
-  end
-  local hw = host and num(host:GetWidth())
-  f:SetSize(hw and hw > 100 and hw or W, H)
+  -- (31/12/2026, relevé dans le jeu : hors champ de bataille le jeu ne montre aucune barre de suivi et descend ses barres
+  -- d'action à leur place ; rien de libre en bas. Choix : « sous la minicarte ».) Sous la minicarte, à sa largeur
+  if ns.db then ns.db.rankBarProbe = nil end
+  local map = _G.Minimap
+  local host = type(map) == "table" and map.IsShown and map:IsShown() and map or nil
+  local mw = host and num(host:GetWidth())
+  local ms, us = host and host.GetEffectiveScale and num(host:GetEffectiveScale()), num(UIParent:GetEffectiveScale())
+  if mw and ms and us and us > 0 then mw = mw * ms / us end
+  f.w = math.max(150, math.min(260, mw and mw > 0 and mw or W))
+  f:SetSize(f.w, H)
   f.host = host or false
-  -- (30/12/2026, capture : la barre passait sous le décor de la barre d'action du jeu, remplissage invisible et texte à
-  -- moitié caché) dessinée au-dessus de ce décor, comme les barres de suivi du jeu
-  local lvl = host and num(host:GetFrameLevel()) or 0
-  pcall(f.SetFrameStrata, f, host and ns.isStr(host:GetFrameStrata()) and host:GetFrameStrata() ~= "" and host:GetFrameStrata() or "MEDIUM")
-  pcall(f.SetFrameLevel, f, math.min(9000, lvl + 20))
-  f.inside = inside or false
-  local ok = host and (inside and pcall(f.SetPoint, f, "CENTER", host, "CENTER", 0, 0) or not inside and pcall(f.SetPoint, f, "BOTTOM", host, "TOP", 0, 2))
-  if not ok then f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 40) end
+  pcall(f.SetFrameStrata, f, "MEDIUM"); pcall(f.SetFrameLevel, f, 5)
+  -- (16 px sous la carte : la place des boutons accrochés à son bord)
+  if not (host and pcall(f.SetPoint, f, "TOP", host, "BOTTOM", 0, -16)) then f:SetPoint("TOP", UIParent, "TOP", 0, -40) end
 end
 
 local function build()
   local f = CreateFrame("Button", "FORGEVERRankBar", UIParent)
-  f.host, f.st, f.moving, f.inside = false, false, false, false
+  f.host, f.st, f.moving, f.w = false, false, false, W
   f:SetFrameStrata("MEDIUM"); f:SetSize(W, H)
   f:SetMovable(true); f:SetClampedToScreen(true)
   f:RegisterForClicks("LeftButtonUp", "RightButtonUp"); f:RegisterForDrag("LeftButton")
@@ -214,7 +176,7 @@ local function draw()
   if not bar.moving then place(bar) end
   bar.sb:SetMinMaxValues(0, st.top and 1 or math.max(1, st.max))
   bar.sb:SetValue(st.top and 1 or math.min(st.cur, st.max))
-  bar.t:SetText(label(st))
+  bar.t:SetText(label(st, (bar.w or W) < 215)) -- (barre étroite : le nom du rang reste dans l'infobulle)
   bar:Show()
   -- (souris déjà dessus : l'infobulle suit les points qui viennent de tomber)
   if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(bar) then bar:GetScript("OnEnter")(bar) end
