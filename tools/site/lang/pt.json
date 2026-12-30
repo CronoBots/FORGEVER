@@ -1,0 +1,144 @@
+{
+  "code": "pt",
+  "path": "pt/",
+  "name": "Português",
+  "locale": "pt_BR",
+  "title": "FORGEVER: o addon tudo em um para WoW Forever",
+  "description": "Saiba qual item aprimora você e onde consegui-lo: melhor equipamento, talentos, mapas de masmorras, Campos de Batalha, bolsas, profissões, casa de leilões e guilda no WoW Forever. Grátis, em uma só janela.",
+  "og_line": "O companheiro tudo em um para WoW Forever",
+  "skip": "Ir para o conteúdo",
+  "nav": {"video": "Vídeo", "shots": "Imagens", "features": "Recursos", "install": "Instalação", "commands": "Comandos", "privacy": "Privacidade", "faq": "Perguntas"},
+  "hero": {
+    "kicker": "Addon para World of Warcraft: Forever",
+    "h1": "Saiba o que fazer em seguida.",
+    "lead": "O FORGEVER lê o seu personagem e diz qual item aprimora você e onde consegui-lo, quais talentos escolher, o que criar ou vender e quais masmorras valem a pena. Tudo em uma só janela, pensada para a sua classe e a sua especialização.",
+    "cta": "Baixar no CurseForge",
+    "discord": "Entrar no Discord",
+    "note": "Grátis · 6 idiomas · Sem anúncios",
+    "shot_alt": "A página inicial do FORGEVER: seu plano do dia e seus maiores aprimoramentos"
+  },
+  "video": {
+    "h2": "FORGEVER em 40 segundos",
+    "soon": "Vídeo em breve",
+    "soon_sub": "Um passeio rápido pela janela, do seu próximo aprimoramento à sua guilda.",
+    "label": "Passeio rápido pelo FORGEVER"
+  },
+  "shots": {
+    "h2": "Como fica no jogo",
+    "sub": "Clique em uma imagem para ampliá-la.",
+    "close": "Fechar",
+    "prev": "Imagem anterior",
+    "next": "Próxima imagem",
+    "items": [
+      ["01-home", "Início", "Seu plano do dia e seus maiores aprimoramentos, num piscar de olhos."],
+      ["02-gear", "Equipamento", "Cada espaço classificado para a sua especialização, e onde conseguir cada item."],
+      ["03-bis", "BiS", "Os guias comparados espaço por espaço: pré-raide, raide e JxJ."],
+      ["04-full-set", "Seu melhor equipamento", "As peças que combinam melhor entre si, e de onde vem cada uma."],
+      ["05-dungeons", "Masmorras e raides", "Chefes, saque e missões, ordenados pelo que mais ajuda você."],
+      ["06-pvp", "JxJ", "Honra, progresso de posto e recompensas que aprimoram o seu equipamento."],
+      ["07-talents", "Talentos", "Sua build do momento, e os feitiços que você ainda precisa aprender."],
+      ["08-professions", "Profissões", "Receitas, instrutores mais próximos, custos e lucros."],
+      ["09-auction-house", "Casa de leilões", "Aprimoramentos à venda, bons negócios e o que vender das suas bolsas."],
+      ["10-bags", "Bolsas e banco", "Profissões, equipamento, consumíveis e itens de missão, cada um no seu lugar."],
+      ["11-pets", "Ajudantes do caçador", "As melhores feras, suas habilidades e onde domá-las."],
+      ["12-rares", "Raros e baús", "O saque deles, onde estão, e um alerta quando um estiver bem perto."]
+    ]
+  },
+  "features": {
+    "h2": "Tudo o que ele faz",
+    "sub": "Uma só janela, organizada por assunto. Abra apenas o que você precisa.",
+    "groups": [
+      ["Seu personagem", [
+        ["Equipamento", "O que cada item traz para você, direto na dica dele. Os melhores itens de cada espaço, onde consegui-los e quais encantamentos escolher."],
+        ["BiS", "O melhor equipamento de cada classe e de cada especialização, espaço por espaço: pré-raide, com a raide, em JxJ e enquanto você sobe de nível."],
+        ["Conjuntos", "O que você tem, o que falta e onde encontrar. Troque todo o seu equipamento com um clique."],
+        ["Talentos", "Builds recomendadas para cada especialização, comparadas com a sua ponto por ponto."],
+        ["Bolsas e banco", "Suas bolsas em uma só janela, organizadas por uso, com as suas próprias seções. Os bancos de todos os seus personagens ficam a um clique."],
+        ["Transmogrificação", "Experimente os conjuntos em 3D e veja como conseguir cada peça."]
+      ]],
+      ["Masmorras, raides e JxJ", [
+        ["Masmorras e raides", "Os chefes, os mapas, as missões e o saque que aprimora o seu personagem. Veja o que ainda falta fazer nesta semana com cada um dos seus personagens."],
+        ["Sintonizações", "Todas as etapas, em ordem, até a porta da raide."],
+        ["JxJ", "Seu posto, suas recompensas, e a honra e as marcas que ainda faltam para as peças que você quer."],
+        ["Campos de Batalha", "O tempo até cada captura de base, o posto médio dos dois lados e o histórico das suas partidas."]
+      ]],
+      ["Profissões e dinheiro", [
+        ["Profissões", "Cada receita, onde aprendê-la, quanto custa e quanto rende, com uma lista de compras."],
+        ["Casa de leilões", "Venda pelo preço certo, encontre bons negócios e ache os aprimoramentos à venda."]
+      ]],
+      ["Aventura", [
+        ["Ajudantes", "Para caçadores: centenas de feras em 3D, suas habilidades e onde domar a que você precisa."],
+        ["Raros e baús", "Onde estão, o que dão, e um alerta quando um raro estiver perto de você."],
+        ["Onde encontrar", "Digite um ingrediente: você vê o jeito mais fácil de consegui-lo."],
+        ["Montarias e Mascotes", "As que faltam para você, e de onde elas vêm."],
+        ["Missões e viagens", "Uma seta até a sua missão, por voo ou de barco quando for mais rápido."],
+        ["Conquistas, reputações e legado", "O que você já realizou, e o que está mais perto de ser concluído."]
+      ]],
+      ["Sua guilda", [
+        ["Membros", "Especializações, equipamento, profissões e onde cada um está no mapa. Nada para configurar: os membros que têm o addon se encontram sozinhos."],
+        ["Artesãos", "Quem sabe criar o quê, em toda a guilda."],
+        ["Raides", "Eventos, inscrições, disponibilidade e sintonizações."],
+        ["Banco e classificações", "O conteúdo e o histórico do banco, os recordes de masmorra e a classificação JxJ."]
+      ]]
+    ],
+    "only_h3": "Só o que você quer",
+    "only": "Cada recurso tem o seu interruptor. Um jogador novo começa com algumas ajudas discretas e ativa o resto quando precisar. O que você não usa não atrapalha."
+  },
+  "install": {
+    "h2": "Instalado em um minuto",
+    "steps": [
+      ["Instale", "Pegue o FORGEVER com o aplicativo CurseForge, versão do jogo WoW Forever."],
+      ["Abra", "No jogo, clique no botão do minimapa ou digite <code>/wfo</code>."],
+      ["Escolha", "Decida o que é carregado: tudo, só o seu personagem ou só a guilda."]
+    ],
+    "after": "A interface segue o idioma do seu jogo. Depois de uma atualização, feche o jogo por completo e abra-o de novo.",
+    "cta": "Baixar no CurseForge"
+  },
+  "commands": {
+    "h2": "Comandos úteis",
+    "sub": "Tudo está na janela, mas com estes é mais rápido.",
+    "items": [
+      ["/wfo", "Abrir ou fechar a janela."],
+      ["/wfo help", "A lista de todos os comandos."],
+      ["/wfo bis", "O melhor equipamento da sua classe, espaço por espaço."],
+      ["/wfo ah", "A página da casa de leilões."],
+      ["/wfo bags", "As bolsas e os bancos de todos os seus personagens."],
+      ["/wfo wishlist", "Sua lista de desejos."],
+      ["/wfo guild", "O espaço da guilda."],
+      ["/wfo options", "As configurações: ativar ou desativar cada recurso."],
+      ["/wfo notes", "As novidades da sua versão."],
+      ["/wfo bug", "Relatar um problema."]
+    ]
+  },
+  "privacy": {
+    "h2": "Privacidade e segurança",
+    "lead": "Tudo passa pelas mensagens de addon invisíveis do próprio jogo, entre jogadores que têm o FORGEVER. Sem conta, sem servidor externo.",
+    "items": [
+      ["Com a sua guilda", "A ficha do seu personagem (equipamento, talentos, profissões, disponibilidade, raides feitas nesta semana, recordes de masmorra e de JxJ) e os preços da casa de leilões que você lê. Se você ativar: sua posição exata no mapa da guilda, o banco da guilda e um breve relatório em caso de erro."],
+      ["Com os outros jogadores", "O nome e a classe do seu personagem, seus melhores tempos de masmorra, seu posto e seu progresso em JxJ, para a classificação de todos os jogadores; e os preços recentes da casa de leilões, sem o seu nome. Eles passam pelos seus grupos e pela sua guilda, de jogador em jogador."],
+      ["Com o seu grupo", "Os chefes já derrotados na masmorra atual. Se você ativar: seus pontos de conquista, as missões de masmorra já feitas e a sua versão do addon."],
+      ["Você escolhe", "A classificação e o compartilhamento de preços começam ativados. Eles podem ser desativados em Configurações: “Participar da classificação”, “Os preços da casa de leilões” (guilda) e “Preços trocados com todos os jogadores”. Sua ficha também pode ser desativada."],
+      ["Nunca compartilhado", "O conteúdo das suas bolsas e do seu banco."],
+      ["Você fica no controle", "O addon nunca joga no seu lugar: ele não compra, não vende e não cancela nenhum leilão sozinho."],
+      ["Esta página", "Sem cookies, sem rastreamento, sem formulário. Ela só mostra texto e imagens."]
+    ]
+  },
+  "faq": {
+    "h2": "Perguntas frequentes",
+    "items": [
+      ["É grátis?", "Sim. O FORGEVER é grátis, seu código-fonte é aberto (GPLv3) e não há nenhum anúncio."],
+      ["Para qual jogo?", "Somente World of Warcraft: Forever. Ele é instalado com o aplicativo CurseForge, versão do jogo WoW Forever."],
+      ["Ele joga no meu lugar?", "Não. Ele só usa o que o jogo oferece aos addons: mostra, aconselha e organiza. Ele não compra, não vende e não cancela nenhum leilão sozinho."],
+      ["Minha guilda também precisa ter?", "Não. Tudo o que diz respeito ao seu personagem funciona sozinho. As páginas da guilda vão se preenchendo conforme os membros o instalam, sem nada para configurar."],
+      ["Ele enche a tela?", "Não. Cada recurso tem o seu interruptor, e um jogador novo começa só com algumas ajudas discretas."],
+      ["Em quais idiomas?", "Português, inglês, francês, alemão, espanhol e russo. A interface segue o idioma do seu jogo; o que ainda não foi traduzido fica em inglês."],
+      ["Como atualizar?", "Com o aplicativo CurseForge. Depois de uma atualização, feche o jogo por completo e abra-o de novo: um /reload nem sempre basta."],
+      ["Encontrei um bug ou tenho uma ideia", "Digite <code>/wfo bug</code> ou <code>/wfo idea</code> no jogo, ou venha nos contar no Discord."]
+    ]
+  },
+  "footer": {
+    "made": "O FORGEVER é feito pelo jogador Drakotan Hurlesang. O melhor jeito de apoiá-lo: apresentá-lo à sua guilda.",
+    "fan": "Projeto de fã, não afiliado à Blizzard Entertainment. World of Warcraft e Blizzard Entertainment são marcas comerciais ou marcas registradas da Blizzard Entertainment, Inc.",
+    "top": "Topo da página"
+  }
+}

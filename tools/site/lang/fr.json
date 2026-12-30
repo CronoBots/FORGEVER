@@ -14,7 +14,7 @@
     "lead": "FORGEVER lit ton personnage et te dit quel objet t'améliore et où l'obtenir, quels talents prendre, quoi fabriquer ou vendre, et quels donjons valent le détour. Tout dans une seule fenêtre, pensée pour ta classe et ta spé.",
     "cta": "Télécharger sur CurseForge",
     "discord": "Rejoindre le Discord",
-    "note": "Gratuit · Français et anglais · Sans publicité",
+    "note": "Gratuit · 6 langues · Sans publicité",
     "shot_alt": "L'accueil de FORGEVER : ton plan du jour et tes plus grosses améliorations"
   },
   "video": {
@@ -131,7 +131,7 @@
       ["Est-ce qu'il joue à ma place ?", "Non. Il n'utilise que ce que le jeu donne aux addons : il montre, conseille et range. Il n'achète, ne vend et n'annule aucune enchère tout seul."],
       ["Ma guilde doit-elle l'avoir aussi ?", "Non. Tout ce qui concerne ton personnage marche seul. Les pages de la guilde se remplissent à mesure que les membres l'installent, sans rien régler."],
       ["Est-ce qu'il encombre l'écran ?", "Non. Chaque fonction a son interrupteur, et un nouveau joueur commence avec seulement quelques aides discrètes."],
-      ["En quelles langues ?", "Français et anglais. L'interface suit la langue de ton jeu."],
+      ["En quelles langues ?", "Français, anglais, allemand, espagnol, portugais et russe. L'interface suit la langue de ton jeu ; ce qui n'est pas encore traduit reste en anglais."],
       ["Comment le mettre à jour ?", "Avec l'application CurseForge. Après une mise à jour, quitte et relance complètement le jeu : un /reload ne suffit pas toujours."],
       ["J'ai trouvé un bug ou j'ai une idée", "Tape <code>/wfo bug</code> ou <code>/wfo idée</code> en jeu, ou viens nous le dire sur Discord."]
     ]

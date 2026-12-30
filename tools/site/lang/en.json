@@ -14,7 +14,7 @@
     "lead": "FORGEVER reads your character and tells you which item is an upgrade and where to get it, which talents to take, what to craft or sell, and which dungeons are worth your time. Everything in one window, made for your class and your spec.",
     "cta": "Get it on CurseForge",
     "discord": "Join the Discord",
-    "note": "Free · English and French · No ads",
+    "note": "Free · 6 languages · No ads",
     "shot_alt": "The FORGEVER home page: your plan for today and your biggest upgrades"
   },
   "video": {
@@ -131,7 +131,7 @@
       ["Does it play for me?", "No. It only uses what the game gives to addons: it shows, advises and sorts. It never buys, sells or cancels an auction on its own."],
       ["Does my guild need it too?", "No. Everything about your character works alone. The guild pages fill up as members install it, with nothing to set up."],
       ["Will it clutter my screen?", "No. Every feature has its switch, and new players start with only a few discreet helpers."],
-      ["Which languages?", "English and French. The interface follows the language of your game."],
+      ["Which languages?", "English, French, German, Spanish, Portuguese and Russian. The interface follows the language of your game; what is not translated yet stays in English."],
       ["How do I update?", "With the CurseForge app. After an update, fully exit and restart the game: a /reload is not always enough."],
       ["I found a bug or have an idea", "Type <code>/wfo bug</code> or <code>/wfo idea</code> in game, or come and tell us on Discord."]
     ]

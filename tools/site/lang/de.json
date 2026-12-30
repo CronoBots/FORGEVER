@@ -1,0 +1,144 @@
+{
+  "code": "de",
+  "path": "de/",
+  "name": "Deutsch",
+  "locale": "de_DE",
+  "title": "FORGEVER: das All-in-one-Addon für WoW Forever",
+  "description": "Erfahre, welcher Gegenstand dich verbessert und wo du ihn bekommst: beste Ausrüstung, Talente, Dungeonkarten, Schlachtfelder, Taschen, Berufe, Auktionshaus und Gildentools für WoW Forever. Kostenlos, in einem Fenster.",
+  "og_line": "Der All-in-one-Begleiter für WoW Forever",
+  "skip": "Zum Inhalt springen",
+  "nav": {"video": "Video", "shots": "Screenshots", "features": "Funktionen", "install": "Installation", "commands": "Befehle", "privacy": "Datenschutz", "faq": "Fragen"},
+  "hero": {
+    "kicker": "Addon für World of Warcraft: Forever",
+    "h1": "Wisse, was als Nächstes ansteht.",
+    "lead": "FORGEVER liest deinen Charakter und sagt dir, welcher Gegenstand dich verbessert und wo du ihn bekommst, welche Talente du nehmen, was du herstellen oder verkaufen solltest und welche Dungeons sich lohnen. Alles in einem einzigen Fenster, gemacht für deine Klasse und deine Spezialisierung.",
+    "cta": "Auf CurseForge herunterladen",
+    "discord": "Dem Discord beitreten",
+    "note": "Kostenlos · 6 Sprachen · Ohne Werbung",
+    "shot_alt": "Die Startseite von FORGEVER: dein Plan für heute und deine größten Verbesserungen"
+  },
+  "video": {
+    "h2": "FORGEVER in 40 Sekunden",
+    "soon": "Video folgt in Kürze",
+    "soon_sub": "Ein kurzer Rundgang durch das Fenster, von deiner nächsten Verbesserung bis zu deiner Gilde.",
+    "label": "Kurzer Rundgang durch FORGEVER"
+  },
+  "shots": {
+    "h2": "So sieht es im Spiel aus",
+    "sub": "Klicke auf ein Bild, um es zu vergrößern.",
+    "close": "Schließen",
+    "prev": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "items": [
+      ["01-home", "Startseite", "Dein Plan für heute und deine größten Verbesserungen, auf einen Blick."],
+      ["02-gear", "Ausrüstung", "Jeder Platz für deine Spezialisierung bewertet, und wo du jeden Gegenstand bekommst."],
+      ["03-bis", "BiS", "Die Guides Platz für Platz verglichen: Pre-Raid, Raid und PvP."],
+      ["04-full-set", "Dein bestes Outfit", "Die Teile, die am besten zusammenpassen, und woher jedes stammt."],
+      ["05-dungeons", "Dungeons und Raids", "Bosse, Beute und Quests, sortiert nach dem, was dir am meisten hilft."],
+      ["06-pvp", "PvP", "Ehre, Rangfortschritt und Belohnungen, die deine Ausrüstung verbessern."],
+      ["07-talents", "Talente", "Dein aktueller Build und die Zauber, die du noch lernen musst."],
+      ["08-professions", "Berufe", "Rezepte, die nächsten Lehrer, Kosten und Gewinne."],
+      ["09-auction-house", "Auktionshaus", "Verbesserungen im Angebot, Schnäppchen und was du aus deinen Taschen verkaufen kannst."],
+      ["10-bags", "Taschen und Bank", "Berufe, Ausrüstung, verbrauchbare Gegenstände und Questgegenstände, alles an seinem Platz."],
+      ["11-pets", "Begleiter des Jägers", "Die besten Wildtiere, ihre Fähigkeiten und wo du sie zähmst."],
+      ["12-rares", "Seltene und Truhen", "Ihre Beute, wo sie sind, und eine Warnung, wenn einer ganz in der Nähe ist."]
+    ]
+  },
+  "features": {
+    "h2": "Alles, was es kann",
+    "sub": "Ein einziges Fenster, nach Themen geordnet. Öffne nur, was du brauchst.",
+    "groups": [
+      ["Dein Charakter", [
+        ["Ausrüstung", "Was dir jeder Gegenstand bringt, direkt in seinem Tooltip. Die besten Gegenstände für jeden Platz, wo du sie bekommst und welche Verzauberungen du wählen solltest."],
+        ["BiS", "Die beste Ausrüstung für jede Klasse und jede Spezialisierung, Platz für Platz: Pre-Raid, mit Raidbeute, im PvP und beim Leveln."],
+        ["Sets", "Was du hast, was dir fehlt und wo du es findest. Wechsle dein ganzes Outfit mit einem Klick."],
+        ["Talente", "Empfohlene Builds für jede Spezialisierung, Punkt für Punkt mit deinen verglichen."],
+        ["Taschen und Bank", "Deine Taschen in einem einzigen Fenster, nach Verwendung sortiert, mit deinen eigenen Rubriken. Die Banken all deiner Charaktere sind nur einen Klick entfernt."],
+        ["Transmogrifikation", "Probiere Sets in 3D an und sieh, wie du jedes Teil bekommst."]
+      ]],
+      ["Dungeons, Raids und PvP", [
+        ["Dungeons und Raids", "Bosse, Karten, Quests und die Beute, die deinen Charakter verbessert. Sieh, was jeder deiner Charaktere diese Woche noch zu tun hat."],
+        ["Zugangsquests", "Alle Schritte, der Reihe nach, bis vor das Tor des Raids."],
+        ["PvP", "Dein Rang, deine Belohnungen und die Ehre und Abzeichen, die dir für deine Wunschteile noch fehlen."],
+        ["Schlachtfelder", "Die Zeit bis zu jeder Einnahme einer Basis, der durchschnittliche Rang beider Seiten und der Verlauf deiner Spiele."]
+      ]],
+      ["Berufe und Gold", [
+        ["Berufe", "Jedes Rezept, wo du es lernst, was es kostet und was es einbringt, mit einer Einkaufsliste."],
+        ["Auktionshaus", "Verkaufe zum richtigen Preis, entdecke Schnäppchen und finde Verbesserungen im Angebot."]
+      ]],
+      ["Abenteuer", [
+        ["Begleiter", "Für Jäger: Hunderte Wildtiere in 3D, ihre Fähigkeiten und wo du das zähmst, das du brauchst."],
+        ["Seltene und Truhen", "Wo sie sind, was sie hergeben, und eine Warnung, wenn ein Seltener in deiner Nähe ist."],
+        ["Wo zu finden", "Gib eine Zutat ein: Du siehst den einfachsten Weg, sie zu bekommen."],
+        ["Reit- und Haustiere", "Die, die dir fehlen, und woher sie stammen."],
+        ["Quests und Reisen", "Ein Pfeil zu deiner Quest, per Flug oder Schiff, wenn es schneller geht."],
+        ["Erfolge, Ruf und Vermächtnis", "Was du erreicht hast und was am nächsten vor dem Abschluss steht."]
+      ]],
+      ["Deine Gilde", [
+        ["Mitglieder", "Spezialisierungen, Ausrüstung, Berufe und wo sich jeder auf der Karte befindet. Nichts einzustellen: Mitglieder mit dem Addon finden sich von selbst."],
+        ["Handwerker", "Wer was herstellen kann, in der ganzen Gilde."],
+        ["Raids", "Ereignisse, Anmeldungen, Verfügbarkeit und Zugangsquests."],
+        ["Gildenbank und Ranglisten", "Inhalt und Verlauf der Bank, Dungeonrekorde und die PvP-Rangliste."]
+      ]]
+    ],
+    "only_h3": "Nur das, was du willst",
+    "only": "Jede Funktion hat ihren eigenen Schalter. Neue Spieler starten mit ein paar dezenten Helfern und schalten den Rest ein, wenn sie ihn brauchen. Was du nicht nutzt, stört dich nicht."
+  },
+  "install": {
+    "h2": "In einer Minute installiert",
+    "steps": [
+      ["Installieren", "Hol dir FORGEVER mit der CurseForge-App, Spielversion WoW Forever."],
+      ["Öffnen", "Klicke im Spiel auf die Schaltfläche an der Minikarte oder gib <code>/wfo</code> ein."],
+      ["Auswählen", "Entscheide, was geladen wird: alles, nur dein Charakter oder nur die Gilde."]
+    ],
+    "after": "Die Oberfläche folgt der Sprache deines Spiels. Beende das Spiel nach einem Update vollständig und starte es neu.",
+    "cta": "Auf CurseForge herunterladen"
+  },
+  "commands": {
+    "h2": "Nützliche Befehle",
+    "sub": "Alles ist im Fenster zu finden, aber so geht es schneller.",
+    "items": [
+      ["/wfo", "Das Fenster öffnen oder schließen."],
+      ["/wfo help", "Die Liste aller Befehle."],
+      ["/wfo bis", "Die beste Ausrüstung für deine Klasse, Platz für Platz."],
+      ["/wfo ah", "Die Seite des Auktionshauses."],
+      ["/wfo bags", "Die Taschen und Banken all deiner Charaktere."],
+      ["/wfo wishlist", "Deine Wunschliste."],
+      ["/wfo guild", "Der Gildenbereich."],
+      ["/wfo options", "Die Einstellungen: jede Funktion ein- oder ausschalten."],
+      ["/wfo notes", "Die Neuigkeiten deiner Version."],
+      ["/wfo bug", "Ein Problem melden."]
+    ]
+  },
+  "privacy": {
+    "h2": "Datenschutz und Sicherheit",
+    "lead": "Alles läuft über die unsichtbaren Addon-Nachrichten des Spiels, zwischen Spielern, die FORGEVER haben. Kein Konto, kein fremder Server.",
+    "items": [
+      ["Mit deiner Gilde", "Der Steckbrief deines Charakters (Ausrüstung, Talente, Berufe, Verfügbarkeit, Raids dieser Woche, Dungeon- und PvP-Rekorde) und die Auktionshauspreise, die du abrufst. Wenn du sie einschaltest: deine genaue Position auf der Gildenkarte, die Gildenbank und ein kurzer Bericht, wenn ein Fehler auftritt."],
+      ["Mit den anderen Spielern", "Name und Klasse deines Charakters, deine besten Dungeonzeiten, dein Rang und dein PvP-Fortschritt, für die Rangliste aller Spieler; dazu aktuelle Auktionshauspreise, ohne deinen Namen. Sie wandern über deine Gruppen und deine Gilde von Spieler zu Spieler."],
+      ["Mit deiner Gruppe", "Die im aktuellen Dungeon bereits besiegten Bosse. Wenn du sie einschaltest: deine Erfolgspunkte, die bereits erledigten Dungeonquests und deine Addon-Version."],
+      ["Du entscheidest", "Die Rangliste und das Teilen der Preise sind anfangs an. Du schaltest sie in den Einstellungen aus: „An der Rangliste teilnehmen“, „Die Preise im Auktionshaus“ (Gilde) und „Mit allen Spielern ausgetauschte Preise“. Auch dein Steckbrief lässt sich ausschalten."],
+      ["Nie geteilt", "Der Inhalt deiner Taschen und deiner Bank."],
+      ["Du behältst die Kontrolle", "Das Addon spielt nie für dich: Es kauft, verkauft und storniert keine Auktion von selbst."],
+      ["Diese Seite", "Keine Cookies, kein Tracking, kein Formular. Sie zeigt nur Text und Bilder."]
+    ]
+  },
+  "faq": {
+    "h2": "Häufige Fragen",
+    "items": [
+      ["Ist es kostenlos?", "Ja. FORGEVER ist kostenlos, sein Quellcode ist frei (GPLv3), und es gibt keine Werbung."],
+      ["Für welches Spiel?", "Nur für World of Warcraft: Forever. Du installierst es mit der CurseForge-App, Spielversion WoW Forever."],
+      ["Spielt es für mich?", "Nein. Es nutzt nur, was das Spiel Addons zur Verfügung stellt: Es zeigt, berät und ordnet. Es kauft, verkauft und storniert keine Auktion von selbst."],
+      ["Braucht meine Gilde es auch?", "Nein. Alles rund um deinen Charakter funktioniert allein. Die Gildenseiten füllen sich, sobald Mitglieder es installieren, ganz ohne Einstellungen."],
+      ["Überlädt es meinen Bildschirm?", "Nein. Jede Funktion hat ihren Schalter, und neue Spieler starten mit nur ein paar dezenten Helfern."],
+      ["In welchen Sprachen?", "Deutsch, Englisch, Französisch, Spanisch, Portugiesisch und Russisch. Die Oberfläche folgt der Sprache deines Spiels; was noch nicht übersetzt ist, bleibt auf Englisch."],
+      ["Wie aktualisiere ich es?", "Mit der CurseForge-App. Beende das Spiel nach einem Update vollständig und starte es neu: Ein /reload reicht nicht immer."],
+      ["Ich habe einen Fehler gefunden oder eine Idee", "Gib im Spiel <code>/wfo bug</code> oder <code>/wfo idea</code> ein oder sag es uns auf Discord."]
+    ]
+  },
+  "footer": {
+    "made": "FORGEVER wird vom Spieler Drakotan Hurlesang entwickelt. Die beste Art, es zu unterstützen: Erzähl deiner Gilde davon.",
+    "fan": "Fanprojekt, nicht mit Blizzard Entertainment verbunden. World of Warcraft und Blizzard Entertainment sind Marken oder eingetragene Marken von Blizzard Entertainment, Inc.",
+    "top": "Nach oben"
+  }
+}
