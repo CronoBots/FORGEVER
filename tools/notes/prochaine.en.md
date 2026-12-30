@@ -34,3 +34,4 @@
 - **Coexistence offers itself.** A new addon does the same as one of your helpers? The next time you open FORGEVER, the Coexistence page opens, only once. <!-- option: cohabFirst -->
 - **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->
 - **A rare's name is no longer written twice.** On hover on the map, its name stays in the tooltip, no longer above its portrait.
+- **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->

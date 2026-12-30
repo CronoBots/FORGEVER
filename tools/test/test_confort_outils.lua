@@ -332,7 +332,7 @@ ns:ShowBuffChoice()
 w = FORGEVERBuffChoice
 local herb
 for _, r in ipairs(rows(w)) do if r.x.e.key == 2383 then herb = r end end
-check("une ligne par buff connu", herb and #rows(w) == #ns._BuffEntries())
+check("une ligne par buff connu, puis une par buff à demander aux autres (dix lignes à l'écran, le reste à la molette)", herb and #ns._BuffAskEntries() > 0 and #rows(w) == math.min(10, #ns._BuffEntries() + #ns._BuffAskEntries()), #rows(w))
 click(herb); pass(0.5)
 check("pistage coché et éteint : une carte", shown() == 2, shown())
 local oldTrack = C_Minimap.GetTrackingInfo

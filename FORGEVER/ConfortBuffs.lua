@@ -11,6 +11,7 @@ ns.ConfortDefine("combat", "Buffs", {
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "buffItems", parent = "buffReminder", label = "Nourriture, élixirs et huiles de tes sacs", desc = "Ceux qui servent à ta spécialisation. Un clic sur la carte les utilise.", def = false },
   { key = "buffInst", parent = "buffReminder", label = "Les consommables seulement en donjon et en raid", desc = "Ailleurs, aucune carte pour ta nourriture et tes élixirs.", def = true },
+  { key = "buffAsk", parent = "buffReminder", label = "Buffs des autres joueurs", desc = "En donjon et en raid : une carte quand un buff utile à ta classe manque et qu'un joueur du groupe peut le lancer. Un clic lui envoie un petit message privé.", def = true },
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
   { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
   { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly" },
@@ -86,6 +87,43 @@ local BUFFS = {
   HUNTER = { { cast = { 19506 }, on = true }, { cast = { 13165 }, same = ASPECTS } },
   ROGUE = {},
 }
+-- Buffs des autres joueurs (30/12/2026, « en raid ou donjon, si un des buffs utiles pour la classe jouée n'est pas actif,
+-- avoir un rappel pour demander au joueur qui peut le faire ») : by = la classe qui le lance · ids : sa version simple
+-- et sa version de groupe (rang 1, le nom vient du jeu) · on : classes pour qui il est surveillé au départ · off :
+-- classes à qui il est seulement proposé · bless : une bénédiction (un paladin n'en pose qu'une par joueur).
+-- Numéros lus dans les données de Forever (SpellName, 30/12/2026) ; les bénédictions de salut, de lumière et du
+-- sanctuaire n'y existent pas : pas proposées.
+local EVERY = { "WARRIOR", "ROGUE", "HUNTER", "MAGE", "PRIEST", "WARLOCK", "DRUID", "PALADIN", "SHAMAN" }
+local MANA = { "MAGE", "PRIEST", "WARLOCK", "DRUID", "PALADIN", "SHAMAN", "HUNTER" }
+local ASK = {
+  { by = "PRIEST", ids = { 1243, 21562 }, on = EVERY },                                        -- Mot de pouvoir : Robustesse, Prière de robustesse
+  { by = "DRUID", ids = { 1126, 21849 }, on = EVERY },                                         -- Marque du fauve, Don du fauve
+  { by = "MAGE", ids = { 1459, 23028 }, on = { "PRIEST", "WARLOCK", "DRUID", "PALADIN", "SHAMAN", "HUNTER" } }, -- Intelligence des Arcanes, Illumination des Arcanes
+  { by = "PALADIN", ids = { 19740, 25782 }, bless = true, on = { "WARRIOR", "ROGUE", "HUNTER" }, off = { "DRUID", "SHAMAN" } }, -- Bénédiction de puissance
+  { by = "PALADIN", ids = { 19742, 25894 }, bless = true, on = { "PRIEST", "MAGE", "WARLOCK", "DRUID", "SHAMAN" }, off = { "HUNTER" } }, -- Bénédiction de sagesse
+  { by = "PALADIN", ids = { 20217, 25898 }, bless = true, on = EVERY },                        -- Bénédiction des rois (talent)
+  { by = "PRIEST", ids = { 14752, 27681 }, off = MANA },                                       -- Esprit divin, Prière d'esprit (talent)
+  { by = "PRIEST", ids = { 976, 27683 }, off = EVERY },                                        -- Protection contre l'ombre
+  { by = "DRUID", ids = { 467 }, off = EVERY },                                                -- Épines
+}
+for _, e in ipairs(ASK) do e.key = "ask:" .. e.ids[1]; e.ask = e.by end
+local function isAsk(key) return type(key) == "string" and key:sub(1, 4) == "ask:" end
+local function among(list, class) for _, c in ipairs(list or {}) do if c == class then return true end end return false end
+-- Ceux qui concernent ta classe (jamais ceux que ta classe lance elle-même : ils sont dans tes propres buffs)
+local askList, askClass
+local function askEntries()
+  local _, class = UnitClass("player")
+  if askList and askClass == class then return askList end
+  local out = {}
+  for _, e in ipairs(ASK) do
+    if e.by ~= class and (among(e.on, class) or among(e.off, class)) then
+      out[#out + 1] = { key = e.key, ask = e.by, ids = e.ids, bless = e.bless, on = among(e.on, class) }
+    end
+  end
+  askList, askClass = out, class
+  return out
+end
+ns._BuffAskEntries = askEntries -- (tests)
 -- Pour tout le monde : pistage des ressources (l'un des trois suffit) et enchantement temporaire des armes (huile,
 -- pierre, poison) ; celui-ci se pose depuis les sacs, sa carte ne fait que prévenir
 local TRACK = { 2383, 2580, 2481 }
@@ -158,8 +196,11 @@ local function here()
   local tree = key and ns._TreeOfKey and ns._TreeOfKey(key)
   return place, num(tree) and TREE_BIT[tree] or nil
 end
+-- (les buffs des autres : en donjon et en raid au départ, pas « partout »)
+local function allPlaces(key) return isAsk(key) and 6 or ALL_PLACES end
 local function fits(key, place, tree)
   local w, s = filters("buffWhere")[key], filters("buffSpecs")[key]
+  if w == nil and isAsk(key) then w = 6 end
   if num(w) and not has(w, place) then return false end
   if num(s) and tree and not has(s, tree) then return false end
   return true
@@ -171,6 +212,7 @@ local function specNames()
 end
 local function filterText(key)
   local w, s = filters("buffWhere")[key], filters("buffSpecs")[key]
+  if w == nil and isAsk(key) then w = 6 end
   local t = {}
   if num(w) then for _, p in ipairs(PLACES) do if has(w, p[1]) then t[#t + 1] = ns.Tr(p[2]) end end end
   local out = #t > 0 and table.concat(t, " + ") or ns.Tr("Partout")
@@ -185,7 +227,7 @@ end
 local function toggleFilter(key, pick)
   local kind, b = pick:sub(1, 1), tonumber(pick:sub(2))
   if not b then return end
-  local t, all = filters(kind == "w" and "buffWhere" or "buffSpecs"), kind == "w" and ALL_PLACES or ALL_SPECS
+  local t, all = filters(kind == "w" and "buffWhere" or "buffSpecs"), kind == "w" and allPlaces(key) or ALL_SPECS
   local mask = num(t[key]) or all
   local new = has(mask, b) and mask - b or mask + b
   if new == 0 then return end
@@ -425,7 +467,7 @@ local function remaining(e, map, blind)
   if e.weapon then return weaponLeft(e.weapon) end
   local a
   local all = {}
-  for _, ids in ipairs({ e.cast or {}, e.same or {} }) do
+  for _, ids in ipairs({ e.cast or e.ids or {}, e.same or {} }) do
     for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) or map["#" .. id]; all[#all + 1] = id end
   end
   if not a and blind then
@@ -464,7 +506,77 @@ local active, pending, turn, testUntil, ticker = false, false, 0, 0, nil
 local check, sync
 
 local function clock(s) return s >= 60 and string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60)) or tostring(math.ceil(s)) end
+-- Buffs des autres : qui, dans ton groupe, peut lancer quoi. [classe] = { unit, first (prénom), full (pour lui écrire) } :
+-- un joueur connecté de cette classe, de préférence vivant et à portée de vue. Jamais toi.
+local function askGiver(class, count)
+  local n, unit = 0, nil
+  if IsInRaid and IsInRaid() then n, unit = 40, "raid" elseif IsInGroup and IsInGroup() then n, unit = 4, "party" end
+  local best, bestScore, total = nil, -1, 0
+  for i = 1, n do
+    local u = unit .. i
+    local okC, _, cl = pcall(UnitClass, u)
+    if okC and str(cl) == class and not (UnitIsUnit and UnitIsUnit(u, "player")) and not (UnitIsConnected and UnitIsConnected(u) == false) then
+      local okN, first, last = pcall(UnitName, u)
+      if okN and str(first) then
+        total = total + 1
+        local score = ((UnitIsDeadOrGhost and UnitIsDeadOrGhost(u)) and 0 or 2) + ((UnitIsVisible and UnitIsVisible(u) == false) and 0 or 1)
+        if score > bestScore then best, bestScore = { unit = u, first = first, full = str(last) and (first .. " " .. last) or first }, score end
+      end
+    end
+  end
+  if count then return total end
+  return best
+end
+-- Ceux à surveiller maintenant : réglage allumé, coché, pour ce lieu et cette spé, et quelqu'un pour le lancer.
+-- Bénédictions : un paladin n'en pose qu'une sur toi ; avec deux paladins, deux sont attendues. La préférée passe d'abord.
+local function askWanted(place, tree, warnOf)
+  local out = {}
+  if not ns:ConfortOn("buffAsk") then return out end
+  local c = ns.ConfortChar()
+  local bless = {}
+  for _, e in ipairs(askEntries()) do
+    if warnOf(e) and fits(e.key, place, tree) then
+      local who = askGiver(e.ask)
+      if who then
+        e.who = who
+        if e.bless then bless[#bless + 1] = e else out[#out + 1] = e end
+      end
+    end
+  end
+  if #bless > 0 then
+    local first = c.buffAskFirst
+    table.sort(bless, function(a, b) if (a.key == first) ~= (b.key == first) then return a.key == first end return a.ids[1] < b.ids[1] end)
+    out.bless, out.paladins = bless, askGiver("PALADIN", true)
+  end
+  return out
+end
+local askSent = {} -- [clé] = { à qui, quand } : pas deux fois de suite au même joueur
+-- Clic sur la carte : un petit message privé au joueur qui peut le lancer. Jamais sans ton clic.
+local function askFor(card)
+  local e = card and card.e
+  local who = e and e.ask and e.who
+  if not who then return false end
+  if ns.Restricted and ns.Restricted() then ns.Notice("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
+  local l = askSent[e.key]
+  if l and l.to == who.full and now() - l.t < 60 then ns.Notice(ns.FrEn("Déjà demandé à " .. who.first .. " : laisse-lui un instant.", "Already asked " .. who.first .. ": give them a moment.")) return false end
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  local name = spellName(e.ids[1])
+  if not (send and name) then return false end
+  local ok = pcall(send, ns.FrEn(name .. " stp ? Merci !", name .. " please? Thanks!"), "WHISPER", nil, who.full)
+  if not ok then return false end
+  askSent[e.key] = { to = who.full, t = now() }
+  busy[e.key] = now() + 45 -- (le temps qu'il le lance : la carte se range, et revient s'il manque toujours)
+  ns.Notice(ns.FrEn("Demandé à " .. who.first .. " : " .. name, "Asked " .. who.first .. ": " .. name))
+  check()
+  return true
+end
+ns._BuffAsk = { giver = askGiver, send = askFor, sent = askSent } -- (tests)
 local function paint(c)
+  if c.e and c.e.ask then
+    local who = c.e.who and c.e.who.first or "?"
+    c.sub:SetText(ns.FrEn("Clic : demander à " .. who, "Click: ask " .. who)); c.time:SetText("?"); c.bar:Hide()
+    return
+  end
   local left = c.exp and c.exp - now() or 0
   if left > 0 then
     c.sub:SetText("Temps restant : " .. clock(left)); c.time:SetText(clock(left))
@@ -490,6 +602,13 @@ local function wire(f, card)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local item = card.e and card.e.item
     if item then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. item.id) else ns.TrAdd(GameTooltip, card.label or "", 1, 0.82, 0) end
+    local ask = card.e and card.e.ask and card.e.who
+    if ask then
+      GameTooltip:AddLine(ns.FrEn("Un clic envoie un message privé à " .. ask.full .. ".", "A click sends " .. ask.full .. " a private message."), 1, 1, 1, true)
+      ns.TrAdd(GameTooltip, "Clic droit : ignorer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+      GameTooltip:Show()
+      return
+    end
     ns.TrAdd(GameTooltip, f == card and "Clic droit : ignorer · Glisser : déplacer" or item and "Clic : l'utiliser · Clic droit : ignorer · Glisser : déplacer" or "Clic : lancer · Clic droit : ignorer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
     GameTooltip:Show()
   end)
@@ -524,8 +643,9 @@ local function newCard(i)
   c.sub = fs("medium", 12); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetJustifyH("LEFT")
   c.time = x:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); c.time:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
   c.bar = x:CreateTexture(nil, "OVERLAY"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 5)
-  c:RegisterForClicks("RightButtonUp")
-  c:SetScript("OnClick", function(self) ignore(self) end)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  -- (clic gauche : seulement pour un buff à demander ; les sorts et les objets passent par le bouton sécurisé posé dessus)
+  c:SetScript("OnClick", function(self, btn) if btn == "LeftButton" then if self.e and self.e.ask then askFor(self) end else ignore(self) end end)
   -- « Zz » : au-dessus du bouton sécurisé posé sur la carte (strate plus haute), jamais protégé lui-même
   c.zz = CreateFrame("Button", nil, c); c.zz:SetSize(18, 14); c.zz:SetPoint("TOPRIGHT", -3, -3); c.zz:SetFrameStrata("DIALOG")
   c.zz.t = c.zz:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.zz.t:SetPoint("CENTER"); c.zz.t:SetText("Zz")
@@ -662,7 +782,30 @@ function check()
         end
       end
     end
-    table.sort(due, function(a, b) return a.left < b.left end)
+    -- Buffs des autres joueurs : seulement en groupe, et seulement ceux qui manquent
+    do
+      local want = askWanted(place, tree, warnOf)
+      local function missing(e)
+        local wait = busy[e.key] and busy[e.key] - now() or 0
+        if wait > 0 then nextIn = math.min(nextIn or math.huge, wait) return nil end
+        local left = remaining(e, map, blind)
+        if left then snoozed[e.key] = nil return false end
+        if blind and not gone[e.key] then return nil end -- (noms cachés et jamais vu absent : on ne sait pas, donc rien)
+        return not snoozed[e.key]
+      end
+      for _, e in ipairs(want) do if missing(e) then due[#due + 1] = { e = e, left = 0, ask = true } end end
+      if want.bless then
+        local have, lack = 0, {}
+        for _, e in ipairs(want.bless) do
+          local m = missing(e)
+          if m == false then have = have + 1 elseif m then lack[#lack + 1] = e end
+        end
+        local need = math.min(want.paladins or 0, #want.bless) - have
+        for i = 1, math.min(need, #lack) do due[#due + 1] = { e = lack[i], left = 0, ask = true } end
+      end
+    end
+    -- (les tiens d'abord, ceux à demander ensuite)
+    table.sort(due, function(a, b) if (a.ask or false) ~= (b.ask or false) then return not a.ask end return a.left < b.left end)
     -- (dehors, juste après un combat : un dernier regard à la fin de ces six secondes, pour ranger)
     if not inside() and not fighting and calm() then nextIn = math.min(nextIn or math.huge, math.max(0, AFTER - (now() - ended))) end
     -- En combat, une carte dont le bouton est prêt reste à sa place ; les autres prennent les places libres
@@ -691,7 +834,7 @@ function check()
     if d then
       c = c or newCard(i)
       local id, name
-      if d.test then name = "Exemple de buff" elseif d.e.cast then id, name = castOf(d.e) elseif d.e.item then name = itemName(d.e.item.id) else name = d.e.label end
+      if d.test then name = "Exemple de buff" elseif d.e.ask then id, name = d.e.ids[1], spellName(d.e.ids[1]) elseif d.e.cast then id, name = castOf(d.e) elseif d.e.item then name = itemName(d.e.item.id) else name = d.e.label end
       c.e, c.exp, c.dur, c.label = d.e or false, d.left > 0 and now() + d.left or false, d.dur or false, name
       c.icon:SetTexture(d.e and d.e.item and C_Item.GetItemIconByID(d.e.item.id) or id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (d.e and d.e.icon or "Spell_Holy_WordFortitude"))
       c.name:SetText(name or "")
@@ -784,13 +927,13 @@ ev:SetScript("OnEvent", function(_, event, unit, guid, spell)
   end
   soon()
 end)
-ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst", "buffSnooze" }, function(on)
+ns.ConfortWhen({ "buffReminder", "buffAsk", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst", "buffSnooze" }, function(on)
   active = on
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD",
       "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED",
-      "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end -- (spé changée : rappels pour celle-ci)
+      "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "GROUP_ROSTER_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end -- (spé changée : rappels pour celle-ci)
     for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   end
   for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
@@ -820,12 +963,32 @@ local function choiceRows()
       for i, x in ipairs(e.list) do out[#out + 1] = { e = e, x = x, first = i == 1 } end
     else out[#out + 1] = { e = e, first = true } end
   end
+  if ns:ConfortOn("buffAsk") then for _, e in ipairs(askEntries()) do out[#out + 1] = { e = e, first = true } end end
   return out
 end
 function drawChoice()
   choice:List(choiceRows(), function(r, row)
     local e, x = row.e, row.x
     local warn = row.first and warnOf(e) or nil
+    if e.ask then
+      -- Un buff à demander : coché ou non, où et pour quelle spé ; une bénédiction peut être la préférée
+      local sid = e.ids[1]
+      local first = ns.ConfortChar().buffAskFirst == e.key
+      local class = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[e.ask] or e.ask
+      r:Fill(row, { check = warn ~= nil, icon = ns:SpellIcon(sid), name = spellName(sid) or "?", link = "spell:" .. sid,
+        info = ns.FrEn("À demander : ", "To ask for: ") .. tostring(class),
+        tip = "Une carte en donjon et en raid quand il manque et qu'un joueur du groupe peut le lancer. Un clic lui écrit.",
+        button = warn and e.bless and (first and ns.FrEn("Préférée", "Favourite") or ns.FrEn("En second", "Second")) or nil,
+        button2 = warn and filterText(e.key) or nil, tip2 = "Où et pour quelle spé te prévenir",
+        act2 = function(_, anchor) ns:ChooseBuffFilter(e.key, anchor) end,
+        act = function() ns.ConfortChar().buffAskFirst = not first and e.key or nil; drawChoice(); soon() end,
+        click = function()
+          list()[e.key] = not warn and 60 or false
+          snoozed[e.key], busy[e.key] = nil, nil
+          drawChoice(); soon()
+        end })
+      return
+    end
     local id, name = castOf(e)
     if x then name = (e.weapon and ns.Tr(e.weapon == 17 and "Arme secondaire" or "Arme principale") .. ns.FrEn(" : ", ": ") or "") .. itemName(x.c.id) end
     r:Fill(row, { check = warn ~= nil, icon = x and C_Item.GetItemIconByID(x.c.id) or id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"), name = name or e.label,
@@ -853,7 +1016,7 @@ function drawChoice()
 end
 -- Liste des lieux et des spés d'un buff : un clic coche ou décoche, la liste reste ouverte
 function ns:ChooseBuffFilter(key, anchor)
-  local w, s = num(filters("buffWhere")[key]) or ALL_PLACES, num(filters("buffSpecs")[key]) or ALL_SPECS
+  local w, s = num(filters("buffWhere")[key]) or allPlaces(key), num(filters("buffSpecs")[key]) or ALL_SPECS
   local entries = { { header = ns.Tr("Où te prévenir") } }
   for _, p in ipairs(PLACES) do entries[#entries + 1] = { "w" .. p[1], ns.Tr(p[2]), on = has(w, p[1]) } end
   local names, class = specNames()
