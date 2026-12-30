@@ -33,19 +33,20 @@ local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftBu
 local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b:IsShown() then n = n + 1 end end return n end
 
 -- 1) Neuf onglets (Familiers : chasseur), et les pages de chacun
-local TABS = "Accueil Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde Guilde"
+local TABS = "Accueil Personnage Équipement Familiers Métiers HV Donjons JcJ Monde Guilde"
 check("dix onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
-  { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "bags", "ah", "chars" } },
-  { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
-  { "bis", "Ma spé", { "bis" } }, -- (30/12/2026 : classes et spés en haut de la page, plus dans cette colonne)
+  -- (30/12/2026 : ce que le personnage accumule est chez lui — harmonisations, livres, montures, caisses, réaux ; l'HV a son onglet)
+  { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage Harmonisations | Livres Montures et mascottes Caisses Réaux de Terremine | Sacs et banque | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "attune", "books", "collection", "crates", "reals", "bags", "chars" } },
+  { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | BiS Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "bis", "upgrades", "wish", "lookup", "transmog" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices Caisses",
-    { "craftsum", "recipes", "learn", "plan", "find", "shop", "cost", "crates" } },
-  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Monstres à marquer | Réaux de Terremine Vitesse des donjons", { "instances", "saves", "attune", "skull", "reals", "g:speed" } },
+  { "crafts", "Vue d'ensemble Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices", -- (30/12/2026 : chaque métier en ligne principale, plus de ligne « Recettes »)
+    { "craftsum", "learn", "plan", "find", "shop", "cost" } },
+  { "auction", "Hôtel des ventes", { "ah" } },
+  { "dungeons", "Donjons et raids Raids de la semaine Monstres à marquer | Vitesse des donjons", { "instances", "saves", "skull", "g:speed" } },
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
-  { "world", "Rares et coffres Livres Montures et mascottes", { "rares", "books", "collection" } },
+  { "world", "Rares et coffres", { "rares" } },
   { "guild", "Vue d'ensemble Membres Carte Ma fiche | Prochains raids Accès aux raids Équipement | Banque Artisans | Hauts faits",
     { "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
@@ -79,7 +80,7 @@ for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 10 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 12, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 13, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
@@ -92,14 +93,14 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 12 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 13 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
 
 -- 4) Anciennes adresses (commandes, liens) : toujours bonnes
 ns:ShowHub("progress"); check("« Progression » : l'accueil, avec l'évolution", hub.page == "home" and lit() == "home")
-ns:ShowHub("recipes"); check("« recettes »", hub.page == "profs" and (hub.profTab or "book") == "book" and lit() == "recipes")
+ns:ShowHub("recipes"); check("« recettes » : toutes les recettes, sans ligne à elles à gauche", hub.page == "profs" and (hub.profTab or "book") == "book" and not hub.navButtons.recipes._shown)
 ns:ShowHub("shop"); check("« Liste de courses »", hub.page == "profs" and hub.profTab == "list" and lit() == "shop")
 hub.profTab = "unknown"; ns:ShowHub("profs")
 check("ancienne vue des métiers inconnue : les recettes", lit() == "recipes" and hub.craftView.mid:IsShown())
@@ -124,7 +125,7 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | BiS | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
@@ -201,7 +202,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Personnage Équipement Familiers Métiers HV Donjons JcJ Monde" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass
@@ -225,7 +226,7 @@ do
   ns.ConfortRow("navOrderPerso").run(CreateFrame("Button"))
   check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "char" and #menu.e == 10, #menu.e)
   menu.pick("guild")
-  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde", tabs())
+  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Personnage Équipement Familiers Métiers HV Donjons JcJ Monde", tabs())
   menu.pick("crafts")
   check("puis Métiers ; la liste reste ouverte, dans le nouvel ordre", tabs():find("^Accueil Métiers Guilde") and menu.e[2][1] == "crafts", tabs())
   menu.pick("_reset")
@@ -244,7 +245,7 @@ hub.navButtons.recipes._scripts.OnLeave(hub.navButtons.recipes)
 if ns._HubPadButton then
   ns:SetConfort("hubPad", true); C_GamePad = { IsEnabled = function() return true end }
   ns:ShowHub("gear"); ns._HubPadButton("PADRTRIGGER"); check("manette : page suivante", hub.page == "enchants", hub.page)
-  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "bis", onTab())
+  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "pets", onTab())
   ns:SetConfort("hubPad", false)
 end
 

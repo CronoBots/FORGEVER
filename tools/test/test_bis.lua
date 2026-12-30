@@ -137,7 +137,8 @@ check("dessous : les spés de la classe ouverte, la tienne allumée et marquée"
 check("les listes en onglets, « Avant raid » allumée", shownOf(V.lists) == #ns.BIS_LISTS and listBtn("pre").on and not listBtn("raid").on and clean(listBtn("raid").t._text) == "Avec le raid")
 check("la colonne de gauche ne porte plus les classes", #ns._BisNavLines() == 0 and hub.navButtons["bis:HUNTER"] == nil)
 check("plus de liste de lignes dessous : le mannequin prend la place", not hub.scroll._shown)
-check("onglet BiS en haut, à lui seul", (function() for _, t in ipairs(hub.tabRow) do if t.subject[1] == "bis" and #t.subject[4] == 1 then return true end end end)() == true)
+-- (30/12/2026, « il faut mettre bis dans équipement ») une page de l'onglet Équipement, plus d'onglet à elle
+check("BiS : une page de l'onglet Équipement", hub.subject[1] == "gear" and hub.navButtons.bis ~= nil and hub.navButtons.bis._shown and (function() for _, t in ipairs(hub.tabRow) do if t.subject[1] == "bis" then return false end end return true end)())
 -- Clic sur une autre classe : sa spé par défaut
 classBtn("WARRIOR")._scripts.OnClick(classBtn("WARRIOR")); RunTimers()
 check("clic sur Guerrier : sa spé par défaut, ses spés dessous", S.class == "WARRIOR" and S.key == ns.CLASSES.WARRIOR.default and classBtn("WARRIOR").on and not classBtn("HUNTER").on and classBtn("HUNTER").mine and specBtn("WARRIOR_ARMS") ~= nil, S.key)

@@ -39,3 +39,4 @@
 - **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar.
 - **Your PvP rank points as a bar.** A thin bar on screen, like a reputation bar. Hover it: it tells you how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankBar -->
 - **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games.
+- **Menu rearranged.** BiS is a page of Gear. The auction house has its own tab. What your character collects is under Character: attunements, books, mounts, crates, reals. Under Professions, each profession has its own line.

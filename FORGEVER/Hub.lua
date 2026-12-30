@@ -147,16 +147,20 @@ ns._SUBJECTS = { perso = {
   -- De gauche à droite : toi (personnage, équipement, listes, familier), ce que tu fais (métiers, donjons, JcJ, monde),
   -- puis ta guilde. Plus d'onglet Progression : ses pages sont chez le personnage, dans les donjons ou dans le monde.
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
-  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "cquests", "-", "reps", "achievements", "heritage", "-", "bags", "ah", "-", "chars" } },
-  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
-  -- (24/12/2026 : les listes de toutes les classes, un onglet à elles — module FORGEVER_Bis)
-  { "bis", "BiS", "INV_Misc_Gem_Variety_01", { "bis" } },
+  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "cquests", "-", "reps", "achievements", "heritage", "attune", "-", "books", "collection", "crates", "reals", "-", "bags", "-", "chars" } },
+  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "bis", "upgrades", "wish", "lookup", "-", "transmog" } },
+  -- (30/12/2026, « il faut mettre bis dans équipement », « livre et monture dans personnage », « HV avoir son onglet à
+  -- part », « tout ce qui est propre au personnage (réputation, caisse, monnaie, livre etc.) doit être dans personnage
+  -- (l'évolution de celui-ci) » : BiS est une page d'Équipement — il avait son onglet depuis le 24/12/2026 —, l'hôtel des
+  -- ventes a son onglet ; ce que le personnage accumule (réputations, hauts faits, harmonisations, livres, montures,
+  -- caisses, réaux) est chez lui)
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "learn", "plan", "-", "find", "shop", "cost", "crates" } },
-  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "skull", "-", "reals", "g:speed" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "learn", "plan", "-", "find", "shop", "cost" } },
+  { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
+  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "skull", "-", "g:speed" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
-  { "world", "Monde", "INV_Misc_Map_01", { "rares", "books", "collection" } },
+  { "world", "Monde", "INV_Misc_Map_01", { "rares" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:map", "g:me", "-", "g:events", "g:att", "g:gear", "-", "g:bank", "g:artisans", "-", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
@@ -3709,19 +3713,22 @@ function HX.fillNav(f)
     local b = f.navButtons[k]
     if k == "-" then addSep()
     elseif b then
-      b:Show(); bar.row[#bar.row + 1] = { b = b }
-      -- Ensembles : leurs origines, en retrait ; Recettes : les métiers
-      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines or k == "bis" and ns._BisNavLines
+      -- (30/12/2026, « tous les métiers en titre principal de la liste (pas de sous-titre de recette) ») Recettes : pas de
+      -- ligne à elle, chaque métier est une ligne principale
+      local flat = k == "recipes" and ns._CraftLines ~= nil
+      if flat then b:Hide() else b:Show(); bar.row[#bar.row + 1] = { b = b } end
+      -- Ensembles : leurs origines, en retrait
+      local parts = k == "sets" and ns._SetGroups or k == "recipes" and ns._CraftLines or k == "pets" and ns._PetLines
         or k == "pvp" and ns._PvpLines or k == "pvpshop" and ns._ShopLines
       if parts then
-        local own = k == "pets" or k == "bis" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
-        if own then b.navName = k == "bis" and "Ma spé" or "Vue d'ensemble" end
+        local own = k == "pets" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
+        if own then b.navName = "Vue d'ensemble" end
         for _, g in ipairs(parts()) do
           if own and g.cut then addSep() end
           if (own or g.solo) and g.on then b.subOn = true end -- (solo : seule la vue ouverte s'allume, pas sa page)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
-          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not own or g.child or false, true; bar.buttons[key] = c end
+          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = g.click }); c.child, c.part = not (own or flat) or g.child or false, true; bar.buttons[key] = c end
           c.fullName = g.full or false -- (nom entier, montré au survol quand la ligne l'abrège ou le coupe)
           c.active = g.on; c:Show(); f.navButtons[key] = c
           bar.kids[#bar.kids + 1] = key; bar.row[#bar.row + 1] = { b = c }
