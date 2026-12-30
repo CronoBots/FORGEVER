@@ -142,7 +142,8 @@ do
   for _, v in ipairs({ { "upgrades", "upgrades", "*Par emplacement Mes 3 meilleures Ensemble complet À venir" }, { "best3", "upgrades", "Par emplacement *Mes 3 meilleures Ensemble complet À venir" }, { "upcoming", "upgrades", "Par emplacement Mes 3 meilleures Ensemble complet *À venir" },
     { "learn", "learn", "*Recettes Maîtres Faveur des marchands Campement" }, { "masters", "learn", "Recettes *Maîtres Faveur des marchands Campement" }, { "favor", "learn", "Recettes Maîtres *Faveur des marchands Campement" },
     { "camp", "learn", "Recettes Maîtres Faveur des marchands *Campement" }, { "g:members", "g:members", "*Portraits Liste Aperçu 3D Gestion" }, { "g:showcase", "g:members", "Portraits Liste *Aperçu 3D Gestion" },
-    { "g:events", "g:events", "*Sorties Disponibilités" }, { "g:avail", "g:events", "Sorties *Disponibilités" } }) do
+    { "g:events", "g:events", "*Sorties Disponibilités Comptes rendus" }, { "g:avail", "g:events", "Sorties *Disponibilités Comptes rendus" },
+    { "g:report", "g:events", "Sorties Disponibilités *Comptes rendus" } }) do
     ns:ShowHub(v[1]); check(v[1] .. " : la ligne " .. v[2] .. " allumée, son choix aussi", lit() == v[2] and views() == v[3], lit() .. " · " .. views())
   end
   ns:ShowHub("gear"); check("page seule : pas de « Voir »", views() == "")

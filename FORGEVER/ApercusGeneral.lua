@@ -389,3 +389,13 @@ P("guildEventRemind", function()
   return { kind = "msg", lines = { L("Cœur du Magma : départ dans 15 min.", "Molten Core: starting in 15 min.") },
     caption = L("Une seule fois par sortie, avec un son. Rien dans la discussion.", "Once per event, with a sound. Nothing in the chat.") }
 end)
+
+-- FORGEVER_Guilde/CompteRendu.lua : la page « Comptes rendus » (Guilde › Raids)
+P("raidReport", function()
+  local function row(icon, name) return { icon = I .. icon, text = name } end
+  return { kind = "list", title = L("Cœur du Magma · sam. 21:00 à 23:40", "Molten Core · Sat. 21:00 to 23:40"), rows = {
+    row("INV_Misc_Head_Dragon_01", L("21:05  Lucifron, vaincu en 2 min 14", "21:05  Lucifron, defeated in 2 min 14")),
+    row("Ability_Rogue_FeignDeath", L("23:32  Ragnaros, non vaincu · 2 essais", "23:32  Ragnaros, not defeated · 2 tries")),
+    row("INV_Boots_Cloth_05", L("Bottes d'arcaniste : Thrallia", "Arcanist Boots: Thrallia")),
+    row("Achievement_Character_Orc_Male", L("Présence : 38 joueurs, 34 à tous les combats", "Attendance: 38 players, 34 at every fight")) } }
+end)

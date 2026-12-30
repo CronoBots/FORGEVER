@@ -20,7 +20,7 @@ local NEIGHBOURS = {
   -- (keys : ses réglages repris à l'import sans porter « ofa », ImportOneForAll.lua)
   { dir = "OneForAll", ofa = true, keys = { "autoRepair", "sellJunk", "ahTab", "tooltipBis", "lootToast", "cdAlert", "tooltip", "bagArrows", "questReward", "setArrows",
     "dungeonWindow", "mapPins", "mapShare" } },
-  { dir = "EasyWoW", keys = { "talentPlanNext", "ahOutbid", "questGroupTip", "homeNow", "arrow", "guildEventRemind" } },
+  { dir = "EasyWoW", keys = { "talentPlanNext", "ahOutbid", "questGroupTip", "homeNow", "arrow", "guildEventRemind", "raidReport" } },
   { dir = "Polestar", keys = { "arrow", "questDropTip", "questLeftTip", "questMarks", "autoSummon", "autoRes", "autoRelease", "breathAlert", "questItem" } },
   { dir = "Questie", keys = QUEST },
   { dir = "Leatrix_Plus", keys = { "autoAccept", "autoTurnIn", "autoRepair", "sellJunk", "autoRes", "autoRelease", "autoSummon", "inviteOn", "keywordOn", "duelOn",

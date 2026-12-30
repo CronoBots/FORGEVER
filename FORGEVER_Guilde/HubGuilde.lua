@@ -2660,6 +2660,7 @@ PAGE_FUNCS.guild = function()
       toolButton(x + 3, "›", 30, function() hub.availWeek = math.min(ns.AVAIL_WEEKS - 1, off + 1); ns:ShowHub("guild") end):SetUsable(off < ns.AVAIL_WEEKS - 1)
     elseif hub.gEvView == "plan" and ns._RaidPlan then ns._RaidPlan.tools(x) -- (SoireeRaid.lua)
     elseif hub.gEvView == "res" and ns._RaidRes then ns._RaidRes.tools(x) -- (Reservations.lua)
+    elseif hub.gEvView == "report" and ns._RaidReport and ns._RaidReport.tools then ns._RaidReport.tools(x) -- (CompteRendu.lua)
     else
       if ns._RaidRes and ns._RaidRes.any() then
         x = x + 1
@@ -2769,7 +2770,8 @@ PAGE_FUNCS.guild = function()
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
   local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail or GUILD_TABS[tab]
   if tab == "events" and hub.gEvView == "plan" and ns._RaidPlan then fn = ns._RaidPlan.list
-  elseif tab == "events" and hub.gEvView == "res" and ns._RaidRes then fn = ns._RaidRes.list end
+  elseif tab == "events" and hub.gEvView == "res" and ns._RaidRes then fn = ns._RaidRes.list
+  elseif tab == "events" and hub.gEvView == "report" and ns._RaidReport and ns._RaidReport.list then fn = ns._RaidReport.list end
   local list, empty = fn()
   if empty ~= "BOARD" then showRows(list or {}, empty) end
 end
