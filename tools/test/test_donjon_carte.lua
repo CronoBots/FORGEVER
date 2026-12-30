@@ -53,6 +53,8 @@ check("images et masques présents dans l'addon", #lost == 0 and next(files) ~= 
 ns:ShowHub("instances")
 local hub = WFOHubFrame
 local function tab(label) for _, b in ipairs(hub.tools or {}) do if b:IsShown() and b.label and tostring(b.label:GetText()):find(label, 1, true) == 1 then return b end end end
+-- (ce donjon a un trajet, test_donjon_trajet.lua : éteint ici, le plan montre les numéros d'ordre des boss)
+ns.db.instMap = { route = false }
 hub.instSel, hub.instTab, hub.instBoss = 9020172, "map", false; ns:ShowHub("instances")
 local m = hub.instView.carte
 local function shown() local t = {} for _, p in ipairs(m.pins) do if p:IsShown() and p.npc then t[p.npc] = p end end return t end
@@ -77,14 +79,14 @@ check("clic sur un boss : sa page de butin", hub.instTab == "boss" and hub.instB
 check("la carte n'est plus derrière", not m:IsShown())
 -- (28/12/2026, « la carte du donjon avec un maximum d'infos et d'options ») numéros d'ordre, réglages du plan, infobulle
 -- plus complète, boss survolé en 3D
-hub.instSel, hub.instTab, hub.instBoss = 9020172, "map", false; ns.db.instMap = nil; ns:ShowHub("instances")
+hub.instSel, hub.instTab, hub.instBoss = 9020172, "map", false; ns.db.instMap = { route = false }; ns:ShowHub("instances")
 pins = shown()
 local ranks, seen, okRank = {}, {}, true
 for _, p in pairs(pins) do ranks[#ranks + 1] = p.rank; if seen[p.rank] or p.rank < 1 or not p.num._shown or tostring(p.num._text) ~= tostring(p.rank) then okRank = false end; seen[p.rank] = true end
 check("chaque boss porte son numéro d'ordre, tous différents", okRank and #ranks >= 5, #ranks)
 local function chip(k) for _, c in ipairs(m.chips) do if c.key == k then return c end end end
 check("trois réglages : noms et ordre allumés, « pour moi » éteint", #m.chips == 4 and chip("names").active and chip("order").active and not chip("mine").active)
-check("donjon sans trajet relevé : ni réglage « Trajet », ni barre d'étape", not chip("route"):IsShown() and not m.bar:IsShown() and m.route == false)
+check("« Trajet » éteint : pas de barre d'étape", chip("route"):IsShown() and not chip("route").active and not m.bar:IsShown() and m.route == false)
 chip("order")._scripts.OnClick(chip("order"))
 check("« Ordre » éteint : plus de numéros, gardé pour le compte", ns.db.instMap.order == false and not pins[10440].num._shown and not chip("order").active)
 chip("names")._scripts.OnClick(chip("names"))

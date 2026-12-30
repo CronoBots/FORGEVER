@@ -480,8 +480,8 @@ end
 function ns._InstMapKill(npc)
   local m = hub and hub.instView and hub.instView.carte
   if not (m and m:IsVisible()) then return end
-  for _, p in ipairs(m.pins) do if p:IsShown() and p.npc == npc then p.killed = true; p.dead:Show() end end
   -- (le trajet avance : l'étape qui suit ce boss devient l'étape en cours)
   if m.route and m.again then m.again() end
+  for _, p in ipairs(m.pins) do if p:IsShown() and p.npc == npc then p.killed = true; p.dead:Show() end end
 end
 end)

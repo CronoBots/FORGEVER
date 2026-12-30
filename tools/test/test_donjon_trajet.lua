@@ -18,14 +18,14 @@ for zid, steps in pairs(ns.DUNGEON_STEPS) do
     local where = zid .. "#" .. i
     local anchor = s.before or s.after
     if (s.before and s.after) or not anchor then bad[#bad + 1] = where .. " : before ou after, un seul" end
-    if anchor and not (has[anchor] and path[anchor]) then bad[#bad + 1] = where .. " : boss " .. tostring(anchor) .. " absent de la fiche ou du trajet" end
+    if anchor and not (has[anchor] and (path[anchor] or not ns.BOSS_PATH[zid])) then bad[#bad + 1] = where .. " : boss " .. tostring(anchor) .. " absent de la fiche ou du trajet" end
     if not ns.DUNGEON_STEP_KINDS[s.kind] then bad[#bad + 1] = where .. " : sorte inconnue" end
     if plan and not (s.x >= plan.b[1] and s.x <= plan.b[3] and s.y >= plan.b[2] and s.y <= plan.b[4]) then bad[#bad + 1] = where .. " : hors du plan" end
     for _, k in ipairs({ "fr", "en", "dfr", "den" }) do if type(s[k]) ~= "string" or s[k] == "" then bad[#bad + 1] = where .. " : texte " .. k end end
     if s.item and not (ns.ITEM_NAMES_ALL and true or true) then bad[#bad + 1] = where end
   end
 end
-check("trois donjons, chaque passage ancré, placé et écrit en deux langues", count == 13 and #bad == 0, count .. " · " .. table.concat(bad, " ; "))
+check("quinze donjons, chaque passage ancré, placé et écrit en deux langues", count == 33 and #bad == 0, count .. " · " .. table.concat(bad, " ; "))
 -- Aucun autre addon cité dans ce que lit le joueur
 local named = false
 for _, steps in pairs(ns.DUNGEON_STEPS) do for _, s in ipairs(steps) do
@@ -51,7 +51,7 @@ check("Zul'Farrak : la porte du chef après le sergent Bly, juste avant le chef"
 local ul = ns.DungeonRoute(1337, bossesOf(1337))
 local iKeep, iArch, iVault = at(ul, function(r) return r.boss == 4857 end), at(ul, function(r) return r.boss == 2748 end), at(ul, function(r) return r.step and r.step.en == "The vault" end)
 check("Uldaman : les gardiens de pierre avant Archaedas, la chambre forte après", iKeep and iArch and iKeep < iArch and iVault == iArch + 1, tostring(iKeep) .. " " .. tostring(iArch))
-check("donjon sans trajet relevé : rien", ns.DungeonRoute(2057, bossesOf(2057)) == nil and not ns.DungeonHasRoute(2057) and ns.DungeonHasRoute(1581))
+check("donjon sans trajet relevé : rien", ns.DungeonRoute(721, bossesOf(721)) == nil and not ns.DungeonHasRoute(721) and ns.DungeonHasRoute(1581))
 -- Un passage dont le boss n'est pas dans la liste n'est pas montré
 local few = {}
 for _, g in ipairs(dm) do if g.npc ~= 1763 then few[#few + 1] = g end end
@@ -124,6 +124,6 @@ ns.LANG = "en"; ns.RouteStep(1581, route, ns._DungeonKilled, nil, iRhahk + 1); m
 check("en anglais : la barre et le passage", tostring(m.bar.title._text):find("Step " .. (iRhahk + 1) .. " / " .. #route .. " · Factory door", 1, true) ~= nil and step["Factory door"].title == "Factory door", m.bar.title._text)
 ns.LANG = "fr"
 -- Un donjon sans trajet après un donjon qui en a : la barre et le trait s'en vont
-hub.instSel = 9020172; ns:ShowHub("instances")
+hub.instSel = 721; ns:ShowHub("instances")
 check("donjon sans trajet : plus de barre ni de trait", not m.bar:IsShown() and not (m.line and m.line:IsShown()) and not chip("route"):IsShown())
 print(fails == 0 and "DONJON ÉTAPE PAR ÉTAPE OK" or ("ÉCHEC : " .. fails))
