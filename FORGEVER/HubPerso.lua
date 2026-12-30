@@ -2555,6 +2555,29 @@ local function charDetailRows(list, v, tasks)
       sub = ns.isNum(inv.bankFree) and string.format(ns.FrEn("%d à la banque", "%d in the bank"), inv.bankFree) or string.format(ns.FrEn("sur %d", "out of %d"), inv.size), part = (inv.size - inv.free) / inv.size,
       onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
   end
+  -- Temps de jeu, et ce que valent ses sacs et sa banque (Persos.lua ; coupé : Réglages › Général › Tes personnages)
+  if ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth") then
+    local w = inv and ns.CharWealth and ns.CharWealth(v.key)
+    if w and w.total > 0 then
+      local first = w.top[1]
+      local function itemLine(x)
+        local okN, nm = pcall(ns.ItemLinkOrName, ns, x.id)
+        return (okN and ns.isStr(nm) and nm or ("#" .. x.id)) .. (x.count > 1 and (" ×" .. x.count) or "")
+      end
+      local tips = { ns.FrEn("Au prix habituel de l'hôtel des ventes quand il est connu, sinon au prix du marchand.", "At the usual auction house price when known, otherwise at the vendor price."),
+        " ", ns.FrEn("Les plus chers :", "Most valuable:") }
+      for _, x in ipairs(w.top) do tips[#tips + 1] = itemLine(x) .. "  ·  " .. ns.MoneyShort(x.value) .. (x.ah and "" or ns.FrEn(" (marchand)", " (vendor)")) end
+      tile({ key = "cworth", title = ns.FrEn("Sacs et banque : ", "Bags and bank: ") .. ns.MoneyShort(w.total), icon = I .. "INV_Misc_Coin_01",
+        sub = first and (ns.FrEn("le plus cher : ", "most valuable: ") .. itemLine(first)) or nil, tileRight = first and ns.MoneyShort(first.value) or nil,
+        tipLines = tips, onClick = ns.PageOn("bags") and function() ns:ShowHub("bags") end or nil })
+    end
+    local total, lvl = ns.PlayedNow(m, v.me)
+    if total then
+      tile({ key = "cplayed", title = ns.FrEn("Temps de jeu : ", "Time played: ") .. ns.SpanText(total), icon = I .. "INV_Misc_PocketWatch_02",
+        sub = lvl and v.level < 60 and (ns.FrEn("dont ", "including ") .. ns.SpanText(lvl) .. ns.FrEn(" à ce niveau", " at this level")) or
+          (not v.me and ns.FrEn("à sa dernière connexion", "at their last login") or nil) })
+    end
+  end
   if not m then
     tile({ key = "cmore", title = ns.FrEn("Garder aussi le lieu et l'équipement", "Also keep location and gear"), icon = I .. "INV_Misc_Spyglass_02",
       sub = ns:ConfortOn("charDetail") and ns.Tr("Le détail arrive à sa prochaine connexion.") or ns.FrEn("Clique pour l'activer", "Click to turn it on"),

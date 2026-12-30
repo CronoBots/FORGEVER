@@ -7,6 +7,7 @@ local ADDON, ns = ...
 
 ns.ConfortDefine("general", "Tes personnages", {
   { key = "charDetail", label = "Détail de tes personnages", desc = "Lieu, repos, or, réputations et équipement de chacun, sur la page Persos.", def = false },
+  { key = "charWealth", parent = "charDetail", label = "Temps de jeu et valeur des sacs", desc = "Sur la fiche de chacun : le temps passé en jeu, ce que valent ses sacs et sa banque, et ses objets les plus chers.", def = true },
 })
 
 local function more(key)
@@ -46,6 +47,91 @@ function ns:SaveCharDetail()
   end
   m.reps = r
   m.t = time()
+end
+
+---------------------------------------------------------------------------
+-- Temps de jeu (30/12/2026) : demandé au jeu une fois par connexion, sans rien écrire dans la discussion (la réponse du
+-- jeu y est d'habitude affichée : les fenêtres de discussion ne l'écoutent pas le temps de notre demande). Une demande
+-- du joueur lui-même (/played) s'affiche comme toujours, et sa réponse est notée aussi.
+---------------------------------------------------------------------------
+local asking, muted = false, {}
+local function unmute()
+  for f in pairs(muted) do pcall(f.RegisterEvent, f, "TIME_PLAYED_MSG") end
+  muted = {}
+end
+function ns.AskPlayed()
+  if asking or type(RequestTimePlayed) ~= "function" then return false end
+  if not (ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth")) then return false end
+  asking = true
+  for i = 1, tonumber(NUM_CHAT_WINDOWS) or 10 do
+    local f = _G["ChatFrame" .. i]
+    if type(f) == "table" and type(f.IsEventRegistered) == "function" then
+      local ok, on = pcall(f.IsEventRegistered, f, "TIME_PLAYED_MSG")
+      if ok and on and pcall(f.UnregisterEvent, f, "TIME_PLAYED_MSG") then muted[f] = true end
+    end
+  end
+  if not pcall(RequestTimePlayed) then asking = false; unmute() return false end
+  -- (pas de réponse : la discussion écoute de nouveau, quoi qu'il arrive)
+  if C_Timer and C_Timer.After then C_Timer.After(10, function() if asking then asking = false; unmute() end end) end
+  return true
+end
+function ns._PlayedAnswer(total, level)
+  local mine = asking
+  if asking then
+    asking = false
+    -- (après la distribution de l'événement : les fenêtres de discussion ne reçoivent pas celui-ci)
+    if C_Timer and C_Timer.After then C_Timer.After(0, unmute) else unmute() end
+  end
+  if not (ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth")) then return mine end
+  if not (ns.isNum(total) and total >= 0) then return mine end
+  local m = more()
+  m.played, m.playedLvl, m.playedAt = math.floor(total), ns.isNum(level) and math.floor(level) or nil, time()
+  return mine
+end
+-- Temps de jeu d'une fiche : total et à ce niveau, en secondes. Toi, en ligne : le temps passé depuis la réponse compte.
+function ns.PlayedNow(m, me, now)
+  if not (type(m) == "table" and ns.isNum(m.played)) then return nil end
+  local add = me and ns.isNum(m.playedAt) and math.max(0, (now or time()) - m.playedAt) or 0
+  return m.played + add, ns.isNum(m.playedLvl) and (m.playedLvl + add) or nil
+end
+
+---------------------------------------------------------------------------
+-- Ce que valent ses sacs et sa banque : chaque objet au prix habituel de l'hôtel des ventes quand il est connu, sinon au
+-- prix du marchand. { total, n, top = { { id, count, each, value, ah } } (cinq au plus), ah = part comptée à l'HV }
+---------------------------------------------------------------------------
+local worthCache = {}
+function ns.CharWealth(key)
+  local inv = ns.db and type(ns.db.inv) == "table" and ns.db.inv[key or ns.charKey or ""]
+  if type(inv) ~= "table" then return nil end
+  local c = worthCache[key or ns.charKey]
+  local now = GetTime and GetTime() or 0
+  if c and c.gen == ns.gen and c.t0 == inv.t and now - c.at < 20 then return c.v end
+  local counts = {}
+  for _, t in ipairs({ inv.bags, inv.bank }) do
+    for id, n in pairs(type(t) == "table" and t or {}) do
+      if ns.isNum(id) and ns.isNum(n) and n > 0 then counts[id] = (counts[id] or 0) + n end
+    end
+  end
+  local v = { total = 0, n = 0, ah = 0, top = {} }
+  local all = {}
+  for id, n in pairs(counts) do
+    local okA, ahp = pcall(ns.AHValue, ns, id)
+    local each, ah = okA and ns.isNum(ahp) and ahp > 0 and ahp or nil, true
+    if not each then
+      local okV, sell = pcall(ns.VendorSellPrice, ns, id)
+      each, ah = okV and ns.isNum(sell) and sell > 0 and sell or nil, false
+    end
+    if each then
+      local value = math.floor(each * n + 0.5)
+      v.total, v.n = v.total + value, v.n + 1
+      if ah then v.ah = v.ah + value end
+      all[#all + 1] = { id = id, count = n, each = each, value = value, ah = ah }
+    end
+  end
+  table.sort(all, function(a, b) if a.value ~= b.value then return a.value > b.value end return a.id < b.id end)
+  for i = 1, math.min(5, #all) do v.top[i] = all[i] end
+  worthCache[key or ns.charKey] = { v = v, gen = ns.gen, t0 = inv.t, at = now }
+  return v
 end
 
 -- Repos estimé d'un personnage hors ligne : 5 % d'un niveau toutes les 8 heures à l'auberge (le quart ailleurs),
@@ -213,11 +299,15 @@ local f = CreateFrame("Frame")
 for _, fn in ipairs({ "Logout", "Quit", "ForceQuit" }) do
   if hooksecurefunc and type(_G[fn]) == "function" then hooksecurefunc(fn, function() save(true) end) end
 end
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE", "PLAYER_LOGOUT" }) do
+local askedPlayed = false
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE", "PLAYER_LOGOUT", "TIME_PLAYED_MSG" }) do
   pcall(f.RegisterEvent, f, e)
 end
-f:SetScript("OnEvent", function(_, e)
+f:SetScript("OnEvent", function(_, e, a1, a2)
+  if e == "TIME_PLAYED_MSG" then ns._PlayedAnswer(a1, a2) return end
   if e == "PLAYER_ENTERING_WORLD" then
+    -- (temps de jeu : une demande par connexion, un peu après le reste)
+    if not askedPlayed and C_Timer then C_Timer.After(8, function() if not askedPlayed then askedPlayed = ns.AskPlayed() end end) end
     -- Un personnage caché jusqu'à sa prochaine connexion revient
     local h = ns.db and ns.db.charsHidden
     if h and h[ns.charKey] == "login" then h[ns.charKey] = nil; if not next(h) then ns.db.charsHidden = nil end end
@@ -226,5 +316,11 @@ f:SetScript("OnEvent", function(_, e)
   elseif e == "PLAYER_LOGOUT" then
     local m = ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns.db.charMore and ns.db.charMore[ns.charKey]
     if m and m.t then m.t = time() end
+    -- (temps de jeu : ce qui s'est passé depuis la réponse du jeu est ajouté avant de partir)
+    if m and ns.isNum(m.played) and ns.isNum(m.playedAt) then
+      local add = math.max(0, time() - m.playedAt)
+      m.played, m.playedAt = m.played + add, time()
+      if ns.isNum(m.playedLvl) then m.playedLvl = m.playedLvl + add end
+    end
   else save(true) end
 end)

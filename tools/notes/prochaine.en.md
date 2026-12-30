@@ -24,3 +24,4 @@
 - **A more logical menu.** Every page sits where you look for it: reputations, achievements and class quests under Character, mobs to mark under Dungeons, and a new World tab for rares, books and mounts. Tabs go from you (character, gear) to what you do (professions, dungeons, PvP, world), then your guild.
 - **The mail letter no longer hides.** With the square minimap, the letter slipped behind the map. It now stays visible as long as there is something to pick up, battleground marks included. <!-- option: mailIconKeep -->
 - **Alterac is easier to read.** Capture timers wrap onto several rows instead of crossing the screen, soonest first. On the map, timers are smaller and no longer overlap. <!-- option: bgHelperBases -->
+- **A fuller character sheet.** On the My characters page: each one's time played, what their bags and bank are worth, and their most valuable items. <!-- option: charWealth -->
