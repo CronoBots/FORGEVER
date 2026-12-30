@@ -25,7 +25,8 @@ NAMES = {"de": "Deutsch", "es": "Español", "pt": "Português", "ru": "Русс�
 SKIP = re.compile(r"^(Locale.*|.*Data|QuestNames|UpdateNotes|NpcNamesFR)\.lua$")
 PAIR = re.compile(r'(?:ns\.FrEn|\bL)\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)')
 LIT = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
-SPEC = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?[sdifgxc]|%%")
+SPEC = re.compile(r"%[-+#0]*\d*(?:\.\d+)?[sdifgxc]|%%")  # (« 100 % de » n'est pas un format : pas d'espace)
+SUFFIX = re.compile(r"[a-zà-ÿ]%s")  # « prête%s » : le « s » du pluriel français, collé au mot
 CODES = [("couleur", re.compile(r"\|c[0-9a-fA-F]{8}")), ("fin de couleur", re.compile(r"\|r")), ("image", re.compile(r"\|T.*?\|t")),
          ("icône", re.compile(r"\|A.*?\|a")), ("retour |n", re.compile(r"\|n")), ("retour \\n", re.compile(r"\\n")), ("lien", re.compile(r"\|H.*?\|h"))]
 
@@ -92,6 +93,8 @@ def build():
 def problems(code, fr, tr, gloss):
     """Ce qui rend une traduction inacceptable ; liste vide si elle est bonne."""
     out = []
+    if SUFFIX.search(fr):
+        out.append("pluriel français collé au mot (%s) : ce texte ne se traduit pas entier, il reste en anglais")
     if SPEC.findall(fr) != SPEC.findall(tr):
         out.append("les %d / %s ne sont pas les mêmes, ou pas dans le même ordre")
     for name, rx in CODES:
