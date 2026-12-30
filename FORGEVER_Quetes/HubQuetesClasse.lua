@@ -122,6 +122,14 @@ local S = {}
 function ns.SetClassQuestClass(c) S.class = c; S.open = nil end
 ns._ClassQuestsView = S -- (tests)
 local function redraw() ns:ShowHub("cquests") end
+-- Alt + clic sur une quête : son adresse sur le web, à copier (comme Alt + clic sur un objet) ; sinon le clic ordinaire
+local LINK_TIP = "Alt + clic : son lien à copier"
+local function orLink(id, name, go)
+  return function()
+    if IsAltKeyDown and IsAltKeyDown() then ns:ShowWebLinks({ { "quest", id, title(id, name) } }, title(id, name)) return end
+    if go then go() end
+  end
+end
 local function goGiver(name, map, x, y)
   if not (map and x and x > 0) then return nil end
   return function()
@@ -178,7 +186,7 @@ local function milestoneRows(list, class, races, q)
           local who, where = person(i.giver), placeText(i.map, i.x, i.y)
           list[#list + 1] = { indent = 24, title = title(i.id, i.name), icon = "Interface\\GossipFrame\\AvailableQuestIcon", quality = 1,
             sub = (who or ns.Tr("donneur pas encore connu")) .. (where and (" · " .. where) or ""), right = state,
-            onClick = (not d) and goGiver(i.giver, i.map, i.x, i.y) or nil }
+            tip = LINK_TIP, onClick = orLink(i.id, i.name, (not d) and goGiver(i.giver, i.map, i.x, i.y) or nil) }
         end
       end
     end
@@ -222,7 +230,7 @@ local function specialRows(list, class, q)
             rows[#rows + 1] = { indent = 24, title = title(id, p[1] ~= "" and p[1] or nil), icon = "Interface\\GossipFrame\\AvailableQuestIcon", quality = 1,
               sub = table.concat(bits, " · "),
               right = d and ("|cff4dff66" .. ns.Tr("faite") .. "|r") or (onQuest(id) and ("|cffffd100" .. ns.Tr("en cours") .. "|r") or ns.Tr("à faire")),
-              onClick = (not d) and goGiver(giver, map, x, y) or nil }
+              tip = LINK_TIP, onClick = orLink(id, p[1] ~= "" and p[1] or nil, (not d) and goGiver(giver, map, x, y) or nil) }
           end
         end
       end

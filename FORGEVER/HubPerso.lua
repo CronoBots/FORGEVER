@@ -4480,6 +4480,16 @@ PAGE_FUNCS.instances = function()
         "Montre aussi les quêtes de classe des autres classes, dans « Pas pour ce personnage »"
       nextTool = nextTool + 1
     end
+    -- Liens (30/12/2026, demande lue chez des joueurs : « des liens pour les objets, les donjons… ») : l'adresse du
+    -- donjon, et celle du boss ou de la quête choisie, à copier. Une aile : la page de son donjon.
+    toolButton(nextTool, ns.FrEn("Liens", "Links"), 64, function()
+      local list = { { "zone", ns.WingParent(zid), ns.InstanceName(zid) } }
+      if hub.instTab == "quests" then
+        if ns.isNum(hub.instQuest) then list[#list + 1] = { "quest", hub.instQuest, ns.QuestTitle and ns.QuestTitle(hub.instQuest) or nil } end
+      elseif ns.isNum(hub.instBoss) and hub.instBoss > 0 then list[#list + 1] = { "npc", hub.instBoss, ns.NpcClientName and ns.NpcClientName(hub.instBoss) or nil } end
+      ns:ShowWebLinks(list, ns.InstanceName(zid))
+    end).tip = "L'adresse de ce donjon sur le web, et celle du boss ou de la quête choisie, à copier"
+    nextTool = nextTool + 1
     -- Clé de l'instance : survol pour savoir comment l'avoir, clic pour voir l'objet
     local keys = ns:DungeonKeys(zid)
     if #keys > 0 then

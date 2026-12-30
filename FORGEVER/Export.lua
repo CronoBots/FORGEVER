@@ -3,11 +3,46 @@ local ADDON, ns = ...
 -- Fenêtre de texte à copier (poids au format Pawn, liens vers les bases de données…)
 -- Liens vers les bases de données (le jeu ne peut pas ouvrir de navigateur : on les donne à copier)
 local exportFrame
+-- L'adresse Wowhead (partie Forever) d'un objet, d'une quête, d'un PNJ ou d'un donjon, dans la langue du joueur :
+-- français quand l'addon s'affiche en français, sinon la langue du jeu quand Wowhead l'a, sinon l'anglais.
+local KINDS = { item = true, quest = true, npc = true, zone = true, spell = true }
+local SITE_LANG = { frFR = "fr", deDE = "de", esES = "es", esMX = "es", ptBR = "pt", ptPT = "pt", ruRU = "ru" }
+function ns.WebLang()
+  if ns.LANG == "fr" then return "fr" end
+  local ok, loc = pcall(GetLocale)
+  local l = ok and SITE_LANG[loc or ""] or nil
+  return (l and l ~= "fr") and l or "en"
+end
+function ns.WebLink(kind, id)
+  id = tonumber(id)
+  if not (KINDS[kind or ""] and id and id > 0 and id == math.floor(id)) then return nil end
+  local lang = ns.WebLang()
+  return "https://www.wowhead.com/forever/" .. (lang ~= "en" and (lang .. "/") or "") .. kind .. "=" .. id
+end
+-- Plusieurs liens dans la fenêtre à copier : { { genre, numéro, nom } } ; chaque nom sur sa ligne, son adresse dessous
+function ns:ShowWebLinks(list, title)
+  local t = {}
+  for _, x in ipairs(list or {}) do
+    local url = ns.WebLink(x[1], x[2])
+    if url then
+      if ns.isStr(x[3]) and x[3] ~= "" then t[#t + 1] = x[3] end
+      t[#t + 1] = url
+      t[#t + 1] = ""
+    end
+  end
+  if #t == 0 then return false end
+  t[#t] = nil
+  self:ShowText(title or ns.FrEn("Liens", "Links"), "Ctrl+C pour copier, puis colle dans ton navigateur", table.concat(t, "\n"))
+  return true
+end
 function ns:ShowItemLinks(id)
   id = tonumber(id)
   if not id then return end
-  self:ShowText("Liens de l'objet " .. id, "Ctrl+C pour copier, puis colle dans ton navigateur",
-    "https://www.wowhead.com/forever/fr/item=" .. id .. "\nhttps://worldofwarcraft.judgehype.com/objet/" .. id .. "/")
+  local url = ns.WebLink("item", id)
+  if not url then return end
+  -- (JudgeHype : en français seulement)
+  self:ShowText(ns.FrEn("Liens de l'objet ", "Links for item ") .. id, "Ctrl+C pour copier, puis colle dans ton navigateur",
+    url .. (ns.WebLang() == "fr" and ("\nhttps://worldofwarcraft.judgehype.com/objet/" .. id .. "/") or ""))
 end
 
 function ns:ShowText(title, hintText, str)
