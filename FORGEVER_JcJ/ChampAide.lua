@@ -811,16 +811,21 @@ local function overlayRows(list)
     elseif x.k == "flag" then rows[#rows + 1] = { x[1], x[2], WHITE, x[3] } end
   end
   if eta then table.insert(rows, 1, { eta.brief, "", eta[3], WHITE, status = true }) end
-  -- (la base qui tombe le plus tôt d'abord ; à égalité, l'ordre du jeu)
+  -- (30/12/2026, « les tours etc. doivent être dans l'ordre du champ de bataille ») du nord au sud, comme sur la carte :
+  -- la même base est toujours au même endroit ; sans place connue : après, la base qui tombe le plus tôt d'abord
   local order = {}
   for i, x in ipairs(bases) do order[x] = i end
   table.sort(bases, function(a, b)
+    local ya, yb = num(a.y), num(b.y)
+    if ya and yb and ya ~= yb then return ya < yb end
+    if (ya ~= nil) ~= (yb ~= nil) then return ya ~= nil end
     local ea, eb = num(a.ends) or math.huge, num(b.ends) or math.huge
     if ea ~= eb then return ea < eb end
     return order[a] < order[b]
   end)
   return rows, bases
 end
+ns._BGOverlayRows = overlayRows -- (tests)
 local function myRows(list)
   local out, mine, more = {}, nil, nil
   local gains
@@ -972,6 +977,32 @@ local function chipIcon(tex, x)
   tex:SetTexture(POI_ICONS); tex:SetTexCoord(l, r, t, b); tex:Show()
   return true
 end
+-- Nom court d'une base quand son dessin est devant (30/12/2026, « pas besoin du nom complet ») : le dessin dit déjà tour,
+-- cimetière ou mine ; reste le nom du lieu (« Fortin de Gîtepierre » → « Gîtepierre », « Stonehearth Bunker » →
+-- « Stonehearth »). Le nom complet reste au survol.
+local KIND_FR = { "Cimetière", "Fortin", "Tour", "Mine", "Poste de secours", "Camp de secours", "Hutte de secours", "Hutte de guérison" }
+local KIND_EN = { "Graveyard", "Bunker", "Tower", "Mine", "Aid Station", "Relief Hut" }
+function ns.BGShortName(name)
+  if not str(name) then return name end
+  local out = name
+  for _, k in ipairs(KIND_FR) do
+    local rest = name:match("^" .. k .. "%s+(.+)$")
+    if rest then
+      out = rest:gsub("^de la%s+", ""):gsub("^de l['’]%s*", ""):gsub("^des%s+", ""):gsub("^du%s+", ""):gsub("^de%s+", ""):gsub("^d['’]%s*", "")
+      break
+    end
+  end
+  if out == name then
+    for _, k in ipairs(KIND_EN) do
+      local rest = name:match("^(.+)%s+" .. k .. "$")
+      if rest then out = rest break end
+    end
+  end
+  out = strtrim(out)
+  if #out < 3 then return name end
+  -- (première lettre en capitale : « l'Aile de glace » se lit « Aile de glace »)
+  return (out:gsub("^%l", string.upper))
+end
 -- Place des cases : l'Alliance à gauche du milieu, la Horde à droite (30/12/2026, « mettre Alliance à gauche et Horde à
 -- droite »), chaque camp sur la moitié des cases d'une ligne, la plus proche du milieu d'abord ; les bases sans camp connu
 -- dessous, centrées. sides : camp de chaque case, dans l'ordre ; rend { { x, line } } (x depuis le milieu) et le nombre de lignes.
@@ -1010,12 +1041,13 @@ local function fillChips(bases, bars)
     dress(b, bars)
     b.x = x
     b:EnableMouse(true)
-    b.t:SetText(x.short); b.t:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+    b.t:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
     b.c:SetText(x.time); b.c:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
     b.s:SetText(alliesText(x.allies) or ""); alliesColor(b.s, x)
     b.bar:SetColorTexture(x.col[1] * 0.7, x.col[2] * 0.7, x.col[3] * 0.7, 0.8)
     b.part = math.max(0, math.min(1, (x.ends - now()) / duration(game.map)))
     local drawn = chipIcon(b.icon, x)
+    b.t:SetText(drawn and ns.BGShortName(x.short) or x.short)
     b.t:ClearAllPoints(); b.t:SetPoint("LEFT", drawn and 24 or 7, 0)
     w = math.max(w, widthOf(b.t) + widthOf(b.c) + 26 + (drawn and 17 or 0))
   end
@@ -1339,7 +1371,7 @@ local function lines(t)
       local al = game.allies and n.x and (game.allies[n.id] or 0) or nil
       if al then who = who .. " · " .. alliesText(al) end
       out[#out + 1] = { n.name .. " " .. ns.Tr("attaquée") .. who, clock(left),
-        col, k = "base", short = n.name, time = clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id, atlas = n.atlas, tex = n.tex }
+        col, k = "base", short = n.name, time = clock(left), col = col, allies = al, side = n.side, ends = n.ends, id = n.id, atlas = n.atlas, tex = n.tex, y = n.y }
     end
   end
   if on("bgHelperFlags") then

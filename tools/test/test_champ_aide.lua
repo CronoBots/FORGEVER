@@ -109,6 +109,22 @@ do
   for i, x in ipairs(sp) do for j = i + 1, #sp do if sp[j][2] == x[2] and math.abs(sp[j][1] - x[1]) < 100 then seen[#seen + 1] = i .. "/" .. j end end end
   check("jamais deux cases l'une sur l'autre", #seen == 0, table.concat(seen, " "))
 end
+-- (30/12/2026, « pas besoin du nom complet ») le dessin dit le genre de base : reste le nom du lieu
+do
+  local S = ns.BGShortName
+  check("nom court : fortin, tour, cimetière, mine", S("Fortin de Gîtepierre") == "Gîtepierre" and S("Tour de la Halte") == "Halte" and S("Cimetière Foudrepique") == "Foudrepique" and S("Mine de Froide-dent") == "Froide-dent", S("Tour de la Halte"))
+  check("nom court : « de l' », côté gardé", S("Fortin de l'Aile de glace") == "Aile de glace" and S("Tour Loup-de-Givre occidentale") == "Loup-de-Givre occidentale" and S("Fortin nord de Dun Baldar") == "Nord de Dun Baldar", S("Fortin de l'Aile de glace"))
+  check("nom court en anglais", S("Stonehearth Bunker") == "Stonehearth" and S("Snowfall Graveyard") == "Snowfall" and S("West Frostwolf Tower") == "West Frostwolf")
+  check("nom sans genre connu, ou trop court : gardé", S("Forge") == "Forge" and S("Écurie") == "Écurie" and S("Tour A") == "Tour A" and S(nil) == nil)
+end
+-- (30/12/2026, « dans l'ordre du champ de bataille ») du nord au sud ; sans place connue : après, la plus proche de tomber d'abord
+do
+  local _, b = ns._BGOverlayRows({ { k = "base", short = "Sud", y = 0.8, ends = 10 }, { k = "base", short = "Sans place B", ends = 50 }, { k = "base", short = "Nord", y = 0.1, ends = 200 },
+    { k = "base", short = "Sans place A", ends = 20 }, { k = "base", short = "Milieu", y = 0.5, ends = 90 } })
+  local t = {}
+  for _, x in ipairs(b) do t[#t + 1] = x.short end
+  check("bases du nord au sud, celles sans place après", table.concat(t, ",") == "Nord,Milieu,Sud,Sans place A,Sans place B", table.concat(t, ","))
+end
 check("cases : quatre étroites par ligne, deux larges, une au moins", ns.BGChipsPerRow(110) == 4 and ns.BGChipsPerRow(180) == 4 and ns.BGChipsPerRow(300) == 2 and ns.BGChipsPerRow(245) == 3 and ns.BGChipsPerRow(900) == 1 and ns.BGChipsPerRow(nil) == 4)
 NOW = NOW + 20; H.draw()
 check("le temps descend", text():find("0:40", 1, true) ~= nil, text())
