@@ -20,7 +20,10 @@
 "ItemSet",
 "Resistances",
 "ChatChannels",
-"Languages"
+"Languages",
+"ItemSparse",
+"SpellName",
+"GameObjects"
 ],
 "termes": {
 "%d objets": {
@@ -40,6 +43,15 @@
 "mx": "+25 aguante",
 "pt": "+25 Vigor",
 "ru": "+25 к выносливости"
+},
+"Absent": {
+"table": "SpellName",
+"en": "Not There",
+"de": "Nicht dort",
+"es": "No está ahí",
+"mx": "No está ahí",
+"pt": "Não Está Lá",
+"ru": "Не там"
 },
 "Accepté": {
 "table": "GlobalStrings",
@@ -93,15 +105,6 @@
 "mx": "Agilidad",
 "pt": "Agilidade"
 },
-"Agrandir": {
-"table": "GlobalStrings",
-"en": "Expand",
-"de": "Erweitern",
-"es": "Ampliar",
-"mx": "Expandir",
-"pt": "Expandir",
-"ru": "Расширить"
-},
 "Ahn'Qiraj": {
 "table": "AreaTable",
 "en": "Ahn'Qiraj",
@@ -110,6 +113,24 @@
 "mx": "Ahn'Qiraj",
 "pt": "Ahn'Qiraj",
 "ru": "Ан'Кираж"
+},
+"Aiguillon": {
+"table": "ItemSparse",
+"en": "Thornblade",
+"de": "Dornenklinge",
+"es": "Espada espinada",
+"mx": "Espada espinada",
+"pt": "Lâmina Espinhosa",
+"ru": "Клинок-шип"
+},
+"Aiguillon d'Huhuran": {
+"table": "ItemSparse",
+"en": "Huhuran's Stinger",
+"de": "Huhurans Stachel",
+"es": "Aguijonero de Huhuran",
+"mx": "Aguijón de Huhuran",
+"pt": "Aguilhão de Huhuran",
+"ru": "Хабуранская оса"
 },
 "Ajouter": {
 "table": "GlobalStrings",
@@ -138,6 +159,14 @@
 "pt": "Aliança",
 "ru": "Альянс"
 },
+"Alterac": {
+"table": "GameObjects",
+"en": "Alterac City",
+"es": "Ciudad de Alterac",
+"mx": "Ciudad de Alterac",
+"pt": "Cidade de Alterac",
+"ru": "Альтерак"
+},
 "Amical": {
 "table": "GlobalStrings",
 "en": "Friendly",
@@ -152,6 +181,15 @@
 "es": "Amigos",
 "mx": "Amigos",
 "ru": "Друзья"
+},
+"Amulette drakefeu": {
+"table": "ItemSparse",
+"en": "Drakefire Amulet",
+"de": "Drachenfeueramulett",
+"es": "Amuleto Pirodraco",
+"mx": "Amuleto Pirodraco",
+"pt": "Amuleto da Chama Dracônica",
+"ru": "Амулет Пламени дракона"
 },
 "Améliorer": {
 "table": "GlobalStrings",
@@ -230,6 +268,24 @@
 "mx": "Aprendido",
 "pt": "Aprendido",
 "ru": "Изученные"
+},
+"Apprivoise une bête": {
+"table": "SpellName",
+"en": "Tame Beast",
+"de": "Wildtier zähmen",
+"es": "Domesticar bestia",
+"mx": "Domesticar bestia",
+"pt": "Domar Fera",
+"ru": "Приручение зверя"
+},
+"Appât": {
+"table": "ItemSparse",
+"en": "Bait",
+"de": "Köder",
+"es": "Cebo",
+"mx": "Cebo",
+"pt": "Isca",
+"ru": "Наживка"
 },
 "Arbalète": {
 "table": "ItemSubClass",
@@ -369,6 +425,15 @@
 "pt": "Artífice",
 "ru": "Искусник"
 },
+"Aspect du faucon": {
+"table": "SpellName",
+"en": "Aspect of the Hawk",
+"de": "Aspekt des Falken",
+"es": "Aspecto del halcón",
+"mx": "Aspecto del halcón",
+"pt": "Aspecto do Falcão",
+"ru": "Дух ястреба"
+},
 "Assassinat": {
 "table": "SkillLine",
 "en": "Assassination",
@@ -387,10 +452,6 @@
 "pt": "Cômodo artesanal",
 "ru": "Творческая комната"
 },
-"Attaque": {
-"table": "GlobalStrings",
-"en": "Attack"
-},
 "Aube d'argent": {
 "table": "Faction",
 "en": "Argent Dawn",
@@ -399,6 +460,15 @@
 "mx": "El Alba Argenta",
 "pt": "Aurora Argêntea",
 "ru": "Серебряный Рассвет"
+},
+"Auberge": {
+"table": "GameObjects",
+"en": "Inn",
+"de": "Gasthaus",
+"es": "Posada",
+"mx": "Posada",
+"pt": "Estalagem",
+"ru": "Таверна"
 },
 "Aucun": {
 "table": "GlobalStrings",
@@ -425,6 +495,15 @@
 "mx": "Hoy",
 "pt": "Hoje",
 "ru": "Сегодня"
+},
+"Aura de précision": {
+"table": "SpellName",
+"en": "Trueshot Aura",
+"de": "Aura des Volltreffers",
+"es": "Aura de disparo certero",
+"mx": "Aura de disparo certero",
+"pt": "Aura de Tiro Certeiro",
+"ru": "Аура меткого выстрела"
 },
 "Auto": {
 "table": "GlobalStrings",
@@ -528,6 +607,33 @@
 "pt": "Banco da guilda",
 "ru": "Банк гильдии"
 },
+"Barre d'étain": {
+"table": "ItemSparse",
+"en": "Tin Bar",
+"de": "Zinnbarren",
+"es": "Lingote de estaño",
+"mx": "Barra de estaño",
+"pt": "Barra de Estanho",
+"ru": "Оловянный слиток"
+},
+"Barre de bronze": {
+"table": "ItemSparse",
+"en": "Bronze Bar",
+"de": "Bronzebarren",
+"es": "Lingote de bronce",
+"mx": "Barra de bronce",
+"pt": "Barra de Bronze",
+"ru": "Бронзовый слиток"
+},
+"Barre de cuivre": {
+"table": "ItemSparse",
+"en": "Copper Bar",
+"de": "Kupferbarren",
+"es": "Lingote de cobre",
+"mx": "Barra de cobre",
+"pt": "Barra de Cobre",
+"ru": "Медный слиток"
+},
 "Barre de réputation": {
 "table": "GlobalStrings",
 "en": "Show as Experience Bar",
@@ -580,6 +686,24 @@
 "pt": "Bastião",
 "ru": "Бастион"
 },
+"Bastion écarlate": {
+"table": "SpellName",
+"en": "Scarlet Bastion",
+"de": "Scharlachrote Bastion",
+"es": "Basílica Escarlata",
+"mx": "Bastión Escarlata",
+"pt": "Bastião Escarlate",
+"ru": "Бастион Алого ордена"
+},
+"Berceau-de-l'Hiver": {
+"table": "GameObjects",
+"en": "Winterspring",
+"de": "Winterspring",
+"es": "Cuna del Invierno",
+"mx": "Cuna del Invierno",
+"pt": "Hibérnia",
+"ru": "Зимние Ключи"
+},
 "Besoin": {
 "table": "GlobalStrings",
 "en": "Need",
@@ -596,6 +720,15 @@
 "mx": "Alimaña",
 "pt": "Bicho"
 },
+"Bien nourri": {
+"table": "SpellName",
+"en": "Well Fed",
+"de": "Satt",
+"es": "Bien alimentado",
+"mx": "Bien alimentado",
+"pt": "Bem Alimentado",
+"ru": "Сытость"
+},
 "Bijou": {
 "table": "GlobalStrings",
 "en": "Trinket",
@@ -605,14 +738,22 @@
 "pt": "Berloque",
 "ru": "Аксессуар"
 },
+"Bijou JcJ": {
+"table": "SpellName",
+"en": "PvP Trinket",
+"de": "PvP-Schmuckstück",
+"es": "Abalorio JcJ",
+"mx": "Abalorio de JcJ",
+"pt": "Berloque JxJ",
+"ru": "PvP-аксессуар"
+},
 "Blanc": {
 "table": "GlobalStrings",
 "en": "White",
 "de": "Weiß",
 "es": "Blanco",
 "mx": "Blanco",
-"pt": "Branco",
-"ru": "Белый"
+"pt": "Branco"
 },
 "Bleu": {
 "table": "Faction",
@@ -679,18 +820,27 @@
 "pt": "Profundezas Negras",
 "ru": "Непроглядная пучина"
 },
+"Broche des Gardiennes": {
+"table": "ItemSparse",
+"en": "Brooch of the Wardens",
+"de": "Brosche der Wächterinnen",
+"es": "Broche de las Celadoras",
+"mx": "Broche de los Celadores",
+"pt": "Broche dos Guardiões",
+"ru": "Брошь Стражей"
+},
+"Brûlure de l'ombre": {
+"table": "SpellName",
+"en": "Shadowburn",
+"de": "Schattenbrand",
+"es": "Quemadura de las Sombras",
+"mx": "Quemadura de las Sombras",
+"pt": "Sombra Ardente",
+"ru": "Ожог Тьмы"
+},
 "Butin": {
 "table": "GlobalStrings",
 "ru": "Добыча"
-},
-"Bâton": {
-"table": "ItemSubClass",
-"en": "Staff",
-"de": "Stab",
-"es": "Bastón",
-"mx": "Bastón",
-"pt": "Cajado",
-"ru": "Посох"
 },
 "CRIT": {
 "table": "GlobalStrings",
@@ -773,6 +923,12 @@
 "pt": "Acampamento Taurajo",
 "ru": "Лагерь Таурахо"
 },
+"Campement": {
+"table": "SpellName",
+"en": "Camping",
+"mx": "Campamento",
+"pt": "Acampamento"
+},
 "Campement Grom'gol": {
 "table": "AreaTable",
 "en": "Grom'gol Base Camp",
@@ -842,6 +998,15 @@
 "pt": "Caverna Ululante",
 "ru": "Пещеры Стенаний"
 },
+"Ceinture runique en cuir": {
+"table": "ItemSparse",
+"en": "Runic Leather Belt",
+"de": "Runenverzierter Ledergürtel",
+"es": "Cinturón de cuero rúnico",
+"mx": "Cinturón de cuero rúnico",
+"pt": "Cinto de Couro Rúnico",
+"ru": "Рунический кожаный пояс"
+},
 "Cercle": {
 "table": "GlobalStrings",
 "en": "Circle",
@@ -858,6 +1023,15 @@
 "mx": "Esta semana",
 "pt": "Esta semana",
 "ru": "На этой неделе"
+},
+"Chair de raptor": {
+"table": "ItemSparse",
+"en": "Raptor Flesh",
+"de": "Raptorfleisch",
+"es": "Carne de raptor",
+"mx": "Carne de raptor",
+"pt": "Carne de Raptor",
+"ru": "Плоть ящера"
 },
 "Champ de bataille": {
 "table": "GlobalStrings",
@@ -879,7 +1053,6 @@
 "Champion": {
 "table": "GlobalStrings",
 "en": "Champion",
-"de": "Feldherr",
 "es": "Campeón",
 "mx": "Campeón",
 "pt": "Campeão",
@@ -940,7 +1113,6 @@
 "table": "GlobalStrings",
 "en": "Shirt",
 "de": "Hemd",
-"es": "Camisola",
 "mx": "Camisa",
 "pt": "Camisa",
 "ru": "Рубашка"
@@ -1023,6 +1195,15 @@
 "pt": "Dalaran",
 "ru": "Даларан"
 },
+"Clairvoyant": {
+"table": "ItemSparse",
+"en": "Divination Scryer",
+"de": "Orakel der Anrufung",
+"es": "Arúspice",
+"mx": "Cristal de adivinación",
+"pt": "Cristal Divinatório",
+"ru": "Гадальный кристалл"
+},
 "Classe": {
 "table": "GlobalStrings",
 "en": "Class",
@@ -1048,6 +1229,51 @@
 "es": "Llave",
 "mx": "Llave",
 "pt": "Chave"
+},
+"Clé de la ville": {
+"table": "ItemSparse",
+"en": "Key to the City",
+"de": "Schlüssel zur Stadt",
+"es": "Llave de la ciudad",
+"mx": "Llave de la ciudad",
+"pt": "Chave da Cidade",
+"ru": "Ключ от города"
+},
+"Clé des égouts de Dalaran": {
+"table": "ItemSparse",
+"en": "Dalaran Sewer Key",
+"de": "Kanalisationsschlüssel von Dalaran",
+"es": "Llave de las cloacas de Dalaran",
+"mx": "Llave de las Cloacas de Dalaran",
+"pt": "Chave do Esgoto de Dalaran",
+"ru": "Ключ от стоков Даларана"
+},
+"Clé en croissant": {
+"table": "ItemSparse",
+"en": "Crescent Key",
+"de": "Mondsichelschlüssel",
+"es": "Llave creciente",
+"mx": "Llave creciente",
+"pt": "Chave do Crescente",
+"ru": "Серповидный ключ"
+},
+"Coffre endommagé": {
+"table": "ItemSparse",
+"en": "Battered Chest",
+"de": "Ramponierte Truhe",
+"es": "Cofre maltrecho",
+"mx": "Cofre maltrecho",
+"pt": "Baú Desgastado",
+"ru": "Побитый сундук"
+},
+"Coiffe de belluaire": {
+"table": "ItemSparse",
+"en": "Beastmaster's Cap",
+"de": "Kappe der Tierherrschaft",
+"es": "Almete de maestro de bestias",
+"mx": "Almete de maestro de bestias",
+"pt": "Casquete do Senhor das Feras",
+"ru": "Шапка повелителя зверей"
 },
 "Coller": {
 "table": "GlobalStrings",
@@ -1181,6 +1407,24 @@
 "pt": "Contraforte de Eira dos Montes",
 "ru": "Предгорья Хилсбрада"
 },
+"Convergence": {
+"table": "SpellName",
+"en": "Convergence",
+"de": "Konvergenz",
+"es": "Convergencia",
+"mx": "Convergencia",
+"pt": "Convergência",
+"ru": "Конвергенция"
+},
+"Convergence élémentaire": {
+"table": "SpellName",
+"en": "Elemental Convergence",
+"de": "Elementarkonvergenz",
+"es": "Convergencia elemental",
+"mx": "Convergencia elemental",
+"pt": "Convergência Elemental",
+"ru": "Слияние стихий"
+},
 "Copier": {
 "table": "GlobalStrings",
 "en": "Copy",
@@ -1223,13 +1467,6 @@
 "pt": "Cores",
 "ru": "Цвета"
 },
-"Coups fatals": {
-"table": "GlobalStrings",
-"en": "Killing Blows",
-"de": "Todesstöße",
-"es": "Golpes de gracia",
-"mx": "Golpes de gracia"
-},
 "Courrier": {
 "table": "GlobalStrings",
 "en": "Mail",
@@ -1246,10 +1483,36 @@
 "pt": "Alfaiataria",
 "ru": "Портняжное дело"
 },
+"Cristal de nexus": {
+"table": "ItemSparse",
+"en": "Nexus Crystal",
+"de": "Nexuskristall",
+"es": "Cristal Nexus",
+"mx": "Cristal nexo",
+"pt": "Cristal do Nexus",
+"ru": "Кристалл-источник"
+},
+"Croc de gorille": {
+"table": "ItemSparse",
+"en": "Gorilla Fang",
+"de": "Gorillafangzahn",
+"es": "Colmillo de gorila",
+"mx": "Colmillo de gorila",
+"pt": "Presa de Gorila",
+"ru": "Клык гориллы"
+},
+"Croc de gorille ébréché": {
+"table": "ItemSparse",
+"en": "Chipped Gorilla Tooth",
+"de": "Gesplitterter Gorillazahn",
+"es": "Diente de gorila astillado",
+"mx": "Diente de gorila astillado",
+"pt": "Dente Lascado de Gorila",
+"ru": "Надколотый зуб гориллы"
+},
 "Crochetage": {
 "table": "SkillLine",
-"es": "Ganzúa",
-"mx": "Ganzúa"
+"es": "Ganzúa"
 },
 "Croix": {
 "table": "GlobalStrings",
@@ -1283,8 +1546,7 @@
 "en": "Create",
 "es": "Crear",
 "mx": "Crear",
-"pt": "Criar",
-"ru": "Создать"
+"pt": "Criar"
 },
 "Cuir": {
 "table": "SkillLine",
@@ -1342,6 +1604,15 @@
 "mx": "Darnassus",
 "pt": "Darnassus",
 "ru": "Дарнасс"
+},
+"Dent d'Alpha des prairies": {
+"table": "ItemSparse",
+"en": "Prairie Alpha Tooth",
+"de": "Präriealphazahn",
+"es": "Colmillo alfa de pradera",
+"mx": "Diente de alfa de pradera",
+"pt": "Dente de Lobo-da-pradaria Alfa",
+"ru": "Зуб могучего волка прерий"
 },
 "Dernier": {
 "table": "GlobalStrings",
@@ -1455,14 +1726,28 @@
 "pt": "Draconiano",
 "ru": "Дракон"
 },
+"Drapeau de l'Alliance": {
+"table": "SpellName",
+"en": "Alliance Flag",
+"de": "Allianzflagge",
+"es": "Bandera de la Alianza",
+"mx": "Bandera de la Alianza",
+"pt": "Bandeira da Aliança",
+"ru": "Флаг Альянса"
+},
+"Drapeau de la Horde": {
+"table": "ItemSparse",
+"en": "Horde Flag",
+"es": "Bandera de la Horda",
+"mx": "Bandera de la Horda",
+"pt": "Bandeira da Horda",
+"ru": "Флаг Орды"
+},
 "Dressage des bêtes": {
 "table": "SkillLine",
 "en": "Beast Training",
 "de": "Wildtierausbildung",
-"es": "Entrenamiento de bestias",
-"mx": "Entrenamiento de bestias",
-"pt": "Treinamento de Feras",
-"ru": "Воспитание питомца"
+"pt": "Treinamento de Feras"
 },
 "Duel": {
 "table": "GlobalStrings",
@@ -1492,12 +1777,9 @@
 },
 "Défi": {
 "table": "GlobalStrings",
-"en": "Challenge",
-"de": "Herausforderung",
 "es": "Desafío",
 "mx": "Desafío",
-"pt": "Desafio",
-"ru": "Испытание"
+"pt": "Desafio"
 },
 "Dégâts": {
 "table": "GlobalStrings",
@@ -1567,6 +1849,15 @@
 "pt": "Desencantar",
 "ru": "Распылить"
 },
+"Désenchanter": {
+"table": "SpellName",
+"en": "Disenchant",
+"de": "Entzaubern",
+"es": "Desencantar",
+"mx": "Desencantar",
+"pt": "Desencantar",
+"ru": "Разрушение чар"
+},
 "Désolace": {
 "table": "AreaTable",
 "en": "Desolace",
@@ -1591,8 +1882,16 @@
 "de": "Zerstören",
 "es": "Destruir",
 "mx": "Destruir",
-"pt": "Destruir",
-"ru": "Уничтожить"
+"pt": "Destruir"
+},
+"Effroi": {
+"table": "SpellName",
+"en": "Frightened",
+"de": "Verängstigt",
+"es": "Asustado",
+"mx": "Aterrorizado",
+"pt": "Assustado",
+"ru": "Страх"
 },
 "Elfe de la nuit": {
 "table": "ChrRaces",
@@ -1647,15 +1946,6 @@
 "pt": "No jogo",
 "ru": "В игре"
 },
-"En pause": {
-"table": "GlobalStrings",
-"en": "Paused",
-"de": "Pausiert",
-"es": "Pausa",
-"mx": "Pausa",
-"pt": "Pausado",
-"ru": "Пауза"
-},
 "En quête": {
 "table": "GlobalStrings",
 "en": "On quest",
@@ -1664,22 +1954,6 @@
 "mx": "Participa en la misión",
 "pt": "Em missão",
 "ru": "Выполняет задание"
-},
-"En route": {
-"table": "GlobalStrings",
-"en": "On My Way",
-"de": "Unterwegs",
-"es": "En camino",
-"mx": "En camino",
-"ru": "Иду"
-},
-"Enchantement": {
-"table": "SkillLine",
-"en": "Enchanting",
-"de": "Verzauberkunst",
-"es": "Encantamiento",
-"mx": "Encantamiento",
-"pt": "Encantamento"
 },
 "Enchantements": {
 "table": "GlobalStrings",
@@ -1747,14 +2021,23 @@
 "mx": "Espíritu",
 "pt": "Espírito"
 },
-"Exalté": {
-"table": "GlobalStrings",
-"en": "Exalted",
-"de": "Ehrfürchtig",
-"es": "Exaltado",
-"mx": "Exaltado",
-"pt": "Exaltado",
-"ru": "Превознесение"
+"Etoffe lunaire": {
+"table": "ItemSparse",
+"en": "Mooncloth",
+"de": "Mondstoff",
+"es": "Tela lunar",
+"mx": "Tela lunar",
+"pt": "Lunatrama",
+"ru": "Луноткань"
+},
+"Etoffe runique": {
+"table": "ItemSparse",
+"en": "Runecloth",
+"de": "Runenstoff",
+"es": "Paño rúnico",
+"mx": "Paño rúnico",
+"pt": "Runatrama",
+"ru": "Рунная ткань"
 },
 "Expertise": {
 "table": "GlobalStrings",
@@ -1770,6 +2053,33 @@
 "mx": "Experiencia",
 "pt": "Experiência",
 "ru": "Опыт"
+},
+"Fabricant d'armes": {
+"table": "SpellName",
+"en": "Weaponsmith",
+"de": "Waffenschmied",
+"es": "Forjador de armas",
+"mx": "Forjador de armas",
+"pt": "Forja de Armas",
+"ru": "Оружейник"
+},
+"Fabricant d'armures": {
+"table": "SpellName",
+"en": "Armorsmith",
+"de": "Rüstungsschmied",
+"es": "Forjador de armaduras",
+"mx": "Forjador de armaduras",
+"pt": "Ferreiro de Armaduras",
+"ru": "Бронник"
+},
+"Face": {
+"table": "SpellName",
+"en": "Heads!",
+"de": "Kopf!",
+"es": "¡Cara!",
+"mx": "¡Cara!",
+"pt": "Cara!",
+"ru": "Орел!"
 },
 "Facultatif": {
 "table": "GlobalStrings",
@@ -1849,12 +2159,48 @@
 "table": "GlobalStrings",
 "de": "Schließen"
 },
+"Fermeture": {
+"table": "SpellName",
+"en": "Closing",
+"de": "Schließen",
+"es": "Cerrando",
+"mx": "Cerrando",
+"pt": "Fechando",
+"ru": "Закрытие"
+},
+"Festin": {
+"table": "SpellName",
+"en": "Feast of Prey",
+"de": "Beuteschmaus",
+"es": "Festín de presas",
+"mx": "Festín de presas",
+"pt": "Banquete de Vítima",
+"ru": "Вкус жертвы"
+},
 "Feu": {
 "table": "SkillLine",
 "en": "Fire",
 "de": "Feuer",
 "es": "Fuego",
 "pt": "Fogo"
+},
+"Feuillerêve": {
+"table": "ItemSparse",
+"en": "Dreamfoil",
+"de": "Traumblatt",
+"es": "Hojasueño",
+"mx": "Hojasueño",
+"pt": "Folha-de-sonho",
+"ru": "Снолист"
+},
+"Fil runique": {
+"table": "ItemSparse",
+"en": "Rune Thread",
+"de": "Runenfaden",
+"es": "Hilo rúnico",
+"mx": "Hilo rúnico",
+"pt": "Fio Rúnico",
+"ru": "Руническая нить"
 },
 "Filtres": {
 "table": "GlobalStrings",
@@ -1878,14 +2224,32 @@
 "pt": "Flecha",
 "ru": "Стрелы"
 },
-"Fléau": {
-"table": "GlobalStrings",
-"en": "Highmountain's",
-"de": "Der Schrecken",
-"es": "Terror",
-"mx": "de Altamontaña",
-"pt": "Ruína de",
-"ru": "Гроза"
+"Flèche pointue": {
+"table": "ItemSparse",
+"en": "Sharp Arrow",
+"de": "Scharfer Pfeil",
+"es": "Flecha afilada",
+"mx": "Flecha afilada",
+"pt": "Flecha Afiada",
+"ru": "Острая стрела"
+},
+"Flèches": {
+"table": "SpellName",
+"en": "Arrows",
+"de": "Pfeile",
+"es": "Flechas",
+"mx": "Flechas",
+"pt": "Flechas",
+"ru": "Стрелы"
+},
+"Flèches multiples": {
+"table": "SpellName",
+"en": "Multi-Shot",
+"de": "Mehrfachschuss",
+"es": "Multidisparo",
+"mx": "Multidisparo",
+"pt": "Tiro Múltiplo",
+"ru": "Залп"
 },
 "Force": {
 "table": "GlobalStrings",
@@ -1941,7 +2305,6 @@
 },
 "Fossoyeuse": {
 "table": "Faction",
-"en": "Undercity",
 "de": "Undercity",
 "es": "Entrañas",
 "mx": "Entrañas",
@@ -1957,6 +2320,15 @@
 "pt": "Fragmentos",
 "ru": "фрагментов"
 },
+"Fragments de squelette": {
+"table": "ItemSparse",
+"en": "Skeletal Fragments",
+"de": "Skelettfragmente",
+"es": "Fragmentos esqueléticos",
+"mx": "Trozos esqueléticos",
+"pt": "Fragmentos de Ossos",
+"ru": "Фрагменты скелета"
+},
 "Froidhurle": {
 "table": "DungeonEncounter",
 "en": "Chillhowl",
@@ -1965,11 +2337,6 @@
 "mx": "Aullahelada",
 "pt": "Bradofrio",
 "ru": "Хладовой"
-},
-"Fureur": {
-"table": "SkillLine",
-"en": "Fury",
-"pt": "Fúria"
 },
 "Féralas": {
 "table": "LFGDungeons",
@@ -1989,22 +2356,20 @@
 "pt": "Geringontzan",
 "ru": "Прибамбасск"
 },
-"Garde": {
-"table": "SpellItemEnchantment",
-"en": "Guardian",
-"de": "Behüter",
-"es": "Guardián",
-"mx": "Guardián",
-"pt": "Guardião",
-"ru": "Хранитель"
+"Gantelets lourds en mithril": {
+"table": "ItemSparse",
+"en": "Heavy Mithril Gauntlet",
+"de": "Schwere Mithrilstulpen",
+"mx": "Guanteletes de mitril pesado",
+"pt": "Manoplas Pesadas de Mithril",
+"ru": "Тяжелые мифриловые латные рукавицы"
 },
 "Garde de pierre": {
 "table": "GlobalStrings",
 "en": "Stone Guard",
 "de": "Steingardist",
 "es": "Guardia de piedra",
-"mx": "Guardia de piedra",
-"ru": "Каменный Страж"
+"mx": "Guardia de piedra"
 },
 "Garde de sang": {
 "table": "GlobalStrings",
@@ -2014,6 +2379,15 @@
 "mx": "Guardia de sangre",
 "pt": "Guarda-de-sangue",
 "ru": "Кровавый страж"
+},
+"Gardé": {
+"table": "SpellName",
+"en": "Guarded",
+"de": "Bewacht",
+"es": "En guardia",
+"mx": "Resguardado",
+"pt": "Guardado",
+"ru": "Охрана"
 },
 "Gehennas": {
 "table": "DungeonEncounter",
@@ -2028,8 +2402,7 @@
 "table": "SkillLine",
 "en": "Frost",
 "de": "Frost",
-"es": "Escarcha",
-"pt": "Gelo"
+"es": "Escarcha"
 },
 "Givrefeu": {
 "table": "GlobalStrings",
@@ -2039,15 +2412,6 @@
 "mx": "Pirofrío",
 "pt": "Fogofrio",
 "ru": "Ледяной огонь"
-},
-"Glisser": {
-"table": "GlobalStrings",
-"en": "Drag",
-"de": "Ziehen",
-"es": "Arrastrar",
-"mx": "Arrastrar",
-"pt": "Arrastar",
-"ru": "Перетащить"
 },
 "Gnomeregan": {
 "table": "AreaTable",
@@ -2136,6 +2500,15 @@
 "pt": "Sumo Senhor da Guerra",
 "ru": "Верховный вождь"
 },
+"Grand éclat brillant": {
+"table": "ItemSparse",
+"en": "Large Brilliant Shard",
+"de": "Großer glänzender Splitter",
+"es": "Fragmento luminoso grande",
+"mx": "Fragmento luminoso grande",
+"pt": "Estilhaço Brilhante Grande",
+"ru": "Большой сверкающий осколок"
+},
 "Grande": {
 "table": "GlobalStrings",
 "en": "Large",
@@ -2143,6 +2516,33 @@
 "es": "Grande",
 "mx": "Grande",
 "pt": "Grande"
+},
+"Griffe": {
+"table": "SpellName",
+"en": "Claw",
+"de": "Klaue",
+"es": "Zarpa",
+"mx": "Zarpa",
+"pt": "Garra",
+"ru": "Когти"
+},
+"Griffe aiguisée": {
+"table": "ItemSparse",
+"en": "Sharp Claw",
+"de": "Scharfe Klaue",
+"es": "Garra afilada",
+"mx": "Garra afilada",
+"pt": "Garra Afiada",
+"ru": "Острый коготь"
+},
+"Grimoire de Tourment (rang 4)": {
+"table": "ItemSparse",
+"en": "Grimoire of Torment (Rank 4)",
+"de": "Zauberfoliant der Qual (Rang 4)",
+"es": "Grimorio de Tormento (Rango 4)",
+"mx": "Grimorio Tormento (Rango 4)",
+"pt": "Grimório de Tormento (Grau 4)",
+"ru": "Гримуар Мучения (Ранг 4)"
 },
 "Gris": {
 "table": "GlobalStrings",
@@ -2152,6 +2552,15 @@
 "mx": "Gris",
 "pt": "Cinza",
 "ru": "Серый"
+},
+"Grom'gol": {
+"table": "GameObjects",
+"en": "Grom'gol",
+"de": "Grom'gol",
+"es": "Grom'gol",
+"mx": "Grom'gol",
+"pt": "Grom'gol",
+"ru": "Гром'гол"
 },
 "Grottes du temps": {
 "table": "AreaTable",
@@ -2209,15 +2618,6 @@
 "table": "GlobalStrings",
 "en": "General"
 },
-"Générique": {
-"table": "GlobalStrings",
-"en": "Credits",
-"de": "Das Team",
-"es": "Créditos",
-"mx": "Créditos",
-"pt": "Créditos",
-"ru": "Создатели"
-},
 "Hache": {
 "table": "ItemSubClass",
 "en": "Axe",
@@ -2244,6 +2644,15 @@
 "mx": "Hakkar",
 "pt": "Hakkar",
 "ru": "Хаккар"
+},
+"Harmonisation": {
+"table": "SpellName",
+"en": "Attuned",
+"de": "Eingestimmt",
+"es": "En armonía",
+"mx": "Armonizado",
+"pt": "Em Harmonia",
+"ru": "Связь"
 },
 "Haut fait": {
 "table": "GlobalStrings",
@@ -2272,6 +2681,15 @@
 "pt": "Conquistas",
 "ru": "Достижения"
 },
+"Heaume Coeur-de-lion": {
+"table": "ItemSparse",
+"en": "Lionheart Helm",
+"de": "Löwenherzhelm",
+"es": "Yelmo corazón de león",
+"mx": "Yelmo corazón de león",
+"pt": "Elmo Coração de Leão",
+"ru": "Шлем Львиного Сердца"
+},
 "Herbes": {
 "table": "ItemSubClass",
 "en": "Herb",
@@ -2288,6 +2706,15 @@
 "mx": "Herboristería",
 "pt": "Herborismo",
 "ru": "Травничество"
+},
+"Heures supplémentaires": {
+"table": "SpellName",
+"en": "Working Overtime",
+"de": "Überstunden machen",
+"es": "Horas extra",
+"mx": "Horas extra",
+"pt": "Hora Extra",
+"ru": "Сверхурочные"
 },
 "Heureux": {
 "table": "GlobalStrings",
@@ -2369,6 +2796,15 @@
 "mx": "Fuera de alcance.",
 "pt": "Fora de alcance."
 },
+"Houx préservé": {
+"table": "ItemSparse",
+"en": "Preserved Holly",
+"de": "Konservierter Tannenzweig",
+"es": "Acebo en conserva",
+"mx": "Acebo en conserva",
+"pt": "Azevinho Seco",
+"ru": "Сушеный остролист"
+},
 "Humain": {
 "table": "ChrRaces",
 "en": "Human",
@@ -2397,6 +2833,15 @@
 "mx": "Casa de subastas",
 "pt": "Casa de leilões",
 "ru": "Аукционный дом"
+},
+"Ichor de non-mort": {
+"table": "ItemSparse",
+"en": "Ichor of Undeath",
+"de": "Sekret des Untodes",
+"es": "Icor de no-muerto",
+"mx": "Icor de no-muerto",
+"pt": "Linfa de Morte-viva",
+"ru": "Лимфа нежити"
 },
 "Icône": {
 "table": "GlobalStrings",
@@ -2457,6 +2902,14 @@
 "mx": "Intelecto",
 "pt": "Intelecto"
 },
+"Intelligence des arcanes": {
+"table": "SpellName",
+"en": "Arcane Intellect",
+"de": "Arkane Intelligenz",
+"es": "Intelecto Arcano",
+"mx": "Intelecto Arcano",
+"ru": "Чародейский интеллект"
+},
 "Interface": {
 "table": "GlobalStrings",
 "en": "Interface",
@@ -2480,6 +2933,11 @@
 "de": "Eingeladen",
 "es": "Invitado",
 "mx": "Invitado"
+},
+"Invocation": {
+"table": "SpellName",
+"de": "Beschwören",
+"ru": "Призыв"
 },
 "Jamais": {
 "table": "GlobalStrings",
@@ -2545,13 +3003,20 @@
 "pt": "O Olho",
 "ru": "Око"
 },
+"La Clé écarlate": {
+"table": "ItemSparse",
+"en": "The Scarlet Key",
+"de": "Der scharlachrote Schlüssel",
+"es": "La llave Escarlata",
+"mx": "La llave Escarlata",
+"pt": "A Chave Escarlate",
+"ru": "Алый ключ"
+},
 "La Croisée": {
 "table": "AreaTable",
-"en": "The Crossroads",
 "de": "Crossroads",
 "es": "El Cruce",
 "mx": "El Cruce",
-"pt": "A Encruzilhada",
 "ru": "Перекресток"
 },
 "La Prison": {
@@ -2599,11 +3064,19 @@
 "pt": "Idioma",
 "ru": "Язык"
 },
+"Le Cauchemar": {
+"table": "SpellName",
+"en": "The Nightmare",
+"de": "Der Alptraum",
+"es": "La Pesadilla",
+"mx": "La pesadilla",
+"pt": "O Pesadelo",
+"ru": "Кошмар"
+},
 "Le Cœur du Magma": {
 "table": "DungeonEncounter",
 "en": "The Molten Core",
 "de": "Der Geschmolzene Kern",
-"es": "Núcleo de Magma",
 "pt": "O Núcleo Derretido",
 "ru": "Огненные Недра"
 },
@@ -2616,20 +3089,20 @@
 "pt": "Forquilha",
 "ru": "Улица Испытаний"
 },
+"Le draconique pour les nuls": {
+"table": "ItemSparse",
+"en": "Draconic for Dummies",
+"de": "Drachisch für Dummies",
+"es": "Dracónico para torpes",
+"mx": "Dracónico para torpes",
+"pt": "Dracônico para Leigos",
+"ru": "\"Драконий язык для чайников\""
+},
 "Le temple d'Atal'Hakkar": {
 "table": "AreaTable",
 "de": "Der Tempel von Atal'Hakkar",
 "pt": "Templo de Atal'Hakkar",
 "ru": "Храм Атал'Хаккара"
-},
-"Lecture": {
-"table": "GlobalStrings",
-"en": "Playback",
-"de": "Wiedergabe",
-"es": "Reproducir",
-"mx": "Reproducir",
-"pt": "Reproduzir",
-"ru": "Воспроизведение звука"
 },
 "Les Mortemines": {
 "table": "AreaTable",
@@ -2643,7 +3116,6 @@
 "Les Serres-Rocheuses": {
 "table": "AreaTable",
 "en": "Stonetalon Mountains",
-"de": "Steinkrallengebirge",
 "es": "Sierra Espolón",
 "mx": "Sierra Espolón",
 "pt": "Cordilheira das Torres de Pedra",
@@ -2652,7 +3124,6 @@
 "Les Tarides": {
 "table": "AreaTable",
 "en": "The Barrens",
-"de": "Brachland",
 "es": "Los Baldíos",
 "mx": "Los Baldíos",
 "pt": "Sertões",
@@ -2675,15 +3146,6 @@
 "pt": "Profundezas Tumulares",
 "ru": "Обитель"
 },
-"Lien": {
-"table": "GlobalStrings",
-"en": "Link",
-"de": "Link",
-"es": "Enlace",
-"mx": "Enlace",
-"pt": "Link",
-"ru": "Ссылка"
-},
 "Lieutenant-commandant": {
 "table": "GlobalStrings",
 "en": "Lieutenant Commander",
@@ -2697,10 +3159,8 @@
 "table": "GlobalStrings",
 "en": "Lieutenant General",
 "de": "Sturmreiter",
-"es": "General",
 "mx": "General",
-"pt": "Tenente-general",
-"ru": "Лейтенант-генерал"
+"pt": "Tenente-general"
 },
 "Lire": {
 "table": "GlobalStrings",
@@ -2803,10 +3263,45 @@
 "Mailles": {
 "table": "SkillLine",
 "en": "Mail",
-"de": "Schwere Rüstung",
 "es": "Mallas",
 "mx": "Malla",
 "pt": "Malha"
+},
+"Main de Gehennas": {
+"table": "ItemSparse",
+"en": "Hand of Gehennas",
+"de": "Hand von Gehennas",
+"es": "Mano de Gehennas",
+"mx": "Mano de Gehennas",
+"pt": "Mão de Geena",
+"ru": "Рука Гееннаса"
+},
+"Main de Lucifron": {
+"table": "ItemSparse",
+"en": "Hand of Lucifron",
+"de": "Hand von Lucifron",
+"es": "Mano de Lucifron",
+"mx": "Mano de Lucifron",
+"pt": "Mão de Lúcifron",
+"ru": "Рука Люцифрона"
+},
+"Main de Shazzrah": {
+"table": "ItemSparse",
+"en": "Hand of Shazzrah",
+"de": "Hand von Shazzrah",
+"es": "Mano de Shazzrah",
+"mx": "Mano de Shazzrah",
+"pt": "Mão de Shazzrah",
+"ru": "Рука Шаззраха"
+},
+"Main de Sulfuron": {
+"table": "ItemSparse",
+"en": "Hand of Sulfuron",
+"de": "Hand von Sulfuron",
+"es": "Mano de Sulfuron",
+"mx": "Mano de Sulfuron",
+"pt": "Mão de Sulfuron",
+"ru": "Рука Сульфурона"
 },
 "Main de Tyr": {
 "table": "AreaTable",
@@ -2833,6 +3328,15 @@
 "mx": "Manos",
 "pt": "Mãos",
 "ru": "Кисти рук"
+},
+"Maleterres": {
+"table": "GameObjects",
+"en": "Plaguelands",
+"de": "Pestländer",
+"es": "Tierras de la Peste",
+"mx": "Tierras de la Peste",
+"pt": "Terras Pestilentas",
+"ru": "Чумные земли"
 },
 "Maleterres de l'est": {
 "table": "AreaTable",
@@ -2869,6 +3373,15 @@
 "pt": "Controle",
 "ru": "Контроллер"
 },
+"Manger": {
+"table": "SpellName",
+"en": "Eat",
+"de": "Essen",
+"es": "Comer",
+"mx": "Comer",
+"pt": "Comer",
+"ru": "Прием пищи"
+},
 "Marais des Chagrins": {
 "table": "AreaTable",
 "en": "Swamp of Sorrows",
@@ -2892,6 +3405,15 @@
 "de": "Händler",
 "ru": "Торговец"
 },
+"Marche de l'Ouest": {
+"table": "GameObjects",
+"en": "Westfall",
+"de": "Westfall",
+"es": "Páramos de Poniente",
+"mx": "Páramos de Poniente",
+"pt": "Cerro Oeste",
+"ru": "Западный Край"
+},
 "Marcheur du Vide": {
 "table": "CreatureFamily",
 "en": "Voidwalker",
@@ -2900,6 +3422,10 @@
 "mx": "Abisario",
 "pt": "Emissário do Caos",
 "ru": "Демон Бездны"
+},
+"Marque": {
+"table": "SpellName",
+"ru": "Метка"
 },
 "Marques": {
 "table": "GlobalStrings",
@@ -2910,10 +3436,36 @@
 "pt": "Tatuagens",
 "ru": "Раскраска"
 },
+"Marteau": {
+"table": "ItemSparse",
+"en": "Hammer",
+"de": "Hammer",
+"es": "Martillo",
+"mx": "Martillo",
+"pt": "Martelo",
+"ru": "Молот"
+},
+"Marteau de courroux": {
+"table": "SpellName",
+"en": "Hammer of Wrath",
+"de": "Hammer des Zorns",
+"es": "Martillo de cólera",
+"mx": "Martillo de cólera",
+"pt": "Martelo da Ira",
+"ru": "Молот гнева"
+},
+"Marteau de forgeron": {
+"table": "ItemSparse",
+"en": "Blacksmith Hammer",
+"de": "Schmiedehammer",
+"es": "Martillo de herrero",
+"mx": "Martillo de herrero",
+"pt": "Martelo de Ferreiro",
+"ru": "Кузнечный молот"
+},
 "Marécage d'Âprefange": {
 "table": "AreaTable",
 "en": "Dustwallow Marsh",
-"de": "Marschen von Dustwallow",
 "es": "Marjal Revolcafango",
 "mx": "Marjal Revolcafango",
 "pt": "Pântano Vadeoso",
@@ -2998,11 +3550,14 @@
 "pt": "Membro",
 "ru": "Член гильдии"
 },
-"Menace": {
-"table": "GlobalStrings",
-"en": "Threat",
-"mx": "Amenaza",
-"ru": "Угроза"
+"Menethil": {
+"table": "GameObjects",
+"en": "Menethil",
+"de": "Menethil",
+"es": "Menethil",
+"mx": "Menethil",
+"pt": "Menethil",
+"ru": "Менетил"
 },
 "Menu": {
 "table": "GlobalStrings",
@@ -3051,11 +3606,8 @@
 "Minage": {
 "table": "SkillLine",
 "en": "Mining",
-"de": "Bergbau",
 "es": "Minería",
-"mx": "Minería",
-"pt": "Mineração",
-"ru": "Горное дело"
+"pt": "Mineração"
 },
 "Minicarte": {
 "table": "GlobalStrings",
@@ -3073,6 +3625,15 @@
 "mx": "Yo",
 "pt": "Eu",
 "ru": "Я"
+},
+"Monastère": {
+"table": "GameObjects",
+"en": "Monastery",
+"de": "Kloster",
+"es": "Monasterio",
+"mx": "Monasterio",
+"pt": "Monastério",
+"ru": "Монастырь"
 },
 "Monastère Écarlate": {
 "table": "LFGDungeons",
@@ -3157,6 +3718,23 @@
 "mx": "Monturas y mascotas",
 "pt": "Montarias e Mascotes",
 "ru": "Транспорт и питомцы"
+},
+"Morsure": {
+"table": "SpellName",
+"en": "Bite",
+"de": "Beißen",
+"es": "Mordedura",
+"mx": "Mordedura",
+"pt": "Morder",
+"ru": "Укус"
+},
+"Morsure de serpent": {
+"table": "SpellName",
+"en": "Serpent Sting",
+"de": "Schlangenbiss",
+"mx": "Picadura de serpiente",
+"pt": "Picada de Serpente",
+"ru": "Укус змеи"
 },
 "Mort-vivant": {
 "table": "ChrRaces",
@@ -3313,15 +3891,6 @@
 "mx": "Nombre",
 "pt": "Nome"
 },
-"Nombre": {
-"table": "GlobalStrings",
-"en": "Numeric Value",
-"de": "Numerischer Wert",
-"es": "Valor numérico",
-"mx": "Valor numérico",
-"pt": "Valor numérico",
-"ru": "Цифровое значение"
-},
 "Noms": {
 "table": "GlobalStrings",
 "en": "Names",
@@ -3340,10 +3909,18 @@
 "pt": "Não",
 "ru": "Нет"
 },
+"Note chiffonnée": {
+"table": "ItemSparse",
+"en": "Crumpled Note",
+"de": "Zusammengeknüllte Notiz",
+"es": "Nota arrugada",
+"mx": "Nota arrugada",
+"pt": "Bilhete Amarrotado",
+"ru": "Мятая записка"
+},
 "Nourriture": {
 "table": "GlobalStrings",
 "en": "Food",
-"de": "Essen",
 "es": "Comida",
 "mx": "Comida",
 "pt": "Comida"
@@ -3474,6 +4051,15 @@
 "mx": "Conseguidos",
 "ru": "Полученные"
 },
+"Oeil du Prophète ardent": {
+"table": "ItemSparse",
+"en": "Eye of the Emberseer",
+"de": "Auge des Glutsehers",
+"es": "Ojo del Brasadivino",
+"mx": "Ojo del Brasadivino",
+"pt": "Olho do Mirabrasa",
+"ru": "Глаз Огневидца"
+},
 "Offres": {
 "table": "GlobalStrings",
 "en": "Bids",
@@ -3482,12 +4068,6 @@
 "mx": "Pujas",
 "pt": "Lances",
 "ru": "Ставки"
-},
-"Ombre": {
-"table": "TalentTab",
-"en": "Shadow",
-"de": "Schatten",
-"pt": "Sombra"
 },
 "Onglet": {
 "table": "GlobalStrings",
@@ -3530,6 +4110,15 @@
 "de": "Gold",
 "es": "Oro",
 "pt": "Ouro"
+},
+"Ordre": {
+"table": "SpellName",
+"en": "Command",
+"de": "Befehlsgewalt",
+"es": "Ordenar",
+"mx": "Ordenar",
+"pt": "Comando",
+"ru": "Властность"
 },
 "Ordre alphabétique": {
 "table": "GlobalStrings",
@@ -3609,6 +4198,14 @@
 "mx": "PNJ",
 "pt": "PNJs",
 "ru": "NPC"
+},
+"Pain de saumon": {
+"table": "ItemSparse",
+"en": "Baked Salmon",
+"de": "Gebackener Lachs",
+"es": "Salmón al horno",
+"mx": "Salmón al horno",
+"pt": "Salmão Assado"
 },
 "Paladin": {
 "table": "ChrClasses",
@@ -3720,10 +4317,40 @@
 "pt": "Pés",
 "ru": "Ступни"
 },
-"Pistage": {
-"table": "GlobalStrings",
-"en": "Tracking",
-"pt": "Rastreando"
+"Pierre": {
+"table": "GameObjects",
+"en": "Rock",
+"de": "Stein",
+"es": "Roca",
+"mx": "Roca",
+"pt": "Rocha",
+"ru": "Камень"
+},
+"Pierre de foyer": {
+"table": "ItemSparse",
+"en": "Hearthstone",
+"de": "Ruhestein",
+"mx": "Piedra de hogar",
+"pt": "Pedra de Regresso",
+"ru": "Камень возвращения"
+},
+"Pins-Argentés": {
+"table": "GameObjects",
+"en": "Silverpine",
+"de": "Silberwald",
+"es": "Argénteos",
+"mx": "Argénteos",
+"pt": "Pinhaprata",
+"ru": "Серебряный бор"
+},
+"Pitons-du-Tonnerre": {
+"table": "GameObjects",
+"en": "Thunder Bluff",
+"de": "Thunder Bluff",
+"es": "Cima del Trueno",
+"mx": "Cima del Trueno",
+"pt": "Penhasco do Trovão",
+"ru": "Громовой Утес"
 },
 "Pièces": {
 "table": "GlobalStrings",
@@ -3778,6 +4405,15 @@
 "pt": "Pulsos",
 "ru": "Запястья"
 },
+"Points de rang": {
+"table": "SpellName",
+"en": "Rank Points",
+"de": "Rangpunkte",
+"es": "Puntos de rango",
+"mx": "Puntos de rango",
+"pt": "Pontos de Ranque",
+"ru": "Очки рейтинга"
+},
 "Poisons": {
 "table": "SkillLine",
 "en": "Poisons",
@@ -3787,13 +4423,26 @@
 "pt": "Venenos",
 "ru": "Яды"
 },
+"Possédé": {
+"table": "SpellName",
+"en": "Possessed",
+"de": "Besessen",
+"es": "Poseído",
+"mx": "Poseído",
+"pt": "Possuído",
+"ru": "Подчинен"
+},
 "Potion de soins": {
 "table": "GlobalStrings",
-"en": "Health Potion",
-"de": "Heiltrank",
-"es": "Poción de salud",
-"mx": "Poción de salud",
-"pt": "Poção de Vida"
+"de": "Heiltrank"
+},
+"Potion de soins mineure": {
+"table": "ItemSparse",
+"en": "Minor Healing Potion",
+"de": "Schwacher Heiltrank",
+"mx": "Poción de sanación menor",
+"pt": "Poção Menor de Cura",
+"ru": "Слабое лечебное зелье"
 },
 "Potions": {
 "table": "ItemSubClass",
@@ -3803,6 +4452,15 @@
 "mx": "Pociones",
 "pt": "Poções",
 "ru": "Зелья"
+},
+"Poudre des arcanes": {
+"table": "ItemSparse",
+"en": "Arcane Powder",
+"de": "Arkanes Pulver",
+"es": "Partículas Arcanas",
+"mx": "Partículas Arcanas",
+"pt": "Pó Arcano",
+"ru": "Порошок чар"
 },
 "Prison": {
 "table": "AreaTable",
@@ -3893,10 +4551,6 @@
 "pt": "Perto",
 "ru": "Мин."
 },
-"Précision": {
-"table": "SkillLine",
-"pt": "Precisão"
-},
 "Précédent": {
 "table": "GlobalStrings",
 "en": "Previous",
@@ -3905,6 +4559,15 @@
 "mx": "Anterior",
 "pt": "Anterior",
 "ru": "Назад"
+},
+"Préparation": {
+"table": "SpellName",
+"en": "Preparation",
+"de": "Vorbereitung",
+"es": "Preparación",
+"mx": "Preparación",
+"pt": "Preparação",
+"ru": "Подготовка"
 },
 "Prêt": {
 "table": "GlobalStrings",
@@ -3960,11 +4623,18 @@
 "pt": "Pusillin",
 "ru": "Пузиллин"
 },
+"Pyro-côtelettes de chimaerok à la Dirge": {
+"table": "ItemSparse",
+"en": "Dirge's Kickin' Chimaerok Chops",
+"de": "Dirges abgefahrene Chimaerokkoteletts",
+"es": "Fabulosas chuletillas de quimerok de Dirge",
+"mx": "Fabulosas chuletillas de quimerok de Dirge",
+"pt": "Costeletas Sinistronas de Quiméroco do Funesto"
+},
 "Pêche": {
 "table": "SkillLine",
 "en": "Fishing",
 "de": "Angeln",
-"es": "Pesca",
 "mx": "Pesca",
 "pt": "Pesca",
 "ru": "Рыбная ловля"
@@ -3994,6 +4664,15 @@
 "mx": "Cantidad",
 "pt": "Quantidade",
 "ru": "Количество"
+},
+"Quintessence aquatique": {
+"table": "ItemSparse",
+"en": "Aqual Quintessence",
+"de": "Wässrige Quintessenz",
+"es": "Quintaesencia de agua",
+"mx": "Quintaesencia de agua",
+"pt": "Quintessência Aquática",
+"ru": "Квинтэссенция воды"
 },
 "Quête": {
 "table": "ItemClass",
@@ -4066,6 +4745,15 @@
 "pt": "Armazenar",
 "ru": "На склад"
 },
+"Rappel": {
+"table": "SpellName",
+"en": "Recall",
+"de": "Rückruf",
+"es": "Rellamar",
+"mx": "Regreso",
+"pt": "Revocar",
+"ru": "Возвращение"
+},
 "Rare": {
 "table": "GlobalStrings",
 "en": "Rare",
@@ -4098,15 +4786,6 @@
 "mx": "Recetas",
 "pt": "Receitas",
 "ru": "Рецепты"
-},
-"Recharger": {
-"table": "GlobalStrings",
-"en": "Reload UI",
-"de": "Neu laden",
-"es": "Reiniciar IU",
-"mx": "Recargar",
-"pt": "Recarregar IU",
-"ru": "Перезагрузка"
 },
 "Recherche": {
 "table": "GlobalStrings",
@@ -4206,14 +4885,6 @@
 "pt": "Gruta Bocanera",
 "ru": "Крепость Черночревов"
 },
-"Restauration": {
-"table": "SkillLine",
-"en": "Restoration",
-"es": "Recuperación",
-"mx": "Restauración",
-"pt": "Restauração",
-"ru": "Исцеление"
-},
 "Reste": {
 "table": "GlobalStrings",
 "en": "Stay",
@@ -4222,6 +4893,15 @@
 "mx": "Quedarse",
 "pt": "Ficar",
 "ru": "Стоять"
+},
+"Retenu": {
+"table": "SpellName",
+"en": "Stilled",
+"de": "Ruhig gestellt",
+"es": "Quieto",
+"mx": "Quieto",
+"pt": "Parado",
+"ru": "Неподвижность"
 },
 "Retirer de la liste": {
 "table": "GlobalStrings",
@@ -4288,6 +4968,15 @@
 "pt": "Colme'Régia",
 "ru": "Улей Регал"
 },
+"Ruine": {
+"table": "SpellName",
+"en": "Ruin",
+"de": "Verderben",
+"es": "Ruina",
+"mx": "Ruina",
+"pt": "Ruína",
+"ru": "Разгром"
+},
 "Ruines": {
 "table": "AreaTable",
 "en": "Ruins",
@@ -4314,16 +5003,52 @@
 "pt": "Ruínas de Lordaeron",
 "ru": "Руины Лордерона"
 },
+"Réapprovisionnement": {
+"table": "SpellName",
+"en": "Resupply",
+"de": "Neulieferung",
+"es": "Reabastecimiento",
+"mx": "Reabastecimiento",
+"pt": "Reabastecimento",
+"ru": "Пополнение"
+},
+"Récolte": {
+"table": "SpellName",
+"en": "Gathering",
+"de": "Sammeln",
+"es": "Recolectando",
+"mx": "Recolección",
+"pt": "Colhendo",
+"ru": "Сбор"
+},
 "Récompenses": {
 "table": "GlobalStrings",
 "en": "Rewards",
 "mx": "Recompensas",
 "ru": "Награды"
 },
+"Récupérateur arcanique": {
+"table": "ItemSparse",
+"en": "Arcane Salvager",
+"de": "Arkaner Wiederverwerter",
+"es": "Recuperador Arcano",
+"mx": "Recuperador arcano",
+"pt": "Recuperador Arcano",
+"ru": "Чародейский утилизатор"
+},
 "Réglages": {
 "table": "GlobalStrings",
 "en": "Settings",
 "pt": "Configurações"
+},
+"Réparation": {
+"table": "SpellName",
+"en": "Repairing",
+"de": "Reparieren",
+"es": "Reparando",
+"mx": "Reparación",
+"pt": "Conserto",
+"ru": "Ремонт"
 },
 "Répare": {
 "table": "GlobalStrings",
@@ -4342,14 +5067,54 @@
 "mx": "Reputación",
 "pt": "Reputação"
 },
-"Résistance": {
-"table": "GlobalStrings",
-"ru": "Сопротивление"
+"Résistance au feu": {
+"table": "SpellName",
+"en": "Fire Resistance",
+"de": "Feuerwiderstand",
+"es": "Resistencia al Fuego",
+"mx": "Resistencia al Fuego",
+"pt": "Resistência ao Fogo",
+"ru": "Сопротивление огню"
+},
+"Résistance au givre": {
+"table": "SpellName",
+"en": "Frost Resistance",
+"de": "Frostwiderstand",
+"es": "Resistencia a la Escarcha",
+"mx": "Resistencia a la Escarcha",
+"pt": "Resistência ao Gelo",
+"ru": "Сопротивление магии льда"
+},
+"Résistance aux arcanes": {
+"table": "SpellName",
+"en": "Arcane Resistance",
+"de": "Arkanwiderstand",
+"es": "Resistencia a lo Arcano",
+"mx": "Resistencia a lo Arcano",
+"pt": "Resistência ao Arcano",
+"ru": "Сопротивление тайной магии"
+},
+"Résistance à la nature": {
+"table": "SpellName",
+"en": "Nature Resistance",
+"de": "Naturwiderstand",
+"es": "Resistencia a la Naturaleza",
+"mx": "Resistencia a la Naturaleza",
+"pt": "Resistência à Natureza",
+"ru": "Сопротивление силам природы"
 },
 "Résumé": {
 "table": "GlobalStrings",
 "es": "Resumen",
 "mx": "Resumen"
+},
+"Résurrection": {
+"table": "SpellName",
+"en": "Resurrection",
+"es": "Resurrección",
+"mx": "Resurrección",
+"pt": "Ressurreição",
+"ru": "Воскрешение"
 },
 "Révéré": {
 "table": "GlobalStrings",
@@ -4359,6 +5124,15 @@
 "mx": "Venerado",
 "pt": "Reverenciado",
 "ru": "Почтение"
+},
+"Rêve": {
+"table": "SpellName",
+"en": "Dreambound",
+"de": "Traumgebunden",
+"es": "Vinculado al Sueño",
+"mx": "Atasueños",
+"pt": "Atado aos Sonhos",
+"ru": "Грань Сна"
 },
 "Rêve d'émeraude": {
 "table": "Map",
@@ -4375,6 +5149,31 @@
 "de": "Rolle",
 "es": "Función",
 "pt": "Função"
+},
+"Rôti de raptor": {
+"table": "ItemSparse",
+"en": "Roast Raptor",
+"de": "Gerösteter Raptor",
+"mx": "Raptor asado",
+"pt": "Raptor Assado"
+},
+"Sac de couchage douillet": {
+"table": "ItemSparse",
+"en": "Cozy Sleeping Bag",
+"de": "Gemütlicher Schlafsack",
+"es": "Saco de dormir acogedor",
+"mx": "Bolsa de dormir acogedora",
+"pt": "Saco de Dormir Aconchegante",
+"ru": "Уютный спальный мешок"
+},
+"Sac en étoffe runique": {
+"table": "ItemSparse",
+"en": "Runecloth Bag",
+"de": "Runenstofftasche",
+"es": "Bolsa de paño rúnico",
+"mx": "Bolsa de paño rúnico",
+"pt": "Bolsa de Runatrama",
+"ru": "Сумка из рунной ткани"
 },
 "Sac à dos": {
 "table": "GlobalStrings",
@@ -4405,12 +5204,55 @@
 "pt": "Ei, cara.",
 "ru": "Эй, вы!"
 },
+"Salve": {
+"table": "SpellName",
+"en": "Volley",
+"de": "Salve",
+"mx": "Salva",
+"pt": "Salva"
+},
+"Sang des héros": {
+"table": "ItemSparse",
+"en": "Blood of Heroes",
+"de": "Blut von Helden",
+"es": "Sangre de héroes",
+"mx": "Sangre de héroes",
+"pt": "Sangue dos Heróis",
+"ru": "Кровь героев"
+},
 "Sans": {
 "table": "GlobalStrings",
 "en": "None",
 "de": "Ohne",
 "pt": "Nenhum",
 "ru": "Нет"
+},
+"Scarabée d'Araj": {
+"table": "ItemSparse",
+"en": "Araj's Scarab",
+"de": "Arajs Skarabäus",
+"es": "Escarabajo de Araj",
+"mx": "Escarabeo de Araj",
+"pt": "Escaravelho de Araj",
+"ru": "Скарабей Аража"
+},
+"Sceaux": {
+"table": "SpellName",
+"en": "Seals",
+"de": "Siegel",
+"es": "Sellos",
+"mx": "Sellos",
+"pt": "Selos",
+"ru": "Печати"
+},
+"Sceptre de Celebras": {
+"table": "ItemSparse",
+"en": "Scepter of Celebras",
+"de": "Szepter von Celebras",
+"es": "Cetro de Celebras",
+"mx": "Cetro de Celebras",
+"pt": "Cetro de Celebras",
+"ru": "Скипетр Селебраса"
 },
 "Scholomance": {
 "table": "AreaTable",
@@ -4562,6 +5404,14 @@
 "pt": "Urzal dos Mortos",
 "ru": "Курганы Иглошкурых"
 },
+"Soupe de rosée matinale": {
+"table": "ItemSparse",
+"en": "Morning Glory Dew",
+"de": "Trichterwindentau",
+"es": "Rocío de gloria matinal",
+"mx": "Rocío de gloria matinal",
+"pt": "Orvalho da Glória Matinal"
+},
 "Spécialisation": {
 "table": "GlobalStrings",
 "en": "Specialization",
@@ -4638,12 +5488,7 @@
 },
 "Tabard": {
 "table": "GlobalStrings",
-"en": "Tabard",
-"de": "Wappenrock",
-"es": "Tabardo",
-"mx": "Tabardo",
-"pt": "Tabardo",
-"ru": "Гербовая накидка"
+"es": "Tabardo"
 },
 "Tableau de bord": {
 "table": "GlobalStrings",
@@ -4663,15 +5508,6 @@
 "pt": "Tamanho da Barra",
 "ru": "Размер индикатора"
 },
-"Talent": {
-"table": "GlobalStrings",
-"en": "Talent",
-"de": "Talent",
-"es": "Talento",
-"mx": "Talento",
-"pt": "Talento",
-"ru": "Талант"
-},
 "Talents": {
 "table": "GlobalStrings",
 "en": "Talents",
@@ -4679,6 +5515,15 @@
 "es": "Talentos",
 "mx": "Talentos",
 "pt": "Talentos"
+},
+"Tamis à sel": {
+"table": "ItemSparse",
+"en": "Salt Shaker",
+"de": "Salzstreuer",
+"es": "Salero",
+"mx": "Salero",
+"pt": "Refinador de Sal",
+"ru": "Солонка"
 },
 "Tanaris": {
 "table": "AreaTable",
@@ -4768,7 +5613,6 @@
 "en": "Cloth",
 "de": "Stoff",
 "es": "Tela",
-"mx": "Tela",
 "pt": "Tecido"
 },
 "Titres": {
@@ -4779,6 +5623,33 @@
 "mx": "Títulos",
 "pt": "Títulos",
 "ru": "Звания"
+},
+"Tome de Dalaran": {
+"table": "ItemSparse",
+"en": "Tome of Dalaran",
+"de": "Foliant von Dalaran",
+"es": "Escrito de Dalaran",
+"mx": "Tomo de Dalaran",
+"pt": "Tomo de Dalaran",
+"ru": "Фолиант Даларана"
+},
+"Tome noir": {
+"table": "ItemSparse",
+"en": "Black Tome",
+"de": "Schwarzer Foliant",
+"es": "Tomo negro",
+"mx": "Tomo oscuro",
+"pt": "Tomo Negro",
+"ru": "Черный фолиант"
+},
+"Tonnerre": {
+"table": "SpellName",
+"en": "Thunder",
+"de": "Donner",
+"es": "Trueno",
+"mx": "Trueno",
+"pt": "Trovão",
+"ru": "Гром"
 },
 "Torse": {
 "table": "GlobalStrings",
@@ -4813,6 +5684,15 @@
 "de": "Trefferwert",
 "mx": "Golpe",
 "pt": "Acerto"
+},
+"Touffe de fourrure fine": {
+"table": "ItemSparse",
+"en": "Patch of Fine Fur",
+"de": "Feiner Fellflicken",
+"es": "Parche de pelaje refinado",
+"mx": "Parche de pelaje refinado",
+"pt": "Tufo de Pele Fino",
+"ru": "Клочок мягкого меха"
 },
 "Toujours": {
 "table": "GlobalStrings",
@@ -4904,23 +5784,10 @@
 "pt": "Metrô Correfundo",
 "ru": "Подземный поезд"
 },
-"Traque": {
-"table": "SpellItemEnchantment",
-"en": "Stalker",
-"de": "Pirscher",
-"es": "Acechador",
-"mx": "Acechador",
-"pt": "Espreitador",
-"ru": "Ловчий"
-},
 "Travail du cuir": {
 "table": "SkillLine",
-"en": "Leatherworking",
-"de": "Lederverarbeitung",
 "es": "Peletería",
-"mx": "Peletería",
-"pt": "Couraria",
-"ru": "Кожевничество"
+"mx": "Peletería"
 },
 "Trier": {
 "table": "GlobalStrings",
@@ -5056,6 +5923,15 @@
 "en": "Locked",
 "es": "Bloqueado"
 },
+"Vers": {
+"table": "SpellName",
+"en": "Maggots",
+"de": "Maden",
+"es": "Gusanos",
+"mx": "Cresas",
+"pt": "Vermes",
+"ru": "Черви"
+},
 "Version": {
 "table": "GlobalStrings",
 "en": "Version",
@@ -5074,10 +5950,7 @@
 },
 "Vide": {
 "table": "GlobalStrings",
-"en": "Empty",
-"de": "Leer",
-"es": "Vacío",
-"pt": "Vazio"
+"es": "Vacío"
 },
 "Violet": {
 "table": "GlobalStrings",
@@ -5092,7 +5965,6 @@
 "table": "GlobalStrings",
 "en": "Aimed Shot",
 "de": "Gezielter Schuss",
-"es": "Disparo de puntería",
 "mx": "Disparo de puntería",
 "pt": "Tiro Certo",
 "ru": "Прицельный выстрел"
@@ -5196,14 +6068,6 @@
 "mx": "WoW Classic",
 "pt": "WoW Classic",
 "ru": "WoW Classic"
-},
-"Zone": {
-"table": "GlobalStrings",
-"en": "Zone",
-"de": "Zone",
-"es": "Zona",
-"mx": "Zona",
-"pt": "Zona"
 },
 "Zone inconnue": {
 "table": "GlobalStrings",
@@ -5386,6 +6250,42 @@
 "pt": "Batedor",
 "ru": "Разведчик"
 },
+"Éclat chagriné corrompu": {
+"table": "ItemSparse",
+"en": "Corrupted Sorrowful Shard",
+"de": "Verderbter trauriger Splitter",
+"es": "Fragmento lúgubre corrupto",
+"mx": "Fragmento afligido corrupto",
+"pt": "Estilhaço Pesaroso Corrompido",
+"ru": "Оскверненный осколок скорби"
+},
+"Éclat de Froidhurle corrompu": {
+"table": "ItemSparse",
+"en": "Corrupted Chillhowl Shard",
+"de": "Verderbter Frostheulersplitter",
+"es": "Fragmento de Aullido Gélido corrupto",
+"mx": "Fragmento de Aullahelada corrupto",
+"pt": "Estilhaço de Bradofrio Corrompido",
+"ru": "Оскверненный осколок Хладовоя"
+},
+"Éclat de Griffe-nouée corrompu": {
+"table": "ItemSparse",
+"en": "Corrupted Tangleclaw Shard",
+"de": "Verderbter Tangleclawsplitter",
+"es": "Fragmento de Garranudo corrupto",
+"mx": "Fragmento de Zarpanudo corrupto",
+"pt": "Estilhaço de Garrosca Corrompido",
+"ru": "Оскверненный осколок Чащекогтя"
+},
+"Éclat de la Tisseffroi corrompu": {
+"table": "ItemSparse",
+"en": "Corrupted Dreadspinner Shard",
+"de": "Verderbter Schreckensspinnersplitter",
+"es": "Fragmento de Hiladora de pavor corrupto",
+"mx": "Fragmento de hiladora de pavor corrupto",
+"pt": "Estilhaço de Girateia Corrompida",
+"ru": "Оскверненный осколок Ткачихи Ужаса"
+},
 "Éclats": {
 "table": "GlobalStrings",
 "en": "Shards",
@@ -5432,6 +6332,15 @@
 "Épingler": {
 "table": "GlobalStrings",
 "pt": "Fixar"
+},
+"Épée": {
+"table": "SpellName",
+"en": "Sword",
+"de": "Schwert",
+"es": "Espada",
+"mx": "Espada",
+"pt": "Espada",
+"ru": "Меч"
 },
 "Équilibre": {
 "table": "GlobalStrings",
@@ -5485,6 +6394,15 @@
 "mx": "Fase %d de %d",
 "pt": "Estágio %d de %d",
 "ru": "Этап %d из %d"
+},
+"Éviscération": {
+"table": "SpellName",
+"en": "Eviscerate",
+"de": "Ausweiden",
+"es": "Eviscerar",
+"mx": "Eviscerar",
+"pt": "Eviscerar",
+"ru": "Потрошение"
 },
 "Îles des Sombrelances": {
 "table": "AreaTable",
@@ -5693,6 +6611,12 @@
 "Alchimie"
 ]
 },
+"Alterac": {
+"de": [
+"Alterac",
+"Stadt Alterac"
+]
+},
 "Amical": {
 "mx": [
 "Aliado",
@@ -5887,28 +6811,6 @@
 "Хозяйственные товары"
 ]
 },
-"Attaque": {
-"es": [
-"Atacar",
-"Ataque"
-],
-"mx": [
-"Atacar",
-"Ataque"
-],
-"pt": [
-"Atacar",
-"Ataque"
-],
-"ru": [
-"Атака",
-"Атаковать"
-],
-"de": [
-"Angreifen",
-"Angriff"
-]
-},
 "Aucun": {
 "de": [
 "Nichts",
@@ -5981,6 +6883,32 @@
 "Пиратская бухта"
 ]
 },
+"Bandage épais en étoffe runique": {
+"en": [
+"Dense Runecloth Bandage",
+"Heavy Runecloth Bandage"
+],
+"de": [
+"Dichter Runenstoffverband",
+"Schwerer Runenstoffverband"
+],
+"es": [
+"Venda de paño rúnico densa",
+"Venda de paño rúnico pesada"
+],
+"mx": [
+"Venda de paño rúnico denso",
+"Venda de paño rúnico gruesa"
+],
+"pt": [
+"Bandagem Densa de Runatrama",
+"Bandagem Grossa de Runatrama"
+],
+"ru": [
+"Крепкие бинты из рунической ткани",
+"Плотные бинты из рунной ткани"
+]
+},
 "Barre de réputation": {
 "es": [
 "Mostrar barra de P.E.",
@@ -5999,6 +6927,12 @@
 "ru": [
 "Зверек",
 "Существо"
+]
+},
+"Blanc": {
+"ru": [
+"Белое",
+"Белый"
 ]
 },
 "Bleu": {
@@ -6083,6 +7017,32 @@
 "Saque"
 ]
 },
+"Bâton": {
+"en": [
+"Quarter Staff",
+"Staff"
+],
+"de": [
+"Hirtenstab",
+"Stab"
+],
+"es": [
+"Bastón",
+"Bastón de intendente"
+],
+"mx": [
+"Bastón",
+"Bastón de intendente"
+],
+"pt": [
+"Cajado",
+"Cajado de Combate"
+],
+"ru": [
+"Посох",
+"Укороченный посох"
+]
+},
 "Bête": {
 "en": [
 "Beast",
@@ -6107,6 +7067,20 @@
 "ru": [
 "Животное",
 "Зверь"
+]
+},
+"Campement": {
+"de": [
+"Lager",
+"Lager aufschlagen"
+],
+"es": [
+"Acampada",
+"Acampando"
+],
+"ru": [
+"Отдых в лагере",
+"Разбить лагерь"
 ]
 },
 "Carquois": {
@@ -6139,6 +7113,12 @@
 "Campo de batalha"
 ]
 },
+"Champion": {
+"de": [
+"Champion",
+"Feldherr"
+]
+},
 "Changer": {
 "en": [
 "Change",
@@ -6153,6 +7133,12 @@
 "ru": [
 "Смена названия",
 "Сменить название"
+]
+},
+"Chemise": {
+"es": [
+"Camisa",
+"Camisola"
 ]
 },
 "Chevalier-capitaine": {
@@ -6323,6 +7309,22 @@
 "pt": [
 "Golpes Fatais",
 "Golpes fatais"
+],
+"en": [
+"Killing Blows",
+"Lethal Shots"
+],
+"de": [
+"Todesstöße",
+"Tödliche Schüsse"
+],
+"es": [
+"Disparos letales",
+"Golpes de gracia"
+],
+"mx": [
+"Disparos letales",
+"Golpes de gracia"
 ]
 },
 "Courrier": {
@@ -6353,12 +7355,20 @@
 "ru": [
 "Вскрытие замков",
 "Отмычка"
+],
+"mx": [
+"Forzar cerradura",
+"Ganzúa"
 ]
 },
 "Créer": {
 "de": [
 "Erschaffen",
 "Erstellen"
+],
+"ru": [
+"Создание",
+"Создать"
 ]
 },
 "Cuir": {
@@ -6497,10 +7507,44 @@
 "Подземелья и рейды"
 ]
 },
+"Drapeau de la Horde": {
+"de": [
+"Flagge der Horde",
+"Hordeflagge"
+]
+},
+"Dressage des bêtes": {
+"es": [
+"Doma de bestias",
+"Entrenamiento de bestias"
+],
+"mx": [
+"Adiestramiento de bestias",
+"Entrenamiento de bestias"
+],
+"ru": [
+"Воспитание питомца",
+"Дрессировка"
+]
+},
 "Défense": {
 "ru": [
 "Защита",
 "к защите"
+]
+},
+"Défi": {
+"en": [
+"Challenge",
+"Defiance"
+],
+"de": [
+"Herausforderung",
+"Trotz"
+],
+"ru": [
+"Испытание",
+"Неукротимость"
 ]
 },
 "Dégâts": {
@@ -6575,6 +7619,12 @@
 "ru": [
 "Вклад",
 "Внести"
+]
+},
+"Détruire": {
+"ru": [
+"Уничтожение",
+"Уничтожить"
 ]
 },
 "Effacer": {
@@ -6675,16 +7725,56 @@
 "Работает"
 ]
 },
-"En route": {
+"En pause": {
+"en": [
+"On Break",
+"Paused"
+],
+"de": [
+"Pause",
+"Pausiert"
+],
+"es": [
+"Pausa",
+"Tiempo de descanso"
+],
+"mx": [
+"En descanso",
+"Pausa"
+],
 "pt": [
-"A Caminho",
-"A caminho"
+"Descansando",
+"Pausado"
+],
+"ru": [
+"Пауза",
+"Перерыв"
 ]
 },
 "Enchantement": {
 "ru": [
 "Зачаровывание",
 "Наложение чар"
+],
+"en": [
+"Enchanted",
+"Enchanting"
+],
+"de": [
+"Verzauberkunst",
+"Verzaubert"
+],
+"es": [
+"Encantado",
+"Encantamiento"
+],
+"mx": [
+"Bajo encantamiento",
+"Encantamiento"
+],
+"pt": [
+"Encantado",
+"Encantamento"
 ]
 },
 "Endurance": {
@@ -6791,6 +7881,32 @@
 "pt": [
 "Esquiva",
 "Esquivado"
+]
+},
+"Exalté": {
+"en": [
+"Exalted",
+"Inspired"
+],
+"de": [
+"Ehrfürchtig",
+"Inspiriert"
+],
+"es": [
+"Exaltado",
+"Inspirado"
+],
+"mx": [
+"Exaltado",
+"Inspirado"
+],
+"pt": [
+"Exaltado",
+"Inspirado"
+],
+"ru": [
+"Воодушевление",
+"Превознесение"
 ]
 },
 "Expertise": {
@@ -6955,6 +8071,12 @@
 "Ferreiro"
 ]
 },
+"Fossoyeuse": {
+"en": [
+"The Undercity",
+"Undercity"
+]
+},
 "Fureur": {
 "es": [
 "Furia",
@@ -6971,12 +8093,30 @@
 "de": [
 "Furor",
 "Jähzorn"
+],
+"en": [
+"Furor",
+"Fury"
+],
+"pt": [
+"Furor",
+"Fúria"
+]
+},
+"Gantelets lourds en mithril": {
+"es": [
+"Guanteletes de mitril pesado",
+"Guanteletes pesados de mitril"
 ]
 },
 "Garde de pierre": {
 "pt": [
 "Guarda Pétreo",
 "Guarda pétreo"
+],
+"ru": [
+"Каменный Страж",
+"Каменный страж"
 ]
 },
 "Givre": {
@@ -6987,6 +8127,10 @@
 "mx": [
 "Escarcha",
 "de Escarcha"
+],
+"pt": [
+"Gelo",
+"Gélido"
 ]
 },
 "Gnome": {
@@ -7147,6 +8291,32 @@
 "Общий"
 ]
 },
+"Générique": {
+"en": [
+"Credits",
+"Generic"
+],
+"de": [
+"Allgemein",
+"Das Team"
+],
+"es": [
+"Créditos",
+"Genérico"
+],
+"mx": [
+"Créditos",
+"Genérico"
+],
+"pt": [
+"Créditos",
+"Genérico"
+],
+"ru": [
+"Создатели",
+"Стандартный"
+]
+},
 "Herboristerie": {
 "es": [
 "Botánica",
@@ -7217,6 +8387,32 @@
 "Ventormenta"
 ]
 },
+"Hémorragie": {
+"en": [
+"Bleeding",
+"Hemorrhage"
+],
+"de": [
+"Bluten",
+"Blutsturz"
+],
+"es": [
+"Hemorragia",
+"Sangrando"
+],
+"mx": [
+"Hemorragia",
+"Sangrado"
+],
+"pt": [
+"Hemorragia",
+"Sangramento"
+],
+"ru": [
+"Кровоизлияние",
+"Кровотечение"
+]
+},
 "Héritage": {
 "en": [
 "Heirloom",
@@ -7263,6 +8459,12 @@
 "к интеллекту"
 ]
 },
+"Intelligence des arcanes": {
+"pt": [
+"Intelecto Arcano",
+"Inteligência Arcana"
+]
+},
 "Invitation": {
 "pt": [
 "Convidar integrante",
@@ -7303,6 +8505,24 @@
 "pt": [
 "Convidado",
 "Convite enviado"
+]
+},
+"Invocation": {
+"mx": [
+"Invocación",
+"Invocar"
+],
+"en": [
+"Summon",
+"Summoning"
+],
+"es": [
+"Invocando",
+"Invocar"
+],
+"pt": [
+"Evocando",
+"Evocar"
 ]
 },
 "Jamais": {
@@ -7397,6 +8617,16 @@
 "Kral von Razorfen"
 ]
 },
+"La Croisée": {
+"en": [
+"Crossroads",
+"The Crossroads"
+],
+"pt": [
+"A Encruzilhada",
+"Encruzilhada"
+]
+},
 "La salle des Thanes": {
 "en": [
 "Hall of Thanes",
@@ -7443,6 +8673,10 @@
 "mx": [
 "El Núcleo de Magma",
 "Núcleo de Magma"
+],
+"es": [
+"El Núcleo de Magma",
+"Núcleo de Magma"
 ]
 },
 "Le temple d'Atal'Hakkar": {
@@ -7459,10 +8693,32 @@
 "El Templo de Atal'Hakkar"
 ]
 },
+"Les Serres-Rocheuses": {
+"de": [
+"Das Steinkrallengebirge",
+"Steinkrallengebirge"
+]
+},
+"Les Tarides": {
+"de": [
+"Brachland",
+"Das Brachland"
+]
+},
 "Les deux": {
 "ru": [
 "Везде",
 "Оба"
+]
+},
+"Lieutenant-général": {
+"es": [
+"General",
+"Teniente general"
+],
+"ru": [
+"Генерал-лейтенант",
+"Лейтенант-генерал"
 ]
 },
 "Loup": {
@@ -7475,6 +8731,10 @@
 "ru": [
 "Кольчуга",
 "Кольчужные доспехи"
+],
+"de": [
+"Panzer",
+"Schwere Rüstung"
 ]
 },
 "Main droite": {
@@ -7531,6 +8791,34 @@
 "pt": [
 "Comerciante",
 "Mercador"
+]
+},
+"Marque": {
+"en": [
+"Mark",
+"Marked"
+],
+"de": [
+"Mal",
+"Markiert"
+],
+"es": [
+"Marca",
+"Marcado"
+],
+"mx": [
+"Marca",
+"Marcado"
+],
+"pt": [
+"Marca",
+"Marcado"
+]
+},
+"Marécage d'Âprefange": {
+"de": [
+"Die Marschen von Dustwallow",
+"Marschen von Dustwallow"
 ]
 },
 "Masse": {
@@ -7621,12 +8909,38 @@
 "pt": [
 "Ameaça",
 "Ameaçar"
+],
+"en": [
+"Threat",
+"Threatening"
+],
+"mx": [
+"Amenaza",
+"Amenazante"
+],
+"ru": [
+"Запугивание",
+"Угроза"
 ]
 },
 "Message du jour": {
 "mx": [
 "Mensaje del día",
 "Mensaje diario"
+]
+},
+"Minage": {
+"ru": [
+"Горное дело",
+"Добыча руды"
+],
+"de": [
+"Abbauen",
+"Bergbau"
+],
+"mx": [
+"Extrayendo",
+"Minería"
 ]
 },
 "Minicarte": {
@@ -7699,6 +9013,12 @@
 "pt": [
 "Montarias",
 "Total"
+]
+},
+"Morsure de serpent": {
+"es": [
+"Aguijón de serpiente",
+"Picadura de serpiente"
 ]
 },
 "Mort-vivant": {
@@ -7861,6 +9181,10 @@
 "ru": [
 "Еда",
 "Пища"
+],
+"de": [
+"Essen",
+"Nahrungsmittel"
 ]
 },
 "Nouveau": {
@@ -7945,6 +9269,18 @@
 "ru": [
 "Тьма",
 "тьма"
+],
+"en": [
+"Shader",
+"Shadow"
+],
+"de": [
+"Schatten",
+"Shader"
+],
+"pt": [
+"Sombra",
+"Sombreador"
 ]
 },
 "Options": {
@@ -7997,6 +9333,12 @@
 "ru": [
 "Вернуться",
 "Да"
+]
+},
+"Pain de saumon": {
+"ru": [
+"Запеченный лосось",
+"Рецепт запеченного лосося"
 ]
 },
 "Paladin": {
@@ -8127,22 +9469,10 @@
 "Пик Черной горы"
 ]
 },
-"Pistage": {
-"de": [
-"Aufspüren",
-"Verfolgung"
-],
+"Pierre de foyer": {
 "es": [
-"Rastreando",
-"Rastreo"
-],
-"mx": [
-"Rastreando",
-"Rastreo"
-],
-"ru": [
-"Отслеживание",
-"Слежение"
+"Descorazonado",
+"Piedra de hogar"
 ]
 },
 "Plaques": {
@@ -8155,6 +9485,28 @@
 "ru": [
 "Зелье здоровья",
 "Лечебное зелье"
+],
+"en": [
+"Healing Potion",
+"Health Potion"
+],
+"es": [
+"Poción de curación",
+"Poción de salud"
+],
+"mx": [
+"Poción de salud",
+"Poción de sanación"
+],
+"pt": [
+"Poção de Cura",
+"Poção de Vida"
+]
+},
+"Potion de soins mineure": {
+"es": [
+"Poción de curación menor",
+"Poción de sanación menor"
 ]
 },
 "Profondeurs de Rochenoire": {
@@ -8209,6 +9561,10 @@
 "ru": [
 "Стрельба",
 "Точность"
+],
+"pt": [
+"Precisão",
+"Tiro Certeiro"
 ]
 },
 "Prêt": {
@@ -8251,6 +9607,18 @@
 "ru": [
 "Сила заклинаний",
 "к силе заклинаний"
+]
+},
+"Pyro-côtelettes de chimaerok à la Dirge": {
+"ru": [
+"Отпадные химеровые отбивные Дирга",
+"Рецепт отпадных химеровых отбивных Дирга"
+]
+},
+"Pêche": {
+"es": [
+"Pesca",
+"Pescando"
 ]
 },
 "Quantité": {
@@ -8467,6 +9835,26 @@
 "de": [
 "Wiederherst",
 "Wiederherstellung"
+],
+"es": [
+"Recuperación",
+"Restauración"
+],
+"ru": [
+"Восстановление",
+"Исцеление"
+],
+"en": [
+"Restoration",
+"Restoring"
+],
+"mx": [
+"Restauración",
+"Restaurando"
+],
+"pt": [
+"Restaurando",
+"Restauração"
 ]
 },
 "Retirer": {
@@ -8677,28 +10065,6 @@
 "Репутация"
 ]
 },
-"Résistance": {
-"en": [
-"Resist",
-"Resistance"
-],
-"de": [
-"Widerstand",
-"Widerstehen"
-],
-"es": [
-"Resistencia",
-"Resistir"
-],
-"mx": [
-"Resistencia",
-"Resistir"
-],
-"pt": [
-"Resiste",
-"Resistência"
-]
-},
 "Résumé": {
 "en": [
 "Recap",
@@ -8717,6 +10083,12 @@
 "Сводка"
 ]
 },
+"Résurrection": {
+"de": [
+"Auferstehung",
+"Wiederbelebung"
+]
+},
 "Rôle": {
 "ru": [
 "Роль",
@@ -8725,6 +10097,16 @@
 "mx": [
 "Función",
 "Rol"
+]
+},
+"Rôti de raptor": {
+"es": [
+"Raptor a la brasa",
+"Raptor asado"
+],
+"ru": [
+"Жареный ящер",
+"Рецепт жареного ящера"
 ]
 },
 "Sac à dos": {
@@ -8783,6 +10165,16 @@
 "ru": [
 "Полные сумки",
 "Сумки заполнены"
+]
+},
+"Salve": {
+"es": [
+"Lluvia",
+"Salva"
+],
+"ru": [
+"Беглый огонь",
+"Град стрел"
 ]
 },
 "Sans": {
@@ -8919,6 +10311,12 @@
 "Hügel von Razorfen"
 ]
 },
+"Soupe de rosée matinale": {
+"ru": [
+"Роса с цветков вьюнка",
+"Славная утренняя роса"
+]
+},
 "Stratholme": {
 "en": [
 "Stratholme",
@@ -8977,6 +10375,28 @@
 "de": [
 "Überleben",
 "Überlebenskunst"
+]
+},
+"Tabard": {
+"en": [
+"Tabar",
+"Tabard"
+],
+"de": [
+"Tabar",
+"Wappenrock"
+],
+"mx": [
+"Tabar",
+"Tabardo"
+],
+"pt": [
+"Tabar",
+"Tabardo"
+],
+"ru": [
+"Гербовая накидка",
+"Табар"
 ]
 },
 "Taille": {
@@ -9103,6 +10523,10 @@
 "ru": [
 "Тканевые доспехи",
 "Ткань"
+],
+"mx": [
+"Paño",
+"Tela"
 ]
 },
 "Total": {
@@ -9211,6 +10635,50 @@
 "Tiefenbahn"
 ]
 },
+"Traque": {
+"en": [
+"Stalked",
+"Stalker"
+],
+"de": [
+"Beschlichen",
+"Pirscher"
+],
+"es": [
+"Acechado",
+"Acechador"
+],
+"mx": [
+"Acechado",
+"Acechador"
+],
+"pt": [
+"Espreitado",
+"Espreitador"
+],
+"ru": [
+"Добыча",
+"Ловчий"
+]
+},
+"Travail du cuir": {
+"en": [
+"Leather Work",
+"Leatherworking"
+],
+"de": [
+"Lederarbeiten",
+"Lederverarbeitung"
+],
+"pt": [
+"Couraria",
+"Trabalhos em Couro"
+],
+"ru": [
+"Кожевенное дело",
+"Кожевничество"
+]
+},
 "Type": {
 "en": [
 "School",
@@ -9301,6 +10769,18 @@
 "mx": [
 "Ninguna",
 "Vacío"
+],
+"en": [
+"Empty",
+"Void"
+],
+"de": [
+"Leer",
+"Leere"
+],
+"pt": [
+"Caos",
+"Vazio"
 ]
 },
 "Vindicte": {
@@ -9327,6 +10807,12 @@
 "ru": [
 "Воздаяние",
 "Мстящий"
+]
+},
+"Visée": {
+"es": [
+"Disparo de puntería",
+"Tiro de puntería"
 ]
 },
 "Vitesse": {
@@ -9371,6 +10857,26 @@
 "ru": [
 "Зона",
 "Игровая зона"
+],
+"en": [
+"Area",
+"Zone"
+],
+"de": [
+"Gebiet",
+"Zone"
+],
+"es": [
+"Zona",
+"Área"
+],
+"mx": [
+"Zona",
+"Área"
+],
+"pt": [
+"Zona",
+"Área"
 ]
 },
 "guilde": {

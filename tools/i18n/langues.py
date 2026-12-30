@@ -20,7 +20,10 @@ import glob, io, json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 I18N = os.path.join(ROOT, "tools", "i18n")
 LANGS = ["de", "es", "pt", "ru"]
-LOOSE = ("GlobalStrings", "SpellItemEnchantment")
+# Noms de sorts et d'objets du décor : souvent un mot courant (« Récolte »). Ils ne remplissent qu'un texte encore vide,
+# sans jamais remplacer une traduction relue.
+GAP_ONLY = ("SpellName", "GameObjects")
+LOOSE = ("GlobalStrings", "SpellItemEnchantment", "ItemSparse", "SpellName", "GameObjects")
 NAMES = {"de": "Deutsch", "es": "Español", "pt": "Português", "ru": "Русский", "mx": "Español (México)"}
 SKIP = re.compile(r"^(Locale.*|.*Data|QuestNames|UpdateNotes|NpcNamesFR)\.lua$")
 PAIR = re.compile(r'(?:ns\.FrEn|\bL)\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)')
@@ -93,8 +96,8 @@ def build():
 def problems(code, fr, tr, gloss):
     """Ce qui rend une traduction inacceptable ; liste vide si elle est bonne."""
     out = []
-    if fr in OTHER_SENSE and (gloss.get(fr) or {}).get(code) == tr:
-        out.append("mot du jeu d'un autre sens (touche du clavier) pris pour le nôtre")
+    if code in OTHER_SENSE.get(fr, ()) and (gloss.get(fr) or {}).get(code) == tr:
+        out.append("mot du jeu d'un autre sens pris pour le nôtre")
     if SUFFIX.search(fr):
         out.append("pluriel français collé au mot (%s) : ce texte ne se traduit pas entier, il reste en anglais")
     if SPEC.findall(fr) != SPEC.findall(tr):
@@ -159,7 +162,8 @@ def check():
 
 # Mots du jeu qui ont, chez nous, un autre sens malgré le même anglais : « Accueil » (Home) est dans le jeu la touche
 # du clavier (« POS1 » en allemand), chez nous la première page.
-OTHER_SENSE = {"Accueil"}
+# « ou » : en espagnol le jeu donne une phrase entière (« También puedes: »).
+OTHER_SENSE = {"Accueil": ("de",), "ou": ("es",)}        # mot → langues où le mot du jeu est refusé
 
 
 def same_sense(g, en):
@@ -177,6 +181,8 @@ def glossaire(codes):
         n = 0
         for fr in src:
             g = gloss.get(fr)
+            if g and g.get("table") in GAP_ONLY and fr in d:
+                continue
             if fr not in OTHER_SENSE and g and g.get(code) and d.get(fr) != g[code] and same_sense(g, src[fr]):
                 d[fr] = g[code]
                 n += 1
@@ -186,7 +192,8 @@ def glossaire(codes):
     es = load("es.json")
     for fr in src:
         g = gloss.get(fr)
-        if g and g.get("mx") and g.get("es") and g["mx"] != g["es"] and same_sense(g, src[fr]):
+        if g and g.get("mx") and g.get("es") and g["mx"] != g["es"] and same_sense(g, src[fr]) and fr not in OTHER_SENSE \
+                and (g.get("table") not in GAP_ONLY or es.get(fr) == g["es"]):
             mx[fr] = g["mx"]
     save("mx.json", mx)
     print(f"{NAMES['mx']} : {len(mx)} mots qui diffèrent de l'Espagne")

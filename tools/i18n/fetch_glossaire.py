@@ -19,7 +19,9 @@ TABLES = {"ChrClasses": ["Name_lang", "Name_male_lang", "Name_female_lang"], "Ch
           "ItemClass": ["ClassName_lang"], "ItemSubClass": ["DisplayName_lang", "VerboseName_lang"], "CreatureFamily": ["Name_lang"],
           "CreatureType": ["Name_lang"], "TalentTab": ["Name_lang"], "LFGDungeons": ["Name_lang"], "DungeonEncounter": ["Name_lang"],
           "GlobalStrings": ["TagText_lang"], "SpellItemEnchantment": ["Name_lang"], "ItemSet": ["Name_lang"], "Resistances": ["Name_lang"],
-          "ChatChannels": ["Name_lang"], "Languages": ["Name_lang"]}
+          "ChatChannels": ["Name_lang"], "Languages": ["Name_lang"],
+          # noms propres : objets, sorts, objets du décor (les PNJ et les quêtes ne sont pas dans les fichiers du jeu)
+          "ItemSparse": ["Display_lang"], "SpellName": ["Name_lang"], "GameObjects": ["Name_lang"]}
 
 def fetch(table, loc, build, folder):
     path = os.path.join(folder, f"{table}_{loc}.csv")
