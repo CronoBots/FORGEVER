@@ -205,7 +205,26 @@ end
 local layout
 local function keys() local out = {} for _, o in ipairs(sections()) do out[#out + 1] = o[1] end return out end
 local function nameOf(key) local l = LABEL[key] or SET_LABEL[key]; return l and ns.Tr(l) or mine().custom[key] or key end
-local function relayout() if win and win:IsShown() and not inCombat() then layout() end end
+local function relayout()
+  if win and win:IsShown() and not inCombat() then layout() end
+  if ns.BankViewSoon then ns.BankViewSoon() end -- (la banque rangée montre les mêmes rubriques)
+end
+-- Pièce d'équipement tenue par la souris, paliers affichés (30/12/2026, « des items T0.5 sont bien placés alors que d'autres
+-- pièces ne sont pas prises en compte et impossible de les rassembler ») : les paliers vides se montrent le temps de l'y lâcher
+local function tierDrop()
+  if not (editOn() and ns.ConfortRow and ns.ConfortRow("bagSets") and ns:ConfortOn("bagSets") and GetCursorInfo) then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" or not ns.isNum(id) then return false end
+  local ok, class = pcall(function() return (select(6, C_Item.GetItemInfoInstant(id))) end)
+  return ok and (class == 2 or class == 4)
+end
+-- Rubrique vide montrée quand même : la tienne (objet tenu, tout juste créée, tenue à remettre) ou un palier où lâcher la pièce
+local wearText
+local function emptyShown(o, t, carrying, tier)
+  if t.hidden[o[1]] then return false end
+  if o.custom then return carrying or fresh[o[1]] or wearText(o[1]) == "back" end
+  return tier and SET_LABEL[o[1]] ~= nil
+end
 -- Rubrique `key` posée à la place de `target` (avant elle en remontant, après elle en descendant)
 local function moveTo(key, target)
   if key == target then return end
@@ -322,7 +341,7 @@ local function menu(anchor)
 end
 -- Tes rubriques à toi qui contiennent de l'équipement : « Mettre » dans leur titre (tout d'un clic), puis « Remettre » (Ensembles.lua)
 local function inside(key) return function(id) return mine().items[id] == key end end
-local function wearText(key)
+wearText = function(key)
   if not (mine().custom[key] and ns.SectionGear) then return nil end
   local ok, what = pcall(ns.SectionGear, ns, key, inside(key))
   if not ok or not what then return nil end
@@ -686,9 +705,10 @@ function layout()
   for _, b in ipairs(hits) do b:Hide() end
   local shown = 0
   bagWorth = 0
+  local tier = tierDrop()
   for _, o in ipairs(list0) do
     local list = groups[o[1]]
-    if #list > 0 or (o.custom and not t.hidden[o[1]] and (carry or fresh[o[1]] or wearText(o[1]) == "back")) then
+    if #list > 0 or (edit and emptyShown(o, t, carry, tier)) then
       shown = shown + 1
       local i = shown
       if o[1] ~= "free" then
@@ -791,6 +811,8 @@ local dirty = false
 -- Pour la banque rangée comme le sac (SacsBanque.lua) et la page « Sacs et banque »
 ns._BagParts = {
   paint = paint, done = markDone,
+  -- (titres de la banque : mêmes gestes que dans le sac)
+  editOn = editOn, drop = drop, menu = menu, moveTo = moveTo, emptyShown = emptyShown, tierDrop = tierDrop, mine = mine,
   placed = R.placedFor,
   bySet = bySet,
   price = function(b, info, cat)
@@ -867,7 +889,7 @@ local function create()
       local has = GetCursorInfo ~= nil and GetCursorInfo() == "item"
       -- (oublié un peu après : le jeu prévient avant que la pose soit lue)
       if not has then C_Timer.After(0.1, function() if not (GetCursorInfo and GetCursorInfo() == "item") then held = nil end end) end
-      if has ~= carry then carry = has; if editOn() and next(mine().custom) then refreshSoon() end end
+      if has ~= carry then carry = has; if editOn() and (next(mine().custom) or ns:ConfortOn("bagSets")) then refreshSoon() end end
       return
     end
     if e == "PLAYER_REGEN_ENABLED" then if dirty then dirty = false; refreshSoon() end return end

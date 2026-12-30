@@ -52,6 +52,66 @@ ns:SetConfort("bagSectionsEdit", true)
 ns.ConfortChar().bagSections = { items = { [858] = "craft" } }
 ns._BankViewLayout(); G = ns._BankViewGroups
 check("rangé à la main dans le sac : pareil à la banque", ids("craft"):find("858", 1, true) ~= nil and ids("cons") == "", ids("craft"))
+-- (30/12/2026, « pour la banque et le sac il faut pouvoir faire soi-même ses catégories et groupes ») titres de la banque :
+-- lâcher un objet, créer une rubrique, la voir vide le temps d'y lâcher, lâcher une pièce dans un palier
+do
+  local H = ns._BankSectionHits
+  local function hitOf(key) for _, b in ipairs(H) do if b:IsShown() and b.key == key then return b end end end
+  local cursor, cleared = {}, false
+  GetCursorInfo = function() return cursor[1], cursor[2] end
+  ClearCursor = function() cleared = true; cursor = {} end
+  ns.ConfortChar().bagSections = nil
+  ns._BankViewLayout(); G = ns._BankViewGroups
+  check("un titre cliquable par rubrique montrée", hitOf("equip") ~= nil and hitOf("cons") ~= nil and hitOf("free") == nil)
+  ns:SetConfort("bagSectionsEdit", false); ns._BankViewLayout()
+  check("réglage coupé : aucun titre cliquable", hitOf("equip") == nil)
+  ns:SetConfort("bagSectionsEdit", true); ns._BankViewLayout()
+  -- objet lâché sur un titre
+  cursor = { "item", 858 }
+  local eq = hitOf("equip")
+  eq:GetScript("OnReceiveDrag")(eq); RunTimers(); ns._BankViewLayout(); G = ns._BankViewGroups
+  check("objet lâché sur un titre de la banque : rangé là, reposé à sa place", cleared and ids("equip"):find("858", 1, true) ~= nil and ids("cons") == "", ids("equip"))
+  check("… retenu avec les rubriques du sac", ns.ConfortChar().bagSections.items[858] == "equip")
+  -- rubrique créée depuis la banque
+  local menu, asked
+  local oldMenu, oldAsk = ns._OpenChoiceMenu, ns.Ask
+  ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
+  ns.Ask = function(o) asked = o end
+  eq = hitOf("equip"); eq:GetScript("OnClick")(eq, "RightButton")
+  local hasNew = false
+  for _, e in ipairs(menu and menu.e or {}) do if e[1] == "new" then hasNew = true end end
+  check("clic droit sur un titre : le menu du sac, avec « Nouvelle rubrique »", hasNew)
+  menu.pick("new"); asked.onAccept("Bis PVE"); RunTimers()
+  local key
+  for k, v in pairs(ns.ConfortChar().bagSections.custom) do if v == "Bis PVE" then key = k end end
+  check("rubrique créée depuis la banque", key ~= nil)
+  ns._OpenChoiceMenu, ns.Ask = oldMenu, oldAsk
+  -- vide : montrée seulement le temps d'y lâcher un objet
+  BankPanel:Hide(); for _, h in ipairs(BankPanel._hooks.OnHide or {}) do h(BankPanel) end
+  open(); ns._BankViewLayout()
+  cursor = { "item", 13963 }; FireEvent("CURSOR_CHANGED"); RunTimers()
+  local mineHit = hitOf(key)
+  check("objet tenu : ta rubrique vide se montre à la banque", mineHit ~= nil)
+  mineHit:GetScript("OnClick")(mineHit, "LeftButton"); RunTimers(); ns._BankViewLayout(); G = ns._BankViewGroups
+  check("lâché dedans : la pièce y est", ids(key) == "13963", ids(key))
+  -- palier : vide, il se montre pour une pièce d'équipement tenue, pas pour un autre objet
+  ns:SetConfort("bagSets", true); RunTimers(); ns._BankViewLayout()
+  check("palier vide, rien de tenu : pas montré", hitOf("set-t05") == nil)
+  cursor = { "item", 2589 }; FireEvent("CURSOR_CHANGED"); RunTimers(); ns._BankViewLayout()
+  check("tissu tenu : toujours pas de palier", hitOf("set-t05") == nil)
+  cursor = { "item", 12345 }; ns._BankViewLayout()
+  local t05 = hitOf("set-t05")
+  check("pièce d'équipement tenue : les paliers se montrent", t05 ~= nil and hitOf("set-t1") ~= nil)
+  t05:GetScript("OnReceiveDrag")(t05); RunTimers(); ns._BankViewLayout(); G = ns._BankViewGroups
+  check("lâchée sur « T0.5 » : rangée dans ce palier", ids("set-t05") == "12345", ids("set-t05"))
+  check("… et le palier reste montré, les autres repartent", hitOf("set-t05") ~= nil and hitOf("set-t1") == nil)
+  local old = InCombatLockdown
+  InCombatLockdown = function() return true end
+  cursor = { "item", 858 }; t05 = hitOf("set-t05"); t05:GetScript("OnReceiveDrag")(t05)
+  check("en combat : rien n'est rangé", ns.ConfortChar().bagSections.items[858] == "equip")
+  InCombatLockdown = old; cursor = {}
+  ns:SetConfort("bagSets", false); ns.ConfortChar().bagSections = { items = { [858] = "craft" } }; RunTimers(); ns._BankViewLayout()
+end
 -- Aucun onglet, option coupée, banque fermée
 local T = TABS; TABS = {}; ns._BankViewLayout()
 check("aucun onglet : la fenêtre du jeu", not ns.BankViewShown())

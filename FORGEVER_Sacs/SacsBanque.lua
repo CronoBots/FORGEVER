@@ -9,6 +9,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS
 local SIZE, GAP, HEAD, SEP, PAD = 37, 4, 17, 16, 6
 local B = ns._BagParts
 local view, child, holders, pool, heads = nil, nil, {}, {}, {}
+local hits, mark, soon = {}, nil, nil
 
 local function on() return ns:ConfortOn("bagView") and ns:ConfortOn("bankView") end
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
@@ -76,6 +77,53 @@ local function create()
   -- (pas « ns._BankView » : c'est la fonction de la page Banque de guilde, que ce nom écrasait — erreur à l'ouverture de la page)
   ns._BankSortedView = view -- (tests)
 end
+-- Titre qu'on attrape, comme dans le sac (30/12/2026, « pour la banque et le sac il faut pouvoir faire soi-même ses
+-- catégories et groupes ») : objet lâché dessus = rangé là pour de bon ; clic droit : créer, renommer, cacher, supprimer ;
+-- glisser le titre : déplacer la rubrique. Ce sont les rubriques du sac : tout changement se voit des deux côtés.
+local function overHit(except)
+  for _, b in ipairs(hits) do if b:IsShown() and b ~= except and b:IsMouseOver() then return b end end
+end
+local function hit(i)
+  local b = hits[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, child)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
+  b:SetFrameLevel((n(child:GetFrameLevel()) or 1) + 6)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.08)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(self.label, 1, 0.82, 0)
+    GameTooltip:AddLine(ns.FrEn("Glisse le titre pour déplacer la rubrique.", "Drag the title to move the section."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Lâche un objet sur le titre : il sera toujours rangé ici.", "Drop an item on the title: it will always be filed here."), 1, 1, 1, true)
+    GameTooltip:AddLine(ns.FrEn("Clic droit : cacher, créer ta rubrique, remettre l'ordre.", "Right-click: hide, create your own section, restore the order."), 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnReceiveDrag", function(self) if not inCombat() then B.drop(self.key) end end)
+  b:SetScript("OnClick", function(self, btn)
+    if inCombat() then return end
+    if B.drop(self.key) then return end
+    if btn == "RightButton" then B.menu(self) end
+  end)
+  b:SetScript("OnDragStart", function(self)
+    if inCombat() then return end
+    if not mark then mark = child:CreateTexture(nil, "OVERLAY"); mark:SetColorTexture(1, 0.82, 0, 0.9); mark:SetWidth(2) end
+    self:SetAlpha(0.5)
+    self:SetScript("OnUpdate", function()
+      local o = overHit(self)
+      if o then mark:ClearAllPoints(); mark:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0); mark:SetHeight(HEAD); mark:Show() else mark:Hide() end
+    end)
+  end)
+  b:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil); self:SetAlpha(1)
+    if mark then mark:Hide() end
+    local o = overHit(self)
+    if o and not inCombat() then B.moveTo(self.key, o.key) end
+  end)
+  hits[i] = b
+  return b
+end
+ns._BankSectionHits = hits -- (tests)
 -- La place des cases du jeu : du haut de sa première case jusqu'au-dessus des sacs de banque
 local function place()
   local bp, l, r, t = panel(), nil, nil, nil
@@ -157,11 +205,15 @@ local function layout()
     groups.free[1] = { b = vb, q = -1, id = 0, bag = void.bag, slot = void.slot, price = 0, n = #free }
   end
   for _, h in ipairs(heads) do h:Hide() end
+  for _, b in ipairs(hits) do b:Hide() end
   local stackOn = ns:ConfortOn("bagStack")
   local y, x0, high, k = 0, 0, 0, 0
+  -- (rubriques vides où lâcher l'objet tenu : les tiennes, et les paliers pour une pièce d'équipement)
+  local edit = B.editOn()
+  local t, carrying, tier = edit and B.mine() or nil, GetCursorInfo ~= nil and GetCursorInfo() == "item", edit and B.tierDrop()
   for _, o in ipairs(secs) do
     local l = groups[o[1]]
-    if #l > 0 then
+    if #l > 0 or (edit and o[1] ~= "free" and B.emptyShown(o, t, carrying, tier)) then
       local isFree, slots, total = o[1] == "free", o[1] == "free" and #free or #l, 0
       for _, x in ipairs(l) do total = total + x.price end
       if not isFree then
@@ -202,7 +254,7 @@ local function layout()
       h:SetText(name .. " |cff8c8c8c" .. slots .. "|r" .. (money and ("  |cffd0d0d0" .. money .. "|r") or "")); h:Show()
       -- Petites rubriques côte à côte, comme dans le sac
       local letters = #((name .. " " .. slots):gsub("[\128-\191]", "")) * 7.5 + (money and 60 or 0)
-      local w = math.max(math.min(#l, cols) * (SIZE + GAP) - GAP, math.ceil(letters), n(h:GetStringWidth()) or 0)
+      local w = math.max(math.min(#l, cols) * (SIZE + GAP) - GAP, math.ceil(letters), n(h:GetStringWidth()) or 0, #l == 0 and SIZE or 0)
       if x0 > 0 and x0 + SEP + w > W then y, x0, high = y + high + 5, 0, 0 end
       local x = x0 > 0 and x0 + SEP or 0
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
@@ -211,7 +263,13 @@ local function layout()
         it.b:SetPoint("TOPLEFT", child, "TOPLEFT", x + ((i - 1) % cols) * (SIZE + GAP), -(y + HEAD + math.floor((i - 1) / cols) * (SIZE + GAP)))
         it.b:Show()
       end
-      x0, high = x + w, math.max(high, HEAD + math.ceil(#l / cols) * (SIZE + GAP))
+      if edit and not isFree then
+        local hb = hit(k)
+        hb.key, hb.label = o[1], name
+        hb:ClearAllPoints(); hb:SetPoint("TOPLEFT", child, "TOPLEFT", x - 2, -y + 2); hb:SetSize(w + 4, HEAD)
+        hb:Show()
+      end
+      x0, high = x + w, math.max(high, HEAD + math.max(1, math.ceil(#l / cols)) * (SIZE + GAP))
     end
   end
   child.h = y + high + 2
@@ -222,13 +280,14 @@ local function layout()
   if ns.ScheduleBagIcons then ns.ScheduleBagIcons() end
 end
 ns._BankViewLayout = layout -- (tests)
+function ns.BankViewSoon() if ns.BankViewShown() then soon() end end
 
-local pending, dirty = false, false
+local pending, dirty, carried = false, false, false
 local function refresh()
   if inCombat() then dirty = true; if ns.BankViewShown() then each(B.paint) end return end
   layout()
 end
-local function soon()
+soon = function()
   if pending then return end
   pending = true
   C_Timer.After(0.05, function() pending = false; refresh() end)
@@ -242,10 +301,17 @@ ev:SetScript("OnEvent", function(_, e, a1, a2)
     return
   end
   if e == "INVENTORY_SEARCH_UPDATE" then each(B.paint) return end
+  if e == "CURSOR_CHANGED" then
+    -- (objet pris ou posé : les rubriques vides où le lâcher apparaissent, puis repartent)
+    local has = GetCursorInfo ~= nil and GetCursorInfo() == "item"
+    if has == carried then return end
+    carried = has
+    if not B.editOn() then return end
+  end
   soon()
 end)
 local EVENTS = { "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", "BANK_TABS_CHANGED",
-  "ITEM_LOCK_CHANGED", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED" }
+  "ITEM_LOCK_CHANGED", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED" }
 local hooked = false
 local function hook()
   local bp = panel()
