@@ -93,6 +93,8 @@ def build():
 def problems(code, fr, tr, gloss):
     """Ce qui rend une traduction inacceptable ; liste vide si elle est bonne."""
     out = []
+    if fr in OTHER_SENSE and (gloss.get(fr) or {}).get(code) == tr:
+        out.append("mot du jeu d'un autre sens (touche du clavier) pris pour le nôtre")
     if SUFFIX.search(fr):
         out.append("pluriel français collé au mot (%s) : ce texte ne se traduit pas entier, il reste en anglais")
     if SPEC.findall(fr) != SPEC.findall(tr):
@@ -155,6 +157,11 @@ def check():
     print("OK    langues du jeu : traductions conformes à l'original")
 
 
+# Mots du jeu qui ont, chez nous, un autre sens malgré le même anglais : « Accueil » (Home) est dans le jeu la touche
+# du clavier (« POS1 » en allemand), chez nous la première page.
+OTHER_SENSE = {"Accueil"}
+
+
 def same_sense(g, en):
     """Un texte d'interface du jeu n'est repris que si son anglais est aussi le nôtre : même mot français, même sens
     (« Marques » : nos marques sur un objet, pas les tatouages du jeu). Les noms propres sont toujours repris."""
@@ -170,7 +177,7 @@ def glossaire(codes):
         n = 0
         for fr in src:
             g = gloss.get(fr)
-            if g and g.get(code) and d.get(fr) != g[code] and same_sense(g, src[fr]):
+            if fr not in OTHER_SENSE and g and g.get(code) and d.get(fr) != g[code] and same_sense(g, src[fr]):
                 d[fr] = g[code]
                 n += 1
         save(code + ".json", d)
