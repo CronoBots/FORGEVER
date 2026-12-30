@@ -10,6 +10,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   **Clé des égouts de Dalaran et Sac de couchage douillet** : quêtes propres à WoW Forever, ordre et lieux relevés dans les
   guides publics de [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/) (City of Dalaran Quests, Cozy
   Sleeping Bag Guide) ; leur titre est donné par le jeu.
+- **Monstres à tuer de chaque quête (FORGEVER_Quetes/QuetesMonstresData.lua, quêtes du groupe dans l'infobulle d'un
+  monstre)** : objectifs « à tuer » tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever,
+  GPL-3). Généré par tools/gen_quest_kills.py.
 - **Sources d'objets manquantes (ItemsData.lua)** : pour les objets que WoWSims laisse sans source, la quête, le
   vendeur ou le monstre tirés de [forever-db](https://github.com/foreverfraddons/forever-db) (Fatedfr et ses
   contributeurs, licence GPL-3.0), seulement quand le butin a été relevé par des joueurs sur Forever. Généré par

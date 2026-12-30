@@ -315,6 +315,16 @@ P("questDropTip", function()
     white("  " .. L("Dent d'Alpha des prairies : 2/8 · ≈ 36 %", "Prairie Alpha Tooth: 2/8 · ≈ 36%")) },
     caption = L("Sur l'objet lui-même : « Pour ta quête », son nom et où tu en es.", "On the item itself: “For your quest”, its name and where you stand.") }
 end)
+-- QuetesGroupe.lua, groupTip() : sous la quête, chaque membre à la couleur de sa classe et où il en est
+P("questGroupTip", function()
+  return { kind = "tip", title = "|cffff4040" .. L("Loup Alpha des prairies", "Prairie Wolf Alpha") .. "|r", lines = {
+    G(L("Niveau 10 · Bête", "Level 10 · Beast")),
+    gold(L("Le Totem de Wildmane", "Wildmane Totem")),
+    white("  " .. L("Dent d'Alpha des prairies : 2/8", "Prairie Alpha Tooth: 2/8")),
+    white("  |cff3fc7ebBrennos|r" .. L(" : Dent d'Alpha des prairies 5/8", ": Prairie Alpha Tooth 5/8")),
+    white("  |cffc69b6dKern|r" .. L(" : Dent d'Alpha des prairies ", ": Prairie Alpha Tooth ") .. "|cff9d9d9d" .. L("terminé", "done") .. "|r") },
+    caption = L("Seuls les membres du groupe qui ont FORGEVER et cette aide apparaissent.", "Only group members who have FORGEVER and this helper show up.") }
+end)
 -- ConfortQuetes.lua, drawMark() : épée (à tuer) ou sac (porte un objet), et ta progression en or à côté de la barre de vie
 P("questMarks", function()
   return { kind = "bar", bars = {

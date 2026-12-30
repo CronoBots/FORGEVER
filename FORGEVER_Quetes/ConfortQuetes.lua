@@ -59,6 +59,7 @@ end
 ns._QuestMarkFromOfa = fromMarkAt -- (tests)
 ns.ConfortDefine("quetes", "Repères", {
   { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = false },
+  { key = "questGroupTip", label = "Quêtes du groupe sur les monstres", desc = "Au survol d'un monstre : les quêtes qui le demandent, où tu en es, et où en sont les membres du groupe qui ont FORGEVER. Ta progression leur est dite par un message invisible. Hors des donjons.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
     more = { { key = "questMarkPos", kind = "choice", def = "top", ofa = "questMarkPos", ofaDef = "right",
@@ -88,7 +89,7 @@ ns.ConfortDefine("quetes", "Récompenses et partage", {
 ---------------------------------------------------------------------------
 -- Journal de quêtes, relu seulement quand il a changé et que quelqu'un le demande
 ---------------------------------------------------------------------------
-local LOG_KEYS = { "questDropTip", "questMarks", "questXP", "questShare" }
+local LOG_KEYS = { "questDropTip", "questMarks", "questXP", "questShare", "questGroupTip" }
 local log = { age = 0, dirty = true, doneDirty = true, list = {}, on = {}, complete = {}, done = {} }
 local function ask(f, ...)
   if not f then return nil end
@@ -419,8 +420,9 @@ function chanceText(p)
 end
 -- Sur un monstre : les objets de tes quêtes qu'il peut donner. Le jeu cite déjà cet objectif : seule la chance s'ajoute à
 -- sa ligne.
-local function dropTip(tip, data)
-  if not ns:ConfortOn("questDropTip") or not tip or not tip.AddLine then return end
+-- (force : demandé par les quêtes du groupe, QuetesGroupe.lua, même si cette aide est coupée)
+local function dropTip(tip, data, force)
+  if not (force or ns:ConfortOn("questDropTip")) or not tip or not tip.AddLine then return end
   local guid = type(data) == "table" and str(data.guid)
   if not guid and tip.GetUnit then
     local ok, _, unit = pcall(tip.GetUnit, tip)
@@ -455,7 +457,8 @@ local function dropTip(tip, data)
   end
   if shown > 0 and tip.Show then tip:Show() end
 end
-ns._ConfortDropTip = dropTip -- (tests)
+ns._ConfortDropTip = dropTip -- (tests, et QuetesGroupe.lua)
+ns._QuestLib.creature = creature
 local dropHooked = false
 ns.ConfortWhen("questDropTip", function(on)
   if not on or dropHooked then return end
@@ -887,6 +890,7 @@ local function sayDone(zone, size)
   until i > #done
 end
 ns._ConfortShareSay = sayDone -- (tests)
+ns._QuestLib.members, ns._QuestLib.groupChannel, ns._QuestLib.SYNC = members, groupChannel, SYNC -- (QuetesGroupe.lua)
 local function heardDone(text, sender)
   local zone, list = text:match("^1~D~(%d+)~([%d%.]*)$")
   zone = tonumber(zone)
