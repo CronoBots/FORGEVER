@@ -286,8 +286,19 @@ local function paintDot(d, data, col, size, art)
   d.ring:SetVertexColor(col[1], col[2], col[3], 1)
 end
 -- hover(donnée, vrai/faux) : en plus, au survol d'un point (la ronde d'un rare, par exemple)
+local mapDotsMade = 0
 function ns.MapDots(draw, tip, on, hover)
   local o, layer, dots = {}, nil, {}
+  mapDotsMade = mapDotsMade + 1
+  local me = mapDotsMade
+  -- Ce que la carte répond vraiment à chaque dessin, gardé dans la sauvegarde pour vérifier (30/12/2026, capture « plus
+  -- rien sur la carte ? » sans erreur notée) : lu par moi, jamais montré
+  local function probe(t)
+    if not ns.db then return end
+    ns.db.mapProbe = type(ns.db.mapProbe) == "table" and ns.db.mapProbe or {}
+    t.t = time and time() or 0
+    ns.db.mapProbe[me] = t
+  end
   local resize, scale
   -- Survol d'un point : tous ceux du même groupe (data.group ou art.group : les endroits d'un même monstre) grossissent
   -- avec lui
@@ -329,7 +340,10 @@ function ns.MapDots(draw, tip, on, hover)
     drawn = false
     for _, d in ipairs(dots) do d:Hide() end
     local c = canvas()
-    if not (layer and c and WorldMapFrame:IsShown() and on()) then return end
+    if not (layer and c and WorldMapFrame:IsShown() and on()) then
+      probe({ why = not layer and "layer" or not c and "canvas" or not WorldMapFrame:IsShown() and "closed" or "off" })
+      return
+    end
     local map = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     local w, h = c:GetWidth(), c:GetHeight()
     local z = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
@@ -345,19 +359,27 @@ function ns.MapDots(draw, tip, on, hover)
       d:ClearAllPoints(); d:SetPoint("CENTER", layer, "TOPLEFT", x / 100 * w, -y / 100 * h)
       d:Show()
     end
-    draw(put, map)
+    -- (un dessin qui échoue ne laisse plus la carte vide sans trace : l'erreur est notée, le reste continue)
+    local okD, errD = pcall(draw, put, map)
+    if not okD and ns.LogError then pcall(ns.LogError, ns, errD, "") end
+    local own = n
     -- Carte d'un seul tenant à l'écran (27/12/2026, « rares, poissons, coffres n'apparaissent pas ») : la carte du jeu
     -- dessous n'est plus la zone. Les points de la zone au centre de sa vue et de celle où tu es, posés à leur place
     -- sur sa carte (comme les repères : ConfortLieux.lua).
     local bridge = ns.MapBridge
     if mark then mark() end
+    local zones, lost, errZ = {}, 0, nil
     for _, m in ipairs(bridge and bridge.zones(map) or {}) do
-      draw(function(data, x, y, col, size, art)
+      zones[#zones + 1] = m
+      local okZ, e = pcall(draw, function(data, x, y, col, size, art)
         local px, py = bridge.place(m, x / 100, y / 100, map)
-        if px and py then put(data, px * 100, py * 100, col, size, art) end
+        if px and py then put(data, px * 100, py * 100, col, size, art) else lost = lost + 1 end
       end, m)
+      if not okZ then errZ = e; if ns.LogError then pcall(ns.LogError, ns, e, "") end end
     end
     drawn = true
+    probe({ map = map, n = n, own = own, zones = zones, lost = lost, z = z, w = w, bridge = bridge and bridge.on and bridge.on() and true or false,
+      err = (not okD and tostring(errD)) or (errZ and tostring(errZ)) or nil })
   end
   -- Zoom (appelé à chaque image pendant l'animation) : les points déjà posés changent seulement de taille ; leur place suit
   -- la carte (25/12/2026 : tout était refait à chaque image)

@@ -93,6 +93,99 @@ do
       if (ORDER[c:GetFrameStrata()] or 9) < (ORDER[sm] or 0) then pcall(c.SetFrameStrata, c, sm) end
     end
   end
+  -- Notre lettre (30/12/2026, deuxième capture : « j'ai du courrier dans la boîte, déjà lu, mais pas d'enveloppe ») : la sonde
+  -- a répondu que la lettre du jeu est montrée, devant la carte, opaque… et qu'on ne la voit pas. On ne compte plus sur
+  -- elle : une lettre à nous, devant tout ce qui touche à la minicarte, avec la même infobulle.
+  -- (30/12/2026, « l'enveloppe doit être exactement la même que celle du jeu officiel », « et au même endroit que si
+  -- c'était la vraie ») : son dessin est recopié sur celui de la lettre du jeu (même image, même découpe, même taille),
+  -- à défaut l'image officielle de la lettre de la minicarte ; elle occupe le cadre même de la lettre du jeu. Dessin ou
+  -- place introuvables : pas de lettre approchante, rien n'est posé (et c'est noté dans la sonde).
+  local own
+  local function iconDrawn(f)
+    local ic = _G["MiniMapMailIcon"]
+    if type(ic) ~= "table" then ic = type(f) == "table" and rawget(f, "MailIcon") or nil end
+    if type(ic) ~= "table" then return nil end -- (pas su)
+    local function g(m) if type(ic[m]) == "function" then local ok, v = pcall(ic[m], ic); if ok then return v end end end
+    local a = g("GetAlpha")
+    return g("IsVisible") and true and not (ns.isNum(a) and a < 0.05) or false
+  end
+  local MAIL_ART = "UI-HUD-Minimap-Mail-Up" -- (image de la lettre de la minicarte, interface du jeu)
+  local function gameIcon(f)
+    local ic = _G["MiniMapMailIcon"]
+    if type(ic) ~= "table" then ic = type(f) == "table" and rawget(f, "MailIcon") or nil end
+    return type(ic) == "table" and ic or nil
+  end
+  local function call(o, m)
+    if type(o) == "table" and type(o[m]) == "function" then return pcall(o[m], o) end
+    return false
+  end
+  -- Le dessin de la lettre du jeu, recopié ; rend sa largeur et sa hauteur, ou nil s'il est introuvable
+  local function copyArt(tex, f)
+    local ic = gameIcon(f)
+    local done = false
+    local okA, atlas = call(ic, "GetAtlas")
+    if okA and ns.isStr(atlas) and atlas ~= "" then done = ns.GameArt and ns.GameArt(tex, atlas) or false end
+    if not done then
+      local okT, file = call(ic, "GetTexture")
+      if okT and file ~= nil and file ~= "" then
+        tex:SetTexture(file)
+        local okC, a, b, c, d, e, g, h, i = call(ic, "GetTexCoord")
+        if okC and ns.isNum(a) then pcall(tex.SetTexCoord, tex, a, b, c, d, e, g, h, i) end
+        done = true
+      end
+    end
+    if not done then done = ns.GameArt and ns.GameArt(tex, MAIL_ART) or false end
+    if not done then return nil end
+    local okW, w = call(ic, "GetWidth")
+    local okH, h = call(ic, "GetHeight")
+    if okW and okH and ns.isNum(w) and ns.isNum(h) and w >= 4 and h >= 4 then return w, h end
+    local okI, info = pcall(function() return C_Texture.GetAtlasInfo(MAIL_ART) end)
+    if okI and type(info) == "table" and ns.isNum(info.width) and ns.isNum(info.height) then return info.width, info.height end
+    return 19.5, 15 -- (taille de cette image dans l'interface du jeu)
+  end
+  local function letter(show, f, unread)
+    if not show then if own then own:Hide() end return end
+    if type(Minimap) ~= "table" then return end
+    if not own then
+      own = CreateFrame("Button", nil, Minimap)
+      own.t = own:CreateTexture(nil, "OVERLAY")
+      own:SetScript("OnEnter", function(self)
+        if type(HasNewMail) == "function" and HasNewMail() then
+          GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+          if GameTooltip.ClearLines then GameTooltip:ClearLines() end
+          GameTooltip:AddLine(ns.isStr(HAVE_MAIL) and HAVE_MAIL or ns.FrEn("Tu as du courrier non lu", "You have unread mail"), 1, 1, 1)
+          GameTooltip:Show()
+        end
+        onEnter(self)
+      end)
+      own:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      ns._MailOwnLetter = own -- (tests)
+    end
+    if own.SetFrameStrata then pcall(own.SetFrameStrata, own, "MEDIUM") end
+    local okL, lm = pcall(Minimap.GetFrameLevel, Minimap)
+    if own.SetFrameLevel then pcall(own.SetFrameLevel, own, (okL and ns.isNum(lm) and lm or 1) + 20) end
+    -- Le même dessin que la lettre du jeu, sinon rien
+    local w, h = copyArt(own.t, f)
+    if not w then own.why = "art"; own:Hide() return end
+    -- La place même de la lettre du jeu : son cadre, et son dessin là où il est dans ce cadre
+    local okX, x = call(f, "GetLeft")
+    local okY, y = call(f, "GetTop")
+    if not (okX and okY and ns.isNum(x) and ns.isNum(y)) then own.why = "place"; own:Hide() return end
+    local okW, fw = call(f, "GetWidth")
+    local okH, fh = call(f, "GetHeight")
+    own:SetSize(okW and ns.isNum(fw) and fw >= 4 and fw or w, okH and ns.isNum(fh) and fh >= 4 and fh or h)
+    own:ClearAllPoints()
+    if not pcall(own.SetPoint, own, "TOPLEFT", f, "TOPLEFT", 0, 0) then own.why = "place"; own:Hide() return end
+    local ic = gameIcon(f)
+    local okL, il = call(ic, "GetLeft")
+    local okT, it = call(ic, "GetTop")
+    own.t:ClearAllPoints(); own.t:SetSize(w, h)
+    if okL and okT and ns.isNum(il) and ns.isNum(it) then own.t:SetPoint("TOPLEFT", own, "TOPLEFT", il - x, it - y)
+    else own.t:SetPoint("CENTER") end
+    own.why, own.at = nil, "game"
+    own.unread = unread and true or false
+    own:Show()
+  end
   -- Ce que le jeu répond vraiment, gardé dans la sauvegarde pour vérifier (lu par moi, jamais montré)
   local function probe(f, want, unread)
     local function g(o, m) if type(o) == "table" and type(o[m]) == "function" then local ok, v = pcall(o[m], o); if ok then return v end end end
@@ -101,13 +194,20 @@ do
       visible = g(f, "IsVisible") and true or false, level = g(f, "GetFrameLevel"), strata = g(f, "GetFrameStrata"), left = g(f, "GetLeft"), top = g(f, "GetTop"),
       alpha = g(f, "GetAlpha"), boxShown = g(c, "IsShown") and true or false, boxLevel = g(c, "GetFrameLevel"), boxStrata = g(c, "GetFrameStrata"),
       mapLevel = g(Minimap, "GetFrameLevel"), mapStrata = g(Minimap, "GetFrameStrata"), mapLeft = g(Minimap, "GetLeft"), mapTop = g(Minimap, "GetTop"),
-      square = ns:ConfortOn("mmSquare") and true or false, name = g(f, "GetName") }
+      square = ns:ConfortOn("mmSquare") and true or false, name = g(f, "GetName"),
+      w = g(f, "GetWidth"), h = g(f, "GetHeight"), icon = iconDrawn(f), ours = own ~= nil and (own:IsShown() and true or own.why) or false }
   end
   local function sync()
     local f = mailFrame()
     if not (f and ns.db and type(HasNewMail) == "function") then return end
     raise(f)
-    if HasNewMail() then kept = false; probe(f, false, true) return end -- (courrier non lu : le jeu s'en occupe)
+    if HasNewMail() then
+      kept = false
+      -- (courrier non lu : le jeu s'en occupe ; sa lettre pas dessinée : la nôtre à sa place)
+      letter(ns:ConfortOn("mailIconSales") and ns:ConfortOn("mailIconKeep") and iconDrawn(f) == false, f, true)
+      probe(f, false, true)
+      return
+    end
     local want = false
     if ns:ConfortOn("mailIconSales") and ns:ConfortOn("mailIconKeep") then
       local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)
@@ -115,6 +215,7 @@ do
       local okR, r = pcall(ns.MyInventory, ns)
       if okR and type(r) == "table" and ((type(r.mail) == "table" and next(r.mail)) or (type(r.mailWait) == "table" and next(r.mailWait))) then want = true end
     end
+    letter(want, f, false)
     if not (want or kept) then probe(f, false, false) return end
     kept = want
     pcall(f.SetShown, f, want)

@@ -68,8 +68,18 @@ check("Delta patrouille, Gamma non", fd.data.walks == true and fc.data.walks == 
 if ns.PathToggle then
   lines = {}; fd._scripts.OnEnter(fd); txt = table.concat(lines, "\n")
   check("survol de Delta : sa ronde est tracée, et l'infobulle le dit", ns._RareHoverPath() ~= nil and ns.PathCount() == 1 and txt:find("patrouille", 1, true) ~= nil, txt)
+  -- (30/12/2026, « le nom du rare marqué 2 fois ? ») l'infobulle le nomme déjà : pas d'étiquette sur la ronde du survol
+  local tagged = 0
+  for _, t in ipairs(ns._PathTags or {}) do if t:IsShown() and t.label then tagged = tagged + 1 end end
+  check("… sans son nom écrit une deuxième fois sur la carte", tagged == 0 and txt:find(fd.data.r.name, 1, true) ~= nil, tagged)
   fd._scripts.OnLeave(fd)
   check("la souris s'en va : la ronde s'efface", ns._RareHoverPath() == nil and ns.PathCount() == 0)
+  -- (30/12/2026, « plus rien sur la carte ? ») chaque dessin laisse sa trace dans la sauvegarde
+  do
+    local p
+    for _, x in pairs(ns.db.mapProbe or {}) do if type(x) == "table" and x.n then p = x end end
+    check("le dessin des points est noté : carte, nombre de points, zones", p ~= nil and type(p.map) == "number" and p.n >= 1 and type(p.zones) == "table" and p.err == nil, p and p.n)
+  end
   ns.PathToggle("rare:900004", 900004, "Delta")
   fd._scripts.OnEnter(fd); fd._scripts.OnLeave(fd)
   check("ronde déjà tracée depuis sa fiche : le survol n'y touche pas", ns.PathShown("rare:900004") and ns.PathCount() == 1)

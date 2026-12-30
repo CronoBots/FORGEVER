@@ -603,7 +603,8 @@ local function hover(d, yes)
   end
   if yes and type(d) == "table" and d.walks and d.r and not ns.PathShown("rare:" .. d.r.id) then
     local key = "survol:" .. d.r.id
-    if ns.PathToggle(key, d.r.id, d.r.name) then hoverPath = key end
+    -- (sans étiquette : l'infobulle du survol dit déjà son nom — 30/12/2026, « le nom du rare marqué 2 fois ? »)
+    if ns.PathToggle(key, d.r.id) then hoverPath = key end
   end
 end
 ns._RareHoverPath = function() return hoverPath end -- (tests)

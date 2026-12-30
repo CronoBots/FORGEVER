@@ -97,7 +97,7 @@ local function draw()
             l:SetEndPoint("TOPLEFT", layer, nx * w, -ny * h)
             l.from, l.to, l.npc, l.col = { px, py }, { nx, ny }, p.npc, colour -- (tests)
             l:Show()
-            if not named then
+            if not named and s.label then
               named = true
               nTag = nTag + 1
               local t = tags[nTag]

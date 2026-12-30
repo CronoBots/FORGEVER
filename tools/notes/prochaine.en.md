@@ -22,7 +22,7 @@
 - **Links for everything.** A dungeon's page has a "Links" button: the dungeon's address, and that of the chosen boss or quest, to copy into your browser. Alt + click on a class quest gives its link too. Links now open in your language.
 - **Auction house: the real cost.** Each upgrade on sale shows its real cost: its price, minus what a vendor will give you back the day you replace it. You can sort by it, and keep only gains of at least 2, 5, 10 or 20%. All of it sits in "Sort and filter".
 - **A more logical menu.** Every page sits where you look for it: reputations, achievements and class quests under Character, mobs to mark under Dungeons, and a new World tab for rares, books and mounts. Tabs go from you (character, gear) to what you do (professions, dungeons, PvP, world), then your guild.
-- **The mail letter no longer hides.** With the square minimap, the letter slipped behind the map. It now stays visible as long as there is something to pick up, battleground marks included. <!-- option: mailIconKeep -->
+- **The mail letter no longer hides.** Mail read but not collected: a letter stays near the minimap as long as there is something to take, battleground marks included. <!-- option: mailIconKeep -->
 - **Alterac is easier to read.** Capture timers wrap onto several rows instead of crossing the screen, soonest first. On the map, timers are smaller and no longer overlap. Each side's average rank now has its logo. At the top, Alliance captures sit on the left and Horde captures on the right, each with its tower, graveyard or mine icon, a short name, and always in battlefield order, north to south. <!-- option: bgHelperBases -->
 - **A fuller character sheet.** On the My characters page: each one's time played, what their bags and bank are worth, and their most valuable items. <!-- option: charWealth -->
 - **You pick the currencies at the bottom of the bag.** Right-click a currency or a mark to remove it; Settings › Bags › "Currencies and marks shown" brings it back. <!-- option: bagLowPick -->
@@ -33,3 +33,4 @@
 - **Turn everything off in one click.** In the settings, each topic now has "Turn all off", next to "Starting settings".
 - **Coexistence offers itself.** A new addon does the same as one of your helpers? The next time you open FORGEVER, the Coexistence page opens, only once. <!-- option: cohabFirst -->
 - **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->
+- **A rare's name is no longer written twice.** On hover on the map, its name stays in the tooltip, no longer above its portrait.

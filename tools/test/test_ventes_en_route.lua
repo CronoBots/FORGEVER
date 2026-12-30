@@ -259,6 +259,63 @@ do
       check("plus rien : elle repart", vis == false and ns.db.mailProbe.want == false)
       rawset(box, "GetFrameLevel", kG); rawset(box, "SetFrameLevel", kS2); rawset(Minimap, "GetFrameLevel", kMG)
     end
+    -- (30/12/2026, deuxième capture : la lettre du jeu est dite montrée mais on ne la voit pas) notre propre lettre
+    do
+      unread = false
+      -- (« exactement la même que celle du jeu officiel », « au même endroit que si c'était la vraie »)
+      local kTex = C_Texture
+      local atlasSet = {}
+      C_Texture = { GetAtlasInfo = function(n) if n == "UI-HUD-Minimap-Mail-Up" or n == "jeu-lettre" then return { width = 19.5, height = 15 } end end }
+      -- (en jeu, un cadre sans place rend nil)
+      rawset(mail, "GetLeft", function() return nil end); rawset(mail, "GetTop", function() return nil end)
+      r.mail = { [20559] = 12 }; ns._MailIconSync()
+      local own = ns._MailOwnLetter
+      check("place de la lettre du jeu inconnue : rien n'est posé, pas de lettre approchante", own ~= nil and not own:IsShown() and ns.db.mailProbe.ours == "place", ns.db.mailProbe.ours)
+      rawset(mail, "GetLeft", function() return 1503 end); rawset(mail, "GetTop", function() return 1043 end)
+      rawset(mail, "GetWidth", function() return 24 end); rawset(mail, "GetHeight", function() return 18 end)
+      local pt
+      local sp = own.SetPoint; rawset(own, "SetPoint", function(self, a2, rel, b2, x, y) pt = { a2, rel, b2, x, y }; return sp(self, a2, rel, b2, x, y) end)
+      local size, tsize
+      rawset(own, "SetSize", function(_, w, h) size = { w, h } end)
+      rawset(own.t, "SetSize", function(_, w, h) tsize = { w, h } end)
+      rawset(own.t, "SetAtlas", function(_, n) atlasSet[#atlasSet + 1] = n end)
+      ns._MailIconSync()
+      check("courrier lu à ramasser : notre lettre est posée", own:IsShown() and ns.db.mailProbe.ours == true)
+      check("… dans le cadre même de la lettre du jeu, à sa taille", pt and pt[1] == "TOPLEFT" and pt[2] == mail and pt[3] == "TOPLEFT" and pt[4] == 0 and pt[5] == 0 and size[1] == 24 and size[2] == 18, size and size[1])
+      check("… avec l'image officielle de la lettre, à sa taille", atlasSet[#atlasSet] == "UI-HUD-Minimap-Mail-Up" and tsize[1] == 19.5 and tsize[2] == 15, tostring(atlasSet[#atlasSet]))
+      -- le dessin de la lettre du jeu est lisible : c'est lui qui est recopié, à sa taille et à sa place dans le cadre
+      MiniMapMailIcon = { GetAtlas = function() return "jeu-lettre" end, GetWidth = function() return 21 end, GetHeight = function() return 16 end,
+        GetLeft = function() return 1505 end, GetTop = function() return 1042 end, IsVisible = function() return false end, GetAlpha = function() return 1 end }
+      local tp
+      local tsp = own.t.SetPoint; rawset(own.t, "SetPoint", function(self, a2, rel, b2, x, y) tp = { a2, rel, b2, x, y }; return tsp(self, a2, rel, b2, x, y) end)
+      ns._MailIconSync()
+      check("dessin du jeu lisible : recopié tel quel, même taille, même place", atlasSet[#atlasSet] == "jeu-lettre" and tsize[1] == 21 and tsize[2] == 16 and tp[4] == 2 and tp[5] == -1, tostring(atlasSet[#atlasSet]))
+      MiniMapMailIcon = nil
+      C_Texture = { GetAtlasInfo = function() end }; ns._MailIconSync()
+      check("image officielle introuvable : rien n'est posé", not own:IsShown() and ns.db.mailProbe.ours == "art", ns.db.mailProbe.ours)
+      C_Texture = { GetAtlasInfo = function(n) if n == "UI-HUD-Minimap-Mail-Up" then return { width = 19.5, height = 15 } end end }; ns._MailIconSync()
+      lines, setOwner = {}, 0; own._scripts.OnEnter(own)
+      check("… avec la même infobulle « Courrier à ramasser »", lines[1] == "Courrier à ramasser" and table.concat(lines, "\n"):find("×12", 1, true) ~= nil, table.concat(lines, " / "))
+      r.mail = nil; ns._MailIconSync()
+      check("boîte vidée : notre lettre repart", not own:IsShown())
+      r.mail = { [20559] = 12 }; ns:SetConfort("mailIconKeep", false)
+      check("réglage coupé : pas de lettre", not own:IsShown())
+      ns:SetConfort("mailIconKeep", true)
+      check("réglage rallumé : de retour", own:IsShown())
+      -- courrier non lu : la lettre du jeu suffit, sauf si son dessin n'est pas montré
+      unread = true; MiniMapMailIcon = nil; ns._MailIconSync()
+      check("non lu, dessin du jeu inconnu : on laisse faire le jeu", not own:IsShown())
+      MiniMapMailIcon = { IsVisible = function() return true end, GetAlpha = function() return 1 end }; ns._MailIconSync()
+      check("non lu, lettre du jeu bien dessinée : pas la nôtre en plus", not own:IsShown() and ns.db.mailProbe.icon == true)
+      MiniMapMailIcon = { IsVisible = function() return true end, GetAlpha = function() return 0 end }; ns._MailIconSync()
+      check("non lu, lettre du jeu transparente : la nôtre à sa place", own:IsShown() and own.unread == true and ns.db.mailProbe.icon == false)
+      lines = {}; own._scripts.OnEnter(own)
+      check("… son infobulle dit le courrier non lu", #lines >= 1 and lines[1] ~= "Courrier à ramasser", lines[1])
+      MiniMapMailIcon = nil; unread = false; r.mail = nil; ns._MailIconSync()
+      check("plus rien : cachée", not own:IsShown())
+      C_Texture = kTex
+      for _, k in ipairs({ "GetLeft", "GetTop", "GetWidth", "GetHeight" }) do rawset(mail, k, nil) end
+    end
     HasNewMail = kH; r.mail = nil
     rawset(mail, "SetShown", nil); MinimapCluster.IndicatorFrame.Layout = nil
   end
