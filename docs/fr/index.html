@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORGEVER : l&#x27;addon tout-en-un pour WoW Forever</title>
+<meta name="description" content="Sache quel objet t&#x27;améliore et où l&#x27;obtenir : meilleur équipement, talents, cartes des donjons, champs de bataille, sacs rangés, métiers, hôtel des ventes et outils de guilde pour WoW Forever. Gratuit, dans une seule fenêtre.">
+<link rel="canonical" href="https://cronobots.github.io/FORGEVER/fr/">
+<link rel="alternate" hreflang="en" href="https://cronobots.github.io/FORGEVER/">
+<link rel="alternate" hreflang="fr" href="https://cronobots.github.io/FORGEVER/fr/">
+<link rel="alternate" hreflang="x-default" href="https://cronobots.github.io/FORGEVER/">
+<meta name="theme-color" content="#070b18">
+<link rel="icon" type="image/png" sizes="64x64" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/logo-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FORGEVER">
+<meta property="og:title" content="FORGEVER : l&#x27;addon tout-en-un pour WoW Forever">
+<meta property="og:description" content="Sache quel objet t&#x27;améliore et où l&#x27;obtenir : meilleur équipement, talents, cartes des donjons, champs de bataille, sacs rangés, métiers, hôtel des ventes et outils de guilde pour WoW Forever. Gratuit, dans une seule fenêtre.">
+<meta property="og:url" content="https://cronobots.github.io/FORGEVER/fr/">
+<meta property="og:image" content="https://cronobots.github.io/FORGEVER/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FORGEVER. Le compagnon tout-en-un pour WoW Forever">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FORGEVER", "applicationCategory": "GameApplication", "operatingSystem": "Windows, macOS", "inLanguage": ["en", "fr"], "description": "Sache quel objet t'améliore et où l'obtenir : meilleur équipement, talents, cartes des donjons, champs de bataille, sacs rangés, métiers, hôtel des ventes et outils de guilde pour WoW Forever. Gratuit, dans une seule fenêtre.", "url": "https://cronobots.github.io/FORGEVER/fr/", "image": "https://cronobots.github.io/FORGEVER/img/og.jpg", "downloadUrl": "https://www.curseforge.com/wow/addons/forgever", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Est-ce gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. FORGEVER est gratuit, son code source est libre (GPLv3), et il n'y a aucune publicité."}}, {"@type": "Question", "name": "Pour quel jeu ?", "acceptedAnswer": {"@type": "Answer", "text": "World of Warcraft: Forever uniquement. Il s'installe avec l'application CurseForge, version de jeu WoW Forever."}}, {"@type": "Question", "name": "Est-ce qu'il joue à ma place ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Il n'utilise que ce que le jeu donne aux addons : il montre, conseille et range. Il n'achète, ne vend et n'annule aucune enchère tout seul."}}, {"@type": "Question", "name": "Ma guilde doit-elle l'avoir aussi ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Tout ce qui concerne ton personnage marche seul. Les pages de la guilde se remplissent à mesure que les membres l'installent, sans rien régler."}}, {"@type": "Question", "name": "Est-ce qu'il encombre l'écran ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Chaque fonction a son interrupteur, et un nouveau joueur commence avec seulement quelques aides discrètes."}}, {"@type": "Question", "name": "En quelles langues ?", "acceptedAnswer": {"@type": "Answer", "text": "Français et anglais. L'interface suit la langue de ton jeu."}}, {"@type": "Question", "name": "Comment le mettre à jour ?", "acceptedAnswer": {"@type": "Answer", "text": "Avec l'application CurseForge. Après une mise à jour, quitte et relance complètement le jeu : un /reload ne suffit pas toujours."}}, {"@type": "Question", "name": "J'ai trouvé un bug ou j'ai une idée", "acceptedAnswer": {"@type": "Answer", "text": "Tape /wfo bug ou /wfo idée en jeu, ou viens nous le dire sur Discord."}}]}</script>
+<style>
+:root{--bg:#070b18;--bg2:#0d1428;--card:#111a33;--line:#243056;--text:#e9edf7;--mut:#a3aecb;--gold:#f3c552;--gold2:#ffe08a;--green:#7ddc7a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+background-image:radial-gradient(1px 1px at 12% 18%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 78% 9%,#fff6 50%,transparent 51%),radial-gradient(1.5px 1.5px at 41% 31%,#cfe0ff7a 50%,transparent 51%),radial-gradient(1px 1px at 63% 44%,#fff5 50%,transparent 51%),radial-gradient(1px 1px at 91% 37%,#fff7 50%,transparent 51%),radial-gradient(1px 1px at 25% 52%,#fff4 50%,transparent 51%),radial-gradient(60rem 36rem at 70% -8rem,#1d3a8a55,transparent 70%),radial-gradient(48rem 30rem at 0% 10rem,#3b1d6e33,transparent 70%);
+background-size:37rem 31rem,43rem 29rem,53rem 41rem,47rem 37rem,59rem 43rem,61rem 47rem,100% 60rem,100% 60rem;background-repeat:repeat,repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--gold2)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--gold2);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;line-height:1.15;margin:0;font-weight:700;letter-spacing:.005em}
+h2{font-size:clamp(1.7rem,4.2vw,2.4rem);text-align:center}
+h2::after{content:"";display:block;width:3.5rem;height:2px;background:var(--gold);margin:.9rem auto 0}
+p{margin:0}
+code{font:600 .92em ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;color:var(--gold2);background:#ffffff10;padding:.1em .4em;border-radius:5px;white-space:nowrap}
+.wrap{width:min(72rem,100% - 2.5rem);margin-inline:auto}
+.skip{position:absolute;left:-999px;top:.5rem;background:var(--gold);color:#111;padding:.5rem .9rem;border-radius:8px;z-index:30}
+.skip:focus{left:.5rem}
+header.top{position:sticky;top:0;z-index:20;background:#070b18e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:1rem;height:3.6rem}
+.brand{display:flex;align-items:center;gap:.55rem;color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.08em;flex:none}
+.brand img{width:34px;height:34px}
+nav.menu{display:flex;gap:1.1rem;margin-left:auto;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+nav.menu::-webkit-scrollbar{display:none}
+nav.menu a{color:var(--mut);text-decoration:none;font-size:.93rem;padding:.4rem 0}
+nav.menu a:hover{color:var(--text)}
+.langs{display:flex;gap:.3rem;flex:none}
+.langs a{font-size:.8rem;font-weight:700;text-decoration:none;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:.22rem .5rem}
+.langs a[aria-current]{color:#111;background:var(--gold);border-color:var(--gold)}
+.hero{padding:clamp(2.5rem,7vw,5rem) 0 2rem;text-align:center}
+.hero .logo{width:clamp(110px,22vw,168px);margin:0 auto 1.2rem;filter:drop-shadow(0 10px 30px #1d4ed866)}
+.kicker{color:var(--gold);font-size:.85rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.hero h1{font-size:clamp(2.3rem,7.5vw,4.2rem);margin:.6rem 0 1rem}
+.lead{color:var(--mut);max-width:44rem;margin:0 auto;font-size:clamp(1.02rem,2.2vw,1.18rem)}
+.cta{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin:1.8rem 0 .9rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.7rem 1.5rem;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid var(--gold)}
+.btn.main{background:linear-gradient(#ffe08a,#f3c552);color:#1a1200;box-shadow:0 8px 28px #f3c55233}
+.btn.main:hover{filter:brightness(1.07)}
+.btn.alt{color:var(--gold2);background:#f3c5520f}
+.btn.alt:hover{background:#f3c55222}
+.note{color:var(--mut);font-size:.9rem}
+.frame{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg2);box-shadow:0 30px 80px #000a}
+.hero .frame{margin-top:2.4rem}
+section{padding:clamp(2.8rem,7vw,4.8rem) 0}
+.sub{color:var(--mut);text-align:center;margin-top:.9rem}
+.video{position:relative;margin-top:2rem;aspect-ratio:16/9;max-width:60rem;margin-inline:auto}
+.video video,.video img{width:100%;height:100%;object-fit:cover}
+.video .soon{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;background:#070b18c4;text-align:center;padding:1rem}
+.video .play{width:4.2rem;height:4.2rem;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;margin-bottom:.4rem}
+.video .play::after{content:"";border-left:1.15rem solid var(--gold);border-top:.72rem solid transparent;border-bottom:.72rem solid transparent;margin-left:.3rem}
+.video .soon b{font-size:1.25rem}
+.video .soon span{color:var(--mut);max-width:28rem}
+.grid{display:grid;gap:1rem;margin-top:2rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))}
+.shot{display:block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);transition:transform .15s,border-color .15s}
+.shot:hover{transform:translateY(-3px);border-color:var(--gold)}
+.shot img{width:100%}
+.shot b{display:block;padding:.7rem .9rem .1rem}
+.shot span{display:block;padding:0 .9rem .85rem;color:var(--mut);font-size:.9rem;line-height:1.45}
+.group{margin-top:2.4rem}
+.group h3{color:var(--gold);font-size:1.35rem;margin-bottom:.9rem}
+.cards{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem}
+.card b{display:block;margin-bottom:.25rem}
+.card p{color:var(--mut);font-size:.95rem;line-height:1.5}
+.only{margin-top:2.6rem;border:1px solid #f3c55255;background:#f3c5520d;border-radius:14px;padding:1.4rem 1.5rem;text-align:center}
+.only h3{font-size:1.3rem;margin-bottom:.5rem}
+.only p{color:var(--mut);max-width:46rem;margin:0 auto}
+.steps{list-style:none;padding:0;margin:2rem 0 0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));counter-reset:n}
+.steps li{counter-increment:n;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.2rem 1.2rem 1.3rem}
+.steps li::before{content:counter(n);display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--gold);color:#1a1200;font-weight:800;margin-bottom:.7rem}
+.steps b{display:block;font-size:1.1rem;margin-bottom:.2rem}
+.steps p{color:var(--mut)}
+.center{text-align:center;margin-top:1.6rem}
+.center .btn{margin-top:1.2rem}
+.cmds{margin:2rem auto 0;max-width:46rem;display:grid;gap:.5rem;padding:0;list-style:none}
+.cmds li{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.65rem .9rem}
+.cmds code{flex:none;min-width:8.2rem;background:none;padding:0}
+.cmds span{color:var(--mut)}
+.priv{max-width:50rem;margin:1.6rem auto 0}
+.priv .lead{text-align:center;margin-bottom:1.4rem}
+.priv dl{margin:0;display:grid;gap:.6rem}
+.priv div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}
+.priv dt{font-weight:700;color:var(--gold2)}
+.priv dd{margin:.15rem 0 0;color:var(--mut);font-size:.96rem}
+.faq{max-width:46rem;margin:2rem auto 0;display:grid;gap:.5rem}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px}
+summary{cursor:pointer;padding:.85rem 1rem;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:1rem}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--gold);font-weight:800}
+details[open] summary::after{content:"–"}
+details p{padding:0 1rem 1rem;color:var(--mut)}
+footer{border-top:1px solid var(--line);padding:2.2rem 0 3rem;color:var(--mut);font-size:.9rem;text-align:center}
+footer p{max-width:48rem;margin:0 auto .7rem}
+footer .links{display:flex;gap:1.2rem;justify-content:center;flex-wrap:wrap;margin-bottom:1rem}
+dialog{border:0;padding:0;background:transparent;max-width:100vw;max-height:100vh;width:100vw;height:100vh;color:var(--text)}
+dialog::backdrop{background:#03050cf0}
+.lb{width:100%;height:100%;display:grid;grid-template-rows:1fr auto;place-items:center;padding:3.2rem .6rem .8rem}
+.lb img{max-width:100%;max-height:calc(100vh - 7.5rem);width:auto;border-radius:8px;box-shadow:0 20px 60px #000}
+.lb p{padding:.7rem 3rem 0;text-align:center;color:var(--mut)}
+.lb p b{color:var(--text)}
+.lb button{position:fixed;background:#111a33d9;color:var(--text);border:1px solid var(--line);border-radius:50%;width:2.8rem;height:2.8rem;font-size:1.3rem;cursor:pointer;line-height:1}
+.lb .x{top:.6rem;right:.6rem}
+.lb .p{left:.5rem;top:50%}
+.lb .n{right:.5rem;top:50%}
+@media (max-width:46rem){body{font-size:16px}html{scroll-padding-top:6.5rem}.bar{flex-wrap:wrap;height:auto;padding:.55rem 0 0;gap:0 1rem}nav.menu{order:3;width:100%;margin:0;gap:1.2rem;padding:.15rem 0 .35rem}.langs{margin-left:auto}.btn{width:100%}.cmds code{min-width:0;width:100%}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.shot{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="#top"><img src="../img/logo-96.webp" alt="" width="34" height="34">FORGEVER</a>
+<nav class="menu" aria-label="Fonctions"><a href="#video">Vidéo</a><a href="#shots">Captures</a><a href="#features">Fonctions</a><a href="#install">Installation</a><a href="#commands">Commandes</a><a href="#privacy">Confidentialité</a><a href="#faq">Questions</a></nav>
+<div class="langs"><a href="../" lang="en" hreflang="en" title="English">EN</a><a href="../fr/" lang="fr" hreflang="fr" title="Français" aria-current="page">FR</a></div>
+</div></header>
+<main id="main">
+<div class="hero wrap" id="top">
+<img class="logo" src="../img/logo-336.webp" alt="FORGEVER" width="168" height="168" fetchpriority="high">
+<p class="kicker">Addon pour World of Warcraft: Forever</p>
+<h1>Sache quoi faire ensuite.</h1>
+<p class="lead">FORGEVER lit ton personnage et te dit quel objet t&#x27;améliore et où l&#x27;obtenir, quels talents prendre, quoi fabriquer ou vendre, et quels donjons valent le détour. Tout dans une seule fenêtre, pensée pour ta classe et ta spé.</p>
+<div class="cta"><a class="btn main" href="https://www.curseforge.com/wow/addons/forgever" rel="noopener">Télécharger sur CurseForge</a><a class="btn alt" href="https://discord.gg/K9qnddkSk6" rel="noopener">Rejoindre le Discord</a></div>
+<p class="note">Gratuit · Français et anglais · Sans publicité</p>
+<div class="frame"><img src="../img/shots/01-home.webp" srcset="../img/shots/01-home-s.webp 640w, ../img/shots/01-home.webp 1600w" sizes="(max-width: 72rem) 100vw, 72rem" alt="L&#x27;accueil de FORGEVER : ton plan du jour et tes plus grosses améliorations" width="1600" height="982" decoding="async"></div>
+</div>
+<section id="video"><div class="wrap">
+<h2>FORGEVER en 40 secondes</h2>
+<div class="video frame"><img src="../img/shots/01-home.webp" alt="" width="1600" height="982" loading="lazy" decoding="async"><div class="soon"><i class="play" aria-hidden="true"></i><b>Vidéo bientôt disponible</b><span>Un petit tour de la fenêtre, de ta prochaine amélioration à ta guilde.</span></div></div>
+</div></section>
+<section id="shots"><div class="wrap">
+<h2>À quoi ça ressemble en jeu</h2>
+<p class="sub">Clique sur une image pour l&#x27;agrandir.</p>
+<div class="grid"><a class="shot" href="../img/shots/01-home.webp"><img src="../img/shots/01-home-s.webp" alt="Accueil : Ton plan du jour et tes plus grosses améliorations, d&#x27;un coup d&#x27;œil." width="640" height="393" loading="lazy" decoding="async"><b>Accueil</b><span>Ton plan du jour et tes plus grosses améliorations, d&#x27;un coup d&#x27;œil.</span></a><a class="shot" href="../img/shots/02-gear.webp"><img src="../img/shots/02-gear-s.webp" alt="Équipement : Chaque emplacement classé pour ta spé, et où obtenir chaque objet." width="640" height="393" loading="lazy" decoding="async"><b>Équipement</b><span>Chaque emplacement classé pour ta spé, et où obtenir chaque objet.</span></a><a class="shot" href="../img/shots/03-bis.webp"><img src="../img/shots/03-bis-s.webp" alt="BiS : Les guides comparés emplacement par emplacement : avant raid, raid et JcJ." width="640" height="393" loading="lazy" decoding="async"><b>BiS</b><span>Les guides comparés emplacement par emplacement : avant raid, raid et JcJ.</span></a><a class="shot" href="../img/shots/04-full-set.webp"><img src="../img/shots/04-full-set-s.webp" alt="Ta meilleure tenue : Les pièces qui vont le mieux ensemble, et d&#x27;où vient chacune." width="640" height="393" loading="lazy" decoding="async"><b>Ta meilleure tenue</b><span>Les pièces qui vont le mieux ensemble, et d&#x27;où vient chacune.</span></a><a class="shot" href="../img/shots/05-dungeons.webp"><img src="../img/shots/05-dungeons-s.webp" alt="Donjons et raids : Boss, butin et quêtes, triés par ce qui t&#x27;aide le plus." width="640" height="393" loading="lazy" decoding="async"><b>Donjons et raids</b><span>Boss, butin et quêtes, triés par ce qui t&#x27;aide le plus.</span></a><a class="shot" href="../img/shots/06-pvp.webp"><img src="../img/shots/06-pvp-s.webp" alt="JcJ : Honneur, progression de rang et récompenses qui améliorent ton équipement." width="640" height="393" loading="lazy" decoding="async"><b>JcJ</b><span>Honneur, progression de rang et récompenses qui améliorent ton équipement.</span></a><a class="shot" href="../img/shots/07-talents.webp"><img src="../img/shots/07-talents-s.webp" alt="Talents : Ton build du moment, et les sorts qu&#x27;il te reste à apprendre." width="640" height="393" loading="lazy" decoding="async"><b>Talents</b><span>Ton build du moment, et les sorts qu&#x27;il te reste à apprendre.</span></a><a class="shot" href="../img/shots/08-professions.webp"><img src="../img/shots/08-professions-s.webp" alt="Métiers : Recettes, maîtres les plus proches, coûts et bénéfices." width="640" height="393" loading="lazy" decoding="async"><b>Métiers</b><span>Recettes, maîtres les plus proches, coûts et bénéfices.</span></a><a class="shot" href="../img/shots/09-auction-house.webp"><img src="../img/shots/09-auction-house-s.webp" alt="Hôtel des ventes : Améliorations en vente, bonnes affaires et quoi vendre de tes sacs." width="640" height="393" loading="lazy" decoding="async"><b>Hôtel des ventes</b><span>Améliorations en vente, bonnes affaires et quoi vendre de tes sacs.</span></a><a class="shot" href="../img/shots/10-bags.webp"><img src="../img/shots/10-bags-s.webp" alt="Sacs et banque : Métiers, équipement, consommables et objets de quête, chacun à sa place." width="640" height="393" loading="lazy" decoding="async"><b>Sacs et banque</b><span>Métiers, équipement, consommables et objets de quête, chacun à sa place.</span></a><a class="shot" href="../img/shots/11-pets.webp"><img src="../img/shots/11-pets-s.webp" alt="Familiers du chasseur : Les meilleures bêtes, leurs techniques et où les apprivoiser." width="640" height="393" loading="lazy" decoding="async"><b>Familiers du chasseur</b><span>Les meilleures bêtes, leurs techniques et où les apprivoiser.</span></a><a class="shot" href="../img/shots/12-rares.webp"><img src="../img/shots/12-rares-s.webp" alt="Rares et coffres : Leur butin, où ils sont, et une alerte quand l&#x27;un est tout près." width="640" height="393" loading="lazy" decoding="async"><b>Rares et coffres</b><span>Leur butin, où ils sont, et une alerte quand l&#x27;un est tout près.</span></a></div>
+</div></section>
+<section id="features"><div class="wrap">
+<h2>Tout ce qu&#x27;il fait</h2>
+<p class="sub">Une seule fenêtre, rangée par sujet. Ouvre seulement ce qu&#x27;il te faut.</p>
+<div class="group"><h3>Ton personnage</h3><div class="cards"><div class="card"><b>Équipement</b><p>Ce que chaque objet t&#x27;apporte, directement dans son infobulle. Les meilleurs objets de chaque emplacement, où les obtenir, et quels enchantements choisir.</p></div><div class="card"><b>BiS</b><p>Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau.</p></div><div class="card"><b>Ensembles</b><p>Ce que tu as, ce qui te manque et où le trouver. Change toute ta tenue d&#x27;un clic.</p></div><div class="card"><b>Talents</b><p>Des builds conseillés pour chaque spé, comparés aux tiens point par point.</p></div><div class="card"><b>Sacs et banque</b><p>Tes sacs dans une seule fenêtre, rangés par usage, avec tes propres rubriques. Les banques de tous tes personnages sont à un clic.</p></div><div class="card"><b>Transmogrification</b><p>Essaie les ensembles en 3D et vois comment obtenir chaque pièce.</p></div></div></div><div class="group"><h3>Donjons, raids et JcJ</h3><div class="cards"><div class="card"><b>Donjons et raids</b><p>Les boss, les cartes, les quêtes, et le butin qui améliore ton personnage. Vois ce qu&#x27;il reste à faire cette semaine à chacun de tes personnages.</p></div><div class="card"><b>Harmonisations</b><p>Toutes les étapes, dans l&#x27;ordre, jusqu&#x27;à la porte du raid.</p></div><div class="card"><b>JcJ</b><p>Ton rang, tes récompenses, et l&#x27;honneur et les marques qu&#x27;il te manque pour les pièces que tu veux.</p></div><div class="card"><b>Champs de bataille</b><p>Le temps avant chaque prise de base, le rang moyen des deux camps, et l&#x27;historique de tes parties.</p></div></div></div><div class="group"><h3>Métiers et argent</h3><div class="cards"><div class="card"><b>Métiers</b><p>Chaque recette, où l&#x27;apprendre, ce qu&#x27;elle coûte et ce qu&#x27;elle rapporte, avec une liste de courses.</p></div><div class="card"><b>Hôtel des ventes</b><p>Vends au bon prix, repère les bonnes affaires et trouve les améliorations en vente.</p></div></div></div><div class="group"><h3>Aventure</h3><div class="cards"><div class="card"><b>Familiers</b><p>Pour les chasseurs : des centaines de bêtes en 3D, leurs techniques, et où apprivoiser celle qu&#x27;il te faut.</p></div><div class="card"><b>Rares et coffres</b><p>Où ils sont, ce qu&#x27;ils donnent, et une alerte quand un rare est près de toi.</p></div><div class="card"><b>Où trouver</b><p>Tape un ingrédient : tu vois le moyen le plus facile de l&#x27;obtenir.</p></div><div class="card"><b>Montures et mascottes</b><p>Celles qui te manquent, et d&#x27;où elles viennent.</p></div><div class="card"><b>Quêtes et voyages</b><p>Une flèche vers ta quête, par les vols ou les bateaux quand c&#x27;est plus rapide.</p></div><div class="card"><b>Hauts faits, réputations et héritage</b><p>Ce que tu as accompli, et ce qui est le plus près d&#x27;être terminé.</p></div></div></div><div class="group"><h3>Ta guilde</h3><div class="cards"><div class="card"><b>Membres</b><p>Spés, équipement, métiers, et où se trouve chacun sur la carte. Rien à régler : les membres qui ont l&#x27;addon se retrouvent tout seuls.</p></div><div class="card"><b>Artisans</b><p>Qui sait fabriquer quoi, dans toute la guilde.</p></div><div class="card"><b>Raids</b><p>Sorties, inscriptions, disponibilités et harmonisations.</p></div><div class="card"><b>Banque et classements</b><p>Le contenu et l&#x27;historique de la banque, les records de donjon et le classement JcJ.</p></div></div></div>
+<div class="only"><h3>Seulement ce que tu veux</h3><p>Chaque fonction a son interrupteur. Un nouveau joueur commence avec quelques aides discrètes et allume le reste quand il en a besoin. Ce dont tu ne te sers pas ne te gêne pas.</p></div>
+</div></section>
+<section id="install"><div class="wrap">
+<h2>Installé en une minute</h2>
+<ol class="steps"><li><b>Installe</b><p>Prends FORGEVER avec l&#x27;application CurseForge, version de jeu WoW Forever.</p></li><li><b>Ouvre</b><p>En jeu, clique sur le bouton de la minicarte ou tape <code>/wfo</code>.</p></li><li><b>Choisis</b><p>Décide ce qui se charge : tout, ton personnage seulement, ou la guilde seulement.</p></li></ol>
+<div class="center"><p class="note">L&#x27;interface suit la langue de ton jeu. Après une mise à jour, quitte et relance complètement le jeu.</p><a class="btn main" href="https://www.curseforge.com/wow/addons/forgever" rel="noopener">Télécharger sur CurseForge</a></div>
+</div></section>
+<section id="commands"><div class="wrap">
+<h2>Commandes utiles</h2>
+<p class="sub">Tout est dans la fenêtre, mais celles-ci vont plus vite.</p>
+<ul class="cmds"><li><code>/wfo</code><span>Ouvrir ou fermer la fenêtre.</span></li><li><code>/wfo aide</code><span>La liste de toutes les commandes.</span></li><li><code>/wfo bis</code><span>Le meilleur équipement de ta classe, emplacement par emplacement.</span></li><li><code>/wfo hv</code><span>La page de l&#x27;hôtel des ventes.</span></li><li><code>/wfo sacs</code><span>Les sacs et les banques de tous tes personnages.</span></li><li><code>/wfo souhaits</code><span>Ta liste de souhaits.</span></li><li><code>/wfo guilde</code><span>L&#x27;espace de la guilde.</span></li><li><code>/wfo options</code><span>Les réglages : allumer ou couper chaque fonction.</span></li><li><code>/wfo notes</code><span>Les nouveautés de ta version.</span></li><li><code>/wfo bug</code><span>Signaler un problème.</span></li></ul>
+</div></section>
+<section id="privacy"><div class="wrap">
+<h2>Confidentialité et sécurité</h2>
+<div class="priv"><p class="lead">Tout passe par les messages d&#x27;addon invisibles du jeu, entre joueurs qui ont FORGEVER. Pas de compte, pas de serveur extérieur.</p><dl><div><dt>Avec ta guilde</dt><dd>La fiche de ton personnage (équipement, talents, métiers, disponibilités, raids faits cette semaine, records de donjon et JcJ) et les prix de l&#x27;hôtel des ventes que tu lis. Si tu les allumes : ta position exacte sur la carte de la guilde, la banque de guilde, et un court rapport en cas d&#x27;erreur.</dd></div><div><dt>Avec les autres joueurs</dt><dd>Le nom et la classe de ton personnage, tes meilleurs temps de donjon, ton rang et ta progression JcJ, pour le classement de tous les joueurs ; et les prix récents de l&#x27;hôtel des ventes, sans ton nom. Ils passent par tes groupes et ta guilde, de joueur en joueur.</dd></div><div><dt>Avec ton groupe</dt><dd>Les boss déjà vaincus dans le donjon en cours. Si tu les allumes : tes points de hauts faits, les quêtes de donjon déjà faites, et ta version de l&#x27;addon.</dd></div><div><dt>À toi de choisir</dt><dd>Le classement et le partage des prix sont allumés au départ. Ils se coupent dans Réglages : « Participer au classement », « Les prix de l&#x27;hôtel des ventes » (guilde) et « Prix échangés avec tous les joueurs ». Ta fiche se coupe aussi.</dd></div><div><dt>Jamais partagé</dt><dd>Le contenu de tes sacs et de ta banque.</dd></div><div><dt>Tu gardes la main</dt><dd>L&#x27;addon ne joue jamais à ta place : il n&#x27;achète, ne vend et n&#x27;annule aucune enchère tout seul.</dd></div><div><dt>Cette page</dt><dd>Ni cookies, ni pistage, ni formulaire. Elle n&#x27;affiche que du texte et des images.</dd></div></dl></div>
+</div></section>
+<section id="faq"><div class="wrap">
+<h2>Questions fréquentes</h2>
+<div class="faq"><details><summary>Est-ce gratuit ?</summary><p>Oui. FORGEVER est gratuit, son code source est libre (GPLv3), et il n&#x27;y a aucune publicité.</p></details><details><summary>Pour quel jeu ?</summary><p>World of Warcraft: Forever uniquement. Il s&#x27;installe avec l&#x27;application CurseForge, version de jeu WoW Forever.</p></details><details><summary>Est-ce qu&#x27;il joue à ma place ?</summary><p>Non. Il n&#x27;utilise que ce que le jeu donne aux addons : il montre, conseille et range. Il n&#x27;achète, ne vend et n&#x27;annule aucune enchère tout seul.</p></details><details><summary>Ma guilde doit-elle l&#x27;avoir aussi ?</summary><p>Non. Tout ce qui concerne ton personnage marche seul. Les pages de la guilde se remplissent à mesure que les membres l&#x27;installent, sans rien régler.</p></details><details><summary>Est-ce qu&#x27;il encombre l&#x27;écran ?</summary><p>Non. Chaque fonction a son interrupteur, et un nouveau joueur commence avec seulement quelques aides discrètes.</p></details><details><summary>En quelles langues ?</summary><p>Français et anglais. L&#x27;interface suit la langue de ton jeu.</p></details><details><summary>Comment le mettre à jour ?</summary><p>Avec l&#x27;application CurseForge. Après une mise à jour, quitte et relance complètement le jeu : un /reload ne suffit pas toujours.</p></details><details><summary>J&#x27;ai trouvé un bug ou j&#x27;ai une idée</summary><p>Tape <code>/wfo bug</code> ou <code>/wfo idée</code> en jeu, ou viens nous le dire sur Discord.</p></details></div>
+</div></section>
+</main>
+<footer><div class="wrap">
+<div class="links"><a href="https://www.curseforge.com/wow/addons/forgever" rel="noopener">CurseForge</a><a href="https://discord.gg/K9qnddkSk6" rel="noopener">Discord</a><a href="#top">Haut de la page</a></div>
+<p>FORGEVER est réalisé par le joueur Drakotan Hurlesang. Le meilleur moyen de le soutenir : le faire connaître à ta guilde.</p>
+<p>Projet de fan, non affilié à Blizzard Entertainment. World of Warcraft et Blizzard Entertainment sont des marques ou des marques déposées de Blizzard Entertainment, Inc.</p>
+</div></footer>
+<dialog id="lb" aria-label="À quoi ça ressemble en jeu"><div class="lb"><img alt=""><p></p>
+<button class="x" type="button" aria-label="Fermer">×</button>
+<button class="p" type="button" aria-label="Image précédente">‹</button>
+<button class="n" type="button" aria-label="Image suivante">›</button></div></dialog>
+<script>
+(function(){var d=document.getElementById('lb');if(!d||!d.showModal)return;
+var a=[].slice.call(document.querySelectorAll('a.shot')),im=d.querySelector('img'),t=d.querySelector('p'),i=0;
+function show(k){i=(k+a.length)%a.length;var s=a[i];im.src=s.href;im.alt=s.querySelector('img').alt;
+t.innerHTML='';var b=document.createElement('b');b.textContent=s.querySelector('b').textContent;t.appendChild(b);
+t.appendChild(document.createTextNode(' · '+s.querySelector('span').textContent));}
+a.forEach(function(s,k){s.addEventListener('click',function(ev){if(ev.ctrlKey||ev.metaKey||ev.shiftKey)return;ev.preventDefault();show(k);d.showModal();});});
+d.querySelector('.x').onclick=function(){d.close();};
+d.querySelector('.p').onclick=function(){show(i-1);};
+d.querySelector('.n').onclick=function(){show(i+1);};
+d.addEventListener('click',function(ev){if(ev.target===d||ev.target.classList.contains('lb'))d.close();});
+d.addEventListener('keydown',function(ev){if(ev.key==='ArrowLeft')show(i-1);if(ev.key==='ArrowRight')show(i+1);});
+d.addEventListener('close',function(){im.removeAttribute('src');});})();
+</script>
+</body>
+</html>

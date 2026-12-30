@@ -1,0 +1,144 @@
+{
+  "code": "fr",
+  "path": "fr/",
+  "name": "Français",
+  "locale": "fr_FR",
+  "title": "FORGEVER : l'addon tout-en-un pour WoW Forever",
+  "description": "Sache quel objet t'améliore et où l'obtenir : meilleur équipement, talents, cartes des donjons, champs de bataille, sacs rangés, métiers, hôtel des ventes et outils de guilde pour WoW Forever. Gratuit, dans une seule fenêtre.",
+  "og_line": "Le compagnon tout-en-un pour WoW Forever",
+  "skip": "Aller au contenu",
+  "nav": {"video": "Vidéo", "shots": "Captures", "features": "Fonctions", "install": "Installation", "commands": "Commandes", "privacy": "Confidentialité", "faq": "Questions"},
+  "hero": {
+    "kicker": "Addon pour World of Warcraft: Forever",
+    "h1": "Sache quoi faire ensuite.",
+    "lead": "FORGEVER lit ton personnage et te dit quel objet t'améliore et où l'obtenir, quels talents prendre, quoi fabriquer ou vendre, et quels donjons valent le détour. Tout dans une seule fenêtre, pensée pour ta classe et ta spé.",
+    "cta": "Télécharger sur CurseForge",
+    "discord": "Rejoindre le Discord",
+    "note": "Gratuit · Français et anglais · Sans publicité",
+    "shot_alt": "L'accueil de FORGEVER : ton plan du jour et tes plus grosses améliorations"
+  },
+  "video": {
+    "h2": "FORGEVER en 40 secondes",
+    "soon": "Vidéo bientôt disponible",
+    "soon_sub": "Un petit tour de la fenêtre, de ta prochaine amélioration à ta guilde.",
+    "label": "Petit tour de FORGEVER"
+  },
+  "shots": {
+    "h2": "À quoi ça ressemble en jeu",
+    "sub": "Clique sur une image pour l'agrandir.",
+    "close": "Fermer",
+    "prev": "Image précédente",
+    "next": "Image suivante",
+    "items": [
+      ["01-home", "Accueil", "Ton plan du jour et tes plus grosses améliorations, d'un coup d'œil."],
+      ["02-gear", "Équipement", "Chaque emplacement classé pour ta spé, et où obtenir chaque objet."],
+      ["03-bis", "BiS", "Les guides comparés emplacement par emplacement : avant raid, raid et JcJ."],
+      ["04-full-set", "Ta meilleure tenue", "Les pièces qui vont le mieux ensemble, et d'où vient chacune."],
+      ["05-dungeons", "Donjons et raids", "Boss, butin et quêtes, triés par ce qui t'aide le plus."],
+      ["06-pvp", "JcJ", "Honneur, progression de rang et récompenses qui améliorent ton équipement."],
+      ["07-talents", "Talents", "Ton build du moment, et les sorts qu'il te reste à apprendre."],
+      ["08-professions", "Métiers", "Recettes, maîtres les plus proches, coûts et bénéfices."],
+      ["09-auction-house", "Hôtel des ventes", "Améliorations en vente, bonnes affaires et quoi vendre de tes sacs."],
+      ["10-bags", "Sacs et banque", "Métiers, équipement, consommables et objets de quête, chacun à sa place."],
+      ["11-pets", "Familiers du chasseur", "Les meilleures bêtes, leurs techniques et où les apprivoiser."],
+      ["12-rares", "Rares et coffres", "Leur butin, où ils sont, et une alerte quand l'un est tout près."]
+    ]
+  },
+  "features": {
+    "h2": "Tout ce qu'il fait",
+    "sub": "Une seule fenêtre, rangée par sujet. Ouvre seulement ce qu'il te faut.",
+    "groups": [
+      ["Ton personnage", [
+        ["Équipement", "Ce que chaque objet t'apporte, directement dans son infobulle. Les meilleurs objets de chaque emplacement, où les obtenir, et quels enchantements choisir."],
+        ["BiS", "Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau."],
+        ["Ensembles", "Ce que tu as, ce qui te manque et où le trouver. Change toute ta tenue d'un clic."],
+        ["Talents", "Des builds conseillés pour chaque spé, comparés aux tiens point par point."],
+        ["Sacs et banque", "Tes sacs dans une seule fenêtre, rangés par usage, avec tes propres rubriques. Les banques de tous tes personnages sont à un clic."],
+        ["Transmogrification", "Essaie les ensembles en 3D et vois comment obtenir chaque pièce."]
+      ]],
+      ["Donjons, raids et JcJ", [
+        ["Donjons et raids", "Les boss, les cartes, les quêtes, et le butin qui améliore ton personnage. Vois ce qu'il reste à faire cette semaine à chacun de tes personnages."],
+        ["Harmonisations", "Toutes les étapes, dans l'ordre, jusqu'à la porte du raid."],
+        ["JcJ", "Ton rang, tes récompenses, et l'honneur et les marques qu'il te manque pour les pièces que tu veux."],
+        ["Champs de bataille", "Le temps avant chaque prise de base, le rang moyen des deux camps, et l'historique de tes parties."]
+      ]],
+      ["Métiers et argent", [
+        ["Métiers", "Chaque recette, où l'apprendre, ce qu'elle coûte et ce qu'elle rapporte, avec une liste de courses."],
+        ["Hôtel des ventes", "Vends au bon prix, repère les bonnes affaires et trouve les améliorations en vente."]
+      ]],
+      ["Aventure", [
+        ["Familiers", "Pour les chasseurs : des centaines de bêtes en 3D, leurs techniques, et où apprivoiser celle qu'il te faut."],
+        ["Rares et coffres", "Où ils sont, ce qu'ils donnent, et une alerte quand un rare est près de toi."],
+        ["Où trouver", "Tape un ingrédient : tu vois le moyen le plus facile de l'obtenir."],
+        ["Montures et mascottes", "Celles qui te manquent, et d'où elles viennent."],
+        ["Quêtes et voyages", "Une flèche vers ta quête, par les vols ou les bateaux quand c'est plus rapide."],
+        ["Hauts faits, réputations et héritage", "Ce que tu as accompli, et ce qui est le plus près d'être terminé."]
+      ]],
+      ["Ta guilde", [
+        ["Membres", "Spés, équipement, métiers, et où se trouve chacun sur la carte. Rien à régler : les membres qui ont l'addon se retrouvent tout seuls."],
+        ["Artisans", "Qui sait fabriquer quoi, dans toute la guilde."],
+        ["Raids", "Sorties, inscriptions, disponibilités et harmonisations."],
+        ["Banque et classements", "Le contenu et l'historique de la banque, les records de donjon et le classement JcJ."]
+      ]]
+    ],
+    "only_h3": "Seulement ce que tu veux",
+    "only": "Chaque fonction a son interrupteur. Un nouveau joueur commence avec quelques aides discrètes et allume le reste quand il en a besoin. Ce dont tu ne te sers pas ne te gêne pas."
+  },
+  "install": {
+    "h2": "Installé en une minute",
+    "steps": [
+      ["Installe", "Prends FORGEVER avec l'application CurseForge, version de jeu WoW Forever."],
+      ["Ouvre", "En jeu, clique sur le bouton de la minicarte ou tape <code>/wfo</code>."],
+      ["Choisis", "Décide ce qui se charge : tout, ton personnage seulement, ou la guilde seulement."]
+    ],
+    "after": "L'interface suit la langue de ton jeu. Après une mise à jour, quitte et relance complètement le jeu.",
+    "cta": "Télécharger sur CurseForge"
+  },
+  "commands": {
+    "h2": "Commandes utiles",
+    "sub": "Tout est dans la fenêtre, mais celles-ci vont plus vite.",
+    "items": [
+      ["/wfo", "Ouvrir ou fermer la fenêtre."],
+      ["/wfo aide", "La liste de toutes les commandes."],
+      ["/wfo bis", "Le meilleur équipement de ta classe, emplacement par emplacement."],
+      ["/wfo hv", "La page de l'hôtel des ventes."],
+      ["/wfo sacs", "Les sacs et les banques de tous tes personnages."],
+      ["/wfo souhaits", "Ta liste de souhaits."],
+      ["/wfo guilde", "L'espace de la guilde."],
+      ["/wfo options", "Les réglages : allumer ou couper chaque fonction."],
+      ["/wfo notes", "Les nouveautés de ta version."],
+      ["/wfo bug", "Signaler un problème."]
+    ]
+  },
+  "privacy": {
+    "h2": "Confidentialité et sécurité",
+    "lead": "Tout passe par les messages d'addon invisibles du jeu, entre joueurs qui ont FORGEVER. Pas de compte, pas de serveur extérieur.",
+    "items": [
+      ["Avec ta guilde", "La fiche de ton personnage (équipement, talents, métiers, disponibilités, raids faits cette semaine, records de donjon et JcJ) et les prix de l'hôtel des ventes que tu lis. Si tu les allumes : ta position exacte sur la carte de la guilde, la banque de guilde, et un court rapport en cas d'erreur."],
+      ["Avec les autres joueurs", "Le nom et la classe de ton personnage, tes meilleurs temps de donjon, ton rang et ta progression JcJ, pour le classement de tous les joueurs ; et les prix récents de l'hôtel des ventes, sans ton nom. Ils passent par tes groupes et ta guilde, de joueur en joueur."],
+      ["Avec ton groupe", "Les boss déjà vaincus dans le donjon en cours. Si tu les allumes : tes points de hauts faits, les quêtes de donjon déjà faites, et ta version de l'addon."],
+      ["À toi de choisir", "Le classement et le partage des prix sont allumés au départ. Ils se coupent dans Réglages : « Participer au classement », « Les prix de l'hôtel des ventes » (guilde) et « Prix échangés avec tous les joueurs ». Ta fiche se coupe aussi."],
+      ["Jamais partagé", "Le contenu de tes sacs et de ta banque."],
+      ["Tu gardes la main", "L'addon ne joue jamais à ta place : il n'achète, ne vend et n'annule aucune enchère tout seul."],
+      ["Cette page", "Ni cookies, ni pistage, ni formulaire. Elle n'affiche que du texte et des images."]
+    ]
+  },
+  "faq": {
+    "h2": "Questions fréquentes",
+    "items": [
+      ["Est-ce gratuit ?", "Oui. FORGEVER est gratuit, son code source est libre (GPLv3), et il n'y a aucune publicité."],
+      ["Pour quel jeu ?", "World of Warcraft: Forever uniquement. Il s'installe avec l'application CurseForge, version de jeu WoW Forever."],
+      ["Est-ce qu'il joue à ma place ?", "Non. Il n'utilise que ce que le jeu donne aux addons : il montre, conseille et range. Il n'achète, ne vend et n'annule aucune enchère tout seul."],
+      ["Ma guilde doit-elle l'avoir aussi ?", "Non. Tout ce qui concerne ton personnage marche seul. Les pages de la guilde se remplissent à mesure que les membres l'installent, sans rien régler."],
+      ["Est-ce qu'il encombre l'écran ?", "Non. Chaque fonction a son interrupteur, et un nouveau joueur commence avec seulement quelques aides discrètes."],
+      ["En quelles langues ?", "Français et anglais. L'interface suit la langue de ton jeu."],
+      ["Comment le mettre à jour ?", "Avec l'application CurseForge. Après une mise à jour, quitte et relance complètement le jeu : un /reload ne suffit pas toujours."],
+      ["J'ai trouvé un bug ou j'ai une idée", "Tape <code>/wfo bug</code> ou <code>/wfo idée</code> en jeu, ou viens nous le dire sur Discord."]
+    ]
+  },
+  "footer": {
+    "made": "FORGEVER est réalisé par le joueur Drakotan Hurlesang. Le meilleur moyen de le soutenir : le faire connaître à ta guilde.",
+    "fan": "Projet de fan, non affilié à Blizzard Entertainment. World of Warcraft et Blizzard Entertainment sont des marques ou des marques déposées de Blizzard Entertainment, Inc.",
+    "top": "Haut de la page"
+  }
+}

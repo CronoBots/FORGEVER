@@ -1,0 +1,144 @@
+{
+  "code": "en",
+  "path": "",
+  "name": "English",
+  "locale": "en_US",
+  "title": "FORGEVER: the all-in-one addon for WoW Forever",
+  "description": "Know your next upgrade and where to get it: best gear, talents, dungeon maps, battlegrounds, sorted bags, professions, auction house and guild tools for WoW Forever. Free, in one window.",
+  "og_line": "The all-in-one companion for WoW Forever",
+  "skip": "Skip to content",
+  "nav": {"video": "Video", "shots": "Screenshots", "features": "Features", "install": "Install", "commands": "Commands", "privacy": "Privacy", "faq": "FAQ"},
+  "hero": {
+    "kicker": "Addon for World of Warcraft: Forever",
+    "h1": "Know what to do next.",
+    "lead": "FORGEVER reads your character and tells you which item is an upgrade and where to get it, which talents to take, what to craft or sell, and which dungeons are worth your time. Everything in one window, made for your class and your spec.",
+    "cta": "Get it on CurseForge",
+    "discord": "Join the Discord",
+    "note": "Free · English and French · No ads",
+    "shot_alt": "The FORGEVER home page: your plan for today and your biggest upgrades"
+  },
+  "video": {
+    "h2": "FORGEVER in 40 seconds",
+    "soon": "Video coming soon",
+    "soon_sub": "A short tour of the window, from your next upgrade to your guild.",
+    "label": "Short tour of FORGEVER"
+  },
+  "shots": {
+    "h2": "See it in game",
+    "sub": "Click a picture to enlarge it.",
+    "close": "Close",
+    "prev": "Previous picture",
+    "next": "Next picture",
+    "items": [
+      ["01-home", "Home", "Your plan for today and your biggest upgrades, at a glance."],
+      ["02-gear", "Gear", "Every slot ranked for your spec, and where to get each item."],
+      ["03-bis", "Best in slot", "The guides compared slot by slot: pre-raid, raid and PvP."],
+      ["04-full-set", "Your best full set", "The pieces that work best together, and where each one comes from."],
+      ["05-dungeons", "Dungeons and raids", "Bosses, loot and quests, sorted by what helps you most."],
+      ["06-pvp", "PvP", "Honor, rank progress and the rewards that improve your gear."],
+      ["07-talents", "Talents", "Your build today, and the spells you still have to learn."],
+      ["08-professions", "Professions", "Recipes, nearest trainers, costs and profits."],
+      ["09-auction-house", "Auction house", "Upgrades on sale, good deals and what to sell from your bags."],
+      ["10-bags", "Bags and bank", "Profession, gear, consumables and quest items, each in its place."],
+      ["11-pets", "Hunter pets", "The best beasts, their abilities and where to tame them."],
+      ["12-rares", "Rares and chests", "Their loot, where they are, and an alert when one is near."]
+    ]
+  },
+  "features": {
+    "h2": "Everything it does",
+    "sub": "One window, sorted by subject. Open only what you need.",
+    "groups": [
+      ["Your character", [
+        ["Gear", "What each item brings you, right in its tooltip. The best items for each slot, where to get them, and which enchants to use."],
+        ["Best in slot", "The best gear for every class and spec, slot by slot: pre-raid, with raid loot, in PvP and while levelling."],
+        ["Sets", "What you own, what is missing and where to find it. Swap a whole outfit in one click."],
+        ["Talents", "Recommended builds for every spec, compared with yours point by point."],
+        ["Bags and bank", "Your bags in one window, sorted by use, with your own sections. The banks of all your characters are one click away."],
+        ["Transmogrification", "Try item sets in 3D and see how to get each piece."]
+      ]],
+      ["Dungeons, raids and PvP", [
+        ["Dungeons and raids", "Bosses, maps, quests, and the loot that improves your character. See what each of your characters still has to do this week."],
+        ["Attunements", "Every step, in order, up to the door of the raid."],
+        ["PvP", "Your rank, your rewards, and the honor and marks you still need for the pieces you want."],
+        ["Battlegrounds", "Capture timers, average rank of both sides, and the record of your matches."]
+      ]],
+      ["Professions and gold", [
+        ["Professions", "Every recipe, where to learn it, what it costs and what it earns, with a shopping list."],
+        ["Auction house", "Sell at the right price, spot good deals and find upgrades for sale."]
+      ]],
+      ["Adventure", [
+        ["Pets", "For hunters: hundreds of beasts in 3D, their abilities, and where to tame the one you need."],
+        ["Rares and chests", "Where they are, what they drop, and an alert when a rare is near you."],
+        ["Where to find", "Type an ingredient: see the easiest way to get it."],
+        ["Mounts and companions", "The ones you are missing, and where they come from."],
+        ["Quests and travel", "An arrow to your quest, by flight path or boat when it is faster."],
+        ["Achievements, reputations and Legacy", "What you have done, and what is closest to completion."]
+      ]],
+      ["Your guild", [
+        ["Members", "Specs, gear, professions, and where everyone is on the map. Nothing to set up: members who have the addon find each other."],
+        ["Crafters", "Who can make what, across the whole guild."],
+        ["Raids", "Events, sign-ups, availability and attunements."],
+        ["Guild bank and rankings", "Bank contents and history, dungeon records and PvP ranking."]
+      ]]
+    ],
+    "only_h3": "Only what you want",
+    "only": "Every feature has its own switch. New players start with a few discreet helpers, and turn on the rest when they need it. What you don't use doesn't get in your way."
+  },
+  "install": {
+    "h2": "Install in a minute",
+    "steps": [
+      ["Install", "Get FORGEVER with the CurseForge app, game version WoW Forever."],
+      ["Open", "In game, click the minimap button or type <code>/wfo</code>."],
+      ["Choose", "Pick what to load: everything, your character only, or the guild only."]
+    ],
+    "after": "The interface follows the language of your game. After an update, fully exit and restart the game.",
+    "cta": "Get it on CurseForge"
+  },
+  "commands": {
+    "h2": "Handy commands",
+    "sub": "Everything is in the window, but these go faster.",
+    "items": [
+      ["/wfo", "Open or close the window."],
+      ["/wfo help", "The list of every command."],
+      ["/wfo bis", "The best gear for your class, slot by slot."],
+      ["/wfo ah", "The auction house page."],
+      ["/wfo bags", "Bags and banks of all your characters."],
+      ["/wfo wishlist", "Your wishlist."],
+      ["/wfo guild", "The guild space."],
+      ["/wfo options", "Settings: turn each feature on or off."],
+      ["/wfo notes", "What's new in your version."],
+      ["/wfo bug", "Report a problem."]
+    ]
+  },
+  "privacy": {
+    "h2": "Privacy and safety",
+    "lead": "Everything goes through the game's own hidden addon messages, between players who have FORGEVER. No account, no outside server.",
+    "items": [
+      ["With your guild", "Your character sheet (gear, talents, professions, availability, raids done this week, dungeon and PvP records) and the auction prices you read. If you turn them on: your exact position on the guild map, the guild bank, and a short report when an error occurs."],
+      ["With other players", "Your character's name and class, your best dungeon times and your PvP rank and progress, for the ranking of all players; and recent auction prices, without your name. They travel through your groups and your guild, from player to player."],
+      ["With your group", "The bosses already defeated in the current dungeon. If you turn them on: your achievement points, the dungeon quests you have done, and your addon version."],
+      ["Your choice", "The ranking and price sharing are on at first. Turn them off in Settings: “Take part in the ranking”, “Auction house prices” (guild) and “Prices exchanged with all players”. Your sheet can be turned off too."],
+      ["Never shared", "The contents of your own bags and bank."],
+      ["You stay in control", "The addon never plays for you: it never buys, sells or cancels an auction on its own."],
+      ["This page", "No cookies, no tracking, no form. It only shows text and pictures."]
+    ]
+  },
+  "faq": {
+    "h2": "Frequent questions",
+    "items": [
+      ["Is it free?", "Yes. FORGEVER is free and open source (GPLv3), with no ads."],
+      ["Which game is it for?", "World of Warcraft: Forever only. Install it with the CurseForge app, game version WoW Forever."],
+      ["Does it play for me?", "No. It only uses what the game gives to addons: it shows, advises and sorts. It never buys, sells or cancels an auction on its own."],
+      ["Does my guild need it too?", "No. Everything about your character works alone. The guild pages fill up as members install it, with nothing to set up."],
+      ["Will it clutter my screen?", "No. Every feature has its switch, and new players start with only a few discreet helpers."],
+      ["Which languages?", "English and French. The interface follows the language of your game."],
+      ["How do I update?", "With the CurseForge app. After an update, fully exit and restart the game: a /reload is not always enough."],
+      ["I found a bug or have an idea", "Type <code>/wfo bug</code> or <code>/wfo idea</code> in game, or come and tell us on Discord."]
+    ]
+  },
+  "footer": {
+    "made": "FORGEVER is made by the player Drakotan Hurlesang. The best way to support it: share it with your guild.",
+    "fan": "Fan project, not affiliated with Blizzard Entertainment. World of Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc.",
+    "top": "Back to top"
+  }
+}
