@@ -533,6 +533,87 @@ function ns:AuctionGone(notification, auctionID, text)
   local r = self:MyInventory()
   for i = #(r.ah or {}), 1, -1 do if r.ah[i][4] == auctionID then table.remove(r.ah, i) end end
 end
+-- Enchère dépassée (30/12/2026) : un mot à l'écran avec l'objet, quand un autre joueur passe devant ta mise.
+-- Ce que le jeu envoie (interface de Forever, Blizzard_ChatFrameUtil et documentation de l'hôtel des ventes) :
+-- AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION (3 = enchère dépassée, le nom de l'objet, le numéro de l'enchère s'il est
+-- connu), et la phrase ERR_AUCTION_OUTBID_S dans la discussion. Les deux arrivent pour la même enchère, dans un ordre
+-- inconnu : réunies une seconde plus tard, dites une fois. Tes mises (lien et montant) sont retenues quand le jeu en
+-- donne la liste (BIDS_UPDATED), pour montrer le bon objet ; sans elle, le nom envoyé par le jeu suffit.
+-- Réglage « Enchère dépassée » (ahOutbid), coupé au départ. Rien n'est écrit dans la discussion, rien n'est enchéri.
+local OUTBID, BID_PLACED, BID_KEEP = 3, 0, 49 * 3600 -- (une enchère dure 48 h au plus)
+local function plainName(s)
+  return strtrim((s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("|%d", ""):gsub("[%[%]]", "")))
+end
+-- Nom de l'objet dans la phrase du jeu (« Votre enchère sur %s a été dépassée. ») ; nil si ce n'est pas elle
+local function outbidName(text)
+  local fmt = ERR_AUCTION_OUTBID_S
+  if not (ns.isStr(text) and ns.isStr(fmt)) then return nil end
+  local a, b = fmt:find("%s", 1, true)
+  if not a then return nil end
+  local pre, post = fmt:sub(1, a - 1):gsub("|%d%s*$", ""), fmt:sub(b + 1)
+  if #text <= #pre + #post or text:sub(1, #pre) ~= pre or (post ~= "" and text:sub(-#post) ~= post) then return nil end
+  local name = plainName(text:sub(#pre + 1, #text - #post))
+  return name ~= "" and name or nil
+end
+ns._OutbidName = outbidName -- (tests)
+function ns:NoteMyBids()
+  if not (self.db and C_AuctionHouse and C_AuctionHouse.GetBids) then return end
+  local ok, list = pcall(C_AuctionHouse.GetBids)
+  if not ok or type(list) ~= "table" then return end
+  local r, now = self:MyInventory(), time()
+  r.bids = type(r.bids) == "table" and r.bids or {}
+  for id, b in pairs(r.bids) do if type(b) ~= "table" or (b[3] or 0) + BID_KEEP < now then r.bids[id] = nil end end
+  for _, b in ipairs(list) do
+    if type(b) == "table" and ns.isNum(b.auctionID) then
+      local old = r.bids[b.auctionID]
+      r.bids[b.auctionID] = { ns.isStr(b.itemLink) and b.itemLink or (old and old[1]) or false,
+        ns.isNum(b.bidAmount) and b.bidAmount or (old and old[2]) or false, now,
+        type(b.itemKey) == "table" and ns.isNum(b.itemKey.itemID) and b.itemKey.itemID or (old and old[4]) or false }
+    end
+  end
+end
+local outHeard, outHearing = { ids = {}, names = {} }, false
+local function sayOutbid(name, bid)
+  ns._lastOutbid = { name = name, bid = bid } -- (tests)
+  if not (ns.ConfortOn and ns:ConfortOn("ahOutbid")) then return end
+  local link, amount, id = bid and bid[1], bid and bid[2], bid and bid[4]
+  local shown = ns.isStr(link) and link or name or ""
+  if shown == "" then shown = ns.FrEn("un objet", "an item") end
+  local icon = ""
+  if ns.isNum(id) and C_Item and C_Item.GetItemIconByID then
+    local ok, tex = pcall(C_Item.GetItemIconByID, id)
+    if ok and tex then icon = "|T" .. tostring(tex) .. ":0|t " end
+  end
+  local msg = string.format(ns.FrEn("Enchère dépassée : %s", "Outbid: %s"), icon .. shown)
+  if ns.isNum(amount) and amount > 0 and ns.MoneyText then
+    msg = msg .. string.format(ns.FrEn(" (ta mise : %s)", " (your bid: %s)"), ns.MoneyText(amount))
+  end
+  ns.Notice(msg)
+end
+local function flushOutbids()
+  local ids, names = outHeard.ids, outHeard.names
+  outHeard, outHearing = { ids = {}, names = {} }, false
+  local bids = ns.db and ns:MyInventory().bids
+  for _, h in ipairs(ids) do
+    local bid = h.id and type(bids) == "table" and bids[h.id] or nil
+    if h.id and type(bids) == "table" then bids[h.id] = nil end -- (dépassée : ce n'est plus ta mise)
+    sayOutbid(h.name, bid)
+  end
+  -- (phrases de la discussion en plus des annonces : des enchères que l'annonce n'a pas données)
+  for i = #ids + 1, #names do sayOutbid(names[i], nil) end
+end
+function ns:HearOutbid(auctionID, text, fromChat)
+  if not self.db then return end
+  if fromChat then
+    local name = outbidName(text)
+    if not name then return end
+    outHeard.names[#outHeard.names + 1] = name
+  else
+    outHeard.ids[#outHeard.ids + 1] = { id = ns.isNum(auctionID) and auctionID or nil,
+      name = ns.isStr(text) and (outbidName(text) or plainName(text)) or nil }
+  end
+  if not outHearing then outHearing = true; C_Timer.After(1, function() pcall(flushOutbids) end) end
+end
 local function auctioned(r, id, now)
   local n = 0
   for _, a in ipairs(r.ah or {}) do if a[1] == id and (a[3] or 0) > now then n = n + (a[2] or 1) end end
@@ -883,7 +964,7 @@ function ns:InitBags()
   -- l'hôtel des ventes : on ne demande rien au jeu avant ton premier clic.
   local ah, ahOpen, ahWait = CreateFrame("Frame"), false, 0
   for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED",
-    "AUCTION_CANCELED", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", "CHAT_MSG_SYSTEM" }) do
+    "AUCTION_CANCELED", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", "CHAT_MSG_SYSTEM", "BIDS_UPDATED", "BID_ADDED" }) do
     pcall(ah.RegisterEvent, ah, ev)
   end
   local function ask() if ahOpen and ns.AHAskOwned then pcall(ns.AHAskOwned, ns) end end
@@ -891,8 +972,10 @@ function ns:InitBags()
     if event == "AUCTION_HOUSE_SHOW" then ahOpen = true
     elseif event == "AUCTION_HOUSE_CLOSED" then ahOpen = false; ahWait = ahWait + 1
     elseif event == "OWNED_AUCTIONS_UPDATED" then pcall(ns.NoteOwnedAuctions, ns)
-    elseif event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then pcall(ns.AuctionGone, ns, a1, a3, a2)
-    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.HearSale, ns, nil, a1)
+    elseif event == "BIDS_UPDATED" or event == "BID_ADDED" then pcall(ns.NoteMyBids, ns)
+    elseif event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then
+      if a1 == OUTBID then pcall(ns.HearOutbid, ns, a3, a2) else pcall(ns.AuctionGone, ns, a1, a3, a2) end
+    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.HearSale, ns, nil, a1); pcall(ns.HearOutbid, ns, nil, a1, true)
     else
       ahWait = ahWait + 1
       local mine = ahWait

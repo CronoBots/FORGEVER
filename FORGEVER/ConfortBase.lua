@@ -41,6 +41,7 @@ ns.ConfortDefine("hv", "Hôtel des ventes", {
   { key = "ahOpen", hide = noHV, parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
   { key = "ahShopHint", hide = noHV, parent = "ahTab", label = "Rappel de ta liste de courses", desc = "Quand il te manque des composants : leur nombre sur l'onglet, et un bouton « Mes courses » sous la fenêtre du jeu. Rien ne s'ouvre tout seul.", def = true },
   { key = "ahChart", hide = noHV, parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
+  { key = "ahOutbid", label = "Enchère dépassée", desc = "Un mot à l'écran, avec l'objet, quand un autre joueur passe devant ta mise à l'hôtel des ventes.", def = false },
   { key = "ahRecipeSay", label = "Recettes manquantes en vente", desc = "Après une lecture des prix, un mot à l'écran quand des recettes de tes métiers que tu ne connais pas sont en vente.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },

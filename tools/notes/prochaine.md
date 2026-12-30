@@ -4,3 +4,4 @@
 ### Nouveautés
 - **FORGEVER a sa page web.** Captures, fonctions, installation et réponses aux questions, en français et en anglais : cronobots.github.io/FORGEVER
 - **Talent à prendre.** À chaque point de talent gagné, un mot discret te dit lequel prendre d'après ton plan ou le build que tu suis. Il attend la fin du combat. À allumer dans Réglages › Ta classe. <!-- option: talentPlanNext -->
+- **Enchère dépassée.** Un mot à l'écran, avec l'objet et ta mise, quand un autre joueur passe devant toi à l'hôtel des ventes. À allumer dans Réglages › Hôtel des ventes. <!-- option: ahOutbid -->

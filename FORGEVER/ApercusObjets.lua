@@ -223,6 +223,10 @@ P("ahShopHint", function()
     { text = L("Mes courses : 4 à acheter", "My shopping list: 4 to buy") .. " · ≈ " .. money(12) } },
     caption = L("Le nombre sur l'onglet, et un bouton sous la fenêtre du jeu.", "The count on the tab, and a button under the game's window.") }
 end)
+-- Bags.lua, sayOutbid : « Enchère dépassée : <objet> (ta mise : <montant>) »
+P("ahOutbid", function()
+  return { kind = "msg", lines = { L("Enchère dépassée :", "Outbid:"), L("Cuirasse de diablosaure", "Devilsaur Leggings") .. " (" .. L("ta mise : ", "your bid: ") .. money(45) .. ")" } }
+end)
 -- Auction.lua, ns._AHSayRecipes (l. 377-384)
 P("ahRecipeSay", function()
   return { kind = "msg", lines = { L("3 recettes que tu ne connais pas", "3 recipes you don't know"), L("sont en vente.", "are on sale.") } }
