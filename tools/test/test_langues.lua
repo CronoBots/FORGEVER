@@ -18,6 +18,9 @@ T.es["Chasseur"] = "Cazador"
 T.es["Dos d'essai"] = "dos"                         -- « dos » : mot des deux langues
 T.es["%d sur %d"] = "%d de %d"
 T.es["Texte d'essai FrEn"] = "Texto de prueba"
+T.es["Liste d'essai"] = "Lista de prueba"
+T.es["rang d'essai"] = "rango de prueba"
+for _, k in ipairs({ "niveau", "Niveau", "niveau %d", "Niveau %d", "Hôtel des ventes", "hôtel des ventes" }) do T.es[k] = nil end -- (restent sans traduction pour l'essai)
 WFO_LOCALES.mx = { ["Réglages"] = "Configuración de prueba" }
 T.ru["objet d'essai"] = "предмет"
 T.ru["objets d'essai"] = "предмета¦предметов"
@@ -38,6 +41,16 @@ if LOC == "esES" or LOC == "esMX" then
   check("un mot des deux langues, dans un texte tout français, reste traduit en anglais", ns.Tr("dos · 12") == "back · 12", ns.Tr("dos · 12"))
   check("le même mot à côté d'un morceau traduit : laissé tel quel", ns.Tr("dos · Cazador") == "dos · Cazador", ns.Tr("dos · Cazador"))
   check("un assemblage français sans traduction passe en anglais", ns.Tr("Niveau 12") == "Level 12", ns.Tr("Niveau 12"))
+  -- Textes assemblés : découpés à leurs séparateurs, chaque morceau connu en entier ; sinon tout en anglais
+  check("assemblé « titre : valeur » : les deux morceaux traduits, deux-points sans espace", ns.Tr("Liste d'essai : Chasseur") == "Lista de prueba: Cazador", ns.Tr("Liste d'essai : Chasseur"))
+  check("assemblé avec un nombre après le texte", ns.Tr("Chasseur · rang d'essai 12") == "Cazador · rango de prueba 12", ns.Tr("Chasseur · rang d'essai 12"))
+  check("assemblé avec une parenthèse", ns.Tr("Chasseur (rang d'essai 3)") == "Cazador (rango de prueba 3)", ns.Tr("Chasseur (rang d'essai 3)"))
+  check("texte à nombres connu (« %d sur %d »)", ns.Tr("2 sur 5") == "2 de 5", ns.Tr("2 sur 5"))
+  check("début de ligne en majuscule", ns.Tr("Rang d'essai 4") == "Rango de prueba 4", ns.Tr("Rang d'essai 4"))
+  check("couleurs gardées autour des morceaux", ns.Tr("|cffffd100Liste d'essai : Chasseur|r") == "|cffffd100Lista de prueba: Cazador|r", ns.Tr("|cffffd100Liste d'essai : Chasseur|r"))
+  check("un nom propre entre les morceaux est gardé", ns.Tr("Liste d'essai : Brennos") == "Lista de prueba: Brennos", ns.Tr("Liste d'essai : Brennos"))
+  check("un seul morceau sans traduction : tout en anglais, jamais un mélange", ns.Tr("Hôtel des ventes · Liste d'essai") == "Auction House · List d'essai" or not ns.Tr("Hôtel des ventes · Liste d'essai"):find("Lista", 1, true), ns.Tr("Hôtel des ventes · Liste d'essai"))
+  check("chiffres collés à un mot : pas un nombre", ns._Assemble("Zone12 sur 5") == nil)
   check("le format garde ses %d", string.format(ns.Tr("%d sur %d"), 2, 5) == "2 de 5")
   check("zéro : pluriel, comme en anglais", ns.N(0, "objeto", "objetos") == "0 objetos" and ns.N(1, "objeto", "objetos") == "1 objeto")
   check("réglage Langue : allemand, espagnol, portugais proposés ; pas l'italien ; le russe seulement sur un jeu en russe", (function()

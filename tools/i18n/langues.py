@@ -64,6 +64,11 @@ def sources():
             k = unesc(m.group(1))
             if k in en:
                 out.setdefault(k, en[k])
+    # Les morceaux : les autres expressions du français → anglais. Un texte assemblé (« Liste : Avant raid »,
+    # « compétence 150 ») est découpé à l'affichage, et chaque morceau doit être connu en entier (Core.lua, assemble).
+    for k, v in en.items():
+        if isinstance(v, str):
+            out.setdefault(k, v)
     return {k: v for k, v in out.items() if re.search(r"[A-Za-zÀ-ÿ]{2}", k)}
 
 

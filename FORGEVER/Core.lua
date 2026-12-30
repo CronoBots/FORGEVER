@@ -174,6 +174,115 @@ do
     local en = ns.ITEMS_NAME and ns.ITEMS_NAME[tonumber(id) or 0]
     return en and ("[" .. en .. "]") or shown
   end
+  -- Texte assemblé (« Liste : Avant raid », « Tissu · Donjon », « Niveau 56 », « Jambes — vide ») dans une autre langue
+  -- du jeu : il est découpé à ses séparateurs, et chaque morceau doit être un texte entier connu, un texte à nombres
+  -- connu (« Niveau %d »), un morceau déjà traduit, ou un mot que le français → anglais ne touche pas (nom propre,
+  -- nombre). Si un seul morceau manque, rien n'est rendu : le texte entier part en anglais, jamais dans un mélange.
+  local SEPS = { "\n", " · ", " — ", " – ", " → ", " : ", " / ", ", " }
+  local piece
+  -- Texte entier connu, tel quel ou avec l'initiale en minuscule (début de ligne mis en majuscule)
+  local function whole(core)
+    local o = OVER[core]
+    if o then return o end
+    local f = core:sub(1, 1)
+    if f:match("%u") then
+      o = OVER[f:lower() .. core:sub(2)]
+      local of = o and o:sub(1, 1)
+      if of and of:match("%l") then return of:upper() .. o:sub(2) end
+    end
+  end
+  local function known(core)
+    local o = whole(core)
+    if o then return o, true end
+    if OUT[core] then return core, false end
+    -- Texte à nombres : « Niveau 56 » → « Niveau %d »
+    if core:find("%d") then
+      local nums = {}
+      -- (un nombre : « 56 », « 0.1 », « 1,5 » ; jamais des chiffres collés à une lettre, « 1er », « Zone12 »)
+      local tpl = core:gsub("()(%d+[%.,]?%d*)()", function(a, d, e)
+        local cut = ""
+        if d:find("[%.,]$") then cut, d = d:sub(-1), d:sub(1, -2) end
+        local before, after = core:sub(a - 1, a - 1), core:sub(e, e)
+        if before:find("[%a\128-\255]") or after:find("[%a\128-\255]") then return nil end
+        nums[#nums + 1] = d
+        return "%d" .. cut end)
+      o = #nums > 0 and OVER[tpl]
+      if o and not o:find("¦", 1, true) and not o:find("%%[%-+#0]*%d*%.?%d*[sifgxc]") then
+        local k = 0
+        local r, c = o:gsub("%%d", function() k = k + 1; return nums[k] or "" end)
+        if c == #nums then return r, true end
+      end
+    end
+    -- « Niveau 56 », « compétence 150 », « objets de niveau 30-35 » : un texte connu, puis des nombres
+    local head, num = core:match("^(.-) (%d[%d%.,%-/]*)$")
+    o = head and head ~= "" and whole(head)
+    if o and not o:find("%%") then return o .. " " .. num, true end
+    -- « 4 objets » : des nombres, puis un texte connu (pas en russe : le mot s'accorde avec le nombre)
+    num, head = core:match("^(%d[%d%.,]*) (.+)$")
+    o = head and ns.LANG2 ~= "ru" and whole(head)
+    if o and not o:find("%%") then return num .. " " .. o, true end
+    if not core:find("[%a\128-\255]") then return core, false end -- (nombre, signe)
+    mixed = false
+    if plain(core) == core then return core, false end -- (nom propre : le français → anglais n'y touche pas)
+    if ns._asmMiss then ns._asmMiss[core] = (ns._asmMiss[core] or 0) + 1 end -- (essais : les morceaux qui manquent)
+    return nil
+  end
+  piece = function(seg, depth)
+    local lead, core, tail = seg:match("^(%s*)(.-)(%s*)$")
+    if core == "" then return seg, false end
+    local r, tr = known(core)
+    if r then return lead .. r .. tail, tr end
+    if depth > 4 then return nil end
+    -- « texte (détail) »
+    local head, inner = core:match("^(.-) %((.+)%)$")
+    if head and head ~= "" and not inner:find("[()]") then
+      local a, ta = piece(head, depth + 1)
+      local b, tb = a and piece(inner, depth + 1)
+      if b then return lead .. a .. " (" .. b .. ")" .. tail, ta or tb end
+    end
+    for _, sep in ipairs(SEPS) do
+      local from = core:find(sep, 1, true)
+      if from then
+        local out, any, i, ok = {}, false, 1, true
+        while true do
+          local a, e = core:find(sep, i, true)
+          local part = core:sub(i, (a or 0) - 1)
+          local t, tt = piece(part, depth + 1)
+          if not t then ok = false; break end
+          out[#out + 1] = t; any = any or tt
+          if not a then break end
+          i = e + 1
+        end
+        if ok then return lead .. table.concat(out, sep == " : " and ": " or sep) .. tail, any end
+      end
+    end
+    return nil
+  end
+  local function assemble(s)
+    local out, any, i, n = {}, false, 1, #s
+    local function text(t)
+      if t == "" then return true end
+      local r, tr = piece(t, 0)
+      if not r then return false end
+      out[#out + 1] = r; any = any or tr
+      return true
+    end
+    while i <= n do
+      local cs = s:find("|", i, true)
+      if not cs then if not text(s:sub(i)) then return nil end break end
+      if cs > i and not text(s:sub(i, cs - 1)) then return nil end
+      local nx, ce = s:sub(cs + 1, cs + 1)
+      if nx == "H" then ce = select(2, s:find("|h.-|h", cs + 2))
+      elseif nx == "T" then ce = select(2, s:find("|t", cs + 2, true))
+      elseif nx == "A" then ce = select(2, s:find("|a", cs + 2, true))
+      elseif nx == "c" then ce = cs + 9
+      elseif nx == "r" or nx == "n" then ce = cs + 1 end
+      if not ce then return nil end
+      out[#out + 1] = s:sub(cs, ce)
+      i = ce + 1
+    end
+    return any and table.concat(out) or nil
+  end
   function ns.Tr(s)
     if not PHRASES or type(s) ~= "string" or s == "" then return s end
     if OVER then
@@ -183,6 +292,14 @@ do
     end
     local m = memo[s]
     if m then return m end
+    if OVER then
+      m = assemble(s)
+      if m then
+        if memoN > 4000 then memo, memoN = {}, 0 end
+        memo[s], memoN = m, memoN + 1
+        return m
+      end
+    end
     -- Le texte entier est une expression connue (« %d à %d », « (aucun) »…) : une expression qui ne commence pas par une
     -- lettre n'était jamais trouvée mot à mot, et « %d victoires » devenait « %d kills » (24/12/2026)
     m = PHRASES[s]
@@ -230,6 +347,7 @@ do
     return r
   end
   function ns._Over(fr) return OVER and OVER[fr] or nil end
+  function ns._Assemble(t) return OVER and assemble(t) or nil end -- (essais)
   -- Textes affichés traduits : un FontString ou un bouton dont SetText passe par la traduction
   local wrapped = setmetatable({}, { __mode = "k" })
   function ns.TrFS(fs)
