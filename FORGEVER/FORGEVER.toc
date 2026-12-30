@@ -180,6 +180,7 @@ Suggestions.lua
 Recherche.lua
 HubPerso.lua
 DonjonCartesData.lua
+DonjonTrajet.lua
 DonjonCarte.lua
 HubPlan.lua
 HubMetiersAccueil.lua

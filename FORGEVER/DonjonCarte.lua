@@ -51,7 +51,9 @@ local place -- (défini plus bas)
 -- sans amélioration pour toi sont estompés)
 local OPTS = { { "names", "Noms", "Names", "Le nom de chaque boss sous son portrait. Éteint : seulement au survol." },
   { "order", "Ordre", "Order", "Le numéro de chaque boss, dans l'ordre de la liste des boss." },
-  { "mine", "Pour moi", "For me", "Met en avant les boss qui ont une amélioration pour toi : les autres sont estompés." } }
+  { "mine", "Pour moi", "For me", "Met en avant les boss qui ont une amélioration pour toi : les autres sont estompés." },
+  -- (30/12/2026, donjon étape par étape : seulement pour les donjons dont le trajet est relevé, DonjonTrajet.lua)
+  { "route", "Trajet", "Route", "Le donjon étape par étape : boss et passages dans l'ordre, l'étape en cours mise en avant. Elle avance quand un boss tombe." } }
 local function opt(k)
   local o = ns.db and ns.db.instMap or nil
   if k == "mine" then return (o and o[k]) == true end
@@ -107,6 +109,28 @@ local function build(v)
   m.stage.bg = m.stage:CreateTexture(nil, "BACKGROUND"); m.stage.bg:SetAllPoints(); m.stage.bg:SetColorTexture(0.02, 0.03, 0.06, 0.92)
   ns._InstParts.edge(m.stage, skin().border)
   m.stage:Hide()
+  -- Le trajet : l'étape en cours en bas du plan, entre « Étape d'avant » et « Étape suivante » ; un trait la relie à
+  -- l'étape d'avant
+  m.route, m.curAt, m.move, m.to = false, false, false, false
+  if top.CreateLine then
+    m.line = top:CreateLine(nil, "BACKGROUND")
+    pcall(m.line.SetThickness, m.line, 3); pcall(m.line.SetColorTexture, m.line, 1, 0.82, 0.2, 0.75)
+    m.line:Hide()
+  else m.line = false end
+  local bar = CreateFrame("Frame", nil, top); m.bar = bar
+  bar:SetHeight(50); bar:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 40, 10); bar:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -40, 10)
+  if bar.SetFrameLevel then bar:SetFrameLevel((top:GetFrameLevel() or 1) + 25) end
+  bar.bg = bar:CreateTexture(nil, "BACKGROUND"); bar.bg:SetAllPoints(); bar.bg:SetColorTexture(0.02, 0.03, 0.06, 0.94)
+  ns._InstParts.edge(bar, skin().border)
+  bar:EnableMouse(true) -- (un clic sur la barre ne déplace pas le plan)
+  local function step(by) return function() if m.route and m.again then m.move = by; m.again() end end end
+  bar.prev = makeButton(bar, ns.FrEn("Étape d'avant", "Previous step"), 124, 26, step(-1)); bar.prev:SetPoint("LEFT", bar, "LEFT", 10, 0)
+  bar.next = makeButton(bar, ns.FrEn("Étape suivante", "Next step"), 124, 26, step(1)); bar.next:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
+  bar.title = text(bar, "GameFontHighlight", 13, "bold"); bar.title:SetPoint("TOPLEFT", bar.prev, "TOPRIGHT", 12, 6); bar.title:SetPoint("RIGHT", bar.next, "LEFT", -12, 0)
+  bar.title:SetJustifyH("CENTER"); pcall(bar.title.SetWordWrap, bar.title, false)
+  bar.detail = text(bar, "GameFontHighlightSmall", 12); bar.detail:SetPoint("TOPLEFT", bar.title, "BOTTOMLEFT", 0, -3); bar.detail:SetPoint("RIGHT", bar.next, "LEFT", -12, 0)
+  bar.detail:SetJustifyH("CENTER"); pcall(bar.detail.SetWordWrap, bar.detail, true); pcall(bar.detail.SetMaxLines, bar.detail, 2)
+  bar:Hide()
   vp:EnableMouse(true); vp:EnableMouseWheel(true)
   -- Molette : le point sous la souris reste sous la souris
   vp:SetScript("OnMouseWheel", function(self, delta)
@@ -158,6 +182,9 @@ local function pin(m, i)
   p.num = text(p, "GameFontHighlightSmall", 10, "bold"); p.num:SetPoint("CENTER", p.numBg, "CENTER", 0, 0)
   pcall(p.num.SetDrawLayer, p.num, "OVERLAY", 2)
   p.info, p.rare, p.best, p.rank = false, false, false, 0
+  p.step, p.stepAt, p.current = false, false, false -- (passage du trajet ; rang dans le trajet ; étape en cours)
+  p.glow = p:CreateTexture(nil, "BACKGROUND"); p.glow:SetSize(56, 56); p.glow:SetPoint("CENTER"); p.glow:SetTexture(MEDIA .. "circle")
+  pcall(p.glow.SetVertexColor, p.glow, 1, 0.82, 0.2, 0.55); p.glow:Hide()
   p.name = text(p, "GameFontHighlightSmall", 12, "bold"); p.name:SetPoint("TOP", p, "BOTTOM", 0, -2)
   pcall(p.name.SetShadowColor, p.name, 0, 0, 0, 1); pcall(p.name.SetShadowOffset, p.name, 1, -1)
   p:SetScript("OnEnter", function(self)
@@ -179,16 +206,26 @@ local function pin(m, i)
       end
       ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6)
       if not m.mini then m.stage:SetBoss(self.npc) end
+    elseif self.step then
+      local kind = ns.DUNGEON_STEP_KINDS[self.step.kind]
+      if kind then GameTooltip:AddLine(ns.FrEn(kind[1], kind[2]), 0.75, 0.8, 1) end
+      if self.info then GameTooltip:AddLine(self.info, 0.9, 0.9, 0.9, true) end
+      GameTooltip:AddLine(ns.FrEn("Clic : en faire l'étape en cours", "Click: make it the current step"), 0.6, 0.6, 0.6)
+    end
+    if self.stepAt and m.route then
+      GameTooltip:AddLine(string.format(ns.FrEn("Étape %d sur %d", "Step %d of %d"), self.stepAt, #m.route), 1, 0.82, 0.2)
     end
     GameTooltip:Show()
   end)
   p:SetScript("OnLeave", function(self)
-    pcall(self.ring.SetVertexColor, self.ring, rgb(skin().border)); self.name:SetShown(self.named or false)
+    if self.current then pcall(self.ring.SetVertexColor, self.ring, 1, 0.82, 0.2, 1) else pcall(self.ring.SetVertexColor, self.ring, rgb(skin().border)) end
+    self.name:SetShown(self.named or false)
     if self.SetFrameLevel then self:SetFrameLevel((m.top:GetFrameLevel() or 1) + 1) end
     m.stage:Hide()
     GameTooltip:Hide()
   end)
   p:SetScript("OnClick", function(self)
+    if self.step and self.stepAt and m.again then GameTooltip:Hide(); m.to = self.stepAt; m.again(); return end
     if not self.npc then return end
     GameTooltip:Hide(); ns._OpenInstance(m.zid, "boss", self.npc)
   end)
@@ -241,6 +278,16 @@ place = function(m)
     end
     if free then boxes[#boxes + 1] = box end
     p.named = free and (m.names ~= false or not p.npc or p.focus == true); p.name:SetShown(p.named)
+  end
+  -- Le trait du trajet : de l'étape d'avant à l'étape en cours, quand les deux ont leur place sur le plan
+  if m.line then
+    local from, to
+    for _, p in ipairs(list) do
+      if m.curAt and p.stepAt == m.curAt then to = p elseif m.curAt and p.stepAt == m.curAt - 1 then from = p end
+    end
+    if from and to then
+      m.line:SetStartPoint("CENTER", m.vp, from.sx, from.sy); m.line:SetEndPoint("CENTER", m.vp, to.sx, to.sy); m.line:Show()
+    else m.line:Hide() end
   end
 end
 
@@ -300,8 +347,17 @@ local function fill(m, zid, bosses, focus)
   for _, x in ipairs(plan.boss) do at[x[1]] = x end
   m.names = not mini and opt("names")
   local order, mine = mini or opt("order"), not mini and opt("mine")
-  for _, c in ipairs(m.chips) do c:SetShown(not mini); c:SetActive(opt(c.key)) end
+  local hasRoute = not mini and ns.DungeonHasRoute(zid)
+  for _, c in ipairs(m.chips) do c:SetShown(not mini and (c.key ~= "route" or hasRoute)); c:SetActive(opt(c.key)) end
   m.stage:Hide()
+  -- Le trajet : rang de chaque boss dans le trajet, et l'étape en cours (elle suit les boss tombés, et les boutons)
+  local route = hasRoute and opt("route") and ns.DungeonRoute(zid, bosses) or false
+  local stepOf, curAt = {}, false
+  if route then
+    curAt = ns.RouteStep(zid, route, ns._DungeonKilled, m.move or nil, m.to or nil)
+    for i, r in ipairs(route) do if r.boss then stepOf[r.boss] = i end end
+  end
+  m.route, m.curAt, m.move, m.to = route, curAt, false, false
   if mini and m.fnpc ~= focus then
     m.fnpc = focus
     local x = at[focus]
@@ -322,24 +378,65 @@ local function fill(m, zid, bosses, focus)
         for i = 4, #best do best[i] = nil end
         p.best, p.rank, p.rare = best, rank, ns.IsRareBoss(g.npc) and true or false
         p.info = ns.BossInfoLine and ns.BossInfoLine(g.npc) or false
-        p.num:SetText(rank); p.num:SetTextColor(rgb(accent())); p.num:SetShown(order); p.numBg:SetShown(order)
+        p.step, p.stepAt = false, stepOf[g.npc] or false
+        p.current = p.stepAt ~= false and p.stepAt == curAt
+        p.glow:SetShown(p.current)
+        p.num:SetText(p.stepAt or rank); p.num:SetTextColor(rgb(accent())); p.num:SetShown(order); p.numBg:SetShown(order)
         p.focus = mini and g.npc == focus
         p:SetAlpha(((mine and p.ups == 0) or (mini and not p.focus)) and (mini and 0.55 or 0.35) or 1)
         p.killed = ns._DungeonKilled and ns._DungeonKilled(g.npc) or false
         ns.SetBossPortrait(p.face, g.npc)
         p.dead:SetShown(p.killed)
-        pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
+        if p.current then pcall(p.ring.SetVertexColor, p.ring, 1, 0.82, 0.2, 1) else pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border)) end
         p.name:SetText(g.name)
         if p.ups > 0 then p.name:SetTextColor(0.45, 0.95, 0.5) else p.name:SetTextColor(1, 1, 1) end
         p:Show()
       else far[#far + 1] = g.name end
     end
   end
+  -- Les passages du trajet : porte, objet à ramasser, clé… à leur place, avec leur rang
+  for i, r in ipairs(route or {}) do
+    local s = r.step
+    if s then
+      n = n + 1
+      local p = pin(m, n)
+      p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn(s.fr, s.en), s.x, s.y, 0, false
+      p.best, p.rare, p.rank, p.focus = false, false, 0, false
+      p.info, p.step, p.stepAt, p.current = ns.FrEn(s.dfr, s.den), s, i, i == curAt
+      p.glow:SetShown(p.current)
+      local kind = ns.DUNGEON_STEP_KINDS[s.kind]
+      local icon = s.item and C_Item and C_Item.GetItemIconByID and select(2, pcall(C_Item.GetItemIconByID, s.item)) or nil
+      if not (ns.isNum(icon) or ns.isStr(icon)) then icon = kind and kind[3] or "Interface\\Icons\\INV_Misc_Key_03" end
+      p.face:SetTexture(icon)
+      p.num:SetText(i); p.num:SetTextColor(rgb(accent())); p.num:SetShown(order); p.numBg:SetShown(order)
+      p:SetAlpha(i < curAt and 0.5 or 1) -- (passage déjà derrière toi : estompé)
+      p.dead:Hide()
+      if p.current then pcall(p.ring.SetVertexColor, p.ring, 1, 0.82, 0.2, 1) else pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border)) end
+      p.name:SetText(p.title); p.name:SetTextColor(1, 0.86, 0.45); p:Show()
+    end
+  end
+  -- La barre de l'étape en cours
+  if route then
+    local bar, r = m.bar, route[curAt]
+    local title, detail = ns.FrEn("Fin du trajet", "End of the route"), ns.FrEn("Toutes les étapes sont derrière toi.", "Every step is behind you.")
+    if r and r.step then title, detail = ns.FrEn(r.step.fr, r.step.en), ns.FrEn(r.step.dfr, r.step.den)
+    elseif r then
+      local d = ns.BOSS_DESC and ns.BOSS_DESC[r.boss]
+      title = r.name or "?"
+      detail = d and ns.FrEn(d[1], d[2]) or (ns.IsRareBoss(r.boss) and ns.FrEn("Rare : il n'est pas toujours là.", "Rare. Does not always spawn.")) or ns.FrEn("Boss", "Boss")
+      if ns._DungeonKilled and ns._DungeonKilled(r.boss) then detail = ns.FrEn("Vaincu dans cette course.", "Defeated in this run.") end
+    end
+    bar.title:SetText((r and string.format(ns.FrEn("Étape %d / %d", "Step %d / %d"), curAt, #route) .. " · " or "") .. title)
+    bar.title:SetTextColor(1, 0.86, 0.45); bar.detail:SetText(detail); bar.detail:SetTextColor(0.9, 0.9, 0.9)
+    bar.prev:SetAlpha(curAt > 1 and 1 or 0.4); bar.next:SetAlpha(curAt <= #route and 1 or 0.4)
+    bar:Show()
+  else m.bar:Hide() end
   if plan.e then
     n = n + 1
     local p = pin(m, n)
     p.npc, p.title, p.mx, p.my, p.ups, p.killed = false, ns.FrEn("Entrée", "Entrance"), plan.e[1], plan.e[2], 0, false
     p.best, p.info, p.rare, p.rank, p.focus = false, false, false, 0, false
+    p.step, p.stepAt, p.current = false, false, false; p.glow:Hide()
     p.num:Hide(); p.numBg:Hide(); p:SetAlpha(mini and 0.55 or 1)
     if not (p.face.SetAtlas and pcall(p.face.SetAtlas, p.face, ns.IsRaidInstance(zid) and "Raid" or "Dungeon")) then p.face:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end
     p.dead:Hide(); pcall(p.ring.SetVertexColor, p.ring, rgb(skin().border))
@@ -384,5 +481,7 @@ function ns._InstMapKill(npc)
   local m = hub and hub.instView and hub.instView.carte
   if not (m and m:IsVisible()) then return end
   for _, p in ipairs(m.pins) do if p:IsShown() and p.npc == npc then p.killed = true; p.dead:Show() end end
+  -- (le trajet avance : l'étape qui suit ce boss devient l'étape en cours)
+  if m.route and m.again then m.again() end
 end
 end)

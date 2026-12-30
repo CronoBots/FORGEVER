@@ -83,7 +83,8 @@ local ranks, seen, okRank = {}, {}, true
 for _, p in pairs(pins) do ranks[#ranks + 1] = p.rank; if seen[p.rank] or p.rank < 1 or not p.num._shown or tostring(p.num._text) ~= tostring(p.rank) then okRank = false end; seen[p.rank] = true end
 check("chaque boss porte son numéro d'ordre, tous différents", okRank and #ranks >= 5, #ranks)
 local function chip(k) for _, c in ipairs(m.chips) do if c.key == k then return c end end end
-check("trois réglages : noms et ordre allumés, « pour moi » éteint", #m.chips == 3 and chip("names").active and chip("order").active and not chip("mine").active)
+check("trois réglages : noms et ordre allumés, « pour moi » éteint", #m.chips == 4 and chip("names").active and chip("order").active and not chip("mine").active)
+check("donjon sans trajet relevé : ni réglage « Trajet », ni barre d'étape", not chip("route"):IsShown() and not m.bar:IsShown() and m.route == false)
 chip("order")._scripts.OnClick(chip("order"))
 check("« Ordre » éteint : plus de numéros, gardé pour le compte", ns.db.instMap.order == false and not pins[10440].num._shown and not chip("order").active)
 chip("names")._scripts.OnClick(chip("names"))
