@@ -383,3 +383,9 @@ P("achShare", function()
   return { kind = "list", title = L("Joueurs de l'addon croisés", "Addon players you met"), rows = {
     row(1, warrior("Brennos"), 112, 1240), row(2, hunter("Drakotan"), 96, 1050), row(3, mage("Kern"), 74, 810) } }
 end)
+
+-- FORGEVER_Guilde/RappelSortie.lua : le mot à l'écran, un quart d'heure avant
+P("guildEventRemind", function()
+  return { kind = "msg", lines = { L("Cœur du Magma : départ dans 15 min.", "Molten Core: starting in 15 min.") },
+    caption = L("Une seule fois par sortie, avec un son. Rien dans la discussion.", "Once per event, with a sound. Nothing in the chat.") }
+end)
