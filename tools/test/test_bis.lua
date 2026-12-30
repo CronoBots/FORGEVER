@@ -186,6 +186,7 @@ check("carte : l'emplacement en capitales et le nom de l'objet", clean(cs[1].lab
 check("… sa provenance est au survol", type(cs[1].from) == "string" and cs[1].from ~= "")
 check("autre classe : pas de coche « à toi »", (function() for _, cb in ipairs(cs) do if cb.have._shown then return false end end return true end)())
 check("pas de fiche à droite : tout est sur la page et au survol", hub.selKey == false and not hub.detailOn, tostring(hub.selKey))
+check("le bandeau et le panneau du milieu aux couleurs du thème (ils sortaient en blanc)", V.painted == true and type(ns._Tones().well) == "table" and type(V.bandBox.SetColors) == "function")
 check("plus de personnage en 3D", rawget(V, "model") == nil and rawget(V, "box") == nil)
 -- L'en-tête et le dessous du cadre : la spé, le nombre de premiers choix, où aller d'abord
 do

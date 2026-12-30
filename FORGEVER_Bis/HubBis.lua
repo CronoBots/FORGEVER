@@ -289,7 +289,7 @@ end
 local function build()
   local v = CreateFrame("Frame", nil, hub.body)
   v.classes, v.specs, v.lists, v.cells, v.picks, v.places, v.caps = {}, {}, {}, {}, {}, {}, {}
-  v.sized, v.have, v.heads, v.found = false, 0, 0, 0
+  v.sized, v.have, v.heads, v.found, v.painted = false, 0, 0, 0, false
   -- En haut : un bandeau — classe, spé, liste ; à sa droite, ce qui est déjà à toi et où aller d'abord
   local band = CreateFrame("Frame", nil, v); v.band = band
   band:SetPoint("TOPLEFT", 0, 0); band:SetPoint("TOPRIGHT", 0, 0); band:SetHeight(132)
@@ -660,6 +660,9 @@ function draw()
   end
   local bandH = math.max(y + 10, side > 0 and 106 or 0)
   v.band:SetHeight(bandH)
+  -- (capture du 31/12/2026 : le bandeau et le panneau du milieu sortaient en blanc, jamais mis aux couleurs du thème)
+  v.bandBox:SetColors(t.well, s.border); v.midBox:SetColors(t.well, s.border)
+  v.painted = true
   y = bandH + 8
   -- Sous le bandeau : d'où vient le classement, le verdict des armes
   local hands = handsText(board)
@@ -787,6 +790,8 @@ function draw()
     for k = n + 1, #mid.rows do mid.rows[k].entry, mid.rows[k].data = false, nil; mid.rows[k]:Hide() end
     mid.others:ClearAllPoints(); mid.others:SetPoint("TOPLEFT", 16, -(my + heroH + 12))
     mid.others:SetText(FrEn("AUTRES CHOIX", "OTHER PICKS")); mid.others:SetTextColor(rgb(s.muted)); mid.others:SetShown(n > 1)
+    -- (le panneau s'arrête sous son dernier choix : pas de grand vide dessous)
+    mid:SetHeight(math.min(math.max(120, avail - 4), my + heroH + (n > 1 and 34 + (n - 1) * rr or 0) + 12))
   end
   v.none:ClearAllPoints(); v.none:SetWidth(w - 40)
   if #slots == 0 then v.none:SetPoint("TOP", v, "TOP", 0, -(y + 40)) else v.none:SetPoint("BOTTOM", v, "BOTTOM", 0, 4) end
