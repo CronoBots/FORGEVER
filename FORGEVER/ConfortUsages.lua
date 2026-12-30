@@ -12,7 +12,7 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useSkill", parent = "useProf", label = "Ce qui fait encore monter ton métier", desc = "Pour tes métiers : combien de recettes donnent encore des points avec cet objet, à apprendre, ou à partir de quelle compétence.", def = false },
   { key = "useCap", label = "Trois lignes au plus", desc = "Sous un objet, les trois premiers usages seulement. Garde Maj enfoncé pour voir les autres.", def = false },
   { key = "useNone", label = "Dire quand un objet ne sert à rien", desc = "« Aucun usage trouvé pour toi » sous un objet qui ne sert à aucune quête, aucun métier, aucun sort. Jamais dit d'un objet que l'addon ne connaît pas assez.", def = false },
-  { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
+  { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion. S'il est encore trop bas, le niveau où il pourra le porter est dit.", def = false },
   { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
   { key = "useTool", label = "Outils de métier et objets de campement", desc = "Sous un outil, les métiers qui en ont besoin et pour combien de recettes. Sous un objet de campement, ce qu'il apporte.", def = false },
   { key = "useSpecial", label = "Coffrets, montures, pièces à assembler, monnaies", desc = "Le crochetage qu'un coffret demande et si tu peux l'ouvrir, ce qui s'ouvre, une monture ou un compagnon déjà appris ou non, l'objet qui lance une quête, les pièces qui s'assemblent et celles qu'il te manque, ce qu'un marchand peut prendre en paiement, et ce qu'ouvre une clé ou un objet d'accès connu.", def = false },
@@ -364,15 +364,32 @@ end
 ---------------------------------------------------------------------------
 -- Tes autres personnages, et ce que tu portes sur toi à remplir
 ---------------------------------------------------------------------------
+-- { name, class, gain, from } ; from : le niveau à partir duquel il pourra le porter (encore trop bas aujourd'hui :
+-- le gain est alors compté sur ce qu'il porte maintenant). Ceux qui peuvent déjà le porter passent devant.
 function ns.ItemAlts(id)
   local out = {}
+  local d = ns.DBItem and ns.DBItem(id)
+  local req = d and ns.isNum(d.req) and d.req or 0
   for name, rec in pairs(ns:MyChars()) do
-    if name ~= me() and sameSide(name) then
+    if name ~= me() and sameSide(name) and type(rec) == "table" then
       local ok, gain = pcall(ns.MemberUpgrade, ns, rec, id)
-      if ok and ns.isNum(gain) then out[#out + 1] = { name = name, class = rec.class, gain = gain } end
+      local from
+      if not (ok and ns.isNum(gain)) and ns.isNum(rec.level) and req > rec.level then
+        -- (trop bas pour l'instant : le même calcul, comme s'il avait le niveau demandé ; sa fiche n'est pas changée)
+        local level = rec.level
+        rec.level = req
+        ok, gain = pcall(ns.MemberUpgrade, ns, rec, id)
+        rec.level = level
+        from = req
+      end
+      if ok and ns.isNum(gain) then out[#out + 1] = { name = name, class = rec.class, gain = gain, from = from } end
     end
   end
-  table.sort(out, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.name < b.name end)
+  table.sort(out, function(a, b)
+    if (a.from ~= nil) ~= (b.from ~= nil) then return a.from == nil end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    return a.name < b.name
+  end)
   return out
 end
 local function altLine(tip, id, head, bound)
@@ -381,6 +398,7 @@ local function altLine(tip, id, head, bound)
   for i, x in ipairs(ns.ItemAlts(id)) do
     if i > 2 then break end
     t[i] = string.format("|cff%s%s|r |cff1eff00+%.1f|r", ns.ClassHex(x.class), ns.ShortName(x.name), x.gain)
+      .. (x.from and (" |cff9d9d9d(" .. ns.FrEn("au niveau ", "at level ") .. x.from .. ")|r") or "")
   end
   if #t > 0 then head(); line(tip, "Améliore aussi", table.concat(t, ", ")) end
 end

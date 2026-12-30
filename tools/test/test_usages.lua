@@ -131,6 +131,32 @@ check("objet de quête : sa ligne vient d'ailleurs", (function() ns.ITEM_QUESTS[
 ns.MemberUpgrade = function(_, rec, id) if id == 12640 and rec.class == "PRIEST" then return 5.2, 10 end end
 check("améliore un autre personnage", tip(12640):find("Améliore aussi > Thalya[^\n]*%+5%.2"), tip(12640))
 check("objet lié : rien pour les autres", not tip(12640, true):find("Améliore aussi", 1, true))
+-- (encore trop bas pour le porter : le niveau où il pourra, et sa fiche n'est pas changée ; ceux qui peuvent déjà passent devant)
+do
+  local real, realDB = ns.MemberUpgrade, ns.DBItem
+  local levels = {}
+  for name, rec in pairs(ns:MyChars()) do levels[name] = rec.level end
+  ns.DBItem = function(id) if id == 12640 then return { req = 58, loc = "INVTYPE_HEAD" } end return realDB(id) end
+  ns.MemberUpgrade = function(_, rec, id)
+    if id ~= 12640 then return nil end
+    if rec.class == "PRIEST" then return (rec.level or 0) >= 58 and 7.5 or nil, 10 end
+    if rec.class == "SHAMAN" then return 3.1, 5 end
+  end
+  local priest
+  for name, rec in pairs(ns:MyChars()) do if rec.class == "PRIEST" then priest = rec; rec.level = 40 end end
+  local alts = ns.ItemAlts(12640)
+  local low
+  for _, x in ipairs(alts) do if x.class == "PRIEST" then low = x end end
+  check("trop bas : compté au niveau demandé", low and low.from == 58 and low.gain == 7.5, low and low.from)
+  check("… sa fiche garde son niveau", priest and priest.level == 40)
+  check("… ceux qui peuvent déjà le porter passent devant", #alts < 2 or alts[1].from == nil or alts[#alts].from ~= nil and alts[1].class == "PRIEST" and #alts == 1, #alts)
+  T = T + 10
+  check("… l'infobulle dit le niveau", tip(12640):find("%(au niveau 58%)") ~= nil, tip(12640))
+  if priest then priest.level = 60 end
+  check("au bon niveau : plus de mention", (function() T = T + 10; return not tip(12640):find("au niveau", 1, true) end)())
+  for name, rec in pairs(ns:MyChars()) do rec.level = levels[name] end
+  ns.MemberUpgrade, ns.DBItem = real, realDB
+end
 
 -- Caisse et commission dans les sacs
 check("sans caisse : rien", not tip(765):find("Remplit", 1, true))

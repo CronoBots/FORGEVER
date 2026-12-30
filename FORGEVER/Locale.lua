@@ -3874,6 +3874,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Pour ton niveau"] = "For your level",
   ["Pour toutes les étapes qui restent"] = "For all the steps left",
   ["Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion."] = "For items that aren't bound, based on the gear they last logged in with.",
+  ["Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion. S'il est encore trop bas, le niveau où il pourra le porter est dit."] = "For items that aren't bound, based on the gear they last logged in with. If they are still too low, the level at which they can wear it is given.",
   ["Pour une quête à prendre"] = "For a quest to pick up",
   ["Pour une quête, plus tard"] = "For a quest, later on",
   ["Pour voir un peu le jeu derrière"] = "To see a bit of the game behind it",
