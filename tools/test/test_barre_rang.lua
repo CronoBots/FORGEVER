@@ -88,6 +88,13 @@ do
   rawset(bar, "SetPoint", function(_, a, r, b, x, y) at = { a, r, b, x, y } end)
   rawset(bar, "SetSize", function(_, ww) w = ww end)
   ns._RankBarDraw()
+  do -- (capture du 30/12/2026 : elle passait sous le décor de la barre d'action)
+    local strata, level
+    host.GetFrameStrata = function() return "MEDIUM" end; host.GetFrameLevel = function() return 4 end
+    rawset(bar, "SetFrameStrata", function(_, v) strata = v end); rawset(bar, "SetFrameLevel", function(_, v) level = v end)
+    ns._RankBarDraw()
+    check("dessinée au-dessus du décor du jeu : même plan que ses barres de suivi, niveau plus haut", strata == "MEDIUM" and level == 24, tostring(strata) .. " " .. tostring(level))
+  end
   check("au-dessus de la barre de suivi du jeu, à sa largeur", at and at[1] == "BOTTOM" and at[2] == host and at[3] == "TOP" and w == 571, at and at[1])
   bar.GetCenter = function() return 400.4, 300.6 end
   bar:GetScript("OnDragStart")(bar); bar:GetScript("OnDragStop")(bar)

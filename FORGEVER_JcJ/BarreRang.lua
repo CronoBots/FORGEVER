@@ -98,6 +98,7 @@ local function place(f)
   local pos = ns.db and ns.db.rankBarPos
   if type(pos) == "table" and num(pos[1]) and num(pos[2]) then
     f:SetSize(W, H)
+    pcall(f.SetFrameStrata, f, "MEDIUM"); pcall(f.SetFrameLevel, f, 20)
     f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", pos[1], pos[2])
     f.host = false
     return
@@ -110,13 +111,18 @@ local function place(f)
   local hw = host and num(host:GetWidth())
   f:SetSize(hw and hw > 100 and hw or W, H)
   f.host = host or false
+  -- (30/12/2026, capture : la barre passait sous le décor de la barre d'action du jeu, remplissage invisible et texte à
+  -- moitié caché) dessinée au-dessus de ce décor, comme les barres de suivi du jeu
+  local lvl = host and num(host:GetFrameLevel()) or 0
+  pcall(f.SetFrameStrata, f, host and ns.isStr(host:GetFrameStrata()) and host:GetFrameStrata() ~= "" and host:GetFrameStrata() or "MEDIUM")
+  pcall(f.SetFrameLevel, f, math.min(9000, lvl + 20))
   if not (host and pcall(f.SetPoint, f, "BOTTOM", host, "TOP", 0, 2)) then f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 40) end
 end
 
 local function build()
   local f = CreateFrame("Button", "FORGEVERRankBar", UIParent)
   f.host, f.st, f.moving = false, false, false
-  f:SetFrameStrata("LOW"); f:SetSize(W, H)
+  f:SetFrameStrata("MEDIUM"); f:SetSize(W, H)
   f:SetMovable(true); f:SetClampedToScreen(true)
   f:RegisterForClicks("LeftButtonUp", "RightButtonUp"); f:RegisterForDrag("LeftButton")
   -- (un liseré noir, puis le fond sombre : la barre du jeu sans son cadre doré, lisible sur tout décor)
