@@ -69,6 +69,16 @@ P("arrowPath", function()
     caption = L("Le chemin se voit sur la carte du monde ; il raccourcit quand tu avances.", "The path shows on the world map; it gets shorter as you move.") }
 end)
 
+-- FlecheArrets.lua : arrêts numérotés sur la carte, barre « Trajet · 3 arrêts »
+P("arrowStops", function()
+  local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
+  return { kind = "map", pins = {
+    { x = 0.20, y = 0.16, color = a, label = white("1 · " .. L("La Croisée", "The Crossroads")) },
+    { x = 0.52, y = 0.44, color = a, label = "2 · " .. L("Les zhévras", "The Zhevra") },
+    { x = 0.30, y = 0.80, color = a, label = "3 · Camp Taurajo" } },
+    caption = L("Maj + « M'y emmener » ajoute un arrêt. En bas de la carte : ordre le plus court, arrêt suivant, effacer.", "Shift + \"Take me there\" adds a stop. At the bottom of the map: shortest order, next stop, clear.") }
+end)
+
 -- ConfortBase.lua, GOSSIP_SHOW : la réponse « vol » du maître de vol est choisie d'office
 P("flightMapNow", function()
   return { kind = "list", title = gold(L("Au maître de vol", "At the flight master")), rows = {

@@ -256,6 +256,7 @@ end
 ---------------------------------------------------------------------------
 local win, target, leg, plan -- destination ; étape en cours { n, w, text, last } ; trajet complet (infobulle)
 local closing, lastD, lastT, textAt, muted = nil, nil, 0, 0, nil
+local arrivedAt -- (le repère où l'arrivée a déjà été annoncée au trajet)
 local refresh
 
 local function metres(d)
@@ -326,6 +327,7 @@ local function build_window()
       elseif plan[i + 1] then for z in pairs(plan[i + 1].p.zones) do at = z break end end
     end
     T:AddLine(target.name, 1, 1, 1)
+    if ns.Stops then ns.Stops.tip(T) end
     ns.TrAdd(T, "Glisser : déplacer", 0.7, 0.72, 0.78)
     ns.TrAdd(T, "Clic droit : ne plus suivre", 0.7, 0.72, 0.78)
     T:Show()
@@ -408,6 +410,12 @@ local function step(_, elapsed)
   win.dist:SetTextColor(1, 1, 1); win.name:SetTextColor(1, 0.82, 0); win.step:SetTextColor(0.8, 0.83, 0.88)
   if here and (leg.last or leg.text) then ns.SetShownText(win.dist, ns.FrEn("Tu y es", "You are there"))
   else ns.SetShownText(win.dist, metres(d) .. (closing and closing > 2 and (" · " .. clock(d / closing)) or "")) end
+  if not here then arrivedAt = nil end
+  -- Arrivé à ton repère : s'il reste des arrêts, le trajet passe au suivant (FlecheArrets.lua)
+  if here and leg.last and target and target.key:sub(1, 1) == "w" and arrivedAt ~= target.key and ns.Stops then
+    arrivedAt = target.key
+    if ns.Stops.arrived() then return end
+  end
   -- Étape atteinte, ou trajet plus très jeune : on le refait
   if (here and not leg.last and t - leg.t > 3) or t - leg.t > 15 then refresh(true) end
 end

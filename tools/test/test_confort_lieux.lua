@@ -555,8 +555,9 @@ do
   check("… au-dessus du dessin de sa carte", e718 and e718._level >= 5001, e718 and e718._level)
   local views = 0
   for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then views = views + 1 end end
-  -- (deux abonnés à sa vue au plus : les repères, et le chemin de la flèche — FlecheChemin.lua)
-  check("… abonné à sa vue et à son changement de carte", views >= 1 and views <= 2 and #heard >= 2, #heard)
+  -- (trois abonnés à sa vue au plus : les repères, le chemin de la flèche et les arrêts du trajet — FlecheChemin.lua,
+  -- FlecheArrets.lua)
+  check("… abonné à sa vue et à son changement de carte", views >= 1 and views <= 3 and #heard >= 2, #heard)
   centre = 1411
   for _, h in ipairs(heard) do if h[1] == "OpenMap_ViewChanged" then h[2]() end end
   check("sa vue glisse vers Durotar : les repères de Durotar", count() >= 1 and not find("entree", function(d) return d[4] == 718 end), count())

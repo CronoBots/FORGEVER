@@ -145,6 +145,7 @@ ReliefData.lua
 Chemins.lua
 ConfortFleche.lua
 FlecheChemin.lua
+FlecheArrets.lua
 ConfortAides.lua
 ConfortRaccourcis.lua
 ConfortFenetres.lua

@@ -165,9 +165,11 @@ ns._TargetButton = function() return targetBtn end -- (tests)
 -- Aller quelque part : repère du jeu, et la carte si on la demande
 ---------------------------------------------------------------------------
 -- map : numéro de la carte ; x, y : de 0 à 100. Renvoie true si un repère a été posé.
-function ns.GoTo(map, x, y, label, open)
+-- Maj enfoncé : un arrêt de plus au trajet, au lieu de remplacer la destination (FlecheArrets.lua) ; raw : jamais.
+function ns.GoTo(map, x, y, label, open, raw)
   map, x, y = tonumber(map), tonumber(x), tonumber(y)
   if not (map and x and y) then return false end
+  if not raw and ns.Stops and ns.Stops.catch(map, x, y, label) then return true end
   ns.GoLabel = { map = map, x = x, y = y, label = ns.isStr(label) and label ~= "" and label or ns.FrEn("Ton repère", "Your pin") } -- (nom sous la flèche)
   local done = false
   if C_Map and C_Map.SetUserWaypoint and UiMapPoint then

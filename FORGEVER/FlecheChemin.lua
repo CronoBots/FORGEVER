@@ -68,8 +68,8 @@ end
 -- Le chemin à pied du premier morceau : les tournants, depuis là où tu es. Recalculé quand la flèche change de chemin
 -- ou que tu t'en écartes de plus de 60 mètres.
 local first = {}
-local later = {} -- [clé] = { pts, job, failed } : les morceaux à pied suivants
-local laterKey, redraw
+local later, laterCount = {}, 0 -- [clé] = { pts, job, failed } : les morceaux à pied suivants
+local redraw
 local function turns(c, path, n, w)
   local out = {}
   for i, k in ipairs(path) do
@@ -131,7 +131,11 @@ local function laterWalk(c, an, aw, bn, bw)
   if not (P and P.has(c)) then return direct end
   local key = string.format("%d:%d:%d:%d:%d", c, math.floor(an), math.floor(aw), math.floor(bn), math.floor(bw))
   local e = later[key]
-  if not e then e = {}; later[key] = e end
+  if not e then
+    -- (pas plus de 30 morceaux gardés : au-delà, on repart de zéro ; un calcul en cours finit dans le vide)
+    if laterCount >= 30 then later, laterCount = {}, 0 end
+    e = {}; later[key] = e; laterCount = laterCount + 1
+  end
   if e.pts then return e.pts end
   if e.failed or e.job or busy then return direct end
   busy = true
@@ -166,16 +170,11 @@ local function pieces()
   if not (target and leg) then return nil end
   local c, n, w = me()
   if not c or c ~= leg.c then return nil end
-  if laterKey ~= target.key then
-    for _, e in pairs(later) do if e.job then e.job.cancelled = true end end
-    later, laterKey, busy = {}, target.key, false
-  end
   local here = leg.map
   local out = { { c = c, zone = here, pts = firstWalk(leg, c, n, w) } }
-  if leg.last or not plan then return out end
   local zoneT = ns._Fleche.zoneOf(target.map) or target.map
   local tc, tn, tw = world(target.map, target.x, target.y)
-  for i, s in ipairs(plan) do
+  for i, s in ipairs(not leg.last and plan or {}) do
     local nx = plan[i + 1]
     local bc, bn, bw, bz
     if nx then bc, bn, bw, bz = nx.c, nx.n, nx.w, zoneOfStep(nx) else bc, bn, bw, bz = tc, tn, tw, zoneT end
@@ -186,6 +185,19 @@ local function pieces()
       out[#out + 1] = { ride = true, c = s.c, zone = zoneOfStep(s), c2 = bc, zone2 = bz, pts = { s.n, s.w, bn, bw } }
     elseif bc == s.c and (s.n ~= bn or s.w ~= bw) then
       out[#out + 1] = { c = s.c, zone = bz or zoneOfStep(s), pts = laterWalk(s.c, s.n, s.w, bn, bw) }
+    end
+  end
+  -- Trajet à plusieurs arrêts (FlecheArrets.lua) : d'un arrêt au suivant, à pied quand ils sont sur le même continent
+  local S = ns.Stops
+  if S and target.key:sub(1, 1) == "w" and S.count() >= 2 and not S.paused() then
+    local L = S.list()
+    for i = 1, #L - 1 do
+      local a, b = L[i], L[i + 1]
+      local ac, an, aw = world(a.map, a.x / 100, a.y / 100)
+      local bc, bn, bw = world(b.map, b.x / 100, b.y / 100)
+      if ac and bc == ac then
+        out[#out + 1] = { c = ac, zone = ns._Fleche.zoneOf(b.map) or b.map, pts = laterWalk(ac, an, aw, bn, bw) }
+      end
     end
   end
   return out
@@ -301,5 +313,13 @@ end
 ns.ConfortEvent("arrowPath", { "PLAYER_ENTERING_WORLD" }, function() rect = {}; setup() end)
 ns.ConfortWhen({ "arrow", "arrowPath" }, setup)
 
+-- Un lieu d'une carte (x, y de 0 à 1) sur la carte affichée : x, y de 0 à 1, ou nil s'il n'y est pas (FlecheArrets.lua)
+function ns.PathPlace(map, x, y, shown)
+  if map == shown then return x, y end
+  local stitched = ns.MapBridge and ns.MapBridge.on() or false
+  local r = rectOf(map)
+  if not r then return stitched and ns.MapBridge.place(map, x, y, shown) or nil end
+  return place(r[1], r[2] - (r[2] - r[4]) * y, r[3] - (r[3] - r[5]) * x, map, shown, stitched)
+end
 ns._FlecheChemin = { draw = redraw, dots = dots, pieces = pieces, nearest = nearest, place = place, -- (tests)
   shown = function() local n, r = 0, 0; for _, d in ipairs(dots) do if d.on then n = n + 1; if d.ride then r = r + 1 end end end return n, r end }
