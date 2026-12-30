@@ -35,3 +35,5 @@
 - **Une aide en panne ne gêne plus.** Après cinq erreurs de suite, elle s'arrête seule jusqu'au rechargement ; le reste continue. <!-- option: safeStop -->
 - **Le nom d'un rare n'est plus écrit deux fois.** Au survol sur la carte, son nom reste dans l'infobulle, plus au-dessus de son portrait.
 - **Les buffs des autres joueurs.** En donjon et en raid, une carte te dit quel buff utile te manque et qui peut le lancer ; un clic lui envoie un petit message. Tu coches ceux que tu veux dans « Choisir… ». <!-- option: buffAsk -->
+- **Les BiS en mannequin.** Les classes en icônes en haut, les spés et les listes juste dessous. Chaque emplacement montre son meilleur choix autour du personnage ; un clic ouvre ses autres choix en bas. Au centre : ce qui est déjà à toi et où aller d'abord.
+- **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.

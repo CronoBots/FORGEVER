@@ -42,7 +42,8 @@ end
 
 -- 3. La page BiS : sources et dates, noms et provenances longs
 ns:ShowHub("bis"); RunTimers()
-local function sub(key, list) ns.ShowBis(key, list); RunTimers(); return clean(WFOHubFrame.pageSub._text) end
+-- (30/12/2026, mannequin : la phrase entière est au survol de l'emblème, quelques mots seulement sous le titre)
+local function sub(key, list) ns.ShowBis(key, list); RunTimers(); return clean(ns._BisDoll().center.tip) end
 do
   local day, pday = ns.ShortDate(ns.BIS_SOURCES_READ), ns.ShortDate(ns.BIS_PVP_READ)
   local t = sub("WARRIOR_FURY", "pre")
@@ -60,37 +61,26 @@ do
       break
     end
   end
-  local s = ns._BisSubs("Donjon", "Pic Rochenoire inférieur (LBRS)")
-  check("provenance : de la plus longue à la plus courte", #s == 3 and s[1] == "Donjon · Pic Rochenoire inférieur (LBRS)" and s[2] == "Donjon · LBRS" and s[3] == "LBRS", table.concat(s, " | "))
-  s = ns._BisSubs("Raid", "Les profondeurs des Saisons")
-  check("provenance sans abréviation : le lieu seul en dernier", #s == 2 and s[2] == "Les profondeurs des Saisons")
-  check("provenance sans lieu", #ns._BisSubs("JcJ", nil) == 1)
-  -- (largeur simulée : 6 px par lettre)
-  local F, keep = MockFrame, rawget(MockFrame, "GetUnboundedStringWidth")
-  F.GetUnboundedStringWidth = function(self) return select(2, clean(self._text):gsub("[^\128-\191]", "")) * 6 end
-  ns.ShowBis("WARRIOR_FURY", "pre"); RunTimers()
-  local cut, cells, lost = 0, 0, nil
-  for _, r in ipairs(WFOHubFrame.rows) do
-    local c = r._shown and rawget(r, "cardF")
-    if c and r.data and r.data.row then r.data.draw(c, r, r.data, 800, 46) end -- (cases de 234 px : 178 utiles)
-    for _, b in ipairs(c and rawget(c, "bisP") and c.bisP.cells or {}) do
-      if b._shown and b.data then
-        cells = cells + 1
-        if b.from then cut = cut + 1; if not clean(b.from):find("·", 1, true) then lost = b.from end end
-      end
+  check("sous le titre : quelques mots seulement", (function() ns.ShowBis("WARRIOR_FURY", "pre"); RunTimers(); local t2 = clean(WFOHubFrame.pageSub._text); return t2:find("5 guides", 1, true) ~= nil and #t2 < 60 end)())
+  -- Les cases ne portent que deux noms ; la provenance entière est au survol
+  local D = ns._BisDoll()
+  local cells, lost = 0, nil
+  for _, b in pairs(D.cells) do
+    if b._shown and b.data then
+      cells = cells + 1
+      if not (type(b.from) == "string" and b.from ~= "") then lost = b.data.id end
     end
   end
-  F.GetUnboundedStringWidth = keep
-  check("cases étroites : provenance raccourcie, entière au survol (" .. cut .. " sur " .. cells .. ")", cells > 20 and cut > 0 and cut < cells and not lost, lost)
+  check("cases : chacune garde sa provenance pour le survol (" .. cells .. " cases)", cells >= 14 and not lost, lost)
+  local withPlace = 0
+  for _, b in pairs(D.cells) do if b._shown and b.from and clean(b.from):find(" · ", 1, true) then withPlace = withPlace + 1 end end
+  check("… avec le lieu en entier : « Donjon · … »", withPlace > 3, withPlace)
   -- Survol : la provenance entière
   local lines, add = {}, GameTooltip.AddLine
   GameTooltip.AddLine = function(_, t2) lines[#lines + 1] = clean(t2) end
-  for _, r in ipairs(WFOHubFrame.rows) do
-    local c = r._shown and rawget(r, "cardF")
-    for _, b in ipairs(c and rawget(c, "bisP") and c.bisP.cells or {}) do
-      if #lines == 0 and b._shown and b.from then b.why = false; b._scripts.OnEnter(b); check("survol : provenance entière", lines[1] == clean(b.from), lines[1]) end
-    end
-  end
+  local b = D.cells.head
+  b.why = false; b._scripts.OnEnter(b)
+  check("survol : provenance entière", lines[1] == clean(b.from), lines[1])
   GameTooltip.AddLine = add
 end
 
@@ -103,9 +93,9 @@ do
   check("lieu « JcJ » : le plus haut rang demandé", pl and pl.rank == top and top >= 8, pl and pl.rank)
   ns.ShowBis("HUNTER_BM", "pvp"); RunTimers()
   local row
-  for _, r in ipairs(ns._HeroFrame.side.rows) do if r._shown and r.x and r.x.title == ns.Tr("JcJ") then row = r end end
-  check("ligne « JcJ » : rang et lien", row and row.x.sub == "jusqu'au rang " .. top and row.x.go ~= nil, row and row.x.sub)
-  if row then row.x.go(); RunTimers(); check("clic : la page Récompenses", WFOHubFrame.page == "pvpshop") end
+  for _, r in ipairs(ns._BisDoll().places) do if r._shown and r.place and r.place.kind == "JcJ" then row = r end end
+  check("ligne « JcJ » au centre du mannequin : rang au survol, et lien", row and clean(row.t._text) == ns.Tr("JcJ") and clean(row.tip):find("jusqu'au rang " .. top, 1, true) ~= nil and row.go, row and row.tip)
+  if row then row._scripts.OnClick(row); RunTimers(); check("clic : la page Récompenses", WFOHubFrame.page == "pvpshop") end
 end
 
 -- 5. Mon JcJ : pas de titre seul, niveau requis, étiquettes, sources

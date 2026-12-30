@@ -35,3 +35,5 @@
 - **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->
 - **A rare's name is no longer written twice.** On hover on the map, its name stays in the tooltip, no longer above its portrait.
 - **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->
+- **BiS as a paper doll.** Class icons on top, specs and lists right below. Each slot shows its best pick around the character; one click opens its other picks at the bottom. In the centre: what is already yours and where to go first.
+- **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar.

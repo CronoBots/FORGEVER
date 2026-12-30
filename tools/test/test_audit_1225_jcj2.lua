@@ -32,21 +32,21 @@ do
   local n, bad, late = 0, nil, 0
   for _, l in ipairs({ "pvp", "pre", "raid" }) do
     ns.ShowBis("HUNTER_BM", l); RunTimers()
-    for _, r in ipairs(WFOHubFrame.list) do
-      if r.row then
-        for _, x in ipairs(r.row.items) do if ns:PvPRankRequired(x.d) > 11 then late = late + 1 end end
-      end
+    local D = ns._BisDoll()
+    for _, r in ipairs(ns.BisBoard("HUNTER_BM", l).rows) do
+      for _, x in ipairs(r.items) do if ns:PvPRankRequired(x.d) > 11 then late = late + 1 end end
     end
-    for _, r in ipairs(WFOHubFrame.rows) do
-      local c = r._shown and rawget(r, "cardF")
-      for _, b in ipairs(c and rawget(c, "bisP") and c.bisP.cells or {}) do
-        local d = b._shown and b.data and ns.DBItem(b.data.id)
-        local need = d and ns:PvPRankRequired(d) or 0
-        if need > 0 then
-          n = n + 1
-          local s = tostring(b.sub._text)
-          if not clean(s):find("rang " .. need, 1, true) or (s:find("ffa64d", 1, true) ~= nil) ~= (need > 11) then bad = b.data.id .. " " .. s end
-        end
+    -- (mannequin : la provenance, rang compris, est au survol de chaque case et de chaque autre choix)
+    local all = {}
+    for _, b in pairs(D.cells) do all[#all + 1] = b end
+    for _, b in ipairs(D.picks) do all[#all + 1] = b end
+    for _, b in ipairs(all) do
+      local d = b._shown and b.data and ns.DBItem(b.data.id)
+      local need = d and ns:PvPRankRequired(d) or 0
+      if need > 0 then
+        n = n + 1
+        local s = tostring(b.from)
+        if not clean(s):find("rang " .. need, 1, true) or (s:find("ffa64d", 1, true) ~= nil) ~= (need > 11) then bad = b.data.id .. " " .. s end
       end
     end
   end

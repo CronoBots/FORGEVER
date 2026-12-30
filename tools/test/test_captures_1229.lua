@@ -24,8 +24,8 @@ check("détail : une pièce que ta classe ne porte pas n'est pas comparée", src
 
 -- Tableau BiS : nom sur une ligne, pas de ligne vide ; « set simulé » raccourci avant de couper le lieu
 local bis = src("FORGEVER_Bis/HubBis.lua")
-check("bis : un nom qui tient sur une ligne garde sa provenance juste dessous", bis:find("if ns.isNum(nl) and nl <= 1 then two = false end", 1, true) ~= nil)
-check("bis : « simulé » avant de couper le lieu", bis:find('FrEn("simulé", "sim")', 1, true) ~= nil and bis:find("for _, pr in ipairs(pre ~= preShort", 1, true) ~= nil)
+-- (30/12/2026 : la page est un mannequin ; la provenance n'est plus écrite dans les cases, elle est entière au survol)
+check("bis : la provenance d'un objet est dite en entier au survol, « set simulé » compris", bis:find('if self.from then GameTooltip:AddLine(self.from', 1, true) ~= nil and bis:find('FrEn("set simulé", "simulated set")', 1, true) ~= nil)
 
 -- Familiers : libellés des tuiles en minuscules, lignes des maîtres de la même forme
 check("familiers : « points qui restent »", src("FORGEVER_Familiers/HubBetes.lua"):find('"points qui restent"', 1, true) ~= nil)

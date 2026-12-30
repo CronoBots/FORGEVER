@@ -465,6 +465,18 @@ do
     check("à gauche du logo Alliance, à droite du logo Horde", at.Alliance[1] == "RIGHT" and at.Alliance[2] == la and at.Alliance[3] == "LEFT" and at.Horde[1] == "LEFT" and at.Horde[2] == lh and at.Horde[3] == "RIGHT")
     UIWidgetTopCenterContainerFrame = nil; H.draw()
     check("logos du jeu partis : le nôtre revient", T.Horde.logo:IsShown() and T.Alliance.logo:IsShown())
+    -- (30/12/2026, « pour Alterac je veux ces icônes-là ») les logos de la barre de score du jeu, une fois vus, sont les nôtres
+    check("barre du jeu sans dessin lisible : rien de retenu, notre emblème reste", ns._BGSideLogo("Alliance") == nil and T.Alliance.logoSig == "own")
+    local art = {}
+    for _, side in ipairs({ "Alliance", "Horde" }) do local sa = T[side].logo.SetAtlas; T[side].logo.SetAtlas = function(self, n) art[side] = n; return sa and sa(self, n) end end
+    la.GetAtlas = function() return "jeu-logo-alliance" end; lh.GetAtlas = function() return "jeu-logo-horde" end
+    local keepInfo = C_Texture and C_Texture.GetAtlasInfo
+    C_Texture = C_Texture or {}; C_Texture.GetAtlasInfo = function(n) return { n = n } end
+    UIWidgetTopCenterContainerFrame = top; H.draw()
+    check("barre de score du jeu vue : ses deux logos sont retenus", ns._BGSideLogo("Alliance") == "jeu-logo-alliance" and ns._BGSideLogo("Horde") == "jeu-logo-horde")
+    UIWidgetTopCenterContainerFrame = nil; H.draw()
+    check("champ de bataille sans logo du jeu : les nôtres sont ceux de la barre du jeu", T.Alliance.logo:IsShown() and T.Horde.logo:IsShown() and art.Alliance == "jeu-logo-alliance" and art.Horde == "jeu-logo-horde", tostring(art.Alliance))
+    C_Texture.GetAtlasInfo = keepInfo
   end
   -- Goulet (22/12/2026) : les deux logos l'un sous l'autre, le rang à gauche de chacun ; ordre donné par le dessin du logo
   do

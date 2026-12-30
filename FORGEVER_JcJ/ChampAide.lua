@@ -853,6 +853,37 @@ local function gameText(f, size) -- (police du jeu, au trait noir comme les poin
 end
 -- Cadre des barres de score du jeu : les dessins sont lus sur la barre affichée, donc toujours ceux du champ de bataille en cours
 local PARTS = { { "bg", "BG", "widgetstatusbar-bgcenter" }, { "bl", "BorderLeft", "widgetstatusbar-borderleft" }, { "br", "BorderRight", "widgetstatusbar-borderright" }, { "bc", "BorderCenter", "widgetstatusbar-bordercenter" } }
+-- (30/12/2026, capture de la barre de score du jeu, « pour Alterac je veux ces icônes-là ») les logos de camp de la barre de
+-- score du jeu sont retenus dès qu'un champ de bataille la montre ; là où le jeu n'en montre pas (Alterac), les nôtres
+-- sont ces mêmes dessins
+local function keepLogo(side, icon)
+  if type(icon) ~= "table" or not ns.db then return end
+  local atlas = str(call(icon.GetAtlas, icon))
+  if atlas == "" then atlas = nil end
+  local tex = not atlas and call(icon.GetTexture, icon) or nil
+  if not (atlas or (ns.isNum(tex) and tex > 0) or (str(tex) and tex ~= "")) then return end
+  ns.db.bgLogos = ns.db.bgLogos or {}
+  local m = ns.db.bgLogos[side]
+  if m and m.atlas == atlas and m.tex == tex then return end
+  ns.db.bgLogos[side] = { atlas = atlas, tex = tex }
+end
+-- Le logo d'un camp : celui retenu du jeu, sinon l'emblème d'honneur du camp
+local function sideLogo(b, side)
+  local m = ns.db and ns.db.bgLogos and ns.db.bgLogos[side]
+  local sig = m and tostring(m.atlas or m.tex) or "own"
+  if b.logoSig == sig then return end
+  b.logoSig = sig
+  local shown = b.logo:IsShown()
+  local done = m and m.atlas and ns.GameArt(b.logo, m.atlas)
+  if not done and m and m.tex then
+    local ok, found = pcall(b.logo.SetTexture, b.logo, m.tex)
+    done = ok and found ~= false
+    if done then pcall(b.logo.SetTexCoord, b.logo, 0, 1, 0, 1) end
+  end
+  if not done then pcall(b.logo.SetTexCoord, b.logo, 0, 1, 0, 1); b.logo:SetTexture("Interface\\PVPFrame\\PVP-Currency-" .. side) end
+  b.logo:SetShown(shown)
+end
+ns._BGSideLogo = function(side) local m = ns.db and ns.db.bgLogos and ns.db.bgLogos[side]; return m and (m.atlas or m.tex) or nil end -- (tests)
 local function gameWidgets()
   local top = topScore()
   local all, bars, rows, flags = top and rawget(top, "widgetFrames"), nil, {}, {}
@@ -869,7 +900,9 @@ local function gameWidgets()
     end
   end
   local logos
-  if bars then logos = { Alliance = rawget(bars.LeftBar, "Icon"), Horde = rawget(bars.RightBar, "Icon") }
+  if bars then
+    logos = { Alliance = rawget(bars.LeftBar, "Icon"), Horde = rawget(bars.RightBar, "Icon") }
+    keepLogo("Alliance", logos.Alliance); keepLogo("Horde", logos.Horde)
   elseif #flags == 2 then
     -- (le camp vient du début du nom du dessin, « alliance_icon_horde_flag-icon » : logo Alliance, drapeau de la Horde pris ;
     -- « horde » cherché n'importe où inversait les rangs, 22/12/2026 ; à défaut l'Alliance est en haut, comme dans le jeu)
@@ -1063,7 +1096,8 @@ local function teamCell(side)
   -- (30/12/2026, capture d'Alterac : « les rangs apparaissent vides, on peut y ajouter les logos Horde et Alliance tout
   -- près ») là où le jeu ne montre pas de logo, le nôtre devant le chiffre : l'emblème d'honneur du camp, dessin du jeu
   b.logo = b:CreateTexture(nil, "ARTWORK"); b.logo:SetSize(ICON, ICON); b.logo:SetPoint("LEFT", 0, 0)
-  b.logo:SetTexture("Interface\\PVPFrame\\PVP-Currency-" .. side); b.logo:Hide()
+  b.logoSig = false
+  b.logo:Hide(); sideLogo(b, side)
   b.tw = 20
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
@@ -1105,7 +1139,7 @@ local function placeTeams(logos, y)
       elseif not (logo and pcall(b.SetPoint, b, before and "RIGHT" or "LEFT", logo, before and "LEFT" or "RIGHT", before and -5 or 5, 0)) then
         beside = false
         -- (pas de logo du jeu à côté : le nôtre, collé au chiffre)
-        b.logo:Show(); b:SetWidth(ICON + 4 + b.tw); b.t:ClearAllPoints(); b.t:SetPoint("LEFT", b.logo, "RIGHT", 4, 0)
+        sideLogo(b, side); b.logo:Show(); b:SetWidth(ICON + 4 + b.tw); b.t:ClearAllPoints(); b.t:SetPoint("LEFT", b.logo, "RIGHT", 4, 0)
         b:ClearAllPoints(); b:SetPoint(left and "TOPRIGHT" or "TOPLEFT", ov, "TOP", left and -12 or 12, y)
       end
       b:Show()

@@ -39,7 +39,7 @@ local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
   { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "bags", "ah", "chars" } },
   { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
-  { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
+  { "bis", "Ma spé", { "bis" } }, -- (30/12/2026 : classes et spés en haut de la page, plus dans cette colonne)
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices Caisses",
     { "craftsum", "recipes", "learn", "plan", "find", "shop", "cost", "crates" } },
