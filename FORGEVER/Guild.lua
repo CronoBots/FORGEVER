@@ -1125,6 +1125,7 @@ function ns:UpdateMyRecord()
   rec.pvpw = ns.PvPShare and ns:PvPShare(rec) or rec.pvpw
   rec.runs = ns.RunBestsString and ns.RunBestsString() or rec.runs
   rec.ach = ns.AchievementShare and ns.AchievementShare() or rec.ach
+  rec.fun = ns.FunShare and ns.FunShare() or rec.fun
   rec.look = myLook()
   rec.saves = ns.MySaves and ns:MySaves() or rec.saves
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
@@ -1449,7 +1450,9 @@ local function encodeRecord(name, rec, main, ver)
     -- Records des donjons (31e champ, après la 3.10.3) : voir ns.RunBestsString ; classement de vitesse de la guilde
     ns.isStr(rec.runs) and rec.runs or "",
     -- Hauts faits de FORGEVER (32e champ) : « points.nombre » ; vide sans l'option
-    ns.isStr(rec.ach) and rec.ach or "" }, "^")
+    ns.isStr(rec.ach) and rec.ach or "",
+    -- Records pour rire (33e champ) : les compteurs du jeu, voir ns.FunShare ; vide sans l'option
+    ns.isStr(rec.fun) and rec.fun or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1555,10 +1558,13 @@ local function decodeRecord(s)
     -- Records des donjons (31e champ) : gardés seulement s'ils se lisent
     runs = (ns.ParseRunBests and ns.ParseRunBests(f[31])) and f[31] or nil,
     -- Hauts faits (32e champ) : gardés seulement s'ils se lisent
-    ach = (ns.ParseAchievementShare and ns.ParseAchievementShare(f[32])) and f[32] or nil }
+    ach = (ns.ParseAchievementShare and ns.ParseAchievementShare(f[32])) and f[32] or nil,
+    -- Records pour rire (33e champ) : gardés seulement s'ils se lisent
+    fun = (ns.ParseFunShare and ns.ParseFunShare(f[33])) and f[33] or nil }
   ns.FixSpecs(rec)
   return clean(f[1], 60), rec
 end
+ns._GuildRecordCodec = { encode = encodeRecord, decode = decodeRecord } -- (tests)
 
 -- Sortie : id^raid^date^chef^note^t^annulée
 local function encodeEvent(e)

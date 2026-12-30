@@ -399,3 +399,13 @@ P("raidReport", function()
     row("INV_Boots_Cloth_05", L("Bottes d'arcaniste : Thrallia", "Arcanist Boots: Thrallia")),
     row("Achievement_Character_Orc_Male", L("Présence : 38 joueurs, 34 à tous les combats", "Attendance: 38 players, 34 at every fight")) } }
 end)
+
+-- FORGEVER_Guilde/RecordsPourRire.lua : la page « Records pour rire » (Guilde › Classements)
+P("funRecords", function()
+  local function row(icon, name) return { icon = icon, text = name } end
+  return { kind = "list", title = L("Records pour rire", "Fun records"), rows = {
+    row(itemIcon(6948, "INV_Misc_Rune_01"), L("Casanier : Thrallia, 412 pierres de foyer", "Homebody: Thrallia, 412 hearthstones")),
+    row(I .. "INV_Misc_Bone_HumanSkull_01", L("Habitué du cimetière : à toi, 87 morts", "Graveyard Regular: yours, 87 deaths")),
+    row(I .. "Spell_Fire_Fire", L("Bien cuit : Jaina, 9 · toi : 2 (3e)", "Well Done: Jaina, 9 · you: 2 (3rd)")) },
+    caption = L("Les compteurs sont ceux du jeu.", "The counters are the game's own.") }
+end)
