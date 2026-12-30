@@ -569,12 +569,22 @@ end
 ns._AHBuyClick = ahBuyClick -- (tests)
 -- Tris de la liste « Acheter » (une colonne chacun), et emplacements choisis (plusieurs à la fois)
 local AH_SORTS = { { "gain", "Plus gros gain" }, { "value", "Meilleur gain pour le prix" }, { "price", "Prix" },
-  { "level", "Niveau requis" }, { "slot", "Emplacement" }, { "name", "Nom" } }
+  { "real", ns.FrEn("Coût réel", "Real cost") }, { "level", "Niveau requis" }, { "slot", "Emplacement" }, { "name", "Nom" } }
 local SLOT_ORDER = {}
 for i, c in ipairs(AH_SLOTS) do SLOT_ORDER[c[1]] = i end
 -- (le temps de la session, comme les autres filtres de la page) slots : emplacements choisis ; lo, hi : niveau requis
+-- minPct : gain minimum, en % de ton score
 local AHF = { slots = {} }
 ns._AHHubFilters = AHF -- (tests)
+local AH_MIN_GAINS = { 0, 2, 5, 10, 20 }
+-- Coût réel d'une offre : son prix, moins ce qu'un marchand t'en redonnera le jour où tu la remplaces (un objet porté se
+-- revend toujours au marchand). nil : prix de revente pas connu (ou objet que le marchand ne reprend pas).
+function ns._AHRealCost(x)
+  if not (x and ns.isNum(x.price) and x.price > 0) then return nil end
+  local ok, sell = pcall(ns.VendorSellPrice, ns, x.id)
+  if not (ok and ns.isNum(sell) and sell > 0) then return nil end
+  return math.max(0, x.price - sell), sell
+end
 local function ahSlots() return AHF.slots end
 -- Hôtel des ventes › Tendances : ce qui a baissé (à acheter), ce qui a monté (à vendre), et la moyenne par famille
 local FAMILY_NAMES = { cloth = { "Tissus", "Cloth" }, metal = { "Minerais, barres et pierres", "Ore, bars and stone" }, herb = { "Herbes", "Herbs" },
@@ -719,13 +729,14 @@ PAGE_FUNCS.ah = function()
     n = 2
     local cur = tonumber(ns.db.ahBudget) or 0
     local on = (cur > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (nSlots > 0 and 1 or 0) + (hub.ahType and 1 or 0)
-      + ((AHF.lo or AHF.hi) and 1 or 0)
+      + ((AHF.lo or AHF.hi) and 1 or 0) + ((AHF.minPct or 0) > 0 and 1 or 0)
     toolButton(2, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
       local entries = { { header = "Trier" } }
       for _, c in ipairs(AH_SORTS) do entries[#entries + 1] = { "sort:" .. c[1], c[2], on = sortBy == c[1] } end
       entries[#entries + 1] = { "rev", "Ordre inversé", on = ns.db.ahSortRev and true or false }
       entries[#entries + 1] = { header = "Afficher" }
       entries[#entries + 1] = { "deals", "Bonnes affaires seulement", on = ns.db.ahDeals }
+      entries[#entries + 1] = { "real", ns.FrEn("Le coût réel de chaque offre", "The real cost of each offer"), on = not ns.db.ahNoRealCost }
       entries[#entries + 1] = { header = "Niveau requis" }
       local top = AHF.hi or (ns:PlayerInfo() or {}).level or 60 -- (pas de maximum choisi : ton niveau)
       entries[#entries + 1] = { "lvl:", (AHF.lo or AHF.hi) and ns.FrEn(string.format("Niveaux %d à %d", AHF.lo or 1, top),
@@ -739,6 +750,10 @@ PAGE_FUNCS.ah = function()
         entries[#entries + 1] = { "budget:" .. v, v > 0 and ns.MoneyText(v * 10000) or "Illimité", on = cur == v }
       end
       entries[#entries + 1] = { "budget:ask", listed and "Autre montant…" or ns.FrEn(ns.MoneyText(math.floor(cur * 10000)) .. " (changer…)", ns.MoneyText(math.floor(cur * 10000)) .. " (change…)"), on = not listed }
+      entries[#entries + 1] = { header = ns.FrEn("Gain minimum", "Minimum gain") }
+      for _, v in ipairs(AH_MIN_GAINS) do
+        entries[#entries + 1] = { "min:" .. v, v > 0 and string.format(ns.FrEn("+%d %% ou plus", "+%d%% or more"), v) or ns.FrEn("Tous les gains", "Any gain"), on = (AHF.minPct or 0) == v }
+      end
       entries[#entries + 1] = { column = true }
       entries[#entries + 1] = { header = "Emplacements" }
       for _, c in ipairs(AH_SLOTS) do
@@ -754,8 +769,10 @@ PAGE_FUNCS.ah = function()
         local what, v = k:match("^(%a+):?(.*)$")
         if what == "sort" then ns.db.ahSort = v
         elseif what == "rev" then ns.db.ahSortRev = not ns.db.ahSortRev or nil
-        elseif what == "clear" then ns.db.ahDeals, ns.db.ahBudget, AHF.slots, hub.ahType, AHF.lo, AHF.hi = nil, nil, {}, false, nil, nil
+        elseif what == "clear" then ns.db.ahDeals, ns.db.ahBudget, AHF.slots, hub.ahType, AHF.lo, AHF.hi, AHF.minPct = nil, nil, {}, false, nil, nil, nil
         elseif what == "deals" then ns.db.ahDeals = not ns.db.ahDeals
+        elseif what == "real" then ns.db.ahNoRealCost = not ns.db.ahNoRealCost or nil
+        elseif what == "min" then AHF.minPct = (tonumber(v) or 0) > 0 and tonumber(v) or nil
         elseif what == "budget" and v == "ask" then
           -- Prix maximum libre, en pièces d'or (« 12 », « 2.5 »)
           ns.Ask({ text = ns.Tr("Prix maximum, en pièces d'or :"), edit = cur > 0 and tostring(cur) or "", max = 8,
@@ -862,12 +879,22 @@ PAGE_FUNCS.ah = function()
   local function row(x, prefix)
     local wish = ns:Wishlist()[x.id]
     local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
+    -- Coût réel (coupé dans « Trier et filtrer ») : dit seulement quand la revente au marchand est connue
+    local real, sell
+    if not ns.db.ahNoRealCost then real, sell = ns._AHRealCost(x) end
+    local tips = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes"
+      or "Hôtel des ventes ouvert, un clic le prépare à l'achat" }
+    if x.guild then tips[#tips + 1] = ns.FrEn("Prix lu par ", "Price read by ") .. ns.ShortName(x.guild) end
+    if real then
+      tips[#tips + 1] = string.format(ns.FrEn("Coût réel : son prix, moins les %s qu'un marchand t'en redonnera quand tu le remplaceras.",
+        "Real cost: its price, minus the %s a vendor will give you back when you replace it."), ns.MoneyText(sell))
+    end
     return { id = x.id, link = x.link, key = x.suf and ("ah:" .. x.id .. ":" .. x.suf) or nil,
       onClick = open and function() ahBuyClick(x.id, x.suf) end or nil,
-      tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes"
-        or "Hôtel des ventes ouvert, un clic le prépare à l'achat", x.guild and ns.FrEn("Prix lu par ", "Price read by ") .. ns.ShortName(x.guild) or nil },
+      tipLines = tips, realCost = real,
       sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
         .. (x.deal and string.format("|cff00ff00" .. ns.FrEn("Bonne affaire", "Good deal") .. " −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
+        .. (real and (" · " .. ns.FrEn("coût réel ", "real cost ") .. ns.MoneyText(real)) or "")
         .. (x.avg and (" (d'habitude " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
         .. " · vs " .. (x.where or ""),
@@ -919,6 +946,7 @@ PAGE_FUNCS.ah = function()
       local req = d and d.req or 0
       if req < (AHF.lo or 1) or req > (AHF.hi or 99) then return false end
     end
+    if (AHF.minPct or 0) > 0 and (x.pct or 0) < AHF.minPct then return false end
     local ty = hub.ahType
     if ty == "w" then return WEAPON_LOCS[loc] or RANGED_LOCS[loc] or false end
     if ty == "j" then return JEWEL_LOCS[loc] or false end
@@ -940,6 +968,8 @@ PAGE_FUNCS.ah = function()
     gain = function(x) return -x.gain end,
     value = function(x) return -(x.gain / math.max(1, x.price or 1)) end,
     price = function(x) return x.price or math.huge end,
+    -- (revente pas connue : compté à son prix, il ne passe pas devant à tort)
+    real = function(x) return ns._AHRealCost(x) or x.price or math.huge end,
     level = function(x) return x.d and x.d.req or 0 end,
     slot = function(x) return SLOT_ORDER[(slotOf(x))] or 99 end,
     name = nameOf,

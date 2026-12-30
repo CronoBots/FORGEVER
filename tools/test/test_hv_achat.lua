@@ -190,6 +190,38 @@ local cheapOnly = true
 for _, r in ipairs(rows) do if r.key == "ah:15267:77" then cheapOnly = false end end
 check("prix maximum 2,5 po : la variante à 3 po n'y est plus", cheapOnly and #rows >= 1)
 ns.db.ahBudget = nil
+-- Coût réel : le prix, moins ce que le marchand en redonne ; dit sur la ligne, triable, et coupable
+do
+  local realSell = ns.VendorSellPrice
+  local SELL = 4000
+  ns.VendorSellPrice = function(_, id) if id == 15267 then return SELL end end
+  check("coût réel : prix moins la revente", ns._AHRealCost({ id = 15267, price = 20000 }) == 16000 and select(2, ns._AHRealCost({ id = 15267, price = 20000 })) == 4000)
+  check("… jamais négatif", ns._AHRealCost({ id = 15267, price = 3000 }) == 0)
+  check("… revente pas connue ou prix absent : rien", ns._AHRealCost({ id = 1, price = 20000 }) == nil and ns._AHRealCost({ id = 15267 }) == nil and ns._AHRealCost(nil) == nil)
+  ns.db.ahSort = "real"; ns:ShowHub("ah"); rows = shown()
+  check("tri par coût réel : le moins cher d'abord", rows[1].id == 15267 and not rows[1].key and rows[1].realCost == 16000 and rows[2].realCost == 26000, rows[1].realCost)
+  check("… dit sur la ligne", rows[1].sub:find("coût réel " .. ns.MoneyText(16000), 1, true) ~= nil, rows[1].sub)
+  check("… et expliqué au survol", table.concat(rows[1].tipLines, " "):find(ns.MoneyText(4000), 1, true) ~= nil)
+  ns.db.ahNoRealCost = true; ns:ShowHub("ah"); rows = shown()
+  check("coupé : plus sur la ligne, le tri reste juste", rows[1].realCost == nil and not rows[1].sub:find("coût réel", 1, true) and not rows[1].key)
+  ns.db.ahNoRealCost = nil
+  SELL = nil; ns:ShowHub("ah"); rows = shown()
+  check("revente pas connue : la ligne ne dit rien, classée à son prix", rows[1].realCost == nil and not rows[1].sub:find("coût réel", 1, true) and not rows[1].key)
+  ns.db.ahSort = nil
+  ns.VendorSellPrice = realSell
+end
+-- Gain minimum (en % du score) : la variante gagne 12 %, l'objet de base 3 %
+do
+  local F = ns._AHHubFilters
+  F.minPct = 10; ns:ShowHub("ah"); rows = shown()
+  check("gain minimum 10 % : seule la variante reste", #rows == 1 and rows[1].key == "ah:15267:77", #rows)
+  F.minPct = 20; ns:ShowHub("ah"); rows = shown()
+  local head
+  for _, r in ipairs(H.list or {}) do if r.header and tostring(r.header):find("Rien avec tes filtres", 1, true) then head = true end end
+  check("gain minimum trop haut : tout est montré, et l'en-tête le dit", #rows == 2 and head)
+  F.minPct = nil; ns:ShowHub("ah"); rows = shown()
+  check("filtre retiré : les deux reviennent", #rows == 2)
+end
 -- Plusieurs emplacements à la fois
 ns._AHHubFilters.slots = { INVTYPE_HEAD = true, weapon = true }; ns:ShowHub("ah")
 check("emplacements Tête + Armes : l'arme y est", #shown() == 2)
