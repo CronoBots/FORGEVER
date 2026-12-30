@@ -263,6 +263,14 @@ local btn
 for _, tb in pairs(hub.toolButtons) do if tb._shown and tostring(tb.text and tb.text._text or tb._text):find("souhaits", 1, true) then btn = tb end end
 local mineBoard = ns.BisBoard(S.key, "pre")
 check("ta classe : le panneau du milieu dit ce que tu portes à cet emplacement", V.mid.worn._shown and (clean(V.mid.worn._text):find("Tu ne portes rien ici", 1, true) or clean(V.mid.worn._text):find("Tu portes", 1, true)) ~= nil, V.mid.worn._text)
+check("carte : l'état en pastille à côté de l'emplacement, seulement quand il y en a un", (function()
+  local n = 0
+  for _, cb in pairs(V.cells) do
+    if (cb.tag and true or false) ~= (cb.tagT._shown and true or false) or (cb.tag and clean(cb.tagT._text) ~= cb.tag) then return false end
+    n = n + 1
+  end
+  return n >= 14
+end)())
 check("les armes à gauche sous leur titre, l'arme à distance à droite", V.heads2[1]._shown and clean(V.heads2[1]._text) == "ARMES" and V.cells.ranged ~= nil)
 local todo = 0
 for _, e in ipairs(ns.BisHeads(mineBoard)) do if not ns.BisOwned(e.id) and not e.soon and not ns:HubWishlist()[e.id] then todo = todo + 1 end end

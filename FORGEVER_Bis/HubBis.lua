@@ -152,10 +152,10 @@ local function pick(e, slot, button, cell)
   draw()
 end
 -- Une case d'objet : icône au bord de sa qualité, coche « à toi », étoile « en souhaits ». Sert au mannequin et aux autres choix.
-local function makeItem(parent)
+local function makeItem(parent, nameSize, nameKind)
   local b = CreateFrame("Button", nil, parent)
   b.isHead, b.hover, b.why, b.from, b.entry, b.slot, b.on, b.side, b.dim, b.isz, b.slotName = false, false, false, false, false, false, false, "L", false, false, false
-  b.card, b.num, b.track, b.fill, b.plus, b.tag, b.share = false, false, false, false, false, false, false
+  b.card, b.num, b.track, b.fill, b.plus, b.tag, b.share, b.tagT, b.tagBg = false, false, false, false, false, false, false, false, false
   -- (la fiche de droite donne déjà la source, le prix, le coût et le classement : pas redits dans l'infobulle)
   b.tipHas = { source = true, best = true, craft = true, sell = true, bis = true }
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -170,7 +170,7 @@ local function makeItem(parent)
   b.have = b:CreateTexture(nil, "OVERLAY", nil, 3); b.have:SetSize(15, 15); b.have:SetPoint("CENTER", b.qb, "TOPRIGHT", -1, -1); b.have:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
   b.star = b:CreateTexture(nil, "OVERLAY", nil, 3); b.star:SetSize(13, 13); b.star:SetPoint("CENTER", b.qb, "TOPLEFT", 1, -1); b.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
   b.label = text(b, "GameFontHighlightSmall", 10); b.label:SetWordWrap(false)
-  b.name = text(b, "GameFontHighlight", 12, "medium")
+  b.name = text(b, "GameFontHighlight", nameSize or 12, nameKind or "medium")
   b:SetScript("OnEnter", function(self)
     self.hover = true; self:Paint()
     if not (self.data and GameTooltip) then return end
@@ -370,7 +370,7 @@ local function build()
   for i = 1, 3 do v.heads2[i] = text(v, "GameFontHighlightSmall", 10, "bold"); v.heads2[i]:SetJustifyH("LEFT"); v.heads2[i]:SetWordWrap(false) end
   local mid = CreateFrame("Frame", nil, v); v.mid = mid
   v.midBox = ns.Theme.box(mid, "BACKGROUND", 8)
-  mid.title = text(mid, "GameFontHighlightSmall", 11, "bold"); mid.title:SetPoint("TOPLEFT", 16, -14); mid.title:SetJustifyH("LEFT"); mid.title:SetWordWrap(false)
+  mid.title = text(mid, "GameFontHighlight", 13, "bold"); mid.title:SetPoint("TOPLEFT", 16, -14); mid.title:SetJustifyH("LEFT"); mid.title:SetWordWrap(false)
   mid.worn = text(mid, "GameFontHighlight", 12); mid.worn:SetPoint("TOPLEFT", 16, -34); mid.worn:SetPoint("RIGHT", -16, 0); mid.worn:SetJustifyH("LEFT"); mid.worn:SetWordWrap(false)
   mid.others = text(mid, "GameFontHighlightSmall", 10, "bold"); mid.others:SetJustifyH("LEFT"); mid.others:SetWordWrap(false)
   mid.rows = {}
@@ -386,8 +386,12 @@ local function build()
   return v
 end
 -- Une carte : la case d'objet dans un cadre, un trait de couleur à gauche (vert : à toi ; or : en souhaits)
-local function makeCard(parent)
-  local b = makeItem(parent)
+local function makeCard(parent, nameSize)
+  local b = makeItem(parent, nameSize or 14, "bold")
+  -- (l'état de la pièce en pastille à côté du nom de l'emplacement : « À TOI », « EN SOUHAITS »)
+  b.tagBg = b:CreateTexture(nil, "ARTWORK", nil, 0); b.tagBg:SetTexture(WHITE)
+  b.tagT = text(b, "GameFontHighlightSmall", 10, "bold"); b.tagT:SetWordWrap(false)
+  b.tagBg:SetPoint("TOPLEFT", b.tagT, "TOPLEFT", -5, 2); b.tagBg:SetPoint("BOTTOMRIGHT", b.tagT, "BOTTOMRIGHT", 5, -2)
   local c = {}
   c.edge = b:CreateTexture(nil, "BACKGROUND", nil, 1); c.edge:SetAllPoints(); c.edge:SetTexture(WHITE)
   c.bg = b:CreateTexture(nil, "BACKGROUND", nil, 2); c.bg:SetPoint("TOPLEFT", 1, -1); c.bg:SetPoint("BOTTOMRIGHT", -1, 1); c.bg:SetTexture(WHITE)
@@ -398,8 +402,8 @@ end
 -- Un choix du panneau du milieu : son rang, l'objet, sa provenance, sa part des guides (ou des stats) en barre, et un
 -- bouton pour la liste de souhaits
 local function makePick(parent, hero)
-  local b = hero and makeCard(parent) or makeItem(parent)
-  b.num = text(b, "GameFontHighlight", hero and 15 or 13, "bold"); b.num:SetPoint("LEFT", 12, 0); b.num:SetWidth(34); b.num:SetJustifyH("LEFT")
+  local b = hero and makeCard(parent, 16) or makeItem(parent, 14, "bold")
+  b.num = text(b, "GameFontHighlight", hero and 18 or 14, "bold"); b.num:SetPoint("LEFT", 14, 0); b.num:SetWidth(40); b.num:SetJustifyH("LEFT")
   b.track = b:CreateTexture(nil, "ARTWORK", nil, 1); b.track:SetTexture(WHITE); b.track:SetHeight(3)
   b.fill = b:CreateTexture(nil, "ARTWORK", nil, 2); b.fill:SetTexture(WHITE); b.fill:SetHeight(3); b.fill:SetPoint("LEFT", b.track, "LEFT", 0, 0)
   local p = CreateFrame("Button", nil, b); b.plus = p
@@ -691,23 +695,30 @@ function draw()
   local top = y
   local avail = h - top
   local lines = math.max(#left + (hasWeapons and 0.6 or 0), #right, 1)
-  local chh = math.max(30, math.min(52, math.floor(avail / lines)))
+  local chh = math.max(34, math.min(60, math.floor(avail / lines)))
   local used = {}
   for k in pairs(v.cells) do used[k] = false end
   local function card(sl, x, yy)
     local b = v.cells[sl.key]
     if not b then b = makeCard(v); v.cells[sl.key] = b end
     used[sl.key] = true
-    b.isz = chh - 4 - 10
+    b.isz = chh - 4 - 12
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -yy); b:SetSize(cwd, chh - 4)
     local label = ns.Tr(sl.label)
     local tip = sl.row.hand == "tie" and FrEn("au choix", "either") or sl.row.extra and FrEn("selon ton arme", "to match your weapon") or false
     b:Fill(sl.e, sl.key, "", "L", board, own, wish, open1 == sl, not matches(sl))
-    b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 10, 0)
     local owned = own and ns.BisOwned(sl.e.id)
-    local tag = owned and "|cff59ff73" .. FrEn("À TOI", "YOURS") .. "|r" or wish[sl.e.id] and "|cffffd100" .. FrEn("EN SOUHAITS", "ON WISHLIST") .. "|r" or tip and ns.UpperFR(tip) or false
+    local tag = owned and FrEn("À TOI", "YOURS") or wish[sl.e.id] and FrEn("EN SOUHAITS", "ON WISHLIST") or tip and ns.UpperFR(tip) or false
+    local tc = owned and GREEN or wish[sl.e.id] and { 1, 0.82, 0 } or s.muted
     b.tag = tag
-    b.label:SetText(ns.UpperFR(label) .. (tag and "   " .. tag or ""))
+    b.label:SetText(ns.UpperFR(label))
+    b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 12, 0)
+    b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.qb, "RIGHT", 10, 3); b.label:SetWidth(0)
+    b.name:ClearAllPoints(); b.name:SetPoint("TOPLEFT", b.qb, "RIGHT", 10, -1); b.name:SetWidth(cwd - b.isz - 12 - 10 - 8)
+    local lw = (b.label.GetUnboundedStringWidth or b.label.GetStringWidth)(b.label)
+    b.tagT:ClearAllPoints(); b.tagT:SetPoint("LEFT", b.label, "LEFT", (ns.isNum(lw) and lw > 0 and lw or 60) + 14, 0)
+    b.tagT:SetText(tag or ""); b.tagT:SetTextColor(rgb(tc)); b.tagT:SetShown(tag and true or false)
+    b.tagBg:SetVertexColor(tc[1], tc[2], tc[3], 0.16); b.tagBg:SetShown(tag and true or false)
     b.slotName = label .. (tip and " · " .. tip or "")
     b.card.state:SetVertexColor(owned and 0.35 or 1, owned and 1 or 0.82, owned and 0.45 or 0, (owned or wish[sl.e.id]) and 1 or 0)
     b.first = sl.e.id -- (tests : le premier choix de l'emplacement)
@@ -752,25 +763,26 @@ function draw()
     mid.worn:SetText(worn); mid.worn:SetTextColor(rgb(s.muted)); mid.worn:SetShown(worn ~= "")
     local my = worn ~= "" and 58 or 38
     local n = #row.items
-    local heroH = 66
+    local heroH = 84
     local restH = math.max(120, avail - 4) - my - heroH - 34
-    local rr = n > 1 and math.max(34, math.min(54, math.floor(restH / (n - 1)))) or 0
+    local rr = n > 1 and math.max(38, math.min(64, math.floor(restH / (n - 1)))) or 0
     while n > 1 and (n - 1) * rr > restH do n = n - 1 end
     for k = 1, n do
       local e = row.items[k]
       local b = mid.rows[k]
       if not b then b = makePick(mid, k == 1); mid.rows[k] = b end
       local hh = k == 1 and heroH or rr - 4
-      b.isz = k == 1 and 44 or math.min(34, hh - 8)
+      b.isz = k == 1 and 54 or math.min(40, hh - 10)
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", 14, -(k == 1 and my or my + heroH + 34 + (k - 2) * rr)); b:SetSize(mw - 28, hh)
       -- (anneaux, bijoux : les deux premières pièces se portent ensemble, chacune son emplacement)
       local key = (row.pair and k == 2 and SIDE_OF[row.slot .. "2"]) and row.slot .. "2" or row.slot
       b:Fill(e, key, "", "L", board, own, wish, sel == e, false)
       b.slotName = false
-      b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 50, 0)
-      local tw = mw - 28 - 50 - b.isz - 10 - 48
-      b.name:ClearAllPoints(); b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 10, k == 1 and -2 or 1); b.name:SetWidth(tw)
-      b.label:ClearAllPoints(); b.label:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.label:SetWidth(tw)
+      b.qb:ClearAllPoints(); b.qb:SetPoint("LEFT", 58, 0)
+      local tw = mw - 28 - 58 - b.isz - 12 - 48
+      if b.tagT then b.tagT:Hide(); b.tagBg:Hide() end
+      b.name:ClearAllPoints(); b.name:SetPoint("TOPLEFT", b.qb, "TOPRIGHT", 12, k == 1 and -4 or 0); b.name:SetWidth(tw)
+      b.label:ClearAllPoints(); b.label:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -4); b.label:SetWidth(tw)
       b.label:SetText(b.from or ""); b.label:SetShown(hh >= 40)
       -- (rang : « BiS » pour le premier — et le deuxième d'une paire, qui se porte avec lui ; « = » : pas départagés)
       local tie = board.from == "guides" and not e.fill and row.items[k - 1] and not row.items[k - 1].fill and row.items[k - 1].rank == e.rank
@@ -779,7 +791,7 @@ function draw()
       local sh = share(e, row, board)
       b.share = sh or false
       local bw = math.min(150, tw)
-      b.track:ClearAllPoints(); b.track:SetPoint("BOTTOMLEFT", b.qb, "BOTTOMRIGHT", 10, k == 1 and 1 or -1); b.track:SetWidth(bw); b.track:SetVertexColor(rgb(s.border, 0.9))
+      b.track:ClearAllPoints(); b.track:SetPoint("BOTTOMLEFT", b.qb, "BOTTOMRIGHT", 12, k == 1 and 4 or 0); b.track:SetWidth(bw); b.track:SetVertexColor(rgb(s.border, 0.9))
       b.track:SetShown(sh ~= nil and hh >= 52)
       b.fill:SetWidth(math.max(1, bw * (sh or 0))); b.fill:SetVertexColor(1, 0.82, 0.3, 1); b.fill:SetShown(sh ~= nil and hh >= 52)
       b.plus.on = wish[e.id] and true or false; b.plus.hover = false; b.plus:Paint()
