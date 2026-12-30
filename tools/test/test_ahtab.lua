@@ -350,6 +350,26 @@ local got = ns._AHReadList(txt)
 check("liste copiée puis importée, variante comprise", got and got.name == "Raid" and #got.items == 2 and got.items[1].q == 60 and got.items[2].suf == 77)
 check("texte étranger refusé", ns._AHReadList("bonjour") == nil and ns._AHReadList("FORGEVER:x:") == nil)
 check("rien d'affiché n'est enregistré avec la liste", ns.db.ahLists[1].items[1].x == nil)
+-- (30/12/2026) liste écrite à la main : « 3 x nom », « nom x3 », « 3 nom », « nom (3) », lien, nom inconnu gardé en recherche
+do
+  local realFind = ns.FindItem
+  local NAMES = { ["etoffe de lin"] = 2589, ["barre de fer"] = 3575, ["potion de soins"] = 929 }
+  ns.FindItem = function(t) t = ns._FoldName(t); local id = NAMES[t]; if id then return id, 1, 1 end; if t == "potion" then return 929, 3, 2 end return nil, 0 end
+  local l, found, asked = ns._AHReadPlain("3 x Étoffe de lin\nBarre de fer x12\n- 2 x Potion de soins (manque 2)\n5 Étoffe de lin\nÉpée inconnue (4)\n|cffffffff|Hitem:4306:0|h[Étoffe de soie]|h|r x7\nab")
+  local function it(id) for _, e in ipairs(l and l.items or {}) do if e.id == id then return e end end end
+  check("liste à la main : objets reconnus avec leur quantité", l and found == 4 and it(3575).q == 12 and it(929).q == 2 and it(4306).q == 7, found)
+  check("… un objet écrit deux fois : quantités ajoutées", it(2589).q == 8, it(2589) and it(2589).q)
+  local search
+  for _, e in ipairs(l.items) do if e.s then search = e end end
+  check("… nom inconnu : gardé comme recherche au nom exact", asked == 1 and search and search.s == "Épée inconnue" and search.f.exact == true, search and search.s)
+  check("… ligne trop courte ignorée", #l.items == 5, #l.items)
+  local one = ns._AHReadPlain("3 x Étoffe de lin 12 x Barre de fer, 2 Potion de soins; Potion")
+  check("collée sur une seule ligne : chaque « N x » ouvre une ligne", one and #one.items == 4 and one.items[1].q == 3 and one.items[2].id == 3575 and one.items[2].q == 12 and one.items[3].id == 929, one and #one.items)
+  check("… un nom seulement approchant reste une recherche", one.items[4].s == "Potion")
+  check("pas assez en vente : « seulement 2 sur 5 »", ns._AHForSale(2, 5) == "seulement 2 sur 5 en vente" and ns._AHForSale(12, 5) == "12 en vente" and ns._AHForSale(5, 5) == "5 en vente", ns._AHForSale(2, 5))
+  check("texte vide ou illisible : rien", ns._AHReadPlain("") == nil and ns._AHReadPlain("a\n1") == nil)
+  ns.FindItem = realFind
+end
 
 ---------------------------------------------------------------------------
 -- Filtres : type, qualité, niveau requis, niveau d'objet, prix

@@ -244,7 +244,49 @@ local function readList(s)
   end
   return #l.items > 0 and l or nil
 end
-ns._AHListText, ns._AHReadList = listText, readList -- (tests)
+-- Liste écrite à la main ou copiée d'ailleurs (30/12/2026) : une ligne par objet, « 3 x Étoffe de lin », « Étoffe de lin x3 »,
+-- « 3 Étoffe de lin », « Étoffe de lin (3) », le nom seul, ou un lien d'objet. Un nom que nos données connaissent
+-- exactement devient un objet avec sa quantité ; les autres deviennent une recherche gardée, sous leur nom.
+-- Rend la liste (sans nom), le nombre d'objets reconnus et le nombre de recherches ; nil si rien n'est lisible.
+local function readPlain(text)
+  text = tostring(text or "")
+  -- (collé dans une case d'une seule ligne, les retours peuvent manquer : une nouvelle ligne avant chaque « 3 x »)
+  text = text:gsub("|n", "\n"):gsub(";", "\n"):gsub("([^\n%d])%s+(%d+%s*[xX×]%s)", "%1\n%2"):gsub(",%s*(%d+%s*[xX×]?%s)", "\n%1")
+  local l, by, found, asked = { items = {} }, {}, 0, 0
+  for line in text:gmatch("[^\r\n]+") do
+    if #l.items >= 200 then break end
+    local id = tonumber(line:match("|Hitem:(%d+)"))
+    local name = line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h%[(.-)%]|h", "%1"):gsub("|", "")
+    name = name:gsub("^[%s%-%*•·]+", ""):gsub("%s+$", "")
+    -- (note en fin de ligne de nos propres textes : « (manque 2) », « (complet) »)
+    name = name:gsub("%s*%([^%d%)][^%)]*%)$", "")
+    local q, rest = name:match("^(%d+)%s*[xX×]%s+(.+)$")
+    if not q then rest, q = name:match("^(.-)%s+[xX×]%s*(%d+)$") end
+    if not q then rest, q = name:match("^(.-)%s*%((%d+)%)$") end
+    if not q then q, rest = name:match("^(%d+)%s+(%D.*)$") end
+    name = strtrim(rest or name)
+    q = math.max(1, math.min(9999, tonumber(q) or 1))
+    if not id and #name >= 3 and ns.FindItem then
+      local okF, got, _, rank = pcall(ns.FindItem, name)
+      if okF and got and rank == 1 then id = got end
+    end
+    if id then
+      if by[id] then by[id].q = math.min(9999, by[id].q + q)
+      else by[id] = { id = id, q = q }; l.items[#l.items + 1] = by[id]; found = found + 1 end
+    elseif #name >= 3 and #name <= 80 and not by[name:lower()] then
+      by[name:lower()] = true
+      l.items[#l.items + 1] = { s = name, f = { exact = true } }; asked = asked + 1
+    end
+  end
+  if #l.items == 0 then return nil end
+  return l, found, asked
+end
+ns._AHListText, ns._AHReadList, ns._AHReadPlain = listText, readList, readPlain -- (tests)
+-- « 12 en vente », ou « seulement 2 sur 5 en vente » quand il n'y en a pas assez pour ta quantité
+function ns._AHForSale(n, want)
+  if ns.isNum(n) and ns.isNum(want) and n < want then return string.format(ns.FrEn("seulement %d sur %d en vente", "only %d of %d for sale"), n, want) end
+  return tostring(n) .. " " .. ns.Tr("en vente")
+end
 local function freeName(base)
   local n, i = base, 2
   local function taken(x) for _, l in ipairs(lists()) do if l.name == x then return true end end end
@@ -654,7 +696,7 @@ local function buyRows()
         objects = objects + 1
         if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known and not asking[x.kt] then miss = miss + 1 end
         -- (plusieurs à acheter : ce que la ligne coûte en tout, à côté du prix à l'unité)
-        out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or "")
+        out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. ns._AHForSale(f.n, e.q or 1)) or "")
           .. (f and (e.q or 1) > 1 and not dear and (" · " .. ns.FrEn("en tout ", "total ") .. M(f.p * (e.q or 1))) or ""), f and M(f.p) or "—",
           dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and not asking[x.kt] and "pas en vente" or ""),
           dear and RED_RGB or f and e.max and GREEN_RGB or known and not f and DIM_RGB or nil, function() pick(x) end,
@@ -1219,9 +1261,16 @@ local function openLists(b)
       end)
     elseif k == "new" then newList(openList)
     elseif k == "import" then
-      ask("Colle ici la liste reçue :", "", function(t)
+      ask("Colle ici une liste reçue, ou tes lignes « 3 x Étoffe de lin » :", "", function(t)
         local got = readList(t)
-        if not got then ns.Notice("Ce texte n'est pas une liste de FORGEVER.") return end
+        if not got then
+          local found, asked
+          got, found, asked = readPlain(t)
+          if not got then ns.Notice("Rien à lire dans ce texte : colle une liste reçue, ou des lignes comme « 3 x Étoffe de lin ».") return end
+          got.name = ns.FrEn("Liste collée", "Pasted list")
+          ns.Notice(string.format(ns.FrEn("Liste collée : %d reconnus", "Pasted list: %d recognised"), found)
+            .. (asked > 0 and string.format(ns.FrEn(", %d à chercher par leur nom", ", %d to search by name"), asked) or "") .. ".")
+        end
         got.name = freeName(got.name); table.insert(lists(), got); openList(got)
       end, 4000)
     elseif k == "rename" then ask("Nom de la liste :", l.name, function(t) if t ~= "" and t ~= l.name then l.name = freeName(t); refresh() end end)

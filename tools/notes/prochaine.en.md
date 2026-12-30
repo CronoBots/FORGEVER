@@ -27,3 +27,4 @@
 - **A fuller character sheet.** On the My characters page: each one's time played, what their bags and bank are worth, and their most valuable items. <!-- option: charWealth -->
 - **You pick the currencies at the bottom of the bag.** Right-click a currency or a mark to remove it; Settings › Bags › "Currencies and marks shown" brings it back. <!-- option: bagLowPick -->
 - **Your sections, at the bank too.** With "Sections your way", bank titles work like the bag's: drop an item on one, right-click to create your own. And a piece dropped on "T0.5" or another tier stays there. <!-- option: bagSectionsEdit -->
+- **Paste your shopping list.** At the auction house, "Import a list" now reads plain lines such as "3 x Linen Cloth". And the list tells you when there are not enough: "only 2 of 5 for sale".

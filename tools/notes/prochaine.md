@@ -27,3 +27,4 @@
 - **Une fiche de personnage plus complète.** Sur la page Mes persos : le temps de jeu de chacun, ce que valent ses sacs et sa banque, et ses objets les plus chers. <!-- option: charWealth -->
 - **Tu choisis les monnaies du bas du sac.** Clic droit sur une monnaie ou une marque pour la retirer ; Réglages › Sacs › « Monnaies et marques affichées » pour la remettre. <!-- option: bagLowPick -->
 - **Tes rubriques, à la banque aussi.** Avec « Rubriques à ta façon », les titres de la banque s'utilisent comme ceux du sac : lâche un objet dessus, crée ta rubrique au clic droit. Et une pièce lâchée sur « T0.5 » ou un autre palier y reste. <!-- option: bagSectionsEdit -->
+- **Colle ta liste d'achats.** À l'hôtel des ventes, « Importer une liste » lit maintenant des lignes toutes simples, comme « 3 x Étoffe de lin ». Et la liste prévient quand il n'y en a pas assez : « seulement 2 sur 5 en vente ».
