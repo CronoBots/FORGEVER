@@ -121,6 +121,9 @@ local function nearestQuest()
   return best
 end
 local function readTarget()
+  -- En fantôme : ton corps (ou l'entrée du donjon où il est resté) passe avant tout — FlecheCorps.lua
+  local body = ns.ArrowCorpse and ns.ArrowCorpse()
+  if body then return body end
   local S = C_SuperTrack
   if not S then return nil end
   if yes(ask(S.IsSuperTrackingCorpse)) then
@@ -311,7 +314,7 @@ local function build_window()
     muted = target.key
     local S = C_SuperTrack
     if target.key:sub(1, 1) == "w" then ask(C_Map and C_Map.ClearUserWaypoint) end
-    if S and S.ClearAllSuperTracked and target.key ~= "corps" then ask(S.ClearAllSuperTracked) end
+    if S and S.ClearAllSuperTracked and target.key:sub(1, 5) ~= "corps" then ask(S.ClearAllSuperTracked) end
     GameTooltip:Hide(); refresh()
   end)
   f:SetScript("OnEnter", function(self)

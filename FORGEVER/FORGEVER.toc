@@ -147,6 +147,7 @@ ConfortFleche.lua
 FlecheChemin.lua
 FlecheArrets.lua
 FlecheClic.lua
+FlecheCorps.lua
 ConfortAides.lua
 ConfortRaccourcis.lua
 ConfortFenetres.lua

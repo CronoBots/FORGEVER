@@ -87,6 +87,15 @@ P("arrowMapClick", function()
     caption = L("Sur la carte du monde. Sans Ctrl, la carte garde tous ses clics.", "On the world map. Without Ctrl, the map keeps all its clicks.") }
 end)
 
+-- FlecheCorps.lua : sous la flèche, « Ton corps » et l'entrée du donjon où il est resté
+P("arrowCorpse", function()
+  return { kind = "msg", lines = {
+    white(L("410 m · 0:52", "450 yd · 0:52")),
+    gold(L("Ton corps", "Your corpse")),
+    rgb(0.8, 0.83, 0.88, L("Entrée : Cavernes des Lamentations", "Entrance: Wailing Caverns")) },
+    caption = L("En fantôme, la flèche passe avant ta destination ; elle y revient dès que tu revis.", "As a ghost, the arrow comes before your destination; it goes back to it once you are alive.") }
+end)
+
 -- ConfortBase.lua, GOSSIP_SHOW : la réponse « vol » du maître de vol est choisie d'office
 P("flightMapNow", function()
   return { kind = "list", title = gold(L("Au maître de vol", "At the flight master")), rows = {
