@@ -239,6 +239,26 @@ do
     check("… et n'est plus touchée ensuite", vis == nil)
     r.mail = { [2589] = 4 }; unread = true; ns._MailIconSync()
     check("courrier non lu : le jeu s'en occupe", vis == nil)
+    -- (30/12/2026, capture : boîte pleine de marques, pas de lettre sur la minicarte carrée) la lettre passe devant la carte
+    do
+      unread = false
+      local box = MinimapCluster.IndicatorFrame
+      local lvl, mapLvl = 3, 7
+      local kG, kS2, kMG = rawget(box, "GetFrameLevel"), rawget(box, "SetFrameLevel"), rawget(Minimap, "GetFrameLevel")
+      rawset(box, "GetFrameLevel", function() return lvl end); rawset(box, "SetFrameLevel", function(_, v) lvl = v end)
+      rawset(Minimap, "GetFrameLevel", function() return mapLvl end)
+      r.mail = { [20559] = 12 }; ns._MailIconSync()
+      check("lettre derrière la carte : son cadre passe devant", lvl == 17 and vis == true, lvl)
+      lvl = 40; ns._MailIconSync()
+      check("déjà devant : pas touché", lvl == 40)
+      local p = ns.db.mailProbe
+      check("état réel noté dans la sauvegarde", type(p) == "table" and p.want == true and p.unread == false and p.mapLevel == 7 and p.boxLevel == 40, p and p.boxLevel)
+      r.mail = nil; r.mailWait = { [20559] = 3 }; vis = nil; ns._MailIconSync()
+      check("marques comptées en fin de partie, boîte pas encore ouverte : la lettre reste", vis == true)
+      r.mailWait = nil; ns._MailIconSync()
+      check("plus rien : elle repart", vis == false and ns.db.mailProbe.want == false)
+      rawset(box, "GetFrameLevel", kG); rawset(box, "SetFrameLevel", kS2); rawset(Minimap, "GetFrameLevel", kMG)
+    end
     HasNewMail = kH; r.mail = nil
     rawset(mail, "SetShown", nil); MinimapCluster.IndicatorFrame.Layout = nil
   end

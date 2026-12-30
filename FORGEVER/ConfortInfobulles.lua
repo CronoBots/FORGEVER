@@ -78,22 +78,54 @@ do
   -- lu mais de l'argent ou des objets restés dedans (relevés à l'ouverture de la boîte) : on la remontre ; plus rien : on
   -- la recache, seulement si c'est nous qui l'avions montrée.
   local kept = false
+  -- Au-dessus de la carte (30/12/2026, capture : boîte pleine de marques, pas de lettre ; minicarte carrée) : la lettre du
+  -- jeu est au coin haut gauche, que la carte carrée recouvre. Son cadre passe devant la carte, jamais derrière.
+  local function raise(f)
+    local c = type(MinimapCluster) == "table" and MinimapCluster.IndicatorFrame
+    if type(c) ~= "table" then c = f end
+    if not (type(Minimap) == "table" and Minimap.GetFrameLevel and c.GetFrameLevel and c.SetFrameLevel) then return end
+    local okM, lm = pcall(Minimap.GetFrameLevel, Minimap)
+    local okC, lc = pcall(c.GetFrameLevel, c)
+    if okM and okC and ns.isNum(lm) and ns.isNum(lc) and lc <= lm + 5 then pcall(c.SetFrameLevel, c, lm + 10) end
+    local okS, sm = pcall(Minimap.GetFrameStrata, Minimap)
+    if okS and ns.isStr(sm) and c.GetFrameStrata and c.SetFrameStrata and c:GetFrameStrata() ~= sm then
+      local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5 }
+      if (ORDER[c:GetFrameStrata()] or 9) < (ORDER[sm] or 0) then pcall(c.SetFrameStrata, c, sm) end
+    end
+  end
+  -- Ce que le jeu répond vraiment, gardé dans la sauvegarde pour vérifier (lu par moi, jamais montré)
+  local function probe(f, want, unread)
+    local function g(o, m) if type(o) == "table" and type(o[m]) == "function" then local ok, v = pcall(o[m], o); if ok then return v end end end
+    local c = type(MinimapCluster) == "table" and MinimapCluster.IndicatorFrame or nil
+    ns.db.mailProbe = { t = time(), unread = unread and true or false, want = want and true or false, shown = g(f, "IsShown") and true or false,
+      visible = g(f, "IsVisible") and true or false, level = g(f, "GetFrameLevel"), strata = g(f, "GetFrameStrata"), left = g(f, "GetLeft"), top = g(f, "GetTop"),
+      alpha = g(f, "GetAlpha"), boxShown = g(c, "IsShown") and true or false, boxLevel = g(c, "GetFrameLevel"), boxStrata = g(c, "GetFrameStrata"),
+      mapLevel = g(Minimap, "GetFrameLevel"), mapStrata = g(Minimap, "GetFrameStrata"), mapLeft = g(Minimap, "GetLeft"), mapTop = g(Minimap, "GetTop"),
+      square = ns:ConfortOn("mmSquare") and true or false, name = g(f, "GetName") }
+  end
   local function sync()
     local f = mailFrame()
     if not (f and ns.db and type(HasNewMail) == "function") then return end
-    if HasNewMail() then kept = false return end -- (courrier non lu : le jeu s'en occupe)
+    raise(f)
+    if HasNewMail() then kept = false; probe(f, false, true) return end -- (courrier non lu : le jeu s'en occupe)
     local want = false
     if ns:ConfortOn("mailIconSales") and ns:ConfortOn("mailIconKeep") then
       local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)
       if ok and type(o) == "table" and (o.here or 0) > 0 then want = true end
       local okR, r = pcall(ns.MyInventory, ns)
-      if okR and type(r) == "table" and type(r.mail) == "table" and next(r.mail) then want = true end
+      if okR and type(r) == "table" and ((type(r.mail) == "table" and next(r.mail)) or (type(r.mailWait) == "table" and next(r.mailWait))) then want = true end
     end
-    if not (want or kept) then return end
+    if not (want or kept) then probe(f, false, false) return end
     kept = want
     pcall(f.SetShown, f, want)
     local c = type(MinimapCluster) == "table" and MinimapCluster.IndicatorFrame
     if type(c) == "table" and type(rawget(c, "Layout") or (getmetatable(c) and c.Layout)) == "function" then pcall(c.Layout, c) end
+    -- (une lettre que le jeu avait rendue transparente ou cachée avec son cadre : remontrée entière)
+    if want then
+      if type(c) == "table" and c.Show then pcall(c.Show, c) end
+      if f.SetAlpha then pcall(f.SetAlpha, f, 1) end
+    end
+    probe(f, want, false)
   end
   ns._MailIconSync = sync
   local w = CreateFrame("Frame")
