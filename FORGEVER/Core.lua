@@ -1126,7 +1126,11 @@ function ns:RefreshCharKey()
   return key
 end
 
-function ns:Opt(name) return self.opts and self.opts[name] end
+-- (Cohabitation.lua : une option laissée à un autre addon ne travaille plus, sa valeur reste gardée)
+function ns:Opt(name)
+  if ns.YieldedOpt and ns.YieldedOpt(name) then return false end
+  return self.opts and self.opts[name]
+end
 
 ---------------------------------------------------------------------------
 -- Profil (spé)

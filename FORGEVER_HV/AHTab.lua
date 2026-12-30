@@ -2225,7 +2225,7 @@ end
 
 -- Réglage « Onglet dans l'hôtel des ventes » : onglet et panneau cachés (ou remontrés) sans recharger
 function ns:UpdateAHTab()
-  local on = not (self.opts and self.opts.ahTab == false)
+  local on = not (self.opts and self.opts.ahTab == false) and not (ns.Yielded and ns.Yielded("ahTab"))
   if not tab then
     if on and (AuctionHouseFrame or AuctionFrame) then self:AttachAHTab() end
     return
@@ -2276,6 +2276,7 @@ end
 function ns:AttachAHTab()
   if self:UsageMode() == "guild" then return end
   if self.opts and self.opts.ahTab == false then return end
+  if ns.Yielded and ns.Yielded("ahTab") then return end -- (Cohabitation.lua)
   local parent = AuctionHouseFrame or AuctionFrame
   if not parent then return end
   if tab then return autoOpen() end

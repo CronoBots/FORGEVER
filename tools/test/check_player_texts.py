@@ -24,7 +24,9 @@ NAMES = re.compile(
 )
 # Chaînes Lua jamais affichées : nom d'un dossier d'addon (est-il chargé ? ancien dossier et ses modules) et motifs
 # de recherche (boutons de la minicarte, chemins des erreurs) ; sauvegarde de l'ancien journal des donjons (ImportJournal.lua)
-ALLOWED = re.compile(r"^(OneForAll|ForeverDungeonJournal(CharacterDB)?|WowForeverOptimizer(_\w+)?)$|^\^|%|\[")
+# (Cohabitation.lua : le nom exact d'un dossier d'addon, seul dans sa chaîne, sert à savoir s'il est chargé)
+ALLOWED = re.compile(r"^(OneForAll|ForeverDungeonJournal(CharacterDB)?|WowForeverOptimizer(_\w+)?"
+                     r"|Polestar|Questie|Auctionator|TradeSkillMaster|Baganator|RareScanner|WhatsTraining|HuntersFieldGuide|Syndicator)$|^\^|%|\[")
 LUA_TOKENS = re.compile(
     r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[(.*?)\]\2\]|\"((?:\\.|[^\"\\\n])*)\"|'((?:\\.|[^'\\\n])*)'",
     re.S,

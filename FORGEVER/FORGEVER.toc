@@ -98,6 +98,7 @@ Commun.lua
 Confort.lua
 Persos.lua
 ConfortBase.lua
+Cohabitation.lua
 ConfortBarre.lua
 ConsommablesData.lua
 ConfortBuffs.lua

@@ -125,7 +125,7 @@ ns._TokenQuestLines = tokenQuestLines -- (tests)
 
 -- Infobulles : sur un jeton, ce qu'il donne ; sur une pièce, le jeton qui la donne
 table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
-  if not (id and ns.opts and ns.opts.tooltip) then return end
+  if not (id and ns.opts and ns.opts.tooltip) or (ns.Yielded and ns.Yielded("tooltip")) then return end
   local pieces, token = ns.TokenPieces(id)
   if not pieces then return end
   if id == token then

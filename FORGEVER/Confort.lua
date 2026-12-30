@@ -210,6 +210,7 @@ end
 -- L'aide doit-elle travailler ? (option active, et son option mère aussi)
 function ns:ConfortOn(key)
   if ns._sheetAll and ns.SHEET_KEYS and ns.SHEET_KEYS[key] then return true end -- (fiche d'un objet : tout est montré)
+  if ns.Yielded and ns.Yielded(key) then return false end -- (Cohabitation.lua : un autre addon s'en occupe, au choix du joueur)
   local v = self:Confort(key)
   if not v or v == 0 or v == "off" then return false end
   local r = BY_KEY[key]
@@ -301,6 +302,8 @@ local function notify(changed)
   end
 end
 
+-- Un réglage vient de changer de sens sans changer de valeur (Cohabitation.lua) : événements et réactions relus
+function ns.ConfortRecheck() if started then sync(); notify() end end
 -- À faire hors combat : tout de suite, sinon à la fin du combat (une seule fois par nom)
 local waiting = {}
 local calm = CreateFrame("Frame")
@@ -446,6 +449,7 @@ function ns:ConfortStart()
   pcall(importOneForAll)
   pcall(importOneForAllChar)
   pcall(importWhatsTraining)
+  if ns.CohabStart then local ok, err = pcall(ns.CohabStart); if not ok then report(err) end end
   started = true
   sync()
   for _, w in ipairs(watchers) do

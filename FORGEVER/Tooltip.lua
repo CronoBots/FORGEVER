@@ -529,7 +529,7 @@ local function OnTooltipItem(tooltip)
   local id = tonumber(link:match("item:(%d+)"))
   local lines
   local short = isShort()
-  if ns.opts and ns.opts.tooltip then
+  if ns.opts and ns.opts.tooltip and not (ns.Yielded and ns.Yielded("tooltip")) then
     -- (gardées tant que la valeur des objets ne change pas : du butin ou des munitions dans les sacs ne les refont pas)
     if lineGen ~= ns.valGen or lineSets ~= ns._setGen then wipe(lineCache); lineGen, lineSets = ns.valGen, ns._setGen end
     local ck = short and "s" .. link or link
