@@ -72,6 +72,30 @@ WorldMapFrame.GetMapID = function() return 1461 end
 ns:SetConfort("bgHelperMap", false); H.draw()
 check("option coupée : rien sur la carte", not lab:IsShown())
 ns:SetConfort("bgHelperMap", true)
+-- (30/12/2026, capture d'Alterac) temps écartés sur la carte : jamais l'un sur l'autre, ni sur le point d'une autre base
+do
+  local W, HH, TW, TH, R = 1000, 660, 37, 17, 11
+  local pts = { { x = 0.40, y = 0.20 }, { x = 0.41, y = 0.21 }, { x = 0.40, y = 0.22 }, { x = 0.47, y = 0.21 }, { x = 0.46, y = 0.90 }, { x = 0.46, y = 0.905 }, { x = 0.80, y = 0.50 } }
+  local sp = ns.BGMapSpots(pts, W, HH, TW, TH, R)
+  local clash
+  for i = 1, #sp do
+    for j = i + 1, #sp do
+      if math.abs(sp[i][1] - sp[j][1]) < TW and math.abs(sp[i][2] - sp[j][2]) < TH then clash = i .. "-" .. j end
+    end
+    for j = 1, #pts do
+      if j ~= i and math.abs(sp[i][1] - pts[j].x * W) < (TW + 2 * R) / 2 and math.abs(sp[i][2] - pts[j].y * HH) < (TH + 2 * R) / 2 then clash = i .. " sur le point " .. j end
+    end
+  end
+  check("carte : sept temps serrés, aucun sur un autre ni sur un point voisin", #sp == #pts and not clash, clash)
+  check("… une base seule garde son temps juste dessous", sp[7][1] == 800 and sp[7][2] == 330 + R + TH / 2, sp[7][2])
+  local again = ns.BGMapSpots(pts, W, HH, TW, TH, R)
+  local same = true
+  for i = 1, #sp do same = same and sp[i][1] == again[i][1] and sp[i][2] == again[i][2] end
+  check("… mêmes places à chaque dessin", same)
+  check("… aucune base : rien", #ns.BGMapSpots({}, W, HH, TW, TH, R) == 0)
+end
+-- Cases de capture en haut de l'écran : plusieurs lignes, jamais plus de quatre de front
+check("cases : quatre étroites par ligne, deux larges, une au moins", ns.BGChipsPerRow(110) == 4 and ns.BGChipsPerRow(180) == 4 and ns.BGChipsPerRow(300) == 2 and ns.BGChipsPerRow(245) == 3 and ns.BGChipsPerRow(900) == 1 and ns.BGChipsPerRow(nil) == 4)
 NOW = NOW + 20; H.draw()
 check("le temps descend", text():find("0:40", 1, true) ~= nil, text())
 -- Défendue : revenue à l'état d'avant

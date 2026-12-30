@@ -662,6 +662,42 @@ end
 -- Temps sous les points de capture, sur la carte du monde et sur la carte de zone (Maj + M) : demandé le 19/12/2026
 -- (« un timer sous les points de capture pour suivre la prise, la reprise »). Rien qu'un texte posé sur la carte.
 local onMap = {} -- [carte] = { holder, labels = {} }
+-- Où poser chaque temps (30/12/2026, capture d'Alterac : « 3:53 » sur « 2:44 », deux temps l'un sur l'autre au donjon
+-- Loup-de-givre) : sous son point si la place est libre, sinon à droite, à gauche, au-dessus, puis plus bas. Jamais sur
+-- un autre temps, ni sur le point d'une autre base. pts : { { x, y } } de 0 à 1 ; rend { { cx, cy } } en points de la
+-- carte, depuis son coin haut gauche (cy vers le bas), dans le même ordre. tw, th : taille d'un temps ; r : demi-icône.
+function ns.BGMapSpots(pts, w, h, tw, th, r)
+  local out, boxes, order = {}, {}, {}
+  for i, p in ipairs(pts) do
+    order[i] = i
+    boxes[#boxes + 1] = { p.x * w, p.y * h, r * 2, r * 2, i } -- (les points eux-mêmes : à ne pas couvrir)
+  end
+  table.sort(order, function(a, b)
+    if pts[a].y ~= pts[b].y then return pts[a].y < pts[b].y end
+    if pts[a].x ~= pts[b].x then return pts[a].x < pts[b].x end
+    return a < b
+  end)
+  local function free(cx, cy, me)
+    for _, b in ipairs(boxes) do
+      if b[5] ~= me and math.abs(cx - b[1]) < (tw + b[3]) / 2 and math.abs(cy - b[2]) < (th + b[4]) / 2 then return false end
+    end
+    return true
+  end
+  for _, i in ipairs(order) do
+    local px, py = pts[i].x * w, pts[i].y * h
+    local tries = { { 0, r + th / 2 }, { r + tw / 2 + 1, 0 }, { -(r + tw / 2 + 1), 0 }, { 0, -(r + th / 2) },
+      { r + tw / 2 + 1, r + th / 2 }, { -(r + tw / 2 + 1), r + th / 2 } }
+    for k = 2, 6 do tries[#tries + 1] = { 0, r + th / 2 + (k - 1) * th } end
+    local cx, cy
+    for _, o in ipairs(tries) do
+      if free(px + o[1], py + o[2], i) then cx, cy = px + o[1], py + o[2] break end
+    end
+    if not cx then cx, cy = px, py + r + th / 2 end
+    out[i] = { cx, cy }
+    boxes[#boxes + 1] = { cx, cy, tw, th, 0 }
+  end
+  return out
+end
 local function mapTimers(t)
   for _, name in ipairs({ "WorldMapFrame", "BattlefieldMapFrame" }) do
     local f = _G[name]
@@ -677,21 +713,26 @@ local function mapTimers(t)
           m.holder:SetAllPoints(canvas); m.holder:SetFrameStrata("HIGH")
           onMap[name] = m
         end
-        local i = 0
-        for _, n in pairs(game.nodes) do
-          if n.ends and n.x and n.y and n.ends - t > -1 then
-            i = i + 1
-            local l = m.labels[i]
-            if not l then l = m.holder:CreateFontString(nil, "OVERLAY"); m.labels[i] = l end
-            -- (taille faite pour la carte : la même place sur la grande carte et sur la petite)
-            l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, math.floor(w * 0.02)), "OUTLINE")
-            local left = n.ends - t
-            l:SetText(clock(left))
-            local c = sideColor(n.side)
-            l:SetTextColor(c[1], c[2], c[3])
-            l:ClearAllPoints(); l:SetPoint("TOP", m.holder, "TOPLEFT", n.x * w, -n.y * h - w * 0.022)
-            l:Show()
-          end
+        -- (taille faite pour la carte : la même place sur la grande carte et sur la petite ; plus petite qu'avant, les
+        -- temps se lisaient mal les uns sur les autres)
+        local fs = math.max(8, math.floor(w * 0.015))
+        local list = {}
+        for key, n in pairs(game.nodes) do
+          if n.ends and n.x and n.y and n.ends - t > -1 then list[#list + 1] = { x = n.x, y = n.y, n = n, key = tostring(key) } end
+        end
+        -- (toujours dans le même ordre : un temps ne change pas de place d'une seconde à l'autre)
+        table.sort(list, function(a, b) if a.y ~= b.y then return a.y < b.y end if a.x ~= b.x then return a.x < b.x end return a.key < b.key end)
+        local spots = ns.BGMapSpots(list, w, h, fs * 2.5, fs * 1.15, w * 0.011)
+        for i, x in ipairs(list) do
+          local n = x.n
+          local l = m.labels[i]
+          if not l then l = m.holder:CreateFontString(nil, "OVERLAY"); m.labels[i] = l end
+          l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", fs, "OUTLINE")
+          l:SetText(clock(n.ends - t))
+          local c = sideColor(n.side)
+          l:SetTextColor(c[1], c[2], c[3])
+          l:ClearAllPoints(); l:SetPoint("CENTER", m.holder, "TOPLEFT", spots[i][1], -spots[i][2])
+          l:Show()
         end
       end
     end
@@ -769,6 +810,14 @@ local function overlayRows(list)
     elseif x.k == "flag" then rows[#rows + 1] = { x[1], x[2], WHITE, x[3] } end
   end
   if eta then table.insert(rows, 1, { eta.brief, "", eta[3], WHITE, status = true }) end
+  -- (la base qui tombe le plus tôt d'abord ; à égalité, l'ordre du jeu)
+  local order = {}
+  for i, x in ipairs(bases) do order[x] = i end
+  table.sort(bases, function(a, b)
+    local ea, eb = num(a.ends) or math.huge, num(b.ends) or math.huge
+    if ea ~= eb then return ea < eb end
+    return order[a] < order[b]
+  end)
   return rows, bases
 end
 local function myRows(list)
@@ -910,6 +959,12 @@ local function chip(i)
   return b
 end
 -- Remplit les cases et rend leur largeur (la même pour toutes)
+-- Cases par ligne : ce qui tient dans ROW_W, quatre au plus, une au moins
+local ROW_W, ROW_MAX = 760, 4
+function ns.BGChipsPerRow(cw)
+  cw = num(cw) and cw > 0 and cw or CHIP_W
+  return math.max(1, math.min(ROW_MAX, math.floor((ROW_W + GAP) / (cw + GAP))))
+end
 local function fillChips(bases, bars)
   local w = CHIP_W
   for i, x in ipairs(bases) do
@@ -1154,14 +1209,22 @@ local function drawOverlay(list)
   -- (place des secondes toujours gardée sous les icônes : la ligne ne saute pas quand une base est attaquée)
   local y = -(#icons > 0 and math.max(under, 16) or under)
   if #bases > 0 then
-    local at, tall = -(#bases * (cw + GAP) - GAP) / 2, false
+    -- (30/12/2026, capture d'Alterac : cinq tours attaquées sur une seule ligne, d'un bord de l'écran à l'autre, par-dessus
+    -- le portrait et les améliorations) plusieurs lignes centrées, jamais plus larges que ROW_W
+    local per = ns.BGChipsPerRow(cw)
+    local tall = false
+    for i = 1, #bases do tall = tall or bases[i].allies end
+    local step = CHIP_H + (tall and 22 or 8)
     for i = 1, #bases do
       local b = ov.cells[i]
-      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at + (i - 1) * (cw + GAP), y - 2)
+      local line, col = math.floor((i - 1) / per), (i - 1) % per
+      local n = math.min(per, #bases - line * per) -- (cases de cette ligne : la dernière, plus courte, reste centrée)
+      local at = -(n * (cw + GAP) - GAP) / 2
+      b:SetWidth(cw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", ov, "TOP", at + col * (cw + GAP), y - 2 - line * step)
       b.bar:SetWidth(math.max(1, cw * b.part)); b:Show()
-      tall = tall or bases[i].allies
+      b.line = line
     end
-    y = y - 2 - CHIP_H - (tall and 22 or 8)
+    y = y - 2 - math.ceil(#bases / per) * step
   end
   if ranks and not placeTeams(logos, y) then y = y - ICON - 2 end
   -- La fin, dans la couleur du camp qui gagne, seulement quand elle est sûre
