@@ -119,6 +119,32 @@ local function place(f)
       elseif not inside then host = c end
     end
   end
+  -- (31/12/2026, captures : la barre n'est toujours pas dans la bande) relevé des barres de suivi du jeu, lu dans la
+  -- sauvegarde pour la caler sur leurs vraies places ; rien n'est montré au joueur
+  if ns.db then
+    local pr = { ui = { num(UIParent:GetWidth()) or 0, num(UIParent:GetHeight()) or 0 }, zone = (IsInInstance and select(2, IsInInstance())) or "" }
+    for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "StatusTrackingBarManager", "MainMenuBar", "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do
+      local c = _G[name]
+      if type(c) == "table" and c.GetRect then
+        local ok, l, bt, w, h = pcall(c.GetRect, c)
+        local e = { shown = c.IsShown and c:IsShown() and true or false, rect = ok and { num(l) or -1, num(bt) or -1, num(w) or -1, num(h) or -1 } or false,
+          scale = c.GetEffectiveScale and num(c:GetEffectiveScale()) or -1, strata = c.GetFrameStrata and c:GetFrameStrata() or "", level = c.GetFrameLevel and num(c:GetFrameLevel()) or -1,
+          idx = tostring(rawget(c, "shownBarIndex")), bars = {} }
+        local bars = rawget(c, "bars")
+        if type(bars) == "table" then
+          for k, bar in pairs(bars) do
+            if type(bar) == "table" and bar.IsShown then
+              local okB, bl, bb, bw, bh = pcall(bar.GetRect, bar)
+              e.bars[#e.bars + 1] = { k = tostring(k), shown = bar:IsShown() and true or false, rect = okB and { num(bl) or -1, num(bb) or -1, num(bw) or -1, num(bh) or -1 } or false }
+            end
+          end
+        end
+        pr[name] = e
+      end
+    end
+    ns.db.rankBarProbe = ns.db.rankBarProbe or {}
+    ns.db.rankBarProbe[pr.zone == "pvp" and "bg" or "world"] = pr
+  end
   local hw = host and num(host:GetWidth())
   f:SetSize(hw and hw > 100 and hw or W, H)
   f.host = host or false
