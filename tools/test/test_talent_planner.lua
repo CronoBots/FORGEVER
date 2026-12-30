@@ -196,6 +196,69 @@ do
   ns.TalentMineByCode = function() return nil end
   FireEvent("PLAYER_LEVEL_UP", 15); RunTimers(); check("arbre du jeu illisible : rien", #said == 1)
   ns:SetConfort("talentPlanNext", false); ns.Notice = oldNotice
+  -- Talent à prendre (30/12/2026) : sans plan, le build suivi ; un seul calcul pour la page et pour le mot à l'écran
+  do
+    local realPlanNext = ns.TalentPlanNext
+    ns.TalentPlanNext = function() return nil end -- (sans plan : le build suivi)
+    local e1 = { tab = 1, index = 1, name = "Premier", tier = 1, column = 1, rank = 1, max = 2 }
+    local e2 = { tab = 1, index = 2, name = "Second", tier = 1, column = 2, rank = 0, max = 1 }
+    local T = { { tab = 1, name = "Arbre", spent = 1, talents = { e1, e2 } } }
+    local seq = { { e = e1, t = T[1], rank = 1 }, { e = e1, t = T[1], rank = 2 }, { e = e2, t = T[1], rank = 1 } }
+    local cur = { key = "essai", name = "Essai" }
+    local adv = ns:NextTalentAdvice(T, cur, seq, 3)
+    check("build suivi : le premier rang qui manque, avec son arbre", adv and adv.name == "Premier" and adv.tree == "Arbre" and adv.build == cur and not adv.plan, adv and adv.name)
+    e1.rank = 2
+    adv = ns:NextTalentAdvice(T, cur, seq, 3)
+    check("rang pris : le talent suivant du build", adv and adv.name == "Second", adv and adv.name)
+    check("pas plus loin que tes points : rien au-delà du budget", ns:NextTalentAdvice(T, cur, seq, 2) == nil)
+    T[1].spent = 3
+    check("aucun point à placer : rien", ns:NextTalentAdvice(T, cur, seq, 3) == nil)
+    adv = ns:NextTalentAdvice(T, cur, seq, 3, true)
+    check("point tout juste gagné : conseillé sans attendre les compteurs du jeu", adv and adv.name == "Second")
+    T[1].spent = 1
+    ns.TalentPlanNext = realPlanNext
+    ns.TalentMineByCode = function() return {} end
+    adv = ns:NextTalentAdvice(T, cur, seq, 3)
+    check("ton plan passe devant le build", adv and adv.plan == true and adv.name == (a.name or a.en), adv and adv.name)
+    ns.TalentPlanNext = function() return nil end
+    check("arbres illisibles, sans plan : rien, sans erreur", ns:NextTalentAdvice({}, nil, nil, 3) == nil)
+    -- Le mot à l'écran : à chaque point gagné, une seule fois, jamais en combat
+    local words, realAdvice, realCombat = {}, ns.NextTalentAdvice, InCombatLockdown
+    ns.Notice = function(m) if tostring(m):find("^Talent") then words[#words + 1] = tostring(m) end end -- (les autres mots du niveau : pas ici)
+    ns.NextTalentAdvice = function(_, _, _, _, _, gained) return gained and { name = "Second", tree = "Arbre", build = cur } or nil end
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("option coupée : pas un mot", #words == 0, words[1])
+    ns:SetConfort("talentPlanNext", true)
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("point gagné : « Talent à prendre », le talent et son arbre", #words == 1 and words[1] == "Talent à prendre : Second (Arbre).", words[1])
+    FireEvent("CHARACTER_POINTS_CHANGED", -1); RunTimers()
+    check("point placé : pas de mot", #words == 1)
+    FireEvent("PLAYER_LEVEL_UP", 20); FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("niveau gagné, deux événements : un seul mot", #words == 2, #words)
+    InCombatLockdown = function() return true end
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("en combat : rien, le mot attend", #words == 2 and ns._TalentAdviceWaiting() == true)
+    FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+    check("toujours en combat à la fin annoncée : il attend encore", #words == 2 and ns._TalentAdviceWaiting() == true)
+    InCombatLockdown = function() return false end
+    FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+    check("combat fini : le mot arrive", #words == 3 and ns._TalentAdviceWaiting() == false, #words)
+    FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+    check("fin d'un autre combat : rien de plus", #words == 3)
+    ns.NextTalentAdvice = function() return nil end
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("plan et build finis : pas de mot", #words == 3)
+    ns.NextTalentAdvice = function() error("arbre cassé") end
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("calcul en erreur : pas de mot, pas d'erreur", #words == 3)
+    ns.LANG = "en"
+    ns.NextTalentAdvice = function() return { name = "Second", tree = "Tree", build = cur } end
+    FireEvent("CHARACTER_POINTS_CHANGED", 1); RunTimers()
+    check("en anglais : « Talent to take »", words[4] == "Talent to take: Second (Tree).", words[4])
+    ns.LANG = "fr"
+    ns:SetConfort("talentPlanNext", false)
+    ns.NextTalentAdvice, InCombatLockdown, ns.Notice, ns.TalentPlanNext, ns.TalentMineByCode = realAdvice, realCombat, oldNotice, realPlanNext, oldMine
+  end
   -- La page « Mes talents » : ton plan passe devant le build suivi, tant qu'il te reste des points à placer
   local realT = ns.TalentTrees
   ns.TalentTrees = function() return { { tab = 1, name = "Arbre", spent = 0, talents = { { tab = 1, index = 1, name = "x", tier = 1, column = 1, rank = 0, max = 1 } } } } end

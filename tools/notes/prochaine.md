@@ -3,3 +3,4 @@
 ## 3.15.2
 ### Nouveautés
 - **FORGEVER a sa page web.** Captures, fonctions, installation et réponses aux questions, en français et en anglais : cronobots.github.io/FORGEVER
+- **Talent à prendre.** À chaque point de talent gagné, un mot discret te dit lequel prendre d'après ton plan ou le build que tu suis. Il attend la fin du combat. À allumer dans Réglages › Ta classe. <!-- option: talentPlanNext -->

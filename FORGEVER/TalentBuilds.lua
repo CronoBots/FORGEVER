@@ -326,6 +326,41 @@ function ns:FollowedBuild(builds, trees, chosenKey)
   return best or builds[1], bestPct or 0
 end
 
+-- Talent à prendre maintenant (30/12/2026) : le prochain point de ton plan s'il en reste, sinon celui du build suivi.
+-- Un seul calcul, pour la page « Mes talents » (HubPerso.lua) et pour le mot à l'écran à chaque point gagné
+-- (HubConfort.lua). Rend { name, tree, plan = true } ou { name, tree, build }, ou nil : aucun point à placer, plan et
+-- build finis, arbres illisibles. « cur », « seq » et « budget » : ceux que la page a déjà calculés. « gained » : un
+-- point vient d'arriver, le jeu n'a peut-être pas encore mis ses compteurs à jour : on ne recompte pas les points libres.
+function ns:NextTalentAdvice(trees, cur, seq, budget, gained)
+  trees = trees or self:TalentTrees()
+  if type(trees) ~= "table" then trees = {} end
+  budget = budget or self:TalentBudget()
+  if not gained then
+    local spent = 0
+    for _, t in ipairs(trees) do spent = spent + (t.spent or 0) end
+    if budget - spent <= 0 then return nil end
+  end
+  if ns.TalentPlanNext then
+    local okC, _, token = pcall(UnitClass, "player")
+    if okC and ns.isStr(token) then
+      local e, _, tree = ns.TalentPlanNext(token)
+      if e then return { name = e.name or e.en, tree = tree or "", plan = true } end
+    end
+  end
+  if #trees == 0 then return nil end
+  if not cur then
+    local builds = self:ClassBuilds(trees)
+    cur = #builds > 0 and (self:FollowedBuild(builds, trees, self:ChosenBuildKey()) or builds[1]) or nil
+    seq = nil
+  end
+  if not cur then return nil end
+  seq = seq or self:BuildSequence(cur, trees)
+  for i = 1, math.min(#seq, budget) do
+    local st = seq[i]
+    if st.e.rank < st.rank then return { name = st.e.name, tree = st.t.name, build = cur } end
+  end
+end
+
 -- Plan qui ne tient plus dans tes points (talents changés depuis, ancien build) : remis sur tes talents appris,
 -- avec le build conseillé qui leur correspond (s'il tient dans tes points), sinon tes talents tels quels.
 -- Renvoie true quand le plan a été remis.

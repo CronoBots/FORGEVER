@@ -2224,19 +2224,12 @@ PAGE_FUNCS.talents = function()
   for i, t in ipairs(trees) do spent = spent + (t.spent or 0); per[i] = t.spent or 0 end
   local free = math.max(0, budget - spent)
   local nextTxt = ""
-  -- (24/12/2026) ton propre plan passe devant le build suivi
-  local mineNext, _, mineTree
-  if free > 0 and ns.TalentPlanNext then
-    local okC, _, token = pcall(UnitClass, "player")
-    if okC and ns.isStr(token) then mineNext, _, mineTree = ns.TalentPlanNext(token) end
-  end
-  if mineNext then
-    nextTxt = string.format(ns.Tr(" Prochain point de ton plan : %s (%s)."), mineNext.name or mineNext.en, mineTree or "")
-  elseif free > 0 and cur then
-    for i = 1, math.min(#seq, budget) do
-      local st = seq[i]
-      if st.e.rank < st.rank then nextTxt = string.format(" Prochain point conseillé : %s (%s).", st.e.name, st.t.name); break end
-    end
+  -- (24/12/2026) ton propre plan passe devant le build suivi ; même calcul que le mot à l'écran (ns:NextTalentAdvice)
+  local adv = free > 0 and ns:NextTalentAdvice(trees, cur, seq, budget) or nil
+  if adv and adv.plan then
+    nextTxt = string.format(ns.Tr(" Prochain point de ton plan : %s (%s)."), adv.name, adv.tree)
+  elseif adv then
+    nextTxt = string.format(" Prochain point conseillé : %s (%s).", adv.name, adv.tree)
   end
   local lvl = UnitLevel("player") or 60
   if budget == 0 and spent == 0 and lvl < 10 then

@@ -3,3 +3,4 @@
 ## 3.15.2
 ### New
 - **FORGEVER has its web page.** Screenshots, features, install steps and answers to common questions, in English and French: cronobots.github.io/FORGEVER
+- **Talent to take.** Each time you gain a talent point, a discreet word tells you which one to take, from your plan or the build you follow. It waits for the end of combat. Turn it on in Settings › Your class. <!-- option: talentPlanNext -->

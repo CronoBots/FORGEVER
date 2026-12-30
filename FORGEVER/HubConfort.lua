@@ -189,20 +189,40 @@ ns.ConfortDefine("general", "Messages", {
 }, 30)
 ns.ConfortDefine("classe", "Spé", {
   { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
-  { key = "talentPlanNext", label = "Prochain point de ton plan", desc = "À chaque niveau, un mot à l'écran te rappelle le talent suivant de ton plan de talents.", def = false },
+  { key = "talentPlanNext", label = "Talent à prendre", desc = "À chaque point de talent gagné, un mot à l'écran dit quel talent prendre : celui de ton plan, sinon celui du build que tu suis. Jamais en combat.", def = false },
 })
--- Prochain point de ton plan de talents (TalentPlans.lua, 24/12/2026) : un mot à l'écran à chaque niveau, coupé d'office ;
--- rien dans la discussion, rien d'appris à ta place
-ns.ConfortEvent("talentPlanNext", { "PLAYER_LEVEL_UP" }, function(_, level)
-  if not (ns.isNum(level) and level >= 10) then return end
-  C_Timer.After(2, function()
-    if not ns:ConfortOn("talentPlanNext") then return end
-    local ok, _, token = pcall(UnitClass, "player")
-    if not ok or not ns.isStr(token) then return end
-    local e, _, tree = ns.TalentPlanNext(token)
-    if e then ns.Notice(string.format(ns.Tr("Ton plan de talents : %s (%s)."), e.name or e.en, tree or "")) end
+-- Talent à prendre (24/12/2026 : ton plan, à chaque niveau ; 30/12/2026 : aussi le build suivi, à chaque point gagné) :
+-- un mot à l'écran, coupé d'office ; rien dans la discussion, rien d'appris à ta place. Jamais en combat : le mot
+-- attend la fin. Le calcul est celui de la page « Mes talents » (ns:NextTalentAdvice, TalentBuilds.lua).
+do
+  local waiting, soon = false, false
+  local function say()
+    soon = false
+    if not ns:ConfortOn("talentPlanNext") then waiting = false; return end
+    if InCombatLockdown and InCombatLockdown() then waiting = true; return end
+    waiting = false
+    local ok, adv = pcall(ns.NextTalentAdvice, ns, nil, nil, nil, nil, true)
+    if not ok or type(adv) ~= "table" then return end
+    if adv.plan then
+      ns.Notice(string.format(ns.Tr("Ton plan de talents : %s (%s)."), adv.name, adv.tree))
+    else
+      ns.Notice(string.format(ns.FrEn("Talent à prendre : %s (%s).", "Talent to take: %s (%s)."), adv.name, adv.tree))
+    end
+  end
+  ns._TalentAdviceWaiting = function() return waiting end -- (tests)
+  ns.ConfortEvent("talentPlanNext", { "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_REGEN_ENABLED" }, function(event, n)
+    if event == "PLAYER_REGEN_ENABLED" then
+      if waiting and not soon then soon = true; C_Timer.After(1, say) end
+      return
+    end
+    -- (niveau 10 : premier point ; CHARACTER_POINTS_CHANGED : nombre de points gagnés, négatif quand on en place un)
+    if event == "PLAYER_LEVEL_UP" and not (ns.isNum(n) and n >= 10) then return end
+    if event == "CHARACTER_POINTS_CHANGED" and not (ns.isNum(n) and n > 0) then return end
+    if soon then return end -- (les deux événements arrivent ensemble à un niveau : un seul mot)
+    soon = true
+    C_Timer.After(2, say)
   end)
-end)
+end
 -- Nouveautés de la version : coupées au départ, chacun allume ce qu'il veut (demandé le 12/12/2026 : « désactiver par
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",

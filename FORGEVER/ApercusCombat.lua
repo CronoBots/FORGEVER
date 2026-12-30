@@ -403,9 +403,9 @@ P("specMessages", function()
     white(L("« Précision »", "\"Marksmanship\"")) },
     caption = L("Avec la façon d'en choisir une autre, si tu joues cet arbre autrement.", "With how to pick another one, if you play this tree another way.") }
 end)
--- HubConfort.lua : « Ton plan de talents : <talent> (<arbre>). »
+-- HubConfort.lua : « Talent à prendre : <talent> (<arbre>). » (« Ton plan de talents : … » si tu as un plan)
 P("talentPlanNext", function()
-  return { kind = "msg", lines = { white(L("Ton plan de talents :", "Your talent plan:")), white(L("Visée (Précision).", "Aimed Shot (Marksmanship).")) } }
+  return { kind = "msg", lines = { white(L("Talent à prendre :", "Talent to take:")), white(L("Visée (Précision).", "Aimed Shot (Marksmanship).")) } }
 end)
 -- HubAccueil.lua, classCells : quatre cases au plus (titre, valeur) ; ici celles d'un chasseur
 P("homeClass", function()
