@@ -11,12 +11,15 @@ local D = ns.LIEUX
 local TEXTURE = "Interface\\AddOns\\FORGEVER\\Media\\fleche"
 local SIZES = { { "s", "Petite" }, { "m", "Moyenne" }, { "l", "Grande" } }
 local PIXELS = { s = 42, m = 56, l = 74 }
+local ALPHAS = { { "100", "Opaque" }, { "80", "80 %" }, { "60", "60 %" }, { "40", "40 %" } }
 
 ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
-    def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
+    def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" }, { key = "arrowAlpha", kind = "choice", options = ALPHAS, def = "100" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
   { key = "arrowPath", parent = "arrow", label = "Chemin tracé sur la carte", desc = "Des points sur la carte du monde, de toi à ta destination : à pied en contournant le relief, puis les vols et les bateaux en bleu.", def = true },
+  { key = "arrowSound", parent = "arrow", label = "Son à l'arrivée", desc = "Un son discret quand tu arrives à destination.", def = true },
+  { key = "arrowLock", parent = "arrow", label = "Verrouiller la flèche", desc = "Elle ne se déplace plus à la souris. Sous la souris, elle redevient toujours opaque.", def = false },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
 }, 45)
 
@@ -259,7 +262,8 @@ end
 ---------------------------------------------------------------------------
 local win, target, leg, plan -- destination ; étape en cours { n, w, text, last } ; trajet complet (infobulle)
 local closing, lastD, lastT, textAt, muted = nil, nil, 0, 0, nil
-local arrivedAt -- (le repère où l'arrivée a déjà été annoncée au trajet)
+local arrivedAt -- (la destination où l'arrivée a déjà été annoncée : son, arrêt suivant)
+local lost -- (destination connue, mais aucun chemin d'ici : la flèche dit quelle zone rejoindre)
 local refresh
 
 local function metres(d)
@@ -291,7 +295,7 @@ local function build_window()
   local f = CreateFrame("Frame", "FORGEVERFleche", UIParent)
   f:SetSize(120, 110); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStart", function(self) if not ns:ConfortOn("arrowLock") then self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
@@ -331,7 +335,7 @@ local function build_window()
     end
     T:AddLine(target.name, 1, 1, 1)
     if ns.Stops then ns.Stops.tip(T) end
-    ns.TrAdd(T, "Glisser : déplacer", 0.7, 0.72, 0.78)
+    if not ns:ConfortOn("arrowLock") then ns.TrAdd(T, "Glisser : déplacer", 0.7, 0.72, 0.78) end
     ns.TrAdd(T, "Clic droit : ne plus suivre", 0.7, 0.72, 0.78)
     T:Show()
   end)
@@ -382,10 +386,21 @@ local function paint(angle)
   local k = 1 - math.min(1, math.abs(angle) / math.pi)
   win.tex:SetVertexColor(0.62 + (a[1] - 0.62) * k, 0.64 + (a[2] - 0.64) * k, 0.68 + (a[3] - 0.68) * k)
 end
+-- Opacité choisie ; sous la souris, toujours opaque ; en combat, discrète
+local function alpha()
+  if win.IsMouseOver and ask(win.IsMouseOver, win) == true then return 1 end
+  local a = (tonumber(ns:Confort("arrowAlpha")) or 100) / 100
+  return combat() and math.min(a, 0.45) or a
+end
 local function step(_, elapsed)
+  if lost then
+    win:SetAlpha(alpha())
+    if now() - lost > 5 then refresh(true) end -- (tu as peut-être rejoint un endroit d'où l'on sait y aller)
+    return
+  end
   local c, n, w = me()
   if not c or not leg or c ~= leg.c then if win then win:SetAlpha(0) end return end
-  win:SetAlpha(combat() and 0.45 or 1)
+  win:SetAlpha(alpha())
   local dn, dw = leg.n - n, leg.w - w
   local d, t = math.sqrt(dn * dn + dw * dw), now()
   local here = d < (leg.last and 12 or 25)
@@ -413,11 +428,12 @@ local function step(_, elapsed)
   win.dist:SetTextColor(1, 1, 1); win.name:SetTextColor(1, 0.82, 0); win.step:SetTextColor(0.8, 0.83, 0.88)
   if here and (leg.last or leg.text) then ns.SetShownText(win.dist, ns.FrEn("Tu y es", "You are there"))
   else ns.SetShownText(win.dist, metres(d) .. (closing and closing > 2 and (" · " .. clock(d / closing)) or "")) end
-  if not here then arrivedAt = nil end
-  -- Arrivé à ton repère : s'il reste des arrêts, le trajet passe au suivant (FlecheArrets.lua)
-  if here and leg.last and target and target.key:sub(1, 1) == "w" and arrivedAt ~= target.key and ns.Stops then
+  if arrivedAt and d > 40 then arrivedAt = nil end -- (reparti : la prochaine arrivée sonnera de nouveau)
+  -- Arrivé : un son discret, une fois ; s'il reste des arrêts, le trajet passe au suivant (FlecheArrets.lua)
+  if here and leg.last and target and arrivedAt ~= target.key then
     arrivedAt = target.key
-    if ns.Stops.arrived() then return end
+    if ns:ConfortOn("arrowSound") and PlaySound and SOUNDKIT and SOUNDKIT.MAP_PING then pcall(PlaySound, SOUNDKIT.MAP_PING) end
+    if target.key:sub(1, 1) == "w" and ns.Stops and ns.Stops.arrived() then return end
   end
   -- Étape atteinte, ou trajet plus très jeune : on le refait
   if (here and not leg.last and t - leg.t > 3) or t - leg.t > 15 then refresh(true) end
@@ -473,7 +489,23 @@ function refresh(again)
       walk(leg)
     end
   end
-  if not leg then plan = nil; if win then win:Hide() end return end
+  lost = nil
+  if not leg then
+    plan = nil
+    -- Destination connue mais aucun chemin d'ici (un autre continent, sans trajet) : la flèche reste, sans pointe, et
+    -- dit quelle zone rejoindre, au lieu de disparaître
+    local zone = t and mapName(zoneOf(t.map) or t.map)
+    if not zone then if win then win:Hide() end return end
+    win = win or build_window()
+    lost = now()
+    win.tex:Hide()
+    win.dist:SetTextColor(0.75, 0.77, 0.82); win.name:SetTextColor(1, 0.82, 0)
+    ns.SetShownText(win.dist, ns.FrEn("Rejoins " .. zone, "Head to " .. zone))
+    ns.SetShownText(win.name, t.name)
+    ns.SetShownText(win.step, "")
+    win:Show()
+    return
+  end
   if old and (old.n ~= leg.n or old.w ~= leg.w) then closing, lastD = nil, nil end
   win = win or build_window()
   local size = PIXELS[ns:Confort("arrowSize")] or PIXELS.m
@@ -500,9 +532,9 @@ ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "Q
   "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }, function(event)
   if event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_CONTROL_LOST" then later(0.5) else later() end
 end)
-ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize" }, function() leg = nil; setup() end)
+ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize", "arrowAlpha" }, function() leg = nil; setup() end)
 
 -- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
 function ns.ArrowTrip() return target, leg, plan end
 ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres, questPlace = questPlace,
-  get = function() return win, target, leg, plan end, forget = function() points = nil end } -- (tests)
+  get = function() return win, target, leg, plan, lost end, forget = function() points = nil end } -- (tests)

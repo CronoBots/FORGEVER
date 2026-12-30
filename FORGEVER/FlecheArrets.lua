@@ -192,12 +192,11 @@ local function sync()
   end
   if changed then changed() end
 end
--- La flèche dit « Tu y es » : s'il reste des arrêts, au suivant (un son discret le signale)
+-- La flèche dit « Tu y es » : s'il reste des arrêts, au suivant (le son d'arrivée vient de la flèche)
 function S.arrived()
   if not on() or S.paused() or #list() < 2 then return false end
   local map, x, y = gameWay()
   if not (map and same(list()[1], map, x, y)) then return false end
-  if PlaySound and SOUNDKIT and SOUNDKIT.MAP_PING then pcall(PlaySound, SOUNDKIT.MAP_PING) end
   return S.next()
 end
 -- Maj + clic sur « M'y emmener » (ns.GoTo) : un arrêt de plus, la destination en cours ne change pas
