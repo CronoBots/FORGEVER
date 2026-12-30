@@ -437,12 +437,6 @@ P("bgLive", function()
     { label = L("En file : Bassin d'Arathi", "In queue: Arathi Basin"), value = 0.54, color = { 1, 0.82, 0 }, right = "2:10  " .. soft("/ 4 min") } },
     caption = L("En partie : la durée, et ce que tu as déjà gagné.", "During the game: its length, and what you have already earned.") }
 end)
--- BarreRang.lua : la barre des points de rang, « Rang 12 · Général — 1300 / 2650 », et le survol
-P("pvpRankBar", function()
-  return { kind = "bar", bars = {
-    { label = L("Rang 12 · Général", "Rank 12 · General"), value = 0.49, color = { 0.86, 0.42, 0.1 }, right = "1300 / 2650" } },
-    caption = L("Au survol : encore 14 victoires, ou 9 pendant l'appel aux armes.", "On hover: 14 more wins, or 9 during the call to arms.") }
-end)
 -- Parties.lua, honorCapCheck : « Honneur presque au plafond : x / y. Dépense-le, sinon ce que tu gagnes sera perdu. »
 P("honorCap", function()
   return { kind = "msg", lines = {
