@@ -408,6 +408,8 @@ do
   end
   local T = ns._BGOverlay().teams
   check("rang moyen de chaque camp, rien d'autre", T.Horde and T.Horde:IsShown() and T.Alliance:IsShown() and T.Horde.t:GetText():find("^%d+%.%d$") ~= nil and rawget(T.Horde, "icons") == nil, T.Horde and T.Horde.t:GetText())
+  -- (30/12/2026, Alterac : « les rangs apparaissent vides ») pas de logo du jeu : le nôtre devant chaque rang
+  check("sans logo du jeu : l'emblème du camp devant le rang", T.Horde.logo:IsShown() and T.Alliance.logo:IsShown())
   do -- à côté des logos quand le jeu les montre
     local at, la, lh = {}, CreateFrame("Frame"), CreateFrame("Frame")
     for _, side in ipairs({ "Alliance", "Horde" }) do local sp = T[side].SetPoint; T[side].SetPoint = function(self, a, r, b, x, y) at[side] = { a, r, b }; return sp(self, a, r, b, x, y) end end
@@ -415,8 +417,10 @@ do
     top.GetBottom = function() return 700 end; top.GetEffectiveScale = function() return 1 end; top.GetChildren = function() end; top.GetRegions = function() end
     top.widgetFrames = { { LeftBar = { Icon = la }, RightBar = { Icon = lh } } }
     H.draw()
+    check("logos du jeu là : le nôtre n'est pas redit", not T.Horde.logo:IsShown() and not T.Alliance.logo:IsShown())
     check("à gauche du logo Alliance, à droite du logo Horde", at.Alliance[1] == "RIGHT" and at.Alliance[2] == la and at.Alliance[3] == "LEFT" and at.Horde[1] == "LEFT" and at.Horde[2] == lh and at.Horde[3] == "RIGHT")
     UIWidgetTopCenterContainerFrame = nil; H.draw()
+    check("logos du jeu partis : le nôtre revient", T.Horde.logo:IsShown() and T.Alliance.logo:IsShown())
   end
   -- Goulet (22/12/2026) : les deux logos l'un sous l'autre, le rang à gauche de chacun ; ordre donné par le dessin du logo
   do

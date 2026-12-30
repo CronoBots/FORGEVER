@@ -387,6 +387,42 @@ do
   combat = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); C_Item.GetItemCount = wasCount
   CUR[1792] = 9000; FireEvent("CURRENCY_DISPLAY_UPDATE"); RunTimers()
   check("honneur gagné : mis à jour", low() == "12/30 3/30 5 37 9000", low())
+  -- (30/12/2026, « pouvoir choisir quelle monnaie/marque suivre dans le bas du sac ») clic droit, et liste à cocher
+  do
+    local function cellOf(txt) for _, c in ipairs(cells) do if c:IsShown() and c.text:GetText() == txt then return c end end end
+    local nMarks = #ns._BagViewGroups.marks
+    local c = cellOf("37")
+    c:GetScript("OnClick")(c, "RightButton")
+    check("clic droit sur une monnaie : elle quitte le bas du sac", low() == "12/30 3/30 5 9000", low())
+    check("… retenu dans la sauvegarde", ns.db.bagLowHide and ns.db.bagLowHide["c" .. c.x.cur] == true or next(ns.db.bagLowHide) ~= nil)
+    local list, off = ns.BagLowChoices(), nil
+    for _, x in ipairs(list) do if not x.on then off = x end end
+    check("liste : toutes les monnaies et marques, celle retirée décochée", #list >= 5 and off and off.key:sub(1, 1) == "c", #list)
+    ns.BagLowToggle(off.key); ns._BagViewLayout()
+    check("recochée : elle revient", low() == "12/30 3/30 5 37 9000", low())
+    local m = cellOf("3/30")
+    local key = "i" .. m.x.id
+    m:GetScript("OnClick")(m, "RightButton"); G = ns._BagViewGroups
+    check("clic droit sur une marque : elle reprend sa case dans le sac", low() == "12/30 5 37 9000" and #G.marks == nMarks + 1, low() .. " · " .. #G.marks)
+    local seen
+    for _, x in ipairs(ns.BagLowChoices()) do if x.key == key then seen = x end end
+    check("… et reste dans la liste, décochée", seen and seen.on == false)
+    ns.BagLowToggle(key); ns._BagViewLayout(); G = ns._BagViewGroups
+    check("recochée : de retour en bas", low() == "12/30 3/30 5 37 9000" and #G.marks == nMarks, low())
+    combat = true; c = cellOf("37"); c:GetScript("OnClick")(c, "RightButton")
+    check("en combat : le clic droit ne change rien", low() == "12/30 3/30 5 37 9000")
+    combat = false
+    local menu
+    local oldMenu = ns._OpenChoiceMenu
+    ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
+    ns.ConfortRow("bagLowPick").run(CreateFrame("Button"))
+    check("réglage « Choisir… » : la liste à cocher", menu and #menu.e == #ns.BagLowChoices() and menu.e[1].on == true)
+    local first = menu.e[1][1]
+    menu.pick(first)
+    check("… un clic décoche, la liste reste ouverte", ns.db.bagLowHide[first] == true and menu.e[1].on == false)
+    menu.pick(first); ns._OpenChoiceMenu = oldMenu; ns._BagViewLayout()
+    check("… un autre recoche", ns.db.bagLowHide[first] == nil and low() == "12/30 3/30 5 37 9000", low())
+  end
   for i = 9010, 9030 do CUR[i] = 12345; ns.db.bagCur[i] = true end
   local W, h, h2 = ns._BagWindow, 0, 0; local sh = W.SetHeight; W.SetHeight = function(self, v) h2 = v; return sh(self, v) end
   local many = ns.db.bagCur; ns.db.bagCur = {}; ns._BagViewLayout(); h = h2; ns.db.bagCur = many; ns._BagViewLayout(); W.SetHeight = sh

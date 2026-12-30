@@ -17,6 +17,8 @@ ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagSectionsEdit", parent = "bagView", label = "Rubriques à ta façon", desc = "Glisse le titre d'une rubrique pour la déplacer, lâche un objet dans une rubrique, ou sur son titre, pour qu'il y soit toujours rangé. Une rubrique à toi vide se montre quand tu tiens un objet. Clic droit sur un titre : cacher une rubrique ou créer la tienne. Un clic sur le titre d'une rubrique à toi met l'équipement rangé dedans, un autre remet celui d'avant. Retenu pour chaque personnage.", def = false },
   { key = "bagFreeOne", parent = "bagView", label = "Places libres en une seule case", desc = "Leur nombre est écrit dessus. Tu peux y lâcher un objet comme dans une place libre.", def = false },
   { key = "bagLowMoney", parent = "bagView", label = "Marques de champ de bataille et monnaies en bas du sac", desc = "Tes marques de champ de bataille quittent les cases du sac : leur nombre et le maximum (12/30) s'affichent en bas, avec l'honneur, les Réaux et tes autres monnaies. Un clic sur une marque les remontre dans le sac.", def = false },
+  { key = "bagLowPick", parent = "bagLowMoney", kind = "action", button = "Choisir…", label = "Monnaies et marques affichées", desc = "Coche celles que tu veux voir en bas du sac. Un clic droit sur l'une d'elles, en bas du sac, la retire aussi.",
+    run = function(self) if ns.BagLowMenu then ns.BagLowMenu(self) end end },
   { key = "bagSell", parent = "bagView", label = "Ce qui est à vendre, à part", desc = "L'équipement lié qui ne sert à aucune de tes spés rejoint « Vendre au marchand » ; celui qui n'est pas encore lié et ne t'améliore pas va dans « Vendre à l'HV ». Jamais tes ensembles, tes bijoux, tes armes ni ce que tu gardes.", def = true },
   { key = "bagMoneyPlus", parent = "bagView", label = "Ton or une fois tout vendu", desc = "En bas à droite, en gris entre parenthèses : ton or plus la valeur des rubriques qui montrent un prix (Vendre au marchand, Vendre à l'HV, Artisanat, Lié quand équipé), et l'argent de ton courrier.", def = true },
   { key = "bagSales", parent = "bagView", label = "Argent des ventes en route", desc = "En bas du sac : ce que tes ventes à l'hôtel des ventes vont te rapporter, en gris tant que le courrier n'est pas arrivé, en vert quand il t'attend. Survole pour le détail.", def = false }, -- (coupé pour tous le 29/12/2026 : Core.lua)
@@ -31,6 +33,20 @@ ns.ConfortDefine("sacs", "Icônes des sacs", {
   { key = "bagBankToo", label = "Les mêmes repères dans la banque", desc = "Niveau d'objet, camelote, rouge, cadre bleu… aussi sur les cases de la banque.", def = true },
 }, 12)
 
+-- Liste à cocher des monnaies et marques du bas du sac ; elle reste ouverte pour en cocher plusieurs
+function ns.BagLowMenu(anchor)
+  local list = ns.BagLowChoices and ns.BagLowChoices() or {}
+  if #list == 0 then ns.Notice(ns.FrEn("Aucune monnaie ni marque à afficher pour l'instant.", "No currency or mark to show yet.")) return end
+  if not ns._OpenChoiceMenu then return end
+  local entries = {}
+  for _, x in ipairs(list) do
+    entries[#entries + 1] = { x.key, (x.icon and ("|T" .. tostring(x.icon) .. ":14:14:0:0:64:64:5:59:5:59|t ") or "") .. x.name, on = x.on }
+  end
+  ns._OpenChoiceMenu(anchor, entries, function(key)
+    ns.BagLowToggle(key)
+    ns.BagLowMenu(anchor)
+  end)
+end
 local marks = setmetatable({}, { __mode = "k" }) -- bouton du jeu → nos textures (rien n'est écrit sur le bouton)
 local bankButtons = setmetatable({}, { __mode = "k" }) -- cases de la banque (repères seulement si « bagBankToo »)
 local npc = {}   -- fenêtres de PNJ ouvertes : merchant, bank, guildbank, mail, trade, ah

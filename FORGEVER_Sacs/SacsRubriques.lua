@@ -390,6 +390,14 @@ local SHARD = 6265 -- (fragment d'âme : une case chacun, le sac d'âme dit comb
 local low = { ammo = {}, marks = {}, regs = {}, slots = 0, souls = 0 } -- nombre par objet ; cases des carquois et gibernes
 local reveal = {} -- ammo, marks, regs : remontrés dans le sac
 local function lowOn(k) return ns:ConfortOn(k == "marks" and "bagLowMoney" or "bagLowAmmo") end
+-- Monnaies et marques que tu ne veux pas en bas du sac (30/12/2026, « il faut pouvoir choisir quelle monnaie/marque suivre
+-- dans le bas du sac, par exemple moi je ne veux pas afficher les faveurs marchandes ») : « c » + numéro de monnaie,
+-- « i » + numéro d'objet. Une marque retirée du bas reprend sa case dans le sac.
+local function lowHidden()
+  if type(ns.db.bagLowHide) ~= "table" then ns.db.bagLowHide = {} end
+  return ns.db.bagLowHide
+end
+local function hideKey(x) return x and (x.cur and ("c" .. x.cur) or x.kind == "marks" and x.id and ("i" .. x.id)) or nil end
 -- Composants de la classe connectée (22/12/2026, « optimisé pour la classe du joueur connecté » ; liste : ConfortBarre.lua)
 local function myReagents() return (ns.CLASS_REAGENTS or {})[select(2, UnitClass("player")) or ""] or {} end
 local function isReagent(id)
@@ -400,6 +408,7 @@ local function lowKind(info, cat)
   if cat == "ammo" then return lowOn("ammo") and "ammo" or nil end
   if info and cat ~= "marks" and isReagent(info.itemID) then return lowOn("regs") and "regs" or nil end
   if cat ~= "marks" or not lowOn("marks") then return nil end
+  if lowHidden()["i" .. tostring(info.itemID)] then return nil end
   if HONOR_MARKS[info.itemID] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
 end
 local function textW(fs)
@@ -408,8 +417,9 @@ local function textW(fs)
   return math.ceil(math.max(ns.isNum(tw) and tw or 0, #plain * 6.5 + icons * 13))
 end
 -- Monnaies que tu as : { id, n, icon } ; le jeu ne liste pas une catégorie repliée, d'où les numéros déjà vus, gardés
-local function currencies()
+local function currencies(all)
   local C, out = C_CurrencyInfo, {}
+  local hide = lowHidden()
   if not (C and C.GetCurrencyInfo) then return out end
   local known = type(ns.db.bagCur) == "table" and ns.db.bagCur or {}
   ns.db.bagCur = known
@@ -429,7 +439,9 @@ local function currencies()
   for _, id in ipairs(rest) do ids[#ids + 1] = id end
   for _, id in ipairs(ids) do
     local ok, x = pcall(C.GetCurrencyInfo, id)
-    if not unused[id] and ok and type(x) == "table" and ns.isNum(x.quantity) and x.quantity > 0 then out[#out + 1] = { cur = id, n = x.quantity, icon = x.iconFileID } end
+    if not unused[id] and ok and type(x) == "table" and ns.isNum(x.quantity) and x.quantity > 0 and (all or not hide["c" .. id]) then
+      out[#out + 1] = { cur = id, n = x.quantity, icon = x.iconFileID, name = x.name }
+    end
   end
   return out
 end
@@ -465,11 +477,19 @@ local function newCell()
       end
     end
     if x.kind then ns.TrAdd(GameTooltip, reveal[x.kind] and "Clic : les retirer des cases du sac" or "Clic : les montrer dans le sac", 0.6, 0.6, 0.6) end
+    if hideKey(x) then ns.TrAdd(GameTooltip, "Clic droit : ne plus l'afficher ici (Réglages › Sacs pour la remettre)", 0.6, 0.6, 0.6, true) end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  b:SetScript("OnClick", function(self)
+  if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+  b:SetScript("OnClick", function(self, button)
     local k = self.x and self.x.kind
+    if button == "RightButton" then
+      local key = hideKey(self.x)
+      if not key or inCombat() then return end
+      lowHidden()[key] = true; GameTooltip:Hide(); layout()
+      return
+    end
     if not k or inCombat() then return end
     reveal[k] = not reveal[k] or nil; GameTooltip:Hide(); layout()
   end)
@@ -556,6 +576,34 @@ local function countLow()
   for _, l in ipairs({ low.ammo, low.marks, low.regs }) do
     for id in pairs(l) do local ok, n = pcall(C_Item.GetItemCount, id); if ok and ns.isNum(n) then l[id] = n end end
   end
+end
+-- Tout ce qui peut s'afficher en bas (Réglages › Sacs, « Choisir… ») : { key, name, icon, on } ; et l'interrupteur de chacun
+function ns.BagLowChoices()
+  local out, hide, seen = {}, lowHidden(), {}
+  for _, c in ipairs(currencies(true)) do
+    out[#out + 1] = { key = "c" .. c.cur, name = ns.isStr(c.name) and c.name or ("#" .. c.cur), icon = c.icon, on = not hide["c" .. c.cur] }
+  end
+  local function mark(id)
+    if seen[id] then return end
+    seen[id] = true
+    local okC, n = pcall(function() return C_Item.GetItemCount(id) end)
+    if hide["i" .. id] or low.marks[id] or (okC and ns.isNum(n) and n > 0) then
+      local okN, name = pcall(function() return C_Item.GetItemNameByID(id) end)
+      out[#out + 1] = { key = "i" .. id, name = okN and ns.isStr(name) and name or (ns.KeptItemName and ns.KeptItemName(id)) or ("#" .. id), icon = itemIconOf(id), on = not hide["i" .. id] }
+    end
+  end
+  local ids = {}
+  for id in pairs(HONOR_MARKS) do ids[#ids + 1] = id end
+  for id in pairs(low.marks) do if not HONOR_MARKS[id] then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for _, id in ipairs(ids) do mark(id) end
+  return out
+end
+function ns.BagLowToggle(key)
+  if not ns.isStr(key) then return end
+  local hide = lowHidden()
+  hide[key] = not hide[key] or nil
+  if win and win:IsShown() and not inCombat() then layout() end
 end
 ns._BagSales = function() if win and win:IsShown() then drawLow() end end
 ns._BagLow = function() return ammoCell, cells, regCells end -- (tests)

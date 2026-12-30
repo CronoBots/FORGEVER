@@ -987,6 +987,11 @@ local function teamCell(side)
   if b then return b end
   b = CreateFrame("Frame", nil, ov); b:SetHeight(ICON); ov.teams[side] = b
   b.t = gameText(b, 13); b.t:SetPoint("CENTER")
+  -- (30/12/2026, capture d'Alterac : « les rangs apparaissent vides, on peut y ajouter les logos Horde et Alliance tout
+  -- près ») là où le jeu ne montre pas de logo, le nôtre devant le chiffre : l'emblème d'honneur du camp, dessin du jeu
+  b.logo = b:CreateTexture(nil, "ARTWORK"); b.logo:SetSize(ICON, ICON); b.logo:SetPoint("LEFT", 0, 0)
+  b.logo:SetTexture("Interface\\PVPFrame\\PVP-Currency-" .. side); b.logo:Hide()
+  b.tw = 20
   b:EnableMouse(true)
   if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- (les clics restent au jeu)
   b:SetScript("OnEnter", function(self) if ov.showDetail then ov.showDetail(self) end end) -- (tout le détail, comme la ligne)
@@ -1004,7 +1009,8 @@ local function fillTeams(list)
       local b = teamCell(x.side)
       -- (à côté du logo : la moyenne seule, sans le mot « rang », 26/12/2026 ; le détail au survol garde le mot)
       b.t:SetText(x.short or x[2]); b.t:SetTextColor(SIDE[x.side][1], SIDE[x.side][2], SIDE[x.side][3])
-      b:SetWidth(math.max(20, math.ceil(widthOf(b.t))))
+      b.tw = math.max(20, math.ceil(widthOf(b.t)))
+      b:SetWidth(b.tw)
       b.use, any = true, true
     end
   end
@@ -1020,10 +1026,13 @@ local function placeTeams(logos, y)
       -- (Goulet, 22/12/2026, « mettre le rang à gauche des logos » : les deux logos sont l'un sous l'autre)
       local before = left or (logos and logos.stacked)
       b:ClearAllPoints()
+      b.logo:Hide(); b:SetWidth(b.tw); b.t:ClearAllPoints(); b.t:SetPoint("CENTER")
       -- (le dessin du logo n'occupe que le haut de son image : calé sur la hauteur du « 0/3 », 29 px avant lui)
       if logos and logos.stacked and pcall(b.SetPoint, b, "RIGHT", logos.text[side], "LEFT", -29, 0) then
       elseif not (logo and pcall(b.SetPoint, b, before and "RIGHT" or "LEFT", logo, before and "LEFT" or "RIGHT", before and -5 or 5, 0)) then
         beside = false
+        -- (pas de logo du jeu à côté : le nôtre, collé au chiffre)
+        b.logo:Show(); b:SetWidth(ICON + 4 + b.tw); b.t:ClearAllPoints(); b.t:SetPoint("LEFT", b.logo, "RIGHT", 4, 0)
         b:ClearAllPoints(); b:SetPoint(left and "TOPRIGHT" or "TOPLEFT", ov, "TOP", left and -12 or 12, y)
       end
       b:Show()
