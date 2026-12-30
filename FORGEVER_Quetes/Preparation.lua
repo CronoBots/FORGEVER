@@ -312,6 +312,35 @@ function ns.QuestObjectiveSpot(id)
   if best then best.text = bText end
   return best
 end
+-- La quête de ton journal la plus proche de toi (30/12/2026, accueil « Que faire maintenant ») : son prochain objectif,
+-- ou l'endroit où la rendre si elle est finie. { q, title, map, x, y, text, who, turnIn, dist (mètres, nil si inconnue) }.
+-- Une quête sans lieu connu est laissée de côté ; sur un autre continent, elle passe après celles du tien.
+function ns.NearestQuest()
+  if not ready() then return nil end
+  local log = L.readLog and L.readLog() or L.log
+  local me = here()
+  local best, bd
+  for _, id in ipairs(log and log.list or {}) do
+    local spot, turnIn = nil, log.complete[id] and true or false
+    if turnIn then
+      local t = ns.QuestTurnIn(id)
+      if t and t.map and t.x then spot = { map = t.map, x = t.x, y = t.y, who = t.name } end
+    else
+      spot = ns.QuestObjectiveSpot(id)
+    end
+    if spot then
+      local c, wx, wy = world(spot.map, spot.x / 100, spot.y / 100)
+      local real = distance(me, { c = c, wx = wx, wy = wy })
+      local d = real or (me and me.map == spot.map and 5e4) or 1e6
+      if not bd or d < bd or (d == bd and id < best.q) then
+        bd = d
+        best = { q = id, title = ns.isStr(log.on[id]) and log.on[id] or L.questName(id), map = spot.map, x = spot.x, y = spot.y,
+          text = spot.text, who = spot.who, turnIn = turnIn, dist = real }
+      end
+    end
+  end
+  return best
+end
 
 -- « Tout remettre » : les quêtes enlevées de la liste reviennent
 function ns:PrepReset()

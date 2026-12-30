@@ -431,6 +431,161 @@ end
 ns._HomeClass = classCells -- (tests)
 
 ---------------------------------------------------------------------------
+-- « Que faire maintenant » (30/12/2026, grand chantier, point 6 : « ajoute seulement ce qui manque ») : trois cartes au
+-- plus — la quête de ton journal la plus proche, ta meilleure amélioration qu'on sait situer, un donjon à ton niveau —
+-- chacune avec un gros bouton « M'y emmener » : le repère du jeu est posé et la flèche s'allume. Rien d'inventé : une
+-- carte sans lieu connu n'est pas montrée. { key, over, title, sub, icon, label, map, x, y, page, open }
+---------------------------------------------------------------------------
+local NOW_H = 108
+ns.ConfortDefine("carte", "Sur l'accueil", {
+  { key = "homeNow", label = "Que faire maintenant", desc = "Sur l'accueil : ta quête la plus proche, ta meilleure amélioration et un donjon à ton niveau, avec un bouton « M'y emmener » qui lance la flèche.", def = false,
+    changed = function() if hub and hub.page == "home" and hub.IsShown and hub:IsShown() then ns:ShowHub("home") end end },
+})
+local function metres(d)
+  if not ns.isNum(d) then return nil end
+  if d >= 1000 then return string.format("%.1f km", d / 1000) end
+  return string.format("%d m", math.floor(d / 10 + 0.5) * 10)
+end
+-- Où mène une amélioration : l'entrée de son donjon ou de son raid, ou celui qui donne sa quête ; nil : lieu inconnu
+local function upgradePlace(d)
+  local t, a, b = ns.ParseSource(d.src)
+  if t == "d" then
+    local zone = tonumber(a)
+    if not zone then return nil end
+    zone = ns.WingOf and ns.WingOf(zone, "d", b) or zone
+    if not ns.INSTANCE_INFO[zone] or ns:InstanceOpen(zone) == false then return nil end
+    local map, x, y = ns.InstanceEntrance(zone)
+    if not map and ns.WingParent then map, x, y = ns.InstanceEntrance(ns.WingParent(zone)) end
+    if map then return { map = map, x = x, y = y, label = ns.InstanceName(zone), zone = zone } end
+  elseif t == "q" and ns.QuestGiverAt then
+    local ok, g = pcall(ns.QuestGiverAt, tonumber(b))
+    if ok and type(g) == "table" and g.map and g.x then return { map = g.map, x = g.x, y = g.y, label = g.name } end
+  end
+end
+-- Un donjon à cinq, ouvert, dont la tranche de niveaux contient le tien et dont l'entrée est connue : celui où tu as le
+-- plus à gagner s'il en fait partie, sinon celui qui commence le plus près de ton niveau
+local function levelDungeon()
+  local level = UnitLevel("player") or 0
+  local ok, top = pcall(bestDungeon)
+  top = ok and type(top) == "table" and top or nil
+  local best
+  for zid, info in pairs(ns.INSTANCE_INFO) do
+    if info[3] == 5 and (info[1] or 99) <= level and level <= (info[2] or 0) and ns:InstanceOpen(zid) ~= false then
+      local map, x, y = ns.InstanceEntrance(zid)
+      if map then
+        local e = { zone = zid, lo = info[1], hi = info[2], map = map, x = x, y = y, n = top and top.zone == zid and top.n or 0 }
+        if not best or e.n > best.n or (e.n == best.n and (e.lo > best.lo or (e.lo == best.lo and zid < best.zone))) then best = e end
+      end
+    end
+  end
+  return best
+end
+local function nowCards()
+  local out = {}
+  -- La quête la plus proche
+  local okQ, q = pcall(ns.NearestQuest or function() end)
+  if okQ and type(q) == "table" and q.map then
+    local what = q.turnIn and (q.who and string.format(ns.FrEn("À rendre à %s", "Turn in to %s"), q.who) or ns.FrEn("À rendre", "Ready to turn in"))
+      or q.text or ns.FrEn("Prochain objectif", "Next objective")
+    local far = metres(q.dist)
+    out[#out + 1] = { key = "quest", over = ns.FrEn("Quête la plus proche", "Nearest quest"), title = q.title or "", sub = what .. (far and (" · " .. far) or ""),
+      icon = ICON .. (q.turnIn and "INV_Misc_Book_08" or "INV_Misc_Note_01"), label = q.title or ns.FrEn("Ta quête", "Your quest"), map = q.map, x = q.x, y = q.y }
+  end
+  -- La meilleure amélioration qu'on sait situer (le meilleur de chaque emplacement, la plus forte d'abord)
+  local ups, seen = {}, {}
+  for slot, up in pairs(bestBySlot()) do
+    if ns.SLOT_NAMES[slot] and not ns:IsLocked(slot) and up.d and not seen[up.d.id] then seen[up.d.id] = true; ups[#ups + 1] = up end
+  end
+  table.sort(ups, function(p, r) if p.pct ~= r.pct then return p.pct > r.pct end return p.d.id < r.d.id end)
+  for _, up in ipairs(ups) do
+    local at = upgradePlace(up.d)
+    if at then
+      local id = up.d.id
+      out[#out + 1] = { key = "upgrade", over = ns.FrEn("Meilleure amélioration", "Best upgrade"), title = homeName(id) or "", item = id,
+        sub = string.format("+%.0f %% · %s", up.pct or 0, at.label or ""), icon = itemIcon(id), label = at.label or homeName(id) or "", map = at.map, x = at.x, y = at.y,
+        open = function() ns:ShowHub("upgrades"); hub.selKey = "i" .. id; ns:ShowHub("upgrades") end }
+      break
+    end
+  end
+  -- Un donjon à ton niveau
+  local d = levelDungeon()
+  if d then
+    local name = ns.InstanceName(d.zone)
+    out[#out + 1] = { key = "dungeon", over = ns.FrEn("Donjon à ton niveau", "Dungeon at your level"), title = name,
+      sub = string.format(ns.FrEn("Niveaux %d à %d", "Levels %d to %d"), d.lo, d.hi) .. (d.n > 0 and (" · " .. ns.N(d.n, ns.FrEn("emplacement à améliorer", "slot to upgrade"), ns.FrEn("emplacements à améliorer", "slots to upgrade"))) or ""),
+      icon = ICON .. "INV_Misc_Key_10", label = name, map = d.map, x = d.x, y = d.y,
+      open = ns.PageOn("instances") and function() hub.instSel, hub.instBoss = d.zone, false; ns:ShowHub("instances") end or nil }
+  end
+  return out
+end
+ns._HomeNow = nowCards -- (tests)
+-- « M'y emmener » : le repère du jeu, et la flèche (allumée si elle ne l'était pas : c'est ce que le bouton promet)
+local function takeMe(d)
+  if not (type(d) == "table" and d.map) then return end
+  if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
+  if not ns.GoTo(d.map, d.x, d.y, d.label) then ns.Notice(ns.FrEn("Le jeu n'a pas pu poser le repère.", "The game could not place the pin.")) return end
+  local inside = IsInInstance and IsInInstance()
+  ns.Notice(inside and string.format(ns.FrEn("Repère posé : %s. La flèche reprend dès ta sortie de l'instance.", "Pin placed: %s. The arrow resumes once you leave the instance."), d.label)
+    or string.format(ns.FrEn("En route : %s.", "On your way: %s."), d.label))
+end
+ns._HomeTakeMe = takeMe -- (tests)
+local function nowCard(v)
+  local b = CreateFrame("Button", nil, v); b:SetHeight(NOW_H)
+  b.box = box(b, "BACKGROUND", 8)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(30, 30); b.icon:SetPoint("TOPLEFT", 12, -12); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.over = ns.UIText(b, "meta"); b.over:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 10, 1); b.over:SetPoint("RIGHT", -10, 0)
+  b.title = ns.UIText(b, "body"); b.title:SetPoint("TOPLEFT", b.over, "BOTTOMLEFT", 0, -3); b.title:SetPoint("RIGHT", -10, 0)
+  b.sub = ns.UIText(b, "meta"); b.sub:SetPoint("TOPLEFT", 12, -48); b.sub:SetPoint("RIGHT", -10, 0)
+  for _, fs in ipairs({ b.over, b.title, b.sub }) do fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+  b.go = makeButton(b, ns.FrEn("M'y emmener", "Take me there"), 100, 30, function() GameTooltip:Hide(); takeMe(b.d) end, "primary")
+  b.go:SetPoint("BOTTOMLEFT", 12, 10)
+  b.go.tip = ns.FrEn("Pose un repère et lance la flèche.", "Places a pin and starts the arrow.")
+  function b:Paint()
+    local on = self.hover and self.d and self.d.open
+    self.box:SetColors(on and skin().hover or ns._Tones().well, on and accent() or skin().border)
+  end
+  b:SetScript("OnEnter", function(self)
+    local d = self.d
+    if type(d) ~= "table" then return end
+    self.hover = true; self:Paint()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(d.over, 1, 0.82, 0); GameTooltip:AddLine(d.title, 1, 1, 1, true); GameTooltip:AddLine(d.sub, 0.7, 0.72, 0.78, true)
+    if d.open then GameTooltip:AddLine(ns.FrEn("Clic : voir le détail", "Click: see the details"), 0.7, 0.72, 0.78) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self) GameTooltip:Hide(); if self.d and self.d.open then self.d.open() end end)
+  return b
+end
+-- Les cartes sur une rangée, à largeur égale ; rend la hauteur prise (0 : rien à montrer)
+local function layNow(v, list, x, y, w)
+  local now = rawget(v, "now")
+  if not now then now = {}; v.now = now end
+  local s, t = skin(), ns._Tones()
+  local n = math.min(3, #list)
+  local cw = n > 0 and (w - (n - 1) * GAP) / n or 0
+  for i = 1, math.max(n, #now) do
+    local d = i <= n and list[i] or nil
+    local b = now[i]
+    if d and not b then b = nowCard(v); now[i] = b end
+    if b then
+      b:SetShown(d ~= nil)
+      if d then
+        b.d, b.hover = d, false
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", x + (i - 1) * (cw + GAP), -y); b:SetWidth(cw)
+        b.icon:SetTexture(d.icon)
+        b.over:SetText(ns.UpperFR(d.over)); b.over:SetTextColor(rgb(GOLD))
+        b.title:SetText(d.title); b.title:SetTextColor(rgb(s.text))
+        b.sub:SetText(d.sub); b.sub:SetTextColor(rgb(t.label))
+        b.go:SetWidth(cw - 24); b.go:Restyle()
+        b:Paint()
+      end
+    end
+  end
+  return n > 0 and NOW_H or 0
+end
+
+---------------------------------------------------------------------------
 -- Construction (une fois)
 ---------------------------------------------------------------------------
 local function card(v, title)
@@ -1109,6 +1264,10 @@ PAGE_FUNCS.home = function()
   nx:Paint(); nx:Show()
   if ns.Motion.On() and ((GetTime and GetTime() or 0) - (ns.Motion.freshAt or -9)) <= 0.3 then ns.Motion.Fade(nx, 0, 0.3) end
   y = y + NEXT_H + GAP
+  -- « Que faire maintenant » : trois cartes au plus, chacune avec son bouton « M'y emmener »
+  local okW, nowList = pcall(function() return ns:ConfortOn("homeNow") and nowCards() or {} end)
+  local nowH = layNow(v, okW and nowList or {}, x, y, right)
+  if nowH > 0 then y = y + nowH + GAP end
   local cls = ns:ConfortOn("homeClass") and classCells() or {}
   local list = homeStats()
   -- (ta classe seulement si les cases gardent leur hauteur : elles passent d'abord)

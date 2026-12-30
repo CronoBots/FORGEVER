@@ -379,3 +379,12 @@ P("questItem", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bell_01", br = "3" } },
     caption = L("Le nom de ta quête s'écrit dessous. Il n'apparaît qu'une fois sur place ; un clic utilise l'objet.", "Your quest's name is written below. It only appears once you are on site; a click uses the item.") }
 end)
+-- HubAccueil.lua, nowCards : trois cartes au plus sur l'accueil, chacune avec son bouton « M'y emmener »
+P("homeNow", function()
+  return { kind = "list", rows = {
+    { icon = I .. "INV_Misc_Note_01", text = white(L("Cortège de cendres", "Procession of Ashes")), right = soft("240 m") },
+    { icon = I .. "INV_Sword_27", text = white(L("Meilleure amélioration", "Best upgrade")), right = green("+12 %") },
+    { icon = I .. "INV_Misc_Key_10", text = white(L("Donjon à ton niveau", "Dungeon at your level")), right = soft(L("Niveaux 17 à 24", "Levels 17 to 24")) },
+    { text = gold(L("M'y emmener", "Take me there")) } },
+    caption = L("Le bouton pose le repère du jeu et allume la flèche.", "The button places the game's pin and turns the arrow on.") }
+end)
