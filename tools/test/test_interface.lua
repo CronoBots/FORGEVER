@@ -41,6 +41,29 @@ hub.instSel = zid; ns:ShowHub("instances")
 n.prev._scripts.OnClick(n.prev); check("fiche d'un donjon : retour à la liste", hub.page == "instances" and not hub.instSel)
 n.next._scripts.OnClick(n.next); check("… et de nouveau la fiche", hub.instSel == zid)
 hub.instSel = false
+-- (30/12/2026) boutons latéraux de la souris : prêtés à la fenêtre tant que la souris est dessus, hors combat
+do
+  local binds, over, fight = {}, true, false
+  SetOverrideBindingClick = function(_, _, key, name) binds[key] = name end
+  ClearOverrideBindings = function() binds = {} end
+  InCombatLockdown = function() return fight end
+  hub.IsMouseOver = function() return over end
+  local tick = hub.mouseNav._scripts.OnUpdate
+  tick(hub.mouseNav, 0.2)
+  check("souris sur la fenêtre : boutons latéraux prêtés", binds.BUTTON4 == "FORGEVERNavPrev" and binds.BUTTON5 == "FORGEVERNavNext")
+  ns:ShowHub("gear"); ns:ShowHub("bags")
+  FORGEVERNavPrev._scripts.OnClick(FORGEVERNavPrev); check("bouton arrière : la page d'avant", hub.page == "gear", hub.page)
+  FORGEVERNavNext._scripts.OnClick(FORGEVERNavNext); check("bouton avant : on repart", hub.page == "bags", hub.page)
+  over = false; tick(hub.mouseNav, 0.2); check("souris sortie : boutons rendus au jeu", next(binds) == nil)
+  over = true; tick(hub.mouseNav, 0.2); FireEvent("PLAYER_REGEN_DISABLED")
+  check("combat : rendus tout de suite", next(binds) == nil)
+  fight = true; tick(hub.mouseNav, 0.2); check("en combat : jamais prêtés", next(binds) == nil)
+  fight = false; ns:SetConfort("hubMouseNav", false); tick(hub.mouseNav, 0.2)
+  check("réglage coupé : jamais prêtés", next(binds) == nil)
+  ns:SetConfort("hubMouseNav", true); tick(hub.mouseNav, 0.2); hub.mouseNav._scripts.OnHide(hub.mouseNav)
+  check("fenêtre fermée : rendus", next(binds) == nil)
+  hub.IsMouseOver = nil
+end
 ns:SetConfort("hubHistory", false); check("coupés : plus de boutons", not n.prev:IsShown()); ns:SetConfort("hubHistory", true)
 
 -- Pages épinglées

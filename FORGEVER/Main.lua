@@ -1032,6 +1032,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     for _, it in ipairs(junk) do ns.Print("Inutile : " .. it.link) end
   elseif cmd == "" or cmd == "aide" or cmd == "help" or cmd == "?" then
     for _, l in ipairs(ns.LANG == "en" and HELP_EN or HELP) do ns.Print(l) end
+  elseif #msg >= 3 and ns.SearchFor and ns:SearchFor(msg) then
+    -- (30/12/2026) pas une commande : ce sont des mots à chercher, « /wfo potion de mana », « /wfo scholomance »
   else
     ns.Print(string.format("Commande « %s » inconnue. Tape /wfo aide pour la liste.", cmd))
   end

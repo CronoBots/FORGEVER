@@ -112,6 +112,13 @@ P("hubHistory", function()
     { text = "›   " .. gold(L("Page suivante", "Next page")), right = L("Métiers", "Professions") } },
     caption = L("En haut à droite de la fenêtre, à côté de la roue des réglages.", "At the top right of the window, next to the settings gear.") }
 end)
+-- Recherche.lua, ns._FindShow : rien d'exact, l'en-tête « Tu cherchais peut-être », puis ce qui s'écrit presque pareil
+P("findNear", function()
+  return { kind = "list", title = L("Recherche : « talants »", "Search: “talants”"), rows = {
+    { text = soft(L("Rien d'exact. Tu cherchais peut-être :", "No exact match. Did you mean:")) },
+    { icon = I .. "Ability_Marksmanship", text = L("Talents", "Talents"), right = soft(L("Page", "Page")) } },
+    caption = L("Une lettre changée, en trop, en moins, ou deux lettres inversées.", "One letter changed, added, missing, or two letters swapped.") }
+end)
 -- Navigation.lua, HX.homeLines : « Dernières pages » puis « À voir aussi », cinq de chaque au plus
 P("hubRecent", function()
   return { kind = "list", title = L("Dernières pages", "Recent pages"), rows = {

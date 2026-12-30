@@ -3983,6 +3983,20 @@ function HX.navToggle(bar)
   t.text:SetText(ns.db.navCollapsed and "›" or "‹"); t.text:SetTextColor(rgb(skin().muted))
   return t
 end
+-- Recherche lancée d'ailleurs (30/12/2026, « /wfo quelques mots ») : la fenêtre s'ouvre, les mots sont dans la case de
+-- recherche et les résultats dessous, comme si tu les avais tapés. Rend true si la recherche est partie.
+function ns:SearchFor(words)
+  words = ns.isStr(words) and strtrim(words) or ""
+  if #words < 2 then return false end
+  ns.db.navCollapsed = nil
+  ns:ShowHub()
+  if not (hub and hub.searchBox) then return false end
+  if HX.placeNav then HX.placeNav() end
+  hub.searchBox:SetText(words)
+  if hub.searchBox:IsVisible() then hub.searchBox:SetFocus() end
+  onSearch(words)
+  return true
+end
 -- En tête de la liste : la recherche ; liste repliée, une loupe qui la déplie ; sur l'accueil, rien (elle est dans la page)
 function HX.navHead(bar, open)
   local h, home = rawget(bar, "loupe"), hub and hub.page == "home"

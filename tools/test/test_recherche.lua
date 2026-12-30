@@ -20,6 +20,26 @@ local function find(kind, q) local l = ns:FindAnything(q); for _, x in ipairs(l)
 check("exact, début, début de mot, dedans, mots séparés, rien", ns._FindRank("Crown", "crown") == 0 and ns._FindRank("Crown of Fire", "crown") == 1 and ns._FindRank("Fire Crown", "crown") == 2
   and ns._FindRank("Uncrowned", "crown") == 3 and ns._FindRank("Fire of Crown", "crown fire") == 4 and ns._FindRank("Fire", "crown") == nil)
 check("accents et majuscules ignorés", ns._FindRank("Équipement", "equip") == 1 and ns._FindRank("L'Épée", "epee") == 2)
+-- (30/12/2026) une faute de frappe pardonnée, seulement quand rien ne correspond
+do
+  local N = ns._FindNear1
+  check("presque pareil : lettre changée, en trop, en moins, inversées", N("talents", "talants") and N("talents", "talentss") and N("talents", "talnts") and N("talents", "tlaents") and N("talents", "talents"))
+  check("deux fautes, ou un autre mot : non", not N("talents", "tolants") and not N("talents", "tal") and not N("donjons", "talents"))
+  check("recherche normale : la faute ne trouve rien", ns._FindRank("Talents", "talants") == nil)
+  check("faute pardonnée : rang 5, aussi sur le début d'un mot", ns._FindRank("Talents", "talants", nil, true) == 5 and ns._FindRank("Réputations", "reputaton", nil, true) == 5 and ns._FindRank("Hôtel des ventes", "hotl vente", nil, true) == 5)
+  check("… mot trop court, ou mot sans rapport : rien", ns._FindRank("Talents", "tol", nil, true) == nil and ns._FindRank("Talents", "talants zzzz", nil, true) == nil)
+  check("… un mot au moins doit être dans le nom lui-même", ns._FindRank("Sacs", "talants", "talents arbre", true) == nil)
+  local exact = select(4, ns:FindAnything("talents"))
+  local l, n, _, near = ns:FindAnything("talants")
+  local page
+  for _, x in ipairs(l) do if x.kind == "Page" and tostring(x.name):find("Talents", 1, true) then page = x end end
+  check("« talants » : la page Talents est proposée, dite proche", page ~= nil and near == true and exact == false, n)
+  ns:SetConfort("findNear", false)
+  local l2, _, _, near2 = ns:FindAnything("talants")
+  check("réglage coupé : rien de proposé", #l2 == 0 and near2 == false, #l2)
+  ns:SetConfort("findNear", true)
+  check("réglage : allumé au départ", ns.ConfortRow("findNear").def == true)
+end
 
 -- Chaque sorte se trouve, et s'ouvre au bon endroit
 local function kindTest(kind, q, after)
@@ -86,6 +106,22 @@ for _, v in ipairs({ { "campement", "camp", "Métiers › À apprendre" }, { "ma
   local x; for _, l in ipairs(panel().list or {}) do if not x and l.sub and l.sub:find(v[3], 1, true) == 1 then x = l end end
   if x then x.open() end
   check("« " .. v[1] .. " » : trouvée, sa place dite, la page s'ouvre", x and ns.HubEnv.HX.curKey() == v[2], (x and x.sub or show(panel().list)) .. " · " .. tostring(ns.HubEnv.HX.curKey()))
+end
+-- (30/12/2026) « /wfo quelques mots » : ce n'est pas une commande, la recherche part avec ces mots
+do
+  local said = {}
+  local oldPrint = ns.Print
+  ns.Print = function(t) said[#said + 1] = tostring(t) end
+  ns:ShowHub("home"); WFOHubFrame:Hide()
+  SlashCmdList.WFOPTIMIZER("hauts faits")
+  check("/wfo hauts faits : la fenêtre s'ouvre, les mots dans la recherche", WFOHubFrame:IsShown() and WFOHubFrame.searchBox:GetText() == "hauts faits" and #said == 0, WFOHubFrame.searchBox:GetText())
+  local got = false
+  for _, l in ipairs(panel().list or {}) do if tostring(l.name):find("Hauts faits", 1, true) then got = true end end
+  check("… et ses résultats dessous", panel():IsShown() and got)
+  SlashCmdList.WFOPTIMIZER("zz")
+  check("/wfo zz : trop court pour une recherche, la commande est dite inconnue", #said == 1 and said[1]:find("inconnue", 1, true) ~= nil, said[1])
+  check("ns:SearchFor : rien sans mots", ns:SearchFor("") == false and ns:SearchFor(nil) == false)
+  ns.Print = oldPrint
 end
 -- Anglais : un réglage se trouve par son nom anglais
 ns.db.lang = "en"; ns.LANG = "en"

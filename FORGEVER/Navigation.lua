@@ -74,6 +74,45 @@ end
 ns._HubGo = go -- (tests)
 ns._HubHistory = function() return hist, at end -- (tests)
 
+-- Boutons latéraux de la souris (30/12/2026) : souris sur la fenêtre, le bouton « arrière » revient à la page d'avant,
+-- le bouton « avant » repart. Le jeu donne ces boutons à un raccourci : il est prêté à la fenêtre seulement tant que la
+-- souris est dessus, hors combat, et rendu dès qu'elle en sort, que la fenêtre se ferme ou qu'un combat commence.
+local binder, bound, clickers = CreateFrame("Frame"), false, nil
+local function mouseNavOn() return ns:ConfortOn("hubHistory") and ns:ConfortOn("hubMouseNav") end
+local function lend(want)
+  want = want and true or false
+  if want == bound then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+  if want then
+    if not clickers then
+      clickers = {}
+      for _, c in ipairs({ { "FORGEVERNavPrev", -1 }, { "FORGEVERNavNext", 1 } }) do
+        local b = CreateFrame("Button", c[1], UIParent); b:SetSize(1, 1); b:SetAlpha(0)
+        b:SetScript("OnClick", function() if hub and hub:IsShown() and mouseNavOn() then go(c[2]) end end)
+        clickers[#clickers + 1] = b
+      end
+    end
+    pcall(SetOverrideBindingClick, binder, true, "BUTTON4", "FORGEVERNavPrev")
+    pcall(SetOverrideBindingClick, binder, true, "BUTTON5", "FORGEVERNavNext")
+  else pcall(ClearOverrideBindings, binder) end
+  bound = want
+end
+binder:SetScript("OnEvent", function() if bound then pcall(ClearOverrideBindings, binder); bound = false end end) -- (le combat commence)
+pcall(binder.RegisterEvent, binder, "PLAYER_REGEN_DISABLED")
+local function watchMouse()
+  if rawget(hub, "mouseNav") then return end
+  local w = CreateFrame("Frame", nil, hub); hub.mouseNav = w
+  local t = 0
+  w:SetScript("OnUpdate", function(_, dt)
+    t = t + (ns.isNum(dt) and dt or 0)
+    if t < 0.1 then return end
+    t = 0
+    lend(mouseNavOn() and hub:IsMouseOver())
+  end)
+  w:SetScript("OnHide", function() lend(false) end)
+end
+ns._HubMouseNav = function() return bound, lend end -- (tests)
 local function nameOf(e)
   if not e then return nil end
   if e.key == "settings" then return ns.Tr("Réglages") end
@@ -177,6 +216,7 @@ function ns._HubLook(redraw)
   HX.setTextUp(tonumber(ns:Confort("hubText")) or 0)
   if not hub then return end
   if not HX.nav then build() end
+  watchMouse()
   hub.strip:SetPoint("BOTTOMRIGHT", hub.header, "BOTTOMRIGHT", ns:ConfortOn("hubHistory") and -144 or -86, 0)
   HX.fitTabRow(hub)
   if redraw and hub:IsShown() then ns:RebuildHub() end

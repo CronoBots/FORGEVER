@@ -74,6 +74,7 @@ ns.ConfortDefine("general", "Apparence", {
     changed = function() if ns._SourceChanged then ns._SourceChanged() end; if ns._HubLook then ns._HubLook(true) end; if ns.ScheduleBagIcons then ns.ScheduleBagIcons() end end },
   { key = "hubHistory", def = true, label = "Boutons Précédent et Suivant", desc = "En haut à droite : revenir à la page d'avant, puis repartir.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
+  { key = "hubMouseNav", parent = "hubHistory", def = true, label = "Aussi avec les boutons latéraux de la souris", desc = "Souris sur la fenêtre, hors combat : le bouton arrière revient à la page d'avant, le bouton avant repart." },
   { key = "hubRecent", def = true, label = "Dernières pages à l'accueil", desc = "Dans le menu de gauche de l'accueil : les pages que tu viens d'ouvrir, et d'autres à voir.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubPins", def = true, label = "Pages épinglées", desc = "Une étoile à côté du titre : la page passe en tête des cartes de l'accueil. Cinq au plus.",
@@ -379,6 +380,7 @@ local function orderMenu(anchor, guildMenu)
   end)
 end
 ns.ConfortDefine("menu", "Ordre du menu", {
+  { key = "findNear", label = "Recherche qui pardonne une faute de frappe", desc = "Quand rien ne correspond, la recherche propose ce qui s'écrit presque pareil.", def = true },
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, false) end },
 }, 5).side = "perso"
 if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {

@@ -28,6 +28,35 @@ local function both(s) -- texte et sa traduction : un joueur anglais tape des mo
 end
 -- 0 : exactement le nom · 1 : son début · 2 : début d'un de ses mots · 3 : dedans · 4 : tous les mots tapés, ici ou dans
 -- le texte autour (more) ; nil : rien
+-- Une faute de frappe pardonnée (30/12/2026) : seulement quand rien ne correspond, la recherche repasse en acceptant, pour
+-- chaque mot tapé d'au moins quatre lettres, un mot du nom qui s'écrit presque pareil — une lettre changée, en trop, en
+-- moins, ou deux lettres voisines inversées. Aussi sur le début d'un mot plus long (« talants » trouve « Talents »).
+local fuzzy = false
+local function near1(a, b)
+  local la, lb = #a, #b
+  if a == b then return true end
+  if math.abs(la - lb) > 1 then return false end
+  local i = 1
+  while i <= la and i <= lb and a:byte(i) == b:byte(i) do i = i + 1 end
+  if la == lb then
+    if a:sub(i + 1) == b:sub(i + 1) then return true end -- (une lettre changée)
+    return a:byte(i) == b:byte(i + 1) and a:byte(i + 1) == b:byte(i) and a:sub(i + 2) == b:sub(i + 2) -- (deux inversées)
+  end
+  if la < lb then a, b = b, a end
+  return a:sub(i + 1) == b:sub(i) -- (une lettre en trop ou en moins)
+end
+ns._FindNear1 = near1 -- (tests)
+local function nearWord(f, w)
+  if #w < 4 then return false end
+  for nw in f:gmatch("[%w\128-\255]+") do
+    if #nw >= #w - 1 then
+      if near1(nw, w) then return true end
+      -- (début d'un mot plus long, avec la même faute)
+      if #nw > #w and (near1(nw:sub(1, #w), w) or near1(nw:sub(1, #w + 1), w) or near1(nw:sub(1, #w - 1), w)) then return true end
+    end
+  end
+  return false
+end
 local function rank(name, q, words, more)
   local f = ns.Fold(name)
   if f == q then return 0 end
@@ -40,9 +69,19 @@ local function rank(name, q, words, more)
     end
     return 3
   end
+  local name0 = f
   if more then f = f .. " " .. ns.Fold(more) end
-  for _, w in ipairs(words) do if not f:find(w, 1, true) then return nil end end
-  return 4
+  local all = true
+  for _, w in ipairs(words) do if not f:find(w, 1, true) then all = false break end end
+  if all then return 4 end
+  if not fuzzy then return nil end
+  -- (faute de frappe : chaque mot est dans le texte, ou presque pareil qu'un mot du nom ; un au moins dans le nom lui-même)
+  local inName = false
+  for _, w in ipairs(words) do
+    if nearWord(name0, w) then inName = true
+    elseif not (f:find(w, 1, true) or nearWord(f, w)) then return nil end
+  end
+  return inName and 5 or nil
 end
 -- Texte français, et sa traduction quand l'interface est en anglais : le meilleur des deux rangs
 local function best(s, q, words, more)
@@ -52,11 +91,15 @@ local function best(s, q, words, more)
   local r2 = t ~= s and rank(t, q, words, more) or nil
   return r and r2 and math.min(r, r2) or r or r2
 end
-ns._FindRank = function(name, q, more)
+ns._FindRank = function(name, q, more, near)
+  local was = fuzzy
+  fuzzy = near and true or false
   local words = {}
   q = ns.Fold(q)
   for w in q:gmatch("%S+") do words[#words + 1] = w end
-  return rank(name, q, words, more)
+  local r = rank(name, q, words, more)
+  fuzzy = was
+  return r
 end
 -- Réglage ou page trouvés par leur nom, dans la langue affichée aussi
 function ns.Matches(label, q) return q == "" or ns.Fold(both(label)):find(q, 1, true) ~= nil end
@@ -477,23 +520,39 @@ SOURCES.collection = { kind = function() return ns.FrEn("Montures et mascottes",
 end }
 local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "find", "collection", "item" }
 
+-- Sortes relues quand une faute de frappe est pardonnée : les listes courtes (pages, réglages, donjons, boss, membres…),
+-- pas les milliers d'objets, de quêtes ou de sorts : la frappe reste fluide
+local NEAR_OK = { page = true, instance = true, boss = true, member = true, setting = true, trainer = true, flight = true, transport = true,
+  pet = true, talent = true, set = true, book = true }
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)
   local q = strtrim(ns.Fold(text)):gsub("%s+", " ")
   if #q < 2 then return {}, 0, 0 end -- (trois valeurs toujours : une lettre tapée levait une erreur, 26/12/2026)
   local words, all, counts = {}, {}, {}
   for w in q:gmatch("%S+") do words[#words + 1] = w end
-  for i, key in ipairs(ORDER) do
-    local s = SOURCES[key]
-    if not (skip and skip[key]) and #q >= (s.min or 2) then
-      local ok, n = pcall(s.run, q, words, function(r, x)
-        if not r then return end
-        -- (nom du genre lu à l'affichage, langue du jeu connue : audit du 19/12/2026)
-        x._r, x._o, x.kind = r, i, x.kind or (type(s.kind) == "function" and s.kind() or s.kind)
-        all[#all + 1] = x
-      end)
-      if ok then counts[key] = n elseif ns.LogError then pcall(ns.LogError, ns, n) end
+  local function pass(only)
+    for i, key in ipairs(ORDER) do
+      local s = SOURCES[key]
+      if not (skip and skip[key]) and #q >= (s.min or 2) and (not only or only[key]) then
+        local ok, n = pcall(s.run, q, words, function(r, x)
+          if not r then return end
+          -- (nom du genre lu à l'affichage, langue du jeu connue : audit du 19/12/2026)
+          x._r, x._o, x.kind = r, i, x.kind or (type(s.kind) == "function" and s.kind() or s.kind)
+          all[#all + 1] = x
+        end)
+        if ok then counts[key] = n elseif ns.LogError then pcall(ns.LogError, ns, n) end
+      end
     end
+  end
+  pass()
+  -- Rien du tout : une deuxième passe qui pardonne une faute de frappe (réglage « findNear »)
+  local near = false
+  if #all == 0 and #q >= 4 and not (ns.ConfortRow and ns.ConfortRow("findNear") and not ns:ConfortOn("findNear")) then
+    fuzzy = true
+    local okP, err = pcall(pass, NEAR_OK)
+    fuzzy = false
+    if not okP and ns.LogError then pcall(ns.LogError, ns, err) end
+    near = #all > 0
   end
   table.sort(all, function(a, b)
     if a._r ~= b._r then return a._r < b._r end
@@ -511,7 +570,7 @@ function ns:FindAnything(text, skip, max)
   for _, x in ipairs(later) do if #out < max then out[#out + 1] = x end end
   for i = #out, max + 1, -1 do out[i] = nil end
   table.sort(out, function(a, b) if a._r ~= b._r then return a._r < b._r end if a._o ~= b._o then return a._o < b._o end return (a.tie or 0) < (b.tie or 0) end)
-  return out, #all, counts.item or 0
+  return out, #all, counts.item or 0, near
 end
 
 ---------------------------------------------------------------------------
@@ -600,7 +659,7 @@ function ns._FindShow(q)
   if not P:IsShown() then world, extra = nil, nil end
   local own = ns._FindOwn()
   local onItems = own and hub.page == "lookup"
-  local list, _, items = ns:FindAnything(q, own, own and (onItems and 6 or 4) or MAX)
+  local list, _, items, near = ns:FindAnything(q, own, own and (onItems and 6 or 4) or MAX)
   if own and #list == 0 then return P:Hide() end
   local n = 0
   for _, x in ipairs(list) do if x._o == #ORDER then n = n + 1 end end
@@ -610,7 +669,7 @@ function ns._FindShow(q)
   local s = skin()
   P.q, P.own, P.moved, P.sel, P.list = q, own and true or false, false, own and 0 or 1, list
   P.box:SetColors(s.panel, s.border)
-  P.head:SetText(#list == 0 and "Rien trouvé pour « " .. q .. " »." or (onItems and "Propositions" or own and "Ailleurs dans FORGEVER" or "Résultats")); P.head:SetTextColor(rgb(s.muted))
+  P.head:SetText(#list == 0 and "Rien trouvé pour « " .. q .. " »." or near and ns.FrEn("Rien d'exact. Tu cherchais peut-être :", "No exact match. Did you mean:") or (onItems and "Propositions" or own and "Ailleurs dans FORGEVER" or "Résultats")); P.head:SetTextColor(rgb(s.muted))
   P.foot:SetText(own and "↑ ↓ puis Entrée : ouvrir" or "Entrée : ouvrir   ·   ↑ ↓ : choisir   ·   Échap : effacer"); P.foot:SetTextColor(rgb(s.muted))
   P.foot:SetShown(#list > 0)
   local waiting = false
