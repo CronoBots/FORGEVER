@@ -6,6 +6,7 @@
 --   ns.MapBridge.place(carte, x, y, affichée) → x, y sur la carte affichée (0 à 1, parfois au-delà), ou nil
 --   ns.MapBridge.top()                        → niveau au-dessus duquel un cadre se voit sur sa carte, ou nil
 --   ns.MapBridge.onChange(fn)                 → fn() quand sa carte prend ou rend la place
+--   ns.MapBridge.cursor()                     → la zone sous le curseur sur sa carte, et x, y dans cette zone
 --   ns.MapBridge.viewMap()                    → la zone au centre de sa vue, ou nil
 --   ns.MapBridge.onView(fn)                   → fn() quand sa vue bouge (quelques fois par seconde au plus)
 --   ns.MapBridge.viewMaps()                   → les zones visibles dans sa vue, celle du centre d'abord
@@ -56,6 +57,17 @@ function B.top()
   local a = api()
   local t = a and B.on() and call2(a.ArtTopLevel)
   return ns.isNum(t) and t or nil
+end
+-- Le lieu sous le curseur sur sa carte : la zone, et x, y dans cette zone (0 à 1) ; rien hors de sa carte
+function B.cursor()
+  local a = api()
+  if not (a and B.on()) then return nil end
+  local u, v = call2(a.CursorPosition)
+  if not (ns.isNum(u) and ns.isNum(v)) then return nil end
+  local m = call2(a.MapAt, u, v)
+  if not ns.isNum(m) then return nil end
+  local x, y = call2(a.MapFromWorld, m, u, v)
+  if ns.isNum(x) and ns.isNum(y) then return m, x, y end
 end
 -- La zone au centre de sa vue : celle dont on montre les repères (tout Azeroth d'un coup en ferait des centaines)
 function B.viewMap()

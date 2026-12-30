@@ -79,6 +79,14 @@ P("arrowStops", function()
     caption = L("Maj + « M'y emmener » ajoute un arrêt. En bas de la carte : ordre le plus court, arrêt suivant, effacer.", "Shift + \"Take me there\" adds a stop. At the bottom of the map: shortest order, next stop, clear.") }
 end)
 
+-- FlecheClic.lua : les deux gestes
+P("arrowMapClick", function()
+  return { kind = "list", rows = {
+    { text = gold(L("Ctrl + clic droit", "Ctrl + right-click")) .. white(L(" : m'y emmener", ": take me there")) },
+    { text = gold(L("Ctrl + Maj + clic droit", "Ctrl + Shift + right-click")) .. white(L(" : ajouter un arrêt", ": add a stop")) } },
+    caption = L("Sur la carte du monde. Sans Ctrl, la carte garde tous ses clics.", "On the world map. Without Ctrl, the map keeps all its clicks.") }
+end)
+
 -- ConfortBase.lua, GOSSIP_SHOW : la réponse « vol » du maître de vol est choisie d'office
 P("flightMapNow", function()
   return { kind = "list", title = gold(L("Au maître de vol", "At the flight master")), rows = {
