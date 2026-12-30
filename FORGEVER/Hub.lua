@@ -142,18 +142,22 @@ local GUILD_NAV = {
 -- onglet en haut par grand sujet, ses pages à gauche, plus aucun onglet dans les pages. { clé, nom, icône, { pages } }, « - » :
 -- un trait fin. Une page éteinte, d'un module coupé ou qui n'est pas pour ce personnage n'est pas là ; un sujet vide non plus.
 ns._SUBJECTS = { perso = {
+  -- (30/12/2026, « réorganiser aussi le sens des boutons horizontaux et le sens du contenu des menus verticaux [...] le plus
+  -- logique et le plus intuitif possible », choix « Par sujet, strict ») : chaque page dans le sujet où on la cherche.
+  -- De gauche à droite : toi (personnage, équipement, listes, familier), ce que tu fais (métiers, donjons, JcJ, monde),
+  -- puis ta guilde. Plus d'onglet Progression : ses pages sont chez le personnage, dans les donjons ou dans le monde.
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
+  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "cquests", "-", "reps", "achievements", "heritage", "-", "bags", "ah", "-", "chars" } },
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
   -- (24/12/2026 : les listes de toutes les classes, un onglet à elles — module FORGEVER_Bis)
   { "bis", "BiS", "INV_Misc_Gem_Variety_01", { "bis" } },
-  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "-", "bags", "ah", "-", "chars" } },
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "g:speed", "-", "reals" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "learn", "plan", "-", "find", "shop", "cost", "crates" } },
+  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "attune", "skull", "-", "reals", "g:speed" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "find", "-", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Progression", "Achievement_Level_60", { "cquests", "rares", "skull", "reps", "books", "collection", "achievements", "heritage" } },
-  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:gear", "g:map", "g:me", "-", "g:events", "g:att", "-", "g:bank", "g:artisans", "-", "g:ach" } },
+  { "world", "Monde", "INV_Misc_Map_01", { "rares", "books", "collection" } },
+  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:map", "g:me", "-", "g:events", "g:att", "g:gear", "-", "g:bank", "g:artisans", "-", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
   { "members", "Membres", "Achievement_Character_Orc_Male", { "g:members", "g:gear", "g:map", "g:me" } },
@@ -352,7 +356,7 @@ end
 function HX.pathOf(key)
   local s, left = HX.subjectOf(key), HX.leftKey(key)
   local e = s and left and HX.leftEntry(left)
-  if not e or s[1] == "home" then return nil end
+  if not e or left == "home" then return nil end -- (le tableau de bord lui-même ; ses autres pages : « Accueil › Réputations »)
   local a, b = ns.Tr(s[2]), ns.Tr(e[2])
   return a == b and a or a .. " › " .. b
 end

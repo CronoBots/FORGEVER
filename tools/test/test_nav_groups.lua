@@ -33,21 +33,21 @@ local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftBu
 local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b:IsShown() then n = n + 1 end end return n end
 
 -- 1) Neuf onglets (Familiers : chasseur), et les pages de chacun
-local TABS = "Accueil Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression Guilde"
+local TABS = "Accueil Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde Guilde"
 check("dix onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
+  { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "bags", "ah", "chars" } },
   { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "bis", "Ma spé | Chasseur Maîtrise des bêtes Précision Survie (distance) Survie (alternance) Survie (mêlée) | Guerrier Paladin Voleur Prêtre Chaman Mage Démoniste Druide", { "bis" } },
-  { "char", "Talents Sorts à apprendre | Sacs et banque Hôtel des ventes | Mes persos", { "talents", "trainer", "bags", "ah", "chars" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Vitesse des donjons | Réaux de Terremine", { "instances", "saves", "attune", "g:speed", "reals" } },
+  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices Caisses",
+    { "craftsum", "recipes", "learn", "plan", "find", "shop", "cost", "crates" } },
+  { "dungeons", "Donjons et raids Raids de la semaine Harmonisations Monstres à marquer | Réaux de Terremine Vitesse des donjons", { "instances", "saves", "attune", "skull", "reals", "g:speed" } },
   { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
-  { "crafts", "Vue d'ensemble Recettes Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche Où trouver | À apprendre Monter son métier Coûts et bénéfices Liste de courses Caisses",
-    { "craftsum", "recipes", "find", "learn", "plan", "cost", "shop", "crates" } },
-  { "progress", "Quêtes de classe Rares et coffres Monstres à marquer Réputations Livres Montures et mascottes Hauts faits Héritage", { "cquests", "rares", "skull", "reps", "books", "collection", "achievements", "heritage" } },
-  { "guild", "Vue d'ensemble Membres Équipement Carte Ma fiche | Prochains raids Accès aux raids | Banque Artisans | Hauts faits",
-    { "g:overview", "g:members", "g:gear", "g:map", "g:me", "g:events", "g:att", "g:bank", "g:artisans", "g:ach" } } }
+  { "world", "Rares et coffres Livres Montures et mascottes", { "rares", "books", "collection" } },
+  { "guild", "Vue d'ensemble Membres Carte Ma fiche | Prochains raids Accès aux raids Équipement | Banque Artisans | Hauts faits",
+    { "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
   ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", pvpshop = "Récompenses JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
@@ -56,7 +56,7 @@ local all = 0
 for _, s in ipairs(PAGES) do
   local key, list, pages = s[1], s[2], s[3]
   tab(key)
-  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution.*", "") == list and onTab() == key and lit() == pages[1], row() .. " · " .. lit())
+  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution", "") == list and onTab() == key and lit() == pages[1], row() .. " · " .. lit())
   for _, k in ipairs(pages) do
     all = all + 1
     hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
@@ -201,7 +201,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass
@@ -223,9 +223,9 @@ do
   local oldMenu = ns._OpenChoiceMenu
   ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
   ns.ConfortRow("navOrderPerso").run(CreateFrame("Button"))
-  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and #menu.e == 10, #menu.e)
+  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "char" and #menu.e == 10, #menu.e)
   menu.pick("guild")
-  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Équipement BiS Personnage Familiers Donjons JcJ Métiers Progression", tabs())
+  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Personnage Équipement BiS Familiers Métiers Donjons JcJ Monde", tabs())
   menu.pick("crafts")
   check("puis Métiers ; la liste reste ouverte, dans le nouvel ordre", tabs():find("^Accueil Métiers Guilde") and menu.e[2][1] == "crafts", tabs())
   menu.pick("_reset")
