@@ -30,3 +30,5 @@
 - **Paste your shopping list.** At the auction house, "Import a list" now reads plain lines such as "3 x Linen Cloth". And the list tells you when there are not enough: "only 2 of 5 for sale".
 - **A more forgiving search.** A typo? It offers what is spelled almost the same. And "/wfo mana potion" starts the search straight away. <!-- option: findNear -->
 - **Previous page, with the mouse.** With the mouse over the window, the side buttons go back to the previous page and forward again. <!-- option: hubMouseNav -->
+- **Turn everything off in one click.** In the settings, each topic now has "Turn all off", next to "Starting settings".
+- **Coexistence offers itself.** A new addon does the same as one of your helpers? The next time you open FORGEVER, the Coexistence page opens, only once. <!-- option: cohabFirst -->

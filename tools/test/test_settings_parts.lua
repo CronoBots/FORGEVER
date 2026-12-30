@@ -85,7 +85,28 @@ top._scripts.OnClick(top); check("second clic sur le sujet : refermé", line("to
 for _, r in ipairs(topics()) do if r.x.topic.key == "infobulles" then r._scripts.OnClick(r) break end end
 check("« Réglages de départ » apparaît", clean(WFOHubFrame.toolButtons[1].text._text) == "Réglages de départ" and WFOHubFrame.toolButtons[1]:IsShown())
 ns._SettingsReset("infobulles")
-check("réglages de départ : tout revient", ns:Confort("tooltip") == was and not WFOHubFrame.toolButtons[1]:IsShown())
+local function toolShown(name) for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() and clean(b.text._text) == name then return true end end return false end
+check("réglages de départ : tout revient", ns:Confort("tooltip") == was and not toolShown("Réglages de départ"))
+-- (30/12/2026) « Tout couper » : les aides allumées du sujet ouvert d'un coup, leurs options gardées
+do
+  ns:SetConfort("tooltip", true); ns:ShowHub("settings")
+  local onBefore = ns._ConfortCounts("infobulles")
+  local btn
+  for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() and clean(b.text._text) == "Tout couper" then btn = b end end
+  check("« Tout couper » apparaît quand une aide du sujet est allumée", onBefore > 0 and btn ~= nil, onBefore)
+  local asked
+  local oldAsk = ns.Ask
+  ns.Ask = function(o) asked = o end
+  btn._scripts.OnClick(btn)
+  check("… il demande d'abord", asked ~= nil and asked.text:find("Infobulles", 1, true) ~= nil and ns._ConfortCounts("infobulles") == onBefore, asked and asked.text)
+  asked.onAccept(); ns.Ask = oldAsk
+  check("accepté : plus aucune aide allumée dans ce sujet", ns._ConfortCounts("infobulles") == 0 and ns:Confort("tooltip") == false)
+  btn = nil
+  for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() and clean(b.text._text) == "Tout couper" then btn = b end end
+  check("… le bouton s'en va, « Réglages de départ » reste pour revenir", btn == nil and clean(WFOHubFrame.toolButtons[1].text._text) == "Réglages de départ" and WFOHubFrame.toolButtons[1]:IsShown())
+  ns._SettingsReset("infobulles")
+  check("réglages de départ : les aides du premier jour reviennent", ns:Confort("tooltip") == was)
+end
 WFOHubFrame.query = "minimap"; ns:ShowHub("settings")
 local found = 0
 for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.key then found = found + 1 end end

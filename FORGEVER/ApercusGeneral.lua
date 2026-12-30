@@ -112,6 +112,13 @@ P("hubHistory", function()
     { text = "›   " .. gold(L("Page suivante", "Next page")), right = L("Métiers", "Professions") } },
     caption = L("En haut à droite de la fenêtre, à côté de la roue des réglages.", "At the top right of the window, next to the settings gear.") }
 end)
+-- Cohabitation.lua, ns.CohabFirstVisit : la page Cohabitation ouverte une fois, avec ce message
+P("cohabFirst", function()
+  return { kind = "list", title = L("Cohabitation", "Coexistence"), rows = {
+    { text = gold(L("Un autre addon fait pareil", "Another addon does the same")) },
+    { text = L("Sacs · Sacs rangés par usage", "Bags · Bags sorted by use"), right = soft(L("Les deux", "Both")) } },
+    caption = L("Une seule fois par addon, à l'ouverture de la fenêtre.", "Only once per addon, when you open the window.") }
+end)
 -- Recherche.lua, ns._FindShow : rien d'exact, l'en-tête « Tu cherchais peut-être », puis ce qui s'écrit presque pareil
 P("findNear", function()
   return { kind = "list", title = L("Recherche : « talants »", "Search: “talants”"), rows = {

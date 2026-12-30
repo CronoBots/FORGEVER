@@ -30,3 +30,5 @@
 - **Colle ta liste d'achats.** À l'hôtel des ventes, « Importer une liste » lit maintenant des lignes toutes simples, comme « 3 x Étoffe de lin ». Et la liste prévient quand il n'y en a pas assez : « seulement 2 sur 5 en vente ».
 - **Une recherche plus indulgente.** Une faute de frappe ? Elle te propose ce qui s'écrit presque pareil. Et « /wfo potion de mana » lance directement la recherche. <!-- option: findNear -->
 - **Page d'avant, à la souris.** Souris sur la fenêtre, les boutons latéraux reviennent à la page d'avant et repartent. <!-- option: hubMouseNav -->
+- **Tout couper d'un clic.** Dans les réglages, chaque sujet a maintenant « Tout couper », à côté de « Réglages de départ ».
+- **La cohabitation se propose toute seule.** Un nouvel addon fait pareil qu'une de tes aides ? À ta prochaine ouverture de FORGEVER, la page Cohabitation s'ouvre, une seule fois. <!-- option: cohabFirst -->

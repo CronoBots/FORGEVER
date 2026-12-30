@@ -380,6 +380,7 @@ local function orderMenu(anchor, guildMenu)
   end)
 end
 ns.ConfortDefine("menu", "Ordre du menu", {
+  { key = "cohabFirst", label = "Cohabitation proposée pour un nouvel addon", desc = "Quand tu ouvres FORGEVER pour la première fois après l'arrivée d'un addon qui fait pareil qu'une de tes aides, la page Cohabitation s'ouvre. Une seule fois par addon.", def = true },
   { key = "findNear", label = "Recherche qui pardonne une faute de frappe", desc = "Quand rien ne correspond, la recherche propose ce qui s'écrit presque pareil.", def = true },
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, false) end },
 }, 5).side = "perso"
@@ -658,12 +659,12 @@ local function eachChanged(cat, fn)
   end
 end
 -- Aides allumées d'un sujet, et leur nombre en tout (leurs options ne comptent pas ; rien à compter dans l'aide)
-local function counts(cat)
+local function counts(cat, each)
   local on, all = 0, 0
   local function add(r)
     if r and r.key and not r.kind and not owner(r) and not (r.hide and r.hide()) then
       all = all + 1
-      if ns:Confort(r.key) == true and unfolded(r) then on = on + 1 end
+      if ns:Confort(r.key) == true and unfolded(r) then on = on + 1; if each then each(r) end end
     end
   end
   if cat == "decouvrir" then
@@ -682,6 +683,16 @@ local function resetCat(cat)
   ns:ShowHub("settings")
 end
 ns._SettingsReset = resetCat -- (tests)
+-- « Tout couper » (30/12/2026) : toutes les aides allumées du sujet d'un coup ; leurs options gardent leur valeur, et
+-- « Réglages de départ » les rallume comme au premier jour
+local function offCat(cat)
+  local todo = {}
+  counts(cat, function(r) todo[#todo + 1] = r.key end)
+  for _, k in ipairs(todo) do ns:SetConfort(k, false) end
+  ns:ShowHub("settings")
+  return #todo
+end
+ns._SettingsAllOff = offCat -- (tests)
 
 ---------------------------------------------------------------------------
 -- Réglages à droite d'une ligne
@@ -1012,13 +1023,27 @@ draw = function()
   hub.searchBox.count:SetText(q ~= "" and (found == 0 and "aucun résultat" or (found .. " résultat" .. (found > 1 and "s" or ""))) or "")
   -- « Réglages de départ », seulement quand il y a quelque chose à remettre
   clearToolbar()
+  local nTool = 0
+  local function catLabel()
+    for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then return ns.Tr(c.label) end end
+    return ""
+  end
   if q == "" and not state.shut and changed(state.cat) > 0 then
-    toolButton(1, "Réglages de départ", 150, function()
-      local label
-      for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then label = c.label end end
-      local cat = state.cat
+    nTool = nTool + 1
+    toolButton(nTool, "Réglages de départ", 150, function()
+      local label, cat = catLabel(), state.cat
       ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\nRemettre comme au départ tous les réglages de « " .. label .. " » ?",
         onAccept = function() resetCat(cat) end })
+    end, nil, "ghost")
+  end
+  -- « Tout couper », seulement quand le sujet ouvert a une aide allumée
+  if q == "" and not state.shut and state.cat ~= "decouvrir" and (counts(state.cat)) > 0 then
+    nTool = nTool + 1
+    toolButton(nTool, ns.FrEn("Tout couper", "Turn all off"), 110, function()
+      local label, cat = catLabel(), state.cat
+      ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\n" .. string.format(ns.FrEn("Couper toutes les aides de « %s » ? « Réglages de départ » les remet comme au premier jour.",
+        "Turn off every helper of “%s”? “Starting settings” brings them back as on day one."), label),
+        onAccept = function() offCat(cat) end })
     end, nil, "ghost")
   end
   fitToolbar()
