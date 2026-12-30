@@ -17,6 +17,13 @@ local pairs, ipairs, type, pcall, tonumber, max, min = pairs, ipairs, type, pcal
 local LOCALE = type(WFO_LOCALE) == "table" and WFO_LOCALE or nil
 local PHRASES
 ns.LANG = "fr"
+-- Les autres langues du jeu (30/12/2026, grand chantier, point 8) : allemand, espagnol, portugais, russe (le jeu
+-- n'existe pas en italien). Locale_xx.lua remplit WFO_LOCALES.xx : texte français entier → texte dans la langue.
+-- La base reste l'anglais (ns.LANG == "en") : un texte pas encore traduit, ou assemblé par morceaux, s'affiche en
+-- anglais, jamais dans un mélange. ns.LANG2 : "de", "es", "pt", "ru", ou nil.
+local LOCALES = type(WFO_LOCALES) == "table" and WFO_LOCALES or nil
+local OVER, OUT -- textes de la langue choisie, et ceux déjà rendus (jamais retraduits)
+ns.OTHER_LANGS = { de = "deDE", es = "esES", pt = "ptBR", ru = "ruRU" }
 do
   local index = {}      -- premier mot → { phrase française, … } de la plus longue à la plus courte
   local memo, memoN = {}, 0
@@ -67,9 +74,54 @@ do
     PHRASES = all -- (la table lue dans Locale.lua n'est plus gardée : voir SetLanguage)
   end
   -- « en » : interface en anglais ; sinon français, et les textes anglais sont libérés de la mémoire
+  -- Un texte assemblé avec des morceaux déjà traduits repasse par le moteur français → anglais à l'affichage. Ses mots
+  -- ne doivent pas être repris (« la », « sur », « dos », « total » existent aussi en espagnol : « Abrir la bolsa »
+  -- deviendrait « Abrir the bolsa »). FOREIGN : mots des traductions absents de tout texte français ; SHARED : mots des
+  -- traductions qui existent aussi en français. Dès qu'un texte contient un mot de FOREIGN, ses mots de SHARED sont
+  -- laissés tels quels ; les mots purement français restent traduits en anglais.
+  local wordByte -- (défini plus bas)
+  local FOREIGN, SHARED
+  local function eachWord(t, fn)
+    local i, n = 1, #t
+    while i <= n do
+      local ws, we = t:find("[%w\128-\255]+", i)
+      if not ws then break end
+      we = wordEnd(t, ws, we)
+      local w = t:sub(ws, we)
+      if w:find("[%a\128-\255]") then fn(w) end -- (un nombre n'est d'aucune langue)
+      i = we + 1
+    end
+  end
+  local function buildVocab(t)
+    local french, seen = {}, {}
+    local function fr(w) french[w] = true end
+    for k in pairs(PHRASES) do eachWord(k, fr) end
+    for k in pairs(t) do eachWord(k, fr) end
+    FOREIGN, SHARED = {}, {}
+    local function tr(w)
+      if seen[w] then return end
+      seen[w] = true
+      if french[w] then SHARED[w] = true else FOREIGN[w] = true end
+    end
+    for _, v in pairs(t) do eachWord(v, tr) end
+  end
+  local function setOver(code)
+    OVER, OUT, FOREIGN, SHARED, ns.LANG2 = nil, nil, nil, nil, nil
+    local t = code and LOCALES and LOCALES[code]
+    if type(t) ~= "table" then return end
+    -- (client du Mexique : les quelques mots du jeu qui diffèrent de l'Espagne)
+    if code == "es" and GetLocale and GetLocale() == "esMX" and type(LOCALES.mx) == "table" then
+      for k, v in pairs(LOCALES.mx) do t[k] = v end
+    end
+    OVER, OUT, ns.LANG2 = t, {}, code
+    for _, v in pairs(t) do OUT[v] = true end
+    buildVocab(t)
+  end
   function ns.SetLanguage(lang)
     langSet = true
     memo, memoN = {}, 0
+    local other = ns.OTHER_LANGS[lang] and lang or nil
+    if other then lang = "en" end
     if lang == "en" and LOCALE and type(LOCALE.phrases) == "table" then
       PHRASES, ns.LANG = LOCALE.phrases, "en"
       ns.QUEST_NAMES_EN = type(LOCALE.quests) == "table" and LOCALE.quests or nil
@@ -82,6 +134,12 @@ do
       LOCALE = nil
     end
     WFO_LOCALE = nil
+    if other and ns.LANG == "en" then
+      if ns.LANG2 ~= other then setOver(other) end
+    else
+      setOver(nil)
+    end
+    LOCALES, WFO_LOCALES = nil, nil
     if ns.BindingNames then pcall(ns.BindingNames) end -- (noms des touches, posés au chargement : ConfortRaccourcis.lua)
   end
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", choix = "choose", bienvenue = "choose", avenir = "upcoming",
@@ -90,8 +148,9 @@ do
     sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
     hv = "ah", guilde = "guild", verif = "check", ["vérif"] = "check", atelier = "studio", rangs = "ranks" }
-  local function wordByte(b) return b and not sepLead(b) and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
+  wordByte = function(b) return b and not sepLead(b) and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
+  local mixed = false -- le texte en cours contient un morceau déjà traduit dans une autre langue du jeu
   local function plain(s)
     local out, i, n = {}, 1, #s
     while i <= n do
@@ -100,7 +159,8 @@ do
       if ws > i then out[#out + 1] = s:sub(i, ws - 1) end
       we = wordEnd(s, ws, we)
       local hit
-      for _, c in ipairs(index[s:sub(ws, we)] or {}) do
+      local w = s:sub(ws, we)
+      for _, c in ipairs(not (mixed and (SHARED[w] or FOREIGN[w])) and index[w] or {}) do
         local k = c
         if s:sub(ws, ws + #k - 1) == k and not wordByte(s:byte(ws + #k)) then hit = c; break end
       end
@@ -116,12 +176,19 @@ do
   end
   function ns.Tr(s)
     if not PHRASES or type(s) ~= "string" or s == "" then return s end
+    if OVER then
+      local o = OVER[s]
+      if o then return o end
+      if OUT[s] then return s end
+    end
     local m = memo[s]
     if m then return m end
     -- Le texte entier est une expression connue (« %d à %d », « (aucun) »…) : une expression qui ne commence pas par une
     -- lettre n'était jamais trouvée mot à mot, et « %d victoires » devenait « %d kills » (24/12/2026)
     m = PHRASES[s]
     if m then return m end
+    mixed = false
+    if FOREIGN then eachWord(s, function(w) if FOREIGN[w] then mixed = true end end) end
     local out, i, n = {}, 1, #s
     while i <= n do
       -- Codes protégés : liens (|H…|h…|h), textures (|T…|t), icônes (|A…|a), couleurs (|cff…, |r), retours (|n)
@@ -162,6 +229,7 @@ do
     memo[s], memoN = r, memoN + 1
     return r
   end
+  function ns._Over(fr) return OVER and OVER[fr] or nil end
   -- Textes affichés traduits : un FontString ou un bouton dont SetText passe par la traduction
   local wrapped = setmetatable({}, { __mode = "k" })
   function ns.TrFS(fs)
@@ -195,13 +263,29 @@ do
 end
 
 -- Mot qui n'a pas la même traduction partout (« Armes » : la spé du guerrier, ou un type d'objet) : choisi sur place
-function ns.FrEn(fr, en) return ns.LANG == "en" and en or fr end
+-- (autre langue du jeu : le texte français entier s'il est traduit, sinon l'anglais)
+function ns.FrEn(fr, en)
+  if ns.LANG ~= "en" then return fr end
+  if ns.LANG2 then local o = ns._Over(fr); if o then return o end end
+  return en
+end
 -- « 1 objet gris vendu », « 3 objets gris vendus » (zéro : singulier en français, pluriel en anglais)
 -- (capture du 29/12/2026, ma fiche de guilde : « 5671 victoires honorables » à côté de « 20 490 » ailleurs ; à partir de
 -- mille, un nombre entier s'écrit avec son séparateur de milliers)
 function ns.N(n, one, many)
   local shown = n
   if type(n) == "number" and n >= 1000 and n == math.floor(n) and ns.BigNum then shown = ns.BigNum(n) end
+  -- Russe : trois formes (1 предмет, 2 предмета, 5 предметов) ; le pluriel traduit s'écrit « peu¦beaucoup »
+  if ns.LANG2 == "ru" and type(many) == "string" and type(n) == "number" then
+    local few, lots = many:match("^(.-)¦(.*)$")
+    if few then
+      local d, h = math.floor(n) % 10, math.floor(n) % 100
+      if n ~= math.floor(n) then return shown .. " " .. few end
+      if d == 1 and h ~= 11 then return shown .. " " .. one end
+      if d >= 2 and d <= 4 and (h < 12 or h > 14) then return shown .. " " .. few end
+      return shown .. " " .. lots
+    end
+  end
   return shown .. " " .. ((n > 1 or n == 0 and ns.LANG == "en") and many or one)
 end
 -- Heure d'une opération de la banque, connue à une heure près

@@ -146,9 +146,12 @@ end
 
 function ns:LanguageChoice()
   local l = self.db and self.db.lang
-  return (l == "fr" or l == "en") and l or "auto"
+  if l == "ru" and not (GetLocale and GetLocale() == "ruRU") then return "auto" end -- (pas de cyrillique dans ce jeu)
+  return (l == "fr" or l == "en" or (ns.OTHER_LANGS and ns.OTHER_LANGS[l])) and l or "auto"
 end
-function ns.ClientLanguage() return (GetLocale and GetLocale() == "frFR") and "fr" or "en" end
+-- (allemand, espagnol d'Espagne ou du Mexique, portugais, russe : la langue du jeu ; toute autre : anglais)
+local CLIENT_LANG = { frFR = "fr", deDE = "de", esES = "es", esMX = "es", ptBR = "pt", ruRU = "ru" }
+function ns.ClientLanguage() return CLIENT_LANG[GetLocale and GetLocale() or ""] or "en" end
 
 function ns:ApplyLanguage()
   local db = self.db

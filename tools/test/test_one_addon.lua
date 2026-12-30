@@ -139,7 +139,7 @@ local _, keys = SettingsShown(ns)
 local lang = keys.lang
 local names = {}
 for i, o in ipairs(lang and lang.options or {}) do names[i] = o[1] end
-check("Réglages › Général : « Langue », dans une liste (Automatique, Français, English)", table.concat(names, " ") == "auto fr en")
+check("Réglages › Général : « Langue », dans une liste (Automatique, Français, English, puis les autres langues du jeu)", table.concat(names, " ") == "auto fr en de es pt")
 check("Automatique au départ", ns:Confort("lang") == "auto")
 LAST_ASK = nil
 ns:SetConfort("lang", "en")

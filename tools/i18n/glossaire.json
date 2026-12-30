@@ -1,0 +1,9481 @@
+{
+"build": "1.60.1.71619",
+"source": "wago.tools/db2, produit wowf",
+"tables": [
+"ChrClasses",
+"ChrRaces",
+"SkillLine",
+"Faction",
+"AreaTable",
+"Map",
+"ItemClass",
+"ItemSubClass",
+"CreatureFamily",
+"CreatureType",
+"TalentTab",
+"LFGDungeons",
+"DungeonEncounter",
+"GlobalStrings",
+"SpellItemEnchantment",
+"ItemSet",
+"Resistances",
+"ChatChannels",
+"Languages"
+],
+"termes": {
+"%d objets": {
+"table": "GlobalStrings",
+"en": "%d Items",
+"de": "%d Gegenstände",
+"es": "%d Objetos",
+"mx": "%d Objetos",
+"pt": "%d Itens",
+"ru": "Предметы: %d"
+},
+"+25 Endurance": {
+"table": "SpellItemEnchantment",
+"en": "+25 Stamina",
+"de": "+25 Ausdauer",
+"es": "+25 de aguante",
+"mx": "+25 aguante",
+"pt": "+25 Vigor",
+"ru": "+25 к выносливости"
+},
+"Accepté": {
+"table": "GlobalStrings",
+"en": "Accepted",
+"de": "Angenommen",
+"es": "Aceptado",
+"mx": "Aceptado",
+"pt": "Aceito",
+"ru": "Принято"
+},
+"Acclamer": {
+"table": "GlobalStrings",
+"en": "Cheer",
+"de": "Jubeln",
+"es": "Alegrarse",
+"mx": "Bravo",
+"pt": "Comemorar",
+"ru": "Радость"
+},
+"Accueil": {
+"table": "GlobalStrings",
+"en": "Home",
+"de": "POS1"
+},
+"Acheter": {
+"table": "GlobalStrings",
+"mx": "Comprar"
+},
+"Acheté": {
+"table": "GlobalStrings",
+"en": "Purchased",
+"de": "Gekauft",
+"es": "Comprado",
+"mx": "Comprado",
+"pt": "Comprado",
+"ru": "Приобретено"
+},
+"Adjudant": {
+"table": "GlobalStrings",
+"en": "First Sergeant",
+"de": "Rottenmeister",
+"es": "Gran capataz",
+"mx": "Gran capataz",
+"pt": "Primeiro-sargento",
+"ru": "Высший сержант"
+},
+"Agilité": {
+"table": "GlobalStrings",
+"en": "Agility",
+"de": "Beweglichkeit",
+"mx": "Agilidad",
+"pt": "Agilidade"
+},
+"Agrandir": {
+"table": "GlobalStrings",
+"en": "Expand",
+"de": "Erweitern",
+"es": "Ampliar",
+"mx": "Expandir",
+"pt": "Expandir",
+"ru": "Расширить"
+},
+"Ahn'Qiraj": {
+"table": "AreaTable",
+"en": "Ahn'Qiraj",
+"de": "Ahn'Qiraj",
+"es": "Ahn'Qiraj",
+"mx": "Ahn'Qiraj",
+"pt": "Ahn'Qiraj",
+"ru": "Ан'Кираж"
+},
+"Ajouter": {
+"table": "GlobalStrings",
+"en": "Add"
+},
+"Ajouter aux favoris": {
+"table": "GlobalStrings",
+"en": "Set Favorite",
+"de": "Favorit setzen",
+"ru": "Добавить в \"Избранное\""
+},
+"Alchimie": {
+"table": "SkillLine",
+"en": "Alchemy",
+"es": "Alquimia",
+"mx": "Alquimia",
+"pt": "Alquimia",
+"ru": "Алхимия"
+},
+"Alliance": {
+"table": "Faction",
+"en": "Alliance",
+"de": "Allianz",
+"es": "Alianza",
+"mx": "Alianza",
+"pt": "Aliança",
+"ru": "Альянс"
+},
+"Amical": {
+"table": "GlobalStrings",
+"en": "Friendly",
+"de": "Freundlich",
+"es": "Amistoso",
+"pt": "Respeitado",
+"ru": "Дружелюбие"
+},
+"Amis": {
+"table": "GlobalStrings",
+"en": "Friends",
+"es": "Amigos",
+"mx": "Amigos",
+"ru": "Друзья"
+},
+"Améliorer": {
+"table": "GlobalStrings",
+"en": "Upgrade",
+"de": "Erweitern",
+"es": "Mejorar",
+"mx": "Mejorar",
+"pt": "Aprimorar",
+"ru": "Улучшение"
+},
+"Améthrax": {
+"table": "DungeonEncounter",
+"en": "Amethrax",
+"de": "Amethrax",
+"es": "Amethrax",
+"mx": "Amethrax",
+"pt": "Amethrax",
+"ru": "Аметракс"
+},
+"Ancien": {
+"table": "SpellItemEnchantment",
+"en": "Elder",
+"de": "Ältester",
+"es": "Anciano",
+"mx": "Ancestro",
+"pt": "Ancião",
+"ru": "Старейшина"
+},
+"Annonce": {
+"table": "GlobalStrings",
+"en": "Broadcast",
+"de": "Statusnachricht",
+"es": "Mensaje",
+"mx": "Mensaje",
+"ru": "Объявление"
+},
+"Aperçu": {
+"table": "GlobalStrings",
+"en": "Preview",
+"de": "Vorschau",
+"es": "Vista previa",
+"mx": "Vista previa",
+"pt": "Prévia",
+"ru": "Предпросмотр"
+},
+"Appel aux armes": {
+"table": "GlobalStrings",
+"en": "Call to Arms",
+"de": "Ruf zu den Waffen",
+"es": "Llam. a las armas",
+"pt": "Chamado às Armas",
+"ru": "Призыв к оружию"
+},
+"Apprendre": {
+"table": "GlobalStrings",
+"en": "Learn",
+"de": "Erlernen",
+"es": "Aprender",
+"mx": "Aprender",
+"pt": "Aprender",
+"ru": "Изучить"
+},
+"Apprenti": {
+"table": "GlobalStrings",
+"en": "Apprentice",
+"de": "Lehrling",
+"es": "Aprendiz",
+"mx": "Aprendiz",
+"pt": "Aprendiz",
+"ru": "Ученик"
+},
+"Appris": {
+"table": "GlobalStrings",
+"en": "Learned",
+"de": "Erlernt",
+"mx": "Aprendido",
+"pt": "Aprendido",
+"ru": "Изученные"
+},
+"Arbalète": {
+"table": "ItemSubClass",
+"en": "Crossbow",
+"de": "Armbrust",
+"es": "Ballesta",
+"mx": "Ballesta",
+"pt": "Besta",
+"ru": "Арбалет"
+},
+"Arc": {
+"table": "ItemSubClass",
+"en": "Bow",
+"de": "Bogen",
+"es": "Arco",
+"mx": "Arco",
+"pt": "Arco",
+"ru": "Лук"
+},
+"Arcanes": {
+"table": "TalentTab",
+"en": "Arcane",
+"de": "Arkan",
+"es": "Arcano",
+"mx": "Arcano",
+"pt": "Arcano",
+"ru": "Тайная магия"
+},
+"Arcaniste": {
+"table": "GlobalStrings",
+"en": "Arcanist",
+"de": "Arkanist",
+"es": "Arcanista",
+"mx": "Arcanista",
+"pt": "Arcanista",
+"ru": "Чародей"
+},
+"Arcaniste Doan": {
+"table": "DungeonEncounter",
+"en": "Arcanist Doan",
+"de": "Arkanist Doan",
+"es": "Arcanista Doan",
+"mx": "Arcanista Doan",
+"pt": "Arcanista Doan",
+"ru": "Чародей Доан"
+},
+"Argent": {
+"table": "GlobalStrings",
+"en": "Money",
+"de": "Geld",
+"es": "Dinero",
+"mx": "Dinero",
+"pt": "Dinheiro",
+"ru": "Деньги"
+},
+"Arme": {
+"table": "ItemClass",
+"en": "Weapon",
+"de": "Waffe",
+"es": "Arma",
+"mx": "Arma",
+"pt": "Arma",
+"ru": "Оружие"
+},
+"Arme d'hast": {
+"table": "ItemSubClass",
+"en": "Polearm",
+"de": "Stangenwaffe",
+"es": "Arma de asta",
+"mx": "Arma de asta",
+"pt": "Arma de Haste",
+"ru": "Древковое"
+},
+"Arme de pugilat": {
+"table": "ItemSubClass",
+"en": "Fist Weapon",
+"de": "Faustwaffe",
+"es": "Arma de puño",
+"mx": "Arma de puño",
+"pt": "Arma de Punho",
+"ru": "Кистевое"
+},
+"Arme à deux mains": {
+"table": "GlobalStrings",
+"en": "Two Handed Weapon",
+"de": "Zweihändige Waffe",
+"es": "Arma de dos manos.",
+"mx": "Arma de dos manos.",
+"pt": "Arma de duas mãos",
+"ru": "Двуручное оружие"
+},
+"Arme à feu": {
+"table": "ItemSubClass",
+"en": "Gun",
+"de": "Schusswaffe",
+"es": "Arma de fuego",
+"mx": "Arma de fuego",
+"pt": "Arma de fogo",
+"ru": "Огнестрельное"
+},
+"Armes": {
+"table": "SkillLine",
+"de": "Waffen",
+"es": "Armas",
+"mx": "Armas",
+"pt": "Armas",
+"ru": "Оружие"
+},
+"Armure": {
+"table": "ItemClass",
+"en": "Armor",
+"de": "Rüstung",
+"mx": "Armadura",
+"pt": "Armadura"
+},
+"Arrêter": {
+"table": "GlobalStrings",
+"en": "Stop",
+"de": "Beenden",
+"es": "Detener",
+"mx": "Detener",
+"pt": "Parar",
+"ru": "Отключить"
+},
+"Arrêter le suivi": {
+"table": "GlobalStrings",
+"en": "Untrack",
+"pt": "Não rastrear",
+"ru": "Не отслеживать"
+},
+"Artisan": {
+"table": "GlobalStrings",
+"en": "Artisan",
+"de": "Fachmann",
+"es": "Artesano",
+"mx": "Artesano",
+"pt": "Artífice",
+"ru": "Искусник"
+},
+"Assassinat": {
+"table": "SkillLine",
+"en": "Assassination",
+"de": "Meucheln",
+"es": "Asesinato",
+"mx": "Asesinato",
+"pt": "Assassinato",
+"ru": "Ликвидация"
+},
+"Atelier": {
+"table": "GlobalStrings",
+"en": "Artisanal Room",
+"de": "Handwerksraum",
+"es": "Habitación artesanal",
+"mx": "Habitación artesanal",
+"pt": "Cômodo artesanal",
+"ru": "Творческая комната"
+},
+"Attaque": {
+"table": "GlobalStrings",
+"en": "Attack"
+},
+"Aube d'argent": {
+"table": "Faction",
+"en": "Argent Dawn",
+"de": "Argentumdämmerung",
+"es": "Alba Argenta",
+"mx": "El Alba Argenta",
+"pt": "Aurora Argêntea",
+"ru": "Серебряный Рассвет"
+},
+"Aucun": {
+"table": "GlobalStrings",
+"en": "None"
+},
+"Aucune": {
+"table": "GlobalStrings",
+"en": "None"
+},
+"Aucune recette trouvée": {
+"table": "GlobalStrings",
+"en": "No recipes found",
+"de": "Keine Rezepte gefunden",
+"es": "No se han encontrado recetas",
+"mx": "No se encontraron recetas",
+"pt": "Nenhuma receita encontrada",
+"ru": "Рецепт не найден"
+},
+"Aujourd'hui": {
+"table": "GlobalStrings",
+"en": "Today",
+"de": "Heute",
+"es": "Hoy",
+"mx": "Hoy",
+"pt": "Hoje",
+"ru": "Сегодня"
+},
+"Auto": {
+"table": "GlobalStrings",
+"en": "Auto",
+"de": "Autom.",
+"es": "Automático",
+"mx": "Automático",
+"pt": "Auto",
+"ru": "Авто"
+},
+"Autre": {
+"table": "ItemSubClass",
+"en": "Other"
+},
+"Autres": {
+"table": "GlobalStrings",
+"en": "Other",
+"de": "Sonstiges",
+"es": "Otros",
+"mx": "Otros",
+"pt": "Outros",
+"ru": "Прочее"
+},
+"Avancer": {
+"table": "GlobalStrings",
+"en": "Move Forward",
+"de": "Vorwärts bewegen",
+"es": "Mover adelante",
+"mx": "Mover adelante",
+"pt": "Mover-se para frente",
+"ru": "Движение вперед"
+},
+"Azshara": {
+"table": "AreaTable",
+"en": "Azshara",
+"de": "Azshara",
+"es": "Azshara",
+"mx": "Azshara",
+"pt": "Azshara",
+"ru": "Азшара"
+},
+"Azuregos": {
+"table": "DungeonEncounter",
+"en": "Azuregos",
+"de": "Azuregos",
+"es": "Azuregos",
+"mx": "Azuregos",
+"pt": "Azuregos",
+"ru": "Азурегос"
+},
+"Baguette": {
+"table": "ItemSubClass",
+"en": "Wand",
+"de": "Zauberstab",
+"es": "Varita",
+"mx": "Varita",
+"pt": "Varinha",
+"ru": "Жезл"
+},
+"Baie des tempêtes": {
+"table": "AreaTable",
+"en": "Bay of Storms",
+"de": "Die Bucht der Stürme",
+"es": "Bahía de la Tempestad",
+"mx": "Bahía de la Tempestad",
+"pt": "Baía das Tempestades",
+"ru": "Залив Бурь"
+},
+"Baie-du-Butin": {
+"table": "Faction",
+"en": "Booty Bay",
+"de": "Booty Bay",
+"es": "Bahía del Botín",
+"mx": "Bahía del Botín",
+"pt": "Angra do Butim"
+},
+"Balnazzar": {
+"table": "DungeonEncounter",
+"en": "Balnazzar",
+"de": "Balnazzar",
+"es": "Balnazzar",
+"mx": "Balnazzar",
+"pt": "Balnazzar",
+"ru": "Балназзар"
+},
+"Banque": {
+"table": "GlobalStrings",
+"en": "Bank",
+"de": "Bank",
+"es": "Banco",
+"mx": "Banco",
+"pt": "Banco",
+"ru": "Банк"
+},
+"Banque de guilde": {
+"table": "GlobalStrings",
+"en": "Guild Bank",
+"de": "Gildenbank",
+"es": "Banco de hermandad",
+"mx": "Banco de hermandad",
+"pt": "Banco da guilda",
+"ru": "Банк гильдии"
+},
+"Barre de réputation": {
+"table": "GlobalStrings",
+"en": "Show as Experience Bar",
+"de": "Als Erfahrungsleiste anzeigen",
+"mx": "Mostrar como barra de P.E.",
+"ru": "Добавить индикатор"
+},
+"Barres": {
+"table": "GlobalStrings",
+"en": "Bars",
+"de": "Leisten",
+"es": "Barras",
+"mx": "Barras",
+"pt": "Barras",
+"ru": "Панели"
+},
+"Base": {
+"table": "GlobalStrings",
+"en": "Base",
+"de": "Basis",
+"es": "Base",
+"mx": "Base",
+"pt": "Base",
+"ru": "Базовые параметры"
+},
+"Bassin Arathi": {
+"table": "AreaTable",
+"en": "Arathi Basin",
+"de": "Arathibecken",
+"es": "Cuenca de Arathi",
+"mx": "Cuenca de Arathi",
+"pt": "Bacia Arathi",
+"ru": "Низина Арати"
+},
+"Bassin d'Arathi": {
+"table": "Map",
+"en": "Arathi Basin",
+"de": "Arathibecken",
+"es": "Cuenca de Arathi",
+"mx": "Cuenca de Arathi",
+"pt": "Bacia Arathi",
+"ru": "Низина Арати"
+},
+"Bastion": {
+"table": "SpellItemEnchantment",
+"en": "Bastion",
+"de": "Bastion",
+"es": "Bastión",
+"mx": "Bastión",
+"pt": "Bastião",
+"ru": "Бастион"
+},
+"Besoin": {
+"table": "GlobalStrings",
+"en": "Need",
+"de": "Bedarf",
+"es": "Necesidad",
+"mx": "Necesidad",
+"pt": "Necessidade",
+"ru": "Мне это нужно"
+},
+"Bestiole": {
+"table": "CreatureType",
+"en": "Critter",
+"es": "Alimaña",
+"mx": "Alimaña",
+"pt": "Bicho"
+},
+"Bijou": {
+"table": "GlobalStrings",
+"en": "Trinket",
+"de": "Schmuck",
+"es": "Alhaja",
+"mx": "Abalorio",
+"pt": "Berloque",
+"ru": "Аксессуар"
+},
+"Blanc": {
+"table": "GlobalStrings",
+"en": "White",
+"de": "Weiß",
+"es": "Blanco",
+"mx": "Blanco",
+"pt": "Branco",
+"ru": "Белый"
+},
+"Bleu": {
+"table": "Faction",
+"en": "Blue",
+"de": "Blau",
+"es": "Azul",
+"mx": "Azul",
+"pt": "Azul"
+},
+"Blocage": {
+"table": "GlobalStrings",
+"en": "Block"
+},
+"Bonjour": {
+"table": "GlobalStrings",
+"en": "Hello",
+"de": "Hallo",
+"es": "Hola",
+"mx": "Hola",
+"pt": "Olá",
+"ru": "Приветствие"
+},
+"Bonne": {
+"table": "GlobalStrings",
+"en": "Good",
+"de": "Gut",
+"es": "Bueno",
+"mx": "Bueno",
+"pt": "Bom"
+},
+"Bouclier": {
+"table": "SkillLine",
+"en": "Shield",
+"de": "Schild",
+"es": "Escudo",
+"mx": "Escudo",
+"pt": "Escudo",
+"ru": "Щит"
+},
+"Boutique": {
+"table": "GlobalStrings",
+"en": "Shop",
+"de": "Shop",
+"es": "Tienda",
+"mx": "Tienda",
+"pt": "Loja",
+"ru": "Магазин"
+},
+"Bouton": {
+"table": "GlobalStrings",
+"en": "Button",
+"de": "Knopf",
+"es": "Botón",
+"mx": "Botón",
+"pt": "Botão",
+"ru": "Кнопка"
+},
+"Brassenoire": {
+"table": "Faction",
+"en": "Blackfathom",
+"de": "Blackfathom",
+"es": "Brazanegra",
+"mx": "Brazanegra",
+"pt": "Profundezas Negras",
+"ru": "Непроглядная пучина"
+},
+"Butin": {
+"table": "GlobalStrings",
+"ru": "Добыча"
+},
+"Bâton": {
+"table": "ItemSubClass",
+"en": "Staff",
+"de": "Stab",
+"es": "Bastón",
+"mx": "Bastón",
+"pt": "Cajado",
+"ru": "Посох"
+},
+"CRIT": {
+"table": "GlobalStrings",
+"en": "CRIT",
+"de": "KRIT",
+"es": "CRÍT",
+"mx": "CRÍT",
+"pt": "CRÍT",
+"ru": "КРИТ"
+},
+"Cabestan": {
+"table": "Faction",
+"en": "Ratchet",
+"de": "Ratchet",
+"es": "Trinquete",
+"mx": "Trinquete",
+"pt": "Vila Catraca",
+"ru": "Кабестан"
+},
+"Cacher": {
+"table": "GlobalStrings",
+"en": "Hide",
+"de": "Ausblenden",
+"es": "Ocultar",
+"mx": "Ocultar",
+"pt": "Ocultar",
+"ru": "Скрыть"
+},
+"Cadres": {
+"table": "GlobalStrings",
+"en": "Frames",
+"de": "Rahmen",
+"es": "Marcos",
+"mx": "Marcos",
+"pt": "Quadros",
+"ru": "Рамки интерфейса"
+},
+"Calcul en cours…": {
+"table": "GlobalStrings",
+"en": "Calculating...",
+"de": "Berechne...",
+"es": "Calculando...",
+"mx": "Calculando...",
+"pt": "Calculando...",
+"ru": "Расчет..."
+},
+"Calendrier": {
+"table": "GlobalStrings",
+"en": "Calendar",
+"de": "Kalender",
+"es": "Calendario",
+"mx": "Calendario",
+"pt": "Calendário",
+"ru": "Календарь"
+},
+"Calligraphie": {
+"table": "GlobalStrings",
+"en": "Inscription",
+"de": "Inschriftenkunde",
+"es": "Inscripción",
+"mx": "Inscripción",
+"pt": "Escrivania",
+"ru": "Начертание"
+},
+"Camp": {
+"table": "AreaTable",
+"en": "Camp",
+"de": "Lager",
+"es": "Campamento",
+"mx": "Campamento",
+"pt": "Acampamento",
+"ru": "Лагерь"
+},
+"Camp Taurajo": {
+"table": "AreaTable",
+"en": "Camp Taurajo",
+"de": "Camp Taurajo",
+"es": "Campamento Taurajo",
+"mx": "Campamento Taurajo",
+"pt": "Acampamento Taurajo",
+"ru": "Лагерь Таурахо"
+},
+"Campement Grom'gol": {
+"table": "AreaTable",
+"en": "Grom'gol Base Camp",
+"de": "Das Basislager von Grom'gol",
+"es": "Campamento Grom'gol",
+"mx": "Campamento Grom'gol",
+"pt": "Acampamento Grom'gol",
+"ru": "Лагерь Гром'гол"
+},
+"Cape": {
+"table": "GlobalStrings",
+"en": "Cloak",
+"de": "Umhang",
+"es": "Capa",
+"mx": "Capa",
+"pt": "Manto",
+"ru": "Плащ"
+},
+"Caporal": {
+"table": "GlobalStrings",
+"en": "Corporal",
+"de": "Fußknecht",
+"es": "Cabo",
+"mx": "Cabo",
+"pt": "Cabo",
+"ru": "Капрал"
+},
+"Carquois": {
+"table": "ItemClass",
+"en": "Quiver",
+"de": "Köcher",
+"es": "Carcaj",
+"mx": "Carcaj",
+"pt": "Aljava"
+},
+"Carré": {
+"table": "GlobalStrings",
+"en": "Square",
+"de": "Quadrat",
+"es": "Cuadrado",
+"mx": "Cuadrado",
+"pt": "Quadrado",
+"ru": "Квадрат"
+},
+"Carte": {
+"table": "GlobalStrings",
+"en": "Map",
+"es": "Mapa",
+"mx": "Mapa",
+"pt": "Mapa",
+"ru": "Карта"
+},
+"Cartes": {
+"table": "GlobalStrings",
+"en": "Maps",
+"de": "Karten",
+"es": "Mapas",
+"mx": "Mapas",
+"pt": "Mapas",
+"ru": "Карты"
+},
+"Cavernes des Lamentations": {
+"table": "Map",
+"en": "Wailing Caverns",
+"es": "Cuevas de los Lamentos",
+"mx": "Cuevas de los Lamentos",
+"pt": "Caverna Ululante",
+"ru": "Пещеры Стенаний"
+},
+"Cercle": {
+"table": "GlobalStrings",
+"en": "Circle",
+"de": "Kreis",
+"es": "Círculo",
+"mx": "Círculo",
+"pt": "Círculo",
+"ru": "Круг"
+},
+"Cette semaine": {
+"table": "GlobalStrings",
+"de": "Diese Woche",
+"es": "Esta semana",
+"mx": "Esta semana",
+"pt": "Esta semana",
+"ru": "На этой неделе"
+},
+"Champ de bataille": {
+"table": "GlobalStrings",
+"en": "Battleground",
+"de": "Schlachtfeld",
+"es": "Campo de batalla",
+"mx": "Campo de batalla",
+"ru": "Поле боя"
+},
+"Champ de bataille prêt": {
+"table": "GlobalStrings",
+"en": "Your Battleground is ready!",
+"de": "Euer Schlachtfeld ist bereit!",
+"es": "¡Tu campo de batalla está listo!",
+"mx": "¡Tu campo de batalla está listo!",
+"pt": "Campo de Batalha pronto!",
+"ru": "Вы можете войти на поле боя!"
+},
+"Champion": {
+"table": "GlobalStrings",
+"en": "Champion",
+"de": "Feldherr",
+"es": "Campeón",
+"mx": "Campeón",
+"pt": "Campeão",
+"ru": "Защитник"
+},
+"Champs de bataille": {
+"table": "GlobalStrings",
+"en": "Battlegrounds",
+"de": "Schlachtfelder",
+"es": "Campos de batalla",
+"mx": "Campos de batalla",
+"pt": "Campos de Batalha",
+"ru": "Поля боя"
+},
+"Changer": {
+"table": "GlobalStrings",
+"de": "Ändern",
+"es": "Cambiar",
+"mx": "Cambiar",
+"pt": "Alterar"
+},
+"Changer le nom": {
+"table": "GlobalStrings",
+"en": "Change Name",
+"de": "Namen ändern",
+"es": "Cambiar nombre",
+"mx": "Cambiar nombre",
+"pt": "Mudar nome"
+},
+"Chasseur": {
+"table": "ChrClasses",
+"en": "Hunter",
+"de": "Jäger",
+"es": "Cazador",
+"mx": "Cazador",
+"pt": "Caçador",
+"ru": "Охотник"
+},
+"Chasseur corrompu": {
+"table": "CreatureFamily",
+"en": "Felhunter",
+"de": "Teufelsjäger",
+"es": "Manáfago",
+"mx": "Manáfago",
+"pt": "Caçador Vil",
+"ru": "Охотник Скверны"
+},
+"Chat": {
+"table": "GlobalStrings",
+"en": "Cat",
+"de": "Katze",
+"es": "Gato",
+"mx": "Miau",
+"pt": "Gato",
+"ru": "Кошка"
+},
+"Chemise": {
+"table": "GlobalStrings",
+"en": "Shirt",
+"de": "Hemd",
+"es": "Camisola",
+"mx": "Camisa",
+"pt": "Camisa",
+"ru": "Рубашка"
+},
+"Chevalier": {
+"table": "GlobalStrings",
+"en": "Knight",
+"de": "Leutnant",
+"es": "Caballero",
+"mx": "Caballero",
+"pt": "Cavaleiro",
+"ru": "Рыцарь"
+},
+"Chevalier-capitaine": {
+"table": "GlobalStrings",
+"en": "Knight-Captain",
+"de": "Kürassier",
+"mx": "Capitán caballero",
+"pt": "Capitão-cavaleiro",
+"ru": "Рыцарь-капитан"
+},
+"Chevalier-champion": {
+"table": "GlobalStrings",
+"en": "Knight-Champion",
+"de": "Ritter der Allianz",
+"es": "Campeón caballero",
+"mx": "Campeón caballero",
+"pt": "Campeão-cavaleiro",
+"ru": "Рыцарь-защитник"
+},
+"Chevalier-lieutenant": {
+"table": "GlobalStrings",
+"en": "Knight-Lieutenant",
+"de": "Hauptmann",
+"es": "Teniente caballero",
+"mx": "Teniente caballero",
+"pt": "Tenente-cavaleiro",
+"ru": "Рыцарь-лейтенант"
+},
+"Choisir": {
+"table": "GlobalStrings",
+"en": "Choose",
+"de": "Wählen",
+"es": "Elegir",
+"mx": "Elegir",
+"pt": "Escolher",
+"ru": "Выберите"
+},
+"Chuchoter": {
+"table": "GlobalStrings",
+"en": "Whisper",
+"de": "Flüstern",
+"es": "Susurrar",
+"mx": "Susurrar"
+},
+"Cible": {
+"table": "GlobalStrings",
+"en": "Target",
+"de": "Ziel",
+"es": "Objetivo",
+"mx": "Objetivo",
+"pt": "Alvo",
+"ru": "Цель"
+},
+"Cibler": {
+"table": "GlobalStrings",
+"en": "Target",
+"de": "Ziel",
+"es": "Objetivo",
+"mx": "Objetivo",
+"pt": "Alvo",
+"ru": "Цель"
+},
+"Cité de Dalaran": {
+"table": "AreaTable",
+"en": "City of Dalaran",
+"de": "Dalaran",
+"es": "Ciudad de Dalaran",
+"mx": "Ciudad de Dalaran",
+"pt": "Dalaran",
+"ru": "Даларан"
+},
+"Classe": {
+"table": "GlobalStrings",
+"en": "Class",
+"de": "Klasse",
+"es": "Clase",
+"mx": "Clase",
+"pt": "Classe",
+"ru": "Класс"
+},
+"Clic droit": {
+"table": "GlobalStrings",
+"en": "Right-Click",
+"de": "Rechtsklick",
+"es": "Haz clic derecho",
+"mx": "Haz clic derecho",
+"pt": "Clique (botão direito)",
+"ru": "Щелкните ПКМ"
+},
+"Clé": {
+"table": "ItemClass",
+"en": "Key",
+"de": "Schlüssel",
+"es": "Llave",
+"mx": "Llave",
+"pt": "Chave"
+},
+"Coller": {
+"table": "GlobalStrings",
+"en": "Paste",
+"de": "Einfügen",
+"es": "Pegar",
+"mx": "Pegar",
+"pt": "Colar",
+"ru": "Вставить"
+},
+"Combat": {
+"table": "SkillLine",
+"en": "Combat",
+"de": "Kampf",
+"es": "Combate",
+"mx": "Combate",
+"pt": "Combate",
+"ru": "Бой"
+},
+"Combat farouche": {
+"table": "SkillLine",
+"en": "Feral Combat",
+"de": "Wilder Kampf",
+"es": "Combate feral",
+"mx": "Combate feral",
+"pt": "Combate Feral",
+"ru": "Сила зверя"
+},
+"Commandant": {
+"table": "GlobalStrings",
+"en": "Commander",
+"de": "Rittmeister",
+"es": "Comandante",
+"mx": "Comandante",
+"pt": "Comandante",
+"ru": "Командор"
+},
+"Compagnon": {
+"table": "GlobalStrings",
+"en": "Journeyman",
+"de": "Geselle",
+"es": "Oficial",
+"mx": "Oficial",
+"pt": "Profissional",
+"ru": "Подмастерье"
+},
+"Composant": {
+"table": "ItemClass",
+"en": "Reagent",
+"de": "Reagenz",
+"es": "Componente",
+"mx": "Componente",
+"pt": "Reagente",
+"ru": "Реагенты"
+},
+"Composants": {
+"table": "GlobalStrings",
+"en": "Reagents",
+"de": "Reagenzien",
+"es": "Componentes",
+"mx": "Componentes",
+"pt": "Reagentes"
+},
+"Compris": {
+"table": "GlobalStrings",
+"en": "Got It",
+"de": "Alles klar",
+"es": "De acuerdo",
+"mx": "Entendido",
+"pt": "Entendi",
+"ru": "Ясно"
+},
+"Compte": {
+"table": "GlobalStrings",
+"en": "Account",
+"de": "Account",
+"es": "Cuenta",
+"mx": "Cuenta",
+"pt": "Conta",
+"ru": "Учетная запись"
+},
+"Compétence": {
+"table": "GlobalStrings",
+"en": "Skill",
+"de": "Fertigkeit",
+"es": "Habilidad",
+"mx": "Habilidad",
+"pt": "Perícia"
+},
+"Confirmé": {
+"table": "GlobalStrings",
+"en": "Confirmed",
+"de": "Bestätigt",
+"es": "Confirmado",
+"mx": "Confirmado",
+"pt": "Confirmado",
+"ru": "Подтверждено"
+},
+"Connétable": {
+"table": "GlobalStrings",
+"en": "Grand Marshal",
+"de": "Großmarschall",
+"es": "Gran mariscal",
+"mx": "Gran mariscal",
+"pt": "Grão-marechal",
+"ru": "Главнокомандующий"
+},
+"Consommables": {
+"table": "GlobalStrings",
+"en": "Consumables",
+"de": "Verbrauchbare Gegenstände",
+"es": "Consumibles",
+"mx": "Consumibles",
+"pt": "Consumíveis"
+},
+"Content": {
+"table": "GlobalStrings",
+"en": "Content",
+"de": "Zufrieden",
+"es": "Contenido",
+"mx": "Contento",
+"pt": "Contente",
+"ru": "Доволен"
+},
+"Contreforts de Hautebrande": {
+"table": "AreaTable",
+"en": "Hillsbrad Foothills",
+"de": "Vorgebirge von Hillsbrad",
+"es": "Laderas de Trabalomas",
+"mx": "Laderas de Trabalomas",
+"pt": "Contraforte de Eira dos Montes",
+"ru": "Предгорья Хилсбрада"
+},
+"Copier": {
+"table": "GlobalStrings",
+"en": "Copy",
+"de": "Kopieren",
+"es": "Copiar",
+"mx": "Copiar",
+"pt": "Copiar"
+},
+"Copier le lien": {
+"table": "GlobalStrings",
+"en": "Copy Link",
+"de": "Link kopieren",
+"pt": "Copiar link",
+"ru": "Копировать ссылку"
+},
+"Cou": {
+"table": "GlobalStrings",
+"en": "Neck",
+"de": "Hals",
+"es": "Cuello",
+"mx": "Cuello",
+"pt": "Pescoço",
+"ru": "Шея"
+},
+"Couleur": {
+"table": "GlobalStrings",
+"en": "Color",
+"de": "Farbe",
+"es": "Color",
+"mx": "Color",
+"pt": "Cor",
+"ru": "Цвет"
+},
+"Couleurs": {
+"table": "GlobalStrings",
+"en": "Colors",
+"de": "Farben",
+"es": "Colores",
+"mx": "Colores",
+"pt": "Cores",
+"ru": "Цвета"
+},
+"Coups fatals": {
+"table": "GlobalStrings",
+"en": "Killing Blows",
+"de": "Todesstöße",
+"es": "Golpes de gracia",
+"mx": "Golpes de gracia"
+},
+"Courrier": {
+"table": "GlobalStrings",
+"en": "Mail",
+"de": "Post",
+"es": "Correo",
+"mx": "Correo",
+"pt": "Correio"
+},
+"Couture": {
+"table": "SkillLine",
+"en": "Tailoring",
+"de": "Schneiderei",
+"mx": "Sastrería",
+"pt": "Alfaiataria",
+"ru": "Портняжное дело"
+},
+"Crochetage": {
+"table": "SkillLine",
+"es": "Ganzúa",
+"mx": "Ganzúa"
+},
+"Croix": {
+"table": "GlobalStrings",
+"en": "Cross",
+"de": "Kreuz",
+"es": "Cruz",
+"mx": "Cruz",
+"pt": "Xis",
+"ru": "Крест"
+},
+"Crâne": {
+"table": "GlobalStrings",
+"en": "Skull",
+"de": "Totenschädel",
+"es": "Calavera",
+"mx": "Calavera",
+"pt": "Caveira",
+"ru": "Череп"
+},
+"Crée": {
+"table": "GlobalStrings",
+"en": "created",
+"de": "erschafft",
+"es": "creó",
+"mx": "creó",
+"pt": "criou",
+"ru": "создает"
+},
+"Créer": {
+"table": "GlobalStrings",
+"en": "Create",
+"es": "Crear",
+"mx": "Crear",
+"pt": "Criar",
+"ru": "Создать"
+},
+"Cuir": {
+"table": "SkillLine",
+"en": "Leather",
+"de": "Leder",
+"es": "Cuero",
+"mx": "Cuero",
+"pt": "Couro"
+},
+"Cuisine": {
+"table": "SkillLine",
+"en": "Cooking",
+"es": "Cocina",
+"mx": "Cocina",
+"pt": "Culinária",
+"ru": "Кулинария"
+},
+"Cupidité": {
+"table": "GlobalStrings",
+"en": "Greed",
+"de": "Gier",
+"es": "Codicia",
+"mx": "Codicia",
+"pt": "Ganância"
+},
+"Cœur du Magma": {
+"table": "AreaTable",
+"en": "Molten Core",
+"de": "Geschmolzener Kern",
+"es": "Núcleo de Magma",
+"mx": "Núcleo de Magma",
+"pt": "Núcleo Derretido",
+"ru": "Огненные Недра"
+},
+"Dague": {
+"table": "ItemSubClass",
+"en": "Dagger",
+"de": "Dolch",
+"es": "Daga",
+"mx": "Daga",
+"pt": "Adaga",
+"ru": "Кинжал"
+},
+"Dalaran": {
+"table": "Faction",
+"de": "Dalaran",
+"pt": "Dalaran",
+"ru": "Даларан"
+},
+"Darnassus": {
+"table": "Faction",
+"en": "Darnassus",
+"de": "Darnassus",
+"es": "Darnassus",
+"mx": "Darnassus",
+"pt": "Darnassus",
+"ru": "Дарнасс"
+},
+"Dernier": {
+"table": "GlobalStrings",
+"en": "Latest Perk",
+"de": "Neuester Bonus",
+"es": "Última",
+"mx": "Última",
+"pt": "Benefício mais recente",
+"ru": "Последний бонус"
+},
+"Descendre": {
+"table": "GlobalStrings",
+"en": "Dismount",
+"de": "Absitzen",
+"es": "Desmontar",
+"mx": "Desmontar",
+"pt": "Desmontar",
+"ru": "Спешиться"
+},
+"Description": {
+"table": "GlobalStrings",
+"en": "Description",
+"de": "Beschreibung",
+"es": "Descripción",
+"pt": "Descrição",
+"ru": "Описание"
+},
+"Deux mains": {
+"table": "GlobalStrings",
+"en": "Two-Hand",
+"de": "Zweihändig",
+"es": "Dos manos",
+"mx": "Dos manos",
+"pt": "Duas mãos",
+"ru": "Двуручное"
+},
+"Diablotin": {
+"table": "CreatureFamily",
+"en": "Imp",
+"de": "Wichtel",
+"es": "Diablillo",
+"mx": "Diablillo",
+"pt": "Diabrete",
+"ru": "Бес"
+},
+"Dire": {
+"table": "GlobalStrings",
+"en": "Say",
+"de": "Sagen",
+"pt": "Dizer"
+},
+"Discord": {
+"table": "GlobalStrings",
+"en": "Discord",
+"de": "Discord",
+"es": "Discord",
+"mx": "Discord",
+"pt": "Discord",
+"ru": "Discord"
+},
+"Distance": {
+"table": "GlobalStrings",
+"en": "Ranged",
+"es": "A distancia",
+"mx": "A distancia",
+"pt": "Longo alcance",
+"ru": "Дальний бой"
+},
+"Donjon": {
+"table": "GlobalStrings",
+"en": "Dungeon",
+"de": "Dungeon",
+"es": "Mazmorra",
+"mx": "Calabozo",
+"pt": "Masmorra",
+"ru": "Подземелье"
+},
+"Donjon d'Ombrecroc": {
+"table": "AreaTable",
+"en": "Shadowfang Keep",
+"de": "Burg Shadowfang",
+"es": "Castillo de Colmillo Oscuro",
+"mx": "Castillo de Colmillo Oscuro",
+"pt": "Bastilha da Presa Negra",
+"ru": "Крепость Темного Клыка"
+},
+"Dos": {
+"table": "GlobalStrings",
+"en": "Back",
+"de": "Rücken",
+"es": "Espalda",
+"mx": "Espalda",
+"pt": "Costas",
+"ru": "Спина"
+},
+"Double": {
+"table": "GlobalStrings",
+"en": "Double",
+"de": "Doppel",
+"es": "Doble",
+"mx": "Doble",
+"pt": "Duplo",
+"ru": "Двойной"
+},
+"Draconien": {
+"table": "CreatureType",
+"en": "Dragonkin",
+"de": "Drachkin",
+"es": "Dragonante",
+"mx": "Dragonante",
+"pt": "Draconiano",
+"ru": "Дракон"
+},
+"Dressage des bêtes": {
+"table": "SkillLine",
+"en": "Beast Training",
+"de": "Wildtierausbildung",
+"es": "Entrenamiento de bestias",
+"mx": "Entrenamiento de bestias",
+"pt": "Treinamento de Feras",
+"ru": "Воспитание питомца"
+},
+"Duel": {
+"table": "GlobalStrings",
+"en": "Duel",
+"de": "Duell",
+"es": "Duelo",
+"mx": "Duelo",
+"pt": "Duelar",
+"ru": "Дуэль"
+},
+"Durée": {
+"table": "GlobalStrings",
+"en": "Duration",
+"de": "Dauer",
+"es": "Duración",
+"mx": "Duración",
+"pt": "Duração",
+"ru": "Длительность"
+},
+"Défense": {
+"table": "SkillLine",
+"en": "Defense",
+"de": "Verteidigung",
+"es": "Defensa",
+"mx": "Defensa",
+"pt": "Defesa"
+},
+"Défi": {
+"table": "GlobalStrings",
+"en": "Challenge",
+"de": "Herausforderung",
+"es": "Desafío",
+"mx": "Desafío",
+"pt": "Desafio",
+"ru": "Испытание"
+},
+"Dégâts": {
+"table": "GlobalStrings",
+"en": "Damage",
+"de": "Schaden",
+"es": "Daño",
+"mx": "Daño",
+"pt": "Dano"
+},
+"Déjà appris": {
+"table": "GlobalStrings",
+"en": "Already learned",
+"de": "Bereits erlernt",
+"es": "Ya aprendido",
+"mx": "Ya aprendido",
+"pt": "Já aprendido",
+"ru": "Уже изучено"
+},
+"Démarrer": {
+"table": "GlobalStrings",
+"en": "Enter Scenario",
+"de": "Betreten",
+"es": "Entrar en gesta",
+"mx": "Entrar en gesta",
+"pt": "Entrar",
+"ru": "Начать сценарий"
+},
+"Démon": {
+"table": "Faction",
+"en": "Demon",
+"de": "Dämon",
+"es": "Demonio",
+"mx": "Demonio",
+"pt": "Demônio",
+"ru": "Демон"
+},
+"Démonologie": {
+"table": "SkillLine",
+"en": "Demonology",
+"de": "Dämonologie",
+"es": "Demonología",
+"mx": "Demonología",
+"pt": "Demonologia",
+"ru": "Демонология"
+},
+"Dépeçage": {
+"table": "SkillLine",
+"en": "Skinning",
+"de": "Kürschnerei",
+"mx": "Desuello",
+"pt": "Esfolamento",
+"ru": "Снятие шкур"
+},
+"Dépôt": {
+"table": "GlobalStrings",
+"en": "Deposit",
+"de": "Einzahlen",
+"es": "Depositar",
+"pt": "Depositar"
+},
+"Désenchantement": {
+"table": "GlobalStrings",
+"en": "Disenchant",
+"de": "Entzaubern",
+"es": "Desencantar",
+"mx": "Desencantar",
+"pt": "Desencantar",
+"ru": "Распылить"
+},
+"Désolace": {
+"table": "AreaTable",
+"en": "Desolace",
+"de": "Desolace",
+"es": "Desolace",
+"mx": "Desolace",
+"pt": "Desolação",
+"ru": "Пустоши"
+},
+"Détesté": {
+"table": "GlobalStrings",
+"en": "Hated",
+"de": "Hasserfüllt",
+"es": "Odiado",
+"mx": "Odiado",
+"pt": "Odiado",
+"ru": "Ненависть"
+},
+"Détruire": {
+"table": "GlobalStrings",
+"en": "Destroy",
+"de": "Zerstören",
+"es": "Destruir",
+"mx": "Destruir",
+"pt": "Destruir",
+"ru": "Уничтожить"
+},
+"Elfe de la nuit": {
+"table": "ChrRaces",
+"en": "Night Elf"
+},
+"Emplacement": {
+"table": "GlobalStrings",
+"en": "Location",
+"de": "Standort",
+"es": "Lugar",
+"mx": "Ubicación",
+"pt": "Local",
+"ru": "Регион"
+},
+"Emplacements": {
+"table": "GlobalStrings",
+"en": "Slots",
+"de": "Plätze",
+"es": "Ranuras",
+"mx": "Ranuras",
+"pt": "Espaços",
+"ru": "Ячейки"
+},
+"En combat": {
+"table": "GlobalStrings",
+"en": "In Combat",
+"de": "Im Kampf",
+"es": "En combate",
+"mx": "En combate",
+"pt": "Em combate",
+"ru": "В бою"
+},
+"En cours": {
+"table": "GlobalStrings",
+"de": "Im Gange",
+"es": "En curso",
+"mx": "En curso"
+},
+"En groupe": {
+"table": "GlobalStrings",
+"de": "In Gruppe",
+"es": "En grupo",
+"mx": "En grupo",
+"ru": "В группе"
+},
+"En jeu": {
+"table": "GlobalStrings",
+"en": "In-Game",
+"de": "In-Game",
+"es": "Juego",
+"mx": "En juego",
+"pt": "No jogo",
+"ru": "В игре"
+},
+"En pause": {
+"table": "GlobalStrings",
+"en": "Paused",
+"de": "Pausiert",
+"es": "Pausa",
+"mx": "Pausa",
+"pt": "Pausado",
+"ru": "Пауза"
+},
+"En quête": {
+"table": "GlobalStrings",
+"en": "On quest",
+"de": "Spielt die Quest",
+"es": "En misión",
+"mx": "Participa en la misión",
+"pt": "Em missão",
+"ru": "Выполняет задание"
+},
+"En route": {
+"table": "GlobalStrings",
+"en": "On My Way",
+"de": "Unterwegs",
+"es": "En camino",
+"mx": "En camino",
+"ru": "Иду"
+},
+"Enchantement": {
+"table": "SkillLine",
+"en": "Enchanting",
+"de": "Verzauberkunst",
+"es": "Encantamiento",
+"mx": "Encantamiento",
+"pt": "Encantamento"
+},
+"Enchantements": {
+"table": "GlobalStrings",
+"en": "Enchants",
+"de": "Verzauberungen",
+"es": "Encantamientos",
+"mx": "Encantamientos",
+"pt": "Encantamentos",
+"ru": "Чары на оружии"
+},
+"Enchanter": {
+"table": "GlobalStrings",
+"en": "Enchant",
+"de": "Verzaubern",
+"es": "Encantar",
+"mx": "Encantar",
+"pt": "Encantar",
+"ru": "Зачаровать"
+},
+"Enregistrer": {
+"table": "GlobalStrings",
+"en": "Save",
+"de": "Speichern",
+"es": "Guardar",
+"mx": "Guardar",
+"pt": "Salvar",
+"ru": "Сохранить"
+},
+"Ensemble": {
+"table": "GlobalStrings",
+"en": "Ensemble",
+"de": "Ensemble",
+"es": "Indumentaria",
+"mx": "Conjunto",
+"pt": "Conjunto",
+"ru": "Комплект"
+},
+"Ensembles": {
+"table": "GlobalStrings",
+"en": "Sets",
+"de": "Sets",
+"es": "Conjuntos",
+"mx": "Conjuntos",
+"pt": "Conjuntos",
+"ru": "Наборы"
+},
+"Envoyer": {
+"table": "GlobalStrings",
+"es": "Enviar",
+"mx": "Enviar",
+"pt": "Enviar"
+},
+"Erreurs": {
+"table": "GlobalStrings",
+"en": "Errors",
+"de": "Fehler",
+"es": "Errores",
+"mx": "Errores",
+"pt": "Erros",
+"ru": "Ошибки"
+},
+"Esprit": {
+"table": "Faction",
+"en": "Spirit",
+"mx": "Espíritu",
+"pt": "Espírito"
+},
+"Exalté": {
+"table": "GlobalStrings",
+"en": "Exalted",
+"de": "Ehrfürchtig",
+"es": "Exaltado",
+"mx": "Exaltado",
+"pt": "Exaltado",
+"ru": "Превознесение"
+},
+"Expertise": {
+"table": "GlobalStrings",
+"en": "Expertise",
+"mx": "Pericia",
+"pt": "Aptidão"
+},
+"Expérience": {
+"table": "GlobalStrings",
+"en": "Experience",
+"de": "Erfahrung",
+"es": "Experiencia",
+"mx": "Experiencia",
+"pt": "Experiência",
+"ru": "Опыт"
+},
+"Facultatif": {
+"table": "GlobalStrings",
+"en": "Optional",
+"de": "Optional",
+"es": "Opcional",
+"mx": "Opcional",
+"pt": "Opcional",
+"ru": "Необязательно"
+},
+"Faire signe": {
+"table": "GlobalStrings",
+"en": "Wave",
+"de": "Welle",
+"es": "Saludar",
+"mx": "Saludar",
+"pt": "Acenar",
+"ru": "Помахать"
+},
+"Familier": {
+"table": "ItemSubClass",
+"en": "Pet",
+"es": "Mascota",
+"mx": "Mascota",
+"ru": "Питомец"
+},
+"Famille": {
+"table": "GlobalStrings",
+"en": "Family",
+"de": "Familie",
+"es": "Familia",
+"mx": "Familia",
+"pt": "Família",
+"ru": "Семейство"
+},
+"Familles": {
+"table": "GlobalStrings",
+"en": "Pet Families",
+"de": "Haustiertypen",
+"es": "Familias de mascotas",
+"mx": "Familias de mascotas",
+"pt": "Famílias de Mascotes",
+"ru": "Семейства питомцев"
+},
+"Favoris": {
+"table": "GlobalStrings",
+"en": "Favorites",
+"de": "Favoriten",
+"es": "Favoritos",
+"mx": "Favoritos",
+"pt": "Favoritos",
+"ru": "Избранное"
+},
+"Femme": {
+"table": "GlobalStrings",
+"en": "Female",
+"de": "Weiblich",
+"es": "Femenino",
+"mx": "Femenino",
+"pt": "Feminino",
+"ru": "Жен."
+},
+"Fenêtre de discussion": {
+"table": "GlobalStrings",
+"ru": "Окно чата"
+},
+"Ferme": {
+"table": "AreaTable",
+"en": "Farm",
+"de": "Hof",
+"es": "Granja",
+"mx": "Granja",
+"pt": "Fazenda",
+"ru": "Ферма"
+},
+"Fermer": {
+"table": "GlobalStrings",
+"de": "Schließen"
+},
+"Feu": {
+"table": "SkillLine",
+"en": "Fire",
+"de": "Feuer",
+"es": "Fuego",
+"pt": "Fogo"
+},
+"Filtres": {
+"table": "GlobalStrings",
+"en": "Filters",
+"de": "Filter",
+"es": "Filtros",
+"mx": "Filtros",
+"pt": "Filtros",
+"ru": "Фильтры"
+},
+"Finesse": {
+"table": "SkillLine",
+"es": "Sutileza"
+},
+"Flèche": {
+"table": "ItemSubClass",
+"en": "Arrow",
+"de": "Pfeil",
+"es": "Flecha",
+"mx": "Flecha",
+"pt": "Flecha",
+"ru": "Стрелы"
+},
+"Fléau": {
+"table": "GlobalStrings",
+"en": "Highmountain's",
+"de": "Der Schrecken",
+"es": "Terror",
+"mx": "de Altamontaña",
+"pt": "Ruína de",
+"ru": "Гроза"
+},
+"Force": {
+"table": "GlobalStrings",
+"en": "Strength",
+"de": "Stärke",
+"mx": "Fuerza",
+"pt": "Força"
+},
+"Forever": {
+"table": "GlobalStrings",
+"en": "Forever",
+"de": "Forever",
+"es": "Forever",
+"mx": "Forever",
+"pt": "Forever",
+"ru": "Forever"
+},
+"Forgefer": {
+"table": "Faction",
+"en": "Ironforge",
+"de": "Ironforge",
+"es": "Forjaz",
+"mx": "Forjaz",
+"pt": "Altaforja",
+"ru": "Стальгорн"
+},
+"Format": {
+"table": "GlobalStrings",
+"en": "Format",
+"de": "Format",
+"es": "Formato",
+"mx": "Formato",
+"pt": "Formato",
+"ru": "Формат"
+},
+"Forêt": {
+"table": "GlobalStrings",
+"en": "Forest",
+"de": "Wald",
+"es": "Bosque",
+"mx": "Bosque",
+"pt": "Floresta",
+"ru": "Лесной"
+},
+"Forêt des Pins-Argentés": {
+"table": "LFGDungeons",
+"en": "Silverpine Forest",
+"de": "Silberwald",
+"es": "Bosque de Argénteos",
+"mx": "Bosque de Argénteos",
+"pt": "Floresta de Pinhaprata",
+"ru": "Серебряный бор"
+},
+"Fossoyeuse": {
+"table": "Faction",
+"en": "Undercity",
+"de": "Undercity",
+"es": "Entrañas",
+"mx": "Entrañas",
+"pt": "Cidade Baixa",
+"ru": "Подгород"
+},
+"Fragments": {
+"table": "GlobalStrings",
+"en": "Fragments",
+"de": "Fragmente",
+"es": "Fragmentos",
+"mx": "Fragmentos",
+"pt": "Fragmentos",
+"ru": "фрагментов"
+},
+"Froidhurle": {
+"table": "DungeonEncounter",
+"en": "Chillhowl",
+"de": "Frostheuler",
+"es": "Aullido Gélido",
+"mx": "Aullahelada",
+"pt": "Bradofrio",
+"ru": "Хладовой"
+},
+"Fureur": {
+"table": "SkillLine",
+"en": "Fury",
+"pt": "Fúria"
+},
+"Féralas": {
+"table": "LFGDungeons",
+"en": "Feralas",
+"de": "Feralas",
+"es": "Feralas",
+"mx": "Feralas",
+"pt": "Feralas",
+"ru": "Фералас"
+},
+"Gadgetzan": {
+"table": "Faction",
+"en": "Gadgetzan",
+"de": "Gadgetzan",
+"es": "Gadgetzan",
+"mx": "Gadgetzan",
+"pt": "Geringontzan",
+"ru": "Прибамбасск"
+},
+"Garde": {
+"table": "SpellItemEnchantment",
+"en": "Guardian",
+"de": "Behüter",
+"es": "Guardián",
+"mx": "Guardián",
+"pt": "Guardião",
+"ru": "Хранитель"
+},
+"Garde de pierre": {
+"table": "GlobalStrings",
+"en": "Stone Guard",
+"de": "Steingardist",
+"es": "Guardia de piedra",
+"mx": "Guardia de piedra",
+"ru": "Каменный Страж"
+},
+"Garde de sang": {
+"table": "GlobalStrings",
+"en": "Blood Guard",
+"de": "Blutgardist",
+"es": "Guardia de sangre",
+"mx": "Guardia de sangre",
+"pt": "Guarda-de-sangue",
+"ru": "Кровавый страж"
+},
+"Gehennas": {
+"table": "DungeonEncounter",
+"en": "Gehennas",
+"de": "Gehennas",
+"es": "Gehennas",
+"mx": "Gehennas",
+"pt": "Geena",
+"ru": "Гееннас"
+},
+"Givre": {
+"table": "SkillLine",
+"en": "Frost",
+"de": "Frost",
+"es": "Escarcha",
+"pt": "Gelo"
+},
+"Givrefeu": {
+"table": "GlobalStrings",
+"en": "Frostfire",
+"de": "Frostfeuer",
+"es": "Pirofrío",
+"mx": "Pirofrío",
+"pt": "Fogofrio",
+"ru": "Ледяной огонь"
+},
+"Glisser": {
+"table": "GlobalStrings",
+"en": "Drag",
+"de": "Ziehen",
+"es": "Arrastrar",
+"mx": "Arrastrar",
+"pt": "Arrastar",
+"ru": "Перетащить"
+},
+"Gnomeregan": {
+"table": "AreaTable",
+"en": "Gnomeregan",
+"de": "Gnomeregan",
+"es": "Gnomeregan",
+"mx": "Gnomeregan",
+"pt": "Gnomeregan",
+"ru": "Гномреган"
+},
+"Gobelin": {
+"table": "ChrRaces",
+"en": "Goblin",
+"de": "Goblin",
+"es": "Goblin",
+"mx": "Goblin",
+"ru": "Гоблин"
+},
+"Gorge du Blanc murmure": {
+"table": "AreaTable",
+"en": "Frostwhisper Gorge",
+"de": "Frostwhisperschlucht",
+"es": "Cañón Levescarcha",
+"mx": "Cañón Levescarcha",
+"pt": "Garganta dos Sussurros Gelados",
+"ru": "Теснина Ледяного Шепота"
+},
+"Gorge du Sombre murmure": {
+"table": "AreaTable",
+"en": "Darkwhisper Gorge",
+"de": "Die Flüsternde Schlucht",
+"es": "Garganta Negro Rumor",
+"mx": "Garganta Negro Rumor",
+"pt": "Garganta do Sussurro Sombrio",
+"ru": "Теснина Зловещего Шепота"
+},
+"Gouffre": {
+"table": "GlobalStrings",
+"en": "Delve",
+"de": "Tiefe",
+"es": "Profundidad",
+"mx": "Abismo",
+"pt": "Imersão",
+"ru": "Вылазка"
+},
+"Gouffre de Ragefeu": {
+"table": "AreaTable",
+"en": "Ragefire Chasm",
+"es": "Sima Ígnea",
+"mx": "Sima Ígnea",
+"pt": "Cavernas Ígneas"
+},
+"Goulet des Chanteguerres": {
+"table": "AreaTable",
+"en": "Warsong Gulch",
+"de": "Warsongschlucht",
+"es": "Garganta Grito de Guerra",
+"mx": "Garganta Grito de Guerra",
+"pt": "Ravina Brado Guerreiro",
+"ru": "Ущелье Песни Войны"
+},
+"Grand": {
+"table": "GlobalStrings",
+"en": "Large",
+"de": "Groß",
+"es": "Grande",
+"mx": "Grande",
+"pt": "Grandes",
+"ru": "Больше"
+},
+"Grand maréchal": {
+"table": "GlobalStrings",
+"en": "Field Marshal",
+"de": "Feldmarschall",
+"es": "Mariscal de campo",
+"mx": "Mariscal de campo",
+"pt": "Marechal-de-campo",
+"ru": "Фельдмаршал"
+},
+"Grand seigneur de guerre": {
+"table": "GlobalStrings",
+"en": "High Warlord",
+"de": "Oberster Kriegsfürst",
+"es": "Gran Señor de la Guerra",
+"mx": "Gran Señor de la Guerra",
+"pt": "Sumo Senhor da Guerra",
+"ru": "Верховный вождь"
+},
+"Grande": {
+"table": "GlobalStrings",
+"en": "Large",
+"de": "Groß",
+"es": "Grande",
+"mx": "Grande",
+"pt": "Grande"
+},
+"Gris": {
+"table": "GlobalStrings",
+"en": "Grey",
+"de": "Grau",
+"es": "Gris",
+"mx": "Gris",
+"pt": "Cinza",
+"ru": "Серый"
+},
+"Grottes du temps": {
+"table": "AreaTable",
+"en": "Caverns of Time",
+"de": "Die Höhlen der Zeit",
+"es": "Cavernas del Tiempo",
+"mx": "Cavernas del Tiempo",
+"pt": "Cavernas do Tempo",
+"ru": "Пещеры Времени"
+},
+"Groupes": {
+"table": "GlobalStrings",
+"en": "Groups",
+"de": "Gruppen",
+"es": "Grupos",
+"mx": "Grupos",
+"pt": "Grupos",
+"ru": "Группы"
+},
+"Guerrier": {
+"table": "ChrClasses",
+"en": "Warrior",
+"de": "Krieger",
+"es": "Guerrero",
+"mx": "Guerrero",
+"pt": "Guerreiro",
+"ru": "Воин"
+},
+"Guide": {
+"table": "GlobalStrings",
+"en": "Guide",
+"es": "Guía",
+"mx": "Guía",
+"pt": "Guia"
+},
+"Guilde et communautés": {
+"table": "GlobalStrings",
+"en": "Guild & Communities",
+"de": "Gilde & Communitys",
+"es": "Hermandad y comunidades",
+"mx": "Hermandad y comunidades",
+"pt": "Guilda e comunidades",
+"ru": "Гильдия и сообщества"
+},
+"Géant": {
+"table": "Faction",
+"en": "Giant",
+"de": "Riese",
+"es": "Gigante",
+"mx": "Gigante",
+"pt": "Gigante",
+"ru": "Великан"
+},
+"Général": {
+"table": "GlobalStrings",
+"en": "General"
+},
+"Générique": {
+"table": "GlobalStrings",
+"en": "Credits",
+"de": "Das Team",
+"es": "Créditos",
+"mx": "Créditos",
+"pt": "Créditos",
+"ru": "Создатели"
+},
+"Hache": {
+"table": "ItemSubClass",
+"en": "Axe",
+"de": "Axt",
+"es": "Hacha",
+"mx": "Hacha",
+"pt": "Machado",
+"ru": "Топор"
+},
+"Hache-tripes": {
+"table": "AreaTable",
+"en": "Dire Maul",
+"de": "Düsterbruch",
+"es": "La Masacre",
+"mx": "La Masacre",
+"pt": "Gládio Cruel",
+"ru": "Забытый Город"
+},
+"Hakkar": {
+"table": "DungeonEncounter",
+"en": "Hakkar",
+"de": "Hakkar",
+"es": "Hakkar",
+"mx": "Hakkar",
+"pt": "Hakkar",
+"ru": "Хаккар"
+},
+"Haut fait": {
+"table": "GlobalStrings",
+"en": "Achievement",
+"de": "Erfolg",
+"es": "Logro",
+"mx": "Logro",
+"pt": "Conquista",
+"ru": "Достижение"
+},
+"Hautebrande": {
+"table": "AreaTable",
+"en": "Hillsbrad",
+"de": "Hillsbrad",
+"es": "Trabalomas",
+"mx": "Trabalomas",
+"pt": "Eira dos Montes",
+"ru": "Хилсбрад"
+},
+"Hauts faits": {
+"table": "GlobalStrings",
+"en": "Achievements",
+"de": "Erfolge",
+"es": "Logros",
+"mx": "Logros",
+"pt": "Conquistas",
+"ru": "Достижения"
+},
+"Herbes": {
+"table": "ItemSubClass",
+"en": "Herb",
+"de": "Kräuter",
+"es": "Hierbas",
+"mx": "Hierbas",
+"pt": "Planta",
+"ru": "Трава"
+},
+"Herboristerie": {
+"table": "SkillLine",
+"en": "Herbalism",
+"de": "Kräuterkunde",
+"mx": "Herboristería",
+"pt": "Herborismo",
+"ru": "Травничество"
+},
+"Heureux": {
+"table": "GlobalStrings",
+"en": "Happy",
+"de": "Glücklich",
+"es": "Feliz",
+"mx": "Feliz",
+"pt": "Feliz",
+"ru": "Счастлив"
+},
+"Hier": {
+"table": "GlobalStrings",
+"en": "Yesterday",
+"de": "Gestern",
+"es": "Ayer",
+"mx": "Ayer",
+"pt": "Ontem",
+"ru": "Вчера"
+},
+"Historique": {
+"table": "GlobalStrings",
+"en": "History",
+"de": "Geschichte",
+"es": "Historial",
+"mx": "Historial",
+"pt": "História",
+"ru": "История"
+},
+"Homme": {
+"table": "GlobalStrings",
+"en": "Male",
+"de": "Männlich",
+"es": "Masculino",
+"mx": "Masculino",
+"pt": "Masculino",
+"ru": "Муж."
+},
+"Honneur": {
+"table": "GlobalStrings",
+"en": "Honor",
+"de": "Ehre",
+"es": "Honor",
+"mx": "Honor",
+"pt": "Honra",
+"ru": "Честь"
+},
+"Honoré": {
+"table": "GlobalStrings",
+"en": "Honored",
+"de": "Wohlwollend",
+"es": "Honrado",
+"mx": "Honorable",
+"pt": "Honrado",
+"ru": "Уважение"
+},
+"Horde": {
+"table": "Faction",
+"en": "Horde",
+"de": "Horde",
+"es": "Horda",
+"mx": "Horda",
+"pt": "Horda",
+"ru": "Орда"
+},
+"Hors de portée": {
+"table": "GlobalStrings",
+"en": "Out of range",
+"de": "Außer Reichweite",
+"es": "Fuera de alcance",
+"mx": "Fuera de alcance",
+"pt": "Fora de alcance",
+"ru": "Вне зоны действия."
+},
+"Hors de portée.": {
+"table": "GlobalStrings",
+"en": "Out of range.",
+"de": "Außer Reichweite.",
+"es": "Fuera de alcance.",
+"mx": "Fuera de alcance.",
+"pt": "Fora de alcance."
+},
+"Humain": {
+"table": "ChrRaces",
+"en": "Human",
+"de": "Mensch",
+"ru": "Человек"
+},
+"Humanoïde": {
+"table": "CreatureType",
+"en": "Humanoid",
+"de": "Humanoid",
+"es": "Humanoide",
+"mx": "Humanoide",
+"pt": "Humanoide",
+"ru": "Гуманоид"
+},
+"Hurlevent": {
+"table": "AreaTable",
+"pt": "Ventobravo",
+"ru": "Штормград"
+},
+"Hôtel des ventes": {
+"table": "GlobalStrings",
+"en": "Auction House",
+"de": "Auktionshaus",
+"es": "Casa de subastas",
+"mx": "Casa de subastas",
+"pt": "Casa de leilões",
+"ru": "Аукционный дом"
+},
+"Icône": {
+"table": "GlobalStrings",
+"en": "Icon",
+"de": "Symbol",
+"es": "Icono",
+"pt": "Ícone"
+},
+"Illimité": {
+"table": "GlobalStrings",
+"en": "Unlimited",
+"de": "Unbegrenzt",
+"es": "Sin límite",
+"mx": "Sin límite",
+"pt": "Sem limite",
+"ru": "неогр."
+},
+"Importer": {
+"table": "GlobalStrings",
+"en": "Import",
+"de": "Importieren",
+"es": "Importar",
+"mx": "Importar",
+"pt": "Importar",
+"ru": "Импорт"
+},
+"Inamical": {
+"table": "GlobalStrings",
+"en": "Unfriendly",
+"de": "Unfreundlich",
+"es": "Enemigo",
+"mx": "Adverso",
+"pt": "Ignorado",
+"ru": "Неприязнь"
+},
+"Incube": {
+"table": "CreatureFamily",
+"en": "Incubus",
+"de": "Inkubus",
+"es": "Íncubo",
+"mx": "Íncubo",
+"pt": "Íncubo",
+"ru": "Инкуб"
+},
+"Ingénierie": {
+"table": "SkillLine",
+"en": "Engineering",
+"de": "Ingenieurskunst",
+"es": "Ingeniería",
+"mx": "Ingeniería",
+"pt": "Engenharia",
+"ru": "Инженерное дело"
+},
+"Intelligence": {
+"table": "GlobalStrings",
+"en": "Intellect",
+"de": "Intelligenz",
+"mx": "Intelecto",
+"pt": "Intelecto"
+},
+"Interface": {
+"table": "GlobalStrings",
+"en": "Interface",
+"de": "Interface",
+"es": "Interfaz",
+"mx": "Interfaz",
+"pt": "Interface",
+"ru": "Интерфейс"
+},
+"Invitation": {
+"table": "GlobalStrings",
+"en": "Invite Member",
+"de": "Mitglied einladen",
+"es": "Invitar a miembro",
+"mx": "Invitar a miembro",
+"ru": "Пригласить участника"
+},
+"Invité": {
+"table": "GlobalStrings",
+"en": "Invited",
+"de": "Eingeladen",
+"es": "Invitado",
+"mx": "Invitado"
+},
+"Jamais": {
+"table": "GlobalStrings",
+"en": "Never",
+"es": "Nunca",
+"mx": "Nunca",
+"pt": "Nunca",
+"ru": "Никогда"
+},
+"Jambes": {
+"table": "GlobalStrings",
+"en": "Legs",
+"de": "Beine",
+"es": "Piernas",
+"mx": "Piernas",
+"pt": "Pernas",
+"ru": "Ноги"
+},
+"Jeu": {
+"table": "GlobalStrings",
+"mx": "Juego"
+},
+"Jouer": {
+"table": "GlobalStrings",
+"en": "Play",
+"es": "Jugar",
+"mx": "Jugar",
+"pt": "Jogar",
+"ru": "Играть"
+},
+"Joueurs": {
+"table": "GlobalStrings",
+"en": "Players",
+"de": "Spieler",
+"es": "Jugadores",
+"mx": "Jugadores",
+"pt": "Jogadores",
+"ru": "Игроки"
+},
+"Kalimdor": {
+"table": "Map",
+"en": "Kalimdor",
+"de": "Kalimdor",
+"es": "Kalimdor",
+"mx": "Kalimdor",
+"pt": "Kalimdor",
+"ru": "Калимдор"
+},
+"Kraal de Tranchebauge": {
+"table": "AreaTable",
+"en": "Razorfen Kraul",
+"es": "Horado Rajacieno",
+"mx": "Horado Rajacieno",
+"pt": "Urzal dos Tuscos",
+"ru": "Лабиринты Иглошкурых"
+},
+"L'Œil": {
+"table": "GlobalStrings",
+"en": "The Eye",
+"de": "Das Auge",
+"es": "El Ojo",
+"mx": "El Ojo",
+"pt": "O Olho",
+"ru": "Око"
+},
+"La Croisée": {
+"table": "AreaTable",
+"en": "The Crossroads",
+"de": "Crossroads",
+"es": "El Cruce",
+"mx": "El Cruce",
+"pt": "A Encruzilhada",
+"ru": "Перекресток"
+},
+"La Prison": {
+"table": "AreaTable",
+"en": "The Stockade",
+"de": "Das Verlies",
+"es": "Las Mazmorras",
+"mx": "Las Mazmorras",
+"pt": "O Cárcere",
+"ru": "Тюрьма"
+},
+"La cité Submergée": {
+"table": "AreaTable",
+"en": "The Drowned City",
+"de": "Die Versunkene Stadt",
+"es": "La Ciudad Sumergida",
+"mx": "La Ciudad Anegada",
+"pt": "A Cidade Afogada",
+"ru": "Затонувший город"
+},
+"La salle des Thanes": {
+"table": "AreaTable",
+"pt": "Salão dos Thanes",
+"ru": "Чертоги танов"
+},
+"La terrasse du Façonneur": {
+"table": "AreaTable",
+"en": "The Shaper's Terrace",
+"es": "El Bancal del Creador",
+"mx": "El Bancal del Creador",
+"pt": "O Terraço do Moldador",
+"ru": "Терраса Создателя"
+},
+"Lance": {
+"table": "ItemSubClass",
+"en": "Spear",
+"de": "Speer",
+"es": "Lanza",
+"mx": "Lanza",
+"pt": "Lança",
+"ru": "Копье"
+},
+"Langue": {
+"table": "GlobalStrings",
+"pt": "Idioma",
+"ru": "Язык"
+},
+"Le Cœur du Magma": {
+"table": "DungeonEncounter",
+"en": "The Molten Core",
+"de": "Der Geschmolzene Kern",
+"es": "Núcleo de Magma",
+"pt": "O Núcleo Derretido",
+"ru": "Огненные Недра"
+},
+"Le Défi": {
+"table": "GlobalStrings",
+"en": "The Gauntlet",
+"de": "Der Spießrutenlauf",
+"es": "El Guantelete",
+"mx": "El Guantelete",
+"pt": "Forquilha",
+"ru": "Улица Испытаний"
+},
+"Le temple d'Atal'Hakkar": {
+"table": "AreaTable",
+"de": "Der Tempel von Atal'Hakkar",
+"pt": "Templo de Atal'Hakkar",
+"ru": "Храм Атал'Хаккара"
+},
+"Lecture": {
+"table": "GlobalStrings",
+"en": "Playback",
+"de": "Wiedergabe",
+"es": "Reproducir",
+"mx": "Reproducir",
+"pt": "Reproduzir",
+"ru": "Воспроизведение звука"
+},
+"Les Mortemines": {
+"table": "AreaTable",
+"en": "The Deadmines",
+"de": "Die Todesminen",
+"es": "Las Minas de la Muerte",
+"mx": "Las Minas de la Muerte",
+"pt": "Minas Mortas",
+"ru": "Мертвые копи"
+},
+"Les Serres-Rocheuses": {
+"table": "AreaTable",
+"en": "Stonetalon Mountains",
+"de": "Steinkrallengebirge",
+"es": "Sierra Espolón",
+"mx": "Sierra Espolón",
+"pt": "Cordilheira das Torres de Pedra",
+"ru": "Когтистые горы"
+},
+"Les Tarides": {
+"table": "AreaTable",
+"en": "The Barrens",
+"de": "Brachland",
+"es": "Los Baldíos",
+"mx": "Los Baldíos",
+"pt": "Sertões",
+"ru": "Степи"
+},
+"Les deux": {
+"table": "GlobalStrings",
+"en": "Both",
+"de": "Beides",
+"es": "Ambos",
+"mx": "Ambos",
+"pt": "Ambos"
+},
+"Les profondeurs des Saisons": {
+"table": "AreaTable",
+"en": "The Barrow Deeps",
+"de": "Die Tiefengrabhügel",
+"es": "Cavernas del Túmulo",
+"mx": "Las Cavernas del Túmulo",
+"pt": "Profundezas Tumulares",
+"ru": "Обитель"
+},
+"Lien": {
+"table": "GlobalStrings",
+"en": "Link",
+"de": "Link",
+"es": "Enlace",
+"mx": "Enlace",
+"pt": "Link",
+"ru": "Ссылка"
+},
+"Lieutenant-commandant": {
+"table": "GlobalStrings",
+"en": "Lieutenant Commander",
+"de": "Feldkommandant",
+"es": "Teniente coronel",
+"mx": "Teniente coronel",
+"pt": "Tenente-comandante",
+"ru": "Лейтенант-командор"
+},
+"Lieutenant-général": {
+"table": "GlobalStrings",
+"en": "Lieutenant General",
+"de": "Sturmreiter",
+"es": "General",
+"mx": "General",
+"pt": "Tenente-general",
+"ru": "Лейтенант-генерал"
+},
+"Lire": {
+"table": "GlobalStrings",
+"en": "Read",
+"de": "Lesen",
+"es": "Leer",
+"mx": "Leída",
+"pt": "Ler",
+"ru": "Прочитать"
+},
+"Livre": {
+"table": "ItemSubClass",
+"en": "Book",
+"de": "Buch",
+"es": "Libro",
+"mx": "Libro",
+"pt": "Livro",
+"ru": "Книга"
+},
+"Lié quand équipé": {
+"table": "GlobalStrings",
+"en": "Binds when equipped",
+"de": "Wird beim Anlegen gebunden",
+"es": "Se liga al equiparlo",
+"mx": "Se liga al equiparlo",
+"pt": "Vincula-se quando equipado",
+"ru": "Становится персональным при надевании"
+},
+"Loch Modan": {
+"table": "AreaTable",
+"en": "Loch Modan",
+"de": "Loch Modan",
+"es": "Loch Modan",
+"mx": "Loch Modan",
+"pt": "Loch Modan",
+"ru": "Лок Модан"
+},
+"Losange": {
+"table": "GlobalStrings",
+"en": "Diamond",
+"de": "Diamant",
+"es": "Diamante",
+"mx": "Diamante",
+"pt": "Diamante",
+"ru": "Ромб"
+},
+"Loup": {
+"table": "CreatureFamily",
+"en": "Wolf",
+"de": "Wolf",
+"es": "Lobo",
+"pt": "Lobo",
+"ru": "Волк"
+},
+"Lucifron": {
+"table": "DungeonEncounter",
+"en": "Lucifron",
+"de": "Lucifron",
+"es": "Lucifron",
+"mx": "Lucifron",
+"pt": "Lúcifron",
+"ru": "Люцифрон"
+},
+"Lune": {
+"table": "GlobalStrings",
+"en": "Moon",
+"de": "Mond",
+"es": "Luna",
+"mx": "Luna",
+"pt": "Lua",
+"ru": "Полумесяц"
+},
+"Légionnaire": {
+"table": "GlobalStrings",
+"en": "Legionnaire",
+"de": "Zornbringer",
+"es": "Legionario",
+"mx": "Legionario",
+"pt": "Legionário",
+"ru": "Легионер"
+},
+"Macro": {
+"table": "GlobalStrings",
+"en": "Macro",
+"de": "Makro",
+"es": "Macro",
+"mx": "Macro",
+"pt": "Macro",
+"ru": "Макрос"
+},
+"Magma": {
+"table": "GlobalStrings",
+"en": "Magma",
+"de": "Magma",
+"es": "Magma",
+"mx": "Magma",
+"pt": "Magma",
+"ru": "Магма"
+},
+"Mailles": {
+"table": "SkillLine",
+"en": "Mail",
+"de": "Schwere Rüstung",
+"es": "Mallas",
+"mx": "Malla",
+"pt": "Malha"
+},
+"Main de Tyr": {
+"table": "AreaTable",
+"en": "Tyr's Hand",
+"de": "Tyrs Hand",
+"es": "Mano de Tyr",
+"mx": "Mano de Tyr",
+"pt": "Manopla de Tyr",
+"ru": "Длань Тира"
+},
+"Main droite": {
+"table": "GlobalStrings",
+"en": "Main Hand",
+"de": "Waffenhand",
+"mx": "Mano derecha",
+"pt": "Mão principal",
+"ru": "Правая рука"
+},
+"Mains": {
+"table": "GlobalStrings",
+"en": "Hands",
+"de": "Hände",
+"es": "Manos",
+"mx": "Manos",
+"pt": "Mãos",
+"ru": "Кисти рук"
+},
+"Maleterres de l'est": {
+"table": "AreaTable",
+"en": "Eastern Plaguelands",
+"de": "Östliche Pestländer",
+"es": "Tierras de la Peste del Este",
+"mx": "Tierras de la Peste del Este",
+"pt": "Terras Pestilentas Orientais",
+"ru": "Восточные Чумные земли"
+},
+"Maleterres de l’ouest": {
+"table": "AreaTable",
+"en": "Western Plaguelands",
+"de": "Westliche Pestländer",
+"es": "Tierras de la Peste del Oeste",
+"mx": "Tierras de la Peste del Oeste",
+"pt": "Terras Pestilentas Ocidentais",
+"ru": "Западные Чумные земли"
+},
+"Mana": {
+"table": "GlobalStrings",
+"en": "Mana",
+"de": "Mana",
+"es": "Maná",
+"mx": "Maná",
+"pt": "Mana"
+},
+"Manette": {
+"table": "GlobalStrings",
+"en": "Gamepad",
+"de": "Controller",
+"es": "Mando",
+"mx": "Control",
+"pt": "Controle",
+"ru": "Контроллер"
+},
+"Marais des Chagrins": {
+"table": "AreaTable",
+"en": "Swamp of Sorrows",
+"de": "Sümpfe des Elends",
+"es": "Pantano de las Penas",
+"mx": "Pantano de las Penas",
+"pt": "Pântano das Mágoas",
+"ru": "Болото Печали"
+},
+"Maraudon": {
+"table": "AreaTable",
+"en": "Maraudon",
+"de": "Maraudon",
+"es": "Maraudon",
+"mx": "Maraudon",
+"pt": "Maraudon",
+"ru": "Мародон"
+},
+"Marchand": {
+"table": "GlobalStrings",
+"de": "Händler",
+"ru": "Торговец"
+},
+"Marcheur du Vide": {
+"table": "CreatureFamily",
+"en": "Voidwalker",
+"de": "Leerwandler",
+"es": "Abisario",
+"mx": "Abisario",
+"pt": "Emissário do Caos",
+"ru": "Демон Бездны"
+},
+"Marques": {
+"table": "GlobalStrings",
+"en": "Markings",
+"de": "Tätowierungen",
+"es": "Marcas",
+"mx": "Marcas",
+"pt": "Tatuagens",
+"ru": "Раскраска"
+},
+"Marécage d'Âprefange": {
+"table": "AreaTable",
+"en": "Dustwallow Marsh",
+"de": "Marschen von Dustwallow",
+"es": "Marjal Revolcafango",
+"mx": "Marjal Revolcafango",
+"pt": "Pântano Vadeoso",
+"ru": "Пылевые топи"
+},
+"Maréchal": {
+"table": "GlobalStrings",
+"en": "Marshal",
+"de": "Marschall",
+"es": "Mariscal",
+"mx": "Mariscal",
+"pt": "Marechal",
+"ru": "Маршал"
+},
+"Masse": {
+"table": "SkillLine",
+"de": "Streitkolben"
+},
+"Maître": {
+"table": "GlobalStrings",
+"en": "Master",
+"de": "Meister",
+"es": "Maestro",
+"mx": "Maestro",
+"pt": "Mestre",
+"ru": "Мастер"
+},
+"Maître de classe": {
+"table": "GlobalStrings",
+"en": "Class Trainer",
+"de": "Lehrer für eine Klasse",
+"es": "Instructor de clase",
+"mx": "Instructor de clase",
+"pt": "Instrutor de classe",
+"ru": "Учитель классовых навыков"
+},
+"Maître de vol": {
+"table": "GlobalStrings",
+"en": "Flight Master",
+"de": "Flugmeister",
+"es": "Maestro de vuelo",
+"mx": "Maestro de vuelo",
+"pt": "Mestre de voo",
+"ru": "Распорядитель полетов"
+},
+"Maîtres": {
+"table": "GlobalStrings",
+"en": "Trainers",
+"de": "Lehrer",
+"es": "Instructores",
+"mx": "Instructores",
+"pt": "Instrutores",
+"ru": "Учителя"
+},
+"Maîtrise": {
+"table": "GlobalStrings",
+"en": "Mastery",
+"de": "Meisterschaft",
+"mx": "Maestría",
+"pt": "Maestria"
+},
+"Maîtrise des bêtes": {
+"table": "SkillLine",
+"en": "Beast Mastery",
+"pt": "Domínio das Feras"
+},
+"Meilleur": {
+"table": "GlobalStrings",
+"en": "Best",
+"de": "Beste",
+"es": "Mejor",
+"mx": "Mejor",
+"pt": "Melhor",
+"ru": "Лучший"
+},
+"Membre": {
+"table": "GlobalStrings",
+"en": "Member",
+"de": "Mitglied",
+"es": "Miembro",
+"mx": "Miembro",
+"pt": "Membro",
+"ru": "Член гильдии"
+},
+"Menace": {
+"table": "GlobalStrings",
+"en": "Threat",
+"mx": "Amenaza",
+"ru": "Угроза"
+},
+"Menu": {
+"table": "GlobalStrings",
+"en": "Menu",
+"de": "Menü",
+"es": "Menú",
+"mx": "Menú",
+"pt": "Menu",
+"ru": "Меню"
+},
+"Mes talents": {
+"table": "GlobalStrings",
+"en": "My Talents",
+"de": "Meine Talente",
+"es": "Mis talentos",
+"mx": "Mis talentos",
+"pt": "Meus Talentos",
+"ru": "Способности"
+},
+"Message du jour": {
+"table": "GlobalStrings",
+"en": "Message of the Day",
+"de": "Nachricht des Tages",
+"es": "Mensaje diario",
+"pt": "Mensagem do dia",
+"ru": "Сообщение дня"
+},
+"Mettre en vente": {
+"table": "GlobalStrings",
+"en": "Post Auctions",
+"de": "Auktionen einstellen",
+"es": "Crear subastas",
+"mx": "Publicar subastas",
+"pt": "Leilões finalizados",
+"ru": "Выставление лотов"
+},
+"Mille pointes": {
+"table": "AreaTable",
+"en": "Thousand Needles",
+"de": "Tausend Nadeln",
+"es": "Las Mil Agujas",
+"mx": "Las Mil Agujas",
+"pt": "Mil Agulhas",
+"ru": "Тысяча Игл"
+},
+"Minage": {
+"table": "SkillLine",
+"en": "Mining",
+"de": "Bergbau",
+"es": "Minería",
+"mx": "Minería",
+"pt": "Mineração",
+"ru": "Горное дело"
+},
+"Minicarte": {
+"table": "GlobalStrings",
+"ru": "Мини-карта"
+},
+"Modèle": {
+"table": "GlobalStrings",
+"pt": "Modelo"
+},
+"Moi": {
+"table": "GlobalStrings",
+"en": "Me",
+"de": "Spieler",
+"es": "Yo",
+"mx": "Yo",
+"pt": "Eu",
+"ru": "Я"
+},
+"Monastère Écarlate": {
+"table": "LFGDungeons",
+"en": "Scarlet Monastery",
+"de": "Das Scharlachrote Kloster",
+"es": "Monasterio Escarlata",
+"mx": "Monasterio Escarlata",
+"pt": "Monastério Escarlate",
+"ru": "Монастырь Алого ордена"
+},
+"Monastère écarlate": {
+"table": "AreaTable",
+"en": "Scarlet Monastery",
+"es": "Monasterio Escarlata",
+"mx": "Monasterio Escarlata",
+"pt": "Monastério Escarlate",
+"ru": "Монастырь Алого ордена"
+},
+"Monde": {
+"table": "GlobalStrings",
+"en": "World",
+"de": "Welt",
+"es": "Mundo",
+"mx": "Mundo",
+"pt": "Mundo",
+"ru": "Мир"
+},
+"Mont Rochenoire": {
+"table": "AreaTable",
+"en": "Blackrock Mountain",
+"de": "Der Blackrock",
+"es": "Montaña Roca Negra",
+"mx": "Montaña Roca Negra",
+"pt": "Montanha Rocha Negra",
+"ru": "Черная гора"
+},
+"Montagnes d'Alterac": {
+"table": "AreaTable",
+"en": "Alterac Mountains",
+"de": "Alteracgebirge",
+"es": "Montañas de Alterac",
+"mx": "Montañas de Alterac",
+"pt": "Montanhas de Alterac",
+"ru": "Альтеракские горы"
+},
+"Monter": {
+"table": "GlobalStrings",
+"en": "Mount",
+"de": "Aufsitzen",
+"es": "Montar",
+"mx": "Montar",
+"pt": "Montar",
+"ru": "Оседлать"
+},
+"Montrer": {
+"table": "GlobalStrings",
+"en": "Point",
+"de": "Spitze",
+"es": "Punto",
+"mx": "Punto",
+"pt": "Apontar",
+"ru": "Указать"
+},
+"Monture": {
+"table": "ItemSubClass",
+"en": "Mount",
+"de": "Reittier",
+"es": "Montura",
+"mx": "Montura",
+"pt": "Montaria",
+"ru": "Транспорт"
+},
+"Montures": {
+"table": "SkillLine",
+"de": "Reittiere"
+},
+"Montures et mascottes": {
+"table": "GlobalStrings",
+"en": "Mounts And Pets",
+"de": "Reit- und Haustiere",
+"es": "Monturas y mascotas",
+"mx": "Monturas y mascotas",
+"pt": "Montarias e Mascotes",
+"ru": "Транспорт и питомцы"
+},
+"Mort-vivant": {
+"table": "ChrRaces",
+"en": "Undead",
+"ru": "Нежить"
+},
+"Mortemines": {
+"table": "Map",
+"en": "Deadmines",
+"de": "Todesminen",
+"es": "Minas de la Muerte",
+"mx": "Minas de la Muerte",
+"pt": "Minas Mortas",
+"ru": "Мертвые копи"
+},
+"Morts": {
+"table": "GlobalStrings",
+"en": "Deaths",
+"de": "Tode",
+"es": "Muertes",
+"mx": "Muertes",
+"pt": "Mortes",
+"ru": "Смерти"
+},
+"Moulin-de-Tarren": {
+"table": "AreaTable",
+"en": "Tarren Mill",
+"de": "Tarrens Mühle",
+"es": "Molino Tarren",
+"mx": "Molino Tarren",
+"pt": "Serraria Tarren",
+"ru": "Мельница Таррен"
+},
+"Moulin-de-l'Ambre": {
+"table": "AreaTable",
+"en": "Ambermill",
+"de": "Ambermill",
+"es": "Molino Ámbar",
+"mx": "Molino Ámbar",
+"pt": "Lenhâmbar",
+"ru": "Янтарная мельница"
+},
+"Munitions": {
+"table": "GlobalStrings",
+"de": "Munition",
+"es": "Munición",
+"mx": "Munición",
+"pt": "Munição",
+"ru": "Боеприпасы"
+},
+"Musique": {
+"table": "GlobalStrings",
+"ru": "Музыка"
+},
+"Mécanique": {
+"table": "CreatureType",
+"en": "Mechanical",
+"de": "Mechanisch",
+"es": "Mecánico",
+"mx": "Mecánico",
+"pt": "Mecânico",
+"ru": "Механизм"
+},
+"Mécontent": {
+"table": "GlobalStrings",
+"en": "Unhappy",
+"de": "Unzufrieden",
+"es": "Descontento",
+"mx": "Descontento",
+"pt": "Infeliz",
+"ru": "Несчастлив"
+},
+"Métier": {
+"table": "GlobalStrings",
+"en": "Profession",
+"de": "Beruf",
+"es": "Profesión",
+"mx": "Profesión",
+"pt": "Profissão",
+"ru": "Профессия"
+},
+"Métiers": {
+"table": "GlobalStrings",
+"en": "Professions",
+"de": "Berufe",
+"es": "Profesiones",
+"mx": "Profesiones",
+"pt": "Profissões",
+"ru": "Профессии"
+},
+"Mêlée": {
+"table": "GlobalStrings",
+"en": "Melee",
+"de": "Nahkampf",
+"es": "Cuerpo a cuerpo",
+"mx": "Cuerpo a cuerpo",
+"pt": "Corpo a corpo",
+"ru": "Ближний бой"
+},
+"Naxxramas": {
+"table": "AreaTable",
+"en": "Naxxramas",
+"de": "Naxxramas",
+"es": "Naxxramas",
+"mx": "Naxxramas",
+"pt": "Naxxramas",
+"ru": "Наксрамас"
+},
+"Neutre": {
+"table": "GlobalStrings",
+"en": "Neutral",
+"es": "Neutral",
+"mx": "Neutral"
+},
+"Niveau %d": {
+"table": "GlobalStrings",
+"en": "Level %d",
+"de": "Stufe %d",
+"es": "Nivel %d",
+"mx": "Nivel %d",
+"pt": "Nível %d"
+},
+"Niveau %s": {
+"table": "GlobalStrings",
+"en": "Level %s",
+"de": "Stufe %s",
+"es": "Nivel %s",
+"mx": "Nivel %s",
+"pt": "Nível %s",
+"ru": "Уровень %s"
+},
+"Niveau d'objet": {
+"table": "GlobalStrings",
+"en": "Item Level",
+"de": "Gegenstandsstufe",
+"es": "Nivel de objeto",
+"mx": "Nivel de objeto",
+"pt": "Nível de Item",
+"ru": "Уровень предметов"
+},
+"Niveaux": {
+"table": "GlobalStrings",
+"en": "Level Range",
+"de": "Stufenreichw.",
+"es": "Niveles",
+"pt": "Intervalo de níveis",
+"ru": "Уровни"
+},
+"Nom": {
+"table": "GlobalStrings",
+"en": "Name",
+"de": "Name",
+"es": "Nombre",
+"mx": "Nombre",
+"pt": "Nome"
+},
+"Nombre": {
+"table": "GlobalStrings",
+"en": "Numeric Value",
+"de": "Numerischer Wert",
+"es": "Valor numérico",
+"mx": "Valor numérico",
+"pt": "Valor numérico",
+"ru": "Цифровое значение"
+},
+"Noms": {
+"table": "GlobalStrings",
+"en": "Names",
+"de": "Namen",
+"es": "Nombres",
+"mx": "Nombres",
+"pt": "Nomes",
+"ru": "Имена"
+},
+"Non": {
+"table": "GlobalStrings",
+"en": "No",
+"de": "Nein",
+"es": "No",
+"mx": "No",
+"pt": "Não",
+"ru": "Нет"
+},
+"Nourriture": {
+"table": "GlobalStrings",
+"en": "Food",
+"de": "Essen",
+"es": "Comida",
+"mx": "Comida",
+"pt": "Comida"
+},
+"Nourriture et boissons": {
+"table": "GlobalStrings",
+"en": "Food & Drink",
+"de": "Speis & Trank",
+"es": "Comida y bebida",
+"mx": "Comida y bebida",
+"pt": "Comida e bebida",
+"ru": "Еда и напитки"
+},
+"Nouveau nom": {
+"table": "GlobalStrings",
+"en": "New Name",
+"de": "Neuer Name",
+"es": "Nuevo nombre",
+"mx": "Nombre nuevo",
+"pt": "Nome novo",
+"ru": "Новое название"
+},
+"Nouveau profil": {
+"table": "GlobalStrings",
+"en": "New Profile",
+"de": "Neues Profil",
+"es": "Perfil nuevo",
+"mx": "Perfil nuevo",
+"pt": "Novo perfil",
+"ru": "Новый профиль"
+},
+"Nouveautés": {
+"table": "GlobalStrings",
+"es": "Novedades",
+"ru": "Что нового?"
+},
+"Nouvel ensemble": {
+"table": "GlobalStrings",
+"en": "New Set",
+"de": "Neues Set",
+"es": "Nuevo conjunto",
+"mx": "Nuevo conjunto",
+"pt": "Novo Conjunto",
+"ru": "Новый комплект"
+},
+"Nouvelle": {
+"table": "GlobalStrings",
+"en": "New",
+"de": "Neu",
+"es": "Nuevo",
+"mx": "Nuevo",
+"pt": "Novo",
+"ru": "Создать"
+},
+"Nuit": {
+"table": "SpellItemEnchantment",
+"en": "Night",
+"de": "Nacht",
+"es": "Noche",
+"mx": "Noche",
+"pt": "Noite",
+"ru": "Ночь"
+},
+"Nythus le Ligerêve": {
+"table": "DungeonEncounter",
+"en": "Nythus the Dreambound",
+"de": "Nythus der Traumgebundene",
+"es": "Nythus el Vinculasueño",
+"mx": "Nythus, el Atasueños",
+"pt": "Nythus, o Atado aos Sonhos",
+"ru": "Нифий Грань Сна"
+},
+"Objectif": {
+"table": "GlobalStrings",
+"en": "Goal",
+"de": "Ziel",
+"es": "Objetivo",
+"mx": "Meta",
+"ru": "Цель"
+},
+"Objet": {
+"table": "GlobalStrings",
+"en": "Item",
+"de": "Gegenstand",
+"es": "Objeto",
+"mx": "Objeto",
+"pt": "Item",
+"ru": "Предмет"
+},
+"Objet de quête": {
+"table": "GlobalStrings",
+"en": "Quest Item",
+"de": "Questgegenstand",
+"es": "Objeto de misión",
+"mx": "Objeto de misión",
+"pt": "Item de missão",
+"ru": "Предмет, необходимый для задания"
+},
+"Objets": {
+"table": "GlobalStrings",
+"en": "Items",
+"de": "Gegenstände",
+"es": "Objetos",
+"mx": "Objetos",
+"pt": "Itens",
+"ru": "Предметы"
+},
+"Objets de quête": {
+"table": "GlobalStrings",
+"en": "Quest Items",
+"de": "Questgegenstände",
+"es": "Objetos de misión",
+"mx": "Objetos de misión"
+},
+"Obtenu": {
+"table": "GlobalStrings",
+"en": "Collected",
+"de": "Gesammelt",
+"es": "Conseguidos",
+"mx": "Obtenidas",
+"pt": "Coletado",
+"ru": "Получено"
+},
+"Obtenus": {
+"table": "GlobalStrings",
+"en": "Collected",
+"de": "Gesammelt",
+"mx": "Conseguidos",
+"ru": "Полученные"
+},
+"Offres": {
+"table": "GlobalStrings",
+"en": "Bids",
+"de": "Gebote",
+"es": "Pujas",
+"mx": "Pujas",
+"pt": "Lances",
+"ru": "Ставки"
+},
+"Ombre": {
+"table": "TalentTab",
+"en": "Shadow",
+"de": "Schatten",
+"pt": "Sombra"
+},
+"Onglet": {
+"table": "GlobalStrings",
+"en": "Tab",
+"de": "Tab-Taste",
+"es": "Tabulador",
+"mx": "Tabulador",
+"pt": "Aba",
+"ru": "Вкладки"
+},
+"Onyxia": {
+"table": "LFGDungeons",
+"en": "Onyxia",
+"de": "Onyxia",
+"es": "Onyxia",
+"mx": "Onyxia",
+"pt": "Onyxia",
+"ru": "Ониксия"
+},
+"Opacité": {
+"table": "GlobalStrings",
+"en": "Opacity",
+"de": "Transparenz",
+"es": "Opacidad",
+"mx": "Opacidad",
+"pt": "Opacidade",
+"ru": "Непрозрачность"
+},
+"Options": {
+"table": "GlobalStrings",
+"en": "Options",
+"de": "Optionen",
+"es": "Opciones",
+"mx": "Opciones",
+"pt": "Opções"
+},
+"Or": {
+"table": "GlobalStrings",
+"en": "Gold",
+"de": "Gold",
+"es": "Oro",
+"pt": "Ouro"
+},
+"Ordre alphabétique": {
+"table": "GlobalStrings",
+"en": "Alphabetical",
+"es": "Alfabético",
+"mx": "Alfabético",
+"pt": "Ordem alfabética"
+},
+"Orgrimmar": {
+"table": "Faction",
+"en": "Orgrimmar",
+"de": "Orgrimmar",
+"es": "Orgrimmar",
+"mx": "Orgrimmar",
+"pt": "Orgrimmar",
+"ru": "Оргриммар"
+},
+"Oublier": {
+"table": "GlobalStrings",
+"en": "Unlearn",
+"de": "Verlernen",
+"es": "Olvidar",
+"mx": "Olvidar",
+"pt": "Desaprender",
+"ru": "Забыть навык"
+},
+"Oublier %s": {
+"table": "GlobalStrings",
+"en": "Unlearn %s",
+"de": "%s verlernen",
+"es": "Olvidar %s",
+"mx": "Olvidar %s",
+"pt": "Desaprender %s",
+"ru": "Отказаться от профессии \"%1$s\""
+},
+"Ours": {
+"table": "CreatureFamily",
+"en": "Bear",
+"de": "Bär",
+"es": "Oso",
+"mx": "Oso",
+"pt": "Urso",
+"ru": "Медведь"
+},
+"Outils": {
+"table": "GlobalStrings",
+"en": "Tools",
+"de": "Werkzeuge",
+"es": "Herramientas",
+"mx": "Herramientas",
+"pt": "Ferramentas",
+"ru": "Инструменты"
+},
+"Outils de métier": {
+"table": "GlobalStrings",
+"en": "Profession Tool",
+"de": "Berufswerkzeug",
+"es": "Herramienta de profesión",
+"mx": "Herramienta de profesión",
+"pt": "Ferramenta de profissão",
+"ru": "Инструмент для профессии"
+},
+"Ouvrir": {
+"table": "GlobalStrings",
+"en": "Open",
+"de": "Offen",
+"es": "Abrir",
+"mx": "Abrir",
+"pt": "Abrir",
+"ru": "Открыть"
+},
+"PNJ": {
+"table": "GlobalStrings",
+"en": "NPCs",
+"de": "NSCs",
+"es": "PNJ",
+"mx": "PNJ",
+"pt": "PNJs",
+"ru": "NPC"
+},
+"Paladin": {
+"table": "ChrClasses",
+"en": "Paladin",
+"de": "Paladin",
+"es": "Paladín",
+"mx": "Paladín",
+"ru": "Паладин"
+},
+"Palier": {
+"table": "GlobalStrings",
+"en": "Tier",
+"de": "Stufe",
+"es": "Nivel",
+"mx": "Nivel",
+"pt": "Tipo",
+"ru": "Уровень"
+},
+"Par défaut": {
+"table": "GlobalStrings",
+"de": "Standard",
+"ru": "По умолчанию"
+},
+"Parade": {
+"table": "GlobalStrings",
+"en": "Parry",
+"de": "Parieren"
+},
+"Partage": {
+"table": "GlobalStrings",
+"en": "Share",
+"de": "Teilen",
+"es": "Compartir",
+"mx": "Compartir",
+"pt": "Compartilhar",
+"ru": "Предложить"
+},
+"Partager": {
+"table": "GlobalStrings",
+"en": "Share",
+"de": "Teilen",
+"es": "Compartir",
+"mx": "Compartir",
+"pt": "Compartilhar",
+"ru": "Поделиться"
+},
+"Pas assez de rage": {
+"table": "GlobalStrings",
+"en": "Not enough rage",
+"de": "Nicht genug Wut",
+"es": "No tienes suficiente ira",
+"mx": "No tienes suficiente ira",
+"pt": "Sem raiva suficiente",
+"ru": "Недостаточно ярости"
+},
+"Pas de réponse": {
+"table": "GlobalStrings",
+"en": "No Response",
+"de": "Keine Antwort",
+"es": "No responde",
+"mx": "No responde",
+"pt": "Nenhuma resposta",
+"ru": "Не отвечает"
+},
+"Pas de tir": {
+"table": "SpellItemEnchantment",
+"en": "Run and Gun",
+"de": "Rennen und Schießen",
+"es": "Disparo en carrera",
+"mx": "Avanzar y arrasar",
+"pt": "Celeridade Máxima",
+"ru": "Стрельба на бегу"
+},
+"Personnages": {
+"table": "GlobalStrings",
+"en": "Characters",
+"de": "Charaktere",
+"es": "Personajes",
+"mx": "Personajes",
+"pt": "Personag.",
+"ru": "Персонажи"
+},
+"Personne": {
+"table": "GlobalStrings",
+"es": "Nadie",
+"mx": "Nadie",
+"pt": "Ninguém"
+},
+"Petite": {
+"table": "GlobalStrings",
+"en": "Small",
+"de": "Klein",
+"mx": "Pequeño"
+},
+"Pic Rochenoire": {
+"table": "AreaTable",
+"en": "Blackrock Spire",
+"de": "Blackrockspitze",
+"es": "Cumbre de Roca Negra",
+"mx": "Cumbre de Roca Negra",
+"pt": "Pico da Rocha Negra"
+},
+"Pieds": {
+"table": "GlobalStrings",
+"en": "Feet",
+"de": "Füße",
+"es": "Pies",
+"mx": "Pies",
+"pt": "Pés",
+"ru": "Ступни"
+},
+"Pistage": {
+"table": "GlobalStrings",
+"en": "Tracking",
+"pt": "Rastreando"
+},
+"Pièces": {
+"table": "GlobalStrings",
+"en": "Rooms",
+"de": "Räume",
+"es": "Habitaciones",
+"mx": "Habitaciones",
+"pt": "Cômodos",
+"ru": "Комнаты"
+},
+"Plafond": {
+"table": "GlobalStrings",
+"en": "Ceiling",
+"de": "Decke",
+"es": "Techo",
+"mx": "Techo",
+"pt": "Teto",
+"ru": "Потолок"
+},
+"Plaques": {
+"table": "ItemSubClass",
+"en": "Plate",
+"de": "Platte",
+"es": "Placas",
+"mx": "Placas",
+"pt": "Placas"
+},
+"Plus": {
+"table": "GlobalStrings",
+"en": "More",
+"de": "Mehr",
+"es": "Más",
+"mx": "Más",
+"pt": "Mais",
+"ru": "Подробностей"
+},
+"Plus tard": {
+"table": "GlobalStrings",
+"en": "Later",
+"de": "Später",
+"es": "Más tarde",
+"mx": "Más tarde",
+"pt": "Mais tarde",
+"ru": "Позже"
+},
+"Poignets": {
+"table": "GlobalStrings",
+"en": "Wrist",
+"de": "Handgelenke",
+"es": "Muñeca",
+"mx": "Muñeca",
+"pt": "Pulsos",
+"ru": "Запястья"
+},
+"Poisons": {
+"table": "SkillLine",
+"en": "Poisons",
+"de": "Gifte",
+"es": "Venenos",
+"mx": "Venenos",
+"pt": "Venenos",
+"ru": "Яды"
+},
+"Potion de soins": {
+"table": "GlobalStrings",
+"en": "Health Potion",
+"de": "Heiltrank",
+"es": "Poción de salud",
+"mx": "Poción de salud",
+"pt": "Poção de Vida"
+},
+"Potions": {
+"table": "ItemSubClass",
+"en": "Potions",
+"de": "Tränke",
+"es": "Pociones",
+"mx": "Pociones",
+"pt": "Poções",
+"ru": "Зелья"
+},
+"Prison": {
+"table": "AreaTable",
+"en": "Prison",
+"de": "Das Gefängnis",
+"es": "Prisión",
+"mx": "Prisión",
+"pt": "Prisão",
+"ru": "Тюрьма"
+},
+"Prix": {
+"table": "GlobalStrings",
+"en": "Price",
+"de": "Preis",
+"es": "Precio",
+"mx": "Precio",
+"pt": "Preço",
+"ru": "Цена"
+},
+"Prix d'achat": {
+"table": "GlobalStrings",
+"en": "Buyout Price",
+"de": "Kaufpreis",
+"es": "Precio de compra",
+"mx": "Precio de compra",
+"pt": "Valor de arremate",
+"ru": "Выкупная цена"
+},
+"Prix de vente :": {
+"table": "GlobalStrings",
+"en": "Sale Price:",
+"de": "Verkaufspreis:",
+"es": "Precio de venta:",
+"mx": "Precio de venta:",
+"pt": "Preço de venda:",
+"ru": "Цена продажи:"
+},
+"Prochain niveau": {
+"table": "GlobalStrings",
+"en": "To next level",
+"de": "Bis zur nächsten Stufe",
+"es": "Para el sig. nivel",
+"mx": "Para el siguiente nivel",
+"pt": "Para o próximo nível",
+"ru": "Следующий уровень"
+},
+"Profil": {
+"table": "GlobalStrings",
+"en": "Trait",
+"de": "Eigenschaft",
+"es": "Rasgo",
+"mx": "Atributo",
+"pt": "Especialização",
+"ru": "Особенность"
+},
+"Profils": {
+"table": "GlobalStrings",
+"en": "Traits",
+"de": "Eigenschaften",
+"es": "Rasgos",
+"mx": "Características",
+"pt": "Especializações",
+"ru": "Особенности"
+},
+"Profondeurs de Brassenoire": {
+"table": "AreaTable",
+"en": "Blackfathom Deeps",
+"de": "Blackfathom-Tiefe",
+"es": "Cavernas de Brazanegra",
+"mx": "Cavernas de Brazanegra",
+"pt": "Profundezas Negras",
+"ru": "Непроглядная Пучина"
+},
+"Profondeurs de Rochenoire": {
+"table": "AreaTable",
+"en": "Blackrock Depths",
+"es": "Profundidades de Roca Negra",
+"mx": "Profundidades de Roca Negra",
+"pt": "Abismo Rocha Negra",
+"ru": "Глубины Черной горы"
+},
+"Près": {
+"table": "GlobalStrings",
+"en": "Near",
+"de": "Nah",
+"es": "Cerca",
+"mx": "Cerca",
+"pt": "Perto",
+"ru": "Мин."
+},
+"Précision": {
+"table": "SkillLine",
+"pt": "Precisão"
+},
+"Précédent": {
+"table": "GlobalStrings",
+"en": "Previous",
+"de": "Vorherige",
+"es": "Anterior",
+"mx": "Anterior",
+"pt": "Anterior",
+"ru": "Назад"
+},
+"Prêt": {
+"table": "GlobalStrings",
+"en": "Ready",
+"de": "Bereit",
+"es": "Listo",
+"pt": "Pronto"
+},
+"Prête": {
+"table": "GlobalStrings",
+"en": "Ready",
+"de": "Bereit",
+"es": "Lista",
+"mx": "Lista",
+"pt": "Pronto",
+"ru": "Готова"
+},
+"Puissance d'attaque": {
+"table": "GlobalStrings",
+"en": "Attack Power",
+"de": "Angriffskraft",
+"es": "Poder de ataque",
+"mx": "Poder de ataque",
+"pt": "Poder de ataque",
+"ru": "Сила атаки"
+},
+"Puissance d'attaque à distance": {
+"table": "GlobalStrings",
+"en": "Ranged Attack Power",
+"de": "Distanzangriffskraft",
+"es": "Poder de ataque a distancia"
+},
+"Puissance des sorts": {
+"table": "GlobalStrings",
+"en": "Spell Power",
+"mx": "Poder con hechizos"
+},
+"Puits du chagrin": {
+"table": "DungeonEncounter",
+"en": "Well of Sorrow",
+"de": "Brunnen des Kummers",
+"es": "Pozo de lamentos",
+"mx": "Pozo de lamento",
+"pt": "Poço dos Lamentos",
+"ru": "Купель скорби"
+},
+"Pusillin": {
+"table": "DungeonEncounter",
+"en": "Pusillin",
+"de": "Pusillin",
+"es": "Pusillín",
+"mx": "Pusillín",
+"pt": "Pusillin",
+"ru": "Пузиллин"
+},
+"Pêche": {
+"table": "SkillLine",
+"en": "Fishing",
+"de": "Angeln",
+"es": "Pesca",
+"mx": "Pesca",
+"pt": "Pesca",
+"ru": "Рыбная ловля"
+},
+"Qualité": {
+"table": "GlobalStrings",
+"en": "Quality",
+"de": "Qualität",
+"es": "Calidad",
+"mx": "Calidad",
+"pt": "Qualidade",
+"ru": "Качество"
+},
+"Quand": {
+"table": "GlobalStrings",
+"en": "When",
+"de": "Wann",
+"es": "Cuándo",
+"mx": "Cuándo",
+"pt": "Quando",
+"ru": "Время"
+},
+"Quantité": {
+"table": "GlobalStrings",
+"de": "Anzahl",
+"es": "Cantidad",
+"mx": "Cantidad",
+"pt": "Quantidade",
+"ru": "Количество"
+},
+"Quête": {
+"table": "ItemClass",
+"en": "Quest",
+"de": "Quest",
+"es": "Misión",
+"mx": "Misión",
+"pt": "Missão"
+},
+"Quêtes": {
+"table": "GlobalStrings",
+"pt": "Missões",
+"ru": "Задания"
+},
+"Raccourcis": {
+"table": "GlobalStrings",
+"mx": "Teclado"
+},
+"Ragnaros": {
+"table": "DungeonEncounter",
+"en": "Ragnaros",
+"de": "Ragnaros",
+"es": "Ragnaros",
+"mx": "Ragnaros",
+"pt": "Ragnaros",
+"ru": "Рагнарос"
+},
+"Ramasser": {
+"table": "GlobalStrings",
+"en": "Pick Up",
+"de": "Aufheben",
+"es": "Recoger",
+"mx": "Recoger",
+"pt": "Pegar",
+"ru": "Взять"
+},
+"Rang": {
+"table": "GlobalStrings",
+"en": "Rank",
+"de": "Rang",
+"es": "Posición",
+"mx": "Rango",
+"pt": "Posto",
+"ru": "Звание"
+},
+"Rang minimum": {
+"table": "GlobalStrings",
+"en": "Minimum Rank",
+"de": "Minimaler Rang",
+"es": "Rango mínimo",
+"mx": "Rango mínimo",
+"pt": "Posto mínimo",
+"ru": "Минимальное звание"
+},
+"Rang suivant": {
+"table": "GlobalStrings",
+"en": "Next Rank",
+"de": "Nächster Rang",
+"es": "Siguiente rango",
+"mx": "Siguiente rango",
+"pt": "Próximo Ranque",
+"ru": "Следующий уровень"
+},
+"Ranger": {
+"table": "GlobalStrings",
+"en": "Store",
+"de": "Einlagern",
+"es": "Almacenar",
+"mx": "Almacenar",
+"pt": "Armazenar",
+"ru": "На склад"
+},
+"Rare": {
+"table": "GlobalStrings",
+"en": "Rare",
+"pt": "Raro",
+"ru": "Редкое"
+},
+"Ras Murmegivre": {
+"table": "DungeonEncounter",
+"en": "Ras Frostwhisperer",
+"de": "Ras Frostraunen",
+"es": "Ras Murmuhielo",
+"mx": "Ras Murmuhielo",
+"pt": "Ras Friomúrmuro",
+"ru": "Рас Ледяной Шепот"
+},
+"Recette": {
+"table": "ItemClass",
+"en": "Recipe",
+"de": "Rezept",
+"es": "Receta",
+"mx": "Receta",
+"pt": "Receita",
+"ru": "Рецепты"
+},
+"Recettes": {
+"table": "GlobalStrings",
+"en": "Recipes",
+"de": "Rezepte",
+"es": "Recetas",
+"mx": "Recetas",
+"pt": "Receitas",
+"ru": "Рецепты"
+},
+"Recharger": {
+"table": "GlobalStrings",
+"en": "Reload UI",
+"de": "Neu laden",
+"es": "Reiniciar IU",
+"mx": "Recargar",
+"pt": "Recarregar IU",
+"ru": "Перезагрузка"
+},
+"Recherche": {
+"table": "GlobalStrings",
+"ru": "Поиск"
+},
+"Recherche de groupe": {
+"table": "GlobalStrings",
+"ru": "Поиск группы"
+},
+"Reculer": {
+"table": "GlobalStrings",
+"en": "Move Backward",
+"de": "Rückwärts bewegen",
+"es": "Mover atrás",
+"mx": "Mover atrás",
+"pt": "Mover-se para trás",
+"ru": "Движение назад"
+},
+"Reflet-de-Lune": {
+"table": "AreaTable",
+"en": "Moonglade",
+"es": "Claro de la Luna",
+"mx": "Claro de la Luna",
+"pt": "Clareira da Lua",
+"ru": "Лунная поляна"
+},
+"Refuser": {
+"table": "GlobalStrings",
+"en": "Decline",
+"de": "Ablehnen",
+"es": "Rechazar",
+"mx": "Rechazar",
+"pt": "Recusar"
+},
+"Refusé": {
+"table": "GlobalStrings",
+"en": "Declined",
+"de": "Abgelehnt",
+"es": "Rechazado",
+"mx": "Rechazado",
+"pt": "Recusado",
+"ru": "Отклонено"
+},
+"Regarde": {
+"table": "GlobalStrings",
+"en": "Looking",
+"de": "Sehen",
+"es": "Mirando",
+"mx": "Mirando",
+"pt": "Procurando",
+"ru": "Поиск"
+},
+"Remplacer": {
+"table": "Faction",
+"en": "Replace",
+"de": "Ersetzen",
+"es": "Reemplazar",
+"mx": "Reemplazar",
+"pt": "Substituir",
+"ru": "Замена"
+},
+"Renommer": {
+"table": "GlobalStrings",
+"de": "Umbenennen",
+"ru": "Переименовать"
+},
+"Repaire": {
+"table": "GlobalStrings",
+"en": "Lair",
+"de": "Hort",
+"es": "Guarida",
+"mx": "Guarida",
+"pt": "Covil",
+"ru": "Логово"
+},
+"Repaire d'Onyxia": {
+"table": "AreaTable",
+"en": "Onyxia's Lair",
+"de": "Onyxias Hort",
+"es": "Guarida de Onyxia",
+"mx": "Guarida de Onyxia",
+"ru": "Логово Ониксии"
+},
+"Repaire de l'Aile noire": {
+"table": "AreaTable",
+"en": "Blackwing Lair",
+"de": "Pechschwingenhort",
+"mx": "Guarida de Alanegra",
+"pt": "Covil Asa Negra",
+"ru": "Логово Крыла Тьмы"
+},
+"Repaire des Noiregueules": {
+"table": "AreaTable",
+"en": "Blackmaw Hold",
+"es": "Bastión Faucenegra",
+"mx": "Bastión Faucenegra",
+"pt": "Gruta Bocanera",
+"ru": "Крепость Черночревов"
+},
+"Restauration": {
+"table": "SkillLine",
+"en": "Restoration",
+"es": "Recuperación",
+"mx": "Restauración",
+"pt": "Restauração",
+"ru": "Исцеление"
+},
+"Reste": {
+"table": "GlobalStrings",
+"en": "Stay",
+"de": "Bleiben",
+"es": "Quedarse",
+"mx": "Quedarse",
+"pt": "Ficar",
+"ru": "Стоять"
+},
+"Retirer de la liste": {
+"table": "GlobalStrings",
+"en": "Remove from list",
+"es": "Eliminar de la lista",
+"mx": "Quitar de la lista",
+"pt": "Remover da lista",
+"ru": "Убрать из списка"
+},
+"Retirer des favoris": {
+"table": "GlobalStrings",
+"en": "Unfavorite",
+"de": "Favoriten entfernen",
+"es": "No favorito",
+"mx": "Quitar de favoritos",
+"pt": "Remover dos favoritos",
+"ru": "Удалить из избранного"
+},
+"Retour": {
+"table": "GlobalStrings",
+"de": "Zurück"
+},
+"Retrait": {
+"table": "GlobalStrings",
+"en": "Withdraw",
+"de": "Entnehmen",
+"es": "Retirar",
+"mx": "Retirar",
+"pt": "Retirar"
+},
+"Rien": {
+"table": "GlobalStrings",
+"en": "None",
+"de": "Ohne",
+"es": "Sin",
+"mx": "Ninguno",
+"pt": "Nada",
+"ru": "Нет"
+},
+"Rotation": {
+"table": "GlobalStrings",
+"en": "Rotate",
+"de": "Drehen",
+"es": "Rotar",
+"mx": "Rotar",
+"pt": "Girar",
+"ru": "Вращение"
+},
+"Rouge": {
+"table": "Faction",
+"en": "Red",
+"de": "Rot",
+"es": "Rojo",
+"mx": "Rojo",
+"pt": "Vermelho",
+"ru": "Красные"
+},
+"Ruche'Regal": {
+"table": "AreaTable",
+"en": "Hive'Regal",
+"de": "Bau des Regalschwarms",
+"es": "Colmen'Regal",
+"mx": "Colmen'Regal",
+"pt": "Colme'Régia",
+"ru": "Улей Регал"
+},
+"Ruines": {
+"table": "AreaTable",
+"en": "Ruins",
+"de": "Ruinen",
+"es": "Ruinas",
+"mx": "Ruinas",
+"pt": "Ruínas",
+"ru": "Руины"
+},
+"Ruines d'Ahn'Qiraj": {
+"table": "AreaTable",
+"en": "Ruins of Ahn'Qiraj",
+"de": "Ruinen von Ahn'Qiraj",
+"es": "Ruinas de Ahn'Qiraj",
+"mx": "Ruinas de Ahn'Qiraj",
+"pt": "Ruínas de Ahn'Qiraj",
+"ru": "Руины Ан'Киража"
+},
+"Ruines de Lordaeron": {
+"table": "AreaTable",
+"en": "Ruins of Lordaeron",
+"es": "Ruinas de Lordaeron",
+"mx": "Ruinas de Lordaeron",
+"pt": "Ruínas de Lordaeron",
+"ru": "Руины Лордерона"
+},
+"Récompenses": {
+"table": "GlobalStrings",
+"en": "Rewards",
+"mx": "Recompensas",
+"ru": "Награды"
+},
+"Réglages": {
+"table": "GlobalStrings",
+"en": "Settings",
+"pt": "Configurações"
+},
+"Répare": {
+"table": "GlobalStrings",
+"en": "Repairs",
+"de": "Reparaturen",
+"es": "Reparaciones",
+"mx": "Reparaciones",
+"pt": "Consertos",
+"ru": "Ремонтирует"
+},
+"Réputation": {
+"table": "GlobalStrings",
+"en": "Reputation",
+"de": "Ruf",
+"es": "Reputación",
+"mx": "Reputación",
+"pt": "Reputação"
+},
+"Résistance": {
+"table": "GlobalStrings",
+"ru": "Сопротивление"
+},
+"Résumé": {
+"table": "GlobalStrings",
+"es": "Resumen",
+"mx": "Resumen"
+},
+"Révéré": {
+"table": "GlobalStrings",
+"en": "Revered",
+"de": "Respektvoll",
+"es": "Reverenciado",
+"mx": "Venerado",
+"pt": "Reverenciado",
+"ru": "Почтение"
+},
+"Rêve d'émeraude": {
+"table": "Map",
+"en": "Emerald Dream",
+"de": "Smaragdgrüner Traum",
+"es": "Sueño Esmeralda",
+"mx": "Sueño Esmeralda",
+"pt": "Sonho Esmeralda",
+"ru": "Изумрудный Сон"
+},
+"Rôle": {
+"table": "GlobalStrings",
+"en": "Role",
+"de": "Rolle",
+"es": "Función",
+"pt": "Função"
+},
+"Sac à dos": {
+"table": "GlobalStrings",
+"ru": "Рюкзак"
+},
+"Sacré": {
+"table": "SkillLine",
+"en": "Holy",
+"de": "Heilig",
+"mx": "Sagrado",
+"pt": "Sagrado"
+},
+"Sacs": {
+"table": "GlobalStrings",
+"en": "Bags",
+"de": "Taschen",
+"es": "Bolsas",
+"mx": "Bolsas",
+"pt": "Bolsas",
+"ru": "Сумки"
+},
+"Salut !": {
+"table": "GlobalStrings",
+"en": "Hey, man.",
+"de": "He, Mann.",
+"es": "Oye, tú.",
+"mx": "Oye, tú.",
+"pt": "Ei, cara.",
+"ru": "Эй, вы!"
+},
+"Sans": {
+"table": "GlobalStrings",
+"en": "None",
+"de": "Ohne",
+"pt": "Nenhum",
+"ru": "Нет"
+},
+"Scholomance": {
+"table": "AreaTable",
+"en": "Scholomance",
+"de": "Scholomance",
+"es": "Scholomance",
+"mx": "Scholomance",
+"pt": "Scolomântia",
+"ru": "Некроситет"
+},
+"Score": {
+"table": "GlobalStrings",
+"pt": "Pontuação"
+},
+"Secourisme": {
+"table": "SkillLine",
+"en": "First Aid",
+"de": "Erste Hilfe",
+"es": "Primeros auxilios",
+"mx": "Primeros auxilios",
+"ru": "Первая помощь"
+},
+"Seigneur de guerre": {
+"table": "GlobalStrings",
+"en": "Warlord",
+"de": "Kriegsfürst",
+"es": "Señor de la Guerra",
+"mx": "Señor de la Guerra",
+"pt": "Senhor da Guerra",
+"ru": "Вождь"
+},
+"Semaine dernière": {
+"table": "GlobalStrings",
+"en": "Last Week",
+"de": "Letzte Woche",
+"es": "Semana pasada",
+"mx": "Semana pasada",
+"pt": "Semana passada",
+"ru": "За прошлую неделю"
+},
+"Sergent": {
+"table": "GlobalStrings",
+"en": "Sergeant",
+"pt": "Terceiro-sargento",
+"ru": "Сержант"
+},
+"Sergent-chef": {
+"table": "GlobalStrings",
+"pt": "Segundo-sargento",
+"ru": "Старший сержант"
+},
+"Sergent-major": {
+"table": "GlobalStrings",
+"en": "Sergeant Major",
+"de": "Fähnrich",
+"es": "Alférez",
+"mx": "Alférez",
+"pt": "Primeiro-sargento",
+"ru": "Старшина"
+},
+"Shazzrah": {
+"table": "DungeonEncounter",
+"en": "Shazzrah",
+"de": "Shazzrah",
+"es": "Shazzrah",
+"mx": "Shazzrah",
+"pt": "Shazzrah",
+"ru": "Шаззрах"
+},
+"Silithus": {
+"table": "AreaTable",
+"en": "Silithus",
+"de": "Silithus",
+"es": "Silithus",
+"mx": "Silithus",
+"pt": "Silithus",
+"ru": "Силитус"
+},
+"Social": {
+"table": "GlobalStrings",
+"en": "Social",
+"es": "Social",
+"pt": "Social",
+"ru": "Общение"
+},
+"Soigneur": {
+"table": "GlobalStrings",
+"en": "Healer",
+"de": "Heilung",
+"es": "Sanador",
+"mx": "Sanador",
+"pt": "Cura",
+"ru": "Лекарь"
+},
+"Soldat": {
+"table": "GlobalStrings",
+"en": "Private",
+"de": "Gefreiter",
+"es": "Soldado",
+"mx": "Soldado",
+"pt": "Recruta",
+"ru": "Рядовой"
+},
+"Sombre": {
+"table": "GlobalStrings",
+"en": "Dark",
+"de": "Dunkel",
+"es": "Oscuro",
+"mx": "Oscuro",
+"pt": "Escuro",
+"ru": "Темный"
+},
+"Sort": {
+"table": "GlobalStrings",
+"en": "Cast",
+"de": "Hat gezaubert",
+"es": "Lanza",
+"mx": "Lanzar",
+"pt": "Lançar",
+"ru": "Способность"
+},
+"Sortie": {
+"table": "GlobalStrings",
+"en": "Out",
+"de": "Nicht dabei",
+"es": "Fuera",
+"mx": "Fuera",
+"pt": "Saída",
+"ru": "Отказано"
+},
+"Sortir": {
+"table": "GlobalStrings",
+"en": "Leave",
+"de": "Verlassen",
+"es": "Salir",
+"mx": "Salir",
+"pt": "Sair",
+"ru": "Уйти"
+},
+"Sorts": {
+"table": "GlobalStrings",
+"de": "Zauber",
+"ru": "Заклинания"
+},
+"Souilles de Tranchebauge": {
+"table": "AreaTable",
+"en": "Razorfen Downs",
+"mx": "Zahúrda Rajacieno",
+"pt": "Urzal dos Mortos",
+"ru": "Курганы Иглошкурых"
+},
+"Spécialisation": {
+"table": "GlobalStrings",
+"en": "Specialization",
+"de": "Spezialisierung",
+"es": "Especialización",
+"mx": "Especialización",
+"pt": "Especialização",
+"ru": "Специализация"
+},
+"Statistiques": {
+"table": "GlobalStrings",
+"en": "Statistics",
+"de": "Statistiken",
+"es": "Estadísticas",
+"mx": "Estadísticas",
+"pt": "Estatísticas",
+"ru": "Статистика"
+},
+"Steppes ardentes": {
+"table": "AreaTable",
+"en": "Burning Steppes",
+"de": "Brennende Steppe",
+"es": "Las Estepas Ardientes",
+"mx": "Las Estepas Ardientes",
+"pt": "Estepes Ardentes",
+"ru": "Пылающие степи"
+},
+"Stratholme": {
+"table": "AreaTable",
+"de": "Stratholme",
+"es": "Stratholme",
+"mx": "Stratholme",
+"pt": "Stratholme",
+"ru": "Стратхольм"
+},
+"Succube": {
+"table": "CreatureFamily",
+"en": "Succubus",
+"de": "Sukkubus",
+"es": "Súcubo",
+"mx": "Súcubo",
+"pt": "Súcubo",
+"ru": "Суккуб"
+},
+"Suite de quêtes": {
+"table": "GlobalStrings",
+"en": "Storyline",
+"de": "Geschichtsstrang",
+"es": "Trama",
+"mx": "Historia",
+"pt": "História",
+"ru": "Сюжетная линия"
+},
+"Suivant": {
+"table": "GlobalStrings",
+"en": "Next",
+"de": "Weiter",
+"es": "Sig.",
+"mx": "Sig.",
+"pt": "Próx.",
+"ru": "Далее"
+},
+"Suivre": {
+"table": "GlobalStrings",
+"mx": "Seguir"
+},
+"Survie": {
+"table": "SkillLine",
+"en": "Survival",
+"es": "Supervivencia",
+"mx": "Supervivencia",
+"pt": "Sobrevivência",
+"ru": "Выживание"
+},
+"Tabard": {
+"table": "GlobalStrings",
+"en": "Tabard",
+"de": "Wappenrock",
+"es": "Tabardo",
+"mx": "Tabardo",
+"pt": "Tabardo",
+"ru": "Гербовая накидка"
+},
+"Tableau de bord": {
+"table": "GlobalStrings",
+"en": "Dashboard",
+"de": "Übersicht",
+"es": "Panel",
+"mx": "Panel",
+"pt": "Painel",
+"ru": "Панель"
+},
+"Taille de la barre": {
+"table": "GlobalStrings",
+"en": "Bar Size",
+"de": "Balkengröße",
+"es": "Tamaño de la barra",
+"mx": "Tamaño de la barra",
+"pt": "Tamanho da Barra",
+"ru": "Размер индикатора"
+},
+"Talent": {
+"table": "GlobalStrings",
+"en": "Talent",
+"de": "Talent",
+"es": "Talento",
+"mx": "Talento",
+"pt": "Talento",
+"ru": "Талант"
+},
+"Talents": {
+"table": "GlobalStrings",
+"en": "Talents",
+"de": "Talente",
+"es": "Talentos",
+"mx": "Talentos",
+"pt": "Talentos"
+},
+"Tanaris": {
+"table": "AreaTable",
+"en": "Tanaris",
+"de": "Tanaris",
+"es": "Tanaris",
+"mx": "Tanaris",
+"pt": "Tanaris",
+"ru": "Танарис"
+},
+"Tauren": {
+"table": "ChrRaces",
+"en": "Tauren",
+"de": "Tauren",
+"es": "Tauren",
+"mx": "Tauren"
+},
+"Technique": {
+"table": "GlobalStrings",
+"en": "Ability",
+"de": "Fähigkeit",
+"es": "Facultad",
+"mx": "Facultad",
+"pt": "Habilidade"
+},
+"Techniques": {
+"table": "GlobalStrings",
+"en": "Abilities",
+"de": "Fähigkeiten",
+"pt": "Habilidades",
+"ru": "Способности"
+},
+"Temple d'Ahn'Qiraj": {
+"table": "Map",
+"en": "Ahn'Qiraj Temple",
+"de": "Tempel von Ahn'Qiraj",
+"es": "Templo de Ahn'Qiraj",
+"mx": "Templo de Ahn'Qiraj",
+"pt": "Templo de Ahn'Qiraj",
+"ru": "Храм Ан'Киража"
+},
+"Temps": {
+"table": "GlobalStrings",
+"en": "Quest Timers",
+"de": "Questzeit",
+"es": "Temporizador",
+"mx": "Temporizadores",
+"pt": "Tempo restante",
+"ru": "Время на задание"
+},
+"Temps restant": {
+"table": "GlobalStrings",
+"en": "Time Remaining",
+"de": "Verbleibende Zeit",
+"es": "Tiempo restante",
+"mx": "Tiempo restante",
+"pt": "Tempo restante",
+"ru": "Оставшееся время"
+},
+"Temps restant :": {
+"table": "GlobalStrings",
+"en": "Time Remaining:",
+"de": "Verbleibende Zeit:",
+"es": "Tiempo restante:",
+"mx": "Tiempo:",
+"pt": "Tempo restante:",
+"ru": "Осталось времени:"
+},
+"Tenue": {
+"table": "GlobalStrings",
+"en": "Outfit",
+"de": "Outfit",
+"es": "Atuendo",
+"mx": "Indumentaria",
+"pt": "Roupa",
+"ru": "Снаряжение"
+},
+"Test": {
+"table": "GlobalStrings",
+"en": "Test",
+"de": "Test",
+"mx": "Test",
+"ru": "Test"
+},
+"Tissu": {
+"table": "SkillLine",
+"en": "Cloth",
+"de": "Stoff",
+"es": "Tela",
+"mx": "Tela",
+"pt": "Tecido"
+},
+"Titres": {
+"table": "GlobalStrings",
+"en": "Titles",
+"de": "Titel",
+"es": "Títulos",
+"mx": "Títulos",
+"pt": "Títulos",
+"ru": "Звания"
+},
+"Torse": {
+"table": "GlobalStrings",
+"en": "Chest",
+"de": "Brust",
+"es": "Pecho",
+"mx": "Pecho",
+"pt": "Torso",
+"ru": "Грудь"
+},
+"Total :": {
+"table": "GlobalStrings",
+"en": "Total:",
+"de": "Gesamt:",
+"es": "Total:",
+"mx": "Total:",
+"pt": "Total:",
+"ru": "Итого:"
+},
+"Totem": {
+"table": "ItemSubClass",
+"en": "Totem",
+"de": "Totem",
+"es": "Tótem",
+"mx": "Tótem",
+"pt": "Totem",
+"ru": "Тотем"
+},
+"Toucher": {
+"table": "GlobalStrings",
+"en": "Hit",
+"de": "Trefferwert",
+"mx": "Golpe",
+"pt": "Acerto"
+},
+"Toujours": {
+"table": "GlobalStrings",
+"en": "Always",
+"de": "Immer",
+"es": "Siempre",
+"mx": "Siempre",
+"pt": "Sempre",
+"ru": "Всегда"
+},
+"Toujours visible": {
+"table": "GlobalStrings",
+"en": "Always Visible",
+"de": "Immer sichtbar",
+"es": "Siempre visible",
+"mx": "Siempre visible",
+"pt": "Sempre visível",
+"ru": "Всегда показывать"
+},
+"Tourment": {
+"table": "GlobalStrings",
+"en": "Torment",
+"de": "Qual",
+"es": "Tormento",
+"mx": "Tormento",
+"pt": "Tormento",
+"ru": "Мучение"
+},
+"Tous les réglages": {
+"table": "GlobalStrings",
+"en": "All Settings",
+"de": "Alle Einstell.",
+"es": "Restablecer todo",
+"mx": "Restablecer todo",
+"pt": "Substituir Todas",
+"ru": "Все параметры"
+},
+"Tout": {
+"table": "GlobalStrings",
+"ru": "Все"
+},
+"Tout le monde": {
+"table": "GlobalStrings",
+"en": "Anyone",
+"de": "Jeder",
+"es": "Cualquiera",
+"mx": "Cualquier persona",
+"pt": "Qualquer pessoa",
+"ru": "Кто угодно"
+},
+"Tout le monde est prêt": {
+"table": "GlobalStrings",
+"en": "Everyone is Ready",
+"de": "Alle sind bereit",
+"es": "Todos listos",
+"mx": "Todos listos",
+"pt": "Todos prontos",
+"ru": "Все готовы."
+},
+"Tout sélectionner": {
+"table": "GlobalStrings",
+"en": "Select All",
+"es": "Seleccionar todo",
+"mx": "Seleccionar todo",
+"pt": "Selecionar todos",
+"ru": "Выбрать все"
+},
+"Toutes": {
+"table": "GlobalStrings",
+"en": "All",
+"de": "Alle",
+"pt": "Todos",
+"ru": "Все"
+},
+"Toutes les classes": {
+"table": "GlobalStrings",
+"en": "All Classes",
+"de": "Alle Klassen",
+"es": "Todas las clases",
+"mx": "Todas las clases",
+"pt": "Todas as classes",
+"ru": "Все классы"
+},
+"Tram des profondeurs": {
+"table": "AreaTable",
+"en": "Deeprun Tram",
+"es": "Tranvía Subterráneo",
+"mx": "Tranvía Subterráneo",
+"pt": "Metrô Correfundo",
+"ru": "Подземный поезд"
+},
+"Traque": {
+"table": "SpellItemEnchantment",
+"en": "Stalker",
+"de": "Pirscher",
+"es": "Acechador",
+"mx": "Acechador",
+"pt": "Espreitador",
+"ru": "Ловчий"
+},
+"Travail du cuir": {
+"table": "SkillLine",
+"en": "Leatherworking",
+"de": "Lederverarbeitung",
+"es": "Peletería",
+"mx": "Peletería",
+"pt": "Couraria",
+"ru": "Кожевничество"
+},
+"Trier": {
+"table": "GlobalStrings",
+"en": "Sort",
+"de": "Sortieren",
+"es": "Ordenar",
+"mx": "Ordenar",
+"pt": "Classificar",
+"ru": "Фильтр"
+},
+"Trier par": {
+"table": "GlobalStrings",
+"en": "Sort By",
+"de": "Sortieren nach",
+"es": "Ordenar por",
+"mx": "Ordenar por",
+"pt": "Classificar por",
+"ru": "Сортировка"
+},
+"Tête": {
+"table": "GlobalStrings",
+"en": "Head",
+"de": "Kopf",
+"es": "Cabeza",
+"mx": "Cabeza",
+"pt": "Cabeça",
+"ru": "Голова"
+},
+"Unique": {
+"table": "GlobalStrings",
+"en": "Unique",
+"de": "Einzigartig",
+"es": "Único",
+"mx": "Único",
+"pt": "Único",
+"ru": "Уникальный"
+},
+"Unique - Équipé": {
+"table": "GlobalStrings",
+"en": "Unique-Equipped",
+"de": "Einzigartig anlegbar",
+"es": "Único-Equipado",
+"mx": "Único-Equipado",
+"pt": "Único-equipado",
+"ru": "Уникальный использующийся"
+},
+"Utiliser": {
+"table": "GlobalStrings",
+"en": "Use",
+"de": "Benutzen",
+"es": "Usar",
+"mx": "Usar",
+"pt": "Usar",
+"ru": "Использовать"
+},
+"Utiliser :": {
+"table": "GlobalStrings",
+"en": "Use:",
+"de": "Benutzen:",
+"es": "Usar:",
+"mx": "Uso:",
+"pt": "Usar:",
+"ru": "Использование:"
+},
+"Utiliser l'objet": {
+"table": "GlobalStrings",
+"en": "Use Item",
+"de": "Gegenstand benutzen",
+"es": "Usar objeto",
+"mx": "Usar objeto",
+"pt": "Usar item",
+"ru": "Использовать предмет"
+},
+"Vaincu": {
+"table": "GlobalStrings",
+"en": "Defeated",
+"es": "Derrotado",
+"mx": "Derrotado",
+"pt": "Derrotado"
+},
+"Vallée d'Alterac": {
+"table": "AreaTable",
+"en": "Alterac Valley",
+"de": "Alteractal",
+"es": "Valle de Alterac",
+"mx": "Valle de Alterac",
+"pt": "Vale Alterac",
+"ru": "Альтеракская долина"
+},
+"Vendeur": {
+"table": "GlobalStrings",
+"es": "Vendedor",
+"mx": "Vendedor"
+},
+"Vendeurs": {
+"table": "GlobalStrings",
+"en": "Vendors",
+"de": "Verkäufer",
+"es": "Mercaderes",
+"mx": "Mercaderes",
+"pt": "Vendedores",
+"ru": "Торговцы"
+},
+"Vendre": {
+"table": "GlobalStrings",
+"en": "Sell",
+"de": "Verkaufen",
+"es": "Vender",
+"mx": "Vender",
+"pt": "Vender",
+"ru": "Продать"
+},
+"Vendu par :": {
+"table": "GlobalStrings",
+"en": "Sold By:",
+"de": "Verkauft von:",
+"es": "Vendido por:",
+"mx": "Vendido por:",
+"pt": "Vendido por:",
+"ru": "Продавец:"
+},
+"Ventes": {
+"table": "GlobalStrings",
+"en": "Auctions",
+"de": "Auktionen",
+"es": "Subastas",
+"mx": "Subastas",
+"pt": "Leilões",
+"ru": "Аукционы"
+},
+"Verrouillé": {
+"table": "GlobalStrings",
+"en": "Locked",
+"es": "Bloqueado"
+},
+"Version": {
+"table": "GlobalStrings",
+"en": "Version",
+"de": "Version",
+"es": "Versión",
+"mx": "Versión",
+"pt": "Versão",
+"ru": "Версия"
+},
+"Victoires honorables": {
+"table": "GlobalStrings",
+"en": "Honorable Kills",
+"es": "Muertes con honor",
+"mx": "Muertes con honor",
+"ru": "Почетные победы"
+},
+"Vide": {
+"table": "GlobalStrings",
+"en": "Empty",
+"de": "Leer",
+"es": "Vacío",
+"pt": "Vazio"
+},
+"Violet": {
+"table": "GlobalStrings",
+"en": "Violet",
+"de": "Violett",
+"es": "Violeta",
+"mx": "Violeta",
+"pt": "Violeta",
+"ru": "Фиолетовый"
+},
+"Visée": {
+"table": "GlobalStrings",
+"en": "Aimed Shot",
+"de": "Gezielter Schuss",
+"es": "Disparo de puntería",
+"mx": "Disparo de puntería",
+"pt": "Tiro Certo",
+"ru": "Прицельный выстрел"
+},
+"Vitesse": {
+"table": "GlobalStrings",
+"en": "Speed",
+"pt": "Velocidade"
+},
+"Vitesse d'attaque": {
+"table": "GlobalStrings",
+"de": "Angriffstempo",
+"es": "Velocidad de ataque",
+"mx": "Velocidad de ataque",
+"pt": "Velocidade de ataque"
+},
+"Voir": {
+"table": "GlobalStrings",
+"en": "View",
+"de": "Anzeigen",
+"es": "Ver",
+"mx": "Ver",
+"pt": "Ver",
+"ru": "Просмотр"
+},
+"Voir les améliorations": {
+"table": "GlobalStrings",
+"en": "View Buffs",
+"de": "Stärkungseffekte ansehen",
+"es": "Ver beneficios",
+"mx": "Ver beneficios",
+"pt": "Ver bônus",
+"ru": "Положительные эффекты"
+},
+"Vol": {
+"table": "GlobalStrings",
+"en": "Skyriding",
+"de": "Himmelsreiten",
+"es": "Surcacielos",
+"mx": "Cielonáutica",
+"pt": "Pilotagem Aérea",
+"ru": "Высший пилотаж"
+},
+"Vous": {
+"table": "GlobalStrings",
+"en": "You",
+"es": "Tú",
+"mx": "Tú",
+"pt": "Você"
+},
+"Voyages": {
+"table": "GlobalStrings",
+"en": "Travel",
+"de": "Reisen",
+"es": "Viajar",
+"mx": "Viajar",
+"pt": "Viagem",
+"ru": "Перемещение"
+},
+"Vue": {
+"table": "GlobalStrings",
+"en": "View",
+"de": "Betrachten",
+"es": "Ver",
+"mx": "Ver",
+"pt": "Visualizar",
+"ru": "Просмотр"
+},
+"Vue précédente": {
+"table": "GlobalStrings",
+"en": "Previous View",
+"de": "Vorherige Ansicht",
+"es": "Vista anterior",
+"mx": "Vista anterior",
+"pt": "Visualização anterior",
+"ru": "Предыдущий ракурс"
+},
+"Vérifier": {
+"table": "GlobalStrings",
+"en": "Check",
+"de": "Überprüfen",
+"es": "Comprobar",
+"mx": "Ver",
+"pt": "Verificar",
+"ru": "Проверка"
+},
+"Vétéran": {
+"table": "GlobalStrings",
+"en": "Veteran",
+"de": "Veteran",
+"es": "Veterano",
+"mx": "Veterano",
+"pt": "Veterano",
+"ru": "Ветеран"
+},
+"WoW Classic": {
+"table": "GlobalStrings",
+"en": "WoW Classic",
+"de": "WoW Classic",
+"es": "WoW Classic",
+"mx": "WoW Classic",
+"pt": "WoW Classic",
+"ru": "WoW Classic"
+},
+"Zone": {
+"table": "GlobalStrings",
+"en": "Zone",
+"de": "Zone",
+"es": "Zona",
+"mx": "Zona",
+"pt": "Zona"
+},
+"Zone inconnue": {
+"table": "GlobalStrings",
+"en": "Unknown Zone",
+"de": "Unbekannte Zone",
+"es": "Zona desconocida",
+"mx": "Zona desconocida",
+"pt": "Zona desconhecida",
+"ru": "Неизвестная зона"
+},
+"activé": {
+"table": "GlobalStrings",
+"en": "off",
+"de": "aus",
+"es": "desactivar",
+"mx": "desactivado",
+"pt": "desativado",
+"ru": "выкл"
+},
+"ami": {
+"table": "GlobalStrings",
+"en": "friendly",
+"de": "Freund",
+"es": "amigo",
+"mx": "amigo",
+"pt": "aliado",
+"ru": "Дружелюбное"
+},
+"armure": {
+"table": "GlobalStrings",
+"en": "armor",
+"de": "rüstung",
+"es": "armadura",
+"mx": "armadura",
+"pt": "armadura",
+"ru": "броня"
+},
+"désactivé": {
+"table": "GlobalStrings",
+"en": "on",
+"de": "an",
+"es": "activar",
+"mx": "activado",
+"pt": "ativado",
+"ru": "вкл"
+},
+"guilde": {
+"table": "GlobalStrings",
+"en": "guild"
+},
+"il y a %s": {
+"table": "GlobalStrings",
+"en": "%s ago",
+"de": "vor %s",
+"es": "hace %s",
+"mx": "Hace %s",
+"pt": "%s atrás",
+"ru": "%s назад"
+},
+"maître": {
+"table": "GlobalStrings",
+"en": "master",
+"de": "Meister",
+"es": "maestro",
+"mx": "maestro",
+"pt": "mestre",
+"ru": "мастер"
+},
+"mort": {
+"table": "GlobalStrings",
+"en": "dead",
+"de": "tot",
+"es": "muerto",
+"mx": "muerto",
+"pt": "morto",
+"ru": "цель мертва"
+},
+"non": {
+"table": "GlobalStrings",
+"en": "no",
+"de": "no",
+"es": "no",
+"mx": "no",
+"pt": "não",
+"ru": "нет"
+},
+"ou": {
+"table": "GlobalStrings",
+"en": "or",
+"de": "oder",
+"es": "También puedes:",
+"mx": "o",
+"pt": "ou"
+},
+"oui": {
+"table": "GlobalStrings",
+"en": "yes",
+"de": "yes",
+"es": "sí",
+"mx": "sí",
+"pt": "sim",
+"ru": "да"
+},
+"par objet": {
+"table": "GlobalStrings",
+"en": "per item",
+"de": "pro Gegenstand",
+"es": "por objeto",
+"mx": "por objeto",
+"pt": "por item",
+"ru": "за предмет"
+},
+"par unité": {
+"table": "GlobalStrings",
+"en": "per unit",
+"de": "pro Einheit",
+"es": "por unidad",
+"mx": "por unidad",
+"pt": "por unid.",
+"ru": "за предмет"
+},
+"raid": {
+"table": "GlobalStrings",
+"en": "raid",
+"de": "schlachtzug",
+"es": "banda",
+"mx": "banda",
+"pt": "raide",
+"ru": "рейд"
+},
+"toutes": {
+"table": "GlobalStrings",
+"en": "all",
+"de": "alle",
+"es": "todos",
+"mx": "todos",
+"pt": "todos",
+"ru": "все"
+},
+"À distance": {
+"table": "GlobalStrings",
+"en": "Ranged",
+"es": "A distancia",
+"mx": "A distancia",
+"pt": "Longo alcance"
+},
+"À rendre": {
+"table": "GlobalStrings",
+"en": "Ready for turn-in",
+"de": "Bereit zur Abgabe",
+"es": "Lista para entregar",
+"mx": "Listo para entregar",
+"pt": "Pronto para entrega",
+"ru": "Можно сдать."
+},
+"À vendre": {
+"table": "GlobalStrings",
+"en": "For Sale",
+"de": "Zu verkaufen",
+"es": "Se vende",
+"mx": "En venta",
+"pt": "À venda",
+"ru": "Продается"
+},
+"À vie": {
+"table": "GlobalStrings",
+"en": "Lifetime",
+"de": "Gesamte Spielzeit",
+"es": "Vida",
+"mx": "Vida",
+"pt": "Vida inteira",
+"ru": "Всего"
+},
+"Éclaireur": {
+"table": "GlobalStrings",
+"en": "Scout",
+"de": "Späher",
+"es": "Explorador",
+"mx": "Explorador",
+"pt": "Batedor",
+"ru": "Разведчик"
+},
+"Éclats": {
+"table": "GlobalStrings",
+"en": "Shards",
+"de": "Splitter",
+"es": "Fragmentos",
+"mx": "Fragmentos",
+"pt": "Fragmentos",
+"ru": "Осколки"
+},
+"Écurie": {
+"table": "GlobalStrings",
+"en": "Stable",
+"de": "Stall",
+"es": "Establo",
+"mx": "Establo",
+"pt": "Estábulo",
+"ru": "В стойле"
+},
+"Élite": {
+"table": "GlobalStrings",
+"en": "Elite",
+"de": "Elite",
+"es": "Élite",
+"mx": "Élite",
+"pt": "Elite"
+},
+"Élémentaire": {
+"table": "ItemSubClass",
+"en": "Elemental",
+"de": "Elementar",
+"es": "Elemental",
+"mx": "Elemental",
+"pt": "Elemental"
+},
+"Émeraude": {
+"table": "GlobalStrings",
+"en": "Emerald",
+"de": "Smaragdgrün",
+"es": "Esmeralda",
+"mx": "Esmeralda",
+"pt": "Esmeralda",
+"ru": "Изумрудный"
+},
+"Épingler": {
+"table": "GlobalStrings",
+"pt": "Fixar"
+},
+"Équilibre": {
+"table": "GlobalStrings",
+"en": "Balance",
+"de": "Gleichgewicht",
+"es": "Equilibrio",
+"mx": "Equilibrio",
+"pt": "Equilíbrio",
+"ru": "Баланс"
+},
+"Équipe": {
+"table": "GlobalStrings",
+"en": "Team",
+"de": "Team",
+"es": "Equipo",
+"mx": "Equipo",
+"pt": "Equipe",
+"ru": "Команда"
+},
+"Équipement": {
+"table": "GlobalStrings",
+"en": "Equipment",
+"de": "Ausrüstung",
+"es": "Equipo",
+"mx": "Equipo",
+"pt": "Equipamento"
+},
+"Équiper": {
+"table": "GlobalStrings",
+"en": "Equip",
+"de": "Anlegen",
+"es": "Equipar",
+"mx": "Equipar",
+"pt": "Equipar",
+"ru": "Надеть"
+},
+"Équipé": {
+"table": "GlobalStrings",
+"en": "Equipped",
+"de": "Ausgerüstet",
+"es": "Equipado",
+"mx": "Equipado",
+"pt": "Equipado",
+"ru": "Используется"
+},
+"Étape %d sur %d": {
+"table": "GlobalStrings",
+"en": "Stage %d of %d",
+"de": "Phase %d von %d",
+"es": "Fase %d de %d",
+"mx": "Fase %d de %d",
+"pt": "Estágio %d de %d",
+"ru": "Этап %d из %d"
+},
+"Îles des Sombrelances": {
+"table": "AreaTable",
+"en": "Darkspear Islands",
+"de": "Darkspear-Inseln",
+"es": "Islas Lanza Negra",
+"mx": "Islas Lanza Negra",
+"pt": "Ilhas Lançanegra",
+"ru": "Острова Черного Копья"
+}
+},
+"ambigus": {
+"%d min": {
+"en": [
+"%d min",
+"%d |4Min:Min;"
+],
+"de": [
+"%d Min.",
+"%d |4Min.:Min.;"
+],
+"es": [
+"%d min",
+"%d |4min:min;"
+],
+"mx": [
+"%d min",
+"%d |4min:min;"
+],
+"ru": [
+"%d мин",
+"%d мин."
+],
+"pt": [
+"%d min",
+"%d minutos"
+]
+},
+"Accueil": {
+"es": [
+"Inicio",
+"Principal"
+],
+"mx": [
+"Inicio",
+"Principal"
+],
+"pt": [
+"Home",
+"Início"
+],
+"ru": [
+"Home",
+"Дом"
+]
+},
+"Acheter": {
+"es": [
+"Adquirir",
+"Comprar"
+],
+"en": [
+"Buyout",
+"Purchase"
+],
+"de": [
+"Kaufen",
+"Sofortkauf"
+],
+"pt": [
+"Arrematar",
+"Comprar"
+],
+"ru": [
+"Выкуп",
+"Приобрести"
+]
+},
+"Activer": {
+"en": [
+"Activate",
+"Enable"
+],
+"ru": [
+"Включить",
+"Применить"
+],
+"de": [
+"Aktivieren",
+"Jetzt aktivieren"
+],
+"es": [
+"Activar",
+"Activar ya"
+],
+"mx": [
+"Activar",
+"Activar ahora"
+],
+"pt": [
+"Ativar",
+"Ativar agora"
+]
+},
+"Afficher": {
+"de": [
+"Anzeige",
+"Anzeigen"
+],
+"es": [
+"Mostrar",
+"Pantalla"
+],
+"mx": [
+"Mostrar",
+"Pantalla"
+],
+"en": [
+"Display",
+"Show"
+],
+"ru": [
+"Отображение",
+"Показать"
+],
+"pt": [
+"Exibir",
+"Mostrar/ocultar"
+]
+},
+"Agilité": {
+"es": [
+"Agilidad",
+"agilidad"
+],
+"ru": [
+"Ловкость",
+"к ловкости"
+]
+},
+"Aide": {
+"ru": [
+"Помощь",
+"Справка"
+],
+"en": [
+"Assist",
+"Help"
+],
+"de": [
+"Hilfe",
+"Unterstützung"
+],
+"es": [
+"Ayuda",
+"Ayudar"
+],
+"mx": [
+"Asistir",
+"Ayuda"
+],
+"pt": [
+"Ajuda",
+"Ajudar"
+]
+},
+"Ajouter": {
+"de": [
+"Hinzufügen",
+"Zusatzgegner"
+],
+"es": [
+"Añadir",
+"Monstruo agregado"
+],
+"mx": [
+"Añadir",
+"Monstruo agregado"
+],
+"pt": [
+"Adicionar",
+"Lacaios"
+],
+"ru": [
+"Добавить",
+"Помощник"
+]
+},
+"Ajouter aux favoris": {
+"mx": [
+"Establecer favorito",
+"Marcar como favorito"
+],
+"es": [
+"Añadir a favoritos",
+"Establecer favorito"
+],
+"pt": [
+"Definir Favorito",
+"Definir favorito"
+]
+},
+"Alchimie": {
+"de": [
+"Alchemie",
+"Alchimie"
+]
+},
+"Amical": {
+"mx": [
+"Aliado",
+"Amistoso"
+]
+},
+"Amis": {
+"de": [
+"Freunde",
+"Freundliche Einheiten"
+],
+"pt": [
+"Aliados",
+"Amigos"
+]
+},
+"Amélioration": {
+"de": [
+"Verstärk",
+"Verstärkung"
+],
+"en": [
+"Enhancement",
+"Upgrade"
+],
+"es": [
+"Mejora",
+"Mejorar"
+],
+"pt": [
+"Aperfeiçoamento",
+"Aprimoramento"
+],
+"ru": [
+"Совершенствование",
+"Улучшение"
+],
+"mx": [
+"Mejora",
+"Mejorar"
+]
+},
+"Améliorations": {
+"en": [
+"Buffs",
+"Enhancements"
+],
+"de": [
+"Stärkungseffekte",
+"Verstärkungen"
+],
+"es": [
+"Beneficios",
+"Mejoras"
+],
+"mx": [
+"Mejoras",
+"Potenciaciones"
+],
+"pt": [
+"Aperfeiçoamentos",
+"Bônus"
+],
+"ru": [
+"Положительные эффекты",
+"Усиления"
+]
+},
+"Annonce": {
+"pt": [
+"Mensagem",
+"Transmissão"
+]
+},
+"Annuler": {
+"en": [
+"Cancel",
+"Revert"
+],
+"de": [
+"Abbrechen",
+"Rückgängig"
+],
+"es": [
+"Cancelar",
+"Revertir"
+],
+"mx": [
+"Cancelar",
+"Revertir"
+],
+"pt": [
+"Cancelar",
+"Reverter"
+],
+"ru": [
+"Назад",
+"Отмена"
+]
+},
+"Apparence": {
+"en": [
+"Appearance",
+"Customize"
+],
+"de": [
+"Anpassen",
+"Darstellung"
+],
+"es": [
+"Apariencia",
+"Personalizar"
+],
+"mx": [
+"Apariencia",
+"Personalizar"
+],
+"pt": [
+"Aparência",
+"Personalizar"
+],
+"ru": [
+"Внешность",
+"Далее"
+]
+},
+"Appel aux armes": {
+"mx": [
+"Llam. a las armas",
+"Llamamiento a las armas"
+]
+},
+"Appris": {
+"es": [
+"Aprendidas",
+"Aprendido"
+]
+},
+"Armes": {
+"en": [
+"Arms",
+"Weapons"
+]
+},
+"Armure": {
+"es": [
+"Armadura",
+"armadura"
+],
+"ru": [
+"Броня",
+"Доспехи"
+]
+},
+"Arrêter le suivi": {
+"de": [
+"Ausblenden",
+"Nicht mehr verfolgen"
+],
+"mx": [
+"Cancelar seguimiento",
+"Sin rastrear"
+],
+"es": [
+"Dejar de hacer seguimiento",
+"No seguim."
+]
+},
+"Artisanat": {
+"en": [
+"Crafting",
+"Trade Goods"
+],
+"de": [
+"Handwerk",
+"Handwerkswaren"
+],
+"es": [
+"Fabricación",
+"Objeto comerciable"
+],
+"mx": [
+"Fabricación",
+"Objeto comerciable"
+],
+"pt": [
+"Criação",
+"Mercadorias"
+],
+"ru": [
+"Изготовление",
+"Хозяйственные товары"
+]
+},
+"Attaque": {
+"es": [
+"Atacar",
+"Ataque"
+],
+"mx": [
+"Atacar",
+"Ataque"
+],
+"pt": [
+"Atacar",
+"Ataque"
+],
+"ru": [
+"Атака",
+"Атаковать"
+],
+"de": [
+"Angreifen",
+"Angriff"
+]
+},
+"Aucun": {
+"de": [
+"Nichts",
+"Null"
+],
+"ru": [
+"Нет",
+"Отсутствует"
+],
+"es": [
+"Nada",
+"Ninguno"
+],
+"mx": [
+"Nada",
+"Ninguno"
+],
+"pt": [
+"Nenhum",
+"Nenhuma"
+]
+},
+"Aucune": {
+"de": [
+"Keine",
+"Nichts"
+],
+"es": [
+"Nada",
+"Ninguna"
+],
+"mx": [
+"Nada",
+"Ninguna"
+],
+"ru": [
+"Не отображать",
+"Нет"
+],
+"pt": [
+"Nenhum",
+"Nenhuma"
+]
+},
+"Autre": {
+"de": [
+"Sonstige",
+"Sonstiges"
+],
+"es": [
+"Otro",
+"Otros"
+],
+"mx": [
+"Otro",
+"Otros"
+],
+"pt": [
+"Outro",
+"Outros"
+],
+"ru": [
+"Другое",
+"Другой"
+]
+},
+"Baie-du-Butin": {
+"ru": [
+"Пиратская Бухта",
+"Пиратская бухта"
+]
+},
+"Barre de réputation": {
+"es": [
+"Mostrar barra de P.E.",
+"Mostrar como barra de experiencia"
+],
+"pt": [
+"Exibir como Barra de EXP",
+"Mostrar como Barra de EXP"
+]
+},
+"Bestiole": {
+"de": [
+"Kleintier",
+"Tier"
+],
+"ru": [
+"Зверек",
+"Существо"
+]
+},
+"Bleu": {
+"ru": [
+"Синие",
+"Синий"
+]
+},
+"Blocage": {
+"pt": [
+"Bloquear",
+"Bloqueio"
+],
+"es": [
+"Bloquear",
+"Bloqueo"
+],
+"mx": [
+"Bloquear",
+"Bloqueo"
+],
+"ru": [
+"Блок",
+"к блокированию"
+],
+"de": [
+"Block",
+"Blocken"
+]
+},
+"Bonne": {
+"ru": [
+"Высокая",
+"высокое"
+]
+},
+"Boss": {
+"ru": [
+"Босс",
+"босс"
+],
+"en": [
+"Boss",
+"Bosses"
+],
+"de": [
+"Boss",
+"Bosse"
+],
+"es": [
+"Jefe",
+"Jefes"
+],
+"mx": [
+"Jefe",
+"Jefes"
+],
+"pt": [
+"Chefe",
+"Chefes"
+]
+},
+"Butin": {
+"es": [
+"Botín",
+"Despojar"
+],
+"mx": [
+"Botín",
+"Despojar"
+],
+"de": [
+"Beute",
+"Plündern"
+],
+"en": [
+"Drop",
+"Loot"
+],
+"pt": [
+"Largar",
+"Saque"
+]
+},
+"Bête": {
+"en": [
+"Beast",
+"Beastly"
+],
+"de": [
+"Bestialisch",
+"Wildtier"
+],
+"es": [
+"Bestia",
+"Bestial"
+],
+"mx": [
+"Bestia",
+"Bestial"
+],
+"pt": [
+"Fera",
+"Feral"
+],
+"ru": [
+"Животное",
+"Зверь"
+]
+},
+"Carquois": {
+"ru": [
+"Амуниция",
+"Колчан"
+]
+},
+"Carte": {
+"de": [
+"Karte",
+"Weltkarte"
+]
+},
+"Cavernes des Lamentations": {
+"de": [
+"Die Höhlen des Wehklagens",
+"Höhlen des Wehklagens"
+]
+},
+"Cette semaine": {
+"en": [
+"This Week",
+"This week"
+]
+},
+"Champ de bataille": {
+"pt": [
+"Campo de Batalha",
+"Campo de batalha"
+]
+},
+"Changer": {
+"en": [
+"Change",
+"Switch"
+],
+"ru": [
+"Изменить",
+"Сменить"
+]
+},
+"Changer le nom": {
+"ru": [
+"Смена названия",
+"Сменить название"
+]
+},
+"Chevalier-capitaine": {
+"es": [
+"Caballero Capitán",
+"Capitán caballero"
+]
+},
+"Chuchoter": {
+"pt": [
+"Sussurrar",
+"Sussurro"
+],
+"ru": [
+"Шепнуть",
+"Шепот"
+]
+},
+"Classement": {
+"en": [
+"Leaderboard",
+"Ranking"
+],
+"de": [
+"Bestenliste",
+"Rangliste"
+],
+"es": [
+"Clasificación",
+"Posición"
+],
+"mx": [
+"Clasificación",
+"Posición"
+],
+"pt": [
+"Líderes",
+"Ranque"
+],
+"ru": [
+"Ранг",
+"Рейт. таблица"
+]
+},
+"Clé": {
+"ru": [
+"Ключ",
+"Ключи"
+]
+},
+"Collections": {
+"en": [
+"Collections",
+"Toggle Collections"
+],
+"de": [
+"Sammlungen",
+"Sammlungen ein/aus"
+],
+"es": [
+"Colecciones",
+"Mostrar/ocultar colecciones"
+],
+"mx": [
+"Colecciones",
+"Mostrar/ocultar colecciones"
+],
+"pt": [
+"Coleções",
+"Mostrar Coleções"
+],
+"ru": [
+"Коллекции",
+"Отобразить коллекции"
+]
+},
+"Commandes": {
+"en": [
+"Controls",
+"Work Orders"
+],
+"de": [
+"Arbeitsaufträge",
+"Steuerung"
+],
+"es": [
+"Controles",
+"Pedidos"
+],
+"mx": [
+"Controles",
+"Pedidos"
+],
+"pt": [
+"Controles",
+"Ordens de Serviço"
+],
+"ru": [
+"Заказы",
+"Управление"
+]
+},
+"Commencer": {
+"en": [
+"Get Started Now",
+"Start Quest Now"
+],
+"de": [
+"Jetzt aufwerten",
+"Quest jetzt beginnen"
+],
+"es": [
+"Empezar",
+"Iniciar misión"
+],
+"mx": [
+"Empezar ahora",
+"Iniciar misión"
+],
+"pt": [
+"Começar agora mesmo",
+"Iniciar missão"
+],
+"ru": [
+"Начать задание",
+"Начать сейчас"
+]
+},
+"Composants": {
+"ru": [
+"Материалы",
+"Реагенты"
+]
+},
+"Compétence": {
+"ru": [
+"Мастерство",
+"Навыки"
+]
+},
+"Consommables": {
+"ru": [
+"Расход. предметы",
+"расходуемые"
+]
+},
+"Copier": {
+"ru": [
+"Копировать",
+"Скопировать"
+]
+},
+"Copier le lien": {
+"es": [
+"Copiar enlace",
+"Copiar vínculo"
+],
+"mx": [
+"Copiar enlace",
+"Copiar vínculo"
+]
+},
+"Coups fatals": {
+"ru": [
+"Смерт. удары",
+"Смертельные удары"
+],
+"pt": [
+"Golpes Fatais",
+"Golpes fatais"
+]
+},
+"Courrier": {
+"ru": [
+"Письмо",
+"Почта"
+]
+},
+"Couture": {
+"es": [
+"Costura",
+"Sastrería"
+]
+},
+"Crochetage": {
+"en": [
+"Lockpick",
+"Lockpicking"
+],
+"de": [
+"Nachschlüssel",
+"Schlossknacken"
+],
+"pt": [
+"Arrombamento",
+"Arrombar"
+],
+"ru": [
+"Вскрытие замков",
+"Отмычка"
+]
+},
+"Créer": {
+"de": [
+"Erschaffen",
+"Erstellen"
+]
+},
+"Cuir": {
+"ru": [
+"Кожа",
+"Кожаные доспехи"
+]
+},
+"Cuisine": {
+"de": [
+"Kochen",
+"Kochkunst"
+]
+},
+"Cupidité": {
+"ru": [
+"Алчность",
+"Не откажусь"
+]
+},
+"Dalaran": {
+"en": [
+"Dalaran",
+"Dalaran City"
+],
+"es": [
+"Ciudad de Dalaran",
+"Dalaran"
+],
+"mx": [
+"Ciudad de Dalaran",
+"Dalaran"
+]
+},
+"Description": {
+"mx": [
+"Descripción",
+"Description"
+]
+},
+"Dire": {
+"es": [
+"Decir",
+"Hablar"
+],
+"mx": [
+"Decir",
+"Hablar"
+],
+"ru": [
+"Речь",
+"Сказать"
+]
+},
+"Distance": {
+"de": [
+"Distanz",
+"Distanzkampf"
+]
+},
+"Divers": {
+"es": [
+"Miscelánea",
+"Misceláneas"
+],
+"de": [
+"Verschiedenes",
+"Weitere Funktionen"
+],
+"ru": [
+"Другие функции",
+"Разное"
+],
+"en": [
+"Misc",
+"Miscellaneous"
+],
+"mx": [
+"Miscelánea",
+"Varias"
+],
+"pt": [
+"Diversos",
+"Geral"
+]
+},
+"Donjons": {
+"en": [
+"Dungeon Finder",
+"Dungeons"
+],
+"de": [
+"Dungeonbrowser",
+"Dungeons"
+],
+"es": [
+"Buscador de mazmorras",
+"Mazmorras"
+],
+"mx": [
+"Buscador de calabozos",
+"Calabozos"
+],
+"pt": [
+"Localizador de masmorras",
+"Masmorras"
+],
+"ru": [
+"Подземелья",
+"Поиск подземелий"
+]
+},
+"Donjons et raids": {
+"en": [
+"Dungeons & Raids",
+"Toggle Dungeons & Raids"
+],
+"de": [
+"Dungeons & Schlachtzüge",
+"Dungeons & Schlachtzüge ein/aus"
+],
+"es": [
+"Mazmorras y bandas",
+"Mostrar/ocultar mazmorras y bandas"
+],
+"mx": [
+"Calabozos y bandas",
+"Mostrar/ocultar calabozos y bandas"
+],
+"pt": [
+"Masmorras e Raides",
+"Mostrar Masmorras e Raides"
+],
+"ru": [
+"Отобразить подземелья и рейды",
+"Подземелья и рейды"
+]
+},
+"Défense": {
+"ru": [
+"Защита",
+"к защите"
+]
+},
+"Dégâts": {
+"ru": [
+"Боец",
+"Урон"
+]
+},
+"Dépeçage": {
+"es": [
+"Desollar",
+"Desuello"
+]
+},
+"Déplacement": {
+"en": [
+"Movement",
+"Movement Keys"
+],
+"de": [
+"Bewegung",
+"Bewegungstasten"
+],
+"es": [
+"Movimiento",
+"Teclas de movimiento"
+],
+"mx": [
+"Movimiento",
+"Teclas de movimiento"
+],
+"pt": [
+"Movimentação",
+"Teclas de movimentação"
+],
+"ru": [
+"Передвижение",
+"Перемещение"
+]
+},
+"Déplacer": {
+"en": [
+"Move",
+"Move To"
+],
+"de": [
+"Bewegen",
+"Zum Ziel bewegen"
+],
+"es": [
+"Mover",
+"Mover a"
+],
+"mx": [
+"Mover",
+"Mover a"
+],
+"pt": [
+"Mover",
+"Mover para"
+],
+"ru": [
+"Отправить",
+"Переместить"
+]
+},
+"Dépôt": {
+"mx": [
+"Depositar",
+"Depósito"
+],
+"ru": [
+"Вклад",
+"Внести"
+]
+},
+"Effacer": {
+"en": [
+"Backspace",
+"Clear"
+],
+"de": [
+"Löschen",
+"Rücktaste"
+],
+"es": [
+"Borrar",
+"Retroceso"
+],
+"mx": [
+"Borrar",
+"Retroceso"
+],
+"pt": [
+"Backspace",
+"Limpar"
+],
+"ru": [
+"Backspace",
+"Удалить"
+]
+},
+"Elfe de la nuit": {
+"de": [
+"Nachtelf",
+"Nachtelfe"
+],
+"es": [
+"Elfa de la noche",
+"Elfo de la noche"
+],
+"mx": [
+"Elfa de la noche",
+"Elfo de la noche"
+],
+"pt": [
+"Elfa Noturna",
+"Elfo Noturno"
+],
+"ru": [
+"Ночная эльфийка",
+"Ночной эльф"
+]
+},
+"En cours": {
+"en": [
+"In Progress",
+"Ongoing"
+],
+"ru": [
+"Идет бой",
+"Постоянное действие"
+],
+"pt": [
+"Em andamento",
+"Em progresso"
+]
+},
+"En groupe": {
+"en": [
+"In Group",
+"In Party"
+],
+"pt": [
+"Em grupo",
+"Em um grupo"
+]
+},
+"En ligne": {
+"es": [
+"Conectado",
+"En línea"
+],
+"en": [
+"Online",
+"Up"
+],
+"de": [
+"Online",
+"Verfügbar"
+],
+"mx": [
+"Conectado",
+"Disponible"
+],
+"pt": [
+"Conectado",
+"Para Cima"
+],
+"ru": [
+"В сети",
+"Работает"
+]
+},
+"En route": {
+"pt": [
+"A Caminho",
+"A caminho"
+]
+},
+"Enchantement": {
+"ru": [
+"Зачаровывание",
+"Наложение чар"
+]
+},
+"Endurance": {
+"es": [
+"Aguante",
+"aguante"
+],
+"ru": [
+"Выносливость",
+"к выносливости"
+],
+"en": [
+"Endurance",
+"Stamina"
+],
+"de": [
+"Ausdauer",
+"Widerstand"
+],
+"mx": [
+"Aguante",
+"Robustez"
+],
+"pt": [
+"Resistência",
+"Vigor"
+]
+},
+"Entrée": {
+"es": [
+"Entrar",
+"Intro"
+],
+"mx": [
+"Entrar",
+"Intro"
+],
+"pt": [
+"Enter",
+"Entrar"
+],
+"ru": [
+"Enter",
+"Войти"
+],
+"en": [
+"Enter",
+"Entry"
+],
+"de": [
+"Betreten",
+"Eingabe"
+]
+},
+"Envoyer": {
+"en": [
+"Send",
+"Submit"
+],
+"de": [
+"Abschließen",
+"Senden"
+],
+"ru": [
+"Отправить",
+"Подтвердить"
+]
+},
+"Esprit": {
+"de": [
+"Geist",
+"Willenskraft"
+],
+"es": [
+"Espíritu",
+"espíritu"
+],
+"ru": [
+"Дух",
+"к духу"
+]
+},
+"Esquive": {
+"es": [
+"Esquivado",
+"Esquivar"
+],
+"mx": [
+"Esquivado",
+"Esquivar"
+],
+"ru": [
+"Уклон.",
+"Уклонение"
+],
+"en": [
+"Dodge",
+"Dodged"
+],
+"de": [
+"Ausgewichen",
+"Ausweichen"
+],
+"pt": [
+"Esquiva",
+"Esquivado"
+]
+},
+"Expertise": {
+"de": [
+"Waffenk.",
+"Waffenkunde"
+],
+"es": [
+"Pericia",
+"pericia"
+],
+"ru": [
+"Мастерство",
+"к мастерству"
+]
+},
+"Familier": {
+"de": [
+"Begleiter",
+"Haustier"
+],
+"pt": [
+"Ajudante",
+"Mascote"
+]
+},
+"Familiers": {
+"en": [
+"Display Pets",
+"Pets"
+],
+"de": [
+"Begleiter",
+"Begleiter anzeigen"
+],
+"es": [
+"Mascotas",
+"Mostrar mascotas"
+],
+"mx": [
+"Mascotas",
+"Mostrar mascotas"
+],
+"pt": [
+"Ajudantes",
+"Exibir Ajudantes"
+],
+"ru": [
+"Питомцы",
+"Показывать питомцев"
+]
+},
+"Fenêtre de discussion": {
+"en": [
+"Chat Frame",
+"Chat Window"
+],
+"de": [
+"Chatfenster",
+"Chatrahmen"
+],
+"es": [
+"Marco del chat",
+"Ventana de chat"
+],
+"mx": [
+"Marco de chat",
+"Ventana de chat"
+],
+"pt": [
+"Janela de Bate-papo",
+"Quadro de bate-papo"
+]
+},
+"Fermer": {
+"en": [
+"Close",
+"Exit"
+],
+"es": [
+"Cerrar",
+"Salir"
+],
+"mx": [
+"Cerrar",
+"Salir"
+],
+"pt": [
+"Fechar",
+"Sair"
+],
+"ru": [
+"Выход",
+"Закрыть"
+]
+},
+"Feu": {
+"ru": [
+"Огонь",
+"огонь"
+],
+"mx": [
+"Fuego",
+"de Fuego"
+]
+},
+"Finesse": {
+"de": [
+"Feingefühl",
+"Täuschung"
+],
+"en": [
+"Finesse",
+"Subtlety"
+],
+"mx": [
+"Delicadeza",
+"Sutileza"
+],
+"pt": [
+"Finesse",
+"Subterfúgio"
+],
+"ru": [
+"Скрытность",
+"Точность"
+]
+},
+"Force": {
+"es": [
+"Fuerza",
+"fuerza"
+],
+"ru": [
+"Сила",
+"к силе"
+]
+},
+"Forge": {
+"en": [
+"Blacksmith",
+"Blacksmithing"
+],
+"de": [
+"Schmiede",
+"Schmiedekunst"
+],
+"ru": [
+"Кузнечное дело",
+"Кузница"
+],
+"es": [
+"Herrero",
+"Herrería"
+],
+"mx": [
+"Clang clang",
+"Herrería"
+],
+"pt": [
+"Ferraria",
+"Ferreiro"
+]
+},
+"Fureur": {
+"es": [
+"Furia",
+"Ira"
+],
+"mx": [
+"Furia",
+"Ira"
+],
+"ru": [
+"Неистовство",
+"Ярость"
+],
+"de": [
+"Furor",
+"Jähzorn"
+]
+},
+"Garde de pierre": {
+"pt": [
+"Guarda Pétreo",
+"Guarda pétreo"
+]
+},
+"Givre": {
+"ru": [
+"Лед",
+"лед"
+],
+"mx": [
+"Escarcha",
+"de Escarcha"
+]
+},
+"Gnome": {
+"es": [
+"Gnoma",
+"Gnomo"
+],
+"mx": [
+"Gnoma",
+"Gnomo"
+],
+"pt": [
+"Gnomida",
+"Gnomo"
+],
+"ru": [
+"Гном",
+"Гномка"
+],
+"en": [
+"Gnome",
+"Gnomish"
+],
+"de": [
+"Gnom",
+"Gnomisch"
+]
+},
+"Gobelin": {
+"pt": [
+"Goblin",
+"Goblina"
+]
+},
+"Gouffre de Ragefeu": {
+"de": [
+"Flammenschlund",
+"Ragefireabgrund"
+],
+"ru": [
+"Огненная Пропасть",
+"Огненная пропасть"
+]
+},
+"Grande": {
+"ru": [
+"Большой",
+"Крупный"
+]
+},
+"Grimoire": {
+"es": [
+"Hechizos",
+"Libro de hechizos"
+],
+"mx": [
+"Hechizos",
+"Libro de hechizos"
+],
+"en": [
+"Spellbook",
+"Toggle Spellbook"
+],
+"de": [
+"Zauberbuch",
+"Zauberbuch ein/aus"
+],
+"pt": [
+"Grimório",
+"Mostrar/Ocultar grimório"
+],
+"ru": [
+"Заклинания",
+"Заклинания и способности"
+]
+},
+"Groupe": {
+"en": [
+"Group",
+"Party Chat"
+],
+"de": [
+"Gruppe",
+"Gruppen-Chat"
+],
+"es": [
+"Chat de grupo",
+"Grupo"
+],
+"mx": [
+"Chat grupo",
+"Grupo"
+],
+"pt": [
+"Bate-papo do grupo",
+"Grupo"
+],
+"ru": [
+"Группа",
+"Канал группы"
+]
+},
+"Guide": {
+"de": [
+"Dungeonführer",
+"Mentor"
+],
+"ru": [
+"Лидер",
+"Ментор"
+]
+},
+"Guilde": {
+"en": [
+"Guild",
+"Guild Chat"
+],
+"de": [
+"Gilde",
+"Gilden-Chat"
+],
+"es": [
+"Chat de hermandad",
+"Hermandad"
+],
+"mx": [
+"Chat herm.",
+"Hermandad"
+],
+"pt": [
+"Bate-papo da guilda",
+"Guilda"
+],
+"ru": [
+"Гильдия",
+"Канал гильдии"
+]
+},
+"Général": {
+"de": [
+"Allgemein",
+"Kriegsherr"
+],
+"es": [
+"General",
+"Gran general"
+],
+"mx": [
+"General",
+"Gran general"
+],
+"pt": [
+"General",
+"Geral"
+],
+"ru": [
+"Генерал",
+"Общий"
+]
+},
+"Herboristerie": {
+"es": [
+"Botánica",
+"Herboristería"
+]
+},
+"Hors de portée.": {
+"ru": [
+"Вне зоны действия.",
+"Слишком далеко."
+]
+},
+"Hors ligne": {
+"ru": [
+"Вышел из сети",
+"Не в сети"
+],
+"pt": [
+"Desconectado",
+"Inativo"
+],
+"en": [
+"Not Connected",
+"Offline"
+],
+"de": [
+"Nicht verbunden",
+"Offline"
+],
+"es": [
+"Desconectado",
+"No conectado"
+],
+"mx": [
+"Desconectado",
+"No conectado"
+]
+},
+"Humain": {
+"es": [
+"Humana",
+"Humano"
+],
+"mx": [
+"Humana",
+"Humano"
+],
+"pt": [
+"Humana",
+"Humano"
+]
+},
+"Hurlevent": {
+"de": [
+"Stormwind",
+"Sturmwind"
+],
+"en": [
+"Stormwind",
+"Stormwind City"
+],
+"es": [
+"Ciudad de Ventormenta",
+"Ventormenta"
+],
+"mx": [
+"Ciudad de Ventormenta",
+"Ventormenta"
+]
+},
+"Héritage": {
+"en": [
+"Heirloom",
+"Legacy"
+],
+"de": [
+"Erbstück",
+"Klassisch"
+],
+"es": [
+"Banda antigua",
+"Reliquia"
+],
+"mx": [
+"Legado",
+"Reliquia"
+],
+"pt": [
+"Herança",
+"Legado"
+],
+"ru": [
+"Классические",
+"Наследие"
+]
+},
+"Icône": {
+"mx": [
+"Icono",
+"Ícono"
+],
+"ru": [
+"Герб",
+"Значок"
+]
+},
+"Intelligence": {
+"es": [
+"Inteligencia",
+"intelecto"
+],
+"ru": [
+"Интеллект",
+"к интеллекту"
+]
+},
+"Invitation": {
+"pt": [
+"Convidar integrante",
+"Convidar membro"
+]
+},
+"Inviter": {
+"pt": [
+"Convidar",
+"Convite"
+],
+"en": [
+"Invite",
+"Invite To Conversation"
+],
+"de": [
+"Einladen",
+"Zum Chat einladen"
+],
+"es": [
+"Invitar",
+"Invitar a la conversación"
+],
+"mx": [
+"Invitar",
+"Invitar a la conversación"
+],
+"ru": [
+"Пригласить",
+"Пригласить в разговор"
+]
+},
+"Invité": {
+"ru": [
+"Приглашен",
+"Приглашение получено"
+],
+"pt": [
+"Convidado",
+"Convite enviado"
+]
+},
+"Jamais": {
+"de": [
+"Nie",
+"Niemals"
+]
+},
+"JcJ": {
+"en": [
+"Player vs. Player",
+"PvP"
+],
+"de": [
+"PvP",
+"Spieler gegen Spieler"
+],
+"es": [
+"JcJ",
+"Jugador contra jugador"
+],
+"mx": [
+"JcJ",
+"Jugador contra Jugador"
+],
+"pt": [
+"Jogador x Jogador",
+"JxJ"
+],
+"ru": [
+"PvP",
+"в PvP"
+]
+},
+"Jeu": {
+"en": [
+"Game",
+"Gameplay"
+],
+"de": [
+"Gameplay",
+"Spiel"
+],
+"es": [
+"Experiencia de juego",
+"Juego"
+],
+"pt": [
+"Jogabilidade",
+"Jogo"
+],
+"ru": [
+"Игра",
+"Игровой процесс"
+]
+},
+"Jouer": {
+"de": [
+"Abspielen",
+"Spielen"
+]
+},
+"Journal": {
+"en": [
+"Log",
+"View Log"
+],
+"de": [
+"Log",
+"Log ansehen"
+],
+"es": [
+"Registro",
+"Ver registro"
+],
+"mx": [
+"Registro",
+"Ver registro"
+],
+"pt": [
+"Registro",
+"Ver registro"
+],
+"ru": [
+"Дневник",
+"Журнал"
+]
+},
+"Kraal de Tranchebauge": {
+"de": [
+"Der Kral von Razorfen",
+"Kral von Razorfen"
+]
+},
+"La salle des Thanes": {
+"en": [
+"Hall of Thanes",
+"The Hall of Thanes"
+],
+"de": [
+"Die Halle der Thanen",
+"Halle der Thanen"
+],
+"es": [
+"El Salón de los Feudales",
+"Salón de los Feudales"
+],
+"mx": [
+"El Salón de Señores Feudales",
+"Salón de Señores Feudales"
+]
+},
+"La terrasse du Façonneur": {
+"de": [
+"Die Terrasse des Formers",
+"Terrasse des Formers"
+]
+},
+"Langue": {
+"en": [
+"Language",
+"Locale"
+],
+"de": [
+"Region",
+"Sprache"
+],
+"es": [
+"Idioma",
+"Región"
+],
+"mx": [
+"Idioma",
+"Región"
+]
+},
+"Le Cœur du Magma": {
+"mx": [
+"El Núcleo de Magma",
+"Núcleo de Magma"
+]
+},
+"Le temple d'Atal'Hakkar": {
+"en": [
+"The Temple of Atal' Hakkar",
+"The Temple of Atal'Hakkar"
+],
+"es": [
+"El Templo de Atal' Hakkar",
+"El Templo de Atal'Hakkar"
+],
+"mx": [
+"El Templo de Atal' Hakkar",
+"El Templo de Atal'Hakkar"
+]
+},
+"Les deux": {
+"ru": [
+"Везде",
+"Оба"
+]
+},
+"Loup": {
+"mx": [
+"Auuu",
+"Lobo"
+]
+},
+"Mailles": {
+"ru": [
+"Кольчуга",
+"Кольчужные доспехи"
+]
+},
+"Main droite": {
+"es": [
+"Mano derecha",
+"Mano principal"
+]
+},
+"Main gauche": {
+"pt": [
+"Mão Secundária",
+"Mão secundária"
+],
+"en": [
+"Main Gauche",
+"Off Hand"
+],
+"de": [
+"Parierdolch",
+"Schildhand"
+],
+"es": [
+"Daga de guardamano",
+"Mano secundaria"
+],
+"mx": [
+"Daga de guardamano",
+"Mano izquierda"
+],
+"ru": [
+"Главный аргумент",
+"Левая рука"
+]
+},
+"Mana": {
+"ru": [
+"Мана",
+"к мане"
+]
+},
+"Marchand": {
+"en": [
+"Merchant",
+"Vendor"
+],
+"es": [
+"Mercader",
+"Vendedor"
+],
+"mx": [
+"Mercader",
+"Vendedor"
+],
+"pt": [
+"Comerciante",
+"Mercador"
+]
+},
+"Masse": {
+"en": [
+"Mace",
+"Maces"
+],
+"es": [
+"Maza",
+"Mazas"
+],
+"mx": [
+"Maza",
+"Mazas"
+],
+"pt": [
+"Maça",
+"Maças"
+],
+"ru": [
+"Дробящее",
+"Дробящее оружие"
+]
+},
+"Maîtrise": {
+"es": [
+"Maestría",
+"maestría"
+],
+"ru": [
+"Искусность",
+"к искусности"
+]
+},
+"Maîtrise des bêtes": {
+"mx": [
+"Bestias",
+"Maestría de bestias"
+],
+"de": [
+"Meister der Tiere",
+"Tierherrschaft"
+],
+"es": [
+"Dominio de bestias",
+"Maestría en bestias"
+],
+"ru": [
+"Повелитель зверей",
+"Чувство зверя"
+]
+},
+"Membres": {
+"ru": [
+"Участники",
+"Члены"
+],
+"en": [
+"Members",
+"Roster"
+],
+"de": [
+"Mitglieder",
+"Verzeichnis"
+],
+"es": [
+"Lista",
+"Miembros"
+],
+"mx": [
+"Lista",
+"Miembros"
+],
+"pt": [
+"Integrantes",
+"Lista"
+]
+},
+"Menace": {
+"de": [
+"Bedrohen",
+"Bedrohung"
+],
+"es": [
+"Amenaza",
+"Amenazar"
+],
+"pt": [
+"Ameaça",
+"Ameaçar"
+]
+},
+"Message du jour": {
+"mx": [
+"Mensaje del día",
+"Mensaje diario"
+]
+},
+"Minicarte": {
+"en": [
+"Minimap",
+"Toggle Minimap"
+],
+"de": [
+"Minikarte",
+"Minikarte ein/aus"
+],
+"es": [
+"Minimapa",
+"Mostrar/ocultar minimapa"
+],
+"mx": [
+"Minimapa",
+"Mostrar/ocultar minimapa"
+],
+"pt": [
+"Minimapa",
+"Mostrar/Ocultar minimapa"
+]
+},
+"Modèle": {
+"en": [
+"Model",
+"Template"
+],
+"de": [
+"Modell",
+"Vorlage"
+],
+"es": [
+"Modelo",
+"Plantilla"
+],
+"mx": [
+"Modelo",
+"Plantilla"
+],
+"ru": [
+"Модель",
+"Шаблон"
+]
+},
+"Monastère écarlate": {
+"de": [
+"Das Scharlachrote Kloster",
+"Scharlachrotes Kloster"
+]
+},
+"Montures": {
+"ru": [
+"Средства передвижения",
+"Транспорт"
+],
+"en": [
+"Mounts",
+"Total Mounts"
+],
+"es": [
+"Monturas",
+"Total monturas:"
+],
+"mx": [
+"Monturas",
+"Total monturas:"
+],
+"pt": [
+"Montarias",
+"Total"
+]
+},
+"Mort-vivant": {
+"de": [
+"Untote",
+"Untoter"
+],
+"es": [
+"No-muerta",
+"No-muerto"
+],
+"mx": [
+"No-muerta",
+"No-muerto"
+],
+"pt": [
+"Morta-viva",
+"Morto-vivo"
+]
+},
+"Moyenne": {
+"de": [
+"Mittel",
+"Mäßig"
+],
+"es": [
+"Medio",
+"Regular"
+],
+"mx": [
+"Medio",
+"Regular"
+],
+"ru": [
+"Средняя",
+"среднее"
+],
+"en": [
+"Fair",
+"Medium"
+],
+"pt": [
+"Média",
+"Médio"
+]
+},
+"Munitions": {
+"en": [
+"Ammo",
+"Ammunition"
+]
+},
+"Musique": {
+"en": [
+"Music",
+"Toggle Music"
+],
+"de": [
+"Musik",
+"Musik ein/aus"
+],
+"es": [
+"Activar/desactivar música",
+"Música"
+],
+"mx": [
+"Activar/desactivar música",
+"Música"
+],
+"pt": [
+"Ativar/Desativar música",
+"Música"
+]
+},
+"Nain": {
+"de": [
+"Zwerg",
+"Zwergin"
+],
+"es": [
+"Enana",
+"Enano"
+],
+"mx": [
+"Enana",
+"Enano"
+],
+"pt": [
+"Anã",
+"Anão"
+],
+"ru": [
+"Дворф",
+"Дворфийка"
+],
+"en": [
+"Dwarf",
+"Dwarvish"
+]
+},
+"Neutre": {
+"de": [
+"Neutral",
+"Neutrale Einheiten"
+],
+"pt": [
+"Neutro",
+"Tolerado"
+],
+"ru": [
+"Нейтральный",
+"Равнодушие"
+]
+},
+"Niveau": {
+"en": [
+"Level",
+"Skill"
+],
+"de": [
+"Fertigkeit",
+"St."
+],
+"es": [
+"Habilidad",
+"Nivel"
+],
+"mx": [
+"Habilidad",
+"Nivel"
+],
+"pt": [
+"Nível",
+"Perícia"
+],
+"ru": [
+"Навык",
+"Уровень"
+]
+},
+"Niveau %d": {
+"ru": [
+"%d-го уровня",
+"%d-й уровень"
+]
+},
+"Niveaux": {
+"mx": [
+"Rango de niveles",
+"Rango niveles"
+]
+},
+"Nom": {
+"ru": [
+"Имя",
+"Название"
+]
+},
+"Nourriture": {
+"ru": [
+"Еда",
+"Пища"
+]
+},
+"Nouveau": {
+"ru": [
+"Новый",
+"Новый персонаж"
+],
+"en": [
+"New",
+"New Custom Set"
+],
+"de": [
+"Neu",
+"Neues benutzerdef. Set"
+],
+"es": [
+"Nuevo",
+"Nuevo conjunto pers."
+],
+"mx": [
+"Crear nuevo",
+"Nuevo"
+],
+"pt": [
+"Novo",
+"Novo conjunto"
+]
+},
+"Nouveautés": {
+"en": [
+"What's New",
+"What's New?"
+],
+"de": [
+"Was ist neu",
+"Was ist neu?"
+],
+"mx": [
+"Novedades",
+"¿Qué hay de nuevo?"
+],
+"pt": [
+"O que há de novo",
+"Quais são as novidades?"
+]
+},
+"Objectif": {
+"pt": [
+"Meta",
+"Objetivo"
+]
+},
+"Objets de quête": {
+"pt": [
+"Itens de Missão",
+"Itens de missão"
+],
+"ru": [
+"Предметы",
+"предметы для заданий"
+]
+},
+"Obtenus": {
+"es": [
+"Conseguida",
+"Conseguidas"
+],
+"pt": [
+"Coletada",
+"Coletado"
+]
+},
+"Ombre": {
+"es": [
+"Sombra",
+"Sombras"
+],
+"mx": [
+"Sombra",
+"Sombras"
+],
+"ru": [
+"Тьма",
+"тьма"
+]
+},
+"Options": {
+"ru": [
+"Настройки",
+"Параметры"
+]
+},
+"Or": {
+"mx": [
+"Ching",
+"Oro"
+],
+"ru": [
+"Золото",
+"Золотой"
+]
+},
+"Ordre alphabétique": {
+"de": [
+"Alphabet",
+"Alphabetisch"
+],
+"ru": [
+"По алфавиту",
+"по алфавиту"
+]
+},
+"Oui": {
+"en": [
+"Go Back",
+"Yes"
+],
+"de": [
+"Ja",
+"Zurückkehren"
+],
+"es": [
+"Sí",
+"Volver"
+],
+"mx": [
+"Regresar",
+"Sí"
+],
+"pt": [
+"Sim",
+"Voltar"
+],
+"ru": [
+"Вернуться",
+"Да"
+]
+},
+"Paladin": {
+"pt": [
+"Paladina",
+"Paladino"
+]
+},
+"Par défaut": {
+"en": [
+"Default",
+"Defaults"
+],
+"es": [
+"Predeterm.",
+"Predeterminado"
+],
+"mx": [
+"Predeterm.",
+"Predeterminado"
+],
+"pt": [
+"Padrão",
+"Padrões"
+]
+},
+"Parade": {
+"mx": [
+"Parada",
+"Parar"
+],
+"pt": [
+"Aparar",
+"Aparo"
+],
+"ru": [
+"Парир.",
+"Парирование"
+],
+"es": [
+"Parada",
+"Parar"
+]
+},
+"Passer": {
+"es": [
+"Clave",
+"Pasar"
+],
+"ru": [
+"Отказаться",
+"Пропустить"
+],
+"en": [
+"Pass",
+"Skip"
+],
+"de": [
+"Passen",
+"Überspringen"
+],
+"mx": [
+"Omitir",
+"Pasar"
+],
+"pt": [
+"Passar",
+"Pular"
+]
+},
+"Personnage": {
+"en": [
+"Character",
+"Player"
+],
+"de": [
+"Charakter",
+"Spieler"
+],
+"es": [
+"Jugador",
+"Personaje"
+],
+"mx": [
+"Jugador",
+"Personaje"
+],
+"pt": [
+"Jogador",
+"Personagem"
+],
+"ru": [
+"Игрок",
+"Персонаж"
+]
+},
+"Personne": {
+"en": [
+"No One",
+"No one"
+],
+"de": [
+"Keine",
+"Niemand"
+],
+"ru": [
+"Ни от кого",
+"Никто"
+]
+},
+"Petite": {
+"es": [
+"Pequeña",
+"Pequeño"
+],
+"pt": [
+"Pequena",
+"Pequeno"
+],
+"ru": [
+"Маленький",
+"Малый"
+]
+},
+"Pic Rochenoire": {
+"ru": [
+"Вершина Черной горы",
+"Пик Черной горы"
+]
+},
+"Pistage": {
+"de": [
+"Aufspüren",
+"Verfolgung"
+],
+"es": [
+"Rastreando",
+"Rastreo"
+],
+"mx": [
+"Rastreando",
+"Rastreo"
+],
+"ru": [
+"Отслеживание",
+"Слежение"
+]
+},
+"Plaques": {
+"ru": [
+"Латные",
+"Латы"
+]
+},
+"Potion de soins": {
+"ru": [
+"Зелье здоровья",
+"Лечебное зелье"
+]
+},
+"Profondeurs de Rochenoire": {
+"de": [
+"Blackrocktiefen",
+"Schwarzfelstiefen"
+]
+},
+"Progression": {
+"en": [
+"Endeavor Progress",
+"Progress"
+],
+"de": [
+"Fortschritt",
+"Unterfangenfortschritt"
+],
+"es": [
+"Progreso",
+"Progreso de proyecto"
+],
+"mx": [
+"Progreso",
+"Progreso de reto"
+],
+"pt": [
+"Progresso",
+"Progresso da empreitada"
+],
+"ru": [
+"Прогресс",
+"Прогресс предприятия"
+]
+},
+"Précision": {
+"en": [
+"Marksmanship",
+"Precision"
+],
+"de": [
+"Präzision",
+"Treffsicherheit"
+],
+"es": [
+"Precisión",
+"Puntería"
+],
+"mx": [
+"Precisión",
+"Puntería"
+],
+"ru": [
+"Стрельба",
+"Точность"
+]
+},
+"Prêt": {
+"mx": [
+"Listo",
+"Todo listo"
+],
+"ru": [
+"Готов",
+"Готовность"
+]
+},
+"Puissance d'attaque à distance": {
+"mx": [
+"Poder de ataque a dist.",
+"Poder de ataque a distancia"
+],
+"pt": [
+"Poder de Ataque de Longo Alcance",
+"Poder de ataque de longo alcance"
+],
+"ru": [
+"Сила атаки дальнего боя:",
+"к силе атаки дальнего боя"
+]
+},
+"Puissance des sorts": {
+"de": [
+"Zauber-\nmacht",
+"Zaubermacht"
+],
+"es": [
+"Poder con hechizos",
+"poder con hechizos"
+],
+"pt": [
+"Poder Mágico",
+"Poder mágico"
+],
+"ru": [
+"Сила заклинаний",
+"к силе заклинаний"
+]
+},
+"Quantité": {
+"en": [
+"Amount",
+"Quantity"
+]
+},
+"Quête": {
+"ru": [
+"Задание",
+"Задания"
+]
+},
+"Quêtes": {
+"en": [
+"Questing",
+"Quests"
+],
+"de": [
+"Questen",
+"Quests"
+],
+"es": [
+"Hacer misiones",
+"Misiones"
+],
+"mx": [
+"Hacer misiones",
+"Misiones"
+]
+},
+"Raccourcis": {
+"en": [
+"Bindings",
+"Key Bindings"
+],
+"de": [
+"Belegung",
+"Tastaturbelegung"
+],
+"es": [
+"Configurar teclado",
+"Teclado"
+],
+"pt": [
+"Combinações",
+"Teclas de atalho"
+],
+"ru": [
+"Клавиши",
+"Назначение клавиш"
+]
+},
+"Raid": {
+"en": [
+"Raid",
+"Raiding"
+],
+"de": [
+"Im Schlachtzug",
+"Schlachtzug"
+],
+"es": [
+"Banda",
+"En banda"
+],
+"mx": [
+"Banda",
+"Bandas"
+],
+"pt": [
+"Em raide",
+"Raide"
+],
+"ru": [
+"Рейд",
+"Рейды"
+]
+},
+"Raids": {
+"en": [
+"Raid Finder",
+"Raids"
+],
+"de": [
+"Schlachtzugsbrowser",
+"Schlachtzüge"
+],
+"es": [
+"Bandas",
+"Busc. bandas"
+],
+"mx": [
+"Bandas",
+"Buscador de bandas"
+],
+"pt": [
+"Localizador de Raides",
+"Raides"
+],
+"ru": [
+"Поиск рейда",
+"Рейды"
+]
+},
+"Rare": {
+"de": [
+"Rar",
+"Selten"
+],
+"es": [
+"Poco común",
+"Raro"
+],
+"mx": [
+"Rara",
+"Raro"
+]
+},
+"Recherche": {
+"en": [
+"Search",
+"Searching"
+],
+"de": [
+"Suche...",
+"Suchen"
+],
+"es": [
+"Buscando",
+"Buscar"
+],
+"mx": [
+"Buscando",
+"Buscar"
+],
+"pt": [
+"Procurando",
+"Procurar"
+]
+},
+"Recherche de groupe": {
+"en": [
+"Group Finder",
+"Looking For Group"
+],
+"de": [
+"Dungeonbrowser",
+"Suche nach Gruppe"
+],
+"es": [
+"Buscador de grupos",
+"Buscar grupo"
+],
+"mx": [
+"Buscador de grupos",
+"Buscar grupo"
+],
+"pt": [
+"Localizador de Grupos",
+"Procurando grupo"
+]
+},
+"Reflet-de-Lune": {
+"de": [
+"Mondlichtung",
+"Moonglade"
+]
+},
+"Refuser": {
+"ru": [
+"Отказаться",
+"Отклонить"
+]
+},
+"Renommer": {
+"en": [
+"Rename",
+"Rename guild"
+],
+"es": [
+"Renombrar",
+"Renombrar hermandad"
+],
+"mx": [
+"Renombrar",
+"Renombrar hermandad"
+],
+"pt": [
+"Renomear",
+"Renomear guilda"
+]
+},
+"Repaire d'Onyxia": {
+"pt": [
+"Covil da Onyxia",
+"Covil de Onyxia"
+]
+},
+"Repaire de l'Aile noire": {
+"es": [
+"Guarida Alanegra",
+"Guarida de Alanegra"
+]
+},
+"Repaire des Noiregueules": {
+"de": [
+"Die Schwarzschlundfeste",
+"Schwarzschlundfeste"
+]
+},
+"Restauration": {
+"de": [
+"Wiederherst",
+"Wiederherstellung"
+]
+},
+"Retirer": {
+"en": [
+"Delist",
+"Unassign"
+],
+"de": [
+"Abmelden",
+"Abziehen"
+],
+"es": [
+"Desasignar",
+"Quitar"
+],
+"mx": [
+"Anular",
+"Quitar"
+],
+"pt": [
+"Desatribuir",
+"Tirar da lista"
+],
+"ru": [
+"Отпустить",
+"Удалить из поиска"
+]
+},
+"Retirer de la liste": {
+"de": [
+"Aus Liste entfernen",
+"Von Liste entfernen"
+]
+},
+"Retour": {
+"es": [
+"Devolver",
+"Intro"
+],
+"mx": [
+"Devolver",
+"Intro"
+],
+"pt": [
+"Retornar",
+"Return"
+],
+"ru": [
+"Ввод",
+"Вернуть"
+],
+"en": [
+"Back",
+"Return"
+]
+},
+"Retrait": {
+"ru": [
+"Снять",
+"Съем"
+]
+},
+"Ruines de Lordaeron": {
+"de": [
+"Die Ruinen von Lordaeron",
+"Ruinen von Lordaeron"
+]
+},
+"Récompense": {
+"en": [
+"Reward For Competing",
+"Reward for Win"
+],
+"de": [
+"Siegbelohnung",
+"Wettkampfbelohnung"
+],
+"es": [
+"Recompensa por competir",
+"Recompensa por victoria"
+],
+"mx": [
+"Recompensa por competir",
+"Recompensa por victoria"
+],
+"pt": [
+"Recompensa pela Vitória",
+"Recompensa por competir"
+],
+"ru": [
+"Награда за победу",
+"Награда за участие"
+]
+},
+"Récompenses": {
+"de": [
+"Belohn.",
+"Belohnungen"
+],
+"es": [
+"Recomp.",
+"Recompensas"
+],
+"pt": [
+"Prêmios",
+"Recompensas"
+]
+},
+"Réduire": {
+"en": [
+"Collapse",
+"Decrease"
+],
+"de": [
+"Ausblenden",
+"Verringern"
+],
+"es": [
+"Contraer",
+"Reducir"
+],
+"mx": [
+"Colapsar",
+"Reducir"
+],
+"pt": [
+"Recolher",
+"Reduzir"
+],
+"ru": [
+"Свернуть",
+"Уменьшить"
+]
+},
+"Réglages": {
+"de": [
+"Einstellungen",
+"Optionen"
+],
+"es": [
+"Config.",
+"Configuración"
+],
+"mx": [
+"Config.",
+"Configuración"
+],
+"ru": [
+"Критерии",
+"Параметры"
+]
+},
+"Réinitialiser": {
+"de": [
+"Rücksetzen",
+"Zurücksetzen"
+],
+"es": [
+"Reiniciar",
+"Restablecer"
+],
+"mx": [
+"Reiniciar",
+"Restablecer"
+],
+"en": [
+"Reset",
+"Return to default"
+],
+"pt": [
+"Reiniciar",
+"Retornar ao padrão"
+],
+"ru": [
+"Настройки по умолчанию",
+"Сброс"
+]
+},
+"Répondre": {
+"en": [
+"Chat Reply",
+"Reply"
+],
+"de": [
+"Antworten",
+"Auf Flüstern antworten"
+],
+"es": [
+"Responder",
+"Responder susurro"
+],
+"mx": [
+"Responder",
+"Responder susurro"
+],
+"pt": [
+"Responder",
+"Responder bate-papo"
+],
+"ru": [
+"Ответ в окне чата",
+"Ответить"
+]
+},
+"Réputation": {
+"ru": [
+"Репут.",
+"Репутация"
+]
+},
+"Résistance": {
+"en": [
+"Resist",
+"Resistance"
+],
+"de": [
+"Widerstand",
+"Widerstehen"
+],
+"es": [
+"Resistencia",
+"Resistir"
+],
+"mx": [
+"Resistencia",
+"Resistir"
+],
+"pt": [
+"Resiste",
+"Resistência"
+]
+},
+"Résumé": {
+"en": [
+"Recap",
+"Summary"
+],
+"de": [
+"Todesursache",
+"Zusammenfassung"
+],
+"pt": [
+"Recapitular",
+"Resumo"
+],
+"ru": [
+"Информация",
+"Сводка"
+]
+},
+"Rôle": {
+"ru": [
+"Роль",
+"по роли"
+],
+"mx": [
+"Función",
+"Rol"
+]
+},
+"Sac à dos": {
+"en": [
+"Backpack",
+"Toggle Backpack"
+],
+"de": [
+"Rucksack",
+"Rucksack ein/aus"
+],
+"es": [
+"Abrir/cerrar mochila",
+"Mochila"
+],
+"mx": [
+"Abrir/cerrar mochila",
+"Mochila"
+],
+"pt": [
+"Mochila",
+"Mostrar/Ocultar Mochila"
+]
+},
+"Sacré": {
+"ru": [
+"Свет",
+"свет"
+],
+"es": [
+"Sagrada",
+"Sagrado"
+]
+},
+"Sacs pleins": {
+"en": [
+"Bags are Full",
+"Full Bags"
+],
+"de": [
+"Taschen sind voll",
+"Volle Taschen"
+],
+"es": [
+"Bolsas llenas",
+"Las bolsas están llenas"
+],
+"mx": [
+"Bolsas llenas",
+"Las bolsas están llenas"
+],
+"pt": [
+"As bolsas estão cheias",
+"Bolsas cheias"
+],
+"ru": [
+"Полные сумки",
+"Сумки заполнены"
+]
+},
+"Sans": {
+"es": [
+"Ninguna",
+"Ninguno"
+],
+"mx": [
+"Nada",
+"Ninguno"
+]
+},
+"Score": {
+"en": [
+"Score",
+"Scoring"
+],
+"de": [
+"Punktestand",
+"Punktevergabe"
+],
+"es": [
+"Puntuación",
+"Puntuando"
+],
+"mx": [
+"Anotando",
+"Puntaje"
+],
+"ru": [
+"Подсчет очков",
+"Счет"
+]
+},
+"Secourisme": {
+"pt": [
+"Primeiros Socorros",
+"Primeiros socorros"
+]
+},
+"Sergent": {
+"de": [
+"Landsknecht",
+"Waffenträger"
+],
+"es": [
+"Capataz",
+"Sargento"
+],
+"mx": [
+"Capataz",
+"Sargento"
+]
+},
+"Sergent-chef": {
+"en": [
+"Master Sergeant",
+"Senior Sergeant"
+],
+"de": [
+"Feldwebel",
+"Schlachtrufer"
+],
+"es": [
+"Capataz primero",
+"Sargento primero"
+],
+"mx": [
+"Capataz primero",
+"Sargento primero"
+]
+},
+"Social": {
+"de": [
+"Geselligkeit",
+"Kontakte"
+],
+"mx": [
+"Comunidad",
+"Social"
+]
+},
+"Soins": {
+"en": [
+"Healing",
+"Heals"
+],
+"de": [
+"Heilung",
+"Heilungen"
+],
+"es": [
+"Sanaciones",
+"Sanación"
+],
+"mx": [
+"Sanaciones",
+"Sanación"
+],
+"ru": [
+"Лекарь",
+"Лечение"
+],
+"pt": [
+"Cura",
+"Curador"
+]
+},
+"Sorts": {
+"en": [
+"Spell",
+"Spells"
+],
+"es": [
+"Hechizo",
+"Hechizos"
+],
+"mx": [
+"Hechizo",
+"Hechizos"
+],
+"pt": [
+"Feitiço",
+"Feitiços"
+]
+},
+"Souilles de Tranchebauge": {
+"es": [
+"Zahúrda Rajacieno",
+"Zahúrda Rojocieno"
+],
+"de": [
+"Die Hügel von Razorfen",
+"Hügel von Razorfen"
+]
+},
+"Stratholme": {
+"en": [
+"Stratholme",
+"Stratholme City"
+]
+},
+"Suivre": {
+"en": [
+"Follow",
+"Track"
+],
+"de": [
+"Folgen",
+"Verfolgen"
+],
+"es": [
+"Hacer seguimiento",
+"Seguir"
+],
+"pt": [
+"Rastrear",
+"Seguir"
+],
+"ru": [
+"Отслеживать",
+"Следовать"
+]
+},
+"Supprimer": {
+"en": [
+"Remove",
+"Remove Friend"
+],
+"de": [
+"Entfernen",
+"Freund entfernen"
+],
+"es": [
+"Quitar",
+"Quitar amigo"
+],
+"mx": [
+"Quitar",
+"Quitar amigo"
+],
+"pt": [
+"Remover",
+"Remover amigo"
+],
+"ru": [
+"Исключить",
+"Удалить"
+]
+},
+"Survie": {
+"de": [
+"Überleben",
+"Überlebenskunst"
+]
+},
+"Taille": {
+"en": [
+"Size",
+"Waist"
+],
+"de": [
+"Größe",
+"Taille"
+],
+"es": [
+"Cintura",
+"Tamaño"
+],
+"mx": [
+"Cintura",
+"Tamaño"
+],
+"pt": [
+"Cintura",
+"Tamanho"
+],
+"ru": [
+"Пояс",
+"Размер"
+]
+},
+"Taille du texte": {
+"en": [
+"Text Scale",
+"Text Size"
+],
+"de": [
+"Schriftgröße",
+"Textgröße"
+],
+"es": [
+"Escala del texto",
+"Tamaño del texto"
+],
+"mx": [
+"Tamaño de texto",
+"Tamaño del texto"
+],
+"pt": [
+"Ajuste de texto",
+"Tamanho do texto"
+],
+"ru": [
+"Масштаб текста",
+"Размер текста"
+]
+},
+"Talents": {
+"ru": [
+"Очки талантов",
+"Таланты"
+]
+},
+"Tauren": {
+"pt": [
+"Tauren",
+"Taurena"
+],
+"ru": [
+"Таурен",
+"Тауренка"
+]
+},
+"Technique": {
+"ru": [
+"Способности",
+"Способность"
+]
+},
+"Techniques": {
+"es": [
+"Facultades",
+"Habilidades"
+],
+"mx": [
+"Facultades",
+"Habilidades"
+]
+},
+"Terminer": {
+"en": [
+"Complete",
+"Finish"
+],
+"de": [
+"Abgeschlossen",
+"Beenden"
+],
+"es": [
+"Completado",
+"Terminar"
+],
+"mx": [
+"Completo",
+"Terminar"
+],
+"pt": [
+"Concluir",
+"Concluído"
+],
+"ru": [
+"Выполнено",
+"Завершить"
+]
+},
+"Test": {
+"es": [
+"Prueba",
+"Test"
+],
+"pt": [
+"Test",
+"Teste"
+]
+},
+"Tissu": {
+"ru": [
+"Тканевые доспехи",
+"Ткань"
+]
+},
+"Total": {
+"de": [
+"Gesamt",
+"Gesamtpreis"
+],
+"en": [
+"Overall",
+"Total"
+],
+"es": [
+"General",
+"Total"
+],
+"mx": [
+"General",
+"Total"
+],
+"pt": [
+"Geral",
+"Total"
+],
+"ru": [
+"Всего",
+"Общий"
+]
+},
+"Toucher": {
+"es": [
+"Golpe",
+"golpe"
+],
+"ru": [
+"Меткость",
+"к меткости"
+]
+},
+"Tous": {
+"es": [
+"Todo",
+"Todos"
+],
+"mx": [
+"Todo",
+"Todos"
+],
+"pt": [
+"Todas",
+"Tudo"
+],
+"en": [
+"All",
+"Everyone"
+],
+"de": [
+"Alle",
+"Alle rekrutieren"
+],
+"ru": [
+"Все",
+"Нанять всех"
+]
+},
+"Tout": {
+"en": [
+"All",
+"Everything"
+],
+"de": [
+"Alle",
+"Alles"
+],
+"mx": [
+"Todo",
+"Todos"
+],
+"pt": [
+"Todos",
+"Tudo"
+],
+"es": [
+"Todo",
+"Todos"
+]
+},
+"Tout sélectionner": {
+"de": [
+"Alles auswählen",
+"Alles markieren"
+]
+},
+"Toutes": {
+"es": [
+"Todas",
+"Todo"
+],
+"mx": [
+"Todas",
+"Todo"
+]
+},
+"Tram des profondeurs": {
+"de": [
+"Die Tiefenbahn",
+"Tiefenbahn"
+]
+},
+"Type": {
+"en": [
+"School",
+"Type"
+],
+"de": [
+"Magieart",
+"Typ"
+],
+"es": [
+"Escuela",
+"Tipo"
+],
+"mx": [
+"Escuela",
+"Tipo"
+],
+"pt": [
+"Escola",
+"Tipo"
+],
+"ru": [
+"Печатать",
+"Школы магии"
+]
+},
+"Vaincu": {
+"de": [
+"Besiegt",
+"Bezwungen"
+],
+"ru": [
+"(завершено)",
+"Босс побежден"
+]
+},
+"Vendeur": {
+"en": [
+"Seller",
+"Vendor"
+],
+"de": [
+"Händler",
+"Verkäufer"
+],
+"pt": [
+"Comerciante",
+"Vendedor"
+],
+"ru": [
+"Продавец",
+"Торговец"
+]
+},
+"Verrouillé": {
+"de": [
+"Gesperrt",
+"Verschlossen"
+],
+"ru": [
+"Блокировано",
+"Заблокировано"
+],
+"pt": [
+"Bloqueado",
+"Trancado"
+],
+"mx": [
+"Bloqueada",
+"Bloqueado"
+]
+},
+"Victoires honorables": {
+"pt": [
+"Jogadores Abatidos Honrosamente",
+"Jogadores abatidos honrosamente"
+],
+"de": [
+"Ehrenhafte Siege",
+"Ehrenhafter Sieg"
+]
+},
+"Vide": {
+"ru": [
+"Пусто",
+"Свободно"
+],
+"mx": [
+"Ninguna",
+"Vacío"
+]
+},
+"Vindicte": {
+"en": [
+"Retribution",
+"Retributor"
+],
+"de": [
+"Maßregler",
+"Vergeltung"
+],
+"es": [
+"Reprensión",
+"Reprensor"
+],
+"mx": [
+"Desquite",
+"Reprensión"
+],
+"pt": [
+"Retribuidor",
+"Retribuição"
+],
+"ru": [
+"Воздаяние",
+"Мстящий"
+]
+},
+"Vitesse": {
+"de": [
+"Geschwindigkeit",
+"Tempo"
+],
+"es": [
+"Velocidad",
+"velocidad"
+],
+"mx": [
+"Velocidad",
+"velocidad"
+],
+"ru": [
+"Скорость",
+"к скорости передвижения"
+]
+},
+"Vitesse d'attaque": {
+"en": [
+"Attack Speed",
+"Attack speed"
+],
+"ru": [
+"Скорость атаки",
+"Скорость атаки:"
+]
+},
+"Vous": {
+"de": [
+"Euer Charakter",
+"Ihr"
+],
+"ru": [
+"Ваш(а)",
+"Вы"
+]
+},
+"Zone": {
+"ru": [
+"Зона",
+"Игровая зона"
+]
+},
+"guilde": {
+"de": [
+"Gilde",
+"gilde"
+],
+"es": [
+"de hermandad",
+"hermandad"
+],
+"mx": [
+"de hermandad",
+"hermandad"
+],
+"pt": [
+"de guilda",
+"guilda"
+],
+"ru": [
+"гильдейский",
+"гильдия"
+]
+},
+"objet": {
+"en": [
+"item",
+"object"
+],
+"de": [
+"Gegenstand",
+"Objekt"
+],
+"pt": [
+"item",
+"objeto"
+],
+"ru": [
+"Предмет",
+"объект"
+],
+"es": [
+"botínobjeto",
+"objeto"
+],
+"mx": [
+"botinobjeto",
+"objeto"
+]
+},
+"ou": {
+"ru": [
+"или",
+"или нажмите кнопку"
+]
+},
+"À distance": {
+"de": [
+"Distanz",
+"Distanzwaffe"
+],
+"ru": [
+"Дальний бой",
+"Оружие дальнего боя"
+]
+},
+"Élite": {
+"ru": [
+"Ветеран",
+"элита"
+]
+},
+"Élémentaire": {
+"ru": [
+"Силы стихий",
+"Стихии"
+]
+},
+"Épingler": {
+"en": [
+"Make Sticky",
+"Pin"
+],
+"de": [
+"Pin hinzufügen",
+"Sticky machen"
+],
+"es": [
+"Anclar",
+"Destacado"
+],
+"mx": [
+"Destacado",
+"Fijar"
+],
+"ru": [
+"Закрепить",
+"Прикрепить новость"
+]
+},
+"Équipement": {
+"ru": [
+"Предметы",
+"снаряжение"
+]
+}
+}
+}

@@ -83,16 +83,27 @@ ns.LANGUAGE_CHOICES = {
   { key = "auto", label = "Automatique", desc = "La langue de ton jeu : français sur un client français, anglais sinon." },
   { key = "fr", label = "Français", desc = "Interface en français, quelle que soit la langue du jeu." },
   { key = "en", label = "English", desc = "Interface in English, whatever your game language." },
+  -- (les autres langues du jeu : leur nom s'écrit dans leur langue, comme « English »)
+  { key = "de", label = "Deutsch", desc = "Oberfläche auf Deutsch, egal in welcher Sprache dein Spiel läuft." },
+  { key = "es", label = "Español", desc = "Interfaz en español, sea cual sea el idioma de tu juego." },
+  { key = "pt", label = "Português", desc = "Interface em português, seja qual for o idioma do seu jogo." },
 }
+-- (le russe n'est proposé que sur un jeu en russe : les polices des autres jeux n'ont pas l'alphabet cyrillique, les
+-- infobulles et les fenêtres posées sur le jeu afficheraient des carrés)
+if GetLocale and GetLocale() == "ruRU" then
+  ns.LANGUAGE_CHOICES[#ns.LANGUAGE_CHOICES + 1] = { key = "ru", label = "Русский", desc = "Интерфейс на русском языке." }
+end
 function ns:SetLanguageChoice(key)
   if not self.db then return end
-  if key ~= "fr" and key ~= "en" then key = "auto" end
+  local known = false
+  for _, c in ipairs(ns.LANGUAGE_CHOICES) do known = known or c.key == key end
+  if not known then key = "auto" end
   self.db.lang = key ~= "auto" and key or nil
   self.db.langV2 = true
   local want = key == "auto" and ns.ClientLanguage() or key
   for _, c in ipairs(ns.LANGUAGE_CHOICES) do
     if c.key == key then
-      if want ~= ns.LANG then askReload(c.label) else ns.Notice("Langue : " .. c.label .. ".") end
+      if want ~= (ns.LANG2 or ns.LANG) then askReload(c.label) else ns.Notice("Langue : " .. c.label .. ".") end
     end
   end
 end

@@ -34,6 +34,8 @@ fail=0
 "$PY" tools/test/check_discord_annonce.py > /dev/null || { echo "ÉCHEC tools/test/check_discord_annonce.py"; fail=1; }
 # Page web (docs/) : à jour de ses textes, mêmes textes dans chaque langue, trouvable, sans pistage
 "$PY" tools/test/check_site.py || fail=1
+# Autres langues du jeu : traductions conformes à l'original (%d, couleurs, mots du jeu), fichiers du jeu à jour
+"$PY" tools/i18n/langues.py check || fail=1
 for t in tools/test/test_*.lua; do
   out=$("$PY" tools/test/runlua.py "$t" 2>&1); rc=$?
   if [ $rc -ne 0 ] || echo "$out" | grep -q "LUA ERROR\|FAIL\|ÉCHEC\|Traceback"; then echo "ÉCHEC $t"; echo "$out" | grep -m3 "LUA ERROR\|FAIL\|ÉCHEC"; fail=1; else echo "OK    $t"; fi

@@ -177,7 +177,7 @@ local function importPlaces()
   end
   -- Langue choisie là-bas, quand ce n'est pas celle du jeu (prise en compte au prochain chargement de l'interface)
   local lang = a.language == "frFR" and "fr" or (a.language == "enUS" and "en") or nil
-  if lang and db.lang == nil and ns.ClientLanguage and ns.ClientLanguage() ~= lang then db.lang = lang; db.langV2 = true; n = n + 1 end
+  if lang and db.lang == nil and ns.ClientLanguage and (ns.ClientLanguage() == "fr" or ns.ClientLanguage() == "en") and ns.ClientLanguage() ~= lang then db.lang = lang; db.langV2 = true; n = n + 1 end
   noteIf(n > 0, "la place de tes fenêtres")
 end
 -- Clés d'accès que tu as eues là-bas (CharDB.attuneItems[objet]) : elles comptent encore, même utilisées ou détruites
