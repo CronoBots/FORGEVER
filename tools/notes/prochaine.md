@@ -35,7 +35,7 @@
 - **Une aide en panne ne gêne plus.** Après cinq erreurs de suite, elle s'arrête seule jusqu'au rechargement ; le reste continue. <!-- option: safeStop -->
 - **Le nom d'un rare n'est plus écrit deux fois.** Au survol sur la carte, son nom reste dans l'infobulle, plus au-dessus de son portrait.
 - **Les buffs des autres joueurs.** En donjon et en raid, une carte te dit quel buff utile te manque et qui peut le lancer ; un clic lui envoie un petit message. Tu coches ceux que tu veux dans « Choisir… ». <!-- option: buffAsk -->
-- **Les BiS comme ta fiche de personnage.** Ton personnage en 3D porte les meilleurs choix, les pièces autour de lui comme dans Équipement. À droite : les classes, les spés, les listes, et tous les choix de chaque emplacement côte à côte. Un clic sur un choix : ton personnage l'essaie.
+- **Les BiS refaits.** En haut, la classe, la spé et la liste en boutons ; les listes pour monter de niveau sont rangées dans un menu. Dessous, une ligne par emplacement avec tous ses choix côte à côte, du meilleur au moins bon.
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.
 - **Tes points de rang JcJ en barre.** Une fine barre à l'écran, comme celle d'une réputation. Passe la souris dessus : elle te dit combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankBar -->
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
