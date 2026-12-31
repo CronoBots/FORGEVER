@@ -2037,7 +2037,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Evasion"] = "Jail Break",
   ["Ex. : /wfo cap spell 16"] = "E.g.: /wfo cap spell 16",
   ["Ex. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier"] = "E.g.: Farm [Black Lotus] 40  (shift-click an item to link it",
-  ["Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30"] = "E.g.: MC Saturday 9pm On Discord · BWL 19/12 8:30pm",
+  ["Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30"] = "E.g.: MC Saturday 9pm On Discord · BWL 12/19 8:30pm",
   ["Exact place"] = "Exact place",
   ["Exalté"] = "Exalted",
   ["Excavations : les Paluns"] = "Excavation Site: Wetlands",

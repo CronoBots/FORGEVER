@@ -184,7 +184,7 @@ do
   local K2 = ns._FlecheClic
   CTRL = true; K2.update()
   check(K2.sheet() ~= first and MOUSE[K2.sheet()] == false, "faite en plein combat : elle ne prend aucun clic")
-  COMBAT = false; K2.update()
+  COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED")
   check(MOUSE[K2.sheet()] == true and PASS == 1, "le combat fini : réglée, elle sert")
   CTRL = false; K2.update()
   ns._FlecheClic = keepK

@@ -100,6 +100,9 @@ do
   ns:ScanInventory()
   local r2 = ns.db.inv[ns.charKey]
   check("sacs relus : quatre exemplaires dont deux liés", r2.bags[100] == 4 and r2.boundBags[100] == 2, r2.boundBags and r2.boundBags[100])
+  C_Container.GetContainerNumSlots = function(b) return b == 6 and 3 or 0 end
+  ns:ScanBankInventory(); r2 = ns.db.inv[ns.charKey]
+  check("banque relue : pareil", r2.bank[100] == 4 and r2.boundBank and r2.boundBank[100] == 2, r2.bank[100])
   C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots = cI, cN
   ns.db.inv[ns.charKey] = keep; ns.gen = ns.gen + 1
 end

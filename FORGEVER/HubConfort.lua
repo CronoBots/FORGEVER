@@ -693,10 +693,11 @@ end
 ns._SettingsReset = resetCat -- (tests)
 -- « Tout couper » (30/12/2026) : toutes les aides allumées du sujet d'un coup ; leurs options gardent leur valeur, et
 -- « Réglages de départ » les rallume comme au premier jour
--- (seulement les aides : jamais une partie de l'addon, un module ni une page — « Réglages de départ » ne les rend pas tous)
+-- (seulement les aides : jamais une partie de l'addon, un module ni une page, ni ce que « Réglages de départ » ne rend
+-- pas — noReset : réglages par classe, classement des joueurs)
 local function helpersOn(cat)
   local l = {}
-  counts(cat, function(r) if not (r.key:find("^module:") or r.key:find("^addon:") or r.key:find("^page:")) then l[#l + 1] = r.key end end)
+  counts(cat, function(r) if not (r.noReset or r.key:find("^module:") or r.key:find("^addon:") or r.key:find("^page:")) then l[#l + 1] = r.key end end)
   return l
 end
 local function offCat(cat)

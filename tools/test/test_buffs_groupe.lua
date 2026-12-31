@@ -171,6 +171,15 @@ do
   C_UnitAuras.GetAuraDataByIndex = function(_, i) if i == 1 then return { name = "Bénédiction de puissance", expirationTime = NOW + 1500, duration = 1800, sourceUnit = "raid1" } end end
   fresh(); s = showing()
   check("Uther a déjà posé la sienne : c'est à Tirion qu'on demande", s[KINGS] and s[KINGS].e.who.full == "Tirion Fordring", s[KINGS] and s[KINGS].e.who.full)
+  -- … Uther déconnecté depuis : sa bénédiction n'occupe pas Tirion
+  local oConn = UnitIsConnected
+  UnitIsConnected = function(u) return u ~= "raid1" end
+  fresh(); s = showing()
+  check("celui qui l'a posée est déconnecté : l'autre paladin est sollicité", s[KINGS] and s[KINGS].e.who.full == "Tirion Fordring" and not s[MIGHT], s[KINGS] and s[KINGS].e.who.full)
+  UnitIsConnected = function(u) return u ~= "raid2" end
+  fresh(); s = showing()
+  check("lui seul reste, il a déjà donné : rien à demander", not s[KINGS] and not s[MIGHT])
+  UnitIsConnected = oConn
   C_UnitAuras.GetAuraDataByIndex = oA
   -- Rien ne manque : le groupe n'est même pas lu
   for i = 1, 40 do GROUP["raid" .. i] = GROUP["raid" .. i] or { "ROGUE", "V" .. i, false } end
@@ -191,6 +200,8 @@ do
   UnitIsDeadOrGhost = function(u) if u == "player" then return false end return SECRET end
   fresh(); s = showing()
   check("réponses cachées : le joueur reste joignable, les cartes sont là", s[MIGHT] ~= nil and s[KINGS] ~= nil)
+  local g1 = ns._BuffAsk.giver("PALADIN")
+  check("… et une réponse cachée ne le dit ni mort ni hors de vue", g1 and g1.score == 3, g1 and g1.score)
   issecretvalue, UnitIsVisible, UnitIsConnected, UnitIsDeadOrGhost = oS, oV, oN, oD
   -- Une panne de cette aide ne fige pas le reste
   local oR, logged = IsInRaid, 0

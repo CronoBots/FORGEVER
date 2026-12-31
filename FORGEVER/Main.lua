@@ -717,10 +717,14 @@ SlashCmdList.WFOPTIMIZER = function(msg)
 
   -- Commande qui n'attend rien, suivie d'autres mots : ce sont des mots à chercher (« /wfo liste bis », « /wfo raid molten
   -- core »). Rien de trouvé : la commande, comme avant.
-  if rest ~= "" and ALONE[cmd] and ns.SearchFor and ns.FindAnything then
-    local ok, l = pcall(ns.FindAnything, ns, msg)
-    if ok and type(l) == "table" and #l > 0 and ns:SearchFor(msg) then return end
+  -- (la phrase entière, sinon ce qui suit la commande : « raid molten core » est rangé sous « molten core »)
+  local function found(q)
+    if not (ns.SearchFor and ns.FindAnything) or q == "" then return false end
+    local ok, l = pcall(ns.FindAnything, ns, q)
+    return ok and type(l) == "table" and #l > 0 and ns:SearchFor(q) and true or false
   end
+  local clears = (cmd == "livres" or cmd == "books") and (rest == "effacer" or rest == "clear" or rest == "reset")
+  if rest ~= "" and ALONE[cmd] and not clears and (found(msg) or found(rest)) then return end
   if cmd == "" then
     -- (dans un donjon, si l'option est allumée : la fiche de ce donjon, DungeonWindow.lua)
     if not (ns.OpenHereDungeon and ns.OpenHereDungeon()) then ns:ToggleHub() end
@@ -904,7 +908,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       if q ~= "" and not hit and (ns.Fold(x.name):find(q, 1, true) or ns.Fold(ns.Tr(x.name)):find(q, 1, true)) then hit = x.key end
     end
     if hit then ns:WearGearSet(hit)
-    elseif rest:find("%s") and ns.SearchFor and ns:SearchFor(msg) then return -- (« set de raid » : des mots à chercher)
+    elseif rest:find("%s") and found(msg) then return -- (« set de raid » : des mots à chercher)
     else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end
   elseif cmd == "minimap" then
     -- « /wfo minimap » : le bouton FORGEVER (un seul depuis le 19/12/2026)
@@ -961,7 +965,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:QueryGuildTradeSkills()
   elseif cmd == "lien" or cmd == "link" then
     local id = tonumber(rest) or (rest and ns.GetItemID(rest))
-    if id then ns:ShowItemLinks(id) elseif rest ~= "" and ns.SearchFor and ns:SearchFor(msg) then return else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
+    if id then ns:ShowItemLinks(id) elseif rest ~= "" and found(rest) then return else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
   elseif cmd == "harvest" or cmd == "recolte" then
     -- Relevé des noms du client dans sa langue (zones, cartes, classes, races) : lancé une fois avec le jeu en
     -- français et une fois en anglais, il sert à compléter la traduction (rangé dans la sauvegarde, par langue)

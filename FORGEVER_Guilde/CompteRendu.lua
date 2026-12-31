@@ -160,6 +160,8 @@ local function lootSeen(msg)
   local n = night(true)
   if not n or #n.loot >= MAX_LOOT then return false end
   local now = time()
+  -- (avant le premier boss, la soirée ne connaît encore personne : le raid est lu, sinon « Bois-Clair » serait coupé)
+  if not n.who[who] then seeRaid(n) end
   who = known(n, who)
   local last
   for i = #n.tries, 1, -1 do if n.tries[i].ok then last = n.tries[i] break end end

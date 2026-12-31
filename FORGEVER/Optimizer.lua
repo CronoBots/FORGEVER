@@ -554,7 +554,7 @@ function ns:EquipBest(quiet, tries, key, only)
     if why == "combat" then ns.Notice("Combat : équipement interrompu.") return end
     if not quiet or done > 0 then
       ns.Notice(ns.N(done, "objet équipé", "objets équipés") .. "."
-        .. (skipped > 0 and (" " .. ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer.", "objets liés quand équipés : équipe-les toi-même pour confirmer.")) or ""))
+        .. (skipped > 0 and (" " .. ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer", "objets liés quand équipés : équipe-les toi-même pour confirmer") .. ".") or ""))
       ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
       if ns.RefreshUI then ns:RefreshUI() end
     end

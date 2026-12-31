@@ -187,8 +187,8 @@ def check():
     # Pluriels russes : deux formes chacun, et le mot seul traduit (sans lui, ns.N reçoit de l'anglais)
     ru = load("ru.json")
     for k, v in load("pluriels_ru.json").items():
-        if v.count("¦") != 1 or not all(p.strip() for p in v.split("¦")) or k not in ru:
-            print(f"  pluriel russe · « {k} » → « {v} » : " + ("il faut deux formes" if k in ru else "mot absent de ru.json"))
+        if v.count("¦") not in (1, 2) or not all(p.strip() for p in v.split("¦")) or k not in ru:
+            print(f"  pluriel russe · « {k} » → « {v} » : " + ("il faut deux formes (trois si le singulier français s'écrit pareil)" if k in ru else "mot absent de ru.json"))
             bad += 1
     # Un des deux seul traduit donnerait « 5 Items » à côté de « 1 предмет » : les deux, ou aucun
     for one, many in counted():
@@ -199,6 +199,11 @@ def check():
                 bad += 1
         if many in ru and many not in load("pluriels_ru.json"):
             print(f"  pluriel russe absent de pluriels_ru.json : « {many} »")
+            bad += 1
+        # (« boss » / « boss » : le mot seul est traduit au pluriel, « 1 боссов » ; la forme de 1 vient en premier)
+        forms = load("pluriels_ru.json").get(many, "").split("¦")
+        if one == many and len(forms) == 2 and forms[0] != forms[1]:
+            print(f"  pluriel russe sans sa forme pour 1 : « {many} »")
             bad += 1
     # Les fichiers du jeu sont bien ceux des fichiers de langue
     for code in LANGS:

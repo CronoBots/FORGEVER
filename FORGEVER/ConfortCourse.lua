@@ -606,7 +606,7 @@ local function drawRun(x)
         click = token and function() win:Hide(); ns.OpenTokenSets(id) end or nil })
     end
   end)
-  win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. ns.Date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
+  win.hint:SetText((ns.InstanceName and ns.InstanceName(x.zid) or ns.FrEn("Donjon", "Dungeon")) .. " · " .. ns.Date("%d/%m à %H:%M", x.at))
 end
 -- Totaux de tous tes passages notés (20/12/2026, « Oui » à la page de totaux, relecture avant suppression de l'ancien
 -- journal des donjons) : passages, temps, or, expérience, morts, jets Besoin gagnés et perdus, puis chaque donjon avec

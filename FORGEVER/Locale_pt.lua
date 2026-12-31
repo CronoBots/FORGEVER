@@ -6820,6 +6820,7 @@ WFO_LOCALES.pt = {
   ["gain dû au toucher au-dessus du plafond"] = "ganho devido ao acerto acima do limite",
   ["gain réel"] = "ganho real",
   ["gain sûr"] = "ganho certo",
+  ["gain total"] = "ganho total",
   ["garder cette recherche"] = "manter esta pesquisa",
   ["garder la menace"] = "manter a ameaça",
   ["gardé"] = "mantido",

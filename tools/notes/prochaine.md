@@ -51,6 +51,7 @@
 - **Bas de l'infobulle plus lisible.** « Possédé » en doré comme les autres lignes, « sacs 1 » au lieu de « 1 sacs », et tous les métiers écrits dans « Sert en » quand la place le permet.
 - **Liste BiS : ce que tu as déjà.** Une coche verte devant « BiS 1 » quand la pièce est sur toi, dans tes sacs ou ta banque.
 - **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu.
+- **Les dates à ta façon.** Jour/mois ou mois/jour selon ta langue, partout dans l'addon. Quand tu crées une sortie de guilde, écris la date comme tu la vois.
 - **Le chemin aussi sur la minicarte.** Les points de la flèche se voient maintenant sur la minicarte, près de toi : ils suivent tes pas, le zoom et la rotation.
 - **Tes objectifs, comme des quêtes.** Mets une pièce dans ta liste de souhaits : elle apparaît sous tes quêtes avec ses étapes (le donjon, le boss, la quête, le marchand, les matières). Un clic et la flèche t'y mène. Si tu as déjà une liste de souhaits, ses cinq premières pièces y sont dès ta connexion. Réglages › Interface du jeu.
 - **Enchantements, métier et réputation aussi.** Le bouton « Suivre à l'écran » de « Mes enchantements », le plan de métier que tu suis et la réputation que tu suis deviennent des objectifs, avec ce qu'il te reste à faire. Pour une pièce à faire fabriquer, le bloc te dit qui la sait.

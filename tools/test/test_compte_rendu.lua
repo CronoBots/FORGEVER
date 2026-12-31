@@ -45,7 +45,14 @@ INSIDE = false; FireEvent("ENCOUNTER_END", 2, "Un boss dehors", 9, 40, 1); INSID
 check("hors raid : rien", not R.any())
 
 -- 2 bis) Un combat sans numéro : aucune erreur (le jeu peut le taire)
-check("fin de combat sans numéro : sans erreur", pcall(FireEvent, "ENCOUNTER_END", nil, "Inconnu", 9, 40, 1))
+FireEvent("ENCOUNTER_END", nil, "Inconnu", 9, 40, 1)
+check("fin de combat sans numéro : le combat est noté", R.nights()[1] and #R.nights()[1].tries == 1 and R.nights()[1].tries[1].a == "Inconnu", #R.nights())
+ns:GuildDB().nights = nil
+-- (un objet épique avant le premier boss, pour un nom de famille à trait d'union)
+UNIT.raid4 = { "Anya", "Bois-Clair", "MAGE" }
+FireEvent("CHAT_MSG_LOOT", "Anya Bois-Clair reçoit le butin : " .. link(16800, "Bottes d'arcaniste", "a335ee") .. ".", "Anya")
+check("butin avant le premier boss : le nom entier, sans combat compté", R.nights()[1] and R.nights()[1].loot[1].w == "Anya Bois-Clair" and R.nights()[1].who["Anya Bois-Clair"].n == 0, R.nights()[1] and R.nights()[1].loot[1] and R.nights()[1].loot[1].w)
+UNIT.raid4 = nil
 ns:GuildDB().nights = nil
 
 -- 3) Une soirée : Lucifron vaincu, Magmadar raté puis vaincu, Ragnaros raté deux fois

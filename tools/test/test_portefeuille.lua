@@ -212,6 +212,38 @@ do
   check("courrier d'une enchère plus chère : pas confondu", (sums()) == 2, (sums()))
   reset(); live(7, 20); BOX = { mail(5) }; ns:ScanSaleMail()
   check("nombre d'une annonce (la pile entière) : le courrier fait foi", (sums()) == 5 and #r.sales == 1, (sums()))
+  -- Une vente estimée, puis des courriers venus d'ailleurs qui la paient toute : la ligne estimée s'en va, son relevé aussi
+  local function paidRow(n, bid) r.sales[#r.sales + 1] = { name = "Pile test", n = n, amount = bid * 0.95, bid = bid, exact = true, seen = time() + 1, eta = time() + 3000 } end
+  reset(); list(8, 3); paidRow(3, 3 * P); list(8, 3)
+  check("estimée puis payée : une seule ligne, l'exacte", #r.sales == 1 and r.sales[1].exact and r.sales[1].id == 8 and #D.sold == 0, #r.sales .. " / " .. #D.sold)
+  reset(); list(9, 3); paidRow(3, 2.5 * P); list(9, 3)
+  check("… même payée par une offre moins chère", #r.sales == 1 and r.sales[1].exact and #D.sold == 0, #r.sales .. " / " .. #D.sold)
+  -- La pile part en deux fois, avec un passage à la boîte aux lettres puis à l'hôtel des ventes entre les deux : la
+  -- liste ne montre alors que ce qui reste, et la seconde vente compte aussi (relecture du 31/12/2026)
+  do
+    local AH, keepAH = C_AuctionHouse, r.ah
+    local oNum, oInfo = AH.GetNumOwnedAuctions, AH.GetOwnedAuctionInfo
+    local OWN = {}
+    AH.GetNumOwnedAuctions = function() return #OWN end
+    AH.GetOwnedAuctionInfo = function(i) return OWN[i] end
+    local function own(n, sold) return { itemKey = { itemID = 602 }, itemLink = "|Hitem:602|h[Pile test]|h", quantity = n, auctionID = 77, status = sold and 1 or 0, timeLeftSeconds = sold and 3000 or 80000 } end
+    local function read(...) OWN = { ... }; ns:NoteOwnedAuctions(); for _, a in ipairs(r.ah) do a[5], a[6], a.cut = P, "Pile test", 0.05 end end
+    local function hear() ns:HearSale(77); RunTimers() end
+    reset(); r.ah = {}; read(own(20)); hear()
+    BOX = { mail(10) }; ns:ScanSaleMail(); is("20 postés, 10 partis et leur courrier lu", 10, 10, 0)
+    read(own(10)); hear(); is("… les 10 derniers se vendent", 20, 10, 10)
+    list(77, 20); is("… liste relue, nombre depuis le début", 20, 10, 10)
+    list(77, 10); is("… ou nombre du dernier lot seulement", 20, 10, 10)
+    BOX = { mail(10), mail(10) }; ns:ScanSaleMail()
+    check("… second courrier : 20 payés, plus rien d'estimé", (sums()) == 20 and select(2, sums()) == 20 * P * 0.95, (sums()))
+    -- Le premier courrier parti de la boîte depuis des heures : la seconde vente est la seule en route
+    reset(); r.ah = {}; read(own(20)); hear(); BOX = { mail(5) }; ns:ScanSaleMail()
+    r.sales, BOX = {}, {}; read(own(15)); hear()
+    check("premier courrier déjà passé : les 15 du reste sont en route", (sums()) == 15 and select(2, sums()) == est(15), (sums()))
+    -- Pas encore de courrier : le nombre de la première annonce (la pile entière) est ramené à ce qui est vraiment parti
+    reset(); r.ah = {}; read(own(20)); hear(); read(own(12)); hear(); is("deux annonces, aucun courrier : 20, pas 32", 20, 0, 20)
+    AH.GetNumOwnedAuctions, AH.GetOwnedAuctionInfo, r.ah = oNum, oInfo, keepAH
+  end
   GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo = oN, oH, oI
   reset()
 end

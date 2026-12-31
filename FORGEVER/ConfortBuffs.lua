@@ -595,11 +595,23 @@ local function askDue(place, tree, warnOf, missing, from)
     local first = ns.ConfortChar().buffAskFirst
     table.sort(lack, function(a, b) if (a.key == first) ~= (b.key == first) then return a.key == first end return a.ids[1] < b.ids[1] end)
     -- (libres : ni celui à qui on vient d'écrire, ni celui qui a déjà posé la sienne quand le jeu dit qui)
-    local taken, free, all = {}, {}, by.PALADIN or {}
-    for _, e in ipairs(waiting) do if askSent[e.key] then taken[askSent[e.key].to] = true end end
-    for _, e in ipairs(have) do local g = from(e); if g then for _, w in ipairs(all) do if ns.SafeGUID(w.unit) == g then taken[w.full] = true end end end end
+    -- (used : bénédictions qui occupent un paladin joignable ; celle d'un paladin parti ou déconnecté n'en occupe aucun)
+    local taken, free, all, used = {}, {}, by.PALADIN or {}, 0
+    for _, e in ipairs(waiting) do
+      local l, here = askSent[e.key], false
+      for _, w in ipairs(all) do if l and w.full == l.to then taken[w.full], here = true, true end end
+      if here or not l then used = used + 1 end
+    end
+    for _, e in ipairs(have) do
+      local g, here, unsure = from(e), false, false
+      for _, w in ipairs(all) do
+        local wg = ns.SafeGUID(w.unit)
+        if g and wg == g then taken[w.full], here = true, true elseif not wg then unsure = true end
+      end
+      if here or not g or unsure then used = used + 1 end
+    end
     for _, w in ipairs(all) do if not taken[w.full] then free[#free + 1] = w end end
-    local left = math.min(#all, #bless) - #have - #waiting
+    local left = #all - used
     for i = 1, math.min(left, #lack, #free) do
       lack[i].who = free[i]
       out[#out + 1] = { e = lack[i], left = 0, ask = true }

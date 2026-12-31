@@ -1963,15 +1963,43 @@ local DAY_WORDS = { lundi = 2, lun = 2, mardi = 3, mar = 3, mercredi = 4, mer = 
   vendredi = 6, ven = 6, samedi = 7, sam = 7, dimanche = 1, dim = 1,
   -- Anglais (interface en anglais) : /wfo event MC saturday 9pm
   sunday = 1, sun = 1, monday = 2, mon = 2, tuesday = 3, tue = 3, wednesday = 4, wed = 4, thursday = 5, thu = 5,
-  friday = 6, fri = 6, saturday = 7, sat = 7 }
-local TOMORROW = { demain = true, tomorrow = true }
+  friday = 6, fri = 6, saturday = 7, sat = 7,
+  -- Allemand, espagnol, portugais, russe (sans accents, ns.Fold)
+  montag = 2, dienstag = 3, mittwoch = 4, donnerstag = 5, freitag = 6, samstag = 7, sonnabend = 7, sonntag = 1,
+  lunes = 2, martes = 3, miercoles = 4, jueves = 5, viernes = 6, sabado = 7, domingo = 1,
+  segunda = 2, terca = 3, quarta = 4, quinta = 5, sexta = 6,
+  ["понедельник"] = 2, ["вторник"] = 3, ["среда"] = 4, ["среду"] = 4, ["четверг"] = 5, ["пятница"] = 6, ["пятницу"] = 6,
+  ["суббота"] = 7, ["субботу"] = 7, ["воскресенье"] = 1 }
+local TOMORROW = { demain = true, tomorrow = true, morgen = true, manana = true, amanha = true, ["завтра"] = true }
+-- Un mot tel qu'il est rangé ci-dessus : minuscules, sans accents (le russe : première lettre comprise)
+local CYR = { ["П"] = "п", ["В"] = "в", ["С"] = "с", ["Ч"] = "ч", ["З"] = "з" }
+local function dayWord(w)
+  w = ns.Fold(w)
+  return CYR[w:sub(1, 2)] and CYR[w:sub(1, 2)] .. w:sub(3) or w
+end
+local WORD = "[%a\128-\255]+"
+-- La date écrite dans le texte, dans l'ordre où l'addon les affiche : 31/12, 12/31 en anglais, 31.12. aussi en allemand
+-- et en russe. Un mois au-delà de 12 : les deux nombres étaient à l'envers. Rend jour, mois, et sa place.
+local function writtenDate(txt)
+  for _, p in ipairs({ "()(%d%d?)/(%d%d?)()", "()(%d%d?)%.(%d%d?)%.?()" }) do
+    local slash = p:find("/", 1, true)
+    if slash or ns.LANG2 == "de" or ns.LANG2 == "ru" then
+      local s, a, b, e = txt:match(p)
+      a, b = tonumber(a), tonumber(b)
+      if a and slash and ns.LANG == "en" and not ns.LANG2 then a, b = b, a end
+      if a and slash and b > 12 and a <= 12 then a, b = b, a end
+      if a and a >= 1 and a <= 31 and b >= 1 and b <= 12 then return a, b, s, e end
+    end
+  end
+end
 function ns:ParseEventText(txt)
   txt = (txt or ""):gsub("^%s+", "")
   local raid, rest = txt:match("^(%S+)%s*(.*)$")
   if not raid then return nil end
   local now = time()
   local t = date("*t", now)
-  local day, month = rest:match("(%d%d?)/(%d%d?)")
+  local day, month, dateS, dateE = writtenDate(rest)
+  if day then rest = rest:sub(1, dateS - 1) .. " " .. rest:sub(dateE) end
   local hour, min = rest:match("(%d%d?)[hH:](%d*)")
   -- 9pm, 9:30pm, 10 am : « am »/« pm » doit finir le mot (« 10 amis », « 3 améliorations » ne sont pas des heures)
   local apS, apE
@@ -1991,12 +2019,13 @@ function ns:ParseEventText(txt)
   end
   local target
   if day then
-    target = time({ year = t.year, month = tonumber(month), day = tonumber(day), hour = 20, min = 0 })
-    if target < now - 86400 then target = time({ year = t.year + 1, month = tonumber(month), day = tonumber(day), hour = 20 }) end
+    target = time({ year = t.year, month = month, day = day, hour = 20, min = 0 })
+    if target < now - 86400 then target = time({ year = t.year + 1, month = month, day = day, hour = 20 }) end
   else
     -- Premier jour cité dans le texte
     local wd, tomorrow
-    for w in rest:lower():gmatch("%a+") do
+    for w in rest:gmatch(WORD) do
+      w = dayWord(w)
       if TOMORROW[w] then tomorrow = true end
       if not wd and DAY_WORDS[w] then wd = DAY_WORDS[w] end
     end
@@ -2011,7 +2040,7 @@ function ns:ParseEventText(txt)
   if target < now and not day then tt.day = tt.day + 7; target = time(tt) end
   local note = apS and (rest:sub(1, apS - 1) .. rest:sub(apE + 1)) or rest
   note = note:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", "")
-  note = note:gsub("%a+", function(w) w = w:lower(); if DAY_WORDS[w] or TOMORROW[w] then return "" end end)
+  note = note:gsub(WORD, function(w) w = dayWord(w); if DAY_WORDS[w] or TOMORROW[w] then return "" end end)
   note = note:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   return raid, target, note
 end

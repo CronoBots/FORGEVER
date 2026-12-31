@@ -185,6 +185,19 @@ function ns:NoteOwnedAuctions()
     end
   end
   local r = self:MyInventory()
+  -- Pile vendue en plusieurs fois : la liste ne montre que ce qui reste. Ce qui était déjà vendu à ce moment-là est
+  -- retenu (rec.before) : la vente du reste s'y ajoutera, au lieu d'être prise pour des exemplaires déjà payés.
+  for _, a in ipairs(out) do
+    local rec = a[4] and type(r.salePaid) == "table" and r.salePaid[a[4]]
+    if rec then
+      local est = 0
+      for _, s in ipairs(r.sales or {}) do
+        -- (nombre d'une simple annonce : la pile entière, dont ce qui reste n'est pas vendu)
+        if s.id == a[4] and not s.exact then est = s.listed and (s.n or 1) or math.max(1, (s.n or 1) - a[2]) end
+      end
+      a.rest, rec.before = true, (rec.n or 0) + est
+    end
+  end
   r.ah, r.ahT = out, now
 end
 -- Argent des ventes en route (23/12/2026 : « indiquer que du courrier est en cours, pas encore reçu, et le montant ») :
@@ -230,7 +243,7 @@ function ns:NoteSale(a, eta)
   if eta and eta <= now then return end
   -- Une ligne est soit exacte (un courrier lu : plus jamais retouchée ici), soit estimée (ce qui est vendu et dont aucun
   -- courrier n'a encore parlé). r.salePaid[enchère] = { n = exemplaires déjà payés par un courrier, t = première annonce }
-  local paid = 0
+  local paid, total = 0, a[2]
   if a[4] then
     r.salePaid = type(r.salePaid) == "table" and r.salePaid or {}
     for id, o in pairs(r.salePaid) do if now - (o.t or 0) > 2 * 86400 then r.salePaid[id] = nil end end
@@ -242,11 +255,15 @@ function ns:NoteSale(a, eta)
       for _, s in ipairs(r.sales) do if s.exact and s.id == a[4] then rec.n = rec.n + (s.n or 1) end end
       r.salePaid[a[4]] = rec
     end
+    -- (le reste d'une pile déjà vendue en partie ; dans la liste, un nombre plus petit que l'ancien ne compte que lui)
+    local before = rec.before or 0
+    if before > 0 and total and (not eta and a.rest) then total, rec.more = before + total, true
+    elseif rec.more and eta and total <= before then total = before + total end
     -- Courriers lus sans savoir de quelle enchère ils venaient : au prix affiché d'abord, puis moins cher (une offre)
     for pass = 1, 2 do
       for _, s in ipairs(r.sales) do
         local n = s.n or 1
-        if s.exact and not s.id and (s.seen or 0) >= since and endsWith(s.name, a[6]) and rec.n + n <= a[2] then
+        if s.exact and not s.id and (s.seen or 0) >= since and endsWith(s.name, a[6]) and rec.n + n <= total then
           local full = ns.isNum(a[5]) and ns.isNum(s.bid) and a[5] * n
           local same = not full or math.abs(s.bid - full) <= n
           if same or pass == 2 and s.bid < full then s.id = a[4]; rec.n = rec.n + n end
@@ -260,7 +277,7 @@ function ns:NoteSale(a, eta)
   if not x and a[4] and a[6] then
     for _, s in ipairs(r.sales) do if not s.id and not s.exact and s.eta > now and endsWith(s.name, a[6]) then x = s; x.id = a[4]; break end end
   end
-  local left = a[2] - paid
+  local left = total - paid
   if left <= 0 then
     -- (tout est déjà payé par des courriers : rien à estimer)
     if x then

@@ -120,6 +120,17 @@ for _, c in ipairs(ns.CONFORT_CATS) do
   check("« Tout couper » (" .. c.key .. ") : modules et pages gardés", lost == nil and #offs == 0 and WFO_DB.usageMode == mode, lost or offs[1])
   ns._SettingsReset(c.key)
 end
+-- … ni ce que « Réglages de départ » ne rend pas (réglages par classe, classement des joueurs)
+do
+  local kept, n = {}, 0
+  ns._EachSetting(function(r) if r.noReset and r.key and not r.kind and ns:Confort(r.key) == false then pcall(ns.SetConfort, ns, r.key, true) end end)
+  ns._EachSetting(function(r) if r.noReset and r.key and ns:Confort(r.key) == true then kept[r.key] = true; n = n + 1 end end)
+  for _, c in ipairs(ns.CONFORT_CATS) do ns._SettingsAllOff(c.key) end
+  local lost
+  for k in pairs(kept) do if ns:Confort(k) ~= true then lost = k end end
+  check("« Tout couper » : ce qui ne revient pas tout seul est gardé (" .. n .. ")", n >= 2 and kept.profileByClass and kept.worldRank and lost == nil, lost or n)
+  for _, c in ipairs(ns.CONFORT_CATS) do ns._SettingsReset(c.key) end
+end
 WFOHubFrame.query = "minimap"; ns:ShowHub("settings")
 local found = 0
 for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.key then found = found + 1 end end

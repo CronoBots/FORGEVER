@@ -318,6 +318,11 @@ do
     -- lettre n'était jamais trouvée mot à mot, et « %d victoires » devenait « %d kills » (24/12/2026)
     m = PHRASES[s]
     if m then return m end
+    -- (une date déjà écrite dans la langue du joueur, au milieu d'un texte resté français : « um », « a las », « às »
+    -- faisaient passer toute la phrase pour traduite, et « par », « Guilde » restaient en français)
+    local whole = s
+    if ns.LANG2 then s = ns._PlainDate(s) end
+    local plainS = s
     mixed = false
     if FOREIGN then eachWord(s, function(w) if FOREIGN[w] then mixed = true end end) end
     local out, i, n = {}, 1, #s
@@ -352,13 +357,13 @@ do
     end):gsub("(/wfo spec) liste", "%1 list")) }
     -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
     -- Dates « le 09/12 à 23:27 » : « on 09/12 at 23:27 » (jour/mois, comme partout dans l'addon)
-    local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d/%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
-    if ns.LANG2 and table.concat(out) ~= s then r = r:gsub("(%d%d[/.]%d%d%.?) " .. (ns._DateAt[ns.LANG2] or "at") .. " (%d%d?:%d%d)", "%1 at %2") end -- (texte resté anglais : sa date aussi)
+    local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d[/.]%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
+    if ns.LANG2 and whole ~= plainS and table.concat(out) == plainS then r = ns._PlainDate(r, true) end -- (rien de traduit : la date garde sa langue)
     -- « il y a 5 min » : « 5 min ago » (un jour s'écrit « d »)
     r = r:gsub("%f[%w]ago (%d+) (%a+)", function(n, u) return n .. " " .. (u == "j" and "d" or u) .. " ago" end)
     r = r:gsub("(%d) %%", "%1%%") -- « 23 % » : « 23% »
     if memoN > 4000 then memo, memoN = {}, 0 end
-    memo[s], memoN = r, memoN + 1
+    memo[whole], memoN = r, memoN + 1
     return r
   end
   function ns._Over(fr) return OVER and OVER[fr] or nil end
@@ -409,6 +414,19 @@ end
 -- Date affichée : jour/mois, mois/jour seulement en anglais ; « à » dans la langue du joueur. fmt : le format français.
 ns._DateAt = { de = "um", es = "a las", pt = "às", ru = "в" }
 local ON = { de = "am ", es = "el ", pt = "em ", ru = "" }
+-- La même date écrite en anglais (« am 31.12. um 14:05 » : « on 31.12. at 14:05 »), pour une phrase qui reste en
+-- anglais ; back : l'inverse
+function ns._PlainDate(s, back)
+  local at, on = ns._DateAt[ns.LANG2], ON[ns.LANG2]
+  if not (at and s:find("%d%d[/.]%d%d")) then return s end
+  if back then
+    s = s:gsub("(%d%d[/.]%d%d[/.%d]*) at (%d%d?:%d%d)", "%1 " .. at .. " %2"):gsub("%f[%w]on (%d%d[/.]%d%d)", on .. "%1")
+    return s
+  end
+  s = s:gsub("(%d%d[/.]%d%d[/.%d]*) " .. at .. " (%d%d?:%d%d)", "%1 at %2")
+  if on ~= "" then s = s:gsub("%f[%w]" .. on .. "(%d%d[/.]%d%d)", "on %1") end
+  return s
+end
 function ns.Date(fmt, t)
   if ns.LANG == "en" then
     local code = ns.LANG2
@@ -431,6 +449,9 @@ function ns.N(n, one, many)
   if ns.LANG2 == "ru" and type(many) == "string" and type(n) == "number" then
     one = ns._Over(one) or one
     many = ns._PLUR and ns._PLUR[many] or many
+    -- (trois formes quand le français n'en a qu'une, « boss » : le mot seul est déjà un pluriel)
+    local f1, f2, f3 = many:match("^(.-)¦(.-)¦(.*)$")
+    if f1 then one, many = f1, f2 .. "¦" .. f3 end
     local few, lots = many:match("^(.-)¦(.*)$")
     if few then
       local d, h = math.floor(n) % 10, math.floor(n) % 100

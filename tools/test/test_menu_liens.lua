@@ -43,6 +43,23 @@ for _, m in ipairs({ "liste bis", "liste de courses", "sacs et banque" }) do
 end
 asked = nil; SlashCmdList.WFOPTIMIZER("sacs"); check("« /wfo sacs » seul : la page", asked == nil and hub.page == "bags", hub.page)
 asked = nil; SlashCmdList.WFOPTIMIZER("sacs zzqxw"); check("mots introuvables : la commande, comme avant", asked == nil and hub.page == "bags")
+-- (la commande et son nom de donjon, l'effacement des livres, l'aide de « lien » et « ensemble »)
+local function run(m) asked = nil; SlashCmdList.WFOPTIMIZER(m); return asked end
+check("« /wfo donjon stratholme » : cherché sans le mot « donjon »", run("donjon stratholme") == "stratholme", tostring(asked))
+check("« /wfo raid coeur du magma » : pareil", run("raid coeur du magma") == "coeur du magma", tostring(asked))
+for _, m in ipairs({ "livres reset", "livres effacer", "books clear", "books reset" }) do
+  ns.ConfortChar().booksMarked = { [1] = true }
+  check("« /wfo " .. m .. " » : efface les marques", run(m) == nil and ns.ConfortChar().booksMarked == nil, tostring(asked))
+end
+check("« /wfo lien stratholme » : cherche le nom seul", run("lien stratholme") == "stratholme", tostring(asked))
+do
+  local said, oP = "", ns.Print
+  ns.Print = function(t) said = tostring(t) end
+  check("« /wfo lien zzqxw » : l'exemple, pas une recherche vide", run("lien zzqxw") == nil and said:find("/wfo lien 13404", 1, true) ~= nil, said)
+  said = ""
+  check("« /wfo ensemble zzqxw pvp » : la liste des spés", run("ensemble zzqxw pvp") == nil and said:find("Quelle spé", 1, true) ~= nil, said)
+  ns.Print = oP
+end
 ns.SearchFor = real
 -- 5) Menu replié : la recherche le déplie, puis lui rend son choix
 ns.db.navCollapsed = true
