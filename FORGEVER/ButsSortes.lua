@@ -199,23 +199,31 @@ function G.unfollow(g)
   end
   if G.has(g.kind, g.id) then G.remove(g.kind, g.id) end
 end
--- Suivre plusieurs objectifs d'un coup, ou ne plus les suivre (page « Mes enchantements ») ; rend combien ont changé
+-- Suivre plusieurs objectifs d'un coup, ou ne plus les suivre (page « Mes enchantements ») ; rend combien ont changé,
+-- et combien n'ont pas pu être suivis faute de place (G.MAX)
 function G.followMany(kind, ids, on)
-  local n = 0
+  local n, full = 0, 0
   for _, id in ipairs(ids or {}) do
-    if on then if G.add(kind, id) then n = n + 1 end
+    if on then
+      local ok, why = G.add(kind, id)
+      if ok then n = n + 1 elseif why == "full" then full = full + 1 end
     elseif G.remove(kind, id) then n = n + 1 end
   end
-  return n
+  return n, full
 end
+-- Tous suivis ? (ceux qui ne tiennent plus dans la liste pleine ne comptent pas : le bouton doit pouvoir les retirer)
 function G.hasAll(kind, ids)
   if not ids or #ids == 0 then return false end
-  for _, id in ipairs(ids) do if not G.has(kind, id) then return false end end
-  return true
+  local some, live = false, 0
+  for _, g in ipairs(G.list()) do if not g.done then live = live + 1 end end
+  for _, id in ipairs(ids) do
+    if G.has(kind, id) then some = true elseif live < G.MAX then return false end
+  end
+  return some
 end
 
-ns.ConfortEvent("goals", { "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "UNIT_INVENTORY_CHANGED", "NEW_RECIPE_LEARNED", "QUEST_LOG_UPDATE" }, function(event, unit)
-  if event == "UNIT_INVENTORY_CHANGED" and unit ~= "player" then return end
+ns.ConfortEvent("goals", { "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "NEW_RECIPE_LEARNED" }, function(event)
+  -- (l'équipement, les sacs et les quêtes sont déjà écoutés par le moteur ; pas d'évènement qui tombe sans cesse ici)
   pcall(G.sync)
   if G.soon then G.soon(event) end
 end)

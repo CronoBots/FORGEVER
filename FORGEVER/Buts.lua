@@ -53,8 +53,10 @@ function G.has(kind, id) return find(kind, id) ~= nil end
 local subs = {}
 function G.onChange(f) subs[#subs + 1] = f end
 local cache = {} -- [objectif] = ses étapes, jusqu'au prochain changement
+local lastSig -- ce que montrait la liste à la dernière relecture (G.refresh) : identique, rien n'est redessiné
 local function changed()
   cache = {}
+  lastSig = nil
   for _, f in ipairs(subs) do pcall(f) end
 end
 G.changed = changed
@@ -191,7 +193,13 @@ function BY.c(d, a, b, c, steps)
   local e = spell and call("RecipeBySpell", spell)
   local mine = type(e) == "table" and call("RecipeKnown", e) and true or false
   local prof = ns.Tr(select(2, call("SourceBrief", d)) or "métier")
-  steps[#steps + 1] = { text = mine and L("Fabrique-la", "Craft it") or string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), prof) }
+  -- (pas toi : un de tes personnages ou quelqu'un de la guilde qui la sait, sinon le métier à chercher)
+  local makers = not mine and type(e) == "table" and call("CraftListMakers", e)
+  local who = type(makers) == "table" and ns.isStr(makers[1]) and makers[1] or nil
+  steps[#steps + 1] = { text = mine and L("Fabrique-la", "Craft it")
+    or who and string.format(L("Fais-la fabriquer par %s (%s)", "Have %s craft it (%s)"), who, prof)
+      .. (#makers > 1 and string.format(L(" ou %d autres", " or %d others"), #makers - 1) or "")
+    or string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), prof) }
 end
 -- Réputation
 function BY.r(d, a, b, c, steps)
@@ -360,8 +368,24 @@ local function sound()
   -- (le son d'une quête terminée dans le journal du jeu)
   if ns:ConfortOn("goalsSound") and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878) end
 end
+-- Tout ce que la liste montre, en une chaîne : sert à ne redessiner que si quelque chose a vraiment bougé
+-- (les sacs changent sans cesse ; la plupart du temps aucun objectif n'est concerné)
+local function signature(l)
+  local t = {}
+  for _, g in ipairs(l) do
+    local o = G.steps(g)
+    t[#t + 1] = g.kind .. ":" .. tostring(g.id) .. (g.done and "!" or "") .. "=" .. tostring(o.title) .. "#" .. tostring(o.icon)
+    for _, s in ipairs(o.steps) do
+      t[#t + 1] = tostring(s.text) .. "/" .. tostring(s.cur) .. "/" .. tostring(s.need) .. (s.done and "+" or "-")
+    end
+    if o.at then t[#t + 1] = "@" .. tostring(o.at.map) .. ":" .. tostring(o.at.x) .. ":" .. tostring(o.at.y) end
+  end
+  return table.concat(t, "|")
+end
+G._signature = function() return lastSig end -- (tests)
 function G.refresh()
   pending = false
+  local kept = lastSig
   G.forget()
   if G.sync then pcall(G.sync) end -- (ButsSortes.lua : le plan de métier et la réputation que tu suis)
   local l = store()
@@ -380,7 +404,11 @@ function G.refresh()
     local o = G.steps(was)
     if o.at and not samePlace(o.at, guided.at) then G.go(was, true) end
   end
-  changed()
+  local sig = signature(l)
+  if sig ~= kept then
+    changed()
+  end
+  lastSig = sig
 end
 -- Objectifs atteints d'une autre session : rangés à l'arrivée en jeu (comme une quête rendue)
 local tidied = false
@@ -410,15 +438,23 @@ local function tidy()
   cache = {}
 end
 G._retidy = function() tidied = false; tidy() end -- (tests)
+local late = false -- quelque chose a changé pendant un combat : relu à la fin du combat, jamais pendant
 local function soon(event)
   if event == "PLAYER_ENTERING_WORLD" then tidy() end
+  if event == "PLAYER_REGEN_ENABLED" then
+    if not late then return end
+    late = false
+  elseif event ~= "PLAYER_ENTERING_WORLD" and InCombatLockdown and ask(InCombatLockdown) == true then
+    late = true
+    return
+  end
   if pending or #store() == 0 then return end
   pending = true
   if C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(G.refresh) end) else pcall(G.refresh) end
 end
 G.soon = soon
 ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "UPDATE_FACTION",
-  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED" }, soon)
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED" }, soon)
 ns.ConfortWhen("goals", function() changed() end)
 
 ---------------------------------------------------------------------------

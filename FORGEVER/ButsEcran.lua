@@ -33,6 +33,20 @@ local function folded() return ns.db and ns.db.goalsFolded and true or false end
 -- La place : sous ce que la liste de quêtes du jeu montre vraiment
 ---------------------------------------------------------------------------
 -- Rend gauche, haut (où commence notre bloc), largeur, échelle et strate, dans les unités de la liste du jeu
+local low -- (le plus bas de ce qui est affiché, pendant une lecture)
+local function take(f)
+  if type(f) ~= "table" or not (meth(f, "IsVisible") or meth(f, "IsShown")) then return end
+  local b = num(meth(f, "GetBottom"))
+  if b and (not low or b < low) then low = b end
+end
+local function takeSmall(full, ...)
+  -- (les enfants affichés, sauf un fond aussi haut que le cadre)
+  for i = 1, select("#", ...) do
+    local c = select(i, ...)
+    local h = num(meth(c, "GetHeight"))
+    if h and (full <= 0 or h < full * 0.9) then take(c) end
+  end
+end
 local function spot()
   local T = _G.ObjectiveTrackerFrame
   local ui = num(meth(UIParent, "GetEffectiveScale")) or 1
@@ -44,23 +58,14 @@ local function spot()
     how = "vide"
     if meth(T, "IsVisible") or meth(T, "IsShown") then
       -- Le plus bas de ce qui est affiché : l'en-tête, puis chaque partie (quêtes, hauts faits…)
-      local low
-      local function take(f)
-        if type(f) ~= "table" or not (meth(f, "IsVisible") or meth(f, "IsShown")) then return end
-        local b = num(meth(f, "GetBottom"))
-        if b and (not low or b < low) then low = b end
-      end
+      low = nil
       take(T.Header)
       if type(T.modules) == "table" then
         for _, m in pairs(T.modules) do take(m) end
         how = "parties"
       elseif T.GetChildren then
-        -- (pas de liste des parties : les enfants affichés, sauf un fond aussi haut que le cadre)
-        local full = num(meth(T, "GetHeight")) or 0
-        for _, c in ipairs({ T:GetChildren() }) do
-          local h = num(meth(c, "GetHeight"))
-          if h and (full <= 0 or h < full * 0.9) then take(c) end
-        end
+        -- (pas de liste des parties : ses enfants)
+        takeSmall(num(meth(T, "GetHeight")) or 0, T:GetChildren())
         how = "enfants"
       end
       if low and top and low <= top then top = low - GAP end
@@ -102,6 +107,13 @@ local function tip(self)
   local okLink = o.item and GameTooltip.SetHyperlink and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. o.item)
   if not okLink then GameTooltip:SetText(o.title or "", 1, 0.82, 0) end
   GameTooltip:AddLine(" ")
+  -- L'étape du moment, comme l'objectif en cours d'une quête
+  local cur = not g.done and o.now and o.steps[o.now]
+  if cur and ns.isStr(cur.text) then
+    GameTooltip:AddLine(L("À faire maintenant", "To do now"), 1, 0.82, 0)
+    GameTooltip:AddLine(cur.text .. (cur.need and (L(" : ", ": ") .. (cur.cur or 0) .. "/" .. cur.need) or ""), 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+  end
   if g.done then
     GameTooltip:AddLine(L("Objectif atteint", "Goal reached"), 0.3, 1, 0.4)
     GameTooltip:AddLine(L("Clic : le ranger", "Click: put it away"), 0.6, 0.6, 0.6)

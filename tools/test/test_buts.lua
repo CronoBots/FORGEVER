@@ -394,5 +394,52 @@ WATCH, REP[1] = 529, 6
 G.sync(); G.add("item", 647)
 check("une pièce et une réputation ensemble", #G.list() == 2)
 
+---------------------------------------------------------------------------
+-- 12) Rien n'a bougé : rien n'est redessiné ; en combat : relu après
+---------------------------------------------------------------------------
+local DRAWS = 0
+G.onChange(function() DRAWS = DRAWS + 1 end)
+refresh()
+DRAWS = 0
+refresh(); refresh()
+check("sacs qui changent sans toucher un objectif : aucun redessin", DRAWS == 0, DRAWS)
+REP[3] = 3300
+refresh()
+check("la réputation a monté : redessiné une fois", DRAWS == 1 and S.blocks[1].lines[1]:GetText() == "- Honoré : 3300/12000", DRAWS)
+local realCombat = InCombatLockdown
+InCombatLockdown = function() return true end
+REP[3] = 3400; DRAWS = 0
+G.soon("BAG_UPDATE_DELAYED"); RunTimers()
+check("en combat : rien n'est relu", DRAWS == 0 and G.steps(G.list()[1]).steps[1].cur == 3300, DRAWS)
+InCombatLockdown = realCombat
+G.soon("PLAYER_REGEN_ENABLED"); RunTimers()
+check("fin du combat : relu une fois", DRAWS == 1 and G.steps(G.list()[1]).steps[1].cur == 3400, DRAWS)
+DRAWS = 0
+G.soon("PLAYER_REGEN_ENABLED"); RunTimers()
+check("fin d'un combat sans changement : rien", DRAWS == 0, DRAWS)
+
+---------------------------------------------------------------------------
+-- 13) Pièce fabriquée : qui la sait ; liste pleine : c'est dit
+---------------------------------------------------------------------------
+ns.RecipeKnown = function() return false end
+ns.RecipeBySpell = function() return { spell = 1 } end
+ns.CraftListMakers = function() return { "Alia", "Bob" } end
+G.add("item", 2870); g = nil
+for _, x in ipairs(G.list()) do if x.id == 2870 then g = x end end
+o = G.steps(g)
+check("fabriquée par un autre : son nom est donné", o.steps[#o.steps].text:find("^Fais%-la fabriquer par Alia %(") ~= nil and o.steps[#o.steps].text:find("ou 1 autres", 1, true) ~= nil, o.steps[#o.steps].text)
+ns.CraftListMakers = function() return {} end
+G.changed(); o = G.steps(g)
+check("personne ne la sait : le métier à chercher", o.steps[#o.steps].text:find("^Fais%-la fabriquer %(") ~= nil, o.steps[#o.steps].text)
+for i = #G.list(), 1, -1 do table.remove(G.list(), i) end
+WATCH = nil; G.changed()
+ADV = {}
+for i = 1, 14 do ADV[i] = { slot = i, status = "missing", best = { effect = i, name = "E" .. i } } end
+local many = G.enchTodo()
+local nOk, nFull = G.followMany("ench", many, true)
+check("liste pleine : 12 suivis, 2 refusés et comptés", nOk == 12 and nFull == 2, tostring(nOk) .. " " .. tostring(nFull))
+check("le bouton sait qu'ils sont suivis (pour pouvoir les retirer)", G.hasAll("ench", many))
+check("tout retirer d'un coup", G.followMany("ench", many, false) == 12 and #G.list() == 0 and not G.hasAll("ench", many))
+
 if fails > 0 then error(fails .. " échec(s)") end
 print("OBJECTIFS : OK")
