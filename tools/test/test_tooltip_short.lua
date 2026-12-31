@@ -21,7 +21,7 @@ ns.PriceCompare = function() return { ah = P[ID], sell = SELL } end
 local RAW
 local function tip(boundText, stack)
   local t = { out = {} }
-  function t:GetTooltipData() return stack and { guid = "Item-1" } or {} end
+  function t:GetTooltipData() return stack and { guid = "Item-1", lines = GAME_PRICE and { { type = 11, price = GAME_PRICE } } or nil } or {} end
   C_Item.GetItemLocation = function(g) return g == "Item-1" and { bag = 0 } or nil end
   C_Item.GetStackCount = function() return stack end
   function t:AddLine(l) self.out[#self.out + 1] = l end
@@ -51,6 +51,12 @@ local pile = tip("Torse", 13)
 print(pile)
 check("pile : le prix d'une pièce, puis ×13 et le total ; date du prix", pile:find("Marchand  ||  20 ×13 : 2 60", 1, true) ~= nil
   and pile:find("Hôtel des ventes · " .. os.date("%d/%m", os.time() - 86400) .. "  ||  70 21 ×13 : 9 13", 1, true) ~= nil, pile)
+-- Le jeu écrit déjà le total de la pile (31/12/2026, « marqué 2x le prix au marchand ? ») : notre ligne ne donne que la pièce
+GAME_PRICE = 26000
+local once = tip("Torse", 13)
+GAME_PRICE = nil
+check("total déjà écrit par le jeu : « Marchand » ne donne que le prix d'une pièce", once:find("Marchand  ||  20 la pièce\n", 1, true) ~= nil
+  and once:find("Hôtel des ventes · " .. os.date("%d/%m", os.time() - 86400) .. "  ||  70 21 ×13 : 9 13", 1, true) ~= nil, once)
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
 check("prix habituel proche : pas de ligne non plus", not tip("Torse", 13):find("habituel", 1, true))
@@ -60,6 +66,14 @@ tip("Torse")
 check("l'HV rapporte moins une fois la commission payée : le marchand en vert", RAW:find("Marchand|r  ||  |cff40ff40", 1, true) ~= nil and not RAW:find("Hôtel des ventes[^\n]*  ||  |cff40ff40"))
 local bound = tip("Lié")
 check("objet lié : le marchand seul", bound:find("Marchand  ||", 1, true) ~= nil and not bound:find("Hôtel des ventes", 1, true))
+-- Objet gris (31/12/2026) : pas de prix à l'hôtel des ventes, le marchand seul
+do
+  local was = C_Item.GetItemQualityByID
+  C_Item.GetItemQualityByID = function() return 0 end
+  local g = tip("Torse")
+  C_Item.GetItemQualityByID = was
+  check("objet gris : le marchand seul, pas l'hôtel des ventes", g:find("Marchand  ||", 1, true) ~= nil and not g:find("Hôtel des ventes", 1, true), g)
+end
 SELL = nil
 check("objet lié sans prix : aucune ligne", not tip("Lié"):find("Vente", 1, true))
 

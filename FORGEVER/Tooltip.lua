@@ -403,7 +403,13 @@ ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:14:14:0:0|t |cff33ccf
 local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
   local price, t
-  if not bound then price, t = ns:AHPriceInfo(id, link, suffix) end
+  -- (31/12/2026, « pour les objets gris pas besoin de marquer le prix de vente à l'HV » : un objet gris part au marchand)
+  local grey = ns.isStr(link) and link:find("|cff9d9d9d", 1, true) ~= nil
+  if not grey and C_Item and C_Item.GetItemQualityByID then
+    local okQ, q = pcall(C_Item.GetItemQualityByID, id)
+    grey = okQ and q == 0
+  end
+  if not bound and not grey then price, t = ns:AHPriceInfo(id, link, suffix) end
   local vendor = sell
   if sell and showsPrice(tooltip) and not (price and price * (1 - ns.AHCutRate()) <= sell) then sell = nil end
   if not (sell or price) then return end
@@ -417,8 +423,14 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   local atAH = price and price * (1 - ns.AHCutRate()) > (vendor or 0)
   local VENDOR, AH = ns.FrEn("Marchand", "Vendor"), ns.FrEn("Hôtel des ventes", "Auction house")
   -- (pile : le jeu n'écrit que le total, la ligne du marchand donne donc toujours le prix d'une pièce)
+  -- (31/12/2026, « marqué 2x le prix au marchand ? » : quand le jeu écrit déjà le total de la pile juste au-dessus,
+  -- notre ligne ne donne que le prix d'une pièce)
+  local gameTotal = n > 1 and showsPrice(tooltip)
   if not sell and vendor and n > 1 then sell = vendor end
-  if sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)) end
+  if sell and gameTotal then
+    local best = price and not atAH
+    dbl("|cffffd100" .. VENDOR .. "|r", (best and "|cff40ff40" or "") .. ns.MoneyShort(sell) .. (best and "|r" or "") .. " |cff9a9a9a" .. ns.FrEn("la pièce", "each") .. "|r")
+  elseif sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)) end
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
   local day = ns.isNum(t) and t > 0 and date and date(ns.LANG == "en" and "%m/%d" or "%d/%m", t) or nil

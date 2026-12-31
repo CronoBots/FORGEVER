@@ -45,4 +45,5 @@
 - **Your class's mounts only.** Paladin and warlock mounts are no longer offered to other classes.
 - **Clearer sets.** When you own a set's pieces without wearing them, the line tells you how many to wear for the bonus.
 - **Mail marks counted.** At the bottom of the bag, each battleground mark also counts the ones waiting in your mail, and the "/30" is gone.
-- **Cleaner item tooltip.** The logo in front of "FORGEVER", and the "Vendor" and "Auction house" prices aligned on the right: the price of one piece first, then the stack total.
+- **Cleaner item tooltip.** The logo in front of "FORGEVER", and the "Vendor" and "Auction house" prices aligned on the right: the price of one piece first, then the stack total. The vendor total is not repeated: the game already shows it.
+- **Grey items: vendor only.** The tooltip of a grey item no longer shows an auction house price.
