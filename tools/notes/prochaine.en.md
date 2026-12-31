@@ -41,3 +41,4 @@
 - **Menu rearranged.** The auction house has its own tab. What your character collects is under Character: attunements, books, mounts, crates, reals. Under Professions, each profession has its own line.
 - **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
 - **A clearer Professions menu.** Your professions first, then the secondary ones (cooking, first aid, fishing), then the others, with a line between each group.
+- **Costs and profits for every profession.** The page also prices the professions your character does not have: your other characters' recipes, or else all of the profession's recipes.

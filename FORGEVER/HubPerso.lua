@@ -1312,7 +1312,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
   ns._ToolChoice(2, "Compétence", skillChoices, hub.costSkill == "range" and "range" or hub.costSkill or false,
     function(v)
       if v ~= "range" then hub.costSkill = v; COST.lo, COST.hi = nil, nil; resetScroll(); again() return end
-      ns.Ask({ text = ns.Tr("Compétence des recettes, de … à … (ex. 200-250) :"), edit = range or string.format("%d-%d", math.max(1, cur.rank - 25), cur.rank), max = 9,
+      ns.Ask({ text = ns.Tr("Compétence des recettes, de … à … (ex. 200-250) :"), edit = range or (cur.rank > 0 and string.format("%d-%d", math.max(1, cur.rank - 25), cur.rank) or "1-300"), max = 9,
         onAccept = function(t)
           local a, b = tostring(t or ""):match("^%s*(%d+)%s*%-?%s*(%d*)%s*$")
           a, b = tonumber(a), tonumber(b)
@@ -1341,8 +1341,10 @@ local function PAGE_CRAFT_COSTS(cur, left)
       if skillOk(e) then recipes[#recipes + 1] = { key = key, r = r, e = e, cost = ns:RecipeCost(key) } end
     end
   end
-  -- Pas encore apprises : leurs composants viennent des fichiers du jeu
-  if hub.costUnknown then
+  -- Pas encore apprises : leurs composants viennent des fichiers du jeu. Un métier qu'aucun de tes personnages ne
+  -- connaît : toutes ses recettes, sans avoir à cocher le bouton (la page serait vide)
+  local nobody = cur.other and next(seen) == nil
+  if hub.costUnknown or nobody then
     for _, e in ipairs(ns:RecipeBook(cur.skillLine)) do
       local key = e.item or ("s" .. e.spell)
       if not seen[key] and #e.reag > 0 and skillOk(e) then
@@ -1397,7 +1399,9 @@ local function PAGE_CRAFT_COSTS(cur, left)
     return (a.r.n or "") < (b2.r.n or "")
   end)
   hub.pageSub:SetText(#recipes > 0
-    and string.format("%s : %d recettes chiffrées. Composant : prix marchand, sinon hôtel des ventes ; fabrication par un de tes personnages si c'est moins cher.", cur.name, #recipes)
+    and (nobody and ns.FrEn("Aucun de tes personnages n'a ce métier : toutes ses recettes sont chiffrées. ", "None of your characters has this profession: all its recipes are priced. ")
+      or cur.other and ns.FrEn("Pas appris sur ce personnage : les recettes de tes autres personnages. ", "Not learned on this character: your other characters' recipes. ") or "")
+      .. string.format("%s : %d recettes chiffrées. Composant : prix marchand, sinon hôtel des ventes ; fabrication par un de tes personnages si c'est moins cher.", cur.name, #recipes)
     or (cur.name .. " : ouvre la fenêtre du métier une fois pour lire les composants de tes recettes."))
   hub.costOpen = hub.costOpen or {}
   local list = {}
@@ -1461,7 +1465,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
       rows[i] = { icon = craftIcon(x.key), title = x.r.n or ns.CraftItemName(x.key), sub = ns.FrEn("coûte ", "costs ") .. M(math.floor((x.cost.unit or 0) + 0.5)), right = "+" .. ns.MoneyShort(math.floor(x.cost.margin + 0.5)), color = { 0.35, 1, 0.45 },
         tip = "Clic : détail des composants", go = function() hub.costOpen[x.key] = true; ns:ShowHub("profs") end }
     end
-    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max,
+    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.other and (cur.name .. ns.FrEn(" · pas appris sur ce personnage", " · not learned on this character")) or cur.name .. " " .. cur.rank .. "/" .. cur.max,
       title = nUp > 0 and ns.N(nUp, ns.FrEn("recette rentable", "profitable recipe"), ns.FrEn("recettes rentables", "profitable recipes")) or ns.FrEn("Rien de rentable aujourd'hui", "Nothing profitable today"),
       line = string.format(ns.FrEn("%d recettes chiffrées sur %d", "%d recipes priced out of %d"), priced, #recipes), pct = priced / #recipes * 100,
       stats = { { top and top > 0 and "+" .. ns.MoneyShort(math.floor(top + 0.5)) or "—", ns.FrEn("le meilleur bénéfice", "the best profit"), top and top > 0 and { 0.35, 1, 0.45 } or nil }, { priced, ns.FrEn("au prix complet", "fully priced") }, { unknown, ns.FrEn("sans prix", "without a price"), unknown > 0 and { 1, 0.82, 0.3 } or nil } },
@@ -1501,7 +1505,8 @@ local function PAGE_CRAFT_COSTS(cur, left)
     local age = oldest and ns.AHAge(oldest)
     if age and time() - oldest > 2 * 86400 then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
     if x.e and x.e.skill then
-      extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
+      local far = not cur.other and x.e.skill > cur.rank -- (en rouge : hors de portée de ta compétence ; sans objet pour un métier que tu n'as pas)
+      extra[#extra + 1] = (far and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (far and "|r" or "")
     end
     local prof = cur.prof or curProf
     local need = spell and ns:RecipeSpec(spell, prof)
@@ -1663,6 +1668,23 @@ PAGE_FUNCS.profs = function()
   if tab ~= "learn" and tab ~= "cost" and tab ~= "plan" then return ns:ShowCraftBook(tab) end
   hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or tab == "plan" and "Monter son métier" or "Coûts et bénéfices")
   if tab == "plan" then return ns._ProfPlan(profs) end -- (HubPlanMetier.lua)
+  -- Coûts et bénéfices : tous les métiers qui fabriquent quelque chose, pas seulement les tiens (31/12/2026, « pour tous
+  -- les métiers les bénéfices ») ; un métier que ce personnage n'a pas : les recettes de tes autres personnages, sinon toutes
+  if tab == "cost" then
+    local function other(l)
+      if not (ns.isNum(l) and l > 0 and #ns:RecipeBook(l) > 0) then return nil end
+      return { skillLine = l, name = ns.RecipeLineLabel(l), rank = 0, max = 0, other = true }
+    end
+    local cur
+    for _, p in ipairs(profs) do if p.skillLine == hub.profSel then cur = p end end
+    cur = cur or other(hub.profSel) or profs[1]
+    if not cur then for _, l in ipairs(ns.RECIPE_LINES) do cur = cur or other(l[1]) end end
+    if cur then
+      hub.profSel = cur.skillLine
+      local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; hub.costSel = {}; resetScroll(); ns:ShowHub("profs") end, "cost")
+      return PAGE_CRAFT_COSTS(cur, left)
+    end
+  end
   if #profs == 0 then
     hub.pageSub:SetText("")
     local none = "Aucun métier appris (ou le client ne donne pas encore tes métiers)."

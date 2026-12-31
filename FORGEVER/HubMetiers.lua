@@ -433,13 +433,14 @@ local function drawNav(v, line, onPick, onlyMine, hits)
     if onlyMine == "plan" and ns.LockpickSkill then lr, lm = ns.LockpickSkill() end
     if lr then add(ns.LOCKPICK, ns.Tr("Crochetage"), ns.LOCKPICK_ICON, { rank = lr, max = lm }, ns.Tr("Crochetage") .. " " .. lr .. "/" .. lm) end
     if onlyMine == true then return end
-    if n > 1 then
+    if n > (onlyMine == "cost" and 0 or 1) then
       v.navSep:ClearAllPoints(); v.navSep:SetPoint("TOPLEFT", 8, -y - 4); v.navSep:SetPoint("TOPRIGHT", v.left, "TOPRIGHT", -8, -y - 4)
       v.navSep:SetVertexColor(rgb(skin().border, 0.9)); v.navSep:Show(); y = y + 9
     end
   end
   for _, l in ipairs(ns.RECIPE_LINES) do
-    if guild or not ranks[l[1]] then
+    -- (« Coûts et bénéfices » : tous les métiers qui fabriquent quelque chose ; un métier de récolte n'a rien à chiffrer)
+    if (guild or not ranks[l[1]]) and (onlyMine ~= "cost" or #ns:RecipeBook(l[1]) > 0) then
       add(l[1], ns.RecipeLineLabel(l[1]), l[3], nil, not guild and (ns.RecipeLineLabel(l[1]) .. " : pas appris sur ce personnage") or nil)
     end
   end
@@ -1365,10 +1366,12 @@ local function view(parts)
   return v
 end
 
--- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite
+-- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite.
+-- all : true, tous les métiers avec « Comparer » (« Monter son métier ») ; "cost", les tiens puis les autres qui
+-- fabriquent quelque chose (31/12/2026, « pour tous les métiers les bénéfices »)
 function ns:CraftSideNav(line, onPick, all)
   local v = view({ left = true })
-  drawNav(v, line, onPick, all and "plan" or true)
+  drawNav(v, line, onPick, all == "cost" and "cost" or all and "plan" or true)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", NAV_X, LIST_TOP)
   return NAV_X
 end

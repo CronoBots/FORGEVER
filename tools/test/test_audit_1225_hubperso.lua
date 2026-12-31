@@ -73,7 +73,8 @@ level(8); ns.TalentTrees = realTrees
 local realProfs, realNear = ns.MyProfessions, ns.NearestTrainers
 ns.MyProfessions = function() return {} end
 ns.NearestTrainers = function() return { {} } end
-hub.profTab = "cost"; ns:ShowHub("profs")
+-- (31/12/2026 : « Coûts et bénéfices » s'ouvre maintenant sans métier, sur tous les métiers ; « À apprendre » garde la ligne des maîtres)
+hub.profTab = "learn"; ns:ShowHub("profs")
 local r = rows()[1]
 check("sans métier : une ligne mène aux maîtres les plus proches", r and has(r.title, "maîtres les plus proches") and type(r.onClick) == "function")
 ns.NearestTrainers = realNear
