@@ -148,8 +148,8 @@ local lines = {}
 local tip = { AddDoubleLine = function(_, l, r) lines[#lines + 1] = tostring(l) .. " " .. tostring(r) end, AddLine = function(_, l) lines[#lines + 1] = tostring(l) end }
 ns:AddCountLines(tip, 2589)
 local hv = false
-for _, l in ipairs(lines) do if l:find("1 HV", 1, true) then hv = true end end
-check("infobulle : « 1 HV » sur ton personnage", hv, table.concat(lines, " | "))
+for _, l in ipairs(lines) do if l:find("HV 1", 1, true) then hv = true end end
+check("infobulle : « HV 1 » sur ton personnage", hv, table.concat(lines, " | "))
 -- Une mise en vente : la liste est redemandée 5 s plus tard
 asked = 0
 FireEvent("AUCTION_HOUSE_AUCTION_CREATED", 9); RunTimers()

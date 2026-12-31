@@ -336,10 +336,14 @@ local function profLine(tip, id, head)
   local l = ns.ItemProfessions(id)
   if #l == 0 then return end
   local skill = ns:ConfortOn("useSkill")
-  local t = {}
+  -- (31/12/2026 : « Couture +3 » cachait trois métiers sur une ligne courte — tous les métiers tant que la ligne reste
+  -- raisonnable, 80 caractères ; au-delà, « +N » comme avant, jamais avant le troisième)
+  local t, len = {}, 0
   for i, x in ipairs(l) do
-    if i > 3 then t[#t] = t[#t] .. " |cff9a9a9a+" .. (#l - 3) .. "|r" break end
     local name = ns.RecipeLineLabel(x.line)
+    local extra = #name + (x.you and 0 or (#x.who > 0 and #x.who[1] + 6 or 0)) + 2
+    if i > 3 and len + extra > 80 then t[#t] = t[#t] .. " |cff9a9a9a+" .. (#l - i + 1) .. "|r" break end
+    len = len + extra
     local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
     t[i] = x.you and "|cff59ff73" .. name .. "|r" .. (st and " (" .. st .. ")" or "") or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
   end

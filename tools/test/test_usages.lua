@@ -29,6 +29,25 @@ check("étoffe de laine : couture d'abord, c'est ton métier", l[1] and l[1].lin
 check("plusieurs métiers s'en servent", #l >= 2, #l)
 local t = tip(2592)
 check("ligne des métiers", t:find("Sert en > Couture", 1, true), t)
+-- Tous les métiers tant que la ligne reste courte (31/12/2026 : « Couture +3 » en cachait trois) ; « +N » au-delà
+do
+  local was = ns.ItemProfessions
+  local six = {}
+  for i, line in ipairs({ 197, 165, 164, 202, 171, 333 }) do six[i] = { line = line, you = i == 1, who = {}, n = 1 } end
+  ns.ItemProfessions = function() return six end
+  T = T + 10
+  local function use() return (tip(2592) .. "\n"):match("(Sert en > [^\n]*)\n") or "" end
+  local all = use()
+  local names = 0
+  for _, line in ipairs({ 197, 165, 164, 202, 171, 333 }) do if all:find(ns.RecipeLineLabel(line), 1, true) then names = names + 1 end end
+  check("six métiers aux noms courts : tous écrits, sans « +N »", names == 6 and not all:find(" %+%d"), all)
+  for i = 2, 6 do six[i].who = { "Unpersonnageaunomtrèslong" } end
+  T = T + 10
+  local long = use()
+  check("ligne trop longue : « +N » pour le reste, jamais avant le troisième", long:find(" %+%d") ~= nil and long:find(ns.RecipeLineLabel(164), 1, true) ~= nil, long)
+  ns.ItemProfessions = was
+  T = T + 10
+end
 ns:SetConfort("useProfFull", true); RunTimers()
 local full = tip(2592)
 check("une ligne par métier : Couture sur sa ligne, avec son icône et ses recettes", full:find("|T.-|t Couture > %d+ recettes?") ~= nil and not full:find("Sert en", 1, true), full)

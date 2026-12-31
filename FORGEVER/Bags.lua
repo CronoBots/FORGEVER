@@ -669,11 +669,12 @@ function ns:AddCountLines(tooltip, id, head, held)
     local name = ns.ShortName and ns.ShortName(c.who) or c.who
     if cc then name = string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255 + 0.5), math.floor(cc.g * 255 + 0.5), math.floor(cc.b * 255 + 0.5), name) end
     local where = {}
-    if c.bags > 0 then where[#where + 1] = c.bags .. " sacs" end
-    if c.bank > 0 then where[#where + 1] = c.bank .. " banque" end
-    if c.worn > 0 then where[#where + 1] = "porté" end
-    if (c.ah or 0) > 0 then where[#where + 1] = c.ah .. " HV" end
-    if (c.mail or 0) > 0 then where[#where + 1] = c.mail .. " courrier" end
+    -- (31/12/2026 : le lieu puis le nombre, comme « Banque de guilde 5 » — « 1 sacs » se lisait mal)
+    if c.bags > 0 then where[#where + 1] = ns.FrEn("sacs ", "bags ") .. c.bags end
+    if c.bank > 0 then where[#where + 1] = ns.FrEn("banque ", "bank ") .. c.bank end
+    if c.worn > 0 then where[#where + 1] = ns.FrEn("porté", "worn") end
+    if (c.ah or 0) > 0 then where[#where + 1] = ns.FrEn("HV ", "AH ") .. c.ah end
+    if (c.mail or 0) > 0 then where[#where + 1] = ns.FrEn("courrier ", "mail ") .. c.mail end
     parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
   if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end
@@ -681,7 +682,8 @@ function ns:AddCountLines(tooltip, id, head, held)
   if head then head() end
   -- Une ligne par groupe de deux, pour rester compact
   for i = 1, #parts, 2 do
-    local l, r = i == 1 and ("Possédé (" .. total .. ")") or " ", parts[i] .. (parts[i + 1] and ("  ·  " .. parts[i + 1]) or "")
+    -- (le nom en doré comme « Marchand » et « Sert en », le total en gris)
+    local l, r = i == 1 and ("|cffffd100" .. ns.FrEn("Possédé", "Owned") .. "|r |cff9a9a9a(" .. total .. ")|r") or " ", parts[i] .. (parts[i + 1] and ("  ·  " .. parts[i + 1]) or "")
     if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, l, r, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, l .. "  " .. r) end
   end
 end
