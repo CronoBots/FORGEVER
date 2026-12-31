@@ -78,6 +78,18 @@ P("arrowPathMini", function()
     caption = L("Sur la minicarte, le chemin suit tes pas, le zoom et la rotation.", "On the minimap, the path follows your steps, the zoom and the rotation.") }
 end)
 
+-- Buts.lua, ButsEcran.lua : une pièce voulue, suivie comme une quête sous les quêtes du jeu
+P("goals", function()
+  return { kind = "tip", title = gold(L("Objectifs", "Goals")), lines = {
+    rgb(0.75, 0.61, 0, L("Capuche du maître", "Master's hood")),
+    rgb(0.6, 0.6, 0.6, L("✓ Va à Scholomance", "✓ Go to Scholomance")),
+    white(L("- Tue le Sombre Maître · 12 % de chance", "- Kill the Dark Master · 12% chance")),
+    rgb(0.75, 0.61, 0, L("Bottes de forgeron", "Smith's boots")),
+    white(L("- Barre de thorium : 12/20", "- Thorium bar: 12/20")),
+    rgb(0.8, 0.8, 0.8, L("- Fabrique-la", "- Craft it")),
+    rgb(0.6, 0.6, 0.6, L("Clic : la flèche t'y mène", "Click: the arrow takes you there")) } }
+end)
+
 -- FlecheArrets.lua : arrêts numérotés sur la carte, barre « Trajet · 3 arrêts »
 P("arrowStops", function()
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }

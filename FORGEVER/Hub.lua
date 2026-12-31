@@ -1300,6 +1300,7 @@ function ns:ToggleWish(id, key)
   else
     ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
   end
+  if ns.Goals and ns.Goals.wish then pcall(ns.Goals.wish, id, key) end -- (Buts.lua : un souhait se suit à l'écran comme une quête)
   self:RefreshHub()
 end
 

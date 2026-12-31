@@ -52,3 +52,4 @@
 - **BiS list: what you already have.** A green tick in front of "BiS 1" when the piece is on you, in your bags or your bank.
 - **Sales on the way: the right amount.** When a sale goes in several parts, the money expected follows the number sold.
 - **The path on the minimap too.** The arrow's dots now show on the minimap, near you: they follow your steps, the zoom and the rotation.
+- **Your goals, like quests.** Add a piece to your wish list: it shows under your quests with its steps (the dungeon, the boss, the quest, the vendor, the materials). One click and the arrow takes you there. Settings › Game interface.

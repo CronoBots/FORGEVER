@@ -1,0 +1,418 @@
+local _, ns = ...
+
+-- FORGEVER — Tes objectifs, suivis comme des quêtes (31/12/2026 : « j'aimerais que le fait de vouloir obtenir un
+-- équipement, un enchantement, monter un métier… puisse avoir son propre suivi comme une quête, ainsi que les repères
+-- directionnels pour guider le joueur. Ça doit être super intuitif, comme si l'on faisait réellement une quête du jeu »).
+-- Choix du joueur : un bloc sous les quêtes du jeu, des étapes comme une quête, le guidage au clic, l'équipement d'abord.
+--
+-- Ici : le moteur, sans rien à l'écran (le bloc : ButsEcran.lua).
+--   · un objectif = { kind = "item", id, t = date, done = date une fois atteint } gardé par personnage (db.goals) ;
+--   · ses étapes viennent de la source de l'objet, celle que l'addon connaît déjà (Items.lua) : donjon et boss, quête et
+--     son donneur, marchand et réputation, fabrication et ses matières, rang JcJ. Rien d'inventé : une étape sans lieu
+--     connu n'a pas de repère ;
+--   · l'étape en cours est la première qui reste à faire ; l'objectif est atteint quand la pièce est à toi ;
+--   · mettre une pièce dans ta liste de souhaits la suit (réglage) ; l'en retirer ne la suit plus.
+-- Les autres sortes (enchantements, métiers, réputations) s'ajoutent par G.kinds, sans toucher au bloc.
+
+local G = { kinds = {}, MAX = 12 }
+ns.Goals = G
+
+ns.ConfortDefine("cadres", "Objectifs à l'écran", {
+  { key = "goals", label = "Tes objectifs suivis comme des quêtes", desc = "Sous les quêtes du jeu : les pièces que tu veux obtenir, avec leurs étapes. Un clic sur un objectif lance la flèche et le chemin.", def = true },
+  { key = "goalsWish", parent = "goals", label = "Suivre ce que j'ajoute à ma liste de souhaits", desc = "Une pièce ajoutée à ta liste de souhaits devient un objectif à l'écran.", def = true },
+  { key = "goalsSound", parent = "goals", label = "Son quand un objectif est atteint", desc = "Le son d'une quête terminée, quand la pièce est à toi.", def = true },
+})
+
+local function L(fr, en) return ns.FrEn(fr, en) end
+local function num(v) return ns.isNum(v) and v or nil end
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a, b, c, d = pcall(f, ...)
+  if ok then return a, b, c, d end
+end
+local function call(name, ...) return ask(ns[name], ns, ...) end -- (méthode de l'addon, sans erreur si son module n'est pas chargé)
+local function fn(name, ...) return ask(ns[name], ...) end
+function G.on() return ns:ConfortOn("goals") end
+
+---------------------------------------------------------------------------
+-- La liste, par personnage
+---------------------------------------------------------------------------
+local function store()
+  if not (ns.db and ns.charKey) then return {} end
+  ns.db.goals = type(ns.db.goals) == "table" and ns.db.goals or {}
+  local l = ns.db.goals[ns.charKey]
+  if type(l) ~= "table" then l = {}; ns.db.goals[ns.charKey] = l end
+  return l
+end
+function G.list() return store() end
+local function find(kind, id)
+  for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
+end
+function G.has(kind, id) return find(kind, id) ~= nil end
+
+local subs = {}
+function G.onChange(f) subs[#subs + 1] = f end
+local cache = {} -- [objectif] = ses étapes, jusqu'au prochain changement
+local function changed()
+  cache = {}
+  for _, f in ipairs(subs) do pcall(f) end
+end
+G.changed = changed
+
+---------------------------------------------------------------------------
+-- La pièce est-elle à toi ? « worn » (sur toi), « bags » (sacs ou banque), nil
+---------------------------------------------------------------------------
+local wornAt, wornIds = -1e9, {}
+local function owned(id)
+  local now = GetTime and GetTime() or 0
+  if now - wornAt > 1 or now < wornAt then
+    wornAt, wornIds = now, {}
+    local eq = call("Equipped")
+    for _, l in pairs(type(eq) == "table" and eq.links or {}) do local w = ns.GetItemID(l); if w then wornIds[w] = true end end
+  end
+  if wornIds[id] then return "worn" end
+  local n = call("OwnedCount", id)
+  return num(n) and n > 0 and "bags" or nil
+end
+G.owned = owned
+function G.forget() wornAt = -1e9; cache = {} end -- (tests, et après un changement d'équipement)
+
+---------------------------------------------------------------------------
+-- Nom, icône et qualité d'une pièce
+---------------------------------------------------------------------------
+local function itemName(id)
+  local name, _, q = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+  local d = ns.DBItem and ns.DBItem(id)
+  if ns.isStr(name) and name ~= "" then return name, num(q) or (d and d.q) or 2 end
+  ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+  return fn("KeptItemName", id) or L("Objet en chargement…", "Loading item…"), d and d.q or 2
+end
+local function itemIcon(id)
+  return ask((C_Item and C_Item.GetItemIconByID) or GetItemIcon, id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+G.itemName = itemName
+
+---------------------------------------------------------------------------
+-- Les étapes d'une pièce, d'après sa source. Une étape : { text, done, at = { map, x, y, label }, cur, need }
+---------------------------------------------------------------------------
+local function place(map, x, y, label)
+  if num(map) and num(x) and num(y) then return { map = map, x = x, y = y, label = label } end
+end
+local function entrance(zone)
+  local map, x, y = fn("InstanceEntrance", zone)
+  if not map and ns.WingParent then map, x, y = fn("InstanceEntrance", ns.WingParent(zone)) end
+  return map, x, y
+end
+-- Es-tu dans cette instance (ou une autre aile de la même) ?
+local function insideOf(zone)
+  local here = fn("InstanceByMap")
+  if not here then return false end
+  local parent = ns.WingParent or function(z) return z end
+  return here == zone or parent(here) == parent(zone)
+end
+local function npcPlace(id, label)
+  local n = fn("RecipeNpc", id)
+  if type(n) == "table" then return place(n.map, n.x, n.y, label or n.fr or n.en) end
+end
+
+local BY = {}
+-- Butin d'un donjon ou d'un raid
+function BY.d(d, a, b, c, steps)
+  local zone = tonumber(a)
+  if zone and ns.WingOf then zone = ns.WingOf(zone, "d", b) or zone end
+  local name = zone and fn("InstanceName", zone) or fn("ZoneName", a)
+  if b == "-1" then b = fn("LearnedBoss", d.id) or b end
+  local boss = fn("NpcName", b)
+  local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id]
+  local known = zone and ns.INSTANCE_INFO and ns.INSTANCE_INFO[zone]
+  if known and name then
+    local map, x, y = entrance(zone)
+    local open = call("InstanceOpen", zone)
+    steps[#steps + 1] = { text = string.format(L("Va à %s", "Go to %s"), name) .. (open == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
+      done = insideOf(zone), at = place(map, x, y, name) }
+  end
+  local p = boss and tonumber(b) and ask(ns.DropChance, tonumber(b), token or d.id)
+  local chance = num(p) and (" · " .. (fn("ChanceText", p) or (math.floor(p + 0.5) .. " %")) .. L(" de chance", " chance")) or ""
+  if boss then
+    steps[#steps + 1] = { text = string.format(token and L("Récupère le jeton sur %s", "Get the token from %s") or L("Tue %s", "Kill %s"), boss) .. chance }
+  elseif name then
+    steps[#steps + 1] = { text = string.format(L("Butin des monstres de %s", "Loot from the monsters of %s"), name) .. chance }
+  else
+    steps[#steps + 1] = { text = L("Butin de monstres", "Loot from monsters") }
+  end
+  if token then steps[#steps + 1] = { text = L("Échange le jeton contre la pièce", "Trade the token for the piece") } end
+end
+-- Récompense de quête : la prochaine quête de la suite à prendre, puis la quête elle-même
+function BY.q(d, a, b, c, steps)
+  local q = tonumber(b)
+  local title = q and fn("QuestTitle", q, nil)
+  if title and title:find("^Quête n° ") then title = nil end
+  local onIt = q and ask(C_QuestLog and C_QuestLog.IsOnQuest, q) and true or false
+  local chain = q and ns.QuestChain and call("QuestChain", q)
+  local todo = 0
+  for _, s in ipairs(type(chain) == "table" and chain.steps or {}) do if s.id ~= q and s.state ~= "done" then todo = todo + 1 end end
+  if todo > 0 and type(chain) == "table" then
+    -- (une suite : d'abord les quêtes d'avant)
+    local nextName = chain.next and chain.next ~= q and fn("QuestTitle", chain.next, nil)
+    if nextName and nextName:find("^Quête n° ") then nextName = nil end
+    local g = chain.next and chain.next ~= q and chain.giver
+    steps[#steps + 1] = { text = nextName and string.format(L("Suite de quêtes : prends « %s »", "Quest chain: take “%s”"), nextName)
+      or L("Avance dans la suite de quêtes", "Progress in the quest chain"), cur = 0, need = todo,
+      at = type(g) == "table" and place(g.map, g.x, g.y, g.name) or nil, count = L("quêtes avant", "quests before") }
+  end
+  local giver = q and (not chain or not chain.next or chain.next == q) and fn("QuestGiverAt", q)
+  steps[#steps + 1] = { text = title and string.format(L("Prends la quête « %s »", "Take the quest “%s”"), title) or L("Prends la quête", "Take the quest"),
+    done = onIt, at = type(giver) == "table" and place(giver.map, giver.x, giver.y, giver.name) or nil }
+  steps[#steps + 1] = { text = L("Termine-la et choisis la pièce en récompense", "Complete it and pick the piece as your reward") }
+end
+-- Chez un marchand, avec ou sans réputation
+function BY.v(d, a, b, c, steps)
+  local rq = call("RepRequirement", d.id)
+  if type(rq) == "table" then
+    steps[#steps + 1] = { text = string.format(L("Deviens %s auprès de %s", "Become %s with %s"), ns.Tr(rq.needText or "?"), rq.name or "?")
+      .. (not rq.ok and rq.curText and string.format(L(" (tu es %s)", " (you are %s)"), ns.Tr(rq.curText)) or ""), done = rq.ok and true or false }
+  end
+  local npc = fn("NpcName", b)
+  local zone = fn("ZoneName", a)
+  local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id]
+  local who = (npc or L("le marchand", "the vendor")) .. (zone and (" (" .. zone .. ")") or "")
+  steps[#steps + 1] = { text = string.format(token and L("Échange ton jeton auprès de %s", "Trade your token with %s") or L("Achète-la à %s", "Buy it from %s"), who),
+    at = npcPlace(b, npc) }
+end
+-- Fabriquée par un métier : ses matières, puis la fabrication
+function BY.c(d, a, b, c, steps)
+  local spell = fn("RecipeSpellOfItem", d.id)
+  local mats = spell and call("RecipeReagents", spell, d.id)
+  for i, m in ipairs(type(mats) == "table" and mats or {}) do
+    if i > 6 then break end
+    local have = num(call("OwnedCount", m.id)) or 0
+    steps[#steps + 1] = { text = (itemName(m.id)), cur = math.min(have, m.n), need = m.n, done = have >= m.n, item = m.id }
+  end
+  local e = spell and call("RecipeBySpell", spell)
+  local mine = type(e) == "table" and call("RecipeKnown", e) and true or false
+  local prof = ns.Tr(select(2, call("SourceBrief", d)) or "métier")
+  steps[#steps + 1] = { text = mine and L("Fabrique-la", "Craft it") or string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), prof) }
+end
+-- Réputation
+function BY.r(d, a, b, c, steps)
+  local need = tonumber(b) or 0
+  local cur = call("FactionStanding", tonumber(a) or 0)
+  local text = ns.Tr(call("SourceText", d, true) or "Réputation")
+  steps[#steps + 1] = { text = (text:gsub(" · |cff40ff40.-|r$", "")), done = num(cur) and cur >= need or false }
+  steps[#steps + 1] = { text = L("Achète-la à l'intendant de la faction", "Buy it from the faction's quartermaster") }
+end
+-- JcJ : le rang, puis l'honneur et les marques
+function BY.p(d, a, b, c, steps)
+  local need, rank = num(call("PvPRankRequired", d)) or 0, num(call("PvPRank")) or 0
+  if need > 0 then
+    steps[#steps + 1] = { text = string.format(L("Atteins le rang %d", "Reach rank %d"), need), cur = math.min(rank, need), need = need, done = rank >= need }
+  end
+  local cost = ns.PvPCostShort and ask(ns.PvPCostShort, d, false)
+  steps[#steps + 1] = { text = ns.isStr(cost) and cost ~= "" and string.format(L("Réunis : %s", "Gather: %s"), cost) or L("Réunis l'honneur demandé", "Gather the honor asked") }
+  steps[#steps + 1] = { text = L("Achète-la aux vendeurs JcJ", "Buy it from the PvP vendors") }
+end
+-- Butin dans le monde : rien à situer, mais l'hôtel des ventes peut l'avoir
+function BY.w(d, a, b, c, steps)
+  local price = num(call("AHPrice", d.id))
+  steps[#steps + 1] = { text = L("Butin de monstres, dans le monde", "Loot from monsters, in the world") }
+  steps[#steps + 1] = { text = price and price > 0 and ns.MoneyText and string.format(L("Ou achète-la à l'hôtel des ventes : %s", "Or buy it at the auction house: %s"), ns.MoneyText(price))
+    or L("Ou achète-la à l'hôtel des ventes", "Or buy it at the auction house") }
+end
+
+function G.kinds.item(g)
+  local id = g.id
+  local name, q = itemName(id)
+  local o = { title = name, icon = itemIcon(id), quality = q, steps = {}, item = id }
+  local own = owned(id)
+  o.done = own ~= nil
+  if o.done then
+    o.steps[1] = { text = own == "worn" and L("Tu la portes", "You are wearing it") or L("Elle est à toi", "It is yours"), done = true }
+    return o
+  end
+  local d = ns.DBItem and ns.DBItem(id)
+  local t, a, b, c = ns.ParseSource(d and d.src)
+  if d and BY[t] then
+    local ok = pcall(BY[t], d, a, b, c, o.steps)
+    if not ok then o.steps = {} end
+  end
+  if d and #o.steps == 0 then
+    local text = call("SourceText", d, true)
+    o.steps[1] = { text = ns.isStr(text) and ns.Tr(text) or L("Source inconnue", "Unknown source") }
+  elseif not d then
+    o.steps[1] = { text = L("Obtiens cette pièce", "Get this piece") }
+  end
+  return o
+end
+
+-- Les étapes d'un objectif, avec l'étape en cours (now) et son lieu (at : celui de l'étape en cours, sinon le premier
+-- lieu qui reste à atteindre). Gardées jusqu'au prochain changement.
+function G.steps(g)
+  local o = cache[g]
+  if o then return o end
+  local build = G.kinds[g.kind]
+  local ok, r = pcall(build or function() end, g)
+  o = ok and type(r) == "table" and r or { title = "?", steps = {} }
+  for i, s in ipairs(o.steps) do
+    if not s.done and not o.now then o.now = i end
+  end
+  local cur = o.now and o.steps[o.now]
+  o.at = cur and cur.at or nil
+  if not o.at then
+    for i = (o.now or 1), #o.steps do if not o.steps[i].done and o.steps[i].at then o.at = o.steps[i].at break end end
+  end
+  cache[g] = o
+  return o
+end
+
+---------------------------------------------------------------------------
+-- Suivre, ne plus suivre
+---------------------------------------------------------------------------
+-- Rend true, ou false et la raison (« full », « have », « owned »)
+function G.add(kind, id)
+  if not (G.kinds[kind] and id) then return false end
+  if find(kind, id) then return false, "have" end
+  if kind == "item" and owned(id) then return false, "owned" end
+  local l = store()
+  local live = 0
+  for _, g in ipairs(l) do if not g.done then live = live + 1 end end
+  if live >= G.MAX then return false, "full" end
+  l[#l + 1] = { kind = kind, id = id, t = time and time() or 0 }
+  changed()
+  return true
+end
+function G.remove(kind, id)
+  local _, i = find(kind, id)
+  if not i then return false end
+  table.remove(store(), i)
+  changed()
+  return true
+end
+-- Ce que dit l'écran après un clic (jamais sans clic : rien n'est écrit tout seul)
+function G.follow(kind, id, quiet)
+  local ok, why = G.add(kind, id)
+  if quiet then return ok, why end
+  local name = kind == "item" and itemName(id) or ""
+  if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name))
+  elseif why == "full" then ns.Notice(string.format(L("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), G.MAX))
+  elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name)) end
+  return ok, why
+end
+
+---------------------------------------------------------------------------
+-- Le guidage : au clic sur un objectif, le repère du jeu, la flèche et le chemin vers l'étape en cours
+---------------------------------------------------------------------------
+local guided -- { g = objectif, at = lieu donné à la flèche }
+local function samePlace(a, b) return a and b and a.map == b.map and math.abs(a.x - b.x) < 0.01 and math.abs(a.y - b.y) < 0.01 end
+-- L'objectif guidé : seulement tant que le repère du jeu est encore le sien
+function G.guided()
+  if not guided then return nil end
+  if not samePlace(ns.GoLabel, guided.at) then guided = nil return nil end
+  if C_Map and C_Map.GetUserWaypoint and ask(C_Map.GetUserWaypoint) == nil then guided = nil return nil end
+  return guided.g
+end
+-- Rend true si la flèche est partie ; false si l'étape n'a pas de lieu connu
+function G.go(g, quiet)
+  local o = G.steps(g)
+  if not o.at then
+    if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known place for this step: right-click to open its page.")) end
+    return false
+  end
+  if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
+  if not ns.GoTo(o.at.map, o.at.x, o.at.y, o.at.label or o.title, nil, true) then
+    if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not place the pin.")) end
+    return false
+  end
+  guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y } }
+  if not quiet then
+    local inside = ask(IsInInstance)
+    if inside and not (issecretvalue and issecretvalue(inside)) then
+      ns.Notice(string.format(L("Repère posé : %s. La flèche reprend dès ta sortie de l'instance.", "Pin placed: %s. The arrow resumes once you leave the instance."), o.at.label or o.title))
+    else ns.Notice(string.format(L("En route : %s.", "On your way: %s."), o.at.label or o.title)) end
+  end
+  changed()
+  return true
+end
+-- La fiche de la pièce dans la fenêtre FORGEVER (Équipement › Souhaits)
+function G.open(g)
+  if g.kind ~= "item" then return end
+  local H = ns.HubEnv
+  pcall(function()
+    ns:ShowHub("gear")
+    if H and H.hub then H.hub.planTab = ns:Wishlist()[g.id] and "wish" or "detail"; H.hub.selKey = "i" .. g.id end
+    ns:ShowHub("gear")
+  end)
+end
+
+---------------------------------------------------------------------------
+-- Ce qui change en jeu : sacs, équipement, quêtes, réputation, zone. Relu une fois, un instant après.
+---------------------------------------------------------------------------
+local pending = false
+local function sound()
+  -- (le son d'une quête terminée dans le journal du jeu)
+  if ns:ConfortOn("goalsSound") and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878) end
+end
+function G.refresh()
+  pending = false
+  G.forget()
+  local l = store()
+  if #l == 0 then return end
+  local was = guided and G.guided()
+  for _, g in ipairs(l) do
+    local o = G.steps(g)
+    if o.done and not g.done then
+      g.done = time and time() or 0
+      if guided and guided.g == g then guided = nil end
+      sound()
+    elseif not o.done and g.done then g.done = nil end -- (pièce vendue ou détruite : l'objectif reprend)
+  end
+  -- L'objectif guidé a avancé d'une étape : la flèche suit, sans autre clic
+  if was and guided and guided.g == was then
+    local o = G.steps(was)
+    if o.at and not samePlace(o.at, guided.at) then G.go(was, true) end
+  end
+  changed()
+end
+-- Objectifs atteints d'une autre session : rangés à l'arrivée en jeu (comme une quête rendue)
+local tidied = false
+local function tidy()
+  if tidied or not (ns.db and ns.charKey) then return end
+  tidied = true
+  local l = store()
+  for i = #l, 1, -1 do if l[i].done then table.remove(l, i) end end
+  -- La première fois : cinq pièces de ta liste de souhaits deviennent des objectifs (les plus récentes fiches d'abord),
+  -- pour que le bloc ne commence pas vide. Une seule fois par personnage.
+  ns.db.goalsSeeded = type(ns.db.goalsSeeded) == "table" and ns.db.goalsSeeded or {}
+  if not ns.db.goalsSeeded[ns.charKey] then
+    ns.db.goalsSeeded[ns.charKey] = true
+    if G.on() and ns:ConfortOn("goalsWish") and #l == 0 then
+      local ids = {}
+      for id in pairs(ns.db.wish and ns.db.wish[ns.charKey] or {}) do
+        if num(id) and ns.DBItem and ns.DBItem(id) and not owned(id) then ids[#ids + 1] = id end
+      end
+      table.sort(ids, function(x, y) return x > y end)
+      for i = 1, math.min(5, #ids) do l[#l + 1] = { kind = "item", id = ids[i], t = time and time() or 0 } end
+    end
+  end
+  cache = {}
+end
+G._retidy = function() tidied = false; tidy() end -- (tests)
+local function soon(event)
+  if event == "PLAYER_ENTERING_WORLD" then tidy() end
+  if pending or #store() == 0 then return end
+  pending = true
+  if C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(G.refresh) end) else pcall(G.refresh) end
+end
+ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "UPDATE_FACTION",
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED" }, soon)
+ns.ConfortWhen("goals", function() changed() end)
+
+---------------------------------------------------------------------------
+-- La liste de souhaits : y mettre une pièce la suit, l'en retirer ne la suit plus (ton personnage seulement).
+-- Appelé par ns:ToggleWish (Hub.lua), après le changement.
+---------------------------------------------------------------------------
+function G.wish(id, key)
+  if not id or (key and key ~= ns.charKey) then return end
+  if ns:Wishlist()[id] then
+    if G.on() and ns:ConfortOn("goalsWish") then G.add("item", id) end
+  else G.remove("item", id) end
+end

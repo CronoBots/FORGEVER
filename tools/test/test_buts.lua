@@ -1,0 +1,281 @@
+-- Objectifs suivis comme des quêtes (Buts.lua, ButsEcran.lua — 31/12/2026) : une pièce voulue devient un objectif à
+-- étapes sous les quêtes du jeu ; un clic lance la flèche vers l'étape en cours ; l'objectif est atteint quand la pièce
+-- est à toi.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
+MockFrame.GetStringHeight = function() return 12 end
+local SHIFT = false
+IsShiftKeyDown = function() return SHIFT end
+IsInInstance = function() return false end
+local OWN, QUEST_ON, INSIDE = {}, {}, nil
+GetItemCount = function(id) return OWN[id] or 0 end
+C_Item = C_Item or {}
+C_Item.GetItemCount = function(id) return OWN[id] or 0 end
+local WAY
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, position = { x = x, y = y } } end }
+C_Map.SetUserWaypoint = function(p) WAY = p end
+C_Map.GetUserWaypoint = function() return WAY end
+C_Map.ClearUserWaypoint = function() WAY = nil end
+C_SuperTrack = C_SuperTrack or {}
+C_SuperTrack.SetSuperTrackedUserWaypoint = function() end
+local SOUNDS = 0
+PlaySound = function() SOUNDS = SOUNDS + 1 end
+-- La liste de quêtes du jeu : son haut à 700, une partie « Quêtes » qui descend jusqu'à 520
+local T = CreateFrame("Frame", "ObjectiveTrackerFrame")
+local TB = { left = 1500, top = 700, width = 260, bottom = 520, shown = true }
+T.GetLeft = function() return TB.left end; T.GetTop = function() return TB.top end; T.GetWidth = function() return TB.width end
+T.GetHeight = function() return 600 end; T.GetEffectiveScale = function() return 1 end; T.IsVisible = function() return TB.shown end
+T.IsShown = function() return TB.shown end; T.GetFrameStrata = function() return "LOW" end
+local part = CreateFrame("Frame")
+part.IsVisible = function() return true end; part.IsShown = function() return true end; part.GetBottom = function() return TB.bottom end
+local headT = CreateFrame("Frame")
+headT.IsVisible = function() return true end; headT.IsShown = function() return true end; headT.GetBottom = function() return 676 end
+T.Header, T.modules = headT, { part }
+UIParent.GetEffectiveScale = function() return 1 end; UIParent.GetWidth = function() return 1920 end; UIParent.GetHeight = function() return 1080 end
+
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local G, S = ns.Goals, ns._GoalsScreen
+local NOTES = {}
+local rawNotice = ns.Notice
+ns.Notice = function(m) NOTES[#NOTES + 1] = tostring(m) end
+local function lastNote() return NOTES[#NOTES] or "" end
+ns.InstanceByMap = function() return INSIDE end
+C_QuestLog.IsOnQuest = function(q) return QUEST_ON[q] or false end
+local function refresh() G.refresh(); RunTimers() end
+local function texts(g) local t = {}; for _, s in ipairs(G.steps(g).steps) do t[#t + 1] = (s.done and "[x] " or "[ ] ") .. s.text .. (s.need and (" " .. s.cur .. "/" .. s.need) or "") end return table.concat(t, " | ") end
+local function goal(id) for _, g in ipairs(G.list()) do if g.id == id then return g end end end
+
+check("le réglage existe, avec ses deux précisions", ns.ConfortRow("goals") ~= nil and ns.ConfortRow("goalsWish").parent == "goals" and ns.ConfortRow("goalsSound").parent == "goals")
+check("allumé d'office (rien à l'écran tant que tu ne suis rien)", ns:ConfortOn("goals") and S.shown() == 0 and S.win() == nil)
+
+---------------------------------------------------------------------------
+-- 1) Butin de donjon : aller au donjon, tuer le boss
+---------------------------------------------------------------------------
+local DUNGEON = 647 -- (d:2017:10558:1, Stratholme)
+check("suivre une pièce", G.follow("item", DUNGEON) == true and G.has("item", DUNGEON))
+check("un mot à l'écran après le clic", lastNote():find("suivi à l'écran", 1, true) ~= nil, lastNote())
+local g = goal(DUNGEON)
+local o = G.steps(g)
+check("donjon : deux étapes, « Va à » puis « Tue »", #o.steps == 2 and o.steps[1].text:find("^Va à ") and o.steps[2].text:find("^Tue ") ~= nil, texts(g))
+check("donjon : l'étape en cours est la première, avec l'entrée pour lieu", o.now == 1 and o.at and o.at.map and o.at.x and o.at.label ~= nil, texts(g))
+check("pas atteint", not o.done and not g.done)
+check("deux fois la même : refusé sans doublon", select(2, G.add("item", DUNGEON)) == "have" and #G.list() == 1)
+-- Dans le donjon : la première étape est cochée, la deuxième devient l'étape en cours
+INSIDE = ns.WingOf(2017, "d", "10558") or 2017
+refresh()
+o = G.steps(g)
+check("dans le donjon : « Va à » cochée, « Tue » en cours", o.steps[1].done == true and o.now == 2, texts(g))
+INSIDE = nil; refresh()
+o = G.steps(g)
+
+---------------------------------------------------------------------------
+-- 2) Le bloc à l'écran : sous la liste de quêtes du jeu
+---------------------------------------------------------------------------
+check("le bloc est affiché, un objectif", S.shown() == 1 and S.win():IsShown())
+local probe = ns.db.goalProbe
+check("posé sous la partie la plus basse de la liste du jeu", probe and probe.left == 1500 and probe.top == 510 and probe.how == "parties", probe and (probe.left .. " " .. probe.top .. " " .. tostring(probe.how)))
+check("même largeur que la liste du jeu", probe.width == 260)
+local left, top = S.spot()
+TB.bottom = 300
+left, top = S.spot()
+check("la liste du jeu grandit : le bloc descend", top == 290, top)
+TB.shown = false
+left, top = S.spot()
+check("liste du jeu cachée : le bloc prend sa place", top == 700 and left == 1500, top)
+TB.shown = true; TB.bottom = 520
+ObjectiveTrackerFrame = nil
+local l2, t2, w2, _, _, how = S.spot()
+check("pas de liste du jeu : sous la minicarte", how == "minicarte" and w2 == 240 and l2 and t2 ~= nil, tostring(how))
+ObjectiveTrackerFrame = T
+local b = S.blocks[1]
+check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
+check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Va à ") ~= nil and b.lines[2]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
+check("l'en-tête dit « Objectifs »", S.head().text:GetText() == "Objectifs")
+
+---------------------------------------------------------------------------
+-- 3) Le guidage au clic
+---------------------------------------------------------------------------
+ns:SetConfort("arrow", false)
+WAY = nil
+S.click(b.btn, "LeftButton")
+check("clic : le repère du jeu est posé à l'entrée", WAY ~= nil and WAY.uiMapID == o.at.map and math.abs(WAY.position.x * 100 - o.at.x) < 0.01)
+check("clic : la flèche s'allume", ns:ConfortOn("arrow"))
+check("clic : « En route »", lastNote():find("En route", 1, true) ~= nil, lastNote())
+check("cet objectif est celui que la flèche suit", G.guided() == g)
+-- Tu poses un autre repère : l'objectif n'est plus « suivi par la flèche »
+ns.GoTo(1411, 10, 10, "Ailleurs", nil, true)
+check("autre repère posé : plus d'objectif guidé", G.guided() == nil)
+S.click(b.btn, "LeftButton")
+-- Clic droit : la fiche ; Maj + clic : ne plus suivre
+local opened
+local rawOpen = G.open
+G.open = function(x) opened = x end
+S.click(b.btn, "RightButton")
+check("clic droit : sa fiche", opened == g)
+G.open = rawOpen
+-- Infobulle : les clics sont dits
+local TIP = {}
+GameTooltip.AddLine = function(_, t) TIP[#TIP + 1] = tostring(t) end
+S.tip(b.btn)
+local all = table.concat(TIP, " | ")
+check("survol : les trois clics sont dits", all:find("m'y emmener", 1, true) and all:find("Clic droit", 1, true) and all:find("Maj + clic", 1, true) ~= nil, all)
+
+---------------------------------------------------------------------------
+-- 4) Objectif atteint : la pièce est à toi
+---------------------------------------------------------------------------
+SOUNDS = 0
+OWN[DUNGEON] = 1
+refresh()
+o = G.steps(g)
+check("pièce dans tes sacs : objectif atteint", o.done == true and g.done ~= nil and o.steps[1].text == "Elle est à toi", texts(g))
+check("le son d'une quête terminée, une fois", SOUNDS == 1, SOUNDS)
+refresh()
+check("pas de son une deuxième fois", SOUNDS == 1, SOUNDS)
+check("la flèche ne le suit plus", G.guided() == nil)
+check("le titre est coché", S.blocks[1].title:GetText():find("ReadyCheck", 1, true) ~= nil, S.blocks[1].title:GetText())
+ns:SetConfort("goalsSound", false)
+-- Pièce détruite avant d'avoir rangé l'objectif : il reprend
+OWN[DUNGEON] = nil
+refresh()
+check("pièce perdue : l'objectif reprend", g.done == nil and not G.steps(g).done)
+OWN[DUNGEON] = 1
+refresh()
+check("son coupé : aucun son", SOUNDS == 1, SOUNDS)
+S.click(S.blocks[1].btn, "LeftButton")
+check("clic sur un objectif atteint : il est rangé, le bloc disparaît", #G.list() == 0 and S.shown() == 0 and not S.win():IsShown())
+check("déjà à toi : pas suivi, et c'est dit", select(2, G.follow("item", DUNGEON)) == "owned" and lastNote():find("tu l'as déjà", 1, true) ~= nil, lastNote())
+OWN[DUNGEON] = nil
+
+---------------------------------------------------------------------------
+-- 5) Les autres sources
+---------------------------------------------------------------------------
+-- Quête, avec son donneur
+ns.QuestGiverAt = function(q) return { name = "Donneur", map = 1411, x = 40, y = 60 } end
+ns.QuestTitle = function(q) return "La quête d'essai" end
+local rawChain = ns.QuestChain
+ns.QuestChain = nil -- (d'abord une quête seule)
+G.add("item", 744); g = goal(744) -- (q:40:53)
+o = G.steps(g)
+check("quête : « Prends la quête », avec le donneur pour lieu", o.steps[1].text == "Prends la quête « La quête d'essai »" and o.at and o.at.map == 1411 and o.at.x == 40, texts(g))
+check("quête : puis « Termine-la »", o.steps[2].text:find("^Termine%-la") ~= nil and o.now == 1)
+QUEST_ON[53] = true; refresh()
+o = G.steps(g)
+check("quête prise : première étape cochée, la suite en cours", o.steps[1].done == true and o.now == 2, texts(g))
+QUEST_ON[53] = nil
+-- Une suite de quêtes : d'abord les quêtes d'avant
+ns.QuestChain = function(_, q) return { steps = { { id = 50, state = "done" }, { id = 51, state = "todo" }, { id = 52, state = "todo" }, { id = 53, state = "todo" } }, next = 51, giver = { name = "Premier", map = 1412, x = 10, y = 20 } } end
+refresh()
+o = G.steps(g)
+check("suite de quêtes : la prochaine à prendre, et combien avant", o.steps[1].text:find("^Suite de quêtes") ~= nil and o.steps[1].need == 2 and o.at and o.at.map == 1412, texts(g))
+ns.QuestChain = nil
+G.remove("item", 744)
+-- Marchand avec réputation à atteindre
+G.add("item", 19308); g = goal(19308)
+o = G.steps(g)
+check("marchand et réputation : « Deviens… » puis « Achète-la à… »", #o.steps == 2 and o.steps[1].text:find("^Deviens ") and o.steps[2].text:find("^Achète%-la à ") ~= nil and o.steps[1].done == false, texts(g))
+G.remove("item", 19308)
+G.add("item", 19083); g = goal(19083)
+o = G.steps(g)
+check("réputation déjà atteinte : étape cochée, l'achat en cours avec le marchand pour lieu", o.steps[1].done == true and o.now == 2 and o.at ~= nil, texts(g))
+G.remove("item", 19083)
+-- Fabrication : les matières comptées, puis la fabrication
+ns.RecipeSpellOfItem = function() return 9999 end
+ns.RecipeReagents = function() return { { id = 2840, n = 8 }, { id = 2880, n = 2 } } end
+OWN[2840] = 3; OWN[2880] = 5
+G.add("item", 2870); g = goal(2870)
+o = G.steps(g)
+check("fabrication : une ligne par matière, comptée", #o.steps == 3 and o.steps[1].cur == 3 and o.steps[1].need == 8 and o.steps[1].done == false and o.steps[2].done == true and o.steps[2].cur == 2, texts(g))
+check("fabrication : puis « Fais-la fabriquer » (tu ne connais pas la recette)", o.steps[3].text:find("^Fais%-la fabriquer") ~= nil and o.now == 1, texts(g))
+S.redraw()
+check("à l'écran : « - matière : 3/8 »", S.blocks[1].lines[1]:GetText():find(" : 3/8$") ~= nil, S.blocks[1].lines[1]:GetText())
+check("à l'écran : matière réunie cochée, sans compte", S.blocks[1].lines[2]:GetText():find("ReadyCheck", 1, true) ~= nil and not S.blocks[1].lines[2]:GetText():find("/", 13, true), S.blocks[1].lines[2]:GetText())
+OWN[2840] = 8; refresh()
+check("matières réunies : la fabrication devient l'étape en cours", G.steps(g).now == 3, texts(g))
+G.remove("item", 2870)
+-- Réputation, JcJ, monde, source inconnue : jamais vide, jamais d'erreur
+for _, id in ipairs({ 20041, 272452, 720, 4988, 776, 870, 280450 }) do
+  G.add("item", id); g = goal(id)
+  o = G.steps(g)
+  check("pièce " .. id .. " : des étapes lisibles", #o.steps >= 1 and o.steps[1].text ~= "" and o.title ~= nil, texts(g))
+  G.remove("item", id)
+end
+G.add("item", 280450); g = goal(280450)
+check("jeton de raid : le jeton, puis l'échange", texts(g):find("jeton", 1, true) ~= nil and G.steps(g).steps[#G.steps(g).steps].text:find("^Échange") ~= nil, texts(g))
+G.remove("item", 280450)
+-- Étape sans lieu : le clic le dit, sans rien poser
+G.add("item", 720); g = goal(720); WAY = nil
+check("étape sans lieu connu : pas de repère, et c'est dit", G.go(g) == false and WAY == nil and lastNote():find("Pas de lieu connu", 1, true) ~= nil, lastNote())
+G.remove("item", 720)
+
+---------------------------------------------------------------------------
+-- 6) La liste de souhaits : l'étoile suit, la retirer ne suit plus
+---------------------------------------------------------------------------
+ns:ToggleWish(DUNGEON)
+check("étoile posée : la pièce devient un objectif", G.has("item", DUNGEON) and ns:Wishlist()[DUNGEON] == true)
+ns:ToggleWish(DUNGEON)
+check("étoile retirée : plus suivie", not G.has("item", DUNGEON))
+ns:SetConfort("goalsWish", false)
+ns:ToggleWish(DUNGEON)
+check("réglage coupé : l'étoile ne suit plus rien", not G.has("item", DUNGEON))
+ns:ToggleWish(DUNGEON)
+ns:SetConfort("goalsWish", true)
+ns:ToggleWish(DUNGEON, "Autre Perso-")
+check("liste d'un autre personnage : rien n'est suivi ici", not G.has("item", DUNGEON))
+
+---------------------------------------------------------------------------
+-- 7) Beaucoup d'objectifs, repli, Maj + clic, réglage coupé
+---------------------------------------------------------------------------
+local many = { 647, 744, 19308, 19083, 2870, 20041, 272452, 720, 776, 870, 280450, 4988 }
+for _, id in ipairs(many) do G.add("item", id) end
+check("douze objectifs au plus", #G.list() == 12 and select(2, G.add("item", 1992)) == "full")
+G.follow("item", 1992)
+check("un de trop : c'est dit", lastNote():find("retires-en un", 1, true) ~= nil, lastNote())
+TB.bottom = 300 -- (peu de place sous la liste du jeu)
+S.redraw()
+check("pas la place pour tous : le reste est compté", S.shown() < 12 and S.shown() >= 1 and S.more():IsShown() and S.more():GetText():find("autres? objectifs?") ~= nil, S.shown() .. " · " .. S.more():GetText())
+S.head():GetScript("OnClick")()
+check("replié : plus aucun objectif, leur nombre sur une ligne", S.shown() == 0 and S.win():IsShown() and S.more():GetText() == "12 objectifs suivis" and ns.db.goalsFolded == true, S.more():GetText())
+S.head():GetScript("OnClick")()
+check("déplié : ils reviennent", S.shown() >= 1 and ns.db.goalsFolded == nil)
+SHIFT = true
+local first = S.blocks[1].btn.goal
+S.click(S.blocks[1].btn, "LeftButton")
+SHIFT = false
+check("Maj + clic : plus suivi, et c'est dit", not G.has(first.kind, first.id) and #G.list() == 11 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+ns:SetConfort("goals", false)
+check("réglage coupé : le bloc part, la liste est gardée", S.shown() == 0 and not S.win():IsShown() and #G.list() == 11)
+ns:SetConfort("goals", true)
+check("réglage remis : le bloc revient", S.shown() >= 1)
+-- Une source qui casse ne casse pas le bloc
+local rawItem = G.kinds.item
+G.kinds.item = function() error("panne") end
+G.changed()
+check("une panne dans une source : le bloc reste, sans erreur", S.win():IsShown())
+G.kinds.item = rawItem
+G.changed()
+
+---------------------------------------------------------------------------
+-- 8) La première fois : cinq souhaits deviennent des objectifs ; objectifs atteints rangés à l'arrivée en jeu
+---------------------------------------------------------------------------
+for i = #G.list(), 1, -1 do table.remove(G.list(), i) end
+local w = ns:Wishlist()
+for id in pairs(w) do w[id] = nil end
+for _, id in ipairs({ 647, 744, 19308, 19083, 2870, 20041, 720 }) do w[id] = true end
+w[999999999] = true -- (pas une pièce connue)
+OWN[720] = 1 -- (déjà à toi)
+ns.db.goalsSeeded = nil
+G._retidy()
+check("première fois : cinq souhaits suivis, ni ceux déjà à toi ni les inconnus", #G.list() == 5 and not G.has("item", 720) and not G.has("item", 999999999), #G.list())
+for i = #G.list(), 1, -1 do table.remove(G.list(), i) end
+G._retidy()
+check("une seule fois : rien n'est remis ensuite", #G.list() == 0)
+G.add("item", 647); G.add("item", 744)
+goal(647).done = 12345
+G._retidy()
+check("arrivée en jeu : l'objectif atteint est rangé, l'autre reste", #G.list() == 1 and G.has("item", 744))
+
+if fails > 0 then error(fails .. " échec(s)") end
+print("OBJECTIFS : OK")
