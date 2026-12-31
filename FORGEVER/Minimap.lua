@@ -168,5 +168,5 @@ function ns:UpdateMinimapButton()
   if self.minimapButton then self.minimapButton:SetShown(self:Opt("minimap") and true or false) end
   -- Réglages › Minicarte : taille des boutons de FORGEVER
   local s = (self.Confort and tonumber(self:Confort("minimapSize")) or 100) / 100
-  for _, b in ipairs({ self.minimapButton, self.minimapGuildButton }) do if b and b.SetScale then b:SetScale(s); place(b) end end
+  for _, b in ipairs({ self.minimapButton or false, self.minimapGuildButton or false, self.minimapRankButton or false }) do if b and b.SetScale then b:SetScale(s); place(b) end end
 end

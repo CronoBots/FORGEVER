@@ -1,4 +1,4 @@
--- Insigne de rang JcJ près de la minicarte (31/12/2026 : la barre retirée, l'icône du rang à droite de la lettre ; 30/12/2026, « suivre les points de rank pvp comme une barre de réputation », « en passant la
+-- Insigne de rang JcJ au bord de la minicarte (31/12/2026 : la barre retirée, l'icône du rang en bouton rond ; 30/12/2026, « suivre les points de rank pvp comme une barre de réputation », « en passant la
 -- souris dessus indiquer combien de victoires/défaites il faut sur un bg (appel aux armes ou pas) pour passer le rank
 -- suivant ») : une barre à l'écran, ses chiffres sont ceux du jeu, l'infobulle compte les parties qu'il faut encore.
 dofile("tools/test/wowmock.lua")
@@ -72,20 +72,26 @@ do
   INFO = keep
 end
 
--- 6. Sa place : à droite de la lettre du jeu ; un clic ouvre la page JcJ
+-- 6. Sa place : un bouton rond au bord de la minicarte, comme ceux des autres addons ; un clic ouvre la page JcJ
 do
+  check("bouton de minicarte : le même anneau que le bouton de FORGEVER, enfant de la minicarte", _G.FORGEVERRankBadge == bar and bar:GetParent() == Minimap and bar.dbKey == "minimapRank" and bar.bg ~= nil
+    and ns.minimapRankButton == bar)
+  check("sa place est gardée (angle au bord de la carte)", type(ns.db.minimapRank) == "table" and ns.db.minimapRank.angle == 250, ns.db.minimapRank and ns.db.minimapRank.angle)
   local at
   rawset(bar, "SetPoint", function(_, a, r, b, x, y) at = { a, r, b, x, y } end)
-  local mail = CreateFrame("Frame")
-  local keep = ns.MailIconFrame
-  ns.MailIconFrame = function() return mail end
+  ns.db.minimapRank.angle = 0
   ns._RankBadgeDraw()
-  check("à droite de la lettre du courrier", at and at[1] == "LEFT" and at[2] == mail and at[3] == "RIGHT" and bar.host == mail, at and at[1])
-  ns.MailIconFrame = function() return nil end
-  ns._RankBadgeDraw()
-  check("lettre introuvable : au-dessus de la minicarte", at[2] == Minimap and bar.host == Minimap, at[1])
-  ns.MailIconFrame = keep
-  check("la lettre du jeu est offerte par le module des infobulles", type(keep) == "function")
+  check("posé au bord de la minicarte, à l'angle choisi", at and at[1] == "CENTER" and at[2] == Minimap and at[4] > 0 and math.abs(at[5]) < 0.01, at and at[4])
+  check("glissable", bar:GetScript("OnDragStart") ~= nil and bar:GetScript("OnDragStop") ~= nil)
+  local scaled
+  rawset(bar, "SetScale", function(_, v) scaled = v end)
+  ns:UpdateMinimapButton()
+  check("il suit la taille réglée pour nos boutons de minicarte", scaled ~= nil, scaled)
+  local lines, add = {}, GameTooltip.AddLine
+  GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
+  bar:GetScript("OnEnter")(bar)
+  GameTooltip.AddLine = add
+  check("survol : l'infobulle du rang, avec le geste pour le déplacer", lines[1] and lines[1]:find("^Rang 12") ~= nil and lines[#lines]:find("glisser", 1, true) ~= nil, lines[1])
   ns:ShowHub("home"); RunTimers()
   bar:GetScript("OnClick")(bar, "LeftButton"); RunTimers()
   check("clic : la page JcJ", WFOHubFrame.page == "pvp", WFOHubFrame.page)

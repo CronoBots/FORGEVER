@@ -42,7 +42,6 @@ do
     if type(f) ~= "table" then f = _G["MiniMapMailFrame"] end
     return type(f) == "table" and type(f.HookScript) == "function" and f or nil
   end
-  ns.MailIconFrame = mailFrame -- (InsigneRang.lua : l'insigne de rang se pose à sa droite)
   local function onEnter(self)
     if not (ns.db and ns:ConfortOn("mailIconSales") and ns.SalesTip) then return end
     local ok, o = pcall(function() return ns.SalesPending and ns:SalesPending() end)

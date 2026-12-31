@@ -437,14 +437,14 @@ P("bgLive", function()
     { label = L("En file : Bassin d'Arathi", "In queue: Arathi Basin"), value = 0.54, color = { 1, 0.82, 0 }, right = "2:10  " .. soft("/ 4 min") } },
     caption = L("En partie : la durée, et ce que tu as déjà gagné.", "During the game: its length, and what you have already earned.") }
 end)
--- InsigneRang.lua : l'infobulle de l'insigne de rang posé près de la minicarte
+-- InsigneRang.lua : l'infobulle du bouton de rang, au bord de la minicarte
 P("pvpRankIcon", function()
   return { kind = "tip", lines = {
     G(L("Rang 12 · Général", "Rank 12 · General")),
     L("Points de rang : 1300 / 2650", "Rank points: 1300 / 2650"),
     "|cff66ff66" .. L("Encore 1350 points pour le rang 13.", "1350 points to go for rank 13.") .. "|r",
     L("14 victoires, ou 9 pendant l'appel aux armes", "14 wins, or 9 during the call to arms") },
-    caption = L("Au survol de l'insigne, à droite de la lettre.", "On hovering the badge, right of the letter.") }
+    caption = L("Au survol du bouton, au bord de la minicarte.", "On hovering the button, on the minimap edge.") }
 end)
 -- Parties.lua, honorCapCheck : « Honneur presque au plafond : x / y. Dépense-le, sinon ce que tu gagnes sera perdu. »
 P("honorCap", function()

@@ -56,7 +56,7 @@ end
 ---------------------------------------------------------------------------
 -- Barre des boutons
 ---------------------------------------------------------------------------
-local OURS = { WFOMinimapButton = "Mon personnage", WFOMinimapGuildButton = "Guilde" }
+local OURS = { WFOMinimapButton = "Mon personnage", WFOMinimapGuildButton = "Guilde", FORGEVERRankBadge = "Rang JcJ" }
 local PER_ROW, SLOT, PAD = 8, 36, 6
 local taken = {}      -- [bouton] = ce qu'il faut pour le remettre en place
 local hooked = setmetatable({}, { __mode = "k" })
@@ -575,7 +575,7 @@ local function looseButtons()
   if not SQ.on then SQ.moved = {} end
 end
 local function replaceButtons()
-  for _, b in ipairs({ ns.minimapButton or false, ns.minimapGuildButton or false, opener or false }) do if b then ns.PlaceMinimapButton(b) end end
+  for _, b in ipairs({ ns.minimapButton or false, ns.minimapGuildButton or false, ns.minimapRankButton or false, opener or false }) do if b then ns.PlaceMinimapButton(b) end end
   local lib = iconLib()
   if lib and lib.Refresh then for n in pairs(lib.objects) do pcall(lib.Refresh, lib, n) end end
   pcall(looseButtons)
