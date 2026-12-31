@@ -119,7 +119,7 @@ do
   function t:CreateTexture()
     made = made + 1
     local x = { shown = false }
-    function x:SetColorTexture() end
+    function x:SetColorTexture(r, g, b) self.col = r .. " " .. g .. " " .. b end
     function x:SetHeight(h) self.h = h end
     function x:SetWidth(w) self.w = w end
     function x:ClearAllPoints() self.at = nil end
@@ -135,6 +135,7 @@ do
   local r, r2 = ns._TipRule(t)
   check("filet : deux moitiés de même largeur, pour le fondu des deux côtés", r and r2 and r2.shown and r.w == 150 and r2.w == 150 and r2.at == r, r and r.w)
   check("filet : posé sur la ligne vide, au-dessus de « FORGEVER »", r and r.shown and r.at == blank and r.h == 1 and t.out[1] == " " and tostring(t.out[2]):find("FORGEVER", 1, true) ~= nil, t.out[2])
+  check("filet : doré, comme les noms de ligne (31/12/2026)", r and r.col == "1 0.82 0" and r2.col == "1 0.82 0", r and r.col)
   t.hooks.OnTooltipCleared()
   check("filet : rangé quand l'infobulle se vide", not r.shown and not r2.shown)
   t.out = {}; ns.gen = ns.gen + 1; ns._OnTooltipItem(t)

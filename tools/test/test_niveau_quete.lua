@@ -46,4 +46,29 @@ local n = #ns._PlanFrame.who.classes
 check("toutes les classes au choix", n == 9, n)
 ns._WhoPick("HUNTER:" .. ns:GetProfileKey())
 check("retour à ta spé", #ns._PlanLists.bis() > 0)
+-- Pièces déjà à toi (31/12/2026, « je l'ai et ça ne me le met pas à droite ») : une coche devant « BiS n », pour ton
+-- personnage seulement ; portée ou dans les sacs, le survol le dit
+do
+  local ids = {}
+  for _, r in ipairs(ns._PlanLists.bis()) do if r.id then ids[#ids + 1] = r.id end end
+  local A, B = ids[1], ids[2]
+  local wasOwn, wasEq = ns.OwnedCount, ns.Equipped
+  ns.OwnedCount = function(_, id) return id == A and 1 or 0 end
+  ns.Equipped = function() return { links = { [1] = "|Hitem:" .. B .. "::::::::60:::::|h[x]|h" } } end
+  ns._PlanOwnForget()
+  local rows, ticks = {}, 0
+  for _, r in ipairs(ns._PlanLists.bis()) do if r.id then rows[r.id] = rows[r.id] or r; if r.own then ticks = ticks + 1 end end end
+  check("pièce dans tes sacs : coche verte devant « BiS »", rows[A].own == "bags" and rows[A].right:find("^|cff40ff40✓|r BiS %d") ~= nil and tostring(rows[A].extraTip):find("Tu l'as", 1, true) ~= nil, rows[A].right)
+  check("pièce portée : coche aussi, « Tu la portes »", rows[B].own == "worn" and rows[B].right:find("✓", 1, true) ~= nil and tostring(rows[B].extraTip):find("Tu la portes", 1, true) ~= nil, rows[B].right)
+  local none = 0
+  for id, r in pairs(rows) do if id ~= A and id ~= B and (r.own or r.right:find("✓", 1, true)) then none = none + 1 end end
+  check("les autres pièces : pas de coche", none == 0, none)
+  ns._WhoPick("ROGUE:ROGUE_SUB")
+  local other = 0
+  for _, r in ipairs(ns._PlanLists.bis()) do if r.own then other = other + 1 end end
+  check("liste d'une autre classe : jamais de coche", other == 0, other)
+  ns._WhoPick("HUNTER:" .. ns:GetProfileKey())
+  ns.OwnedCount, ns.Equipped = wasOwn, wasEq
+  ns._PlanOwnForget()
+end
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

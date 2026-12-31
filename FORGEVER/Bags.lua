@@ -231,15 +231,23 @@ function ns:NoteSale(a, eta)
   if not x then x = { id = a[4], eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
   x.name, x.n, x.eta = a[6] or x.name, a[2], eta or x.eta
   local cut = a.cut or ns.AHCutRate and ns.AHCutRate() or 0.05 -- (celle de l'hôtel des ventes où l'objet a été posté)
-  if not x.amount and ns.isNum(a[5]) and a[5] > 0 then
+  -- (31/12/2026, « cela me semble peu de po pour un cuir de diablosaure » : 18 cuirs affichés pour 1 po 43, le prix
+  -- d'un seul. Le montant était calculé à la première annonce et gardé, alors que le nombre vendu continuait de
+  -- monter : il suit maintenant le nombre, tant que le courrier n'a pas donné le montant exact.)
+  local p = ns.isNum(a[5]) and a[5] > 0 and a[5] or x.p
+  x.p = p
+  local moved = x.calcN ~= a[2]
+  if p and not x.exact and (not x.amount or moved) then
     local okD, dep = pcall(self.AHDepositFor, self, a[1])
-    x.amount = math.floor(a[5] * a[2] * (1 - cut) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
+    x.amount = math.floor(p * a[2] * (1 - cut) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
   end
-  -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois
-  if not x.led and ns.isNum(a[1]) and ns.isNum(a[5]) and a[5] > 0 and self.AHNoteSold then
-    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], a[5] * a[2] * (1 - cut))
+  -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois ; sa ligne suit
+  -- aussi le nombre vendu
+  if p and ns.isNum(a[1]) and self.AHNoteSold and (not x.led or moved) then
+    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], p * a[2] * (1 - cut), x.led)
     if okL and k then x.led = k end
   end
+  if p then x.calcN = a[2] end
   salesChanged()
 end
 -- Une même vente arrive deux fois (annonce du jeu avec son numéro, message de la discussion avec son nom), dans un ordre

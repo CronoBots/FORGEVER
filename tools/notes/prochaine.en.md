@@ -46,6 +46,8 @@
 - **Clearer sets.** When you own a set's pieces without wearing them, the line tells you how many to wear for the bonus.
 - **Mail marks counted.** At the bottom of the bag, each battleground mark also counts the ones waiting in your mail, and the "/30" is gone.
 - **A single vendor price.** The game's "Sell Price" line gives way to FORGEVER's more detailed one (Settings › Tooltips to bring it back).
-- **Cleaner item tooltip.** The logo in front of "FORGEVER", a single green, and the "Vendor" and "Auction house" prices aligned on the right: the price of one piece first, then the stack total.
+- **Cleaner item tooltip.** The logo in front of "FORGEVER", a single green, a gold line, and the "Vendor" and "Auction house" prices aligned on the right: the price of one piece first, then the stack total.
 - **Grey items: vendor only.** The tooltip of a grey item no longer shows an auction house price.
 - **Easier to read tooltip bottom.** "Owned" in gold like the other lines, "bags 1" instead of "1 bags", and every profession written in "Used in" when there is room.
+- **BiS list: what you already have.** A green tick in front of "BiS 1" when the piece is on you, in your bags or your bank.
+- **Sales on the way: the right amount.** When a sale goes in several parts, the money expected follows the number sold.

@@ -511,12 +511,13 @@ local function tipRule(tooltip)
   if type(line) ~= "table" then return end
   local r = rules[tooltip]
   if not r then
+    -- (31/12/2026, « mets le trait en doré » : le doré des noms de ligne, plus le bleu du titre)
     -- (deux moitiés : plein au milieu, estompé aux deux bouts, comme les filets du jeu ; sans dégradé, un trait uni)
     local function half(from, to)
       local t = tooltip:CreateTexture(nil, "ARTWORK")
       t:SetColorTexture(1, 1, 1, 1); t:SetHeight(1)
-      if not (CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(0.2, 0.8, 1, from), CreateColor(0.2, 0.8, 1, to))) then
-        t:SetColorTexture(0.2, 0.8, 1, 0.6)
+      if not (CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(1, 0.82, 0, from), CreateColor(1, 0.82, 0, to))) then
+        t:SetColorTexture(1, 0.82, 0, 0.6)
       end
       return t
     end

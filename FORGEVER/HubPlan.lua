@@ -161,6 +161,23 @@ local function upgrades()
   return future.list
 end
 local function pctText(p) return string.format(math.abs(p) < 10 and "%+.1f %%" or "%+.0f %%", p) end
+-- La pièce est-elle à toi ? « worn » (sur toi), « bags » (sacs ou banque), nil. (31/12/2026, « je l'ai et ça ne me le
+-- met pas à droite » : la Liste BiS ne disait pas quelles pièces tu as déjà.) Les pièces portées sont relues au plus
+-- une fois par seconde, la liste en demande une par ligne.
+local wornAt, wornIds = -1e9, {}
+local function ownState(id)
+  local now = GetTime and GetTime() or 0
+  if now - wornAt > 1 or now < wornAt then
+    wornAt, wornIds = now, {}
+    local okE, eq = pcall(ns.Equipped, ns)
+    for _, l in pairs(okE and type(eq) == "table" and eq.links or {}) do local w = ns.GetItemID(l); if w then wornIds[w] = true end end
+  end
+  if wornIds[id] then return "worn" end
+  local okC, n = pcall(ns.OwnedCount, ns, id)
+  return okC and ns.isNum(n) and n > 0 and "bags" or nil
+end
+ns._PlanOwnState = ownState -- (tests)
+ns._PlanOwnForget = function() wornAt = -1e9 end
 local function row(d, pct, extra)
   local on = false
   for _, id in pairs(plan()) do if id == d.id then on = true end end
@@ -264,6 +281,12 @@ function LISTS.bis(slot)
       if fits(d, slot) then
         local r = row(d, nil)
         r.right, r.rightColor = "BiS " .. x.rank, x.rank == 1 and { 1, 0.5, 0 } or ns.QTEXT[4]
+        -- (pièce déjà à toi : une coche verte devant « BiS 1 », et le survol dit où elle est)
+        r.own = own and ownState(x.id) or nil
+        if r.own then
+          r.right = "|cff40ff40✓|r " .. r.right
+          r.extraTip = (r.own == "worn" and ns.FrEn("Tu la portes.", "You are wearing it.") or ns.FrEn("Tu l'as, dans tes sacs ou ta banque.", "You have it, in your bags or bank.")) .. "\n" .. ns.Tr(r.extraTip)
+        end
         part[#part + 1] = r
       end
     end

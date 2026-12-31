@@ -142,5 +142,24 @@ ns:ShowHub("ah")
 check("page vide : un mot d'accueil", clean(FORGEVER_NS._HeroFrame.title._text):find("Aucun achat", 1, true) ~= nil)
 H.ahWallet = false
 ns:ShowHub("ah")
+-- Vente partielle (31/12/2026, « peu de po pour un cuir de diablosaure ») : le nombre vendu monte, le montant suit —
+-- 18 cuirs ne valent plus le prix d'un seul ; le relevé garde une seule ligne, mise à jour
+do
+  local r = ns:MyInventory()
+  local function sale() for _, x in ipairs(r.sales or {}) do if x.id == 5151 then return x end end end
+  local nSold = #(ns:AHData(true).sold or {})
+  ns:NoteSale({ 602, 1, 0, 5151, 15000, "Cuir test", cut = 0.05 })
+  local one = sale().amount
+  ns:NoteSale({ 602, 18, 0, 5151, 15000, "Cuir test", cut = 0.05 })
+  local x = sale()
+  check("une pièce vendue : son prix moins la commission", one and one >= 14250 and one < 15000, one)
+  check("18 vendues ensuite : 18 fois plus, plus le prix d'une seule", x.n == 18 and x.amount == one * 18, x.amount)
+  check("relevé : une seule ligne pour cette vente, au bon nombre", #ns:AHData(true).sold == nSold + 1 and ns:AHData(true).sold[1].n == 18, #ns:AHData(true).sold)
+  ns:NoteSale({ 602, 18, 0, 5151, nil, "Cuir test", cut = 0.05 })
+  check("annonce sans prix : le montant ne bouge pas", sale().amount == one * 18)
+  x.amount, x.exact = 123456, true
+  ns:NoteSale({ 602, 20, 0, 5151, 15000, "Cuir test", cut = 0.05 })
+  check("montant exact lu dans le courrier : jamais recalculé", sale().amount == 123456)
+end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("PORTEFEUILLE OK")

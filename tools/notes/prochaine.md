@@ -46,6 +46,8 @@
 - **Ensembles plus clairs.** Quand tu as les pièces d'un ensemble sans les porter, la ligne te dit combien en porter pour le bonus.
 - **Marques du courrier comptées.** En bas du sac, chaque marque de champ de bataille compte aussi celles qui t'attendent au courrier, et le « /30 » disparaît.
 - **Un seul prix au marchand.** La ligne « Prix de vente » du jeu laisse sa place à celle de FORGEVER, plus détaillée (Réglages › Infobulles pour la remettre).
-- **Infobulle d'objet plus nette.** Le logo devant « FORGEVER », un seul vert, et les prix « Marchand » et « Hôtel des ventes » alignés à droite : le prix d'une pièce d'abord, puis le total de la pile.
+- **Infobulle d'objet plus nette.** Le logo devant « FORGEVER », un seul vert, un trait doré, et les prix « Marchand » et « Hôtel des ventes » alignés à droite : le prix d'une pièce d'abord, puis le total de la pile.
 - **Objets gris : le marchand seul.** L'infobulle d'un objet gris ne donne plus de prix à l'hôtel des ventes.
 - **Bas de l'infobulle plus lisible.** « Possédé » en doré comme les autres lignes, « sacs 1 » au lieu de « 1 sacs », et tous les métiers écrits dans « Sert en » quand la place le permet.
+- **Liste BiS : ce que tu as déjà.** Une coche verte devant « BiS 1 » quand la pièce est sur toi, dans tes sacs ou ta banque.
+- **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu.

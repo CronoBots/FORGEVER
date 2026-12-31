@@ -39,7 +39,7 @@ local secs = sections()
 local okRanks, okMax = true, true
 for _, s in ipairs(secs) do
   if #s.rows > 5 then okMax = false; print("   " .. s.title .. " : " .. #s.rows .. " objets") end
-  for _, r in ipairs(s.rows) do if not r.right:find("^BiS %d+") then okRanks = false; print("   rang : " .. r.right) end end
+  for _, r in ipairs(s.rows) do if not (r.right:gsub("^✓ ", "")):find("^BiS %d+") then okRanks = false; print("   rang : " .. r.right) end end
 end
 check("liste BiS : rangs écrits « BiS n »", okRanks)
 check("liste BiS : 5 objets au plus par emplacement, tous les emplacements", okMax and #secs >= 12, #secs)
