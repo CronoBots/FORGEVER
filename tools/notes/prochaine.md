@@ -45,5 +45,5 @@
 - **Montures de ta classe seulement.** Les montures du paladin et du démoniste ne sont plus proposées aux autres classes.
 - **Ensembles plus clairs.** Quand tu as les pièces d'un ensemble sans les porter, la ligne te dit combien en porter pour le bonus.
 - **Marques du courrier comptées.** En bas du sac, chaque marque de champ de bataille compte aussi celles qui t'attendent au courrier, et le « /30 » disparaît.
-- **Infobulle d'objet plus nette.** Le logo devant « FORGEVER », et les prix « Marchand » et « Hôtel des ventes » alignés à droite : le prix d'une pièce d'abord, puis le total de la pile. Sur une pile, le « Prix de vente » du jeu donne le prix d'une pièce.
+- **Infobulle d'objet plus nette.** Le logo devant « FORGEVER », et les prix « Marchand » et « Hôtel des ventes » alignés à droite : le prix d'une pièce d'abord, puis le total de la pile. Le total du marchand n'est pas répété : le jeu l'écrit déjà.
 - **Objets gris : le marchand seul.** L'infobulle d'un objet gris ne donne plus de prix à l'hôtel des ventes.

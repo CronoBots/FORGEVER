@@ -400,31 +400,6 @@ ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:14:14:0:0|t |cff33ccf
 -- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
 -- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026. Le jeu écrit déjà son « Prix de
 -- vente » : celui du marchand n'est redit que s'il est le plus rentable des deux.
--- La ligne « Prix de vente » du jeu, qui donne le total de la pile, passe au prix d'une pièce (31/12/2026). Seulement
--- sur le cadre d'argent qui montre bien ce total ; rend vrai si c'est fait. Ce qui a été trouvé est noté une fois
--- (WFO_DB.tipMoney), pour comprendre en cas d'échec.
-local function gameLineToUnit(tooltip, unit, total)
-  local done, seen = false, {}
-  pcall(function()
-    local update = rawget(_G, "MoneyFrame_Update")
-    local frames = {}
-    for _, f in ipairs(type(tooltip.shownMoneyFrames) == "table" and tooltip.shownMoneyFrames or {}) do frames[#frames + 1] = f end
-    local name = tooltip.GetName and tooltip:GetName()
-    for i = 1, 3 do
-      local f = ns.isStr(name) and rawget(_G, name .. "MoneyFrame" .. i)
-      if type(f) == "table" then frames[#frames + 1] = f end
-    end
-    for _, f in ipairs(frames) do
-      seen[#seen + 1] = tostring(f.staticMoney)
-      if not done and type(update) == "function" and f.staticMoney == total and (not f.IsShown or f:IsShown()) then
-        update(f, unit)
-        done = true
-      end
-    end
-  end)
-  if ns.db and (not done or not ns.db.tipMoney) then ns.db.tipMoney = { ok = done, seen = table.concat(seen, ","), want = total } end
-  return done
-end
 local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
   local price, t
@@ -454,14 +429,7 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   if not sell and vendor and n > 1 then sell = vendor end
   if sell and gameTotal then
     local best = price and not atAH
-    local c, r = best and "|cff40ff40" or "", best and "|r" or ""
-    -- (« le premier prix de vente doit être celui unitaire » : la ligne du jeu passe au prix d'une pièce, la nôtre
-    -- donne alors le total de la pile ; si la ligne du jeu n'est pas trouvée, la nôtre garde le prix d'une pièce)
-    if gameLineToUnit(tooltip, sell, sell * n) then
-      dbl("|cffffd100" .. VENDOR .. "|r", string.format("|cff9a9a9a×%d :|r ", n) .. c .. ns.MoneyShort(sell * n) .. r)
-    else
-      dbl("|cffffd100" .. VENDOR .. "|r", c .. ns.MoneyShort(sell) .. r .. " |cff9a9a9a" .. ns.FrEn("la pièce", "each") .. "|r")
-    end
+    dbl("|cffffd100" .. VENDOR .. "|r", (best and "|cff40ff40" or "") .. ns.MoneyShort(sell) .. (best and "|r" or "") .. " |cff9a9a9a" .. ns.FrEn("la pièce", "each") .. "|r")
   elseif sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)) end
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
