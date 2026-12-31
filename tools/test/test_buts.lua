@@ -301,7 +301,7 @@ for _, x in ipairs(G.list()) do if x.kind == "ench" and x.id == 16 then g = x en
 o = G.steps(g)
 check("titre : l'enchantement et son emplacement", o.title:find("^Croisé · ") ~= nil, o.title)
 check("matières comptées, celle réunie cochée", o.steps[1].cur == 0 and o.steps[1].need == 2 and o.steps[2].done == true and o.now == 1, texts(g))
-check("puis qui le pose : la guilde, en ligne d'abord", o.steps[3].text == "Demande-le à Alia (en ligne) ou 1 autres de la guilde", o.steps[3].text)
+check("puis qui le pose : la guilde, en ligne d'abord", o.steps[3].text == "Demande-le à Alia (en ligne) ou 1 autre de la guilde", o.steps[3].text)
 HOW, MAKERS = "|cff40ff40Tu sais le faire.|r", {}
 G.changed(); o = G.steps(g)
 check("tu sais le faire : « Pose-le sur ta pièce »", o.steps[3].text == "Pose-le sur ta pièce", o.steps[3].text)
@@ -427,7 +427,7 @@ ns.CraftListMakers = function() return { "Alia", "Bob" } end
 G.add("item", 2870); g = nil
 for _, x in ipairs(G.list()) do if x.id == 2870 then g = x end end
 o = G.steps(g)
-check("fabriquée par un autre : son nom est donné", o.steps[#o.steps].text:find("^Fais%-la fabriquer par Alia %(") ~= nil and o.steps[#o.steps].text:find("ou 1 autres", 1, true) ~= nil, o.steps[#o.steps].text)
+check("fabriquée par un autre : son nom est donné", o.steps[#o.steps].text:find("^Fais%-la fabriquer par Alia %(") ~= nil and o.steps[#o.steps].text:find("ou 1 autre$") ~= nil, o.steps[#o.steps].text)
 ns.CraftListMakers = function() return {} end
 G.changed(); o = G.steps(g)
 check("personne ne la sait : le métier à chercher", o.steps[#o.steps].text:find("^Fais%-la fabriquer %(") ~= nil, o.steps[#o.steps].text)

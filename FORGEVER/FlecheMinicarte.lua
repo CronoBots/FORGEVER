@@ -43,9 +43,11 @@ local function points(list, c, n, w, radius, half, turn, square)
         local seg = math.sqrt(dn * dn + dw * dw)
         if seg > 0 then
           -- (seul le bout du trait qui passe dans la minicarte est parcouru : un trait d'un kilomètre ne coûte rien)
+          -- (la distance se prend à la droite entière, pas au bout du trait : la fenêtre « t ± span » est posée autour de
+          -- ta projection sur cette droite. Prise au bout du trait, elle était trop courte dès que tu n'étais pas en
+          -- face de lui, et des points manquaient après chaque tournant, vers le bord de la minicarte.)
           local t = ((n - an) * dn + (w - aw) * dw) / seg
-          local tc = t < 0 and 0 or t > seg and seg or t
-          local d2 = (an + dn * tc / seg - n) ^ 2 + (aw + dw * tc / seg - w) ^ 2
+          local d2 = (an + dn * t / seg - n) ^ 2 + (aw + dw * t / seg - w) ^ 2
           if d2 < reach * reach then
             local span = math.sqrt(reach * reach - d2)
             local from, to = math.max(0, t - span), math.min(seg, t + span)
@@ -79,10 +81,21 @@ local frame, dots = nil, {}
 local list, listAt = nil, -1e9
 local last = {}
 local shown = 0
+-- (les points au-delà de « shown » sont déjà cachés : sans rien d'affiché, cacher ne coûte rien)
 local function hideFrom(i)
-  for j = i, #dots do dots[j].shade:Hide(); dots[j].core:Hide() end
+  for j = i, shown do dots[j].shade:Hide(); dots[j].core:Hide() end
   shown = math.min(shown, i - 1)
 end
+-- Le trajet en une chaîne : sert à ne redessiner que s'il a changé
+local function listSig(l)
+  local t = {}
+  for i, p in ipairs(l) do
+    local pts = type(p.pts) == "table" and p.pts or {}
+    t[i] = tostring(p.c) .. (p.ride and "r" or "") .. #pts .. ":" .. tostring(pts[1]) .. ":" .. tostring(pts[2]) .. ":" .. tostring(pts[#pts - 1]) .. ":" .. tostring(pts[#pts])
+  end
+  return table.concat(t, "|")
+end
+local sigNow
 local function dot(i)
   local d = dots[i]
   if not d then
@@ -103,7 +116,9 @@ local function tick(force)
     local C = ns._FlecheChemin
     local ok, l = pcall(C and C.pieces or function() end, true)
     list = ok and type(l) == "table" and l or nil
-    force = true
+    -- (même trajet qu'à la dernière lecture : rien à refaire si tu n'as pas bougé)
+    local sig = list and listSig(list) or nil
+    if sig ~= sigNow then sigNow = sig; force = true end
   end
   if not list then hideFrom(1) return end
   local n, w, _, c = ask(UnitPosition, "player")
@@ -125,8 +140,7 @@ local function tick(force)
     d.shade:ClearAllPoints(); d.shade:SetPoint("CENTER", Minimap, "CENTER", x, y)
     d.core:Show(); d.shade:Show()
   end
-  shown = k
-  hideFrom(k + 1)
+  if k >= shown then shown = k else hideFrom(k + 1) end
 end
 local function safe(force)
   local ok, err = pcall(tick, force)

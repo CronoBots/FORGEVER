@@ -82,11 +82,15 @@ function G.forget() wornAt = -1e9; cache = {} end -- (tests, et après un change
 ---------------------------------------------------------------------------
 -- Nom, icône et qualité d'une pièce
 ---------------------------------------------------------------------------
+local waiting, asked = {}, {} -- noms attendus du jeu ; objets déjà demandés (une seule demande par objet et par session)
 local function itemName(id)
   local name, _, q = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
   local d = ns.DBItem and ns.DBItem(id)
-  if ns.isStr(name) and name ~= "" then return name, num(q) or (d and d.q) or 2 end
-  ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+  if ns.isStr(name) and name ~= "" then waiting[id] = nil; return name, num(q) or (d and d.q) or 2 end
+  if not asked[id] then
+    asked[id], waiting[id] = true, true
+    ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+  end
   return fn("KeptItemName", id) or L("Objet en chargement…", "Loading item…"), d and d.q or 2
 end
 local function itemIcon(id)
@@ -198,7 +202,7 @@ function BY.c(d, a, b, c, steps)
   local who = type(makers) == "table" and ns.isStr(makers[1]) and makers[1] or nil
   steps[#steps + 1] = { text = mine and L("Fabrique-la", "Craft it")
     or who and string.format(L("Fais-la fabriquer par %s (%s)", "Have %s craft it (%s)"), who, prof)
-      .. (#makers > 1 and string.format(L(" ou %d autres", " or %d others"), #makers - 1) or "")
+      .. (#makers > 1 and (L(" ou ", " or ") .. ns.N(#makers - 1, L("autre", "other"), L("autres", "others"))) or "")
     or string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), prof) }
 end
 -- Réputation
@@ -275,6 +279,15 @@ end
 ---------------------------------------------------------------------------
 -- Suivre, ne plus suivre
 ---------------------------------------------------------------------------
+-- Les places libres. Un objectif atteint garde sa place jusqu'à ce qu'il soit rangé (une pièce revendue le remet en
+-- cours : la liste ne dépasse donc jamais G.MAX) ; le plan de métier et la réputation suivis ne comptent pas, ils
+-- viennent d'ailleurs (G.mirror, ButsSortes.lua).
+G.mirror = {}
+function G.room()
+  local n = 0
+  for _, g in ipairs(store()) do if not G.mirror[g.kind] then n = n + 1 end end
+  return G.MAX - n
+end
 -- Rend true, ou false et la raison (« full », « have », « owned »)
 function G.add(kind, id)
   if not (G.kinds[kind] and id) then return false end
@@ -285,9 +298,7 @@ function G.add(kind, id)
     if ok and type(o) == "table" and o.done then return false, "owned" end
   end
   local l = store()
-  local live = 0
-  for _, g in ipairs(l) do if not g.done then live = live + 1 end end
-  if live >= G.MAX then return false, "full" end
+  if G.room() <= 0 then return false, "full" end
   l[#l + 1] = { kind = kind, id = id, t = time and time() or 0 }
   changed()
   return true
@@ -323,15 +334,17 @@ function G.guided()
   return guided.g
 end
 -- Rend true si la flèche est partie ; false si l'étape n'a pas de lieu connu
-function G.go(g, quiet)
+-- (auto : l'étape a changé sans clic — la flèche suit seulement si le joueur l'a laissée allumée)
+function G.go(g, quiet, auto)
+  if auto and not ns:ConfortOn("arrow") then guided = nil return false end
   local o = G.steps(g)
   if not o.at then
-    if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known place for this step: right-click to open its page.")) end
+    if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end
     return false
   end
   if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
   if not ns.GoTo(o.at.map, o.at.x, o.at.y, o.at.label or o.title, nil, true) then
-    if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not place the pin.")) end
+    if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) end
     return false
   end
   guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y } }
@@ -372,9 +385,10 @@ end
 -- (les sacs changent sans cesse ; la plupart du temps aucun objectif n'est concerné)
 local function signature(l)
   local t = {}
+  local lead = G.guided()
   for _, g in ipairs(l) do
     local o = G.steps(g)
-    t[#t + 1] = g.kind .. ":" .. tostring(g.id) .. (g.done and "!" or "") .. "=" .. tostring(o.title) .. "#" .. tostring(o.icon)
+    t[#t + 1] = (lead == g and ">" or "") .. g.kind .. ":" .. tostring(g.id) .. (g.done and "!" or "") .. "=" .. tostring(o.title) .. "#" .. tostring(o.icon)
     for _, s in ipairs(o.steps) do
       t[#t + 1] = tostring(s.text) .. "/" .. tostring(s.cur) .. "/" .. tostring(s.need) .. (s.done and "+" or "-")
     end
@@ -402,7 +416,7 @@ function G.refresh()
   -- L'objectif guidé a avancé d'une étape : la flèche suit, sans autre clic
   if was and guided and guided.g == was then
     local o = G.steps(was)
-    if o.at and not samePlace(o.at, guided.at) then G.go(was, true) end
+    if o.at and not samePlace(o.at, guided.at) then G.go(was, true, true) end
   end
   local sig = signature(l)
   if sig ~= kept then
@@ -439,31 +453,57 @@ local function tidy()
 end
 G._retidy = function() tidied = false; tidy() end -- (tests)
 local late = false -- quelque chose a changé pendant un combat : relu à la fin du combat, jamais pendant
-local function soon(event)
+local function inCombat() return InCombatLockdown and ask(InCombatLockdown) == true end
+local function soon(event, id, ok)
   if event == "PLAYER_ENTERING_WORLD" then tidy() end
+  if event == "GET_ITEM_INFO_RECEIVED" then
+    -- (le jeu charge des objets sans cesse : seul un nom que nous attendions compte, et seulement s'il est arrivé)
+    if not waiting[id] then return end
+    waiting[id] = nil
+    if ok == false then return end
+  end
   if event == "PLAYER_REGEN_ENABLED" then
     if not late then return end
     late = false
-  elseif event ~= "PLAYER_ENTERING_WORLD" and InCombatLockdown and ask(InCombatLockdown) == true then
+  elseif event ~= "PLAYER_ENTERING_WORLD" and inCombat() then
     late = true
     return
   end
   if pending or #store() == 0 then return end
   pending = true
-  if C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(G.refresh) end) else pcall(G.refresh) end
+  local function run()
+    -- (le combat a commencé entre-temps : remis à la fin du combat)
+    if inCombat() then pending, late = false, true return end
+    pcall(G.refresh)
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0.4, run) else run() end
 end
 G.soon = soon
 ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "UPDATE_FACTION",
-  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED" }, soon)
-ns.ConfortWhen("goals", function() changed() end)
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "USER_WAYPOINT_UPDATED" }, soon)
+-- Au démarrage des aides (une seconde après la connexion : l'évènement d'arrivée en jeu est déjà passé) et quand le
+-- réglage est rallumé : la liste est rangée, les reflets relus, puis tout est redessiné.
+ns.ConfortWhen("goals", function(on)
+  if on then
+    tidy()
+    if G.sync then pcall(G.sync) end
+  end
+  changed()
+end)
 
 ---------------------------------------------------------------------------
 -- La liste de souhaits : y mettre une pièce la suit, l'en retirer ne la suit plus (ton personnage seulement).
 -- Appelé par ns:ToggleWish (Hub.lua), après le changement.
 ---------------------------------------------------------------------------
+-- Rend true si la pièce est maintenant suivie, sinon false et la raison (« full » : la liste est pleine).
 function G.wish(id, key)
   if not id or (key and key ~= ns.charKey) then return end
   if ns:Wishlist()[id] then
-    if G.on() and ns:ConfortOn("goalsWish") then G.add("item", id) end
+    if G.on() and ns:ConfortOn("goalsWish") then return G.add("item", id) end
   else G.remove("item", id) end
+  return false
+end
+-- Ce que l'écran dit quand la liste est pleine (après un clic seulement)
+function G.fullText()
+  return string.format(L("Tu suis déjà %d objectifs : retires-en un pour la voir à l'écran.", "You already track %d goals: remove one to see it on screen."), G.MAX)
 end

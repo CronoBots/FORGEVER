@@ -415,10 +415,12 @@ local function hideGamePrice(tooltip, line)
   return true
 end
 ns._HideGamePrice = hideGamePrice -- (tests)
+-- (31/12/2026 : toujours en texte. La remettre par le cadre d'argent du jeu — SetTooltipMoney — laissait notre trace
+-- sur ce cadre, que le jeu réutilise ensuite pour ses propres prix : erreur « secret number value (execution tainted by
+-- 'FORGEVER') » dans MoneyFrame.lua, relevée 23 fois dans les sauvegardes. On ne touche plus jamais à ce cadre.)
 local function putGamePriceBack(tooltip, price)
-  local set, label = rawget(_G, "SetTooltipMoney"), rawget(_G, "SELL_PRICE")
+  local label = rawget(_G, "SELL_PRICE")
   label = ns.isStr(label) and label or ns.FrEn("Prix de vente", "Sell Price")
-  if type(set) == "function" and pcall(set, tooltip, price, nil, string.format("%s:", label)) then return end
   tooltip:AddLine(label .. ns.FrEn(" : ", ": ") .. ns.MoneyShort(price), 1, 1, 1)
 end
 local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)

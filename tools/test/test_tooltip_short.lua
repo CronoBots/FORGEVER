@@ -72,9 +72,11 @@ do
   check("une seule pièce, l'HV paie mieux : « Marchand » écrit quand même", one:find("Marchand  ||  20\n", 1, true) ~= nil and back == nil, one)
   local wasW = ns._WhereLine
   ns._WhereLine = function() return true end
-  tip("Torse")
+  local put = tip("Torse")
   ns._WhereLine = wasW
-  check("notre ligne « Marchand » pas écrite : la ligne du jeu revient", back == "Prix de vente:2000", back)
+  -- (toujours en texte : le cadre d'argent du jeu n'est jamais touché — erreur « tainted by FORGEVER » du 31/12/2026)
+  check("notre ligne « Marchand » pas écrite : la ligne du jeu revient, en texte", put:find("Prix de vente : 20", 1, true) ~= nil, put)
+  check("… sans jamais passer par le cadre d'argent du jeu", back == nil, back)
   back = nil
   ns:SetConfort("tipOnePrice", false)
   tip("Torse")

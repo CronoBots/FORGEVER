@@ -2,7 +2,7 @@
 
 ## 3.15.2
 ### Nouveautés
-- **FORGEVER a sa page web.** Captures, fonctions, installation et réponses aux questions, en français et en anglais : cronobots.github.io/FORGEVER
+- **FORGEVER a sa page web.** Captures, fonctions, installation et réponses aux questions, en six langues (français, anglais, allemand, espagnol, portugais, russe) : cronobots.github.io/FORGEVER
 - **Talent à prendre.** À chaque point de talent gagné, un mot discret te dit lequel prendre d'après ton plan ou le build que tu suis. Il attend la fin du combat. À allumer dans Réglages › Ta classe. <!-- option: talentPlanNext -->
 - **Enchère dépassée.** Un mot à l'écran, avec l'objet et ta mise, quand un autre joueur passe devant toi à l'hôtel des ventes. À allumer dans Réglages › Hôtel des ventes. <!-- option: ahOutbid -->
 - **Quêtes du groupe sur les monstres.** Survole un monstre : sous la quête qui le demande, tu vois où en est chaque membre du groupe qui a FORGEVER. Hors des donjons. À allumer dans Réglages › Quêtes. <!-- option: questGroupTip -->
@@ -52,5 +52,5 @@
 - **Liste BiS : ce que tu as déjà.** Une coche verte devant « BiS 1 » quand la pièce est sur toi, dans tes sacs ou ta banque.
 - **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu.
 - **Le chemin aussi sur la minicarte.** Les points de la flèche se voient maintenant sur la minicarte, près de toi : ils suivent tes pas, le zoom et la rotation.
-- **Tes objectifs, comme des quêtes.** Mets une pièce dans ta liste de souhaits : elle apparaît sous tes quêtes avec ses étapes (le donjon, le boss, la quête, le marchand, les matières). Un clic et la flèche t'y mène. Réglages › Interface du jeu.
+- **Tes objectifs, comme des quêtes.** Mets une pièce dans ta liste de souhaits : elle apparaît sous tes quêtes avec ses étapes (le donjon, le boss, la quête, le marchand, les matières). Un clic et la flèche t'y mène. Si tu as déjà une liste de souhaits, ses cinq premières pièces y sont dès ta connexion. Réglages › Interface du jeu.
 - **Enchantements, métier et réputation aussi.** Le bouton « Suivre à l'écran » de « Mes enchantements », le plan de métier que tu suis et la réputation que tu suis deviennent des objectifs, avec ce qu'il te reste à faire. Pour une pièce à faire fabriquer, le bloc te dit qui la sait.

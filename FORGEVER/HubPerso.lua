@@ -337,9 +337,12 @@ PAGE_FUNCS.fullset = function()
   if r.changes > 0 then
     toolButton(2, "Tout ajouter aux souhaits", 190, function()
       local w, n = ns:Wishlist(), 0
-      for _, x in ipairs(r.rows) do if not x.worn and not w[x.id] then w[x.id] = true; n = n + 1 end end
+      local added = {}
+      for _, x in ipairs(r.rows) do if not x.worn and not w[x.id] then w[x.id] = true; n = n + 1; added[n] = x.id end end
+      local full = ns._WishGoals and ns._WishGoals(added) or 0 -- (Buts.lua : ces souhaits se suivent à l'écran)
       ns.Notice(n > 0 and string.format(ns.Tr("%s dans ta liste de souhaits."), ns.N(n, ns.FrEn("objet ajouté", "item added"), ns.FrEn("objets ajoutés", "items added")))
         or ns.Tr("Ils sont déjà tous dans ta liste de souhaits."))
+      if full > 0 and ns.Goals then ns.Notice(ns.Goals.fullText()) end
       ns:RefreshHub()
     end).tip = "Les pièces de cet ensemble que tu ne portes pas encore"
   end

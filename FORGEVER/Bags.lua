@@ -237,9 +237,15 @@ function ns:NoteSale(a, eta)
   local p = ns.isNum(a[5]) and a[5] > 0 and a[5] or x.p
   x.p = p
   local moved = x.calcN ~= a[2]
+  local okD, dep = pcall(self.AHDepositFor, self, a[1])
+  dep = okD and ns.isNum(dep) and dep or 0
   if p and not x.exact and (not x.amount or moved) then
-    local okD, dep = pcall(self.AHDepositFor, self, a[1])
-    x.amount = math.floor(p * a[2] * (1 - cut) + (okD and ns.isNum(dep) and dep or 0) * a[2] + 0.5)
+    x.amount = math.floor(p * a[2] * (1 - cut) + dep * a[2] + 0.5)
+  elseif p and x.exact and moved and ns.isNum(x.exactN) and a[2] > x.exactN then
+    -- (un courrier a déjà donné le montant exact des « exactN » premiers, et d'autres se sont vendus depuis : le
+    -- montant exact est gardé, le surplus est estimé au prix posté — sinon le nombre montait et le montant restait figé)
+    local extra = a[2] - x.exactN
+    x.amount = (x.exactAmount or x.amount or 0) + math.floor(p * extra * (1 - cut) + dep * extra + 0.5)
   end
   -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois ; sa ligne suit
   -- aussi le nombre vendu
@@ -336,6 +342,7 @@ function ns:ScanSaleMail()
       used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
       -- (pile partie en plusieurs fois : ce courrier ne paie que « count » exemplaires)
       if ns.isNum(count) and count > 0 then x.n = count end
+      x.exactN, x.exactAmount = ns.isNum(count) and count > 0 and count or x.n, amount -- (NoteSale : le surplus vendu ensuite)
       if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0), count)
       elseif not x.led and self.AHNoteSold then
         -- Vente faite hors ligne, ou annoncée sans prix : le courrier la donne. L'objet se retrouve par son nom parmi

@@ -193,8 +193,14 @@ check("un clic, une fabrication, au nombre utile", #crafts == 1 and crafts[1][2]
 local now0 = ns._PlanNow()
 ns._PlanGuidePaint()
 check("bouton pour passer l'étape", now0.step ~= nil and win().skip._shown)
+local goalBefore
+for _, x in ipairs(ns.Goals.list()) do if x.kind == "prof" then goalBefore = ns.Goals.steps(x).steps[1].text end end
 check("passer l'étape", ns:PlanGuideSkip() and ns.PlanFollowed().skip[now0.step])
 a = ns._PlanNow()
+-- (l'objectif à l'écran suit tout de suite, sans attendre un évènement des sacs — Buts.lua)
+local goalAfter
+for _, x in ipairs(ns.Goals.list()) do if x.kind == "prof" then goalAfter = ns.Goals.steps(x).steps[1].text end end
+check("étape passée : l'objectif à l'écran montre la suivante", goalBefore ~= nil and goalAfter ~= nil and goalAfter ~= goalBefore and goalAfter:find(ns.Tr(a.title), 1, true) ~= nil, tostring(goalBefore) .. " → " .. tostring(goalAfter))
 check("étape passée : le guide passe à la suite", a.title ~= now0.title and a.step ~= now0.step, a.title)
 ns.PlanFollowed().skip = nil
 -- La compétence monte : l'étape suivante arrive d'elle-même

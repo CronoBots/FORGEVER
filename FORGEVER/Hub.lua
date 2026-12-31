@@ -1273,18 +1273,37 @@ function ns:PlanForKey()
   return nil
 end
 function ns:HubWishlist() return self:Wishlist(self:PlanForKey()) end
+-- Les objectifs à l'écran suivent la liste de souhaits (Buts.lua) ; rend combien n'ont pas pu être suivis, liste pleine
+-- (sur ns, pas en variable locale : ce fichier est à la limite des 200 du langage ; aussi pour HubPerso.lua)
+function ns._WishGoals(ids)
+  local G, full = ns.Goals, 0
+  if not (G and G.wish) then return 0 end
+  for _, id in ipairs(ids) do
+    local ok, done, why = pcall(G.wish, id)
+    if ok and not done and why == "full" then full = full + 1 end
+  end
+  return full
+end
 -- Vider la liste : tout (après une question), ou seulement les objets qui ne t'améliorent plus
 function ns:CleanWishlist(all)
   local w = self:Wishlist()
   if all then
-    ns.Ask({ text = "Vider toute ta liste de souhaits ?", accept = "Vider", onAccept = function() wipe(w); ns.Notice("Liste de souhaits vidée."); ns:RefreshHub() end })
+    ns.Ask({ text = "Vider toute ta liste de souhaits ?", accept = "Vider", onAccept = function()
+      local ids = {}
+      for id in pairs(w) do ids[#ids + 1] = id end
+      wipe(w)
+      ns._WishGoals(ids) -- (Buts.lua : ces pièces ne sont plus suivies à l'écran)
+      ns.Notice("Liste de souhaits vidée."); ns:RefreshHub()
+    end })
     return
   end
-  local n = 0
+  local n, gone = 0, {}
   for id in pairs(w) do
     local diff = self:UpgradeGain("wfo:" .. id)
-    if ns.isNum(diff) and diff <= 0 then w[id] = nil; n = n + 1 end
+    if ns.isNum(diff) and diff <= 0 then gone[#gone + 1] = id; n = n + 1 end
   end
+  for _, id in ipairs(gone) do w[id] = nil end
+  ns._WishGoals(gone)
   ns.Notice(n > 0 and (n .. (n > 1 and " objets retirés : ils ne t'améliorent plus." or " objet retiré : il ne t'améliore plus.")) or "Tous les objets de ta liste t'améliorent encore.")
   self:RefreshHub()
 end
@@ -1299,8 +1318,9 @@ function ns:ToggleWish(id, key)
       or ns.FrEn("%s retiré de la liste de souhaits de %s.", "%s removed from %s's wishlist."), name, ns.ShortName(key)))
   else
     ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+    -- (Buts.lua : un souhait se suit à l'écran comme une quête ; liste d'objectifs pleine : c'est dit)
+    if ns._WishGoals({ id }) > 0 then ns.Notice(ns.Goals.fullText()) end
   end
-  if ns.Goals and ns.Goals.wish then pcall(ns.Goals.wish, id, key) end -- (Buts.lua : un souhait se suit à l'écran comme une quête)
   self:RefreshHub()
 end
 

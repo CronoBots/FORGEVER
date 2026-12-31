@@ -11,6 +11,22 @@ local N, T = ns.N, ns.Tr
 check("objets gris vendus", T(N(3, "objet gris vendu", "objets gris vendus") .. " : 5"), "3 gray items sold: 5")
 check("objets équipés", T(N(1, "objet équipé", "objets équipés") .. "."), "1 item equipped.")
 check("objets liés", T(N(2, "objet lié quand équipé : équipe-le toi-même pour confirmer.", "objets liés quand équipés : équipe-les toi-même pour confirmer.")), "2 Bind on Equip items: equip them yourself to confirm.")
+-- Phrases déjà en anglais redonnées à ns.Tr (ns.Notice, infobulles) : elles sortent entières. « place » y devenait
+-- « space » (31/12/2026 : « The game could not space the pin. »)
+for _, en in ipairs({ "No known location for this step: right-click to open its page.", "The game could not set the pin.", "Sets a pin and starts the arrow." }) do
+  check("anglais intact : " .. en, T(en), en)
+end
+check("objectifs : un seul autre artisan", " or " .. N(1, ns.FrEn("autre", "other"), ns.FrEn("autres", "others")), " or 1 other")
+check("objectifs : enchantements suivis", N(1, ns.FrEn("enchantement suivi", "enchant tracked"), ns.FrEn("enchantements suivis", "enchants tracked")), "1 enchant tracked")
+do
+  local G = ns.Goals
+  local said
+  local real = ns.Notice
+  ns.Notice = function(m) said = T(tostring(m)) end
+  G.go({ kind = "item", id = 4988 }, false)
+  ns.Notice = real
+  check("objectif sans lieu : le mot à l'écran, en anglais entier", said, "No known location for this step: right-click to open its page.")
+end
 check("sacs presque pleins", T("Sacs presque pleins (" .. N(0, "place libre", "places libres") .. ")"), "Bags almost full (0 free slots)")
 check("repas du familier", T("Clic droit : pas maintenant · Glisser : déplacer"), "Right-click: not now · Drag: move")
 check("boss rare, nombre d'objets", T("Boss rare · 3 objets"), "Rare boss · 3 items")

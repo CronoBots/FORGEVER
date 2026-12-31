@@ -160,6 +160,12 @@ do
   x.amount, x.exact = 123456, true
   ns:NoteSale({ 602, 20, 0, 5151, 15000, "Cuir test", cut = 0.05 })
   check("montant exact lu dans le courrier : jamais recalculé", sale().amount == 123456)
+  -- Le courrier a payé 5 exemplaires, puis 13 autres se vendent sous le même numéro : le montant suit de nouveau
+  x.amount, x.exact, x.exactN, x.exactAmount, x.calcN = 70000, true, 5, 70000, 5
+  ns:NoteSale({ 602, 18, 0, 5151, 15000, "Cuir test", cut = 0.05 })
+  check("courrier ouvert entre deux ventes : le surplus s'ajoute au montant exact", sale().n == 18 and sale().amount == 70000 + one * 13, sale().amount)
+  ns:NoteSale({ 602, 18, 0, 5151, 15000, "Cuir test", cut = 0.05 })
+  check("… et la même annonce répétée ne l'ajoute pas deux fois", sale().amount == 70000 + one * 13, sale().amount)
 end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("PORTEFEUILLE OK")

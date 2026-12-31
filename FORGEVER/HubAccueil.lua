@@ -523,7 +523,7 @@ ns._HomeNow = nowCards -- (tests)
 local function takeMe(d)
   if not (type(d) == "table" and d.map) then return end
   if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
-  if not ns.GoTo(d.map, d.x, d.y, d.label) then ns.Notice(ns.FrEn("Le jeu n'a pas pu poser le repère.", "The game could not place the pin.")) return end
+  if not ns.GoTo(d.map, d.x, d.y, d.label) then ns.Notice(ns.FrEn("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) return end
   local inside = IsInInstance and IsInInstance()
   ns.Notice(inside and string.format(ns.FrEn("Repère posé : %s. La flèche reprend dès ta sortie de l'instance.", "Pin placed: %s. The arrow resumes once you leave the instance."), d.label)
     or string.format(ns.FrEn("En route : %s.", "On your way: %s."), d.label))
@@ -539,7 +539,7 @@ local function nowCard(v)
   for _, fs in ipairs({ b.over, b.title, b.sub }) do fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
   b.go = makeButton(b, ns.FrEn("M'y emmener", "Take me there"), 100, 30, function() GameTooltip:Hide(); takeMe(b.d) end, "primary")
   b.go:SetPoint("BOTTOMLEFT", 12, 10)
-  b.go.tip = ns.FrEn("Pose un repère et lance la flèche.", "Places a pin and starts the arrow.")
+  b.go.tip = ns.FrEn("Pose un repère et lance la flèche.", "Sets a pin and starts the arrow.")
   function b:Paint()
     local on = self.hover and self.d and self.d.open
     self.box:SetColors(on and skin().hover or ns._Tones().well, on and accent() or skin().border)

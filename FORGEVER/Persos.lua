@@ -265,7 +265,7 @@ end
 function ns:ForgetChar(key)
   if not (self.db and key) or key == self.charKey then return end
   for _, t in ipairs({ "chars", "charMore", "inv", "history", "cds", "wish", "gearSets", "bank", "charsHidden", "saves", "lastIn", "confortChar",
-    "bgStats", "itemsOff", "sourcesOff", "wornLook", "profileOf", "enchantWish", "prepHide", "goldSkip" }) do
+    "bgStats", "itemsOff", "sourcesOff", "wornLook", "profileOf", "enchantWish", "prepHide", "goldSkip", "goals", "goalsSeeded", "repWatch" }) do
     if type(self.db[t]) == "table" then self.db[t][key] = nil end
   end
   -- Ses recettes : il n'est plus nommé parmi ceux qui savent les faire

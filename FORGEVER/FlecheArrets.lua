@@ -89,8 +89,14 @@ function S.remove(i)
   local L = list()
   if not L[i] then return false end
   table.remove(L, i)
-  if i == 1 and not state().paused then if L[1] then apply() else clearWay() end end
-  if #L < 2 then state().paused = nil end
+  local was = state().paused
+  if i == 1 and not was then if L[1] then apply() else clearWay() end end
+  if #L < 2 then
+    state().paused = nil
+    -- (en pause, il ne reste qu'un arrêt : la pause n'a plus de sens, son repère est reposé — sinon l'arrêt restait
+    -- dans la liste sans repère, et le suivant ajouté passait pour le deuxième d'un trajet invisible)
+    if was and L[1] then apply() end
+  end
   done()
   return true
 end
@@ -348,20 +354,26 @@ function changed()
   if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
   if ns._FlecheChemin then ns._FlecheChemin.draw() end
 end
+-- La carte a bougé (zoom, autre carte) : seuls les arrêts sont replacés — le chemin a ses propres accroches
+-- (FlecheChemin.lua) ; l'appeler ici aussi le dessinait deux fois à chaque image d'un zoom
+local function mapMoved()
+  local ok, err = pcall(draw)
+  if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+end
 local hooked = false
 local function hook()
   if hooked or not (WorldMapFrame and canvas()) then return end
   hooked = true
   layer = CreateFrame("Frame", nil, canvas())
   layer:SetAllPoints(canvas())
-  WorldMapFrame:HookScript("OnShow", changed)
+  WorldMapFrame:HookScript("OnShow", mapMoved)
   if hooksecurefunc then
-    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", changed) end
-    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", changed) end
+    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", mapMoved) end
+    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", mapMoved) end
   end
   if ns.MapBridge then
-    ns.MapBridge.onChange(changed)
-    ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and S.count() >= 2 then changed() end end)
+    ns.MapBridge.onChange(mapMoved)
+    ns.MapBridge.onView(function() if WorldMapFrame:IsShown() and S.count() >= 2 then mapMoved() end end)
   end
 end
 local function setup()

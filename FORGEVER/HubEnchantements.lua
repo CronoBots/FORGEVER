@@ -133,9 +133,12 @@ PAGE_FUNCS.enchants = function()
       local on = G.hasAll("ench", slots)
       toolButton(3, on and ns.FrEn("Ne plus suivre à l'écran", "Stop tracking on screen") or ns.FrEn("Suivre à l'écran", "Track on screen"), 200, function()
         local n, full = G.followMany("ench", slots, not on)
+        local wait = full > 0 and string.format(ns.FrEn("%s : la liste est pleine (%d objectifs).", "%s: the list is full (%d goals)."),
+          ns.N(full, ns.FrEn("enchantement attendra", "enchant will wait"), ns.FrEn("enchantements attendront", "enchants will wait")), G.MAX) or nil
         ns.Notice(on and ns.FrEn("Ces enchantements ne sont plus suivis.", "These enchants are no longer tracked.")
-          or string.format(ns.FrEn("%d enchantements suivis à l'écran, sous tes quêtes.", "%d enchants tracked on screen, under your quests."), n)
-            .. (full > 0 and string.format(ns.FrEn(" %d autres attendront : la liste est pleine (%d objectifs).", " %d more will wait: the list is full (%d goals)."), full, G.MAX) or ""))
+          or n > 0 and (string.format(ns.FrEn("%s à l'écran, sous tes quêtes.", "%s on screen, under your quests."),
+            ns.N(n, ns.FrEn("enchantement suivi", "enchant tracked"), ns.FrEn("enchantements suivis", "enchants tracked"))) .. (wait and (" " .. wait) or ""))
+          or wait or ns.FrEn("Rien de plus à suivre.", "Nothing more to track."))
         ns:RefreshHub()
       end).tip = ns.FrEn("Chaque enchantement à poser devient un objectif sous tes quêtes : ses matières, puis qui le pose.", "Each enchant to put on becomes a goal under your quests: its materials, then who puts it on.")
     end

@@ -170,6 +170,14 @@ for i = 1, kB do
 end
 check(onPath, "tournant : tous les points sont sur le chemin")
 
+-- 6 bis) Après un tournant, un trait dont tu n'es pas « en face » : ses points proches du bord sont bien là
+--    (ils manquaient : la portion visible était mesurée depuis le bout du trait au lieu de la droite entière)
+local corner = { { c = 1, pts = { 0, 0, 60, 60, 60, 200 } } }
+local oC, kC = M.points(corner, 1, 0, 0, 100, 70, 0, false)
+local after = 0
+for i = 1, kC do if near(oC[i * 3 - 1], 42, 0.01) and oC[i * 3 - 2] < -42.5 then after = after + 1 end end
+check(after >= 1, "après le tournant : le trait suivant est tracé jusqu'au bord", after .. " sur " .. kC)
+
 -- 7) Ce qui ne se suit pas au sol : un vol, un autre continent
 local _, kRide = M.points({ { ride = true, c = 1, pts = { 0, 0, 500, 0 } } }, 1, 0, 0, 100, 70, 0, false)
 local _, kElse = M.points({ { c = 0, pts = { 0, 0, 500, 0 } } }, 1, 0, 0, 100, 70, 0, false)
@@ -218,6 +226,48 @@ NOW = NOW + 0.1
 M.step()
 check(moved == 0, "immobile : aucun point reposé", moved)
 for i = 1, #M.dots do M.dots[i].core.SetPoint = nil end
+-- La place donnée à chaque point : minicarte qui tourne, puis carrée (lu sur les points eux-mêmes, pas sur le calcul)
+local function placed()
+  NOW = NOW + 1
+  M.tick() -- (les points qui manquent sont créés avant d'être écoutés)
+  for i = 1, #M.dots do M.dots[i].core.SetPoint = function(self, _, _, _, x, y) self._x, self._y = x, y end end
+  NOW = NOW + 1
+  M.tick()
+  local t = {}
+  for i = 1, M.shown() do t[i] = { M.dots[i].core._x, M.dots[i].core._y } end
+  for i = 1, #M.dots do M.dots[i].core.SetPoint = nil end
+  return t
+end
+local up = placed()
+local okUp = #up >= 5
+for _, q in ipairs(up) do if not (q[1] and q[2] > 8 and math.abs(q[1]) < q[2] * 0.5) then okUp = false end end
+check(okUp, "en jeu, vers le nord : les points montent", #up .. " " .. tostring(up[1] and up[1][1]) .. "," .. tostring(up[1] and up[1][2]))
+ROTATE, FACING = "1", math.pi / 2
+local side = placed()
+local okSide = #side >= 5
+for _, q in ipairs(side) do if not (q[1] and q[1] > 8 and math.abs(q[2]) < q[1] * 0.5) then okSide = false end end
+check(okSide, "en jeu, minicarte qui tourne, tourné vers l'ouest : le nord est à droite", #side)
+ROTATE, FACING = "0", 0
+standAt(1411, 50, 50)
+go(1411, 20, 20)
+draw()
+local function farthest(t) local m = 0 for _, q in ipairs(t) do m = math.max(m, math.sqrt(q[1] ^ 2 + q[2] ^ 2)) end return m end
+local rnd = farthest(placed())
+SHAPE = "SQUARE"
+local sqr = placed()
+local inside = #sqr > 0
+for _, q in ipairs(sqr) do if math.max(math.abs(q[1]), math.abs(q[2])) >= 66 then inside = false end end
+check(rnd < 66 and farthest(sqr) > rnd + 5 and inside, "en jeu, minicarte carrée : le chemin va dans le coin sans sortir du cadre", rnd .. " puis " .. farthest(sqr))
+SHAPE = nil
+go(1411, 50, 30); draw()
+-- Sans destination : la minuterie ne touche plus aucun point
+TRACK = nil; WAY = nil; A.forget(); A.refresh(true); draw()
+local hides = 0
+for i = 1, #M.dots do M.dots[i].core.Hide = function() hides = hides + 1 end end
+for _ = 1, 20 do NOW = NOW + 0.05; M.step() end
+check(hides == 0, "sans destination : vingt passages, aucun point touché", hides)
+for i = 1, #M.dots do M.dots[i].core.Hide = nil end
+go(1411, 50, 30); draw()
 -- Plus de destination : plus de points
 TRACK = nil; WAY = nil; A.forget(); A.refresh(true)
 check(draw() == 0, "plus de destination : plus de points", M.shown())

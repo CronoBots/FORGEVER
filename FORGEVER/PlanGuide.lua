@@ -46,7 +46,13 @@ local function buyButton(id, n)
 end
 -- (place : le lieu, pour l'objectif du bloc à l'écran — ButsSortes.lua)
 local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end, place = { map = t.map, x = t.x, y = t.y, label = t.name } } end
-local function goalSync() if ns.Goals and ns.Goals.sync then pcall(ns.Goals.sync) end end -- (le plan suivi est aussi un objectif)
+-- (le plan suivi est aussi un objectif ; again : l'étape a changé sans que le plan change, l'objectif est relu)
+local function goalSync(again)
+  local G = ns.Goals
+  if not G then return end
+  if G.sync then pcall(G.sync) end
+  if again and G.refresh then pcall(G.refresh) end
+end
 -- PNJ qui n'apprennent leurs recettes qu'après leurs quêtes (potions décolorées : l'Enfant bizarre, l'apothicaire Renferrel ;
 -- ProfessionFees.lua de OneForAll et Wowhead Forever) : leurs quêtes, dans l'ordre
 local TEACHER_QUESTS = { [249713] = { 92109, 92110 }, [1937] = { 428, 429, 430, 91920 } }
@@ -431,6 +437,7 @@ function ns:PlanGuideSkip()
   p.skip = type(p.skip) == "table" and p.skip or {}
   p.skip[a.step] = true
   paint()
+  goalSync(true)
   return true
 end
 -- Page du plan : marquer une étape faite à la main (ou la remettre à faire) ; le guide la passe
@@ -440,6 +447,7 @@ function ns:PlanGuideMark(i, on)
   p.skip = type(p.skip) == "table" and p.skip or {}
   p.skip[i] = on and true or nil
   paint()
+  goalSync(true)
   return true
 end
 function ns:PlanGuideStop()

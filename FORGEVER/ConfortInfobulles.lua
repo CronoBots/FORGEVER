@@ -201,6 +201,8 @@ do
   local function sync()
     local f = mailFrame()
     if not (f and ns.db and type(HasNewMail) == "function") then return end
+    -- (réglages coupés et rien de gardé par nous : on ne touche ni à la lettre du jeu ni à la sauvegarde)
+    if not kept and not (ns:ConfortOn("mailIconSales") and ns:ConfortOn("mailIconKeep")) then letter(false, f, false) return end
     raise(f)
     if HasNewMail() then
       kept = false

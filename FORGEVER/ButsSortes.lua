@@ -30,15 +30,28 @@ local function slotName(slot)
   local n = ns.SLOT_NAMES and ns.SLOT_NAMES[slot]
   return ns.isStr(n) and ns.Tr(n) or (L("emplacement ", "slot ") .. tostring(slot))
 end
+-- Le conseil de tous les emplacements : calculé une fois par relecture et partagé entre les objectifs
+local advice
+local function allAdvice()
+  if not advice then
+    local adv = call("EnchantAdvice")
+    advice = type(adv) == "table" and adv or {}
+  end
+  return advice
+end
+G.onChange(function() advice = nil end)
+do
+  local forget = G.forget
+  G.forget = function() advice = nil; forget() end
+end
 local function adviceFor(slot)
-  local adv = call("EnchantAdvice")
-  for _, x in ipairs(type(adv) == "table" and adv or {}) do if x.slot == slot then return x end end
+  for _, x in ipairs(allAdvice()) do if x.slot == slot then return x end end
 end
 -- Les emplacements où un enchantement reste à poser (page « Mes enchantements »)
 function G.enchTodo()
   local out = {}
-  local adv = call("EnchantAdvice")
-  for _, x in ipairs(type(adv) == "table" and adv or {}) do
+  advice = nil
+  for _, x in ipairs(allAdvice()) do
     if (x.status == "missing" or x.status == "better") and call("EnchantPick", x) then out[#out + 1] = x.slot end
   end
   return out
@@ -69,13 +82,14 @@ function G.kinds.ench(g)
     o.steps[#o.steps + 1] = { text = (G.itemName(r.id)), cur = math.min(have, r.n), need = r.n, done = have >= r.n, item = r.id }
   end
   -- Qui le pose : toi, un de tes personnages, la guilde ; sinon comment avoir la recette ou l'objet
-  local how = plain(call("EnchantHowTo", pick))
+  -- (la page liste les matières sous ce texte ; ici elles sont au-dessus : la phrase « listé ci-dessous » n'a pas sa place)
+  local how = plain(call("EnchantHowTo", pick)):gsub(" Apporte%-lui tout ce qui est listé ci%-dessous%.", "")
   local makers = call("EnchantMakers", pick)
   local last
   if how:find("Tu sais le faire", 1, true) then last = L("Pose-le sur ta pièce", "Put it on your piece")
   elseif type(makers) == "table" and makers[1] then
     last = string.format(L("Demande-le à %s", "Ask %s for it"), makers[1].name) .. (makers[1].online and L(" (en ligne)", " (online)") or "")
-      .. (#makers > 1 and string.format(L(" ou %d autres de la guilde", " or %d others in the guild"), #makers - 1) or "")
+      .. (#makers > 1 and (L(" ou ", " or ") .. ns.N(#makers - 1, L("autre de la guilde", "other in the guild"), L("autres de la guilde", "others in the guild"))) or "")
   elseif how:find("recette", 1, true) then last = string.format(L("Fais-le poser par un artisan (%s)", "Have a crafter put it on (%s)"), ns.Tr(how))
   elseif how ~= "" then last = ns.Tr(how)
   else last = L("Fais-le poser par un artisan", "Have a crafter put it on") end
@@ -167,7 +181,8 @@ end
 ---------------------------------------------------------------------------
 -- Les reflets : le plan de métier et la réputation que tu suis sont toujours dans la liste, et rien d'autre de leur sorte
 ---------------------------------------------------------------------------
-local MIRROR = { prof = true, rep = true }
+local MIRROR = G.mirror
+MIRROR.prof, MIRROR.rep = true, true
 local function wanted()
   local p = ask(ns.PlanFollowed)
   return { prof = type(p) == "table" and p.on and num(p.line) or nil, rep = num(ask(ns.RepWatched)) }
@@ -214,10 +229,9 @@ end
 -- Tous suivis ? (ceux qui ne tiennent plus dans la liste pleine ne comptent pas : le bouton doit pouvoir les retirer)
 function G.hasAll(kind, ids)
   if not ids or #ids == 0 then return false end
-  local some, live = false, 0
-  for _, g in ipairs(G.list()) do if not g.done then live = live + 1 end end
+  local some, room = false, G.room()
   for _, id in ipairs(ids) do
-    if G.has(kind, id) then some = true elseif live < G.MAX then return false end
+    if G.has(kind, id) then some = true elseif room > 0 then return false end
   end
   return some
 end
