@@ -475,6 +475,20 @@ function ns.BattleMailMark(sender)
   if not (s:find("tre de guerre", 1, true) or s:find("battlemaster", 1, true)) then return nil end
   for _, b in ipairs(BATTLE) do if s:find(b[1], 1, true) then return b[2] end end
 end
+-- Marques de champ de bataille qui t'attendent au courrier : { [objet] = nombre } — celles restées dans la boîte à ta
+-- dernière visite plus celles comptées en fin de partie. (31/12/2026 : le bas du sac les compte avec celles du sac)
+function ns.MailMarks()
+  local out = {}
+  if not ns.db then return out end
+  local okR, r = pcall(ns.MyInventory, ns)
+  r = okR and type(r) == "table" and r or {}
+  local inBox, wait = type(r.mail) == "table" and r.mail or {}, type(r.mailWait) == "table" and r.mailWait or {}
+  for id in pairs(IS_MARK) do
+    local n = (ns.isNum(inBox[id]) and inBox[id] or 0) + (ns.isNum(wait[id]) and wait[id] or 0)
+    if n > 0 then out[id] = n end
+  end
+  return out
+end
 function ns.MailItemsTip(tt, gap)
   if not ns.db then return false end
   -- (gap : quelque chose est déjà écrit au-dessus ; une ligne vide avant chaque bloc)
@@ -483,15 +497,12 @@ function ns.MailItemsTip(tt, gap)
     local ok, n = pcall(ns.ItemLinkOrName, ns, id)
     return ok and type(n) == "string" and n or ("#" .. tostring(id))
   end
-  local wrote, marks = false, {}
+  local wrote = false
   local okR, r = pcall(ns.MyInventory, ns)
   r = okR and type(r) == "table" and r or {}
-  local inBox, wait = type(r.mail) == "table" and r.mail or {}, type(r.mailWait) == "table" and r.mailWait or {}
+  local inBox = type(r.mail) == "table" and r.mail or {}
   -- Marques : celles restées dans la boîte, celles comptées en fin de partie, et celles qu'annonce un expéditeur
-  for id in pairs(IS_MARK) do
-    local n = (ns.isNum(inBox[id]) and inBox[id] or 0) + (ns.isNum(wait[id]) and wait[id] or 0)
-    if n > 0 then marks[id] = n end
-  end
+  local marks = ns.MailMarks()
   local senders = { pcall(GetLatestThreeSenders or function() end) }
   if senders[1] then
     for i = 2, 4 do

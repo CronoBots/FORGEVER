@@ -373,7 +373,7 @@ do
   ammo, cells = ns._BagLow()
   local function low() local t = {}; for _, c in ipairs(cells) do if c:IsShown() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " ") end
   check("munitions : 1587/3200, plus dans les cases", ammo:IsShown() and ammo.text:GetText() == "1587/3200" and #G.ammo == 0, ammo.text:GetText())
-  check("marques, puis autres monnaies, Réaux et honneur", low() == "12/30 3/30 5 37 8420", low())
+  check("marques, puis autres monnaies, Réaux et honneur", low() == "12 3 5 37 8420", low())
   check("l'étendard reste dans le sac, les marques non", ids("marks") == "18606", ids("marks"))
   ammo:GetScript("OnClick")(ammo); G = ns._BagViewGroups
   check("clic : les munitions reviennent dans le sac", #G.ammo == 16 and ammo.text:GetText() == "1587/3200")
@@ -386,31 +386,31 @@ do
   ammo:GetScript("OnClick")(ammo); check("en combat : le clic ne déplace rien", #ns._BagViewGroups.ammo == 0)
   combat = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); C_Item.GetItemCount = wasCount
   CUR[1792] = 9000; FireEvent("CURRENCY_DISPLAY_UPDATE"); RunTimers()
-  check("honneur gagné : mis à jour", low() == "12/30 3/30 5 37 9000", low())
+  check("honneur gagné : mis à jour", low() == "12 3 5 37 9000", low())
   -- (30/12/2026, « pouvoir choisir quelle monnaie/marque suivre dans le bas du sac ») clic droit, et liste à cocher
   do
     local function cellOf(txt) for _, c in ipairs(cells) do if c:IsShown() and c.text:GetText() == txt then return c end end end
     local nMarks = #ns._BagViewGroups.marks
     local c = cellOf("37")
     c:GetScript("OnClick")(c, "RightButton")
-    check("clic droit sur une monnaie : elle quitte le bas du sac", low() == "12/30 3/30 5 9000", low())
+    check("clic droit sur une monnaie : elle quitte le bas du sac", low() == "12 3 5 9000", low())
     check("… retenu dans la sauvegarde", ns.db.bagLowHide and ns.db.bagLowHide["c" .. c.x.cur] == true or next(ns.db.bagLowHide) ~= nil)
     local list, off = ns.BagLowChoices(), nil
     for _, x in ipairs(list) do if not x.on then off = x end end
     check("liste : toutes les monnaies et marques, celle retirée décochée", #list >= 5 and off and off.key:sub(1, 1) == "c", #list)
     ns.BagLowToggle(off.key); ns._BagViewLayout()
-    check("recochée : elle revient", low() == "12/30 3/30 5 37 9000", low())
-    local m = cellOf("3/30")
+    check("recochée : elle revient", low() == "12 3 5 37 9000", low())
+    local m = cellOf("3")
     local key = "i" .. m.x.id
     m:GetScript("OnClick")(m, "RightButton"); G = ns._BagViewGroups
-    check("clic droit sur une marque : elle reprend sa case dans le sac", low() == "12/30 5 37 9000" and #G.marks == nMarks + 1, low() .. " · " .. #G.marks)
+    check("clic droit sur une marque : elle reprend sa case dans le sac", low() == "12 5 37 9000" and #G.marks == nMarks + 1, low() .. " · " .. #G.marks)
     local seen
     for _, x in ipairs(ns.BagLowChoices()) do if x.key == key then seen = x end end
     check("… et reste dans la liste, décochée", seen and seen.on == false)
     ns.BagLowToggle(key); ns._BagViewLayout(); G = ns._BagViewGroups
-    check("recochée : de retour en bas", low() == "12/30 3/30 5 37 9000" and #G.marks == nMarks, low())
+    check("recochée : de retour en bas", low() == "12 3 5 37 9000" and #G.marks == nMarks, low())
     combat = true; c = cellOf("37"); c:GetScript("OnClick")(c, "RightButton")
-    check("en combat : le clic droit ne change rien", low() == "12/30 3/30 5 37 9000")
+    check("en combat : le clic droit ne change rien", low() == "12 3 5 37 9000")
     combat = false
     local menu
     local oldMenu = ns._OpenChoiceMenu
@@ -421,7 +421,33 @@ do
     menu.pick(first)
     check("… un clic décoche, la liste reste ouverte", ns.db.bagLowHide[first] == true and menu.e[1].on == false)
     menu.pick(first); ns._OpenChoiceMenu = oldMenu; ns._BagViewLayout()
-    check("… un autre recoche", ns.db.bagLowHide[first] == nil and low() == "12/30 3/30 5 37 9000", low())
+    check("… un autre recoche", ns.db.bagLowHide[first] == nil and low() == "12 3 5 37 9000", low())
+  end
+  -- Marques du courrier (31/12/2026, « compter ces marques dans celles du sac et retirer la limite ») : elles s'ajoutent
+  -- au nombre du bas du sac, sans maximum ; une marque qui n'est qu'au courrier s'affiche aussi
+  do
+    local r = ns:MyInventory()
+    local wasMail, wasWait = r.mail, r.mailWait
+    r.mail, r.mailWait = { [20560] = 40, [2589] = 9 }, { [20560] = 5, [274895] = 45 }
+    local mm = ns.MailMarks()
+    check("marques au courrier : boîte et fins de partie réunies, rien d'autre", mm[20560] == 45 and mm[274895] == 45 and mm[2589] == nil and mm[20558] == nil)
+    ns._BagViewLayout()
+    check("bas du sac : sac et courrier ensemble, plus de « /30 »", low() == "57 45 3 5 37 9000", low())
+    local big, seen = nil, {}
+    for _, c in ipairs(cells) do if c:IsShown() and c.text:GetText() == "57" then big = c end end
+    local wasAdd = GameTooltip.AddDoubleLine
+    GameTooltip.AddDoubleLine = function(_, l, v) seen[#seen + 1] = l .. "=" .. v end
+    big:GetScript("OnEnter")(big)
+    GameTooltip.AddDoubleLine = wasAdd
+    check("infobulle : ce qui est dans le sac, ce qui est au courrier", table.concat(seen, " ") == "Dans le sac=12 Au courrier=45", table.concat(seen, " "))
+    local only
+    for _, c in ipairs(cells) do if c:IsShown() and c.text:GetText() == "45" then only = c end end
+    only:GetScript("OnClick")(only, "RightButton")
+    check("clic droit sur une marque seulement au courrier : elle quitte le bas", low() == "57 3 5 37 9000", low())
+    ns.db.bagLowHide["i274895"] = nil
+    r.mail, r.mailWait = wasMail, wasWait
+    ns._BagViewLayout()
+    check("courrier vidé : retour au seul sac", low() == "12 3 5 37 9000", low())
   end
   for i = 9010, 9030 do CUR[i] = 12345; ns.db.bagCur[i] = true end
   local W, h, h2 = ns._BagWindow, 0, 0; local sh = W.SetHeight; W.SetHeight = function(self, v) h2 = v; return sh(self, v) end

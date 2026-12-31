@@ -487,7 +487,13 @@ local function newCell()
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if x.sales then ns.SalesTip(GameTooltip)
     elseif x.cur then pcall(GameTooltip.SetCurrencyByID, GameTooltip, x.cur)
-    elseif x.id then pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
+    elseif x.id then
+      pcall(GameTooltip.SetItemByID, GameTooltip, x.id)
+      if x.kind == "marks" and (x.mail or 0) > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(ns.FrEn("Dans le sac", "In your bags"), tostring(x.bag or 0), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(ns.FrEn("Au courrier", "In the mail"), tostring(x.mail), 1, 1, 1, 1, 1, 1)
+      end
     else
       ns.TrAdd(GameTooltip, "Munitions", 1, 0.82, 0)
       for _, a in ipairs(sorted(low.ammo)) do
@@ -567,7 +573,16 @@ local function drawLow()
   end
   if lowOn("marks") then
     -- (de droite à gauche, en partant de l'argent)
-    for _, m in ipairs(sorted(low.marks)) do list[#list + 1] = { kind = "marks", id = m.id, n = m.n, icon = itemIconOf(m.id) } end
+    -- (31/12/2026, « compter ces marques dans celles du sac et retirer la limite » : celles du courrier s'ajoutent ;
+    -- une marque qui n'est qu'au courrier s'affiche aussi, sauf si le joueur l'a retirée du bas du sac)
+    local okM, mail = pcall(function() return ns.MailMarks and ns.MailMarks() end)
+    mail = okM and type(mail) == "table" and mail or {}
+    local all, hide = {}, lowHidden()
+    for id, n in pairs(low.marks) do all[id] = n end
+    for id, n in pairs(mail) do if low.marks[id] or not hide["i" .. id] then all[id] = (all[id] or 0) + n end end
+    for _, m in ipairs(sorted(all)) do
+      list[#list + 1] = { kind = "marks", id = m.id, n = m.n, bag = low.marks[m.id] or 0, mail = mail[m.id] or 0, icon = itemIconOf(m.id) }
+    end
     local cur = currencies()
     for i = #cur, 1, -1 do list[#list + 1] = cur[i] end
   end
@@ -575,11 +590,10 @@ local function drawLow()
   local used, prev = textW(win.money) + 12 + left, win.money
   for i, x in ipairs(list) do
     local b = cells[i] or newCell(); cells[i] = b
-    -- (marques : « 12/30 », en orange une fois au maximum : les suivantes seraient perdues)
-    local top = x.kind == "marks" and (HONOR_MARKS[x.id] or 30) or nil
-    fill(b, x, x.s or top and x.n .. "/" .. top or tostring(x.n))
+    -- (marques : le total, sans maximum ni orange — au-delà de ce que le sac garde, elles attendent au courrier)
+    fill(b, x, x.s or tostring(x.n))
     if x.sales then if x.wait then b.text:SetTextColor(0.66, 0.66, 0.66) else b.text:SetTextColor(0.35, 1, 0.45) end
-    elseif top and x.n >= top then b.text:SetTextColor(1, 0.55, 0.2) else b.text:SetTextColor(1, 1, 1) end
+    else b.text:SetTextColor(1, 1, 1) end
     local w = b.w
     if used + w > room then rows = rows + 1; used, prev = 0, nil end
     b:ClearAllPoints()

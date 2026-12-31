@@ -4960,7 +4960,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Tes listes"] = "Your lists",
   ["Tes listes, les quêtes, ton métier, ce qui s'ouvre, ce qui ne sert à rien. Un clic sur un objet ouvre sa fiche."] = "Your lists, quests, your profession, what can be opened, what has no use. Click an item to open its sheet.",
   ["Tes macros sont au complet : supprimes-en une d'abord"] = "Your macros are full: delete one first",
-  ["Tes marques de champ de bataille quittent les cases du sac : leur nombre et le maximum (12/30) s'affichent en bas, avec l'honneur, les Réaux et tes autres monnaies. Un clic sur une marque les remontre dans le sac."] = "Your battleground marks leave the bag slots: how many you have and the maximum (12/30) show at the bottom, with honor, Reals and your other currencies. Click a mark to show them in the bag again.",
+  ["Tes marques de champ de bataille quittent les cases du sac : leur nombre s'affiche en bas, celles du courrier comprises, avec l'honneur, les Réaux et tes autres monnaies. Un clic sur une marque les remontre dans le sac."] = "Your battleground marks leave the bag slots: their number shows at the bottom, the ones in your mail included, with honor, Reals and your other currencies. Click a mark to show them in the bag again.",
   ["Tes moyennes, tes records, tes dernières parties et tes victoires honorables."] = "Your averages, records, latest games and honorable kills.",
   ["Tes métiers"] = "Your professions",
   ["Tes métiers, tous les autres, et les maîtres près de toi"] = "Your professions, all the others, and the trainers near you",

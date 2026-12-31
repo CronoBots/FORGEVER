@@ -44,3 +44,4 @@
 - **Mes personnages sans blocs blancs.** Les tuiles de la fiche (à faire, raids, métiers) ne sont plus à moitié couvertes de blanc.
 - **Montures de ta classe seulement.** Les montures du paladin et du démoniste ne sont plus proposées aux autres classes.
 - **Ensembles plus clairs.** Quand tu as les pièces d'un ensemble sans les porter, la ligne te dit combien en porter pour le bonus.
+- **Marques du courrier comptées.** En bas du sac, chaque marque de champ de bataille compte aussi celles qui t'attendent au courrier, et le « /30 » disparaît.

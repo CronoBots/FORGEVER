@@ -44,3 +44,4 @@
 - **My characters without white blocks.** The tiles of the sheet (to do, raids, professions) are no longer half covered in white.
 - **Your class's mounts only.** Paladin and warlock mounts are no longer offered to other classes.
 - **Clearer sets.** When you own a set's pieces without wearing them, the line tells you how many to wear for the bonus.
+- **Mail marks counted.** At the bottom of the bag, each battleground mark also counts the ones waiting in your mail, and the "/30" is gone.
