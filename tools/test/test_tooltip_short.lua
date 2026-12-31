@@ -57,6 +57,21 @@ local once = tip("Torse", 13)
 GAME_PRICE = nil
 check("total déjà écrit par le jeu : « Marchand » ne donne que le prix d'une pièce", once:find("Marchand  ||  20 la pièce\n", 1, true) ~= nil
   and once:find("Hôtel des ventes · " .. os.date("%d/%m", os.time() - 86400) .. "  ||  70 21 ×13 : 9 13", 1, true) ~= nil, once)
+-- La ligne du jeu trouvée (31/12/2026, « le premier prix de vente doit être celui unitaire ») : elle passe au prix d'une
+-- pièce, et « Marchand » donne le total de la pile
+do
+  local frame, got = { staticMoney = 26000 }, nil
+  _G.WFOTestTipMoneyFrame1 = frame
+  MoneyFrame_Update = function(f, v) got = f == frame and v or got; f.staticMoney = v end
+  GAME_PRICE = 26000
+  local unit = tip("Torse", 13)
+  check("ligne du jeu : le prix d'une pièce (20 pa)", got == 2000, got)
+  check("« Marchand » : le total de la pile", unit:find("Marchand  ||  ×13 : 2 60\n", 1, true) ~= nil, unit)
+  frame.staticMoney, got = 555, nil
+  local other = tip("Torse", 13)
+  check("cadre d'argent d'un autre montant : pas touché, « Marchand » garde le prix d'une pièce", got == nil and other:find("Marchand  ||  20 la pièce\n", 1, true) ~= nil, other)
+  GAME_PRICE, _G.WFOTestTipMoneyFrame1, MoneyFrame_Update = nil, nil, nil
+end
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
 check("prix habituel proche : pas de ligne non plus", not tip("Torse", 13):find("habituel", 1, true))
