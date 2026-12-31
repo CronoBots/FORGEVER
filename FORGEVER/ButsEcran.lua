@@ -117,11 +117,12 @@ local function click(self, button)
   local g = self.goal
   if not g then return end
   GameTooltip:Hide()
-  if g.done then G.remove(g.kind, g.id) return end
+  if g.done then if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end return end
   if button == "RightButton" then G.open(g) return end
   if IsShiftKeyDown and IsShiftKeyDown() then
-    G.remove(g.kind, g.id)
-    ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), G.steps(g).title or ""))
+    local name = G.steps(g).title or ""
+    if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
+    ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name))
     return
   end
   G.go(g)
@@ -230,7 +231,7 @@ local function make()
   head:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(L("Tes objectifs", "Your goals"), 1, 0.82, 0)
-    GameTooltip:AddLine(L("Les pièces que tu veux obtenir, étape par étape. Ajoute-en avec l'étoile de la liste de souhaits.", "The pieces you want, step by step. Add some with the wish list star."), 1, 1, 1, true)
+    GameTooltip:AddLine(L("Ce que tu veux obtenir ou monter, étape par étape : pièces de ta liste de souhaits, enchantements, métier et réputation suivis.", "What you want to get or raise, step by step: wish list pieces, enchants, the profession and reputation you follow."), 1, 1, 1, true)
     GameTooltip:AddLine(folded() and L("Clic : déplier", "Click: unfold") or L("Clic : replier", "Click: fold"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)

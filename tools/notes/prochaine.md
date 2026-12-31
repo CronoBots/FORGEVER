@@ -53,3 +53,4 @@
 - **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu.
 - **Le chemin aussi sur la minicarte.** Les points de la flèche se voient maintenant sur la minicarte, près de toi : ils suivent tes pas, le zoom et la rotation.
 - **Tes objectifs, comme des quêtes.** Mets une pièce dans ta liste de souhaits : elle apparaît sous tes quêtes avec ses étapes (le donjon, le boss, la quête, le marchand, les matières). Un clic et la flèche t'y mène. Réglages › Interface du jeu.
+- **Enchantements, métier et réputation aussi.** Le bouton « Suivre à l'écran » de « Mes enchantements », le plan de métier que tu suis et la réputation que tu suis deviennent des objectifs, avec ce qu'il te reste à faire.

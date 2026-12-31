@@ -53,3 +53,4 @@
 - **Sales on the way: the right amount.** When a sale goes in several parts, the money expected follows the number sold.
 - **The path on the minimap too.** The arrow's dots now show on the minimap, near you: they follow your steps, the zoom and the rotation.
 - **Your goals, like quests.** Add a piece to your wish list: it shows under your quests with its steps (the dungeon, the boss, the quest, the vendor, the materials). One click and the arrow takes you there. Settings › Game interface.
+- **Enchants, profession and reputation too.** The "Track on screen" button of "My enchants", the profession plan you follow and the reputation you follow become goals, with what is left to do.

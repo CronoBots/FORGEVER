@@ -44,7 +44,9 @@ local function buyButton(id, n)
   if not (ns.MerchantSlot and ns.MerchantSlot(id)) or n < 1 then return nil end
   return { ns.FrEn("Acheter " .. n .. " au marchand", "Buy " .. n .. " from the merchant"), function() ns.MerchantBuy(id, n) end }
 end
-local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end } end
+-- (place : le lieu, pour l'objectif du bloc à l'écran — ButsSortes.lua)
+local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end, place = { map = t.map, x = t.x, y = t.y, label = t.name } } end
+local function goalSync() if ns.Goals and ns.Goals.sync then pcall(ns.Goals.sync) end end -- (le plan suivi est aussi un objectif)
 -- PNJ qui n'apprennent leurs recettes qu'après leurs quêtes (potions décolorées : l'Enfant bizarre, l'apothicaire Renferrel ;
 -- ProfessionFees.lua de OneForAll et Wowhead Forever) : leurs quêtes, dans l'ordre
 local TEACHER_QUESTS = { [249713] = { 92109, 92110 }, [1937] = { 428, 429, 430, 91920 } }
@@ -420,6 +422,7 @@ function ns:PlanGuideStart(line, to, plan)
   p.on = true
   ns.ConfortChar().planGuide = p
   listen(true); paint()
+  goalSync()
 end
 function ns:PlanGuideSkip()
   local p = saved()
@@ -443,6 +446,7 @@ function ns:PlanGuideStop()
   local p = saved()
   if p then p.on = nil end
   listen(false); paint()
+  goalSync()
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
 end
 function ns:PlanGuidePage()
@@ -455,6 +459,7 @@ function ns:PlanGuideToggle()
   if not p then if self.OpenPlanPage then self:OpenPlanPage() end return end
   if p.on then return self:PlanGuideStop() end
   p.on = true; listen(true); paint()
+  goalSync()
 end
 ns.ConfortAtStart(function()
   local p = saved()

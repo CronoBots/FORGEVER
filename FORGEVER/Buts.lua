@@ -272,6 +272,10 @@ function G.add(kind, id)
   if not (G.kinds[kind] and id) then return false end
   if find(kind, id) then return false, "have" end
   if kind == "item" and owned(id) then return false, "owned" end
+  if kind ~= "item" then -- (déjà fait : rien à suivre)
+    local ok, o = pcall(G.kinds[kind], { kind = kind, id = id })
+    if ok and type(o) == "table" and o.done then return false, "owned" end
+  end
   local l = store()
   local live = 0
   for _, g in ipairs(l) do if not g.done then live = live + 1 end end
@@ -332,9 +336,14 @@ function G.go(g, quiet)
   changed()
   return true
 end
--- La fiche de la pièce dans la fenêtre FORGEVER (Équipement › Souhaits)
+-- La fiche de la pièce dans la fenêtre FORGEVER (Équipement › Souhaits) ; pour les autres sortes, leur page
 function G.open(g)
-  if g.kind ~= "item" then return end
+  if g.kind ~= "item" then
+    local page = G.steps(g).page
+    if page == "plan" then if ns.PlanGuidePage then pcall(ns.PlanGuidePage, ns) end
+    elseif page then pcall(ns.ShowHub, ns, page) end
+    return
+  end
   local H = ns.HubEnv
   pcall(function()
     ns:ShowHub("gear")
@@ -354,6 +363,7 @@ end
 function G.refresh()
   pending = false
   G.forget()
+  if G.sync then pcall(G.sync) end -- (ButsSortes.lua : le plan de métier et la réputation que tu suis)
   local l = store()
   if #l == 0 then return end
   local was = guided and G.guided()
@@ -378,7 +388,11 @@ local function tidy()
   if tidied or not (ns.db and ns.charKey) then return end
   tidied = true
   local l = store()
-  for i = #l, 1, -1 do if l[i].done then table.remove(l, i) end end
+  for i = #l, 1, -1 do
+    local g = l[i]
+    -- (un plan de métier ou une réputation arrivés au bout : on cesse aussi de les suivre — ButsSortes.lua)
+    if g and g.done then if G.unfollow then pcall(G.unfollow, g) end; if l[i] == g then table.remove(l, i) end end
+  end
   -- La première fois : cinq pièces de ta liste de souhaits deviennent des objectifs (les plus récentes fiches d'abord),
   -- pour que le bloc ne commence pas vide. Une seule fois par personnage.
   ns.db.goalsSeeded = type(ns.db.goalsSeeded) == "table" and ns.db.goalsSeeded or {}
@@ -402,6 +416,7 @@ local function soon(event)
   pending = true
   if C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(G.refresh) end) else pcall(G.refresh) end
 end
+G.soon = soon
 ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "UPDATE_FACTION",
   "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED" }, soon)
 ns.ConfortWhen("goals", function() changed() end)

@@ -147,6 +147,7 @@ ConfortFleche.lua
 FlecheChemin.lua
 FlecheMinicarte.lua
 Buts.lua
+ButsSortes.lua
 ButsEcran.lua
 FlecheArrets.lua
 FlecheClic.lua

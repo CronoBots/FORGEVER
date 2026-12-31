@@ -125,6 +125,20 @@ PAGE_FUNCS.enchants = function()
       "Met les composants de tous ces enchantements dans ta liste de courses."
   end
   toolButton(2, ns.FrEn("Voir mon équipement", "See my gear"), 170, function() ns:ShowHub("gear") end)
+  -- (31/12/2026) ces enchantements suivis comme des quêtes, sous les quêtes du jeu (ButsSortes.lua)
+  local G = ns.Goals
+  if todo > 0 and G and G.enchTodo and G.on() then
+    local slots = G.enchTodo()
+    if #slots > 0 then
+      local on = G.hasAll("ench", slots)
+      toolButton(3, on and ns.FrEn("Ne plus suivre à l'écran", "Stop tracking on screen") or ns.FrEn("Suivre à l'écran", "Track on screen"), 200, function()
+        local n = G.followMany("ench", slots, not on)
+        ns.Notice(on and ns.FrEn("Ces enchantements ne sont plus suivis.", "These enchants are no longer tracked.")
+          or string.format(ns.FrEn("%d enchantements suivis à l'écran, sous tes quêtes.", "%d enchants tracked on screen, under your quests."), n))
+        ns:RefreshHub()
+      end).tip = ns.FrEn("Chaque enchantement à poser devient un objectif sous tes quêtes : ses matières, puis qui le pose.", "Each enchant to put on becomes a goal under your quests: its materials, then who puts it on.")
+    end
+  end
 
   -- En haut : où tu en es, ce qu'il reste à acheter, et par quoi commencer (ce que tu peux déjà faire poser)
   local rows = {}

@@ -277,5 +277,122 @@ goal(647).done = 12345
 G._retidy()
 check("arrivée en jeu : l'objectif atteint est rangé, l'autre reste", #G.list() == 1 and G.has("item", 744))
 
+---------------------------------------------------------------------------
+-- 9) Enchantements : celui conseillé pour un emplacement, ses matières, puis qui le pose
+---------------------------------------------------------------------------
+for i = #G.list(), 1, -1 do table.remove(G.list(), i) end
+G.changed()
+local ADV = { { slot = 16, status = "missing", best = { effect = 1900, name = "Croisé" } }, { slot = 5, status = "ok", cur = { effect = 1, name = "Vie" } },
+  { slot = 8, status = "better", best = { effect = 2, name = "Vitesse" } }, { slot = 3, status = "none" } }
+ns.EnchantAdvice = function() return ADV end
+ns.EnchantPick = function(_, x) return x.best end
+ns.EnchantName = function(_, e) return e.name end
+local NEEDS = { rows = { { id = 12811, n = 2, have = 0 }, { id = 12808, n = 4, have = 4 } } }
+ns.EnchantNeeds = function() return NEEDS end
+local HOW, MAKERS = "|cff40ff40Guilde : Alia|r", { { name = "Alia", online = true }, { name = "Bob", online = false } }
+ns.EnchantHowTo = function() return HOW, true end
+ns.EnchantMakers = function() return MAKERS end
+local todoSlots = G.enchTodo()
+check("enchantements à poser : seulement ceux qui manquent ou qui ont mieux", #todoSlots == 2 and todoSlots[1] == 16 and todoSlots[2] == 8, table.concat(todoSlots, " "))
+check("suivre tous ceux à poser", G.followMany("ench", todoSlots, true) == 2 and G.hasAll("ench", todoSlots))
+check("déjà posé : rien à suivre", select(2, G.add("ench", 5)) == "owned")
+g = nil
+for _, x in ipairs(G.list()) do if x.kind == "ench" and x.id == 16 then g = x end end
+o = G.steps(g)
+check("titre : l'enchantement et son emplacement", o.title:find("^Croisé · ") ~= nil, o.title)
+check("matières comptées, celle réunie cochée", o.steps[1].cur == 0 and o.steps[1].need == 2 and o.steps[2].done == true and o.now == 1, texts(g))
+check("puis qui le pose : la guilde, en ligne d'abord", o.steps[3].text == "Demande-le à Alia (en ligne) ou 1 autres de la guilde", o.steps[3].text)
+HOW, MAKERS = "|cff40ff40Tu sais le faire.|r", {}
+G.changed(); o = G.steps(g)
+check("tu sais le faire : « Pose-le sur ta pièce »", o.steps[3].text == "Pose-le sur ta pièce", o.steps[3].text)
+HOW = "Enchantement 300 · recette : butin"
+G.changed(); o = G.steps(g)
+check("personne ne sait : comment avoir la recette", o.steps[3].text:find("recette", 1, true) ~= nil, o.steps[3].text)
+S.redraw()
+check("à l'écran avec les autres", S.shown() == 2)
+SOUNDS = 0; ns:SetConfort("goalsSound", true)
+ADV[1].status = "ok"; ADV[1].cur = ADV[1].best
+refresh()
+check("enchantement posé : objectif atteint, son de quête", g.done ~= nil and G.steps(g).done and SOUNDS == 1, SOUNDS)
+check("ne plus suivre ceux de la page", G.followMany("ench", { 16, 8 }, false) == 2 and #G.list() == 0)
+G.add("ench", 12); g = G.list()[1]
+check("emplacement vide : c'est dit, sans erreur", g and G.steps(g).steps[1].text:find("^Équipe d'abord") ~= nil)
+G.remove("ench", 12)
+
+---------------------------------------------------------------------------
+-- 10) Métier : le plan que tu suis est un objectif, et l'inverse
+---------------------------------------------------------------------------
+local PLAN = { line = 164, to = 300, on = true, steps = {} }
+local ACT = { title = "12 × Barre de bronze", sub = "jusqu'à 125", mats = { { id = 2840, need = 12, have = 5 }, { id = 3576, need = 12, have = 12 } },
+  button = { "Me guider", function() end, place = { map = 1411, x = 33, y = 44, label = "Forgeron" } } }
+local STOPPED = 0
+ns.PlanFollowed = function() return PLAN end
+ns._PlanNow = function() return ACT, PLAN, 110, 150 end
+ns.RecipeLineLabel = function() return "Forge" end
+ns.RecipeLineIcon = function() return "icone" end
+ns.PlanGuideStop = function() STOPPED = STOPPED + 1; PLAN.on = nil end
+G.sync()
+g = G.list()[1]
+check("plan suivi : il devient un objectif", #G.list() == 1 and g.kind == "prof" and g.id == 164)
+o = G.steps(g)
+check("titre : le métier et la compétence visée", o.title == "Forge : 300", o.title)
+check("l'étape du moment, avec son lieu", o.steps[1].text == "12 × Barre de bronze · jusqu'à 125" and o.at and o.at.map == 1411 and o.at.label == "Forgeron", texts(g))
+check("ce qui manque seulement, compté", #o.steps == 3 and o.steps[2].cur == 5 and o.steps[2].need == 12, texts(g))
+check("ta compétence en dernière ligne", o.steps[3].text == "Compétence" and o.steps[3].cur == 110 and o.steps[3].need == 300)
+WAY = nil
+check("clic : la flèche va au lieu de l'étape", G.go(g) == true and WAY and WAY.uiMapID == 1411)
+G.sync(); G.sync()
+check("relu plusieurs fois : toujours un seul", #G.list() == 1)
+PLAN.line = 171; G.sync()
+check("autre plan suivi : l'objectif change de métier", #G.list() == 1 and G.list()[1].id == 171)
+PLAN.line = 164; G.sync(); g = G.list()[1]
+SHIFT = true; S.redraw(); S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false
+check("Maj + clic sur l'objectif : le plan s'arrête", STOPPED == 1 and #G.list() == 0, STOPPED)
+PLAN.on = true; G.sync()
+ACT = { title = "Objectif atteint, bravo !", done = true }
+SOUNDS = 0
+refresh()
+g = G.list()[1]
+check("compétence atteinte : objectif atteint", g and g.done ~= nil and G.steps(g).done and SOUNDS == 1)
+S.redraw(); S.click(S.blocks[1].btn, "LeftButton")
+check("clic sur l'objectif atteint : rangé, et le plan n'est plus suivi", #G.list() == 0 and STOPPED == 2, STOPPED)
+ns.PlanFollowed = function() return nil end
+G.sync()
+
+---------------------------------------------------------------------------
+-- 11) Réputation : celle que tu suis est un objectif
+---------------------------------------------------------------------------
+local WATCH, REP = 529, { 6, "Aube d'argent", 3200, 12000 }
+FACTION_STANDING_LABEL6, FACTION_STANDING_LABEL8 = "Honoré", "Exalté"
+ns.RepWatched = function() return WATCH end
+ns.RepWatch = function(f) if WATCH == f then WATCH = nil else WATCH = f end; G.sync() end
+ns._FactionProgress = function() return REP[1], REP[2], REP[3], REP[4] end
+local GIVERS, NG = { [11] = { { 1, 250 } }, [22] = { { 2, 150 } } }, 2
+ns.RepWatchGivers = function() return GIVERS, NG end
+ns.RepNpc = function(id) return id == 22 and { map = 1423, x = 80, y = 60, fr = "Duc Nicolas" } or { map = 1422, x = 70, y = 73, fr = "Argent Officier" } end
+C_Map.GetBestMapForUnit = function() return 1423 end
+G.sync()
+g = G.list()[1]
+check("réputation suivie : elle devient un objectif", #G.list() == 1 and g.kind == "rep" and g.id == 529)
+o = G.steps(g)
+check("titre : la faction ; première ligne : où tu en es", o.title == "Aube d'argent" and o.steps[1].text == "Honoré" and o.steps[1].cur == 3200 and o.steps[1].need == 12000, texts(g))
+check("puis les donneurs, le plus proche dans ta zone pour lieu", o.steps[2].text == "2 donneurs de quêtes ont quelque chose pour toi" and o.at and o.at.map == 1423 and o.at.label == "Duc Nicolas", texts(g))
+GIVERS, NG = {}, 0
+G.changed(); o = G.steps(g)
+check("aucune quête à prendre : c'est dit, sans lieu", o.steps[2].text == "Aucune quête à prendre pour l'instant" and o.at == nil)
+S.redraw()
+check("à l'écran : « - Honoré : 3200/12000 »", S.blocks[1].lines[1]:GetText() == "- Honoré : 3200/12000", S.blocks[1].lines[1]:GetText())
+SHIFT = true; S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false
+check("Maj + clic : la réputation n'est plus suivie", WATCH == nil and #G.list() == 0)
+WATCH = 529; REP[1] = 8; G.sync(); refresh()
+g = G.list()[1]
+check("exalté : objectif atteint", g and g.done ~= nil and G.steps(g).steps[1].text == "Exalté")
+G._retidy()
+check("à l'arrivée en jeu : rangé, et la réputation n'est plus suivie", #G.list() == 0 and WATCH == nil)
+-- Les reflets ne comptent pas dans la limite, et une pièce reste suivie à côté
+WATCH, REP[1] = 529, 6
+G.sync(); G.add("item", 647)
+check("une pièce et une réputation ensemble", #G.list() == 2)
+
 if fails > 0 then error(fails .. " échec(s)") end
 print("OBJECTIFS : OK")

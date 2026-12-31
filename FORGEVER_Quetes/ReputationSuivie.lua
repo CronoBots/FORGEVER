@@ -238,6 +238,7 @@ function ns.RepWatch(faction)
   listen(now ~= nil)
   if now then hookMap(); hookTip() end
   redraw()
+  if ns.Goals and ns.Goals.sync then pcall(ns.Goals.sync) end -- (la réputation suivie est aussi un objectif à l'écran)
   return now, now and select(2, givers()) or 0
 end
 -- À la connexion : reprendre la réputation suivie la dernière fois
