@@ -154,7 +154,7 @@ ns._SUBJECTS = { perso = {
   -- caisses, réaux) est chez lui)
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "learn", "plan", "-", "find", "shop", "cost" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "-", "find", "shop", "cost" } },
   { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
   { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "skull", "-", "g:speed" } },
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
@@ -3719,7 +3719,7 @@ function HX.fillNav(f)
         local own = k == "pets" -- (seule page de son onglet : ses vues sont les lignes de la liste, sans retrait)
         if own then b.navName = "Vue d'ensemble" end
         for _, g in ipairs(parts()) do
-          if own and g.cut then addSep() end
+          if (own or flat) and g.cut then addSep() end -- (un trait avant chaque groupe de lignes)
           if (own or g.solo) and g.on then b.subOn = true end -- (solo : seule la vue ouverte s'allume, pas sa page)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]

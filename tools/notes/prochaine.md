@@ -40,3 +40,4 @@
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
 - **Menu rangé autrement.** L'hôtel des ventes a son onglet. Ce que ton personnage accumule est dans Personnage : harmonisations, livres, montures, caisses, réaux. Dans Métiers, chaque métier a sa ligne.
 - **Ton rang JcJ au bord de la minicarte.** Un bouton rond avec l'insigne de ton rang, à glisser où tu veux. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
+- **Menu Métiers plus lisible.** Tes métiers d'abord, puis les métiers secondaires (cuisine, secourisme, pêche), puis les autres, avec un trait entre chaque groupe.

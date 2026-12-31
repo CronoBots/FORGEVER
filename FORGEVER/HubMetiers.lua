@@ -1385,14 +1385,23 @@ function ns._CraftOpen(line)
   ns:ShowHub("recipes")
 end
 function ns._CraftAll() ns._CraftOpen(0) end
+local SECONDARY_LINE = { [185] = true, [129] = true, [356] = true } -- cuisine, secourisme, pêche
 function ns._CraftLines()
   local mine, out = {}, {}
   for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true end
   local here = hub.page == "profs" and (hub.profTab or "book") == "book" and currentLine()
-  for pass = 1, 2 do
+  -- (31/12/2026, « avoir des séparations là où c'est nécessaire et inclure les métiers secondaires ») trois groupes, un
+  -- trait avant chacun : tes métiers principaux, les métiers secondaires (les trois, appris ou non), les autres métiers
+  local function group(pass, l)
+    if SECONDARY_LINE[l[1]] then return pass == 2 end
+    return pass == (mine[l[1]] and 1 or 3)
+  end
+  for pass = 1, 3 do
+    local first = true
     for _, l in ipairs(ns.RECIPE_LINES) do
-      if (pass == 1) == (mine[l[1]] == true) then
-        out[#out + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], click = function() ns._CraftOpen(l[1]) end }
+      if group(pass, l) then
+        out[#out + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], cut = first, group = pass, click = function() ns._CraftOpen(l[1]) end }
+        first = false
       end
     end
   end

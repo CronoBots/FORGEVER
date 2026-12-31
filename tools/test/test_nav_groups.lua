@@ -41,7 +41,7 @@ local PAGES = {
   { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage Harmonisations | Livres Montures et mascottes Caisses Réaux de Terremine | Sacs et banque | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "attune", "books", "collection", "crates", "reals", "bags", "chars" } },
   { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "crafts", "Vue d'ensemble Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices", -- (30/12/2026 : chaque métier en ligne principale, plus de ligne « Recettes »)
+  { "crafts", "Vue d'ensemble | Cuisine Secourisme Pêche | Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Minage Herboristerie Dépeçage | À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices", -- (30/12/2026 : chaque métier en ligne principale ; 31/12/2026 : un trait entre les groupes, les métiers secondaires ensemble)
     { "craftsum", "learn", "plan", "find", "shop", "cost" } },
   { "auction", "Hôtel des ventes", { "ah" } },
   { "dungeons", "Donjons et raids Raids de la semaine Monstres à marquer | Vitesse des donjons", { "instances", "saves", "skull", "g:speed" } },
@@ -136,6 +136,22 @@ check("de retour sur l'accueil", upTile() and hub.navButtons.upgrades ~= nil)
 ns:SetConfort("page:wish", false); ns:ShowHub("gear")
 check("une seule page éteinte : les autres restent", hub.navButtons.wish == nil and hub.navButtons.lookup ~= nil, row())
 ns:SetConfort("page:wish", true)
+-- Métiers (31/12/2026, « avoir des séparations là où c'est nécessaire et inclure les métiers secondaires ») : tes
+-- métiers principaux d'abord, puis les trois secondaires (appris ou non), puis les autres ; un trait avant chaque groupe
+do
+  local keep = ns.MyProfessions
+  ns.MyProfessions = function() return { { skillLine = 165 }, { skillLine = 393 }, { skillLine = 185 } } end
+  tab("crafts")
+  check("métiers : les tiens, les secondaires, les autres, puis les outils, chacun après un trait",
+    row() == "Vue d'ensemble | Travail du cuir Dépeçage | Cuisine Secourisme Pêche | Alchimie Forge Enchantement Ingénierie Couture Minage Herboristerie | À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices", row())
+  local g = {}
+  for _, l in ipairs(ns._CraftLines()) do g[l.key] = l.group end
+  check("un métier secondaire appris reste avec les secondaires", g["185"] == 2 and g["129"] == 2 and g["356"] == 2 and g["165"] == 1 and g["171"] == 3)
+  ns.MyProfessions = keep
+  tab("crafts")
+  check("aucun métier principal : pas de trait en double", not row():find("| |", 1, true), row())
+  tab("gear")
+end
 -- Pages réunies (22/12/2026) : une ligne, un choix « Voir » en tête, chaque adresse d'avant ouvre toujours sa page
 do
   local function views() local b, t = hub.toolButtons[0], {}; if not (b and b:IsShown()) then return "" end
