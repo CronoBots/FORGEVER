@@ -39,7 +39,7 @@ local PAGES = {
   { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
   -- (30/12/2026 : ce que le personnage accumule est chez lui — harmonisations, livres, montures, caisses, réaux ; l'HV a son onglet)
   { "char", "Talents Sorts à apprendre Quêtes de classe | Réputations Hauts faits Héritage Harmonisations | Livres Montures et mascottes Caisses Réaux de Terremine | Sacs et banque | Mes persos", { "talents", "trainer", "cquests", "reps", "achievements", "heritage", "attune", "books", "collection", "crates", "reals", "bags", "chars" } },
-  { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | BiS Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "bis", "upgrades", "wish", "lookup", "transmog" } },
+  { "gear", "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Améliorations Liste de souhaits Tous les objets | Transmo", { "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog" } },
   { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
   { "crafts", "Vue d'ensemble Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Cuisine Secourisme Minage Herboristerie Dépeçage Pêche À apprendre Monter son métier | Où trouver Liste de courses Coûts et bénéfices", -- (30/12/2026 : chaque métier en ligne principale, plus de ligne « Recettes »)
     { "craftsum", "learn", "plan", "find", "shop", "cost" } },
@@ -80,7 +80,7 @@ for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 10 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 13, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 12, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
@@ -93,7 +93,7 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 13 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 12 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
@@ -125,7 +125,7 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | BiS | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses pages partent, un seul trait reste", row() == "Équipement Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
@@ -140,7 +140,7 @@ ns:SetConfort("page:wish", true)
 do
   local function views() local b, t = hub.toolButtons[0], {}; if not (b and b:IsShown()) then return "" end
     for _, x in ipairs(b.segs) do if x._shown then t[#t + 1] = (x.active and "*" or "") .. clean(x.text._text) end end return table.concat(t, " ") end
-  for _, v in ipairs({ { "upgrades", "upgrades", "*Par emplacement Mes 3 meilleures Ensemble complet À venir" }, { "best3", "upgrades", "Par emplacement *Mes 3 meilleures Ensemble complet À venir" }, { "upcoming", "upgrades", "Par emplacement Mes 3 meilleures Ensemble complet *À venir" },
+  for _, v in ipairs({ { "upgrades", "upgrades", "*Mes 3 meilleures Ensemble complet À venir" }, { "best3", "upgrades", "*Mes 3 meilleures Ensemble complet À venir" }, { "upcoming", "upgrades", "Mes 3 meilleures Ensemble complet *À venir" },
     { "learn", "learn", "*Recettes Maîtres Faveur des marchands Campement" }, { "masters", "learn", "Recettes *Maîtres Faveur des marchands Campement" }, { "favor", "learn", "Recettes Maîtres *Faveur des marchands Campement" },
     { "camp", "learn", "Recettes Maîtres Faveur des marchands *Campement" }, { "g:members", "g:members", "*Portraits Liste Aperçu 3D Gestion" }, { "g:showcase", "g:members", "Portraits Liste *Aperçu 3D Gestion" },
     { "g:events", "g:events", "*Sorties Disponibilités Comptes rendus" }, { "g:avail", "g:events", "Sorties *Disponibilités Comptes rendus" },
@@ -149,27 +149,30 @@ do
     ns:ShowHub(v[1]); check(v[1] .. " : la ligne " .. v[2] .. " allumée, son choix aussi", lit() == v[2] and views() == v[3], lit() .. " · " .. views())
   end
   ns:ShowHub("gear"); check("page seule : pas de « Voir »", views() == "")
-  ns:ShowHub("upgrades"); PickChoice(hub.toolButtons[0], "Mes 3 meilleures"); check("un clic : la page", hub.page == "best3")
-  tab("dungeons"); tab("gear"); check("retour sur l'onglet : la même vue", hub.page == "best3", hub.page)
+  ns:ShowHub("upgrades"); PickChoice(hub.toolButtons[0], "Ensemble complet"); check("un clic : la page", hub.page == "fullset")
+  tab("dungeons"); tab("gear"); check("retour sur l'onglet : la même vue", hub.page == "fullset", hub.page)
   ns:ShowHub("g:members"); PickChoice(hub.toolButtons[0], "Liste"); check("membres en liste", ns.db.gMembersList == true and views() == "Portraits *Liste Aperçu 3D Gestion", views())
   PickChoice(hub.toolButtons[0], "Portraits"); check("et en portraits", not ns.db.gMembersList)
-  ns:SetConfort("page:best3", false); ns:ShowHub("upgrades"); check("vue éteinte dans les réglages : plus de choix", views() == "*Par emplacement Ensemble complet À venir", views())
-  ns:SetConfort("page:best3", true)
+  ns:SetConfort("page:fullset", false); ns:ShowHub("upgrades"); check("vue éteinte dans les réglages : plus de choix", views() == "*Mes 3 meilleures À venir", views())
+  ns:SetConfort("page:fullset", true)
+  check("plus d'interrupteur pour l'ancienne vue « Mes 3 meilleures » : c'est la page Améliorations", ns.ConfortRow("page:best3") == nil)
   -- « Réinitialiser » : seulement si un filtre cache des lignes
   local function reset() for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):find("Réinitialiser", 1, true) then return b end end end
   for _, k in ipairs({ "upgrades", "lookup", "sets", "transmog", "learn", "favor" }) do ns:ShowHub(k); check(k .. " : rien à réinitialiser au départ", not reset()) end
-  ns:ShowHub("upgrades")
-  local function pick(list, name) for _, b in ipairs(ns._WhoFrame[list]) do if b:IsShown() and (b.name:find(name, 1, true) or b.pick:find("^" .. name:upper() .. ":")) then b._scripts.OnClick(b) return b end end end
+  -- (31/12/2026 : les icônes de classes et de spés sont celles de l'onglet « Liste BiS » de la page Équipement)
+  ns:ShowHub("bislist")
+  local WHO = ns._PlanFrame.who
+  local function pick(list, name) for _, b in ipairs(WHO[list]) do if b:IsShown() and (b.name:find(name, 1, true) or b.pick:find("^" .. name:upper() .. ":")) then b._scripts.OnClick(b) return b end end end
   local seen, dup = {}, nil
   for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
     seen = {}; for _, k in ipairs(ns._ClassBisKeys(c)) do local i = ns._KeyIcon(k); if seen[i] or i:find("ClassIcon", 1, true) then dup = k end; seen[i] = true end
   end
   check("chaque spé a son icône à elle", not dup, dup)
-  check("icônes : ta classe en premier, allumée, avec les neuf", #ns._WhoFrame.classes == 9 and ns._WhoFrame.classes[1].on and ns._WhoFrame.classes[1].own ~= nil)
-  pick("classes", "Mage"); check("clic sur une classe : sa première spé", hub.topClass == "MAGE" and ns._WhoFrame:IsShown() and ns._WhoFrame.specs[1].on, hub.topClass)
-  pick("specs", "Givre"); check("puis une de ses spés d'un clic", hub.topClass == "MAGE" and tostring(hub.topSpec):find("FROST") and (function() for _, b in ipairs(ns._WhoFrame.specs) do if b.on and b:IsShown() then return b.label:IsShown() and b.label:GetText():find("Givre", 1, true) ~= nil end end end)() and reset() ~= nil, hub.topSpec)
+  check("icônes : ta classe en premier, allumée, avec les neuf", #WHO.classes == 9 and WHO.classes[1].on and WHO.classes[1].own ~= nil)
+  pick("classes", "Mage"); check("clic sur une classe : sa première spé", hub.topClass == "MAGE" and WHO:IsShown() and WHO.specs[1].on, hub.topClass)
+  pick("specs", "Givre"); check("puis une de ses spés d'un clic", hub.topClass == "MAGE" and tostring(hub.topSpec):find("FROST") and (function() for _, b in ipairs(WHO.specs) do if b.on and b:IsShown() then return b.label:IsShown() and b.label:GetText():find("Givre", 1, true) ~= nil end end end)() and reset() ~= nil, hub.topSpec)
   do -- Chaque spé porte son nom ; fenêtre trop étroite : seule la choisie le garde, et rien ne dépasse
-    local F = ns._WhoFrame
+    local F = WHO
     local function named() local n, all = 0, 0; for _, b in ipairs(F.specs) do if b:IsShown() then all = all + 1; if b.label:IsShown() then n = n + 1 end end end return n, all end
     local keep = F.right
     F.right = { GetWidth = function() return 5000 end }; F.Fill("MAGE", hub.topSpec); local n, all = named()
@@ -178,7 +181,7 @@ do
     check("spés : la choisie seule nommée quand c'est étroit", all > 1 and n == 1, n .. "/" .. all)
     F.right = keep; F.Fill("MAGE", hub.topSpec)
   end
-  ns:ShowHub("best3"); check("autre vue : les icônes partent", not ns._WhoFrame:IsShown()); ns:ShowHub("upgrades"); pick("classes", "Mage")
+  ns:ShowHub("upgrades"); check("autre page : les icônes partent", not ns._PlanFrame:IsShown()); ns:ShowHub("bislist"); pick("classes", "Mage")
   reset()._scripts.OnClick(reset()); check("« Réinitialiser » : ta spé, et le bouton part", not hub.topClass and not hub.topSpec and not reset())
   ns:ShowHub("lookup"); ns._LookFilters.slot = "head"; ns:ShowHub("lookup"); check("un emplacement choisi : le bouton est là", reset() ~= nil)
   reset()._scripts.OnClick(reset()); check("remis à zéro", ns._LookFilters.slot == false and not reset())

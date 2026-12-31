@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FORGEVER : BiS
 ## Title-frFR: FORGEVER : BiS
-## Notes: The best gear of every class and spec, slot by slot: before raids, with raid loot, in PvP and while levelling.
-## Notes-frFR: Le meilleur équipement de chaque classe et de chaque spé, emplacement par emplacement : avant raid, avec le raid, en JcJ et pendant la montée en niveau.
+## Notes: The guides' ranking behind the "BiS list" tab of the Gear page: before raids, with raid loot and in PvP.
+## Notes-frFR: Le classement des guides pour l'onglet « Liste BiS » de la page Équipement : avant raid, avec le raid et en JcJ.
 ## Author: Drakotan Hurlesang
 ## Version: 3.15.1
 ## Dependencies: FORGEVER
@@ -15,4 +15,3 @@
 Lien.lua
 CarquoisData.lua
 Bis.lua
-HubBis.lua

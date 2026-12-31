@@ -36,10 +36,8 @@ local NAV = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
     { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
   { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
-  { "bis", "BiS", "Interface\\Icons\\INV_Misc_Gem_Variety_01", title = "Meilleur équipement" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
     { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
-    { "best3", "Mes 3 meilleures", "Interface\\Icons\\INV_Misc_Gem_Variety_01" },
     { "fullset", "Ensemble complet", "Interface\\Icons\\INV_Chest_Chain_15" },
     { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
@@ -100,14 +98,14 @@ local NAV = {
 ns._PERSO_VIEWS = { craftsum = "sum", masters = "learn", camp = "learn", favor = "learn", recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", enchants = "Le meilleur pour chaque pièce, et ses composants", transmog = "Sets à essayer en 3D",
-  upgrades = "Les meilleurs objets de chaque emplacement", best3 = "Ce qui t'améliore le plus, par emplacement", fullset = "Les pièces qui vont le mieux ensemble", upcoming = "Ce qui arrive bientôt",
+  upgrades = "Ce qui t'améliore le plus, par emplacement", fullset = "Les pièces qui vont le mieux ensemble", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", masters = "Les rangs de tes métiers et tous les maîtres de ton camp", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
-  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", bis = "Le meilleur équipement de chaque classe et de chaque spé", skull = "La macro qui cible un monstre et lui met un crâne", collection = "Celles qui te manquent, et d'où elles viennent",
+  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", skull = "La macro qui cible un monstre et lui met un crâne", collection = "Celles qui te manquent, et d'où elles viennent",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- « Guilde seulement » (la partie « Mon personnage » coupée) : ce menu à la place du précédent. Il donne aussi leur titre
@@ -148,7 +146,7 @@ ns._SUBJECTS = { perso = {
   -- puis ta guilde. Plus d'onglet Progression : ses pages sont chez le personnage, dans les donjons ou dans le monde.
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
   { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "cquests", "-", "reps", "achievements", "heritage", "attune", "-", "books", "collection", "crates", "reals", "-", "bags", "-", "chars" } },
-  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "bis", "upgrades", "wish", "lookup", "-", "transmog" } },
+  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
   -- (30/12/2026, « il faut mettre bis dans équipement », « livre et monture dans personnage », « HV avoir son onglet à
   -- part », « tout ce qui est propre au personnage (réputation, caisse, monnaie, livre etc.) doit être dans personnage
   -- (l'évolution de celui-ci) » : BiS est une page d'Équipement — il avait son onglet depuis le 24/12/2026 —, l'hôtel des
@@ -290,7 +288,7 @@ HX.ALIAS = { ["g:crafts"] = "recipes", ["g:fav"] = "recipes", ["g:shop"] = "shop
 -- onglets ») : la ligne ouvre la première, un choix « Voir » en tête de la page mène aux autres. Chacune garde son adresse
 -- (commandes, recherche, liens) et son interrupteur. { adresse, nom du choix, on = choisi ?, set = avant d'ouvrir }
 HX.VIEWS = {
-  upgrades = { { "upgrades", "Par emplacement" }, { "best3", "Mes 3 meilleures" }, { "fullset", "Ensemble complet" }, { "upcoming", "À venir" } },
+  upgrades = { { "upgrades", "Mes 3 meilleures" }, { "fullset", "Ensemble complet" }, { "upcoming", "À venir" } },
   learn = { { "learn", "Recettes" }, { "masters", "Maîtres" }, { "favor", "Faveur des marchands" }, { "camp", "Campement" } },
   ["g:members"] = { { "g:members", "Portraits", on = function() return not ns.db.gMembersList end, set = function() ns.db.gMembersList = nil end },
     { "g:members", "Liste", on = function() return ns.db.gMembersList and true or false end, set = function() ns.db.gMembersList = true end }, { "g:showcase", "Aperçu 3D" },
@@ -319,7 +317,8 @@ function HX.putViews()
 end
 -- Filtres d'une page qui cachent des lignes : { hub = { champ = départ }, t = table de la page, def = { champ = départ } }.
 -- Un seul filtre changé : « Réinitialiser » au bout des boutons, pour qu'une liste courte s'explique d'un coup d'œil
-HX.FILTERS = { upgrades = { hub = { filterSlot = false, topSpec = false, topClass = false } }, transmog = { hub = { tmogFilter = "all", tmogType = false, tmogQuality = false } },
+HX.FILTERS = { gear = { hub = { topSpec = false, topClass = false }, when = function() return hub.planTab == "bis" end }, -- (liste BiS d'une autre classe ou spé)
+  transmog = { hub = { tmogFilter = "all", tmogType = false, tmogQuality = false } },
   learn = { hub = { profSrc = false, profSlot = false } }, favor = { hub = { profSlot = false } } }
 -- (départ : une valeur, ou une fonction qui la donne)
 function HX.eachFilter(f, fn)
@@ -365,7 +364,7 @@ function HX.pathOf(key)
   return a == b and a or a .. " › " .. b
 end
 -- Module d'une page : décoché, elle quitte le menu tout de suite (son code, lui, s'arrête au rechargement)
-HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", skull = "FORGEVER_Monstres", find = "FORGEVER_Monstres", bis = "FORGEVER_Bis", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes",
+HX.PAGE_MODULE = { ah = "FORGEVER_HV", pvp = "FORGEVER_JcJ", pvpshop = "FORGEVER_JcJ", ["g:pvp"] = "FORGEVER_JcJ", ["g:ach"] = "FORGEVER_HautsFaits", achievements = "FORGEVER_HautsFaits", heritage = "FORGEVER_Heritage", rares = "FORGEVER_Rares", skull = "FORGEVER_Monstres", find = "FORGEVER_Monstres", pets = "FORGEVER_Familiers", cquests = "FORGEVER_Quetes",
   reps = "FORGEVER_Quetes" } -- (réputations : rangées avec les quêtes le 26/12/2026, « il faut grouper le module quête et réputation »)
 function HX.moduleOff(key)
   local m = HX.PAGE_MODULE[key]
@@ -493,7 +492,6 @@ local DETAIL_PAGES = {
   gear = "Choisis un emplacement autour de ton personnage.",
   upgrades = "Choisis une amélioration pour voir d'où elle vient et ce qu'elle te rapporte.",
   top = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
-  best3 = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   fullset = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
@@ -3465,7 +3463,7 @@ local function slotDetail(slot)
     if #own > 5 then t[#t + 1] = "|cff9a9a9a" .. string.format(ns.FrEn("et %d autres", "and %d more"), #own - 5) .. "|r" end
     info.lines[#info.lines + 1] = { "Tu as aussi", table.concat(t, "\n"), block = true }
   end
-  info.primary = { "Voir les BiS", function() hub.filterSlot = slot; ns:ShowHub("upgrades") end }
+  info.primary = { "Voir les BiS", function() ns:ShowHub("bislist") end } -- (l'onglet « Liste BiS », pour cet emplacement)
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
   setDetail(info)
 end
@@ -3591,7 +3589,6 @@ local function topButton(bar, n)
     if n[1] == "pvp" and ns._PvpHome then ns._PvpHome() return end -- (JcJ : clic sur la page, sa première vue, sans filtre)
     if n[1] == "pvpshop" and ns._ShopHome then ns._ShopHome() return end
     if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
-    if n[1] == "bis" and ns._BisHome then ns._BisHome() return end -- (ta classe et ta spé)
     ns:ShowHub(n[1])
   end)
   b:SetScript("OnEnter", function(self)
@@ -3689,7 +3686,6 @@ function HX.fillNav(f)
   for _, k in ipairs(bar.kids) do f.navButtons[k] = nil end
   bar.row, bar.kids = {}, {}
   if f.navButtons.pets then f.navButtons.pets.navName, f.navButtons.pets.subOn = "Familiers", false end
-  if f.navButtons.bis then f.navButtons.bis.navName, f.navButtons.bis.subOn = "BiS", false end
   for _, k in ipairs({ "pvp", "pvpshop", "sets" }) do if f.navButtons[k] then f.navButtons[k].subOn = false end end
   if f.page == "settings" then
     f.subject = false
@@ -3821,7 +3817,7 @@ end
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
 -- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
-ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true, bis = true, collection = true }
+ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true, collection = true }
 function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
 function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
 function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end
@@ -5869,11 +5865,14 @@ function ns:ShowHub(page)
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
   if page == "progress" then page = "home" end -- (ancienne page Progression, réunie au tableau de bord)
+  -- (31/12/2026, « 3 endroits pour afficher les bis ? ») un seul endroit : l'onglet « Liste BiS » de la page Équipement.
+  -- Les anciens noms y mènent ; « Mes 3 meilleures » est devenue la page Améliorations elle-même.
+  if page == "bislist" or page == "top" or page == "bis" then hub.planTab = "bis"; page = "gear" end
+  if page == "best3" then page = "upgrades" end
   if page == "confort" then page = "settings:perso" end -- (ancienne page Confort, réunie aux réglages)
-  -- Autre page : recherche, choix et défilement repartent de zéro ; en quittant Améliorations, plus de filtre d'emplacement
+  -- Autre page : recherche, choix et défilement repartent de zéro
   if page and page ~= hub.page then
     searchTyped = searchTyped + 1; hub.searchBox.wait = false
-    if hub.page == "upgrades" then hub.filterSlot = false end
     hub.query = nil; hub.cbQuery, hub.tmogQuery = false, false; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
     hub.find = false; if ns._FindHide then ns._FindHide() end
   end

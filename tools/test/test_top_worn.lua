@@ -1,12 +1,14 @@
--- Améliorations : BiS par emplacement. Les 5 meilleurs objets de chaque emplacement (« BiS 1 » à « BiS 5 »), ta pièce
--- portée juste dessous si elle n'en fait pas partie ; plus de vue « Pour moi » ni de « Voir plus ». Menus déroulants
--- refermés par un clic ailleurs, par Échap et à la fermeture de la fenêtre.
+-- Les BiS par emplacement : un seul endroit (31/12/2026, « 3 endroits pour afficher les bis ? », choix « retirer les
+-- deux autres »), l'onglet « Liste BiS » de la page Équipement. La vue « Par emplacement » de la page Améliorations est
+-- retirée ; ses anciens liens mènent à l'onglet. Menus déroulants refermés par un clic ailleurs, par Échap et à la
+-- fermeture de la fenêtre.
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok, info) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and info) and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end end
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 ns:ShowHub("upgrades")
 local hub = WFOHubFrame
+local function bisTab() ns:ShowHub("bislist") end
 -- Sections affichées : { titre, lignes = { { right, sub, name } } }
 local function sections()
   local out, cur = {}, nil
@@ -24,35 +26,23 @@ local function toolbar()
   return table.concat(t, " | ")
 end
 
-check("titre « Améliorations · BiS par emplacement »", clean(hub.pageTitle._text) == "Améliorations · BiS par emplacement")
-check("barre : la liste, et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("Liste : Avant raid | Emplacement : ", 1, true) == 1 and toolbar():find("Emplacement : tous", 1, true)
-  and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true), toolbar())
-local secs = sections()
-local okRanks, okMax, okNoMore, worn, wornBelow = true, true, true, 0, 0
-for _, s in ipairs(secs) do
-  local top = 0
-  for i, r in ipairs(s.rows) do
-    if r.name:find("^Voir ") then okNoMore = false end
-    -- (29/12/2026 : seuls les choix des guides ont un rang ; une pièce portée qu'ils ne citent pas est « hors guides »)
-    local out = r.sub:find("[Tt]a pièce portée") and r.right == "hors guides"
-    if not (r.right:find("^BiS %d+") or out) then okRanks = false; print("   rang : " .. r.right) end
-    if r.sub:find("[Tt]a pièce portée") then
-      wornBelow = wornBelow + 1
-      if i <= top then okMax = false end
-      local n = tonumber(r.right:match("^BiS (%d+)"))
-      if not out and (not n or n <= 5) then okMax = false; print("   pièce portée ajoutée alors qu'elle est BiS " .. tostring(n)) end
-    else
-      top = top + 1
-      if r.sub:find("porté", 1, true) then worn = worn + 1 end
-    end
-  end
-  if top > 5 then okMax = false; print("   " .. s.title .. " : " .. top .. " objets") end
+check("Améliorations : la page est « Mes 3 meilleures », plus de vue « BiS par emplacement »", hub.page == "upgrades" and clean(hub.pageTitle._text) == "Améliorations · Mes 3 meilleures"
+  and not toolbar():find("Emplacement", 1, true) and not toolbar():find("Par emplacement", 1, true), clean(hub.pageTitle._text) .. " · " .. toolbar())
+ns:ShowHub("best3")
+check("ancien nom « best3 » : la page Améliorations", hub.page == "upgrades")
+for _, old in ipairs({ "top", "bis", "bislist" }) do
+  ns:ShowHub("home"); ns:ShowHub(old)
+  check("ancien lien « " .. old .. " » : la page Équipement, onglet « Liste BiS »", hub.page == "gear" and hub.planTab == "bis", tostring(hub.page) .. " " .. tostring(hub.planTab))
 end
-print("sections : " .. #secs .. " · pièces portées dans les 5 BiS : " .. worn .. " · dessous : " .. wornBelow)
-check("rangs écrits « BiS n »", okRanks)
-check("5 objets au plus par emplacement, ta pièce dessous seulement si elle n'y est pas", okMax and #secs >= 12)
-check("chaque pièce portée apparaît (dans les 5 BiS ou dessous)", worn + wornBelow >= 10)
-check("plus de bouton « Voir plus »", okNoMore)
+check("barre : l'objectif", toolbar():find("Objectif : Avant raid", 1, true) ~= nil, toolbar())
+local secs = sections()
+local okRanks, okMax = true, true
+for _, s in ipairs(secs) do
+  if #s.rows > 5 then okMax = false; print("   " .. s.title .. " : " .. #s.rows .. " objets") end
+  for _, r in ipairs(s.rows) do if not r.right:find("^BiS %d+") then okRanks = false; print("   rang : " .. r.right) end end
+end
+check("liste BiS : rangs écrits « BiS n »", okRanks)
+check("liste BiS : 5 objets au plus par emplacement, tous les emplacements", okMax and #secs >= 12, #secs)
 
 -- Liste d'avant raid : jamais de butin de raid ; liste de raid : il peut passer devant (demandé le 18/12/2026)
 local function hasRaid()
@@ -68,24 +58,12 @@ for id, raw in pairs(ns.ITEMS_DB) do
   if d and ns.isStr(d.src) and d.src:match("^d:2159:") then raidLoot = id break end -- (Onyxia)
 end
 check("avant raid : pas de rang pour le butin de raid", raidLoot and ns:SlotRank("wfo:" .. raidLoot) == nil)
-local listB = hub.toolButtons[1]
-listB._scripts.OnClick(listB)
-local menu0 = _G.WFOChoiceMenu
-local picked = false
-for _, b in ipairs(menu0.items or menu0.rows or {}) do
-  local t = clean(b.t and b.t:GetText())
-  if b:IsShown() and t == "Raid" then b._scripts.OnClick(b); picked = true break end
-end
-if not picked then ns:SetBisMode("raid"); ns:ShowHub("upgrades") end
-check("choix « Raid » dans la liste déroulante : gardé pour ce jeu de talents, la barre le montre", picked and ns:BisMode() == "raid" and toolbar():find("Liste : Raid", 1, true) == 1, toolbar())
+ns:SetBisMode("raid"); bisTab()
+check("objectif « Raid » : gardé pour ce jeu de talents, la barre le montre", ns:BisMode() == "raid" and toolbar():find("Objectif : Raid", 1, true) ~= nil, toolbar())
 check("raid : le butin de raid entre dans les 5 premiers", hasRaid())
 check("raid : le butin de raid a un rang", ns:SlotRank("wfo:" .. raidLoot) ~= nil)
-local k = ns:GetProfileKey()
-local sub = clean(hub.pageSub._text)
-if ns.BIS_RAID[k] then check("raid : liste des sources, butin de raid compris", sub:find("butin de raid compris", 1, true), sub)
-else check("raid sans liste des guides : dit en clair", sub:find("Pas encore de liste de raid", 1, true), sub) end
 -- JcJ : les récompenses JcJ et la liste JcJ de ForeverDB (choix du 18/12/2026), avec le grade requis
-ns:SetBisMode("pvp"); ns:ShowHub("upgrades")
+ns:SetBisMode("pvp"); bisTab()
 local pvpList = ns.BIS_PVP[ns:GetProfileKey()]
 local listed = {}
 for _, l in pairs(pvpList or {}) do for _, v in ipairs(l) do listed[v[1]] = true end end
@@ -103,23 +81,22 @@ check("JcJ : pas de butin de raid hors de la liste ForeverDB", onlyPvp and nPvp 
 local headId
 for _, g in ipairs(ns:SlotTop(5)) do if g.items[1] and listed[g.items[1].id] and ns:IsRankBis(g.items[1].id) then headId = g.items[1].id break end end
 check("JcJ : la tête de liste de ForeverDB est en tête, raison nommée", headId and ns:BisReason(headId) == "liste JcJ de ForeverDB", headId and ns:BisReason(headId))
-check("JcJ : le sous-titre nomme ForeverDB", clean(hub.pageSub._text):find("ForeverDB", 1, true) ~= nil, clean(hub.pageSub._text))
 check("JcJ : les variantes reprennent la liste de leur spé", ns.BIS_PVP.WARRIOR_FURY_2H == ns.BIS_PVP.WARRIOR_FURY and ns.BIS_PVP.DRUID_BEAR == ns.BIS_PVP.DRUID_FERAL)
 local subs = {}
 for _, sct in ipairs(sections()) do for _, r in ipairs(sct.rows) do subs[#subs + 1] = r.sub end end
-check("JcJ : le grade requis est écrit", table.concat(subs, "\n"):find("JcJ : ", 1, true) ~= nil)
+check("JcJ : le rang requis est écrit", table.concat(subs, "\n"):find("rang %d+") ~= nil)
 check("JcJ : le butin de raid hors liste ForeverDB n'a pas de rang", listed[raidLoot] or ns:SlotRank("wfo:" .. raidLoot) == nil)
-check("JcJ : la barre le montre", toolbar():find("Liste : JcJ", 1, true) == 1, toolbar())
-ns:SetBisMode("pre"); ns:ShowHub("upgrades")
-check("retour à l'avant raid", ns:BisMode() == "pre" and not hasRaid() and toolbar():find("Liste : Avant raid", 1, true) == 1)
+check("JcJ : la barre le montre", toolbar():find("Objectif : JcJ", 1, true) ~= nil, toolbar())
+ns:SetBisMode("pre"); bisTab()
+check("retour à l'avant raid", ns:BisMode() == "pre" and not hasRaid() and toolbar():find("Objectif : Avant raid", 1, true) ~= nil)
 
--- « Voir les BiS » d'une pièce (page Équipement) : seulement cet emplacement
-hub.filterSlot = 1
-ns:ShowHub("upgrades")
-secs = sections()
-check("filtre d'emplacement : Tête seulement", #secs == 1 and secs[1].title == "Tête" and toolbar():find("Emplacement : Tête", 1, true))
-ns:ShowHub("home"); ns:ShowHub("upgrades")
-check("filtre oublié en quittant la page", #sections() >= 12)
+-- « Voir les BiS » d'une pièce (page Équipement) : l'onglet « Liste BiS », sans quitter la page
+ns:ShowHubSlot(1)
+check("clic sur une pièce : son détail", hub.page == "gear" and hub.planTab == "detail")
+bisTab()
+local shown, heads = 0, 0
+for _, r in ipairs(hub.rows or {}) do if r._shown then shown = shown + 1; if r.isHead then heads = heads + 1 end end end
+check("« Voir les BiS » : l'onglet « Liste BiS » de la même page, pour cet emplacement seulement", hub.page == "gear" and hub.planTab == "bis" and shown >= 1 and shown <= 5 and heads == 0, shown)
 
 -- Liste déroulante (les sources, page Équipement) : refermé par un clic ailleurs, et par la fermeture de la fenêtre
 hub.planTab = "bis"; ns:ShowHub("gear")

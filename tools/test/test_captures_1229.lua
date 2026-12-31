@@ -22,11 +22,6 @@ check("donjons : « Nouveau » posé après le nom, pas au bout de sa place", sr
 -- Détail d'un objet : pas de « par rapport à ce que tu portes » pour une pièce d'une autre classe
 check("détail : une pièce que ta classe ne porte pas n'est pas comparée", src("FORGEVER/Hub.lua"):find("if (ns.isNum(pct) or ns.isNum(diff)) and (wear or not db) then", 1, true) ~= nil)
 
--- Tableau BiS : nom sur une ligne, pas de ligne vide ; « set simulé » raccourci avant de couper le lieu
-local bis = src("FORGEVER_Bis/HubBis.lua")
--- (30/12/2026 : la page est un mannequin ; la provenance n'est plus écrite dans les cases, elle est entière au survol)
-check("bis : la provenance d'un objet est dite en entier au survol, « set simulé » compris", bis:find('if self.from then GameTooltip:AddLine(self.from', 1, true) ~= nil and bis:find('FrEn("set simulé", "simulated set")', 1, true) ~= nil)
-
 -- Familiers : libellés des tuiles en minuscules, lignes des maîtres de la même forme
 check("familiers : « points qui restent »", src("FORGEVER_Familiers/HubBetes.lua"):find('"points qui restent"', 1, true) ~= nil)
 check("familiers : sans distance, un tiret et « Repère » dessous", src("FORGEVER_Familiers/HubFamiliers.lua"):find('or go and "—" or nil, right2 = go and ns.Tr("Repère")', 1, true) ~= nil)

@@ -40,62 +40,16 @@ do
   check("Armes : sa ligne « deux mains » reste un premier choix", rowOf(ns.BisBoard("WARRIOR_ARMS", "raid"), "2h").alt == nil)
 end
 
--- 3. La page BiS : sources et dates, noms et provenances longs
-ns:ShowHub("bis"); RunTimers()
--- (30/12/2026, mannequin : la phrase entière est au survol de l'emblème, quelques mots seulement sous le titre)
-local function sub(key, list) ns.ShowBis(key, list); RunTimers(); return clean(ns._BisDoll().center.tip) end
-do
-  local day, pday = ns.ShortDate(ns.BIS_SOURCES_READ), ns.ShortDate(ns.BIS_PVP_READ)
-  local t = sub("WARRIOR_FURY", "pre")
-  check("avant raid : les cinq guides et la date", t:find("5 guides (WoWSims, Icy Veins, Wowhead, Method, Overgear), relus le " .. day, 1, true), t)
-  t = sub("HUNTER_BM", "raid")
-  check("raid : les guides de la spé", t:find("3 guides (WoWSims, Icy Veins, Wowhead), relus le " .. day, 1, true), t)
-  t = sub("DRUID_FERAL", "raid")
-  check("raid, un seul guide : son nom, au singulier", t:find("d'un guide (Icy Veins), relu le " .. day, 1, true), t)
-  t = sub("HUNTER_BM", "pvp")
-  check("JcJ : ForeverDB et la date", t:find("ForeverDB, relevée le " .. pday, 1, true), t)
-  for key in pairs(ns.BIS_CONSENSUS) do
-    if ns.BisBoard(key, "pre").sources == 4 then
-      t = sub(key, "pre")
-      check("quatre guides sur cinq : pas de noms devinés", t:find("4 guides, relus", 1, true), t)
-      break
-    end
-  end
-  check("sous le titre : quelques mots seulement", (function() ns.ShowBis("WARRIOR_FURY", "pre"); RunTimers(); local t2 = clean(ns._BisDoll().center.from._text); return t2:find("5 guides", 1, true) ~= nil and #t2 < 60 end)())
-  -- Les cases ne portent que deux noms ; la provenance entière est au survol
-  local D = ns._BisDoll()
-  local cells, lost = 0, nil
-  for _, b in pairs(D.cells) do
-    if b._shown and b.data then
-      cells = cells + 1
-      if not (type(b.from) == "string" and b.from ~= "") then lost = b.data.id end
-    end
-  end
-  check("cases : chacune garde sa provenance pour le survol (" .. cells .. " cases)", cells >= 14 and not lost, lost)
-  local withPlace = 0
-  for _, b in pairs(D.cells) do if b._shown and b.from and clean(b.from):find(" · ", 1, true) then withPlace = withPlace + 1 end end
-  check("… avec le lieu en entier : « Donjon · … »", withPlace > 3, withPlace)
-  -- Survol : la provenance entière
-  local lines, add = {}, GameTooltip.AddLine
-  GameTooltip.AddLine = function(_, t2) lines[#lines + 1] = clean(t2) end
-  local b = D.cells.head
-  b.why = false; b._scripts.OnEnter(b)
-  check("survol : le nom de l'emplacement, puis la provenance entière", lines[1] == "Tête" and lines[2] == clean(b.from), lines[2])
-  GameTooltip.AddLine = add
-end
+-- 3. (page BiS : retirée le 31/12/2026, un seul endroit — l'onglet « Liste BiS » de la page Équipement)
+ns:ShowHub("gear"); RunTimers()
 
--- 4. « Où aller d'abord » : la ligne JcJ dit le rang et ouvre les récompenses
+-- 4. Lieux des premiers choix : le lieu « JcJ » connaît le plus haut rang demandé
 do
   local b, pl = ns.BisBoard("HUNTER_BM", "pvp"), nil
   for _, x in ipairs(ns.BisPlaces(b)) do if x.kind == "JcJ" then pl = x end end
   local top = 0
   for _, e in ipairs(ns.BisHeads(b)) do top = math.max(top, ns.PvPNeedRank(e.id)) end
   check("lieu « JcJ » : le plus haut rang demandé", pl and pl.rank == top and top >= 8, pl and pl.rank)
-  ns.ShowBis("HUNTER_BM", "pvp"); RunTimers()
-  local row
-  for _, r in ipairs(ns._BisDoll().places) do if r._shown and r.place and r.place.kind == "JcJ" then row = r end end
-  check("ligne « JcJ » au centre du mannequin : rang au survol, et lien", row and clean(row.t._text) == ns.Tr("JcJ") and clean(row.tip):find("jusqu'au rang " .. top, 1, true) ~= nil and row.go, row and row.tip)
-  if row then row._scripts.OnClick(row); RunTimers(); check("clic : la page Récompenses", WFOHubFrame.page == "pvpshop") end
 end
 
 -- 5. Mon JcJ : pas de titre seul, niveau requis, étiquettes, sources

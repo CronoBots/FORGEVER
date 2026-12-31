@@ -50,7 +50,7 @@ check("sacs presque pleins : en rouge", find("cbags").titleColor and find("cbags
 check("réputations : les bonnes seulement, la plus haute d'abord", head("Réputations").count == 2 and find("crep:529") and not find("crep:59"))
 check("équipement porté", find("cgear:1") and find("cgear:1").id == 16914 and find("cgear:1").sub == "Tête")
 check("préparer pour lui, d'un clic", find("task:gear").onClick ~= nil and find("task:raid").onClick == nil)
-find("task:gear").onClick(); check("page des améliorations, pour lui", hub.page == "upgrades" and ns:PlanForKey() == MAGE)
+find("task:gear").onClick(); check("la liste BiS de sa classe (page Équipement), pour lui", hub.page == "gear" and hub.planTab == "bis" and hub.topClass == "MAGE" and ns:PlanForKey() == MAGE, tostring(hub.page) .. " " .. tostring(hub.topClass))
 ns.PlanAs(nil, "chars"); RunTimers()
 
 -- Bas niveau : expérience et repos, pas de raids ; jamais « Prêt » d'un autre joueur
@@ -74,13 +74,4 @@ check("depuis", ns.AgoText(T - 90 * 60) == "il y a 1 h" and ns.AgoText(T - 30 * 
 -- Une autre page après celle-ci : les lignes redeviennent des lignes
 ns:ShowHub("reps"); RunTimers(); ns:ShowHub("guild"); RunTimers(); ns:ShowHub("chars"); RunTimers()
 check("aucune erreur en changeant de page", errs() == 0)
--- Après la page BiS, les cartes des personnages ne gardent rien d'elle (24/12/2026 : ses cases restaient par-dessus ;
--- 30/12/2026 : c'est un mannequin, une vue à part, cachée quand on change de page)
-ns:ShowHub("bis"); RunTimers()
-do
-  local D = ns._BisDoll()
-  local was = D ~= nil and D._shown
-  ns:ShowHub("chars"); RunTimers()
-  check("page BiS quittée : son mannequin est caché, la liste revient", was and not D._shown and hub.scroll._shown, tostring(was))
-end
 print(fails == 0 and "TOUT OK" or (fails .. " échec(s)")); if fails > 0 then os.exit(1) end

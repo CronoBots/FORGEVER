@@ -9,11 +9,11 @@ local MAX, PER_KIND = 8, 3
 -- Mots qu'un joueur tape pour une page dont le nom ne les contient pas
 local PAGE_WORDS = {
   home = "accueil résumé dashboard", gear = "stuff armure ilvl", transmog = "apparence tenue mog skin", talents = "spé build arbre", trainer = "entraîneur maître sort",
-  upgrades = "bis meilleur stuff upgrade", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
+  upgrades = "meilleur stuff upgrade top gain priorité amélioration", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
   ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes donneur préparer avant carte trajet dungeon raid", reals = "réal réaux terremine pix xizzix baie-du-butin monnaie undermine real marchand", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
   pvp = "honneur champ de bataille pvp bg grade appel aux armes call to arms", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", plan = "monter métier leveling compétence 300 up pas cher", shop = "composants matériaux courses", crates = "caisse détournée commission artisan faveur marchande waylaid crate writ merchant favor réputation",
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
-  best3 = "top gain priorité amélioration", fullset = "ensemble complet set bis optimiser toucher plafond", bis = "bis best in slot meilleur équipement liste classe spé pré-raid raid jcj niveau guide", masters = "entraîneur maître rang formateur trainer", camp = "feu de camp campement camping bonus", favor = "faveur marchand merchant favor", reps = "réputation faction exalté honoré",
+  fullset = "ensemble complet set bis optimiser toucher plafond", masters = "entraîneur maître rang formateur trainer", camp = "feu de camp campement camping bonus", favor = "faveur marchand merchant favor", reps = "réputation faction exalté honoré",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
   ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",

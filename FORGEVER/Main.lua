@@ -740,8 +740,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     if ns.SkullCommand then ns.SkullCommand(rest) else ns.Print(ns.FrEn("Cette commande fait partie du module Monstres, qui est coupé (Réglages › Ce que tu utilises).", "This command belongs to the Monsters module, which is off (Settings › What you use).")) end
   elseif cmd == "repas" or cmd == "manger" or cmd == "food" then -- (ConfortRepas.lua)
     ns.FoodMenu()
-  elseif cmd == "bis" then -- (module FORGEVER_Bis)
-    ns:ShowHub("bis")
+  elseif cmd == "bis" then -- (31/12/2026 : la page BiS retirée, un seul endroit) Équipement, onglet « Liste BiS »
+    ns:ShowHub("bislist")
   elseif cmd == "rares" then -- (module FORGEVER_Rares)
     ns:ShowHub("rares")
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then

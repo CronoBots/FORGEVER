@@ -100,7 +100,7 @@ ns:ShowHub("settings:perso"); typed("transmo"); check("réglages : ailleurs dans
 panel().rows[1]._scripts.OnClick(panel().rows[1]); check("clic : ouvre la page", hub.page == "transmog")
 -- Pages réunies sous une même ligne du menu (22/12/2026) : toutes trouvées, avec leur place dans le menu
 for _, v in ipairs({ { "campement", "camp", "Métiers › À apprendre" }, { "maîtres et rangs", "masters", "Métiers › À apprendre" }, { "faveur", "favor", "Métiers › À apprendre" },
-  { "mes 3 meilleures", "best3", "Équipement › Améliorations" }, { "objets à venir", "upcoming", "Équipement › Améliorations" }, { "réputations", "reps", "Personnage › Réputations" },
+  { "ensemble complet", "fullset", "Équipement › Améliorations" }, { "objets à venir", "upcoming", "Équipement › Améliorations" }, { "réputations", "reps", "Personnage › Réputations" },
   { "aperçu 3d", "g:showcase", "Guilde › Membres" }, { "disponibilités", "g:avail", "Guilde › Prochains raids" } }) do
   ns:ShowHub("home"); typed(v[1])
   local x; for _, l in ipairs(panel().list or {}) do if not x and l.sub and l.sub:find(v[3], 1, true) == 1 then x = l end end

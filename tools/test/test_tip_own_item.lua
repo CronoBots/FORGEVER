@@ -1,4 +1,4 @@
--- Infobulle des listes (Améliorations, Classement par emplacement…) :
+-- Infobulle des listes (liste BiS de la page Équipement, classements…) :
 --  - ancrée en « ANCHOR_PRESERVE » : le jeu ne la déplace plus pour caser ses comparaisons. En « ANCHOR_NONE », les
 --    anneaux et bijoux (deux pièces portées à comparer) la faisaient disparaître ;
 --  - ta pièce portée s'affiche comme objet porté, sans comparaison avec elle-même ;
@@ -22,7 +22,7 @@ local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
 time = function(t) return t and os.time(t) or T0 end
 date = function(f, t) return os.date(f, t or T0) end
 ns:InvalidateCaches("profil")
-ns:ShowHub("upgrades"); WFOHubFrame.upView = "top"; ns:ShowHub("upgrades")
+ns:ShowHub("bislist")
 local rows = {}
 for _, r in ipairs(WFOHubFrame.rows or {}) do
   if r._shown and not r.isHead and r.data then rows[r.data.link or ("item:" .. tostring(r.data.id))] = r end
@@ -42,10 +42,13 @@ check("anneau non porté : infobulle de son lien", log.hyper[1] == "item:19325" 
 check("anneau non porté : comparaison du jeu gardée", log.hidden == 0)
 
 -- Ton anneau porté (ligne « porté », avec ton lien) : objet porté, pas de comparaison
+-- (31/12/2026 : plus de ligne « ta pièce portée » dans une liste BiS ; une ligne qui porte ton lien, d'où qu'elle vienne)
 local masonsLink = EQUIPPED[11]
-local masons = rows[masonsLink]
-check("ligne de ton anneau porté trouvée", masons ~= nil)
+local masons, keepData = julio, julio.data
+julio.data = { id = ns.GetItemID(masonsLink), link = masonsLink }
+check("une ligne avec le lien de ton anneau porté", masonsLink ~= nil)
 hover(masons)
+julio.data = keepData
 check("anneau porté : infobulle de l'objet porté (emplacement 11)", log.inv[1] == "player:11" and #log.hyper == 0)
 check("anneau porté : comparaisons masquées", log.hidden == 2)
 

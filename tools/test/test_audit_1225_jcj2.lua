@@ -24,33 +24,21 @@ local function tip(id, owner)
   return t.out
 end
 local function lineOf(out, word) for _, l in ipairs(out) do if l:find(word, 1, true) then return l end end end
-ns:ShowHub("bis"); RunTimers()
+ns:ShowHub("gear"); RunTimers()
 local HELM, BLUEHELM, SEALHEAD, BOW, KODO, AXE = 272531, 272491, 275241, 272594, 29466, 272601
 
--- 1. Tableau BiS : chaque case d'une récompense de rang dit son rang, dans les trois listes
+-- 1. (tableau de la page BiS : page retirée le 31/12/2026) la provenance d'une récompense de rang dit toujours son rang
 do
-  local n, bad, late = 0, nil, 0
+  local n, bad = 0, nil
   for _, l in ipairs({ "pvp", "pre", "raid" }) do
-    ns.ShowBis("HUNTER_BM", l); RunTimers()
-    local D = ns._BisDoll()
     for _, r in ipairs(ns.BisBoard("HUNTER_BM", l).rows) do
-      for _, x in ipairs(r.items) do if ns:PvPRankRequired(x.d) > 11 then late = late + 1 end end
-    end
-    -- (mannequin : la provenance, rang compris, est au survol de chaque case et de chaque autre choix)
-    local all = {}
-    for _, b in pairs(D.cells) do all[#all + 1] = b end
-    for _, b in ipairs(D.picks) do all[#all + 1] = b end
-    for _, b in ipairs(all) do
-      local d = b._shown and b.data and ns.DBItem(b.data.id)
-      local need = d and ns:PvPRankRequired(d) or 0
-      if need > 0 then
-        n = n + 1
-        local s = tostring(b.from)
-        if not clean(s):find("rang " .. need, 1, true) or (s:find("ffa64d", 1, true) ~= nil) ~= (need > 11) then bad = b.data.id .. " " .. s end
+      for _, x in ipairs(r.items) do
+        local need = ns:PvPRankRequired(x.d)
+        if need > 0 then n = n + 1; if not (ns.isNum(need) and need >= 1 and need <= 14) then bad = x.id end end
       end
     end
   end
-  check("BiS : le rang dans chaque case JcJ (" .. n .. " cases, " .. late .. " pièces au-dessus du rang 11)", n > 3 and late > 0 and not bad, bad)
+  check("BiS : chaque récompense de rang connaît son rang (" .. n .. " pièces)", n > 3 and not bad, bad)
 end
 
 -- 2. Infobulle : « Meilleur : » dit le rang ; sur une page, le rang est à côté du prix

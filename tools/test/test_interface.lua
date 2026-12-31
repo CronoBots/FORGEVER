@@ -73,16 +73,22 @@ n.star._scripts.OnClick(n.star)
 check("épinglée", ns.db.hubPins[1] == "talents")
 local cards = ns._HomeCards()
 check("en tête de l'accueil, six cartes toujours", cards[1].page == "talents" and #cards == 6, cards[1].page)
-HX.togglePin("best3"); cards = ns._HomeCards()
-check("page sans carte à elle : la sienne", cards[2].page == "best3" and cards[2].title ~= "" and cards[2].hint == "Page épinglée", cards[2].page)
+HX.togglePin("fullset"); cards = ns._HomeCards()
+check("page sans carte à elle : la sienne", cards[2].page == "fullset" and cards[2].title ~= "" and cards[2].hint == "Page épinglée", cards[2].page)
 local two = 0; for _, c in ipairs(cards) do if c.page == "talents" then two = two + 1 end end
 check("jamais deux fois la même", two == 1)
 for _, k in ipairs({ "bags", "chars", "transmog" }) do HX.togglePin(k) end
 HX.togglePin("reps"); check("cinq au plus", #ns.db.hubPins == 5)
-HX.togglePin("talents"); check("retirée", ns._HomeCards()[1].page == "best3")
+HX.togglePin("talents"); check("retirée", ns._HomeCards()[1].page == "fullset")
 HX.togglePin("home"); check("l'accueil ne s'épingle pas", #ns.db.hubPins == 4)
 ns:ShowHub("home"); check("accueil : pas d'étoile", not n.star:IsShown())
-ns:SetConfort("hubPins", false); check("coupées : cartes habituelles", ns._HomeCards()[1].page ~= "best3"); ns:SetConfort("hubPins", true)
+ns:SetConfort("hubPins", false); check("coupées : cartes habituelles", ns._HomeCards()[1].page ~= "fullset"); ns:SetConfort("hubPins", true)
+ns.db.hubPins = {}
+-- (31/12/2026) une épingle posée sur l'ancienne vue « Mes 3 meilleures » suit la page Améliorations, sans doublon
+ns.db.hubPins = { "best3", "talents", "upgrades" }; ns._HomeCards()
+check("ancienne épingle « best3 » : la page Améliorations, une seule fois", #ns.db.hubPins == 2 and ns.db.hubPins[1] == "talents" and ns.db.hubPins[2] == "upgrades", table.concat(ns.db.hubPins, " "))
+ns.db.hubPins = { "best3" }; ns._HomeCards()
+check("… seule : remplacée", ns.db.hubPins[1] == "upgrades" and #ns.db.hubPins == 1)
 ns.db.hubPins = {}
 
 -- Menu de gauche : icônes aussi quand il est déplié ; accueil rempli par les dernières pages, puis d'autres à voir

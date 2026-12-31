@@ -136,6 +136,12 @@ end
 ---------------------------------------------------------------------------
 local function pinList()
   if type(ns.db.hubPins) ~= "table" then ns.db.hubPins = {} end
+  -- (31/12/2026 : « Mes 3 meilleures » est devenue la page Améliorations elle-même ; une épingle posée avant suit)
+  local l, has = ns.db.hubPins, false
+  for _, k in ipairs(l) do if k == "upgrades" then has = true end end
+  for i = #l, 1, -1 do
+    if l[i] == "best3" then if has then table.remove(l, i) else l[i] = "upgrades"; has = true end end
+  end
   return ns.db.hubPins
 end
 local function entry(key) return HX.leftEntry(key) or HX.leftEntry(HX.leftKey(key)) end

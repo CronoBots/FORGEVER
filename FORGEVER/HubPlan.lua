@@ -165,7 +165,8 @@ local function row(d, pct, extra)
   local on = false
   for _, id in pairs(plan()) do if id == d.id then on = true end end
   local need = ns.LevelToGet(d)
-  local lvl = need > 1 and (ns.FrEn("niv. ", "lvl ") .. need .. " · ") or ""
+  -- (« vers niv. 55 » quand le niveau n'est qu'estimé d'après le niveau d'objet, comme partout ailleurs)
+  local lvl = need > 1 and ((ns._LevelText and ns._LevelText(d) or ns.FrEn("niv. ", "lvl ") .. need) .. " · ") or ""
   local quest = ns.QuestChain ~= nil and d.src and ns.ParseSource(d.src) == "q"
   -- (récompense JcJ : l'honneur et les marques à réunir, plus utiles que « honneur » tout court ; le rang reste s'il manque)
   local pvp = ns.PvPCostShort and ns.PvPCostShort(d, ns:PlanForKey() ~= nil and ns:PlanForKey() ~= false)
@@ -320,7 +321,8 @@ local function build()
   v.lvl = text(f, "GameFontHighlight", 12); v.lvl:SetText("Niveau"); v.lvl:SetPoint("RIGHT", v.lo, "LEFT", -8, 0)
   v.find = ns._SearchField(f, BODY_W - X, "Nom, boss, donjon ou métier…", function() return f:IsShown() end, function(q) P.q = ns.Fold(q or ""); P.raw = q or ""; resetScroll(); ns._PlanList() end)
   v.find:SetPoint("TOPLEFT", 0, -34)
-  v.who = ns._WhoBar(f, filtered); v.who:SetPoint("TOPLEFT", 0, -68); v.who.right = f
+  -- (la page entière : « Réinitialiser » arrive dans la barre du haut dès qu'une autre classe ou spé est choisie)
+  v.who = ns._WhoBar(f, function() resetScroll(); ns:ShowHub("gear") end); v.who:SetPoint("TOPLEFT", 0, -68); v.who.right = f
   v:Hide()
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   ns._EXTRA_VIEWS.gearPlan = v -- (cachée avec les autres quand la page change)

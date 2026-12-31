@@ -41,7 +41,7 @@ do
   local go = {}
   -- (la 3.15.1 : le tableau de bord de la guilde, l'onglet BiS et les donjons ouvrent leur page)
   for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o and c.openBtn.go ~= false then go[c.item.o] = (go[c.item.o] or 0) + 1 end end
-  check("3.15.1 : trois points forts, boutons Ouvrir", #f.data.cards == 3 and go["guild"] and go["bis"] and go["instances"], #f.data.cards)
+  check("3.15.1 : trois points forts, boutons Ouvrir", #f.data.cards == 3 and go["guild"] and go["gear"] and go["instances"], #f.data.cards)
   ns:ShowUpdateNotes({ notesOf("3.15.0") })
   go = {}
   -- (la 3.15.0 : Où trouver, montures et mascottes, rondes, réputations et accueil ouvrent leur page)
@@ -55,7 +55,7 @@ do
   ns:ShowUpdateNotes({ notesOf("3.13.0") })
   go = {}
   for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o and c.openBtn.go ~= false then go[c.item.o] = true end end
-  check("3.13.0 : six points forts, boutons Ouvrir", #f.data.cards == 6 and go["bis"] and go["rares"] and go["set:bagsFull"] and go["set:reviewOpen"] and go["set:useQuest"] and go["set:skullMacro"])
+  check("3.13.0 : six points forts, boutons Ouvrir", #f.data.cards == 6 and go["gear"] and go["rares"] and go["set:bagsFull"] and go["set:reviewOpen"] and go["set:useQuest"] and go["set:skullMacro"])
 end
 -- (la 3.10.0 : la tournée de quêtes, retirée depuis, n'a plus de bouton Ouvrir)
 ns:ShowUpdateNotes({ notesOf("3.10.0") })

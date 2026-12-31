@@ -40,7 +40,7 @@ local function gearSummary()
       { "Tes ensembles", #sets > 0 and table.concat(sets, "\n") or "|cff9a9a9aAucun. « Ensembles », en haut : enregistre ce que tu portes pour ta spé.|r", block = true },
       { "Plus grosses améliorations", #t > 0 and "" or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true, best = #t > 0 and t or nil },
     },
-    primary = { "Voir les BiS", function() hub.filterSlot = false; ns:ShowHub("upgrades") end },
+    primary = { "Voir les BiS", function() ns:ShowHub("bislist") end },
     secondary = { "Équiper le meilleur", function() ns:EquipBest() end },
   }
   -- Tous les enchantements qui manquent, d'un coup dans la liste de courses (25/12/2026)
@@ -69,46 +69,12 @@ PAGE_FUNCS.gear = function()
   ns._PlanDraw() -- (la moitié droite : HubPlan.lua)
 end
 
--- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Main droite", oh = "Main gauche", ranged = "Distance / relique" }
-local slotMenu -- (local : ne fuit plus dans les variables globales du jeu)
-local function openSlotMenu(anchor)
-  if not slotMenu then
-    slotMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    slotMenu:SetFrameStrata("FULLSCREEN_DIALOG")
-    pcall(slotMenu.SetBackdrop, slotMenu, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 16, edgeSize = 16,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-    slotMenu:EnableMouse(true)
-    slotMenu.items = {}
-    local entries = { { nil, "Tous" } }
-    for _, g in ipairs(ns.ITEM_GROUPS) do entries[#entries + 1] = { g.slots[1], GROUP_LABEL[g.key] or g.key } end
-    for i, e in ipairs(entries) do
-      local b = CreateFrame("Button", nil, slotMenu)
-      b:SetSize(170, 20)
-      b:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 20)
-      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints()
-      local ac = ns.Theme.accent(); pcall(b.hl.SetColorTexture, b.hl, ac[1], ac[2], ac[3], 0.18)
-      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 6, 0); b.t:SetText(e[2])
-      b:SetScript("OnClick", function()
-        hub.filterSlot = e[1]; slotMenu:Hide(); resetScroll(); ns:ShowHub("upgrades")
-      end)
-      slotMenu.items[i] = b
-    end
-    slotMenu:SetSize(186, 16 + #entries * 20)
-    closeOnClickAway(slotMenu, "WFOSlotMenu")
-  end
-  if slotMenu:IsShown() then slotMenu:Hide() return end
-  slotMenu:ClearAllPoints()
-  slotMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-  slotMenu:Show()
-end
-
--- Améliorations : les BiS par emplacement. Pour une spé, les 5 meilleurs objets de chaque emplacement (BiS 1 à 5,
--- même rang que l'infobulle), et ta pièce portée juste dessous si elle n'en fait pas partie, avec son rang.
-local BIS_N = 5
+-- Les listes BiS par emplacement (31/12/2026 : un seul endroit pour les voir, l'onglet « Liste BiS » de la page
+-- Équipement, HubPlan.lua ; la vue « Par emplacement » de la page Améliorations est retirée). Restent ici ce que cet
+-- onglet utilise : les spés qui ont une liste, la liste d'une autre classe, et la barre des classes et des spés.
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 -- Emplacement d'un objet, pour les sets simulés (variantes que les guides ne traitent pas)
 local LOC_GROUP = { INVTYPE_HEAD = "head", INVTYPE_NECK = "neck", INVTYPE_SHOULDER = "shoulder", INVTYPE_CLOAK = "back",
@@ -192,7 +158,7 @@ local function classRGB(c)
   if k and ns.isNum(k.r) then return { k.r, k.g, k.b } end
   return accent()
 end
--- Une barre par page (Améliorations, liste BiS de la page Équipement) ; after : ce qu'il faut redessiner après un clic
+-- La barre de la liste BiS de la page Équipement ; after : ce qu'il faut redessiner après un clic
 function ns._WhoBar(parent, after)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(9 * (ICON + GAP), ns.WHO_H)
@@ -280,40 +246,6 @@ function ns._WhoBar(parent, after)
   end
   return f
 end
-local whoBar
-local function whoTool(class, key)
-  if not whoBar then
-    whoBar = ns._WhoBar(hub.body, function() ns:ShowHub("upgrades") end)
-    whoBar:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
-    whoBar.right = hub.scroll -- (les spés s'arrêtent où finit la liste)
-    ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}; ns._EXTRA_VIEWS.who = whoBar; ns._WhoFrame = whoBar
-  end
-  whoBar.Fill(class, key)
-  placeList(LIST_TOP - ns.WHO_H - 8)
-end
-local function otherClassBisPage(class)
-  local keys = classBisKeys(class)
-  local key = hub.topSpec
-  local valid = false
-  for _, k in ipairs(keys) do if k == key then valid = true end end
-  if not valid then key = keys[1]; hub.topSpec = key end
-  local prof = ns.PROFILES[key] or {}
-  local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
-  hub.pageTitle:SetText("Améliorations · BiS par emplacement")
-  hub.pageSub:SetText(className(class) .. " " .. specName .. ns.FrEn(" : le choix des sources de confiance, emplacement par emplacement.", ": the picks of trusted sources, slot by slot."))
-  clearToolbar()
-  whoTool(class, key)
-  local list = {}
-  for _, g in ipairs(key and ns:OtherClassBis(key) or {}) do
-    list[#list + 1] = { header = g.label }
-    for _, x in ipairs(g.items) do
-      local d = ns.DBItem(x.id)
-      list[#list + 1] = { id = x.id, sub = (d and ns:SourceText(d) or "") .. "  ·  |cffffd100" .. x.why .. "|r",
-        right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or ns.QTEXT[4] }
-    end
-  end
-  showRows(list, "Aucune liste pour cette spé.")
-end
 -- Niveau où une pièce s'obtient : « niv. 56 » s'il est écrit (sur la pièce, ou connu pour sa quête), « vers niv. 55 » s'il
 -- est seulement estimé d'après son niveau d'objet (ns.LevelToGet)
 local function levelText(d)
@@ -322,101 +254,11 @@ local function levelText(d)
   local sure = l == d.req and l > 1 or q and l == (ns.QUEST_ITEM_LEVELS or {})[tonumber(q)]
   return sure and ns.FrEn("niv. ", "lvl ") .. l or ns.FrEn("vers niv. ", "around lvl ") .. l, l
 end
-local function bisPage()
-  local _, myClass = UnitClass("player")
-  if hub.topClass == myClass then hub.topClass = false end
-  if type(hub.topClass) == "string" then return otherClassBisPage(hub.topClass) end
-  local keys = ns:ClassProfileKeys()
-  local key = hub.topSpec
-  local valid = false
-  for _, k in ipairs(keys) do if k == key then valid = true end end
-  if not valid then key = ns:GetProfileKey(); hub.topSpec = false end
-  local prof = ns.PROFILES[key] or {}
-  local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
-  hub.pageTitle:SetText("Améliorations · BiS par emplacement")
-  -- Liste suivie : avant raid ou raid (demandé le 18/12/2026) ; elle vaut aussi pour les rangs des infobulles
-  local mode = ns:BisMode()
-  local noRaid = mode == "raid" and not ns:BisSourceRanking(key)
-  local pvpList = mode == "pvp" and ns:BisSourceRanking(key)
-  local myLvl = UnitLevel("player") or 60
-  hub.pageSub:SetText((myLvl < 60 and ns.FrEn("Objectif du niveau 60. ", "Goal for level 60. ") or "") .. (pvpList and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", d'après ForeverDB ; le grade requis est indiqué.")
-    or mode == "pvp" and ("Les meilleurs objets pour te battre contre des joueurs en " .. specName .. ", rangés par tes poids de stats ; le grade requis est indiqué.")
-    or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
-    or myLvl < 60 and ns.FrEn("Ce que tu peux porter maintenant : « Mes 3 meilleures ».", "What you can wear now: \"My top 3\".")
-    or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
-    " (les choix des guides, comme dans l'onglet BiS) ; ta pièce portée dessous si elle n'en fait pas partie.")))
-  clearToolbar()
-  ns._ToolChoice(1, "Liste", ns.GEAR_MODES, mode, function(v) resetScroll(); ns:PickGearMode(v) end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : hors raid, rangé pour te battre contre des joueurs, récompenses de grade comprises. Étoiles, gains et enchantements suivent ce choix."
-  whoTool(myClass, key)
-  -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
-  local want, slotLabel = nil, "tous"
-  if hub.filterSlot then
-    for _, g in ipairs(ns.ITEM_GROUPS) do
-      for _, sl in ipairs(g.slots) do
-        if sl == hub.filterSlot then
-          want, slotLabel = { [g.key] = true }, GROUP_LABEL[g.key] or g.key
-          if g.key == "mh" then want["2h"] = true end -- main droite : armes à une et à deux mains
-        end
-      end
-    end
-  end
-  toolButton(2, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
-  -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
-  local worn, wornBy = {}, {}
-  for _, l in pairs(ns:Equipped().links or {}) do
-    local id = ns.GetItemID(l)
-    if id then
-      worn[id] = true
-      local okG, gk = pcall(ns.RankGroupKey, ns, l)
-      if okG and gk then wornBy[gk] = wornBy[gk] or {}; table.insert(wornBy[gk], l) end
-    end
-  end
-  local wish = ns.Wishlist and ns:Wishlist() or {}
-  local list = {}
-  -- (29/12/2026 : le même ordre que l'onglet BiS, les choix des guides d'abord)
-  local ok, top, guides = pcall(ns.SlotChoices, ns, BIS_N, key)
-  if not ok or type(top) ~= "table" then top, guides = {}, false end
-  local function rankText(r, pair) return "BiS " .. r .. (pair and " (paire)" or "") end
-  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and ns.QTEXT[4] or (r <= BIS_N and ns.QTEXT[3] or { 0.62, 0.62, 0.62 })) end
-  for _, g in ipairs(top) do
-    if not want or want[g.key] then
-      list[#list + 1] = { header = g.label }
-      local shown = {}
-      for _, x in ipairs(g.items) do
-        shown[x.id] = true
-        local d = ns.DBItem(x.id)
-        local tags = {}
-        if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
-        if x.bis then tags[#tags + 1] = "|cffffd100" .. (ns:BisReason(x.id, key) or "BiS") .. "|r" end
-        if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
-        local lvlTxt, lvl = "", 0
-        if d and myLvl < 60 then lvlTxt, lvl = levelText(d) end
-        list[#list + 1] = { id = x.id,
-          sub = (lvl > myLvl and "|cff9a9a9a" .. lvlTxt .. "|r · " or "") .. (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
-          right = rankText(x.rank, x.pair), rightColor = rankColor(x.rank), right2 = string.format("score %.1f", x.score) }
-      end
-      -- Ta pièce portée hors des 5 BiS : juste dessous, avec son rang et l'écart au BiS 1
-      for _, l in ipairs(wornBy[g.key] or {}) do
-        local id = ns.GetItemID(l)
-        if id and not shown[id] then
-          local okR, r, pair, cited = pcall(ns.ChoiceRank, ns, l, key)
-          if guides and not (okR and cited) then okR, r = true, false end -- (les guides ne la citent pas : pas de rang)
-          local sc = ns:RankScore(l, key)
-          local best = g.items[1] and g.items[1].score
-          list[#list + 1] = { link = l, id = id,
-            sub = "|cff40ff40ta pièce portée|r" .. ((sc and best and best > 0) and string.format("  ·  %.0f %% du BiS 1", sc / best * 100) or ""),
-            right = (okR and r) and rankText(r, pair) or (guides and "hors guides" or "?"), rightColor = (okR and r) and rankColor(r) or nil,
-            right2 = sc and string.format("score %.1f", sc) or "" }
-        end
-      end
-    end
-  end
-  showRows(list, "Aucun objet classé pour cette spé.")
-end
-PAGE_FUNCS.upgrades = bisPage
+ns._LevelText = levelText -- (listes de la page Équipement, HubPlan.lua)
 -- Tes 3 meilleures améliorations de chaque emplacement, d'après ce qu'elles te rapportent (objets disponibles à ton niveau)
-PAGE_FUNCS.best3 = function()
-  hub.pageTitle:SetText("Mes 3 meilleures")
+-- (31/12/2026 : c'est la page Améliorations elle-même ; l'ancien nom « best3 » y mène, Hub.lua)
+PAGE_FUNCS.upgrades = function()
+  hub.pageTitle:SetText("Améliorations · Mes 3 meilleures")
   hub.pageSub:SetText("Pour chaque emplacement, les trois objets qui t'améliorent le plus, disponibles maintenant à ton niveau.")
   clearToolbar()
   local ok, res = pcall(ns.BestInGame, ns, 3)
@@ -510,8 +352,6 @@ PAGE_FUNCS.fullset = function()
   end
   showRows(list, "Rien à proposer pour l'instant.")
 end
--- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
-PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
 
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
 local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
@@ -2496,7 +2336,7 @@ local function taskGo(v, t)
     if not t.page or not ns.PageOn(t.page) then return nil end
     return function() if t.att then hub.attOpen[t.att] = true end; ns:ShowHub(t.page) end
   end
-  if t.kind == "gear" and v.class and ns.PageOn("upgrades") then return function() ns.PlanAs(v.key, "upgrades") end end
+  if t.kind == "gear" and v.class and ns.PageOn("upgrades") then return function() ns.PlanAs(v.key, "bislist") end end
 end
 local function charDetailRows(list, v, tasks)
   local I = "Interface\\Icons\\"
@@ -2632,9 +2472,9 @@ local function charMenu(key, c)
   end
   entries[#entries + 1] = { "forget", ns.FrEn("Oublier ce personnage (supprimé)…", "Forget this character (deleted)…") }
   openChoiceMenu(anchor, entries, function(v)
-    if v == "bis" then hub.topClass = c.class; hub.topSpec = nil; ns:ShowHub("upgrades")
+    if v == "bis" then hub.topClass = c.class; hub.topSpec = nil; ns:ShowHub("bislist")
     elseif v == "plan" then
-      ns.PlanAs(key, "upgrades")
+      ns.PlanAs(key, "bislist")
       ns.Notice(string.format(ns.FrEn("Tu prépares pour %s : améliorations de sa classe, sa liste de souhaits (clic droit) et l'hôtel des ventes pour lui.",
         "Planning for %s: their class upgrades, their wishlist (right-click) and the auction house for them."), ns.ShortName(key)))
     elseif v == "planme" then ns.PlanAs(nil, "chars")

@@ -42,11 +42,11 @@ check("sans l'onglet BiS : le même premier choix à chaque emplacement", (funct
   for _, g in ipairs(top) do if g.key ~= "2h" and g.key ~= "mh" and g.key ~= "oh" and at[g.key] ~= g.items[1].id then return false end end
   return true
 end)())
--- La page
-ns:ShowHub("upgrades")
+-- La page (31/12/2026 : l'onglet « Liste BiS » de la page Équipement, seul endroit où les BiS se lisent)
+ns:ShowHub("bislist")
 local hub = WFOHubFrame
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-check("sous-titre : les choix des guides, plus « même rang que l'infobulle »", clean(hub.pageSub._text):find("choix des guides", 1, true) and not clean(hub.pageSub._text):find("infobulle", 1, true), clean(hub.pageSub._text))
+check("la liste BiS est un onglet de la page Équipement", hub.page == "gear" and hub.planTab == "bis", tostring(hub.page))
 local first
 for _, r in ipairs(hub.rows or {}) do if r._shown and not r.isHead and not first then first = r end end
 check("page : la première ligne est le premier choix des guides", first and first.data.id == head[1].id and clean(first.data.right) == "BiS 1")

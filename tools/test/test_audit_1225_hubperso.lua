@@ -16,20 +16,25 @@ local function has(s, x) return tostring(s):find(x, 1, true) ~= nil end
 ---------------------------------------------------------------------------
 -- Améliorations : niveau des objets, sous le niveau 60 seulement
 ---------------------------------------------------------------------------
-local lv = 0
-for _, d in ipairs(rows()) do if d.sub and has(d.sub, "niv. ") then lv = lv + 1 end end
-check("niveau 60 : aucun niveau ajouté, sous-titre inchangé", lv == 0 and not has(sub(), "Objectif du niveau 60"), lv .. " " .. sub())
-level(12); ns:ShowHub("upgrades")
-local bad, seen = {}, 0
-for _, d in ipairs(rows()) do
-  if d.id and not d.link then
-    local need = ns.LevelToGet(ns.DBItem(d.id))
-    local n = tonumber(d.sub:match("niv%. (%d+)"))
-    if need > 12 then seen = seen + 1; if n ~= need then bad[#bad + 1] = d.id end elseif n then bad[#bad + 1] = d.id end
+-- (31/12/2026 : la vue « BiS par emplacement » est retirée ; l'onglet « Liste BiS » de la page Équipement écrit le
+-- niveau de chaque objet, à tout niveau — sauf une récompense JcJ, qui dit ce qu'elle coûte)
+local function levels()
+  local bad, seen = {}, 0
+  for _, d in ipairs(rows()) do
+    if d.id and not d.link then
+      local need = ns.LevelToGet(ns.DBItem(d.id))
+      local n = tonumber(tostring(d.sub):match("niv%. (%d+)"))
+      if n then seen = seen + 1; if n ~= need then bad[#bad + 1] = d.id end end
+    end
   end
+  return seen, #bad
 end
-check("niveau 12 : chaque objet pas encore portable dit son niveau", seen > 20 and #bad == 0, seen .. " / " .. #bad)
-check("niveau 12 : sous-titre « Objectif du niveau 60 »", has(sub(), "Objectif du niveau 60") and has(sub(), "Mes 3 meilleures"), sub())
+ns:ShowHub("bislist")
+local seen, bad = levels()
+check("niveau 60, liste BiS : le niveau écrit est celui où l'objet s'obtient", hub.page == "gear" and seen > 20 and bad == 0, seen .. " / " .. bad)
+level(12); ns:ShowHub("bislist")
+seen, bad = levels()
+check("niveau 12, liste BiS : les meilleures pièces de ces niveaux, chacune son niveau", seen > 5 and bad == 0, seen .. " / " .. bad)
 local est, sure = 0, 0
 for _, d in ipairs(rows()) do
   if d.id and d.sub and has(d.sub, "vers niv. ") then est = est + 1; if (ns.DBItem(d.id).req or 0) == ns.LevelToGet(ns.DBItem(d.id)) then sure = sure + 1 end end

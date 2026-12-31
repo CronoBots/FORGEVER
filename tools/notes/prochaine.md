@@ -35,8 +35,8 @@
 - **Une aide en panne ne gêne plus.** Après cinq erreurs de suite, elle s'arrête seule jusqu'au rechargement ; le reste continue. <!-- option: safeStop -->
 - **Le nom d'un rare n'est plus écrit deux fois.** Au survol sur la carte, son nom reste dans l'infobulle, plus au-dessus de son portrait.
 - **Les buffs des autres joueurs.** En donjon et en raid, une carte te dit quel buff utile te manque et qui peut le lancer ; un clic lui envoie un petit message. Tu coches ceux que tu veux dans « Choisir… ». <!-- option: buffAsk -->
-- **Les BiS refaits.** En haut, la classe, la spé et la liste en boutons ; les listes pour monter de niveau sont rangées dans un menu. Dessous, chaque emplacement a sa carte avec son meilleur choix. Clique sur une carte : au milieu, tous ses choix avec leur provenance, et un bouton « + » pour les mettre en souhaits.
+- **Les BiS à un seul endroit.** Page Équipement, onglet « Liste BiS » : les meilleurs choix de chaque emplacement, pour ta spé ou pour une autre classe. La page BiS et la vue « Par emplacement » d'Améliorations montraient la même chose : elles sont retirées. Améliorations s'ouvre maintenant sur « Mes 3 meilleures ».
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
-- **Menu rangé autrement.** BiS est une page d'Équipement. L'hôtel des ventes a son onglet. Ce que ton personnage accumule est dans Personnage : harmonisations, livres, montures, caisses, réaux. Dans Métiers, chaque métier a sa ligne.
+- **Menu rangé autrement.** L'hôtel des ventes a son onglet. Ce que ton personnage accumule est dans Personnage : harmonisations, livres, montures, caisses, réaux. Dans Métiers, chaque métier a sa ligne.
 - **L'insigne de ton rang JcJ près de la minicarte.** À droite de la lettre du courrier. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->

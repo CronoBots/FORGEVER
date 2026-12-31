@@ -24,13 +24,16 @@ if variant then
   local v = ns:OtherClassBis(variant)
   check("variante : set simulé rangé par emplacement", v[1] and v[1].items[1].why:find("WoWSims", 1, true), variant)
 end
-ns:ShowHub("upgrades"); RunTimers()
+ns:ShowHub("bislist"); RunTimers()
 local hub = WFOHubFrame
-hub.topClass = "MAGE"; ns:ShowHub("upgrades")
-check("page BiS : une autre classe", hub.pageSub:GetText():find("Mage", 1, true) or hub.pageSub:GetText():find("MAGE", 1, true), hub.pageSub:GetText())
-check("page BiS : ses objets et leurs sources", find(function(d) return d.id and d.sub and d.sub:find("sources", 1, true) end) ~= nil)
-hub.topClass = nil; hub.topSpec = nil; ns:ShowHub("upgrades")
-check("retour à ta classe", not hub.pageSub:GetText():find("Mage", 1, true) and find(function(d) return d.right2 and d.right2:find("score", 1, true) end) ~= nil)
+-- (31/12/2026 : la liste d'une autre classe se lit dans l'onglet « Liste BiS » de la page Équipement)
+hub.topClass = "MAGE"; ns:ShowHub("bislist")
+local who = ns._PlanFrame.who
+check("liste BiS : une autre classe", hub.page == "gear" and tostring(who.name:GetText()):upper():find("MAGE", 1, true) ~= nil, who.name:GetText())
+local mageHead = ns:OtherClassBis(who.specs[1].pick:match(":(.+)$"))[1].items[1].id
+check("liste BiS : ses objets, dans l'ordre de ses sources", find(function(d) return d.id == mageHead and tostring(d.right):find("^BiS") end) ~= nil, mageHead)
+hub.topClass = nil; hub.topSpec = nil; ns:ShowHub("bislist")
+check("retour à ta classe", not tostring(who.name:GetText()):upper():find("MAGE", 1, true) and find(function(d) return d.id == mageHead end) == nil)
 
 -- Sorts d'une autre classe
 local e = ns.TrainerEntries("PRIEST")

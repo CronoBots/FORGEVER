@@ -51,7 +51,7 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
   check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
     and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
-  check(case[1] .. " : BiS (page, calcul) là seulement avec son module", (n.BisBoard ~= nil) == not off.FORGEVER_Bis and (n.PageOn("bis") == true) == not off.FORGEVER_Bis)
+  check(case[1] .. " : BiS (calcul ; la page est retirée) là seulement avec son module", (n.BisBoard ~= nil) == not off.FORGEVER_Bis and n._BisDoll == nil)
   check(case[1] .. " : sacs (rangement, sacs pleins, « Tes objets ») là seulement avec leur module", (n.BagViewEach ~= nil) == not off.FORGEVER_Sacs
     and (n.ConfortRow("bagView") ~= nil) == not off.FORGEVER_Sacs and (n.ConfortRow("bagsFull") ~= nil) == not off.FORGEVER_Sacs
     and (n.ShowItemReview ~= nil) == not off.FORGEVER_Sacs)
