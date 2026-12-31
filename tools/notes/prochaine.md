@@ -39,3 +39,4 @@
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
 - **Menu rangé autrement.** BiS est une page d'Équipement. L'hôtel des ventes a son onglet. Ce que ton personnage accumule est dans Personnage : harmonisations, livres, montures, caisses, réaux. Dans Métiers, chaque métier a sa ligne.
+- **L'insigne de ton rang JcJ près de la minicarte.** À droite de la lettre du courrier. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
