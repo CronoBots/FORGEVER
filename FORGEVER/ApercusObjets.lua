@@ -55,7 +55,7 @@ local function specBM() return L("Maîtrise des bêtes", "Beast Mastery") end
 local function specMM() return L("Précision", "Marksmanship") end
 local function specSV() return L("Survie (distance)", "Survival (ranged)") end
 -- Le bloc de l'addon dans une infobulle d'objet (Tooltip.lua) : titre bleu, puis la spé, son score, le gain
-local TITLE = "|cff33ccffFORGEVER|r"
+local TITLE = ns.TIP_BRAND or "|cff33ccffFORGEVER|r"
 local function specLine(name, score, right, mine)
   return { (mine == false and "|cffc8c8c8" or "|cffffffff") .. name .. "|r|cff9d9d9d  " .. score .. "|r", right }
 end

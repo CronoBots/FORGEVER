@@ -276,7 +276,7 @@ local function red(t) return "|cffff4040" .. t .. "|r" end
 local function gold(t) return "|cffffd100" .. t .. "|r" end
 local function blue(t) return "|cff3fc7eb" .. t .. "|r" end
 local function soft(t) return "|cff9a9a9a" .. t .. "|r" end
-local HEAD = "|cff33ccffFORGEVER|r" -- (l'en-tête que l'addon met au-dessus de ses lignes, sous un objet)
+local HEAD = ns.TIP_BRAND or "|cff33ccffFORGEVER|r" -- (l'en-tête que l'addon met au-dessus de ses lignes, sous un objet)
 local RARE, EPIC, UNCO, WHITE_Q = "|cff0070dd", "|cffa335ee", "|cff1eff00", "|cffffffff"
 local COIN_G = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
 local COIN_S = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"

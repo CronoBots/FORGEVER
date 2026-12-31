@@ -134,7 +134,7 @@ local function BuildLines(link, short)
   local base = ns.ItemInfo(link)
   base = base and base.db
   if base and not worn and ns.ClassCanWear and ns.PlayerInfo and ns:PlayerInfo().class and not ns.ClassCanWear(base, ns:PlayerInfo().class, 60) then
-    lines[1] = { "|cff33ccffFORGEVER|r", GREY .. ns.FrEn("ta classe ne peut pas le porter", "your class cannot wear it") .. "|r" }
+    lines[1] = { ns.TIP_BRAND, GREY .. ns.FrEn("ta classe ne peut pas le porter", "your class cannot wear it") .. "|r" }
     lines.useless, lines.basics = true, 1
     if base.src ~= "" then lines.source = GREY .. ns:SourceText(base) .. "|r" end
     return lines
@@ -148,7 +148,7 @@ local function BuildLines(link, short)
   end
   local why = ns.BisReason and ns:BisReason(ns.GetItemID(link), key)
   -- (l'emplacement n'est pas répété : le jeu l'écrit déjà en haut de l'infobulle)
-  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", why and (GREY .. why .. "|r") or nil }
+  lines[#lines + 1] = { ns.TIP_BRAND, why and (GREY .. why .. "|r") or nil }
   local function specLine(k, isMine)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end
@@ -395,6 +395,8 @@ local function heldItem(tooltip)
   local okK, key = pcall(C_AuctionHouse and C_AuctionHouse.GetItemKeyFromItem or function() end, loc)
   return okN and ns.isNum(n) and n > 1 and n or 1, okK and type(key) == "table" and key.itemSuffix or nil, true
 end
+-- Le titre de notre partie d'une infobulle : le logo puis le nom (31/12/2026, « le logo forgever devant FORGEVER »)
+ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:14:14:0:0|t |cff33ccffFORGEVER|r"
 -- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
 -- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026. Le jeu écrit déjà son « Prix de
 -- vente » : celui du marchand n'est redit que s'il est le plus rentable des deux.
@@ -406,15 +408,17 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   if sell and showsPrice(tooltip) and not (price and price * (1 - ns.AHCutRate()) <= sell) then sell = nil end
   if not (sell or price) then return end
   head()
+  -- (31/12/2026, « il faut le prix unitaire… le prix de vente est pas pro ») : le prix d'une pièce d'abord, puis en
+  -- gris « ×6 : » et le total de la pile ; le nom à gauche en doré comme « Sert en », le montant aligné à droite
   local function amount(p, best)
-    return (best and "|cff40ff40" or "") .. ns.MoneyShort(p) .. (n > 1 and string.format(" (×%d : %s)", n, ns.MoneyShort(p * n)) or "") .. (best and "|r" or "")
+    local c, r = best and "|cff40ff40" or "", best and "|r" or ""
+    return c .. ns.MoneyShort(p) .. r .. (n > 1 and string.format(" |cff9a9a9a×%d :|r ", n) .. c .. ns.MoneyShort(p * n) .. r or "")
   end
   local atAH = price and price * (1 - ns.AHCutRate()) > (vendor or 0)
-  -- Écrits comme le « Prix de vente » du jeu, l'un sous l'autre (demande du 24/12/2026) : « Prix de vente aux
-  -- marchands : … », « Prix de vente à l'HV : … ». Le dernier prix vu à l'HV, rien d'autre.
-  local VENDOR, AH = ns.FrEn("Prix de vente aux marchands", "Sell price to vendors"), ns.FrEn("Prix de vente à l'HV", "Sell price at the AH")
-  local sep = ns.FrEn(" : ", ": ")
-  if sell then tooltip:AddLine(VENDOR .. sep .. amount(sell, price and not atAH), 1, 1, 1) end
+  local VENDOR, AH = ns.FrEn("Marchand", "Vendor"), ns.FrEn("Hôtel des ventes", "Auction house")
+  -- (pile : le jeu n'écrit que le total, la ligne du marchand donne donc toujours le prix d'une pièce)
+  if not sell and vendor and n > 1 then sell = vendor end
+  if sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)) end
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
   local day = ns.isNum(t) and t > 0 and date and date(ns.LANG == "en" and "%m/%d" or "%d/%m", t) or nil
@@ -425,24 +429,8 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
     local cn, ct = ns:AHCountInfo(id)
     if cn and ct and math.abs(ct - t) < 120 then stock = ns.FrEn(cn .. " en vente", cn .. " for sale") end
   end
-  tooltip:AddLine(AH .. sep .. amount(price, vendor and atAH) .. (day and (" |cff9a9a9a· " .. day .. "|r") or "")
-    .. (stock and (" |cff9a9a9a· " .. stock .. "|r") or ""), 1, 1, 1)
-  -- La ligne du jeu, juste au-dessus, prend le même nom que la nôtre : « Prix de vente aux marchands »
-  pcall(function()
-    local name = tooltip.GetName and tooltip:GetName()
-    local pre = ns.isStr(name) and rawget(_G, name .. "MoneyFrame1PrefixText")
-    local game = rawget(_G, "SELL_PRICE")
-    if type(pre) ~= "table" or not ns.isStr(game) then return end
-    local now = pre:GetText()
-    if not (ns.isStr(now) and now:find(game, 1, true) == 1) then return end
-    local before = pre:GetStringWidth()
-    pre:SetText(VENDOR .. sep)
-    local grow = pre:GetStringWidth() - before
-    local frame = rawget(_G, name .. "MoneyFrame1")
-    if ns.isNum(grow) and grow > 0 and type(frame) == "table" and tooltip.SetMinimumWidth then
-      tooltip:SetMinimumWidth(math.max(tooltip.GetMinimumWidth and tooltip:GetMinimumWidth() or 0, frame:GetWidth() + grow + 20))
-    end
-  end)
+  dbl("|cffffd100" .. AH .. "|r" .. (day and (" |cff9a9a9a· " .. day .. "|r") or "") .. (stock and (" |cff9a9a9a· " .. stock .. "|r") or ""),
+    amount(price, vendor and atAH))
 end
 
 -- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)
@@ -562,7 +550,7 @@ local function OnTooltipItem(tooltip)
     started = true
     ns.TrAdd(tooltip, " ")
     pcall(tipRule, tooltip)
-    if not (lines and #lines > 0) then ns.TrAdd(tooltip, "|cff33ccffFORGEVER|r") end
+    if not (lines and #lines > 0) then ns.TrAdd(tooltip, ns.TIP_BRAND) end
   end
   if lines and #lines > 0 then
     head()

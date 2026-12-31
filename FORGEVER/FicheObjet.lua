@@ -219,7 +219,7 @@ function ns.ItemSheetLines(id)
   local clean = {}
   for _, l in ipairs(out) do
     local a = strip(l[1])
-    if not (l[2] == nil and (a == "" or a:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "FORGEVER")) then clean[#clean + 1] = l end
+    if not (l[2] == nil and (a == "" or a:gsub("|T.-|t%s*", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "FORGEVER")) then clean[#clean + 1] = l end
   end
   -- Sur combien de victoires repose la chance de butin d'un boss (fiche seulement ; la chance de Classic est déjà dite)
   local kills = ns.ItemDropKills(id)
