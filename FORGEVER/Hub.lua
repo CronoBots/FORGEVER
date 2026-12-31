@@ -144,22 +144,30 @@ ns._SUBJECTS = { perso = {
   -- logique et le plus intuitif possible », choix « Par sujet, strict ») : chaque page dans le sujet où on la cherche.
   -- De gauche à droite : toi (personnage, équipement, listes, familier), ce que tu fais (métiers, donjons, JcJ, monde),
   -- puis ta guilde. Plus d'onglet Progression : ses pages sont chez le personnage, dans les donjons ou dans le monde.
+  -- (31/12/2026, « regarde le menu horizontal/vertical de chaque onglet », choix « les cinq points », « sans rien perdre
+  -- mais en optimisant tout ») : en haut, dans l'ordre où on joue — toi, ton équipement, où aller le chercher (donjons,
+  -- JcJ), comment le payer (métiers, HV), le monde, la guilde. À gauche, « #Titre » : un petit titre de groupe à la place
+  -- d'un trait, là où la liste est longue (Personnage, Guilde). Aucune page retirée : test_menu_cinq_points.lua.
   { "home", "Accueil", "INV_Misc_Book_09", { "home" } },
-  { "char", "Personnage", "Achievement_Character_Orc_Male", { "talents", "trainer", "cquests", "-", "reps", "achievements", "heritage", "attune", "-", "books", "collection", "crates", "reals", "-", "bags", "-", "chars" } },
-  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "enchants", "sets", "-", "upgrades", "wish", "lookup", "-", "transmog" } },
+  { "char", "Personnage", "Achievement_Character_Orc_Male", { "#Ta classe", "talents", "trainer", "cquests", "#Progression", "reps", "attune", "achievements", "heritage",
+    "#Collections", "collection", "books", "crates", "reals", "#Sacs et personnages", "bags", "chars" } },
+  -- (ce qu'on regarde le plus d'abord : ce que tu portes et ce qui l'améliore ; puis ce qui se pose dessus ; puis le reste)
+  { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "upgrades", "wish", "-", "enchants", "sets", "-", "lookup", "transmog" } },
   -- (30/12/2026, « il faut mettre bis dans équipement », « livre et monture dans personnage », « HV avoir son onglet à
   -- part », « tout ce qui est propre au personnage (réputation, caisse, monnaie, livre etc.) doit être dans personnage
-  -- (l'évolution de celui-ci) » : BiS est une page d'Équipement — il avait son onglet depuis le 24/12/2026 —, l'hôtel des
-  -- ventes a son onglet ; ce que le personnage accumule (réputations, hauts faits, harmonisations, livres, montures,
-  -- caisses, réaux) est chez lui)
+  -- (l'évolution de celui-ci) » : l'hôtel des ventes a son onglet ; ce que le personnage accumule (réputations, hauts
+  -- faits, harmonisations, livres, montures, caisses, réaux) est chez lui)
   -- (chasseur seulement : HX.forMe ; un onglet à lui depuis le 23/12/2026, « il doit être dans le menu du haut car il est grand »)
   { "pets", "Familiers", "Ability_Hunter_BeastTaming", { "pets" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "-", "find", "shop", "cost" } },
-  { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
-  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "skull", "-", "g:speed" } },
+  { "dungeons", "Donjons", "INV_Misc_Key_10", { "instances", "saves", "-", "g:speed" } },
+  -- (les traits restent : chacune des trois pages a ses sous-lignes en retrait, onze lignes en tout)
   { "pvp", "JcJ", "INV_BannerPVP_02", { "pvp", "-", "pvpshop", "-", "g:pvp" } },
-  { "world", "Monde", "INV_Misc_Map_01", { "rares" } },
-  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "g:members", "g:map", "g:me", "-", "g:events", "g:att", "g:gear", "-", "g:bank", "g:artisans", "-", "g:ach" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "craftsum", "recipes", "-", "learn", "plan", "-", "shop", "cost" } },
+  { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
+  -- (« où aller dans le monde » : les rares, les monstres à marquer et où trouver un ingrédient)
+  { "world", "Monde", "INV_Misc_Map_01", { "rares", "skull", "find" } },
+  { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "#Membres", "g:members", "g:map", "g:me", "#Raids", "g:events", "g:att", "g:gear",
+    "#Métiers et banque", "g:bank", "g:artisans", "#Classements", "g:ach" } },
 }, guild = { -- (« Guilde seulement »)
   { "home", "Accueil", "INV_Shirt_GuildTabard_01", { "g:overview" } },
   { "members", "Membres", "Achievement_Character_Orc_Male", { "g:members", "g:gear", "g:map", "g:me" } },
@@ -423,12 +431,17 @@ function ns.NavMoveFirst(guildMenu, key)
   ns.db.navOrder[side] = list
 end
 -- Pages d'un sujet qui sont allumées ; « - » : un trait, jamais en tête, à la fin ni deux de suite
+-- « - » : un trait ; « #Titre » : un petit titre de groupe (ni l'un ni l'autre n'est une page)
+function HX.isMark(k) return k == "-" or (type(k) == "string" and k:sub(1, 1) == "#") end
 function HX.pagesOf(s)
-  local out, sep, n = {}, false, 0
+  local out, sep, n, head = {}, false, 0, nil
   for _, k in ipairs(s[4]) do
     if k == "-" then sep = n > 0
+    elseif HX.isMark(k) then head, sep = k, false -- (un titre remplace le trait ; il n'est posé que si son groupe a une page)
     elseif ns.PageOn(k) and HX.forMe(k) then
-      if sep then out[#out + 1] = "-"; sep = false end
+      if head then out[#out + 1] = head; head = nil
+      elseif sep then out[#out + 1] = "-" end
+      sep = false
       out[#out + 1] = k; n = n + 1
     end
   end
@@ -3639,7 +3652,7 @@ buildNav = function(f)
   local list = HX.subjects()
   for _, s in ipairs(list) do
     for _, k in ipairs((HX.pagesOf(s))) do
-      local e = k ~= "-" and HX.leftEntry(k)
+      local e = not HX.isMark(k) and HX.leftEntry(k)
       if e then
         bar.buttons[k] = bar.buttons[k] or topButton(bar, e)
         f.navButtons[k] = bar.buttons[k]
@@ -3673,7 +3686,7 @@ function HX.openSubject(s)
   local pages, last = HX.pagesOf(s), HX.lastPage[s[1]]
   local here = hub.page ~= "settings" and HX.subjectOf(HX.curKey()) == s
   if last and not here then for _, k in ipairs(pages) do if k == last or (k == HX.HOST[last] and ns.PageOn(last)) then ns:ShowHub(last) return end end end
-  if pages[1] then ns:ShowHub(pages[1]) end
+  for _, k in ipairs(pages) do if not HX.isMark(k) then ns:ShowHub(k) return end end
 end
 HX.lastPage = {} -- sujet → sa dernière page ouverte
 -- Liste de gauche : les pages du sujet ouvert ; sous une page faite de catégories (Héritage), ses catégories, en retrait.
@@ -3704,9 +3717,24 @@ function HX.fillNav(f)
     if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); bar.seps[nSep] = l end
     l:SetVertexColor(rgb(skin().border, 0.7)); l:Show(); bar.row[#bar.row + 1] = { sep = l }
   end
+  local function addHead(title)
+    bar.heads = rawget(bar, "heads") or {}
+    local i = 1
+    while bar.heads[i] and bar.heads[i]:IsShown() do i = i + 1 end
+    local h = bar.heads[i]
+    if not h then h = text(bar, "GameFontHighlightSmall", 11, "medium"); bar.heads[i] = h end
+    ns.SetShownText(h, HX.upper(ns.Tr(title))); h:SetTextColor(rgb(skin().muted)); h:Show()
+    -- (menu replié : le titre ne tient pas, un trait fin tient sa place)
+    nSep = nSep + 1
+    local l = bar.seps[nSep]
+    if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 1); bar.seps[nSep] = l end
+    l:SetVertexColor(rgb(skin().border, 0.7)); l:Hide()
+    bar.row[#bar.row + 1] = { head = h, title = title, line = l }
+  end
   for _, k in ipairs((HX.pagesOf(s))) do
     local b = f.navButtons[k]
     if k == "-" then addSep()
+    elseif HX.isMark(k) then addHead(k:sub(2))
     elseif b then
       -- (30/12/2026, « tous les métiers en titre principal de la liste (pas de sous-titre de recette) ») Recettes : pas de
       -- ligne à elle, chaque métier est une ligne principale
@@ -3767,7 +3795,7 @@ function HX.fitTabRow(f)
   W0 = ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW() - HX.BRAND_W - 86
   for i, b in ipairs(f.tabRow) do
     local n, new = 0, false
-    for _, k in ipairs(b.subject[4]) do n = n + ((f.pageCounts or {})[k] or 0); new = new or (ns.IsNewMark(k) and ns.PageOn(k)) end
+    for _, k in ipairs(b.subject[4]) do if not HX.isMark(k) then n = n + ((f.pageCounts or {})[k] or 0); new = new or (ns.IsNewMark(k) and ns.PageOn(k)) end end
     b.badge:SetShown(n > 0)
     if n > 0 then
       b.badge.text:SetText(n > 99 and "99+" or tostring(n)); b.badge.text:SetTextColor(1, 1, 1); b.badge.box:SetColor(0.16, 0.38, 0.78)
@@ -4020,7 +4048,7 @@ function ns._FitTopNav(bar)
   local nw = HX.navW()
   -- Hauteur d'une ligne : 38 au plus, moins s'il le faut pour que tout tienne
   local nB, nS = 0, 0
-  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and 30 or 13) end end
+  for _, o in ipairs(bar.row) do if o.b then nB = nB + 1 else nS = nS + (o.head and (open or not o.line) and 30 or 13) end end
   local head = HX.navHead(bar, open)
   local ROW = math.max(18, math.min(36, math.floor((H - TOPNAV_H - head - 38 - nS) / math.max(1, nB)) - 2))
   ROW = ROW - ROW % 2 -- (paire : la pastille du compteur reste nette)
@@ -4049,8 +4077,12 @@ function ns._FitTopNav(bar)
         if not open then dot:SetPoint("CENTER", b.frame, "TOPRIGHT", 0, -2)
         elseif b.badge:IsShown() then dot:SetPoint("RIGHT", b.badge, "LEFT", -6, 0) else dot:SetPoint("RIGHT", b, "RIGHT", -12, 0) end
       end
+    elseif o.head and o.line and not open then
+      -- (titre de groupe, menu replié : son trait)
+      o.head:Hide(); o.line:ClearAllPoints(); o.line:SetSize(nw - 28, 1); o.line:SetPoint("TOPLEFT", 14, -(y + 5)); o.line:Show(); y = y + 13
     elseif o.head then
-      -- (menu replié : l'espace seul)
+      if o.line then o.line:Hide() end
+      -- (accueil, menu replié : l'espace seul)
       o.head:ClearAllPoints(); o.head:SetPoint("TOPLEFT", 18, -(y + 12)); o.head:SetWidth(nw - 30); o.head:SetWordWrap(false); o.head:SetShown(open); y = y + 30
     else
       o.sep:ClearAllPoints(); o.sep:SetSize(nw - 28, 1); o.sep:SetPoint("TOPLEFT", 14, -(y + 5)); o.sep:Show(); y = y + 13

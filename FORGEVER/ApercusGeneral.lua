@@ -45,14 +45,14 @@ end)
 P("module:perso", function()
   local function row(icon, name, pages) return { icon = I .. icon, text = name .. (pages and soft(" · " .. pages) or "") } end
   return { kind = "list", title = L("Mon personnage", "My character"), rows = {
-    row("INV_Chest_Plate06", L("Équipement", "Gear"), L("Améliorations, Transmo", "Upgrades, Transmog")),
-    row("INV_Misc_Gem_Variety_01", "BiS"),
-    row("Achievement_Character_Orc_Male", L("Personnage", "Character"), L("Talents, Sacs et banque", "Talents, Bags and bank")),
+    row("Achievement_Character_Orc_Male", L("Personnage", "Character"), L("Talents, Réputations, Sacs", "Talents, Reputations, Bags")),
+    row("INV_Chest_Plate06", L("Équipement", "Gear"), L("Améliorations, Liste BiS", "Upgrades, BiS list")),
     row("Ability_Hunter_BeastTaming", L("Familiers", "Pets"), L("chasseurs", "hunters")),
     row("INV_Misc_Key_10", L("Donjons", "Dungeons"), L("Donjons et raids", "Dungeons and raids")),
-    row("INV_BannerPVP_02", L("JcJ", "PvP")),
-    row("Trade_BlackSmithing", L("Métiers", "Professions"), L("À apprendre, Caisses", "To learn, Crates")),
-    row("Achievement_Level_60", L("Progression", "Progress"), L("Réputations, Hauts faits", "Reputations, Achievements")) },
+    row("INV_BannerPVP_02", L("JcJ", "PvP"), L("Récompenses", "Rewards")),
+    row("Trade_BlackSmithing", L("Métiers", "Professions"), L("À apprendre, Coûts", "To learn, Costs")),
+    row("INV_Misc_Coin_02", L("HV", "AH")),
+    row("INV_Misc_Map_01", L("Monde", "World"), L("Rares, Où trouver", "Rares, Where to find")) },
     caption = L("Les onglets du haut de la fenêtre ; chacun s'éteint juste en dessous.", "The tabs at the top of the window; each one can be turned off just below.") }
 end)
 -- Hub.lua, onglet « Guilde » de ns._SUBJECTS.perso : ses pages, avec leurs icônes

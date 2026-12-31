@@ -121,7 +121,7 @@ function ns.PageShots()
   signs, same, ns.db.pageShotsSame = {}, 0, {}
   for _, e in ipairs({ "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
   for _, s in ipairs(HX.subjects()) do
-    for _, k in ipairs((HX.pagesOf(s))) do if k ~= "-" then add(#todo + 1, k) end end
+    for _, k in ipairs((HX.pagesOf(s))) do if not HX.isMark(k) then add(#todo + 1, k) end end
   end
   add(#todo + 1, "settings")
   nextPage()

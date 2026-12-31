@@ -105,7 +105,9 @@ for _, o in ipairs(hub.topNav.row) do if o.b then nl = nl + 1; twice = twice or 
 check("dix lignes au plus après le personnage, aucune deux fois", nl >= 9 and nl <= 11 and not twice, lines())
 seenK = hub.topNav.row[3].b; seenK._scripts.OnClick(seenK, "LeftButton"); check("un clic ouvre la page", hub.page == "bags", hub.page)
 local headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
-check("ailleurs : plus de titres", headsUp == 0)
+check("ailleurs (Sacs, chez le personnage) : seulement les titres de ses groupes", headsUp == 4, headsUp)
+ns:ShowHub("gear"); headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
+check("un onglet sans groupes titrés : plus de titres", headsUp == 0, headsUp)
 ns:SetConfort("hubRecent", false); ns:ShowHub("home"); check("coupé : ton personnage seul", lines() == "home", lines()); ns:SetConfort("hubRecent", true)
 
 -- Pages vides : un bouton mène plus loin
