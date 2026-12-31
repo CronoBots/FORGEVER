@@ -148,6 +148,28 @@ check(ns._FlecheChemin.pieces() == nil, "en pause : pas de tracé")
 S._bar().links.resume:GetScript("OnClick")()
 wx, wy = way()
 check(not S.paused() and wx == 50 and wy == 30, "reprendre : le repère revient")
+-- 8 bis) Le trajet en pause : retirer, effacer, choisir, passer au suivant
+do
+  local function pause() A.refresh(true); local f = A.get(); f:GetScript("OnMouseUp")(f, "RightButton") end
+  local function start()
+    S.clear(); ns.GoTo(1411, 50, 30, "A"); SHIFT = true; ns.GoTo(1411, 60, 40, "B"); ns.GoTo(1411, 70, 50, "C"); SHIFT = false
+    pause()
+  end
+  start()
+  check(S.paused() and WAY == nil and S.remove(1) and S.paused() and WAY == nil and names() == "B,C", "en pause : retirer le premier ne rallume pas la flèche", names())
+  S.remove(2)
+  local x, y = way()
+  check(not S.paused() and names() == "B" and x == 60 and y == 40, "en pause : à un seul arrêt, son repère revient", tostring(x))
+  start(); CLEARED = false; S.clear()
+  check(S.count() == 0 and not S.paused() and not CLEARED, "en pause : effacer ne touche pas au repère du jeu")
+  start(); S.first(3); x, y = way()
+  check(not S.paused() and names() == "C,A,B" and x == 70 and y == 50, "en pause : choisir un arrêt relance vers lui", names())
+  start(); S.next(); x, y = way()
+  check(not S.paused() and names() == "B,C" and x == 60 and y == 40, "en pause : au suivant, la flèche repart", names())
+  start(); SHIFT = true; ns.GoTo(1411, 20, 20, "D"); SHIFT = false; x, y = way()
+  check(not S.paused() and names() == "A,B,C,D" and x == 50 and y == 30, "en pause : un arrêt ajouté relance le trajet depuis le premier", names())
+  S.clear(); ns.GoTo(1411, 50, 30, "A"); SHIFT = true; ns.GoTo(1411, 60, 40, "B"); SHIFT = false
+end
 -- 9) Ordre le plus court : au plus proche d'abord, croisements défaits
 local o = S.order({ n = 0, w = 0 }, { { n = 10, w = 0, k = "a" }, { n = 1, w = 0, k = "b" }, { n = 5, w = 0, k = "c" } })
 check(o[1].k == "b" and o[2].k == "c" and o[3].k == "a", "le plus proche d'abord")

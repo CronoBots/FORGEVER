@@ -237,6 +237,25 @@ do
     check("tout ramassé : la lettre repart", vis == false)
     vis = nil; ns._MailIconSync()
     check("… et n'est plus touchée ensuite", vis == nil)
+    -- (chaque évènement, seul, aucune minuterie en attente : la lettre suit)
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_PENDING_MAIL", "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }) do
+      r.mail = {}; for _ = 1, 5 do RunTimers() end; ns._MailIconSync(); for _ = 1, 5 do RunTimers() end
+      local gn = GetInboxNumItems
+      GetInboxNumItems = function() return nil end -- (boîte pas relue : seul l'évènement compte)
+      r.mail = { [2589] = 4 }; vis = nil
+      FireEvent(e); RunTimers()
+      GetInboxNumItems = gn
+      check("évènement seul : " .. e .. " remontre la lettre", vis == true, tostring(vis))
+      r.mail = {}
+    end
+    ns._MailIconSync(); vis = nil
+    -- (le réglage du dessus coupé puis rallumé : tout de suite)
+    r.mail = { [2589] = 4 }; ns._MailIconSync(); vis = nil
+    ns:SetConfort("mailIconSales", false)
+    check("« Tes ventes sur la lettre » coupé : la lettre gardée s'en va aussitôt", vis == false)
+    vis = nil; ns:SetConfort("mailIconSales", true)
+    check("… rallumé : elle revient aussitôt", vis == true)
+    r.mail = {}; ns._MailIconSync(); vis = nil
     r.mail = { [2589] = 4 }; unread = true; ns._MailIconSync()
     check("courrier non lu : le jeu s'en occupe", vis == nil)
     -- (30/12/2026, capture : boîte pleine de marques, pas de lettre sur la minicarte carrée) la lettre passe devant la carte

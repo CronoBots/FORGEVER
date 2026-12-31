@@ -171,8 +171,8 @@ local function canInvite()
 end
 local function join(e)
   local P = C_PartyInfo or {}
-  if e.solo then if canInvite() then ask(P.InviteUnit, e.leader); ns.Notice(ns.FrEn("Invitation envoyée à " .. e.leader .. ".", "Invitation sent to " .. e.leader .. ".")) end
-  else ask(P.RequestInviteFromUnit, e.leader); ns.Notice(ns.FrEn("Demande envoyée à " .. e.leader .. ".", "Request sent to " .. e.leader .. ".")) end
+  if e.solo then if canInvite() then ask(P.InviteUnit, e.leader); ns.Notice(ns.FrEn("Invitation envoyée à " .. e.leader .. ".", "Invitation sent to " .. e.leader .. "."), true) end
+  else ask(P.RequestInviteFromUnit, e.leader); ns.Notice(ns.FrEn("Demande envoyée à " .. e.leader .. ".", "Request sent to " .. e.leader .. "."), true) end
 end
 
 ---------------------------------------------------------------------------

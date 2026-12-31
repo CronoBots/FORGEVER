@@ -407,6 +407,16 @@ do
     local seen
     for _, x in ipairs(ns.BagLowChoices()) do if x.key == key then seen = x end end
     check("… et reste dans la liste, décochée", seen and seen.on == false)
+    do
+      local real = ns.MailMarks
+      ns.MailMarks = function() return { [20560] = 3, [424242] = 1 } end
+      local got = {}
+      for _, x in ipairs(ns.BagLowChoices()) do got[x.key] = (got[x.key] or 0) + 1 end
+      ns.MailMarks = function() error("boîte illisible") end
+      local okM = pcall(ns.BagLowChoices)
+      ns.MailMarks = real
+      check("marque seulement dans la boîte aux lettres : dans la liste, une fois", got.i20560 == 1 and got.i424242 == 1 and okM, tostring(got.i20560) .. " " .. tostring(got.i424242))
+    end
     ns.BagLowToggle(key); ns._BagViewLayout(); G = ns._BagViewGroups
     check("recochée : de retour en bas", low() == "12 3 5 37 9000" and #G.marks == nMarks, low())
     combat = true; c = cellOf("37"); c:GetScript("OnClick")(c, "RightButton")

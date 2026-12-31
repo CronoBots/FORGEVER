@@ -476,7 +476,7 @@ local HELP = {
   "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
   "|cffffd100/wfo chercher|r : meilleurs objets à aller chercher en jeu, emplacement par emplacement",
-  "|cffffd100/wfo bis|r : ouvrir l'onglet BiS",
+  "|cffffd100/wfo bis|r : la liste BiS (page Équipement)",
   "|cffffd100/wfo vendre|r : objets des sacs inutiles pour toutes tes spés",
   "|cffffd100/wfo options|r : options (flèches dans les sacs, fiche perso, quêtes, alertes…)",
   "|cffffd100/wfo zone|r : améliorations à obtenir dans la zone actuelle",
@@ -527,7 +527,7 @@ local HELP_EN = {
   "|cffffd100/wfo link 13404|r (or [item]): Wowhead and JudgeHype links to copy",
   "|cffffd100/wfo tooltip|r: turn the score in tooltips on / off",
   "|cffffd100/wfo find|r: best items to go get in game, slot by slot",
-  "|cffffd100/wfo bis|r: open the BiS tab",
+  "|cffffd100/wfo bis|r: the BiS list (Gear page)",
   "|cffffd100/wfo sell|r: bag items useless for all your specs",
   "|cffffd100/wfo options|r: options (bag arrows, character sheet, quests, alerts…)",
   "|cffffd100/wfo zone|r: upgrades to get in the current zone",
@@ -702,6 +702,10 @@ local function printGameAPI(r)
   end
 end
 
+local ALONE = {}
+for w in ("hv ah guilde guild courses liste shopping list jets rolls repas manger food bis rares reaux réaux reals livres books partage donjon raid "
+  .. "sacs banque bags talents talent souhaits wish discord page tri objets items place room notes metiers métiers maitre maître trainer "
+  .. "reputation réputation rep progression guide avenir zone recettes harmonisations acces accès attune options config"):gmatch("%S+") do ALONE[w] = true end
 SLASH_WFOPTIMIZER1 = "/wfo"
 SLASH_WFOPTIMIZER2 = "/optimiseur"
 SLASH_WFOPTIMIZER3 = "/forgever"
@@ -711,6 +715,12 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   cmd = (cmd or ""):lower()
   cmd = CMD_EN[cmd] or cmd
 
+  -- Commande qui n'attend rien, suivie d'autres mots : ce sont des mots à chercher (« /wfo liste bis », « /wfo raid molten
+  -- core »). Rien de trouvé : la commande, comme avant.
+  if rest ~= "" and ALONE[cmd] and ns.SearchFor and ns.FindAnything then
+    local ok, l = pcall(ns.FindAnything, ns, msg)
+    if ok and type(l) == "table" and #l > 0 and ns:SearchFor(msg) then return end
+  end
   if cmd == "" then
     -- (dans un donjon, si l'option est allumée : la fiche de ce donjon, DungeonWindow.lua)
     if not (ns.OpenHereDungeon and ns.OpenHereDungeon()) then ns:ToggleHub() end
@@ -789,7 +799,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local list = ns:GuildErrorReports()
     for i = 1, math.min(10, #list) do
       local r = list[i]
-      ns.Print(string.format("|cffff8080%s|r %s · v%s · %s%s", date("%d/%m %H:%M", r.t or 0), ns.ShortName and ns.ShortName(r.who) or r.who, r.v or "?",
+      ns.Print(string.format("|cffff8080%s|r %s · v%s · %s%s", ns.Date("%d/%m %H:%M", r.t or 0), ns.ShortName and ns.ShortName(r.who) or r.who, r.v or "?",
         r.msg, (r.n or 1) > 1 and (" (" .. r.n .. "×)") or ""))
       if r.where and r.where ~= "" then ns.Print("   |cff9d9d9d" .. r.where .. "|r") end -- (fichier et ligne, ou valeurs du jeu touchées)
     end
@@ -893,7 +903,9 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       if q ~= "" and ns.Fold(x.name) == q then hit = x.key break end -- (le nom exact d'abord)
       if q ~= "" and not hit and (ns.Fold(x.name):find(q, 1, true) or ns.Fold(ns.Tr(x.name)):find(q, 1, true)) then hit = x.key end
     end
-    if hit then ns:WearGearSet(hit) else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end
+    if hit then ns:WearGearSet(hit)
+    elseif rest:find("%s") and ns.SearchFor and ns:SearchFor(msg) then return -- (« set de raid » : des mots à chercher)
+    else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end
   elseif cmd == "minimap" then
     -- « /wfo minimap » : le bouton FORGEVER (un seul depuis le 19/12/2026)
     ns.opts.minimap = not ns.opts.minimap
@@ -949,7 +961,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:QueryGuildTradeSkills()
   elseif cmd == "lien" or cmd == "link" then
     local id = tonumber(rest) or (rest and ns.GetItemID(rest))
-    if id then ns:ShowItemLinks(id) else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
+    if id then ns:ShowItemLinks(id) elseif rest ~= "" and ns.SearchFor and ns:SearchFor(msg) then return else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
   elseif cmd == "harvest" or cmd == "recolte" then
     -- Relevé des noms du client dans sa langue (zones, cartes, classes, races) : lancé une fois avec le jeu en
     -- français et une fois en anglais, il sert à compléter la traduction (rangé dans la sauvegarde, par langue)

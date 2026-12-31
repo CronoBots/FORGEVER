@@ -30,7 +30,7 @@ ns.ConfortDefine("infobulles", "Objets", {
 ns.ConfortDefine("infobulles", "Dans le monde", {
   { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = false, ofa = "nodeSkillTip", ofaDef = true },
   { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
-  { key = "mailIconSales", label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme, et les objets qui t'attendent à la boîte.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
+  { key = "mailIconSales", changed = function() if ns._MailIconSync then ns._MailIconSync() end end, label = "Tes ventes sur la lettre de la minicarte", desc = "Au survol de la lettre du jeu : tes ventes en route, leur montant et la somme, et les objets qui t'attendent à la boîte.", def = true }, -- (allumé pour tous : « les infos sur la lettre doivent être on pour tout le monde », 29/12/2026)
   { key = "mailIconKeep", parent = "mailIconSales", label = "Garder la lettre tant qu'il reste du courrier", desc = "Courrier lu mais pas ramassé : la lettre reste, avec ce qu'il y a dedans.", def = true, changed = function() if ns._MailIconSync then ns._MailIconSync() end end },
 })
 -- Lettre du jeu près de la minicarte (29/12/2026, « j'aimerais que la somme et les ventes soient affichées sur la lettre

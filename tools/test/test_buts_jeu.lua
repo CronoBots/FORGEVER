@@ -116,6 +116,23 @@ check("le jeu répond qu'il ne l'a pas : pas de relecture en boucle", REFRESH ==
 G.changed(); G.steps(goal(720))
 C_Item.GetItemInfo = realInfo
 G.remove("item", 720)
+-- Chaque évènement de la liste, seul : il relit les objectifs
+for _, e in ipairs({ { "PLAYER_EQUIPMENT_CHANGED", 5 }, { "QUEST_ACCEPTED", 12 }, { "QUEST_TURNED_IN", 12 }, { "QUEST_REMOVED", 12 }, { "UPDATE_FACTION" }, { "ZONE_CHANGED_NEW_AREA" },
+  { "PLAYER_ENTERING_WORLD" }, { "USER_WAYPOINT_UPDATED" } }) do
+  RunTimers(); REFRESH = 0; DRAWS = 0
+  FireEvent(e[1], e[2]); RunTimers()
+  check("évènement seul : " .. e[1], REFRESH >= 1 or DRAWS >= 1, REFRESH)
+end
+do
+  local info = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) if id == 721 then return nil end return info(id) end
+  G.add("item", 721); RunTimers(); G.steps(goal(721))
+  C_Item.GetItemInfo = info
+  REFRESH = 0
+  FireEvent("GET_ITEM_INFO_RECEIVED", 721, true); RunTimers()
+  check("nom attendu enfin reçu : relu", REFRESH >= 1, REFRESH)
+  G.remove("item", 721)
+end
 -- Le combat commence entre l'évènement et la relecture
 REFRESH = 0
 FireEvent("BAG_UPDATE_DELAYED")

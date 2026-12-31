@@ -149,6 +149,14 @@ local right = k4 > 0
 for i = 1, k4 do if not (out4[i * 3 - 2] > 8 and near(out4[i * 3 - 1], 0)) then right = false end end
 check(right, "minicarte qui tourne : le chemin tourne avec toi", k4)
 
+-- (le nord seul ne voit pas une rotation en miroir) l'est est derrière toi, l'ouest devant
+local oE, kE = M.points({ { c = 1, pts = { 0, 0, 0, -500 } } }, 1, 0, 0, 100, 70, math.pi / 2, false)
+local oW, kW = M.points({ { c = 1, pts = { 0, 0, 0, 500 } } }, 1, 0, 0, 100, 70, math.pi / 2, false)
+local behind, ahead = kE > 0, kW > 0
+for i = 1, kE do if not (oE[i * 3 - 1] < -8 and near(oE[i * 3 - 2], 0)) then behind = false end end
+for i = 1, kW do if not (oW[i * 3 - 1] > 8 and near(oW[i * 3 - 2], 0)) then ahead = false end end
+check(behind and ahead, "minicarte qui tourne : l'est derrière, l'ouest devant")
+
 -- 5) Minicarte carrée : les coins montrent plus loin que la ronde
 local diag = { { c = 1, pts = { 0, 0, 500, -500 } } } -- (vers le nord-est)
 local _, round = M.points(diag, 1, 0, 0, 100, 70, 0, false)
@@ -260,6 +268,37 @@ for _, q in ipairs(sqr) do if math.max(math.abs(q[1]), math.abs(q[2])) >= 66 the
 check(rnd < 66 and farthest(sqr) > rnd + 5 and inside, "en jeu, minicarte carrée : le chemin va dans le coin sans sortir du cadre", rnd .. " puis " .. farthest(sqr))
 SHAPE = nil
 go(1411, 50, 30); draw()
+-- Tout ce qui change le dessin le refait, par la minuterie seule (sans rien appeler d'autre)
+do
+  local function lit() local c = 0 for _, d in ipairs(M.dots) do if d.core:IsShown() or d.shade:IsShown() then c = c + 1 end end return c end
+  local sets = 0
+  for _, d in ipairs(M.dots) do local o = d.core.SetPoint; d.core.SetPoint = function(...) sets = sets + 1; return o(...) end end
+  local function after(label, f)
+    M.step(); NOW = NOW + 0.1; M.step(); sets = 0
+    f(); NOW = NOW + 0.1; M.step()
+    check(sets > 0, "redessiné : " .. label, sets)
+  end
+  after("zoom", function() RADIUS = 120 end); RADIUS = 200
+  after("tu avances vers le nord", function() N = N + 5 end)
+  after("tu avances vers l'est", function() W = W - 5 end)
+  ROTATE = "1"
+  after("tu tournes", function() FACING = 1 end); FACING, ROTATE = 0, "0"
+  after("minicarte carrée", function() SHAPE = "SQUARE" end); SHAPE = nil
+  local acc = ns.Theme.accent
+  after("autre couleur de thème", function() ns.Theme.accent = function() return { 0.1, 0.2, 0.3 } end end)
+  ns.Theme.accent = acc
+  -- Plus de points hier qu'aujourd'hui : ceux en trop s'éteignent tous
+  standAt(1411, 50, 50); go(1411, 50, 30); draw()
+  local most = lit()
+  standAt(1411, 50, 31); NOW = NOW + 1; M.step(); ns.Chemins.finish(); NOW = NOW + 1; M.step()
+  check(M.shown() < most and lit() == M.shown(), "près de l'arrivée : aucun point en trop ne reste allumé", lit() .. " pour " .. M.shown())
+  -- Le trajet change sans que tu bouges : relu dans la demi-seconde
+  standAt(1411, 50, 50); go(1411, 50, 30); draw(); sets = 0
+  go(1411, 80, 50); NOW = NOW + 0.6; M.step(); ns.Chemins.finish(); NOW = NOW + 0.6; M.step()
+  check(sets > 0, "nouvelle destination, immobile : redessiné", sets)
+  for _, d in ipairs(M.dots) do d.core.SetPoint = nil end
+  go(1411, 50, 30); draw()
+end
 -- Sans destination : la minuterie ne touche plus aucun point
 TRACK = nil; WAY = nil; A.forget(); A.refresh(true); draw()
 local hides = 0

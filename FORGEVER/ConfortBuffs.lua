@@ -385,7 +385,7 @@ local function readAuras()
     -- manque (18/12/2026 : « buff manquant » alors qu'il était là)
     local secret = issecretvalue and (issecretvalue(a.name) or issecretvalue(a.expirationTime) or issecretvalue(a.duration))
     local n = not secret and str(a.name)
-    if n then map[n] = { exp = num(a.expirationTime), dur = num(a.duration) } else blind = true end
+    if n then map[n] = { exp = num(a.expirationTime), dur = num(a.duration), by = str(a.sourceUnit) and ns.SafeGUID(a.sourceUnit) or nil } else blind = true end
     -- Numéro du sort encore lisible : le buff est reconnu même nom caché
     local sid = a.spellId
     if not (issecretvalue and issecretvalue(sid)) and num(sid) then map["#" .. sid] = map["#" .. sid] or { exp = n and num(a.expirationTime) or nil } end
@@ -504,51 +504,44 @@ local busy = {} -- [clé] = jusqu'à quand : on vient de cliquer, le buff arrive
 local pins = nil -- en combat : [place] = clé du buff dont le bouton est resté prêt ; sa carte garde cette place
 local active, pending, turn, testUntil, ticker = false, false, 0, 0, nil
 local check, sync
+local auraMoved = false -- tes buffs ont changé depuis la dernière fois que leurs noms étaient lisibles
 
 local function clock(s) return s >= 60 and string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60)) or tostring(math.ceil(s)) end
--- Buffs des autres : qui, dans ton groupe, peut lancer quoi. [classe] = { unit, first (prénom), full (pour lui écrire) } :
--- un joueur connecté de cette classe, de préférence vivant et à portée de vue. Jamais toi.
-local function askGiver(class, count)
+-- Buffs des autres : qui, dans ton groupe, peut lancer quoi. Un joueur : { unit, first (prénom), full (pour lui écrire),
+-- score } ; connecté, de préférence vivant et à portée de vue. Jamais toi.
+-- (réponse du jeu, ou rien s'il la cache : en instance, une valeur secrète testée par un addon lève une erreur, et plus
+-- aucune carte, même les tiennes, ne se mettait à jour)
+local function told(f, ...)
+  if not f then return nil end
+  local ok, v = pcall(f, ...)
+  if not ok or (issecretvalue and issecretvalue(v)) then return nil end
+  return v
+end
+-- Le groupe lu une seule fois : [classe] = joueurs, le mieux placé d'abord ; need : les classes qui intéressent
+local function givers(need)
   local n, unit = 0, nil
   if IsInRaid and IsInRaid() then n, unit = 40, "raid" elseif IsInGroup and IsInGroup() then n, unit = 4, "party" end
-  local best, bestScore, total = nil, -1, 0
+  local by = {}
   for i = 1, n do
     local u = unit .. i
     local okC, _, cl = pcall(UnitClass, u)
-    if okC and str(cl) == class and not (UnitIsUnit and UnitIsUnit(u, "player")) and not (UnitIsConnected and UnitIsConnected(u) == false) then
+    cl = okC and str(cl)
+    if cl and need[cl] and not ns.IsMe(u) and told(UnitIsUnit, u, "player") ~= true and told(UnitIsConnected, u) ~= false then
       local okN, first, last = pcall(UnitName, u)
       if okN and str(first) then
-        total = total + 1
-        local score = ((UnitIsDeadOrGhost and UnitIsDeadOrGhost(u)) and 0 or 2) + ((UnitIsVisible and UnitIsVisible(u) == false) and 0 or 1)
-        if score > bestScore then best, bestScore = { unit = u, first = first, full = str(last) and (first .. " " .. last) or first }, score end
+        local score = (told(UnitIsDeadOrGhost, u) and 0 or 2) + (told(UnitIsVisible, u) == false and 0 or 1)
+        by[cl] = by[cl] or {}
+        table.insert(by[cl], { unit = u, i = i, first = first, full = str(last) and (first .. " " .. last) or first, score = score })
       end
     end
   end
-  if count then return total end
-  return best
+  for _, l in pairs(by) do table.sort(l, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.i < b.i end) end
+  return by
 end
--- Ceux à surveiller maintenant : réglage allumé, coché, pour ce lieu et cette spé, et quelqu'un pour le lancer.
--- Bénédictions : un paladin n'en pose qu'une sur toi ; avec deux paladins, deux sont attendues. La préférée passe d'abord.
-local function askWanted(place, tree, warnOf)
-  local out = {}
-  if not ns:ConfortOn("buffAsk") then return out end
-  local c = ns.ConfortChar()
-  local bless = {}
-  for _, e in ipairs(askEntries()) do
-    if warnOf(e) and fits(e.key, place, tree) then
-      local who = askGiver(e.ask)
-      if who then
-        e.who = who
-        if e.bless then bless[#bless + 1] = e else out[#out + 1] = e end
-      end
-    end
-  end
-  if #bless > 0 then
-    local first = c.buffAskFirst
-    table.sort(bless, function(a, b) if (a.key == first) ~= (b.key == first) then return a.key == first end return a.ids[1] < b.ids[1] end)
-    out.bless, out.paladins = bless, askGiver("PALADIN", true)
-  end
-  return out
+local function askGiver(class, count) -- (tests)
+  local l = givers({ [class] = true })[class] or {}
+  if count then return #l end
+  return l[1]
 end
 local askSent = {} -- [clé] = { à qui, quand } : pas deux fois de suite au même joueur
 -- Clic sur la carte : un petit message privé au joueur qui peut le lancer. Jamais sans ton clic.
@@ -558,7 +551,7 @@ local function askFor(card)
   if not who then return false end
   if ns.Restricted and ns.Restricted() then ns.Notice("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
   local l = askSent[e.key]
-  if l and l.to == who.full and now() - l.t < 60 then ns.Notice(ns.FrEn("Déjà demandé à " .. who.first .. " : laisse-lui un instant.", "Already asked " .. who.first .. ": give them a moment.")) return false end
+  if l and l.to == who.full and now() - l.t < 60 then ns.Notice(ns.FrEn("Déjà demandé à " .. who.first .. " : laisse-lui un instant.", "Already asked " .. who.first .. ": give them a moment."), true) return false end
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   local name = spellName(e.ids[1])
   if not (send and name) then return false end
@@ -566,15 +559,59 @@ local function askFor(card)
   if not ok then return false end
   askSent[e.key] = { to = who.full, t = now() }
   busy[e.key] = now() + 45 -- (le temps qu'il le lance : la carte se range, et revient s'il manque toujours)
-  ns.Notice(ns.FrEn("Demandé à " .. who.first .. " : " .. name, "Asked " .. who.first .. ": " .. name))
+  ns.Notice(ns.FrEn("Demandé à " .. who.first .. " : " .. name, "Asked " .. who.first .. ": " .. name), true)
   check()
   return true
+end
+-- Ce qu'il faut demander maintenant : { { e = buff (e.who : à qui), left = 0, ask = true }, … }. missing(e) : true il
+-- manque, false il est là, nil on ne sait pas ou on vient de le demander. Le groupe n'est lu que si un buff manque.
+-- Bénédictions : un paladin n'en pose qu'une sur toi ; avec deux paladins, deux sont attendues, chacune demandée à un
+-- paladin différent. La préférée passe d'abord. Celle qu'on vient de demander occupe déjà son paladin.
+local function askDue(place, tree, warnOf, missing, from)
+  local out = {}
+  if not ns:ConfortOn("buffAsk") or not ((IsInRaid and IsInRaid()) or (IsInGroup and IsInGroup())) then return out end
+  local lack, bless, need = {}, {}, {}
+  local have, waiting = {}, {}
+  for _, e in ipairs(askEntries()) do
+    if warnOf(e) and fits(e.key, place, tree) then
+      if e.bless then
+        bless[#bless + 1] = e
+        if (busy[e.key] or 0) > now() then waiting[#waiting + 1] = e; missing(e)
+        else
+          local m = missing(e)
+          if m == false then have[#have + 1] = e elseif m then lack[#lack + 1] = e; need[e.ask] = true end
+        end
+      elseif missing(e) then out[#out + 1] = { e = e, left = 0, ask = true }; need[e.ask] = true end
+    end
+  end
+  if next(need) == nil then return out end
+  local by = givers(need)
+  for i = #out, 1, -1 do
+    local e = out[i].e
+    e.who = by[e.ask] and by[e.ask][1]
+    if not e.who then table.remove(out, i) end
+  end
+  if #lack > 0 then
+    local first = ns.ConfortChar().buffAskFirst
+    table.sort(lack, function(a, b) if (a.key == first) ~= (b.key == first) then return a.key == first end return a.ids[1] < b.ids[1] end)
+    -- (libres : ni celui à qui on vient d'écrire, ni celui qui a déjà posé la sienne quand le jeu dit qui)
+    local taken, free, all = {}, {}, by.PALADIN or {}
+    for _, e in ipairs(waiting) do if askSent[e.key] then taken[askSent[e.key].to] = true end end
+    for _, e in ipairs(have) do local g = from(e); if g then for _, w in ipairs(all) do if ns.SafeGUID(w.unit) == g then taken[w.full] = true end end end end
+    for _, w in ipairs(all) do if not taken[w.full] then free[#free + 1] = w end end
+    local left = math.min(#all, #bless) - #have - #waiting
+    for i = 1, math.min(left, #lack, #free) do
+      lack[i].who = free[i]
+      out[#out + 1] = { e = lack[i], left = 0, ask = true }
+    end
+  end
+  return out
 end
 ns._BuffAsk = { giver = askGiver, send = askFor, sent = askSent } -- (tests)
 local function paint(c)
   if c.e and c.e.ask then
     local who = c.e.who and c.e.who.first or "?"
-    c.sub:SetText(ns.FrEn("Clic : demander à " .. who, "Click: ask " .. who)); c.time:SetText("?"); c.bar:Hide()
+    ns.SetShownText(c.sub, ns.FrEn("Clic : demander à " .. who, "Click: ask " .. who)); c.time:SetText("?"); c.bar:Hide()
     return
   end
   local left = c.exp and c.exp - now() or 0
@@ -740,7 +777,7 @@ function check()
   local due, nextIn = {}, nil
   if active and not quiet() then
     local map, blind = readAuras()
-    if not blind then lookupWorks, lookupLies = false, false
+    if not blind then lookupWorks, lookupLies, auraMoved = false, false, false
     elseif not lookupWorks then
       for _, e in ipairs(entries()) do
         if e.cast and not e.track then
@@ -784,25 +821,22 @@ function check()
     end
     -- Buffs des autres joueurs : seulement en groupe, et seulement ceux qui manquent
     do
-      local want = askWanted(place, tree, warnOf)
       local function missing(e)
         local wait = busy[e.key] and busy[e.key] - now() or 0
         if wait > 0 then nextIn = math.min(nextIn or math.huge, wait) return nil end
         local left = remaining(e, map, blind)
         if left then snoozed[e.key] = nil return false end
         if blind and not gone[e.key] then return nil end -- (noms cachés et jamais vu absent : on ne sait pas, donc rien)
+        -- (noms cachés, le jeu ne répond pas sort par sort, et tes buffs ont changé depuis : on l'a peut-être posé)
+        if blind and not lookupWorks and auraMoved then return nil end
         return not snoozed[e.key]
       end
-      for _, e in ipairs(want) do if missing(e) then due[#due + 1] = { e = e, left = 0, ask = true } end end
-      if want.bless then
-        local have, lack = 0, {}
-        for _, e in ipairs(want.bless) do
-          local m = missing(e)
-          if m == false then have = have + 1 elseif m then lack[#lack + 1] = e end
-        end
-        local need = math.min(want.paladins or 0, #want.bless) - have
-        for i = 1, math.min(need, #lack) do due[#due + 1] = { e = lack[i], left = 0, ask = true } end
+      local function from(e)
+        for _, id in ipairs(e.ids) do local n = spellName(id); local a = n and map[n]; if a and a.by then return a.by end end
       end
+      -- (une erreur ici ne doit jamais figer les rappels de tes propres buffs)
+      local ok, l = pcall(askDue, place, tree, warnOf, missing, from)
+      if ok then for _, d in ipairs(l) do due[#due + 1] = d end elseif ns.LogError then pcall(ns.LogError, ns, l) end
     end
     -- (les tiens d'abord, ceux à demander ensuite)
     table.sort(due, function(a, b) if (a.ask or false) ~= (b.ask or false) then return not a.ask end return a.left < b.left end)
@@ -908,6 +942,7 @@ ev:SetScript("OnEvent", function(_, event, unit, guid, spell)
     if bagsLater then bagsLater, bagList = false, nil end
     if not inside() then C_Timer.After(AFTER + 0.1, function() if active then check() end end) end -- (dehors : rangées après)
   elseif event == "SPELLS_CHANGED" then book = nil
+  elseif event == "UNIT_AURA" then auraMoved = true
   elseif event == "PLAYER_DEAD" then died()
   elseif event == "PLAYER_ENTERING_WORLD" then lookupLies = false
   elseif event == "BAG_UPDATE_DELAYED" then

@@ -408,6 +408,7 @@ local gamePrice, vendorDone = setmetatable({}, { __mode = "k" }), setmetatable({
 local ONE_PRICE_TIPS = { GameTooltip = true, ItemRefTooltip = true }
 local function hideGamePrice(tooltip, line)
   if not (ns.db and ns.AHPriceInfo and ns.ConfortOn and ns:ConfortOn("tipOnePrice")) then return end
+  if ns:UsageMode() == "guild" then return end -- (guilde seulement : nous n'écrivons rien, le jeu garde sa ligne)
   if type(tooltip) ~= "table" or type(line) ~= "table" or not (ns.isNum(line.price) and line.price > 0) then return end
   local name = tooltip.GetName and tooltip:GetName()
   if not (ns.isStr(name) and ONE_PRICE_TIPS[name]) then return end
@@ -421,13 +422,17 @@ ns._HideGamePrice = hideGamePrice -- (tests)
 local function putGamePriceBack(tooltip, price)
   local label = rawget(_G, "SELL_PRICE")
   label = ns.isStr(label) and label or ns.FrEn("Prix de vente", "Sell Price")
-  tooltip:AddLine(label .. ns.FrEn(" : ", ": ") .. ns.MoneyShort(price), 1, 1, 1)
+  tooltip:AddLine(label .. ns.FrEn(" : ", ": ") .. ns.MoneyText(price), 1, 1, 1) -- (au cuivre près, comme le jeu)
 end
-local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
+local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound, counted)
   local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
   -- (ligne du jeu retirée : son total fait foi, et notre ligne « Marchand » est toujours écrite)
   local hiddenTotal = gamePrice[tooltip]
   if hiddenTotal and not sell then sell = math.floor(hiddenTotal / math.max(n, 1)) end
+  -- (pile dont le jeu ne dit pas le nombre — lien, courrier, échange : son total le donne quand il tombe juste)
+  if hiddenTotal and not counted and sell and sell > 0 and hiddenTotal > sell and hiddenTotal % sell == 0 and hiddenTotal / sell <= 1000 then
+    n = math.floor(hiddenTotal / sell)
+  end
   local price, t
   -- (31/12/2026, « pour les objets gris pas besoin de marquer le prix de vente à l'HV » : un objet gris part au marchand)
   local grey = ns.isStr(link) and link:find("|cff9d9d9d", 1, true) ~= nil
@@ -455,13 +460,13 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   if sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)); vendorDone[tooltip] = true end
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
-  local day = ns.isNum(t) and t > 0 and date and date(ns.LANG == "en" and "%m/%d" or "%d/%m", t) or nil
+  local day = ns.isNum(t) and t > 0 and date and ns.Date("%d/%m", t) or nil
   -- Combien il y en avait à cette lecture (25/12/2026 : « c'est possible de savoir combien il y en avait à l'HV lors de
   -- la dernière analyse ? ») : seulement le nombre compté à la lecture qui donne ce prix
   local stock
   if not suffix and ns.AHCountInfo and ns.isNum(t) then
     local cn, ct = ns:AHCountInfo(id)
-    if cn and ct and math.abs(ct - t) < 120 then stock = ns.FrEn(cn .. " en vente", cn .. " for sale") end
+    if cn and ct and math.abs(ct - t) < 120 then stock = string.format(ns.FrEn("%d en vente", "%d for sale"), cn) end
   end
   dbl("|cffffd100" .. AH .. "|r" .. (day and (" |cff9a9a9a· " .. day .. "|r") or "") .. (stock and (" |cff9a9a9a· " .. stock .. "|r") or ""),
     amount(price, vendor and atAH))
@@ -580,6 +585,7 @@ OnTooltipItemBody = function(tooltip)
     if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, a, b, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, a .. "  " .. b) end
   end
   local n, suffix, held = heldItem(tooltip)
+  local counted = held
   -- (version courte : rien que la page montre déjà, et sur un objet à toi rien sur la façon de l'obtenir)
   local okP, has = pcall(tipPlace, tooltip)
   has = short and okP and has or nil
@@ -626,7 +632,7 @@ OnTooltipItemBody = function(tooltip)
   end
   -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
   if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) and not (has and has.sell) then
-    if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound) end
+    if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound, counted) end
     local okV, c = pcall(ns.PriceCompare, ns, id)
     -- (objet à toi : où l'acheter ne t'apprend plus rien, sauf s'il se revend plus cher)
     if okV and c and c.ah and c.buy and not (own and not c.resale) then

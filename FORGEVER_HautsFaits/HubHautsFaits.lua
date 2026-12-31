@@ -288,7 +288,7 @@ local function shieldCoords(t, done, points)
   t:SetTexture(A .. ((points or 0) > 0 and "UI-Achievement-Shields" or "UI-Achievement-Shields-NoPoints"))
   if done then t:SetTexCoord(0, 0.5, 0, 0.5) else t:SetTexCoord(0.5, 1, 0, 0.5) end
 end
-local function dateText(when) return date(FrEn("%d/%m/%y", "%m/%d/%y"), when) end
+local function dateText(when) return ns.Date("%d/%m/%y", when) end
 
 -- host : la fenêtre du personnage (cadre posé dessus, voir charOpen) ; sinon la page de FORGEVER
 local function build(host)

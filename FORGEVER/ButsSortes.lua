@@ -109,7 +109,7 @@ function G.kinds.prof(g)
     o.steps[1] = { text = L("Plan arrêté", "Plan stopped") }
     return o
   end
-  o.title = label .. " : " .. tostring(p.to)
+  o.title = label .. L(" : ", ": ") .. tostring(p.to)
   if act.done then
     o.done = true
     o.steps[1] = { text = string.format(L("%s est à %d", "%s is at %d"), label, num(rank) or p.to), done = true }
@@ -147,7 +147,7 @@ local function nearestGiver(list)
   for _, npc in ipairs(ids) do
     local who = ask(ns.RepNpc, npc)
     if type(who) == "table" and num(who.map) and num(who.x) and who.x > 0 then
-      local at = { map = who.map, x = who.x, y = who.y, label = who.fr or who.en }
+      local at = { map = who.map, x = who.x, y = who.y, label = who.name or who.fr or who.en }
       if who.map == here then return at end
       best = best or at
     end

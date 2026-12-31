@@ -145,6 +145,74 @@ local pk = {}
 for _, e in ipairs(ns._BuffAskEntries()) do pk[e.key] = e end
 check("paladin : aucune bénédiction à demander, l'intelligence oui", not pk[KINGS] and not pk[MIGHT] and not pk[WISDOM] and pk[INTEL] and pk[INTEL].on)
 ME = "WARRIOR"
+-- (31/12/2026, seconde vérification) Chaque bénédiction à un paladin différent ; celle qu'on vient de demander occupe le sien
+do
+  local GUIDS = { player = "Player-0", raid1 = "Player-1", raid2 = "Player-2", raid4 = "Player-4" }
+  local oG = UnitGUID
+  UnitGUID = function(u) return GUIDS[u] end
+  local function fresh() for k in pairs(ns._BuffAsk.sent) do ns._BuffAsk.sent[k] = nil end; SENT = {}; pass(70); look() end
+  ns.ConfortChar().buffAskFirst = nil
+  GROUP = { raid1 = { "PALADIN", "Uther", "Clair" }, raid2 = { "PALADIN", "Tirion", "Fordring" } }
+  fresh()
+  local s = showing()
+  check("deux paladins : chaque carte nomme le sien", s[MIGHT] and s[KINGS] and s[MIGHT].e.who.full ~= s[KINGS].e.who.full, s[MIGHT] and s[MIGHT].e.who.full)
+  s[MIGHT]._scripts.OnClick(s[MIGHT], "LeftButton"); pass(1)
+  s = showing()
+  check("la première demandée : la seconde reste, pour l'autre paladin", not s[MIGHT] and s[KINGS] and s[KINGS].e.who.full == "Tirion Fordring", s[KINGS] and s[KINGS].e.who.full)
+  s[KINGS]._scripts.OnClick(s[KINGS], "LeftButton"); pass(1)
+  check("un message à chacun", #SENT == 2 and SENT[1][3] == "Uther Clair" and SENT[2][3] == "Tirion Fordring", SENT[2] and SENT[2][3])
+  GROUP.raid2 = nil; fresh()
+  s = showing(); s[MIGHT]._scripts.OnClick(s[MIGHT], "LeftButton"); pass(1); look()
+  s = showing()
+  check("un seul paladin, déjà sollicité : rien d'autre à lui demander", not s[KINGS] and not s[MIGHT] and #SENT == 1, #SENT)
+  -- Le jeu dit qui a posé la bénédiction reçue : on demande à l'autre
+  GROUP.raid2 = { "PALADIN", "Tirion", "Fordring" }
+  local oA = C_UnitAuras.GetAuraDataByIndex
+  C_UnitAuras.GetAuraDataByIndex = function(_, i) if i == 1 then return { name = "Bénédiction de puissance", expirationTime = NOW + 1500, duration = 1800, sourceUnit = "raid1" } end end
+  fresh(); s = showing()
+  check("Uther a déjà posé la sienne : c'est à Tirion qu'on demande", s[KINGS] and s[KINGS].e.who.full == "Tirion Fordring", s[KINGS] and s[KINGS].e.who.full)
+  C_UnitAuras.GetAuraDataByIndex = oA
+  -- Rien ne manque : le groupe n'est même pas lu
+  for i = 1, 40 do GROUP["raid" .. i] = GROUP["raid" .. i] or { "ROGUE", "V" .. i, false } end
+  AURAS = { "Bénédiction de puissance", "Bénédiction des rois", "Prière de robustesse", "Don du fauve" }
+  fresh()
+  local calls, oC = 0, UnitClass
+  UnitClass = function(u) if u ~= "player" then calls = calls + 1 end return oC(u) end
+  ns._CheckBuffs()
+  check("tout est là : aucun des 40 joueurs n'est lu", calls == 0, calls)
+  AURAS = {}; calls = 0; ns._CheckBuffs()
+  check("il manque des buffs : le groupe est lu une seule fois", calls == 40, calls)
+  UnitClass = oC
+  -- Réponses cachées par le jeu (instance) : jamais testées, aucune erreur
+  local SECRET = setmetatable({}, { __eq = function() error("valeur secrète") end })
+  local oS, oV, oN, oD = issecretvalue, UnitIsVisible, UnitIsConnected, UnitIsDeadOrGhost
+  issecretvalue = function(v) return v == nil and false or rawequal(v, SECRET) end
+  UnitIsVisible = function() return SECRET end; UnitIsConnected = function() return SECRET end
+  UnitIsDeadOrGhost = function(u) if u == "player" then return false end return SECRET end
+  fresh(); s = showing()
+  check("réponses cachées : le joueur reste joignable, les cartes sont là", s[MIGHT] ~= nil and s[KINGS] ~= nil)
+  issecretvalue, UnitIsVisible, UnitIsConnected, UnitIsDeadOrGhost = oS, oV, oN, oD
+  -- Une panne de cette aide ne fige pas le reste
+  local oR, logged = IsInRaid, 0
+  local oL = ns.LogError; ns.LogError = function() logged = logged + 1 end
+  IsInRaid = function() error("panne") end
+  local okC = pcall(ns._CheckBuffs)
+  check("une panne ici : notée, et tes propres rappels continuent", okC and logged == 1, logged)
+  IsInRaid, ns.LogError = oR, oL
+  -- Noms cachés en plein combat, le jeu ne répond pas sort par sort : dès que tes buffs changent, on ne prétend plus rien
+  GROUP = { raid1 = { "PRIEST", "Anya", "Maulray" } }; AURAS = {}; fresh()
+  check("avant le combat : robustesse absente", showing()[FORT] ~= nil)
+  C_UnitAuras.GetAuraDataByIndex = function(_, i) error("caché") end
+  C_UnitAuras.GetPlayerAuraBySpellID = function() return nil end
+  FireEvent("PLAYER_REGEN_DISABLED"); COMBAT = true; pass(0.1)
+  check("le combat commence : la carte reste", showing()[FORT] ~= nil)
+  FireEvent("UNIT_AURA", "player"); pass(1.5)
+  check("tes buffs ont changé : la carte se range, on ne sait plus", showing()[FORT] == nil)
+  COMBAT = false; C_UnitAuras.GetAuraDataByIndex = oA; C_UnitAuras.GetPlayerAuraBySpellID = nil; FireEvent("PLAYER_REGEN_ENABLED"); pass(1.5)
+  check("fin du combat, toujours absente : la carte revient", showing()[FORT] ~= nil)
+  UnitGUID = oG
+  GROUP = { raid1 = { "PALADIN", "Uther", "Clair" }, raid4 = { "DRUID", "Malfu", "Rage" } }; fresh()
+end
 -- Réglage coupé : plus rien
 ns._BuffAskEntries(); ns:SetConfort("buffAsk", false); pass(2); look()
 check("réglage coupé : aucune carte à demander", select(2, showing()) == 0)

@@ -9,13 +9,14 @@ local MAX, PER_KIND = 8, 3
 -- Mots qu'un joueur tape pour une page dont le nom ne les contient pas
 local PAGE_WORDS = {
   home = "accueil résumé dashboard", gear = "stuff armure ilvl", transmog = "apparence tenue mog skin", talents = "spé build arbre", trainer = "entraîneur maître sort",
-  upgrades = "meilleur stuff upgrade top gain priorité amélioration", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
+  bislist = "bis best in slot meilleur équipement liste classe spé pré-raid preraid raid jcj pvp guide", upgrades = "mes 3 meilleures meilleur stuff upgrade top gain priorité amélioration", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
   ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes donneur préparer avant carte trajet dungeon raid", reals = "réal réaux terremine pix xizzix baie-du-butin monnaie undermine real marchand", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
   pvp = "honneur champ de bataille pvp bg grade appel aux armes call to arms", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", plan = "monter métier leveling compétence 300 up pas cher", shop = "composants matériaux courses", crates = "caisse détournée commission artisan faveur marchande waylaid crate writ merchant favor réputation",
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
   fullset = "ensemble complet set bis optimiser toucher plafond", masters = "entraîneur maître rang formateur trainer", camp = "feu de camp campement camping bonus", favor = "faveur marchand merchant favor", reps = "réputation faction exalté honoré",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
+  ["g:journal"] = "histoire guilde log évènements", ["g:report"] = "compte rendu raid présents butin", ["g:fun"] = "drôle amusant titre", ["g:manage"] = "rangs inactifs officier",
   ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
   ["g:speed"] = "classement vitesse donjon record temps chrono",
   ["g:ach"] = "hauts faits succès achievement points classement",
@@ -154,6 +155,20 @@ SOURCES.page = { kind = "Page", run = function(q, words, put)
       -- Les pages réunies sous un même bouton du menu, une par une
       for _, v in ipairs(n.views) do add(v[1], v[2], n[2], v[3]) end
     elseif n[1] then add(n[1], n.title or n[2], n[2], n[3]) end
+  end
+  -- (la liste BiS n'est plus une page : l'onglet d'Équipement)
+  if PAGE_FUNCS.home and ns.PageOn("gear") then
+    put(best("Liste BiS", q, words, both("Équipement") .. " " .. PAGE_WORDS.bislist), { name = "Liste BiS", sub = where("gear"), icon = "Interface\\Icons\\INV_Chest_Plate06", open = function() ns:ShowHub("bislist") end })
+  end
+  -- Vues de la guilde qui n'ont pas de ligne dans le menu, seulement le choix « Voir » de leur page
+  local inMenu = {}
+  for _, n in ipairs(GUILD_NAV or {}) do for _, v in ipairs(n.views or { n }) do if v[1] then inMenu[v[1]] = n end end end
+  for host, l in pairs(PAGE_FUNCS.guild and HX.VIEWS or {}) do
+    for _, v in ipairs(host:find("^g:") and l or {}) do
+      if not inMenu[v[1]] and ns.PageOn(v[1]) then
+        put(best(v[2], q, words, "guilde guild " .. (PAGE_WORDS[v[1]] or "")), { name = v[2], sub = where(host), icon = inMenu[host] and inMenu[host][3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end })
+      end
+    end
   end
   for _, n in ipairs(PAGE_FUNCS.guild and GUILD_NAV or {}) do
     for _, v in ipairs(n.views or (n[1] and n[1] ~= "settings" and { n }) or {}) do

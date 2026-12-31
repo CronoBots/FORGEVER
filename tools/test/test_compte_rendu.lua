@@ -44,6 +44,10 @@ RAID = false; FireEvent("ENCOUNTER_END", 1, "Un boss de donjon", 1, 5, 1); RAID 
 INSIDE = false; FireEvent("ENCOUNTER_END", 2, "Un boss dehors", 9, 40, 1); INSIDE = true
 check("hors raid : rien", not R.any())
 
+-- 2 bis) Un combat sans numéro : aucune erreur (le jeu peut le taire)
+check("fin de combat sans numéro : sans erreur", pcall(FireEvent, "ENCOUNTER_END", nil, "Inconnu", 9, 40, 1))
+ns:GuildDB().nights = nil
+
 -- 3) Une soirée : Lucifron vaincu, Magmadar raté puis vaincu, Ragnaros raté deux fois
 FireEvent("ENCOUNTER_START", 663, "Lucifron", 9, 40); NOW = NOW + 134
 FireEvent("ENCOUNTER_END", 663, "Lucifron", 9, 40, 1)
@@ -64,6 +68,13 @@ FireEvent("ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0); NOW = NOW + 300
 FireEvent("ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0) -- (sans le début : pas de durée)
 local l = R.nights()
 local n = l[1]
+do -- (nom de famille avec un trait d'union : jamais coupé comme un royaume)
+  n.who["Anya Bois-Clair"] = { c = "MAGE", n = 1 }
+  NOW = NOW + 1; local k = #n.loot
+  FireEvent("CHAT_MSG_LOOT", "Anya Bois-Clair reçoit le butin : " .. link(16800, "Bottes d'arcaniste", "a335ee") .. ".", "Anya")
+  check("butin d'un joueur au nom composé : son nom entier", n.loot[k + 1] and n.loot[k + 1].w == "Anya Bois-Clair", n.loot[k + 1] and n.loot[k + 1].w)
+  n.loot[k + 1] = nil; n.who["Anya Bois-Clair"] = nil
+end
 check("une soirée, dans le bon raid", #l == 1 and n.zone == "Cœur du Magma", #l)
 local bs, kills, wipes = R.bosses(n)
 check("trois boss, deux vaincus, trois essais ratés", #bs == 3 and kills == 2 and wipes == 3, #bs .. "/" .. kills .. "/" .. wipes)

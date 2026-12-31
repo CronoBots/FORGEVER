@@ -97,7 +97,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Ce que valent ses sacs et sa banque : chaque objet au prix habituel de l'hôtel des ventes quand il est connu, sinon au
--- prix du marchand. { total, n, top = { { id, count, each, value, ah } } (cinq au plus), ah = part comptée à l'HV }
+-- prix du marchand. Un exemplaire lié ne se vend pas à l'hôtel des ventes : prix du marchand (31/12/2026). { total, n, top = { { id, count, each, value, ah } } (cinq au plus), ah = part comptée à l'HV }
 ---------------------------------------------------------------------------
 local worthCache = {}
 function ns.CharWealth(key)
@@ -106,16 +106,28 @@ function ns.CharWealth(key)
   local c = worthCache[key or ns.charKey]
   local now = GetTime and GetTime() or 0
   if c and c.gen == ns.gen and c.t0 == inv.t and now - c.at < 20 then return c.v end
-  local counts = {}
-  for _, t in ipairs({ inv.bags, inv.bank }) do
-    for id, n in pairs(type(t) == "table" and t or {}) do
-      if ns.isNum(id) and ns.isNum(n) and n > 0 then counts[id] = (counts[id] or 0) + n end
+  -- (relevé d'avant, sans les liens : armes et armures comptées comme liées, jamais trop haut)
+  local function gear(id)
+    local ok, _, _, _, _, _, class = pcall(C_Item and C_Item.GetItemInfoInstant or function() end, id)
+    return ok and (class == 2 or class == 4)
+  end
+  local counts, tied = {}, {}
+  for _, p in ipairs({ { inv.bags, inv.boundBags }, { inv.bank, inv.boundBank } }) do
+    for id, n in pairs(type(p[1]) == "table" and p[1] or {}) do
+      if ns.isNum(id) and ns.isNum(n) and n > 0 then
+        local b
+        if type(p[2]) == "table" then b = ns.isNum(p[2][id]) and math.min(n, p[2][id]) or 0 else b = gear(id) and n or 0 end
+        if n > b then counts[id] = (counts[id] or 0) + n - b end
+        if b > 0 then tied[id] = (tied[id] or 0) + b end
+      end
     end
   end
   local v = { total = 0, n = 0, ah = 0, top = {} }
   local all = {}
-  for id, n in pairs(counts) do
-    local okA, ahp = pcall(ns.AHValue, ns, id)
+  local seen = {}
+  local function add(id, n, lied)
+    local okA, ahp = not lied, nil
+    if okA then okA, ahp = pcall(ns.AHValue, ns, id) end
     local each, ah = okA and ns.isNum(ahp) and ahp > 0 and ahp or nil, true
     if not each then
       local okV, sell = pcall(ns.VendorSellPrice, ns, id)
@@ -123,12 +135,15 @@ function ns.CharWealth(key)
     end
     if each then
       local value = math.floor(each * n + 0.5)
-      v.total, v.n = v.total + value, v.n + 1
+      v.total, v.n = v.total + value, v.n + (seen[id] and 0 or 1)
+      seen[id] = true
       if ah then v.ah = v.ah + value end
       all[#all + 1] = { id = id, count = n, each = each, value = value, ah = ah }
     end
   end
-  table.sort(all, function(a, b) if a.value ~= b.value then return a.value > b.value end return a.id < b.id end)
+  for id, n in pairs(counts) do add(id, n, false) end
+  for id, n in pairs(tied) do add(id, n, true) end
+  table.sort(all, function(a, b) if a.value ~= b.value then return a.value > b.value end if a.id ~= b.id then return a.id < b.id end return a.ah and not b.ah end)
   for i = 1, math.min(5, #all) do v.top[i] = all[i] end
   worthCache[key or ns.charKey] = { v = v, gen = ns.gen, t0 = inv.t, at = now }
   return v

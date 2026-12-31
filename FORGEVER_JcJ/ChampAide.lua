@@ -1021,7 +1021,8 @@ function ns.BGShortName(name)
   for _, k in ipairs(KIND_FR) do
     local rest = name:match("^" .. k .. "%s+(.+)$")
     if rest then
-      out = rest:gsub("^de la%s+", ""):gsub("^de l['’]%s*", ""):gsub("^des%s+", ""):gsub("^du%s+", ""):gsub("^de%s+", ""):gsub("^d['’]%s*", "")
+      rest = rest:gsub("’", "'") -- (trois octets : jamais dans un ensemble [ ] de Lua)
+      out = rest:gsub("^de la%s+", ""):gsub("^de l'%s*", ""):gsub("^des%s+", ""):gsub("^du%s+", ""):gsub("^de%s+", ""):gsub("^d'%s*", "")
       break
     end
   end

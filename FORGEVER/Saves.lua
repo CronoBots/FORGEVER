@@ -159,7 +159,7 @@ function ns:RaidReset()
 end
 -- « mercredi 16/12 à 05:00 »
 local DAY = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" }
-function ns.ResetText(at) return DAY[date("*t", at).wday] .. " " .. date("%d/%m à %H:%M", at) end
+function ns.ResetText(at) return DAY[date("*t", at).wday] .. " " .. ns.Date("%d/%m à %H:%M", at) end
 
 -- Fiche de guilde : « carte.fin.vaincus.total,… » (fin en minutes) ; « - » : aucune sauvegarde (28e champ suivant : le 29e)
 function ns.EncodeSaves(saves)

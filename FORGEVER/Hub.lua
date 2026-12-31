@@ -280,6 +280,8 @@ function ns.NavPageKeys()
 end
 -- La page existe (ou la page dont c'est une vue : « learn » → Métiers)
 local function hasPage(key) return (PAGE_FUNCS[key] or (ns._PERSO_VIEWS[key] and PAGE_FUNCS.profs)) and true or false end
+-- Pages d'avant, réunies à d'autres : épingles, dernière page gardée
+ns._OLD_PAGES = { bis = "gear", bislist = "gear", top = "gear", best3 = "upgrades", progress = "home" }
 -- Vue d'un menu de titre qui s'ouvre vraiment (sa page existe : module coché ; audit du 19/12/2026)
 local function viewOk(key)
   if hasPage(key) then return true end
@@ -2366,7 +2368,8 @@ local function fillRow(r, d)
   local qc = plain and s.border or (QCOLOR[q or 1] or QCOLOR[1])
   r.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
   local sub = ns.ReadableText(ns.CapFirst(d.sub or ""))
-  r.sub:SetText(sub); r.sub:SetTextColor(rgb(s.muted))
+  if d.rawSub then ns.SetShownText(r.sub, sub) else r.sub:SetText(sub) end -- (nom de joueur : jamais traduit)
+  r.sub:SetTextColor(rgb(s.muted))
   -- Sans sous-titre, le nom est centré verticalement
   r.name:ClearAllPoints()
   if sub == "" then r.name:SetPoint("LEFT", r.iconBorder, "RIGHT", 12, 0) else r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 12, -1) end
@@ -4020,6 +4023,7 @@ function HX.navToggle(bar)
     t = CreateFrame("Button", nil, bar); t:SetSize(26, 22)
     t.text = text(t, "GameFontHighlight", 14, "bold"); t.text:SetPoint("CENTER")
     t:SetScript("OnClick", function()
+      hub.foldAfter = false
       ns.db.navCollapsed = not ns.db.navCollapsed or nil
       HX.placeNav(); ns._FitTopNav(bar)
       if hub and hub.IsShown and hub:IsShown() and ns.RefreshHub then pcall(ns.RefreshHub, ns) end
@@ -4039,9 +4043,17 @@ end
 function ns:SearchFor(words)
   words = ns.isStr(words) and strtrim(words) or ""
   if #words < 2 then return false end
+  local folded = ns.db.navCollapsed
   ns.db.navCollapsed = nil
   ns:ShowHub()
-  if not (hub and hub.searchBox) then return false end
+  if not (hub and hub.searchBox) then ns.db.navCollapsed = folded return false end
+  if folded then
+    hub.foldAfter = true -- (son choix est rendu à la page suivante, ou à la fermeture)
+    if not rawget(hub, "foldHook") then
+      hub.foldHook = true
+      hub:HookScript("OnHide", function() if hub.foldAfter == true then hub.foldAfter = false; ns.db.navCollapsed = true; if HX.placeNav then pcall(HX.placeNav) end end end)
+    end
+  end
   if HX.placeNav then HX.placeNav() end
   hub.searchBox:SetText(words)
   if hub.searchBox:IsVisible() then hub.searchBox:SetFocus() end
@@ -5583,7 +5595,7 @@ function ns:CooldownTable()
         local _, ok = self:CooldownText(e)
         cells[i] = ok and { text = "Prêt", color = READY_C, pill = READY_C, at = 0 }
           or { text = shortWait(e), color = (e - time() <= SOON) and SOON_C or WAIT_C, at = e }
-        tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. date("%d/%m à %H:%M", e)))
+        tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. ns.Date("%d/%m à %H:%M", e)))
       elseif ns.CooldownFits and ns.CooldownFits(c.key, p.profs, p.rec) then
         -- A le métier (ou métiers inconnus) : pas encore de temps connu
         cells[i] = { text = "—", color = NONE_C }
@@ -5659,7 +5671,7 @@ local function buildGrid()
       c.text:ClearAllPoints(); c.text:SetPoint("LEFT", 7, 0)
       c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        ns.TrAdd(GameTooltip, ns.DAYS[dIdx] .. " " .. date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
+        ns.TrAdd(GameTooltip, ns.DAYS[dIdx] .. " " .. ns.Date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
         if sIdx == NS then ns.TrAdd(GameTooltip, "Après minuit, dans la nuit qui suit ce jour", 0.6, 0.6, 0.6, true) end
         ns.TrAdd(GameTooltip, self.names or "Personne", 1, 1, 1, true)
         ns.TrAdd(GameTooltip, "Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
@@ -5684,7 +5696,7 @@ local function showGrid()
   for dIdx = 1, 7 do
     local dt = start + (dIdx - 1) * 86400
     local past = date("%Y-%m-%d", dt) < today
-    hub.grid.heads[dIdx]:SetText((past and "|cff6f6f6f" or (date("%Y-%m-%d", dt) == today and "|cffffd100" or "")) .. ns.DAYS[dIdx] .. " " .. date("%d/%m", dt) .. ((past or date("%Y-%m-%d", dt) == today) and "|r" or ""))
+    hub.grid.heads[dIdx]:SetText((past and "|cff6f6f6f" or (date("%Y-%m-%d", dt) == today and "|cffffd100" or "")) .. ns.DAYS[dIdx] .. " " .. ns.Date("%d/%m", dt) .. ((past or date("%Y-%m-%d", dt) == today) and "|r" or ""))
   end
   local max = 1
   for i = 1, ns.AVAIL_N do max = math.max(max, res[i].n) end
@@ -5922,6 +5934,8 @@ function ns:ShowHub(page)
   -- Les anciens noms y mènent ; « Mes 3 meilleures » est devenue la page Améliorations elle-même.
   if page == "bislist" or page == "top" or page == "bis" then hub.planTab = "bis"; page = "gear" end
   if page == "best3" then page = "upgrades" end
+  -- (menu déplié le temps d'une recherche, SearchFor : une autre page s'ouvre, il se replie comme le joueur l'avait mis)
+  if hub.foldAfter == true and page and page ~= hub.page then hub.foldAfter = false; ns.db.navCollapsed = true; if HX.placeNav then HX.placeNav() end end
   if page == "confort" then page = "settings:perso" end -- (ancienne page Confort, réunie aux réglages)
   -- Autre page : recherche, choix et défilement repartent de zéro
   if page and page ~= hub.page then
@@ -5974,6 +5988,7 @@ function ns:ShowHub(page)
   end
   -- Réglages › Apparence : rouvrir sur la dernière page de la session précédente
   local last = not hub.page and ns.ConfortOn and ns:ConfortOn("hubLastPage") and ns.db.hubLastPage or nil
+  last = last and ns._OLD_PAGES[last] or last
   if page == "settings" and hub.page and hub.page ~= "settings" then hub.prevPage = hub.page end -- (la roue y ramène)
   hub.page = page or hub.page or last or (guildOnly() and "guild" or "home")
   if guildOnly() and hub.page ~= "guild" and hub.page ~= "settings" and not HX.sectionOf(hub.page) then hub.page = "guild" end

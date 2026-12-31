@@ -395,7 +395,7 @@ function ns.OpenDateText(d)
   if not dt then return "disponible" end
   if dt == LATER then return "prochaine mise à jour (date non annoncée)" end
   local o = ns.OPEN_AT and ns.OPEN_AT[dt]
-  if o then return "dès le " .. date("%d/%m/%Y", o.at) end
+  if o then return "dès le " .. ns.Date("%d/%m/%Y", o.at) end
   local y, m, dd = tostring(dt):match("(%d+)-(%d+)-(%d+)")
   if not y then return tostring(dt) end
   return "dès le " .. dd .. "/" .. m .. "/" .. y

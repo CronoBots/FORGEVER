@@ -107,6 +107,19 @@ do
   ns._SettingsReset("infobulles")
   check("réglages de départ : les aides du premier jour reviennent", ns:Confort("tooltip") == was)
 end
+-- (31/12/2026) … mais jamais une partie de l'addon, un module ni une page : on ne perd pas un onglet en deux clics
+for _, c in ipairs(ns.CONFORT_CATS) do
+  local kept, offs = {}, {}
+  ns._EachSetting(function(r) if r.key and (r.key:find("^module:") or r.key:find("^addon:") or r.key:find("^page:")) then kept[r.key] = ns:Confort(r.key) end end)
+  local mode, oD = WFO_DB.usageMode, C_AddOns and C_AddOns.DisableAddOn
+  if C_AddOns then C_AddOns.DisableAddOn = function(n) offs[#offs + 1] = n end end
+  ns._SettingsAllOff(c.key)
+  if C_AddOns then C_AddOns.DisableAddOn = oD end
+  local lost
+  for k, v2 in pairs(kept) do if ns:Confort(k) ~= v2 then lost = k end end
+  check("« Tout couper » (" .. c.key .. ") : modules et pages gardés", lost == nil and #offs == 0 and WFO_DB.usageMode == mode, lost or offs[1])
+  ns._SettingsReset(c.key)
+end
 WFOHubFrame.query = "minimap"; ns:ShowHub("settings")
 local found = 0
 for _, r in ipairs(v.rows) do if r:IsShown() and r.x and r.x.key then found = found + 1 end end

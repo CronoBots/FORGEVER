@@ -126,12 +126,14 @@ local function tick(force)
   if not (num(n) and num(w) and num(c) and radius and radius > 0) then hideFrom(1) return end
   local turn = ns.ConfortGetCVar and ns.ConfortGetCVar("rotateMinimap") == "1" and num(ask(GetPlayerFacing)) or 0
   local half = (num(Minimap:GetWidth()) or 140) / 2
-  -- (immobile, même zoom, même trajet : rien à refaire)
-  if not force and last.n == n and last.w == w and last.r == radius and last.t == turn and last.h == half then return end
-  last.n, last.w, last.r, last.t, last.h = n, w, radius, turn, half
-  local square = _G.GetMinimapShape and ask(_G.GetMinimapShape) == "SQUARE"
-  local out, k = points(list, c, n, w, radius, half, turn, square)
+  local square = _G.GetMinimapShape and ask(_G.GetMinimapShape) == "SQUARE" or false
   local col = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
+  -- (immobile, même zoom, même trajet, même forme, même couleur : rien à refaire)
+  if not force and last.n == n and last.w == w and last.r == radius and last.t == turn and last.h == half
+    and last.s == square and last.c1 == col[1] and last.c2 == col[2] and last.c3 == col[3] then return end
+  last.n, last.w, last.r, last.t, last.h = n, w, radius, turn, half
+  last.s, last.c1, last.c2, last.c3 = square, col[1], col[2], col[3]
+  local out, k = points(list, c, n, w, radius, half, turn, square)
   for i = 1, k do
     local d = dot(i)
     local x, y, a = out[i * 3 - 2], out[i * 3 - 1], out[i * 3]

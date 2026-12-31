@@ -616,11 +616,12 @@ function ns.BagLowChoices()
   for _, c in ipairs(currencies(true)) do
     out[#out + 1] = { key = "c" .. c.cur, name = ns.isStr(c.name) and c.name or ("#" .. c.cur), icon = c.icon, on = not hide["c" .. c.cur] }
   end
+  local inMail = {}
   local function mark(id)
     if seen[id] then return end
     seen[id] = true
     local okC, n = pcall(function() return C_Item.GetItemCount(id) end)
-    if hide["i" .. id] or low.marks[id] or (okC and ns.isNum(n) and n > 0) then
+    if hide["i" .. id] or low.marks[id] or inMail[id] or (okC and ns.isNum(n) and n > 0) then
       local okN, name = pcall(function() return C_Item.GetItemNameByID(id) end)
       out[#out + 1] = { key = "i" .. id, name = okN and ns.isStr(name) and name or (ns.KeptItemName and ns.KeptItemName(id)) or ("#" .. id), icon = itemIconOf(id), on = not hide["i" .. id] }
     end
@@ -628,6 +629,10 @@ function ns.BagLowChoices()
   local ids = {}
   for id in pairs(HONOR_MARKS) do ids[#ids + 1] = id end
   for id in pairs(low.marks) do if not HONOR_MARKS[id] then ids[#ids + 1] = id end end
+  -- (marques qui attendent à la boîte aux lettres : affichées en bas, donc à cocher ici aussi)
+  local okM, m = pcall(ns.MailMarks or function() end)
+  if okM and type(m) == "table" then inMail = m end
+  for id in pairs(inMail) do if not HONOR_MARKS[id] and not low.marks[id] then ids[#ids + 1] = id end end
   table.sort(ids)
   for _, id in ipairs(ids) do mark(id) end
   return out

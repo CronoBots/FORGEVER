@@ -367,6 +367,15 @@ do
   check("collée sur une seule ligne : chaque « N x » ouvre une ligne", one and #one.items == 4 and one.items[1].q == 3 and one.items[2].id == 3575 and one.items[2].q == 12 and one.items[3].id == 929, one and #one.items)
   check("… un nom seulement approchant reste une recherche", one.items[4].s == "Potion")
   check("pas assez en vente : « seulement 2 sur 5 »", ns._AHForSale(2, 5) == "seulement 2 sur 5 en vente" and ns._AHForSale(12, 5) == "12 en vente" and ns._AHForSale(5, 5) == "5 en vente", ns._AHForSale(2, 5))
+  -- (seconde vérification) le signe « × » dans toutes ses places, et des numéros d'objet impossibles
+  for _, t in ipairs({ "3 × Étoffe de lin", "3× Étoffe de lin", "Étoffe de lin ×3", "Étoffe de lin × 3", "×3 Étoffe de lin", "x3 Étoffe de lin" }) do
+    local m = ns._AHReadPlain(t)
+    check("« " .. t .. " » : trois étoffes", m and #m.items == 1 and m.items[1].id == 2589 and m.items[1].q == 3, m and (tostring(m.items[1].id or m.items[1].s) .. " " .. tostring(m.items[1].q)))
+  end
+  local bad = ns._AHReadPlain("|Hitem:99999999999999999999|h[Zz inconnu]|h")
+  check("numéro d'objet démesuré : jamais gardé", not (bad and bad.items[1] and bad.items[1].id), bad and tostring(bad.items[1].id))
+  bad = ns._AHReadList("FORGEVER:Essai:99999999999999999999*2,0*3,2589*4")
+  check("… liste partagée : pareil, le reste est lu", bad and #bad.items == 1 and bad.items[1].id == 2589 and bad.items[1].q == 4, bad and #bad.items)
   check("texte vide ou illisible : rien", ns._AHReadPlain("") == nil and ns._AHReadPlain("a\n1") == nil)
   ns.FindItem = realFind
 end

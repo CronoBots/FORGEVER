@@ -137,10 +137,14 @@ end
 local function pinList()
   if type(ns.db.hubPins) ~= "table" then ns.db.hubPins = {} end
   -- (31/12/2026 : « Mes 3 meilleures » est devenue la page Améliorations elle-même ; une épingle posée avant suit)
-  local l, has = ns.db.hubPins, false
-  for _, k in ipairs(l) do if k == "upgrades" then has = true end end
-  for i = #l, 1, -1 do
-    if l[i] == "best3" then if has then table.remove(l, i) else l[i] = "upgrades"; has = true end end
+  -- (la page BiS, réunie à Équipement, de même : sans cela elle comptait dans les cinq sans se voir ni pouvoir partir)
+  local l, has = ns.db.hubPins, {}
+  for _, k in ipairs(l) do if not ns._OLD_PAGES[k] then has[k] = true end end
+  local i = 1
+  while l[i] ~= nil do
+    local now = ns._OLD_PAGES[l[i]]
+    if now and has[now] then table.remove(l, i)
+    else if now then l[i] = now; has[now] = true end; i = i + 1 end
   end
   return ns.db.hubPins
 end

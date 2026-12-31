@@ -582,7 +582,7 @@ PAGE_FUNCS.pvp = function()
       local b = rec[k]
       if b then
         parts[#parts + 1] = int(b.v) .. " " .. ns.Tr(NAMES[k])
-        tip[#tip + 1] = int(b.v) .. " " .. ns.Tr(NAMES[k]) .. " : " .. (b.map or "?") .. (b.t and (" · " .. date("%d/%m", b.t)) or "")
+        tip[#tip + 1] = int(b.v) .. " " .. ns.Tr(NAMES[k]) .. " : " .. (b.map or "?") .. (b.t and (" · " .. ns.Date("%d/%m", b.t)) or "")
       end
     end
     if #parts > 0 then
@@ -595,7 +595,7 @@ PAGE_FUNCS.pvp = function()
         local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
         list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[g.map], artFmt = BG_FMT[g.map],
           titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
-          sub = (g.won and ns.Tr("gagnée") or g.won == false and ns.Tr("perdue") or ns.FrEn("quittée avant la fin", "left before the end")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
+          sub = (g.won and ns.Tr("gagnée") or g.won == false and ns.Tr("perdue") or ns.FrEn("quittée avant la fin", "left before the end")) .. " · " .. ns.Date("%d/%m %H:%M", g.t) .. " · "
             .. ns.N(g.kb or 0, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(g.deaths or 0, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")),
           right = g.honor and ("+" .. int(g.honor)) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
       end

@@ -34,8 +34,15 @@ local function folded() return ns.db and ns.db.goalsFolded and true or false end
 ---------------------------------------------------------------------------
 -- Rend gauche, haut (où commence notre bloc), largeur, échelle et strate, dans les unités de la liste du jeu
 local low -- (le plus bas de ce qui est affiché, pendant une lecture)
+-- (vraiment à l'écran : un cadre « montré » dont un parent est caché ne compte pas)
+local function seen(f)
+  if type(f) ~= "table" then return false end
+  local v = ask(f.IsVisible, f)
+  if v == nil then v = ask(f.IsShown, f) end
+  return v and true or false
+end
 local function take(f)
-  if type(f) ~= "table" or not (meth(f, "IsVisible") or meth(f, "IsShown")) then return end
+  if type(f) ~= "table" or not seen(f) then return end
   local b = num(meth(f, "GetBottom"))
   if b and (not low or b < low) then low = b end
 end
@@ -47,16 +54,36 @@ local function takeSmall(full, ...)
     if h and (full <= 0 or h < full * 0.9) then take(c) end
   end
 end
+local last = {} -- (le dernier coin où la liste du jeu était vraiment à l'écran)
+local firstH = 70 -- (hauteur du premier objectif, au dernier dessin)
+-- Le bas à ne pas franchir, dans les unités du bloc : au-dessus des boutons du bas de l'écran (sacs, menu) qui sont sur
+-- sa largeur
+local function floorOf(left, width, k)
+  local low1 = 40
+  local half = (num(meth(UIParent, "GetHeight")) or 768) / 2
+  for _, name in ipairs({ "BagsBar", "MicroMenuContainer", "MicroButtonAndBagsBar" }) do
+    local f = _G[name]
+    if type(f) == "table" and seen(f) then
+      local s = (num(meth(f, "GetEffectiveScale")) or 1) / (num(meth(UIParent, "GetEffectiveScale")) or 1)
+      local l, r, t = num(meth(f, "GetLeft")), num(meth(f, "GetRight")), num(meth(f, "GetTop"))
+      if l and r and t and r > l and t * s < half and l * s < (left + width) * k and r * s > left * k then low1 = math.max(low1, t * s / k + 8) end
+    end
+  end
+  return low1
+end
 local function spot()
   local T = _G.ObjectiveTrackerFrame
   local ui = num(meth(UIParent, "GetEffectiveScale")) or 1
   local left, top, width, scale, strata, how
-  if type(T) == "table" then
+  -- (liste du jeu rangée à une taille minuscule, ou rendue transparente, par une autre interface : comme absente)
+  local tiny = type(T) == "table" and (num(meth(T, "GetEffectiveScale")) or ui) / ui
+  local clear = type(T) == "table" and num(meth(T, "GetEffectiveAlpha"))
+  if type(T) == "table" and tiny >= 0.05 and not (clear and clear < 0.05) then
     left, top, width = num(meth(T, "GetLeft")), num(meth(T, "GetTop")), num(meth(T, "GetWidth"))
     scale = (num(meth(T, "GetEffectiveScale")) or ui) / ui
     strata = meth(T, "GetFrameStrata")
     how = "vide"
-    if meth(T, "IsVisible") or meth(T, "IsShown") then
+    if seen(T) then
       -- Le plus bas de ce qui est affiché : l'en-tête, puis chaque partie (quêtes, hauts faits…)
       low = nil
       take(T.Header)
@@ -68,13 +95,23 @@ local function spot()
         takeSmall(num(meth(T, "GetHeight")) or 0, T:GetChildren())
         how = "enfants"
       end
-      if low and top and low <= top then top = low - GAP end
+      if left and top then
+        last.left, last.top, last.width, last.scale = left, top, width, scale
+        local w = math.max(W_MIN, math.min(W_MAX, width or 240))
+        local start = low and low <= top and low - GAP or top
+        -- Liste du jeu pleine jusqu'en bas : pas la place d'un objectif entier dessous, le bloc se met à sa gauche
+        if start - floorOf(left, w, scale) < HEAD_H + 4 + firstH + 16 and left - w - 24 >= 0 then left, how = left - w - 24, "à gauche"
+        else top = start end
+      end
     end
   end
+  if not (left and top) and last.left then left, top, width, scale, how = last.left, last.top, last.width, last.scale, "dernier coin" end
   if not (left and top) then
     -- Pas de liste du jeu : sous la minicarte, contre le bord droit
     local M = _G.MinimapCluster
     local right, bottom = num(meth(M, "GetRight")), num(meth(M, "GetBottom"))
+    local k = (num(meth(M, "GetEffectiveScale")) or ui) / ui -- (la minicarte a sa propre taille)
+    right, bottom = right and right * k, bottom and bottom * k
     local sw, sh = num(meth(UIParent, "GetWidth")) or 1024, num(meth(UIParent, "GetHeight")) or 768
     width = 240
     left, top = (right or sw - 20) - width, (bottom or sh - 240) - GAP
@@ -134,7 +171,7 @@ local function click(self, button)
   if IsShiftKeyDown and IsShiftKeyDown() then
     local name = G.steps(g).title or ""
     if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
-    ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name))
+    ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true)
     return
   end
   G.go(g)
@@ -266,8 +303,8 @@ local at = {}
 function G.screenPlace(force)
   if not (win and win:IsShown()) then return end
   local left, top, width, scale, strata, how = spot()
-  local room = top - 40 -- (jusqu'à 40 pixels du bas de l'écran)
-  if not force and at.left == left and at.top == top and at.width == width and at.scale == scale then return end
+  local room = top - floorOf(left, width, scale)
+  if not force and at.left == left and at.top == top and at.width == width and at.scale == scale and at.room == room then return end
   local redo = at.width ~= width or math.abs((at.room or -1) - room) > 1
   at.left, at.top, at.width, at.scale, at.room = left, top, width, scale, room
   if win.SetScale and scale > 0 then pcall(win.SetScale, win, scale) end
@@ -297,9 +334,11 @@ function redraw()
   if not folded() then
     for i, g in ipairs(list) do
       -- (plus de place à l'écran : le reste est compté sur une ligne)
-      if n > 0 and -y + 60 > room then break end
+      local h = drawGoal(block(n + 1), g, y, width)
+      if n > 0 and -y + h + (i < #list and 16 + PAD or 0) > room then break end
       n = n + 1
-      y = y - drawGoal(block(n), g, y, width) - PAD
+      if n == 1 then firstH = h end
+      y = y - h - PAD
     end
   end
   for i = n + 1, #blocks do blocks[i].btn:Hide(); blocks[i].btn.goal = nil end

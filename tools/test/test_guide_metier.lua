@@ -268,6 +268,20 @@ a = ns._PlanNow(); check("premier pas : apprendre le métier", a.title:find("^Ap
 local redo; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Refaire le plan" then redo = b end end
 check("page : refaire ou arrêter", redo ~= nil)
 ns:PlanGuideStop()
+-- (31/12/2026) Objectif atteint, puis un but plus loin pour le même métier : l'objectif reprend, le clic ne coupe rien
+do
+  local G = ns.Goals
+  ns:PlanGuideStart(164, 75)
+  local g; for _, x in ipairs(G.list()) do if x.kind == "prof" then g = x end end
+  check("plan suivi : il est aussi un objectif", g ~= nil and g.id == 164)
+  if g then
+    g.done = 1
+    ns:PlanGuideStart(164, 300)
+    local g2; for _, x in ipairs(G.list()) do if x.kind == "prof" then g2 = x end end
+    check("but plus loin : l'objectif n'est plus « atteint »", g2 and not g2.done and G.steps(g2).title:find("300", 1, true) ~= nil, g2 and G.steps(g2).title)
+  end
+  ns:PlanGuideStop()
+end
 -- Écarter une recette du plan (clic droit), puis la remettre
 ns:OpenPlanPage(164)
 local craftRow0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") and d.onRightClick then craftRow0 = d break end end

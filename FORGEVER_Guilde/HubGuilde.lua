@@ -127,7 +127,7 @@ function ns._GuildNavInfo()
     v["g:members"] = nP .. (nP > 1 and " membres" or " membre")
   end
   local e = nextEvent()
-  v["g:events"] = e and (dayName(e.date) .. " " .. date("%d/%m à %H:%M", e.date)) or "Rien de prévu"
+  v["g:events"] = e and (dayName(e.date) .. " " .. ns.Date("%d/%m à %H:%M", e.date)) or "Rien de prévu"
   local seen, n = {}, 0
   for _, t in pairs(ns:ProfessionMembers()) do
     for _, m in ipairs(t) do
@@ -157,8 +157,8 @@ local function isOpen() return ns.db and ns.db.gChatOpen == true end
 ns._GuildChatOpen = isOpen
 local function num(v, d) return ns.isNum(v) and v or d end
 local function dayText(t)
-  local d = date("%d/%m/%Y", t)
-  return d == date("%d/%m/%Y") and "Aujourd'hui" or d == date("%d/%m/%Y", time() - 86400) and "Hier" or dayName(t) .. " " .. date("%d/%m", t)
+  local d = ns.Date("%d/%m/%Y", t)
+  return d == ns.Date("%d/%m/%Y") and "Aujourd'hui" or d == ns.Date("%d/%m/%Y", time() - 86400) and "Hier" or dayName(t) .. " " .. ns.Date("%d/%m", t)
 end
 -- Ton prénom cité : la ligne ressort
 local function names(text)
@@ -533,7 +533,7 @@ local function memberSheet(name)
   -- De quand date sa fiche (heure d'envoi par lui), et depuis quand il est absent, si le jeu le dit
   local mine = name == ns.GuildMe() or ns:MyChars()[name] ~= nil
   if m and not mine and (m.t or 0) > 0 then
-    who[#who + 1] = "|cff9a9a9a" .. ns.FrEn("fiche du ", "sheet from ") .. date("%d/%m", m.t) .. (ns.isStr(m.ver) and m.ver ~= "" and (" · addon " .. m.ver) or "") .. "|r"
+    who[#who + 1] = "|cff9a9a9a" .. ns.FrEn("fiche du ", "sheet from ") .. ns.Date("%d/%m", m.t) .. (ns.isStr(m.ver) and m.ver ~= "" and (" · addon " .. m.ver) or "") .. "|r"
   end
   local okS, away = false, nil
   if r.level and not r.online and not mine and ns._ContactSince then okS, away = pcall(ns._ContactSince, r) end
@@ -1475,7 +1475,7 @@ GUILD_TABS.avail = function()
   local key = ns.WeekKey(off)
   local start = ns.WeekStart(off)
   hub.pageSub:SetText(string.format("Semaine du %s au %s%s · clique sur les créneaux où tu es disponible. Chaque semaine est indépendante.",
-    date("%d/%m", start), date("%d/%m", start + 6 * 86400), off == 0 and " (cette semaine)" or (off == 1 and " (semaine prochaine)" or "")))
+    ns.Date("%d/%m", start), ns.Date("%d/%m", start + 6 * 86400), off == 0 and " (cette semaine)" or (off == 1 and " (semaine prochaine)" or "")))
   local NS = #ns.SLOTS
   local function dayOf(i) return math.floor((i - 1) / NS) + 1, (i - 1) % NS + 1 end
   -- Membres d'un créneau : rôle et nom en couleur de classe
@@ -1496,7 +1496,7 @@ GUILD_TABS.avail = function()
     local b = best[k]
     if b and b.r.n > 0 then
       local day, slot = dayOf(b.i)
-      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. date("%d/%m", start + (day - 1) * 86400) .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
+      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. ns.Date("%d/%m", start + (day - 1) * 86400) .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
         quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         sub = whoText(b.r.who, "   "),
         right = tostring(b.r.n), right2 = string.format("%s%d %s%d %s%d", ns.RoleIcon("T", 12), b.r.T, ns.RoleIcon("H", 12), b.r.H, ns.RoleIcon("D", 12), b.r.D),
@@ -1561,12 +1561,12 @@ GUILD_TABS.events = function()
     local mine = e.signups and e.signups[myName]
     if e == evs[1] then firstY = c.Y end
     if mine then answered = answered + 1
-    else ask[#ask + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = e.raid, sub = dayName(e.date) .. " " .. date("%d/%m · %H:%M", e.date), right = ns.FrEn("Répondre", "Answer"), color = { 1, 0.82, 0.3 }, tip = "Clic : je viens", go = function() ns:GuildSignup(e.id, "Y") end } end
+    else ask[#ask + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = e.raid, sub = dayName(e.date) .. " " .. ns.Date("%d/%m · %H:%M", e.date), right = ns.FrEn("Répondre", "Answer"), color = { 1, 0.82, 0.3 }, tip = "Clic : je viens", go = function() ns:GuildSignup(e.id, "Y") end } end
     local canCancel = ns:IsOfficer() or e.by == myName
     -- Jour en français (date("%a") donne « Sat ») : wday 1 = dimanche → ns.DAYS commence au lundi
     local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
     list[#list + 1] = {
-      title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      title = e.raid .. " — " .. day .. " " .. ns.Date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
       sub = string.format("par %s%s · |cff00ff00%d présent%s|r  %s %d  %s %d  %s %d · %d peut-être · %s", ns.ShortName(e.by),
         (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, ns.N(c.N, "absent", "absents")) .. (ns._RaidRes and ns._RaidRes.short(e) and " · |cffffd100" .. ns._RaidRes.short(e) .. "|r" or ""),
       right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "Clic : changer ma réponse",
@@ -1588,7 +1588,7 @@ GUILD_TABS.events = function()
     local e1 = evs[1]
     local left = e1 and (e1.date or 0) - now
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", over = ns.FrEn("Prochaine sortie", "Next outing"), title = e1 and e1.raid or "Aucune sortie prévue",
-      line = e1 and dayName(e1.date) .. " " .. date("%d/%m · %H:%M", e1.date) .. (left > 0 and ns.FrEn(" · dans ", " · in ") .. ns.SpanText(left) or ns.FrEn(" · en cours", " · in progress")) or (ns:IsOfficer() and "Crée-en une avec le bouton « Nouvelle sortie »." or "Les officiers peuvent en créer."),
+      line = e1 and dayName(e1.date) .. " " .. ns.Date("%d/%m · %H:%M", e1.date) .. (left > 0 and ns.FrEn(" · dans ", " · in ") .. ns.SpanText(left) or ns.FrEn(" · en cours", " · in progress")) or (ns:IsOfficer() and "Crée-en une avec le bouton « Nouvelle sortie »." or "Les officiers peuvent en créer."),
       stats = { { #evs, ns.FrEn("sorties prévues", "outings planned"), nil, ns.FrEn("sortie prévue", "outing planned") }, { e1 and firstY or "—", ns.FrEn("présents à la prochaine", "coming to the next one") }, { #evs > 0 and answered .. " / " .. #evs or "—", ns.FrEn("réponses données", "answers given") } },
       head = ns.FrEn("Ta réponse est attendue", "Your answer is awaited"), rows = ask, none = #evs > 0 and ns.FrEn("Tu as répondu à toutes les sorties.", "You answered every outing.") or ns.FrEn("Rien à répondre pour l'instant.", "Nothing to answer for now.") })
   end
@@ -2259,7 +2259,7 @@ GUILD_TABS.me = function()
     if r.guild == g then
       list[#list + 1] = { rawTitle = true, title = ns.ShortName(name) .. (name == main and "  |cffffd100(" .. ns.Tr("principal") .. ")|r" or "  |cff999999(" .. ns.Tr("reroll") .. ")|r"), titleColor = classColor(r.class),
         icon = ns.SpecIcon(r) or classIcon(r.class), sub = string.format("Niv %s · %s · %s", r.level or "?", (ns.SpecLine(r) or ""):gsub("^MS : ", ""), ns.RoleText(r.role or "D")),
-        right = r.ilvl and string.format("iLvl %.1f", r.ilvl) or "—", right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
+        right = r.ilvl and string.format("iLvl %.1f", r.ilvl) or "—", right2 = r.t and ("vu le " .. ns.Date("%d/%m", r.t)) or "" }
     end
   end
   -- Spé principale / secondaire : clic pour passer à la suivante (secondaire : « aucune » possible)
@@ -2353,7 +2353,7 @@ local BANK_NOT_SEEN = "La banque de guilde n'est pas encore vue : ouvre-la une f
 -- Dernière mise à jour du contenu : quand et par qui (copie reçue d'un membre, ou lue par toi)
 local function bankSeen(c)
   local by = c.who and ns.ShortName(c.who) or (ns.isStr(c.by) and (ns.ShortName(c.by) .. " (toi)")) or "toi"
-  return "Mis à jour le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. by
+  return "Mis à jour le " .. ns.Date("%d/%m à %H:%M", c.t or 0) .. " par " .. by
 end
 
 -- Banque de guilde en quadrillage (HubBank.lua), avec ses messages et son journal
@@ -2474,15 +2474,15 @@ local function logInfoRow(b, part, n)
   for _, e in ipairs(b.log) do if logPart(e) == part then first = e.t; break end end
   local word = part == "wd" and "retrait" or "dépôt"
   return { title = "Journal de la banque", quality = 1, icon = "Interface\\Icons\\INV_Misc_Book_09",
-    sub = (b.logT and ("Lu le " .. date("%d/%m à %H:%M", b.logT)) or "Lu à l'ouverture de la banque")
-      .. " · " .. n .. " " .. word .. (n > 1 and "s" or "") .. (first and (" depuis le " .. date("%d/%m", first)) or ""),
+    sub = (b.logT and ("Lu le " .. ns.Date("%d/%m à %H:%M", b.logT)) or "Lu à l'ouverture de la banque")
+      .. " · " .. n .. " " .. word .. (n > 1 and "s" or "") .. (first and (" depuis le " .. ns.Date("%d/%m", first)) or ""),
     tip = { "Journal de la banque de guilde", "Lu à chaque ouverture de la banque de guilde. Le jeu ne garde que les 25 dernières opérations de chaque onglet : l'addon les conserve toutes." } }
 end
 local function logEmptyText(b, part)
   if not b.logT then
     return "Journal pas encore lu : ouvre la banque de guilde chez le banquier, l'addon lit son journal et le garde (le jeu ne conserve que les 25 dernières opérations de chaque onglet)."
   end
-  return (part == "wd" and "Aucun retrait" or "Aucun dépôt") .. " dans le journal de la banque (lu le " .. date("%d/%m à %H:%M", b.logT) .. ")."
+  return (part == "wd" and "Aucun retrait" or "Aucun dépôt") .. " dans le journal de la banque (lu le " .. ns.Date("%d/%m à %H:%M", b.logT) .. ")."
 end
 
 -- Sous-titre : pour le contenu, l'heure de la dernière mise à jour et qui l'a faite, toujours ; pour l'historique,
@@ -2528,7 +2528,7 @@ GUILD_TABS.bank = function()
   local names = {}
   for i, L in ipairs(c and c.layout or {}) do names[i] = L.name end
   local function tabLabel(t) return t and (names[t] or ("Onglet " .. t)) or nil end
-  local today, yest = date("%d/%m/%Y"), date("%d/%m/%Y", time() - 86400)
+  local today, yest = ns.Date("%d/%m/%Y"), ns.Date("%d/%m/%Y", time() - 86400)
   local lastDay, shown = nil, 0
   local n = logCounts(b)[part]
   if n > 0 then list[#list + 1] = logInfoRow(b, part, n) end
@@ -2558,10 +2558,10 @@ GUILD_TABS.bank = function()
       what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
     end
     if mine and (q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true)) then
-      local day = date("%d/%m/%Y", e.t or 0)
+      local day = ns.Date("%d/%m/%Y", e.t or 0)
       if day ~= lastDay then
         lastDay = day
-        list[#list + 1] = { header = day == today and "Aujourd'hui" or day == yest and "Hier" or date("%d/%m/%Y", e.t or 0) }
+        list[#list + 1] = { header = day == today and "Aujourd'hui" or day == yest and "Hier" or ns.Date("%d/%m/%Y", e.t or 0) }
       end
       local dep = part == "dep"
       local where = (not e.money and #names > 1) and tabLabel(e.tab) or nil
@@ -2656,7 +2656,7 @@ PAGE_FUNCS.guild = function()
         x = x + 1
       end
       toolButton(x + 1, "‹", 30, function() hub.availWeek = math.max(0, off - 1); ns:ShowHub("guild") end):SetUsable(off > 0)
-      toolButton(x + 2, date("%d/%m", start) .. " – " .. date("%d/%m", start + 6 * 86400), 110, function() hub.availWeek = 0; ns:ShowHub("guild") end, nil, "ghost")
+      toolButton(x + 2, ns.Date("%d/%m", start) .. " – " .. ns.Date("%d/%m", start + 6 * 86400), 110, function() hub.availWeek = 0; ns:ShowHub("guild") end, nil, "ghost")
       toolButton(x + 3, "›", 30, function() hub.availWeek = math.min(ns.AVAIL_WEEKS - 1, off + 1); ns:ShowHub("guild") end):SetUsable(off < ns.AVAIL_WEEKS - 1)
     elseif hub.gEvView == "plan" and ns._RaidPlan then ns._RaidPlan.tools(x) -- (SoireeRaid.lua)
     elseif hub.gEvView == "res" and ns._RaidRes then ns._RaidRes.tools(x) -- (Reservations.lua)

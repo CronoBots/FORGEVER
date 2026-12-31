@@ -226,7 +226,7 @@ function ns.ResNames(l, max)
   end
   return table.concat(t, ", ") .. (more > 0 and " +" .. more or "")
 end
-local function dayText(t) return ns.Tr(ns.DAYS[(date("*t", t).wday + 5) % 7 + 1]) .. " " .. date("%d/%m", t) end
+local function dayText(t) return ns.Tr(ns.DAYS[(date("*t", t).wday + 5) % 7 + 1]) .. " " .. ns.Date("%d/%m", t) end
 
 -- Infobulle des objets (Tooltip.lua) : qui l'a réservé ; pendant le raid, à qui il sert le plus
 table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
@@ -315,7 +315,7 @@ function ns._RaidRes.tools(x)
   hub.toolFirst = true
   toolButton(x + 1, "← Retour", 90, function() hub.gEvView = "list"; reload() end)
   if not e then return end
-  hub.pageTitle:SetText(e.raid .. " · " .. ns.Tr(ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]) .. " " .. date(#l > 1 and "%d/%m" or ns.FrEn("%d/%m à %H:%M", "%d/%m at %H:%M"), e.date)) -- (deux sorties : le choix prend la place de l'heure)
+  hub.pageTitle:SetText(e.raid .. " · " .. ns.Tr(ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]) .. " " .. ns.Date(#l > 1 and "%d/%m" or "%d/%m à %H:%M", e.date)) -- (deux sorties : le choix prend la place de l'heure)
   local n = x + 2
   if #l > 1 then
     local choices = {}

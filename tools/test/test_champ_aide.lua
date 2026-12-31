@@ -114,6 +114,7 @@ do
   local S = ns.BGShortName
   check("nom court : fortin, tour, cimetière, mine", S("Fortin de Gîtepierre") == "Gîtepierre" and S("Tour de la Halte") == "Halte" and S("Cimetière Foudrepique") == "Foudrepique" and S("Mine de Froide-dent") == "Froide-dent", S("Tour de la Halte"))
   check("nom court : « de l' », côté gardé", S("Fortin de l'Aile de glace") == "Aile de glace" and S("Tour Loup-de-Givre occidentale") == "Loup-de-Givre occidentale" and S("Fortin nord de Dun Baldar") == "Nord de Dun Baldar", S("Fortin de l'Aile de glace"))
+  check("nom court : l'apostrophe du jeu (’) aussi", S("Fortin de l’Aile de glace") == "Aile de glace" and S("Mine d’Irondeep") == "Irondeep" and S("Cimetière de l’Étoile") == "Étoile", S("Mine d’Irondeep"))
   check("nom court en anglais", S("Stonehearth Bunker") == "Stonehearth" and S("Snowfall Graveyard") == "Snowfall" and S("West Frostwolf Tower") == "West Frostwolf")
   check("nom sans genre connu, ou trop court : gardé", S("Forge") == "Forge" and S("Écurie") == "Écurie" and S("Tour A") == "Tour A" and S(nil) == nil)
 end

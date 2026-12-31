@@ -88,7 +88,7 @@ check("liste du jeu cachée : le bloc prend sa place", top == 700 and left == 15
 TB.shown = true; TB.bottom = 520
 ObjectiveTrackerFrame = nil
 local l2, t2, w2, _, _, how = S.spot()
-check("pas de liste du jeu : sous la minicarte", how == "minicarte" and w2 == 240 and l2 and t2 ~= nil, tostring(how))
+check("plus de liste du jeu : le dernier coin où elle était", how == "dernier coin" and l2 == 1500 and t2 == 700 and w2 == 260, tostring(how))
 ObjectiveTrackerFrame = T
 local b = S.blocks[1]
 check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
@@ -440,6 +440,65 @@ local nOk, nFull = G.followMany("ench", many, true)
 check("liste pleine : 12 suivis, 2 refusés et comptés", nOk == 12 and nFull == 2, tostring(nOk) .. " " .. tostring(nFull))
 check("le bouton sait qu'ils sont suivis (pour pouvoir les retirer)", G.hasAll("ench", many))
 check("tout retirer d'un coup", G.followMany("ench", many, false) == 12 and #G.list() == 0 and not G.hasAll("ench", many))
+
+---------------------------------------------------------------------------
+-- 14) Aux limites (seconde vérification) : rang JcJ, réputation, lieu fermé, un seul donneur, un seul artisan
+---------------------------------------------------------------------------
+do
+  local keepDB, keepParse = ns.DBItem, ns.ParseSource
+  local SRC
+  ns.DBItem = function(id) return { id = id, src = "essai" } end
+  ns.ParseSource = function() return SRC[1], SRC[2], SRC[3], SRC[4] end
+  local function steps(src) SRC = src; return G.kinds.item({ kind = "item", id = 990001 }).steps end
+  local NEED, RANK = 6, 6
+  ns.PvPRankRequired = function() return NEED end
+  ns.PvPRank = function() return RANK end
+  ns.PvPCostShort = function() return "" end
+  local s = steps({ "p" })
+  check("JcJ : rang juste atteint, étape cochée", s[1].text == "Atteins le rang 6" and s[1].done and s[1].cur == 6, s[1].text)
+  RANK = 5; s = steps({ "p" })
+  check("… un rang en dessous : 5/6, pas cochée", not s[1].done and s[1].cur == 5 and s[1].need == 6)
+  NEED = 0; s = steps({ "p" })
+  check("… sans rang demandé : pas de « Atteins le rang 0 »", #s == 2 and s[1].text == "Réunis l'honneur demandé", s[1].text)
+  local ST = 6
+  ns.FactionStanding = function() return ST end
+  ns.SourceText = function() return "Aube d'argent : Honoré" end
+  check("réputation : juste au niveau, cochée", steps({ "r", "529", "6" })[1].done == true)
+  ST = 5
+  check("… un niveau en dessous : non", steps({ "r", "529", "6" })[1].done == false)
+  ST = nil
+  check("… réputation inconnue : non, sans erreur", steps({ "r", "529", "6" })[1].done == false)
+  local OPEN = false
+  ns.InstanceOpen = function() return OPEN end
+  check("donjon pas encore ouvert : c'est dit", steps({ "d", "2017", "10558" })[1].text:find("(pas encore ouvert)", 1, true) ~= nil)
+  OPEN = true
+  check("… ouvert : rien de plus", steps({ "d", "2017", "10558" })[1].text:find("ouvert", 1, true) == nil)
+  OPEN = nil
+  check("… on ne sait pas : rien d'inventé", steps({ "d", "2017", "10558" })[1].text:find("ouvert", 1, true) == nil)
+  ns.DBItem, ns.ParseSource = keepDB, keepParse
+  -- Un seul donneur de quêtes
+  REP = { 6, "Aube d'argent", 3200, 12000 }
+  GIVERS, NG = { [22] = { { 2, 150 } } }, 1
+  local r = G.kinds.rep({ kind = "rep", id = 529 })
+  check("un seul donneur : nommé, avec son lieu", r.steps[2].text == "Duc Nicolas a une quête pour toi" and r.steps[2].at and r.steps[2].at.map == 1423, r.steps[2].text)
+  GIVERS = { [11] = {}, [12] = {} }; NG = 2
+  local a, b = G.kinds.rep({ id = 529 }).steps[2].at, G.kinds.rep({ id = 529 }).steps[2].at
+  check("ailleurs : toujours le même donneur", a and b and a.map == b.map and a.x == b.x and a.map == 1422)
+  -- L'enchantement : un seul artisan, puis deux
+  ADV = { { slot = 5, status = "missing", best = { effect = 1, name = "E1" } } }
+  local keepM, keepH = ns.EnchantMakers, ns.EnchantHowTo
+  local MK = { { name = "Alia", online = true } }
+  ns.EnchantMakers = function() return MK end
+  ns.EnchantHowTo = function() return "Un enchanteur" end
+  G.forget()
+  local function lastE() local e = G.kinds.ench({ id = 5 }); return e.steps[#e.steps].text end
+  check("un seul artisan : pas de « ou 0 autre »", lastE() == "Demande-le à Alia (en ligne)", lastE())
+  MK[2] = { name = "Bob" }
+  check("deux : « ou 1 autre de la guilde »", lastE() == "Demande-le à Alia (en ligne) ou 1 autre de la guilde", lastE())
+  MK[3] = { name = "Cid" }
+  check("trois : au pluriel", lastE():find("ou 2 autres de la guilde$") ~= nil, lastE())
+  ns.EnchantMakers, ns.EnchantHowTo = keepM, keepH
+end
 
 if fails > 0 then error(fails .. " échec(s)") end
 print("OBJECTIFS : OK")

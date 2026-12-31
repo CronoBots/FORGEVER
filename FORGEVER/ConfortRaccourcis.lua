@@ -687,13 +687,13 @@ function ns.SendSettings(target)
   local id = tostring(math.random(100000, 999999))
   outgoing = { id = id, target = target, text = text, n = n, t = pnow() }
   psend("Q~" .. id .. "~" .. n .. "~" .. label(live()):gsub("~", ""):sub(1, 60), target)
-  ns.Notice(string.format(ns.FrEn("Réglages proposés à %s : il doit les accepter.", "Settings offered to %s: they must accept them."), target))
+  ns.Notice(string.format(ns.FrEn("Réglages proposés à %s : il doit les accepter.", "Settings offered to %s: they must accept them."), target), true)
   local mine = outgoing
   after(60, function()
     if outgoing == mine and not mine.sent then
       outgoing = nil
       ns.Notice(string.format(ns.FrEn("Pas de réponse de %s : il lui faut FORGEVER, avec la réception des réglages allumée.",
-        "No answer from %s: they need FORGEVER, with receiving settings turned on."), mine.target))
+        "No answer from %s: they need FORGEVER, with receiving settings turned on."), mine.target), true)
     end
   end)
   return true
@@ -712,11 +712,11 @@ end
 local function received(inc)
   incoming = nil
   local list = ns.ParseSettings(table.concat(inc.parts))
-  if not list then ns.Notice(string.format(ns.FrEn("Les réglages reçus de %s sont illisibles.", "The settings received from %s can't be read."), inc.who)) return nil end
+  if not list then ns.Notice(string.format(ns.FrEn("Les réglages reçus de %s sont illisibles.", "The settings received from %s can't be read."), inc.who), true) return nil end
   local name = freeName(inc.who)
   profiles()[name] = fromList(list)
   ns.Notice(string.format(ns.FrEn("Tu as reçu les réglages de %s : choisis le profil « %s » dans Réglages › Général › Profils pour t'en servir.",
-    "Settings from %s received: pick the « %s » profile in Settings › General › Profiles to use them."), inc.who, name))
+    "Settings from %s received: pick the « %s » profile in Settings › General › Profiles to use them."), inc.who, name), true)
   return name
 end
 function ns.ProfileMessage(text, sender)
@@ -743,7 +743,7 @@ function ns.ProfileMessage(text, sender)
           local left = offer.t + 60 - pnow()
           if left > 0.5 and offer.got > 0 and C_Timer and C_Timer.After then after(left, watch) return end
           incoming = nil
-          ns.Notice(string.format(ns.FrEn("Réception des réglages de %s interrompue.", "Receiving settings from %s was interrupted."), who))
+          ns.Notice(string.format(ns.FrEn("Réception des réglages de %s interrompue.", "Receiving settings from %s was interrupted."), who), true)
         end
         after(60, watch)
       end,
@@ -761,7 +761,7 @@ function ns.ProfileMessage(text, sender)
     if not (o and o.id == id and short(sender) == short(o.target)) then return end
     if kind == "N" then
       outgoing = nil
-      ns.Notice(string.format(ns.FrEn("%s ne veut pas de tes réglages.", "%s declined your settings."), o.target))
+      ns.Notice(string.format(ns.FrEn("%s ne veut pas de tes réglages.", "%s declined your settings."), o.target), true)
       return
     end
     o.sent = true
@@ -774,7 +774,7 @@ function ns.ProfileMessage(text, sender)
       if outgoing ~= o then return end
       if i > o.n then
         outgoing = nil
-        ns.Notice(string.format(ns.FrEn("Réglages envoyés à %s.", "Settings sent to %s."), o.target))
+        ns.Notice(string.format(ns.FrEn("Réglages envoyés à %s.", "Settings sent to %s."), o.target), true)
         return
       end
       local ok, res = psend("D~" .. o.id .. "~" .. i .. "~" .. o.n .. "~" .. o.text:sub((i - 1) * CHUNK + 1, i * CHUNK), o.target)
@@ -784,7 +784,7 @@ function ns.ProfileMessage(text, sender)
         if tries > 5 then
           outgoing = nil
           ns.Notice(string.format(ns.FrEn("Réglages pas envoyés à %s : le jeu refuse le message. Réessaie plus tard.",
-            "Settings not sent to %s: the game refuses the message. Try again later."), o.target))
+            "Settings not sent to %s: the game refuses the message. Try again later."), o.target), true)
           return
         end
         after(res == LOCKED and 10 or tries, step)

@@ -89,8 +89,8 @@ local function fightEnd(id, name, won)
   local now = time()
   local last = n.tries[#n.tries]
   if last and last.id == id and now - (last.t or 0) < 5 then return false end -- (la même fin dite deux fois)
-  local d = pull[id] and now - pull[id] or nil
-  pull[id] = nil
+  local d = id ~= nil and pull[id] and now - pull[id] or nil
+  if id ~= nil then pull[id] = nil end
   if #n.tries < MAX_TRIES then
     n.tries[#n.tries + 1] = { id = id, a = name, t = now, d = (d and d > 0 and d < 7200) and d or nil, ok = won and true or nil }
     seeRaid(n, true)
@@ -131,7 +131,10 @@ local function qualityOf(id, msg)
 end
 -- Le nom d'un joueur du raid, tel que la soirée le connaît (le message du jeu ne donne parfois que le prénom)
 local function known(n, name)
-  name = tostring(name):gsub("%-[^%-]*$", "")
+  name = tostring(name)
+  if n.who[name] then return name end -- (nom de famille avec un trait d'union : entier d'abord)
+  for full in pairs(n.who) do if full:sub(1, #name + 1) == name .. " " and name:find("-", 1, true) then return full end end
+  name = name:gsub("%-[^%-]*$", "")
   if n.who[name] then return name end
   local found
   for full in pairs(n.who) do
@@ -240,7 +243,7 @@ local function span(s)
   return string.format("%d min %02d", math.floor(s / 60), s % 60)
 end
 local function dayLine(n)
-  local day = ns.Tr(ns.DAYS[(date("*t", n.t0).wday + 5) % 7 + 1]) .. " " .. date("%d/%m", n.t0)
+  local day = ns.Tr(ns.DAYS[(date("*t", n.t0).wday + 5) % 7 + 1]) .. " " .. ns.Date("%d/%m", n.t0)
   local a, b = hour(n.t0), hour(n.t1 or n.t0)
   return day .. ", " .. (a == b and a or (a .. FrEn(" à ", " to ") .. b))
 end
@@ -324,7 +327,7 @@ function R.tools(x)
   if not n then return end
   if #l > 1 then
     local choices = {}
-    for _, v in ipairs(l) do choices[#choices + 1] = { v.t0, v.zone .. " · " .. date("%d/%m", v.t0) } end
+    for _, v in ipairs(l) do choices[#choices + 1] = { v.t0, v.zone .. " · " .. ns.Date("%d/%m", v.t0) } end
     x = x + 1
     ns._ToolChoice(x, FrEn("Soirée", "Night"), choices, n.t0, function(v) hub.gReportId = v; reload() end)
   end
@@ -382,7 +385,7 @@ function R.list()
     list[#list + 1] = { header = FrEn("Butin", "Loot"), count = #n.loot }
     for i, x in ipairs(n.loot) do
       local w = n.who[x.w]
-      list[#list + 1] = { key = "rr:l" .. i, id = x.i, link = x.l, noWish = true,
+      list[#list + 1] = { key = "rr:l" .. i, id = x.i, link = x.l, noWish = true, rawSub = true,
         sub = (w and w.c and ("|cff" .. ns.ClassHex(w.c)) or "") .. x.w .. (w and w.c and "|r" or "") .. (x.b and (" · " .. x.b) or ""), right = hour(x.t) }
     end
   end

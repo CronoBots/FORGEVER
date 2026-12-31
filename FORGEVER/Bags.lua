@@ -18,14 +18,16 @@ end
 local function slotInfo(bag, s)
   local info = C_Container.GetContainerItemInfo(bag, s)
   local id = info and (info.itemID or (ns.isStr(info.hyperlink) and tonumber(info.hyperlink:match("item:(%d+)"))))
-  return id, id and (info.stackCount or 1) or 0
+  return id, id and (info.stackCount or 1) or 0, id and info.isBound == true
 end
+-- (exemplaires liés, à part : invendables à l'hôtel des ventes, ils valent leur prix au marchand ; Persos.lua)
+local function noteBound(tied, id, cnt) tied[id] = (tied[id] or 0) + cnt end
 
 -- Lecture des sacs : { [id] = quantité }, place libre, place totale, et le rangement case par case, sac par sac
 -- (comme la banque : pour voir les sacs de tes autres personnages, 12/12/2026)
 local function readBags()
-  local items, free, total, layout = {}, 0, 0, {}
-  if not C_Container then return items, free, total, layout end
+  local items, free, total, layout, tied = {}, 0, 0, {}, {}
+  if not C_Container then return items, free, total, layout, tied end
   for i, bag in ipairs(bagList()) do
     local n = C_Container.GetContainerNumSlots(bag) or 0
     total = total + n
@@ -36,11 +38,11 @@ local function readBags()
       layout[#layout + 1] = L
     end
     for s = 1, n do
-      local id, cnt = slotInfo(bag, s)
-      if id then items[id] = (items[id] or 0) + cnt; L.slots[s] = id .. ":" .. cnt else free = free + 1 end
+      local id, cnt, lied = slotInfo(bag, s)
+      if id then items[id] = (items[id] or 0) + cnt; L.slots[s] = id .. ":" .. cnt; if lied then noteBound(tied, id, cnt) end else free = free + 1 end
     end
   end
-  return items, free, total, layout
+  return items, free, total, layout, tied
 end
 
 -- Banque du personnage sur Forever : des onglets (sacs 6 à 14 : Enum.BagIndex.CharacterBankTab_1…9), que donne
@@ -71,16 +73,17 @@ ns.BankTabs = bankTabs -- (aussi pour « Dans ta banque », Extras.lua)
 -- Lecture de la banque (ouverte) : { [id] = quantité }, place libre, place totale, et le rangement case par case,
 -- onglet par onglet ({ name, icon, size, slots = { [case] = "id:quantité" } }, comme la banque de guilde)
 local function readBank()
-  local items, free, total, layout = {}, 0, 0, {}
-  if not C_Container then return items, free, total, layout end
+  local items, free, total, layout, tied = {}, 0, 0, {}, {}
+  if not C_Container then return items, free, total, layout, tied end
   for i, t in ipairs(bankTabs()) do
     local n = C_Container.GetContainerNumSlots(t.bag) or 0
     if n > 0 then
       local name = ns.isStr(t.name) and t.name ~= "" and t.name or (i == 1 and "Banque" or ("Sac de banque " .. (i - 1)))
       local L = { name = name, icon = (ns.isNum(t.icon) and t.icon > 0 or ns.isStr(t.icon)) and t.icon or nil, size = n, slots = {} }
       for s = 1, n do
-        local id, cnt = slotInfo(t.bag, s)
+        local id, cnt, lied = slotInfo(t.bag, s)
         if id then
+          if lied then noteBound(tied, id, cnt) end
           items[id] = (items[id] or 0) + cnt
           L.slots[s] = id .. ":" .. cnt
         else free = free + 1 end
@@ -89,7 +92,7 @@ local function readBank()
       layout[#layout + 1] = L
     end
   end
-  return items, free, total, layout
+  return items, free, total, layout, tied
 end
 
 function ns:Inventories()
@@ -116,7 +119,7 @@ end
 function ns:ScanInventory()
   if not self.db then return end
   local r = self:MyInventory()
-  r.bags, r.free, r.size, r.bagLayout = readBags()
+  r.bags, r.free, r.size, r.bagLayout, r.boundBags = readBags()
   -- Équipement porté : compté aussi (« porté »)
   local worn = {}
   for slot = 1, 19 do
@@ -130,11 +133,11 @@ end
 
 function ns:ScanBankInventory()
   if not self.db then return end
-  local items, free, size, layout = readBank()
+  local items, free, size, layout, tied = readBank()
   -- Banque pas encore lisible (onglets pas encore connus) : la copie gardée ne change pas
   if size == 0 then return end
   local r = self:MyInventory()
-  r.bank, r.bankFree, r.bankSize, r.bankLayout = items, free, size, layout
+  r.bank, r.bankFree, r.bankSize, r.bankLayout, r.boundBank = items, free, size, layout, tied
   r.bankT = time()
   -- (page « Sacs et banque » ouverte : à jour)
   if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end
@@ -224,36 +227,74 @@ function ns:NoteSale(a, eta)
   local r = self:MyInventory()
   r.sales = r.sales or {}
   local now, x = time(), nil
-  for _, s in ipairs(r.sales) do if a[4] and s.id == a[4] then x = s end end
   if eta and eta <= now then return end
-  -- (déjà connue par la discussion ou le courrier, sans son numéro)
-  if not x and a[4] and a[6] then for _, s in ipairs(r.sales) do if not s.id and s.eta > now and endsWith(s.name, a[6]) then x = s; x.id = a[4]; break end end end
+  -- Une ligne est soit exacte (un courrier lu : plus jamais retouchée ici), soit estimée (ce qui est vendu et dont aucun
+  -- courrier n'a encore parlé). r.salePaid[enchère] = { n = exemplaires déjà payés par un courrier, t = première annonce }
+  local paid = 0
+  if a[4] then
+    r.salePaid = type(r.salePaid) == "table" and r.salePaid or {}
+    for id, o in pairs(r.salePaid) do if now - (o.t or 0) > 2 * 86400 then r.salePaid[id] = nil end end
+    local rec = r.salePaid[a[4]]
+    -- (un courrier lu avant l'annonce en direct d'une vente ne peut pas la payer : c'est celui d'une autre enchère)
+    local since = rec and rec.t or eta and 0 or now - 5
+    if not rec then
+      rec = { t = now, n = 0 }
+      for _, s in ipairs(r.sales) do if s.exact and s.id == a[4] then rec.n = rec.n + (s.n or 1) end end
+      r.salePaid[a[4]] = rec
+    end
+    -- Courriers lus sans savoir de quelle enchère ils venaient : au prix affiché d'abord, puis moins cher (une offre)
+    for pass = 1, 2 do
+      for _, s in ipairs(r.sales) do
+        local n = s.n or 1
+        if s.exact and not s.id and (s.seen or 0) >= since and endsWith(s.name, a[6]) and rec.n + n <= a[2] then
+          local full = ns.isNum(a[5]) and ns.isNum(s.bid) and a[5] * n
+          local same = not full or math.abs(s.bid - full) <= n
+          if same or pass == 2 and s.bid < full then s.id = a[4]; rec.n = rec.n + n end
+        end
+      end
+    end
+    paid = rec.n
+  end
+  for _, s in ipairs(r.sales) do if a[4] and s.id == a[4] and not s.exact then x = s end end
+  -- (déjà connue par la discussion, sans son numéro)
+  if not x and a[4] and a[6] then
+    for _, s in ipairs(r.sales) do if not s.id and not s.exact and s.eta > now and endsWith(s.name, a[6]) then x = s; x.id = a[4]; break end end
+  end
+  local left = a[2] - paid
+  if left <= 0 then
+    -- (tout est déjà payé par des courriers : rien à estimer)
+    if x then
+      if x.led and self.AHDropSold then pcall(self.AHDropSold, self, x.led) end
+      for i = #r.sales, 1, -1 do if r.sales[i] == x then table.remove(r.sales, i) end end
+    end
+    salesChanged()
+    return
+  end
   if not x then x = { id = a[4], eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
-  x.name, x.n, x.eta = a[6] or x.name, a[2], eta or x.eta
+  x.name, x.n, x.eta, x.item = a[6] or x.name, left, eta or x.eta, ns.isNum(a[1]) and a[1] or x.item
+  x.listed = eta and true or x.listed -- (nombre lu dans ta liste d'enchères : sûr, alors qu'une annonce ne le dit pas)
   local cut = a.cut or ns.AHCutRate and ns.AHCutRate() or 0.05 -- (celle de l'hôtel des ventes où l'objet a été posté)
   -- (31/12/2026, « cela me semble peu de po pour un cuir de diablosaure » : 18 cuirs affichés pour 1 po 43, le prix
   -- d'un seul. Le montant était calculé à la première annonce et gardé, alors que le nombre vendu continuait de
-  -- monter : il suit maintenant le nombre, tant que le courrier n'a pas donné le montant exact.)
+  -- monter : il suit maintenant le nombre.)
   local p = ns.isNum(a[5]) and a[5] > 0 and a[5] or x.p
   x.p = p
-  local moved = x.calcN ~= a[2]
-  local okD, dep = pcall(self.AHDepositFor, self, a[1])
-  dep = okD and ns.isNum(dep) and dep or 0
-  if p and not x.exact and (not x.amount or moved) then
-    x.amount = math.floor(p * a[2] * (1 - cut) + dep * a[2] + 0.5)
-  elseif p and x.exact and moved and ns.isNum(x.exactN) and a[2] > x.exactN then
-    -- (un courrier a déjà donné le montant exact des « exactN » premiers, et d'autres se sont vendus depuis : le
-    -- montant exact est gardé, le surplus est estimé au prix posté — sinon le nombre montait et le montant restait figé)
-    local extra = a[2] - x.exactN
-    x.amount = (x.exactAmount or x.amount or 0) + math.floor(p * extra * (1 - cut) + dep * extra + 0.5)
+  local moved = x.calcN ~= left
+  if p then
+    x.net = p * (1 - cut)
+    if not x.amount or moved then
+      local okD, dep = pcall(self.AHDepositFor, self, a[1])
+      dep = okD and ns.isNum(dep) and dep or 0
+      x.amount = math.floor((x.net + dep) * left + 0.5)
+    end
+    -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois ; sa ligne suit
+    -- aussi le nombre vendu
+    if ns.isNum(a[1]) and self.AHNoteSold and (not x.led or moved) then
+      local okL, k = pcall(self.AHNoteSold, self, a[1], left, x.net * left, x.led)
+      if okL and k then x.led = k end
+    end
+    x.calcN = left
   end
-  -- Portefeuille (24/12/2026) : la vente entre dans le relevé de ce que tu as vendu, une seule fois ; sa ligne suit
-  -- aussi le nombre vendu
-  if p and ns.isNum(a[1]) and self.AHNoteSold and (not x.led or moved) then
-    local okL, k = pcall(self.AHNoteSold, self, a[1], a[2], p * a[2] * (1 - cut), x.led)
-    if okL and k then x.led = k end
-  end
-  if p then x.calcN = a[2] end
   salesChanged()
 end
 -- Une même vente arrive deux fois (annonce du jeu avec son numéro, message de la discussion avec son nom), dans un ordre
@@ -333,21 +374,39 @@ function ns:ScanSaleMail()
     if okI and kind == "seller_temp_invoice" and ns.isNum(bid) then
       local amount = bid + (ns.isNum(dep) and dep or 0) - (ns.isNum(cut) and cut or 0)
       if ns.isNum(delay) and delay >= 1 and delay <= 1440 then self.db.saleDelay = delay * 60 end
+      local many = ns.isNum(count) and count > 0 and count or nil
       local x
+      local function mine(s) return not used[s] and s.eta > now - 300 and (not s.name or endsWith(s.name, name)) end
+      -- 1. Ce courrier, déjà lu à une ouverture précédente ; 2. sinon une vente annoncée dont le courrier manquait
       for _, s in ipairs(r.sales) do
-        if not used[s] and s.eta > now - 300 and (not s.name or endsWith(s.name, name))
-          and (not x or math.abs((s.amount or 0) - amount) < math.abs((x.amount or 0) - amount)) then x = s end
+        if s.exact and mine(s) and s.amount == amount and (not x or many and s.n == many and x.n ~= many) then x = s end
       end
-      if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
-      used[x], x.name, x.amount, x.exact = true, ns.isStr(name) and name or x.name, amount, true
-      -- (pile partie en plusieurs fois : ce courrier ne paie que « count » exemplaires)
-      if ns.isNum(count) and count > 0 then x.n = count end
-      x.exactN, x.exactAmount = ns.isNum(count) and count > 0 and count or x.n, amount -- (NoteSale : le surplus vendu ensuite)
+      if not x then
+        for _, s in ipairs(r.sales) do
+          if not s.exact and mine(s) and (not x or math.abs((s.amount or 0) - amount) < math.abs((x.amount or 0) - amount)) then x = s end
+        end
+        local rec = x and x.id and type(r.salePaid) == "table" and r.salePaid[x.id]
+        if x and many and x.listed and (x.n or 0) > many then
+          -- (pile partie en plusieurs fois : ce courrier ne paie que « count » exemplaires, le reste attend le sien)
+          local rest = x
+          rest.amount = rest.amount and math.floor(rest.amount * (rest.n - many) / rest.n + 0.5)
+          rest.n = rest.n - many
+          rest.calcN = rest.calcN and rest.n
+          if rest.led and rest.net and self.AHFixSold then pcall(self.AHFixSold, self, rest.led, rest.net * rest.n, rest.n) end
+          x = { id = rest.id, eta = rest.eta, item = rest.item }
+          r.sales[#r.sales + 1] = x
+        end
+        if not x then x = { eta = now + (self.db.saleDelay or SALE_DELAY) }; r.sales[#r.sales + 1] = x end
+        x.seen, x.n = now, many or x.n
+        if rec then rec.n = (rec.n or 0) + (x.n or 1) end
+      end
+      used[x], x.name, x.amount, x.exact, x.bid = true, ns.isStr(name) and name or x.name, amount, true, bid
       if x.led and self.AHFixSold then pcall(self.AHFixSold, self, x.led, bid - (ns.isNum(cut) and cut or 0), count)
       elseif not x.led and self.AHNoteSold then
         -- Vente faite hors ligne, ou annoncée sans prix : le courrier la donne. L'objet se retrouve par son nom parmi
         -- tes mises en vente ; la vente reste dans la liste tant que le courrier est là : notée une seule fois.
         local okP, id, posted = pcall(soldItem, name)
+        if x.item then okP, id = true, x.item end -- (reste d'une vente dont l'objet est déjà connu)
         if okP and ns.isNum(id) then
           local qty = ns.isNum(count) and count > 0 and count or x.n or posted or 1
           local okL, k = pcall(self.AHNoteSold, self, id, qty, bid - (ns.isNum(cut) and cut or 0))
@@ -685,11 +744,11 @@ function ns:AddCountLines(tooltip, id, head, held)
     if cc then name = string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255 + 0.5), math.floor(cc.g * 255 + 0.5), math.floor(cc.b * 255 + 0.5), name) end
     local where = {}
     -- (31/12/2026 : le lieu puis le nombre, comme « Banque de guilde 5 » — « 1 sacs » se lisait mal)
-    if c.bags > 0 then where[#where + 1] = ns.FrEn("sacs ", "bags ") .. c.bags end
-    if c.bank > 0 then where[#where + 1] = ns.FrEn("banque ", "bank ") .. c.bank end
+    if c.bags > 0 then where[#where + 1] = ns.FrEn("sacs", "bags") .. " " .. c.bags end
+    if c.bank > 0 then where[#where + 1] = ns.FrEn("banque", "bank") .. " " .. c.bank end
     if c.worn > 0 then where[#where + 1] = ns.FrEn("porté", "worn") end
-    if (c.ah or 0) > 0 then where[#where + 1] = ns.FrEn("HV ", "AH ") .. c.ah end
-    if (c.mail or 0) > 0 then where[#where + 1] = ns.FrEn("courrier ", "mail ") .. c.mail end
+    if (c.ah or 0) > 0 then where[#where + 1] = ns.FrEn("HV", "AH") .. " " .. c.ah end
+    if (c.mail or 0) > 0 then where[#where + 1] = ns.FrEn("courrier", "mail") .. " " .. c.mail end
     parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
   if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end

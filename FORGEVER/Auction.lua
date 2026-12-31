@@ -1610,6 +1610,11 @@ function ns:AHFixSold(k, amount, n)
     end
   end
 end
+-- Vente estimée que les courriers ont entièrement payée : sa ligne à elle s'en va
+function ns:AHDropSold(k)
+  local l = k and self:AHData(true).sold or {}
+  for i = #l, 1, -1 do if l[i].k == k then table.remove(l, i) return true end end
+end
 -- Par objet acheté ces « days » derniers jours (30) : { id, bought, paid, avg, sold (revendus, au plus ce que tu as
 -- acheté), back (reçu pour eux), gain (reçu moins leur prix d'achat moyen), left (pas revendus), tied (leur prix
 -- d'achat), now (prix du jour), latent (ce que le reste rapporterait vendu aujourd'hui, commission retirée) }.

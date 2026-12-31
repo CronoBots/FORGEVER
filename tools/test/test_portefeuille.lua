@@ -157,15 +157,63 @@ do
   check("relevé : une seule ligne pour cette vente, au bon nombre", #ns:AHData(true).sold == nSold + 1 and ns:AHData(true).sold[1].n == 18, #ns:AHData(true).sold)
   ns:NoteSale({ 602, 18, 0, 5151, nil, "Cuir test", cut = 0.05 })
   check("annonce sans prix : le montant ne bouge pas", sale().amount == one * 18)
-  x.amount, x.exact = 123456, true
-  ns:NoteSale({ 602, 20, 0, 5151, 15000, "Cuir test", cut = 0.05 })
-  check("montant exact lu dans le courrier : jamais recalculé", sale().amount == 123456)
-  -- Le courrier a payé 5 exemplaires, puis 13 autres se vendent sous le même numéro : le montant suit de nouveau
-  x.amount, x.exact, x.exactN, x.exactAmount, x.calcN = 70000, true, 5, 70000, 5
-  ns:NoteSale({ 602, 18, 0, 5151, 15000, "Cuir test", cut = 0.05 })
-  check("courrier ouvert entre deux ventes : le surplus s'ajoute au montant exact", sale().n == 18 and sale().amount == 70000 + one * 13, sale().amount)
-  ns:NoteSale({ 602, 18, 0, 5151, 15000, "Cuir test", cut = 0.05 })
-  check("… et la même annonce répétée ne l'ajoute pas deux fois", sale().amount == 70000 + one * 13, sale().amount)
+end
+-- Les courriers provisoires d'une pile partie en plusieurs fois (31/12/2026, seconde vérification) : chacun est payé une
+-- fois, le reste est estimé, et ni une relecture ni un retour à l'hôtel des ventes ne comptent deux fois
+do
+  local r, D = ns:MyInventory(), ns:AHData(true)
+  local BOX = {}
+  local oN, oH, oI = GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo
+  GetInboxNumItems = function() return #BOX end
+  GetInboxHeaderInfo = function() return nil, nil, "HV", "s", 0, 0, 29 end
+  GetInboxInvoiceInfo = function(i) return unpack(BOX[i], 1, 11) end
+  local P = 10000
+  local function mail(n, p) p = p or P; return { "seller_temp_invoice", "Pile test", "Acheteur", p * n, p * n, 0, p * n * 0.05, 60, nil, nil, n } end
+  local function reset() r.sales, r.salePaid, D.sold, BOX = {}, nil, {}, {} end
+  local function list(id, n, p) ns:NoteSale({ 602, n, 0, id, p or P, "Pile test", cut = 0.05 }, time() + 3000) end -- (lue dans ta liste d'enchères)
+  local function live(id, n, p) ns:NoteSale({ 602, n, 0, id, p or P, "Pile test", cut = 0.05 }) end -- (annonce en direct)
+  local function sums()
+    local n, money, sold, back = 0, 0, 0, 0
+    for _, x in ipairs(r.sales) do n, money = n + (x.n or 1), money + (x.amount or 0) end
+    for _, o in ipairs(D.sold) do sold, back = sold + o.n, back + o.a end
+    return n, money, sold, back
+  end
+  local dep = ns:AHDepositFor(602)
+  local function est(n) return math.floor((P * 0.95 + dep) * n + 0.5) end
+  local function is(label, n, exact, guess)
+    local a1, m, s1, b1 = sums()
+    check(label .. " : " .. n .. " exemplaires, une seule fois chacun", a1 == n and s1 == n, a1 .. " / " .. s1)
+    check(label .. " : argent en route et relevé justes", math.abs(m - (exact * P * 0.95 + (guess > 0 and est(guess) or 0))) <= 2 and math.abs(b1 - n * P * 0.95) <= 2, m .. " / " .. b1)
+  end
+  D.posts = D.posts or {}
+  D.posts[602] = { { n = 20, p = P, t = time() } }
+  reset(); list(1, 3); is("3 vendus", 3, 0, 3)
+  BOX = { mail(3) }; ns:ScanSaleMail(); is("leur courrier est lu", 3, 3, 0)
+  BOX = { mail(3), mail(5) }; ns:ScanSaleMail(); ns:ScanSaleMail()
+  check("second courrier, boîte relue deux fois : 8 en route, exacts", (sums()) == 8 and select(2, sums()) == 8 * P * 0.95, (sums()))
+  if #D.sold == 1 then ns:AHNoteSold(602, 5, 5 * P * 0.95) end -- (objet sans nom connu dans l'essai)
+  list(1, 10); is("10 vendus en tout", 10, 8, 2)
+  list(1, 10); is("… même liste relue", 10, 8, 2)
+  ns:ScanSaleMail(); is("… boîte relue", 10, 8, 2)
+  BOX = { mail(3), mail(5), mail(2) }; ns:ScanSaleMail(); is("dernier courrier : plus rien d'estimé", 10, 10, 0)
+  list(1, 10); is("… et la liste n'ajoute rien", 10, 10, 0)
+  reset(); list(2, 9); BOX = { mail(4) }; ns:ScanSaleMail(); is("9 vendus, un courrier de 4 : les 5 autres restent estimés", 9, 4, 5)
+  reset(); list(3, 6); list(3, 2); is("nombre corrigé à la baisse", 2, 0, 2)
+  -- Deux enchères du même objet : le courrier d'une vente faite hors ligne ne paie pas une vente annoncée après lui
+  reset(); BOX = { mail(1) }; ns:ScanSaleMail(); r.sales[1].seen = time() - 600
+  if #D.sold == 0 then r.sales[1].led = ns:AHNoteSold(602, 1, P * 0.95) end
+  live(4, 1); is("vente hors ligne, puis une autre annoncée", 2, 1, 1)
+  check("… la première garde son montant exact", r.sales[1].exact and r.sales[1].amount == P * 0.95 and r.sales[1].id == nil and #D.sold == 2)
+  -- La même vente, connue par son courrier puis par ta liste : une seule fois
+  reset(); BOX = { mail(1) }; ns:ScanSaleMail(); if #D.sold == 0 then r.sales[1].led = ns:AHNoteSold(602, 1, P * 0.95) end
+  list(5, 1); is("courrier d'abord, liste ensuite : une seule vente", 1, 1, 0)
+  -- Une enchère à un autre prix, plus cher que l'affiché : ce n'est pas elle
+  reset(); BOX = { mail(1, 3 * P) }; ns:ScanSaleMail(); list(6, 1)
+  check("courrier d'une enchère plus chère : pas confondu", (sums()) == 2, (sums()))
+  reset(); live(7, 20); BOX = { mail(5) }; ns:ScanSaleMail()
+  check("nombre d'une annonce (la pile entière) : le courrier fait foi", (sums()) == 5 and #r.sales == 1, (sums()))
+  GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo = oN, oH, oI
+  reset()
 end
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("PORTEFEUILLE OK")

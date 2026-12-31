@@ -273,9 +273,9 @@ end
 -- Une opération du journal en une ligne : « Aujourd'hui vers 15 h · Drakotan · Dépôt · Potion ×5 » (sans le nom pour
 -- ta propre banque) ; two : en deux lignes, l'objet puis qui et quand
 local function logLine(e, noWho, two)
-  local day = date("%d/%m/%Y", e.t or 0)
-  local when = (day == date("%d/%m/%Y") and "Aujourd'hui") or (day == date("%d/%m/%Y", time() - 86400) and "Hier")
-    or date("%d/%m", e.t or 0)
+  local day = ns.Date("%d/%m/%Y", e.t or 0)
+  local when = (day == ns.Date("%d/%m/%Y") and "Aujourd'hui") or (day == ns.Date("%d/%m/%Y", time() - 86400) and "Hier")
+    or ns.Date("%d/%m", e.t or 0)
   local dep = e.kind == "deposit" or e.kind == "depositSummary"
   local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
   local col = (e.kind == "move") and "|cffbfbfbf" or (dep and "|cff4dff66" or "|cffff7373")

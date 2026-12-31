@@ -206,7 +206,7 @@ function ns.GuildBoardCards()
   if N then
     c.big = N.raid
     local day = ns.DAYS[(date("*t", N.date).wday + 5) % 7 + 1]
-    c.lines[1] = { text = (ns.Tr and ns.Tr(day) or day) .. date(FrEn(" %d/%m à %H:%M", " %d/%m at %H:%M"), N.date), right = leftText(N.left), color = N.left < 86400 and WARN or nil }
+    c.lines[1] = { text = (ns.Tr and ns.Tr(day) or day) .. ns.Date(" %d/%m à %H:%M", N.date), right = leftText(N.left), color = N.left < 86400 and WARN or nil }
     c.lines[2] = { text = rolesText(N.roles), right = string.format(FrEn(plural(N.yes, "%d présent", "%d présents"), "%d coming"), N.yes) }
     if N.maybe + N.no > 0 then
       c.lines[#c.lines + 1] = { text = string.format(FrEn("%d peut-être · %d absents", "%d maybe · %d absent"), N.maybe, N.no), muted = true }

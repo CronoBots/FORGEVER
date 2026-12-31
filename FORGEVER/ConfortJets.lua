@@ -252,7 +252,7 @@ local function items()
     for _, d in ipairs(out) do if d.winner then live[d.link .. d.winner.name] = true end end
     for _, p in ipairs(past()) do
       if str(p.l) and not live[p.l .. tostring(p.w)] and wanted(p.l) then
-        out[#out + 1] = { link = p.l, winner = { name = p.w, class = p.c, state = p.s, roll = p.r, me = p.me }, done = 0, n = {}, rolls = {}, when = (p.z and p.z .. " · " or "") .. date("%d/%m %H:%M", p.t) }
+        out[#out + 1] = { link = p.l, winner = { name = p.w, class = p.c, state = p.s, roll = p.r, me = p.me }, done = 0, n = {}, rolls = {}, when = (p.z and p.z .. " · " or "") .. ns.Date("%d/%m %H:%M", p.t) }
       end
     end
   end

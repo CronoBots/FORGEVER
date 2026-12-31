@@ -87,7 +87,16 @@ d.members[ana].fun = "n'importe quoi"
 check("fiche illisible : ignorée", #ns.FunRanking(1) == 2)
 d.members[ana].fun = "30.5.0.0.0.10.87"
 
--- 5) La page
+-- 5) La page (chaque fiche lue une seule fois pour les vingt classements)
+do
+  local real, n = ns.ParseFunShare, 0
+  ns.ParseFunShare = function(...) n = n + 1 return real(...) end
+  ns:ShowHub("home"); n = 0
+  ns._GuildTabs.fun()
+  local members = 0; for _ in pairs(ns:GuildMembersAndMe()) do members = members + 1 end
+  check("page : chaque fiche lue une fois, pas vingt", n <= members and n >= 1, n .. " pour " .. members)
+  ns.ParseFunShare = real
+end
 ns:ShowHub("g:fun")
 for _ = 1, 10 do if #TIMERS == 0 then break end RunTimers() end
 local hub = WFOHubFrame

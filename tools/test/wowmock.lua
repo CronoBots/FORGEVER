@@ -68,6 +68,7 @@ function Frame:RemoveMaskTexture() rawset(self, "_mask", nil) end
 function Frame:SetTexCoord() if rawget(self, "_mask") then error("Texture:SetTexCoord(): Cannot set tex coords when texture has mask.", 2) end end
 function Frame:GetText() return self._text or "" end
 function Frame:GetStringHeight() return 100 end
+function Frame:GetEffectiveAlpha() return 1 end
 function Frame:GetChecked() return self._checked end
 function Frame:SetChecked(v) self._checked = v end
 function Frame:GetID() return self._id or 0 end

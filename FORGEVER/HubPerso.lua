@@ -540,12 +540,12 @@ PAGE_FUNCS.ah = function()
   for _ in pairs(slots) do nSlots = nSlots + 1 end
   hub.pageTitle:SetText("Hôtel des ventes")
   local scanTxt = ns:IsScanning() and (ns.ahStatus or "Lecture en cours…")
-    or ((t and t > 0) and ("Prix lus le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), t)) or "Prix pas encore lus")
+    or ((t and t > 0) and ("Prix lus le " .. ns.Date("%d/%m à %H:%M", t)) or "Prix pas encore lus")
   -- Prix lus par la guilde (GuildAH.lua)
   local gcount, gtime, gwho = 0, 0, nil
   if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
   if gcount > 0 and not ns:IsScanning() then
-    scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), gtime))
+    scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), ns.Date("%d/%m à %H:%M", gtime))
   end
   if busy then scanTxt = scanTxt .. " · Calcul des améliorations en vente…" end
   hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · Hôtel des ventes ouvert : clique sur « Lire les prix ».")
@@ -671,7 +671,7 @@ PAGE_FUNCS.ah = function()
   -- Des prix sont connus (lus par toi ou par ta guilde) : le conseil « lis les prix » n'a plus de sens
   local readAt = math.max(tonumber(t) or 0, gcount > 0 and tonumber(gtime) or 0)
   local nothing = readAt > 0 and string.format(ns.FrEn("Rien dans tes sacs ne se vend mieux à l'hôtel des ventes qu'au marchand, d'après les prix lus le %s.",
-    "Nothing in your bags sells better at the auction house than to a vendor, going by the prices read on %s."), date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), readAt)) or nil
+    "Nothing in your bags sells better at the auction house than to a vendor, going by the prices read on %s."), ns.Date("%d/%m à %H:%M", readAt)) or nil
   if hub.ahVendor then
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_02", over = ns.FrEn("Ce que tu as à vendre", "What you have to sell"),
       title = sellN > 0 and ns.FrEn("+ ", "+ ") .. M(math.floor(sellGain + 0.5)) or ns.FrEn("Rien de plus à gagner", "Nothing more to earn"),
@@ -682,8 +682,8 @@ PAGE_FUNCS.ah = function()
   else
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
       title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
-      line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), gtime)
-        or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
+      line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. ns.Date("%d/%m à %H:%M", gtime)
+        or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. ns.Date("%d/%m à %H:%M", t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
       stats = { { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", ns.FrEn("le meilleur gain", "biggest upgrade"), bestUp > 0 and { 0.35, 1, 0.45 } or nil }, { deals, ns.FrEn("à bon prix", "good deals"), nil, ns.FrEn("à bon prix", "good deal") }, { sellN, ns.FrEn("objets à vendre dans tes sacs", "items to sell in your bags") } },
       none = ns.FrEn("Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».", "Open the auction house, then click \"Read prices\".") })
   end
@@ -2361,7 +2361,7 @@ local function taskGo(v, t)
     if not t.page or not ns.PageOn(t.page) then return nil end
     return function() if t.att then hub.attOpen[t.att] = true end; ns:ShowHub(t.page) end
   end
-  if t.kind == "gear" and v.class and ns.PageOn("upgrades") then return function() ns.PlanAs(v.key, "bislist") end end
+  if t.kind == "gear" and v.class and ns.PageOn("gear") then return function() ns.PlanAs(v.key, "bislist") end end
 end
 local function charDetailRows(list, v, tasks)
   local I = "Interface\\Icons\\"
@@ -4713,8 +4713,8 @@ local function charsList()
     local r, who = c.r, c.who
     list[#list + 1] = { key = "char:" .. who, rawTitle = true, title = ns.ShortName(who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
       sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
-        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date(ns.FrEn("%d/%m", "%m/%d"), r.bankT or 0)) or " · banque : pas encore vue"),
-      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date(ns.FrEn("%d/%m %H:%M", "%m/%d %H:%M"), r.t)) or "",
+        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, ns.Date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
+      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. ns.Date("%d/%m %H:%M", r.t)) or "",
       tip = (r.bankLayout and "Clic : sa banque, case par case" or "")
         .. (who ~= myCharKey() and ((r.bankLayout and "\n" or "") .. "Clic droit : l'oublier") or ""),
       onClick = r.bankLayout and function() hub.pbWho, hub.pbWhat = who, "bank"; hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end or nil,
@@ -4802,7 +4802,7 @@ PAGE_FUNCS.bags = function()
   if bagsOf then
     if who == myCharKey() then pcall(ns.ScanInventory, ns); r = ns:Inventories()[who] or r end
     local titleB = "Sacs de " .. name
-    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.t)) or "pas encore vus") .. ". "
+    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. ns.Date("%d/%m à %H:%M", r.t)) or "pas encore vus") .. ". "
       .. ns.FrEn("Gardés sur ton ordinateur, jamais partagés avec les autres joueurs.", "Kept on your computer, never shared with other players."))
     local none = ns.FrEn("Les sacs de " .. name .. " seront connus à sa prochaine connexion.", name .. "'s bags will be known at their next login.")
     local empty = q ~= "" and "Aucun objet de ces sacs ne correspond à la recherche." or "Sacs vides."
@@ -4822,7 +4822,7 @@ PAGE_FUNCS.bags = function()
     showRows(list, empty)
     return
   end
-  local seen = r.bankT and r.bankLayout and ("vue le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.bankT)) or "pas encore vue"
+  local seen = r.bankT and r.bankLayout and ("vue le " .. ns.Date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
   -- Comme le sac : tous les onglets réunis, dans les rubriques du sac (HubBank.lua)
   if view == "type" then
@@ -4842,7 +4842,7 @@ PAGE_FUNCS.bags = function()
   end
   local list = {}
   if r.bankLayout then
-    list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. date(ns.FrEn("%d/%m à %H:%M", "%m/%d at %H:%M"), r.bankT or 0),
+    list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. ns.Date("%d/%m à %H:%M", r.bankT or 0),
       tip = PRIVATE, right = r.bankSize and ((r.bankSize - (r.bankFree or 0)) .. "/" .. r.bankSize .. " cases") or nil }
     ns.BankTypeRows(r.bankLayout, q, list)
   end

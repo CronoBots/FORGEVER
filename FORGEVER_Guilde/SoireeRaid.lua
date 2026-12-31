@@ -239,7 +239,7 @@ local function upcoming()
   table.sort(out, function(a, b) if a.date ~= b.date then return a.date < b.date end return a.id < b.id end)
   return out
 end
-local function dayText(t) return ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] .. " " .. date("%d/%m à %H:%M", t) end
+local function dayText(t) return ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] .. " " .. ns.Date("%d/%m à %H:%M", t) end
 local function current()
   local l = upcoming()
   for _, e in ipairs(l) do if e.id == hub.gPlanId then return e, l end end

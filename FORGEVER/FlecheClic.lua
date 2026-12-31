@@ -75,11 +75,14 @@ local function click()
   return done
 end
 
+-- La feuille est faite hors combat, dès que la carte existe : le jeu refuse en combat de laisser passer le clic gauche.
+-- Tant que ce n'est pas réglé, elle ne prend rien (sinon Ctrl + clic gauche serait avalé pendant tout le combat).
 local sheet, passes
+local function fighting() return InCombatLockdown and InCombatLockdown() end
 local function update()
   local want = on() and WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame:IsShown() and IsControlKeyDown and IsControlKeyDown() and true or false
   if not sheet then
-    if not want then return end
+    if not (on() and WorldMapFrame and WorldMapFrame.ScrollContainer) or fighting() and not want then return end
     sheet = CreateFrame("Frame", "FORGEVERCarteClic", WorldMapFrame.ScrollContainer)
     sheet:SetAllPoints(WorldMapFrame.ScrollContainer)
     sheet:SetFrameStrata("HIGH"); sheet:SetFrameLevel(505) -- (sous les boutons posés sur la carte : ils gardent leurs clics)
@@ -90,14 +93,13 @@ local function update()
       end
     end)
   end
-  sheet:EnableMouse(want)
-  if want then
-    -- Le survol passe dessous (infobulles des repères), et le clic gauche aussi quand le jeu le permet ici
-    if sheet.SetMouseMotionEnabled then pcall(sheet.SetMouseMotionEnabled, sheet, false) end
-    if not passes and sheet.SetPassThroughButtons and not (InCombatLockdown and InCombatLockdown()) then
-      passes = pcall(sheet.SetPassThroughButtons, sheet, "LeftButton", "MiddleButton", "Button4", "Button5")
-    end
+  if not passes and not fighting() then
+    passes = not sheet.SetPassThroughButtons or pcall(sheet.SetPassThroughButtons, sheet, "LeftButton", "MiddleButton", "Button4", "Button5")
   end
+  want = want and (passes or not fighting())
+  sheet:EnableMouse(want)
+  -- Le survol passe dessous (infobulles des repères)
+  if want and sheet.SetMouseMotionEnabled then pcall(sheet.SetMouseMotionEnabled, sheet, false) end
 end
 local hooked = false
 local function hook()
@@ -106,7 +108,7 @@ local function hook()
   WorldMapFrame:HookScript("OnShow", update)
   WorldMapFrame:HookScript("OnHide", update)
 end
-ns.ConfortEvent("arrowMapClick", { "MODIFIER_STATE_CHANGED", "PLAYER_ENTERING_WORLD" }, function() pcall(hook); update() end)
+ns.ConfortEvent("arrowMapClick", { "MODIFIER_STATE_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }, function() pcall(hook); update() end)
 ns.ConfortWhen({ "arrow", "arrowMapClick" }, function() pcall(hook); update() end)
 
 ns._FlecheClic = { update = update, point = point, click = click, sheet = function() return sheet end } -- (tests)

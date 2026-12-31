@@ -428,7 +428,7 @@ function ns:PlanGuideStart(line, to, plan)
   p.on = true
   ns.ConfortChar().planGuide = p
   listen(true); paint()
-  goalSync()
+  goalSync(true) -- (même métier, but plus loin : l'objectif déjà atteint reprend)
 end
 function ns:PlanGuideSkip()
   local p = saved()
@@ -467,7 +467,7 @@ function ns:PlanGuideToggle()
   if not p then if self.OpenPlanPage then self:OpenPlanPage() end return end
   if p.on then return self:PlanGuideStop() end
   p.on = true; listen(true); paint()
-  goalSync()
+  goalSync(true)
 end
 ns.ConfortAtStart(function()
   local p = saved()

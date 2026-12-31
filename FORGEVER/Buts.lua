@@ -45,6 +45,7 @@ local function store()
   return l
 end
 function G.list() return store() end
+local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche }
 local function find(kind, id)
   for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
 end
@@ -118,7 +119,7 @@ local function insideOf(zone)
 end
 local function npcPlace(id, label)
   local n = fn("RecipeNpc", id)
-  if type(n) == "table" then return place(n.map, n.x, n.y, label or n.fr or n.en) end
+  if type(n) == "table" then return place(n.map, n.x, n.y, label or n.name or n.fr or n.en) end
 end
 
 local BY = {}
@@ -130,6 +131,7 @@ function BY.d(d, a, b, c, steps)
   if b == "-1" then b = fn("LearnedBoss", d.id) or b end
   local boss = fn("NpcName", b)
   local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id]
+  name = name and ns.Tr(name) -- (les ailes n'ont que leur nom français : « Stratholme – Vivante »)
   local known = zone and ns.INSTANCE_INFO and ns.INSTANCE_INFO[zone]
   if known and name then
     local map, x, y = entrance(zone)
@@ -304,8 +306,9 @@ function G.add(kind, id)
   return true
 end
 function G.remove(kind, id)
-  local _, i = find(kind, id)
+  local g, i = find(kind, id)
   if not i then return false end
+  if guided and guided.g == g then guided = nil end
   table.remove(store(), i)
   changed()
   return true
@@ -315,22 +318,28 @@ function G.follow(kind, id, quiet)
   local ok, why = G.add(kind, id)
   if quiet then return ok, why end
   local name = kind == "item" and itemName(id) or ""
-  if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name))
-  elseif why == "full" then ns.Notice(string.format(L("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), G.MAX))
-  elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name)) end
+  if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
+  elseif why == "full" then ns.Notice(string.format(L("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), G.MAX), true)
+  elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name), true) end
   return ok, why
 end
 
 ---------------------------------------------------------------------------
 -- Le guidage : au clic sur un objectif, le repère du jeu, la flèche et le chemin vers l'étape en cours
 ---------------------------------------------------------------------------
-local guided -- { g = objectif, at = lieu donné à la flèche }
 local function samePlace(a, b) return a and b and a.map == b.map and math.abs(a.x - b.x) < 0.01 and math.abs(a.y - b.y) < 0.01 end
 -- L'objectif guidé : seulement tant que le repère du jeu est encore le sien
 function G.guided()
   if not guided then return nil end
   if not samePlace(ns.GoLabel, guided.at) then guided = nil return nil end
-  if C_Map and C_Map.GetUserWaypoint and ask(C_Map.GetUserWaypoint) == nil then guided = nil return nil end
+  if C_Map and C_Map.GetUserWaypoint then
+    local p = ask(C_Map.GetUserWaypoint)
+    if p == nil then guided = nil return nil end
+    -- (repère posé par le joueur lui-même sur la carte : le nom sous la flèche n'a pas bougé, mais ce n'est plus le nôtre)
+    local at = type(p) == "table" and p.position
+    if type(at) == "table" and num(p.uiMapID) and num(at.x) and num(at.y) and not (p.uiMapID == guided.at.map
+      and math.abs(at.x * 100 - guided.at.x) < 0.3 and math.abs(at.y * 100 - guided.at.y) < 0.3) then guided = nil return nil end
+  end
   return guided.g
 end
 -- Rend true si la flèche est partie ; false si l'étape n'a pas de lieu connu
@@ -351,8 +360,8 @@ function G.go(g, quiet, auto)
   if not quiet then
     local inside = ask(IsInInstance)
     if inside and not (issecretvalue and issecretvalue(inside)) then
-      ns.Notice(string.format(L("Repère posé : %s. La flèche reprend dès ta sortie de l'instance.", "Pin placed: %s. The arrow resumes once you leave the instance."), o.at.label or o.title))
-    else ns.Notice(string.format(L("En route : %s.", "On your way: %s."), o.at.label or o.title)) end
+      ns.Notice(string.format(L("Repère posé : %s. La flèche reprend dès ta sortie de l'instance.", "Pin placed: %s. The arrow resumes once you leave the instance."), o.at.label or o.title), true)
+    else ns.Notice(string.format(L("En route : %s.", "On your way: %s."), o.at.label or o.title), true) end
   end
   changed()
   return true
@@ -403,8 +412,9 @@ function G.refresh()
   G.forget()
   if G.sync then pcall(G.sync) end -- (ButsSortes.lua : le plan de métier et la réputation que tu suis)
   local l = store()
-  if #l == 0 then return end
+  if #l == 0 then guided = nil return end
   local was = guided and G.guided()
+  if was and not find(was.kind, was.id) then guided, was = nil, nil end -- (retiré entre-temps : plus rien à guider)
   for _, g in ipairs(l) do
     local o = G.steps(g)
     if o.done and not g.done then

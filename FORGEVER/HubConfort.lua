@@ -693,9 +693,14 @@ end
 ns._SettingsReset = resetCat -- (tests)
 -- « Tout couper » (30/12/2026) : toutes les aides allumées du sujet d'un coup ; leurs options gardent leur valeur, et
 -- « Réglages de départ » les rallume comme au premier jour
+-- (seulement les aides : jamais une partie de l'addon, un module ni une page — « Réglages de départ » ne les rend pas tous)
+local function helpersOn(cat)
+  local l = {}
+  counts(cat, function(r) if not (r.key:find("^module:") or r.key:find("^addon:") or r.key:find("^page:")) then l[#l + 1] = r.key end end)
+  return l
+end
 local function offCat(cat)
-  local todo = {}
-  counts(cat, function(r) todo[#todo + 1] = r.key end)
+  local todo = helpersOn(cat)
   for _, k in ipairs(todo) do ns:SetConfort(k, false) end
   ns:ShowHub("settings")
   return #todo
@@ -1045,12 +1050,12 @@ draw = function()
     end, nil, "ghost")
   end
   -- « Tout couper », seulement quand le sujet ouvert a une aide allumée
-  if q == "" and not state.shut and state.cat ~= "decouvrir" and (counts(state.cat)) > 0 then
+  if q == "" and not state.shut and state.cat ~= "decouvrir" and #helpersOn(state.cat) > 0 then
     nTool = nTool + 1
     toolButton(nTool, ns.FrEn("Tout couper", "Turn all off"), 110, function()
       local label, cat = catLabel(), state.cat
       ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\n" .. string.format(ns.FrEn("Couper toutes les aides de « %s » ? « Réglages de départ » les remet comme au premier jour.",
-        "Turn off every helper of “%s”? “Starting settings” brings them back as on day one."), label),
+        "Turn off every helper of “%s”? “Default settings” brings them back as on day one."), label),
         onAccept = function() offCat(cat) end })
     end, nil, "ghost")
   end

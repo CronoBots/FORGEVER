@@ -606,7 +606,7 @@ local function drawRun(x)
         click = token and function() win:Hide(); ns.OpenTokenSets(id) end or nil })
     end
   end)
-  win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
+  win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. ns.Date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
 end
 -- Totaux de tous tes passages notés (20/12/2026, « Oui » à la page de totaux, relecture avant suppression de l'ancien
 -- journal des donjons) : passages, temps, or, expérience, morts, jets Besoin gagnés et perdus, puis chaque donjon avec
@@ -656,7 +656,7 @@ local function drawTotals()
       local tip = string.format(ns.Tr("%d terminés jusqu'au bout"), t.full) .. "|n" .. ns.Tr("Boss vaincus") .. " : " .. t.boss
         .. "|n" .. ns.Tr("Expérience gagnée") .. " : " .. ns.BigNum(t.xp) .. "|n" .. ns.Tr("Morts") .. " : " .. t.deaths
         .. "|n" .. ns.Tr("Objets bleus ou mieux obtenus") .. " : " .. t.items
-        .. (t.since and ("|n" .. ns.Tr("Depuis le") .. " " .. date(ns.LANG == "en" and "%m/%d" or "%d/%m", t.since)) or "")
+        .. (t.since and ("|n" .. ns.Tr("Depuis le") .. " " .. ns.Date("%d/%m", t.since)) or "")
       r:Fill(o, { icon = "Interface\\Icons\\INV_Misc_PocketWatch_02", name = string.format(ns.Tr(t.n > 1 and "%d passages" or "%d passage"), t.n),
         info = clock(t.d) .. " · " .. ns.MoneyShort(t.gold), tip = tip })
     elseif o.kind == "rolls" then
@@ -688,7 +688,7 @@ function draw()
     local name = ns.InstanceName and ns.InstanceName(x.zid) or "Donjon"
     local info = { clock(x.d) }
     if x.gold > 0 then info[#info + 1] = ns.MoneyShort(x.gold) end
-    local tip = date("%d/%m à %H:%M", x.at) .. "|n" .. (x.full and "Donjon terminé" or "Quitté avant la fin") .. (x.record and " · nouveau record" or "")
+    local tip = ns.Date("%d/%m à %H:%M", x.at) .. "|n" .. (x.full and "Donjon terminé" or "Quitté avant la fin") .. (x.record and " · nouveau record" or "")
     tip = tip .. "|n" .. ((x.group or 1) > 1 and ("En groupe (" .. x.group .. " joueurs)") or "Seul")
     tip = tip .. "|nBoss vaincus : " .. x.boss
     -- Heure de chaque boss depuis l'entrée, dans l'ordre

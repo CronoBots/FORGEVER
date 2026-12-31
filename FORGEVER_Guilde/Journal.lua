@@ -169,7 +169,7 @@ local function ago(t)
   if s < 3600 then return s < 300 and FrEn("à l'instant", "just now") or string.format(FrEn("il y a %d min", "%d min ago"), math.floor(s / 60)) end
   if s < 86400 then return string.format(FrEn("il y a %d h", "%d h ago"), math.floor(s / 3600)) end
   if s < 30 * 86400 then return string.format(FrEn("il y a %d j", "%d d ago"), math.floor(s / 86400)) end
-  return date and date("%d/%m/%Y", t) or ""
+  return date and ns.Date("%d/%m/%Y", t) or ""
 end
 ns._JournalAgo = ago
 

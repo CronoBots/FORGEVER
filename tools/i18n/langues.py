@@ -26,7 +26,7 @@ GAP_ONLY = ("SpellName", "GameObjects")
 LOOSE = ("GlobalStrings", "SpellItemEnchantment", "ItemSparse", "SpellName", "GameObjects")
 NAMES = {"de": "Deutsch", "es": "Español", "pt": "Português", "ru": "Русский", "mx": "Español (México)"}
 SKIP = re.compile(r"^(Locale.*|.*Data|QuestNames|UpdateNotes|NpcNamesFR)\.lua$")
-PAIR = re.compile(r'(?:ns\.FrEn|\bL)\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)')
+PAIR = re.compile(r'(?:\bFrEn|\bL)\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)')
 LIT = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 SPEC = re.compile(r"%[-+#0]*\d*(?:\.\d+)?[sdifgxc]|%%")  # (« 100 % de » n'est pas un format : pas d'espace)
 SUFFIX = re.compile(r"[a-zà-ÿ]%s")  # « prête%s » : le « s » du pluriel français, collé au mot
@@ -72,6 +72,32 @@ def sources():
     return {k: v for k, v in out.items() if re.search(r"[A-Za-zÀ-ÿ]{2}", k)}
 
 
+def counted():
+    """Couples singulier / pluriel donnés à ns.N dans le code."""
+    plain = r'"((?:[^"\\]|\\.)*)"'
+    out = set()
+    for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER*", "*.lua"))):
+        if SKIP.match(os.path.basename(f)):
+            continue
+        s = io.open(f, encoding="utf-8", errors="replace").read()
+        for m in re.finditer(r"ns\.N\(", s):
+            depth, i = 0, m.end() - 1
+            while i < len(s):
+                depth += (s[i] == "(") - (s[i] == ")")
+                if depth == 0:
+                    break
+                i += 1
+            arg = s[m.end():i]
+            two = re.findall(r'(?:ns\.FrEn|\bL|\bFrEn)\(\s*' + plain + r'\s*,\s*' + plain + r'\s*\)', arg)
+            if len(two) >= 2:
+                out.add((unesc(two[-2][0]), unesc(two[-1][0])))
+            elif not two:
+                e = re.search(plain + r'\)?\s*,\s*(?:ns\.Tr\()?' + plain + r'\)?$', arg)
+                if e:
+                    out.add((unesc(e.group(1)), unesc(e.group(2))))
+    return sorted(out)
+
+
 def q(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\\\\n", "\\n") + '"'
 
@@ -87,6 +113,13 @@ def build():
             if d[k] != "":
                 lines.append(f"  [{q(k)}] = {q(d[k])},")
         lines.append("}")
+        if code == "ru":
+            # Pluriel après un nombre (ns.N, Core.lua) : « 2 à 4 ¦ 5 et plus », à part du mot seul (« Предметы »)
+            pl = load("pluriels_ru.json")
+            lines.append("WFO_LOCALES.ru_n = {")
+            for k in sorted(pl):
+                lines.append(f"  [{q(k)}] = {q(pl[k])},")
+            lines.append("}")
         if code == "es":
             mx = load("mx.json")
             lines.append("WFO_LOCALES.mx = {")
@@ -151,11 +184,27 @@ def check():
         if len(errs) > 40:
             print(f"  … et {len(errs) - 40} autres")
         bad += len(errs)
+    # Pluriels russes : deux formes chacun, et le mot seul traduit (sans lui, ns.N reçoit de l'anglais)
+    ru = load("ru.json")
+    for k, v in load("pluriels_ru.json").items():
+        if v.count("¦") != 1 or not all(p.strip() for p in v.split("¦")) or k not in ru:
+            print(f"  pluriel russe · « {k} » → « {v} » : " + ("il faut deux formes" if k in ru else "mot absent de ru.json"))
+            bad += 1
+    # Un des deux seul traduit donnerait « 5 Items » à côté de « 1 предмет » : les deux, ou aucun
+    for one, many in counted():
+        for code in LANGS:
+            d = load(code + ".json")
+            if (one in d) != (many in d):
+                print(f"  {NAMES[code]} · pluriel à moitié traduit : « {one} » / « {many} »")
+                bad += 1
+        if many in ru and many not in load("pluriels_ru.json"):
+            print(f"  pluriel russe absent de pluriels_ru.json : « {many} »")
+            bad += 1
     # Les fichiers du jeu sont bien ceux des fichiers de langue
     for code in LANGS:
         p = os.path.join(ROOT, "FORGEVER", f"Locale_{code}.lua")
         n = len(re.findall(r"^  \[", io.open(p, encoding="utf-8").read(), re.M)) if os.path.exists(p) else -1
-        want = len([1 for v in load(code + ".json").values() if v != ""]) + (len(load("mx.json")) if code == "es" else 0)
+        want = len([1 for v in load(code + ".json").values() if v != ""]) + (len(load("mx.json")) if code == "es" else 0) + (len(load("pluriels_ru.json")) if code == "ru" else 0)
         if n != want:
             print(f"  FORGEVER/Locale_{code}.lua n'est pas à jour ({n} textes, {want} attendus) : python tools/i18n/langues.py build")
             bad += 1

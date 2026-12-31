@@ -92,7 +92,7 @@ local function when(t)
   local s = time() - t
   if s < 90 then return "à l'instant" elseif s < 3600 then return string.format("il y a %d min", math.floor(s / 60)) end
   if s < 86400 then return string.format("il y a %d h", math.floor(s / 3600)) end
-  return date("le %d/%m à %H:%M", t)
+  return ns.Date("le %d/%m à %H:%M", t)
 end
 local function leftText(s)
   if not (ns.isNum(s) and s > 0) then return "" end
@@ -218,6 +218,11 @@ local function listText(l)
   end
   return "FORGEVER:" .. l.name:gsub(":", " ") .. ":" .. table.concat(t, ",")
 end
+-- (numéro d'objet reçu en texte : un entier possible, rien d'autre — le jeu lève une erreur sur un nombre démesuré)
+local function goodId(v)
+  v = tonumber(v)
+  return v and v >= 1 and v <= 10000000 and v == math.floor(v) and v or nil
+end
 local function readList(s)
   local name, body = tostring(s or ""):match("^%s*FORGEVER:([^:]+):(.*)$")
   if not name then return nil end
@@ -227,7 +232,7 @@ local function readList(s)
     local max, e = part:match("^<(%d+)$"), l.items[#l.items]
     if max and e and e.id then e.max = cleanF({ phi = max }).phi end
     local s, codes = part:match("^%?([^;]*)(.*)$")
-    id = tonumber(id)
+    id = goodId(id)
     if #l.items >= 200 then break end
     if id then
       local lvl, suf = rest:match("^%.(%d+)%.(%-?%d+)$")
@@ -249,19 +254,20 @@ end
 -- exactement devient un objet avec sa quantité ; les autres deviennent une recherche gardée, sous leur nom.
 -- Rend la liste (sans nom), le nombre d'objets reconnus et le nombre de recherches ; nil si rien n'est lisible.
 local function readPlain(text)
-  text = tostring(text or "")
+  text = tostring(text or ""):gsub("×", "x") -- (« × » tient sur deux octets : les motifs de Lua ne le lisent pas)
   -- (collé dans une case d'une seule ligne, les retours peuvent manquer : une nouvelle ligne avant chaque « 3 x »)
-  text = text:gsub("|n", "\n"):gsub(";", "\n"):gsub("([^\n%d])%s+(%d+%s*[xX×]%s)", "%1\n%2"):gsub(",%s*(%d+%s*[xX×]?%s)", "\n%1")
+  text = text:gsub("|n", "\n"):gsub(";", "\n"):gsub("([^\n%d])%s+(%d+%s*[xX]%s)", "%1\n%2"):gsub(",%s*(%d+%s*[xX]?%s)", "\n%1")
   local l, by, found, asked = { items = {} }, {}, 0, 0
   for line in text:gmatch("[^\r\n]+") do
     if #l.items >= 200 then break end
-    local id = tonumber(line:match("|Hitem:(%d+)"))
+    local id = goodId(line:match("|Hitem:(%d+)"))
     local name = line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h%[(.-)%]|h", "%1"):gsub("|", "")
     name = name:gsub("^[%s%-%*•·]+", ""):gsub("%s+$", "")
     -- (note en fin de ligne de nos propres textes : « (manque 2) », « (complet) »)
     name = name:gsub("%s*%([^%d%)][^%)]*%)$", "")
-    local q, rest = name:match("^(%d+)%s*[xX×]%s+(.+)$")
-    if not q then rest, q = name:match("^(.-)%s+[xX×]%s*(%d+)$") end
+    local q, rest = name:match("^(%d+)%s*[xX]%s+(.+)$")
+    if not q then rest, q = name:match("^(.-)%s+[xX]%s*(%d+)$") end
+    if not q then q, rest = name:match("^[xX]%s*(%d+)%s+(.+)$") end -- (« ×3 Étoffe de lin »)
     if not q then rest, q = name:match("^(.-)%s*%((%d+)%)$") end
     if not q then q, rest = name:match("^(%d+)%s+(%D.*)$") end
     name = strtrim(rest or name)
@@ -694,10 +700,10 @@ local function buyRows()
         local f = known and S.found[x.kt]
         local dear = f and e.max and f.p > e.max
         objects = objects + 1
-        if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known and not asking[x.kt] then miss = miss + 1 end
+        if dear then over = over + 1 elseif f then total = total + f.p * math.min(e.q or 1, ns.isNum(f.n) and f.n or 1e9) elseif known and not asking[x.kt] then miss = miss + 1 end
         -- (plusieurs à acheter : ce que la ligne coûte en tout, à côté du prix à l'unité)
         out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. ns._AHForSale(f.n, e.q or 1)) or "")
-          .. (f and (e.q or 1) > 1 and not dear and (" · " .. ns.FrEn("en tout ", "total ") .. M(f.p * (e.q or 1))) or ""), f and M(f.p) or "—",
+          .. (f and (e.q or 1) > 1 and not dear and (" · " .. ns.FrEn("en tout ", "total ") .. M(f.p * math.min(e.q or 1, ns.isNum(f.n) and f.n or 1e9))) or ""), f and M(f.p) or "—",
           dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and not asking[x.kt] and "pas en vente" or ""),
           dear and RED_RGB or f and e.max and GREEN_RGB or known and not f and DIM_RGB or nil, function() pick(x) end,
           remove, not l.craft and { e.max and ("Ton prix maximum : " .. MT(e.max)) or "Pour fixer un prix maximum : choisis-le, puis « Prix max »", "Clic droit : retirer de la liste" } or nil)
@@ -887,7 +893,7 @@ local function gotRows()
     x.again = b.n
     describe(x)
     local now = ns:AHPriceInfo(b.id, b.link, b.suf)
-    out[#out + 1] = row(x, "×" .. b.n .. (b.n > 1 and (" · " .. M(b.p / b.n) .. " l'unité") or "") .. " · " .. date(b.t >= day0 - 86400 and "%H:%M" or "%d/%m", b.t), M(b.p),
+    out[#out + 1] = row(x, "×" .. b.n .. (b.n > 1 and (" · " .. M(b.p / b.n) .. " l'unité") or "") .. " · " .. ns.Date(b.t >= day0 - 86400 and "%H:%M" or "%d/%m", b.t), M(b.p),
       now and ("HV " .. M(now)) or "", nil, function() pick(x) end, function() ns:AHDropBuy(b); if S.sel == x then pick(nil) else refresh() end end,
       { b.by and ("Vendeur : " .. b.by) or "Ses offres du moment s'affichent à droite, pour en racheter", "Clic droit : retirer de la liste" })
   end
@@ -1469,7 +1475,7 @@ local function drawBig(c, x, h)
   c.hi:ClearAllPoints(); c.hi:SetPoint("RIGHT", c, "BOTTOMLEFT", BIG_LM - 8, BIG_BM + plotH); c.hi:SetText(M(hi))
   c.lo:ClearAllPoints(); c.lo:SetPoint("RIGHT", c, "BOTTOMLEFT", BIG_LM - 8, BIG_BM); c.lo:SetText(M(lo))
   c.first:ClearAllPoints(); c.first:SetPoint("TOPLEFT", c, "BOTTOMLEFT", BIG_LM - 2, BIG_BM - 3)
-  c.first:SetText(date("%d/%m", (today - BIG_DAYS) * 86400 + 43200))
+  c.first:SetText(ns.Date("%d/%m", (today - BIG_DAYS) * 86400 + 43200))
   c.yday:ClearAllPoints(); c.yday:SetPoint("TOPRIGHT", c, "BOTTOMLEFT", BIG_LM + pastW + 2, BIG_BM - 3); c.yday:SetText("hier")
   c.today:ClearAllPoints(); c.today:SetPoint("TOP", c, "BOTTOMLEFT", dayX0 + dayW / 2, BIG_BM - 3); c.today:SetText("Aujourd'hui")
   c.sep:ClearAllPoints(); c.sep:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", dayX0 - 7, BIG_BM); c.sep:SetSize(1, plotH)
@@ -1517,7 +1523,7 @@ local function drawBig(c, x, h)
       hit:ClearAllPoints(); hit:SetPoint("BOTTOM", c, "BOTTOMLEFT", px, BIG_BM); hit:SetSize(math.max(6, step), plotH)
     end
   end
-  series(past, DX, pastW / (BIG_DAYS - 1), function(d) return date("%d/%m", d * 86400 + 43200) end)
+  series(past, DX, pastW / (BIG_DAYS - 1), function(d) return ns.Date("%d/%m", d * 86400 + 43200) end)
   series(hours, HX, dayW / 24, function(hh) return "Aujourd'hui, " .. date("%H:%M", today * 86400 + hh * 3600) end)
 end
 local function drawOffers(x)
@@ -2215,7 +2221,7 @@ local function build(parent)
     if not x then return end
     for i, l in ipairs(ns:AHPosts(x.id)) do
       if i == 1 then lines[1] = "Tes dernières mises en vente" end
-      lines[#lines + 1] = date("%d/%m", l.t) .. " : " .. MT(l.p) .. " ×" .. l.n
+      lines[#lines + 1] = ns.Date("%d/%m", l.t) .. " : " .. MT(l.p) .. " ×" .. l.n
     end
     itemTip(self, x, lines)
   end)
@@ -2233,7 +2239,7 @@ local function build(parent)
   c:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrAdd(GameTooltip, "Prix le plus bas, jour par jour", 1, 0.82, 0)
     for i = #self.days, 1, -1 do
-      GameTooltip:AddDoubleLine(date("%d/%m", self.days[i][1] * 86400 + 43200), MT(self.days[i][2]), 0.8, 0.8, 0.85, 1, 1, 1)
+      GameTooltip:AddDoubleLine(ns.Date("%d/%m", self.days[i][1] * 86400 + 43200), MT(self.days[i][2]), 0.8, 0.8, 0.85, 1, 1, 1)
     end
     GameTooltip:Show()
   end)

@@ -115,9 +115,9 @@ ns:SetConfort("arrow", true)
 standAt(1411, 50, 50)
 -- 1) Sans Ctrl, ou carte fermée : la feuille ne prend aucun clic
 WorldMapFrame:Show(); K.update()
-check(K.sheet() == nil, "sans Ctrl : pas de feuille")
+check(K.sheet() ~= nil and not MOUSE[K.sheet()], "sans Ctrl : la feuille existe mais ne prend rien")
 WorldMapFrame:Hide(); press("LCTRL", true)
-check(K.sheet() == nil, "carte fermée : pas de feuille")
+check(not MOUSE[K.sheet()], "carte fermée : elle ne prend rien")
 WorldMapFrame:Show(); K.update()
 check(K.sheet() ~= nil and MOUSE[K.sheet()] == true, "Ctrl enfoncé, carte ouverte : la feuille prend les clics")
 press("LCTRL", false)
@@ -170,6 +170,26 @@ C_Map.CanSetUserWaypointOnMap = nil
 INSTANCE = true; NOTE = nil; rightClick()
 check(WAY == nil and NOTE and NOTE:find("donjon"), "en donjon : un mot", NOTE)
 INSTANCE = false
+-- 9 bis) En combat : le jeu refuse de laisser passer le clic gauche ; réglé avant, tout marche ; pas réglé, rien n'est pris
+local PASS = 0
+MockFrame.SetPassThroughButtons = function() if COMBAT then error("combat") end PASS = PASS + 1 end
+press("LCTRL", false); COMBAT = true; press("LCTRL", true)
+check(MOUSE[K.sheet()] == true and PASS == 0, "réglée avant le combat : elle sert en combat")
+press("LCTRL", false); COMBAT = false
+do
+  -- (une deuxième lecture du fichier : la carte ouverte pour la première fois en plein combat)
+  local keepK, first = ns._FlecheClic, K.sheet()
+  COMBAT = true
+  assert(loadfile("FORGEVER/FlecheClic.lua"))("FORGEVER", ns)
+  local K2 = ns._FlecheClic
+  CTRL = true; K2.update()
+  check(K2.sheet() ~= first and MOUSE[K2.sheet()] == false, "faite en plein combat : elle ne prend aucun clic")
+  COMBAT = false; K2.update()
+  check(MOUSE[K2.sheet()] == true and PASS == 1, "le combat fini : réglée, elle sert")
+  CTRL = false; K2.update()
+  ns._FlecheClic = keepK
+end
+CTRL = true; K.update()
 -- 10) Réglage coupé : la feuille ne prend plus rien
 ns:SetConfort("arrowMapClick", false)
 check(MOUSE[K.sheet()] == false, "coupé : la carte garde ses clics")

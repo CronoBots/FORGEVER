@@ -19,8 +19,10 @@ ns.VendorSellPrice = function() return SELL end
 ns.PriceCompare = function() return { ah = P[ID], sell = SELL } end
 
 local RAW
+local KEEP -- (la même infobulle d'un survol à l'autre, comme en jeu)
 local function tip(boundText, stack)
-  local t = { out = {} }
+  local t = KEEP or { out = {} }
+  t.out = {}
   function t:GetTooltipData() return stack and { guid = "Item-1", lines = GAME_PRICE and { { type = 11, price = GAME_PRICE } } or nil } or {} end
   C_Item.GetItemLocation = function(g) return g == "Item-1" and { bag = 0 } or nil end
   C_Item.GetStackCount = function() return stack end
@@ -86,6 +88,47 @@ do
   tip("Torse")
   check("infobulle d'un autre addon : jamais refusée", HID == nil)
   TIPNAME, HIDE_PRICE, GAME_PRICE, HID, SetTooltipMoney = nil, nil, nil, nil, nil
+end
+-- (seconde vérification) La même infobulle, plusieurs survols de suite : une seule ligne de prix au marchand, jamais zéro
+do
+  local function count(s, w) return select(2, s:gsub(w, "")) end
+  KEEP, TIPNAME, HIDE_PRICE = { out = {} }, "GameTooltip", 2000
+  local bad
+  for i = 1, 3 do local s = tip("Torse"); if count(s, "Marchand  ||") ~= 1 or count(s, "Prix de vente") ~= 0 then bad = i .. " : " .. s end end
+  check("trois survols de suite : « Marchand » une fois à chaque fois", bad == nil)
+  local wasW = ns._WhereLine
+  ns._WhereLine = function() return true end
+  local s = tip("Torse")
+  check("puis notre ligne absente : celle du jeu une fois", count(s, "Marchand  ||") == 0 and count(s, "Prix de vente") == 1)
+  HIDE_PRICE = 1234567
+  check("la ligne remise est exacte, au cuivre près", tip("Torse"):find(plain("Prix de vente : " .. ns.MoneyText(1234567)), 1, true) ~= nil)
+  ns._WhereLine = wasW
+  HIDE_PRICE = nil
+  s = tip("Torse")
+  check("objet sans ligne du jeu ensuite : rien n'est remis", count(s, "Prix de vente") == 0)
+  -- Pile dont seul le jeu connaît le prix
+  SELL, HIDE_PRICE = nil, 26000
+  check("prix connu par la ligne du jeu seule : divisé par la pile", tip("Torse", 13):find("Marchand  ||  20 ×13 : 2 60", 1, true) ~= nil)
+  -- Pile dont le jeu ne dit pas le nombre : le total le donne
+  SELL = 2000
+  check("nombre inconnu : déduit du total du jeu", tip("Torse"):find("Marchand  ||  20 ×13 : 2 60", 1, true) ~= nil)
+  HIDE_PRICE = 26001
+  check("total qui ne tombe pas juste : le prix d'une pièce, sans rien inventer", tip("Torse"):find("Marchand  ||  20\n", 1, true) ~= nil)
+  -- Guilde seulement : le jeu garde sa ligne
+  local um = ns.UsageMode
+  ns.UsageMode = function() return "guild" end
+  HIDE_PRICE = 2000; tip("Torse")
+  check("« Guilde seulement » : la ligne du jeu n'est pas touchée", HID == nil)
+  ns.UsageMode = um
+  -- Le nombre en vente ne vaut que pour la lecture qui a donné ce prix
+  local cI = ns.AHCountInfo
+  ns.AHCountInfo = function() return 37, READ end
+  local ok1 = tip("Torse"):find("37 en vente", 1, true)
+  ns.AHCountInfo = function() return 37, READ - 5000 end
+  local ok2 = tip("Torse"):find("en vente", 1, true)
+  ns.AHCountInfo = cI
+  check("« 37 en vente » : seulement si c'est la même lecture", ok1 ~= nil and ok2 == nil)
+  KEEP, TIPNAME, HIDE_PRICE, HID = nil, nil, nil, nil
 end
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500

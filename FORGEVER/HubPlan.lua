@@ -8,7 +8,7 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local X, TAB_H = 514, 34 -- début de la moitié droite, hauteur des onglets
-local TABS = { { "up", "Suggéré" }, { "wish", "Souhaits", "wish" }, { "ah", "En vente", "ah" }, { "bis", "Liste BiS", "upgrades" }, { "detail", "Détail" } }
+local TABS = { { "up", "Suggéré" }, { "wish", "Souhaits", "wish" }, { "ah", "En vente", "ah" }, { "bis", "Liste BiS" }, { "detail", "Détail" } }
 local SRC = { { "", "Toutes les sources" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
 local SRC_ART = { dungeon = "Interface\\Icons\\INV_Misc_Key_10", raid = "Interface\\Icons\\INV_Misc_Head_Dragon_01", quest = "Interface\\Icons\\INV_Misc_Note_02",
@@ -17,6 +17,7 @@ local SRC_ART = { dungeon = "Interface\\Icons\\INV_Misc_Key_10", raid = "Interfa
 local SRC_NAME = { other = "Autre source" }
 for i = 2, #SRC do SRC_NAME[SRC[i][1]] = SRC[i][2] end
 local STATS = { { "STR", "Force", 1 }, { "AGI", "Agilité", 2 }, { "STA", "Endurance", 3 }, { "INT", "Intelligence", 4 }, { "SPI", "Esprit", 5 } }
+-- (« Liste BiS » ne dépend d'aucun interrupteur de page : c'est le seul endroit où voir les BiS)
 local MAX = 60 -- niveau maximum de Forever
 -- Choix de la page, gardés le temps de la session (lo, hi : false = 1 et ton niveau)
 local P = { lo = false, hi = false, src = "", q = "", raw = "" }

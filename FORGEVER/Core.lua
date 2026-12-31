@@ -115,6 +115,12 @@ do
     end
     OVER, OUT, ns.LANG2 = t, {}, code
     for _, v in pairs(t) do OUT[v] = true end
+    -- (pluriels russes, retrouvés par le mot français ou par sa traduction : ns.N reçoit l'un ou l'autre)
+    ns._PLUR = nil
+    if code == "ru" and type(LOCALES.ru_n) == "table" then
+      ns._PLUR = {}
+      for k, v in pairs(LOCALES.ru_n) do ns._PLUR[k] = v; if t[k] then ns._PLUR[t[k]] = v end end
+    end
     buildVocab(t)
   end
   function ns.SetLanguage(lang)
@@ -217,6 +223,14 @@ do
     local head, num = core:match("^(.-) (%d[%d%.,%-/]*)$")
     o = head and head ~= "" and whole(head)
     if o and not o:find("%%") then return o .. " " .. num, true end
+    -- « Prix lus le 31/12 um 14:05 » : un texte connu, puis une date déjà écrite dans sa langue (ns.Date)
+    head, num = core:match("^(.-) ?(%d%d[/.]%d%d[/.%d]* %D+ %d%d?:%d%d)$")
+    if not num then head, num = core:match("^(.-) ?(%d%d[/.]%d%d[/.%d]*)$") end
+    if num and not num:find(" à ", 1, true) then
+      if head == "" or head == "am" or head == "el" or head == "em" then return core, false end
+      o = whole(head) or whole(head .. " ")
+      if o and not o:find("%%") then return o:gsub(" $", "") .. " " .. num, true end
+    end
     -- « 4 objets » : des nombres, puis un texte connu (pas en russe : le mot s'accorde avec le nombre)
     num, head = core:match("^(%d[%d%.,]*) (.+)$")
     o = head and ns.LANG2 ~= "ru" and whole(head)
@@ -339,6 +353,7 @@ do
     -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
     -- Dates « le 09/12 à 23:27 » : « on 09/12 at 23:27 » (jour/mois, comme partout dans l'addon)
     local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d/%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
+    if ns.LANG2 and table.concat(out) ~= s then r = r:gsub("(%d%d[/.]%d%d%.?) " .. (ns._DateAt[ns.LANG2] or "at") .. " (%d%d?:%d%d)", "%1 at %2") end -- (texte resté anglais : sa date aussi)
     -- « il y a 5 min » : « 5 min ago » (un jour s'écrit « d »)
     r = r:gsub("%f[%w]ago (%d+) (%a+)", function(n, u) return n .. " " .. (u == "j" and "d" or u) .. " ago" end)
     r = r:gsub("(%d) %%", "%1%%") -- « 23 % » : « 23% »
@@ -384,8 +399,27 @@ end
 -- (autre langue du jeu : le texte français entier s'il est traduit, sinon l'anglais)
 function ns.FrEn(fr, en)
   if ns.LANG ~= "en" then return fr end
-  if ns.LANG2 then local o = ns._Over(fr); if o then return o end end
+  if ns.LANG2 then
+    local o = ns._Over(fr)
+    if o then return o end
+    if en:find("%m/%d", 1, true) then return (en:gsub("%%m/%%d", "%%d/%%m")) end -- (date américaine : jamais hors de l'anglais)
+  end
   return en
+end
+-- Date affichée : jour/mois, mois/jour seulement en anglais ; « à » dans la langue du joueur. fmt : le format français.
+ns._DateAt = { de = "um", es = "a las", pt = "às", ru = "в" }
+local ON = { de = "am ", es = "el ", pt = "em ", ru = "" }
+function ns.Date(fmt, t)
+  if ns.LANG == "en" then
+    local code = ns.LANG2
+    if not code then fmt = fmt:gsub("%%d/%%m", "%%m/%%d")
+    elseif code == "de" or code == "ru" then -- (31.12. um 14:05, 31.12 в 14:05)
+      fmt = fmt:gsub("%%d/%%m/", "%%d.%%m."):gsub("%%d/%%m", code == "de" and "%%d.%%m." or "%%d.%%m")
+    end
+    fmt = fmt:gsub("^le ", code and ON[code] or "on ")
+    fmt = fmt:gsub(" à ", " " .. (ns._DateAt[ns.LANG2 or ""] or "at") .. " ")
+  end
+  return date(fmt, t)
 end
 -- « 1 objet gris vendu », « 3 objets gris vendus » (zéro : singulier en français, pluriel en anglais)
 -- (capture du 29/12/2026, ma fiche de guilde : « 5671 victoires honorables » à côté de « 20 490 » ailleurs ; à partir de
@@ -395,6 +429,8 @@ function ns.N(n, one, many)
   if type(n) == "number" and n >= 1000 and n == math.floor(n) and ns.BigNum then shown = ns.BigNum(n) end
   -- Russe : trois formes (1 предмет, 2 предмета, 5 предметов) ; le pluriel traduit s'écrit « peu¦beaucoup »
   if ns.LANG2 == "ru" and type(many) == "string" and type(n) == "number" then
+    one = ns._Over(one) or one
+    many = ns._PLUR and ns._PLUR[many] or many
     local few, lots = many:match("^(.-)¦(.*)$")
     if few then
       local d, h = math.floor(n) % 10, math.floor(n) % 100
@@ -515,9 +551,11 @@ function ns.NoticeAuto(key, msg)
   ns._lastAutoNotice = msg
   if ns.ConfortOn and ns:ConfortOn(key) then ns.Notice(msg) end
 end
-function ns.Notice(msg, ...)
-  if msg == ns then msg = ... end
-  local text = ns.Tr(tostring(msg))
+-- (whole : phrase déjà dans la langue du joueur, avec un nom propre dedans — jamais retraduite, sinon un joueur nommé
+-- « Force » devenait « Strength » en anglais)
+function ns.Notice(msg, whole, ...)
+  if msg == ns then msg, whole = whole, ... end
+  local text = whole == true and tostring(msg) or ns.Tr(tostring(msg))
   for i, t in ipairs(noteLate) do if t == text then table.remove(noteLate, i) break end end -- (dit à nouveau : il passe devant)
   notePut(text)
 end

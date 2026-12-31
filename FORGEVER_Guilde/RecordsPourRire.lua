@@ -90,19 +90,27 @@ function ns.ParseFunShare(s)
 end
 
 -- Classement d'un compteur dans la guilde : { name, class, v, me }, le plus haut d'abord ; ceux à zéro n'y sont pas
-function ns.FunRanking(i)
+-- (sheets : les fiches déjà lues par ns.FunSheets, pour les vingt compteurs d'une page)
+function ns.FunSheets()
   local out = {}
-  if not FUN[i] then return out end
   local chars = ns.MyChars and ns:MyChars() or {}
   local me = ns.GuildMe and ns.GuildMe()
-  local seen = {}
   for name, rec in pairs(ns.GuildMembersAndMe and ns:GuildMembersAndMe() or {}) do
     rec = chars[name] or rec
     if type(rec) == "table" and name ~= me then
       local vals = ns.ParseFunShare(rec.fun)
-      local v = vals and vals[i]
-      if v and v > 0 then out[#out + 1] = { name = name, class = rec.class, v = v, me = chars[name] ~= nil }; seen[name] = true end
+      if vals then out[#out + 1] = { name = name, class = rec.class, vals = vals, me = chars[name] ~= nil } end
     end
+  end
+  return out
+end
+function ns.FunRanking(i, sheets)
+  local out = {}
+  if not FUN[i] then return out end
+  local me = ns.GuildMe and ns.GuildMe()
+  for _, s in ipairs(sheets or ns.FunSheets()) do
+    local v = s.vals[i]
+    if v and v > 0 then out[#out + 1] = { name = s.name, class = s.class, v = v, me = s.me } end
   end
   if me and on() then
     local v = myValues()[i]
@@ -115,9 +123,9 @@ function ns.FunRanking(i)
 end
 -- Les titres que porte ce membre (premier d'un compteur, seul en tête) : { titre, compteur, valeur }
 function ns.FunTitles(name)
-  local out = {}
+  local out, sheets = {}, ns.FunSheets()
   for i, f in ipairs(FUN) do
-    local r = ns.FunRanking(i)
+    local r = ns.FunRanking(i, sheets)
     if r[1] and r[1].name == name and not (r[2] and r[2].v == r[1].v) then out[#out + 1] = { FrEn(f.title[1], f.title[2]), label(f), r[1].v } end
   end
   return out
@@ -156,9 +164,9 @@ GUILD_TABS.fun = function()
     "The game's counters, compared in the guild. The first one holds the title. Hover: the whole ranking."))
   local me = ns.GuildMe()
   local list, crowns, sharing = {}, {}, {}
-  local rows = {}
+  local rows, sheets = {}, ns.FunSheets()
   for i, f in ipairs(FUN) do
-    local r = ns.FunRanking(i)
+    local r = ns.FunRanking(i, sheets)
     for _, x in ipairs(r) do sharing[x.name] = true end
     local top, place, mineV = r[1], nil, nil
     for k, x in ipairs(r) do if x.name == me then place, mineV = k, x.v break end end

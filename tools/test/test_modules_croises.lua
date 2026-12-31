@@ -75,6 +75,14 @@ for i, a in ipairs(M) do
   for _, b in ipairs(M) do if b ~= a then allBut[b] = true end end
   cases[#cases + 1] = { a:gsub("FORGEVER_", "") .. " seul", allBut }
 end
+-- PART=2/5 : une combinaison sur cinq (chacune repart de zéro) ; cinq parts lancées ensemble font tout l'essai, plus vite
+local part, parts = (os.getenv("PART") or "1/1"):match("^(%d+)/(%d+)$")
+part, parts = tonumber(part), tonumber(parts)
+assert(part and parts and part >= 1 and part <= parts, "PART : attendu « 2/5 »")
+local mine = {}
+for i, c in ipairs(cases) do if (i - 1) % parts == part - 1 then mine[#mine + 1] = c end end
+cases = mine
+assert(#cases > 0, "aucune combinaison dans cette part")
 local bad = 0
 for _, c in ipairs(cases) do
   local _, ghost = session(c[2])

@@ -79,6 +79,30 @@ local w = ns.CharWealth(ns.charKey)
 check("total : HV quand il est connu, sinon marchand ; sacs et banque ensemble", w and w.total == 3 * 50000 + 10 * 300 + 4 * 2500 and w.n == 3, w and w.total)
 check("objets les plus chers, dans l'ordre", w.top[1].id == 100 and w.top[1].count == 3 and w.top[1].value == 150000 and w.top[1].ah == true and w.top[2].id == 300 and w.top[2].ah == false and w.top[3].id == 200 and #w.top == 3)
 check("part comptée à l'hôtel des ventes", w.ah == 153000)
+-- (seconde vérification) un objet lié ne se vend pas à l'hôtel des ventes : prix du marchand
+do
+  local keep = ns.db.inv[ns.charKey]
+  ns.db.inv[ns.charKey] = { bags = { [100] = 3 }, bank = { [100] = 1 }, boundBags = { [100] = 2 }, boundBank = {}, t = 1 }
+  ns.gen = ns.gen + 1
+  local x = ns.CharWealth(ns.charKey)
+  check("exemplaires liés au prix du marchand, les autres à l'hôtel des ventes", x.total == 2 * 50000 + 2 * 10 and x.n == 1 and x.top[1].count == 2 and x.top[1].ah == true, x.total)
+  -- (relevé d'avant, sans les liens : une arme compte comme liée, une matière non)
+  local gi = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) if id == 100 then return id, "", "", "", 1, 2, 7 end return id, "", "", "", 1, 7, 5 end
+  ns.db.inv[ns.charKey] = { bags = { [100] = 1, [200] = 10 }, t = 2 }; ns.gen = ns.gen + 1
+  x = ns.CharWealth(ns.charKey)
+  check("relevé d'avant : l'équipement au prix du marchand", x.total == 10 + 10 * 300, x.total)
+  C_Item.GetItemInfoInstant = gi
+  -- (relevé des sacs : les liés à part)
+  local cI, cN = C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots
+  C_Container.GetContainerNumSlots = function(b) return b == 0 and 3 or 0 end
+  C_Container.GetContainerItemInfo = function(_, s) return s < 3 and { itemID = 100, stackCount = 2, isBound = s == 1 } or nil end
+  ns:ScanInventory()
+  local r2 = ns.db.inv[ns.charKey]
+  check("sacs relus : quatre exemplaires dont deux liés", r2.bags[100] == 4 and r2.boundBags[100] == 2, r2.boundBags and r2.boundBags[100])
+  C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots = cI, cN
+  ns.db.inv[ns.charKey] = keep; ns.gen = ns.gen + 1
+end
 check("personnage sans sacs gardés : rien", ns.CharWealth("Personne Inconnu-") == nil)
 ns.db.inv["Vide Sac-"] = { bags = {}, bank = {} }
 check("sacs vides : zéro, sans erreur", ns.CharWealth("Vide Sac-").total == 0)
