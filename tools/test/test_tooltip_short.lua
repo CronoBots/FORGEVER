@@ -55,7 +55,7 @@ check("pile : le prix d'une pièce, puis ×13 et le total ; date du prix", pile:
 GAME_PRICE = 26000
 local once = tip("Torse", 13)
 GAME_PRICE = nil
-check("total déjà écrit par le jeu : « Marchand » ne donne que le prix d'une pièce", once:find("Marchand  ||  20 la pièce\n", 1, true) ~= nil
+check("total déjà écrit par le jeu : « Marchand » détaille quand même, comme l'hôtel des ventes", once:find("Marchand  ||  20 ×13 : 2 60\n", 1, true) ~= nil
   and once:find("Hôtel des ventes · " .. os.date("%d/%m", os.time() - 86400) .. "  ||  70 21 ×13 : 9 13", 1, true) ~= nil, once)
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
