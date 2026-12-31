@@ -377,6 +377,13 @@ P("deValue", function()
   return { kind = "tip", title = helm(), lines = { a, HEAD,
     { L("Désenchantement", "Disenchanting"), L("environ ", "about ") .. "3" .. COIN_G .. " 40" .. COIN_S } } }
 end)
+P("tipOnePrice", function()
+  return { kind = "tip", title = "|cff1eff00" .. L("Pierre de gardien", "Guardian Stone") .. "|r", lines = {
+    "|cff66bbff" .. L("Composant d'artisanat", "Crafting Reagent") .. "|r", HEAD,
+    { gold(L("Marchand", "Vendor")), "1" .. COIN_G .. soft(" ×13 : ") .. "13" .. COIN_G },
+    { gold(L("Hôtel des ventes", "Auction house")) .. soft(" · 31/12"), green("4" .. COIN_G .. " 30" .. COIN_S) .. soft(" ×13 : ") .. green("55" .. COIN_G .. " 94" .. COIN_S) } },
+    caption = L("Le prix du jeu n'est plus répété au-dessus.", "The game's price is no longer repeated above.") }
+end)
 P("sellWhere", function()
   local a = gameHelm()
   return { kind = "tip", title = helm(), lines = { a, HEAD,

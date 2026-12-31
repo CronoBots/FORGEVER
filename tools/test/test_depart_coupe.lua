@@ -37,6 +37,7 @@ check("boutons de la minicarte et partage de la fiche : allumés", ns:Confort("m
 local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule = true, recordShare = true,
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
   scoreEffects = true, -- (calcul de la note : l'effet chiffré d'un objet compte ; accord du 24/12/2026, se coupe)
+  tipOnePrice = true, -- (la ligne de prix du jeu remplacée par la nôtre : accord du 31/12/2026, se coupe)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
   ahShare = true, ahShareWorld = true, -- (prix de l'hôtel des ventes partagés avec la guilde et avec tous les joueurs : accord du 25/12/2026, se coupent)
   settingsPreview = true, -- (aperçu au survol d'un réglage, dans la fenêtre des réglages seulement ; demandé le 25/12/2026)

@@ -400,8 +400,32 @@ ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:14:14:0:0|t |cff33ccf
 -- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
 -- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026. Le jeu écrit déjà son « Prix de
 -- vente » : celui du marchand n'est redit que s'il est le plus rentable des deux.
+-- La ligne « Prix de vente » du jeu retirée (31/12/2026, « faut-il encore afficher le prix comme sans l'addon si on
+-- l'optimise en dessous ? » — « oui, masque-la ») : le jeu demande avant d'écrire chacune de ses lignes, et celle-là
+-- est refusée sur ses deux infobulles d'objet. Le total refusé est gardé (gamePrice) ; notre ligne « Marchand » le
+-- remplace, et si elle n'est finalement pas écrite, la ligne du jeu est remise telle quelle (OnTooltipItem).
+local gamePrice, vendorDone = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local ONE_PRICE_TIPS = { GameTooltip = true, ItemRefTooltip = true }
+local function hideGamePrice(tooltip, line)
+  if not (ns.db and ns.AHPriceInfo and ns.ConfortOn and ns:ConfortOn("tipOnePrice")) then return end
+  if type(tooltip) ~= "table" or type(line) ~= "table" or not (ns.isNum(line.price) and line.price > 0) then return end
+  local name = tooltip.GetName and tooltip:GetName()
+  if not (ns.isStr(name) and ONE_PRICE_TIPS[name]) then return end
+  gamePrice[tooltip] = line.price
+  return true
+end
+ns._HideGamePrice = hideGamePrice -- (tests)
+local function putGamePriceBack(tooltip, price)
+  local set, label = rawget(_G, "SetTooltipMoney"), rawget(_G, "SELL_PRICE")
+  label = ns.isStr(label) and label or ns.FrEn("Prix de vente", "Sell Price")
+  if type(set) == "function" and pcall(set, tooltip, price, nil, string.format("%s:", label)) then return end
+  tooltip:AddLine(label .. ns.FrEn(" : ", ": ") .. ns.MoneyShort(price), 1, 1, 1)
+end
 local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
+  -- (ligne du jeu retirée : son total fait foi, et notre ligne « Marchand » est toujours écrite)
+  local hiddenTotal = gamePrice[tooltip]
+  if hiddenTotal and not sell then sell = math.floor(hiddenTotal / math.max(n, 1)) end
   local price, t
   -- (31/12/2026, « pour les objets gris pas besoin de marquer le prix de vente à l'HV » : un objet gris part au marchand)
   local grey = ns.isStr(link) and link:find("|cff9d9d9d", 1, true) ~= nil
@@ -411,7 +435,7 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   end
   if not bound and not grey then price, t = ns:AHPriceInfo(id, link, suffix) end
   local vendor = sell
-  if sell and showsPrice(tooltip) and not (price and price * (1 - ns.AHCutRate()) <= sell) then sell = nil end
+  if sell and not hiddenTotal and showsPrice(tooltip) and not (price and price * (1 - ns.AHCutRate()) <= sell) then sell = nil end
   if not (sell or price) then return end
   head()
   -- (31/12/2026, « il faut le prix unitaire… le prix de vente est pas pro ») : le prix d'une pièce d'abord, puis en
@@ -426,7 +450,7 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   -- (31/12/2026, « du coup détaillé professionnellement dans la partie FORGEVER » : la ligne du jeu reste intacte, et
   -- notre partie donne le même détail pour les deux, prix d'une pièce puis total de la pile)
   if not sell and vendor and n > 1 then sell = vendor end
-  if sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)) end
+  if sell then dbl("|cffffd100" .. VENDOR .. "|r", amount(sell, price and not atAH)); vendorDone[tooltip] = true end
   if not price then return end
   -- (la date du prix à côté, toujours : jour/mois, mois/jour en anglais ; demande du 24/12/2026)
   local day = ns.isNum(t) and t > 0 and date and date(ns.LANG == "en" and "%m/%d" or "%d/%m", t) or nil
@@ -516,7 +540,18 @@ local function tipRule(tooltip)
 end
 ns._TipRule = function(tooltip) local r = rules[tooltip]; return r and r[1], r and r[2] end -- (tests)
 
-local function OnTooltipItem(tooltip)
+local OnTooltipItemBody
+local function OnTooltipItem(tooltip, ...)
+  vendorDone[tooltip] = nil
+  local ok, err = pcall(OnTooltipItemBody, tooltip, ...)
+  -- (ligne du jeu retirée et notre « Marchand » pas écrit — autre présentation, page qui donne déjà le prix, erreur… :
+  -- la ligne du jeu revient)
+  local price = gamePrice[tooltip]
+  gamePrice[tooltip] = nil
+  if price and not vendorDone[tooltip] then pcall(putGamePriceBack, tooltip, price) end
+  if not ok then error(err, 0) end
+end
+OnTooltipItemBody = function(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
   if ns:UsageMode() == "guild" then return end
@@ -627,6 +662,8 @@ ns._OnTooltipItem = OnTooltipItem -- pour les tests
 function ns:InitTooltip()
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnTooltipItem)
+    local kind = Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice
+    if kind ~= nil and type(TooltipDataProcessor.AddLinePreCall) == "function" then pcall(TooltipDataProcessor.AddLinePreCall, kind, hideGamePrice) end
   else
     GameTooltip:HookScript("OnTooltipSetItem", OnTooltipItem)
     if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", OnTooltipItem) end

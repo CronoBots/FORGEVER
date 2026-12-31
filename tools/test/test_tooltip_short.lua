@@ -26,9 +26,10 @@ local function tip(boundText, stack)
   C_Item.GetStackCount = function() return stack end
   function t:AddLine(l) self.out[#self.out + 1] = l end
   function t:AddDoubleLine(a, b) self.out[#self.out + 1] = a .. "  ||  " .. b end
-  function t:GetName() return "WFOTestTip" end
+  function t:GetName() return TIPNAME or "WFOTestTip" end
   t.GetItem = function() return "x", "|cff0070dd|Hitem:" .. ID .. "::::::::60:::::|h[Armure de l'aube]|h|r" end
   _G.WFOTestTipTextLeft4 = { GetText = function() return boundText end }
+  if HIDE_PRICE then HID = ns._HideGamePrice(t, { price = HIDE_PRICE }) end
   ns._OnTooltipItem(t)
   RAW = table.concat(t.out, "\n")
   return plain(RAW)
@@ -57,6 +58,33 @@ local once = tip("Torse", 13)
 GAME_PRICE = nil
 check("total déjà écrit par le jeu : « Marchand » détaille quand même, comme l'hôtel des ventes", once:find("Marchand  ||  20 ×13 : 2 60\n", 1, true) ~= nil
   and once:find("Hôtel des ventes · " .. os.date("%d/%m", os.time() - 86400) .. "  ||  70 21 ×13 : 9 13", 1, true) ~= nil, once)
+-- La ligne « Prix de vente » du jeu retirée (31/12/2026, « oui, masque-la ») : refusée sur l'infobulle du jeu, notre
+-- « Marchand » toujours écrit ; remise telle quelle si notre ligne ne vient pas ; jamais sur une autre infobulle
+do
+  local back
+  SetTooltipMoney = function(_, money, _, prefix) back = prefix .. money end
+  TIPNAME, HIDE_PRICE, GAME_PRICE = "GameTooltip", 26000, 26000
+  local g = tip("Torse", 13)
+  check("infobulle du jeu : la ligne de prix est refusée", HID == true)
+  check("… « Marchand » la remplace, pièce puis pile, et rien n'est remis", g:find("Marchand  ||  20 ×13 : 2 60\n", 1, true) ~= nil and back == nil, g)
+  HIDE_PRICE, GAME_PRICE = 2000, 2000
+  local one = tip("Torse")
+  check("une seule pièce, l'HV paie mieux : « Marchand » écrit quand même", one:find("Marchand  ||  20\n", 1, true) ~= nil and back == nil, one)
+  local wasW = ns._WhereLine
+  ns._WhereLine = function() return true end
+  tip("Torse")
+  ns._WhereLine = wasW
+  check("notre ligne « Marchand » pas écrite : la ligne du jeu revient", back == "Prix de vente:2000", back)
+  back = nil
+  ns:SetConfort("tipOnePrice", false)
+  tip("Torse")
+  check("réglage coupé : la ligne du jeu n'est pas refusée", HID == nil and back == nil)
+  ns:SetConfort("tipOnePrice", true)
+  TIPNAME = "AutreInfobulle"
+  tip("Torse")
+  check("infobulle d'un autre addon : jamais refusée", HID == nil)
+  TIPNAME, HIDE_PRICE, GAME_PRICE, HID, SetTooltipMoney = nil, nil, nil, nil, nil
+end
 check("plus de ligne « Prix habituel » : seul le dernier prix vu à l'HV (24/12/2026)", not pile:find("habituel", 1, true))
 USUAL = 7500
 check("prix habituel proche : pas de ligne non plus", not tip("Torse", 13):find("habituel", 1, true))

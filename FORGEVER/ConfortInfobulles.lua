@@ -14,6 +14,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "shortStats", label = "Bonus verts en version courte", desc = "« Équipé : Augmente de 1 % vos chances de toucher » devient « +1 % Toucher ». Les lignes que l'addon ne connaît pas restent telles quelles.", def = false, ofa = "shortStats" },
   { key = "tipItemLevel", label = "Niveau d'objet", desc = "Le niveau de la pièce, dans son infobulle.", def = false, ofa = "tipItemLevel" },
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
+  { key = "tipOnePrice", label = "Un seul prix au marchand", desc = "La ligne « Prix de vente » du jeu laisse sa place à la ligne « Marchand » de FORGEVER, qui donne le prix d'une pièce puis celui de la pile.", def = true },
   { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances (celles de WoW Classic, corrigées par tes résultats).", def = false, ofa = "deMats" },
   { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true,
