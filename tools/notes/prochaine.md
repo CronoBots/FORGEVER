@@ -41,3 +41,6 @@
 - **Ton rang JcJ au bord de la minicarte.** Un bouton rond avec l'insigne de ton rang, à glisser où tu veux. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
 - **Menu Métiers plus lisible.** Tes métiers d'abord, puis les métiers secondaires (cuisine, secourisme, pêche), puis les autres, avec un trait entre chaque groupe.
 - **Coûts et bénéfices pour tous les métiers.** La page chiffre aussi les métiers que ton personnage n'a pas : les recettes de tes autres personnages, sinon toutes celles du métier.
+- **Mes personnages sans blocs blancs.** Les tuiles de la fiche (à faire, raids, métiers) ne sont plus à moitié couvertes de blanc.
+- **Montures de ta classe seulement.** Les montures du paladin et du démoniste ne sont plus proposées aux autres classes.
+- **Ensembles plus clairs.** Quand tu as les pièces d'un ensemble sans les porter, la ligne te dit combien en porter pour le bonus.

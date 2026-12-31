@@ -146,7 +146,9 @@ end
 local function charParts(c)
   if rawget(c, "charP") then return c.charP end
   local x = { facts = {}, all = {} }
-  local function keep(t) c.extra[#c.extra + 1] = t; x.all[#x.all + 1] = t; return t end
+  -- (créées cachées : une tuile ne s'en sert pas toutes, et une texture neuve est visible — le bandeau du bas, blanc,
+  -- couvrait la moitié des tuiles de « Mes personnages », captures du 31/12/2026 ; la carte du personnage les montre elle-même)
+  local function keep(t) c.extra[#c.extra + 1] = t; x.all[#x.all + 1] = t; t:Hide(); return t end
   x.strip = keep(c:CreateTexture(nil, "BACKGROUND", nil, 5)); x.strip:SetTexture(WHITE); x.strip:SetPoint("BOTTOMLEFT", 1, 1); x.strip:SetPoint("BOTTOMRIGHT", -1, 1); x.strip:SetHeight(32)
   x.track = keep(c:CreateTexture(nil, "ARTWORK", nil, 1)); x.track:SetTexture(WHITE); x.track:SetHeight(3); x.track:SetPoint("BOTTOMLEFT", 1, 33); x.track:SetPoint("BOTTOMRIGHT", -1, 33)
   x.fill = keep(c:CreateTexture(nil, "ARTWORK", nil, 2)); x.fill:SetTexture(WHITE); x.fill:SetHeight(3); x.fill:SetPoint("BOTTOMLEFT", 1, 33)

@@ -228,6 +228,8 @@ PAGE_FUNCS.sets = function()
             link = s.i[1] and ("item:" .. s.i[1]) or nil, sub = table.concat(bits, " · "),
             right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
             right2 = (s.bt and #s.bt > 0) and (lit > 0 and string.format(ns.FrEn("%d bonus sur %d portés", "%d of %d bonuses worn"), lit, #s.bt)
+              -- (les pièces sont à toi mais pas sur toi : « prochain bonus à 2 pièces » sous un 2 / 2 ne voulait rien dire)
+              or have >= s.bt[1] and string.format(ns.FrEn("porte %d pièces pour le bonus", "wear %d pieces for the bonus"), s.bt[1])
               or have > 0 and string.format(ns.FrEn("prochain bonus à %d pièces", "next bonus at %d pieces"), s.bt[1])
               or string.format(ns.FrEn("bonus à %s pièces", "bonuses at %s pieces"), table.concat(s.bt, ", "))) or nil,
             onClick = function() S.open = not open and s.id or nil; S.shut[s.id] = open or nil; ns:ShowHub("sets") end }

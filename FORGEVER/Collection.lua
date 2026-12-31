@@ -111,11 +111,16 @@ end
 -- (gardée quelques secondes : la recherche de l'en-tête la demande à chaque mot tapé, et chaque ligne interroge le jeu)
 local kept = {}
 function ns.CollectionForget() kept = {} end
+-- Montures d'une seule classe (destriers du paladin, palefrois du démoniste) : une autre classe ne peut pas les avoir,
+-- elles ne lui sont donc pas proposées (captures du 31/12/2026 : un chasseur voyait « Cheval de guerre » et « Destrier »)
+local CLASS_ONLY = { m17 = "WARLOCK", m83 = "WARLOCK", m41 = "PALADIN", m84 = "PALADIN" }
+ns._MountClass = CLASS_ONLY
 function ns.CollectionList(kind)
   local now = GetTime and GetTime() or 0
   local k = kept[kind]
   if k and k.lang == ns.LANG and now - k.at < 5 and now >= k.at then return k.list end
   local out, seen, side = {}, {}, mySide()
+  local class = UnitClass and select(2, UnitClass("player"))
   local function add(id)
     if seen[id] or not ns.isNum(id) then return end
     seen[id] = true
@@ -124,6 +129,8 @@ function ns.CollectionList(kind)
     local owned = g and g.owned
     if not owned then
       if g and g.hide then return end
+      local only = CLASS_ONLY[kind .. id]
+      if only and ns.isStr(class) and class ~= only then return end
       local s = g and g.side or e and e.side
       if s and side and s ~= side then return end
     end

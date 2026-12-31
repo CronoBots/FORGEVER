@@ -90,5 +90,28 @@ end
 check("pièce JcJ de marchand : pas de bouton", pvp and ns.SetPieceAction(pvp) == nil, pvp)
 S.tier = false; S.open = nil
 
+-- Pièces à toi mais pas sur toi (captures du 31/12/2026 : « prochain bonus à 2 pièces » sous un 2 / 2 vert) : la ligne
+-- dit de les porter ; avec trop peu de pièces, elle annonce toujours le prochain palier
+do
+  local keep = ns.SetPieces
+  local function with(n)
+    ns.SetPieces = function(_, set)
+      local out, have = {}, math.min(n, #set.i)
+      for i, id in ipairs(set.i) do out[i] = { id = id, st = i <= have and "bags" or nil } end
+      return out, have, 0, 0
+    end
+    S.tier, S.open = false, nil; ns:ShowHub("sets")
+    local t = {}
+    for _, d in ipairs(rows()) do if d.key and d.key:find("^set:") and d.right2 then t[#t + 1] = d end end
+    return t
+  end
+  local all, bad = with(99), 0
+  for _, d in ipairs(all) do if not d.right2:find("^porte %d+ pièces pour le bonus$") then bad = bad + 1 end end
+  check("toutes les pièces en sac : « porte N pièces pour le bonus »", #all > 5 and bad == 0, #all .. " lignes, " .. bad .. " · " .. tostring(all[1] and all[1].right2))
+  local one, nxt, wear = with(1), 0, 0
+  for _, d in ipairs(one) do if d.right2:find("^prochain bonus à") then nxt = nxt + 1 elseif d.right2:find("^porte") then wear = wear + 1 end end
+  check("une seule pièce : « prochain bonus à N pièces », jamais « porte »", nxt > 5 and wear == 0, nxt .. " / " .. wear)
+  ns.SetPieces = keep
+end
 print(fails == 0 and "ENSEMBLES B2 OK" or (fails .. " échec(s)"))
 if fails > 0 then os.exit(1) end

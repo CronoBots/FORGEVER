@@ -57,7 +57,9 @@ function Frame:RegisterUnitEvent(e, ...)
   local u = rawget(self, "_units") or {}; rawset(self, "_units", u); u[e] = { ... }
 end
 function Frame:CreateFontString() return Frame.new() end
-function Frame:CreateTexture() return Frame.new() end
+-- (comme dans le jeu : une texture neuve est visible tant qu'on ne la cache pas — 31/12/2026, le bandeau blanc des tuiles
+-- de « Mes personnages » passait les tests parce qu'ici tout naissait caché)
+function Frame:CreateTexture() local t = Frame.new(); t._shown = true; return t end
 function Frame:SetText(t) self._text = t end
 -- Image avec un masque : la recadrer est une erreur, comme en jeu (page Familiers, 22/12/2026)
 function Frame:SetMask(m) rawset(self, "_mask", m and m ~= "" or nil) end

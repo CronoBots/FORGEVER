@@ -232,5 +232,23 @@ check("en anglais : nom anglais, « 1% »", en == "Loot: Baron Rivendare (Strath
 ns.LANG = "fr"
 local code = io.open("FORGEVER/Collection.lua"):read("a") .. io.open("FORGEVER/HubCollection.lua"):read("a")
 check("rien n'est invoqué ni acheté à ta place", not code:find("SummonByID", 1, true) and not code:find("BuyMerchantItem", 1, true) and not code:find("SummonPetByGUID", 1, true))
+-- Montures d'une seule classe (captures du 31/12/2026 : un chasseur voyait « Cheval de guerre » et « Destrier ») : elles
+-- ne sont proposées qu'à leur classe ; possédée, une monture reste toujours listée
+do
+  local function ids() local t = {}; ns.CollectionForget(); for _, r in ipairs(ns.CollectionList("m")) do t[r.id] = r end return t end
+  local h = ids()
+  check("chasseur : ni les montures du paladin ni celles du démoniste", not h[41] and not h[84] and not h[17] and not h[83])
+  PLAYER.class = "PALADIN"
+  local p = ids()
+  check("paladin : les siennes, pas celles du démoniste", p[41] and p[84] and not p[17] and not p[83])
+  PLAYER.class = "WARLOCK"
+  local w = ids()
+  check("démoniste : les siennes, pas celles du paladin", w[17] and w[83] and not w[41] and not w[84])
+  PLAYER.class = "HUNTER"
+  local n = 0
+  for k, cls in pairs(ns._MountClass) do n = n + 1; if not ns.CollectionEntry("m", tonumber(k:sub(2))) then n = -99 end end
+  check("les quatre montures de classe existent dans les données", n == 4, n)
+  ns.CollectionForget()
+end
 print(fails == 0 and "MONTURES ET MASCOTTES OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

@@ -27,6 +27,24 @@ ns.db.charMore[MAGE] = { level = 60, resting = true, zone = "Orgrimmar", t = T -
 ns.db.charMore[LOW] = { level = 12, xp = 2000, xpMax = 8000, rested = 1000, resting = true, zone = "Mulgore", t = T, reps = {}, gear = {} }
 ns.AllCooldowns = function() return { { who = "Alba Lune", mine = true, key = "moon", e = T - 10, label = "[Étoffe lunaire]" }, { who = "Autre Joueur", mine = false, key = "moon", e = T - 10, label = "[Étoffe lunaire]" } } end
 ns:ShowHub("chars"); RunTimers(); hub = WFOHubFrame
+-- Tuiles de la fiche (captures du 31/12/2026 : un bandeau blanc couvrait leur moitié basse) : sur une ligne qui n'a
+-- encore jamais servi de carte, le bandeau, le repère de tâche et les repères de la carte d'un personnage, tout juste
+-- créés, restent cachés (une texture neuve est visible tant qu'on ne la cache pas)
+do
+  local fresh
+  for _, r in ipairs(hub.rows) do if not rawget(r, "cardF") then fresh = r break end end
+  check("une ligne encore jamais dessinée en carte", fresh ~= nil)
+  if fresh then
+    ns._Card(fresh, { cell = 3, cellH = 50, draw = ns._DrawTile, title = "Dépeçage", sub = "au maximum", icon = "i", tileRight = "300 / 300", part = 1 })
+    local x = rawget(fresh.cardF, "charP")
+    local up = {}
+    for k, t in pairs({ strip = x.strip, icon = x.icon, task = x.task, right = x.right, small = x.small }) do if rawget(t, "_shown") ~= false then up[#up + 1] = k end end
+    table.sort(up)
+    check("tuile neuve : rien de la carte d'un personnage n'y est montré", #up == 0, table.concat(up, " "))
+    check("tuile neuve : sa barre, elle, est montrée", rawget(x.track, "_shown") == true and rawget(x.fill, "_shown") == true)
+    ns._Card(fresh, {})
+  end
+end
 check("page ouverte sans erreur", hub.page == "chars" and errs() == 0)
 local me, a, b = find("char:" .. ns.charKey), find("char:" .. MAGE), find("char:" .. LOW)
 check("trois cartes, toi en tête", hub.list[1] == me and hub.list[2] == a and hub.list[3] == b)

@@ -41,3 +41,6 @@
 - **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
 - **A clearer Professions menu.** Your professions first, then the secondary ones (cooking, first aid, fishing), then the others, with a line between each group.
 - **Costs and profits for every profession.** The page also prices the professions your character does not have: your other characters' recipes, or else all of the profession's recipes.
+- **My characters without white blocks.** The tiles of the sheet (to do, raids, professions) are no longer half covered in white.
+- **Your class's mounts only.** Paladin and warlock mounts are no longer offered to other classes.
+- **Clearer sets.** When you own a set's pieces without wearing them, the line tells you how many to wear for the bonus.
