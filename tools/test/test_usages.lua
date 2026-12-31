@@ -48,6 +48,16 @@ do
   ns.ItemProfessions = was
   T = T + 10
 end
+-- Un seul vert dans l'infobulle (31/12/2026) : celui du meilleur prix, aussi pour ton métier
+do
+  local raw = {}
+  local X = { AddLine = function(_, x) raw[#raw + 1] = x end, AddDoubleLine = function(_, x, y) raw[#raw + 1] = x .. y end }
+  T = T + 10
+  for _, fn in ipairs(ns.TOOLTIP_EXTRA) do pcall(fn, X, 2592, "item:2592", function() end) end
+  local all = table.concat(raw, "\n")
+  check("ton métier : le vert du meilleur prix, plus l'autre vert", all:find("|cff40ff40Couture", 1, true) ~= nil and not all:find("59ff73", 1, true), all)
+  T = T + 10
+end
 ns:SetConfort("useProfFull", true); RunTimers()
 local full = tip(2592)
 check("une ligne par métier : Couture sur sa ligne, avec son icône et ses recettes", full:find("|T.-|t Couture > %d+ recettes?") ~= nil and not full:find("Sert en", 1, true), full)

@@ -315,18 +315,18 @@ end)
 P("useQuest", function()
   return { kind = "tip", title = WHITE_Q .. L("Étoffe de laine", "Wool Cloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
     HEAD,
-    { gold(L("Pour ta quête", "For your quest")), "|cff59ff73" .. L("Un don de laine", "A Donation of Wool") .. "|r" } } }
+    { gold(L("Pour ta quête", "For your quest")), "|cff40ff40" .. L("Un don de laine", "A Donation of Wool") .. "|r" } } }
 end)
 P("useProf", function()
   return { kind = "tip", title = WHITE_Q .. L("Etoffe runique", "Runecloth") .. "|r", lines = { G(L("Composant d'artisanat", "Crafting reagent")),
     HEAD,
-    { gold(L("Sert en", "Used in")), "|cff59ff73" .. L("Couture", "Tailoring") .. "|r, |cffffffff" .. L("Secourisme", "First Aid") .. " (Jin'sora)|r" } } }
+    { gold(L("Sert en", "Used in")), "|cff40ff40" .. L("Couture", "Tailoring") .. "|r, |cffffffff" .. L("Secourisme", "First Aid") .. " (Jin'sora)|r" } } }
 end)
 P("useCap", function()
   return { kind = "tip", title = WHITE_Q .. L("Chair de raptor", "Raptor Flesh") .. "|r", lines = { HEAD,
-    { gold(L("Pour ta quête", "For your quest")), "|cff59ff73" .. L("Festin de raptor", "Raptor Feast") .. "|r" },
-    { gold(L("Sert en", "Used in")), "|cff59ff73" .. L("Cuisine", "Cooking") .. "|r" },
-    { gold(L("Familier", "Pet")), "|cff59ff73" .. L("Ton familier le mange", "Your pet eats it") .. "|r" },
+    { gold(L("Pour ta quête", "For your quest")), "|cff40ff40" .. L("Festin de raptor", "Raptor Feast") .. "|r" },
+    { gold(L("Sert en", "Used in")), "|cff40ff40" .. L("Cuisine", "Cooking") .. "|r" },
+    { gold(L("Familier", "Pet")), "|cff40ff40" .. L("Ton familier le mange", "Your pet eats it") .. "|r" },
     "|cff9a9a9a" .. L("Maj : 1 de plus", "Shift: 1 more") .. "|r" } }
 end)
 P("useNone", function()
@@ -341,12 +341,12 @@ end)
 P("useClass", function()
   return { kind = "tip", title = WHITE_Q .. L("Poudre des arcanes", "Arcane Powder") .. "|r", lines = { G(L("Composant", "Reagent")),
     HEAD,
-    { gold(L("Composant de", "Reagent for")), "|cff59ff73" .. L("tes sorts", "your spells") .. "|r" } } }
+    { gold(L("Composant de", "Reagent for")), "|cff40ff40" .. L("tes sorts", "your spells") .. "|r" } } }
 end)
 P("useTool", function()
   return { kind = "tip", title = WHITE_Q .. L("Marteau de forgeron", "Blacksmith Hammer") .. "|r", lines = { G(L("Outil", "Tool")),
     HEAD,
-    { gold(L("Outil de", "Tool for")), "|cff59ff73" .. L("Forge (212)", "Blacksmithing (212)") .. "|r, |cff9a9a9a" .. L("Ingénierie (48)", "Engineering (48)") .. "|r" } } }
+    { gold(L("Outil de", "Tool for")), "|cff40ff40" .. L("Forge (212)", "Blacksmithing (212)") .. "|r, |cff9a9a9a" .. L("Ingénierie (48)", "Engineering (48)") .. "|r" } } }
 end)
 P("useSpecial", function()
   return { kind = "tip", title = WHITE_Q .. L("Coffret en thorium", "Thorium Lockbox") .. "|r", lines = { G(L("Verrouillé", "Locked")),
@@ -361,7 +361,7 @@ end)
 P("usePet", function()
   return { kind = "tip", title = WHITE_Q .. L("Viande rôtie", "Roasted Meat") .. "|r", lines = { G(L("Nourriture", "Food")),
     HEAD,
-    { gold(L("Familier", "Pet")), "|cff59ff73" .. L("Ton familier le mange", "Your pet eats it") .. "|r" } } }
+    { gold(L("Familier", "Pet")), "|cff40ff40" .. L("Ton familier le mange", "Your pet eats it") .. "|r" } } }
 end)
 P("shortStats", function()
   return { kind = "tip", title = helm(), lines = {

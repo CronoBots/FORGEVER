@@ -41,7 +41,7 @@ check("fabrication : coût le plus bas, arrondi (2 × 124 po 17 pa = 248 po)", f
 check("bénéfice à l'HV sur une ligne (278 po − 5 % − dépôt − 248 po), sans formule", free:find("Bénéfice à l'HV  ||  +13 77", 1, true) ~= nil and not free:find("commission", 1, true))
 check("prix de vente : marchand 3 po 29, HV arrondi (277 po 98 pa 86 pc → 278 po), avec la date du prix",
   free:find("Marchand  ||  3 29", 1, true) ~= nil and (free .. "\n"):find("Hôtel des ventes · " .. os.date("%d/%m") .. "  ||  278\n", 1, true) ~= nil)
-check("titre : le logo devant FORGEVER", RAW:find("Media\\logo:14:14:0:0|t |cff33ccffFORGEVER|r", 1, true) ~= nil)
+check("titre : le logo devant FORGEVER", RAW:find("Media\\logo:16:16:0:0|t |cff33ccffFORGEVER|r", 1, true) ~= nil)
 check("le plus rentable en vert : l'HV", RAW:find("Hôtel des ventes[^\n]*  ||  |cff40ff40") ~= nil and not RAW:find("Marchand|r  ||  |cff40ff40", 1, true))
 check("plus de « Coût en achetant », « Vends-le » ni « Rapporte plus »", not free:find("achetant", 1, true)
   and not free:find("Vends-le", 1, true) and not free:find("Rapporte plus", 1, true))

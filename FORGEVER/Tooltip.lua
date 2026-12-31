@@ -396,7 +396,7 @@ local function heldItem(tooltip)
   return okN and ns.isNum(n) and n > 1 and n or 1, okK and type(key) == "table" and key.itemSuffix or nil, true
 end
 -- Le titre de notre partie d'une infobulle : le logo puis le nom (31/12/2026, « le logo forgever devant FORGEVER »)
-ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:14:14:0:0|t |cff33ccffFORGEVER|r"
+ns.TIP_BRAND = "|TInterface\\AddOns\\FORGEVER\\Media\\logo:16:16:0:0|t |cff33ccffFORGEVER|r"
 -- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
 -- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026. Le jeu écrit déjà son « Prix de
 -- vente » : celui du marchand n'est redit que s'il est le plus rentable des deux.

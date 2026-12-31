@@ -113,7 +113,7 @@ local function questLine(tip, id, head)
   local name = ns._QuestLib and ns._QuestLib.questName(q.id) -- (module Quêtes décoché : pas de ligne)
   if not ns.isStr(name) then return end
   head()
-  local color = q.state == "on" and "|cff59ff73" or q.state == "open" and "|cffffffff" or "|cff9a9a9a"
+  local color = q.state == "on" and "|cff40ff40" or q.state == "open" and "|cffffffff" or "|cff9a9a9a"
   -- (24/12/2026) prête à rendre, répétable, et ce qui manque pour une quête « plus tard »
   local lib = ns._QuestLib
   local all = more() -- (lu ici : plus bas, « more » est le texte ajouté à la ligne)
@@ -136,7 +136,7 @@ local function questLine(tip, id, head)
     local o = l[i]
     local n = lib.questName(o.id)
     if ns.isStr(n) then
-      local c = o.state == "on" and "|cff59ff73" or o.state == "open" and "|cffffffff" or "|cff9a9a9a"
+      local c = o.state == "on" and "|cff40ff40" or o.state == "open" and "|cffffffff" or "|cff9a9a9a"
       local right = o.state == "on" and ns.FrEn("dans ton journal", "in your log") or o.state == "open" and ns.FrEn("à prendre", "to take") or ns.FrEn("plus tard", "later")
       n = ns.QuestLevelTag(o.id) .. c .. n
       if o.state == "later" then
@@ -345,14 +345,14 @@ local function profLine(tip, id, head)
     if i > 3 and len + extra > 80 then t[#t] = t[#t] .. " |cff9a9a9a+" .. (#l - i + 1) .. "|r" break end
     len = len + extra
     local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
-    t[i] = x.you and "|cff59ff73" .. name .. "|r" .. (st and " (" .. st .. ")" or "") or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
+    t[i] = x.you and "|cff40ff40" .. name .. "|r" .. (st and " (" .. st .. ")" or "") or #x.who > 0 and "|cffffffff" .. name .. " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")|r" or "|cff9a9a9a" .. name .. "|r"
   end
   head()
   -- (au choix : une ligne par métier, avec son icône et le nombre de recettes ; demande du 24/12/2026)
   if ns:ConfortOn("useProfFull") then
     for i, x in ipairs(l) do
       if i > 4 then tip:AddLine("|cff9a9a9a" .. (#l == 5 and ns.FrEn("et 1 autre métier", "and 1 more profession") or string.format(ns.FrEn("et %d autres métiers", "and %d more professions"), #l - 4)) .. "|r") break end
-      local color = x.you and "|cff59ff73" or #x.who > 0 and "|cffffffff" or "|cff9a9a9a"
+      local color = x.you and "|cff40ff40" or #x.who > 0 and "|cffffffff" or "|cff9a9a9a"
       local who = not x.you and #x.who > 0 and " (" .. x.who[1] .. (#x.who > 1 and " +" .. (#x.who - 1) or "") .. ")" or ""
       local st = skill and x.you and skillText(ns.ItemSkillUse(id, x.line))
       tip:AddDoubleLine("|T" .. ns.RecipeLineIcon(x.line) .. ":14:14:0:0:64:64:5:59:5:59|t " .. color .. ns.RecipeLineLabel(x.line) .. who .. "|r",
@@ -597,7 +597,7 @@ local function specialLine(tip, id, head)
     local rank = ns.LockpickSkill and ns.LockpickSkill()
     local need = string.format(ns.FrEn("Crochetage %d", "Lockpicking %d"), n or 0)
     local right
-    if rank and rank >= (n or 0) then right = "|cff59ff73" .. ns.FrEn("tu peux l'ouvrir", "you can open it") .. " (" .. need .. ")|r"
+    if rank and rank >= (n or 0) then right = "|cff40ff40" .. ns.FrEn("tu peux l'ouvrir", "you can open it") .. " (" .. need .. ")|r"
     elseif rank then right = "|cffff5555" .. need .. " " .. string.format(ns.FrEn("(tu as %d)", "(you have %d)"), rank) .. "|r"
     else right = "|cff9a9a9a" .. ns.FrEn("un voleur", "a rogue") .. ", " .. need .. "|r" end
     head(); line(tip, "Coffret verrouillé", right)
@@ -607,7 +607,7 @@ local function specialLine(tip, id, head)
     head(); line(tip, "S'ouvre", "|cffffffff" .. ns.FrEn("ce qu'il contient peut servir", "what is inside may be useful") .. "|r")
   elseif code == "M" or code == "C" then
     local known = n and knownSpell(n)
-    head(); line(tip, code == "M" and "Monture" or "Compagnon", known and "|cff9a9a9a" .. ns.FrEn("déjà appris", "already known") .. "|r" or "|cff59ff73" .. ns.FrEn("pas encore appris", "not learned yet") .. "|r")
+    head(); line(tip, code == "M" and "Monture" or "Compagnon", known and "|cff9a9a9a" .. ns.FrEn("déjà appris", "already known") .. "|r" or "|cff40ff40" .. ns.FrEn("pas encore appris", "not learned yet") .. "|r")
   elseif code == "Q" and not (ns.QUEST_ITEMS or {})[id] then
     local lib = ns._QuestLib
     local name = lib and n and lib.questName(n)
@@ -616,7 +616,7 @@ local function specialLine(tip, id, head)
     if not ns.isStr(name) or name:find("^Quête n°") then name = "" end
     local done = lib.log and lib.log.done and lib.log.done[n]
     local on = lib.log and lib.log.on and lib.log.on[n]
-    head(); line(tip, "Lance une quête", (done and "|cff9a9a9a" or on and "|cff59ff73" or "|cffffffff") .. name .. "|r"
+    head(); line(tip, "Lance une quête", (done and "|cff9a9a9a" or on and "|cff40ff40" or "|cffffffff") .. name .. "|r"
       .. (done and (name ~= "" and " " or "") .. "|cff9a9a9a" .. ns.FrEn("déjà faite", "already done") .. "|r" or ""))
   end
 end
@@ -664,14 +664,14 @@ local function combineLine(tip, id, head)
     local t
     if #set.parts == 1 then
       local need, got = set.parts[1][2], have(id)
-      t = got >= need and "|cff59ff73" .. string.format(ns.FrEn("il en faut %d, tu les as", "takes %d, you have them"), need) .. "|r"
+      t = got >= need and "|cff40ff40" .. string.format(ns.FrEn("il en faut %d, tu les as", "takes %d, you have them"), need) .. "|r"
         or "|cffffffff" .. string.format(ns.FrEn("il en faut %d, tu en as %d", "takes %d, you have %d"), need, got) .. "|r"
     else
       local got, missing = 0, {}
       for _, p in ipairs(set.parts) do
         if have(p[1]) >= p[2] then got = got + 1 else missing[#missing + 1] = itemName(p[1]) or false end
       end
-      if got == #set.parts then t = "|cff59ff73" .. ns.FrEn("tu as tout : utilise une pièce", "you have it all: use a piece") .. "|r"
+      if got == #set.parts then t = "|cff40ff40" .. ns.FrEn("tu as tout : utilise une pièce", "you have it all: use a piece") .. "|r"
       else
         t = "|cffffffff" .. string.format(ns.FrEn("%d sur %d", "%d of %d"), got, #set.parts) .. "|r"
         local named = #missing <= 3
@@ -731,13 +731,13 @@ local function toolLine(tip, id, head)
     local t = {}
     for i, x in ipairs(l) do
       if i > 3 then break end
-      t[i] = (x.you and "|cff59ff73" or "|cff9a9a9a") .. ns.RecipeLineLabel(x.line) .. " (" .. x.n .. ")|r"
+      t[i] = (x.you and "|cff40ff40" or "|cff9a9a9a") .. ns.RecipeLineLabel(x.line) .. " (" .. x.n .. ")|r"
     end
     head(); line(tip, "Outil de", table.concat(t, ", "))
   end
   local c = ns.CampItem(id)
   if c then
-    head(); line(tip, "Campement", ((ns:MyProfessionRanks() or {})[c.line] and "|cff59ff73" or "|cff9a9a9a") .. ns.RecipeLineLabel(c.line) .. "|r")
+    head(); line(tip, "Campement", ((ns:MyProfessionRanks() or {})[c.line] and "|cff40ff40" or "|cff9a9a9a") .. ns.RecipeLineLabel(c.line) .. "|r")
     tip:AddLine("|cffffffff" .. ns.FrEn(c.fr, c.en) .. "|r", 1, 1, 1, true)
   end
 end
@@ -794,7 +794,7 @@ local function buffLine(tip, head, stats, minutes, label)
       local share = ""
       if have and have > 0 then
         local p = math.floor(n / have * 100 + 0.5)
-        share = " " .. (p >= 5 and "|cff59ff73" or p >= 2 and "|cffffff00" or "|cff9a9a9a") .. "(" .. (p < 1 and "< 1" or p) .. " %)|r"
+        share = " " .. (p >= 5 and "|cff40ff40" or p >= 2 and "|cffffff00" or "|cff9a9a9a") .. "(" .. (p < 1 and "< 1" or p) .. " %)|r"
       end
       t[#t + 1] = "|cffffffff+" .. n .. " " .. name .. "|r" .. share
     end
@@ -844,7 +844,7 @@ local function foodLine(tip, id, head)
   local okM, mpMax = pcall(UnitPowerMax, "player", 0)
   local mana = okM and ns.isNum(mpMax) and mpMax > 0
   local t = {}
-  local function part(v, max) local p = math.floor(v / max * 100 + 0.5); return (p >= 60 and "|cff59ff73" or p >= 30 and "|cffffff00" or "|cffff5555") .. math.min(p, 100) .. " %|r" end
+  local function part(v, max) local p = math.floor(v / max * 100 + 0.5); return (p >= 60 and "|cff40ff40" or p >= 30 and "|cffffff00" or "|cffff5555") .. math.min(p, 100) .. " %|r" end
   if f.hp > 0 and okH and ns.isNum(hpMax) and hpMax > 0 then t[#t + 1] = part(f.hp, hpMax) .. " " .. ns.FrEn("de ta vie", "of your health") end
   if f.mp > 0 then
     if mana then t[#t + 1] = part(f.mp, mpMax) .. " " .. ns.FrEn("de ton mana", "of your mana")
@@ -892,7 +892,7 @@ end
 
 local function classLine(tip, id, head)
   local kind, others = ns.ClassItem(id)
-  if kind then head(); line(tip, kind == TOOL and "Outil de" or "Composant de", "|cff59ff73" .. ns.Tr("tes sorts") .. "|r")
+  if kind then head(); line(tip, kind == TOOL and "Outil de" or "Composant de", "|cff40ff40" .. ns.Tr("tes sorts") .. "|r")
   elseif others[1] then
     local t = {}
     for i, c in ipairs(others) do t[i] = ns.Tr(CLASS_FR[c] or c) end
@@ -900,7 +900,7 @@ local function classLine(tip, id, head)
   end
 end
 local function petLine(tip, id, head)
-  if petEats(id) then head(); line(tip, "Familier", "|cff59ff73" .. ns.Tr("Ton familier le mange") .. "|r") end
+  if petEats(id) then head(); line(tip, "Familier", "|cff40ff40" .. ns.Tr("Ton familier le mange") .. "|r") end
 end
 local function goodLine(tip, id, head)
   if not ns:ConfortOn("crateTip") or not ns.CrateGood or (ns.CratesWanting and ns.CratesWanting(id)) then return end
