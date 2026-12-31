@@ -18,6 +18,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
     def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" }, { key = "arrowAlpha", kind = "choice", options = ALPHAS, def = "100" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
   { key = "arrowPath", parent = "arrow", label = "Chemin tracé sur la carte", desc = "Des points sur la carte du monde, de toi à ta destination : à pied en contournant le relief, puis les vols et les bateaux en bleu.", def = true },
+  { key = "arrowPathMini", parent = "arrow", label = "Chemin tracé sur la minicarte", desc = "Les mêmes points sur la minicarte, pour le bout du chemin qui passe près de toi.", def = true },
   { key = "arrowSound", parent = "arrow", label = "Son à l'arrivée", desc = "Un son discret quand tu arrives à destination.", def = true },
   { key = "arrowLock", parent = "arrow", label = "Verrouiller la flèche", desc = "Elle ne se déplace plus à la souris. Sous la souris, elle redevient toujours opaque.", def = false },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },

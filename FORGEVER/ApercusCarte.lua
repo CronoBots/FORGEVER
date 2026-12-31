@@ -69,6 +69,15 @@ P("arrowPath", function()
     caption = L("Le chemin se voit sur la carte du monde ; il raccourcit quand tu avances.", "The path shows on the world map; it gets shorter as you move.") }
 end)
 
+-- FlecheMinicarte.lua : les mêmes points, près de toi, sur la minicarte
+P("arrowPathMini", function()
+  local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
+  return { kind = "map", pins = {
+    { x = 0.50, y = 0.50, color = { 1, 1, 1 }, label = L("Toi", "You") },
+    { x = 0.62, y = 0.38, color = a }, { x = 0.72, y = 0.27, color = a }, { x = 0.80, y = 0.15, color = a, label = L("Vers ta destination", "To your destination") } },
+    caption = L("Sur la minicarte, le chemin suit tes pas, le zoom et la rotation.", "On the minimap, the path follows your steps, the zoom and the rotation.") }
+end)
+
 -- FlecheArrets.lua : arrêts numérotés sur la carte, barre « Trajet · 3 arrêts »
 P("arrowStops", function()
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }

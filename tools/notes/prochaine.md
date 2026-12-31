@@ -51,3 +51,4 @@
 - **Bas de l'infobulle plus lisible.** « Possédé » en doré comme les autres lignes, « sacs 1 » au lieu de « 1 sacs », et tous les métiers écrits dans « Sert en » quand la place le permet.
 - **Liste BiS : ce que tu as déjà.** Une coche verte devant « BiS 1 » quand la pièce est sur toi, dans tes sacs ou ta banque.
 - **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu.
+- **Le chemin aussi sur la minicarte.** Les points de la flèche se voient maintenant sur la minicarte, près de toi : ils suivent tes pas, le zoom et la rotation.

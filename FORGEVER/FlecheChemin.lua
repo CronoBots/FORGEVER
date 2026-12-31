@@ -7,7 +7,8 @@ local _, ns = ...
 --   · en vol, en bateau, en zeppelin, en tram : des points bleu pâle, plus espacés, en ligne droite.
 -- Le premier morceau à pied vient du calcul de la flèche ; les suivants (après un vol, entre deux zones) se calculent en
 -- arrière-plan, carte ouverte seulement, et sont tracés tout droit en attendant.
--- Rien ne tourne carte fermée. Avec la carte d'un seul tenant, tout passe par le lien commun (ns.MapBridge).
+-- Rien ne tourne carte fermée, sauf le premier morceau à pied quand la minicarte le montre (FlecheMinicarte.lua).
+-- Avec la carte d'un seul tenant, tout passe par le lien commun (ns.MapBridge).
 
 local P = ns.Chemins
 local DOT = "Interface\\AddOns\\FORGEVER\\Media\\circle"
@@ -165,13 +166,15 @@ local function zoneOfStep(s)
   for z in pairs(s.p.zones or {}) do return z end
 end
 -- Tous les morceaux, du joueur à la destination. Rien si la flèche ne mène nulle part.
-local function pieces()
+-- near : seulement le morceau où tu marches (la minicarte, FlecheMinicarte.lua : rien d'autre n'est calculé pour elle)
+local function pieces(near)
   local target, leg, plan = ns.ArrowTrip()
   if not (target and leg) then return nil end
   local c, n, w = me()
   if not c or c ~= leg.c then return nil end
   local here = leg.map
   local out = { { c = c, zone = here, pts = firstWalk(leg, c, n, w) } }
+  if near then return out end
   local zoneT = ns._Fleche.zoneOf(target.map) or target.map
   local tc, tn, tw = world(target.map, target.x, target.y)
   for i, s in ipairs(not leg.last and plan or {}) do
