@@ -2244,6 +2244,7 @@ WFO_LOCALES.de = {
   ["En entrant"] = "Beim Betreten",
   ["En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager"] = "Beim Betreten zeigt ein kleines Fenster die Dungeonquests, die einem Gruppenmitglied fehlen. Ein Klick zum Teilen",
   ["En file"] = "In Warteschlange",
+  ["En file :"] = "In der Warteschlange:",
   ["En file : %d champs de bataille"] = "In Warteschlange: %d Schlachtfeld(er)",
   ["En file : Bassin d'Arathi"] = "In Warteschlange: Arathibecken",
   ["En gagnant un niveau, la liste de ce que ton maître peut t'enseigner"] = "Bei einem Stufenaufstieg: die Liste dessen, was dein Lehrer dir beibringen kann",

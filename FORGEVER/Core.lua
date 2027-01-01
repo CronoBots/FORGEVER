@@ -308,7 +308,7 @@ do
     return any and table.concat(out) or nil
   end
   local TWIN = { place = true, places = true, chat = true, gain = true, file = true, camp = true }
-  local SIGN = { le = true, la = true, les = true, des = true, du = true, de = true, un = true, une = true, et = true, est = true, ton = true, ta = true, tes = true, ce = true, cette = true, au = true, aux = true, pour = true, dans = true, sur = true, avec = true, l = true, d = true }
+  local SIGN = { le = true, la = true, les = true, des = true, du = true, de = true, un = true, une = true, et = true, est = true, ton = true, ta = true, tes = true, ce = true, cette = true, au = true, aux = true, pour = true, dans = true, sur = true, avec = true, en = true, l = true, d = true }
   local function twins(s)
     local l, hit = s:lower():gsub("%%%a", ""), false
     for w in l:gmatch("%a+") do if TWIN[w] then hit = true break end end

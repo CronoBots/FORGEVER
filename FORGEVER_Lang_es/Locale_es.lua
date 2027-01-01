@@ -2271,6 +2271,7 @@ WFO_LOCALES.es = {
   ["En entrant"] = "Al entrar",
   ["En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager"] = "Al entrar, una ventanita muestra las misiones de la mazmorra que le faltan a un miembro del grupo. Un clic para compartir",
   ["En file"] = "En cola",
+  ["En file :"] = "En cola:",
   ["En file : %d champs de bataille"] = "En cola para campos de batalla: %d",
   ["En file : Bassin d'Arathi"] = "En cola: Cuenca de Arathi",
   ["En gagnant un niveau, la liste de ce que ton maître peut t'enseigner"] = "Al subir de nivel, la lista de lo que tu instructor puede enseñarte",

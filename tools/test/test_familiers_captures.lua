@@ -105,7 +105,8 @@ check("capture reconnue, avec sa date", ns.PetTamed(GAP) ~= nil and g.done ~= ni
 check("… elle n'est plus cherchée", not ns.PetFollows()[GAP] and not ns._PetTrackOn())
 ns._PetsView.view, ns._PetsView.kind = "beast", "fav"; ns:ShowHub("pets"); PickChoice(hub.toolButtons[1], "Réussies")
 check("page : dans « Réussies »", row("tamed:" .. GAP) and row("tamed:" .. GAP).line:find("apprivoisée le", 1, true))
-G._retidy(); G.changed()
+ns.PetCaptureToggle(GAP); check("suivie de nouveau aussitôt : des étapes neuves à l'écran", G.has("pet", GAP) and not G.steps(ns.PetGoal(GAP)).done and ns.PetFollows()[GAP])
+ns.PetCaptureToggle(GAP); G.changed()
 check("rangée à la prochaine connexion, toujours notée", not G.has("pet", GAP) and ns.PetTamed(GAP))
 
 -- Retirer l'objectif de l'écran cesse de la suivre ; l'inverse aussi

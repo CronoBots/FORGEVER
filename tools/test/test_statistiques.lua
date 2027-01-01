@@ -75,6 +75,7 @@ do
   ns:ShowHub("stats"); for _ = 1, 12 do RunTimers() end
   check("temps de jeu : une seule demande, page ouverte", asked == 1, asked)
   local m = { played = 3600, playedAt = time() - 7 * 86400 }
+  ns.db.homeStars = { ["Vieux-"] = { "107" } }; pcall(ns.ForgetChar, ns, "Vieux-"); check("personnage oublié : son choix aussi", ns.db.homeStars["Vieux-"] == nil); ns.db.homeStars = nil
   check("… réponse reçue : le temps passé depuis compte", ns.PlayedNow({ played = 3600, playedAt = time() - 60 }, true) == 3660)
   check("… autre personnage : jamais", ns.PlayedNow(m, false) == 3600)
   ns._CharMore().played = nil; ns:ShowHub("home"); RunTimers()

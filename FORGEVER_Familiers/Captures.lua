@@ -171,6 +171,7 @@ end
 -- Le bouton de la fiche : suivre la capture, ou ne plus la suivre
 function ns.PetCaptureToggle(id)
   local on = not ns.PetFollows()[id]
+  if on and G and ns.PetGoal(id) then G.remove("pet", id) end -- (capture réussie encore à l'écran : un objectif neuf la remplace)
   aim[id] = nil
   ns.PetFollow(id, on)
   if on then

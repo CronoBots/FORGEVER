@@ -297,7 +297,7 @@ end
 function ns:ForgetChar(key)
   if not (self.db and key) or key == self.charKey then return end
   for _, t in ipairs({ "chars", "charMore", "inv", "history", "cds", "wish", "gearSets", "bank", "charsHidden", "saves", "lastIn", "confortChar",
-    "bgStats", "itemsOff", "sourcesOff", "wornLook", "profileOf", "enchantWish", "prepHide", "goldSkip", "goals", "goalsSeeded", "repWatch" }) do
+    "bgStats", "itemsOff", "sourcesOff", "wornLook", "profileOf", "enchantWish", "prepHide", "goldSkip", "homeStars", "goals", "goalsSeeded", "repWatch" }) do
     if type(self.db[t]) == "table" then self.db[t][key] = nil end
   end
   -- Ses recettes : il n'est plus nommé parmi ceux qui savent les faire
@@ -339,7 +339,7 @@ f:SetScript("OnEvent", function(_, e, a1, a2)
   if e == "TIME_PLAYED_MSG" then ns._PlayedAnswer(a1, a2) return end
   if e == "PLAYER_ENTERING_WORLD" then
     -- (temps de jeu : une demande par connexion, un peu après le reste)
-    if not askedPlayed and C_Timer then C_Timer.After(8, function() if not askedPlayed then askedPlayed = ns.AskPlayed() end end) end
+    if not askedPlayed and C_Timer then C_Timer.After(8, function() if not askedPlayed then askedPlayed = known or ns.AskPlayed() end end) end
     -- Un personnage caché jusqu'à sa prochaine connexion revient
     local h = ns.db and ns.db.charsHidden
     if h and h[ns.charKey] == "login" then h[ns.charKey] = nil; if not next(h) then ns.db.charsHidden = nil end end
@@ -349,7 +349,7 @@ f:SetScript("OnEvent", function(_, e, a1, a2)
     local m = ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns.db.charMore and ns.db.charMore[ns.charKey]
     if m and m.t then m.t = time() end
     -- (temps de jeu : ce qui s'est passé depuis la réponse du jeu est ajouté avant de partir)
-    if m and ns.isNum(m.played) and ns.isNum(m.playedAt) then
+    if known and m and ns.isNum(m.played) and ns.isNum(m.playedAt) then
       local add = math.max(0, time() - m.playedAt)
       m.played, m.playedAt = m.played + add, time()
       if ns.isNum(m.playedLvl) then m.playedLvl = m.playedLvl + add end

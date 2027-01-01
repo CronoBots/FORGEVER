@@ -2172,6 +2172,7 @@ WFO_LOCALES.ru = {
   ["En entrant"] = "При входе",
   ["En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager"] = "При входе маленькое окно показывает задания подземелья, которых нет у кого-то из группы. Один щелчок — поделиться",
   ["En file"] = "В очереди",
+  ["En file :"] = "В очереди:",
   ["En file : %d champs de bataille"] = "В очереди на поля боя: %d",
   ["En file : Bassin d'Arathi"] = "В очереди: Низина Арати",
   ["En gagnant un niveau, la liste de ce que ton maître peut t'enseigner"] = "При получении уровня — список того, чему тебя может обучить учитель",

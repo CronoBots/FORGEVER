@@ -6,7 +6,7 @@ ns = LoadAddon("FORGEVER"); FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PL
 local fails = 0
 local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. ((not ok and v ~= nil) and (" · " .. tostring(v)) or "")); if not ok then fails = fails + 1 end end
 for _, s in ipairs({ "A place is found by going there: the world map shows the parts still veiled.", "Ctrl+C to copy, then paste it in chat.", "Camp Taurajo", "To gain a level", "Copy chat" }) do check("anglais gardé : " .. s, ns.Tr(s) == s, ns.Tr(s)) end
-check("… et le français toujours traduit", ns.Tr("Place au marché") ~= "Place au marché" and ns.Tr("Chat de guilde") ~= "Chat de guilde")
+check("… et le français toujours traduit", ns.Tr("Place au marché") ~= "Place au marché" and ns.Tr("Chat de guilde") ~= "Chat de guilde" and ns.Tr("En file :") == "In queue:", ns.Tr("En file :"))
 -- Toutes les paires écrites dans l'addon (seules : les guillemets et l'espace devant « % » ou « : », et des mots jamais affichés par Tr)
 local OK = { ["Sort: "] = true, ["places"] = true, ["Click: details in the progression guide"] = true } -- (posés tels quels, ou aussi justes)
 local n, bad = 0, {}
