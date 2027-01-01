@@ -14,6 +14,8 @@ CreateFrame = function(kind, ...)
   end
   return f
 end
+local setPoint = MockFrame.SetPoint
+MockFrame.SetPoint = function(self, ...) rawset(self, "_at", { ... }); if setPoint then return setPoint(self, ...) end end
 local ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
@@ -38,6 +40,7 @@ FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 local b = bars.nameplate1
 check("allumée : une jauge sous la barre de vie", b ~= nil and b:IsShown())
 check("texture lisse, jamais la planche de dessins de la barre de vie", b and b._file == "Interface\\TargetingFrame\\UI-StatusBar", b and b._file)
+check("le % sous la barre, au milieu", b and b.pct._at and b.pct._at[1] == "TOP" and b.pct._at[2] == b and b.pct._at[3] == "BOTTOM" and b.pct._at[4] == 0)
 check("40 % : pâle, sans chiffre", b and b._v == 40 and b._c[3] > 0.9 and not b.pct:IsShown())
 THREAT[3] = 68; FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); b = bars.nameplate1
 check("68 % sur ta cible : jaune, avec le chiffre", b._c[2] > 0.8 and b._c[3] < 0.5 and b.pct:IsShown() and b.pct:GetText() == "68%", b.pct:GetText())

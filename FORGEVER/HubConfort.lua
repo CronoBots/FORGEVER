@@ -68,6 +68,8 @@ ns.ConfortDefine("general", "Apparence", {
     options = { { 100, "100 %" }, { 95, "95 %" }, { 90, "90 %" }, { 85, "85 %" }, { 80, "80 %" }, { 70, "70 %" } },
     changed = function() local f = _G.WFOHubFrame; if f and f.RefreshAlpha then f.RefreshAlpha() end end },
   { key = "hubMotion", def = true, label = "Fenêtres animées", desc = "Fondu à l'ouverture, survols en douceur et barres qui se remplissent. Éteint : tout s'affiche d'un coup." },
+  { key = "tabIcons", def = true, label = "Ton portrait et ta classe dans le menu", desc = "En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.",
+    changed = function() if ns._HubLook then ns._HubLook() end end },
   { key = "hubText", kind = "choice", def = 0, options = { { 0, "Normale" }, { 1, "Grande" }, { 2, "Très grande" } }, label = "Taille du texte",
     desc = "Le texte seul, sans agrandir la fenêtre.", changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "colorSigns", def = false, label = "Signes en plus des couleurs", desc = "▲ devant un gain, ▼ devant une perte, et une croix sur les objets de tes sacs marqués en rouge.",

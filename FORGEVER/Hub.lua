@@ -3837,6 +3837,31 @@ end
 -- Onglets du haut, à la suite : la taille de leur nom et de leur compteur, et un écart égal entre eux (moins large si la
 -- place manque)
 HX.TAB_H = 56
+-- Ton portrait devant ton prénom, l'icône de ta classe devant son nom (01/01/2027, « avoir le cercle avec la tête de notre
+-- personnage à côté ») ; les autres onglets restent en texte. Rend la place prise à gauche du nom.
+function HX.tabPic(b)
+  local key = not guildOnly() and ns:ConfortOn("tabIcons") and b.subject[1]
+  if key ~= "home" and key ~= "class" then key = false end
+  local p = rawget(b, "pic")
+  if key and not p then
+    p = CreateFrame("Frame", nil, b); p:SetSize(26, 26); p:SetPoint("LEFT", 0, 0); b.pic = p
+    p.ring = p:CreateTexture(nil, "BACKGROUND"); p.ring:SetTexture(MEDIA .. "circle"); p.ring:SetAllPoints(); p.ring:SetVertexColor(0.79, 0.64, 0.29)
+    p.face = p:CreateTexture(nil, "ARTWORK"); p.face:SetPoint("TOPLEFT", 1.5, -1.5); p.face:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
+    if key == "home" then
+      -- (casque, coiffure ou forme changés : le portrait suit, seulement fenêtre ouverte)
+      p:SetScript("OnEvent", function(self) if self:IsVisible() then HX.tabPic(b) end end)
+      if p.RegisterUnitEvent then pcall(p.RegisterUnitEvent, p, "UNIT_PORTRAIT_UPDATE", "player") end
+    else pcall(p.face.SetMask, p.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+  end
+  if p then p:SetShown(key and true or false) end
+  if key == "class" then
+    p.face:SetTexture(ns.ClassIcon and ns.ClassIcon() or ns.LOGO) -- (arrondie : le jeu refuse de la recadrer)
+  elseif key and not (SetPortraitTexture and pcall(SetPortraitTexture, p.face, "player")) then
+    p.face:SetTexture(ns.LOGO)
+  end
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", key and 33 or 0, 0)
+  return key and 33 or 0
+end
 function HX.fitTabRow(f)
   local W0, sum, ws = f.strip:GetWidth(), 0, {}
   W0 = ns.isNum(W0) and W0 > 400 and W0 or W + HX.navW() - HX.BRAND_W - 86
@@ -3850,8 +3875,8 @@ function HX.fitTabRow(f)
       b.badge:SetWidth(math.max(17, math.ceil((ns.isNum(bw) and bw > 0) and bw or 7) + 8))
     end
     if new or rawget(b, "newDot") then HX.dotOn(b):SetShown(new); b.newDot:ClearAllPoints(); b.newDot:SetPoint("CENTER", b.text, "TOPRIGHT", 5, 1) end
-    local tw = b.text:GetStringWidth()
-    ws[i] = math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
+    local tw, pic = b.text:GetStringWidth(), HX.tabPic(b)
+    ws[i] = pic + math.ceil((ns.isNum(tw) and tw > 0) and tw or 80) + (n > 0 and 7 + b.badge:GetWidth() or 0)
     sum = sum + ws[i]
   end
   local n = #f.tabRow

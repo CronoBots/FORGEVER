@@ -62,7 +62,8 @@ ns.ConfortDefine("quetes", "Repères", {
   { key = "questGroupTip", label = "Quêtes du groupe sur les monstres", desc = "Au survol d'un monstre : les quêtes qui le demandent, où tu en es, et où en sont les membres du groupe qui ont FORGEVER. Ta progression leur est dite par un message invisible. Hors des donjons.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
-    more = { { key = "questMarkPos", kind = "choice", def = "top", ofa = "questMarkPos", ofaDef = "right",
+    -- (à droite depuis le 01/01/2027, « finalement l'objectif à droite de la barre de vie » ; une place déjà choisie reste)
+    more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
       fromOfa = function(v) local a = ofaMarkAt(); if a then return (fromMarkAt(a)) end return v end,
       options = { { "right", "À droite" }, { "left", "À gauche" }, { "top", "Au-dessus" }, { "topleft", "Au-dessus, à gauche" }, { "topright", "Au-dessus, à droite" } } } } },
   -- (le réglage vertical porte la ligne : il se place à droite, l'horizontal juste avant lui)
@@ -568,7 +569,8 @@ local function placeMark(plate, m, chance)
   -- La case du niveau tient à droite de la barre de vie
   local opt = type(NamePlateSetupOptions) == "table" and num(NamePlateSetupOptions.playerLevelDiffWidth)
   local levelW = bar ~= plate and (opt or 28) or 0
-  local gap = bar ~= plate and levelW + 8 or 4
+  -- (à droite : après le halo quand il est allumé, pour que l'image ne soit pas posée dessus)
+  local gap = bar ~= plate and levelW + (ns:ConfortOn("questMarkGlow") and HALO + 4 or 8) or 4
   -- Décalage choisi (vers la droite, vers le haut)
   local dx, dy = num(ns:Confort("questMarkX")) or 0, num(ns:Confort("questMarkY")) or 0
   local wide = math.max(num(ask(m.text.GetStringWidth, m.text)) or 0, chance and num(ask(m.chance.GetStringWidth, m.chance)) or 0)

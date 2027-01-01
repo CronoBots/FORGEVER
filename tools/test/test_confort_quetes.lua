@@ -216,6 +216,17 @@ check("décalage : 20 vers la droite, 10 vers le bas", last and last[1] == "LEFT
 pts = {}; ns:SetConfort("questMarkPos", "top"); last = pts[#pts]
 check("décalage aussi au-dessus", last and last[1] == "BOTTOM" and last[4] == 20 and last[5] == 18 - 10)
 ns:SetConfort("questMarkX", 0); ns:SetConfort("questMarkY", 0); ns:SetConfort("questMarkPos", "right")
+-- À droite de la barre et de la case du niveau, d'origine (01/01/2027) ; après le halo quand il est allumé
+check("place d'origine : à droite", ns.ConfortRow("questMarkPos").def == "right", ns.ConfortRow("questMarkPos").def)
+do
+  local was = p1.UnitFrame.HealthBarsContainer
+  p1.UnitFrame.HealthBarsContainer = CreateFrame("Frame"); p1.UnitFrame:Show()
+  pts = {}; dirty(); local on = pts[#pts]
+  pts = {}; ns:SetConfort("questMarkGlow", false); local off = pts[#pts]
+  check("à droite : après la case du niveau, et après le halo", on and off and on[1] == "LEFT" and on[3] == "RIGHT" and on[4] == 28 + 14 and off[4] == 28 + 8,
+    (on and tostring(on[4]) or "?") .. " / " .. (off and tostring(off[4]) or "?"))
+  ns:SetConfort("questMarkGlow", true); p1.UnitFrame.HealthBarsContainer = was; dirty()
+end
 -- Position reprise de OneForAll (qol.questMarkAt) : la place la plus proche et le décalage qui reste
 local function ofa(a) return ns.ConfortRow("questMarkX").fromOfa(a), ns.ConfortRow("questMarkY").fromOfa(a) end
 local PRESETS = { left = { z = "L", x = -0.65, y = 0 }, topleft = { z = "C", x = 0.06, y = 1.5 }, top = { z = "C", x = 0.5, y = 1.5 },

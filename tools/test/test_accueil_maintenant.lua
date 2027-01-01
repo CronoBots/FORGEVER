@@ -17,7 +17,9 @@ local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (o
 local hub
 local function cards() local n = {} for _, b in ipairs(hub.homeView.now or {}) do if b._shown ~= false and b.d then n[#n + 1] = b end end return n end
 
-check("réglage éteint au départ", ns:ConfortOn("homeNow") == false)
+-- (allumé chez un nouveau joueur depuis le 01/01/2027, ns.START_ON ; il se coupe)
+check("allumé au départ d'un nouveau joueur", ns:ConfortOn("homeNow") == true)
+ns:SetConfort("homeNow", false)
 ns:ShowHub("home"); RunTimers()
 hub = WFOHubFrame
 check("coupé : aucune carte", #cards() == 0, #cards())

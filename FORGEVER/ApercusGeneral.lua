@@ -87,6 +87,13 @@ P("fadeMoving", function()
     { text = L("En vol, en zeppelin, en bateau", "Flying, on a zeppelin or boat"), right = "100 %" } },
     caption = L("Même avec la souris dessus.", "Even with the mouse over it.") }
 end)
+-- Hub.lua, HX.tabPic : ton portrait et l'icône de ta classe devant les deux onglets
+P("tabIcons", function()
+  return { kind = "list", rows = {
+    { text = L("Ton prénom", "Your first name"), right = gold(L("ton portrait", "your portrait")) },
+    { text = L("Ta classe", "Your class"), right = "|T" .. (ns.ClassIcon and ns.ClassIcon() or ns.LOGO) .. ":18|t" } },
+    caption = L("Les autres onglets restent en texte.", "The other tabs stay as text.") }
+end)
 -- Commun.lua (M.On) : fondu à l'ouverture, survols en douceur, barres qui se remplissent
 P("hubMotion", function()
   local c = { 0.36, 0.69, 1 }

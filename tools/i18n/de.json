@@ -8203,7 +8203,7 @@
 "Les %d autres métiers": "Die %d anderen Berufe",
 "L'autre métier": "Der andere Beruf",
 "Payé avec": "Bezahlt mit",
-"Ton prénom": "Dein Name",
+"Ton prénom": "Dein Vorname",
 "Tes statistiques sur l'accueil": "Deine Statistiken auf der Startseite",
 "Ton familier à côté de toi": "Dein Begleiter neben dir",
 "Sous ton personnage : créatures tuées, quêtes terminées, victoires honorables, temps de jeu… Choisis lesquelles avec l'étoile, sur la page Statistiques.": "Unter deinem Charakter: getötete Kreaturen, abgeschlossene Quests, ehrenhafte Siege, Spielzeit … Wähle sie mit dem Stern auf der Seite Statistiken.",
@@ -8539,5 +8539,9 @@
 "Suivre ▾": "Verfolgen ▾",
 "Sorts : ": "Zauber: ",
 "Suivre ton plan comme une quête, importer ou copier un build, reprendre tes talents, effacer le plan": "Plan wie eine Quest verfolgen, Build importieren oder kopieren, eigene Talente übernehmen, Plan leeren",
-"%d à allumer ou éteindre": "%d zum An- oder Ausschalten"
+"%d à allumer ou éteindre": "%d zum An- oder Ausschalten",
+"Ton portrait et ta classe dans le menu": "Dein Porträt und deine Klasse im Menü",
+"En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "Oben im Fenster: dein Porträt vor deinem Vornamen, das Klassensymbol vor dem Klassennamen.",
+"ton portrait": "dein Porträt",
+"Les autres onglets restent en texte.": "Die anderen Reiter bleiben Text."
 }

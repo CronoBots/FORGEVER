@@ -8497,5 +8497,9 @@
 "Suivre ▾": "Seguir ▾",
 "Sorts : ": "Feitiços: ",
 "Suivre ton plan comme une quête, importer ou copier un build, reprendre tes talents, effacer le plan": "Seguir seu plano como uma missão, importar ou copiar um build, usar seus talentos, limpar o plano",
-"%d à allumer ou éteindre": "%d para ligar ou desligar"
+"%d à allumer ou éteindre": "%d para ligar ou desligar",
+"Ton portrait et ta classe dans le menu": "Seu retrato e sua classe no menu",
+"En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "No topo da janela: seu retrato antes do seu nome e o ícone da sua classe antes do nome dela.",
+"ton portrait": "seu retrato",
+"Les autres onglets restent en texte.": "As outras abas continuam em texto."
 }

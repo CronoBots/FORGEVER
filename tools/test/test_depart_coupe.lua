@@ -18,7 +18,7 @@ local START = {}
 for _, k in ipairs(ns.START_ON) do START[k] = true end
 local miss = {}
 for _, k in ipairs(ns.START_ON) do if not ns.ConfortRow(k) or ns:Confort(k) ~= true then miss[#miss + 1] = k end end
-check("les 16 aides conseillées : allumées d'office", #ns.START_ON == 16 and #miss == 0, table.concat(miss, " "))
+check("les 25 aides conseillées : allumées d'office", #ns.START_ON == 25 and #miss == 0, table.concat(miss, " "))
 for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare",
     "recipesSay", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
   if START[k] or ns:Confort(k) == true then check("au choix du joueur : " .. k, false) end
@@ -38,6 +38,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
   scoreEffects = true, -- (calcul de la note : l'effet chiffré d'un objet compte ; accord du 24/12/2026, se coupe)
   tipOnePrice = true, -- (la ligne de prix du jeu remplacée par la nôtre : accord du 31/12/2026, se coupe)
+  tabIcons = true, -- (portrait et icône de classe dans le menu : demandés le 01/01/2027, se coupent)
   homeLife = true, homePet = true, -- (l'accueil seulement : maquette validée le 01/01/2027, se coupent)
   goals = true, goalsWish = true, goalsLog = true, goalsSound = true, goalsHeritage = true, goalsPets = true, -- (objectifs suivis comme des quêtes : demandés le 31/12/2026 ; à l'écran dès qu'on suit quelque chose — à la première connexion, cinq pièces de la liste de souhaits au plus sont suivies d'office, dit dans les notes)
   arrowPathMini = true, -- (chemin sur la minicarte : demandé le 31/12/2026 ; rien tant que la flèche est coupée)
@@ -70,7 +71,7 @@ for _, g in ipairs(ns.CONFORT_ROWS) do
   end
 end
 check("aucune autre fonction allumée au départ", #extra == 0, table.concat(extra, " "))
-check("« Réglages de départ » : les 16 aides reviennent, le reste coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
+check("« Réglages de départ » : les 25 aides reviennent, le reste coupé", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == false
   and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == true and select(2, ns.ConfortDefault(ns.ConfortRow("bossDrops"))) == true)
 check("chacune se coupe, et le reste après une reconnexion", (function()
   ns:SetConfort("bossDrops", false); ns:SetConfort("tooltip", false); ns:InitDB()
@@ -78,7 +79,7 @@ check("chacune se coupe, et le reste après une reconnexion", (function()
   ns:SetConfort("bossDrops", true); ns:SetConfort("tooltip", true)
   return ok and ns.db.frozen310.bossDrops == nil
 end)())
-check("texte des réglages : les 16 aides y sont écrites", ns.SettingsText():find("c.bossDrops=b1", 1, true) and ns.SettingsText():find("o.tooltip=b1", 1, true))
+check("texte des réglages : les 25 aides y sont écrites", ns.SettingsText():find("c.bossDrops=b1", 1, true) and ns.SettingsText():find("o.tooltip=b1", 1, true))
 check("la bienvenue le dit", (function()
   for _, t in ipairs(SAID) do if t:find("aides discrètes sont déjà allumées", 1, true) then return true end end
 end)())

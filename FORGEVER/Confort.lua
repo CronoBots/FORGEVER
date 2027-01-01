@@ -70,7 +70,7 @@ ns.CONFORT_PLAN = {
     { "Pour commencer", "setupGuide", "suggestedAll", "newFeatures", "discoverTips", "settingsPreview" },
     { "Ce que tu utilises", "module:perso", "module:guild" },
     { "Page d'accueil", "homeNow", "homeLife", "homeClass", "homePet", "hubPins" },
-    { "Apparence", "lang", "hubText", "accent", "colorSigns", "hubAlpha", "fadeMoving", "hubMotion" },
+    { "Apparence", "lang", "hubText", "accent", "colorSigns", "tabIcons", "hubAlpha", "fadeMoving", "hubMotion" },
     { "Fenêtre FORGEVER", "hubLastPage", "hubHistory", "findNear", "hubPad", "dragInstant", "hubReset" },
     { "Messages", "updateNotes", "versionNotice", "importSay" },
     { "Tes personnages", "charDetail" },

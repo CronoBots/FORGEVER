@@ -7838,7 +7838,7 @@
 "Les %d autres métiers": "Другие профессии: %d",
 "L'autre métier": "Другая профессия",
 "Payé avec": "Оплата",
-"Ton prénom": "Ваше имя",
+"Ton prénom": "Твоё имя",
 "Tes statistiques sur l'accueil": "Твоя статистика на главной",
 "Ton familier à côté de toi": "Твой питомец рядом с тобой",
 "Sous ton personnage : créatures tuées, quêtes terminées, victoires honorables, temps de jeu… Choisis lesquelles avec l'étoile, sur la page Statistiques.": "Под персонажем: убитые существа, выполненные задания, почётные победы, время в игре… Выбирай звёздочкой на странице «Статистика».",
@@ -8175,5 +8175,9 @@
 "Suivre ▾": "Следить ▾",
 "Sorts : ": "Заклинания: ",
 "Suivre ton plan comme une quête, importer ou copier un build, reprendre tes talents, effacer le plan": "Следить за планом как за заданием, импортировать или скопировать билд, взять свои таланты, очистить план",
-"%d à allumer ou éteindre": "Можно включить или выключить: %d"
+"%d à allumer ou éteindre": "Можно включить или выключить: %d",
+"Ton portrait et ta classe dans le menu": "Твой портрет и класс в меню",
+"En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "Вверху окна: твой портрет перед именем и значок класса перед его названием.",
+"ton portrait": "твой портрет",
+"Les autres onglets restent en texte.": "Остальные вкладки остаются текстом."
 }

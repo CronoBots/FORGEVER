@@ -1140,7 +1140,9 @@ ns.ON_BEFORE_3_10 = {
 -- (ns.DEFAULT_OPTS, « def ») ne bougent pas, et ceux qui avaient déjà l'addon gardent leurs réglages.
 ns.START_ON = { "bagArrows", "tooltip", "bossDrops", "questReward", "charSheet", "lootAlert", "destroyWarn", "buyBack",
   "durability", "trainerAlert", "questXP", "mapZoneLevel", "homeClass", "ahTab", "updateNotes",
-  "rareAlert" } -- (alerte des rares : accord du 23/12/2026)
+  "rareAlert", -- (alerte des rares : accord du 23/12/2026)
+  -- (accord du 01/01/2027 : des aides visibles seulement au survol, ou au moment où elles servent)
+  "talentPlanNext", "homeNow", "questDropTip", "nodeSkillTip", "flightTimes", "craftTimeLeft", "breathAlert", "petAlert", "ahOutbid" }
 -- Allumé au départ chez ce joueur : l'ancien départ (avant la 3.10) ou celui des nouveaux joueurs
 local startSets = {}
 function ns.StartsOn(k)
