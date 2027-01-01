@@ -419,12 +419,25 @@ lib.refreshed = 0
 local other = CreateFrame("Button", nil, Minimap)
 other.GetObjectType = function() return "Button" end; other.GetNumPoints = function() return 1 end
 other:SetPoint("CENTER", Minimap, "CENTER", -77, -77)
-Minimap.GetChildren = function() return other end
+-- … un autre agrandi à 115 %, et l'insigne de rang de FORGEVER (capture du 01/01/2027 : 30 points sous le bord)
+local big = CreateFrame("Button", nil, Minimap)
+big.GetObjectType = other.GetObjectType; big.GetNumPoints = other.GetNumPoints
+big.GetEffectiveScale = function() return Minimap:GetEffectiveScale() * 1.15 end
+big:SetPoint("CENTER", Minimap, "CENTER", 0, -109 / 1.15)
+local rank = ns.MakeMinimapButton("FORGEVERRankBadge", "minimapRank", 250, "x", false)
+rank.GetObjectType = other.GetObjectType; rank.GetNumPoints = other.GetNumPoints
+rank.GetEffectiveScale = big.GetEffectiveScale
+ns.db.minimapRank = { angle = 270 }; rank:SetScale(1.15); ns.PlaceMinimapButton(rank); ns.minimapRankButton = rank
+Minimap.GetChildren = function() return other, big, rank end
 local RINGS = {}
 for _, k in ipairs({ "Quest", "Arch", "Task" }) do for _, w in ipairs({ "Scalar", "Alpha" }) do Minimap["Set" .. k .. "BlobRing" .. w] = function(_, v) RINGS[k .. w] = v end end end
 ns:SetConfort("mmSquare", true)
 local _, _, _, ox1, oy1 = other:GetPoint(1)
 check("carrée : bouton d'un autre addon au bord du carré", math.abs(ox1 - oy1) < 0.01 and ox1 < -90, ox1)
+local function low(b) return select(5, b:GetPoint(1)) * 1.15 end
+check("carrée : bouton agrandi d'un autre addon, à la même distance du bord", math.abs(low(big) + 104) < 0.01, low(big))
+ns._MinimapLoose(); ns._MinimapLoose()
+check("carrée : l'insigne de rang, même agrandi, à la même distance du bord", math.abs(low(rank) + 104) < 0.01, low(rank))
 check("carrée : pas d'anneau rond des zones de quête", RINGS.QuestScalar == 0 and RINGS.QuestAlpha == 0 and RINGS.ArchAlpha == 0, tostring(RINGS.QuestScalar))
 check("carrée : masque changé, anneau effacé, lune dans le coin", Minimap._mask:find("ChatFrameBackground") and MinimapCompassTexture:GetAlpha() == 0 and select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
 local m1, r1 = edge(P); check("boutons FORGEVER au bord du carré, 5 points dehors comme ceux des autres addons (LibDBIcon)", math.abs(m1 - 104) < 0.5 and r1 > 104.5, m1)
@@ -457,6 +470,8 @@ local before = GAMECALLS
 ns:SetConfort("mmSquare", false)
 local _, _, _, ox2, oy2 = other:GetPoint(1)
 check("coupée : le bouton de l'autre addon reprend sa place", ox2 == -77 and oy2 == -77, ox2)
+check("coupée : le bouton agrandi et l'insigne aussi", math.abs(low(big) + 109) < 0.01 and math.abs(low(rank) + 109) < 0.01, low(big) .. " " .. low(rank))
+ns.minimapRankButton = nil
 check("coupée : l'anneau des zones de quête revient", RINGS.QuestScalar == 1 and RINGS.QuestAlpha == 1)
 Minimap.GetChildren = nil
 check("coupée : ronde comme avant, avec le masque du jeu", Minimap._mask == "ui-hud-minimap-frame-generic-mask" and GetMinimapShape == nil and MinimapCompassTexture:GetAlpha() == 1, Minimap._mask)

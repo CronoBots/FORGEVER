@@ -546,7 +546,7 @@ SQ.moved = SQ.moved or {}
 local function looseButtons()
   local r = Minimap:GetWidth() / 2
   if not (ns.isNum(r) and r > 0) then return end
-  local mine = { [ns.minimapButton or 0] = true, [ns.minimapGuildButton or 0] = true, [opener or 0] = true }
+  local mine = { [ns.minimapButton or 0] = true, [ns.minimapGuildButton or 0] = true, [ns.minimapRankButton or 0] = true, [opener or 0] = true }
   local lib = iconLib()
   if lib and type(lib.objects) == "table" then for _, b in pairs(lib.objects) do mine[b] = true end end
   for _, holder in ipairs({ Minimap, MinimapBackdrop or false }) do
@@ -556,11 +556,17 @@ local function looseButtons()
           local p, rel, rp, x, y = b:GetPoint(1)
           local m = SQ.moved[b]
           if SQ.on and p == "CENTER" and rel == Minimap and rp == "CENTER" and ns.isNum(x) and ns.isNum(y) then
-            local d = math.sqrt(x * x + y * y)
+            -- (décalages comptés à l'échelle du bouton, le bord à celle de la minicarte : sans cela, un bouton agrandi à
+            -- 115 % partait 15 % trop loin, capture du 01/01/2027)
+            local s = Minimap:GetEffectiveScale() / b:GetEffectiveScale()
+            if not (ns.isNum(s) and s > 0) then s = 1 end
+            local mx, my = x / s, y / s
+            local d = math.sqrt(mx * mx + my * my)
             local placed = m and math.abs(m.at[1] - x) < 0.5 and math.abs(m.at[2] - y) < 0.5
             -- (sur le bord du rond, à quelques points près, et pas déjà mis au carré par nous)
             if not placed and d > r * 0.85 and d < r * 1.35 then
-              local nx, ny = ns.MinimapEdge(x, y, d)
+              local nx, ny = ns.MinimapEdge(mx, my, d)
+              nx, ny = nx * s, ny * s
               b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", nx, ny)
               SQ.moved[b] = { home = { x, y }, at = { nx, ny } }
             end
