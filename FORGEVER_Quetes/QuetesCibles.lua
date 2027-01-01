@@ -296,6 +296,24 @@ local function grouped(l)
   return out
 end
 
+-- Les rares tout près (module Rares, réglage « Cibler un rare tout près ») : sous les quêtes, pour que rien ne se décale sous
+-- ta souris ; deux au plus. Celui qu'une quête demande déjà a sa ligne là-haut.
+local RARE, MAX_RARE = "rare", 2
+local function rares(had)
+  local out = {}
+  if not (ns.RareClose and ns:ConfortOn("rareFaces")) then return out end
+  for _, c in ipairs(ask(ns.RareClose) or {}) do
+    if #out >= MAX_RARE then break end
+    local dup = false
+    for _, t in ipairs(had) do for _, n in ipairs(t.names) do if n == c.name then dup = true end end end
+    if not dup then
+      out[#out + 1] = { key = "r" .. c.r.id, quest = RARE, rare = c.r, names = { c.name }, npc = c.r.id, near = c.near, taken = c.taken, at = c.at, have = 0, need = 0,
+        title = ns.FrEn("Rare tout près", "Rare nearby") }
+    end
+  end
+  return out
+end
+
 -- La macro : rien ne reste ciblé d'avant (hors combat), puis chaque nom tant que rien n'est ciblé, jamais un mort ; le
 -- signe seulement sur un ennemi vivant qui n'en a pas. keep : on vise déjà l'un d'eux, le jeu passe au suivant du même nom.
 local function macro(list, keep)
@@ -374,6 +392,11 @@ local function tip(b)
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
   GameTooltip:AddLine(t.names[1], 1, 0.82, 0)
   GameTooltip:AddLine(t.title, 1, 1, 1, true)
+  if t.rare then
+    GameTooltip:AddLine(ns.RareLevelText(t.rare), 0.7, 0.72, 0.78)
+    local up = (ns.RareUseful(t.rare) or {})[1]
+    if up then GameTooltip:AddLine(ns.FrEn("Utile pour toi : ", "Useful for you: ") .. ns:ItemLinkOrName(up.d.id), 1, 0.82, 0.3) end
+  end
   if t.item then
     local iname = str(ask(C_Item and C_Item.GetItemNameByID, t.item))
     if iname then GameTooltip:AddDoubleLine(iname, t.chance and ns._QuestChanceText and ns._QuestChanceText(t.chance) or " ", 0.3, 1, 0.35, 1, 1, 1) end
@@ -411,7 +434,9 @@ local function card(i)
     GameTooltip:Hide()
   end)
   c:SetScript("OnEnter", function()
-    showGrip(); c.hover:Show()
+    showGrip()
+    if not num(c.q) then return end -- (carte des rares : rien à suivre d'un clic)
+    c.hover:Show()
     GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
     GameTooltip:AddLine(c.title:GetText() or "", 1, 0.82, 0, true)
     if num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID)) == c.q then GameTooltip:AddLine(ns.FrEn("Clic : ne plus la suivre", "Click: stop following it"), 0.3, 1, 0.3)
@@ -447,6 +472,7 @@ local function build(i)
   b.far = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.far:SetPoint("BOTTOMRIGHT", -8, 5); b.far:SetJustifyH("RIGHT")
   b.trough = b.over:CreateTexture(nil, "BORDER"); b.trough:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 9, 4); b.trough:SetSize(BAR, 4); b.trough:SetColorTexture(1, 1, 1, 0.14)
   b.bar = b.over:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("LEFT", b.trough); b.bar:SetHeight(4); b.bar:SetColorTexture(1, 0.82, 0, 0.95); b.bar:Hide()
+  b.info = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.info:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 9, 1); b.info:SetJustifyH("LEFT"); b.info:SetTextColor(0.72, 0.75, 0.82); b.info:Hide() -- (un rare : son niveau)
   b.name:SetJustifyH("LEFT"); if b.name.SetWordWrap then b.name:SetWordWrap(false) end
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", lift)
@@ -475,7 +501,7 @@ local function build(i)
     end
     if mouse ~= "RightButton" or not (t and t.at) then return end
     if ns.GoTo(t.at.map, t.at.x, t.at.y, t.names[1]) then
-      if ns.GoLabel then ns.GoLabel.quest, ns.GoLabel.n = t.quest, t.n end -- (le repère part quand l'objectif est fini)
+      if ns.GoLabel then if t.rare then ns.GoLabel.rare = t.rare.id else ns.GoLabel.quest, ns.GoLabel.n = t.quest, t.n end end -- (le repère part quand l'objectif est fini)
       ns.Notice(string.format(ns.FrEn("La flèche te mène à : %s", "The arrow leads you to: %s"), t.names[1]))
     end
   end)
@@ -528,6 +554,8 @@ end
 local function paintCount(b)
   local t = b.t
   if not t then return end
+  b.trough:SetShown(not t.rare); b.info:SetShown(t.rare ~= nil)
+  if t.rare then b.count:SetText(""); b.bar:Hide(); b.over:SetAlpha(1); b.info:SetText(ns.RareLevelText(t.rare)) return end
   local o = (ask(C_QuestLog.GetQuestObjectives, t.quest) or {})[t.n]
   if type(o) == "table" then t.have, t.need, t.finished = num(o.numFulfilled) or t.have, num(o.numRequired) or t.need, o.finished == true end
   b.count:SetText(t.finished and "|A:common-icon-checkmark:14:14|a" or t.need > 0 and (t.have .. "/" .. t.need) or "")
@@ -541,7 +569,8 @@ local function paintFar(b)
   if not t then return end
   if t.near then b.far:SetText(ns.FrEn("en vue", "in sight")); b.far:SetTextColor(0.3, 1, 0.35) return end
   if t.taken then b.far:SetText(ns.FrEn("déjà pris", "taken")); b.far:SetTextColor(0.75, 0.6, 0.45) return end
-  if t.at then local at, d = nearest(t.quest, t.spot, t.at.map); if at then t.at, t.far = at, d end end
+  if t.rare then t.far = t.at and num(ask(ns.DistanceTo, t.at.map, t.at.x, t.at.y))
+  elseif t.at then local at, d = nearest(t.quest, t.spot, t.at.map); if at then t.at, t.far = at, d end end
   local d = t.at and t.far
   if not d or d >= 1e6 then b.far:SetText("") return end
   b.far:SetText(ask(ns.DistanceText, d) or "")
@@ -578,7 +607,11 @@ local function layout()
     if t.super then c.title:SetTextColor(1, 0.82, 0) else c.title:SetTextColor(0.85, 0.87, 0.92) end
     ns.GameArt(c.ring, t.super and "ui-questpoi-questnumber-supertracked" or "ui-questpoi-questnumber")
     ns.GameArt(c.dots, t.super and "quest-in-progress-icon-brown" or "quest-in-progress-icon-yellow")
-    if not c.ring:IsShown() then -- (dessin absent de ce client : le point d'interrogation des quêtes)
+    if t.rare then -- (l'étoile que le jeu met aux rares ; sinon leur tête de dragon)
+      c.dots:Hide(); c.title:SetTextColor(0.75, 0.85, 1)
+      ns.GameArt(c.ring, "VignetteKill")
+      if not c.ring:IsShown() then c.ring:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_Black"); c.ring:SetTexCoord(0.07, 0.93, 0.07, 0.93); c.ring:Show() end
+    elseif not c.ring:IsShown() then -- (dessin absent de ce client : le point d'interrogation des quêtes)
       c.ring:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon"); c.ring:SetTexCoord(0, 1, 0, 1); c.ring:Show(); c.dots:Hide()
     end
     c:Show()
@@ -588,15 +621,21 @@ local function layout()
   return math.max(1, y - GAP)
 end
 local function hidden()
-  if not ns:ConfortOn("questFaces") or ask(UnitOnTaxi, "player") then return true end
+  if not (ns:ConfortOn("questFaces") or ns:ConfortOn("rareFaces")) or ask(UnitOnTaxi, "player") then return true end
   local inside, kind = false, nil
   if IsInInstance then inside, kind = IsInInstance() end
   return inside and (kind == "pvp" or kind == "arena") -- (champ de bataille : tes quêtes attendent dehors)
 end
 local retry
+local later = false
 local function draw()
   if box and box.moving then return end
-  list = hidden() and {} or grouped(targets(math.min(num(ns:Confort("questFacesMax")) or 4, MAX)))
+  local off = hidden()
+  list = not off and ns:ConfortOn("questFaces") and grouped(targets(math.min(num(ns:Confort("questFacesMax")) or 4, MAX))) or {}
+  local near = off and {} or rares(list)
+  for _, t in ipairs(near) do list[#list + 1] = t end
+  -- (un rare parti ou laissé derrière toi ne prévient pas : relu toutes les cinq secondes, tant qu'il y en a un)
+  if near[1] and not later then later = true; C_Timer.After(5, function() later = false; refresh() end) end
   local n = #list
   if n > 0 and not box then
     box = CreateFrame("Frame", "FORGEVERCiblesQuete", UIParent); box.moving = false
@@ -633,11 +672,11 @@ function refresh()
     ns.ConfortCalm("questFaces", draw)
   end)
 end
-ns.ConfortEvent("questFaces", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
+ns.ConfortEvent({ "questFaces", "rareFaces" }, { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
   "UNIT_FACTION", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }, function() refresh() end)
-ns.ConfortEvent("questFaces", "PLAYER_REGEN_DISABLED", drop) -- (en combat, le jeu ne laisse plus le lâcher)
-ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesHere", "questFacesItems", "questFacesMax", "targetMark" }, function()
+ns.ConfortEvent({ "questFaces", "rareFaces" }, "PLAYER_REGEN_DISABLED", drop) -- (en combat, le jeu ne laisse plus le lâcher)
+ns.ConfortWhen({ "questFaces", "rareFaces", "questFacesTracked", "questFacesHere", "questFacesItems", "questFacesMax", "targetMark" }, function()
   _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")
   refresh()
 end)
-ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end, grip = function() return grip end, cards = function() return cards end } -- (tests)
+ns._QuestFaces = { soon = function() refresh() end, targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end, grip = function() return grip end, cards = function() return cards end } -- (tests)

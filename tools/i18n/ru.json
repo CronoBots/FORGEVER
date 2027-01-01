@@ -8284,5 +8284,11 @@
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "На панелях действий: сколько осталось до повторного применения заклинания, зелья или аксессуара, крупно, на затемнённом значке. Золотой — меньше минуты, красный — меньше 5 секунд. Заменяет тёмный круг.",
 "Ceux en vue sont déjà pris par un autre joueur.": "Те, что видны, уже заняты другим игроком.",
 "Déjà pris par un autre joueur : reclique pour le suivant.": "Уже занят другим игроком: щёлкните ещё раз, чтобы выбрать следующего.",
-"déjà pris": "занят"
+"déjà pris": "занят",
+"Cibler un rare tout près": "Выбрать редкого монстра рядом",
+"Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.": "Его портрет слева на экране, под целями заданий, пока он рядом с вами. Щелчок выбирает его и ставит вашу метку. Правый щелчок: стрелка приведёт к нему.",
+"rare cible cibler target portrait crâne proche nearby": "редкий цель выбрать портрет череп рядом",
+"Rare tout près": "Редкий монстр рядом",
+"Niveau 60 · élite": "Уровень 60 · элита",
+"En jeu, c'est le portrait du rare. Un clic le cible et lui pose ton signe.": "В игре здесь портрет редкого монстра. Щелчок выбирает его и ставит вашу метку."
 }

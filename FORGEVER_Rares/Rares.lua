@@ -15,6 +15,14 @@ ns.ConfortDefine("carte", "Rares et coffres", {
   { key = "rareMini", label = "Rares et coffres sur la minicarte", desc = "Ceux que tu as allumés pour la carte, aussi sur la minicarte autour de toi.", def = false },
   { key = "fishPools", label = "Bancs de poissons sur la carte", desc = "Les endroits où un banc peut apparaître, et ceux où tu en as pêché un : la carte se complète quand tu pêches.", def = false },
 })
+-- (01/01/2027, demandé : « le ciblage d'un rare tout près, de la même manière que les monstres de quête » ; le bloc est celui de
+-- QuetesCibles.lua : sans le module Quêtes, pas de réglage)
+if ns._QuestFaces then
+  ns.ConfortDefine("carte", "Rares et coffres", {
+    { key = "rareFaces", label = "Cibler un rare tout près", desc = "Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = false,
+      search = "rare cible cibler target portrait crâne proche nearby" },
+  })
+end
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
 local function num(v) return ns.isNum(v) and v or nil end
@@ -221,6 +229,54 @@ local function learn(id, unit)
   return r
 end
 local function inside() local ok, i = pcall(IsInInstance or function() end); return ok and i == true end
+-- Les rares tout près, pour le bloc des cibles : barre de nom affichée, marque de la minicarte, ou vu vivant il y a moins
+-- d'une minute et à moins de 150 m
+local close = {} -- [monstre] = { t, map, x, y, name }
+local CLOSE_TIME, CLOSE_FAR = 60, 150
+local function closeChanged() if ns._QuestFaces and ns._QuestFaces.soon and ns:ConfortOn("rareFaces") then ns._QuestFaces.soon() end end
+local function own(unit) local ok, v = pcall(UnitPlayerControlled or function() end, unit); return ok and v == true end
+function ns.RareClose()
+  local out, by = {}, {}
+  if inside() then return out end
+  local function add(r, name)
+    local t = by[r.id]
+    if not t and name then t = { r = r, name = name }; by[r.id] = t; out[#out + 1] = t end
+    return t
+  end
+  local ok, plates = pcall(C_NamePlate and C_NamePlate.GetNamePlates or function() end)
+  for _, p in ipairs(ok and type(plates) == "table" and plates or {}) do
+    local unit = p.namePlateUnitToken or p.unitToken
+    local id = unit and npcOf(ns.SafeGUID(unit))
+    local r = id and ns.RareOf(id)
+    if r and not own(unit) then
+      if UnitIsDead and UnitIsDead(unit) == true then close[id] = nil
+      else
+        local t = add(r, str((UnitName(unit))) or ns.RareTargetName(r))
+        local ok2, taken = pcall(UnitIsTapDenied or function() end, unit)
+        if t then if ok2 and taken == true then t.taken = not t.near else t.near, t.taken = unit, nil end end
+      end
+    end
+  end
+  local V = C_VignetteInfo
+  local ok3, marks = pcall(V and V.GetVignettes or function() end)
+  for _, g in ipairs(ok3 and type(marks) == "table" and marks or {}) do
+    local ok4, v = pcall(V.GetVignetteInfo, g)
+    local id = ok4 and type(v) == "table" and v.isDead ~= true and npcOf(v.objectGUID)
+    local r = id and ns.RareOf(id)
+    if r then add(r, ns.RareTargetName(r)) end
+  end
+  for id, c in pairs(close) do
+    local r = ns.RareOf(id)
+    local d = c.map and c.x and num(ns.DistanceTo and ns.DistanceTo(c.map, c.x, c.y))
+    if not r or clock() - c.t > CLOSE_TIME or d and d > CLOSE_FAR then close[id] = nil else add(r, c.name) end
+  end
+  for _, t in ipairs(out) do
+    local s = ns.RareSeen(t.r.id)
+    if s and s.map and s.x and s.y and clock() - (s.t or 0) < 1800 then t.at = { map = s.map, x = s.x, y = s.y } end
+  end
+  table.sort(out, function(a, b) return a.r.id < b.r.id end)
+  return out
+end
 local function look(unit)
   local guid = ns.SafeGUID(unit)
   local id = npcOf(guid)
@@ -242,6 +298,13 @@ local function look(unit)
   local shown = str((UnitName(unit)))
   if shown and not r.learned then nameStore()[r.id] = shown end
   mark(r, dead, nil, nil, nil, guid)
+  local was = close[r.id]
+  if dead then close[r.id] = nil
+  else
+    local map, x, y = myPlace()
+    close[r.id] = { t = clock(), map = map, x = x, y = y, name = shown or ns.RareTargetName(r) }
+  end
+  if (was ~= nil) == dead then closeChanged() end
   if not dead then announce(r, unit) end
 end
 ns._RareLook = look -- (tests)
@@ -267,6 +330,8 @@ local function died(guid)
     if not (ok and other == true) then credit(r, guid) end
   end
   mark(r, true, nil, nil, nil, guid)
+  close[id] = nil; closeChanged()
+  if ns.GoLabel and ns.GoLabel.rare == id then ns.DropPin() end -- (mort : son repère n'a plus rien à montrer)
 end
 -- Son butin, compté une fois par corps
 local opened = {}
@@ -316,6 +381,7 @@ local function vignettes()
       if num(x) and num(y) and x > 0 and x <= 1 and y > 0 and y <= 1 then x, y = math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
       else map, x, y = nil, nil, nil end
       mark(r, v.isDead == true, map, x, y, v.objectGUID)
+      closeChanged()
       if v.isDead ~= true then announce(r) end
     end
   end
@@ -707,7 +773,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
   if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
 end)
 local function refresh()
-  local on = ns.db ~= nil and (ns:ConfortOn("rareAlert") or ns:ConfortOn("rareDots")) or false
+  local on = ns.db ~= nil and (ns:ConfortOn("rareAlert") or ns:ConfortOn("rareDots") or ns:ConfortOn("rareFaces")) or false
   if on ~= listening then
     listening = on
     for e in pairs(ON) do if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end end
@@ -715,7 +781,7 @@ local function refresh()
   ensureDots()
 end
 ns._RareOn = function() return listening end -- (tests)
-for _, k in ipairs({ "rareAlert", "rareDots", "rareChests", "rareMini" }) do
+for _, k in ipairs({ "rareAlert", "rareDots", "rareChests", "rareMini", "rareFaces" }) do
   ns.ConfortWhen(k, function(on)
     if k == "rareDots" and not on then only = nil end -- (points coupés : le rare montré depuis sa fiche s'efface aussi)
     refresh()

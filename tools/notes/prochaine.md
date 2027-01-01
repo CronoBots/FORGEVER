@@ -70,7 +70,9 @@
 - **Le chemin contourne les gros arbres et les rochers.** Il ne connaissait que les pentes : il te fait maintenant passer à côté des géants de Gangrebois, plus à travers. <!-- option: arrowPath -->
 - **La flèche et les points, un seul chemin.** La pointe suit exactement le tracé de la carte, tourne en douceur et ne saute plus d'un chemin à l'autre. <!-- option: arrow -->
 - **Sous terre aussi.** Dans le repaire des Grumegueules et les tunnels vers le mont Hyjal, la flèche suit le vrai couloir. Dans une autre grotte, elle te ramène par où tu es entré. <!-- option: arrow -->
+- **Un rare tout près, en un clic.** Son portrait s'affiche sous les cibles de tes quêtes. Clique dessus pour le cibler, avec ton signe au-dessus de la tête. À allumer dans Réglages › Carte. <!-- option: rareFaces -->
 - **Pas de monstre déjà pris.** Un clic sur une cible ignore ceux qu'un autre joueur attaque déjà, et te le dit s'il n'y en a pas d'autre en vue. <!-- option: questFaces -->
+- **Un objectif ne ressemble plus à une quête à prendre.** Sur la carte, l'étape d'une quête en cours porte trois points, plus un « ! ». <!-- option: questAreas -->
 - **Des repères qui s'effacent.** Un repère posé par FORGEVER part quand tu arrives, quand l'objectif est fini ou quand tu suis autre chose. <!-- option: arrow -->
 - **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. Un clic sur le nom d'une quête la suit. <!-- option: questFaces -->
 - **La quête au bon endroit.** Le jeu montre parfois une quête dans la mauvaise zone (l'Ambre de sang de Gangrebois, au mont Hyjal). La flèche compare maintenant chaque quête à ses lieux connus et te mène là où elle se fait vraiment. <!-- option: arrow -->

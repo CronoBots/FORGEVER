@@ -83,4 +83,18 @@ end
 -- Autre carte : rien de cette quête
 MAP = 1412; check("autre carte : rien", #ns.QuestAreas(MAP) == 0)
 print(fails == 0 and "OK objectifs sur la carte" or ("ÉCHEC " .. fails))
+-- Étape d'une quête prise (« Sabres corrompus » : ramener le chat à Winna) : trois points, jamais un « ! » ni « À découvrir »
+do
+  WATCHED[4506] = 0
+  local info, n, objs = C_QuestLog.GetInfo, C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestObjectives
+  C_QuestLog.GetNumQuestLogEntries = function() return 1 end
+  C_QuestLog.GetInfo = function() return { questID = 4506, title = "Sabres corrompus" } end
+  C_QuestLog.GetQuestObjectives = function() return { { type = "event", text = "Rapporter le Chat corrompu à Winna Hazzard", finished = false } } end
+  local found
+  for map in pairs(ns.QUEST_SPOTS) do for _, a in ipairs(ns.QuestAreas(map)) do if a.quest == "Sabres corrompus" then found = { map, a } end end end
+  check("Sabres corrompus : son étape est placée à Gangrebois", found and found[1] == 1448 and found[2].kind == "e", found and found[1])
+  local src = io.open("FORGEVER_Quetes/QuetesCarte.lua", "rb"):read("a")
+  check("trois points de quête en cours, pas le « ! »", src:find('"quest-in-progress-icon-yellow"', 1, true) and not src:find("Crosshair_Quest_32", 1, true) and not src:find('"À découvrir" }', 1, true))
+  C_QuestLog.GetInfo, C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestObjectives = info, n, objs
+end
 if fails > 0 then os.exit(1) end

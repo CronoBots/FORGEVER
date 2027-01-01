@@ -8646,5 +8646,11 @@
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "Auf deinen Aktionsleisten: die Zeit, bis ein Zauber, Trank oder Schmuckstück wieder bereit ist, groß auf dem abgedunkelten Symbol. Gold unter einer Minute, rot unter 5 Sekunden. Ersetzt die dunkle Uhr.",
 "Ceux en vue sont déjà pris par un autre joueur.": "Die in Sicht gehören schon einem anderen Spieler.",
 "Déjà pris par un autre joueur : reclique pour le suivant.": "Gehört schon einem anderen Spieler: erneut klicken für den nächsten.",
-"déjà pris": "vergeben"
+"déjà pris": "vergeben",
+"Cibler un rare tout près": "Seltenen Gegner in der Nähe anvisieren",
+"Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.": "Sein Porträt links am Bildschirm, unter deinen Questzielen, solange er in deiner Nähe ist. Ein Klick visiert ihn an und setzt dein Zeichen. Rechtsklick: Der Pfeil führt dich hin.",
+"rare cible cibler target portrait crâne proche nearby": "selten gegner anvisieren ziel porträt totenkopf nähe",
+"Rare tout près": "Seltener Gegner in der Nähe",
+"Niveau 60 · élite": "Stufe 60 · Elite",
+"En jeu, c'est le portrait du rare. Un clic le cible et lui pose ton signe.": "Im Spiel ist es das Porträt des seltenen Gegners. Ein Klick visiert ihn an und setzt dein Zeichen."
 }

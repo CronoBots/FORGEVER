@@ -15,7 +15,7 @@ local _, ns = ...
 local QUEST = { "questAreas", "questDropTip", "questLeftTip", "questMarks", "questXP", "autoAccept", "autoTurnIn" }
 local AH = { "ahTab", "ahFullScan" }
 local BAGS = { "bagView", "bagIlvl", "bagGreyJunk", "bagBoE", "bagSetMark", "bagUnusable" }
-local RARES = { "rareAlert", "rareDots", "rareChests", "rareMini" }
+local RARES = { "rareAlert", "rareFaces", "rareDots", "rareChests", "rareMini" }
 local NEIGHBOURS = {
   -- (keys : ses réglages repris à l'import sans porter « ofa », ImportOneForAll.lua)
   { dir = "OneForAll", ofa = true, keys = { "autoRepair", "sellJunk", "ahTab", "tooltipBis", "lootToast", "cdAlert", "tooltip", "bagArrows", "questReward",

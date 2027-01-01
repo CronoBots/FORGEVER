@@ -54,7 +54,9 @@ local LOOK = {
   m = { 1, 0.25, 0.2, "Crosshair_Attack_32", "Interface\\Cursor\\Attack", "À tuer" },
   i = { 0.3, 1, 0.35, "Crosshair_pickup_32", "Interface\\Cursor\\Pickup", "À ramasser" },
   o = { 0.35, 0.7, 1, "Crosshair_interact_32", "Interface\\Cursor\\Interact", "À utiliser" },
-  e = { 1, 0.82, 0, "Crosshair_Quest_32", "Interface\\Cursor\\Quest", "À découvrir" },
+  -- (01/01/2027, « la quête a été prise mais ça affiche toujours ça ? » : un « ! » et « À découvrir » faisaient croire à une
+  -- quête à prendre ; les trois points sont ceux d'une quête en cours dans le journal)
+  e = { 1, 0.82, 0, "quest-in-progress-icon-yellow", "Interface\\GossipFrame\\IncompleteQuestIcon", "Objectif" },
 }
 -- Où se fait vraiment une quête, d'après nos lieux, dans toutes les zones : { { map, x, y } (x, y de 0 à 100), … }, pour
 -- les objectifs pas finis ; done : la place de ceux à qui la rendre. Vide : rien de connu.

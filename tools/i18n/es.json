@@ -8716,5 +8716,11 @@
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "En tus barras de acción: el tiempo que falta para volver a usar un hechizo, una poción o un abalorio, en grande, sobre el icono oscurecido. Dorado por debajo de un minuto, rojo por debajo de 5 segundos. Sustituye al velo negro que gira.",
 "Ceux en vue sont déjà pris par un autre joueur.": "Los que están a la vista ya son de otro jugador.",
 "Déjà pris par un autre joueur : reclique pour le suivant.": "Ya es de otro jugador: haz clic de nuevo para el siguiente.",
-"déjà pris": "ocupado"
+"déjà pris": "ocupado",
+"Cibler un rare tout près": "Seleccionar un raro cercano",
+"Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.": "Su retrato a la izquierda de la pantalla, bajo los objetivos de tus misiones, mientras esté cerca de ti. Un clic lo selecciona y le pone tu marca. Clic derecho: la flecha te lleva hasta él.",
+"rare cible cibler target portrait crâne proche nearby": "raro objetivo seleccionar retrato calavera cerca",
+"Rare tout près": "Raro cercano",
+"Niveau 60 · élite": "Nivel 60 · élite",
+"En jeu, c'est le portrait du rare. Un clic le cible et lui pose ton signe.": "En el juego se ve el retrato del raro. Un clic lo selecciona y le pone tu marca."
 }

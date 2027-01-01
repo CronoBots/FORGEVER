@@ -62,6 +62,34 @@ UNITS.nameplate1 = { guid = guid(r.id), name = r.name, level = r.lo, class = "ra
 FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
 check("coupé : il passe sans rien", ns.RareSeen(r.id) == nil and ns._RareCard() == nil)
 
+-- « Cibler un rare tout près » : seul, sans l'alerte ni les cibles de quêtes
+do
+  local F, goto_ = ns._QuestFaces, ns.GoTo
+  C_NamePlate = C_NamePlate or {}
+  local old, plates = C_NamePlate.GetNamePlates, { { namePlateUnitToken = "nameplate1" } }
+  C_NamePlate.GetNamePlates = function() return plates end
+  ns.DistanceTo = function() return 20 end
+  MockFrame.SetAttribute = function(s, k, v) local t = rawget(s, "_attr") or {}; s._attr = t; t[k] = v end
+  MockFrame.GetAttribute = function(s, k) local t = rawget(s, "_attr"); return t and t[k] end
+  check("coupé au départ, rien à l'écran", ns:ConfortOn("rareFaces") == false and (F.box() == nil or not F.box()._shown))
+  ns:SetConfort("questFaces", false); ns:SetConfort("rareFaces", true)
+  check("allumé : l'addon regarde les rares", ns._RareOn() == true)
+  FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); F.draw()
+  local b = F.rows()[1]
+  check("le rare en vue a sa ligne", b and b._shown and b.t.rare and b.t.names[1] == r.name and b.t.near == "nameplate1")
+  check("un clic le cible et pose le signe", b:GetAttribute("macrotext1"):find("/targetexact " .. r.name, 1, true) and b:GetAttribute("macrotext1"):find("[harm,nodead]", 1, true), b:GetAttribute("macrotext1"))
+  check("pas de carte d'alerte : seulement le bloc", ns._RareCard() == nil)
+  UNITS.nameplate1.tapped = true; F.draw(); check("attaqué par un autre : déjà pris", F.rows()[1].t.taken == true and not F.rows()[1].t.near)
+  UNITS.nameplate1.tapped = nil; plates = {}; F.draw(); check("barre de nom cachée : il reste un moment", F.rows()[1]._shown and not F.rows()[1].t.near)
+  ns.DistanceTo = function() return 400 end; F.draw(); check("laissé loin derrière : il s'en va", not F.rows()[1]._shown)
+  ns.DistanceTo = function() return 20 end; FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); NOW = NOW + 61; F.draw(); check("plus vu depuis une minute : il s'en va", not F.rows()[1]._shown)
+  FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); F.draw(); check("revu : de retour", F.rows()[1]._shown)
+  FireEvent("UNIT_DIED", UNITS.nameplate1.guid); F.draw(); check("mort : sa ligne s'efface", not F.rows()[1]._shown)
+  plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1.tamed = true; F.draw(); check("familier d'un joueur : jamais", not F.rows()[1]._shown); UNITS.nameplate1.tamed = nil
+  IsInInstance = function() return true, "party" end; F.draw(); check("en donjon : rien", not F.rows()[1]._shown); IsInInstance = function() return false end
+  ns:SetConfort("rareFaces", false); RunTimers(); check("coupé : rien", not F.rows()[1]._shown and ns._RareOn() == false)
+  ns:SetConfort("questFaces", true); C_NamePlate.GetNamePlates = old; ns.db.rareSeen = nil
+end
 -- Alerte
 ns:SetConfort("rareAlert", true); RunTimers()
 check("allumé : l'addon regarde", ns._RareOn() == true)

@@ -168,7 +168,7 @@ ns.CONFORT_PLAN = {
     { "Flèche vers ta destination", "arrow" },
     { "Tes quêtes en cours", "questAreas" },
     { "Repères", "mapLandmarks", "mapButton" },
-    { "Rares et coffres", "rareAlert", "rareDots", "rareChests", "rareMini" },
+    { "Rares et coffres", "rareAlert", "rareFaces", "rareDots", "rareChests", "rareMini" },
     { "Exploration", "mapFog", "mapZoneLevel", "mapFade" },
     { "Voyages", "flightTimes", "flightMapNow", "flightRemind", "dockTimer", "bookAlert" },
   },

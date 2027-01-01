@@ -36,7 +36,7 @@ P("questAreas", function()
     { x = 0.12, y = 0.08, color = Q_KILL, label = L("À tuer", "To kill") },
     { x = 0.50, y = 0.34, color = Q_LOOT, label = L("À ramasser", "To loot") },
     { x = 0.22, y = 0.62, color = Q_USE, label = L("À utiliser", "To use") },
-    { x = 0.56, y = 0.92, color = Q_FIND, label = L("À découvrir", "To explore") } },
+    { x = 0.56, y = 0.92, color = Q_FIND, label = L("Objectif", "Objective") } },
     caption = L("Une zone par objectif pas encore fini. Survol : la quête et ta progression.", "One area per unfinished objective. Hover: the quest and your progress.") }
 end)
 
@@ -273,6 +273,14 @@ P("rareAlert", function()
     { text = rgb(1, 0.82, 0.3, L("Un objet vert à chaque fois", "A green item every time")) },
     { text = soft("[ " .. L("Cibler", "Target") .. " ]   [ " .. L("Voir sa fiche", "See its page") .. " ]") } },
     caption = L("Dès que sa barre de nom s'affiche ou que ta souris passe dessus. Elle s'efface après 15 secondes.", "As soon as its nameplate shows or your mouse passes over it. It fades after 15 seconds.") }
+end)
+-- QuetesCibles.lua, rares() : sous les cibles de tes quêtes
+P("rareFaces", function()
+  return { kind = "list", rows = {
+    { text = "|A:VignetteKill:16:16|a " .. soft(L("Rare tout près", "Rare nearby")) },
+    { icon = I .. "INV_Misc_Head_Dragon_Black", text = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:14|t " .. gold(L("Kashoch le ravageur", "Kashoch the Reaver")) .. "   " .. rgb(0.3, 1, 0.35, L("en vue", "in sight")) },
+    { text = soft(L("Niveau 60 · élite", "Level 60 · elite")) } },
+    caption = L("En jeu, c'est le portrait du rare. Un clic le cible et lui pose ton signe.", "In game, it shows the rare's portrait. A click targets it and puts your mark on it.") }
 end)
 -- Rares.lua, draw() : or = à trouver, gris = déjà tué, vert = vu par toi
 P("rareDots", function()
