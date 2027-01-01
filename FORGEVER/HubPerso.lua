@@ -1306,7 +1306,7 @@ local function craftCooldown(spell)
   return (ns:CooldownText(e.e)), key
 end
 ns._CraftCooldown = craftCooldown -- (tests)
-local function PAGE_CRAFT_COSTS(cur, left)
+local function PAGE_CRAFT_COSTS(cur)
   local M = ns.MoneyText
   local fold = ns.Fold or string.lower
   local open = ns:IsAHOpen()
@@ -1475,7 +1475,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
       rows[i] = { icon = craftIcon(x.key), title = x.r.n or ns.CraftItemName(x.key), sub = ns.FrEn("coûte ", "costs ") .. M(math.floor((x.cost.unit or 0) + 0.5)), right = "+" .. ns.MoneyShort(math.floor(x.cost.margin + 0.5)), color = { 0.35, 1, 0.45 },
         tip = "Clic : détail des composants", go = function() hub.costOpen[x.key] = true; ns:ShowHub("profs") end }
     end
-    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.other and (cur.name .. ns.FrEn(" · pas appris sur ce personnage", " · not learned on this character")) or cur.name .. " " .. cur.rank .. "/" .. cur.max,
+    ns._Hero({ icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.other and (cur.name .. ns.FrEn(" · pas appris sur ce personnage", " · not learned on this character")) or cur.name .. " " .. cur.rank .. "/" .. cur.max,
       title = nUp > 0 and ns.N(nUp, ns.FrEn("recette rentable", "profitable recipe"), ns.FrEn("recettes rentables", "profitable recipes")) or ns.FrEn("Rien de rentable aujourd'hui", "Nothing profitable today"),
       line = string.format(ns.FrEn("%d recettes chiffrées sur %d", "%d recipes priced out of %d"), priced, #recipes), pct = priced / #recipes * 100,
       stats = { { top and top > 0 and "+" .. ns.MoneyShort(math.floor(top + 0.5)) or "—", ns.FrEn("le meilleur bénéfice", "the best profit"), top and top > 0 and { 0.35, 1, 0.45 } or nil }, { priced, ns.FrEn("au prix complet", "fully priced") }, { unknown, ns.FrEn("sans prix", "without a price"), unknown > 0 and { 1, 0.82, 0.3 } or nil } },
@@ -1598,7 +1598,7 @@ local RANK_NAMES = { Apprentice = "Apprenti", Journeyman = "Compagnon", Expert =
 local function PROF_TRAINERS(cur)
   local line, list = cur.skillLine, {}
   local ranks = ns._PlanRanks(line, 0, 1000)
-  hub.pageSub:SetText(string.format("%s %d/%d · %s", cur.name, cur.rank, cur.max, ns.FrEn("les rangs du métier et où les apprendre.", "the profession's ranks and where to learn them.")))
+  hub.pageSub:SetText(string.format("%s · %s", cur.other and ns.FrEn("Pas appris sur ce personnage", "Not learned on this character") or (cur.name .. " " .. cur.rank .. "/" .. cur.max), ns.FrEn("les rangs du métier et où les apprendre.", "the profession's ranks and where to learn them.")))
   list[#list + 1] = { header = ns.FrEn("Rangs du métier", "Profession ranks"), count = #ranks }
   for _, r in ipairs(ranks) do
     local done = cur.max >= r.cap
@@ -1669,6 +1669,15 @@ local function PROF_CAMPING(cur)
   showRows(list, "Aucun objet de campement connu.")
 end
 
+-- Le métier que montrent « Coûts et bénéfices » et « À apprendre » : le dernier choisi, sinon ton premier métier ; sans
+-- métier, les coûts s'ouvrent sur le premier qui fabrique quelque chose. La liste de gauche l'allume (HubMetiers.lua)
+function ns._ProfOf(tab, profs)
+  profs = profs or ns:MyProfessions()
+  local l = ns.isNum(hub.profSel) and hub.profSel > 0 and hub.profSel ~= ns.LOCKPICK and hub.profSel or nil
+  if l and ns.RecipeLineName(l) ~= "" then return l end
+  if profs[1] then return profs[1].skillLine end
+  if tab == "cost" then for _, r in ipairs(ns.RECIPE_LINES) do if #ns:RecipeBook(r[1]) > 0 then return r[1] end end end
+end
 PAGE_FUNCS.profs = function()
   local profs = ns:MyProfessions()
   clearToolbar()
@@ -1680,20 +1689,22 @@ PAGE_FUNCS.profs = function()
   if tab == "plan" then return ns._ProfPlan(profs) end -- (HubPlanMetier.lua)
   -- Coûts et bénéfices : tous les métiers qui fabriquent quelque chose, pas seulement les tiens (31/12/2026, « pour tous
   -- les métiers les bénéfices ») ; un métier que ce personnage n'a pas : les recettes de tes autres personnages, sinon toutes
-  if tab == "cost" then
-    local function other(l)
-      if not (ns.isNum(l) and l > 0 and #ns:RecipeBook(l) > 0) then return nil end
-      return { skillLine = l, name = ns.RecipeLineLabel(l), rank = 0, max = 0, other = true }
+  local sel, cur = ns._ProfOf(tab, profs)
+  if sel then
+    for _, p in ipairs(profs) do if p.skillLine == sel then cur = p end end
+    cur = cur or { skillLine = sel, name = ns.RecipeLineLabel(sel), rank = 0, max = 0, other = true }
+    hub.profSel = sel
+    hub.pageTitle:SetText(cur.name .. " · " .. ns.Tr(tab == "cost" and "Coûts et bénéfices" or "Recettes à apprendre")); ns._CraftTitle(ns.RecipeLineIcon(sel))
+    if tab == "cost" then
+      if #ns:RecipeBook(sel) > 0 then return PAGE_CRAFT_COSTS(cur) end
+      -- (un métier de récolte ne fabrique rien : où le pratiquer, plutôt qu'une page vide)
+      hub.pageSub:SetText(ns.FrEn("Ce métier récolte, il ne fabrique rien : pas de coût à calculer.", "This profession gathers, it crafts nothing: no cost to work out."))
+      showRows({ { key = "cost:gather", title = ns.FrEn("Où récolter pour monter", "Where to gather to level up"), quality = 1, noWish = true, icon = ns.RecipeLineIcon(sel),
+        sub = ns.FrEn("Son plan, zone par zone", "Its plan, zone by zone"), onClick = function() ns:OpenPlanPage(sel) end } })
+      return
     end
-    local cur
-    for _, p in ipairs(profs) do if p.skillLine == hub.profSel then cur = p end end
-    cur = cur or other(hub.profSel) or profs[1]
-    if not cur then for _, l in ipairs(ns.RECIPE_LINES) do cur = cur or other(l[1]) end end
-    if cur then
-      hub.profSel = cur.skillLine
-      local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; hub.costSel = {}; resetScroll(); ns:ShowHub("profs") end, "cost")
-      return PAGE_CRAFT_COSTS(cur, left)
-    end
+    -- (« À apprendre » d'un métier que ce personnage n'a pas : ses rangs et ses maîtres, pour commencer)
+    if cur.other then return PROF_TRAINERS(cur) end
   end
   if #profs == 0 then
     hub.pageSub:SetText("")
@@ -1706,17 +1717,9 @@ PAGE_FUNCS.profs = function()
       onClick = function() hub.profTab = "sum"; resetScroll(); ns:ShowHub("profs") end } })
     return
   end
-  if not hub.profSel then hub.profSel = profs[1].skillLine end
-  local cur
-  for i, p in ipairs(profs) do
-    if p.skillLine == hub.profSel then cur = p end
-  end
-  cur = cur or profs[1]
-  local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" },
     { "c", "Contenant" }, { "f", "Pêche" }, { "norep", "Sans réputation ni faveur" } }
-  if tab == "cost" then return PAGE_CRAFT_COSTS(cur, left) end
   -- (recettes, maîtres, faveur, campement : le choix « Voir » de la page, HX.VIEWS)
   local trainersView, campView = hub.profView == "trainers", hub.profView == "camp"
   local favor = hub.profSrc == "favor"
@@ -1919,7 +1922,7 @@ PAGE_FUNCS.profs = function()
     local allN, allK = 0, 0
     if ns._CraftCountOf then allN, allK = ns._CraftCountOf(cur.skillLine) end
     if allN == 0 then allN, allK = plan.total, plan.known end
-    ns._Hero({ left = left, icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max .. (spec and " · " .. spec or ""),
+    ns._Hero({ icon = cur.icon or ns.RecipeLineIcon(cur.skillLine), over = cur.name .. " " .. cur.rank .. "/" .. cur.max .. (spec and " · " .. spec or ""),
       title = nNow > 0 and ns.N(nNow, ns.FrEn("recette à apprendre", "recipe to learn"), ns.FrEn("recettes à apprendre", "recipes to learn")) or ns.FrEn("Rien de nouveau chez le maître", "Nothing new at the trainer"),
       line = string.format(ns.FrEn("%d connues sur %d", "%d known out of %d"), allK, allN), pct = allN > 0 and allK / allN * 100 or nil,
       stats = { { nNow > 0 and ns.MoneyShort(plan.costNow) or "—", ns.FrEn("à payer", "to pay") }, { #plan.soon, ns.FrEn("bientôt", "coming up") }, { #plan.elsewhere, ns.FrEn("à trouver ailleurs", "to find elsewhere") } },

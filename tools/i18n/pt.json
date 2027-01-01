@@ -4010,7 +4010,7 @@
 "Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang": "Partidas jogadas durante o Chamado às Armas: mais honra e reputação, mesmos pontos de posto",
 "Partout": "Em todo lugar",
 "Pas accessible cette saison": "Indisponível nesta temporada",
-"Pas appris sur ce personnage": "Não aprendido neste personagem",
+"Pas appris sur ce personnage": "Não aprendida neste personagem",
 "Pas assez d'or": "Sem ouro suficiente",
 "Pas assez d'or pour le dépôt": "Sem ouro suficiente para o depósito",
 "Pas assez d'or pour le reste": "Sem ouro suficiente para o resto",
@@ -8346,5 +8346,11 @@
 " à ": " a ",
 "Les objets verts et mieux ne sont jamais proposés.": "Itens verdes e melhores nunca são sugeridos.",
 "Compter les prix de l'hôtel des ventes": "Considerar os preços da casa de leilões",
-"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Um item que vende caro lá não é tratado como de pouco valor."
+"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Um item que vende caro lá não é tratado como de pouco valor.",
+"Comparer les métiers": "Comparar profissões",
+" · pas appris sur ce personnage": " · não aprendida neste personagem",
+"les rangs du métier et où les apprendre.": "os níveis da profissão e onde aprendê-los.",
+"Ce métier récolte, il ne fabrique rien : pas de coût à calculer.": "Esta profissão coleta e não fabrica nada: nenhum custo a calcular.",
+"Où récolter pour monter": "Onde coletar para subir",
+"Son plan, zone par zone": "O plano, zona por zona"
 }

@@ -49,7 +49,8 @@
 - **« Dire le rang moyen au raid » retiré.** Le jeu ferme la discussion aux addons dès l'entrée en champ de bataille : le message ne partait pas. Le rang moyen des deux camps reste affiché à l'écran.
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
 - **Ton rang PvP au bord de la minicarte.** Un bouton rond avec l'insigne de ton rang, à glisser où tu veux. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
-- **Menu Métiers plus lisible.** Tes métiers d'abord, puis les métiers secondaires (cuisine, secourisme, pêche). Les autres sont repliés en bas : un clic les ouvre.
+- **Menu Métiers plus simple.** Tous les métiers dans la liste de gauche, avec leur icône : les tiens d'abord. Choisis un métier, puis un outil (recettes, à apprendre, monter, coûts) : l'outil reste ouvert quand tu changes de métier.
+- **Une fenêtre moins envahissante.** Elle s'ouvre un peu plus petite. La taille se règle toujours en bas à droite, ou en tirant son coin.
 - **Coûts et bénéfices pour tous les métiers.** La page chiffre aussi les métiers que ton personnage n'a pas : les recettes de tes autres personnages, sinon toutes celles du métier.
 - **Mes personnages sans blocs blancs.** Les tuiles de la fiche (à faire, raids, métiers) ne sont plus à moitié couvertes de blanc.
 - **Montures de ta classe seulement.** Les montures du paladin et du démoniste ne sont plus proposées aux autres classes.

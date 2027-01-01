@@ -3897,7 +3897,7 @@
 "Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang": "Бои во время призыва к оружию: больше чести и репутации, очки звания те же",
 "Partout": "Везде",
 "Pas accessible cette saison": "Недоступно в этом сезоне",
-"Pas appris sur ce personnage": "Не изучено на этом персонаже",
+"Pas appris sur ce personnage": "Не изучена этим персонажем",
 "Pas assez d'or": "Недостаточно золота",
 "Pas assez d'or pour le dépôt": "Недостаточно золота на залог",
 "Pas assez d'or pour le reste": "Недостаточно золота на остальное",
@@ -8026,5 +8026,10 @@
 " à ": " – ",
 "Les objets verts et mieux ne sont jamais proposés.": "Зелёные предметы и лучше никогда не предлагаются.",
 "Compter les prix de l'hôtel des ventes": "Учитывать цены аукциона",
-"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Предмет, который там дорого продаётся, не считается дешёвым."
+"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Предмет, который там дорого продаётся, не считается дешёвым.",
+"Comparer les métiers": "Сравнить профессии",
+" · pas appris sur ce personnage": " · не изучена этим персонажем",
+"Ce métier récolte, il ne fabrique rien : pas de coût à calculer.": "Эта профессия только добывает: считать затраты не нужно.",
+"Où récolter pour monter": "Где добывать, чтобы прокачаться",
+"Son plan, zone par zone": "План по зонам"
 }

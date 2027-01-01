@@ -18,7 +18,10 @@ H.profTab = "cost"; H.profSel = nil
 ns:ShowHub("profs")
 local function nav()
   local t, by = {}, {}
-  for _, b in ipairs(H.craftView.nav) do if b._shown then t[#t + 1] = clean(b.name._text); by[clean(b.name._text)] = b end end
+  for _, l in ipairs(ns._CraftLines()) do
+    local b = H.navButtons["recipes:" .. l.key]
+    if l.group < 4 and b and b:IsShown() then t[#t + 1] = l.name; by[l.name] = { on = b.active, _scripts = { OnClick = function() b._scripts.OnClick(b, "LeftButton") end } } end
+  end
   return t, by
 end
 local function titles() local n = 0; for _, x in ipairs(H.list or {}) do if x.key and tostring(x.key):find("^cost:") or x.id then n = n + 1 end end return n end
@@ -34,8 +37,10 @@ local empty = {}
 for _, l in ipairs(ns.RECIPE_LINES) do
   if #ns:RecipeBook(l[1]) == 0 and set[ns.RecipeLineLabel(l[1])] and l[1] ~= 164 then empty[#empty + 1] = l[2] end
 end
-check("un métier sans rien à fabriquer n'est pas proposé", #empty == 0, table.concat(empty, ", "))
-check("ni « Tous » ni « Favoris » ni « Comparer » dans cette colonne", not set["Tous"] and not set["Favoris"] and not set["Comparer"])
+for _, e in ipairs(empty) do by[e]._scripts.OnClick(); RunTimers(); check(e .. " : rien à fabriquer, la page mène à sa récolte", H.profTab == "cost" and H.list[1].key == "cost:gather", H.list[1].key) end
+H.profSel = 164; ns:ShowHub("profs")
+check("pas de deuxième liste de métiers à côté de la première", not (H.craftView and H.craftView:IsShown()))
+check("ni « Tous » ni « Favoris » ni « Comparer » dans cette liste", not set["Tous"] and not set["Favoris"] and not set["Comparer"])
 check("ton métier ouvert : ses recettes", has("Barre de fer") ~= nil and not has("Rouleau test"))
 
 -- 2. Un métier appris par un autre de tes personnages : ses recettes à lui
@@ -60,7 +65,11 @@ check("pas de compétence en rouge pour un métier que tu n'as pas", not red)
 -- 4. « À apprendre » garde tes métiers seulement
 H.profTab = "learn"; ns:ShowHub("profs"); RunTimers()
 names = nav()
-check("« À apprendre » : seulement tes métiers à gauche, le tien ouvert", #names == 1 and names[1] == "Forge", table.concat(names, ", "))
+check("« À apprendre » garde le métier choisi (pas appris : ses rangs et ses maîtres)", H.profSel == 171 and clean(H.pageTitle._text):find("^Alchimie") and H.list[1].header, H.pageTitle._text)
+names, by = nav(); by["Forge"]._scripts.OnClick(); RunTimers()
+check("clic sur Forge : toujours « À apprendre », pour la forge", H.profTab == "learn" and H.profSel == 164 and clean(H.pageTitle._text):find("^Forge"), H.pageTitle._text)
+H.navButtons["recipes:book"]._scripts.OnClick(H.navButtons["recipes:book"], "LeftButton"); RunTimers()
+check("« Recettes » : celles du métier choisi", H.profTab == "book" and ns._CraftShown() == 164, ns._CraftShown())
 
 -- 5. Aucun métier appris : les coûts restent consultables
 ns.MyProfessions = function() return {} end

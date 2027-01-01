@@ -378,27 +378,25 @@ local function navButton(v, i)
 end
 -- onlyMine : « plan » : les tiens, puis les autres (« Monter son métier ») ; true : seulement tes métiers (« À apprendre », « Coûts de fabrication ») ; hits : pendant une recherche, les
 -- recettes trouvées par métier, à la place du nombre de membres
-local function drawNav(v, line, onPick, onlyMine, hits)
+-- Colonne des métiers, côté guilde (de ton côté, ils sont dans la liste de gauche de la fenêtre : ns._CraftLines)
+local function drawNav(v, line, onPick, hits)
   for _, b in ipairs(v.nav) do b:Hide() end
   v.navSep:Hide()
-  local ranks, guild = {}, side() == "guild"
-  for _, p in ipairs(ns:MyProfessions()) do ranks[p.skillLine] = p end
   local workers = IsInGuild and IsInGuild() and ns:ProfessionMembers() or {}
   local n, y = 0, 0
-  local function add(l, name, tex, p, tipText, num)
+  local function add(l, name, tex, tipText, num)
     n = n + 1
     local b = navButton(v, n)
     local who = l > 0 and workers[ns.RecipeLineName(l)] or nil
-    local h = p and 38 or 30
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetHeight(h); y = y + h + 2
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetHeight(30); y = y + 32
     b.icon:SetTexture(tex); b.name:SetText(name)
-    if hits and l >= 0 then num = hits[l] or 0 elseif who and not onlyMine then num = #who end
+    if hits and l >= 0 then num = hits[l] or 0 elseif who then num = #who end
     b:SetAlpha(hits and l > 0 and num == 0 and 0.45 or 1)
     b.num:SetText(num and tostring(num) or "")
     if num then b.count:SetWidth(num > 99 and 32 or 24); b.count:Show() else b.count:Hide() end
-    b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, p and 7 or 0)
-    if num then b.name:SetPoint("RIGHT", b.count, "LEFT", -4, p and 7 or 0) else b.name:SetPoint("RIGHT", b, "RIGHT", -6, p and 7 or 0) end
-    b.sub:ClearAllPoints(); b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -2); b.sub:SetText(p and (p.rank .. " / " .. p.max) or "")
+    b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+    if num then b.name:SetPoint("RIGHT", b.count, "LEFT", -4, 0) else b.name:SetPoint("RIGHT", b, "RIGHT", -6, 0) end
+    b.sub:SetText("")
     local t = {}
     if tipText then t[1] = tipText end
     if hits and l >= 0 then t[#t + 1] = num == 0 and "Aucune recette trouvée" or (num .. (num > 1 and " recettes trouvées" or " recette trouvée")) end
@@ -414,36 +412,13 @@ local function drawNav(v, line, onPick, onlyMine, hits)
     b:Restyle(); b:Show()
   end
   -- Ce que veut dire le nombre, au bas de la colonne
-  local note = hits and "Le nombre : recettes trouvées." or IsInGuild and IsInGuild() and "Le nombre : membres de ta guilde qui ont ce métier." or ""
-  v.navNote:SetText(onlyMine and "" or note); v.navNote:SetTextColor(rgb(skin().muted))
-  if not onlyMine then
-    add(0, "Tous", "Interface\\Icons\\INV_Misc_Book_09", nil, "Les recettes de tous les métiers")
-    local n = 0
-    for _ in pairs(ns.db.favRecipes or {}) do n = n + 1 end
-    add(-1, "Favoris", "Interface\\Icons\\Spell_Holy_HolyBolt", nil, "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter", n)
-  end
-  if onlyMine == "plan" then add(0, "Comparer", "Interface\\Icons\\INV_Misc_Coin_01", nil, "Ce que coûte chaque métier jusqu'à 300") end
-  if not guild then
-    for _, l in ipairs(ns.RECIPE_LINES) do
-      local p = ranks[l[1]]
-      if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
-    end
-    -- Voleur : le crochetage, sa compétence et son guide (« Monter son métier »)
-    local lr, lm
-    if onlyMine == "plan" and ns.LockpickSkill then lr, lm = ns.LockpickSkill() end
-    if lr then add(ns.LOCKPICK, ns.Tr("Crochetage"), ns.LOCKPICK_ICON, { rank = lr, max = lm }, ns.Tr("Crochetage") .. " " .. lr .. "/" .. lm) end
-    if onlyMine == true then return end
-    if n > (onlyMine == "cost" and 0 or 1) then
-      v.navSep:ClearAllPoints(); v.navSep:SetPoint("TOPLEFT", 8, -y - 4); v.navSep:SetPoint("TOPRIGHT", v.left, "TOPRIGHT", -8, -y - 4)
-      v.navSep:SetVertexColor(rgb(skin().border, 0.9)); v.navSep:Show(); y = y + 9
-    end
-  end
-  for _, l in ipairs(ns.RECIPE_LINES) do
-    -- (« Coûts et bénéfices » : tous les métiers qui fabriquent quelque chose ; un métier de récolte n'a rien à chiffrer)
-    if (guild or not ranks[l[1]]) and (onlyMine ~= "cost" or #ns:RecipeBook(l[1]) > 0) then
-      add(l[1], ns.RecipeLineLabel(l[1]), l[3], nil, not guild and (ns.RecipeLineLabel(l[1]) .. " : pas appris sur ce personnage") or nil)
-    end
-  end
+  v.navNote:SetText(hits and "Le nombre : recettes trouvées." or IsInGuild and IsInGuild() and "Le nombre : membres de ta guilde qui ont ce métier." or "")
+  v.navNote:SetTextColor(rgb(skin().muted))
+  add(0, "Tous", "Interface\\Icons\\INV_Misc_Book_09", "Les recettes de tous les métiers")
+  local favs = 0
+  for _ in pairs(ns.db.favRecipes or {}) do favs = favs + 1 end
+  add(-1, "Favoris", "Interface\\Icons\\Spell_Holy_HolyBolt", "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter", favs)
+  for _, l in ipairs(ns.RECIPE_LINES) do add(l[1], ns.RecipeLineLabel(l[1]), l[3]) end
 end
 
 ---------------------------------------------------------------------------
@@ -1366,58 +1341,69 @@ local function view(parts)
   return v
 end
 
--- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite.
--- all : true, tous les métiers avec « Comparer » (« Monter son métier ») ; "cost", les tiens puis les autres qui
--- fabriquent quelque chose (31/12/2026, « pour tous les métiers les bénéfices »)
-function ns:CraftSideNav(line, onPick, all)
-  local v = view({ left = true })
-  drawNav(v, line, onPick, all == "cost" and "cost" or all and "plan" or true)
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", NAV_X, LIST_TOP)
-  return NAV_X
-end
-
--- Les métiers dans la liste de gauche de la fenêtre, sous « Recettes » : les tiens d'abord
+-- Les métiers dans la liste de gauche de la fenêtre, tous dépliés avec leur icône (01/01/2027 : « il faut les voir tous
+-- avec leur icône de métier » et « je ne comprends pas pourquoi une deuxième liste se met juste à côté »). Une seule
+-- liste : en haut le métier, en bas (« Outils ») ce qu'on veut en voir. Un clic sur un métier garde l'outil ouvert —
+-- ses recettes, ses coûts, son plan, ce qu'il reste à apprendre — et changer d'outil garde le métier.
 function ns._CraftOpen(line)
   local was = hub.side
   hub.side = "perso"
   local s, st = saved(), LIVE.perso
   s.line, st.off, st.sel = line, 0, nil
-  if rawget(hub, "craftOthers") == false then hub.craftOthers = nil end -- (replié à la main : se rouvre si le métier choisi y est)
+  if line > 0 then hub.profSel = line; hub.planLine = line end
   hub.cbQuery = false
   if hub.craftViews.perso then hub.craftViews.perso.right.scroll = 0 end
   hub.side = was
   ns:ShowHub("recipes")
 end
 function ns._CraftAll() ns._CraftOpen(0) end
+-- Le métier que montre l'outil ouvert ; nil : aucun (Vue d'ensemble, liste de courses, comparaison)
+function ns._CraftShown()
+  if hub.page ~= "profs" or side() == "guild" then return nil end
+  local tab = hub.profTab or "book"
+  if tab == "book" then return currentLine()
+  elseif tab == "learn" or tab == "cost" then return ns._ProfOf(tab)
+  elseif tab == "plan" then return ns._PlanLine() end
+end
+-- Un clic sur un métier : le même outil, pour ce métier (la Vue d'ensemble et la liste de courses mènent à ses recettes)
+local function pick(l)
+  local tab = hub.page == "profs" and hub.profTab or "book"
+  if l == ns.LOCKPICK then tab = "plan" end -- (le crochetage n'a que son guide)
+  if tab ~= "learn" and tab ~= "cost" and tab ~= "plan" then return ns._CraftOpen(l) end
+  hub.profTab, hub.profSel, hub.planLine, hub.costSel = tab, l, l, {}
+  if l ~= ns.LOCKPICK then
+    local was = hub.side
+    hub.side = "perso"; saved().line = l; hub.side = was
+    LIVE.perso.off, LIVE.perso.sel = 0, nil
+  end
+  resetScroll(); ns:ShowHub("profs")
+end
 local SECONDARY_LINE = { [185] = true, [129] = true, [356] = true } -- cuisine, secourisme, pêche
 function ns._CraftLines()
   local mine, rank, out = {}, {}, {}
   for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true; rank[p.skillLine] = (p.rank or 0) > 0 and tostring(p.rank) or nil end
-  local here = hub.page == "profs" and (hub.profTab or "book") == "book" and currentLine()
-  -- Trois groupes : tes métiers principaux, les métiers secondaires (les trois, appris ou non), puis les autres, repliés
-  -- sur une seule ligne (01/01/2027) ; un clic la déplie, et elle s'ouvre d'elle-même quand l'un d'eux est affiché
+  local here = ns._CraftShown()
+  -- Trois groupes : tes métiers principaux, les métiers secondaires (les trois, appris ou non), puis les autres
   local function group(pass, l)
     if SECONDARY_LINE[l[1]] then return pass == 2 end
     return pass == (mine[l[1]] and 1 or 3)
   end
-  local others, inside = {}, false
   for pass = 1, 3 do
     for _, l in ipairs(ns.RECIPE_LINES) do
       if group(pass, l) then
-        local t = pass == 3 and others or out
-        t[#t + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], group = pass, note = rank[l[1]], click = function() ns._CraftOpen(l[1]) end }
-        inside = inside or (pass == 3 and here == l[1])
+        out[#out + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], group = pass, note = rank[l[1]], click = function() pick(l[1]) end }
       end
     end
+    -- Voleur : le crochetage, sa compétence et son guide
+    local lr = pass == 1 and ns.LockpickSkill and ns.LockpickSkill()
+    if lr then out[#out + 1] = { key = "lock", name = ns.Tr("Crochetage"), icon = ns.LOCKPICK_ICON, on = here == ns.LOCKPICK, group = 1, note = tostring(lr), click = function() pick(ns.LOCKPICK) end } end
   end
-  if #others > 0 then
-    -- (ni ouvert ni fermé à la main : ouvert quand le métier affiché en fait partie)
-    local open = rawget(hub, "craftOthers")
-    if open == nil then open = inside end
-    out[#out + 1] = { key = "more", group = 3, note = open and "–" or "+", name = #others > 1 and string.format(ns.FrEn("%d autres métiers", "%d other professions"), #others) or ns.FrEn("L'autre métier", "The other profession"),
-      icon = "Interface\\Icons\\INV_Misc_Note_01", on = inside and not open, click = function() hub.craftOthers = not open; HX.fillNav(hub); ns._FitTopNav(hub.topNav); for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end end }
-    if open then for _, x in ipairs(others) do out[#out + 1] = x end end
-  end
+  -- Le premier outil : les recettes du métier choisi
+  local book = hub.page == "profs" and (hub.profTab or "book") == "book" and side() ~= "guild"
+  out[#out + 1] = { head = "Outils", key = "book", name = ns.Tr("Recettes"), icon = "Interface\\Icons\\INV_Misc_Book_09", on = book, group = 4, click = function()
+    local l = ns._CraftShown()
+    ns._CraftOpen(l and l > 0 and l ~= ns.LOCKPICK and l or currentLine())
+  end }
   return out
 end
 
@@ -1489,14 +1475,14 @@ function ns:ShowCraftBook(tab)
   local st, s = LIVE[side()], saved()
   local line, q, fav = currentLine(), query(), tab == "fav"
   local hits = hitsOf(q, filterOf())
-  drawNav(v, fav and -1 or line, function(l)
+  if side() == "guild" then drawNav(v, fav and -1 or line, function(l)
     if l >= 0 then s.line = l end
     st.off, st.sel = 0, nil
     v.right.scroll = 0
     if l < 0 or fav then setQuery("") end -- (d'un métier à l'autre, la recherche reste)
     setTab(l < 0 and "fav" or "book")
     again()
-  end, false, not fav and hits or nil)
+  end, not fav and hits or nil) end
   if side() ~= "guild" then
     toolButton(1, "Favoris", 100, function() setTab(fav and "book" or "fav"); again() end, fav).tip = "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter"
   end

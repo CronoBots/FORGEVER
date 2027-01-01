@@ -17,7 +17,7 @@ ns:ShowHub("home")
 local hub = WFOHubFrame
 local function lit()
   local t = {}
-  for k, b in pairs(hub.navButtons) do if b.bar:IsShown() then t[#t + 1] = k end end
+  for k, b in pairs(hub.navButtons) do if b.bar:IsShown() and not (k:find("^recipes:%d") and hub.profTab ~= "book") then t[#t + 1] = k end end -- (le métier choisi s'allume avec l'outil ouvert)
   table.sort(t)
   return table.concat(t, " ")
 end
@@ -45,7 +45,7 @@ local PAGES = {
     { "talents", "trainer", "cquests", "pets" } },
   { "dungeons", "#Donjons et raids Donjons et raids Raids de la semaine Accès aux raids Réaux de Terremine Vitesse des donjons #Monde Rares et coffres Monstres à marquer", { "instances", "saves", "attune", "reals", "g:speed", "rares", "skull" } },
   { "pvp", "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", { "pvp", "pvpshop", "g:pvp" } },
-  { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche 9 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
+  { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Minage Herboristerie Dépeçage #Outils Recettes À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
     { "craftsum", "learn", "plan", "cost", "shop", "find", "crates" } },
   { "auction", "Acheter Vendre Tendances Portefeuille", { "ah" } },
   { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de tous Équipement de tous #En commun Banque Artisans Hauts faits",
@@ -63,7 +63,7 @@ for _, s in ipairs(PAGES) do
     all = all + 1
     hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
     local title = clean(hub.pageTitle._text)
-    check(k .. " : sa page, sa ligne et son onglet allumés", (lit() == k or (k == "pvpshop" or k == "ah") and lit():find("^" .. k .. ":")) and onTab() == key and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
+    check(k .. " : sa page, sa ligne et son onglet allumés", (lit() == k or (k == "pvpshop" or k == "ah") and lit():find("^" .. k .. ":")) and onTab() == key and (not TITLES[k] or title:find(TITLES[k], 1, true) ~= nil)
       and not clean(hub.free._text):find("pas pu s'afficher", 1, true), lit() .. " · " .. title)
     -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
     local n = 0
@@ -143,13 +143,11 @@ do
   local keep = ns.MyProfessions
   ns.MyProfessions = function() return { { skillLine = 165 }, { skillLine = 393 }, { skillLine = 185 } } end
   tab("crafts")
-  check("métiers : les tiens, les secondaires, les autres sur une ligne, puis les outils",
-    row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche 7 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
-  hub.craftOthers = true
+  check("métiers : les tiens, les secondaires, les autres, tous dépliés, puis les outils",
+    row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche Alchimie Forge Enchantement Ingénierie Couture Minage Herboristerie #Outils Recettes À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
   local g = {}
   for _, l in ipairs(ns._CraftLines()) do g[l.key] = l.group end
   check("un métier secondaire appris reste avec les secondaires", g["185"] == 2 and g["129"] == 2 and g["356"] == 2 and g["165"] == 1 and g["171"] == 3)
-  hub.craftOthers = nil
   ns.MyProfessions = keep
   tab("crafts")
   check("aucun métier principal : pas de trait en double", not row():find("| |", 1, true), row())

@@ -49,7 +49,8 @@
 - **“Tell the raid the average ranks” removed.** The game closes chat to addons as soon as you enter a battleground, so the message never went out. Both sides' average rank is still shown on screen.
 - **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games.
 - **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
-- **A clearer Professions menu.** Your professions first, then the secondary ones (cooking, first aid, fishing). The others are folded at the bottom: one click opens them.
+- **A simpler Professions menu.** Every profession in the left list, with its icon: yours first. Pick a profession, then a tool (recipes, to learn, level up, costs): the tool stays open when you switch profession.
+- **A less intrusive window.** It opens slightly smaller. You can still resize it at the bottom right, or by dragging its corner.
 - **Costs and profits for every profession.** The page also prices the professions your character does not have: your other characters' recipes, or else all of the profession's recipes.
 - **My characters without white blocks.** The tiles of the sheet (to do, raids, professions) are no longer half covered in white.
 - **Your class's mounts only.** Paladin and warlock mounts are no longer offered to other classes.

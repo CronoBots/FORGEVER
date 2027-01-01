@@ -26,9 +26,9 @@ hub.profTab, hub.planLine = "plan", nil
 ns:ShowHub("profs")
 local v = hub.craftView
 local entry
-for _, b in ipairs(v.nav) do if b._shown and b.name._text == "Crochetage" then entry = b end end
-check("une entrée « Crochetage », avec ta compétence", entry and entry.sub._text == "110 / 150", entry and entry.sub._text)
-entry._scripts.OnClick(entry)
+for _, l in ipairs(ns._CraftLines()) do if l.key == "lock" then entry = l end end
+check("une entrée « Crochetage », avec ta compétence", entry and entry.name == "Crochetage" and entry.note == "110", entry and entry.note)
+entry.click()
 check("clic : sa page", hub.planLine == ns.LOCKPICK and hub.pageSub._text:find("5 fois ton niveau", 1, true), hub.pageSub._text)
 local rows = {}
 for _, x in ipairs(hub.rows) do if x:IsShown() and x.data and tostring(x.data.key):find("^lock:") then rows[#rows + 1] = x.data end end

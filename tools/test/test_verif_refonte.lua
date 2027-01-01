@@ -9,15 +9,13 @@ local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftBu
 ns:ShowHub("bags"); ns:ShowHub("wish"); tab("home")
 check("onglet à ton prénom : l'accueil", hub.page == "home", hub.page)
 tab("gear"); check("Équipement : la dernière page ouverte", hub.page == "wish", hub.page)
--- « Les N autres métiers » se replie même quand l'un d'eux est affiché
-local function line(k) for _, g in ipairs(ns._CraftLines()) do if g.key == k then return g end end end
-local other; ns:ShowHub("craftsum")
-hub.craftOthers = true
-for _, g in ipairs(ns._CraftLines()) do if g.group == 3 and g.key ~= "more" then other = g end end
-hub.craftOthers = nil; ns._CraftOpen(tonumber(other.key))
-check("métier non appris affiché : le groupe s'ouvre", line("more").note == "–" and line(other.key))
-line("more").click(); check("… et un clic le replie", line("more").note == "+" and not line(other.key) and line("more").on)
-line("more").click(); check("… un autre le rouvre", line("more").note == "–")
+-- Tous les métiers sont dépliés, avec leur icône ; aucun bouton ne les réduit (01/01/2027)
+do
+  ns:ShowHub("craftsum")
+  local n, bare = 0, nil
+  for _, g in ipairs(ns._CraftLines()) do if g.group < 4 then n = n + 1; if not g.icon then bare = g.key end end end
+  check("les douze métiers et plus, chacun avec son icône", n >= #ns.RECIPE_LINES and not bare and not hub.navButtons["recipes:more"], n)
+end
 -- Clic droit sur une ligne de l'hôtel des ventes : la page s'épingle
 ns:ShowHub("ah"); local key
 for k, b in pairs(hub.navButtons) do if k:find("^ah:") and b:IsShown() then key = b end end

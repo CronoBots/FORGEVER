@@ -4077,7 +4077,7 @@
 "Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang": "Partidas jugadas durante la llamada a las armas: más honor y reputación, mismos puntos de rango",
 "Partout": "En todas partes",
 "Pas accessible cette saison": "No disponible esta temporada",
-"Pas appris sur ce personnage": "No aprendido en este personaje",
+"Pas appris sur ce personnage": "No aprendida en este personaje",
 "Pas assez d'or": "No tienes suficiente oro",
 "Pas assez d'or pour le dépôt": "No tienes suficiente oro para el depósito",
 "Pas assez d'or pour le reste": "No tienes suficiente oro para el resto",
@@ -8460,5 +8460,10 @@
 " à ": " a ",
 "Les objets verts et mieux ne sont jamais proposés.": "Los objetos verdes y mejores nunca se proponen.",
 "Compter les prix de l'hôtel des ventes": "Contar los precios de la casa de subastas",
-"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Un objeto que se vende caro allí no se toma por uno de poco valor."
+"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Un objeto que se vende caro allí no se toma por uno de poco valor.",
+"Comparer les métiers": "Comparar profesiones",
+" · pas appris sur ce personnage": " · no aprendida en este personaje",
+"Ce métier récolte, il ne fabrique rien : pas de coût à calculer.": "Esta profesión recolecta, no fabrica nada: no hay coste que calcular.",
+"Où récolter pour monter": "Dónde recolectar para subir",
+"Son plan, zone par zone": "Su plan, zona por zona"
 }

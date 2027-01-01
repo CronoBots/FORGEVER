@@ -1471,6 +1471,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Comparer dans l'infobulle"] = "Compare in the tooltip",
   ["Comparer dans l'infobulle à"] = "Compare in the tooltip with",
   ["Comparer deux objets"] = "Compare two items",
+  ["Comparer les métiers"] = "Compare professions",
   ["Comparer seulement avec Maj"] = "Compare only with Shift",
   ["Composant de"] = "Reagent for",
   ["Composant de sort"] = "Spell reagent",

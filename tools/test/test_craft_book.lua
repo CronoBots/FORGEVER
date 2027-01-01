@@ -227,7 +227,7 @@ ns:ShowHub("profs")
 check("un cadre par côté de la fenêtre", hub.craftView ~= v and not shown(v))
 v = hub.craftView
 check("page Métiers de « Mon personnage » : toutes les recettes", shown(v.mid) and shown(v.rows[12]) and #rows() >= 6, #rows())
-check("« Mon personnage » : nombre de membres aussi", navOf("Enchantement") and txt(navOf("Enchantement").num) == "2")
+check("« Mon personnage » : pas de deuxième liste de métiers", not shown(v.left))
 ns.db.craftBook.perso.line = 333
 ns:ShowHub("profs")
 local first = v.rows[1].x

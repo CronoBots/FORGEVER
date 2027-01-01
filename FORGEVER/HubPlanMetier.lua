@@ -250,7 +250,7 @@ end
 ---------------------------------------------------------------------------
 -- Crochetage des voleurs : où monter, étape par étape (PlanMetier.lua)
 ---------------------------------------------------------------------------
-local function lockpickPage(left)
+local function lockpickPage()
   local rank, max = ns.LockpickSkill()
   rank, max = rank or 0, max or 0
   local cap = ns.LockpickCap()
@@ -271,7 +271,7 @@ local function lockpickPage(left)
       right = done and ns.FrEn("fait", "done") or now and ns.FrEn("en cours", "now") or nil, rightColor = done and GREY_T or nil,
       tip = "Clic : voir sur la carte", onClick = function() ns.OpenMapOn(st[3][1]) end }
   end
-  ns._Hero({ left = left, icon = ns.LOCKPICK_ICON, over = "Crochetage", title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / 300", pct = rank / 300 * 100,
+  ns._Hero({ icon = ns.LOCKPICK_ICON, over = "Crochetage", title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / 300", pct = rank / 300 * 100,
     line = ns.FrEn("Jusqu'à " .. cap .. " à ton niveau", "Up to " .. cap .. " at your level"),
     stats = { { cap, "Plafond à ton niveau" }, { math.max(0, cap - rank), "Points à gagner aujourd'hui", rank < cap and GOLD_T or nil } },
     rows = ns._HeroRows(list, function(d) return tostring(d.key):find("^lock:") and d.rightColor == nil end), none = ns.FrEn("Compétence au maximum.", "Skill maxed out.") })
@@ -280,7 +280,7 @@ end
 
 -- Métier au maximum : plus rien à monter, la page dit à quoi il sert maintenant (recettes qui manquent, ce qui rapporte) et
 -- lequel de tes autres métiers reste à monter
-local function maxedPage(line, name, rank, max, left, profs)
+local function maxedPage(line, name, rank, max, profs)
   local function go(tab) return function() hub.profTab, hub.profSel = tab, line; resetScroll(); again() end end
   local list, others = { { header = ns.FrEn("Et maintenant ?", "What now?") } }, {}
   local total, known = 0, 0
@@ -303,7 +303,7 @@ local function maxedPage(line, name, rank, max, left, profs)
         sub = ns.FrEn("Son chemin le moins cher, étape par étape", "Its cheapest path, step by step"), onClick = function() hub.planLine = p.skillLine; resetScroll(); again() end }
     end
   end
-  showTiles({}, nil, left); placeList(LIST_TOP, left)
+  showTiles({}); placeList(LIST_TOP)
   hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". " .. ns.Tr("Métier au maximum, bravo ! Plus un point à gagner."))
   showRows(list)
 end
@@ -311,8 +311,10 @@ end
 ---------------------------------------------------------------------------
 -- La page
 ---------------------------------------------------------------------------
-function ns._ProfPlan(profs)
+-- Le métier que montre « Monter son métier » (0 : la comparaison) ; la liste de gauche l'allume (HubMetiers.lua)
+function ns._PlanLine(profs)
   local line = ns.isNum(hub.planLine) and hub.planLine or nil
+  profs = profs or ns:MyProfessions()
   if not line then
     -- (à l'ouverture : un métier qui a encore des points à gagner, sinon la comparaison ; un métier au maximum n'a rien à dire)
     local first
@@ -324,7 +326,10 @@ function ns._ProfPlan(profs)
     end
     line = line or first or 0
   end
-  local left = ns:CraftSideNav(line, function(l) hub.planLine = l; if l > 0 then hub.profSel = l end; resetScroll(); again() end, true)
+  return line
+end
+function ns._ProfPlan(profs)
+  local line = ns._PlanLine(profs)
   local open, scanning = ns:IsAHOpen(), ns:IsReagentScanning()
   hub.pageTitle:SetText("Monter son métier")
   local mode = ns:PlanMode()
@@ -340,19 +345,20 @@ function ns._ProfPlan(profs)
   if line == 0 then
     hub.pageSub:SetText("Ce que coûte chaque métier jusqu'à 300 avec les prix de ton royaume, le moins cher d'abord.")
     modeButton(1); pricesButton(2)
-    showTiles({}, nil, left); placeList(LIST_TOP, left)
+    showTiles({}); placeList(LIST_TOP)
     showRows(compareRows(), "Rien à comparer pour l'instant.")
     return
   end
-  if line == ns.LOCKPICK then return lockpickPage(left) end -- (voleur : le crochetage)
+  if line == ns.LOCKPICK then return lockpickPage() end -- (voleur : le crochetage)
   local cur = { skillLine = line, rank = 0, max = 0 }
   for _, p in ipairs(profs) do if p.skillLine == line then cur = p end end
   local rank, max = cur.rank, cur.max
   local name = ns.RecipeLineLabel(line)
+  hub.pageTitle:SetText(name .. " · " .. ns.Tr("Monter son métier")); ns._CraftTitle(ns.RecipeLineIcon(line))
   local targets = ns:SkillTargets(line, rank, max)
   if #targets == 0 then
     hub.pageSub:SetText(name .. " " .. rank .. "/" .. max)
-    maxedPage(line, name, rank, max, left, profs)
+    maxedPage(line, name, rank, max, profs)
     return
   end
   -- Plan suivi à l'écran : la page montre le même, étapes faites comprises
@@ -385,6 +391,9 @@ function ns._ProfPlan(profs)
         end })
     end); n = n + 1
     if not ns.GATHERING[line] then modeButton(n); n = n + 1 end
+  end
+  if not following then
+    toolButton(n, "Comparer les métiers", 150, function() hub.planLine = 0; resetScroll(); again() end).tip = "Ce que coûte chaque métier jusqu'à 300"; n = n + 1
   end
   if crafts then
     ns._ToolChoice(n, "Voir", { { "steps", "Les étapes", "les étapes" }, { "shop", "Ce qu'il faut réunir", "ce qu'il faut réunir" } }, view, function(v) hub.planView = v; resetScroll(); again() end); n = n + 1
@@ -435,7 +444,7 @@ function ns._ProfPlan(profs)
   -- Plan arrêté avant l'objectif (prix manquants, ou rang fermé par ton niveau) : ce n'est pas « Objectif atteint »
   local stop = done <= 0 and to > rank and not plan.gather and (plan.blocked and "level" or plan.gap and "price") or nil
   local learn = plan.learn > 0 and ns.MoneyShort(plan.learn) or "0"
-  ns._Hero({ left = left, icon = ns.RecipeLineIcon(line), over = name, title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / " .. to, pct = to > 0 and rank / to * 100 or nil,
+  ns._Hero({ icon = ns.RecipeLineIcon(line), over = name, title = ns.FrEn("Compétence ", "Skill ") .. rank .. " / " .. to, pct = to > 0 and rank / to * 100 or nil,
     line = done > 0 and ns.N(done, ns.FrEn("point à gagner", "point to gain"), ns.FrEn("points à gagner", "points to gain"))
       or stop == "level" and ns.FrEn("Ton niveau ne permet pas encore d'aller plus loin", "Your level does not allow going further yet")
       or stop and ns.FrEn("Plan arrêté à " .. plan.to .. " : il manque des prix", "Plan stopped at " .. plan.to .. ": prices are missing") or ns.FrEn("Objectif atteint", "Goal reached"),

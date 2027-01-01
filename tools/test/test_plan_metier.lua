@@ -98,7 +98,7 @@ check("un objet ordinaire n'a pas de prix inventé", ns:VendorPrice(2589) == nil
 -- Page
 ns:ShowHub("plan"); local hub = WFOHubFrame
 local function rows() local t = {}; for _, r in ipairs(hub.rows) do if r:IsShown() and r.data then t[#t + 1] = r.data end end return t end
-check("titre de la page", hub.pageTitle._text == "Monter son métier", hub.pageTitle._text)
+check("titre de la page", tostring(hub.pageTitle._text):find("Monter son métier", 1, true), hub.pageTitle._text)
 local n, rk = 0, 0
 for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") then n = n + 1 elseif tostring(d.key):find("^planr:") then rk = rk + 1 end end
 check("étapes et rangs à l'écran", n >= 5 and rk == 3, n .. "/" .. rk)
@@ -120,10 +120,10 @@ menu.pick("clear")
 check("vider d'abord : seulement le plan", ns:CraftListGet(2963) == 0 and #ns:CraftList() == l, #ns:CraftList())
 ns._OpenChoiceMenu = realMenu
 rank, max = 300, 300; ns:ShowHub("plan")
-check("au maximum : bravo, pas d'erreur", hub.pageTitle._text == "Monter son métier")
+check("au maximum : bravo, pas d'erreur", tostring(hub.pageTitle._text):find("Monter son métier", 1, true))
 line, rank, max = 182, 100, 150; hub.planLine = nil; ns:ShowHub("plan")
 local g = 0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plang:") then g = g + 1 end end
-check("récolte : où aller, étape par étape", hub.pageTitle._text == "Monter son métier" and g >= 3, g)
+check("récolte : où aller, étape par étape", tostring(hub.pageTitle._text):find("Monter son métier", 1, true) and g >= 3, g)
 -- Réglages du plan (12/12/2026) : recettes achetées à l'HV ou aux marchands, ce que tu as déjà
 do
   local function hows(pl) local t = {}; for _, st in ipairs(pl.steps) do if st.how then t[st.how] = (t[st.how] or 0) + 1 end end return t end

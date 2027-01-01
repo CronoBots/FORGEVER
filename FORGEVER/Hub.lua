@@ -158,7 +158,7 @@ ns._SUBJECTS = { perso = {
   { "class", "Classe", "Ability_Marksmanship", { "#Ta classe", "talents", "trainer", "cquests", "#Familiers", "pets" } },
   { "dungeons", "PvE", "INV_Misc_Key_10", { "#Donjons et raids", "instances", "saves", "attune", "reals", "g:speed", "#Monde", "rares", "skull" } },
   { "pvp", "PvP", ns.PVP_ICON, { "pvp", "#Récompenses", "pvpshop", "#Comparer", "g:pvp" } },
-  { "crafts", "Métiers", "Trade_BlackSmithing", { "#Mes métiers", "craftsum", "recipes", "#Outils", "learn", "plan", "cost", "shop", "find", "crates" } },
+  { "crafts", "Métiers", "Trade_BlackSmithing", { "#Mes métiers", "craftsum", "recipes", "learn", "plan", "cost", "shop", "find", "crates" } },
   { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "#Membres", "g:members", "g:map", "g:me", "#Raids", "g:events", "g:att", "g:gear",
     "#En commun", "g:bank", "g:artisans", "g:ach" } },
@@ -3807,8 +3807,8 @@ function HX.fillNav(f)
             if btn == "RightButton" and self.pinKey then HX.togglePin(self.pinKey) return end -- (page faite de ces lignes : l'épingler)
             self.go()
           end }); c.child, c.part = false, true; bar.buttons[key] = c end
-          c.pinKey = flat and g.key ~= "more" and k or false
-          c.go, c.navName = g.click, g.name -- (le nom et le geste peuvent changer : « Les 7 autres métiers »)
+          c.pinKey = flat and k or false
+          c.go, c.navName = g.click, g.name
           c.fullName = g.full or false -- (nom entier, montré au survol quand la ligne l'abrège ou le coupe)
           c.noteText = g.note or false
           c.active = g.on; c:Show(); f.navButtons[key] = c
@@ -3966,6 +3966,10 @@ ns._PlaceNav = HX.placeNav
 -- hauteur, la poignée du milieu la hauteur seule ; un double-clic remet la taille de départ. Les listes suivent pendant le
 -- geste, le reste de la page est redessiné au lâcher.
 HX.BASE_H, HX.MIN_H, HX.MAX_H = H, 680, 1200
+-- (01/01/2027, « que le 90 % actuel devienne le 100 % » : la fenêtre s'ouvre à cette échelle, affichée « 100 % » ;
+-- ns.db.hubScale garde l'échelle vraie, une taille déjà choisie ne bouge donc pas)
+HX.SCALE = 0.9
+function HX.pct(s) return string.format("%d %%", math.floor(s / HX.SCALE * 100 + 0.5)) end
 function HX.applyH(f, h)
   h = math.floor(h + 0.5)
   if h == H then return end
@@ -4009,7 +4013,7 @@ function HX.sizers(f)
     drag.s, drag.h = s, h
     HX.applyH(f, h)
     ns.db.hubScale, ns.db.hubHeight = s, h
-    f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+    f.scaleText:SetText(HX.pct(s))
   end
   local function stop()
     if not drag:IsShown() then return end
@@ -4029,8 +4033,8 @@ function HX.sizers(f)
       if t - self.at < 0.35 then
         ns.db.hubHeight = nil
         if both then ns.db.hubScale = nil end
-        local s = f.fitScale(ns.db.hubScale or 1)
-        f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+        local s = f.fitScale(ns.db.hubScale or HX.SCALE)
+        f:SetScale(s); f.scaleText:SetText(HX.pct(s))
         if ns.db.hubPos and drag.l then f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", drag.l / s, drag.t / s); ns.db.hubPos = { "TOPLEFT", "BOTTOMLEFT", drag.l / s, drag.t / s } end
         HX.applyH(f, HX.BASE_H); ns:ShowHub()
         t = 0
@@ -4523,35 +4527,35 @@ local function build()
   -- Boutons de droite : taille, fermer (le thème est dans les réglages)
   -- Jamais plus grand que l'écran (sinon le bas ou le côté de la fenêtre sort de l'écran)
   local function fit(v)
-    local maxS = 1.5
+    local maxS = 1.5 * HX.SCALE
     local uh = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     local uw = UIParent and UIParent.GetWidth and UIParent:GetWidth()
     -- (hauteur choisie à la souris : c'est elle qui cède, jusqu'à sa plus petite)
     if ns.isNum(uh) and uh > 0 then maxS = math.min(maxS, (uh - 20) / (ns.db.hubHeight and HX.MIN_H or HX.BASE_H)) end
     if ns.isNum(uw) and uw > 0 then maxS = math.min(maxS, (uw - 20) / (W + HX.navW())) end
-    return math.max(0.6, math.min(maxS, v))
+    return math.max(0.54, math.min(maxS, v))
   end
   f.fitScale = fit
   local function setScale(v)
     ns.db.hubScale = fit(v)
     f:SetScale(ns.db.hubScale)
     if ns.db.hubHeight then HX.applyH(f, HX.fitH(ns.db.hubHeight, ns.db.hubScale)); if hub and hub:IsShown() then ns:ShowHub() end end
-    f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
+    f.scaleText:SetText(HX.pct(ns.db.hubScale))
   end
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -7, 0)
   f.closeX = close
   setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
-  local plus = makeButton(sz, "+", 28, 28, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("BOTTOMRIGHT", 0, 0)
+  local plus = makeButton(sz, "+", 28, 28, function() setScale((ns.db.hubScale or HX.SCALE) + 0.05 * HX.SCALE) end, "ghost"); plus:SetPoint("BOTTOMRIGHT", 0, 0)
   plus.tip = "Agrandir la fenêtre"
   f.scaleText = text(sz, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
   f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
   -- Clic sur le pourcentage : retour à 100 %
   local reset = CreateFrame("Button", nil, sz)
   reset:SetAllPoints(f.scaleText)
-  reset:SetScript("OnClick", function() setScale(1) end)
+  reset:SetScript("OnClick", function() setScale(HX.SCALE) end)
   reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Clic : revenir à 100 %", 1, 1, 1); GameTooltip:Show() end)
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local minus = makeButton(sz, "−", 28, 28, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
+  local minus = makeButton(sz, "−", 28, 28, function() setScale((ns.db.hubScale or HX.SCALE) - 0.05 * HX.SCALE) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
   minus.tip = "Réduire la fenêtre"
   -- Roue : les réglages de la page ouverte s'il y en a, sinon le début (« réglages peu visibles », 19/12/2026) ; déjà dans
   -- les Réglages : retour à la page d'avant
@@ -4712,24 +4716,24 @@ local function build()
     ns.db.hubPos, ns.db.hubScale, ns.db.hubHeight = nil, nil, nil
     f:ClearAllPoints(); f:SetPoint("CENTER")
     HX.applyH(f, HX.BASE_H)
-    local s = fit(1)
-    f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+    local s = fit(HX.SCALE)
+    f:SetScale(s); f.scaleText:SetText(HX.pct(s))
     if f:IsShown() then ns:ShowHub() end
     ns.Notice("Fenêtre remise au centre, à sa taille d'origine.")
   end
   -- (petit écran : la fenêtre est réduite pour tenir, sans changer le réglage enregistré)
-  local sc = fit(ns.db.hubScale or 1)
+  local sc = fit(ns.db.hubScale or HX.SCALE)
   f:SetScale(sc)
-  f.scaleText:SetText(string.format("%d %%", math.floor(sc * 100 + 0.5)))
+  f.scaleText:SetText(HX.pct(sc))
   if ns.db.hubHeight then HX.applyH(f, HX.fitH(ns.db.hubHeight, sc)) end
   HX.sizers(f)
   -- (29/12/2026, « certains cadres étaient coupés » chez un ami en diffusion) La taille n'était ajustée à l'écran qu'à la
   -- première ouverture : résolution, mode fenêtré ou échelle de l'interface changés ensuite, la fenêtre dépassait. Elle
   -- se refait à chaque ouverture et à chaque changement d'écran, sans toucher au réglage enregistré.
   local function refit()
-    local s = fit(ns.db.hubScale or 1)
+    local s = fit(ns.db.hubScale or HX.SCALE)
     local changed = math.abs(s - (tonumber(f:GetScale()) or 1)) > 0.001
-    if changed then f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5))) end
+    if changed then f:SetScale(s); f.scaleText:SetText(HX.pct(s)) end
     if ns.db.hubHeight then
       local h = math.floor(HX.fitH(ns.db.hubHeight, s) + 0.5)
       if h ~= H then HX.applyH(f, h); changed = true end
@@ -6075,7 +6079,7 @@ function ns:ShowHub(page)
   -- une zone de texte lui retire le clavier, et la lettre suivante partait dans les raccourcis du jeu. La page qui s'en
   -- sert les garde (hub.kept) ; les autres les cachent une fois dessinées.
   hub.kept = false
-  if hub.craftView then ns._CraftTitle(false) end
+  if hub.craftView or hub.lineIcon then ns._CraftTitle(false) end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   if ns._specMenu then ns._specMenu:Hide() end

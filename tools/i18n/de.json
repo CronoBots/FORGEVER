@@ -8390,5 +8390,10 @@
 " à ": " bis ",
 "Les objets verts et mieux ne sont jamais proposés.": "Grüne und bessere Gegenstände werden nie vorgeschlagen.",
 "Compter les prix de l'hôtel des ventes": "Auktionshauspreise berücksichtigen",
-"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Ein Gegenstand, der dort teuer verkauft wird, gilt nicht als wertlos."
+"Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.": "Ein Gegenstand, der dort teuer verkauft wird, gilt nicht als wertlos.",
+"Comparer les métiers": "Berufe vergleichen",
+" · pas appris sur ce personnage": " · auf diesem Charakter nicht erlernt",
+"Ce métier récolte, il ne fabrique rien : pas de coût à calculer.": "Dieser Beruf sammelt nur und stellt nichts her: keine Kosten zu berechnen.",
+"Où récolter pour monter": "Wo du zum Steigern sammelst",
+"Son plan, zone par zone": "Der Plan, Zone für Zone"
 }
