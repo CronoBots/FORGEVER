@@ -88,7 +88,10 @@ do
   H = rawget(hero, "_hh") or H
   check("accueil : proportions du personnage", math.abs(m._w / m._h - w / h) < 0.001, m._w .. " x " .. m._h)
   local top = -m._pt[#m._pt]
-  check("accueil : les pieds à 30 px du bas de sa zone", math.abs(H - (top + 0.825 * m._h) - 30) < 0.5, H - (top + 0.825 * m._h))
+  -- (la vue dépasse de 15 % autour du personnage, la caméra recule d'autant)
+  local inner = m._h / 1.15
+  local feet = top + (m._h - inner) / 2 + 0.825 * inner
+  check("accueil : les pieds à 30 px du bas de sa zone", math.abs(H - feet - 30) < 0.5, H - feet)
 end
 -- Plan du jour : l'appel aux armes de la semaine, et la réputation la plus proche du rang suivant
 do

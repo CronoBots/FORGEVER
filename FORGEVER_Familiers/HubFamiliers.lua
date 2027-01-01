@@ -31,7 +31,7 @@ local function mapName(map) return ns.MapNameOrNil(map) end -- (Commun.lua)
 local function place(b)
   local z = mapName(b[3]) or (b[6] > 0 and ns.ZoneName and ns.ZoneName(b[6])) or nil
   if not z then return ns.Tr("lieu pas encore connu") end
-  if b[3] > 0 and b[4] > 0 then return string.format("%s (%.1f, %.1f)", z, b[4], b[5]) end
+  if b[3] > 0 and b[4] > 0 then return string.format("%s (%.0f, %.0f)", z, b[4], b[5]) end
   return z
 end
 -- Clic : un repère sur la bête et la carte ouverte sur sa zone

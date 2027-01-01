@@ -47,7 +47,7 @@ check("le prénom du personnage, puis le nom de sa classe", said("home") == "DRA
 -- 3. Onglet du personnage : trois petits titres, plus de trait
 ns:ShowHub("reps")
 check("personnage : trois groupes titrés",
-  row() == "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos", row())
+  row() == "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures, mascottes Livres #Mes affaires Sacs et banque Mes persos", row())
 local heads = {}
 for _, o in ipairs(hub.topNav.row) do if o.head then heads[#heads + 1] = o.head end end
 check("les titres sont écrits et visibles", #heads == 3 and heads[1]._shown and heads[1]._text == "Progression" and heads[3]._text == "Mes affaires", heads[1] and heads[1]._text)
@@ -109,7 +109,7 @@ check("monstres à marquer et rares dans PvE, où trouver et caisses dans Métie
 -- 8. Guilde
 tab("guild"); tab("guild")
 check("Guilde : trois groupes titrés",
-  row() == "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de chacun Équipement de chacun #En commun Banque Artisans Hauts faits", row())
+  row() == "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de tous Équipement de tous #En commun Banque Artisans Hauts faits", row())
 
 -- 9. PvP : la boutique en deux lignes, ses rayons en haut de la page
 tab("pvp"); tab("pvp")

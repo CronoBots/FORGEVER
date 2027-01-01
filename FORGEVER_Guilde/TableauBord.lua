@@ -228,7 +228,7 @@ function ns.GuildBoardCards()
       "Max-level members with the addon, one character per player. Click: the guild's gear") }
   if R.n > 0 then
     c.big = rolesText(R.roles)
-    c.lines[1] = { text = FrEn("Niveau d'objet moyen", "Average item level"), right = R.ilvl and string.format("%.1f", R.ilvl) or "—" }
+    c.lines[1] = { text = FrEn("Niveau d'objet moyen", "Average item level"), right = R.ilvl and ns.Dec(string.format("%.1f", R.ilvl)) or "—" }
     c.lines[2] = { text = FrEn("Entièrement enchantés", "Fully enchanted"), right = R.read > 0 and (R.ench .. " / " .. R.read) or "—",
       pct = R.read > 0 and R.ench / R.read * 100 or nil, color = R.read > 0 and R.ench == R.read and GOOD or nil }
     for i = 1, math.min(3, #R.access) do

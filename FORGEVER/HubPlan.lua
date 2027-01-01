@@ -13,7 +13,7 @@ local SRC = { { "", "Toutes les sources" }, { "dungeon", "Donjon" }, { "raid", "
   { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "PvP" }, { "world", "Monde" } }
 local SRC_ART = { dungeon = "Interface\\Icons\\INV_Misc_Key_10", raid = "Interface\\Icons\\INV_Misc_Head_Dragon_01", quest = "Interface\\Icons\\INV_Misc_Note_02",
   craft = "Interface\\Icons\\Trade_BlackSmithing", rep = "Interface\\Icons\\INV_Misc_Ribbon_01", vendor = "Interface\\Icons\\INV_Misc_Coin_01",
-  pvp = "Interface\\Icons\\INV_BannerPVP_02", world = "Interface\\Icons\\INV_Misc_Map_01", other = "Interface\\Icons\\INV_Misc_QuestionMark" }
+  pvp = "Interface\\Icons\\" .. ns.PVP_ICON, world = "Interface\\Icons\\INV_Misc_Map_01", other = "Interface\\Icons\\INV_Misc_QuestionMark" }
 local SRC_NAME = { other = "Autre source" }
 for i = 2, #SRC do SRC_NAME[SRC[i][1]] = SRC[i][2] end
 local STATS = { { "STR", "Force", 1 }, { "AGI", "Agilité", 2 }, { "STA", "Endurance", 3 }, { "INT", "Intelligence", 4 }, { "SPI", "Esprit", 5 } }

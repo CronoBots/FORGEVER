@@ -258,7 +258,9 @@ local function fit(x, actor)
     local hh, plan = x.h / 2 / per, CAM * math.tan(fov / 2)
     if hh > plan * 0.3 and hh < plan * 1.5 then seen = hh end
   end)
-  local k = ns._PetFit(dx, dy, dz, x.w, x.h, fov, seen)
+  -- (la boîte donnée par le jeu compte tous les mouvements de la bête : au repos elle ne remplissait qu'un tiers du cadre, et
+  -- 62 % au plus pour les plus larges — mesuré sur les captures du 01/01/2027)
+  local k = ns._PetFit(dx, dy, dz, x.w, x.h, fov, seen) * 1.3
   pcall(function()
     actor:SetUseCenterForOrigin(true, true, true); actor:SetPosition(0, 0, 0)
     if actor.SetNormalizedScaleAggressiveness then actor:SetNormalizedScaleAggressiveness(0); actor:SetRequestedScale(k) end
@@ -841,7 +843,8 @@ local function wantedBeasts(q, max)
   return t
 end
 ns._PetWantedList = wantedBeasts -- (tests)
-local function quickCard(b) return card(b, { key = "best:w:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) }) end
+-- (la vitesse d'attaque est déjà en grand sur la carte)
+local function quickCard(b) return card(b, { key = "best:w:", color = GREEN, line = ns.Tr("dégâts") .. " " .. pct(select(3, mults(b.f))) }) end
 local function hurts(b) return card(b, { key = "best:d:", color = GREEN, line = ns.Tr("dégâts") .. " " .. pct(select(3, mults(b.f))) }) end
 function VIEWS.best(list, q)
   local dmg, tank, fast = bestBeasts(q)
@@ -857,7 +860,7 @@ function VIEWS.best(list, q)
     return card(b, { key = "best:t:", color = GREEN, line = string.format(ns.FrEn("vie %s, armure %s", "health %s, armor %s"), pct(h), pct(a)) })
   end)
   group(ns.FrEn("En PvP, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
-    return card(b, { key = "best:f:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) })
+    return card(b, { key = "best:f:", color = GREEN, line = ns.Tr("dégâts") .. " " .. pct(select(3, mults(b.f))) })
   end)
   hub.pageSub:SetText(myLevel() < 10 and ns.FrEn("On apprivoise à partir du niveau 10 : voici déjà les meilleures à viser.", "Taming starts at level 10: here are the best ones to aim for.") or ns.FrEn("Que tu peux apprivoiser dès maintenant, la meilleure en premier. Sous les plus recherchées : une bête par famille.", "Beasts you can tame right now, the best first. Below the most wanted: one beast per family."))
   withSheet(list, "Aucune bête ne correspond.")
@@ -1226,7 +1229,7 @@ function VIEWS.captures(list, q)
     for i, t in ipairs(r.steps) do
       local at = t.at
       list[#list + 1] = { key = "capstep:" .. i, title = i .. ". " .. t.text, sub = t.sub, noWish = true, quality = 1, titleColor = t.done and GREEN or i == now and GOLD or nil,
-        icon = t.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
+        icon = t.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or t.tame and "Interface\\Icons\\Ability_Hunter_BeastTaming" or at and "Interface\\Icons\\INV_Misc_Map_01" or "Interface\\Icons\\INV_Misc_Note_01",
         right = t.need and (t.cur .. " / " .. t.need) or t.tame and ns.FrEn("Les conseils ›", "The tips ›") or not t.done and at and ns.FrEn("M'y emmener ›", "Take me there ›") or nil,
         onClick = t.tame and function() S.view, S.kind = "guide", nil; resetScroll(); ns:ShowHub("pets") end or not t.done and at and function()
           if goal and i == now and ns.PetCaptureShown() then ns.Goals.go(goal) -- (la flèche passera seule à l'étape suivante)
@@ -1235,7 +1238,7 @@ function VIEWS.captures(list, q)
         end or nil }
     end
     list[#list + 1] = { key = "capstep:food", title = (#r.steps + 1) .. ". " .. ns.FrEn("Nourris-la tout de suite", "Feed it right away"), sub = ns.Tr("Mange") .. " : " .. T.words(cur.f[4]), noWish = true, quality = 1,
-      icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining" }
     if ns.PetCaptureShown() and not goal then
       list[#list + 1] = { key = "capstep:show", title = ns.FrEn("Mettre ses étapes à l'écran", "Put its steps on screen"), sub = ns.FrEn("Elles s'affichent sous tes quêtes, avec la flèche.", "They show under your quests, with the arrow."), noWish = true, quality = 1,
         icon = "Interface\\Icons\\INV_Misc_Spyglass_03", right = ns.FrEn("Suivre ›", "Track ›"), onClick = function() ns.Goals.follow("pet", cur.id); ns:ShowHub("pets") end }
@@ -1340,7 +1343,7 @@ function ns.PetGoals()
   return out
 end
 function VIEWS.goals(list, q)
-  local groups = { { "Dans ta zone", {} }, { "Ailleurs, à ton niveau", {} }, { "Plus tard", {} } }
+  local groups = { { "Dans ta zone", {} }, { "Ailleurs, à ta portée", {} }, { "Plus tard", {} } }
   for _, g in ipairs(ns.PetGoals()) do
     if hit(g.b, q) or ns.Fold(abilityName(g.a)):find(q, 1, true) then
       local t = groups[g.later and 3 or g.here and 1 or 2][2]

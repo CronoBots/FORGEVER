@@ -86,7 +86,7 @@ PAGE_FUNCS.reals = function()
       local ok = have >= x.cost
       local e = { id = x.id, key = "reel:" .. x.id, right = (x.seen and "" or "≈ ") .. x.cost, rightColor = ok and GREEN_T or nil,
         sub = ok and "|cff59ff73Tu peux l'acheter|r" or "Encore " .. ns.N(x.cost - have, "Réal", "Réaux"), pct = math.min(100, have / x.cost * 100), right2 = "" }
-      if x.gain and x.gain > 0.05 then e.right2 = string.format("|cff1eff00+%.1f|r", x.gain) end
+      if x.gain and x.gain > 0.05 then e.right2 = ns.Dec(string.format("|cff1eff00+%.1f|r", x.gain)) end
       mine[#mine + 1] = e
     else rest = rest + 1 end
   end

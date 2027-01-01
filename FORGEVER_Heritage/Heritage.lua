@@ -56,7 +56,7 @@ local function refreshNav()
   for i = #NAV, 1, -1 do NAV[i] = nil end
   NAV[#NAV + 1] = { "her:summary", "Héritage", I .. "Achievement_Level_60" }
   NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Map_01" }
-  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("PvP", "PvP") or c.name, catIcon(c.id), title = c.name } end
+  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("PvP", "PvP") or c.name, catIcon(c.id), title = (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and "PvP" or c.name } end
   -- (les statistiques : une seule page, HubStatistiques.lua)
 end
 refreshNav()
@@ -213,7 +213,7 @@ local function achRow(a, list)
         local go = not c.ok and goInstance(c.s) or nil
         local lieu = not c.ok and at[c.s] or nil
         list[#list + 1] = { title = (c.ok and "|cff59ff73✓|r " or "") .. c.s, titleColor = c.ok and GREEN or GREY, quality = 1, noWish = true, indent = 26,
-          icon = c.ok and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
+          icon = c.ok and "Interface\\RaidFrame\\ReadyCheck-Ready" or (go or lieu) and "Interface\\Icons\\INV_Misc_Map_01" or "Interface\\Icons\\INV_Misc_Note_01",
           onClick = go or lieu and function() goTo(lieu) end or nil, tip = go and "Clic : boss et butin" or lieu and FrEn("Clic : la flèche t'y mène", "Click: the arrow takes you there") or nil,
           right2 = go and ns.Tr("Afficher ›") or lieu and FrEn("M'y emmener ›", "Take me there ›") or (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }
       end
@@ -492,12 +492,12 @@ local function stepRows(list, id, cat)
   if not r then return end
   for i, s in ipairs(r.steps) do
     if i > STEPS_MAX then
-      list[#list + 1] = { title = string.format(FrEn("et %d de plus", "and %d more"), #r.steps - STEPS_MAX), titleColor = GREY, quality = 1, noWish = true, indent = 26, icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+      list[#list + 1] = { title = string.format(FrEn("et %d de plus", "and %d more"), #r.steps - STEPS_MAX), titleColor = GREY, quality = 1, noWish = true, indent = 26, icon = "Interface\\Icons\\INV_Misc_Note_01" }
       break
     end
     local inst = s.zid and ns.PageOn("instances")
     list[#list + 1] = { title = s.text, titleColor = s.done and GREEN or nil, quality = 1, noWish = true, indent = 26,
-      icon = s.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
+      icon = s.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or (s.at or inst) and "Interface\\Icons\\INV_Misc_Map_01" or "Interface\\Icons\\INV_Misc_Note_01",
       right = s.need and (int(s.cur or 0) .. " / " .. int(s.need)) or nil, right2 = s.at and FrEn("M'y emmener ›", "Take me there ›") or nil,
       tip = s.at and (FrEn("Clic : la flèche t'y mène", "Click: the arrow takes you there") .. (inst and FrEn(" · clic droit : boss et butin", " · right-click: bosses and loot") or "")) or inst and "Clic : boss et butin" or nil,
       onClick = s.at and function() goTo(s.at) end or inst and function() openInstance(s.zid) end or nil,
@@ -551,7 +551,8 @@ local function track(list, head)
   if not ns.isNum(cur) then return end
   local cid = K and K.LegacyConsts and K.LegacyConsts.LEGACY_POINTS_TRAIT_CURRENCY_ID or 4225
   local max = TR and TR.GetMaxAvailableTraitCurrency and call(TR.GetMaxAvailableTraitCurrency, cid, false)
-  head.title = string.format(FrEn(cur > 1 and "%d points d'héritage" or "%d point d'héritage", "%d legacy points"), cur) .. (ns.isNum(max) and max > 0 and (" / " .. max) or "")
+  local of = ns.isNum(max) and max > 0 and (cur .. " / " .. max) or tostring(cur)
+  head.title = string.format(FrEn((cur > 1 or of ~= tostring(cur)) and "%s points d'héritage" or "%s point d'héritage", "%s legacy points"), of)
   head.pct = ns.isNum(max) and max > 0 and math.min(100, cur / max * 100) or nil
   local levels = MF.GetRenownLevels and call(MF.GetRenownLevels, fid)
   local shown = 0

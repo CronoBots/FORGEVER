@@ -279,7 +279,7 @@ local function fillSide(side, x)
       r.icon:SetTexture(e.icon or (e.id and itemIcon(e.id)) or "Interface\\Icons\\INV_Misc_Note_02"); pcall(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
       r.title:SetText(e.title or ""); r.title:SetTextColor(rgb(s.text))
       r.sub:SetText(e.sub or ""); r.sub:SetTextColor(rgb(s.muted))
-      r.right:SetText(e.right or ""); r.right:SetTextColor(rgb(e.color or a))
+      r.right:SetText(HX.dec(e.right) or ""); r.right:SetTextColor(rgb(e.color or a))
     end
   end
 end

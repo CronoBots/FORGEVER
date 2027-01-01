@@ -749,7 +749,7 @@ PAGE_FUNCS.ah = function()
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
         .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
-      right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
+      right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and ns.Dec(string.format(" · %.1f/po", perGold)) or ""), pct = x.pct, ahPrice = x.price }
   end
   local list = {}
   -- Recettes de tes métiers que tu ne connais pas, en vente (pour toi seulement)
@@ -1486,7 +1486,7 @@ local function PAGE_CRAFT_COSTS(cur, left)
     local g = (c.margin or -1) >= least and "up" or "rest"
     if g ~= group then
       group = g
-      list[#list + 1] = { header = g == "up" and "À fabriquer pour revendre" or "Le reste", count = g == "up" and nUp or #recipes - nUp }
+      list[#list + 1] = { header = g == "up" and "À fabriquer pour revendre" or string.format(ns.FrEn("Moins de %s de bénéfice, ou à perte", "Less than %s profit, or a loss"), M(least)), count = g == "up" and nUp or #recipes - nUp }
     end
     local isOpen = hub.costOpen[x.key]
     local sub
@@ -1632,7 +1632,7 @@ local function PROF_TRAINERS(cur)
   list[#list + 1] = { header = ns.FrEn("Maîtres de ton camp", "Trainers of your faction"), count = #all }
   for _, t in ipairs(all) do
     list[#list + 1] = { key = "trainer:" .. t.id, title = t.name .. "  |cff9d9d9d" .. (t.sub or "") .. "|r", quality = 1, noWish = true,
-      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. (t.cap > 0 and (" · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)) or "") -- (0 : pas connu)
+      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. (t.cap > 0 and not (t.sub or ""):find(" - ", 1, true) and (" · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)) or "") -- (0 : pas connu)
         .. (t.spec and (" · |cffffd100" .. t.spec .. "|r") or ""),
       right = dist[t] and ns.DistanceText(dist[t]) or nil, right2 = t.x and "clic : placer un repère" or nil, onClick = t.x and function() ns:TrainerWaypoint(t) end or nil }
   end
@@ -1902,7 +1902,8 @@ PAGE_FUNCS.profs = function()
   do
     -- La fiche : ce qu'il y a à prendre chez le maître, et les recettes qui t'améliorent
     local seen, best = {}, {}
-    for _, d in ipairs(list) do if (d.pct or 0) > 0 and d.onClick and not seen[d.key] then seen[d.key] = true; best[#best + 1] = d end end
+    -- (bloquée pour toi : jamais conseillée)
+    for _, d in ipairs(list) do if (d.pct or 0) > 0 and d.onClick and not (d.sub or ""):find("Bloqué", 1, true) and not seen[d.key] then seen[d.key] = true; best[#best + 1] = d end end
     table.sort(best, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return tostring(a.key) < tostring(b.key) end)
     local nNow = #plan.now
     hub.pageSub:SetText(favTotal and ns.FrEn("Les recettes vendues contre des faveurs marchandes.", "The recipes sold for Merchant's Favors.") or "Les recettes de ton métier que tu n'as pas encore, et où les trouver.")
@@ -2202,7 +2203,7 @@ local function attPlaceText(p)
 end
 PAGE_FUNCS.attune = function()
   local s, acc = skin(), accent()
-  hub.pageTitle:SetText("Harmonisations")
+  hub.pageTitle:SetText("Accès aux raids")
   clearToolbar()
   local rec = ns:UpdateMyRecord()
   local groups = { open = {}, soon = {} }

@@ -49,8 +49,8 @@ local NAV = {
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
     { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
-  { "pvp", "PvP", "Interface\\Icons\\INV_BannerPVP_02", views = {
-    { "pvp", "Mon PvP", "Interface\\Icons\\INV_BannerPVP_02" },
+  { "pvp", "PvP", "Interface\\Icons\\" .. ns.PVP_ICON, views = {
+    { "pvp", "Mon PvP", "Interface\\Icons\\" .. ns.PVP_ICON },
     { "pvpshop", "Récompenses", "Interface\\Icons\\INV_Misc_Coin_02", desc = "Ce qui s'achète avec ton honneur et tes marques" },
     { "g:pvp", "Classement PvP", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
   { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
@@ -157,7 +157,7 @@ ns._SUBJECTS = { perso = {
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "upgrades", "wish", "enchants", "sets", "#Catalogue", "lookup", "transmog" } },
   { "class", "Classe", "Ability_Marksmanship", { "#Ta classe", "talents", "trainer", "cquests", "#Familiers", "pets" } },
   { "dungeons", "PvE", "INV_Misc_Key_10", { "#Donjons et raids", "instances", "saves", "attune", "reals", "g:speed", "#Monde", "rares", "skull" } },
-  { "pvp", "PvP", "INV_BannerPVP_02", { "pvp", "#Récompenses", "pvpshop", "#Comparer", "g:pvp" } },
+  { "pvp", "PvP", ns.PVP_ICON, { "pvp", "#Récompenses", "pvpshop", "#Comparer", "g:pvp" } },
   { "crafts", "Métiers", "Trade_BlackSmithing", { "#Mes métiers", "craftsum", "recipes", "#Outils", "learn", "plan", "cost", "shop", "find", "crates" } },
   { "auction", "HV", "INV_Misc_Coin_02", { "ah" } },
   { "guild", "Guilde", "INV_Shirt_GuildTabard_01", { "g:overview", "#Membres", "g:members", "g:map", "g:me", "#Raids", "g:events", "g:att", "g:gear",
@@ -171,7 +171,7 @@ ns._SUBJECTS = { perso = {
   { "ranks", "Classements", "INV_BannerPVP_01", { "g:speed", "g:pvp", "g:ach" } },
 } }
 -- Nom d'une page dans la liste de gauche, quand il diffère du sien (l'onglet dit déjà le sujet)
-ns._LEFT_NAMES = { home = "Vue d'ensemble", pets = "Familles", gear = "Mon équipement", enchants = "Enchantements", attune = "Accès aux raids", ["g:att"] = "Accès de chacun", ["g:gear"] = "Équipement de chacun", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
+ns._LEFT_NAMES = { home = "Vue d'ensemble", pets = "Familles", gear = "Mon équipement", enchants = "Enchantements", attune = "Accès aux raids", collection = "Montures, mascottes", ["g:att"] = "Accès de tous", ["g:gear"] = "Équipement de tous", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
   transmog = "Transmo", cquests = "Quêtes de classe", ["g:overview"] = "Vue d'ensemble", ["g:bank"] = "Banque" }
 -- Adresse d'une vue de la guilde → page et vue : { hub.gtab, champ de la vue, valeur } (cds : les cooldowns sont dans
 -- la colonne de droite d'« Artisans »)
@@ -522,7 +522,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Donjon, raid, boss…", bags = "Rechercher dans tes sacs", lookup = "Chercher un objet", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Dans la banque", instances = "Donjon, raid, boss…", bags = "Dans tes sacs", lookup = "Chercher un objet", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
 
 ---------------------------------------------------------------------------
 -- Thèmes
@@ -583,10 +583,12 @@ local UPPER_ACC = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", 
   ["ô"] = "Ô", ["ö"] = "Ö", ["ù"] = "Ù", ["û"] = "Û", ["ü"] = "Ü", ["ç"] = "Ç", ["œ"] = "Œ", ["æ"] = "Æ", ["ÿ"] = "Ÿ" }
 function ns.UpperFR(t)
   if type(t) ~= "string" then return t end
-  -- (codes de couleur |cffxxxxxx et |r gardés tels quels)
+  -- (codes de couleur |cffxxxxxx et |r gardés tels quels ; images |T…|t et |A…|a aussi : pièces d'or d'un titre de liste)
+  local keep = {}
+  t = t:gsub("|T.-|t", function(c) keep[#keep + 1] = c; return "\4" .. #keep .. "\5" end):gsub("|A.-|a", function(c) keep[#keep + 1] = c; return "\4" .. #keep .. "\5" end)
   local out = t:gsub("(|c%x%x%x%x%x%x%x%x)", function(c) return "\1" .. c:sub(3) .. "\2" end):gsub("|r", "\3")
   out = out:upper():gsub("[\195\197][\128-\191]", function(ch) return UPPER_ACC[ch] or ch end)
-  return (out:gsub("\1(%x+)\2", function(h) return "|c" .. h:lower() end):gsub("\3", "|r"))
+  return (out:gsub("\1(%x+)\2", function(h) return "|c" .. h:lower() end):gsub("\3", "|r"):gsub("\4(%d+)\5", function(i) return keep[tonumber(i)] end))
 end
 
 ---------------------------------------------------------------------------
@@ -749,12 +751,14 @@ function HX.scrollFade(sf, h)
   fr.t = fade(fr, "OVERLAY", 0, "up"); fr.t:SetAllPoints()
   function fr.sync()
     local range, at = sf:GetVerticalScrollRange(), sf:GetVerticalScroll()
-    fr.more = ns.isNum(range) and ns.isNum(at) and range - at > 2 or false
+    fr.more = ns.isNum(range) and ns.isNum(at) and range - at > 2 and sf:IsShown() and true or false
     fr:SetShown(fr.more)
     local c = ns._Tones and ns._Tones().card
     if c then fr.t:SetVertexColor(c[1], c[2], c[3], 1) end
   end
   for _, e in ipairs({ "OnVerticalScroll", "OnScrollRangeChanged", "OnShow" }) do sf:HookScript(e, fr.sync) end
+  -- (la page a ses propres cadres, la liste est cachée : rien à estomper — accueil et recettes, captures du 01/01/2027)
+  sf:HookScript("OnHide", function() fr:Hide() end)
   fr:Hide()
   HX.fades = HX.fades or {}
   HX.fades[#HX.fades + 1] = fr
@@ -1826,7 +1830,7 @@ local function itemDetail(d)
       end
     end
   end
-  local price = id and ns.AHPrice and ns:AHPrice(id)
+  local price = d.ahPrice or id and ns.AHPrice and ns:AHPrice(id) -- (pièce « du Tigre » : le prix de celle-là)
   if price then how[#how + 1] = "Hôtel des ventes : " .. ns.MoneyText(price) end
   if id and ns.CraftTooltipLines then
     local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
@@ -1922,7 +1926,7 @@ local function itemDetail(d)
         any = true
       end
     end
-    if not any then info.lines[#info.lines + 1] = { "En tête pour", GREY .. ns.Tr("Aucune spé ne le met dans ses cinq premiers.") .. "|r", block = true } end
+    if not any then info.lines[#info.lines + 1] = { "En tête pour", GREY .. ns.Tr("Aucune spé ne le met dans ses cinq premiers, avant raid ni en raid.") .. "|r", block = true } end
   end
   -- (24/12/2026) effet chiffré : dit ce qui est compté dans la note, pour la spé suivie
   local fxv = db and db.stats and db.stats.PROC
@@ -5006,6 +5010,9 @@ local function placeHead()
   local msg = home and hub.pageSub:GetText() or ""
   hub.pageTitle:SetShown(not home); hub.pageSub:SetShown(not home or msg ~= "")
   hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", home and 4 or hub.subX or 2, home and -8 or -41); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+  -- (message du jour de la guilde : il s'arrête avant « Voir », le premier bouton de la page)
+  local first = hub.toolButtons and hub.toolButtons[0]
+  if home and hub.page == "guild" and first and first:IsShown() then hub.pageSub:SetPoint("RIGHT", first, "LEFT", -14, 0) end
   hub.decor.stripOn = not home or msg ~= ""
   ns._PaintDecor()
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end

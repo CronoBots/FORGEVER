@@ -357,9 +357,9 @@ local function statText(x)
   local label = ns.Tr(ns.STAT_LABELS[x.k] or x.k)
   if ns.PERCENT_STATS[x.k] then
     label = label:gsub("%s*%(.-%)", "")
-    return string.format("+%.1f %% %s", x.v / ns:RatingPerPercent(x.k), label)
+    return ns.Dec(string.format("+%.1f %% %s", x.v / ns:RatingPerPercent(x.k), label))
   end
-  return string.format(x.v % 1 == 0 and "+%d %s" or "+%.1f %s", x.v, label)
+  return ns.Dec(string.format(x.v % 1 == 0 and "+%d %s" or "+%.1f %s", x.v, label))
 end
 function ns.WhyText(id)
   local d = ns.DBItem(id)

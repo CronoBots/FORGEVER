@@ -970,6 +970,14 @@ for plain, chars in pairs({ a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "è�
   u = "ùúûüÙÚÛÜ", y = "ýÿÝ", oe = "œŒ", ae = "æÆ", ss = "ß" }) do
   for ch in chars:gmatch("[\192-\223][\128-\191]") do FOLD[ch] = plain end
 end
+-- Nombres à virgule dans un texte déjà composé (« +1.6 % Toucher » → « +1,6 % »), sauf en anglais ; une version (3.15.1)
+-- reste comme elle est
+function ns.Dec(s)
+  if not isStr(s) or ns.LANG == "en" or s:find("%d%.%d+%.%d") then return s end
+  return (s:gsub("(%d)%.(%d)", "%1,%2"))
+end
+-- Bannière du PvP : celle de ton camp (le lion de l'Alliance se voyait chez la Horde, captures du 01/01/2027)
+ns.PVP_ICON = UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and "INV_BannerPVP_02" or "INV_BannerPVP_01"
 function ns.Fold(s)
   if not isStr(s) then return "" end
   return (s:lower():gsub("[\192-\223][\128-\191]", FOLD))

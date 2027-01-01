@@ -80,7 +80,7 @@ check("pas de liste ni de barre de défilement sous la vitrine", not W.scroll._s
 -- (Thrallia, connectée sans l'addon : comptée à part)
 check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon%. ") ~= nil
   and #W.pageSub:GetText() < 125, W.pageSub:GetText())
-check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
+check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60,0")
 local okFrame = true
 for _, c in ipairs({ me, tauri, mira }) do
   -- (scène 2,4 fois plus haute que large ; personnage de 1,44 fois sa largeur, sa largeur au plus la moitié de sa

@@ -38,7 +38,7 @@ local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b
 local TABS = "Drakotan Équipement Chasseur PvE PvP Métiers HV Guilde" -- (01/01/2027 : huit onglets ; la classe réunit talents et familiers, PvE les donjons et le monde)
 check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
-  { "home", "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos",
+  { "home", "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures, mascottes Livres #Mes affaires Sacs et banque Mes persos",
     { "home", "reps", "achievements", "stats", "heritage", "collection", "books", "bags", "chars" } },
   { "gear", "Mon équipement Améliorations Liste de souhaits Enchantements Ensembles #Catalogue Tous les objets Transmo", { "gear", "upgrades", "wish", "enchants", "sets", "lookup", "transmog" } },
   { "class", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers",
@@ -48,11 +48,11 @@ local PAGES = {
   { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche 9 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
     { "craftsum", "learn", "plan", "cost", "shop", "find", "crates" } },
   { "auction", "Acheter Vendre Tendances Portefeuille", { "ah" } },
-  { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de chacun Équipement de chacun #En commun Banque Artisans Hauts faits",
+  { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de tous Équipement de tous #En commun Banque Artisans Hauts faits",
     { "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
-  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "PvP", pvpshop = "Récompenses PvP", learn = "Recettes à apprendre", plan = "Monter son métier",
+  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Accès aux raids", books = "Livres de bibliothèque", pvp = "PvP", pvpshop = "Récompenses PvP", learn = "Recettes à apprendre", plan = "Monter son métier",
   cost = "Coûts et bénéfices", shop = "Liste de courses", chars = "Mes personnages" }
 local all = 0
 for _, s in ipairs(PAGES) do

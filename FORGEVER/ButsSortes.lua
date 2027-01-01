@@ -82,8 +82,8 @@ function G.kinds.ench(g)
     o.steps[#o.steps + 1] = { text = (G.itemName(r.id)), cur = math.min(have, r.n), need = r.n, done = have >= r.n, item = r.id }
   end
   -- Qui le pose : toi, un de tes personnages, la guilde ; sinon comment avoir la recette ou l'objet
-  -- (la page liste les matières sous ce texte ; ici elles sont au-dessus : la phrase « listé ci-dessous » n'a pas sa place)
-  local how = plain(call("EnchantHowTo", pick)):gsub(" Apporte%-lui tout ce qui est listé ci%-dessous%.", "")
+  -- (la page liste les matières sous ce texte ; ici elles sont au-dessus : la phrase « dans la liste » n'a pas sa place)
+  local how = plain(call("EnchantHowTo", pick)):gsub(" Apporte%-lui tout ce qui est dans la liste%.", "")
   local makers = call("EnchantMakers", pick)
   local last
   if how:find("Tu sais le faire", 1, true) then last = L("Pose-le sur ta pièce", "Put it on your piece")

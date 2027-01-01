@@ -271,7 +271,7 @@ PAGE_FUNCS.crates = function()
   elseif view == "crates" then
     hub.pageSub:SetText("Une caisse se remplit avec un seul lot, au choix. Voici le moins cher de chacune, aux prix de ton royaume.")
     hero({ icon = icon or ICON .. "INV_Misc_Coin_02", over = ns.FrEn("Tes faveurs marchandes", "Your Merchant's Favor"), title = ns.N(have, ns.FrEn("faveur", "Favor"), ns.FrEn("faveurs", "Favor")),
-      stats = { { best and best.per and ns.MoneyShort(best.per + 0.5) or "—", "La faveur au meilleur prix" }, { bags, "Caisses dans tes sacs" }, { #crates, ns.FrEn("sortes de caisses", "kinds of crates") } } })
+      stats = { { best and best.per and ns.MoneyShort(best.per + 0.5) or "—", "La faveur au meilleur prix" }, { bags, "Caisses dans tes sacs" }, { #crates, ns.FrEn("Sortes de caisses", "Kinds of crates") } } })
     showRows(crList)
   else
     hub.pageSub:SetText("Chacune ne compte qu'une fois par personnage. Celles que tu as déjà faites ne sont plus dans la liste.")

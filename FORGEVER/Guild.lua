@@ -596,7 +596,7 @@ function ns:GuildRoster()
       if z then r.zone = z elseif ns.isStr(r.zone) and ns.NoParen then r.zone = ns.NoParen(r.zone) end
     end
   end
-  if me and ns.isStr(here) and here ~= "" then me.zone = here end
+  if me and ns.isStr(here) and here ~= "" then me.zone = ns.NoParen and ns.NoParen(here) or here end
   return roster
 end
 -- Liste de la guilde complète (hors ligne compris) lors de la dernière lecture ?

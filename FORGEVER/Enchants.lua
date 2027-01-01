@@ -674,7 +674,7 @@ function ns:EnchantHowTo(e)
   local L = "Lydros, Hache-tripes Ouest (après « Légendes elfiques »)"
   -- (25/12/2026 : 11622 est la rumination et 11642 la constitution, les deux étaient inversés ; ce qu'il faut est listé
   -- ligne par ligne sous le conseil, ns:EnchantQuest)
-  local GIVE = " Apporte-lui tout ce qui est listé ci-dessous."
+  local GIVE = " Apporte-lui tout ce qui est dans la liste."
   local ARC_SRC = {
     [11645] = "Quête « Libram de voracité » : " .. M .. "." .. GIVE .. " Tu choisis la caractéristique.",
     [11642] = "Quête « Libram de constitution » : " .. M .. "." .. GIVE,

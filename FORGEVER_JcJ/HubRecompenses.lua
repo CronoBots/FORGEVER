@@ -135,7 +135,10 @@ local function goalHead(w, other, done8, all8)
     ask = FrEn("Rang " .. need .. " nécessaire, tu es " .. rank, "Rank " .. need .. " needed, you are " .. rank)
     if ns.isNum(info.rankPoints) then ask = ask .. " · " .. string.format(FrEn("encore %s points de rang", "%s rank points to go"), ns.BigNum(math.max(0, ns:PvPRankTotal(need) - info.rankPoints))) end
   elseif need > 0 then ask = "|cff59ff73" .. FrEn("Rang " .. need .. " nécessaire : atteint", "Rank " .. need .. " needed: reached") .. "|r" end
-  ns._Hero({ icon = coinIcon(false), over = (#due > 0 and FrEn("À farmer pour tout ce que tu veux", "To farm for everything you want") or FrEn("Pour tout ce que tu veux", "For everything you want")) .. " · " .. ns.N(#w.list, FrEn("objet", "item"), FrEn("objets", "items")),
+  -- (ce qui reste à prendre : une pièce déjà à toi ne se farme plus)
+  local togo = 0
+  for _, e in ipairs(w.list) do if not e.have then togo = togo + 1 end end
+  ns._Hero({ icon = coinIcon(false), over = (#due > 0 and FrEn("À farmer pour tout ce que tu veux", "To farm for everything you want") or FrEn("Pour tout ce que tu veux", "For everything you want")) .. " · " .. ns.N(#due > 0 and togo or #w.list, FrEn("objet", "item"), FrEn("objets", "items")),
     title = title, line = line, todo = ask, pct = honor and not other and math.min(100, honor.have / honor.need * 100) or nil,
     stats = { games and { "~ " .. games, FrEn("parties pour l'honneur", "games for the honor") } or { honor and not other and math.floor(math.min(1, honor.have / honor.need) * 100) .. " %" or "—", FrEn("de l'honneur réuni", "of the honor gathered") },
       { wins, FrEn("victoires pour les marques", "wins for the marks"), wins == 0 and GREEN or nil },
@@ -194,7 +197,7 @@ local function goalView(epic, order)
     for _, e in ipairs(rows) do
       local need = ns.PvPNeedRank(e.id)
       local late = not other and need > ns:PvPRank()
-      list[#list + 1] = { id = e.id, sub = ns._PvPCostText(e.c, other), right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or e.c.locked and lockText() or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
+      list[#list + 1] = { id = e.id, sub = not e.have and ns._PvPCostText(e.c, other) or "", right = e.have and ownedText(e.id) or late and FrEn("rang ", "rank ") .. need or e.c.locked and lockText() or not other and ns._PvPEnough(e.c) and FrEn("à ta portée", "within reach") or "",
         rightColor = (e.have or not (late or e.c.locked)) and GREEN or { 1, 0.65, 0.3 }, extraTip = not e.have and e.c.locked and lockTip() or nil, right2 = not late and not e.have and need > 0 and FrEn("rang ", "rank ") .. need or "" }
     end
   end

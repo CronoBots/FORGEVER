@@ -71,7 +71,7 @@ local function gainedRows(add)
     for _, c in ipairs(ns:CrateList()) do n = n + (tonumber(c.have) or 0) end
     if n > 0 then
       add({ key = "todo:crates", short = ns.FrEn("Caisses", "Crates"), n = n, title = ns.N(n, ns.FrEn("caisse à rendre", "crate to turn in"), ns.FrEn("caisses à rendre", "crates to turn in")), icon = "INV_Crate_03",
-        sub = ns.FrEn("Des faveurs marchandes t'attendent", "Trade favors are waiting for you"), right = "Voir", rightColor = "accent", onClick = open("crates") })
+        sub = ns.FrEn("Des faveurs t'attendent", "Trade favors are waiting for you"), right = "Voir", rightColor = "accent", onClick = open("crates") })
     end
   end
   if ns.PageOn("books") and ns.LibraryBooks then
@@ -97,7 +97,7 @@ local function nearRows(add)
   if ns.PageOn("pvp") and ns.CallToArms and (UnitLevel("player") or 0) >= 10 then
     local c = ns:CallToArms()
     if c and ns.isStr(c.name) then
-      add({ key = "todo:call", kind = ns.FrEn("Appel aux armes", "Call to arms"), bg = c.map, title = c.name, icon = "INV_BannerPVP_02", sub = ns.FrEn("Appel aux armes : plus d'honneur cette semaine", "Call to arms: more honor this week"),
+      add({ key = "todo:call", kind = ns.FrEn("Appel aux armes", "Call to arms"), bg = c.map, title = c.name, icon = ns.PVP_ICON, sub = ns.FrEn("Appel aux armes : plus d'honneur cette semaine", "Call to arms: more honor this week"),
         right = c.left and ns.SpanText(c.left) or "Voir", rightColor = "accent", onClick = function() ns:ShowHub("pvp") end })
     end
   end
@@ -311,7 +311,7 @@ function wantAuto()
     local r = ns:PvPRank()
     if r > 0 then return ns.FrEn("Rang ", "Rank ") .. r end
     return "Pas encore de rang"
-  end), "Rang, honneur, récompenses", "INV_BannerPVP_02")
+  end), "Rang, honneur, récompenses", ns.PVP_ICON)
   local mine, soon = 0, nil
   for _, r in ipairs(try(function() return (ns:CooldownRows(nil, true)) end) or {}) do
     if r._at == 0 then mine = mine + 1 elseif r._at and (not soon or r._at < soon) then soon = r._at end
@@ -594,7 +594,7 @@ local function homeStats()
         lines[#lines + 1] = { ns.FrEn("Aujourd'hui", "Today"), string.format(ns.FrEn(today.w > 1 and "%d victoires sur %d" or "%d victoire sur %d", "%d of %d won"), today.w, today.n),
           today.w * 2 >= today.n and GOOD or nil }
       end
-      add({ key = "stat:pvp", lines = lines, page = "pvp", icon = "INV_BannerPVP_02", label = ns.FrEn("PvP", "PvP"),
+      add({ key = "stat:pvp", lines = lines, page = "pvp", icon = ns.PVP_ICON, label = ns.FrEn("PvP", "PvP"),
         value = rank > 0 and (ns.FrEn("Rang ", "Rank ") .. rank) or ns.FrEn("Sans rang", "No rank"), sub = table.concat(parts, " · "), pct = pct })
     end
   end

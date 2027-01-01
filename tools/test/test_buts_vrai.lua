@@ -20,7 +20,7 @@ for _, g in ipairs(G.list()) do
   for i, s in ipairs(o.steps) do
     if not (ns.isStr(s.text) and s.text ~= "") then bad = "texte vide : " .. tostring(o.title) end
     if s.need then counted = true; if not (ns.isNum(s.cur) and s.cur <= s.need and s.need >= 1) then bad = "compte : " .. tostring(s.text) end end
-    if s.text:find("ci-dessous", 1, true) then arcanum = s.text end
+    if s.text:find("dans la liste", 1, true) then arcanum = s.text end
     if s.text:find("|c", 1, true) then bad = "code de couleur dans : " .. s.text end
   end
   if not o.now then bad = "pas d'étape en cours : " .. tostring(o.title) end

@@ -24,7 +24,7 @@ ns.CONFORT_CATS = {
   { key = "hv", label = "Hôtel des ventes", icon = "Interface\\Icons\\INV_Misc_Coin_02", desc = "Prix, ventes et achats à l'hôtel des ventes." },
   { key = "quetes", label = "Quêtes", icon = "Interface\\Icons\\INV_Misc_Note_01", desc = "Prendre et rendre les quêtes, repères sur les monstres." },
   { key = "donjons", label = "Donjons et raids", icon = "Interface\\Icons\\INV_Misc_Key_10", desc = "La petite fenêtre du donjon, l'alerte avant un boss, les jets de butin." },
-  { key = "jcj", words = "jcj pvp", label = "Champs de bataille", icon = "Interface\\Icons\\INV_BannerPVP_02", desc = "L'aide pendant la partie, le suivi de tes parties, l'honneur." },
+  { key = "jcj", words = "jcj pvp", label = "Champs de bataille", icon = "Interface\\Icons\\" .. ns.PVP_ICON, desc = "L'aide pendant la partie, le suivi de tes parties, l'honneur." },
   { key = "hautsfaits", label = "Hauts faits", icon = "Interface\\Icons\\Achievement_Level_60", desc = "Les hauts faits d'origine, tes étapes FORGEVER et leurs annonces." },
   { key = "classe", label = "Ta classe", icon = "Interface\\Icons\\INV_Misc_Book_09", desc = "Ton maître de classe, ta spé, et ton familier si tu en as un." },
   { key = "carte", label = "Carte et voyages", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, quêtes sur la carte, vols, bateaux et zeppelins." },

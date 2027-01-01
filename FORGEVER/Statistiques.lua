@@ -101,7 +101,7 @@ ns.LIFE_GROUPES = {
     { 197, "Dégâts infligés", "Damage done", "Spell_Fire_Fire" },
     { 198, "Soins effectués", "Healing done", "Spell_Holy_FlashHeal" } },
   { name = { "PvP", "PvP" },
-    { "hk", "Victoires honorables", "Honorable kills", "INV_BannerPVP_02" },
+    { "hk", "Victoires honorables", "Honorable kills", ns.PVP_ICON },
     { 1487, "Coups fatals", "Killing blows", "Ability_Rogue_Eviscerate" },
     { 318, "Morts face aux joueurs", "Deaths to players", "Ability_Creature_Cursed_02" },
     { 839, "Champs de bataille joués", "Battlegrounds played", "INV_BannerPVP_01" },

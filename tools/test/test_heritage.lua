@@ -65,7 +65,7 @@ local function shownRows()
   return table.concat(out, "\n")
 end
 local sum = shownRows()
-check("résumé : tes points sur le total, prochaines récompenses", clean(ns._HeroFrame.title._text) == "12 points d'héritage / 300" and sum:find("Récompense 15 | Récompense à 15 points (encore 3)", 1, true) and not sum:find("Récompense 10", 1, true), sum)
+check("résumé : tes points sur le total, prochaines récompenses", clean(ns._HeroFrame.title._text) == "12 / 300 points d'héritage" and sum:find("Récompense 15 | Récompense à 15 points (encore 3)", 1, true) and not sum:find("Récompense 10", 1, true), sum)
 check("résumé : défis obtenus sur le total (singulier)", clean(ns._HeroFrame.stats[1].value._text) == "1 / 6", ns._HeroFrame.stats[1].value._text)
 
 ns:ShowHub("her:guide")

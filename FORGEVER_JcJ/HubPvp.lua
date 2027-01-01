@@ -326,7 +326,7 @@ end
 -- ouvre sur l'essentiel (rang, où jouer, ce qu'il faut réunir) ; les chiffres détaillés ont chacun leur vue.
 local SUB = false
 local VIEWS = {
-  { "bg", "Champs de bataille", "INV_BannerPVP_02", "Lequel rapporte le plus, tes quêtes et ton historique." },
+  { "bg", "Champs de bataille", "Ability_Warrior_BattleShout", "Lequel rapporte le plus, tes quêtes et ton historique." },
   { "games", "Mes parties", "INV_Misc_PocketWatch_02", "Tes moyennes, tes records, tes dernières parties et tes victoires honorables." },
 }
 local function openView(v) SUB = v; resetScroll(); ns:ShowHub("pvp") end
@@ -387,7 +387,7 @@ PAGE_FUNCS.pvp = function()
   hkRow("Cette session", "Ability_Warrior_Rampage", p.sessHK, p.sessHonor)
   hkRow("Hier", "Ability_DualWield", p.yHK, p.yHonor)
   hkRow("Cette semaine", "INV_BannerPVP_01", p.wHK, p.wHonor)
-  hkRow("Semaine dernière", "INV_BannerPVP_02", p.lwHK, p.lwHonor)
+  hkRow("Semaine dernière", ns.PVP_ICON, p.lwHK, p.lwHonor)
   hkRow("À vie", "INV_Misc_Bone_HumanSkull_01", p.hk)
   if #list == head then list[head] = nil end -- (aucun chiffre lu par le jeu : pas de titre seul)
   end
@@ -404,9 +404,9 @@ PAGE_FUNCS.pvp = function()
   local function capRow()
   -- Honneur près du plafond : au-delà, ce qui est gagné est perdu
   if ns.isNum(p.honor) and ns.isNum(p.honorMax) and p.honor >= p.honorMax * 0.9 then
-    list[#list + 1] = { title = ns.Tr("Honneur presque au plafond"), titleColor = { 1, 0.45, 0.45 }, quality = 1, noWish = true,
+    list[#list + 1] = { title = ns.Tr(p.honor >= p.honorMax and "Honneur au plafond" or "Honneur presque au plafond"), titleColor = { 1, 0.45, 0.45 }, quality = 1, noWish = true,
       icon = "Interface\\Icons\\INV_Misc_Coin_02", right = int(p.honor) .. " / " .. int(p.honorMax),
-      sub = ns.Tr("Au-delà, ce que tu gagnes est perdu : dépense-le chez les intendants.") }
+      sub = ns.Tr("Au-delà, il est perdu : dépense-le chez les intendants.") }
   end
   end
   local function playedRow()
@@ -589,15 +589,17 @@ PAGE_FUNCS.pvp = function()
       list[#list + 1] = { title = ns.Tr("Tes records"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_01",
         sub = table.concat(parts, " · "), tip = ns.Tr("Tes records"), tipLines = tip }
     end
+    local titled = false
     for i = 1, math.min(10, #(last or {})) do
       local g = last[i]
+      if not titled and (g.kb or g.dmg) then titled = true; list[#list + 1] = { header = ns.FrEn("Tes dernières parties", "Your latest games") } end
       if g.kb or g.dmg then
         local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
         list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), art = BG_ART[g.map], artFmt = BG_FMT[g.map],
           titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
           sub = (g.won and ns.Tr("gagnée") or g.won == false and ns.Tr("perdue") or ns.FrEn("quittée avant la fin", "left before the end")) .. " · " .. ns.Date("%d/%m %H:%M", g.t) .. " · "
             .. ns.N(g.kb or 0, ns.FrEn("coup fatal", "killing blow"), ns.FrEn("coups fatals", "killing blows")) .. " · " .. ns.N(g.deaths or 0, ns.FrEn("mort", "death"), ns.FrEn("morts", "deaths")),
-          right = g.honor and ("+" .. int(g.honor)) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
+          right = g.honor and ("+" .. int(g.honor) .. " " .. ns.FrEn("honneur", "honor")) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
       end
     end
   end

@@ -52,10 +52,11 @@ function ns._ShotSign()
   if not pcall(texts, hub, out, 1, {}) or #out < 5 then return nil end
   return table.concat(out, "\n")
 end
+-- (les familiers se rouvrent là où on les a laissés : « Familles » passait pour une page déjà prise)
 local function add(at, key, open)
   if seen[key] then return at end
   seen[key] = true
-  table.insert(todo, at, { key = key, open = open or function() ns:ShowHub(key) end })
+  table.insert(todo, at, { key = key, open = open or key == "pets" and ns._PetHome or function() ns:ShowHub(key) end })
   return at + 1
 end
 -- Les lignes de gauche que la page ouverte vient de montrer (ses parties), et ses autres vues : juste après elle

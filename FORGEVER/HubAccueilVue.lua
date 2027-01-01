@@ -358,7 +358,7 @@ function ns._HomeShortcuts()
       for _, x in ipairs(l) do if x.owned then n = n + 1 end end
       return n, #l
     end)
-    add("collection", "Montures et mascottes", ns.isNum(all) and all > 0 and (FrEn("montures : ", "mounts: ") .. of(own, all)) or "", ICON .. "Ability_Mount_RidingHorse")
+    add("collection", "Montures, mascottes", ns.isNum(all) and all > 0 and (FrEn("montures : ", "mounts: ") .. of(own, all)) or "", ICON .. "Ability_Mount_RidingHorse")
   end
   if ns.PageOn("books") and ns.LibraryBooks then
     local list, n = try(ns.LibraryBooks)
@@ -577,18 +577,23 @@ local function fillCard(b, d, x, y, w, h)
 end
 
 -- Ton personnage et ton familier : aucun décor, la page derrière
+local AROUND = 1.15
 local FEET, FEET_IN = 30, 0.825 -- (pieds à 30 px du bas de la zone ; ils sont à 82,5 % de la vue 3D du jeu)
 local function pose(h, H, w0, pet)
   local m = h.model
   local w, mh = ns._ArmoryModelSize()
   -- (les proportions de la page Équipement : la caméra du jeu règle la taille sur la largeur, tout le corps reste visible)
-  local k = math.min((H - FEET - 44) / FEET_IN / mh, w0 * 0.86 / w)
+  local k = math.min((H - FEET - 62) / FEET_IN / mh, w0 * 0.86 / w)
   w, mh = w * k, mh * k
-  m:ClearAllPoints(); m:SetSize(w, mh)
-  m:SetPoint("TOP", h, "TOPLEFT", w0 * (pet and 0.40 or 0.43), FEET_IN * mh - (H - FEET))
+  -- (une vue plus grande autour du même centre et une caméra reculée d'autant : le personnage garde sa taille, et une
+  -- épaulière à cornes n'est plus coupée net au bord de la vue — captures du 01/01/2027)
+  m:ClearAllPoints(); m:SetSize(w * AROUND, mh * AROUND)
+  m:SetPoint("TOP", h, "TOPLEFT", w0 * (pet and 0.40 or 0.43), FEET_IN * mh - (H - FEET) + (AROUND - 1) / 2 * mh)
+  m:SetHitRectInsets((AROUND - 1) / 2 * w, (AROUND - 1) / 2 * w, (AROUND - 1) / 2 * mh, (AROUND - 1) / 2 * mh) -- (le clic : comme avant)
   local function camera()
     pcall(m.SetUnit, m, "player")
     if m.RefreshCamera then pcall(m.RefreshCamera, m) end
+    pcall(m.SetCamDistanceScale, m, AROUND)
     pcall(m.SetFacing, m, m.facing or 0)
   end
   local key = math.floor(w) .. "x" .. math.floor(mh)
@@ -630,6 +635,7 @@ local function build(v)
   m:SetFrameLevel(lvl + 2)
   m.facing, m.posed = 0, false
   m:EnableMouse(true)
+  m:SetScript("OnModelLoaded", function(self) pcall(self.SetCamDistanceScale, self, AROUND) end)
   m:SetScript("OnMouseDown", function(self) self.dragX, self.downX = GetCursorPosition(), (GetCursorPosition()) end)
   m:SetScript("OnMouseUp", function(self)
     local x = GetCursorPosition()
@@ -791,7 +797,7 @@ local function drawHero(v, w, H, stats)
       local cw = w / #life
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", (i - 1) * cw, 0); b:SetSize(cw, lh)
       b.value:SetWidth(cw - 8); b.label:SetWidth(cw - 8)
-      b.value:SetText(d.value); b.value:SetTextColor(rgb(s.text)); b.label:SetText(d.label); b.label:SetTextColor(rgb(t.label))
+      b.value:SetText(d.value); b.value:SetTextColor(rgb(s.text)); b.label:SetText(d.label == ns.Tr("Victoires honorables") and FrEn("Victoires PvP", "Honorable kills") or d.label); b.label:SetTextColor(rgb(t.label))
       b.edge:SetShown(i < #life); b.edge:SetVertexColor(rgb(s.border))
     end
   end

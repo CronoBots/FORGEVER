@@ -614,7 +614,7 @@ local function memberSheet(name)
   local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
   if hk then
     list[#list + 1] = { header = "PvP" }
-    list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02", right = fmtInt(tonumber(hk)) }
+    list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\" .. ns.PVP_ICON, right = fmtInt(tonumber(hk)) }
     local rk, rname, rnum = tonumber(rank), nil, nil
     if rk > 0 then
       rnum = math.min(14, rk)
@@ -777,7 +777,7 @@ local function wearGear(actor, rec, still, tries)
     for slot = 1, 19 do if not worn[slot] then pcall(actor.UndressSlot, actor, slot) end end
   end
   tries = tries or 0
-  if pending and tries < 3 and C_Timer then
+  if pending and tries < 8 and C_Timer then -- (3 essais, 2,4 s : un membre restait sans tenue, capture du 01/01/2027)
     C_Timer.After(0.8, function() if still() then wearGear(actor, rec, still, tries + 1) end end)
   end
 end
@@ -1211,8 +1211,8 @@ local function showShowcase()
         fitText(c.lvl, lvl, c.textW)
         c.infoText = (spec or "") .. (lvl ~= "" and (" · " .. lvl) or "")
       else
-        fitText(c.lvl, string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0), c.textW)
-        c.infoText = (spec or "") .. " · " .. string.format("iLvl %.1f", m.ilvl or 0)
+        fitText(c.lvl, ns.Dec(string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0)), c.textW)
+        c.infoText = (spec or "") .. " · " .. ns.Dec(string.format("iLvl %.1f", m.ilvl or 0))
       end
       c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
       fitText(c.zone, c.zoneText or "", c.textW)
@@ -2146,12 +2146,12 @@ GUILD_TABS.gear = function()
     nRead = math.max(1, nRead)
     if hub.page == "guild" and ns._GuildPageKey() == "g:gear" then
       table.sort(rows, function(a, b) if a._k ~= b._k then return a._k > b._k end return a.title < b.title end)
-      ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Plate06", over = ns.GuildKey() and GetGuildInfo and ns.isStr((GetGuildInfo("player"))) and (GetGuildInfo("player")) or "", title = string.format(ns.FrEn("Niveau d'objet moyen : %.1f", "Average item level: %.1f"), sum / nRead),
+      ns._Hero({ icon = "Interface\\Icons\\INV_Chest_Plate06", over = ns.GuildKey() and GetGuildInfo and ns.isStr((GetGuildInfo("player"))) and (GetGuildInfo("player")) or "", title = ns.Dec(string.format(ns.FrEn("Niveau d'objet moyen : %.1f", "Average item level: %.1f"), sum / nRead)),
         pct = nShared > 0 and nEnch / nShared * 100 or nil, line = string.format(ns.FrEn(nEnch > 1 and "%d entièrement enchantés sur %d" or "%d entièrement enchanté sur %d", "%d fully enchanted out of %d"), nEnch, nShared),
-        stats = { { #list, ns.FrEn("avec l'addon", "with the addon") }, { string.format("%.1f", list[1]._ilvl), ns.FrEn("le meilleur", "the best") }, { #rows, ns.FrEn("à enchanter", "to enchant"), #rows > 0 and { 1, 0.82, 0.3 } or nil } },
+        stats = { { #list, ns.FrEn("avec l'addon", "with the addon") }, { ns.Dec(string.format("%.1f", list[1]._ilvl)), ns.FrEn("le meilleur", "the best") }, { #rows, ns.FrEn("à enchanter", "to enchant"), #rows > 0 and { 1, 0.82, 0.3 } or nil } },
         head = ns.FrEn("À enchanter d'abord", "Enchant these first"), rows = rows, none = ns.FrEn("Tout le monde est enchanté.", "Everyone is enchanted.") })
     end
-    table.insert(list, 1, { header = string.format("%d personnage%s · iLvl moyen %.1f", #list, #list > 1 and "s" or "", sum / nRead) })
+    table.insert(list, 1, { header = ns.Dec(string.format("%d personnage%s · iLvl moyen %.1f", #list, #list > 1 and "s" or "", sum / nRead)) })
   end
   return list, hub.gGearAll and "Aucun membre avec l'addon pour l'instant." or ("Aucun membre niveau " .. maxLvl .. " avec l'addon. « Niveau 60 seulement » : voir tous les niveaux.")
 end
@@ -2305,7 +2305,7 @@ GUILD_TABS.me = function()
       sub = #t > 0 and table.concat(t, " · ") or ns.FrEn("Aucun métier lu : ouvre ta fenêtre de métier une fois", "No profession read yet: open your profession window once"),
       right = GREY .. ns.FrEn("Artisans", "Crafters") .. " ›|r", onClick = function() ns:ShowHub("g:artisans") end }
     list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton équipement", "Your gear"), quality = 1, icon = "Interface\\Icons\\INV_Chest_Chain_05",
-      sub = (rec.ilvl and string.format(ns.FrEn("Niveau d'objet %.1f", "Item level %.1f"), rec.ilvl) or ns.FrEn("Niveau d'objet pas encore lu", "Item level not read yet"))
+      sub = (rec.ilvl and ns.Dec(string.format(ns.FrEn("Niveau d'objet %.1f", "Item level %.1f"), rec.ilvl)) or ns.FrEn("Niveau d'objet pas encore lu", "Item level not read yet"))
         .. (tonumber(rec.pct) and string.format(ns.FrEn(" · %d %% du meilleur pour ta spé principale", " · %d%% of the best for your main spec"), math.floor(rec.pct + 0.5)) or ""),
       right = GREY .. ns.FrEn("Équipement", "Gear") .. " ›|r", onClick = function() ns:ShowHub("g:gear") end }
     list[#list + 1] = { rawTitle = true, title = ns.FrEn("Tes accès aux raids", "Your raid accesses"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
@@ -2321,7 +2321,7 @@ GUILD_TABS.me = function()
     local hk, rk = (ns.isStr(rec.pvp) and rec.pvp or ""):match("^(%d+)%.(%d+)$")
     hk, rk = tonumber(hk) or 0, tonumber(rk) or 0
     if hk > 0 or rk > 0 then
-      list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton PvP", "Your PvP"), quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02",
+      list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton PvP", "Your PvP"), quality = 1, icon = "Interface\\Icons\\" .. ns.PVP_ICON,
         sub = (rk > 0 and (ns.FrEn("Rang ", "Rank ") .. rk .. " · ") or "") .. ns.N(hk, ns.FrEn("victoire honorable", "honorable kill"), ns.FrEn("victoires honorables", "honorable kills")),
         right = ns.PageOn and ns.PageOn("g:pvp") and GREY .. ns.FrEn("Classement PvP", "PvP ranking") .. " ›|r" or nil, onClick = ns.PageOn and ns.PageOn("g:pvp") and function() ns:ShowHub("g:pvp") end or nil }
     end
@@ -2341,7 +2341,7 @@ GUILD_TABS.me = function()
     if not rec.ms then rows[1] = { icon = "Interface\\Icons\\Ability_Warrior_BattleShout", title = "Spé principale (MS)", sub = ns.FrEn("Sert au butin et aux raids", "Used for loot and raids"), right = ns.FrEn("à choisir", "to choose"), color = { 1, 0.82, 0.3 }, go = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end } end
     if not (rec.note and rec.note ~= "") then rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_02", title = "Note pour la guilde", sub = ns.FrEn("Soixante caractères pour te présenter", "Sixty characters about you"), right = ns.FrEn("à écrire", "to write"), color = { 1, 0.82, 0.3 }, go = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end } end
     ns._Hero({ icon = ns.SpecIcon(rec) or classIcon(rec.class), over = ns._RecordShared() and ns.FrEn("Ce que ta guilde voit de toi", "What your guild sees of you") or ns.FrEn("Fiche pas partagée en ce moment", "Sheet not shared right now"), title = ns.ShortName(ns.GuildMe()), line = ns.RoleText(rec.role or "D"),
-      stats = { { rec.ilvl and string.format("%.1f", rec.ilvl) or "—", ns.FrEn("niveau d'objet", "item level") }, { nMine, ns.FrEn("personnages dans la guilde", "characters in the guild"), nil, ns.FrEn("personnage dans la guilde", "character in the guild") }, { os and ns.FrEn("Oui", "Yes") or ns.FrEn("Non", "No"), ns.FrEn("spé secondaire", "secondary spec") } },
+      stats = { { rec.ilvl and ns.Dec(string.format("%.1f", rec.ilvl)) or "—", ns.FrEn("niveau d'objet", "item level") }, { nMine, ns.FrEn("personnages dans la guilde", "characters in the guild"), nil, ns.FrEn("personnage dans la guilde", "character in the guild") }, { os and ns.FrEn("Oui", "Yes") or ns.FrEn("Non", "No"), ns.FrEn("spé secondaire", "secondary spec") } },
       head = ns.FrEn("À compléter", "To fill in"), rows = rows, none = ns.FrEn("Ta fiche est complète.", "Your profile is complete.") })
   end
   return list

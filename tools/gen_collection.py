@@ -202,6 +202,8 @@ def item_of(spell):
     its.sort(key=lambda i: (not (vend.get(i) or drops.get(i) or quests.get(i) or boxes.get(i) or objs.get(i)), i))
     return its
 q = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
+# Montures de la vallée d'Alterac : le jeu ne limite pas l'objet par race, mais seul un camp peut gagner cette réputation
+CAMP = {19029: "H", 19030: "A"}
 def line(key, fr, en, spell, items, extra=""):
     it = items[0] if items else 0
     sp = sparse.get(it, {})
@@ -209,7 +211,7 @@ def line(key, fr, en, spell, items, extra=""):
     for i in items:
         src = sources(i)
         if src: it, sp = i, sparse.get(i, {}); break
-    return '  [%s] = "%s|%s|%d|%d|%s|%s|%s|%s|%s|%s%s",' % (key, q(fr), q(en), spell, it, side(sp.get("AllowableRace_0", 0)) if sp else "",
+    return '  [%s] = "%s|%s|%d|%d|%s|%s|%s|%s|%s|%s%s",' % (key, q(fr), q(en), spell, it, CAMP.get(it) or (side(sp.get("AllowableRace_0", 0)) if sp else ""),
         sp.get("OverallQualityID", "") if sp else "", sp.get("BuyPrice", "0") if sp else "0",
         (sp.get("MinFactionID", "0") + "," + sp.get("MinReputation", "0")) if sp and int(sp.get("MinFactionID", 0)) else "",
         sp.get("RequiredLevel", "0") if sp else "0", ";".join(src), extra), bool(src), it

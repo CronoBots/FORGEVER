@@ -86,7 +86,7 @@ G.open(g); RunTimers()
 local hub = WFOHubFrame
 local function row(k) for _, d in ipairs(hub.list) do if d.key == k then return d end end end
 check("un clic droit ouvre ses étapes", hub.page == "pets" and hub.pageTitle._text == "Mes captures" and row("cap:" .. GAP) and row("capstep:1") and row("capstep:food"), hub.pageTitle._text)
-check("… cochées ou à faire", row("capstep:1").icon:find("Ready", 1, true) and row("capstep:3").icon:find("Waiting", 1, true) and row("capstep:3").onClick)
+check("… cochées ou à faire", row("capstep:1").icon:find("Ready", 1, true) and row("capstep:3").icon:find("Icons", 1, true) and row("capstep:3").onClick)
 local n = #pins; row("capstep:3").onClick(); check("… un clic y mène", #pins == n + 1)
 row("capstep:4").onClick(); check("… et les conseils sont à un clic", ns._PetsView.view == "guide")
 
