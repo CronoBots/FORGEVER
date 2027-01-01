@@ -130,9 +130,11 @@ local FIRST = {
   -- Un objet à utiliser quelque part avant la suite
   [4506] = { { 1448, 32.32, 66.56, has = 12565, say = { "D'abord : lâche le chaton près du puits de lune corrompu", "First: release the kitten near the corrupted moonwell" } },
     after = { "Ramène le chat à Winna", "Bring the cat back to Winna" } },
-  [5721] = { { 1423, 38.8, 91.2, has = 15209, say = { "D'abord : pose les reliques sur la place de Darrowshire", "First: place the relics in Darrowshire's town square" } } },
+  -- (QuestieDB dit 38.8, 91.2, en plein bois ; classic-db de cMaNGOS : le sort des reliques ne se lance que sur la place, ici)
+  [5721] = { { 1423, 33.61, 78.55, has = 15209, say = { "D'abord : pose les reliques sur la place de Darrowshire", "First: place the relics in Darrowshire's town square" } } },
   [772] = { { 1412, 46.8, 61.12, has = 4823 }, done = true },
-  [8149] = { { 1422, 52.1, 83.3, has = 19850 }, done = true },
+  [8315] = { { 1451, 47.57, 54.3, has = 20464 } },
+  [8149] = { { 1422, 52.16, 83.65, has = 19850 }, done = true },
   [8150] = { { 1440, 82.8, 79.1, has = 19851 }, done = true },
   [5862] = { { 1422, 50.79, 77.85, aura = 17961, say = { "D'abord : demande l'illusion à Myranda", "First: ask Myranda for the illusion" } }, done = true },
   [92646] = PORTAL, [93835] = PORTAL,
@@ -160,7 +162,7 @@ local FIRST = {
   -- Un lieu faux pour ta faction ou ta quête, ou un lieu par objectif que nous n'avions pas
   [84213] = DEMO,
   -- (les tubercules sont sous terre, dans le donjon : la caisse et le bâton de Cabestan d'abord, puis son entrée)
-  [1221] = { { 1413, 62.32, 37.61, need = 5880, lead = true }, { 1413, 62.34, 37.6, need = 6684, lead = true },
+  [1221] = { { 1413, 62.32, 37.61, need = 5880, lead = true }, { 1413, 62.34, 37.6, need = 6684, lead = true }, { 1413, 62.33, 37.62, need = 5897, lead = true },
     { 1413, 42.9, 90.2, say = { "Dans le Kraal : ouvre la caisse, puis utilise le bâton sur la bête", "In the Kraul: open the crate, then use the stick on the critter" } } },
   [1517] = { { 1411, 44.0, 76.2 }, done = true }, [1520] = { { 1412, 52.0, 80.4 }, done = true },
   [6001] = { { 1439, 43.5, 46.0 } }, [6002] = { { 1413, 42.0, 60.9 } },
@@ -176,7 +178,7 @@ local function myMap() return num(ask(C_Map and C_Map.GetBestMapForUnit, "player
 local auras = {}
 local function aura(id)
   if not (InCombatLockdown and InCombatLockdown()) then auras[id] = type(ask(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, id)) == "table" end
-  return auras[id]
+  return auras[id] ~= false -- (jamais lu : on ne renvoie personne en plein combat)
 end
 -- Un portail : à prendre tant que tu n'es ni passé par lui, ni déjà près de l'arrivée
 local function gated(q, st)
@@ -226,8 +228,9 @@ function ns.QuestStep(q, done)
         for i = 2, #st, 2 do
           local c, n, w
           if F and F.world then c, n, w = F.world(st[1], st[i] / 100, st[i + 1] / 100) end
-          local d = st.lead and -1e6 or c and c == mc and mn and math.sqrt((n - mn) ^ 2 + (w - mw) ^ 2) or 1e9
+          local d = c and c == mc and mn and math.sqrt((n - mn) ^ 2 + (w - mw) ^ 2) or 1e9
           if chosen[q] == st[1] .. ":" .. st[i] then d = d * 0.75 - 20 end
+          if st.lead then d = d - 1e10 end
           if not near or d < near then near, best = d, { map = st[1], x = st[i], y = st[i + 1], st = st } end
         end
       end
@@ -432,7 +435,7 @@ ns.ConfortWhen({ "questAreas", "questAreasTracked" }, function(on) if on then pc
 local had = {}
 ns.ConfortEvent({ "arrow", "questAreas" }, { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_REMOVED" }, function(event, a, b)
   if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
-    local q = event == "QUEST_ACCEPTED" and num(b) or num(a)
+    local q = num(b) or num(a) -- (QUEST_ACCEPTED donne la quête seule, ou sa ligne du journal puis la quête)
     if q then passed[q], chosen[q], had[q] = nil, nil, nil end
     return
   end

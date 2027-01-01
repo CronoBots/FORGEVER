@@ -121,6 +121,11 @@ do
   check("… assemblé, les objets partis : on n'y renvoie pas", step(97485) == nil)
   -- Le bol vide passe avant les réserves, même loin
   MAP, PX, PY = 1439, 0.52, 0.335; BAGS[12346] = 1; at(4763, 37.78, 44.03, "le puits de lune d'abord"); BAGS[12346] = 0; at(4763, 51.83, 33.5, "puis la réserve la plus proche")
+  -- L'endroit exact où l'objet s'utilise (foyers des sorts, classic-db de cMaNGOS) : jamais à plus de 25 m
+  for q, p in pairs({ [4506] = { 1448, 32.32, 66.56 }, [5721] = { 1423, 33.61, 78.55 }, [772] = { 1412, 46.8, 61.12 }, [8149] = { 1422, 52.16, 83.65 }, [8150] = { 1440, 82.8, 79.1 },
+    [8315] = { 1451, 47.57, 54.3 }, [4763] = { 1439, 37.78, 44.03 }, [6001] = { 1439, 43.5, 46.0 }, [6002] = { 1413, 42.0, 60.9 } }) do
+    local st = ns._QuestFirst[q][1]; check("lieu d'usage " .. q, st[1] == p[1] and math.abs(st[2] - p[2]) < 0.1 and math.abs(st[3] - p[3]) < 0.1, st[2] .. " " .. st[3])
+  end
   -- Livraisons : une étape même quand le jeu dit « à rendre »
   at(5862, 50.79, 77.85, "l'illusion de Myranda d'abord", true); AURA[17961] = true; check("illusion portée : Taelan", step(5862, true) == nil)
   BAGS[4823] = 1; at(772, 46.8, 61.12, "l'eau des voyants au feu tribal", true); BAGS[4823] = 0; check("bue : suis la vision", step(772, true) == nil)
@@ -133,10 +138,15 @@ do
   OBJ = { { finished = false, numRequired = 5, numFulfilled = 2 } }; MAP, PX, PY = 1448, 0.41, 0.52
   BAGS[12230] = 2; at(4293, 41.2, 50.0, "deux échantillons pour trois à trouver : encore"); BAGS[12230] = 3; check("trois : au laboratoire", step(4293) == nil)
   MAP, BAGS[12230] = 1458, 1; check("au laboratoire avec un échantillon : on reste", step(4293) == nil); BAGS[12230] = 0; check("vidé : on retourne en chercher", step(4293) ~= nil)
+  -- Reprise après abandon : tout recommence (le jeu n'envoie que le numéro de la quête)
+  for _, i in ipairs({ 278079, 278080, 278081, 278083 }) do BAGS[i] = 0 end
+  check("encens déjà fait : passé", step(97485) == nil); ns:SetConfort("questAreas", true); FireEvent("QUEST_ACCEPTED", 97485); check("quête reprise : les achats de nouveau", step(97485) ~= nil)
   -- Le portail, puis l'arrivée
   MAP, PX, PY = 2521, 0.6, 0.8; at(92646, 65.55, 50.33, "le portail d'abord"); PX, PY = 0.655, 0.503; check("au portail : la suite", step(92646) == nil); PX, PY = 0.7, 0.3; check("… et on n'y revient pas", step(92646) == nil)
   -- Tubercules de feuille-bleue : Cabestan, puis l'entrée du Kraal
-  MAP, PX, PY = 1413, 0.43, 0.9; at(1221, 62.32, 37.61, "la caisse d'abord"); BAGS[5880], BAGS[6684] = 1, 1; at(1221, 42.9, 90.2, "puis le Kraal de Tranchebauge")
+  MAP, PX, PY = 1413, 0.43, 0.9; local one = step(1221); check("à Cabestan d'abord", one and math.abs(one.x - 62.33) < 0.02, one and one.x)
+  local two, three = step(1221), step(1221); check("… sans hésiter entre la caisse et le bâton", one.x == two.x and two.x == three.x and one.text == three.text)
+  BAGS[5880], BAGS[6684] = 1, 1; at(1221, 62.33, 37.62, "le manuel compte aussi"); BAGS[5897] = 1; at(1221, 42.9, 90.2, "puis le Kraal de Tranchebauge")
   C_Item.GetItemCount, C_Item.GetItemNameByID, C_QuestLog.GetQuestObjectives, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_UnitAuras, UnitFactionGroup, ns._Fleche.me = unpack(keep, 1, 8)
   ns._Fleche.world = world
 end
