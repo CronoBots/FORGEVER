@@ -199,6 +199,15 @@ local function byGain(list)
   for i = #list, 151, -1 do list[i] = nil end
   return list
 end
+-- Les 150 meilleures de { { d, pct, extra }, … } : seules celles-là deviennent des lignes (à haut niveau, 2 500 pièces
+-- étaient préparées à chaque affichage pour n'en montrer que 150)
+local function bestRows(list)
+  for _, x in ipairs(list) do x.p = x.pct or -1e9 end
+  table.sort(list, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.d.id < b.d.id end)
+  local out = {}
+  for i = 1, math.min(#list, 150) do out[i] = row(list[i].d, list[i].pct, list[i].extra) end
+  return out
+end
 local LISTS = {}
 ns._PlanLists = LISTS -- (tests)
 function LISTS.up(slot)
@@ -206,10 +215,10 @@ function LISTS.up(slot)
   for _, x in ipairs(upgrades()) do
     -- (une arme à une main compte pour la main droite et la gauche : chacune son gain ; sans emplacement choisi, le premier)
     if not seen[x.d.id] and not (slot and x.key and (slot == 16 or slot == 17) and x.key ~= slot) and fits(x.d, slot) then
-      seen[x.d.id] = true; list[#list + 1] = row(x.d, x.pct)
+      seen[x.d.id] = true; list[#list + 1] = { d = x.d, pct = x.pct }
     end
   end
-  return byGain(list), "Rien de mieux avec ces filtres."
+  return bestRows(list), "Rien de mieux avec ces filtres."
 end
 function LISTS.wish(slot)
   local list, pvp = {}, {}
@@ -237,9 +246,9 @@ function LISTS.ah(slot)
   local list, seen = {}, {}
   for _, x in ipairs(ups or {}) do
     local d = x.d or ns.DBItem(x.id)
-    if d and not seen[d.id] and fits(d, slot) then seen[d.id] = true; list[#list + 1] = row(d, x.pct, x.price and (ns.MoneyText(x.price) .. " · ") or nil) end
+    if d and not seen[d.id] and fits(d, slot) then seen[d.id] = true; list[#list + 1] = { d = d, pct = x.pct, extra = x.price and (ns.MoneyText(x.price) .. " · ") or nil } end
   end
-  return byGain(list), busy and "Calcul en cours…" or not t and "Ouvre l'hôtel des ventes et lance une lecture : les améliorations en vente s'afficheront ici."
+  return bestRows(list), busy and "Calcul en cours…" or not t and "Ouvre l'hôtel des ventes et lance une lecture : les améliorations en vente s'afficheront ici."
     or "Aucune amélioration en vente avec ces filtres."
 end
 -- Pour ta spé, une autre de ta classe, ou celle d'une autre classe (22/12/2026, « j'aime pouvoir voir les autres classes et

@@ -1635,8 +1635,9 @@ end
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
 -- (seulement les objets du choix suivi, avant raid, raid ou JcJ ; all : tout ce que tu peux porter, butin de raid compris)
 function ns:BestInGame(n, key, all) return ns._CommonMeasure(all, ns._BestInGame, self, n, key, all) end
+local BEST_MAX = 200 -- pièces gardées par emplacement : la comparaison est faite une fois, chaque page en prend ce qu'il lui faut
 function ns:_BestInGame(n, key, all)
-  n = n or 3
+  n = math.min(n or 3, BEST_MAX)
   key = key or self:GetProfileKey()
   -- Cache par spé : l'avancement envoyé à la guilde se calcule pour la spé principale, le guide pour la spé active
   local cache, ck = self._bestInGame, key .. "#" .. n .. (all and "+" or "")
@@ -1645,6 +1646,16 @@ function ns:_BestInGame(n, key, all)
     cache = { gen = self.valGen, idx = idx }; self._bestInGame = cache
   end
   if cache[ck] then return cache[ck] end
+  if n < BEST_MAX then
+    local res = {}
+    for i, r in ipairs(self:_BestInGame(BEST_MAX, key, all)) do
+      local top = {}
+      for k = 1, math.min(n, #r.list) do top[k] = r.list[k] end
+      res[i] = { group = r.group, list = top, skipped = r.skipped }
+    end
+    cache[ck] = res
+    return res
+  end
   local e = self:Equipped()
   local worn = {}
   for _, l in pairs(e.links) do local id = ns.GetItemID(l); if id then worn[id] = true end end

@@ -76,6 +76,7 @@
 - **La bonne étape d'abord.** Un objet à trouver, à utiliser ou un portail à prendre avant le reste, que ton journal ne dit pas : la flèche t'y mène et te dit quoi faire. Une quarantaine de quêtes corrigées, dont « Sabres corrompus ». <!-- option: arrow -->
 - **Toutes les quêtes vérifiées.** Chaque objectif a été comparé à la dernière base de Forever. Près de 1 400 quêtes de plus savent où aller quand elles sont finies, surtout les répétables, et l'addon connaît plus de lieux au mont Hyjal. <!-- option: arrow -->
 - **Plus léger.** Les quêtes prennent bien moins de mémoire : l'addon ne lit plus que celles de ton journal.
+- **Plus fluide.** Changer une pièce d'équipement avec la fenêtre ouverte ne fait plus d'à-coup, et la page Équipement s'affiche deux fois plus vite.
 - **Plantes de Gangrebois.** La flèche attend que tu sois devant la plante avant de montrer la suivante, et connaît plus d'endroits. <!-- option: goals -->
 - **Des repères qui s'effacent.** Un repère posé par FORGEVER part quand tu arrives, quand l'objectif est fini ou quand tu suis autre chose. <!-- option: arrow -->
 - **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. Un clic sur le nom d'une quête la suit. <!-- option: questFaces -->

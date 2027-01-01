@@ -6316,6 +6316,7 @@ function ns:OpenSpecMenu(anchor, specOnly)
   m:Show()
 end
 
+function ns.HubPage() return hub and hub:IsShown() and hub.page or nil end -- (page affichée, nil si la fenêtre est fermée)
 function ns:RefreshHub(only)
   if not (hub and hub:IsShown()) then return end
   if only and hub.page ~= only then return end

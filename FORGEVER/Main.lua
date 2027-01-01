@@ -154,6 +154,7 @@ end
 
 local rereadId = 0 -- relecture différée de l'équipement : seule la dernière demandée compte
 local dirty, pending = {}, false
+local homeSeq = 0 -- accueil à refaire après un changement d'équipement : seul le dernier compte
 local function Flush()
   pending = false
   local d = dirty
@@ -196,7 +197,16 @@ local function Flush()
   if changed or d.bags then
     ns:RefreshUI()
     -- Page reconstruite tout de suite après une action du joueur ; butin ramassé ou combat : regroupé, et après le combat
-    if changed and not (InCombatLockdown and InCombatLockdown()) then ns:RefreshHub()
+    if d.equip and ns.HubPage and ns.HubPage() == "home" and not (InCombatLockdown and InCombatLockdown()) then
+      -- (l'accueil compare ta pièce à tout le jeu : préparé quelques objets par image, puis refait d'un coup, sans à-coup)
+      homeSeq = homeSeq + 1
+      local seq = homeSeq
+      ns:WarmCompare(function()
+        if seq ~= homeSeq then return end
+        pcall(ns.BestInGame, ns, 1)
+        C_Timer.After(0, function() if seq == homeSeq then ns:RefreshHub("home") end end)
+      end)
+    elseif changed and not (InCombatLockdown and InCombatLockdown()) then ns:RefreshHub()
     elseif changed or not ns.PageIgnoresBags() then
       ns:RefreshHubSoon()
       if d.iteminfo and ns.RefreshHubItems then ns:RefreshHubItems() end
