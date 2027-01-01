@@ -51,7 +51,9 @@ local chests = 0
 for m in pairs(ns.RARE_CHESTS) do for _, c in ipairs(ns.RareChests(m)) do chests = chests + #c.pts; if not c.name then bad = m end end end
 check("des centaines d'endroits à coffre, tous nommés", chests > 400 and not bad, chests)
 
--- Rien d'allumé au départ
+-- Rien d'allumé au départ, sauf le ciblage d'un rare tout près
+check("cibler un rare tout près : allumé au départ", ns:ConfortOn("rareFaces") == true and ns._RareOn() == true)
+ns:SetConfort("rareFaces", false); RunTimers()
 check("tout coupé au départ", not ns:ConfortOn("rareAlert") and not ns:ConfortOn("rareDots") and not ns:ConfortOn("rareChests") and ns._RareOn() == false and #ns._RareDots() == 0)
 local vis = ns.RareOf(462) or all[20]
 local zone = 1413
@@ -71,7 +73,7 @@ do
   ns.DistanceTo = function() return 20 end
   MockFrame.SetAttribute = function(s, k, v) local t = rawget(s, "_attr") or {}; s._attr = t; t[k] = v end
   MockFrame.GetAttribute = function(s, k) local t = rawget(s, "_attr"); return t and t[k] end
-  check("coupé au départ, rien à l'écran", ns:ConfortOn("rareFaces") == false and (F.box() == nil or not F.box()._shown))
+  check("coupé : rien à l'écran", ns:ConfortOn("rareFaces") == false and (F.box() == nil or not F.box()._shown))
   ns:SetConfort("questFaces", false); ns:SetConfort("rareFaces", true)
   check("allumé : l'addon regarde les rares", ns._RareOn() == true)
   FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); F.draw()

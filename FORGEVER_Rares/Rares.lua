@@ -19,7 +19,7 @@ ns.ConfortDefine("carte", "Rares et coffres", {
 -- QuetesCibles.lua : sans le module Quêtes, pas de réglage)
 if ns._QuestFaces then
   ns.ConfortDefine("carte", "Rares et coffres", {
-    { key = "rareFaces", label = "Cibler un rare tout près", desc = "Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = false,
+    { key = "rareFaces", label = "Cibler un rare tout près", desc = "Son portrait à gauche de l'écran, sous les cibles de tes quêtes, tant qu'il est près de toi. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = true, -- (« oui, pour tous », 01/01/2027)
       search = "rare cible cibler target portrait crâne proche nearby" },
   })
 end

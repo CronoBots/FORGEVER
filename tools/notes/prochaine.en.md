@@ -70,7 +70,7 @@
 - **The path goes around big trees and rocks.** It only knew the slopes: it now leads you past the giants of Felwood, no longer through them. <!-- option: arrowPath -->
 - **One path for the arrow and the dots.** The arrow follows exactly the line on the map, turns smoothly and no longer jumps from one way to another. <!-- option: arrow -->
 - **Underground too.** In Timbermaw Hold and the tunnels to Mount Hyjal, the arrow follows the real corridor. In any other cave, it leads you back the way you came in. <!-- option: arrow -->
-- **A nearby rare, in one click.** Its portrait shows under your quest targets. Click it to target it, with your mark over its head. Turn it on in Settings › Map. <!-- option: rareFaces -->
+- **A nearby rare, in one click.** Its portrait shows under your quest targets. Click it to target it, with your mark over its head. On for everyone, you can turn it off in Settings › Map. <!-- option: rareFaces -->
 - **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->
 - **An objective no longer looks like a quest to pick up.** On the map, a step of a quest in progress shows three dots, not a "!". <!-- option: questAreas -->
 - **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->

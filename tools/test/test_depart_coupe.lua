@@ -41,6 +41,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   tabIcons = true, -- (portrait et icône de classe dans le menu : demandés le 01/01/2027, se coupent)
   homeLife = true, homePet = true, -- (l'accueil seulement : maquette validée le 01/01/2027, se coupent)
   goals = true, goalsWish = true, goalsLog = true, goalsSound = true, goalsHeritage = true, goalsPets = true, -- (objectifs suivis comme des quêtes : demandés le 31/12/2026 ; à l'écran dès qu'on suit quelque chose — à la première connexion, cinq pièces de la liste de souhaits au plus sont suivies d'office, dit dans les notes)
+  rareFaces = true, -- (cibler un rare tout près : « oui, pour tous », 01/01/2027)
   questFaces = true, -- (visage des monstres de tes quêtes : « activé par défaut, seulement la zone en cours », demandé le 01/01/2027)
   cdNumbers = true, -- (décompte sur les recharges : allumé pour tous, accord du 01/01/2027, se coupe)
   arrowPathMini = true, -- (chemin sur la minicarte : demandé le 31/12/2026 ; rien tant que la flèche est coupée)
