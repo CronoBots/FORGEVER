@@ -382,3 +382,6 @@ function SettingsShown(ns)
   end)
   return table.concat(heads, " / "), keys
 end
+
+-- Une police du jeu
+CreateFont = CreateFont or function(name) local f = CreateFrame("Frame"); if name then _G[name] = f end return f end

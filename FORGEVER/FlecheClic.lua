@@ -71,6 +71,7 @@ local function click()
     return false
   end
   local done = ns.GoTo(map, x * 100, y * 100, label(map, x, y))
+  if done and ns.GoLabel then ns.GoLabel.hand = true end -- (posé par toi : il reste quand tu suis autre chose)
   if done and PlaySound and SOUNDKIT and SOUNDKIT.UI_MAP_WAYPOINT_CLICK_TO_PLACE then pcall(PlaySound, SOUNDKIT.UI_MAP_WAYPOINT_CLICK_TO_PLACE) end
   return done
 end

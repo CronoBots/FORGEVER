@@ -70,7 +70,9 @@
 - **Le chemin contourne les gros arbres et les rochers.** Il ne connaissait que les pentes : il te fait maintenant passer à côté des géants de Gangrebois, plus à travers. <!-- option: arrowPath -->
 - **La flèche et les points, un seul chemin.** La pointe suit exactement le tracé de la carte, tourne en douceur et ne saute plus d'un chemin à l'autre. <!-- option: arrow -->
 - **Sous terre aussi.** Dans le repaire des Grumegueules et les tunnels vers le mont Hyjal, la flèche suit le vrai couloir. Dans une autre grotte, elle te ramène par où tu es entré. <!-- option: arrow -->
-- **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. <!-- option: questFaces -->
+- **Pas de monstre déjà pris.** Un clic sur une cible ignore ceux qu'un autre joueur attaque déjà, et te le dit s'il n'y en a pas d'autre en vue. <!-- option: questFaces -->
+- **Des repères qui s'effacent.** Un repère posé par FORGEVER part quand tu arrives, quand l'objectif est fini ou quand tu suis autre chose. <!-- option: arrow -->
+- **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. Un clic sur le nom d'une quête la suit. <!-- option: questFaces -->
 - **La quête au bon endroit.** Le jeu montre parfois une quête dans la mauvaise zone (l'Ambre de sang de Gangrebois, au mont Hyjal). La flèche compare maintenant chaque quête à ses lieux connus et te mène là où elle se fait vraiment. <!-- option: arrow -->
 - **Le mont Hyjal et les Rives Claires ont leur vrai chemin.** La flèche ne coupe plus les montagnes : elle te fait entrer à Hyjal par les tunnels au sud du Berceau-de-l'Hiver, et dans les Rives Claires par leurs vraies routes. Le repaire des Grumegueules se traverse aussi. <!-- option: arrowPath -->
 - **Des passages plus discrets sur la carte.** Les icônes de passage entre deux zones sont plus petites. <!-- option: lmTransitions -->
@@ -79,7 +81,7 @@
 - **Enchantements, métier et réputation aussi.** Le bouton « Suivre à l'écran » de « Mes enchantements », le plan de métier que tu suis et la réputation que tu suis deviennent des objectifs, avec ce qu'il te reste à faire. Pour une pièce à faire fabriquer, le bloc te dit qui la sait. <!-- option: goals -->
 - **Des réglages mieux rangés.** Chaque aide est sous le bon titre, avec ses options juste dessous. Et ce qui ne se coupait pas a maintenant son interrupteur : les prix des infobulles, les sons, les boss dits au groupe, et chaque partie de ta fiche partagée avec la guilde.
 - **Plus d'aides dès le départ.** Un nouveau joueur commence avec neuf aides de plus, comme les temps de vol ou l'alerte avant la noyade. Tes réglages à toi ne changent pas.
-- **Un vrai décompte sur tes recharges.** Le temps qui reste s'écrit en grand sur tes sorts, potions et bijoux, à la place du voile noir qui tourne. Jaune sous 10 secondes, rouge sous 5. À allumer dans Réglages › Combat. <!-- option: cdNumbers -->
+- **Un vrai décompte sur tes recharges.** Le temps qui reste s'écrit en grand sur tes sorts, potions et bijoux, à la place du voile noir qui tourne. L'icône s'assombrit en attendant. Allumé pour tous, il se coupe dans Réglages › Combat. <!-- option: cdNumbers -->
 - **Ta progression à droite de la barre de vie.** Sur un monstre de ta quête, l'image et le « 2/8 » se placent maintenant à droite, après son niveau. Ta place à toi reste si tu l'avais choisie. <!-- option: questMarks -->
 - **Une sauvegarde plus légère.** Le détail des jets de butin de tes donjons prend bien moins de place, sans rien perdre.
 - **FORGEVER connaît ton camp et ta race.** Le donneur de quête, le marchand ou le donjon conseillé est toujours du tien, et une pièce que chaque camp obtient par une quête différente te montre la tienne.

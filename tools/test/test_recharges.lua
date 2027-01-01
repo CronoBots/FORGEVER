@@ -14,6 +14,7 @@ local function cooldown()
   function c:SetCountdownFont(v) c.font = v end
   function c:SetCountdownFormatter(v) c.formatter = v end
   function c:SetCountdownAbbrevThreshold(v) c.abbrev = v end
+  function c:CreateTexture() return { SetAllPoints = function() end, SetColorTexture = function() end, SetShown = function(t, v) t.on = v end } end
   return c
 end
 Enum = Enum or {}; Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
@@ -33,20 +34,40 @@ C_StringUtil.CreateNumericRuleFormatter = function()
   end
   return f
 end
+hooksecurefunc = function(a, b, c)
+  local t, n, f = _G, a, b; if type(a) == "table" then t, n, f = a, b, c end
+  local o = t[n]; t[n] = function(...) local r = o(...); f(...); return r end
+end
+local INFO = { isActive = false, duration = 0, isOnGCD = false }
+C_ActionBar = C_ActionBar or {}; C_ActionBar.GetActionCooldown = function() return INFO end
+function ActionButton_UpdateCooldown() end
+function CooldownFrame_Set() end
 CreateFont = function(name) local f = { SetFont = function() end, SetTextColor = function() end }; _G[name] = f return f end
 local CD, PET = cooldown(), cooldown()
-ActionButton1, PetActionButton3 = { cooldown = CD }, { cooldown = PET }
+ActionButton1, PetActionButton3 = { cooldown = CD, action = 1 }, { cooldown = PET }
 GameFontHighlight = GameFontHighlight or {}
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
-check("coupé au départ : rien n'est touché", not ns:ConfortOn("cdNumbers") and CD.hidden and CD.swipe and CD.font == "GameFontHighlight")
+check("allumé au départ", ns:ConfortOn("cdNumbers") == true); ns:SetConfort("cdNumbers", false); RunTimers()
+check("coupé : rien n'est touché", not ns:ConfortOn("cdNumbers") and CD.hidden and CD.swipe and CD.font == "GameFontHighlight")
 ns:SetConfort("cdNumbers", true); RunTimers()
 check("allumé : les chiffres, sans le voile", CD.hidden == false and CD.swipe == false and CD.edge == false and CD.font == "FORGEVERRechargeFont")
 check("… sur la barre du familier aussi", PET.hidden == false)
+check("petits boutons du familier : plus petit", PET.font == "FORGEVERRechargeFontPetite", PET.font)
+-- L'icône assombrie : un vrai temps de recharge, pas le temps d'attente commun ; en combat, la durée est secrète
+local function dark() ActionButton_UpdateCooldown(ActionButton1); local t = ns._CooldownNumbers.shade(CD); return t ~= nil and t.on == true end
+check("sort prêt : pas assombri", not dark())
+INFO = { isActive = true, duration = 120, isOnGCD = false }; check("il attend : assombri", dark())
+INFO = { isActive = true, duration = 1.5, isOnGCD = true }; check("temps d'attente commun : rien", not dark())
+issecretvalue = function(v) return v == "secret" end
+INFO = { isActive = true, duration = "secret", isOnGCD = true }; check("en combat, temps d'attente commun : rien", not dark())
+INFO = { isActive = true, duration = "secret", isOnGCD = false }; check("en combat, vraie recharge : assombri", dark())
+issecretvalue = nil
+CooldownFrame_Set(PET, 0, 10, 1); check("familier : assombri", ns._CooldownNumbers.shade(PET).on == true)
 check("le temps d'attente commun ne clignote pas", CD.least == 2000, CD.least)
 local f = CD.formatter
 check("le jeu reçoit nos règles", f ~= nil)
-for _, w in ipairs({ { 3.2, "|cffff40304|r" }, { 8.1, "|cffffd6339|r" }, { 42, "42" }, { 59.4, "60" }, { 95, "1:35" }, { 120, "2:00" }, { 119.3, "2:00" }, { 700, "12m" }, { 3600, "1h" }, { 5000, "2h" } }) do
+for _, w in ipairs({ { 3.2, "|cffff55444|r" }, { 8.1, "|cffffd24a9|r" }, { 42, "|cffffd24a42|r" }, { 59.4, "|cffffd24a60|r" }, { 95, "1:35" }, { 120, "2:00" }, { 119.3, "2:00" }, { 700, "12m" }, { 3600, "1h" }, { 5000, "2h" } }) do
   check(w[1] .. " s → " .. w[2], f and f:FormatNumber(w[1]) == w[2], f and f:FormatNumber(w[1]))
 end
 ns:SetConfort("cdNumbersVeil", true); RunTimers(); check("voile gardé si on le demande", CD.swipe == true and CD.hidden == false)
@@ -55,6 +76,7 @@ CD.hidden = true; FireEvent("CVAR_UPDATE", "countdownForCooldowns", "0"); RunTim
 -- Une recharge à nous (barre de bijoux)
 local MINE = cooldown(); ns.CooldownNumbers(MINE); check("barre de bijoux : même décompte", MINE.hidden == false)
 ns:SetConfort("cdNumbersVeil", false); ns:SetConfort("cdNumbers", false); RunTimers()
+check("coupé : plus rien d'assombri", ns._CooldownNumbers.shade(CD).on == false)
 check("coupé : tout est rendu comme avant", CD.hidden == true and CD.swipe and CD.edge and CD.font == "GameFontHighlight" and CD.least == 0 and CD.formatter == nil, CD.font)
 if fails > 0 then error(fails .. " échec(s)") end
 print("RECHARGES : OK")

@@ -8278,5 +8278,11 @@
 "%dh": "%dч",
 "%dm": "%dм",
 "Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Место указано игрой, FORGEVER не смог его проверить.",
-"en vue": "в поле зрения"
+"en vue": "в поле зрения",
+"À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène. Un clic sur le nom de la quête la suit.": "Слева на экране: лицо монстра, которого нужно убить или который несёт нужный предмет, и твой прогресс. Щелчок берёт его в цель и ставит твою метку. Правый щелчок: стрелка ведёт к нему. Щелчок по названию задания начинает его отслеживать.",
+"Clic : suivre cette quête": "Щелчок: отслеживать это задание",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "На панелях действий: сколько осталось до повторного применения заклинания, зелья или аксессуара, крупно, на затемнённом значке. Золотой — меньше минуты, красный — меньше 5 секунд. Заменяет тёмный круг.",
+"Ceux en vue sont déjà pris par un autre joueur.": "Те, что видны, уже заняты другим игроком.",
+"Déjà pris par un autre joueur : reclique pour le suivant.": "Уже занят другим игроком: щёлкните ещё раз, чтобы выбрать следующего.",
+"déjà pris": "занят"
 }

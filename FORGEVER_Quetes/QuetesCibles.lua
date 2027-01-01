@@ -13,7 +13,7 @@ local MAX_MACRO = 250 -- octets d'une macro (le jeu en lit 255)
 local KILL_ICON = "Interface\\Icons\\INV_Sword_04"
 
 ns.ConfortDefine("quetes", "Repères", {
-  { key = "questFaces", label = "Cibles de tes quêtes à l'écran", desc = "À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = true },
+  { key = "questFaces", label = "Cibles de tes quêtes à l'écran", desc = "À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène. Un clic sur le nom de la quête la suit.", def = true },
   { key = "questFacesHere", parent = "questFaces", label = "Cibles : seulement les quêtes de la zone où tu es", desc = "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.", def = true, search = "zone actuelle en cours ici current zone" },
   { key = "questFacesTracked", parent = "questFaces", label = "Cibles : seulement les quêtes suivies", desc = "Celles affichées à l'écran. Coupé : toutes les quêtes de ton journal.", def = true },
   { key = "questFacesItems", parent = "questFaces", label = "Aussi les monstres qui portent un objet de quête", desc = "Celui qui donne l'objet le plus souvent, ou celui qui est près de toi.", def = true },
@@ -68,14 +68,20 @@ local function hasLook(id)
 end
 
 -- Monstres vivants dont la barre de nom est à l'écran : [nom] = unité
+-- Un monstre déjà attaqué par un autre joueur (barre grise) ne donne ni butin ni expérience : il ne compte pas comme en vue.
+-- Second résultat : les noms dont tous ceux en vue sont pris. (01/01/2027, « ne pas cibler un monstre déjà attaqué ».) Le jeu
+-- interdit à un addon de viser un cadre de nom précis : on ne peut que choisir un autre nom, ou ne pas cibler du tout.
 local function seen()
-  local out = {}
+  local out, lost = {}, {}
   for _, plate in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
     local unit = plate.namePlateUnitToken or plate.unitToken
     local n = unit and str(ask(UnitName, unit))
-    if n and ask(UnitIsDead, unit) ~= true then out[n] = out[n] or unit end
+    if n and ask(UnitIsDead, unit) ~= true then
+      if ask(UnitIsTapDenied, unit) == true then lost[n] = true else out[n] = out[n] or unit end
+    end
   end
-  return out
+  for n in pairs(out) do lost[n] = nil end
+  return out, lost
 end
 
 -- La place la plus proche d'un objectif : { map, x, y }, distance
@@ -192,7 +198,8 @@ local function tracked(Q, q) return not Q.GetQuestWatchType or ask(Q.GetQuestWat
 local function targets(max)
   local Q, out = C_QuestLog, {}
   if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo and Q.GetQuestObjectives) then return out end
-  local map, near = num(ask(C_Map and C_Map.GetBestMapForUnit, "player")), seen()
+  local map, near = num(ask(C_Map and C_Map.GetBestMapForUnit, "player")), nil
+  local lost; near, lost = seen()
   local super = num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID))
   local only, items = ns:ConfortOn("questFacesTracked"), ns:ConfortOn("questFacesItems")
   local zone, here = zoneTest(map)
@@ -223,6 +230,17 @@ local function targets(max)
               table.remove(t.names, k); table.insert(t.names, 1, name)
               if t.ids and t.ids[name] then t.npc = t.ids[name] end
               break
+            end
+          end
+          -- Aucun de libre en vue, mais d'autres noms comptent aussi : les noms déjà pris passent en dernier
+          if not t.near then
+            local free, gone = {}, {}
+            for _, name in ipairs(t.names) do table.insert(lost[name] and gone or free, name) end
+            if gone[1] then
+              t.taken = true
+              for _, name in ipairs(gone) do free[#free + 1] = name end
+              t.names = free
+              if t.ids and t.ids[free[1]] then t.npc = t.ids[free[1]] end
             end
           end
           t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
@@ -379,9 +397,29 @@ local function card(i)
   c.dots = c:CreateTexture(nil, "OVERLAY"); c.dots:SetSize(17, 17); c.dots:SetPoint("CENTER", c.ring)
   c.title = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); c.title:SetPoint("LEFT", c.ring, "RIGHT", 5, 0); c.title:SetPoint("RIGHT", c, "RIGHT", -9, 0)
   c.title:SetJustifyH("LEFT"); if c.title.SetWordWrap then c.title:SetWordWrap(false) end
-  -- (le titre se saisit aussi pour déplacer)
-  c:EnableMouse(true); c:RegisterForDrag("LeftButton"); c:SetScript("OnDragStart", lift); c:SetScript("OnDragStop", drop)
-  c:SetScript("OnEnter", showGrip)
+  c.hover = c:CreateTexture(nil, "BACKGROUND", nil, 2); c.hover:SetPoint("TOPLEFT", 4, -4); c.hover:SetPoint("TOPRIGHT", -4, -4); c.hover:SetHeight(HEAD - 4)
+  c.hover:SetColorTexture(1, 0.82, 0, 0.14); c.hover:Hide()
+  -- Le titre : un clic suit la quête, comme son rond dans le journal (la flèche y mène) ; un second clic ne la suit plus
+  -- (01/01/2027, « cliquer sur une suit la quête ? »). Il se saisit aussi pour déplacer : ce geste-là ne compte pas comme un clic.
+  c:EnableMouse(true); c:RegisterForDrag("LeftButton"); c:SetScript("OnDragStop", drop)
+  c:SetScript("OnMouseDown", function() c.dragged = false end)
+  c:SetScript("OnDragStart", function() c.dragged = true; lift() end)
+  c:SetScript("OnMouseUp", function(_, mouse)
+    if mouse ~= "LeftButton" or c.dragged == true or not num(c.q) then return end
+    local S = C_SuperTrack
+    ask(S and S.SetSuperTrackedQuestID, num(ask(S and S.GetSuperTrackedQuestID)) == c.q and 0 or c.q)
+    GameTooltip:Hide()
+  end)
+  c:SetScript("OnEnter", function()
+    showGrip(); c.hover:Show()
+    GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(c.title:GetText() or "", 1, 0.82, 0, true)
+    if num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID)) == c.q then GameTooltip:AddLine(ns.FrEn("Clic : ne plus la suivre", "Click: stop following it"), 0.3, 1, 0.3)
+    else GameTooltip:AddLine(ns.FrEn("Clic : suivre cette quête", "Click: follow this quest"), 0.3, 1, 0.3) end
+    ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() c.hover:Hide(); GameTooltip:Hide() end)
   cards[i] = c
   return c
 end
@@ -420,12 +458,26 @@ local function build(i)
     if mouse ~= "LeftButton" or not (self.t and calm()) then return end
     local on, keep = ask(UnitIsDead, "target") ~= true and str(ask(UnitName, "target")), false
     for _, n in ipairs(self.t.names) do if on == n then keep = true end end
-    self:SetAttribute("macrotext1", macro(self.t.names, keep))
+    -- Seulement les noms dont un monstre libre est en vue, ou dont on ne voit aucun ; tous pris : le clic ne cible rien
+    local near, lost = seen()
+    local free = {}
+    for _, n in ipairs(self.t.names) do if near[n] then table.insert(free, 1, n) elseif not lost[n] then free[#free + 1] = n end end
+    self.none = not free[1]
+    self:SetAttribute("macrotext1", free[1] and macro(free, keep) or "")
   end)
   b:SetScript("PostClick", function(self, mouse)
     local t = self.t
+    if mouse == "LeftButton" and t then
+      if self.none == true then ns.Notice(ns.FrEn("Ceux en vue sont déjà pris par un autre joueur.", "The ones in sight are already taken by another player."))
+      elseif ask(UnitIsTapDenied, "target") == true then ns.Notice(ns.FrEn("Déjà pris par un autre joueur : reclique pour le suivant.", "Already taken by another player: click again for the next one.")) end
+      self.none = false
+      if calm() then self:SetAttribute("macrotext1", macro(t.names)) end -- (en combat, la macro reste comme elle est : toujours la complète)
+    end
     if mouse ~= "RightButton" or not (t and t.at) then return end
-    if ns.GoTo(t.at.map, t.at.x, t.at.y, t.names[1]) then ns.Notice(string.format(ns.FrEn("La flèche te mène à : %s", "The arrow leads you to: %s"), t.names[1])) end
+    if ns.GoTo(t.at.map, t.at.x, t.at.y, t.names[1]) then
+      if ns.GoLabel then ns.GoLabel.quest, ns.GoLabel.n = t.quest, t.n end -- (le repère part quand l'objectif est fini)
+      ns.Notice(string.format(ns.FrEn("La flèche te mène à : %s", "The arrow leads you to: %s"), t.names[1]))
+    end
   end)
   rows[i] = b
   return b
@@ -488,6 +540,7 @@ local function paintFar(b)
   local t = b.t
   if not t then return end
   if t.near then b.far:SetText(ns.FrEn("en vue", "in sight")); b.far:SetTextColor(0.3, 1, 0.35) return end
+  if t.taken then b.far:SetText(ns.FrEn("déjà pris", "taken")); b.far:SetTextColor(0.75, 0.6, 0.45) return end
   if t.at then local at, d = nearest(t.quest, t.spot, t.at.map); if at then t.at, t.far = at, d end end
   local d = t.at and t.far
   if not d or d >= 1e6 then b.far:SetText("") return end
@@ -521,7 +574,7 @@ local function layout()
     end
     local t = list[first]
     c:ClearAllPoints(); c:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y); c:SetHeight(HEAD + (i - first) * H + FOOT)
-    c.title:SetText(t.title); fit(c.title, W - 42)
+    c.q = q; c.title:SetText(t.title); fit(c.title, W - 42)
     if t.super then c.title:SetTextColor(1, 0.82, 0) else c.title:SetTextColor(0.85, 0.87, 0.92) end
     ns.GameArt(c.ring, t.super and "ui-questpoi-questnumber-supertracked" or "ui-questpoi-questnumber")
     ns.GameArt(c.dots, t.super and "quest-in-progress-icon-brown" or "quest-in-progress-icon-yellow")
@@ -581,7 +634,7 @@ function refresh()
   end)
 end
 ns.ConfortEvent("questFaces", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
-  "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }, function() refresh() end)
+  "UNIT_FACTION", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }, function() refresh() end)
 ns.ConfortEvent("questFaces", "PLAYER_REGEN_DISABLED", drop) -- (en combat, le jeu ne laisse plus le lâcher)
 ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesHere", "questFacesItems", "questFacesMax", "targetMark" }, function()
   _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")

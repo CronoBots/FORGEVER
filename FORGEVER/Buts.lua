@@ -410,7 +410,7 @@ end
 function G.remove(kind, id)
   local g, i = find(kind, id)
   if not i then return false end
-  if guided and guided.g == g then guided = nil end
+  if guided and guided.g == g then if G.guided() == g then ns.DropPin() end guided = nil end
   table.remove(store(), i)
   changed()
   return true
@@ -468,6 +468,7 @@ function G.go(g, quiet, auto, step)
     if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) end
     return false
   end
+  if ns.GoLabel then ns.GoLabel.goal = true end
   guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y }, chosen = step and stepKey(step) or nil }
   if not quiet then
     local inside = ask(IsInInstance)
@@ -547,7 +548,7 @@ function G.refresh()
     local o = G.steps(g)
     if o.done and not g.done then
       g.done = time and time() or 0
-      if guided and guided.g == g then guided = nil end
+      if guided and guided.g == g then if was == g then ns.DropPin() end guided = nil end
       sound()
     elseif not o.done and g.done then g.done = nil end -- (pièce vendue ou détruite : l'objectif reprend)
   end

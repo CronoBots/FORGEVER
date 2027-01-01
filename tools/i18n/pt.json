@@ -1451,7 +1451,7 @@
 "Clic : mettre l'équipement d'une autre spé": "Clique: equipar o equipamento de outra espec.",
 "Clic : mettre tout l'équipement rangé ici.": "Clique: equipar todo o equipamento guardado aqui.",
 "Clic : ne plus l'essayer": "Clique: parar de experimentar",
-"Clic : ne plus la suivre": "Clique: deixar de acompanhá-la",
+"Clic : ne plus la suivre": "Clique: deixar de seguir",
 "Clic : ne plus le viser": "Clique: deixar de mirar",
 "Clic : ne plus suivre cette réputation": "Clique: parar de acompanhar esta reputação",
 "Clic : noter chaque partie (durée, victoire, honneur, points de rang). Aussi dans Réglages": "Clique: registrar cada partida (duração, vitória, honra, pontos de posto). Também em Configurações",
@@ -8598,5 +8598,11 @@
 "%dh": "%dh",
 "%dm": "%dm",
 "Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Lugar dado pelo jogo, que o FORGEVER não pôde verificar.",
-"en vue": "à vista"
+"en vue": "à vista",
+"À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène. Un clic sur le nom de la quête la suit.": "À esquerda da tela: o rosto do monstro a matar, ou do que carrega o item pedido, e seu progresso. Um clique o seleciona e coloca sua marca. Clique direito: a seta leva você até lá. Clique no nome da missão para segui-la.",
+"Clic : suivre cette quête": "Clique: seguir esta missão",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "Nas suas barras de ação: o tempo que falta para usar de novo um feitiço, poção ou berloque, em grande, sobre o ícone escurecido. Dourado abaixo de um minuto, vermelho abaixo de 5 segundos. Substitui o véu preto que gira.",
+"Ceux en vue sont déjà pris par un autre joueur.": "Os que estão à vista já são de outro jogador.",
+"Déjà pris par un autre joueur : reclique pour le suivant.": "Já é de outro jogador: clique de novo para o próximo.",
+"déjà pris": "ocupado"
 }

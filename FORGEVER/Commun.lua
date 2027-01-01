@@ -172,6 +172,7 @@ function ns.GoTo(map, x, y, label, open, raw)
   if not (map and x and y) then return false end
   if not raw and ns.Stops and ns.Stops.catch(map, x, y, label) then return true end
   ns.GoLabel = { map = map, x = x, y = y, label = ns.isStr(label) and label ~= "" and label or ns.FrEn("Ton repère", "Your pin") } -- (nom sous la flèche)
+  pcall(function() ns.ConfortChar().pin = ns.GoLabel end)
   local done = false
   if C_Map and C_Map.SetUserWaypoint and UiMapPoint then
     done = pcall(function()
@@ -184,6 +185,66 @@ function ns.GoTo(map, x, y, label, open, raw)
     elseif C_Map and C_Map.OpenWorldMap then pcall(C_Map.OpenWorldMap, map) end
   end
   return done
+end
+-- Un repère posé par l'addon s'en va quand il a servi (01/01/2027, « les repères ne disparaissent pas quand terminé ? ») :
+-- tu y es, l'objectif est fini, ou tu suis autre chose. Un repère posé à la main sur la carte du jeu n'est jamais touché, ni
+-- un trajet à plusieurs arrêts.
+local function ourPin()
+  local g = ns.GoLabel
+  if not g or not (C_Map and C_Map.GetUserWaypoint) or ns.Stops and ns.Stops.count() >= 2 then return nil end
+  local ok, p = pcall(C_Map.GetUserWaypoint)
+  local at = ok and type(p) == "table" and p.position
+  if type(at) ~= "table" or not (ns.isNum(p.uiMapID) and ns.isNum(at.x) and ns.isNum(at.y)) then return nil end
+  return p.uiMapID == g.map and math.abs(at.x * 100 - g.x) < 0.3 and math.abs(at.y * 100 - g.y) < 0.3 and g or nil
+end
+function ns.DropPin(g)
+  local mine = ourPin()
+  if not mine or g and g ~= mine then return false end
+  ns.GoLabel = nil
+  pcall(function() ns.ConfortChar().pin = nil end)
+  return (pcall(C_Map.ClearUserWaypoint))
+end
+-- Arrivé (la flèche le dit d'abord quelques secondes). Un objectif suivi, lui, garde son repère tant que l'étape n'est pas faite.
+function ns.PinReached()
+  local g = ourPin()
+  if g and not g.goal and not g.quest then C_Timer.After(6, function() ns.DropPin(g) end) end
+end
+local function pinCheck()
+  local g = ourPin()
+  if not g then return end
+  -- (les monstres d'une quête : l'objectif fini, ou la quête rendue)
+  if g.quest then
+    local Q, over = C_QuestLog, false
+    pcall(function()
+      local l = Q.GetQuestObjectives(g.quest)
+      local o = type(l) == "table" and l[g.n]
+      over = Q.IsComplete(g.quest) == true or type(o) == "table" and o.finished == true or Q.IsOnQuest ~= nil and Q.IsOnQuest(g.quest) == false
+    end)
+    if over then ns.DropPin(g) return end
+  end
+  -- (tu suis autre chose : une quête, un corps… ; un lieu choisi par toi sur la carte reste, lui)
+  local S = C_SuperTrack
+  if g.hand or not (S and S.IsSuperTrackingUserWaypoint and S.IsSuperTrackingAnything) then return end
+  local ok, other = pcall(function() return S.IsSuperTrackingAnything() == true and S.IsSuperTrackingUserWaypoint() == false and not (S.IsSuperTrackingCorpse and S.IsSuperTrackingCorpse()) end)
+  if ok and other then ns.DropPin(g) end
+end
+ns._PinCheck = pinCheck -- (tests)
+do
+  local f, soon = CreateFrame("Frame"), false
+  for _, e in ipairs({ "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "PLAYER_ENTERING_WORLD" }) do pcall(f.RegisterEvent, f, e) end
+  f:SetScript("OnEvent", function(_, event)
+    -- (après un /reload, le jeu garde son repère : on se souvient que c'était le nôtre)
+    if event == "PLAYER_ENTERING_WORLD" and not ns.GoLabel then
+      local ok, c = pcall(ns.ConfortChar)
+      if ok and type(c) == "table" and type(c.pin) == "table" and ns.isNum(c.pin.map) and ns.isNum(c.pin.x) and ns.isNum(c.pin.y) then
+        ns.GoLabel = c.pin; c.pin.goal = nil
+        if not ourPin() then ns.GoLabel = nil end
+      end
+    end
+    if soon or not ns.GoLabel then return end
+    soon = true
+    C_Timer.After(0.5, function() soon = false; pinCheck() end)
+  end)
 end
 -- Source d'un objet pour une ligne étroite : la chance de butin ou l'état de réputation d'abord (c'était la fin, coupée),
 -- « Donjon : » et « Raid : » retirés (25/12/2026) ; le texte habituel reste dans la fiche

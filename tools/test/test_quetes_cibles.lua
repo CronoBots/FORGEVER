@@ -131,6 +131,46 @@ do
   table.remove(LOG, 2); INST, GetInstanceInfo = nil, info
   ONMAP, ns._QuestSpots = all, spots
 end
+-- Déjà attaqué par un autre joueur : ni « en vue », ni ciblé ; un libre du même nom, ou un autre nom qui compte, oui
+do
+  local plts, tap, note = plates, {}, nil
+  local notice = ns.Notice; ns.Notice = function(t) note = t end
+  UnitIsTapDenied = function(u) return tap[u] == true end
+  local function plate(u, name) UNITS[u] = name; plates[#plates + 1] = { namePlateUnitToken = u } end
+  local function row(q) for _, b in ipairs(F.rows()) do if b._shown and b.t.quest == q then return b end end end
+  plates = {}; plate("np1", "Guide Mort-bois"); tap.np1 = true; F.draw()
+  local b = row(8460)
+  check("pris : pas « en vue », et c'est écrit", b and not b.t.near and b.far._text == "déjà pris", b and b.far._text)
+  b:GetScript("PreClick")(b, "LeftButton"); check("tous pris : le clic ne cible rien", b:GetAttribute("macrotext1") == "", b:GetAttribute("macrotext1"))
+  b:GetScript("PostClick")(b, "LeftButton"); check("… et le dit, puis la macro revient", note and note:find("déjà pris") and b:GetAttribute("macrotext1"):find("Guide Mort-bois", 1, true))
+  plate("np2", "Guide Mort-bois"); F.draw(); check("un libre à côté : en vue", row(8460).t.near == "np2")
+  plates = {}; plate("np3", "Scorpide ouvrier"); tap.np3 = true; F.draw()
+  b = row(789); b:GetScript("PreClick")(b, "LeftButton")
+  local m = b:GetAttribute("macrotext1"); check("l'autre monstre qui porte l'objet est visé à la place", m:find("Scorpide guerrier", 1, true) and not m:find("Scorpide ouvrier", 1, true), m)
+  for _, u in ipairs({ "np1", "np2", "np3" }) do UNITS[u] = nil end
+  plates, UnitIsTapDenied, ns.Notice = plts, nil, notice; F.draw()
+end
+-- Le repère posé par un clic droit part quand l'objectif est fini
+do
+  local way; C_QuestLog.IsOnQuest = function() return true end
+  C_Map.SetUserWaypoint = function(p) way = p end; C_Map.GetUserWaypoint = function() return way end; C_Map.ClearUserWaypoint = function() way = nil end
+  UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, position = { x = x, y = y } } end }
+  ns.GoTo(1448, 50, 50, "Guide Mort-bois"); ns.GoLabel.quest, ns.GoLabel.n = 8460, 1
+  local o = OBJ[8460]; OBJ[8460] = { { type = "monster", text = "x", finished = false } }
+  ns._PinCheck(); check("objectif pas fini : le repère reste", way ~= nil)
+  OBJ[8460] = { { type = "monster", text = "x", finished = true } }
+  ns._PinCheck(); check("objectif fini : le repère s'en va", way == nil and ns.GoLabel == nil); OBJ[8460] = o
+  way = { uiMapID = 1448, position = { x = 0.2, y = 0.2 } }; check("un repère à toi n'est jamais retiré", ns.DropPin() == false and way ~= nil)
+  ns.GoTo(1448, 50, 50, "Lieu"); local S = C_SuperTrack
+  S.IsSuperTrackingAnything, S.IsSuperTrackingUserWaypoint = function() return true end, function() return true end
+  ns._PinCheck(); check("suivi : il reste", way ~= nil)
+  S.IsSuperTrackingUserWaypoint = function() return false end
+  ns._PinCheck(); check("tu suis autre chose : il s'en va", way == nil)
+  ns.GoTo(1448, 50, 50, "Lieu"); S.IsSuperTrackingUserWaypoint = function() return true end
+  ns.PinReached(); RunTimers(); check("arrivé : il s'en va", way == nil)
+  ns.GoTo(1448, 50, 50, "Objectif"); ns.GoLabel.goal = true; ns.PinReached(); RunTimers(); check("objectif suivi : il reste tant que l'étape n'est pas faite", way ~= nil); ns.DropPin()
+  S.IsSuperTrackingAnything, S.IsSuperTrackingUserWaypoint, C_Map.SetUserWaypoint, C_Map.GetUserWaypoint, C_Map.ClearUserWaypoint = nil, nil, nil, nil, nil
+end
 -- Une carte par quête : ses monstres à la suite, son titre une seule fois, la distance à droite (01/01/2027)
 do
   local log, o1, o2, dist = LOG, OBJ[789], OBJ[8460], ns.DistanceTo
@@ -141,6 +181,15 @@ do
   local both = 0; for _, b in ipairs(r) do if b._shown and b.t.quest == 8460 then both = both + 1 end end
   check("deux monstres d'une même quête : à la suite", both == 2 and r[1].t.quest == r[2].t.quest and r[3].t.quest ~= r[1].t.quest, both)
   local shown = 0; for _, k in ipairs(c) do if k._shown then shown = shown + 1 end end
+  -- Un clic sur le nom de la quête la suit, un second ne la suit plus ; un glissement ne compte pas
+  local k, set = c[1], C_SuperTrack.SetSuperTrackedQuestID
+  C_SuperTrack.SetSuperTrackedQuestID = function(q) SUPER = q ~= 0 and q or nil end
+  local was = SUPER; SUPER = nil
+  local function script(n, ...) return k:GetScript(n)(k, ...) end
+  script("OnMouseDown"); script("OnMouseUp", "LeftButton"); check("un clic sur la quête la suit", SUPER == k.q and SUPER ~= nil, SUPER)
+  script("OnMouseDown"); script("OnMouseUp", "LeftButton"); check("un second clic ne la suit plus", SUPER == nil, SUPER)
+  k.dragged = true; script("OnMouseUp", "LeftButton"); check("la déplacer ne la suit pas", SUPER == nil, SUPER)
+  SUPER, C_SuperTrack.SetSuperTrackedQuestID = was, set
   check("une carte par quête", shown == 2 and c[1].title._text ~= c[2].title._text, shown)
   OBJ[789], OBJ[8460], ns.DistanceTo = o1, o2, dist; F.draw()
 end

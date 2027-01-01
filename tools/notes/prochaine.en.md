@@ -70,7 +70,9 @@
 - **The path goes around big trees and rocks.** It only knew the slopes: it now leads you past the giants of Felwood, no longer through them. <!-- option: arrowPath -->
 - **One path for the arrow and the dots.** The arrow follows exactly the line on the map, turns smoothly and no longer jumps from one way to another. <!-- option: arrow -->
 - **Underground too.** In Timbermaw Hold and the tunnels to Mount Hyjal, the arrow follows the real corridor. In any other cave, it leads you back the way you came in. <!-- option: arrow -->
-- **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. <!-- option: questFaces -->
+- **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->
+- **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->
+- **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. Click a quest's name to follow it. <!-- option: questFaces -->
 - **Quests in the right place.** The game sometimes shows a quest in the wrong zone (Felwood's Blood Amber, in Mount Hyjal). The arrow now checks every quest against its known places and leads you where it is really done. <!-- option: arrow -->
 - **Mount Hyjal and the Riverglades have their real path.** The arrow no longer cuts through mountains: it takes you into Hyjal through the tunnels south of Winterspring, and into the Riverglades by their real roads. Timbermaw Hold can be crossed too. <!-- option: arrowPath -->
 - **Smaller crossings on the map.** The icons marking a way between two zones are smaller. <!-- option: lmTransitions -->
@@ -79,7 +81,7 @@
 - **Enchants, profession and reputation too.** The "Track on screen" button of "My enchants", the profession plan you follow and the reputation you follow become goals, with what is left to do. For a piece to have crafted, the block tells you who knows it. <!-- option: goals -->
 - **Better sorted settings.** Every feature sits under the right heading, with its options right below. And what could not be turned off now has its switch: tooltip prices, sounds, bosses told to the group, and each part of the sheet you share with your guild.
 - **More help from the start.** A new player begins with nine more helpers, such as flight times or the drowning alert. Your own settings don't change.
-- **A real countdown on your cooldowns.** The time left is written large on your spells, potions and trinkets, instead of the dark sweep. Yellow under 10 seconds, red under 5. Turn it on in Settings › Combat. <!-- option: cdNumbers -->
+- **A real countdown on your cooldowns.** The time left is written large on your spells, potions and trinkets, instead of the dark sweep. The icon darkens while you wait. On for everyone, you can turn it off in Settings › Combat. <!-- option: cdNumbers -->
 - **Your progress to the right of the health bar.** On a quest monster, the picture and the “2/8” now sit on the right, after its level. If you had picked a spot yourself, it stays. <!-- option: questMarks -->
 - **A lighter save file.** The loot roll details of your dungeons take much less room, and nothing is lost.
 - **FORGEVER knows your faction and your race.** The quest giver, vendor or dungeon it suggests is always on your side, and an item each faction gets from a different quest shows yours.

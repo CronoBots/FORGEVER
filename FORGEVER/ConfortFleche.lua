@@ -531,6 +531,7 @@ local function step(_, elapsed)
     arrivedAt = target.key
     if ns:ConfortOn("arrowSound") and PlaySound and SOUNDKIT and SOUNDKIT.MAP_PING then pcall(PlaySound, SOUNDKIT.MAP_PING) end
     if target.key:sub(1, 1) == "w" and ns.Stops and ns.Stops.arrived() then return end
+    if target.key:sub(1, 1) == "w" and ns.PinReached then ns.PinReached() end
   end
   -- Étape atteinte, ou trajet plus très jeune : on le refait
   if (here and not leg.last and t - leg.t > 3) or t - leg.t > 15 then refresh(true) end

@@ -8640,5 +8640,11 @@
 "%dh": "%dh",
 "%dm": "%dm",
 "Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Ort vom Spiel angegeben, von FORGEVER nicht überprüfbar.",
-"en vue": "in Sicht"
+"en vue": "in Sicht",
+"À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène. Un clic sur le nom de la quête la suit.": "Links auf dem Bildschirm: das Gesicht des Monsters, das du töten sollst oder das den gesuchten Gegenstand trägt, und dein Fortschritt. Ein Klick nimmt es ins Ziel und setzt dein Zeichen. Rechtsklick: Der Pfeil führt dich hin. Ein Klick auf den Namen der Quest verfolgt sie.",
+"Clic : suivre cette quête": "Klick: diese Quest verfolgen",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.": "Auf deinen Aktionsleisten: die Zeit, bis ein Zauber, Trank oder Schmuckstück wieder bereit ist, groß auf dem abgedunkelten Symbol. Gold unter einer Minute, rot unter 5 Sekunden. Ersetzt die dunkle Uhr.",
+"Ceux en vue sont déjà pris par un autre joueur.": "Die in Sicht gehören schon einem anderen Spieler.",
+"Déjà pris par un autre joueur : reclique pour le suivant.": "Gehört schon einem anderen Spieler: erneut klicken für den nächsten.",
+"déjà pris": "vergeben"
 }

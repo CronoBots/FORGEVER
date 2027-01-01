@@ -65,10 +65,10 @@ P("lowRank", function()
     { icon = serpentSting(), text = L("Morsure de serpent", "Serpent Sting"), right = soft(L("Rang 7 → 8", "Rank 7 → 8")) } },
     caption = L("« Remplacer » met le nouveau rang à la place, dans tes barres.", "\"Replace\" puts the new rank in its place, on your bars.") }
 end)
--- ConfortRecharges.lua, rules() : blanc, jaune sous 10 secondes, rouge sous 5
+-- ConfortRecharges.lua, rules() : blanc, doré sous une minute, rouge sous 5 secondes ; l'icône assombrie
 P("cdNumbers", function()
-  return { kind = "icons", icons = { { icon = I .. "INV_Potion_76", tr = "1:35" }, { icon = I .. "INV_Jewelry_Talisman_07", tr = "42" },
-    { icon = multiShot(), tr = "|cffffd6338|r" }, { icon = serpentSting(), tr = "|cffff40403|r" } },
+  return { kind = "icons", icons = { { icon = I .. "INV_Potion_76", tr = "1:35", dim = true }, { icon = I .. "INV_Jewelry_Talisman_07", tr = "|cffffd24a42|r", dim = true },
+    { icon = multiShot(), tr = "|cffffd24a8|r", dim = true }, { icon = serpentSting(), tr = "|cffff55443|r", dim = true } },
     caption = L("En jeu, les chiffres sont en grand, au milieu de l'icône.", "In game, the numbers are large, in the middle of the icon.") }
 end)
 -- ConfortBijoux.lua : deux boutons, tes bijoux portés ; au survol, ceux de tes sacs
