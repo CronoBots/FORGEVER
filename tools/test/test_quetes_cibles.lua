@@ -66,12 +66,14 @@ check("porteurs : plusieurs noms, tant que rien n'est ciblé", F.rows()[2]:GetAt
 check("le jeu ne connaît pas encore son allure : pas de modèle", rawget(b.model, "_creature") == nil)
 LOOK[7155] = true; F.draw()
 check("dès qu'il la connaît : son visage en 3D", b.model._creature == 7155 and b.model._shown, b.model._creature)
--- Le portrait du jeu dès qu'il donne le numéro d'allure, le logo de la quête, la barre d'avancée
+-- La 3D reste, même quand le jeu saurait faire un portrait plat ; le logo de la quête, la barre d'avancée
 do
   local asked
   MockFrame.GetDisplayInfo = function(s) return rawget(s, "_creature") == 7155 and 6811 or 0 end
   SetPortraitTextureFromCreatureDisplayID = function(_, id) asked = id end
-  F.draw(); check("portrait bien cadré du jeu", asked == 6811 and b.face._shown, asked)
+  F.draw(); check("toujours la 3D, jamais un portrait plat", asked == nil and b.model._shown and not b.face._shown, asked)
+  local zoom; b.model.SetPortraitZoom = function(_, z) zoom = z end
+  b.model:GetScript("OnModelLoaded")(b.model); check("modèle arrivé après coup : cadré sur la tête", zoom == 1, zoom)
   check("le logo de la quête, à côté de son nom", F.cards()[1].ring._shown == true)
   local large; b.bar.SetWidth = function(_, w) large = w end; F.draw()
   check("barre d'avancée : la moitié", b.bar._shown and large > 50 and math.abs(large * 2 - (250 - 16 - 32 - 9 - 66)) < 0.01, large)

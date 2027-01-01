@@ -451,7 +451,7 @@ local function card(i)
 end
 local function build(i)
   local b = CreateFrame("Button", "FORGEVERCibleQuete" .. i, box, "SecureActionButtonTemplate")
-  b.t, b.drawn, b.look = false, false, false
+  b.t, b.drawn = false, false
   b:SetSize(W - 8, H); b:Hide() -- (sa place : layout)
   b:SetFrameLevel(box:GetFrameLevel() + 5)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:SetAttribute("useOnKeyDown", false); b:SetAttribute("type1", "macro")
@@ -464,6 +464,8 @@ local function build(i)
   b.model = CreateFrame("PlayerModel", nil, b); b.model:SetAllPoints(b.face); b.model:Hide()
   if b.model.EnableMouse then b.model:EnableMouse(false) end
   if b.model.SetKeepModelOnHide then b.model:SetKeepModelOnHide(true) end
+  -- (le modèle peut arriver après coup : le gros plan sur la tête est redemandé à ce moment-là)
+  pcall(b.model.SetScript, b.model, "OnModelLoaded", function(m) if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 1) end end)
   -- Par-dessus le visage : le signe qui sera posé
   b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel(b:GetFrameLevel() + 3)
   b.mark = b.over:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(16, 16); b.mark:SetPoint("CENTER", b.face, "BOTTOMRIGHT", -3, 4)
@@ -510,17 +512,6 @@ local function build(i)
   return b
 end
 
--- Le portrait que le jeu lui fait (celui du cadre de la cible, toujours bien cadré) ; faux si le jeu n'en donne pas
-local function portrait(b)
-  local id = num(ask(b.model.GetDisplayInfo, b.model))
-  if not (id and id > 0 and SetPortraitTextureFromCreatureDisplayID) then return false end
-  if b.look ~= id then
-    if not pcall(SetPortraitTextureFromCreatureDisplayID, b.face, id) then return false end
-    b.look = id
-  end
-  b.face:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  return true
-end
 -- Un nom trop long rapetisse un peu, plutôt que d'être coupé
 local function fit(t, room)
   if not t.SetTextScale then return end
@@ -528,6 +519,7 @@ local function fit(t, room)
   local w = num(ask(t.GetUnboundedStringWidth, t))
   if w and w > room and w > 0 then t:SetTextScale(math.max(0.8, room / w)) end
 end
+-- (toujours la vraie 3D, demandée : un portrait plat l'avait remplacée le 01/01/2027, « plus de 3D sur la cible ? »)
 -- Le visage : son modèle en 3D dès que le jeu le connaît, sinon le portrait du monstre en vue, sinon une image
 local function paintFace(b, t)
   if t.npc and b.model.SetCreature and hasLook(t.npc) then
@@ -538,15 +530,9 @@ local function paintFace(b, t)
         if b.model.SetPortraitZoom then pcall(b.model.SetPortraitZoom, b.model, 1) end
       else b.drawn = false end
     end
-    if b.drawn then
-      -- (le modèle reste là, invisible : il donne le numéro du portrait, parfois une seconde plus tard)
-      local ok = portrait(b)
-      b.model:Show(); b.model:SetAlpha(ok and 0 or 1); b.face:SetShown(ok)
-      if not ok then waiting[t.npc] = waiting[t.npc] or 0 else waiting[t.npc] = nil end
-      return
-    end
+    if b.drawn then b.model:Show(); b.face:Hide(); return end
   end
-  b.drawn, b.look = false, false
+  b.drawn = false
   b.model:Hide(); b.face:Show()
   if t.near and SetPortraitTexture and pcall(SetPortraitTexture, b.face, t.near) then b.face:SetTexCoord(0, 1, 0, 1); return end
   b.face:SetTexture(t.item and ask(C_Item and C_Item.GetItemIconByID, t.item) or KILL_ICON); b.face:SetTexCoord(0.07, 0.93, 0.07, 0.93)
