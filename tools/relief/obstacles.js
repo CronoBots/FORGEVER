@@ -3,6 +3,7 @@
 // hauteur d'épaule, et ferme les passages qui le traversent. Rien n'est jamais ouvert : seulement des passages en moins.
 //
 // Usage : node tools/relief/obstacles.js calc <continent 0|1|2991> <sortie.json>     (un par continent, en même temps)
+//           (un quatrième mot : les seuls morceaux à corriger, séparés par des virgules ; completer.js donne la liste)
 //         node tools/relief/obstacles.js ecrire <sortie.json>…                       (corrige ReliefData.lua)
 //   Lancer « calc » sur une grille sortie de gen.js.
 // Les bâtiments (WMO) sont laissés de côté : leurs portes sont plus étroites qu'une case.
@@ -130,10 +131,10 @@ function current(c) {
   for (const m of src.slice(i, src.indexOf("\n  },", i)).matchAll(/\[(\d+)\] = "(.*)",/g)) out.set(+m[1], unpack(m[2]));
   return out;
 }
-module.exports = { open, tileIds, placed, walls, terrain, groundOf, current, GAME };
+module.exports = { open, tileIds, placed, walls, terrain, groundOf, current, pack, GAME };
 
 if (require.main === module && process.argv[2] === "calc") {
-  const c = +process.argv[3], g = open(GAME, "wowf"), tiles = tileIds(g, c), now = current(c), want = [...now.keys()], t0 = Date.now();
+  const c = +process.argv[3], g = open(GAME, "wowf"), tiles = tileIds(g, c), now = current(c), only = process.argv[5] && new Set(process.argv[5].split(",").map(Number)), want = [...now.keys()], t0 = Date.now();
   const land = terrain(g, tiles, want);
   const w = walls(g, placed(g, tiles, [...tiles.keys()]), groundOf(land));
   const without = grid(land).cells;
@@ -150,7 +151,7 @@ if (require.main === module && process.argv[2] === "calc") {
   };
   const cut = new Map(), cells = new Map();
   for (const [t, v] of now) v.forEach((x, i) => { if (x) cells.set(((t >> 6) * 32 + (i >> 5)) * 4096 + (t & 63) * 32 + (i & 31), x - 1); });
-  for (const [k, x] of cells) { const a = without.get(k), b = with_.get(k); let m = 0; for (let d = 0; d < 4; d++) if (x >> d & 1 && (crosses(k, d) || a && a.e >> d & 1 && !(b && b.e >> d & 1))) m |= 1 << d; if (m) cut.set(k, m); }
+  for (const [k, x] of cells) { const a = without.get(k), b = with_.get(k); let m = 0; for (let d = 0; d < 4; d++) if (x >> d & 1 && (crosses(k, d) || a && a.e >> d & 1 && !(b && b.e >> d & 1))) m |= 1 << d; if (m && (!only || only.has((k >> 17) * 64 + ((k & 4095) >> 5)))) cut.set(k, m); }
   // Un objet se contourne : un passage ne se ferme que si l'on rejoint l'autre côté en DETOUR pas au plus. Sinon (rampe, col,
   // case prise dans un tronc) il est rendu, d'abord parmi ceux qui frôlent un objet, puis parmi ceux qui traversent un gros
   // tronc. Aucun lieu n'est donc isolé, aucune case ne disparaît, et une case prise dans un tronc n'a qu'une sortie.

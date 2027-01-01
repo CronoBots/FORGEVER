@@ -175,7 +175,7 @@ local function pieces(near)
   local here = leg.map
   local out = { { c = c, zone = here, pts = firstWalk(leg, c, n, w) } }
   if near then return out end
-  local zoneT = ns._Fleche.zoneOf(target.map) or target.map
+  local zoneT = target.zone or ns._Fleche.zoneOf(target.map) or target.map
   local tc, tn, tw = world(target.map, target.x, target.y)
   for i, s in ipairs(not leg.last and plan or {}) do
     local nx = plan[i + 1]

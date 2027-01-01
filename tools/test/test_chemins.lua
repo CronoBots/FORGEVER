@@ -116,6 +116,28 @@ end
 -- … et un arbre n'isole jamais un lieu : la rampe du plateau de départ de Mulgore reste ouverte
 local up = walk(1412, { 47.5, 60 }, { 45.9, 84.3 })
 check("Mulgore : du village au plateau du sud", up and up < 1500, up)
+-- Le mont Hyjal (01/01/2027, capture : le chemin coupait les montagnes) : par les cinq tunnels de la gorge du Sombre murmure,
+-- au sud du Berceau-de-l'Hiver ; les trois bouches du repaire des Grumegueules ; les Rives Claires ; l'île de Zéphras
+do
+  check("la zone de Hyjal a son relief", C.cell(1, world(2482, 55, 82.8)[1], world(2482, 55, 82.8)[2], 2) ~= nil)
+  local function trip(m1, x1, y1, m2, x2, y2)
+    local p1, p2 = world(m1, x1, y1), world(m2, x2, y2)
+    local c, d, t = MAPS[m1][1], nil, nil
+    local from, goal = C.cell(c, p1[1], p1[2], 6), C.cell(c, p2[1], p2[2], 6)
+    C.start(function() local f = C.spread(c, goal, { [from] = true }); d = f[from] and C.metres(f[from]); t = d and C.follow(c, f, from, 5000) end); C.finish()
+    return d, t
+  end
+  local d, t = trip(1452, 58.7, 39.7, 2482, 55, 82.8)
+  check("Long-Guet → Contreforts souillés : à pied", d and d > 3500 and d < 5000, d)
+  local mouth, near = world(1452, 51.3, 84.1), 1e9
+  for _, k in ipairs(t or {}) do local n, w = C.pos(k); near = math.min(near, dist({ n, w }, mouth)) end
+  check("… par le tunnel du sud", near < 60, near)
+  d = trip(1452, 58.7, 39.7, 2482, 68.7, 46.8); check("… et jusqu'au Sommet d'Éternité, de l'autre côté du cratère", d and d > 6000, d)
+  d = trip(1452, 58.7, 39.7, 1448, 55, 19); check("Berceau-de-l'Hiver → Gangrebois, par le repaire des Grumegueules", d and d < 4500, d)
+  d = trip(1452, 58.7, 39.7, 1450, 50, 45); check("… et → Reflet-de-Lune", d and d < 5000, d)
+  d = trip(1433, 30, 50, 2548, 59.6, 45.1); check("Carmines → Rives Claires", d and d < 4500, d)
+  d = trip(2665, 65.8, 83.8, 2665, 57.7, 81); check("île de Zéphras : d'un quai à l'autre", d and d < 1500, d)
+end
 -- Passages (ponts, rampes) plus chers que la roue des distances : toujours pris (le plus cher de chaque continent)
 for c = 0, 1 do
   local best

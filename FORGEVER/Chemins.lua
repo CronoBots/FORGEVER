@@ -177,7 +177,7 @@ end
 
 -- Distances à pied depuis une case, de proche en proche. wanted : { [case] = true }, arrêt quand toutes sont atteintes ;
 -- extra : ce qu'on explore encore après la dernière (la flèche garde ainsi le chemin si tu t'écartes un peu).
--- Pas plus loin que trois fois la plus longue ligne droite : une case qu'on ne peut pas atteindre ne fait pas lire tout le
+-- Pas plus loin que quatre fois et demie la plus longue ligne droite (Hyjal : on y entre par un bout, on en fait le tour) : une case qu'on ne peut pas atteindre ne fait pas lire tout le
 -- continent. Rend { [case] = coût } et le nombre de cases voulues jamais atteintes. À appeler dans un calcul (start).
 local LIMIT = 60000 -- cases lues au plus
 local function spread(c, from, wanted, extra)
@@ -188,7 +188,7 @@ local function spread(c, from, wanted, extra)
     left = left + 1
     far = max(far, sqrt((floor(k / ROW) - fr) ^ 2 + (k % ROW - fc) ^ 2))
   end
-  local cap = far * 30 + 300 + (extra or 0)
+  local cap = far * 45 + 300 + (extra or 0)
   local dist = { [from] = 0 }
   local settled, ring = {}, {}
   local RN = l.ring

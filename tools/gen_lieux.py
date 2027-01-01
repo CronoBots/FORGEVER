@@ -203,6 +203,10 @@ def main():
     trans = re.findall(r"\{(\d+),([\d.]+),([\d.]+),(\d+)\}", read("Data/ZoneTransitions.lua"))
     edge = lambda v: num(min(max(float(v), 1.5), 98.5))  # (une icône posée sur le bord serait coupée)
     out += lines(["{%s,%s,%s,%s}" % (m, edge(x), edge(y), t) for m, x, y, t in trans])
+    # Zones de Forever (01/01/2027) : là où le relief du jeu installé fait passer d'une zone à l'autre (tools/relief), recoupé
+    # avec les guides : gorge du Sombre murmure → mont Hyjal ; Carmines (deux routes) et Terres ingrates → Rives Claires
+    out += lines(["{1452,51.3,84.1,2482}", "{2482,85.8,74,1452}", "{2548,15.7,69.2,1433}", "{1433,46.6,9.2,2548}", "{2548,25.3,72.8,1433}",
+                  "{1433,66.4,18.6,2548}", "{2548,31.6,30.7,1418}", "{1418,54.1,94.6,2548}"])
 
     out += ["  },", "  -- Livres de bibliothèque : { quête, objet, carte, x, y, titre français, titre anglais, où français, où anglais }", "  livres = {"]
     data = read("Data.lua")

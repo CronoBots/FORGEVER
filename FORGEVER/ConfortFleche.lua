@@ -51,6 +51,17 @@ local function zoneOf(id)
     id = num(i.parentMapID)
   end
 end
+-- Le mont Hyjal tient dans le rectangle de la carte de Gangrebois et du Berceau-de-l'Hiver : le jeu y place parfois une
+-- quête sous le nom de la mauvaise zone, et la flèche partait à travers les montagnes (01/01/2027). Son vrai contour,
+-- d'après le relief : par bandes de 133 m depuis le nord, première et dernière case où l'on marche (tools/relief).
+local HYJAL = { [84] = { 1188, 1249 }, [85] = { 1166, 1267 }, [86] = { 1160, 1267 }, [87] = { 1116, 1257 }, [88] = { 1096, 1252 }, [89] = { 1098, 1246 },
+  [90] = { 1100, 1231 }, [91] = { 1110, 1227 }, [92] = { 1116, 1259 }, [93] = { 1118, 1260 }, [94] = { 1126, 1246 }, [95] = { 1142, 1236 }, [96] = { 1162, 1210 } }
+local function trueZone(zone, c, n, w)
+  if c ~= 1 or zone == 2482 then return zone end
+  local CELL, TOP = 50 / 3, 32 * 1600 / 3
+  local b, k = HYJAL[math.floor((TOP - n) / CELL / 8)], (TOP - w) / CELL
+  return b and k >= b[1] and k <= b[2] + 1 and 2482 or zone
+end
 local function myZone() return zoneOf(num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))) end
 -- x, y de 0 à 1 → continent, nord, ouest
 local function world(map, x, y)
@@ -454,6 +465,8 @@ local function aim()
     local i = ask(C_Map and C_Map.GetMapInfoAtPosition, goal, target.x, target.y)
     goal = type(i) == "table" and zoneOf(num(i.mapID)) or nil
   end
+  goal = goal and trueZone(goal, tc, tn, tw)
+  target.zone = goal
   local direct = c == tc and far(n, w, tn, tw) or nil
   if ns:ConfortOn("arrowTravel") and not target.walk and map and goal and not (direct and direct < 400) then
     local ok, steps, secs = pcall(route, { c = c, n = n, w = w, map = map }, { c = tc, n = tn, w = tw, map = goal })
@@ -537,5 +550,5 @@ ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize", "arrowAlpha" 
 
 -- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
 function ns.ArrowTrip() return target, leg, plan end
-ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres, questPlace = questPlace,
+ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan, lost end, forget = function() points = nil end } -- (tests)

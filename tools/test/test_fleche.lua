@@ -137,6 +137,17 @@ local l, p = go(1413, 52, 30)
 check(names(p) == "passage" and l.text == "Vers The Barrens", "à pied : " .. names(p) .. " / " .. tostring(l.text))
 l, p = go(1449, 45, 50)
 check(#p == 5 and p[4].p.zones[1446] and p[5].p.zones[1449], "jusqu'à Un'Goro : " .. names(p))
+-- Mont Hyjal (01/01/2027) : du Berceau-de-l'Hiver, par la gorge du sud, même quand le jeu donne le lieu sur la carte de Gangrebois
+standAt(1452, 58.7, 39.7)
+l, p = go(2482, 55, 82.8)
+check(names(p) == "passage" and p[1].p.zones[2482] and l.text == "Vers Mount Hyjal", "Hyjal : " .. names(p) .. " / " .. tostring(l.text))
+l, p = go(1448, 77.8, 71.6)
+check(names(p) == "passage" and p[1].p.zones[2482], "Hyjal, donné sur la carte de Gangrebois : " .. names(p))
+l, p = go(1448, 55, 19)
+check(names(p) == "passage" and p[1].p.zones[1448], "Gangrebois reste Gangrebois : " .. names(p))
+standAt(1433, 30, 50); l, p = go(2548, 59.6, 45.1)
+check(names(p) == "passage" and p[1].p.zones[2548], "Rives Claires : " .. names(p))
+standAt(1454, 50, 50)
 -- Les deux vols appris : la flèche mène au maître de vol
 for _, v in ipairs(ns.LIEUX.vols) do if v[2] == 1454 or v[2] == 1413 then known.vols.known[v[1]] = true end end
 l, p = go(1413, 52, 30)
