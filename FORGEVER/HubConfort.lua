@@ -15,7 +15,7 @@ local TOP = LIST_TOP
 local AREA = BODY_H + TOP -- hauteur de la liste
 local TOPIC_H, HEAD_H, ROW_H, GAP = 60, 40, 48, 4 -- sujet, titre d'un groupe, réglage, espace sous un sujet
 local TEXT_X = 62 -- (bord gauche de tous les textes : l'interrupteur est devant son nom, pas à l'autre bout de la ligne)
-local state = { cat = false, off = 0, list = {}, focus = false, shut = true, all = {}, opts = {}, kids = {} } -- shut : aucun sujet ouvert, l'onglet montre ses sujets
+local state = { cat = false, off = 0, list = {}, focus = false, shut = true } -- shut : aucun sujet ouvert, l'onglet montre ses sujets
 ns._ConfortPage = state -- (tests)
 local draw
 
@@ -274,10 +274,17 @@ ns.ConfortDefine("general", "Allumer d'un clic", {
 ---------------------------------------------------------------------------
 -- Guilde
 ---------------------------------------------------------------------------
+-- (un partage coupé ou rallumé : la fiche repart tout de suite)
+local function resend() if ns.GuildBroadcastMe then pcall(ns.GuildBroadcastMe, ns, 1) end end
 ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
-  { key = "recordShare", opt = "recordShare", label = "Ta fiche", desc = "Équipement, métiers et talents de tes personnages, vus par les membres qui ont l'addon.",
+  { key = "recordShare", opt = "recordShare", label = "Ta fiche", desc = "Équipement, métiers, talents, disponibilités et accès aux raids de tes personnages, vus par les membres qui ont l'addon. Le reste se choisit dessous.",
     tip = "Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs." },
-  { key = "autoRecipes", opt = "autoRecipes", label = "Tes recettes", desc = "Lues quand tu ouvres ta fenêtre de métier, avec un rappel pour celles pas encore lues." },
+  { key = "shareRecipes", parent = "recordShare", def = true, changed = resend, label = "Tes recettes", desc = "Lues quand tu ouvres ta fenêtre de métier. Coupé : elles quittent la page Artisans de la guilde." },
+  { key = "shareWeek", parent = "recordShare", def = true, changed = resend, label = "Tes raids de la semaine et tes recharges", desc = "Les raids déjà faits, et quand ton arcanite ou ton étoffe lunaire sera prête." },
+  { key = "shareRuns", parent = "recordShare", def = true, changed = resend, label = "Tes records de donjon", desc = "Pour le classement de vitesse de la guilde." },
+  { key = "sharePvp", parent = "recordShare", def = true, changed = resend, label = "Ton PvP", desc = "Rang, victoires et points de la semaine, pour le classement de la guilde." },
+  { key = "shareAch", parent = "recordShare", def = true, changed = resend, label = "Tes points de hauts faits", desc = "Pour le classement de la guilde.",
+    hide = function() return ns.AchievementShare == nil end },
   { key = "mapShare", opt = "mapShare", label = "Ta position sur la carte", desc = "Ta place sur la carte de la guilde (en donjon : son entrée).",
     tip = "Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
   { key = "guildBankShare", opt = "guildBankShare", label = "La banque de guilde", desc = "Son contenu et son historique, quand tu ouvres la banque.",
@@ -287,6 +294,7 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
     tip = "Ce que lisent les autres membres te parvient dans tous les cas." },
 }, 10)
 ns.ConfortDefine("guilde", "Chez toi", {
+  { key = "recipesSay", label = "Rappel : tes recettes à partager", desc = "Un mot à l'écran, au plus une fois par jour, pour ouvrir les métiers que la guilde ne voit pas encore.", def = false },
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
   { key = "cdAlertGuilde", opt = "cdAlert", hide = function() return sideOn("perso") end, --[[ (déjà dans Rappels) ]] label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt.",
     more = { { key = "cdChoiceGuilde", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
@@ -375,7 +383,7 @@ local function orderMenu(anchor, guildMenu)
     orderMenu(anchor, guildMenu)
   end)
 end
-ns.ConfortDefine("menu", "Ordre du menu", {
+ns.ConfortDefine("general", "Bon fonctionnement", {
   { key = "cohabFirst", label = "Cohabitation proposée pour un nouvel addon", desc = "Quand tu ouvres FORGEVER pour la première fois après l'arrivée d'un addon qui fait pareil qu'une de tes aides, la page Cohabitation s'ouvre. Une seule fois par addon.", def = true },
   { key = "safeStop", label = "Une aide en panne s'arrête seule", desc = "Après cinq erreurs de suite, l'aide fautive s'arrête jusqu'au prochain rechargement ; tout le reste continue.", def = true,
     note = function()
@@ -386,6 +394,8 @@ ns.ConfortDefine("menu", "Ordre du menu", {
       return ns.FrEn("Arrêtée jusqu'au rechargement : ", "Stopped until reload: ") .. table.concat(names, ", ")
     end },
   { key = "findNear", label = "Recherche qui pardonne une faute de frappe", desc = "Quand rien ne correspond, la recherche propose ce qui s'écrit presque pareil.", def = true },
+})
+ns.ConfortDefine("menu", "Ordre du menu", {
   { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des onglets du haut", desc = "Clique un sujet pour le mettre en premier, juste après l'accueil.", run = function(self) orderMenu(self, false) end },
 }, 5).side = "perso"
 if onlyGuild then ns.ConfortDefine("menu", "Ordre du menu Guilde", {
@@ -507,7 +517,7 @@ local DISCOVER = {
   { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },
   { title = "Équipement et infobulles", keys = { "tooltip", "charSheet", "itemCounts" } },
   { title = "Dans l'infobulle d'un objet", keys = { "useQuest", "useProf", "useSpecial" } },
-  { title = "Rappels", keys = { "buffReminder", "trainerAlert", "petAlert" } },
+  { title = "Combat et ta classe", keys = { "buffReminder", "trainerAlert", "petAlert" } },
   { title = "Écran et carte", keys = { "infoBar", "mapLandmarks", "cameraZoom", "chatHistory" } },
 }
 ns.DISCOVER = DISCOVER
@@ -531,25 +541,6 @@ end
 local ALSO = { bg = "champ bataille jcj", pvp = "champ bataille jcj", jcj = "champ bataille", hv = "hotel ventes", ah = "hotel ventes",
   sac = "sacs", bag = "sacs", quete = "quetes", quest = "quetes", buff = "buffs rappel", donjon = "donjons", raid = "donjons raids" }
 ns._SearchAlso = ALSO
--- L'essentiel de chaque sujet (21/12/2026, « tout doit être facile à trouver et comprendre », choix « L'essentiel
--- d'abord ») : ce qu'un joueur cherche en premier ; le reste derrière « Plus de réglages ». Sujet absent : court, tout est
--- montré. Les réglages fins d'une aide allumée : derrière son bouton « Options ».
-local ESSENTIAL = {
-  general = { "module:perso", "module:guild", "lang", "accent", "setupGuide", "profile", "profileByClass" },
-  combat = { "buffReminder", "threatBar", "drainPreview", "executeKill", "breathAlert", "hideErrors", "classColors", "trinketBar" },
-  equip = { "bagArrows", "charSheet", "gearScore", "inspectGear", "setPrompt", "setBar", "durability" },
-  infobulles = { "tooltip", "tooltipBis", "itemCounts", "npcLoot", "bossDrops", "tipMouse" },
-  sacs = { "bagView", "bagIlvl", "bagGreyJunk", "bagsFull", "foodMenu" },
-  butin = { "farm", "quickLoot", "autoRepair", "sellJunk", "restock", "destroyWarn", "lootToast" },
-  metiers = { "disChain", "gatherMap", "cdAlert", "profLearnTab", "nodeGlow", "peche" },
-  quetes = { "autoAccept", "autoTurnIn", "questDropTip", "questMarks", "questReward", "questXP", "questItem" },
-  donjons = { "groupFinder", "dungeonWindow", "bossAlert", "rollMarks", "rollWindow", "prepWindow" },
-  carte = { "questAreas", "arrow", "flightTimes", "mapLandmarks", "mapFog", "mapZoneLevel" },
-  social = { "inviteOn", "duelOn", "autoSummon", "copyChat", "chatHistory" },
-}
-ns._ESSENTIAL = ESSENTIAL -- (tests)
-local MAIN = {}
-for cat, list in pairs(ESSENTIAL) do MAIN[cat] = {}; for _, k in ipairs(list) do MAIN[cat][k] = true end end
 -- L'aide dont dépend cette ligne, nil si elle se montre toujours (parties de l'addon, pages du menu : leur
 -- interrupteur est dans un autre sujet)
 local function owner(r)
@@ -559,39 +550,6 @@ local function owner(r)
     r = ns.ConfortRow(r.parent); top = r
   end
   return top
-end
--- Lignes d'un sujet sans recherche : l'essentiel, « Plus de réglages », puis le reste s'il est ouvert
-local function shortRows(cat, c)
-  local out, rest, on, n = {}, {}, 0, 0
-  local main, blocks = MAIN[cat], {} -- (blocks : une aide et ses options, rangées ensuite dans l'ordre d'ESSENTIAL)
-  wipe(state.kids)
-  local last = {}
-  for _, g in ipairs(ns.CONFORT_ROWS) do
-    if g.cat == c.key and (not g.side or sideOn(g.side)) then
-      for _, r in ipairs(g.rows) do
-        if not (r.hide and r.hide()) and unfolded(r) then
-          local o = owner(r)
-          if o then state.kids[o.key] = (state.kids[o.key] or 0) + 1 end
-          local root = o or r
-          local first = not main or main[root.key] or (root.parent or ""):find("^module:") ~= nil
-          if not first and not o then n = n + 1; if not r.kind and ns:Confort(r.key) == true then on = on + 1 end end
-          do -- (26/12/2026, « toutes les options d'une catégorie visibles sans devoir déplier » : plus de bouton « Options »)
-            local t = first and out or rest
-            -- (titres de groupe : inutiles devant quelques lignes choisies)
-            if (not main or not first) and last[t] ~= g.title then last[t] = g.title; t[#t + 1] = { header = g.title } end
-            if main and first then
-              local k = main[root.key] and root.key or root.parent
-              blocks[k] = blocks[k] or {}; table.insert(blocks[k], r)
-            else t[#t + 1] = r end
-          end
-        end
-      end
-    end
-  end
-  for _, k in ipairs(ESSENTIAL[cat] or {}) do for _, r in ipairs(blocks[k] or {}) do out[#out + 1] = r end end
-  -- (le reste du sujet : à la suite, sous ses titres de groupe ; plus de ligne « Plus de réglages » à ouvrir)
-  for _, x in ipairs(rest) do out[#out + 1] = x end
-  return out
 end
 -- Lignes d'un sujet (ou de tous, avec une recherche) ; per : nombre de réglages trouvés dans chaque sujet
 local function compute(cat, q)
@@ -633,7 +591,6 @@ local function compute(cat, q)
   return out, per
 end
 ns._ConfortRows = compute
-ns._SettingsShort = function(cat) for _, c in ipairs(ns.CONFORT_CATS) do if c.key == cat then return shortRows(cat, c) end end end -- (tests)
 -- Tous les réglages de ce côté de la fenêtre, sujet par sujet (recherche unique, Recherche.lua)
 function ns._EachSetting(fn)
   for _, c in ipairs(ns.CONFORT_CATS) do
@@ -836,7 +793,7 @@ local descLines = setmetatable({}, { __mode = "k" })
 local fill
 local function linesOf(v, x)
   local note = x.note and x.note() or ""
-  local sig = tostring(ns:Confort(x.key)) .. "|" .. note .. "|" .. (hub.query or "") .. "|" .. tostring(state.kids[x.key]) .. tostring(state.opts[x.key])
+  local sig = tostring(ns:Confort(x.key)) .. "|" .. note .. "|" .. (hub.query or "")
   local c = descLines[x]
   if c and c.sig == sig then return c.n end
   local probe = descRoom[v] or makeRow(v) -- (ligne cachée qui sert à mesurer)
@@ -902,13 +859,6 @@ fill = function(row, x, y, h)
   for i = #more, 1, -1 do
     n = n + 1
     right = right + place(row, n, more[i], right)
-  end
-  -- Réglages fins de cette aide : ouverts sur place, en dessous
-  local kids = false -- (26/12/2026 : les options d'une aide allumée sont montrées sous elle, sans bouton)
-  if kids then
-    n = n + 1
-    right = right + place(row, n, { kind = "action", key = "opts:" .. x.key, button = state.opts[x.key] and "Masquer les options" or string.format(ns.Tr("Options (%d)"), kids),
-      run = function() state.opts[x.key] = not state.opts[x.key] or nil; draw() end }, right)
   end
   local left = TEXT_X
   if x.icon then row.icon:SetTexture(x.icon); row.icon:Show(); left = TEXT_X + 40 end
@@ -985,7 +935,6 @@ draw = function()
   if not v or not v:IsShown() then return end
   local q = hub.query or ""
   local list, per = {}, {}
-  wipe(state.kids)
   if q ~= "" then list, per = compute(state.cat, q)
   else
     local cats = tabCats(tabOf(state.cat))
@@ -993,7 +942,7 @@ draw = function()
     for _, c in ipairs(cats) do
       local open = c.key == state.cat and not state.shut
       list[#list + 1] = { topic = c, open = open }
-      if open then for _, x in ipairs(c.key == "decouvrir" and (compute(c.key, "")) or shortRows(c.key, c)) do list[#list + 1] = x end end
+      if open then for _, x in ipairs((compute(c.key, ""))) do list[#list + 1] = x end end
     end
   end
   state.list = list
@@ -1069,7 +1018,7 @@ PAGE_FUNCS.settings = function()
   local cur
   for i = 1, #ns.CONFORT_TABS do for _, c in ipairs(tabCats(i)) do if not cur or c.key == state.cat then cur = c end end end
   if state.cat ~= cur.key then state.cat, state.off = cur.key, 0 end
-  hub.pageSub:SetText((hub.query or "") ~= "" and "Résultats dans tous les réglages." or "Clique sur un sujet pour l'ouvrir. L'interrupteur allume ou coupe une aide tout de suite.")
+  hub.pageSub:SetText((hub.query or "") ~= "" and "Résultats dans tous les réglages." or "Clique sur un sujet pour voir ses aides, puis allume ou coupe chacune d'elles.")
   if (hub.query or "") ~= state.q then state.q, state.off = hub.query or "", 0 end
   hub.settingsView = hub.settingsView or build()
   hub.kept = hub.settingsView
@@ -1087,10 +1036,6 @@ function ns:ShowSettings(what)
       if not cat and r.key == what then
         -- Option repliée sous une autre qui est coupée : c'est celle-ci qu'on montre
         while r.parent and not unfolded(r) and ns.ConfortRow(r.parent) do r = ns.ConfortRow(r.parent) end
-        -- (rangée dans les options d'une aide, ou sous « Plus de réglages » : ouvert)
-        local o = owner(r)
-        if o then state.opts[o.key] = true end
-        if MAIN[g.cat] and not MAIN[g.cat][(o or r).key] then state.all[g.cat] = true end
         cat, focus, guildSide = g.cat, r.key, g.side == "guild" or g.cat == "guilde"
       end
     end

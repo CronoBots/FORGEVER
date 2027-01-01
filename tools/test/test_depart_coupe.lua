@@ -20,7 +20,7 @@ local miss = {}
 for _, k in ipairs(ns.START_ON) do if not ns.ConfortRow(k) or ns:Confort(k) ~= true then miss[#miss + 1] = k end end
 check("les 16 aides conseillées : allumées d'office", #ns.START_ON == 16 and #miss == 0, table.concat(miss, " "))
 for _, k in ipairs({ "sellJunk", "autoRepair", "autoEquip", "autoAccept", "autoTurnIn", "inviteOn", "mapShare", "guildBankShare",
-    "autoRecipes", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
+    "recipesSay", "shareErrors", "bagView", "mmSquare", "infoBar", "threatBar", "moveWindows" }) do
   if START[k] or ns:Confort(k) == true then check("au choix du joueur : " .. k, false) end
 end
 local on = {}
@@ -55,6 +55,10 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   deLearn = true, -- (apprendre de ses désenchantements : silencieux, rien d'envoyé, rien de plus à l'écran ; accord du 24/12/2026)
   hubMotion = true, -- (allure de la grande fenêtre, demandée le 22/12/2026 : rien de plus à l'écran)
   mailIconSales = true, -- (tes ventes dans l'infobulle de la lettre du jeu : « on pour tout le monde », demandé le 29/12/2026)
+  -- (01/01/2027, réglages passés en revue : ce qui agissait déjà sans interrupteur, ou caché sous une autre aide. Rien de
+  -- neuf à l'écran : chacun peut maintenant se couper)
+  tipPrices = true, tipCraft = true, wishTip = true, wishAlert = true, markSigns = true, bossShare = true, instanceLimit = true,
+  petSound = true, bagsLowOnly = true, bagsAH = true, bagsUse = true,
   discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}
 for _, g in ipairs(ns.CONFORT_ROWS) do

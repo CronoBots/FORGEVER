@@ -78,6 +78,7 @@ ns.ConfortDefine("quetes", "Repères", {
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questReward", opt = "questReward", label = "Récompenses de quête qui t'améliorent", desc = "Une flèche sur chaque récompense qui t'améliore, aussi dans le journal ; le meilleur choix est annoncé, sinon le plus cher à revendre." },
+  { key = "questRewardSay", parent = "questReward", label = "Un mot à l'écran", desc = "Le meilleur choix, et la quête qui donne une amélioration. Coupé : les flèches seules.", def = true },
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = false, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = false, ofa = "questSellCoin", ofaDef = true },

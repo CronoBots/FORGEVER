@@ -12,6 +12,8 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
   { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, PvP, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achAlert", parent = "achievements", label = "Annonce à l'écran", desc = "Le bandeau du jeu en bas de l'écran quand tu obtiens un haut fait.", def = true },
+  { key = "achSound", parent = "achAlert", label = "Avec un son", desc = "Le son du jeu pour un haut fait.", def = true },
   { key = "achTab", parent = "achievements", label = "Onglet sur ta fiche de personnage", desc = "Sous « Statistiques », à droite de la fenêtre de ton personnage : tes hauts faits s'ouvrent dans cette fenêtre, comme dans le jeu d'origine.", def = true },
   { key = "achLinks", parent = "achievements", label = "Liens dans la discussion", desc = "Maj + clic sur un haut fait : son nom dans ta discussion. Ceux que les autres écrivent deviennent des liens : un clic montre ce qu'il demande et où tu en es.", def = true },
   { key = "achTrack", parent = "achievements", label = "Suivi à l'écran", desc = "Coche « Suivre » sur un haut fait à faire : où tu en es reste à l'écran, dans une petite fenêtre que tu peux déplacer. Jusqu'à 10.", def = true },
@@ -347,6 +349,7 @@ local function build()
 end
 function ns._AchievementNext()
   if alert and alert:IsShown() then return end
+  if not ns:ConfortOn("achAlert") then queue = {} return end
   local a = table.remove(queue, 1)
   if not a then return end
   alert = alert or build()
@@ -360,7 +363,7 @@ function ns._AchievementNext()
   if alert.glowA and alert.glow:GetTexture() then alert.glow:Show(); alert.glowA:Play() end
   if alert.shineA and alert.shine:GetTexture() then alert.shine:Show(); alert.shineA:Play() end
   -- (le son du jeu pour un haut fait obtenu)
-  if PlaySound then pcall(PlaySound, 12891, "Master") end
+  if PlaySound and ns:ConfortOn("achSound") then pcall(PlaySound, 12891, "Master") end
 end
 ns._AchievementAlert = function() return alert end -- (tests)
 
@@ -529,11 +532,12 @@ function ns:AchievementRanking(guildOnly)
   local own = {}
   local function bare(name) return (tostring(name):gsub("%-.*$", "")) end
   for name in pairs(mine) do own[bare(name)] = true end
+  for name in pairs(type(ns.db.chars) == "table" and ns.db.chars or {}) do own[bare(name)] = true end
   if me then own[bare(me)] = true end
   if not guildOnly then for name, v in pairs(type(ns.db.achSeen) == "table" and ns.db.achSeen or {}) do if by[name] or not own[bare(name)] then put(name, v.p, v.n, v.class) end end end
   local out = {}
   -- (tes autres personnages : dans la guilde, oui ; pas parmi les joueurs croisés)
-  for _, x in pairs(by) do if guildOnly and x.guild or not guildOnly and (not x.me or x.name == me) then out[#out + 1] = x end end
+  for _, x in pairs(by) do if (x.p > 0 or x.name == me) and (guildOnly and x.guild or not guildOnly and (not x.me or x.name == me)) then out[#out + 1] = x end end
   table.sort(out, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.name < b.name end)
   return out
 end

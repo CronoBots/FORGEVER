@@ -383,7 +383,7 @@ end
 local WEEKLY_WORDS = { "appel aux armes", "call to arms" }
 local function weeklyStore() local st = store(); if st then st.weekly = type(st.weekly) == "table" and st.weekly or {} end return st and st.weekly end
 function ns:BGWeekly()
-  if not (ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgWeekly")) then return nil end
+  if not (ns.ConfortOn and ns:ConfortOn("bgWeekly")) then return nil end
   local w = weeklyStore()
   if not w then return nil end
   local Q = C_QuestLog
@@ -415,7 +415,7 @@ end
 -- Reconnues dans ton journal par leur nom ; leur numéro est gardé une fois vues, pour savoir lesquelles sont faites.
 local FOH_WORDS = { "field of honor", "champ d'honneur", "champs d'honneur" }
 function ns:FieldOfHonor()
-  if not (ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgWeekly")) then return nil end
+  if not (ns.ConfortOn and ns:ConfortOn("bgWeekly")) then return nil end
   local st = store()
   if not st then return nil end
   st.foh = type(st.foh) == "table" and st.foh or {}
@@ -816,7 +816,7 @@ ns._BGLiveBar = function() return barFg end -- (tests)
 
 -- Honneur près du plafond (option « Honneur près du plafond ») : un avertissement à l'écran en passant les 90 %, de
 -- nouveau seulement après être redescendu en dessous
-local capWarned = false
+local capWarned, lastIn = false, nil -- (lastIn : le champ de bataille où tu étais au dernier coup d'œil)
 local function honorCapCheck()
   if not (ns.ConfortOn and ns:ConfortOn("honorCap")) then return end
   local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
@@ -839,9 +839,11 @@ f:SetScript("OnEvent", function(_, event)
     return
   end
   if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-    local was = cur
     look()
-    if cur and not was then weeklyNotice(true, cur.name) end
+    -- (le rappel en entrant marche aussi sans noter tes parties)
+    local inside, map, name = inBattleground()
+    if inside and map ~= lastIn then weeklyNotice(true, name) end
+    lastIn = inside and map or nil
   else
     if event == "UPDATE_BATTLEFIELD_STATUS" then readQueues() end
     if cur then over() end

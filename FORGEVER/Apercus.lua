@@ -384,6 +384,60 @@ P("tipOnePrice", function()
     { gold(L("Hôtel des ventes", "Auction house")) .. soft(ns.LANG == "en" and not ns.LANG2 and " · 12/31" or " · 31/12"), green("4" .. COIN_G .. " 30" .. COIN_S) .. soft(" ×13 : ") .. green("55" .. COIN_G .. " 94" .. COIN_S) } },
     caption = L("Le prix du jeu n'est plus répété au-dessus.", "The game's price is no longer repeated above.") }
 end)
+P("tipPrices", function()
+  return { kind = "tip", title = "|cff1eff00" .. L("Pierre de gardien", "Guardian Stone") .. "|r", lines = { HEAD,
+    { gold(L("Marchand", "Vendor")), "1" .. COIN_G .. soft(" ×13 : ") .. "13" .. COIN_G },
+    { gold(L("Hôtel des ventes", "Auction house")), green("4" .. COIN_G .. " 30" .. COIN_S) .. soft(" ×13 : ") .. green("55" .. COIN_G .. " 90" .. COIN_S) } } }
+end)
+P("tipCraft", function()
+  return { kind = "tip", title = UNCO .. L("Sac en étoffe runique", "Runecloth Bag") .. "|r", lines = { HEAD,
+    { gold(L("Coût de fabrication", "Crafting cost")), "3" .. COIN_G .. " 20" .. COIN_S },
+    { gold(L("Bénéfice à l'HV", "Auction house profit")), green("+1" .. COIN_G .. " 45" .. COIN_S) } } }
+end)
+P("wishTip", function()
+  local a = gameHelm()
+  return { kind = "tip", title = helm(), lines = { a, HEAD, gold(L("★ Dans ta liste de souhaits", "★ On your wishlist")) } }
+end)
+P("wishAlert", function()
+  return { kind = "msg", lines = { gold(L("Liste de souhaits", "Wishlist")), L("tu as obtenu", "you got"), helm() } }
+end)
+P("markSigns", function()
+  return { kind = "tip", title = WHITE_Q .. L("Poudre des arcanes", "Arcane Powder") .. "|r", lines = { HEAD, "|cff73d980" .. L("Marqué : à garder", "Marked: keep") .. "|r" },
+    caption = L("Sur son icône : un cadenas. Une pièce s'il est à vendre.", "On its icon: a padlock. A coin if it is to be sold.") }
+end)
+P("bossShare", function()
+  return { kind = "list", title = L("Tu arrives en route", "You join halfway"), rows = {
+    { icon = I .. "INV_Misc_Bone_HumanSkull_01", text = L("Premier boss", "First boss"), right = green(L("vaincu", "defeated")) },
+    { icon = I .. "INV_Misc_Bone_HumanSkull_01", text = L("Deuxième boss", "Second boss"), right = soft(L("à faire", "to do")) } },
+    caption = L("Dit par un membre du groupe qui a l'addon.", "Told by a group member who has the addon.") }
+end)
+P("instanceLimit", function()
+  return { kind = "msg", lines = { L("Stratholme : 5 entrées en une heure,", "Stratholme: 5 entries in an hour,"), L("le maximum permis par le jeu.", "the most the game allows."),
+    L("La suivante sera possible à 21:40.", "The next one will be possible at 21:40.") } }
+end)
+P("petSound", function()
+  return { kind = "list", rows = { { icon = I .. "Ability_Hunter_BeastCall", text = L("Une bête rare est près de toi", "A rare beast is near you"), right = soft(L("un son", "a sound")) } } }
+end)
+P("bgWeekly", function()
+  return { kind = "msg", lines = { L("Quête de la semaine", "Weekly quest"), L("prête à rendre", "ready to turn in") } }
+end)
+P("bagsLowOnly", function()
+  return { kind = "list", title = L("Proposé", "Suggested"), rows = {
+    { icon = I .. "INV_Misc_Bone_02", text = G(L("Objet gris", "Grey item")), right = "12" .. COIN_S },
+    { icon = I .. "INV_Fabric_Linen_01", text = L("Objet blanc", "White item"), right = "40" .. COIN_S } },
+    caption = L("Coupé : aussi les objets verts et bleus.", "Off: green and blue items too.") }
+end)
+P("bagsAH", function()
+  return { kind = "list", rows = { { icon = I .. "INV_Fabric_Linen_01", text = L("Étoffe runique", "Runecloth"), right = green("2" .. COIN_G .. " " .. L("à l'HV", "at the AH")) } },
+    caption = L("Gardé : il vaut plus que son prix au marchand.", "Kept: it is worth more than its vendor price.") }
+end)
+P("bagsUse", function()
+  return { kind = "list", rows = { { icon = I .. "INV_Scroll_03", text = L("Recette que tu peux apprendre", "Recipe you can learn"), right = green(L("Apprendre", "Learn")) } },
+    caption = L("Un clic, et la case est libre.", "One click, and the slot is free.") }
+end)
+P("roomAsk", function()
+  return { kind = "list", rows = { { text = L("Vendre ces 8 objets", "Sell these 8 items") }, { text = gold(L("Sûr ? Clique encore", "Sure? Click again")) } } }
+end)
 P("sellWhere", function()
   local a = gameHelm()
   return { kind = "tip", title = helm(), lines = { a, HEAD,

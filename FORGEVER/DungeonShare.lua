@@ -16,7 +16,9 @@ local token, tries, lastSay, looking = 0, 0, -99, false
 local pump
 
 local function here() return ns._DungeonState and ns._DungeonState.parent end
+-- (coupé : on ne demande ni ne dit rien ; Réglages › Donjons et raids)
 local function channel()
+  if not ns:ConfortOn("bossShare") then return nil end
   if not (IsInGroup and IsInGroup()) then return nil end
   if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
   return IsInRaid and IsInRaid() and "RAID" or "PARTY"
@@ -142,7 +144,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_JOINED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, e, prefix, text, _, sender)
   if e == "GROUP_JOINED" then if here() then ns.GroupBossAsk() end return end
-  if not (ns.isStr(prefix) and prefix == PREFIX) or not here() then return end
+  if not (ns.isStr(prefix) and prefix == PREFIX) or not here() or not ns:ConfortOn("bossShare") then return end
   if ns.isStr(text) and ns.isStr(sender) then pcall(receive, text, sender) end
 end)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end

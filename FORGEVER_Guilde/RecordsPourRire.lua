@@ -11,7 +11,7 @@ local KEY, CAP = "funRecords", 9999999
 local FrEn = ns.FrEn
 
 ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
-  { key = KEY, label = "Tes records pour rire",
+  { key = KEY, parent = "recordShare", label = "Tes records pour rire",
     desc = "Chutes, noyades, pierres de foyer, câlins… comptés par le jeu et comparés avec ta guilde, avec un titre pour le premier.", def = false },
 }, 10)
 

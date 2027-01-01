@@ -894,9 +894,7 @@ local function create()
   g.ic = g:CreateTexture(nil, "ARTWORK"); g.ic:SetAllPoints(); g.ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); g.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); g.ic:SetAlpha(0.75)
   g:SetScript("OnEnter", function(self) self.ic:SetAlpha(1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Réglages des sacs", 1, 0.82, 0); GameTooltip:Show() end)
   g:SetScript("OnLeave", function(self) self.ic:SetAlpha(0.75); GameTooltip:Hide() end)
-  -- (22/12/2026, « je ne trouve pas le réglage des marques » : les options du sac déjà dépliées)
   g:SetScript("OnClick", function()
-    if ns._ConfortPage and on() then ns._ConfortPage.opts.bagView = true end
     if ns.ShowSettings then ns:ShowSettings("sacs") end
   end)
   win.gear = g

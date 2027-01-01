@@ -8,7 +8,8 @@ local KEY, LEAD, EVERY = "guildEventRemind", 15 * 60, 20
 
 ns.ConfortDefine("guilde", "Chez toi", {
   { key = KEY, label = "Rappel avant une sortie",
-    desc = "Un mot à l'écran et un son, un quart d'heure avant une sortie de guilde où tu es inscrit (présent ou peut-être).", def = false },
+    desc = "Un mot à l'écran, un quart d'heure avant une sortie de guilde où tu es inscrit (présent ou peut-être).", def = false },
+  { key = "guildEventSound", parent = KEY, label = "Avec un son", desc = "Joué en même temps que le rappel.", def = true },
 }, 20)
 
 -- Sorties déjà rappelées à ce personnage : { [sortie] = son heure }
@@ -53,7 +54,7 @@ local function check()
     seen[x.e.id] = x.e.date
     ns.Notice(text(x))
   end
-  if #list > 0 and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+  if #list > 0 and ns:ConfortOn("guildEventSound") and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
   return #list
 end
 

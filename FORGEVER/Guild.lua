@@ -943,6 +943,30 @@ function ns.ParseLook(s)
   end
   return any and out or nil
 end
+-- Tenue lue trop tôt (01/01/2027 : un membre sans vêtements, sa fiche ne donnait que son casque) : des pièces visibles
+-- portées, combien n'ont pas d'apparence. Collier, anneaux, bijoux et tabard ne comptent pas.
+local SEEN = { 1, 3, 5, 6, 7, 8, 9, 10, 15, 16 }
+function ns.LookGaps(look, gear)
+  local n, gaps = 0, 0
+  for _, s in ipairs(SEEN) do
+    local g = gear and gear[s]
+    if g and (g.id or 0) > 0 then n = n + 1; if not (look and look[s]) then gaps = gaps + 1 end end
+  end
+  return gaps, n
+end
+-- Apparence d'une fiche, sauf si elle est à moitié vide : son équipement la remplace
+function ns.RecordLook(rec)
+  local look = ns.ParseLook(rec.look)
+  if not look then return nil end
+  local gaps, n = ns.LookGaps(look, ns.ParseGear(rec.gear))
+  if n >= 3 and gaps * 2 > n then return nil end
+  return look
+end
+local function wornGear()
+  local t = {}
+  for _, s in ipairs(SEEN) do local ok, id = pcall(GetInventoryItemID, "player", s); if ok and ns.isNum(id) then t[s] = { id = id } end end
+  return t
+end
 local function wornLooks()
   ns.db.wornLook = ns.db.wornLook or {}
   return ns.db.wornLook
@@ -972,8 +996,12 @@ function ns:ReadWornLook()
     waited = waited + (el or 0)
     local ok, list = pcall(lookActor.GetItemTransmogInfoList, lookActor)
     local s = ok and lookString(list)
-    if not (s or waited > 3) then return end
+    -- (le personnage s'habille pièce par pièce : on attend la dernière, trois secondes au plus)
+    local gaps, n = 0, 0
+    if s then gaps, n = ns.LookGaps(ns.ParseLook(s), wornGear()) end
+    if not (s and gaps == 0 or waited > 3) then return end
     sc:SetScript("OnUpdate", nil); sc:Hide()
+    if n >= 3 and gaps * 2 > n then s = nil end -- (à moitié vide : la lecture précédente reste)
     if not s or wornLooks()[ns.charKey or "?"] == s then return end
     wornLooks()[ns.charKey or "?"] = s
     -- Fiche mise à jour et renvoyée (après le combat) ; vitrine ouverte redessinée
@@ -1267,7 +1295,7 @@ end
 local NO_RECIPES = { ["Herboristerie"] = true, ["Dépeçage"] = true, ["Minage"] = false, ["Pêche"] = true, ["Secourisme"] = true, ["Cuisine"] = true,
   ["Crochetage"] = true }
 function ns:RecipeReminder()
-  if self.opts and self.opts.autoRecipes == false then return end
+  if not (ns:ConfortOn("recipesSay") and ns.ShareOn("shareRecipes")) then return end
   local rec = self:MyChars()[me()]
   if not rec then return end
   self.db.recipeHint = self.db.recipeHint or {}
@@ -1284,7 +1312,6 @@ end
 
 -- Ancien nom (/wfo recettes) : plus aucune ouverture automatique, seulement le rappel des métiers à ouvrir
 function ns:AutoScanRecipes(force)
-  if self.opts and self.opts.autoRecipes == false then return end
   if force and self.db then self.db.recipeHint = nil end
   pcall(self.RecipeReminder, self)
 end
@@ -1711,6 +1738,21 @@ local pendingAlts      -- quelqu'un vient d'arriver : toutes les fiches reparten
 -- Réglage « Partager ta fiche avec la guilde »
 local function recordShared() return not (ns.opts and ns.opts.recordShare == false) end
 ns._RecordShared = recordShared
+-- Les parties de ta fiche, chacune à ton choix (01/01/2027, Réglages › Guilde) : une partie coupée part vide, et les
+-- autres l'oublient. Chez toi rien ne change : tes propres pages gardent tout.
+function ns.ShareOn(key) return recordShared() and (not ns.ConfortRow or not ns.ConfortRow(key) or ns:Confort(key) ~= false) end
+local PARTS = { shareRecipes = { "recipes" }, shareWeek = { "saves", "cdStr" }, shareRuns = { "runs" }, sharePvp = { "pvp", "pvpw" }, shareAch = { "ach" } }
+local function sendable(rec)
+  local out = rec
+  for key, fields in pairs(PARTS) do
+    if not ns.ShareOn(key) then
+      if out == rec then out = {}; for k, v in pairs(rec) do out[k] = v end end
+      for _, f in ipairs(fields) do out[f] = nil end
+    end
+  end
+  return out
+end
+ns._ShareSendable = sendable -- (tests)
 -- Retrait à envoyer (partage coupé) : au début de la session, quand le réglage change, quand quelqu'un arrive ;
 -- pas à chaque changement d'équipement
 local retractDue = true
@@ -1758,6 +1800,7 @@ function ns:GuildBroadcastMe(delay, full)
     sharedAtLastSend = recordShared()
     for name, rec in pairs(self:MyChars()) do
       if recordShared() and rec.guild == g and (name == me() or roster[name]) then
+        local rec = sendable(rec) -- (ce que tu as choisi de montrer)
         local body, rk = encodeRecord(name, rec, main ~= name and main or nil), g .. "^" .. name
         if every or name == me() or sentRec[rk] ~= body then
           sentRec[rk] = body
@@ -2343,7 +2386,7 @@ local function handle(sender, kind, payload)
       if n > 24 then break end
       local name, prof = key:match("^(.-)=(.+)$")
       local rec = name and ns:MyChars()[name]
-      local list = rec and recordShared() and rec.guild == g and rec.recipes and rec.recipes[prof]
+      local list = rec and ns.ShareOn("shareRecipes") and rec.guild == g and rec.recipes and rec.recipes[prof]
       if name and not rec then
         -- Liste d'un membre hors ligne dont on a transmis la fiche
         local m, r = d.members[name], ns:GuildRoster()[name]

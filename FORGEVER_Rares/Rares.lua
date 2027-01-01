@@ -128,8 +128,11 @@ local function span(s)
 end
 function ns.RareRespawnText(r)
   if not r.back then return nil end
-  if span(r.back[1]) == span(r.back[2]) then return span(r.back[1]) end
-  return span(r.back[1]) .. ns.FrEn(" à ", " to ") .. span(r.back[2])
+  local a, b = span(r.back[1]), span(r.back[2])
+  if a == b then return a end
+  -- (même unité des deux côtés : « 32 à 48 h », plus « 32 h à 2 j »)
+  if r.back[1] >= 5400 and r.back[1] < 172800 and r.back[2] <= 259200 then return string.format(ns.FrEn("%d à %d h", "%d to %d h"), math.floor(r.back[1] / 3600 + 0.5), math.floor(r.back[2] / 3600 + 0.5)) end
+  return a .. ns.FrEn(" à ", " to ") .. b
 end
 function ns.RareSeenText(s)
   local ago = clock() - s.t

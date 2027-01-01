@@ -1770,7 +1770,7 @@ local function itemDetail(d)
   local slots = slotsOf(loc)
   local info = { icon = d.icon or itemIcon(id, link), name = name, q = q, tags = {}, lines = {} }
   local kind = {}
-  local where = loc and (WEAPON_LOC_NAMES[loc] or (slots and ns.SLOT_NAMES[slots[1]]))
+  local where = loc and (WEAPON_LOC_NAMES[loc] or (slots and (loc == "INVTYPE_FINGER" and ns.FrEn("Anneau", "Ring") or loc == "INVTYPE_TRINKET" and ns.FrEn("Bijou", "Trinket") or ns.SLOT_NAMES[slots[1]])))
   if where then kind[#kind + 1] = where end
   if db and db.ilvl and db.ilvl > 0 then kind[#kind + 1] = "iLvl " .. db.ilvl end
   if db and db.req and db.req > 1 then kind[#kind + 1] = "niveau " .. db.req end
@@ -5403,7 +5403,7 @@ local function showRows(list, emptyText)
   local GAP = 24
   local w1 = two and math.floor((width - GAP) * 0.54) or width
   if two then ns._Well(hub.scroll, w1 + 14, 6, 0, -5) end
-  local y1, y2 = 0, 0
+  local y1, y2 = list[1] and not list[1].header and not list[1].cell and not two and 8 or 0, 0 -- (sans titre : la première ligne respire sous le texte de la page)
   hub.selData = false
   local L = { two = two, w1 = w1, gap = GAP, y = {}, h = {}, row = {}, x = {}, w = {} }
   local at = 0 -- (cartes déjà posées sur la rangée en cours : HubScenes.lua)

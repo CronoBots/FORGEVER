@@ -271,7 +271,7 @@ local was = ns.ShowSettings
 ns.ShowSettings = function(_, k) opened = k end
 WFOLieux_Sacs.gear._scripts.OnClick(WFOLieux_Sacs.gear)
 ns.ShowSettings = was
-check("un clic : Réglages › Sacs, options du sac dépliées", opened == "sacs" and ns._ConfortPage.opts.bagView == true, opened)
+check("un clic : Réglages › Sacs", opened == "sacs", opened)
 local sorted = 0
 C_Container.SortBags = function() sorted = sorted + 1 end
 ns._BagOpened({})

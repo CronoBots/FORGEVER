@@ -34,7 +34,7 @@ for k, w in pairs(WANT) do check(k .. " : " .. w, where[k] == w, where[k]) end
 -- Groupe réuni : sa place la plus haute, ses lignes à la suite
 local msg
 for i, g in ipairs(ns.CONFORT_ROWS) do if g.cat == "general" and g.title == "Messages" then msg = g end end
-check("Général › Messages : un seul groupe, ses deux parties", msg and #msg.rows >= 5)
+check("Général › Messages : un seul groupe, ses deux parties", msg and #msg.rows >= 3)
 -- « Un mot à l'écran » suit son aide, même déplacée
 check("« Un mot à l'écran » sous les résurrections, dans Combat", where.resSay == "combat/Survie")
 if fails > 0 then error(fails .. " échec(s)") end

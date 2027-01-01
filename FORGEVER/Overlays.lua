@@ -82,7 +82,7 @@ end
 -- Marque du joueur (Réglages › Butin et marchands) : une pièce « à vendre », un cadenas « à garder »
 local bagMarks = setmetatable({}, { __mode = "k" }) -- (rien n'est écrit sur les boutons du jeu)
 local function bagMark(button, id)
-  local mark = id and ns.ConfortIsKept and (ns.ConfortIsKept(id) and "keep" or ns.ConfortIsJunk(id) and "junk") or nil
+  local mark = id and ns.ConfortIsKept and ns:ConfortOn("markSigns") and (ns.ConfortIsKept(id) and "keep" or ns.ConfortIsJunk(id) and "junk") or nil
   local t = bagMarks[button]
   if not mark then if t then t:Hide() end return end
   if not t then
@@ -600,6 +600,7 @@ function ns:CheckQuestRewards()
   local advice = link .. (bestI and ":+" or ":=")
   if advice == lastAdvice then return end
   lastAdvice = advice
+  if not ns:ConfortOn("questRewardSay") then return end
   if bestI then
     ns.Notice(string.format("Récompense conseillée : %s  |cff00ff00+%.1f (+%.0f %%)|r", link, bestGain, bestPct))
   else
@@ -657,9 +658,9 @@ function ns:CheckNewLoot()
       if w and count > (known[k] or 0) then
         local link = w[3]
         local id = ns.GetItemID(link)
-        if id and self.Wishlist and self:Wishlist()[id] then
+        if id and self.Wishlist and self:Wishlist()[id] and ns:ConfortOn("wishAlert") then
           ns.Notice("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
-          if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
+          if PlaySound and ns:ConfortOn("wishSound") then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
         end
         local up, diff = false, nil
         if ns.GetEquipLoc(link) and self:CanUseBagItem(w[1], w[2], link) then up, diff = self:IsUpgrade(link) end

@@ -187,7 +187,7 @@ local function BuildLines(link, short)
     end
   end
   -- Meilleur que la pièce de l'ensemble enregistré d'une autre spé (la flèche bleue des sacs)
-  if ns.OtherSetGain and ns:Opt("setArrows") then
+  if ns.OtherSetGain and ns:ConfortOn("setArrows") then
     local ok, k, _, pct = pcall(ns.OtherSetGain, ns, link)
     if ok and k then lines[#lines + 1] = { "|cff59b8ffMieux pour ton ensemble " .. ns.SpecShortName(k) .. "|r", string.format("|cff59b8ff%+.0f %%|r", pct) } end
   end
@@ -623,7 +623,7 @@ OnTooltipItemBody = function(tooltip)
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
   -- (pas sur une page qui le donne ; sur un objet à toi, seulement quand le fabriquer rapporte)
-  if ns.db and ns.CraftTooltipLines and not (has and has.craft) then
+  if ns.db and ns.CraftTooltipLines and ns:ConfortOn("tipCraft") and not (has and has.craft) then
     local okC, cl, loss = pcall(ns.CraftTooltipLines, ns, id)
     if okC and cl and #cl > 0 and not (own and loss) then
       head()
@@ -632,8 +632,10 @@ OnTooltipItemBody = function(tooltip)
   end
   -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
   if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) and not (has and has.sell) then
-    if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound, counted) end
-    local okV, c = pcall(ns.PriceCompare, ns, id)
+    local prices = ns:ConfortOn("tipPrices")
+    if not (ns._WhereLine and ns._WhereLine(tooltip, id, link, head, bound)) and prices then pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound, counted) end
+    local okV, c = prices, nil
+    if prices then okV, c = pcall(ns.PriceCompare, ns, id) end
     -- (objet à toi : où l'acheter ne t'apprend plus rien, sauf s'il se revend plus cher)
     if okV and c and c.ah and c.buy and not (own and not c.resale) then
       head()
@@ -646,7 +648,7 @@ OnTooltipItemBody = function(tooltip)
     for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound, short and lines, (has or own) and { has = has, own = own } or nil) end
   end
   -- Dans ta liste de souhaits (étoile dorée)
-  if ns.db and id and ns.charKey and ns.db.wish and (ns.db.wish[ns.charKey] or {})[id] and not isCompareTip(tooltip) then
+  if ns.db and id and ns.charKey and ns.db.wish and ns:ConfortOn("wishTip") and (ns.db.wish[ns.charKey] or {})[id] and not isCompareTip(tooltip) then
     head(); ns.TrAdd(tooltip, "|cffffd100★ Dans ta liste de souhaits|r")
   end
   -- Quantités sur tes personnages et dans la banque de guilde

@@ -90,22 +90,25 @@ local p = ns._EXTRA_VIEWS.stats
 local function lines() local t = {} for _, l in ipairs(p.lines) do if l:IsShown() then t[#t + 1] = l.d.name .. "=" .. l.value._text end end return table.concat(t, " | ") end
 check("rien en panne", p:IsShown() and not tostring(hub.free._text):find("pas pu", 1, true), hub.free._text)
 check("en tête, celles de l'accueil", p.slots[1]:IsShown() and p.slots[1].value._text == BIG and p.slots[4].d.key == "60")
-check("quatre sujets, six lignes chacun", #p.groups == 4 and #p.groups[1].lines == 6 and p.groups[1].lines[2].value._text == ns.BigNum(1204), p.groups[1].lines[2].value._text)
+check("quatre sujets, six lignes chacun", #p.groups == 4 and #p.groups[1].lines == ns.LIFE_ROWS and ns.LIFE_ROWS == 6)
+check("… les morts parmi elles, et aucune ligne à zéro tant qu'il y a mieux", (function() for _, l in ipairs(p.groups[1].lines) do if l.value._text == ns.BigNum(1204) or l.value._text == ns.BigNum(312) then return true end end end)())
 check("toutes celles du jeu, sans les zéros", lines():find("Total des morts=312", 1, true) and not lines():find("noyade", 1, true), lines())
 check("… et combien sont à zéro", (function() for _, c in ipairs(p.cards) do if c:IsShown() and c.note._text:find("^1 ") then return true end end end)())
 check("sous-catégorie : sous le nom de la sienne", (function() for _, c in ipairs(p.cards) do if c.title._text == "Personnage › Morts" or EN then return true end end end)())
 ns._StatsView.zero = true; ns:ShowHub("stats")
 check("« Montrer celles à zéro »", lines():find("Morts par noyade=0", 1, true) ~= nil, lines())
 ns._StatsView.zero = false; ns:ShowHub("stats")
-local l = p.groups[2].lines[3]
+-- (par son compteur, pas par sa place : une ligne à zéro laisse la sienne)
+local function lineOf(k) for _, g in ipairs(p.groups) do for _, x in ipairs(g.lines) do if x.d and x.d.key == k and x:IsShown() then return x end end end end
+local l, morts = lineOf("193"), lineOf("60")
 check("la ligne du plus gros coup", l.d.key == "193")
-p.groups[1].lines[4]._scripts.OnClick(p.groups[1].lines[4])
+morts._scripts.OnClick(morts)
 check("un clic retire l'étoile des morts", keys() == "107 98 hk", keys())
 l._scripts.OnEnter(l); l._scripts.OnClick(l); l._scripts.OnLeave(l)
 check("un clic met celle du plus gros coup, la page suit", keys() == "107 98 hk 193" and p.slots[4].d.key == "193", keys())
 local said
 local N = ns.Notice; ns.Notice = function(t) said = t end
-p.groups[1].lines[4]._scripts.OnClick(p.groups[1].lines[4])
+morts._scripts.OnClick(morts)
 check("cinquième : un mot à l'écran, rien ne change", ns.isStr(said) and keys() == "107 98 hk 193", said)
 ns.Notice = N
 p.slots[4]._scripts.OnEnter(p.slots[4]); p.slots[4]._scripts.OnLeave(p.slots[4]); p.slots[4]._scripts.OnClick(p.slots[4])

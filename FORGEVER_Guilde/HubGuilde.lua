@@ -744,7 +744,7 @@ local function wearGear(actor, rec, still, tries)
   pcall(actor.Undress, actor)
   -- (la main qui reçoit la prochaine arme : remise à zéro, comme la boutique du jeu avant d'en montrer une)
   if actor.ResetNextHandSlot then pcall(actor.ResetNextHandSlot, actor) end
-  local look = ns.ParseLook and ns.ParseLook(rec.look)
+  local look = ns.RecordLook(rec)
   if look and actor.SetItemTransmogInfo and ItemUtil and ItemUtil.CreateItemTransmogInfo then
     for slot = 1, 19 do
       local l = look[slot]
@@ -783,7 +783,7 @@ local function wearGear(actor, rec, still, tries)
 end
 -- Une de tes armes dans ses mains, alors que ce n'est pas la sienne ?
 local function holdsMine(actor, rec)
-  local his = ns.ParseLook(rec.look)
+  local his = ns.RecordLook(rec)
   local mine = ns.ParseLook(ns.db.wornLook and ns.db.wornLook[ns.charKey or "?"])
   if not (his and mine and actor.GetItemTransmogInfo) then return false end
   for slot in pairs(HANDS) do
@@ -796,7 +796,7 @@ end
 -- Le modèle du jeu porte-t-il vraiment sa tenue ? Relu sur le personnage une fois chargé : au moins la moitié de ses pièces
 local function proveFigure(actor, rec, still, tries)
   if figureOK ~= nil or not still() then return end
-  local look, gear = ns.ParseLook and ns.ParseLook(rec.look), ns.ParseGear(rec.gear) or {}
+  local look, gear = ns.RecordLook(rec), ns.ParseGear(rec.gear) or {}
   local want, got = 0, 0
   local okL, loaded = pcall(actor.IsLoaded, actor)
   loaded = okL and loaded and true or false
@@ -1218,7 +1218,7 @@ local function showShowcase()
       fitText(c.zone, c.zoneText or "", c.textW)
       if mode ~= "portrait" and mode ~= "bare" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
       c.mode = mode
-      c.hasLook = ns.ParseLook(m.look) ~= nil
+      c.hasLook = ns.RecordLook(m) ~= nil
       -- Modèle du jeu jamais vérifié : il se prépare, invisible, derrière le portrait
       local wait = mode == "figure" and figureOK == nil
       if c.ms then c.ms:SetAlpha(wait and 0 or 1) end
@@ -1855,15 +1855,15 @@ GUILD_TABS.crafts = function()
       -- Qui connaît le plus de recettes (ex aequo : deux noms, puis « +N ») ; sans recettes connues (récolte),
       -- le niveau le plus haut, seulement si personne n'est au maximum
       local top
-      if mostN > 0 then
+      if mostN > 0 and not GATHER_PROFS[prof] then
         local names = {}
         for i = 1, math.min(2, #most) do names[i] = ns.ShortName(most[i]) end
-        top = "le plus de recettes : " .. table.concat(names, ", ") .. (#most > 2 and (" +" .. (#most - 2)) or "") .. " (" .. mostN .. ")"
+        top = table.concat(names, ", ") .. (#most > 2 and (" +" .. (#most - 2)) or "") .. ns.FrEn(" : ", ": ") .. ns.N(mostN, ns.FrEn("recette", "recipe"), ns.FrEn("recettes", "recipes"))
       elseif maxed == 0 and ws[1] and (ws[1].r or 0) > 1 then
         top = "niveau le plus haut : " .. ns.ShortName(ws[1].name) .. " (" .. ws[1].r .. ")"
       end
       local parts = {}
-      if maxed > 0 then parts[#parts + 1] = "|cff4dff66" .. maxed .. " membre" .. (maxed > 1 and "s" or "") .. " au maximum|r" end
+      if maxed > 0 then parts[#parts + 1] = "|cff4dff66" .. maxed .. ns.FrEn(" au maximum", " at max skill") .. "|r" end
       if nOn > 0 then parts[#parts + 1] = "|cff4dff66" .. nOn .. ns.FrEn(" en ligne", " online") .. "|r" end
       if top then parts[#parts + 1] = top end
       if #sp > 0 then parts[#parts + 1] = table.concat(sp, ", ") end
@@ -2306,7 +2306,7 @@ GUILD_TABS.me = function()
       right = GREY .. ns.FrEn("Artisans", "Crafters") .. " ›|r", onClick = function() ns:ShowHub("g:artisans") end }
     list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton équipement", "Your gear"), quality = 1, icon = "Interface\\Icons\\INV_Chest_Chain_05",
       sub = (rec.ilvl and ns.Dec(string.format(ns.FrEn("Niveau d'objet %.1f", "Item level %.1f"), rec.ilvl)) or ns.FrEn("Niveau d'objet pas encore lu", "Item level not read yet"))
-        .. (tonumber(rec.pct) and string.format(ns.FrEn(" · %d %% du meilleur pour ta spé principale", " · %d%% of the best for your main spec"), math.floor(rec.pct + 0.5)) or ""),
+        .. (tonumber(rec.pct) and string.format(ns.FrEn(" · %d %% du meilleur en PvE pour ta spé principale", " · %d%% of the PvE best for your main spec"), math.floor(rec.pct + 0.5)) or ""),
       right = GREY .. ns.FrEn("Équipement", "Gear") .. " ›|r", onClick = function() ns:ShowHub("g:gear") end }
     list[#list + 1] = { rawTitle = true, title = ns.FrEn("Tes accès aux raids", "Your raid accesses"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
       sub = ns.FrEn("Clés et harmonisations, lues dans tes quêtes et tes sacs", "Keys and attunements, read from your quests and bags"),
@@ -2625,8 +2625,9 @@ PAGE_FUNCS.guild = function()
       resetScroll(); ns:ShowHub("guild")
     end)
     local showAlts = ns.db and ns.db.gShowAlts and true or false
-    ns._ToolCheck(x + 2, "Rerolls", showAlts, function() ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end)
-    local n = x + 2
+    -- (« En ligne » montre chaque personnage connecté, rerolls compris : la case n'y change rien)
+    if not hide then ns._ToolCheck(x + 2, "Rerolls", showAlts, function() ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end) end
+    local n = hide and x + 1 or x + 2
     if hub.gFilter then
       n = n + 1
       toolButton(n, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)

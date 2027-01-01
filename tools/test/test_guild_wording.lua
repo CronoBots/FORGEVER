@@ -1,4 +1,4 @@
--- Libellés de la guilde : Artisans (« 3 membres au maximum », « le plus de recettes »), Membres (« +1 reroll »
+-- Libellés de la guilde : Artisans (« 3 au maximum », « le plus de recettes »), Membres (« +1 reroll »
 -- juste avant l'avis de mise à jour, iLvl et grade mis en avant), majuscule en début de ligne, version anglaise
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -59,10 +59,10 @@ end
 local subOf = {}
 for _, r in ipairs(ns._GuildTabList("crafts")) do if r.title then subOf[r.title] = r.sub or "" end end
 local alc, cou, min = subOf["Alchimie"] or "", subOf["Couture"] or "", subOf["Minage"] or ""
-check("artisans : « 3 membres au maximum »", alc:find("3 membres au maximum", 1, true) ~= nil)
-check("artisans : « 1 membre au maximum » (singulier)", cou:find("1 membre au maximum", 1, true) ~= nil)
-check("artisans : qui a le plus de recettes", alc:find("le plus de recettes : Ana (3)", 1, true) ~= nil)
-check("artisans : ex aequo, les deux noms", cou:find("le plus de recettes : Eve, Fay (2)", 1, true) ~= nil)
+check("artisans : « 3 au maximum »", alc:find("3 au maximum", 1, true) ~= nil)
+check("artisans : « 1 au maximum » (singulier)", cou:find("1 au maximum", 1, true) ~= nil)
+check("artisans : qui a le plus de recettes", alc:find("Ana : 3 recettes", 1, true) ~= nil)
+check("artisans : ex aequo, les deux noms", cou:find("Eve, Fay : 2 recettes", 1, true) ~= nil)
 check("artisans : récolte sans maximum → niveau le plus haut", min:find("niveau le plus haut : Gus (117)", 1, true) ~= nil)
 check("artisans : plus de « meilleur »", not (alc .. cou .. min):find("meilleur", 1, true))
 check("artisans : ligne affichée avec une majuscule", ns.CapFirst(min):find("^Niveau le plus haut") ~= nil)

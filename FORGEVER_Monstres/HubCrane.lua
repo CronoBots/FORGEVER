@@ -98,7 +98,7 @@ PAGE_FUNCS.skull = function()
       local add = function() open = nil; ns.SkullAdd(m.name, here, zone); again() end
       list[#list + 1] = { title = m.name, key = "skullmob:" .. m.name, quality = 1, noWish = true, icon = icon, face = m.disp or faceOf(here, m.name),
         sub = ns.SkullLevelText(m) .. (walks and " · " .. FrEn("patrouille", "patrols") or ""),
-        right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. m.name) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Ronde ou ajout", "Patrol or add"),
+        right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. m.name) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Choisir", "Choose"),
         rightColor = walks and ns.PathShown("skull:" .. m.name) and GREEN or GOLD,
         onClick = walks and function() open = open ~= id and id or nil; again() end or add }
       if walks and open == id then
@@ -126,7 +126,7 @@ PAGE_FUNCS.skull = function()
         local add = function() open = nil; ns.SkullAdd(tn, here, zone); again() end
         list[#list + 1] = { title = r.name, key = "skullrare:" .. r.id, quality = 1, noWish = true, icon = I .. "Ability_Hunter_MarkedForDeath", face = r.disp,
           sub = ns.RareLevelText(r) .. (walks and " · " .. FrEn("patrouille", "patrols") or ""),
-          right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. tn) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Ronde ou ajout", "Patrol or add"),
+          right = not walks and FrEn("Ajouter", "Add") or ns.PathShown("skull:" .. tn) and FrEn("Ronde tracée", "Patrol shown") or FrEn("Choisir", "Choose"),
           rightColor = walks and ns.PathShown("skull:" .. tn) and GREEN or GOLD,
           onClick = walks and function() open = open ~= id and id or nil; again() end or add }
         if walks and open == id then

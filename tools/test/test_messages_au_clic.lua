@@ -19,7 +19,7 @@ check("réponse à un clic : montrée", #SCREEN == n + 2)
 -- message a son option, coupée d'office, juste sous l'aide qu'il accompagne
 local SAY = { summonSay = "autoSummon", resSay = "autoRes", repairSay = "autoRepair",
   sellSay = "sellJunk", restockSay = "restock", turnInSay = "autoTurnIn", inviteSay = "inviteOn", duelSay = "duelOn",
-  runSay = "dungeonRun", listDoneSay = "listCraftDone", recipesSay = "autoRecipes", reserveSay = "raidReserve",
+  runSay = "dungeonRun", listDoneSay = "listCraftDone", reserveSay = "raidReserve",
   blockedSay = "shareErrors" }
 for key, parent in pairs(SAY) do
   local r = ns.ConfortRow(key)

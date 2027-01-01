@@ -7,6 +7,7 @@ local _, ns = ...
 -- Notes : une par objet, pour tout le compte, écrite dans la fiche et rappelée en bas de l'infobulle.
 
 ns.ConfortDefine("infobulles", "Fiche et notes", {
+  { key = "wishTip", label = "Étoile sur tes souhaits", desc = "Dans l'infobulle d'un objet de ta liste de souhaits.", def = true },
   { key = "noteTip", label = "Ta note et tes listes dans l'infobulle", desc = "La note que tu as écrite sur un objet et les listes où tu l'as mis, rappelées en bas de son infobulle.", def = false },
   { key = "sheetOpen", kind = "action", button = "Ouvrir…", label = "Fiche d'un objet", desc = "Tout ce que l'addon sait d'un objet. Une touche l'ouvre sur l'objet survolé : Options du jeu, Raccourcis, FORGEVER.",
     run = function() ns:ShowItemSheet() end },

@@ -551,8 +551,9 @@ function ns:EquipBest(quiet, tries, key, only)
     return
   end
   self:_EquipQueue(queue, { quiet = quiet, done = function(done, why)
-    if why == "combat" then ns.Notice("Combat : équipement interrompu.") return end
-    if not quiet or done > 0 then
+    local say = not quiet or ns:ConfortOn("autoEquipSay") -- (quiet : mises toutes seules)
+    if why == "combat" then if say then ns.Notice("Combat : équipement interrompu.") end return end
+    if say and (not quiet or done > 0) then
       ns.Notice(ns.N(done, "objet équipé", "objets équipés") .. "."
         .. (skipped > 0 and (" " .. ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer", "objets liés quand équipés : équipe-les toi-même pour confirmer") .. ".") or ""))
       ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")

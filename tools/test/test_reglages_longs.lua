@@ -7,14 +7,18 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
-ns:ShowSettings("butin"); RunTimers()
-local v = WFOHubFrame.settingsView
-local long, short
-for _, r in ipairs(v.rows) do
-  local x = rawget(r, "x")
-  if type(x) == "table" and x.key == "farm" then long = r end
-  if type(x) == "table" and x.key == "quickLoot" then short = r end
+-- (chacune amenée à l'écran : elles ne tiennent plus ensemble dans la page, toutes les aides du sujet y sont)
+local function at(key)
+  ns:ShowSettings(key); RunTimers()
+  for _, r in ipairs(WFOHubFrame.settingsView.rows) do
+    local x = rawget(r, "x")
+    if type(x) == "table" and x.key == key and r:IsShown() then
+      local h, d = r:GetHeight(), r.desc:GetStringHeight()
+      return { GetHeight = function() return h end, desc = { GetStringHeight = function() return d end } }
+    end
+  end
 end
+local long, short = at("farm"), at("quickLoot")
 check("ligne du compteur de farm trouvée", long ~= nil)
 check("ligne du butin d'un clic trouvée", short ~= nil)
 if long and short then

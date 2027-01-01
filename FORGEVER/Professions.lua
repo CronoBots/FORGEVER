@@ -341,7 +341,7 @@ end
 -- Rappel quand une compétence monte : nouvelles recettes chez le maître
 local lastNow = {}
 function ns:CheckProfessionTrainer()
-  if not (self.db and self:Opt("trainerAlert")) then return end
+  if not (self.db and self:Opt("trainerAlert") and self:ConfortOn("trainerProf")) then return end
   for _, p in ipairs(self:MyProfessions()) do
     local plan = self:ProfessionPlan(p, 0, true)
     local n = #plan.now

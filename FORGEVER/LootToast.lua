@@ -14,6 +14,8 @@ ns.ConfortDefine("butin", "Butin à l'écran", {
     more = { { key = "lootFeedReset", kind = "action", button = "Replacer", run = function() if ns.MoveLootToasts then ns:MoveLootToasts(true) end end } } },
   { key = "lootAlert", opt = "lootAlert", label = "Alerte d'amélioration ramassée", desc = "Un message quand tu ramasses un objet qui t'améliore." },
   { key = "lootSound", opt = "lootSound", parent = "lootAlert", label = "Avec un son", desc = "Joué en même temps que l'alerte." },
+  { key = "wishAlert", label = "Objet de ta liste de souhaits obtenu", desc = "Un mot à l'écran quand un objet que tu voulais arrive dans tes sacs.", def = true },
+  { key = "wishSound", parent = "wishAlert", label = "Avec un son", desc = "Le son du jeu pour un butin épique.", def = true },
 })
 
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)

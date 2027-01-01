@@ -9,6 +9,7 @@ ns.ConfortDefine("classe", "Familier", {
     ofa = ".petTeachAlerts", ofaDef = true }, -- (OneForAllDB.petTeachAlerts, allumé là-bas tant qu'on ne l'a pas coupé)
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
   { key = "petTrack", label = "Traque des bêtes rares", desc = "Une petite carte quand une bête rare à apprivoiser est près de toi, et la dernière fois que tu l'as vue. Les bêtes que tu suis le font toujours.", def = false, hide = notHunter },
+  { key = "petSound", label = "Un son avec ces petites cartes", desc = "Quand une bête rare, ou une bête qui enseigne une technique, est près de toi.", def = true, hide = notHunter },
   { key = "petDots", label = "Bêtes rares sur la carte", desc = "Des points lumineux sur la carte du monde, partout où une bête rare peut apparaître. Les bêtes que tu suis y sont toujours.", def = false, hide = notHunter },
   { key = "petTip", label = "Fiche des bêtes au survol", desc = "Sous la souris : le temps entre deux attaques d'une bête à apprivoiser et les rangs qu'elle enseigne, connus ou non.", def = false, hide = notHunter },
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Une petite icône quand il a faim, en instance ou en combat dans le monde. Hors combat, un clic le nourrit avec ce que tu as dans tes sacs.", hide = notHunter },
@@ -236,7 +237,7 @@ local function showCard(title, sub, icon, who, key, spell)
   card.box:SetColors(s.bg, a, 0.95); card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3])
   card.icon:SetTexture(icon); card.title:SetText(title); card.sub:SetText(sub)
   card:Show()
-  if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN) end
+  if ns:ConfortOn("petSound") and PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN) end
   hideTurn = hideTurn + 1
   local mine = hideTurn
   -- Partie après dix secondes, pas sous la souris (le temps de cliquer un bouton)

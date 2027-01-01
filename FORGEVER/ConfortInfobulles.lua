@@ -14,7 +14,9 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "shortStats", label = "Bonus verts en version courte", desc = "« Équipé : Augmente de 1 % vos chances de toucher » devient « +1 % Toucher ». Les lignes que l'addon ne connaît pas restent telles quelles.", def = false, ofa = "shortStats" },
   { key = "tipItemLevel", label = "Niveau d'objet", desc = "Le niveau de la pièce, dans son infobulle.", def = false, ofa = "tipItemLevel" },
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
-  { key = "tipOnePrice", label = "Un seul prix au marchand", desc = "La ligne « Prix de vente » du jeu laisse sa place à la ligne « Marchand » de FORGEVER, qui donne le prix d'une pièce puis celui de la pile.", def = true },
+  { key = "tipPrices", label = "Prix au marchand et à l'hôtel des ventes", desc = "Ce que l'objet rapporte au marchand et à l'hôtel des ventes, à la pièce et pour la pile, et où l'acheter moins cher.", def = true },
+  { key = "tipCraft", label = "Coût de fabrication et bénéfice", desc = "Sur un objet que tu sais fabriquer : ce que coûtent ses composants, et ce qu'il te rapporte.", def = true },
+  { key = "tipOnePrice", parent = "tipPrices", label = "Un seul prix au marchand", desc = "La ligne « Prix de vente » du jeu laisse sa place à la ligne « Marchand » de FORGEVER, qui donne le prix d'une pièce puis celui de la pile.", def = true },
   { key = "sellWhere", label = "Où vendre l'équipement", desc = "Marchand ou hôtel des ventes, le plus rentable. Compte aussi ce qu'un enchanteur paierait pour les composants.", def = false },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances (celles de WoW Classic, corrigées par tes résultats).", def = false, ofa = "deMats" },
   { key = "deLearn", label = "Apprendre de tes désenchantements", desc = "Les chances et la valeur se corrigent d'après ce que tu obtiens vraiment en désenchantant.", def = true,
@@ -252,7 +254,7 @@ ns.ConfortDefine("infobulles", "Infobulle à la souris", {
 ns.ConfortDefine("equip", "Dans tes sacs", {
   { key = "bagArrows", opt = "bagArrows", label = "Flèche sur les améliorations", desc = "Flèche verte sur les objets de tes sacs qui t'améliorent." },
   { key = "arrowTiers", parent = "bagArrows", label = "Flèche jaune pour une armure plus légère", desc = "Le vert reste pour le meilleur type d'armure de ta classe. Aussi sur les récompenses de quête.", def = false, ofa = "arrowTiers" },
-  { key = "setArrows", opt = "setArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé ; deux flèches, verte et bleue, quand il améliore aussi ta spé." },
+  { key = "setArrows", opt = "setArrows", parent = "bagArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé ; deux flèches, verte et bleue, quand il améliore aussi ta spé." },
 }, 10)
 ns.ConfortDefine("equip", "Ton équipement", {
   { key = "blockedList", kind = "action", button = "Liste…", label = "Objets écartés", desc = "Les objets que tu ne veux plus te faire conseiller, pour ce personnage. Pour en écarter un : sa fiche, « Ne plus me le conseiller ».",
@@ -273,6 +275,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
   { key = "setQuick", label = "Maj + clic droit : dans un ensemble", desc = "Sur une pièce de tes sacs : la mettre et la garder dans l'ensemble de ta spé, ou la garder pour un autre ensemble. Tu es prévenu si elle va se lier à toi.", def = false, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
+  { key = "autoEquipSay", parent = "autoEquip", label = "Un mot à l'écran", desc = "Combien de pièces viennent d'être mises.", def = true },
   { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…).", hide = ns.ClassHide("HUNTER", "PALADIN", "SHAMAN", "DRUID") },
 }, 20)
 -- (les lignes gardées par Tooltip.lua ne se refont que quand valGen avance)
@@ -637,6 +640,7 @@ end
 
 -- Lignes sur un objet, appelées par Tooltip.lua après les prix
 local function markLine(tooltip, id, _, head)
+  if not ns:ConfortOn("markSigns") then return end
   local kept = ns.ConfortIsKept(id)
   if not kept and not ns.ConfortIsJunk(id) then return end
   head()

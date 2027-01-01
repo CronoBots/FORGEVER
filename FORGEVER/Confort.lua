@@ -14,22 +14,22 @@ local ADDON, ns = ...
 ns.CONFORT_CATS = {
   -- (en tête : ce que l'addon sait faire, par moment de jeu ; demandé le 19/12/2026 : « les options sont trop cachées »)
   { key = "decouvrir", label = "À découvrir", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", desc = "Les aides les plus utiles, rangées par moment de jeu. Allume ce qui te tente : tout se règle ensuite dans son sujet." },
-  { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Langue, apparence et parties de l'addon." },
+  { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Les parties de l'addon, la page d'accueil, la langue et l'apparence." },
   { key = "combat", gap = true, label = "Combat", icon = "Interface\\Icons\\Ability_DualWield", desc = "Menace, buffs, barres d'action, cadres de vie, survie." },
-  { key = "equip", label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé, usure." },
+  { key = "equip", label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, scores, fiche du personnage, ensembles, usure." },
   { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
   { key = "sacs", label = "Sacs", icon = "Interface\\Icons\\INV_Misc_Bag_08", desc = "Sacs réunis, icônes sur les objets, sacs pleins." },
   { key = "butin", label = "Butin et marchands", icon = "Interface\\Icons\\INV_Misc_Bag_10", desc = "Ramasser plus vite, vendre, réparer, se réapprovisionner." },
   { key = "metiers", label = "Métiers et récolte", icon = "Interface\\Icons\\Trade_BlackSmithing", desc = "Recettes à monter, recharges, courses, récolte, pêche, désenchantement." },
   { key = "hv", label = "Hôtel des ventes", icon = "Interface\\Icons\\INV_Misc_Coin_02", desc = "Prix, ventes et achats à l'hôtel des ventes." },
-  { key = "quetes", label = "Quêtes", icon = "Interface\\Icons\\INV_Misc_Note_01", desc = "Prendre et rendre les quêtes, repères sur les monstres." },
+  { key = "quetes", label = "Quêtes", icon = "Interface\\Icons\\INV_Misc_Note_01", desc = "Tes objectifs, prendre et rendre les quêtes, repères sur les monstres." },
   { key = "donjons", label = "Donjons et raids", icon = "Interface\\Icons\\INV_Misc_Key_10", desc = "La petite fenêtre du donjon, l'alerte avant un boss, les jets de butin." },
   { key = "jcj", words = "jcj pvp", label = "Champs de bataille", icon = "Interface\\Icons\\" .. ns.PVP_ICON, desc = "L'aide pendant la partie, le suivi de tes parties, l'honneur." },
   { key = "hautsfaits", label = "Hauts faits", icon = "Interface\\Icons\\Achievement_Level_60", desc = "Les hauts faits d'origine, tes étapes FORGEVER et leurs annonces." },
   { key = "classe", label = "Ta classe", icon = "Interface\\Icons\\INV_Misc_Book_09", desc = "Ton maître de classe, ta spé, et ton familier si tu en as un." },
   { key = "carte", label = "Carte et voyages", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, quêtes sur la carte, vols, bateaux et zeppelins." },
-  { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },
-  { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, caméra, fenêtres du jeu et de FORGEVER, manette." },
+  { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, la lettre du courrier, sa forme." },
+  { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, fenêtres du jeu, caméra." },
   { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, duels, invocations, fenêtre de discussion." },
   { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
   { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "L'ordre des onglets du haut, et les pages de chaque sujet." },
@@ -61,29 +61,201 @@ function ns.ClassHide(...)
   for _, c in ipairs({ ... }) do mine[c] = true end
   return function() local c = select(2, UnitClass("player")); return c ~= nil and not mine[c] end
 end
+-- Le plan des Réglages (01/01/2027 : « qu'elles soient bien toutes triées et affichées intuitivement »), au seul endroit
+-- où il se décide : chaque sujet, ses titres dans l'ordre de la page, et sous chacun ses aides, la plus utile d'abord.
+-- Une aide va là où un joueur la cherche, quel que soit le fichier qui la définit ; ses options la suivent toujours.
+-- Un module absent ne laisse pas de trou : ses lignes ne sont jamais définies. (test_plan_reglages : rien d'oublié)
+ns.CONFORT_PLAN = {
+  general = {
+    { "Pour commencer", "setupGuide", "suggestedAll", "newFeatures", "discoverTips", "settingsPreview" },
+    { "Ce que tu utilises", "module:perso", "module:guild" },
+    { "Page d'accueil", "homeNow", "homeLife", "homeClass", "homePet", "hubPins" },
+    { "Apparence", "lang", "hubText", "accent", "colorSigns", "hubAlpha", "fadeMoving", "hubMotion" },
+    { "Fenêtre FORGEVER", "hubLastPage", "hubHistory", "findNear", "hubPad", "dragInstant", "hubReset" },
+    { "Messages", "updateNotes", "versionNotice", "importSay" },
+    { "Tes personnages", "charDetail" },
+    { "Classement de tous les joueurs", "worldRank" },
+    { "Profils", "profile", "profileByClass", "profileNew", "profileRename", "profileDelete" },
+    { "Partager tes réglages", "settingsExport", "settingsImport", "settingsSend", "profileReceive" },
+    { "Bon fonctionnement", "safeStop", "cohabFirst", "dataCheck", "shareErrors" },
+  },
+  cadres = {
+    { "Barre d'infos", "infoBar" },
+    { "Taille et place des fenêtres du jeu", "moveWindows", "resizeWindows" },
+    { "Caméra", "cameraZoom" },
+  },
+  combat = {
+    { "Buffs", "buffReminder" },
+    { "Barres d'action", "trinketBar", "lowRank" },
+    { "Menace", "threatBar" },
+    { "Barres de vie des monstres", "executeKill", "drainPreview" },
+    { "Cadres de vie", "classColors" },
+    { "Survie", "breathAlert", "autoRes", "autoRelease" },
+    { "Macro du crâne", "skullMacro" },
+    { "Remerciements", "returnBuff", "thanksBuff" },
+    { "Messages d'erreur", "hideErrors" },
+  },
+  classe = {
+    { "Maître de classe", "trainerAlert", "spellbookTrainer", "trainAll", "trainerCity" },
+    { "Spé", "talentPlanNext", "specMessages" },
+    { "Familier", "petAlert", "petTeach", "petTrack", "petSound", "petDots", "petTip" },
+  },
+  donjons = {
+    { "Recherche de groupe", "groupFinder" },
+    { "Avant d'entrer", "prepWindow" },
+    { "Dans l'instance", "dungeonWindow", "bossAlert", "wfoDungeon", "targetMark", "bossShare", "instanceLimit" },
+    { "Butin du groupe", "rollAdvice", "rollMarks", "rollWindow", "raidReserve" },
+  },
+  jcj = {
+    { "Pendant la partie", "bgHelper" },
+    { "Suivi des parties", "bgStats", "bgWeekly", "honorCap" },
+  },
+  equip = {
+    { "Dans tes sacs", "bagArrows" },
+    { "Scores et conseils", "levelWeights", "scoreEffects", "manaAdjust", "itemCompare", "autoEquip", "blockedList" },
+    { "Fiche du personnage", "charSheet", "gearScore" },
+    { "Tes ensembles", "setBar", "setPrompt", "setQuick", "setSpec" },
+    { "Inspection", "inspectGear" },
+    { "Usure", "durability" },
+  },
+  infobulles = {
+    { "Ce que l'objet vaut pour toi", "tooltip", "tooltipBis", "ownBetter", "useAlt", "bossDrops", "tipItemLevel" },
+    { "À quoi sert cet objet", "useQuest", "questLeftTip", "useProf", "recipeTip", "useTool", "useClass", "tomeTip", "useSpecial", "crateTip", "useFood", "usePet", "useNone", "useCap" },
+    { "Prix et vente", "tipPrices", "sellWhere", "tipCraft", "deValue", "deMats", "deLearn" },
+    { "Objets", "itemCounts", "shortStats", "hideAppearance" },
+    { "Fiche et notes", "wishTip", "noteTip", "sheetOpen", "reviewOpen" },
+    { "Dans le monde", "npcLoot", "nodeSkillTip", "unitTarget" },
+    { "Infobulle à la souris", "tipMouse" },
+  },
+  sacs = {
+    { "Fenêtre des sacs", "bagView" },
+    { "Repères sur les objets", "bagPurpose", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagBoE", "bagSetMark", "bagFade", "bagAltSame", "bagBankToo" },
+    { "Sacs pleins", "bagsFull", "roomShop", "roomNow", "questLeft" },
+    { "Quoi vendre ou jeter", "bagsLowOnly", "bagsAH", "bagsUse", "planNoUse", "planGear", "planLast", "roomAsk" },
+    { "Places et munitions", "bagSlots", "quiverAmmo" },
+    { "Manger et boire", "foodMenu" },
+  },
+  butin = {
+    { "Butin", "quickLoot", "lootAlert", "wishAlert", "lootToast" },
+    { "Marchands", "sellJunk", "autoRepair", "restock", "buyBack" },
+    { "Marquer un objet", "junkKey", "markSigns", "keepList" },
+    { "Avant de jeter", "destroyWarn" },
+    { "Farm", "farm" },
+  },
+  metiers = {
+    { "Fenêtre de métier", "profLearnTab", "craftTimeLeft" },
+    { "Temps de recharge", "cdAlert" },
+    { "Herbes et minerais", "gatherMap", "nodeGlow" },
+    { "Pêche", "peche", "fishPools" },
+    { "Liste de courses", "listCount", "listCraftDone", "listTip", "reagentTip", "trackScale" },
+    { "Monter son métier", "planBookVendor", "planBookAH", "planOwnFree", "planAlts", "planOvertime", "planMargin" },
+    { "Désenchanter", "disChain", "disBetter", "disEpic" },
+  },
+  hv = {
+    { "Onglet FORGEVER", "ahTab" },
+    { "Annonces", "ahOutbid", "ahRecipeSay" },
+    { "Prix", "ahSource", "ahUndercut", "profitMin", "ahFullScan", "ahShareWorld" },
+  },
+  quetes = {
+    { "Tes objectifs", "goals" },
+    { "Automatique", "autoAccept", "autoTurnIn", "questShiftOnly" },
+    { "Passer le dialogue des PNJ de service", "gossipVendor", "gossipTrainer", "gossipBank", "gossipOther", "gossipStable", "gossipTabard", "gossipBattle" },
+    { "Repères", "questMarks", "questDropTip", "questSparkles", "questItem" },
+    { "Récompenses", "questReward", "questSellCoin", "questXP" },
+    { "En groupe", "questGroupTip", "questShare" },
+  },
+  carte = {
+    { "Flèche vers ta destination", "arrow" },
+    { "Tes quêtes en cours", "questAreas" },
+    { "Repères", "mapLandmarks", "mapButton" },
+    { "Rares et coffres", "rareAlert", "rareDots", "rareChests", "rareMini" },
+    { "Exploration", "mapFog", "mapZoneLevel", "mapFade" },
+    { "Voyages", "flightTimes", "flightMapNow", "flightRemind", "dockTimer", "bookAlert" },
+  },
+  minicarte = {
+    { "Boutons de FORGEVER", "minimapPerso", "pvpRankIcon", "minimapSize" },
+    { "Lettre du courrier", "mailIconSales" },
+    { "Boutons des autres addons", "mmCollect" },
+    { "Forme et place", "mmSquare" },
+  },
+  hautsfaits = { { "Hauts faits", "achievements" } },
+  social = {
+    { "Répondre à ta place", "inviteOn", "autoSummon", "duelOn", "keywordOn" },
+    { "Fenêtre de discussion", "copyChat", "chatHistory", "chatHide", "chatAutoHide" },
+  },
+  guilde = {
+    { "Ce que tu partages avec ta guilde", "recordShare", "mapShare", "guildBankShare", "ahShare" },
+    { "Chez toi", "guildEventRemind", "raidReport", "recipesSay", "mapPins", "cdAlertGuilde", "showcaseBare" },
+  },
+}
+local RANK = {} -- [sujet/titre] = place du titre (lignes sans clé : textes, boutons)
+local SPOT = {} -- [clé] = { sujet, titre, place du titre, place de l'aide }
+for cat, groups in pairs(ns.CONFORT_PLAN) do
+  for i, g in ipairs(groups) do RANK[cat .. "/" .. g[1]] = i; for j = 2, #g do SPOT[g[j]] = { cat, g[1], i, j } end end
+end
 local LIST, BY_KEY = {}, {}
 ns.CONFORT_ROWS = LIST
 local SAY_WAIT, sayPlace = {}, nil -- (« Un mot à l'écran », plus bas)
-function ns.ConfortDefine(cat, group, rows, order)
-  -- Même sujet, même titre : un seul groupe (chaque fichier y ajoute ses lignes, à la suite)
-  local g
-  for _, o in ipairs(LIST) do if o.cat == cat and o.title == group then g = o break end end
-  if g then
-    for _, r in ipairs(rows) do g.rows[#g.rows + 1] = r end
-    -- (la place demandée la plus haute l'emporte)
-    if order and order * 1000 < g.order then
-      g.order = order * 1000
-      for i, o in ipairs(LIST) do if o == g then table.remove(LIST, i) break end end
-      local at = #LIST + 1
-      while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
-      table.insert(LIST, at, g)
-    end
-  else
-    g = { cat = cat, title = group, rows = rows, order = (order or 50) * 1000 + #LIST }
-    local at = #LIST + 1
-    while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
-    table.insert(LIST, at, g)
+-- Le groupe d'un sujet, créé à sa place s'il n'existe pas encore
+local function groupOf(cat, title, order)
+  for _, o in ipairs(LIST) do if o.cat == cat and o.title == title then return o, false end end
+  local g = { cat = cat, title = title, rows = {}, order = order }
+  local at = #LIST + 1
+  while at > 1 and LIST[at - 1].order > order do at = at - 1 end
+  table.insert(LIST, at, g)
+  return g, true
+end
+-- Aides dans l'ordre du plan, chacune suivie de ses options, et des options de ses options
+local function tidy(g)
+  local own, kids, tops, out, done = {}, {}, {}, {}, {}
+  for _, r in ipairs(g.rows) do if r.key then own[r.key] = true end end
+  for i, r in ipairs(g.rows) do
+    if r.parent and own[r.parent] and r.parent ~= r.key then
+      kids[r.parent] = kids[r.parent] or {}; table.insert(kids[r.parent], r)
+    else tops[#tops + 1] = { r = r, at = SPOT[r.key] and SPOT[r.key][4] or 1000, i = i } end
   end
+  table.sort(tops, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.i < b.i end)
+  local function put(r)
+    if done[r] then return end
+    done[r] = true; out[#out + 1] = r
+    for _, k in ipairs(r.key and kids[r.key] or {}) do put(k) end
+  end
+  for _, t in ipairs(tops) do put(t.r) end
+  for _, r in ipairs(g.rows) do put(r) end -- (deux lignes qui se renverraient l'une à l'autre : jamais perdues)
+  g.rows = out
+end
+-- cat, group : le sujet et le titre de la ligne quand le plan ne la connaît pas (menu, aide, cohabitation : des listes
+-- faites sur place). Une option va avec l'aide dont elle dépend.
+function ns.ConfortDefine(cat, group, rows, order)
+  local mine, touched, g = {}, {}, nil
+  for _, r in ipairs(rows) do if r.key then mine[r.key] = r end end
+  local free = cat == "cohab" or cat == "menu" or cat == "aide" -- (mêmes réglages montrés une seconde fois : à leur place ici)
+  local function spot(r)
+    local n = 0
+    while r and n < 6 do
+      if r.key and SPOT[r.key] then return SPOT[r.key] end
+      r, n = r.parent and (mine[r.parent] or BY_KEY[r.parent]), n + 1
+    end
+  end
+  for _, r in ipairs(rows) do
+    local s, fresh = not free and spot(r) or nil, nil
+    if s then g, fresh = groupOf(s[1], s[2], s[3])
+    else g, fresh = groupOf(cat, group, not free and RANK[cat .. "/" .. group] or (order or 50) * 1000 + #LIST) end
+    if not touched[g] then
+      -- (titre déjà là : ses lignes se suivent, et la place demandée la plus haute l'emporte)
+      if not s and not fresh and order and order * 1000 < g.order then
+        g.order = order * 1000
+        for i, o in ipairs(LIST) do if o == g then table.remove(LIST, i) break end end
+        local at = #LIST + 1
+        while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
+        table.insert(LIST, at, g)
+      end
+      touched[g] = true
+    end
+    g.rows[#g.rows + 1] = r
+  end
+  if not g then g = groupOf(cat, group, RANK[cat .. "/" .. group] or (order or 50) * 1000 + #LIST) end
+  for x in pairs(touched) do if ns.CONFORT_PLAN[x.cat] then tidy(x) end end
   for _, r in ipairs(rows) do
     if r.key then BY_KEY[r.key] = r end
     for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end end
@@ -496,6 +668,5 @@ ns.ConfortSay("inviteOn", "inviteSay", "Qui t'a invité dans son groupe.")
 ns.ConfortSay("duelOn", "duelSay", "Qui t'a demandé en duel.")
 ns.ConfortSay("dungeonRun", "runSay", "Ton temps à la fin du donjon, et ton record.")
 ns.ConfortSay("listCraftDone", "listDoneSay", "Quand une recette de ta liste de courses est toute fabriquée.")
-ns.ConfortSay("autoRecipes", "recipesSay", "Un rappel, au plus une fois par jour, d'ouvrir les métiers que la guilde ne voit pas encore.")
 ns.ConfortSay("raidReserve", "reserveSay", "Qui a réservé un objet qui tombe, et un rappel le jour du raid si tu n'as rien réservé.")
 ns.ConfortSay("shareErrors", "blockedSay", "Quand le jeu bloque une action de l'addon.")

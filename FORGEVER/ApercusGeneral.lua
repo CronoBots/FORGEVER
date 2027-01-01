@@ -238,7 +238,7 @@ P("recordShare", function()
     caption = L("Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs.", "Off: your sheet is removed on their side; you still see theirs.") }
 end)
 -- FORGEVER_Guilde/HubGuilde.lua, page « Artisans » : « N recettes · clic : voir », « recettes pas encore lues »
-P("autoRecipes", function()
+P("shareRecipes", function()
   return { kind = "list", title = L("Artisans", "Crafters") .. " · " .. L("Couture", "Tailoring"), rows = {
     { icon = I .. "ClassIcon_Hunter", text = hunter("Drakotan") .. "  ·  " .. L("14 recettes", "14 recipes") .. soft(" · " .. L("clic : voir", "click: show")) },
     { icon = I .. "ClassIcon_Warrior", text = warrior("Brennos") .. "  ·  " .. L("recettes pas encore lues", "recipes not read yet") } },

@@ -18,7 +18,7 @@ local BAGS = { "bagView", "bagIlvl", "bagGreyJunk", "bagBoE", "bagSetMark", "bag
 local RARES = { "rareAlert", "rareDots", "rareChests", "rareMini" }
 local NEIGHBOURS = {
   -- (keys : ses réglages repris à l'import sans porter « ofa », ImportOneForAll.lua)
-  { dir = "OneForAll", ofa = true, keys = { "autoRepair", "sellJunk", "ahTab", "tooltipBis", "lootToast", "cdAlert", "tooltip", "bagArrows", "questReward", "setArrows",
+  { dir = "OneForAll", ofa = true, keys = { "autoRepair", "sellJunk", "ahTab", "tooltipBis", "lootToast", "cdAlert", "tooltip", "bagArrows", "questReward",
     "dungeonWindow", "mapPins", "mapShare" } },
   { dir = "EasyWoW", keys = { "talentPlanNext", "ahOutbid", "questGroupTip", "homeNow", "arrow", "guildEventRemind", "raidReport" } },
   { dir = "Polestar", keys = { "arrow", "questDropTip", "questLeftTip", "questMarks", "autoSummon", "autoRes", "autoRelease", "breathAlert", "questItem" } },

@@ -123,7 +123,7 @@ local function build(v)
     local k = newCard(c); v.groups[i] = k
     k.title:SetText(FrEn(g.name[1], g.name[2])); k.note:SetText("")
     k.lines = {}
-    for j = 1, #g do
+    for j = 1, ns.LIFE_ROWS do
       local l = newLine(k, true); k.lines[j] = l
       l:SetHeight(SUBJ); l:SetPoint("TOPLEFT", 6, -(36 + (j - 1) * SUBJ)); l:SetPoint("RIGHT", -6, 0)
     end
@@ -191,11 +191,12 @@ PAGE_FUNCS.stats = function()
     k:SetShown(top)
     if top then
       local g = ns.LIFE_GROUPES[i]
-      gh = 36 + #g * SUBJ + 8
+      gh = 36 + ns.LIFE_ROWS * SUBJ + 8
+      local data = ns.LifeGroup(g, S.zero)
       k:ClearAllPoints(); k:SetPoint("TOPLEFT", c, "TOPLEFT", ((i - 1) % cols) * (gw + GAP), -(y + math.floor((i - 1) / cols) * (gh + GAP))); k:SetSize(gw, gh)
       k.box:SetColors(t.well, s.border); k.title:SetTextColor(rgb(s.text))
       for j, l in ipairs(k.lines) do
-        local d = ns.LifeStat(g[j][1])
+        local d = data[j]
         if d then put(l, d) else l.d = false; l:Hide() end
       end
     end

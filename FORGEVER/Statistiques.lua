@@ -83,7 +83,8 @@ function ns.StatName(id)
 end
 
 ---------------------------------------------------------------------------
--- Les plus parlantes, rangées : { groupe, { numéro ou clé, nom court, icône } … }
+-- Les plus parlantes, rangées : { groupe, { numéro ou clé, nom court, icône } … } ; six par groupe à l'écran, celles que
+-- le jeu laisse à zéro (les dégâts infligés…) passent leur place aux suivantes (ns.LifeGroup)
 ---------------------------------------------------------------------------
 ns.LIFE_GROUPES = {
   { name = { "Ton aventure", "Your adventure" },
@@ -99,10 +100,14 @@ ns.LIFE_GROUPES = {
     { 193, "Plus gros coup", "Biggest hit", "Ability_Warrior_SavageBlow" },
     { 189, "Plus gros soin", "Biggest heal", "Spell_Holy_HolyBolt" },
     { 197, "Dégâts infligés", "Damage done", "Spell_Fire_Fire" },
-    { 198, "Soins effectués", "Healing done", "Spell_Holy_FlashHeal" } },
+    { 198, "Soins effectués", "Healing done", "Spell_Holy_FlashHeal" },
+    { 1337, "Types de créatures tués", "Creature types killed", "Ability_Hunter_BeastTaming" },
+    { 345, "Potions de soins bues", "Health potions used", "INV_Potion_54" },
+    { 344, "Bandages posés", "Bandages used", "INV_Misc_Bandage_12" },
+    { 347, "Repas pris", "Food eaten", "INV_Misc_Food_15" } },
   { name = { "PvP", "PvP" },
     { "hk", "Victoires honorables", "Honorable kills", ns.PVP_ICON },
-    { 1487, "Coups fatals", "Killing blows", "Ability_Rogue_Eviscerate" },
+    { 1491, "Coups fatals en bataille", "Battleground killing blows", "Ability_Rogue_Eviscerate" },
     { 318, "Morts face aux joueurs", "Deaths to players", "Ability_Creature_Cursed_02" },
     { 839, "Champs de bataille joués", "Battlegrounds played", "INV_BannerPVP_01" },
     { 840, "Champs de bataille gagnés", "Battlegrounds won", "INV_Misc_Ribbon_01" },
@@ -148,6 +153,18 @@ function ns.LifeStat(key)
   end
   o.label = o.label or o.name
   return o
+end
+
+ns.LIFE_ROWS = 6
+function ns.LifeGroup(g, zero)
+  local out, none = {}, {}
+  for _, x in ipairs(g) do
+    local d = ns.LifeStat(x[1])
+    if d then local t = (d.n or 0) > 0 and out or none; t[#t + 1] = d end
+  end
+  if zero then for _, d in ipairs(none) do out[#out + 1] = d end end
+  for i = #out, ns.LIFE_ROWS + 1, -1 do out[i] = nil end
+  return out
 end
 
 ---------------------------------------------------------------------------

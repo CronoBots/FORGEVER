@@ -1102,7 +1102,6 @@ ns.DEFAULT_OPTS = {
   dungeonWindow = false,
   bossAlert = false,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
   sellJunk = false,       -- vendre les objets gris chez le marchand
-  autoRecipes = false,
   trainerAlert = false,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
   autoRepair = false,     -- réparer automatiquement chez le marchand (fonds de la guilde d'abord, si autorisé)
   itemCounts = false,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
@@ -1126,7 +1125,7 @@ ns.DEFAULT_OPTS = {
 -- Allumés au départ jusqu'à la 3.9.10 : gardés allumés une fois pour ceux qui avaient déjà l'addon, et proposés d'un clic
 -- (Réglages › Général › « Tout allumer »). Options (ns.DEFAULT_OPTS) et réglages des pages Réglages (WFO_DB.confort).
 ns.ON_BEFORE_3_10 = {
-  "ahShare", "ahTab", "arrow", "autoRecipes", "autoRepair", "bagArrows", "bookAlert", "bossAlert", "breathAlert",
+  "ahShare", "ahTab", "arrow", "autoRepair", "bagArrows", "bookAlert", "bossAlert", "breathAlert",
   "cameraZoom", "cdAlert", "charSheet", "chatHistory", "copyChat", "craftTimeLeft", "dockTimer", "dungeonWindow",
   "durability", "fadeMoving", "flightMapNow", "flightRemind", "flightTimes", "guildBankShare", "itemCounts",
   "lootAlert", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapShare",

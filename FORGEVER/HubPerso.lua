@@ -1659,7 +1659,7 @@ local function PROF_CAMPING(cur)
       local can = g.rank and g.rank >= o.skill
       list[#list + 1] = { key = "camp:" .. o.item, id = o.item, title = ns.CraftItemName(o.item), quality = 1, icon = itemIcon(o.item), noWish = true,
         sub = ns.FrEn("compétence " .. o.skill, "skill " .. o.skill) .. " · " .. o.effect,
-        right = o.known and ns.FrEn("connue", "known") or g.mine and not can and ns.FrEn("plus tard", "later") or nil,
+        right = o.known and ns.FrEn("connue", "known") or g.mine and (can and ns.FrEn("à apprendre", "to learn") or ns.FrEn("plus tard", "later")) or nil,
         rightColor = o.known and { 0.25, 1, 0.25 } or nil, tipLines = { o.effect, " ", "Clic : voir la recette" },
         onClick = o.e and function() ns:_ShowRecipe(o.spell) end or nil }
     end
@@ -1883,7 +1883,7 @@ PAGE_FUNCS.profs = function()
         list[#list + 1] = { header = ns.FrEn("Faveur · " .. c[2] .. (known > 0 and (" · " .. known .. " connue" .. (known > 1 and "s" or "")) or ""),
           "Favor · " .. c[2] .. (known > 0 and (" · " .. known .. " known") or "")), count = #g }
         for _, e in ipairs(g) do
-          local x = row(e.r, e.known and "|cff40ff40Connue|r · " or "")
+          local x = row(e.r, "")
           if e.known then x.right, x.right2, x.rightColor, x.pct = "connue", nil, { 0.25, 1, 0.25 }, nil end
           list[#list + 1] = x
         end

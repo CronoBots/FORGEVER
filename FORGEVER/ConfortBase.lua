@@ -30,6 +30,7 @@ ns.ConfortDefine("butin", "Marchands", {
 ns.ConfortDefine("butin", "Marquer un objet", {
   { key = "junkKey", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Clic pour marquer un objet de tes sacs",
     desc = "Une première fois : à vendre. Encore une : à garder. Encore une : plus de marque." },
+  { key = "markSigns", label = "Signe sur les objets marqués", desc = "Un cadenas sur ceux à garder, une pièce sur ceux à vendre, et une ligne dans leur infobulle.", def = true, changed = function() if ns.ScheduleBagArrows then ns:ScheduleBagArrows() end end },
   { key = "keepList", kind = "action", button = "Liste…", label = "Liste « À garder »", desc = "Jamais vendus, ni proposés à la vente ou à jeter, pour ce personnage.",
     run = function() ns:ShowConfortList("keep") end },
 })

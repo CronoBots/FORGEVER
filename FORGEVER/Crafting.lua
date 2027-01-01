@@ -779,8 +779,11 @@ function ns:PriceCompareList()
       if i.isBound then tied[i.itemID] = true else free[i.itemID] = i.hyperlink or i.itemID end
     end)
   end
+  -- (ni la munition équipée, ni le tamis à sel d'un travailleur du cuir : ils servent, 01/01/2027)
+  local okA, ammo = pcall(GetInventoryItemID, "player", 0)
+  local ranks = self.MyProfessionRanks and self:MyProfessionRanks() or {}
   for id, n in pairs(inv and inv.bags or {}) do
-    local c = self:PriceCompare(id)
+    local c = (id == (okA and ns.isNum(ammo) and ammo) or id == 15846 and ranks[165]) and {} or self:PriceCompare(id)
     local a = free[id] and self:SellAdvice(id, free[id])
     if a and a.ah then
       c.ah, c.net, c.guess, c.wanted, c.save, c.resale = a.ah, a.net, a.guess, a.wanted, nil, nil

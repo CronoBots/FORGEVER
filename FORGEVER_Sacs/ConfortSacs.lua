@@ -6,9 +6,9 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS
 
 ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin, une récompense ou un courrier ne rentre pas : d'abord ce qui libère une place sans rien perdre, puis tes objets les moins chers. Tu choisis.", def = false, ofa = "bagsFull" },
-  { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
-  { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
-  { key = "bagsUse", parent = "bagsFull", label = "Proposer d'abord d'apprendre ou d'équiper", desc = "Une recette que tu peux apprendre, un objet qui lance une quête, une pièce pour un emplacement vide : un clic et la case est libre.", def = true },
+  { key = "bagsLowOnly", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
+  { key = "bagsAH", label = "Compter les prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
+  { key = "bagsUse", label = "Proposer d'abord d'apprendre ou d'équiper", desc = "Une recette que tu peux apprendre, un objet qui lance une quête, une pièce pour un emplacement vide : un clic et la case est libre.", def = true },
   { key = "bagsWorth", parent = "bagsFull", label = "Seulement quand l'échange en vaut la peine", desc = "Devant un butin, la fenêtre reste fermée s'il vaut moins que tout ce que tu pourrais jeter.", def = false },
   { key = "bagsSound", parent = "bagsFull", label = "Un son quand la fenêtre s'ouvre", desc = "Pour ne pas manquer un butin resté par terre.", def = false },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
@@ -17,7 +17,7 @@ ns.ConfortDefine("sacs", "Sacs pleins", {
   { key = "roomShopAt", parent = "roomShop", kind = "choice", label = "S'ouvre quand il reste", desc = "Le nombre de places libres à partir duquel la liste s'ouvre toute seule.", def = 2,
     options = { { 0, "Aucune place" }, { 1, "1 place" }, { 2, "2 places" }, { 3, "3 places" }, { 5, "5 places" }, { 10, "10 places" }, { 999, "Toujours" } } },
   { key = "roomShopBtn", parent = "roomShop", label = "Un bouton sur la fenêtre du marchand", desc = "Il dit combien de places il te reste et ouvre la liste d'un clic.", def = true },
-  { key = "roomAsk", parent = "roomShop", label = "Confirmer avant de vendre plusieurs objets", desc = "Le bouton qui vend plusieurs objets demande un second clic.", def = false },
+  { key = "roomAsk", label = "Confirmer avant de vendre plusieurs objets", desc = "Le bouton qui vend plusieurs objets demande un second clic.", def = false },
   -- Le plan (24/12/2026) : trois niveaux. « En premier » : les objets gris, ce que tu as marqué « à vendre », et ce
   -- que ces deux règles ajoutent ; « si besoin » : le reste, le moins cher d'abord ; « jamais » : ce que tu as marqué
   -- « à garder », et tout ce qui te sert encore.
