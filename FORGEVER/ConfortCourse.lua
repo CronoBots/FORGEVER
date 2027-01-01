@@ -52,7 +52,15 @@ end
 ns._RunChoices, ns._RunPack = choices, packRolls -- (tests)
 local tidy = CreateFrame("Frame")
 tidy:RegisterEvent("PLAYER_LOGIN")
-tidy:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); C_Timer.After(8, function() if ns.db then pcall(runs) end end) end)
+tidy:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); C_Timer.After(8, ns._RunTidy) end)
+function ns._RunTidy()
+  if not ns.db then return end
+  pcall(runs)
+  -- (tes autres personnages aussi : sinon leur sauvegarde restait lourde jusqu'à leur prochaine connexion)
+  for _, c in pairs(type(ns.db.confortChar) == "table" and ns.db.confortChar or {}) do
+    for _, x in ipairs(type(c) == "table" and type(c.runs) == "table" and c.runs or {}) do if type(x) == "table" then packRolls(x.rolls) end end
+  end
+end
 -- Départ du temps (Réglages › « Le temps part ») : en entrant (comme avant), au premier ennemi vaincu ou au premier boss
 local function startMode() local m = ns:Confort("runStart"); return (m == "kill" or m == "boss") and m or "entry" end
 -- Records : un par façon de compter (un temps compté dès l'entrée ne se compare pas à un temps compté au premier boss),

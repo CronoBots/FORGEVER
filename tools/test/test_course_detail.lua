@@ -107,5 +107,14 @@ check("rouverte : la liste", not w.run and w.search._shown and not clean(w.rows[
 w.rows[1]:GetScript("OnClick")(w.rows[1]); w.rows[1]:GetScript("OnClick")(w.rows[1])
 check("« Tous tes donjons » : retour à la liste", not w.run)
 
+-- Les donjons de tes autres personnages : rangés aussi à la connexion
+do
+  local r = { n = "X", all = { { n = "Aa", c = "MAGE", s = 1, r = 42 }, { n = "Bb", c = "ROGUE", s = 0 } } }
+  ns.db.confortChar["Autre Perso-Forever"] = { runs = { { rolls = { r } } } }
+  FireEvent("PLAYER_LOGIN"); RunTimers()
+  if r.all then ns._RunTidy() end -- (l'événement de connexion ne sert qu'une fois)
+  check("autre personnage : ses jets rangés, rien de perdu", r.all == nil and #ns._RunChoices(r) == 2 and ns._RunChoices(r)[1].r == 42)
+end
+
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)
