@@ -95,6 +95,20 @@ do
   check("Sabres corrompus : son étape est placée à Gangrebois", found and found[1] == 1448 and found[2].kind == "e", found and found[1])
   local src = io.open("FORGEVER_Quetes/QuetesCarte.lua", "rb"):read("a")
   check("trois points de quête en cours, pas le « ! »", src:find('"quest-in-progress-icon-yellow"', 1, true) and not src:find("Crosshair_Quest_32", 1, true) and not src:find('"À découvrir" }', 1, true))
+  -- Le panier encore dans les sacs : le puits de lune d'abord, pour la carte comme pour la flèche ; lâché : Winna
+  local count, bag, st, title, done = C_Item.GetItemCount, 1, C_SuperTrack, C_QuestLog.GetTitleForQuestID, C_QuestLog.ReadyForTurnIn
+  C_Item.GetItemCount = function(id) return id == 12565 and bag or 0 end
+  C_QuestLog.GetTitleForQuestID = function() return "Sabres corrompus" end; C_QuestLog.ReadyForTurnIn = function() return false end
+  C_SuperTrack = { GetSuperTrackedQuestID = function() return 4506 end }
+  C_QuestLog.GetQuestsOnMap = function(m) return m == 1448 and { { questID = 4506, x = 0.342, y = 0.523 } } or {} end
+  local bestMap = C_Map.GetBestMapForUnit; C_Map.GetBestMapForUnit = function() return 1448 end
+  local a = ns.QuestAreas(1448); check("carte : seulement le puits", #a == 1 and math.abs(a[1].x - 0.3232) < 1e-6 and a[1].text:find("chaton", 1, true), #a)
+  local t = ns._Fleche.target(); check("flèche : au puits d'abord, et elle dit quoi faire", t and t.map == 1448 and math.abs(t.y - 0.6656) < 1e-6 and t.sub and t.sub:find("lâche le chaton", 1, true), t and t.y)
+  bag = 0
+  t = ns._Fleche.target(); check("chaton lâché : retour chez Winna", t and math.abs(t.y - 0.523) < 0.01 and t.sub == "Ramène le chat à Winna", t and t.y)
+  C_QuestLog.ReadyForTurnIn = function() return true end; bag = 1
+  t = ns._Fleche.target(); check("quête finie : jamais renvoyé au puits", t and t.y < 0.6 and t.sub == nil, t and t.y)
+  C_Item.GetItemCount, C_SuperTrack, C_QuestLog.GetTitleForQuestID, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestsOnMap, C_Map.GetBestMapForUnit = count, st, title, done, nil, bestMap
   C_QuestLog.GetInfo, C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestObjectives = info, n, objs
 end
 if fails > 0 then os.exit(1) end

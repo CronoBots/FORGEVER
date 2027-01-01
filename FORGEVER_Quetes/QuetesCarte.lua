@@ -103,6 +103,24 @@ function ns.QuestPlaces(q, done)
   return out
 end
 
+-- Étape que le journal ne dit pas (01/01/2027, « Sabres corrompus : ça ne me guide pas où aller ? » : il n'écrit que « ramener le
+-- chat à Winna », et la flèche y menait avant que le chaton soit lâché au puits). Lieux : QuestieDB (GPL-3.0), comparés aux
+-- nôtres pour les 89 quêtes à étape cachée : les autres mènent déjà au bon endroit. L'objet de la quête s'utilise une fois et
+-- disparaît : tant qu'il est dans tes sacs, l'étape reste à faire.
+-- [quête] = { objet, carte, x, y, l'étape, la suite }
+local FIRST = {
+  [4506] = { 12565, 1448, 32.32, 66.56, { "D'abord : lâche le chaton près du puits de lune corrompu", "First: release the kitten near the corrupted moonwell" },
+    { "Ramène le chat à Winna", "Bring the cat back to Winna" } },
+  [5721] = { 15209, 1423, 38.8, 91.2, { "D'abord : pose les reliques sur la place de Darrowshire", "First: place the relics in Darrowshire's town square" } },
+}
+-- { map, x, y, text } tant que l'étape reste à faire ; sinon nil, et ce qu'il reste à faire après elle
+function ns.QuestStep(q)
+  local f = FIRST[q]
+  if not f then return nil end
+  if (num(ask(C_Item and C_Item.GetItemCount or GetItemCount, f[1])) or 0) > 0 then return { map = f[2], x = f[3], y = f[4], text = ns.FrEn(f[5][1], f[5][2]) } end
+  return nil, f[6] and ns.FrEn(f[6][1], f[6][2]) or nil
+end
+
 local MAX_AREAS = 240 -- zones dessinées au plus sur une carte
 
 -- Quêtes du journal pas encore finies, et pour chacune ses objectifs pas finis : { q, titre, { key, text, kind } }
@@ -137,7 +155,11 @@ function ns.QuestAreas(mapID)
   if type(spots) ~= "table" then return {} end
   local out = {}
   for _, quest in ipairs(logQuests()) do
-    local at = spots[quest.q]
+    local at, first = spots[quest.q], ns.QuestStep(quest.q)
+    if first then -- (le reste attend : seule l'étape à faire maintenant est montrée)
+      at = nil
+      if first.map == mapID then out[#out + 1] = { x = first.x / 100, y = first.y / 100, r = 15, kind = "e", quest = quest.title, text = first.text } end
+    end
     for _, o in ipairs(at and quest.left or {}) do
       for _, p in ipairs(at[o.key] or {}) do
         if #out >= MAX_AREAS then return out end
@@ -285,4 +307,14 @@ local function drawSoon()
   C_Timer.After(0.3, function() pending = false; draw() end)
 end
 ns.ConfortWhen({ "questAreas", "questAreasTracked" }, function(on) if on then pcall(hook) end; draw() end)
+-- L'objet vient d'être utilisé (ou reçu) : la flèche et la carte passent à la suite sans attendre
+local had = {}
+ns.ConfortEvent({ "arrow", "questAreas" }, { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD" }, function()
+  local moved = false
+  for q in pairs(FIRST) do
+    local now = ns.QuestStep(q) ~= nil
+    if had[q] ~= now then had[q] = now; moved = true end
+  end
+  if moved then drawSoon(); if ns._Fleche then ns._Fleche.refresh(true) end end
+end)
 ns.ConfortEvent("questAreas", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED" }, drawSoon)

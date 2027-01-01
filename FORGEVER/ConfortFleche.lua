@@ -114,6 +114,12 @@ end
 local kept = {} -- le lieu montré pour une quête qui en a plusieurs
 local function questTarget(q, tracked)
   local done = yes(ask(C_QuestLog and C_QuestLog.ReadyForTurnIn, q)) or yes(ask(C_QuestLog and C_QuestLog.IsComplete, q))
+  local first, after
+  if not done and ns.QuestStep then first, after = ns.QuestStep(q) end
+  if first then -- (une étape que le journal ne dit pas : elle passe avant le lieu donné par le jeu)
+    local title = ask(C_QuestLog and C_QuestLog.GetTitleForQuestID, q)
+    return { key = "q" .. q .. "a", map = first.map, x = first.x / 100, y = first.y / 100, name = ns.isStr(title) and title or ns.FrEn("Ta quête", "Your quest"), sub = first.text }
+  end
   local m, x, y = questPlace(q, done)
   if not m and tracked then -- (ce que le jeu montre sur ta carte)
     local map = myZone()
@@ -145,7 +151,7 @@ local function questTarget(q, tracked)
   end
   if not m then return nil end
   local name = ask(C_QuestLog and C_QuestLog.GetTitleForQuestID, q)
-  return { key = "q" .. q, map = m, x = x, y = y, name = ns.isStr(name) and name or ns.FrEn("Ta quête", "Your quest"), done = done, unsure = #list == 0 and ns.QuestPlaces ~= nil }
+  return { key = "q" .. q, map = m, x = x, y = y, name = ns.isStr(name) and name or ns.FrEn("Ta quête", "Your quest"), done = done, sub = after, unsure = #list == 0 and ns.QuestPlaces ~= nil }
 end
 local function nearestQuest()
   local best, d

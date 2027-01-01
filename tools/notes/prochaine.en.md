@@ -73,6 +73,7 @@
 - **A nearby rare, in one click.** Its portrait shows under your quest targets. Click it to target it, with your mark over its head. On for everyone, you can turn it off in Settings › Map. <!-- option: rareFaces -->
 - **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->
 - **An objective no longer looks like a quest to pick up.** On the map, a step of a quest in progress shows three dots, not a "!". <!-- option: questAreas -->
+- **The right step first.** When your log only gives the end of a quest, as with "Corrupted Sabers", the arrow leads to the step that comes before, and tells you what to do there. <!-- option: arrow -->
 - **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->
 - **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. Click a quest's name to follow it. <!-- option: questFaces -->
 - **Quests in the right place.** The game sometimes shows a quest in the wrong zone (Felwood's Blood Amber, in Mount Hyjal). The arrow now checks every quest against its known places and leads you where it is really done. <!-- option: arrow -->
