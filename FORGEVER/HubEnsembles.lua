@@ -131,20 +131,8 @@ local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .
 local S = {}
 ns._SetsView = S -- (tests)
 HX.FILTERS.sets = { t = S, def = { class = function() return (select(2, UnitClass("player"))) end, group = false, tier = false, started = false } }
--- Menu de gauche, sous « Ensembles » : une origine par ligne (un nouveau clic les montre toutes)
-local GROUP_NAV = { raid = { "De raid", "INV_Misc_Head_Dragon_01" }, dungeon = { "De donjon", "INV_Misc_Key_10" }, pvp = { "JcJ", "INV_BannerPVP_02" },
-  crafted = { "Fabriqués", "Trade_BlackSmithing" }, world = { "Du monde", "INV_Misc_Map_01" } }
 -- Clic sur « Ensembles » : toutes les origines
 function ns._SetsHome() S.group, S.tier, S.open = nil, nil, nil; resetScroll(); ns:ShowHub("sets") end
-function ns._SetGroups()
-  local out = {}
-  for _, g in ipairs(GROUPS) do
-    local n = GROUP_NAV[g[1]]
-    out[#out + 1] = { key = g[1], solo = true, name = n[1], icon = "Interface\\Icons\\" .. n[2], on = hub.page == "sets" and S.group == g[1],
-      click = function() S.group, S.tier, S.open = (hub.page ~= "sets" or S.group ~= g[1]) and g[1] or nil, nil, nil; resetScroll(); ns:ShowHub("sets") end }
-  end
-  return out
-end
 PAGE_FUNCS.sets = function()
   clearToolbar()
   local _, mine = UnitClass("player")

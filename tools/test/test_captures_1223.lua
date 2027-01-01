@@ -20,9 +20,9 @@ check("accueil : aucun nom de page en double", twice == nil, twice)
 
 -- Ensembles : seule l'origine ouverte s'allume ; clic sur « Ensembles » : toutes
 ns._SetsView.group = "raid"; ns:ShowHub("sets")
-check("ensembles : l'origine allumée, pas la page", hub.navButtons["sets:raid"].active and hub.navButtons.sets.subOn)
+check("ensembles : pas de sous-lignes, l'origine se choisit dans la page", hub.navButtons["sets:raid"] == nil and ns._SetsView.group == "raid")
 hub.navButtons.sets._scripts.OnClick(hub.navButtons.sets, "LeftButton")
-check("clic sur Ensembles : toutes les origines", ns._SetsView.group == nil and not hub.navButtons.sets.subOn)
+check("clic sur Ensembles : toutes les origines", ns._SetsView.group == nil)
 
 -- Tous les objets : le nom arrive après coup
 hub.query = ""; ns:ShowHub("lookup")
@@ -38,7 +38,7 @@ if row then
 end
 
 -- Récompenses JcJ : la même pièce une seule fois
-ns:ShowHub("pvpshop"); hub.navButtons["pvpshop:armor"]._scripts.OnClick(hub.navButtons["pvpshop:armor"], "LeftButton")
+ns:ShowHub("pvpshop"); PickChoice(hub.toolButtons[0], "Armures")
 local names, dup, n = {}, nil, 0
 for _, d in ipairs(hub.list) do
   if d.id then

@@ -50,7 +50,13 @@ check("seulement ce que ta classe porte", wear == 0, wear)
 check("autres objets du vendeur : la monture, à ta portée", g[OTHER] and g[OTHER][1].id == 29466 and g[OTHER][1].right == "à ta portée")
 -- Sous-menu : une ligne par vue dans la liste de gauche (23/12/2026)
 local hub = WFOHubFrame
-local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers() end
+local AISLE = { seals = "Sceaux", arms = "Armes et boucliers", other = "Autres", armor = "Armures" } -- (01/01/2027 : des boutons en haut de la boutique)
+local function nav(k)
+  local a = AISLE[k:match("^pvpshop:(.+)$") or ""]
+  if k == "pvpshop" or a then k = "pvpshop:shop" end
+  local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers()
+  if a then PickChoice(hub.toolButtons[0], a); RunTimers() end
+end
 local function read()
   local out, cur = {}, nil
   for _, r in ipairs(hub.list) do if r.header then cur = {}; out[r.header] = cur; out[#out + 1] = r.header elseif cur then cur[#cur + 1] = r end end
@@ -61,14 +67,14 @@ nav("pvpshop:seals")
 local ids, wishable = 0, true
 for _, r in ipairs(hub.list) do if r.id then ids = ids + 1; if r.noWish then wishable = false end end end
 check("Sceaux : les huit, ajoutables aux souhaits", ids == 8 and wishable and hub.pageTitle._text == "Récompenses JcJ · Sceaux", ids)
-check("la vue ouverte allumée, pas sa page", hub.navButtons["pvpshop:seals"].active and hub.navButtons.pvpshop.subOn == true)
+check("la vue ouverte allumée, pas sa page", hub.navButtons["pvpshop:shop"].active and hub.navButtons.pvpshop.subOn == true)
 nav("pvpshop:arms"); local badArm = 0
 for _, r in ipairs(hub.list) do local d = r.id and ns.DBItem(r.id); if d and d.cls ~= 2 and d.loc ~= "INVTYPE_SHIELD" and d.loc ~= "INVTYPE_HOLDABLE" and not d.loc:find("RANGED") and d.loc ~= "INVTYPE_RELIC" then badArm = badArm + 1 end end
 check("Armes : que des armes", #hub.list > 3 and badArm == 0, badArm)
 nav("pvpshop:other"); check("Autres objets : la monture", read()["Autres objets des vendeurs"][1].id == 29466)
 -- Retour en arrière : la vue d'avant, puis la page entière sans filtre
-check("Précédent : revient à la vue d'avant", ns._HubGo(-1) and hub.navButtons["pvpshop:arms"].active)
-nav("pvpshop"); check("clic sur Récompenses : la page entière", hub.navButtons.pvpshop.subOn == false and #read() > 6, #read())
+check("Précédent : revient à la vue d'avant", ns._HubGo(-1) and ns._HubGo(-1) and hub.pageTitle._text:find("Armes", 1, true) ~= nil)
+nav("pvpshop"); check("clic sur Récompenses : la page entière", hub.navButtons["pvpshop:shop"].active and #read() > 6, #read())
 -- À réunir
 nav("pvpshop:goal"); local g2 = read()
 check("rien de choisi : comment faire", g2["Choisis ce que tu veux"] ~= nil and g2["Ton armure épique · 0/8"] ~= nil, table.concat(g2, " / "))

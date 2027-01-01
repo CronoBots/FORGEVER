@@ -1390,23 +1390,30 @@ end
 function ns._CraftAll() ns._CraftOpen(0) end
 local SECONDARY_LINE = { [185] = true, [129] = true, [356] = true } -- cuisine, secourisme, pêche
 function ns._CraftLines()
-  local mine, out = {}, {}
-  for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true end
+  local mine, rank, out = {}, {}, {}
+  for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true; rank[p.skillLine] = (p.rank or 0) > 0 and tostring(p.rank) or nil end
   local here = hub.page == "profs" and (hub.profTab or "book") == "book" and currentLine()
-  -- (31/12/2026, « avoir des séparations là où c'est nécessaire et inclure les métiers secondaires ») trois groupes, un
-  -- trait avant chacun : tes métiers principaux, les métiers secondaires (les trois, appris ou non), les autres métiers
+  -- Trois groupes : tes métiers principaux, les métiers secondaires (les trois, appris ou non), puis les autres, repliés
+  -- sur une seule ligne (01/01/2027) ; un clic la déplie, et elle s'ouvre d'elle-même quand l'un d'eux est affiché
   local function group(pass, l)
     if SECONDARY_LINE[l[1]] then return pass == 2 end
     return pass == (mine[l[1]] and 1 or 3)
   end
+  local others, inside = {}, false
   for pass = 1, 3 do
-    local first = true
     for _, l in ipairs(ns.RECIPE_LINES) do
       if group(pass, l) then
-        out[#out + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], cut = first, group = pass, click = function() ns._CraftOpen(l[1]) end }
-        first = false
+        local t = pass == 3 and others or out
+        t[#t + 1] = { key = tostring(l[1]), name = ns.RecipeLineLabel(l[1]), icon = l[3], on = here == l[1], group = pass, note = rank[l[1]], click = function() ns._CraftOpen(l[1]) end }
+        inside = inside or (pass == 3 and here == l[1])
       end
     end
+  end
+  if #others > 0 then
+    local open = rawget(hub, "craftOthers") or inside
+    out[#out + 1] = { key = "more", group = 3, note = open and "–" or "+", name = #others > 1 and string.format(ns.FrEn("Les %d autres métiers", "The other %d professions"), #others) or ns.FrEn("L'autre métier", "The other profession"),
+      icon = "Interface\\Icons\\INV_Misc_Note_01", on = false, click = function() hub.craftOthers = not open; HX.fillNav(hub); ns._FitTopNav(hub.topNav); for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end end }
+    if open then for _, x in ipairs(others) do out[#out + 1] = x end end
   end
   return out
 end

@@ -14,8 +14,9 @@ local hub = WFOHubFrame
 local function heads() local t = {}; for _, o in ipairs(hub.topNav.row) do if o.title then t[#t + 1] = o.head._text end end return table.concat(t, " / ") end
 check("l'addon est en anglais", ns.LANG == "en", ns.LANG)
 ns:ShowHub("talents")
-check("Personnage : titres traduits", heads() == "YOUR CLASS / PROGRESS / COLLECTIONS / BAGS AND CHARACTERS", heads())
+check("Classe : titres traduits", heads() == "Your class / Pets / Training", heads())
 ns:ShowHub("g:overview")
-check("Guilde : titres traduits", heads() == "MEMBERS / RAIDS / PROFESSIONS AND BANK / RANKINGS", heads())
+check("Guilde : titres traduits", heads() == "Members / Raids / Shared", heads())
+for k, v in pairs({ reps = "Progress / Collections / My things", gear = "Catalog", instances = "Dungeons and raids / World", pvp = "Rewards / Compare", craftsum = "My professions / Tools" }) do ns:ShowHub(k); check(k .. " : titres traduits", heads() == v, heads()) end
 print(fails == 0 and "MENU CINQ POINTS EN OK" or (fails .. " échec(s)"))
 if fails > 0 then error(fails .. " échec(s)") end

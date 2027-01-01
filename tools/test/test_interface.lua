@@ -91,24 +91,19 @@ ns.db.hubPins = { "best3" }; ns._HomeCards()
 check("… seule : remplacée", ns.db.hubPins[1] == "upgrades" and #ns.db.hubPins == 1)
 ns.db.hubPins = {}
 
--- Menu de gauche : icônes aussi quand il est déplié ; accueil rempli par les dernières pages, puis d'autres à voir
+-- Menu de gauche : icônes aussi quand il est déplié 
 ns.db.navCollapsed = nil
 local function lines() local t = {}; for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and o.b.key or o.head and "#" or "|" end return table.concat(t, " ") end
 ns:ShowHub("gear")
 local noIcon = 0
 for _, o in ipairs(hub.topNav.row) do if o.b and not (o.b.icon:IsShown() and o.b.label:IsShown()) then noIcon = noIcon + 1 end end
 check("déplié : chaque ligne a son icône et son nom", noIcon == 0, noIcon)
-ns:ShowHub("talents"); ns:ShowHub("bags"); ns:ShowHub("home")
-check("accueil : les dernières pages d'abord", lines():find("^home # bags talents gear") ~= nil, lines())
-local nl, seenK, twice = 0, {}, false
-for _, o in ipairs(hub.topNav.row) do if o.b then nl = nl + 1; twice = twice or seenK[o.b.key] or false; seenK[o.b.key] = true end end
-check("dix lignes au plus après le personnage, aucune deux fois", nl >= 9 and nl <= 11 and not twice, lines())
-seenK = hub.topNav.row[3].b; seenK._scripts.OnClick(seenK, "LeftButton"); check("un clic ouvre la page", hub.page == "bags", hub.page)
+ns:ShowHub("home"); check("accueil : pas de liste (01/01/2027)", not hub.topNav:IsShown())
+ns:ShowHub("bags"); check("ailleurs : la liste revient", hub.topNav:IsShown())
 local headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
-check("ailleurs (Sacs, chez le personnage) : seulement les titres de ses groupes", headsUp == 4, headsUp)
-ns:ShowHub("gear"); headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
-check("un onglet sans groupes titrés : plus de titres", headsUp == 0, headsUp)
-ns:SetConfort("hubRecent", false); ns:ShowHub("home"); check("coupé : ton personnage seul", lines() == "home", lines()); ns:SetConfort("hubRecent", true)
+check("les titres de ses groupes", headsUp == 3, headsUp)
+ns:ShowHub("g:overview"); ns:ShowHub("gear"); headsUp = 0; for _, h in ipairs(hub.topNav.heads) do if h:IsShown() then headsUp = headsUp + 1 end end
+check("un autre onglet : les siens seuls", headsUp == 1, headsUp)
 
 -- Pages vides : un bouton mène plus loin
 ns.db.wishlist = nil

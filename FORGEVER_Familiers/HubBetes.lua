@@ -948,12 +948,13 @@ end
 -- Les vues de la page, dans la liste de gauche de l'onglet Familiers (22/12/2026, « des sous-menus dans la liste de
 -- gauche, toujours des retours à faire ») : on passe de l'une à l'autre d'un clic. « Vue d'ensemble » : la question.
 local LINES = {
-  { "zone", "Rangs à apprendre", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
-  { "look", "Belles apparences", "Ability_Hunter_AspectOfTheMonkey" }, { "near", "Près de moi", "INV_Misc_Map_01" },
-  { "rare", "Bêtes rares", "Ability_Hunter_MarkedForDeath", kind = "rare", cut = true }, { "fav", "Bêtes suivies", "Ability_Hunter_SniperShot", kind = "fav" },
-  { "beast", "Toutes les bêtes", "INV_Misc_Spyglass_02" }, { "fam", "Familles", "Ability_Hunter_BeastCall" },
-  { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite" }, { "guide", "Bien apprivoiser", "INV_Misc_Book_09", cut = true },
-  { "plan", "Plan de dressage", "INV_Misc_Note_01" }, { "trainer", "Maîtres des familiers", "INV_Misc_GroupLooking" } }
+  { "fam", "Familles", "Ability_Hunter_BeastCall" }, { "zone", "Rangs à apprendre", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
+  { "fav", "Mes captures", "Ability_Hunter_SniperShot", kind = "fav" }, { "beast", "Toutes les bêtes", "INV_Misc_Spyglass_02" },
+  { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite", head = "Dressage" }, { "plan", "Plan de dressage", "INV_Misc_Note_01" },
+  { "guide", "Bien apprivoiser", "INV_Misc_Book_09" }, { "trainer", "Maîtres des familiers", "INV_Misc_GroupLooking" } }
+-- En haut de « Toutes les bêtes » (01/01/2027) : toutes, près de moi, les rares, les belles apparences
+local NAMES = { [false] = "Toutes les bêtes", near = "Près de moi", look = "Belles apparences", rare = "Bêtes rares" }
+local ABOUT = { { false, "Toutes" }, { "near", "Près de moi" }, { "rare", "Bêtes rares" }, { "look", "Belles apparences" } }
 local function openView(view, kind)
   S.view, S.kind, S.fam, S.open, S.pick = view, kind, nil, nil, nil
   hub.query = nil
@@ -962,17 +963,32 @@ end
 local function lineOn(l)
   if S.view ~= (l.kind and "beast" or l[1]) then return false end
   if l.kind then return S.kind == l.kind end
-  return l[1] ~= "beast" or (S.kind ~= "rare" and S.kind ~= "fav")
+  return l[1] ~= "beast" or S.kind ~= "fav"
+end
+HX.pageView.pets = { function() return (S.view or "home") .. "|" .. (S.kind or "") end, function(v) local a, b = tostring(v):match("^(.-)|(.*)$"); if a then S.view, S.kind = a, b ~= "" and b or nil end end }
+-- Où l'on est dans « Toutes les bêtes » : false, near, rare ou look ; nil ailleurs
+local function about()
+  if S.view == "near" or S.view == "look" then return S.view end
+  if S.view == "beast" and S.kind ~= "fav" then return S.kind == "rare" and "rare" or false end
+end
+HX.VIEWS.pets = { when = function() return about() ~= nil end }
+for i, l in ipairs(ABOUT) do
+  HX.VIEWS.pets[i] = { "pets", l[2], on = function() return about() == l[1] end,
+    set = function() S.view, S.kind, S.fam, S.open, S.pick = (l[1] == "near" or l[1] == "look") and l[1] or "beast", l[1] == "rare" and "rare" or nil, nil, nil, nil; hub.query = nil end }
 end
 function ns._PetLines()
   local out = {}
-  if hub.page ~= "pets" then return out end
+  local here = hub.page == "pets"
   for _, l in ipairs(LINES) do
-    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], on = lineOn(l), cut = l.cut, click = function() openView(l.kind and "beast" or l[1], l.kind) end }
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], on = here and (lineOn(l) or l[1] == "beast" and about() ~= nil), head = l.head, click = function() openView(l.kind and "beast" or l[1], l.kind) end }
   end
   return out
 end
-function ns._PetViewName() for _, l in ipairs(LINES) do if lineOn(l) then return l[2] end end end
+function ns._PetViewName()
+  local a = about()
+  if a then return NAMES[a] end
+  for _, l in ipairs(LINES) do if lineOn(l) then return l[2] end end
+end
 function ns._PetHome() openView("home") end
 
 -- L'accueil de la page : « Que cherches-tu ? » et quelques bêtes conseillées. Un mot tapé dans la recherche cherche dans

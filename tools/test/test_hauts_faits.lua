@@ -106,7 +106,7 @@ local secs = {}
 for _, s in ipairs(ns._HubSections()) do secs[#secs + 1] = s.label end
 check("pas de section Hauts faits en haut de la fenêtre", table.concat(secs, " | "):find("Hauts faits", 1, true) == nil, table.concat(secs, " | "))
 ns:ShowHub("achievements")
-check("catégories dans la page, pas dans la liste de gauche", hub.navButtons["ach:cat:general"] == nil and hub.subject[1] == "char" and hub.navButtons.achievements.bar:IsShown())
+check("catégories dans la page, pas dans la liste de gauche", hub.navButtons["ach:cat:general"] == nil and hub.subject[1] == "home" and hub.navButtons.achievements.bar:IsShown())
 check("ouverte sur le résumé, dans le menu du personnage", hub.page == "achievements" and hub.secView == "ach:summary" and hub.navButtons.achievements ~= nil and hub.side == "perso")
 -- La fenêtre d'origine (19/12/2026 : « c'était comme ceci dans le temps ») : catégories, résumé, parchemins
 local function panel() return clean(ns._AchPanelText()) end

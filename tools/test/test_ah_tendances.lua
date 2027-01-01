@@ -50,11 +50,8 @@ d.t = 4
 d.hist = { [501] = days(1000, 1000, 1000, 700), [502] = days(1000, 1000, 1000, 1050), [503] = days(1000, 1200, 800, 1000, 1500), [504] = days(2000, 2000, 2000, 2600) }
 ns:ShowHub("ah"); local hub = WFOHubFrame
 local function rows() local o = {}; for _, r in ipairs(hub.rows) do if r:IsShown() and r.data then o[#o + 1] = r.data end end return o end
-local btn
-for _, b in ipairs(hub.toolButtons) do
-  for _, sb in ipairs(b:IsShown() and rawget(b, "segs") or {}) do if sb:IsShown() and sb.text and sb.text._text == "Tendances" then btn = sb end end
-end
-check("bouton « Tendances » dans la page", btn ~= nil)
+local btn = hub.navButtons["ah:trend"] -- (01/01/2027 : une ligne de la liste de gauche)
+check("ligne « Tendances » à gauche", btn ~= nil and btn:IsShown())
 if btn then btn:GetScript("OnClick")(btn) else hub.ahTrend = true; ns:ShowHub("ah") end
 check("un clic ouvre la vue", hub.ahTrend == true and not hub.ahVendor)
 local H = FORGEVER_NS._HeroFrame

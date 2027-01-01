@@ -45,14 +45,13 @@ end)
 P("module:perso", function()
   local function row(icon, name, pages) return { icon = I .. icon, text = name .. (pages and soft(" · " .. pages) or "") } end
   return { kind = "list", title = L("Mon personnage", "My character"), rows = {
-    row("Achievement_Character_Orc_Male", L("Personnage", "Character"), L("Talents, Réputations, Sacs", "Talents, Reputations, Bags")),
-    row("INV_Chest_Plate06", L("Équipement", "Gear"), L("Améliorations, Liste BiS", "Upgrades, BiS list")),
-    row("Ability_Hunter_BeastTaming", L("Familiers", "Pets"), L("chasseurs", "hunters")),
-    row("INV_Misc_Key_10", L("Donjons", "Dungeons"), L("Donjons et raids", "Dungeons and raids")),
-    row("INV_BannerPVP_02", L("JcJ", "PvP"), L("Récompenses", "Rewards")),
+    row("INV_Misc_Book_09", L("Ton prénom", "Your name"), L("Accueil, Réputations, Sacs", "Home, Reputations, Bags")),
+    row("INV_Chest_Plate06", L("Équipement", "Gear"), L("Améliorations, Ensembles", "Upgrades, Sets")),
+    row("Ability_Marksmanship", L("Ta classe", "Your class"), L("Talents, Sorts, Familiers", "Talents, Spells, Pets")),
+    row("INV_Misc_Key_10", "PvE", L("Donjons, Raids, Rares", "Dungeons, Raids, Rares")),
+    row("INV_BannerPVP_02", "PvP", L("À réunir, Boutique", "To gather, Shop")),
     row("Trade_BlackSmithing", L("Métiers", "Professions"), L("À apprendre, Coûts", "To learn, Costs")),
-    row("INV_Misc_Coin_02", L("HV", "AH")),
-    row("INV_Misc_Map_01", L("Monde", "World"), L("Rares, Où trouver", "Rares, Where to find")) },
+    row("INV_Misc_Coin_02", L("HV", "AH"), L("Acheter, Vendre", "Buy, Sell")) },
     caption = L("Les onglets du haut de la fenêtre ; chacun s'éteint juste en dessous.", "The tabs at the top of the window; each one can be turned off just below.") }
 end)
 -- Hub.lua, onglet « Guilde » de ns._SUBJECTS.perso : ses pages, avec leurs icônes
@@ -132,16 +131,6 @@ P("findNear", function()
     { text = soft(L("Rien d'exact. Tu cherchais peut-être :", "No exact match. Did you mean:")) },
     { icon = I .. "Ability_Marksmanship", text = L("Talents", "Talents"), right = soft(L("Page", "Page")) } },
     caption = L("Une lettre changée, en trop, en moins, ou deux lettres inversées.", "One letter changed, added, missing, or two letters swapped.") }
-end)
--- Navigation.lua, HX.homeLines : « Dernières pages » puis « À voir aussi », cinq de chaque au plus
-P("hubRecent", function()
-  return { kind = "list", title = L("Dernières pages", "Recent pages"), rows = {
-    { icon = I .. "Spell_ChargePositive", text = L("Améliorations", "Upgrades") },
-    { icon = I .. "Ability_Marksmanship", text = L("Talents", "Talents") },
-    { icon = I .. "INV_Misc_Bag_08", text = L("Sacs et banque", "Bags and bank") },
-    { text = gold(L("À voir aussi", "See also")) },
-    { icon = I .. "INV_Misc_Note_02", text = L("Réputations", "Reputations") },
-    { icon = I .. "Achievement_Level_60", text = L("Hauts faits", "Achievements") } } }
 end)
 -- Navigation.lua (étoile dorée au bout du titre, HX.pins) ; HubAccueil.lua, wantCards : la carte « Page épinglée »
 P("hubPins", function()

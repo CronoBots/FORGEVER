@@ -28,30 +28,27 @@ local function row()
   for _, o in ipairs(hub.topNav.row) do t[#t + 1] = o.b and clean(o.b.label._text) or o.title and ("#" .. o.title) or "|" end
   return table.concat(t, " ")
 end
-local function tabs() local t = {}; for _, b in ipairs(hub.tabRow) do t[#t + 1] = b.subject[2] end return table.concat(t, " ") end
+local function tabs() local t = {}; for _, b in ipairs(hub.tabRow) do t[#t + 1] = ns._TabName(b.subject) end return table.concat(t, " ") end
 local function onTab() local t = {}; for _, b in ipairs(hub.tabRow) do if b.active then t[#t + 1] = b.subject[1] end end return table.concat(t, " ") end
 local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers() end
 local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b:IsShown() then n = n + 1 end end return n end
 
 -- 1) Neuf onglets (Familiers : chasseur), et les pages de chacun
 -- (31/12/2026 : dans l'ordre où on joue — toi, ton équipement, où aller le chercher, comment le payer, le monde, la guilde)
-local TABS = "Accueil Personnage Équipement Familiers Donjons JcJ Métiers HV Monde Guilde"
-check("dix onglets en haut", tabs() == TABS, tabs())
+local TABS = "Drakotan Équipement Chasseur PvE PvP Métiers HV Guilde" -- (01/01/2027 : huit onglets ; la classe réunit talents et familiers, PvE les donjons et le monde)
+check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
-  { "home", "Drakotan | Améliorations Talents Sacs et banque Réputations Hauts faits", { "home" } }, -- (d'autres pages à voir : HX.homeLines)
-  -- (30/12/2026 : ce que le personnage accumule est chez lui — harmonisations, livres, montures, caisses, réaux ; l'HV a son onglet)
-  -- (31/12/2026 : des petits titres de groupe dans Personnage et Guilde ; Monde reçoit les monstres à marquer et « Où trouver »)
-  { "char", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Progression Réputations Harmonisations Hauts faits Héritage #Collections Montures et mascottes Livres Caisses Réaux de Terremine #Sacs et personnages Sacs et banque Mes persos",
-    { "talents", "trainer", "cquests", "reps", "attune", "achievements", "heritage", "collection", "books", "crates", "reals", "bags", "chars" } },
-  { "gear", "Équipement Améliorations Liste de souhaits | Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Tous les objets Transmo", { "gear", "upgrades", "wish", "enchants", "sets", "lookup", "transmog" } },
-  { "pets", "Vue d'ensemble Rangs à apprendre Meilleures bêtes Belles apparences Près de moi | Bêtes rares Bêtes suivies Toutes les bêtes Familles Techniques et rangs | Bien apprivoiser Plan de dressage Maîtres des familiers", { "pets" } },
-  { "dungeons", "Donjons et raids Raids de la semaine | Vitesse des donjons", { "instances", "saves", "g:speed" } },
-  { "pvp", "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ", { "pvp", "pvpshop", "g:pvp" } },
-  { "crafts", "Vue d'ensemble | Cuisine Secourisme Pêche | Alchimie Forge Enchantement Ingénierie Travail du cuir Couture Minage Herboristerie Dépeçage | À apprendre Monter son métier | Liste de courses Coûts et bénéfices", -- (30/12/2026 : chaque métier en ligne principale ; 31/12/2026 : un trait entre les groupes, les métiers secondaires ensemble)
-    { "craftsum", "learn", "plan", "shop", "cost" } },
-  { "auction", "Hôtel des ventes", { "ah" } },
-  { "world", "Rares et coffres Monstres à marquer Où trouver", { "rares", "skull", "find" } },
-  { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès aux raids Équipement #Métiers et banque Banque Artisans #Classements Hauts faits",
+  { "home", "Vue d'ensemble #Progression Réputations Hauts faits Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos",
+    { "home", "reps", "achievements", "heritage", "collection", "books", "bags", "chars" } },
+  { "gear", "Mon équipement Améliorations Liste de souhaits Enchantements Ensembles #Catalogue Tous les objets Transmo", { "gear", "upgrades", "wish", "enchants", "sets", "lookup", "transmog" } },
+  { "class", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Vue d'ensemble Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers",
+    { "talents", "trainer", "cquests", "pets" } },
+  { "dungeons", "#Donjons et raids Donjons et raids Raids de la semaine Accès aux raids Réaux de Terremine Vitesse des donjons #Monde Rares et coffres Monstres à marquer", { "instances", "saves", "attune", "reals", "g:speed", "rares", "skull" } },
+  { "pvp", "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", { "pvp", "pvpshop", "g:pvp" } },
+  { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche Les 9 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
+    { "craftsum", "learn", "plan", "cost", "shop", "find", "crates" } },
+  { "auction", "Acheter Vendre Tendances Portefeuille", { "ah" } },
+  { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de chacun Équipement de chacun #En commun Banque Artisans Hauts faits",
     { "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
@@ -61,12 +58,12 @@ local all = 0
 for _, s in ipairs(PAGES) do
   local key, list, pages = s[1], s[2], s[3]
   tab(key)
-  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution", "") == list and onTab() == key and lit() == pages[1], row() .. " · " .. lit())
+  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution", ""):gsub("JcJ", "PvP") == list and onTab() == key and lit():gsub(":buy$", "") == pages[1], row() .. " · " .. lit())
   for _, k in ipairs(pages) do
     all = all + 1
     hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
     local title = clean(hub.pageTitle._text)
-    check(k .. " : sa page, sa ligne et son onglet allumés", lit() == k and onTab() == key and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
+    check(k .. " : sa page, sa ligne et son onglet allumés", (lit() == k or (k == "pvpshop" or k == "ah") and lit():find("^" .. k .. ":")) and onTab() == key and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
       and not clean(hub.free._text):find("pas pu s'afficher", 1, true), lit() .. " · " .. title)
     -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
     local n = 0
@@ -84,11 +81,11 @@ for i = 2, #ys do if not (ys[i] < ys[i - 1]) then down = false end end
 check("la plus longue liste : une ligne sous l'autre, dans la fenêtre", down and #ys == 10 and ys[#ys] > -(760 - 82 - 40 - 34), table.concat(ys, ","))
 check("page : même largeur ; fenêtre élargie de la liste", ns.HubEnv.BODY_W == 1160 and rawget(hub, "_w") == 1200 + 216, rawget(hub, "_w"))
 ns:ShowHub("gear")
-check("seules les pages du sujet ouvert sont à gauche", shownNav() == 12, shownNav())
+check("seules les pages du sujet ouvert sont à gauche", shownNav() == 7, shownNav())
 ns.db.navCollapsed = true; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
 check("repliée : des icônes, sans nom ; fenêtre plus étroite ; onglets inchangés", clean(hub.navButtons.gear.label._text) == "" and rawget(hub, "_w") == 1200 + 52 and tabs() == TABS)
 ns.db.navCollapsed = nil; ns._PlaceNav(); ns._FitTopNav(hub.topNav)
-check("dépliée de nouveau", clean(hub.navButtons.gear.label._text) == "Équipement" and rawget(hub, "_w") == 1200 + 216)
+check("dépliée de nouveau", clean(hub.navButtons.gear.label._text) == "Mon équipement" and rawget(hub, "_w") == 1200 + 216)
 
 -- 3) Un onglet rouvre la dernière page qu'on y a vue ; cliqué une deuxième fois, sa première page
 ns:ShowHub("wish"); tab("dungeons"); tab("gear")
@@ -97,7 +94,7 @@ tab("gear"); check("deuxième clic : la première page", hub.page == "gear", hub
 -- Réglages : aucun onglet allumé, leurs parties à gauche, la roue allumée
 ns:ShowHub("settings")
 check("Réglages : leurs cinq parties à gauche", row() == "Général Combat Objets Monde Social" and onTab() == "" and hub.gearButton.active and shownNav() == 0, row())
-ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 12 and not hub.gearButton.active)
+ns:ShowHub("gear"); check("et les pages reviennent", shownNav() == 7 and not hub.gearButton.active)
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
 check("fiche d'un donjon : « ← Retour », sa ligne allumée", hub.toolFirst and lit() == "instances")
 hub.instSel = false
@@ -116,7 +113,7 @@ ns:ToggleWish(19019); ns:ShowHub("trainer")
 local c = hub.pageCounts
 local n = c and c.trainer
 check("pastille sur « Sorts à apprendre »", type(n) == "number" and n > 0 and hub.navButtons.trainer.badge:IsShown() and clean(hub.navButtons.trainer.badge.text._text) == (n > 99 and "99+" or tostring(n)), n)
-check("et sur l'onglet Personnage", hub.tabButtons.char.badge:IsShown() and not hub.tabButtons.dungeons.badge:IsShown())
+check("et sur l'onglet de la classe", hub.tabButtons.class.badge:IsShown() and not hub.tabButtons.dungeons.badge:IsShown())
 check("la liste de souhaits compte sur sa ligne, pas sur Améliorations", c.wish == 1 and clean(hub.navButtons.wish.badge.text._text) == "1" and hub.navButtons.upgrades.badge:IsShown() == (c.upgrades ~= nil))
 
 -- 6) Réglages › Ce que tu utilises : un interrupteur par petit sujet, celui de son module s'il en a un
@@ -129,7 +126,7 @@ end
 check("un interrupteur par sujet, sauf l'accueil", #miss == 0 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings"), table.concat(miss, " "))
 ns:ShowHub("gear")
 ns:SetConfort("page:upgrades", false)
-check("sujet éteint : ses pages partent, pas deux traits de suite", row() == "Équipement | Mes enchantements Ensembles De raid De donjon JcJ Fabriqués Du monde | Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
+check("sujet éteint : ses pages partent", row() == "Mon équipement Enchantements Ensembles #Catalogue Transmo" and not ns.PageOn("wish") and not ns.PageOn("lookup") and tabs() == TABS, row())
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande, dans son onglet", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "" and onTab() == "gear")
 ns:ShowHub("home")
@@ -146,11 +143,13 @@ do
   local keep = ns.MyProfessions
   ns.MyProfessions = function() return { { skillLine = 165 }, { skillLine = 393 }, { skillLine = 185 } } end
   tab("crafts")
-  check("métiers : les tiens, les secondaires, les autres, puis les outils, chacun après un trait",
-    row() == "Vue d'ensemble | Travail du cuir Dépeçage | Cuisine Secourisme Pêche | Alchimie Forge Enchantement Ingénierie Couture Minage Herboristerie | À apprendre Monter son métier | Liste de courses Coûts et bénéfices", row())
+  check("métiers : les tiens, les secondaires, les autres sur une ligne, puis les outils",
+    row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche Les 7 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
+  hub.craftOthers = true
   local g = {}
   for _, l in ipairs(ns._CraftLines()) do g[l.key] = l.group end
   check("un métier secondaire appris reste avec les secondaires", g["185"] == 2 and g["129"] == 2 and g["356"] == 2 and g["165"] == 1 and g["171"] == 3)
+  hub.craftOthers = nil
   ns.MyProfessions = keep
   tab("crafts")
   check("aucun métier principal : pas de trait en double", not row():find("| |", 1, true), row())
@@ -212,7 +211,7 @@ do
   hub.upMine, hub.instFilter = true, "level"; ns:ShowHub("instances"); check("retour au départ : plus rien de gardé", ns.db.hubKeep[ns.charKey] == nil)
 end
 ns:SetConfort("addon:FORGEVER_JcJ", false)
-check("module JcJ coupé : l'onglet part tout de suite", not tabs():find("JcJ", 1, true) and hub.navButtons.pvp == nil and not ns.PageOn("g:pvp"), tabs())
+check("module JcJ coupé : l'onglet part tout de suite", not tabs():find("PvP", 1, true) and hub.navButtons.pvp == nil and not ns.PageOn("g:pvp"), tabs())
 ns:SetConfort("addon:FORGEVER_JcJ", true)
 check("rallumé : il revient à sa place", tabs() == TABS and ns.PageOn("g:pvp"))
 ns:SetConfort("achievements", false); ns:ShowHub("cquests")
@@ -225,7 +224,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Accueil Personnage Équipement Familiers Donjons JcJ Métiers HV Monde" and row() == "Mon JcJ Champs de bataille Mes parties | Récompenses À réunir Armures Armes et boucliers Sceaux Autres objets | Classement JcJ" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Drakotan Équipement Chasseur PvE PvP Métiers HV" and row():gsub("JcJ", "PvP") == "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass
@@ -247,11 +246,11 @@ do
   local oldMenu = ns._OpenChoiceMenu
   ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
   ns.ConfortRow("navOrderPerso").run(CreateFrame("Button"))
-  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "char" and #menu.e == 10, #menu.e)
+  check("« Ordre de départ », puis les sujets sans l'accueil", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and #menu.e == 8, #menu.e)
   menu.pick("guild")
-  check("Guilde en premier, juste après l'accueil", tabs() == "Accueil Guilde Personnage Équipement Familiers Donjons JcJ Métiers HV Monde", tabs())
+  check("Guilde en premier, juste après l'accueil", tabs() == "Drakotan Guilde Équipement Chasseur PvE PvP Métiers HV", tabs())
   menu.pick("crafts")
-  check("puis Métiers ; la liste reste ouverte, dans le nouvel ordre", tabs():find("^Accueil Métiers Guilde") and menu.e[2][1] == "crafts", tabs())
+  check("puis Métiers ; la liste reste ouverte, dans le nouvel ordre", tabs():find("^Drakotan Métiers Guilde") and menu.e[2][1] == "crafts", tabs())
   menu.pick("_reset")
   check("ordre de départ", tabs() == TABS and ns.db.navOrder.tabs == nil, tabs())
   ns._OpenChoiceMenu = oldMenu
@@ -268,7 +267,7 @@ hub.navButtons.recipes._scripts.OnLeave(hub.navButtons.recipes)
 if ns._HubPadButton then
   ns:SetConfort("hubPad", true); C_GamePad = { IsEnabled = function() return true end }
   ns:ShowHub("gear"); ns._HubPadButton("PADRTRIGGER"); check("manette : page suivante", hub.page == "upgrades", hub.page)
-  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "pets", onTab())
+  ns._HubPadButton("PADRSHOULDER"); check("manette : onglet suivant", onTab() == "class", onTab())
   ns:SetConfort("hubPad", false)
 end
 

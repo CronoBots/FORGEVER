@@ -93,7 +93,7 @@ do
   ns:ShowHub("ah")
   local row
   for i = 1, #(H.list or {}) do if H.list[i].id == pick then row = H.list[i] end end
-  check("page HV « Pour » cet autre personnage : la pièce y est", row ~= nil and H.pageTitle._text == "Hôtel des ventes")
+  check("page HV « Pour » cet autre personnage : la pièce y est", row ~= nil and H.pageTitle._text == "Hôtel des ventes · Acheter")
   H.ahFor = false
 end
 

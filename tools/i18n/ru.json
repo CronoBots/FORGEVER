@@ -7825,5 +7825,20 @@
 "connue dans la guilde": "известен в гильдии",
 "connues dans la guilde": "известны в гильдии",
 "objets liés quand équipés : équipe-les toi-même pour confirmer": "предметы становятся персональными при надевании: надень их самостоятельно для подтверждения",
-"Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30": "Напр.: MC суббота 21:00 В Discord · BWL 19.12 20:30"
+"Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30": "Напр.: MC суббота 21:00 В Discord · BWL 19.12 20:30",
+"PvE": "PvE",
+"PvP": "PvP",
+"Mes affaires": "Мои вещи",
+"Catalogue": "Каталог",
+"Mes métiers": "Мои профессии",
+"Mes captures": "Моя добыча",
+"Mon équipement": "Моя экипировка",
+"Accès de chacun": "Доступ каждого",
+"Équipement de chacun": "Экипировка каждого",
+"Dressage": "Дрессировка",
+"En commun": "Общее",
+"Les %d autres métiers": "Другие профессии: %d",
+"L'autre métier": "Другая профессия",
+"Payé avec": "Оплата",
+"Ton prénom": "Ваше имя"
 }

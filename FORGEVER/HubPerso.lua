@@ -527,6 +527,21 @@ function ns._AHPortfolioView(scanTxt)
   hub.pageSub:SetText(scanTxt .. ns.FrEn(" · Tous tes personnages de ce royaume.", " · All your characters on this realm."))
   showRows(list, ns.FrEn("Aucun achat à l'hôtel des ventes ces 30 derniers jours.", "No auction house purchase in the last 30 days."))
 end
+-- Ses quatre vues : les lignes de la liste de gauche (01/01/2027)
+local AH_VIEWS = { { "buy", "Acheter", "INV_Misc_Coin_02" }, { "sell", "Vendre", "INV_Misc_Coin_01" }, { "trend", "Tendances", "INV_Misc_Coin_03" }, { "wallet", "Portefeuille", "INV_Misc_Bag_10" } }
+local function ahView() return hub.ahWallet and "wallet" or hub.ahTrend and "trend" or hub.ahVendor and "sell" or "buy" end
+function ns._AHOpen(v)
+  hub.ahVendor, hub.ahTrend, hub.ahWallet = v == "sell", v == "trend", v == "wallet"
+  resetScroll(); ns:ShowHub("ah")
+end
+function HX.ahViews() HX.pageView.ah = { ahView, function(v) hub.ahVendor, hub.ahTrend, hub.ahWallet = v == "sell", v == "trend", v == "wallet" end } end -- (Précédent : la vue d'avant)
+function ns._AHLines()
+  local out = {}
+  for _, l in ipairs(AH_VIEWS) do
+    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], solo = true, on = hub.page == "ah" and ahView() == l[1], click = function() ns._AHOpen(l[1]) end }
+  end
+  return out
+end
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
@@ -551,29 +566,21 @@ PAGE_FUNCS.ah = function()
   hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · Hôtel des ventes ouvert : clique sur « Lire les prix ».")
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
-  -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
-  -- Trois vues : ce qu'il faut acheter (améliorations), ce qu'il faut vendre (tes sacs, revente), et les prix qui bougent
-  -- (un seul bouton à trois choix : la ligne du titre garde quatre boutons au plus)
-  -- (24/12/2026 : une quatrième vue, « Portefeuille », ce que tes achats t'ont rapporté)
-  ns._ToolChoice(1, "", { { "buy", "Acheter" }, { "sell", "Vendre" }, { "trend", "Tendances" }, { "wallet", "Portefeuille" } },
-    hub.ahWallet and "wallet" or hub.ahTrend and "trend" or hub.ahVendor and "sell" or "buy", function(v)
-    hub.ahVendor, hub.ahTrend, hub.ahWallet = v == "sell", v == "trend", v == "wallet"
-    resetScroll(); ns:ShowHub("ah")
-  end)
+  for _, l in ipairs(AH_VIEWS) do if l[1] == ahView() then hub.pageTitle:SetText(ns.Tr("Hôtel des ventes") .. " · " .. ns.Tr(l[2])) end end
   if hub.ahWallet then return ns._AHPortfolioView(scanTxt) end
   if hub.ahTrend then
     local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
-    toolButton(2, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
+    toolButton(1, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
     return ns._AHTrendView(scanTxt)
   end
-  local n = 1
+  local n = 0
   if not hub.ahVendor then
     -- Tri, budget et filtres dans une seule liste ; le bouton dit combien sont en place
-    n = 2
+    n = 1
     local cur = tonumber(ns.db.ahBudget) or 0
     local on = (cur > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (nSlots > 0 and 1 or 0) + (hub.ahType and 1 or 0)
       + ((AHF.lo or AHF.hi) and 1 or 0) + ((AHF.minPct or 0) > 0 and 1 or 0)
-    toolButton(2, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
+    toolButton(1, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
       local entries = { { header = "Trier" } }
       for _, c in ipairs(AH_SORTS) do entries[#entries + 1] = { "sort:" .. c[1], c[2], on = sortBy == c[1] } end
       entries[#entries + 1] = { "rev", "Ordre inversé", on = ns.db.ahSortRev and true or false }

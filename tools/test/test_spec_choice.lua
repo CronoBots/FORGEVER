@@ -48,7 +48,7 @@ local hub = WFOHubFrame
 local sb = hub.homeView.hero.spec
 check("barre du haut : pas de spé ; accueil : sa ligne se clique", not hub.specButton:IsShown() and sb ~= nil)
 check("une petite flèche dit que ça se choisit", sb.arrow:GetText() == "▼")
-check("menu de gauche : le nom du personnage", hub.navButtons.home.label:GetText() == "Drakotan", hub.navButtons.home.label:GetText())
+check("premier onglet : le nom du personnage", hub.tabButtons.home.text:GetText() == "DRAKOTAN", hub.tabButtons.home.text:GetText())
 GameTooltip._lines = {}
 local tipLines = {}
 local oldAdd = GameTooltip.AddLine

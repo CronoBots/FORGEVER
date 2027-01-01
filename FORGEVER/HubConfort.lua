@@ -75,8 +75,6 @@ ns.ConfortDefine("general", "Apparence", {
   { key = "hubHistory", def = true, label = "Boutons Précédent et Suivant", desc = "En haut à droite : revenir à la page d'avant, puis repartir.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubMouseNav", parent = "hubHistory", def = true, label = "Aussi avec les boutons latéraux de la souris", desc = "Souris sur la fenêtre, hors combat : le bouton arrière revient à la page d'avant, le bouton avant repart." },
-  { key = "hubRecent", def = true, label = "Dernières pages à l'accueil", desc = "Dans le menu de gauche de l'accueil : les pages que tu viens d'ouvrir, et d'autres à voir.",
-    changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubPins", def = true, label = "Pages épinglées", desc = "Une étoile à côté du titre : la page passe en tête des cartes de l'accueil. Cinq au plus.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubLastPage", def = false, label = "Rouvrir sur la dernière page", desc = "Après une reconnexion, la fenêtre reprend là où tu l'avais laissée." },
@@ -369,7 +367,7 @@ end
 -- Ordre des onglets du haut : un clic en met un en premier, juste après l'accueil ; « Ordre de départ » remet tout comme avant
 local function orderMenu(anchor, guildMenu)
   local entries = { { "_reset", ns.FrEn("Ordre de départ", "Default order") } }
-  for _, s in ipairs(HX.subjects()) do if s[1] ~= "home" then entries[#entries + 1] = { s[1], ns.Tr(s[2]) } end end
+  for _, s in ipairs(HX.subjects()) do if s[1] ~= "home" then entries[#entries + 1] = { s[1], HX.tabName(s) } end end
   ns._OpenChoiceMenu(anchor, entries, function(k)
     ns.NavMoveFirst(guildMenu, k ~= "_reset" and k or nil)
     ns._BuildNav(hub)

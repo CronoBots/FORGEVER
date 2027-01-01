@@ -14,41 +14,10 @@ local GOLD = { 1, 0.82, 0.25 }
 local hist, at, moving = {}, 0, false
 -- Pages à plusieurs vues : page → { lire, remettre } ; Précédent revient aussi à la vue d'avant (23/12/2026)
 HX.pageView = {}
--- Menu de l'accueil : tes dernières pages (gardées d'une connexion à l'autre), puis d'autres à voir, cinq de chaque au plus
-local MAX_SEEN = 5
-local ALSO = { "upgrades", "talents", "bags", "reps", "achievements", "wish", "attune", "transmog", "cquests", "recipes",
-  "g:members", "g:events", "g:crafts", "g:bank", "g:artisans", "g:me" }
-function HX.sawPage(key)
-  if type(ns.db.hubRecent) ~= "table" then ns.db.hubRecent = {} end
-  local l, s = ns.db.hubRecent, HX.subjectOf(key)
-  if not key or not s or s[1] == "home" or l[1] == key then return end
-  for i = #l, 1, -1 do if l[i] == key then table.remove(l, i) end end
-  table.insert(l, 1, key)
-  for i = #l, 11, -1 do l[i] = nil end -- (quelques-unes de plus : une page éteinte ne laisse pas de trou)
-end
-function HX.homeLines(f)
-  local out, used, names = {}, {}, {} -- (deux pages du même nom, « Hauts faits » et ceux de la guilde : une seule des deux)
-  if not ns:ConfortOn("hubRecent") then return out end
-  local function group(title, keys)
-    local g = { title = title }
-    for _, k in ipairs(keys) do
-      local b = f.navButtons[k]
-      local name = b and b.label and b.label.GetText and b.label:GetText()
-      if #g < MAX_SEEN and not used[k] and b and not (ns.isStr(name) and names[name]) then
-        used[k] = true; g[#g + 1] = k
-        if ns.isStr(name) then names[name] = true end
-      end
-    end
-    if #g > 0 then out[#out + 1] = g end
-  end
-  group("Dernières pages", type(ns.db.hubRecent) == "table" and ns.db.hubRecent or {})
-  group("À voir aussi", ALSO)
-  return out
-end
+if HX.ahViews then HX.ahViews() end
 local function record()
   if not hub or not hub.page then return end
   local key = hub.page == "settings" and "settings" or HX.curKey()
-  if key ~= "settings" then HX.sawPage(HX.leftKey(key)) end
   if moving then return end
   local pv = HX.pageView[hub.page]
   local inst = hub.page == "instances" and hub.instSel or pv and pv[1]() or false
@@ -161,7 +130,7 @@ function HX.pins()
     local e = ns.isStr(k) and ns.PageOn(k) and HX.forMe(k) and entry(k)
     if e then
       local s = HX.subjectOf(k)
-      out[#out + 1] = { key = k, name = e[5] or e[2], where = s and s[2] or "", icon = e[3] }
+      out[#out + 1] = { key = k, name = e[5] or e[2], where = s and HX.tabName(s) or "", icon = e[3] }
     end
   end
   return out

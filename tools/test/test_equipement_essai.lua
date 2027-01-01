@@ -81,10 +81,8 @@ click(v.full)
 local high = false
 for _, x in ipairs(items()) do if (ns.DBItem(x.id).req or 1) > 40 then high = true end end
 check("« Tout » : les objets des niveaux suivants aussi", high)
--- Ensembles : leurs origines dans la liste de gauche
+-- Ensembles : leurs origines en haut de la page (01/01/2027)
 ns:ShowHub("sets"); RunTimers()
-local b = hub.navButtons["sets:raid"]
-check("Ensembles : une ligne par origine à gauche", b and b:IsShown())
-if b then click(b); check("clic : seulement cette origine", ns._SetsView.group == "raid" and hub.navButtons["sets:raid"].active) end
+PickChoice(hub.toolButtons[2], "Raid"); check("un clic : seulement cette origine", ns._SetsView.group == "raid", ns._SetsView.group)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end
 print("ESSAI OK")

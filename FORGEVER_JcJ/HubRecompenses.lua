@@ -51,12 +51,17 @@ local function openView(v)
 end
 function ns._ShopLines()
   local out = {}
-  for _, l in ipairs(VIEWS) do
-    out[#out + 1] = { key = l[1], name = l[2], icon = "Interface\\Icons\\" .. l[3], solo = true, on = hub.page == "pvpshop" and LOOK.view == l[1], click = function() openView(l[1]) end }
-  end
+  -- (01/01/2027 : deux lignes ; armures, armes, sceaux et le reste se choisissent en haut de la boutique)
+  local here = hub.page == "pvpshop"
+  out[1] = { key = "goal", name = VIEWS[1][2], icon = "Interface\\Icons\\" .. VIEWS[1][3], solo = true, on = here and LOOK.view == "goal", click = function() openView("goal") end }
+  out[2] = { key = "shop", name = "Boutique", icon = "Interface\\Icons\\INV_Misc_Coin_02", solo = true, on = here and LOOK.view ~= "goal", click = function() openView(false) end }
   return out
 end
 function ns._ShopHome() openView(false) end
+HX.VIEWS.pvpshop = { when = function() return LOOK.view ~= "goal" end }
+for i, l in ipairs({ { false, "Tout" }, { "armor", "Armures" }, { "arms", "Armes et boucliers" }, { "seals", "Sceaux" }, { "other", "Autres" } }) do
+  HX.VIEWS.pvpshop[i] = { "pvpshop", l[2], on = function() return (LOOK.view or false) == l[1] end, set = function() LOOK.view, LOOK.slot, LOOK.mark, LOOK.rank = l[1], false, false, false end }
+end
 ns._ShopOpen = openView
 HX.pageView.pvpshop = { function() return LOOK.view end, function(v) if LOOK.view ~= v then LOOK.view, LOOK.slot, LOOK.mark, LOOK.rank = v, false, false, false end end }
 
@@ -221,7 +226,6 @@ PAGE_FUNCS.pvpshop = function()
   local function again() resetScroll(); ns:ShowHub("pvpshop") end
   local view = LOOK.view
   local gear = not view or view == "armor" or view == "arms" -- (les autres vues : pas de filtre d'équipement)
-  if gear then ns._ToolCheck(1, "Pour ma classe", not LOOK.all, function() LOOK.all = not LOOK.all; again() end).tip = "Seulement ce que ta classe peut porter" end
   local S = ns._Slots or { order = {}, label = {}, of = {} }
   local slots = { { false, FrEn("Tous", "All") } }
   for _, g in ipairs(S.order) do slots[#slots + 1] = { g, S.label[g] or g } end
@@ -232,9 +236,17 @@ PAGE_FUNCS.pvpshop = function()
     pay[#pay + 1] = { tostring(m[1]), m[2], on = LOOK.mark == m[1] }
     if LOOK.mark == m[1] then name = m[2] end
   end
-  if gear or view == "other" then ns._ToolMenu(gear and 3 or 1, name, pay, function(v) LOOK.mark = tonumber(v) or false; again() end) end
+  -- Ta classe et la marque demandée : une seule liste (quatre boutons au plus sur la ligne du titre, « Voir » compris)
+  if gear then
+    table.insert(pay, 1, { "class", "Pour ma classe", on = not LOOK.all }); table.insert(pay, 2, { header = FrEn("Payé avec", "Paid with") })
+    local nOn = (LOOK.all and 0 or 1) + (LOOK.mark and 1 or 0)
+    ns._ToolMenu(1, FrEn("Filtres", "Filters") .. (nOn > 0 and " (" .. nOn .. ")" or ""), pay, function(v)
+      if v == "class" then LOOK.all = not LOOK.all else LOOK.mark = tonumber(v) or false end
+      again()
+    end)
+  elseif view == "other" then ns._ToolMenu(1, name, pay, function(v) LOOK.mark = tonumber(v) or false; again() end) end
   local ranks = { { false, FrEn("Tous", "All") }, { 14, "14" }, { 13, "13" }, { 12, "12" }, { 10, "10" }, { 9, "9" }, { 8, "8" }, { 4, "4" }, { 3, "3" }, { 2, "2" }, { 0, FrEn("Sans rang", "No rank") } }
-  if gear and view ~= "arms" then ns._ToolChoice(4, "Rang", ranks, LOOK.rank, function(v) LOOK.rank = v; again() end) end
+  if gear and view ~= "arms" then ns._ToolChoice(3, "Rang", ranks, LOOK.rank, function(v) LOOK.rank = v; again() end) end
 
   local me, rank, info = ns:PlayerInfo(), ns:PvPRank(), ns:PvPInfo()
   local by, unknown, epic = {}, {}, {}

@@ -72,23 +72,24 @@ do
 end
 -- Vues dans la liste de gauche : d'une à l'autre d'un clic, sans retour (22/12/2026)
 local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton") end
-check("onglet Familiers en haut, sa liste sans retrait ; la vue d'ensemble s'éteint", hub.subject[1] == "pets" and hub.tabButtons.pets:IsShown()
+check("dans l'onglet de la classe, ses vues sans retrait ; la vue d'ensemble s'éteint", hub.subject[1] == "class" and hub.tabButtons.class:IsShown()
   and hub.navButtons["pets:best"].child == false and hub.navButtons.pets.navName == "Vue d'ensemble" and hub.navButtons.pets.subOn == true)
 do -- Interrupteur : coupé, l'onglet quitte le menu ; rallumé, il revient
   local r = ns.ConfortRow("addon:FORGEVER_Familiers")
-  local function there() for _, b in ipairs(hub.tabRow) do if b.subject[1] == "pets" then return true end end return false end
+  local function there() local b = hub.navButtons.pets; for _, o in ipairs(hub.topNav.row) do if b and o.b == b then return true end end return false end
   ns.db.hiddenPages = ns.db.hiddenPages or {}
   local was = there()
   ns.db.hiddenPages.pets = true; ns._BuildNav(hub); local off = there()
   ns.db.hiddenPages.pets = nil; ns._BuildNav(hub)
-  check("interrupteur du module : l'onglet part et revient", r and was and not off and there())
+  check("interrupteur du module : ses lignes partent et reviennent", r and was and not off and there())
 end
-check("sous-menu : douze lignes, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 12)
-nav("pets:rare")
-check("bêtes rares : que des rares", #hub.list > 70 and find(function(d) return not (d.beast.rare or d.beast.call) end) == nil and hub.navButtons["pets:rare"].active and not hub.navButtons["pets:beast"].active, #hub.list)
-nav("pets:look"); check("belles apparences d'un clic", ns._PetsView.view == "look")
+check("sous-menu : neuf lignes, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 9)
+local function about(name) PickChoice(hub.toolButtons[0], name) end -- (01/01/2027 : en haut de « Toutes les bêtes »)
+nav("pets:beast"); about("Bêtes rares")
+check("bêtes rares : que des rares", #hub.list > 70 and find(function(d) return not (d.beast.rare or d.beast.call) end) == nil and hub.navButtons["pets:beast"].active, #hub.list)
+about("Belles apparences"); check("belles apparences d'un clic", ns._PetsView.view == "look")
 nav("pets"); check("« Familiers » : la question", ns._PetsView.view == "home")
-nav("pets:near")
+nav("pets:beast"); about("Près de moi")
 do
   local ok = ns._PetsView.view == "near"
   for _, d in ipairs(hub.list) do if d.beast and not d.beast.places[1] then ok = false end end
@@ -130,7 +131,7 @@ do
   local seen
   nav("pets:best"); for _, d in ipairs(hub.list) do if d.beast and d.beast.id == 268231 then seen = d end end
   check("Ta'shkal : parmi les meilleures, avec la façon de l'obtenir", seen and seen.how ~= nil and seen.line ~= nil)
-  nav("pets:rare"); check("… et parmi les rares", find(function(d) return d.beast.id == 268231 end) ~= nil); nav("pets:beast")
+  nav("pets:beast"); about("Bêtes rares"); check("… et parmi les rares", find(function(d) return d.beast.id == 268231 end) ~= nil); nav("pets:beast")
   check("niveau 60 : Morsure 8 conseillée, pas Morsure 3", top == 8 and ns._PetRankWanted("Bite", 8) and not ns._PetRankWanted("Bite", 3), top)
   check("Morsure 3 : un meilleur rang est possible", (ns._PetRankSay("Bite", 3)):find("8", 1, true) ~= nil)
   UNITS.player.level = 25
@@ -295,7 +296,7 @@ do
   C_Map.GetWorldPosFromMapPos = function(map, v) return 1, CreateVector2D(v.x * 1000 + (map % 50) * 400, v.y * 1000) end
   C_Map.GetBestMapForUnit = function() return 99999 end
   C_Map.GetPlayerMapPosition = function() return CreateVector2D(0.5, 0.5) end
-  hub.query = ""; ns._PetsView.view = "home"; ns:ShowHub("pets"); RunTimers(); nav("pets:near"); RunTimers()
+  hub.query = ""; ns._PetsView.view = "home"; ns:ShowHub("pets"); RunTimers(); nav("pets:beast"); about("Près de moi"); RunTimers()
   local n, sorted, last, lvl = 0, true, -1, UnitLevel("player")
   local okLevel = true
   for _, d in ipairs(hub.list) do

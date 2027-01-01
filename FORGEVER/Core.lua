@@ -1219,8 +1219,8 @@ function ns:InitDB()
   -- 21/12/2026 : quêtes suggérées sur la carte et chez les PNJ, tournée de la flèche et étoile des quêtes, coupées
   -- depuis la 3.10.2, retirées (« Supprime les modules inutiles », choix : aides de quêtes en pause)
   local GONE = { "guildGames", "buffBar", "bagSort", "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsContinent", "mapQuestsGrey", "mapQuestNoRoutes",
-    "npcQuestTip", "questTour", "questTourLow", "questValue" }
-  db.gameStats, db.jeuxPos, db.jeu = nil, nil, nil
+    "npcQuestTip", "questTour", "questTourLow", "questValue", "hubRecent" } -- (hubRecent, 01/01/2027 : l'accueil n'a plus de liste à gauche)
+  db.gameStats, db.jeuxPos, db.jeu, db.hubRecent = nil, nil, nil, nil
   if type(db.frozen310) == "table" then for _, k in ipairs(GONE) do db.frozen310[k] = nil end end
   local function drop(list, key)
     if type(list) ~= "table" then return end

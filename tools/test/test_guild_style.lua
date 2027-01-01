@@ -27,7 +27,7 @@ local function lum(c) return c[1] + c[2] + c[3] end
 
 -- 1) Message du jour : texte simple, dans la bande de la page
 check("message du jour : sans couleur ni lien", clean(hub.pageSub._text) == "Message du jour   Raid dimanche, voir [Potion]" and hub.pageSub:IsShown(), clean(hub.pageSub._text))
-check("bande affichée avec lui", shown(d.band) and d.stripOn)
+check("dans le cadre unique : pas de bande à part (01/01/2027)", not shown(d.band) and d.stripOn)
 MOTD = ""
 ns:ShowHub("g:overview")
 check("pas de message : pas de bande, la page commence en haut", not shown(d.band) and not hub.pageSub:IsShown())
@@ -117,7 +117,7 @@ for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts
 end
 ns.db.gMembersList = true -- (les lignes ; les portraits : test_scenes)
 ns:ShowHub("g:members")
-check("bande des onglets présente", shown(d.band))
+check("un trait fin entre la liste et la page", d.split:IsShown())
 local b = hub.navButtons["g:members"]
 check("page ouverte : fond clair, trait à gauche", shown(b.bg) and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(ns.HubEnv.skin().hover)) < 0.001)
 check("les autres : sans fond", not shown(hub.navButtons.bags.bg))
@@ -155,7 +155,7 @@ check("à l'arrêt : décor plein", alpha(d.card.fill) == 1 and alpha(d.wellBox.
 for _, v in ipairs({ { "gear", false }, { "recipes", false }, { "confort", false }, { "settings:perso", false }, { "upcoming", false } }) do
   ns:ShowHub(v[1])
   check("« Mon personnage » : page posée sur le tour, colonne foncée " .. (v[2] and "là" or "absente") .. " (" .. v[1] .. ")", shown(d.card.fill)
-    and shown(d.band) and shown(d.wellBox.fill) == v[2] and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
+    and shown(d.wellBox.fill) == v[2] and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
 end
 ns:ShowHub("g:overview")
 check("retour à la guilde : décor de nouveau là", shown(d.card.fill) and shown(d.wellBox.fill))
