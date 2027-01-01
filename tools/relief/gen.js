@@ -6,6 +6,7 @@
 //     (tools/relief/telecharge.py : https://wago.tools/api/casc/<numéro>, numéros dans la table MAID des fichiers WDT) ;
 //   - LiquidType, UiMap, UiMapAssignment : tables officielles du jeu, sur https://wago.tools/db2/<table>/csv ;
 //   - objectifs.tsv : sortie de tools/relief/objectifs.lua (QuestieDB Forever).
+// Ensuite, TOUJOURS : tools/relief/obstacles.js (gros arbres et rochers), sinon le chemin les traverse de nouveau.
 // Sources et licences : NOTICE.md.
 const fs = require("fs");
 const { load, liquids, grid, parts, DIRS } = require("./grille.js");

@@ -91,7 +91,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   à FORGEVER.
 - **Relief et chemins à pied (ReliefData.lua)** : hauteurs, pentes, eau et trous du terrain lus dans les fichiers officiels du
   client WoW Forever (cartes ADT et WDT, tables LiquidType, UiMap et UiMapAssignment, version 1.60.1.71346) sur
-  [wago.tools](https://wago.tools). Généré par tools/relief/gen.js.
+  [wago.tools](https://wago.tools). Généré par tools/relief/gen.js ;
+  gros arbres et rochers ajoutés par tools/relief/obstacles.js, d'après les fichiers du jeu installé.
 - **Lieux des objectifs de quête (ObjectifsData.lua)** : monstres, objets, lieux à découvrir et ce qui donne chaque objet,
   tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, corrections comprises), mêmes conditions
   GPL-3 ; regroupés par lieu par tools/relief/objectifs.lua et tools/relief/gen.js.

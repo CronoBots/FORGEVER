@@ -97,6 +97,25 @@ end
 local p = world(1429, 48.9, 41.6)
 check("un lieu sans case : la plus proche", C.cell(0, p[1], p[2]) ~= nil)
 check("rien en dehors du relief connu", C.cell(0, 30000, 30000) == nil and not C.has(530))
+-- Les gros arbres se contournent (01/01/2027, « je dois passer dans l'arbre ») : Gangrebois 41.5, 62.0, un tronc de 40 m
+-- entre le joueur et les forces de Jaedenar (tools/relief/obstacles.js)
+do
+  local me = world(1448, 41.5, 62.0)
+  local tree = { me[1] - 4, me[2] + 33 }
+  for _, to in ipairs({ { 38.3, 59.5 }, { 36.6, 61.3 }, { 35, 59 } }) do
+    local len3, cells3, direct = walk(1448, { 41.5, 62.0 }, to)
+    local near = 1e9
+    for i = 1, #(cells3 or {}) - 1 do
+      local an, aw = C.pos(cells3[i]); local bn, bw = C.pos(cells3[i + 1])
+      for s = 0, 20 do near = math.min(near, dist({ an + (bn - an) * s / 20, aw + (bw - aw) * s / 20 }, tree)) end
+    end
+    check("Gangrebois " .. to[1] .. ", " .. to[2] .. " : le chemin fait le tour de l'arbre", near > 25 and near < 1e9, math.floor(near))
+    check("… sans détour absurde", len3 and len3 < direct * 2.5, len3)
+  end
+end
+-- … et un arbre n'isole jamais un lieu : la rampe du plateau de départ de Mulgore reste ouverte
+local up = walk(1412, { 47.5, 60 }, { 45.9, 84.3 })
+check("Mulgore : du village au plateau du sud", up and up < 1500, up)
 -- Passages (ponts, rampes) plus chers que la roue des distances : toujours pris (le plus cher de chaque continent)
 for c = 0, 1 do
   local best
