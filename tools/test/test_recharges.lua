@@ -14,8 +14,20 @@ local function cooldown()
   function c:SetCountdownFont(v) c.font = v end
   function c:SetCountdownFormatter(v) c.formatter = v end
   function c:SetCountdownAbbrevThreshold(v) c.abbrev = v end
-  function c:CreateTexture() return { SetAllPoints = function() end, SetColorTexture = function() end, SetShown = function(t, v) t.on = v end } end
+  -- (le jeu ne dessine pas un voile posé ici : vu en jeu le 01/01/2027, « les sorts doivent être assombris comme avant »)
+  function c:CreateTexture() error("le voile se pose sur le bouton") end
+  c.scripts = {}; function c:HookScript(e, f) c.scripts[e] = f end
   return c
+end
+local function button(cd)
+  local b = { cooldown = cd, icon = { GetDrawLayer = function() return "BACKGROUND", 0 end }, IconMask = {} }
+  function b:CreateTexture(_, layer, _, sub)
+    local t = { layer = layer, sub = sub, SetColorTexture = function(s, _, _, _, a) s.dark = a end }
+    function t:SetAllPoints(o) t.over = o end function t:AddMaskTexture(m) t.mask = m end
+    function t:SetShown(v) t.on = v end function t:Hide() t.on = false end
+    return t
+  end
+  return b
 end
 Enum = Enum or {}; Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
 local function round(v, step, how) if not step then return v end v = v / step; return (how == 1 and math.ceil(v) or how == 2 and math.floor(v) or math.floor(v + 0.5)) * step end
@@ -44,7 +56,8 @@ function ActionButton_UpdateCooldown() end
 function CooldownFrame_Set() end
 CreateFont = function(name) local f = { SetFont = function() end, SetTextColor = function() end }; _G[name] = f return f end
 local CD, PET = cooldown(), cooldown()
-ActionButton1, PetActionButton3 = { cooldown = CD, action = 1 }, { cooldown = PET }
+ActionButton1, PetActionButton3 = button(CD), button(PET); ActionButton1.action = 1
+function ClearActionButtonCooldowns() end
 GameFontHighlight = GameFontHighlight or {}
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -58,6 +71,12 @@ check("petits boutons du familier : plus petit", PET.font == "FORGEVERRechargeFo
 local function dark() ActionButton_UpdateCooldown(ActionButton1); local t = ns._CooldownNumbers.shade(CD); return t ~= nil and t.on == true end
 check("sort prêt : pas assombri", not dark())
 INFO = { isActive = true, duration = 120, isOnGCD = false }; check("il attend : assombri", dark())
+local V = ns._CooldownNumbers.shade(CD)
+check("voile : sur l'icône, juste au-dessus, coins arrondis, aussi sombre que celui du jeu", V.over == ActionButton1.icon and V.layer == "BACKGROUND" and V.sub == 1 and V.mask == ActionButton1.IconMask and V.dark == 0.64)
+CD.scripts.OnCooldownDone(); check("recharge finie : l'icône se rallume", V.on == false)
+CD.IsShown = function() return true end; dark(); CD.scripts.OnHide(); check("barre entière cachée : le voile reste", V.on == true)
+CD.IsShown = function() return false end; CD.scripts.OnHide(); check("recharge cachée par le jeu : pareil", V.on == false)
+dark(); ClearActionButtonCooldowns(CD); check("case vidée : pareil", V.on == false)
 INFO = { isActive = true, duration = 1.5, isOnGCD = true }; check("temps d'attente commun : rien", not dark())
 issecretvalue = function(v) return v == "secret" end
 INFO = { isActive = true, duration = "secret", isOnGCD = true }; check("en combat, temps d'attente commun : rien", not dark())
@@ -74,7 +93,11 @@ ns:SetConfort("cdNumbersVeil", true); RunTimers(); check("voile gardé si on le 
 -- L'option du jeu change : il recache ses chiffres, on les remet
 CD.hidden = true; FireEvent("CVAR_UPDATE", "countdownForCooldowns", "0"); RunTimers(); check("option du jeu changée : les chiffres reviennent", CD.hidden == false)
 -- Une recharge à nous (barre de bijoux)
-local MINE = cooldown(); ns.CooldownNumbers(MINE); check("barre de bijoux : même décompte", MINE.hidden == false)
+local MINE = cooldown(); local MB = button(MINE); MINE.GetParent = function() return MB end; MINE.SetCooldown = function() end
+ns:SetConfort("cdNumbersVeil", false); RunTimers()
+ns.CooldownNumbers(MINE); check("barre de bijoux : même décompte", MINE.hidden == false)
+MINE:SetCooldown(0, 90); check("barre de bijoux : assombrie aussi", ns._CooldownNumbers.shade(MINE).on == true and ns._CooldownNumbers.shade(MINE).over == MB.icon)
+MINE:SetCooldown(0, 0); check("… et rallumée", ns._CooldownNumbers.shade(MINE).on == false)
 ns:SetConfort("cdNumbersVeil", false); ns:SetConfort("cdNumbers", false); RunTimers()
 check("coupé : plus rien d'assombri", ns._CooldownNumbers.shade(CD).on == false)
 check("coupé : tout est rendu comme avant", CD.hidden == true and CD.swipe and CD.edge and CD.font == "GameFontHighlight" and CD.least == 0 and CD.formatter == nil, CD.font)

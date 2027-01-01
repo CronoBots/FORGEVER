@@ -63,20 +63,35 @@ local BARS = { { "ActionButton", 12 }, { "MultiBarBottomLeftButton", 12 }, { "Mu
 local kept = setmetatable({}, { __mode = "k" }) -- [cadre de recharge] = son style d'avant
 local ours = setmetatable({}, { __mode = "k" }) -- [cadre de recharge à nous] = true
 
--- L'icône assombrie tant que le sort attend. Le voile est posé sur le cadre de recharge du jeu : il s'en va avec lui. Le temps
--- d'attente commun (1,5 s après chaque sort) ne l'allume pas : tes barres ne clignotent pas.
-local DARK = 0.58
+-- L'icône assombrie tant que le sort attend. Le temps d'attente commun (1,5 s après chaque sort) ne l'allume pas : tes
+-- barres ne clignotent pas. Le voile est posé sur le BOUTON, juste au-dessus de l'icône : posé sur le cadre de recharge, le
+-- jeu ne le dessinait pas (mesuré sur les captures du joueur : icône à 100 % au lieu de 36 %). Il s'efface donc à la fin de
+-- la recharge (OnCooldownDone, OnHide), pas tout seul. Même noirceur que le voile du jeu.
+local DARK = 0.64
 local shades = setmetatable({}, { __mode = "k" }) -- [cadre de recharge] = voile
+local function plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
 local function shade(cd, want)
   local t = shades[cd]
   if not t then
-    if not want or not cd.CreateTexture then return end
-    t = cd:CreateTexture(nil, "BACKGROUND"); t:SetAllPoints(); t:SetColorTexture(0, 0, 0, DARK)
+    local b = kept[cd] and kept[cd].button
+    if not want or type(b) ~= "table" or not b.CreateTexture then return end
+    local icon = type(b.icon) == "table" and b.icon or nil
+    local layer, sub = "BACKGROUND", 0
+    if icon and icon.GetDrawLayer then
+      local ok, l, s = pcall(icon.GetDrawLayer, icon)
+      if ok and ns.isStr(l) then layer, sub = l, ns.isNum(s) and s or 0 end
+    end
+    t = b:CreateTexture(nil, layer, nil, math.min(7, sub + 1))
+    t:SetAllPoints(icon or cd); t:SetColorTexture(0, 0, 0, DARK)
+    if type(b.IconMask) == "table" then do_(t, "AddMaskTexture", b.IconMask) end -- (les coins arrondis de l'icône)
     shades[cd] = t
+    local function off() t:Hide() end
+    do_(cd, "HookScript", "OnCooldownDone", off)
+    -- (toute la barre cachée, Alt + Z ou véhicule : le sort attend encore, le voile reste)
+    do_(cd, "HookScript", "OnHide", function() local up = ask(cd.IsShown, cd); if plain(up) and up == false then off() end end)
   end
   t:SetShown(want and true or false)
 end
-local function plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
 -- isActive et isOnGCD ne sont jamais secrets (documentation du client) ; la durée, elle, peut l'être en combat
 local function waits(info)
   if type(info) ~= "table" or not plain(info.isActive) or info.isActive ~= true then return false end
@@ -104,16 +119,18 @@ local function hook()
   if hooked or not hooksecurefunc then return end
   hooked = true
   if type(_G.ActionButton_UpdateCooldown) == "function" then hooksecurefunc("ActionButton_UpdateCooldown", onButton) end
+  -- (case vidée : sa recharge est effacée sans passer par la ligne du dessus)
+  if type(_G.ClearActionButtonCooldowns) == "function" then hooksecurefunc("ClearActionButtonCooldowns", function(cd) if shades[cd] then shade(cd, false) end end) end
   if type(_G.CooldownFrame_Set) == "function" then hooksecurefunc("CooldownFrame_Set", onSet) end -- (familier, postures)
 end
 
-local function put(cd, little)
+local function put(cd, little, button)
   if not (cd.SetHideCountdownNumbers and cd.SetCountdownFont) or (cd.IsForbidden and cd:IsForbidden() == true) then return end
   if not kept[cd] then
     local s = ask(cd.GetCountdownFontString, cd)
     local o = type(s) == "table" and ask(s.GetFontObject, s)
     local swipe, edge, least = ask(cd.GetDrawSwipe, cd), ask(cd.GetDrawEdge, cd), ask(cd.GetMinimumCountdownDuration, cd)
-    kept[cd] = { font = type(o) == "table" and ask(o.GetName, o) or nil, swipe = swipe ~= false, edge = edge == true, least = ns.isNum(least) and least or 0 }
+    kept[cd] = { button = button or ask(cd.GetParent, cd), font = type(o) == "table" and ask(o.GetName, o) or nil, swipe = swipe ~= false, edge = edge == true, least = ns.isNum(least) and least or 0 }
   end
   local was, veil = kept[cd], ns:ConfortOn("cdNumbersVeil")
   local fine = do_(cd, "SetCountdownFont", little and LITTLE or FONT)
@@ -138,7 +155,7 @@ local function all()
     for i = 1, b[2] do
       local f = _G[b[1] .. i]
       local cd = type(f) == "table" and (rawget(f, "cooldown") or _G[b[1] .. i .. "Cooldown"])
-      if type(cd) == "table" then put(cd, b[2] == 10); if b[2] == 12 then onButton(f) end end
+      if type(cd) == "table" then put(cd, b[2] == 10, f); if b[2] == 12 then onButton(f) end end
     end
   end
   for cd in pairs(ours) do put(cd) end
