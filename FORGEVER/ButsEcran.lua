@@ -149,6 +149,7 @@ local function tip(self)
   if cur and ns.isStr(cur.text) then
     GameTooltip:AddLine(L("À faire maintenant", "To do now"), 1, 0.82, 0)
     GameTooltip:AddLine(cur.text .. (cur.need and (L(" : ", ": ") .. (cur.cur or 0) .. "/" .. cur.need) or ""), 1, 1, 1, true)
+    if ns.isStr(cur.tip) and cur.tip ~= "" then GameTooltip:AddLine(cur.tip, 0.75, 0.75, 0.75, true) end
     GameTooltip:AddLine(" ")
   end
   if g.done then

@@ -357,6 +357,7 @@ end
 -- (auto : l'étape a changé sans clic — la flèche suit seulement si le joueur l'a laissée allumée)
 function G.go(g, quiet, auto)
   if auto and not ns:ConfortOn("arrow") then guided = nil return false end
+  if not auto then cache[g] = nil end -- (le lieu le plus proche d'où tu es maintenant)
   local o = G.steps(g)
   if not o.at then
     if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end

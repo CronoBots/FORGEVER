@@ -3518,6 +3518,20 @@ local function slotDetail(slot)
     info.lines[#info.lines + 1] = { "Tu as aussi", table.concat(t, "\n"), block = true }
   end
   info.primary = { "Voir les BiS", function() ns:ShowHub("bislist") end } -- (l'onglet « Liste BiS », pour cet emplacement)
+  -- (01/01/2027) Un bonus à poser : le suivre comme une quête, d'ici. L'onglet « Liste BiS » reste juste au-dessus.
+  local goals = ns.Goals
+  if x and (x.status == "missing" or x.status == "better") and goals and goals.kinds.ench and goals.on() then
+    if not goals.has("ench", slot) then
+      info.primary = { ns.FrEn("Suivre à l'écran", "Track on screen"), function() goals.follow("ench", slot); ns:RefreshHub() end }
+    else
+      local g, stop = nil, { ns.FrEn("Ne plus suivre à l'écran", "Stop tracking on screen"), function() goals.remove("ench", slot); ns:RefreshHub() end }
+      for _, e in ipairs(goals.list()) do if e.kind == "ench" and e.id == slot then g = e end end
+      if goals.steps(g).at and goals.guided() ~= g then
+        info.primary = { ns.FrEn("M'y emmener", "Take me there"), function() goals.go(g); ns:RefreshHub() end }
+        info.third = info.third or stop -- (place déjà prise par les courses : une fois en route, le bouton devient « Ne plus suivre »)
+      else info.primary = stop end
+    end
+  end
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
   setDetail(info)
 end
