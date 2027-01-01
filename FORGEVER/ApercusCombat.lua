@@ -465,9 +465,3 @@ P("bgHelper", function()
     { text = tint(A, "Alliance : 15/15 " .. L("joueurs", "players")), right = tint(A, L("rang 7.2", "rank 7.2")) },
     { text = tint(H, "Horde : 15/15 " .. L("joueurs", "players")), right = tint(H, L("rang 8.4", "rank 8.4")) } } }
 end)
--- Parties.lua, _BGRankSay : « Rang moyen : Horde 8.4 · Alliance 7.2 », dit une fois au groupe
-P("bgRankSay", function()
-  return { kind = "tip", lines = {
-    G(L("Tu dis au raid :", "You say to the raid:")),
-    "|cffff7f00" .. L("Rang moyen : Horde 8.4 · Alliance 7.2", "Average rank: Horde 8.4 · Alliance 7.2") .. "|r" } }
-end)

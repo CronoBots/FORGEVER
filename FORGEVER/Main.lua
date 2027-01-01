@@ -208,6 +208,30 @@ local function Flush()
   end
 end
 
+-- Action d'un autre addon refusée par le jeu : trente au plus, la plus ancienne cède sa place
+function ns.NoteBlockedOther(addon, action)
+  local db = ns.db
+  if not db then return end
+  if type(db.blockedOthers) ~= "table" then db.blockedOthers = {} end
+  local list = db.blockedOthers
+  local k = (ns.isStr(addon) and addon or "?") .. " · " .. (ns.isStr(action) and action or "?")
+  local b = list[k]
+  if type(b) ~= "table" then
+    local n, oldK, oldT = 0, nil, math.huge
+    for key, e in pairs(list) do
+      n = n + 1
+      local t = type(e) == "table" and tonumber(e.t) or 0
+      if t < oldT then oldK, oldT = key, t end
+    end
+    if n >= 30 then list[oldK] = nil end
+    b = { n = 0 }; list[k] = b
+  end
+  b.n, b.t = (tonumber(b.n) or 0) + 1, time()
+  local ok, place, kind = pcall(GetInstanceInfo or function() end)
+  b.kind = ok and ns.isStr(kind) and kind or nil -- (« pvp » : champ de bataille)
+  b.place = ok and ns.isStr(place) and place or nil
+end
+
 -- Sauvegarde allégée à chaque connexion : rien de ce qui est encore lu n'est retiré
 --  · erreurs notées il y a plus de 30 jours (et la marque « déjà signalée dans cette session », qui ne doit pas
 --    survivre à la session) ; rapports d'erreurs déjà envoyés pour une ancienne version de l'addon
@@ -231,6 +255,11 @@ function ns:PruneSavedData()
     local v = ns.WFOVersion()
     for k, b in pairs(db.blockedOurs) do
       if type(b) ~= "table" or (tonumber(b.t) or 0) < old or (v ~= "?" and b.v ~= v) then db.blockedOurs[k] = nil end
+    end
+  end
+  if type(db.blockedOthers) == "table" then
+    for k, b in pairs(db.blockedOthers) do
+      if type(b) ~= "table" or (tonumber(b.t) or 0) < old then db.blockedOthers[k] = nil end
     end
   end
   for k, r in pairs(type(db.crafts) == "table" and db.crafts or {}) do
@@ -368,10 +397,13 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
     -- Action réservée au joueur tentée par un addon. Seules les nôtres (base ou modules) nous concernent :
-    -- celles des autres addons ne sont ni affichées ni notées (le jeu les signale déjà lui-même).
+    -- celles des autres addons ne sont ni affichées ni envoyées (le jeu les signale déjà lui-même).
     local arg2 = ...
     -- (modules compris : FORGEVER_JcJ, FORGEVER_Guilde… n'étaient pas reconnus, 23/12/2026)
     local mine = arg1 == ADDON or (type(arg1) == "string" and (arg1:find("^FORGEVER_") ~= nil or arg1:find("^WowForeverOptimizer") ~= nil))
+    -- (01/01/2027, « message d'erreur début de bg » : celui du jeu ne nomme personne. Le nom est gardé, en silence, dans la
+    -- sauvegarde seulement : quel addon, quelle action, quand et où.)
+    if ns.db and not mine then pcall(ns.NoteBlockedOther, arg1, arg2) end
     if ns.db and mine then
       ns.db.blockedOurs = ns.db.blockedOurs or {}
       local k = arg1:gsub("^WowForeverOptimizer_?", ""):gsub("^FORGEVER_", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)

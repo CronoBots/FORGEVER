@@ -58,7 +58,7 @@ local adv = f.data.advice
 local names = {}
 for _, it in ipairs(adv) do names[it.k] = true end
 check("conseillées : celles qui sont éteintes, pas celles allumées", names.questXP and names.sellWhere and not names.bagsFull, #adv)
-check("rien qui parle dans la discussion n'est conseillé", not names.bgRankSay and not names.thanksBuff)
+check("rien qui parle dans la discussion n'est conseillé", not names.thanksBuff)
 local t = f.toggles.advice
 check("ligne « N aides conseillées, éteintes chez toi », repliée", t and t:IsShown() and (t.text:GetText() or ""):find(#adv .. " aides conseillées", 1, true) ~= nil, t and t.text:GetText())
 check("rien n'est allumé à la place du joueur", ns:Confort("questXP") == false and not ns:Confort("sellWhere"))

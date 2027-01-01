@@ -37,6 +37,7 @@
 - **Les buffs des autres joueurs.** En donjon et en raid, une carte te dit quel buff utile te manque et qui peut le lancer ; un clic lui envoie un petit message. Tu coches ceux que tu veux dans « Choisir… ». <!-- option: buffAsk -->
 - **Les BiS à un seul endroit.** Page Équipement, onglet « Liste BiS » : les meilleurs choix de chaque emplacement, pour ta spé ou pour une autre classe. La page BiS et la vue « Par emplacement » d'Améliorations montraient la même chose : elles sont retirées. Améliorations s'ouvre maintenant sur « Mes 3 meilleures ».
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu.
+- **« Dire le rang moyen au raid » retiré.** Le jeu ferme la discussion aux addons dès l'entrée en champ de bataille : le message ne partait pas. Le rang moyen des deux camps reste affiché à l'écran.
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties.
 - **Ton rang JcJ au bord de la minicarte.** Un bouton rond avec l'insigne de ton rang, à glisser où tu veux. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
 - **Menu Métiers plus lisible.** Tes métiers d'abord, puis les métiers secondaires (cuisine, secourisme, pêche), puis les autres, avec un trait entre chaque groupe.

@@ -30,6 +30,24 @@ local origPrint = ns.Notice
 ns.Notice = function(m) printed[#printed + 1] = m end
 FireEvent("ADDON_ACTION_BLOCKED", "OpenMap", "PerformEmote()")
 check("action bloquée d'un autre addon : ni message ni rapport", #printed == 0 and #sent == 1)
+do -- (01/01/2027 : le nom de l'autre addon gardé dans la sauvegarde, pour savoir qui provoque le message du jeu)
+  local old = GetInstanceInfo
+  GetInstanceInfo = function() return "Bassin d'Arathi", "pvp" end
+  FireEvent("ADDON_ACTION_FORBIDDEN", "OpenMap", "PerformEmote()")
+  local b = ns.db.blockedOthers and ns.db.blockedOthers["OpenMap · PerformEmote()"]
+  check("… mais son nom est gardé, avec le lieu et le compte", b and b.n == 2 and b.kind == "pvp" and b.place == "Bassin d'Arathi" and b.t ~= nil)
+  check("… et rien de plus n'est dit ni envoyé", #printed == 0 and #sent == 1 and next(ns.db.blockedOurs or {}) == nil)
+  FireEvent("ADDON_ACTION_BLOCKED", nil, nil)
+  check("sans nom : noté « ? », sans erreur", ns.db.blockedOthers["? · ?"] ~= nil)
+  for i = 1, 40 do FireEvent("ADDON_ACTION_BLOCKED", "Autre" .. i, "X()") end
+  local n = 0
+  for _ in pairs(ns.db.blockedOthers) do n = n + 1 end
+  check("trente noms au plus", n == 30, n)
+  ns.db.blockedOthers = { vieux = { n = 1, t = time() - 31 * 86400 }, neuf = { n = 1, t = time() }, casse = 3 }
+  ns:PruneSavedData()
+  check("oubliés après trente jours", ns.db.blockedOthers.vieux == nil and ns.db.blockedOthers.casse == nil and ns.db.blockedOthers.neuf ~= nil)
+  GetInstanceInfo = old
+end
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 check("action bloquée de cet addon : un message et un rapport", #printed == 1 and #sent == 2 and sent[2]:find("^X~B%^") ~= nil)

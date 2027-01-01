@@ -1308,6 +1308,10 @@ function ns:InitDB()
   -- 23/12/2026 : bouton de cible des quêtes retiré (demandé) : son réglage et sa place oubliés
   if type(db.confort) == "table" then db.confort.questTarget = nil end
   if type(db.confortPos) == "table" then db.confortPos.cibleQuete = nil end
+  -- 01/01/2027 : « Dire le rang moyen au raid » retiré (demandé) : le jeu ferme la discussion aux addons dès l'entrée en
+  -- champ de bataille, le message n'est jamais parti. Le rang moyen reste à l'écran.
+  if type(db.confort) == "table" then db.confort.bgRankSay = nil end
+  db.bgRankSay = nil
   -- Erreurs notées pendant le chargement, avant que la sauvegarde soit lue : ajoutées au journal
   local early = ns._errBuffer
   if type(db.errLog) ~= "table" and (db.errLog ~= nil or early) then db.errLog = {} end

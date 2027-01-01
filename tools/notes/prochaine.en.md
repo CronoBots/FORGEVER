@@ -37,6 +37,7 @@
 - **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->
 - **BiS in one place.** Gear page, “BiS list” tab: the best picks for each slot, for your spec or for another class. The BiS page and the “By slot” view of Upgrades showed the same thing: they are gone. Upgrades now opens on “My top 3”.
 - **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar.
+- **“Tell the raid the average ranks” removed.** The game closes chat to addons as soon as you enter a battleground, so the message never went out. Both sides' average rank is still shown on screen.
 - **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games.
 - **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
 - **A clearer Professions menu.** Your professions first, then the secondary ones (cooking, first aid, fishing), then the others, with a line between each group.

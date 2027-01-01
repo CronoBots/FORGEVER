@@ -26,18 +26,8 @@ do
   check("chaque expression en « %d… » / « %s… » du fichier de traduction ressort traduite (" .. n .. ")", n > 20 and bad == nil, bad)
 end
 
--- « Tout allumer » n'allume jamais une option qui écrit dans la discussion
-check("le rang moyen au raid : éteint au départ", ns:Confort("bgRankSay") ~= true)
-local isNew = false
-for _, k in ipairs(ns.NEW_FEATURES or {}) do if k == "bgRankSay" then isNew = true end end
-check("plus dans la liste des nouveautés à allumer en lot", not isNew)
-ns.ConfortAllOn(ns.NEW_FEATURES)
-check("après « Tout allumer » des nouveautés : toujours éteint", ns:Confort("bgRankSay") ~= true)
-ns.ConfortAllOn({ "bgRankSay" })
-check("même nommée dans un lot : pas allumée", ns:Confort("bgRankSay") ~= true)
-ns:SetConfort("bgRankSay", true)
-check("choisie à la main : allumée", ns:Confort("bgRankSay") == true)
-ns:SetConfort("bgRankSay", false)
+-- « Dire le rang moyen au raid » retiré le 01/01/2027 : le jeu ferme la discussion dès l'entrée, rien n'est jamais parti
+check("le rang moyen au raid : plus de réglage", ns.ConfortRow("bgRankSay") == nil and ns._BGRankSay == nil)
 
 -- Classement : retrait par son auteur, envoyeur sous la forme de Forever (« Prénom Nom- »)
 if ns.WorldMessage then
