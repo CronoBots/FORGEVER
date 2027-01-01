@@ -1547,7 +1547,7 @@ end
 
 -- Ce que tu prépares : avant raid, raid ou JcJ (BisMode, Items.lua). Un seul choix, gardé pour chaque jeu de talents ;
 -- classements, étoiles, gains, sacs et enchantements le suivent (demandé le 22/12/2026)
-ns.GEAR_MODES = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" } }
+ns.GEAR_MODES = { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "PvP" } }
 function ns.GearModeName(m)
   m = m or ns:BisMode()
   for _, x in ipairs(ns.GEAR_MODES) do if x[1] == m then return x[2] end end

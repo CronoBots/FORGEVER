@@ -122,7 +122,7 @@ check("quête grise : pas prise", did.accept == 1)
 ns:SetConfort("questShiftOnly", true); FireEvent("QUEST_DETAIL"); check("seulement avec Maj : rien sans Maj", did.accept == 1)
 ns:SetConfort("questShiftOnly", false)
 QuestFlagsPVP = function() return true end; FireEvent("QUEST_DETAIL"); QuestFlagsPVP = nil
-check("quête qui active le JcJ : laissée au joueur (question du jeu)", did.accept == 1)
+check("quête qui active le PvP : laissée au joueur (question du jeu)", did.accept == 1)
 GetQuestMoneyToGet = function() return 5000 end; FireEvent("QUEST_PROGRESS"); GetQuestMoneyToGet = nil
 check("quête qui coûte de l'or : pas rendue sans toi", did.complete == nil)
 FireEvent("QUEST_PROGRESS"); check("quête terminée : rendue", did.complete == 1)

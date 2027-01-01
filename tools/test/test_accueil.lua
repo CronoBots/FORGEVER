@@ -150,7 +150,7 @@ do
   ns.PvPRank = function() return 6 end
   local pvp
   for _, d in ipairs(ns._HomeStats()) do if d.key == "stat:pvp" then pvp = d end end
-  check("JcJ : le rang et les parties du jour", pvp and pvp.value:find("6", 1, true) ~= nil and (pvp.sub:find("3", 1, true) and pvp.sub:find("4", 1, true)) ~= nil, pvp and (pvp.value .. " / " .. pvp.sub))
+  check("PvP : le rang et les parties du jour", pvp and pvp.value:find("6", 1, true) ~= nil and (pvp.sub:find("3", 1, true) and pvp.sub:find("4", 1, true)) ~= nil, pvp and (pvp.value .. " / " .. pvp.sub))
   ns.BGToday, ns.PvPRank = realT, realR
 end
 -- (un clic ouvre la page du sujet)

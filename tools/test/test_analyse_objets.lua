@@ -83,7 +83,7 @@ check("Cimier du tueur : PA 107,3 et plus de PA à distance en double", crest an
 check("noms anglais des PNJ : plus d'étiquette de table de butin", ns.ITEMS_NPC[9537] == "Hurley Blackbreath" and ns.ITEMS_NPC[9438] == "Dark Keeper Bethek" and ns.ITEMS_NPC[5716] == "Zul'Lor")
 -- Vendeurs JcJ et camp gardés (la base du 23/12 les avait retirés)
 local kc = ns.DBItem(16437)
-check("récompense JcJ : vendeur et camp toujours là", kc and kc.fac == 1 and tostring(kc.src):sub(1, 2) == "v:", kc and kc.src)
+check("récompense PvP : vendeur et camp toujours là", kc and kc.fac == 1 and tostring(kc.src):sub(1, 2) == "v:", kc and kc.src)
 check("pièce de raid qui avait perdu sa source : retrouvée", (ns.DBItem(278948) or {}).src ~= "")
 if fails > 0 then print("ÉCHEC : " .. fails) os.exit(1) end
 print("OBJETS (ANALYSE) OK")

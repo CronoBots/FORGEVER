@@ -10,14 +10,14 @@ local bar = FORGEVEREnsembles
 local function shown() local t = {}; for _, b in ipairs(bar.b) do if b:IsShown() then t[#t + 1] = b end end return t end
 check("aucun ensemble : juste le « + »", bar:IsShown() and #shown() == 1 and shown()[1].x.key == nil, #shown())
 local asked; local realAsk = ns.Ask; ns.Ask = function(x) asked = x end
-shown()[1]._scripts.OnClick(shown()[1], "LeftButton"); asked.onAccept("Raid"); asked.onAccept("JcJ"); ns.Ask = realAsk; RunTimers()
+shown()[1]._scripts.OnClick(shown()[1], "LeftButton"); asked.onAccept("Raid"); asked.onAccept("PvP"); ns.Ask = realAsk; RunTimers()
 local t = shown()
-check("deux ensembles et le « + »", #t == 3 and t[1].x.name == "JcJ" and t[2].x.name == "Raid", #t)
+check("deux ensembles et le « + »", #t == 3 and t[1].x.name == "PvP" and t[2].x.name == "Raid", #t)
 check("portés en ce moment : cochés", t[1].worn:IsShown() and t[2].worn:IsShown())
-check("dans le jeu aussi : un ensemble chacun", #saved == 2 and saved[1] == "WFO Raid" and saved[2] == "WFO JcJ", table.concat(saved, ", "))
+check("dans le jeu aussi : un ensemble chacun", #saved == 2 and saved[1] == "WFO Raid" and saved[2] == "WFO PvP", table.concat(saved, ", "))
 local worn; ns.WearGearSet = function(_, k) worn = k end
 t[2]._scripts.OnClick(t[2], "LeftButton"); check("clic : met l'ensemble Raid", worn == "n:Raid", worn)
-SlashCmdList.WFOPTIMIZER("ensemble jcj"); check("macro « /wfo ensemble jcj »", worn == "n:JcJ", worn)
+SlashCmdList.WFOPTIMIZER("ensemble pvp"); check("macro « /wfo ensemble pvp »", worn == "n:PvP", worn)
 worn = nil; t[2]._scripts.OnClick(t[2], "RightButton"); check("clic droit : le menu, rien n'est mis", worn == nil and WFOChoiceMenu and WFOChoiceMenu:IsShown())
 ns:ForgetGearSet("n:Raid"); RunTimers(); check("oublié : la case s'en va", #shown() == 2, #shown())
 ns:SetConfort("setBar", false); check("option coupée : plus de barre", not bar:IsShown())

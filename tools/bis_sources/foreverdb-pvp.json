@@ -1,9 +1,9 @@
 {
  "source": "foreverdb-pvp",
- "name": "ForeverDB (JcJ)",
+ "name": "ForeverDB (PvP)",
  "read": "2026-12-29",
  "license": "GPL v3, « Data from ForeverDB » (https://foreverdb.net/about)",
- "note": "Section « Gear at level 60 » des guides JcJ : objets rangés par les poids de stats JcJ propres au site (marqués comme tels), en attendant une vraie source JcJ.",
+ "note": "Section « Gear at level 60 » des guides PvP : objets rangés par les poids de stats PvP propres au site (marqués comme tels), en attendant une vraie source PvP.",
  "specs": {
   "arms-warrior": {"url": "https://foreverdb.net/class/Warrior/arms?ht=guides&gs=pvp", "weights": {"weapon DPS": 9, "hit": 1.1, "Strength": 1, "Stamina": 0.9, "crit": 0.9, "haste": 0.8, "expertise": 0.8, "Agility": 0.65, "attack power": 0.5, "armor": 0.02}, "slots": {"head": [16478, 16542, 280904, 278488], "neck": [278475, 279498, 278933], "shoulder": [16480, 16544, 278297, 272789, 272509], "back": [278412, 18204, 278215], "chest": [280902, 279486, 272786, 272506], "wrist": [278948, 278685, 278322], "hands": [278537, 16484, 16548, 272793, 272513], "waist": [278303, 279497, 278965], "legs": [16479, 16543, 278486, 280901], "feet": [16483, 16545, 280900, 272792, 272510], "finger": [280212, 278311, 275981, 19325], "trinket": [278939, 280065, 18537, 270275, 19120], "mainhand": [234570, 234548, 18830, 18831, 18867, 18868], "ranged": [278666, 278260, 272841, 272594]}},
   "fury-warrior": {"url": "https://foreverdb.net/class/Warrior/fury?ht=guides&gs=pvp", "weights": {"weapon DPS": 7, "hit": 1.2, "Strength": 1, "crit": 1, "Stamina": 0.9, "haste": 0.9, "expertise": 0.88, "Agility": 0.7, "attack power": 0.5, "armor": 0.02}, "slots": {"head": [278488, 280904, 16478, 16542], "neck": [279498, 278475, 278933], "shoulder": [16480, 16544, 278297, 278915], "back": [278412, 18204, 278215], "chest": [280902, 279486, 16477, 16541], "wrist": [278948, 278685, 278322], "hands": [278537, 16484, 16548, 280899], "waist": [278303, 278965, 279497], "legs": [16479, 16543, 278486, 280901], "feet": [16483, 16545, 280900, 272792, 272510], "finger": [280212, 278311, 19325, 275981], "trinket": [278939, 280065, 270275, 19120, 18537], "mainhand": [235480, 235477, 235481, 235476, 235479, 235478], "offhand": [235481, 235476, 235479, 235478, 18838, 18840], "ranged": [278666, 278260, 272841, 272594]}},

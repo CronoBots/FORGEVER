@@ -113,7 +113,7 @@ check("Guilde : trois groupes titrés",
 
 -- 9. PvP : la boutique en deux lignes, ses rayons en haut de la page
 tab("pvp"); tab("pvp")
-check("PvP", (row():gsub("JcJ", "PvP")) == "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", row())
+check("PvP", (row():gsub("PvP", "PvP")) == "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", row())
 hub.navButtons["pvpshop:shop"].go(); RunTimers()
 local function views() local b, t = hub.toolButtons[0], {}; for _, x in ipairs(b and b:IsShown() and b.segs or {}) do if x._shown then t[#t + 1] = (x.active and "*" or "") .. clean(x.text._text) end end return table.concat(t, " ") end
 check("boutique : ses rayons en boutons, sa ligne allumée", views() == "*Tout Armures Armes et boucliers Sceaux Autres" and hub.navButtons["pvpshop:shop"].active, views())

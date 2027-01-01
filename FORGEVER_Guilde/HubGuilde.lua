@@ -538,7 +538,7 @@ local function memberSheet(name)
   local okS, away = false, nil
   if r.level and not r.online and not mine and ns._ContactSince then okS, away = pcall(ns._ContactSince, r) end
   away = okS and ns.isStr(away) and ns.FrEn("Hors ligne depuis ", "Offline for ") .. away or ""
-  hub.pageSub:SetText("Fiche de " .. ns.ShortName(name) .. " : équipement, métiers, JcJ et harmonisations (partagés par l'addon).")
+  hub.pageSub:SetText("Fiche de " .. ns.ShortName(name) .. " : équipement, métiers, PvP et harmonisations (partagés par l'addon).")
   local list = {}
   list[#list + 1] = { key = "sheet:" .. name, rawTitle = true, title = ns.ShortName(name), titleColor = classColor(class), icon = classIcon(class), quality = 1,
     sub = table.concat(who, " · "), right = (m and m.ilvl and m.ilvl > 0) and string.format("iLvl %.1f", m.ilvl) or "",
@@ -613,7 +613,7 @@ local function memberSheet(name)
   -- JcJ
   local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
   if hk then
-    list[#list + 1] = { header = "JcJ" }
+    list[#list + 1] = { header = "PvP" }
     list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02", right = fmtInt(tonumber(hk)) }
     local rk, rname, rnum = tonumber(rank), nil, nil
     if rk > 0 then
@@ -1378,7 +1378,7 @@ GUILD_TABS.members = function()
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
       tip[#tip + 1] = (old and ("|T" .. UPDATE_MARK .. ":14:14|t ") or "") .. "Version de l'addon : " .. (pver or "?")
         .. (old and (" (la plus récente : " .. latest .. ")") or "")
-      tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
+      tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, PvP, harmonisations)"
       row.tipLines = tip
       -- Ses autres personnages (le principal compris, s'il n'est pas en tête) : une ligne chacun, en retrait
       row._alts = {}
@@ -2321,9 +2321,9 @@ GUILD_TABS.me = function()
     local hk, rk = (ns.isStr(rec.pvp) and rec.pvp or ""):match("^(%d+)%.(%d+)$")
     hk, rk = tonumber(hk) or 0, tonumber(rk) or 0
     if hk > 0 or rk > 0 then
-      list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton JcJ", "Your PvP"), quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02",
+      list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ton PvP", "Your PvP"), quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02",
         sub = (rk > 0 and (ns.FrEn("Rang ", "Rank ") .. rk .. " · ") or "") .. ns.N(hk, ns.FrEn("victoire honorable", "honorable kill"), ns.FrEn("victoires honorables", "honorable kills")),
-        right = ns.PageOn and ns.PageOn("g:pvp") and GREY .. ns.FrEn("Classement JcJ", "PvP ranking") .. " ›|r" or nil, onClick = ns.PageOn and ns.PageOn("g:pvp") and function() ns:ShowHub("g:pvp") end or nil }
+        right = ns.PageOn and ns.PageOn("g:pvp") and GREY .. ns.FrEn("Classement PvP", "PvP ranking") .. " ›|r" or nil, onClick = ns.PageOn and ns.PageOn("g:pvp") and function() ns:ShowHub("g:pvp") end or nil }
     end
     list[#list + 1] = { rawTitle = true, title = ns.FrEn("Ta position sur la carte", "Your position on the map"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Map_01",
       sub = ns.opts and ns.opts.mapShare == false and ns.FrEn("Coupée : la guilde voit seulement ta zone", "Off: the guild only sees your zone")

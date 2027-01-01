@@ -64,9 +64,9 @@ check("noté pour ce personnage, en lieux", ns.ConfortChar().buffWhere[INTEL] ==
 KIND = "raid"; look(); check("en raid : de nouveau rappelée", showing()[INTEL])
 KIND = "party"; look(); check("en donjon : pas rappelée", not showing()[INTEL])
 F.toggle(INTEL, "w4"); check("la dernière case ne se décoche pas", ns.ConfortChar().buffWhere[INTEL] == 4)
-KIND = "pvp"; look(); check("champ de bataille : JcJ (pas coché)", not showing()[INTEL])
-F.toggle(INTEL, "w8"); look(); check("JcJ coché : rappelée sur le champ de bataille", showing()[INTEL])
-KIND = "arena"; look(); check("arène : JcJ aussi", showing()[INTEL])
+KIND = "pvp"; look(); check("champ de bataille : PvP (pas coché)", not showing()[INTEL])
+F.toggle(INTEL, "w8"); look(); check("PvP coché : rappelée sur le champ de bataille", showing()[INTEL])
+KIND = "arena"; look(); check("arène : PvP aussi", showing()[INTEL])
 KIND = "none"
 
 -- Spés
@@ -85,16 +85,16 @@ ns:ShowBuffChoice()
 local w = FORGEVERBuffChoice
 local function rowOf(key) for _, r in ipairs(w.rows) do if r:IsShown() and r.x and r.x.e and r.x.e.key == key then return r end end end
 local r = rowOf(INTEL)
-check("bouton « où » sur la ligne", r and r.btn2:IsShown() and r.btn2.text:GetText() == "En raid + En JcJ", r and r.btn2.text:GetText())
+check("bouton « où » sur la ligne", r and r.btn2:IsShown() and r.btn2.text:GetText() == "En raid + En PvP", r and r.btn2.text:GetText())
 check("armure : « Partout · Arcanes »", rowOf(ARMOR).btn2.text:GetText() == "Partout · Arcanes", rowOf(ARMOR).btn2.text:GetText())
 r.btn2._scripts.OnClick(r.btn2)
 local function entry(v) for _, e in ipairs(menu.e) do if e[1] == v then return e end end end
 check("liste : quatre lieux et trois spés", menu and entry("w1") and entry("w8") and entry("s1") and entry("s4") and entry("s4")[2]:find("Givre", 1, true), menu and #menu.e)
-check("cochés en doré : raid et JcJ", entry("w4").on and entry("w8").on and not entry("w1").on and not entry("w2").on)
+check("cochés en doré : raid et PvP", entry("w4").on and entry("w8").on and not entry("w1").on and not entry("w2").on)
 local anchor = menu.anchor
 menu.pick("w1")
 check("un clic : monde coché, la liste se rouvre", menu.anchor == anchor and entry("w1").on and ns.ConfortChar().buffWhere[INTEL] == 13)
-check("le bouton suit", rowOf(INTEL).btn2.text:GetText() == "Dans le monde + En raid + En JcJ", rowOf(INTEL).btn2.text:GetText())
+check("le bouton suit", rowOf(INTEL).btn2.text:GetText() == "Dans le monde + En raid + En PvP", rowOf(INTEL).btn2.text:GetText())
 menu.pick("w2")
 check("tout coché : plus rien de noté", ns.ConfortChar().buffWhere[INTEL] == nil and rowOf(INTEL).btn2.text:GetText() == "Partout")
 -- Buff décoché : pas de bouton « où »

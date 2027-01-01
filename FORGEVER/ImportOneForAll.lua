@@ -1600,7 +1600,7 @@ local function importPvpCosts()
     end
     if id and #parts > 0 and ns.db.pvpCosts[id] == nil then ns.db.pvpCosts[id] = table.concat(parts, " + "); n = n + 1 end
   end
-  note(n, "prix JcJ", "prix JcJ")
+  note(n, "prix PvP", "prix PvP")
 end
 local LAST_TAB = { armory = "gear", dungeons = "instances", books = "books", pets = "pets", professions = "profs" }
 local function importCharExtras()

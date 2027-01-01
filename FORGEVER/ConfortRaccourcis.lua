@@ -52,7 +52,7 @@ local NAMES = {
   { "BAGS", "Sacs et banque", "Bags and bank" },
   { "AH", "Hôtel des ventes", "Auction house" },
   { "INSTANCES", "Donjons et raids", "Dungeons and raids" },
-  { "PVP", "JcJ", "PvP" },
+  { "PVP", "PvP", "PvP" },
   { "PROFS", "Métiers", "Professions" },
   { "TRAINER", "Sorts à apprendre", "Spells to learn" },
   { "CHARS", "Mes personnages", "My characters" },

@@ -60,7 +60,7 @@ print("   " .. #sets .. " sets proposés au chasseur horde")
 check("des dizaines de sets tirés de la base (" .. #sets .. ")", #sets >= 40)
 check("Traqueur des bêtes (mailles), Éléments (mailles, sans restriction de classe), Magistère (tissu), Ombre-ruse (cuir)",
   byId[186] and byId[187] and byId[181] and byId[184] and byId[186].armor == 3 and byId[181].armor == 1 and byId[184].armor == 2)
-check("écartés : Vaillance (plaques), set JcJ du mage (classe), Dal'Rend (armes seules), set du voleur (classe)",
+check("écartés : Vaillance (plaques), set PvP du mage (classe), Dal'Rend (armes seules), set du voleur (classe)",
   not byId[189] and not byId[343] and not byId[41] and not byId[221])
 local okAll, bad = true, ""
 local INVIS = { INVTYPE_FINGER = true, INVTYPE_NECK = true, INVTYPE_TRINKET = true, INVTYPE_RELIC = true }
@@ -75,12 +75,12 @@ for _, s in ipairs(sets) do
 end
 check("chaque set : armure portable, pièces permises au chasseur, pas d'objet de l'Alliance, que des pièces visibles" .. bad, okAll)
 local order, prev = true, nil
-local KIND = { Raid = 1, Donjon = 2, JcJ = 3, ["Réputation"] = 4, Artisanat = 5, ["Quête"] = 6, Vendeur = 7, Butin = 8 }
+local KIND = { Raid = 1, Donjon = 2, PvP = 3, ["Réputation"] = 4, Artisanat = 5, ["Quête"] = 6, Vendeur = 7, Butin = 8 }
 for _, s in ipairs(sets) do
   if prev and (prev.armor < s.armor or (prev.armor == s.armor and (KIND[prev.label or ""] or 9) > (KIND[s.label or ""] or 9))) then order = false end
   prev = s
 end
-check("ordre : mailles, cuir, tissu ; dans un type, raid, donjon, JcJ…", order and sets[1].armor == 3 and sets[#sets].armor == 1)
+check("ordre : mailles, cuir, tissu ; dans un type, raid, donjon, PvP…", order and sets[1].armor == 3 and sets[#sets].armor == 1)
 local s1 = byId[186]
 local seq = {}
 for _, p in ipairs(s1.pieces) do seq[#seq + 1] = p.itemID end
@@ -298,14 +298,14 @@ WFOHubFrame.tmogQuery = ""
 do
   local pvpLook = false
   for _, L in ipairs(ns.LOOKS) do if L.k:find("^pvp:") then pvpLook = true end end
-  check("pas d'ensemble fait des anciennes pièces JcJ à grade", not pvpLook)
+  check("pas d'ensemble fait des anciennes pièces PvP à grade", not pvpLook)
 end
-check("chasseur horde : sets JcJ de la Horde (361 « Champion's Pursuit », 396 « Warlord's Pursuit »), pas ceux de l'Alliance (362, 395)",
+check("chasseur horde : sets PvP de la Horde (361 « Champion's Pursuit », 396 « Warlord's Pursuit »), pas ceux de l'Alliance (362, 395)",
   byId[361] ~= nil and byId[396] ~= nil and byId[362] == nil and byId[395] == nil)
 check("pièces « Premier » bleues : camp du set (Premier Chain Breastplate : Horde ; Premier Chainmail Boots : Alliance)",
   ns.DBItem(272490).fac == 2 and ns.DBItem(272713).fac == 1 and ns.DBItem(272490).src == "p")
 -- Verts « Champion's … » à enchantement aléatoire : butin dans le monde, pas JcJ (la base WoWSims les marque JcJ)
-check("verts « Champion's Armor » : sans camp ni JcJ, ensemble « de champion » groupe « Butin »", ns.DBItem(7538).fac == 0
+check("verts « Champion's Armor » : sans camp ni PvP, ensemble « de champion » groupe « Butin »", ns.DBItem(7538).fac == 0
   and ns.DBItem(7538).src == "" and champ and champ.label == "Butin" and ns:SourceBrief(ns.DBItem(7538)) == nil)
 -- Pièces pas encore dans le jeu : pas montrées, comptées dans l'infobulle ; un ensemble garde 3 emplacements
 do

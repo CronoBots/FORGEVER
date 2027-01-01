@@ -30,14 +30,14 @@ for _, c in ipairs({ { "WARRIOR", "WARRIOR_ARMS" }, { "MAGE", "MAGE_FROST" }, { 
 end
 for k, r in pairs(res) do
   check(k .. " avant raid : pas de Vitesse imposée aux bottes", r.pre.feet ~= 8737 and r.pre.feet ~= 911, r.pre.feet)
-  check(k .. " JcJ : bottes Vitesse (+8 %)", r.pvp.feet == 8737, r.pvp.feet)
-  check(k .. " JcJ : Vitesse en tête de la liste des enchantements", r.pvp.listFirst == 8737, r.pvp.listFirst)
+  check(k .. " PvP : bottes Vitesse (+8 %)", r.pvp.feet == 8737, r.pvp.feet)
+  check(k .. " PvP : Vitesse en tête de la liste des enchantements", r.pvp.listFirst == 8737, r.pvp.listFirst)
 end
-check("mage et prêtre Sacré JcJ : cape Résistance supérieure", res.MAGE_FROST.pvp.back == 1888 and res.PRIEST_HOLY.pvp.back == 1888)
-check("guerrier et farouche JcJ : cape selon leurs stats", res.WARRIOR_ARMS.pvp.back ~= 1888 and res.DRUID_FERAL.pvp.back ~= 1888)
-check("guerrier JcJ : arme Croisé", res.WARRIOR_ARMS.pvp.weap == 1900)
-check("chasseur JcJ : pas de Croisé imposé, ses stats décident (27/12/2026)", res.HUNTER_MM.pvp.weap ~= 1900 and res.HUNTER_MM.pvp.weap ~= nil, res.HUNTER_MM.pvp.weap)
-check("farouche et mage JcJ : pas de Croisé imposé", res.DRUID_FERAL.pvp.weap ~= 1900 and res.MAGE_FROST.pvp.weap ~= 1900)
+check("mage et prêtre Sacré PvP : cape Résistance supérieure", res.MAGE_FROST.pvp.back == 1888 and res.PRIEST_HOLY.pvp.back == 1888)
+check("guerrier et farouche PvP : cape selon leurs stats", res.WARRIOR_ARMS.pvp.back ~= 1888 and res.DRUID_FERAL.pvp.back ~= 1888)
+check("guerrier PvP : arme Croisé", res.WARRIOR_ARMS.pvp.weap == 1900)
+check("chasseur PvP : pas de Croisé imposé, ses stats décident (27/12/2026)", res.HUNTER_MM.pvp.weap ~= 1900 and res.HUNTER_MM.pvp.weap ~= nil, res.HUNTER_MM.pvp.weap)
+check("farouche et mage PvP : pas de Croisé imposé", res.DRUID_FERAL.pvp.weap ~= 1900 and res.MAGE_FROST.pvp.weap ~= 1900)
 check("avant raid : rien ne change pour la cape du mage", res.MAGE_FROST.pre.back ~= 1888 or res.MAGE_FROST.pre.back == nil)
 -- Cou, épaules et main gauche (25/12/2026) : table « Enchants by Role » de Skill Capped
 local HELD, SHIELD = "INVTYPE_HOLDABLE", "INVTYPE_SHIELD"
@@ -54,19 +54,19 @@ for key, neck in pairs(NECK) do
   check(key .. " avant raid : cou selon les stats", eff(ns:BestEnchant(2)) ~= nil)
   check(key .. " avant raid : rien d'imposé aux épaules", ns:BestEnchant(3) == nil)
   ns:SetBisMode("pvp")
-  check(key .. " JcJ : cou du guide", eff(ns:BestEnchant(2)) == neck, eff(ns:BestEnchant(2)))
+  check(key .. " PvP : cou du guide", eff(ns:BestEnchant(2)) == neck, eff(ns:BestEnchant(2)))
   local sh, score = ns:BestEnchant(3)
-  check(key .. " JcJ : épaules, conseillées mais pas comptées manquantes", eff(sh) == 2488 and score == 0, score)
+  check(key .. " PvP : épaules, conseillées mais pas comptées manquantes", eff(sh) == 2488 and score == 0, score)
   local loc = ns.GetEquipLoc
   ns.GetEquipLoc = function() return HELD end
   local held = eff(ns:BestEnchant(17, SWORD2H))
-  if CASTER[key] then check(key .. " JcJ : objet tenu, Intelligence supérieure", held == 7659, held) end
+  if CASTER[key] then check(key .. " PvP : objet tenu, Intelligence supérieure", held == 7659, held) end
   ns.GetEquipLoc = function() return SHIELD end
   local onShield = eff(ns:BestEnchant(17, SWORD2H))
-  check(key .. " JcJ : jamais Croisé sur un bouclier", onShield ~= 1900 and onShield ~= 7659, onShield)
+  check(key .. " PvP : jamais Croisé sur un bouclier", onShield ~= 1900 and onShield ~= 7659, onShield)
   ns.GetEquipLoc = function() return "INVTYPE_WEAPON" end
   local off = eff(ns:BestEnchant(17, SWORD2H))
-  if key == "ROGUE_SUB" or key == "SHAMAN_ENH" then check(key .. " JcJ : arme en main gauche, Croisé", off == 1900, off) end
+  if key == "ROGUE_SUB" or key == "SHAMAN_ENH" then check(key .. " PvP : arme en main gauche, Croisé", off == 1900, off) end
   ns.GetEquipLoc = loc
   check(key .. " : source du mantelet dite incertaine, jamais l'HV", not ns:EnchantHowTo(sh):find("HV") and ns:EnchantHowTo(sh):find("classi") ~= nil)
   -- Un même effet (n° 904) sur plusieurs emplacements : le nom suit l'emplacement
@@ -77,10 +77,10 @@ for key, neck in pairs(NECK) do
   check(key .. " : fiabilité du mantelet, guide daté et source de WoW classique", t3:find("Skill Capped", 1, true) and t3:find("25/12", 1, true) and t3:find("classique", 1, true) and true, t3)
   local n = ns:BestEnchant(2)
   local t2 = ns:EnchantTrust(n, 2)
-  check(key .. " : fiabilité du cou, calcul avec les poids JcJ et recette connue", t2:find("ForeverDB", 1, true) and t2:find("recette connue", 1, true) and true, t2)
+  check(key .. " : fiabilité du cou, calcul avec les poids PvP et recette connue", t2:find("ForeverDB", 1, true) and t2:find("recette connue", 1, true) and true, t2)
   check(key .. " : la fiabilité ne prétend jamais « en jeu »", not t2:find("en jeu", 1, true) and not t3:find("en jeu", 1, true))
   ns:SetBisMode("pre")
-  check(key .. " avant raid : fiabilité sans guide JcJ", not ns:EnchantTrust(n, 2):find("JcJ", 1, true), ns:EnchantTrust(n, 2))
+  check(key .. " avant raid : fiabilité sans guide PvP", not ns:EnchantTrust(n, 2):find("PvP", 1, true), ns:EnchantTrust(n, 2))
 end
 if fails > 0 then error(fails .. " échec(s)") end
-print("OK enchantements JcJ")
+print("OK enchantements PvP")

@@ -8,7 +8,7 @@ local ADDON, ns = ...
 -- au-dessus ») : en haut ce qui sert tout de suite, puis quêtes et JcJ, l'inutile à vendre, et en bas ce qu'on range
 local ORDER = {
   { "hearth", "PdF" }, { "cons", "Consommables" }, { "prof", "Métiers" },
-  { "quest", "Quêtes" }, { "marks", "JcJ" }, { "other", "Autres" },
+  { "quest", "Quêtes" }, { "marks", "PvP" }, { "other", "Autres" },
   -- (28/12/2026, « il faut des catégories à revendre PNJ, à revendre HV ») l'ancienne « Inutile » dit où vendre, et sa
   -- voisine reçoit ce qui vaut mieux à l'hôtel des ventes
   { "junk", "Vendre au marchand" }, { "sellah", "Vendre à l'HV" },
@@ -31,7 +31,7 @@ local function editOn() return ns.ConfortOn and ns.ConfortRow and ns.ConfortRow(
 -- Équipement par ensemble (23/12/2026, « à la banque et dans les sacs, trier les équipements en fonction du set : T0, T0.5,
 -- T1… ») : une rubrique par palier, juste avant l'équipement ; origine des ensembles d'EnsemblesData.lua → rubrique
 local SETS = { { "set-t0", "T0" }, { "set-t05", "T0.5" }, { "set-t1f", "T1 Forever" }, { "set-t1", "T1" }, { "set-t2", "T2" }, { "set-t3", "T3" },
-  { "set-zg", "Zul'Gurub" }, { "set-aq", "Ahn'Qiraj" }, { "set-pvpr", "JcJ rare" }, { "set-pvpe", "JcJ épique" }, { "set-pvp14", "JcJ rang 14" },
+  { "set-zg", "Zul'Gurub" }, { "set-aq", "Ahn'Qiraj" }, { "set-pvpr", "PvP rare" }, { "set-pvpe", "PvP épique" }, { "set-pvp14", "PvP rang 14" },
   { "set-other", "Autres ensembles" } }
 local SET_LABEL = {}
 for _, o in ipairs(SETS) do SET_LABEL[o[1]] = o[2] end

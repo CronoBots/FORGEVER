@@ -20,7 +20,7 @@ local rec = ns:UpdateMyRecord()
 local gear = ns.ParseGear(rec.gear)
 check("équipement : arme (16) avec son enchantement 2646", gear[16] and gear[16].id == 279910 and gear[16].ench == 2646)
 check("équipement : main gauche (17) vide", gear[17] == nil)
-check("JcJ : « 3074.8 »", rec.pvp == "3074.8")
+check("PvP : « 3074.8 »", rec.pvp == "3074.8")
 
 -- Publication, puis lecture par un autre membre (Thrallia)
 SENT = {}
@@ -35,7 +35,7 @@ ns.db.guild, ns.db.gchars = nil, {}
 for _, m in ipairs(out) do ns:OnGuildMessage("WFOG", m, "GUILD", "Drakotan-Hurlesang") end
 RunTimers()
 local m = ns:GuildDB().members["Drakotan-Hurlesang"]
-check("fiche reçue : équipement et JcJ identiques", m and m.gear == rec.gear and m.pvp == "3074.8")
+check("fiche reçue : équipement et PvP identiques", m and m.gear == rec.gear and m.pvp == "3074.8")
 
 -- Vue d'ensemble : les 4 membres de la liste du jeu (2 au niveau 60), avec ou sans l'addon
 ns:ShowHub("guild")
@@ -79,8 +79,8 @@ check("16 objets portés affichés", items == 16)
 print("   arme : " .. clean(weapon and weapon.sub._text))
 check("arme : emplacement et enchantement", weapon and clean(weapon.sub._text):find("Main droite", 1, true) and not clean(weapon.sub._text):find("sans enchantement", 1, true)
   and weapon.data.hyper == "item:279910:2646")
-check("JcJ : 3 074 victoires, Légionnaire rang 8 (majuscule en début de ligne)", hk == "3 074" and rank == "Légionnaire / Rang 8")
-check("sections Équipement, Métiers, JcJ, Harmonisations", table.concat(sheetHeads, ","):find("Équipement,Métiers,JcJ,Harmonisations", 1, true) ~= nil)
+check("PvP : 3 074 victoires, Légionnaire rang 8 (majuscule en début de ligne)", hk == "3 074" and rank == "Légionnaire / Rang 8")
+check("sections Équipement, Métiers, PvP, Harmonisations", table.concat(sheetHeads, ","):find("Équipement,Métiers,PvP,Harmonisations", 1, true) ~= nil)
 -- Membre sans l'addon : fiche réduite
 WFOHubFrame.gMember = "Sansaddon-Hurlesang"; ns:ShowHub("guild")
 check("fiche sans l'addon : réduite", #shown() == 3 and clean(shown()[3].name._text) == "N'a pas encore l'addon")
@@ -89,7 +89,7 @@ check("fiche sans l'addon : réduite", #shown() == 3 and clean(shown()[3].name._
 local bad = "1~P~Drakotan-Hurlesang^HUNTER^Orc^60^x^D^60.0^70^^000000000^" .. string.rep("0", 21) .. "^^" .. (os.time() + 5) .. "^3.5.0^^0,0,0,0,0,0,0,0,0^abc,<x>^99999999999999999.1"
 ns:OnGuildMessage("WFOG", bad, "GUILD", "Drakotan-Hurlesang")
 m = ns:GuildDB().members["Drakotan-Hurlesang"]
-check("équipement et JcJ malformés ignorés", m.gear == nil and m.pvp == nil and m.level == 60)
+check("équipement et PvP malformés ignorés", m.gear == nil and m.pvp == nil and m.level == 60)
 local v16 = "1~P~Drakotan-Hurlesang^HUNTER^Orc^60^x^D^60.0^70^^000000000^" .. string.rep("0", 21) .. "^^" .. (os.time() + 9) .. "^3.5.0^^0,0,0,0,0,1,9,0,0"
 ns:OnGuildMessage("WFOG", v16, "GUILD", "Drakotan-Hurlesang")
 m = ns:GuildDB().members["Drakotan-Hurlesang"]

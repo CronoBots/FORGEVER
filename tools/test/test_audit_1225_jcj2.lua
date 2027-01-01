@@ -55,7 +55,7 @@ do
   EQUIPPED[1] = keep; ns:InvalidateCaches("equip")
   local hub = { GetName = function() return "WFOHubFrame" end }
   local owner = { tipHas = { source = true, best = true, craft = true, sell = true, bis = true }, GetParent = function() return hub end }
-  local l = lineOf(tip(BOW, owner), "Prix JcJ")
+  local l = lineOf(tip(BOW, owner), "Prix PvP")
   check("infobulle sur une page : le rang avec le prix", l and l:find("rang 14", 1, true), l)
 end
 
@@ -141,9 +141,9 @@ end
 
 -- 7. Pièce déjà à toi : ni prix, ni « À farmer »
 do
-  check("pas à toi : le prix dans l'infobulle", lineOf(tip(HELM), "Prix JcJ") ~= nil and ns.PvPCostLines(ns.DBItem(HELM)) ~= nil)
+  check("pas à toi : le prix dans l'infobulle", lineOf(tip(HELM), "Prix PvP") ~= nil and ns.PvPCostLines(ns.DBItem(HELM)) ~= nil)
   BAG[HELM] = 1
-  check("à toi : plus de prix ni de « À farmer »", lineOf(tip(HELM), "Prix JcJ") == nil and ns.PvPCostLines(ns.DBItem(HELM)) == nil)
+  check("à toi : plus de prix ni de « À farmer »", lineOf(tip(HELM), "Prix PvP") == nil and ns.PvPCostLines(ns.DBItem(HELM)) == nil)
   check("préparé pour un autre personnage : le détail reste", ns.PvPCostLines(ns.DBItem(HELM), true) ~= nil)
   BAG[HELM] = nil
 end

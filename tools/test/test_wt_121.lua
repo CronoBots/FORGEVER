@@ -38,7 +38,7 @@ check("page : « il te faut Poisons N »", seen)
 
 -- Pas de réduction JcJ (grade 3) chez le maître sur Forever
 ns.PvPRank = function() return 5 end
-check("grade 5 en JcJ : pas de réduction", ns:TrainerPlan(6).pct == 0, ns:TrainerPlan(6).pct)
+check("grade 5 en PvP : pas de réduction", ns:TrainerPlan(6).pct == 0, ns:TrainerPlan(6).pct)
 
 -- Recettes : un seul camp, spécialisation fixe, sources nouvelles
 local function rec(skill, spell) for _, r in ipairs(ns.ProfessionRecipes and ns:ProfessionRecipes(skill) or {}) do if r.spell == spell then return r end end end

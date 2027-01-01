@@ -55,7 +55,7 @@ check("Profondeurs des Saisons : Broche des Gardiens, 5 éclats", keys[1] and ke
 
 -- Réglages repris
 check("place de la fenêtre des bateaux", ns.db.confortPos and ns.db.confortPos.quai and ns.db.confortPos.quai[4] == 208)
-check("prix JcJ repris avec l'icône de la monnaie", (ns.db.pvpCosts[272492] or ""):find("9000 |T2173920:0|t", 1, true), ns.db.pvpCosts[272492])
+check("prix PvP repris avec l'icône de la monnaie", (ns.db.pvpCosts[272492] or ""):find("9000 |T2173920:0|t", 1, true), ns.db.pvpCosts[272492])
 check("dialogue des écuries", ns:Confort("gossipStable") == true)
 check("remerciement : /bow", ns:Confort("thanksEmote") == "BOW", ns:Confort("thanksEmote"))
 check("bêtes qui enseignent : allumé comme là-bas", ns:Confort("petTeach") == true)

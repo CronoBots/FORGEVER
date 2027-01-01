@@ -46,10 +46,10 @@ ns:ShowHub("gear"); RunTimers()
 -- 4. Lieux des premiers choix : le lieu « JcJ » connaît le plus haut rang demandé
 do
   local b, pl = ns.BisBoard("HUNTER_BM", "pvp"), nil
-  for _, x in ipairs(ns.BisPlaces(b)) do if x.kind == "JcJ" then pl = x end end
+  for _, x in ipairs(ns.BisPlaces(b)) do if x.kind == "PvP" then pl = x end end
   local top = 0
   for _, e in ipairs(ns.BisHeads(b)) do top = math.max(top, ns.PvPNeedRank(e.id)) end
-  check("lieu « JcJ » : le plus haut rang demandé", pl and pl.rank == top and top >= 8, pl and pl.rank)
+  check("lieu « PvP » : le plus haut rang demandé", pl and pl.rank == top and top >= 8, pl and pl.rank)
 end
 
 -- 5. Mon JcJ : pas de titre seul, niveau requis, étiquettes, sources
@@ -68,7 +68,7 @@ do
   ns.PvPGear = function() return { { d = d, gain = 5, pct = 10, rank = 8 } } end
   local function line() ns._PvpHome(); RunTimers(); for _, x in ipairs(WFOHubFrame.list) do if x.id == d.id then return clean(x.sub) end end end
   UnitLevel = function() return 23 end
-  check("pièce JcJ au niveau 23 : « niveau 60 »", line() == "Rang 8 · niveau 60", line())
+  check("pièce PvP au niveau 23 : « niveau 60 »", line() == "Rang 8 · niveau 60", line())
   UnitLevel = function() return 60 end
   check("au niveau 60 : rien de plus", not tostring(line()):find("niveau", 1, true), line())
   UnitLevel, ns.PvPGear = lvl, gear

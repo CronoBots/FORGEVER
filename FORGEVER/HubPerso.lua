@@ -935,7 +935,7 @@ PAGE_FUNCS.wish = function()
         else
           local d = ns.DBItem(r.id)
           local shop = ns.PvPItemCost(r.id, true) and true or false
-          local src = shop and ns.Tr("Récompenses JcJ") or d and tostring(ns:SourceText(d)):gsub(" · .*$", "") or ""
+          local src = shop and ns.Tr("Récompenses PvP") or d and tostring(ns:SourceText(d)):gsub(" · .*$", "") or ""
           local place = shop and src or src:match("%(([^()]+)%)%s*$") or src
           if place ~= "" then
             local p = by[place]
@@ -2705,7 +2705,7 @@ local function srcOk(d, src, here)
 end
 ns._LookSrcOk, ns._LookHere = srcOk, hereZones -- (tests)
 local LOOK_SRC = { { false, "Toutes" }, { "solo", "Sans donjon ni raid" }, { "buy", "À acheter" }, { "zone", "Dans ma zone" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
-  { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
+  { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "PvP" }, { "world", "Monde" } }
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Tous les objets")
   hub.pageSub:SetText("Où les obtenir et ce qu'ils te rapportent, le plus gros gain d'abord.")

@@ -47,7 +47,7 @@ for _, b in ipairs(builds) do
 end
 check(#builds .. " builds au menu, tous posés en entier (51 points, répartition annoncée)", bad == 0 and #builds >= 9)
 check("Maîtrise des bêtes, Précision, Survie : consensus des guides (3)", cons == 3 and keys["bm-group"] and keys["mm-group"] and keys["sv-group"])
-check("montée de niveau et JcJ : ForeverDB", keys["bm-level"] and keys["mm-pvp"] and keys["sv-level"])
+check("montée de niveau et PvP : ForeverDB", keys["bm-level"] and keys["mm-pvp"] and keys["sv-level"])
 
 -- Consensus : posé dans l'ordre du build (arbre de la spé d'abord), 1er point au niveau 10, 51e au niveau 60
 local bm

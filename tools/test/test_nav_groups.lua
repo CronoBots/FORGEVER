@@ -52,13 +52,13 @@ local PAGES = {
     { "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" } } }
 local TITLES = { gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
-  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", pvpshop = "Récompenses JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
+  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "PvP", pvpshop = "Récompenses PvP", learn = "Recettes à apprendre", plan = "Monter son métier",
   cost = "Coûts et bénéfices", shop = "Liste de courses", chars = "Mes personnages" }
 local all = 0
 for _, s in ipairs(PAGES) do
   local key, list, pages = s[1], s[2], s[3]
   tab(key)
-  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution", ""):gsub("JcJ", "PvP") == list and onTab() == key and lit():gsub(":buy$", "") == pages[1], row() .. " · " .. lit())
+  check("onglet " .. key .. " : ses pages à gauche, la première ouverte", row():gsub(" Guide d'évolution", ""):gsub("PvP", "PvP") == list and onTab() == key and lit():gsub(":buy$", "") == pages[1], row() .. " · " .. lit())
   for _, k in ipairs(pages) do
     all = all + 1
     hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
@@ -211,7 +211,7 @@ do
   hub.upMine, hub.instFilter = true, "level"; ns:ShowHub("instances"); check("retour au départ : plus rien de gardé", ns.db.hubKeep[ns.charKey] == nil)
 end
 ns:SetConfort("addon:FORGEVER_JcJ", false)
-check("module JcJ coupé : l'onglet part tout de suite", not tabs():find("PvP", 1, true) and hub.navButtons.pvp == nil and not ns.PageOn("g:pvp"), tabs())
+check("module PvP coupé : l'onglet part tout de suite", not tabs():find("PvP", 1, true) and hub.navButtons.pvp == nil and not ns.PageOn("g:pvp"), tabs())
 ns:SetConfort("addon:FORGEVER_JcJ", true)
 check("rallumé : il revient à sa place", tabs() == TABS and ns.PageOn("g:pvp"))
 ns:SetConfort("achievements", false); ns:ShowHub("cquests")
@@ -224,7 +224,7 @@ ns:ShowHub("ach:summary"); check("hauts faits : le classement est chez la guilde
 local G = GetGuildInfo
 GetGuildInfo = function() return nil end
 ns:ShowHub("pvp")
-check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Drakotan Équipement Chasseur PvE PvP Métiers HV" and row():gsub("JcJ", "PvP") == "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
+check("sans guilde : pas d'onglet Guilde, mais les classements de tous les joueurs", tabs() == "Drakotan Équipement Chasseur PvE PvP Métiers HV" and row():gsub("PvP", "PvP") == "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP" and not ns.PageOn("g:gear") and ns.PageOn("g:speed"), tabs() .. " · " .. row())
 GetGuildInfo = G; ns:ShowHub("home"); check("avec une guilde : le revoilà", tabs() == TABS)
 do -- familiers : chasseurs seulement
   local U = UnitClass

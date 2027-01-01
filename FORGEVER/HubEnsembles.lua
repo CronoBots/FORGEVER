@@ -7,7 +7,7 @@ ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local GROUPS = { { "raid", "Raid" }, { "dungeon", "Donjon" }, { "pvp", "JcJ" }, { "crafted", "Artisanat" }, { "world", "Monde" } }
+local GROUPS = { { "raid", "Raid" }, { "dungeon", "Donjon" }, { "pvp", "PvP" }, { "crafted", "Artisanat" }, { "world", "Monde" } }
 local ARMOR = { "Tissu", "Cuir", "Mailles", "Plaques" }
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
@@ -80,7 +80,7 @@ local TIERS = {
   { "t0", "T0 · Donjon 1", "Ensemble de donjon 1" }, { "t05", "T0.5 · Donjon 2", "Ensemble de donjon 2" },
   { "t1f", "T1 de Forever", "Palier 1 de Forever" }, { "t1", "T1 · Cœur du Magma", "Palier 1 · Cœur du Magma" },
   { "t2", "T2 · Repaire de l'Aile noire", "Palier 2 · Repaire de l'Aile noire" }, { "t3", "T3 · Naxxramas", "Palier 3 · Naxxramas" },
-  { "pvpr", "JcJ rare (sans rang)", "Rangs 7 à 10 (rare)", en = "Rare PvP (no rank)" }, { "pvpe", "JcJ épique (rangs 9 à 13)", "Rangs 12 et 13 (épique)", en = "Epic PvP (ranks 9 to 13)" },
+  { "pvpr", "PvP rare (sans rang)", "Rangs 7 à 10 (rare)", en = "Rare PvP (no rank)" }, { "pvpe", "PvP épique (rangs 9 à 13)", "Rangs 12 et 13 (épique)", en = "Epic PvP (ranks 9 to 13)" },
   { "pvp14", "Armes du rang 14", "Armes du rang 14" },
 }
 -- Les rangs d'EnsemblesData.lua sont ceux de Classic : sur Forever, le bleu « Premier » se prend sans rang et l'épique du
@@ -151,7 +151,7 @@ PAGE_FUNCS.sets = function()
     local t = type(v) == "string" and v:match("^tier:(.+)$")
     S.tier, S.group = t or nil, (not t) and v or nil
     resetScroll(); ns:ShowHub("sets")
-  end).tip = "Où on les trouve, ou un palier : donjons (T0, T0.5), raids (T1 à T3), JcJ"
+  end).tip = "Où on les trouve, ou un palier : donjons (T0, T0.5), raids (T1 à T3), PvP"
   ns._ToolCheck(3, "Avec ceux à venir", S.soon, function() S.soon = not S.soon; resetScroll(); ns:ShowHub("sets") end)
     .tip = "Ensembles qui ne sont pas encore dans Forever"
   ns._ToolCheck(4, "Commencés", S.started, function() S.started = not S.started; resetScroll(); ns:ShowHub("sets") end)

@@ -116,7 +116,7 @@ local SUBS = {
   exploration = { { "ek", { "Royaumes de l'Est", "Eastern Kingdoms" } }, { "kal", { "Kalimdor", "Kalimdor" } } },
   donjons = { { "donjon", { "Donjons", "Dungeons" } }, { "raid", { "Raids", "Raids" } } },
   metiers = { { "cuisine", { "Cuisine", "Cooking" } }, { "peche", { "Pêche", "Fishing" } }, { "secourisme", { "Secourisme", "First Aid" } } },
-  exploits = { { "rang", { "Titres JcJ", "PvP titles" } } },
+  exploits = { { "rang", { "Titres PvP", "PvP titles" } } },
 }
 local function got() local c = ns.ConfortChar() or {}; return type(c.ach) == "table" and c.ach or {} end
 local function prog(a)

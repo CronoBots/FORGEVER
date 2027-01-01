@@ -27,7 +27,7 @@ end
 local OTHER = "Autres objets des vendeurs"
 local function rank(g, r) for h, l in pairs(g) do if h:find("^Rang " .. r .. " ") then return l, h end end end
 local g = page()
-check("titre et réserves", WFOHubFrame.pageTitle._text == "Récompenses JcJ" and WFOHubFrame.pageSub._text:find("15559 honneur", 1, true) and WFOHubFrame.pageSub._text:find("Arathi 30", 1, true) ~= nil, WFOHubFrame.pageSub._text)
+check("titre et réserves", WFOHubFrame.pageTitle._text == "Récompenses PvP" and WFOHubFrame.pageSub._text:find("15559 honneur", 1, true) and WFOHubFrame.pageSub._text:find("Arathi 30", 1, true) ~= nil, WFOHubFrame.pageSub._text)
 local heads = {}
 for _, r in ipairs(WFOHubFrame.list) do if r.header and r.header:find("^Rang") then heads[#heads + 1] = tonumber(r.header:match("%d+")) end end
 check("un titre par rang, du plus haut au plus bas", table.concat(heads, " ") == "14 13 12 10 9 8 4 3" or table.concat(heads, " ") == "14 13 12 10 9 8 4 3 2", table.concat(heads, " "))
@@ -66,7 +66,7 @@ local function plain(x) return (tostring(x):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub(
 nav("pvpshop:seals")
 local ids, wishable = 0, true
 for _, r in ipairs(hub.list) do if r.id then ids = ids + 1; if r.noWish then wishable = false end end end
-check("Sceaux : les huit, ajoutables aux souhaits", ids == 8 and wishable and hub.pageTitle._text == "Récompenses JcJ · Sceaux", ids)
+check("Sceaux : les huit, ajoutables aux souhaits", ids == 8 and wishable and hub.pageTitle._text == "Récompenses PvP · Sceaux", ids)
 check("la vue ouverte allumée, pas sa page", hub.navButtons["pvpshop:shop"].active and hub.navButtons.pvpshop.subOn == true)
 nav("pvpshop:arms"); local badArm = 0
 for _, r in ipairs(hub.list) do local d = r.id and ns.DBItem(r.id); if d and d.cls ~= 2 and d.loc ~= "INVTYPE_SHIELD" and d.loc ~= "INVTYPE_HOLDABLE" and not d.loc:find("RANGED") and d.loc ~= "INVTYPE_RELIC" then badArm = badArm + 1 end end
@@ -114,7 +114,7 @@ do
   local blue = ns._PvPBlueOf(ns.DBItem(epic)); h, r = where(blue.id); check("sa pièce bleue non plus", h == nil or h == MINE and r.right == "Tu as l'épique", h)
   wipe(w); w[275241] = true; w[blue.id] = true; check("dans tes souhaits : plus rien à payer", ns.PvPWantOf(w).honor == 0, ns.PvPWantOf(w).honor)
   local again = false; for _, g in ipairs(ns:PvPGear()) do if g.d.id == epic or g.d.id == blue.id then again = true end end
-  check("Mon JcJ : plus dans les meilleures pièces", not again)
+  check("Mon PvP : plus dans les meilleures pièces", not again)
   bag[epic] = nil; bag[275241] = 1; nav("pvpshop:seals"); h, r = where(275241); check("sceau dans tes sacs : à part aussi", h == MINE and r.right == "Tu l'as", h); bag[275241] = nil
   bag[29466] = 1; nav("pvpshop:other"); h = where(29466); check("monture déjà là : à part", h == MINE, h); bag[29466] = nil
 end
@@ -130,6 +130,6 @@ check("page Équipement : le sceau aussi", seal ~= nil and seal.right == "Sceau"
 hub.planTab = "wish"; if ns._PlanList then local ok, e = pcall(ns._PlanList); check("liste de la page Équipement dessinée", ok, not ok and e or nil) end
 check("action d'un objet hors de la base : pas d'erreur", not ns.SetPieceAction or pcall(ns.SetPieceAction, 275241))
 ns:ShowHub("pvp"); RunTimers()
-local home = read(); check("Mon JcJ : ce qu'il faut réunir, clic vers la vue", home["À réunir"] and home["À réunir"][1].title == "Honneur" and home["À réunir"][1].pct ~= nil)
+local home = read(); check("Mon PvP : ce qu'il faut réunir, clic vers la vue", home["À réunir"] and home["À réunir"][1].title == "Honneur" and home["À réunir"][1].pct ~= nil)
 home["À réunir"][1].onClick(); check("… ouvre À réunir", hub.page == "pvpshop" and hub.navButtons["pvpshop:goal"].active)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

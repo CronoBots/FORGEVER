@@ -74,5 +74,5 @@ for _, r in ipairs(got) do if r.header then r1 = r.header elseif r.id == 272601 
 check("liste de souhaits : total en tête, prix sur la ligne", r1 and r1:find("^À farmer") and r2 and r2:find("14300/22500 honneur", 1, true) and r2:find("rang 14", 1, true), tostring(r2))
 local tip = {}
 for _, fn in ipairs(ns.TOOLTIP_EXTRA) do pcall(fn, { AddDoubleLine = function(_, a, b) tip[#tip + 1] = tostring(a) .. "=" .. tostring(b) end, AddLine = function() end }, 272601, nil, function() end) end
-check("infobulle : prix JcJ", table.concat(tip, "|"):find("Prix JcJ=", 1, true))
+check("infobulle : prix PvP", table.concat(tip, "|"):find("Prix PvP=", 1, true))
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

@@ -353,7 +353,7 @@ local function BisLines(id, bound, which)
     end
   end
   if #groups == 0 then return nil end
-  local title, out = which == "raid" and "|cffffd100BiS · Raid|r" or which == "pvp" and "|cffffd100BiS · JcJ|r" or "|cffffd100BiS · Pré-raid|r", {}
+  local title, out = which == "raid" and "|cffffd100BiS · Raid|r" or which == "pvp" and "|cffffd100BiS · PvP|r" or "|cffffd100BiS · Pré-raid|r", {}
   for _, g in ipairs(groups) do
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class]
     local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"

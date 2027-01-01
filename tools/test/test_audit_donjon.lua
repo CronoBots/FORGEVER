@@ -301,7 +301,7 @@ check("rien de l'ancienne page Familier ne revient dans la sauvegarde", ns.db.pe
 local CUR = { [1901] = { name = "Points d'honneur", quantity = 4200, currencyID = 1901 }, [2123] = { name = "Marque d'honneur d'Arathi", quantity = 3, currencyID = 2123 },
   [5] = { name = "Insigne", quantity = 9, currencyID = 5 } }
 local open = false
-local function list() if open then return { { name = "JcJ", isHeader = true }, CUR[1901], CUR[2123], CUR[5] } end return { { name = "JcJ", isHeader = true } } end
+local function list() if open then return { { name = "PvP", isHeader = true }, CUR[1901], CUR[2123], CUR[5] } end return { { name = "PvP", isHeader = true } } end
 C_CurrencyInfo = { GetCurrencyListSize = function() return #list() end, GetCurrencyListInfo = function(i) return list()[i] end,
   GetCurrencyInfo = function(id) return CUR[id] end, ExpandCurrencyList = function() error("la liste du joueur ne doit pas bouger") end }
 check("repliée, jamais vue, numéro inconnu : rien d'inventé", ns:PvPInfo().honor == nil)

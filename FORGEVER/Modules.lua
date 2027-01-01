@@ -46,13 +46,13 @@ function ns.GuildLoaded() return (running and running.guild and ns.GuildSpaceLoa
 -- et décoche pour ce personnage (fonctions du jeu, comme sa liste des addons) ; appliqué au rechargement.
 ---------------------------------------------------------------------------
 ns.MODULES = {
-  { name = "FORGEVER_JcJ", label = "JcJ", desc = "Champs de bataille notés, aide pendant la partie, page JcJ." },
+  { name = "FORGEVER_JcJ", label = "PvP", desc = "Champs de bataille notés, aide pendant la partie, page PvP." },
   { name = "FORGEVER_HV", label = "Hôtel des ventes", desc = "L'onglet FORGEVER dans l'hôtel des ventes, les prix partagés de la guilde." },
   { name = "FORGEVER_Quetes", label = "Quêtes et réputations", desc = "Tes objectifs sur la carte, quêtes des donjons et de classe, récompenses, et comment monter chaque réputation." },
   { name = "FORGEVER_HautsFaits", label = "Hauts faits", desc = "La collection d'origine de WoW recréée pour Forever, annoncée comme dans le jeu, et son classement." },
   { name = "FORGEVER_Heritage", label = "Héritage", desc = "Les défis Héritage du jeu et leurs points, avec un guide d'évolution complet." },
   { name = "FORGEVER_Sacs", label = "Sacs", desc = "Sacs et banque rangés par usage, repères sur les objets, quoi faire quand les sacs sont pleins, la fenêtre « Tes objets »." },
-  { name = "FORGEVER_Bis", label = "BiS", desc = "Le classement des guides pour l'onglet « Liste BiS » de la page Équipement : avant raid, avec le raid et en JcJ." },
+  { name = "FORGEVER_Bis", label = "BiS", desc = "Le classement des guides pour l'onglet « Liste BiS » de la page Équipement : avant raid, avec le raid et en PvP." },
   { name = "FORGEVER_Rares", label = "Rares", desc = "Les monstres rares de chaque zone et leur butin, une alerte quand l'un d'eux est proche, les coffres sur la carte." },
   { name = "FORGEVER_Monstres", label = "Monstres", desc = "Les monstres à marquer de chaque zone, leurs rondes sur la carte et la minicarte, et où trouver un ingrédient." },
   { name = "FORGEVER_Familiers", label = "Familiers", desc = "Pour les chasseurs : familles, techniques à apprendre, bêtes à apprivoiser, repas du familier." },

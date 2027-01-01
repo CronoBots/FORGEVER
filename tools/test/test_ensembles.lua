@@ -210,7 +210,7 @@ do
   ns:SectionGear("c1", inside) -- (le sac se refait entre-temps)
   InCombatLockdown = wasCombat; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
   local okW, at = wears(pvp)
-  check("tout l'équipement JcJ mis, le reste gardé", okW and EQUIPPED[6] == pve[6], at)
+  check("tout l'équipement PvP mis, le reste gardé", okW and EQUIPPED[6] == pve[6], at)
   check("le nom de la rubrique est dit", chat("Équipement PVP"), table.concat(SCREEN, " / "))
   check("rubrique : « Remettre »", ns:SectionGear("c1", inside) == "back")
   check("les ensembles cachés ne sont pas dans la liste", #ns:GearSets() == count)

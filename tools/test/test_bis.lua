@@ -42,7 +42,7 @@ for key, p in pairs(ns.PROFILES) do
   end
 end
 check("toutes les spés (" .. specs .. ") × 7 listes : objets portables, du bon camp, sans doublon, 5 au plus", specs >= 30 and not bad, bad)
-check("aucune liste vide hors JcJ", not empty, empty)
+check("aucune liste vide hors PvP", not empty, empty)
 local load = math.max(1, witness() / math.max(ref, 1e-6), ref / 0.02)
 print(string.format("  (le plus long : %.0f ms, %s %s ; témoin %.0f ms, ralentissement ×%.1f)", slow * 1000, tostring(slowKey), tostring(slowList), ref * 1000, load))
 -- (un seul calcul peut tomber sur un à-coup de la machine quand tous les tests tournent ensemble : on juge le

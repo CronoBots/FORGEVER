@@ -207,7 +207,7 @@ lines.append('}')
 open('FORGEVER_Quetes/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(out), 'instances,', total, 'quêtes')
 
-# Quêtes de la vallée d'Alterac (page JcJ, module FORGEVER_JcJ) : quêtes à faire une fois, par camp, dans l'ordre de leurs
+# Quêtes de la vallée d'Alterac (page PvP, module FORGEVER_JcJ) : quêtes à faire une fois, par camp, dans l'ordre de leurs
 # suites (QuestieDB : objectifs, suites ; la liste suit les quêtes de la vallée qu'on rend une fois, sans les quêtes de
 # Korrak retirées du jeu ni les remises répétables de composants). Relecture du 20/12/2026.
 AV = {
@@ -234,8 +234,8 @@ for fac, lst in AV.items():
         rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
         av_lines.append(f'  "{rec}",')
 open('FORGEVER_JcJ/AlteracQuestsData.lua', 'w', encoding='utf-8').write('\n'.join([
-    'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)', '',
-    "-- Quêtes de la vallée d'Alterac à faire une fois, par camp, dans l'ordre (page JcJ). Même format que les quêtes",
+    'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module PvP : la table partagée de FORGEVER, Data.lua)', '',
+    "-- Quêtes de la vallée d'Alterac à faire une fois, par camp, dans l'ordre (page PvP). Même format que les quêtes",
     '-- des donjons (FORGEVER_Quetes/InstQuestsData.lua). Source : QuestieDB (WoW Forever, frFR), licence GPL-3.0.',
     '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
     'ns.ALTERAC_QUESTS = {'] + av_lines + ['}']) + '\n')

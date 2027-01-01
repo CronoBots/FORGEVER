@@ -302,8 +302,8 @@ for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
 for prof in sorted(set(raid_sims) - set(PROF.values())): out.append(f'  {prof} = {{ "wowsims" }},')
 out += ["}", ""]
 
-# Classement « JcJ » : la liste JcJ de ForeverDB (foreverdb-pvp.json, poids de stats JcJ propres au site), en attendant une
-# vraie source JcJ (choix du 18/12/2026). Variantes : la liste de la spé de base.
+# Classement « PvP » : la liste PvP de ForeverDB (foreverdb-pvp.json, poids de stats PvP propres au site), en attendant une
+# vraie source PvP (choix du 18/12/2026). Variantes : la liste de la spé de base.
 PVP_PROF = dict(PROF, **{"feral-druid": "DRUID_FERAL"})
 PVP_ALIAS = {"DRUID_BEAR": "DRUID_FERAL", "HUNTER_SV": "HUNTER_SV_WEAVE", "HUNTER_SV_MELEE": "HUNTER_SV_WEAVE",
              "MAGE_ARCANE_FIRE": "MAGE_ARCANE", "MAGE_FROSTFIRE": "MAGE_FROST", "MAGE_FROST_AM": "MAGE_FROST",
@@ -317,7 +317,7 @@ PVP_SLOT = {"head": "head", "neck": "neck", "shoulder": "shoulder", "back": "bac
 for s_, d in pvp_guides.items():
     for spec, sd in d["specs"].items():
         prof = PVP_PROF.get(spec)
-        if not prof: print("JcJ : spé inconnue", spec); continue
+        if not prof: print("PvP : spé inconnue", spec); continue
         tmp = defaultdict(list)
         for slot, l in sd["slots"].items():
             for i in l:
@@ -325,14 +325,14 @@ for s_, d in pvp_guides.items():
                 g = group_of(ALIAS.get(i, i), slot)
                 if g and i not in [x for x, _ in tmp[g]]: tmp[g].append((i, len(tmp[g])))
             # (24/12/2026) emplacement que la source traite et dont aucun objet n'est encore dans le jeu : noté vide,
-            # le tableau BiS le remplit par les poids JcJ au lieu de faire disparaître la ligne
+            # le tableau BiS le remplit par les poids PvP au lieu de faire disparaître la ligne
             if l and not any(group_of(ALIAS.get(i, i), slot) for i in l):
                 g0 = PVP_SLOT.get(slot)
                 if g0: pvp_empty[prof].add(g0)
         for g, l in tmp.items(): pvp_lists[(prof, g)][s_] = l
         if tmp: pvp_done.append(prof)
-out += ["-- Classement « JcJ » (page Meilleur équipement, choix JcJ) : mêmes colonnes, depuis la liste JcJ de ForeverDB",
-        "-- (« Data from ForeverDB », licence GPL v3 ; poids de stats JcJ propres au site), en attendant une vraie source JcJ.",
+out += ["-- Classement « PvP » (page Meilleur équipement, choix PvP) : mêmes colonnes, depuis la liste PvP de ForeverDB",
+        "-- (« Data from ForeverDB », licence GPL v3 ; poids de stats PvP propres au site), en attendant une vraie source PvP.",
         "-- Les variantes reprennent la liste de leur spé de base.",
         f'ns.BIS_PVP_READ = "{min((d.get("read") or "") for d in pvp_guides.values()) if pvp_guides else ""}"',
         "ns.BIS_PVP = {"]
@@ -351,7 +351,7 @@ out.append("}")
 for a, b in sorted(PVP_ALIAS.items()):
     if b in pvp_done: out.append(f"ns.BIS_PVP.{a} = ns.BIS_PVP.{b}")
 
-# Poids de stats JcJ (22/12/2026) : les chiffres que ForeverDB publie sous « PvP stat weights », avec lesquels il range la
+# Poids de stats PvP (22/12/2026) : les chiffres que ForeverDB publie sous « PvP stat weights », avec lesquels il range la
 # liste ci-dessus. Le site compte par point ; l'addon compte le toucher, le critique, la hâte et l'expertise par 1 %
 # (RATING_FALLBACK de Data.lua). 1 point d'Endurance = 10 points de vie (règle du jeu) ; en forme farouche, la puissance
 # d'attaque des formes vaut la puissance d'attaque. « Bonus Armor » est compté dans l'armure ; la puissance d'attaque
@@ -365,7 +365,7 @@ PVP_STAT = {"weapon DPS": "DPS", "hit": "HIT", "crit": "CRIT", "haste": "HASTE",
             "Holy Damage Done": "SPHOLY", "Nature Damage Done": "SPNAT", "Shadow Damage Done": "SPSHA"}
 PVP_SKIP = {"Bonus Armor", "Attack Power Vs Humanoid"}
 PER_PCT = {"HIT": 10, "CRIT": 14, "HASTE": 10, "EXP": 10}
-out += ["", "-- Poids de stats JcJ de ForeverDB (mêmes unités que PROFILES : toucher, critique, hâte, expertise par 1 %)", "ns.PVP_WEIGHTS = {"]
+out += ["", "-- Poids de stats PvP de ForeverDB (mêmes unités que PROFILES : toucher, critique, hâte, expertise par 1 %)", "ns.PVP_WEIGHTS = {"]
 pvp_w = {}
 for d in pvp_guides.values():
     for spec, sd in d["specs"].items():
@@ -373,7 +373,7 @@ for d in pvp_guides.values():
         w = {}
         for name, v in sd["weights"].items():
             if name in PVP_SKIP: continue
-            if name not in PVP_STAT: sys.exit(f"JcJ : stat inconnue « {name} » ({spec})")
+            if name not in PVP_STAT: sys.exit(f"PvP : stat inconnue « {name} » ({spec})")
             k = PVP_STAT[name]
             w[k] = round(v * PER_PCT.get(k, 1), 4)
         w["HP"] = round(w.get("STA", 0) / 10, 4)
@@ -396,7 +396,7 @@ print("écartés (la classe ne peut pas les porter) :", sorted(not_for))
 print("objets en tête :", " ".join(report))
 print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")
 print("classement de raid (profil:sources) :", " ".join(rreport))
-print("classement JcJ :", len(set(pvp_done)), "spés ; emplacements cités et encore vides :", sum(len(v) for v in pvp_empty.values()))
+print("classement PvP :", len(set(pvp_done)), "spés ; emplacements cités et encore vides :", sum(len(v) for v in pvp_empty.values()))
 if unknown_first:
     sys.exit("objet inconnu en tête de la liste d'une source (numéro de Classic à mettre dans ALIAS, ou cas à relire puis à "
              "noter dans FIRST_UNKNOWN_OK) : " + ", ".join(f"{a}/{b}/{c}" for a, b, c in sorted(set(unknown_first))))

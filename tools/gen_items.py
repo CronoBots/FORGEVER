@@ -7,7 +7,7 @@ Garde les objets équipables disponibles en jeu (phase 1) et ceux des prochaines
 avec : emplacement, type d'armure/arme, niveau requis, niveau d'objet, qualité, classes, faction,
 stats (+ valeur moyenne des effets « Utiliser » et des procs à N par minute), DPS, vitesse,
 ensemble, objet unique, date d'ouverture (contenu annoncé) et la première source.
-WoWSims 55cd345 (23/12/2026) a perdu les vendeurs JcJ (prix, camp, rang) de 276 pièces : comparer avant de remplacer le fichier.
+WoWSims 55cd345 (23/12/2026) a perdu les vendeurs PvP (prix, camp, rang) de 276 pièces : comparer avant de remplacer le fichier.
 Le butin des raids que la base ne situe pas encore vient de tools/raids/loot.json (Wowhead Forever et Method).
 """
 import json, os, sys, math
@@ -207,7 +207,7 @@ def previous_sources(path):
 
 
 PREV_SRC = {}
-PREV_FAC = {}  # camp déjà relevé de chaque objet (les vendeurs JcJ retirés de la base WoWSims le 23/12/2026)
+PREV_FAC = {}  # camp déjà relevé de chaque objet (les vendeurs PvP retirés de la base WoWSims le 23/12/2026)
 
 
 def previous_factions(path):
@@ -342,7 +342,7 @@ def main(path):
                     continue
                 else: fs.add(None)
             if len(fs) == 1 and None not in fs: fac = fs.pop()
-        # (camp déjà relevé et que la base ne donne plus : il reste — récompenses de quête propres à un camp, vendeurs JcJ)
+        # (camp déjà relevé et que la base ne donne plus : il reste — récompenses de quête propres à un camp, vendeurs PvP)
         if not fac: fac = PREV_FAC.get(it["id"], 0)
         so = it.get("scalingOptions", {}).get("0", {})
         st = {}
@@ -364,15 +364,15 @@ def main(path):
         prev = PREV_SRC.get(it["id"], "")
         # L'ordre des sources change d'une base à l'autre : celle déjà affichée reste tant que WoWSims la donne encore
         if prev and prev != src and prev in [source([x]) for x in srcs]: src = prev
-        # Vendeur JcJ déjà relevé (vendeur, camp), que la base WoWSims a remplacé le 23/12/2026 par une simple étiquette
-        # « JcJ » : il reste, avec son camp (sinon chaque camp voyait les récompenses de l'autre)
+        # Vendeur PvP déjà relevé (vendeur, camp), que la base WoWSims a remplacé le 23/12/2026 par une simple étiquette
+        # « PvP » : il reste, avec son camp (sinon chaque camp voyait les récompenses de l'autre)
         if src == "p" and prev.startswith("v:"):
             src = prev
             if not fac: fac = PREV_FAC.get(it["id"], 0)
         # Bijou de rang 2 (« Requires Corporal / Grunt (Rank 2) » dans son infobulle) que la base range chez un simple
         # vendeur : récompense de rang, avec son camp
         if it["id"] in PVP_FORCE: src, fac = "p", PVP_FORCE[it["id"]]
-        # Ancienne pièce de rang (« Knight-Captain's… », « Marshal's… », insignes de classe) que la base étiquette JcJ sans
+        # Ancienne pièce de rang (« Knight-Captain's… », « Marshal's… », insignes de classe) que la base étiquette PvP sans
         # la compter parmi les pièces de rang de Forever : listée à part, montrée seulement si un vendeur la vend
         if src == "p" and it["id"] not in PVP_FORCE and not any(x.get("pvp", {}).get("rankGear") for x in srcs):
             pvp_legacy.append(it["id"])
@@ -474,8 +474,8 @@ def main(path):
     lines += [f'  [{i}] = {json.dumps(names.get(i, ""), ensure_ascii=False)},' for i, _ in sorted(out)]
     lines += ["}", "", "-- Enchantements disponibles en jeu", "ns.ENCHANTS_DB = {"]
     lines += [f'  "{x}",' for x in ench]
-    lines += ["}", "", "-- Anciennes pièces de rang, étiquetées JcJ par la base sans être des pièces de rang de Forever : hors des",
-              "-- récompenses tant qu'aucun vendeur JcJ ne les a montrées (Items.lua)", "ns.PVP_LEGACY = {"]
+    lines += ["}", "", "-- Anciennes pièces de rang, étiquetées PvP par la base sans être des pièces de rang de Forever : hors des",
+              "-- récompenses tant qu'aucun vendeur PvP ne les a montrées (Items.lua)", "ns.PVP_LEGACY = {"]
     ids = sorted(set(pvp_legacy))
     lines += ["  " + " ".join(f"[{i}] = true," for i in ids[k:k + 12]) for k in range(0, len(ids), 12)]
     lines += ["}", ""]

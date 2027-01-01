@@ -34,14 +34,14 @@ local function session(off)
   for _, e in ipairs(logged) do ERR[#ERR + 1] = "noté : " .. e end
   return ns
 end
-for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
+for _, case in ipairs({ { "tous cochés", nil }, { "PvP décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } }, { "Héritage décoché", { FORGEVER_Heritage = true } },
   { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } }, { "Rares décoché", { FORGEVER_Rares = true } }, { "Monstres décoché", { FORGEVER_Monstres = true } }, { "BiS décoché", { FORGEVER_Bis = true } }, { "Sacs décoché", { FORGEVER_Sacs = true } },
   { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Heritage = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true, FORGEVER_Rares = true, FORGEVER_Monstres = true, FORGEVER_Bis = true, FORGEVER_Sacs = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
-  check(case[1] .. " : page JcJ là seulement avec son module", (n._Pvp ~= nil) == not off.FORGEVER_JcJ)
+  check(case[1] .. " : page PvP là seulement avec son module", (n._Pvp ~= nil) == not off.FORGEVER_JcJ)
   check(case[1] .. " : onglet de l'hôtel des ventes là seulement avec son module", (WFOAuctionTab ~= nil) == not off.FORGEVER_HV)
   check(case[1] .. " : espace guilde là seulement avec son module", (n._GuildTabs ~= nil) == not off.FORGEVER_Guilde)
   check(case[1] .. " : hauts faits (et leur réglage) là seulement avec leur module", (n.ACHIEVEMENTS ~= nil) == not off.FORGEVER_HautsFaits
@@ -73,7 +73,7 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
   check(case[1] .. " : partie Guilde et bouton de la minimap seulement avec le module Guilde",
     n:Confort("module:guild") == not off.FORGEVER_Guilde and n.GuildLoaded() == not off.FORGEVER_Guilde
     and (n.minimapGuildButton == nil or n.minimapGuildButton:IsShown() == (not off.FORGEVER_Guilde and n:Opt("minimapGuild") and true or false)))
-  check(case[1] .. " : lien des notes vers le classement JcJ seulement avec JcJ et Guilde", (n._NotesOpener("g:pvp") ~= nil) == (not off.FORGEVER_JcJ and not off.FORGEVER_Guilde))
+  check(case[1] .. " : lien des notes vers le classement PvP seulement avec PvP et Guilde", (n._NotesOpener("g:pvp") ~= nil) == (not off.FORGEVER_JcJ and not off.FORGEVER_Guilde))
   check(case[1] .. " : page des hauts faits seulement avec Guilde et Hauts faits", ((n._GuildTabs or {}).ach ~= nil) == (not off.FORGEVER_HautsFaits and not off.FORGEVER_Guilde))
 end
 MODULES_OFF = nil
@@ -119,7 +119,7 @@ local order = {}
 for _, e in ipairs(n.NavOrdered(true)) do
   if e[1] == "ranks" then for _, k in ipairs(e[4]) do order[#order + 1] = k end end
 end
-check("Classements : vitesse des donjons, puis JcJ, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
+check("Classements : vitesse des donjons, puis PvP, puis hauts faits", table.concat(order, " ") == "g:speed g:pvp g:ach", table.concat(order, " "))
 -- Module d'une seule classe (26/12/2026, « alléger certaines parties ») : Familiers décoché tout seul chez un personnage
 -- qui n'est pas chasseur, une seule fois ; jamais chez un chasseur
 ADDON_STATE = {}

@@ -229,7 +229,7 @@ function BY.p(d, a, b, c, steps)
   end
   local cost = ns.PvPCostShort and ask(ns.PvPCostShort, d, false)
   steps[#steps + 1] = { text = ns.isStr(cost) and cost ~= "" and string.format(L("Réunis : %s", "Gather: %s"), cost) or L("Réunis l'honneur demandé", "Gather the honor asked") }
-  steps[#steps + 1] = { text = L("Achète-la aux vendeurs JcJ", "Buy it from the PvP vendors") }
+  steps[#steps + 1] = { text = L("Achète-la aux vendeurs PvP", "Buy it from the PvP vendors") }
 end
 -- Butin dans le monde : rien à situer, mais l'hôtel des ventes peut l'avoir
 function BY.w(d, a, b, c, steps)

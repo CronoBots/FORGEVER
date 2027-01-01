@@ -87,7 +87,7 @@ do
   check("pièce fabriquée : sa recette, dans son métier", what == "recipe" and e.item == 15051 and (function() for _, b in pairs(ns.db.craftBook) do if b.line == e.line then return true end end end)()
     and hub.craftView and hub.craftView:IsShown(), tostring(what) .. " " .. tostring(hub.page))
 end
-check("pièce JcJ de marchand : pas de bouton", pvp and ns.SetPieceAction(pvp) == nil, pvp)
+check("pièce PvP de marchand : pas de bouton", pvp and ns.SetPieceAction(pvp) == nil, pvp)
 S.tier = false; S.open = nil
 
 -- Pièces à toi mais pas sur toi (captures du 31/12/2026 : « prochain bonus à 2 pièces » sous un 2 / 2 vert) : la ligne

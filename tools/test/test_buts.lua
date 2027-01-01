@@ -455,7 +455,7 @@ do
   ns.PvPRank = function() return RANK end
   ns.PvPCostShort = function() return "" end
   local s = steps({ "p" })
-  check("JcJ : rang juste atteint, étape cochée", s[1].text == "Atteins le rang 6" and s[1].done and s[1].cur == 6, s[1].text)
+  check("PvP : rang juste atteint, étape cochée", s[1].text == "Atteins le rang 6" and s[1].done and s[1].cur == 6, s[1].text)
   RANK = 5; s = steps({ "p" })
   check("… un rang en dessous : 5/6, pas cochée", not s[1].done and s[1].cur == 5 and s[1].need == 6)
   NEED = 0; s = steps({ "p" })

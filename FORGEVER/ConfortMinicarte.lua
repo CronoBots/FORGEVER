@@ -56,7 +56,7 @@ end
 ---------------------------------------------------------------------------
 -- Barre des boutons
 ---------------------------------------------------------------------------
-local OURS = { WFOMinimapButton = "Mon personnage", WFOMinimapGuildButton = "Guilde", FORGEVERRankBadge = "Rang JcJ" }
+local OURS = { WFOMinimapButton = "Mon personnage", WFOMinimapGuildButton = "Guilde", FORGEVERRankBadge = "Rang PvP" }
 local PER_ROW, SLOT, PAD = 8, 36, 6
 local taken = {}      -- [bouton] = ce qu'il faut pour le remettre en place
 local hooked = setmetatable({}, { __mode = "k" })

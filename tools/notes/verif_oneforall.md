@@ -146,7 +146,7 @@ Il ne reprend pas :
 - Recherche : livres, familiers, talents, maîtres, maîtres de vol, transports, quêtes de classe.
 - Dans un donjon, `/wfo` et la touche ouvrent la fiche de ce donjon.
 - Nouveautés : anciennes versions et boutons « Ouvrir ». Accueil : assistant de réglages guidé. Rapport de bug.
-- Rappel de buffs : par buff, choix du lieu (monde, donjon, raid, JcJ) et de la spé.
+- Rappel de buffs : par buff, choix du lieu (monde, donjon, raid, PvP) et de la spé.
 - Infobulles : « objet de quête à jeter » ; « Butin de : boss » aussi sans le score.
 - Choix des recharges annoncées ; place libre du repère de quête sur les barres de nom.
 - Discussion : tailles 10-11, 17, 19, 21-24. Réparation : Maj la suspend, mot si l'or manque.

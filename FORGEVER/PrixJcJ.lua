@@ -308,7 +308,7 @@ function ns.PvPShop()
 end
 function costText(c, other)
   if not c then return nil end
-  if not (c.honor or c.marks) then return c.raw or ns.FrEn("prix : ouvre le vendeur JcJ une fois", "price: open the PvP vendor once") end
+  if not (c.honor or c.marks) then return c.raw or ns.FrEn("prix : ouvre le vendeur PvP une fois", "price: open the PvP vendor once") end
   local t = {}
   if c.seal and c.hasSeal and c.hasBlue then return ns.FrEn("Tu as la pièce bleue et le sceau : utilise le sceau", "You have the blue piece and the seal: use the seal") end
   if c.honor then t[1] = part(haveHonor(), c.honor, ns.FrEn("honneur", "honor"), other) end
@@ -325,7 +325,7 @@ function ns.PvPCostLines(d, other)
   local c = ns.PvPCost(d, other)
   if not c or (not other and ns.PvPOwnedOnce(d.id)) then return nil end -- (déjà à toi : plus rien à farmer)
   if not (c.honor or c.marks) then
-    return { c.raw or ns.FrEn("Prix pas encore relevé : ouvre une fois le vendeur JcJ, il sera gardé.", "Price not read yet: open the PvP vendor once, it will be kept.") }
+    return { c.raw or ns.FrEn("Prix pas encore relevé : ouvre une fois le vendeur PvP, il sera gardé.", "Price not read yet: open the PvP vendor once, it will be kept.") }
   end
   local t = {}
   if c.seal then
@@ -348,7 +348,7 @@ function ns.PvPCostLines(d, other)
   if c.honor then line(haveHonor(), c.honor, ns.FrEn("points d'honneur", "honor points")) end
   for _, m in ipairs(c.marks) do line(haveMarks(m[1]), m[2], ns.FrEn("marques : ", "marks: ") .. long(m[1]), true) end
   if c.est then
-    t[#t + 1] = "|cff9d9d9d" .. ns.FrEn("Prix des pièces du même emplacement ; ouvre le vendeur JcJ pour le confirmer.", "Price of pieces for the same slot; open the PvP vendor to confirm it.") .. "|r"
+    t[#t + 1] = "|cff9d9d9d" .. ns.FrEn("Prix des pièces du même emplacement ; ouvre le vendeur PvP pour le confirmer.", "Price of pieces for the same slot; open the PvP vendor to confirm it.") .. "|r"
   end
   return t
 end
@@ -435,7 +435,7 @@ function ns.PvPCostTotal(items, other, least)
     local miss = x.need - x.have
     if miss > 0 then t[#t + 1] = ns.BigNum(miss) .. " " .. (x.id and ns.FrEn("marques ", "marks ") .. short(x.id) or ns.FrEn("honneur", "honor")) end
   end
-  if #t == 0 then return ns.FrEn("Tu as de quoi prendre toutes tes pièces JcJ", "You can afford all your PvP pieces") end
+  if #t == 0 then return ns.FrEn("Tu as de quoi prendre toutes tes pièces PvP", "You can afford all your PvP pieces") end
   return ns.FrEn("À farmer : ", "To farm: ") .. table.concat(t, " · ")
 end
 
@@ -450,5 +450,5 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, _, _, page)
   local need = ns:PvPRankRequired(d)
   if need > ns:PvPRank() and page and page.has and page.has.source then c = c .. " · " .. NOC .. ns.FrEn("rang ", "rank ") .. need .. "|r" end
   head()
-  tip:AddDoubleLine(ns.Tr("Prix JcJ"), c, 1, 0.82, 0, 1, 1, 1)
+  tip:AddDoubleLine(ns.Tr("Prix PvP"), c, 1, 0.82, 0, 1, 1, 1)
 end)

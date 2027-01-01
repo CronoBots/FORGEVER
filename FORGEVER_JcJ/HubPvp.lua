@@ -346,7 +346,7 @@ PAGE_FUNCS.pvp = function()
   info = p
   local V
   for _, l in ipairs(VIEWS) do if l[1] == SUB then V = l end end
-  hub.pageTitle:SetText(V and "JcJ · " .. ns.Tr(V[2]) or "JcJ")
+  hub.pageTitle:SetText(V and "PvP · " .. ns.Tr(V[2]) or "PvP")
   hub.pageSub:SetText(V and V[4] or FrEn("Tu as : ", "You have: ") .. ns.PvPPurse())
   clearToolbar()
   if V then placeList(LIST_TOP)
@@ -421,7 +421,7 @@ PAGE_FUNCS.pvp = function()
   -- Quêtes JcJ de la semaine
   local function questRows()
     if not noted then return end
-    list[#list + 1] = { header = "Quêtes JcJ de la semaine" }
+    list[#list + 1] = { header = "Quêtes PvP de la semaine" }
     local head = #list
     local q = ns.BGWeekly and ns:BGWeekly()
     if q then
@@ -440,7 +440,7 @@ PAGE_FUNCS.pvp = function()
         list[#list + 1] = { title = ns.Tr("Quête du Champ d'honneur"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
           sub = ns.Tr("Niveau 60, une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée se rattrape.")
             .. (foh.done > 0 and (" · " .. string.format(ns.Tr(foh.done > 1 and "%d faites" or "%d faite"), foh.done)) or ""),
-          tip = ns.Tr("Quête du Champ d'honneur"), tipLines = { FrEn("Points de rang : guides JcJ Wowhead (16/12/2026) et Icy Veins, pas vérifiés en jeu.", "Rank points: Wowhead (2026-12-16) and Icy Veins PvP guides, not checked in game.") } }
+          tip = ns.Tr("Quête du Champ d'honneur"), tipLines = { FrEn("Points de rang : guides PvP Wowhead (16/12/2026) et Icy Veins, pas vérifiés en jeu.", "Rank points: Wowhead (2026-12-16) and Icy Veins PvP guides, not checked in game.") } }
       end
     end
     if #list == head then list[head] = nil end
@@ -494,7 +494,7 @@ PAGE_FUNCS.pvp = function()
     if x.marksGuess then tip[#tip + 1] = ns.Tr("Marques pas encore lues : 3 par victoire, 1 par défaite.") end
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
     -- (d'où viennent ces règles, en dernier : seul le gain d'une victoire a été vu dans une partie notée)
-    local rule = "|cff9d9d9d" .. (x.map == 30 and FrEn("Règle : guide JcJ Wowhead du 16/12/2026, pas vérifiée en jeu.", "Rule: Wowhead PvP guide of 2026-12-16, not checked in game.")
+    local rule = "|cff9d9d9d" .. (x.map == 30 and FrEn("Règle : guide PvP Wowhead du 16/12/2026, pas vérifiée en jeu.", "Rule: Wowhead PvP guide of 2026-12-16, not checked in game.")
       or FrEn("Points de rang : relevés sur les parties notées ; « ? » : pas encore vu.", "Rank points: read from recorded games; “?”: not seen yet.")) .. "|r"
     if x.call then tip[#tip + 1] = FrEn("Parties jouées pendant l'appel aux armes : plus d'honneur, de réputation et de points de rang.", "Games played during the call to arms: more honor, reputation and rank points.")
     elseif x.callWeek then tip[#tip + 1] = ns.Tr("Appel aux armes cette semaine : pas encore de partie notée pendant l'appel, chiffres des parties ordinaires.") end
@@ -620,7 +620,7 @@ PAGE_FUNCS.pvp = function()
   end
   table.sort(gear, function(x, y) if x.rank ~= y.rank then return x.rank < y.rank end return x.gain > y.gain end)
   if #gear > 0 then
-    list[#list + 1] = { header = "Pièces JcJ pour toi", count = #gear, col = 2 }
+    list[#list + 1] = { header = "Pièces PvP pour toi", count = #gear, col = 2 }
     for _, g in ipairs(gear) do
       local ok = g.rank <= p.rank
       -- (pièce portée plus tard : le niveau qu'il faut, à la place de « à ta portée »)
@@ -656,7 +656,7 @@ PAGE_FUNCS.pvp = function()
     end
     gearRows()
   end
-  showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")
+  showRows(list, "Aucune donnée PvP : ouvre l'onglet PvP du personnage une fois.")
 end
 
 -- Page ouverte : la fiche suit tes points (au plus une fois par demi-seconde)

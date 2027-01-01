@@ -51,7 +51,7 @@ def coherence(n):
     d = datetime.date.fromisoformat(n["talents"]).strftime("%d/%m/%Y")
     if d not in lire("FORGEVER", "TalentConsensusData.lua")[:900]:
         bad.append(f"TalentConsensusData.lua n'annonce pas le relevé du {d} : relancer tools/gen_talent_consensus.py")
-    # Builds de montée de niveau et de JcJ (ForeverDB) : hors de tout contrôle jusqu'au 24/12/2026
+    # Builds de montée de niveau et de PvP (ForeverDB) : hors de tout contrôle jusqu'au 24/12/2026
     if n.get("builds"):
         d = datetime.date.fromisoformat(n["builds"]).strftime("%d/%m/%Y")
         if d not in lire("FORGEVER", "TalentBuildsData.lua")[:400]:
@@ -80,7 +80,7 @@ def age(n, today, limit):
     if a > limit: bad.append(f"builds de talents relus il y a {a} jours (au plus {limit})")
     if n.get("builds"):
         b = (today - datetime.date.fromisoformat(n["builds"])).days
-        if b > limit: bad.append(f"builds ForeverDB (montée de niveau, JcJ) relus il y a {b} jours (au plus {limit})")
+        if b > limit: bad.append(f"builds ForeverDB (montée de niveau, PvP) relus il y a {b} jours (au plus {limit})")
     return bad
 
 

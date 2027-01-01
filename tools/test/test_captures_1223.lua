@@ -52,7 +52,7 @@ for _, d in ipairs(hub.list) do
     names[k] = true
   end
 end
-check("armures JcJ : aucune pièce en double (" .. n .. ")", n > 5 and dup == nil, dup)
+check("armures PvP : aucune pièce en double (" .. n .. ")", n > 5 and dup == nil, dup)
 
 -- Prix marchand pas encore chargé : demandé une fois, la page est refaite à son arrivée
 local realI, asked = C_Item.GetItemInfo, 0

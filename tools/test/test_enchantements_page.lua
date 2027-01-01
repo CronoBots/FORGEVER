@@ -132,7 +132,7 @@ do
   local a = tostring(hub.pageSub._text)
   ns:SetBisMode("pre"); ns:ShowHub("enchants")
   local b = tostring(hub.pageSub._text)
-  local okA, okB = a:find("Conseils pour ", 1, true) and a:find("liste JcJ", 1, true), b:find("liste Avant raid", 1, true)
+  local okA, okB = a:find("Conseils pour ", 1, true) and a:find("liste PvP", 1, true), b:find("liste Avant raid", 1, true)
   if not (okA and okB) then fails = fails + 1; print("ÉCHEC mention de la liste suivie : " .. a .. " // " .. b) end
 end
 

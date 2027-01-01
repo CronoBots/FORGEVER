@@ -17,16 +17,16 @@ end
 ns:SetBisMode("pvp")
 EQUIPPED[3] = LINK(12927)
 local a = advice(3)
-check("JcJ, épaules nues : ni « à poser » ni « mieux possible »", a and a.status == "none", a and a.status)
+check("PvP, épaules nues : ni « à poser » ni « mieux possible »", a and a.status == "none", a and a.status)
 local miss = false
 for _, x in ipairs(ns:EnchantAdvice()) do if x.slot == 3 and (x.status == "missing" or x.status == "better") then miss = true end end
-check("JcJ, épaules : absentes du résumé des enchantements manquants", not miss)
+check("PvP, épaules : absentes du résumé des enchantements manquants", not miss)
 EQUIPPED[3] = LINK(12927, "2483")
 a = advice(3)
-check("JcJ, épaules avec un autre enchantement : gardé, pas « mieux possible »", a and a.status == "proc", a and a.status)
+check("PvP, épaules avec un autre enchantement : gardé, pas « mieux possible »", a and a.status == "proc", a and a.status)
 EQUIPPED[3] = LINK(12927, "2488")
 a = advice(3)
-check("JcJ, épaules avec celui du guide : reconnu", a and a.status == "ok", a and a.status)
+check("PvP, épaules avec celui du guide : reconnu", a and a.status == "ok", a and a.status)
 EQUIPPED[3] = nil
 ns:SetBisMode("pre")
 
@@ -41,12 +41,12 @@ do
   have[222] = 1; stack[222] = 1
   local okOwned = ns.PvPOwned(111) == "have" and ns.PvPOwned(222) == "have"
   if okOwned then
-    check("consommable JcJ encore dans les sacs : son prix reste utile", ns.PvPOwnedOnce(111) == false)
-    check("objet JcJ unique déjà à toi : son prix ne sert plus", ns.PvPOwnedOnce(222) == true)
+    check("consommable PvP encore dans les sacs : son prix reste utile", ns.PvPOwnedOnce(111) == false)
+    check("objet PvP unique déjà à toi : son prix ne sert plus", ns.PvPOwnedOnce(222) == true)
   else
     check("PvPOwned lit les sacs", false, tostring(ns.PvPOwned(111)))
   end
-  check("objet JcJ absent : pas « déjà à toi »", ns.PvPOwnedOnce(333) == false)
+  check("objet PvP absent : pas « déjà à toi »", ns.PvPOwnedOnce(333) == false)
   C_Item.GetItemCount, C_Item.GetItemMaxStackSizeByID = realCount, realStack
 end
 

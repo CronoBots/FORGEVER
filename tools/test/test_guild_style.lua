@@ -55,7 +55,7 @@ blockedCase("en combat", function() InCombatLockdown = function() return true en
 C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 1 end }
 blockedCase("pendant un boss (hors combat)", function() end, function() C_RestrictedActions = nil end)
 C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 3 end }
-blockedCase("pendant un match JcJ", function() end, function() C_RestrictedActions = nil end)
+blockedCase("pendant un match PvP", function() end, function() C_RestrictedActions = nil end)
 local oldChat = C_ChatInfo.InChatMessagingLockdown
 blockedCase("discussion verrouillée", function() C_ChatInfo.InChatMessagingLockdown = function() return true end end,
   function() C_ChatInfo.InChatMessagingLockdown = oldChat end)

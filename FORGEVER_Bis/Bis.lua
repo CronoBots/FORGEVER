@@ -8,7 +8,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module : la table partagée de FOR
 local FrEn = ns.FrEn
 -- Les listes, dans l'ordre du choix : { clé, nom, niveau le plus haut (montée en niveau) }
 ns.BIS_LISTS = {
-  { "pre", "Avant raid" }, { "raid", "Avec le raid" }, { "pvp", "JcJ" },
+  { "pre", "Avant raid" }, { "raid", "Avec le raid" }, { "pvp", "PvP" },
   { "l50", "Niveau 50", 50 }, { "l40", "Niveau 40", 40 }, { "l30", "Niveau 30", 30 }, { "l20", "Niveau 20", 20 },
 }
 local LEVEL = {}
@@ -378,7 +378,7 @@ function ns.BisPlaces(b)
       at[name] = e; out[#out + 1] = e
     end
     e.n = e.n + 1
-    if kind == "JcJ" and ns.PvPNeedRank then e.rank = math.max(e.rank, ns.PvPNeedRank(x.id) or 0) end
+    if kind == "PvP" and ns.PvPNeedRank then e.rank = math.max(e.rank, ns.PvPNeedRank(x.id) or 0) end
   end
   table.sort(out, function(a, c) if a.n ~= c.n then return a.n > c.n end return a.name < c.name end)
   return out

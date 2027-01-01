@@ -40,7 +40,7 @@ for i in sorted(items):
     line.append(f"[{i}] = {items[i]},")
     if len(line) == 10: out.append("  " + " ".join(line)); line = []
 if line: out.append("  " + " ".join(line))
-out += ["}", "", "-- Rang JcJ demandé par l'objet lui-même (fichiers du jeu ; les pièces de rang de Forever n'en portent pas : leur rang",
+out += ["}", "", "-- Rang PvP demandé par l'objet lui-même (fichiers du jeu ; les pièces de rang de Forever n'en portent pas : leur rang",
         "-- vient du vendeur). Objet -> rang", "ns.ITEM_PVP_RANK = {"]
 line = []
 for i in sorted(ranks):
@@ -49,4 +49,4 @@ for i in sorted(ranks):
 if line: out.append("  " + " ".join(line))
 out += ["}", ""]
 open(os.path.join(ROOT, "FORGEVER", "ItemLimitsData.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
-print(len(items), "objets dans", len(used), "familles ;", len(ranks), "objets avec un rang JcJ")
+print(len(items), "objets dans", len(used), "familles ;", len(ranks), "objets avec un rang PvP")

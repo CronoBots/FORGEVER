@@ -14,8 +14,8 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Améliorations
 - **Chat de guilde repliable.** Il se range en bas de la vue d'ensemble : le dernier message reste visible, un clic l'ouvre en grand.
-- **Mes enchantements.** Le haut de la page dit pour quelle spé et quelle liste (avant raid, raid ou JcJ) les conseils sont faits.
-- **Enchantement d'arme du chasseur en JcJ.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.
+- **Mes enchantements.** Le haut de la page dit pour quelle spé et quelle liste (avant raid, raid ou PvP) les conseils sont faits.
+- **Enchantement d'arme du chasseur en PvP.** Il est choisi d'après tes stats : l'Agilité passe devant Croisé. Et une arme à deux mains s'appelle bien « Deux mains » sur la page.
 - **Carte d'un seul tenant.** Rares, coffres, bancs de poissons, herbes et minerais, bêtes à dompter et membres de la guilde s'y posent maintenant à leur place.
 - **Fenêtre du donjon : des parties repliables.** Un clic sur « Boss », « Pour toi », « Pour le groupe » ou « Quêtes » replie cette partie ; un autre clic la rouvre.
 - **Carte : le portrait des rares et un vrai coffre.** Chaque rare montre son visage au lieu d'un simple point (terni s'il est déjà tué) : un seul portrait, ses autres endroits possibles en petits points qui grossissent au survol ; les coffres ont leur icône et les bancs de poissons celle du poisson qu'on y pêche.
@@ -41,7 +41,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Listes : un fondu en bas.** Tant qu'il reste des lignes dessous, la liste s'efface doucement au lieu d'être coupée net.
 - **Plus léger pendant le jeu.** L'addon ne refait plus le même travail pour rien : créatures déjà vues au survol, marques de la minicarte, points et trajets dans les zones où il n'y a rien à montrer. Les prix de l'hôtel des ventes prennent aussi moins de place.
 - **Butin des boss : un chiffre sur chaque pièce.** En vert ce qu'elle t'apporte, en gris ce qu'elle te ferait perdre, « porté » si tu l'as déjà.
-- **Listes d'équipement et poids des stats à jour.** Guides, simulations et listes JcJ relus le 29 décembre.
+- **Listes d'équipement et poids des stats à jour.** Guides, simulations et listes PvP relus le 29 décembre.
 
 ## 3.15.0
 ### Important
@@ -68,7 +68,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Modules.** Familiers se décoche tout seul si tu n'es pas chasseur, et chaque module affiche son poids.
 - **Réglages.** Toutes les options d'un sujet se voient sans rien déplier.
 - **Bonnes affaires.** Les fabrications à revendre sont classées par fiabilité.
-- **Infobulle.** La liste du meilleur équipement JcJ y figure aussi.
+- **Infobulle.** La liste du meilleur équipement PvP y figure aussi.
 - **Champs de bataille.** Le bandeau « place prête » se fond dans la fenêtre du jeu, et la moyenne de rang s'affiche seule à côté des logos.
 - **Repère de quête sur les monstres.** Il se pose au-dessus de la barre de vie, avec l'image de l'objet à récupérer, ta progression et la chance dessous. Sa lueur est dorée et n'éclaire plus la barre.
 - **Hauts faits.** La page prend le parchemin du grimoire du jeu.
@@ -92,7 +92,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Artisans de ta guilde.** Ceux qui savent poser l'enchantement, en ligne d'abord. Un clic sur un nom prépare ton message : il ne reste qu'à l'envoyer.
 - **Réglages dans les nouveautés.** Chaque nouveauté s'allume ou s'éteint dans cette fenêtre, et les aides conseillées encore éteintes chez toi y sont proposées.
 - **Module Sacs.** Les sacs rangés, le tri et « Tes objets » forment un module à part, que tu peux décocher.
-- **Enchantements JcJ.** Cou, épaules et main gauche sont conseillés. Le cou ne l'était jamais.
+- **Enchantements PvP.** Cou, épaules et main gauche sont conseillés. Le cou ne l'était jamais.
 
 ### Améliorations
 - **« Meilleur » dans l'infobulle.** Quand deux objets portent le même nom, la ligne dit d'où vient le meilleur.
@@ -112,14 +112,14 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers et de nouveaux modules.
 
 ### Nouveautés
-- **L'onglet BiS.** Le meilleur équipement de toutes les classes et spés, emplacement par emplacement : avant raid, avec le raid, par phase de niveau et en JcJ. <!-- jeu: L'onglet BiS | Le meilleur équipement de chaque classe, emplacement par emplacement. | INV_Sword_39 | gear -->
+- **L'onglet BiS.** Le meilleur équipement de toutes les classes et spés, emplacement par emplacement : avant raid, avec le raid, par phase de niveau et en PvP. <!-- jeu: L'onglet BiS | Le meilleur équipement de chaque classe, emplacement par emplacement. | INV_Sword_39 | gear -->
 - **Rares et coffres.** Un module à part : les monstres rares et les coffres sur la carte, ce qu'ils donnent, et une alerte quand un rare est près de toi. <!-- jeu: Rares et coffres | Sur la carte, avec leur butin et une alerte quand l'un d'eux est près de toi. | INV_Misc_Head_Dragon_01 | rares | rareAlert -->
 - **Sacs pleins.** Quand un objet n'entre plus, l'addon te dit lequel et comment faire de la place : regrouper, ranger, utiliser, vendre, et seulement ensuite jeter ce qui vaut le moins. <!-- jeu: Sacs pleins | L'objet qui n'entre pas, et comment lui faire de la place sans rien perdre. | INV_Misc_Bag_10 | set:bagsFull -->
 - **Tes objets.** Une fenêtre qui range tes sacs et ta banque par ce qu'il y a à en faire : quêtes, métier, à ouvrir, à vendre. Avec tes listes, tes notes et tes marques. <!-- jeu: Tes objets | Tes sacs et ta banque, rangés par ce qu'il y a à en faire. | INV_Misc_Note_01 | set:reviewOpen -->
 - **À quoi sert cet objet ?** L'infobulle te le dit : les quêtes et les métiers qui le demandent, ce qu'ouvre une clé, ce qu'un repas ou une potion t'apporte. Chaque ligne s'allume dans les Réglages. <!-- jeu: À quoi sert cet objet ? | Quêtes, métiers, clés, repas : l'infobulle te le dit. | INV_Misc_Book_09 | set:useQuest -->
 - **Macro du crâne.** Un bouton pour ta barre d'action : il cible le monstre que tu as choisi pour la zone et lui met un crâne. <!-- jeu: Macro du crâne | Un appui cible le monstre choisi et lui met un crâne. | INV_Misc_Bone_HumanSkull_01 | set:skullMacro -->
 - **Fiche d'un objet.** Tout ce que l'addon sait d'un objet, d'où il vient, ta note et tes listes. Une touche l'ouvre sur l'objet survolé, ou écris /wfo objet suivi de son nom.
-- **Classement de tous les joueurs.** Vitesse des donjons et rang JcJ, entre tous ceux qui ont l'addon, même sans guilde.
+- **Classement de tous les joueurs.** Vitesse des donjons et rang PvP, entre tous ceux qui ont l'addon, même sans guilde.
 - **Hôtel des ventes.** Trois nouvelles vues : Portefeuille, Tendances et Lot du jour, qui te dit quoi fabriquer avec ton or.
 - **Désenchantement.** Les chances de WoW Forever sur chaque objet, et l'addon apprend de tes résultats.
 - **Ensemble complet.** Les pièces qui vont le mieux ensemble, avec tes minimums de stats.
@@ -154,12 +154,12 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Nouveautés
 - **L'onglet Familiers.** 697 bêtes en 3D pour les chasseurs. Dis ce que tu cherches : une technique, la meilleure bête, une belle apparence ou une bête près de toi. <!-- jeu: L'onglet Familiers | 697 bêtes en 3D, et celles qui te conviennent le mieux. | Ability_Hunter_BeastTaming | pets -->
 - **Les bêtes rares sur la carte.** Où elles apparaissent, quand tu les as vues, et une alerte quand l'une d'elles est près de toi. À allumer dans les Réglages.
-- **Récompenses JcJ.** Armures par rang, armes et sceaux. Choisis ce que tu veux : l'addon additionne l'honneur et les marques à farmer, et te dit le rang nécessaire. <!-- jeu: Récompenses JcJ | L'honneur, les marques et le rang qu'il te faut pour ce que tu veux. | INV_BannerPVP_02 | pvpshop -->
+- **Récompenses PvP.** Armures par rang, armes et sceaux. Choisis ce que tu veux : l'addon additionne l'honneur et les marques à farmer, et te dit le rang nécessaire. <!-- jeu: Récompenses PvP | L'honneur, les marques et le rang qu'il te faut pour ce que tu veux. | INV_BannerPVP_02 | pvpshop -->
 - **Aperçu de tes drains.** Sur la barre de vie d'un monstre, jusqu'où tes sorts en cours vont la faire descendre. À allumer dans les Réglages. <!-- jeu: Aperçu de tes drains | Jusqu'où tes sorts en cours vont faire descendre la cible. | Spell_Shadow_LifeDrain02 | set:drainPreview -->
-- **Barre d'ensembles.** Raid, JcJ, ce que tu veux : un clic change tout ton équipement. À allumer dans les Réglages. <!-- jeu: Barre d'ensembles | Un clic change tout ton équipement. | INV_Chest_Plate06 | set:setBar -->
+- **Barre d'ensembles.** Raid, PvP, ce que tu veux : un clic change tout ton équipement. À allumer dans les Réglages. <!-- jeu: Barre d'ensembles | Un clic change tout ton équipement. | INV_Chest_Plate06 | set:setBar -->
 - **L'argent de tes ventes.** En bas du sac : ce que l'hôtel des ventes te doit, et dans combien de temps le courrier arrive. <!-- jeu: L'argent de tes ventes | En bas du sac : ce que l'hôtel des ventes te doit, et quand. | INV_Letter_15 | set:bagSales -->
 - **Marques et monnaies en bas du sac.** Tes marques avec leur maximum, tes munitions, et le total en po si tu vends tout. <!-- jeu: Marques et monnaies en bas du sac | Tes marques, tes munitions, et le total si tu vends tout. | INV_Misc_Coin_01 | set:bagView -->
-- **Avant raid, raid ou JcJ.** Un seul choix, gardé pour chaque spé : conseils, étoiles et enchantements le suivent partout.
+- **Avant raid, raid ou PvP.** Un seul choix, gardé pour chaque spé : conseils, étoiles et enchantements le suivent partout.
 - **Toutes les classes et spés.** Regarde la liste BiS de n'importe quelle spé, d'un clic sur son icône.
 - **Comparer deux objets.** Côte à côte, avec ce que chacun t'apporte.
 - **Où vendre ton équipement.** « HV » ou « PNJ » sur chaque pièce à vendre de ton sac. À allumer dans les Réglages.
@@ -167,7 +167,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Améliorations
 - **Des pages plus claires.** En haut de chaque page : où tu en es, et quoi faire maintenant. Avec Précédent et Suivant, et moins de lignes dans le menu.
-- **Onglet JcJ refait.** Ton rang, tes champs de bataille et tes récompenses, chacun sa page.
+- **Onglet PvP refait.** Ton rang, tes champs de bataille et tes récompenses, chacun sa page.
 - **Donjons et raids.** Le plus utile pour toi d'abord, avec l'état de chaque instance.
 - **Infobulles plus courtes.** L'essentiel en une ligne. Garde Maj enfoncé pour tout le détail.
 - **Jauge de menace redessinée.** Plus fine, avec le pourcentage sur ta cible, et jamais sur les joueurs.
@@ -194,13 +194,13 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Nouveautés
 - **Une fenêtre toute neuve.** Huit onglets en haut, les pages du sujet à gauche, et ton personnage dès l'accueil. Tu peux l'agrandir à la souris. <!-- jeu: Une fenêtre toute neuve | Huit onglets en haut, les pages à gauche, ton personnage à l'accueil. | logo | home -->
-- **Sacs rangés par usage.** Tous tes sacs dans une seule fenêtre : équipement, consommables, quêtes, artisanat, JcJ. Crée tes propres rubriques, et mets toute une tenue d'un clic. <!-- jeu: Sacs rangés par usage | Tous tes sacs dans une fenêtre, avec tes propres rubriques. | INV_Misc_Bag_10 | set:bagView -->
+- **Sacs rangés par usage.** Tous tes sacs dans une seule fenêtre : équipement, consommables, quêtes, artisanat, PvP. Crée tes propres rubriques, et mets toute une tenue d'un clic. <!-- jeu: Sacs rangés par usage | Tous tes sacs dans une fenêtre, avec tes propres rubriques. | INV_Misc_Bag_10 | set:bagView -->
 - **Aide en champ de bataille.** Le temps avant la prise de chaque base, le rang moyen des deux camps, et le détail des équipes au survol. <!-- jeu: Aide en champ de bataille | Le temps avant chaque prise, et le rang moyen des deux camps. | INV_BannerPVP_02 | set:bgHelper -->
 - **Tes champs de bataille notés.** Victoires, honneur, durée et attente de chaque partie, et ce qui rapporte le plus cette semaine. <!-- jeu: Tes champs de bataille notés | Victoires, honneur, durée et attente de chaque partie. | INV_BannerPVP_01 | set:bgStats -->
 - **Les hauts faits d'origine.** Retrouve-les dans la fenêtre de ton personnage, avec les statistiques et le suivi à l'écran. <!-- jeu: Les hauts faits d'origine | Dans la fenêtre de ton personnage, avec les statistiques. | INV_Misc_Trophy_Gold -->
 - **La carte des donjons.** Les boss à leur place et ta position. Clique sur un boss pour voir son butin. <!-- jeu: La carte des donjons | Les boss à leur place, leur butin d'un clic. | INV_Misc_Map_01 -->
-- **Des modules à la carte.** JcJ, hôtel des ventes, guilde, quêtes, hauts faits, héritage et familiers : décoche ce qui ne te sert pas, l'addon s'allège d'autant.
-- **Meilleur équipement : raid et JcJ.** Choisis ta liste : avant raid, avec le butin de raid, ou JcJ.
+- **Des modules à la carte.** PvP, hôtel des ventes, guilde, quêtes, hauts faits, héritage et familiers : décoche ce qui ne te sert pas, l'addon s'allège d'autant.
+- **Meilleur équipement : raid et PvP.** Choisis ta liste : avant raid, avec le butin de raid, ou PvP.
 - **Guide de l'héritage.** Les points qui te restent à gagner, et comment les obtenir.
 - **Jauge de menace.** Une barre sous le monstre pour savoir si tu vas l'attirer. À allumer dans Réglages, sujet Combat.
 - **Gear Score.** Le nombre que tout le monde connaît, sur toi et sur les autres. À allumer dans les Réglages.
@@ -300,11 +300,11 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Nouveautés
 - **Une flèche vers ta quête.** Elle te montre la direction, la distance et le temps qu'il reste, et passe par les vols et les bateaux quand c'est plus rapide. <!-- jeu: Une flèche vers ta quête | Direction, distance et temps, vols et bateaux compris. | INV_Misc_Map_01 | set:arrow -->
 - **Fenêtre du donjon refaite.** Un portrait par boss, coché une fois vaincu, ton temps, ton or, et ce qui peut encore tomber pour toi et pour ton groupe. Les boss rares ont leur étoile. <!-- jeu: Fenêtre du donjon refaite | Les boss en portraits, ton temps, ton or et le butin pour toi et ton groupe. | INV_Misc_Key_10 | set:dungeonWindow -->
-- **Classement JcJ de la guilde.** Un podium, la course au rang 14 et des trophées remis en jeu chaque semaine. <!-- jeu: Classement JcJ de la guilde | Un podium, la course au rang 14 et des trophées chaque semaine. | INV_BannerPVP_01 | g:pvp -->
+- **Classement PvP de la guilde.** Un podium, la course au rang 14 et des trophées remis en jeu chaque semaine. <!-- jeu: Classement PvP de la guilde | Un podium, la course au rang 14 et des trophées chaque semaine. | INV_BannerPVP_01 | g:pvp -->
 - **Compteur de farm.** Un bouton sur ta barre d'action l'allume et le coupe : tu vois l'or gagné et l'or par heure. <!-- jeu: Compteur de farm | Ton or gagné et ton or par heure, d'un bouton sur ta barre d'action. | INV_Misc_Coin_02 | set:farm -->
 - **Nourrir ton familier.** Quand il a faim, une petite carte te propose un plat de tes sacs. Un clic et il mange. <!-- jeu: Nourrir ton familier | Il a faim ? Une petite carte, un clic, et il mange. | Ability_Hunter_BeastTraining | set:petAlert -->
 - **Les nouveaux raids.** Les boss et le butin du Sommet d'Hyjal et des Profondeurs des Saisons, avec ce qui t'améliore. <!-- jeu: Les nouveaux raids | Sommet d'Hyjal et Profondeurs des Saisons : leurs boss et leur butin. | INV_Misc_Head_Dragon_01 | instances -->
-- **Page JcJ refaite.** Ton rang, ce que chaque rang débloque, tes meilleures pièces JcJ et le champ de bataille de l'appel aux armes.
+- **Page PvP refaite.** Ton rang, ce que chaque rang débloque, tes meilleures pièces PvP et le champ de bataille de l'appel aux armes.
 - **Objets de quête.** L'infobulle d'un monstre dit ce qu'il te donne pour tes quêtes, et avec quelle chance. Sur place, un bouton te propose l'objet à utiliser.
 - **Marquer un objet.** À vendre ou à garder : c'est toi qui choisis, l'addon s'en souvient.
 
@@ -445,7 +445,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Classement des objets.** En tête de chaque emplacement, l'objet choisi par le plus de sources de confiance, pour les 28 spés.
 - **Expertise.** Elle compte enfin pour les spés mêlée et tank.
 - **Enchantements.** Seulement ceux qui existent sur WoW Forever, chacun avec la bonne recette.
-- **JcJ.** Ton vrai rang et tes vrais points de rang.
+- **PvP.** Ton vrai rang et tes vrais points de rang.
 - **Disponibilités de raid.** 6 créneaux de 3 h par jour, et la liste des membres sous la grille.
 - **Guilde › Métiers.** Les enchantements rangés par emplacement.
 - **Vue d'ensemble de la guilde.** Un membre et ses rerolls comptent une fois.
@@ -488,7 +488,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Corrections
 - **Règles de Blizzard.** L'addon ne pose plus de marqueur sur les monstres et n'ouvre plus de fenêtre de métier tout seul.
 - **Raids de Forever.** Ouverture le 10 décembre à 0 h 01, heure de Paris.
-- **Pièces JcJ.** Celles de l'autre camp ne sont plus proposées.
+- **Pièces PvP.** Celles de l'autre camp ne sont plus proposées.
 - **Messages de l'addon.** Plus de « table: … » à la place du texte.
 
 ## 3.9.2
@@ -527,19 +527,19 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Améliorations
 - **Talents.** Au survol, à quoi sert chaque talent ; les builds conseillés dessinés dans les arbres.
 - **Hôtel des ventes.** Deux vues, Acheter et Vendre, avec les gains après commission.
-- **JcJ.** Ton rang, le suivant et ses récompenses.
+- **PvP.** Ton rang, le suivant et ses récompenses.
 - **Enchantements.** L'actuel, le meilleur et une option plus facile, avec qui sait le faire.
 - **Infobulle de fabrication.** Le coût, et le gain ou la perte à l'hôtel des ventes.
 - **Banque privée.** Seule la banque de guilde est partagée ; tes sacs et ta banque restent à toi.
 
 ### Corrections
 - **Ton personnage.** Il n'apparaît plus deux fois dans la guilde.
-- **Rang JcJ.** Il n'est plus affiché trop bas.
+- **Rang PvP.** Il n'est plus affiché trop bas.
 
 ## 3.9.0
 ### Nouveautés
 - **Talents dessinés.** Les arbres comme dans le jeu, avec les flèches de prérequis.
-- **Page JcJ.** Ton rang, ton titre, tes monnaies et les récompenses de chaque rang.
+- **Page PvP.** Ton rang, ton titre, tes monnaies et les récompenses de chaque rang.
 - **Temps de recharge.** Transmutations, étoffe lunaire et tamis à sel, pour toi et ta guilde.
 
 ### Améliorations
@@ -573,7 +573,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ## 3.6.0
 - Donjons et raids (page « Donjons et raids », /wfo donjons) : chaque instance avec ses niveaux (guide de Classic, liste officielle de Blizzard pour les 9 nouveaux donjons de Forever), son ouverture et le nombre d'objets qui t'améliorent ; clic : butin boss par boss et récompenses des quêtes (quêtes faites cochées), filtre « seulement pour moi ». Raids du 9 décembre (Onyxia, Profondeurs des tertres, Sommet d'Hyjal) affichés avec leur date.
-- À venir (page « À venir », /wfo avenir) : les 799 objets des prochaines mises à jour présents dans les fichiers du jeu (Cœur du Magma, Aile noire, Zul'Gurub, Ahn'Qiraj, Naxxramas, JcJ…) et ceux du 9 décembre, avec leur gain pour ta spé. Ils ne sont jamais proposés comme amélioration tant qu'ils ne sont pas obtenables.
+- À venir (page « À venir », /wfo avenir) : les 799 objets des prochaines mises à jour présents dans les fichiers du jeu (Cœur du Magma, Aile noire, Zul'Gurub, Ahn'Qiraj, Naxxramas, PvP…) et ceux du 9 décembre, avec leur gain pour ta spé. Ils ne sont jamais proposés comme amélioration tant qu'ils ne sont pas obtenables.
 - Monstres rares : alerte à l'écran, son et crâne (seul, chef ou assistant) dès qu'un rare apparaît sur les barres de nom, au survol, en cible ou sur la minimap ; butin utile pour ta spé ; journal des rares vus (/wfo rares). Partage avec la guilde : les membres qui ont l'addon reçoivent l'alerte avec la zone, la position et un point sur la carte.
 - Sacs et banque (page « Sacs et banque », /wfo sacs) : or, place libre, sacs et banque de tous tes personnages, recherche d'un objet sur tous tes personnages ; dans chaque infobulle, la quantité sur chaque personnage et dans la banque de guilde. Tri des sacs et de la banque (/wfo trier).
 - Marchand : vente des objets gris et réparation automatiques par défaut (une fois ; ton choix est gardé ensuite) ; la réparation utilise les fonds de la guilde quand ton rang le permet.
@@ -596,22 +596,22 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - Site : onglet « Donjons » (instances, butin et quêtes avec ton gain, objets à venir) et Guilde → Banque (historique, contenu, par membre). Le synchroniseur envoie la banque de guilde et se met à jour tout seul une fois par jour.
 
 ## 3.5.1
-- Export de guilde WFOG2 (Guilde → Export) : en plus des fiches, l'équipement porté, le JcJ, les étapes des harmonisations, les recettes connues, le rang et la date de chaque fiche. Il alimente l'espace de guilde partagé du site (onglet Guilde) ; l'ancien format reste lu.
+- Export de guilde WFOG2 (Guilde → Export) : en plus des fiches, l'équipement porté, le PvP, les étapes des harmonisations, les recettes connues, le rang et la date de chaque fiche. Il alimente l'espace de guilde partagé du site (onglet Guilde) ; l'ancien format reste lu.
 - Synchronisation automatique avec le site : à chaque déconnexion ou /reload, l'addon range dans sa sauvegarde l'export de ton personnage et celui de la guilde ; le synchroniseur Windows (à installer une fois depuis le site, Guilde → Réglages) les envoie tout seul. Plus de copier-coller.
 - Client français : collecte en arrière-plan (20 objets par seconde, hors combat, une seule fois) du nom, du niveau requis et de l'apparence de tous les objets de la base, pour le site.
 - Armes selon la spé : Armes et Fureur (deux mains) en arme à deux mains, Fureur en deux armes, tanks en arme + bouclier (les coefficients de WoWSims sont simulés ainsi) ; les autres spés gardent la meilleure combinaison.
 - Ambidextrie : pas de chaman sur Forever (aucun sort ni talent) ; voleur dès le niveau 10, guerrier et chasseur dès le niveau 20 (maître de classe).
 - Export du personnage : toucher hors équipement (talents et race, lu sur le personnage) pour que le site calcule le plafond de toucher comme en jeu.
 - Client français : nom et niveau requis des objets survolés, portés ou dans les sacs, envoyés au site par le synchroniseur (beaucoup d'objets propres à Forever n'ont ni l'un ni l'autre dans l'API Blizzard).
-- Marchands (client français) : coût de chaque objet (or, honneur, marques, sceaux) et grade JcJ requis, envoyés au site par le synchroniseur.
+- Marchands (client français) : coût de chaque objet (or, honneur, marques, sceaux) et grade PvP requis, envoyés au site par le synchroniseur.
 
 ## 3.5.0
 - Harmonisations étape par étape (page « Harmonisations », /wfo harmo) : Cœur du Magma, Onyxia (Alliance ou Horde), Aile noire, Naxxramas, clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Étapes faites, quête dans ton journal, étape suivante et sa zone ; correction à la main.
 - Guilde → Accès : qui est en cours et à quelle étape (partagé par les membres en 3.5, compatible avec les versions précédentes) ; clic pour voir ta chaîne.
 - Quêtes : numéros, titres et zones vérifiés dans l'API officielle Blizzard (WoW Forever) ; chaînes Alliance et Horde séparées (Onyxia, Scholomance).
 - Guilde → Vue d'ensemble (nouvel onglet par défaut) : membres, en ligne, avec l'addon ; répartition par classe (option « niveau max seulement »), par niveau et par rang ; clic pour voir ces membres.
-- Guilde → Membres : filtre (classe, niveau, rang) et tri (iLvl, niveau, rang, nom) ; clic sur un membre : sa fiche façon armurerie (équipement et enchantements, métiers, JcJ, harmonisations, autres personnages).
-- Fiches de guilde : l'équipement porté et le JcJ (victoires honorables, rang) sont partagés ; les versions précédentes restent compatibles.
+- Guilde → Membres : filtre (classe, niveau, rang) et tri (iLvl, niveau, rang, nom) ; clic sur un membre : sa fiche façon armurerie (équipement et enchantements, métiers, PvP, harmonisations, autres personnages).
+- Fiches de guilde : l'équipement porté et le PvP (victoires honorables, rang) sont partagés ; les versions précédentes restent compatibles.
 
 ## 3.4.0
 - Maître de classe (page « Maître de classe », /wfo maitre) : sorts à apprendre maintenant et aux prochains niveaux, avec leur coût ; rappel dans le chat à chaque niveau (option).

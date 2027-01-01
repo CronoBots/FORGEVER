@@ -9,7 +9,7 @@ local ADDON, ns = ...
 ns.PVP_RANK_POINTS = { 750, 1650, 2700, 3900, 5250, 6750, 8400, 10200, 12150, 14250, 16600, 19100, 21750, 24750 }
 -- Ce que chaque rang permet d'acheter
 ns.PVP_RANK_REWARDS = {
-  "Tabard de faction", "Bijou JcJ", "Cape de faction", "Collier de faction", "Potions de soins et de mana de combat", "Tabard d'élite", "Étendard de bataille",
+  "Tabard de faction", "Bijou PvP", "Cape de faction", "Collier de faction", "Potions de soins et de mana de combat", "Tabard d'élite", "Étendard de bataille",
   "Sceau épique : poignets et ceinture", "Sceau épique : bottes", "Sceau épique : gants", "Montures",
   "Sceau épique : jambes et épaules", "Sceau épique : torse et tête", "Armes épiques",
 }

@@ -77,7 +77,7 @@ local function findRow(list, key, text) for _, r in ipairs(list) do if r[key] an
 ns:ShowHub("pvp"); RunTimers()
 local L = rows()
 local r = findRow(L, "name", "Bassin Arathi")
-check("page JcJ : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
+check("page PvP : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
 check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.name:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.name)))
 check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("100 % gagnées (1/1)", 1, true) and r.sub:find("partie moyenne 18 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
 ns:SetConfort("bgStats", false); ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()

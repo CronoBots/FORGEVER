@@ -58,7 +58,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     if b.decoded and keys[b.key] then fdbSame = fdbSame + 1 end
     if b.decoded and (b.role == "level" or b.role == "pvp") then fdbOther = fdbOther + 1 end
   end
-  check(class .. " : plus de build ForeverDB pour ces usages, montée de niveau et JcJ toujours là", fdbSame == 0 and fdbOther >= 3)
+  check(class .. " : plus de build ForeverDB pour ces usages, montée de niveau et PvP toujours là", fdbSame == 0 and fdbOther >= 3)
 end
 check("28 spécialisations et usages couverts", total == 28)
 

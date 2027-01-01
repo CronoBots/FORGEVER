@@ -20,7 +20,7 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local byId = {}
 for _, a in ipairs(ns.ACHIEVEMENTS) do byId[a.id] = a end
-check("collection d'origine : niveaux, quêtes, exploration, JcJ, donjons, métiers, réputations, tours de force",
+check("collection d'origine : niveaux, quêtes, exploration, PvP, donjons, métiers, réputations, tours de force",
   byId[11] and byId[978] and byId[42] and byId[870] and byId[646] and byId[732] and byId[946] and byId[433] and byId.d_lordaeron and byId.r_hyjal, #ns.ACHIEVEMENTS)
 check("étapes FORGEVER gardées à part (sans doublon des niveaux ni des victoires)", byId.gold1000 and byId.bg250 and byId.dung20 and byId.keys and byId.att_mc and byId.gold1000.cat == "forgever" and not byId.lvl60 and not byId.hk100)
 
@@ -116,8 +116,8 @@ check("résumé : points, catégories à gauche, récents, aperçu", sum:find("p
 check("fenêtre d'origine : la liste de la page est cachée", not hub.scroll:IsShown() and ns._AchPanel():IsShown())
 ns:ShowHub("ach:cat:jcj")
 local pvp = panel()
-check("JcJ : sous-catégories dépliées sous la catégorie choisie", pvp:find("cat | Joueur contre Joueur | choisie", 1, true) and pvp:find("cat | Vallée d'Alterac", 1, true) and pvp:find("cat | Îles des Sombrelances", 1, true), pvp)
-check("JcJ : obtenu avec sa date et ses points", pvp:find("haut fait | 500 victoires honorables | %d%d/%d%d/%d%d | 10") ~= nil, pvp)
+check("PvP : sous-catégories dépliées sous la catégorie choisie", pvp:find("cat | Joueur contre Joueur | choisie", 1, true) and pvp:find("cat | Vallée d'Alterac", 1, true) and pvp:find("cat | Îles des Sombrelances", 1, true), pvp)
+check("PvP : obtenu avec sa date et ses points", pvp:find("haut fait | 500 victoires honorables | %d%d/%d%d/%d%d | 10") ~= nil, pvp)
 -- un clic déplie : sa barre d'avancement
 local thousand
 for _, b in ipairs(ns._AchPanel().pool) do if b:IsShown() and b.a and b.a.name == "1 000 victoires honorables" then thousand = b end end

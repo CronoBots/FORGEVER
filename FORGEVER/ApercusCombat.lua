@@ -429,7 +429,7 @@ P("bgStats", function()
     { icon = I .. "INV_BannerPVP_01", text = white(L("Goulet des Chanteguerres", "Warsong Gulch")) },
     { text = soft(L("45 % gagnées (5/11) · file 2 min", "45% won (5/11) · queue 2 min")) },
     { text = white("1650 " .. L("honneur/h", "honor/h") .. " · 240 " .. L("points/h", "points/h")) } },
-    caption = L("Sur la page JcJ, d'après tes parties notées.", "On the PvP page, from the games it noted.") }
+    caption = L("Sur la page PvP, d'après tes parties notées.", "On the PvP page, from the games it noted.") }
 end)
 -- Parties.lua, drawLive : en file, « En file : <champ> », temps passé / attente estimée, et la fine barre qui se remplit
 P("bgLive", function()

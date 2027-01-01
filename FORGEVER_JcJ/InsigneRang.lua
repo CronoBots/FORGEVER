@@ -80,7 +80,7 @@ local function tipLines(st)
     end
   end
   add(" ")
-  add(FrEn("Clic : ouvrir la page JcJ · glisser : déplacer", "Click: open the PvP page · drag: move"), 0.6, 0.6, 0.6)
+  add(FrEn("Clic : ouvrir la page PvP · glisser : déplacer", "Click: open the PvP page · drag: move"), 0.6, 0.6, 0.6)
   return t
 end
 ns._RankBadgeTip = tipLines

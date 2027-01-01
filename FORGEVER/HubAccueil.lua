@@ -62,7 +62,7 @@ local function gainedRows(add)
       if not e.have and ns._PvPEnough(e.c) and ns.PvPNeedRank(e.id) <= ns:PvPRank() then n = n + 1; first = first or e.id end
     end
     if n > 0 then
-      add({ key = "todo:pvp", short = ns.FrEn("Récompense", "Reward"), n = n, title = ns.N(n, ns.FrEn("récompense JcJ à prendre", "PvP reward to claim"), ns.FrEn("récompenses JcJ à prendre", "PvP rewards to claim")), icon = "INV_BannerPVP_01",
+      add({ key = "todo:pvp", short = ns.FrEn("Récompense", "Reward"), n = n, title = ns.N(n, ns.FrEn("récompense PvP à prendre", "PvP reward to claim"), ns.FrEn("récompenses PvP à prendre", "PvP rewards to claim")), icon = "INV_BannerPVP_01",
         sub = homeName(first) or "", right = "Voir", rightColor = "accent", onClick = function() ns._ShopOpen("goal") end })
     end
   end
@@ -307,7 +307,7 @@ function wantAuto()
     if locked == 0 and unread == 0 and #ns:OpenRaids() > 0 then return "Raids tous faits" end
   end)
   add("instances", "Faire un donjon", raids or "Lequel à ton niveau", "Boss, butin et quêtes", "INV_Misc_Key_10")
-  add("pvp", "Jouer en JcJ", try(function()
+  add("pvp", "Jouer en PvP", try(function()
     local r = ns:PvPRank()
     if r > 0 then return ns.FrEn("Rang ", "Rank ") .. r end
     return "Pas encore de rang"
@@ -594,7 +594,7 @@ local function homeStats()
         lines[#lines + 1] = { ns.FrEn("Aujourd'hui", "Today"), string.format(ns.FrEn(today.w > 1 and "%d victoires sur %d" or "%d victoire sur %d", "%d of %d won"), today.w, today.n),
           today.w * 2 >= today.n and GOOD or nil }
       end
-      add({ key = "stat:pvp", lines = lines, page = "pvp", icon = "INV_BannerPVP_02", label = ns.FrEn("JcJ", "PvP"),
+      add({ key = "stat:pvp", lines = lines, page = "pvp", icon = "INV_BannerPVP_02", label = ns.FrEn("PvP", "PvP"),
         value = rank > 0 and (ns.FrEn("Rang ", "Rank ") .. rank) or ns.FrEn("Sans rang", "No rank"), sub = table.concat(parts, " · "), pct = pct })
     end
   end

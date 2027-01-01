@@ -38,7 +38,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   Discord pour les y coller. Rien n'est envoyé tout seul.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
-  Choix du palier (T0, T0.5, T1 de Forever, T1 à T3, JcJ) ; un clic sur une pièce ouvre le donjon sur le boss qui la donne, sa quête ou les métiers.
+  Choix du palier (T0, T0.5, T1 de Forever, T1 à T3, PvP) ; un clic sur une pièce ouvre le donjon sur le boss qui la donne, sa quête ou les métiers.
 - **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage :
   aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires.
 - **Vendeurs de grimoires** (démoniste, page Sorts à apprendre) : ceux de ton camp, ce que chacun vend, un repère d'un clic ;
@@ -132,7 +132,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
-- **Rappel des buffs** : pour chaque buff, où te prévenir (monde, donjon, raid, JcJ) et pour quelle spé.
+- **Rappel des buffs** : pour chaque buff, où te prévenir (monde, donjon, raid, PvP) et pour quelle spé.
 - **Temps de recharge** : choisis ceux qui sont annoncés (à l'écran et sur la barre d'infos).
 - **Repères de quête** : cinq places autour de la barre de nom, et un décalage au choix.
 - **Discussion** : toutes les tailles de texte de 10 à 24.
@@ -256,7 +256,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 ## Version 2.0 : performances et nouvelles fonctions
 
 **Base d'objets intégrée.** L'addon embarque les 6 610 objets équipables disponibles en jeu (`ItemsData.lua`, généré par `tools/gen_items.py` depuis les fichiers du jeu). La v1 comparait seulement aux objets de tes sacs, et disait « déjà le meilleur » dès qu'ils n'avaient rien de mieux.
-- **Analyse en deux parties :** « Dans tes sacs », puis « À aller chercher en jeu », avec le meilleur objet de chaque emplacement et sa source (boss et zone, quête, vendeur, réputation, artisanat, JcJ).
+- **Analyse en deux parties :** « Dans tes sacs », puis « À aller chercher en jeu », avec le meilleur objet de chaque emplacement et sa source (boss et zone, quête, vendeur, réputation, artisanat, PvP).
 - **Filtres :** classe, armure et armes autorisées (mailles et plaques au niveau 40), faction, niveau. Les objets de contenu pas encore ouvert n'apparaissent qu'à leur date.
 - **Valeurs des fichiers du jeu :** l'objet porté, l'objet en sac et l'objet à aller chercher sont comptés avec les mêmes chiffres. Les objets à suffixe aléatoire (« … du singe ») gardent les stats du client.
 
@@ -295,9 +295,9 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Compteur de farm :** l'or de ton butin et les po par heure (pièces, prix de l'hôtel des ventes ; l'équipement gris, blanc ou vert au prix du marchand). Il s'allume et se coupe d'un bouton posé sur ta barre d'action, ou avec `/wfo farm`.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom, bouton de l'objet à utiliser. L'infobulle d'un monstre dit ce qu'il peut donner pour tes quêtes, ta progression et sa chance.
 - **Flèche :** vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Si c'est plus rapide, elle passe par les vols que tu connais, les bateaux et les zeppelins. À pied, elle suit le relief du jeu et contourne montagnes et ravins.
-- **Page JcJ :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces JcJ qui t'amélioreraient. Le champ de bataille de l'appel aux armes est affiché en haut, avec les jours qui restent.
-- **Classement JcJ de la guilde :** podium, course aux rangs, trophées de la semaine, ta place et le rival à rattraper.
-- **Sorts et recettes à apprendre :** maintenant, bientôt, plus tard, bloqués (talent ou rang manquant), appris par une quête de classe, déjà appris avec leur prix ; techniques de familier et grimoires du démoniste ; prix avec la réduction de réputation et de grade JcJ ; clic droit pour ignorer un sort ou une recette (hors du prix, des rappels et de « Tout apprendre ») ; recettes de l'autre camp sur demande, donneur des quêtes de recette, sources des recettes favorites sur la carte.
+- **Page PvP :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces PvP qui t'amélioreraient. Le champ de bataille de l'appel aux armes est affiché en haut, avec les jours qui restent.
+- **Classement PvP de la guilde :** podium, course aux rangs, trophées de la semaine, ta place et le rival à rattraper.
+- **Sorts et recettes à apprendre :** maintenant, bientôt, plus tard, bloqués (talent ou rang manquant), appris par une quête de classe, déjà appris avec leur prix ; techniques de familier et grimoires du démoniste ; prix avec la réduction de réputation et de grade PvP ; clic droit pour ignorer un sort ou une recette (hors du prix, des rappels et de « Tout apprendre ») ; recettes de l'autre camp sur demande, donneur des quêtes de recette, sources des recettes favorites sur la carte.
 - **Icônes des sacs :** niveau d'objet sur les armes et armures, camelote en noir et blanc, en rouge ce que tu ne peux pas utiliser, objets assombris quand le PNJ ouvert n'en veut pas, objets identiques qui clignotent avec Alt, tri du jeu à l'ouverture (coupé au départ). Tes ventes en cours à l'hôtel des ventes comptent dans les quantités des infobulles.
 - **Sacs, banque et recherche :** cadre bleu sur les objets de tes ensembles, « LqE » sur ce qui n'est pas encore lié, mêmes repères dans la banque ; sacs et banque de chacun de tes personnages ; recherche par nom, type, phrase de l'infobulle, qualité, liaison, niveau (« >50 », « 50-60 ») avec « & », « | » et « ! » ; courrier et monnaies de tes personnages dans les infobulles (option : seulement avec Maj, autre camp, ordre alphabétique) ; à la banque, au courrier ou chez un marchand, les objets cherchés déplacés d'un clic ; un personnage s'oublie d'un clic droit.
 - **Hôtel des ventes :** une question avant de mettre en vente sous le prix du marchand ou bien sous le prix habituel.
@@ -335,7 +335,7 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 - **Réputations :** ton niveau et ta progression dans chaque faction (ex. honoré 3 500 / 12 000), avec « disponible » ou « il te faut exalté ».
 - **Page Métiers :** toutes les recettes du jeu par métier, avec leur effet, leurs composants, où les apprendre et qui les connaît dans la guilde ; favoris, liste de courses qui additionne les composants de plusieurs fabrications (à envoyer ou copier) et suivi à l'écran de ce qu'il manque.
 - **Métiers (améliorations) :** objets fabriqués qui t'améliorent. Tes métiers apparaissent d'abord, avec ton niveau, et chaque objet indique « recette connue » ou « recette à apprendre ».
-- **Autres :** vendeurs, JcJ, butin en monde extérieur.
+- **Autres :** vendeurs, PvP, butin en monde extérieur.
 
 Dans le jeu :
 - **Infobulle des PNJ et des boss :** leur butin qui t'améliore.
@@ -355,12 +355,12 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Hôtel des ventes** : onglet FORGEVER sous la fenêtre de l'HV (vendre, acheter, bonnes affaires, mes enchères, mes achats) et page `/wfo hv` (améliorations en vente avec prix et gain). Bouton « Lire les prix » : met à jour tous les prix, trouve les bonnes affaires et les fabrications qui rapportent (prix de vente, moins la commission de 5 %, le dépôt et les composants). « Tout acheter » enchaîne les achats moins chers que chez le marchand. Le jeu demande un clic par achat.
 - **Transmogrification** : les sets d'objets de Forever de tous les types d'armure que ta classe peut porter (base de l'addon : la garde-robe du jeu ne montre que ce que tu as déjà collecté), et les ensembles sans set officiel dont les pièces portent le même nom (« Armure / Bottes / Gants corrompus en cuir »…), essayés sur ton personnage en 3D, même ceux que tu n'as pas encore, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation). Du gris à l'épique : les pièces grises, blanches et vertes de bas niveau viennent des fichiers du jeu (apparences collectables, wago.tools) et de QuestieDB Forever (GPL-3) pour leurs vendeurs et leurs quêtes. Recherche par nom, lieu, métier ou qualité.
 - **Équipement** : emplacement par emplacement, enchantement manquant ou meilleur enchantement pour ta spé, et meilleure amélioration (clic = toutes les améliorations de cet emplacement).
-- **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, JcJ, HV.
+- **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, PvP, HV.
 - **Liste de souhaits** (clic droit sur un objet) avec alerte au butin ; **Personnages** : résumé de tous tes personnages.
 - **Marchand** (options, désactivées par défaut) : vente des objets gris, réparation automatique.
 
 ## Nouveautés v3.1 — Espace guilde
-- `/wfo guilde` (ou page Guilde de la fenêtre). Menu : Accueil, Membres, Aperçu, Carte, Raids (sorties, disponibilités et accès, depuis le titre de la page), Équipement, JcJ, Effort, Recettes, Artisans, Courses, Banque. « Ma fiche » s'ouvre par l'insigne, en haut à gauche.
+- `/wfo guilde` (ou page Guilde de la fenêtre). Menu : Accueil, Membres, Aperçu, Carte, Raids (sorties, disponibilités et accès, depuis le titre de la page), Équipement, PvP, Effort, Recettes, Artisans, Courses, Banque. « Ma fiche » s'ouvre par l'insigne, en haut à gauche.
 - Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
 - Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
 
@@ -379,7 +379,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Page « Harmonisations »** (`/wfo harmo`) : Cœur du Magma, Onyxia (chaîne Alliance ou Horde selon ta faction), Aile noire, Naxxramas et les clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Pour chaque chaîne : étapes faites, quête en cours dans ton journal, étape suivante et sa zone. Clic pour déplier, clic droit pour corriger à la main.
 - **Guilde → Accès** : qui a l'accès, qui est en cours (« 9/14 étapes ») et qui n'a pas commencé. Les membres en 3.5 partagent leur nombre d'étapes faites ; les versions précédentes restent compatibles (accès fait ou non).
 - **D'où viennent les étapes** : l'ordre des chaînes est celui de WoW classique ; chaque numéro de quête, son titre officiel et sa zone ont été vérifiés dans l'API Blizzard de WoW Forever. Alliance et Horde sont séparées quand les quêtes diffèrent (Onyxia ; Scholomance, d'après la réputation gagnée et le texte officiel de chaque quête). Rien n'est repris de l'addon Attune (pas de licence libre).
-- **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
+- **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, PvP (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
 
 ## Publication sur CurseForge (mises à jour automatiques)
 Projet CurseForge : **FORGEVER**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Le Project ID (1856932) est déjà dans les trois `.toc`. Mise en place restante :

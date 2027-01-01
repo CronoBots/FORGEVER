@@ -299,10 +299,10 @@ function ns.RankTools(i)
   end
   if ns.RankAll() then
     ns._ToolCheck(i, "Participer", on(), function() ns:SetConfort("worldRank", not on()); open() end).tip =
-      "Tes records de donjon et ton rang JcJ, avec ton nom, échangés avec les joueurs qui ont l'addon."
+      "Tes records de donjon et ton rang PvP, avec ton nom, échangés avec les joueurs qui ont l'addon."
   end
 end
-ns.WORLD_OFF = "Coche « Participer » pour voir le classement de tous les joueurs et y entrer.\n\nTes records de donjon et ton rang JcJ, avec ton nom, passent alors de joueur en joueur, par tes groupes et ta guilde. Le classement se remplit en jouant."
+ns.WORLD_OFF = "Coche « Participer » pour voir le classement de tous les joueurs et y entrer.\n\nTes records de donjon et ton rang PvP, avec ton nom, passent alors de joueur en joueur, par tes groupes et ta guilde. Le classement se remplit en jouant."
 
 ---------------------------------------------------------------------------
 -- Réglage et événements
@@ -334,7 +334,7 @@ ns.ConfortDefine("general", "Classement de tous les joueurs", {
       ns.db.worldRankOff = not v or nil
       changed()
     end,
-    desc = "Tes records de donjon et ton rang JcJ, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs ». Chacun annonce ses propres records : le jeu ne les vérifie pas." },
+    desc = "Tes records de donjon et ton rang PvP, avec ton nom, échangés par tes groupes et ta guilde avec ceux qui ont l'addon. Les records passent de joueur en joueur. Page Classements, choix « Tous les joueurs ». Chacun annonce ses propres records : le jeu ne les vérifie pas." },
 }, 55)
 
 local CHANNELS = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true }

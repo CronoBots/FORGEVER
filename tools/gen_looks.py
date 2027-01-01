@@ -6,21 +6,21 @@ Un ensemble = des pièces visibles (tête, épaules, torse, poignets, mains, tai
 d'armure dont le nom anglais a la même racine : « Wicked Leather Armor / Boots / Gloves… » (en français « Armure
 corrompue en cuir », « Bottes corrompues en cuir »…), « Abjurer's Robe / Boots… ». Au moins 3 emplacements, sans
 compter les objets des prochaines mises à jour (date 9999-12-31 de la base).
-Pas d'ensemble avec les pièces JcJ : sur Forever, elles sont toutes « Premier », dans des sets officiels un par camp
+Pas d'ensemble avec les pièces PvP : sur Forever, elles sont toutes « Premier », dans des sets officiels un par camp
 (skill-capped.com, « Every major PvP piece starts with the word Premier ») ; les anciennes pièces à grade de Classic
 (« Warlord's Chain Chestpiece »…) ne sont plus vendues.
 
 Écrit aussi :
-- ns.SET_FACTION : camp des sets JcJ, lu dans le nom du set du jeu (table ItemSet de Forever : 361 « Champion's
+- ns.SET_FACTION : camp des sets PvP, lu dans le nom du set du jeu (table ItemSet de Forever : 361 « Champion's
   Pursuit » = Horde, 362 « Lieutenant Commander's Pursuit » = Alliance ; les pièces bleues « Premier Chain… » n'ont
   pas de grade dans leur nom) ;
-- ns.NOT_PVP : objets à enchantement aléatoire que la base WoWSims marque JcJ alors que ce sont des objets verts
+- ns.NOT_PVP : objets à enchantement aléatoire que la base WoWSims marque PvP alors que ce sont des objets verts
   trouvés dans le monde (« Champion's Armor of the Bear »…).
 
 Sources :
 - objets : base de l'addon (ItemsData.lua, fichiers du jeu via WoWSims Forever : seulement les objets de Forever) ;
 - objets à enchantement aléatoire (« randomSuffixOptions ») : base WoWSims Forever (db.json) ;
-- nom et camp des sets JcJ : table ItemSet du client Forever (wago.tools, build 1.60.1.71309, en anglais) ;
+- nom et camp des sets PvP : table ItemSet du client Forever (wago.tools, build 1.60.1.71309, en anglais) ;
 - noms français : table ItemSparse du client Forever (wago.tools, produit « wowf », build 1.60.1.71309), à défaut
   l'API d'infobulles de Wowhead Forever en français (nether.wowhead.com/forever/fr/tooltip/item/<id>), gardée dans
   tools/looks/names_fr.json pour ne pas la relire.
@@ -50,7 +50,7 @@ VISIBLE = {"INVTYPE_HEAD", "INVTYPE_SHOULDER", "INVTYPE_CHEST", "INVTYPE_WRIST",
            "INVTYPE_LEGS", "INVTYPE_FEET"}
 # Mot de partie du corps resté devant le nom de la pièce (« Shoulder Pads », « Leg Guards »)
 BODY = {"Shoulder", "Leg", "Arm", "Wrist", "Chest", "Head", "Hand", "Foot", "Waist"}
-# Grade JcJ en tête du nom d'un set du jeu → camp (1 Alliance, 2 Horde), comme ns._PvPFaction (Items.lua)
+# Grade PvP en tête du nom d'un set du jeu → camp (1 Alliance, 2 Horde), comme ns._PvPFaction (Items.lua)
 PVP_TITLE_FAC = {
     "Private": 1, "Corporal": 1, "Knight": 1, "Knight-Lieutenant": 1, "Knight-Captain": 1, "Knight-Champion": 1,
     "Lieutenant Commander": 1, "Commander": 1, "Marshal": 1, "Field Marshal": 1, "Grand Marshal": 1,
@@ -330,12 +330,12 @@ def main():
     for it in items + client:
         if it["set"]: continue  # déjà dans un set officiel (ItemSet)
         if it["date"] == LATER: continue  # pas encore dans le jeu
-        if it["src"].startswith("p") and it["id"] not in not_pvp: continue  # pièce JcJ : sets « Premier » officiels
+        if it["src"].startswith("p") and it["id"] not in not_pvp: continue  # pièce PvP : sets « Premier » officiels
         k = group_key(it["name"])
         if not k: continue
         if "srcs" in it and (k[1], it["sub"]) in APART: continue
         groups[(k[0], k[1], it["sub"])].append(it)
-    # Camp des sets JcJ : grade en tête du nom du set du jeu (« Champion's Pursuit »), sets de la base faits de pièces JcJ
+    # Camp des sets PvP : grade en tête du nom du set du jeu (« Champion's Pursuit »), sets de la base faits de pièces PvP
     pvp_sets = collections.defaultdict(list)
     for it in items:
         if it["set"]: pvp_sets[it["set"]].append(it["src"].startswith("p"))
@@ -347,7 +347,7 @@ def main():
         if title: set_fac[sid] = PVP_TITLE_FAC[title]
     looks, extra, used = [], {}, set()
     for (kind, key, sub), its in groups.items():
-        # Même nom à plusieurs niveaux (réputation, JcJ) : une seule pièce, la plus haute
+        # Même nom à plusieurs niveaux (réputation, PvP) : une seule pièce, la plus haute
         best = {}
         for it in its:
             o = best.get(it["name"])
@@ -388,7 +388,7 @@ def main():
         f.write("local ADDON, ns = ...\n\n")
         f.write("-- Ensembles d'apparence de WoW Forever sans numéro d'ensemble officiel (générés par tools/gen_looks.py ;\n")
         f.write("-- ne pas modifier à la main) : pièces visibles du même type d'armure dont le nom anglais a la même racine\n")
-        f.write("-- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements déjà dans le jeu ; pas de pièce JcJ.\n")
+        f.write("-- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements déjà dans le jeu ; pas de pièce PvP.\n")
         f.write("-- Objets : base de l'addon (fichiers du jeu via WoWSims Forever). Noms français : client Forever (table\n")
         f.write("-- ItemSparse, wago.tools, build 1.60.1.71309), à défaut Wowhead Forever (API d'infobulles en français).\n")
         f.write("-- k : clé stable · fr / en : nom de l'ensemble · r = 1 : pièces à enchantement aléatoire (butin dans le monde)\n")
@@ -412,16 +412,16 @@ def main():
             en = unquote(QN[n][0])
             f.write('  [%d] = "%s|%s",\n' % (n, frn.get(n, en).replace('"', '\\"'), en.replace('"', '\\"')))
         f.write("}\n\n")
-        f.write("-- Camp des sets JcJ (1 Alliance, 2 Horde) : grade en tête du nom du set dans le jeu (table ItemSet de Forever,\n")
+        f.write("-- Camp des sets PvP (1 Alliance, 2 Horde) : grade en tête du nom du set dans le jeu (table ItemSet de Forever,\n")
         f.write("-- wago.tools, build 1.60.1.71309). Sur Forever chaque camp a son set « Premier » (intendants de Hurlevent et\n")
         f.write("-- d'Orgrimmar) ; les pièces bleues n'ont pas de grade dans leur nom (« Premier Chain Breastplate »).\n")
         f.write("ns.SET_FACTION = { " + ", ".join("[%d] = %d" % (k, v) for k, v in sorted(set_fac.items())) + " }\n\n")
-        f.write("-- Objets à enchantement aléatoire que la base WoWSims marque JcJ : objets verts trouvés dans le monde\n")
+        f.write("-- Objets à enchantement aléatoire que la base WoWSims marque PvP : objets verts trouvés dans le monde\n")
         f.write("-- (« Champion's Armor of the Bear »…), sans grade ni camp\n")
         f.write("ns.NOT_PVP = { " + ", ".join("[%d] = true" % i for i in not_pvp) + " }\n")
     print(len(extra), "pièces et", len(used), "vendeurs ajoutés")
     print(len(rows), "ensembles écrits dans", os.path.relpath(OUT, ROOT), "; sans nom français :", bad)
-    print(len(set_fac), "sets JcJ avec un camp ;", len(not_pvp), "objets verts pas JcJ :", not_pvp)
+    print(len(set_fac), "sets PvP avec un camp ;", len(not_pvp), "objets verts pas PvP :", not_pvp)
     if "--list" in sys.argv:
         for r in rows: print(r[:150])
 

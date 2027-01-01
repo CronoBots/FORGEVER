@@ -56,7 +56,7 @@ local function refreshNav()
   for i = #NAV, 1, -1 do NAV[i] = nil end
   NAV[#NAV + 1] = { "her:summary", "Héritage", I .. "Achievement_Level_60" }
   NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Book_09" }
-  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("JcJ", "PvP") or c.name, catIcon(c.id), title = c.name } end
+  for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("PvP", "PvP") or c.name, catIcon(c.id), title = c.name } end
   -- (les statistiques : une seule page, HubStatistiques.lua)
 end
 refreshNav()

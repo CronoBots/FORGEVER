@@ -103,7 +103,7 @@ do
   for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 then high = d.beast.en end end end
   check("meilleure bête : trois listes courtes, à ton niveau", n >= 12 and n <= 26 and not high and hub.list[1].header == "Les plus recherchées", high or n)
   local dmg, _, fast = ns._PetBest()
-  check("JcJ : la plus rapide d'abord", fast[1].speed <= fast[#fast].speed and #dmg == 6)
+  check("PvP : la plus rapide d'abord", fast[1].speed <= fast[#fast].speed and #dmg == 6)
 end
 -- Vues dans la liste de gauche : d'une à l'autre d'un clic, sans retour (22/12/2026)
 local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton") end

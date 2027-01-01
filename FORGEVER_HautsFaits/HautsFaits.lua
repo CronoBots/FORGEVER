@@ -11,7 +11,7 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table part
 -- groupe). Tout est coupé tant que l'option l'est. Les défis du jeu (Héritage) ont leur module : FORGEVER_Heritage.
 
 ns.ConfortDefine("hautsfaits", "Hauts faits", {
-  { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, JcJ, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
+  { key = "achievements", label = "Hauts faits", desc = "La collection d'origine de WoW (niveaux, quêtes, exploration, donjons, PvP, métiers, réputations…), annoncée comme dans le jeu, avec un classement de la guilde et des joueurs de l'addon croisés.", def = false },
   { key = "achTab", parent = "achievements", label = "Onglet sur ta fiche de personnage", desc = "Sous « Statistiques », à droite de la fenêtre de ton personnage : tes hauts faits s'ouvrent dans cette fenêtre, comme dans le jeu d'origine.", def = true },
   { key = "achLinks", parent = "achievements", label = "Liens dans la discussion", desc = "Maj + clic sur un haut fait : son nom dans ta discussion. Ceux que les autres écrivent deviennent des liens : un clic montre ce qu'il demande et où tu en es.", def = true },
   { key = "achTrack", parent = "achievements", label = "Suivi à l'écran", desc = "Coche « Suivre » sur un haut fait à faire : où tu en es reste à l'écran, dans une petite fenêtre que tu peux déplacer. Jusqu'à 10.", def = true },

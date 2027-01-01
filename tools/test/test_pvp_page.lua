@@ -60,7 +60,7 @@ check("points de rang cumulés : 6750 + 825", p.rankPoints == 7575)
 check("plafond de la semaine : rang 8 (10 200 points)", p.weekRank == 8 and p.weekPoints == 10200 and p.seasonMax == 10)
 check("honneur lu dans les monnaies", p.honor == 4200)
 ns:ShowHub("pvp")
-check("page JcJ ouverte", WFOHubFrame.page == "pvp")
+check("page PvP ouverte", WFOHubFrame.page == "pvp")
 local c = card()
 check("fiche : rang 6, insigne et titre", c.num == "6" and c.over:find("Rang 6", 1, true) and c.title == ns:PvPRankTitle(6, true))
 check("fiche : 825 / 1 650, encore 825", c.points == "825 / 1 650 points de rang" and c.todo:find("encore 825 avant", 1, true) == 1)
@@ -83,12 +83,12 @@ ns:ShowHub("home"); ns:ShowHub("pvp"); c = card()
 check("page quittée puis rouverte : le prochain rang", c.head == "Prochain rang")
 ns._PvpOpen("games")
 local list = rows()
-check("vue Mes parties : sans la fiche, titre", not ns._Pvp.view():IsShown() and WFOHubFrame.pageTitle._text == "JcJ · Mes parties")
+check("vue Mes parties : sans la fiche, titre", not ns._Pvp.view():IsShown() and WFOHubFrame.pageTitle._text == "PvP · Mes parties")
 check("aucun « 5 500 » sur la page", not find(list, "sub", "5 500") and not find(list, "right", "5 500"))
 check("liste : session et à vie", find(list, "name", "Cette session") and find(list, "name", "À vie").right == "1 234")
 ns._PvpHome(); list = rows()
 check("page d'accueil : ce qu'il faut réunir", find(list, "head", "À réunir") ~= nil and find(list, "name", "Choisis tes récompenses") ~= nil and ns._Pvp.view():IsShown())
-check("pièces JcJ pour toi", find(list, "head", "Pièces JcJ pour toi") ~= nil)
+check("pièces PvP pour toi", find(list, "head", "Pièces PvP pour toi") ~= nil)
 
 -- 1 bis) Valeurs relevées dans l'onglet JcJ du jeu (Drakotan, 8 décembre 2026) : « Rang 2 - Grunt »,
 -- « Points de rang : 360 / 1050 », « Progression de rang totale : 2010 / 12150 »,
@@ -161,4 +161,4 @@ GetLocale = function() return "deDE" end
 check("jeu dans une autre langue que l'addon : textes de l'addon", ns:PvPRankTitle(4, true) == "Sergent-chef" and #ns:PvPRewards(5) == 1)
 
 if fails > 0 then error(fails .. " échec(s)") end
-print("OK page JcJ")
+print("OK page PvP")

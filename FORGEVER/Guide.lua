@@ -347,7 +347,7 @@ function ns:GuideText(tab)
     local other = groupBy(all, function(x)
       local t = ns.ParseSource(x.d.src)
       if t == "v" then return "v", "Vendeurs"
-      elseif t == "p" then return "p", "JcJ"
+      elseif t == "p" then return "p", "PvP"
       elseif t == "d" then
         local _, z = ns.ParseSource(x.d.src)
         if not (ns.INSTANCES and ns.INSTANCES[tonumber(z) or 0]) then return "w", "Butin en monde extérieur" end

@@ -10,7 +10,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local X, TAB_H = 514, 34 -- début de la moitié droite, hauteur des onglets
 local TABS = { { "up", "Suggéré" }, { "wish", "Souhaits", "wish" }, { "ah", "En vente", "ah" }, { "bis", "Liste BiS" }, { "detail", "Détail" } }
 local SRC = { { "", "Toutes les sources" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
-  { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
+  { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "PvP" }, { "world", "Monde" } }
 local SRC_ART = { dungeon = "Interface\\Icons\\INV_Misc_Key_10", raid = "Interface\\Icons\\INV_Misc_Head_Dragon_01", quest = "Interface\\Icons\\INV_Misc_Note_02",
   craft = "Interface\\Icons\\Trade_BlackSmithing", rep = "Interface\\Icons\\INV_Misc_Ribbon_01", vendor = "Interface\\Icons\\INV_Misc_Coin_01",
   pvp = "Interface\\Icons\\INV_BannerPVP_02", world = "Interface\\Icons\\INV_Misc_Map_01", other = "Interface\\Icons\\INV_Misc_QuestionMark" }
@@ -490,7 +490,7 @@ function ns._RowPlan(r, d)
     b.src:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       ns.TrAdd(GameTooltip, SRC_NAME[r.data.cat] or "Autre source", 1, 0.82, 0)
-      local it = ns.DBItem(r.data.id); ns.TrAdd(GameTooltip, it and ns:SourceText(it) or "Vendeurs JcJ", 1, 1, 1, true)
+      local it = ns.DBItem(r.data.id); ns.TrAdd(GameTooltip, it and ns:SourceText(it) or "Vendeurs PvP", 1, 1, 1, true)
       if b.go then ns.TrAdd(GameTooltip, "Clic : voir où l'obtenir", 0.6, 0.6, 0.6, true) end
       GameTooltip:Show()
     end)

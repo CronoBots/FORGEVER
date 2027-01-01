@@ -1,5 +1,5 @@
 """Écrit FORGEVER_HautsFaits/HautsFaitsData.lua : la collection de hauts faits d'origine de WoW (Général, Quêtes,
-Exploration, JcJ, Donjons et raids, Métiers, Réputation, Tours de force), recréée par FORGEVER pour Forever.
+Exploration, PvP, Donjons et raids, Métiers, Réputation, Tours de force), recréée par FORGEVER pour Forever.
 
 Sources (wago.tools, tables du client, en anglais et en français) :
   - noms, descriptions, points et icônes d'origine : produit wow_classic, build 5.5.4.71317 (Achievement,
@@ -201,7 +201,7 @@ orig(881, "exploits", "item", i=[19872], sp=[24242])
 orig(428, "exploits", "item", i=[19019])
 orig(429, "exploits", "item", i=[17182])
 orig(425, "exploits", "item", i=[22589, 22630, 22631, 22632])
-# Titres JcJ : rang atteint (l'Alliance d'un côté, la Horde de l'autre)
+# Titres PvP : rang atteint (l'Alliance d'un côté, la Horde de l'autre)
 ALLI = (442, 470, 471, 441, 440, 439, 472, 438, 437, 436, 435, 473, 434, 433)
 HORDE = (454, 468, 453, 450, 452, 451, 449, 469, 448, 447, 444, 446, 445, 443)
 for r, aid in enumerate(ALLI, 1):
@@ -250,7 +250,7 @@ with open(OUT, "w", encoding="utf8", newline="\n") as f:
     f.write("-- t : lvl (niveau v), money (statistique s, v pièces d'or), stat (statistique s >= v), quest (quêtes q finies),\n")
     f.write("-- game (haut fait g du jeu obtenu par ce personnage), all (tous les hauts faits ids), hk (victoires honorables v),\n")
     f.write("-- rep (exalté auprès de f), reps (exalté auprès de chaque f), prof (un métier à v), item (objet i ou sort sp),\n")
-    f.write("-- rank (rang JcJ v atteint), enc (rencontre e gagnée, notée par FORGEVER), tabard (un tabard porté).\n")
+    f.write("-- rank (rang PvP v atteint), enc (rencontre e gagnée, notée par FORGEVER), tabard (un tabard porté).\n")
     f.write("-- fac : 0 Horde, 1 Alliance (montré à ce camp seulement).\n")
     f.write("local ADDON, ns = \"FORGEVER\", FORGEVER_NS -- (module Hauts faits : la table partagée de FORGEVER, Data.lua)\n")
     f.write("ns.ACH_CATS = {\n" + "\n".join(cats) + "\n}\n")

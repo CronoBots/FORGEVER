@@ -35,7 +35,7 @@ local SLOT_ORDER = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CLOAK = 3, 
   INVTYPE_WEAPON = 21, INVTYPE_2HWEAPON = 21, INVTYPE_WEAPONMAINHAND = 21, INVTYPE_WEAPONOFFHAND = 22, INVTYPE_SHIELD = 22,
   INVTYPE_HOLDABLE = 22, INVTYPE_RANGED = 23, INVTYPE_RANGEDRIGHT = 23, INVTYPE_THROWN = 23 }
 -- Ordre des groupes d'un même type d'armure : selon la façon d'obtenir la plupart des pièces (ns:SourceBrief)
-local KIND_ORDER = { Raid = 1, Donjon = 2, JcJ = 3, ["Réputation"] = 4, Artisanat = 5, ["Quête"] = 6, Vendeur = 7, Butin = 8 }
+local KIND_ORDER = { Raid = 1, Donjon = 2, PvP = 3, ["Réputation"] = 4, Artisanat = 5, ["Quête"] = 6, Vendeur = 7, Butin = 8 }
 -- Emplacement du personnage où le matériau porté compte (cape, chemise, tabard, armes : toute pièce convient)
 local INV_SLOT = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6, INVTYPE_LEGS = 7,
   INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10 }

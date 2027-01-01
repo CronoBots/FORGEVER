@@ -45,7 +45,7 @@ SPEC_FR = {
  "WARLOCK": {"affliction": (1, "Affliction"), "demonology": (2, "Démonologie"), "destruction": (3, "Destruction")},
  "DRUID": {"balance": (1, "Équilibre"), "feral": (2, "Combat farouche"), "restoration": (3, "Restauration")},
 }
-ROLE_FR = {"group": "donjon et raid", "heal": "soins en groupe", "tank": "tank", "level": "montée de niveau", "pvp": "JcJ"}
+ROLE_FR = {"group": "donjon et raid", "heal": "soins en groupe", "tank": "tank", "level": "montée de niveau", "pvp": "PvP"}
 ROLE_ORDER = {"group": 0, "heal": 0, "tank": 1, "level": 2, "pvp": 3}
 
 def main(src):

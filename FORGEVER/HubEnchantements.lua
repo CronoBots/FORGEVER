@@ -108,7 +108,7 @@ PAGE_FUNCS.enchants = function()
   -- s'adaptent-ils à la spécialisation désirée ? ») — avant, il fallait le deviner.
   local prof = ns.PROFILES[ns:GetProfileKey()]
   local mode = ns.BisMode and ns:BisMode() or "pre"
-  local listName = ns.Tr(mode == "pvp" and "JcJ" or mode == "raid" and "Avec le raid" or "Avant raid")
+  local listName = ns.Tr(mode == "pvp" and "PvP" or mode == "raid" and "Avec le raid" or "Avant raid")
   hub.pageSub:SetText((prof and prof.name and (ns.FrEn("Conseils pour ", "Advice for ") .. ns.Tr(prof.name) .. ns.FrEn(", liste ", ", list: ") .. listName .. ". ") or "")
     .. ns.FrEn("Le meilleur bonus pour chaque pièce que tu portes, ce qu'il faut pour le poser, et qui peut le faire.",
     "The best bonus for each piece you wear, what it takes, and who can do it."))

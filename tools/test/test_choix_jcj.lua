@@ -29,10 +29,10 @@ for key, groups in pairs(ns.BIS_PVP) do
   end
 end
 print("ordre du site retrouvé : " .. agree .. " / " .. pairsN)
-check("poids JcJ : même ordre que le site (85 % au moins)", pairsN > 300 and agree / pairsN >= 0.85, agree .. "/" .. pairsN)
+check("poids PvP : même ordre que le site (85 % au moins)", pairsN > 300 and agree / pairsN >= 0.85, agree .. "/" .. pairsN)
 local n = 0
-for _, k in ipairs(ns.PROFILE_ORDER) do if k ~= "GENERIC" and k ~= "PALADIN_SHOCK" and not ns.PVP_WEIGHTS[k] then n = n + 1; print("sans poids JcJ : " .. k) end end
-check("poids JcJ pour toutes les spés", n == 0)
+for _, k in ipairs(ns.PROFILE_ORDER) do if k ~= "GENERIC" and k ~= "PALADIN_SHOCK" and not ns.PVP_WEIGHTS[k] then n = n + 1; print("sans poids PvP : " .. k) end end
+check("poids PvP pour toutes les spés", n == 0)
 
 local function snap()
   local t = { w = ns:GetWeights(), top = {}, gain = {}, ench = {} }
@@ -45,16 +45,16 @@ end
 local function diff(a, b) local c = 0; for k, v in pairs(a) do if b[k] ~= v then c = c + 1 end end return c end
 ns:SetBisMode("pre"); local pve = snap()
 ns:PickGearMode("pvp"); local pvp = snap()
-check("JcJ : l'Endurance compte", (pve.w.STA or 0) == 0 and pvp.w.STA == 0.8)
-check("JcJ : les classements changent", diff(pve.top, pvp.top) >= 8, diff(pve.top, pvp.top))
-check("JcJ : les gains changent", diff(pve.gain, pvp.gain) >= 5, diff(pve.gain, pvp.gain))
-check("JcJ : Vitesse aux bottes, l'Agilité reste ailleurs pour un chasseur", diff(pve.ench, pvp.ench) >= 1 and pvp.ench[8] == 8737, diff(pve.ench, pvp.ench))
-check("fiche de guilde et historique : toujours mesurés en JcE", (function()
+check("PvP : l'Endurance compte", (pve.w.STA or 0) == 0 and pvp.w.STA == 0.8)
+check("PvP : les classements changent", diff(pve.top, pvp.top) >= 8, diff(pve.top, pvp.top))
+check("PvP : les gains changent", diff(pve.gain, pvp.gain) >= 5, diff(pve.gain, pvp.gain))
+check("PvP : Vitesse aux bottes, l'Agilité reste ailleurs pour un chasseur", diff(pve.ench, pvp.ench) >= 1 and pvp.ench[8] == 8737, diff(pve.ench, pvp.ench))
+check("fiche de guilde et historique : toujours mesurés en PvE", (function()
   ns:RecordProgress(); local h = ns.db.history[ns.charKey]; local before = h[#h].pct
   ns:SetBisMode("pre"); ns:RecordProgress(); local jce = h[#h].pct
   ns:SetBisMode("pvp"); ns:RecordProgress(); return before ~= nil and h[#h].pct == jce end)())
 ns:PickGearMode("pre"); local back = snap()
-check("retour en JcE : tout revient", back.w == pve.w and diff(pve.top, back.top) == 0 and diff(pve.gain, back.gain) == 0 and diff(pve.ench, back.ench) == 0 and back.pct == pve.pct)
+check("retour en PvE : tout revient", back.w == pve.w and diff(pve.top, back.top) == 0 and diff(pve.gain, back.gain) == 0 and diff(pve.ench, back.ench) == 0 and back.pct == pve.pct)
 
 -- Avant raid : rien du butin de raid parmi les gains ; raid : il y entre
 local function raidIn() for _, r in ipairs(ns:BestInGame(5)) do for _, x in ipairs(r.list) do
@@ -66,12 +66,12 @@ ns:PickGearMode("raid"); check("raid : le butin de raid est conseillé", raidIn(
 ns:PickGearMode("pvp"); group = 2; ns:InvalidateCaches("profil")
 check("second jeu de talents : son propre choix", ns:BisMode() == "pre")
 group = 1; ns:InvalidateCaches("profil")
-check("retour au premier : JcJ retrouvé", ns:BisMode() == "pvp")
+check("retour au premier : PvP retrouvé", ns:BisMode() == "pvp")
 
 -- Tes propres poids : un jeu pour le JcJ, un autre pour le JcE
-ns:SetWeights(KEY, { AGI = 9 }); check("poids à toi en JcJ", ns:GetWeights(KEY).AGI == 9)
-ns:SetBisMode("pre"); check("les poids JcE ne bougent pas", ns:GetWeights(KEY).AGI ~= 9)
-ns:SetBisMode("pvp"); ns:ResetWeights(KEY); check("poids JcJ rétablis", ns:GetWeights(KEY) == ns.PVP_WEIGHTS[KEY]); ns:SetBisMode("pre")
+ns:SetWeights(KEY, { AGI = 9 }); check("poids à toi en PvP", ns:GetWeights(KEY).AGI == 9)
+ns:SetBisMode("pre"); check("les poids PvE ne bougent pas", ns:GetWeights(KEY).AGI ~= 9)
+ns:SetBisMode("pvp"); ns:ResetWeights(KEY); check("poids PvP rétablis", ns:GetWeights(KEY) == ns.PVP_WEIGHTS[KEY]); ns:SetBisMode("pre")
 
 -- Le choix se voit : page Équipement et menu de la spé ; la fiche du personnage est redessinée
 ns:ShowHub("gear")
@@ -81,9 +81,9 @@ ns:OpenSpecMenu(WFOHubFrame)
 local rows = {}
 for _, r in ipairs(ns._specMenu.rows) do if r:IsShown() then rows[#rows + 1] = r end end
 local last = rows[#rows]
-check("menu de la spé : JcJ en dernier", last and tostring(last.label._text):find("JcJ") or tostring(last and last.label._text):find("PvP"), last and last.label._text)
+check("menu de la spé : PvP en dernier", last and tostring(last.label._text):find("PvP") or tostring(last and last.label._text):find("PvP"), last and last.label._text)
 last._scripts.OnClick(last)
-check("menu de la spé : un clic passe en JcJ", ns:BisMode() == "pvp")
+check("menu de la spé : un clic passe en PvP", ns:BisMode() == "pvp")
 check("étoiles de la fiche du personnage refaites", sheet > 0)
 local seg = WFOHubFrame.toolButtons[2]
 check("page Équipement : le choix est dans la barre", seg and seg:IsShown())
@@ -96,6 +96,6 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 ns:SetOverride("PRIEST_HOLY")
 ns:SetBisMode("pre"); local c1, l1 = ns:BestEnchant(5), ns:BestEnchant(7)
 ns:SetBisMode("pvp"); local c2, l2 = ns:BestEnchant(5), ns:BestEnchant(7)
-check("prêtre : Intelligence en JcE, Endurance en JcJ", c1.stats.INT and not c1.stats.STA and c2.stats.STA and not c2.stats.INT and l1 ~= l2)
+check("prêtre : Intelligence en PvE, Endurance en PvP", c1.stats.INT and not c1.stats.STA and c2.stats.STA and not c2.stats.INT and l1 ~= l2)
 if fails > 0 then error(fails .. " échec(s)") end
-print("OK choix JcE / JcJ")
+print("OK choix PvE / PvP")

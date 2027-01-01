@@ -6,7 +6,7 @@ regarder celles qui correspondent le plus souvent ». `tools/gen_talent_consensu
 
 ## Sources
 
-Un seul build par guide et par spécialisation : le **build principal JcE (donjon et raid)**, c'est-à-dire le premier
+Un seul build par guide et par spécialisation : le **build principal PvE (donjon et raid)**, c'est-à-dire le premier
 présenté par le guide.
 
 | Fichier | Guide | Pages | Format du build |
@@ -64,7 +64,7 @@ script). Seul cas : Icy Veins donne encore Moonfury (16896) sur la case d'Équil
    - l'arbre de la spécialisation ;
    - la case la plus haute.
 5. Dans l'addon, le consensus remplace le build ForeverDB du même usage (groupe, soins, tank). Les builds ForeverDB
-   de montée de niveau et de JcJ restent proposés. Si le consensus ne se pose pas en entier sur l'arbre du joueur, le
+   de montée de niveau et de PvP restent proposés. Si le consensus ne se pose pas en entier sur l'arbre du joueur, le
    build ForeverDB est repris.
 
 ## Écartés au relevé du 22/12/2026

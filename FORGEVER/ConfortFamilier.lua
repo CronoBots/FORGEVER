@@ -37,10 +37,10 @@ local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOS
 -- (module FORGEVER_JcJ décoché : ses réglages sont cachés, rien ne les lirait)
 local function noJcJ() return ns.BGStats == nil end
 ns.ConfortDefine("jcj", "Suivi des parties", {
-  { key = "bgStats", hide = noJcJ, label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
+  { key = "bgStats", hide = noJcJ, label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page PvP montre lequel rapporte le plus.", def = false },
   { key = "bgLive", hide = noJcJ, parent = "bgStats", label = "Compteur pendant la file et la partie", desc = "Une petite fenêtre : en file, le temps d'attente en français ; en partie, la durée et ce que tu as déjà gagné.", def = false },
   { key = "bgReadyDialog", hide = noJcJ, parent = "bgLive", label = "Place prête : dans la fenêtre du jeu", desc = "Le temps qu'il te reste pour entrer et tes chiffres pour ce champ de bataille, sous la fenêtre « Champ de bataille prêt » du jeu, au lieu d'une fenêtre à part.", def = true },
-  { key = "pvpRankIcon", hide = noJcJ, label = "Ton rang JcJ au bord de la minicarte", desc = "Un bouton rond avec l'insigne de ton rang, que tu places où tu veux en le glissant. Au survol : tes points vers le rang suivant, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes.", def = true },
+  { key = "pvpRankIcon", hide = noJcJ, label = "Ton rang PvP au bord de la minicarte", desc = "Un bouton rond avec l'insigne de ton rang, que tu places où tu veux en le glissant. Au survol : tes points vers le rang suivant, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes.", def = true },
   { key = "bgWeekly", hide = noJcJ, parent = "bgStats", label = "Quêtes de la semaine", desc = "L'appel aux armes, compté dans le champ de bataille le plus rentable et rappelé, et les quêtes du Champ d'honneur de Gadgetzan.", def = false },
   { key = "honorCap", hide = noJcJ, label = "Honneur près du plafond", desc = "Un avertissement à l'écran quand ton honneur approche du plafond : au-delà, ce que tu gagnes est perdu.", def = false },
 })

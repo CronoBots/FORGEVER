@@ -439,7 +439,7 @@ end)
 P("noteTip", function()
   local a = gameHelm()
   return { kind = "tip", title = helm(), lines = { a, HEAD,
-    gold("Note :") .. " " .. WHITE_Q .. L("à garder pour le JcJ", "keep for PvP") .. "|r",
+    gold("Note :") .. " " .. WHITE_Q .. L("à garder pour le PvP", "keep for PvP") .. "|r",
     gold(L("Liste :", "List :")) .. " " .. WHITE_Q .. L("Souhaits", "Wishes") .. "|r" } }
 end)
 P("crateTip", function()

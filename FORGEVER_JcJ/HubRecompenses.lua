@@ -38,10 +38,10 @@ end
 ---------------------------------------------------------------------------
 local VIEWS = {
   { "goal", "À réunir", "INV_Misc_Note_02", "Tout l'honneur et toutes les marques qu'il te faut pour ce que tu veux." },
-  { "armor", "Armures", "INV_Chest_Plate16", "Les armures JcJ, rang par rang." },
+  { "armor", "Armures", "INV_Chest_Plate16", "Les armures PvP, rang par rang." },
   { "arms", "Armes et boucliers", "INV_Sword_39", "Armes, boucliers et objets tenus en main, rang par rang." },
   { "seals", "Sceaux", "INV_Misc_Rune_07", "Un sceau transforme la pièce bleue du même emplacement en pièce épique." },
-  { "other", "Autres objets", "INV_Misc_Bag_10", "Montures, potions, tabards : relevés quand tu ouvres un vendeur JcJ." },
+  { "other", "Autres objets", "INV_Misc_Bag_10", "Montures, potions, tabards : relevés quand tu ouvres un vendeur PvP." },
 }
 local ARM = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_RANGED = true,
   INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
@@ -125,7 +125,7 @@ local function goalHead(w, other, done8, all8)
   if #due > 0 then title = table.concat(due, " + ")
   elseif #coins == 0 and unknown > 0 then title = FrEn("Prix pas encore relevés", "Prices not read yet")
   else title = FrEn("Tu as de quoi tout prendre", "You can afford it all") end
-  local line = unknown > 0 and FrEn("sans compter ", "not counting ") .. ns.N(unknown, FrEn("prix inconnu : ouvre le vendeur JcJ", "unknown price: open the PvP vendor"), FrEn("prix inconnus : ouvre le vendeur JcJ", "unknown prices: open the PvP vendor"))
+  local line = unknown > 0 and FrEn("sans compter ", "not counting ") .. ns.N(unknown, FrEn("prix inconnu : ouvre le vendeur PvP", "unknown price: open the PvP vendor"), FrEn("prix inconnus : ouvre le vendeur PvP", "unknown prices: open the PvP vendor"))
     or honor and not other and string.format(FrEn("Tu as %s sur %s", "You have %s out of %s"), ns.BigNum(honor.have), ns.BigNum(honor.need)) or ""
   local games = honor and honor.miss > 0 and per and math.ceil(honor.miss / per)
   -- Le rang qu'il te faut pour tout prendre (« ne pas oublier le rang nécessaire pour l'avoir »)
@@ -217,10 +217,10 @@ local function goalView(epic, order)
 end
 
 PAGE_FUNCS.pvpshop = function()
-  hub.pageTitle:SetText(FrEn("Récompenses JcJ", "PvP rewards"))
+  hub.pageTitle:SetText(FrEn("Récompenses PvP", "PvP rewards"))
   local V
   for _, l in ipairs(VIEWS) do if l[1] == LOOK.view then V = l end end
-  if V then hub.pageTitle:SetText(ns.Tr("Récompenses JcJ") .. " · " .. ns.Tr(V[2])) end
+  if V then hub.pageTitle:SetText(ns.Tr("Récompenses PvP") .. " · " .. ns.Tr(V[2])) end
   hub.pageSub:SetText((V and ns.Tr(V[4]) .. " " or "") .. FrEn("Tu as : ", "You have: ") .. ns.PvPPurse())
   clearToolbar()
   local function again() resetScroll(); ns:ShowHub("pvpshop") end
@@ -355,14 +355,14 @@ PAGE_FUNCS.pvpshop = function()
       end
     end
     if view == "other" and #rows == 0 and #got > 0 and not LOOK.mark then
-      list[#list + 1] = { key = "other:how", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10", title = FrEn("Ouvre un vendeur JcJ pour voir le reste", "Open a PvP vendor to see the rest"),
+      list[#list + 1] = { key = "other:how", noWish = true, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10", title = FrEn("Ouvre un vendeur PvP pour voir le reste", "Open a PvP vendor to see the rest"),
         sub = FrEn("Ses montures, potions et tabards seront listés ici, avec leur prix.", "Its mounts, potions and tabards will be listed here, with their price.") }
     end
     group(FrEn("Autres objets des vendeurs", "Other vendor items"), rows)
   end
-  group(FrEn("Prix pas encore relevé : ouvre le vendeur JcJ une fois", "Price not read yet: open the PvP vendor once"), unknown)
+  group(FrEn("Prix pas encore relevé : ouvre le vendeur PvP une fois", "Price not read yet: open the PvP vendor once"), unknown)
   group(FrEn("Déjà à toi", "Already yours"), got)
-  showRows(list, view == "other" and not LOOK.mark and FrEn("Ouvre une fois un vendeur JcJ : ses montures, potions et tabards seront listés ici.", "Open a PvP vendor once: its mounts, potions and tabards will be listed here.")
+  showRows(list, view == "other" and not LOOK.mark and FrEn("Ouvre une fois un vendeur PvP : ses montures, potions et tabards seront listés ici.", "Open a PvP vendor once: its mounts, potions and tabards will be listed here.")
     or FrEn("Aucune récompense avec ces choix.", "No reward matches these choices."))
 end
 

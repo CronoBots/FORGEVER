@@ -829,10 +829,10 @@ function ns:SourceText(d, noChance)
     local need = ns:PvPRankRequired(d)
     -- Armure épique : pièce bleue « Premier » améliorée avec le sceau de l'emplacement (annonce Blizzard)
     if need > 0 and (d.q or 0) >= 4 and d.cls == 4 and d.loc ~= "INVTYPE_CLOAK" and d.loc ~= "INVTYPE_NECK" then
-      return string.format("JcJ : pièce bleue + sceau (rang %d requis, tu es rang %d)", need, ns:PvPRank())
+      return string.format("PvP : pièce bleue + sceau (rang %d requis, tu es rang %d)", need, ns:PvPRank())
     end
-    if need > 0 then return string.format("JcJ : honneur, rang %d requis (tu es rang %d)", need, ns:PvPRank()) end
-    return "JcJ : honneur (aucun rang requis)"
+    if need > 0 then return string.format("PvP : honneur, rang %d requis (tu es rang %d)", need, ns:PvPRank()) end
+    return "PvP : honneur (aucun rang requis)"
   end
   return "Source inconnue"
 end
@@ -854,7 +854,7 @@ function ns:SourceBrief(d)
     return "Vendeur", zoneName(a)
   elseif t == "c" then return "Artisanat", PROF[tonumber(a) or 0]
   elseif t == "r" then return "Réputation", ns.FactionName(tonumber(a) or 0)
-  elseif t == "p" then return "JcJ", nil
+  elseif t == "p" then return "PvP", nil
   elseif t == "w" then return "Butin", nil end
   return nil
 end
@@ -1342,7 +1342,7 @@ function ns:BisReason(id, key)
   -- Liste de raid d'une seule source : son nom plutôt que « 1er choix d'une source sur 1 »
   local rs = self:BisMode() == "raid" and ns.BIS_RAID_SOURCES and ns.BIS_RAID_SOURCES[key]
   if rs and #rs == 1 then return RAID_WHY[rs[1]] or "liste de raid de Wowhead" end
-  if self:BisMode() == "pvp" and sources then return "liste JcJ de ForeverDB" end
+  if self:BisMode() == "pvp" and sources then return "liste PvP de ForeverDB" end
   return sources and why or "simulation WoWSims"
 end
 

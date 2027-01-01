@@ -91,7 +91,7 @@ check("six secondes de calme dehors : rangées", n() == 0 and armed() == 0, n() 
 KIND = "party"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1)
 check("en donjon, au calme : les icônes, cliquables", n() == 2 and armed() == 2, n() .. "/" .. armed())
 KIND = "raid"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1); check("en raid aussi", n() == 2)
-KIND = "pvp"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1); check("en JcJ aussi", n() == 2)
+KIND = "pvp"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1); check("en PvP aussi", n() == 2)
 KIND = "none"; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1); check("ressorti : plus rien", n() == 0)
 
 -- 4) Le nom rallumé : la carte avec son nom, dans le même cadre

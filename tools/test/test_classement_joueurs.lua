@@ -40,7 +40,7 @@ CLOCK = CLOCK + 1000; ns._WorldGroup(); RunTimers()
 local me = ns.GuildMe()
 local v, d
 for _, m in ipairs(SENT) do if m.ch == "PARTY" and m.t:find("1~V~" .. me .. "^HUNTER^", 1, true) then v = m.t elseif m.ch == "PARTY" and m.t:find("1~D~" .. me .. "^HUNTER^", 1, true) then d = m.t end end
-check("ton rang JcJ part au groupe", v and v:find("^1500.4^", 1, true) ~= nil, v)
+check("ton rang PvP part au groupe", v and v:find("^1500.4^", 1, true) ~= nil, v)
 check("tes records aussi", d and d:find("^1584.2400.e,209.900.e", 1, true) ~= nil, d)
 SENT = {}; CLOCK = CLOCK + 60; ns._WorldGroup(); RunTimers()
 check("pas deux fois de suite", #SENT == 0, #SENT)
@@ -53,7 +53,7 @@ check("records gardés, retransmis compris", get("Vif-Autre").runs["1584.e"] == 
 recv(D("Vif-Autre", "ROGUE", "1584.1700.e", now - 500), "Autre-Autre")
 check("un temps plus lent ne remplace pas le record", get("Vif-Autre").runs["1584.e"] == 1500)
 recv(V("Vif-Autre", "ROGUE", "9000.10"), "Vif-Autre"); recv(V("Vif-Autre", "ROGUE", "100.1", nil, now - 900), "Autre-Autre")
-check("JcJ : le plus récent gagne", get("Vif-Autre").pvp == "9000.10", get("Vif-Autre").pvp)
+check("PvP : le plus récent gagne", get("Vif-Autre").pvp == "9000.10", get("Vif-Autre").pvp)
 for _, x in ipairs({ { "temps impossible", D("Triche-Autre", "MAGE", "1584.60.e") }, { "donjon inconnu", D("Triche-Autre", "MAGE", "424242.900.e") },
   { "rang impossible", V("Triche-Autre", "MAGE", "10.15") }, { "date future", D("Triche-Autre", "MAGE", "1584.1500.e", now + 90000) },
   { "trop vieux", D("Triche-Autre", "MAGE", "1584.1500.e", now - 40 * 86400) }, { "texte faux", "1~D~~~" }, { "autre version", "2~D~Triche-Autre^MAGE^1^1" } }) do
@@ -90,14 +90,14 @@ local t = {}; for _, x in ipairs(brd.list) do t[#t + 1] = x.name:match("^[^%-]+"
 check("vitesse : tous les joueurs", table.concat(t, " ") == "Vif=1500 Lointain=1800 Drakotan=2400", table.concat(t, " "))
 check("vitesse de la guilde : sans eux", #ns:DungeonRanking("entry")[1].list == 1)
 local P = ns:GuildPvP(true)
-check("JcJ : tous les joueurs", P[1].name == "Vif-Autre" and P[1].world and P[2].me, P[1] and P[1].name)
+check("PvP : tous les joueurs", P[1].name == "Vif-Autre" and P[1].world and P[2].me, P[1] and P[1].name)
 ns:ShowHub("g:speed"); RunTimers()
 local hub = WFOHubFrame
 local got
 for _, r in ipairs(hub.rows) do if r._shown and clean(r.name._text) == "Profondeurs de Rochenoire" then got = clean(r.sub._text) .. " | " .. clean(r.right2._text) end end
 check("page : podium et ta place", got and got:find("1. Vif 25:00", 1, true) and got:find("3e / 3", 1, true) ~= nil, got)
 ns:ShowHub("g:pvp"); RunTimers()
-check("page JcJ affichée", hub.gpvp and hub.gpvp._shown and hub.gpvp.list.data[1].name == "Vif-Autre")
+check("page PvP affichée", hub.gpvp and hub.gpvp._shown and hub.gpvp.list.data[1].name == "Vif-Autre")
 -- (hors de la guilde : pas de fiche à ouvrir)
 local before = hub.gMember; hub.gpvp.list.rows[1]._scripts.OnClick(hub.gpvp.list.rows[1])
 check("un joueur hors guilde n'ouvre pas de fiche", hub.gMember == before)

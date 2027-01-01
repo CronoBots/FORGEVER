@@ -341,7 +341,7 @@ P("autoAccept", function()
   return { kind = "list", rows = {
     { icon = I .. "INV_Misc_Book_09", text = G(L("Un PNJ te propose une quête", "An NPC offers you a quest")) },
     { text = green(L("Elle est acceptée aussitôt", "It is accepted at once")) },
-    { text = soft(L("Grise, répétable ou JcJ : à toi de choisir", "Grey, repeatable or PvP: your call")) } },
+    { text = soft(L("Grise, répétable ou PvP : à toi de choisir", "Grey, repeatable or PvP: your call")) } },
     caption = L("Maj maintenu : tu lis et tu acceptes à la main.", "Hold Shift to read and accept yourself.") }
 end)
 -- ConfortBase.lua, QUEST_PROGRESS et QUEST_COMPLETE : rendue, sauf récompense à choisir, or à payer ou quête répétable

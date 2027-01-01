@@ -107,7 +107,7 @@ check("fiche gardée avec sa semaine", ns:GuildMembers()["Orizine-Hurlesang"].pv
 ns:ShowHub("g:pvp"); RunTimers()
 local hub = WFOHubFrame
 local f = hub.gpvp
-check("page ouverte, sous « JcJ », dans le menu", f and f._shown and clean(hub.pageTitle._text) == "Classement JcJ" and hub.navButtons["g:pvp"].bar:IsShown() and hub.subject[1] == "pvp")
+check("page ouverte, sous « PvP », dans le menu", f and f._shown and clean(hub.pageTitle._text) == "Classement PvP" and hub.navButtons["g:pvp"].bar:IsShown() and hub.subject[1] == "pvp")
 check("liste de la page cachée", not hub.scroll:IsShown())
 local s = f.stage.cells
 check("podium : Orizine, Akka, Thalya", s[1].x.name:find("Orizine") and s[2].x.name:find("Akka") and s[3].x.name:find("Thalya") and clean(s[1].p.name._text) == "Orizine")
@@ -309,4 +309,4 @@ do -- jamais moins de victoires dans la semaine que dans la session (21/12/2026 
   GetPVPLifetimeStats, GetPVPSessionStats = L, P; ns.db.pvpWeekHK = nil
 end
 if fails > 0 then error(fails .. " échec(s)") end
-print("OK classement JcJ de la guilde")
+print("OK classement PvP de la guilde")

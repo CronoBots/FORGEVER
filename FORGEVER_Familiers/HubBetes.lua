@@ -852,7 +852,7 @@ function VIEWS.best(list, q)
     local h, a = mults(b.f)
     return card(b, { key = "best:t:", color = GREEN, line = string.format(ns.FrEn("vie %s, armure %s", "health %s, armor %s"), pct(h), pct(a)) })
   end)
-  group(ns.FrEn("En JcJ, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
+  group(ns.FrEn("En PvP, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
     return card(b, { key = "best:f:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) })
   end)
   hub.pageSub:SetText(ns.FrEn("Que tu peux apprivoiser dès maintenant, la meilleure en premier. Sous les plus recherchées : une bête par famille.", "Beasts you can tame right now, the best first. Below the most wanted: one beast per family."))
@@ -1475,7 +1475,7 @@ function VIEWS.plan(list, q)
   for _, x in ipairs(ns.PET_FAMILIES) do fams[#fams + 1] = { x[1], T.word(x[1]) } end
   for i = 10, 60, 5 do lv[#lv + 1] = { i, tostring(i) } end
   ns._ToolChoice(1, "Famille", fams, fam, function(v) p.fam = v; resetScroll(); ns:ShowHub("pets") end)
-  ns._ToolChoice(2, "Pour", { { "dmg", ns.FrEn("Dégâts en groupe", "Group damage") }, { "solo", ns.FrEn("Seul, tenir l'ennemi", "Solo, hold the enemy") }, { "pvp", ns.FrEn("JcJ", "PvP") } }, goal,
+  ns._ToolChoice(2, "Pour", { { "dmg", ns.FrEn("Dégâts en groupe", "Group damage") }, { "solo", ns.FrEn("Seul, tenir l'ennemi", "Solo, hold the enemy") }, { "pvp", ns.FrEn("PvP", "PvP") } }, goal,
     function(v) p.goal = v; advise(); ns:ShowHub("pets") end).tip = "Refait le plan pour cet objectif"
   ns._ToolChoice(3, "Niveau", lv, p.level or false, function(v) p.level = v or nil; ns:ShowHub("pets") end)
   if own then

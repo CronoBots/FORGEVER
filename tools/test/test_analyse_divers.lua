@@ -15,7 +15,7 @@ check("261 : un ensemble de raid pour cinq classes, sans type d'armure imposé",
 check("Atours cadavériques (121) : bonus à 3, 4 et 5 pièces", bt(121) == "3,4,5", bt(121))
 check("Parure d'Ombretissage (520) : bonus de 2 à 6 pièces", bt(520) == "2,3,4,5,6", bt(520))
 for _, id in ipairs({ 2113, 2114, 2115 }) do check("palier 1 de Forever (" .. id .. ") : bonus de 2 à 5 pièces", bt(id) == "2,3,4,5", bt(id)) end
-check("522 : rangé avec les ensembles JcJ, rangs 7 à 10", byId[522] and byId[522].g == "pvp" and byId[522].sub:find("Rangs 7 à 10", 1, true) ~= nil)
+check("522 : rangé avec les ensembles PvP, rangs 7 à 10", byId[522] and byId[522].g == "pvp" and byId[522].sub:find("Rangs 7 à 10", 1, true) ~= nil)
 local badTier
 for _, s in ipairs(ns.SET_CATALOG) do
   for _, n in ipairs(s.bt or {}) do if n > #s.i then badTier = s.id .. " : bonus à " .. n .. " pour " .. #s.i .. " pièces" end end

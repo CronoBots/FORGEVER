@@ -49,10 +49,10 @@ local NAV = {
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
     { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02", views = {
-    { "pvp", "Mon JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+  { "pvp", "PvP", "Interface\\Icons\\INV_BannerPVP_02", views = {
+    { "pvp", "Mon PvP", "Interface\\Icons\\INV_BannerPVP_02" },
     { "pvpshop", "Récompenses", "Interface\\Icons\\INV_Misc_Coin_02", desc = "Ce qui s'achète avec ton honneur et tes marques" },
-    { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
+    { "g:pvp", "Classement PvP", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" } } },
   { "cquests", "Quêtes", "Interface\\Icons\\INV_Misc_Book_07", title = "Quêtes de classe" },
   { "rares", "Rares et coffres", "Interface\\Icons\\Ability_Hunter_MarkedForDeath" },
   { "skull", "Monstres à marquer", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" },
@@ -494,10 +494,10 @@ function HX.leftEntry(k)
 end
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
-  { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "JcJ" }, { "ah", "HV" },
+  { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "PvP" }, { "ah", "HV" },
 }
 local CATEGORY_NAMES = { dungeon = "Donjon", raid = "Raid", quest = "Quête", rep = "Réputation", craft = "Métier",
-  vendor = "Vendeur", pvp = "JcJ", world = "Monde extérieur", other = "Autre" }
+  vendor = "Vendeur", pvp = "PvP", world = "Monde extérieur", other = "Autre" }
 local QCOLOR = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
 -- Noms d'objets : bleu et violet du jeu éclaircis (contraste de 3,6 sur notre fond, 4,5 au moins pour se lire) ; les
 -- contours d'icône gardent les vraies couleurs
@@ -1773,7 +1773,7 @@ local function itemDetail(d)
   if db then info.tags[#info.tags + 1] = { CATEGORY_NAMES[categoryOf(db)] or "Autre", accent() } end
   if db and not ns:IsOpen(db) then info.tags[#info.tags + 1] = { "Bientôt", { 1, 0.55, 0.2 } } end
   if db and ns.PvPRankRequired and ns:PvPRankRequired(db) > ns:PvPRank() then
-    info.tags[#info.tags + 1] = { string.format("Rang JcJ %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
+    info.tags[#info.tags + 1] = { string.format("Rang PvP %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
   end
   if db and not wear then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
   if id and ns:HubWishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
@@ -2584,8 +2584,8 @@ end
 
 -- Explication d'un talent selon le build choisi : pris ou non, pour quel usage, et sa place dans l'arbre.
 -- Les « étiquettes » viennent du texte de chaque talent (JcJ, contrôle, survie, tank, soin, mana, confort, montée…).
-local ROLE_LABEL = { group = "les dégâts en groupe et en raid", heal = "les soins en groupe", tank = "le rôle de tank", level = "la montée de niveau", pvp = "le JcJ" }
-local ROLE_IN = { group = "en groupe et en raid", heal = "pour un soigneur", tank = "pour un tank", level = "en montée de niveau", pvp = "en JcJ" }
+local ROLE_LABEL = { group = "les dégâts en groupe et en raid", heal = "les soins en groupe", tank = "le rôle de tank", level = "la montée de niveau", pvp = "le PvP" }
+local ROLE_IN = { group = "en groupe et en raid", heal = "pour un soigneur", tank = "pour un tank", level = "en montée de niveau", pvp = "en PvP" }
 local function talentTags(why)
   local w = (why or ""):lower()
   local t = {}
@@ -2634,7 +2634,7 @@ function ns.TalentWhyContext(why, role, want, max, treePts, treeRank, isLast)
   end
   if (treePts or 0) == 0 then return "Pas pris : ce build ne met aucun point dans cet arbre." end
   local why2
-  if tags.pvp and role ~= "pvp" then why2 = "surtout utile en JcJ"
+  if tags.pvp and role ~= "pvp" then why2 = "surtout utile en PvP"
   elseif tags.tank and role ~= "tank" then why2 = "sert surtout au tank"
   elseif tags.heal and role ~= "heal" and not tags.dps then why2 = "sert surtout au soigneur"
   elseif tags.level and role ~= "level" then why2 = "utile surtout en montée de niveau"
@@ -6187,7 +6187,7 @@ function ns:OpenSpecMenu(anchor, specOnly)
   local entries, st = self:SpecChoices()
   -- Puis ce que tu prépares : avant raid, raid ou JcJ
   for i, c in ipairs(specOnly and {} or ns.GEAR_MODES) do
-    entries[#entries + 1] = { mode = c[1], label = c[1] == "pvp" and "JcJ, contre des joueurs" or c[1] == "raid" and "Raid, contre des monstres" or "Avant raid, contre des monstres",
+    entries[#entries + 1] = { mode = c[1], label = c[1] == "pvp" and "PvP, contre des joueurs" or c[1] == "raid" and "Raid, contre des monstres" or "Avant raid, contre des monstres",
       checked = self:BisMode() == c[1], gap = i == 1 }
   end
   for _, r in ipairs(m.rows) do r:Hide() end

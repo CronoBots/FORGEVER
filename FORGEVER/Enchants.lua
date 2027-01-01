@@ -715,9 +715,9 @@ function ns:EnchantTrust(e, slot, link)
   local pvpMode = self.BisMode and self:BisMode() == "pvp"
   local why
   if okP and pvp == e then
-    why = FrEn("guide JcJ de Skill Capped, relu le ", "Skill Capped PvP guide, checked on ") .. (ns.ShortDate and ns.ShortDate(ns.PVP_ENCHANTS_READ) or ns.PVP_ENCHANTS_READ)
+    why = FrEn("guide PvP de Skill Capped, relu le ", "Skill Capped PvP guide, checked on ") .. (ns.ShortDate and ns.ShortDate(ns.PVP_ENCHANTS_READ) or ns.PVP_ENCHANTS_READ)
   elseif pvpMode and ns.PVP_WEIGHTS and ns.PVP_WEIGHTS[self:GetProfileKey()] and ns.BIS_PVP_READ then
-    why = FrEn("calculé avec les poids JcJ de ForeverDB, relevés le ", "computed with ForeverDB's PvP weights, read on ") .. (ns.ShortDate and ns.ShortDate(ns.BIS_PVP_READ) or ns.BIS_PVP_READ)
+    why = FrEn("calculé avec les poids PvP de ForeverDB, relevés le ", "computed with ForeverDB's PvP weights, read on ") .. (ns.ShortDate and ns.ShortDate(ns.BIS_PVP_READ) or ns.BIS_PVP_READ)
   else
     why = FrEn("calculé avec les poids de stats de ta spé", "computed with your spec's stat weights")
   end
@@ -861,7 +861,7 @@ local function drawEnchWin()
       click = function(y) ns:SetEnchantWish(enchSlot, not y.wish and y.e.effect or nil); drawEnchWin() end,
       name = (x.wish and "|cffffd100" .. ns.FrEn("visé", "aimed") .. " · |r" or "") .. (x.cur and "|cff40ff40✓ |r" or "") .. ns:EnchantName(x.e) .. (st ~= "" and ("  |cffb0b0b0" .. st .. "|r") or ""),
       color = not x.ok and { 0.55, 0.55, 0.55 } or nil,
-      info = x.pvp and "JcJ" or x.score > 0.05 and string.format("+%.1f", x.score) or "—",
+      info = x.pvp and "PvP" or x.score > 0.05 and string.format("+%.1f", x.score) or "—",
       tip = tipOf(x, st) })
   end, ns.FrEn("Aucun enchantement pour cet emplacement.", "No enchantment for this slot."))
 end

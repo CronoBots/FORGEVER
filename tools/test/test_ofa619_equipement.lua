@@ -55,13 +55,13 @@ ns.ItemCounts = oldCounts
 -- Prix JcJ : lus chez le vendeur, montrés dans l'infobulle
 local pvpId
 for id in pairs(ns.ITEMS_NAME or {}) do local d = ns.DBItem(id); if d and (d.src or ""):sub(1, 1) == "p" then pvpId = id; break end end
-check("une pièce JcJ existe", pvpId ~= nil)
+check("une pièce PvP existe", pvpId ~= nil)
 GetMerchantNumItems = function() return 1 end
 GetMerchantItemLink = function() return "|cff0070dd|Hitem:" .. pvpId .. "::::::::60|h[x]|h|r" end
 GetMerchantItemCostInfo = function() return 2 end
 GetMerchantItemCostItem = function(_, j) if j == 1 then return nil, 7200, "|Hcurrency:1901|h[Honneur]|h", "Points d'honneur" end return nil, 20, "|Hitem:20558|h[Marque]|h", "Marque d'honneur" end
 FireEvent("MERCHANT_SHOW")
-check("prix JcJ : lu chez le vendeur", ns.db.pvpCosts[pvpId] == "7200 Points d'honneur + 20 Marque d'honneur", ns.db.pvpCosts[pvpId])
+check("prix PvP : lu chez le vendeur", ns.db.pvpCosts[pvpId] == "7200 Points d'honneur + 20 Marque d'honneur", ns.db.pvpCosts[pvpId])
 
 -- Ensembles : pièces choisies à la main, où elles sont, comparaison dans l'infobulle
 ns.db.gearSets = ns.db.gearSets or {}; ns.db.gearSets[ns.charKey] = ns.db.gearSets[ns.charKey] or {}

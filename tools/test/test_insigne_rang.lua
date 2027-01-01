@@ -94,7 +94,7 @@ do
   check("survol : l'infobulle du rang, avec le geste pour le déplacer", lines[1] and lines[1]:find("^Rang 12") ~= nil and lines[#lines]:find("glisser", 1, true) ~= nil, lines[1])
   ns:ShowHub("home"); RunTimers()
   bar:GetScript("OnClick")(bar, "LeftButton"); RunTimers()
-  check("clic : la page JcJ", WFOHubFrame.page == "pvp", WFOHubFrame.page)
+  check("clic : la page PvP", WFOHubFrame.page == "pvp", WFOHubFrame.page)
 end
 
 -- 7. Rang gagné : l'insigne suit ; réglage coupé : plus d'insigne ; jeu muet : pas d'insigne

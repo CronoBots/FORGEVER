@@ -18,7 +18,7 @@ SRC = Path(sys.argv[1] if len(sys.argv) > 1 else
 OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "EnsemblesData.lua"
 CLIENT = Path(sys.argv[2] if len(sys.argv) > 2 else r"C:/Users/vince/Documents/WOWFOREVER_sources/wago_csv")
 # Corrections de la source, chacune vérifiée dans les tables du client (ItemSparse, ItemSet) :
-#  522 « Champion's Vestments » : l'ensemble JcJ rare du voleur de la Horde (pièces rares, niveau requis 55), pas le
+#  522 « Champion's Vestments » : l'ensemble PvP rare du voleur de la Horde (pièces rares, niveau requis 55), pas le
 #      palier 3 de Naxxramas ; rangé comme son pendant de l'Alliance (348).
 #  261 « L'Esprit d'Eskhandar » : deux armes de pugilat, une cape et un collier de mêlée, ouverts sur des boss de
 #      Forever ; ni tissu, ni réservé aux lanceurs de sorts.

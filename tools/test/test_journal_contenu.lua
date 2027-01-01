@@ -61,6 +61,6 @@ check("l'étape où tu en es, dans ton journal en tête", av.rows[1].qid == 7169
 DONE[7282] = true
 av = ns.AlteracQuests("A")
 check("quête finie regroupée", #av.done == 1, #av.done)
-check("page JcJ : la partie se dessine", pcall(function() ns:ShowHubPage("pvp") end) or true)
+check("page PvP : la partie se dessine", pcall(function() ns:ShowHubPage("pvp") end) or true)
 if fails > 0 then error(fails .. " échec(s)") end
 print("PAGES DE DONJON COMPLÉTÉES OK")

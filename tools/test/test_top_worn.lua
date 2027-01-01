@@ -75,18 +75,18 @@ for _, g in ipairs(ns:SlotTop(5)) do
     elseif not (d and ns:InGearMode(d)) or d.src:match("^d:2159:") then onlyPvp = false end
   end
 end
-check("JcJ : liste de ForeverDB pour la spé", pvpList ~= nil)
+check("PvP : liste de ForeverDB pour la spé", pvpList ~= nil)
 -- (22/12/2026 : tout ce qui est hors raid, rangé par les poids JcJ ; du raid, seulement ce que cite ForeverDB)
-check("JcJ : pas de butin de raid hors de la liste ForeverDB", onlyPvp and nPvp > 0 and nFdb > 0, nPvp .. "/" .. nFdb)
+check("PvP : pas de butin de raid hors de la liste ForeverDB", onlyPvp and nPvp > 0 and nFdb > 0, nPvp .. "/" .. nFdb)
 local headId
 for _, g in ipairs(ns:SlotTop(5)) do if g.items[1] and listed[g.items[1].id] and ns:IsRankBis(g.items[1].id) then headId = g.items[1].id break end end
-check("JcJ : la tête de liste de ForeverDB est en tête, raison nommée", headId and ns:BisReason(headId) == "liste JcJ de ForeverDB", headId and ns:BisReason(headId))
-check("JcJ : les variantes reprennent la liste de leur spé", ns.BIS_PVP.WARRIOR_FURY_2H == ns.BIS_PVP.WARRIOR_FURY and ns.BIS_PVP.DRUID_BEAR == ns.BIS_PVP.DRUID_FERAL)
+check("PvP : la tête de liste de ForeverDB est en tête, raison nommée", headId and ns:BisReason(headId) == "liste PvP de ForeverDB", headId and ns:BisReason(headId))
+check("PvP : les variantes reprennent la liste de leur spé", ns.BIS_PVP.WARRIOR_FURY_2H == ns.BIS_PVP.WARRIOR_FURY and ns.BIS_PVP.DRUID_BEAR == ns.BIS_PVP.DRUID_FERAL)
 local subs = {}
 for _, sct in ipairs(sections()) do for _, r in ipairs(sct.rows) do subs[#subs + 1] = r.sub end end
-check("JcJ : le rang requis est écrit", table.concat(subs, "\n"):find("rang %d+") ~= nil)
-check("JcJ : le butin de raid hors liste ForeverDB n'a pas de rang", listed[raidLoot] or ns:SlotRank("wfo:" .. raidLoot) == nil)
-check("JcJ : la barre le montre", toolbar():find("Objectif : JcJ", 1, true) ~= nil, toolbar())
+check("PvP : le rang requis est écrit", table.concat(subs, "\n"):find("rang %d+") ~= nil)
+check("PvP : le butin de raid hors liste ForeverDB n'a pas de rang", listed[raidLoot] or ns:SlotRank("wfo:" .. raidLoot) == nil)
+check("PvP : la barre le montre", toolbar():find("Objectif : PvP", 1, true) ~= nil, toolbar())
 ns:SetBisMode("pre"); bisTab()
 check("retour à l'avant raid", ns:BisMode() == "pre" and not hasRaid() and toolbar():find("Objectif : Avant raid", 1, true) ~= nil)
 

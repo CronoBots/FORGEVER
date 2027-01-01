@@ -114,7 +114,7 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Sorts appris par quête, grimoires du démoniste, rangs qui remplacent les précédents, factions des maîtres
   (TrainerExtraData.lua) ; donneurs des quêtes de recette (RecipeQuestGiversData.lua)** : « What's Training? » v12
   (Fusionpit), version WoW Forever, licence MIT (texte ci-dessous). Règle de prix de Forever (10 % à Honoré, 10 % de plus
-  au grade 3 en JcJ) relevée par What's Training (Pricing.lua). Générés par tools/gen_trainer_extra.lua et
+  au grade 3 en PvP) relevée par What's Training (Pricing.lua). Générés par tools/gen_trainer_extra.lua et
   tools/gen_recipe_quest_givers.lua.
 - **Variantes des objets à enchantement aléatoire (VariantesData.lua)** : arbres de variantes, parts de budget et noms
   (« de la chouette »…) lus dans les tables du client WoW Forever sur [wago.tools](https://wago.tools) (ItemXBonusTree,
@@ -246,7 +246,7 @@ Copyright (c) 2026 Vincent (CronoBots).
   [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/dungeon-set-2-quests/) et de
   [Method](https://www.method.gg/wow-forever/dungeon-tier-sets-and-full-tier-dungeon-set-quest-chain-guide-in-wow-forever) ;
   textes écrits pour l'addon.
-- **Liste JcJ de la page Meilleur équipement (BisConsensus.lua, BIS_PVP)** : « Data from ForeverDB » — section « Gear at level 60 » des guides JcJ de foreverdb.net (relevée le 18/12/2026), publiée sous licence GNU GPL v3 (https://foreverdb.net/about). Les objets y sont rangés par les poids de stats JcJ propres à ForeverDB ; l'addon la reprend en attendant une source JcJ plus sûre. Ces poids (« PvP stat weights » de chaque guide, relevés le 22/12/2026 ; PVP_WEIGHTS) servent aussi aux scores quand le joueur choisit JcJ, convertis pour compter le toucher, le critique, la hâte et l'expertise par 1 %. ForeverDB n'est pas associé à ce projet.
+- **Liste PvP de la page Meilleur équipement (BisConsensus.lua, BIS_PVP)** : « Data from ForeverDB » — section « Gear at level 60 » des guides PvP de foreverdb.net (relevée le 18/12/2026), publiée sous licence GNU GPL v3 (https://foreverdb.net/about). Les objets y sont rangés par les poids de stats PvP propres à ForeverDB ; l'addon la reprend en attendant une source PvP plus sûre. Ces poids (« PvP stat weights » de chaque guide, relevés le 22/12/2026 ; PVP_WEIGHTS) servent aussi aux scores quand le joueur choisit PvP, convertis pour compter le toucher, le critique, la hâte et l'expertise par 1 %. ForeverDB n'est pas associé à ce projet.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos

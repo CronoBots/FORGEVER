@@ -167,7 +167,7 @@ glaras = reopen()
 MockFrame.GetPlayerActor = real2
 check("essai déjà fait avec cette version : ta silhouette tout de suite, sans portrait", otherOK(glaras) and glaras.actor.display == nil)
 -- Classement JcJ : même chose sur le podium
-check("podium JcJ : même façon de montrer", ns._GuildFigure.mode("Glaras-Hurlesang", { race = "Scourge", sex = 3, gear = "1001.0" }) == "other")
+check("podium PvP : même façon de montrer", ns._GuildFigure.mode("Glaras-Hurlesang", { race = "Scourge", sex = 3, gear = "1001.0" }) == "other")
 
 -- Connectés sans l'addon (« Zeolide ? », 11/12/2026) : une carte simple, après ceux qui ont l'addon ; hors ligne : rien
 table.insert(GUILD_ROSTER, { "Zeolide-Hurlesang", "Membre", 3, 46, "", "Orgrimmar", "", "", true, 0, "SHAMAN" })

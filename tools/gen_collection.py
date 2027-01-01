@@ -163,7 +163,7 @@ for g, rows in goloot.items():
 used_npc, used_inst = {}, set()
 inst_en = {int(r["ID"]): r["MapName_lang"] for r in rdcsv("Map.csv")}
 inst_fr = {int(r["ID"]): r["MapName_lang"] for r in rdcsv("Map.frFR.csv")}
-# (les salles des officiers JcJ : la table du client leur donne un nom technique)
+# (les salles des officiers PvP : la table du client leur donne un nom technique)
 inst_fr.update({449: "Hurlevent, salle des Champions", 450: "Orgrimmar, salle des Légendes"})
 inst_en.update({449: "Stormwind, Champion's Hall", 450: "Orgrimmar, Hall of Legends"})
 def npc_place(npc):

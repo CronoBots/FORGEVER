@@ -1,5 +1,5 @@
 """Le jeu fait tourner l'addon en Lua 5.1 : les tests, eux, tournent en Lua 5.4. Ce contrôle refuse dans FORGEVER/
-ce qui n'existe qu'à partir de Lua 5.2 (18/12/2026 : table.pack a cassé la page JcJ en jeu sans qu'aucun test le voie)."""
+ce qui n'existe qu'à partir de Lua 5.2 (18/12/2026 : table.pack a cassé la page PvP en jeu sans qu'aucun test le voie)."""
 import glob, re, sys
 BAD = [(r"\btable\.pack\b", "table.pack"), (r"\btable\.unpack\b", "table.unpack"), (r"\butf8\.", "utf8."),
        (r"\bgoto\s+\w", "goto"), (r"\bmath\.tointeger\b", "math.tointeger"), (r"\bstring\.pack\b", "string.pack"),

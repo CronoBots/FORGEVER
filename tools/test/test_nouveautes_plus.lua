@@ -96,9 +96,9 @@ check("Ouvrir : la fenêtre se ferme, le réglage de la flèche s'affiche", not 
 ns:ShowUpdateNotes({ N3910 })
 local pvp
 for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "g:pvp" then pvp = c end end
-check("carte du classement JcJ : bouton Ouvrir", pvp and pvp.openBtn.go ~= false)
+check("carte du classement PvP : bouton Ouvrir", pvp and pvp.openBtn.go ~= false)
 if pvp then pvp.openBtn._scripts.OnClick(pvp.openBtn); RunTimers() end
-check("Ouvrir : l'onglet JcJ de la guilde", WFOHubFrame.page == "guild" and WFOHubFrame.gtab == "pvp", tostring(WFOHubFrame.gtab))
+check("Ouvrir : l'onglet PvP de la guilde", WFOHubFrame.page == "guild" and WFOHubFrame.gtab == "pvp", tostring(WFOHubFrame.gtab))
 
 -- « Autres versions » : la liste des versions parues, et une ancienne se relit
 SlashCmdList.WFOPTIMIZER("notes")

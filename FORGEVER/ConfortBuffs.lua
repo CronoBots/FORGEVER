@@ -182,7 +182,7 @@ end
 --   c.buffWhere[clé] = 1 dans le monde + 2 en donjon + 4 en raid + 8 en JcJ (champs de bataille, arènes) ; absent : partout
 --   c.buffSpecs[clé] = 1, 2, 4 : les trois arbres de talents de la classe, dans l'ordre du jeu ; absent : toutes les spés
 -- Une case au moins reste cochée. Clés : celles de c.buffs (numéro du sort, « main » / « off », famille de consommable).
-local PLACES = { { 1, "Dans le monde" }, { 2, "En donjon" }, { 4, "En raid" }, { 8, "En JcJ" } }
+local PLACES = { { 1, "Dans le monde" }, { 2, "En donjon" }, { 4, "En raid" }, { 8, "En PvP" } }
 local PLACE_OF = { party = 2, scenario = 2, raid = 4, pvp = 8, arena = 8 }
 local ALL_PLACES, ALL_SPECS = 15, 7
 local TREE_BIT = { 1, 2, 4 }

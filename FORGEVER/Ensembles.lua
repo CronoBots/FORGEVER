@@ -753,7 +753,7 @@ function ns._GearSetMenu(anchor, what)
       for _, x in ipairs(sets) do if not x.set then entries[#entries + 1] = { "wear:" .. x.key, x.name } end end
     end
     entries[#entries + 1] = { header = ns.FrEn("Tes ensembles", "Your sets") }
-    entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble (raid, JcJ…)", "New set (raid, PvP…)") }
+    entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble (raid, PvP…)", "New set (raid, PvP…)") }
     for _, m in ipairs(SUB) do if m[5] or saved > 0 then entries[#entries + 1] = { "menu:" .. m[1], ns.FrEn(m[2], m[3]) .. "  |cff9a9a9a›|r" } end end
   else
     for _, m in ipairs(SUB) do if m[1] == what then entries[1] = { header = m[4] } end end

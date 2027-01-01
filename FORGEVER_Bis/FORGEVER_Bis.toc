@@ -2,7 +2,7 @@
 ## Title: FORGEVER : BiS
 ## Title-frFR: FORGEVER : BiS
 ## Notes: The guides' ranking behind the "BiS list" tab of the Gear page: before raids, with raid loot and in PvP.
-## Notes-frFR: Le classement des guides pour l'onglet « Liste BiS » de la page Équipement : avant raid, avec le raid et en JcJ.
+## Notes-frFR: Le classement des guides pour l'onglet « Liste BiS » de la page Équipement : avant raid, avec le raid et en PvP.
 ## Author: Drakotan Hurlesang
 ## Version: 3.15.1
 ## Dependencies: FORGEVER
