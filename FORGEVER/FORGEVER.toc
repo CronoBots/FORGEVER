@@ -146,6 +146,7 @@ FlecheMinicarte.lua
 Buts.lua
 ButsSortes.lua
 ButsEcran.lua
+ButsJournal.lua
 FlecheArrets.lua
 FlecheClic.lua
 FlecheCorps.lua

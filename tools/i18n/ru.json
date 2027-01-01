@@ -7895,5 +7895,9 @@
 "Elles s'affichent sous tes quêtes, avec la flèche.": "Они появятся под твоими заданиями, со стрелкой.",
 "Suivre ›": "Следить ›",
 "ton familier": "твой питомец",
-"En file :": "В очереди:"
+"En file :": "В очереди:",
+"Objectifs FORGEVER": "Цели FORGEVER",
+"%d donneurs de quêtes pour toi": "NPC с заданиями: %d",
+"Tes objectifs dans le journal des quêtes": "Твои цели в журнале заданий",
+"Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Раздел «Цели FORGEVER» под твоими заданиями в журнале: те же шаги и те же щелчки."
 }

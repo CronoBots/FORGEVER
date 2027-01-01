@@ -20,6 +20,7 @@ ns.Goals = G
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goals", label = "Tes objectifs suivis comme des quêtes", desc = "Sous les quêtes du jeu : les pièces que tu veux obtenir, avec leurs étapes. Un clic sur un objectif lance la flèche et le chemin.", def = true },
   { key = "goalsWish", parent = "goals", label = "Suivre ce que j'ajoute à ma liste de souhaits", desc = "Une pièce ajoutée à ta liste de souhaits devient un objectif à l'écran.", def = true },
+  { key = "goalsLog", parent = "goals", label = "Tes objectifs dans le journal des quêtes", desc = "Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.", def = true },
   { key = "goalsSound", parent = "goals", label = "Son quand un objectif est atteint", desc = "Le son d'une quête terminée, quand la pièce est à toi.", def = true },
 })
 
@@ -149,8 +150,10 @@ function BY.d(d, a, b, c, steps)
   local chance = num(p) and (" · " .. (fn("ChanceText", p) or (math.floor(p + 0.5) .. " %")) .. L(" de chance", " chance")) or ""
   if boss then
     steps[#steps + 1] = { text = string.format(token and L("Récupère le jeton sur %s", "Get the token from %s") or L("Tue %s", "Kill %s"), boss) .. chance }
+    if chance ~= "" then local s = steps[#steps]; s.short = s.text:gsub(L(" de chance", " chance") .. "$", "") end
   elseif name then
     steps[#steps + 1] = { text = string.format(L("Butin des monstres de %s", "Loot from the monsters of %s"), name) .. chance }
+    if chance ~= "" then local s = steps[#steps]; s.short = s.text:gsub(L(" de chance", " chance") .. "$", "") end
   else
     steps[#steps + 1] = { text = L("Butin de monstres", "Loot from monsters") }
   end

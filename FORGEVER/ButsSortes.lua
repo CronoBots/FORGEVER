@@ -170,7 +170,7 @@ function G.kinds.rep(g)
   n = num(n) or 0
   if type(list) == "table" and n > 0 then
     local at = nearestGiver(list)
-    o.steps[2] = { at = at, text = n > 1 and string.format(L("%d donneurs de quêtes ont quelque chose pour toi", "%d quest givers have something for you"), n)
+    o.steps[2] = { at = at, short = n > 1 and string.format(L("%d donneurs de quêtes pour toi", "%d quest givers for you"), n) or nil, text = n > 1 and string.format(L("%d donneurs de quêtes ont quelque chose pour toi", "%d quest givers have something for you"), n)
       or (at and at.label and string.format(L("%s a une quête pour toi", "%s has a quest for you"), at.label) or L("Un donneur de quêtes a quelque chose pour toi", "A quest giver has something for you")) }
   else
     o.steps[2] = { text = L("Aucune quête à prendre pour l'instant", "No quest to take for now") }

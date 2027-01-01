@@ -176,11 +176,13 @@ local function click(self, button)
   end
   G.go(g)
 end
-local function block(i)
-  local b = blocks[i]
+-- (pool, parent : le bloc à l'écran, ou la rubrique du journal des quêtes — ButsJournal.lua)
+local function block(i, pool, parent)
+  pool = pool or blocks
+  local b = pool[i]
   if b then return b end
   b = { lines = {} }
-  b.btn = CreateFrame("Button", nil, win)
+  b.btn = CreateFrame("Button", nil, parent or win)
   if b.btn.RegisterForClicks then b.btn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
   b.btn:SetScript("OnClick", click)
   b.btn:SetScript("OnEnter", function(self) self.over = true; if self.paint then self.paint() end; tip(self) end)
@@ -200,7 +202,7 @@ local function block(i)
   b.title = b.btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   font(b.title, "ObjectiveTrackerLineFont", "GameFontNormal")
   b.title:SetJustifyH("LEFT"); if b.title.SetWordWrap then b.title:SetWordWrap(true) end
-  blocks[i] = b
+  pool[i] = b
   return b
 end
 local function line(b, i)
@@ -209,17 +211,20 @@ local function line(b, i)
   l = b.btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   font(l, "ObjectiveTrackerLineFont", "GameFontHighlight")
   l:SetJustifyH("LEFT"); if l.SetWordWrap then l:SetWordWrap(true) end
+  if l.SetIndentedWordWrap then l:SetIndentedWordWrap(true) end -- (la suite d'une ligne trop longue, en retrait sous son texte)
   b.lines[i] = l
   return l
 end
 local function stepText(s)
-  local t = s.text or ""
+  -- (à l'écran « · 33 % » suffit et tient sur une ligne ; l'infobulle dit « 33 % de chance »)
+  local t = s.short or s.text or ""
   if s.need and not s.done then t = t .. L(" : ", ": ") .. (s.cur or 0) .. "/" .. s.need .. (s.count and (" " .. s.count) or "") end
   return (s.done and CHECK or "- ") .. t
 end
 
+function G.name() return L("Objectifs FORGEVER", "FORGEVER goals") end -- (la liste du jeu s'appelle déjà « Tous les objectifs »)
 -- Dessine un objectif à partir de y (négatif, depuis le haut du cadre) ; rend sa hauteur
-local function drawGoal(b, g, y, width)
+local function drawGoal(b, g, y, width, parent, x)
   local o = G.steps(g)
   local lead = G.guided() == g
   b.btn.goal = g
@@ -247,7 +252,7 @@ local function drawGoal(b, g, y, width)
   end
   for i = n + 1, #b.lines do b.lines[i]:Hide() end
   h = math.max(h, ICON + 6)
-  b.btn:ClearAllPoints(); b.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y); b.btn:SetSize(width, h)
+  b.btn:ClearAllPoints(); b.btn:SetPoint("TOPLEFT", parent or win, "TOPLEFT", x or 0, y); b.btn:SetSize(width, h)
   b.btn:Show()
   return h
 end
@@ -329,7 +334,7 @@ function redraw()
   win:Show()
   G.screenPlace(true)
   local width, room = at.width or 240, at.room or 600
-  head.text:SetText(L("Objectifs", "Goals"))
+  head.text:SetText(G.name())
   head.fold:SetText(folded() and "+" or "–")
   local y, n = -(HEAD_H + 4), 0
   if not folded() then
@@ -369,5 +374,6 @@ ns.ConfortWhen("goals", safe)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,
+  block = block, drawGoal = drawGoal,
   blocks = blocks, shown = function() return win and win:IsShown() and shownGoals or 0 end, click = click, tip = tip,
 }

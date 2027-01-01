@@ -93,7 +93,7 @@ ObjectiveTrackerFrame = T
 local b = S.blocks[1]
 check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
 check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Va à ") ~= nil and b.lines[2]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
-check("l'en-tête dit « Objectifs »", S.head().text:GetText() == "Objectifs")
+check("l'en-tête dit « Objectifs FORGEVER »", S.head().text:GetText() == "Objectifs FORGEVER")
 
 ---------------------------------------------------------------------------
 -- 3) Le guidage au clic
