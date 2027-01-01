@@ -27,7 +27,7 @@ local function game(name, ...) return ask(rawget(_G, name), ...) end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goalsHeritage", parent = "goals", label = "Suivre un défi d'héritage", desc = "Dans le guide d'évolution, « Suivre à l'écran » met un défi sous tes quêtes, avec ses étapes et la flèche vers la suivante.", def = true },
-  { key = "goalsZone", parent = "goalsHeritage", label = "Proposer d'explorer la zone où tu es", desc = "Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, pendant une minute. Sa croix : plus jamais pour cette zone.", def = true },
+  { key = "goalsZone", parent = "goalsHeritage", label = "Proposer d'explorer la zone où tu es", desc = "Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.", def = true },
   { key = "goalsZoneMap", parent = "goalsHeritage", label = "Bouton « Explorer » sur la carte", desc = "Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.", def = true },
 })
 
@@ -441,12 +441,16 @@ function ns.HerExplore(id, on)
   return true
 end
 
--- La proposition : une ligne sous tes quêtes, à l'arrivée dans une zone ; une fois par zone et par connexion
-local STAY, SHOW = 6, 60 -- secondes dans la zone avant de proposer ; puis durée de la ligne
+-- La proposition : une ligne sous tes quêtes, à l'arrivée dans une zone ; jusqu'à ta réponse
+-- (01/01/2027, « au Berceau-de-l'Hiver, ça ne m'a pas proposé d'explorer les manquantes » : elle attendait six secondes SANS
+-- combat, jamais atteintes quand on enchaîne les monstres, et s'effaçait au bout d'une minute. Elle paraît maintenant même
+-- en combat, et reste jusqu'à ta réponse ou ton départ.)
+local STAY = 4 -- secondes dans la zone avant de proposer
 local asked, offer, turn = {}, nil, 0
 local function refused() local c = ns.ConfortChar(); return type(c.exploreNo) == "table" and c.exploreNo or {} end
 local function never(id) local c = ns.ConfortChar(); if type(c.exploreNo) ~= "table" then c.exploreNo = {} end; c.exploreNo[id] = true end
-local function clearOffer() if offer then offer = nil; if G.redraw then G.redraw() end end end
+-- (partie sans réponse parce que tu changes de zone : reproposée à ton retour)
+local function clearOffer(away) if offer and away then asked[offer.map] = nil end if offer then offer = nil; if G.redraw then G.redraw() end end end
 -- Un défi plus large déjà suivi (« Exploration de Kalimdor ») mène déjà à cette zone
 local function covered(id)
   for _, g in ipairs(G.list()) do
@@ -457,12 +461,12 @@ local function covered(id)
   return false
 end
 local function yes(name, ...) return game(name, ...) == true end
-local function busy() return yes("InCombatLockdown") or yes("UnitOnTaxi", "player") or yes("UnitIsDeadOrGhost", "player") end
+local function busy() return yes("UnitOnTaxi", "player") or yes("UnitIsDeadOrGhost", "player") end
 local function propose()
   local map = myMap()
-  if offer and offer.map ~= map then clearOffer() end
+  if offer and offer.map ~= map then clearOffer(true) end
   if offer or not map or asked[map] or not ns.HerCanFollow() or not ns:ConfortOn("goalsZone") then return end
-  if yes("IsInInstance") or busy() then return end -- (repris à la fin du combat ou du vol)
+  if yes("IsInInstance") or busy() then return end -- (repris à la fin du vol, ou une fois revenu à la vie)
   local z = ns.HerZone(map)
   if not z or refused()[z.id] then return end
   -- (trop haut pour toi : pas d'invitation à t'y perdre)
@@ -474,12 +478,11 @@ local function propose()
   z.map = map
   offer = z
   if G.redraw then G.redraw() end
-  if C_Timer and C_Timer.After then C_Timer.After(SHOW, function() if offer == z then clearOffer() end end) end
 end
 local function arrive()
   turn = turn + 1
   local mine = turn
-  if offer and offer.map ~= myMap() then clearOffer() end
+  if offer and offer.map ~= myMap() then clearOffer(true) end
   if C_Timer and C_Timer.After then C_Timer.After(STAY, function() if mine == turn then propose() end end) end
 end
 -- Ce que le bloc à l'écran dessine (ButsEcran.lua) ; rien à proposer : nil
@@ -494,8 +497,9 @@ function G.offer()
     yes = function() offer = nil; never(z.id); ns.HerExplore(z.id, true); if G.redraw then G.redraw() end end,
     no = function() never(z.id); clearOffer() end }
 end
-ns.ConfortEvent("goalsZone", { "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_GAINED", "PLAYER_REGEN_ENABLED" }, function(event)
-  if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_CONTROL_GAINED" then local m = myMap(); if offer or not m or asked[m] then return end end
+ns.ConfortEvent("goalsZone", { "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_GAINED", "PLAYER_UNGHOST", "PLAYER_ALIVE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }, function(event)
+  -- (sorti d'une grotte ou d'un tunnel, la carte de la zone n'arrive qu'après : chaque lieu traversé redonne sa chance)
+  if event ~= "ZONE_CHANGED_NEW_AREA" and event ~= "PLAYER_ENTERING_WORLD" then local m = myMap(); if offer and offer.map == m or not m or asked[m] or not zoneDare(m) then return end end
   arrive()
 end)
 -- (un lieu découvert pendant que la ligne est là : son compte suit)

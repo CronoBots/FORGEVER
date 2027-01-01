@@ -48,6 +48,7 @@ local function refresh() G.refresh(); RunTimers() end
 local function texts(g) local t = {}; for _, s in ipairs(G.steps(g).steps) do t[#t + 1] = (s.done and "[x] " or "[ ] ") .. s.text .. (s.need and (" " .. s.cur .. "/" .. s.need) or "") end return table.concat(t, " | ") end
 local function goal(id) for _, g in ipairs(G.list()) do if g.id == id then return g end end end
 
+ns:SetConfort("goalsTidy", false) -- (retrait automatique : test_buts_lieu.lua)
 check("le réglage existe, avec ses deux précisions", ns.ConfortRow("goals") ~= nil and ns.ConfortRow("goalsWish").parent == "goals" and ns.ConfortRow("goalsSound").parent == "goals")
 check("allumé d'office (rien à l'écran tant que tu ne suis rien)", ns:ConfortOn("goals") and S.shown() == 0 and S.win() == nil)
 

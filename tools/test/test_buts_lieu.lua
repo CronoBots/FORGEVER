@@ -153,6 +153,27 @@ do
   check("toutes les sortes d'objectifs : un lieu ou rien, jamais une erreur", #odd == 0, odd[1])
 end
 
+-- 5 bis) Un objectif terminé s'en va tout seul
+do
+  local real, late = C_Timer.After, {}
+  C_Timer.After = function(s, f) if s >= 10 then late[#late + 1] = f else real(s, f) end end
+  local function later() local l = late; late = {}; for _, f in ipairs(l) do f() end; RunTimers() end
+  local done = false
+  G.kinds.essai = function() return { title = "Essai", done = done, steps = { { text = "Va", done = done } } } end
+  clear(); G.add("essai", 1); G.refresh()
+  check("pas fini : il reste", #late == 0 and #G.list() == 1)
+  done = true; G.refresh(); G.refresh()
+  check("fini : encore coché quelques secondes, un seul minuteur", #G.list() == 1 and G.list()[1].done and #late == 1, #late)
+  later(); check("puis retiré tout seul", #G.list() == 0)
+  done = false; G.add("essai", 2); G.refresh(); done = true; G.refresh(); done = false
+  later(); check("plus fini entre-temps (pièce vendue) : il reste", #G.list() == 1)
+  done = true; G.refresh(); G.reading = G.list()[1]; later(); check("sa page est ouverte : il attend", #G.list() == 1)
+  G.reading = nil; later(); check("… page fermée : retiré", #G.list() == 0)
+  ns:SetConfort("goalsTidy", false); done = false; G.add("essai", 3); G.refresh(); done = true; G.refresh(); later()
+  check("réglage coupé : il reste coché", #G.list() == 1 and G.list()[1].done); ns:SetConfort("goalsTidy", true)
+  clear(); G.kinds.essai = nil; C_Timer.After = real
+end
+
 -- 6) La flèche : ta vraie vitesse, monture comprise
 do
   local run = 7

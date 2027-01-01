@@ -120,6 +120,7 @@ check("métier loin du plafond : la compétence seulement", texts(62026):find("^
 
 -- Suivi sous les quêtes
 local G = ns.Goals
+ns:SetConfort("goalsTidy", false) -- (retrait automatique : test_buts_lieu.lua)
 check("réglage, sous « Tes objectifs »", ns.ConfortRow("goalsHeritage") ~= nil and ns.ConfortRow("goalsHeritage").parent == "goals" and ns.HerCanFollow())
 local said
 local notice = ns.Notice; ns.Notice = function(m) said = m end

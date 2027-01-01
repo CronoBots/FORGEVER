@@ -618,6 +618,22 @@ local function signature(l)
   return table.concat(t, "|")
 end
 G._signature = function() return lastSig end -- (tests)
+-- Un objectif atteint reste coché dix secondes, puis s'en va (01/01/2027, « retrait automatique quand objectif terminé »).
+-- Relu juste avant : ce qui n'est plus fait reste. Sa page ouverte : il attend qu'on la ferme.
+local DONE_STAY = 10
+local leaving = setmetatable({}, { __mode = "k" })
+local function leave(g)
+  if leaving[g] or not (ns:ConfortOn("goalsTidy") and C_Timer and C_Timer.After) then return end
+  leaving[g] = true
+  C_Timer.After(DONE_STAY, function()
+    leaving[g] = nil
+    if not g.done or find(g.kind, g.id) ~= g or not ns:ConfortOn("goalsTidy") then return end
+    if G.reading == g then leave(g) return end
+    G.forget()
+    if not G.steps(g).done then return end
+    G.drop(g)
+  end)
+end
 function G.refresh()
   pending = false
   local kept = lastSig
@@ -634,6 +650,7 @@ function G.refresh()
       if guided and guided.g == g then if was == g then ns.DropPin() end guided = nil end
       sound()
     elseif not o.done and g.done then g.done = nil end -- (pièce vendue ou détruite : l'objectif reprend)
+    if g.done then leave(g) end
   end
   -- L'objectif guidé a avancé d'une étape : la flèche suit, sans autre clic
   if was and guided and guided.g == was then

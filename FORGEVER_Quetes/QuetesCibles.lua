@@ -407,7 +407,10 @@ local function tip(b)
     for i = 2, math.min(#t.names, 6) do GameTooltip:AddLine("  " .. t.names[i], 1, 1, 1) end
   end
   local m = ns.TargetMark()
-  ns.TrAdd(GameTooltip, m > 0 and "Clic : le cibler et lui poser ton signe" or "Clic : le cibler", 0.3, 1, 0.3)
+  -- (en raid, le jeu réserve les signes au chef et à ses assistants : « plus de crâne avec le bouton », 01/01/2027)
+  local barred = m > 0 and ask(IsInRaid) == true and not (ask(UnitIsGroupLeader, "player") or ask(UnitIsGroupAssistant, "player"))
+  ns.TrAdd(GameTooltip, m > 0 and not barred and "Clic : le cibler et lui poser ton signe" or "Clic : le cibler", 0.3, 1, 0.3)
+  if barred then ns.TrAdd(GameTooltip, "En raid, seuls le chef et ses assistants posent un signe.", 0.7, 0.72, 0.78) end
   if t.at then ns.TrAdd(GameTooltip, "Clic droit : la flèche t'y mène", 0.3, 1, 0.3) end
   ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
   GameTooltip:Show()
@@ -468,7 +471,6 @@ local function build(i)
   pcall(b.model.SetScript, b.model, "OnModelLoaded", function(m) if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 1) end end)
   -- Par-dessus le visage : le signe qui sera posé
   b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel(b:GetFrameLevel() + 3)
-  b.mark = b.over:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(16, 16); b.mark:SetPoint("CENTER", b.face, "BOTTOMRIGHT", -3, 4)
   b.count = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.count:SetPoint("TOPRIGHT", -8, -4); b.count:SetJustifyH("RIGHT")
   b.name = b.over:CreateFontString(nil, "OVERLAY", "GameFontNormal"); b.name:SetPoint("TOPLEFT", b.face, "TOPRIGHT", 9, -1); b.name:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
   -- L'avancée : une barre sous le nom ; à sa droite, la distance (ou « en vue »)
@@ -568,9 +570,6 @@ local function paint(b, t)
   b:SetAttribute("macrotext1", macro(t.names))
   b.name:SetText(t.names[1])
   b.glow:SetShown(t.near ~= nil)
-  local m = ns.TargetMark()
-  b.mark:SetShown(m > 0)
-  if m > 0 then b.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m) end
   paintFace(b, t); paintCount(b); paintFar(b)
   fit(b.name, W - 8 - 8 - FACE - 9 - 14 - (num(ask(b.count.GetStringWidth, b.count)) or 30))
   b:Show()

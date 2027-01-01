@@ -43,9 +43,9 @@ local function run(who)
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   local G, T, S = ns.Goals, ns._HerZoneTest, ns._GoalsScreen
   for i = #G.list(), 1, -1 do table.remove(G.list(), i) end; G.changed()
-  -- (les minuteurs du jeu, tenus à la main : arrivée 6 s, ligne 60 s)
+  -- (les minuteurs du jeu, tenus à la main : arrivée 4 s)
   local late, after = {}, C_Timer.After
-  C_Timer.After = function(s, f) if s >= 5 then late[#late + 1] = { s, f } else after(s, f) end end
+  C_Timer.After = function(s, f) if s >= 4 then late[#late + 1] = { s, f } else after(s, f) end end
   local function wait(s) local l = late; late = {}; for _, x in ipairs(l) do if x[1] <= s then x[2]() else late[#late + 1] = x end end; RunTimers() end
   local function go(map) here = map; FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers() end
   local function row() local r = S.offer(); return r and r:IsShown() and S.win():IsShown() and r or nil end
@@ -61,9 +61,9 @@ local function run(who)
   A[728][5][3][3] = true; FireEvent("CRITERIA_EARNED", 728); RunTimers()
   check(camp .. "un lieu découvert : le compte suit", row() and row().title:GetText():find("3/", 1, true) ~= nil and row().text:GetText():find(tostring(n - 1), 1, true) ~= nil)
   wait(60)
-  check(camp .. "après une minute : elle s'en va, le bloc aussi", row() == nil and not S.win():IsShown())
-  go(1412); go(1411); wait(6)
-  check(camp .. "passage éclair par une autre zone : pas reproposée", row() == nil)
+  check(camp .. "après une minute : toujours là, tant que tu n'as pas répondu", row() ~= nil)
+  go(1412); check(camp .. "autre zone : elle part", row() == nil); go(1411); wait(6)
+  check(camp .. "revenu sans avoir répondu : reproposée", row() ~= nil)
 
   -- Refus
   go(1412); wait(6)
@@ -77,9 +77,9 @@ local function run(who)
 
   -- Combat, vol, instance, niveau
   T.reset(); fight = true; go(1413); wait(6)
-  check(camp .. "en combat : rien", row() == nil)
-  fight = false; FireEvent("PLAYER_REGEN_ENABLED"); wait(6)
-  check(camp .. "… proposée ensuite", row() ~= nil)
+  check(camp .. "monstre après monstre, toujours en combat : proposée quand même", row() ~= nil); fight = false
+  T.reset(); S.redraw(); here = 9999; go(9999); wait(6); check(camp .. "sous terre, carte inconnue : rien", row() == nil)
+  here = 1413; FireEvent("ZONE_CHANGED"); RunTimers(); wait(6); check(camp .. "sorti du tunnel, sans changement de zone annoncé : proposée", row() ~= nil)
   T.reset(); S.redraw(); taxi = true; go(1441); wait(6)
   check(camp .. "en vol : rien", row() == nil)
   taxi = false; FireEvent("PLAYER_CONTROL_GAINED"); wait(6)

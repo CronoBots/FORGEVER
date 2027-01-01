@@ -8356,5 +8356,12 @@
 "Dans le sac et à la banque : ce qu'un objectif suivi réclame rejoint « Quêtes » (un tubercule de navetille pour un arcanum, par exemple). Les tissus et minerais ordinaires restent dans l'artisanat.": "В сумке и банке: то, что нужно отслеживаемой цели, попадает в «Задания» (например, клубень для чародейского знака). Обычные ткани и руда остаются в ремесле.",
 "Zone, donjon ou raid au-dessus du titre": "Зона, подземелье или рейд над названием",
 "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.": "Прямо перед названием каждой цели: где она сейчас проходит. На экране, в журнале и на её странице.",
-"Rang actuel : %s": "Текущий ранг: %s"
+"Rang actuel : %s": "Текущий ранг: %s",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.": "В зоне, куда вы пришли, есть неоткрытые места: строка под заданиями предложит отслеживать их и останется, пока вы здесь. Крестик: больше никогда для этой зоны.",
+"Retirer seuls les objectifs terminés": "Убирать выполненные цели автоматически",
+"Un objectif atteint reste coché quelques secondes, puis s'en va de l'écran et du journal, comme une quête rendue.": "Выполненная цель несколько секунд остаётся отмеченной, затем исчезает с экрана и из журнала, как сданное задание.",
+"Icône en gris en attendant": "Серый значок во время ожидания",
+"Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Заклинание на восстановлении теряет цвета и возвращает их, как только готово.",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "На панелях команд: время до повторного использования заклинания, зелья или аксессуара, крупно на затемнённом значке. Красный — меньше 5 секунд, золотой — меньше минуты, светло-серый — больше. Заменяет вращающуюся тень.",
+"En raid, seuls le chef et ses assistants posent un signe.": "В рейде метки ставят только лидер и помощники."
 }

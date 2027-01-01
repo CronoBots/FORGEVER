@@ -8718,5 +8718,12 @@
 "Dans le sac et à la banque : ce qu'un objectif suivi réclame rejoint « Quêtes » (un tubercule de navetille pour un arcanum, par exemple). Les tissus et minerais ordinaires restent dans l'artisanat.": "In Tasche und Bank: Was ein verfolgtes Ziel braucht, kommt zu „Quests“ (etwa eine Peitscherwurzelknolle für ein Arkanum). Gewöhnliche Stoffe und Erze bleiben beim Handwerk.",
 "Zone, donjon ou raid au-dessus du titre": "Zone, Dungeon oder Schlachtzug über dem Titel",
 "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.": "Direkt vor dem Namen jedes Ziels: wo es gerade stattfindet. Auf dem Bildschirm, im Questlog und auf seiner Seite.",
-"Rang actuel : %s": "Aktueller Rang: %s"
+"Rang actuel : %s": "Aktueller Rang: %s",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.": "In der betretenen Zone fehlen dir Orte: Eine Zeile unter deinen Quests bietet an, sie zu verfolgen, und bleibt, solange du dort bist. Ihr Kreuz: nie wieder für diese Zone.",
+"Retirer seuls les objectifs terminés": "Erledigte Ziele automatisch entfernen",
+"Un objectif atteint reste coché quelques secondes, puis s'en va de l'écran et du journal, comme une quête rendue.": "Ein erreichtes Ziel bleibt einige Sekunden abgehakt und verschwindet dann vom Bildschirm und aus dem Questlog, wie eine abgegebene Quest.",
+"Icône en gris en attendant": "Symbol grau, solange er wartet",
+"Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Ein Zauber mit Abklingzeit verliert seine Farben und erhält sie zurück, sobald er bereit ist.",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "Auf deinen Aktionsleisten: die Zeit, bis Zauber, Trank oder Schmuckstück wieder bereit sind, groß auf dem abgedunkelten Symbol. Rot unter 5 Sekunden, golden unter einer Minute, darüber hellgrau. Ersetzt den dunklen Uhrzeiger.",
+"En raid, seuls le chef et ses assistants posent un signe.": "Im Schlachtzug setzen nur Anführer und Assistenten ein Zeichen."
 }

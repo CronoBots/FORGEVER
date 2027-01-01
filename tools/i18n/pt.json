@@ -8676,5 +8676,12 @@
 "Dans le sac et à la banque : ce qu'un objectif suivi réclame rejoint « Quêtes » (un tubercule de navetille pour un arcanum, par exemple). Les tissus et minerais ordinaires restent dans l'artisanat.": "Na bolsa e no banco: o que um objetivo seguido pede vai para “Missões” (um tubérculo para um arcano, por exemplo). Tecidos e minérios comuns ficam no artesanato.",
 "Zone, donjon ou raid au-dessus du titre": "Zona, masmorra ou raide acima do título",
 "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.": "Logo antes do nome de cada objetivo: onde ele se passa agora. Na tela, no registro e na página dele.",
-"Rang actuel : %s": "Posição atual: %s"
+"Rang actuel : %s": "Posição atual: %s",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.": "Faltam lugares na zona em que você chega: uma linha sob suas missões propõe segui-los e fica enquanto você estiver nela. O X: nunca mais para esta zona.",
+"Retirer seuls les objectifs terminés": "Remover sozinho os objetivos concluídos",
+"Un objectif atteint reste coché quelques secondes, puis s'en va de l'écran et du journal, comme une quête rendue.": "Um objetivo alcançado fica marcado por alguns segundos e depois sai da tela e do registro, como uma missão entregue.",
+"Icône en gris en attendant": "Ícone cinza enquanto espera",
+"Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Um feitiço em recarga perde as cores e as recupera assim que fica pronto.",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "Nas suas barras de ação: o tempo que falta para usar de novo um feitiço, uma poção ou um berloque, em números grandes sobre o ícone escurecido. Vermelho abaixo de 5 segundos, dourado abaixo de um minuto, cinza-claro acima. Substitui o véu preto que gira.",
+"En raid, seuls le chef et ses assistants posent un signe.": "Em raide, só o líder e os assistentes colocam marcas."
 }

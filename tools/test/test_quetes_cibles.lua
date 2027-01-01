@@ -80,7 +80,20 @@ do
   MockFrame.GetDisplayInfo = nil
 end
 -- Signe choisi
-ns:SetConfort("targetMark", 0); RunTimers(); check("aucun signe : la macro cible seulement", not b:GetAttribute("macrotext1"):find("~", 1, true) and not b.mark._shown)
+ns:SetConfort("targetMark", 0); RunTimers(); check("aucun signe : la macro cible seulement", not b:GetAttribute("macrotext1"):find("~", 1, true))
+check("pas de signe posé sur le visage 3D", rawget(b, "mark") == nil)
+do -- en raid, seuls le chef et ses assistants posent un signe : l'infobulle le dit
+  ns:SetConfort("targetMark", 8); RunTimers()
+  local said, add, chief, raid = {}, ns.TrAdd, false, true
+  local r, l, a = IsInRaid, UnitIsGroupLeader, UnitIsGroupAssistant
+  ns.TrAdd = function(_, t) said[#said + 1] = t end
+  IsInRaid = function() return raid end; UnitIsGroupLeader = function() return chief end; UnitIsGroupAssistant = function() return false end
+  local function hover() said = {}; b:GetScript("OnEnter")(b); return table.concat(said, "|") end
+  check("simple membre d'un raid : c'est dit", hover():find("seuls le chef", 1, true) and not hover():find("poser ton signe", 1, true), hover())
+  chief = true; check("chef du raid : le signe se pose", hover():find("poser ton signe", 1, true) and not hover():find("seuls le chef", 1, true))
+  chief, raid = false, false; check("hors raid : pareil", hover():find("poser ton signe", 1, true) ~= nil)
+  ns.TrAdd, IsInRaid, UnitIsGroupLeader, UnitIsGroupAssistant = add, r, l, a
+end
 ns:SetConfort("targetMark", 8); RunTimers()
 -- On vise déjà l'un d'eux : le suivant
 UNITS.target = "Guide Mort-bois"; b:GetScript("PreClick")(b, "LeftButton")

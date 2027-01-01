@@ -89,6 +89,7 @@ check("… et remonte quand elle rétrécit", rawget(win, "_pt")[5] == 510)
 ---------------------------------------------------------------------------
 -- 3) Les évènements du jeu
 ---------------------------------------------------------------------------
+ns:SetConfort("goalsTidy", false) -- (retrait automatique : test_buts_lieu.lua)
 SOUNDS = 0
 OWN[647] = 1
 FireEvent("BAG_UPDATE_DELAYED"); RunTimers()

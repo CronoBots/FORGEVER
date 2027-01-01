@@ -20,7 +20,7 @@ local function cooldown()
   return c
 end
 local function button(cd)
-  local b = { cooldown = cd, icon = { GetDrawLayer = function() return "BACKGROUND", 0 end }, IconMask = {} }
+  local b = { cooldown = cd, icon = { GetDrawLayer = function() return "BACKGROUND", 0 end, SetDesaturated = function(s, v) s.grey = v end }, IconMask = {} }
   function b:CreateTexture(_, layer, _, sub)
     local t = { layer = layer, sub = sub, SetColorTexture = function(s, _, _, _, a) s.dark = a end }
     function t:SetAllPoints(o) t.over = o end function t:AddMaskTexture(m) t.mask = m end
@@ -72,8 +72,11 @@ local function dark() ActionButton_UpdateCooldown(ActionButton1); local t = ns._
 check("sort prêt : pas assombri", not dark())
 INFO = { isActive = true, duration = 120, isOnGCD = false }; check("il attend : assombri", dark())
 local V = ns._CooldownNumbers.shade(CD)
-check("voile : sur l'icône, juste au-dessus, coins arrondis, aussi sombre que celui du jeu", V.over == ActionButton1.icon and V.layer == "BACKGROUND" and V.sub == 1 and V.mask == ActionButton1.IconMask and V.dark == 0.64)
-CD.scripts.OnCooldownDone(); check("recharge finie : l'icône se rallume", V.on == false)
+check("voile : sur l'icône, juste au-dessus, coins arrondis, aussi sombre que celui du jeu", V.over == ActionButton1.icon and V.layer == "BACKGROUND" and V.sub == 1 and V.mask == ActionButton1.IconMask and V.dark == 0.55)
+check("icône en gris tant qu'il attend", ActionButton1.icon.grey == true)
+ActionButton1.icon.grey = false; check("bouton redessiné par le jeu : de nouveau en gris", dark() and ActionButton1.icon.grey == true)
+CD.scripts.OnCooldownDone(); check("recharge finie : l'icône se rallume, en couleurs", V.on == false and ActionButton1.icon.grey == false)
+ns:SetConfort("cdNumbersGrey", false); RunTimers(); check("gris coupé : le voile seul", dark() and ActionButton1.icon.grey == false); ns:SetConfort("cdNumbersGrey", true); RunTimers()
 CD.IsShown = function() return true end; dark(); CD.scripts.OnHide(); check("barre entière cachée : le voile reste", V.on == true)
 CD.IsShown = function() return false end; CD.scripts.OnHide(); check("recharge cachée par le jeu : pareil", V.on == false)
 dark(); ClearActionButtonCooldowns(CD); check("case vidée : pareil", V.on == false)
@@ -86,7 +89,7 @@ CooldownFrame_Set(PET, 0, 10, 1); check("familier : assombri", ns._CooldownNumbe
 check("le temps d'attente commun ne clignote pas", CD.least == 2000, CD.least)
 local f = CD.formatter
 check("le jeu reçoit nos règles", f ~= nil)
-for _, w in ipairs({ { 3.2, "|cffff55444|r" }, { 8.1, "|cffffd24a9|r" }, { 42, "|cffffd24a42|r" }, { 59.4, "|cffffd24a60|r" }, { 95, "1:35" }, { 120, "2:00" }, { 119.3, "2:00" }, { 700, "12m" }, { 3600, "1h" }, { 5000, "2h" } }) do
+for _, w in ipairs({ { 3.2, "|cffff55444|r" }, { 8.1, "|cffffd24a9|r" }, { 42, "|cffffd24a42|r" }, { 59.4, "|cffffd24a60|r" }, { 95, "|cffc8ccd81:35|r" }, { 120, "|cffc8ccd82:00|r" }, { 119.3, "|cffc8ccd82:00|r" }, { 700, "|cffc8ccd812m|r" }, { 3600, "|cffc8ccd81h|r" }, { 5000, "|cffc8ccd82h|r" } }) do
   check(w[1] .. " s → " .. w[2], f and f:FormatNumber(w[1]) == w[2], f and f:FormatNumber(w[1]))
 end
 ns:SetConfort("cdNumbersVeil", true); RunTimers(); check("voile gardé si on le demande", CD.swipe == true and CD.hidden == false)

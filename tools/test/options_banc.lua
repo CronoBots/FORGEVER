@@ -50,7 +50,8 @@ end
 local function snap() local s, t, e = {}, {}, {}
   for f in pairs(ALL_FRAMES) do if f._shown and not f._parent or f._shown and f._parent == UIParent then s[f] = true end end
   for k, src in pairs(LIVE) do if not k.cancelled then t[src] = (t[src] or 0) + 1 end end
-  for f in pairs(EVENT_FRAMES) do for ev in pairs(f._events) do if not ev:find("AUCTION") and not ev:find("COMMODITY") then e[(f._born or "?") .. " " .. ev] = (e[(f._born or "?") .. " " .. ev] or 0) + 1 end end end
+  for f in pairs(EVENT_FRAMES) do for ev in pairs(f._events) do if not ev:find("AUCTION") and not ev:find("COMMODITY") and not ev:find("^ITEM_SEARCH_RESULTS") then -- (écoutés tant que l'hôtel des ventes est ouvert, ouvert ou non selon l'ordre des événements)
+      e[(f._born or "?") .. " " .. ev] = (e[(f._born or "?") .. " " .. ev] or 0) + 1 end end end
   return s, t, e end
 WHERE = "départ"; fire(); fire()
 PORTRAIT = function(f) return tostring(f._born):find("HubPerso.lua", 1, true) ~= nil end -- (le lecteur de portraits, invisible)

@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Décompte en chiffres sur les recharges (01/01/2027, demandé : « au lieu de la barre noire qui avance en horloge, un
 -- décompte professionnel, cela ne se voit pas bien » ; exemple : la potion de mana). Sur tes barres d'action, celles du
--- familier, des postures, et la barre de bijoux : le temps qui reste, en grand : rouge sous 5 secondes, doré sous une minute, blanc au-delà,
+-- familier, des postures, et la barre de bijoux : le temps qui reste, en grand : rouge sous 5 secondes, doré sous une minute, gris clair au-delà,
 -- sur l'icône assombrie (« décompte pas très pro » : police étroite, et rien ne disait que le sort attendait).
 -- C'est le jeu qui compte et qui écrit (Cooldown:SetCountdownFormatter, client 12.0.5) : rien à relire à chaque image, et
 -- les durées qu'il garde secrètes en combat s'affichent quand même. Le jeu sait montrer ses propres chiffres (Options ›
@@ -14,10 +14,11 @@ local SHORT = 2000 -- (ms : le temps d'attente commun à tous les sorts, 1,5 s, 
 local SIZES = { small = 14, normal = 18, large = 22 }
 
 ns.ConfortDefine("combat", "Barres d'action", {
-  { key = "cdNumbers", label = "Décompte sur les recharges", desc = "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Doré sous une minute, rouge sous 5 secondes. Il remplace le voile noir qui tourne.", def = true,
+  { key = "cdNumbers", label = "Décompte sur les recharges", desc = "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.", def = true,
     search = "recharge cooldown timer décompte chiffres horloge voile potion sort numbers countdown" },
   { key = "cdNumbersSize", parent = "cdNumbers", kind = "choice", label = "Taille du décompte", desc = "Les chiffres au milieu de l'icône.", def = "normal",
     options = { { "small", "Petite" }, { "normal", "Normale" }, { "large", "Grande" } } },
+  { key = "cdNumbersGrey", parent = "cdNumbers", label = "Icône en gris en attendant", desc = "Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.", def = true },
   { key = "cdNumbersVeil", parent = "cdNumbers", label = "Garder aussi le voile qui tourne", desc = "Le voile noir du jeu reste sous les chiffres.", def = false },
 })
 
@@ -28,11 +29,11 @@ local function do_(o, name, ...) if type(o[name]) == "function" then return (pca
 local function rules()
   local R = Enum and Enum.NumericRuleFormatRounding or {}
   local up, down = R.Up or 1, R.Down or 2
-  local function unit(from, div, text) return { threshold = from, format = text, components = { { div = div, step = 1, rounding = up } } } end
+  local function unit(from, div, text) return { threshold = from, format = "|cffc8ccd8" .. text .. "|r", components = { { div = div, step = 1, rounding = up } } } end
   return {
     { threshold = 0, step = 1, rounding = up, format = "|cffff5544%d|r" },
     { threshold = 5, step = 1, rounding = up, format = "|cffffd24a%d|r" },
-    { threshold = 60, step = 1, rounding = up, format = "%d:%02d", components = { { div = 60, step = 1, rounding = down }, { mod = 60 } } },
+    { threshold = 60, step = 1, rounding = up, format = "|cffc8ccd8%d:%02d|r", components = { { div = 60, step = 1, rounding = down }, { mod = 60 } } },
     unit(600, 60, ns.FrEn("%dm", "%dm")), unit(3600, 3600, ns.FrEn("%dh", "%dh")), unit(86400, 86400, ns.FrEn("%dj", "%dd")),
   }
 end
@@ -66,11 +67,22 @@ local ours = setmetatable({}, { __mode = "k" }) -- [cadre de recharge à nous] =
 -- L'icône assombrie tant que le sort attend. Le temps d'attente commun (1,5 s après chaque sort) ne l'allume pas : tes
 -- barres ne clignotent pas. Le voile est posé sur le BOUTON, juste au-dessus de l'icône : posé sur le cadre de recharge, le
 -- jeu ne le dessinait pas (mesuré sur les captures du joueur : icône à 100 % au lieu de 36 %). Il s'efface donc à la fin de
--- la recharge (OnCooldownDone, OnHide), pas tout seul. Même noirceur que le voile du jeu.
-local DARK = 0.64
+-- la recharge (OnCooldownDone, OnHide), pas tout seul. L'icône passe aussi en gris
+-- (« bien ressortir et voir quel sort est en attente ») : en couleurs, il est prêt. Un peu moins noir que le jeu : on
+-- reconnaît encore le sort sous le chiffre.
+local DARK = 0.55
+local greyed = setmetatable({}, { __mode = "k" }) -- [cadre de recharge] = icône mise en gris par nous
+local function grey(cd, want)
+  local b = kept[cd] and kept[cd].button
+  local icon = type(b) == "table" and type(b.icon) == "table" and b.icon or nil
+  if want and icon and ns:ConfortOn("cdNumbersGrey") then
+    do_(icon, "SetDesaturated", true); greyed[cd] = icon -- (redit à chaque fois : le jeu remet la couleur quand il redessine le bouton)
+  elseif greyed[cd] then do_(greyed[cd], "SetDesaturated", false); greyed[cd] = nil end
+end
 local shades = setmetatable({}, { __mode = "k" }) -- [cadre de recharge] = voile
 local function plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
 local function shade(cd, want)
+  grey(cd, want)
   local t = shades[cd]
   if not t then
     local b = kept[cd] and kept[cd].button
@@ -85,7 +97,7 @@ local function shade(cd, want)
     t:SetAllPoints(icon or cd); t:SetColorTexture(0, 0, 0, DARK)
     if type(b.IconMask) == "table" then do_(t, "AddMaskTexture", b.IconMask) end -- (les coins arrondis de l'icône)
     shades[cd] = t
-    local function off() t:Hide() end
+    local function off() t:Hide(); grey(cd, false) end
     do_(cd, "HookScript", "OnCooldownDone", off)
     -- (toute la barre cachée, Alt + Z ou véhicule : le sort attend encore, le voile reste)
     do_(cd, "HookScript", "OnHide", function() local up = ask(cd.IsShown, cd); if plain(up) and up == false then off() end end)
@@ -167,7 +179,7 @@ function ns.CooldownNumbers(cd)
   if ns:ConfortOn("cdNumbers") and type(CreateFont) == "function" then dressFont(); put(cd) end
 end
 
-ns.ConfortWhen({ "cdNumbers", "cdNumbersSize", "cdNumbersVeil" }, function()
+ns.ConfortWhen({ "cdNumbers", "cdNumbersSize", "cdNumbersVeil", "cdNumbersGrey" }, function()
   ns.ConfortCalm("cdNumbers", function()
     if ns:ConfortOn("cdNumbers") then all() else for cd, was in pairs(kept) do back(cd, was); kept[cd] = nil end end
   end)

@@ -8788,5 +8788,12 @@
 "Dans le sac et à la banque : ce qu'un objectif suivi réclame rejoint « Quêtes » (un tubercule de navetille pour un arcanum, par exemple). Les tissus et minerais ordinaires restent dans l'artisanat.": "En la bolsa y el banco: lo que pide un objetivo seguido va a «Misiones» (un tubérculo para un arcano, por ejemplo). Las telas y minerales corrientes siguen en artesanía.",
 "Zone, donjon ou raid au-dessus du titre": "Zona, mazmorra o banda sobre el título",
 "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.": "Justo antes del nombre de cada objetivo: dónde transcurre ahora. En pantalla, en el registro y en su página.",
-"Rang actuel : %s": "Rango actual: %s"
+"Rang actuel : %s": "Rango actual: %s",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.": "Te faltan lugares en la zona a la que llegas: una línea bajo tus misiones propone seguirlos y permanece mientras estés allí. Su cruz: nunca más para esta zona.",
+"Retirer seuls les objectifs terminés": "Quitar solos los objetivos terminados",
+"Un objectif atteint reste coché quelques secondes, puis s'en va de l'écran et du journal, comme une quête rendue.": "Un objetivo cumplido queda marcado unos segundos y luego sale de la pantalla y del registro, como una misión entregada.",
+"Icône en gris en attendant": "Icono en gris mientras espera",
+"Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Un hechizo en reutilización pierde sus colores y los recupera en cuanto está listo.",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "En tus barras de acción: el tiempo que falta para volver a usar un hechizo, una poción o un abalorio, en grande sobre el icono oscurecido. Rojo con menos de 5 segundos, dorado con menos de un minuto, gris claro por encima. Sustituye al velo negro que gira.",
+"En raid, seuls le chef et ses assistants posent un signe.": "En banda, solo el líder y sus ayudantes ponen marcas."
 }
