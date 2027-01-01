@@ -456,6 +456,10 @@ local function paintCategories(view)
 end
 
 -- Haut fait sur son parchemin (AchievementTemplate) : obtenu en couleur, sinon terni
+local function tracked(a)
+  local dare = ns.HerForAch and ns.HerForAch(a)
+  return dare and ns.HerFollowed(dare) or ns.AchIsTracked ~= nil and ns.AchIsTracked(a.id) or false
+end
 local function newAch()
   local own = P
   local b = CreateFrame("Button", nil, P.child, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -486,8 +490,14 @@ local function newAch()
   b.track:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD"); b.track:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
   b.trackText = fs(b, "GameFontNormalSmall"); b.trackText:SetPoint("RIGHT", b.track, "LEFT", 0, 1); b.trackText:SetText(FrEn("Suivre", "Track"))
   b.track:SetScript("OnClick", function(self)
-    if ns.AchTrack then ns.AchTrack(b.a.id, self:GetChecked() and true or false) end
-    self:SetChecked(ns.AchIsTracked and ns.AchIsTracked(b.a.id) or false)
+    local want = self:GetChecked() and true or false
+    -- (une exploration : ses lieux sous tes quêtes et la flèche, comme un défi d'héritage — FORGEVER_Heritage/Suivi.lua)
+    local dare = ns.HerForAch and ns.HerForAch(b.a)
+    if dare then
+      if not want and ns.AchIsTracked and ns.AchIsTracked(b.a.id) then ns.AchTrack(b.a.id, false) end
+      if want ~= ns.HerFollowed(dare) then ns.HerExplore(dare, want) end
+    elseif ns.AchTrack then ns.AchTrack(b.a.id, want) end
+    self:SetChecked(tracked(b.a))
   end)
   b.crit = {}
   b:SetScript("OnEnter", function(self) self.hl:Show() end)
@@ -551,9 +561,9 @@ local function fillAch(b, a, g, w)
   if done then b.date:SetText(dateText(when)); b.date:SetTextColor(1, 1, 1)
   elseif isSoon then b.date:SetText(FrEn("À venir sur Forever", "Coming to Forever")); b.date:SetTextColor(1, 0.6, 0.2)
   else b.date:SetText("") end
-  local canTrack = not done and not isSoon and ns.ConfortOn and ns:ConfortOn("achTrack") and ns.AchIsTracked ~= nil
+  local canTrack = not done and not isSoon and ns.ConfortOn and (ns:ConfortOn("achTrack") and ns.AchIsTracked ~= nil or ns.HerForAch and ns.HerForAch(a) ~= nil)
   b.track:SetShown(canTrack and true or false); b.trackText:SetShown(canTrack and true or false)
-  if canTrack then b.track:SetChecked(ns.AchIsTracked(a.id)) end
+  if canTrack then b.track:SetChecked(tracked(a)) end
   -- Déplié : ce qu'il demande (coché quand c'est fait) ou sa barre d'avancement
   local list, meta = ns.AchCriteria(a)
   local cur, goal = nil, nil

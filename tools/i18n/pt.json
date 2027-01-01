@@ -8644,5 +8644,17 @@
 "Cette bête t'intéresse. Rejoins l'endroit où elle apparaît, puis apprivoise-la.": "Você quer esta fera. Vá ao lugar onde ela aparece e dome-a.",
 "point d'héritage": "ponto de legado",
 "points d'héritage": "pontos de legado",
-"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Uma seção “FORGEVER” abaixo das suas missões. Um clique abre a página do objetivo: explicação, etapas, recompensa. Uma caixa o acompanha na tela ou não."
+"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Uma seção “FORGEVER” abaixo das suas missões. Um clique abre a página do objetivo: explicação, etapas, recompensa. Uma caixa o acompanha na tela ou não.",
+"À découvrir :": "A descobrir:",
+"Clic : suivre ces lieux, la flèche passe de l'un à l'autre": "Clique: acompanhar estes lugares, a seta vai de um a outro",
+"Plus proposé pour cette zone. Le bouton « Explorer » de la carte reste là.": "Não será mais sugerido para esta zona. O botão “Explorar” do mapa continua lá.",
+"Clic : ne plus suivre": "Clique: parar de acompanhar",
+"Proposer d'explorer la zone où tu es": "Sugerir explorar a zona onde você está",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, pendant une minute. Sa croix : plus jamais pour cette zone.": "Faltam lugares na zona em que você chega: uma linha abaixo das suas missões sugere acompanhá-los, por um minuto. O X dela: nunca mais para esta zona.",
+"Bouton « Explorer » sur la carte": "Botão “Explorar” no mapa",
+"Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.": "No mapa-múndi, ao lado dos botões FORGEVER: os lugares que faltam na zona mostrada e um clique para acompanhá-los.",
+"1 lieu à découvrir ici": "1 lugar a descobrir aqui",
+"%d lieux à découvrir ici": "%d lugares a descobrir aqui",
+"Clic : le suivre": "Clique: acompanhar",
+"Clic : les suivre": "Clique: acompanhar"
 }

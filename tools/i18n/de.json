@@ -8686,5 +8686,17 @@
 "Cette bête t'intéresse. Rejoins l'endroit où elle apparaît, puis apprivoise-la.": "Dieses Tier möchtest du haben. Geh dorthin, wo es erscheint, und zähme es.",
 "point d'héritage": "Vermächtnispunkt",
 "points d'héritage": "Vermächtnispunkte",
-"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Ein Bereich „FORGEVER“ unter deinen Quests. Ein Klick öffnet die Seite des Ziels: Erklärung, Schritte, Belohnung. Ein Kästchen verfolgt es auf dem Bildschirm oder nicht."
+"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Ein Bereich „FORGEVER“ unter deinen Quests. Ein Klick öffnet die Seite des Ziels: Erklärung, Schritte, Belohnung. Ein Kästchen verfolgt es auf dem Bildschirm oder nicht.",
+"À découvrir :": "Zu entdecken:",
+"Clic : suivre ces lieux, la flèche passe de l'un à l'autre": "Klick: diese Orte verfolgen, der Pfeil führt von einem zum nächsten",
+"Plus proposé pour cette zone. Le bouton « Explorer » de la carte reste là.": "Für diese Zone nicht mehr vorgeschlagen. Der Knopf „Erkunden“ auf der Karte bleibt.",
+"Clic : ne plus suivre": "Klick: nicht mehr verfolgen",
+"Proposer d'explorer la zone où tu es": "Vorschlagen, deine Zone zu erkunden",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, pendant une minute. Sa croix : plus jamais pour cette zone.": "Dir fehlen Orte in der Zone, die du betrittst: Eine Zeile unter deinen Quests bietet eine Minute lang an, sie zu verfolgen. Ihr Kreuz: nie wieder für diese Zone.",
+"Bouton « Explorer » sur la carte": "Knopf „Erkunden“ auf der Karte",
+"Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.": "Auf der Weltkarte, neben den FORGEVER-Knöpfen: die Orte, die dir in der gezeigten Zone fehlen, und ein Klick, um sie zu verfolgen.",
+"1 lieu à découvrir ici": "1 Ort hier zu entdecken",
+"%d lieux à découvrir ici": "%d Orte hier zu entdecken",
+"Clic : le suivre": "Klick: verfolgen",
+"Clic : les suivre": "Klick: verfolgen"
 }

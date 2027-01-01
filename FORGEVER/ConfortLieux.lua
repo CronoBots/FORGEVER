@@ -698,7 +698,7 @@ local function placeButton()
     local near = {}
     for _, parent in ipairs({ WorldMapFrame, box }) do
       for _, f in ipairs({ parent:GetChildren() }) do
-        if f ~= button and f ~= ns._GatherButton and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
+        if f ~= button and f ~= ns._GatherButton and f ~= ns._ExploreButton and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
           local l, t, w, h = f:GetLeft(), f:GetTop(), f:GetWidth(), f:GetHeight()
           if ns.isNum(l) and ns.isNum(t) and ns.isNum(w) and ns.isNum(h) and h > 8 and h <= 44 and w <= 260 and l - left > -20 and l - left < 36 and top - t > -20 then
             near[#near + 1] = { top - t, h }

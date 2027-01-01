@@ -8324,5 +8324,17 @@
 "Cette bête t'intéresse. Rejoins l'endroit où elle apparaît, puis apprivoise-la.": "Тебе нужен этот зверь. Иди туда, где он появляется, и приручи его.",
 "point d'héritage": "очко наследия",
 "points d'héritage": "очков наследия",
-"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Раздел «FORGEVER» под твоими заданиями. Щелчок открывает страницу цели: описание, шаги, награда. Флажок включает слежение на экране."
+"Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.": "Раздел «FORGEVER» под твоими заданиями. Щелчок открывает страницу цели: описание, шаги, награда. Флажок включает слежение на экране.",
+"À découvrir :": "Осталось открыть:",
+"Clic : suivre ces lieux, la flèche passe de l'un à l'autre": "Щелчок: следить за этими местами, стрелка ведёт от одного к другому",
+"Plus proposé pour cette zone. Le bouton « Explorer » de la carte reste là.": "Для этой зоны больше не предлагается. Кнопка «Исследовать» на карте остаётся.",
+"Clic : ne plus suivre": "Щелчок: не следить",
+"Proposer d'explorer la zone où tu es": "Предлагать исследовать зону, где ты находишься",
+"Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, pendant une minute. Sa croix : plus jamais pour cette zone.": "В зоне, куда ты прибыл, есть неоткрытые места: строка под заданиями минуту предлагает следить за ними. Крестик: больше никогда для этой зоны.",
+"Bouton « Explorer » sur la carte": "Кнопка «Исследовать» на карте",
+"Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.": "На карте мира, рядом с кнопками FORGEVER: неоткрытые места показанной зоны и один щелчок, чтобы следить за ними.",
+"1 lieu à découvrir ici": "Здесь осталось открыть 1 место",
+"%d lieux à découvrir ici": "Здесь осталось открыть мест: %d",
+"Clic : le suivre": "Щелчок: следить",
+"Clic : les suivre": "Щелчок: следить"
 }

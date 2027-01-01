@@ -27,6 +27,8 @@ local function game(name, ...) return ask(rawget(_G, name), ...) end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goalsHeritage", parent = "goals", label = "Suivre un défi d'héritage", desc = "Dans le guide d'évolution, « Suivre à l'écran » met un défi sous tes quêtes, avec ses étapes et la flèche vers la suivante.", def = true },
+  { key = "goalsZone", parent = "goalsHeritage", label = "Proposer d'explorer la zone où tu es", desc = "Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, pendant une minute. Sa croix : plus jamais pour cette zone.", def = true },
+  { key = "goalsZoneMap", parent = "goalsHeritage", label = "Bouton « Explorer » sur la carte", desc = "Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.", def = true },
 })
 
 ---------------------------------------------------------------------------
@@ -394,6 +396,207 @@ function ns.HerToggle(id)
   return G.follow("her", id)
 end
 ns._HerForget = function() aim = {} end -- (tests)
+
+---------------------------------------------------------------------------
+-- Explorer une zone (01/01/2027 : « pour les découvertes de zone, existe-t-il un guidage aussi ? », puis « oui, et
+-- proposer pour la zone en cours ») : la case des Hauts faits, le bouton de la carte et la proposition de la zone où tu
+-- es suivent tous le même défi d'exploration, par le chemin des autres objectifs.
+---------------------------------------------------------------------------
+local byMap
+local function zoneDare(map)
+  if not byMap then
+    byMap = {}
+    for id, raw in pairs(ns.HER_PLACES or {}) do byMap[tonumber(raw:match("^(%d+)")) or 0] = id end
+  end
+  return num(map) and byMap[map] or nil
+end
+-- Ce qu'il reste à découvrir : { id, name, icon, done, all, left = noms } ; nil si tout est fait ou hors de nos zones
+function ns.HerZone(map)
+  local id = zoneDare(map)
+  local a = id and info(id)
+  if not a or a.done then return nil end
+  local crit, done = criteria(id)
+  if #crit == 0 or done >= #crit then return nil end
+  local left = {}
+  for _, c in ipairs(crit) do if not c.ok and c.name then left[#left + 1] = c.name end end
+  return { id = id, name = a.name, icon = a.icon, done = done, all = #crit, left = left }
+end
+-- Un haut fait d'exploration de la collection d'origine : le défi du jeu qui lui répond (zone, ou continent entier)
+local LAND = { [42] = 62353, [43] = 62355 }
+function ns.HerForAch(a)
+  if not ns.HerCanFollow() or type(a) ~= "table" then return nil end
+  local id = LAND[a.id] or a.g
+  if not id or not (LAND[a.id] or places(id)) then return nil end
+  local i = info(id)
+  return i and not i.done and id or nil
+end
+local function hasPin() return C_Map and C_Map.HasUserWaypoint and ask(C_Map.HasUserWaypoint) == true or false end
+local function myMap() return num(ask(C_Map and C_Map.GetBestMapForUnit, "player")) end
+-- Suivre une zone d'un clic ; la flèche part aussi si tu y es déjà et qu'elle ne te mène nulle part d'autre
+function ns.HerExplore(id, on)
+  local g = G.get("her", id)
+  if not on then if g then G.trackSay(g, false) end return false end
+  if not G.has("her", id) then aim[id] = nil; if not G.follow("her", id) then return false end end
+  g = G.get("her", id)
+  local p = places(id)
+  if g and p and p.map == myMap() and not hasPin() then G.go(g) end
+  return true
+end
+
+-- La proposition : une ligne sous tes quêtes, à l'arrivée dans une zone ; une fois par zone et par connexion
+local STAY, SHOW = 6, 60 -- secondes dans la zone avant de proposer ; puis durée de la ligne
+local asked, offer, turn = {}, nil, 0
+local function refused() local c = ns.ConfortChar(); return type(c.exploreNo) == "table" and c.exploreNo or {} end
+local function never(id) local c = ns.ConfortChar(); if type(c.exploreNo) ~= "table" then c.exploreNo = {} end; c.exploreNo[id] = true end
+local function clearOffer() if offer then offer = nil; if G.redraw then G.redraw() end end end
+-- Un défi plus large déjà suivi (« Exploration de Kalimdor ») mène déjà à cette zone
+local function covered(id)
+  for _, g in ipairs(G.list()) do
+    if g.kind == "her" and not G.isOff(g) and not g.done and not places(g.id) then
+      for _, z in ipairs(leaves((criteria(g.id)), {}, 0)) do if z.a.id == id then return true end end
+    end
+  end
+  return false
+end
+local function yes(name, ...) return game(name, ...) == true end
+local function busy() return yes("InCombatLockdown") or yes("UnitOnTaxi", "player") or yes("UnitIsDeadOrGhost", "player") end
+local function propose()
+  local map = myMap()
+  if offer and offer.map ~= map then clearOffer() end
+  if offer or not map or asked[map] or not ns.HerCanFollow() or not ns:ConfortOn("goalsZone") then return end
+  if yes("IsInInstance") or busy() then return end -- (repris à la fin du combat ou du vol)
+  local z = ns.HerZone(map)
+  if not z or refused()[z.id] then return end
+  -- (trop haut pour toi : pas d'invitation à t'y perdre)
+  local lo = zoneLevels(map)
+  if lo and lo > level() + 3 then return end
+  if G.get("her", z.id) then never(z.id) return end -- (déjà choisi une fois : à toi de voir ensuite)
+  if covered(z.id) or G.room() <= 0 then return end
+  asked[map] = true
+  z.map = map
+  offer = z
+  if G.redraw then G.redraw() end
+  if C_Timer and C_Timer.After then C_Timer.After(SHOW, function() if offer == z then clearOffer() end end) end
+end
+local function arrive()
+  turn = turn + 1
+  local mine = turn
+  if offer and offer.map ~= myMap() then clearOffer() end
+  if C_Timer and C_Timer.After then C_Timer.After(STAY, function() if mine == turn then propose() end end) end
+end
+-- Ce que le bloc à l'écran dessine (ButsEcran.lua) ; rien à proposer : nil
+function G.offer()
+  if not offer then return nil end
+  if not (ns.HerCanFollow() and ns:ConfortOn("goalsZone")) or G.has("her", offer.id) then offer = nil return nil end
+  local z = offer
+  local n = #z.left
+  return { icon = z.icon, title = z.name .. " · " .. z.done .. "/" .. z.all,
+    text = n == 1 and L("1 lieu à découvrir ici", "1 place to discover here") .. "\n" .. L("Clic : le suivre", "Click: track it") or string.format(L("%d lieux à découvrir ici", "%d places to discover here"), n) .. "\n" .. L("Clic : les suivre", "Click: track them"),
+    left = z.left,
+    yes = function() offer = nil; never(z.id); ns.HerExplore(z.id, true); if G.redraw then G.redraw() end end,
+    no = function() never(z.id); clearOffer() end }
+end
+ns.ConfortEvent("goalsZone", { "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_GAINED", "PLAYER_REGEN_ENABLED" }, function(event)
+  if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_CONTROL_GAINED" then local m = myMap(); if offer or not m or asked[m] then return end end
+  arrive()
+end)
+-- (un lieu découvert pendant que la ligne est là : son compte suit)
+ns.ConfortEvent("goalsZone", { "CRITERIA_EARNED", "ACHIEVEMENT_EARNED", "MAP_EXPLORATION_UPDATED" }, function()
+  if not offer then return end
+  local z = ns.HerZone(offer.map)
+  if not z then clearOffer() return end
+  offer.done, offer.left = z.done, z.left
+  if G.redraw then G.redraw() end
+end)
+ns.ConfortWhen({ "goals", "goalsHeritage", "goalsZone" }, function() if ns.HerCanFollow() and ns:ConfortOn("goalsZone") then arrive() else clearOffer() end end)
+
+-- Le bouton de la carte : la zone affichée (sur la carte d'un seul tenant, celle au centre de la vue)
+local button
+local function shownMap()
+  local B = ns.MapBridge
+  if B and B.on() then return B.viewMap() end
+  return num(ask(WorldMapFrame.GetMapID, WorldMapFrame))
+end
+local function mapOn() return ns.HerCanFollow() and ns:ConfortOn("goalsZoneMap") end
+local function mapTip(self)
+  local z = self.zone
+  if not z then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText(z.name .. " · " .. z.done .. "/" .. z.all, 1, 0.82, 0)
+  GameTooltip:AddLine(L("À découvrir :", "To discover:"), 0.8, 0.8, 0.85)
+  for i, n in ipairs(z.left) do if i <= 10 then GameTooltip:AddLine("- " .. n, 1, 1, 1) end end
+  if #z.left > 10 then GameTooltip:AddLine(string.format(L("et %d de plus", "and %d more"), #z.left - 10), 0.6, 0.6, 0.6) end
+  GameTooltip:AddLine(G.has("her", z.id) and L("Clic : ne plus suivre", "Click: stop tracking") or L("Clic : suivre ces lieux, la flèche passe de l'un à l'autre", "Click: track these places, the arrow goes from one to the next"), 0.6, 0.6, 0.6, true)
+  GameTooltip:Show()
+end
+local function placeButton()
+  button:ClearAllPoints()
+  for _, b in ipairs({ ns._GatherButton or false, ns._MapButton or false }) do
+    if b and b:IsShown() then button:SetPoint("LEFT", b, "RIGHT", 6, 0) return end
+  end
+  button:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer, "TOPLEFT", 8, -8)
+end
+local function drawButton()
+  if not (WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame:IsShown()) then return end
+  local z = mapOn() and ns.HerZone(shownMap()) or nil
+  if not z then if button then button:Hide(); button.zone = false end return end
+  if not button then
+    local DOT = "Interface\\AddOns\\FORGEVER\\Media\\circle"
+    button = CreateFrame("Button", "FORGEVERExplorer", WorldMapFrame.ScrollContainer)
+    button:SetSize(26, 26); button:SetFrameStrata("HIGH"); button:SetFrameLevel(510)
+    button.back = button:CreateTexture(nil, "BACKGROUND"); button.back:SetAllPoints(); button.back:SetTexture(DOT)
+    button.tex = button:CreateTexture(nil, "ARTWORK"); button.tex:SetPoint("TOPLEFT", 2, -2); button.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    button.tex:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_03"); button.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    pcall(function()
+      local m = button:CreateMaskTexture()
+      m:SetTexture(DOT, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE"); m:SetAllPoints(button.tex); button.tex:AddMaskTexture(m)
+    end)
+    button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetTexture(DOT); button.hl:SetVertexColor(1, 1, 1, 0.2)
+    button:SetScript("OnClick", function(self)
+      local q = self.zone
+      if not q then return end
+      ns.HerExplore(q.id, not G.has("her", q.id))
+      drawButton()
+      if self:IsShown() and self.zone then mapTip(self) end
+    end)
+    button:SetScript("OnEnter", mapTip)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns._ExploreButton = button -- (le bouton FORGEVER ne se range pas dessous)
+  end
+  button.zone = z
+  -- (suivie : anneau doré vif ; sinon discret)
+  if G.has("her", z.id) then button.back:SetVertexColor(1, 0.82, 0) else button.back:SetVertexColor(0.45, 0.4, 0.3) end
+  placeButton()
+  button:Show()
+end
+local hooked = false
+local function hookMap()
+  if hooked or not (WorldMapFrame and WorldMapFrame.ScrollContainer) then return end
+  hooked = true
+  WorldMapFrame:HookScript("OnShow", function()
+    drawButton()
+    -- (les deux autres boutons se rangent un instant après l'ouverture)
+    if mapOn() and C_Timer and C_Timer.After then C_Timer.After(0.3, drawButton) end
+  end)
+  hooksecurefunc(WorldMapFrame, "OnMapChanged", drawButton)
+  local B = ns.MapBridge
+  if B then
+    B.onChange(drawButton)
+    -- (sa vue glisse : redessiné seulement quand la zone du centre change)
+    local last
+    B.onView(function()
+      if not (WorldMapFrame:IsShown() and mapOn()) then return end
+      local m = B.viewMap()
+      if m ~= last then last = m; drawButton() end
+    end)
+  end
+  G.onChange(drawButton)
+end
+ns.ConfortWhen({ "goals", "goalsHeritage", "goalsZoneMap" }, function() if mapOn() then hookMap() end; drawButton() end)
+ns.ConfortEvent("goalsZoneMap", "ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookMap() end end)
+ns.ConfortEvent("goalsZoneMap", { "CRITERIA_EARNED", "ACHIEVEMENT_EARNED" }, drawButton)
+ns._HerZoneTest = { propose = propose, offer = function() return offer end, button = function() return button end, draw = drawButton, map = zoneDare,
+  reset = function() asked, offer = {}, nil end } -- (tests)
 
 ns.ConfortEvent("goalsHeritage", { "ACHIEVEMENT_EARNED", "CRITERIA_EARNED", "MAP_EXPLORATION_UPDATED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "BOSS_KILL" }, function(event)
   for _, g in ipairs(G.list()) do if g.kind == "her" then G.soon(event) return end end

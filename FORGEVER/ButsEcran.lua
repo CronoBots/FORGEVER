@@ -357,11 +357,66 @@ function G.screenPlace(force)
   if redo and not force then redraw() end
 end
 
+-- La proposition de la zone où tu es (FORGEVER_Heritage/Suivi.lua) : une ligne comme un objectif, éteinte, avec sa croix
+local ask1
+local function drawOffer(o, y, width)
+  if not ask1 then
+    local b = CreateFrame("Button", nil, win)
+    ask1 = b
+    b.ring = b:CreateTexture(nil, "ARTWORK"); b.ring:SetTexture(DOT); b.ring:SetSize(ICON + 4, ICON + 4); b.ring:SetPoint("TOPLEFT", 2, 0); b.ring:SetVertexColor(WHERE[1] * 0.7, WHERE[2] * 0.7, WHERE[3] * 0.7, 0.85)
+    b.icon = b:CreateTexture(nil, "OVERLAY"); b.icon:SetSize(ICON, ICON); b.icon:SetPoint("CENTER", b.ring, "CENTER"); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if b.CreateMaskTexture and b.icon.AddMaskTexture then
+      pcall(function()
+        local m = b:CreateMaskTexture()
+        m:SetTexture(DOT, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE"); m:SetAllPoints(b.icon); b.icon:AddMaskTexture(m)
+      end)
+    end
+    b.title = b:CreateFontString(nil, "OVERLAY", "GameFontNormal"); font(b.title, "ObjectiveTrackerLineFont", "GameFontNormal"); b.title:SetJustifyH("LEFT")
+    b.title:SetPoint("TOPLEFT", LEFT, -3)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); font(b.text, "ObjectiveTrackerLineFont", "GameFontHighlight"); b.text:SetJustifyH("LEFT")
+    b.text:SetTextColor(WHERE[1], WHERE[2], WHERE[3])
+    b.x = CreateFrame("Button", nil, b); b.x:SetSize(18, 18); b.x:SetPoint("TOPRIGHT")
+    b.x.icon = b.x:CreateTexture(nil, "ARTWORK"); b.x.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up"); b.x.icon:SetSize(12, 12); b.x.icon:SetPoint("CENTER"); b.x.icon:SetAlpha(0.6)
+    b:SetScript("OnClick", function(self) GameTooltip:Hide(); self.offer.yes() end)
+    b:SetScript("OnEnter", function(self)
+      self.title:SetTextColor(TITLE_ON[1], TITLE_ON[2], TITLE_ON[3])
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(self.offer.title, 1, 0.82, 0)
+      GameTooltip:AddLine(L("À découvrir :", "To discover:"), 0.8, 0.8, 0.85)
+      for i, n in ipairs(self.offer.left) do if i <= 10 then GameTooltip:AddLine("- " .. n, 1, 1, 1) end end
+      if #self.offer.left > 10 then GameTooltip:AddLine(string.format(L("et %d de plus", "and %d more"), #self.offer.left - 10), 0.6, 0.6, 0.6) end
+      GameTooltip:AddLine(L("Clic : suivre ces lieux, la flèche passe de l'un à l'autre", "Click: track these places, the arrow goes from one to the next"), 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self.title:SetTextColor(TITLE[1], TITLE[2], TITLE[3]); GameTooltip:Hide() end)
+    b.x:SetScript("OnClick", function() GameTooltip:Hide(); b.offer.no() end)
+    b.x:SetScript("OnEnter", function(self)
+      self.icon:SetAlpha(1)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(L("Non merci", "No thanks"), 1, 0.82, 0)
+      GameTooltip:AddLine(L("Plus proposé pour cette zone. Le bouton « Explorer » de la carte reste là.", "Not offered again for this zone. The “Explore” button on the map stays."), 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    b.x:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.6); GameTooltip:Hide() end)
+  end
+  local b = ask1
+  b.offer = o
+  b.icon:SetTexture(o.icon or "Interface\\Icons\\INV_Misc_Spyglass_03")
+  b.title:SetWidth(width - LEFT - 20); b.title:SetText(o.title); b.title:SetTextColor(TITLE[1], TITLE[2], TITLE[3])
+  local h = 3 + textHeight(b.title, 13) + 2
+  b.text:ClearAllPoints(); b.text:SetPoint("TOPLEFT", LEFT, -h); b.text:SetWidth(width - LEFT - 4); b.text:SetText(o.text)
+  h = math.max(h + textHeight(b.text, 12) + 2, ICON + 6)
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y); b:SetSize(width, h); b:Show()
+  return h
+end
+
 function redraw()
   local list = {}
   for _, g in ipairs(G.on() and G.list() or {}) do if G.visible(g) and not G.isOff(g) then list[#list + 1] = g end end
-  if #list == 0 then
+  local o = G.on() and not folded() and G.offer and G.offer() or nil
+  if #list == 0 and not o then
     if win then win:Hide() end
+    if ask1 then ask1:Hide() end
     shownGoals = 0
     return
   end
@@ -369,6 +424,7 @@ function redraw()
   win:Show()
   G.screenPlace(true)
   local width, room = at.width or 240, at.room or 600
+  if o then room = room - 56 end -- (la place de la proposition, sous les objectifs)
   head.text:SetText(G.name())
   head.fold:SetText(folded() and "+" or "–")
   local y, n = -(HEAD_H + 4), 0
@@ -396,6 +452,11 @@ function redraw()
     more:Show()
     y = y - 16
   end
+  if o then
+    local h = drawOffer(o, y, width)
+    if n == 0 then firstH = h end
+    y = y - h - PAD
+  elseif ask1 then ask1:Hide() end
   win:SetHeight(-y)
   shownGoals = n
 end
@@ -404,11 +465,13 @@ local function safe()
   if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
 end
 G.onChange(safe)
+G.redraw = safe
 ns.ConfortEvent("goals", "PLAYER_ENTERING_WORLD", safe)
 ns.ConfortWhen({ "goals", "goalsWhere", "goalsLog" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,
   block = block, drawGoal = drawGoal,
+  offer = function() return ask1 end,
   blocks = blocks, shown = function() return win and win:IsShown() and shownGoals or 0 end, click = click, tip = tip,
 }
