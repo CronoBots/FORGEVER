@@ -121,7 +121,7 @@ local function place(map, x, y, label)
   if num(map) and num(x) and num(y) then return { map = map, x = x, y = y, label = label } end
 end
 local function entrance(zone)
-  local map, x, y = fn("InstanceEntrance", zone)
+  local map, x, y = fn("InstanceDoor", zone, G.way)
   if not map and ns.WingParent then map, x, y = fn("InstanceEntrance", ns.WingParent(zone)) end
   -- (le donjon entier, quand seules ses ailes ont une entrée notée)
   local wings = not map and ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[zone]
@@ -161,7 +161,7 @@ function BY.d(d, a, b, c, steps)
     local open = call("InstanceOpen", zone)
     steps[#steps + 1] = G.group(zone) -- (à plusieurs : ButsOu.lua)
     steps[#steps + 1] = { text = string.format(L("Va à : %s", "Go to: %s"), name) .. (open == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
-      done = insideOf(zone), at = place(map, x, y, name) }
+      done = insideOf(zone), at = place(map, x, y, name), zid = zone }
   end
   local p = boss and tonumber(b) and ask(ns.DropChance, tonumber(b), token or d.id)
   local chance = num(p) and (" · " .. (fn("ChanceText", p) or (math.floor(p + 0.5) .. " %")) .. L(" de chance", " chance")) or ""
@@ -211,10 +211,7 @@ end
 -- Chez un marchand, avec ou sans réputation
 function BY.v(d, a, b, c, steps)
   local rq = call("RepRequirement", d.id)
-  if type(rq) == "table" then
-    steps[#steps + 1] = { text = string.format(L("Deviens %s auprès de %s", "Become %s with %s"), ns.Tr(rq.needText or "?"), rq.name or "?")
-      .. (not rq.ok and rq.curText and string.format(L(" (tu es %s)", " (you are %s)"), ns.Tr(rq.curText)) or ""), done = rq.ok and true or false }
-  end
+  if type(rq) == "table" then G.repSteps(steps, rq.id, rq.need) end
   local npc = fn("NpcName", b)
   local zone = fn("ZoneName", a)
   local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id]
@@ -243,11 +240,11 @@ function BY.c(d, a, b, c, steps)
 end
 -- Réputation
 function BY.r(d, a, b, c, steps)
-  local need = tonumber(b) or 0
-  local cur = call("FactionStanding", tonumber(a) or 0)
-  local text = ns.Tr(call("SourceText", d, true) or "Réputation")
-  steps[#steps + 1] = { text = (text:gsub(" · |cff40ff40.-|r$", "")), done = num(cur) and cur >= need or false }
-  steps[#steps + 1] = { text = L("Achète-la à l'intendant de la faction", "Buy it from the faction's quartermaster") }
+  -- (01/01/2027, « pas de guide ? le suivi n'indique rien » : comment la monter, puis chez qui et contre quoi — ButsReput)
+  local rq = call("RepRequirement", d.id)
+  local fid, need = type(rq) == "table" and rq.id or tonumber(a) or 0, type(rq) == "table" and rq.need or tonumber(b) or 0
+  local ok = G.repSteps(steps, fid, need)
+  G.repBuy(steps, d.id, fid, ok)
 end
 -- JcJ : le rang, puis l'honneur et les marques
 function BY.p(d, a, b, c, steps)
@@ -385,6 +382,54 @@ function G.steps(g)
   return o
 end
 
+-- Zone, donjon ou raid de l'objectif (01/01/2027, « indiquer la zone, donjon, raid avant le titre ») : l'instance de
+-- l'étape en cours, sinon la zone où elle mène, sinon ce que disent les étapes autour. Rien de sûr : rien.
+local function instOf(s) return s and (s.zid or s.group) end
+local function instText(zid)
+  local name = fn("InstanceName", zid)
+  return name and (ask(ns.IsRaidInstance, zid) == true and L("Raid", "Raid") or L("Donjon", "Dungeon")), name and ns.Tr(name)
+end
+function G.place(g)
+  local o = G.steps(g)
+  if o.place == nil then
+    o.place = false
+    local now = o.now or 1
+    local s = o.steps[now]
+    if o.done or g.done or not s then return nil end
+    local zid, map, said = instOf(s), s.at and s.at.map, s.zoneText -- (pas s.place : c'est le nom du lieu à découvrir)
+    if not (zid or map or said) then
+      for i = now - 1, 1, -1 do zid = zid or instOf(o.steps[i]) end
+      for i = now + 1, #o.steps do
+        local x = o.steps[i]
+        if zid or map or said then break end
+        if not x.done then zid, map, said = instOf(x), x.at and x.at.map, x.zoneText end
+      end
+    end
+    if said then o.place = said
+    elseif zid then
+      local kind, name = instText(zid)
+      -- (l'objectif EST ce donjon : son nom est déjà le titre)
+      if kind then o.place = (ns.isStr(o.title) and o.title:find(name, 1, true)) and kind or kind .. " · " .. name; o.placeName = name end
+    elseif map then o.place = G.mapName(map) or false; o.placeName = o.place end
+  end
+  return o.place or nil
+end
+-- Cet objet est-il demandé par un de tes objectifs ? « quest » : pour une vraie quête du jeu ; « goal » : pour le reste.
+-- (le sac le range avec les objets de quête, RubriquesObjets.lua)
+local wanted
+function G.wants(id)
+  if not wanted or wanted.of ~= cache then
+    wanted = { of = cache }
+    for _, g in ipairs(G.on() and G.list() or {}) do
+      local o = not g.done and g.kind ~= "prof" and g.kind ~= "rep" and G.steps(g) or nil
+      if o and not o.done then
+        local function see(list) for _, s in ipairs(list or {}) do if s.item and s.need then wanted[s.item] = o.quest and "quest" or wanted[s.item] or "goal" end end end
+        see(o.steps); see(o.all)
+      end
+    end
+  end
+  return wanted[id]
+end
 function G.again(g) cache[g] = nil return G.steps(g) end
 
 ---------------------------------------------------------------------------

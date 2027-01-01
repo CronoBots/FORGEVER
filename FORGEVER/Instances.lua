@@ -977,6 +977,22 @@ function ns.InstanceEntrance(zid)
     for i = 4, #d do if d[i] == zid then return d[1], d[2], d[3] end end
   end
 end
+-- Les profondeurs des Saisons ont une porte au mont Hyjal et une au Berceau-de-l'Hiver, pour tout le monde : la plus proche
+-- de toi (way : la mesure, mètres). Les autres instances à deux portes (porte de service, aile) gardent la première.
+local ANY_DOOR = { [16871] = true }
+function ns.InstanceDoor(zid, way)
+  if not (ANY_DOOR[tonumber(zid)] and way) then return ns.InstanceEntrance(zid) end
+  local best, far
+  for _, d in ipairs(ns.LIEUX and ns.LIEUX.entrees or {}) do
+    for i = 4, #d do
+      if d[i] == tonumber(zid) then
+        local w = way({ map = d[1], x = d[2], y = d[3] })
+        if not far or w < far then best, far = d, w end
+      end
+    end
+  end
+  if best then return best[1], best[2], best[3] end
+end
 -- Nom d'une carte du jeu (gardé : la liste des donjons le relit à chaque lettre tapée dans la recherche)
 local mapNames = {}
 function ns._MapName(map)

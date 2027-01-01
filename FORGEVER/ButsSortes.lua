@@ -153,6 +153,8 @@ local function felwood(spots, plants, label)
     return pre, at, SPOTS[spots]
   end
 end
+-- (01/01/2027, « rien ne me dit que je dois collecter des cristaux et le nombre » : l'échange est dit avec ses nombres, et
+-- les matières déjà réunies restent cochées dessous. Un échange en donne six : quêtes 4381 à 4386 de Forever.)
 local function crystals(a, aId, b, bId, pylon, label)
   return function()
     local pre = {}
@@ -171,7 +173,8 @@ local function crystals(a, aId, b, bId, pylon, label)
     end
     pre[#pre + 1] = bagStep(aId, 10, nearest(SPOTS[a], 1449, (G.itemName(aId))), nil, SPOTS[a])
     pre[#pre + 1] = bagStep(bId, 10, nearest(SPOTS[b], 1449, (G.itemName(bId))), nil, SPOTS[b])
-    return pre, nearest(SPOTS[pylon], 1449, label())
+    return pre, nearest(SPOTS[pylon], 1449, label()), nil,
+      string.format(L("Échange 10 × %s et 10 × %s : %s (tu en reçois 6)", "Trade 10 × %s and 10 × %s: %s (you get 6)"), (G.itemName(aId)), (G.itemName(bId)), label())
   end
 end
 local function bloodmage(who, x, y, ...)
@@ -179,7 +182,9 @@ local function bloodmage(who, x, y, ...)
   return function()
     local pre = {}
     for i = 1, #list, 2 do pre[#pre + 1] = bagStep(list[i], list[i + 1], nil, L("Sur les bêtes des Terres foudroyées.", "On the beasts of the Blasted Lands.")) end
-    return pre, { map = 1419, x = x, y = y, label = who }
+    local mats = {}
+    for i = 1, #list, 2 do mats[#mats + 1] = list[i + 1] .. " × " .. (G.itemName(list[i])) end
+    return pre, { map = 1419, x = x, y = y, label = who }, nil, string.format(L("Donne à %s : %s", "Give %s: %s"), who, table.concat(mats, ", "))
   end
 end
 local function dungeon(zone)
@@ -208,14 +213,18 @@ local GET = {
 local function libram(o, pick, quest, rows, g)
   local open, ready, all = {}, {}, {}
   for _, r in ipairs(rows) do
-    local pre, at, spots, w = {}, nil, nil, nil
+    local pre, at, spots, w, give = {}, nil, nil, nil, nil
     if (num(r.have) or 0) < r.n then
-      if GET[r.id] then pre, at, spots = GET[r.id]()
+      if GET[r.id] then pre, at, spots, give = GET[r.id]()
       elseif not r.bound then w = G.where(r.id); at = w.at end
     end
     local price = not r.bound and num(call("AHPrice", r.id))
     local s = bagStep(r.id, r.n, at,
       (r.how or "") .. (price and price > 0 and ns.MoneyText and ("\n" .. L("Hôtel des ventes : ", "Auction house: ") .. ns.MoneyText(price)) or ""), spots)
+    if give and not s.done then
+      s.where = give
+      s.tip = give .. (s.tip and s.tip ~= "" and (".\n" .. s.tip) or "")
+    end
     if w and not s.done then
       s.where, s.how = w.text, w.how
       s.cost = w.unit and w.unit * (s.need - s.cur) or nil
@@ -234,15 +243,19 @@ local function libram(o, pick, quest, rows, g)
   end
   local lead = G.near(g, open)
   if lead then table.insert(open, 1, table.remove(open, lead)) end
+  local had = {}
   for i, c in ipairs(open) do
     local n = 0
     for _, p in ipairs(c.pre) do
       all[#all + 1] = p
       if i == 1 and not p.done and n < 2 then n = n + 1; o.steps[#o.steps + 1] = p end
+      -- (une matière de l'échange déjà réunie reste, cochée, avec son nombre)
+      if i == 1 and p.done and p.item and p.need then had[#had + 1] = p end
     end
     all[#all + 1] = c.last
     o.steps[#o.steps + 1] = c.last
   end
+  for _, p in ipairs(had) do p.short = p.text .. L(" : ", ": ") .. p.cur .. "/" .. p.need; o.steps[#o.steps + 1] = p end
   for _, s in ipairs(ready) do o.steps[#o.steps + 1] = s; all[#all + 1] = s end
   if #open > 0 then o.now = 1 end
   o.all = all
@@ -297,6 +310,7 @@ function G.kinds.ench(g)
   local needs = call("EnchantNeeds", pick)
   if type(needs) == "table" and type(needs.quest) == "table" and pick.item and #(needs.rows or {}) > 0 then
     o.story = string.format(L("Un arcanum pour cet emplacement (%s) : la quête d'un libram, avec ses matières et ce qu'il faut faire avant de pouvoir les ramasser.", "An arcanum for this slot (%s): a libram's quest, with its materials and what must be done before you can pick them up."), slotName(slot))
+    o.quest = true -- (c'est une vraie quête du jeu : ses matières vont avec les objets de quête — G.wants)
     libram(o, pick, needs.quest, needs.rows, g)
     return o
   end
@@ -384,6 +398,106 @@ local function nearestGiver(list)
     end
   end
   return best
+end
+-- Une réputation à atteindre pour acheter quelque chose (01/01/2027, « pas de guide ? le suivi n'indique rien » : la
+-- chevalière des Guetteurs disait « exalté, tu es neutre » et rien d'autre). Les étapes : où tu en es en points, puis ce
+-- qu'il y a à faire maintenant — un apport que tu as déjà, un donneur de quêtes, le raid ou le champ de bataille qui la
+-- donne, ce qui se rend en boucle, les monstres. Rend true quand le rang est atteint.
+local TOTAL = { [5] = 3000, [6] = 9000, [7] = 21000, [8] = 42000 } -- (points depuis le début de Neutre : règle du jeu)
+-- Les Guetteurs : tout se gagne dans les profondeurs des Saisons. Les monstres s'arrêtent à Amical, les boss continuent
+-- (guides de Forever, décembre 2026 : d'accord entre eux, mais pas sur le nombre de points par boss ; on n'en donne pas)
+local RAID_REP = { [2819] = { zone = 16871, trash = 5 } }
+local BG_REP = { [509] = 1461, [510] = 1461, [889] = 1460, [890] = 1460, [729] = 1459, [730] = 1459 } -- (cartes)
+local DARKSPEAR = { [2798] = true, [2799] = true }
+local function factionName(fid)
+  local _, name = ask(ns._FactionProgress, fid)
+  return ns.isStr(name) and name or ask(ns.FactionName, fid) or L("la faction", "the faction")
+end
+function G.repSteps(steps, fid, need)
+  local st, _, cur, max = ask(ns._FactionProgress, fid)
+  st, cur, max = num(st) or num(ask(ns.FactionStanding, ns, fid)), num(cur), num(max)
+  local name, rank = factionName(fid), standingName(need) or "?"
+  local text = string.format(L("Deviens %s · %s", "Become %s · %s"), rank, name)
+  if st and st >= need then steps[#steps + 1] = { text = text, done = true } return true end
+  local first = { text = text, rep = fid, done = false }
+  steps[#steps + 1] = first
+  if st and TOTAL[need] then
+    local got = st >= 4 and (TOTAL[st] or 0) + (cur or 0) or 0
+    first.cur, first.need = math.min(got, TOTAL[need]), TOTAL[need]
+    first.tip = string.format(L("Rang actuel : %s", "Current rank: %s"), (standingName(st) or "?") .. (cur and max and max > 0 and string.format(" (%s/%s)", ns.BigNum(cur), ns.BigNum(max)) or ""))
+  end
+  local from = #steps
+  -- Ce que tu peux déjà rendre
+  for _, t in ipairs(ask(ns.RepTurnIns, fid) or {}) do
+    if t.have then
+      steps[#steps + 1] = { text = string.format(L("Rends : %s", "Hand in: %s"), (G.itemName(t.item))), at = t.at, item = t.item,
+        where = (t.at and t.at.label and (t.at.label .. " · ") or "") .. "+" .. ns.BigNum(t.pts) }
+    end
+  end
+  -- Les quêtes à prendre maintenant
+  local list, n = ask(ns._RepGivers, fid)
+  n = num(n) or 0
+  local giver = n > 0 and type(list) == "table" and nearestGiver(list) or nil
+  if giver then
+    steps[#steps + 1] = { at = giver, where = G.mapName(giver.map),
+      text = giver.label and string.format(L("%s a une quête pour toi", "%s has a quest for you"), giver.label) or L("Un donneur de quêtes a quelque chose pour toi", "A quest giver has something for you"),
+      tip = n > 1 and string.format(L("%d donneurs de quêtes ont quelque chose pour toi : le plus proche d'abord.", "%d quest givers have something for you: the closest first."), n) or nil }
+  end
+  local raid, bg = RAID_REP[fid], BG_REP[fid]
+  if raid then
+    local info = ns.INSTANCE_INFO and ns.INSTANCE_INFO[raid.zone]
+    local lvl = num(ask(UnitLevel, "player")) or 60
+    if info and lvl < info[1] then steps[#steps + 1] = { text = L("Niveau", "Level"), cur = lvl, need = info[1] } end
+    steps[#steps + 1] = G.group(raid.zone)
+    local door, place = G.entrance(raid.zone), ns.Tr(ask(ns.InstanceName, raid.zone) or "?")
+    steps[#steps + 1] = { text = string.format(L("Va à : %s", "Go to: %s"), place), at = door, done = G.inside(raid.zone), zid = raid.zone }
+    local low = (st or 4) < raid.trash
+    steps[#steps + 1] = { text = low and L("Bats ses monstres et ses boss", "Defeat its monsters and bosses") or L("Bats ses boss", "Defeat its bosses"), at = door, zid = raid.zone,
+      where = low and string.format(L("Les monstres en donnent jusqu'à %s, les boss ensuite", "Monsters give some until %s, then the bosses"), standingName(raid.trash) or "?")
+        or string.format(L("À partir de %s, seuls les boss en donnent", "From %s on, only the bosses give some"), standingName(raid.trash) or "?") }
+    for _, t in ipairs(ask(ns.RepTurnIns, fid) or {}) do
+      if not t.have then
+        steps[#steps + 1] = { text = (G.itemName(t.item)), cur = 0, need = t.n, item = t.item, quiet = true, zid = raid.zone,
+          where = string.format(L("Butin du raid, à rendre à %s : +%s", "Raid loot, hand in to %s: +%s"), t.at and t.at.label or name, ns.BigNum(t.pts)),
+          tip = string.format(L("Butin du raid, à rendre à %s : +%s", "Raid loot, hand in to %s: +%s"), t.at and t.at.label or name, ns.BigNum(t.pts)) }
+      end
+    end
+  elseif bg or DARKSPEAR[fid] then
+    local where = bg and G.mapName(bg) or DARKSPEAR[fid] and ns.Tr("Îles des Sombrelances") or nil
+    steps[#steps + 1] = { text = where and string.format(L("Joue des parties : %s", "Play games: %s"), where) or L("Joue des parties sur son champ de bataille", "Play games on its battleground"), zoneText = where }
+  end
+  -- Ce qui se rend en boucle, puis les monstres : jusqu'au rang suivant
+  for i, s in ipairs(ask(ns.RepBest, fid, st, cur, max) or {}) do if i <= 2 then steps[#steps + 1] = s end end
+  if #steps == from then
+    local where = ask(ns.RepQuestPlaces, fid)
+    if ns.isStr(where) then steps[#steps + 1] = { text = L("Fais ses quêtes", "Do its quests"), where = where } end
+  end
+  first.quiet = #steps > from or nil -- (l'étape en cours : ce qu'il y a à faire, pas le total)
+  return false
+end
+-- Chez qui l'acheter, et contre quoi (RepReqsData.lua). ok : le rang est atteint, la flèche peut y mener.
+function G.repBuy(steps, id, fid, ok)
+  local who, copper, mats = ((ns.REP_SOLD or {})[id] or ""):match("^([%d,]+)|(%d*)|(.*)$")
+  local horde = ask(UnitFactionGroup, "player") == "Horde"
+  local list = {}
+  for n, v in pairs(ns.REP_SELLERS or {}) do
+    local sells = who and ("," .. who .. ","):find("," .. n .. ",", 1, true) or not who and v[1] == fid
+    if sells and (v[2] == "" or (v[2] == "H") == horde) then list[#list + 1] = { npc = n, map = v[3], x = v[4], y = v[5], label = ask(ns.NpcName, n) or v[6] } end
+  end
+  table.sort(list, function(a, b) return a.npc < b.npc end)
+  for m, n in (mats or ""):gmatch("(%d+)%*(%d+)") do steps[#steps + 1] = G.mat(tonumber(m), tonumber(n)) end
+  local best, far
+  if who or #list == 1 then
+    if #list > 1 then G.hasChoice() end
+    for _, v in ipairs(list) do local d = G.way(v); if not far or d < far then best, far = v, d end end
+  end
+  copper = tonumber(copper)
+  local zone = best and G.mapName(best.map)
+  local price = copper and copper > 0 and ns.MoneyText and ns.MoneyText(copper) or nil
+  steps[#steps + 1] = { text = best and string.format(L("Achète-la à %s", "Buy it from %s"), best.label) or L("Achète-la à l'intendant de la faction", "Buy it from the faction's quartermaster"),
+    at = ok and best and { map = best.map, x = best.x, y = best.y, label = best.label } or nil, cost = price and copper or nil, seller = best or nil,
+    where = zone and (zone .. (price and (" · " .. price) or "")) or price,
+    tip = not who and best and L("Son prix n'est pas encore connu : il se lit chez cet intendant.", "Its price is not known yet: see it at this quartermaster.") or nil }
 end
 function G.kinds.rep(g)
   local fid = g.id

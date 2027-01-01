@@ -387,6 +387,29 @@ local function turnSpot(quest)
   local okQ, q = pcall(function() return ns.QuestTurnIn and ns.QuestTurnIn(quest) end)
   if okQ and type(q) == "table" and ns.isNum(q.x) and q.x > 0 then return { map = q.map, x = q.x, y = q.y, label = ns.isStr(q.name) and q.name or nil } end
 end
+-- Les objets qui ne se rendent qu'une fois pour cette réputation, pas encore rendus : { item, n, pts, have, at }
+function ns.RepTurnIns(fid)
+  local g, out, flags = ns.REP_GUIDE and ns.REP_GUIDE[fid], {}, {}
+  local q = g and g.q or {}
+  for i = 1, #q, 6 do flags[q[i]] = { q[i + 3], q[i + 2] } end
+  for _, t in ipairs(g and g.t or {}) do
+    local fl = flags[t[1]]
+    if t[3] ~= 1 and #t == 5 and not questDone(t[1]) and (not fl or forMe(fl[1], fl[2])) then
+      local n = tonumber(t[5]) or 1
+      out[#out + 1] = { quest = t[1], pts = t[2], item = t[4], n = n, have = (ns:OwnedCount(t[4]) or 0) >= n, at = turnSpot(t[1]) }
+    end
+  end
+  return out
+end
+-- Où sont surtout ses quêtes, en mots : « Féralas, Tanaris »
+function ns.RepQuestPlaces(fid)
+  local g, out = ns.REP_GUIDE and ns.REP_GUIDE[fid], {}
+  for i, z in ipairs(g and g.z or {}) do
+    local p = i <= 3 and placeName(z[1]) or nil
+    if p then out[#out + 1] = p end
+  end
+  return out[1] and table.concat(out, ", ") or nil
+end
 -- Une trouvaille rare n'est pas une façon de monter une réputation (01/01/2027, « peau de yéti parfaite : 0/202 ? ») : un
 -- tour complet de la meilleure zone en rapporte moins de cinq. Proposée seulement quand tu en as une à rendre.
 local function rare(id)

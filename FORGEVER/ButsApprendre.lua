@@ -201,7 +201,7 @@ local function money(need) return { text = string.format(L("Réunis %s", "Gather
 local function instName(zid) return ns.Tr(ask(ns.InstanceName, zid) or "?") end
 local function goStep(zid)
   return { text = string.format(L("Va à : %s", "Go to: %s"), instName(zid)) .. (call("InstanceOpen", zid) == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
-    at = G.entrance(zid), done = G.inside(zid) }
+    at = G.entrance(zid), done = G.inside(zid), zid = zid }
 end
 -- L'instance que dit un texte (« Cœur du Magma, sur Lucifron ») : celle dont le nom l'ouvre, le plus long d'abord
 local zoneNames
@@ -428,7 +428,7 @@ function G.kinds.coll(g)
   if e and num(e.level) and e.level > level() then o.steps[1] = { text = L("Niveau", "Level"), cur = level(), need = e.level } end
   local rep = ask(ns.CollectionRep, row)
   if type(rep) == "table" and (how == "v" or how == "s" or not how) then
-    o.steps[#o.steps + 1] = { text = string.format(L("Deviens %s auprès de %s", "Become %s with %s"), ns.Tr(rep.needText or "?"), rep.name or "?"), done = rep.ok and true or false }
+    G.repSteps(o.steps, rep.id, rep.need) -- (comment la monter : ButsSortes.lua)
   end
   if not s then o.steps[#o.steps + 1] = { text = L("Provenance pas encore connue", "Source not known yet"), tip = L("Ouvre le marchand qui la vend : l'addon retiendra où il est.", "Open the merchant who sells it: the addon will remember where.") }
   elseif how == "v" or how == "s" then

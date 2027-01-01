@@ -10,6 +10,7 @@ if not G then return end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goalsWhere", parent = "goals", label = "Dire où aller sous l'étape en cours", desc = "Une petite ligne sous l'étape du moment : chez quel marchand, sur quel monstre ou dans quelle zone.", def = true },
+  { key = "goalsPlace", parent = "goals", label = "Zone, donjon ou raid au-dessus du titre", desc = "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.", def = true },
   { key = "goalsAH", parent = "goals", label = "Hôtel des ventes ouvert sur l'objet à acheter", desc = "Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.", def = true, search = "objectif acheter enchère achat recherche hv goal buy auction search" },
 })
 
@@ -330,7 +331,7 @@ function G.questSteps(q)
     local name2 = ns.Tr(ask(ns.InstanceName, zone) or "")
     for _, s in ipairs(out) do
       if not s.done then
-        s.at = s.at or door
+        s.at, s.zid = s.at or door, zone
         if name2 ~= "" then s.where = (name and string.format(L("Quête « %s »", "Quest “%s”"), name) .. ", " or "") .. name2 end
       end
     end

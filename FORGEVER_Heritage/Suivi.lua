@@ -158,9 +158,7 @@ local function instanceOf(c)
 end
 ns._HerInstance = instanceOf
 local function entrance(zid)
-  local map, x, y = ask(ns.InstanceEntrance, zid)
-  if not map and ns.WingParent then map, x, y = ask(ns.InstanceEntrance, ns.WingParent(zid)) end
-  if num(map) and num(x) and num(y) then return { map = map, x = x, y = y, label = ns.Tr(ask(ns.InstanceName, zid) or "?") } end
+  return G.entrance(zid)
 end
 local function notOpen(zid) return call("InstanceOpen", zid) == false and L(" (pas encore ouvert)", " (not open yet)") or "" end
 local function dungeons(crit)

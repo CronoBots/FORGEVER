@@ -37,11 +37,14 @@
 - **A capture tracked like a quest.** “Track the capture” on a beast's sheet: the nearest stable, the trip, the place where it appears, all under your quests with the arrow to guide you. Once tamed, it joins your completed captures. <!-- option: goalsPets -->
 - **Your goals in the quest log, like real quests.** Under your quests, the “FORGEVER” section. One click opens the goal's page inside the log: the story, the steps, the reward, and the “Abandon”, “Take me there” and “Track” buttons. The box on the right chooses what stays on screen. <!-- option: goalsLog -->
 - **Your arcanum, guided from start to finish.** On your helm or leggings page, “Track on screen”: each material of the libram quest, where to get it, the nearest plant or crystal, then the NPC to bring it all to. The same button tracks your other enchants. <!-- option: goals -->
+- **Zone, dungeon or raid before the title.** Each goal first says where it takes place: on screen, in the quest log and on its page. <!-- option: goalsPlace -->
+- **A piece sold for reputation? Guided too.** The points you still need, what raises it, then the quartermaster who sells it and the price when it is known. The arcanum also says how many crystals to trade, and at which pylon. <!-- option: goals -->
 - **The mail letter no longer hides.** Mail read but not collected: a letter stays near the minimap as long as there is something to take, battleground marks included. <!-- option: mailIconKeep -->
 - **Alterac is easier to read.** Capture timers wrap onto several rows instead of crossing the screen. On the map, timers are smaller and no longer overlap. Each side's average rank now has its logo. At the top, Alliance captures sit on the left and Horde captures on the right, each with its tower, graveyard or mine icon, a short name, and always in battlefield order, north to south. <!-- option: bgHelperBases -->
 - **A fuller character sheet.** On the My characters page: each one's time played, what their bags and bank are worth, and their most valuable items. <!-- option: charWealth -->
 - **You pick the currencies at the bottom of the bag.** Right-click a currency or a mark to remove it; Settings › Bags › "Currencies and marks shown" brings it back. <!-- option: bagLowMoney -->
 - **Your sections, at the bank too.** With "Sections your way", bank titles work like the bag's: drop an item on one, right-click to create your own. And a piece dropped on "T0.5" or another tier stays there. <!-- option: bagSectionsEdit -->
+- **Your goals' items, with the quests.** The bag puts what a tracked goal needs under “Quests”, like the tubers of an arcanum. <!-- option: bagGoals -->
 - **Paste your shopping list.** At the auction house, "Import a list" now reads plain lines such as "3 x Linen Cloth". And the list tells you when there are not enough: "only 2 of 5 for sale".
 - **A more forgiving search.** A typo? It offers what is spelled almost the same. And "/wfo mana potion" starts the search straight away. <!-- option: findNear -->
 - **Previous page, with the mouse.** With the mouse over the window, the side buttons go back to the previous page and forward again. <!-- option: hubMouseNav -->
@@ -71,6 +74,7 @@
 - **Dates your way.** Month/day in English, day/month in other languages, everywhere in the addon. When you create a guild event, type the date the way you see it.
 - **The path goes around big trees and rocks.** It only knew the slopes: it now leads you past the giants of Felwood, no longer through them. <!-- option: arrowPath -->
 - **One path for the arrow and the dots.** The arrow follows exactly the line on the map, turns smoothly and no longer jumps from one way to another. <!-- option: arrow -->
+- **An arrival time you can trust.** It follows your real speed: on foot, swimming or mounted. <!-- option: arrow -->
 - **Underground too.** In Timbermaw Hold and the tunnels to Mount Hyjal, the arrow follows the real corridor. In any other cave, it leads you back the way you came in. <!-- option: arrow -->
 - **A nearby rare, in one click.** Its portrait shows under your quest targets. Click it to target it, with your mark over its head. On for everyone, you can turn it off in Settings › Map. <!-- option: rareFaces -->
 - **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->

@@ -141,6 +141,7 @@ local function fill(f, o)
   end)
   local page, inner = f.page, o.w - PAD * 2
   f.icon = page:CreateTexture(nil, "ARTWORK"); f.icon:SetSize(30, 30); f.icon:SetPoint("TOPLEFT", PAD, -12); f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  f.place = label(page, "QuestFontNormalSmall", "GameFontHighlightSmall", SOFT); f.place:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 9, 0); f.place:SetWidth(inner - 39)
   f.name = label(page, "QuestTitleFont", "GameFontNormalLarge", { 0, 0, 0 }); f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 9, 0); f.name:SetWidth(inner - 39)
   f.story = label(page, "QuestFont", "GameFontHighlight", INK); f.story:SetWidth(inner)
   -- « Voir sa fiche » : un lien dans le texte
@@ -254,7 +255,12 @@ function draw(f)
   local page, inner = f.page, f.o.w - PAD * 2
   f.icon:SetTexture(o.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   f.name:SetText(plain(o.title))
-  local y = -12 - math.max(30, height(f.name, 18)) - 10
+  -- (la zone, le donjon ou le raid avant le titre, comme dans la liste)
+  local place = ns:ConfortOn("goalsPlace") and G.place(g) or nil
+  f.place:SetText(place or ""); f.place:SetShown(place ~= nil)
+  local up = place and height(f.place, 11) + 2 or 0
+  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 9, -up)
+  local y = -12 - math.max(30, up + height(f.name, 18)) - 10
   f.story:ClearAllPoints(); f.story:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, y); f.story:SetText(story(g, o))
   y = y - height(f.story, 14) - 7
   f.more:ClearAllPoints(); f.more:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, y); f.more.text:SetText(L("Voir sa fiche ›", "Open its page ›"))

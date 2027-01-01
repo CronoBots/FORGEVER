@@ -220,12 +220,21 @@ local function boeSell(info)
   boeSeen[link] = out
   return out
 end
+-- Ce que demandent tes objectifs (01/01/2027, « j'ai dû le placer moi-même dans la partie quête du sac » : le tubercule de
+-- navetille est une nourriture pour le jeu, mais l'arcanum suivi le réclame)
+local function goalWants(id)
+  local G = ns.Goals
+  if not (G and G.wants and ns.ConfortRow and ns.ConfortRow("bagGoals") and ns:ConfortOn("bagGoals")) then return nil end
+  local ok, w = pcall(G.wants, id)
+  return ok and w or nil
+end
 function ns.BagCategory(info, quest)
   if type(info) ~= "table" or not info.itemID then return "free" end
   local id = info.itemID
   local kept = ns.ConfortIsKept and ns.ConfortIsKept(id)
   if HEARTH[id] then return "hearth" end
-  if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0) then return "junk" end
+  local want = goalWants(id)
+  if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0 and not want) then return "junk" end
   -- (avant les quêtes : les marques servent aux quêtes de leur champ de bataille, celles d'Arathi y partaient)
   if MARKS[id] or named(info, "Marque d'honneur", "Mark of Honor") or named(info, "Marque d’honneur", "Mark of Honor") then return "marks" end
   if type(quest) == "table" and quest.questID then return "quest" end -- (objet qui commence une quête)
@@ -248,6 +257,8 @@ function ns.BagCategory(info, quest)
   end
   -- Objet d'une quête finie ou abandonnée : inutile (mêmes gardes que la liste des objets de quête oubliés : objet de
   -- quête ou invendable, pas verrouillé ; un objet qui se vend peut servir à autre chose)
+  -- (une matière ordinaire reste dans l'artisanat, sauf pour une vraie quête)
+  if want == "quest" or want and (CLASS[classID or -1] or "cons") == "cons" then return "quest" end
   if not kept and not info.isLocked and (classID == 12 or info.hasNoValue) and ns.QuestLeftover and ns.QuestLeftover(id) then return "trash", "done" end
   if type(quest) == "table" and quest.isQuestItem then return "quest" end
   if PROF[id] then return "prof" end

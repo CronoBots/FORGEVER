@@ -34,6 +34,7 @@ local function matches(g, q)
   if q == "" then return true end
   local o = G.steps(g)
   if ns.Fold(o.title or ""):find(q, 1, true) then return true end
+  if ns:ConfortOn("goalsPlace") and ns.Fold(G.place(g) or ""):find(q, 1, true) then return true end
   for _, s in ipairs(o.steps) do if ns.Fold(s.text or ""):find(q, 1, true) then return true end end
   return false
 end

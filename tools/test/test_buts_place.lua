@@ -111,10 +111,11 @@ local function limit(k) bags = CreateFrame("Frame", "BagsBar"); bags.IsVisible =
   bags.GetLeft = function() return 1500 end; bags.GetRight = function() return 1900 end; bags.GetTop = function() return k end end
 local seenOne, seenMany
 for k = 60, 380, 4 do
-  limit(k); place()
+  limit(k); local p = place()
+  local aside = p.how == "à gauche" -- (plus la place d'un seul objectif dessous : à côté, sans ce plafond)
   local left = #many - S.shown()
   if left == 1 then seenOne = S.more():GetText() elseif left > 1 then seenMany = S.more():GetText() .. "/" .. left end
-  if S.shown() < 1 or (left > 0) ~= S.more():IsShown() or (S.shown() > 1 and 510 - h[1] < k + 2) then check("place " .. k, false, S.shown() .. " " .. tostring(h[1])) end
+  if S.shown() < 1 or (left > 0) ~= S.more():IsShown() or (not aside and S.shown() > 1 and 510 - h[1] < k + 2) then check("place " .. k, false, S.shown() .. " " .. tostring(h[1])) end
 end
 check("un seul en trop : au singulier", seenOne == "+ 1 autre objectif", seenOne)
 check("plusieurs : leur nombre", seenMany and seenMany:match("^%+ (%d+) autres objectifs/(%d+)$") and seenMany:match("%+ (%d+)") == seenMany:match("/(%d+)$"), seenMany)

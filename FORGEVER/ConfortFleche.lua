@@ -351,6 +351,9 @@ local function build_window()
   f.dist = line("bold", 15, f.tex, -2)
   f.name = line("medium", 12, f.dist, -2)
   f.step = line("regular", 12, f.name, -2)
+  -- (01/01/2027 : une consigne un peu longue passe sur deux lignes, elle n'est plus coupée par « … »)
+  if f.step.SetWordWrap then f.step:SetWordWrap(true) end
+  if f.step.SetMaxLines then f.step:SetMaxLines(2) end
   f:SetScript("OnMouseUp", function(self, button)
     if button ~= "RightButton" or not target then return end
     -- Ne plus suivre : le repère posé à la main s'en va, la quête reste dans le journal
@@ -482,6 +485,16 @@ local function alpha()
   local a = (tonumber(ns:Confort("arrowAlpha")) or 100) / 100
   return combat() and math.min(a, 0.45) or a
 end
+-- Ta vitesse du moment, en mètres par seconde (01/01/2027, « en monture ça descend très vite ») : celle que donne le jeu,
+-- monture, course et nage comprises. Elle change d'un coup quand tu montes en selle, et ne bouge pas quand tu tournes ou
+-- t'arrêtes : le temps reste juste. En vol, ou si le jeu ne la dit pas : celle à laquelle tu t'approches.
+local function pace()
+  if ask(UnitOnTaxi, "player") == true then return nil end
+  local ok, _, run, _, swim = pcall(GetUnitSpeed or function() end, "player")
+  local v = ok and num(ask(IsSwimming) == true and swim or run) or nil
+  return v and v > 1 and v or nil
+end
+ns._FlechePace = pace -- (tests)
 local function step(_, elapsed)
   if lost then
     win:SetAlpha(alpha())
@@ -526,7 +539,12 @@ local function step(_, elapsed)
   local s = ns.Theme and ns.Theme.skin() or { text = { 1, 1, 1 }, muted = { 0.7, 0.7, 0.7 } }
   win.dist:SetTextColor(1, 1, 1); win.name:SetTextColor(1, 0.82, 0); win.step:SetTextColor(0.8, 0.83, 0.88)
   if here and (leg.last or leg.text) then ns.SetShownText(win.dist, ns.FrEn("Tu y es", "You are there"))
-  else ns.SetShownText(win.dist, metres(d) .. (closing and closing > 2 and (" · " .. clock(d / closing)) or "")) end
+  else
+    local v = pace()
+    -- (sans chemin calculé, la ligne droite : on compte les détours)
+    local left = v and d * (leg.pts and 1 or WIND) / v or closing and closing > 2 and d / closing or nil
+    ns.SetShownText(win.dist, metres(d) .. (left and (" · " .. clock(left)) or ""))
+  end
   if arrivedAt and d > 40 then arrivedAt = nil end -- (reparti : la prochaine arrivée sonnera de nouveau)
   -- Arrivé : un son discret, une fois ; s'il reste des arrêts, le trajet passe au suivant (FlecheArrets.lua)
   if here and leg.last and target and arrivedAt ~= target.key then

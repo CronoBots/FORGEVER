@@ -183,7 +183,7 @@ G.remove("item", 744)
 -- Marchand avec réputation à atteindre
 G.add("item", 19308); g = goal(19308)
 o = G.steps(g)
-check("marchand et réputation : « Deviens… » puis « Achète-la à… »", #o.steps == 2 and o.steps[1].text:find("^Deviens ") and o.steps[2].text:find("^Achète%-la à ") ~= nil and o.steps[1].done == false, texts(g))
+check("marchand et réputation : « Deviens… » puis « Achète-la à… »", #o.steps > 2 and o.steps[1].text:find("^Deviens ") and o.steps[#o.steps].text:find("^Achète%-la à ") ~= nil and o.now > 1 and o.steps[1].done == false, texts(g))
 G.remove("item", 19308)
 G.add("item", 19083); g = goal(19083)
 o = G.steps(g)
@@ -489,7 +489,7 @@ do
   NEED = 0; s = steps({ "p" })
   check("… sans rang demandé : pas de « Atteins le rang 0 »", #s == 2 and s[1].text == "Réunis l'honneur demandé", s[1].text)
   local ST = 6
-  ns.FactionStanding = function() return ST end
+  ns.FactionStanding = function() return ST end ns._FactionProgress = function() return ST end
   ns.SourceText = function() return "Aube d'argent : Honoré" end
   check("réputation : juste au niveau, cochée", steps({ "r", "529", "6" })[1].done == true)
   ST = 5

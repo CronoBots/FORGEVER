@@ -184,7 +184,7 @@ local function block(i, pool, parent)
   pool = pool or blocks
   local b = pool[i]
   if b then return b end
-  b = { lines = {} }
+  b = { lines = {}, place = false }
   b.btn = CreateFrame("Button", nil, parent or win)
   b.btn.hints = false
   if b.btn.RegisterForClicks then b.btn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
@@ -252,7 +252,18 @@ local function drawGoal(b, g, y, width, parent, x)
   local lead = G.guided() == g
   b.btn.goal = g
   b.icon:SetTexture(o.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-  b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT, -3); b.title:SetWidth(width - LEFT - 20)
+  -- La zone, le donjon ou le raid, juste au-dessus du titre
+  local place = ns:ConfortOn("goalsPlace") and G.place(g) or nil
+  if place and not b.place then b.place = b.btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.place:SetJustifyH("LEFT"); b.place:SetTextColor(WHERE[1], WHERE[2], WHERE[3]) end
+  local top = 3
+  if b.place then
+    b.place:SetShown(place ~= nil)
+    if place then
+      b.place:ClearAllPoints(); b.place:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT, -top); b.place:SetWidth(width - LEFT - 20); b.place:SetText(place)
+      top = top + textHeight(b.place, 11) + 1
+    end
+  end
+  b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT, -top); b.title:SetWidth(width - LEFT - 20)
   b.title:SetText((g.done and CHECK or "") .. (o.title or ""))
   b.btn.paint = function()
     local c = g.done and GOOD or ((b.btn.over or lead) and TITLE_ON or TITLE)
@@ -261,7 +272,7 @@ local function drawGoal(b, g, y, width, parent, x)
     if lead then b.ring:SetVertexColor(1, 0.82, 0, 1) else b.ring:SetVertexColor(0.55, 0.45, 0.1, b.btn.over and 1 or 0.85) end
   end
   b.btn.paint()
-  local h = 3 + textHeight(b.title, 13) + 2
+  local h = top + textHeight(b.title, 13) + 2
   local n = 0
   for i, s in ipairs(o.steps) do
     n = n + 1
@@ -274,7 +285,7 @@ local function drawGoal(b, g, y, width, parent, x)
     l.step = s -- (tests)
     h = h + textHeight(l, 12) + 2
     -- Où aller, sous l'étape en cours
-    if o.now == i and not s.done and s.where and ns:ConfortOn("goalsWhere") then
+    if o.now == i and not s.done and s.where and not (place and s.where == o.placeName) and ns:ConfortOn("goalsWhere") then
       n = n + 1
       local w = line(b, n)
       w:ClearAllPoints(); w:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT + 9, -h); w:SetWidth(width - LEFT - 13)
@@ -467,7 +478,7 @@ end
 G.onChange(safe)
 G.redraw = safe
 ns.ConfortEvent("goals", "PLAYER_ENTERING_WORLD", safe)
-ns.ConfortWhen({ "goals", "goalsWhere", "goalsLog" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
+ns.ConfortWhen({ "goals", "goalsWhere", "goalsPlace", "goalsLog" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,
