@@ -1544,6 +1544,7 @@ local function noteBuy(b)
   local l = d.buys or {}
   d.buys = l
   b.t, b.w = time(), ns.charKey
+  if ns.Goals and ns.Goals.bought then pcall(ns.Goals.bought, b.id, b.n) end -- (ButsOu.lua : acheté, au courrier)
   for i, o in ipairs(l) do
     if date("%Y%m%d", o.t) ~= date("%Y%m%d", b.t) then break end
     if o.id == b.id and (o.suf or 0) == (b.suf or 0) and (o.lvl or 0) == (b.lvl or 0) and o.w == b.w then

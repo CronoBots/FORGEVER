@@ -8680,5 +8680,18 @@
 " · vu il y a peu": " · visto hace poco",
 "C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.": "Es un élite: ven acompañado si no lo ves claro.",
 "Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.": "Recorre los sitios donde puede aparecer: la flecha pasa al siguiente cuando no está.",
-"Suivre le prochain rang": "Seguir el próximo rango"
+"Suivre le prochain rang": "Seguir el próximo rango",
+"Clic : chercher « %s » dans l'hôtel des ventes": "Clic: buscar «%s» en la casa de subastas",
+"Hôtel des ventes ouvert sur l'objet à acheter": "La casa de subastas se abre en el objeto que comprar",
+"Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.": "Si la flecha te llevó a la casa de subastas por un objetivo, el objeto se busca al abrirla. Nada se compra sin tus clics.",
+"objectif acheter enchère achat recherche hv goal buy auction search": "objetivo comprar subasta buscar goal buy",
+"Déjà acheté : il t'attend dans une boîte aux lettres": "Ya comprado: te espera en un buzón",
+"Achètes-en %d à l'hôtel des ventes": "Compra %d en la casa de subastas",
+"Achète-le à l'hôtel des ventes": "Cómpralo en la casa de subastas",
+" · environ %s": " · unos %s",
+"Cherche « %s » dans l'hôtel des ventes.": "Busca «%s» en la casa de subastas.",
+"Cibles : seulement les quêtes de la zone où tu es": "Objetivos: solo las misiones de la zona donde estás",
+"Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Los monstruos de otra zona esperan a que estés allí. En una mazmorra: las misiones de esa mazmorra.",
+"zone actuelle en cours ici current zone": "zona actual aquí current zone",
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "En el juego es el retrato del monstruo. Un clic lo selecciona y le pone tu marca."
 }

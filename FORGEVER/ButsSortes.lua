@@ -203,6 +203,7 @@ local function libram(o, pick, quest, rows, g)
     if w and not s.done then
       s.where, s.how = w.text, w.how
       s.cost = w.unit and w.unit * (s.need - s.cur) or nil
+      if w.how == "ah" or G.inMail(r.id) >= s.need - s.cur then G.market(s, r.id, s.need - s.cur, w.unit); at = s.at end
     end
     if s.done then ready[#ready + 1] = s
     else

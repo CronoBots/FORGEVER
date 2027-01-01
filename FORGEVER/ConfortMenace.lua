@@ -56,8 +56,8 @@ local function build()
   end
   -- (23/12/2026, capture « comment optimiser la barre de menace ») le chiffre au bout, et un repère à 80 % : là, lève le pied
   b.pct = ns.ConfortText and ns.ConfortText(b, "bold", 10) or b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  -- (01/01/2027, « le % sous la barre et centré » : le bout de la barre est à la progression de quête)
-  b.pct:SetPoint("TOP", b, "BOTTOM", 0, -4); b.pct:SetJustifyH("CENTER"); b.pct:SetShadowOffset(1, -1)
+  -- (01/01/2027, « % de menace remis à droite » : au bout de sa jauge, la même place qu'avant : sous la progression de quête)
+  b.pct:SetPoint("LEFT", b, "RIGHT", 12, -5); b.pct:SetJustifyH("LEFT"); b.pct:SetShadowOffset(1, -1)
   b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetColorTexture(1, 1, 1, 0.55); b.mark:SetWidth(1)
   local function mark(s, w)
     if not ns.isNum(w) or w <= 0 then s.mark:Hide() return end

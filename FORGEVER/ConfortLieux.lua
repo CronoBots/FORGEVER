@@ -589,7 +589,7 @@ local function entries(map)
   end
   if on("lmTransitions") then
     for _, d in ipairs(D.passages) do
-      if d[1] == map and mapName(d[4]) then add("passage", d[2], d[3], d, 16, "passage", PALE) end
+      if d[1] == map and mapName(d[4]) then add("passage", d[2], d[3], d, 11, "passage", PALE) end
     end
   end
   if on("lmSkyborne") then

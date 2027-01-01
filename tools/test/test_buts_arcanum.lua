@@ -31,7 +31,7 @@ local function now(o) return o.steps[o.now] end
 local function byItem(o, id) for _, s in ipairs(o.steps) do if s.item == id then return s end end end
 local o, s = read(); print("  " .. s)
 -- (01/01/2027, « une étape réalisable plus proche doit être proposée avant ») En ville : le libram, à l'hôtel des ventes
-check("à Orgrimmar : le libram d'abord, à l'hôtel des ventes", now(o).item == 11737 and o.at.map == 1454 and now(o).where == "Hôtel des ventes", s)
+check("à Orgrimmar : le libram d'abord, à l'hôtel des ventes", now(o).item == 11737 and o.at.map == 1454 and now(o).where:find("^Achète%-le à l'hôtel des ventes · environ ") ~= nil and now(o).buy == 1, now(o).where)
 MAP, X, Y = 1448, 0.535, 0.834
 o, s = read(); print("  " .. s)
 check("les quatre matières, le diamant déjà là", byItem(o, 11737) and byItem(o, 11754).done and byItem(o, 11951).need == 4 and byItem(o, 11563).need == 4)

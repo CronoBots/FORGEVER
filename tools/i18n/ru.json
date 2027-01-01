@@ -8248,5 +8248,18 @@
 " · vu il y a peu": " · недавно замечен",
 "C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.": "Это элитный враг: приходите не в одиночку, если не уверены.",
 "Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.": "Обойдите места, где он может появиться: если его нет, стрелка укажет на следующее.",
-"Suivre le prochain rang": "Отслеживать следующее звание"
+"Suivre le prochain rang": "Отслеживать следующее звание",
+"Clic : chercher « %s » dans l'hôtel des ventes": "Щелчок: искать «%s» на аукционе",
+"Hôtel des ventes ouvert sur l'objet à acheter": "Аукцион открывается на нужном предмете",
+"Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.": "Если стрелка привела тебя на аукцион ради цели, предмет ищется сразу при открытии. Без твоих щелчков ничего не покупается.",
+"objectif acheter enchère achat recherche hv goal buy auction search": "цель купить аукцион поиск goal buy",
+"Déjà acheté : il t'attend dans une boîte aux lettres": "Уже куплено: ждёт тебя в почтовом ящике",
+"Achètes-en %d à l'hôtel des ventes": "Купи %d шт. на аукционе",
+"Achète-le à l'hôtel des ventes": "Купи на аукционе",
+" · environ %s": " · около %s",
+"Cherche « %s » dans l'hôtel des ventes.": "Найди «%s» на аукционе.",
+"Cibles : seulement les quêtes de la zone où tu es": "Цели: только задания зоны, где ты находишься",
+"Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Монстры из другой зоны ждут, пока ты туда придёшь. В подземелье: задания этого подземелья.",
+"zone actuelle en cours ici current zone": "текущая зона здесь current zone",
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "В игре это портрет монстра. Щелчок берёт его в цель и ставит твою метку."
 }

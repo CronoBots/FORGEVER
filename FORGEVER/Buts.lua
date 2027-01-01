@@ -255,9 +255,16 @@ end
 -- Butin dans le monde : rien à situer, mais l'hôtel des ventes peut l'avoir
 function BY.w(d, a, b, c, steps)
   local price = num(call("AHPrice", d.id))
+  if price and price > 0 or G.inMail(d.id) > 0 then
+    -- (en vente : c'est ce qu'il y a de sûr à faire ; le butin au hasard n'est qu'une chance)
+    steps[#steps + 1] = { text = L("Butin de monstres, dans le monde", "Loot from monsters, in the world"), quiet = true }
+    local s = G.market({ item = d.id, at = G.auction() }, d.id, 1, price)
+    s.text, s.where = s.where, s.at and G.mapName(s.at.map) or nil
+    steps[#steps + 1] = s
+    return
+  end
   steps[#steps + 1] = { text = L("Butin de monstres, dans le monde", "Loot from monsters, in the world") }
-  steps[#steps + 1] = { text = price and price > 0 and ns.MoneyText and string.format(L("Ou achète-la à l'hôtel des ventes : %s", "Or buy it at the auction house: %s"), ns.MoneyText(price))
-    or L("Ou achète-la à l'hôtel des ventes", "Or buy it at the auction house") }
+  steps[#steps + 1] = { text = L("Ou achète-la à l'hôtel des ventes", "Or buy it at the auction house"), how = "ah", item = d.id, buy = 1 }
 end
 
 function G.kinds.item(g)
@@ -451,6 +458,11 @@ function G.go(g, quiet, auto, step)
     if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end
     return false
   end
+  -- (déjà devant l'hôtel des ventes : l'objet y est cherché, la flèche n'a plus rien à montrer)
+  if not quiet and not auto and ns:IsAHOpen() then
+    local s = step or G.toBuy(g)
+    if s and s.how == "ah" and s.item and G.search(s) then return true end
+  end
   if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
   if not ns.GoTo(o.at.map, o.at.x, o.at.y, o.at.label or o.title, nil, true) then
     if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) end
@@ -515,7 +527,7 @@ local function signature(l)
     local o = G.steps(g)
     t[#t + 1] = (lead == g and ">" or "") .. g.kind .. ":" .. tostring(g.id) .. (g.done and "!" or "") .. "=" .. tostring(o.title) .. "#" .. tostring(o.icon)
     for _, s in ipairs(o.steps) do
-      t[#t + 1] = tostring(s.text) .. "/" .. tostring(s.cur) .. "/" .. tostring(s.need) .. (s.done and "+" or "-")
+      t[#t + 1] = tostring(s.text) .. "/" .. tostring(s.cur) .. "/" .. tostring(s.need) .. (s.done and "+" or "-") .. tostring(s.how) .. tostring(s.buy)
     end
     if o.at then t[#t + 1] = "@" .. tostring(o.at.map) .. ":" .. tostring(o.at.x) .. ":" .. tostring(o.at.y) end
   end

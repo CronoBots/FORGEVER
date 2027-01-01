@@ -8568,5 +8568,18 @@
 " · vu il y a peu": " · visto há pouco",
 "C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.": "É um elite: venha acompanhado se não tiver certeza.",
 "Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.": "Passe pelos lugares onde ele pode aparecer: a seta vai para o próximo quando ele não está.",
-"Suivre le prochain rang": "Acompanhar o próximo posto"
+"Suivre le prochain rang": "Acompanhar o próximo posto",
+"Clic : chercher « %s » dans l'hôtel des ventes": "Clique: procurar “%s” na casa de leilões",
+"Hôtel des ventes ouvert sur l'objet à acheter": "Casa de leilões abre no item a comprar",
+"Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.": "Se a seta levou você à casa de leilões por um objetivo, o item é procurado ao abri-la. Nada é comprado sem os seus cliques.",
+"objectif acheter enchère achat recherche hv goal buy auction search": "objetivo comprar leilão procurar goal buy",
+"Déjà acheté : il t'attend dans une boîte aux lettres": "Já comprado: espera por você em uma caixa de correio",
+"Achètes-en %d à l'hôtel des ventes": "Compre %d na casa de leilões",
+"Achète-le à l'hôtel des ventes": "Compre na casa de leilões",
+" · environ %s": " · cerca de %s",
+"Cherche « %s » dans l'hôtel des ventes.": "Procure “%s” na casa de leilões.",
+"Cibles : seulement les quêtes de la zone où tu es": "Alvos: só as missões da zona onde você está",
+"Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Os monstros de outra zona esperam até você chegar lá. Em uma masmorra: as missões dela.",
+"zone actuelle en cours ici current zone": "zona atual aqui current zone",
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "No jogo, é o retrato do monstro. Um clique o seleciona e coloca a sua marca."
 }

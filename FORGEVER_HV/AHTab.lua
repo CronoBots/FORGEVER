@@ -571,7 +571,7 @@ local function search(q)
     S.want = nil
     if want and S.view == "buy" then
       for _, x in ipairs(S.results) do
-        if x.id == want.id and (x.key.itemSuffix or 0) == (want.suf or 0) then pick(x) return end
+        if x.id == want.id and (x.key.itemSuffix or 0) == (want.suf or 0) then x.again = want.n; pick(x) return end
       end
     end
     if #only == 1 and S.view == "buy" then pick(only[1]) else refresh() end
@@ -2297,7 +2297,7 @@ end
 
 -- Chercher un objet par son nom dans notre onglet, vue « Acheter » (les boutons « Chercher à l'HV » de l'addon) : vrai si
 -- la recherche est partie. Rien n'est demandé à la fenêtre de Blizzard (voir ns:SearchAH, Auction.lua).
--- want = { id, suf } : la ligne de cet objet (et de cette variante « … de l'aigle ») est choisie dès la réponse ; l'achat
+-- want = { id, suf, n, keep } (n : combien en acheter ; keep : ta vue habituelle reste retenue) : la ligne de cet objet (et de cette variante « … de l'aigle ») est choisie dès la réponse ; l'achat
 -- reste à ton clic sur « Acheter », puis sur « Confirmer ».
 -- Ta liste de courses ouverte dans « Acheter » (depuis la page Équipement : enchantements à poser)
 function ns.AHShowCraftList()
@@ -2319,11 +2319,13 @@ function ns.AHTabFind(q, want)
   if not panel then ns:AttachAHTab() end
   if not (panel and panel.left and panel.left.search) then return false end
   if not panel:IsShown() then showPanel(true) end
+  local view = ns.db.ahView
   if S.view ~= "buy" then setView("buy") end
+  if type(want) == "table" and want.keep then ns.db.ahView = view end
   panel.left.search:SetText(q)
   S.sel = nil
   S.list, S.line = nil, nil
-  S.want = type(want) == "table" and ns.isNum(want.id) and { id = want.id, suf = ns.isNum(want.suf) and want.suf or 0 } or nil
+  S.want = type(want) == "table" and ns.isNum(want.id) and { id = want.id, suf = ns.isNum(want.suf) and want.suf or 0, n = ns.isNum(want.n) and want.n or nil } or nil
   search(q)
   return true
 end

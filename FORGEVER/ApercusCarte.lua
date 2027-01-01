@@ -412,13 +412,13 @@ P("questMarks", function()
 end)
 -- QuetesCibles.lua, build() : le visage, le nom, la progression et la quête ; le signe que pose le clic
 P("questFaces", function()
-  local skull = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:14|t "
+  local skull, logo = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:14|t ", "|TInterface\\GossipFrame\\ActiveQuestIcon:14|t "
   return { kind = "list", rows = {
     { icon = I .. "Ability_Hunter_Pet_Boar", text = skull .. gold(L("Sanglier tacheté", "Mottled Boar")) .. white("   3/8") },
-    { text = soft(L("La dent tranchante", "Cutting Teeth")) },
+    { text = logo .. soft(L("La dent tranchante", "Cutting Teeth")) },
     { icon = I .. "Ability_Hunter_Pet_Scorpid", text = skull .. gold(L("Scorpide ouvrier", "Scorpid Worker")) .. white("   4/10") },
-    { text = soft(L("L'aiguillon du scorpide", "Sting of the Scorpid")) } },
-    caption = L("En jeu, c'est le visage du monstre en 3D. Un clic le cible et lui pose ton signe.", "In game, it shows the monster's 3D face. A click targets it and puts your mark on it.") }
+    { text = logo .. soft(L("L'aiguillon du scorpide", "Sting of the Scorpid")) } },
+    caption = L("En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.", "In game, it shows the monster's portrait. A click targets it and puts your mark on it.") }
 end)
 -- ConfortQuetes.lua, sparkle() : le réglage du jeu qui fait briller ce qui se ramasse
 P("questSparkles", function()

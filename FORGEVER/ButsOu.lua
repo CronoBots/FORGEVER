@@ -10,6 +10,7 @@ if not G then return end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goalsWhere", parent = "goals", label = "Dire où aller sous l'étape en cours", desc = "Une petite ligne sous l'étape du moment : chez quel marchand, sur quel monstre ou dans quelle zone.", def = true },
+  { key = "goalsAH", parent = "goals", label = "Hôtel des ventes ouvert sur l'objet à acheter", desc = "Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.", def = true, search = "objectif acheter enchère achat recherche hv goal buy auction search" },
 })
 
 local function L(fr, en) return ns.FrEn(fr, en) end
@@ -32,6 +33,101 @@ local function auction()
   local p = ask(ns.NearestService, "hv")
   return type(p) == "table" and num(p.map) and num(p.x) and { map = p.map, x = p.x, y = p.y, label = L("Hôtel des ventes", "Auction house") } or nil
 end
+G.auction = auction
+-- Acheté, mais encore au courrier (01/01/2027) : sans cela l'étape redemanderait d'acheter ce qui attend dans ta boîte aux
+-- lettres. Retenu à chaque achat (Auction.lua, noteBuy) : combien, et combien tu en avais ; oublié quand c'est arrivé dans
+-- tes sacs, quand la boîte est vide, ou au bout d'un mois (le jeu renvoie le courrier).
+local MONTH = 30 * 86400
+local function mailStore()
+  if not (ns.db and ns.charKey) then return {} end
+  ns.db.goalsMail = type(ns.db.goalsMail) == "table" and ns.db.goalsMail or {}
+  local t = ns.db.goalsMail[ns.charKey]
+  if type(t) ~= "table" then t = {}; ns.db.goalsMail[ns.charKey] = t end
+  return t
+end
+function G.inMail(id)
+  local t = mailStore()
+  local m = t[id]
+  if type(m) ~= "table" then return 0 end
+  local have = num(call("OwnedCount", id)) or 0
+  if have < m.base then m.base = have end -- (utilisé ou vendu entre-temps)
+  local left = m.n - (have - m.base)
+  if left <= 0 or (time and time() or 0) - (m.t or 0) > MONTH then t[id] = nil return 0 end
+  return left
+end
+function G.bought(id, n)
+  if not (num(id) and num(n) and n > 0 and G.on() and #G.list() > 0) then return end
+  local left = G.inMail(id)
+  mailStore()[id] = { n = left + n, base = num(call("OwnedCount", id)) or 0, t = time and time() or 0 }
+  G.soon("BOUGHT")
+end
+local boxed -- lettres restantes à la dernière lecture de la boîte
+ns.ConfortEvent("goals", { "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }, function(event)
+  if event == "MAIL_INBOX_UPDATE" then
+    local shown, total = ask(GetInboxNumItems)
+    boxed = num(shown) and math.max(shown, num(total) or 0) or nil
+  else
+    if boxed == 0 and next(mailStore()) then wipe(mailStore()); G.soon("MAIL") end
+    boxed = nil
+  end
+end)
+-- Ce qui s'achète à d'autres joueurs, dit en entier : combien, où, et pour combien environ (01/01/2027, « ça ne me dit pas
+-- quoi faire, juste hôtel des ventes »). buy : combien il en reste à acheter.
+function G.market(s, id, missing, unit)
+  local mail = G.inMail(id)
+  if mail >= missing then
+    s.how, s.buy, s.at, s.cost = "mail", nil, nil, nil
+    s.where = L("Déjà acheté : il t'attend dans une boîte aux lettres", "Already bought: it is waiting in a mailbox")
+    return s
+  end
+  local n = missing - mail
+  s.how, s.buy, s.cost = "ah", n, unit and unit > 0 and unit * n or nil
+  s.where = (n > 1 and string.format(L("Achètes-en %d à l'hôtel des ventes", "Buy %d at the auction house"), n) or L("Achète-le à l'hôtel des ventes", "Buy it at the auction house"))
+    .. (s.cost and ns.MoneyText and string.format(L(" · environ %s", " · about %s"), ns.MoneyText(s.cost)) or "")
+  return s
+end
+-- L'achat à faire pour cet objectif : l'étape en cours, ou la première à acheter quand l'étape en cours n'a pas de lieu
+function G.toBuy(g)
+  local o = g and not g.done and G.steps(g)
+  local cur = o and o.now and o.steps[o.now]
+  if cur and cur.how == "ah" and cur.item and not cur.done then return cur end
+  if not cur or cur.at then return nil end
+  for _, s in ipairs(o.steps) do if s.how == "ah" and s.item and not s.done then return s end end
+end
+-- Chercher cet achat dans l'hôtel des ventes ouvert : la ligne de l'objet choisie, la quantité déjà mise ; l'achat reste à
+-- tes deux clics. auto : à l'ouverture (sans message, et ta vue habituelle reste retenue).
+function G.search(s, auto, try)
+  if not (s and ns:IsAHOpen()) then return false end
+  local name = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, s.item)
+  if not (ns.isStr(name) and name ~= "") then
+    -- (le jeu n'a pas encore donné le nom : redemandé, trois essais)
+    ask(C_Item and C_Item.RequestLoadItemDataByID, s.item)
+    if (try or 0) < 3 and C_Timer and C_Timer.After then C_Timer.After(0.7, function() G.search(s, auto, (try or 0) + 1) end) return true end
+    return false
+  end
+  if ask(ns.AHTabFind, name, { id = s.item, n = s.buy, keep = auto }) then return true end
+  if not auto then ns.Notice(string.format(L("Cherche « %s » dans l'hôtel des ventes.", "Search for “%s” in the auction house."), name), true) end
+  return false
+end
+-- L'hôtel des ventes s'ouvre : seulement si c'est cet achat que la flèche suivait (venir vendre n'ouvre rien)
+local function arrived()
+  if not ns:IsAHOpen() then return end
+  local g = G.guided()
+  if not g then
+    -- (après un rechargement, le repère posé sur la carte dit encore où tu allais)
+    local p = ask(C_Map and C_Map.GetUserWaypoint)
+    local at = type(p) == "table" and p.position
+    for _, x in ipairs(type(at) == "table" and num(p.uiMapID) and num(at.x) and num(at.y) and G.list() or {}) do
+      local s = G.toBuy(x)
+      if s and s.at and s.at.map == p.uiMapID and math.abs(s.at.x - at.x * 100) < 0.3 and math.abs(s.at.y - at.y * 100) < 0.3 then g = x break end
+    end
+  end
+  G.search(G.toBuy(g), true)
+end
+ns.ConfortEvent("goalsAH", { "AUCTION_HOUSE_SHOW" }, function()
+  if not G.on() then return end
+  if C_Timer and C_Timer.After then C_Timer.After(0.2, arrived) else arrived() end
+end)
 -- « Xizk · Baie-du-Butin (29, 77) · 320 m » : « Xizk, Baie-du-Butin »
 local function short(t)
   t = tostring(t or ""):gsub(" %(%d+, %d+%).*$", ""):gsub(" · ", ", ")
@@ -255,6 +351,7 @@ function G.mat(id, need, have)
     s.at, s.where, s.how = w.at, w.text, w.how
     s.tip = #w.lines > 0 and table.concat(w.lines, "\n") or nil
     s.cost = w.unit and w.unit * (need - have) or nil
+    if w.how == "ah" or G.inMail(id) >= need - have then G.market(s, id, need - have, w.unit) end
   end
   return s
 end

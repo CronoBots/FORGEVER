@@ -160,9 +160,9 @@ check("« Ne plus suivre » : retiré, page fermée", not G.has("ench", 5) and n
 G.add("ench", 5); g = goal("ench", 5)
 ns._GoalsScreen.redraw()
 local function shown() local t = {}; for _, b in ipairs(ns._GoalsScreen.blocks) do if b.btn.goal == g then for _, l in ipairs(b.lines) do if l:IsShown() then t[#t + 1] = l:GetText() end end end end return table.concat(t, "|") end
-check("à l'écran : où aller, sous l'étape en cours", shown():find("Hôtel des ventes", 1, true), shown())
+check("à l'écran : quoi faire, combien et où, sous l'étape en cours", shown():find("Achètes%-en %d+ à l'hôtel des ventes"), shown())
 ns:SetConfort("goalsWhere", false); ns._GoalsScreen.redraw()
-check("coupé : plus de ligne", not shown():find("Hôtel des ventes", 1, true), shown())
+check("coupé : plus de ligne", not shown():find("hôtel des ventes", 1, true), shown())
 ns:SetConfort("goalsWhere", true)
 -- Les boutons des pages
 check("bouton d'une page : suivre, puis ne plus suivre", G.toggleLabel("ench", 5) == "Ne plus suivre" and G.toggle("ench", 5) == false and not G.has("ench", 5) and G.toggle("ench", 5) == true)

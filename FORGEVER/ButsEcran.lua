@@ -157,7 +157,9 @@ local function tip(self)
     GameTooltip:AddLine(L("Objectif atteint", "Goal reached"), 0.3, 1, 0.4)
     GameTooltip:AddLine(L("Clic : le ranger", "Click: put it away"), 0.6, 0.6, 0.6)
   else
-    if o.at then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), o.at.label or o.title or ""), 0.6, 0.6, 0.6, true) end
+    local s = ns:IsAHOpen() and G.toBuy(g)
+    if s then GameTooltip:AddLine(string.format(L("Clic : chercher « %s » dans l'hôtel des ventes", "Click: search for “%s” in the auction house"), (G.itemName(s.item))), 0.6, 0.6, 0.6, true)
+    elseif o.at then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), o.at.label or o.title or ""), 0.6, 0.6, 0.6, true) end
     GameTooltip:AddLine(L("Clic droit : sa page, étape par étape", "Right-click: its page, step by step"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(L("Croix, ou Maj + clic : ne plus suivre", "Cross, or Shift-click: stop tracking"), 0.6, 0.6, 0.6)
   end

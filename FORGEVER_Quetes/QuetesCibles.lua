@@ -7,12 +7,13 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagé
 -- suivent aussi pendant le combat.
 -- Monstres : QuetesMonstresData.lua et ConfortQuetesData.lua (QuestieDB, GPL-3.0) ; noms : ceux que rend le jeu.
 
-local MAX, W, H, GAP, FACE = 5, 226, 50, 4, 42
+local MAX, W, H, GAP, FACE = 5, 256, 50, 4, 42
 local MAX_MACRO = 250 -- octets d'une macro (le jeu en lit 255)
 local KILL_ICON = "Interface\\Icons\\INV_Sword_04"
 
 ns.ConfortDefine("quetes", "Repères", {
-  { key = "questFaces", label = "Cibles de tes quêtes à l'écran", desc = "À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = false },
+  { key = "questFaces", label = "Cibles de tes quêtes à l'écran", desc = "À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = true },
+  { key = "questFacesHere", parent = "questFaces", label = "Cibles : seulement les quêtes de la zone où tu es", desc = "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.", def = true, search = "zone actuelle en cours ici current zone" },
   { key = "questFacesTracked", parent = "questFaces", label = "Cibles : seulement les quêtes suivies", desc = "Celles affichées à l'écran. Coupé : toutes les quêtes de ton journal.", def = true },
   { key = "questFacesItems", parent = "questFaces", label = "Aussi les monstres qui portent un objet de quête", desc = "Celui qui donne l'objet le plus souvent, ou celui qui est près de toi.", def = true },
   { key = "questFacesMax", parent = "questFaces", kind = "choice", label = "Cibles affichées au plus", desc = "Les plus proches d'abord.", def = 4, options = { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" } } },
@@ -154,6 +155,26 @@ local function carriers(q, text)
   end
 end
 
+-- Cet objectif se fait-il dans la zone où tu es ? (01/01/2027 : « uniquement pour les quêtes de la zone en cours »)
+-- D'après nos lieux d'abord ; sans lieu connu pour cette quête ici, d'après ce que le jeu montre sur la carte de la zone.
+-- Dans un donjon : les quêtes rangées sous son nom dans ton journal.
+local function zoneTest(map)
+  local zone = map and ns._Fleche and ns._Fleche.zoneOf(map) or map
+  local spots, shown = zone and ns._QuestSpots and ns._QuestSpots(zone) or {}, {}
+  for _, m in ipairs(zone == map and { zone } or { zone, map }) do
+    for _, p in ipairs(ask(C_QuestLog.GetQuestsOnMap, m) or {}) do if type(p) == "table" and num(p.questID) then shown[p.questID] = true end end
+  end
+  local inside = ask(IsInInstance) == true
+  local name = inside and str(ask(GetInstanceInfo)) or nil
+  return zone, function(q, key, header, t)
+    if t.near then return true end
+    if inside then return name ~= nil and header == name or shown[q] == true end
+    if not zone then return true end
+    if spots[q] and next(spots[q]) then return spots[q][key] ~= nil and #spots[q][key] > 0 end
+    return shown[q] == true
+  end
+end
+
 local function tracked(Q, q) return not Q.GetQuestWatchType or ask(Q.GetQuestWatchType, q) ~= nil end
 -- Une ligne par objectif : { key, quest, title, names, npc, item, chance, have, need, near, at, far, super }
 local function targets(max)
@@ -162,8 +183,12 @@ local function targets(max)
   local map, near = num(ask(C_Map and C_Map.GetBestMapForUnit, "player")), seen()
   local super = num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID))
   local only, items = ns:ConfortOn("questFacesTracked"), ns:ConfortOn("questFacesItems")
+  local zone, here = zoneTest(map)
+  if not ns:ConfortOn("questFacesHere") then here = nil end
+  local header
   for i = 1, num(ask(Q.GetNumQuestLogEntries)) or 0 do
     local info = ask(Q.GetInfo, i)
+    if type(info) == "table" and info.isHeader then header = str(info.title) end
     local q = type(info) == "table" and not info.isHeader and num(info.questID)
     if q and (not only or q == super or tracked(Q, q)) and ask(Q.IsComplete, q) ~= true then
       local objs, count = ask(Q.GetQuestObjectives, q) or {}, 0
@@ -190,8 +215,8 @@ local function targets(max)
           end
           t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
           t.have, t.need, t.super = num(o.numFulfilled) or 0, num(o.numRequired) or 0, q == super
-          t.at, t.far = nearest(q, key, map)
-          out[#out + 1] = t
+          t.at, t.far = nearest(q, key, zone)
+          if not here or here(q, key, header, t) then out[#out + 1] = t end
         end
       end
     end
@@ -273,7 +298,7 @@ local function tip(b)
 end
 local function build(i)
   local b = CreateFrame("Button", "FORGEVERCibleQuete" .. i, box, "SecureActionButtonTemplate")
-  b.t, b.drawn = false, false
+  b.t, b.drawn, b.look = false, false, false
   b:SetSize(W, H); b:SetPoint("TOPLEFT", 0, -(i - 1) * (H + GAP)); b:Hide()
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:SetAttribute("useOnKeyDown", false); b:SetAttribute("type1", "macro")
   -- Le fond des infobulles du jeu, dessous : il ne prend pas la souris
@@ -293,7 +318,13 @@ local function build(i)
   b.mark = b.over:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(16, 16); b.mark:SetPoint("CENTER", b.face, "BOTTOMRIGHT", -3, 4)
   b.count = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.count:SetPoint("TOPRIGHT", -10, -9); b.count:SetJustifyH("RIGHT")
   b.name = b.over:CreateFontString(nil, "OVERLAY", "GameFontNormal"); b.name:SetPoint("TOPLEFT", b.face, "TOPRIGHT", 9, -1); b.name:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
-  b.quest = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.quest:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 9, 2); b.quest:SetPoint("RIGHT", -10, 0)
+  -- Le rond de la quête, celui du journal et de la carte (01/01/2027, « avoir le logo de quête à côté du nom ») : sombre, ou
+  -- doré pour la quête que la flèche suit
+  b.ring = b.over:CreateTexture(nil, "ARTWORK"); b.ring:SetSize(18, 18); b.ring:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 7, -1)
+  b.dots = b.over:CreateTexture(nil, "OVERLAY"); b.dots:SetSize(18, 18); b.dots:SetPoint("CENTER", b.ring)
+  -- L'avancée, en fine barre au bas du cadre
+  b.bar = b.over:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("BOTTOMLEFT", 4, 4); b.bar:SetHeight(2); b.bar:SetColorTexture(1, 0.82, 0, 0.9); b.bar:Hide()
+  b.quest = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.quest:SetPoint("LEFT", b.ring, "RIGHT", 4, 0); b.quest:SetPoint("RIGHT", -10, 0)
   b.quest:SetTextColor(0.75, 0.77, 0.83)
   for _, t in ipairs({ b.name, b.quest }) do t:SetJustifyH("LEFT"); if t.SetWordWrap then t:SetWordWrap(false) end end
   b:RegisterForDrag("LeftButton")
@@ -317,6 +348,24 @@ local function build(i)
   return b
 end
 
+-- Le portrait que le jeu lui fait (celui du cadre de la cible, toujours bien cadré) ; faux si le jeu n'en donne pas
+local function portrait(b)
+  local id = num(ask(b.model.GetDisplayInfo, b.model))
+  if not (id and id > 0 and SetPortraitTextureFromCreatureDisplayID) then return false end
+  if b.look ~= id then
+    if not pcall(SetPortraitTextureFromCreatureDisplayID, b.face, id) then return false end
+    b.look = id
+  end
+  b.face:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  return true
+end
+-- Un nom trop long rapetisse un peu, plutôt que d'être coupé
+local function fit(t, room)
+  if not t.SetTextScale then return end
+  t:SetTextScale(1)
+  local w = num(ask(t.GetUnboundedStringWidth, t))
+  if w and w > room and w > 0 then t:SetTextScale(math.max(0.8, room / w)) end
+end
 -- Le visage : son modèle en 3D dès que le jeu le connaît, sinon le portrait du monstre en vue, sinon une image
 local function paintFace(b, t)
   if t.npc and b.model.SetCreature and hasLook(t.npc) then
@@ -327,9 +376,15 @@ local function paintFace(b, t)
         if b.model.SetPortraitZoom then pcall(b.model.SetPortraitZoom, b.model, 1) end
       else b.drawn = false end
     end
-    if b.drawn then b.model:Show(); b.face:Hide(); return end
+    if b.drawn then
+      -- (le modèle reste là, invisible : il donne le numéro du portrait, parfois une seconde plus tard)
+      local ok = portrait(b)
+      b.model:Show(); b.model:SetAlpha(ok and 0 or 1); b.face:SetShown(ok)
+      if not ok then waiting[t.npc] = waiting[t.npc] or 0 else waiting[t.npc] = nil end
+      return
+    end
   end
-  b.drawn = false
+  b.drawn, b.look = false, false
   b.model:Hide(); b.face:Show()
   if t.near and SetPortraitTexture and pcall(SetPortraitTexture, b.face, t.near) then b.face:SetTexCoord(0, 1, 0, 1); return end
   b.face:SetTexture(t.item and ask(C_Item and C_Item.GetItemIconByID, t.item) or KILL_ICON); b.face:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -341,6 +396,8 @@ local function paintCount(b)
   local o = (ask(C_QuestLog.GetQuestObjectives, t.quest) or {})[t.n]
   if type(o) == "table" then t.have, t.need, t.finished = num(o.numFulfilled) or t.have, num(o.numRequired) or t.need, o.finished == true end
   b.count:SetText(t.finished and "|A:common-icon-checkmark:14:14|a" or t.need > 0 and (t.have .. "/" .. t.need) or "")
+  local part = t.finished and 1 or t.need > 0 and math.min(1, t.have / t.need) or 0
+  b.bar:SetShown(part > 0); if part > 0 then b.bar:SetWidth((W - 8) * part) end
   b.over:SetAlpha(t.finished and 0.55 or 1)
 end
 local function paint(b, t)
@@ -351,7 +408,14 @@ local function paint(b, t)
   local m = ns.TargetMark()
   b.mark:SetShown(m > 0)
   if m > 0 then b.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m) end
+  ns.GameArt(b.ring, t.super and "ui-questpoi-questnumber-supertracked" or "ui-questpoi-questnumber")
+  ns.GameArt(b.dots, t.super and "quest-in-progress-icon-brown" or "quest-in-progress-icon-yellow")
+  if not b.ring:IsShown() then -- (dessin absent de ce client : le point d'interrogation des quêtes)
+    b.ring:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon"); b.ring:SetTexCoord(0, 1, 0, 1); b.ring:Show(); b.dots:Hide()
+  end
   paintFace(b, t); paintCount(b)
+  local room = W - FACE - 14
+  fit(b.name, room - 6 - (num(ask(b.count.GetStringWidth, b.count)) or 30)); fit(b.quest, room - 26)
   b:Show()
   if GameTooltip:IsOwned(b) then tip(b) end
 end
@@ -397,7 +461,7 @@ end
 ns.ConfortEvent("questFaces", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
   "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }, function() refresh() end)
 ns.ConfortEvent("questFaces", "PLAYER_REGEN_DISABLED", drop) -- (en combat, le jeu ne laisse plus le lâcher)
-ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesItems", "questFacesMax", "targetMark" }, function()
+ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesHere", "questFacesItems", "questFacesMax", "targetMark" }, function()
   _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")
   refresh()
 end)

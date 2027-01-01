@@ -15,12 +15,15 @@ C_QuestLog = C_QuestLog or {}
 C_QuestLog.GetNumQuestLogEntries = function() return #LOG end
 C_QuestLog.GetInfo = function(i) return LOG[i] end
 C_QuestLog.GetQuestObjectives = function(q) return OBJ[q] end
+local ONMAP = { { questID = 8460 }, { questID = 789 } } -- (ce que le jeu montre sur la carte de la zone)
+C_QuestLog.GetQuestsOnMap = function() return ONMAP end
 C_QuestLog.IsComplete = function() return false end
 C_QuestLog.GetQuestWatchType = function(q) return WATCH[q] end
 C_Item = C_Item or {}
 C_Item.GetItemNameByID = function(id) if id == 4862 then return "Queue de scorpide" end end
 C_Item.GetItemIconByID = function() return 134321 end
 local NAMES = { [7153] = "Guerrier Mort-bois", [7155] = "Guide Mort-bois", [7154] = "Jardinier Mort-bois", [3124] = "Scorpide ouvrier", [3281] = "Scorpide guerrier" }
+C_Map = C_Map or {}; C_Map.GetBestMapForUnit = function() return 1448 end
 local TAXI, SUPER, INST = false, 8460, nil
 UnitOnTaxi = function() return TAXI end
 IsInInstance = function() return INST ~= nil, INST or "none" end
@@ -47,8 +50,8 @@ check("« Nom : 3/6 personnages tués »", k("Guide Mort-bois : 3/6 personnages 
 check("« Nom tué : 3/8 », « Name slain: 3/8 », « 3/8 Name slain »", k("Sanglier tacheté tué : 3/8") == "Sanglier tacheté" and k("Mottled Boar slain: 3/8") == "Mottled Boar" and k("3/8 Mottled Boar slain") == "Mottled Boar")
 check("une autre phrase : rien", k("Péon réveillé : 1/5") == nil and k("Parlez à Salfa") == nil)
 
-check("coupé au départ : rien à l'écran", ns:ConfortOn("questFaces") == false and F.box() == nil)
-ns:SetConfort("questFaces", true); RunTimers()
+check("allumé au départ, pour la zone où tu es", ns:ConfortOn("questFaces") == true and ns:ConfortOn("questFacesHere") == true)
+FireEvent("QUEST_LOG_UPDATE"); RunTimers()
 local L = F.targets()
 check("seulement les objectifs pas finis : le guide et un porteur", #L == 2 and L[1].names[1] == "Guide Mort-bois", #L)
 local b = F.rows()[1]
@@ -61,6 +64,17 @@ check("porteurs : plusieurs noms, tant que rien n'est ciblé", F.rows()[2]:GetAt
 check("le jeu ne connaît pas encore son allure : pas de modèle", rawget(b.model, "_creature") == nil)
 LOOK[7155] = true; F.draw()
 check("dès qu'il la connaît : son visage en 3D", b.model._creature == 7155 and b.model._shown, b.model._creature)
+-- Le portrait du jeu dès qu'il donne le numéro d'allure, le logo de la quête, la barre d'avancée
+do
+  local asked
+  MockFrame.GetDisplayInfo = function(s) return rawget(s, "_creature") == 7155 and 6811 or 0 end
+  SetPortraitTextureFromCreatureDisplayID = function(_, id) asked = id end
+  F.draw(); check("portrait bien cadré du jeu", asked == 6811 and b.face._shown, asked)
+  check("le logo de la quête, à côté de son nom", b.ring._shown == true)
+  local large; b.bar.SetWidth = function(_, w) large = w end; F.draw()
+  check("barre d'avancée : la moitié", b.bar._shown and large == 124, large)
+  MockFrame.GetDisplayInfo = nil
+end
 -- Signe choisi
 ns:SetConfort("targetMark", 0); RunTimers(); check("aucun signe : la macro cible seulement", not b:GetAttribute("macrotext1"):find("~", 1, true) and not b.mark._shown)
 ns:SetConfort("targetMark", 8); RunTimers()
@@ -81,6 +95,24 @@ check("fini en combat : une coche, la ligne reste", F.rows()[1]._shown and F.row
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 check("après le combat : la ligne part", F.rows()[1].name._text:find("^Scorpide"), F.rows()[1].name._text)
 OBJ[8460][2] = kill("Guide Mort-bois", 3)
+-- La zone où tu es
+do
+  local all, spots = ONMAP, ns._QuestSpots
+  ns._QuestSpots = function() return {} end
+  ONMAP = { { questID = 789 } }; local l = F.targets()
+  check("une quête d'une autre zone attend", #l == 1 and l[1].quest == 789, #l)
+  plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1 = "Guide Mort-bois"
+  check("… sauf si son monstre est devant toi", #F.targets() == 2); plates = {}
+  ns:SetConfort("questFacesHere", false); check("toutes les zones, au choix", #F.targets() == 2); ns:SetConfort("questFacesHere", true)
+  ns._QuestSpots = function() return { [8460] = { m2 = { { x = 50, y = 50 } } }, [789] = { m9 = { { x = 50, y = 50 } } } } end
+  l = F.targets(); check("nos lieux décident d'abord : l'objectif qui se fait ici", #l == 1 and l[1].quest == 8460, #l)
+  ns._QuestSpots = function() return {} end
+  ONMAP, INST = {}, "party"; local info = GetInstanceInfo; GetInstanceInfo = function() return "Cavernes des Lamentations", "party" end
+  table.insert(LOG, 2, { isHeader = true, title = "Cavernes des Lamentations" })
+  l = F.targets(); check("dans un donjon : ses quêtes à lui", #l == 1 and l[1].quest == 789, #l)
+  table.remove(LOG, 2); INST, GetInstanceInfo = nil, info
+  ONMAP, ns._QuestSpots = all, spots
+end
 -- Options
 SUPER = nil; WATCH[8460] = nil; F.draw(); check("quête pas suivie : pas montrée", F.rows()[1].name._text:find("^Scorpide") and not F.rows()[2]._shown)
 ns:SetConfort("questFacesTracked", false); RunTimers(); check("toutes les quêtes du journal, au choix", #F.targets() == 2)

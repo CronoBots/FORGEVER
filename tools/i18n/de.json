@@ -8610,5 +8610,18 @@
 " · vu il y a peu": " · kürzlich gesehen",
 "C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.": "Ein Elitegegner: Komm mit Freunden, wenn du unsicher bist.",
 "Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.": "Klappere die Orte ab, an denen er erscheinen kann: Ist er nicht da, zeigt der Pfeil zum nächsten.",
-"Suivre le prochain rang": "Nächsten Rang verfolgen"
+"Suivre le prochain rang": "Nächsten Rang verfolgen",
+"Clic : chercher « %s » dans l'hôtel des ventes": "Klick: „%s“ im Auktionshaus suchen",
+"Hôtel des ventes ouvert sur l'objet à acheter": "Auktionshaus öffnet beim gesuchten Gegenstand",
+"Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.": "Hat dich der Pfeil für ein Ziel zum Auktionshaus geführt, wird der Gegenstand beim Öffnen gesucht. Ohne deine Klicks wird nichts gekauft.",
+"objectif acheter enchère achat recherche hv goal buy auction search": "ziel kaufen auktion suche ah goal buy",
+"Déjà acheté : il t'attend dans une boîte aux lettres": "Schon gekauft: wartet in einem Briefkasten",
+"Achètes-en %d à l'hôtel des ventes": "Kauf %d im Auktionshaus",
+"Achète-le à l'hôtel des ventes": "Kauf es im Auktionshaus",
+" · environ %s": " · etwa %s",
+"Cherche « %s » dans l'hôtel des ventes.": "Such „%s“ im Auktionshaus.",
+"Cibles : seulement les quêtes de la zone où tu es": "Ziele: nur Quests der Zone, in der du bist",
+"Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Monster einer anderen Zone warten, bis du dort bist. In einem Dungeon: die Quests dieses Dungeons.",
+"zone actuelle en cours ici current zone": "aktuelle zone hier current zone",
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "Im Spiel ist es das Porträt des Monsters. Ein Klick nimmt es ins Ziel und setzt dein Zeichen."
 }
