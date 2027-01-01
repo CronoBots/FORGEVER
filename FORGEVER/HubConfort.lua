@@ -248,11 +248,22 @@ local function allOn(list, done, none, doneOne)
   ns.Notice(n > 0 and string.format((n == 1 and doneOne) or done, n) or none)
   if hub and hub:IsShown() then ns:RebuildHub() end
 end
+-- Nouveautés de la version : celles que ses notes nomment (01/01/2027 : la liste suit les notes, sans oubli), avec la
+-- liste d'avant quand les notes n'en nomment aucune. Seulement de vrais interrupteurs qui concernent ce personnage.
+function ns._NewKeys()
+  local out, seen = {}, {}
+  local note = ns.UPDATE_NOTES and ns.UPDATE_NOTES[1]
+  for _, it in ipairs(note and note.fr or {}) do
+    local k = ns._NotesSwitchOf and ns._NotesSwitchOf(it)
+    if k and not seen[k] then seen[k] = true; out[#out + 1] = k end
+  end
+  return #out > 0 and out or ns.NEW_FEATURES
+end
 ns.ConfortDefine("general", "Allumer d'un clic", {
   { key = "newFeatures", kind = "action", button = "Tout allumer", label = "Les nouveautés de cette version",
     desc = "La plupart sont coupées au départ. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
     run = function()
-      allOn(ns.NEW_FEATURES, ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
+      allOn(ns._NewKeys(), ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
         ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."),
         ns.FrEn("%d nouveauté allumée. Elle se coupe dans Réglages.", "%d new feature turned on. It can be turned off in Settings."))
     end },

@@ -19,7 +19,40 @@ local ticker
 local function num(v) return ns.isNum(v) and v or nil end
 local function now() return time() end
 local function char() return ns.ConfortChar() end
-local function runs() local c = char(); c.runs = c.runs or {}; return c.runs end
+-- Les choix de chacun à un jet, en une seule ligne une fois la course finie (e.a = « nom;CLASSE;choix;dé~… » au lieu d'une
+-- petite table par joueur, e.all) : mesuré le 01/01/2027, 49 donjons prenaient 1 Mo de mémoire, presque tout ici
+local function packRolls(list)
+  for _, e in ipairs(type(list) == "table" and list or {}) do
+    if type(e) == "table" and type(e.all) == "table" then
+      local out = {}
+      for _, p in ipairs(e.all) do
+        if type(p) == "table" and ns.isStr(p.n) then out[#out + 1] = p.n:gsub("[;~]", "") .. ";" .. (ns.isStr(p.c) and p.c or "") .. ";" .. (num(p.s) or "") .. ";" .. (num(p.r) or "") end
+      end
+      e.a, e.all = #out > 0 and table.concat(out, "~") or nil, nil
+    end
+  end
+  return list
+end
+local function choices(e)
+  if type(e.all) == "table" then return e.all end
+  local out = {}
+  for n, c, s, r in tostring(e.a or ""):gmatch("([^;~]+);([^;~]*);([^;~]*);([^;~]*)") do out[#out + 1] = { n = n, c = c ~= "" and c or nil, s = tonumber(s), r = tonumber(r) } end
+  return out
+end
+local packed -- (les courses d'avant, ou importées : rangées à la première lecture)
+local function runs()
+  local c = char()
+  c.runs = c.runs or {}
+  if packed ~= c.runs then
+    for _, x in ipairs(c.runs) do if type(x) == "table" then packRolls(x.rolls) end end
+    packed = c.runs
+  end
+  return c.runs
+end
+ns._RunChoices, ns._RunPack = choices, packRolls -- (tests)
+local tidy = CreateFrame("Frame")
+tidy:RegisterEvent("PLAYER_LOGIN")
+tidy:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); C_Timer.After(8, function() if ns.db then pcall(runs) end end) end)
 -- Départ du temps (Réglages › « Le temps part ») : en entrant (comme avant), au premier ennemi vaincu ou au premier boss
 local function startMode() local m = ns:Confort("runStart"); return (m == "kill" or m == "boss") and m or "entry" end
 -- Records : un par façon de compter (un temps compté dès l'entrée ne se compare pas à un temps compté au premier boss),
@@ -84,7 +117,7 @@ local function finish(r)
   table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
     mode = r.mode ~= "entry" and r.mode or nil,
     boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0,
-    kills = kills, items = kept, gains = gains, group = r.group, drops = r.drops, rolls = r.rolls and #r.rolls > 0 and r.rolls or nil })
+    kills = kills, items = kept, gains = gains, group = r.group, drops = r.drops, rolls = r.rolls and #r.rolls > 0 and packRolls(r.rolls) or nil })
   while #t > MAX_RUNS do table.remove(t) end
 end
 
@@ -597,7 +630,7 @@ local function drawRun(x)
       local id = tonumber(tostring(e.l):match("item:(%d+)"))
       local info = e.w and (classColor(e.c) .. e.w .. "|r" .. (e.r and " · " .. e.r or "")) or "Personne n'en voulait"
       local tip = {}
-      for _, p in ipairs(e.all or {}) do
+      for _, p in ipairs(choices(e)) do
         tip[#tip + 1] = classColor(p.c) .. p.n .. "|r : " .. (CHOICE[p.s or -1] or "Pas choisi") .. (p.r and " · " .. p.r or "")
       end
       local token = id and ns.IsTierToken and ns.IsTierToken(id)
@@ -625,7 +658,7 @@ function ns.RunTotals()
     -- Jets Besoin : les tiens (ton choix « Besoin » dans la liste des joueurs), gagnés si c'est toi qui l'as eu
     for _, e in ipairs(x.rolls or {}) do
       local mine
-      for _, p in ipairs(e.all or {}) do if p.n == me and (p.s == 0 or p.s == 1) then mine = true end end
+      for _, p in ipairs(choices(e)) do if p.n == me and (p.s == 0 or p.s == 1) then mine = true end end
       if mine then if e.w == me then t.won = t.won + 1 else t.lost = t.lost + 1 end end
     end
     local z = byZ[x.zid]

@@ -397,6 +397,8 @@ local function toggle(f, key)
   t.box = box(t, 8)
   t.sign = newFS(f, t, "bold", 14); t.sign:SetPoint("LEFT", 14, 0); t.sign:SetWidth(14); t.sign:SetJustifyH("CENTER")
   t.text = newFS(f, t, "medium", 12, false, true); t.text:SetPoint("LEFT", 36, 0); t.text:SetJustifyV("MIDDLE")
+  -- (01/01/2027 : combien de ces lignes s'allument ou s'éteignent ici ; replié, rien ne le disait)
+  t.count = newFS(f, t, "regular", 11); t.count:SetPoint("RIGHT", -14, 0); t.count:SetJustifyH("RIGHT"); t.count:SetJustifyV("MIDDLE")
   t:SetScript("OnClick", function() f.open[key] = not f.open[key]; layout(f) end)
   t:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border) end)
   t:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border) end)
@@ -488,6 +490,10 @@ function layout(f)
           or ns.FrEn("%d aide conseillée, éteinte chez toi", "%d recommended helper, off for you"), #list))
       else t.text:SetText(#list .. (#list > 1 and " corrections" or " correction")) end
       color(t.text, s.text)
+      local sw = 0
+      for _, it in ipairs(list) do if switchOf(it) then sw = sw + 1 end end
+      t.count:SetText(sw == 0 and "" or string.format(ns.FrEn("%d à allumer ou éteindre", "%d to turn on or off"), sw))
+      color(t.count, a)
       t:ClearAllPoints(); t:SetPoint("TOPLEFT", 0, -y); t:Show()
       y = y + 34 + 6
       if f.open[key] then

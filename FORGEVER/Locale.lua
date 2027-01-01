@@ -72,6 +72,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["%d victoires sur %d"] = "%d wins out of %d",
   ["%d à %d"] = "%d to %d",
   ["%d à %d h"] = "%d to %d h",
+  ["%d à allumer ou éteindre"] = "%d to turn on or off",
   ["%s %s, niveau %d"] = "%s %s, level %d",
   ["%s : combien au moins sur ton équipement ? (0 : pas de minimum)"] = "%s: how much at least on your gear? (0: no minimum)",
   ["%s coups fatals · %s victoires honorables · %s morts"] = "%s killing blows · %s honorable kills · %s deaths",

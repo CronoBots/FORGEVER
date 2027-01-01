@@ -38,4 +38,17 @@ check("commentaire sur une sous-puce : refusé", refused(*body("**Titre.** Phras
 check("carte et commentaire qui nomment deux réglages : refusés",
       refused(*body("**Titre.** Phrase. <!-- jeu: titre | phrase | icône | set:fishPools | rareAlert --> <!-- option: fishPools -->")))
 check("carte avec son réglage : acceptée", not refused(*body("**Titre.** Phrase. <!-- jeu: titre | phrase | icône | rares | rareAlert -->")))
+
+# Les notes de la prochaine version (01/01/2027) passent les mêmes contrôles dès maintenant, pas le jour de la
+# publication : groupes, puces, réglages et points forts pareils dans les deux langues
+def coming(name):
+    return notes.read(os.path.join(notes.ROOT, "tools", "notes", name)).replace("\r\n", "\n").split("\n## ", 1)
+
+
+fr, en = coming("prochaine.md"), coming("prochaine.en.md")
+if len(fr) > 1 or len(en) > 1:
+    f, e = ("\n" + x[1].split("\n", 1)[1] if len(x) > 1 else "" for x in (fr, en))
+    check("prochaine version : notes prêtes dans les deux langues", not refused(f, e))
+    cards = [l for l in f.split("\n") if notes.CARD_RE.search(l)]
+    check("prochaine version : six points forts au plus", len(cards) <= 6)
 sys.exit(1 if fails else 0)

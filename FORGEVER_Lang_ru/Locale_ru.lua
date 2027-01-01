@@ -180,6 +180,7 @@ WFO_LOCALES.ru = {
   ["%d victoires"] = "побед: %d",
   ["%d victoires sur %d"] = "Побед: %d из %d",
   ["%d à %d h"] = "%d–%d ч",
+  ["%d à allumer ou éteindre"] = "Можно включить или выключить: %d",
   ["%d à la banque"] = "%d в банке",
   ["%d à prendre maintenant"] = "можно взять сейчас: %d",
   ["%s %d sur %d"] = "%s %d из %d",

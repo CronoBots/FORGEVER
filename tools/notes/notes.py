@@ -160,7 +160,11 @@ def option_keys():
             if d == "FORGEVER" or d.startswith("FORGEVER_"):
                 for f in sorted(os.listdir(os.path.join(ROOT, d))):
                     if f.endswith(".lua") and f != "UpdateNotes.lua":
-                        _KEYS.update(re.findall(r'\{ key = "(\w+)"', read(os.path.join(ROOT, d, f))))
+                        src = read(os.path.join(ROOT, d, f))
+                        _KEYS.update(re.findall(r'\{ key = "(\w+)"', src))
+                        # (nom posé en tête du fichier : local KEY = "raidReport" … { key = KEY, …)
+                        if "{ key = KEY" in src:
+                            _KEYS.update(re.findall(r'^local KEY\b[^=\n]*= "(\w+)"', src, re.M))
         # (les sujets des Réglages s'écrivent pareil, « { key = "sacs" … » : ce ne sont pas des réglages)
         cats = read(os.path.join(ROOT, "FORGEVER", "Confort.lua")).split("ns.CONFORT_CATS = {", 1)
         if len(cats) == 2:

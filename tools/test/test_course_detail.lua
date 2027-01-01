@@ -86,6 +86,14 @@ check("ses boss, dans l'ordre, avec leur heure", #boss == 2 and boss[1].x.npc ==
 check("ton objet et ce qu'il t'apportait", #item == 1 and clean(item[1].info._text) == "+12,3 %", item[1] and item[1].info._text)
 check("les jets : gagnant et dé", #rolls == 2 and clean(rolls[1].info._text) == "Brindille · 87" and clean(rolls[2].info._text):find("Personne", 1, true), rolls[1] and rolls[1].info._text)
 check("survol d'un jet : le choix et le dé de chacun", rolls[1] and rolls[1].tip:find("Brindille|r : Besoin · 87", 1, true) and rolls[1].tip:find("Test|r : Cupidité · 41", 1, true), rolls[1] and rolls[1].tip)
+-- Une course finie garde ses jets sur une ligne, sans rien perdre (01/01/2027 : 1 Mo de mémoire pour 49 donjons)
+local e = { l = "item:1", all = { { n = "Blanche Écume", c = "WARRIOR", s = 0, r = 87 }, { n = "Test", s = 3 }, { n = "Sans choix", c = "MAGE" } } }
+ns._RunPack({ e })
+local c = ns._RunChoices(e)
+check("jets rangés puis relus à l'identique", e.all == nil and type(e.a) == "string" and #c == 3 and c[1].n == "Blanche Écume" and c[1].c == "WARRIOR" and c[1].s == 0 and c[1].r == 87
+  and c[2].c == nil and c[2].s == 3 and c[2].r == nil and c[3].s == nil and c[3].c == "MAGE", e.a)
+ns._RunPack({ e }); check("rangé deux fois : pareil", #ns._RunChoices(e) == 3)
+check("un jet sans liste : rien", #ns._RunChoices({}) == 0)
 -- Clic sur un boss : sa page
 local opened
 local realOpen = ns._OpenInstance

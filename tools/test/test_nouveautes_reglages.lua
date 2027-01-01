@@ -75,4 +75,50 @@ ns:ShowUpdateNotes({ N3130 }); RunTimers()
 check("tout est allumé : pas de ligne de conseils", #f.data.advice == 0 and not (f.toggles.advice and f.toggles.advice:IsShown()), #f.data.advice)
 
 print(fails == 0 and "=== NOUVEAUTÉS : RÉGLAGES OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
+-- Prochaine version (01/01/2027) : chaque ligne qui nomme un réglage a bien son interrupteur, chez la bonne classe ;
+-- replié, « N autres changements » dit combien s'allument ou s'éteignent ici ; « Tout allumer » suit les notes
+do
+  local fr = {}
+  local section
+  for l in io.lines("tools/notes/prochaine.md") do
+    l = l:gsub("\r$", "")
+    if l:find("^## ") then section = true end
+    if section and l:find("^%- ") then
+      local card = l:match("<!%-%- jeu: (.-) %-%->")
+      local p = {}
+      for x in ((card or "") .. "|"):gmatch("(.-)|") do p[#p + 1] = strtrim and strtrim(x) or x:match("^%s*(.-)%s*$") end
+      fr[#fr + 1] = { g = 2, t = l:match("%*%*(.-)%*%*") or "?", d = "", c = card and p[1], s = card and p[2], i = card and p[3], o = card and p[4],
+        k = l:match("option: (%w+)") or p[5] }
+    end
+  end
+  local bad, n = {}, 0
+  for _, class in ipairs({ "WARLOCK", "HUNTER" }) do
+    PLAYER.class = class
+    for _, it in ipairs(fr) do
+      local key = it.k or (it.o and it.o:match("^set:(.+)$"))
+      if key then
+        n = n + 1
+        if ns._NotesSwitchOf(it) ~= key and not (key == "goalsPets" and class == "WARLOCK") then bad[#bad + 1] = key end
+      end
+      if it.o and not (it.o == "pets" and class == "WARLOCK") and not ns._NotesOpener(it.o) then bad[#bad + 1] = "page " .. it.o end
+    end
+  end
+  check("prochaine version : chaque réglage nommé a son interrupteur, chaque page s'ouvre", #bad == 0, table.concat(bad, " ") .. " / " .. n)
+  PLAYER.class = "WARLOCK"
+  if #fr > 0 then
+    f.open = {}
+    ns:ShowUpdateNotes({ { v = "99.0", fr = fr, en = fr } }); RunTimers()
+    check("prochaine version : des points forts, et le nombre de lignes à allumer ou éteindre", #f.data.cards >= 1
+      and (f.toggles.more.count:GetText() or ""):find("^%d+ à allumer ou éteindre$") ~= nil, f.toggles.more.count:GetText())
+    local keep = ns.UPDATE_NOTES
+    ns.UPDATE_NOTES = { { v = "99.0", fr = fr, en = fr } }
+    local has = {}
+    for _, k in ipairs(ns._NewKeys()) do has[k] = (has[k] or 0) + 1 end
+    check("« Tout allumer » : les réglages des notes, une fois chacun", has.questFaces == 1 and has.goals == 1 and has.arrowPath == 1)
+    ns.UPDATE_NOTES = {}
+    check("sans note : la liste d'avant", ns._NewKeys() == ns.NEW_FEATURES)
+    ns.UPDATE_NOTES = keep
+  end
+end
+
 if fails > 0 then os.exit(1) end

@@ -184,6 +184,7 @@ WFO_LOCALES.pt = {
   ["%d victoires"] = "%d vitórias",
   ["%d victoires sur %d"] = "%d vitórias de %d",
   ["%d à %d h"] = "%d a %d h",
+  ["%d à allumer ou éteindre"] = "%d para ligar ou desligar",
   ["%d à la banque"] = "%d no banco",
   ["%d à prendre maintenant"] = "%d para pegar agora",
   ["%s %d sur %d"] = "%s %d de %d",

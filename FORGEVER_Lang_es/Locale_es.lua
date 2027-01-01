@@ -188,6 +188,7 @@ WFO_LOCALES.es = {
   ["%d victoires"] = "%d victorias",
   ["%d victoires sur %d"] = "%d victorias de %d",
   ["%d à %d h"] = "%d a %d h",
+  ["%d à allumer ou éteindre"] = "%d para activar o desactivar",
   ["%d à la banque"] = "%d en el banco",
   ["%d à prendre maintenant"] = "%d por coger ahora",
   ["%s %d sur %d"] = "%s %d de %d",

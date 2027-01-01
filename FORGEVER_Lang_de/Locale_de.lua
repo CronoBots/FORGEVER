@@ -186,6 +186,7 @@ WFO_LOCALES.de = {
   ["%d victoires"] = "%d Siege",
   ["%d victoires sur %d"] = "Siege: %d von %d",
   ["%d à %d h"] = "%d bis %d Std.",
+  ["%d à allumer ou éteindre"] = "%d zum An- oder Ausschalten",
   ["%d à la banque"] = "%d in der Bank",
   ["%d à prendre maintenant"] = "%d jetzt zu nehmen",
   ["%s %d sur %d"] = "%s %d von %d",
