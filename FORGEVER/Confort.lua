@@ -109,6 +109,7 @@ ns.CONFORT_PLAN = {
   jcj = {
     { "Pendant la partie", "bgHelper" },
     { "Suivi des parties", "bgStats", "bgWeekly", "honorCap" },
+    { "En groupe", "groupRank" },
   },
   equip = {
     { "Dans tes sacs", "bagArrows" },

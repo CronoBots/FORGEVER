@@ -95,3 +95,4 @@ EnumerateFrames verifier fonction de base du client (passe les cadres un à un),
 
 # Journal de guilde du jeu (Journal.lua) : lecture documentée (GetNumGuildEvents, GetGuildEventInfo), demande à confirmer
 QueryGuildEventLog verifier demande au jeu son journal de guilde ; testée avant l'appel, appel protégé, la page marche sans (liste de guilde comparée)
+GetInspectHonorData verifier rang JcJ du joueur inspecté (7e valeur, page PvP de la fenêtre « Inspecter » de Forever) ; présente dans la liste des fonctions globales du client Forever ; testée avant l'appel, sans elle : fiches partagées et titres

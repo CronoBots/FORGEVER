@@ -513,17 +513,30 @@ end
 local UNITS = { "target", "focus", "mouseover" }
 for i = 1, 40 do UNITS[#UNITS + 1] = "raid" .. i; UNITS[#UNITS + 1] = "nameplate" .. i end
 local function call(fn, ...) if not fn then return nil end local ok, a, b = pcall(fn, ...); if ok then return safe(a), safe(b) end end
+-- Titre affiché par ce joueur, sans son nom (« Centurion ») ; "" : aucun titre
+local function titleOf(u, full, name)
+  local pvp = str(call(UnitPVPName, u))
+  if not (pvp and name) then return nil end
+  local a, b = pvp:find(full or name, 1, true)
+  if not a and full then a, b = pvp:find(name, 1, true) end
+  return a and strtrim((pvp:sub(1, a - 1) .. " " .. pvp:sub(b + 1))) or nil
+end
+-- Le rang que dit ce titre ; nil : pas de titre JcJ affiché, son rang reste inconnu (InsigneRang.lua, rang moyen du groupe)
+function ns.PvPTitleRank(u)
+  local first, last = call(UnitName, u)
+  local name = str(first)
+  local t = titleOf(u, name and str(last) and (name .. " " .. last) or nil, name)
+  return t and t ~= "" and rankOfTitle(t) or nil
+end
 local function scanRanks()
   for _, u in ipairs(UNITS) do
     if call(UnitExists, u) and call(UnitIsPlayer, u) then
       local first, last = call(UnitName, u)
-      local pvp, name = str(call(UnitPVPName, u)), str(first)
+      local name = str(first)
       -- (nom complet sur Forever, « Prénom Nom » : c'est lui que donne le tableau des scores ; audit du 19/12/2026)
       local full = name and str(last) and (name .. " " .. last) or nil
-      if pvp and name and game.ranks[full or name] == nil then
-        local a, b = pvp:find(full or name, 1, true)
-        if not a and full then a, b = pvp:find(name, 1, true) end
-        local title = a and strtrim((pvp:sub(1, a - 1) .. " " .. pvp:sub(b + 1))) or nil
+      if name and game.ranks[full or name] == nil then
+        local title = titleOf(u, full, name)
         local r = (title == "" and 0) or (title and rankOfTitle(title)) or nil
         if r then game.ranks[name] = r; if full then game.ranks[full] = r end end
       end

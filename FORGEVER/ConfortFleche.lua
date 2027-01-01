@@ -19,6 +19,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
   { key = "arrowPath", parent = "arrow", label = "Chemin tracé sur la carte", desc = "Des points sur la carte du monde, de toi à ta destination : à pied en contournant le relief, puis les vols et les bateaux en bleu.", def = true },
   { key = "arrowPathMini", parent = "arrow", label = "Chemin tracé sur la minicarte", desc = "Les mêmes points sur la minicarte, pour le bout du chemin qui passe près de toi.", def = true },
+  { key = "arrowFlight", parent = "arrow", label = "Ta destination sur la carte des vols", desc = "Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.", def = true },
   { key = "arrowSound", parent = "arrow", label = "Son à l'arrivée", desc = "Un son discret quand tu arrives à destination.", def = true },
   { key = "arrowLock", parent = "arrow", label = "Verrouiller la flèche", desc = "Elle ne se déplace plus à la souris. Sous la souris, elle redevient toujours opaque.", def = false },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
@@ -651,7 +652,7 @@ local soon = false
 local function later(delay)
   if soon then return end
   soon = true
-  C_Timer.After(delay or 0.2, function() soon = false; local ok, err = pcall(refresh); if not ok and ns.LogError then pcall(ns.LogError, ns, err) end end)
+  C_Timer.After(delay or 0.2, function() soon = false; local ok, err = pcall(refresh); if ok and ns.MarkLanding then ok, err = pcall(ns.MarkLanding) end; if not ok and ns.LogError then pcall(ns.LogError, ns, err) end end)
 end
 local steps -- (deux fois par seconde : tes pas sous un toit)
 local function setup()
@@ -674,6 +675,7 @@ end)
 ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize", "arrowAlpha" }, function() leg = nil; setup() end)
 
 -- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
+function ns.ArrowRefresh() refresh(true) end
 function ns.ArrowTrip() return target, leg, plan, rest end
 ns._Fleche = { me = me, crumb = crumb, trail = function() return trail end, aim = walkAim, refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan, lost end, forget = function() points = nil end } -- (tests)

@@ -263,3 +263,97 @@ function ns.PathPlace(map, x, y, shown)
 end
 ns._FlecheChemin = { draw = redraw, dots = dots, pieces = pieces, place = place, -- (tests)
   shown = function() local n, r = 0, 0; for _, d in ipairs(dots) do if d.on then n = n + 1; if d.ride then r = r + 1 end end end return n, r end }
+
+---------------------------------------------------------------------------
+-- La carte des vols (01/01/2027, « quand un suivi est actif et que je dois aller à une zone différente en fly, cela doit me
+-- mettre en évidence le point où je dois aller ») : le maître de vol où la flèche te fait atterrir brille, son nom et ce que
+-- tu suis juste à côté. C'est le même trajet que la flèche (ns.ArrowTrip) : s'il ne passe par aucun vol, rien ne brille.
+-- Les boutons du jeu (TaxiButton1…, Blizzard_UIPanels_Game/Shared/TaxiFrame.lua) ne sont que lus ; c'est toi qui cliques.
+---------------------------------------------------------------------------
+local landing -- { ring, tag } sur la carte des vols
+local landSlot, landName
+-- Le maître de vol où descendre : son numéro dans le jeu, son nom et ce que tu suis ; nil : pas de vol dans le trajet
+local function flightGoal()
+  if not (ns:ConfortOn("arrow") and ns:ConfortOn("arrowFlight")) or not ns.ArrowTrip then return nil end
+  local target, _, plan = ns.ArrowTrip()
+  for i, s in ipairs(target and plan or {}) do
+    local to = s.air and plan[i + 1] and plan[i + 1].p.v
+    if to then return to[1], ns.LANG == "en" and to[8] or to[7], target.name end
+    if s.line then return nil end -- (un bateau d'abord : ce vol-là se prendra ailleurs)
+  end
+end
+ns._FlightGoal = flightGoal
+local function buildLanding(map)
+  local f = CreateFrame("Frame", "FORGEVERVolConseille", map)
+  f:SetSize(20, 20); f:EnableMouse(false)
+  f.ring = f:CreateTexture(nil, "ARTWORK"); f.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\glow"); f.ring:SetBlendMode("ADD")
+  f.ring:SetSize(58, 58); f.ring:SetPoint("CENTER"); f.ring:SetVertexColor(1, 0.82, 0.1)
+  if f.ring.CreateAnimationGroup then
+    local g = f.ring:CreateAnimationGroup(); g:SetLooping("BOUNCE")
+    local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.8); a:SetSmoothing("IN_OUT")
+    f.pulse = g
+  end
+  local t = CreateFrame("Frame", nil, f, "TooltipBackdropTemplate")
+  t:EnableMouse(false); t:SetHeight(38); f.tag = t
+  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t.name:SetPoint("TOP", 0, -6)
+  t.sub = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); t.sub:SetPoint("TOP", t.name, "BOTTOM", 0, -2)
+  f:Hide()
+  return f
+end
+local function markLanding()
+  local map, taxi = rawget(_G, "TaxiRouteMap"), rawget(_G, "TaxiFrame")
+  landSlot = nil
+  if not (type(taxi) == "table" and type(map) == "table" and ask(taxi.IsShown, taxi)) then if landing then landing:Hide() end return end
+  local id, name, what = flightGoal()
+  local b
+  local list = id and ask(C_TaxiMap and C_TaxiMap.GetAllTaxiNodes, ask(GetTaxiMapID))
+  for _, n in ipairs(type(list) == "table" and list or {}) do
+    -- (1 : on peut y voler d'ici ; ailleurs, le bouton du jeu ne mènerait nulle part)
+    if type(n) == "table" and n.nodeID == id and n.state == 1 and num(n.slotIndex) then
+      landSlot, b = n.slotIndex, rawget(_G, "TaxiButton" .. n.slotIndex)
+      if ns.isStr(n.name) and n.name ~= "" then name = n.name:match("^([^,]+)") or n.name end
+    end
+  end
+  if not (type(b) == "table" and ask(b.IsShown, b)) then landSlot = nil; if landing then landing:Hide() end return end
+  landName = what
+  landing = landing or buildLanding(map)
+  local f = landing
+  f:ClearAllPoints(); f:SetPoint("CENTER", b, "CENTER")
+  f:SetFrameLevel((num(ask(b.GetFrameLevel, b)) or 1) + 3)
+  local t = f.tag
+  t.name:SetText(name or ""); t.sub:SetText(what or "")
+  local w = math.max(70, math.ceil(math.max(num(ask(t.name.GetStringWidth, t.name)) or 0, num(ask(t.sub.GetStringWidth, t.sub)) or 0)) + 20)
+  t:SetWidth(w)
+  -- Au-dessus du point, ou dessous tout en haut de la carte ; jamais hors de la carte
+  local size = num(rawget(_G, "TAXI_MAP_WIDTH")) or 580
+  local ok, _, _, _, x, y = pcall(b.GetPoint, b, 1)
+  x, y = ok and num(x) or size / 2, ok and num(y) or size / 2
+  local dx = math.max(w / 2 + 4 - x, 0) + math.min(size - w / 2 - 4 - x, 0)
+  local low = y > size - 62
+  t:ClearAllPoints(); t:SetPoint(low and "TOP" or "BOTTOM", f, low and "BOTTOM" or "TOP", dx, low and -6 or 6)
+  f:Show()
+  if f.pulse then f.pulse:Play() end
+end
+ns.MarkLanding = markLanding
+ns._Landing = function() return landing, landSlot end
+local taxiHook = false
+local function setupLanding()
+  local taxi = rawget(_G, "TaxiFrame")
+  if not taxiHook and ns:ConfortOn("arrow") and ns:ConfortOn("arrowFlight") and type(taxi) == "table" and taxi.HookScript then
+    taxiHook = true
+    taxi:HookScript("OnShow", function() markLanding() end)
+    if hooksecurefunc and rawget(_G, "TaxiNodeOnButtonEnter") then
+      hooksecurefunc("TaxiNodeOnButtonEnter", function(b)
+        if landSlot and b and ask(b.GetID, b) == landSlot and landing:IsShown() then
+          GameTooltip:AddLine(ns.FrEn("Pour aller à : ", "On your way to: ") .. (landName or ""), 1, 0.82, 0, true); GameTooltip:Show()
+        end
+      end)
+    end
+  end
+  markLanding()
+end
+-- (les maîtres de vol de ta carte viennent d'être lus : le trajet peut changer, la flèche le refait puis le montre)
+ns.ConfortEvent("arrowFlight", "TAXIMAP_OPENED", function()
+  C_Timer.After(0.1, function() if ns.ArrowRefresh then pcall(ns.ArrowRefresh) end; setupLanding() end)
+end)
+ns.ConfortWhen({ "arrow", "arrowFlight" }, function() setupLanding() end)

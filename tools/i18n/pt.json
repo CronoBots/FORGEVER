@@ -8683,5 +8683,22 @@
 "Icône en gris en attendant": "Ícone cinza enquanto espera",
 "Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Um feitiço em recarga perde as cores e as recupera assim que fica pronto.",
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "Nas suas barras de ação: o tempo que falta para usar de novo um feitiço, uma poção ou um berloque, em números grandes sobre o ícone escurecido. Vermelho abaixo de 5 segundos, dourado abaixo de um minuto, cinza-claro acima. Substitui o véu preto que gira.",
-"En raid, seuls le chef et ses assistants posent un signe.": "Em raide, só o líder e os assistentes colocam marcas."
+"En raid, seuls le chef et ses assistants posent un signe.": "Em raide, só o líder e os assistentes colocam marcas.",
+"Rang moyen ": "Patente média ",
+"Centurion  9": "Centurião  9",
+"Légionnaire  8": "Legionário  8",
+"Sergent-chef  4": "Primeiro-sargento  4",
+"Au-dessus des cadres de groupe ; le rang de chacun au survol.": "Acima dos quadros de grupo; a patente de cada um ao passar o mouse.",
+"Rang moyen de ton groupe": "Patente média do seu grupo",
+"En groupe ou en raid, au-dessus des cadres de groupe : le rang PvP moyen. Au survol, le rang de chacun.": "Em grupo ou raide, acima dos quadros de grupo: a patente JxJ média. Ao passar o mouse, a patente de cada um.",
+"Le rang est celui que le jeu montre quand tu inspectes un joueur : il se lit hors combat, près de toi, un joueur à la fois. Tant qu'il en manque, la ligne dit sur combien de joueurs elle est calculée.": "É a patente que o jogo mostra ao inspecionar um jogador: é lida fora de combate, perto de você, um jogador por vez. Enquanto faltar alguma, a linha diz com quantos jogadores é calculada.",
+"rang rank moyen groupe raid pvp jcj inspecter average": "patente média grupo raide jxj inspecionar",
+"Rang PvP de ton groupe": "Patente JxJ do seu grupo",
+"Moyenne %.1f, sur %d joueurs connus.": "Média %.1f, de %d jogadores conhecidos.",
+"Rang pas encore lu : ": "Patente ainda não lida: ",
+"Il se lit hors combat, quand le joueur est près de toi.": "É lida fora de combate, quando o jogador está perto de você.",
+"Ta destination sur la carte des vols": "Seu destino no mapa de voos",
+"Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "Com um mestre de voo, o ponto de destino brilha, com o nome e o que você segue.",
+"Pour aller à : ": "A caminho de: ",
+"Le point où descendre brille sur la carte des vols.": "O ponto de destino brilha no mapa de voos."
 }

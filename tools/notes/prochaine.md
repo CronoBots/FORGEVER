@@ -58,6 +58,7 @@
 - **Alterac : les logos du jeu.** Devant le rang moyen de chaque camp, ce sont maintenant les logos Alliance et Horde de la barre de score du jeu. <!-- option: bgHelperOne -->
 - **« Dire le rang moyen au raid » retiré.** Le jeu ferme la discussion aux addons dès l'entrée en champ de bataille : le message ne partait pas. Le rang moyen des deux camps reste affiché à l'écran.
 - **Points de rang par partie corrigés.** Une victoire rapporte 100 points, 150 pendant l'appel aux armes ; l'addon se règle ensuite sur tes propres parties. <!-- option: bgStats -->
+- **Le rang PvP moyen de ton groupe.** En groupe ou en raid, une petite ligne au-dessus des cadres. Passe la souris dessus : le rang de chacun. À allumer dans Réglages › PvP. <!-- option: groupRank -->
 - **Ton rang PvP au bord de la minicarte.** Un bouton rond avec l'insigne de ton rang, à glisser où tu veux. Passe la souris dessus : tes points, et combien de victoires ou de défaites il te faut encore, avec et sans l'appel aux armes. <!-- option: pvpRankIcon -->
 - **Menu Métiers plus simple.** Tous les métiers dans la liste de gauche, avec leur icône : les tiens d'abord. Choisis un métier, puis un outil (recettes, à apprendre, monter, coûts) : l'outil reste ouvert quand tu changes de métier.
 - **Une fenêtre moins envahissante.** Elle s'ouvre un peu plus petite. La taille se règle toujours en bas à droite, ou en tirant son coin.
@@ -91,6 +92,7 @@
 - **La quête au bon endroit.** Le jeu montre parfois une quête dans la mauvaise zone (l'Ambre de sang de Gangrebois, au mont Hyjal). La flèche compare maintenant chaque quête à ses lieux connus et te mène là où elle se fait vraiment. <!-- option: arrow -->
 - **Le mont Hyjal et les Rives Claires ont leur vrai chemin.** La flèche ne coupe plus les montagnes : elle te fait entrer à Hyjal par les tunnels au sud du Berceau-de-l'Hiver, et dans les Rives Claires par leurs vraies routes. Le repaire des Grumegueules se traverse aussi. <!-- option: arrowPath -->
 - **Des passages plus discrets sur la carte.** Les icônes de passage entre deux zones sont plus petites. <!-- option: lmTransitions -->
+- **Le bon vol, en un coup d'œil.** Tu suis une quête ou un objectif loin d'ici ? Chez le maître de vol, le point où descendre brille sur la carte, avec son nom. <!-- option: arrowFlight -->
 - **Le chemin aussi sur la minicarte.** Les points de la flèche se voient maintenant sur la minicarte, près de toi : ils suivent tes pas, le zoom et la rotation. <!-- option: arrowPathMini -->
 - **Tes objectifs, comme des quêtes.** Mets une pièce dans ta liste de souhaits : elle apparaît sous tes quêtes avec ses étapes (le donjon, le boss, la quête, le marchand, les matières). Un clic et la flèche t'y mène. Si tu as déjà une liste de souhaits, ses cinq premières pièces y sont dès ta connexion. Réglages › Quêtes. <!-- option: goals -->
 - **Enchantements, métier et réputation aussi.** Le bouton « Suivre à l'écran » de « Mes enchantements », le plan de métier que tu suis et la réputation que tu suis deviennent des objectifs, avec ce qu'il te reste à faire. Pour une pièce à faire fabriquer, le bloc te dit qui la sait. <!-- option: goals -->

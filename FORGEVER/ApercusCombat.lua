@@ -452,6 +452,15 @@ P("pvpRankIcon", function()
     L("14 victoires, ou 9 pendant l'appel aux armes", "14 wins, or 9 during the call to arms") },
     caption = L("Au survol du bouton, au bord de la minicarte.", "On hovering the button, on the minimap edge.") }
 end)
+-- InsigneRang.lua : la ligne au-dessus des cadres de groupe, et son détail au survol
+P("groupRank", function()
+  return { kind = "tip", lines = {
+    gold(L("Rang moyen ", "Average rank ")) .. white("7.0") .. "  " .. soft("3/5"),
+    L("Centurion  9", "Centurion  9"),
+    L("Légionnaire  8", "Legionnaire  8"),
+    L("Sergent-chef  4", "Senior Sergeant  4") },
+    caption = L("Au-dessus des cadres de groupe ; le rang de chacun au survol.", "Above the group frames; everyone's rank on hover.") }
+end)
 -- Parties.lua, honorCapCheck : « Honneur presque au plafond : x / y. Dépense-le, sinon ce que tu gagnes sera perdu. »
 P("honorCap", function()
   return { kind = "msg", lines = {

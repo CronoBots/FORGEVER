@@ -8363,5 +8363,22 @@
 "Icône en gris en attendant": "Серый значок во время ожидания",
 "Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Заклинание на восстановлении теряет цвета и возвращает их, как только готово.",
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "На панелях команд: время до повторного использования заклинания, зелья или аксессуара, крупно на затемнённом значке. Красный — меньше 5 секунд, золотой — меньше минуты, светло-серый — больше. Заменяет вращающуюся тень.",
-"En raid, seuls le chef et ses assistants posent un signe.": "В рейде метки ставят только лидер и помощники."
+"En raid, seuls le chef et ses assistants posent un signe.": "В рейде метки ставят только лидер и помощники.",
+"Rang moyen ": "Средний ранг ",
+"Centurion  9": "Центурион  9",
+"Légionnaire  8": "Легионер  8",
+"Sergent-chef  4": "Старший сержант  4",
+"Au-dessus des cadres de groupe ; le rang de chacun au survol.": "Над рамками группы; ранг каждого при наведении.",
+"Rang moyen de ton groupe": "Средний ранг вашей группы",
+"En groupe ou en raid, au-dessus des cadres de groupe : le rang PvP moyen. Au survol, le rang de chacun.": "В группе или рейде, над рамками группы: средний PvP-ранг. При наведении — ранг каждого.",
+"Le rang est celui que le jeu montre quand tu inspectes un joueur : il se lit hors combat, près de toi, un joueur à la fois. Tant qu'il en manque, la ligne dit sur combien de joueurs elle est calculée.": "Это ранг, который игра показывает при осмотре игрока: он читается вне боя, рядом с вами, по одному игроку. Пока известны не все, строка говорит, по скольким игрокам она посчитана.",
+"rang rank moyen groupe raid pvp jcj inspecter average": "ранг средний группа рейд пвп осмотр",
+"Rang PvP de ton groupe": "PvP-ранг вашей группы",
+"Moyenne %.1f, sur %d joueurs connus.": "Среднее %.1f, по известным игрокам: %d.",
+"Rang pas encore lu : ": "Ранг ещё не прочитан: ",
+"Il se lit hors combat, quand le joueur est près de toi.": "Читается вне боя, когда игрок рядом с вами.",
+"Ta destination sur la carte des vols": "Ваша цель на карте полётов",
+"Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "У распорядителя полётов нужная точка светится, с названием и тем, что вы отслеживаете.",
+"Pour aller à : ": "По пути к: ",
+"Le point où descendre brille sur la carte des vols.": "Нужная точка светится на карте полётов."
 }

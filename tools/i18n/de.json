@@ -8725,5 +8725,22 @@
 "Icône en gris en attendant": "Symbol grau, solange er wartet",
 "Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Ein Zauber mit Abklingzeit verliert seine Farben und erhält sie zurück, sobald er bereit ist.",
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "Auf deinen Aktionsleisten: die Zeit, bis Zauber, Trank oder Schmuckstück wieder bereit sind, groß auf dem abgedunkelten Symbol. Rot unter 5 Sekunden, golden unter einer Minute, darüber hellgrau. Ersetzt den dunklen Uhrzeiger.",
-"En raid, seuls le chef et ses assistants posent un signe.": "Im Schlachtzug setzen nur Anführer und Assistenten ein Zeichen."
+"En raid, seuls le chef et ses assistants posent un signe.": "Im Schlachtzug setzen nur Anführer und Assistenten ein Zeichen.",
+"Rang moyen ": "Durchschnittsrang ",
+"Centurion  9": "Zenturio  9",
+"Légionnaire  8": "Legionär  8",
+"Sergent-chef  4": "Oberfeldwebel  4",
+"Au-dessus des cadres de groupe ; le rang de chacun au survol.": "Über den Gruppenfenstern; der Rang jedes Einzelnen beim Überfahren.",
+"Rang moyen de ton groupe": "Durchschnittsrang deiner Gruppe",
+"En groupe ou en raid, au-dessus des cadres de groupe : le rang PvP moyen. Au survol, le rang de chacun.": "In Gruppe oder Schlachtzug, über den Gruppenfenstern: der durchschnittliche PvP-Rang. Beim Überfahren der Rang jedes Einzelnen.",
+"Le rang est celui que le jeu montre quand tu inspectes un joueur : il se lit hors combat, près de toi, un joueur à la fois. Tant qu'il en manque, la ligne dit sur combien de joueurs elle est calculée.": "Es ist der Rang, den das Spiel beim Betrachten eines Spielers zeigt: Er wird außerhalb des Kampfes, in deiner Nähe und einer nach dem anderen gelesen. Solange welche fehlen, sagt die Zeile, auf wie vielen Spielern sie beruht.",
+"rang rank moyen groupe raid pvp jcj inspecter average": "rang durchschnitt gruppe schlachtzug pvp betrachten",
+"Rang PvP de ton groupe": "PvP-Rang deiner Gruppe",
+"Moyenne %.1f, sur %d joueurs connus.": "Durchschnitt %.1f, aus %d bekannten Spielern.",
+"Rang pas encore lu : ": "Rang noch nicht gelesen: ",
+"Il se lit hors combat, quand le joueur est près de toi.": "Er wird außerhalb des Kampfes gelesen, wenn der Spieler in deiner Nähe ist.",
+"Ta destination sur la carte des vols": "Dein Ziel auf der Flugkarte",
+"Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "Beim Flugmeister leuchtet der Zielpunkt, mit seinem Namen und dem, was du verfolgst.",
+"Pour aller à : ": "Auf dem Weg zu: ",
+"Le point où descendre brille sur la carte des vols.": "Der Zielpunkt leuchtet auf der Flugkarte."
 }

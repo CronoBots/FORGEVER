@@ -8795,5 +8795,22 @@
 "Icône en gris en attendant": "Icono en gris mientras espera",
 "Un sort en recharge perd ses couleurs, et les retrouve dès qu'il est prêt.": "Un hechizo en reutilización pierde sus colores y los recupera en cuanto está listo.",
 "Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand, sur l'icône assombrie. Rouge sous 5 secondes, doré sous une minute, gris clair au-delà. Il remplace le voile noir qui tourne.": "En tus barras de acción: el tiempo que falta para volver a usar un hechizo, una poción o un abalorio, en grande sobre el icono oscurecido. Rojo con menos de 5 segundos, dorado con menos de un minuto, gris claro por encima. Sustituye al velo negro que gira.",
-"En raid, seuls le chef et ses assistants posent un signe.": "En banda, solo el líder y sus ayudantes ponen marcas."
+"En raid, seuls le chef et ses assistants posent un signe.": "En banda, solo el líder y sus ayudantes ponen marcas.",
+"Rang moyen ": "Rango medio ",
+"Centurion  9": "Centurión  9",
+"Légionnaire  8": "Legionario  8",
+"Sergent-chef  4": "Sargento jefe  4",
+"Au-dessus des cadres de groupe ; le rang de chacun au survol.": "Encima de los marcos de grupo; el rango de cada uno al pasar el ratón.",
+"Rang moyen de ton groupe": "Rango medio de tu grupo",
+"En groupe ou en raid, au-dessus des cadres de groupe : le rang PvP moyen. Au survol, le rang de chacun.": "En grupo o banda, encima de los marcos de grupo: el rango JcJ medio. Al pasar el ratón, el rango de cada uno.",
+"Le rang est celui que le jeu montre quand tu inspectes un joueur : il se lit hors combat, près de toi, un joueur à la fois. Tant qu'il en manque, la ligne dit sur combien de joueurs elle est calculée.": "Es el rango que el juego muestra al inspeccionar a un jugador: se lee fuera de combate, cerca de ti, un jugador cada vez. Mientras falte alguno, la línea dice con cuántos jugadores se calcula.",
+"rang rank moyen groupe raid pvp jcj inspecter average": "rango medio grupo banda jcj inspeccionar",
+"Rang PvP de ton groupe": "Rango JcJ de tu grupo",
+"Moyenne %.1f, sur %d joueurs connus.": "Media %.1f, de %d jugadores conocidos.",
+"Rang pas encore lu : ": "Rango aún no leído: ",
+"Il se lit hors combat, quand le joueur est près de toi.": "Se lee fuera de combate, cuando el jugador está cerca de ti.",
+"Ta destination sur la carte des vols": "Tu destino en el mapa de vuelos",
+"Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "Con un maestro de vuelo, el punto al que volar brilla, con su nombre y lo que sigues.",
+"Pour aller à : ": "De camino a: ",
+"Le point où descendre brille sur la carte des vols.": "El punto al que volar brilla en el mapa de vuelos."
 }

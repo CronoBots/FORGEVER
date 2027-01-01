@@ -44,6 +44,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   rareFaces = true, -- (cibler un rare tout près : « oui, pour tous », 01/01/2027)
   questFaces = true, -- (visage des monstres de tes quêtes : « activé par défaut, seulement la zone en cours », demandé le 01/01/2027)
   cdNumbers = true, -- (décompte sur les recharges : allumé pour tous, accord du 01/01/2027, se coupe)
+  arrowFlight = true, -- (point où descendre sur la carte des vols : demandé le 01/01/2027 ; rien tant que la flèche est coupée)
   arrowPathMini = true, -- (chemin sur la minicarte : demandé le 31/12/2026 ; rien tant que la flèche est coupée)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)
   ahShare = true, ahShareWorld = true, -- (prix de l'hôtel des ventes partagés avec la guilde et avec tous les joueurs : accord du 25/12/2026, se coupent)

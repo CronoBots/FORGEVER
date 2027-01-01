@@ -58,6 +58,7 @@
 - **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar. <!-- option: bgHelperOne -->
 - **“Tell the raid the average ranks” removed.** The game closes chat to addons as soon as you enter a battleground, so the message never went out. Both sides' average rank is still shown on screen.
 - **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games. <!-- option: bgStats -->
+- **Your group's average PvP rank.** In a party or raid, a small line above the group frames. Hover it to see everyone's rank. Turn it on in Settings › PvP. <!-- option: groupRank -->
 - **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
 - **A simpler Professions menu.** Every profession in the left list, with its icon: yours first. Pick a profession, then a tool (recipes, to learn, level up, costs): the tool stays open when you switch profession.
 - **A less intrusive window.** It opens slightly smaller. You can still resize it at the bottom right, or by dragging its corner.
@@ -91,6 +92,7 @@
 - **Quests in the right place.** The game sometimes shows a quest in the wrong zone (Felwood's Blood Amber, in Mount Hyjal). The arrow now checks every quest against its known places and leads you where it is really done. <!-- option: arrow -->
 - **Mount Hyjal and the Riverglades have their real path.** The arrow no longer cuts through mountains: it takes you into Hyjal through the tunnels south of Winterspring, and into the Riverglades by their real roads. Timbermaw Hold can be crossed too. <!-- option: arrowPath -->
 - **Smaller crossings on the map.** The icons marking a way between two zones are smaller. <!-- option: lmTransitions -->
+- **The right flight, at a glance.** Tracking a quest or a goal far away? At the flight master, the point to fly to glows on the map, with its name. <!-- option: arrowFlight -->
 - **The path on the minimap too.** The arrow's dots now show on the minimap, near you: they follow your steps, the zoom and the rotation. <!-- option: arrowPathMini -->
 - **Your goals, like quests.** Add a piece to your wish list: it shows under your quests with its steps (the dungeon, the boss, the quest, the vendor, the materials). One click and the arrow takes you there. If you already have a wish list, its first five pieces are there as soon as you log in. Settings › Quests. <!-- option: goals -->
 - **Enchants, profession and reputation too.** The "Track on screen" button of "My enchants", the profession plan you follow and the reputation you follow become goals, with what is left to do. For a piece to have crafted, the block tells you who knows it. <!-- option: goals -->
