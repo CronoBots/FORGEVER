@@ -784,6 +784,7 @@ ns._RareOn = function() return listening end -- (tests)
 for _, k in ipairs({ "rareAlert", "rareDots", "rareChests", "rareMini", "rareFaces" }) do
   ns.ConfortWhen(k, function(on)
     if k == "rareDots" and not on then only = nil end -- (points coupés : le rare montré depuis sa fiche s'efface aussi)
+    if k == "rareAlert" and not on and card then card:Hide() end
     refresh()
   end)
 end

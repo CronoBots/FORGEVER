@@ -77,6 +77,7 @@
 - **Every quest checked.** Each objective was compared with the latest Forever data. Nearly 1,400 more quests know where to go once done, mostly repeatable ones, and the addon knows more places in Mount Hyjal. <!-- option: arrow -->
 - **Lighter.** Quests use far less memory: the addon now reads only the ones in your log.
 - **Smoother.** Swapping a piece of gear with the window open no longer causes a hitch, and the Gear page opens twice as fast.
+- **Settings that respond right away.** Every option was tried one by one. Turning off achievement tracking, a rare alert or a bag line now takes effect at once.
 - **Felwood plants.** The arrow waits until you reach the plant before showing the next one, and knows more places. <!-- option: goals -->
 - **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->
 - **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. Click a quest's name to follow it. <!-- option: questFaces -->

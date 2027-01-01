@@ -334,4 +334,4 @@ ns.ConfortWhen({ "bagView", "bankView" }, function()
   if on() then hook(); if hooked and shown(panel()) then for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end; soon() end
   else ev:UnregisterAllEvents(); if view then view:Hide() end end
 end)
-ns.ConfortWhen({ "bagStack", "bagSets", "bagSectionsEdit" }, function() if ns.BankViewShown() then soon() end end)
+ns.ConfortWhen({ "bagStack", "bagSets", "bagSectionsEdit", "bagSell" }, function() if ns.BankViewShown() then soon() end end)

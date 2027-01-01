@@ -325,6 +325,23 @@ function ns.ConfortGetCVar(name)
   return ok and v or nil
 end
 
+-- Une valeur gardée qui n'existe pas ou plus (choix retiré par une mise à jour, sauvegarde abîmée) : celle de départ. La
+-- sauvegarde n'est pas touchée. (Vérifiée une fois par valeur : lu à chaque image par certaines aides.)
+local SOUND = {}
+local function sound(r, v)
+  if SOUND[r] == v then return v end
+  if type(r.options) == "table" and type(r.options[1]) == "table" then
+    local known, top = false, nil
+    for _, o in ipairs(r.options) do
+      if o[1] == v then known = true break end
+      if type(o[1]) == "number" and o[1] > (top or 0) then top = o[1] end
+    end
+    -- (un nombre hors de la liste reste bon s'il est plausible : la fenêtre du donjon se règle aussi en tirant son coin)
+    if not known and not (top and type(v) == "number" and v > 0 and v <= top * 2) then return r.def end
+  elseif type(r.def) == "boolean" and not r.kind and type(v) ~= "boolean" then return r.def end
+  SOUND[r] = v
+  return v
+end
 -- Valeur réglée par le joueur (celle de départ s'il n'a rien choisi)
 function ns:Confort(key)
   local r = BY_KEY[key]
@@ -338,7 +355,7 @@ function ns:Confort(key)
     end
   end
   local v = store()[key]
-  if v == nil and r then v = r.def end
+  if r then if v == nil then v = r.def else v = sound(r, v) end end
   return v
 end
 

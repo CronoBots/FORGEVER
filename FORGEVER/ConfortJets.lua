@@ -329,6 +329,7 @@ ns.ConfortEvent({ KEY }, { "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCO
   draw()
 end)
 ns.ConfortWhen(KEY, function(on) if on == false or not ns:ConfortOn(KEY) then close() end end)
+ns.ConfortWhen("rollNoGreen", function() if win and win:IsShown() then draw() end end)
 
 ---------------------------------------------------------------------------
 -- Fenêtre de jet du jeu (Besoin / Cupidité) : une étoile sur un objet de ta liste de souhaits, une flèche sur une

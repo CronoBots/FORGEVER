@@ -153,4 +153,5 @@ function ns.PrepWindowFollow(z)
   win:Show()
   refresh()
 end
+ns.ConfortWhen("prepWindow", function(on) if not on and win then win:Hide() end end)
 ns._PrepWindow = function() return win end -- (tests)

@@ -830,6 +830,8 @@ function ns.AchTrackRefresh()
   tracker:SetHeight(-y + 6)
   tracker:Show()
 end
+-- (coupé ou allumé : tout de suite, sans attendre la prochaine relecture)
+ns.ConfortWhen({ "achievements", "achTrack" }, function() ns.AchTrackRefresh() end)
 ns._AchTracker = function() return tracker end -- (tests)
 
 ---------------------------------------------------------------------------

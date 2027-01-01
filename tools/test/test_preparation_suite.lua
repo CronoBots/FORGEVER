@@ -82,6 +82,8 @@ IsInInstance = function() return false end
 ns:PrepGuide(719, false)
 local win = ns._PrepWindow()
 check("allumé : la fenêtre s'ouvre avec le guide", win and win:IsShown())
+ns:SetConfort("prepWindow", false); check("coupé fenêtre ouverte : elle se ferme tout de suite", not win:IsShown())
+ns:SetConfort("prepWindow", true); ns:PrepGuide(false); ns:PrepGuide(719, false); check("rallumé : le guide la rouvre", win:IsShown())
 check("… son titre : le donjon", win and clean(win.title._text):find("Préparation", 1, true) ~= nil, win and win.title._text)
 local shown = {}
 for _, rr in ipairs(win and win.rows or {}) do if rr._shown and rr.x then shown[#shown + 1] = rr end end

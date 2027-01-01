@@ -175,6 +175,11 @@ check("suivi : fenêtre à l'écran avec l'avancement", tr and tr:IsShown() and 
 tr.entries[1]._scripts.OnClick(tr.entries[1], "RightButton")
 check("clic droit : plus suivi, fenêtre cachée", not ns.AchIsTracked(thou.a.id) and not tr:IsShown())
 ns.AchTrack(thou.a.id, true)
+check("suivi de nouveau", tr:IsShown())
+for _, k in ipairs({ "achTrack", "achievements" }) do -- (01/01/2027 : la fenêtre restait à l'écran une fois coupée)
+  ns:SetConfort(k, false); check("« " .. k .. " » coupé : la fenêtre s'en va tout de suite", not tr:IsShown())
+  ns:SetConfort(k, true); check("… rallumé : elle revient", tr:IsShown())
+end
 HK = 1200; ns.AchievementCheck(); RunTimers()
 check("obtenu : quitte le suivi", not ns.AchIsTracked(thou.a.id) and not tr:IsShown())
 while ns._AchievementAlert() and ns._AchievementAlert():IsShown() do ns._AchievementAlert():Hide(); RunTimers() end

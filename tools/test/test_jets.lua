@@ -68,7 +68,7 @@ check("sans les objets verts : un vert ne l'ouvre pas", not w:IsShown())
 D["10:2"] = { lootListKey = 2, itemHyperlink = link(272407), startTime = T, duration = 60, rollInfos = { P("Libre", "MAGE", 4) } }
 FireEvent("LOOT_HISTORY_UPDATE_DROP", 10, 2)
 check("sans les objets verts : un bleu l'ouvre, seul", w:IsShown() and w.rows[1].d and w.rows[1].d.id == "10:2" and not w.rows[2]:IsShown())
-ns:SetConfort("rollNoGreen", false); ns._Rolls.draw()
+ns:SetConfort("rollNoGreen", false) -- (au clic, sans autre redessin)
 check("option coupée : le vert revient", w.rows[2]:IsShown())
 -- Réglage coupé
 ns:SetConfort("rollWindow", false); T = T + 1

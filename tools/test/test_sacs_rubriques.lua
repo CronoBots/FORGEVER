@@ -226,7 +226,7 @@ do
     local old = GetMoney; GetMoney = function() return 5940000 end
     ns._BagViewLayout(); local s = ns._BagWindow.money:GetText()
     check("or du sac : le total en po, en gris entre parenthèses", sum > 0 and s:find("594", 1, true) == 1 and s:find("|cffa8a8a8(" .. ns.BigNum(math.floor((5940000 + sum) / 10000)) .. ")|r", 1, true) ~= nil, s)
-    ns:SetConfort("bagMoneyPlus", false); ns._BagViewLayout(); check("réglage coupé : l'or seul", ns._BagWindow.money:GetText() == ns.MoneyShort(5940000), ns._BagWindow.money:GetText())
+    if ns._BagWindow:IsShown() then ns:SetConfort("bagMoneyPlus", false); RunTimers() else ns:SetConfort("bagMoneyPlus", false); check("sac ouvert pour l'essai", false) end; check("réglage coupé : l'or seul", ns._BagWindow.money:GetText() == ns.MoneyShort(5940000), ns._BagWindow.money:GetText())
     ns:SetConfort("bagMoneyPlus", true); GetMoney = old; ns._BagViewLayout()
   end
   check("inutile : le prix du marchand", j20000 and j20000.price == 12500, j20000 and j20000.price)

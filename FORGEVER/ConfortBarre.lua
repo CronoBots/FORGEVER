@@ -814,6 +814,7 @@ end
 
 -- Place gardée en points de l'écran, par rapport au milieu du bord haut : elle tient quand la taille ou le contenu change
 function place()
+  if not bar then return end -- (barre jamais montrée : la place oubliée suffit, elle naîtra en haut)
   local s, p = bar:GetScale(), store().pos
   s = num(s) and s > 0 and s or 1
   bar:ClearAllPoints()

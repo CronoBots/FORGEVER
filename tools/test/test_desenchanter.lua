@@ -77,6 +77,11 @@ w.first:GetScript("OnMouseUp")(w.first, "RightButton"); RunTimers()
 check("clic droit : passé, le suivant est prêt", w.first.x.id == 900001 and b:GetAttribute("target-slot") == 1 and (w.foot:GetText() or ""):find("1 objet remis à plus tard", 1, true), tostring(w.first.x and w.first.x.id) .. " / " .. tostring(w.foot:GetText()))
 ns:DisenchantToggle(false); ns:DisenchantToggle(); RunTimers()
 check("fenêtre rouverte : il est de nouveau proposé, le total est gardé", w.first.x.id == 900008 and ns._DisenchantTotal().n == 1 and not (w.foot:GetText() or ""):find("plus tard", 1, true), w.first.x.id)
+do -- (01/01/2027 : fenêtre ouverte, la liste change dès le clic sur le réglage)
+  local function rows() local n = 0; for _, r in ipairs(w.rows) do if r:IsShown() then n = n + 1 end end return n end
+  local n = rows(); ns:SetConfort("disBetter", true); check("réglage changé, fenêtre ouverte : la liste suit", rows() > n, rows())
+  ns:SetConfort("disBetter", false); check("… et revient", rows() == n, rows())
+end
 check("touche : nommée dans les raccourcis du jeu", type(_G["BINDING_NAME_CLICK FORGEVERDesenchanter:LeftButton"]) == "string")
 
 -- Le jeu refuse l'objet

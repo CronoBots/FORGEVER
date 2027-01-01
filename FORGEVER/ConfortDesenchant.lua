@@ -236,6 +236,7 @@ function update()
   place(); button:SetShown(x and true or false)
   if wait then C_Timer.After(1, function() if open and busy then update() end end) end
 end
+ns.ConfortWhen({ "disBetter", "disEpic" }, function() update() end) -- (fenêtre ouverte : la liste change au clic)
 ns._DisenchantUpdate = function() update() end -- (tests)
 
 ---------------------------------------------------------------------------

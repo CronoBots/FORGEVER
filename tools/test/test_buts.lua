@@ -93,6 +93,11 @@ ObjectiveTrackerFrame = T
 local b = S.blocks[1]
 check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
 check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Forme un groupe : 1/5") ~= nil and b.lines[3]:GetText():find("^%- Va à ") ~= nil and b.lines[4]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
+do -- (01/01/2027 : « Dire où aller » agit au clic)
+  local with = b.lines[2]:GetText(); ns:SetConfort("goalsWhere", false)
+  check("« Dire où aller » coupé : la ligne part tout de suite", b.lines[2]:GetText():find("^%- Va à ") ~= nil and with:find("^%- ") == nil, b.lines[2]:GetText())
+  ns:SetConfort("goalsWhere", true); check("… rallumé : elle revient", b.lines[2]:GetText() == with, b.lines[2]:GetText())
+end
 check("l'en-tête : le logo et « FORGEVER »", S.head().text:GetText() == "FORGEVER" and S.head().logo:IsShown())
 
 ---------------------------------------------------------------------------

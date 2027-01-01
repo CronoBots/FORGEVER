@@ -992,6 +992,6 @@ ns.ConfortWhen("bagView", function(active)
   if active then hookGame(); C_Timer.After(3, prewarm)
   elseif win then win:Hide() end
 end)
-ns.ConfortWhen({ "bagStack", "bagSets", "bagFreeOne", "bagSectionsEdit", "bagLowMoney", "bagLowAmmo" }, function() if win and win:IsShown() then refresh() end end)
+ns.ConfortWhen({ "bagStack", "bagSets", "bagFreeOne", "bagSectionsEdit", "bagLowMoney", "bagLowAmmo", "bagSell", "bagMoneyPlus", "bagSales" }, function() if win and win:IsShown() then refresh() end end)
 function ns.BagViewShown() return win ~= nil and win:IsShown() end
 function ns.BagViewOpen() gameOpened() end -- (tests)

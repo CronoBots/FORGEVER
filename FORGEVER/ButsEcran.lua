@@ -405,7 +405,7 @@ local function safe()
 end
 G.onChange(safe)
 ns.ConfortEvent("goals", "PLAYER_ENTERING_WORLD", safe)
-ns.ConfortWhen("goals", safe)
+ns.ConfortWhen({ "goals", "goalsWhere" }, safe)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,

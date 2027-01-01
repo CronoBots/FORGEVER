@@ -127,6 +127,8 @@ end
 ns:SetConfort("rare3d", true); ns._RareShowCard(r, "nameplate1")
 check("… rallumé : le modèle revient", card.big == true and card.stage._shown)
 check("retenu : vivant, ici", ns.RareSeen(r.id) and ns.RareSeen(r.id).map == zone and not ns.RareSeen(r.id).dead)
+check("la carte est là", card:IsShown())
+ns:SetConfort("rareAlert", false); check("alerte coupée : la carte s'en va tout de suite", not card:IsShown()); ns:SetConfort("rareAlert", true)
 card:Hide(); FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
 check("une seule alerte par quart d'heure", not card:IsShown())
 -- Tué
