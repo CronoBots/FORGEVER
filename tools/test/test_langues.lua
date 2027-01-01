@@ -9,7 +9,9 @@ NEW_PLAYER = true
 ns = LoadAddon("FORGEVER")
 local fails = 0
 local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (ok and "" or "  → " .. tostring(v))); if not ok then fails = fails + 1 end end
-check("les quatre tables de langue sont chargées avant le choix", type(WFO_LOCALES) == "table" and WFO_LOCALES.de and WFO_LOCALES.es and WFO_LOCALES.pt and WFO_LOCALES.ru and true)
+check("aucune langue lue avant le choix", WFO_LOCALES == nil and #LOADED_ON_DEMAND == 0)
+for _, c in ipairs({ "de", "es", "pt", "ru" }) do C_AddOns.LoadAddOn("FORGEVER_Lang_" .. c) end
+check("les quatre modules de langue remplissent leur table", type(WFO_LOCALES) == "table" and WFO_LOCALES.de and WFO_LOCALES.es and WFO_LOCALES.pt and WFO_LOCALES.ru)
 -- Textes d'essai, posés avant le choix de la langue (les vraies traductions sont contrôlées par tools/i18n/langues.py)
 local T = { es = WFO_LOCALES.es, ru = WFO_LOCALES.ru }
 T.es["Réglages"] = "Ajustes de prueba"

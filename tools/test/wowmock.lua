@@ -213,6 +213,17 @@ C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } e
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
 -- (ordre du jeu : FORGEVER_JcJ dépend de FORGEVER_Guilde s'il est là, OptionalDeps)
 FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ", "FORGEVER_HautsFaits", "FORGEVER_Heritage", "FORGEVER_Quetes", "FORGEVER_Familiers", "FORGEVER_Sacs", "FORGEVER_Rares", "FORGEVER_Monstres", "FORGEVER_Bis" }
+-- Module chargé à la demande (les langues, FORGEVER_Lang_xx) ; décoché (MODULES_OFF) ou absent : refusé, comme dans le jeu
+LOADED_ON_DEMAND = {}
+C_AddOns.LoadAddOn = function(n)
+  if MODULES_OFF and MODULES_OFF[n] then return false, "DISABLED" end
+  local toc = tostring(n):find("^FORGEVER_Lang_") and io.open(n .. "/" .. n .. ".toc")
+  if not toc then return false, "MISSING" end
+  for line in toc:lines() do if line:match("%.lua\r?$") then assert(loadfile(n .. "/" .. line:gsub("\r", "")))(n, {}) end end
+  toc:close()
+  LOADED_ADDONS[n] = true; LOADED_ON_DEMAND[#LOADED_ON_DEMAND + 1] = n
+  return true
+end
 function LoadAddon(dir)
   local ns = {}
   -- Les tests jouent un joueur qui avait déjà l'addon (sauvegarde d'avant la 3.10) : ce qui était allumé au départ le

@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: FORGEVER : Português
+## Notes: Portuguese texts of FORGEVER. Loaded only when this language is the one in use.
+## Notes-frFR: Les textes de FORGEVER en portugais. Chargé seulement si cette langue est utilisée.
+## Author: Drakotan Hurlesang
+## Version: 3.15.1
+## LoadOnDemand: 1
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Langue de FORGEVER, chargée par lui au démarrage (Core.lua, ns.SetLanguage) et jamais chez qui joue dans une autre
+# langue. Pas de « Dependencies » : FORGEVER la demande pendant son propre chargement. Sans elle : textes en anglais.
+Locale_pt.lua

@@ -3,6 +3,7 @@
 # - FORGEVER : l'addon ;
 # - FORGEVER_JcJ, FORGEVER_HV, FORGEVER_Guilde, FORGEVER_HautsFaits, FORGEVER_Heritage, FORGEVER_Quetes, FORGEVER_Familiers, FORGEVER_Rares, FORGEVER_Monstres, FORGEVER_Bis, FORGEVER_Sacs : ses modules (addons à part, rangés sous FORGEVER dans la liste du jeu,
 #   décochables) ;
+# - FORGEVER_Lang_de, _es, _pt, _ru : les textes d'une langue, chargés par FORGEVER seulement chez qui joue dans cette langue ;
 # - WowForeverOptimizer : l'ancien nom du dossier (jusqu'à 3.9.4), sans code et chargé à la demande. Il ne sert qu'à
 #   relire l'ancienne sauvegarde (SavedVariables\WowForeverOptimizer.lua) à la première connexion sous FORGEVER, et il
 #   remplace l'ancien dossier complet chez ceux qui extraient le zip à la main (pas d'addon en double).
@@ -21,6 +22,10 @@ move-folders:
   FORGEVER/FORGEVER_Monstres: FORGEVER_Monstres
   FORGEVER/FORGEVER_Bis: FORGEVER_Bis
   FORGEVER/FORGEVER_Sacs: FORGEVER_Sacs
+  FORGEVER/FORGEVER_Lang_de: FORGEVER_Lang_de
+  FORGEVER/FORGEVER_Lang_es: FORGEVER_Lang_es
+  FORGEVER/FORGEVER_Lang_pt: FORGEVER_Lang_pt
+  FORGEVER/FORGEVER_Lang_ru: FORGEVER_Lang_ru
   FORGEVER/WowForeverOptimizer: WowForeverOptimizer
 
 ignore:

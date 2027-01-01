@@ -101,6 +101,8 @@ function ns:SetLanguageChoice(key)
   self.db.lang = key ~= "auto" and key or nil
   self.db.langV2 = true
   local want = key == "auto" and ns.ClientLanguage() or key
+  -- (module de la langue décoché dans la liste des addons : recoché, sinon l'addon resterait en anglais après le rechargement)
+  if ns.OTHER_LANGS[want] then ns.SetModuleEnabled("FORGEVER_Lang_" .. want, true) end
   for _, c in ipairs(ns.LANGUAGE_CHOICES) do
     if c.key == key then
       if want ~= (ns.LANG2 or ns.LANG) then askReload(c.label) else ns.Notice("Langue : " .. c.label .. ".") end

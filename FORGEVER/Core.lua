@@ -18,10 +18,10 @@ local LOCALE = type(WFO_LOCALE) == "table" and WFO_LOCALE or nil
 local PHRASES
 ns.LANG = "fr"
 -- Les autres langues du jeu (30/12/2026, grand chantier, point 8) : allemand, espagnol, portugais, russe (le jeu
--- n'existe pas en italien). Locale_xx.lua remplit WFO_LOCALES.xx : texte français entier → texte dans la langue.
+-- n'existe pas en italien). Chacune est un module à part (FORGEVER_Lang_xx, 01/01/2027), chargé à la demande : le jeu ne
+-- lit que la langue choisie. Locale_xx.lua remplit WFO_LOCALES.xx : texte français entier → texte dans la langue.
 -- La base reste l'anglais (ns.LANG == "en") : un texte pas encore traduit, ou assemblé par morceaux, s'affiche en
 -- anglais, jamais dans un mélange. ns.LANG2 : "de", "es", "pt", "ru", ou nil.
-local LOCALES = type(WFO_LOCALES) == "table" and WFO_LOCALES or nil
 local OVER, OUT -- textes de la langue choisie, et ceux déjà rendus (jamais retraduits)
 ns.OTHER_LANGS = { de = "deDE", es = "esES", pt = "ptBR", ru = "ruRU" }
 do
@@ -105,9 +105,19 @@ do
     end
     for _, v in pairs(t) do eachWord(v, tr) end
   end
+  -- Le module d'une langue, chargé maintenant. Absent ou décoché dans la liste des addons : nil, l'addon reste en anglais
+  function ns.LoadLangModule(code)
+    local name = "FORGEVER_Lang_" .. code
+    local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
+    if type(WFO_LOCALES) ~= "table" and load then pcall(load, name) end
+    local all = type(WFO_LOCALES) == "table" and WFO_LOCALES or nil
+    WFO_LOCALES = nil
+    return all
+  end
   local function setOver(code)
     OVER, OUT, FOREIGN, SHARED, ns.LANG2 = nil, nil, nil, nil, nil
-    local t = code and LOCALES and LOCALES[code]
+    local LOCALES = code and ns.LoadLangModule(code)
+    local t = LOCALES and LOCALES[code]
     if type(t) ~= "table" then return end
     -- (client du Mexique : les quelques mots du jeu qui diffèrent de l'Espagne)
     if code == "es" and GetLocale and GetLocale() == "esMX" and type(LOCALES.mx) == "table" then
@@ -145,7 +155,7 @@ do
     else
       setOver(nil)
     end
-    LOCALES, WFO_LOCALES = nil, nil
+    WFO_LOCALES = nil
     if ns.BindingNames then pcall(ns.BindingNames) end -- (noms des touches, posés au chargement : ConfortRaccourcis.lua)
   end
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", choix = "choose", bienvenue = "choose", avenir = "upcoming",

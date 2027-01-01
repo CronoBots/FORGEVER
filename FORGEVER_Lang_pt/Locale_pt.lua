@@ -1,6 +1,6 @@
 -- FORGEVER · Português — généré par tools/i18n/langues.py depuis tools/i18n/pt.json (ne pas modifier à la main)
 -- Texte français entier de l'addon → le même dans la langue. Les mots du jeu sont ceux du jeu (glossaire.json).
--- Un texte absent d'ici s'affiche en anglais. Libéré de la mémoire au démarrage si la langue n'est pas choisie.
+-- Un texte absent d'ici s'affiche en anglais. Lu seulement si cette langue est choisie (module chargé à la demande).
 WFO_LOCALES = WFO_LOCALES or {}
 WFO_LOCALES.pt = {
   ["  (d'après son équipement)"] = "  (com base no equipamento)",

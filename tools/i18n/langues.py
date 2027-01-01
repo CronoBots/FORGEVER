@@ -9,7 +9,7 @@ Un texte absent s'affiche en anglais dans le jeu (jamais en français, jamais vi
                                          (paires ns.FrEn / L, et expressions de en.json qui forment à elles seules
                                          un texte du code) ; avec un code de langue en plus : seulement ceux qui
                                          restent à traduire dans cette langue
-  python tools/i18n/langues.py build     écrit FORGEVER/Locale_<code>.lua depuis les fichiers de langue
+  python tools/i18n/langues.py build     écrit FORGEVER_Lang_<code>/Locale_<code>.lua (module chargé à la demande) depuis les fichiers de langue
   python tools/i18n/langues.py check     contrôle : refuse (code 1) une traduction qui ferait planter ou mentir le
                                          jeu (%d, %s, couleurs, retours à la ligne différents de l'original ; mot du
                                          jeu traduit autrement que dans le jeu) ; dit ce qui manque, sans bloquer
@@ -107,7 +107,7 @@ def build():
         d = load(code + ".json")
         lines = [f"-- FORGEVER · {NAMES[code]} — généré par tools/i18n/langues.py depuis tools/i18n/{code}.json (ne pas modifier à la main)",
                  "-- Texte français entier de l'addon → le même dans la langue. Les mots du jeu sont ceux du jeu (glossaire.json).",
-                 "-- Un texte absent d'ici s'affiche en anglais. Libéré de la mémoire au démarrage si la langue n'est pas choisie.",
+                 "-- Un texte absent d'ici s'affiche en anglais. Lu seulement si cette langue est choisie (module chargé à la demande).",
                  "WFO_LOCALES = WFO_LOCALES or {}", f"WFO_LOCALES.{code} = {{"]
         for k in sorted(d):
             if d[k] != "":
@@ -126,7 +126,7 @@ def build():
             for k in sorted(mx):
                 lines.append(f"  [{q(k)}] = {q(mx[k])},")
             lines.append("}")
-        with io.open(os.path.join(ROOT, "FORGEVER", f"Locale_{code}.lua"), "w", encoding="utf-8", newline="\n") as f:
+        with io.open(os.path.join(ROOT, f"FORGEVER_Lang_{code}", f"Locale_{code}.lua"), "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         print(f"{NAMES[code]} : {len(d)} textes")
 
@@ -207,11 +207,11 @@ def check():
             bad += 1
     # Les fichiers du jeu sont bien ceux des fichiers de langue
     for code in LANGS:
-        p = os.path.join(ROOT, "FORGEVER", f"Locale_{code}.lua")
+        p = os.path.join(ROOT, f"FORGEVER_Lang_{code}", f"Locale_{code}.lua")
         n = len(re.findall(r"^  \[", io.open(p, encoding="utf-8").read(), re.M)) if os.path.exists(p) else -1
         want = len([1 for v in load(code + ".json").values() if v != ""]) + (len(load("mx.json")) if code == "es" else 0) + (len(load("pluriels_ru.json")) if code == "ru" else 0)
         if n != want:
-            print(f"  FORGEVER/Locale_{code}.lua n'est pas à jour ({n} textes, {want} attendus) : python tools/i18n/langues.py build")
+            print(f"  FORGEVER_Lang_{code}/Locale_{code}.lua n'est pas à jour ({n} textes, {want} attendus) : python tools/i18n/langues.py build")
             bad += 1
     if bad:
         print(f"Langues : {bad} traduction(s) refusée(s)")

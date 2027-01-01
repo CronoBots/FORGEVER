@@ -210,6 +210,7 @@ function ns.MemoryReport()
   local out, total = {}, 0
   local parts = { { "FORGEVER", "FORGEVER" }, { "FORGEVER_Guilde", "Guilde" } }
   for _, m in ipairs(ns.MODULES) do parts[#parts + 1] = { m.name, m.label } end
+  if ns.LANG2 then parts[#parts + 1] = { "FORGEVER_Lang_" .. ns.LANG2, "Langue" } end
   for _, p in ipairs(parts) do
     local loaded = p[1] == "FORGEVER" or select(3, ns.ModuleState(p[1]))
     local ok, kb = pcall(get, p[1])

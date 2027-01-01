@@ -37,10 +37,6 @@ DropFallbackData.lua
 NpcNamesFR.lua
 EncounterData.lua
 Locale.lua
-Locale_de.lua
-Locale_es.lua
-Locale_pt.lua
-Locale_ru.lua
 QuestNames.lua
 QuestItemLevelsData.lua
 Core.lua
