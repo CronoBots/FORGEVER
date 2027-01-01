@@ -62,6 +62,17 @@ def main():
         side[int(m.group(1))] = s.group(1) if s else None
         z = re.match(r"[^{]*\{\[(\d+)\]", m.group(2))
         zone[int(m.group(1))] = int(z.group(1)) if z else 0
+    # PNJ propres à Forever : leur camp est dans les corrections (2e argument : une QuestieDB complète, avec src/ ; le
+    # dernier fichier l'emporte : ce que des joueurs ont vu)
+    fixes = Path(sys.argv[2] if len(sys.argv) > 2 else SRC / "questiedb_2026-12-23") / "src/corrections/Forever"
+    for name in ("generated/foreverBaseNpc.lua", "foreverNPCFixes.lua", "traces/foreverNpcTraces.lua"):
+        who = None
+        for line in (fixes / name).read_text(encoding="utf-8").split("\n"):
+            m = re.match(r"\s*\[(\d+)\] ?= ?\{", line)
+            who = int(m.group(1)) if m else who
+            m = re.search(r'npcKeys\.friendlyToFaction\] ?= ?"(AH|A|H)"', line)
+            if m and who:
+                side[who] = m.group(1)
     # Quêtes : camp (données de l'addon) et zone
     quest_side = {}
     for m in re.finditer(r"^(\d+)\|\d*\|\d*\|\d*\|([AH]?)\|", read("FORGEVER_Quetes/ConfortQuetesData.lua"), re.M):

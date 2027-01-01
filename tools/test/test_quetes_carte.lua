@@ -222,6 +222,12 @@ do
     end end end
   end
   check("jamais l'autre camp quand le tien peut la prendre", #camps == 0, camps[1])
+  -- Les échanges propres à Forever : un PNJ par camp, chacun le sien
+  for s, want in pairs({ Horde = 1413, Alliance = 1433 }) do
+    UnitFactionGroup = function() return s end
+    local l = ns.QuestPlaces(93862, true); check("échange de Forever, " .. s .. " : le sien seulement", #l == 1 and l[1].map == want, l[1] and l[1].map)
+  end
+  UnitFactionGroup = side
   check("Rexxar : ses trois passages", #ns.QuestPlaces(6567, true) == 3)
   C_QuestLog.GetQuestObjectives, UnitFactionGroup = objsOf, side
 end

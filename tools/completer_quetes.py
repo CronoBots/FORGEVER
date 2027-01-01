@@ -4,7 +4,7 @@
   1. Depuis le dossier de QuestieDB :  lua <dépôt>/tools/relief/objectifs.lua <dépôt> support/Forever/Zones/areaIdToUiMapId.lua <sortie.tsv>
   2. python tools/completer_quetes.py <sortie.tsv> <UiMapAssignment.csv> <noms français des PNJ> <… des objets>
      (l10n/Forever/lookupNpcs/frFR.lua et lookupObjects/frFR.lua de QuestieDB)
-  3. python tools/gen_camps.py (le camp des PNJ ajoutés)
+  3. python tools/gen_camps.py <dossier des sources> <dossier de QuestieDB> (le camp des PNJ ajoutés)
 
 Écrit FORGEVER_Quetes/ObjectifsData.lua en entier (même regroupement que tools/relief/gen.js) et ajoute à
 ConfortQuetesData.lua les lieux « à rendre » qui manquent : lignes « ?x,y,PNJ,quêtes ». Ceux qui y sont déjà restent."""
