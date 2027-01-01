@@ -20,7 +20,7 @@ ns.Goals = G
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goals", label = "Tes objectifs suivis comme des quêtes", desc = "Sous les quêtes du jeu : les pièces que tu veux obtenir, avec leurs étapes. Un clic sur un objectif lance la flèche et le chemin.", def = true },
   { key = "goalsWish", parent = "goals", label = "Suivre ce que j'ajoute à ma liste de souhaits", desc = "Une pièce ajoutée à ta liste de souhaits devient un objectif à l'écran.", def = true },
-  { key = "goalsLog", parent = "goals", label = "Tes objectifs dans le journal des quêtes", desc = "Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.", def = true },
+  { key = "goalsLog", parent = "goals", label = "Tes objectifs dans le journal des quêtes", desc = "Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.", def = true },
   { key = "goalsSound", parent = "goals", label = "Son quand un objectif est atteint", desc = "Le son d'une quête terminée, quand la pièce est à toi.", def = true },
 })
 
@@ -52,7 +52,7 @@ function G.visible(g)
   local on = G.shown[g.kind]
   return G.kinds[g.kind] ~= nil and (not on or on() and true or false)
 end
-local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche, item = la matière cherchée }
+local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche, chosen = l'étape choisie par le joueur }
 function G._lead() return guided end
 local function find(kind, id)
   for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
@@ -174,6 +174,10 @@ function BY.q(d, a, b, c, steps)
     local nextName = chain.next and chain.next ~= q and fn("QuestTitle", chain.next, nil)
     if nextName and nextName:find("^Quête n° ") then nextName = nil end
     local g = chain.next and chain.next ~= q and chain.giver
+    -- (déjà dans ton journal : ce qu'elle demande, où tu en es et où aller)
+    local doing = chain.next and chain.next ~= q and G.questSteps(chain.next)
+    for _, s in ipairs(doing or {}) do steps[#steps + 1] = s end
+    if doing then nextName, g = nil, nil end
     steps[#steps + 1] = { text = nextName and string.format(L("Suite de quêtes : prends « %s »", "Quest chain: take “%s”"), nextName)
       or L("Avance dans la suite de quêtes", "Progress in the quest chain"), cur = 0, need = todo,
       at = type(g) == "table" and place(g.map, g.x, g.y, g.name) or nil, count = L("quêtes avant", "quests before") }
@@ -181,7 +185,9 @@ function BY.q(d, a, b, c, steps)
   local giver = q and (not chain or not chain.next or chain.next == q) and fn("QuestGiverAt", q)
   steps[#steps + 1] = { text = title and string.format(L("Prends la quête « %s »", "Take the quest “%s”"), title) or L("Prends la quête", "Take the quest"),
     done = onIt, at = type(giver) == "table" and place(giver.map, giver.x, giver.y, giver.name) or nil }
-  steps[#steps + 1] = { text = L("Termine-la et choisis la pièce en récompense", "Complete it and pick the piece as your reward") }
+  local doing = onIt and G.questSteps(q)
+  for _, s in ipairs(doing or {}) do steps[#steps + 1] = s end
+  steps[#steps + 1] = { text = doing and L("Choisis la pièce en récompense", "Pick the piece as your reward") or L("Termine-la et choisis la pièce en récompense", "Complete it and pick the piece as your reward") }
 end
 -- Chez un marchand, avec ou sans réputation
 function BY.v(d, a, b, c, steps)
@@ -267,25 +273,72 @@ function G.kinds.item(g)
   return o
 end
 
--- L'étape en cours : la première qui reste. Des matières à réunir (any) se prennent dans l'ordre qu'on veut : celle vers
--- laquelle la flèche te mène déjà, sinon la première de ta zone, sinon la première qu'on sait situer.
+-- Où tu es : carte, x, y (en pour cent) ; x et y absents dans un donjon
+function G.here()
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  local p = map and ask(C_Map.GetPlayerMapPosition, map, "player")
+  local x, y
+  if type(p) == "table" then
+    x, y = num(p.x), num(p.y)
+    if not x and p.GetXY then x, y = ask(p.GetXY, p); x, y = num(x), num(y) end
+  end
+  return map, x and x * 100, y and y * 100
+end
+-- Ce qu'un lieu demande comme chemin, pour comparer : des mètres ; ta zone compte pour moitié (pas de mer ni de montagne
+-- entre les deux) ; un autre continent ou un lieu inconnu vient en dernier.
+local FAR = 1e7
+local function way(at)
+  if not at then return FAR * 2 end
+  local map, x, y = G.here()
+  local d = num(fn("DistanceTo", at.map, at.x, at.y))
+  if at.map == map then
+    if not d then d = x and y and math.sqrt(((at.x - x) * 1.5) ^ 2 + (at.y - y) ^ 2) * 35 or 0 end
+    return d / 2
+  end
+  return d or FAR
+end
+G.way = way
+local function stepKey(s) return s.item or s.text end
+-- (01/01/2027, « s'il y a une étape réalisable plus proche, elle doit être proposée avant »)
+-- Parmi des choses faisables maintenant ({ key, at, late, steps }…), laquelle d'abord : celle que tu as choisie toi-même sur
+-- la page de l'objectif, sinon la plus proche. late : s'achète à l'hôtel des ventes, après ce qui se ramasse, sauf si tu es
+-- dans cette ville. Le choix d'avant tient tant qu'un autre n'est pas nettement plus près : rien ne clignote en marchant.
+local before = setmetatable({}, { __mode = "k" })
+local choices = false -- (au moins un objectif a le choix : il faut regarder où tu vas — G.moved)
+function G.near(g, list)
+  if #list > 1 then choices = true end
+  local lead = G._lead()
+  local chosen = lead and lead.g == g and lead.chosen
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  local best, far, was, wasFar
+  for i, c in ipairs(list) do
+    if chosen then
+      if c.key == chosen then return i end
+      for _, s in ipairs(c.steps or {}) do if not s.done and stepKey(s) == chosen then return i end end
+    end
+    local d = way(c.at) + (c.late and c.at and c.at.map ~= map and FAR / 2 or 0)
+    if not far or d < far then best, far = i, d end
+    if c.key == before[g] then was, wasFar = i, d end
+  end
+  if was and wasFar <= far * 1.5 then best = was end
+  if best and g then before[g] = list[best].key end
+  return best
+end
+
+-- L'étape en cours : la première qui reste. Des matières à réunir (any) se prennent dans l'ordre qu'on veut : la plus
+-- proche d'abord (G.near).
 function G.pick(steps, g, from)
   local first
   for i = from or 1, #steps do if not steps[i].done and not steps[i].quiet then first = i break end end
   if not first or not steps[first].any then return first end
-  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
-  local goal = G._lead and G._lead()
-  local mine, placed
+  local list = {}
   for i = first, #steps do
     local s = steps[i]
     if not s.any then break end
-    if not s.done and s.at then
-      if goal and goal.g == g and goal.item == s.item then return i end
-      if s.at.map == map then mine = mine or i end
-      placed = placed or i
-    end
+    if not s.done and s.at then list[#list + 1] = { i = i, key = stepKey(s), at = s.at, late = s.how == "ah" } end
   end
-  return mine or placed or first
+  local n = G.near(g, list)
+  return n and list[n].i or first
 end
 
 -- Les étapes d'un objectif, avec l'étape en cours (now) et son lieu (at : celui de l'étape en cours, sinon le premier
@@ -305,6 +358,8 @@ function G.steps(g)
   cache[g] = o
   return o
 end
+
+function G.again(g) cache[g] = nil return G.steps(g) end
 
 ---------------------------------------------------------------------------
 -- Suivre, ne plus suivre
@@ -379,7 +434,6 @@ function G.go(g, quiet, auto, step)
   if auto and not ns:ConfortOn("arrow") then guided = nil return false end
   if not auto then cache[g] = nil; if G.forgetWhere then G.forgetWhere() end end -- (le lieu le plus proche d'où tu es maintenant)
   local o = G.steps(g)
-  local cur = step or o.now and o.steps[o.now]
   if step then o = { title = o.title, at = step.at } end
   if not o.at then
     if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end
@@ -390,7 +444,7 @@ function G.go(g, quiet, auto, step)
     if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) end
     return false
   end
-  guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y }, item = cur and cur.item or nil }
+  guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y }, chosen = step and stepKey(step) or nil }
   if not quiet then
     local inside = ask(IsInInstance)
     if inside and not (issecretvalue and issecretvalue(inside)) then
@@ -476,7 +530,14 @@ function G.refresh()
   -- L'objectif guidé a avancé d'une étape : la flèche suit, sans autre clic
   if was and guided and guided.g == was then
     local o = G.steps(was)
-    if o.at and not samePlace(o.at, guided.at) then G.go(was, true, true) end
+    -- (une étape choisie sur la page de l'objectif : la flèche y reste tant qu'elle n'est pas faite)
+    local mine
+    for _, s in ipairs(guided.chosen and (G.allSteps and G.allSteps(o) or o.steps) or {}) do
+      if stepKey(s) == guided.chosen and not s.done and s.at then mine = s break end
+    end
+    if not mine and guided.chosen then guided.chosen = nil; o = G.again(was) end
+    local at = mine and mine.at or o.at
+    if at and not samePlace(at, guided.at) then G.go(was, true, true, mine) end
   end
   local sig = signature(l)
   if sig ~= kept then
@@ -539,7 +600,25 @@ local function soon(event, id, ok)
   if C_Timer and C_Timer.After then C_Timer.After(0.4, run) else run() end
 end
 G.soon = soon
-ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "UPDATE_FACTION",
+-- En marchant, l'étape la plus proche peut changer : relu quand tu as fait du chemin (environ 100 m) ou changé de carte, et
+-- après dix secondes sur le lieu montré (rien à y prendre : on passe au suivant). Appelé toutes les cinq secondes par le
+-- bloc à l'écran, et seulement si un objectif a le choix.
+local spotMap, spotX, spotY
+local stood = 0
+function G.hasChoice() choices = true end
+function G.moved()
+  if not choices or #store() == 0 then return false end
+  local map, x, y = G.here()
+  if not map then return false end
+  local t = guided and guided.at
+  if t and t.map == map and x and y and math.abs(t.x - x) < 0.7 and math.abs(t.y - y) < 1 then stood = stood + 1 else stood = 0 end
+  local far = map ~= spotMap or x and y and (not spotX or ((x - spotX) * 1.5) ^ 2 + (y - spotY) ^ 2 > 9)
+  if not far and stood ~= 2 then return false end
+  spotMap, spotX, spotY = map, x, y
+  soon("MOVED")
+  return true
+end
+ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_WATCH_UPDATE", "UPDATE_FACTION",
   "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "USER_WAYPOINT_UPDATED" }, soon)
 -- Au démarrage des aides (une seconde après la connexion : l'évènement d'arrivée en jeu est déjà passé) et quand le
 -- réglage est rallumé : la liste est rangée, les reflets relus, puis tout est redessiné.

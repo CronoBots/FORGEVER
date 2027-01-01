@@ -138,6 +138,54 @@ function G.where(id)
 end
 function G.forgetWhere() kept = {} end
 
+-- Une quête de ton journal, racontée par le jeu (01/01/2027, « terminer la quête ne dit pas quoi, ni l'état actuel, ni où ») :
+-- une étape par objectif pas fini (« Ambre de sang : 7/15 »), son endroit, et le nom de la quête dessous ; finie : à qui la
+-- rendre. Rend nil si elle n'est pas dans le journal.
+function G.questName(q)
+  local t = ask(ns.QuestTitle, q)
+  return ns.isStr(t) and not t:find("^Quête n° ") and t or nil
+end
+local function spot(p, label)
+  return type(p) == "table" and num(p.map) and num(p.x) and num(p.y) and p.x > 0 and { map = p.map, x = p.x, y = p.y, label = label } or nil
+end
+function G.onQuest(q) return ask(C_QuestLog and C_QuestLog.IsOnQuest, q) == true end
+function G.questWhere(q, map)
+  local name, zone = G.questName(q), mapName(map)
+  name = name and string.format(L("Quête « %s »", "Quest “%s”"), name) or nil
+  return name and zone and (name .. ", " .. zone) or name or zone
+end
+function G.questSteps(q)
+  if not (num(q) and G.onQuest(q)) then return nil end
+  local name = G.questName(q)
+  if ask(C_QuestLog.IsComplete, q) == true then
+    local e = ask(ns.QuestTurnIn, q)
+    e = type(e) == "table" and e or {}
+    local who = ns.isStr(e.name) and e.name or nil
+    return { { text = who and name and string.format(L("Rends « %s » à %s", "Hand in “%s” to %s"), name, who) or string.format(L("Rends « %s »", "Hand in “%s”"), name or "?"),
+      at = spot(e, who or name), where = mapName(e.map) } }
+  end
+  local out, near = {}, ask(ns.QuestObjectiveSpot, q)
+  near = type(near) == "table" and near or {}
+  local list = ask(C_QuestLog.GetQuestObjectives, q)
+  for _, o in ipairs(type(list) == "table" and list or {}) do
+    local t = type(o) == "table" and ns.isStr(o.text) and o.text or ""
+    -- (le jeu écrit « 7/15 Ambre de sang » ou « Ambre de sang : 7/15 » : le compte est montré à part)
+    local clean = t:gsub("^%s*%d+/%d+%s+", ""):gsub("%s*:%s*%d+/%d+%s*$", "")
+    if clean:find("%S") then
+      local need, cur = num(o.numRequired), num(o.numFulfilled)
+      local s = { text = clean, done = o.finished == true }
+      if need and need > 1 then s.need, s.cur = need, math.min(cur or 0, need) end
+      if not s.done and (near.text == nil or near.text == o.text) then s.at = spot(near, clean) end
+      if not s.done then s.where = G.questWhere(q, s.at and s.at.map) end
+      out[#out + 1] = s
+    end
+  end
+  if #out == 0 then out[1] = { text = string.format(L("Fais « %s »", "Complete “%s”"), name or "?"), at = spot(near, name), where = mapName(near.map) } end
+  -- (un objectif qu'on sait situer d'abord)
+  for i, s in ipairs(out) do if s.at and not s.done then table.insert(out, 1, table.remove(out, i)) break end end
+  return out
+end
+
 -- L'étape d'une matière : « Étoffe runique : 12/20 », où la prendre, ce que coûte ce qui manque. any : ces étapes se font
 -- dans l'ordre qu'on veut (G.steps choisit celle qui est dans ta zone).
 function G.mat(id, need, have)

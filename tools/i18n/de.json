@@ -8264,7 +8264,7 @@
 "Objectifs FORGEVER": "FORGEVER-Ziele",
 "%d donneurs de quêtes pour toi": "%d Questgeber für dich",
 "Tes objectifs dans le journal des quêtes": "Deine Ziele im Questlog",
-"Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Ein Abschnitt „FORGEVER-Ziele“ unter deinen Quests im Questlog, mit denselben Schritten und denselben Klicks.",
+"Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Ein Abschnitt „FORGEVER“ unter deinen Quests im Questlog, mit denselben Schritten und denselben Klicks.",
 "Aucune spé ne le met dans ses cinq premiers, avant raid ni en raid.": "Keine Spezialisierung hat es unter ihren besten fünf, weder vor noch in Schlachtzügen.",
 "Dans la banque": "In der Bank",
 "Accès de tous": "Zugänge aller",
@@ -8543,5 +8543,12 @@
 "Ton portrait et ta classe dans le menu": "Dein Porträt und deine Klasse im Menü",
 "En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "Oben im Fenster: dein Porträt vor deinem Vornamen, das Klassensymbol vor dem Klassennamen.",
 "ton portrait": "dein Porträt",
-"Les autres onglets restent en texte.": "Die anderen Reiter bleiben Text."
+"Les autres onglets restent en texte.": "Die anderen Reiter bleiben Text.",
+"Croix, ou Maj + clic : ne plus suivre": "Kreuz oder Umschalt-Klick: nicht mehr verfolgen",
+"Ton plan de métier s'arrête aussi.": "Dein Berufsplan endet damit auch.",
+"Prends la première quête de %s": "Nimm die erste Quest von %s an",
+"Rapporte l'ambre à %s": "Bring den Bernstein zu %s",
+"Sur les Rampants de crocbois, au nord-est de Gangrebois.": "Von den Wucherborken-Elementaren im Nordosten des Teufelswalds.",
+"Quête « %s »": "Quest „%s“",
+"Choisis la pièce en récompense": "Wähle das Teil als Belohnung"
 }

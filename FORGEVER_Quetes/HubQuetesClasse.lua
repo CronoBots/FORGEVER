@@ -339,18 +339,6 @@ if ns.Goals then
     local function one(i)
       local name = title(i.id, i.name)
       if questDone(i.id) then return { text = name, done = true } end
-      if onQuest(i.id) then
-        local ok, full = pcall(C_QuestLog.IsComplete, i.id)
-        if ok and full == true then
-          local okT, e = pcall(function() return ns.QuestTurnIn and ns.QuestTurnIn(i.id) end)
-          e = okT and type(e) == "table" and e or {}
-          local who = ns.isStr(e.name) and e.name or nil
-          return { text = who and string.format(ns.FrEn("Rends « %s » à %s", "Hand in “%s” to %s"), name, who) or string.format(ns.FrEn("Rends « %s »", "Hand in “%s”"), name), at = at(e.map, e.x, e.y, who or name), where = G.mapName(e.map) }
-        end
-        local okS, s = pcall(function() return ns.QuestObjectiveSpot and ns.QuestObjectiveSpot(i.id) end)
-        s = okS and type(s) == "table" and s or {}
-        return { text = string.format(ns.FrEn("Fais « %s »", "Complete “%s”"), name), at = at(s.map, s.x, s.y, name), where = G.mapName(s.map) }
-      end
       local who = person(i.giver)
       return { text = who and string.format(ns.FrEn("Prends « %s » : %s", "Take “%s”: %s"), name, who) or string.format(ns.FrEn("Prends « %s »", "Take “%s”"), name), at = at(i.map, i.x, i.y, who or name), where = G.mapName(i.map),
         tip = i.lvl > 1 and string.format(ns.FrEn("Dès le niveau %d", "From level %d"), i.lvl) or nil }
@@ -361,9 +349,12 @@ if ns.Goals then
     cur = cur or st.next
     o.full = {}
     for _, i in ipairs(st.quests) do
-      local s = one(i)
-      if cur and i.id == cur.id then o.steps[#o.steps + 1] = s end
-      o.full[#o.full + 1] = s
+      -- (celle de ton journal : une étape par objectif, avec ton avancement)
+      local parts = not questDone(i.id) and G.questSteps(i.id) or { one(i) }
+      for _, s in ipairs(parts) do
+        if cur and i.id == cur.id then o.steps[#o.steps + 1] = s end
+        o.full[#o.full + 1] = s
+      end
     end
     if not cur then
       local lvl, want = UnitLevel("player") or 1, nil

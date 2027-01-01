@@ -37,7 +37,15 @@ check("aucun objectif : pas de rubrique", J.shown() == 0 and not (J.sec() and J.
 check("la relecture du jeu passe toujours", relus == 1, relus)
 G.add("item", 647); G.add("item", 744)
 check("deux objectifs : la rubrique les montre, journal ouvert", J.shown() == 2, J.shown())
-check("elle s'appelle « Objectifs FORGEVER »", J.head().text:GetText() == "Objectifs FORGEVER", J.head().text:GetText())
+check("elle s'appelle « FORGEVER », avec le logo", J.head().text:GetText() == "FORGEVER" and J.head().logo:IsShown(), J.head().text:GetText())
+do -- (le « moins » du jeu est un trait fin : jamais étiré en pavé jaune)
+  local had, art, size = C_Texture, ns.GameArt, nil
+  C_Texture = { GetAtlasInfo = function() return { width = 20, height = 5 } end }
+  ns.GameArt = function() return "nom" end
+  J.head().icon.SetSize = function(_, w, h) size = { w, h } end
+  J.draw(); check("le signe garde ses proportions", size and size[1] == 16 and size[2] == 4, size and size[1] .. "x" .. size[2])
+  C_Texture, ns.GameArt = had, art; J.head().icon.SetSize = nil; J.draw()
+end
 check("elle est dans le contenu qui défile, sans place dans sa mise en page", J.sec():GetParent() == sf.Contents and rawget(J.sec(), "layoutIndex") == nil)
 local p, rel, rp
 J.sec().SetPoint = function(_, a, b, c) p, rel, rp = a, b, c end

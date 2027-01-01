@@ -68,6 +68,11 @@ function G.mapSpots(map)
           if s.item and s.any then
             for _, p in ipairs(G.spots(s.item, map)) do out[#out + 1] = { x = p.x, y = p.y, g = g, o = o, step = s, spot = p, size = p.small and 9 or 18 } end
           end
+          -- (tous les endroits connus d'une étape de quête : plantes, cristaux, camps ; le plus proche est dessiné en grand)
+          for xs, ys in (s.spots and s.spots[map] or ""):gmatch("([%d%.]+),([%d%.]+)") do
+            local x, y = tonumber(xs), tonumber(ys)
+            if not (s.at and s.at.map == map and s.at.x == x and s.at.y == y) then out[#out + 1] = { x = x, y = y, g = g, o = o, step = s, size = 12 } end
+          end
           if s.at and s.at.map == map and not (s.item and s.how == "gather") then
             out[#out + 1] = { x = s.at.x, y = s.at.y, g = g, o = o, step = s, size = (lead == g and s == cur) and 28 or 22 }
           end

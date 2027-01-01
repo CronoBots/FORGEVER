@@ -93,7 +93,7 @@ ObjectiveTrackerFrame = T
 local b = S.blocks[1]
 check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
 check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Va à ") ~= nil and b.lines[2]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
-check("l'en-tête dit « Objectifs FORGEVER »", S.head().text:GetText() == "Objectifs FORGEVER")
+check("l'en-tête : le logo et « FORGEVER »", S.head().text:GetText() == "FORGEVER" and S.head().logo:IsShown())
 
 ---------------------------------------------------------------------------
 -- 3) Le guidage au clic
@@ -248,6 +248,19 @@ local first = S.blocks[1].btn.goal
 S.click(S.blocks[1].btn, "LeftButton")
 SHIFT = false
 check("Maj + clic : plus suivi, et c'est dit", not G.has(first.kind, first.id) and #G.list() == 11 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+-- La petite croix, à droite du nom (01/01/2027, « on doit pouvoir ne plus suivre »)
+do
+  local b = S.blocks[1]
+  local g, n = b.btn.goal, #G.list()
+  local al; b.x.icon.SetAlpha = function(_, v) al = v end; b.x.icon.GetAlpha = function() return al end; b.btn.paint()
+  check("la croix est là, discrète", rawget(b, "x") and b.x.icon:GetAlpha() < 0.5, b.x.icon:GetAlpha())
+  b.btn:GetScript("OnEnter")(b.btn); check("souris sur l'objectif : elle se voit bien", b.x.icon:GetAlpha() > 0.8); b.btn:GetScript("OnLeave")(b.btn)
+  b.x:GetScript("OnEnter")(b.x); check("souris dessus : pleine", b.x.icon:GetAlpha() == 1); b.x:GetScript("OnLeave")(b.x)
+  b.x:GetScript("OnClick")(b.x)
+  check("un clic sur la croix : plus suivi, et c'est dit", not G.has(g.kind, g.id) and #G.list() == n - 1 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+  G.refresh(); check("et il ne revient pas tout seul", not G.has(g.kind, g.id))
+  G.add(g.kind, g.id)
+end
 ns:SetConfort("goals", false)
 check("réglage coupé : le bloc part, la liste est gardée", S.shown() == 0 and not S.win():IsShown() and #G.list() == 11)
 ns:SetConfort("goals", true)

@@ -124,6 +124,18 @@ local b1 = best[1]
 check("combien il en faut pour le rang suivant", b1 and b1.need > 1 and b1.tip:find("rang suivant", 1, true), b1 and b1.tip)
 if b1 then BAG[b1.item] = b1.need; local b = ns.RepBest(529, 6, 3000, 12000)[1]; check("de quoi échanger : là où le rendre", b.item == b1.item and b.at and b.where:find("^À rendre à "), b.where) end
 check("Exalté : plus rien", #ns.RepBest(529, 8, 0, 0) == 0)
+-- (01/01/2027, « peau de yéti parfaite : 0/202, terminé ? ») Une trouvaille rare n'est pas un moyen de monter : seulement si tu en as une
+do
+  local function yeti() for _, st in ipairs(ns.RepBest(81, 7, 840, 21000)) do if st.item == 18972 then return st end end end
+  local cloth = false
+  for _, st in ipairs(ns.RepBest(81, 7, 840, 21000)) do if st.item == 14047 then cloth = true end end
+  check("Thunder Bluff : l'étoffe runique, pas la peau de yéti", cloth and not yeti())
+  BAG[18972] = 1; check("une peau dans les sacs : à rendre à Jangdor", yeti() and yeti().where:find("Jangdor", 1, true)); BAG[18972] = nil
+  local was = C_QuestLog.IsQuestFlaggedCompleted
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 7738 end
+  BAG[18972] = 1; check("déjà rendue d'après le jeu : jamais", not yeti()); BAG[18972] = nil
+  C_QuestLog.IsQuestFlaggedCompleted = was
+end
 
 -- La page
 AH[14344], AH[16204], AH[16203] = 50000, 9000, 60000

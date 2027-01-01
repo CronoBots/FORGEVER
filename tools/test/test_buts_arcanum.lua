@@ -30,13 +30,33 @@ local function read() G.forget(); local o = G.steps(g); local t = {}; for i, s i
 local function now(o) return o.steps[o.now] end
 local function byItem(o, id) for _, s in ipairs(o.steps) do if s.item == id then return s end end end
 local o, s = read(); print("  " .. s)
+-- (01/01/2027, « une étape réalisable plus proche doit être proposée avant ») En ville : le libram, à l'hôtel des ventes
+check("à Orgrimmar : le libram d'abord, à l'hôtel des ventes", now(o).item == 11737 and o.at.map == 1454 and now(o).where == "Hôtel des ventes", s)
+MAP, X, Y = 1448, 0.535, 0.834
+o, s = read(); print("  " .. s)
 check("les quatre matières, le diamant déjà là", byItem(o, 11737) and byItem(o, 11754).done and byItem(o, 11951).need == 4 and byItem(o, 11563).need == 4)
 check("libram : son prix dans l'infobulle", byItem(o, 11737).tip:find("Hôtel des ventes", 1, true) ~= nil)
-check("Horde : d'abord Maybess Riverbreeze, à Gangrebois", now(o).text:find("Maybess", 1, true) and o.at.map == 1448 and o.at.x == 46.75, s)
+check("le libram passe après, et la livraison reste la dernière", o.now == 1 and byItem(o, 11737) ~= o.steps[1] and o.steps[#o.steps].text:find("Mathredis", 1, true) ~= nil)
+check("à Gangrebois, Horde : d'abord la quête de Maybess Riverbreeze", now(o).where:find("Maybess", 1, true) and o.at.map == 1448 and o.at.x == 46.75, s)
 check("fin : Mathredis, 30 po, et la caractéristique à choisir", o.steps[#o.steps].text:find("Mathredis Firestar, avec 30 po", 1, true) and o.steps[#o.steps].text:find("Agilité", 1, true) and o.steps[#o.steps].at.map == 1428, o.steps[#o.steps].text)
 check("bloc court : les pylônes ne sont pas détaillés tant qu'on est aux plantes", not s:find("Collie", 1, true) and #o.steps <= 8, #o.steps)
-FACTION = "Alliance"; o = read(); check("Alliance : Arathandris Silversky", now(o).text:find("Arathandris", 1, true) ~= nil and o.at.x == 54.15); FACTION = "Horde"
-DONE[4102] = true; o = read(); check("quête faite : 6 fragments d'âme", now(o).item == 11515 and now(o).need == 6 and o.at.x == 46.75)
+FACTION = "Alliance"; o = read(); check("Alliance : Arathandris Silversky", now(o).where:find("Arathandris", 1, true) ~= nil and o.at.x == 54.15); FACTION = "Horde"
+local onQuest = false
+C_QuestLog.IsOnQuest = function(id) return onQuest and id == 4102 end
+onQuest = true; BAG[11503] = 7
+ns.QuestTitle = function(q) return q == 4102 and "Purifie Gangrebois" or "Quête n° " .. q end
+o, s = read(); check("quête en cours : où tu en es, et son nom dessous", now(o).cur == 7 and now(o).where:find("Purifie Gangrebois", 1, true) ~= nil, now(o).where)
+BAG[11503] = nil; o, s = read(); check("quête prise : quinze ambres de sang, au nord-est", now(o).item == 11503 and now(o).need == 15 and o.at.map == 1448 and o.at.x > 54 and o.at.y < 23, s)
+BAG[11503] = 15; o, s = read(); check("ambre réuni : le rapporter à Maybess", now(o).text:find("Rapporte", 1, true) ~= nil and o.at.x == 46.75, s)
+BAG[11503], onQuest = nil, false
+o = read()
+check("le bloc : deux étapes de la suite au plus ; la page : toutes, autant que la quête en demande", #o.steps <= 7 and #G.allSteps(o) >= #o.steps + 3, #o.steps .. "/" .. #G.allSteps(o))
+do -- la carte montre tous les camps et toutes les plantes connues
+  DONE[4102] = true; read(); G.forget()
+  local n = 0; for _, d in ipairs(G.mapSpots(1448)) do if d.g == g and d.step.item == 11515 then n = n + 1 end end
+  check("carte : tous les camps à fragments", n == 24, n); DONE[4102] = nil
+end
+DONE[4102] = true; o = read(); check("quête faite : 6 fragments d'âme", now(o).item == 11515 and now(o).need == 6 and o.at.x == 54.26 and o.at.y == 84.79, o.at.x) -- (le camp à côté du joueur, pas chez Maybess)
 BAG[11515] = 6; o = read(); check("fragments réunis : les échanger", now(o).text:find("baumes", 1, true) ~= nil)
 -- Avec un baume, à Gangrebois : la plante la plus proche ; une fois dessus, la suivante
 BAG[11516], MAP, X, Y = 2, 1448, 0.41, 0.25
@@ -51,7 +71,64 @@ DONE[4321] = true; o = read(); check("faites : 10 cristaux verts, sur la carte",
 BAG[11185], BAG[11184] = 10, 10
 o = read(); check("cristaux réunis : le pylône est", now(o).item == 11563 and o.at.x == 77.16 and o.at.y == 49.98, o.at.x)
 BAG[11951], BAG[11563] = 4, 4
-o = read(); check("reste le libram à acheter : la flèche connaît déjà Mathredis", now(o).item == 11737 and o.at.map == 1428)
+o = read(); check("reste le libram à acheter : l'hôtel des ventes", now(o).item == 11737 and o.at and o.at.label == "Hôtel des ventes", o.at and o.at.label)
+-- Rien ne clignote : entre deux endroits presque aussi proches, le choix d'avant tient ; nettement plus près, il change
+do
+  local A, B = { key = "a", at = { map = 1449, x = 40, y = 50 } }, { key = "b", at = { map = 1449, x = 60, y = 50 } }
+  local gg, who = {}, nil
+  MAP, X, Y = 1449, 0.48, 0.5; who = G.near(gg, { A, B }); check("le plus proche", who == 1)
+  X = 0.51; who = G.near(gg, { A, B }); check("à peine plus près de l'autre : on ne change pas", who == 1)
+  X = 0.57; who = G.near(gg, { A, B }); check("nettement plus près : on change", who == 2)
+  MAP = 1454; check("pas de lieu connu : on garde", G.near(gg, { A, B }) == 2)
+  check("acheter passe après ramasser", G.near({}, { { key = "x", late = true, at = { map = 1411, x = 1, y = 1 } }, A }) == 2)
+end
+-- En marchant : relu seulement après du chemin
+do
+  local ran, soon = 0, C_Timer.After
+  MAP, X, Y = 1448, 0.3, 0.3; G.moved()
+  check("sans bouger : rien n'est relu", G.moved() == false)
+  X = 0.31; check("dix pas : rien non plus", G.moved() == false)
+  X = 0.36; check("du chemin : relu", G.moved() == true)
+  MAP, X, Y = 1449, 0.45, 0.45
+end
+-- Une quête du journal racontée par le jeu : chaque objectif, son compte, son lieu ; finie : à qui la rendre
+do
+  local isOn, objs, full, spot, turn = C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete, ns.QuestObjectiveSpot, ns.QuestTurnIn
+  check("pas dans le journal : rien", G.questSteps(4285) == nil)
+  C_QuestLog.IsOnQuest = function(q) return q == 4284 end
+  C_QuestLog.IsComplete = function() return false end
+  C_QuestLog.GetQuestObjectives = function() return { { text = "7/7 Cristal rouge", type = "item", finished = true, numFulfilled = 7, numRequired = 7 },
+    { text = "Cristal bleu : 3/7", type = "item", finished = false, numFulfilled = 3, numRequired = 7 }, { text = "Pylône trouvé", type = "event", finished = false, numFulfilled = 0, numRequired = 1 } } end
+  ns.QuestObjectiveSpot = function() return { map = 1449, x = 50, y = 60, text = "Cristal bleu : 3/7" } end
+  local t = G.questSteps(4284)
+  check("trois objectifs, celui qu'on sait situer d'abord", #t == 3 and t[1].text == "Cristal bleu" and t[1].cur == 3 and t[1].need == 7 and t[1].at.x == 50, t[1].text)
+  check("le fini est coché, sans son compte dans le nom", t[2].text == "Cristal rouge" and t[2].done)
+  check("« trouver » : pas de 0/1", t[3].text == "Pylône trouvé" and not t[3].need and not t[3].at)
+  DONE[4321] = nil; BAG[11951], BAG[11563] = 4, nil; MAP, X, Y = 1449, 0.45, 0.45
+  o = read(); check("les quêtes de J.D. Collie : ce qui reste, tout de suite", now(o).text == "Cristal bleu" and now(o).cur == 3, now(o).text)
+  C_QuestLog.IsComplete = function() return true end
+  ns.QuestTurnIn = function() return { map = 1449, x = 41.9, y = 2.7, name = "J.D. Collie" } end
+  t = G.questSteps(4284); check("finie : à qui la rendre", #t == 1 and t[1].text:find("J.D. Collie", 1, true) == nil and t[1].at.y == 2.7 or t[1].text:find("^Rends"), t[1].text)
+  C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete, ns.QuestObjectiveSpot, ns.QuestTurnIn = isOn, objs, full, spot, turn
+  DONE[4321] = true; BAG[11563] = 4
+end
+-- Une étape choisie sur la page : la flèche y reste, même si une autre est plus près
+do
+  BAG[11951] = nil; MAP, X, Y = 1448, 0.41, 0.25; o = read()
+  local pick; for _, st in ipairs(G.allSteps(o)) do if st.item == 11563 then pick = st end end
+  BAG[11563] = 0; o = read(); for _, st in ipairs(G.allSteps(o)) do if st.item == 11563 then pick = st end end
+  local go, WP = ns.GoTo, nil
+  ns.GoTo = function(m, x, y) ns.GoLabel = { map = m, x = x, y = y }; WP = m; return true end
+  C_Map.GetUserWaypoint = function() return ns.GoLabel and { uiMapID = ns.GoLabel.map, position = { x = ns.GoLabel.x / 100, y = ns.GoLabel.y / 100 } } end
+  check("la page connaît le cristal", pick and pick.at and pick.at.map == 1449)
+  G.go(g, true, nil, pick); G.refresh()
+  check("étape choisie : la flèche reste à Un'Goro", WP == 1449 and G.guided() == g, WP)
+  G.go(g, true); G.refresh()
+  check("clic sur l'objectif : de nouveau la plus proche", WP == 1448, WP)
+  ns.GoTo = go; ns.GoLabel = nil; G.guided()
+  BAG[11951], BAG[11563] = 4, 4; MAP, X, Y = 1449, 0.45, 0.45
+end
+
 BAG[11737] = 1; o = read(); check("tout réuni : chez Mathredis", o.now == #o.steps and o.at.label == "Mathredis Firestar")
 BAG[11647] = 1; o, s = read(); check("arcanum obtenu : l'utiliser sur la pièce", now(o).text:find("Utilise-le", 1, true) ~= nil and #o.steps == 2, s); BAG[11647] = nil
 -- Tous les autres arcanums : des étapes lisibles, un lieu, et la fin de la quête

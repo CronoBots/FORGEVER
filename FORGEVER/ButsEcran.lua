@@ -6,7 +6,7 @@ local _, ns = ...
 -- faites sont grises et cochées.
 --   · clic : la flèche et le chemin mènent à l'étape en cours (objectif atteint : il est rangé) ;
 --   · clic droit : sa fiche dans la fenêtre FORGEVER ;
---   · Maj + clic : ne plus le suivre.
+--   · Maj + clic, ou la petite croix à droite de son nom : ne plus le suivre.
 -- On ne touche pas à la liste du jeu : notre cadre est à part, placé d'après la place qu'elle occupe à l'écran (relue
 -- deux fois par seconde, seulement quand il y a un objectif). Sans liste du jeu à l'écran, il prend sa place.
 
@@ -159,23 +159,24 @@ local function tip(self)
   else
     if o.at then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), o.at.label or o.title or ""), 0.6, 0.6, 0.6, true) end
     GameTooltip:AddLine(L("Clic droit : sa page, étape par étape", "Right-click: its page, step by step"), 0.6, 0.6, 0.6)
-    GameTooltip:AddLine(L("Maj + clic : ne plus suivre", "Shift-click: stop tracking"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(L("Croix, ou Maj + clic : ne plus suivre", "Cross, or Shift-click: stop tracking"), 0.6, 0.6, 0.6)
   end
   GameTooltip:Show()
 end
 local redraw
+local function plainTitle(g) return tostring(G.steps(g).title or "") end
+local function stop(g)
+  local name, done = G.steps(g).title or "", g.done
+  if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
+  if not done then ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true) end
+end
 local function click(self, button)
   local g = self.goal
   if not g then return end
   GameTooltip:Hide()
-  if g.done then if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end return end
+  if g.done then stop(g) return end
   if button == "RightButton" then if G.sheet and ns:ConfortOn("goalsSheet") then G.sheet(g) else G.open(g) end return end
-  if IsShiftKeyDown and IsShiftKeyDown() then
-    local name = G.steps(g).title or ""
-    if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
-    ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true)
-    return
-  end
+  if IsShiftKeyDown and IsShiftKeyDown() then stop(g) return end
   G.go(g)
 end
 -- (pool, parent : le bloc à l'écran, ou la rubrique du journal des quêtes — ButsJournal.lua)
@@ -204,6 +205,23 @@ local function block(i, pool, parent)
   b.title = b.btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   font(b.title, "ObjectiveTrackerLineFont", "GameFontNormal")
   b.title:SetJustifyH("LEFT"); if b.title.SetWordWrap then b.title:SetWordWrap(true) end
+  -- La croix : discrète au repos, franche quand la souris est sur l'objectif
+  b.x = CreateFrame("Button", nil, b.btn)
+  b.x.over, b.btn.over = false, false
+  b.x:SetSize(18, 18); b.x:SetPoint("TOPRIGHT", b.btn, "TOPRIGHT", 0, 0)
+  b.x.icon = b.x:CreateTexture(nil, "ARTWORK"); b.x.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up"); b.x.icon:SetSize(12, 12); b.x.icon:SetPoint("CENTER")
+  b.x:SetScript("OnClick", function() local g = b.btn.goal; GameTooltip:Hide(); if g then stop(g) end end)
+  b.x:SetScript("OnEnter", function(self)
+    local g = b.btn.goal
+    if not g then return end
+    self.over = true; b.btn.over = true; b.btn.paint()
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText(g.done and L("Ranger", "Put away") or L("Ne plus suivre", "Stop tracking"), 1, 0.82, 0)
+    GameTooltip:AddLine(plainTitle(g), 1, 1, 1, true)
+    if g.kind == "prof" and not g.done then GameTooltip:AddLine(L("Ton plan de métier s'arrête aussi.", "Your profession plan stops too."), 0.6, 0.6, 0.6, true) end
+    GameTooltip:Show()
+  end)
+  b.x:SetScript("OnLeave", function(self) self.over = false; b.btn.over = false; if b.btn.paint then b.btn.paint() end; GameTooltip:Hide() end)
   pool[i] = b
   return b
 end
@@ -224,18 +242,20 @@ local function stepText(s)
   return (s.done and CHECK or "- ") .. t
 end
 
-function G.name() return L("Objectifs FORGEVER", "FORGEVER goals") end -- (la liste du jeu s'appelle déjà « Tous les objectifs »)
+function G.name() return "FORGEVER" end -- (01/01/2027, demande du joueur : « icône et juste indiqué FORGEVER »)
+G.LOGO = "Interface\\AddOns\\FORGEVER\\Media\\logo"
 -- Dessine un objectif à partir de y (négatif, depuis le haut du cadre) ; rend sa hauteur
 local function drawGoal(b, g, y, width, parent, x)
   local o = G.steps(g)
   local lead = G.guided() == g
   b.btn.goal = g
   b.icon:SetTexture(o.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-  b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT, -3); b.title:SetWidth(width - LEFT - 4)
+  b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT, -3); b.title:SetWidth(width - LEFT - 20)
   b.title:SetText((g.done and CHECK or "") .. (o.title or ""))
   b.btn.paint = function()
     local c = g.done and GOOD or ((b.btn.over or lead) and TITLE_ON or TITLE)
     b.title:SetTextColor(c[1], c[2], c[3])
+    b.x.icon:SetAlpha(b.x.over and 1 or b.btn.over and 0.85 or 0.35)
     if lead then b.ring:SetVertexColor(1, 0.82, 0, 1) else b.ring:SetVertexColor(0.55, 0.45, 0.1, b.btn.over and 1 or 0.85) end
   end
   b.btn.paint()
@@ -284,7 +304,8 @@ local function make()
   head.rule:SetShown(not head.art) -- (le dessin du jeu a déjà son trait)
   head.text = head:CreateFontString(nil, "OVERLAY", "GameFontNormalMed2")
   font(head.text, "ObjectiveTrackerHeaderFont", "GameFontNormalMed2")
-  head.text:SetPoint("LEFT", 6, 1); head.text:SetJustifyH("LEFT")
+  head.logo = head:CreateTexture(nil, "OVERLAY"); head.logo:SetTexture(G.LOGO); head.logo:SetSize(20, 20); head.logo:SetPoint("LEFT", 2, 1)
+  head.text:SetPoint("LEFT", head.logo, "RIGHT", 7, 0); head.text:SetJustifyH("LEFT")
   head.text:SetTextColor(1, 0.82, 0)
   head.fold = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   head.fold:SetPoint("RIGHT", -6, 1); head.fold:SetTextColor(1, 0.82, 0)
@@ -304,11 +325,12 @@ local function make()
   more = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   more:SetJustifyH("LEFT")
   -- La liste du jeu grandit ou rétrécit (quête prise, objectif coché) : notre place est relue deux fois par seconde
-  local wait = 0
+  local wait, walk = 0, 0
   win:SetScript("OnUpdate", function(_, e)
-    wait = wait + (e or 0)
+    wait, walk = wait + (e or 0), walk + (e or 0)
     if wait < 0.5 then return end
     wait = 0
+    if walk >= 5 then walk = 0; pcall(G.moved) end -- (tu as marché : une autre étape est peut-être plus près)
     local ok, err = pcall(G.screenPlace)
     if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
   end)

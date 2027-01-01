@@ -399,6 +399,12 @@ local function turnSpot(quest)
   local okQ, q = pcall(function() return ns.QuestTurnIn and ns.QuestTurnIn(quest) end)
   if okQ and type(q) == "table" and ns.isNum(q.x) and q.x > 0 then return { map = q.map, x = q.x, y = q.y, label = ns.isStr(q.name) and q.name or nil } end
 end
+-- Une trouvaille rare n'est pas une façon de monter une réputation (01/01/2027, « peau de yéti parfaite : 0/202 ? ») : un
+-- tour complet de la meilleure zone en rapporte moins de cinq. Proposée seulement quand tu en as une à rendre.
+local function rare(id)
+  local ok, z = pcall(function() return ns.FindZones and ns.FindZones(id)[1] end)
+  return ok and type(z) == "table" and ns.isNum(z.score) and z.score < 5
+end
 function ns.RepBest(fid, st, cur, max)
   local g, G, out = ns.REP_GUIDE and ns.REP_GUIDE[fid], ns.Goals, {}
   if not (g and G and G.mat and ns.isNum(st) and st < 8) then return out end
@@ -407,7 +413,8 @@ function ns.RepBest(fid, st, cur, max)
   for i = 1, #q, 6 do flags[q[i]] = { q[i + 3], q[i + 2] } end
   for _, t in ipairs(g.t or {}) do
     local quest, pts, fl = t[1], t[2], flags[t[1]]
-    if t[3] == 1 and #t == 5 and not questDone(quest) and (not fl or forMe(fl[1], fl[2])) and ns.isNum(pts) and pts > 0 then
+    if t[3] == 1 and #t == 5 and not questDone(quest) and (not fl or forMe(fl[1], fl[2])) and ns.isNum(pts) and pts > 0
+      and ((ns:OwnedCount(t[4]) or 0) >= (tonumber(t[5]) or 1) or not rare(t[4])) then
       local pack = tonumber(t[5]) or 1
       local times = left and math.ceil(left / pts) or 1
       local have, turn = ns:OwnedCount(t[4]) or 0, turnSpot(quest)

@@ -73,6 +73,7 @@ end
 
 -- Toutes les étapes : celles du bloc à l'écran, puis la liste complète quand il n'en montre qu'une partie
 local function allSteps(o)
+  if o.all then return o.all end
   if not o.full then return o.steps end
   local full, out = {}, {}
   for _, s in ipairs(o.full) do full[s] = true end

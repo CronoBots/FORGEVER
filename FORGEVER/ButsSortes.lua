@@ -66,6 +66,10 @@ local SPOTS = {
   red = { [1449] = "19.65,38.87 38.08,41.86 79.4,57.92 43.86,74.68 36.15,69.0 58.31,10.81 58.21,65.87 72.78,51.94 40.57,50.01 78.19,40.1 33.85,44.34 46.84,15.06 47.34,12.89 76.71,57.7 70.23,64.11 81.61,60.57 38.22,81.82 42.52,34.02 27.74,46.44 49.96,15.57 39.72,26.92 69.58,34.97 68.34,25.38 51.54,13.54" },
   yellow = { [1449] = "27.46,70.16 31.14,81.26 72.22,21.24 72.14,33.23 37.76,20.57 60.94,15.12 58.14,49.91 23.69,58.95 58.16,8.76 71.14,42.94 74.41,57.08 69.43,79.99 72.34,35.53 80.51,49.78 74.81,29.49 56.07,18.55 26.85,50.54 33.86,76.88 23.14,40.19 25.73,63.3 28.95,76.89 40.49,75.26 35.77,54.57 30.1,21.19 57.37,82.63 56.32,73.63 53.73,38.78 73.03,65.46 76.62,43.84 66.18,21.11 69.04,28.81 75.1,37.59 26.07,59.52 23.01,59.18 71.97,23.07 72.92,46.79 75.29,61.52 70.0,77.19 59.76,49.35" },
   root = { [1448] = "50.59,18.26 49.42,12.17 40.56,20.35" },
+  -- (Ambre de sang : les monstres Crochebois. Fragments d'âme : les camps des monstres ordinaires qui en laissent le plus,
+  -- 14 % ou mieux. Places et taux : QuestieDB Forever, GPL-3.0)
+  amber = { [1448] = "57.82,18.49 59.26,20.25 57.23,21.94 55.47,16.62 56.55,17.91 55,19.63 54.39,16.92 58.06,20.35 58.44,22.41" },
+  shard = { [1448] = "38.26,47.1 36.61,55.06 40.69,83.79 62.33,9.25 42.68,17.98 36.92,61.28 44.25,85.96 37.39,68.84 50.74,21.14 50.28,83.03 45.55,70.58 54.26,84.79 50.29,32.62 43.16,63.42 46.39,78.56 41.19,23.56 47.84,26.45 56.52,89.79 40.56,34.27 32.29,67.26 46.25,15.59 40.42,78.02 41.33,57.01 38.23,42.02" },
   dragon = { [1448] = "35.23,59.12 42.94,14.03" },
   heroes = { [1423] = "48.31,47.04 34.97,42.56 33.62,32.13 43.79,58.68 44.65,37.23 59.18,42.82 63.64,42.8 70.79,53.16 61.46,60.21 60.88,70.25 62.92,71.83 13.1,57.37 23.11,64.7 51.06,67.8 33.28,20.24 56.58,69.27 36.47,64.36 22.32,74.59 56.59,54.97 21.69,63.43 42.54,28.02 22.9,53.98 28.57,25.59 51.67,52.29", [1422] = "62.41,57.5 68.97,77.28 65.72,77.13 42.11,56.61 36.73,56.65 38.05,52.62 51.94,53.22 41.84,70.61 66.5,42.1 43.89,64.68 42.06,64.78 46.64,63.34 49.18,68.08 39.6,69.09 47.13,69.85 44.57,53.33 53.32,66.32 45.76,71.36 43.83,69.64 52.35,54.95 49.73,33.28" },
   west = { [1449] = "23.86,59.19" },
@@ -73,18 +77,10 @@ local SPOTS = {
 }
 -- Une place où tu viens de passer n'est plus proposée pendant cinq minutes : la flèche va à la suivante
 local passed = {}
-local function here()
-  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
-  local p = map and ask(C_Map.GetPlayerMapPosition, map, "player")
-  local x, y
-  if type(p) == "table" then
-    x, y = num(p.x), num(p.y)
-    if not x and p.GetXY then x, y = ask(p.GetXY, p); x, y = num(x), num(y) end
-  end
-  return map, x and x * 100, y and y * 100
-end
-local function nearest(spots, first, label)
-  local map, px, py = here()
+-- (stay : un camp de monstres, on y reste ; une plante ou un cristal déjà pris laisse la place au suivant)
+local function nearest(spots, first, label, stay)
+  local map, px, py = G.here()
+  G.hasChoice()
   local onIt = map and spots[map] and px and py
   local list = onIt and spots[map] or spots[first]
   local t = GetTime and GetTime() or 0
@@ -94,7 +90,7 @@ local function nearest(spots, first, label)
     -- (les cartes sont une fois et demie plus larges que hautes)
     local d = onIt and math.sqrt(((x - px) * 1.5) ^ 2 + (y - py) ^ 2) or 0
     local key = (onIt and map or first) .. ":" .. xs .. ":" .. ys
-    if onIt and d < 1 then passed[key] = t end
+    if onIt and d < 1 and not stay then passed[key] = t end
     local free = not passed[key] or t - passed[key] > 300 or t < passed[key]
     if free and (not far or d < far) then best, far = { map = onIt and map or first, x = x, y = y, label = label }, d end
     if not anyFar or d < anyFar then any, anyFar = { map = onIt and map or first, x = x, y = y, label = label }, d end
@@ -103,14 +99,14 @@ local function nearest(spots, first, label)
 end
 local function countOf(id) return num(call("OwnedCount", id)) or 0 end
 local function questDone(id) return ask(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, id) == true end
-local function bagStep(id, need, at, tipText)
+local function bagStep(id, need, at, tipText, spots)
   local have = countOf(id)
-  return { text = (G.itemName(id)), cur = math.min(have, need), need = need, done = have >= need, item = id, at = at, tip = tipText,
+  return { spots = spots, text = (G.itemName(id)), cur = math.min(have, need), need = need, done = have >= need, item = id, at = at, tip = tipText,
     where = have < need and at and G.mapName(at.map) or nil }
 end
 -- Ce qui précède une matière (rend les étapes, puis le lieu de la matière elle-même). Quantités : quêtes 4381 à 4386,
 -- 2583 et 2603, 4108 et 5887 de classic-db ; donneurs et suites de quêtes : QuestieDB Forever.
-local SALVE, SHARD = 11516, 11515
+local SALVE, SHARD, AMBER = 11516, 11515, 11503
 local function felwood(spots, plants, label)
   return function()
     local pre = {}
@@ -119,25 +115,45 @@ local function felwood(spots, plants, label)
     local at = horde and { map = 1448, x = 46.75, y = 83.13, label = who } or { map = 1448, x = 54.15, y = 86.83, label = who }
     if countOf(SALVE) < plants then
       if not questDone(horde and 4102 or 4101) then
-        pre[1] = { text = string.format(L("Termine la première quête de %s", "Complete the first quest of %s"), who), at = at }
+        -- Sa première quête (4102, Alliance 4101) : la prendre, quinze ambres de sang, les rapporter
+        local q = horde and 4102 or 4101
+        local title, on = G.questName(q), G.onQuest(q)
+        local zone = G.mapName(1448)
+        if not on then
+          pre[1] = { text = title and string.format(L("Prends la quête « %s »", "Take the quest “%s”"), title) or string.format(L("Prends la première quête de %s", "Take the first quest of %s"), who),
+            at = at, where = who .. (zone and (", " .. zone) or "") }
+        end
+        pre[#pre + 1] = bagStep(AMBER, 15, nearest(SPOTS.amber, 1448, (G.itemName(AMBER)), true),
+          L("Sur les monstres Crochebois, au nord-est de Gangrebois.", "On the Warpwood elementals, in the north-east of Felwood."), SPOTS.amber)
+        if on and not pre[#pre].done then pre[#pre].where = G.questWhere(q, 1448) end
+        pre[#pre + 1] = { text = string.format(L("Rapporte l'ambre à %s", "Bring the amber to %s"), who), at = at }
       end
-      pre[#pre + 1] = bagStep(SHARD, math.ceil((plants - countOf(SALVE)) / 2) * 6, nil,
+      pre[#pre + 1] = bagStep(SHARD, math.ceil((plants - countOf(SALVE)) / 2) * 6, nearest(SPOTS.shard, 1448, (G.itemName(SHARD)), true),
         L("Sur les monstres de Gangrebois, avec la balise cénarienne dans le sac. Mineur, herboriste, dépeceur ou enchanteur : tes trouvailles s'échangent aussi.",
-          "On Felwood monsters, with the Cenarion Beacon in your bags. Miners, herbalists, skinners and enchanters can trade their finds too."))
+          "On Felwood monsters, with the Cenarion Beacon in your bags. Miners, herbalists, skinners and enchanters can trade their finds too."), SPOTS.shard)
       pre[#pre + 1] = { text = string.format(L("Échange-les contre des baumes : %s", "Trade them for salves: %s"), who), cur = countOf(SALVE), need = plants, at = at }
     end
-    return pre, nearest(SPOTS[spots], 1448, label())
+    return pre, nearest(SPOTS[spots], 1448, label()), SPOTS[spots]
   end
 end
 local function crystals(a, aId, b, bId, pylon, label)
   return function()
     local pre = {}
-    if not questDone(4321) then
-      pre[1] = { text = L("Termine les quêtes de J.D. Collie sur les pylônes", "Complete J.D. Collie's pylon quests"), at = { map = 1449, x = 41.92, y = 2.7, label = "J.D. Collie" },
+    -- (ses quêtes dans l'ordre : les cristaux, les trois pylônes, la conclusion ; celle de ton journal est détaillée)
+    local doing
+    for _, q in ipairs({ 4284, 4285, 4287, 4288, 4321 }) do
+      if not doing and not questDone(q) then doing = G.questSteps(q) end
+    end
+    if questDone(4321) then doing = nil
+    elseif doing then for _, s in ipairs(doing) do pre[#pre + 1] = s end
+    else
+      local title
+      for _, q in ipairs({ 4284, 4285, 4287, 4288, 4321 }) do if not title and not questDone(q) then title = G.questName(q) end end
+      pre[1] = { where = title and string.format(L("Quête « %s »", "Quest “%s”"), title) or nil, text = L("Termine les quêtes de J.D. Collie sur les pylônes", "Complete J.D. Collie's pylon quests"), at = { map = 1449, x = 41.92, y = 2.7, label = "J.D. Collie" },
         tip = L("Au refuge des Marshal : « Cristaux de puissance », puis les trois pylônes.", "At Marshal's Refuge: “Crystals of Power”, then the three pylons.") }
     end
-    pre[#pre + 1] = bagStep(aId, 10, nearest(SPOTS[a], 1449, (G.itemName(aId))))
-    pre[#pre + 1] = bagStep(bId, 10, nearest(SPOTS[b], 1449, (G.itemName(bId))))
+    pre[#pre + 1] = bagStep(aId, 10, nearest(SPOTS[a], 1449, (G.itemName(aId))), nil, SPOTS[a])
+    pre[#pre + 1] = bagStep(bId, 10, nearest(SPOTS[b], 1449, (G.itemName(bId))), nil, SPOTS[b])
     return pre, nearest(SPOTS[pylon], 1449, label())
   end
 end
@@ -166,34 +182,52 @@ local GET = {
   [8411] = bloodmage("Bloodmage Drazial", 50.55, 14.2, 8392, 3, 8393, 2, 8394, 1),
   [8424] = bloodmage("Bloodmage Lynnore", 50.64, 14.3, 8396, 10, 8391, 2),
   [11751] = shade, [11752] = shade, [11753] = shade,
-  [12938] = function() return {}, nearest(SPOTS.heroes, 1423, (G.itemName(12938))) end,
+  [12938] = function() return {}, nearest(SPOTS.heroes, 1423, (G.itemName(12938))), SPOTS.heroes end,
   [12753] = dungeon(2057), [12735] = dungeon(9020172),
 }
--- La quête d'un libram, étape par étape. La matière en cours seule est détaillée (celle de la zone où tu es, sinon la
--- première qui se trouve quelque part) : le bloc reste court.
-local function libram(o, pick, quest, rows)
-  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
-  local lead, info = nil, {}
-  for i, r in ipairs(rows) do
-    if (num(r.have) or 0) < r.n and GET[r.id] then
-      local pre, at = GET[r.id]()
-      info[i] = { pre = pre, at = at }
-      if at and (not lead or (at.map == map and info[lead].at.map ~= map)) then lead = i end
-    end
-  end
-  for i, r in ipairs(rows) do
-    local x = info[i]
-    if i == lead then
-      for _, s in ipairs(x.pre) do
-        o.steps[#o.steps + 1] = s
-        if not s.done and not o.now then o.now = #o.steps end
-      end
+-- La quête d'un libram, étape par étape. Chaque matière a sa propre suite (une quête à faire avant, un échange) ; les suites
+-- se font dans l'ordre qu'on veut : la plus proche de toi passe en tête, puis le reste, ce qui est réuni, et la livraison.
+-- Le bloc reste court : la suite en cours n'y montre que ses deux prochaines étapes, la page les montre toutes (o.all).
+local function libram(o, pick, quest, rows, g)
+  local open, ready, all = {}, {}, {}
+  for _, r in ipairs(rows) do
+    local pre, at, spots, w = {}, nil, nil, nil
+    if (num(r.have) or 0) < r.n then
+      if GET[r.id] then pre, at, spots = GET[r.id]()
+      elseif not r.bound then w = G.where(r.id); at = w.at end
     end
     local price = not r.bound and num(call("AHPrice", r.id))
-    o.steps[#o.steps + 1] = bagStep(r.id, r.n, x and x.at or nil,
-      (r.how or "") .. (price and price > 0 and ns.MoneyText and ("\n" .. L("Hôtel des ventes : ", "Auction house: ") .. ns.MoneyText(price)) or ""))
-    if i == lead and not o.now then o.now = #o.steps end
+    local s = bagStep(r.id, r.n, at,
+      (r.how or "") .. (price and price > 0 and ns.MoneyText and ("\n" .. L("Hôtel des ventes : ", "Auction house: ") .. ns.MoneyText(price)) or ""), spots)
+    if w and not s.done then
+      s.where, s.how = w.text, w.how
+      s.cost = w.unit and w.unit * (s.need - s.cur) or nil
+    end
+    if s.done then ready[#ready + 1] = s
+    else
+      -- (où commencer : la première étape de la suite qu'on sait situer)
+      local c = { key = r.id, at = nil, late = s.how == "ah", steps = {} }
+      for _, p in ipairs(pre) do c.steps[#c.steps + 1] = p end
+      c.steps[#c.steps + 1] = s
+      for _, p in ipairs(c.steps) do if not p.done and p.at then c.at = p.at break end end
+      c.pre, c.last = pre, s
+      open[#open + 1] = c
+    end
   end
+  local lead = G.near(g, open)
+  if lead then table.insert(open, 1, table.remove(open, lead)) end
+  for i, c in ipairs(open) do
+    local n = 0
+    for _, p in ipairs(c.pre) do
+      all[#all + 1] = p
+      if i == 1 and not p.done and n < 2 then n = n + 1; o.steps[#o.steps + 1] = p end
+    end
+    all[#all + 1] = c.last
+    o.steps[#o.steps + 1] = c.last
+  end
+  for _, s in ipairs(ready) do o.steps[#o.steps + 1] = s; all[#all + 1] = s end
+  if #open > 0 then o.now = 1 end
+  o.all = all
   local west = pick.item >= 18329
   local stats = not west and pick.item >= 11645 and call("EnchantStatsText", pick)
   local map2, x2, y2
@@ -203,6 +237,7 @@ local function libram(o, pick, quest, rows)
         .. (ns.isStr(stats) and stats ~= "" and string.format(L(" (choisis %s)", " (pick %s)"), ns.Tr(stats)) or ""),
     at = not west and { map = 1428, x = 64.99, y = 23.58, label = "Mathredis Firestar" }
       or num(map2) and { map = map2, x = x2, y = y2, label = L("Hache-tripes", "Dire Maul") } or nil }
+  all[#all + 1] = o.steps[#o.steps]
 end
 
 -- La fiche de la pièce, dans Équipement
@@ -240,7 +275,7 @@ function G.kinds.ench(g)
   local needs = call("EnchantNeeds", pick)
   if type(needs) == "table" and type(needs.quest) == "table" and pick.item and #(needs.rows or {}) > 0 then
     o.story = string.format(L("Un arcanum pour cet emplacement (%s) : la quête d'un libram, avec ses matières et ce qu'il faut faire avant de pouvoir les ramasser.", "An arcanum for this slot (%s): a libram's quest, with its materials and what must be done before you can pick them up."), slotName(slot))
-    libram(o, pick, needs.quest, needs.rows)
+    libram(o, pick, needs.quest, needs.rows, g)
     return o
   end
   for i, r in ipairs(type(needs) == "table" and needs.rows or {}) do
@@ -310,19 +345,19 @@ local function standingName(st)
   local n = st and _G["FACTION_STANDING_LABEL" .. st]
   return ns.isStr(n) and n or nil
 end
--- Le donneur le plus proche : dans ta zone d'abord, sinon le premier qu'on sait situer (toujours le même)
+-- Le donneur le plus proche de toi (à égalité : toujours le même)
 local function nearestGiver(list)
-  local here = ask(C_Map and C_Map.GetBestMapForUnit, "player")
+  G.hasChoice()
   local ids = {}
   for npc in pairs(list) do ids[#ids + 1] = npc end
   table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
-  local best
+  local best, far
   for _, npc in ipairs(ids) do
     local who = ask(ns.RepNpc, npc)
     if type(who) == "table" and num(who.map) and num(who.x) and who.x > 0 then
       local at = { map = who.map, x = who.x, y = who.y, label = who.name or who.fr or who.en }
-      if who.map == here then return at end
-      best = best or at
+      local d = G.way(at)
+      if not far or d < far then best, far = at, d end
     end
   end
   return best

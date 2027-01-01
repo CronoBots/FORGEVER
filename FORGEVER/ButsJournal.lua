@@ -46,7 +46,8 @@ local function make(f)
     head.bg:SetColorTexture(0.2, 0.11, 0.05, 0.9); head.bg:Show()
   end
   head.text = head:CreateFontString(nil, "OVERLAY", _G.Game15Font_Shadow and "Game15Font_Shadow" or "GameFontNormal")
-  head.text:SetPoint("LEFT", 8, 0); head.text:SetJustifyH("LEFT")
+  head.logo = head:CreateTexture(nil, "OVERLAY"); head.logo:SetTexture(G.LOGO); head.logo:SetSize(17, 17); head.logo:SetPoint("LEFT", 6, 0)
+  head.text:SetPoint("LEFT", head.logo, "RIGHT", 6, 0); head.text:SetJustifyH("LEFT")
   head.icon = head:CreateTexture(nil, "OVERLAY"); head.icon:SetSize(16, 16); head.icon:SetPoint("RIGHT", -6, 0)
   head.sign = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); head.sign:SetPoint("RIGHT", -8, 0)
   head.paint = function(over) -- (gris au repos, blanc sous la souris, comme les en-têtes du journal)
@@ -85,7 +86,16 @@ function draw()
   elseif visible(f.NoSearchResultsText) then sec:SetPoint("TOPLEFT", f.Contents, "TOPLEFT", 0, -64)
   else sec:SetPoint("TOPLEFT", f.Contents, "BOTTOMLEFT", 0, -GAP) end
   head.text:SetText(G.name())
-  local art = ns.GameArt and ns.GameArt(head.icon, folded() and "common-button-list-plus" or "common-button-list-minus")
+  local sign = folded() and "common-button-list-plus" or "common-button-list-minus"
+  local art = ns.GameArt and ns.GameArt(head.icon, sign)
+  -- (à sa vraie taille : le « moins » du jeu est un trait fin ; étiré en carré, il devenait un pavé jaune)
+  local ok, info = pcall(function() return C_Texture.GetAtlasInfo(sign) end)
+  local w, h = ok and type(info) == "table" and num(info.width), ok and type(info) == "table" and num(info.height)
+  if art and w and h and w > 0 and h > 0 then
+    local k = math.min(1, 16 / math.max(w, h))
+    head.icon:SetSize(w * k, h * k)
+    head.icon:ClearAllPoints(); head.icon:SetPoint("CENTER", head, "RIGHT", -14, 0)
+  elseif art then head.icon:Hide(); art = nil end
   head.sign:SetText(art and "" or (folded() and "+" or "–"))
   local y = -(HEAD_H + 6)
   if not folded() then

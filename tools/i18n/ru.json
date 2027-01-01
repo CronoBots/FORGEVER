@@ -7899,7 +7899,7 @@
 "Objectifs FORGEVER": "Цели FORGEVER",
 "%d donneurs de quêtes pour toi": "NPC с заданиями: %d",
 "Tes objectifs dans le journal des quêtes": "Твои цели в журнале заданий",
-"Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Раздел «Цели FORGEVER» под твоими заданиями в журнале: те же шаги и те же щелчки.",
+"Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Раздел «FORGEVER» под твоими заданиями в журнале: те же шаги и те же щелчки.",
 "Aucune spé ne le met dans ses cinq premiers, avant raid ni en raid.": "Ни одна специализация не ставит его в первую пятёрку — ни до рейдов, ни в рейдах.",
 "Dans la banque": "В банке",
 "Accès de tous": "Доступ каждого",
@@ -8179,5 +8179,12 @@
 "Ton portrait et ta classe dans le menu": "Твой портрет и класс в меню",
 "En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "Вверху окна: твой портрет перед именем и значок класса перед его названием.",
 "ton portrait": "твой портрет",
-"Les autres onglets restent en texte.": "Остальные вкладки остаются текстом."
+"Les autres onglets restent en texte.": "Остальные вкладки остаются текстом.",
+"Croix, ou Maj + clic : ne plus suivre": "Крестик или Shift + щелчок: не отслеживать",
+"Ton plan de métier s'arrête aussi.": "План профессии тоже остановится.",
+"Prends la première quête de %s": "Возьми первое задание у %s",
+"Rapporte l'ambre à %s": "Отнеси янтарь: %s",
+"Sur les Rampants de crocbois, au nord-est de Gangrebois.": "С элементалей Криводревов на северо-востоке Оскверненного леса.",
+"Quête « %s »": "Задание «%s»",
+"Choisis la pièce en récompense": "Выбери эту вещь в награду"
 }

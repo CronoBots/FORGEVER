@@ -8335,7 +8335,7 @@
 "Objectifs FORGEVER": "Objetivos de FORGEVER",
 "%d donneurs de quêtes pour toi": "%d dadores de misiones para ti",
 "Tes objectifs dans le journal des quêtes": "Tus objetivos en el registro de misiones",
-"Une rubrique « Objectifs FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Una sección «Objetivos de FORGEVER» bajo tus misiones, en el registro, con los mismos pasos y los mismos clics.",
+"Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.": "Una sección «FORGEVER» bajo tus misiones, en el registro, con los mismos pasos y los mismos clics.",
 "Aucune spé ne le met dans ses cinq premiers, avant raid ni en raid.": "Ninguna especialización lo tiene entre sus cinco mejores, ni antes de banda ni en banda.",
 "Dans la banque": "En el banco",
 "Accès de tous": "Accesos de todos",
@@ -8613,5 +8613,12 @@
 "Ton portrait et ta classe dans le menu": "Tu retrato y tu clase en el menú",
 "En haut de la fenêtre : ton portrait devant ton prénom, l'icône de ta classe devant son nom.": "En la parte superior de la ventana: tu retrato delante de tu nombre y el icono de tu clase delante del suyo.",
 "ton portrait": "tu retrato",
-"Les autres onglets restent en texte.": "Las demás pestañas siguen siendo texto."
+"Les autres onglets restent en texte.": "Las demás pestañas siguen siendo texto.",
+"Croix, ou Maj + clic : ne plus suivre": "Cruz o Mayús + clic: dejar de seguir",
+"Ton plan de métier s'arrête aussi.": "Tu plan de profesión también se detiene.",
+"Prends la première quête de %s": "Acepta la primera misión de %s",
+"Rapporte l'ambre à %s": "Lleva el ámbar a %s",
+"Sur les Rampants de crocbois, au nord-est de Gangrebois.": "De los elementales Alabeo, al noreste de Frondavil.",
+"Quête « %s »": "Misión «%s»",
+"Choisis la pièce en récompense": "Elige la pieza como recompensa"
 }
