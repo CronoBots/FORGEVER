@@ -333,28 +333,56 @@ local function hours(s)
   if s >= 3600 then return string.format("%d h %02d", math.floor(s / 3600), math.floor(s % 3600 / 60)) end
   return math.max(1, math.ceil(s / 60)) .. " min"
 end
--- Composants de ta classe (Wowhead Classic) ; le chasseur : ses munitions
+-- Composants de ta classe (Wowhead Classic) ; le chasseur, le guerrier et le voleur : leurs munitions
 local REAGENTS = {
-  WARLOCK = { 6265 }, SHAMAN = { 17030 }, PALADIN = { 17033, 21177 }, ROGUE = { 5140, 5530 }, PRIEST = { 17029, 17028 },
-  MAGE = { 17020, 17031, 17032 }, DRUID = { 17026, 17038, 17037, 17036, 17035, 17034 },
+  WARLOCK = { 6265, 5565, 16583 }, SHAMAN = { 17030, 17057, 17058 }, PALADIN = { 17033, 21177 }, ROGUE = { 5140, 5530 }, PRIEST = { 17029, 17028, 17056 },
+  MAGE = { 17020, 17031, 17032, 17056 }, DRUID = { 17026, 17021, 17038, 17037, 17036, 17035, 17034 },
 }
 ns.CLASS_REAGENTS = REAGENTS -- (bas du sac, accueil)
+-- [composant] = { niveau du premier sort qui s'en sert, nombre sous lequel il t'en manque }. Niveaux : tables de Forever
+-- (SpellReagents, et le niveau du sort chez ton maître) ; absent du maître (Illumination des Arcanes, Don du fauve, prières,
+-- Inferno : livres et quêtes) : niveau du sort dans Classic.
+local NEEDS = { [6265] = { 10, 3 }, [5565] = { 50, 1 }, [16583] = { 60, 1 }, [17030] = { 30, 3 }, [17057] = { 22, 3 }, [17058] = { 28, 3 },
+  [17033] = { 30, 2 }, [21177] = { 52, 20 }, [5140] = { 22, 5 }, [5530] = { 34, 5 }, [17029] = { 60, 10 }, [17028] = { 48, 5 },
+  [17020] = { 56, 10 }, [17031] = { 20, 5 }, [17032] = { 40, 3 }, [17026] = { 60, 10 }, [17021] = { 50, 5 }, [17038] = { 60, 3 },
+  [17037] = { 50, 3 }, [17036] = { 40, 3 }, [17035] = { 30, 3 }, [17034] = { 20, 3 } }
+function ns.ReagentLevel(id)
+  if id == 17056 then return select(2, UnitClass("player")) == "MAGE" and 12 or 34 end -- (Chute lente ; Lévitation)
+  return NEEDS[id] and NEEDS[id][1] or 1
+end
+function ns.ReagentLow(id) return NEEDS[id] and NEEDS[id][2] or 5 end
+-- Poisons prêts à poser (voleur) : combien en tout
+function ns.PoisonCount()
+  local n = 0
+  for id, row in pairs(ns.CONSUMABLES or {}) do
+    if row:sub(1, 2) == "p|" then
+      local ok, c = pcall(C_Item and C_Item.GetItemCount or function() end, id)
+      if ok and num(c) then n = n + c end
+    end
+  end
+  return n
+end
+local AMMO = { HUNTER = true, WARRIOR = true, ROGUE = true } -- (arc, arbalète ou fusil ; rien dans la case : rien à dire)
 local function reagents()
   local out, class = {}, select(2, UnitClass("player"))
-  if class == "HUNTER" then
+  if AMMO[class] then
     local ok, n = pcall(GetInventoryItemCount, "player", 0)
     local id = GetInventoryItemID and GetInventoryItemID("player", 0)
     if ok and num(n) and id then
       local name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or "Munitions"
-      out[#out + 1] = { name = name, n = n }
+      out[#out + 1] = { name = name, n = n, low = class == "HUNTER" and 200 or 50 }
     end
-    return out
+    if class ~= "ROGUE" then return out end
+    local p = (UnitLevel("player") or 1) >= 20 and ns.PoisonCount() or 0
+    if p > 0 then out[#out + 1] = { name = "Poisons", n = p, low = 5 } end
   end
+  local level = UnitLevel("player") or 1
   for _, id in ipairs(REAGENTS[class] or {}) do
     local n = num(C_Item and C_Item.GetItemCount and C_Item.GetItemCount(id)) or 0
-    if n > 0 or #out == 0 then
+    -- (aucun : seulement le premier dont un de tes sorts a déjà besoin)
+    if n > 0 or (#out == 0 and level >= ns.ReagentLevel(id)) then
       local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
-      out[#out + 1] = { name = ns.isStr(name) and name or ns.KeptItemName(id) or ("Objet " .. id), n = n }
+      out[#out + 1] = { name = ns.isStr(name) and name or ns.KeptItemName(id) or ("Objet " .. id), n = n, low = ns.ReagentLow(id) }
     end
   end
   if out[1] and out[1].n == 0 and #out > 1 then table.remove(out, 1) end
@@ -526,7 +554,7 @@ local ITEMS = {
     text = function()
       local list = reagents()
       if not list[1] then return end
-      local c = list[1].n < 20 and "|cffff6b61" or ""
+      local c = list[1].n < (list[1].low or 20) and "|cffff6b61" or ""
       return c .. list[1].n .. (c ~= "" and "|r" or "")
     end,
     tip = function(tt) for _, r in ipairs(reagents()) do add2(tt, r.name, tostring(r.n), { 1, 1, 1 }) end end },

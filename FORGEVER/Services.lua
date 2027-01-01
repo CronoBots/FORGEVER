@@ -222,7 +222,7 @@ local function recipePlaces(map, put)
         if n and here(n.map) then spot("n" .. v.npc, n.name .. " · " .. ns.Tr("vendeur"), n.x, n.y, name, n.map) end
       end
       for kind, id in tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[spell] or ""):gsub("^%d+|", ""):gmatch("([bz]?)(%d+)") do
-        local n = kind ~= "z" and ns.RecipeNpc(id)
+        local n = kind ~= "z" and (not ns.NpcKillable or ns.NpcKillable(id)) and ns.RecipeNpc(id)
         if n and here(n.map) then spot("n" .. id, n.name .. " · " .. ns.Tr(kind == "b" and "boss" or "butin"), n.x, n.y, name, n.map) end
       end
       for _, q in ipairs(r.quests or {}) do
@@ -238,7 +238,7 @@ function ns._MapServices(map)
   local me = class()
   local function put(p) out[#out + 1] = p end
   for _, k in ipairs(ORDER) do
-    if ns:ConfortOn(KIND[k][1]) and not (KIND[k][1] == "lmHunter" and me ~= "HUNTER") then
+    if ns:ConfortOn(KIND[k][1]) and not (KIND[k][1] == "lmHunter" and me ~= "HUNTER" and not (k == "munitions" and (me == "WARRIOR" or me == "ROGUE"))) then
       if k == "metier" then profPlaces(map, put)
       elseif k == "recette" then recipePlaces(map, put)
       else
@@ -250,10 +250,12 @@ function ns._MapServices(map)
   end
   return out
 end
--- Le lieu le plus proche d'un service pour ton camp : { map, x, y, name } (autre continent : en dernier)
-function ns.NearestService(kind)
+-- Le lieu le plus proche d'un service pour ton camp : { map, x, y, name } (autre continent : en dernier). Maître de classe :
+-- celui de ta classe (role : « pet », « demon » ou « portal », les maîtres à part).
+function ns.NearestService(kind, role)
+  local want = kind == "classe" and class() .. (role and ":" .. role or "") or nil
   local l = {}
-  for _, list in pairs(places(kind)) do for _, p in ipairs(list) do if forMe(p.side) then l[#l + 1] = p end end end
+  for _, list in pairs(places(kind)) do for _, p in ipairs(list) do if forMe(p.side) and (not want or p.extra == want) then l[#l + 1] = p end end end
   table.sort(l, function(a, b) if a.map ~= b.map then return a.map < b.map end return a.x < b.x end)
   return ns.NearestPlace and ns.NearestPlace(l) or l[1]
 end

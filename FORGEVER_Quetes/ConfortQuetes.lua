@@ -226,8 +226,7 @@ local function questInfo(id)
   return q
 end
 
--- Où rendre une quête : { map, x, y, who = nom du PNJ }, le premier lieu connu (une quête se rend parfois à deux
--- endroits : le plus proche de toi n'est pas cherché). Index fait à la première demande, carte par carte.
+-- Où rendre une quête : { map, x, y, who = nom du PNJ }, le lieu le plus proche chez un PNJ de ton camp. Index fait à la première demande, carte par carte.
 local turnIns
 function ns.QuestTurnIn(id)
   id = tonumber(id)
@@ -238,12 +237,19 @@ function ns.QuestTurnIn(id)
       for x, y, who, list in ("\n" .. raw):gmatch("\n%?([%d.]+),([%d.]+),(o?%d+),([%d/]+)") do
         for q in list:gmatch("%d+") do
           q = tonumber(q)
-          if not turnIns[q] then turnIns[q] = { map = mapID, x = tonumber(x), y = tonumber(y), who = who } end
+          turnIns[q] = turnIns[q] or {}
+          table.insert(turnIns[q], { map = mapID, x = tonumber(x), y = tonumber(y), who = who })
         end
       end
     end
   end
-  local t = turnIns[id]
+  -- (souvent un PNJ par capitale : le plus proche de ceux qui te parlent ; les cartes sont lues sans ordre)
+  local l = turnIns[id]
+  if l and not l.sorted then
+    table.sort(l, function(a, b) if a.map ~= b.map then return a.map < b.map end return a.x < b.x end)
+    l.sorted = true
+  end
+  local t = l and ns.BestPlace(l)
   if not t then return nil end
   t.name = giverName(t.who)
   return t
@@ -271,7 +277,7 @@ local function readMe()
   me.level = num(UnitLevel and UnitLevel("player")) or 1
   local f = UnitFactionGroup and UnitFactionGroup("player")
   me.side = f == "Horde" and "H" or f == "Alliance" and "A" or nil
-  me.race = num(UnitRace and select(3, UnitRace("player")))
+  me.race = ns.RaceBit(num(UnitRace and select(3, UnitRace("player"))))
   me.class = num(UnitClass and select(3, UnitClass("player")))
   local range = num(ask(C_QuestLog and C_QuestLog.GetTrivialRange))
   if not range then range = me.level <= 5 and 5 or me.level <= 39 and math.floor(me.level / 10) + 5 or 8 end
@@ -855,7 +861,7 @@ local function canTake(m, q)
   if level and level > 0 and level < q.req then return false end
   local side = str(UnitFactionGroup and UnitFactionGroup(m.unit))
   if side and q.side ~= "" and (side == "Horde" and "H" or side == "Alliance" and "A" or q.side) ~= q.side then return false end
-  local class, race = num(UnitClass and select(3, UnitClass(m.unit))), num(UnitRace and select(3, UnitRace(m.unit)))
+  local class, race = num(UnitClass and select(3, UnitClass(m.unit))), ns.RaceBit(num(UnitRace and select(3, UnitRace(m.unit))))
   if class and q.class > 0 and not bit(q.class, class) then return false end
   return not (race and q.race and not bit(q.race, race))
 end

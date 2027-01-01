@@ -73,17 +73,22 @@ end
 local ARMOR = { 168, 7302, 6117 }
 local ASPECTS = { 13165, 13163, 13161, 20043, 5118, 13159 }
 local AURAS = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }
+-- Pierres de soins, des mineures aux majeures (et celles des talents) : l'une suffit
+local STONES = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
+-- bag : ce que le sort met dans tes sacs (pierre, gemme) ; en avoir une suffit
 local BUFFS = {
   MAGE = { { cast = { 7302, 168 }, same = ARMOR, on = true }, { cast = { 6117 }, same = ARMOR }, { cast = { 1459 }, same = { 23028 }, on = true },
-    { cast = { 11426 } }, { cast = { 1463 } }, { cast = { 604 }, same = { 1008 } }, { cast = { 1008 }, same = { 604 } } },
+    { cast = { 11426 } }, { cast = { 1463 } }, { cast = { 604 }, same = { 1008 } }, { cast = { 1008 }, same = { 604 } },
+    { cast = { 10054, 10053, 3552, 759 }, bag = { 8008, 8007, 5513, 5514 } } }, -- (gemme de mana)
   PRIEST = { { cast = { 1243 }, same = { 21562 }, on = true }, { cast = { 588 }, on = true }, { cast = { 14752 }, same = { 27681 }, on = true },
     { cast = { 976 }, same = { 27683 } }, { cast = { 6346 } } },
   DRUID = { { cast = { 1126 }, same = { 21849 }, on = true }, { cast = { 467 } }, { cast = { 16864 }, on = true } },
   PALADIN = { { cast = { 19740 }, same = { 25782 } }, { cast = { 19742 }, same = { 25894 } }, { cast = { 20217 }, same = { 25898 } },
-    { cast = { 20911 }, same = { 25899 } }, { cast = { 25780 } }, { cast = { 465 }, same = AURAS }, { cast = { 7294 }, same = AURAS } },
-  SHAMAN = { { cast = { 324 } }, { cast = { 8232 }, weapon = 16 }, { cast = { 8024 }, weapon = 16 }, { cast = { 8033 }, weapon = 16 }, { cast = { 8017 }, weapon = 16 } },
-  WARLOCK = { { cast = { 706, 687 }, same = { 687, 706 }, on = true }, { cast = { 19028 } }, { cast = { 6229 } } },
-  WARRIOR = { { cast = { 6673 } } },
+    { cast = { 20911 }, same = { 25899 } }, { cast = { 25780 } }, { cast = { 465 }, same = AURAS, on = true }, { cast = { 7294 }, same = AURAS } },
+  SHAMAN = { { cast = { 324 }, on = true }, { cast = { 8232 }, weapon = 16 }, { cast = { 8024 }, weapon = 16 }, { cast = { 8033 }, weapon = 16 }, { cast = { 8017 }, weapon = 16 } },
+  WARLOCK = { { cast = { 706, 687 }, same = { 687, 706 }, on = true }, { cast = { 19028 } }, { cast = { 6229 } },
+    { cast = { 6201 }, bag = STONES, on = true }, { cast = { 693, 20752, 20755, 20756, 20757 }, bag = { 5232, 16892, 16893, 16895, 16896 } } }, -- (pierre de soins ; pierre d'âme)
+  WARRIOR = { { cast = { 6673 }, on = true } },
   HUNTER = { { cast = { 19506 }, on = true }, { cast = { 13165 }, same = ASPECTS } },
   ROGUE = {},
 }
@@ -465,6 +470,11 @@ ns._BuffRanks = withRanks -- (tests)
 local function remaining(e, map, blind)
   if e.track then return tracked() and math.huge or nil end
   if e.weapon then return weaponLeft(e.weapon) end
+  if e.bag then
+    local f = C_Item and C_Item.GetItemCount
+    for _, id in ipairs(e.bag) do local ok, n = pcall(f or function() end, id); if not ok or not ns.isNum(n) or n > 0 then return math.huge end end
+    return nil
+  end
   local a
   local all = {}
   for _, ids in ipairs({ e.cast or e.ids or {}, e.same or {} }) do

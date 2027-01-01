@@ -17,6 +17,8 @@ EnsemblesData.lua
 TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
+CampsData.lua
+Camps.lua
 ItemLimitsData.lua
 MetierPorterData.lua
 ObjetsSpeciauxData.lua
@@ -63,6 +65,7 @@ RubriquesObjets.lua
 GuildBank.lua
 Auction.lua
 Guild.lua
+FamilierVitrine.lua
 HarmonisationsData.lua
 GuildErrors.lua
 TrainerData.lua

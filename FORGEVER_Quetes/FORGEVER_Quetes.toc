@@ -14,6 +14,7 @@
 # Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
 Lien.lua
 ClassQuestsData.lua
+ClassQuestsForever.lua
 InstQuestsData.lua
 InstQuestsForever.lua
 ObjectifsData.lua

@@ -3580,6 +3580,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ouvrir les réglages"] = "Open the settings",
   ["Ouvrir…"] = "Open…",
   ["Où"] = "Where",
+  ["Où acheter tes munitions et, pour un chasseur, où laisser ton familier."] = "Where to buy ammo and, for a hunter, where to stable your pet.",
   ["Où en est chacun, et quoi faire ensuite. Clic droit : préparer, cacher ou oublier un personnage."] = "Where everyone stands, and what to do next. Right-click: plan for, hide or forget a character.",
   ["Où et pour quelle spé te prévenir"] = "Where and for which spec to remind you",
   ["Où la prendre"] = "Where to get it",

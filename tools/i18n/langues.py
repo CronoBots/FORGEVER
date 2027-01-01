@@ -64,6 +64,10 @@ def sources():
             k = unesc(m.group(1))
             if k in en:
                 out.setdefault(k, en[k])
+    # Étapes des quêtes de classe (« libellé français|anglais »)
+    for f in sorted(glob.glob(os.path.join(ROOT, "FORGEVER_Quetes", "ClassQuests*.lua"))):
+        for m in re.finditer(r'^ +\{ "([^"|]+)\|([^"|]+)", \d', io.open(f, encoding="utf-8").read(), re.M):
+            out.setdefault(m.group(1), m.group(2))
     # Les morceaux : les autres expressions du français → anglais. Un texte assemblé (« Liste : Avant raid »,
     # « compétence 150 ») est découpé à l'affichage, et chaque morceau doit être connu en entier (Core.lua, assemble).
     for k, v in en.items():

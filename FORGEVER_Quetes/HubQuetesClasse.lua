@@ -15,7 +15,7 @@ local function en() return ns.LANG == "en" end
 local function txt(s)
   local fr, e = (s or ""):match("^(.-)|(.*)$")
   if not fr then return s or "" end
-  return en() and e or fr
+  return ns.FrEn(fr, e)
 end
 local function person(name)
   if not ns.isStr(name) or name == "" then return nil end
@@ -49,8 +49,8 @@ function ns.ClassQuestInfo(id)
   local raw = ns.CLASS_QUEST_INFO and ns.CLASS_QUEST_INFO[id]
   if not raw then return nil end
   local p = split(raw, "|")
-  local i = { id = id, name = p[1], lvl = tonumber(p[2]) or 1, mask = tonumber(p[3]) or 0, pre1 = ids(p[4]), preAll = ids(p[5]),
-    giver = p[6], map = tonumber(p[7]), x = tonumber(p[8]), y = tonumber(p[9]) }
+  local i = { id = id, name = p[1] ~= "" and p[1] or nil, lvl = tonumber(p[2]) or 1, mask = tonumber(p[3]) or 0, pre1 = ids(p[4]), preAll = ids(p[5]),
+    giver = p[6], map = tonumber(p[7]), x = tonumber(p[8]), y = tonumber(p[9]), excl = ids(p[11]) }
   infoCache[id] = i
   return i
 end
@@ -72,13 +72,21 @@ local function title(id, fallback)
   if not t or t:find("^Quête n° ") then t = fallback or ("Quête n° " .. id) end
   return t
 end
+-- Une quête dont le jumeau est fait (même quête donnée ailleurs, autre camp, autre choix) ne se propose plus
+local function otherDone(i, done)
+  for _, p in ipairs(i.excl or {}) do if done(p) then return true end end
+  return false
+end
 local function ready(i, done)
   if #i.pre1 > 0 then
     local any = false
     for _, p in ipairs(i.pre1) do if done(p) then any = true; break end end
     if not any then return false end
   end
-  for _, p in ipairs(i.preAll) do if not done(p) then return false end end
+  for _, p in ipairs(i.preAll) do
+    local o = ns.ClassQuestInfo(p)
+    if not done(p) and not (o and otherDone(o, done)) then return false end -- (4962 ou 4963 : l'une des deux suffit)
+  end
   return true
 end
 
@@ -101,12 +109,32 @@ function ns:ClassMilestone(m, races, done)
     for _, p in ipairs(i.preAll) do if inList[p] then isPre[p] = true end end
   end
   local nDone, finished, nextQ = 0, false, nil
+  -- Fins connues de la suite (m[5], ClassQuestsForever.lua) : any, une suffit ; all, toutes celles de ta race ; intro, les quêtes
+  -- qui ne font qu'envoyer chez quelqu'un. Sans elles : la quête après laquelle rien ne vient.
+  local E, intro, begun = m[5], {}, false
+  if E then
+    local ends = {}
+    for _, id in ipairs(ids(E.any or E.all)) do if inList[id] then ends[#ends + 1] = id end end
+    if #ends > 0 then
+      local n = 0
+      for _, id in ipairs(ends) do if done(id) then n = n + 1 end end
+      finished = E.all and n == #ends or (not E.all and n > 0)
+      local isEnd = {}
+      for _, id in ipairs(ends) do isEnd[id] = true end
+      for _, i in ipairs(list) do
+        if #i.pre1 == 0 and #i.preAll == 0 and not isPre[i.id] and not isEnd[i.id] then intro[i.id] = true end
+        if not isEnd[i.id] then isPre[i.id] = true end
+      end
+    end
+    for _, id in ipairs(ids(E.intro)) do intro[id], isPre[id] = true, true end
+  end
+  for _, i in ipairs(list) do begun = begun or done(i.id) or onQuest(i.id) end
   local lvl = UnitLevel and UnitLevel("player") or 1
   for _, i in ipairs(list) do
     if done(i.id) then
       nDone = nDone + 1
-      if not isPre[i.id] then finished = true end
-    elseif not nextQ and ready(i, done) and i.lvl <= lvl then
+      if not isPre[i.id] and not (E and (E.any or E.all)) then finished = true end
+    elseif not nextQ and ready(i, done) and i.lvl <= lvl and not (intro[i.id] and begun and not onQuest(i.id)) and not otherDone(i, done) then
       nextQ = i
     end
   end
@@ -255,7 +283,7 @@ PAGE_FUNCS.cquests = function()
   local races
   if S.class == mine then
     local _, _, r = UnitRace("player")
-    races = { tonumber(r) or 1 }
+    races = { ns.RaceBit(r) or 1 }
   else
     races = FACTION_RACES[UnitFactionGroup and UnitFactionGroup("player") or ""] or { 1, 2, 3, 4, 5, 6, 7, 8 }
   end

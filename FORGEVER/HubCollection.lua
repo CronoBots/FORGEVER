@@ -31,6 +31,7 @@ local function detail(list, row, sources)
     local sub = {}
     if s.chance then sub[#sub + 1] = string.format(FrEn("%s de chances", "%s chance"), ns._CollectionPct(s.chance)) end
     if s.kind == "s" then sub[#sub + 1] = FrEn("Retenu quand tu as ouvert ce marchand", "Noted when you opened this merchant") end
+    if s.other then sub[#sub + 1] = FrEn("Ne vend qu'à l'autre camp : cherche-la à l'hôtel des ventes", "Only sells to the other faction: look for it at the auction house") end
     if s.kind == "v" or s.kind == "d" or s.kind == "b" then sub[#sub + 1] = FrEn("D'après Classic", "As in Classic") end
     local text = s.text
     list[#list + 1] = { title = (s.kind == "n" or s.kind == "g") and text or (s.label .. FrEn(" : ", ": ") .. text), key = "colls:" .. me .. ":" .. i, quality = 1, noWish = true, indent = 26,

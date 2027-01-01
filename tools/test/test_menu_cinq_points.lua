@@ -128,19 +128,16 @@ for k, t in pairs({ sell = "Vendre", trend = "Tendances", wallet = "Portefeuille
   check("HV › " .. t, hub.navButtons["ah:" .. k].active and clean(hub.pageTitle._text) == "Hôtel des ventes · " .. t, hub.pageTitle._text)
 end
 
--- 11. Métiers : les autres sur une seule ligne, qui se déplie
+-- 11. Métiers : tous dans la liste, jamais repliés (01/01/2027), puis les outils
 do
   local keep = ns.MyProfessions
   ns.MyProfessions = function() return { { skillLine = 165, rank = 300 }, { skillLine = 393, rank = 290 }, { skillLine = 185, rank = 0 } } end
   ns:ShowHub("craftsum")
-  check("Métiers", row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche 7 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
+  check("Métiers", row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche Alchimie Forge Enchantement Ingénierie Couture Minage Herboristerie #Outils Recettes À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
   check("le niveau du métier au bout de sa ligne", hub.navButtons["recipes:165"].note._text == "300" and hub.navButtons["recipes:165"].note._shown and not hub.navButtons["recipes:185"].note._shown)
-  hub.navButtons["recipes:more"].go()
-  check("dépliée d'un clic", row():find("7 autres métiers Alchimie Forge", 1, true) ~= nil, row())
-  hub.navButtons["recipes:more"].go()
-  check("repliée d'un autre", row():find("7 autres métiers #Outils", 1, true) ~= nil, row())
+  check("aucun bouton pour replier", hub.navButtons["recipes:more"] == nil or not hub.navButtons["recipes:more"]:IsShown())
   ns._CraftOpen(164); RunTimers()
-  check("un des autres ouvert : la ligne s'ouvre d'elle-même", hub.navButtons["recipes:164"] and hub.navButtons["recipes:164"].active == true, row())
+  check("un des autres ouvert : sa ligne est allumée", hub.navButtons["recipes:164"] and hub.navButtons["recipes:164"].active == true, row())
   ns.MyProfessions = keep
 end
 

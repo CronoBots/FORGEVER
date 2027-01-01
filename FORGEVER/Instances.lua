@@ -62,6 +62,14 @@ ns.FOREVER_NEW = { [16919] = true, [16611] = true, [16732] = true, [16544] = tru
   [16620] = true, [16554] = true, [16667] = true, [16871] = true, [16597] = true }
 -- (les ailes suivent leur instance : ns.WingParent est défini plus bas, lu seulement à l'appel)
 function ns.InstanceTerritory(zid) return ns.INSTANCE_TERRITORY[ns.WingParent and ns.WingParent(zid) or zid] end
+-- L'entrée est dans une capitale de l'autre camp (Gouffre de Ragefeu, Prison, et les deux nouvelles) : on peut y aller,
+-- mais ce n'est jamais un conseil. Les autres territoires ennemis se traversent, tout le monde y va.
+local IN_CITY = { [16919] = true, [717] = true, [2437] = true, [16611] = true }
+function ns.EnemyInstance(zid)
+  local z = ns.WingParent and ns.WingParent(zid) or zid
+  local me = ns.MySide and ns.MySide()
+  return IN_CITY[z] == true and me ~= nil and ns.INSTANCE_TERRITORY[z]:sub(1, 1) ~= me
+end
 function ns.IsForeverNew(zid) return ns.FOREVER_NEW[ns.WingParent and ns.WingParent(zid) or zid] == true end
 
 -- Ailes : instances que le jeu range sous une seule zone mais que les joueurs font séparément
@@ -430,6 +438,7 @@ local function indexAdd(index, id, raw)
   local date, src = nil, nil
   if type(raw) == "string" then date, src = raw:match("|([^|]*)|([dq]:%d[^|]*)$") end
   if not src then return end
+  if ns.CampSource then src = ns.CampSource(id, src) end -- (la quête de ton camp, comme sur la fiche)
   src = ns.InstanceSource(id, src)
   local t, a, b = ns.ParseSource(src)
   local zid = tonumber(a)

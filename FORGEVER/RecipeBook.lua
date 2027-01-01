@@ -424,6 +424,7 @@ local function placeName(area, map)
   end
   return n
 end
+local FAIRE = { [14846] = true, [14847] = true }
 function ns.RecipeNpc(id)
   id = tonumber(id)
   local raw = id and (ns.REAGENT_NPCS and ns.REAGENT_NPCS[id] or ns.RECIPE_NPCS and ns.RECIPE_NPCS[id] -- (composants : ComposantsData.lua, avec le camp des vendeurs)
@@ -441,6 +442,15 @@ function ns.RecipeNpc(id)
   local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
   n.name = ns.LANG == "en" and n.en or learned or n.fr
   n.place = placeName(n.area, n.map)
+  n.side = n.side or ns.NpcCamp and ns.NpcCamp(id) or nil
+  -- Foire de Sombrelune : ces données la placent en Elwynn ; le mois où elle est à Mulgore, sa place n'est pas connue.
+  -- La Horde n'est donc jamais envoyée en Elwynn.
+  if FAIRE[id] then
+    n.place = ns.FrEn("Foire de Sombrelune", "Darkmoon Faire")
+    if n.x0 == nil then n.x0, n.y0, n.map0 = n.x, n.y, n.map end
+    local horde = ns.MySide and ns.MySide() == "H"
+    n.x, n.y, n.map = not horde and n.x0 or nil, not horde and n.y0 or nil, not horde and n.map0 or nil
+  end
   return n
 end
 -- Herbes et filons (RecoltesData.lua) : { métier, compétence, zones = { { map, n } } }, les zones les plus fournies d'abord
@@ -539,7 +549,8 @@ function ns.ReagentWhere(id, max, all)
       local t = {}
       for x in list:gmatch("%d+") do
         local n = ns.RecipeNpc(x)
-        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then
+        -- (un marchand de l'autre camp ne te vend rien ; une créature du tien ne se tue pas)
+        if n and not (fac and n.side and (kind == "v") == (n.side ~= fac)) then
           n.dist = n.map and n.x and ns.DistanceTo and ns.DistanceTo(n.map, n.x, n.y) or nil
           t[#t + 1] = n
         end
@@ -707,7 +718,7 @@ local function dropLines(e)
       local p = placeName(id)
       if p then list[#list + 1] = { "Butin", { name = "monstres", place = p } } end
     else
-      local n = ns.RecipeNpc(id)
+      local n = (not ns.NpcKillable or ns.NpcKillable(id)) and ns.RecipeNpc(id)
       if n then list[#list + 1] = { kind == "b" and "Boss" or "Butin", n } end
     end
   end

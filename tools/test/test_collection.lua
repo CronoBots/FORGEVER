@@ -247,7 +247,7 @@ do
   PLAYER.class = "HUNTER"
   local n = 0
   for k, cls in pairs(ns._MountClass) do n = n + 1; if not ns.CollectionEntry("m", tonumber(k:sub(2))) then n = -99 end end
-  check("les quatre montures de classe existent dans les données", n == 4, n)
+  check("les montures de classe existent dans les données (paladin de la Horde compris)", n == 6, n)
   ns.CollectionForget()
 end
 print(fails == 0 and "MONTURES ET MASCOTTES OK" or (fails .. " ÉCHEC(S)"))

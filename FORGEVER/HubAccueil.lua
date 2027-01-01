@@ -38,7 +38,7 @@ local function bestDungeon()
       local t, zone, boss, kind = ns.ParseSource(x.d.src)
       zone = tonumber(zone)
       if t == "d" and kind == "1" and zone then zone = ns.WingOf and ns.WingOf(zone, "d", boss) or zone end
-      if t == "d" and kind == "1" and zone and not seen[zone] and ns.INSTANCE_INFO[zone] and ns:InstanceOpen(zone) ~= false then
+      if t == "d" and kind == "1" and zone and not seen[zone] and ns.INSTANCE_INFO[zone] and ns:InstanceOpen(zone) ~= false and not ns.EnemyInstance(zone) then
         seen[zone] = true
         local e = by[zone]
         if not e then e = { zone = zone, n = 0, pct = 0 }; by[zone] = e end
@@ -344,7 +344,6 @@ ns.ConfortDefine("classe", "Sur l'accueil", {
     changed = function() if hub and hub.page == "home" and hub.IsShown and hub:IsShown() then ns:ShowHub("home") end end },
 })
 local MOODS = { { "Mécontent", BAD }, { "Satisfait", WARN }, { "Heureux", GOOD } }
-local LOW_REAGENT = { [6265] = 3 } -- (en dessous : en orange ; 5 pour les autres)
 local WEAPON = { ROGUE = { 20, "Poisons", "Ability_Poisons" }, SHAMAN = { 10, "Enchantement d'arme", "Spell_Nature_RockBiter" } }
 local MAX_CLASS = 4
 local function classCells()
@@ -366,9 +365,9 @@ local function classCells()
     if not has then add(MAX_CLASS, label, "Pas avec toi", class == "HUNTER" and "Ability_Hunter_BeastCall" or "Spell_Shadow_SummonImp", nil, "pets", "pet")
     else add(MAX_CLASS, mood and name or label, mood and mood[1] or name, class == "HUNTER" and "Ability_Hunter_BeastCall" or "Spell_Shadow_SummonImp", mood and mood[2], "pets", "pet") end
   end
-  if class == "HUNTER" and GetInventoryItemID and try(function() return GetInventoryItemID("player", 0) end) then
+  if (class == "HUNTER" or class == "WARRIOR" or class == "ROGUE") and GetInventoryItemID and try(function() return GetInventoryItemID("player", 0) end) then
     local n = try(function() return GetInventoryItemCount("player", 0) end)
-    if ns.isNum(n) then add(MAX_CLASS, "Munitions", tostring(n), try(function() return GetInventoryItemTexture("player", 0) end) or "INV_Ammo_Arrow_02", n < 200 and WARN or nil, "bags", "ammo") end
+    if ns.isNum(n) then add(MAX_CLASS, "Munitions", tostring(n), try(function() return GetInventoryItemTexture("player", 0) end) or "INV_Ammo_Arrow_02", n < (class == "HUNTER" and 200 or 50) and WARN or nil, "bags", "ammo") end
   end
   local w = WEAPON[class]
   if w and lvl >= w[1] and ns._WeaponLeft then
@@ -389,10 +388,11 @@ local function classCells()
   local some = false
   for _, r in ipairs(list) do some = some or r.n > 0 end
   for _, r in ipairs(list) do
-    if r.n > 0 or (not some and r.i == 1 and lvl >= 20) then
+    if r.n > 0 or (not some and lvl >= ns.ReagentLevel(r.id)) then
       local name = try(function() return C_Item.GetItemNameByID(r.id) end)
       add(2, ns.isStr(name) and name or "Composants", tostring(r.n), try(function() return C_Item.GetItemIconByID(r.id) end) or "INV_Misc_Dust_01",
-        r.n < (LOW_REAGENT[r.id] or 5) and WARN or nil, "bags")
+        r.n < ns.ReagentLow(r.id) and WARN or nil, "bags")
+      some = true -- (un seul à zéro : le premier qui te sert déjà)
     end
   end
   -- Prochaine quête de classe (page Quêtes de classe)
@@ -400,7 +400,7 @@ local function classCells()
     try(function()
       local _, _, race = UnitRace("player")
       for _, m in ipairs((ns.CLASS_QUESTS or {})[class] or {}) do
-        local st = ns:ClassMilestone(m, { tonumber(race) or 1 })
+        local st = ns:ClassMilestone(m, { ns.RaceBit(race) or 1 })
         if st.next and not st.finished then
           local t = ns.QuestTitle and ns.QuestTitle(st.next.id)
           if not ns.isStr(t) or t:find("^Quête n° ") then t = st.next.name end
@@ -446,7 +446,7 @@ local function upgradePlace(d)
     local zone = tonumber(a)
     if not zone then return nil end
     zone = ns.WingOf and ns.WingOf(zone, "d", b) or zone
-    if not ns.INSTANCE_INFO[zone] or ns:InstanceOpen(zone) == false then return nil end
+    if not ns.INSTANCE_INFO[zone] or ns:InstanceOpen(zone) == false or ns.EnemyInstance(zone) then return nil end
     local map, x, y = ns.InstanceEntrance(zone)
     if not map and ns.WingParent then map, x, y = ns.InstanceEntrance(ns.WingParent(zone)) end
     if map then return { map = map, x = x, y = y, label = ns.InstanceName(zone), zone = zone } end
@@ -463,7 +463,7 @@ local function levelDungeon()
   top = ok and type(top) == "table" and top or nil
   local best
   for zid, info in pairs(ns.INSTANCE_INFO) do
-    if info[3] == 5 and (info[1] or 99) <= level and level <= (info[2] or 0) and ns:InstanceOpen(zid) ~= false then
+    if info[3] == 5 and (info[1] or 99) <= level and level <= (info[2] or 0) and ns:InstanceOpen(zid) ~= false and not ns.EnemyInstance(zid) then
       local map, x, y = ns.InstanceEntrance(zid)
       if map then
         local e = { zone = zid, lo = info[1], hi = info[2], map = map, x = x, y = y, n = top and top.zone == zid and top.n or 0 }

@@ -763,10 +763,11 @@ function ns._HomeFacts(stats)
   local _, class = UnitClass("player")
   if (class == "HUNTER" or class == "WARRIOR" or class == "ROGUE") and GetInventoryItemID and try(GetInventoryItemID, "player", 0) then
     local n = try(GetInventoryItemCount, "player", 0)
+    local low = class == "HUNTER" and 200 or 50 -- (les autres ne s'en servent que pour attirer un monstre)
     if ns.isNum(n) then
       local tex = try(GetInventoryItemTexture, "player", 0)
       add({ key = "fact:ammo", icon = tex or ICON .. "INV_Ammo_Arrow_02", label = FrEn("Munitions", "Ammo"), page = "bags",
-        sub = n < 200 and FrEn("Il t'en reste peu : passe chez un marchand.", "Running low: visit a vendor.") or nil }, ns.BigNum(n) .. FrEn(" munitions", " ammo"), n < 200 and WARN or nil)
+        sub = n < low and FrEn("Il t'en reste peu : passe chez un marchand.", "Running low: visit a vendor.") or nil }, ns.BigNum(n) .. FrEn(" munitions", " ammo"), n < low and WARN or nil)
     end
   end
   if by["stat:guild"] then add(by["stat:guild"], by["stat:guild"].value .. " " .. FrEn("en ligne", "online")) end

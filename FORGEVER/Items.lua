@@ -100,12 +100,16 @@ function ns.DBItem(id)
     if not seen then d.src = ""; d.pvpOld = true end
   end
   if d.src == "" and SRC_FIX[id] then d.src = SRC_FIX[id] end
+  -- Une fiche ne garde qu'une source : si c'est la quête ou le marchand de l'autre camp, celle du tien (Camps.lua)
+  local one, unsure
+  if ns.CampSource then d.src, one, unsure = ns.CampSource(id, d.src) end
+  if one and d.fac == 0 then d.fac = one end
   if d.fac == 0 and d.src:sub(1, 1) == "p" then d.fac = pvpFaction(id) end
   -- Sets JcJ « Premier » de Forever : un set par camp, pièces bleues sans grade dans leur nom (« Premier Chain
   -- Breastplate ») ; camp lu dans le nom du set du jeu (361 « Champion's Pursuit » : Horde)
   if d.fac == 0 and d.set > 0 and ns.SET_FACTION and ns.SET_FACTION[d.set] then d.fac = ns.SET_FACTION[d.set] end
   if d.fac ~= 0 and NEUTRAL_QUEST_ZONES[tonumber(d.src:match("^q:(%d+):")) or 0] then d.fac = 0 end
-  parsed[id] = d
+  if not unsure then parsed[id] = d end
   return d
 end
 

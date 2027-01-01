@@ -36,10 +36,17 @@ local function placesOf(id)
   places[id] = p
   return p
 end
+-- Les donneurs qui te parlent ; tous, si aucun n'est de ton camp (rien à conseiller de mieux)
+local function mine(list)
+  local out = {}
+  for _, p in ipairs(list) do if ns.BestPlace({ p }) then out[#out + 1] = p end end
+  return #out > 0 and out or list
+end
 -- Donneur d'une quête (recettes de métier) : { name, sub, map, x, y } du premier donneur connu, nil sinon
 function ns.QuestGiverAt(id)
   if not (tonumber(id) and ready()) then return nil end
-  local p = placesOf(tonumber(id))[1]
+  -- (plusieurs donneurs, souvent un par capitale : le plus proche de ceux qui te parlent)
+  local p = ns.BestPlace(placesOf(tonumber(id)))
   if not p then return nil end
   return { name = L.giverName(p.who) or ns.Tr("donneur de quête"), sub = ns.Tr("quête"), map = p.map, x = p.x, y = p.y }
 end
@@ -221,7 +228,7 @@ function ns:DungeonPrep(zid)
           else
             taken[step] = x
             local best
-            for _, p in ipairs(placesOf(step)) do
+            for _, p in ipairs(mine(placesOf(step))) do
               local c, wx, wy = world(p.map, p.x / 100, p.y / 100)
               local at = { map = p.map, x = p.x, y = p.y, who = p.who, c = c, wx = wx, wy = wy }
               at.d = distance(me, at)

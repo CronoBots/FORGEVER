@@ -113,7 +113,7 @@ local kept = {}
 function ns.CollectionForget() kept = {} end
 -- Montures d'une seule classe (destriers du paladin, palefrois du démoniste) : une autre classe ne peut pas les avoir,
 -- elles ne lui sont donc pas proposées (captures du 31/12/2026 : un chasseur voyait « Cheval de guerre » et « Destrier »)
-local CLASS_ONLY = { m17 = "WARLOCK", m83 = "WARLOCK", m41 = "PALADIN", m84 = "PALADIN" }
+local CLASS_ONLY = { m17 = "WARLOCK", m83 = "WARLOCK", m41 = "PALADIN", m84 = "PALADIN", m2923 = "PALADIN", m3001 = "PALADIN" }
 ns._MountClass = CLASS_ONLY
 function ns.CollectionList(kind)
   local now = GetTime and GetTime() or 0
@@ -228,7 +228,10 @@ function ns.CollectionSources(row)
     if s.kind == "v" then
       local n, p = npcName(s.npc) or FrEn("Un marchand", "A merchant"), placeName(s)
       if not (seen and seen.name == n) then
-        out[#out + 1] = { kind = "v", label = FrEn("Marchand", "Merchant"), text = n .. (p and " (" .. p .. ")" or ""), map = s.map, x = s.x, y = s.y, name = n }
+        -- (marchand de l'autre camp : dit, et jamais marqué sur la carte)
+        local mine = not ns.NpcTalks or ns.NpcTalks(s.npc)
+        out[#out + 1] = { kind = "v", label = FrEn("Marchand", "Merchant"), text = n .. (p and " (" .. p .. ")" or ""), map = mine and s.map or nil, x = mine and s.x or nil, y = mine and s.y or nil, name = n,
+          other = not mine or nil }
       end
     elseif s.kind == "d" then
       local n, p = npcName(s.npc) or FrEn("Un monstre", "A monster"), placeName(s)
