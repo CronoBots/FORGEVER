@@ -53,7 +53,7 @@ ns:MyChars()["Zelina Hurlesang"] = { class = "MAGE", level = 18 }
 local hub
 ns:ShowHub("heritage"); hub = WFOHubFrame
 local function navKeys() local t = {}; for _, o in ipairs(hub.topNav.row) do if o.b then t[#t + 1] = o.b.key end end return table.concat(t, " ") end
-check("à gauche, sous Héritage : guide, catégories du jeu, statistiques", navKeys():find("heritage her:guide her:cat:15596 her:cat:15586 her:cat:15568 her:cat:15595 her:stats", 1, true) ~= nil and hub.navButtons.heritage.bar:IsShown(), navKeys())
+check("à gauche, sous Héritage : guide, catégories du jeu", navKeys():find("heritage her:guide her:cat:15596 her:cat:15586 her:cat:15568 her:cat:15595", 1, true) ~= nil and hub.navButtons.heritage.bar:IsShown(), navKeys())
 hub.navButtons["her:guide"]._scripts.OnClick(hub.navButtons["her:guide"])
 check("clic sur le guide : sa ligne allumée, pas celle d'Héritage", hub.secView == "her:guide" and hub.navButtons["her:guide"].bar:IsShown() and not hub.navButtons.heritage.bar:IsShown())
 ns:ShowHub("home"); check("ailleurs : plus de catégories", hub.navButtons["her:guide"] == nil)
@@ -86,8 +86,10 @@ ns:ShowHub("her:cat:15596")
 local av = shownRows()
 check("commencé : ce qui reste est nommé", av:find("Reste : Le lac Pierre-Ventre, Le camp Narache", 1, true) ~= nil, av)
 check("catégorie Aventure, sous-catégorie Kalimdor", clean(hub.pageTitle._text) == "Aventure" and av:find("Kalimdor | 1 / 2", 1, true) ~= nil, av)
-ns:ShowHub("her:stats")
-check("statistiques du jeu", shownRows():find("Morts totales", 1, true) ~= nil, shownRows())
+do -- (pour l'accueil : obtenus, en tout, points obtenus, points qui restent)
+  local d, all, pts, left = ns.HeritageTotals()
+  check("totaux de l'accueil : 1 sur 6, 5 points, encore 75", d == 1 and all == 6 and pts == 5 and left == 75, table.concat({ d, all, pts, left }, " "))
+end
 -- Fiche du haut (25/12/2026) : le compte des lieux, pas leurs noms, qui étaient coupés
 ACH[15588] = {}; ns:ShowHub("her:summary")
 local brief = {}

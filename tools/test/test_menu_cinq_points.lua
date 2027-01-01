@@ -20,7 +20,7 @@ local function row() local t = {}; for _, o in ipairs(hub.topNav.row) do t[#t + 
 local function tab(k) local b = hub.tabButtons[k]; b._scripts.OnClick(b, "LeftButton"); RunTimers() end
 
 -- 1. Rien de perdu : toutes les pages du menu d'avant y sont encore, chacune une seule fois
-local BEFORE = { "home", "talents", "trainer", "cquests", "reps", "achievements", "heritage", "attune", "books", "collection", "crates", "reals", "bags", "chars",
+local BEFORE = { "home", "talents", "trainer", "cquests", "reps", "achievements", "stats", "heritage", "attune", "books", "collection", "crates", "reals", "bags", "chars",
   "gear", "enchants", "sets", "upgrades", "wish", "lookup", "transmog", "pets", "craftsum", "recipes", "learn", "plan", "find", "shop", "cost", "ah",
   "instances", "saves", "skull", "g:speed", "pvp", "pvpshop", "g:pvp", "rares",
   "g:overview", "g:members", "g:map", "g:me", "g:events", "g:att", "g:gear", "g:bank", "g:artisans", "g:ach" }
@@ -47,7 +47,7 @@ check("le prénom du personnage, puis le nom de sa classe", said("home") == "DRA
 -- 3. Onglet du personnage : trois petits titres, plus de trait
 ns:ShowHub("reps")
 check("personnage : trois groupes titrés",
-  row() == "Vue d'ensemble #Progression Réputations Hauts faits Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos", row())
+  row() == "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos", row())
 local heads = {}
 for _, o in ipairs(hub.topNav.row) do if o.head then heads[#heads + 1] = o.head end end
 check("les titres sont écrits et visibles", #heads == 3 and heads[1]._shown and heads[1]._text == "Progression" and heads[3]._text == "Mes affaires", heads[1] and heads[1]._text)

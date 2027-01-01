@@ -593,7 +593,7 @@ end
 ---------------------------------------------------------------------------
 -- (24/12/2026, « les recherches n'apparaissent pas dans les propositions ») « Tous les objets » propose aussi les
 -- objets pendant la frappe : quelques lettres suffisent, un clic écrit le nom entier et ouvre sa fiche
-local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = { find = true }, collection = {} } -- (find : page « Où trouver » ; collection : elle filtre par nom)
+local OWN = { settings = { setting = true }, lookup = {}, bags = {}, find = { find = true }, collection = {}, stats = {} } -- (find : page « Où trouver » ; collection : elle filtre par nom)
 local OWN_GUILD = { bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
   if hub.page == "guild" then

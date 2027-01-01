@@ -96,7 +96,6 @@ for _, c in ipairs(ns.ACH_CATS or {}) do
   NAV[#NAV + 1] = { "ach:cat:" .. c.key, ns.FrEn(c.n[1], c.n[2]), I .. (CAT_ICON[c.key] or "Achievement_Level_60") }
 end
 NAV[#NAV + 1] = { "ach:forgever", "Étapes FORGEVER", I .. "INV_Misc_PocketWatch_01" }
-NAV[#NAV + 1] = { "ach:stats", "Statistiques", I .. "INV_Misc_Book_09" }
 NAV[#NAV + 1] = { "ach:rank", "Classements", I .. "INV_BannerPVP_01" }
 ns.ACH_NAV = NAV
 if ns.AddHubSection then
@@ -370,7 +369,7 @@ local function build(host)
   -- Onglets du bas, comme la fenêtre d'origine : Hauts faits, Statistiques (UI-Achievement-Header)
   -- (dans la fenêtre du personnage : pas d'onglets, « Statistiques » est déjà un onglet du jeu, juste au-dessus)
   p.tabs = {}
-  for i, t in ipairs(host and {} or { { "ach:summary", FrEn("Hauts faits", "Achievements") }, { "ach:stats", FrEn("Statistiques", "Statistics") } }) do
+  for i, t in ipairs(host and {} or { { "ach:summary", FrEn("Hauts faits", "Achievements") }, ns.PageOn("stats") and { "stats", FrEn("Statistiques", "Statistics") } or nil }) do
     local b = CreateFrame("Button", nil, p)
     b:SetSize(115, 32); b:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 12 + (i - 1) * 118, 3)
     local H = "UI-Achievement-Header"
@@ -383,7 +382,6 @@ local function build(host)
     b:SetScript("OnClick", function(self) selected = false; ns:ShowHub(self.view) end)
     p.tabs[i] = b
   end
-  p.stats = {}
   p.pool = {} -- hauts faits
   p.rows = {} -- résumé, aperçu, classements
   p.bars = {}
@@ -420,56 +418,7 @@ local function catButton(i)
   end
   return b
 end
--- Statistiques du serveur (celles de la fenêtre du jeu) : catégories et valeurs, dans la langue du jeu
-local function statCats()
-  local fn = rawget(_G, "GetStatisticsCategoryList")
-  local ok, list = false, nil
-  if fn then ok, list = pcall(fn) end
-  if not ok or type(list) ~= "table" then return {}, {}, {} end
-  local set, info, tops, kids = {}, {}, {}, {}
-  for _, id in ipairs(list) do set[id] = true end
-  for _, id in ipairs(list) do
-    local okI, title, parent = pcall(GetCategoryInfo, id)
-    if okI and ns.isStr(title) then
-      info[id] = title
-      if parent and set[parent] then kids[parent] = kids[parent] or {}; table.insert(kids[parent], id) else tops[#tops + 1] = id end
-    end
-  end
-  return tops, kids, info
-end
-local function statRows(cat)
-  local out = {}
-  local okN, n = pcall(GetCategoryNumAchievements, cat)
-  for i = 1, (okN and ns.isNum(n) and n or 0) do
-    local ok, id, name = pcall(GetAchievementInfo, cat, i)
-    if ok and ns.isNum(id) and ns.isStr(name) then
-      local okV, v = pcall(GetStatistic, id)
-      -- (capture du 29/12/2026 : « 9301 (Humanoïdes) » et « 2009 » pièces d'or sous « 20 490 » : le nombre de tête
-      -- prend son séparateur de milliers, le reste du texte du jeu n'est pas touché)
-      local val = (okV and (ns.isStr(v) or ns.isNum(v))) and tostring(v) or "--"
-      val = val:gsub("^(%d%d%d%d+)(%D?)", function(d, nxt) if nxt == "/" or nxt == ":" or nxt == "." or nxt == "," then return d .. nxt end return ns.BigNum(d) .. nxt end, 1)
-      out[#out + 1] = { name = name, value = val }
-    end
-  end
-  return out
-end
-local function statView(view, tops)
-  local cur = tonumber(view:match("^ach:stats:(%d+)$"))
-  return cur or tops[1]
-end
 local function drawCategories(view)
-  if view:find("^ach:stats") then
-    local tops, kids, info = statCats()
-    local cur = statView(view, tops)
-    local list = {}
-    for _, id in ipairs(tops) do
-      list[#list + 1] = { "ach:stats:" .. id, info[id] }
-      local open = id == cur
-      for _, k in ipairs(kids[id] or {}) do if k == cur then open = true end end
-      if open then for _, k in ipairs(kids[id] or {}) do list[#list + 1] = { "ach:stats:" .. k, info[k], child = true } end end
-    end
-    return list, "ach:stats:" .. tostring(cur)
-  end
   local list = { { "ach:summary", FrEn("Résumé", "Summary") } }
   for _, cat in ipairs(ns.ACH_CATS or {}) do
     local key = "ach:cat:" .. cat.key
@@ -725,7 +674,6 @@ local function hideAll()
   for _, h in ipairs(P.heads) do h:Hide() end
   for _, r in ipairs(P.rows) do r:Hide() end
   for _, b in ipairs(P.bars) do b:Hide() end
-  for _, r in ipairs(P.stats) do r:Hide() end
   if P.empty then P.empty:Hide() end
 end
 local function emptyText(y, text)
@@ -839,64 +787,6 @@ local function drawCategory(key, sub, g, q)
   return -y + 4, d, all
 end
 
-local function statRow(i)
-  local r = P.stats[i]
-  if not r then
-    r = CreateFrame("Frame", nil, P.child)
-    r:SetHeight(24)
-    r.bg = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons"); r.bg:SetAllPoints()
-    r.l = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0, 0.08984375, 0, 0.1796875); r.l:SetSize(23, 23); r.l:SetPoint("BOTTOMLEFT", 0, -1)
-    r.r = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0.91015625, 1, 0, 0.1796875); r.r:SetSize(23, 23); r.r:SetPoint("BOTTOMRIGHT", 0, -1)
-    r.m = tex(r, "BACKGROUND", "UI-Achievement-Stat-Buttons", 0.08984375, 0.91015625, 0, 0.1796875); r.m:SetHeight(23)
-    r.m:SetPoint("TOPLEFT", r.l, "TOPRIGHT"); r.m:SetPoint("TOPRIGHT", r.r, "TOPLEFT")
-    r.title = fs(r, "GameFontNormalLarge"); r.title:SetPoint("CENTER")
-    r.name = fs(r, "GameFontHighlight"); r.name:SetPoint("LEFT", 8, 0); r.name:SetJustifyH("LEFT")
-    r.value = fs(r, "GameFontHighlightRight"); r.value:SetPoint("RIGHT", -8, 0)
-    P.stats[i] = r
-  end
-  return r
-end
-local function drawStats(view, q)
-  local w = innerWidth()
-  local tops, kids, info = statCats()
-  local cur = statView(view, tops)
-  if not cur then emptyText(-30, FrEn("Les statistiques du serveur ne sont pas disponibles.", "Server statistics are not available.")) return 60, nil end
-  local blocks = { { cur, false } }
-  for _, k in ipairs(kids[cur] or {}) do blocks[#blocks + 1] = { k, true } end
-  local y, n = -2, 0
-  for _, bl in ipairs(blocks) do
-    local rows = {}
-    for _, x in ipairs(statRows(bl[1])) do if q == "" or ns.Fold(x.name):find(q, 1, true) then rows[#rows + 1] = x end end
-    if #rows > 0 then
-      if bl[2] then
-        n = n + 1
-        local r = statRow(n)
-        r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y); r:SetWidth(w)
-        r.bg:Hide(); r.l:Show(); r.m:Show(); r.r:Show(); r.title:SetText(info[bl[1]] or ""); r.title:Show(); r.name:SetText(""); r.value:SetText("")
-        r.isHead = true; r:Show()
-        y = y - 26
-      end
-      for i, x in ipairs(rows) do
-        n = n + 1
-        local r = statRow(n)
-        r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, y); r:SetWidth(w)
-        r.l:Hide(); r.m:Hide(); r.r:Hide(); r.title:Hide(); r.bg:Show()
-        -- (une ligne sur deux en jaune, comme le jeu)
-        if i % 2 == 1 then r.bg:SetTexCoord(0, 1, 0.1875, 0.3671875); r.bg:SetBlendMode("BLEND"); r.bg:SetAlpha(1)
-        else r.bg:SetTexCoord(0, 1, 0.375, 0.5390625); r.bg:SetBlendMode("ADD"); r.bg:SetAlpha(0.5) end
-        -- (sur le papier clair : la bande claire ajoutée ne se verrait pas, et le texte s'écrit à l'encre)
-        if P.paper then r.bg:SetShown(i % 2 == 1); r.bg:SetAlpha(0.45) end
-        ink(r.name, 1, 1, 1); ink(r.value, 1, 1, 1)
-        r.name:SetText(x.name); r.value:SetText(x.value)
-        r.isHead = false; r:Show()
-        y = y - 24
-      end
-    end
-  end
-  if n == 0 then emptyText(-30, FrEn("Rien ici avec cette recherche.", "Nothing here with this search.")) return 60, info[cur] end
-  return -y + 4, info[cur]
-end
-
 local function drawRanks()
   local w = innerWidth()
   local y = -4
@@ -951,7 +841,6 @@ function ns._AchPanelText()
       for _, r in ipairs(b.crit) do if r:IsShown() then add("  critère", r.name:GetText(), r.check:IsShown() and "fait" or "") end end
     end
   end
-  for _, r in ipairs(P.stats) do if r:IsShown() then if r.isHead then add("en-tête", r.title:GetText()) else add("stat", r.name:GetText(), r.value:GetText()) end end end
   for _, t in ipairs(P.tabs) do add("onglet", t.text:GetText()) end
   for _, r in ipairs(P.rows) do if r:IsShown() then add("rang", r.name:GetText(), r.count:GetText(), r.points:GetText()) end end
   if P.empty and P.empty:IsShown() then add("vide", P.empty:GetText()) end
@@ -969,20 +858,19 @@ local function titleOf(view)
   local key, sub = view:match("^ach:cat:(%a+):?(%a*)$")
   if sub == "" then sub = nil end
   if view == "ach:forgever" then key = "forgever" end
-  local stats = view:find("^ach:stats") ~= nil
-  return key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or (stats and FrEn("Statistiques", "Statistics")) or "Hauts faits", key, sub, stats
+  return key and (sub and subName(key, sub) or catName(key)) or (view == "ach:rank" and FrEn("Classements", "Rankings")) or "Hauts faits", key, sub
 end
 -- Dessine une vue dans le cadre p ; say(titre, phrase) les affiche là où la fenêtre les montre
 local function paint(p, view, q, say)
   P = p
-  local title, key, sub, stats = titleOf(view)
+  local title, key, sub = titleOf(view)
   if view ~= p.lastView then p.sf:SetVerticalScroll(0); if not (selected and key) then selected = false end end
   p.lastView = view
   local g = got()
   p.points.value:SetText(int((ns.AchievementTotals())))
   paintCategories(view)
   for _, t in ipairs(p.tabs) do
-    local active = (t.view == "ach:stats") == stats
+    local active = t.view ~= "stats" -- (les statistiques ont leur page : l'onglet y mène)
     local v = active and 1 or 0.6
     t.l:SetVertexColor(v, v, v); t.m:SetVertexColor(v, v, v); t.r:SetVertexColor(v, v, v)
     t.text:SetFontObject(active and "GameFontHighlightSmall" or "GameFontNormalSmall")
@@ -991,14 +879,12 @@ local function paint(p, view, q, say)
     P = p
     hideAll()
     p.selY = false
-    local h, d, all, statTitle
+    local h, d, all
     if key then h, d, all = drawCategory(key, sub, g, q)
-    elseif stats then h, statTitle = drawStats(view, q)
     elseif view == "ach:rank" then h = drawRanks()
     else h = drawSummary(g) end
     p.child:SetSize(innerWidth(), math.max(10, h or 10))
-    say(statTitle or title, key and string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0)
-      or stats and FrEn("Les statistiques du serveur, comme dans la fenêtre du jeu.", "The server's statistics, as in the game's window.")
+    say(title, key and string.format(FrEn((d or 0) > 1 and "%d obtenus sur %d." or "%d obtenu sur %d.", "%d of %d earned."), d or 0, all or 0)
       or view == "ach:rank" and FrEn("Points de hauts faits : ta guilde, et les joueurs de l'addon croisés en groupe ou en champ de bataille.", "Achievement points: your guild, and the addon players you met in groups or battlegrounds.")
       or FrEn("La collection d'origine de WoW. Clique sur un haut fait pour voir ce qu'il demande.", "WoW's original collection. Click an achievement to see what it takes."))
     local off = math.min(p.sf:GetVerticalScroll() or 0, math.max(0, (h or 0) - (p.sf:GetHeight() or 0)))

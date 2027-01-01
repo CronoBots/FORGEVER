@@ -57,7 +57,7 @@ local function refreshNav()
   NAV[#NAV + 1] = { "her:summary", "Héritage", I .. "Achievement_Level_60" }
   NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Book_09" }
   for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("JcJ", "PvP") or c.name, catIcon(c.id), title = c.name } end
-  if type(rawget(_G, "GetStatisticsCategoryList")) == "function" then NAV[#NAV + 1] = { "her:stats", "Statistiques", I .. "INV_Misc_Note_01" } end
+  -- (les statistiques : une seule page, HubStatistiques.lua)
 end
 refreshNav()
 if ns.AddHubSection then
@@ -288,32 +288,6 @@ local function summary(list)
         list[#list + 1] = { title = name, titleColor = GOLD, quality = 1, noWish = true, icon = icon, sub = desc,
           right2 = ns.isNum(d) and (FrEn("obtenu le ", "earned ") .. string.format("%02d/%02d/%d", d, m, y < 100 and 2000 + y or y)) or nil, right = legacyPoints(id) and ("+" .. legacyPoints(id)) or "", rightColor = GOLD }
       end
-    end
-  end
-end
-
-local function statistics(list, q)
-  local cats = call(rawget(_G, "GetStatisticsCategoryList"))
-  if type(cats) ~= "table" then return end
-  for _, cat in ipairs(cats) do
-    local n = call(rawget(_G, "GetCategoryNumAchievements"), cat) or 0
-    local rows, zero = {}, {}
-    for i = 1, n do
-      local id, name = call(GetAchievementInfo, cat, i)
-      if id and ns.isStr(name) and (q == "" or ns.Fold(name):find(q, 1, true)) then
-        local v = call(rawget(_G, "GetStatistic"), id)
-        v = (v == nil or v == "" or v == "--") and "0" or tostring(v)
-        -- (ce qui est encore à zéro passe après ce que tu as déjà fait ; les grands nombres par paquets de trois chiffres)
-        local to = v == "0" and zero or rows
-        to[#to + 1] = { title = name, quality = 1, noWish = true, icon = I .. "INV_Misc_Note_01", right = v:find("^%d%d%d%d+$") and ns.BigNum(v) or v, rightColor = v == "0" and GREY or nil }
-      end
-    end
-    for _, r in ipairs(zero) do rows[#rows + 1] = r end
-    if #rows > 0 then
-      local title, parent = catInfo(cat)
-      local pname = parent and parent ~= -1 and catInfo(parent)
-      list[#list + 1] = { header = (pname and pname ~= "" and title ~= pname) and (pname .. " › " .. title) or title, count = #rows, fold = "herst" .. cat }
-      if not ns.HubFolded("herst" .. cat) then for _, r in ipairs(rows) do list[#list + 1] = r end end
     end
   end
 end
@@ -569,13 +543,6 @@ PAGE_FUNCS.heritage = function()
     local doneN, all = gameCategory(catId, list, q)
     hub.pageSub:SetText(string.format(FrEn("Obtenus : %d sur %d. Clique sur un défi pour voir ce qu'il demande.", "Earned: %d of %d. Click a challenge to see what it needs."), doneN, all))
     showRows(list, FrEn("Rien ici avec ce filtre.", "Nothing here with this filter."))
-    return
-  end
-  if view == "her:stats" then
-    hub.pageTitle:SetText("Statistiques")
-    hub.pageSub:SetText(FrEn("Les chiffres que le jeu garde pour ton personnage.", "The numbers the game keeps for your character."))
-    statistics(list, q)
-    showRows(list, FrEn("Aucune statistique.", "No statistics."))
     return
   end
   if not gameOn() then

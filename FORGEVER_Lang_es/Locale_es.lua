@@ -1139,6 +1139,7 @@ WFO_LOCALES.es = {
   ["Ce que l'objet vaut pour toi"] = "Lo que vale el objeto para ti",
   ["Ce que la liste compte"] = "Lo que cuenta la lista",
   ["Ce que la vente a rapporté, et les objets gardés pour une quête ou un ensemble."] = "Lo que ha dado la venta, y los objetos guardados para una misión o un conjunto.",
+  ["Ce que le jeu compte pour toi, et celles de ton accueil"] = "Lo que el juego cuenta de ti, y las de tu página de inicio",
   ["Ce que lisent les autres membres te parvient dans tous les cas"] = "Lo que leen los demás miembros te llega en todos los casos",
   ["Ce que lisent les autres membres te parvient dans tous les cas."] = "Lo que leen los demás miembros te llega en cualquier caso.",
   ["Ce que rapporte chaque caisse"] = "Lo que da cada caja",

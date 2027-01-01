@@ -1096,6 +1096,7 @@ WFO_LOCALES.ru = {
   ["Ce que l'objet vaut pour toi"] = "Ценность предмета для тебя",
   ["Ce que la liste compte"] = "Что учитывает список",
   ["Ce que la vente a rapporté, et les objets gardés pour une quête ou un ensemble."] = "Сколько принесла продажа и какие предметы оставлены для задания или комплекта.",
+  ["Ce que le jeu compte pour toi, et celles de ton accueil"] = "Что игра считает для тебя, и то, что на твоей главной",
   ["Ce que lisent les autres membres te parvient dans tous les cas"] = "То, что сканируют другие участники, ты получаешь в любом случае",
   ["Ce que lisent les autres membres te parvient dans tous les cas."] = "То, что читают другие участники, дойдет до тебя в любом случае.",
   ["Ce que rapporte chaque caisse"] = "Что дает каждый ящик",

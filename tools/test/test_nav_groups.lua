@@ -38,8 +38,8 @@ local function shownNav() local n = 0; for _, b in pairs(hub.navButtons) do if b
 local TABS = "Drakotan Équipement Chasseur PvE PvP Métiers HV Guilde" -- (01/01/2027 : huit onglets ; la classe réunit talents et familiers, PvE les donjons et le monde)
 check("huit onglets en haut", tabs() == TABS, tabs())
 local PAGES = {
-  { "home", "Vue d'ensemble #Progression Réputations Hauts faits Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos",
-    { "home", "reps", "achievements", "heritage", "collection", "books", "bags", "chars" } },
+  { "home", "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos",
+    { "home", "reps", "achievements", "stats", "heritage", "collection", "books", "bags", "chars" } },
   { "gear", "Mon équipement Améliorations Liste de souhaits Enchantements Ensembles #Catalogue Tous les objets Transmo", { "gear", "upgrades", "wish", "enchants", "sets", "lookup", "transmog" } },
   { "class", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Vue d'ensemble Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers",
     { "talents", "trainer", "cquests", "pets" } },

@@ -882,6 +882,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ce que l'objet vaut pour toi"] = "What the item is worth to you",
   ["Ce que la liste compte"] = "What the list counts",
   ["Ce que la vente a rapporté, et les objets gardés pour une quête ou un ensemble."] = "What the sale brought in, and the items kept for a quest or a set.",
+  ["Ce que le jeu compte pour toi, et celles de ton accueil"] = "What the game counts for you, and the ones on your home page",
   ["Ce que le vent apporte"] = "What the Wind Carries",
   ["Ce que lisent les autres membres te parvient dans tous les cas"] = "You always receive what other members read",
   ["Ce que rapporte chaque caisse"] = "What each crate gives",

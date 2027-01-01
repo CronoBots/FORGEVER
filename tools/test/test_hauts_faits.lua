@@ -137,23 +137,10 @@ ns:ShowHub("ach:forgever")
 check("étapes FORGEVER à part", panel():find("haut fait | Fortune | %d%d/") ~= nil, panel())
 ns:ShowHub("ach:rank")
 check("classements dans la fenêtre", panel():find("titre | Classement de la guilde", 1, true) ~= nil, panel())
--- Statistiques du serveur : onglet du bas, catégories du jeu, une ligne par statistique
-local STATCATS = { [130] = { "Personnage", -1 }, [140] = { "Richesse", 130 }, [141] = { "Combat", -1 } }
-GetStatisticsCategoryList = function() return { 130, 140, 141 } end
-GetCategoryInfo = function(id) local c = STATCATS[id]; if c then return c[1], c[2], 0 end end
-local STATLIST = { [130] = { { 60, "Morts" } }, [140] = { { 333, "Or ramassé en butin" }, { 334, "Or le plus élevé" } }, [141] = { { 70, "Dégâts infligés" } } }
-local oldNum, oldInfo = GetCategoryNumAchievements, GetAchievementInfo
-GetCategoryNumAchievements = function(cat) return STATLIST[cat] and #STATLIST[cat] or 0 end
-GetAchievementInfo = function(cat, i) local x = STATLIST[cat] and STATLIST[cat][i]; if x then return x[1], x[2] end if oldInfo then return oldInfo(cat, i) end end
-STAT[60] = "12"
-ns:ShowHub("ach:stats")
-local st = panel()
-check("statistiques : catégories du jeu, sous-catégories sous celle choisie", st:find("cat | Personnage | choisie", 1, true) and st:find("cat | Richesse", 1, true) and st:find("cat | Combat", 1, true), st)
-check("statistiques : valeurs du serveur, et celles de la sous-catégorie sous son titre", st:find("stat | Morts | 12", 1, true) and st:find("en-tête | Richesse", 1, true) and st:find("stat | Or le plus élevé | --", 1, true), st)
-check("onglets du bas : Hauts faits et Statistiques", st:find("onglet | Hauts faits", 1, true) and st:find("onglet | Statistiques", 1, true), st)
-ns:ShowHub("ach:stats:141")
-check("statistiques : autre catégorie", panel():find("stat | Dégâts infligés", 1, true) and not panel():find("Morts", 1, true), panel())
-GetCategoryNumAchievements, GetAchievementInfo = oldNum, oldInfo
+-- Statistiques : une seule page pour tout l'addon (test_statistiques.lua), l'onglet du bas y mène
+check("onglets du bas : Hauts faits et Statistiques", panel():find("onglet | Hauts faits", 1, true) and panel():find("onglet | Statistiques", 1, true), panel())
+ns._AchPanel().tabs[2]._scripts.OnClick(ns._AchPanel().tabs[2])
+check("« Statistiques » ouvre la page des statistiques", WFOHubFrame.page == "stats", WFOHubFrame.page)
 
 -- Liens dans la discussion : Maj + clic écrit le nom ; reçu, il devient un lien ; un clic montre la fiche
 local inserted

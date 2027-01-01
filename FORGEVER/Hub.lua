@@ -59,6 +59,8 @@ local NAV = {
   { "find", "Où trouver", "Interface\\Icons\\INV_Misc_Spyglass_02", desc = "Où récupérer un ingrédient le plus facilement" },
   -- (27/12/2026, « tout mais 100 % pro et complet » : celles qui te manquent, et d'où elles viennent — Collection.lua)
   { "collection", "Montures et mascottes", "Interface\\Icons\\Ability_Mount_RidingHorse" },
+  -- (01/01/2027 : une seule page au lieu de deux, Hauts faits et Héritage — HubStatistiques.lua)
+  { "stats", "Statistiques", "Interface\\Icons\\INV_Misc_Spyglass_02" },
   { sep = true },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
@@ -105,7 +107,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   craftsum = "Tes métiers, tous les autres, et les maîtres près de toi", masters = "Les rangs de tes métiers et tous les maîtres de ton camp", camp = "Les objets de campement et leur effet", favor = "Les recettes achetées avec la faveur",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
-  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", skull = "La macro qui cible un monstre et lui met un crâne", collection = "Celles qui te manquent, et d'où elles viennent",
+  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares", rares = "Les rares de chaque zone, leur butin, et les coffres", skull = "La macro qui cible un monstre et lui met un crâne", collection = "Celles qui te manquent, et d'où elles viennent", stats = "Ce que le jeu compte pour toi, et celles de ton accueil",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- « Guilde seulement » (la partie « Mon personnage » coupée) : ce menu à la place du précédent. Il donne aussi leur titre
@@ -151,7 +153,7 @@ ns._SUBJECTS = { perso = {
   -- (01/01/2027, « oui tu peux construire tout ce que l'on vient de décider ensemble ») : huit onglets. Le premier porte le
   -- prénom du personnage et s'ouvre sur l'accueil ; le troisième, le nom de sa classe (talents, sorts, quêtes de classe, et
   -- les familiers du chasseur). Donjons et Monde sont réunis dans PvE. Chaque page à un seul endroit, aucune perdue.
-  { "home", "Personnage", "INV_Misc_Book_09", { "home", "#Progression", "reps", "achievements", "heritage", "#Collections", "collection", "books", "#Mes affaires", "bags", "chars" } },
+  { "home", "Personnage", "INV_Misc_Book_09", { "home", "#Progression", "reps", "achievements", "stats", "heritage", "#Collections", "collection", "books", "#Mes affaires", "bags", "chars" } },
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "upgrades", "wish", "enchants", "sets", "#Catalogue", "lookup", "transmog" } },
   { "class", "Classe", "Ability_Marksmanship", { "#Ta classe", "talents", "trainer", "cquests", "#Familiers", "pets" } },
   { "dungeons", "PvE", "INV_Misc_Key_10", { "#Donjons et raids", "instances", "saves", "attune", "reals", "g:speed", "#Monde", "rares", "skull" } },
@@ -273,7 +275,7 @@ end
 -- La page existe (ou la page dont c'est une vue : « learn » → Métiers)
 local function hasPage(key) return (PAGE_FUNCS[key] or (ns._PERSO_VIEWS[key] and PAGE_FUNCS.profs)) and true or false end
 -- Pages d'avant, réunies à d'autres : épingles, dernière page gardée
-ns._OLD_PAGES = { bis = "gear", bislist = "gear", top = "gear", best3 = "upgrades", progress = "home" }
+ns._OLD_PAGES = { bis = "gear", bislist = "gear", top = "gear", best3 = "upgrades", progress = "home", ["ach:stats"] = "stats", ["her:stats"] = "stats" }
 -- Vue d'un menu de titre qui s'ouvre vraiment (sa page existe : module coché ; audit du 19/12/2026)
 local function viewOk(key)
   if hasPage(key) then return true end
@@ -3523,7 +3525,7 @@ ns._HubItemDetail = itemDetail -- (tests)
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or hub.page == "find" or hub.page == "collection" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or hub.page == "find" or hub.page == "collection" or hub.page == "stats" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
   if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
@@ -3864,7 +3866,7 @@ end
 
 -- Nouveautés pas encore ouvertes : un point doré sur leur section ou leur bouton du menu, jusqu'à la première visite
 -- (clé de section, de page, ou de vue « préfixe:vue »). Ajouter ici les clés de chaque version.
-ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true, collection = true }
+ns.NEW_MARKS = { achievements = true, heritage = true, rares = true, skull = true, collection = true, stats = true }
 function HX.marksSeen() ns.db.marksSeen = type(ns.db.marksSeen) == "table" and ns.db.marksSeen or {}; return ns.db.marksSeen end
 function ns.IsNewMark(key) return ns.NEW_MARKS[key] == true and not HX.marksSeen()[key] end
 function HX.seeMark(key) if key and ns.NEW_MARKS[key] then HX.marksSeen()[key] = true end end
@@ -5947,6 +5949,7 @@ function ns:ShowHub(page)
   -- Les anciens noms y mènent ; « Mes 3 meilleures » est devenue la page Améliorations elle-même.
   if page == "bislist" or page == "top" or page == "bis" then hub.planTab = "bis"; page = "gear" end
   if page == "best3" then page = "upgrades" end
+  if type(page) == "string" and (page:find("^ach:stats") or page == "her:stats") then page = "stats" end -- (les deux pages d'avant)
   -- (menu déplié le temps d'une recherche, SearchFor : une autre page s'ouvre, il se replie comme le joueur l'avait mis)
   if hub.foldAfter == true and page and page ~= hub.page then hub.foldAfter = false; ns.db.navCollapsed = true; if HX.placeNav then HX.placeNav() end end
   if page == "confort" then page = "settings:perso" end -- (ancienne page Confort, réunie aux réglages)

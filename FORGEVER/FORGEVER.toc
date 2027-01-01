@@ -196,6 +196,7 @@ HubPlan.lua
 HubMetiersAccueil.lua
 HubAccueil.lua
 HubAccueilVue.lua
+HubStatistiques.lua
 Navigation.lua
 Comparer.lua
 HubSaves.lua

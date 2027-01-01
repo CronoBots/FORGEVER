@@ -48,6 +48,9 @@ local function read(id)
     end
     return total, true
   end
+  -- (une moyenne, « 12,5 » : la virgule n'est pas un séparateur de milliers, suivi de trois chiffres)
+  local a, b = s:match("^(%d+)[%.,](%d%d?)$")
+  if a then return tonumber(a .. "." .. b) or 0, false end
   return tonumber((s:gsub("[^%d]", ""))) or 0, false
 end
 -- (une seule valeur : elle sert dans des calculs)
@@ -59,6 +62,8 @@ function ns.StatText(id)
   if not raw then return nil end
   local n, money = read(id)
   if money then return n > 0 and ns.LifeMoney(n) or nil end
+  -- (des chiffres et des espaces de milliers seulement : réécrit comme partout dans l'addon)
+  if raw:gsub("\226\128\175", ""):gsub("\194\160", ""):gsub("%s", ""):find("^%d+$") then return ns.BigNum(n) end
   return (raw:gsub("^(%d%d%d%d+)(%D?)", function(d, nxt)
     if nxt == "/" or nxt == ":" or nxt == "." or nxt == "," then return d .. nxt end
     return ns.BigNum(d) .. nxt
