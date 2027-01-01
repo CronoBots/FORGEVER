@@ -101,7 +101,7 @@
 - **A real countdown on your cooldowns.** The time left is written large on your spells, potions and trinkets, instead of the dark sweep. The icon turns grey and dark while you wait, then gets its colors back. On for everyone, you can turn it off in Settings › Combat. <!-- option: cdNumbers -->
 - **Your progress to the right of the health bar.** On a quest monster, the picture and the “2/8” now sit on the right, after its level. If you had picked a spot yourself, it stays. <!-- option: questMarks -->
 - **No more stutter at the auction house.** Reading prices no longer freezes the game: the work is done gently, even on a slower computer. And upgrades on sale use far less memory.
-- **Your addons' memory.** Which addon weighs the most? A list shows you, and points out the ones that keep growing. In Settings › General › Help.
+- **Your addons' memory.** Which addon weighs the most? A list shows you, and points out the ones that keep growing. Click an addon to see its modules. In Settings › General › Help.
 - **A lighter save file.** The loot roll details of your dungeons take much less room, and nothing is lost.
 - **FORGEVER knows your faction and your race.** The quest giver, vendor or dungeon it suggests is always on your side, and an item each faction gets from a different quest shows yours.
 - **Many more class quests.** Undead paladin, human hunter, Skyborne, Cat Form, lockpicking, the incubus, the warrior's armor, the mage's robe: every step, with its quest giver.

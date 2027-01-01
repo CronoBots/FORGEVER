@@ -8821,5 +8821,8 @@
 "Le jeu ne donne pas la mémoire des addons.": "El juego no indica la memoria de los addons.",
 "Mesurer de nouveau": "Medir de nuevo",
 "Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Lo que cada addon conserva de verdad, una vez borrados los restos. En amarillo, lo que ha crecido desde tu primera medida: si no para de crecer, es el que hay que mirar.",
-" · %s de restes effacés": " · %s de restos borrados"
+" · %s de restes effacés": " · %s de restos borrados",
+"L'addon lui-même": "El propio addon",
+"Clic : replier ses modules": "Clic: ocultar sus módulos",
+"Clic : voir ses modules": "Clic: ver sus módulos"
 }

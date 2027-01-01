@@ -133,7 +133,7 @@ end
 local function got(fn, ...) if type(fn) ~= "function" then return nil end local ok, a, b = pcall(fn, ...); if ok then return a, b end end
 -- Le jeu compte aussi ce que les addons ont jeté et qu'il n'a pas encore effacé (02/01/2027 : 129 Mo affichés pour
 -- FORGEVER, qui en garde une quarantaine) : ces restes sont effacés d'abord, sinon les chiffres ne veulent rien dire.
--- { { name, kb, grew, parts = { { name, kb }, … } }, … } du plus lourd au plus léger, total ; nil : le jeu ne le dit pas.
+-- { { name, kb, grew, parts = { { name, kb, grew, main }, … } }, … } du plus lourd au plus léger, total ; nil : le jeu ne le dit pas.
 -- Les morceaux d'un même addon (« Group » de leur fiche, comme dans la liste du jeu) font une seule ligne.
 function ns.AddonMemory()
   local A = C_AddOns
@@ -155,7 +155,7 @@ function ns.AddonMemory()
       if not g then g = { key = group, name = group, kb = 0, grew = 0, parts = {} }; by[group] = g; out[#out + 1] = g end
       if first[name] == nil then first[name] = kb end
       g.kb, g.grew, total = g.kb + kb, g.grew + kb - first[name], total + kb
-      g.parts[#g.parts + 1] = { name = title, kb = kb }
+      g.parts[#g.parts + 1] = { name = title, kb = kb, grew = kb - first[name], main = name == group }
       if name == group then g.name = title end
     end
   end
@@ -171,23 +171,46 @@ local function size(kb)
   if kb >= 1000 then return string.format(ns.FrEn("%.1f Mo", "%.1f MB"), kb / 1024) end
   return string.format(ns.FrEn("%d Ko", "%d KB"), math.max(1, math.floor(kb + 0.5)))
 end
-local MW, MROW, MSEE = 520, 28, 12
+local MW, MROW, MSEE, MMIN = 520, 28, 17, 6
 local mem -- la fenêtre
+-- Un clic sur un addon en plusieurs morceaux les montre sous lui (02/01/2027, « développer pour voir quel module ») ; un
+-- deuxième les replie. Le nom de l'addon n'est pas répété devant chaque module, et son morceau principal le dit.
+local opened = {} -- { [groupe] = vrai }
+local function partName(g, p)
+  if p.main then return ns.FrEn("L'addon lui-même", "The addon itself") end
+  local cut = p.name:sub(1, #g.name) == g.name and p.name:sub(#g.name + 1):match("^%s*[:%-_|]%s*(.+)$")
+  return cut or p.name
+end
+local function memoryLines()
+  local out = {}
+  for _, g in ipairs(mem.list or {}) do
+    out[#out + 1] = g
+    if opened[g.key] and #g.parts > 1 then
+      for _, p in ipairs(g.parts) do out[#out + 1] = { part = true, name = partName(g, p), kb = p.kb, grew = p.grew, parts = {} } end
+    end
+  end
+  return out
+end
 local function drawMemory()
   local f, E = mem, ns.HubEnv
-  local list = f.list or {}
+  local list = memoryLines()
+  f:SetHeight(116 + MROW * math.max(MMIN, math.min(#list, MSEE)) + 44)
   f.off = math.max(0, math.min(f.off, #list - MSEE))
   local s, top = E.skin(), list[1] and list[1].kb or 1
   for i, b in ipairs(f.rows) do
     local g = list[i + f.off]
     b.g = g or false
     if g then
+      local many = #g.parts > 1
+      b.fold:SetShown(many)
+      if many then b.fold:SetTexture(opened[g.key] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up") end
+      b.name:SetPoint("LEFT", many and 26 or g.part and 40 or 8, 0)
       b.name:SetText(g.name .. (#g.parts > 1 and "  |cff8a8a8a" .. string.format(ns.FrEn("%d modules", "%d modules"), #g.parts) .. "|r" or ""))
       b.size:SetText(size(g.kb))
       -- (moins de 100 Ko de plus : rien à dire ; le jeu fait le ménage de temps en temps, le chiffre peut donc baisser)
       b.grew:SetText(g.grew >= 100 and "+" .. size(g.grew) or ""); b.grew:SetTextColor(1, g.grew >= 2048 and 0.6 or 0.82, g.grew >= 2048 and 0.25 or 0.4)
-      b.bar:SetWidth(math.max(2, (MW - 28) * g.kb / math.max(top, 1))); b.bar:SetVertexColor(E.rgb(E.accent())); b.bar:SetAlpha(0.22)
-      b.name:SetTextColor(E.rgb(s.text)); b.size:SetTextColor(E.rgb(s.text))
+      b.bar:SetWidth(math.max(2, (MW - 28) * g.kb / math.max(top, 1))); b.bar:SetVertexColor(E.rgb(E.accent())); b.bar:SetAlpha(g.part and 0.1 or 0.22)
+      b.name:SetTextColor(E.rgb(g.part and s.muted or s.text)); b.size:SetTextColor(E.rgb(s.text))
       b:Show()
     else b:Hide() end
   end
@@ -208,9 +231,15 @@ end
 local function buildMemory()
   local E = ns.HubEnv
   local f = CreateFrame("Frame", "FORGEVERMemoire", UIParent)
-  f:SetSize(MW, 116 + MROW * MSEE + 44); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true)
+  f:SetSize(MW, 116 + MROW * MSEE + 44); f:SetPoint("TOP", 0, -70); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:SetScript("OnDragStart", f.StartMoving)
+  -- (tenue par le haut : en dépliant, elle s'allonge vers le bas et la ligne cliquée ne bouge pas)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local x, y = self:GetLeft(), self:GetTop()
+    if ns.isNum(x) and ns.isNum(y) then self:ClearAllPoints(); self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y) end
+  end)
   f.off, f.list, f.rows = 0, false, {}
   E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
   f.title = E.text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 14, -12); f.title:SetText(ns.FrEn("Mémoire de tes addons", "Your addons' memory"))
@@ -224,6 +253,7 @@ local function buildMemory()
     b:SetSize(MW - 28, MROW - 2); b:SetPoint("TOPLEFT", 14, -104 - (i - 1) * MROW)
     b.g = false
     b.bar = b:CreateTexture(nil, "BORDER"); b.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); b.bar:SetPoint("LEFT"); b.bar:SetHeight(MROW - 4)
+    b.fold = b:CreateTexture(nil, "ARTWORK"); b.fold:SetSize(14, 14); b.fold:SetPoint("LEFT", 7, 0); b.fold:Hide()
     b.size = E.text(b, "GameFontHighlight", 12, "medium"); b.size:SetPoint("RIGHT", -8, 0); b.size:SetWidth(76); b.size:SetJustifyH("RIGHT")
     b.grew = E.text(b, "GameFontHighlightSmall", 11); b.grew:SetPoint("RIGHT", b.size, "LEFT", -6, 0); b.grew:SetWidth(76); b.grew:SetJustifyH("RIGHT")
     b.name = E.text(b, "GameFontHighlight", 12); b.name:SetPoint("LEFT", 8, 0); b.name:SetPoint("RIGHT", b.grew, "LEFT", -6, 0); b.name:SetJustifyH("LEFT")
@@ -233,10 +263,19 @@ local function buildMemory()
       if not (g and GameTooltip) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddDoubleLine(g.name, size(g.kb), 1, 0.82, 0, 1, 1, 1)
-      if #g.parts > 1 then for k, p in ipairs(g.parts) do if k <= 20 then GameTooltip:AddDoubleLine(p.name, size(p.kb), 0.8, 0.8, 0.8, 1, 1, 1) end end end
+      if #g.parts > 1 then
+        GameTooltip:AddLine(opened[g.key] and ns.FrEn("Clic : replier ses modules", "Click: hide its modules") or ns.FrEn("Clic : voir ses modules", "Click: show its modules"), 0.6, 0.6, 0.6)
+      end
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    b:SetScript("OnClick", function(self)
+      local g = self.g
+      if not (g and #g.parts > 1) then return end
+      opened[g.key] = not opened[g.key] or nil
+      if GameTooltip then GameTooltip:Hide() end
+      drawMemory()
+    end)
     f.rows[i] = b
   end
   f.again = E.makeButton(f, ns.FrEn("Mesurer de nouveau", "Measure again"), 170, 26, function() measure() end, "primary"); f.again:SetPoint("BOTTOMLEFT", 14, 12)

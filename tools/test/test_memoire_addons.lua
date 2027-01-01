@@ -35,6 +35,23 @@ check("du plus lourd au plus léger, modules réunis, couleurs et images retiré
 check("le total, sans les addons éteints ou vides", clean(w.total:GetText()) == "68.6 Mo en tout, pour 4 addons", w.total:GetText())
 check("les restes sont effacés avant de mesurer", cleaned == 1, cleaned)
 check("première mesure : aucune hausse affichée", (w.rows[1].grew:GetText() or "") == "")
+-- Déplier un addon : ses modules sous lui, du plus lourd au plus léger, sans répéter son nom ; puis replier
+local tall = 0; w.SetHeight = function(_, n) tall = n end; ns:ShowMemory()
+local h = tall
+local click = function(i) w.rows[i]:GetScript("OnClick")(w.rows[i]) end
+check("un signe devant l'addon à modules, pas devant les autres", w.rows[2].fold:IsShown() and not w.rows[1].fold:IsShown())
+click(2)
+check("déplié", names() == "Gros=50.0 Mo | FORGEVER  2 modules=18.0 Mo | L'addon lui-même=17.6 Mo | PvP=480 Ko | Absent  2 modules=500 Ko | Petit=42 Ko", names())
+check("rien de mesuré de plus en dépliant", counted == 2, counted)
+click(3); click(1); check("un module ou un addon d'un seul morceau : le clic ne fait rien", names():find("PvP=480 Ko", 1, true) ~= nil and w.rows[3].fold:IsShown() == false)
+click(5); check("deux addons dépliés, le nom brut quand le titre manque", names():find("Morceau A=300 Ko | Morceau_B=200 Ko", 1, true) ~= nil, names())
+check("la fenêtre s'allonge", tall > h, tall)
+L[3][4] = 480 + 300; ns:ShowMemory()
+check("encore déplié après une nouvelle mesure, avec ce que le module a pris", clean(w.rows[4].name:GetText()) == "PvP" and clean(w.rows[4].grew:GetText()) == "+300 Ko", w.rows[4].grew:GetText())
+L[3][4] = 480; ns:ShowMemory(); click(5); click(2)
+check("replié", names() == "Gros=50.0 Mo | FORGEVER  2 modules=18.0 Mo | Absent  2 modules=500 Ko | Petit=42 Ko", names())
+check("et la fenêtre reprend sa taille", tall == h)
+counted, cleaned = 1, 1
 -- Un addon qui grossit
 L[4][4] = 51200 + 3072; L[1][4] = 90; w.off = 0
 ns:ShowMemory()
@@ -52,9 +69,9 @@ check("la dernière liste reste", names():find("Gros", 1, true) ~= nil); COMBAT 
 -- Beaucoup d'addons, et la molette
 for i = 1, 60 do L[#L + 1] = { "A" .. i, "Addon " .. i, nil, 100 + i, true } end
 ns:ShowMemory()
-check("douze lignes, le reste à la molette", #w.rows == 12 and clean(w.more:GetText()) == "1–12 / 64", w.more:GetText())
+check("dix-sept lignes, le reste à la molette", #w.rows == 17 and clean(w.more:GetText()) == "1–17 / 64", w.more:GetText())
 for _ = 1, 40 do w:GetScript("OnMouseWheel")(w, -1) end
-check("jusqu'au dernier, pas au-delà", clean(w.more:GetText()) == "53–64 / 64" and clean(w.rows[12].name:GetText()) == "Petit", w.more:GetText())
+check("jusqu'au dernier, pas au-delà", clean(w.more:GetText()) == "48–64 / 64" and clean(w.rows[17].name:GetText()) == "Petit", w.more:GetText())
 for _ = 1, 40 do w:GetScript("OnMouseWheel")(w, 1) end
 check("et retour en haut", w.off == 0)
 -- Un client qui ne répond pas

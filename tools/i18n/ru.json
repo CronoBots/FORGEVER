@@ -8389,5 +8389,8 @@
 "Le jeu ne donne pas la mémoire des addons.": "Игра не сообщает память аддонов.",
 "Mesurer de nouveau": "Измерить снова",
 "Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Сколько каждый аддон занимает на самом деле после очистки остатков. Жёлтым — сколько он прибавил с первого измерения: если он растёт без остановки, обратите внимание на него.",
-" · %s de restes effacés": " · очищено остатков: %s"
+" · %s de restes effacés": " · очищено остатков: %s",
+"L'addon lui-même": "Сам аддон",
+"Clic : replier ses modules": "Щелчок: скрыть модули",
+"Clic : voir ses modules": "Щелчок: показать модули"
 }

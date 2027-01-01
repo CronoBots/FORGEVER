@@ -8751,5 +8751,8 @@
 "Le jeu ne donne pas la mémoire des addons.": "Das Spiel gibt den Addon-Speicher nicht an.",
 "Mesurer de nouveau": "Erneut messen",
 "Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Was jedes Addon wirklich behält, sobald die Reste gelöscht sind. In Gelb, was es seit deiner ersten Messung dazugenommen hat: Wächst es ständig, solltest du es dir ansehen.",
-" · %s de restes effacés": " · %s Reste gelöscht"
+" · %s de restes effacés": " · %s Reste gelöscht",
+"L'addon lui-même": "Das Addon selbst",
+"Clic : replier ses modules": "Klick: Module einklappen",
+"Clic : voir ses modules": "Klick: Module anzeigen"
 }
