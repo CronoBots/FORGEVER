@@ -154,8 +154,16 @@ ns.GoTo = function(m, x, y, l) went = l; return true end
 W.rows[1]:GetScript("OnClick")(W.rows[1])
 check("clic sur une étape : la flèche y va", went ~= nil, went)
 W.rows[1]:GetScript("OnEnter")(W.rows[1])
-W.win().stop:GetScript("OnClick")(W.win().stop)
-check("« Ne plus suivre » : retiré, page fermée", not G.has("ench", 5) and not W.win():IsShown())
+do -- (comme une vraie quête : ne plus suivre la garde, abandonner la retire)
+  local w = W.win()
+  w.stop:GetScript("OnClick")(w.stop)
+  check("« Ne plus suivre » : gardé dans le journal, page ouverte, le bouton propose « Suivre »", not G.has("ench", 5) and G.get("ench", 5) == g and w:IsShown() and w.stop:GetText() == "Suivre", w.stop:GetText())
+  w.stop:GetScript("OnClick")(w.stop); check("« Suivre » : il revient", G.has("ench", 5) and w.stop:GetText() == "Ne plus suivre")
+  w.drop:GetScript("OnClick")(w.drop); check("« Abandonner » demande d'abord", G.has("ench", 5) and w.drop:GetText() == "Sûr ?", w.drop:GetText())
+  RunTimers(); check("sans réponse : la question s'efface", w.drop:GetText() == "Abandonner")
+  w.drop:GetScript("OnClick")(w.drop); w.drop:GetScript("OnClick")(w.drop)
+  check("deuxième clic : abandonné, page fermée", not G.get("ench", 5) and not w:IsShown())
+end
 -- Une ligne « où » sous l'étape en cours, à l'écran
 G.add("ench", 5); g = goal("ench", 5)
 ns._GoalsScreen.redraw()

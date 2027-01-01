@@ -335,6 +335,7 @@ if ns.Goals then
     if not m then o.steps[1] = { text = ns.FrEn("Pas pour ta classe", "Not for your class") } return o end
     local st = ns:ClassMilestone(m, { ns.RaceBit(r) or 1 })
     if st.finished then o.done = true; o.steps[1] = { text = ns.FrEn("Suite terminée", "Chain complete"), done = true } return o end
+    o.reward = { text = txt(m[1]) }
     local function at(map, x, y, label) return map and x and x > 0 and { map = map, x = x, y = y, label = label } or nil end
     local function one(i)
       local name = title(i.id, i.name)

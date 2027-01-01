@@ -86,6 +86,7 @@ local function legacyPoints(id)
   local v = call(C.GetTraitCurrencyForAchievement, cur, id)
   return ns.isNum(v) and v > 0 and v or nil
 end
+ns._LegacyPoints = legacyPoints
 -- Un haut fait : les points d'héritage valent pour tout le compte (audit du 19/12/2026) : obtenu sur un autre personnage
 -- = obtenu, avec une mention
 local function info(cat, i)

@@ -12,15 +12,17 @@ local _, ns = ...
 --     connu n'a pas de repère ;
 --   · l'étape en cours est la première qui reste à faire ; l'objectif est atteint quand la pièce est à toi ;
 --   · mettre une pièce dans ta liste de souhaits la suit (réglage) ; l'en retirer ne la suit plus.
+--   · comme une quête, un objectif peut rester dans le journal sans être suivi (off = true, 01/01/2027) : rien à l'écran, ni
+--     flèche ni points sur la carte, mais il avance et se remet d'un clic. « Abandonner » le retire pour de bon.
 -- Les autres sortes (enchantements, métiers, réputations) s'ajoutent par G.kinds, sans toucher au bloc.
 
-local G = { kinds = {}, MAX = 12 }
+local G = { kinds = {}, MAX = 12, TOTAL = 30 } -- (suivis à l'écran ; gardés en tout, journal compris)
 ns.Goals = G
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goals", label = "Tes objectifs suivis comme des quêtes", desc = "Sous les quêtes du jeu : les pièces que tu veux obtenir, avec leurs étapes. Un clic sur un objectif lance la flèche et le chemin.", def = true },
   { key = "goalsWish", parent = "goals", label = "Suivre ce que j'ajoute à ma liste de souhaits", desc = "Une pièce ajoutée à ta liste de souhaits devient un objectif à l'écran.", def = true },
-  { key = "goalsLog", parent = "goals", label = "Tes objectifs dans le journal des quêtes", desc = "Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics.", def = true },
+  { key = "goalsLog", parent = "goals", label = "Tes objectifs dans le journal des quêtes", desc = "Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non.", def = true },
   { key = "goalsSound", parent = "goals", label = "Son quand un objectif est atteint", desc = "Le son d'une quête terminée, quand la pièce est à toi.", def = true },
 })
 
@@ -57,7 +59,12 @@ function G._lead() return guided end
 local function find(kind, id)
   for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
 end
-function G.has(kind, id) return find(kind, id) ~= nil end
+function G.get(kind, id) return (find(kind, id)) end -- (gardé, suivi ou non)
+-- Gardé dans le journal sans être suivi. Journal coupé (réglage) : il n'y aurait plus d'endroit pour le reprendre, il
+-- revient donc à l'écran.
+function G.keeps() return ns:ConfortOn("goalsLog") and true or false end
+function G.isOff(g) return g.off == true and G.keeps() end
+function G.has(kind, id) local g = find(kind, id); return g ~= nil and not G.isOff(g) end -- (suivi)
 
 local subs = {}
 function G.onChange(f) subs[#subs + 1] = f end
@@ -389,31 +396,61 @@ function G.again(g) cache[g] = nil return G.steps(g) end
 G.mirror = {}
 function G.room()
   local n = 0
-  for _, g in ipairs(store()) do if not G.mirror[g.kind] and G.visible(g) then n = n + 1 end end
+  for _, g in ipairs(store()) do if not G.mirror[g.kind] and G.visible(g) and not G.isOff(g) then n = n + 1 end end
   return G.MAX - n
 end
 -- Rend true, ou false et la raison (« full », « have », « owned »)
 function G.add(kind, id)
   if not (G.kinds[kind] and id) then return false end
-  if find(kind, id) then return false, "have" end
+  local had = find(kind, id)
+  if had then if G.isOff(had) then return G.track(had, true) end return false, "have" end
   if kind == "item" and owned(id) then return false, "owned" end
   if kind ~= "item" then -- (déjà fait : rien à suivre)
     local ok, o = pcall(G.kinds[kind], { kind = kind, id = id })
     if ok and type(o) == "table" and o.done then return false, "owned" end
   end
   local l = store()
-  if G.room() <= 0 then return false, "full" end
+  if G.room() <= 0 or #l >= G.TOTAL then return false, "full" end
   l[#l + 1] = { kind = kind, id = id, t = time and time() or 0 }
   changed()
   return true
 end
+local function release(g) if guided and guided.g == g then if G.guided() == g then ns.DropPin() end guided = nil end end
 function G.remove(kind, id)
   local g, i = find(kind, id)
   if not i then return false end
-  if guided and guided.g == g then if G.guided() == g then ns.DropPin() end guided = nil end
+  release(g)
   table.remove(store(), i)
   changed()
   return true
+end
+-- Suivre ou non un objectif gardé, comme la case d'une quête dans le journal. Rend true s'il est suivi ; false et « full »
+-- (plus de place à l'écran), « kept » (il reste dans le journal) ou « gone » (journal coupé : retiré).
+function G.track(g, on)
+  if on then
+    if not G.isOff(g) then return true end
+    if not G.mirror[g.kind] and not g.done and G.room() <= 0 then return false, "full" end
+    g.off = nil
+    changed()
+    return true
+  end
+  if not G.keeps() then G.drop(g) return false, "gone" end
+  release(g)
+  g.off = true
+  changed()
+  return false, "kept"
+end
+-- L'abandonner (ou le ranger quand il est atteint)
+function G.drop(g) if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end end
+-- Le même, après un clic : ce qui vient de se passer est dit
+function G.trackSay(g, on)
+  local name = tostring(G.steps(g).title or "")
+  local ok, why = G.track(g, on)
+  if why == "full" then ns.Notice(G.fullText(), true)
+  elseif on then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
+  elseif why == "kept" then ns.Notice(string.format(L("%s : plus à l'écran. Il reste dans ton journal de quêtes.", "%s: off your screen. It stays in your quest log."), name), true)
+  else ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true) end
+  return ok, why
 end
 -- Ce que dit l'écran après un clic (jamais sans clic : rien n'est écrit tout seul)
 function G.follow(kind, id, quiet)
@@ -423,7 +460,7 @@ function G.follow(kind, id, quiet)
   if kind == "item" then name = itemName(id)
   elseif G.kinds[kind] then local o = G.steps({ kind = kind, id = id }); name = o.name or o.title or "" end
   if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
-  elseif why == "full" then ns.Notice(string.format(L("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), G.MAX), true)
+  elseif why == "full" then ns.Notice(G.fullText(), true)
   elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name), true) end
   return ok, why
 end
@@ -454,6 +491,7 @@ function G.go(g, quiet, auto, step)
   if not auto then cache[g] = nil; if G.forgetWhere then G.forgetWhere() end end -- (le lieu le plus proche d'où tu es maintenant)
   local o = G.steps(g)
   if step then o = { title = o.title, at = step.at } end
+  if not auto and o.at then G.track(g, true) end -- (y aller, c'est le suivre ; écran plein : la flèche part quand même)
   if not o.at then
     if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end
     return false
@@ -489,7 +527,7 @@ function G.toggle(kind, id)
   end
   local g = find(kind, id)
   local name = G.steps(g).title or ""
-  if G.unfollow then G.unfollow(g) else G.remove(kind, id) end
+  G.drop(g)
   ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true)
   return false
 end
@@ -677,5 +715,6 @@ function G.wish(id, key)
 end
 -- Ce que l'écran dit quand la liste est pleine (après un clic seulement)
 function G.fullText()
-  return string.format(L("Tu suis déjà %d objectifs : retires-en un pour la voir à l'écran.", "You already track %d goals: remove one to see it on screen."), G.MAX)
+  if G.room() > 0 then return string.format(L("Ton journal garde déjà %d objectifs : abandonnes-en un d'abord.", "Your log already holds %d goals: abandon one first."), G.TOTAL) end
+  return string.format(L("Tu suis déjà %d objectifs : cesse d'en suivre un pour voir celui-ci à l'écran.", "You already track %d goals: stop tracking one to see this one on screen."), G.MAX)
 end

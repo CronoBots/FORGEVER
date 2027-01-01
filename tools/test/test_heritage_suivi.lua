@@ -129,6 +129,15 @@ local g
 for _, x in ipairs(G.list()) do if x.kind == "her" then g = x end end
 check("à l'écran : le nom, l'avancement, les étapes", G.steps(g).title == "Exploration de Mulgore · 1/3" and #G.steps(g).steps == 2 and G.steps(g).at.label == "Camp Narache")
 check("bloc affiché", ns._GoalsScreen.shown() == 1)
+do -- (sa page dans le journal : l'explication du jeu et les points à gagner)
+  local trait, const = C_Traits, Constants
+  C_Traits = { GetTraitCurrencyForAchievement = function() return 5 end }
+  Constants = { LegacyConsts = { LEGACY_POINTS_TRAIT_CURRENCY_ID = 4225 } }
+  A[736][2] = "Explorer Mulgore et révéler ses zones."
+  local o = G.again(g)
+  check("sa page : l'explication et les points d'héritage", o.story == A[736][2] and o.reward[1] and o.reward[1].text:find("^5 points d'héritage") ~= nil, tostring(o.story) .. " · " .. tostring(o.reward[1] and o.reward[1].text))
+  C_Traits, Constants = trait, const
+end
 -- Lieu découvert : l'étape avance
 A[736][5][2][3] = true; FireEvent("CRITERIA_EARNED", 736, "Camp Narache"); RunTimers()
 check("lieu découvert : l'étape suivante", G.steps(g).title == "Exploration de Mulgore · 2/3" and G.steps(g).at.label == "Rocher Rouge", G.steps(g).title)

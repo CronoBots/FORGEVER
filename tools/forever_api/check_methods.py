@@ -5,8 +5,9 @@ par l'addon, ou dans la liste ci-dessous (méthodes du jeu absentes du relevé m
 import re, glob, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Méthodes du jeu (cadres, infobulles, boutons d'objet de Blizzard) et de Lua (chaînes) absentes du relevé
+# (menu du clic droit d'une quête, QuestMapFrame.lua et Blizzard_Menu de Forever, lus le 01/01/2027 : CreateButton, CreateTitle)
 # (caméra et personnage d'une scène : OrbitCameraMixin.lua et ModelSceneActorMixin.lua de Forever, lus le 23/12/2026)
-KNOWN = set("""AddDoubleLine AddLine CheckUpdateTooltip ClearLines CreateFromBagAndSlot CreateRadio EnumerateActive EnumerateValidItems GenerateMenu GetBagID
+KNOWN = set("""AddDoubleLine AddLine CheckUpdateTooltip ClearLines CreateButton CreateTitle CreateFromBagAndSlot CreateRadio EnumerateActive EnumerateValidItems GenerateMenu GetBagID
 GetBankTabID GetCanvasScale GetContainerSlotID GetNumMessages GetOwner GetPlayerActor GetRGB GetTooltipData GetXY
 IsOwned NumLines SetBackdrop SetBackdropBorderColor SetBackdropColor SetHasItem
 SetHyperlink SetItemButtonTexture SetMatchesSearch SetOwner SetPortraitToAsset SetPortraitToUnit SetReadable SetSpellByID

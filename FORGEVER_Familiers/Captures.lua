@@ -151,6 +151,9 @@ if G then
     if not b then return { title = L("Bête inconnue", "Unknown beast"), steps = {} } end
     local r = ns.PetCapture(b)
     return { name = nameOf(b), title = string.format(L("Apprivoiser %s", "Tame %s"), nameOf(b)), icon = "Interface\\Icons\\" .. b.f[2], steps = r.steps, done = r.done, page = "pets",
+      reward = { text = nameOf(b), icon = "Interface\\Icons\\" .. b.f[2] },
+      story = b.call and L("Cette bête ne vient pas toute seule : suis les étapes qui la font apparaître, puis apprivoise-la.", "This beast does not come by itself: follow the steps that make it appear, then tame it.")
+        or L("Cette bête t'intéresse. Rejoins l'endroit où elle apparaît, puis apprivoise-la.", "You want this beast. Go to the place where it appears, then tame it."),
       open = function() if ns._PetShowCaptures then ns._PetShowCaptures(b.id) else ns:ShowHub("pets") end end }
   end
   G.shown.pet = function() return ns:IsHunter() and ns:ConfortOn("goalsPets") end
@@ -166,7 +169,11 @@ if G then
         if ns.PetFollows()[id] then ns.PetFollow(id, false) end
       end
     end
-    goals(function(g) c.petGoals[g.id] = true end)
+    -- (gardée dans le journal sans être suivie : plus de traque non plus ; suivie de nouveau : elle reprend)
+    goals(function(g)
+      c.petGoals[g.id] = true
+      if not g.done and (ns.PetFollows()[g.id] == true) == G.isOff(g) then ns.PetFollow(g.id, not G.isOff(g)) end
+    end)
   end)
 end
 -- Le bouton de la fiche : suivre la capture, ou ne plus la suivre

@@ -740,6 +740,10 @@ if ns.Goals then
     o.steps[#o.steps + 1] = { text = string.format(ns.FrEn("Trouve et tue %s", "Find and kill %s"), r.name), at = at,
       where = at and ns.UiMapName(at.map) .. (back and " · " .. back or fresh and ns.FrEn(" · vu il y a peu", " · seen recently") or n > 1 and " · " .. ns.N(n, ns.FrEn("endroit possible", "possible spot"), ns.FrEn("endroits possibles", "possible spots")) or "") or back or nil,
       tip = ns.RareLevelText(r) .. (r.elite and "\n" .. ns.FrEn("C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.", "It is an elite: bring friends if you are not sure.") or "") }
+    local loot = ns.RareLoot(r)
+    table.sort(loot, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.id < b.id end)
+    o.reward = {}
+    for i = 1, math.min(3, #loot) do o.reward[i] = { item = loot[i].id, sub = loot[i].pct > 0 and loot[i].pct .. ns.FrEn(" % de chance", "% chance") or nil } end
     o.story = ns.FrEn("Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.", "Go around the places where it can appear: the arrow moves to the next one when it is not there.")
     return o
   end

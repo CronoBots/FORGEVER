@@ -155,7 +155,9 @@ local function tip(self)
   end
   if g.done then
     GameTooltip:AddLine(L("Objectif atteint", "Goal reached"), 0.3, 1, 0.4)
-    GameTooltip:AddLine(L("Clic : le ranger", "Click: put it away"), 0.6, 0.6, 0.6)
+  end
+  if self.hints then self.hints(g) -- (le journal des quêtes a ses propres clics)
+  elseif g.done then GameTooltip:AddLine(L("Clic : le ranger", "Click: put it away"), 0.6, 0.6, 0.6)
   else
     local s = ns:IsAHOpen() and G.toBuy(g)
     if s then GameTooltip:AddLine(string.format(L("Clic : chercher « %s » dans l'hôtel des ventes", "Click: search for “%s” in the auction house"), (G.itemName(s.item))), 0.6, 0.6, 0.6, true)
@@ -167,11 +169,7 @@ local function tip(self)
 end
 local redraw
 local function plainTitle(g) return tostring(G.steps(g).title or "") end
-local function stop(g)
-  local name, done = G.steps(g).title or "", g.done
-  if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
-  if not done then ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true) end
-end
+local function stop(g) if g.done then G.drop(g) else G.trackSay(g, false) end end
 local function click(self, button)
   local g = self.goal
   if not g then return end
@@ -188,6 +186,7 @@ local function block(i, pool, parent)
   if b then return b end
   b = { lines = {} }
   b.btn = CreateFrame("Button", nil, parent or win)
+  b.btn.hints = false
   if b.btn.RegisterForClicks then b.btn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
   b.btn:SetScript("OnClick", click)
   b.btn:SetScript("OnEnter", function(self) self.over = true; if self.paint then self.paint() end; tip(self) end)
@@ -218,9 +217,10 @@ local function block(i, pool, parent)
     if not g then return end
     self.over = true; b.btn.over = true; b.btn.paint()
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText(g.done and L("Ranger", "Put away") or L("Ne plus suivre", "Stop tracking"), 1, 0.82, 0)
+    GameTooltip:SetText(g.done and L("Retirer", "Remove") or L("Ne plus suivre", "Stop tracking"), 1, 0.82, 0)
     GameTooltip:AddLine(plainTitle(g), 1, 1, 1, true)
-    if g.kind == "prof" and not g.done then GameTooltip:AddLine(L("Ton plan de métier s'arrête aussi.", "Your profession plan stops too."), 0.6, 0.6, 0.6, true) end
+    if G.keeps() and not g.done then GameTooltip:AddLine(L("Il reste dans ton journal de quêtes.", "It stays in your quest log."), 0.6, 0.6, 0.6, true)
+    elseif g.kind == "prof" and not g.done then GameTooltip:AddLine(L("Ton plan de métier s'arrête aussi.", "Your profession plan stops too."), 0.6, 0.6, 0.6, true) end
     GameTooltip:Show()
   end)
   b.x:SetScript("OnLeave", function(self) self.over = false; b.btn.over = false; if b.btn.paint then b.btn.paint() end; GameTooltip:Hide() end)
@@ -359,7 +359,7 @@ end
 
 function redraw()
   local list = {}
-  for _, g in ipairs(G.on() and G.list() or {}) do if G.visible(g) then list[#list + 1] = g end end
+  for _, g in ipairs(G.on() and G.list() or {}) do if G.visible(g) and not G.isOff(g) then list[#list + 1] = g end end
   if #list == 0 then
     if win then win:Hide() end
     shownGoals = 0
@@ -405,7 +405,7 @@ local function safe()
 end
 G.onChange(safe)
 ns.ConfortEvent("goals", "PLAYER_ENTERING_WORLD", safe)
-ns.ConfortWhen({ "goals", "goalsWhere" }, safe)
+ns.ConfortWhen({ "goals", "goalsWhere", "goalsLog" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,

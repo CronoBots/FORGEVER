@@ -5570,6 +5570,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Une recherche par composant de tes recettes (sans prix marchand), au rythme autorisé par le jeu"] = "One search per reagent in your recipes (without a vendor price), at the pace the game allows",
   ["Une requête alarmante"] = "An Alarming Request",
   ["Une rubrique « FORGEVER » sous tes quêtes, dans le journal, avec les mêmes étapes et les mêmes clics."] = "A “FORGEVER” section under your quests, in the quest log, with the same steps and the same clicks.",
+  ["Une rubrique « FORGEVER » sous tes quêtes. Un clic ouvre la page de l'objectif : explication, étapes, récompense. Une case le suit à l'écran ou non."] = "A “FORGEVER” section under your quests. One click opens the goal's page: story, steps, reward. A box tracks it on screen or not.",
   ["Une seule case par objet, avec le nombre total : tes piles de flèches tiennent en une case."] = "One slot per item, with the total count: your stacks of arrows fit in one slot.",
   ["Une seule fenêtre pour tous tes sacs, rangée par usage : pierre de foyer, équipement, munitions, métiers, marques d'honneur, inutile… Le prix de revente s'affiche sur l'inutile, l'artisanat et les objets liés quand équipés."] = "One window for all your bags, sorted by use: hearthstone, equipment, ammo, professions, marks of honor, useless… The sell price shows on useless, crafting and bind-on-equip items.",
   ["Une seule fois : la quête de l'étiquette d'expédition"] = "Once only: the shipping label quest",

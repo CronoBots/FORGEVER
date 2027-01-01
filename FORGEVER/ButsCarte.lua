@@ -59,7 +59,7 @@ end
 function G.mapSpots(map)
   local out, lead = {}, G.guided()
   for _, g in ipairs(G.list()) do
-    if not g.done then
+    if not g.done and (not G.isOff(g) or g == G.reading) then -- (sa page ouverte dans le journal : ses endroits aussi)
       local o = G.steps(g)
       local cur = o.now and o.steps[o.now]
       for _, s in ipairs(G.allSteps and G.allSteps(o) or o.steps) do
@@ -108,6 +108,7 @@ local function refresh()
   dots:Draw()
 end
 G.onChange(refresh)
+G.mapRefresh = refresh
 ns.ConfortWhen({ "goals", "goalsMap" }, refresh)
 local start = CreateFrame("Frame")
 start:RegisterEvent("PLAYER_LOGIN")

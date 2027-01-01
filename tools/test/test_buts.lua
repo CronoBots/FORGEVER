@@ -240,7 +240,7 @@ local many = { 647, 744, 19308, 19083, 2870, 20041, 272452, 720, 776, 870, 28045
 for _, id in ipairs(many) do G.add("item", id) end
 check("douze objectifs au plus", #G.list() == 12 and select(2, G.add("item", 1992)) == "full")
 G.follow("item", 1992)
-check("un de trop : c'est dit", lastNote():find("retires-en un", 1, true) ~= nil, lastNote())
+check("un de trop : c'est dit", lastNote():find("cesse d'en suivre un", 1, true) ~= nil, lastNote())
 TB.bottom = 300 -- (peu de place sous la liste du jeu)
 S.redraw()
 check("pas la place pour tous : le reste est compté", S.shown() < 12 and S.shown() >= 1 and S.more():IsShown() and S.more():GetText():find("autres? objectifs?") ~= nil, S.shown() .. " · " .. S.more():GetText())
@@ -252,7 +252,7 @@ SHIFT = true
 local first = S.blocks[1].btn.goal
 S.click(S.blocks[1].btn, "LeftButton")
 SHIFT = false
-check("Maj + clic : plus suivi, et c'est dit", not G.has(first.kind, first.id) and #G.list() == 11 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+check("Maj + clic : plus suivi, gardé dans le journal, et c'est dit", not G.has(first.kind, first.id) and G.get(first.kind, first.id) == first and #G.list() == 12 and lastNote():find("plus à l'écran", 1, true) ~= nil, lastNote())
 -- La petite croix, à droite du nom (01/01/2027, « on doit pouvoir ne plus suivre »)
 do
   local b = S.blocks[1]
@@ -262,9 +262,13 @@ do
   b.btn:GetScript("OnEnter")(b.btn); check("souris sur l'objectif : elle se voit bien", b.x.icon:GetAlpha() > 0.8); b.btn:GetScript("OnLeave")(b.btn)
   b.x:GetScript("OnEnter")(b.x); check("souris dessus : pleine", b.x.icon:GetAlpha() == 1); b.x:GetScript("OnLeave")(b.x)
   b.x:GetScript("OnClick")(b.x)
-  check("un clic sur la croix : plus suivi, et c'est dit", not G.has(g.kind, g.id) and #G.list() == n - 1 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+  check("un clic sur la croix : plus suivi, et c'est dit", not G.has(g.kind, g.id) and G.get(g.kind, g.id) == g and #G.list() == n and lastNote():find("plus à l'écran", 1, true) ~= nil, lastNote())
   G.refresh(); check("et il ne revient pas tout seul", not G.has(g.kind, g.id))
-  G.add(g.kind, g.id)
+  check("le suivre de nouveau : il revient, le même", G.add(g.kind, g.id) == true and G.has(g.kind, g.id) and G.get(g.kind, g.id) == g and g.off == nil)
+  -- (journal coupé : ne plus suivre retire pour de bon, comme avant)
+  ns:SetConfort("goalsLog", false); b = S.blocks[1]; g = b.btn.goal; b.x:GetScript("OnClick")(b.x)
+  check("rubrique du journal coupée : la croix le retire", G.get(g.kind, g.id) == nil and #G.list() == n - 1 and lastNote():find("tu ne le suis plus", 1, true) ~= nil, lastNote())
+  ns:SetConfort("goalsLog", true)
 end
 ns:SetConfort("goals", false)
 check("réglage coupé : le bloc part, la liste est gardée", S.shown() == 0 and not S.win():IsShown() and #G.list() == 11)
@@ -368,7 +372,10 @@ PLAN.line = 171; G.sync()
 check("autre plan suivi : l'objectif change de métier", #G.list() == 1 and G.list()[1].id == 171)
 PLAN.line = 164; G.sync(); g = G.list()[1]
 SHIFT = true; S.redraw(); S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false
-check("Maj + clic sur l'objectif : le plan s'arrête", STOPPED == 1 and #G.list() == 0, STOPPED)
+check("Maj + clic : plus suivi, mais le plan continue et l'objectif reste au journal", STOPPED == 0 and #G.list() == 1 and G.isOff(G.list()[1]) and S.shown() == 0, STOPPED)
+G.sync(); check("… la relecture du plan ne le remet pas à l'écran", #G.list() == 1 and G.isOff(G.list()[1]))
+G.drop(G.list()[1])
+check("abandonné : le plan s'arrête", STOPPED == 1 and #G.list() == 0, STOPPED)
 PLAN.on = true; G.sync()
 ACT = { title = "Objectif atteint, bravo !", done = true }
 SOUNDS = 0
@@ -403,7 +410,7 @@ G.changed(); o = G.steps(g)
 check("aucune quête à prendre : c'est dit, sans lieu", o.steps[2].text == "Aucune quête à prendre pour l'instant" and o.steps[2].at == nil)
 S.redraw()
 check("à l'écran : « - Honoré : 3200/12000 »", S.blocks[1].lines[1]:GetText() == "- Honoré : 3200/12000", S.blocks[1].lines[1]:GetText())
-SHIFT = true; S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false
+ns:SetConfort("goalsLog", false); SHIFT = true; S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false; ns:SetConfort("goalsLog", true)
 check("Maj + clic : la réputation n'est plus suivie", WATCH == nil and #G.list() == 0)
 WATCH = 529; REP[1] = 8; G.sync(); refresh()
 g = G.list()[1]

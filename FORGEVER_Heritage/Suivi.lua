@@ -34,9 +34,10 @@ ns.ConfortDefine("cadres", "Objectifs à l'écran", {
 ---------------------------------------------------------------------------
 local EXPLORE, ACHIEVEMENT = 43, 8 -- (genres de critère : découvrir un lieu, accomplir un haut fait)
 local function info(id)
-  local aid, name, points, done, _, _, _, desc, _, icon = game("GetAchievementInfo", id)
+  local aid, name, points, done, _, _, _, desc, _, icon, reward = game("GetAchievementInfo", id)
   if not aid then return nil end
-  return { id = aid, name = ns.isStr(name) and name or "?", done = done and true or false, desc = ns.isStr(desc) and desc or "", icon = icon }
+  return { id = aid, name = ns.isStr(name) and name or "?", done = done and true or false, desc = ns.isStr(desc) and desc or "", icon = icon,
+    points = ns._LegacyPoints and ns._LegacyPoints(id) or nil, reward = reward }
 end
 local function criteria(id)
   local out, done = {}, 0
@@ -368,6 +369,11 @@ function G.kinds.her(g)
   for i, s in ipairs(r.steps) do
     if i <= SHOWN then o.steps[i] = s end
   end
+  o.all = r.steps
+  if ns.isStr(r.a.desc) and r.a.desc ~= "" then o.story = r.a.desc end
+  o.reward = {}
+  if r.a.points then o.reward[1] = { text = ns.N(r.a.points, L("point d'héritage", "Legacy point"), L("points d'héritage", "Legacy points")), icon = r.a.icon } end
+  if ns.isStr(r.a.reward) and r.a.reward ~= "" then table.insert(o.reward, { text = r.a.reward, icon = r.a.icon }) end
   local rest = #r.steps - SHOWN
   if rest > 0 then o.steps[SHOWN + 1] = { text = rest == 1 and L("et 1 autre ensuite", "and 1 more after that") or string.format(L("et %d autres ensuite", "and %d more after that"), rest), more = true } end
   return o

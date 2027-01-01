@@ -354,6 +354,7 @@ function G.kinds.prof(g)
   -- (il manque des matières : c'est elles qu'on cherche d'abord)
   if shown > 0 and not o.steps[1].at then o.now = G.pick(o.steps, g, 2) end
   o.steps[#o.steps + 1] = { text = L("Compétence", "Skill"), cur = num(rank) or 0, need = p.to }
+  o.reward = { text = string.format(L("%s à %d", "%s at %d"), label, p.to) }
   o.story = string.format(L("Monter %s jusqu'à %d, au moins cher. L'étape change toute seule avec ta compétence.", "Raise %s to %d, as cheaply as possible. The step changes by itself with your skill."), label, p.to)
     .. (ns.isStr(act.next) and act.next ~= "" and ("\n" .. ns.Tr(act.next)) or "")
   o.cost = num(act.left) and act.left > 0 and act.left or nil
@@ -413,6 +414,7 @@ function G.kinds.rep(g)
   end
   o.now = G.pick(o.steps, g, 2) or 1
   local left = ask(ns._RepToExalted, st, num(cur), num(max))
+  o.reward = { text = string.format(L("Exalté : %s", "Exalted: %s"), name) }
   o.story = (num(left) and string.format(L("Encore %s points jusqu'à Exalté. ", "%s points left to Exalted. "), ns.BigNum(left)) or "")
     .. L("Fais d'abord les quêtes : elles rapportent le plus. Ensuite, choisis ce qui te plaît dans la liste.", "Do the quests first: they give the most. Then pick what you like from the list.")
   return o
@@ -452,7 +454,7 @@ function G.unfollow(g)
     if ns.RepWatch and ask(ns.RepWatched) == g.id then pcall(ns.RepWatch, g.id) end
     G.sync()
   end
-  if G.has(g.kind, g.id) then G.remove(g.kind, g.id) end
+  if G.get(g.kind, g.id) then G.remove(g.kind, g.id) end
 end
 -- Suivre plusieurs objectifs d'un coup, ou ne plus les suivre (page « Mes enchantements ») ; rend combien ont changé,
 -- et combien n'ont pas pu être suivis faute de place (G.MAX)

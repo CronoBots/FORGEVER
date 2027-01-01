@@ -53,6 +53,9 @@ local function trainer(g, pet)
     if i <= 3 then o.steps[#o.steps + 1] = s end
   end
   if #list > 3 then o.steps[#o.steps + 1] = { text = string.format(L("et %d de plus", "and %d more"), #list - 3), quiet = true } end
+  o.reward = {}
+  for i = 1, math.min(3, #list) do o.reward[i] = { spell = list[i].id, text = spell(list[i].id) } end
+  o.reward.more = math.max(0, #list - 3)
   o.story = pet and string.format(L("%s à apprendre à tes familiers, pour %s. Le dresseur le plus proche : %s.", "%s to teach your pets, for %s. Nearest trainer: %s."),
       ns.N(#list, L("technique", "skill"), L("techniques", "skills")), ns.MoneyText(cost), near(master) or "?")
     or string.format(L("Ton maître de classe a %s pour toi, pour %s. Le plus proche : %s.", "Your class trainer has %s for you, for %s. The nearest one: %s."),
@@ -82,6 +85,7 @@ function G.kinds.arme(g)
   if (w.level or 1) > level() then o.steps[1] = { text = L("Niveau", "Level"), cur = level(), need = w.level } end
   o.steps[#o.steps + 1] = { text = string.format(L("Va voir %s", "Go and see %s"), near(m)), at = spot(m) }
   o.steps[#o.steps + 1] = { text = L("Apprends-la pour ", "Learn it for ") .. ns.MoneyText(w.price or 0) }
+  o.reward = { spell = g.id, text = o.title, icon = o.icon }
   o.story = L("Sans cette maîtrise, tu ne peux pas porter ce genre d'arme. Une fois apprise, elle monte toute seule en te battant avec.", "Without this skill you cannot wield that kind of weapon. Once learned, it rises by itself as you fight with it.")
   return o
 end
@@ -129,6 +133,7 @@ function G.kinds.tal(g)
     if i <= 3 then o.steps[#o.steps + 1] = s end
   end
   if free > 0 then o.now = 2 end
+  o.reward = { text = string.format(L("Ton plan au complet : %d points", "Your full plan: %d points"), #order) }
   o.story = (free > 0 and string.format(L("Tu as %s à placer. Ouvre la fenêtre des talents du jeu et suis l'ordre ci-dessous.", "You have %s to spend. Open the game's talent window and follow the order below."),
       ns.N(free, L("point", "point"), L("points", "points")))
     or L("Rien à placer pour l'instant : le prochain point arrive avec ton prochain niveau.", "Nothing to spend for now: the next point comes with your next level."))
@@ -178,7 +183,7 @@ function G.kinds.craft(g)
       or string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), label),
     tip = ns.isStr(tools) and tools or nil }
   o.cost = cost > 0 and cost or nil
-  o.reward = e.item and { item = e.item } or { text = name }
+  o.reward = e.item and { item = e.item } or { text = name, spell = g.id }
   o.story = string.format(L("Réunis les matières, puis fabrique : %s.", "Gather the materials, then craft: %s."), name)
   return o
 end
@@ -306,6 +311,7 @@ function G.kinds.inst(g)
   else add({ text = L("Bats tous ses boss", "Defeat all its bosses") }) end
   o.all = all
   local size = i and i[3] or 5
+  if #bosses > 0 then o.reward = { text = string.format(L("Le butin de ses %d boss", "The loot of its %d bosses"), #bosses), icon = I .. "INV_Box_02" } end
   o.story = string.format(raid and L("Un raid pour %d joueurs. ", "A raid for %d players. ") or L("Un donjon pour %d joueurs. ", "A dungeon for %d players. "), size)
     .. L("Forme ton groupe, suis la flèche jusqu'à l'entrée, puis bats ses boss : les vaincus se cochent tout seuls.", "Form your group, follow the arrow to the entrance, then defeat its bosses: they get ticked off by themselves.")
   return o
@@ -388,6 +394,7 @@ function G.kinds.att(g)
       o.all[#o.all + 1] = { text = ns.Tr(ask(ns.AttStepName, x.step) or "?"), done = x.state == "done", where = x.step.z and ns.Tr(x.step.z) or nil }
     end
   end
+  o.reward = { text = a.set and L("Ton set amélioré", "Your upgraded set") or o.name, icon = o.icon }
   o.story = (a.set and L("Tes pièces de donjon deviennent leur version améliorée. ", "Your dungeon pieces become their upgraded version. ")
     or a.kind == "key" and L("Une clé à obtenir. ", "A key to earn. ") or a.kind == "raid" and L("Sans cet accès, tu n'entres pas dans le raid. ", "Without this access, you cannot enter the raid. ") or "")
     .. string.format(L("Étape %d sur %d : la flèche suit la quête du moment.", "Step %d of %d: the arrow follows the current quest."), lead.i, p.total)
@@ -442,7 +449,7 @@ function G.kinds.coll(g)
     o.steps[#o.steps + 1] = { text = string.format(L("Butin de %s", "Loot from %s"), s.text) .. (s.chance and (" · " .. ns._CollectionPct(s.chance)) or ""), at = at }
   elseif how == "c" then o.steps[#o.steps + 1] = { text = string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), s.text) }
   else o.steps[#o.steps + 1] = { text = how == "b" and (L("Dans : ", "Inside: ") .. s.text .. (s.chance and (" · " .. ns._CollectionPct(s.chance)) or "")) or s.text } end
-  o.reward = { text = name }
+  o.reward = e and e.item and { item = e.item } or { text = name }
   local where = ask(ns.CollectionWhere, row)
   o.story = (kind == "m" and L("Tu veux cette monture. ", "You want this mount. ") or L("Tu veux cette mascotte. ", "You want this pet. ")) .. (ns.isStr(where) and where .. "." or "")
   return o
@@ -472,6 +479,8 @@ function G.kinds.rank(g)
     o.steps[#o.steps + 1] = { text = st.room > 0 and string.format(L("Cette semaine : encore %s points possibles", "This week: %s more points possible"), ns.BigNum(st.room))
       or L("Plafond de la semaine atteint", "Weekly cap reached"), quiet = true, tip = L("Le reste s'ouvre à la remise à zéro de la semaine.", "The rest opens at the weekly reset.") }
   end
+  o.reward = {}
+  for i, x in ipairs(call("PvPRewards", want) or {}) do if i <= 3 and ns.isStr(x.text) then o.reward[i] = { text = ns.Tr(x.text), icon = x.icon } end end
   o.story = L("Les champs de bataille donnent des points de rang, plus encore pendant l'appel aux armes.", "Battlegrounds give rank points, even more during the call to arms.")
   return o
 end
@@ -504,6 +513,7 @@ function G.kinds.books(g)
   for i = 1, math.min(3, #open) do o.steps[i] = open[i].s end
   if #open > 3 then o.steps[4] = { text = string.format(L("et %d de plus", "and %d more"), #open - 3), quiet = true } end
   o.now, o.all = 1, all
+  o.reward = { text = L("Un objet au choix à chaque palier", "An item of your choice at each tier"), icon = I .. "INV_Misc_Gift_02" }
   o.story = L("Trouve les livres dans le monde et rapporte-les au bibliothécaire de ta capitale : il t'offre un objet au choix à chaque palier.", "Find the books in the world and bring them to your capital's librarian: you get an item of your choice at each tier.")
   return o
 end
