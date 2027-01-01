@@ -8693,5 +8693,21 @@
 "Cibles : seulement les quêtes de la zone où tu es": "Objetivos: solo las misiones de la zona donde estás",
 "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Los monstruos de otra zona esperan a que estés allí. En una mazmorra: las misiones de esa mazmorra.",
 "zone actuelle en cours ici current zone": "zona actual aquí current zone",
-"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "En el juego es el retrato del monstruo. Un clic lo selecciona y le pone tu marca."
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "En el juego es el retrato del monstruo. Un clic lo selecciona y le pone tu marca.",
+"Décompte sur les recharges": "Cuenta atrás en las recargas",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand. Jaune sous 10 secondes, rouge sous 5. Il remplace le voile noir qui tourne.": "En tus barras de acción: el tiempo que falta para volver a usar un hechizo, una poción o un abalorio, en grande. Amarillo por debajo de 10 segundos, rojo por debajo de 5. Sustituye al velo negro que gira.",
+"recharge cooldown timer décompte chiffres horloge voile potion sort numbers countdown": "recarga tiempo cuenta atrás números poción hechizo cooldown",
+"Taille du décompte": "Tamaño de la cuenta atrás",
+"Les chiffres au milieu de l'icône.": "Los números en el centro del icono.",
+"Garder aussi le voile qui tourne": "Conservar también el velo que gira",
+"Le voile noir du jeu reste sous les chiffres.": "El velo negro del juego queda bajo los números.",
+"En jeu, les chiffres sont en grand, au milieu de l'icône.": "En el juego, los números son grandes y van en el centro del icono.",
+"Les cibles se déplacent hors combat.": "Los objetivos se mueven fuera de combate.",
+"Cibles de tes quêtes": "Objetivos de tus misiones",
+"Clic droit : remettre à sa place de départ": "Clic derecho: volver a su sitio inicial",
+"Cibles de tes quêtes · glisser": "Objetivos de tus misiones · arrastrar",
+"%dj": "%dd",
+"%dh": "%dh",
+"%dm": "%dm",
+"Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Lugar dado por el juego, que FORGEVER no ha podido comprobar."
 }

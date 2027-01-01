@@ -8261,5 +8261,21 @@
 "Cibles : seulement les quêtes de la zone où tu es": "Цели: только задания зоны, где ты находишься",
 "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Монстры из другой зоны ждут, пока ты туда придёшь. В подземелье: задания этого подземелья.",
 "zone actuelle en cours ici current zone": "текущая зона здесь current zone",
-"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "В игре это портрет монстра. Щелчок берёт его в цель и ставит твою метку."
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "В игре это портрет монстра. Щелчок берёт его в цель и ставит твою метку.",
+"Décompte sur les recharges": "Отсчёт на перезарядках",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand. Jaune sous 10 secondes, rouge sous 5. Il remplace le voile noir qui tourne.": "На панелях команд: сколько осталось до готовности заклинания, зелья или аксессуара, крупными цифрами. Жёлтым меньше 10 секунд, красным меньше 5. Заменяет тёмную круговую тень.",
+"recharge cooldown timer décompte chiffres horloge voile potion sort numbers countdown": "перезарядка таймер отсчёт цифры зелье заклинание cooldown",
+"Taille du décompte": "Размер отсчёта",
+"Les chiffres au milieu de l'icône.": "Цифры в середине значка.",
+"Garder aussi le voile qui tourne": "Оставить и круговую тень",
+"Le voile noir du jeu reste sous les chiffres.": "Тёмная тень игры остаётся под цифрами.",
+"En jeu, les chiffres sont en grand, au milieu de l'icône.": "В игре цифры крупные, в середине значка.",
+"Les cibles se déplacent hors combat.": "Цели можно передвигать вне боя.",
+"Cibles de tes quêtes": "Цели твоих заданий",
+"Clic droit : remettre à sa place de départ": "Правый щелчок: вернуть на исходное место",
+"Cibles de tes quêtes · glisser": "Цели твоих заданий · перетащить",
+"%dj": "%dд",
+"%dh": "%dч",
+"%dm": "%dм",
+"Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Место указано игрой, FORGEVER не смог его проверить."
 }

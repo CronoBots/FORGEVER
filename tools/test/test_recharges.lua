@@ -1,0 +1,60 @@
+-- Décompte en chiffres sur les recharges (ConfortRecharges.lua, 01/01/2027)
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+local fails = 0
+local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (ok and "" or "  → " .. tostring(v))); if not ok then fails = fails + 1 end end
+-- Un cadre de recharge du jeu, et son outil d'écriture (règles documentées : seuil le plus haut atteint, pas, arrondi, parts)
+local function cooldown()
+  local c = { swipe = true, edge = true, least = 0, hidden = true, font = "GameFontHighlight" }
+  function c:GetCountdownFontString() return { GetFontObject = function() return { GetName = function() return c.font end } end } end
+  function c:GetDrawSwipe() return c.swipe end function c:SetDrawSwipe(v) c.swipe = v end
+  function c:GetDrawEdge() return c.edge end function c:SetDrawEdge(v) c.edge = v end
+  function c:GetMinimumCountdownDuration() return c.least end function c:SetMinimumCountdownDuration(v) c.least = v end
+  function c:SetHideCountdownNumbers(v) c.hidden = v end
+  function c:SetCountdownFont(v) c.font = v end
+  function c:SetCountdownFormatter(v) c.formatter = v end
+  function c:SetCountdownAbbrevThreshold(v) c.abbrev = v end
+  return c
+end
+Enum = Enum or {}; Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
+local function round(v, step, how) if not step then return v end v = v / step; return (how == 1 and math.ceil(v) or how == 2 and math.floor(v) or math.floor(v + 0.5)) * step end
+C_StringUtil = C_StringUtil or {}
+C_StringUtil.CreateNumericRuleFormatter = function()
+  local f = {}
+  function f:SetBreakpoints(b) f.b = b end
+  function f:FormatNumber(v)
+    local r
+    for _, x in ipairs(f.b) do if v >= x.threshold then r = x end end
+    v = round(v, r.step, r.rounding)
+    if not r.components then return (r.format:format(math.floor(v))) end
+    local t = {}
+    for i, c in ipairs(r.components) do local n = v; if c.div then n = n / c.div end if c.mod then n = n % c.mod end t[i] = math.floor(round(n, c.step, c.rounding)) end
+    return (r.format:format(table.unpack(t)))
+  end
+  return f
+end
+CreateFont = function(name) local f = { SetFont = function() end, SetTextColor = function() end }; _G[name] = f return f end
+local CD, PET = cooldown(), cooldown()
+ActionButton1, PetActionButton3 = { cooldown = CD }, { cooldown = PET }
+GameFontHighlight = GameFontHighlight or {}
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+check("coupé au départ : rien n'est touché", not ns:ConfortOn("cdNumbers") and CD.hidden and CD.swipe and CD.font == "GameFontHighlight")
+ns:SetConfort("cdNumbers", true); RunTimers()
+check("allumé : les chiffres, sans le voile", CD.hidden == false and CD.swipe == false and CD.edge == false and CD.font == "FORGEVERRechargeFont")
+check("… sur la barre du familier aussi", PET.hidden == false)
+check("le temps d'attente commun ne clignote pas", CD.least == 2000, CD.least)
+local f = CD.formatter
+check("le jeu reçoit nos règles", f ~= nil)
+for _, w in ipairs({ { 3.2, "|cffff40304|r" }, { 8.1, "|cffffd6339|r" }, { 42, "42" }, { 59.4, "60" }, { 95, "1:35" }, { 120, "2:00" }, { 119.3, "2:00" }, { 700, "12m" }, { 3600, "1h" }, { 5000, "2h" } }) do
+  check(w[1] .. " s → " .. w[2], f and f:FormatNumber(w[1]) == w[2], f and f:FormatNumber(w[1]))
+end
+ns:SetConfort("cdNumbersVeil", true); RunTimers(); check("voile gardé si on le demande", CD.swipe == true and CD.hidden == false)
+-- L'option du jeu change : il recache ses chiffres, on les remet
+CD.hidden = true; FireEvent("CVAR_UPDATE", "countdownForCooldowns", "0"); RunTimers(); check("option du jeu changée : les chiffres reviennent", CD.hidden == false)
+-- Une recharge à nous (barre de bijoux)
+local MINE = cooldown(); ns.CooldownNumbers(MINE); check("barre de bijoux : même décompte", MINE.hidden == false)
+ns:SetConfort("cdNumbersVeil", false); ns:SetConfort("cdNumbers", false); RunTimers()
+check("coupé : tout est rendu comme avant", CD.hidden == true and CD.swipe and CD.edge and CD.font == "GameFontHighlight" and CD.least == 0 and CD.formatter == nil, CD.font)
+if fails > 0 then error(fails .. " échec(s)") end
+print("RECHARGES : OK")

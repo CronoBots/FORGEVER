@@ -86,7 +86,7 @@ ns.CONFORT_PLAN = {
   },
   combat = {
     { "Buffs", "buffReminder" },
-    { "Barres d'action", "trinketBar", "lowRank" },
+    { "Barres d'action", "cdNumbers", "trinketBar", "lowRank" },
     { "Menace", "threatBar" },
     { "Barres de vie des monstres", "executeKill", "drainPreview" },
     { "Cadres de vie", "classColors" },

@@ -158,11 +158,17 @@ end
 -- Cet objectif se fait-il dans la zone où tu es ? (01/01/2027 : « uniquement pour les quêtes de la zone en cours »)
 -- D'après nos lieux d'abord ; sans lieu connu pour cette quête ici, d'après ce que le jeu montre sur la carte de la zone.
 -- Dans un donjon : les quêtes rangées sous son nom dans ton journal.
+local zoneNames
 local function zoneTest(map)
   local zone = map and ns._Fleche and ns._Fleche.zoneOf(map) or map
   local spots, shown = zone and ns._QuestSpots and ns._QuestSpots(zone) or {}, {}
   for _, m in ipairs(zone == map and { zone } or { zone, map }) do
     for _, p in ipairs(ask(C_QuestLog.GetQuestsOnMap, m) or {}) do if type(p) == "table" and num(p.questID) then shown[p.questID] = true end end
+  end
+  -- (noms des zones : le titre sous lequel ton journal range la quête)
+  if not (zoneNames and next(zoneNames)) then
+    zoneNames = {}
+    for id in pairs(ns.CONFORT_QUEST_PINS or {}) do local m = ask(C_Map and C_Map.GetMapInfo, id); if type(m) == "table" and str(m.name) then zoneNames[m.name] = id end end
   end
   local inside = ask(IsInInstance) == true
   local name = inside and str(ask(GetInstanceInfo)) or nil
@@ -171,6 +177,11 @@ local function zoneTest(map)
     if inside then return name ~= nil and header == name or shown[q] == true end
     if not zone then return true end
     if spots[q] and next(spots[q]) then return spots[q][key] ~= nil and #spots[q][key] > 0 end
+    -- (le jeu la montre ici, mais ses lieux connus sont ailleurs : elle t'attend là-bas)
+    if #(ask(ns.QuestPlaces, q) or {}) > 0 then return false end
+    -- (aucun lieu connu : rangée par ton journal sous une autre zone, elle n'est pas d'ici, même si la carte la dessine —
+    -- « je suis au Berceau-de-l'Hiver et ça me propose des cibles d'une autre région ? », 01/01/2027)
+    if header and zoneNames[header] and zoneNames[header] ~= zone then return false end
     return shown[q] == true
   end
 end
@@ -266,19 +277,58 @@ local function place()
   local p = ns.db.confortPos and ns.db.confortPos.ciblesQuete
   box:ClearAllPoints()
   if type(p) == "table" and p[1] then box:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
-  else box:SetPoint("LEFT", UIParent, "LEFT", 24, 60) end
+  else box:SetPoint("TOPLEFT", UIParent, "LEFT", 24, 140) end -- (par le haut : le premier cadre reste en place quand leur nombre change)
 end
 local function drop()
   if not (box and box.moving) then return end
   box.moving = false
   box:StopMovingOrSizing()
-  local p, _, rp, x, y = box:GetPoint()
   ns.db.confortPos = ns.db.confortPos or {}
-  ns.db.confortPos.ciblesQuete = { p, rp, x, y }
+  local x, y = num(ask(box.GetLeft, box)), num(ask(box.GetTop, box))
+  if x and y then ns.db.confortPos.ciblesQuete = { "TOPLEFT", "BOTTOMLEFT", x, y }; place()
+  else local p, _, rp, px, py = box:GetPoint(); ns.db.confortPos.ciblesQuete = { p, rp, px, py } end
+end
+local function lift()
+  if not calm() then ns.Notice(ns.FrEn("Les cibles se déplacent hors combat.", "Targets can be moved out of combat.")) return end
+  GameTooltip:Hide(); box:StartMoving(); box.moving = true
+end
+-- La poignée (01/01/2027, « pouvoir déplacer le module de suivi cible » : glisser un cadre marchait déjà, mais rien ne le
+-- montrait) : un bandeau au-dessus du bloc dès que la souris y passe. Glisser : déplacer ; clic droit : à sa place de départ.
+local grip
+local function showGrip()
+  if not grip then
+    grip = CreateFrame("Frame", "FORGEVERCiblesPoignee", box, "TooltipBackdropTemplate")
+    grip:SetSize(W, 22); grip:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 0); grip:EnableMouse(true); grip:RegisterForDrag("LeftButton"); grip:SetClampedToScreen(true)
+    grip.text = grip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); grip.text:SetPoint("CENTER")
+    grip:SetScript("OnDragStart", lift); grip:SetScript("OnDragStop", drop)
+    grip:SetScript("OnMouseUp", function(_, mouse)
+      if mouse ~= "RightButton" or box.moving or not calm() then return end
+      if ns.db.confortPos then ns.db.confortPos.ciblesQuete = nil end
+      place()
+    end)
+    grip:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(ns.FrEn("Cibles de tes quêtes", "Your quest targets"), 1, 0.82, 0)
+      ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.3, 1, 0.3)
+      GameTooltip:AddLine(ns.FrEn("Clic droit : remettre à sa place de départ", "Right-click: back to its starting place"), 0.3, 1, 0.3)
+      GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    grip.wait = 0
+    -- (souris partie : il s'efface une demi-seconde plus tard ; rien ne tourne quand il est caché)
+    grip:SetScript("OnUpdate", function(self, s)
+      if box.moving or self:IsMouseOver() or box:IsMouseOver() then self.wait = 0 return end
+      self.wait = self.wait + s
+      if self.wait > 0.5 then self:Hide() end
+    end)
+  end
+  grip.text:SetText(ns.FrEn("Cibles de tes quêtes · glisser", "Your quest targets · drag"))
+  grip.wait = 0; grip:Show()
 end
 local function tip(b)
   local t = b.t
   if not t then return end
+  showGrip()
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
   GameTooltip:AddLine(t.names[1], 1, 0.82, 0)
   GameTooltip:AddLine(t.title, 1, 1, 1, true)
@@ -328,7 +378,7 @@ local function build(i)
   b.quest:SetTextColor(0.75, 0.77, 0.83)
   for _, t in ipairs({ b.name, b.quest }) do t:SetJustifyH("LEFT"); if t.SetWordWrap then t:SetWordWrap(false) end end
   b:RegisterForDrag("LeftButton")
-  b:SetScript("OnDragStart", function() if calm() then GameTooltip:Hide(); box:StartMoving(); box.moving = true end end)
+  b:SetScript("OnDragStart", lift)
   b:SetScript("OnDragStop", drop)
   b:SetScript("OnEnter", tip)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -465,4 +515,4 @@ ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesHere", "questFace
   _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")
   refresh()
 end)
-ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end } -- (tests)
+ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end, grip = function() return grip end } -- (tests)

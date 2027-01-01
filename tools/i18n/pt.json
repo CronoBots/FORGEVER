@@ -8581,5 +8581,21 @@
 "Cibles : seulement les quêtes de la zone où tu es": "Alvos: só as missões da zona onde você está",
 "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Os monstros de outra zona esperam até você chegar lá. Em uma masmorra: as missões dela.",
 "zone actuelle en cours ici current zone": "zona atual aqui current zone",
-"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "No jogo, é o retrato do monstro. Um clique o seleciona e coloca a sua marca."
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "No jogo, é o retrato do monstro. Um clique o seleciona e coloca a sua marca.",
+"Décompte sur les recharges": "Contagem nas recargas",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand. Jaune sous 10 secondes, rouge sous 5. Il remplace le voile noir qui tourne.": "Nas suas barras de ação: o tempo que falta para usar de novo um feitiço, uma poção ou um berloque, em números grandes. Amarelo abaixo de 10 segundos, vermelho abaixo de 5. Substitui o véu preto que gira.",
+"recharge cooldown timer décompte chiffres horloge voile potion sort numbers countdown": "recarga tempo contagem números poção feitiço cooldown",
+"Taille du décompte": "Tamanho da contagem",
+"Les chiffres au milieu de l'icône.": "Os números no meio do ícone.",
+"Garder aussi le voile qui tourne": "Manter também o véu que gira",
+"Le voile noir du jeu reste sous les chiffres.": "O véu preto do jogo fica sob os números.",
+"En jeu, les chiffres sont en grand, au milieu de l'icône.": "No jogo, os números são grandes e ficam no meio do ícone.",
+"Les cibles se déplacent hors combat.": "Os alvos só podem ser movidos fora de combate.",
+"Cibles de tes quêtes": "Alvos das suas missões",
+"Clic droit : remettre à sa place de départ": "Clique direito: voltar ao lugar inicial",
+"Cibles de tes quêtes · glisser": "Alvos das suas missões · arrastar",
+"%dj": "%dd",
+"%dh": "%dh",
+"%dm": "%dm",
+"Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Lugar dado pelo jogo, que o FORGEVER não pôde verificar."
 }

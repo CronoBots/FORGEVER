@@ -119,9 +119,29 @@ local function questTarget(q, tracked)
     local nx, ny = ask(C_Navigation and C_Navigation.GetNextWaypointForMap, map)
     if map and num(nx) and num(ny) then m, x, y = map, nx, ny end
   end
+  -- Le jeu la place dans une zone où nous ne lui connaissons aucun lieu, alors que nous en connaissons ailleurs : ceux-là,
+  -- le plus proche d'abord (QuetesCarte.lua, « Ambre de sang à Hyjal ? »). Aucun lieu connu : celui du jeu, et la flèche le dit.
+  local list, here = ask(ns.QuestPlaces, q, done) or {}, false
+  if #list > 0 then
+    local at = m and zoneOf(m)
+    if at then
+      local c, n, w = world(m, x, y)
+      if c then at = trueZone(at, c, n, w) end
+      for _, p in ipairs(list) do if p.map == at then here = true break end end
+    end
+    if not here then
+      local mc, mn, mw = me()
+      local best
+      for _, p in ipairs(list) do
+        local pc, pn, pw = world(p.map, p.x / 100, p.y / 100)
+        local d = pc and (pc == mc and far(mn, mw, pn, pw) or 1e8) or 1e9
+        if not best or d < best then best, m, x, y = d, p.map, p.x / 100, p.y / 100 end
+      end
+    end
+  end
   if not m then return nil end
   local name = ask(C_QuestLog and C_QuestLog.GetTitleForQuestID, q)
-  return { key = "q" .. q, map = m, x = x, y = y, name = ns.isStr(name) and name or ns.FrEn("Ta quête", "Your quest"), done = done }
+  return { key = "q" .. q, map = m, x = x, y = y, name = ns.isStr(name) and name or ns.FrEn("Ta quête", "Your quest"), done = done, unsure = #list == 0 and ns.QuestPlaces ~= nil }
 end
 local function nearestQuest()
   local best, d
@@ -346,6 +366,7 @@ local function build_window()
       elseif plan[i + 1] then for z in pairs(plan[i + 1].p.zones) do at = z break end end
     end
     T:AddLine(target.name, 1, 1, 1)
+    if target.unsure then T:AddLine(ns.FrEn("Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.", "Place given by the game, which FORGEVER could not verify."), 0.7, 0.72, 0.78, true) end
     if ns.Stops then ns.Stops.tip(T) end
     if not ns:ConfortOn("arrowLock") then ns.TrAdd(T, "Glisser : déplacer", 0.7, 0.72, 0.78) end
     ns.TrAdd(T, "Clic droit : ne plus suivre", 0.7, 0.72, 0.78)

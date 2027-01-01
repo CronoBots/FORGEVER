@@ -46,6 +46,7 @@ local NEIGHBOURS = {
   { dir = "Scrap", keys = { "sellJunk" } }, { dir = "Peddler", keys = { "sellJunk" } },
   { dir = "FishingBuddy", keys = { "peche" } },
   { dir = "TrinketMenu", keys = { "trinketBar" } },
+  { dir = "OmniCC", keys = { "cdNumbers" } }, { dir = "tullaCTC", keys = { "cdNumbers" } },
   { dir = "Titan", keys = { "infoBar" } }, { dir = "TitanClassic", keys = { "infoBar" } }, { dir = "ChocolateBar", keys = { "infoBar" } }, { dir = "Bazooka", keys = { "infoBar" } },
   { dir = "Capping", keys = { "bgHelper" } },
   { dir = "CharacterStatsClassic", keys = { "charSheet" } }, { dir = "ExtendedCharacterStats", keys = { "charSheet" } },

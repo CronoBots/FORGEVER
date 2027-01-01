@@ -58,7 +58,7 @@ C_QuestLog.IsComplete = C_QuestLog.ReadyForTurnIn
 C_QuestLog.GetNumQuestWatches = function() return #WATCH end
 C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return WATCH[i] end
 C_QuestLog.GetDistanceSqToQuest = function(q) return DIST[q], DIST[q] ~= nil end
-GetQuestUiMapID = function(q) return q == 77 and 1411 or 0 end
+GetQuestUiMapID = function(q) return q == 990077 and 1411 or 0 end
 
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -105,21 +105,57 @@ check(CLEARED and not TRACK and not win:IsShown(), "clic droit")
 TRACK, QUEST = "quest", 12
 NEXT[12] = { 1411, 0.5, 0.4 }
 win, t = read(); check(t and t.name == "Quête 12" and t.y == 0.4, "étape de quête")
-QUEST, POI[1411] = 77, { { questID = 77, x = 0.3, y = 0.3 } }
+QUEST, POI[1411] = 990077, { { questID = 990077, x = 0.3, y = 0.3 } }
 standAt(1411, 35, 35); win, t = read(); check(t and t.x == 0.3, "repère de quête")
-READY[77] = true; win, t = read(); check(txt(win.step) == "À rendre", "quête à rendre"); READY[77] = nil
+READY[990077] = true; win, t = read(); check(txt(win.step) == "À rendre", "quête à rendre"); READY[990077] = nil
 QUEST = 99; win, t = read(); check(t and t.x == 0.6 and t.name == "Quête 99", "ce que le jeu montre")
 TRACK = "autre"; win, t = read(); check(t and t.name == "Objet suivi", "autre chose suivi par le jeu")
 CORPSE = true; win, t = read(); check(t and t.name == "Ton corps", "corps"); CORPSE = false
 
 -- Rien choisi : la quête suivie la plus proche seulement si l'option est allumée
-TRACK = nil; WATCH, DIST = { 12, 77 }, { [12] = 900, [77] = 400 }
+TRACK = nil; WATCH, DIST = { 12, 990077 }, { [12] = 900, [990077] = 400 }
 win, t = read(); check(not t, "rien choisi, rien montré")
-ns:SetConfort("arrowNear", true); win, t = read(); check(t and t.key == "q77", "quête la plus proche")
+ns:SetConfort("arrowNear", true); win, t = read(); check(t and t.key == "q990077", "quête la plus proche")
 ns:SetConfort("arrowNear", false)
 
+-- « Ambre de sang à Hyjal ? » (01/01/2027) : le jeu place la quête au mont Hyjal, ses vrais lieux sont à Gangrebois
+do
+  local nq, gi, go_ = C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo, C_QuestLog.GetQuestObjectives
+  local head = "Felwood"
+  C_QuestLog.GetNumQuestLogEntries = function() return 2 end
+  C_QuestLog.GetInfo = function(i) return i == 1 and { isHeader = true, title = head } or { questID = 4102, title = "Purifie Gangrebois" } end
+  local amber = { type = "item", text = "Ambre de sang : 0/15", finished = false }
+  C_QuestLog.GetQuestObjectives = function() return { amber } end
+  TRACK, QUEST = "quest", 4102; NEXT[4102] = { 2482, 0.66, 0.72 }
+  standAt(2482, 72.8, 79.6); win, t = read()
+  check(t and t.map == 1448 and near(t.x, 0.57, 0.03) and near(t.y, 0.19, 0.04), "Ambre de sang : aux Bois d'Arbrefer, pas à Hyjal (" .. tostring(t and t.map) .. " " .. tostring(t and t.x) .. ")")
+  NEXT[4102] = { 1448, 0.5, 0.4 }; win, t = read(); check(t and t.x == 0.5, "le jeu la place dans la bonne zone : on le suit")
+  NEXT[4102] = { 1448, 0.778, 0.716 }; win, t = read(); check(t and t.x < 0.6, "… donnée sur la carte de Gangrebois, mais en plein Hyjal : corrigée")
+  check(t.unsure == false, "lieu vérifié")
+  -- « Ça ne doit jamais arriver d'envoyer où il ne faut pas » : toutes les quêtes dont on connaît les lieux, placées par le
+  -- jeu dans une zone où elles n'ont rien à faire
+  local all, bad, n = {}, nil, 0
+  for map, raw in pairs(ns.QUEST_SPOTS) do for q, key in ("\n" .. raw):gmatch("\n(%d+) (%a%d)") do q = tonumber(q); all[q] = all[q] or { maps = {}, key = key }; all[q].maps[map] = true end end
+  local TYPE = { m = "monster", i = "item", o = "object", e = "event" }
+  for q, a in pairs(all) do
+    if MAPS[next(a.maps)] and not a.maps[2482] and TYPE[a.key:sub(1, 1)] then
+      local objs = {}; for i = 1, tonumber(a.key:sub(2)) do objs[i] = { type = TYPE[a.key:sub(1, 1)], finished = false } end
+      C_QuestLog.GetQuestObjectives = function() return objs end
+      QUEST, NEXT[q] = q, { 2482, 0.66, 0.72 }; n = n + 1
+      local got = A.target(); if not (got and a.maps[got.map]) then bad = q .. " → " .. tostring(got and got.map) end
+      NEXT[q] = nil
+    end
+  end
+  check(n > 1000 and not bad, n .. " quêtes placées au mauvais endroit : toutes ramenées chez elles " .. tostring(bad))
+  -- À rendre : pareil, chez celui à qui la rendre ; aucun lieu connu : celui du jeu, et la flèche le dit
+  QUEST, READY[4102], NEXT[4102] = 4102, true, { 2482, 0.7, 0.8 }; win, t = read(); check(t and t.map == 1448, "à rendre : à Gangrebois, " .. tostring(t and t.map)); READY[4102] = nil
+  QUEST, NEXT[999999] = 999999, { 2482, 0.66, 0.72 }; win, t = read(); check(t and t.map == 2482 and t.unsure, "aucun lieu connu : celui du jeu, annoncé comme non vérifié"); NEXT[999999] = nil
+  NEXT[4102] = nil; C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo, C_QuestLog.GetQuestObjectives = nq, gi, go_
+  standAt(1411, 35, 35)
+end
+
 -- En instance, en vol : rien. En combat : discrète.
-TRACK, QUEST = "quest", 77
+TRACK, QUEST = "quest", 990077
 INSTANCE = true; win, t = read(); check(not t and not win:IsShown(), "instance"); INSTANCE = false
 TAXI = true; win, t = read(); check(not t and not win:IsShown(), "en vol"); TAXI = false
 win = read(); COMBAT = true; tick(1); check(win._alpha < 0.6, "combat"); COMBAT = false; tick(1); check(win._alpha == 1, "fin du combat")

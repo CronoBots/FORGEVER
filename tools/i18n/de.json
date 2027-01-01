@@ -8623,5 +8623,21 @@
 "Cibles : seulement les quêtes de la zone où tu es": "Ziele: nur Quests der Zone, in der du bist",
 "Les monstres d'une autre zone attendent que tu y sois. Dans un donjon : les quêtes de ce donjon.": "Monster einer anderen Zone warten, bis du dort bist. In einem Dungeon: die Quests dieses Dungeons.",
 "zone actuelle en cours ici current zone": "aktuelle zone hier current zone",
-"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "Im Spiel ist es das Porträt des Monsters. Ein Klick nimmt es ins Ziel und setzt dein Zeichen."
+"En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.": "Im Spiel ist es das Porträt des Monsters. Ein Klick nimmt es ins Ziel und setzt dein Zeichen.",
+"Décompte sur les recharges": "Countdown auf Abklingzeiten",
+"Sur tes barres d'action : le temps qui reste avant de pouvoir relancer un sort, une potion ou un bijou, en grand. Jaune sous 10 secondes, rouge sous 5. Il remplace le voile noir qui tourne.": "Auf deinen Aktionsleisten: die Zeit, bis ein Zauber, Trank oder Schmuckstück wieder bereit ist, in großen Zahlen. Gelb unter 10 Sekunden, rot unter 5. Ersetzt den dunklen Uhrzeiger.",
+"recharge cooldown timer décompte chiffres horloge voile potion sort numbers countdown": "abklingzeit timer countdown zahlen trank zauber cooldown",
+"Taille du décompte": "Größe des Countdowns",
+"Les chiffres au milieu de l'icône.": "Die Zahlen in der Mitte des Symbols.",
+"Garder aussi le voile qui tourne": "Auch den dunklen Uhrzeiger behalten",
+"Le voile noir du jeu reste sous les chiffres.": "Der dunkle Uhrzeiger des Spiels bleibt unter den Zahlen.",
+"En jeu, les chiffres sont en grand, au milieu de l'icône.": "Im Spiel stehen die Zahlen groß in der Mitte des Symbols.",
+"Les cibles se déplacent hors combat.": "Die Ziele lassen sich nur außerhalb des Kampfes verschieben.",
+"Cibles de tes quêtes": "Deine Questziele",
+"Clic droit : remettre à sa place de départ": "Rechtsklick: zurück an den Ausgangsplatz",
+"Cibles de tes quêtes · glisser": "Deine Questziele · ziehen",
+"%dj": "%dT",
+"%dh": "%dh",
+"%dm": "%dm",
+"Lieu donné par le jeu, que FORGEVER n'a pas pu vérifier.": "Ort vom Spiel angegeben, von FORGEVER nicht überprüfbar."
 }

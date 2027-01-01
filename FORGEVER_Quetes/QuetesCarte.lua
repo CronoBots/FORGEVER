@@ -56,6 +56,51 @@ local LOOK = {
   o = { 0.35, 0.7, 1, "Crosshair_interact_32", "Interface\\Cursor\\Interact", "À utiliser" },
   e = { 1, 0.82, 0, "Crosshair_Quest_32", "Interface\\Cursor\\Quest", "À découvrir" },
 }
+-- Où se fait vraiment une quête, d'après nos lieux, dans toutes les zones : { { map, x, y } (x, y de 0 à 100), … }, pour
+-- les objectifs pas finis ; done : la place de ceux à qui la rendre. Vide : rien de connu.
+-- (01/01/2027, « Ambre de sang à Hyjal ? » : le jeu plaçait « Purifie Gangrebois » au mont Hyjal, alors que l'ambre se
+-- ramasse aux Bois d'Arbrefer, à Gangrebois. « Ça ne doit jamais arriver d'envoyer où il ne faut pas » : toute quête est
+-- donc comparée à ses lieux connus avant que la flèche y mène.)
+local placed, endsOf = {}, nil -- [quête] = cartes où l'on a ses lieux ; [quête] = places de ceux à qui la rendre
+function ns.QuestPlaces(q, done)
+  local out = {}
+  if done then
+    local lib = ns._QuestLib
+    if not endsOf and lib then
+      endsOf = {}
+      for map, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
+        for x, y, list in raw:gmatch("%?([%d.]+),([%d.]+),o?%d+,([%d/]+)") do
+          for id in list:gmatch("%d+") do
+            id = tonumber(id); endsOf[id] = endsOf[id] or {}
+            table.insert(endsOf[id], { map = map, x = tonumber(x), y = tonumber(y) })
+          end
+        end
+      end
+    end
+    return endsOf and endsOf[q] or out
+  end
+  if not placed[q] then
+    placed[q] = {}
+    for map, raw in pairs(ns.QUEST_SPOTS or {}) do
+      if raw:sub(1, #tostring(q) + 1) == q .. " " or raw:find("\n" .. q .. " ", 1, true) then table.insert(placed[q], map) end
+    end
+  end
+  if #placed[q] == 0 then return out end
+  local left, rank = {}, {}
+  for _, o in ipairs(ask(C_QuestLog and C_QuestLog.GetQuestObjectives, q) or {}) do
+    if type(o) == "table" then
+      local k = KIND[str(o.type) or ""] or "x"
+      rank[k] = (rank[k] or 0) + 1
+      if not o.finished then left[#left + 1] = k .. rank[k] end
+    end
+  end
+  for _, map in ipairs(placed[q]) do
+    local s = spots(map)[q] or {}
+    for _, key in ipairs(left) do for _, p in ipairs(s[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y } end end
+  end
+  return out
+end
+
 local MAX_AREAS = 240 -- zones dessinées au plus sur une carte
 
 -- Quêtes du journal pas encore finies, et pour chacune ses objectifs pas finis : { q, titre, { key, text, kind } }

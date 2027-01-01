@@ -43,6 +43,8 @@ ns._ClientNpcName = function(id) return LOOK[id] and NAMES[id] or nil end
 local fails = 0
 local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (ok and "" or "  → " .. tostring(v))); if not ok then fails = fails + 1 end end
 local F = ns._QuestFaces
+-- (quêtes réelles posées dans une zone d'essai : leurs vrais lieux, ailleurs, sont mis de côté)
+local PLACES = ns.QuestPlaces; ns.QuestPlaces = function() return {} end
 
 -- Nom lu dans la phrase de l'objectif
 local k = ns._QuestKillName
@@ -95,11 +97,27 @@ check("fini en combat : une coche, la ligne reste", F.rows()[1]._shown and F.row
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 check("après le combat : la ligne part", F.rows()[1].name._text:find("^Scorpide"), F.rows()[1].name._text)
 OBJ[8460][2] = kill("Guide Mort-bois", 3)
+-- La poignée : au survol, glisser, clic droit = place de départ ; jamais en combat
+do
+  local r, box = F.rows()[1], F.box()
+  r._scripts.OnEnter(r); local g = F.grip()
+  check("la poignée paraît au survol", g and g._shown)
+  box.GetLeft, box.GetTop = function() return 300 end, function() return 500 end
+  local moved = 0; box.StartMoving = function() moved = moved + 1 end
+  COMBAT = true; g._scripts.OnDragStart(g); check("en combat : ne bouge pas", moved == 0 and not box.moving); COMBAT = false
+  g._scripts.OnDragStart(g); g._scripts.OnDragStop(g)
+  local p = ns.db.confortPos and ns.db.confortPos.ciblesQuete
+  check("déplacé : sa place est retenue, par le haut", moved == 1 and p and p[1] == "TOPLEFT" and p[3] == 300 and p[4] == 500)
+  g._scripts.OnMouseUp(g, "RightButton"); check("clic droit : place de départ", ns.db.confortPos.ciblesQuete == nil)
+  g.IsMouseOver, box.IsMouseOver = function() return false end, function() return false end
+  g._scripts.OnUpdate(g, 1); check("souris partie : elle s'efface", not g._shown)
+end
 -- La zone où tu es
 do
   local all, spots = ONMAP, ns._QuestSpots
   ns._QuestSpots = function() return {} end
   ONMAP = { { questID = 789 } }; local l = F.targets()
+  ns.QuestPlaces = PLACES; check("montrée ici par le jeu, mais ses lieux connus sont ailleurs : elle attend", #F.targets() == 0, #F.targets()); ns.QuestPlaces = function() return {} end
   check("une quête d'une autre zone attend", #l == 1 and l[1].quest == 789, #l)
   plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1 = "Guide Mort-bois"
   check("… sauf si son monstre est devant toi", #F.targets() == 2); plates = {}
@@ -112,6 +130,24 @@ do
   l = F.targets(); check("dans un donjon : ses quêtes à lui", #l == 1 and l[1].quest == 789, #l)
   table.remove(LOG, 2); INST, GetInstanceInfo = nil, info
   ONMAP, ns._QuestSpots = all, spots
+end
+-- « Je suis au Berceau-de-l'Hiver et ça me propose des cibles d'une autre région ? » (01/01/2027) : ses trois quêtes, que la
+-- carte du jeu dessine toutes ici ; une seule se fait ici. Une quatrième, sans lieu connu, rangée sous Gangrebois
+do
+  local oldLog, objs, best, info, mapi, places = LOG, {}, C_Map.GetBestMapForUnit, GetInstanceInfo, C_Map.GetMapInfo, ns.QuestPlaces
+  local super, here = SUPER, ONMAP
+  ns.QuestPlaces = PLACES
+  LOG = { { isHeader = true, title = "Berceau-de-l'Hiver" }, { questID = 4521, title = "Gardiens sauvages" }, { isHeader = true, title = "Gangrebois" },
+    { questID = 4102, title = "Purifie Gangrebois" }, { questID = 5156, title = "Enquête sur la corruption" }, { questID = 999999, title = "Inconnue" } }
+  C_Map.GetBestMapForUnit = function() return 1452 end
+  C_Map.GetMapInfo = function(id) return { mapID = id, mapType = 3, name = id == 1452 and "Berceau-de-l'Hiver" or id == 1448 and "Gangrebois" or "Carte " .. id } end
+  SUPER, ONMAP = nil, {}
+  for _, q in ipairs({ 4521, 4102, 5156, 999999 }) do WATCH[q] = 0; ONMAP[#ONMAP + 1] = { questID = q }; objs[q] = OBJ[q]; OBJ[q] = { kill("Monstre " .. q, 0) } end
+  local l, only = F.targets(), true
+  for _, t in ipairs(l) do if t.quest ~= 4521 then only = false end end
+  check("au Berceau-de-l'Hiver : seulement la quête qui s'y fait", only and #l == 1, #l .. " " .. tostring(l[1] and l[1].quest))
+  for _, q in ipairs({ 4521, 4102, 5156, 999999 }) do WATCH[q] = nil; OBJ[q] = objs[q] end
+  LOG, C_Map.GetBestMapForUnit, C_Map.GetMapInfo, ns.QuestPlaces, SUPER, ONMAP = oldLog, best, mapi, places, super, here
 end
 -- Options
 SUPER = nil; WATCH[8460] = nil; F.draw(); check("quête pas suivie : pas montrée", F.rows()[1].name._text:find("^Scorpide") and not F.rows()[2]._shown)

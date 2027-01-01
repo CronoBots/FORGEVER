@@ -118,6 +118,7 @@ PrixJcJ.lua
 Jetons.lua
 ConfortCadres.lua
 ConfortMenace.lua
+ConfortRecharges.lua
 DrainsData.lua
 ConfortDrains.lua
 ConfortCoupDeGrace.lua
