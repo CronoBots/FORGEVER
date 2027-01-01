@@ -1593,11 +1593,21 @@ local function drawRight()
   drawChart(x); drawForm(x); drawOffers(x)
 end
 -- Ce que l'addon sait des prix
+local priced = { at = -99 } -- nombre d'objets dont on a le prix, compté toutes les cinq secondes au plus
+local function pricedCount(d)
+  local now = GetTime()
+  if priced.of ~= d.prices or priced.t ~= d.t or now < priced.at or now - priced.at > 5 then
+    local n = 0
+    for _ in pairs(d.prices or {}) do n = n + 1 end
+    priced.of, priced.t, priced.at, priced.n = d.prices, d.t, now, n
+  end
+  return priced.n
+end
 local function statusText()
   if ns:IsScanning() then return ns.ahStatus or "Lecture en cours…" end
   if ns:AHFindingDeals() then return "Recherche des bonnes affaires…" end
-  local d, n = ns:AHData(), 0
-  for _ in pairs(d.prices or {}) do n = n + 1 end
+  local d = ns:AHData()
+  local n = pricedCount(d)
   local txt = (d.t or 0) > 0 and ("Prix lus " .. when(d.t) .. " · " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(n) or n) .. " objets")
     or "Lis les prix une première fois : compte une à deux minutes."
   local count, at, who = 0, 0, nil

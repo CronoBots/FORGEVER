@@ -825,13 +825,16 @@ PAGE_FUNCS.ah = function()
     name = nameOf,
   }
   local keyFn, rev = KEYS[sortBy] or KEYS.gain, ns.db.ahSortRev and true or false
-  local cache = {}
-  for _, x in ipairs(all) do cache[x] = keyFn(x) end
-  table.sort(all, function(a, c)
-    local ka, kc = cache[a], cache[c]
-    if ka ~= kc then if rev then return ka > kc end return ka < kc end
-    return a.gain > c.gain
-  end)
+  -- (par gain, dans l'ordre : la liste l'est déjà)
+  if keyFn ~= KEYS.gain or rev then
+    local cache = {}
+    for _, x in ipairs(all) do cache[x] = keyFn(x) end
+    table.sort(all, function(a, c)
+      local ka, kc = cache[a], cache[c]
+      if ka ~= kc then if rev then return ka > kc end return ka < kc end
+      return a.gain > c.gain
+    end)
+  end
   list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or #all < #ups and ns.FrEn("Avec tes filtres", "With your filters") or "Toutes les améliorations en vente", count = (not none and #all < #ups) and ns.FrEn(#all .. " sur " .. #ups, #all .. " of " .. #ups) or #all }
   for i, x in ipairs(all) do
     if i > 200 then break end

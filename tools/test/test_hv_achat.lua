@@ -152,6 +152,7 @@ ns.db.ahSuffix = { [12721] = 77, [12725] = 81 }
 check("bonus d'un suffixe jamais vu, d'après l'écart constant", ns._AHBonusFor(90) == 12734)
 local realWear, realGain = ns.CanWear, ns.UpgradeGain
 ns.CanWear = function(_, it, maxLevel) return it.req <= (maxLevel or 60) end
+ns._noRawFilter = true -- (une masse pour un chasseur : le tri sur la ligne brute l'écarterait)
 ns.UpgradeGain = function(_, k)
   if k == "item:15267::::::::60::::1:12721" then return 9, 12, "Deux mains" end
   if k == "wfo:15267" then return 2, 3, "Deux mains" end

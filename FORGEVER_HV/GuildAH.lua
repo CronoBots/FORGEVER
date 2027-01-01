@@ -61,9 +61,13 @@ local function prune(g)
 end
 
 -- Nombre de prix de la guilde, heure et auteur du plus récent
+-- (gardé cinq secondes : l'onglet et la page le demandent à chaque dessin, pour des milliers de prix)
+local info = { at = -99 }
 function ns:AHGuildInfo()
-  local g = store()
+  local g, d = store()
   if not g then return 0 end
+  local now = GetTime()
+  if info.g == g and info.sync == d.ahSyncT and now >= info.at and now - info.at < 5 then return info.n, info.newest, info.by end
   local n, newest, by, old = 0, 0, nil, time() - KEEP
   for _, e in pairs(g) do
     if (e.t or 0) >= old then
@@ -71,6 +75,7 @@ function ns:AHGuildInfo()
       if e.t > newest then newest, by = e.t, e.by end
     end
   end
+  info.g, info.sync, info.at, info.n, info.newest, info.by = g, d.ahSyncT, now, n, newest, by
   return n, newest, by
 end
 
@@ -490,7 +495,10 @@ wAccept = function(g, d, id, p, age, q, by, now, outside)
     if kc.n >= MAX_KNOWN or unknownItem(id) then return false end
     kc.n = kc.n + 1
   end
-  g[id] = { p = p, t = t, by = by, n = q, x = outside or nil, fwd = outside or nil }
+  local x = { p = p, t = t, by = by } -- (le reste seulement quand il existe : deux fois moins de place par prix)
+  if q then x.n = q end
+  if outside then x.x, x.fwd = true, true end
+  g[id] = x
   if outside then wSent[id] = t end
   return true
 end

@@ -66,13 +66,9 @@ local function facts(id)
   return nil
 end
 
-local statCache = {} -- "objet:liste" → { CLÉ = valeur }
 -- Ce qu'une variante ajoute à cet objet ; nil si la variante ou le budget ne sont pas connus (alors : lire sur le jeu)
 function ns.VariantStats(id, list)
   if not isNum(id) or not isNum(list) then return nil end
-  local ck = id .. ":" .. list
-  local hit = statCache[ck]
-  if hit then return hit end
   local vs = ns.VariantsOf(id)
   if not vs then return nil end
   local b = budget(facts(id))
@@ -84,7 +80,6 @@ function ns.VariantStats(id, list)
         local val = math.floor(part * b / 10000 + 0.5)
         if val > 0 then t[k] = val end
       end
-      statCache[ck] = t
       return t
     end
   end

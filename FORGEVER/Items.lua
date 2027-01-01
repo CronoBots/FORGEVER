@@ -67,7 +67,7 @@ function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end
   local raw = ns.ITEMS_DB and ns.ITEMS_DB[id]
-  if not raw then parsed[id] = false; return nil end
+  if not raw then return nil end -- (pas noté : le chercher de nouveau coûte autant)
   local f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15 = raw:match(ROW)
   local stats = {}
   -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
@@ -78,7 +78,11 @@ function ns.DBItem(id)
   local fx = ns.ITEM_EFFECTS and ns.ITEM_EFFECTS[id]
   if fx then for k, v in fx:gmatch("(%u+)=([%d%.]+)") do stats[k] = (stats[k] or 0) + tonumber(v) end end
   -- (seulement ce qui diffère de PLAIN : deux fois moins de mémoire pour les milliers de fiches gardées)
-  d = setmetatable({ id = id, loc = LOCS[tonumber(f1) or 0], req = tonumber(f4), ilvl = tonumber(f5), q = tonumber(f6), stats = stats, src = f15 }, PLAIN)
+  -- (8 champs au plus pour la plupart : au neuvième, le jeu double la place de la fiche)
+  local req, q = tonumber(f4), tonumber(f6)
+  d = setmetatable({ id = id, loc = LOCS[tonumber(f1) or 0], ilvl = tonumber(f5), stats = stats, src = f15 }, PLAIN)
+  if req and req ~= 1 then d.req = req end
+  if q and q ~= 2 then d.q = q end
   local cls, sub, mask, fac, speed, set = tonumber(f2), tonumber(f3), tonumber(f7), tonumber(f8), tonumber(f11), tonumber(f12)
   if cls and cls ~= 4 then d.cls = cls end
   if sub and sub ~= 0 then d.sub = sub end
@@ -221,6 +225,7 @@ do
   w:SetScript("OnEvent", function() wearSig = nil end)
 end
 local function wearProfs() if not wearSig then readWearLines() end return wearSig end
+ns._WearSig = wearProfs
 function ns.WearSkillOk(id)
   local need = ns.WEAR_SKILL and ns.WEAR_SKILL[id]
   if not need then return true end
@@ -274,12 +279,12 @@ end
 -- Tri rapide sur la ligne brute de la base, sans la lire : écarte une pièce que la classe ne portera jamais à ce
 -- niveau (sans source, emplacement inconnu, niveau requis, classes, type d'armure ou d'arme). Les pièces retenues
 -- passent ensuite les contrôles complets (CanWear…) : mêmes listes qu'avant, sans garder en mémoire les ~4 500
--- fiches lues pour rien à chaque connexion.
-local function rawMayWear(raw, class, maxLevel, id)
+-- fiches lues pour rien à chaque connexion. any : sans regarder d'où vient la pièce (en vente, elle existe bien).
+local function rawMayWear(raw, class, maxLevel, id, any)
   if type(raw) ~= "string" then return true end
-  if raw:sub(-1) == "|" then return false end -- 15e champ (source) vide
+  if not any and raw:sub(-1) == "|" then return false end -- 15e champ (source) vide
   -- vert du monde sans autre bonus que son armure, aux variantes inconnues
-  if not (id and ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[id]) and raw:find("^[^|]*|4|.*|ARMOR=%d+||||||w$") then return false end
+  if not any and not (id and ns.VARIANT_ITEMS and ns.VARIANT_ITEMS[id]) and raw:find("^[^|]*|4|.*|ARMOR=%d+||||||w$") then return false end
   local loc, cls, sub, req, mask = raw:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|[^|]*|[^|]*|([^|]*)|")
   local bit = CLASS_BIT[class]
   if not loc or not bit then return true end -- format ou classe inattendus : lecture complète
@@ -479,18 +484,19 @@ end
 
 -- Objet d'un ensemble d'apparence : celui de la base, sinon un objet gris, blanc ou vert de LooksData.lua, que la base
 -- n'a pas (elle ne garde que l'équipement utile). Mêmes champs qu'un objet de la base, sans statistiques.
-local lookItems = {}
+local lookItems, NO_STATS = {}, {} -- (aucune de ces pièces n'a de caractéristiques : la même liste vide pour toutes)
 function ns.LookItem(id)
   local d = ns.DBItem(id)
   if d then return d end
   d = lookItems[id]
   if d ~= nil then return d or nil end
   local raw = ns.LOOK_ITEMS and ns.LOOK_ITEMS[id]
-  if not raw then lookItems[id] = false; return nil end
+  if not raw then return nil end
   local loc, sub, req, ilvl, q, fac, a, h = raw:match("^(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|([^|]*)|([^|]*)$")
   local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
-  d = { id = id, loc = LOCS[tonumber(loc) or 0], cls = 4, sub = tonumber(sub), req = tonumber(req), ilvl = tonumber(ilvl), q = tonumber(q),
-    mask = 0, fac = tonumber(fac), stats = {}, dps = 0, speed = 0, set = 0, src = horde and h ~= "" and h or a }
+  d = setmetatable({ id = id, loc = LOCS[tonumber(loc) or 0], sub = tonumber(sub), req = tonumber(req), ilvl = tonumber(ilvl), q = tonumber(q),
+    stats = NO_STATS, src = horde and h ~= "" and h or a }, PLAIN)
+  if fac ~= "0" then d.fac = tonumber(fac) end
   lookItems[id] = d
   return d
 end
@@ -1171,7 +1177,10 @@ local function groupList(self, g, key)
           -- (liste d'avant raid : sans le butin de raid)
           local raid = isRaidItem(d)
           local keep = self:InGearMode(d, key)
-          local sc = keep and self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
+          local ref = "wfo:" .. d.id
+          local before = ns._Passing(ref) -- (sa valeur est gardée dans ce classement : pas une deuxième fois dans les notes)
+          local sc = keep and self:ScoreItem(ref, { profileKey = key, intrinsic = true })
+          ns._Passing(before)
           if ns.isNum(sc) then
             local x = { id = d.id, s = sc } -- (bis et raid seulement quand c'est vrai : moins de mémoire)
             if bis[d.id] then x.bis = true end

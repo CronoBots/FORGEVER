@@ -1005,7 +1005,17 @@ local cmpCache, cmpGen, cmpCount = {}, 0, 0 -- comparaisons à l'équipement por
 local scoreCache, scoreGen = {}, 0  -- scores d'objets
 local scoreCount = 0
 
+-- Un objet qu'on ne fait que noter au passage (les milliers de « … de l'aigle » de l'hôtel des ventes) : sa fiche et ses
+-- caractéristiques servent le temps de la note, rien n'en est gardé (02/01/2027 : 8 Mo retenus pour une seule page)
+-- Rend l'objet noté avant, à remettre ensuite : ces notes peuvent s'emboîter
+local pass, passInfo, passStats
+function ns._Passing(link)
+  local before = pass
+  pass, passInfo, passStats = link, nil, nil
+  return before
+end
 local function remember(link, info, stats)
+  if link == pass then passInfo, passStats = info or passInfo, stats or passStats return end
   if itemCount > cacheMax() then wipe(itemInfo); wipe(itemStats); itemCount = 0 end
   -- un lien déjà connu (fiche puis stats) ne compte qu'une fois
   if not itemInfo[link] and not itemStats[link] then itemCount = itemCount + 1 end
@@ -1015,7 +1025,7 @@ end
 
 -- Un objet est désigné par son lien (|Hitem:…|h) ou, pour la base intégrée, par « wfo:ID » (voir Items.lua).
 local function info(link)
-  local i = itemInfo[link] or dbInfo[link]
+  local i = itemInfo[link] or dbInfo[link] or link == pass and passInfo
   if i then return i end
   if not isStr(link) then return nil end
   local dbid = tonumber(link:match("^wfo:(%d+)$") or "")
@@ -1968,7 +1978,7 @@ end
 local EMPTY = {}
 function ns:GetItemStatTable(link)
   if not isStr(link) then return nil end
-  local t = itemStats[link]
+  local t = itemStats[link] or link == pass and passStats
   if t then return t, t._raw end
   -- Base intégrée (fichiers du jeu) : mêmes valeurs pour l'objet porté, en sac ou à aller chercher
   local i = info(link)
@@ -2173,7 +2183,7 @@ function ns:ScoreItem(link, opts)
     local okF, floor = pcall(ns.BisFloor, self, link, key, opts)
     if okF and ns.isNum(floor) and floor > score then score = floor end
   end
-  if scoreCount < cacheMax() then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
+  if scoreCount < cacheMax() and link ~= pass then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
   return score, stats
 end
 
@@ -2311,9 +2321,13 @@ function ns:CompareToEquipped(link, key)
   local ck = link .. "\1" .. key .. ns._measure
   local c = cmpCache[ck]
   if c then return c[1], c[2], c[3] end
+  -- (objet de la base : la comparaison gardée suffit, sa note dans cet emplacement ne resservira pas)
+  local keep, before = link ~= pass, pass
+  if keep and isStr(link) and link:sub(1, 4) == "wfo:" then ns._Passing(link) end
   local n, o, w = self:CompareRaw(link, key)
+  if pass ~= before then ns._Passing(before) end
   -- « pas comparable » n'est pas gardé : l'objet peut être chargé par le client un peu plus tard
-  if n ~= nil then cmpCache[ck] = { n, o, w }; cmpCount = cmpCount + 1 end
+  if n ~= nil and keep then cmpCache[ck] = { n, o, w }; cmpCount = cmpCount + 1 end
   return n, o, w
 end
 

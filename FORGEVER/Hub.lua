@@ -4962,7 +4962,7 @@ local function applySkin()
 end
 
 -- Améliorations en vente (pastille « Hôtel des ventes ») : compte gardé tant que l'équipement, la spé, les poids (valGen)
--- et les prix (scan, guilde) n'ont pas bougé, 30 s au plus (prix de guilde périmé, technique apprise). Un gros relevé se
+-- et les prix (scan, guilde) n'ont pas bougé, 5 min au plus (prix de guilde périmé). Un gros relevé se
 -- calcule un peu à chaque image (ns:AHUpgrades, soon) : le dernier compte reste affiché en attendant.
 local ahBadge = { n = 0 }
 local function ahBadgeCount()
@@ -4970,10 +4970,10 @@ local function ahBadgeCount()
   if ns:IsScanning() then return ahBadge.data == d and ahBadge.n or 0 end -- prix vidés pendant le scan : dernier compte
   local now, gen, t, sync = (GetTime and GetTime()) or 0, ns.valGen, d.t or 0, d.ahSyncT or 0
   if not (ahBadge.data == d and ahBadge.gen == gen and ahBadge.t == t and ahBadge.sync == sync
-    and now >= ahBadge.at and now - ahBadge.at < 30) then
-    local ok, ah, _, busy = pcall(ns.AHUpgrades, ns, { soon = true })
+    and now >= ahBadge.at and now - ahBadge.at < 300) then
+    local ok, ah, _, busy = pcall(ns.AHUpgrades, ns, { soon = true, count = true })
     if not (ok and busy) then ahBadge.data, ahBadge.gen, ahBadge.t, ahBadge.sync, ahBadge.at = d, gen, t, sync, now end
-    if not ok then ahBadge.n = 0 elseif type(ah) == "table" and (#ah > 0 or not busy) then ahBadge.n = #ah end
+    if not ok then ahBadge.n = 0 elseif ns.isNum(ah) and (ah > 0 or not busy) then ahBadge.n = ah end
   end
   return ahBadge.n
 end

@@ -82,10 +82,10 @@ RunTimers(); RunTimers()
 local _, _, busy2 = ns:AHUpgrades({ soon = true })
 check("équipement changé : liste refaite", busy2 == false)
 
--- 5) 30 s plus tard : refaite sans rien dire (la page n'attend pas)
-clock = clock + 31
+-- 5) Cinq minutes plus tard : refaite sans rien dire (la page n'attend pas)
+clock = clock + 301
 local list, _, busy3 = ns:AHUpgrades({ soon = true })
-check("30 s plus tard : refaite en arrière-plan, la page garde sa liste", busy3 == false and #list == want and pending() > 0)
+check("cinq minutes plus tard : refaite en arrière-plan, la page garde sa liste", busy3 == false and #list == want and pending() > 0)
 RunTimers(); RunTimers()
 
 -- 6) Pendant une lecture des prix : rien n'est lancé (la fin de la lecture redemande la page)

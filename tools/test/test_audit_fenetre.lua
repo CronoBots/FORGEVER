@@ -78,8 +78,8 @@ calls = 0; d.prices = {}; d.t = d.t + 60; ns:ShowHub("bags")
 check("scan terminé : pastille refaite", calls == 1 and badge() == "0")
 d.guild = { [11925] = { p = 5, t = time(), by = "X" } }; calls = 0; d.ahSyncT = time(); ns:ShowHub("bags")
 check("prix de guilde reçus : pastille refaite", calls == 1)
-calls = 0; clock = clock + 31; ns:ShowHub("bags")
-check("30 s plus tard : pastille refaite", calls == 1)
+calls = 0; clock = clock + 301; ns:ShowHub("bags")
+check("cinq minutes plus tard : pastille refaite", calls == 1)
 for id in pairs(ns.ITEMS_NAME) do local x = ns.DBItem(id); if x and x.loc == "INVTYPE_HEAD" and ns:CanWear(x) and (x.req or 0) > 50 then d.prices[id] = { p = 9, n = 1 } end end
 d.t = d.t + 60; ns:ShowHub("bags")
 local before, oScan = badge(), ns.IsScanning

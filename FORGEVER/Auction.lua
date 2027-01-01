@@ -894,7 +894,9 @@ local function scan()
       if not p or r.minPrice < p.p then
         -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
         -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
-        data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
+        local x = { p = r.minPrice, n = r.totalQuantity or 1 }
+        if r.containsOwnerItem then x.own = true end -- (écrit d'office, même vide, il doublait la place du prix)
+        data.prices[id] = x
       end
     else lowVariant(low, id, suf, r.minPrice) end
     count = count + 1
@@ -1148,10 +1150,10 @@ local function pricesNow(data)
   return prices
 end
 -- Améliorations en vente, gardées tant que rien n'a bougé : prix (scan, prix lus à l'unité, guilde), équipement, spé,
--- niveau ; 30 s au plus (prix de la guilde périmés), 3 s quand le jeu doit encore charger une variante. Un gros relevé se
+-- niveau, métiers ; 5 min au plus (prix de la guilde périmés), 3 s quand le jeu doit encore charger une variante. Un gros relevé se
 -- calcule un peu à chaque image : le 13/12/2026, 5 700 prix et 38 000 variantes après un scan complet demandaient 130 ms
 -- d'un coup, un petit arrêt du jeu à chaque clic sur « HV ».
-local UP_TTL, UP_TTL_SHORT, UP_SMALL, UP_BUDGET = 30, 3, 3000, 4
+local UP_TTL, UP_TTL_SHORT, UP_SMALL, UP_BUDGET = 300, 3, 3000, 4
 local upCache, upJobs = {}, {}
 local function upNow() return (GetTime and GetTime()) or 0 end
 local function upFresh(c, key)
@@ -1163,7 +1165,35 @@ end
 local function upKey(self, data, q)
   return table.concat({ tostring(data), tostring(data.prices), tostring(data.variants), tostring(data.hist), tostring(data.guild),
     data.t or 0, data.ahSyncT or 0,
-    self.valGen or 0, upEpoch, q.slot, q.rec and tostring(q.rec.gear) or "", q.rec and tostring(q.rec.level) or "" }, "|")
+    self.valGen or 0, upEpoch, ns._WearSig and tostring(ns._WearSig()) or "", q.slot, q.rec and tostring(q.rec.gear) or "", q.rec and tostring(q.rec.level) or "" }, "|")
+end
+-- Une ligne ne garde que ce qui lui est propre (13 000 lignes après un scan complet) : sa fiche (d) et son lien (link)
+-- sont retrouvés à la demande
+local UP_ROW = { __index = function(x, k)
+  if k == "d" then return ns.DBItem(x.id) or ns.GameItemRecord(x.id) end
+  if k == "link" and rawget(x, "suf") then return ns.AHVariantLink(x.id, x.suf, (ns:PlayerInfo() or {}).level or 60) end
+end }
+-- Gain d'un objet noté au passage : rien n'en est gardé
+local function upGain(self, link)
+  local before = ns._Passing(link)
+  local ok, diff, pct, where = pcall(self.UpgradeGain, self, link)
+  ns._Passing(before)
+  if ok then return diff, pct, where end
+end
+local function mayWear(w, id)
+  local raw = ns.ITEMS_DB and ns.ITEMS_DB[id]
+  if not raw or ns._noRawFilter then return true end
+  if not w.class then local p = ns:PlayerInfo(); w.class, w.upTo = p.class, w.q.maxLevel or p.level end
+  return ns._RawMayWear(raw, w.class, w.upTo, id, true)
+end
+-- Ajoute une ligne ; une demande « count » (la pastille du menu) ne veut que le nombre
+local function upAdd(w, id, price, gain, pct, where, suf)
+  w.n = w.n + 1
+  if w.q.count then return nil end
+  local x = setmetatable({ id = id, price = price, gain = gain, pct = pct, where = where }, UP_ROW)
+  if suf then x.suf = suf end
+  w.out[w.n] = x
+  return x
 end
 -- Ce qu'il y a à lire, copié au départ : les prix peuvent changer pendant le calcul
 local function upWork(self, data, q)
@@ -1186,19 +1216,17 @@ local function upStep(self, w, enough)
     if q.rec then
       local ok, gain, pct = pcall(self.MemberUpgrade, self, q.rec, id)
       if ok and gain then
-        local deal, avg = self:AHDeal(id, p.p)
-        w.n = w.n + 1
-        out[w.n] = { id = id, d = ns.DBItem(id), price = p.p, count = p.n, gain = gain, pct = pct, where = ns.Tr("ce qu'il porte"),
-          deal = deal, avg = avg, guild = p.guild }
+        local x = upAdd(w, id, p.p, gain, pct, ns.Tr("ce qu'il porte"))
+        if x then x.count, x.guild = p.n, p.guild; x.deal, x.avg = self:AHDeal(id, p.p) end
       end
     else
-      local d = ns.DBItem(id) or ns.GameItemRecord(id) -- (pas dans la base : lue sur le jeu, voir Items.lua)
+      -- (une pièce que ta classe ne portera pas est écartée sur la ligne brute : sa fiche n'est ni lue ni gardée)
+      local d = mayWear(w, id) and (ns.DBItem(id) or ns.GameItemRecord(id)) -- (pas dans la base : lue sur le jeu, voir Items.lua)
       if d and self:CanWear(d, q.maxLevel) then
-        local diff, pct, where = self:UpgradeGain(d.game and ("item:" .. id) or ("wfo:" .. id))
+        local diff, pct, where = upGain(self, d.game and ("item:" .. id) or ("wfo:" .. id))
         if diff and diff > 0.05 then
-          local deal, avg = self:AHDeal(id, p.p)
-          w.n = w.n + 1
-          out[w.n] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg, guild = p.guild }
+          local x = upAdd(w, id, p.p, diff, pct, where)
+          if x then x.count, x.guild = p.n, p.guild; x.deal, x.avg = self:AHDeal(id, p.p) end
         end
       end
     end
@@ -1211,14 +1239,15 @@ local function upStep(self, w, enough)
     local _, to, suf, price, h = w.vv[w.j]:find(VARIANT, w.at)
     if to then w.at, w.seen = to + 1, w.seen + 1 else w.j, w.at = w.j + 1, 1 end
     suf, price, h = tonumber(suf), tonumber(price), tonumber(h)
-    local d = id and h and h >= w.recent and ns.DBItem(id)
+    local d = id and h and h >= w.recent and mayWear(w, id) and ns.DBItem(id)
     if d and self:CanWear(d, q.maxLevel) then
       local link = ns.AHVariantLink(id, suf, w.level)
       local diff, pct, where
-      if link then diff, pct, where = self:UpgradeGain(link) end
+      if link then
+        diff, pct, where = upGain(self, link)
+      end
       if diff and diff > 0.05 then
-        w.n = w.n + 1
-        out[w.n] = { id = id, suf = suf, link = link, d = d, price = price, gain = diff, pct = pct, where = where }
+        upAdd(w, id, price, diff, pct, where, suf)
       elseif link and not diff and C_Item and C_Item.RequestLoadItemDataByID then
         pcall(C_Item.RequestLoadItemDataByID, id)
         w.short = true
@@ -1230,6 +1259,7 @@ local function upStep(self, w, enough)
   return true
 end
 local function upSame(a, b)
+  if type(a) == "number" or type(b) == "number" then return a == b end
   if not a or #a ~= #b then return false end
   for i, x in ipairs(b) do
     local y = a[i]
@@ -1240,12 +1270,29 @@ end
 -- La liste à jour (gardée : ne pas la modifier). soon : sans attendre, la dernière liste tout de suite et busy vrai si
 -- la page doit attendre la nouvelle, calculée un peu à chaque image ; ns._AHUpgradesReady() est appelé quand elle est
 -- prête et que la page l'attendait ou qu'elle a changé. Petit relevé (3 000 prix et variantes au plus) : d'un coup.
+-- Fenêtre fermée depuis une minute : les listes sont rendues à la mémoire (la pastille garde son nombre)
+local upTrim = false
+local function upKeep(q, w, key)
+  upCache[q.slot] = { key = key, out = q.count and w.n or w.out, at = upNow(), short = w.short }
+  if q.count or upTrim or w.n < 200 or not (C_Timer and C_Timer.After) then return end
+  upTrim = true
+  local function look()
+    if WFOHubFrame and WFOHubFrame:IsShown() then C_Timer.After(60, look) return end
+    upTrim = false
+    for slot, c in pairs(upCache) do if type(c.out) == "table" then upCache[slot] = nil end end
+  end
+  C_Timer.After(60, look)
+end
 local function upGet(self, q, soon)
   local data = self:AHData()
   local key = upKey(self, data, q)
   local c = upCache[q.slot]
+  if q.count then -- (la liste entière est là : son nombre)
+    local full = upCache[q.full]
+    if full and upFresh(full, upKey(self, data, { slot = q.full })) then return #full.out, false end
+  end
   if upFresh(c, key) then return c.out, false end
-  local stale = c and c.out or {}
+  local stale = c and c.out or q.count and 0 or {}
   local job = upJobs[q.slot]
   if soon and job and job.key == key then return stale, job.wait end
   if soon and self:IsScanning() then return stale, false end -- (prix à moitié lus : la fin de la lecture redemande la page)
@@ -1254,8 +1301,8 @@ local function upGet(self, q, soon)
   if not soon or w.ni + w.size <= UP_SMALL or not (ms and C_Timer and C_Timer.After) then
     upJobs[q.slot] = nil
     upStep(self, w)
-    upCache[q.slot] = { key = key, out = w.out, at = upNow(), short = w.short }
-    return w.out, false
+    upKeep(q, w, key)
+    return upCache[q.slot].out, false
   end
   -- (une liste périmée par le temps seul se refait sans rien dire : la page n'attend rien)
   w.key, w.wait = key, not (c and c.key == key)
@@ -1275,8 +1322,8 @@ local function upGet(self, q, soon)
     if not upStep(self, w, function() return ms() - started > budget end) then C_Timer.After(0, step) return end
     upJobs[q.slot] = nil
     local before = upCache[q.slot]
-    upCache[q.slot] = { key = w.key, out = w.out, at = upNow(), short = w.short }
-    if (w.wait or not upSame(before and before.out, w.out)) and ns._AHUpgradesReady then pcall(ns._AHUpgradesReady) end
+    upKeep(q, w, w.key)
+    if (w.wait or not upSame(before and before.out, upCache[q.slot].out)) and ns._AHUpgradesReady then pcall(ns._AHUpgradesReady) end
   end
   C_Timer.After(0, step)
   return stale, w.wait
@@ -1315,11 +1362,14 @@ function ns.AHVariantLink(id, suffix, level)
   if not (ns.isNum(id) and b) then return nil end
   return string.format("item:%d::::::::%d::::1:%d", id, level or 60, b)
 end
--- opts : { maxLevel = niveau requis le plus haut (par défaut le tien), soon = sans attendre (voir upGet) }. Rend la
+-- opts : { count = seulement leur nombre (rien d'autre n'est gardé), maxLevel = niveau requis le plus haut (par défaut le tien), soon = sans attendre (voir upGet) }. Rend la
 -- liste triée par gain (gardée : ne pas la modifier), l'heure de la lecture des prix, et busy.
 function ns:AHUpgrades(opts)
   local maxLevel = opts and ns.isNum(opts.maxLevel) and opts.maxLevel or nil
-  local out, busy = upGet(self, { slot = "me:" .. tostring(maxLevel or ""), maxLevel = maxLevel }, opts and opts.soon)
+  local slot = "me:" .. tostring(maxLevel or "")
+  local q = { slot = slot, maxLevel = maxLevel }
+  if opts and opts.count then q.slot, q.full, q.count = "n:" .. slot, slot, true end
+  local out, busy = upGet(self, q, opts and opts.soon)
   return out, self:AHData().t, busy
 end
 
