@@ -140,10 +140,10 @@ SHOWN = 1420
 check(dotsNow() == 0, "carte d'un autre continent : aucun point")
 SHOWN = 1411
 -- 8) Le point du chemin le plus proche de toi
-local i, d = C.nearest({ 0, 0, 100, 0, 100, 100 }, 50, 3)
-check(i == 3 and math.abs(d - 3) < 1e-6, "le trait le plus proche", tostring(i) .. " / " .. tostring(d))
-i, d = C.nearest({ 0, 0, 100, 0, 100, 100 }, 104, 50)
-check(i == 5 and math.abs(d - 4) < 1e-6, "le second trait", tostring(i) .. " / " .. tostring(d))
+local i, d = ns.Chemins.project({ 0, 0, 100, 0, 100, 100 }, 50, 3)
+check(i == 1 and math.abs(d - 3) < 1e-6, "le trait le plus proche", tostring(i) .. " / " .. tostring(d))
+i, d = ns.Chemins.project({ 0, 0, 100, 0, 100, 100 }, 104, 50)
+check(i == 3 and math.abs(d - 4) < 1e-6, "le second trait", tostring(i) .. " / " .. tostring(d))
 -- 9) Vols appris : d'Orgrimmar aux Tarides, sur la carte de Kalimdor, des points de vol en plus des points à pied
 for _, v in ipairs(ns.LIEUX.vols) do if v[2] == 1454 or v[2] == 1413 then known.vols.known[v[1]] = true end end
 standAt(1454, 50, 50); go(1413, 52, 30)

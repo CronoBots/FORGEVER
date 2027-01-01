@@ -7,7 +7,8 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagé
 -- suivent aussi pendant le combat.
 -- Monstres : QuetesMonstresData.lua et ConfortQuetesData.lua (QuestieDB, GPL-3.0) ; noms : ceux que rend le jeu.
 
-local MAX, W, H, GAP, FACE = 5, 256, 50, 4, 42
+-- (une carte par quête : son titre en haut, HEAD, puis une ligne par monstre, H ; GAP entre deux cartes)
+local MAX, W, H, HEAD, FOOT, GAP, FACE = 5, 250, 40, 24, 5, 4, 32
 local MAX_MACRO = 250 -- octets d'une macro (le jeu en lit 255)
 local KILL_ICON = "Interface\\Icons\\INV_Sword_04"
 
@@ -226,7 +227,18 @@ local function targets(max)
           end
           t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
           t.have, t.need, t.super = num(o.numFulfilled) or 0, num(o.numRequired) or 0, q == super
+          t.spot = key
           t.at, t.far = nearest(q, key, zone)
+          if not t.at and not here then -- (ses lieux sont dans une autre zone : la flèche sait y mener)
+            local done = {}
+            for _, p in ipairs(ask(ns.QuestPlaces, q) or {}) do
+              if p.key == key and not done[p.map] then
+                done[p.map] = true
+                local at, d = nearest(q, key, p.map)
+                if at and (not t.at or d < t.far) then t.at, t.far = at, d end
+              end
+            end
+          end
           if not here or here(q, key, header, t) then out[#out + 1] = t end
         end
       end
@@ -254,6 +266,18 @@ local function targets(max)
   return list
 end
 
+-- Les monstres d'une même quête à la suite, à la place du premier d'entre eux
+local function grouped(l)
+  local out, done = {}, {}
+  for _, t in ipairs(l) do
+    if not done[t.quest] then
+      done[t.quest] = true
+      for _, o in ipairs(l) do if o.quest == t.quest then out[#out + 1] = o end end
+    end
+  end
+  return out
+end
+
 -- La macro : rien ne reste ciblé d'avant (hors combat), puis chaque nom tant que rien n'est ciblé, jamais un mort ; le
 -- signe seulement sur un ennemi vivant qui n'en a pas. keep : on vise déjà l'un d'eux, le jeu passe au suivant du même nom.
 local function macro(list, keep)
@@ -271,7 +295,7 @@ end
 ---------------------------------------------------------------------------
 -- À l'écran
 ---------------------------------------------------------------------------
-local box, rows, list = nil, {}, {}
+local box, rows, cards, list = nil, {}, {}, {}
 local refresh
 local function place()
   local p = ns.db.confortPos and ns.db.confortPos.ciblesQuete
@@ -346,18 +370,31 @@ local function tip(b)
   ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
   GameTooltip:Show()
 end
+local BAR = W - 8 - 8 - FACE - 9 - 66 -- (66 : la place de la distance)
+-- La carte d'une quête : le fond des infobulles du jeu, son rond (celui du journal : doré si la flèche la suit) et son titre
+local function card(i)
+  local c = CreateFrame("Frame", nil, box, "TooltipBackdropTemplate")
+  c:SetWidth(W); c:SetFrameLevel(box:GetFrameLevel() + 1); c:Hide()
+  c.ring = c:CreateTexture(nil, "ARTWORK"); c.ring:SetSize(17, 17); c.ring:SetPoint("TOPLEFT", 9, -6)
+  c.dots = c:CreateTexture(nil, "OVERLAY"); c.dots:SetSize(17, 17); c.dots:SetPoint("CENTER", c.ring)
+  c.title = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); c.title:SetPoint("LEFT", c.ring, "RIGHT", 5, 0); c.title:SetPoint("RIGHT", c, "RIGHT", -9, 0)
+  c.title:SetJustifyH("LEFT"); if c.title.SetWordWrap then c.title:SetWordWrap(false) end
+  -- (le titre se saisit aussi pour déplacer)
+  c:EnableMouse(true); c:RegisterForDrag("LeftButton"); c:SetScript("OnDragStart", lift); c:SetScript("OnDragStop", drop)
+  c:SetScript("OnEnter", showGrip)
+  cards[i] = c
+  return c
+end
 local function build(i)
   local b = CreateFrame("Button", "FORGEVERCibleQuete" .. i, box, "SecureActionButtonTemplate")
   b.t, b.drawn, b.look = false, false, false
-  b:SetSize(W, H); b:SetPoint("TOPLEFT", 0, -(i - 1) * (H + GAP)); b:Hide()
+  b:SetSize(W - 8, H); b:Hide() -- (sa place : layout)
+  b:SetFrameLevel(box:GetFrameLevel() + 5)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:SetAttribute("useOnKeyDown", false); b:SetAttribute("type1", "macro")
-  -- Le fond des infobulles du jeu, dessous : il ne prend pas la souris
-  local back = CreateFrame("Frame", nil, b, "TooltipBackdropTemplate"); back:SetAllPoints(); back:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
-  b.back = back
-  b.hover = b:CreateTexture(nil, "HIGHLIGHT"); b.hover:SetPoint("TOPLEFT", 3, -3); b.hover:SetPoint("BOTTOMRIGHT", -3, 3); b.hover:SetColorTexture(1, 0.82, 0, 0.12)
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT"); b.hover:SetAllPoints(); b.hover:SetColorTexture(1, 0.82, 0, 0.12)
   -- Halo quand il est devant toi
-  b.glow = back:CreateTexture(nil, "ARTWORK"); b.glow:SetPoint("TOPLEFT", 3, -3); b.glow:SetPoint("BOTTOMLEFT", 3, 3); b.glow:SetWidth(3); b.glow:SetColorTexture(0.3, 1, 0.35, 0.95); b.glow:Hide()
-  b.face = b:CreateTexture(nil, "ARTWORK"); b.face:SetSize(FACE - 6, FACE - 6); b.face:SetPoint("LEFT", 10, 0)
+  b.glow = b:CreateTexture(nil, "ARTWORK"); b.glow:SetPoint("TOPLEFT", 0, -2); b.glow:SetPoint("BOTTOMLEFT", 0, 2); b.glow:SetWidth(3); b.glow:SetColorTexture(0.3, 1, 0.35, 0.95); b.glow:Hide()
+  b.face = b:CreateTexture(nil, "ARTWORK"); b.face:SetSize(FACE, FACE); b.face:SetPoint("LEFT", 8, 0)
   b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetPoint("TOPLEFT", b.face, -1, 1); b.edge:SetPoint("BOTTOMRIGHT", b.face, 1, -1); b.edge:SetColorTexture(0.55, 0.42, 0.14, 1)
   b.dark = b:CreateTexture(nil, "BORDER"); b.dark:SetAllPoints(b.face); b.dark:SetColorTexture(0.05, 0.06, 0.1, 1)
   b.model = CreateFrame("PlayerModel", nil, b); b.model:SetAllPoints(b.face); b.model:Hide()
@@ -366,17 +403,13 @@ local function build(i)
   -- Par-dessus le visage : le signe qui sera posé
   b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel(b:GetFrameLevel() + 3)
   b.mark = b.over:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(16, 16); b.mark:SetPoint("CENTER", b.face, "BOTTOMRIGHT", -3, 4)
-  b.count = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.count:SetPoint("TOPRIGHT", -10, -9); b.count:SetJustifyH("RIGHT")
+  b.count = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.count:SetPoint("TOPRIGHT", -8, -4); b.count:SetJustifyH("RIGHT")
   b.name = b.over:CreateFontString(nil, "OVERLAY", "GameFontNormal"); b.name:SetPoint("TOPLEFT", b.face, "TOPRIGHT", 9, -1); b.name:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
-  -- Le rond de la quête, celui du journal et de la carte (01/01/2027, « avoir le logo de quête à côté du nom ») : sombre, ou
-  -- doré pour la quête que la flèche suit
-  b.ring = b.over:CreateTexture(nil, "ARTWORK"); b.ring:SetSize(18, 18); b.ring:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 7, -1)
-  b.dots = b.over:CreateTexture(nil, "OVERLAY"); b.dots:SetSize(18, 18); b.dots:SetPoint("CENTER", b.ring)
-  -- L'avancée, en fine barre au bas du cadre
-  b.bar = b.over:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("BOTTOMLEFT", 4, 4); b.bar:SetHeight(2); b.bar:SetColorTexture(1, 0.82, 0, 0.9); b.bar:Hide()
-  b.quest = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.quest:SetPoint("LEFT", b.ring, "RIGHT", 4, 0); b.quest:SetPoint("RIGHT", -10, 0)
-  b.quest:SetTextColor(0.75, 0.77, 0.83)
-  for _, t in ipairs({ b.name, b.quest }) do t:SetJustifyH("LEFT"); if t.SetWordWrap then t:SetWordWrap(false) end end
+  -- L'avancée : une barre sous le nom ; à sa droite, la distance (ou « en vue »)
+  b.far = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.far:SetPoint("BOTTOMRIGHT", -8, 5); b.far:SetJustifyH("RIGHT")
+  b.trough = b.over:CreateTexture(nil, "BORDER"); b.trough:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 9, 4); b.trough:SetSize(BAR, 4); b.trough:SetColorTexture(1, 1, 1, 0.14)
+  b.bar = b.over:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("LEFT", b.trough); b.bar:SetHeight(4); b.bar:SetColorTexture(1, 0.82, 0, 0.95); b.bar:Hide()
+  b.name:SetJustifyH("LEFT"); if b.name.SetWordWrap then b.name:SetWordWrap(false) end
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", lift)
   b:SetScript("OnDragStop", drop)
@@ -447,27 +480,59 @@ local function paintCount(b)
   if type(o) == "table" then t.have, t.need, t.finished = num(o.numFulfilled) or t.have, num(o.numRequired) or t.need, o.finished == true end
   b.count:SetText(t.finished and "|A:common-icon-checkmark:14:14|a" or t.need > 0 and (t.have .. "/" .. t.need) or "")
   local part = t.finished and 1 or t.need > 0 and math.min(1, t.have / t.need) or 0
-  b.bar:SetShown(part > 0); if part > 0 then b.bar:SetWidth((W - 8) * part) end
+  b.bar:SetShown(part > 0); if part > 0 then b.bar:SetWidth(BAR * part) end
   b.over:SetAlpha(t.finished and 0.55 or 1)
+end
+-- « 85 m », « 1,2 km », ou « en vue » ; suivie chaque seconde, aussi en combat
+local function paintFar(b)
+  local t = b.t
+  if not t then return end
+  if t.near then b.far:SetText(ns.FrEn("en vue", "in sight")); b.far:SetTextColor(0.3, 1, 0.35) return end
+  if t.at then local at, d = nearest(t.quest, t.spot, t.at.map); if at then t.at, t.far = at, d end end
+  local d = t.at and t.far
+  if not d or d >= 1e6 then b.far:SetText("") return end
+  b.far:SetText(ask(ns.DistanceText, d) or "")
+  b.far:SetTextColor(0.72, 0.75, 0.82)
 end
 local function paint(b, t)
   b.t = t
   b:SetAttribute("macrotext1", macro(t.names))
-  b.name:SetText(t.names[1]); b.quest:SetText(t.title)
+  b.name:SetText(t.names[1])
   b.glow:SetShown(t.near ~= nil)
   local m = ns.TargetMark()
   b.mark:SetShown(m > 0)
   if m > 0 then b.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m) end
-  ns.GameArt(b.ring, t.super and "ui-questpoi-questnumber-supertracked" or "ui-questpoi-questnumber")
-  ns.GameArt(b.dots, t.super and "quest-in-progress-icon-brown" or "quest-in-progress-icon-yellow")
-  if not b.ring:IsShown() then -- (dessin absent de ce client : le point d'interrogation des quêtes)
-    b.ring:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon"); b.ring:SetTexCoord(0, 1, 0, 1); b.ring:Show(); b.dots:Hide()
-  end
-  paintFace(b, t); paintCount(b)
-  local room = W - FACE - 14
-  fit(b.name, room - 6 - (num(ask(b.count.GetStringWidth, b.count)) or 30)); fit(b.quest, room - 26)
+  paintFace(b, t); paintCount(b); paintFar(b)
+  fit(b.name, W - 8 - 8 - FACE - 9 - 14 - (num(ask(b.count.GetStringWidth, b.count)) or 30))
   b:Show()
   if GameTooltip:IsOwned(b) then tip(b) end
+end
+-- Chaque quête et ses monstres, l'une sous l'autre ; rend la hauteur de l'ensemble
+local function layout()
+  local y, k, n = 0, 0, #list
+  local i = 1
+  while i <= n do
+    local q, c, first = list[i].quest, nil, i
+    k = k + 1; c = cards[k] or card(k)
+    while i <= n and list[i].quest == q do
+      local b = rows[i]
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -(y + HEAD + (i - first) * H))
+      i = i + 1
+    end
+    local t = list[first]
+    c:ClearAllPoints(); c:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y); c:SetHeight(HEAD + (i - first) * H + FOOT)
+    c.title:SetText(t.title); fit(c.title, W - 42)
+    if t.super then c.title:SetTextColor(1, 0.82, 0) else c.title:SetTextColor(0.85, 0.87, 0.92) end
+    ns.GameArt(c.ring, t.super and "ui-questpoi-questnumber-supertracked" or "ui-questpoi-questnumber")
+    ns.GameArt(c.dots, t.super and "quest-in-progress-icon-brown" or "quest-in-progress-icon-yellow")
+    if not c.ring:IsShown() then -- (dessin absent de ce client : le point d'interrogation des quêtes)
+      c.ring:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon"); c.ring:SetTexCoord(0, 1, 0, 1); c.ring:Show(); c.dots:Hide()
+    end
+    c:Show()
+    y = y + HEAD + (i - first) * H + FOOT + GAP
+  end
+  for j = k + 1, #cards do cards[j]:Hide() end
+  return math.max(1, y - GAP)
 end
 local function hidden()
   if not ns:ConfortOn("questFaces") or ask(UnitOnTaxi, "player") then return true end
@@ -478,18 +543,25 @@ end
 local retry
 local function draw()
   if box and box.moving then return end
-  list = hidden() and {} or targets(math.min(num(ns:Confort("questFacesMax")) or 4, MAX))
+  list = hidden() and {} or grouped(targets(math.min(num(ns:Confort("questFacesMax")) or 4, MAX)))
   local n = #list
   if n > 0 and not box then
     box = CreateFrame("Frame", "FORGEVERCiblesQuete", UIParent); box.moving = false
     box:SetFrameStrata("LOW"); box:SetMovable(true); box:SetClampedToScreen(true); box:SetSize(W, H)
+    box.wait = 0
+    box:SetScript("OnUpdate", function(self, s)
+      self.wait = self.wait + s
+      if self.wait < 1 then return end
+      self.wait = 0
+      for _, b in ipairs(rows) do if b:IsShown() then paintFar(b) end end
+    end)
     place()
   end
   if not box then return end
   for i = 1, n do paint(rows[i] or build(i), list[i]) end
   for i = n + 1, #rows do rows[i]:Hide(); rows[i].t = false; rows[i]:SetAttribute("macrotext1", nil) end
   box:SetShown(n > 0)
-  box:SetHeight(math.max(1, n * (H + GAP) - GAP))
+  box:SetHeight(layout())
   -- Un nom ou un visage que le jeu cherche encore : on redemande, trente fois au plus
   local more = false
   for id, k in pairs(waiting) do if k < 30 then waiting[id] = k + 1; more = true end end
@@ -515,4 +587,4 @@ ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesHere", "questFace
   _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")
   refresh()
 end)
-ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end, grip = function() return grip end } -- (tests)
+ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end, grip = function() return grip end, cards = function() return cards end } -- (tests)

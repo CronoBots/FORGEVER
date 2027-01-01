@@ -66,65 +66,10 @@ end
 ---------------------------------------------------------------------------
 -- Les morceaux du trajet : { ride = vrai/faux, c, zone, pts = { n, w, n, w… } }
 ---------------------------------------------------------------------------
--- Le chemin à pied du premier morceau : les tournants, depuis là où tu es. Recalculé quand la flèche change de chemin
--- ou que tu t'en écartes de plus de 60 mètres.
-local first = {}
+-- Le premier morceau à pied : celui que suit la pointe de la flèche (ConfortFleche.lua), depuis là où tu es
 local later, laterCount = {}, 0 -- [clé] = { pts, job, failed } : les morceaux à pied suivants
 local redraw
-local function turns(c, path, n, w)
-  local out = {}
-  for i, k in ipairs(path) do
-    local a, b = P.pos(k)
-    out[#out + 1] = a; out[#out + 1] = b
-  end
-  if n then out[#out + 1] = n; out[#out + 1] = w end -- (la dernière ligne droite : le lieu exact)
-  return out
-end
--- Le point du chemin le plus proche de toi : on repart du bout de son trait. Rend l'indice (du n) et l'écart en mètres.
-local function nearest(pts, n, w)
-  local best, bd = nil, nil
-  for i = 1, #pts - 3, 2 do
-    local an, aw, bn, bw = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-    local dn, dw = bn - an, bw - aw
-    local len = dn * dn + dw * dw
-    local t = len > 0 and ((n - an) * dn + (w - aw) * dw) / len or 0
-    t = t < 0 and 0 or t > 1 and 1 or t
-    local d = (an + dn * t - n) ^ 2 + (aw + dw * t - w) ^ 2
-    if not bd or d < bd then best, bd = i + 2, d end
-  end
-  return best, bd and math.sqrt(bd) or nil
-end
-local function firstWalk(leg, c, n, w)
-  local direct = { n, w, leg.n, leg.w }
-  if not (P and P.has(c) and leg.field) then return direct end
-  if first.field ~= leg.field then
-    if first.job then first.job.cancelled = true end
-    first = { field = leg.field }
-  end
-  if first.pts then
-    local i, d = nearest(first.pts, n, w)
-    if i and d < 60 then
-      local out = { n, w }
-      for j = i, #first.pts do out[#out + 1] = first.pts[j] end
-      return out
-    end
-    first.pts = nil
-  end
-  if not first.job and now() - (first.tried or -10) > 2 then
-    first.tried = now()
-    local k = P.cell(c, n, w, 2)
-    local field = leg.field
-    if k and field[k] then
-      local mine = first
-      mine.job = P.start(function()
-        local path = P.follow(c, field, k, 4000)
-        mine.job = nil
-        if path and path[2] then mine.pts = turns(c, path, leg.n, leg.w); if redraw then redraw() end end
-      end, false, function() mine.job = nil end)
-    end
-  end
-  return direct
-end
+local function firstWalk(leg, n, w, rest) return rest(n, w) or { n, w, leg.n, leg.w } end
 -- Un morceau à pied plus loin sur le trajet : calculé une fois, l'un après l'autre
 local busy = false
 local function laterWalk(c, an, aw, bn, bw)
@@ -141,17 +86,9 @@ local function laterWalk(c, an, aw, bn, bw)
   if e.failed or e.job or busy then return direct end
   busy = true
   e.job = P.start(function()
-    local goal, from = P.cell(c, bn, bw, 6), P.cell(c, an, aw, 6)
-    local path
-    if goal and from and goal ~= from then
-      local field = P.spread(c, goal, { [from] = true }, 0)
-      path = field[from] and P.follow(c, field, from, 5000) or nil
-    end
+    e.pts = P.way(c, an, aw, bn, bw)
+    e.failed = not e.pts
     e.job, busy = nil, false
-    if path and path[2] then
-      e.pts = turns(c, path, bn, bw)
-      e.pts[1], e.pts[2] = an, aw
-    else e.failed = true end
     if redraw then redraw() end
   end, false, function() e.job, e.failed, busy = nil, true, false end)
   return direct
@@ -168,12 +105,12 @@ end
 -- Tous les morceaux, du joueur à la destination. Rien si la flèche ne mène nulle part.
 -- near : seulement le morceau où tu marches (la minicarte, FlecheMinicarte.lua : rien d'autre n'est calculé pour elle)
 local function pieces(near)
-  local target, leg, plan = ns.ArrowTrip()
+  local target, leg, plan, rest = ns.ArrowTrip()
   if not (target and leg) then return nil end
   local c, n, w = me()
   if not c or c ~= leg.c then return nil end
   local here = leg.map
-  local out = { { c = c, zone = here, pts = firstWalk(leg, c, n, w) } }
+  local out = { { c = c, zone = here, pts = firstWalk(leg, n, w, rest) } }
   if near then return out end
   local zoneT = target.zone or ns._Fleche.zoneOf(target.map) or target.map
   local tc, tn, tw = world(target.map, target.x, target.y)
@@ -324,5 +261,5 @@ function ns.PathPlace(map, x, y, shown)
   if not r then return stitched and ns.MapBridge.place(map, x, y, shown) or nil end
   return place(r[1], r[2] - (r[2] - r[4]) * y, r[3] - (r[3] - r[5]) * x, map, shown, stitched)
 end
-ns._FlecheChemin = { draw = redraw, dots = dots, pieces = pieces, nearest = nearest, place = place, -- (tests)
+ns._FlecheChemin = { draw = redraw, dots = dots, pieces = pieces, place = place, -- (tests)
   shown = function() local n, r = 0, 0; for _, d in ipairs(dots) do if d.on then n = n + 1; if d.ride then r = r + 1 end end end return n, r end }

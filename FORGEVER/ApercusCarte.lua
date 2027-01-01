@@ -410,14 +410,14 @@ P("questMarks", function()
     { label = L("Messager zhévra", "Zhevra Runner"), value = 0.6, color = { 0.8, 0.1, 0.1 }, right = "|TInterface\\Cursor\\Pickup:14|t " .. gold("2/4") } },
     caption = L("L'épée : à tuer. Le sac : il porte un objet de ta quête. Rien en donjon.", "The sword: to kill. The bag: it carries an item for your quest. Nothing in dungeons.") }
 end)
--- QuetesCibles.lua, build() : le visage, le nom, la progression et la quête ; le signe que pose le clic
+-- QuetesCibles.lua, card() et build() : la quête, puis le visage, le nom, la progression et la distance ; le signe que pose le clic
 P("questFaces", function()
   local skull, logo = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:14|t ", "|TInterface\\GossipFrame\\ActiveQuestIcon:14|t "
   return { kind = "list", rows = {
-    { icon = I .. "Ability_Hunter_Pet_Boar", text = skull .. gold(L("Sanglier tacheté", "Mottled Boar")) .. white("   3/8") },
     { text = logo .. soft(L("La dent tranchante", "Cutting Teeth")) },
-    { icon = I .. "Ability_Hunter_Pet_Scorpid", text = skull .. gold(L("Scorpide ouvrier", "Scorpid Worker")) .. white("   4/10") },
-    { text = logo .. soft(L("L'aiguillon du scorpide", "Sting of the Scorpid")) } },
+    { icon = I .. "Ability_Hunter_Pet_Boar", text = skull .. gold(L("Sanglier tacheté", "Mottled Boar")) .. white("   3/8   85 m") },
+    { text = logo .. soft(L("L'aiguillon du scorpide", "Sting of the Scorpid")) },
+    { icon = I .. "Ability_Hunter_Pet_Scorpid", text = skull .. gold(L("Scorpide ouvrier", "Scorpid Worker")) .. white("   4/10   140 m") } },
     caption = L("En jeu, c'est le portrait du monstre. Un clic le cible et lui pose ton signe.", "In game, it shows the monster's portrait. A click targets it and puts your mark on it.") }
 end)
 -- ConfortQuetes.lua, sparkle() : le réglage du jeu qui fait briller ce qui se ramasse

@@ -57,7 +57,7 @@ FireEvent("QUEST_LOG_UPDATE"); RunTimers()
 local L = F.targets()
 check("seulement les objectifs pas finis : le guide et un porteur", #L == 2 and L[1].names[1] == "Guide Mort-bois", #L)
 local b = F.rows()[1]
-check("la ligne : nom, quête, progression", b and b._shown and b.name._text == "Guide Mort-bois" and b.quest._text == "Allié des Grumegueules" and b.count._text == "3/6", b and b.count._text)
+check("la ligne : nom, quête, progression", b and b._shown and b.name._text == "Guide Mort-bois" and F.cards()[1].title._text == "Allié des Grumegueules" and b.count._text == "3/6", b and b.count._text)
 local m = b:GetAttribute("macrotext1")
 check("clic : la macro cible puis marque un ennemi vivant", b:GetAttribute("type1") == "macro" and m:find("/targetexact Guide Mort-bois\n/cleartarget [dead]", 1, true) and m:find("[harm,nodead] ~8", 1, true), m)
 check("macro sous la limite du jeu", #m <= 255 and #F.rows()[2]:GetAttribute("macrotext1") <= 255)
@@ -72,9 +72,9 @@ do
   MockFrame.GetDisplayInfo = function(s) return rawget(s, "_creature") == 7155 and 6811 or 0 end
   SetPortraitTextureFromCreatureDisplayID = function(_, id) asked = id end
   F.draw(); check("portrait bien cadré du jeu", asked == 6811 and b.face._shown, asked)
-  check("le logo de la quête, à côté de son nom", b.ring._shown == true)
+  check("le logo de la quête, à côté de son nom", F.cards()[1].ring._shown == true)
   local large; b.bar.SetWidth = function(_, w) large = w end; F.draw()
-  check("barre d'avancée : la moitié", b.bar._shown and large == 124, large)
+  check("barre d'avancée : la moitié", b.bar._shown and large > 50 and math.abs(large * 2 - (250 - 16 - 32 - 9 - 66)) < 0.01, large)
   MockFrame.GetDisplayInfo = nil
 end
 -- Signe choisi
@@ -130,6 +130,19 @@ do
   l = F.targets(); check("dans un donjon : ses quêtes à lui", #l == 1 and l[1].quest == 789, #l)
   table.remove(LOG, 2); INST, GetInstanceInfo = nil, info
   ONMAP, ns._QuestSpots = all, spots
+end
+-- Une carte par quête : ses monstres à la suite, son titre une seule fois, la distance à droite (01/01/2027)
+do
+  local log, o1, o2, dist = LOG, OBJ[789], OBJ[8460], ns.DistanceTo
+  OBJ[8460] = { kill("Guide Mort-bois", 1), kill("Jardinier Mort-bois", 2) }
+  ns.DistanceTo = function() return 85 end
+  F.draw()
+  local r, c = F.rows(), F.cards()
+  local both = 0; for _, b in ipairs(r) do if b._shown and b.t.quest == 8460 then both = both + 1 end end
+  check("deux monstres d'une même quête : à la suite", both == 2 and r[1].t.quest == r[2].t.quest and r[3].t.quest ~= r[1].t.quest, both)
+  local shown = 0; for _, k in ipairs(c) do if k._shown then shown = shown + 1 end end
+  check("une carte par quête", shown == 2 and c[1].title._text ~= c[2].title._text, shown)
+  OBJ[789], OBJ[8460], ns.DistanceTo = o1, o2, dist; F.draw()
 end
 -- « Je suis au Berceau-de-l'Hiver et ça me propose des cibles d'une autre région ? » (01/01/2027) : ses trois quêtes, que la
 -- carte du jeu dessine toutes ici ; une seule se fait ici. Une quatrième, sans lieu connu, rangée sous Gangrebois

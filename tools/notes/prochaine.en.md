@@ -68,6 +68,9 @@
 - **Sales on the way: the right amount.** When a sale goes in several parts, the money expected follows the number sold. <!-- option: mailIconSales -->
 - **Dates your way.** Month/day in English, day/month in other languages, everywhere in the addon. When you create a guild event, type the date the way you see it.
 - **The path goes around big trees and rocks.** It only knew the slopes: it now leads you past the giants of Felwood, no longer through them. <!-- option: arrowPath -->
+- **One path for the arrow and the dots.** The arrow follows exactly the line on the map, turns smoothly and no longer jumps from one way to another. <!-- option: arrow -->
+- **Underground too.** In Timbermaw Hold and the tunnels to Mount Hyjal, the arrow follows the real corridor. In any other cave, it leads you back the way you came in. <!-- option: arrow -->
+- **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. <!-- option: questFaces -->
 - **Quests in the right place.** The game sometimes shows a quest in the wrong zone (Felwood's Blood Amber, in Mount Hyjal). The arrow now checks every quest against its known places and leads you where it is really done. <!-- option: arrow -->
 - **Mount Hyjal and the Riverglades have their real path.** The arrow no longer cuts through mountains: it takes you into Hyjal through the tunnels south of Winterspring, and into the Riverglades by their real roads. Timbermaw Hold can be crossed too. <!-- option: arrowPath -->
 - **Smaller crossings on the map.** The icons marking a way between two zones are smaller. <!-- option: lmTransitions -->

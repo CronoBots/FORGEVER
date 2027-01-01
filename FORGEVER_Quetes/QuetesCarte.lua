@@ -96,7 +96,7 @@ function ns.QuestPlaces(q, done)
   end
   for _, map in ipairs(placed[q]) do
     local s = spots(map)[q] or {}
-    for _, key in ipairs(left) do for _, p in ipairs(s[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y } end end
+    for _, key in ipairs(left) do for _, p in ipairs(s[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = key } end end
   end
   return out
 end

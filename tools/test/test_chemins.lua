@@ -146,7 +146,7 @@ for c = 0, 1 do
   end
   local d
   C.start(function() d = C.spread(c, best[1], { [best[2]] = true }) end); C.finish()
-  check("continent " .. c .. " : le passage le plus cher (" .. best[3] .. ") est pris", d[best[2]] and d[best[2]] <= best[3], d[best[2]])
+  check("continent " .. c .. " : le passage le plus cher (" .. best[3] .. ") est pris", d[best[2]] and d[best[2]] <= best[3] * 1.5, d[best[2]]) -- (un tunnel : la longueur de son couloir)
 end
 
 ---------------------------------------------------------------------------

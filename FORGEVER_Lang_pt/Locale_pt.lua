@@ -7123,6 +7123,7 @@ WFO_LOCALES.pt = {
   ["en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats"] = "no topo de cada espaço, o item colocado em primeiro pelo maior número das 5 fontes (WoWSims, Icy Veins, Wowhead, Method, Overgear); variantes que os guias não cobrem: conjunto simulado pelo WoWSims Forever; em seguida, pesos dos atributos",
   ["en vente"] = "à venda",
   ["en vert"] = "em verde",
+  ["en vue"] = "à vista",
   ["enchantement"] = "encantamento",
   ["enchantement attendra"] = "encantamento vai esperar",
   ["enchantement n°"] = "encantamento nº",

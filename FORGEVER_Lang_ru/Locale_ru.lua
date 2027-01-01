@@ -6909,6 +6909,7 @@ WFO_LOCALES.ru = {
   ["en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats"] = "первым в каждой ячейке — предмет, который ставят на первое место большинство из 5 источников (WoWSims, Icy Veins, Wowhead, Method, Overgear); варианты, которых нет в руководствах: комплект, просчитанный WoWSims Forever; затем — веса характеристик",
   ["en vente"] = "в продаже",
   ["en vert"] = "зеленым",
+  ["en vue"] = "в поле зрения",
   ["enchantement"] = "чары",
   ["enchantement attendra"] = "чары подождут",
   ["enchantement n°"] = "чары №",

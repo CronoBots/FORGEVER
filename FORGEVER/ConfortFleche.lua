@@ -111,6 +111,7 @@ local function questPlace(q, done)
   end
   return known()
 end
+local kept = {} -- le lieu montré pour une quête qui en a plusieurs
 local function questTarget(q, tracked)
   local done = yes(ask(C_QuestLog and C_QuestLog.ReadyForTurnIn, q)) or yes(ask(C_QuestLog and C_QuestLog.IsComplete, q))
   local m, x, y = questPlace(q, done)
@@ -131,12 +132,15 @@ local function questTarget(q, tracked)
     end
     if not here then
       local mc, mn, mw = me()
-      local best
+      local best, near
       for _, p in ipairs(list) do
         local pc, pn, pw = world(p.map, p.x / 100, p.y / 100)
         local d = pc and (pc == mc and far(mn, mw, pn, pw) or 1e8) or 1e9
-        if not best or d < best then best, m, x, y = d, p.map, p.x / 100, p.y / 100 end
+        -- (le lieu déjà montré garde l'avantage : la flèche ne saute pas de l'un à l'autre en chemin)
+        if kept.q == q and kept.map == p.map and kept.x == p.x and kept.y == p.y then d = d * 0.75 - 20 end
+        if not best or d < best then best, m, x, y = d, p.map, p.x / 100, p.y / 100; near = p end
       end
+      kept.q, kept.map, kept.x, kept.y = q, near.map, near.x, near.y
     end
   end
   if not m then return nil end
@@ -293,6 +297,7 @@ end
 -- La flèche
 ---------------------------------------------------------------------------
 local win, target, leg, plan -- destination ; étape en cours { n, w, text, last } ; trajet complet (infobulle)
+local heading, headingOf -- le cap montré, et pour quelle destination
 local closing, lastD, lastT, textAt, muted = nil, nil, 0, 0, nil
 local arrivedAt -- (la destination où l'arrivée a déjà été annoncée : son, arrêt suivant)
 local lost -- (destination connue, mais aucun chemin d'ici : la flèche dit quelle zone rejoindre)
@@ -379,39 +384,89 @@ local function build_window()
   return f
 end
 
--- Chemin à pied jusqu'à l'étape : les distances depuis elle, calculées en arrière-plan sans gêner le jeu
+-- Par où tu es entré sous un toit : tes pas depuis le dehors. Dans une grotte que nos données ne connaissent pas, ils sont le
+-- seul chemin sûr pour en sortir (01/01/2027, « Bug dans caverne ? »). Une boucle s'efface quand tu recroises tes pas.
+local trail = {} -- { n, w, … }, le premier : ta dernière place dehors
+local trailC
+local function indoors() return yes(ask(IsIndoors)) end
+local function crumb()
+  local c, n, w = me()
+  if not c then trail = {} return end
+  local k = #trail
+  if c ~= trailC or (k > 0 and far(n, w, trail[k - 1], trail[k]) > 60) then trail, trailC, k = {}, c, 0 end -- (téléportation, chargement)
+  if not indoors() then trail = { n, w } return end
+  if k == 0 then return end -- (arrivé ici sans passer par l'entrée)
+  for i = 1, k - 3, 2 do
+    if far(n, w, trail[i], trail[i + 1]) < 5 then for j = k, i + 2, -1 do trail[j] = nil end return end
+  end
+  if far(n, w, trail[k - 1], trail[k]) >= 6 and k < 1000 then trail[k + 1] = n; trail[k + 2] = w end
+end
+
+-- Chemin à pied jusqu'à l'étape (leg.pts), tournant par tournant, calculé en arrière-plan sans gêner le jeu. La carte et la
+-- minicarte tracent le même : la pointe et les points disent toujours la même chose.
 local P = ns.Chemins
 local function walk(l)
   if not (P and P.has(l.c)) then return end
   local c, n, w = me()
   if c ~= l.c then return end
-  local goal, from = P.cell(l.c, l.n, l.w, 6), P.cell(c, n, w, 3)
-  if not (goal and from) or goal == from then return end
   if l.job then l.job.cancelled = true end
-  l.goal, l.busy = goal, true
+  local inside = indoors()
+  l.roof = inside
+  local steps = inside and #trail >= 4 and not P.tunnel(c, n, w) and { unpack(trail) } or nil
+  -- (la destination tout près de toi ou de tes pas : sans doute dans la même grotte, on ne t'en fait pas sortir)
+  if steps then
+    for i = 3, #steps, 2 do if far(steps[i], steps[i + 1], l.n, l.w) < 60 then l.pts = nil return end end
+    if far(n, w, l.n, l.w) < 120 then l.pts = nil return end
+  end
+  l.busy = true
   l.job = P.start(function()
-    local field = P.spread(l.c, goal, { [from] = true }, 120)
+    local pts = P.way(c, n, w, l.n, l.w, { inside = inside, trail = steps })
     l.busy, l.job = false, nil
-    if field[from] then l.field, l.k = field, nil end
+    if not pts then l.pts = nil return end
+    l.pts, l.at, l.inside = pts, 1, inside
+    local len = 0
+    l.left = {} -- mètres qui restent depuis chaque tournant
+    for i = #pts - 1, 1, -2 do
+      if pts[i + 2] then len = len + far(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]) end
+      l.left[i] = len
+    end
+    local C = ns._FlecheChemin
+    if C and l == leg then C.draw() end
   end, true, function() l.busy, l.job = false, nil end)
 end
--- Où viser : le prochain tournant du chemin ; et la distance à pied
-local function walkAim(c, n, w)
-  local k = P.cell(c, n, w, 2)
-  local f = k and leg.field[k]
-  if not f then return nil end
-  if k ~= leg.k then
-    leg.k, leg.an = k, nil
-    local path = f > 0 and P.follow(c, leg.field, k, 60)
-    if path and path[2] then
-      local j = 2
-      local an, aw = P.pos(path[2])
-      if path[3] and (an - n) ^ 2 + (aw - w) ^ 2 < 225 then j = 3; an, aw = P.pos(path[3]) end
-      if path[j] ~= leg.goal then leg.an, leg.aw = an, aw end -- (dernière ligne droite : vers le lieu exact)
-    end
-    leg.walkd = P.metres(f)
+-- Ta place sur le chemin : segment, écart. On cherche d'abord un peu devant et un peu derrière la dernière, pour ne pas
+-- sauter d'une branche à l'autre quand le chemin repasse près de lui-même.
+local function onPath(n, w)
+  local pts = leg.pts
+  local i, d, t = P.project(pts, n, w, math.max(1, leg.at - 4), leg.at + 12)
+  if not i or d > 20 then i, d, t = P.project(pts, n, w) end
+  leg.at = i
+  return i, d, t
+end
+-- Où viser : un point du chemin un peu devant toi (il tourne donc en douceur) ; et la distance à pied qui reste
+local AHEAD, AHEAD_IN = 18, 8
+local function walkAim(n, w)
+  local pts = leg.pts
+  local i, d, t = onPath(n, w)
+  if not i then return nil end
+  local an, aw = pts[i] + (pts[i + 2] - pts[i]) * t, pts[i + 1] + (pts[i + 3] - pts[i + 1]) * t
+  local left = leg.left[i + 2] + far(an, aw, pts[i + 2], pts[i + 3]) + d
+  local go = leg.inside and AHEAD_IN or AHEAD
+  while true do
+    local len = far(an, aw, pts[i + 2], pts[i + 3])
+    if len >= go then an, aw = an + (pts[i + 2] - an) * go / len, aw + (pts[i + 3] - aw) * go / len break end
+    go, an, aw = go - len, pts[i + 2], pts[i + 3]
+    if not pts[i + 4] then break end
+    i = i + 2
   end
-  return leg.walkd
+  return left, an, aw, d
+end
+-- Ce qui reste du chemin, depuis là où tu es (FlecheChemin.lua, FlecheMinicarte.lua)
+local function rest(n, w)
+  if not (leg and leg.pts) then return nil end
+  local out, i = { n, w }, onPath(n, w)
+  for j = (i or 1) + 2, #leg.pts do out[#out + 1] = leg.pts[j] end
+  return out
 end
 local function paint(angle)
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
@@ -436,18 +491,27 @@ local function step(_, elapsed)
   win:SetAlpha(alpha())
   local dn, dw = leg.n - n, leg.w - w
   local d, t = math.sqrt(dn * dn + dw * dw), now()
-  local here = d < (leg.last and 12 or 25)
-  if leg.field then
-    local wd = walkAim(c, n, w)
-    if wd then
-      d = math.max(d, wd)
-      if leg.an then dn, dw = leg.an - n, leg.aw - w end
-    elseif not leg.busy and t - (leg.tried or 0) > 3 then leg.tried = t; walk(leg) end -- (tu t'es écarté du chemin)
-  elseif not (leg.busy or here) and t - (leg.tried or 0) > 10 then leg.tried = t; walk(leg) end -- (pas de chemin d'ici : on réessaie plus loin)
+  -- (arrivé, elle ne clignote pas au moindre pas)
+  local here = d < (leg.last and (leg.here and 18 or 12) or 25)
+  leg.here = here
+  if leg.pts then
+    local wd, an, aw, off = walkAim(n, w)
+    d = math.max(d, wd)
+    if not here then dn, dw = an - n, aw - w end
+    -- (tu t'es écarté du chemin, ou tu passes un seuil : on le refait, l'ancien guide en attendant)
+    if not (leg.busy or here) and (off > 25 and t - (leg.tried or 0) > 1.5 or leg.inside ~= indoors() and t - (leg.tried or 0) > 3) then leg.tried = t; walk(leg) end
+  elseif not (leg.busy or here) and t - (leg.tried or 0) > (leg.roof ~= indoors() and 1 or 10) then leg.tried = t; walk(leg) end -- (pas de chemin d'ici : on réessaie plus loin)
   local facing = num(ask(GetPlayerFacing))
   win.tex:SetShown(facing ~= nil and not here)
   if facing and not here then
-    local angle = (atan2(dw, dn) - facing + math.pi) % (2 * math.pi) - math.pi
+    -- Le cap glisse vers le nouveau en un quart de seconde, sans à-coup ; ta propre rotation, elle, se voit tout de suite
+    local to = atan2(dw, dn)
+    if heading and headingOf == target then
+      local turn = (to - heading + math.pi) % (2 * math.pi) - math.pi
+      heading = heading + turn * (1 - math.exp(-12 * (elapsed or 0)))
+    else heading = to end
+    headingOf = target
+    local angle = (heading - facing + math.pi) % (2 * math.pi) - math.pi
     win.tex:SetRotation(angle); paint(angle)
   end
   if t - textAt < 0.25 then return end
@@ -473,6 +537,7 @@ local function step(_, elapsed)
 end
 
 -- Choisit l'étape à montrer
+local before -- le trajet commencé : { leg, plan, secs, far, to }
 local function aim()
   local c, n, w = me()
   local tc, tn, tw = world(target.map, target.x, target.y)
@@ -495,9 +560,19 @@ local function aim()
     if ok and steps and not (direct and secs > 3 * direct * WIND / runSpeed() + 120) then
       -- Les passages déjà atteints, et ceux d'où l'on voit la suite, ne sont pas des étapes
       while steps[1] and steps[1].p.kind == "passage" and far(n, w, steps[1].n, steps[1].w) < 60 do table.remove(steps, 1) end
+      -- Deux trajets presque aussi courts : on garde celui qui est commencé, la flèche n'hésite plus entre les deux
+      local s, o = steps[1], before
+      if o and o.leg.map == map and o.to == target.key .. target.map .. ":" .. target.x .. ":" .. target.y and o.plan[1] and not (s and s.n == o.leg.n and s.w == o.leg.w)
+        and o.leg.c == c and far(n, w, o.leg.n, o.leg.w) > 25 then
+        local rest0 = o.secs + (far(n, w, o.leg.n, o.leg.w) - o.far) * WIND / runSpeed()
+        if secs > rest0 * 0.9 then steps, secs, s = o.plan, rest0, o.plan[1] end
+      end
       plan = steps
-      local s = steps[1]
-      if s then return { c = s.c, n = s.n, w = s.w, text = stepText(s, steps[2], map), map = map, t = now() } end
+      if s then
+        local l = { c = s.c, n = s.n, w = s.w, text = stepText(s, steps[2], map), map = map, t = now() }
+        before = { leg = { c = l.c, n = l.n, w = l.w, map = map }, plan = steps, secs = secs, far = far(n, w, l.n, l.w), to = target.key .. target.map .. ":" .. target.x .. ":" .. target.y }
+        return l
+      end
     end
   end
   if not direct then return nil end
@@ -517,8 +592,9 @@ function refresh(again)
   if again or not (same and leg and leg.map == myZone()) then
     leg = t and aim() or nil
     -- Même étape qu'avant : le chemin déjà calculé reste bon
-    if leg and old and old.c == leg.c and old.n == leg.n and old.w == leg.w and old.field then
-      leg.field, leg.goal = old.field, old.goal
+    if leg and old and old.c == leg.c and old.n == leg.n and old.w == leg.w and (old.pts or old.busy) then
+      for _, k in ipairs({ "c", "n", "w", "text", "last", "map", "t", "secs" }) do old[k] = leg[k] end
+      leg = old
     elseif leg then
       if old and old.job then old.job.cancelled = true end
       walk(leg)
@@ -556,12 +632,19 @@ local function later(delay)
   soon = true
   C_Timer.After(delay or 0.2, function() soon = false; local ok, err = pcall(refresh); if not ok and ns.LogError then pcall(ns.LogError, ns, err) end end)
 end
+local steps -- (deux fois par seconde : tes pas sous un toit)
 local function setup()
   if ns:ConfortOn("arrow") then
     win = win or build_window()
     win:SetScript("OnUpdate", step)
+    if not steps then
+      steps = CreateFrame("Frame")
+      local wait = 0
+      steps:SetScript("OnUpdate", function(_, e) wait = wait + (e or 0); if wait >= 0.5 then wait = 0; crumb() end end)
+    end
+    steps:Show()
     later()
-  elseif win then win:SetScript("OnUpdate", nil); win:Hide() end
+  elseif win then win:SetScript("OnUpdate", nil); win:Hide(); if steps then steps:Hide() end end
 end
 ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_WATCH_LIST_CHANGED",
   "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }, function(event)
@@ -570,6 +653,6 @@ end)
 ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize", "arrowAlpha" }, function() leg = nil; setup() end)
 
 -- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
-function ns.ArrowTrip() return target, leg, plan end
-ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
+function ns.ArrowTrip() return target, leg, plan, rest end
+ns._Fleche = { crumb = crumb, trail = function() return trail end, aim = walkAim, refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan, lost end, forget = function() points = nil end } -- (tests)

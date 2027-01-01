@@ -7143,6 +7143,7 @@ WFO_LOCALES.de = {
   ["en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats"] = "ganz oben bei jedem Platz: der Gegenstand, den die meisten der 5 Quellen (WoWSims, Icy Veins, Wowhead, Method, Overgear) an erste Stelle setzen; Varianten, die die Guides nicht behandeln: von WoWSims Forever simuliertes Set; danach Wertegewichtung",
   ["en vente"] = "zum Verkauf",
   ["en vert"] = "in Grün",
+  ["en vue"] = "in Sicht",
   ["enchantement"] = "Verzauberung",
   ["enchantement attendra"] = "Verzauberung muss warten",
   ["enchantement n°"] = "Verzauberung Nr.",

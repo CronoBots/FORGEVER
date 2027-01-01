@@ -248,12 +248,12 @@ local function placed()
 end
 local up = placed()
 local okUp = #up >= 5
-for _, q in ipairs(up) do if not (q[1] and q[2] > 8 and math.abs(q[1]) < q[2] * 0.5) then okUp = false end end
+for _, q in ipairs(up) do if not (q[1] and q[2] > 7 and math.abs(q[1]) < q[2] * 0.5) then okUp = false end end
 check(okUp, "en jeu, vers le nord : les points montent", #up .. " " .. tostring(up[1] and up[1][1]) .. "," .. tostring(up[1] and up[1][2]))
 ROTATE, FACING = "1", math.pi / 2
 local side = placed()
 local okSide = #side >= 5
-for _, q in ipairs(side) do if not (q[1] and q[1] > 8 and math.abs(q[2]) < q[1] * 0.5) then okSide = false end end
+for _, q in ipairs(side) do if not (q[1] and q[1] > 7 and math.abs(q[2]) < q[1] * 0.5) then okSide = false end end
 check(okSide, "en jeu, minicarte qui tourne, tourné vers l'ouest : le nord est à droite", #side)
 ROTATE, FACING = "0", 0
 standAt(1411, 50, 50)

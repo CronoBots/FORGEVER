@@ -68,6 +68,9 @@
 - **Ventes en route : le bon montant.** Quand une vente part en plusieurs fois, l'argent attendu suit le nombre vendu. <!-- option: mailIconSales -->
 - **Les dates à ta façon.** Jour/mois ou mois/jour selon ta langue, partout dans l'addon. Quand tu crées une sortie de guilde, écris la date comme tu la vois.
 - **Le chemin contourne les gros arbres et les rochers.** Il ne connaissait que les pentes : il te fait maintenant passer à côté des géants de Gangrebois, plus à travers. <!-- option: arrowPath -->
+- **La flèche et les points, un seul chemin.** La pointe suit exactement le tracé de la carte, tourne en douceur et ne saute plus d'un chemin à l'autre. <!-- option: arrow -->
+- **Sous terre aussi.** Dans le repaire des Grumegueules et les tunnels vers le mont Hyjal, la flèche suit le vrai couloir. Dans une autre grotte, elle te ramène par où tu es entré. <!-- option: arrow -->
+- **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. <!-- option: questFaces -->
 - **La quête au bon endroit.** Le jeu montre parfois une quête dans la mauvaise zone (l'Ambre de sang de Gangrebois, au mont Hyjal). La flèche compare maintenant chaque quête à ses lieux connus et te mène là où elle se fait vraiment. <!-- option: arrow -->
 - **Le mont Hyjal et les Rives Claires ont leur vrai chemin.** La flèche ne coupe plus les montagnes : elle te fait entrer à Hyjal par les tunnels au sud du Berceau-de-l'Hiver, et dans les Rives Claires par leurs vraies routes. Le repaire des Grumegueules se traverse aussi. <!-- option: arrowPath -->
 - **Des passages plus discrets sur la carte.** Les icônes de passage entre deux zones sont plus petites. <!-- option: lmTransitions -->
