@@ -142,7 +142,8 @@ do
       local objs = {}; for i = 1, tonumber(a.key:sub(2)) do objs[i] = { type = TYPE[a.key:sub(1, 1)], finished = false } end
       C_QuestLog.GetQuestObjectives = function() return objs end
       QUEST, NEXT[q] = q, { 2482, 0.66, 0.72 }; n = n + 1
-      local got = A.target(); if not (got and a.maps[got.map]) then bad = q .. " → " .. tostring(got and got.map) end
+      local got = A.target(); local step = false; for _, st in ipairs(ns._QuestFirst[q] or {}) do if got and st[1] == got.map then step = true end end -- (une étape à faire avant)
+      if not (got and (a.maps[got.map] or step)) then bad = q .. " → " .. tostring(got and got.map) end
       NEXT[q] = nil
     end
   end

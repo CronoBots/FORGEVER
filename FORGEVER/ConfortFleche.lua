@@ -115,7 +115,7 @@ local kept = {} -- le lieu montré pour une quête qui en a plusieurs
 local function questTarget(q, tracked)
   local done = yes(ask(C_QuestLog and C_QuestLog.ReadyForTurnIn, q)) or yes(ask(C_QuestLog and C_QuestLog.IsComplete, q))
   local first, after
-  if not done and ns.QuestStep then first, after = ns.QuestStep(q) end
+  if ns.QuestStep then first, after = ns.QuestStep(q, done) end
   if first then -- (une étape que le journal ne dit pas : elle passe avant le lieu donné par le jeu)
     local title = ask(C_QuestLog and C_QuestLog.GetTitleForQuestID, q)
     return { key = "q" .. q .. "a", map = first.map, x = first.x / 100, y = first.y / 100, name = ns.isStr(title) and title or ns.FrEn("Ta quête", "Your quest"), sub = first.text }
@@ -661,5 +661,5 @@ ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize", "arrowAlpha" 
 
 -- Le trajet en cours, pour qui veut le montrer (FlecheChemin.lua) : destination, étape en cours, étapes suivantes
 function ns.ArrowTrip() return target, leg, plan, rest end
-ns._Fleche = { crumb = crumb, trail = function() return trail end, aim = walkAim, refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
+ns._Fleche = { me = me, crumb = crumb, trail = function() return trail end, aim = walkAim, refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, trueZone = trueZone, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan, lost end, forget = function() points = nil end } -- (tests)

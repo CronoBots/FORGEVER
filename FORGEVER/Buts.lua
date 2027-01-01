@@ -633,7 +633,7 @@ local function soon(event, id, ok)
 end
 G.soon = soon
 -- En marchant, l'étape la plus proche peut changer : relu quand tu as fait du chemin (environ 100 m) ou changé de carte, et
--- après dix secondes sur le lieu montré (rien à y prendre : on passe au suivant). Appelé toutes les cinq secondes par le
+-- après cinq puis vingt secondes sur le lieu montré (rien à y prendre : on passe au suivant). Appelé toutes les cinq secondes par le
 -- bloc à l'écran, et seulement si un objectif a le choix.
 local spotMap, spotX, spotY
 local stood = 0
@@ -645,7 +645,7 @@ function G.moved()
   local t = guided and guided.at
   if t and t.map == map and x and y and math.abs(t.x - x) < 0.7 and math.abs(t.y - y) < 1 then stood = stood + 1 else stood = 0 end
   local far = map ~= spotMap or x and y and (not spotX or ((x - spotX) * 1.5) ^ 2 + (y - spotY) ^ 2 > 9)
-  if not far and stood ~= 2 then return false end
+  if not far and stood ~= 1 and stood ~= 4 then return false end
   spotMap, spotX, spotY = map, x, y
   soon("MOVED")
   return true

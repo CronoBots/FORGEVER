@@ -61,9 +61,15 @@ BAG[11515] = 6; o = read(); check("fragments réunis : les échanger", now(o).te
 -- Avec un baume, à Gangrebois : la plante la plus proche ; une fois dessus, la suivante
 BAG[11516], MAP, X, Y = 2, 1448, 0.41, 0.25
 o = read(); check("baume en poche : la navetille la plus proche", now(o).item == 11951 and o.at.x == 40.56, o.at.x)
-X, Y = 0.4056, 0.2035; o = read(); check("arrivé dessus : la suivante", o.at.x ~= 40.56, o.at.x)
-X, Y = 0.41, 0.25; o = read(); check("… sans revenir aussitôt à la première", o.at.x ~= 40.56)
-T = T + 400; o = read(); check("cinq minutes après : de nouveau proposée", o.at.x == 40.56)
+X, Y = 0.4056, 0.2110; o = read(); check("à 29 m : toujours elle, tu ne la vois pas encore", o.at.x == 40.56, o.at.x)
+X, Y = 0.4056, 0.2035; o = read(); check("arrivé dessus : la flèche y reste", o.at.x == 40.56, o.at.x)
+X, Y = 0.41, 0.25; o = read(); check("reparti : la suivante", o.at.x ~= 40.56, o.at.x)
+T = T + 400; o = read(); check("pas encore repoussée : pas reproposée", o.at.x ~= 40.56, o.at.x)
+-- (les trois places sûres visitées sans rien : les autres, annoncées comme possibles ; puis, le temps passé, la première)
+X, Y = 0.5059, 0.1826; read(); T = T + 21; read(); X, Y = 0.4942, 0.1217; read(); T = T + 21; o = read()
+check("toutes vides : un endroit possible, et il le dit", o.at.x == 45.19 and o.at.label:find("possible", 1, true) ~= nil, o.at.x)
+X, Y = 0.41, 0.25
+T = T + 2000; o = read(); check("le temps passé : de nouveau proposée", o.at.x == 40.56 and not o.at.label:find("possible", 1, true), o.at.x)
 -- À Un'Goro : les cristaux, même si les tubercules manquent encore
 MAP, X, Y = 1449, 0.45, 0.45
 o, s = read(); check("à Un'Goro : d'abord les quêtes de J.D. Collie", now(o).text:find("Collie", 1, true) ~= nil and o.at.map == 1449, s)

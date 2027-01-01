@@ -100,26 +100,147 @@ function ns.QuestPlaces(q, done)
     local s = spots(map)[q] or {}
     for _, key in ipairs(left) do for _, p in ipairs(s[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = key } end end
   end
+  -- Rien pour cet objectif, mais l'endroit où le faire est connu (pêcher au ponton, cercle d'invocation…)
+  if #out == 0 and #left > 0 then
+    for _, map in ipairs(placed[q]) do
+      local s, only = spots(map)[q] or {}, true
+      for key in pairs(s) do if key:sub(1, 1) ~= "x" then only = false end end
+      for _, p in ipairs(only and s.x1 or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = "x1" } end
+    end
+  end
   return out
 end
 
--- Étape que le journal ne dit pas (01/01/2027, « Sabres corrompus : ça ne me guide pas où aller ? » : il n'écrit que « ramener le
--- chat à Winna », et la flèche y menait avant que le chaton soit lâché au puits). Lieux : QuestieDB (GPL-3.0), comparés aux
--- nôtres pour les 89 quêtes à étape cachée : les autres mènent déjà au bon endroit. L'objet de la quête s'utilise une fois et
--- disparaît : tant qu'il est dans tes sacs, l'étape reste à faire.
--- [quête] = { objet, carte, x, y, l'étape, la suite }
+-- Étapes que le journal ne dit pas (01/01/2027, « Sabres corrompus : ça ne me guide pas où aller ? » : il n'écrit que « ramener
+-- le chat à Winna », et la flèche y menait avant que le chaton soit lâché au puits). Lieux : QuestieDB (GPL-3.0). Toutes les
+-- quêtes ont été relues : étapes cachées, objets à trouver ou à utiliser avant, livraisons. Seules celles où nos lieux ou
+-- ceux du jeu trompaient sont ici, et seulement quand l'étape et son lieu sont sûrs.
+-- Étape : { carte, x, y, … d'autres x, y de la même carte }, à faire tant que :
+--   has : cet objet est dans tes sacs (il s'utilise là et disparaît) ; need : tu n'as pas cet objet (count : combien)
+--   aura : tu n'as pas cet effet ; obj : cet objectif du journal n'est pas fini ; side : pour cette faction ; rien : toujours
+--   lead : avant les autres ; say : le texte, sinon tiré du nom de l'objet
+-- Quête : after : la suite ; done : vaut aussi quand le jeu la dit « à rendre » (livraisons) ; once : tout réuni une fois, ces
+--   étapes sont passées (les objets s'usent avant la fin de la quête) ; lab : avec un reste d'objets, rester sur cette carte
+local JOIN = { "Clique sur un morceau dans ton sac pour les assembler", "Click a piece in your bag to put them together" }
+local PORTAL = { { 2521, 65.55, 50.33, gate = { 74.9, 53.0 }, say = { "D'abord : prends le portail", "First: take the portal" } } }
+local DEMO = { { 1436, 53.45, 40.01, side = "Alliance" } }
+local BAUBLE = { { 1450, 53.4, 50.2, need = 15877 } }
+local RUNES = { { 1418, 81.33, 64.28, need = 4843 }, { 1418, 72.32, 66.94, need = 4844 }, { 1418, 83.54, 32.84, need = 4845 }, once = true }
 local FIRST = {
-  [4506] = { 12565, 1448, 32.32, 66.56, { "D'abord : lâche le chaton près du puits de lune corrompu", "First: release the kitten near the corrupted moonwell" },
-    { "Ramène le chat à Winna", "Bring the cat back to Winna" } },
-  [5721] = { 15209, 1423, 38.8, 91.2, { "D'abord : pose les reliques sur la place de Darrowshire", "First: place the relics in Darrowshire's town square" } },
+  -- Un objet à utiliser quelque part avant la suite
+  [4506] = { { 1448, 32.32, 66.56, has = 12565, say = { "D'abord : lâche le chaton près du puits de lune corrompu", "First: release the kitten near the corrupted moonwell" } },
+    after = { "Ramène le chat à Winna", "Bring the cat back to Winna" } },
+  [5721] = { { 1423, 38.8, 91.2, has = 15209, say = { "D'abord : pose les reliques sur la place de Darrowshire", "First: place the relics in Darrowshire's town square" } } },
+  [772] = { { 1412, 46.8, 61.12, has = 4823 }, done = true },
+  [8149] = { { 1422, 52.1, 83.3, has = 19850 }, done = true },
+  [8150] = { { 1440, 82.8, 79.1, has = 19851 }, done = true },
+  [5862] = { { 1422, 50.79, 77.85, aura = 17961, say = { "D'abord : demande l'illusion à Myranda", "First: ask Myranda for the illusion" } }, done = true },
+  [92646] = PORTAL, [93835] = PORTAL,
+  -- Un objet à trouver avant
+  [28] = BAUBLE, [29] = BAUBLE,
+  [30] = { { 1413, 56.67, 8.32, need = 15883 }, { 1421, 29.56, 29.2, need = 15882 } },
+  [272] = { { 1439, 48.87, 11.32, need = 15883 }, { 1436, 17.94, 33.18, need = 15882 } },
+  [717] = RUNES, [793] = RUNES,
+  [924] = { { 1413, 62.34, 20.03, need = 4986 } },
+  [1136] = { { 1416, 31.9, 81.6, 30.1, 72.4, 44.1, 78.4, 76.7, 52.1, 54.0, 31.4, need = 5810 }, once = true },
+  [1195] = { { 1440, 60.1, 53.8, 58.4, 58.7, need = 5867 } },
+  [2879] = { { 1444, 38.5, 15.79, need = 9258 }, { 1444, 37.75, 12.18, need = 9255 }, { 1444, 39.92, 9.44, need = 9256 }, { 1444, 40.54, 12.66, need = 9257 } },
+  [2994] = { { 1425, 59.47, 78.26, need = 9472 } },
+  [3909] = { { 1444, 44.54, 10.13, need = 11242, say = { "D'abord : un appât chez Miblon, puis la racine à côté", "First: get bait from Miblon, then the root nearby" } } },
+  [4293] = { { 1448, 40.4, 69.7, 41.2, 50.0, 40.4, 57.6, need = 12230, count = 5 }, lab = 1458 },
+  [4294] = { { 1449, 34.8, 37.4, 43.6, 65.5, 34.8, 76.6, 54.8, 65.4, 33.6, 64.2, 59.1, 50.1, need = 12235, count = 5 }, lab = 1458 },
+  [5096] = { { 1420, 83.17, 69.09, need = 12814 } },
+  [6395] = { { 1420, 36.68, 61.56, need = 16333 } },
+  [4763] = { { 1439, 37.78, 44.03, has = 12346, lead = true }, { 1439, 52.86, 33.42, need = 12341 }, { 1439, 50.66, 34.94, need = 12342 }, { 1439, 51.83, 33.5, need = 12343 }, once = true },
+  [97485] = { { 1456, 49.57, 39.57, need = 278079 }, { 1456, 44.99, 38.75, need = 278080 }, { 1456, 43.8, 45.12, need = 278081 }, { 1456, 50.99, 52.45, need = 278083 }, once = true, after = JOIN },
+  -- Des morceaux à assembler : aucun lieu dans nos données
+  [3924] = { { 1413, 59.99, 4.12, need = 11147 }, { 1413, 60.8, 4.0, need = 11148, count = 5 }, after = JOIN },
+  [5051] = { { 1422, 36.83, 58.22, need = 12722 }, after = JOIN },
+  [5149] = { { 1423, 32.58, 79.56, 34.07, 77.28, need = 12886 }, { 1423, 33.95, 79.75, 32.72, 79.12, need = 12887 }, { 1423, 33.93, 77.25, 33.1, 79.67, need = 12888 }, after = JOIN },
+  -- Un lieu faux pour ta faction ou ta quête, ou un lieu par objectif que nous n'avions pas
+  [84213] = DEMO,
+  -- (les tubercules sont sous terre, dans le donjon : la caisse et le bâton de Cabestan d'abord, puis son entrée)
+  [1221] = { { 1413, 62.32, 37.61, need = 5880, lead = true }, { 1413, 62.34, 37.6, need = 6684, lead = true },
+    { 1413, 42.9, 90.2, say = { "Dans le Kraal : ouvre la caisse, puis utilise le bâton sur la bête", "In the Kraul: open the crate, then use the stick on the critter" } } },
+  [1517] = { { 1411, 44.0, 76.2 }, done = true }, [1520] = { { 1412, 52.0, 80.4 }, done = true },
+  [6001] = { { 1439, 43.5, 46.0 } }, [6002] = { { 1413, 42.0, 60.9 } },
+  [81924] = { { 1444, 58.62, 52.17, obj = 1 }, { 1425, 66.3, 53.18, obj = 2 }, { 1447, 34.73, 49.08, obj = 3 } },
+  [92328] = { { 2482, 60.18, 61.22 } },
+  [92329] = { { 2482, 59.09, 64.15, say = { "Frappe le tambour pour attirer la chimère", "Beat the drum to lure the chimaera" } } },
+  [93122] = { { 2652, 60.93, 54.66, obj = 1 }, { 2652, 35.23, 75.41, obj = 2 } },
 }
--- { map, x, y, text } tant que l'étape reste à faire ; sinon nil, et ce qu'il reste à faire après elle
-function ns.QuestStep(q)
-  local f = FIRST[q]
-  if not f then return nil end
-  if (num(ask(C_Item and C_Item.GetItemCount or GetItemCount, f[1])) or 0) > 0 then return { map = f[2], x = f[3], y = f[4], text = ns.FrEn(f[5][1], f[5][2]) } end
-  return nil, f[6] and ns.FrEn(f[6][1], f[6][2]) or nil
+local passed, chosen = {}, {} -- [quête] = étapes passées ; l'endroit montré, qui garde l'avantage sur un voisin
+local function bag(id) return num(ask(C_Item and C_Item.GetItemCount or GetItemCount, id)) or 0 end
+local function myMap() return num(ask(C_Map and C_Map.GetBestMapForUnit, "player")) end
+-- L'effet sur toi ; en combat le jeu peut le cacher : la dernière réponse sûre
+local auras = {}
+local function aura(id)
+  if not (InCombatLockdown and InCombatLockdown()) then auras[id] = type(ask(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, id)) == "table" end
+  return auras[id]
 end
+-- Un portail : à prendre tant que tu n'es ni passé par lui, ni déjà près de l'arrivée
+local function gated(q, st)
+  if passed[q] then return false end
+  local pos = myMap() == st[1] and ask(C_Map and C_Map.GetPlayerMapPosition, st[1], "player")
+  local x, y = num(type(pos) == "table" and pos.x), num(type(pos) == "table" and pos.y)
+  if not (x and y) then return true end
+  local function near(px, py, r) return math.abs(x * 100 - px) < r and math.abs(y * 100 - py) < r * 1.5 end
+  if near(st[2], st[3], 0.5) or near(st.gate[1], st.gate[2], 4) then passed[q] = true return false end
+  return true
+end
+local function todo(q, def, st, objs)
+  if st.side and st.side ~= ask(UnitFactionGroup, "player") then return false end
+  if st.gate then return gated(q, st) end
+  if st.has then return bag(st.has) > 0 end
+  if st.aura then return not aura(st.aura) end
+  if st.obj then local o = objs[st.obj]; return type(o) == "table" and not o.finished end
+  if st.need then
+    local n = bag(st.need)
+    if def.lab then -- (des échantillons à trier au laboratoire : il en faut au moins autant que de bons encore à trouver)
+      local o = objs[1]
+      if n > 0 and myMap() == def.lab then return false end
+      return n < math.max(1, (num(o and o.numRequired) or st.count) - (num(o and o.numFulfilled) or 0))
+    end
+    return n < (st.count or 1)
+  end
+  return true
+end
+local function sayStep(st)
+  if st.say then return ns.FrEn(st.say[1], st.say[2]) end
+  local name = (st.has or st.need) and str(ask(C_Item and C_Item.GetItemNameByID, st.has or st.need))
+  if not name then return nil end
+  return (st.has and ns.FrEn("D'abord : utilise ici « %s »", "First: use \"%s\" here") or ns.FrEn("D'abord : trouve « %s »", "First: find \"%s\"")):format(name)
+end
+-- { map, x, y, text } tant qu'une étape reste à faire (la plus proche) ; sinon nil, et ce qu'il reste à faire après elles
+function ns.QuestStep(q, done)
+  local def = FIRST[q]
+  if not def or done and not def.done then return nil end
+  local objs, best, near = ask(C_QuestLog and C_QuestLog.GetQuestObjectives, q), nil, nil
+  objs = type(objs) == "table" and objs or {}
+  local F = ns._Fleche
+  local mc, mn, mw
+  if F and F.me then mc, mn, mw = F.me() end
+  if not (def.once and passed[q]) then
+    for _, st in ipairs(def) do
+      if todo(q, def, st, objs) then
+        for i = 2, #st, 2 do
+          local c, n, w
+          if F and F.world then c, n, w = F.world(st[1], st[i] / 100, st[i + 1] / 100) end
+          local d = st.lead and -1e6 or c and c == mc and mn and math.sqrt((n - mn) ^ 2 + (w - mw) ^ 2) or 1e9
+          if chosen[q] == st[1] .. ":" .. st[i] then d = d * 0.75 - 20 end
+          if not near or d < near then near, best = d, { map = st[1], x = st[i], y = st[i + 1], st = st } end
+        end
+      end
+    end
+    if not best and def.once then passed[q] = true end
+  end
+  if best then
+    chosen[q] = best.map .. ":" .. best.x
+    return { map = best.map, x = best.x, y = best.y, text = sayStep(best.st) }
+  end
+  return nil, def.after and ns.FrEn(def.after[1], def.after[2]) or nil
+end
+ns._QuestFirst = FIRST -- (tests)
 
 local MAX_AREAS = 240 -- zones dessinées au plus sur une carte
 
@@ -307,13 +428,21 @@ local function drawSoon()
   C_Timer.After(0.3, function() pending = false; draw() end)
 end
 ns.ConfortWhen({ "questAreas", "questAreasTracked" }, function(on) if on then pcall(hook) end; draw() end)
--- L'objet vient d'être utilisé (ou reçu) : la flèche et la carte passent à la suite sans attendre
+-- Un objet vient d'être utilisé ou ramassé : la flèche et la carte passent à l'étape suivante sans attendre
 local had = {}
-ns.ConfortEvent({ "arrow", "questAreas" }, { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD" }, function()
+ns.ConfortEvent({ "arrow", "questAreas" }, { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_REMOVED" }, function(event, a, b)
+  if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
+    local q = event == "QUEST_ACCEPTED" and num(b) or num(a)
+    if q then passed[q], chosen[q], had[q] = nil, nil, nil end
+    return
+  end
   local moved = false
   for q in pairs(FIRST) do
-    local now = ns.QuestStep(q) ~= nil
-    if had[q] ~= now then had[q] = now; moved = true end
+    if ask(C_QuestLog and C_QuestLog.IsOnQuest, q) then
+      local st = ns.QuestStep(q, ask(C_QuestLog.ReadyForTurnIn, q) == true)
+      local now = st and (st.map .. ":" .. st.x .. ":" .. tostring(st.text)) or ""
+      if had[q] ~= now then had[q] = now; moved = true end
+    end
   end
   if moved then drawSoon(); if ns._Fleche then ns._Fleche.refresh(true) end end
 end)

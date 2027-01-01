@@ -66,6 +66,10 @@ local SPOTS = {
   red = { [1449] = "19.65,38.87 38.08,41.86 79.4,57.92 43.86,74.68 36.15,69.0 58.31,10.81 58.21,65.87 72.78,51.94 40.57,50.01 78.19,40.1 33.85,44.34 46.84,15.06 47.34,12.89 76.71,57.7 70.23,64.11 81.61,60.57 38.22,81.82 42.52,34.02 27.74,46.44 49.96,15.57 39.72,26.92 69.58,34.97 68.34,25.38 51.54,13.54" },
   yellow = { [1449] = "27.46,70.16 31.14,81.26 72.22,21.24 72.14,33.23 37.76,20.57 60.94,15.12 58.14,49.91 23.69,58.95 58.16,8.76 71.14,42.94 74.41,57.08 69.43,79.99 72.34,35.53 80.51,49.78 74.81,29.49 56.07,18.55 26.85,50.54 33.86,76.88 23.14,40.19 25.73,63.3 28.95,76.89 40.49,75.26 35.77,54.57 30.1,21.19 57.37,82.63 56.32,73.63 53.73,38.78 73.03,65.46 76.62,43.84 66.18,21.11 69.04,28.81 75.1,37.59 26.07,59.52 23.01,59.18 71.97,23.07 72.92,46.79 75.29,61.52 70.0,77.19 59.76,49.35" },
   root = { [1448] = "50.59,18.26 49.42,12.17 40.56,20.35" },
+  -- (01/01/2027, « impossible de trouver les tubercules de navetille ? » : les places qu'une seule des deux bases connaît ne
+  -- sont proposées qu'après toutes les sûres, et l'étiquette le dit)
+  rootMaybe = { [1448] = "45.19,21.6 43.04,46.96 34.06,60.2 40.15,85.22" },
+  dragonMaybe = { [1448] = "49.0,87.47 52.45,86.14 40.73,78.26 50.58,30.43" },
   -- (Ambre de sang : les monstres Crochebois. Fragments d'âme : les camps des monstres ordinaires qui en laissent le plus,
   -- 14 % ou mieux. Places et taux : QuestieDB Forever, GPL-3.0)
   amber = { [1448] = "57.82,18.49 59.26,20.25 57.23,21.94 55.47,16.62 56.55,17.91 55,19.63 54.39,16.92 58.06,20.35 58.44,22.41" },
@@ -75,10 +79,12 @@ local SPOTS = {
   west = { [1449] = "23.86,59.19" },
   east = { [1449] = "77.16,49.98" },
 }
--- Une place où tu viens de passer n'est plus proposée pendant cinq minutes : la flèche va à la suivante
-local passed = {}
+-- Une place où tu viens de passer n'est plus proposée pendant un moment : la flèche va à la suivante. « Passé » veut dire
+-- allé jusqu'à la plante (17 m), puis reparti ou resté douze secondes : elle changeait dès 38 m, avant qu'on la voie.
+local passed, reached = {}, {}
 -- (stay : un camp de monstres, on y reste ; une plante ou un cristal déjà pris laisse la place au suivant)
-local function nearest(spots, first, label, stay)
+local nearest
+function nearest(spots, first, label, stay, rest, maybe, maybeLabel)
   local map, px, py = G.here()
   G.hasChoice()
   local onIt = map and spots[map] and px and py
@@ -90,12 +96,20 @@ local function nearest(spots, first, label, stay)
     -- (les cartes sont une fois et demie plus larges que hautes)
     local d = onIt and math.sqrt(((x - px) * 1.5) ^ 2 + (y - py) ^ 2) or 0
     local key = (onIt and map or first) .. ":" .. xs .. ":" .. ys
-    if onIt and d < 1 and not stay then passed[key] = t end
-    local free = not passed[key] or t - passed[key] > 300 or t < passed[key]
+    if onIt and not stay then
+      if d < 0.45 then reached[key] = reached[key] or t end
+      if reached[key] and (d > 1.1 or t - reached[key] > 12 or t < reached[key]) then passed[key], reached[key] = t, nil end
+    end
+    local free = not passed[key] or t - passed[key] > (rest or 300) or t < passed[key]
     if free and (not far or d < far) then best, far = { map = onIt and map or first, x = x, y = y, label = label }, d end
     if not anyFar or d < anyFar then any, anyFar = { map = onIt and map or first, x = x, y = y, label = label }, d end
   end
-  return best or any
+  -- Toutes les places sûres sont vides : les autres, sans jamais les faire passer pour sûres
+  if not best and maybe then
+    local p, _, free = nearest(maybe, first, maybeLabel or label, stay, rest)
+    if free then return p, nil, true end
+  end
+  return best or any, nil, best ~= nil
 end
 G.nearest = nearest
 local function countOf(id) return num(call("OwnedCount", id)) or 0 end
@@ -134,7 +148,9 @@ local function felwood(spots, plants, label)
           "On Felwood monsters, with the Cenarion Beacon in your bags. Miners, herbalists, skinners and enchanters can trade their finds too."), SPOTS.shard)
       pre[#pre + 1] = { text = string.format(L("Échange-les contre des baumes : %s", "Trade them for salves: %s"), who), cur = countOf(SALVE), need = plants, at = at }
     end
-    return pre, nearest(SPOTS[spots], 1448, label()), SPOTS[spots]
+    -- (une plante cueillie met près d'une heure à repousser)
+    local at = nearest(SPOTS[spots], 1448, label(), false, 1800, SPOTS[spots .. "Maybe"], label() .. " " .. L("(endroit possible)", "(possible spot)"))
+    return pre, at, SPOTS[spots]
   end
 end
 local function crystals(a, aId, b, bId, pylon, label)

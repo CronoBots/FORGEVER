@@ -82,6 +82,64 @@ do
 end
 -- Autre carte : rien de cette quête
 MAP = 1412; check("autre carte : rien", #ns.QuestAreas(MAP) == 0)
+-- Les étapes que le journal ne dit pas (01/01/2027, « corrige ce genre de bug si ça existe pour d'autres quêtes »)
+do
+  local function name(id) return "objet " .. id end
+  local keep = { C_Item.GetItemCount, C_Item.GetItemNameByID, C_QuestLog.GetQuestObjectives, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_UnitAuras, UnitFactionGroup, ns._Fleche.me }
+  local BAGS, OBJ, MAP, PX, PY, AURA, SIDE = {}, {}, 1411, 0.5, 0.5, {}, "Horde"
+  C_Item.GetItemCount = function(id) return BAGS[id] or 0 end; C_Item.GetItemNameByID = name
+  C_QuestLog.GetQuestObjectives = function() return OBJ end
+  C_Map.GetBestMapForUnit = function() return MAP end
+  C_Map.GetPlayerMapPosition = function() return { x = PX, y = PY } end
+  C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return AURA[id] and {} or nil end }
+  UnitFactionGroup = function() return SIDE, SIDE end
+  local world = ns._Fleche.world
+  ns._Fleche.world = function(m, x, y) return m, -y * 4000, -x * 6000 end -- (chaque carte à part : même carte, même monde)
+  ns._Fleche.me = function() return ns._Fleche.world(MAP, PX, PY) end
+  local step = ns.QuestStep
+  local function at(q, x, y, what, done) local t = step(q, done); check(what, t and math.abs(t.x - x) < 0.01 and math.abs(t.y - y) < 0.01, t and (t.map .. " " .. t.x .. " " .. t.y)); return t or {} end
+  -- Toute la table : des cartes, des places et des textes corrects
+  local bad, n = nil, 0
+  for q, def in pairs(ns._QuestFirst) do
+    for _, st in ipairs(def) do
+      n = n + 1
+      if not (type(st[1]) == "number" and #st >= 3 and #st % 2 == 1) then bad = q end
+      for i = 2, #st do if st[i] < 0 or st[i] > 100 then bad = q end end
+      if (st.say and #st.say ~= 2) or (def.once and not (st.need or st.has)) then bad = q end
+    end
+  end
+  check("la table des étapes tient debout (" .. n .. ")", not bad and n > 45, bad)
+  -- Un objet à trouver, puis plus d'étape ; le nom de l'objet vient du jeu
+  local t = at(6395, 36.68, 61.56, "les restes de Samuel avant la tombe"); check("… « trouve »", t.text and t.text:find("trouve « objet 16333 »", 1, true), t.text)
+  BAGS[16333] = 1; check("restes en poche : la tombe", step(6395) == nil)
+  check("quête à rendre : jamais d'étape", step(6395, true) == nil)
+  -- Plusieurs endroits : le plus proche
+  MAP, PX, PY = 1456, 0.5, 0.52; at(97485, 50.99, 52.45, "à côté de Naal : Naal d'abord"); PX, PY = 0.44, 0.39; at(97485, 44.99, 38.75, "à côté de Nata : Nata")
+  for _, i in ipairs({ 278079, 278080, 278081, 278083 }) do BAGS[i] = 1 end
+  local none, after = step(97485); check("tout acheté : à assembler", none == nil and after and after:find("assembler", 1, true), after)
+  for _, i in ipairs({ 278079, 278080, 278081, 278083 }) do BAGS[i] = 0 end
+  check("… assemblé, les objets partis : on n'y renvoie pas", step(97485) == nil)
+  -- Le bol vide passe avant les réserves, même loin
+  MAP, PX, PY = 1439, 0.52, 0.335; BAGS[12346] = 1; at(4763, 37.78, 44.03, "le puits de lune d'abord"); BAGS[12346] = 0; at(4763, 51.83, 33.5, "puis la réserve la plus proche")
+  -- Livraisons : une étape même quand le jeu dit « à rendre »
+  at(5862, 50.79, 77.85, "l'illusion de Myranda d'abord", true); AURA[17961] = true; check("illusion portée : Taelan", step(5862, true) == nil)
+  BAGS[4823] = 1; at(772, 46.8, 61.12, "l'eau des voyants au feu tribal", true); BAGS[4823] = 0; check("bue : suis la vision", step(772, true) == nil)
+  -- Chacun son lieu
+  at(1517, 44.0, 76.2, "Appel de la terre : Durotar", true); at(1520, 52.0, 80.4, "… et Mulgore pour l'autre", true)
+  check("la Horde garde Tirisfal", step(84213) == nil); SIDE = "Alliance"; at(84213, 53.45, 40.01, "l'Alliance va en Marche de l'Ouest"); SIDE = "Horde"
+  OBJ = { { finished = true }, { finished = false }, { finished = true } }; at(81924, 66.3, 53.18, "druide : le sanctuaire qui reste")
+  OBJ = { { finished = false }, { finished = true } }; at(93122, 60.93, 54.66, "premier lieu à visiter, pas le second")
+  -- Échantillons : autant que de bons encore à trouver ; au laboratoire, on vide d'abord le sac
+  OBJ = { { finished = false, numRequired = 5, numFulfilled = 2 } }; MAP, PX, PY = 1448, 0.41, 0.52
+  BAGS[12230] = 2; at(4293, 41.2, 50.0, "deux échantillons pour trois à trouver : encore"); BAGS[12230] = 3; check("trois : au laboratoire", step(4293) == nil)
+  MAP, BAGS[12230] = 1458, 1; check("au laboratoire avec un échantillon : on reste", step(4293) == nil); BAGS[12230] = 0; check("vidé : on retourne en chercher", step(4293) ~= nil)
+  -- Le portail, puis l'arrivée
+  MAP, PX, PY = 2521, 0.6, 0.8; at(92646, 65.55, 50.33, "le portail d'abord"); PX, PY = 0.655, 0.503; check("au portail : la suite", step(92646) == nil); PX, PY = 0.7, 0.3; check("… et on n'y revient pas", step(92646) == nil)
+  -- Tubercules de feuille-bleue : Cabestan, puis l'entrée du Kraal
+  MAP, PX, PY = 1413, 0.43, 0.9; at(1221, 62.32, 37.61, "la caisse d'abord"); BAGS[5880], BAGS[6684] = 1, 1; at(1221, 42.9, 90.2, "puis le Kraal de Tranchebauge")
+  C_Item.GetItemCount, C_Item.GetItemNameByID, C_QuestLog.GetQuestObjectives, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_UnitAuras, UnitFactionGroup, ns._Fleche.me = unpack(keep, 1, 8)
+  ns._Fleche.world = world
+end
 print(fails == 0 and "OK objectifs sur la carte" or ("ÉCHEC " .. fails))
 -- Étape d'une quête prise (« Sabres corrompus » : ramener le chat à Winna) : trois points, jamais un « ! » ni « À découvrir »
 do
