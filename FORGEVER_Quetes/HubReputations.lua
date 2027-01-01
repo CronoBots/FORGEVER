@@ -263,21 +263,9 @@ end
 -- de Classic dans nos données (niveau demandé, quête d'avant). Ni l'une ni l'autre : « unknown », on n'y envoie pas.
 -- Rend "ok", "level" (+ niveau), "before" (+ quête d'avant, si on la connaît), "never", "unknown".
 ---------------------------------------------------------------------------
-local libIndex
 local function libQuest(id)
   local L = ns._QuestLib
-  if not (L and L.mapData and ns.CONFORT_QUEST_PINS) then return nil end
-  if not libIndex then
-    -- (une seule lecture de toutes les cartes, à la première liste ouverte)
-    libIndex = {}
-    for mapID in pairs(ns.CONFORT_QUEST_PINS) do
-      local ok, d = pcall(L.mapData, mapID)
-      for _, s in ipairs(ok and type(d) == "table" and d.starts or {}) do
-        for _, q in ipairs(s.quests or {}) do if q.id and not libIndex[q.id] then libIndex[q.id] = q end end
-      end
-    end
-  end
-  return libIndex[id]
+  return L and L.questInfo and L.questInfo(id)
 end
 local function questWhen(id, minLevel, prev)
   if logAsk("IsOnQuest", id) then return "ok" end

@@ -27,10 +27,13 @@ local function placesOf(id)
   if p then return p end
   p = {}
   for map, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
-    if raw:find("\n" .. id .. "|", 1, true) then
-      for _, g in ipairs(L.mapData(map).starts) do
-        for _, q in ipairs(g.quests) do if q.id == id then p[#p + 1] = { map = map, x = g.x, y = g.y, who = g.who } end end
-      end
+    local at = raw:find("\n" .. id .. "|", 1, true)
+    while at do -- (son donneur : la ligne « ! » juste au-dessus)
+      local i = at
+      while i > 1 and raw:byte(i) ~= 33 do i = i - 1 end
+      local x, y, who = raw:match("^!([%d.]+),([%d.]+),(o?%d+)", i)
+      if x then p[#p + 1] = { map = map, x = tonumber(x), y = tonumber(y), who = who } end
+      at = raw:find("\n" .. id .. "|", at + 1, true)
     end
   end
   places[id] = p
@@ -268,26 +271,10 @@ end
 -- Objectif d'une quête de ton journal : le lieu le plus proche de toi pour un objectif pas encore fait
 -- (ObjectifsData.lua, QuestieDB Forever ; Tournee.lua le lit carte par carte). { map, x, y, text } ou nil
 ---------------------------------------------------------------------------
-local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }
-local mapsOf -- [quête] = { cartes où sont ses objectifs }, fait une fois
-local function questMaps(id)
-  if not mapsOf then
-    mapsOf = {}
-    for map, raw in pairs(ns.QUEST_SPOTS or {}) do
-      for q in ("\n" .. raw):gmatch("\n(%d+) ") do
-        q = tonumber(q)
-        mapsOf[q] = mapsOf[q] or {}
-        table.insert(mapsOf[q], map)
-      end
-    end
-  end
-  return mapsOf[id]
-end
-ns._QuestMaps = questMaps -- (zones d'objectifs sur la carte d'OpenMap, QuetesCarte.lua)
 function ns.QuestObjectiveSpot(id)
   id = tonumber(id)
-  local maps = id and questMaps(id)
-  if not (maps and ns._QuestSpots) then return nil end
+  local maps = id and ns._QuestMaps and ns._QuestMaps(id)
+  if not (maps and maps[1]) then return nil end
   -- Objectifs pas finis, dans l'ordre du jeu : « m1 », « i2 »…
   local open = {}
   local ok, objs = pcall((C_QuestLog and C_QuestLog.GetQuestObjectives) or function() end, id)

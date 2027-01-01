@@ -88,12 +88,7 @@ local function questPlace(q, done)
   -- Quête à rendre dont on connaît le PNJ dans la zone où tu es (26/12/2026, « bug flèche ? » : à Orgrimmar, la flèche
   -- annonçait 727 m pour un PNJ de la ville — l'étape que donne le jeu était sur la carte d'à côté) : lui d'abord
   local function known()
-    local lib = done and zone and ns._QuestLib
-    local d = lib and ask(lib.mapData, zone)
-    for _, e in ipairs(d and d.ends or {}) do
-      local talks = tostring(e.who):sub(1, 1) == "o" or ns.NpcTalks(e.who)
-      for _, id in ipairs(talks and e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
-    end
+    for _, e in ipairs(done and zone and ask(ns.QuestPlaces, q, true) or {}) do if e.map == zone then return zone, e.x / 100, e.y / 100 end end
   end
   local ok, m, x, y = pcall((C_QuestLog and C_QuestLog.GetNextWaypoint) or function() end, q)
   if ok and num(m) and num(x) and num(y) then

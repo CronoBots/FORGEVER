@@ -186,7 +186,7 @@ do
   local objsOf, side = C_QuestLog.GetQuestObjectives, UnitFactionGroup
   local TYPE, all, obj = { m = "monster", i = "item", o = "object", e = "event", x = "log" }, {}, nil
   C_QuestLog.GetQuestObjectives = function() return obj end
-  for map in pairs(ns.QUEST_SPOTS) do for q, t in pairs(ns._QuestSpots(map)) do all[q] = all[q] or {}; for k, l in pairs(t) do all[q][k] = true; for _, p in ipairs(l) do if p.x > 100 or p.y > 100 then check("sur la carte " .. q, false) end end end end end
+  for map, raw in pairs(ns.QUEST_SPOTS) do for q in ("\n" .. raw):gmatch("\n(%d+) ") do q = tonumber(q); local t = ns._QuestSpots(map)[q]; all[q] = all[q] or {}; for k, l in pairs(t) do all[q][k] = true; for _, p in ipairs(l) do if p.x > 100 or p.y > 100 then check("sur la carte " .. q, false) end end end end end
   -- Chaque objectif, seul à faire : ses lieux à lui, jamais ceux d'un autre
   local n, empty, other = 0, nil, nil
   for q, keys in pairs(all) do
@@ -229,6 +229,9 @@ do
   end
   UnitFactionGroup = side
   check("Rexxar : ses trois passages", #ns.QuestPlaces(6567, true) == 3)
+  -- Mémoire (01/01/2027, « Optimise ») : une quête demandée, une seule lue — pas toute la carte
+  local fresh = LoadAddon("FORGEVER"); local t = fresh._QuestSpots(1411); local _ = t[790]; local held = 0; for _ in pairs(t) do held = held + 1 end
+  check("une quête lue à la fois", t[790] and t[790].i1 and held == 1, held)
   C_QuestLog.GetQuestObjectives, UnitFactionGroup = objsOf, side
 end
 if fails > 0 then os.exit(1) end

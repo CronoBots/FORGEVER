@@ -220,36 +220,42 @@ local function questInfo(id)
   local q = questMemo[id]
   if q ~= nil then return q or nil end
   for _, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
-    local line = raw:match("\n(" .. id .. "|[^\n]*)")
-    if line then q = parseQuest(line); break end
+    local at = raw:find("\n" .. id .. "|", 1, true)
+    if at then q = parseQuest(raw:match("^[^\n]*", at + 1)); break end
   end
   questMemo[id] = q or false
   return q
 end
 
--- Où rendre une quête : { map, x, y, who = nom du PNJ }, le lieu le plus proche chez un PNJ de ton camp. Index fait à la première demande, carte par carte.
-local turnIns
-function ns.QuestTurnIn(id)
-  id = tonumber(id)
-  if not id then return nil end
-  if not turnIns then
-    turnIns = {}
-    for mapID, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
-      for x, y, who, list in ("\n" .. raw):gmatch("\n%?([%d.]+),([%d.]+),(o?%d+),([%d/]+)") do
-        for q in list:gmatch("%d+") do
-          q = tonumber(q)
-          turnIns[q] = turnIns[q] or {}
-          table.insert(turnIns[q], { map = mapID, x = tonumber(x), y = tonumber(y), who = who })
-        end
+-- Ceux à qui rendre une quête : { { map, x, y, who }, … }, toujours dans le même ordre ; nil si l'on n'en connaît pas.
+-- Cherchée dans le texte quand on la demande : seules les quêtes vues sont gardées.
+local turnIns = {}
+function ns.QuestEnds(id)
+  local l = turnIns[id]
+  if l ~= nil then return l or nil end
+  l = {}
+  local s = tostring(id)
+  for mapID, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
+    local a, b = raw:find(s, 1, true)
+    while a do
+      local before, after = raw:byte(a - 1), raw:byte(b + 1)
+      if (before == 47 or before == 44) and (after == 47 or after == 10) then -- entre « / » ou « , » et « / » ou la fin de ligne
+        local i = a
+        while i > 1 and raw:byte(i - 1) ~= 10 do i = i - 1 end
+        local x, y, who = raw:match("^%?([%d.]+),([%d.]+),(o?%d+),", i)
+        if x then l[#l + 1] = { map = mapID, x = tonumber(x), y = tonumber(y), who = who } end
       end
+      a, b = raw:find(s, b + 1, true)
     end
   end
-  -- (souvent un PNJ par capitale : le plus proche de ceux qui te parlent ; les cartes sont lues sans ordre)
-  local l = turnIns[id]
-  if l and not l.sorted then
-    table.sort(l, function(a, b) if a.map ~= b.map then return a.map < b.map end return a.x < b.x end)
-    l.sorted = true
-  end
+  table.sort(l, function(a, b) if a.map ~= b.map then return a.map < b.map end if a.x ~= b.x then return a.x < b.x end return a.y < b.y end)
+  turnIns[id] = l[1] and l or false
+  return l[1] and l or nil
+end
+-- Où rendre une quête : { map, x, y, who = nom du PNJ }, le lieu le plus proche chez un PNJ de ton camp
+function ns.QuestTurnIn(id)
+  id = tonumber(id)
+  local l = id and ns.QuestEnds(id)
   local t = l and ns.BestPlace(l)
   if not t then return nil end
   t.name = giverName(t.who)

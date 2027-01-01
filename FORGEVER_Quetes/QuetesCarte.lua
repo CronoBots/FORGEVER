@@ -16,34 +16,35 @@ local function num(v) return type(v) == "number" and v or nil end
 local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, a = pcall(fn, ...); if ok then return a end end
 
 ---------------------------------------------------------------------------
--- Lieux des objectifs (ObjectifsData.lua), lus carte par carte
+-- Lieux des objectifs (ObjectifsData.lua), lus quête par quête : seules celles de ton journal sont gardées en mémoire
 ---------------------------------------------------------------------------
 local ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"
 local VAL = {}
 for i = 1, #ABC do VAL[ABC:byte(i)] = i - 1 end
 local spotMemo = {}
--- { [quête] = { ["m1"] = { { x, y, r }, … } } } ; x, y de 0 à 100, r en mètres
+-- La ligne d'une quête sur une carte : { ["m1"] = { { x, y, r, map, key }, … } } ; x, y de 0 à 100, r en mètres ; false : rien
+local function read(map, q)
+  local raw, head = ns.QUEST_SPOTS and ns.QUEST_SPOTS[map] or "", tostring(q) .. " "
+  local from = raw:sub(1, #head) == head and 1 or select(2, raw:find("\n" .. head, 1, true))
+  if not from then return false end
+  local t = {}
+  for key, code in raw:sub(from, (raw:find("\n", from + 1, true) or 0) - 1):gmatch("(%a%d)(%S+)") do
+    local list = {}
+    for i = 1, #code - 4, 5 do
+      local a, b, c, d, e = code:byte(i, i + 4)
+      list[#list + 1] = { x = (VAL[a] * 64 + VAL[b]) / 40.95, y = (VAL[c] * 64 + VAL[d]) / 40.95, r = VAL[e] * 5, map = map, key = key }
+    end
+    t[key] = list
+  end
+  return t
+end
+-- { [quête] = { ["m1"] = … } ou false }, chaque quête lue quand on la demande (pas de pairs() dessus)
 local function spots(map)
   local s = spotMemo[map]
-  if s ~= nil then return s end
-  s = {}
-  local raw = ns.QUEST_SPOTS and ns.QUEST_SPOTS[map]
-  for line in (raw or ""):gmatch("[^\n]+") do
-    local q, rest = line:match("^(%d+) (.*)$")
-    if q then
-      local t = {}
-      for key, code in rest:gmatch("(%a%d)(%S+)") do
-        local list = {}
-        for i = 1, #code - 4, 5 do
-          local b = { code:byte(i, i + 4) }
-          list[#list + 1] = { x = (VAL[b[1]] * 64 + VAL[b[2]]) / 40.95, y = (VAL[b[3]] * 64 + VAL[b[4]]) / 40.95, r = VAL[b[5]] * 5 }
-        end
-        t[key] = list
-      end
-      s[tonumber(q)] = t
-    end
+  if not s then
+    s = setmetatable({}, { __index = function(t, q) local v = read(map, q); t[q] = v; return v end })
+    spotMemo[map] = s
   end
-  spotMemo[map] = s
   return s
 end
 ns._QuestSpots = spots -- (page d'un donjon)
@@ -63,7 +64,7 @@ local LOOK = {
 -- (01/01/2027, « Ambre de sang à Hyjal ? » : le jeu plaçait « Purifie Gangrebois » au mont Hyjal, alors que l'ambre se
 -- ramasse aux Bois d'Arbrefer, à Gangrebois. « Ça ne doit jamais arriver d'envoyer où il ne faut pas » : toute quête est
 -- donc comparée à ses lieux connus avant que la flèche y mène.)
-local placed, endsOf = {}, nil -- [quête] = cartes où l'on a ses lieux ; [quête] = places de ceux à qui la rendre
+local placed, kinds = {}, {} -- [quête] = cartes où l'on a ses lieux ; [quête] = ses objectifs qui en ont un
 -- Cartes où l'on a des lieux pour cette quête
 local function mapsOf(q)
   if not placed[q] then
@@ -74,22 +75,30 @@ local function mapsOf(q)
   end
   return placed[q]
 end
+ns._QuestMaps = mapsOf -- (Preparation.lua)
 -- Objectif du journal → le nôtre. Le jeu et nos données ne rangent pas toujours pareil (« parler à quelqu'un » : monstre ici,
 -- lieu là) : ce qui reste seul d'un côté et de l'autre va ensemble s'il n'y en a qu'un, ou autant et d'une seule sorte de
 -- chaque côté (l'ordre est alors le même). Sinon rien : jamais le lieu d'un autre objectif. objs : tous ceux du journal.
 function ns.QuestKeys(q, objs)
-  local keys, used, rank, free, lone = {}, {}, {}, {}, {}
-  local have = {}
-  for _, map in ipairs(mapsOf(q)) do for key in pairs(spots(map)[q] or {}) do have[key] = true end end
+  local keys, rank, lone = {}, {}, nil
+  local have = kinds[q]
+  if not have then
+    have = {}
+    for _, map in ipairs(mapsOf(q)) do for key in pairs(spots(map)[q] or {}) do have[key] = true end end
+    kinds[q] = have
+  end
   for i, o in ipairs(type(objs) == "table" and objs or {}) do
     if type(o) == "table" then
       local k = KIND[str(o.type) or ""] or "x"
       rank[k] = (rank[k] or 0) + 1
       local key = k .. rank[k]
       keys[i] = key
-      if have[key] then used[key] = true else lone[#lone + 1] = i end
+      if not have[key] then lone = lone or {}; lone[#lone + 1] = i end
     end
   end
+  if not lone then return keys end -- (presque toujours : tout est rangé pareil)
+  local used, free = {}, {}
+  for _, key in pairs(keys) do used[key] = true end
   for key in pairs(have) do if not used[key] then free[#free + 1] = key end end
   table.sort(free)
   local sure = #free == #lone
@@ -102,21 +111,8 @@ function ns.QuestKeys(q, objs)
 end
 function ns.QuestPlaces(q, done)
   local out = {}
-  if done then
-    local lib = ns._QuestLib
-    if not endsOf and lib then
-      endsOf = {}
-      for map, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
-        for x, y, who, list in raw:gmatch("%?([%d.]+),([%d.]+),(o?%d+),([%d/]+)") do
-          for id in list:gmatch("%d+") do
-            id = tonumber(id); endsOf[id] = endsOf[id] or {}
-            table.insert(endsOf[id], { map = map, x = tonumber(x), y = tonumber(y), who = who })
-          end
-        end
-      end
-    end
-    -- (ceux qui te parlent ; tous, si aucun n'est de ton camp)
-    local all = endsOf and endsOf[q] or out
+  if done then -- (ceux qui te parlent ; tous, si aucun n'est de ton camp)
+    local all = ns.QuestEnds and ns.QuestEnds(q) or out
     for _, p in ipairs(all) do if (p.who:sub(1, 1) == "o" or ns.NpcTalks(p.who)) and not ns.EnemyCity(p.map) then out[#out + 1] = p end end
     return #out > 0 and out or all
   end
@@ -128,7 +124,7 @@ function ns.QuestPlaces(q, done)
     if key and not o.finished and not seen[key] then
       seen[key] = true
       for _, map in ipairs(mapsOf(q)) do
-        for _, p in ipairs((spots(map)[q] or {})[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = key } end
+        for _, p in ipairs((spots(map)[q] or {})[key] or {}) do out[#out + 1] = p end
       end
     end
   end

@@ -212,9 +212,9 @@ ns:SetConfort("arrow", false); win = A.get(); check(not win:IsShown() and not wi
 -- Quête à rendre dans la ville où tu es (26/12/2026, « bug flèche ? » : 727 m annoncés à Orgrimmar) : l'étape du jeu est
 -- sur la carte d'à côté, mais on connaît le PNJ ici — c'est lui que la flèche vise
 do
-  local keepLib, keepHere = ns._QuestLib, HERE
+  local keepPlaces, keepHere = ns.QuestPlaces, HERE
   HERE = 1454
-  ns._QuestLib = { mapData = function(map) return map == 1454 and { starts = {}, ends = { { x = 56.3, y = 46.7, ids = { 32 } } } } or false end }
+  ns.QuestPlaces = function(q, done) return done and q == 32 and { { map = 1454, x = 56.3, y = 46.7, who = "o1" } } or {} end
   NEXT[32] = { 1411, 0.45, 0.12 }
   local m, x, y = A.questPlace(32, true)
   check(m == 1454 and math.abs(x - 0.563) < 1e-6 and math.abs(y - 0.467) < 1e-6, "à rendre, PNJ connu dans ta zone : lui, pas l'étape de la carte d'à côté")
@@ -226,11 +226,11 @@ do
   NEXT[33] = { 1411, 0.45, 0.12 }
   m = A.questPlace(33, true)
   check(m == 1411, "PNJ inconnu ici : l'étape du jeu")
-  ns._QuestLib = nil
+  ns.QuestPlaces = nil
   NEXT[32] = { 1411, 0.45, 0.12 }
   m = A.questPlace(32, true)
   check(m == 1411, "module Quêtes absent : l'étape du jeu")
   NEXT[32], NEXT[33] = nil, nil
-  ns._QuestLib, HERE = keepLib, keepHere
+  ns.QuestPlaces, HERE = keepPlaces, keepHere
 end
 print("OK : flèche (" .. (function() local n = 0 for _ in pairs(MAPS) do n = n + 1 end return n end)() .. " cartes)")
