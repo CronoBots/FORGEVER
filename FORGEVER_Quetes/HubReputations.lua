@@ -389,6 +389,55 @@ local function watchedBar()
   return ok and type(d) == "table" and tonumber(d.factionID) or 0
 end
 ns._RepBar = watchedBar -- (tests)
+-- Les meilleures façons de la monter jusqu'au rang suivant, pour l'objectif suivi (ButsSortes.lua) : ce qui se rend
+-- autant qu'on veut, le plus avancé d'abord, puis les monstres qui en donnent encore à ton rang. Chaque étape a son lieu :
+-- là où trouver l'objet, ou là où le rendre dès que tu as de quoi faire un échange.
+local function turnSpot(quest)
+  local npc = ns.REP_TURN and ns.REP_TURN[quest]
+  local ok, who = pcall(function() return npc and ns.RepNpc(npc) end)
+  if ok and type(who) == "table" and ns.isNum(who.map) and ns.isNum(who.x) and who.x > 0 then return { map = who.map, x = who.x, y = who.y, label = who.name } end
+  local okQ, q = pcall(function() return ns.QuestTurnIn and ns.QuestTurnIn(quest) end)
+  if okQ and type(q) == "table" and ns.isNum(q.x) and q.x > 0 then return { map = q.map, x = q.x, y = q.y, label = ns.isStr(q.name) and q.name or nil } end
+end
+function ns.RepBest(fid, st, cur, max)
+  local g, G, out = ns.REP_GUIDE and ns.REP_GUIDE[fid], ns.Goals, {}
+  if not (g and G and G.mat and ns.isNum(st) and st < 8) then return out end
+  local left = ns.isNum(cur) and ns.isNum(max) and math.max(1, max - cur) or nil
+  local flags, q = {}, g.q or {}
+  for i = 1, #q, 6 do flags[q[i]] = { q[i + 3], q[i + 2] } end
+  for _, t in ipairs(g.t or {}) do
+    local quest, pts, fl = t[1], t[2], flags[t[1]]
+    if t[3] == 1 and #t == 5 and not questDone(quest) and (not fl or forMe(fl[1], fl[2])) and ns.isNum(pts) and pts > 0 then
+      local pack = tonumber(t[5]) or 1
+      local times = left and math.ceil(left / pts) or 1
+      local have, turn = ns:OwnedCount(t[4]) or 0, turnSpot(quest)
+      local s = G.mat(t[4], times * pack, have)
+      s.any, s.done = nil, false
+      if have >= pack and turn then
+        s.at, s.where, s.cost = turn, string.format(ns.FrEn("À rendre à %s, par %d", "Hand in to %s, %d at a time"), turn.label or "?", pack), nil
+      end
+      s.tip = string.format(ns.FrEn("+%s à chaque échange de %d. Encore %s pour le rang suivant.", "+%s for each hand-in of %d. %s more for the next rank."), ns.BigNum(pts), pack, ns.N(times, ns.FrEn("échange", "hand-in"), ns.FrEn("échanges", "hand-ins")))
+        .. (s.tip and ("\n" .. s.tip) or "")
+      s._k = (have >= pack and turn and 0 or s.at and 1 or 2) * 1e6 + times * pack
+      out[#out + 1] = s
+    end
+  end
+  table.sort(out, function(a, b) if a._k ~= b._k then return a._k < b._k end return (a.item or 0) < (b.item or 0) end)
+  for _, k in ipairs(g.k or {}) do
+    if st <= k[1] then
+      local names, list = {}, {}
+      for i = 3, #k do
+        local n = ns.RecipeNpc and ns.RecipeNpc(k[i][1])
+        if #names < 2 then names[#names + 1] = (ns.NpcName and ns.NpcName(k[i][1])) or type(n) == "table" and n.name or k[i][2] end
+        if type(n) == "table" and ns.isNum(n.map) and ns.isNum(n.x) and n.x > 0 then list[#list + 1] = { map = n.map, x = n.x, y = n.y, name = n.name } end
+      end
+      local p = ns.NearestPlace and #list > 0 and ns.NearestPlace(list) or nil
+      out[#out + 1] = { text = ns.FrEn("Tue : ", "Kill: ") .. table.concat(names, ", ") .. (k[2] > #names and "…" or ""), tip = ns.FrEn("Ils en donnent ", "They give some ") .. untilRank(k[1]) .. ".",
+        where = p and G.mapName(p.map) or nil, at = p and { map = p.map, x = p.x, y = p.y, label = p.name } or nil }
+    end
+  end
+  return out
+end
 -- Suivre une réputation (26/12/2026) : son blason marque ses donneurs de quêtes (ReputationSuivie.lua). Une seule à
 -- la fois. La barre de réputation du jeu a sa ligne à part, éteinte tant qu'on ne la demande pas : réunies un moment
 -- (« un seul clic »), elles sont séparées le jour même (« pourquoi est-ce que ça met 2 barres ? » — le jeu empile

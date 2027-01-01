@@ -1130,6 +1130,19 @@ PAGE_FUNCS.trainer = function()
   local classChoices = {}
   for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(3, "Classe", classChoices, myClass, function(v) hub.trainerClass = v ~= myClass and v or nil; resetScroll(); ns:ShowHub("trainer") end)
+  -- Suivre ces sorts comme une quête : le maître le plus proche, le prix, la flèche (ButsApprendre.lua)
+  local G = ns.Goals
+  local todo = G and G.on() and G.trainerTodo() or {}
+  if #todo > 0 then
+    local function follow(id) G.toggle("cls", id); ns:ShowHub("trainer") end
+    -- (un seul bouton : une liste quand ton familier a aussi des techniques à apprendre)
+    toolButton(4, todo[2] and ns.FrEn("Suivre ▾", "Track ▾") or G.toggleLabel("cls", todo[1]), todo[2] and 90 or 190, function(self)
+      if not todo[2] then follow(todo[1]) return end
+      local acts = {}
+      for k, id in ipairs(todo) do acts[k] = { id, (id == "pet" and ns.FrEn("Familier : ", "Pet: ") or ns.FrEn("Sorts : ", "Spells: ")) .. G.toggleLabel("cls", id) } end
+      openChoiceMenu(self, acts, follow)
+    end).tip = ns.FrEn("Sous tes quêtes : le maître le plus proche, ce qu'il t'apprend et ce que ça coûte. La flèche t'y mène.", "Under your quests: the nearest trainer, what you will learn and what it costs. The arrow takes you there.")
+  end
   local list = {}
   -- (sections repliables, comme dans What's Training : la clé ne garde que le début du titre, sans les prix)
   local function head(t, n) if n > 0 then list[#list + 1] = { header = t, count = n, fold = "tr:" .. strtrim(t:match("^[^·]+") or t) } end end
@@ -1240,8 +1253,13 @@ PAGE_FUNCS.trainer = function()
     for _, p in ipairs(w.masters) do where[#where + 1] = p.name .. " (" .. ns.ServiceMapName(p.map) .. ")" end
     return { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = ignored and 0 or 1, icon = ns:SpellIcon(w.id), noWish = true,
       sub = (w.level > level and "Niveau " .. w.level .. " · " or "") .. table.concat(where, ", "), right = M(w.price or w.cost),
-      extraTip = ignored and "Clic : repère sur la carte · clic droit : ne plus ignorer" or "Clic : poser un repère et ouvrir la carte · clic droit : ignorer",
-      onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end, onRightClick = function() ns.TrainerToggleIgnore(w.id) end }
+      extraTip = ignored and "Clic : repère sur la carte · clic droit : ne plus ignorer"
+        or not w.known and G and G.on() and (G.has("arme", w.id) and "Clic : ne plus la suivre · clic droit : ignorer" or "Clic : la suivre comme une quête, avec la flèche · clic droit : ignorer")
+        or "Clic : poser un repère et ouvrir la carte · clic droit : ignorer",
+      onClick = function()
+        if not ignored and not w.known and G and G.on() then G.toggle("arme", w.id); ns:ShowHub("trainer") return end
+        ns.GoTo(m.map, m.x, m.y, m.name, true)
+      end, onRightClick = function() ns.TrainerToggleIgnore(w.id) end }
   end
   head("Maîtrises d'armes", #armsTo)
   for _, w in ipairs(armsTo) do list[#list + 1] = armRow(w) end
@@ -1954,6 +1972,9 @@ local function talentPlanPage()
   ns._ToolChoice(3, "", slots, slot, function(v) ns.TalentPlanSlot(token, v); ns:ShowHub("talents") end).tip = "Deux plans par classe, gardés pour tous tes personnages"
   local mine = ns.TalentMineByCode(token)
   local acts = { { "import", ns.FrEn("Importer un build…", "Import a build…") }, { "export", ns.FrEn("Copier ce plan", "Copy this plan") } }
+  -- Ton plan, suivi comme une quête (ButsApprendre.lua) : pour ta classe, tant qu'il reste des points à placer
+  local G = ns.Goals
+  if token == myCls and G and G.on() and (G.has("tal", "plan") or G.talentTodo()) then table.insert(acts, 1, { "track", G.toggleLabel("tal", "plan") }) end
   if mine then acts[#acts + 1] = { "mine", ns.FrEn("Reprendre mes talents", "Use my talents") } end
   -- (24/12/2026) les talents du dernier joueur inspecté, le temps de la session
   local seen = ns.InspectedTalents and ns.InspectedTalents()
@@ -1971,7 +1992,8 @@ local function talentPlanPage()
   end
   toolButton(4, "Build ▾", 90, function(self)
     openChoiceMenu(self, acts, function(k)
-      if k == "import" then
+      if k == "track" then G.toggle("tal", "plan"); ns:ShowHub("talents")
+      elseif k == "import" then
         ns.Ask({ text = ns.FrEn("Colle ici un lien de talentsforever.com, de wowforevertalents.com ou de Wowhead, ou un texte de build (Ctrl+V).",
             "Paste a talentsforever.com, wowforevertalents.com or Wowhead link, or a build text (Ctrl+V)."), edit = "", max = 0,
           accept = ns.FrEn("Importer", "Import"), onAccept = function(t)
@@ -2006,7 +2028,7 @@ local function talentPlanPage()
           onAccept = function() ns.TalentPlanClear(token); ns:ShowHub("talents") end })
       end
     end)
-  end).tip = "Importer ou copier un build, reprendre tes talents, effacer le plan"
+  end).tip = "Suivre ton plan comme une quête, importer ou copier un build, reprendre tes talents, effacer le plan"
   local plan = ns.TalentPlanOf(token)
   -- (points qu'une mise à jour du jeu a rendus impossibles : retirés, dit une fois en ouvrant la page)
   local lost = ns.TalentPlanFixed(token)

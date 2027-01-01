@@ -39,6 +39,24 @@ local function session(off)
     for _, x in ipairs((ns:FindAnything(q))) do if type(x.open) == "function" then x.open(); RunTimers() end end end end)
   try("infobulle d'objet", function() if ns.ItemUsageLines then ns.ItemUsageLines(2589) end end)
   try("accueil", function() ns:ShowHub("home"); RunTimers() end)
+  -- chaque sorte d'objectif : ses étapes, sa page, ses endroits sur la carte (01/01/2027)
+  local G = ns.Goals
+  ns:SetConfort("goals", true); RunTimers()
+  for i = #G.list(), 1, -1 do table.remove(G.list(), i) end
+  for _, g in ipairs({ { "item", 18832 }, { "ench", 5 }, { "ench", 1 }, { "prof", 197 }, { "rep", 529 }, { "cls", "class" }, { "cls", "pet" }, { "arme", 200 }, { "tal", "plan" }, { "craft", 18455 },
+    { "cq", 8151 }, { "pet", 7434 }, { "her", 736 } }) do
+    if G.kinds[g[1]] or g[1] == "item" then
+      local goal = { kind = g[1], id = g[2] }
+      table.insert(G.list(), goal)
+      try("objectif " .. g[1], function()
+        local o = G.steps(goal)
+        assert(type(o) == "table" and type(o.title) == "string" and type(o.steps) == "table", "étapes illisibles")
+        for _, s in ipairs(G.allSteps(o)) do assert(type(s.text) == "string" and s.text ~= "", "étape sans texte") end
+        G.sheet(goal); G.sheet(goal); G.mapSpots(1448); G.go(goal, true)
+      end)
+      table.remove(G.list())
+    end
+  end
   for _, e in ipairs(logged) do ERR[#ERR + 1] = "noté : " .. e end
   -- aucune page d'un module coupé au menu
   local ghost = {}

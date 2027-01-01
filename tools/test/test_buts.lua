@@ -113,8 +113,11 @@ S.click(b.btn, "LeftButton")
 local opened
 local rawOpen = G.open
 G.open = function(x) opened = x end
-S.click(b.btn, "RightButton")
-check("clic droit : sa fiche", opened == g)
+ns:SetConfort("goalsSheet", false); S.click(b.btn, "RightButton")
+check("clic droit, page coupée : sa fiche", opened == g)
+opened = nil; ns:SetConfort("goalsSheet", true); S.click(b.btn, "RightButton")
+check("clic droit : la page de l'objectif", opened == nil and ns._GoalSheet.win():IsShown() and ns._GoalSheet.rows[1]:IsShown())
+S.click(b.btn, "RightButton"); check("un deuxième clic droit la referme", not ns._GoalSheet.win():IsShown())
 G.open = rawOpen
 -- Infobulle : les clics sont dits
 local TIP = {}
@@ -379,7 +382,7 @@ check("titre : la faction ; première ligne : où tu en es", o.title == "Aube d'
 check("puis les donneurs, le plus proche dans ta zone pour lieu", o.steps[2].text == "2 donneurs de quêtes ont quelque chose pour toi" and o.at and o.at.map == 1423 and o.at.label == "Duc Nicolas", texts(g))
 GIVERS, NG = {}, 0
 G.changed(); o = G.steps(g)
-check("aucune quête à prendre : c'est dit, sans lieu", o.steps[2].text == "Aucune quête à prendre pour l'instant" and o.at == nil)
+check("aucune quête à prendre : c'est dit, sans lieu", o.steps[2].text == "Aucune quête à prendre pour l'instant" and o.steps[2].at == nil)
 S.redraw()
 check("à l'écran : « - Honoré : 3200/12000 »", S.blocks[1].lines[1]:GetText() == "- Honoré : 3200/12000", S.blocks[1].lines[1]:GetText())
 SHIFT = true; S.click(S.blocks[1].btn, "LeftButton"); SHIFT = false

@@ -44,15 +44,24 @@ end
 
 -- Fiche d'une quête de classe : { name, lvl, mask, pre1, preAll, giver, map, x, y }
 local infoCache = {}
+-- Une quête que chaque capitale propose n'a ici qu'un donneur : s'il est chez l'autre camp, c'est celui du tien qui compte
+-- (neuf quêtes pour la Horde, une pour l'Alliance ; donneurs : Preparation.lua)
+local function mySide(i)
+  if not i.side and ns.EnemyCity(i.map) then
+    local ok, g = pcall(function() return ns.QuestGiverAt and ns.QuestGiverAt(i.id) end)
+    if ok and type(g) == "table" and g.map and not ns.EnemyCity(g.map) then i.giver, i.map, i.x, i.y, i.side = g.name, g.map, g.x, g.y, true end
+  end
+  return i
+end
 function ns.ClassQuestInfo(id)
-  if infoCache[id] then return infoCache[id] end
+  if infoCache[id] then return mySide(infoCache[id]) end
   local raw = ns.CLASS_QUEST_INFO and ns.CLASS_QUEST_INFO[id]
   if not raw then return nil end
   local p = split(raw, "|")
   local i = { id = id, name = p[1] ~= "" and p[1] or nil, lvl = tonumber(p[2]) or 1, mask = tonumber(p[3]) or 0, pre1 = ids(p[4]), preAll = ids(p[5]),
     giver = p[6], map = tonumber(p[7]), x = tonumber(p[8]), y = tonumber(p[9]), excl = ids(p[11]) }
   infoCache[id] = i
-  return i
+  return mySide(i)
 end
 
 local function questDone(id)
@@ -69,7 +78,9 @@ local function onQuest(id)
 end
 local function title(id, fallback)
   local t = ns.QuestTitle and ns.QuestTitle(id) or nil
-  if not t or t:find("^Quête n° ") then t = fallback or ("Quête n° " .. id) end
+  if not t or t:find("^Quête n° ") then
+    t = fallback or (ns.LANG == "fr" and ns.KnownQuestName and ns.KnownQuestName(id)) or (ns.QUEST_NAMES_EN and ns.QUEST_NAMES_EN[id]) or ("Quête n° " .. id)
+  end
   return t
 end
 -- Une quête dont le jumeau est fait (même quête donnée ailleurs, autre camp, autre choix) ne se propose plus
@@ -206,6 +217,14 @@ local function milestoneRows(list, class, races, q)
       list[#list + 1] = { key = "cq:" .. key, title = (open and "▼ " or "► ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,
         sub = sub, right = right, rightColor = color,
         onClick = function() S.open = (not open) and key; redraw() end }
+      -- Suivre la suite comme une quête (G.kinds.cq, en bas de ce fichier)
+      local G, first = ns.Goals, ids(m[4])[1]
+      if open and G and G.on() and first and class == select(2, UnitClass("player")) and not st.finished and not st.soon and #st.quests > 0 then
+        local on = G.has("cq", first)
+        list[#list + 1] = { key = "cqf:" .. key, indent = 24, title = G.toggleLabel("cq", first), icon = "Interface\\Icons\\INV_Misc_Spyglass_03", quality = 1, titleColor = { 1, 0.82, 0.2 },
+          sub = ns.FrEn("La quête du moment sous tes quêtes : qui la donne, où la faire, à qui la rendre", "The current quest under your quests: who gives it, where to do it, who to hand it to"),
+          right = on and "" or ns.FrEn("Suivre ›", "Track ›"), onClick = function() G.toggle("cq", first); redraw() end }
+      end
       if open then
         for _, i in ipairs(st.quests) do
           local d = questDone(i.id)
@@ -302,5 +321,58 @@ PAGE_FUNCS.cquests = function()
     stats = { { sum.done, ns.FrEn("terminées", "done"), sum.done > 0 and { 0.35, 1, 0.45 } or nil }, { sum.on, ns.FrEn("en cours", "in progress") }, { sum.n - sum.done - sum.on, ns.FrEn("à commencer", "to start") } },
     rows = sum.rows, none = ns.FrEn("Rien à faire à ton niveau pour l'instant.", "Nothing to do at your level for now.") })
   showRows(list, "Aucune quête de classe.")
+end
+
+-- Une suite de quêtes de classe, suivie comme un objectif (01/01/2027). Son numéro : la première quête de la suite.
+if ns.Goals then
+  local G = ns.Goals
+  function G.kinds.cq(g)
+    local _, class = UnitClass("player")
+    local _, _, r = UnitRace("player")
+    local m
+    for _, x in ipairs((ns.CLASS_QUESTS or {})[class] or {}) do if ids(x[4])[1] == g.id then m = x end end
+    local o = { title = m and txt(m[1]) or ns.FrEn("Quête de classe", "Class quest"), icon = m and "Interface\\Icons\\" .. m[3] or "Interface\\Icons\\INV_Misc_Book_08", steps = {}, page = "cquests" }
+    if not m then o.steps[1] = { text = ns.FrEn("Pas pour ta classe", "Not for your class") } return o end
+    local st = ns:ClassMilestone(m, { ns.RaceBit(r) or 1 })
+    if st.finished then o.done = true; o.steps[1] = { text = ns.FrEn("Suite terminée", "Chain complete"), done = true } return o end
+    local function at(map, x, y, label) return map and x and x > 0 and { map = map, x = x, y = y, label = label } or nil end
+    local function one(i)
+      local name = title(i.id, i.name)
+      if questDone(i.id) then return { text = name, done = true } end
+      if onQuest(i.id) then
+        local ok, full = pcall(C_QuestLog.IsComplete, i.id)
+        if ok and full == true then
+          local okT, e = pcall(function() return ns.QuestTurnIn and ns.QuestTurnIn(i.id) end)
+          e = okT and type(e) == "table" and e or {}
+          local who = ns.isStr(e.name) and e.name or nil
+          return { text = who and string.format(ns.FrEn("Rends « %s » à %s", "Hand in “%s” to %s"), name, who) or string.format(ns.FrEn("Rends « %s »", "Hand in “%s”"), name), at = at(e.map, e.x, e.y, who or name), where = G.mapName(e.map) }
+        end
+        local okS, s = pcall(function() return ns.QuestObjectiveSpot and ns.QuestObjectiveSpot(i.id) end)
+        s = okS and type(s) == "table" and s or {}
+        return { text = string.format(ns.FrEn("Fais « %s »", "Complete “%s”"), name), at = at(s.map, s.x, s.y, name), where = G.mapName(s.map) }
+      end
+      local who = person(i.giver)
+      return { text = who and string.format(ns.FrEn("Prends « %s » : %s", "Take “%s”: %s"), name, who) or string.format(ns.FrEn("Prends « %s »", "Take “%s”"), name), at = at(i.map, i.x, i.y, who or name), where = G.mapName(i.map),
+        tip = i.lvl > 1 and string.format(ns.FrEn("Dès le niveau %d", "From level %d"), i.lvl) or nil }
+    end
+    -- La quête du moment : celle de ton journal d'abord, sinon la prochaine à prendre
+    local cur
+    for _, i in ipairs(st.quests) do if onQuest(i.id) then cur = i break end end
+    cur = cur or st.next
+    o.full = {}
+    for _, i in ipairs(st.quests) do
+      local s = one(i)
+      if cur and i.id == cur.id then o.steps[#o.steps + 1] = s end
+      o.full[#o.full + 1] = s
+    end
+    if not cur then
+      local lvl, want = UnitLevel("player") or 1, nil
+      for _, i in ipairs(st.quests) do if not questDone(i.id) and i.lvl > lvl and (not want or i.lvl < want) then want = i.lvl end end
+      o.steps[1] = want and { text = ns.FrEn("Niveau", "Level"), cur = lvl, need = want } or { text = ns.FrEn("Rien à prendre pour l'instant", "Nothing to take for now") }
+    end
+    o.steps[#o.steps + 1] = { text = ns.FrEn("Quêtes de la suite", "Quests in the chain"), cur = st.done, need = #st.quests }
+    o.story = string.format(ns.FrEn("Une suite de ta classe, dès le niveau %d. La flèche va du donneur à l'objectif, puis à celui qui te récompense.", "A chain for your class, from level %d. The arrow goes from the giver to the objective, then to whoever rewards you."), m[2])
+    return o
+  end
 end
 end)

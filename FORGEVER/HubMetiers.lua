@@ -847,7 +847,10 @@ local function buildDetailPanel(v)
     if d.e then ns:CraftListAdd(d.e.spell, d.qty); d.qty = 1; again() end
   end, "primary")
   q.add:SetPoint("LEFT", q.more, "RIGHT", 10, 0)
-  q.note = text(q, "GameFontHighlightSmall", 11); q.note:SetPoint("LEFT", q.add, "RIGHT", 8, 0)
+  -- La recette suivie comme une quête : l'apprendre, ses matières avec leur lieu, la fabriquer (ButsApprendre.lua)
+  q.track = makeButton(q, "", 96, 24, function() if d.e and ns.Goals then ns.Goals.toggle("craft", d.e.spell); again() end end, "ghost")
+  q.track:SetPoint("LEFT", q.add, "RIGHT", 6, 0)
+  q.note = text(q, "GameFontHighlightSmall", 11); q.note:SetPoint("LEFT", q.track, "RIGHT", 8, 0)
   d.q = q
   return d
 end
@@ -942,6 +945,13 @@ drawDetail = function(v)
     local inList, can = ns:CraftListGet(e.spell), ns:RecipeCraftable(e)
     q.note:SetText(inList > 0 and (inList .. " dans ta liste") or can > 0 and ("de quoi en faire |cff4dff66" .. can .. "|r") or "")
     q.note:SetTextColor(rgb(s.muted))
+    local goals = ns.Goals and ns.Goals.on()
+    q.track:SetShown(goals and true or false)
+    if goals then
+      q.track:SetLabel(ns.Goals.has("craft", e.spell) and ns.FrEn("Ne plus suivre", "Stop tracking") or ns.FrEn("Suivre", "Track")); q.track:Restyle()
+      q.track.tip = ns.FrEn("Sous tes quêtes : chaque matière, où la trouver, puis la fabrication", "Under your quests: each material, where to find it, then the crafting")
+    end
+    q.note:ClearAllPoints(); q.note:SetPoint("LEFT", goals and q.track or q.add, "RIGHT", 8, 0)
     d.comps:SetHeight(cy + 40); d.comps:ClearAllPoints(); d.comps:SetPoint("TOPLEFT", 0, -y); d.comps:Show()
     y = y + cy + 40 + 10
   else d.comps:Hide() end

@@ -1,0 +1,154 @@
+local _, ns = ...
+
+-- FORGEVER — Où trouver ce que demande un objectif (01/01/2027 : « un guide suivi qui me dit où aller chercher quel
+-- ingrédient, combien, vraiment comme une récolte de quête officielle »). Une matière devient une étape complète :
+-- combien, chez qui ou sur quoi, la flèche, et ce que coûte ce qui manque. Le choix du lieu : un marchand qui en a
+-- toujours, puis ta propre récolte, puis un monstre, sinon l'hôtel des ventes. Données : ns.ReagentWhere (RecipeBook.lua).
+
+local G = ns.Goals
+if not G then return end
+
+ns.ConfortDefine("cadres", "Objectifs à l'écran", {
+  { key = "goalsWhere", parent = "goals", label = "Dire où aller sous l'étape en cours", desc = "Une petite ligne sous l'étape du moment : chez quel marchand, sur quel monstre ou dans quelle zone.", def = true },
+})
+
+local function L(fr, en) return ns.FrEn(fr, en) end
+local function num(v) return ns.isNum(v) and v or nil end
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a, b, c, d = pcall(f, ...)
+  if ok then return a, b, c, d end
+end
+local function call(name, ...) return ask(ns[name], ns, ...) end
+local function here() return num(ask(C_Map and C_Map.GetBestMapForUnit, "player")) end
+local function mapName(map)
+  local i = map and ask(C_Map and C_Map.GetMapInfo, map)
+  return type(i) == "table" and ns.isStr(i.name) and i.name or nil
+end
+G.mapName = mapName
+
+-- Le marché le plus proche : pour ce qui s'achète à d'autres joueurs
+local function auction()
+  local p = ask(ns.NearestService, "hv")
+  return type(p) == "table" and num(p.map) and num(p.x) and { map = p.map, x = p.x, y = p.y, label = L("Hôtel des ventes", "Auction house") } or nil
+end
+-- « Xizk · Baie-du-Butin (29, 77) · 320 m » : « Xizk, Baie-du-Butin »
+local function short(t)
+  t = tostring(t or ""):gsub(" %(%d+, %d+%).*$", ""):gsub(" · ", ", ")
+  return t
+end
+local SKINNING = 393
+-- L'endroit d'une récolte : le point le plus proche dans ta zone si elle y pousse, sinon dans la zone la plus fournie
+local function gatherSpot(g)
+  local map, zone = here(), g.zones[1]
+  for _, z in ipairs(g.zones) do if z.map == map then zone = z break end end
+  local best, far
+  for _, p in ipairs(zone and ask(ns.NodePoints, zone.map, zone.node) or {}) do
+    local x, y = num(p[1] or p.x), num(p[2] or p.y)
+    local d = x and (zone.map == map and num(ask(ns.DistanceTo, zone.map, x, y)) or 0)
+    if d and (not far or d < far) then best, far = { map = zone.map, x = x, y = y }, d end
+  end
+  return best, zone
+end
+
+-- La zone la plus généreuse à ton niveau : ta zone si elle vaut la moitié de la meilleure, sinon la meilleure
+local function bestFarm(id)
+  local lvl, map, top, mine = num(ask(UnitLevel, "player")) or 60, here(), nil, nil
+  for _, z in ipairs(ask(ns.FindZones, id) or {}) do
+    if not z.skin and not z.elite and not (z.lo and z.lo > lvl + 2) then
+      top = top or z
+      if z.map == map and z.score * 2 >= top.score then mine = z end
+    end
+  end
+  local z = mine or top
+  local zone = z and mapName(z.map)
+  if not zone then return nil end
+  local names, first = {}, nil
+  for _, m in ipairs(z.mobs) do
+    local name = ask(ns.NpcName, m.npc) or m.name
+    if name and m.x and #names < 3 then names[#names + 1] = name; first = first or { m = m, name = name } end
+  end
+  if not first then return nil end
+  return { zone = zone, name = first.name, names = table.concat(names, ", "), at = { map = z.map, x = first.m.x, y = first.m.y, label = first.name } }
+end
+
+-- { at, text (où, en une ligne), lines (tout, pour la page et l'infobulle), unit (prix d'un seul), how } ; gardé vingt
+-- secondes : les distances changent quand tu marches, pas à chaque objet ramassé
+local kept = {}
+local function look(id)
+  local lines = ask(ns.ReagentWhere, id, 8) or {}
+  local ranks = call("MyProfessionRanks") or {}
+  local raw = ns.REAGENT_WHERE and ns.REAGENT_WHERE[id]
+  local wide = (tonumber(tostring(raw or ""):match("d(%d+):")) or 0) > 40 -- (butin de tout le monde : citer un monstre n'aide pas)
+  local ah, shop = num(call("AHPrice", id)), num(call("VendorPrice", id))
+  local V, D, S = ns.Tr("Marchand"), ns.Tr("Butin"), ns.Tr("Dépeçage")
+  local found, title, all = {}, "", {}
+  for _, l in ipairs(lines) do
+    if l[1] ~= "" then title = l[1] end
+    all[#all + 1] = (l[1] ~= "" and (l[1] .. L(" : ", ": ")) or "") .. tostring(l[2] or "")
+    local kind = title == V and (tostring(l[2]):find(ns.Tr("stock limité"), 1, true) and "few" or "shop") or title == D and "drop" or title == S and "skin" or nil
+    if kind and l.way and not found[kind] then
+      found[kind] = { at = { map = l.way.map, x = l.way.x, y = l.way.y, label = l.way.name },
+        text = (kind == "drop" and L("Sur : ", "On: ") or kind == "skin" and L("À dépecer : ", "Skin: ") or L("Chez : ", "From: ")) .. short(l[2]) }
+    end
+  end
+  local gather = ask(ns.GatherZones, id)
+  local r = gather and num(ranks[gather.line])
+  if r and r >= gather.skill then
+    local at, zone = gatherSpot(gather)
+    local name = zone and mapName(zone.map)
+    if at then at.label = (G.itemName(id)); found.gather = { at = at, text = L("À récolter", "Gather") .. (name and (L(" : ", ": ") .. name) or "") } end
+  end
+  -- Ce que tant de monstres laissent : la zone qui en rapporte le plus à ton niveau (module Monstres, s'il est là)
+  local farm = wide and bestFarm(id) or nil
+  if farm then all[#all + 1] = L("Meilleure zone pour toi : ", "Best zone for you: ") .. farm.zone .. " · " .. farm.names end
+  -- Un cuir vient du dépeçage : sans ce métier il s'achète, et on ne cite pas la rare bête qui en laisse un
+  local hide = found.skin ~= nil
+  if not ranks[SKINNING] then found.skin = nil end
+  if wide or hide and (found.skin or ah) then found.drop = nil end
+  -- Ce qui se fabrique : par toi si tu sais, sinon au marché ; un monstre qui en laisse parfois n'est pas un conseil
+  local recipe = not found.shop and not found.gather and ask(ns.RecipeSpellOfItem, id)
+  local e = recipe and call("RecipeBySpell", recipe)
+  if type(e) == "table" and #(e.reag or {}) > 0 then
+    if call("RecipeKnown", e, ranks) then
+      found.made = { text = string.format(L("À fabriquer : %d × %s", "Craft it: %d × %s"), e.reag[2], (G.itemName(e.reag[1]))) }
+      all[#all + 1] = L("Tu sais le fabriquer", "You can craft it")
+    end
+    if found.made or ah then found.drop = nil end
+  end
+  local how, best
+  for _, k in ipairs({ "shop", "gather", "made", "drop", "skin" }) do if found[k] then how, best = k, found[k] break end end
+  if not best and ah and ah > 0 then how, best = "ah", { at = auction(), text = L("Hôtel des ventes", "Auction house") } end
+  if not best and found.few then how, best = "few", found.few end
+  if not best and farm then how, best = "farm", { at = farm.at, text = L("Sur : ", "On: ") .. farm.name .. ", " .. farm.zone } end
+  if not best and wide then how, best = "wide", { text = L("Butin de nombreux monstres", "Loot from many monsters") } end
+  best = best or {}
+  if ah and ah > 0 then all[#all + 1] = L("Hôtel des ventes : ", "Auction house: ") .. ns.MoneyText(ah) end
+  local unit = (how == "shop" or how == "few") and shop or how == "ah" and ah or nil
+  return { at = best.at, text = best.text, lines = all, unit = unit, how = how }
+end
+function G.where(id)
+  local t, map = GetTime and GetTime() or 0, here()
+  local k = kept[id]
+  if k and k.map == map and t - k.t < 20 and t >= k.t then return k.w end
+  local ok, w = pcall(look, id)
+  w = ok and w or { lines = {} }
+  kept[id] = { t = t, map = map, w = w }
+  return w
+end
+function G.forgetWhere() kept = {} end
+
+-- L'étape d'une matière : « Étoffe runique : 12/20 », où la prendre, ce que coûte ce qui manque. any : ces étapes se font
+-- dans l'ordre qu'on veut (G.steps choisit celle qui est dans ta zone).
+function G.mat(id, need, have)
+  have = num(have) or num(call("OwnedCount", id)) or 0
+  need = num(need) or 1
+  local s = { text = (G.itemName(id)), cur = math.min(have, need), need = need, done = have >= need, item = id, any = true }
+  if not s.done then
+    local w = G.where(id)
+    s.at, s.where, s.how = w.at, w.text, w.how
+    s.tip = #w.lines > 0 and table.concat(w.lines, "\n") or nil
+    s.cost = w.unit and w.unit * (need - have) or nil
+  end
+  return s
+end

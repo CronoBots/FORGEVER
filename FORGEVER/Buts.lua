@@ -52,7 +52,8 @@ function G.visible(g)
   local on = G.shown[g.kind]
   return G.kinds[g.kind] ~= nil and (not on or on() and true or false)
 end
-local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche }
+local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche, item = la matière cherchée }
+function G._lead() return guided end
 local function find(kind, id)
   for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
 end
@@ -202,8 +203,7 @@ function BY.c(d, a, b, c, steps)
   local mats = spell and call("RecipeReagents", spell, d.id)
   for i, m in ipairs(type(mats) == "table" and mats or {}) do
     if i > 6 then break end
-    local have = num(call("OwnedCount", m.id)) or 0
-    steps[#steps + 1] = { text = (itemName(m.id)), cur = math.min(have, m.n), need = m.n, done = have >= m.n, item = m.id }
+    steps[#steps + 1] = G.mat(m.id, m.n) -- (combien, où, à quel prix : ButsOu.lua)
   end
   local e = spell and call("RecipeBySpell", spell)
   local mine = type(e) == "table" and call("RecipeKnown", e) and true or false
@@ -245,7 +245,7 @@ end
 function G.kinds.item(g)
   local id = g.id
   local name, q = itemName(id)
-  local o = { title = name, icon = itemIcon(id), quality = q, steps = {}, item = id }
+  local o = { title = name, icon = itemIcon(id), quality = q, steps = {}, item = id, reward = { item = id } }
   local own = owned(id)
   o.done = own ~= nil
   if o.done then
@@ -267,6 +267,27 @@ function G.kinds.item(g)
   return o
 end
 
+-- L'étape en cours : la première qui reste. Des matières à réunir (any) se prennent dans l'ordre qu'on veut : celle vers
+-- laquelle la flèche te mène déjà, sinon la première de ta zone, sinon la première qu'on sait situer.
+function G.pick(steps, g, from)
+  local first
+  for i = from or 1, #steps do if not steps[i].done and not steps[i].quiet then first = i break end end
+  if not first or not steps[first].any then return first end
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  local goal = G._lead and G._lead()
+  local mine, placed
+  for i = first, #steps do
+    local s = steps[i]
+    if not s.any then break end
+    if not s.done and s.at then
+      if goal and goal.g == g and goal.item == s.item then return i end
+      if s.at.map == map then mine = mine or i end
+      placed = placed or i
+    end
+  end
+  return mine or placed or first
+end
+
 -- Les étapes d'un objectif, avec l'étape en cours (now) et son lieu (at : celui de l'étape en cours, sinon le premier
 -- lieu qui reste à atteindre). Gardées jusqu'au prochain changement.
 function G.steps(g)
@@ -275,9 +296,7 @@ function G.steps(g)
   local build = G.kinds[g.kind]
   local ok, r = pcall(build or function() end, g)
   o = ok and type(r) == "table" and r or { title = "?", steps = {} }
-  for i, s in ipairs(o.steps) do
-    if not s.done and not o.now then o.now = i end
-  end
+  if not o.now then o.now = G.pick(o.steps, g) end
   local cur = o.now and o.steps[o.now]
   o.at = cur and cur.at or nil
   if not o.at then
@@ -355,10 +374,13 @@ function G.guided()
 end
 -- Rend true si la flèche est partie ; false si l'étape n'a pas de lieu connu
 -- (auto : l'étape a changé sans clic — la flèche suit seulement si le joueur l'a laissée allumée)
-function G.go(g, quiet, auto)
+-- (step : une étape précise, choisie sur la page de l'objectif)
+function G.go(g, quiet, auto, step)
   if auto and not ns:ConfortOn("arrow") then guided = nil return false end
-  if not auto then cache[g] = nil end -- (le lieu le plus proche d'où tu es maintenant)
+  if not auto then cache[g] = nil; if G.forgetWhere then G.forgetWhere() end end -- (le lieu le plus proche d'où tu es maintenant)
   local o = G.steps(g)
+  local cur = step or o.now and o.steps[o.now]
+  if step then o = { title = o.title, at = step.at } end
   if not o.at then
     if not quiet then ns.Notice(L("Pas de lieu connu pour cette étape : ouvre la fiche avec un clic droit.", "No known location for this step: right-click to open its page.")) end
     return false
@@ -368,7 +390,7 @@ function G.go(g, quiet, auto)
     if not quiet then ns.Notice(L("Le jeu n'a pas pu poser le repère.", "The game could not set the pin.")) end
     return false
   end
-  guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y } }
+  guided = { g = g, at = { map = o.at.map, x = o.at.x, y = o.at.y }, item = cur and cur.item or nil }
   if not quiet then
     local inside = ask(IsInInstance)
     if inside and not (issecretvalue and issecretvalue(inside)) then
@@ -377,6 +399,20 @@ function G.go(g, quiet, auto)
   end
   changed()
   return true
+end
+-- Suivre ou ne plus suivre, d'un bouton d'une page de FORGEVER : son texte, et ce que fait le clic
+function G.toggleLabel(kind, id) return G.has(kind, id) and L("Ne plus suivre", "Stop tracking") or L("Suivre comme une quête", "Track as a quest") end
+function G.toggle(kind, id)
+  if not G.has(kind, id) then
+    local ok = G.follow(kind, id)
+    if ok then local g = find(kind, id); if g and G.steps(g).at then G.go(g, true) end end
+    return ok
+  end
+  local g = find(kind, id)
+  local name = G.steps(g).title or ""
+  if G.unfollow then G.unfollow(g) else G.remove(kind, id) end
+  ns.Notice(string.format(L("%s : tu ne le suis plus.", "%s: no longer tracked."), name), true)
+  return false
 end
 -- La fiche de la pièce dans la fenêtre FORGEVER (Équipement › Souhaits) ; pour les autres sortes, leur page
 function G.open(g)

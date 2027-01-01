@@ -88,7 +88,7 @@ for _, side in ipairs({ "perso", "guild" }) do
     end
   end
 end
-ns:ShowHub("settings:perso"); ns:ShowSettings("quetes")
+ns:ShowHub("settings:perso"); ns:ShowSettings("autoTurnIn") -- (la page défile jusqu'à elle)
 local row
 for _, r in ipairs(v.rows) do if r.x and r.x.key == "autoTurnIn" then row = r end end
 check("ligne « Rendre les quêtes » trouvée", row ~= nil)

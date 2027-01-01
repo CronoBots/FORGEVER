@@ -105,7 +105,8 @@ local function countOf(id) return num(call("OwnedCount", id)) or 0 end
 local function questDone(id) return ask(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, id) == true end
 local function bagStep(id, need, at, tipText)
   local have = countOf(id)
-  return { text = (G.itemName(id)), cur = math.min(have, need), need = need, done = have >= need, item = id, at = at, tip = tipText }
+  return { text = (G.itemName(id)), cur = math.min(have, need), need = need, done = have >= need, item = id, at = at, tip = tipText,
+    where = have < need and at and G.mapName(at.map) or nil }
 end
 -- Ce qui précède une matière (rend les étapes, puis le lieu de la matière elle-même). Quantités : quêtes 4381 à 4386,
 -- 2583 et 2603, 4108 et 5887 de classic-db ; donneurs et suites de quêtes : QuestieDB Forever.
@@ -230,15 +231,21 @@ function G.kinds.ench(g)
   end
   o.title = (call("EnchantName", pick) or L("Enchantement", "Enchant")) .. " · " .. slotName(slot)
   o.icon = ask(ns._EnchantIcon, pick) or ENCH_ICON
+  do
+    local what = call("EnchantStatsText", pick)
+    what = ns.isStr(what) and what ~= "" and ns.Tr(what) or nil
+    o.reward = what and { text = what } or nil
+    o.story = string.format(L("L'enchantement conseillé pour cet emplacement (%s). Réunis ses matières dans l'ordre que tu veux, puis fais-le poser.", "The enchant advised for this slot (%s). Gather its materials in any order, then have it put on."), slotName(slot))
+  end
   local needs = call("EnchantNeeds", pick)
   if type(needs) == "table" and type(needs.quest) == "table" and pick.item and #(needs.rows or {}) > 0 then
+    o.story = string.format(L("Un arcanum pour cet emplacement (%s) : la quête d'un libram, avec ses matières et ce qu'il faut faire avant de pouvoir les ramasser.", "An arcanum for this slot (%s): a libram's quest, with its materials and what must be done before you can pick them up."), slotName(slot))
     libram(o, pick, needs.quest, needs.rows)
     return o
   end
   for i, r in ipairs(type(needs) == "table" and needs.rows or {}) do
     if i > 6 then break end
-    local have = num(r.have) or 0
-    o.steps[#o.steps + 1] = { text = (G.itemName(r.id)), cur = math.min(have, r.n), need = r.n, done = have >= r.n, item = r.id }
+    o.steps[#o.steps + 1] = G.mat(r.id, r.n, r.have) -- (combien, où, à quel prix : ButsOu.lua)
   end
   -- Qui le pose : toi, un de tes personnages, la guilde ; sinon comment avoir la recette ou l'objet
   -- (la page liste les matières sous ce texte ; ici elles sont au-dessus : la phrase « dans la liste » n'a pas sa place)
@@ -284,10 +291,15 @@ function G.kinds.prof(g)
   for _, m in ipairs(type(act.mats) == "table" and act.mats or {}) do
     if (num(m.have) or 0) < (num(m.need) or 0) and shown < 5 then
       shown = shown + 1
-      o.steps[#o.steps + 1] = { text = (G.itemName(m.id)), cur = m.have, need = m.need, item = m.id }
+      o.steps[#o.steps + 1] = G.mat(m.id, m.need, m.have)
     end
   end
+  -- (il manque des matières : c'est elles qu'on cherche d'abord)
+  if shown > 0 and not o.steps[1].at then o.now = G.pick(o.steps, g, 2) end
   o.steps[#o.steps + 1] = { text = L("Compétence", "Skill"), cur = num(rank) or 0, need = p.to }
+  o.story = string.format(L("Monter %s jusqu'à %d, au moins cher. L'étape change toute seule avec ta compétence.", "Raise %s to %d, as cheaply as possible. The step changes by itself with your skill."), label, p.to)
+    .. (ns.isStr(act.next) and act.next ~= "" and ("\n" .. ns.Tr(act.next)) or "")
+  o.cost = num(act.left) and act.left > 0 and act.left or nil
   return o
 end
 
@@ -334,8 +346,18 @@ function G.kinds.rep(g)
     o.steps[2] = { at = at, short = n > 1 and string.format(L("%d donneurs de quêtes pour toi", "%d quest givers for you"), n) or nil, text = n > 1 and string.format(L("%d donneurs de quêtes ont quelque chose pour toi", "%d quest givers have something for you"), n)
       or (at and at.label and string.format(L("%s a une quête pour toi", "%s has a quest for you"), at.label) or L("Un donneur de quêtes a quelque chose pour toi", "A quest giver has something for you")) }
   else
-    o.steps[2] = { text = L("Aucune quête à prendre pour l'instant", "No quest to take for now") }
+    o.steps[2] = { text = L("Aucune quête à prendre pour l'instant", "No quest to take for now"), quiet = true }
   end
+  -- Les meilleures façons de la monter, après les quêtes : ce qui s'échange encore et encore, puis les monstres
+  for i, s in ipairs(ask(ns.RepBest, fid, st, num(cur), num(max)) or {}) do
+    if i <= 2 then o.steps[#o.steps + 1] = s end
+    o.full = o.full or {}
+    o.full[i] = s
+  end
+  o.now = G.pick(o.steps, g, 2) or 1
+  local left = ask(ns._RepToExalted, st, num(cur), num(max))
+  o.story = (num(left) and string.format(L("Encore %s points jusqu'à Exalté. ", "%s points left to Exalted. "), ns.BigNum(left)) or "")
+    .. L("Fais d'abord les quêtes : elles rapportent le plus. Ensuite, choisis ce qui te plaît dans la liste.", "Do the quests first: they give the most. Then pick what you like from the list.")
   return o
 end
 

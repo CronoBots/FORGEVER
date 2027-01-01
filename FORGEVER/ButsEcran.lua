@@ -17,6 +17,7 @@ local DOT = "Interface\\AddOns\\FORGEVER\\Media\\circle"
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t "
 local GAP, HEAD_H, ICON, LEFT, PAD = 10, 26, 20, 30, 6 -- sous la liste du jeu ; titre ; icône ; retrait du texte ; entre objectifs
 local W_MIN, W_MAX = 220, 300
+local WHERE = { 0.55, 0.72, 0.95 }
 local TITLE, TITLE_ON, STEP, STEP_NOW, STEP_DONE, GOOD = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }, { 0.8, 0.8, 0.8 }, { 1, 1, 1 }, { 0.6, 0.6, 0.6 }, { 0.3, 1, 0.4 }
 
 local function L(fr, en) return ns.FrEn(fr, en) end
@@ -157,7 +158,7 @@ local function tip(self)
     GameTooltip:AddLine(L("Clic : le ranger", "Click: put it away"), 0.6, 0.6, 0.6)
   else
     if o.at then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), o.at.label or o.title or ""), 0.6, 0.6, 0.6, true) end
-    GameTooltip:AddLine(L("Clic droit : ouvrir sa fiche", "Right-click: open its page"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(L("Clic droit : sa page, étape par étape", "Right-click: its page, step by step"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(L("Maj + clic : ne plus suivre", "Shift-click: stop tracking"), 0.6, 0.6, 0.6)
   end
   GameTooltip:Show()
@@ -168,7 +169,7 @@ local function click(self, button)
   if not g then return end
   GameTooltip:Hide()
   if g.done then if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end return end
-  if button == "RightButton" then G.open(g) return end
+  if button == "RightButton" then if G.sheet and ns:ConfortOn("goalsSheet") then G.sheet(g) else G.open(g) end return end
   if IsShiftKeyDown and IsShiftKeyDown() then
     local name = G.steps(g).title or ""
     if G.unfollow then G.unfollow(g) else G.remove(g.kind, g.id) end
@@ -250,6 +251,15 @@ local function drawGoal(b, g, y, width, parent, x)
     l:Show()
     l.step = s -- (tests)
     h = h + textHeight(l, 12) + 2
+    -- Où aller, sous l'étape en cours
+    if o.now == i and not s.done and s.where and ns:ConfortOn("goalsWhere") then
+      n = n + 1
+      local w = line(b, n)
+      w:ClearAllPoints(); w:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT + 9, -h); w:SetWidth(width - LEFT - 13)
+      w:SetText(s.where); w:SetTextColor(WHERE[1], WHERE[2], WHERE[3]); w:Show()
+      w.step = false
+      h = h + textHeight(w, 12) + 2
+    end
   end
   for i = n + 1, #b.lines do b.lines[i]:Hide() end
   h = math.max(h, ICON + 6)
