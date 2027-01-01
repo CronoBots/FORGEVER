@@ -50,12 +50,12 @@ local knownCount = setmetatable({}, { __mode = "k" }) -- [table des prix] = { n 
 local function store()
   if not (ns.db and ns.AHData) then return nil end
   local d = ns:AHData(true)
-  d.guild = d.guild or {}
+  if not d.guild then d.guild = {}; ns._AHShape(d) end
   return d.guild, d
 end
 local function prune(g)
   local old = time() - KEEP
-  for id, e in pairs(g) do
+  for id, e in ns._AHPairs(g) do
     if type(e) ~= "table" or (e.t or 0) < old then g[id] = nil end
   end
 end
@@ -69,7 +69,7 @@ function ns:AHGuildInfo()
   local now = GetTime()
   if info.g == g and info.sync == d.ahSyncT and now >= info.at and now - info.at < 5 then return info.n, info.newest, info.by end
   local n, newest, by, old = 0, 0, nil, time() - KEEP
-  for _, e in pairs(g) do
+  for _, e in ns._AHPairs(g) do
     if (e.t or 0) >= old then
       n = n + 1
       if e.t > newest then newest, by = e.t, e.by end
@@ -139,7 +139,7 @@ local function ownPrices(d, since, pause)
   local out, t0 = {}, time()
   local gt = d.t or 0
   if gt > since and gt >= t0 - KEEP then
-    for k, id in ipairs(keysOf(d.prices)) do
+    for k, id in ipairs(keysOf(ns._AHCol(d.prices))) do
       if k % 25 == 0 then pause() end
       local p = d.prices[id]
       if ns.isNum(id) and type(p) == "table" and ns.isNum(p.p) and p.p >= 1 then out[id] = { id, p.p, gt, nil, ns.isNum(p.n) and p.n or nil } end
@@ -209,11 +209,11 @@ local function share(pause)
     if not (s and s.t >= x[3]) and not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
   end
   -- Prix reçus d'un joueur croisé en groupe : relayés à la guilde une fois (les membres ne l'ont pas croisé)
-  for k, id in ipairs(keysOf(g)) do
+  for k, id in ipairs(keysOf(ns._AHCol(g))) do
     if k % 50 == 0 then pause() end
     local e = g[id]
     if e and e.fwd then
-      e.fwd = nil
+      e.fwd = nil; g[id] = e
       local s = sent[id]
       if (e.t or 0) >= t0 - KEEP and not (s and s.t >= e.t) then list[#list + 1] = { id, e.p, e.t, 1e8, e.n } end
     end
@@ -266,7 +266,7 @@ replyPrices = function(since)
   local g, d = store()
   if not g then return end
   local best = ownPrices(d, since)
-  for id, e in pairs(g) do
+  for id, e in ns._AHPairs(g) do
     local x = best[id]
     if (e.t or 0) > since and (e.t or 0) >= time() - KEEP and (not x or e.t > x[3]) then best[id] = { id, e.p, e.t, nil, e.n } end
   end
@@ -359,7 +359,7 @@ local function allPrices(since)
   local g, d = store()
   if not g then return {} end
   local best = ownPrices(d, since)
-  for id, e in pairs(g) do
+  for id, e in ns._AHPairs(g) do
     local x = best[id]
     if (e.t or 0) > since and (e.t or 0) >= time() - KEEP and (not x or e.t > x[3]) then best[id] = { id, e.p, e.t, nil, e.n } end
   end
@@ -475,7 +475,7 @@ local function countKnown(g, now)
   local kc = knownCount[g]
   if not kc or now - kc.at > 60 then
     kc = { n = 0, at = now }
-    for _ in pairs(g) do kc.n = kc.n + 1 end
+    for _ in pairs(ns._AHCol(g)) do kc.n = kc.n + 1 end
     knownCount[g] = kc
   end
   return kc

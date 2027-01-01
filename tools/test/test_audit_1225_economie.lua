@@ -158,7 +158,7 @@ for _, age in ipairs({ 2 * DAY, DAY / 2 }) do
   local p, t = ns:AHPriceInfo(100001)
   local q, u = ns:AHPriceInfo(2589)
   local tag = " (dernière lecture il y a " .. age / DAY .. " j)"
-  check("lecture coupée : les prix d'avant restent, à leur date" .. tag, size(d.prices) == 102 and p == 500 and t == old and d.n == 101 and d.fullT == old)
+  check("lecture coupée : les prix d'avant restent, à leur date" .. tag, size(ns._AHCol(d.prices)) == 102 and p == 500 and t == old and d.n == 101 and d.fullT == old)
   check("lecture coupée : ce qui a été lu est daté de maintenant" .. tag, q == 90 and time() - u < 5 and tostring(d.hist[2589]):find(":90"))
   check("lecture coupée : un vieux prix n'entre pas dans la journée" .. tag, d.hist[100001] == nil)
   check("lecture coupée : ton propre prix ne remplace pas celui d'avant" .. tag, ns:AHPrice(2770) == 7)

@@ -758,7 +758,7 @@ end
 -- Liste pour la page HV : objets avec un prix HV et un prix marchand (achat) ou de rachat
 function ns:PriceCompareList()
   local data = self:AHData()
-  local prices, reagents, guild = data.prices or {}, data.reagents or {}, data.guild or {}
+  local prices, reagents, guild = ns._AHCol(data.prices), data.reagents or {}, data.guild or {}
   local old = time() - 7 * 86400 -- (prix lus par la guilde : moins de 7 jours)
   local resale, cheaper, bags = {}, {}, {}
   -- Revente et économie demandent un prix marchand : seuls les objets vus chez un marchand sont comparés

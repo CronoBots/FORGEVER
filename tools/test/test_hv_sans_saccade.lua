@@ -53,7 +53,7 @@ local function play(slow)
     if d.deals and not firstDeals then firstDeals = images end
   end
   local o = { images = read or 0, n = d.n, first = firstDeals, worst = worstAsk }
-  local function text(t) local l = {}; for k, v in pairs(t) do l[#l + 1] = k .. "=" .. (type(v) == "table" and v.p .. "/" .. v.n or v) end table.sort(l); return table.concat(l, ";") end
+  local function text(t) local l = {}; for k, v in ns._AHPairs(t) do l[#l + 1] = k .. "=" .. (type(v) == "table" and v.p .. "/" .. v.n or v) end table.sort(l); return table.concat(l, ";") end
   o.prices, o.hist = text(d.prices), text(d.hist)
   local v = {}
   for id, s in pairs(d.variants) do local l = {}; for a in s:gmatch("([^,@]+)@") do l[#l + 1] = a end table.sort(l); v[id] = table.concat(l, ",") end
@@ -77,7 +77,7 @@ debugprofilestop = function() ms = ms + 5 return ms end
 ns:AHData().prices = {}
 ns:ScanAH(); pend = nil; at = 500; browse = {}; for i = 1, 500 do browse[i] = R[i] end
 FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-check("rien rangé dans l'image où le lot arrive", next(ns:AHData().prices) == nil)
+check("rien rangé dans l'image où le lot arrive", next(ns._AHCol(ns:AHData().prices)) == nil)
 FireEvent("AUCTION_HOUSE_CLOSED")
 check("fenêtre fermée : le lot reçu est rangé", not ns:IsScanning() and ns:AHData().prices[900001] ~= nil)
 debugprofilestop = nil; RunTimers()

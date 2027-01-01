@@ -1661,6 +1661,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["D'après tes talents"] = "From your talents",
   ["D'autres composants importants"] = "More Components of Importance",
   ["D'autres points en dépendent : retire-les d'abord"] = "Other points depend on it: remove them first",
+  ["D'habitude "] = "Usually ",
   ["D'où viennent les données"] = "Where the data comes from",
   ["D'où vient l'info"] = "Where this comes from",
   ["D'où vient l'objet"] = "Where the item comes from",

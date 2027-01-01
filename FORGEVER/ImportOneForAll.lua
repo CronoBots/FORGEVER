@@ -1546,7 +1546,7 @@ local function importAHScan()
   local t = src and int(src.t)
   if not (t and tbl(src.fixed)) then return end
   local d = ns:AHData(true)
-  if (d.t or 0) > 0 or next(d.prices or {}) then return end
+  if (d.t or 0) > 0 or next(ns._AHCol(d.prices)) then return end
   local n = 0
   for id, cu in pairs(src.fixed) do
     id, cu = int(id), int(cu)

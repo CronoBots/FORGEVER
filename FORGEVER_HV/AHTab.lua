@@ -1579,11 +1579,13 @@ local function drawRight()
   x.sellP = ns:VendorSellPrice(x.link or x.id) or ns:VendorSellPrice(x.id)
   panel.icon:SetTexture(x.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   plain(panel.name, colored(x))
-  local bits = { x.sellP and ("Marchand " .. M(x.sellP)) or "Pas de prix chez le marchand" }
+  -- (le prix habituel d'abord : la fin de la ligne passe sous le petit graphique, 02/01/2027, « d'habit… »)
+  local bits = {}
   local usual, days = ns:AHHistory(x.id)
   local p, t = ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix)
-  if usual and days >= 3 and (x.key.itemSuffix or 0) == 0 then bits[2] = "d'habitude " .. M(usual)
-  elseif p then bits[2] = "HV " .. M(p) .. (ns.AHAge(t) and (" (" .. ns.AHAge(t) .. ")") or "") end
+  if usual and days >= 3 and (x.key.itemSuffix or 0) == 0 then bits[1] = "D'habitude " .. M(usual)
+  elseif p then bits[1] = "HV " .. M(p) .. (ns.AHAge(t) and (" (" .. ns.AHAge(t) .. ")") or "") end
+  if x.sellP then bits[#bits + 1] = "Marchand " .. M(x.sellP) elseif #bits == 0 then bits[1] = "Pas de prix chez le marchand" end
   -- Nombre en vente à la dernière lecture connue (la tienne ou celle d'un autre joueur), avec son jour
   if (x.key.itemSuffix or 0) == 0 and ns.AHCountInfo then
     local cn, ct = ns:AHCountInfo(x.id)
@@ -1598,7 +1600,7 @@ local function pricedCount(d)
   local now = GetTime()
   if priced.of ~= d.prices or priced.t ~= d.t or now < priced.at or now - priced.at > 5 then
     local n = 0
-    for _ in pairs(d.prices or {}) do n = n + 1 end
+    for _ in pairs(ns._AHCol(d.prices)) do n = n + 1 end
     priced.of, priced.t, priced.at, priced.n = d.prices, d.t, now, n
   end
   return priced.n

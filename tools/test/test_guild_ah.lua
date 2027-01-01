@@ -109,7 +109,7 @@ check("page HV : « Guilde : N prix, dernier lu par … »", sub:find("Guilde : 
 
 -- 3. Arrivée d'un membre : il est à jour depuis 1 h → on lui renvoie les prix lus depuis (une seule réponse)
 d.ahSyncT = nil
-g[2589].t = now - 2 * 3600 -- lu il y a 2 h : il l'a déjà
+do local e = g[2589]; e.t = now - 2 * 3600; g[2589] = e end -- lu il y a 2 h : il l'a déjà
 from = #SENT + 1
 ns:OnGuildMessage("WFOG", "1~Q~2^0^0^" .. (now - 3600), "GUILD", "Arrivant-Hurlesang")
 run()

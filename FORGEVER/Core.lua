@@ -1005,6 +1005,25 @@ local cmpCache, cmpGen, cmpCount = {}, 0, 0 -- comparaisons à l'équipement por
 local scoreCache, scoreGen = {}, 0  -- scores d'objets
 local scoreCount = 0
 
+-- Ce qu'une page a dressé pour s'afficher (bêtes, recettes) est rendu à la mémoire quand la fenêtre est fermée depuis une
+-- minute, hors combat (02/01/2027) ; redressé tel quel au besoin.
+local hubRest, hiddenAt, resting = {}, 0, false
+function ns.OnHubRest(fn) hubRest[#hubRest + 1] = fn end
+function ns._HubHidden()
+  hiddenAt = GetTime()
+  if resting or not (C_Timer and C_Timer.After) then return end
+  resting = true
+  local function look()
+    if WFOHubFrame and WFOHubFrame:IsShown() then resting = false return end -- (rouverte : on attend la prochaine fermeture)
+    local left = hiddenAt + 60 - GetTime()
+    if left > 0.5 then C_Timer.After(left, look) return end
+    if InCombatLockdown and InCombatLockdown() then C_Timer.After(30, look) return end
+    resting = false
+    for _, fn in ipairs(hubRest) do pcall(fn) end
+  end
+  C_Timer.After(60, look)
+end
+
 -- Un objet qu'on ne fait que noter au passage (les milliers de « … de l'aigle » de l'hôtel des ventes) : sa fiche et ses
 -- caractéristiques servent le temps de la note, rien n'en est gardé (02/01/2027 : 8 Mo retenus pour une seule page)
 -- Rend l'objet noté avant, à remettre ensuite : ces notes peuvent s'emboîter

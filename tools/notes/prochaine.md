@@ -100,7 +100,7 @@
 - **Plus d'aides dès le départ.** Un nouveau joueur commence avec neuf aides de plus, comme les temps de vol ou l'alerte avant la noyade. Tes réglages à toi ne changent pas.
 - **Un vrai décompte sur tes recharges.** Le temps qui reste s'écrit en grand sur tes sorts, potions et bijoux, à la place du voile noir qui tourne. L'icône passe en gris et s'assombrit en attendant, puis retrouve ses couleurs. Allumé pour tous, il se coupe dans Réglages › Combat. <!-- option: cdNumbers -->
 - **Ta progression à droite de la barre de vie.** Sur un monstre de ta quête, l'image et le « 2/8 » se placent maintenant à droite, après son niveau. Ta place à toi reste si tu l'avais choisie. <!-- option: questMarks -->
-- **Plus de saccades à l'hôtel des ventes.** Lire les prix ne fige plus le jeu : le travail se fait en douceur, même sur un petit ordinateur. Et les améliorations en vente prennent bien moins de mémoire.
+- **Plus de saccades à l'hôtel des ventes.** Lire les prix ne fige plus le jeu : le travail se fait en douceur, même sur un petit ordinateur. La lecture dit où elle en est, en pourcentage. Et les prix gardés prennent bien moins de mémoire.
 - **La mémoire de tes addons.** Quel addon pèse le plus lourd ? Une liste te le montre, et signale ceux qui grossissent. Un clic déplie les modules d'un addon. Dans Réglages › Général › Aide.
 - **Une sauvegarde plus légère.** Le détail des jets de butin de tes donjons prend bien moins de place, sans rien perdre.
 - **FORGEVER connaît ton camp et ta race.** Le donneur de quête, le marchand ou le donjon conseillé est toujours du tien, et une pièce que chaque camp obtient par une quête différente te montre la tienne.

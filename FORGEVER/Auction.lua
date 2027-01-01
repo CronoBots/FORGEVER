@@ -34,11 +34,118 @@ local function homeKey()
 end
 local function realmKey() return neutral and homeKey() .. "-Neutral" or homeKey() end
 
--- Scan interrompu (rechargement, déconnexion, demande refusée) : les prix d'avant sont rendus, les nouveaux gardés
+-- Prix gardés en colonnes (02/01/2027 : une petite table par prix, 15 000 en mémoire) : data.pp[objet] = prix, data.pn =
+-- nombre en vente (absent : un seul ; 0 : pas connu), data.po = une des tiennes dans le lot. Prix de la guilde : data.gp =
+-- prix, data.gt = heure de lecture × 1024 + numéro de qui l'a lu dans data.gw, data.gn = nombre, data.gx = reçu d'un joueur
+-- croisé (1 ; 2 : à relayer). data.prices et data.guild se lisent et s'écrivent toujours objet par objet, { p, n, own } et
+-- { p, t, by, n, x, fwd } : ce sont des vues, vides pour le jeu qui les sauvegarde. Pour tout parcourir : ns._AHPairs (fiche
+-- par fiche) ou ns._AHCol (les objets seuls). Une table ordinaire posée à leur place (sauvegarde d'avant) est rangée en
+-- colonnes dès qu'on la rencontre. Une fiche lue est une copie : la réécrire pour la changer.
+local VIEW = setmetatable({}, { __mode = "k" }) -- [vue] = { of = données, col = nom de la colonne des prix }
+local shaped = setmetatable({}, { __mode = "k" }) -- données déjà rangées une fois
+local isNum = ns.isNum
+local function priceGet(d, id)
+  local p = d.pp[id]
+  if p == nil then return nil end
+  local n = d.pn[id]
+  if n == nil then n = 1 elseif n == 0 then n = nil end
+  if d.po and d.po[id] then return { p = p, n = n, own = true } end
+  return { p = p, n = n }
+end
+local function priceSet(d, id, x)
+  if type(x) ~= "table" or not isNum(x.p) then
+    d.pp[id], d.pn[id] = nil, nil
+    if d.po then d.po[id] = nil end
+    return
+  end
+  local n = isNum(x.n) and x.n or 0
+  if n == 1 then n = nil end
+  d.pp[id] = x.p
+  if d.pn[id] ~= n then d.pn[id] = n end
+  if x.own then d.po = d.po or {}; d.po[id] = true elseif d.po then d.po[id] = nil end
+end
+local WHO = 1024 -- (1 023 noms au plus ; au-delà, le prix reste, sans nom)
+local whoOf = setmetatable({}, { __mode = "k" }) -- [data.gw] = { [nom] = numéro }
+local function whoNumber(d, by)
+  if type(by) ~= "string" then return 0 end
+  local m = whoOf[d.gw]
+  if not m then m = {}; for i, n in ipairs(d.gw) do m[n] = i end; whoOf[d.gw] = m end
+  local i = m[by]
+  if not i then
+    i = #d.gw + 1
+    if i >= WHO then return 0 end
+    d.gw[i], m[by] = by, i
+  end
+  return i
+end
+local function guildGet(d, id)
+  local p = d.gp[id]
+  if p == nil then return nil end
+  local t, x = d.gt[id] or 0, d.gx[id]
+  return { p = p, t = math.floor(t / WHO), by = d.gw[t % WHO], n = d.gn[id], x = x and true or nil, fwd = x == 2 or nil }
+end
+local function guildSet(d, id, e)
+  if type(e) ~= "table" or not isNum(e.p) then d.gp[id], d.gt[id], d.gn[id], d.gx[id] = nil, nil, nil, nil return end
+  d.gp[id], d.gt[id] = e.p, math.floor(isNum(e.t) and e.t or 0) * WHO + whoNumber(d, e.by)
+  d.gn[id] = isNum(e.n) and e.n or nil
+  d.gx[id] = e.fwd and 2 or e.x and 1 or nil
+end
+local function view(d, col, get, set)
+  local v = setmetatable({}, { __index = function(_, id) return get(d, id) end, __newindex = function(_, id, x) set(d, id, x) end })
+  VIEW[v] = { of = d, col = col, get = get }
+  return v
+end
+local function isView(v, d) local x = v and VIEW[v]; return x and x.of == d or false end
+local function shape(d)
+  local src = d.prices
+  if not isView(src, d) then
+    -- (au chargement, la vue revient vide et ses colonnes pleines ; une table posée ensuite remplace tout)
+    if type(d.pp) ~= "table" or type(d.pn) ~= "table" or shaped[d] or type(src) == "table" and next(src) ~= nil then d.pp, d.pn, d.po = {}, {}, nil end
+    d.prices = view(d, "pp", priceGet, priceSet)
+    for id, x in pairs(type(src) == "table" and src or {}) do priceSet(d, id, x) end
+  end
+  src = d.guild
+  if src ~= nil and not isView(src, d) then
+    if type(d.gp) ~= "table" or type(d.gt) ~= "table" or type(d.gw) ~= "table" or shaped[d] or type(src) == "table" and next(src) ~= nil then
+      d.gp, d.gt, d.gn, d.gx, d.gw = {}, {}, {}, {}, {}
+    end
+    d.gn, d.gx = type(d.gn) == "table" and d.gn or {}, type(d.gx) == "table" and d.gx or {}
+    d.guild = view(d, "gp", guildGet, guildSet)
+    for id, x in pairs(type(src) == "table" and src or {}) do guildSet(d, id, x) end
+  end
+  shaped[d] = true
+  return d
+end
+ns._AHShape = shape
+-- Les objets d'une liste de prix : sa colonne (à ne pas modifier), ou la table elle-même si elle est ordinaire
+local function col(t) local v = t and VIEW[t]; if v then return v.of[v.col] end return t or {} end
+ns._AHCol = col
+function ns._AHPairs(t)
+  local v = t and VIEW[t]
+  if not v then return pairs(t or {}) end
+  local d, get, c = v.of, v.get, v.of[v.col]
+  return function(_, id)
+    id = next(c, id)
+    if id ~= nil then return id, get(d, id) end
+  end, c, nil
+end
+-- Les données de l'hôtel des ventes du moment, sans les créer
+local function peek()
+  local d = ns.db and ns.db.ah and ns.db.ah[realmKey()]
+  if d and (not isView(d.prices, d) or d.guild ~= nil and not isView(d.guild, d)) then shape(d) end
+  return d
+end
+
+-- Scan interrompu (rechargement, déconnexion, demande refusée) : les prix d'avant sont rendus, les nouveaux gardés.
+-- Pendant le scan, les colonnes d'avant attendent à côté (data._pp, data._pn)
 local function restorePrev(d)
-  if not d._prev then return end
-  for id, p in pairs(d._prev) do if d.prices[id] == nil then d.prices[id] = p end end
-  d._prev = nil
+  if d._prev then -- (sauvegarde d'avant)
+    for id, p in pairs(d._prev) do if d.pp[id] == nil then d.prices[id] = p end end
+    d._prev = nil
+  end
+  if not d._pp then return end
+  for id, p in pairs(d._pp) do if d.pp[id] == nil then d.pp[id], d.pn[id] = p, d._pn and d._pn[id] end end
+  d._pp, d._pn = nil, nil
 end
 
 -- home : toujours l'hôtel des ventes de ton camp (prix de la guilde, tes achats, tes mises en vente)
@@ -82,6 +189,7 @@ function ns:AHData(home)
   local k = home and homeKey() or realmKey()
   local d = self.db.ah[k]
   if not d then d = { t = 0, prices = {} }; self.db.ah[k] = d end
+  if not isView(d.prices, d) or d.guild ~= nil and not isView(d.guild, d) then shape(d) end
   if not scanning then restorePrev(d) end
   if d.variants and d.variantsV ~= 2 then ns._AHPackVariants(d) end
   return d
@@ -200,9 +308,9 @@ local function historyWork(data, low, only)
   local chart = charting()
   local keep = chart and CHART_DAYS or HIST_DAYS
   if not chart then data.today = nil end
-  for id in pairs(only or data.prices) do ids[#ids + 1] = id end
+  for id in pairs(only or col(data.prices)) do ids[#ids + 1] = id end
   local sold = #ids
-  for id in pairs(data.hist) do if not (only or data.prices)[id] then ids[#ids + 1] = id end end
+  for id in pairs(data.hist) do if not (only or col(data.prices))[id] then ids[#ids + 1] = id end end
   local vids, k = {}, 0
   for id in pairs(low or {}) do vids[#vids + 1] = id end
   return function(many)
@@ -236,7 +344,7 @@ ns._AHHistoryWork = historyWork -- (tests)
 -- Prix habituel (celui du milieu des jours précédents, sans aujourd'hui : une offre folle ne le fausse pas), nombre de
 -- jours, prix le plus bas vu ; data : les prix d'un autre hôtel des ventes que celui du moment
 function ns:AHHistory(id, data)
-  data = data or self.db and self.db.ah and self.db.ah[realmKey()]
+  data = data or peek()
   local h = data and data.hist and data.hist[id]
   if not h then return nil end
   local today = math.floor(time() / 86400)
@@ -265,7 +373,7 @@ local trendCache
 local trendEpoch = 0 -- (un prix lu en passant refait la liste : ns._AHTrendsStale, appelé là où les prix changent)
 function ns._AHTrendsStale() trendEpoch = trendEpoch + 1 end
 function ns:AHTrends()
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local data = peek()
   local today = math.floor(time() / 86400)
   local stamp = tostring(data and data.t) .. ":" .. today .. ":" .. realmKey() .. ":" .. trendEpoch
   if trendCache and trendCache.stamp == stamp then return trendCache end
@@ -324,7 +432,7 @@ function ns:AHTrends()
 end
 -- Jours connus, du plus ancien au plus récent : { { jour (en jours depuis 1970), prix }, … }
 function ns:AHDays(id)
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local data = peek()
   local out = {}
   for d, v in tostring(data and data.hist and data.hist[id] or ""):gmatch("(%d+):(%d+)") do out[#out + 1] = { tonumber(d), tonumber(v) } end
   table.sort(out, function(a, b) return a[1] < b[1] end)
@@ -332,7 +440,7 @@ function ns:AHDays(id)
 end
 -- Points d'aujourd'hui, heure par heure (option « ahChart ») : { { heure (0 à 23, depuis le début du jour), prix }, … }
 function ns:AHHours(id)
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local data = peek()
   local td = data and data.today
   local out = {}
   if not (td and td.d == math.floor(time() / 86400) and type(td.p) == "table") then return out end
@@ -456,7 +564,8 @@ local function finish(data, count, rows, low, complete, cut)
   -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
   -- Lecture complète mais courte : fusion seulement avec un scan complet de moins d'un jour. Lecture interrompue : fusion
   -- toujours. L'heure des anciens prix ne bouge pas : seuls ceux qui viennent d'être lus sont datés de maintenant.
-  local prev, prevN, prevT = data._prev, data.n or 0, data.fullT or 0
+  local prev, prevN, prevT = data._pp, data.n or 0, data.fullT or 0
+  local prevQ = data._pn
   local had = prev and next(prev) ~= nil
   if count == 0 and had then
     -- Aucune offre lue (hôtel des ventes refermé avant la réponse, serveur muet) : les prix d'avant, à leur date
@@ -465,9 +574,9 @@ local function finish(data, count, rows, low, complete, cut)
     local only
     if had and (not complete or prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400) then
       only = {}
-      for id, p in pairs(data.prices) do
+      for id, p in ns._AHPairs(data.prices) do
         -- (peut-être le tien : le prix d'avant reste)
-        if p.own then data.prices[id] = prev[id]
+        if p.own then data.po[id] = nil; data.pp[id], data.pn[id] = prev[id], prevQ and prevQ[id]
         else only[id] = p; ns.AHSetReagent(data, id, p.p, time()) end
       end
       restorePrev(data)
@@ -478,7 +587,7 @@ local function finish(data, count, rows, low, complete, cut)
     elseif count > 0 then
       data.t = time() -- (première lecture, interrompue : rien à garder d'avant)
     end
-    data._prev = nil
+    data._prev, data._pp, data._pn = nil, nil, nil
     tidy(data, count > 0, low, only) -- puis prix envoyés à la guilde (GuildAH.lua)
   end
   ahFrame:UnregisterAllEvents()
@@ -746,7 +855,7 @@ local function suffixOf(link)
     end
   end
   local id = n >= 2 and link:match("item:(%d+)")
-  local data = id and ns.db.ah and ns.db.ah[realmKey()]
+  local data = id and peek()
   return data and ns._AHVariantPrice(data, tonumber(id), b + gap) and b + gap or nil
 end
 ns._AHSuffix = suffixOf -- (tests)
@@ -812,7 +921,7 @@ local function noteDepth(id, offers)
 end
 -- Paliers lus pour un objet : { { p, n }, … }, heure de lecture ; nil : jamais lus (ou trop vieux)
 function ns:AHDepth(id)
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local data = peek()
   local raw = data and data.depth and data.depth[id]
   local t, rest = tostring(raw or ""):match("^(%d+)|(.*)$")
   t = tonumber(t)
@@ -842,7 +951,7 @@ function ns:AHQuantityCost(id, n, unit, alt)
 end
 -- Offres lues pour un objet marqué « une des tiennes » (ns:AHOwnCheck) : prix le plus bas des autres vendeurs
 ownResolved = function(id, offers)
-  local data = ns.db and ns.db.ah and ns.db.ah[realmKey()]
+  local data = peek()
   local p = data and data.prices and data.prices[id]
   if not (p and p.own) then return end
   local low
@@ -875,10 +984,8 @@ end
 local function scan()
   local AH = C_AuctionHouse
   local data = ns:AHData()
-  local prev = {}
-  for id, p in pairs(data.prices) do prev[id] = p end
-  data._prev = prev
-  wipe(data.prices)
+  -- (les colonnes d'avant sont mises de côté, rien n'est recopié)
+  data._pp, data._pn, data.pp, data.pn, data.po = data.pp, data.pn, {}, {}, nil
   local count, rows, low = 0, newRows(), {}
   local cut = ns.AHCutRate() -- (la fenêtre fermée, l'hôtel des ventes neutre ne se reconnaît plus)
   local queue, at = nil, 0 -- lot reçu, rangé un peu à chaque image (le jeu range le sien dans l'image où il arrive)
@@ -890,13 +997,13 @@ local function scan()
     putRow(rows, id, k.itemLevel or 0, suf, r.minPrice, r.totalQuantity or 1, r.containsOwnerItem)
     -- Suffixe aléatoire (« … du singe ») : prix et stats propres à chaque variante, jamais rangés sous l'objet de base
     if suf == 0 then
-      local p = data.prices[id]
-      if not p or r.minPrice < p.p then
+      local p = data.pp[id]
+      if not p or r.minPrice < p then
         -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
         -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
-        local x = { p = r.minPrice, n = r.totalQuantity or 1 }
-        if r.containsOwnerItem then x.own = true end -- (écrit d'office, même vide, il doublait la place du prix)
-        data.prices[id] = x
+        local n = r.totalQuantity or 1
+        data.pp[id], data.pn[id] = r.minPrice, n ~= 1 and n or nil
+        if r.containsOwnerItem then data.po = data.po or {}; data.po[id] = true elseif data.po then data.po[id] = nil end
       end
     else lowVariant(low, id, suf, r.minPrice) end
     count = count + 1
@@ -928,7 +1035,9 @@ local function scan()
   local full = false
   local function ranged()
     if full then finish(data, count, rows, low, true, cut) return end
-    setStatus(string.format("Lecture en cours… %d offres", count), true)
+    -- (où on en est, d'après la dernière lecture complète)
+    local before = data.n or 0
+    setStatus(string.format("Lecture en cours… %d offres", count) .. (before >= 500 and string.format(" (%d %%)", math.min(99, math.floor(count / before * 100))) or ""), true)
     askMore()
   end
   ahFrame:SetScript("OnEvent", function(_, event, added)
@@ -940,7 +1049,7 @@ local function scan()
     else
       local okB, results = pcall(AH.GetBrowseResults)
       if okB and type(results) == "table" then
-        count, rows, low = 0, newRows(), {}; wipe(data.prices)
+        count, rows, low = 0, newRows(), {}; data.pp, data.pn, data.po = {}, {}, nil
         queue, at = results, 0
       end
     end
@@ -1083,8 +1192,8 @@ local function readReplicate()
   local function commit()
     stop()
     if count == 0 then return end
-    data._prev = nil
-    wipe(data.prices)
+    data._prev, data._pp, data._pn = nil, nil, nil
+    data.pp, data.pn, data.po = {}, {}, nil
     for id, x in pairs(prices) do data.prices[id] = x end
     data.n, data.fullT, data.t = count, time(), time()
     tidy(data, true, variants) -- historique, puis prix envoyés à la guilde (GuildAH.lua)
@@ -1133,21 +1242,23 @@ function ns:IsScanning() return scanning or replicating end
 ---------------------------------------------------------------------------
 -- Améliorations en vente
 ---------------------------------------------------------------------------
--- Prix en vente : les tiens, et ceux lus par la guilde depuis (7 jours au plus)
-local function pricesNow(data)
-  local prices = data.prices
-  if data.guild and next(data.guild) then
-    prices = {}
-    for id, p in pairs(data.prices) do prices[id] = p end
-    local old = time() - 7 * 86400
-    for id, e in pairs(data.guild) do
-      if (e.t or 0) >= old and (e.t or 0) > (data.t or 0) and ns.isNum(e.p) then
-        local own = data.prices[id]
-        prices[id] = { p = e.p, n = own and e.p == own.p and own.n or nil, guild = e.by }
-      end
+-- Prix en vente : les tiens, et ceux lus par la guilde depuis (7 jours au plus), posés en colonnes dans w : objets, prix,
+-- nombre (0 : pas connu), et qui l'a lu quand il vient de la guilde
+local function pricesNow(data, w)
+  local pp, pn, gp, gt, n = data.pp, data.pn, data.guild and data.gp, data.gt, 0
+  local since = math.max(time() - 7 * 86400, (data.t or 0) + 1)
+  local function fresh(id) local t = gp and gp[id] and gt[id]; return t and math.floor(t / WHO) >= since end
+  for id, p in pairs(pp) do
+    if not fresh(id) then n = n + 1; w.ids[n], w.ps[n], w.qs[n] = id, p, pn[id] or 1 end
+  end
+  for id, p in pairs(gp or {}) do
+    if fresh(id) then
+      n = n + 1
+      w.ids[n], w.ps[n], w.qs[n] = id, p, pp[id] == p and (pn[id] or 1) or 0
+      w.by[n] = data.gw[gt[id] % WHO]
     end
   end
-  return prices
+  w.ni = n
 end
 -- Améliorations en vente, gardées tant que rien n'a bougé : prix (scan, prix lus à l'unité, guilde), équipement, spé,
 -- niveau, métiers ; 5 min au plus (prix de la guilde périmés), 3 s quand le jeu doit encore charger une variante. Un gros relevé se
@@ -1197,8 +1308,8 @@ local function upAdd(w, id, price, gain, pct, where, suf)
 end
 -- Ce qu'il y a à lire, copié au départ : les prix peuvent changer pendant le calcul
 local function upWork(self, data, q)
-  local w = { q = q, out = {}, n = 0, ids = {}, ps = {}, ni = 0, i = 1, vk = {}, vv = {}, nv = 0, j = 1, size = 0, at = 1, seen = 0 }
-  for id, p in pairs(pricesNow(data)) do w.ni = w.ni + 1; w.ids[w.ni], w.ps[w.ni] = id, p end
+  local w = { q = q, out = {}, n = 0, ids = {}, ps = {}, qs = {}, by = {}, ni = 0, i = 1, vk = {}, vv = {}, nv = 0, j = 1, size = 0, at = 1, seen = 0 }
+  pricesNow(data, w)
   if not q.rec then
     w.recent = math.floor((data.t or 0) / 3600) - 1
     w.level = (self:PlayerInfo() or {}).level or 60
@@ -1211,13 +1322,14 @@ end
 local function upStep(self, w, enough)
   local q, out = w.q, w.out
   while w.i <= w.ni do
-    local id, p = w.ids[w.i], w.ps[w.i]
+    local id, price, many, by = w.ids[w.i], w.ps[w.i], w.qs[w.i], w.by[w.i]
+    if many == 0 then many = nil end
     w.i = w.i + 1
     if q.rec then
       local ok, gain, pct = pcall(self.MemberUpgrade, self, q.rec, id)
       if ok and gain then
-        local x = upAdd(w, id, p.p, gain, pct, ns.Tr("ce qu'il porte"))
-        if x then x.count, x.guild = p.n, p.guild; x.deal, x.avg = self:AHDeal(id, p.p) end
+        local x = upAdd(w, id, price, gain, pct, ns.Tr("ce qu'il porte"))
+        if x then x.count, x.guild = many, by; x.deal, x.avg = self:AHDeal(id, price) end
       end
     else
       -- (une pièce que ta classe ne portera pas est écartée sur la ligne brute : sa fiche n'est ni lue ni gardée)
@@ -1225,8 +1337,8 @@ local function upStep(self, w, enough)
       if d and self:CanWear(d, q.maxLevel) then
         local diff, pct, where = upGain(self, d.game and ("item:" .. id) or ("wfo:" .. id))
         if diff and diff > 0.05 then
-          local x = upAdd(w, id, p.p, diff, pct, where)
-          if x then x.count, x.guild = p.n, p.guild; x.deal, x.avg = self:AHDeal(id, p.p) end
+          local x = upAdd(w, id, price, diff, pct, where)
+          if x then x.count, x.guild = many, by; x.deal, x.avg = self:AHDeal(id, price) end
         end
       end
     end
@@ -1487,14 +1599,14 @@ end
 function ns:AHPriceInfo(id, link, suffix)
   local source = ns.Confort and ns:Confort("ahSource") or "auto"
   if source == "auctionator" or source == "tsm" then source = "other" end -- (choix d'avant le 12/12/2026)
-  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local data = peek()
   suffix = ns.isNum(suffix) and suffix ~= 0 and suffix or suffixOf(link)
   local vlink = (suffix or bonusOf(link)) and link or nil
   local old = time() - KEEP
   -- « … du singe » dont on ne connaît pas la variante : la moins chère (et jamais le prix d'une autre, donné par un
   -- autre addon qui ne sait pas laquelle c'est)
   local low, lowT
-  if data and not suffix and not data.prices[id] then low, lowT = cheapVariant(data, id) end
+  if data and not suffix and not data.pp[id] then low, lowT = cheapVariant(data, id) end
   if low and lowT < old then low = nil end
   if source == "other" and (vlink or not low) then
     local v, t, w = othersPrice(id, vlink)
@@ -1513,8 +1625,8 @@ function ns:AHPriceInfo(id, link, suffix)
       if now and now < price and nowT - t > 86400 then price, t = now, nowT end
     end
   elseif data then
-    local p = data.prices[id]
-    if p and (data.t or 0) >= old then price, t, who = p.p, data.t, "me" end
+    local p = data.pp[id]
+    if p and (data.t or 0) >= old then price, t, who = p, data.t, "me" end
     local rp, rt = ns.AHReagent(data, id)
     if rp and rt >= old and (not price or rt > t) then price, t, who = rp, rt, "me" end
     -- Prix lu par un membre de la guilde (GuildAH.lua), gardé 7 jours
@@ -1545,8 +1657,8 @@ end
 function ns:AHValue(id, link)
   local p = self:AHPriceInfo(id, link)
   if not p then return nil end
-  local data = self.db.ah and self.db.ah[realmKey()]
-  local low = data and not data.prices[id] and cheapVariant(data, id)
+  local data = peek()
+  local low = data and not data.pp[id] and cheapVariant(data, id)
   if low then return math.min(p, low * 2) end
   local usual, days = self:AHHistory(id)
   local x = data and data.prices[id]

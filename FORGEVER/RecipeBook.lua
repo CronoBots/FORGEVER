@@ -51,6 +51,13 @@ end
 -- Recette : { spell, item (objet créé), skill, lvl, line, prof, cat, y, g, gr (jaune, vert, gris), made, reag, r }
 -- reag : composants à plat { objet, nombre, objet, nombre… } ; r : sa fiche de Professions.lua (sources, coût…)
 local books, bySpell = {}, {}
+-- Fenêtre fermée depuis une minute : les livres sont rendus à la mémoire (0,9 Mo), redressés au besoin. Une recette encore
+-- tenue ailleurs (plan de métier, suivi à l'écran) reste la même : left ne la garde pas, mais la retrouve.
+local left = setmetatable({}, { __mode = "v" })
+ns.OnHubRest(function()
+  for s, e in pairs(bySpell) do left[s] = e end
+  books, bySpell = {}, {}
+end)
 -- Composants lus dans la fenêtre du métier (Crafting.lua) : Forever change parfois une recette, le jeu a raison sur nos
 -- données. L'ordre de nos données est gardé pour les composants qui restent, les nouveaux à la suite.
 local function fromGame(e)
@@ -80,7 +87,7 @@ function ns.RecipeReadFromGame(key)
     local d = ns.db and ns.db.crafts
     spell = ns.RecipeSpellOfItem(key, d and d[key])
   end
-  local e = spell and bySpell[spell]
+  local e = spell and (bySpell[spell] or left[spell])
   if e then fromGame(e) end
 end
 function ns:RecipeBook(line)
@@ -93,12 +100,14 @@ function ns:RecipeBook(line)
   for _, r in ipairs(ns.ProfessionRecipes and ns.ProfessionRecipes(line) or {}) do
     -- (rangs de métier écartés : Compagnon, Expert… ne se fabriquent pas)
     if r.spell and not r.rank and (not r.side or not fac or r.side == fac) and not bySpell[r.spell] then
-      local e = { spell = r.spell, item = r.creates, skill = r.skill or 0, lvl = r.level, line = line, prof = ns.RecipeLineName(line),
-        cat = 0, y = 0, g = 0, gr = 0, made = 1, reag = {}, r = r }
+      local e = left[r.spell]
+      if not (e and e.line == line) then e = { spell = r.spell, item = r.creates, skill = r.skill or 0, lvl = r.level, line = line, prof = ns.RecipeLineName(line),
+        cat = 0, y = 0, g = 0, gr = 0, made = 1, reag = {}, r = r } end
       local cat, y, gr, made, reag = (rawOf[r.spell] or ""):match("^%d+|(%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
       if cat then
         e.cat, e.y, e.gr, e.made = tonumber(cat), tonumber(y), tonumber(gr), tonumber(made)
         e.g = math.floor((e.y + e.gr) / 2)
+        e.reag = {}
         for id, n in reag:gmatch("(%d+):(%d+)") do e.reag[#e.reag + 1] = tonumber(id); e.reag[#e.reag + 1] = tonumber(n) end
       end
       fromGame(e)
@@ -115,7 +124,8 @@ end
 function ns.RecipeLineOfSpell(spell) index(); return lineOf[spell] end
 function ns:RecipeBySpell(spell)
   if not spell then return nil end
-  if bySpell[spell] then return bySpell[spell] end
+  local e = bySpell[spell] or left[spell]
+  if e then return e end
   index()
   if lineOf[spell] then self:RecipeBook(lineOf[spell]) end
   return bySpell[spell]

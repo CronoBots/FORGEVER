@@ -674,7 +674,15 @@ PAGE_FUNCS.ah = function()
   local sellGain, sellN = 0, 0
   for _, c in ipairs(bags) do if c.better then sellGain = sellGain + c.better * c.count; sellN = sellN + 1 end end
   local bestUp, deals = 0, 0
-  for _, x in ipairs(ups) do if (x.pct or 0) > bestUp then bestUp = x.pct end; if x.deal then deals = deals + 1 end end
+  -- (gardés avec la liste : 13 000 lignes après un scan complet ; rawget : un champ absent y coûterait un appel)
+  if ups.best then bestUp, deals = ups.best, ups.deals
+  else
+    for _, x in ipairs(ups) do
+      if (rawget(x, "pct") or 0) > bestUp then bestUp = x.pct end
+      if rawget(x, "deal") then deals = deals + 1 end
+    end
+    if #ups > 0 then ups.best, ups.deals = bestUp, deals end
+  end
   -- Des prix sont connus (lus par toi ou par ta guilde) : le conseil « lis les prix » n'a plus de sens
   local readAt = math.max(tonumber(t) or 0, gcount > 0 and tonumber(gtime) or 0)
   local nothing = readAt > 0 and string.format(ns.FrEn("Rien dans tes sacs ne se vend mieux à l'hôtel des ventes qu'au marchand, d'après les prix lus le %s.",
@@ -805,8 +813,13 @@ PAGE_FUNCS.ah = function()
     end
     return true
   end
-  for _, x in ipairs(ups) do
-    if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) and passFilters(x) then all[#all + 1] = x end
+  local sorted = (sortBy == "gain" or not sortBy) and not ns.db.ahSortRev
+  if sorted and budget == 0 and not ns.db.ahDeals and nSlots == 0 and not AHF.lo and not AHF.hi and (AHF.minPct or 0) <= 0 and not hub.ahType then
+    all = ups -- (aucun filtre, rangée par gain : la liste telle quelle, sans la recopier)
+  else
+    for _, x in ipairs(ups) do
+      if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or rawget(x, "deal")) and passFilters(x) then all[#all + 1] = x end
+    end
   end
   -- Les filtres cachent tout (capture du 11/12/2026 : page vide à cause de « Bonnes affaires seulement ») : tout est montré
   -- quand même, et l'en-tête le dit

@@ -8,36 +8,44 @@ local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partag
 -- Les bêtes (lues une fois)
 ---------------------------------------------------------------------------
 local ALL, BY = nil, {}
+local fams -- [famille] = { bêtes, apparences (ordre des données), bête montrée }
 local function split(s, sep) local out = {}; for w in (s or ""):gmatch("[^" .. sep .. "]+") do out[#out + 1] = w end return out end
+-- Une seule bête (infobulle, familier suivi) : sans dresser les autres
+local function one(id)
+  local d = not BY[id] and ns.PET_BEASTS and ns.PET_BEASTS[id]
+  if not d then return BY[id] end
+  local f = ns.PET_FAMILIES[d[1]]
+  local b = { id = id, f = f, fam = f[1], en = d[2], lo = d[3], hi = d[4], rare = d[5]:find("r", 1, true) ~= nil, elite = d[5]:find("e", 1, true) ~= nil,
+    speed = d[6], call = ns.PET_CALLS and ns.PET_CALLS[id] or nil, disp = d[7], look = d[8], new = d[9], teach = {}, places = {} }
+  local lo, hi = (d[12] or ""):match("(%d+):(%d+)")
+  if lo then b.back = { tonumber(lo), tonumber(hi) } end
+  for _, t in ipairs(split(d[10], ",")) do
+    local a, r = t:match("(%d+):(%d+)")
+    local def = ns.PET_TEACH[tonumber(a)]
+    if def then b.teach[#b.teach + 1] = { key = def[1], rank = tonumber(r) } end
+  end
+  for _, p in ipairs(split(d[11], "|")) do
+    local z, map, pts = p:match("^(z?)(%d+):(.*)$")
+    if map then
+      local spots = {}
+      for near, x, y in pts:gmatch("(~?)([%d.]+),([%d.]+)") do spots[#spots + 1] = { tonumber(x), tonumber(y), near == "~" } end -- (~ : centre d'une zone, tools/completer_rares.py)
+      b.places[#b.places + 1] = { map = z == "" and tonumber(map) or nil, zone = z == "z" and tonumber(map) or nil, pts = spots }
+    end
+  end
+  BY[id] = b
+  return b
+end
 local function load()
   if ALL then return ALL end
   ALL = {}
-  for id, d in pairs(ns.PET_BEASTS or {}) do
-    local f = ns.PET_FAMILIES[d[1]]
-    local b = { id = id, f = f, fam = f[1], en = d[2], lo = d[3], hi = d[4], rare = d[5]:find("r", 1, true) ~= nil, elite = d[5]:find("e", 1, true) ~= nil,
-      speed = d[6], call = ns.PET_CALLS and ns.PET_CALLS[id] or nil, disp = d[7], look = d[8], new = d[9], teach = {}, places = {} }
-    local lo, hi = (d[12] or ""):match("(%d+):(%d+)")
-    if lo then b.back = { tonumber(lo), tonumber(hi) } end
-    for _, t in ipairs(split(d[10], ",")) do
-      local a, r = t:match("(%d+):(%d+)")
-      local def = ns.PET_TEACH[tonumber(a)]
-      if def then b.teach[#b.teach + 1] = { key = def[1], rank = tonumber(r) } end
-    end
-    for _, p in ipairs(split(d[11], "|")) do
-      local z, map, pts = p:match("^(z?)(%d+):(.*)$")
-      if map then
-        local spots = {}
-        for near, x, y in pts:gmatch("(~?)([%d.]+),([%d.]+)") do spots[#spots + 1] = { tonumber(x), tonumber(y), near == "~" } end -- (~ : centre d'une zone, tools/completer_rares.py)
-        b.places[#b.places + 1] = { map = z == "" and tonumber(map) or nil, zone = z == "z" and tonumber(map) or nil, pts = spots }
-      end
-    end
-    ALL[#ALL + 1] = b; BY[id] = b
-  end
+  for id in pairs(ns.PET_BEASTS or {}) do ALL[#ALL + 1] = one(id) end
   table.sort(ALL, function(x, y) if (x.lo > 0) ~= (y.lo > 0) then return x.lo > 0 end if x.lo ~= y.lo then return x.lo < y.lo end return x.id < y.id end)
   return ALL
 end
 function ns.PetBeasts() return load() end
-function ns.PetBeast(id) load(); return BY[tonumber(id) or 0] end
+function ns.PetBeast(id) return one(tonumber(id) or 0) end
+-- Fenêtre fermée depuis une minute : rendu à la mémoire (1,6 Mo), redressé à la prochaine ouverture
+ns.OnHubRest(function() ALL, BY, fams = nil, {}, nil end)
 -- Points où elle apparaît sur cette carte (contour de sa zone, FamilierZone.lua)
 function ns.PetSpots(id, map)
   local b = ns.PetBeast(id)
@@ -977,7 +985,6 @@ function ns._PetHome() openView("fam") end
 -- Familles (01/01/2027, « les familiers par famille, en gardant les aperçus 3D ») : une carte par famille, les tiennes
 -- d'abord ; un clic ouvre la famille. Dessous, quelques bêtes conseillées (l'ancienne vue d'ensemble).
 local ROLE = { o = { "Attaque", { 1, 0.55, 0.4 } }, d = { "Défense", { 0.45, 0.72, 1 } }, g = { "Polyvalent", { 0.8, 0.84, 0.92 } } }
-local fams -- [famille] = { bêtes, apparences (ordre des données), bête montrée }
 local function family(name)
   if not fams then
     fams = {}

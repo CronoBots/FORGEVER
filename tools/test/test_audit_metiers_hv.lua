@@ -66,22 +66,22 @@ ns:ScanAH(); FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 local data = ns:AHData()
 local t0 = data.t - 2 * 86400 -- (dernier scan complet : avant-hier)
 data.t, data.fullT = t0, t0
-check("scan complet : " .. count(data.prices) .. " prix", count(data.prices) == 10 and data.n == 10 and not ns:IsScanning())
+check("scan complet : " .. count(ns._AHCol(data.prices)) .. " prix", count(ns._AHCol(data.prices)) == 10 and data.n == 10 and not ns:IsScanning())
 
 -- Rechargement pendant le scan : fichier relu, même sauvegarde
 ns:ScanAH()
-check("pendant le scan : copie de secours", count(data.prices) == 0 and count(data._prev) == 10)
+check("pendant le scan : copie de secours", count(ns._AHCol(data.prices)) == 0 and count(data._pp) == 10)
 for f in pairs(EVENT_FRAMES) do if f._events.AUCTION_HOUSE_BROWSE_RESULTS_ADDED then f._events, f._scripts = {}, {} end end
 assert(loadfile("FORGEVER/Auction.lua"))("FORGEVER", ns)
 ns:AHData()
-check("scan interrompu par un rechargement : prix d'avant rendus, à leur date", count(data.prices) == 10 and data._prev == nil
+check("scan interrompu par un rechargement : prix d'avant rendus, à leur date", count(ns._AHCol(data.prices)) == 10 and data._pp == nil
   and data.t == t0 and ns:AHPrice(22673) == 1000)
 AH.SendBrowseQuery = function() error("refusé") end
 ns:ScanAH()
-check("demande refusée : prix gardés", not ns:IsScanning() and count(data.prices) == 10 and data._prev == nil and data.t == t0)
+check("demande refusée : prix gardés", not ns:IsScanning() and count(ns._AHCol(data.prices)) == 10 and data._pp == nil and data.t == t0)
 AH.SendBrowseQuery = function() sent = sent + 1 end
 ns:ScanAH(); FireEvent("AUCTION_HOUSE_CLOSED")
-check("hôtel des ventes refermé avant la réponse : prix gardés, à leur date", not ns:IsScanning() and count(data.prices) == 10
+check("hôtel des ventes refermé avant la réponse : prix gardés, à leur date", not ns:IsScanning() and count(ns._AHCol(data.prices)) == 10
   and data.t == t0 and data.n == 10)
 
 -- Lots : seules les nouvelles lignes sont lues, la page n'est pas refaite à chaque lot
@@ -113,7 +113,7 @@ end)
 ns.AHUpgrades = realUps
 check("11 lots : liste relue une seule fois (" .. reads .. "), lots suivants demandés (" .. asks .. ")", reads == 1 and asks == 10)
 check("page refaite au début et à la fin seulement (" .. pages .. " ; améliorations calculées " .. ups .. " fois)", pages == 2 and ups <= 7)
-check("prix et nombre d'offres : comme une lecture complète", not ns:IsScanning() and data.n == 1000 and count(data.prices) == 1000
+check("prix et nombre d'offres : comme une lecture complète", not ns:IsScanning() and data.n == 1000 and count(ns._AHCol(data.prices)) == 1000
   and data.prices[ids[1000]].p == 7050)
 -- Lot annoncé sans sa liste : tout est relu
 AH_RESULTS = { row(22673, 500) }; full, reads = false, 0

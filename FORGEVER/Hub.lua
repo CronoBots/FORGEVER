@@ -4417,6 +4417,7 @@ local function build()
   setupMoveFade(f)
   -- Fenêtre fermée : ses menus déroulants aussi (emplacement, choix, spé)
   f:HookScript("OnHide", function()
+    ns._HubHidden()
     if slotMenu then slotMenu:Hide() end
     if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
     if ns._specMenu then ns._specMenu:Hide() end
