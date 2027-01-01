@@ -90,6 +90,15 @@ P("goals", function()
     rgb(0.6, 0.6, 0.6, L("Clic : la flèche t'y mène", "Click: the arrow takes you there")) } }
 end)
 
+-- FORGEVER_Heritage/Suivi.lua : un défi d'héritage sous les quêtes du jeu
+P("goalsHeritage", function()
+  return { kind = "tip", title = gold(L("Objectifs", "Goals")), lines = {
+    rgb(0.75, 0.61, 0, L("Exploration de Mulgore · 12/14", "Explore Mulgore · 12/14")),
+    white(L("- Découvre Rocher Rouge", "- Discover Red Rocks")),
+    rgb(0.8, 0.8, 0.8, L("- Découvre Puits Corne-tonnerre", "- Discover Thunderhorn Water Well")),
+    rgb(0.6, 0.6, 0.6, L("Clic : la flèche t'y mène", "Click: the arrow takes you there")) } }
+end)
+
 -- FlecheArrets.lua : arrêts numérotés sur la carte, barre « Trajet · 3 arrêts »
 P("arrowStops", function()
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }

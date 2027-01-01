@@ -141,7 +141,13 @@ local function short(names, n)
 end
 ns._HeritageShort = short -- (tests)
 
+-- Un lieu : le repère du jeu et la flèche
+local function goTo(at)
+  if not ns:ConfortOn("arrow") then ns:SetConfort("arrow", true) end
+  if ns.GoTo(at.map, at.x, at.y, at.label, nil, true) then ns.Notice(string.format(FrEn("En route : %s.", "On your way: %s."), at.label or "?"), true) end
+end
 -- Nom d'un donjon ou d'un raid dans un défi : sa page s'ouvre d'un clic
+local function openInstance(zid) hub.instSel, hub.instTab, hub.instBoss = zid, "boss", false; ns:ShowHub("instances") end
 local instOf
 local function goInstance(name)
   if not (ns.InstanceList and ns.PageOn("instances")) then return nil end
@@ -152,7 +158,7 @@ local function goInstance(name)
   -- (le jeu écrit « Monastère Écarlate : cimetière » et « Haches-Tripes – Est », nos ailes « Monastère écarlate – Cimetière »)
   local key = ns.Fold((tostring(name):gsub("\194\160", " ")))
   local zid = instOf[key] or instOf[(key:gsub("%s*:%s*", " – "):gsub("haches%-tripes", "hache-tripes"):gsub("tripes%s*–%s*", "tripes – "))]
-  return zid and function() hub.instSel, hub.instTab, hub.instBoss = zid, "boss", false; ns:ShowHub("instances") end or nil
+  return zid and function() openInstance(zid) end or nil
 end
 -- Défis « être exalté » des champs de bataille : où en est ta réputation
 local PVP_REP = { { "alterac", { 729, 730 } }, { "arathi", { 510, 509 } }, { "chanteguerre", { 889, 890 } }, { "warsong", { 889, 890 } }, { "sombrelance", { 2798, 2799 } }, { "darkspear", { 2798, 2799 } } }
@@ -173,6 +179,7 @@ local function repText(a)
   end
 end
 ns._HerRepText = repText -- (tests)
+local followRow -- (plus bas : « Suivre à l'écran »)
 local few = false -- (quatre défis au plus dans la catégorie : ceux qui restent à faire sont dépliés)
 local function achRow(a, list)
   local v, goal, crit
@@ -196,13 +203,19 @@ local function achRow(a, list)
   -- Déplié : ses critères, cochés ou non (comme la fiche du haut fait dans le jeu)
   if shown then
     if not crit then _, _, crit = progress(a.id) end
+    followRow(list, a)
+    -- (un lieu à découvrir : un clic y mène)
+    local at = {}
+    local r = not a.done and ns.HER_PLACES and ns.HER_PLACES[a.id] and ns.HerSteps and ns.HerSteps(a.id)
+    for _, s in ipairs(r and r.steps or {}) do if s.place then at[s.place] = s.at end end
     for _, c in ipairs(crit or {}) do
       if ns.isStr(c.s) and c.s ~= "" and c.s ~= a.name then
         local go = not c.ok and goInstance(c.s) or nil
+        local lieu = not c.ok and at[c.s] or nil
         list[#list + 1] = { title = (c.ok and "|cff59ff73✓|r " or "") .. c.s, titleColor = c.ok and GREEN or GREY, quality = 1, noWish = true, indent = 26,
           icon = c.ok and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
-          onClick = go, tip = go and "Clic : boss et butin" or nil,
-          right2 = go and ns.Tr("Afficher ›") or (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }
+          onClick = go or lieu and function() goTo(lieu) end or nil, tip = go and "Clic : boss et butin" or lieu and FrEn("Clic : la flèche t'y mène", "Click: the arrow takes you there") or nil,
+          right2 = go and ns.Tr("Afficher ›") or lieu and FrEn("M'y emmener ›", "Take me there ›") or (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }
       end
     end
   end
@@ -299,15 +312,9 @@ end
 -- Blizzard_APIDocumentationGenerated/LegacyConstantsDocumentation.lua) et table Achievement_Category du client
 -- (wago.tools, wowf 1.60.1.71542).
 ---------------------------------------------------------------------------
-local CLASS_CAT = { [15577] = "DRUID", [15578] = "HUNTER", [15579] = "MAGE", [15580] = "PALADIN", [15581] = "PRIEST", [15582] = "ROGUE",
-  [15583] = "SHAMAN", [15584] = "WARLOCK", [15585] = "WARRIOR" }
--- Métiers : numéro de la ligne de compétence du jeu (GetProfessionInfo)
-local PROF_CAT = { [15587] = 171, [15588] = 164, [15589] = 333, [15590] = 202, [15591] = 165, [15592] = 197 }
+local CLASS_CAT, PROF_CAT, BG_REP = ns.HER_CLASS_CAT or {}, ns.HER_PROF_CAT or {}, ns.HER_BG_REP or {} -- (Suivi.lua)
 local EXPLO = { [14777] = true, [14778] = true }
 local KIND_OF = { [15593] = "dung", [15594] = "raid", [15596] = "adv", [15597] = "rank", [15598] = "rep", [15620] = "season" }
--- Réputations des champs de bataille (défis 62046…62049 et 64026…64029) : Horde, Alliance
-local BG_REP = { [62046] = { 729, 730 }, [64026] = { 729, 730 }, [62047] = { 510, 509 }, [64027] = { 510, 509 },
-  [62048] = { 889, 890 }, [64028] = { 889, 890 }, [62049] = { 2798, 2799 }, [64029] = { 2798, 2799 } }
 local REACTION = { FrEn("Détesté", "Hated"), FrEn("Hostile", "Hostile"), FrEn("Inamical", "Unfriendly"), FrEn("Neutre", "Neutral"),
   FrEn("Amical", "Friendly"), FrEn("Honoré", "Honored"), FrEn("Révéré", "Revered"), FrEn("Exalté", "Exalted") }
 
@@ -357,6 +364,9 @@ local function repText(f)
   return (d.name and (d.name .. " : ") or "") .. txt, d.reaction
 end
 
+-- Les catégories dont la ligne courte se suffit : pas besoin des étapes de Suivi.lua
+local function line_known(cat) return EXPLO[cat] or CLASS_CAT[cat] or PROF_CAT[cat] or (KIND_OF[cat] and KIND_OF[cat] ~= "adv") end
+
 -- Ce qu'il faut faire pour un défi : ligne courte, conseils (dépliés), avancement 0…1
 local function howTo(a, cat, crit, v, goal)
   local tips, line, brief = {}, nil, nil -- (brief : sans les noms, pour la fiche étroite du haut)
@@ -367,7 +377,6 @@ local function howTo(a, cat, crit, v, goal)
     line = (lo and string.format(FrEn("Zone de niveau %s · ", "Level %s zone · "), lo == hi and lo or (lo .. "-" .. hi)) or "")
       .. (#miss > 0 and (ns.N(#miss, "lieu à découvrir", "lieux à découvrir") .. " : " .. short(miss, 3)) or FrEn("Parcours la zone pour lever le voile de la carte.", "Travel the zone to lift the map's veil."))
     if #miss > 0 then brief = ns.N(#miss, "lieu à découvrir", "lieux à découvrir") end
-    for _, m in ipairs(miss) do tips[#tips + 1] = FrEn("À découvrir : ", "To find: ") .. m end
     tips[#tips + 1] = FrEn("Un lieu se découvre en y passant : la carte du monde montre les parties encore voilées.", "A place is found by going there: the world map shows the parts still veiled.")
   elseif CLASS_CAT[cat] then
     local cls = CLASS_CAT[cat]
@@ -400,7 +409,6 @@ local function howTo(a, cat, crit, v, goal)
     for _, m in ipairs(miss) do
       local d = instanceInfo(m)
       parts[#parts + 1] = d and string.format("%s (%d-%d)", m, d[1], d[2]) or m
-      tips[#tips + 1] = FrEn("À finir : ", "To finish: ") .. (d and string.format(FrEn("%s, niveaux %d à %d, %d joueurs", "%s, levels %d to %d, %d players"), m, d[1], d[2], d[3]) or m)
     end
     line = #parts > 0 and (FrEn("Reste : ", "Left: ") .. short(parts, 3)) or a.desc
     if KIND_OF[cat] == "raid" then tips[#tips + 1] = FrEn("Les accès aux raids et leurs quêtes sont dans le guide (Ctrl + clic sur le bouton de la minicarte).", "Raid access and its quests are in the guide (Ctrl + click the minimap button).") end
@@ -411,7 +419,7 @@ local function howTo(a, cat, crit, v, goal)
     line = string.format(FrEn("Ton rang : %d sur %d.", "Your rank: %d of %d."), r, need)
     tips[#tips + 1] = FrEn("Chaque victoire en champ de bataille donne 150 points de rang, une défaite 35 ; la vallée d'Alterac n'en donne pas.",
       "Each battleground win gives 150 rank points, a loss 35; Alterac Valley gives none.")
-    tips[#tips + 1] = FrEn("La page JcJ montre ta progression de la semaine.", "The PvP page shows your week's progress.")
+    tips[#tips + 1] = FrEn("La page PvP montre ta progression de la semaine.", "The PvP page shows your week's progress.")
   elseif KIND_OF[cat] == "rep" then
     local pair = BG_REP[a.id]
     local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
@@ -426,12 +434,24 @@ local function howTo(a, cat, crit, v, goal)
     tips[#tips + 1] = FrEn("Quêtes de la semaine du Champ d'honneur : Wizzik Dustfizz, à Gadgetzan, au niveau 60.", "Field of Honor weekly quests: Wizzik Dustfizz in Gadgetzan, at level 60.")
   else
     line = #miss > 0 and (FrEn("Étape suivante : ", "Next step: ") .. miss[1]) or a.desc
-    for _, m in ipairs(miss) do tips[#tips + 1] = FrEn("À faire : ", "To do: ") .. m end
+  end
+  -- (un défi fait d'autres défis : la zone du moment ; la suite de quêtes de Valthalak : son étape)
+  local r = not line_known(cat) and ns.HerSteps and ns.HerSteps(a.id, cat)
+  if r and r.zones and r.zones > 0 and r.steps[1] then
+    local s = r.steps[1]
+    line = ns.N(r.zones, FrEn("zone à finir", "zone to finish"), FrEn("zones à finir", "zones to finish")) .. FrEn(" · maintenant : ", " · now: ") .. string.format("%s (%d/%d)", s.text, s.cur or 0, s.need or 0)
+    brief = ns.N(r.zones, FrEn("zone à finir", "zone to finish"), FrEn("zones à finir", "zones to finish"))
+  elseif r and r.count and (a.id == 62054 or a.id == 64014) then
+    local now = r.steps[1] and r.steps[1].need and r.steps[2] or r.steps[1]
+    local d, n = r.count:match("(%d+)/(%d+)")
+    line = string.format(FrEn("Suite de quêtes, %s étapes sur %s", "Quest chain, %s of %s steps"), d or "0", n or "0") .. (now and (" · " .. now.text) or "")
+    ratio = tonumber(n or 0) > 0 and tonumber(d) / tonumber(n) or ratio
   end
   return line, tips, ratio, brief
 end
 
 local guideOpen = {}
+function ns.HerUnfold(id) guideOpen[id] = true end -- (clic droit sur l'objectif à l'écran : le défi déplié dans le guide)
 -- Tous les défis à faire, rangés par catégorie : { catégorie = { name, items } }, l'ordre, les points à gagner, leur nombre,
 -- et les plus avancés toutes catégories confondues (cinq au plus)
 local function gather(q)
@@ -443,7 +463,7 @@ local function gather(q)
         local line, tips, ratio, brief = howTo(a, id, crit, v, goal)
         local g = groups[top] or { name = topName, items = {} }
         groups[top] = g
-        g.items[#g.items + 1] = { a = a, line = line, brief = brief, tips = tips, ratio = ratio or 0 }
+        g.items[#g.items + 1] = { a = a, cat = id, line = line, brief = brief, tips = tips, ratio = ratio or 0 }
         gain, left = gain + (a.points or 0), left + 1
       end
     end
@@ -457,6 +477,33 @@ local function gather(q)
   while #best > 5 do table.remove(best) end
   return groups, order, gain, left, best
 end
+-- Sous un défi déplié : le suivre à l'écran, puis ses étapes (Suivi.lua). Un clic sur une étape qui a un lieu y mène.
+function followRow(list, a)
+  if a.done or not (ns.HerCanFollow and ns.HerCanFollow()) then return end
+  local on = ns.HerFollowed(a.id)
+  list[#list + 1] = { title = on and FrEn("Ne plus suivre à l'écran", "Stop tracking on screen") or FrEn("Suivre à l'écran, sous tes quêtes", "Track on screen, under your quests"),
+    titleColor = GOLD, quality = 1, noWish = true, indent = 26, icon = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\Icons\\INV_Misc_Map_01",
+    tip = on and FrEn("Clic : le retirer de tes objectifs", "Click: remove it from your goals") or FrEn("Ses étapes s'affichent sous tes quêtes ; un clic dessus lance la flèche.", "Its steps show under your quests; click them to start the arrow."),
+    onClick = function() ns.HerToggle(a.id); ns:ShowHub(hub.secView) end }
+end
+local STEPS_MAX = 12
+local function stepRows(list, id, cat)
+  local r = ns.HerSteps and ns.HerSteps(id, cat)
+  if not r then return end
+  for i, s in ipairs(r.steps) do
+    if i > STEPS_MAX then
+      list[#list + 1] = { title = string.format(FrEn("et %d de plus", "and %d more"), #r.steps - STEPS_MAX), titleColor = GREY, quality = 1, noWish = true, indent = 26, icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+      break
+    end
+    local inst = s.zid and ns.PageOn("instances")
+    list[#list + 1] = { title = s.text, titleColor = s.done and GREEN or nil, quality = 1, noWish = true, indent = 26,
+      icon = s.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting",
+      right = s.need and (int(s.cur or 0) .. " / " .. int(s.need)) or nil, right2 = s.at and FrEn("M'y emmener ›", "Take me there ›") or nil,
+      tip = s.at and (FrEn("Clic : la flèche t'y mène", "Click: the arrow takes you there") .. (inst and FrEn(" · clic droit : boss et butin", " · right-click: bosses and loot") or "")) or inst and "Clic : boss et butin" or nil,
+      onClick = s.at and function() goTo(s.at) end or inst and function() openInstance(s.zid) end or nil,
+      onRightClick = s.at and inst and function() openInstance(s.zid) end or nil }
+  end
+end
 local function guideRow(list, it)
   local a, key = it.a, it.a.id
   list[#list + 1] = { title = a.name, quality = 1, noWish = true, icon = a.icon, sub = it.line,
@@ -464,6 +511,8 @@ local function guideRow(list, it)
     pct = it.ratio > 0 and it.ratio * 100 or nil, barColor = GOLD,
     onClick = function() guideOpen[key] = not guideOpen[key] or nil; ns:ShowHub("her:guide") end }
   if guideOpen[key] then
+    followRow(list, a)
+    stepRows(list, a.id, it.cat)
     for _, t in ipairs(it.tips) do list[#list + 1] = { title = t, quality = 1, noWish = true, indent = 26, titleColor = GREY, icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" } end
   end
 end
@@ -491,7 +540,7 @@ local function guide(list, q)
       end
     end
   end
-  return left, gain
+  return left, gain, best
 end
 
 -- Parcours Héritage : tes points (niveau de la faction du parcours), le total possible, les prochaines récompenses
@@ -553,7 +602,20 @@ PAGE_FUNCS.heritage = function()
   end
   if view == "her:guide" then
     hub.pageTitle:SetText("Guide d'évolution")
-    local left, gain = guide(list, q)
+    local left, gain, best = guide(list, q)
+    -- Suivre d'un clic les défis les plus avancés
+    if best and best[1] and ns.HerCanFollow and ns.HerCanFollow() then
+      local ids = {}
+      for i = 1, math.min(3, #best) do ids[i] = best[i].a.id end
+      local on = ns.Goals.hasAll("her", ids)
+      toolButton(1, on and FrEn("Ne plus suivre les plus proches", "Stop tracking the closest") or FrEn("Suivre les plus proches", "Track the closest ones"), 220, function()
+        local n, full = ns.Goals.followMany("her", ids, not on)
+        ns.Notice(on and FrEn("Ces défis ne sont plus suivis.", "These challenges are no longer tracked.")
+          or n > 0 and string.format(FrEn("%s à l'écran, sous tes quêtes.", "%s on screen, under your quests."), ns.N(n, FrEn("défi suivi", "challenge tracked"), FrEn("défis suivis", "challenges tracked")))
+          or full > 0 and string.format(FrEn("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), ns.Goals.MAX) or FrEn("Rien de plus à suivre.", "Nothing more to track."))
+        ns:ShowHub("her:guide")
+      end).tip = FrEn("Les trois défis les plus près de la fin deviennent des objectifs sous tes quêtes, avec leurs étapes et la flèche.", "The three challenges closest to done become goals under your quests, with their steps and the arrow.")
+    end
     hub.pageSub:SetText(ns.LANG == "en" and string.format("%d challenges to do, %d legacy points to earn. Closest first; click a challenge for details.", left, gain)
       or (ns.N(left, "défi à faire", "défis à faire") .. ", " .. ns.N(gain, "point d'héritage à gagner", "points d'héritage à gagner") .. ". Les plus proches d'abord ; clique sur un défi pour le détail."))
     showRows(list, FrEn("Tous les défis sont faits. Bravo !", "Every challenge is done. Well done!"))

@@ -75,7 +75,7 @@ check("exploration : lieux qui manquent", g:find("Exploration de Mulgore | 2 lie
 check("classe : ton reroll et son niveau", g:find("Mage novice | Zelina, ton mage, est niveau 18 sur 25.", 1, true) ~= nil, g)
 check("métier pas sur ce personnage : le meilleur de ton compte", g:find("Forgeron (compagnon) | Meilleur niveau sur ton compte : 120 / 150.", 1, true) ~= nil, g)
 check("rang : où tu en es", g:find("Rang 10 | Ton rang :", 1, true) ~= nil, g)
-check("aventure : l'étape suivante", g:find("Seigneur Valthalak tué | Étape suivante : Garder le meilleur pour la fin", 1, true) ~= nil, g)
+check("aventure : la suite de quêtes et son étape", g:find("Seigneur Valthalak tué | Suite de quêtes, 0 étapes sur", 1, true) ~= nil, g)
 check("obtenus absents du guide", g:find("forêt d'Elwynn", 1, true) == nil, g)
 -- Clic : le détail
 check("guide : les plus proches de la fin en tête, une seule fois", hub.list[1].header == "Les plus proches de la fin" and hub.list[2].title == "Forgeron (compagnon)" and select(2, g:gsub("Forgeron %(compagnon%)", "")) == 1, g)

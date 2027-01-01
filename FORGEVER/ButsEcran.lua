@@ -318,7 +318,8 @@ function G.screenPlace(force)
 end
 
 function redraw()
-  local list = G.on() and G.list() or {}
+  local list = {}
+  for _, g in ipairs(G.on() and G.list() or {}) do if G.visible(g) then list[#list + 1] = g end end
   if #list == 0 then
     if win then win:Hide() end
     shownGoals = 0

@@ -45,6 +45,12 @@ local function store()
   return l
 end
 function G.list() return store() end
+-- Un objectif se montre si sa sorte est là (elle peut venir d'un module décoché) et allumée : G.shown[sorte] = fonction
+G.shown = {}
+function G.visible(g)
+  local on = G.shown[g.kind]
+  return G.kinds[g.kind] ~= nil and (not on or on() and true or false)
+end
 local guided -- l'objectif que la flèche suit : { g = objectif, at = lieu donné à la flèche }
 local function find(kind, id)
   for i, g in ipairs(store()) do if g.kind == kind and g.id == id then return g, i end end
@@ -287,7 +293,7 @@ end
 G.mirror = {}
 function G.room()
   local n = 0
-  for _, g in ipairs(store()) do if not G.mirror[g.kind] then n = n + 1 end end
+  for _, g in ipairs(store()) do if not G.mirror[g.kind] and G.visible(g) then n = n + 1 end end
   return G.MAX - n
 end
 -- Rend true, ou false et la raison (« full », « have », « owned »)
@@ -317,7 +323,9 @@ end
 function G.follow(kind, id, quiet)
   local ok, why = G.add(kind, id)
   if quiet then return ok, why end
-  local name = kind == "item" and itemName(id) or ""
+  local name = ""
+  if kind == "item" then name = itemName(id)
+  elseif G.kinds[kind] then local o = G.steps({ kind = kind, id = id }); name = o.name or o.title or "" end
   if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
   elseif why == "full" then ns.Notice(string.format(L("Tu suis déjà %d objectifs : retires-en un d'abord.", "You already track %d goals: remove one first."), G.MAX), true)
   elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name), true) end
@@ -369,7 +377,9 @@ end
 -- La fiche de la pièce dans la fenêtre FORGEVER (Équipement › Souhaits) ; pour les autres sortes, leur page
 function G.open(g)
   if g.kind ~= "item" then
-    local page = G.steps(g).page
+    local o = G.steps(g)
+    if type(o.open) == "function" then pcall(o.open) return end
+    local page = o.page
     if page == "plan" then if ns.PlanGuidePage then pcall(ns.PlanGuidePage, ns) end
     elseif page then pcall(ns.ShowHub, ns, page) end
     return
