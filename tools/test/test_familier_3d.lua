@@ -12,8 +12,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (v ~= nil and ("  · " .. tostring(v)) or "")); if not ok then fails = fails + 1 end end
 ns.SetScenePet = function() return nil end
-ns:ShowHub("pets"); RunTimers()
-local function card() for _, r in ipairs(WFOHubFrame.rows) do local x = r:IsShown() and rawget(r, "cardF") and rawget(r.cardF, "pet"); if x and x.want then return x end end end
+ns:ShowHub("pets"); ns._PetOpenFamily("Cat"); RunTimers()
+local function card() for _, r in ipairs(WFOHubFrame.rows) do local x = r:IsShown() and rawget(r, "cardF") and rawget(r.cardF, "pet"); if x and x.want and r.cardF:IsShown() then return x end end end
 local x = card()
 check("carte de bête à l'écran, son portrait en attendant", x and x.face:IsShown() and not x.on)
 ns._PetTick()

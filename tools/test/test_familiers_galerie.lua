@@ -57,12 +57,47 @@ check("données : vitesses et réapparitions", speeds > 550 and back > 450, spee
 -- Galerie et fiche
 ns:ShowHub("pets"); local hub = WFOHubFrame
 local function find(pred) for _, d in ipairs(hub.list) do if pred(d) then return d end end end
--- Accueil de la page : par objectif (22/12/2026)
-local sheet = ns._PetSheet
-local function obj(k) return find(function(d) return d.key == "obj:" .. k end) end
-check("la page commence par « Que cherches-tu ? »", ns._PetsView.view == "home" and hub.list[1].header == "Que cherches-tu ?" and obj("zone") and obj("best") and obj("look") and obj("near") ~= nil)
-check("des bêtes conseillées, la première dans la fiche", sheet and sheet:IsShown() and find(function(d) return d.beast ~= nil end).beast == sheet.b)
-obj("best").onClick()
+-- Accueil de la page (01/01/2027) : les familles, une carte chacune, puis quelques bêtes conseillées
+local sheet
+local function famCard(f) return find(function(d) return d.key == "fam:" .. f end) end
+do
+  local n, sum = 0, 0
+  for _, d in ipairs(hub.list) do if d.fam then n = n + 1; sum = sum + tonumber(d.count:match("%d+")) end end
+  check("la page commence par les familles", ns._PetsView.view == "fam" and hub.list[1].fam and hub.list[1].cell >= 3 and n >= 18, n)
+  check("… et leurs nombres font toutes les bêtes", sum == #all, sum)
+  local cats = 0; for _, b in ipairs(all) do if b.fam == "Cat" then cats = cats + 1 end end
+  check("Félin : le vrai nombre de bêtes", famCard("Cat").count == cats .. " bêtes" and cats > 60, famCard("Cat").count)
+  local t = find(function(d) return d.tipBeast ~= nil end)
+  check("des bêtes conseillées, un clic ouvre leur famille", t ~= nil)
+  t.onClick()
+  check("… sur la bonne bête", ns._PetsView.famOpen == t.tipBeast.fam and ns._PetSheet.b.id == t.tipBeast.id, ns._PetSheet.b.en)
+  ns._PetHome()
+  PickChoice(hub.toolButtons[2], "Défense")
+  local wrong; for _, d in ipairs(hub.list) do if d.fam and d.fam[3] ~= "d" then wrong = d.title end end
+  check("rôle : que les familles de défense", famCard("Turtle") and not famCard("Cat") and not wrong, wrong)
+  PickChoice(hub.toolButtons[2], "Toutes")
+  famCard("Cat").onClick()
+  sheet = ns._PetSheet
+  local looks, band, beasts = 0, find(function(d) return d.key == "band:Cat" end), 0
+  for _, d in ipairs(hub.list) do if d.key and d.key:find("^flook:") then looks = looks + 1 end end
+  check("Félin : bandeau, apparences en 3D, techniques, fiche", band and looks == #ns._PetFamily("Cat").looks and looks >= 15 and find(function(d) return d.key == "fabi:Prowl" end) and sheet:IsShown()
+    and hub.pageTitle._text == "Félin", looks)
+  check("la fiche dit qui porte l'apparence et où la trouver", sheet.heads[2]:GetText() == "Qui la porte" and sheet.heads[3]:GetText() == "Où la trouver", sheet.heads[2]:GetText())
+  check("« Familles » reste allumée dans la liste", hub.navButtons.pets.subOn == false and hub.navButtons.pets.navName == "Familles")
+  PickChoice(hub.toolButtons[2], "Toutes ses bêtes")
+  for _, d in ipairs(hub.list) do if d.beast then beasts = beasts + 1; if d.beast.fam ~= "Cat" then beasts = -999 end end end
+  check("toutes ses bêtes", beasts == cats, beasts)
+  PickChoice(hub.toolButtons[3], "À ta portée")
+  local high; for _, d in ipairs(hub.list) do if d.beast and d.beast.lo > 25 then high = d.beast.en end end
+  check("à ta portée : rien de trop haut", not high, high)
+  PickChoice(hub.toolButtons[3], "Tous les niveaux")
+  ns._PetsView.famMode = "look"
+  -- Retour : la galerie
+  hub.toolButtons[1]._scripts.OnClick(hub.toolButtons[1])
+  check("retour aux familles", ns._PetsView.famOpen == nil and famCard("Cat") ~= nil)
+  PickChoice(hub.toolButtons[1], "Apparences"); check("les apparences d'un clic", ns._PetsView.view == "look")
+end
+hub.navButtons["pets:best"]._scripts.OnClick(hub.navButtons["pets:best"], "LeftButton")
 do
   local n, high = 0, nil
   for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if d.beast.lo > 25 then high = d.beast.en end end end
@@ -72,8 +107,8 @@ do
 end
 -- Vues dans la liste de gauche : d'une à l'autre d'un clic, sans retour (22/12/2026)
 local function nav(k) local b = hub.navButtons[k]; b._scripts.OnClick(b, "LeftButton") end
-check("dans l'onglet de la classe, ses vues sans retrait ; la vue d'ensemble s'éteint", hub.subject[1] == "class" and hub.tabButtons.class:IsShown()
-  and hub.navButtons["pets:best"].child == false and hub.navButtons.pets.navName == "Vue d'ensemble" and hub.navButtons.pets.subOn == true)
+check("dans l'onglet de la classe, ses vues sans retrait ; « Familles » s'éteint", hub.subject[1] == "class" and hub.tabButtons.class:IsShown()
+  and hub.navButtons["pets:best"].child == false and hub.navButtons.pets.navName == "Familles" and hub.navButtons.pets.subOn == true)
 do -- Interrupteur : coupé, l'onglet quitte le menu ; rallumé, il revient
   local r = ns.ConfortRow("addon:FORGEVER_Familiers")
   local function there() local b = hub.navButtons.pets; for _, o in ipairs(hub.topNav.row) do if b and o.b == b then return true end end return false end
@@ -83,20 +118,19 @@ do -- Interrupteur : coupé, l'onglet quitte le menu ; rallumé, il revient
   ns.db.hiddenPages.pets = nil; ns._BuildNav(hub)
   check("interrupteur du module : ses lignes partent et reviennent", r and was and not off and there())
 end
-check("sous-menu : neuf lignes, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 9)
+check("sous-menu : huit lignes en plus des familles, celle ouverte allumée", hub.navButtons["pets:best"].active and #ns._PetLines() == 8)
 local function about(name) PickChoice(hub.toolButtons[0], name) end -- (01/01/2027 : en haut de « Toutes les bêtes »)
 nav("pets:beast"); about("Bêtes rares")
 check("bêtes rares : que des rares", #hub.list > 70 and find(function(d) return not (d.beast.rare or d.beast.call) end) == nil and hub.navButtons["pets:beast"].active, #hub.list)
-about("Belles apparences"); check("belles apparences d'un clic", ns._PetsView.view == "look")
-nav("pets"); check("« Familiers » : la question", ns._PetsView.view == "home")
+nav("pets"); check("« Familles » : la galerie", ns._PetsView.view == "fam")
 nav("pets:beast"); about("Près de moi")
 do
   local ok = ns._PetsView.view == "near"
   for _, d in ipairs(hub.list) do if d.beast and not d.beast.places[1] then ok = false end end
   check("près de moi : les bêtes de la zone", ok, #hub.list)
 end
-ns._PetsView.view = "home"; hub.query = "humar"; ns:ShowHub("pets")
-check("recherche depuis la question : toutes les bêtes", find(function(d) return d.beast and d.beast.id == 5828 end) ~= nil and not obj("best"))
+ns._PetsView.view = "home"; ns._PetsView.fam = nil; hub.query = "humar"; ns:ShowHub("pets")
+check("recherche depuis les familles (et l'ancienne adresse « home ») : toutes les bêtes", find(function(d) return d.beast and d.beast.id == 5828 end) ~= nil and ns._PetsView.view == "fam")
 nav("pets:beast")
 check("toutes les bêtes : la galerie", ns._PetsView.view == "beast" and #hub.list == #all, #hub.list)
 check("fiche montrée", sheet and sheet:IsShown() and sheet.b == hub.list[1].beast)
@@ -296,7 +330,7 @@ do
   C_Map.GetWorldPosFromMapPos = function(map, v) return 1, CreateVector2D(v.x * 1000 + (map % 50) * 400, v.y * 1000) end
   C_Map.GetBestMapForUnit = function() return 99999 end
   C_Map.GetPlayerMapPosition = function() return CreateVector2D(0.5, 0.5) end
-  hub.query = ""; ns._PetsView.view = "home"; ns:ShowHub("pets"); RunTimers(); nav("pets:beast"); about("Près de moi"); RunTimers()
+  hub.query = ""; ns._PetsView.view = "fam"; ns:ShowHub("pets"); RunTimers(); nav("pets:beast"); about("Près de moi"); RunTimers()
   local n, sorted, last, lvl = 0, true, -1, UnitLevel("player")
   local okLevel = true
   for _, d in ipairs(hub.list) do

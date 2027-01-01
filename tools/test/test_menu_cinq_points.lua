@@ -62,7 +62,7 @@ ns:ShowHub("settings"); ns:ShowHub("home"); check("de retour des Réglages : tou
 -- Classe : sorts et talents, puis les familiers du chasseur
 ns:ShowHub("talents")
 check("classe : talents, sorts, quêtes, puis les familiers et le dressage",
-  row() == "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Vue d'ensemble Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers", row())
+  row() == "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers", row())
 -- Les lignes descendent sans se chevaucher et restent assez hautes pour être lues
 local hMin, yLast, down, yPrev = 99, 0, true, 1
 for _, o in ipairs(hub.topNav.row) do

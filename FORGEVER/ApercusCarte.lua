@@ -99,6 +99,16 @@ P("goalsHeritage", function()
     rgb(0.6, 0.6, 0.6, L("Clic : la flèche t'y mène", "Click: the arrow takes you there")) } }
 end)
 
+-- FORGEVER_Familiers/Captures.lua : une capture sous les quêtes du jeu
+P("goalsPets", function()
+  return { kind = "tip", title = gold(L("Objectifs", "Goals")), lines = {
+    rgb(0.75, 0.61, 0, L("Apprivoiser Humar le Fier", "Tame Humar the Pridelord")),
+    rgb(0.6, 0.6, 0.6, L("✓ Laisse ton familier à l'écurie", "✓ Leave your pet at the stable")),
+    white(L("- Va à : les Tarides", "- Go to: The Barrens")),
+    rgb(0.8, 0.8, 0.8, L("- Trouve Humar le Fier", "- Find Humar the Pridelord")),
+    rgb(0.6, 0.6, 0.6, L("Clic : la flèche t'y mène", "Click: the arrow takes you there")) } }
+end)
+
 -- FlecheArrets.lua : arrêts numérotés sur la carte, barre « Trajet · 3 arrêts »
 P("arrowStops", function()
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }

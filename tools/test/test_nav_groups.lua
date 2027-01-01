@@ -41,7 +41,7 @@ local PAGES = {
   { "home", "Vue d'ensemble #Progression Réputations Hauts faits Statistiques Héritage #Collections Montures et mascottes Livres #Mes affaires Sacs et banque Mes persos",
     { "home", "reps", "achievements", "stats", "heritage", "collection", "books", "bags", "chars" } },
   { "gear", "Mon équipement Améliorations Liste de souhaits Enchantements Ensembles #Catalogue Tous les objets Transmo", { "gear", "upgrades", "wish", "enchants", "sets", "lookup", "transmog" } },
-  { "class", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Vue d'ensemble Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers",
+  { "class", "#Ta classe Talents Sorts à apprendre Quêtes de classe #Familiers Familles Rangs à apprendre Meilleures bêtes Mes captures Toutes les bêtes #Dressage Techniques et rangs Plan de dressage Bien apprivoiser Maîtres des familiers",
     { "talents", "trainer", "cquests", "pets" } },
   { "dungeons", "#Donjons et raids Donjons et raids Raids de la semaine Accès aux raids Réaux de Terremine Vitesse des donjons #Monde Rares et coffres Monstres à marquer", { "instances", "saves", "attune", "reals", "g:speed", "rares", "skull" } },
   { "pvp", "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", { "pvp", "pvpshop", "g:pvp" } },

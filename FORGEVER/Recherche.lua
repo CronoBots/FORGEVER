@@ -366,7 +366,7 @@ local function extraIndex()
   for _, f in ipairs(ns.PET_FAMILIES or {}) do
     local fam = petWord(f[1])
     extra.pet[#extra.pet + 1] = { name = fam, alt = f[1], sub = ns.Tr("Famille de familiers"), more = "familier famille pet family chasseur hunter",
-      icon = "Interface\\Icons\\" .. f[2], open = openPets("fam", fam) }
+      icon = "Interface\\Icons\\" .. f[2], open = function() if PAGE_FUNCS.pets and ns._PetOpenFamily then ns._PetOpenFamily(f[1]) end end }
     for _, b in ipairs(f.t or {}) do
       local n = (ns.PetNpcName and ns.PetNpcName(b[1], b[7])) or b[7]
       extra.pet[#extra.pet + 1] = { name = n, alt = b[7], sub = fam .. " · " .. ns.FrEn("niveau ", "level ") .. tostring(b[2]), more = "familier apprivoiser tame pet " .. fam,

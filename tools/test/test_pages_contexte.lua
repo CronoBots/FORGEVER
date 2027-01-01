@@ -82,7 +82,7 @@ check("bêtes suivies : pas de tri d'une liste vide", not (hub.toolButtons[1] an
 -- Familles : écarts à la moyenne, non confirmées à la fin ; maîtres : le plus près d'abord
 V.view, V.kind = "fam", nil; ns:ShowHub("pets")
 local wait, ok = false, true
-for _, d in ipairs(hub.list) do if tostring(d.key):find("^pf:") then local new = d.sub:find("pas encore confirmées", 1, true) ~= nil; if wait and not new then ok = false end; wait = wait or new end end
+for _, d in ipairs(hub.list) do if tostring(d.key):find("^fam:") then local new = d.cell == nil and d.sub:find("pas encore confirmées", 1, true) ~= nil; if wait and not new then ok = false end; wait = wait or new end end
 check("familles : celles à confirmer à la fin", ok and wait)
 ns.DistanceTo = function(_, x) return x * 100 end
 V.view = "trainer"; ns:ShowHub("pets")

@@ -125,6 +125,7 @@ local function mark(b, dead, lay, map, x, y)
   end
   if map then s.map = map; s.x = x and math.floor(x * 10 + 0.5) / 10 or nil; s.y = y and math.floor(y * 10 + 0.5) / 10 or nil end
   drawDots()
+  if ns._PetSeenNow then ns._PetSeenNow(b.id) end -- (Captures.lua : l'étape « Trouve-la »)
 end
 local function announce(b, dead, name, lay)
   local k = b.id .. ":" .. (lay or "") -- (autre layer, autre bête : prévenu à nouveau)

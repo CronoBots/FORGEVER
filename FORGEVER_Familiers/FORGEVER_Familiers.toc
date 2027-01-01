@@ -24,5 +24,6 @@ PetFood.lua
 FamilierAlertes.lua
 FamilierZone.lua
 FamilierTraque.lua
+Captures.lua
 HubFamiliers.lua
 HubBetes.lua

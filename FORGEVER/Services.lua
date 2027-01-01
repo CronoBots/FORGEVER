@@ -250,6 +250,13 @@ function ns._MapServices(map)
   end
   return out
 end
+-- Le lieu le plus proche d'un service pour ton camp : { map, x, y, name } (autre continent : en dernier)
+function ns.NearestService(kind)
+  local l = {}
+  for _, list in pairs(places(kind)) do for _, p in ipairs(list) do if forMe(p.side) then l[#l + 1] = p end end end
+  table.sort(l, function(a, b) if a.map ~= b.map then return a.map < b.map end return a.x < b.x end)
+  return ns.NearestPlace and ns.NearestPlace(l) or l[1]
+end
 function ns._ServiceIcon(p) return KIND[p.svc][2] end
 
 function ns._ServiceTip(tt, p)

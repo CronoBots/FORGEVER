@@ -171,7 +171,7 @@ ns._SUBJECTS = { perso = {
   { "ranks", "Classements", "INV_BannerPVP_01", { "g:speed", "g:pvp", "g:ach" } },
 } }
 -- Nom d'une page dans la liste de gauche, quand il diffère du sien (l'onglet dit déjà le sujet)
-ns._LEFT_NAMES = { home = "Vue d'ensemble", pets = "Vue d'ensemble", gear = "Mon équipement", enchants = "Enchantements", attune = "Accès aux raids", ["g:att"] = "Accès de chacun", ["g:gear"] = "Équipement de chacun", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
+ns._LEFT_NAMES = { home = "Vue d'ensemble", pets = "Familles", gear = "Mon équipement", enchants = "Enchantements", attune = "Accès aux raids", ["g:att"] = "Accès de chacun", ["g:gear"] = "Équipement de chacun", learn = "À apprendre", crates = "Caisses", books = "Livres", chars = "Mes persos", bags = "Sacs et banque",
   transmog = "Transmo", cquests = "Quêtes de classe", ["g:overview"] = "Vue d'ensemble", ["g:bank"] = "Banque" }
 -- Adresse d'une vue de la guilde → page et vue : { hub.gtab, champ de la vue, valeur } (cds : les cooldowns sont dans
 -- la colonne de droite d'« Artisans »)
@@ -3634,7 +3634,7 @@ local function topButton(bar, n)
     if n[1] == "sets" and ns._SetsHome then ns._SetsHome() return end -- (toutes les origines)
     if n[1] == "pvp" and ns._PvpHome then ns._PvpHome() return end -- (JcJ : clic sur la page, sa première vue, sans filtre)
     if n[1] == "pvpshop" and ns._ShopHome then ns._ShopHome() return end
-    if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (« Que cherches-tu ? »)
+    if n[1] == "pets" and ns._PetHome then ns._PetHome() return end -- (Familles)
     ns:ShowHub(n[1])
   end)
   b:SetScript("OnEnter", function(self)

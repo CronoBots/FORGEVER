@@ -113,29 +113,33 @@ ns.GoTo = function(map, x, y, name, open) pins[#pins + 1] = { map = map, name = 
 local hub
 local function find(pred) for _, d in ipairs(WFOHubFrame.list) do if pred(d) then return d end end end
 ns._PetsView.view = "fam"; ns:ShowHub("pets"); hub = WFOHubFrame
-check("page : tes familiers en tête", hub.list[1] and hub.list[1].header == "Tes familiers", hub.list[1] and hub.list[1].header)
-local griffe = find(function(d) return d.title == "Griffe" end)
-check("Griffe : famille et niveau", griffe and griffe.sub:find("niveau 32", 1, true) and griffe.right == "à l'écurie", griffe and griffe.sub)
-local croc = find(function(d) return d.title == "Croc" end)
-check("Croc : avec toi, niveau 39", croc and croc.sub:find("niveau 39", 1, true) and croc.right == "avec toi", croc and croc.right)
--- Recherche par zone : les familles qui ont une bête à Durotar, ouvertes sur elles seules
+local own = {}
+for i = 1, 2 do own[hub.list[i].title] = hub.list[i].mine end
+local seen = ""; for k, v in pairs(own) do seen = seen .. k .. "=" .. v .. " " end
+check("page : les familles de tes familiers en tête, avec leur nom et leur niveau", seen:find("Griffe · niv. 32", 1, true) and seen:find("Croc · niv. 39", 1, true), seen)
+ns._PetOpenFamily(hub.list[1].fam[1]); local b1 = hub.list[1].mine
+ns._PetHome(); ns._PetOpenFamily(hub.list[2].fam[1]); local b2 = hub.list[1].mine; ns._PetHome()
+check("… et où ils sont, sur la page de leur famille", (b1 .. b2):find("avec toi", 1, true) and (b1 .. b2):find("à l'écurie", 1, true), b1 .. " / " .. b2)
+-- Recherche par zone : les bêtes de Durotar, et elles seules
 hub.query = "durotar"; ns:ShowHub("pets")
-local boar = find(function(d) return d.key == "pf:Boar" end)
-local mottled = find(function(d) return d.indent == 24 and d.sub and d.sub:find("Durotar", 1, true) end)
-check("zone : la famille du sanglier s'ouvre", boar and boar.title:find("▼", 1, true), boar and boar.title)
-check("zone : ses bêtes de Durotar", mottled ~= nil)
-check("zone : pas les familles sans bête à Durotar", find(function(d) return d.key == "pf:Bat" end) == nil)
-local other = find(function(d) return d.indent == 24 and d.sub and d.sub:find("Niveau", 1, true) and not d.sub:find("Durotar", 1, true) end)
-check("zone : seulement les bêtes de Durotar", other == nil, other and other.title)
-mottled.onClick()
-check("clic sur une bête : repère et carte ouverte", pins[1] and pins[1].map == 1411 and pins[1].open == true)
+local n, bad = 0, nil
+for _, d in ipairs(hub.list) do
+  if d.beast then
+    local here = false
+    for _, p in ipairs(d.beast.places) do if p.map == 1411 then here = true end end
+    n = n + 1; if not here then bad = d.title end
+  end
+end
+check("zone : ses bêtes, et seulement elles", n > 5 and not bad, bad or n)
+ns._PetSheet.go._scripts.OnClick(ns._PetSheet.go)
+check("voir sur la carte : repère et carte ouverte", pins[1] and pins[1].map and pins[1].open == true)
 -- Recherche par nom de bête (anglais ou français)
 hub.query = "plaguebat"; ns:ShowHub("pets")
-local bat = find(function(d) return d.key == "pf:Bat" end)
-check("nom de bête : sa famille ouverte", bat and bat.title:find("▼", 1, true))
-local n = 0
-for _, d in ipairs(hub.list) do if d.indent == 24 then n = n + 1 end end
-check("nom de bête : elle seule", n == 1, n)
+n, bad = 0, nil
+for _, d in ipairs(hub.list) do if d.beast then n = n + 1; if not d.beast.en:lower():find("plaguebat", 1, true) then bad = d.beast.en end end end
+check("nom de bête : celles de ce nom, avec leur fiche", n >= 1 and not bad and ns._PetSheet.b.fam == "Bat", n)
+hub.query = "sanglier"; ns:ShowHub("pets")
+check("nom de famille : la famille en tête, un clic l'ouvre", hub.list[1].key == "famrow:Boar", hub.list[1] and hub.list[1].key)
 -- Techniques : une bête qui enseigne, trouvée par son nom
 local abi, beast
 for _, a in ipairs(ns.PET_ABILITIES) do
