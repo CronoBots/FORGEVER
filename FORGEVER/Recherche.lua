@@ -542,6 +542,7 @@ local NEAR_OK = { page = true, instance = true, boss = true, member = true, sett
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)
   local q = strtrim(ns.Fold(text)):gsub("%s+", " ")
+  if ns.LANG == "fr" then q = q:gsub("%f[%w]jcj%f[%W]", "pvp") end -- (le mot que l'addon disait avant)
   if #q < 2 then return {}, 0, 0 end -- (trois valeurs toujours : une lettre tapée levait une erreur, 26/12/2026)
   local words, all, counts = {}, {}, {}
   for w in q:gmatch("%S+") do words[#words + 1] = w end

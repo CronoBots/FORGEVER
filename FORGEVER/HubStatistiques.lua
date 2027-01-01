@@ -144,7 +144,7 @@ PAGE_FUNCS.stats = function()
   hub.pageTitle:SetText(FrEn("Statistiques", "Statistics"))
   hub.pageSub:SetText(FrEn("Ce que le jeu compte depuis la création de ton personnage.", "What the game has counted since your character was created."))
   hub.scroll:Hide(); ns._HideRows(); hub.free:SetText("")
-  if ns.AskPlayed then ns.AskPlayed() end
+  if ns._PlayedWant then ns._PlayedWant() end
   ns._ToolCheck(1, FrEn("Montrer celles à zéro", "Show those at zero"), S.zero, function() S.zero = not S.zero; again() end)
   ns._EXTRA_VIEWS = ns._EXTRA_VIEWS or {}
   local v = ns._EXTRA_VIEWS.stats
@@ -164,7 +164,7 @@ PAGE_FUNCS.stats = function()
   -- Sur ton accueil
   local top = q == nil
   local on = ns:ConfortOn("homeLife")
-  local shown = ns.LifeShown()
+  local shown = ns.LifeChosen()
   v.homeHead:SetShown(top); v.homeSub:SetShown(top); v.show:SetShown(top and not on)
   if top then
     v.homeHead:ClearAllPoints(); v.homeHead:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -y); v.homeHead:SetText(FrEn("Sur ton accueil", "On your home page")); v.homeHead:SetTextColor(rgb(s.text))
@@ -181,7 +181,7 @@ PAGE_FUNCS.stats = function()
     b.box:SetColors(d and t.card or t.well, d and { 0.62, 0.48, 0.2 } or s.border)
     b.icon:SetShown(d ~= nil); b.star:SetShown(d ~= nil); b.value:SetShown(d ~= nil); b.label:SetShown(d ~= nil); b.none:SetShown(d == nil)
     b.none:SetTextColor(rgb(s.muted)); b.star:SetVertexColor(rgb(GOLD))
-    if d then b.icon:SetTexture(d.icon); b.value:SetText(d.value); b.value:SetTextColor(rgb(s.text)); b.label:SetText(d.label); b.label:SetTextColor(rgb(t.label)) end
+    if d then b.icon:SetTexture(d.icon); b.icon:SetDesaturated(d.n == 0); b.value:SetText(d.value); b.value:SetTextColor(rgb(d.n == 0 and s.muted or s.text)); b.label:SetText(d.label); b.label:SetTextColor(rgb(t.label)) end
   end
   if top then y = y + 60 + GAP + 4 end
   -- Les plus parlantes

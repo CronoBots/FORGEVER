@@ -1382,6 +1382,7 @@ function ns._CraftOpen(line)
   hub.side = "perso"
   local s, st = saved(), LIVE.perso
   s.line, st.off, st.sel = line, 0, nil
+  if rawget(hub, "craftOthers") == false then hub.craftOthers = nil end -- (replié à la main : se rouvre si le métier choisi y est)
   hub.cbQuery = false
   if hub.craftViews.perso then hub.craftViews.perso.right.scroll = 0 end
   hub.side = was
@@ -1410,9 +1411,11 @@ function ns._CraftLines()
     end
   end
   if #others > 0 then
-    local open = rawget(hub, "craftOthers") or inside
+    -- (ni ouvert ni fermé à la main : ouvert quand le métier affiché en fait partie)
+    local open = rawget(hub, "craftOthers")
+    if open == nil then open = inside end
     out[#out + 1] = { key = "more", group = 3, note = open and "–" or "+", name = #others > 1 and string.format(ns.FrEn("Les %d autres métiers", "The other %d professions"), #others) or ns.FrEn("L'autre métier", "The other profession"),
-      icon = "Interface\\Icons\\INV_Misc_Note_01", on = false, click = function() hub.craftOthers = not open; HX.fillNav(hub); ns._FitTopNav(hub.topNav); for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end end }
+      icon = "Interface\\Icons\\INV_Misc_Note_01", on = inside and not open, click = function() hub.craftOthers = not open; HX.fillNav(hub); ns._FitTopNav(hub.topNav); for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end end }
     if open then for _, x in ipairs(others) do out[#out + 1] = x end end
   end
   return out

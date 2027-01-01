@@ -5867,7 +5867,7 @@
 "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration": "Ein Banner und ein Ton beim Anvisieren eines Bosses, der dir eine Verbesserung geben kann",
 "Un bouton en haut de la fenêtre du marchand ; un clic ouvre la liste.": "Ein Knopf oben im Händlerfenster; ein Klick öffnet die Liste.",
 "Un bouton en haut de la liste rend celle du jeu.": "Ein Knopf über der Liste bringt die des Spiels zurück.",
-"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans Monde › Monstres à marquer.": "Ein Knopf für deine Aktionsleiste: Ein Druck nimmt das Monster ins Ziel, das für deine aktuelle Zone gewählt ist, und setzt ihm einen Totenschädel. Deine Monster wählst du unter Welt › Zu markierende Monster.",
+"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans PvE › Monstres à marquer.": "Ein Knopf für deine Aktionsleiste: Ein Druck nimmt das Monster ins Ziel, das für deine aktuelle Zone gewählt ist, und setzt ihm einen Totenschädel. Deine Monster wählst du unter PvE › Zu markierende Monster.",
 "Un bouton sur la fenêtre du marchand": "Ein Knopf am Händlerfenster",
 "Un bouton te pose au prochain arrêt. Sur la carte des vols, chaque trajet dit « Temps de vol : 5:12 ».": "Ein Knopf setzt dich am nächsten Halt ab. Auf der Flugkarte steht bei jeder Route „Flugzeit: 5:12“.",
 "Un bouton « Comparer » dans le détail d'un objet : les deux côte à côte, avec le gagnant pour ta spé.": "Ein Knopf „Vergleichen“ in den Details eines Gegenstands: beide nebeneinander, mit dem Sieger für deine Spezialisierung.",
@@ -8191,8 +8191,6 @@
 "✓ apparence collectée · ✗ autre matériau que ta pièce portée": "✓ Aussehen gesammelt · ✗ anderes Material als dein getragenes Teil",
 "gain total": "Gewinn insgesamt",
 "Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30": "Bsp.: MC Samstag 21:00 Auf Discord · BWL 19.12. 20:30",
-"PvE": "PvE",
-"PvP": "PvP",
 "Mes affaires": "Meine Sachen",
 "Catalogue": "Katalog",
 "Mes métiers": "Meine Berufe",
@@ -8255,5 +8253,11 @@
 "Aucune technique à elle": "Keine eigene Fähigkeit",
 "Choisis une famille : ses apparences en 3D, ses bêtes et où les trouver. Les tiennes d'abord.": "Wähle eine Familie: ihre Aussehen in 3D, ihre Wildtiere und wo du sie findest. Deine zuerst.",
 "Clique sur une apparence : son modèle, les bêtes qui la portent et où les trouver.": "Klicke auf ein Aussehen: das Modell, die Wildtiere damit und wo du sie findest.",
-"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Die Schritte stehen auch unter deinen Quests. Die Zähmung wird automatisch vermerkt."
+"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Die Schritte stehen auch unter deinen Quests. Die Zähmung wird automatisch vermerkt.",
+"On apprivoise à partir du niveau 10.": "Zähmen geht ab Stufe 10.",
+"On apprivoise à partir du niveau 10 : voici déjà les meilleures à viser.": "Zähmen geht ab Stufe 10: Hier sind schon die besten Ziele.",
+"Mettre ses étapes à l'écran": "Die Schritte auf den Bildschirm bringen",
+"Elles s'affichent sous tes quêtes, avec la flèche.": "Sie erscheinen unter deinen Quests, mit dem Pfeil.",
+"Suivre ›": "Verfolgen ›",
+"ton familier": "dein Tier"
 }

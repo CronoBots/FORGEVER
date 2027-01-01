@@ -307,6 +307,19 @@ do
     end
     return any and table.concat(out) or nil
   end
+  local TWIN = { place = true, places = true, chat = true, gain = true, file = true, camp = true }
+  local SIGN = { le = true, la = true, les = true, des = true, du = true, de = true, un = true, une = true, et = true, est = true, ton = true, ta = true, tes = true, ce = true, cette = true, au = true, aux = true, pour = true, dans = true, sur = true, avec = true, l = true, d = true }
+  local function twins(s)
+    local l, hit = s:lower():gsub("%%%a", ""), false
+    for w in l:gmatch("%a+") do if TWIN[w] then hit = true break end end
+    if not hit or l:find("[\195-\197][\128-\191]") then return false end
+    for w in l:gmatch("%a+") do
+      if SIGN[w] then return false end
+      local p = not TWIN[w] and PHRASES[w]
+      if p and p:lower() ~= w then return false end
+    end
+    return true
+  end
   function ns.Tr(s)
     if not PHRASES or type(s) ~= "string" or s == "" then return s end
     if OVER then
@@ -331,6 +344,10 @@ do
     -- (une date déjà écrite dans la langue du joueur, au milieu d'un texte resté français : « um », « a las », « às »
     -- faisaient passer toute la phrase pour traduite, et « par », « Guilde » restaient en français)
     local whole = s
+    -- (« place », « chat », « gain », « file », « camp » s'écrivent pareil en anglais : dans une phrase sans aucun autre mot
+    -- français, ils ne se traduisent pas, « this place » devenait « this space » ; 01/01/2027)
+    local kept
+    if twins(s) then s = s:gsub("%a+", function(w) if TWIN[w:lower()] then kept = kept or {}; kept[#kept + 1] = w return "\1" .. #kept .. "\1" end end) end
     if ns.LANG2 then s = ns._PlainDate(s) end
     local plainS = s
     mixed = false
@@ -372,6 +389,7 @@ do
     -- « il y a 5 min » : « 5 min ago » (un jour s'écrit « d »)
     r = r:gsub("%f[%w]ago (%d+) (%a+)", function(n, u) return n .. " " .. (u == "j" and "d" or u) .. " ago" end)
     r = r:gsub("(%d) %%", "%1%%") -- « 23 % » : « 23% »
+    if kept then r = r:gsub("\1(%d+)\1", function(n) return kept[tonumber(n)] end) end
     if memoN > 4000 then memo, memoN = {}, 0 end
     memo[whole], memoN = r, memoN + 1
     return r

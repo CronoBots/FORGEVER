@@ -5697,7 +5697,7 @@
 "Un bandeau et un son en ciblant le boss, une seule fois.": "Баннер и звук при выборе босса в цель, только один раз.",
 "Un bouton en haut de la fenêtre du marchand ; un clic ouvre la liste.": "Кнопка вверху окна торговца; щелчок открывает список.",
 "Un bouton en haut de la liste rend celle du jeu.": "Кнопка над списком возвращает список игры.",
-"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans Monde › Monstres à marquer.": "Кнопка для твоей панели команд: одно нажатие берет в цель монстра, выбранного для зоны, где ты находишься, и ставит на него череп. Монстры выбираются в разделе Мир › Монстры для пометки.",
+"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans PvE › Monstres à marquer.": "Кнопка для твоей панели команд: одно нажатие берет в цель монстра, выбранного для зоны, где ты находишься, и ставит на него череп. Монстры выбираются в разделе PvE › Монстры для пометки.",
 "Un bouton sur la fenêtre du marchand": "Кнопка в окне торговца",
 "Un bouton te pose au prochain arrêt. Sur la carte des vols, chaque trajet dit « Temps de vol : 5:12 ».": "Кнопка высаживает тебя на следующей остановке. На карте полетов у каждого маршрута указано «Время полета: 5:12».",
 "Un bouton « Comparer » dans le détail d'un objet : les deux côte à côte, avec le gagnant pour ta spé.": "Кнопка «Сравнить» в подробностях предмета: оба рядом, с победителем для твоей специализации.",
@@ -7826,8 +7826,6 @@
 "connues dans la guilde": "известны в гильдии",
 "objets liés quand équipés : équipe-les toi-même pour confirmer": "предметы становятся персональными при надевании: надень их самостоятельно для подтверждения",
 "Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30": "Напр.: MC суббота 21:00 В Discord · BWL 19.12 20:30",
-"PvE": "PvE",
-"PvP": "PvP",
 "Mes affaires": "Мои вещи",
 "Catalogue": "Каталог",
 "Mes métiers": "Мои профессии",
@@ -7890,5 +7888,11 @@
 "Aucune technique à elle": "Нет своей способности",
 "Choisis une famille : ses apparences en 3D, ses bêtes et où les trouver. Les tiennes d'abord.": "Выбери семейство: облики в 3D, звери и где их найти. Твои — первыми.",
 "Clique sur une apparence : son modèle, les bêtes qui la portent et où les trouver.": "Нажми на облик: модель, звери с ним и где их найти.",
-"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Шаги видны и под твоими заданиями. Приручение отметится само."
+"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Шаги видны и под твоими заданиями. Приручение отметится само.",
+"On apprivoise à partir du niveau 10.": "Приручать можно с 10-го уровня.",
+"On apprivoise à partir du niveau 10 : voici déjà les meilleures à viser.": "Приручать можно с 10-го уровня: вот лучшие цели на будущее.",
+"Mettre ses étapes à l'écran": "Показать шаги на экране",
+"Elles s'affichent sous tes quêtes, avec la flèche.": "Они появятся под твоими заданиями, со стрелкой.",
+"Suivre ›": "Следить ›",
+"ton familier": "твой питомец"
 }

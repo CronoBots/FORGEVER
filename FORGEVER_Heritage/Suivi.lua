@@ -115,15 +115,30 @@ local function leaves(crit, out, depth)
   end
   return out
 end
+-- Zones de départ : celles de l'autre camp viennent en dernier (le défi les demande, mais pas d'abord)
+local START = { [1426] = "Alliance", [1429] = "Alliance", [1438] = "Alliance", [1411] = "Horde", [1412] = "Horde", [1420] = "Horde" }
+-- À niveau égal, la zone la plus proche : un lieu connu de la zone (autre continent ou position inconnue : rien)
+local function near(p)
+  for c, pt in pairs(p or {}) do
+    if c ~= "map" then
+      local d = num(ask(ns.DistanceTo, p.map, pt[1], pt[2]))
+      return d and 0.5 + 2 * math.max(0, 1 - d / 12000) or 0
+    end
+  end
+  return 0
+end
 local function zones(id, crit)
   local all, here, lvl = leaves(crit, {}, 0), num(ask(C_Map and C_Map.GetBestMapForUnit, "player")), level()
   local best, bs
+  -- (la flèche mène déjà à ce défi : les zones traversées en chemin ne la détournent pas)
+  local g = ns.Goals and ns.Goals.guided and ns.Goals.guided()
+  local led = g and g.kind == "her" and g.id == id or false
   for i, z in ipairs(all) do
     local p = places(z.a.id)
     local lo = p and zoneLevels(p.map) or 1
     -- (celle déjà visée, sinon celle où tu es, sinon la plus avancée à ton niveau)
-    local s = (aim[id] == z.a.id and 1000 or 0) + (p and p.map == here and 100 or 0) + (lo <= lvl + 2 and 10 or 0) + z.done / #z.crit - i / 1000
-    if p and p.map == here and aim[id] ~= z.a.id then s = s + 2000 end -- (tu as changé de zone : on finit celle-ci)
+    local s = (aim[id] == z.a.id and 1000 or 0) + (p and p.map == here and 100 or 0) + (lo <= lvl + 2 and 10 or 0) + z.done / #z.crit - i / 1000 + near(p) - (p and START[p.map] and START[p.map] ~= faction() and 5 or 0)
+    if p and p.map == here and aim[id] ~= z.a.id and not led then s = s + 2000 end -- (tu as changé de zone : on finit celle-ci)
     if not bs or s > bs then best, bs = z, s end
   end
   if not best then return {}, 0 end
@@ -197,11 +212,12 @@ local function class(a, crit, cls)
   local need = wanted(a, crit, 60)
   local cname = ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]) or cls):lower()
   local _, mine = game("UnitClass", "player")
-  if mine == cls then return { { text = L("Niveau", "Level"), cur = math.min(level(), need), need = need } } end
   local best
   for name, r in pairs(call("MyChars") or {}) do
-    if type(r) == "table" and r.class == cls and num(r.level) and (not best or r.level > best.level) then best = { name = ask(ns.FirstName, name) or name, level = r.level } end
+    if name ~= ns.charKey and type(r) == "table" and r.class == cls and num(r.level) and (not best or r.level > best.level) then best = { name = ask(ns.FirstName, name) or name, level = r.level } end
   end
+  -- (toi, sauf si un autre de tes personnages de cette classe est plus haut)
+  if mine == cls and not (best and best.level > level()) then return { { text = L("Niveau", "Level"), cur = math.min(level(), need), need = need } } end
   if not best then return { { text = string.format(L("Crée un personnage %s", "Create a %s"), cname) }, { text = string.format(L("Monte-le au niveau %d", "Level it to %d"), need) } } end
   return { { text = string.format(L("Joue %s, ton %s", "Play %s, your %s"), best.name, cname), cur = math.min(best.level, need), need = need, count = L("niveaux", "levels") } }
 end

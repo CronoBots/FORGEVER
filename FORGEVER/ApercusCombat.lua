@@ -389,7 +389,7 @@ end)
 -- PetFood.lua, tip : l'infobulle de la petite icône (« <familier> a faim », ses dégâts, son repas)
 P("petAlert", function()
   return { kind = "tip", title = gold(L("Grogneur a faim", "Snarler is hungry")), lines = {
-    white(L("Satisfait : il inflige 100 % de ses dégâts.", "Content: deals 100% of its damage.")),
+    white(L("Satisfait : il inflige 100 % de ses dégâts.", "Happy: deals 100% of its damage.")),
     "|cff73e673" .. L("Content, il en inflige 125 %.", "When happy, it deals 125%.") .. "|r",
     "|cffcccccc" .. L("Son repas", "Its meal") .. "|r   " .. white(L("Rôti de raptor (12)", "Roast Raptor (12)")),
     "|cffbfbfbf" .. L("Hors combat, un clic le nourrit.", "Out of combat, a click feeds it.") .. "|r" },

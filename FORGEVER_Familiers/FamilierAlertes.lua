@@ -21,12 +21,22 @@ local function now() return GetTime and GetTime() or 0 end
 ---------------------------------------------------------------------------
 -- Familles de tes familiers (l'actif et ceux de l'écurie), gardées par personnage
 ---------------------------------------------------------------------------
--- Le jeu donne la famille dans sa langue : retrouvée par son nom français ou anglais
+-- Le jeu donne la famille dans sa langue : retrouvée par son nom dans chacune (CreatureFamily du client de Forever, 01/01/2027)
 local FAMILY = {}
 for en, fr in pairs({ Bat = "Chauve-souris", Bear = "Ours", ["Bird of Prey"] = "Oiseau de proie", Boar = "Sanglier", ["Carrion Bird"] = "Charognard",
   Cat = "Félin", ["Core Hound"] = "Chien du Magma", Crab = "Crabe", Crocolisk = "Crocilisque", Fox = "Renard", Gorilla = "Gorille", Hyena = "Hyène",
   Raptor = "Raptor", Scorpid = "Scorpide", Spider = "Araignée", Tallstrider = "Haut-trotteur", Turtle = "Tortue", ["Wind Serpent"] = "Serpent des vents", Wolf = "Loup" }) do
   FAMILY[ns.Fold(fr)], FAMILY[ns.Fold(en)] = en, en
+end
+for en, l in pairs({
+  ["Wolf"] = "Lobo|Волк", ["Cat"] = "Katze|Felino|Gato|Кошка", ["Spider"] = "Spinne|Araña|Aranha|Паук",
+  ["Bear"] = "Bär|Oso|Urso|Медведь", ["Boar"] = "Eber|Jabalí|Javali|Вепрь", ["Crocolisk"] = "Krokilisk|Crocolisco|Кроколиск",
+  ["Carrion Bird"] = "Aasvogel|Carroñero|Ave Carniceira|Падальщик", ["Crab"] = "Krebs|Cangrejo|Caranguejo|Краб", ["Gorilla"] = "Gorila|Горилла",
+  ["Raptor"] = "Ящер", ["Tallstrider"] = "Weitschreiter|Zancudo|Zancaalta|Moa|Долгоног", ["Scorpid"] = "Skorpid|Escórpido|Escorpídeo|Скорпид",
+  ["Turtle"] = "Schildkröte|Tortuga|Tartaruga|Черепаха", ["Bat"] = "Fledermaus|Murciélago|Morcego|Летучая мышь", ["Hyena"] = "Hyäne|Hiena|Гиена",
+  ["Bird of Prey"] = "Raubvogel|Ave rapaz|Ave de Rapina|Сова", ["Wind Serpent"] = "Windnatter|Serpiente alada|Serpente Alada|Крылатый змей", ["Core Hound"] = "Kernhund|Can del Núcleo|Cão-magma|Гончая недр",
+  ["Fox"] = "Fuchs|Zorro|Raposa|Лиса" }) do
+  for w in l:gmatch("[^|]+") do FAMILY[ns.Fold(w)] = en end
 end
 local function family(name) return str(name) and FAMILY[ns.Fold(name)] or nil end
 -- Écurie ouverte : familles et familiers (nom, niveau, famille), l'actif d'abord. c.petStable = { { name, level, family, active } }
@@ -51,7 +61,7 @@ function ns.PetFamiliesOwned() return myFamilies() end
 function ns.PetStableList()
   local out, here = {}, nil
   if UnitExists and UnitExists("pet") and UnitCreatureFamily then
-    local k = family(UnitCreatureFamily("pet"))
+    local k = family((UnitCreatureFamily("pet")))
     if k then here = { name = str((UnitName("pet"))) or UnitCreatureFamily("pet"), level = num(UnitLevel("pet")), family = k, active = true, out = true } end
   end
   if here then out[1] = here end
@@ -61,6 +71,19 @@ function ns.PetStableList()
     end
   end
   return out
+end
+-- Le familier qui empêche d'apprivoiser : celui qui est avec toi, sinon celui que tu as renvoyé (actif à l'écurie : il
+-- compte encore). → son nom, présent ou non
+function ns.PetInTheWay()
+  if UnitExists and UnitExists("pet") then return str((UnitName("pet"))) or ns.FrEn("ton familier", "your pet"), true end
+  for _, p in ipairs(ns.ConfortChar().petStable or {}) do if p.active then return p.name, false end end
+end
+-- (abandonné loin de l'écurie : la liste lue là-bas le croirait encore à toi)
+if hooksecurefunc and C_PetInfo and type(C_PetInfo.PetAbandon) == "function" then
+  hooksecurefunc(C_PetInfo, "PetAbandon", function()
+    local l = ns.ConfortChar().petStable or {}
+    for i = #l, 1, -1 do if l[i].active then table.remove(l, i) end end
+  end)
 end
 function myFamilies()
   local out = {}

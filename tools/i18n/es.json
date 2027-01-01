@@ -5922,7 +5922,7 @@
 "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration": "Un cartel y un sonido al seleccionar un jefe que puede darte una mejora",
 "Un bouton en haut de la fenêtre du marchand ; un clic ouvre la liste.": "Un botón en la parte superior de la ventana del vendedor; un clic abre la lista.",
 "Un bouton en haut de la liste rend celle du jeu.": "Un botón encima de la lista recupera la del juego.",
-"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans Monde › Monstres à marquer.": "Un botón para tu barra de acción: una pulsación selecciona el monstruo elegido para la zona donde estás y le pone una calavera. Tus monstruos se eligen en Mundo › Monstruos que marcar.",
+"Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans PvE › Monstres à marquer.": "Un botón para tu barra de acción: una pulsación selecciona el monstruo elegido para la zona donde estás y le pone una calavera. Tus monstruos se eligen en PvE › Monstruos que marcar.",
 "Un bouton sur la fenêtre du marchand": "Un botón en la ventana del vendedor",
 "Un bouton te pose au prochain arrêt. Sur la carte des vols, chaque trajet dit « Temps de vol : 5:12 ».": "Un botón te deja en la próxima parada. En el mapa de vuelos, cada trayecto indica «Tiempo de vuelo: 5:12».",
 "Un bouton « Comparer » dans le détail d'un objet : les deux côte à côte, avec le gagnant pour ta spé.": "Un botón «Comparar» en los detalles de un objeto: los dos uno al lado del otro, con el ganador para tu espec.",
@@ -8262,8 +8262,6 @@
 "✓ apparence collectée · ✗ autre matériau que ta pièce portée": "✓ apariencia recogida · ✗ material distinto al de tu pieza equipada",
 "gain total": "mejora total",
 "Ex. : MC samedi 21h Sur Discord · BWL 19/12 20h30": "Ej.: MC sábado 21:00 En Discord · BWL 19/12 20:30",
-"PvE": "JcE",
-"PvP": "JcJ",
 "Mes affaires": "Mis cosas",
 "Catalogue": "Catálogo",
 "Mes métiers": "Mis profesiones",
@@ -8326,5 +8324,11 @@
 "Aucune technique à elle": "Sin habilidad propia",
 "Choisis une famille : ses apparences en 3D, ses bêtes et où les trouver. Les tiennes d'abord.": "Elige una familia: sus apariencias en 3D, sus bestias y dónde encontrarlas. Las tuyas primero.",
 "Clique sur une apparence : son modèle, les bêtes qui la portent et où les trouver.": "Haz clic en una apariencia: su modelo, las bestias que la llevan y dónde encontrarlas.",
-"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Los pasos también están bajo tus misiones, en pantalla. La captura se anota sola."
+"Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.": "Los pasos también están bajo tus misiones, en pantalla. La captura se anota sola.",
+"On apprivoise à partir du niveau 10.": "Se puede domesticar a partir del nivel 10.",
+"On apprivoise à partir du niveau 10 : voici déjà les meilleures à viser.": "Se puede domesticar a partir del nivel 10: aquí tienes ya las mejores.",
+"Mettre ses étapes à l'écran": "Poner sus pasos en pantalla",
+"Elles s'affichent sous tes quêtes, avec la flèche.": "Aparecen bajo tus misiones, con la flecha.",
+"Suivre ›": "Seguir ›",
+"ton familier": "tu mascota"
 }

@@ -80,6 +80,15 @@ function ns.AskPlayed()
   if C_Timer and C_Timer.After then C_Timer.After(10, function() if asking then asking = false; unmute() end end) end
   return true
 end
+-- Pages ouvertes (accueil, Statistiques) : une seule demande par session, et au plus une par minute si le jeu se tait
+local known, askedAt = false, nil
+function ns._PlayedWant()
+  local now = GetTime and GetTime() or 0
+  if known or (askedAt and now - askedAt < 60) then return false end
+  if not ns.AskPlayed() then return false end
+  askedAt = now
+  return true
+end
 function ns._PlayedAnswer(total, level)
   local mine = asking
   if asking then
@@ -89,15 +98,17 @@ function ns._PlayedAnswer(total, level)
   end
   if not wantPlayed() then return mine end
   if not (ns.isNum(total) and total >= 0) then return mine end
+  known = true
   local m = more()
   m.played, m.playedLvl, m.playedAt = math.floor(total), ns.isNum(level) and math.floor(level) or nil, time()
   if ns.RefreshHubSoon then ns:RefreshHubSoon("home") end
   return mine
 end
--- Temps de jeu d'une fiche : total et à ce niveau, en secondes. Toi, en ligne : le temps passé depuis la réponse compte.
+-- Temps de jeu d'une fiche : total et à ce niveau, en secondes. Toi, en ligne : le temps passé depuis la réponse compte
+-- (avant la réponse de cette session, playedAt est celui d'avant : le temps hors ligne ne se compte pas).
 function ns.PlayedNow(m, me, now)
   if not (type(m) == "table" and ns.isNum(m.played)) then return nil end
-  local add = me and ns.isNum(m.playedAt) and math.max(0, (now or time()) - m.playedAt) or 0
+  local add = me and known and ns.isNum(m.playedAt) and math.max(0, (now or time()) - m.playedAt) or 0
   return m.played + add, ns.isNum(m.playedLvl) and (m.playedLvl + add) or nil
 end
 

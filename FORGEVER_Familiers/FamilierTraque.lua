@@ -14,9 +14,16 @@ local function clock() return GetServerTime and num(GetServerTime()) or time() e
 ---------------------------------------------------------------------------
 local refresh -- (écouter ou non, points de la carte)
 function ns.PetFollows()
-  if not ns.db then return {} end
-  ns.db.petFav = type(ns.db.petFav) == "table" and ns.db.petFav or {}
-  return ns.db.petFav
+  if not (ns.db and ns.charKey) then return {} end
+  -- Par personnage (01/01/2027) : la capture de l'un n'arrête plus le suivi de l'autre. Le suivi commun d'avant est repris
+  -- une fois par chaque chasseur
+  local c = ns.ConfortChar()
+  if type(c.petFav) ~= "table" then
+    if not ns:IsHunter() then return {} end
+    c.petFav = {}
+    for id in pairs(type(ns.db.petFav) == "table" and ns.db.petFav or {}) do c.petFav[id] = true end
+  end
+  return c.petFav
 end
 function ns.PetFollow(id, on) ns.PetFollows()[id] = on and true or nil; refresh() end
 local function seenStore()

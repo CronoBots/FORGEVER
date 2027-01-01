@@ -487,15 +487,15 @@ end
 function ns.PetReady(b)
   local out, lvl = {}, myLevel()
   -- (on n'apprivoise que les bêtes de son niveau ou d'en dessous)
-  if b.lo > lvl then out[#out + 1] = string.format(ns.FrEn("Il te faut le niveau %d pour l'apprivoiser.", "You need level %d to tame it."), b.lo)
+  if lvl < 10 and b.lo <= 10 then out[#out + 1] = ns.FrEn("On apprivoise à partir du niveau 10.", "Taming starts at level 10.")
+  elseif b.lo > lvl then out[#out + 1] = string.format(ns.FrEn("Il te faut le niveau %d pour l'apprivoiser.", "You need level %d to tame it."), b.lo)
   elseif b.hi > lvl then out[#out + 1] = string.format(ns.FrEn("Elle peut avoir jusqu'au niveau %d : à ton niveau, vérifie le sien avant.", "It can be up to level %d: at your level, check its own first."), b.hi) end
   local side = b.call and b.call.side
   if side and UnitFactionGroup and UnitFactionGroup("player") ~= (side == "H" and "Horde" or "Alliance") then
     out[#out + 1] = side == "H" and ns.FrEn("Sa quête est réservée à la Horde.", "Its quest is Horde only.") or ns.FrEn("Sa quête est réservée à l'Alliance.", "Its quest is Alliance only.")
   end
-  local ok, pets = pcall(ns.PetStableList or function() return {} end)
-  local p = ok and type(pets) == "table" and pets[1]
-  if p and p.out then out[#out + 1] = string.format(ns.FrEn("Laisse d'abord %s à l'écurie : on apprivoise sans familier.", "Leave %s at the stable first: you tame without a pet."), p.name) end
+  local pet = ns.PetInTheWay()
+  if pet then out[#out + 1] = string.format(ns.FrEn("Laisse d'abord %s à l'écurie : on apprivoise sans familier.", "Leave %s at the stable first: you tame without a pet."), pet) end
   return out
 end
 local function whyRare(b)
@@ -528,16 +528,20 @@ function fillSheet(b)
     head("Qui la porte")
     local worn = {}
     for _, o in ipairs(load()) do if o.look == b.look then worn[#worn + 1] = o end end
+    -- Huit au plus, moins dans une fenêtre basse : les lignes d'après (où la trouver, la traque) ne passent pas sous les boutons
+    local used = 70 + 54 + 14 + 56 + 32 + 26 + 24 + 26 + 24 + ((b.rare or favs()[b.id]) and not b.call and 122 or 0)
+    for _, r in ipairs(rows) do used = used + (r.head and 26 or 24) end
+    local most = math.max(2, math.min(8, math.floor((total - used) / 24)))
     -- (celle choisie toujours montrée ; les autres : la page de la famille, sur toutes ses bêtes)
     local from = 1
-    for i, o in ipairs(worn) do if o.id == b.id and i > 8 then from = i - 7 end end
-    for i = from, math.min(#worn, from + 7) do
+    for i, o in ipairs(worn) do if o.id == b.id and i > most then from = i - most + 1 end end
+    for i = from, math.min(#worn, from + most - 1) do
       local o = worn[i]
       local p = bestPlace(o) or o.places[1]
       put({ name = nameOf(o) .. (rankWord(o) and " · " .. rankWord(o) or ""), right = (o.speed > 0 and speedText(o.speed) .. " · " or "") .. ns.FrEn("niv. ", "lvl ") .. levels(o), color = o.id == b.id and accent() or s.muted,
         tip = { nameOf(o), p and placeName(p) or "lieu pas encore connu" }, go = function() S.pick = o.id; fillSheet(o) end })
     end
-    if #worn > 8 then put({ name = string.format(ns.FrEn("et %d autres ›", "and %d more ›"), #worn - 8), color = s.muted,
+    if #worn > most then put({ name = string.format(ns.FrEn("et %d autres ›", "and %d more ›"), #worn - most), color = s.muted,
       tip = { "Toutes les bêtes de cette famille" }, go = function() S.view, S.famOpen, S.famMode, S.famLevel, S.pick = "fam", b.fam, "beast", "all", b.id; resetScroll(); ns:ShowHub("pets") end }) end
     local p = bestPlace(b) or b.places[1]
     head("Où la trouver")
@@ -690,7 +694,7 @@ local function withSheet(list, empty, first)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
   hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -(SHEET_W + GAP + 4), 0)
   local pick
-  for _, d in ipairs(list) do if d.beast and (d.beast.id == S.pick or (byLook() and ns.PetBeast(S.pick) and d.beast.look == ns.PetBeast(S.pick).look)) then pick = S.view == "look" and ns.PetBeast(S.pick) or d.beast; hub.selKey = d.key break end end
+  for _, d in ipairs(list) do if d.beast and (d.beast.id == S.pick or (byLook() and ns.PetBeast(S.pick) and d.beast.look == ns.PetBeast(S.pick).look)) then pick = byLook() and ns.PetBeast(S.pick) or d.beast; hub.selKey = d.key break end end
   if not pick then
     for _, d in ipairs(list) do if d.beast then pick = d.beast; hub.selKey = d.key break end end
   end
@@ -855,7 +859,7 @@ function VIEWS.best(list, q)
   group(ns.FrEn("En PvP, pour gêner les lanceurs de sorts", "In PvP, to disrupt casters"), fast, function(b)
     return card(b, { key = "best:f:", color = GREEN, line = string.format(ns.FrEn("attaque toutes les %s", "attacks every %s"), speedText(b.speed)) })
   end)
-  hub.pageSub:SetText(ns.FrEn("Que tu peux apprivoiser dès maintenant, la meilleure en premier. Sous les plus recherchées : une bête par famille.", "Beasts you can tame right now, the best first. Below the most wanted: one beast per family."))
+  hub.pageSub:SetText(myLevel() < 10 and ns.FrEn("On apprivoise à partir du niveau 10 : voici déjà les meilleures à viser.", "Taming starts at level 10: here are the best ones to aim for.") or ns.FrEn("Que tu peux apprivoiser dès maintenant, la meilleure en premier. Sous les plus recherchées : une bête par famille.", "Beasts you can tame right now, the best first. Below the most wanted: one beast per family."))
   withSheet(list, "Aucune bête ne correspond.")
 end
 
@@ -1009,6 +1013,8 @@ local function mine(name)
 end
 local function openFamily(name, pick)
   S.view, S.famOpen, S.famMode, S.kind, S.fam, S.pick = "fam", name or nil, "look", nil, nil, pick or nil
+  local b = pick and ns.PetBeast(pick)
+  if b and b.look == 0 then S.famMode = "beast" end -- (sans apparence connue : elle n'est que dans la liste des bêtes)
   if hub then hub.query = nil; resetScroll() end -- (fenêtre jamais ouverte : rien à remettre à zéro)
   ns:ShowHub("pets")
 end
@@ -1228,10 +1234,14 @@ function VIEWS.captures(list, q)
           if ns.ShowPetArea and not cur.call and t.text:find(nameOf(cur), 1, true) then ns.ShowPetArea(cur.id, at.map, at.x, at.y) end
         end or nil }
     end
+    if ns.PetCaptureShown() and not goal then
+      list[#list + 1] = { key = "capstep:show", title = ns.FrEn("Mettre ses étapes à l'écran", "Put its steps on screen"), sub = ns.FrEn("Elles s'affichent sous tes quêtes, avec la flèche.", "They show under your quests, with the arrow."), noWish = true, quality = 1,
+        icon = "Interface\\Icons\\INV_Misc_Spyglass_03", right = ns.FrEn("Suivre ›", "Track ›"), onClick = function() ns.Goals.follow("pet", cur.id); ns:ShowHub("pets") end }
+    end
     list[#list + 1] = { key = "capstep:food", title = (#r.steps + 1) .. ". " .. ns.FrEn("Nourris-la tout de suite", "Feed it right away"), sub = ns.Tr("Mange") .. " : " .. T.words(cur.f[4]), noWish = true, quality = 1,
       icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
-  hub.pageSub:SetText(#got > 0 and (ns.PetCaptureShown() and ns.FrEn("Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.", "The steps are also under your quests, on screen. The capture is recorded on its own.")
+  hub.pageSub:SetText(#got > 0 and (ns.PetCaptureShown() and cur and ns.PetGoal(cur.id) and ns.FrEn("Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.", "The steps are also under your quests, on screen. The capture is recorded on its own.")
     or ns.FrEn("Ses lieux sont sur la carte. La capture est notée toute seule.", "Its spots are on the map. The capture is recorded on its own.")) or "")
   withSheet(list, "Aucune bête ne correspond.")
 end

@@ -77,12 +77,15 @@ local function char() return ns.ConfortChar() end
 local function tamedStore() local c = char(); c.petTamed = type(c.petTamed) == "table" and c.petTamed or {}; return c.petTamed end
 function ns.PetTamed(id) return ns.db and tamedStore()[id] or nil end
 function ns.PetTamedList() return ns.db and tamedStore() or {} end
+-- Bêtes déjà eues et suivies de nouveau : leur première date reste
+local function againStore() local c = char(); c.petAgain = type(c.petAgain) == "table" and c.petAgain or {}; return c.petAgain end
+local function has(id) return ns.PetTamed(id) ~= nil and not againStore()[id] end
 
 -- { steps, done } : chaque étape { text, sub, done, at, cur, need } (sub : la page seulement)
 function ns.PetCapture(b)
   local name, lvl, out = nameOf(b), level(), { steps = {} }
   local function add(t) out.steps[#out.steps + 1] = t end
-  if ns.PetTamed(b.id) then
+  if has(b.id) then
     out.done = true
     add({ text = string.format(L("%s est à toi", "%s is yours"), name), done = true })
     return out
@@ -91,12 +94,12 @@ function ns.PetCapture(b)
   if side and ask(UnitFactionGroup, "player") ~= (side == "H" and "Horde" or "Alliance") then
     add({ text = side == "H" and L("Sa quête est réservée à la Horde", "Its quest is Horde only") or L("Sa quête est réservée à l'Alliance", "Its quest is Alliance only") })
   end
-  if b.lo > lvl then add({ text = L("Niveau", "Level"), cur = lvl, need = b.lo, sub = L("On n'apprivoise qu'une bête de son niveau ou d'en dessous.", "You can only tame a beast at your level or below.") }) end
-  local pets = ask(ns.PetStableList) or {}
-  local p = type(pets) == "table" and pets[1] or nil
-  if p and p.out then
+  if lvl < 10 and b.lo <= 10 then add({ text = L("Niveau", "Level"), cur = lvl, need = 10, sub = L("On apprivoise à partir du niveau 10.", "Taming starts at level 10.") })
+  elseif b.lo > lvl then add({ text = L("Niveau", "Level"), cur = lvl, need = b.lo, sub = L("On n'apprivoise qu'une bête de son niveau ou d'en dessous.", "You can only tame a beast at your level or below.") }) end
+  local pet = ask(ns.PetInTheWay)
+  if pet then
     local s = ask(ns.NearestService, "ecurie")
-    add({ text = string.format(L("Laisse %s à l'écurie", "Leave %s at the stable"), p.name), sub = L("On apprivoise sans familier : le renvoyer ne suffit pas.", "You tame without a pet: dismissing it is not enough."),
+    add({ text = string.format(L("Laisse %s à l'écurie", "Leave %s at the stable"), pet), sub = L("On apprivoise sans familier : le renvoyer ne suffit pas.", "You tame without a pet: dismissing it is not enough."),
       at = s and { map = s.map, x = s.x, y = s.y, label = s.name } or nil })
   else add({ text = L("Pars sans familier", "Go without a pet"), done = true, sub = L("Renvoyé, il compte encore : il doit être à l'écurie.", "Dismissed, it still counts: it must be at the stable.") }) end
   local at
@@ -150,7 +153,7 @@ if G then
       open = function() if ns._PetShowCaptures then ns._PetShowCaptures(b.id) else ns:ShowHub("pets") end end }
   end
   G.shown.pet = function() return ns:IsHunter() and ns:ConfortOn("goalsPets") end
-  -- Retiré de l'écran (ou capture rangée) : la bête n'est plus suivie, sauf par un autre de tes chasseurs
+  -- Retiré de l'écran (ou capture rangée) : la bête n'est plus suivie
   G.onChange(function()
     if not (ns.db and ns.charKey) then return end
     local c = char()
@@ -158,11 +161,8 @@ if G then
     for id in pairs(c.petGoals) do
       if not ns.PetGoal(id) then
         c.petGoals[id], aim[id] = nil, nil
-        local other = false
-        for key, l in pairs(ns.db.goals or {}) do
-          if key ~= ns.charKey then for _, g in ipairs(type(l) == "table" and l or {}) do if g.kind == "pet" and g.id == id then other = true end end end
-        end
-        if not other and ns.PetFollows()[id] then ns.PetFollow(id, false) end
+        againStore()[id] = nil
+        if ns.PetFollows()[id] then ns.PetFollow(id, false) end
       end
     end
     goals(function(g) c.petGoals[g.id] = true end)
@@ -174,9 +174,12 @@ function ns.PetCaptureToggle(id)
   aim[id] = nil
   ns.PetFollow(id, on)
   if on then
-    tamedStore()[id] = nil
+    againStore()[id] = ns.PetTamed(id) and true or nil
     if canShow() then G.follow("pet", id) end
-  elseif G then G.remove("pet", id) end
+  else
+    againStore()[id] = nil
+    if G then G.remove("pet", id) end
+  end
   return on
 end
 -- La bête a été vue, ou est morte (FamilierTraque.lua)
@@ -194,21 +197,22 @@ end
 local function now() return GetTime and GetTime() or 0 end
 local function caught(id)
   trying = false
-  if ns.PetTamed(id) then return end
+  if has(id) then return end
   tamedStore()[id] = time and time() or 0
+  againStore()[id] = nil
   ns.PetFollow(id, false)
   if G and ns.PetGoal(id) then G.soon("PET_TAMED") end
   if ns.RefreshHub and ns.HubEnv and ns.HubEnv.hub and ns.HubEnv.hub.page == "pets" and ns.HubEnv.hub:IsShown() then pcall(ns.RefreshHub, ns) end
 end
 local function check()
+  if not ask(UnitExists, "pet") then return end
   local list = ask(ns.PetStableList)
   local p = type(list) == "table" and list[1]
-  if not (p and p.out) then return end
-  local b = trying and ns.PetBeast(trying.id)
-  if b and now() <= trying.to + 15 and p.family == b.fam then caught(b.id) return end
-  -- (déjà avec toi : le jeu donne son numéro)
   local id = npcId("pet")
-  if id and ns.PetGoal(id) then caught(id) end
+  local b = trying and ns.PetBeast(trying.id)
+  if b and now() <= trying.to + 15 and (id == b.id or p and p.out and p.family == b.fam) then caught(b.id) return end
+  -- (déjà avec toi : le jeu donne son numéro ; suivie de nouveau, c'est une autre qu'on veut)
+  if id and ns.PetFollows()[id] and not againStore()[id] then caught(id) end
 end
 ns._PetCheckTame = check -- (tests)
 local function start(read)
@@ -220,17 +224,15 @@ local function start(read)
   if ok and num(e) then ends = e / 1000 end
   trying = { id = id, to = ends or now() + 25, sure = ends ~= nil }
 end
-ns.ConfortEvent("goalsPets", { "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_PET",
-  "PET_STABLE_UPDATE", "PLAYER_LEVEL_UP" }, function(event, unit, _, spell)
-  if event == "PLAYER_LEVEL_UP" or event == "PET_STABLE_UPDATE" then
-    if goals(function() return true end) then G.soon(event) end
-    return
-  end
-  if not ns.isStr(unit) or unit ~= "player" or not ns:IsHunter() then return end
+-- (étapes à l'écran ou non, la capture est notée : ces événements ne dépendent pas du réglage)
+local function redo(event) if canShow() and goals(function() return true end) then G.soon(event) end end
+local function heard(event, unit, _, spell)
+  if event == "PLAYER_LEVEL_UP" or event == "PET_STABLE_UPDATE" then redo(event) return end
+  if not ns.isStr(unit) or unit ~= "player" then return end
   if event == "UNIT_PET" then
-    if goals(function() return true end) then G.soon(event) end
+    redo(event)
     -- (sa famille arrive parfois un instant après lui)
-    if trying or goals(function() return true end) then check(); for _, s in ipairs({ 1, 3 }) do C_Timer.After(s, check) end end
+    if trying or next(ns.PetFollows()) then check(); for _, s in ipairs({ 1, 3 }) do C_Timer.After(s, check) end end
     return
   end
   if num(spell) ~= TAME then return end
@@ -238,14 +240,23 @@ ns.ConfortEvent("goalsPets", { "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_S
   elseif event == "UNIT_SPELLCAST_START" then start(UnitCastingInfo)
   elseif event == "UNIT_SPELLCAST_INTERRUPTED" then trying = false
   elseif trying and trying.sure and now() < trying.to - 0.5 then trying = false end -- (canalisation coupée avant la fin)
+end
+local ear = CreateFrame("Frame")
+ear:RegisterEvent("PLAYER_LOGIN")
+ear:SetScript("OnEvent", function(self, event, ...)
+  if event ~= "PLAYER_LOGIN" then heard(event, ...) return end
+  self:UnregisterEvent("PLAYER_LOGIN")
+  if not ns:IsHunter() then return end
+  for _, e in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_PET" }) do pcall(self.RegisterUnitEvent, self, e, "player") end
+  for _, e in ipairs({ "PET_STABLE_UPDATE", "PLAYER_LEVEL_UP" }) do pcall(self.RegisterEvent, self, e) end
 end)
 ns.ConfortWhen("goalsPets", function(on)
   if G then
-    -- Bêtes déjà suivies avant ce suivi : leurs étapes à l'écran, une seule fois (cinq au plus)
-    if on and ns.db and ns.charKey and not ns.db.petGoalsSeeded and ns:IsHunter() then
-      ns.db.petGoalsSeeded = true
+    -- Bêtes suivies sans leurs étapes à l'écran (suivies avant, ou réglage coupé) : elles y viennent, cinq captures au plus
+    if on and ns.db and ns.charKey and ns:IsHunter() then
       local n = 0
-      for id in pairs(ns.PetFollows()) do if n < 5 and ns.PetBeast(id) and G.add("pet", id) then n = n + 1 end end
+      for _, g in ipairs(G.list()) do if g.kind == "pet" then n = n + 1 end end
+      for id in pairs(ns.PetFollows()) do if n < 5 and not ns.PetGoal(id) and ns.PetBeast(id) and G.add("pet", id) then n = n + 1 end end
     end
     G.changed()
   end

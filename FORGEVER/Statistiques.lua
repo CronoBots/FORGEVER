@@ -155,7 +155,16 @@ end
 ---------------------------------------------------------------------------
 ns.LIFE_MAX = 4
 local DEFAULT = { "107", "98", "hk", "played", "60", "328", "108", "349" }
-local function stars() return ns.db and type(ns.db.homeStars) == "table" and #ns.db.homeStars > 0 and ns.db.homeStars or nil end
+-- (par personnage : ce qui compte pour l'un est à zéro chez l'autre ; une liste vide est un choix aussi)
+local function stars()
+  local all = ns.db and ns.charKey and ns.db.homeStars
+  local l = type(all) == "table" and all[ns.charKey]
+  return type(l) == "table" and l or nil
+end
+local function keep(l)
+  if type(ns.db.homeStars) ~= "table" then ns.db.homeStars = {} end
+  ns.db.homeStars[ns.charKey] = l
+end
 -- Les clés montrées sur l'accueil (choix du joueur, sinon celles de départ)
 function ns.LifeShown()
   local out = {}
@@ -167,6 +176,13 @@ function ns.LifeShown()
   end
   return out
 end
+-- Les cases de la page Statistiques : tout ce qui est choisi, même encore à zéro (l'accueil, lui, le tait)
+function ns.LifeChosen()
+  if not stars() then return ns.LifeShown() end
+  local out = {}
+  for _, k in ipairs(stars()) do local o = ns.LifeStat(k); if o and #out < ns.LIFE_MAX then out[#out + 1] = o end end
+  return out
+end
 function ns.LifeStarred(key)
   key = tostring(key)
   for _, k in ipairs(stars() or {}) do if k == key then return true end end
@@ -176,16 +192,16 @@ function ns.LifeStarred(key)
 end
 -- L'étoile : rend true (montrée), false (retirée), ou nil et « full » (déjà quatre)
 function ns.LifeStar(key)
-  if not ns.db then return nil end
+  if not (ns.db and ns.charKey) then return nil end
   key = tostring(key)
   local l = {}
   if stars() then for _, k in ipairs(stars()) do l[#l + 1] = k end
   else for _, o in ipairs(ns.LifeShown()) do l[#l + 1] = o.key end end -- (le premier clic part de ce que le joueur voit)
   for i, k in ipairs(l) do
-    if k == key then table.remove(l, i); ns.db.homeStars = #l > 0 and l or nil return false end
+    if k == key then table.remove(l, i); keep(l) return false end
   end
   if #l >= ns.LIFE_MAX then return nil, "full" end
   l[#l + 1] = key
-  ns.db.homeStars = l
+  keep(l)
   return true
 end

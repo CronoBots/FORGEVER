@@ -15,7 +15,7 @@ local MAX = 255 -- longueur d'une macro du jeu
 local late = false -- à réécrire à la fin du combat
 
 ns.ConfortDefine("combat", "Macro du crâne", {
-  { key = "skullMacro", label = "Macro du crâne", desc = "Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans Monde › Monstres à marquer.", def = false },
+  { key = "skullMacro", label = "Macro du crâne", desc = "Un bouton pour ta barre d'action : un appui cible le monstre choisi pour la zone où tu es et lui met un crâne. Tes monstres se choisissent dans PvE › Monstres à marquer.", def = false },
 })
 
 local function calm() return not (InCombatLockdown and InCombatLockdown()) end

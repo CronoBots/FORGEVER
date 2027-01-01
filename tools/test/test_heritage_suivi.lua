@@ -68,6 +68,15 @@ here = 1411
 check("tu changes de zone : on finit celle-là", ns.HerSteps(62382).steps[1].text == "Durotar", texts(62382))
 here = 1412; A[736][3] = true
 check("zone finie : la suivante", ns.HerSteps(62382).steps[1].text == "Durotar", texts(62382)); A[736][3] = false
+-- (01/01/2027, vérification) la flèche mène déjà au défi : une zone traversée ne la détourne pas
+do
+  local guided, was = ns.Goals.guided, here
+  here = 1412; ns.HerSteps(62382); here = 1411; ns.HerSteps(62382) -- (visée : Durotar)
+  ns.Goals.guided = function() return { kind = "her", id = 62382 } end
+  here = 1412; check("guidé : la zone traversée ne change pas le but", ns.HerSteps(62382).steps[1].text == "Durotar", texts(62382))
+  ns.Goals.guided = guided
+  check("… pas guidé : celle où tu es", ns.HerSteps(62382).steps[1].text == "Mulgore", texts(62382)); here = was
+end
 
 -- Donjons, raids
 local d = ns.HerSteps(62031)
@@ -94,6 +103,13 @@ check("classe : aucun personnage, à créer", texts(61994):find("^Crée un perso
 ns:MyChars()["Zelina Hurlesang"] = { class = "MAGE", level = 18 }
 check("classe : ton personnage et son niveau", texts(61994):find("^Joue Zelina, ton .* 18/25") ~= nil, texts(61994))
 check("ta classe : ton niveau", texts(61993) == "Niveau 60/60", texts(61993))
+do
+  local L0 = UnitLevel; UnitLevel = function() return 12 end
+  ns:MyChars()["Morgane Test"] = { class = "HUNTER", level = 58 }
+  check("un autre personnage de ta classe, plus haut : lui", texts(61993):find("58", 1, true) and texts(61993):find("Morgane", 1, true), texts(61993))
+  ns:MyChars()["Morgane Test"] = nil
+  check("… sinon toi", texts(61993) == "Niveau 12/60", texts(61993)); UnitLevel = L0
+end
 local PROFS = {}
 ns.MyProfessions = function() return PROFS end
 check("métier pas appris : le maître le plus proche, avec sa place", texts(62015):find("^Apprends le métier chez ") ~= nil and ns.HerSteps(62015).steps[1].at ~= nil, texts(62015))

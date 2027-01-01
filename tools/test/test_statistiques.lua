@@ -58,10 +58,27 @@ STAT[193] = nil
 check("choisie mais revenue à zéro : pas montrée, le choix reste", keys() == "107 98 hk" and ns.LifeStarred(193))
 STAT[193] = "1843"
 for _, k in ipairs({ 107, 98, "hk", 193 }) do ns.LifeStar(k) end
-check("toutes retirées : retour à celles de départ", ns.db.homeStars == nil and keys() == "107 98 hk 60", keys())
+check("toutes retirées : un choix aussi, l'accueil n'en montre aucune", keys() == "" and #ns.LifeChosen() == 0 and not ns.LifeStarred(107), keys())
+ns.LifeStar(193); STAT[193] = nil
+check("choisie mais à zéro : sur sa page, pas sur l'accueil", keys() == "" and #ns.LifeChosen() == 1 and ns.LifeChosen()[1].n == 0)
+STAT[193] = "1843"
+local me = ns.charKey; ns.charKey = "Autre Test-"
+check("un autre personnage : celles de départ, pas le choix du premier", keys() == "107 98 hk 60", keys())
+ns.charKey = me; ns.db.homeStars = nil
 ns:SetConfort("homeLife", false); ns:ShowHub("home"); RunTimers()
 check("réglage coupé : l'accueil ne les montre plus", not v.life[1]:IsShown())
 ns:SetConfort("homeLife", true)
+-- (01/01/2027, vérification) page ouverte : la réponse du jeu la redessine, elle ne redemande pas le temps de jeu en boucle
+do
+  local asked = 0
+  RequestTimePlayed = function() asked = asked + 1; C_Timer.After(0.1, function() FireEvent("TIME_PLAYED_MSG", 3600, 60) end) end
+  ns:ShowHub("stats"); for _ = 1, 12 do RunTimers() end
+  check("temps de jeu : une seule demande, page ouverte", asked == 1, asked)
+  local m = { played = 3600, playedAt = time() - 7 * 86400 }
+  check("… réponse reçue : le temps passé depuis compte", ns.PlayedNow({ played = 3600, playedAt = time() - 60 }, true) == 3660)
+  check("… autre personnage : jamais", ns.PlayedNow(m, false) == 3600)
+  ns._CharMore().played = nil; ns:ShowHub("home"); RunTimers()
+end
 
 -- 3) La page
 v.life[1]._scripts.OnClick(v.life[1]); ns:ShowHub("home"); RunTimers()

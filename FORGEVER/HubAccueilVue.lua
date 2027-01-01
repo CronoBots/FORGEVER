@@ -775,6 +775,7 @@ local function drawHero(v, w, H, stats)
   local h = v.hero
   -- Le bandeau du bas
   local life = ns:ConfortOn("homeLife") and ns.LifeShown() or {}
+  if ns:ConfortOn("homeLife") then ns._PlayedWant() end
   local facts = ns._HomeFacts(stats)
   local lh, fh = #life > 0 and 50 or 0, #facts > 0 and 32 or 0
   local zone = H - lh - fh - (lh + fh > 0 and 6 or 0)
@@ -826,7 +827,10 @@ local function drawHero(v, w, H, stats)
   end
   -- Les caractéristiques, à droite du personnage ; le familier garde sa place dessous
   local list = ns._CombatStats()
-  local room = math.floor(((pet and zone * 0.60 or zone - 20) - 58) / STAT_H)
+  -- (fenêtre basse : les lignes se serrent un peu plutôt que d'en perdre une)
+  local avail = (pet and zone * 0.60 or zone - 20) - 58
+  local step = math.min(STAT_H, math.max(33, math.floor(avail / math.max(1, #list))))
+  local room = math.floor(avail / step)
   for i = 1, math.max(#list, #h.stats) do
     local d = i <= room and list[i] or nil
     local b = h.stats[i]
@@ -850,7 +854,7 @@ local function drawHero(v, w, H, stats)
     if b then
       b:SetShown(d ~= nil); b.d = d or false
       if d then
-        b:ClearAllPoints(); b:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(58 + (i - 1) * STAT_H))
+        b:ClearAllPoints(); b:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(58 + (i - 1) * step)); b:SetHeight(step)
         local c = d.color or s.text
         b.value:SetText(d.value .. (d.tail and (" |cff" .. string.format("%02x%02x%02x", math.floor(t.label[1] * 255), math.floor(t.label[2] * 255), math.floor(t.label[3] * 255)) .. d.tail .. "|r") or ""))
         b.value:SetTextColor(rgb(c)); b.label:SetText(ns.Tr(d.label)); b.label:SetTextColor(rgb(t.label))

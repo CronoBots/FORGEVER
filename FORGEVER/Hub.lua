@@ -2590,7 +2590,7 @@ local function talentTags(why)
   local w = (why or ""):lower()
   local t = {}
   local function has(...) for _, k in ipairs({ ... }) do if w:find(k, 1, true) then return true end end end
-  t.pvp = has("jcj")
+  t.pvp = has("pvp", "jcj")
   t.cc = has("contrôle", "étourdi", "immobilis", "silence", "neutralise", "désoriente", "ralenti", "assommer", "cécité", "interrupt")
   t.surv = has("survie", "esquive", "parade", "armure", "moins de dégâts reçus", "vie maximale", "+10 % de vie", "endurance")
   t.tank = has("tank", "défense", "blocage", "avec un bouclier", "plus de menace", "beaucoup de menace", "l'aggro", "garder la menace") and not has("moins de menace") and not has("familier")
@@ -3713,12 +3713,12 @@ buildNav = function(f)
   HX.fillNav(f)
 end
 ns._BuildNav = function(f) buildNav(f or hub) end
--- Onglet cliqué : la dernière page ouverte dans ce sujet ; déjà ouvert, sa première page
+-- Onglet cliqué : la dernière page ouverte dans ce sujet ; déjà ouvert, sa première page. Ton prénom : toujours l'accueil
 function HX.openSubject(s)
   if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
   local pages, last = HX.pagesOf(s), HX.lastPage[s[1]]
   local here = hub.page ~= "settings" and HX.subjectOf(HX.curKey()) == s
-  if last and not here then for _, k in ipairs(pages) do if k == last or (k == HX.HOST[last] and ns.PageOn(last)) then ns:ShowHub(last) return end end end
+  if last and not here and s[1] ~= "home" then for _, k in ipairs(pages) do if k == last or (k == HX.HOST[last] and ns.PageOn(last)) then ns:ShowHub(last) return end end end
   for _, k in ipairs(pages) do if not HX.isMark(k) then ns:ShowHub(k) return end end
 end
 HX.lastPage = {} -- sujet → sa dernière page ouverte
@@ -3780,7 +3780,11 @@ function HX.fillNav(f)
           if (own or g.solo) and g.on then b.subOn = true end -- (solo : seule la vue ouverte s'allume, pas sa page)
           local key = k .. ":" .. g.key
           local c = bar.buttons[key]
-          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = function() bar.buttons[key].go() end }); c.child, c.part = false, true; bar.buttons[key] = c end
+          if not c then c = topButton(bar, { key, g.name, g.icon, "", click = function(self, btn)
+            if btn == "RightButton" and self.pinKey then HX.togglePin(self.pinKey) return end -- (page faite de ces lignes : l'épingler)
+            self.go()
+          end }); c.child, c.part = false, true; bar.buttons[key] = c end
+          c.pinKey = flat and g.key ~= "more" and k or false
           c.go, c.navName = g.click, g.name -- (le nom et le geste peuvent changer : « Les 7 autres métiers »)
           c.fullName = g.full or false -- (nom entier, montré au survol quand la ligne l'abrège ou le coupe)
           c.noteText = g.note or false
@@ -5922,7 +5926,7 @@ end
 function ns._HideViews()
   for _, c in ipairs(hub.cards) do c:Hide() end
   if ns._PvpHide then ns._PvpHide() end
-  for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView", "homeView" }) do
+  for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView" }) do
     if hub[k] then hub[k]:Hide() end
   end
   -- (image du donjon derrière « Tout le butin », HubPerso.lua)
@@ -6034,6 +6038,7 @@ function ns:ShowHub(page)
   ns._HideViews()
   -- (page réaffichée : le personnage 3D reste, le cacher le rechargerait)
   if hub.tmogView and hub.page ~= "transmog" then hub.tmogView:Hide() end
+  if hub.homeView and hub.page ~= "home" then hub.homeView:Hide() end
   -- Panneau de détail à sa place habituelle (la page Équipement le déplace)
   if hub.page ~= "gear" then HX.detailWide() end
   hub.detail:ClearAllPoints()
@@ -6104,6 +6109,7 @@ function ns:ShowHub(page)
     -- Page à moitié dessinée (des cadres blancs) : cachée, sinon elle couvre le message
     ns._HideViews()
     if hub.tmogView then hub.tmogView:Hide() end
+    if hub.homeView then hub.homeView:Hide() end
     hub.scroll:Show()
     showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
   end

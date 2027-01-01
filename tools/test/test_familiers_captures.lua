@@ -114,16 +114,57 @@ ns.PetCaptureToggle(5828); check("suivie", G.has("pet", 5828) and ns.PetFollows(
 G.remove("pet", 5828); check("retirée de l'écran : plus suivie", not ns.PetFollows()[5828])
 ns.PetCaptureToggle(5828); ns.PetCaptureToggle(5828); check("« Ne plus suivre » la retire de l'écran", not G.has("pet", 5828) and not ns.PetFollows()[5828])
 -- Une bête déjà eue peut être cherchée à nouveau
-ns.PetCaptureToggle(GAP); check("à nouveau : l'objectif repart", G.has("pet", GAP) and not ns.PetTamed(GAP)); ns.PetCaptureToggle(GAP)
+ns.PetCaptureToggle(GAP); check("à nouveau : l'objectif repart", G.has("pet", GAP) and ns.PetCapture(ns.PetBeast(GAP)).steps[2] ~= nil)
+ns.PetCaptureToggle(GAP); check("… et changer d'avis garde la capture notée", ns.PetTamed(GAP) ~= nil and ns.PetCapture(ns.PetBeast(GAP)).done)
 
 -- Coupé : la bête reste sur la carte, rien à l'écran
 ns:SetConfort("goalsPets", false); RunTimers()
 ns.PetCaptureToggle(5828)
 check("réglage coupé : suivie sur la carte, pas à l'écran", ns.PetFollows()[5828] and not G.has("pet", 5828))
 ns:SetConfort("goalsPets", true); RunTimers()
-check("les bêtes suivies avant : une seule fois à l'écran (déjà fait ici)", not G.has("pet", 5828))
-ns.db.petGoalsSeeded = nil; ns:SetConfort("goalsPets", false); ns:SetConfort("goalsPets", true); RunTimers()
-check("… et reprises la première fois", G.has("pet", 5828))
+check("rallumé : ses étapes reviennent à l'écran", G.has("pet", 5828))
+-- Affichage coupé : la capture est notée quand même
+ns:SetConfort("goalsPets", false); ns.PetCaptureToggle(5828); ns.PetCaptureToggle(5828); G.remove("pet", 5828); ns.PetFollow(5828, true)
+try(5828); CLOCK = CLOCK + 20; UNITS.pet = { family = "Félin", name = "x", level = 23 }; FireEvent("UNIT_PET", "player"); RunTimers()
+check("réglage coupé : capture notée quand même", ns.PetTamed(5828) ~= nil and not ns.PetFollows()[5828])
+UNITS.pet = nil; ns:SetConfort("goalsPets", true); RunTimers()
+-- Le nom de la famille dans chaque langue du jeu (noms du client)
+for w, fam in pairs({ Katze = "Cat", ["Кошка"] = "Cat", Gato = "Cat", Felino = "Cat", Windnatter = "Wind Serpent", ["Ave de Rapina"] = "Bird of Prey", ["Carroñero"] = "Carrion Bird", ["Bär"] = "Bear", Zancaalta = "Tallstrider" }) do
+  UNITS.pet = { family = w, name = "x", level = 40 }
+  local p = ns.PetStableList()[1]
+  check("famille « " .. w .. " »", p and p.out and p.family == fam, p and p.family)
+end
+UNITS.pet = { family = "Inconnue", name = "Truc", level = 40 }
+check("famille inconnue : le familier gêne quand même", steps(7434):find("-Laisse Truc", 1, true) and ns.PetInTheWay() == "Truc", steps(7434))
+UNITS.pet = nil
+-- Renvoyé : il compte encore, l'étape de l'écurie reste à faire
+ns.ConfortChar().petStable = { { name = "Hurlesang", level = 60, family = "Cat", active = true }, { name = "Prophétie", level = 60, family = "Wolf" } }
+check("renvoyé, encore actif : à laisser à l'écurie", steps(7434):find("-Laisse Hurlesang", 1, true) ~= nil, steps(7434))
+ns.ConfortChar().petStable[1].active = nil
+check("rangé : l'étape est faite", steps(7434):find("+Pars sans", 1, true) ~= nil, steps(7434))
+-- Avant le niveau 10
+UNITS.player.level = 6
+local low; for _, b in ipairs(ns.PetBeasts()) do if b.lo <= 5 and b.lo > 0 and not b.call then low = b break end end
+check("niveau 6 : il faut le niveau 10", ns.PetCapture(low).steps[1].need == 10 and ns.PetReady(low)[1]:find("10", 1, true)); UNITS.player.level = 60
+-- Chaque chasseur suit les siennes
+do
+  ns.PetCaptureToggle(7434); local me = ns.charKey
+  ns.charKey = "Autre Chasseur-"; check("un autre chasseur : pas ses bêtes à lui", not ns.PetFollows()[7434]); ns.PetFollow(7434, true); ns.PetFollow(7434, false)
+  ns.charKey = me; check("… et il n'arrête pas les miennes", ns.PetFollows()[7434] and G.has("pet", 7434))
+  ns.PetCaptureToggle(7434)
+end
+-- La liste d'objectifs est pleine : la page le dit, et propose de mettre les étapes à l'écran
+ns.PetFollow(7434, true); ns._PetShowCaptures(7434)
+check("sans objectif : une ligne pour mettre ses étapes à l'écran", row("capstep:show") and not hub.pageSub._text:find("aussi sous tes quêtes", 1, true), hub.pageSub._text)
+row("capstep:show").onClick(); check("… un clic suffit", G.has("pet", 7434) and not row("capstep:show") and hub.pageSub._text:find("aussi sous tes quêtes", 1, true))
+ns.PetCaptureToggle(7434)
+-- Une bête conseillée, ou choisie dans « Qui la porte », reste celle de la fiche
+do
+  local bad
+  for _, b in ipairs(ns.PetBeasts()) do ns._PetOpenFamily(b.fam, b.id); if ns._PetSheet.b.id ~= b.id then bad = (bad or "") .. " " .. b.en end end
+  check("ouvrir la famille sur une bête : sa fiche, pour toutes", bad == nil, bad and bad:sub(1, 200))
+end
+ns.PetFollow(5828, true); if not G.has("pet", 5828) then G.add("pet", 5828) end
 -- Pas chasseur : rien
 PLAYER.class = "WARRIOR"; check("autre classe : rien à l'écran", not G.visible({ kind = "pet", id = 5828 })); PLAYER.class = "HUNTER"
 if fails > 0 then error(fails .. " échec(s)") end
