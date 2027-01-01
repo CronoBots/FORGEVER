@@ -1,0 +1,59 @@
+-- La mémoire de tous les addons (RapportBug.lua, 01/01/2027 : « surveiller la mémoire que chaque addon utilise en jeu ») :
+-- mesurée à l'ouverture et sur le bouton seulement, jamais en combat ; les modules d'un même addon font une seule ligne.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok, why) if not ok then fails = fails + 1; print("ÉCHEC  " .. label .. (why ~= nil and (" · " .. tostring(why)) or "")) end end
+local function clean(x) return (tostring(x or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- { nom, titre, groupe, Ko, chargé }
+local L = { { "Petit", "|cff00ff00Petit|r |TInterface\\x:0|t", nil, 42.4, true }, { "FORGEVER", "|cffffd100FORGEVER|r", "FORGEVER", 18000, true },
+  { "FORGEVER_JcJ", "FORGEVER : PvP", "FORGEVER", 480, true }, { "Gros", "Gros", nil, 51200, true }, { "Eteint", "Eteint", nil, 900, false },
+  { "Morceau_A", "Morceau A", "Absent", 300, true }, { "Morceau_B", "", "Absent", 200, true }, { "Vide", "Vide", nil, 0, true } }
+local function of(x) for i, v in ipairs(L) do if i == x or v[1] == x then return v end end end
+C_AddOns.GetNumAddOns = function() return #L end
+C_AddOns.GetAddOnInfo = function(i) local v = of(i); if v then return v[1], v[2] end end
+C_AddOns.IsAddOnLoaded = function(n) local v = of(n); return v and v[5] or false end
+C_AddOns.GetAddOnMetadata = function(n, k) local v = of(n); return k == "Group" and v and v[3] or nil end
+local counted, COMBAT = 0, false
+UpdateAddOnMemoryUsage = function() counted = counted + 1 end
+GetAddOnMemoryUsage = function(n) local v = of(n); return v and v[4] or 0 end
+InCombatLockdown = function() return COMBAT end
+
+RunTimers(); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+check("jamais mesurée toute seule", counted == 0, counted)
+local row = ns.ConfortRow("help:memory")
+check("le bouton est dans l'aide des réglages", row ~= nil and row.kind == "action")
+row.run()
+local w = ns._MemoryWindow()
+check("ouverte, mesurée une fois", w and w:IsShown() and counted == 1, counted)
+local function names() local o = {}; for _, b in ipairs(w.rows) do if b:IsShown() then o[#o + 1] = clean(b.name:GetText()) .. "=" .. clean(b.size:GetText()) end end return table.concat(o, " | ") end
+check("du plus lourd au plus léger, modules réunis, couleurs et images retirées", names() == "Gros=50.0 Mo | FORGEVER  2 modules=18.0 Mo | Absent  2 modules=500 Ko | Petit=42 Ko", names())
+check("le total, sans les addons éteints ou vides", clean(w.total:GetText()) == "68.6 Mo en tout, pour 4 addons", w.total:GetText())
+check("première mesure : aucune hausse affichée", (w.rows[1].grew:GetText() or "") == "")
+-- Un addon qui grossit
+L[4][4] = 51200 + 3072; L[1][4] = 90; w.off = 0
+ns:ShowMemory()
+check("ce qu'il a pris depuis la première mesure", clean(w.rows[1].grew:GetText()) == "+3.0 Mo", w.rows[1].grew:GetText())
+check("48 Ko de plus : rien à dire", (w.rows[4].grew:GetText() or "") == "", w.rows[4].grew:GetText())
+L[4][4] = 40000; ns:ShowMemory()
+check("qui maigrit : pas de chiffre négatif", (w.rows[1].grew:GetText() or "") == "", w.rows[1].grew:GetText())
+-- En combat
+COMBAT = true; local n = counted; ns:ShowMemory()
+check("en combat : rien n'est mesuré, et c'est dit", counted == n and clean(w.total:GetText()):find("En combat", 1, true) ~= nil)
+check("la dernière liste reste", names():find("Gros", 1, true) ~= nil); COMBAT = false
+-- Beaucoup d'addons, et la molette
+for i = 1, 60 do L[#L + 1] = { "A" .. i, "Addon " .. i, nil, 100 + i, true } end
+ns:ShowMemory()
+check("douze lignes, le reste à la molette", #w.rows == 12 and clean(w.more:GetText()) == "1–12 / 64", w.more:GetText())
+for _ = 1, 40 do w:GetScript("OnMouseWheel")(w, -1) end
+check("jusqu'au dernier, pas au-delà", clean(w.more:GetText()) == "53–64 / 64" and clean(w.rows[12].name:GetText()) == "Petit", w.more:GetText())
+for _ = 1, 40 do w:GetScript("OnMouseWheel")(w, 1) end
+check("et retour en haut", w.off == 0)
+-- Un client qui ne répond pas
+local u = UpdateAddOnMemoryUsage; UpdateAddOnMemoryUsage = function() error("x") end
+check("le jeu refuse : pas d'erreur", pcall(ns.ShowMemory, ns) and clean(w.total:GetText()):find("ne donne pas", 1, true) ~= nil); UpdateAddOnMemoryUsage = u
+SlashCmdList.WFOPTIMIZER("memoire"); check("/wfo memoire", w:IsShown() and clean(w.total:GetText()):find("64 addons", 1, true) ~= nil, w.total:GetText())
+print(fails == 0 and "MÉMOIRE DES ADDONS : OK" or ("MÉMOIRE DES ADDONS : " .. fails .. " défaut(s)"))
+if fails > 0 then os.exit(1) end

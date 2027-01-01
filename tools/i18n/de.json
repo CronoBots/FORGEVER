@@ -8742,5 +8742,13 @@
 "Ta destination sur la carte des vols": "Dein Ziel auf der Flugkarte",
 "Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "Beim Flugmeister leuchtet der Zielpunkt, mit seinem Namen und dem, was du verfolgst.",
 "Pour aller à : ": "Auf dem Weg zu: ",
-"Le point où descendre brille sur la carte des vols.": "Der Zielpunkt leuchtet auf der Flugkarte."
+"Le point où descendre brille sur la carte des vols.": "Der Zielpunkt leuchtet auf der Flugkarte.",
+"Mémoire de tes addons": "Speicher deiner Addons",
+"Ce que pèse chacun de tes addons, du plus lourd au plus léger. Mesuré seulement quand tu l'ouvres.": "Was jedes deiner Addons braucht, das schwerste zuerst. Nur beim Öffnen gemessen.",
+"%d modules": "%d Module",
+"En combat, je ne mesure pas : le jeu pourrait se figer un instant.": "Im Kampf wird nicht gemessen: Das Spiel könnte kurz stocken.",
+"%s en tout, pour %d addons": "%s insgesamt, bei %d Addons",
+"Le jeu ne donne pas la mémoire des addons.": "Das Spiel gibt den Addon-Speicher nicht an.",
+"Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Ein schweres Addon bremst das Spiel nicht unbedingt. In Gelb, was es seit deiner ersten Messung dazugenommen hat: Wächst es ständig, solltest du es dir ansehen.",
+"Mesurer de nouveau": "Erneut messen"
 }

@@ -117,3 +117,139 @@ function ns:ShowBugReport()
   win.report:SetFocus(); win.report:HighlightText()
 end
 ns._BugReportWindow = function() return win end -- (tests)
+
+---------------------------------------------------------------------------
+-- La mémoire de tous tes addons (01/01/2027, « est-ce possible de surveiller la mémoire que chaque addon utilise ? ») : du plus
+-- lourd au plus léger, et ce que chacun a pris depuis la première mesure de la session. Le jeu ne la recompte que sur
+-- demande, pour tous les addons d'un coup, et ça peut le figer un instant : mesurée à l'ouverture et sur le bouton,
+-- jamais toute seule, jamais en combat.
+---------------------------------------------------------------------------
+local first = {} -- { [nom] = Ko à la première mesure }
+-- Le titre d'un addon sans ses couleurs ni ses images
+local function plain(t)
+  t = tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", "")
+  return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+local function got(fn, ...) if type(fn) ~= "function" then return nil end local ok, a, b = pcall(fn, ...); if ok then return a, b end end
+-- { { name, kb, grew, parts = { { name, kb }, … } }, … } du plus lourd au plus léger, total ; nil : le jeu ne le dit pas.
+-- Les morceaux d'un même addon (« Group » de leur fiche, comme dans la liste du jeu) font une seule ligne.
+function ns.AddonMemory()
+  local A = C_AddOns
+  if not (A and A.GetNumAddOns and UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return nil end
+  if not pcall(UpdateAddOnMemoryUsage) then return nil end
+  local by, out, total = {}, {}, 0
+  for i = 1, tonumber((got(A.GetNumAddOns))) or 0 do
+    local name, title = got(A.GetAddOnInfo, i)
+    local kb = ns.isStr(name) and got(A.IsAddOnLoaded, name) and got(GetAddOnMemoryUsage, name)
+    if ns.isNum(kb) and kb > 0 then
+      local group = got(A.GetAddOnMetadata, name, "Group")
+      group = ns.isStr(group) and group ~= "" and group or name
+      title = plain(title); if title == "" then title = name end
+      local g = by[group]
+      if not g then g = { key = group, name = group, kb = 0, grew = 0, parts = {} }; by[group] = g; out[#out + 1] = g end
+      if first[name] == nil then first[name] = kb end
+      g.kb, g.grew, total = g.kb + kb, g.grew + kb - first[name], total + kb
+      g.parts[#g.parts + 1] = { name = title, kb = kb }
+      if name == group then g.name = title end
+    end
+  end
+  local function heavy(a, b) if a.kb ~= b.kb then return a.kb > b.kb end return a.name < b.name end
+  for _, g in ipairs(out) do
+    table.sort(g.parts, heavy)
+    if #g.parts == 1 then g.name = g.parts[1].name end
+  end
+  table.sort(out, heavy)
+  return out, total
+end
+local function size(kb)
+  if kb >= 1000 then return string.format(ns.FrEn("%.1f Mo", "%.1f MB"), kb / 1024) end
+  return string.format(ns.FrEn("%d Ko", "%d KB"), math.max(1, math.floor(kb + 0.5)))
+end
+local MW, MROW, MSEE = 520, 28, 12
+local mem -- la fenêtre
+local function drawMemory()
+  local f, E = mem, ns.HubEnv
+  local list = f.list or {}
+  f.off = math.max(0, math.min(f.off, #list - MSEE))
+  local s, top = E.skin(), list[1] and list[1].kb or 1
+  for i, b in ipairs(f.rows) do
+    local g = list[i + f.off]
+    b.g = g or false
+    if g then
+      b.name:SetText(g.name .. (#g.parts > 1 and "  |cff8a8a8a" .. string.format(ns.FrEn("%d modules", "%d modules"), #g.parts) .. "|r" or ""))
+      b.size:SetText(size(g.kb))
+      -- (moins de 100 Ko de plus : rien à dire ; le jeu fait le ménage de temps en temps, le chiffre peut donc baisser)
+      b.grew:SetText(g.grew >= 100 and "+" .. size(g.grew) or ""); b.grew:SetTextColor(1, g.grew >= 2048 and 0.6 or 0.82, g.grew >= 2048 and 0.25 or 0.4)
+      b.bar:SetWidth(math.max(2, (MW - 28) * g.kb / math.max(top, 1))); b.bar:SetVertexColor(E.rgb(E.accent())); b.bar:SetAlpha(0.22)
+      b.name:SetTextColor(E.rgb(s.text)); b.size:SetTextColor(E.rgb(s.text))
+      b:Show()
+    else b:Hide() end
+  end
+  f.more:SetText(#list > MSEE and string.format("%d–%d / %d", f.off + 1, math.min(#list, f.off + MSEE), #list) or "")
+end
+local function measure()
+  local f = mem
+  if InCombatLockdown and InCombatLockdown() then
+    f.total:SetText(ns.FrEn("En combat, je ne mesure pas : le jeu pourrait se figer un instant.", "No measuring in combat: the game could freeze for a moment."))
+    return
+  end
+  local list, total = ns.AddonMemory()
+  f.list = list or {}
+  f.total:SetText(list and string.format(ns.FrEn("%s en tout, pour %d addons", "%s in all, for %d addons"), size(total), #list)
+    or ns.FrEn("Le jeu ne donne pas la mémoire des addons.", "The game does not give addon memory."))
+  drawMemory()
+end
+local function buildMemory()
+  local E = ns.HubEnv
+  local f = CreateFrame("Frame", "FORGEVERMemoire", UIParent)
+  f:SetSize(MW, 116 + MROW * MSEE + 44); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f.off, f.list, f.rows = 0, false, {}
+  E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
+  f.title = E.text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 14, -12); f.title:SetText(ns.FrEn("Mémoire de tes addons", "Your addons' memory"))
+  f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
+  f.total = E.text(f, "GameFontHighlight", 13, "medium"); f.total:SetPoint("TOPLEFT", 14, -38); f.total:SetWidth(MW - 28); f.total:SetJustifyH("LEFT")
+  f.hint = E.text(f, "GameFontHighlightSmall", 11); f.hint:SetPoint("TOPLEFT", 14, -60); f.hint:SetWidth(MW - 28); f.hint:SetJustifyH("LEFT")
+  f.hint:SetText(ns.FrEn("Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.",
+    "A heavy addon does not always slow the game down. In yellow, what it has taken since your first measure: if it keeps growing, that is the one to look at."))
+  for i = 1, MSEE do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(MW - 28, MROW - 2); b:SetPoint("TOPLEFT", 14, -104 - (i - 1) * MROW)
+    b.g = false
+    b.bar = b:CreateTexture(nil, "BORDER"); b.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); b.bar:SetPoint("LEFT"); b.bar:SetHeight(MROW - 4)
+    b.size = E.text(b, "GameFontHighlight", 12, "medium"); b.size:SetPoint("RIGHT", -8, 0); b.size:SetWidth(76); b.size:SetJustifyH("RIGHT")
+    b.grew = E.text(b, "GameFontHighlightSmall", 11); b.grew:SetPoint("RIGHT", b.size, "LEFT", -6, 0); b.grew:SetWidth(76); b.grew:SetJustifyH("RIGHT")
+    b.name = E.text(b, "GameFontHighlight", 12); b.name:SetPoint("LEFT", 8, 0); b.name:SetPoint("RIGHT", b.grew, "LEFT", -6, 0); b.name:SetJustifyH("LEFT")
+    if b.name.SetWordWrap then b.name:SetWordWrap(false) end
+    b:SetScript("OnEnter", function(self)
+      local g = self.g
+      if not (g and GameTooltip) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddDoubleLine(g.name, size(g.kb), 1, 0.82, 0, 1, 1, 1)
+      if #g.parts > 1 then for k, p in ipairs(g.parts) do if k <= 20 then GameTooltip:AddDoubleLine(p.name, size(p.kb), 0.8, 0.8, 0.8, 1, 1, 1) end end end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.rows[i] = b
+  end
+  f.again = E.makeButton(f, ns.FrEn("Mesurer de nouveau", "Measure again"), 170, 26, function() measure() end, "primary"); f.again:SetPoint("BOTTOMLEFT", 14, 12)
+  f.more = E.text(f, "GameFontHighlightSmall", 11); f.more:SetPoint("BOTTOMRIGHT", -14, 18)
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 3; drawMemory() end)
+  f:Hide()
+  if UISpecialFrames then table.insert(UISpecialFrames, "FORGEVERMemoire") end
+  return f
+end
+function ns:ShowMemory()
+  local E = ns.HubEnv
+  if not (E and E.makeButton) then return end
+  mem = mem or buildMemory()
+  local s = E.skin()
+  mem.box:SetColors(s.panel, s.border)
+  mem.title:SetTextColor(E.rgb(E.accent())); mem.total:SetTextColor(E.rgb(s.text)); mem.hint:SetTextColor(E.rgb(s.muted)); mem.more:SetTextColor(E.rgb(s.muted))
+  for _, b in ipairs({ mem.close, mem.again }) do b:Restyle() end
+  mem.off = 0
+  mem:Show(); drawMemory(); measure()
+end
+ns._MemoryWindow = function() return mem end -- (tests)

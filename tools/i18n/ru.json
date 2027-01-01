@@ -8380,5 +8380,13 @@
 "Ta destination sur la carte des vols": "Ваша цель на карте полётов",
 "Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis.": "У распорядителя полётов нужная точка светится, с названием и тем, что вы отслеживаете.",
 "Pour aller à : ": "По пути к: ",
-"Le point où descendre brille sur la carte des vols.": "Нужная точка светится на карте полётов."
+"Le point où descendre brille sur la carte des vols.": "Нужная точка светится на карте полётов.",
+"Mémoire de tes addons": "Память ваших аддонов",
+"Ce que pèse chacun de tes addons, du plus lourd au plus léger. Mesuré seulement quand tu l'ouvres.": "Сколько занимает каждый аддон, от тяжёлых к лёгким. Измеряется только при открытии.",
+"%d modules": "модулей: %d",
+"En combat, je ne mesure pas : le jeu pourrait se figer un instant.": "В бою не измеряется: игра могла бы на миг замереть.",
+"%s en tout, pour %d addons": "Всего %s, аддонов: %d",
+"Le jeu ne donne pas la mémoire des addons.": "Игра не сообщает память аддонов.",
+"Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Тяжёлый аддон не всегда замедляет игру. Жёлтым — сколько он прибавил с первого измерения: если он растёт без остановки, обратите внимание на него.",
+"Mesurer de nouveau": "Измерить снова"
 }
