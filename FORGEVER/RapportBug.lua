@@ -131,11 +131,17 @@ local function plain(t)
   return (t:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 local function got(fn, ...) if type(fn) ~= "function" then return nil end local ok, a, b = pcall(fn, ...); if ok then return a, b end end
+-- Le jeu compte aussi ce que les addons ont jeté et qu'il n'a pas encore effacé (02/01/2027 : 129 Mo affichés pour
+-- FORGEVER, qui en garde une quarantaine) : ces restes sont effacés d'abord, sinon les chiffres ne veulent rien dire.
 -- { { name, kb, grew, parts = { { name, kb }, … } }, … } du plus lourd au plus léger, total ; nil : le jeu ne le dit pas.
 -- Les morceaux d'un même addon (« Group » de leur fiche, comme dans la liste du jeu) font une seule ligne.
 function ns.AddonMemory()
   local A = C_AddOns
   if not (A and A.GetNumAddOns and UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return nil end
+  local okB, before = pcall(collectgarbage, "count")
+  pcall(collectgarbage, "collect")
+  local okA, after = pcall(collectgarbage, "count")
+  local freed = okB and okA and ns.isNum(before) and ns.isNum(after) and math.max(0, before - after) or 0
   if not pcall(UpdateAddOnMemoryUsage) then return nil end
   local by, out, total = {}, {}, 0
   for i = 1, tonumber((got(A.GetNumAddOns))) or 0 do
@@ -159,7 +165,7 @@ function ns.AddonMemory()
     if #g.parts == 1 then g.name = g.parts[1].name end
   end
   table.sort(out, heavy)
-  return out, total
+  return out, total, freed
 end
 local function size(kb)
   if kb >= 1000 then return string.format(ns.FrEn("%.1f Mo", "%.1f MB"), kb / 1024) end
@@ -193,9 +199,9 @@ local function measure()
     f.total:SetText(ns.FrEn("En combat, je ne mesure pas : le jeu pourrait se figer un instant.", "No measuring in combat: the game could freeze for a moment."))
     return
   end
-  local list, total = ns.AddonMemory()
+  local list, total, freed = ns.AddonMemory()
   f.list = list or {}
-  f.total:SetText(list and string.format(ns.FrEn("%s en tout, pour %d addons", "%s in all, for %d addons"), size(total), #list)
+  f.total:SetText(list and string.format(ns.FrEn("%s en tout, pour %d addons", "%s in all, for %d addons"), size(total), #list) .. (freed >= 1000 and "|cff8a8a8a" .. string.format(ns.FrEn(" · %s de restes effacés", " · %s of leftovers cleared"), size(freed)) .. "|r" or "")
     or ns.FrEn("Le jeu ne donne pas la mémoire des addons.", "The game does not give addon memory."))
   drawMemory()
 end
@@ -211,8 +217,8 @@ local function buildMemory()
   f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
   f.total = E.text(f, "GameFontHighlight", 13, "medium"); f.total:SetPoint("TOPLEFT", 14, -38); f.total:SetWidth(MW - 28); f.total:SetJustifyH("LEFT")
   f.hint = E.text(f, "GameFontHighlightSmall", 11); f.hint:SetPoint("TOPLEFT", 14, -60); f.hint:SetWidth(MW - 28); f.hint:SetJustifyH("LEFT")
-  f.hint:SetText(ns.FrEn("Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.",
-    "A heavy addon does not always slow the game down. In yellow, what it has taken since your first measure: if it keeps growing, that is the one to look at."))
+  f.hint:SetText(ns.FrEn("Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.",
+    "What each addon really keeps, once leftovers are cleared. In yellow, what it has taken since your first measure: if it keeps growing, that is the one to look at."))
   for i = 1, MSEE do
     local b = CreateFrame("Button", nil, f)
     b:SetSize(MW - 28, MROW - 2); b:SetPoint("TOPLEFT", 14, -104 - (i - 1) * MROW)

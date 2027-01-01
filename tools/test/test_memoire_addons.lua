@@ -18,6 +18,8 @@ C_AddOns.IsAddOnLoaded = function(n) local v = of(n); return v and v[5] or false
 C_AddOns.GetAddOnMetadata = function(n, k) local v = of(n); return k == "Group" and v and v[3] or nil end
 local counted, COMBAT = 0, false
 UpdateAddOnMemoryUsage = function() counted = counted + 1 end
+local COUNT, cleaned = 90000, 0 -- (mémoire du jeu, en Ko : 500 Ko de restes, puis 20 Mo)
+collectgarbage = function(what) if what == "collect" then cleaned = cleaned + 1; COUNT = 89500 return 0 end return COUNT end
 GetAddOnMemoryUsage = function(n) local v = of(n); return v and v[4] or 0 end
 InCombatLockdown = function() return COMBAT end
 
@@ -31,6 +33,7 @@ check("ouverte, mesurée une fois", w and w:IsShown() and counted == 1, counted)
 local function names() local o = {}; for _, b in ipairs(w.rows) do if b:IsShown() then o[#o + 1] = clean(b.name:GetText()) .. "=" .. clean(b.size:GetText()) end end return table.concat(o, " | ") end
 check("du plus lourd au plus léger, modules réunis, couleurs et images retirées", names() == "Gros=50.0 Mo | FORGEVER  2 modules=18.0 Mo | Absent  2 modules=500 Ko | Petit=42 Ko", names())
 check("le total, sans les addons éteints ou vides", clean(w.total:GetText()) == "68.6 Mo en tout, pour 4 addons", w.total:GetText())
+check("les restes sont effacés avant de mesurer", cleaned == 1, cleaned)
 check("première mesure : aucune hausse affichée", (w.rows[1].grew:GetText() or "") == "")
 -- Un addon qui grossit
 L[4][4] = 51200 + 3072; L[1][4] = 90; w.off = 0
@@ -39,9 +42,12 @@ check("ce qu'il a pris depuis la première mesure", clean(w.rows[1].grew:GetText
 check("48 Ko de plus : rien à dire", (w.rows[4].grew:GetText() or "") == "", w.rows[4].grew:GetText())
 L[4][4] = 40000; ns:ShowMemory()
 check("qui maigrit : pas de chiffre négatif", (w.rows[1].grew:GetText() or "") == "", w.rows[1].grew:GetText())
+COUNT = 89500 + 20480; ns:ShowMemory()
+check("beaucoup de restes : dit à côté du total", clean(w.total:GetText()):find(" · 20.0 Mo de restes effacés", 1, true) ~= nil, w.total:GetText())
 -- En combat
+local cleanedBefore = cleaned
 COMBAT = true; local n = counted; ns:ShowMemory()
-check("en combat : rien n'est mesuré, et c'est dit", counted == n and clean(w.total:GetText()):find("En combat", 1, true) ~= nil)
+check("en combat : rien n'est mesuré, et c'est dit", counted == n and cleaned == cleanedBefore and clean(w.total:GetText()):find("En combat", 1, true) ~= nil)
 check("la dernière liste reste", names():find("Gros", 1, true) ~= nil); COMBAT = false
 -- Beaucoup d'addons, et la molette
 for i = 1, 60 do L[#L + 1] = { "A" .. i, "Addon " .. i, nil, 100 + i, true } end

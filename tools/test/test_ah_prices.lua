@@ -191,8 +191,10 @@ do
   d.hist = {}
   ns:ScanAH(); image()
   check("lecture finie, historique pas encore écrit d'un bloc", not ns:IsScanning() and known() == 0)
-  image(); check("image suivante : un paquet", known() == 500, known())
+  local fine = 0; debugprofilestop = function() fine = fine + 1 return fine end -- (horloge fine du jeu : 2,5 ms par image)
+  image(); check("image suivante : une petite tranche", known() > 0 and known() < 500, known())
   FireEvent("PLAYER_LOGOUT"); check("déconnexion : l'historique est terminé", known() == 1700, known())
+  debugprofilestop = nil
   for _ = 1, 8 do image() end
   check("la liste des offres n'est plus tenue en mémoire", frame ~= nil and frame._scripts.OnEvent == nil)
   ns:ScanAH(); for _ = 1, 12 do image() end

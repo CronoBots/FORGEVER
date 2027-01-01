@@ -123,18 +123,32 @@ function ns.AHReady()
   return not (ok and v == false)
 end
 
--- « progress » : le scan avance, seul le texte suit ; la page (comparaisons, tris) est refaite toutes les 5 s au plus
-local PAGE_EVERY, lastPage = 5, 0
+-- Un long travail, un peu à chaque image (02/01/2027, « quand il scanne l'HV, gros pics de lag ») : work() en fait une
+-- petite tranche et rend vrai quand tout est fini. On s'arrête au bout de SLICE millisecondes, quelle que soit la
+-- puissance de l'ordinateur ; avant, les paquets étaient fixes, et un petit ordinateur en souffrait.
+local SLICE = 2.5
+function ns._Smooth(work, done)
+  local function step()
+    local ms = debugprofilestop
+    local t = ms and ms()
+    repeat
+      local ok, over = pcall(work)
+      if not ok or over then if done then done() end return end
+    until t and ms() - t > SLICE
+    C_Timer.After(0, step)
+  end
+  C_Timer.After(0, step)
+end
+
+-- « progress » : le scan avance, seul le texte suit (la page, ses comparaisons et ses tris sont refaits à la fin)
 local function setStatus(text, progress)
   ns.ahStatus = text
-  local now = GetTime()
-  if progress and now - lastPage < PAGE_EVERY then
+  if progress then
     local h = WFOHubFrame
     -- (vue « Vendre » : son sous-titre dit autre chose, il attend la page)
     if h and h:IsShown() and h.page == "ah" and not h.ahVendor and h.pageSub then h.pageSub:SetText(text) end
     return
   end
-  lastPage = now
   if ns.RefreshHub then ns:RefreshHub("ah") end
 end
 
@@ -373,35 +387,48 @@ ns._AHMergeVariants = function(data, id, new)
   mergeVariants(data, id, new)
 end
 
--- Prix lus un par un et variantes : oubliés au bout de 14 jours
-local function prune(data)
+-- Prix lus un par un et variantes : oubliés au bout de 14 jours. Rend une fonction à rappeler jusqu'à ce qu'elle dise vrai
+-- (les objets sont notés d'abord : ces listes peuvent changer entre deux images)
+local function pruneWork(data)
   local old = time() - KEEP
   local rp, rt = ns.AHReagents(data)
-  for id in pairs(rp) do if (rt[id] or 0) < old then rp[id], rt[id] = nil, nil end end
-  for id in pairs(rt) do if rp[id] == nil then rt[id] = nil end end
-  for id, r in pairs(data.depth or {}) do if (tonumber(tostring(r):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end
-  for id, v in pairs(data.variants or {}) do
-    for h in v:gmatch("@(%d+)") do if tonumber(h) * 3600 < old then mergeVariants(data, id, nil, old) break end end
+  local function keys(t) local l = {}; for id in pairs(t or {}) do l[#l + 1] = id end return l end
+  local jobs = {
+    { keys(rt), function(id) if rp[id] == nil or (rt[id] or 0) < old then rp[id], rt[id] = nil, nil end end },
+    { keys(rp), function(id) if (rt[id] or 0) < old then rp[id], rt[id] = nil, nil end end },
+    { keys(data.depth), function(id) if (tonumber(tostring(data.depth[id]):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end },
+    { keys(data.variants), function(id)
+      for h in tostring(data.variants[id] or ""):gmatch("@(%d+)") do if tonumber(h) * 3600 < old then mergeVariants(data, id, nil, old) break end end
+    end },
+  }
+  local j, i = 1, 0
+  return function()
+    for _ = 1, 25 do
+      local job = jobs[j]
+      if not job then return true end
+      i = i + 1
+      if job[1][i] == nil then j, i = j + 1, 0 else job[2](job[1][i]) end
+    end
   end
 end
 
 -- Rangement après une lecture complète : historique, oubli des vieux prix, envoi à la guilde, un peu par image.
 -- Déconnexion avant la fin : l'historique est terminé d'un coup (la sauvegarde s'écrit juste après).
-local tidying, HIST_STEP = nil, 500
+local tidying, HIST_STEP = nil, 20
 local function tidy(data, share, low, only)
   local work = historyWork(data, low, only)
   tidying = work
-  local function step()
-    if tidying ~= work then return end
-    local ok, over = pcall(work, HIST_STEP)
-    if ok and not over then C_Timer.After(0, step) return end
+  local gone = false -- (une autre lecture a pris la suite)
+  ns._Smooth(function()
+    if tidying ~= work then gone = true return true end
+    return work(HIST_STEP)
+  end, function()
+    if gone then return end
     tidying = nil
-    C_Timer.After(0, function()
-      pcall(prune, data)
+    ns._Smooth(pruneWork(data), function()
       if share and ns.ShareAHPrices then C_Timer.After(0, function() pcall(ns.ShareAHPrices, ns) end) end
     end)
-  end
-  C_Timer.After(0, step)
+  end)
 end
 do
   local out = CreateFrame("Frame")
@@ -464,16 +491,9 @@ local function finish(data, count, rows, low, complete, cut)
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
   -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
   if ns.RefreshHub then ns:RefreshHub("ah") end
-  if count > 0 and rows and #rows > 0 then
-    -- (lecture interrompue : les bonnes affaires d'une partie de l'hôtel des ventes ne remplacent pas une liste plus longue)
-    local old = data.deals
-    ns:AHFindDeals(rows, data, cut)
-    local new = data.deals
-    if not complete and type(old) == "table" and type(old.list) == "table" and (type(new) ~= "table" or type(new.list) ~= "table" or #old.list > #new.list) then
-      data.deals = old
-    end
-  end
-  if count > 0 then ns:AHOwnCheck(rows, data) end
+  -- (lecture interrompue : les bonnes affaires d'une partie de l'hôtel des ventes ne remplacent pas une liste plus longue)
+  if count > 0 and rows and rows.n > 0 then ns:AHFindDeals(rows, data, cut, not complete) end
+  if count > 0 then ns:AHOwnCheck(rows and rows.mine, data) end
 end
 
 -- Tes propres enchères ne comptent pas dans « le prix le plus bas » : la liste du jeu ne dit que « une des tiennes est
@@ -511,13 +531,26 @@ local function dealLimit(kind, value, cut)
   if kind == "vendor" then return value - 1 elseif kind == "dis" then return value * (1 - (cut or ns.AHCutRate())) * 0.9 end
   return value * DEAL_PCT
 end
--- Une ligne : l'affaire trouvée, faux s'il n'y en a pas, nil si le jeu n'a pas encore chargé l'objet
-local function dealOf(r, enchanter, data, cut)
-  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local ok, name, _, quality, _, _, _, _, _, _, _, sell = pcall(GetInfo, r.id)
-  if not (ok and name) then
-    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, r.id) end
-    return nil
+-- Toutes les lignes d'une lecture, en colonnes (02/01/2027) : une petite table par ligne faisait 50 000 tables, plus de
+-- 15 Mo que le jeu devait ensuite nettoyer, d'où une part des saccades. mine : lignes où une de tes enchères est dedans.
+local function newRows() return { n = 0, id = {}, lvl = {}, suf = {}, p = {}, q = {}, own = {}, mine = {} } end
+local function putRow(rows, id, lvl, suf, p, q, own)
+  local i = rows.n + 1
+  rows.n = i
+  rows.id[i], rows.lvl[i], rows.suf[i], rows.p[i], rows.q[i] = id, lvl, suf, p, q
+  if own then rows.own[i] = true; rows.mine[#rows.mine + 1] = { id = id, lvl = lvl, suf = suf, own = true } end
+  return i
+end
+-- Une ligne : l'affaire trouvée, faux s'il n'y en a pas, nil si le jeu n'a pas encore chargé l'objet.
+-- know : ce que le jeu a déjà dit de chaque objet pendant cette recherche (ses variantes ont la même fiche)
+local function dealOf(r, enchanter, data, cut, know)
+  local quality, sell = know.q[r.id], know.sell[r.id]
+  if quality == nil then
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, name, _, qual, _, _, _, _, _, _, _, price = pcall(GetInfo, r.id)
+    if not (ok and name) then return nil end
+    quality, sell = qual or false, price or false
+    know.q[r.id], know.sell[r.id] = quality, sell
   end
   local function deal(kind, value, gain) return { kind = kind, id = r.id, lvl = r.lvl, suf = r.suf, p = r.p, n = r.n, v = math.floor(value + 0.5), g = math.floor(gain + 0.5) } end
   if ns.isNum(sell) and sell - r.p >= ns.AH_DEAL_MIN then return deal("vendor", sell, sell - r.p) end
@@ -525,7 +558,11 @@ local function dealOf(r, enchanter, data, cut)
   if r.own then return false end
   local best
   if enchanter and ns.isNum(quality) and quality >= 2 and quality <= 4 and ns.DisenchantOf then
-    local value, missing = ns:DisenchantOf(r.id)
+    local value, missing = know.dis[r.id], know.miss[r.id]
+    if value == nil then
+      value, missing = ns:DisenchantOf(r.id)
+      know.dis[r.id], know.miss[r.id] = value or false, missing
+    end
     if value and not missing and r.p <= dealLimit("dis", value, cut) then
       local gain = value * (1 - cut) - r.p
       if gain >= ns.AH_DEAL_MIN then best = deal("dis", value, gain) end
@@ -542,43 +579,101 @@ local function dealOf(r, enchanter, data, cut)
 end
 local dealRun, dealing = 0, false
 function ns:AHFindingDeals() return dealing end
--- Par petits paquets, pour ne pas figer le jeu ; les objets que le jeu n'a pas encore en mémoire sont repris ensuite
--- data, cut : les prix et la commission de l'hôtel des ventes qui a été lu (sa fenêtre peut se fermer avant la fin)
-function ns:AHFindDeals(rows, data, cut)
+-- Un peu à chaque image, pour ne pas figer le jeu. Les objets que le jeu n'a pas encore en mémoire lui sont demandés une
+-- seule fois chacun, peu à la fois : avant, une demande par ligne, jusqu'à 50 000 d'un coup, et le jeu prévient tous les
+-- addons à chaque réponse. Les affaires déjà sûres s'affichent tout de suite, la liste se complète ensuite.
+-- rows : voir newRows ; data, cut : les prix et la commission de l'hôtel des ventes qui a été lu (sa fenêtre peut se
+-- fermer avant la fin) ; partial : lecture interrompue, une liste plus longue déjà connue reste
+local ASK, ASK_GAP, ASK_PASSES = 15, 0.05, 6
+ns._ahLoading = {} -- objets demandés pour cette recherche (Main.lua : leur arrivée ne redessine pas la page un par un)
+function ns:AHFindDeals(rows, data, cut, partial)
   data, cut = data or self:AHData(), cut or ns.AHCutRate()
   dealRun = dealRun + 1
   local run, found, pass = dealRun, {}, 0
   local okR, ranks = pcall(self.MyProfessionRanks or function() return {} end, self)
   local enchanter = okR and ranks[333] ~= nil
+  local know = { q = {}, sell = {}, dis = {}, miss = {} }
+  local before, shown = data.deals, nil
   dealing = true
-  local step
-  local function done()
+  wipe(ns._ahLoading)
+  local function publish()
     dealing = false
+    -- (une affaire déjà montrée puis achetée ou retirée ne revient pas)
+    local gone = {}
+    if shown then
+      for d in pairs(shown) do gone[d] = true end
+      for _, d in ipairs(data.deals and data.deals.list or {}) do gone[d] = nil end
+    end
     table.sort(found, function(a, b)
       if a.kind ~= b.kind then return DEAL_ORDER[a.kind] < DEAL_ORDER[b.kind] end
       if a.g ~= b.g then return a.g > b.g end
-      return a.id < b.id
+      if a.id ~= b.id then return a.id < b.id end
+      if a.suf ~= b.suf then return a.suf < b.suf end
+      return a.lvl < b.lvl
     end)
     local list, n = {}, { vendor = 0, dis = 0, market = 0 }
     for _, d in ipairs(found) do
       n[d.kind] = n[d.kind] + 1
-      if n[d.kind] <= DEAL_MAX then list[#list + 1] = d end
+      if n[d.kind] <= DEAL_MAX and not gone[d] then list[#list + 1] = d end
     end
-    data.deals = { t = time(), list = list }
+    if not (partial and type(before) == "table" and type(before.list) == "table" and #before.list > #list) then
+      data.deals = { t = time(), list = list }
+      shown = shown or {}
+      for _, d in ipairs(list) do shown[d] = true end
+    end
     if ns._AHSeen then ns._AHSeen("deals") end
   end
-  step = function(list, i, left)
-    if run ~= dealRun then return end
-    local stop = math.min(i + 199, #list)
-    for j = i, stop do
-      local ok, d = pcall(dealOf, list[j], enchanter, data, cut)
-      if ok and d == nil then left[#left + 1] = list[j] elseif ok and d then found[#found + 1] = d end
+  local function done()
+    publish()
+    if next(ns._ahLoading) then
+      wipe(ns._ahLoading)
+      if ns.RefreshHubItems then pcall(ns.RefreshHubItems, ns) end
     end
-    if stop < #list then C_Timer.After(0.02, function() step(list, stop + 1, left) end) return end
-    pass = pass + 1
-    if #left > 0 and pass < 6 then C_Timer.After(1, function() step(left, 1, {}) end) else done() end
   end
-  step(rows, 1, {})
+  local walk
+  -- Objets manquants : ASK à la fois, puis une seconde pour les dernières réponses
+  local function load(need, left)
+    local at = 0
+    local function some()
+      if run ~= dealRun then return end
+      for _ = 1, ASK do
+        at = at + 1
+        local id = need[at]
+        if not id then C_Timer.After(1, function() walk(left) end) return end
+        ns._ahLoading[id] = true
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+      end
+      C_Timer.After(ASK_GAP, some)
+    end
+    some()
+  end
+  local r = {}
+  walk = function(list)
+    local i, last, left, need, seen = 0, list and #list or rows.n, {}, {}, {}
+    ns._Smooth(function()
+      if run ~= dealRun then return true end
+      for _ = 1, 20 do
+        i = i + 1
+        if i > last then return true end
+        local k = list and list[i] or i
+        local id = rows.id[k]
+        if seen[id] then left[#left + 1] = k -- (pas encore chargé : ses autres variantes attendent aussi)
+        else
+          r.id, r.lvl, r.suf, r.p, r.n, r.own = id, rows.lvl[k], rows.suf[k], rows.p[k], rows.q[k], rows.own[k]
+          local ok, d = pcall(dealOf, r, enchanter, data, cut, know)
+          if ok and d == nil then seen[id] = true; need[#need + 1] = id; left[#left + 1] = k
+          elseif ok and d then found[#found + 1] = d end
+        end
+      end
+    end, function()
+      if run ~= dealRun then return end
+      pass = pass + 1
+      if #need == 0 or pass >= ASK_PASSES then done() return end
+      if pass == 1 then publish() end
+      load(need, left)
+    end)
+  end
+  walk()
 end
 function ns:AHDeals()
   local d = self:AHData().deals
@@ -784,32 +879,40 @@ local function scan()
   for id, p in pairs(data.prices) do prev[id] = p end
   data._prev = prev
   wipe(data.prices)
-  local count, rows, low = 0, {}, {}
+  local count, rows, low = 0, newRows(), {}
   local cut = ns.AHCutRate() -- (la fenêtre fermée, l'hôtel des ventes neutre ne se reconnaît plus)
-  local function add(results)
-    for _, r in ipairs(results) do
-      local id = r.itemKey and r.itemKey.itemID
-      if id and r.minPrice and r.minPrice > 0 then
-        rows[#rows + 1] = { id = id, lvl = r.itemKey.itemLevel or 0, suf = r.itemKey.itemSuffix or 0, p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem or false }
-        -- Suffixe aléatoire (« … du singe ») : prix et stats propres à chaque variante, jamais rangés sous l'objet de base
-        if (r.itemKey.itemSuffix or 0) == 0 then
-          local p = data.prices[id]
-          if not p or r.minPrice < p.p then
-            -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
-            -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
-            data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
-            if ns.BagPricesSoon then ns.BagPricesSoon() end
-          end
-        else lowVariant(low, id, r.itemKey.itemSuffix, r.minPrice) end
-        count = count + 1
+  local queue, at = nil, 0 -- lot reçu, rangé un peu à chaque image (le jeu range le sien dans l'image où il arrive)
+  local function addOne(r)
+    local k = r.itemKey
+    local id = k and k.itemID
+    if not (id and r.minPrice and r.minPrice > 0) then return end
+    local suf = k.itemSuffix or 0
+    putRow(rows, id, k.itemLevel or 0, suf, r.minPrice, r.totalQuantity or 1, r.containsOwnerItem)
+    -- Suffixe aléatoire (« … du singe ») : prix et stats propres à chaque variante, jamais rangés sous l'objet de base
+    if suf == 0 then
+      local p = data.prices[id]
+      if not p or r.minPrice < p.p then
+        -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
+        -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
+        data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
       end
-    end
+    else lowVariant(low, id, suf, r.minPrice) end
+    count = count + 1
   end
-  local function collect()
-    local ok, results = pcall(AH.GetBrowseResults)
-    if not ok or type(results) ~= "table" then return end
-    count, rows, low = 0, {}, {}; wipe(data.prices)
-    add(results)
+  -- Vrai quand le lot est rangé ; all : d'un coup (fenêtre fermée en pleine lecture)
+  local function drain(all)
+    local ms = not all and debugprofilestop
+    local t = ms and ms()
+    while queue do
+      for _ = 1, 20 do
+        at = at + 1
+        local r = queue[at]
+        if r == nil then queue = nil break end
+        addOne(r)
+      end
+      if t and ms() - t > SLICE then break end
+    end
+    return queue == nil
   end
   ahFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
   ahFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
@@ -820,20 +923,36 @@ local function scan()
     more = not ns.AHReady()
     if not more then idle = 0; pcall(AH.RequestMoreBrowseResults) end
   end
+  local full = false
+  local function ranged()
+    if full then finish(data, count, rows, low, true, cut) return end
+    setStatus(string.format("Lecture en cours… %d offres", count), true)
+    askMore()
+  end
   ahFrame:SetScript("OnEvent", function(_, event, added)
-    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count, rows, low, false, cut) return end
+    if event == "AUCTION_HOUSE_CLOSED" then drain(true); finish(data, count, rows, low, false, cut) return end
     -- Lot suivant : ses seules lignes ; nouvelle recherche (ou lot reçu sans sa liste) : tout est relu
-    if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table" then add(added) else collect() end
-    idle = 0
-    if AH.HasFullBrowseResults and not AH.HasFullBrowseResults() and AH.RequestMoreBrowseResults then
-      setStatus(string.format("Lecture en cours… %d offres", count), true)
-      askMore()
+    if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table" then
+      drain(true) -- (un lot pas encore rangé : d'abord lui)
+      queue, at = added, 0
     else
-      finish(data, count, rows, low, true, cut)
+      local okB, results = pcall(AH.GetBrowseResults)
+      if okB and type(results) == "table" then
+        count, rows, low = 0, newRows(), {}; wipe(data.prices)
+        queue, at = results, 0
+      end
     end
+    idle = 0
+    full = not (AH.HasFullBrowseResults and not AH.HasFullBrowseResults() and AH.RequestMoreBrowseResults)
+    if not debugprofilestop then drain(true); ranged() end
   end)
   -- Sécurité : fin du scan si le serveur ne répond plus
   ahFrame:SetScript("OnUpdate", function(_, elapsed)
+    if queue then
+      idle = 0
+      if drain() then ranged() end
+      return
+    end
     idle = idle + elapsed
     if idle > 15 then finish(data, count, rows, low, false, cut) return end
     if more then askMore() end
@@ -908,7 +1027,7 @@ local function readReplicate()
   local data, cut = ns:AHData(), ns.AHCutRate()
   local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   local Level = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
-  local gearOf, prices, rows, byKey, variants = {}, {}, {}, {}, {}
+  local gearOf, prices, rows, byKey, variants = {}, {}, newRows(), {}, {}
   local count, pass = 0, 0
   -- Pièce d'équipement (son lien compte) ? Connu sans que le jeu ait chargé l'objet.
   local function isGear(id)
@@ -942,12 +1061,9 @@ local function readReplicate()
     local p = math.floor(buyout / n + 0.5)
     local k = id .. ":" .. lvl .. ":" .. suf
     local r = byKey[k]
-    if not r then
-      r = { id = id, lvl = lvl, suf = suf, p = p, n = 0, own = false }
-      byKey[k], rows[#rows + 1] = r, r
-    end
-    r.n = r.n + n
-    if p < r.p then r.p = p end
+    if not r then r = putRow(rows, id, lvl, suf, p, 0, false); byKey[k] = r end
+    rows.q[r] = rows.q[r] + n
+    if p < rows.p[r] then rows.p[r] = p end
     if suf == 0 then
       local x = prices[id]
       if not x then prices[id] = { p = p, n = n } else x.n = x.n + n; if p < x.p then x.p = p end end
@@ -974,7 +1090,7 @@ local function readReplicate()
     if ns.BagPricesSoon then ns.BagPricesSoon() end
     ns:InvalidateCaches("bags")
     if ns.RefreshHub then ns:RefreshHub("ah") end
-    if #rows > 0 then ns:AHFindDeals(rows, data, cut) end
+    if rows.n > 0 then ns:AHFindDeals(rows, data, cut) end
     ns._AHSayRecipes()
   end
   local function run(list, from, waiting)
@@ -982,12 +1098,14 @@ local function readReplicate()
     if pass == 0 and not ns:IsAHOpen() then stop() return end
     local last = pass >= REP_TRIES
     local to = math.min(from + REP_STEP - 1, list and #list or total - 1)
+    local ms, t = debugprofilestop, debugprofilestop and debugprofilestop()
     for j = from, to do
       local i = list and list[j] or j
       local done = add(i, last)
       -- Le jeu ne répond plus : rien au premier passage ; ensuite, ce qui est déjà lu
       if done == nil then if pass == 0 then stop() else commit() end return end
       if not done then waiting[#waiting + 1] = i end
+      if t and j % 10 == 0 and ms() - t > SLICE then to = j break end
     end
     if pass == 0 then setStatus(string.format("Lecture en cours… %d offres", count), true) end
     if to < (list and #list or total - 1) then C_Timer.After(0, function() run(list, to + 1, waiting) end) return end

@@ -467,6 +467,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     end
     -- Objet inconnu du jeu (réponse « échec ») : rien à remplir, et pas de nouvelle demande en boucle
     if what == "iteminfo" and select(1, ...) == false then return end
+    -- (demandé par la recherche des bonnes affaires, des milliers à la suite : la page est remplie une fois à la fin)
+    if what == "iteminfo" and ns._ahLoading and ns._ahLoading[arg1] then return end
     -- Noms d'objets chargés : utiles seulement si une fenêtre qui les affiche est ouverte
     if what == "iteminfo" and not ((ns.IsMainShown and ns:IsMainShown()) or (ns.IsHubShown and ns:IsHubShown())
       or (ns.IsGuideShown and ns:IsGuideShown())) then return end

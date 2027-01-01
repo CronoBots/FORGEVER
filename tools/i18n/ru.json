@@ -8387,6 +8387,7 @@
 "En combat, je ne mesure pas : le jeu pourrait se figer un instant.": "В бою не измеряется: игра могла бы на миг замереть.",
 "%s en tout, pour %d addons": "Всего %s, аддонов: %d",
 "Le jeu ne donne pas la mémoire des addons.": "Игра не сообщает память аддонов.",
-"Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Тяжёлый аддон не всегда замедляет игру. Жёлтым — сколько он прибавил с первого измерения: если он растёт без остановки, обратите внимание на него.",
-"Mesurer de nouveau": "Измерить снова"
+"Mesurer de nouveau": "Измерить снова",
+"Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Сколько каждый аддон занимает на самом деле после очистки остатков. Жёлтым — сколько он прибавил с первого измерения: если он растёт без остановки, обратите внимание на него.",
+" · %s de restes effacés": " · очищено остатков: %s"
 }

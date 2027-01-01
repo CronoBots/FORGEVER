@@ -8707,6 +8707,7 @@
 "En combat, je ne mesure pas : le jeu pourrait se figer un instant.": "Em combate não se mede: o jogo poderia travar por um instante.",
 "%s en tout, pour %d addons": "%s no total, para %d addons",
 "Le jeu ne donne pas la mémoire des addons.": "O jogo não informa a memória dos addons.",
-"Un addon lourd ne ralentit pas forcément le jeu. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "Um addon pesado nem sempre deixa o jogo lento. Em amarelo, quanto cresceu desde a sua primeira medição: se não para de crescer, é ele que você deve olhar.",
-"Mesurer de nouveau": "Medir de novo"
+"Mesurer de nouveau": "Medir de novo",
+"Ce que chaque addon garde vraiment, une fois les restes effacés. En jaune, ce qu'il a pris depuis ta première mesure : s'il grossit sans arrêt, c'est lui qu'il faut regarder.": "O que cada addon realmente mantém, depois de apagar os restos. Em amarelo, quanto cresceu desde a sua primeira medição: se não para de crescer, é ele que você deve olhar.",
+" · %s de restes effacés": " · %s de restos apagados"
 }

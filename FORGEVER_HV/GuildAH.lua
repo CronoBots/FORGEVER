@@ -84,18 +84,66 @@ end
 ---------------------------------------------------------------------------
 -- Envoi
 ---------------------------------------------------------------------------
+-- Un long calcul coupé entre les images (02/01/2027, pics de lag après une lecture) : fn reçoit « pause », à appeler
+-- souvent ; elle rend la main au jeu dès que l'image a donné ses 2,5 ms. Les listes lues pendant ce temps sont notées
+-- d'abord (keysOf) : elles peuvent changer entre deux images.
+local function breathing(fn, failed)
+  local ms, t = debugprofilestop, 0
+  local co = coroutine.create(fn)
+  local function pause() if ms and ms() - t > 2.5 then coroutine.yield() end end
+  local function step()
+    t = ms and ms() or 0
+    local ok, err = coroutine.resume(co, pause)
+    if not ok then if failed then failed() end local h = geterrorhandler and geterrorhandler(); if h then pcall(h, err) end return end
+    if coroutine.status(co) ~= "dead" then C_Timer.After(0, step) end
+  end
+  step()
+end
+local function nothing() end
+local function keysOf(t) local l = {}; for id in pairs(t or {}) do l[#l + 1] = id end return l end
+-- Tri par fusion, le même résultat que table.sort quand l'ordre est complet, avec des pauses
+local function sortSlow(list, before, pause)
+  local n, size = #list, 32
+  for a = 1, n, size do
+    local part = {}
+    for i = a, math.min(a + size - 1, n) do part[#part + 1] = list[i] end
+    table.sort(part, before)
+    for i, x in ipairs(part) do list[a + i - 1] = x end
+    pause()
+  end
+  while size < n do
+    for a = 1, n, 2 * size do
+      local m, e = math.min(a + size, n + 1), math.min(a + 2 * size - 1, n)
+      local out, i, j = {}, a, m
+      while i < m or j <= e do
+        if j > e or (i < m and not before(list[j], list[i])) then out[#out + 1] = list[i]; i = i + 1
+        else out[#out + 1] = list[j]; j = j + 1 end
+        if #out % 50 == 0 then pause() end
+      end
+      for k, x in ipairs(out) do list[a + k - 1] = x end
+      pause()
+    end
+    size = size * 2
+  end
+end
+ns._AHSortSlow = sortSlow -- (tests)
+
 -- Prix lus soi-même : { objet, prix, heure }. « since » : seulement ceux lus après cette heure.
-local function ownPrices(d, since)
+local function ownPrices(d, since, pause)
+  pause = pause or nothing
   local out, t0 = {}, time()
   local gt = d.t or 0
   if gt > since and gt >= t0 - KEEP then
-    for id, p in pairs(d.prices or {}) do
+    for k, id in ipairs(keysOf(d.prices)) do
+      if k % 25 == 0 then pause() end
+      local p = d.prices[id]
       if ns.isNum(id) and type(p) == "table" and ns.isNum(p.p) and p.p >= 1 then out[id] = { id, p.p, gt, nil, ns.isNum(p.n) and p.n or nil } end
     end
   end
   local rp, rt = ns.AHReagents(d)
-  for id, p in pairs(rp) do
-    local t = rt[id] or 0
+  for k, id in ipairs(keysOf(rp)) do
+    if k % 25 == 0 then pause() end
+    local p, t = rp[id], rt[id] or 0
     if ns.isNum(id) and t > since and t >= t0 - KEEP and ns.isNum(p) and p >= 1 then
       local x = out[id]
       if not x or t > x[3] then out[id] = { id, p, t } end
@@ -110,13 +158,14 @@ local function entry(x, now)
   return s
 end
 ns._AHEntry = entry -- (tests)
-local function sendList(list, to, max, from)
+local function sendFirst(a, b)
+  if (a[4] or 0) ~= (b[4] or 0) then return (a[4] or 0) > (b[4] or 0) end
+  if a[3] ~= b[3] then return a[3] > b[3] end
+  return a[1] < b[1]
+end
+local function sendList(list, to, max, from, pause)
   -- Les prix que la guilde ne connaît pas, puis ceux qui ont le plus changé, puis les plus récents
-  table.sort(list, function(a, b)
-    if (a[4] or 0) ~= (b[4] or 0) then return (a[4] or 0) > (b[4] or 0) end
-    if a[3] ~= b[3] then return a[3] > b[3] end
-    return a[1] < b[1]
-  end)
+  if pause then sortSlow(list, sendFirst, pause) else table.sort(list, sendFirst) end
   -- Réponse à une arrivée : d'abord une annonce d'un seul message, pour que les autres membres n'y répondent pas
   -- aussi (les prix suivent en plusieurs morceaux, plus longs à arriver)
   from = from or 1
@@ -129,7 +178,7 @@ local function sendList(list, to, max, from)
   local last = math.min(#list, from + max - 1)
   for i = from, last do
     parts[#parts + 1] = entry(list[i], now)
-    if #parts >= BATCH then flush() end
+    if #parts >= BATCH then flush(); if pause then pause() end end
   end
   flush()
   return math.max(0, last - from + 1)
@@ -139,32 +188,44 @@ end
 local shareTimer, lastShare = false, -1e9
 local sent, restFrom = {}, nil -- objet → prix déjà envoyé { p, t } ; lecture en cours d'envoi : depuis quand
 local shareNow
-shareNow = function()
-  shareTimer, lastShare = false, GetTime()
+local sharingNow = false -- (un envoi se prépare, sur plusieurs images)
+local function share(pause)
   if not (sharing() and inGuild() and ns._guildSend) then return end
   local g, d = store()
   if not g then return end
   local since = math.min(restFrom or math.huge, d.ahSharedT or 0)
   local list, t0 = {}, time()
-  for id, x in pairs(ownPrices(d, since)) do
-    local e, s = g[id], sent[id]
+  local own = ownPrices(d, since, pause)
+  for k, id in ipairs(keysOf(own)) do
+    if k % 25 == 0 then pause() end
+    local x, e, s = own[id], g[id], sent[id]
     if s and (not e or s.t > (e.t or 0)) then e = s end
     local change = e and e.p and e.p > 0 and math.abs(x[2] - e.p) / e.p
     if not (s and s.t >= x[3]) and not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
   end
   -- Prix reçus d'un joueur croisé en groupe : relayés à la guilde une fois (les membres ne l'ont pas croisé)
-  for id, e in pairs(g) do
-    if e.fwd then
+  for k, id in ipairs(keysOf(g)) do
+    if k % 50 == 0 then pause() end
+    local e = g[id]
+    if e and e.fwd then
       e.fwd = nil
       local s = sent[id]
       if (e.t or 0) >= t0 - KEEP and not (s and s.t >= e.t) then list[#list + 1] = { id, e.p, e.t, 1e8, e.n } end
     end
   end
   if #list == 0 then restFrom, d.ahSharedT = nil, t0 return end
-  for i = 1, sendList(list, "", MAX_SEND) do sent[list[i][1]] = { p = list[i][2], t = list[i][3] } end
+  for i = 1, sendList(list, "", MAX_SEND, 1, pause) do sent[list[i][1]] = { p = list[i][2], t = list[i][3] } end
   restFrom = #list > MAX_SEND and since or nil
   if not restFrom then d.ahSharedT = t0 end -- (déconnexion avant la fin : la suite partira à la prochaine visite de l'hôtel des ventes)
   if restFrom then shareTimer = true; C_Timer.After(REST_GAP, shareNow) end
+end
+shareNow = function()
+  if sharingNow then C_Timer.After(5, shareNow) return end
+  shareTimer, lastShare, sharingNow = false, GetTime(), true
+  breathing(function(pause)
+    share(pause)
+    sharingNow = false
+  end, function() sharingNow = false end)
 end
 function ns:ShareAHPrices()
   if shareTimer or not (sharing() and inGuild() and ns._guildSend) then return end
