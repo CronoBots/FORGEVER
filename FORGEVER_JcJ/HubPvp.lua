@@ -351,6 +351,7 @@ PAGE_FUNCS.pvp = function()
   clearToolbar()
   if V then placeList(LIST_TOP)
   else
+    if ns._FollowButton then ns._FollowButton(1, "rank", ns.Goals and ns.Goals.nextRank and ns.Goals.nextRank(), true, "pvp", ns.FrEn("Suivre le prochain rang", "Track the next rank")) end
     view = view or build()
     view:Show()
     ns._CallToArms(view)

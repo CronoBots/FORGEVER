@@ -80,10 +80,10 @@ end
 
 -- Donjons, raids
 local d = ns.HerSteps(62031)
-check("donjons : ceux qui restent, du plus facile au plus dur, avec l'entrée", #d.steps == 2 and d.steps[1].text:find("^Termine Les Mortemines %(niv%. ") and d.steps[1].at.map == 1436 and d.steps[2].at ~= nil and d.count == "1/3", texts(62031))
+check("donjons : ceux qui restent, du plus facile au plus dur, avec l'entrée", #d.steps == 3 and d.steps[1].group and d.steps[1].need == 5 and d.steps[2].text:find("^Termine Les Mortemines %(niv%. ") and d.steps[2].at.map == 1436 and d.steps[3].at ~= nil and d.count == "1/3", texts(62031))
 check("critère « Ragefeu ou salle des Thanes » : selon ton camp", ns._HerInstance({ id = 19213 }) == 2437)
 PLAYER.faction = "Alliance"; check("… côté Alliance", ns._HerInstance({ id = 19213 }) == 16919); PLAYER.faction = "Horde"
-check("raid : l'entrée puis le boss", texts(684):find("^Va à .*raid à .*Vaincs Onyxia") ~= nil and ns.HerSteps(684).steps[1].at.map == 1445, texts(684))
+check("raid : du monde, l'entrée, puis le boss", texts(684):find("^Rejoins ou forme un raid.*Va à .*raid à .*Vaincs Onyxia") ~= nil and ns.HerSteps(684).steps[1].need == 40 and ns.HerSteps(684).steps[2].at.map == 1445, texts(684))
 check("raid commencé : les boss tombés ne sont plus demandés", texts(62035):find("Froidhurle", 1, true) ~= nil and not texts(62035):find("Améthrax", 1, true), texts(62035))
 
 -- Aventure, rang, réputation, saison

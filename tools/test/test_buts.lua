@@ -59,7 +59,7 @@ check("suivre une pièce", G.follow("item", DUNGEON) == true and G.has("item", D
 check("un mot à l'écran après le clic", lastNote():find("suivi à l'écran", 1, true) ~= nil, lastNote())
 local g = goal(DUNGEON)
 local o = G.steps(g)
-check("donjon : deux étapes, « Va à » puis « Tue »", #o.steps == 2 and o.steps[1].text:find("^Va à ") and o.steps[2].text:find("^Tue ") ~= nil, texts(g))
+check("donjon : du monde, « Va à », puis « Tue »", #o.steps == 3 and o.steps[1].text == "Forme un groupe" and o.steps[1].need == 5 and o.steps[2].text:find("^Va à ") and o.steps[3].text:find("^Tue ") ~= nil, texts(g))
 check("donjon : l'étape en cours est la première, avec l'entrée pour lieu", o.now == 1 and o.at and o.at.map and o.at.x and o.at.label ~= nil, texts(g))
 check("pas atteint", not o.done and not g.done)
 check("deux fois la même : refusé sans doublon", select(2, G.add("item", DUNGEON)) == "have" and #G.list() == 1)
@@ -67,7 +67,7 @@ check("deux fois la même : refusé sans doublon", select(2, G.add("item", DUNGE
 INSIDE = ns.WingOf(2017, "d", "10558") or 2017
 refresh()
 o = G.steps(g)
-check("dans le donjon : « Va à » cochée, « Tue » en cours", o.steps[1].done == true and o.now == 2, texts(g))
+check("dans le donjon : « Va à » cochée, « Tue » en cours", o.steps[1].done == true and o.steps[2].done == true and o.now == 3, texts(g))
 INSIDE = nil; refresh()
 o = G.steps(g)
 
@@ -92,7 +92,7 @@ check("plus de liste du jeu : le dernier coin où elle était", how == "dernier 
 ObjectiveTrackerFrame = T
 local b = S.blocks[1]
 check("le nom de la pièce en titre", b.title:GetText() == o.title and o.title ~= "", b.title:GetText())
-check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Va à ") ~= nil and b.lines[2]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
+check("les étapes comme une quête : « - Va à… »", b.lines[1]:GetText():find("^%- Forme un groupe : 1/5") ~= nil and b.lines[3]:GetText():find("^%- Va à ") ~= nil and b.lines[4]:GetText():find("^%- Tue ") ~= nil, b.lines[1]:GetText())
 check("l'en-tête : le logo et « FORGEVER »", S.head().text:GetText() == "FORGEVER" and S.head().logo:IsShown())
 
 ---------------------------------------------------------------------------
@@ -486,7 +486,7 @@ do
   check("… réputation inconnue : non, sans erreur", steps({ "r", "529", "6" })[1].done == false)
   local OPEN = false
   ns.InstanceOpen = function() return OPEN end
-  check("donjon pas encore ouvert : c'est dit", steps({ "d", "2017", "10558" })[1].text:find("(pas encore ouvert)", 1, true) ~= nil)
+  check("donjon pas encore ouvert : c'est dit", steps({ "d", "2017", "10558" })[2].text:find("(pas encore ouvert)", 1, true) ~= nil)
   OPEN = true
   check("… ouvert : rien de plus", steps({ "d", "2017", "10558" })[1].text:find("ouvert", 1, true) == nil)
   OPEN = nil

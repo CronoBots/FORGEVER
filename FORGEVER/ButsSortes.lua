@@ -97,6 +97,7 @@ local function nearest(spots, first, label, stay)
   end
   return best or any
 end
+G.nearest = nearest
 local function countOf(id) return num(call("OwnedCount", id)) or 0 end
 local function questDone(id) return ask(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, id) == true end
 local function bagStep(id, need, at, tipText, spots)
@@ -168,7 +169,7 @@ end
 local function dungeon(zone)
   return function()
     local map, x, y = ask(ns.InstanceEntrance, zone)
-    return {}, num(map) and num(x) and num(y) and { map = map, x = x, y = y, label = ns.Tr(ask(ns.InstanceName, zone) or "") } or nil
+    return { G.group(zone) }, num(map) and num(x) and num(y) and { map = map, x = x, y = y, label = ns.Tr(ask(ns.InstanceName, zone) or "") } or nil
   end
 end
 local EAST, WEST = function() return L("Pylône de cristal est", "Eastern Crystal Pylon") end, function() return L("Pylône de cristal ouest", "Western Crystal Pylon") end
@@ -231,7 +232,11 @@ local function libram(o, pick, quest, rows, g)
   local west = pick.item >= 18329
   local stats = not west and pick.item >= 11645 and call("EnchantStatsText", pick)
   local map2, x2, y2
-  if west then map2, x2, y2 = ask(ns.InstanceEntrance, 9025572) end
+  if west then
+    map2, x2, y2 = ask(ns.InstanceEntrance, 9025572)
+    local group = G.group(9025572)
+    o.steps[#o.steps + 1] = group; all[#all + 1] = group
+  end
   o.steps[#o.steps + 1] = { text = west and L("Apporte tout à Lydros, à Hache-tripes Ouest", "Bring everything to Lydros, in Dire Maul West")
       or string.format(L("Apporte tout à Mathredis Firestar, avec %d po", "Bring everything to Mathredis Firestar, with %dg"), math.floor(quest.gold / 10000))
         .. (ns.isStr(stats) and stats ~= "" and string.format(L(" (choisis %s)", " (pick %s)"), ns.Tr(stats)) or ""),

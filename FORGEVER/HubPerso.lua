@@ -2219,6 +2219,23 @@ function ns.AttuneQuest(st)
   return { id = pick, lvl = r[1], req = r[2], s = attPlace(r[3]), e = attPlace(r[4]),
     obj = ns.isStr(r[5]) and r[5] ~= "" and ns.FrEn(r[5], r[6] ~= "" and r[6] or r[5]) or nil }
 end
+-- Suivre comme une quête (01/01/2027, « on peut suivre tout ce que l'on veut dans l'addon ? ») : le même bouton et la même
+-- ligne sur toutes les pages. can : ce n'est pas déjà fait ou déjà à toi (un objectif suivi peut toujours s'arrêter).
+function ns._FollowButton(n, kind, id, can, page, label)
+  local G = ns.Goals
+  if not (G and G.on() and G.kinds[kind] and id and (can or G.has(kind, id))) then return false end
+  local b = toolButton(n, label and not G.has(kind, id) and label or G.toggleLabel(kind, id), 150, function() G.toggle(kind, id); ns:ShowHub(page) end, nil, G.has(kind, id) and "ghost" or "primary")
+  b.tip = ns.FrEn("Ses étapes à l'écran, sous tes quêtes, avec la flèche", "Its steps on screen, under your quests, with the arrow")
+  return true
+end
+function ns._FollowRow(list, kind, id, can, sub, redraw)
+  local G = ns.Goals
+  if not (G and G.on() and G.kinds[kind] and id and (can or G.has(kind, id))) then return false end
+  local on = G.has(kind, id)
+  list[#list + 1] = { key = "follow:" .. kind .. ":" .. id, indent = kind == "att" and 24 or 26, noWish = true, title = G.toggleLabel(kind, id), icon = "Interface\\Icons\\INV_Misc_Spyglass_03", quality = 1, titleColor = { 1, 0.82, 0.2 },
+    sub = sub, right = on and "" or ns.FrEn("Suivre ›", "Track ›"), onClick = function() G.toggle(kind, id); redraw() end }
+  return true
+end
 -- « Helendis Riverhorn (Steppes ardentes) », « Maréchal Windsor (dans Profondeurs de Rochenoire) »
 local function attPlaceText(p)
   if not p then return nil end
@@ -2301,6 +2318,7 @@ PAGE_FUNCS.attune = function()
             "Être honoré auprès de l'Aube d'argent est demandé en route." } or { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
           "(l'addon lit tes quêtes terminées, ton journal et tes objets)" } }
       if open then
+        ns._FollowRow(list, "att", a.key, not done and not e.when, ns.FrEn("La quête du moment sous tes quêtes : où la prendre, quoi faire, à qui la rendre", "The current quest under your quests: where to take it, what to do, who to hand it to"), function() ns:ShowHub("attune") end)
         if a.set and not done then
           local need, gold, cost, all = ns:SetShopping(p)
           if #need > 0 or gold > 0 then
@@ -4433,6 +4451,7 @@ PAGE_FUNCS.instances = function()
     end
     -- Liens (30/12/2026, demande lue chez des joueurs : « des liens pour les objets, les donjons… ») : l'adresse du
     -- donjon, et celle du boss ou de la quête choisie, à copier. Une aile : la page de son donjon.
+    if ns._FollowButton(nextTool, "inst", zid, open ~= false, "instances") then nextTool = nextTool + 1 end
     toolButton(nextTool, ns.FrEn("Liens", "Links"), 64, function()
       local list = { { "zone", ns.WingParent(zid), ns.InstanceName(zid) } }
       if hub.instTab == "quests" then

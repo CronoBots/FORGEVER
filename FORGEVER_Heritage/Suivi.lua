@@ -174,6 +174,8 @@ local function dungeons(crit)
   end
   -- Ceux qu'on peut faire à ton niveau d'abord, du plus facile au plus dur
   table.sort(list, function(a, b) if a.late ~= b.late then return a.late < b.late end if a.lo ~= b.lo then return a.lo < b.lo end return a.n < b.n end)
+  local group = list[1] and list[1].zid and G.group(list[1].zid)
+  if group then table.insert(list, 1, group) end
   return list
 end
 local function raid(id, crit)
@@ -183,6 +185,7 @@ local function raid(id, crit)
   local list = {}
   if level() < (d and d[1] or 60) then list[1] = { text = L("Niveau", "Level"), cur = level(), need = d and d[1] or 60 } end
   local here = ask(ns.InstanceByMap)
+  list[#list + 1] = G.group(zid)
   list[#list + 1] = { text = string.format(L("Va à : %s", "Go to: %s"), name) .. (d and string.format(L(" (raid à %d)", " (%d-player raid)"), d[3]) or "") .. notOpen(zid),
     at = entrance(zid), done = here ~= nil and here == zid, zid = zid }
   for _, c in ipairs(crit) do

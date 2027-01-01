@@ -182,3 +182,328 @@ function G.kinds.craft(g)
   o.story = string.format(L("Réunis les matières, puis fabrique : %s.", "Gather the materials, then craft: %s."), name)
   return o
 end
+
+---------------------------------------------------------------------------
+-- Tout le reste de ce qui s'obtient dans FORGEVER (01/01/2027, « on peut suivre tout ce que l'on veut dans l'addon ?
+-- Décider si on le veut ou pas ») : un donjon ou un raid, un accès, une monture ou une mascotte, le prochain rang PvP, les
+-- livres de la bibliothèque. Chacun a son bouton « Suivre comme une quête » sur sa page ; rien ne s'ajoute tout seul.
+---------------------------------------------------------------------------
+local I = "Interface\\Icons\\"
+local function hub() return ns.HubEnv and ns.HubEnv.hub end
+local function openAccess(key) ns:ShowHub("attune"); if hub() and hub().attOpen then hub().attOpen[key] = true; ns:ShowHub("attune") end end
+local function countOf(id) return num(call("OwnedCount", id)) or 0 end
+local function money(need) return { text = string.format(L("Réunis %s", "Gather %s"), ns.MoneyText(need)), done = gold() >= need, tip = gold() < need and (L("Il te manque : ", "You are short of: ") .. ns.MoneyText(need - gold())) or nil } end
+local function instName(zid) return ns.Tr(ask(ns.InstanceName, zid) or "?") end
+local function goStep(zid)
+  return { text = string.format(L("Va à : %s", "Go to: %s"), instName(zid)) .. (call("InstanceOpen", zid) == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
+    at = G.entrance(zid), done = G.inside(zid) }
+end
+-- L'instance que dit un texte (« Cœur du Magma, sur Lucifron ») : celle dont le nom l'ouvre, le plus long d'abord
+local zoneNames
+local function zoneNamed(text)
+  if not ns.isStr(text) then return nil end
+  if not zoneNames or zoneNames.lang ~= ns.LANG then
+    zoneNames = { lang = ns.LANG }
+    for zid, i in pairs(ns.INSTANCE_INFO or {}) do
+      if not i.dungeon then
+        zoneNames[ns.Fold(i[4])] = zid
+        local n = ask(ns.InstanceName, zid)
+        if ns.isStr(n) then zoneNames[ns.Fold(n)] = zid end
+      end
+    end
+  end
+  local t, best, long = ns.Fold(text), nil, 0
+  for name, zid in pairs(zoneNames) do
+    if name ~= "lang" and #name > long and t:sub(1, #name) == name then best, long = zid, #name end
+  end
+  return best
+end
+G.zoneNamed = zoneNamed
+
+-- Un donjon ou un raid : ce qu'il faut pour y entrer, du monde, y aller, et ses boss. Les boss vaincus depuis que tu le
+-- suis sont retenus sur l'objectif (en une ou plusieurs fois) ; fini quand le dernier boss est tombé, ou tous les autres.
+local prep = {} -- (les quêtes à prendre : relues toutes les vingt secondes, le calcul est long)
+local function questsFor(zid)
+  local t = GetTime and GetTime() or 0
+  local k = prep[zid]
+  if not k or t - k.t > 20 or t < k.t then
+    local r = call("DungeonPrep", zid)
+    k = { t = t, take = type(r) == "table" and r.take or {} }
+    prep[zid] = k
+  end
+  return k.take
+end
+G._forgetPrep = function() prep = {} end -- (tests)
+local function bossesOf(zid)
+  local index, out = call("InstanceIndex"), {}
+  for npc in pairs(type(index) == "table" and index[zid] and index[zid].bosses or {}) do
+    if npc > 0 and not ask(ns.IsRareBoss, npc) and not ask(ns.BossOtherSide, npc) then out[#out + 1] = npc end
+  end
+  table.sort(out, function(a, b)
+    local x, y = num(ask(ns.BossTurn, a)) or 1e9, num(ask(ns.BossTurn, b)) or 1e9
+    if x ~= y then return x < y end
+    return a < b
+  end)
+  return out
+end
+function G.kinds.inst(g)
+  local zid = g.id
+  local i = ns.INSTANCE_INFO and ns.INSTANCE_INFO[zid]
+  local raid = ask(ns.IsRaidInstance, zid) == true
+  local o = { title = instName(zid), icon = raid and I .. "INV_Misc_Head_Dragon_01" or I .. "INV_Misc_Key_10", steps = {}, page = "instances",
+    open = function() if ns._OpenInstance then ns._OpenInstance(zid, "boss") end end }
+  local bosses, down, final = bossesOf(zid), 0, false
+  for _, npc in ipairs(bosses) do
+    if ask(ns._DungeonKilled, npc) == true then g.dead = g.dead or {}; g.dead[npc] = true end
+    if g.dead and g.dead[npc] then down = down + 1; final = final or ask(ns.IsFinalBoss, npc) == true end
+  end
+  if final or #bosses > 0 and down == #bosses then
+    o.done = true
+    o.steps[1] = { text = raid and L("Raid terminé", "Raid cleared") or L("Donjon terminé", "Dungeon cleared"), done = true }
+    return o
+  end
+  local all = {}
+  local function add(s, page) if s then if not page then o.steps[#o.steps + 1] = s end; all[#all + 1] = s end end
+  if i and level() < i[1] then add({ text = L("Niveau", "Level"), cur = level(), need = i[1] }) end
+  -- L'accès et les clés obligatoires
+  for _, r in ipairs(raid and ns.RAIDS or {}) do
+    local lock = r.zid == zid and call("RaidLock", r.map)
+    if type(lock) == "table" then
+      local key = lock.a.key
+      add({ text = string.format(L("Obtiens l'accès : %s", "Get the access: %s"), ns.Tr(lock.a.name)), cur = lock.done, need = lock.total, count = L("étapes", "steps"),
+        tip = L("Il a sa propre suite de quêtes, page « Accès aux raids ».", "It has its own quest chain, on the “Raid access” page."),
+        act = function() openAccess(key) end, actText = L("Clic : voir ses étapes", "Click: see its steps") })
+    end
+  end
+  for _, k in ipairs(call("DungeonKeys", zid) or {}) do
+    if k.need and not k.have then
+      -- (une clé dont les morceaux se trouvent dans l'instance même n'empêche pas d'y aller ; une clé qui a sa suite de
+      -- quêtes : un clic sur la page de l'objectif l'ouvre)
+      local key
+      for _, a in ipairs(ns.ATTUNEMENTS or {}) do for _, it in ipairs(a.items or {}) do if it == k.item then key = a.key end end end
+      add({ text = string.format(L("Obtiens la clé : %s", "Get the key: %s"), (G.itemName(k.item))), cur = k.ph, need = k.pn, item = k.item, tip = k.text, quiet = k.pn and true or nil,
+        act = key and function() openAccess(key) end or nil, actText = key and L("Clic : voir ses étapes", "Click: see its steps") or nil })
+    end
+  end
+  -- Ses quêtes, si tu en veux : dites sans t'y envoyer d'office
+  local take = questsFor(zid)
+  if #take > 0 then
+    local q = take[1]
+    add({ text = string.format(L("Quêtes à prendre avant : %d", "Quests to take first: %d"), #take), quiet = true, at = spot(q.at, q.giver or q.stepName or q.name),
+      where = L("Si tu veux : ", "If you like: ") .. tostring(q.stepName or q.name) .. (q.giver and (" · " .. q.giver) or ""),
+      tip = L("Toutes ses quêtes sont sur sa page, onglet « Quêtes ».", "All its quests are on its page, “Quests” tab.") }, true)
+  end
+  add(G.group(zid)); add(goStep(zid))
+  if #bosses > 0 then
+    local nextOne
+    for _, npc in ipairs(bosses) do
+      local dead = g.dead and g.dead[npc] or false
+      local name = ask(ns.NpcName, npc) or "?"
+      if not dead then nextOne = nextOne or name end
+      all[#all + 1] = { text = string.format(L("Vaincs %s", "Defeat %s"), name), done = dead, boss = true }
+    end
+    o.steps[#o.steps + 1] = { text = L("Boss vaincus", "Bosses defeated"), cur = down, need = #bosses, where = nextOne and (L("Le prochain : ", "Next: ") .. nextOne) or nil }
+  else add({ text = L("Bats tous ses boss", "Defeat all its bosses") }) end
+  o.all = all
+  local size = i and i[3] or 5
+  o.story = string.format(raid and L("Un raid pour %d joueurs. ", "A raid for %d players. ") or L("Un donjon pour %d joueurs. ", "A dungeon for %d players. "), size)
+    .. L("Forme ton groupe, suis la flèche jusqu'à l'entrée, puis bats ses boss : les vaincus se cochent tout seuls.", "Form your group, follow the arrow to the entrance, then defeat its bosses: they get ticked off by themselves.")
+  return o
+end
+
+-- Un accès de raid, une clé ou le set de donjon amélioré. L'étape du moment vient de ton journal ; des étapes faisables dans
+-- n'importe quel ordre : la plus proche d'abord.
+local function accessOf(key)
+  for _, a in ipairs(ns.ATTUNEMENTS or {}) do if a.key == key then return a end end
+  local set = ask(ns.DungeonSet)
+  return type(set) == "table" and set.key == key and set or nil
+end
+-- Ce qu'il y a à faire pour une étape : { étapes, lieu }
+local function accessStep(x)
+  local st, out = x.step, {}
+  local name = ns.Tr(ask(ns.AttStepName, st) or "?")
+  local zid = st.inst
+  local function inside(z) out[#out + 1] = G.group(z); out[#out + 1] = goStep(z) end
+  if st.item then
+    zid = zid or zoneNamed(st.z)
+    if zid then inside(zid) end
+    out[#out + 1] = { text = string.format(L("Obtiens : %s", "Get: %s"), name), item = st.item, where = st.z and ns.Tr(st.z) or nil, tip = st.how and ns.Tr(st.how) or nil }
+  elseif st.rep then
+    local _, _, cur, max = ask(ns._FactionProgress, st.rep[1])
+    out[#out + 1] = { text = name, cur = num(cur), need = num(cur) and num(max) or nil, where = st.z and ns.Tr(st.z) or nil, tip = st.how and ns.Tr(st.how) or nil }
+  else
+    local aq = ask(ns.AttuneQuest, st)
+    for _, b in ipairs(st.bring or {}) do out[#out + 1] = G.mat(b[1], b[2]) end
+    if st.po then out[#out + 1] = money(st.po * 10000) end
+    local doing
+    for _, q in ipairs(st.q or {}) do doing = doing or G.questSteps(q) end
+    if doing then for _, s in ipairs(doing) do out[#out + 1] = s end
+    else
+      if aq and num(aq.req) and aq.req > level() then out[#out + 1] = { text = L("Niveau", "Level"), cur = level(), need = aq.req } end
+      local from = aq and aq.s
+      local at = st.go and { map = st.go[1], x = st.go[2], y = st.go[3], label = from and from.who or name } or from and not from.inst and spot(from, from.who or name) or nil
+      -- (le donneur est dans une instance : il faut y entrer, donc un groupe)
+      local z = not at and (st.q and G.questZone(st.q[1]) or from and from.inst and zoneNamed(from.inst) or zoneNamed(st.z)) or nil
+      if z then inside(z) end
+      out[#out + 1] = { text = string.format(L("Prends « %s »", "Take “%s”"), name) .. (from and ns.isStr(from.who) and (L(" : ", ": ") .. from.who) or ""), at = at,
+        where = at and G.mapName(at.map) or st.z and ns.Tr(st.z) or nil, tip = aq and aq.obj or nil }
+    end
+  end
+  return out
+end
+function G.kinds.att(g)
+  local a = accessOf(g.id)
+  local o = { title = a and ns.Tr(a.name) or L("Accès", "Access"), icon = I .. "INV_Misc_Key_03", steps = {}, page = "attune",
+    open = function() openAccess(g.id) end }
+  local p = a and call("AttuneProgress", a)
+  if type(p) ~= "table" then o.steps[1] = { text = L("Pas pour ce personnage", "Not for this character") } return o end
+  o.name = o.title
+  -- (ce que tu as corrigé à la main sur la page des accès passe avant ce que l'addon a lu)
+  local rec = (call("MyChars") or {})[ns.charKey]
+  local said = type(rec) == "table" and type(rec.attManual) == "table" and rec.attManual[a.key]
+  if said == true or p.done and said ~= false then
+    o.done = true
+    o.steps[1] = { text = a.set and L("Ton set est amélioré", "Your set is upgraded") or L("Accès obtenu", "Access earned"), done = true }
+    return o
+  end
+  if p.total == 0 or not p.next then o.steps[1] = { text = L("À obtenir en jeu", "To get in the game") } return o end
+  o.title = o.name .. " · " .. p.count .. "/" .. p.total
+  -- Les étapes faisables maintenant : la prochaine, et celles qui la suivent si l'ordre est libre
+  local free = {}
+  for i = p.next, #p.steps do
+    local x = p.steps[i]
+    if x.state ~= "done" and not x.step.opt then
+      if #free > 0 and not (x.step.par and p.steps[p.next].step.par) then break end
+      local c = { key = i, i = i, steps = accessStep(x) }
+      for _, s in ipairs(c.steps) do if not s.done and s.at then c.at = s.at break end end
+      free[#free + 1] = c
+    end
+  end
+  local lead = free[G.near(g, free) or 1]
+  for _, s in ipairs(lead.steps) do o.steps[#o.steps + 1] = s end
+  o.all = {}
+  for i, x in ipairs(p.steps) do
+    if i == lead.i then for _, s in ipairs(lead.steps) do o.all[#o.all + 1] = s end
+    elseif x.state == "done" or not x.step.opt then
+      o.all[#o.all + 1] = { text = ns.Tr(ask(ns.AttStepName, x.step) or "?"), done = x.state == "done", where = x.step.z and ns.Tr(x.step.z) or nil }
+    end
+  end
+  o.story = (a.set and L("Tes pièces de donjon deviennent leur version améliorée. ", "Your dungeon pieces become their upgraded version. ")
+    or a.kind == "key" and L("Une clé à obtenir. ", "A key to earn. ") or a.kind == "raid" and L("Sans cet accès, tu n'entres pas dans le raid. ", "Without this access, you cannot enter the raid. ") or "")
+    .. string.format(L("Étape %d sur %d : la flèche suit la quête du moment.", "Step %d of %d: the arrow follows the current quest."), lead.i, p.total)
+  return o
+end
+
+-- Une monture ou une mascotte (« m123 », « p45 ») : ce qu'elle demande, puis la façon la plus simple de l'avoir. Plusieurs
+-- marchands : le plus proche.
+local WAYS = { "s", "v", "q", "d", "c", "b", "g", "n" }
+function G.kinds.coll(g)
+  local kind, id = tostring(g.id):match("^(%a)(%d+)$")
+  id = tonumber(id)
+  local e, game = id and ask(ns.CollectionEntry, kind, id), id and ask(ns.CollectionGame, kind, id)
+  local name = game and game.name or e and (ns.LANG == "en" and e.en or e.fr) or "?"
+  local o = { title = name, icon = game and game.icon or e and e.item and ask((C_Item and C_Item.GetItemIconByID) or GetItemIcon, e.item)
+      or I .. (kind == "m" and "Ability_Mount_RidingHorse" or "INV_Box_PetCarrier_01"), steps = {}, page = "collection",
+    open = function() if ns._CollectionView then ns._CollectionView.kind, ns._CollectionView.open = kind, g.id end; ns:ShowHub("collection") end }
+  if game and game.owned then o.done = true; o.steps[1] = { text = L("Elle est à toi", "It is yours"), done = true } return o end
+  if e and e.item and countOf(e.item) > 0 then o.steps[1] = { text = L("Apprends-la : elle est dans tes sacs", "Learn it: it is in your bags"), item = e.item } return o end
+  local row = { kind = kind, id = id, name = name, e = e, game = game }
+  local by = {}
+  for _, s in ipairs(ask(ns.CollectionSources, row) or {}) do
+    if not s.other then by[s.kind] = by[s.kind] or {}; table.insert(by[s.kind], s) end
+  end
+  local how
+  for _, k in ipairs(WAYS) do if by[k] then how = how or k end end
+  local list = {}
+  for i, s in ipairs(how and by[how] or {}) do list[i] = { key = s.text, s = s, at = s.x and (s.x > 0 or s.y > 0) and spot(s, s.name) or nil } end
+  local pick = list[#list > 0 and G.near(g, list) or 1]
+  local s, at = pick and pick.s, pick and pick.at
+  if e and num(e.level) and e.level > level() then o.steps[1] = { text = L("Niveau", "Level"), cur = level(), need = e.level } end
+  local rep = ask(ns.CollectionRep, row)
+  if type(rep) == "table" and (how == "v" or how == "s" or not how) then
+    o.steps[#o.steps + 1] = { text = string.format(L("Deviens %s auprès de %s", "Become %s with %s"), ns.Tr(rep.needText or "?"), rep.name or "?"), done = rep.ok and true or false }
+  end
+  if not s then o.steps[#o.steps + 1] = { text = L("Provenance pas encore connue", "Source not known yet"), tip = L("Ouvre le marchand qui la vend : l'addon retiendra où il est.", "Open the merchant who sells it: the addon will remember where.") }
+  elseif how == "v" or how == "s" then
+    local price = num(s.price) and s.price > 0 and s.price or e and num(e.price) and e.price > 0 and e.price or nil
+    if price then o.steps[#o.steps + 1] = money(price); o.cost = price end
+    o.steps[#o.steps + 1] = { text = string.format(L("Achète-la à %s", "Buy it from %s"), s.text), at = at }
+  elseif how == "q" then
+    for _, x in ipairs(G.questSteps(s.quest) or {}) do o.steps[#o.steps + 1] = x end
+    if not G.onQuest(s.quest) then
+      local giver, zone = ask(ns.QuestGiverAt, s.quest), G.questZone(s.quest)
+      o.steps[#o.steps + 1] = { text = string.format(L("Prends la quête « %s »", "Take the quest “%s”"), s.text), at = spot(giver), where = type(giver) == "table" and near(giver) or nil }
+      if zone then o.steps[#o.steps + 1] = G.group(zone) end
+      o.steps[#o.steps + 1] = { text = L("Termine-la", "Complete it") }
+    end
+  elseif how == "d" then
+    local zone = zoneNamed(s.place)
+    if zone then o.steps[#o.steps + 1] = G.group(zone); o.steps[#o.steps + 1] = goStep(zone) end
+    o.steps[#o.steps + 1] = { text = string.format(L("Butin de %s", "Loot from %s"), s.text) .. (s.chance and (" · " .. ns._CollectionPct(s.chance)) or ""), at = at }
+  elseif how == "c" then o.steps[#o.steps + 1] = { text = string.format(L("Fais-la fabriquer (%s)", "Have it crafted (%s)"), s.text) }
+  else o.steps[#o.steps + 1] = { text = how == "b" and (L("Dans : ", "Inside: ") .. s.text .. (s.chance and (" · " .. ns._CollectionPct(s.chance)) or "")) or s.text } end
+  o.reward = { text = name }
+  local where = ask(ns.CollectionWhere, row)
+  o.story = (kind == "m" and L("Tu veux cette monture. ", "You want this mount. ") or L("Tu veux cette mascotte. ", "You want this pet. ")) .. (ns.isStr(where) and where .. "." or "")
+  return o
+end
+
+-- Le prochain rang PvP : les points, et combien de parties il reste d'après celles que tu as déjà jouées
+function G.kinds.rank(g)
+  local want, st = g.id, ask(ns.PvPRankState)
+  local horde = ask(UnitFactionGroup, "player") == "Horde"
+  local name = call("PvPRankTitle", want, horde, true)
+  local o = { title = L("Rang PvP ", "PvP rank ") .. want .. (ns.isStr(name) and name ~= "" and (" · " .. name) or ""), icon = I .. (horde and "INV_BannerPVP_01" or "INV_BannerPVP_02"), steps = {}, page = "pvp",
+    open = function() if ns._PvpHome then ns._PvpHome() end; ns:ShowHub("pvp") end }
+  local rank = num(call("PvPRank")) or 0
+  if rank >= want then o.done = true; o.steps[1] = { text = L("Rang atteint", "Rank reached"), done = true } return o end
+  if type(st) ~= "table" then o.steps[1] = { text = L("Rang PvP", "PvP rank"), cur = rank, need = want } return o end
+  local from = num(call("PvPRankTotal", rank)) or 0
+  local need = want == rank + 1 and st.max or (num(call("PvPRankTotal", want)) or 0) - from
+  local left = math.max(0, need - st.cur)
+  o.steps[1] = { text = L("Points de rang", "Rank points"), cur = st.cur, need = need }
+  for _, x in ipairs(left > 0 and ask(ns.PvPRankNeeds, left) or {}) do
+    if x.key == "w" and x.games then
+      o.steps[2] = { text = string.format(L("Environ %s en champ de bataille", "About %s in battlegrounds"), ns.N(x.games, L("victoire", "win"), L("victoires", "wins"))), quiet = true,
+        tip = string.format(L("D'après tes dernières parties : %d points par victoire. La vallée d'Alterac n'en rapporte aucun.", "From your latest games: %d points per win. Alterac Valley gives none."), x.pts) }
+    end
+  end
+  if num(st.room) and st.room < left then
+    o.steps[#o.steps + 1] = { text = st.room > 0 and string.format(L("Cette semaine : encore %s points possibles", "This week: %s more points possible"), ns.BigNum(st.room))
+      or L("Plafond de la semaine atteint", "Weekly cap reached"), quiet = true, tip = L("Le reste s'ouvre à la remise à zéro de la semaine.", "The rest opens at the weekly reset.") }
+  end
+  o.story = L("Les champs de bataille donnent des points de rang, plus encore pendant l'appel aux armes.", "Battlegrounds give rank points, even more during the call to arms.")
+  return o
+end
+-- Le rang à suivre maintenant (nil : au maximum, ou pas encore lu par le jeu)
+function G.nextRank()
+  local st = ask(ns.PvPRankState)
+  return type(st) == "table" and not st.top and st.rank + 1 or nil
+end
+
+-- Les livres de la bibliothèque : le plus proche d'abord, puis les rapporter
+function G.kinds.books(g)
+  local o = { title = L("Livres de bibliothèque", "Library books"), icon = I .. "INV_Misc_Book_09", steps = {}, page = "books" }
+  local books, n = ask(ns.LibraryBooks)
+  if type(books) ~= "table" or type(n) ~= "table" or #books == 0 then o.steps[1] = { text = L("Livres pas encore lus", "Books not read yet") } return o end
+  o.name, o.title = o.title, o.title .. " · " .. n.done .. "/" .. #books
+  if n.done == #books then o.done = true; o.steps[1] = { text = L("Tous les livres sont rapportés", "Every book is turned in"), done = true } return o end
+  local who = ask(ns.Librarian)
+  local carry, all, open = n.bag + n.bank, {}, {}
+  for _, b in ipairs(books) do
+    local zone = G.mapName(b.map)
+    local s = { text = b.title, done = b.state ~= "todo", at = spot(b, b.title), any = true, where = ns.isStr(b.where) and b.where ~= "" and ((zone and zone .. " · " or "") .. b.where) or zone }
+    all[#all + 1] = s
+    if not s.done then open[#open + 1] = { key = b.title, at = s.at, s = s } end
+  end
+  table.sort(open, function(a, b) return G.way(a.at) < G.way(b.at) end)
+  local back = carry > 0 and who and { text = string.format(L("Rapporte %s à %s", "Turn in %s to %s"), ns.N(carry, L("livre", "book"), L("livres", "books")), who.name or "?"), at = spot(who), where = G.mapName(who.map), any = true } or nil
+  if back then table.insert(open, { key = "back", at = back.at, s = back }); table.insert(all, 1, back) end
+  local lead = G.near(g, open)
+  if lead then table.insert(open, 1, table.remove(open, lead)) end
+  for i = 1, math.min(3, #open) do o.steps[i] = open[i].s end
+  if #open > 3 then o.steps[4] = { text = string.format(L("et %d de plus", "and %d more"), #open - 3), quiet = true } end
+  o.now, o.all = 1, all
+  o.story = L("Trouve les livres dans le monde et rapporte-les au bibliothécaire de ta capitale : il t'offre un objet au choix à chaque palier.", "Find the books in the world and bring them to your capital's librarian: you get an item of your choice at each tier.")
+  return o
+end

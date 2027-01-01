@@ -86,4 +86,6 @@
 - **Ne plus suivre, en un clic.** Une petite croix à droite de chaque objectif, à l'écran et dans le journal des quêtes. <!-- option: goals -->
 - **Une quête à faire ? Tout est dit.** Quand une étape est une quête de ton journal, l'objectif montre ce qu'elle demande, où tu en es (« 7/15 ») et où aller. <!-- option: goals -->
 - **Tous les endroits sur la carte.** La carte du monde montre chaque monstre, marchand, plante ou filon utile à tes objectifs. <!-- option: goalsMap -->
+- **Suis tout ce que tu veux.** Un donjon, un raid, un accès, une pièce, une monture, une mascotte, un rare, ton prochain rang PvP ou les livres de la bibliothèque : le bouton « Suivre comme une quête » est sur leur page. Un clic pour commencer, un autre pour arrêter. <!-- option: goals -->
+- **Donjon ou raid ? D'abord, un groupe.** L'objectif te dit combien de joueurs il faut et à quels niveaux, compte ceux que tu as, puis te mène à l'entrée et coche les boss vaincus. <!-- option: goals -->
 - **Encore plus à suivre.** « Suivre comme une quête » : tes sorts à apprendre, ceux de ton familier, une maîtrise d'arme, ton plan de talents, une recette ou une suite de quêtes de classe. Et une réputation suivie te dit maintenant quoi échanger et qui tuer pour la monter. <!-- option: goals -->

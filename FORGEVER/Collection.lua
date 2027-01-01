@@ -230,12 +230,12 @@ function ns.CollectionSources(row)
       if not (seen and seen.name == n) then
         -- (marchand de l'autre camp : dit, et jamais marqué sur la carte)
         local mine = not ns.NpcTalks or ns.NpcTalks(s.npc)
-        out[#out + 1] = { kind = "v", label = FrEn("Marchand", "Merchant"), text = n .. (p and " (" .. p .. ")" or ""), map = mine and s.map or nil, x = mine and s.x or nil, y = mine and s.y or nil, name = n,
+        out[#out + 1] = { kind = "v", label = FrEn("Marchand", "Merchant"), text = n .. (p and " (" .. p .. ")" or ""), map = mine and s.map or nil, x = mine and s.x or nil, place = p, y = mine and s.y or nil, name = n,
           other = not mine or nil }
       end
     elseif s.kind == "d" then
       local n, p = npcName(s.npc) or FrEn("Un monstre", "A monster"), placeName(s)
-      out[#out + 1] = { kind = "d", label = FrEn("Butin", "Loot"), text = n .. (p and " (" .. p .. ")" or ""), chance = s.chance, map = s.map, x = s.x, y = s.y, name = n }
+      out[#out + 1] = { kind = "d", label = FrEn("Butin", "Loot"), text = n .. (p and " (" .. p .. ")" or ""), chance = s.chance, map = s.map, x = s.x, y = s.y, name = n, place = p }
     elseif s.kind == "q" then
       if not (s.side and side and s.side ~= side) then
         local t = ns.QuestTitle and ns.QuestTitle(s.quest, s.title) or s.title

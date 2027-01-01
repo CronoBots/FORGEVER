@@ -1374,6 +1374,7 @@ local function buildDetail(f)
   p.primary = makeButton(p, "", DETAIL_W - 32, 32, nil, "primary"); p.primary:SetPoint("BOTTOM", 0, 54)
   p.secondary = makeButton(p, "", DETAIL_W - 32, 30, nil, "secondary"); p.secondary:SetPoint("BOTTOM", 0, 16)
   p.third = makeButton(p, "", DETAIL_W - 32, 24, nil, "ghost"); p.third:SetPoint("BOTTOM", 0, 92) -- (troisième action, discrète)
+  p.track = makeButton(p, "", DETAIL_W - 32, 24, nil, "ghost"); p.track:SetPoint("BOTTOM", 0, 120) -- (suivre comme une quête)
   p.empty = text(p, "GameFontHighlight", 12); p.empty:SetPoint("CENTER", 0, 20); p.empty:SetWidth(DETAIL_W - 60); p.empty:SetJustifyH("CENTER")
   p:Hide()
   return p
@@ -1388,7 +1389,7 @@ function HX.detailWide(w)
   if not p then return end
   p:SetWidth(w)
   p.name:SetWidth(w - 104); p.kind:SetWidth(w - 104); p.matFoot:SetWidth(w - 36); p.empty:SetWidth(w - 60)
-  p.primary:SetWidth(math.min(w - 32, 420)); p.secondary:SetWidth(math.min(w - 32, 420)); p.third:SetWidth(math.min(w - 32, 420))
+  p.primary:SetWidth(math.min(w - 32, 420)); p.secondary:SetWidth(math.min(w - 32, 420)); p.third:SetWidth(math.min(w - 32, 420)); p.track:SetWidth(math.min(w - 32, 420))
 end
 -- Composants d'un bonus à poser (« À faire ») : une ligne par objet (icône, combien tu en as) ; clic → recherche dans
 -- la fenêtre de l'hôtel des ventes (ouverte), Maj + clic → lien dans la discussion. L'achat reste à toi.
@@ -1615,6 +1616,7 @@ local function setDetail(info)
   if show and info.primary then p.primary:Show() else p.primary:Hide() end
   if show and info.secondary then p.secondary:Show() else p.secondary:Hide() end
   if show and info.third then p.third:Show() else p.third:Hide() end
+  p.track:SetShown(show and info.track ~= nil)
   if not show then
     p.empty:SetText(hub.detailEmpty or ""); p.empty:SetTextColor(rgb(s.muted)); p.empty:Show()
     return
@@ -1645,7 +1647,7 @@ local function setDetail(info)
   -- Lignes « libellé : valeur »
   -- Place jusqu'aux boutons du bas : au-delà, les lignes sont coupées (jamais par-dessus les boutons)
   local ph = p:GetHeight()
-  local limit = (ns.isNum(ph) and ph > 200) and -(ph - ((info.primary and 64 or 0) + (info.secondary and 44 or 0) + (info.third and 30 or 0) + 16)) or nil
+  local limit = (ns.isNum(ph) and ph > 200) and -(ph - ((info.primary and 64 or 0) + (info.secondary and 44 or 0) + (info.third and 30 or 0) + (info.track and 30 or 0) + 16)) or nil
   for i, kv in ipairs(info.lines or {}) do
     if limit and y < limit + 14 then break end
     local l = p.lines[i]
@@ -1706,6 +1708,10 @@ local function setDetail(info)
   if info.third then
     p.third.text:SetText(info.third[1]); p.third:SetScript("OnClick", info.third[2]); p.third:Restyle()
     p.third:ClearAllPoints(); p.third:SetPoint("BOTTOM", 0, (info.primary and 92 or 54) - (info.secondary and 0 or 38))
+  end
+  if info.track then
+    p.track.text:SetText(info.track[1]); p.track:SetScript("OnClick", info.track[2]); p.track:Restyle()
+    p.track:ClearAllPoints(); p.track:SetPoint("BOTTOM", 0, (info.primary and 92 or 54) - (info.secondary and 0 or 38) + (info.third and 28 or 0))
   end
 end
 
@@ -1941,6 +1947,11 @@ local function itemDetail(d)
     local pk = ns:PlanForKey()
     info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
       or (pk and "Ajouter à sa liste de souhaits" or "Ajouter à ma liste de souhaits"), function() ns:ToggleWish(id, pk) end }
+  end
+  -- (01/01/2027, « décider si on le veut ou pas ») la suivre comme une quête, sans passer par la liste de souhaits
+  local G = ns.Goals
+  if id and not ns:PlanForKey() and G and G.on() and ns.DBItem and ns.DBItem(id) and (G.has("item", id) or not G.owned(id)) then
+    info.track = { G.toggleLabel("item", id), function() G.toggle("item", id); ns:RefreshHub() end }
   end
   -- (24/12/2026) écarter l'objet de tes conseils, ou le remettre : seulement pour une pièce d'équipement, pour toi
   if id and not ns:PlanForKey() and ns.DBItem and ns.DBItem(id) then
@@ -4944,7 +4955,7 @@ local function applySkin()
   p.box:SetColors(s.panel, s.border)
   p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
   p.artFade:SetVertexColor(rgb(s.panel))
-  p.primary:Restyle(); p.secondary:Restyle(); p.third:Restyle()
+  p.primary:Restyle(); p.secondary:Restyle(); p.third:Restyle(); p.track:Restyle()
   if hub.thumb then if s.flat then hub.thumb:SetVertexColor(rgb(s.muted, 0.45)) else hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end end
   for _, fr in ipairs(HX.fades or {}) do fr.sync() end -- (le fondu des listes prend la couleur du thème)
   hub.free:SetTextColor(rgb(s.text))

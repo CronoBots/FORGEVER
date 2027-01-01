@@ -49,7 +49,8 @@ local function stepTip(r)
     GameTooltip:AddLine(s.item and L("Où en trouver", "Where to find it") or L("À savoir", "Good to know"), 1, 0.82, 0)
     GameTooltip:AddLine(s.tip, 1, 1, 1, true)
   end
-  if s.at and not s.done then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), s.at.label or plain(s.text)), 0.3, 1, 0.3, true) end
+  if s.act and not s.done then GameTooltip:AddLine(s.actText, 0.3, 1, 0.3, true)
+  elseif s.at and not s.done then GameTooltip:AddLine(string.format(L("Clic : m'y emmener (%s)", "Click: take me there (%s)"), s.at.label or plain(s.text)), 0.3, 1, 0.3, true) end
   GameTooltip:Show()
 end
 local function row(i)
@@ -61,10 +62,11 @@ local function row(i)
   r.mark = label(r, "QuestFont", "GameFontHighlight", INK); r.mark:SetPoint("TOPLEFT", 0, 0)
   r.text = label(r, "QuestFont", "GameFontHighlight", INK); r.text:SetPoint("TOPLEFT", 15, 0)
   r.where = label(r, "QuestFontNormalSmall", "GameFontHighlightSmall", SOFT); r.where:SetPoint("TOPLEFT", r.text, "BOTTOMLEFT", 0, -1)
-  r:SetScript("OnEnter", function(self) self.hover:SetShown(self.step and self.step.at and not self.step.done and true or false); stepTip(self) end)
+  r:SetScript("OnEnter", function(self) self.hover:SetShown(self.step and (self.step.at or self.step.act) and not self.step.done and true or false); stepTip(self) end)
   r:SetScript("OnLeave", function(self) self.hover:Hide(); GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self)
     local s = self.step
+    if s and s.act and not s.done then GameTooltip:Hide(); pcall(s.act) return end
     if s and s.at and not s.done and shownGoal then GameTooltip:Hide(); G.go(shownGoal, nil, nil, s) end
   end)
   rows[i] = r

@@ -23,6 +23,7 @@ local function librarian()
   if f == "Horde" then return "Owen Thadd", ns.FrEn("à Fossoyeuse", "in Undercity"), 1458, 73.4, 33.0 end
   return "Garion Wendell", ns.FrEn("à Hurlevent", "in Stormwind"), 1453, 48.9, 86.5
 end
+function ns.Librarian() local who, _, map, x, y = librarian(); return { name = who, map = map, x = x, y = y } end
 local function done(q)
   local ok, v = pcall((C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or function() end, q)
   return ok and v == true
@@ -78,6 +79,7 @@ PAGE_FUNCS.books = function()
     "Turn in each book to " .. who .. " " .. city .. ". With enough books, you get an item of your choice."))
   toolButton(1, ns.FrEn("Aller chez " .. who, "Go to " .. who), 160, function() ns.GoTo(map, x, y, who, true) end).tip = "Pose un repère et ouvre la carte"
   local books, n = ns.LibraryBooks()
+  ns._FollowButton(2, "books", "all", n.done < #books, "books")
   local level = ns.isNum(UnitLevel and UnitLevel("player")) and UnitLevel("player") or 1
   -- Prochaine récompense : la première pas encore reçue
   local nextT

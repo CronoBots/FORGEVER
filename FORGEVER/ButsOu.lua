@@ -138,6 +138,49 @@ function G.where(id)
 end
 function G.forgetWhere() kept = {} end
 
+-- Donjon ou raid : d'abord du monde (01/01/2027, « pour les donjons et raids, il ne faut pas oublier d'indiquer qu'il faut
+-- monter un groupe »). Combien vous êtes sur combien, les niveaux conseillés, et la recherche de groupe du jeu d'un clic
+-- sur la page de l'objectif. Fait : le groupe est complet, tu es dans un raid (on y entre rarement à 40 tout juste), ou tu
+-- es déjà dans l'instance. Très au-dessus du niveau du donjon : un simple conseil, l'étape ne t'arrête pas.
+local function groupNow()
+  local _, kind = ask(IsInInstance)
+  if kind == "pvp" or kind == "arena" then return 1, false end -- (le groupe d'un champ de bataille n'est pas le tien)
+  return math.max(1, num(ask(GetNumGroupMembers)) or 0), ask(IsInRaid) == true
+end
+function G.group(zone)
+  local i = ns.INSTANCE_INFO and ns.INSTANCE_INFO[zone]
+  local size = i and num(i[3]) or 5
+  if size < 2 then return nil end
+  local cur, raid = groupNow()
+  local lvl = num(ask(UnitLevel, "player")) or 60
+  local easy = i and lvl > i[2] + 10
+  local s = { group = zone, cur = math.min(cur, size), need = size, quiet = easy or nil,
+    text = easy and L("Groupe conseillé", "Group advised") or size > 10 and L("Rejoins ou forme un raid", "Join or form a raid") or size > 5 and L("Forme un groupe de raid", "Form a raid group") or L("Forme un groupe", "Form a group"),
+    count = L("joueurs", "players"), done = G.inside(zone) or cur >= size or size > 5 and raid or false }
+  if i then s.where = i[1] == i[2] and string.format(L("Niveau %d conseillé", "Level %d advised"), i[1]) or string.format(L("Niveaux %d à %d conseillés", "Levels %d to %d advised"), i[1], i[2]) end
+  s.tip = (s.where and (s.where .. ".\n") or "") .. L("Demande à ta guilde, dans la discussion, ou passe par la recherche de groupe du jeu.", "Ask your guild, ask in chat, or use the game's group finder.")
+  local acts = not s.done and ask(ns.GroupActivitiesOf, zone)
+  if type(acts) == "table" and #acts > 0 and ns.SearchGroupFor then
+    s.act, s.actText = function() ns.SearchGroupFor(zone) end, L("Clic : chercher un groupe", "Click: look for a group")
+  end
+  return s
+end
+-- Le donjon ou le raid d'une quête (son aile si on la connaît), d'après la liste des quêtes de chaque instance
+local zoneOf
+function G.questZone(q)
+  if not zoneOf then
+    if not ns.INST_QUESTS then return nil end
+    zoneOf = {}
+    for zid, list in pairs(ns.INST_QUESTS) do
+      for _, raw in ipairs(list) do
+        local id = tonumber(raw:match("^(%d+)|"))
+        if id then zoneOf[id] = ask(ns.WingOf, zid, "q", id) or zid end
+      end
+    end
+  end
+  return zoneOf[q]
+end
+
 -- Une quête de ton journal, racontée par le jeu (01/01/2027, « terminer la quête ne dit pas quoi, ni l'état actuel, ni où ») :
 -- une étape par objectif pas fini (« Ambre de sang : 7/15 »), son endroit, et le nom de la quête dessous ; finie : à qui la
 -- rendre. Rend nil si elle n'est pas dans le journal.
@@ -183,6 +226,21 @@ function G.questSteps(q)
   if #out == 0 then out[1] = { text = string.format(L("Fais « %s »", "Complete “%s”"), name or "?"), at = spot(near, name), where = mapName(near.map) } end
   -- (un objectif qu'on sait situer d'abord)
   for i, s in ipairs(out) do if s.at and not s.done then table.insert(out, 1, table.remove(out, i)) break end end
+  -- Elle se passe dans un donjon ou un raid : un groupe, puis l'entrée. (Un objectif qu'on sait situer ailleurs, dehors :
+  -- il se fait d'abord, sans groupe.)
+  local zone = G.questZone(q)
+  local door = zone and G.entrance(zone)
+  if zone and (not near.map or door and near.map == door.map and math.abs(near.x - door.x) < 3 and math.abs(near.y - door.y) < 3) then
+    local name2 = ns.Tr(ask(ns.InstanceName, zone) or "")
+    for _, s in ipairs(out) do
+      if not s.done then
+        s.at = s.at or door
+        if name2 ~= "" then s.where = (name and string.format(L("Quête « %s »", "Quest “%s”"), name) .. ", " or "") .. name2 end
+      end
+    end
+    local group = G.group(zone)
+    if group then table.insert(out, 1, group) end
+  end
   return out
 end
 

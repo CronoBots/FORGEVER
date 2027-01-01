@@ -116,6 +116,9 @@ end
 local function entrance(zone)
   local map, x, y = fn("InstanceEntrance", zone)
   if not map and ns.WingParent then map, x, y = fn("InstanceEntrance", ns.WingParent(zone)) end
+  -- (le donjon entier, quand seules ses ailes ont une entrée notée)
+  local wings = not map and ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[zone]
+  if wings and wings[1] then map, x, y = fn("InstanceEntrance", wings[1].zid) end
   return map, x, y
 end
 -- Es-tu dans cette instance (ou une autre aile de la même) ?
@@ -124,6 +127,11 @@ local function insideOf(zone)
   if not here then return false end
   local parent = ns.WingParent or function(z) return z end
   return here == zone or parent(here) == parent(zone)
+end
+G.inside = insideOf
+function G.entrance(zone, label)
+  local map, x, y = entrance(zone)
+  return place(map, x, y, label or ns.Tr(fn("InstanceName", zone) or ""))
 end
 local function npcPlace(id, label)
   local n = fn("RecipeNpc", id)
@@ -144,6 +152,7 @@ function BY.d(d, a, b, c, steps)
   if known and name then
     local map, x, y = entrance(zone)
     local open = call("InstanceOpen", zone)
+    steps[#steps + 1] = G.group(zone) -- (à plusieurs : ButsOu.lua)
     steps[#steps + 1] = { text = string.format(L("Va à : %s", "Go to: %s"), name) .. (open == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
       done = insideOf(zone), at = place(map, x, y, name) }
   end
@@ -187,6 +196,9 @@ function BY.q(d, a, b, c, steps)
     done = onIt, at = type(giver) == "table" and place(giver.map, giver.x, giver.y, giver.name) or nil }
   local doing = onIt and G.questSteps(q)
   for _, s in ipairs(doing or {}) do steps[#steps + 1] = s end
+  -- (pas encore prise : si elle se fait dans un donjon, autant le savoir tout de suite)
+  local zone = q and not onIt and G.questZone(q)
+  if zone then steps[#steps + 1] = G.group(zone) end
   steps[#steps + 1] = { text = doing and L("Choisis la pièce en récompense", "Pick the piece as your reward") or L("Termine-la et choisis la pièce en récompense", "Complete it and pick the piece as your reward") }
 end
 -- Chez un marchand, avec ou sans réputation
@@ -575,8 +587,15 @@ end
 G._retidy = function() tidied = false; tidy() end -- (tests)
 local late = false -- quelque chose a changé pendant un combat : relu à la fin du combat, jamais pendant
 local function inCombat() return InCombatLockdown and ask(InCombatLockdown) == true end
+local groupSize = -1
 local function soon(event, id, ok)
   if event == "PLAYER_ENTERING_WORLD" then tidy() end
+  if event == "GROUP_ROSTER_UPDATE" then
+    -- (annoncé sans cesse en raid : seul le nombre de joueurs compte ici)
+    local n = num(ask(GetNumGroupMembers)) or 0
+    if n == groupSize then return end
+    groupSize = n
+  end
   if event == "GET_ITEM_INFO_RECEIVED" then
     -- (le jeu charge des objets sans cesse : seul un nom que nous attendions compte, et seulement s'il est arrivé)
     if not waiting[id] then return end
@@ -619,7 +638,8 @@ function G.moved()
   return true
 end
 ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_WATCH_UPDATE", "UPDATE_FACTION",
-  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "USER_WAYPOINT_UPDATED" }, soon)
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "USER_WAYPOINT_UPDATED",
+  "GROUP_ROSTER_UPDATE", "BOSS_KILL", "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "COMPANION_LEARNED", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_LEVEL_UP" }, soon)
 -- Au démarrage des aides (une seconde après la connexion : l'évènement d'arrivée en jeu est déjà passé) et quand le
 -- réglage est rallumé : la liste est rangée, les reflets relus, puis tout est redessiné.
 ns.ConfortWhen("goals", function(on)

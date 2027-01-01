@@ -10,6 +10,7 @@ local GREEN, GREY, GOLD, RED = { 0.35, 1, 0.45 }, { 0.6, 0.6, 0.62 }, { 1, 0.82,
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local I = "Interface\\Icons\\"
 local S = { zone = nil, show = "all", open = nil } -- zone : nil (la tienne), "lvl" (à ton niveau), ou une carte
+ns._RareView = S -- (un rare suivi comme une quête rouvre sa fiche)
 ns._RaresView = S
 
 local function level() local l = UnitLevel and UnitLevel("player"); return ns.isNum(l) and l > 0 and l or 60 end
@@ -98,6 +99,7 @@ local function sheet(list, r)
       sub = tracked() and FrEn("Ce que tu ramasses sur lui s'ajoutera ici.", "What you loot from it will show up here.")
         or FrEn("Avec l'alerte ou les points allumés, ce que tu ramasses sur lui s'ajoutera ici.", "With the alert or the points on, what you loot from it will show up here.") }
   end
+  if ns._FollowRow then ns._FollowRow(list, "rare", r.id, true, FrEn("Où le chercher, sous tes quêtes ; la flèche passe d'un endroit à l'autre", "Where to look for it, under your quests; the arrow goes from one spot to the next"), function() ns:ShowHub("rares") end) end
   local near, dist = ns.RareNearest(r)
   for _, p in ipairs(r.places) do
     local here = near and near[1] == p.map

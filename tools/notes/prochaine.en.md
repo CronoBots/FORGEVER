@@ -86,4 +86,6 @@
 - **Stop tracking in one click.** A small cross to the right of each goal, on screen and in the quest log. <!-- option: goals -->
 - **A quest to do? It's all there.** When a step is a quest from your log, the goal shows what it asks for, where you stand (“7/15”) and where to go. <!-- option: goals -->
 - **Every place on the map.** The world map shows each monster, vendor, plant or vein your goals need. <!-- option: goalsMap -->
+- **Track anything you want.** A dungeon, a raid, an access, a piece of gear, a mount, a pet, a rare, your next PvP rank or the library books: the “Track as a quest” button is on their page. One click to start, another to stop. <!-- option: goals -->
+- **Dungeon or raid? A group first.** The goal tells you how many players you need and at which levels, counts those you have, then leads you to the entrance and ticks off the bosses you defeat. <!-- option: goals -->
 - **Even more to track.** “Track as a quest”: your spells to learn, your pet's, a weapon skill, your talent plan, a recipe or a class quest chain. And a tracked reputation now tells you what to hand in and who to kill to raise it. <!-- option: goals -->

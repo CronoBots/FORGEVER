@@ -121,6 +121,7 @@ function ns.PetCapture(b)
         if num(m) and num(x) and num(y) then at = { map = m, x = x, y = y, label = zoneName(best) } end
       end
       local z, n = zoneName(at and at.map and best.map and { map = at.map } or best), best.pts and #best.pts or 0
+      if best.zone and not best.map and ns.INSTANCE_INFO and ns.INSTANCE_INFO[best.zone] then add(G.group(best.zone)) end
       if z then
         add({ text = string.format(L("Va à : %s", "Go to: %s"), z), done = inZone(at and best.map and { map = at.map } or best), at = at,
           sub = n > 1 and string.format(L("Elle peut y être à %d endroits : tous sont sur la carte.", "It can be in %d places there: all are on the map."), n) or nil })

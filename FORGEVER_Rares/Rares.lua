@@ -645,6 +645,40 @@ function ns.GoRare(r, map, x, y)
   redraw()
 end
 
+-- Un rare, suivi comme une quête (01/01/2027) : l'endroit possible le plus proche, puis le suivant quand il n'y est pas ;
+-- atteint quand tu l'as tué depuis que tu le suis.
+if ns.Goals then
+  local G = ns.Goals
+  function G.kinds.rare(g)
+    local r = ns.RareOf(g.id)
+    local o = { title = r and r.name or "?", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", steps = {}, page = "rares",
+      open = function() if ns._RareView then ns._RareView.open = g.id end; ns:ShowHub("rares") end }
+    if not r then o.steps[1] = { text = ns.FrEn("Rare inconnu", "Unknown rare") } return o end
+    local k = ns.RareKills(r.id)
+    if k and g.t and (k.t or 0) >= g.t then o.done = true; o.steps[1] = { text = ns.FrEn("Tué", "Killed"), done = true } return o end
+    local lvl = num(UnitLevel and UnitLevel("player")) or 60
+    if r.lo > lvl + 3 then o.steps[1] = { text = ns.FrEn("Niveau", "Level"), cur = lvl, need = r.lo - 3 } end
+    local spots, first, n = {}, nil, 0
+    for _, p in ipairs(r.places) do
+      local t = {}
+      for _, s in ipairs(p.pts) do t[#t + 1] = s[1] .. "," .. s[2] end
+      if #t > 0 then spots[p.map] = table.concat(t, " "); first = first or p.map; n = n + #t end
+    end
+    local map = myPlace()
+    local best = ns.RareNearest(r)
+    if not spots[map or 0] and best then first = best[1] end
+    local seen = ns.RareSeen(r.id)
+    local fresh = seen and not seen.dead and seen.map and seen.x and seen.y and clock() - (seen.t or 0) < 1800
+    local at = fresh and { map = seen.map, x = seen.x, y = seen.y, label = r.name } or first and G.nearest(spots, first, r.name) or nil
+    local back = ns.RareReturnText(r, seen)
+    o.steps[#o.steps + 1] = { text = string.format(ns.FrEn("Trouve et tue %s", "Find and kill %s"), r.name), at = at,
+      where = at and ns.UiMapName(at.map) .. (back and " · " .. back or fresh and ns.FrEn(" · vu il y a peu", " · seen recently") or n > 1 and " · " .. ns.N(n, ns.FrEn("endroit possible", "possible spot"), ns.FrEn("endroits possibles", "possible spots")) or "") or back or nil,
+      tip = ns.RareLevelText(r) .. (r.elite and "\n" .. ns.FrEn("C'est un élite : viens à plusieurs si tu n'es pas sûr de toi.", "It is an elite: bring friends if you are not sure.") or "") }
+    o.story = ns.FrEn("Fais le tour des endroits où il peut apparaître : la flèche passe au suivant quand il n'y est pas.", "Go around the places where it can appear: the arrow moves to the next one when it is not there.")
+    return o
+  end
+end
+
 -- Le jeu annonce ses marques par rafales (plusieurs fois par seconde près d'une marque) : lues tout de suite la
 -- première fois de chaque seconde, puis une seule fois de plus au bout de 0,3 s pour tout ce qui est arrivé entre-temps
 local vAt, vAgain = -1e9, false

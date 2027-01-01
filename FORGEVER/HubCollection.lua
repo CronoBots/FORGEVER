@@ -26,6 +26,7 @@ local function priceOf(row, sources)
 end
 local function detail(list, row, sources)
   local me = row.kind .. row.id
+  ns._FollowRow(list, "coll", me, not row.owned, FrEn("Ce qu'elle demande et où aller, sous tes quêtes", "What it takes and where to go, under your quests"), again)
   for i, s in ipairs(sources) do
     local can = s.map and s.x and s.y and (s.x > 0 or s.y > 0)
     local sub = {}
