@@ -511,7 +511,7 @@ local function unfolded(r)
 end
 -- « À découvrir » : les aides les plus parlantes, par moment de jeu (les vraies lignes des Réglages : même interrupteur)
 local DISCOVER = {
-  { title = "En quête", keys = { "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
+  { title = "En quête", keys = { "questFaces", "questMarks", "questAreas", "questItem", "questDropTip", "questReward", "arrow" } },
   { title = "Sacs, butin et marchands", keys = { "bagView", "bagArrows", "bagsFull", "quickLoot", "sellJunk", "autoRepair", "lootToast" } },
   { title = "Donjons et raids", keys = { "dungeonWindow", "bossAlert", "rollWho" } },
   { title = "Champs de bataille", keys = { "bgHelper", "bgStats", "bgLive" } },

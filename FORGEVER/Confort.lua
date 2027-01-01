@@ -160,7 +160,7 @@ ns.CONFORT_PLAN = {
     { "Tes objectifs", "goals" },
     { "Automatique", "autoAccept", "autoTurnIn", "questShiftOnly" },
     { "Passer le dialogue des PNJ de service", "gossipVendor", "gossipTrainer", "gossipBank", "gossipOther", "gossipStable", "gossipTabard", "gossipBattle" },
-    { "Repères", "questMarks", "questDropTip", "questSparkles", "questItem" },
+    { "Repères", "questFaces", "questMarks", "questDropTip", "questSparkles", "questItem" },
     { "Récompenses", "questReward", "questSellCoin", "questXP" },
     { "En groupe", "questGroupTip", "questShare" },
   },

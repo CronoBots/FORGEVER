@@ -1,0 +1,404 @@
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
+
+-- Cibles de tes quêtes (01/01/2027, demandé : « sur la gauche de l'écran, le visage 3D de ce monstre, et pouvoir cliquer
+-- dessus pour le cibler avec un crâne posé dessus »). Une ligne par objectif pas fini : le monstre à tuer, ou celui qui
+-- porte l'objet demandé. Un clic du joueur lance la macro du bouton sécurisé du jeu (cibler, puis poser le signe) ;
+-- l'addon ne cible et ne marque jamais seul. Les boutons ne changent que hors combat (règle du jeu) ; les chiffres, eux,
+-- suivent aussi pendant le combat.
+-- Monstres : QuetesMonstresData.lua et ConfortQuetesData.lua (QuestieDB, GPL-3.0) ; noms : ceux que rend le jeu.
+
+local MAX, W, H, GAP, FACE = 5, 226, 50, 4, 42
+local MAX_MACRO = 250 -- octets d'une macro (le jeu en lit 255)
+local KILL_ICON = "Interface\\Icons\\INV_Sword_04"
+
+ns.ConfortDefine("quetes", "Repères", {
+  { key = "questFaces", label = "Cibles de tes quêtes à l'écran", desc = "À gauche de l'écran : le visage du monstre à tuer, ou de celui qui porte l'objet demandé, et ta progression. Un clic le cible et lui pose ton signe. Clic droit : la flèche t'y mène.", def = false },
+  { key = "questFacesTracked", parent = "questFaces", label = "Cibles : seulement les quêtes suivies", desc = "Celles affichées à l'écran. Coupé : toutes les quêtes de ton journal.", def = true },
+  { key = "questFacesItems", parent = "questFaces", label = "Aussi les monstres qui portent un objet de quête", desc = "Celui qui donne l'objet le plus souvent, ou celui qui est près de toi.", def = true },
+  { key = "questFacesMax", parent = "questFaces", kind = "choice", label = "Cibles affichées au plus", desc = "Les plus proches d'abord.", def = 4, options = { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" } } },
+})
+
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, a = pcall(fn, ...); if ok then return a end end
+local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+
+---------------------------------------------------------------------------
+-- Quel monstre pour quel objectif
+---------------------------------------------------------------------------
+-- Nom du monstre dans la phrase de l'objectif : « Guide Mort-bois : 3/6 personnages tués », « Sanglier tacheté tué : 3/8 »,
+-- « 3/8 Mottled Boar slain ». nil si la phrase ne parle pas de tuer (réveiller, aider…)
+local KILLED = { "tué", "slain", "killed", "getötet", "besiegt", "muert", "asesinad", "matad", "mort", "derrotad", "abatid", "убит" }
+local function isKill(w)
+  w = w:lower()
+  for _, k in ipairs(KILLED) do if w:sub(1, #k) == k then return true end end
+  return false
+end
+local function killName(text)
+  text = str(text)
+  if not text then return nil end
+  local name, after = text:match("^(.-)%s*:%s*%d+%s*/%s*%d+%s*(.-)$")
+  if not name then name, after = text:match("^%d+%s*/%s*%d+%s+(.+)$"), "" end
+  if not str(name) then return nil end
+  name = name:gsub("\194\160", " "):gsub("%s+$", "")
+  for w in after:gmatch("%S+") do if isKill(w) then return name end end
+  local short, last = name:match("^(.-)%s+(%S+)$")
+  if short and short ~= "" and isKill(last) then return short end
+  return nil
+end
+ns._QuestKillName = killName -- (tests)
+
+-- Nom d'un PNJ dans la langue du jeu : connu, sinon demandé au client, qui répond parfois après coup
+local names, waiting = {}, {} -- waiting[npc] = nombre d'essais
+local function npcName(id)
+  if names[id] then return names[id] end
+  local n = ns.NpcClientName and ns.NpcClientName(id) or ns._ClientNpcName and ns._ClientNpcName(id)
+  if n then names[id], waiting[id] = n, nil else waiting[id] = waiting[id] or 0 end
+  return n
+end
+-- Le client connaît-il son allure ? (un modèle demandé trop tôt reste vide)
+local ready = {}
+local function hasLook(id)
+  if ready[id] then return true end
+  if ns._ClientNpcName and ns._ClientNpcName(id) then ready[id], waiting[id] = true, nil; return true end
+  waiting[id] = waiting[id] or 0
+  return false
+end
+
+-- Monstres vivants dont la barre de nom est à l'écran : [nom] = unité
+local function seen()
+  local out = {}
+  for _, plate in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
+    local unit = plate.namePlateUnitToken or plate.unitToken
+    local n = unit and str(ask(UnitName, unit))
+    if n and ask(UnitIsDead, unit) ~= true then out[n] = out[n] or unit end
+  end
+  return out
+end
+
+-- La place la plus proche d'un objectif : { map, x, y }, distance
+local function nearest(q, key, map)
+  local t = map and ns._QuestSpots and ns._QuestSpots(map)[q]
+  local best, far
+  for _, p in ipairs(t and t[key] or {}) do
+    local d = num(ask(ns.DistanceTo, map, p.x, p.y)) or 1e6
+    if not far or d < far then best, far = { map = map, x = p.x, y = p.y }, d end
+  end
+  return best, far
+end
+
+-- Monstres de chaque objectif à tuer d'une quête : { { npc, … }, … } et true si leur ordre est celui du jeu
+local function kills(q)
+  local raw, out = ns.QUEST_KILLS and ns.QUEST_KILLS[q], {}
+  if not raw then return out, false end
+  for part in raw:gsub("^%?", ""):gmatch("[^;]+") do
+    local l = {}
+    for id in part:gmatch("%d+") do l[#l + 1] = tonumber(id) end
+    out[#out + 1] = l
+  end
+  return out, raw:sub(1, 1) ~= "?"
+end
+
+-- L'objectif à tuer n° i : { names, npc }
+local function killTarget(q, i, count, text)
+  local groups, sure = kills(q)
+  local function named(l)
+    local t = { names = {}, npc = l[1] }
+    for _, id in ipairs(l) do local n = npcName(id); if n then t.names[#t.names + 1] = n; t.ids = t.ids or {}; t.ids[n] = id end end
+    return t
+  end
+  -- Le monstre dont le nom est écrit dans l'objectif ; sinon, le même rang que dans le journal
+  local best
+  for _, l in ipairs(groups) do
+    for _, id in ipairs(l) do
+      local n = npcName(id)
+      if n and text:find(n, 1, true) and (not best or #n > #best.by) then best = named(l); best.by, best.npc = n, id end
+    end
+  end
+  if best then return best end
+  local name = killName(text)
+  local l = sure and #groups == count and groups[i] or nil
+  if name then return { names = { name }, npc = l and l[1] or nil } end
+  if l then local t = named(l); if #t.names > 0 then return t end end
+  return nil
+end
+
+-- Porteurs d'un objet : les plus généreux d'abord, sans ceux qui le donnent trois fois moins souvent que le meilleur
+local PER_ITEM = 24
+local function carriers(q, text)
+  for item, list in ((ns.CONFORT_QUEST_DROPS or {})[q] or ""):gmatch("(%d+):([%d,%-]+)") do
+    item = tonumber(item)
+    local iname = str(ask(C_Item and C_Item.GetItemNameByID, item))
+    -- (nom pas encore reçu : demandé au jeu, et relu une seconde plus tard)
+    if iname then waiting[-item] = nil
+    else waiting[-item] = waiting[-item] or 0; ask(C_Item and C_Item.RequestLoadItemDataByID, item) end
+    if iname and text:find(iname, 1, true) then
+      local mobs, best = {}, 0
+      for a, b in (list .. ","):gmatch("(%d+)%-?(%d*),") do
+        a, b = tonumber(a), tonumber(b) or tonumber(a)
+        for npc = a, math.min(b, a + PER_ITEM) do
+          if #mobs >= PER_ITEM then break end
+          local p = ns._QuestDropChance and ns._QuestDropChance(item, npc) or 0
+          mobs[#mobs + 1] = { npc = npc, p = p }
+          best = math.max(best, p)
+        end
+      end
+      table.sort(mobs, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.npc < b.npc end)
+      local t = { names = {}, ids = {}, item = item, chance = mobs[1] and mobs[1].p > 0 and mobs[1].p or nil }
+      for _, m in ipairs(mobs) do
+        local n = m.p >= best / 3 and npcName(m.npc)
+        if n and not t.ids[n] then t.names[#t.names + 1] = n; t.ids[n] = m.npc; t.npc = t.npc or m.npc end
+      end
+      return #t.names > 0 and t or nil
+    end
+  end
+end
+
+local function tracked(Q, q) return not Q.GetQuestWatchType or ask(Q.GetQuestWatchType, q) ~= nil end
+-- Une ligne par objectif : { key, quest, title, names, npc, item, chance, have, need, near, at, far, super }
+local function targets(max)
+  local Q, out = C_QuestLog, {}
+  if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo and Q.GetQuestObjectives) then return out end
+  local map, near = num(ask(C_Map and C_Map.GetBestMapForUnit, "player")), seen()
+  local super = num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID))
+  local only, items = ns:ConfortOn("questFacesTracked"), ns:ConfortOn("questFacesItems")
+  for i = 1, num(ask(Q.GetNumQuestLogEntries)) or 0 do
+    local info = ask(Q.GetInfo, i)
+    local q = type(info) == "table" and not info.isHeader and num(info.questID)
+    if q and (not only or q == super or tracked(Q, q)) and ask(Q.IsComplete, q) ~= true then
+      local objs, count = ask(Q.GetQuestObjectives, q) or {}, 0
+      for _, o in ipairs(objs) do if type(o) == "table" and o.type == "monster" then count = count + 1 end end
+      local m, it = 0, 0
+      for n, o in ipairs(objs) do
+        local text, t, key = type(o) == "table" and str(o.text) or nil, nil, nil
+        if text and o.type == "monster" then
+          m = m + 1; key = "m" .. m
+          if not o.finished then t = killTarget(q, m, count, text) end
+        elseif text and o.type == "item" then
+          it = it + 1; key = "i" .. it
+          if items and not o.finished then t = carriers(q, text) end
+        end
+        if t then
+          -- Celui qui est devant toi passe en tête de la macro, et c'est son visage
+          for k, name in ipairs(t.names) do
+            if near[name] then
+              t.near = near[name]
+              table.remove(t.names, k); table.insert(t.names, 1, name)
+              if t.ids and t.ids[name] then t.npc = t.ids[name] end
+              break
+            end
+          end
+          t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
+          t.have, t.need, t.super = num(o.numFulfilled) or 0, num(o.numRequired) or 0, q == super
+          t.at, t.far = nearest(q, key, map)
+          out[#out + 1] = t
+        end
+      end
+    end
+  end
+  local function before(a, b)
+    if a.super ~= b.super then return a.super end
+    local x, y = a.far or 1e9, b.far or 1e9
+    if x ~= y then return x < y end
+    return a.quest < b.quest or a.quest == b.quest and a.n < b.n
+  end
+  table.sort(out, before)
+  -- Un même monstre demandé deux fois : une seule ligne
+  local had, list = {}, {}
+  for _, t in ipairs(out) do if not had[t.names[1]] then had[t.names[1]] = true; list[#list + 1] = t end end
+  -- Trop de lignes : ceux qui sont devant toi d'abord ; l'ordre à l'écran, lui, ne bouge pas quand un monstre passe
+  if max and #list > max then
+    local keep = {}
+    for _, near in ipairs({ true, false }) do
+      for _, t in ipairs(list) do if (t.near ~= nil) == near and #keep < max then keep[#keep + 1] = t end end
+    end
+    table.sort(keep, before)
+    return keep
+  end
+  return list
+end
+
+-- La macro : rien ne reste ciblé d'avant (hors combat), puis chaque nom tant que rien n'est ciblé, jamais un mort ; le
+-- signe seulement sur un ennemi vivant qui n'en a pas. keep : on vise déjà l'un d'eux, le jeu passe au suivant du même nom.
+local function macro(list, keep)
+  local m = ns.TargetMark()
+  local tail = m > 0 and ("\n" .. ns.MarkCommand() .. " [harm,nodead] ~" .. m) or ""
+  local s = keep and "" or "/cleartarget [nocombat][dead]\n"
+  for i, name in ipairs(list) do
+    local line = "/targetexact " .. (i > 1 and "[noexists] " or "") .. name .. "\n/cleartarget [dead]"
+    if i > 1 and #s + #line + 1 + #tail > MAX_MACRO then break end
+    s = s .. (i > 1 and "\n" or "") .. line
+  end
+  return s .. tail
+end
+
+---------------------------------------------------------------------------
+-- À l'écran
+---------------------------------------------------------------------------
+local box, rows, list = nil, {}, {}
+local refresh
+local function place()
+  local p = ns.db.confortPos and ns.db.confortPos.ciblesQuete
+  box:ClearAllPoints()
+  if type(p) == "table" and p[1] then box:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else box:SetPoint("LEFT", UIParent, "LEFT", 24, 60) end
+end
+local function drop()
+  if not (box and box.moving) then return end
+  box.moving = false
+  box:StopMovingOrSizing()
+  local p, _, rp, x, y = box:GetPoint()
+  ns.db.confortPos = ns.db.confortPos or {}
+  ns.db.confortPos.ciblesQuete = { p, rp, x, y }
+end
+local function tip(b)
+  local t = b.t
+  if not t then return end
+  GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(t.names[1], 1, 0.82, 0)
+  GameTooltip:AddLine(t.title, 1, 1, 1, true)
+  if t.item then
+    local iname = str(ask(C_Item and C_Item.GetItemNameByID, t.item))
+    if iname then GameTooltip:AddDoubleLine(iname, t.chance and ns._QuestChanceText and ns._QuestChanceText(t.chance) or " ", 0.3, 1, 0.35, 1, 1, 1) end
+  end
+  if #t.names > 1 then
+    GameTooltip:AddLine(ns.FrEn("Comptent aussi :", "Also count:"), 0.7, 0.72, 0.78)
+    for i = 2, math.min(#t.names, 6) do GameTooltip:AddLine("  " .. t.names[i], 1, 1, 1) end
+  end
+  local m = ns.TargetMark()
+  ns.TrAdd(GameTooltip, m > 0 and "Clic : le cibler et lui poser ton signe" or "Clic : le cibler", 0.3, 1, 0.3)
+  if t.at then ns.TrAdd(GameTooltip, "Clic droit : la flèche t'y mène", 0.3, 1, 0.3) end
+  ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
+  GameTooltip:Show()
+end
+local function build(i)
+  local b = CreateFrame("Button", "FORGEVERCibleQuete" .. i, box, "SecureActionButtonTemplate")
+  b.t, b.drawn = false, false
+  b:SetSize(W, H); b:SetPoint("TOPLEFT", 0, -(i - 1) * (H + GAP)); b:Hide()
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:SetAttribute("useOnKeyDown", false); b:SetAttribute("type1", "macro")
+  -- Le fond des infobulles du jeu, dessous : il ne prend pas la souris
+  local back = CreateFrame("Frame", nil, b, "TooltipBackdropTemplate"); back:SetAllPoints(); back:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
+  b.back = back
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT"); b.hover:SetPoint("TOPLEFT", 3, -3); b.hover:SetPoint("BOTTOMRIGHT", -3, 3); b.hover:SetColorTexture(1, 0.82, 0, 0.12)
+  -- Halo quand il est devant toi
+  b.glow = back:CreateTexture(nil, "ARTWORK"); b.glow:SetPoint("TOPLEFT", 3, -3); b.glow:SetPoint("BOTTOMLEFT", 3, 3); b.glow:SetWidth(3); b.glow:SetColorTexture(0.3, 1, 0.35, 0.95); b.glow:Hide()
+  b.face = b:CreateTexture(nil, "ARTWORK"); b.face:SetSize(FACE - 6, FACE - 6); b.face:SetPoint("LEFT", 10, 0)
+  b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetPoint("TOPLEFT", b.face, -1, 1); b.edge:SetPoint("BOTTOMRIGHT", b.face, 1, -1); b.edge:SetColorTexture(0.55, 0.42, 0.14, 1)
+  b.dark = b:CreateTexture(nil, "BORDER"); b.dark:SetAllPoints(b.face); b.dark:SetColorTexture(0.05, 0.06, 0.1, 1)
+  b.model = CreateFrame("PlayerModel", nil, b); b.model:SetAllPoints(b.face); b.model:Hide()
+  if b.model.EnableMouse then b.model:EnableMouse(false) end
+  if b.model.SetKeepModelOnHide then b.model:SetKeepModelOnHide(true) end
+  -- Par-dessus le visage : le signe qui sera posé
+  b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel(b:GetFrameLevel() + 3)
+  b.mark = b.over:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(16, 16); b.mark:SetPoint("CENTER", b.face, "BOTTOMRIGHT", -3, 4)
+  b.count = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.count:SetPoint("TOPRIGHT", -10, -9); b.count:SetJustifyH("RIGHT")
+  b.name = b.over:CreateFontString(nil, "OVERLAY", "GameFontNormal"); b.name:SetPoint("TOPLEFT", b.face, "TOPRIGHT", 9, -1); b.name:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
+  b.quest = b.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.quest:SetPoint("BOTTOMLEFT", b.face, "BOTTOMRIGHT", 9, 2); b.quest:SetPoint("RIGHT", -10, 0)
+  b.quest:SetTextColor(0.75, 0.77, 0.83)
+  for _, t in ipairs({ b.name, b.quest }) do t:SetJustifyH("LEFT"); if t.SetWordWrap then t:SetWordWrap(false) end end
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function() if calm() then GameTooltip:Hide(); box:StartMoving(); box.moving = true end end)
+  b:SetScript("OnDragStop", drop)
+  b:SetScript("OnEnter", tip)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Tu vises déjà l'un d'eux : la macro passe au suivant (hors combat ; en combat elle reste telle qu'elle est)
+  b:SetScript("PreClick", function(self, mouse)
+    if mouse ~= "LeftButton" or not (self.t and calm()) then return end
+    local on, keep = ask(UnitIsDead, "target") ~= true and str(ask(UnitName, "target")), false
+    for _, n in ipairs(self.t.names) do if on == n then keep = true end end
+    self:SetAttribute("macrotext1", macro(self.t.names, keep))
+  end)
+  b:SetScript("PostClick", function(self, mouse)
+    local t = self.t
+    if mouse ~= "RightButton" or not (t and t.at) then return end
+    if ns.GoTo(t.at.map, t.at.x, t.at.y, t.names[1]) then ns.Notice(string.format(ns.FrEn("La flèche te mène à : %s", "The arrow leads you to: %s"), t.names[1])) end
+  end)
+  rows[i] = b
+  return b
+end
+
+-- Le visage : son modèle en 3D dès que le jeu le connaît, sinon le portrait du monstre en vue, sinon une image
+local function paintFace(b, t)
+  if t.npc and b.model.SetCreature and hasLook(t.npc) then
+    if b.drawn ~= t.npc then
+      b.model:Show()
+      if pcall(b.model.SetCreature, b.model, t.npc) then
+        b.drawn = t.npc
+        if b.model.SetPortraitZoom then pcall(b.model.SetPortraitZoom, b.model, 1) end
+      else b.drawn = false end
+    end
+    if b.drawn then b.model:Show(); b.face:Hide(); return end
+  end
+  b.drawn = false
+  b.model:Hide(); b.face:Show()
+  if t.near and SetPortraitTexture and pcall(SetPortraitTexture, b.face, t.near) then b.face:SetTexCoord(0, 1, 0, 1); return end
+  b.face:SetTexture(t.item and ask(C_Item and C_Item.GetItemIconByID, t.item) or KILL_ICON); b.face:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+end
+-- Les chiffres (permis aussi en combat) : « 3/6 », une coche quand c'est fini
+local function paintCount(b)
+  local t = b.t
+  if not t then return end
+  local o = (ask(C_QuestLog.GetQuestObjectives, t.quest) or {})[t.n]
+  if type(o) == "table" then t.have, t.need, t.finished = num(o.numFulfilled) or t.have, num(o.numRequired) or t.need, o.finished == true end
+  b.count:SetText(t.finished and "|A:common-icon-checkmark:14:14|a" or t.need > 0 and (t.have .. "/" .. t.need) or "")
+  b.over:SetAlpha(t.finished and 0.55 or 1)
+end
+local function paint(b, t)
+  b.t = t
+  b:SetAttribute("macrotext1", macro(t.names))
+  b.name:SetText(t.names[1]); b.quest:SetText(t.title)
+  b.glow:SetShown(t.near ~= nil)
+  local m = ns.TargetMark()
+  b.mark:SetShown(m > 0)
+  if m > 0 then b.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m) end
+  paintFace(b, t); paintCount(b)
+  b:Show()
+  if GameTooltip:IsOwned(b) then tip(b) end
+end
+local function hidden()
+  if not ns:ConfortOn("questFaces") or ask(UnitOnTaxi, "player") then return true end
+  local inside, kind = false, nil
+  if IsInInstance then inside, kind = IsInInstance() end
+  return inside and (kind == "pvp" or kind == "arena") -- (champ de bataille : tes quêtes attendent dehors)
+end
+local retry
+local function draw()
+  if box and box.moving then return end
+  list = hidden() and {} or targets(math.min(num(ns:Confort("questFacesMax")) or 4, MAX))
+  local n = #list
+  if n > 0 and not box then
+    box = CreateFrame("Frame", "FORGEVERCiblesQuete", UIParent); box.moving = false
+    box:SetFrameStrata("LOW"); box:SetMovable(true); box:SetClampedToScreen(true); box:SetSize(W, H)
+    place()
+  end
+  if not box then return end
+  for i = 1, n do paint(rows[i] or build(i), list[i]) end
+  for i = n + 1, #rows do rows[i]:Hide(); rows[i].t = false; rows[i]:SetAttribute("macrotext1", nil) end
+  box:SetShown(n > 0)
+  box:SetHeight(math.max(1, n * (H + GAP) - GAP))
+  -- Un nom ou un visage que le jeu cherche encore : on redemande, trente fois au plus
+  local more = false
+  for id, k in pairs(waiting) do if k < 30 then waiting[id] = k + 1; more = true end end
+  if more and not retry and not hidden() then
+    retry = true
+    C_Timer.After(1, function() retry = false; refresh() end)
+  end
+end
+local soon = false
+function refresh()
+  if soon then return end
+  soon = true
+  C_Timer.After(0.5, function()
+    soon = false
+    if not calm() then for _, b in ipairs(rows) do if b:IsShown() then paintCount(b) end end end
+    ns.ConfortCalm("questFaces", draw)
+  end)
+end
+ns.ConfortEvent("questFaces", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
+  "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }, function() refresh() end)
+ns.ConfortEvent("questFaces", "PLAYER_REGEN_DISABLED", drop) -- (en combat, le jeu ne laisse plus le lâcher)
+ns.ConfortWhen({ "questFaces", "questFacesTracked", "questFacesItems", "questFacesMax", "targetMark" }, function()
+  _G["BINDING_NAME_CLICK FORGEVERCibleQuete1:LeftButton"] = ns.FrEn("Cibler le monstre de ta quête", "Target your quest's monster")
+  refresh()
+end)
+ns._QuestFaces = { targets = targets, macro = macro, draw = function() draw() end, rows = function() return rows end, box = function() return box end } -- (tests)

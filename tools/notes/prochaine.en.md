@@ -70,3 +70,4 @@
 - **FORGEVER knows your faction and your race.** The quest giver, vendor or dungeon it suggests is always on your side, and an item each faction gets from a different quest shows yours.
 - **Many more class quests.** Undead paladin, human hunter, Skyborne, Cat Form, lockpicking, the incubus, the warrior's armor, the mage's robe: every step, with its quest giver.
 - **Closer to your class.** Ammo for warriors and rogues, poisons, powders and gems are tracked as soon as you need them. Buff reminders also know the healthstone, the soulstone and the mana gem. <!-- option: homeClass -->
+- **Your quest targets, on the left of the screen.** The 3D face of the monster to kill, or of the one carrying the item you need, with your progress. Click it: it is targeted, with a skull over its head. Right-click: the arrow leads you there. <!-- option: questFaces -->

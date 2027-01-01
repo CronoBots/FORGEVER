@@ -492,6 +492,7 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
     end
   end
 end)
+ns._QuestDropChance, ns._QuestChanceText = function(...) return dropChance(...) end, function(...) return chanceText(...) end -- (QuetesCibles.lua)
 -- Premier objectif pas encore fini de cette unité : à tuer (vrai ou faux), « 3/8 »
 local function objective(unit)
   local data = ask(C_TooltipInfo and C_TooltipInfo.GetUnit, unit)

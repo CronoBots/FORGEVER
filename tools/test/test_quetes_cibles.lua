@@ -1,0 +1,93 @@
+-- Cibles de tes quêtes (QuetesCibles.lua) : visage, progression, macro du bouton sécurisé, rien de changé en combat
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 50, faction = "Horde", name = "Drakotan" }
+NEW_PLAYER = true
+COMBAT = false
+InCombatLockdown = function() return COMBAT end
+local LOG = { { questID = 8460, title = "Allié des Grumegueules" }, { questID = 789, title = "L'aiguillon du scorpide" } }
+local function kill(n, have) return { type = "monster", text = n .. " : " .. have .. "/6 personnages tués", finished = have >= 6, numFulfilled = have, numRequired = 6 } end
+local OBJ = {
+  [8460] = { kill("Guerrier Mort-bois", 6), kill("Guide Mort-bois", 3), kill("Jardinier Mort-bois", 6) },
+  [789] = { { type = "item", text = "Queue de scorpide : 3/10", finished = false, numFulfilled = 3, numRequired = 10 } },
+}
+local WATCH = { [8460] = 1, [789] = 1 }
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.GetNumQuestLogEntries = function() return #LOG end
+C_QuestLog.GetInfo = function(i) return LOG[i] end
+C_QuestLog.GetQuestObjectives = function(q) return OBJ[q] end
+C_QuestLog.IsComplete = function() return false end
+C_QuestLog.GetQuestWatchType = function(q) return WATCH[q] end
+C_Item = C_Item or {}
+C_Item.GetItemNameByID = function(id) if id == 4862 then return "Queue de scorpide" end end
+C_Item.GetItemIconByID = function() return 134321 end
+local NAMES = { [7153] = "Guerrier Mort-bois", [7155] = "Guide Mort-bois", [7154] = "Jardinier Mort-bois", [3124] = "Scorpide ouvrier", [3281] = "Scorpide guerrier" }
+local TAXI, SUPER, INST = false, 8460, nil
+UnitOnTaxi = function() return TAXI end
+IsInInstance = function() return INST ~= nil, INST or "none" end
+C_SuperTrack = { GetSuperTrackedQuestID = function() return SUPER end }
+local plates, UNITS = {}, {}
+C_NamePlate = { GetNamePlates = function() return plates end, GetNamePlateForUnit = function() end }
+UnitName = function(u) if UNITS[u] then return UNITS[u] end if u == "player" then return "Drakotan" end end
+UnitIsDead = function() return false end
+MockFrame.SetAttribute = function(s, k, v) assert(not COMBAT, "attribut changé en combat"); local a = rawget(s, "_attr") or {}; s._attr = a; a[k] = v end
+MockFrame.GetAttribute = function(s, k) local a = rawget(s, "_attr"); return a and a[k] end
+local LOOK = {}
+MockFrame.SetCreature = function(s, id) s._creature = id end
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns.NpcClientName = function(id) return NAMES[id] end
+ns._ClientNpcName = function(id) return LOOK[id] and NAMES[id] or nil end
+local fails = 0
+local function check(l, ok, v) print((ok and "OK     " or "ÉCHEC  ") .. l .. (ok and "" or "  → " .. tostring(v))); if not ok then fails = fails + 1 end end
+local F = ns._QuestFaces
+
+-- Nom lu dans la phrase de l'objectif
+local k = ns._QuestKillName
+check("« Nom : 3/6 personnages tués »", k("Guide Mort-bois : 3/6 personnages tués") == "Guide Mort-bois", k("Guide Mort-bois : 3/6 personnages tués"))
+check("« Nom tué : 3/8 », « Name slain: 3/8 », « 3/8 Name slain »", k("Sanglier tacheté tué : 3/8") == "Sanglier tacheté" and k("Mottled Boar slain: 3/8") == "Mottled Boar" and k("3/8 Mottled Boar slain") == "Mottled Boar")
+check("une autre phrase : rien", k("Péon réveillé : 1/5") == nil and k("Parlez à Salfa") == nil)
+
+check("coupé au départ : rien à l'écran", ns:ConfortOn("questFaces") == false and F.box() == nil)
+ns:SetConfort("questFaces", true); RunTimers()
+local L = F.targets()
+check("seulement les objectifs pas finis : le guide et un porteur", #L == 2 and L[1].names[1] == "Guide Mort-bois", #L)
+local b = F.rows()[1]
+check("la ligne : nom, quête, progression", b and b._shown and b.name._text == "Guide Mort-bois" and b.quest._text == "Allié des Grumegueules" and b.count._text == "3/6", b and b.count._text)
+local m = b:GetAttribute("macrotext1")
+check("clic : la macro cible puis marque un ennemi vivant", b:GetAttribute("type1") == "macro" and m:find("/targetexact Guide Mort-bois\n/cleartarget [dead]", 1, true) and m:find("[harm,nodead] ~8", 1, true), m)
+check("macro sous la limite du jeu", #m <= 255 and #F.rows()[2]:GetAttribute("macrotext1") <= 255)
+check("porteurs : plusieurs noms, tant que rien n'est ciblé", F.rows()[2]:GetAttribute("macrotext1"):find("/targetexact [noexists] ", 1, true), F.rows()[2]:GetAttribute("macrotext1"))
+-- Visage
+check("le jeu ne connaît pas encore son allure : pas de modèle", rawget(b.model, "_creature") == nil)
+LOOK[7155] = true; F.draw()
+check("dès qu'il la connaît : son visage en 3D", b.model._creature == 7155 and b.model._shown, b.model._creature)
+-- Signe choisi
+ns:SetConfort("targetMark", 0); RunTimers(); check("aucun signe : la macro cible seulement", not b:GetAttribute("macrotext1"):find("~", 1, true) and not b.mark._shown)
+ns:SetConfort("targetMark", 8); RunTimers()
+-- On vise déjà l'un d'eux : le suivant
+UNITS.target = "Guide Mort-bois"; b:GetScript("PreClick")(b, "LeftButton")
+check("déjà ciblé : la macro passe au suivant", not b:GetAttribute("macrotext1"):find("nocombat", 1, true))
+UNITS.target = nil; b:GetScript("PreClick")(b, "LeftButton"); check("sinon elle repart de rien", b:GetAttribute("macrotext1"):find("nocombat", 1, true))
+-- Devant toi
+plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1 = "Scorpide ouvrier"; F.draw()
+check("un monstre en vue : son halo, son nom en tête de la macro, sans changer de ligne", F.rows()[2].name._text == "Scorpide ouvrier" and F.rows()[2].glow._shown and not F.rows()[1].glow._shown, F.rows()[2].name._text)
+check("une seule ligne : celui qui est devant toi", F.targets(1)[1].names[1] == "Scorpide ouvrier")
+plates = {}; F.draw()
+-- En combat : les chiffres suivent, les boutons ne changent pas
+COMBAT = true; OBJ[8460][2] = kill("Guide Mort-bois", 4); FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+check("en combat : la progression suit", F.rows()[1].count._text == "4/6", F.rows()[1].count._text)
+OBJ[8460][2] = kill("Guide Mort-bois", 6); FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+check("fini en combat : une coche, la ligne reste", F.rows()[1]._shown and F.rows()[1].count._text:find("checkmark", 1, true))
+COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
+check("après le combat : la ligne part", F.rows()[1].name._text:find("^Scorpide"), F.rows()[1].name._text)
+OBJ[8460][2] = kill("Guide Mort-bois", 3)
+-- Options
+SUPER = nil; WATCH[8460] = nil; F.draw(); check("quête pas suivie : pas montrée", F.rows()[1].name._text:find("^Scorpide") and not F.rows()[2]._shown)
+ns:SetConfort("questFacesTracked", false); RunTimers(); check("toutes les quêtes du journal, au choix", #F.targets() == 2)
+ns:SetConfort("questFacesItems", false); RunTimers(); check("sans les porteurs d'objets, au choix", #F.targets() == 1 and F.targets()[1].names[1] == "Guide Mort-bois")
+ns:SetConfort("questFacesItems", true); ns:SetConfort("questFacesMax", 1); RunTimers(); check("nombre de lignes au choix", F.rows()[1]._shown and not F.rows()[2]._shown)
+TAXI = true; F.draw(); check("en vol : rien", not F.rows()[1]._shown); TAXI = false
+INST = "pvp"; F.draw(); check("en champ de bataille : rien", not F.rows()[1]._shown); INST = nil
+F.draw(); ns:SetConfort("questFaces", false); RunTimers(); check("option coupée : rien", not F.rows()[1]._shown)
+print(fails == 0 and "CIBLES OK" or (fails .. " ÉCHEC(S)"))
+if fails > 0 then error("échecs") end

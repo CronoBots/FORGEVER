@@ -97,6 +97,7 @@ local function markCommand()
   markCmd = "/targetmarker"
   return markCmd
 end
+ns.MarkCommand = markCommand
 -- Macro du bouton : la cible d'abord vidée (PNJ trop loin : rien n'est ciblé, le signe ne tombe pas sur un autre), puis
 -- « ~ » : pas de signe sur un PNJ qui en a déjà un
 function ns.TargetMacro(name, mark)

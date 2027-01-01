@@ -21,7 +21,7 @@ local NEIGHBOURS = {
   { dir = "OneForAll", ofa = true, keys = { "autoRepair", "sellJunk", "ahTab", "tooltipBis", "lootToast", "cdAlert", "tooltip", "bagArrows", "questReward",
     "dungeonWindow", "mapPins", "mapShare" } },
   { dir = "EasyWoW", keys = { "talentPlanNext", "ahOutbid", "questGroupTip", "homeNow", "arrow", "guildEventRemind", "raidReport" } },
-  { dir = "Polestar", keys = { "arrow", "questDropTip", "questLeftTip", "questMarks", "autoSummon", "autoRes", "autoRelease", "breathAlert", "questItem" } },
+  { dir = "Polestar", keys = { "arrow", "questDropTip", "questLeftTip", "questMarks", "questFaces", "autoSummon", "autoRes", "autoRelease", "breathAlert", "questItem" } },
   { dir = "Questie", keys = QUEST },
   { dir = "Leatrix_Plus", keys = { "autoAccept", "autoTurnIn", "autoRepair", "sellJunk", "autoRes", "autoRelease", "autoSummon", "inviteOn", "keywordOn", "duelOn",
     "hideErrors", "cameraZoom", "quickLoot", "copyChat", "tipMouse", "classColors", "durability", "mmSquare", "flightTimes", "moveWindows" } },

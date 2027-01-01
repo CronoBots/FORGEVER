@@ -28,6 +28,7 @@ ConfortQuetes.lua
 QuetesMonstresData.lua
 QuetesGroupe.lua
 QuetesCarte.lua
+QuetesCibles.lua
 Preparation.lua
 PrepWindow.lua
 HubQuetesClasse.lua

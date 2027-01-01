@@ -70,3 +70,4 @@
 - **FORGEVER connaît ton camp et ta race.** Le donneur de quête, le marchand ou le donjon conseillé est toujours du tien, et une pièce que chaque camp obtient par une quête différente te montre la tienne.
 - **Bien plus de quêtes de classe.** Le paladin mort-vivant, le chasseur humain, les Célestins, la forme de félin, le crochetage, l'incube, l'armure du guerrier, la robe du mage : chaque étape, avec son donneur.
 - **Plus proche de ta classe.** Les munitions du guerrier et du voleur, les poisons, les poudres et les gemmes sont suivis dès que tu en as besoin. Les rappels de buffs connaissent aussi la pierre de soins, la pierre d'âme et la gemme de mana. <!-- option: homeClass -->
+- **Les cibles de tes quêtes, à gauche de l'écran.** Le visage en 3D du monstre à tuer, ou de celui qui porte l'objet demandé, avec ta progression. Clique dessus : il est ciblé, avec un crâne au-dessus de la tête. Clic droit : la flèche t'y mène. <!-- option: questFaces -->
