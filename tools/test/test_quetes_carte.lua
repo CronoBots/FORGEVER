@@ -179,4 +179,50 @@ do
   C_Item.GetItemCount, C_SuperTrack, C_QuestLog.GetTitleForQuestID, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestsOnMap, C_Map.GetBestMapForUnit = count, st, title, done, nil, bestMap
   C_QuestLog.GetInfo, C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestObjectives = info, n, objs
 end
+---------------------------------------------------------------------------
+-- Contrôle de toutes les quêtes (01/01/2027, « contrôle complet des quêtes, et profond »)
+---------------------------------------------------------------------------
+do
+  local objsOf, side = C_QuestLog.GetQuestObjectives, UnitFactionGroup
+  local TYPE, all, obj = { m = "monster", i = "item", o = "object", e = "event", x = "log" }, {}, nil
+  C_QuestLog.GetQuestObjectives = function() return obj end
+  for map in pairs(ns.QUEST_SPOTS) do for q, t in pairs(ns._QuestSpots(map)) do all[q] = all[q] or {}; for k, l in pairs(t) do all[q][k] = true; for _, p in ipairs(l) do if p.x > 100 or p.y > 100 then check("sur la carte " .. q, false) end end end end end
+  -- Chaque objectif, seul à faire : ses lieux à lui, jamais ceux d'un autre
+  local n, empty, other = 0, nil, nil
+  for q, keys in pairs(all) do
+    local last = {}; for k in pairs(keys) do local s, r = k:sub(1, 1), tonumber(k:sub(2)); last[s] = math.max(last[s] or 0, r) end
+    obj = {}; for s, r in pairs(last) do for i = 1, r do obj[#obj + 1] = { type = TYPE[s], text = "?", key = s .. i } end end
+    for i, o in ipairs(obj) do
+      for j, p in ipairs(obj) do p.finished = j ~= i end
+      local l = ns.QuestPlaces(q); n = n + 1
+      if keys[o.key] and #l == 0 then empty = q .. " " .. o.key end
+      for _, p in ipairs(l) do if p.key ~= o.key then other = q .. " " .. o.key .. " > " .. p.key end end
+    end
+  end
+  check("tous les objectifs connus ont leur lieu", n > 3500 and not empty, empty or n)
+  check("… et jamais celui d'un autre objectif", not other, other)
+  -- Le jeu la range autrement que nous (« parler à » : lieu chez lui, monstre chez nous) : trouvée quand même
+  obj = { { type = "event", text = "?" } }; check("parler à Winna : trouvée", ns.QuestPlaces(4506)[1] and math.abs(ns.QuestPlaces(4506)[1].y - 52) < 1)
+  obj = { { type = "monster", text = "?" }, { type = "item", text = "?" }, { type = "event", text = "?" } }
+  check("dans le doute : rien plutôt qu'un lieu faux", #ns.QuestPlaces(93127) == 0)
+  -- Les sentinelles d'Hyjal : une place par pierre
+  obj = { { type = "object", text = "?" }, { type = "object", text = "?" }, { type = "object", text = "?" } }; check("sentinelles du sommet", #ns.QuestPlaces(93127) == 3)
+  -- Où la rendre : les quêtes répétables aussi, chez quelqu'un de ton camp
+  local ends = 0; for _, raw in pairs(ns.CONFORT_QUEST_PINS) do for list in raw:gmatch("%?[%d.]+,[%d.]+,o?%d+,([%d/]+)") do for _ in list:gmatch("%d+") do ends = ends + 1 end end end
+  check("où rendre : complet", ends > 5900, ends)
+  local p = ns.QuestPlaces(768, true)[1]; check("À rendre : aux Pitons-du-Tonnerre", p and p.map == 1456 and math.abs(p.x - 44.4) < 0.2, p and p.map)
+  check("… avec le nom de la personne", ns.QuestTurnIn(768) and ns.isStr(ns.QuestTurnIn(768).name), ns.QuestTurnIn(768) and ns.QuestTurnIn(768).name)
+  local camps = {}
+  for _, s in ipairs({ "Horde", "Alliance" }) do
+    UnitFactionGroup = function() return s end
+    for _, raw in pairs(ns.CONFORT_QUEST_PINS) do for list in raw:gmatch("%?[%d.]+,[%d.]+,o?%d+,([%d/]+)") do for id in list:gmatch("%d+") do
+      local l = ns.QuestPlaces(tonumber(id), true); local bad, good = false, false
+      for _, e in ipairs(l) do if ns.EnemyCity(e.map) or (e.who:sub(1, 1) ~= "o" and not ns.NpcTalks(e.who)) then bad = true else good = true end end
+      if bad and good then camps[#camps + 1] = s .. id end
+    end end end
+  end
+  check("jamais l'autre camp quand le tien peut la prendre", #camps == 0, camps[1])
+  check("Rexxar : ses trois passages", #ns.QuestPlaces(6567, true) == 3)
+  C_QuestLog.GetQuestObjectives, UnitFactionGroup = objsOf, side
+end
 if fails > 0 then os.exit(1) end

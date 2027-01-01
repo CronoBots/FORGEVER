@@ -74,6 +74,7 @@
 - **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->
 - **An objective no longer looks like a quest to pick up.** On the map, a step of a quest in progress shows three dots, not a "!". <!-- option: questAreas -->
 - **The right step first.** An item to find, an item to use or a portal to take before the rest, which your log does not mention: the arrow leads you there and tells you what to do. About forty quests fixed, including "Corrupted Sabers". <!-- option: arrow -->
+- **Every quest checked.** Each objective was compared with the latest Forever data. Nearly 1,400 more quests know where to go once done, mostly repeatable ones, and the addon knows more places in Mount Hyjal. <!-- option: arrow -->
 - **Felwood plants.** The arrow waits until you reach the plant before showing the next one, and knows more places. <!-- option: goals -->
 - **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->
 - **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. Click a quest's name to follow it. <!-- option: questFaces -->

@@ -289,14 +289,11 @@ function ns.QuestObjectiveSpot(id)
   local maps = id and questMaps(id)
   if not (maps and ns._QuestSpots) then return nil end
   -- Objectifs pas finis, dans l'ordre du jeu : « m1 », « i2 »…
-  local open, rank = {}, {}
+  local open = {}
   local ok, objs = pcall((C_QuestLog and C_QuestLog.GetQuestObjectives) or function() end, id)
-  for _, o in ipairs(ok and type(objs) == "table" and objs or {}) do
-    if type(o) == "table" then
-      local k = KIND[ns.isStr(o.type) and o.type or ""] or "?"
-      rank[k] = (rank[k] or 0) + 1
-      if o.finished ~= true then open[#open + 1] = { key = k .. rank[k], text = ns.isStr(o.text) and o.text or nil } end
-    end
+  local keys = ns.QuestKeys(id, ok and objs)
+  for i, o in ipairs(ok and type(objs) == "table" and objs or {}) do
+    if type(o) == "table" and o.finished ~= true then open[#open + 1] = { key = keys[i], text = ns.isStr(o.text) and o.text or nil } end
   end
   local me = here()
   local best, bd, bText

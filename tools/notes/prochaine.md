@@ -74,6 +74,7 @@
 - **Pas de monstre déjà pris.** Un clic sur une cible ignore ceux qu'un autre joueur attaque déjà, et te le dit s'il n'y en a pas d'autre en vue. <!-- option: questFaces -->
 - **Un objectif ne ressemble plus à une quête à prendre.** Sur la carte, l'étape d'une quête en cours porte trois points, plus un « ! ». <!-- option: questAreas -->
 - **La bonne étape d'abord.** Un objet à trouver, à utiliser ou un portail à prendre avant le reste, que ton journal ne dit pas : la flèche t'y mène et te dit quoi faire. Une quarantaine de quêtes corrigées, dont « Sabres corrompus ». <!-- option: arrow -->
+- **Toutes les quêtes vérifiées.** Chaque objectif a été comparé à la dernière base de Forever. Près de 1 400 quêtes de plus savent où aller quand elles sont finies, surtout les répétables, et l'addon connaît plus de lieux au mont Hyjal. <!-- option: arrow -->
 - **Plantes de Gangrebois.** La flèche attend que tu sois devant la plante avant de montrer la suivante, et connaît plus d'endroits. <!-- option: goals -->
 - **Des repères qui s'effacent.** Un repère posé par FORGEVER part quand tu arrives, quand l'objectif est fini ou quand tu suis autre chose. <!-- option: arrow -->
 - **Cibles de tes quêtes, plus claires.** Une carte par quête, avec ses monstres, ton avancée et la distance, et seulement les quêtes de ta zone. Un clic sur le nom d'une quête la suit. <!-- option: questFaces -->

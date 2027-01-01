@@ -245,6 +245,7 @@ local function targets(max)
           end
           t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
           t.have, t.need, t.super = num(o.numFulfilled) or 0, num(o.numRequired) or 0, q == super
+          key = (ns.QuestKeys and ns.QuestKeys(q, objs) or {})[n] or key -- (nos données la rangent parfois autrement)
           t.spot = key
           t.at, t.far = nearest(q, key, zone)
           if not t.at and not here then -- (ses lieux sont dans une autre zone : la flèche sait y mener)

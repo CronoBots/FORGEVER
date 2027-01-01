@@ -2,6 +2,7 @@
 -- Source : QuestieDB Forever (GPL-3.0), corrections comprises. À lancer DEPUIS le dossier de QuestieDB :
 --   lua <dépôt>/tools/relief/objectifs.lua <dépôt> <areaIdToUiMapId.lua de l'addon Questie> <sortie.tsv>
 -- Sortie : W quête sorte rang carte x,y;x,y… (monde) · D quête sorte rang pnj/pnj/… (donjon)
+-- F quête qui carte nom x,y;x,y… : où la rendre (tools/completer_quetes.py ; « o » devant un objet du décor)
 -- Sorte : m monstre, o objet du décor, i objet à rapporter, e lieu à découvrir. Le rang compte dans sa sorte, comme le jeu.
 local ROOT, AREAS, OUT = arg[1], arg[2], arg[3]
 if _VERSION ~= "Lua 5.1" then -- leur chargeur veut Lua 5.1 : les quelques fonctions qui manquent
@@ -36,7 +37,7 @@ end
 assert(ZONES[12] == 1429, "table des zones introuvable")
 
 -- Chance de chaque monstre de donner l'objet (déjà dans l'addon)
-local ns = {}
+local ns = {}; FORGEVER_NS = ns -- (les modules lisent la table partagée)
 assert(loadfile(ROOT .. "/FORGEVER_Quetes/ConfortButinQuetesData.lua"))("FORGEVER", ns)
 local function chances(item)
   local out, max = {}, 0
@@ -75,7 +76,7 @@ local function fromItem(list, id, deep)
     end
   end
   for _, o in each(objects) do if O[o] then add(list, O[o][4]) end end
-  if not next(list.maps) and not next(list.inside) then
+  if not next(list.maps) then -- (même s'il tombe aussi en donjon : le marchand est plus près)
     local v = 0
     for _ in pairs(it[14] or {}) do v = v + 1 end
     if v <= 12 then for _, npc in each(it[14] or {}) do if N[npc] then add(list, N[npc][7], npc) end end end
@@ -85,6 +86,16 @@ end
 
 local out, nW, nD = assert(io.open(OUT, "wb")), 0, 0
 for qid, q in each(Q) do
+  do -- où la rendre : personnages et objets du décor (« o » devant)
+    local fin = type(q[3]) == "table" and q[3] or {}
+    local function back(who, e, spawns)
+      local list = { maps = {}, inside = {} }
+      if e then add(list, spawns) end
+      for m, pts in each(list.maps) do out:write("F\t", qid, "\t", who, "\t", m, "\t", tostring(e[1]), "\t", table.concat(pts, ";"), "\n") end
+    end
+    for _, n in each(fin[1]) do back(n, N[n], N[n] and N[n][7]) end
+    for _, n in each(fin[2]) do back("o" .. n, O[n], O[n] and O[n][4]) end
+  end
   local function emit(kind, rank, fill)
     local list = { maps = {}, inside = {} }
     fill(list)

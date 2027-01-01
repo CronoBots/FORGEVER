@@ -91,7 +91,8 @@ local function questPlace(q, done)
     local lib = done and zone and ns._QuestLib
     local d = lib and ask(lib.mapData, zone)
     for _, e in ipairs(d and d.ends or {}) do
-      for _, id in ipairs(e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
+      local talks = tostring(e.who):sub(1, 1) == "o" or ns.NpcTalks(e.who)
+      for _, id in ipairs(talks and e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
     end
   end
   local ok, m, x, y = pcall((C_QuestLog and C_QuestLog.GetNextWaypoint) or function() end, q)

@@ -64,6 +64,42 @@ local LOOK = {
 -- ramasse aux Bois d'Arbrefer, à Gangrebois. « Ça ne doit jamais arriver d'envoyer où il ne faut pas » : toute quête est
 -- donc comparée à ses lieux connus avant que la flèche y mène.)
 local placed, endsOf = {}, nil -- [quête] = cartes où l'on a ses lieux ; [quête] = places de ceux à qui la rendre
+-- Cartes où l'on a des lieux pour cette quête
+local function mapsOf(q)
+  if not placed[q] then
+    placed[q] = {}
+    for map, raw in pairs(ns.QUEST_SPOTS or {}) do
+      if raw:sub(1, #tostring(q) + 1) == q .. " " or raw:find("\n" .. q .. " ", 1, true) then table.insert(placed[q], map) end
+    end
+  end
+  return placed[q]
+end
+-- Objectif du journal → le nôtre. Le jeu et nos données ne rangent pas toujours pareil (« parler à quelqu'un » : monstre ici,
+-- lieu là) : ce qui reste seul d'un côté et de l'autre va ensemble s'il n'y en a qu'un, ou autant et d'une seule sorte de
+-- chaque côté (l'ordre est alors le même). Sinon rien : jamais le lieu d'un autre objectif. objs : tous ceux du journal.
+function ns.QuestKeys(q, objs)
+  local keys, used, rank, free, lone = {}, {}, {}, {}, {}
+  local have = {}
+  for _, map in ipairs(mapsOf(q)) do for key in pairs(spots(map)[q] or {}) do have[key] = true end end
+  for i, o in ipairs(type(objs) == "table" and objs or {}) do
+    if type(o) == "table" then
+      local k = KIND[str(o.type) or ""] or "x"
+      rank[k] = (rank[k] or 0) + 1
+      local key = k .. rank[k]
+      keys[i] = key
+      if have[key] then used[key] = true else lone[#lone + 1] = i end
+    end
+  end
+  for key in pairs(have) do if not used[key] then free[#free + 1] = key end end
+  table.sort(free)
+  local sure = #free == #lone
+  for n, i in ipairs(sure and lone or {}) do
+    if free[n]:sub(1, 1) ~= free[1]:sub(1, 1) or keys[i]:sub(1, 1) ~= keys[lone[1]]:sub(1, 1) then sure = false break end
+  end
+  if sure then for n, i in ipairs(lone) do keys[i] = free[n] end
+  elseif #free == 1 and free[1] == "x1" then for _, i in ipairs(lone) do keys[i] = "x1" end end -- (l'endroit où tout se fait : ponton, cercle d'invocation…)
+  return keys
+end
 function ns.QuestPlaces(q, done)
   local out = {}
   if done then
@@ -71,41 +107,29 @@ function ns.QuestPlaces(q, done)
     if not endsOf and lib then
       endsOf = {}
       for map, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
-        for x, y, list in raw:gmatch("%?([%d.]+),([%d.]+),o?%d+,([%d/]+)") do
+        for x, y, who, list in raw:gmatch("%?([%d.]+),([%d.]+),(o?%d+),([%d/]+)") do
           for id in list:gmatch("%d+") do
             id = tonumber(id); endsOf[id] = endsOf[id] or {}
-            table.insert(endsOf[id], { map = map, x = tonumber(x), y = tonumber(y) })
+            table.insert(endsOf[id], { map = map, x = tonumber(x), y = tonumber(y), who = who })
           end
         end
       end
     end
-    return endsOf and endsOf[q] or out
+    -- (ceux qui te parlent ; tous, si aucun n'est de ton camp)
+    local all = endsOf and endsOf[q] or out
+    for _, p in ipairs(all) do if (p.who:sub(1, 1) == "o" or ns.NpcTalks(p.who)) and not ns.EnemyCity(p.map) then out[#out + 1] = p end end
+    return #out > 0 and out or all
   end
-  if not placed[q] then
-    placed[q] = {}
-    for map, raw in pairs(ns.QUEST_SPOTS or {}) do
-      if raw:sub(1, #tostring(q) + 1) == q .. " " or raw:find("\n" .. q .. " ", 1, true) then table.insert(placed[q], map) end
-    end
-  end
-  if #placed[q] == 0 then return out end
-  local left, rank = {}, {}
-  for _, o in ipairs(ask(C_QuestLog and C_QuestLog.GetQuestObjectives, q) or {}) do
-    if type(o) == "table" then
-      local k = KIND[str(o.type) or ""] or "x"
-      rank[k] = (rank[k] or 0) + 1
-      if not o.finished then left[#left + 1] = k .. rank[k] end
-    end
-  end
-  for _, map in ipairs(placed[q]) do
-    local s = spots(map)[q] or {}
-    for _, key in ipairs(left) do for _, p in ipairs(s[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = key } end end
-  end
-  -- Rien pour cet objectif, mais l'endroit où le faire est connu (pêcher au ponton, cercle d'invocation…)
-  if #out == 0 and #left > 0 then
-    for _, map in ipairs(placed[q]) do
-      local s, only = spots(map)[q] or {}, true
-      for key in pairs(s) do if key:sub(1, 1) ~= "x" then only = false end end
-      for _, p in ipairs(only and s.x1 or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = "x1" } end
+  if #mapsOf(q) == 0 then return out end
+  local objs, seen = ask(C_QuestLog and C_QuestLog.GetQuestObjectives, q), {}
+  local keys = ns.QuestKeys(q, objs)
+  for i, o in ipairs(type(objs) == "table" and objs or {}) do
+    local key = keys[i]
+    if key and not o.finished and not seen[key] then
+      seen[key] = true
+      for _, map in ipairs(mapsOf(q)) do
+        for _, p in ipairs((spots(map)[q] or {})[key] or {}) do out[#out + 1] = { map = map, x = p.x, y = p.y, key = key } end
+      end
     end
   end
   return out
@@ -258,13 +282,10 @@ local function logQuests()
     local info = ask(Q.GetInfo, i)
     local q = type(info) == "table" and not info.isHeader and num(info.questID)
     if q and not (Q.IsComplete and ask(Q.IsComplete, q)) and not (tracked and Q.GetQuestWatchType and ask(Q.GetQuestWatchType, q) == nil) then
-      local objs, rank, left = ask(Q.GetQuestObjectives, q), {}, {}
-      for _, o in ipairs(type(objs) == "table" and objs or {}) do
-        if type(o) == "table" then
-          local k = KIND[str(o.type) or ""] or "x"
-          rank[k] = (rank[k] or 0) + 1
-          if not o.finished then left[#left + 1] = { key = k .. rank[k], text = str(o.text), kind = k } end
-        end
+      local objs, left = ask(Q.GetQuestObjectives, q), {}
+      local keys = ns.QuestKeys(q, objs)
+      for i, o in ipairs(type(objs) == "table" and objs or {}) do
+        if type(o) == "table" and not o.finished then left[#left + 1] = { key = keys[i], text = str(o.text), kind = KIND[str(o.type) or ""] or "x" } end
       end
       if #left > 0 then out[#out + 1] = { q = q, title = str(info.title) or ("#" .. q), left = left } end
     end

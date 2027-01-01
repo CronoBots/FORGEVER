@@ -151,7 +151,8 @@ for (const c of Object.keys(links)) s += `  [${c}] = "${links[c].map(l => l.join
 s += "}\n";
 fs.writeFileSync("FORGEVER/ReliefData.lua", s);
 
-let o = HEAD + "-- Où se fait chaque objectif de quête, carte par carte. Source : QuestieDB Forever (GPL-3.0), corrections comprises ;\n" +
+// (dernière version des lieux de quêtes : tools/completer_quetes.py, sans refaire le relief)
+let o = 'local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)\n\n' + "-- Où se fait chaque objectif de quête, carte par carte. Source : QuestieDB Forever (GPL-3.0), corrections comprises ;\n" +
   "-- lieux regroupés par tools/relief/gen.js. Ne pas modifier à la main.\n" +
   "-- Une ligne par quête : numéro, puis ses objectifs : sorte (m monstre, o objet du décor, i objet à rapporter, e lieu à découvrir,\n" +
   "-- x étape particulière) et rang dans sa sorte, puis chaque lieu en cinq signes : x, y (0 à 4095), rayon par 5 m.\n" +
