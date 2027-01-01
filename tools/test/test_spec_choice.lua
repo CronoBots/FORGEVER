@@ -42,12 +42,12 @@ local st = ns:SpecState()
 check("spé détectée d'après les talents : Maîtrise des bêtes (31/20/0), automatique",
   st.key == "HUNTER_BM" and st.auto and st.split == "31/20/0" and st.short == "Maîtrise des bêtes")
 
--- 2) Plus de spé dans la barre du haut (21/12/2026) : elle se change sous ton nom, sur l'accueil
-ns:ShowHub("home")
+-- 2) Plus de spé dans la barre du haut (21/12/2026), ni sur l'accueil (01/01/2027) : elle se change sous ton nom, page Équipement
+ns:ShowHub("gear")
 local hub = WFOHubFrame
-local sb = hub.homeView.hero.spec
-check("barre du haut : pas de spé ; accueil : sa ligne se clique", not hub.specButton:IsShown() and sb ~= nil)
-check("une petite flèche dit que ça se choisit", sb.arrow:GetText() == "▼")
+local sb = hub.armory.spec
+check("barre du haut : pas de spé ; Équipement : sa ligne se clique", not hub.specButton:IsShown() and sb ~= nil)
+check("une petite flèche dit que ça se choisit", sb.text:GetText():find("▼$") ~= nil)
 check("premier onglet : le nom du personnage", hub.tabButtons.home.text:GetText() == "DRAKOTAN", hub.tabButtons.home.text:GetText())
 GameTooltip._lines = {}
 local tipLines = {}
@@ -60,10 +60,10 @@ print("  infobulle :", tip)
 check("infobulle : d'où vient la spé, à quoi elle sert, comment la changer", tip:find("d'après tes talents (31/20/0)", 1, true) ~= nil
   and tip:find("statistiques, de l'équipement et des talents", 1, true) ~= nil and tip:find("Clic : changer de spé", 1, true) ~= nil)
 
--- 3) Accueil : la spé sous ton nom ; le bouton de l'en-tête la change
-local function heroSpec() return WFOHubFrame.homeView.hero.sub:GetText() or "" end
-check("Accueil : « … Maîtrise des bêtes, niveau … »", heroSpec():find("Maîtrise des bêtes, niveau", 1, true) ~= nil, heroSpec())
-sb:GetScript("OnClick")(sb)
+-- 3) Équipement : la spé sous ton nom ; un clic la change
+local function heroSpec() ns:ShowHub("gear"); return WFOHubFrame.armory.spec.text:GetText() or "" end
+check("Équipement : « Maîtrise des bêtes »", heroSpec():find("Maîtrise des bêtes", 1, true) ~= nil, heroSpec())
+ns:OpenSpecMenu(sb)
 local m = ns._specMenu
 check("clic : menu des spés ouvert sous le bouton", m and m:IsShown() and m.anchor == sb)
 
@@ -97,11 +97,10 @@ check("menu refermé après le choix", not m:IsShown())
 st = ns:SpecState()
 check("spé choisie : Survie (mêlée), plus automatique", st.key == "HUNTER_SV_MELEE" and not st.auto)
 check("message dans la discussion", SCREEN[1] and SCREEN[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
-check("accueil : « Survie (mêlée) »", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
+check("Équipement : « Survie (mêlée) »", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
 talentsChanged()
 check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
-ns:ShowHub("home")
-check("Accueil : la spé choisie", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
+check("Équipement : la spé choisie", heroSpec():find("Survie (mêlée)", 1, true) ~= nil, heroSpec())
 
 -- 6) Talents passés dans un autre arbre depuis le choix : retour à l'automatique, avec un message
 SCREEN = {}

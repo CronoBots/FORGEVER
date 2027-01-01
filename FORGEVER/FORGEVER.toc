@@ -97,6 +97,7 @@ Options.lua
 Commun.lua
 Confort.lua
 Persos.lua
+Statistiques.lua
 ConfortBase.lua
 Cohabitation.lua
 ConfortBarre.lua
@@ -194,6 +195,7 @@ DonjonCarte.lua
 HubPlan.lua
 HubMetiersAccueil.lua
 HubAccueil.lua
+HubAccueilVue.lua
 Navigation.lua
 Comparer.lua
 HubSaves.lua

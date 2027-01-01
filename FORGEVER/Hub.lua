@@ -3165,7 +3165,7 @@ local function buildArmory(f)
   sb:SetSize(200, 18); sb:SetPoint("TOPLEFT", a.header, "BOTTOMLEFT", 0, -1); sb:SetFrameLevel(top:GetFrameLevel() + 12)
   sb.text = text(sb, "GameFontHighlight", 13); sb.text:SetPoint("LEFT")
   function sb:Look(on) self.text:SetTextColor(rgb(on and accent() or skin().text)) end
-  sb:SetScript("OnEnter", function(self) self:Look(true); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : changer de spé", 1, 0.82, 0); GameTooltip:Show() end)
+  sb:SetScript("OnEnter", function(self) self:Look(true); if hub.specButton then hub.specButton.Tip(self, ns:SpecState()) end end) -- (d'où vient ta spé, à quoi elle sert)
   sb:SetScript("OnLeave", function(self) self:Look(false); GameTooltip:Hide() end)
   sb:SetScript("OnClick", function(self) GameTooltip:Hide(); ns:OpenSpecMenu(self, true) end)
   for _, t in ipairs({ a.name, a.header, sb.text }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
@@ -4471,7 +4471,7 @@ local function build()
     self.text:SetWidth(math.ceil(w) + 1); self:SetWidth(math.ceil(w) + 18)
     self:Restyle()
   end
-  -- (la même infobulle sert à la ligne de spé de l'accueil, HubAccueil.lua)
+  -- (la même infobulle sert à la ligne de spé de la page Équipement)
   function sp.Tip(owner, st)
     if not st then return end
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")

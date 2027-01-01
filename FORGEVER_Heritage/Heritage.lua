@@ -253,6 +253,18 @@ local function totals()
   return doneN, all, pts, per
 end
 
+-- (pour l'accueil : défis obtenus, défis en tout, points obtenus, points qui restent)
+function ns.HeritageTotals()
+  local doneN, all, pts = totals()
+  local left = 0
+  local function rest(id)
+    for _, a in ipairs(catAll(id)) do if not a.done then left = left + (a.points or 0) end end
+    for _, c in ipairs(children(id)) do rest(c) end
+  end
+  for _, c in ipairs(topCats()) do rest(c.id) end
+  return doneN, all, pts, left
+end
+
 local function summary(list)
   local doneN, all, pts, per = totals()
   list[#list + 1] = { header = FrEn("Avancement", "Progress") }

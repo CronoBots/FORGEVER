@@ -38,6 +38,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   ["module:perso"] = true, ["module:guild"] = true, manaAdjust = true, -- (calcul du score, rien à l'écran)
   scoreEffects = true, -- (calcul de la note : l'effet chiffré d'un objet compte ; accord du 24/12/2026, se coupe)
   tipOnePrice = true, -- (la ligne de prix du jeu remplacée par la nôtre : accord du 31/12/2026, se coupe)
+  homeLife = true, homePet = true, -- (l'accueil seulement : maquette validée le 01/01/2027, se coupent)
   goals = true, goalsWish = true, goalsSound = true, -- (objectifs suivis comme des quêtes : demandés le 31/12/2026 ; à l'écran dès qu'on suit quelque chose — à la première connexion, cinq pièces de la liste de souhaits au plus sont suivies d'office, dit dans les notes)
   arrowPathMini = true, -- (chemin sur la minicarte : demandé le 31/12/2026 ; rien tant que la flèche est coupée)
   bagBankToo = true, -- (les repères des sacs aussi dans la banque : rien tant qu'ils sont coupés)

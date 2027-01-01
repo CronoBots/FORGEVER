@@ -5353,7 +5353,7 @@
 "Supprimer un profil": "Eliminar un perfil",
 "Supprimer…": "Eliminar…",
 "Sur 24 heures, ou sur 12 heures avec AM et PM": "Formato de 24 horas, o de 12 horas con AM y PM",
-"Sur l'accueil": "En el inicio",
+"Sur l'accueil": "En la página de inicio",
 "Sur l'accueil : ta quête la plus proche, ta meilleure amélioration et un donjon à ton niveau, avec un bouton « M'y emmener » qui lance la flèche.": "En el inicio: tu misión más cercana, tu mejor mejora y una mazmorra de tu nivel, con un botón «Llévame» que activa la flecha.",
 "Sur l'objet lui-même : « Pour ta quête », son nom et où tu en es.": "En el propio objeto: «Para tu misión», su nombre y cómo vas.",
 "Sur la barre du monstre : la part assombrie, et un trait là où elle s'arrêtera.": "En la barra del monstruo: la parte oscurecida y una raya donde se detendrá.",
@@ -8276,5 +8276,9 @@
 "Les %d autres métiers": "Las otras %d profesiones",
 "L'autre métier": "La otra profesión",
 "Payé avec": "Se paga con",
-"Ton prénom": "Tu nombre"
+"Ton prénom": "Tu nombre",
+"Tes statistiques sur l'accueil": "Tus estadísticas en la página de inicio",
+"Ton familier à côté de toi": "Tu mascota a tu lado",
+"Sous ton personnage : créatures tuées, quêtes terminées, victoires honorables, temps de jeu… Choisis lesquelles avec l'étoile, sur la page Statistiques.": "Bajo tu personaje: criaturas muertas, misiones completadas, muertes honorables, tiempo de juego… Elige cuáles con la estrella, en la página Estadísticas.",
+"Sur l'accueil : le familier du chasseur ou le démon du démoniste, en 3D à côté de ton personnage, avec son nom.": "En la página de inicio: la mascota del cazador o el demonio del brujo, en 3D junto a tu personaje, con su nombre."
 }

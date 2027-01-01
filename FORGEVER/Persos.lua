@@ -18,6 +18,7 @@ local function more(key)
   if not m then m = {}; ns.db.charMore[key] = m end
   return m
 end
+ns._CharMore = more
 function ns.CharDetail(key)
   local t = ns.db and ns.db.charMore
   return t and t[key] or nil
@@ -59,9 +60,13 @@ local function unmute()
   for f in pairs(muted) do pcall(f.RegisterEvent, f, "TIME_PLAYED_MSG") end
   muted = {}
 end
+-- (la fiche du personnage, ou l'accueil et la page Statistiques : Statistiques.lua)
+local function wantPlayed()
+  return ns.db and ns.charKey and ((ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth")) or ns:ConfortOn("homeLife")) and true or false
+end
 function ns.AskPlayed()
   if asking or type(RequestTimePlayed) ~= "function" then return false end
-  if not (ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth")) then return false end
+  if not wantPlayed() then return false end
   asking = true
   for i = 1, tonumber(NUM_CHAT_WINDOWS) or 10 do
     local f = _G["ChatFrame" .. i]
@@ -82,10 +87,11 @@ function ns._PlayedAnswer(total, level)
     -- (après la distribution de l'événement : les fenêtres de discussion ne reçoivent pas celui-ci)
     if C_Timer and C_Timer.After then C_Timer.After(0, unmute) else unmute() end
   end
-  if not (ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns:ConfortOn("charWealth")) then return mine end
+  if not wantPlayed() then return mine end
   if not (ns.isNum(total) and total >= 0) then return mine end
   local m = more()
   m.played, m.playedLvl, m.playedAt = math.floor(total), ns.isNum(level) and math.floor(level) or nil, time()
+  if ns.RefreshHubSoon then ns:RefreshHubSoon("home") end
   return mine
 end
 -- Temps de jeu d'une fiche : total et à ce niveau, en secondes. Toi, en ligne : le temps passé depuis la réponse compte.

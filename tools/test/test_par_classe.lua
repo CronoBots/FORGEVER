@@ -24,9 +24,9 @@ local function be(class) PLAYER.class = class end
 check("coupé au départ, parmi les nouveautés", not ns:ConfortOn("homeClass") and table.concat(ns.NEW_FEATURES, ","):find("homeClass", 1, true) ~= nil)
 ns:ShowHub("home"); RunTimers()
 local v = WFOHubFrame.homeView
-check("coupé : aucune case", not v.class[1]:IsShown())
+check("coupé : aucune case", v.class[1] == nil)
 ns:SetConfort("homeClass", true); RunTimers(); ns:ShowHub("home"); RunTimers()
-check("allumé : des cases, quatre au plus", v.class[1]:IsShown() and #ns._HomeClass() <= 4, cells())
+check("allumé : des cases, quatre au plus, sans répéter le familier ni les munitions montrés à gauche", #ns._HomeClass() <= 4 and (v.class[1] == nil or (function() for _, b in ipairs(v.class) do if type(b.d) == "table" and (b.d.key == "pet" or b.d.key == "ammo") then return false end end return true end)()), cells())
 ns._PetHappiness = function() return 1 end
 check("chasseur : l'humeur du familier", has("Croc=Mécontent"))
 check("chasseur : ses munitions", has("Munitions=150"))
@@ -42,7 +42,10 @@ ns._WeaponLeft = function() return math.huge end
 check("poison illisible : pas de case", not has("Poisons"), cells())
 be("WARRIOR"); check("guerrier : ni familier, ni composant, ni poison", not has("Croc") and not has("Objet") and not has("Poisons") and #ns._HomeClass() <= 4, cells())
 PLAYER.level = 20; check("niveau 20 : le prochain sort", has("Sort "), cells()); PLAYER.level = 60
+be("MAGE"); COUNT = { [17020] = 12 }; ns:ShowHub("home"); RunTimers()
+check("mage : ses cases à l'écran", v.class[1] and v.class[1]:IsShown())
 v.class[1]._scripts.OnEnter(v.class[1]); v.class[1]._scripts.OnLeave(v.class[1])
+be("WARRIOR")
 
 -- 2. Réglages inutiles cachés, valeur gardée
 local function hidden(k) local r = ns.ConfortRow(k); return r.hide and r.hide() and true or false end

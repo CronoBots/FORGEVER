@@ -26,6 +26,7 @@ end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
+ns:SetConfort("homeLife", false) -- (les statistiques de l'accueil demandent aussi le temps de jeu : vues à la fin)
 -- 1) Coupé au départ (le détail des personnages est éteint) : rien n'est demandé
 check("détail éteint : pas de demande", ns.AskPlayed() == false and asked == 0 and ChatFrame1.reg.TIME_PLAYED_MSG == true)
 ns:SetConfort("charDetail", true)
@@ -68,6 +69,12 @@ ns:SetConfort("charWealth", false)
 m.played = 7; FireEvent("TIME_PLAYED_MSG", 99999, 1)
 check("réglage coupé : rien de noté, rien de demandé", m.played == 7 and ns.AskPlayed() == false)
 ns:SetConfort("charWealth", true)
+-- (les statistiques de l'accueil le demandent aussi, sans la fiche détaillée)
+ns:SetConfort("charDetail", false); ns:SetConfort("homeLife", true); asked = 0
+check("accueil : ses statistiques suffisent à demander le temps de jeu", ns.AskPlayed() == true and asked == 1)
+answer(5 * 86400, 60); RunTimers()
+check("… et la statistique le donne", ns.LifeStat("played").n >= 5 * 86400 and ns.LifeStat("played").value:find("^5 j") ~= nil, ns.LifeStat("played").value)
+ns:SetConfort("homeLife", false); ns:SetConfort("charDetail", true)
 
 -- 3) Valeur des sacs et de la banque
 local AH, SELL = { [100] = 50000, [200] = 300 }, { [100] = 10, [200] = 100, [300] = 2500, [400] = 0 }

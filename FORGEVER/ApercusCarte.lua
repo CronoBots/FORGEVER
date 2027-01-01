@@ -438,6 +438,21 @@ P("questItem", function()
   return { kind = "icons", icons = { { icon = I .. "INV_Misc_Bell_01", br = "3" } },
     caption = L("Le nom de ta quête s'écrit dessous. Il n'apparaît qu'une fois sur place ; un clic utilise l'objet.", "Your quest's name is written below. It only appears once you are on site; a click uses the item.") }
 end)
+-- HubAccueilVue.lua : le bandeau sous ton personnage (Statistiques.lua, LifeShown)
+P("homeLife", function()
+  return { kind = "list", rows = {
+    { icon = I .. "Ability_DualWield", text = soft(L("Créatures tuées", "Creatures killed")), right = white("21 192") },
+    { icon = I .. "INV_Misc_Book_07", text = soft(L("Quêtes terminées", "Quests completed")), right = white("1 204") },
+    { icon = I .. "INV_BannerPVP_02", text = soft(L("Victoires honorables", "Honorable kills")), right = white("3 870") },
+    { icon = I .. "INV_Misc_PocketWatch_01", text = soft(L("Temps de jeu", "Time played")), right = white(L("21 j 4 h", "21 d 4 h")) } },
+    caption = L("Ce que le jeu compte pour toi. L'étoile, sur la page Statistiques, choisit lesquelles.", "What the game counts for you. The star, on the Statistics page, picks which ones.") }
+end)
+-- HubAccueilVue.lua : l'étiquette du familier
+P("homePet", function()
+  return { kind = "list", rows = {
+    { icon = I .. "Ability_Hunter_BeastCall", text = white(L("Grogneur", "Snarler")), right = green(L("heureux", "happy")) } },
+    caption = L("À côté de ton personnage, en 3D.", "Next to your character, in 3D.") }
+end)
 -- HubAccueil.lua, nowCards : trois cartes au plus sur l'accueil, chacune avec son bouton « M'y emmener »
 P("homeNow", function()
   return { kind = "list", rows = {

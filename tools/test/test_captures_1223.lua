@@ -82,14 +82,13 @@ do
   local m, H = hub.homeView.hero.model, ns.HubEnv.BODY_H
   m.SetSize = function(self, x, y) self._w, self._h = x, y end
   m.SetPoint = function(self, ...) self._pt = { ... } end
-  -- (le cadre du personnage : la page moins « À régler », rangé dessous depuis le tableau de bord du 26/12/2026)
   local hero = hub.homeView.hero
-  hero.SetHeight = function(self, x) self._hh = x end
+  hero.SetSize = function(self, _, x) self._hh = x end
   ns:ShowHub("home")
   H = rawget(hero, "_hh") or H
   check("accueil : proportions du personnage", math.abs(m._w / m._h - w / h) < 0.001, m._w .. " x " .. m._h)
   local top = -m._pt[#m._pt]
-  check("accueil : les pieds à 76 % du cadre", math.abs((top + 0.825 * m._h) / H - 0.76) < 0.001, (top + 0.825 * m._h) / H)
+  check("accueil : les pieds à 30 px du bas de sa zone", math.abs(H - (top + 0.825 * m._h) - 30) < 0.5, H - (top + 0.825 * m._h))
 end
 -- Plan du jour : l'appel aux armes de la semaine, et la réputation la plus proche du rang suivant
 do

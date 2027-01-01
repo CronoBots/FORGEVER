@@ -91,25 +91,7 @@ end
 -- Collection d'origine (HautsFaitsData.lua) : chaque haut fait se teste selon son genre (t)
 ---------------------------------------------------------------------------
 local function call(fn, ...) if type(fn) ~= "function" then return nil end local r = { pcall(fn, ...) }; if r[1] then return select(2, unpack(r)) end end
--- Valeur d'une statistique du serveur : le jeu la donne en texte (« 1 234 », « 12 |T…GoldIcon|t 3 |T…SilverIcon|t… »,
--- « -- » quand rien) ; les sommes d'argent sont rendues en pièces de cuivre
-function ns.StatValue(id)
-  local v = call(rawget(_G, "GetStatistic"), id)
-  if type(v) == "number" then return v end
-  local s = tostring(v or "")
-  if s:find("Icon", 1, true) or s:find("|T", 1, true) then
-    local total = 0
-    -- (séparateurs de milliers : espace, point, virgule, espace insécable U+00A0 et espace fine U+202F du client
-    -- français, retirées en entier : « 1 234 » se lisait 234 avec l'espace fine, 24/12/2026)
-    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\226\128\175", ""):gsub("\194\160", ""):gsub("[%s%.,]", "")
-    for n, kind in s:gmatch("(%d+)|T[^|]-(%a+)Icon") do
-      n = tonumber(n) or 0
-      if kind:find("Gold") then total = total + n * 10000 elseif kind:find("Silver") then total = total + n * 100 else total = total + n end
-    end
-    return total
-  end
-  return tonumber((s:gsub("[^%d]", ""))) or 0
-end
+-- (valeur d'une statistique du serveur : ns.StatValue, Statistiques.lua)
 local function exalted(f)
   local R = rawget(_G, "C_Reputation")
   if R and R.GetFactionDataByID then

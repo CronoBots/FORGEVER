@@ -210,8 +210,11 @@ do
   ns:InvalidateCaches()
   ns:ShowHub("home"); RunTimers()
   local v = WFOHubFrame.homeView
-  check("part : à ton niveau, pas « avant raid »", v.hero.pctSub._text:find("à ton niveau", 1, true) and not v.hero.pctSub._text:find("raid", 1, true), v.hero.pctSub._text)
-  check("rien de connu : pas de « 100 % »", v.hero.pct._text == "—", v.hero.pct._text)
+  check("rien de porté : pas de niveau d'objet, donc pas de « 100 % »", (ns._CombatStats()[1] or {}).key ~= "ilvl" and v:IsShown())
+  ns.Progress = function() return { score = 1, best = 4, pct = 25, ilvl = 5 } end
+  local part = ns._CombatStats()[1].tip[1][1]
+  check("part : à ton niveau, pas « avant raid »", part:find("à ton niveau", 1, true) and not part:find("raid", 1, true), part)
+  ns.Progress = function() return { score = 0, best = 0, pct = 100, ilvl = 0, slotsBest = 0, slotsTotal = 0 } end
   for _, d in ipairs(ns._HomeStats()) do
     if d.key == "stat:upgrades" then check("rien de mieux connu : pas de « tu portes le meilleur »", d.sub:find("à ton niveau", 1, true) ~= nil, d.sub) end
   end
