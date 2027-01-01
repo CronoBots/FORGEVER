@@ -1031,7 +1031,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Chercher un donjon, un boss, un objet"] = "Search a dungeon, a boss, an item",
   ["Chercher un groupe"] = "Find a group",
   ["Chercher un membre"] = "Find a member",
-  ["Chercher un objet"] = "Search for an item",
+  ["Chercher un objet"] = "Search an item",
   ["Chercher un set : nom, lieu, métier, couleur"] = "Find a set: name, place, profession, color",
   ["Chercher une recette…"] = "Search a recipe…",
   ["Chercher à l'HV"] = "Search the AH",

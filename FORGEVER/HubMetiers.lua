@@ -1414,7 +1414,7 @@ function ns._CraftLines()
     -- (ni ouvert ni fermé à la main : ouvert quand le métier affiché en fait partie)
     local open = rawget(hub, "craftOthers")
     if open == nil then open = inside end
-    out[#out + 1] = { key = "more", group = 3, note = open and "–" or "+", name = #others > 1 and string.format(ns.FrEn("Les %d autres métiers", "The other %d professions"), #others) or ns.FrEn("L'autre métier", "The other profession"),
+    out[#out + 1] = { key = "more", group = 3, note = open and "–" or "+", name = #others > 1 and string.format(ns.FrEn("%d autres métiers", "%d other professions"), #others) or ns.FrEn("L'autre métier", "The other profession"),
       icon = "Interface\\Icons\\INV_Misc_Note_01", on = inside and not open, click = function() hub.craftOthers = not open; HX.fillNav(hub); ns._FitTopNav(hub.topNav); for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end end }
     if open then for _, x in ipairs(others) do out[#out + 1] = x end end
   end

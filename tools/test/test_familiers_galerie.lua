@@ -136,7 +136,7 @@ check("toutes les bêtes : la galerie", ns._PetsView.view == "beast" and #hub.li
 check("fiche montrée", sheet and sheet:IsShown() and sheet.b == hub.list[1].beast)
 local humar = find(function(d) return d.beast.id == 5828 end)
 humar.onClick()
-check("clic : la fiche de Humar", sheet.b.id == 5828 and sheet.cells[1].val:GetText():find("1.3", 1, true), sheet.cells[1].val:GetText())
+check("clic : la fiche de Humar", sheet.b.id == 5828 and sheet.cells[1].val:GetText():find("1,3", 1, true), sheet.cells[1].val:GetText())
 sheet.go._scripts.OnClick(sheet.go)
 check("voir sur la carte : repère", pins[1] and pins[1].map == 1413 and math.abs(pins[1].x - 62.1) < 0.1, pins[1] and pins[1].x)
 -- Brèchedent : ses trois lieux, un par ligne ; carte : trois points numérotés
@@ -323,7 +323,7 @@ ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
 check("survol : coupé au départ", #tip.lines == 0)
 ns:SetConfort("petTip", true)
 ns._PetBeastTip(tip, { guid = "Creature-0-4440-1-30-118-0000123456" })
-check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1.5", 1, true) and tip.lines[2]:find("mieux : rang", 1, true), table.concat(tip.lines, " / "))
+check("survol : vitesse et rang enseigné", #tip.lines == 2 and tip.lines[1]:find("1,5", 1, true) and tip.lines[2]:find("mieux : rang", 1, true), table.concat(tip.lines, " / "))
 -- Près de moi, dans une ville sans bête : les plus proches, de la plus près à la plus loin (24/12/2026 : page vide)
 do
   CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(v) return v.x, v.y end } end

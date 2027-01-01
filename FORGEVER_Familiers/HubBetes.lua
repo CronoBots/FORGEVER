@@ -104,7 +104,7 @@ end
 ---------------------------------------------------------------------------
 -- Infobulle d'une bête, dans le monde (réglage, coupé au départ)
 ---------------------------------------------------------------------------
-local function speedText(v) return string.format(ns.FrEn("%.1f s", "%.1f s"), v) end
+local function speedText(v) return ns._HubDec(string.format("%.1f s", v)) end
 local function abilityName(a)
   local sid = a.r[1] and a.r[1][4]
   if sid and sid > 0 and C_Spell and C_Spell.GetSpellName then
@@ -923,7 +923,7 @@ end
 -- Les vues de la page, dans la liste de gauche de l'onglet Familiers (22/12/2026, « des sous-menus dans la liste de
 -- gauche, toujours des retours à faire ») : on passe de l'une à l'autre d'un clic. La ligne de la page elle-même : « Familles ».
 local LINES = {
-  { "zone", "Rangs à apprendre", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "Ability_Hunter_BeastTaming" },
+  { "zone", "Rangs à apprendre", "Ability_Hunter_BeastTraining" }, { "best", "Meilleures bêtes", "INV_Misc_MonsterClaw_04" },
   { "fav", "Mes captures", "Ability_Hunter_SniperShot", kind = "fav" }, { "beast", "Toutes les bêtes", "INV_Misc_Spyglass_02" },
   { "abi", "Techniques et rangs", "Ability_Druid_FerociousBite", head = "Dressage" }, { "plan", "Plan de dressage", "INV_Misc_Note_01" },
   { "guide", "Bien apprivoiser", "INV_Misc_Book_09" }, { "trainer", "Maîtres des familiers", "INV_Misc_GroupLooking" } }
@@ -1234,12 +1234,12 @@ function VIEWS.captures(list, q)
           if ns.ShowPetArea and not cur.call and t.text:find(nameOf(cur), 1, true) then ns.ShowPetArea(cur.id, at.map, at.x, at.y) end
         end or nil }
     end
+    list[#list + 1] = { key = "capstep:food", title = (#r.steps + 1) .. ". " .. ns.FrEn("Nourris-la tout de suite", "Feed it right away"), sub = ns.Tr("Mange") .. " : " .. T.words(cur.f[4]), noWish = true, quality = 1,
+      icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
     if ns.PetCaptureShown() and not goal then
       list[#list + 1] = { key = "capstep:show", title = ns.FrEn("Mettre ses étapes à l'écran", "Put its steps on screen"), sub = ns.FrEn("Elles s'affichent sous tes quêtes, avec la flèche.", "They show under your quests, with the arrow."), noWish = true, quality = 1,
         icon = "Interface\\Icons\\INV_Misc_Spyglass_03", right = ns.FrEn("Suivre ›", "Track ›"), onClick = function() ns.Goals.follow("pet", cur.id); ns:ShowHub("pets") end }
     end
-    list[#list + 1] = { key = "capstep:food", title = (#r.steps + 1) .. ". " .. ns.FrEn("Nourris-la tout de suite", "Feed it right away"), sub = ns.Tr("Mange") .. " : " .. T.words(cur.f[4]), noWish = true, quality = 1,
-      icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
   hub.pageSub:SetText(#got > 0 and (ns.PetCaptureShown() and cur and ns.PetGoal(cur.id) and ns.FrEn("Les étapes sont aussi sous tes quêtes, à l'écran. La capture est notée toute seule.", "The steps are also under your quests, on screen. The capture is recorded on its own.")
     or ns.FrEn("Ses lieux sont sur la carte. La capture est notée toute seule.", "Its spots are on the map. The capture is recorded on its own.")) or "")

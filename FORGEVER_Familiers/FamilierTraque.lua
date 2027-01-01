@@ -141,7 +141,7 @@ local function announce(b, dead, name, lay)
   local lvl = num(UnitLevel and UnitLevel("player")) or 60
   local bits = { string.format(ns.FrEn("Niveau %s", "Level %s"), b.hi > b.lo and b.lo .. "-" .. b.hi or b.lo) }
   if b.lo > lvl then bits[1] = "|cffff7359" .. string.format(ns.FrEn("Niveau %d : trop haut pour toi", "Level %d: too high for you"), b.lo) .. "|r" end
-  if b.speed > 0 then bits[#bits + 1] = string.format(ns.FrEn("attaque %.1f s", "attacks every %.1f s"), b.speed) end
+  if b.speed > 0 then bits[#bits + 1] = ns.FrEn("attaque ", "attacks every ") .. ns._HubDec(string.format("%.1f s", b.speed)) end
   ns._PetShowCard(string.format(ns.FrEn("%s est près de toi", "%s is near you"), name), table.concat(bits, " · "), "Interface\\Icons\\" .. b.f[2], name, nil, nil)
 end
 local function look(unit)
@@ -199,7 +199,7 @@ end
 local function dotTip(b)
   local s = ns.PetSeen(b.id)
   GameTooltip:AddLine((ns.PetNpcName and ns.PetNpcName(b.id, b.en)) or b.en, 1, 0.82, 0)
-  GameTooltip:AddLine(string.format(ns.FrEn("Niveau %s", "Level %s"), b.hi > b.lo and b.lo .. "-" .. b.hi or b.lo) .. (b.speed > 0 and " · " .. string.format(ns.FrEn("attaque %.1f s", "attacks every %.1f s"), b.speed) or ""), 1, 1, 1)
+  GameTooltip:AddLine(string.format(ns.FrEn("Niveau %s", "Level %s"), b.hi > b.lo and b.lo .. "-" .. b.hi or b.lo) .. (b.speed > 0 and " · " .. ns.FrEn("attaque ", "attacks every ") .. ns._HubDec(string.format("%.1f s", b.speed)) or ""), 1, 1, 1)
   local back = ns.PetRespawnText(b)
   if back then GameTooltip:AddLine(ns.FrEn("Réapparition : ", "Respawn: ") .. back, 0.75, 0.75, 0.8) end
   if s then GameTooltip:AddLine(ns.FrEn("Vue par toi : ", "Seen by you: ") .. ns.PetSeenText(s), 0.4, 1, 0.5) end

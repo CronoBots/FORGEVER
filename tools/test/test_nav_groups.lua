@@ -45,7 +45,7 @@ local PAGES = {
     { "talents", "trainer", "cquests", "pets" } },
   { "dungeons", "#Donjons et raids Donjons et raids Raids de la semaine Accès aux raids Réaux de Terremine Vitesse des donjons #Monde Rares et coffres Monstres à marquer", { "instances", "saves", "attune", "reals", "g:speed", "rares", "skull" } },
   { "pvp", "Mon PvP Champs de bataille Mes parties #Récompenses À réunir Boutique #Comparer Classement PvP", { "pvp", "pvpshop", "g:pvp" } },
-  { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche Les 9 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
+  { "crafts", "#Mes métiers Vue d'ensemble Cuisine Secourisme Pêche 9 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses",
     { "craftsum", "learn", "plan", "cost", "shop", "find", "crates" } },
   { "auction", "Acheter Vendre Tendances Portefeuille", { "ah" } },
   { "guild", "Vue d'ensemble #Membres Membres Carte Ma fiche #Raids Prochains raids Accès de chacun Équipement de chacun #En commun Banque Artisans Hauts faits",
@@ -144,7 +144,7 @@ do
   ns.MyProfessions = function() return { { skillLine = 165 }, { skillLine = 393 }, { skillLine = 185 } } end
   tab("crafts")
   check("métiers : les tiens, les secondaires, les autres sur une ligne, puis les outils",
-    row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche Les 7 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
+    row() == "#Mes métiers Vue d'ensemble Travail du cuir Dépeçage Cuisine Secourisme Pêche 7 autres métiers #Outils À apprendre Monter son métier Coûts et bénéfices Liste de courses Où trouver Caisses", row())
   hub.craftOthers = true
   local g = {}
   for _, l in ipairs(ns._CraftLines()) do g[l.key] = l.group end

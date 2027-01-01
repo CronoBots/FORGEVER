@@ -26,7 +26,7 @@ local hub
 -- onglet en haut par grand sujet, ses pages à gauche. n[2] : nom court ; title : nom complet ; n[4] : adresse à ouvrir,
 -- quand ce n'est pas le nom de la page ; views : { adresse, nom, icône }. Les pages de la guilde ont une adresse « g: ».
 local NAV = {
-  { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
+  { "home", "Accueil", "Interface\\Icons\\INV_Misc_Rune_01", title = "Tableau de bord" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", views = {
     { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
     { "enchants", "Mes enchantements", "Interface\\Icons\\Trade_Engraving" },
@@ -65,7 +65,7 @@ local NAV = {
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "craftsum", views = {
-    { "craftsum", "Vue d'ensemble", "Interface\\Icons\\INV_Misc_Book_09" },
+    { "craftsum", "Vue d'ensemble", "Interface\\Icons\\INV_Misc_Note_02" },
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
     { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
@@ -153,7 +153,7 @@ ns._SUBJECTS = { perso = {
   -- (01/01/2027, « oui tu peux construire tout ce que l'on vient de décider ensemble ») : huit onglets. Le premier porte le
   -- prénom du personnage et s'ouvre sur l'accueil ; le troisième, le nom de sa classe (talents, sorts, quêtes de classe, et
   -- les familiers du chasseur). Donjons et Monde sont réunis dans PvE. Chaque page à un seul endroit, aucune perdue.
-  { "home", "Personnage", "INV_Misc_Book_09", { "home", "#Progression", "reps", "achievements", "stats", "heritage", "#Collections", "collection", "books", "#Mes affaires", "bags", "chars" } },
+  { "home", "Personnage", "INV_Misc_Rune_01", { "home", "#Progression", "reps", "achievements", "stats", "heritage", "#Collections", "collection", "books", "#Mes affaires", "bags", "chars" } },
   { "gear", "Équipement", "INV_Chest_Plate06", { "gear", "upgrades", "wish", "enchants", "sets", "#Catalogue", "lookup", "transmog" } },
   { "class", "Classe", "Ability_Marksmanship", { "#Ta classe", "talents", "trainer", "cquests", "#Familiers", "pets" } },
   { "dungeons", "PvE", "INV_Misc_Key_10", { "#Donjons et raids", "instances", "saves", "attune", "reals", "g:speed", "#Monde", "rares", "skull" } },
@@ -522,7 +522,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Donjon, raid, boss…", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { all = "Boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Donjon, raid, boss…", bags = "Rechercher dans tes sacs", lookup = "Chercher un objet", settings = "Rechercher un réglage", guild = "Recette ou métier", members = "Rechercher un membre" }
 
 ---------------------------------------------------------------------------
 -- Thèmes
@@ -641,7 +641,12 @@ HX.signs = false
 function HX.dec(t)
   if type(t) ~= "string" or ns.LANG == "en" then return t end
   local a, b = t:match("^([%+%-]?%d+)%.(%d+)$")
-  return a and (a .. "," .. b) or t
+  if a then return a .. "," .. b end
+  -- (01/01/2027, aperçu : « iLvl 61.4 », « 1.5 s » ; une mesure avec son unité s'écrit de la même façon)
+  local p, c, d, u = t:match("^(iLvl )(%d+)%.(%d+)()$")
+  if p then return p .. c .. "," .. d end
+  c, d, u = t:match("^([%+%-]?%d+)%.(%d+)( [%a%%]+)$")
+  return c and (c .. "," .. d .. u) or t
 end
 ns._HubDec = HX.dec -- (tests)
 function HX.signed(t)
@@ -3363,7 +3368,7 @@ local function updateArmory(keepModel)
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
     local gs = ns.GearScoreOn() and ns:MyGearScore()
-    a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
+    a.summary:SetText(string.format("%s  ·  %.0f %% du meilleur possible", HX.dec(string.format("iLvl %.1f", p.ilvl or 0)), p.pct or 0)
       .. (gs and ("  ·  " .. ns.GearScoreText(gs)) or "")
       .. (nStar > 0 and string.format("  ·  |cffffd100★ %d au meilleur|r", nStar) or ""))
     a.summary:SetTextColor(rgb(s.muted))

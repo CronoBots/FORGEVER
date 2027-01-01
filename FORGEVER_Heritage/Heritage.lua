@@ -55,14 +55,14 @@ end
 local function refreshNav()
   for i = #NAV, 1, -1 do NAV[i] = nil end
   NAV[#NAV + 1] = { "her:summary", "Héritage", I .. "Achievement_Level_60" }
-  NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Book_09" }
+  NAV[#NAV + 1] = { "her:guide", "Guide d'évolution", I .. "INV_Misc_Map_01" }
   for _, c in ipairs(topCats()) do NAV[#NAV + 1] = { "her:cat:" .. c.id, (c.name == "Joueur contre Joueur" or c.name == "Player vs. Player") and ns.FrEn("PvP", "PvP") or c.name, catIcon(c.id), title = c.name } end
   -- (les statistiques : une seule page, HubStatistiques.lua)
 end
 refreshNav()
 if ns.AddHubSection then
   -- (une entrée du menu du personnage, ses catégories dans le titre de la page, 19/12/2026)
-  ns.AddHubSection({ key = "her", label = "Héritage", icon = I .. "INV_Misc_Book_09", page = "heritage", prefix = "her:", nav = NAV, refresh = refreshNav,
+  ns.AddHubSection({ key = "her", label = "Héritage", icon = I .. "INV_Crown_01", page = "heritage", prefix = "her:", nav = NAV, refresh = refreshNav,
     inPerso = true, first = "her:summary", desc = "Les défis du jeu et leur guide" })
 end
 

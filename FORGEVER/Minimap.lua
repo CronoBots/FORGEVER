@@ -146,7 +146,7 @@ function ns:InitMinimap()
     ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r")
     if not (ns.GuildOnlyMode and ns.GuildOnlyMode()) then
       local ok, ilvl = pcall(ns.AverageItemLevel, ns)
-      if ok then ns.TrAdd(GameTooltip, string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
+      if ok then ns.TrAdd(GameTooltip, "iLvl moyen " .. (ns._HubDec and ns._HubDec(string.format("%.1f", ilvl)) or string.format("%.1f", ilvl)), 0.8, 0.8, 0.8) end
       local ok2, best = pcall(ns.BestInGame, ns, 1)
       if ok2 then
         local n = 0

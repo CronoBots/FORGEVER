@@ -142,7 +142,7 @@ function BY.d(d, a, b, c, steps)
   if known and name then
     local map, x, y = entrance(zone)
     local open = call("InstanceOpen", zone)
-    steps[#steps + 1] = { text = string.format(L("Va à %s", "Go to %s"), name) .. (open == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
+    steps[#steps + 1] = { text = string.format(L("Va à : %s", "Go to: %s"), name) .. (open == false and L(" (pas encore ouvert)", " (not open yet)") or ""),
       done = insideOf(zone), at = place(map, x, y, name) }
   end
   local p = boss and tonumber(b) and ask(ns.DropChance, tonumber(b), token or d.id)

@@ -436,7 +436,7 @@ ns.ConfortDefine("carte", "Sur l'accueil", {
 })
 local function metres(d)
   if not ns.isNum(d) then return nil end
-  if d >= 1000 then return string.format("%.1f km", d / 1000) end
+  if d >= 1000 then return ns._HubDec(string.format("%.1f km", d / 1000)) end
   return string.format("%d m", math.floor(d / 10 + 0.5) * 10)
 end
 -- Où mène une amélioration : l'entrée de son donjon ou de son raid, ou celui qui donne sa quête ; nil : lieu inconnu

@@ -39,7 +39,7 @@ check("ligne illustrée : la seconde valeur à droite en clair", hubSrc:find("(d
 -- Nombres à virgule en français
 local HXdec = ns._HubDec
 check("nombre seul : virgule en français", HXdec and HXdec("+42.7") == "+42,7" and HXdec("-3.5") == "-3,5" and HXdec("12.25") == "12,25", HXdec and HXdec("+42.7"))
-check("texte plus long ou entier : pas touché", HXdec and HXdec("1.60.1") == "1.60.1" and HXdec("iLvl 60.2") == "iLvl 60.2" and HXdec("+47") == "+47" and HXdec(nil) == nil)
+check("mesure avec son unité : virgule ; texte plus long ou entier : pas touché", HXdec and HXdec("1.60.1") == "1.60.1" and HXdec("iLvl 60.2") == "iLvl 60,2" and HXdec("1.5 s") == "1,5 s" and HXdec("Version 3.15 du jeu") == "Version 3.15 du jeu" and HXdec("+47") == "+47" and HXdec(nil) == nil)
 do local keep = ns.LANG; ns.LANG = "en"; check("anglais : le point reste", HXdec and HXdec("+42.7") == "+42.7"); ns.LANG = keep end
 
 -- Carte de guilde : un fond sombre sous chaque nom, caché avec lui

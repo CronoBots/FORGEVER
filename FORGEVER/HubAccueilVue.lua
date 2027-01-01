@@ -349,7 +349,7 @@ function ns._HomeShortcuts()
     local n, all, pts, left = nil, nil, nil, nil
     local t = slow("her", function() return { ns.HeritageTotals() } end)
     if type(t) == "table" then n, all, pts, left = t[1], t[2], t[3], t[4] end
-    add("heritage", "Héritage", ns.isNum(all) and all > 0 and ((ns.isNum(pts) and (pts > 0 or (left or 0) > 0)) and (ns.N(pts, "point", "points") .. ((left or 0) > 0 and string.format(FrEn(", encore %d", ", %d left"), left) or "")) or of(n, all)) or "", ICON .. "INV_Misc_Book_09")
+    add("heritage", "Héritage", ns.isNum(all) and all > 0 and ((ns.isNum(pts) and (pts > 0 or (left or 0) > 0)) and (ns.N(pts, "point", "points") .. ((left or 0) > 0 and string.format(FrEn(", encore %d", ", %d left"), left) or "")) or of(n, all)) or "", ICON .. "INV_Crown_01")
   end
   if ns.PageOn("collection") and ns.CollectionList then
     local own, all = slow("coll", function()
