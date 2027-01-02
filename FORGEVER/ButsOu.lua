@@ -110,32 +110,73 @@ local function mailStore()
   if type(t) ~= "table" then t = {}; ns.db.goalsMail[ns.charKey] = t end
   return t
 end
-function G.inMail(id)
-  local t = mailStore()
+-- (02/01/2027, « ça me met déjà acheté, mais c'était pour un autre enchantement fait quelques minutes avant » : ce qui
+-- arrive dans tes sacs est retiré du compte tout de suite, même si aucun objectif ne le demande à ce moment-là ; utilisé
+-- ensuite, il ne redevient pas « au courrier ». base : combien tu en avais au dernier regard.)
+local loading = false -- (après un chargement, les sacs se remplissent peu à peu : ce n'est pas du courrier)
+local function settle(t, id)
   local m = t[id]
   if type(m) ~= "table" then return 0 end
-  local have = num(call("OwnedCount", id)) or 0
-  if have < m.base then m.base = have end -- (utilisé ou vendu entre-temps)
-  local left = m.n - (have - m.base)
-  if left <= 0 or (time and time() or 0) - (m.t or 0) > MONTH then t[id] = nil return 0 end
-  return left
+  if not loading then
+    local have = num(call("OwnedCount", id)) or 0
+    if have > m.base then m.n = m.n - (have - m.base) end
+    m.base = have
+  end
+  if m.n <= 0 or (time and time() or 0) - (m.t or 0) > MONTH then t[id] = nil return 0 end
+  return m.n
 end
+function G.inMail(id) return settle(mailStore(), id) end
 function G.bought(id, n)
   if not (num(id) and num(n) and n > 0 and G.on() and #G.list() > 0) then return end
   local left = G.inMail(id)
-  mailStore()[id] = { n = left + n, base = num(call("OwnedCount", id)) or 0, t = time and time() or 0 }
+  mailStore()[id] = { n = left + n, base = num(call("OwnedCount", id)) or 0, t = time and time() or 0, v = 1 }
   G.soon("BOUGHT")
 end
-local boxed -- lettres restantes à la dernière lecture de la boîte
+local function settleAll()
+  local t = mailStore()
+  for id in pairs(t) do settle(t, id) end
+end
+ns.ConfortEvent("goals", { "BAG_UPDATE_DELAYED" }, function() if not loading then settleAll() end end)
+-- Ce que la boîte contient vraiment, à ta dernière visite (Bags.lua, ScanMail). Un achat de moins d'une minute peut ne pas
+-- y être encore. old : seulement les achats retenus par une version d'avant.
+local function trust(old)
+  local r = call("MyInventory")
+  if not (type(r) == "table" and type(r.mail) == "table" and num(r.mailT)) then return end
+  local t, moved = mailStore(), false
+  for id, m in pairs(t) do
+    if type(m) == "table" and not (old and m.v) and r.mailT - (m.t or 0) > 60 then
+      local n = num(r.mail[id]) or 0
+      if n ~= m.n then m.n, moved = n, true end
+      m.base = num(call("OwnedCount", id)) or 0
+      if n <= 0 then t[id] = nil end
+    end
+    if old and type(m) == "table" then m.v = 1 end
+  end
+  if moved then G.soon("MAIL") end
+end
+local boxed, whole -- lettres restantes à la dernière lecture de la boîte ; whole : elles étaient toutes montrées
 ns.ConfortEvent("goals", { "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }, function(event)
   if event == "MAIL_INBOX_UPDATE" then
     local shown, total = ask(GetInboxNumItems)
     boxed = num(shown) and math.max(shown, num(total) or 0) or nil
+    whole = boxed ~= nil and boxed == shown
   else
-    if boxed == 0 and next(mailStore()) then wipe(mailStore()); G.soon("MAIL") end
+    if boxed == 0 and next(mailStore()) then wipe(mailStore()); G.soon("MAIL")
+    elseif boxed and whole then
+      trust()
+      -- (une lettre prise juste avant de fermer arrive dans les sacs un instant après)
+      if C_Timer and C_Timer.After then C_Timer.After(1, function() trust() end) end
+    end
     boxed = nil
   end
 end)
+local function wait()
+  if not (C_Timer and C_Timer.After) then return end
+  loading = true
+  C_Timer.After(6, function() loading = false end)
+end
+ns.ConfortEvent("goals", { "PLAYER_ENTERING_WORLD" }, wait)
+ns.ConfortWhen("goals", function(on) if on then trust(true); wait() end end)
 -- Ce qui s'achète à d'autres joueurs, dit en entier : combien, où, et pour combien environ (01/01/2027, « ça ne me dit pas
 -- quoi faire, juste hôtel des ventes »). buy : combien il en reste à acheter.
 function G.market(s, id, missing, unit)

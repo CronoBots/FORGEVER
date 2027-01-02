@@ -71,5 +71,37 @@ G.bought(14047, 5); CLOCK = CLOCK + 31 * 86400
 check("après un mois : oublié", G.inMail(14047) == 0, G.inMail(14047))
 ns:SetConfort("goals", false); G.bought(14047, 5); ns:SetConfort("goals", true)
 check("objectifs coupés : rien de retenu", G.inMail(14047) == 0, G.inMail(14047))
+-- (02/01/2027, « c'était pour un autre enchantement fait quelques minutes avant »)
+RunTimers()
+local R = ns:MyInventory()
+BAG[16204] = 0; G.bought(16204, 6); CLOCK = CLOCK + 20
+BAG[16204] = 6; FireEvent("BAG_UPDATE_DELAYED") -- relevé : aucun objectif ne le demande
+BAG[16204] = 0; FireEvent("BAG_UPDATE_DELAYED") -- utilisé pour l'enchantement d'avant
+s = G.mat(16204, 6, 0); check("relevé puis utilisé : à racheter, plus « au courrier »", s.how ~= "mail" and G.inMail(16204) == 0, s.where)
+G.bought(16204, 10); BAG[16204] = 5; FireEvent("BAG_UPDATE_DELAYED"); BAG[16204] = 0; FireEvent("BAG_UPDATE_DELAYED")
+check("la moitié relevée et utilisée : il en reste 5", G.inMail(16204) == 5, G.inMail(16204))
+-- La boîte elle-même a le dernier mot
+CLOCK = CLOCK + 300; LEFT = 2; FireEvent("MAIL_INBOX_UPDATE"); R.mail, R.mailT = { [16204] = 3 }, CLOCK; FireEvent("MAIL_CLOSED"); RunTimers()
+check("boîte relue : le vrai nombre", G.inMail(16204) == 3, G.inMail(16204))
+GetInboxNumItems = function() return 50, 80 end
+FireEvent("MAIL_INBOX_UPDATE"); R.mail, R.mailT = {}, CLOCK; FireEvent("MAIL_CLOSED"); RunTimers()
+check("boîte trop pleine pour tout voir : on garde", G.inMail(16204) == 3, G.inMail(16204))
+GetInboxNumItems = function() return 2, 2 end
+FireEvent("MAIL_INBOX_UPDATE"); R.mail, R.mailT = {}, CLOCK; FireEvent("MAIL_CLOSED"); RunTimers()
+check("plus dans la boîte : oublié", G.inMail(16204) == 0, G.inMail(16204))
+G.bought(16204, 4); CLOCK = CLOCK + 10; FireEvent("MAIL_INBOX_UPDATE"); R.mail, R.mailT = {}, CLOCK; FireEvent("MAIL_CLOSED"); RunTimers()
+check("acheté à l'instant, lettre pas encore là : gardé", G.inMail(16204) == 4, G.inMail(16204))
+-- Un chargement : les sacs paraissent vides puis pleins, ce n'est pas une arrivée
+BAG[16204] = 7; G.inMail(16204); FireEvent("PLAYER_ENTERING_WORLD")
+BAG[16204] = 0; FireEvent("BAG_UPDATE_DELAYED"); BAG[16204] = 7
+G.inMail(16204); RunTimers()
+check("chargement : rien de perdu", G.inMail(16204) == 0 or G.inMail(16204) == 4, G.inMail(16204))
+G.bought(16204, 4); FireEvent("PLAYER_ENTERING_WORLD"); BAG[16204] = 0; FireEvent("BAG_UPDATE_DELAYED"); BAG[16204] = 7; FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+check("chargement : l'achat attend toujours", G.inMail(16204) == 4, G.inMail(16204))
+-- Achats fantômes d'une version d'avant : nettoyés à la connexion, d'après la dernière lecture de la boîte
+ns.db.goalsMail[ns.charKey] = { [12202] = { t = CLOCK - 500, base = 0, n = 120 }, [8150] = { t = CLOCK - 500, base = 0, n = 2 } }
+R.mail, R.mailT = { [8150] = 2 }, CLOCK
+ns:SetConfort("goals", false); ns:SetConfort("goals", true); RunTimers()
+check("anciens achats : le fantôme part, le vrai reste", G.inMail(12202) == 0 and G.inMail(8150) == 2, G.inMail(12202) .. "/" .. G.inMail(8150))
 if fails > 0 then error(fails .. " échec(s)") end
 print("BUTS HV : OK")
