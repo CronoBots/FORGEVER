@@ -45,6 +45,12 @@ paladin Sacré, chaman Restauration), Method (les trois guerriers refaits le 26 
 première liste de raid ; `check_method.py` lit maintenant ce format), Icy Veins (chamans Élémentaire et Restauration du 28),
 ForeverDB (11 spés : arme principale surtout), WoWSims (version 8e3e958, un set changé), Overgear (aucune).
 
+Relu le 2 janvier 2027 : Wowhead (9 pages : guerrier Armes, les trois chasseurs, prêtre Discipline, ours, mage Givre, paladin
+Protection, druide Restauration ; seuls le paladin Protection, le druide et le mage changent d'objets), Method (les trois
+voleurs et le paladin Protection dans la nouvelle mise en page, avec leur liste de raid), Overgear (page du 29 décembre :
+5 emplacements), ForeverDB (2 emplacements : paladin Protection, mage Givre), WoWSims (version 718355b), Icy Veins (aucune).
+Bijoux de raid du mage Givre chez Wowhead : l'onglet « General DPS », pas celui qui dépend de la cible ou de la zone.
+
 Une seule liste de raid existait le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats.
 

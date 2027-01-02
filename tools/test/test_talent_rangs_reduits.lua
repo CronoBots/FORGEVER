@@ -46,7 +46,11 @@ for _, class in ipairs({ "WARRIOR" }) do
     assert(#seq == sum and next(missing) == nil, b.key .. " : tous les points posés")
     for _, x in ipairs(b.steps[60]) do assert(set[x.e] == x.rank, b.key .. " : " .. x.e.name) end
   end
-  assert(reduced > 0 and over == 0, "rangs ramenés au maximum du jeu")
+  -- (depuis le 02/01/2027, ForeverDB a mis ses builds de guerrier à l'arbre actuel : plus rien à rogner ; un ancien l'est toujours)
+  assert(reduced == 0 and over == 0, "builds du site à l'arbre actuel")
+  local old, _, oldTotal, oldCut = ns:DecodeTalentString(trees, "0a9a63.35023210130015231-0505013-005")
+  assert(old and oldCut == 2, "ancien build JcJ : Volonté de fer ramenée de 5 à 3")
+  for _, x in ipairs(old) do assert(x.rank <= x.e.max, x.e.name) end
   -- Arbre trop changé : 4 points en trop, build écarté
   local t = { { tab = 1, talents = { { tier = 1, column = 1, max = 1, name = "A" }, { tier = 1, column = 2, max = 5, name = "B" } } } }
   assert(ns:DecodeTalentString(t, "1.55") == nil, "4 points en trop : refusé")

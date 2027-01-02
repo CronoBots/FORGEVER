@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LIEN = "https://www.curseforge.com/wow/addons/forgever"
 LIMITE = 2000
+TROP = 12  # au-delà de ce nombre de messages, les autres notes ne gardent que leur titre (3.15.2 : 25 messages sinon)
 COMMENTAIRE = re.compile(r"\s*<!--.*?-->")
 
 LANGUES = {
@@ -118,14 +119,33 @@ def couper(tous, limite=LIMITE):
     return msgs
 
 
+def titres(reste):
+    """Les autres notes réduites à leur titre en gras (sans titre : la note entière), les sous-puces laissées de côté."""
+    court = {}
+    for cle, lignes in reste.items():
+        court[cle] = []
+        for ln in lignes:
+            if ln.startswith("- "):
+                m = re.match(r"- \*\*(.+?)\*\*", ln)
+                court[cle].append("- " + m.group(1).rstrip(" .:") if m else ln)
+    return court
+
+
 def messages(version=None):
-    """Numéro de la version et ses messages Discord, dans l'ordre : l'anglais, puis le français, puis le lien."""
+    """Numéro de la version et ses messages Discord ; une version très fournie passe en titres seuls."""
+    num, tous = assembler(version)
+    return (num, tous) if len(tous) <= TROP else assembler(version, court=True)
+
+
+def assembler(version=None, court=False):
+    """Les messages dans l'ordre : l'anglais, puis le français, puis le lien."""
     tous, num = [], None
     for code in ("en", "fr"):
         L = LANGUES[code]
         n, lignes = lire_version((ROOT / L["fichier"]).read_text(encoding="utf-8"), version or num)
         num = num or n
-        langue = couper(blocs(L, n, *points(lignes, L)))
+        important, forts, reste = points(lignes, L)
+        langue = couper(blocs(L, n, important, forts, titres(reste) if court else reste))
         tous.extend(langue)
     # Le lien CurseForge à la fin du dernier message (sa carte s'affiche dessous), ou seul s'il ne tient plus
     if len(tous[-1]) + 1 + len(LIEN) <= LIMITE:

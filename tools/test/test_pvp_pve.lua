@@ -12,6 +12,8 @@ for _, f in ipairs(files) do
       local c = f:find("%.toc") and (l:find("^## ") and l:gsub("^## [^:]*:", "") or "") or l:gsub("^%s*%-%-.*$", ""):gsub("%s%-%- .*$", "")
       for s in (f:find("%.toc") and '"' .. c .. '"' or c):gmatch('"([^"]*)"') do
         s = " " .. s:gsub("FORGEVER_JcJ", ""):gsub("PrixJcJ", "") .. " "
+        -- (la note de la 3.15.2 qui annonce justement le changement)
+        if f == "FORGEVER/UpdateNotes.lua" then s = s:gsub("L'addon disait tantôt JcJ, tantôt PvP", "") end
         if s:find("%f[%w]Jc[JE]%f[%W]") then bad[#bad + 1] = f .. ":" .. k end
       end
     end

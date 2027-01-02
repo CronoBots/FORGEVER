@@ -1,6 +1,6 @@
 # Sources des talents conseillés (consensus des guides)
 
-Relevé du **22/12/2026**. Demande : « faire comme pour les équipements, comparer les sources les plus fiables et
+Relevé du **22/12/2026**, relu le **02/01/2027** (Wowhead : chasseur Précision, guerrier Fureur, chaman Restauration ; Method : voleur Finesse, guerrier Protection). Demande : « faire comme pour les équipements, comparer les sources les plus fiables et
 regarder celles qui correspondent le plus souvent ». `tools/gen_talent_consensus.py` lit ces fichiers et écrit
 `FORGEVER/TalentConsensusData.lua` (et `tools/test/fixture_trees_live.lua`).
 

@@ -38,7 +38,7 @@ MAP = {
     "rogue/dps/backstab/backstab_preraid": ["ROGUE_COMBAT_BS"], "rogue/dps/sinister/sinister_preraid": ["ROGUE_COMBAT", "ROGUE_COMBAT_VENOM"],
     "rogue/dps/hemo/hemo_preraid": ["ROGUE_HEMO_SF", "ROGUE_SUB"], "rogue/dps/muti/muti_preraid": ["ROGUE_ASSA"],
     "priest/healer/preraid": ["PRIEST_HOLY", "PRIEST_DISC"],
-    "paladin/protection/balanced_bis": ["PALADIN_PROT"], "paladin/retribution/default": ["PALADIN_RET"],
+    "paladin/protection/balanced_prebis": ["PALADIN_PROT"], "paladin/retribution/default": ["PALADIN_RET"],
     "paladin/retribution/holy_shock": ["PALADIN_SHOCK"], "paladin/holy/default": ["PALADIN_HOLY"],
     "hunter/dps/prebis_melee": ["HUNTER_SV_MELEE"], "hunter/dps/prebis_weave": ["HUNTER_SV_WEAVE"],
     "hunter/dps/prebis_turret": ["HUNTER_BM", "HUNTER_MM", "HUNTER_SV"],
@@ -65,6 +65,8 @@ RAID_MAP = {
     "paladin/retribution/p1_unsealed_wrath": ["PALADIN_RET"], "warrior/protection/bis_balanced": ["WARRIOR_PROT"],
     "warlock/dps/aff_wrack": ["WARLOCK_AFF", "WARLOCK_SMRUIN"], "warlock/dps/demo_shadow_brand": ["WARLOCK_DEMO"],
     "warlock/dps/demo_fire_brand": ["WARLOCK_DEMO_FIRE"], "warlock/dps/destro": ["WARLOCK_DESTRO"],
+    # (depuis le 02/01/2027, « balanced_bis » est le set de raid ; l'avant raid s'appelle « balanced_prebis »)
+    "paladin/protection/balanced_bis": ["PALADIN_PROT"], "druid/feralcat/phase_1": ["DRUID_FERAL"],
 }
 
 out, raid_out, missing, checks = {}, {}, [], []

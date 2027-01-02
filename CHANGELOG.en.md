@@ -2,6 +2,128 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.15.2
+### Important
+- **After this update, quit the game completely and start it again.** A /reload is not enough: the addon has new files and new modules.
+
+### New
+- **FORGEVER has its web page.** Screenshots, features, install steps and answers to common questions, in six languages (English, French, German, Spanish, Portuguese, Russian): cronobots.github.io/FORGEVER
+- **Talent to take.** Each time you gain a talent point, a discreet word tells you which one to take, from your plan or the build you follow. It waits for the end of combat. Turn it on in Settings › Your class. <!-- option: talentPlanNext -->
+- **Outbid.** A word on screen, with the item and your bid, when another player outbids you at the auction house. Turn it on in Settings › Auction house. <!-- option: ahOutbid -->
+- **Group quests on monsters.** Hover a monster: under the quest that needs it, you see where each group member who has FORGEVER stands. Outside dungeons. Turn it on in Settings › Quests. <!-- option: questGroupTip -->
+- **Dungeon step by step.** On a dungeon's map, the numbered route: bosses and, between them, the doors, keys and items not to miss. The current step moves on when a boss falls, or with “Previous step” and “Next step”. Fifteen dungeons have their route, from The Deadmines to Stratholme. “Route” button on the map to turn it off.
+- **What to do now.** On the home page, three cards: your nearest quest, your best upgrade and a dungeon at your level. A big “Take me there” button places the pin and starts the arrow. Turn it on in Settings › General. <!-- option: homeNow -->
+- **Coexistence.** Another installed addon does the same thing as one of FORGEVER's helpers? In Settings › Coexistence, you choose for each part: both, FORGEVER, or the other addon. FORGEVER never touches the other addon's settings: it only stands its own part back. If you choose nothing, nothing changes.
+- **German, Spanish, Portuguese, Russian.** FORGEVER shows in your game's language, with the game's own words. What is not translated yet stays in English. Only your language is loaded, so the addon starts faster. To change it: Settings › General › Language.
+- **Path drawn on the map.** With the arrow, your route shows on the world map: dots that go around the terrain on foot, then flights and boats in blue. Settings › Map and travel. <!-- game: The path on the map | Dots show you the way to your destination. | INV_Misc_Map_01 | set:arrowPath -->
+- **Route with several stops.** Hold Shift while clicking "Take me there": the place is added to your route instead of replacing your destination. Stops are numbered on the map, the arrow moves on to the next one when you arrive, and a bar at the bottom of the map offers "Shortest order", "Next stop" and "Clear". Right-click the arrow: the route is paused. Settings › Map and travel. <!-- option: arrowStops -->
+- **Ctrl + right-click on the map.** The pin goes where you click and the arrow takes you there. With Shift as well, the place is added to your route. Settings › Map and travel. <!-- option: arrowMapClick -->
+- **Back to your corpse.** As a ghost, the arrow leads you to your corpse by itself. After a death in a dungeon, it takes you back to the dungeon entrance, the one of the wing where you fell. Settings › Map and travel. <!-- option: arrowCorpse -->
+- **A more comfortable arrow.** A soft sound on arrival, the opacity you choose (it turns opaque again under the mouse), a lock so you no longer move it by mistake. And when no path is known from where you are, it stays on screen and tells you which zone to head to. Settings › Map and travel. <!-- option: arrowSound -->
+- **Reminder before a guild event.** A quarter of an hour before an event you signed up for (present or maybe): a word on screen and a sound, once. Turn it on in Settings › Guild. <!-- option: guildEventRemind -->
+- **Raid night report.** During a raid, the addon notes the bosses defeated or failed with the time, the epic items received and by whom, and everyone's attendance. Read it again in Guild › Raids › Reports, with a text ready to paste into your messaging app. Turn it on in Settings › Guild. <!-- option: raidReport -->
+- **Fun records.** The game counts your falls, drownings, hearthstones, hugs… Compare them with your guild on the guild home page ("See" › Fun records): the first on each counter holds a title ("Gravity Tester", "Hogger's Favourite"…). Turn it on in Settings › Guild. <!-- option: funRecords -->
+- **Tooltip: good for your other character, even later.** The "Also upgrades" line now counts characters still too low for the item, with the level at which they can wear it. <!-- option: useAlt -->
+- **Links for everything.** A dungeon's page has a "Links" button: the dungeon's address, and that of the chosen boss or quest, to copy into your browser. Alt + click on a class quest gives its link too. Links now open in your language.
+- **Auction house: the real cost.** Each upgrade on sale shows its real cost: its price, minus what a vendor will give you back the day you replace it. You can sort by it, and keep only gains of at least 2, 5, 10 or 20%. All of it sits in "Sort and filter".
+- **A brand-new menu.** Eight evenly spread tabs instead of ten: your first name (home, reputations, achievements, collections, bags), your gear, your class (talents, spells and, for a hunter, pets), PvE, PvP, your professions, the auction house and your guild. The list on the left and the page sit in a single frame. Every page has one place only, and none is gone: the professions you don't have fold into one line, and the auction house has its four views in the list. <!-- game: A brand-new menu | Eight tabs, with each topic's pages on the left. | logo | home -->
+- **Your portrait in the menu.** At the top of the window, your face in front of your name and your class icon in front of its name. <!-- option: tabIcons -->
+- **PvP and PvE in French.** The French version now uses PvP and PvE everywhere, like players do.
+- **A home page made for you.** Your character in 3D with its title and guild, its pet by its side, and its current stats. On the right, the piece to go after with its steps, and a button to track it on screen; three things to sort out; then your progress: upgrades, PvP rank, this week's raids, reputations, today's Reals. <!-- option: homePet -->
+- **Your game statistics on the home page.** Creatures killed, quests completed, honorable kills, time played: what the game has counted since your character was created. <!-- option: homeLife -->
+- **A single Statistics page.** In your tab, right after achievements: the most telling ones by topic (adventure, combat, PvP, wealth), then all of the game's. Click a star to pick the four on your home page. It replaces the two lists in Achievements and Legacy.
+- **Every Legacy point, guided.** The progression guide details the steps of each challenge: places to discover, dungeons, profession trainers, quest chain… One click takes you there. “Track on screen” puts the challenge under your quests, and the arrow moves on to the next step by itself. <!-- option: goalsHeritage -->
+- **Explore the zone you're in.** Missing places here? A line under your quests offers to track them: one click, and the arrow goes from one to the next. One cross, and this zone is never offered again. <!-- option: goalsZone -->
+- **Explore from the map or your achievements.** On the world map, the spyglass shows what's left to discover in the zone shown. In Achievements, “Track” now guides explorations too. <!-- option: goalsZoneMap -->
+- **Pets, family by family.** One 3D card per family, yours first. Open it: all its looks, the beasts that wear them, where to find them, and its abilities. Each family now shows its real number of beasts: 80 cats instead of 36. <!-- game: Pets by family | Each family in 3D, its beasts and where to find them. | Ability_Hunter_BeastCall | pets -->
+- **A capture tracked like a quest.** “Track the capture” on a beast's sheet: the nearest stable, the trip, the place where it appears, all under your quests with the arrow to guide you. Once tamed, it joins your completed captures. <!-- option: goalsPets -->
+- **Your goals in the quest log, like real quests.** Under your quests, the “FORGEVER” section. One click opens the goal's page inside the log: the story, the steps, the reward, and the “Abandon”, “Take me there” and “Track” buttons. The box on the right chooses what stays on screen. <!-- option: goalsLog -->
+- **Your arcanum, guided from start to finish.** On your helm or leggings page, “Track on screen”: each material of the libram quest, where to get it, the nearest plant or crystal, then the NPC to bring it all to. The same button tracks your other enchants. <!-- option: goals -->
+- **Zone, dungeon or raid before the title.** Each goal first says where it takes place: on screen, in the quest log and on its page. <!-- option: goalsPlace -->
+- **Goal done, goal gone.** Once reached, it stays ticked for a few seconds, then leaves by itself. <!-- option: goalsTidy -->
+- **A piece sold for reputation? Guided too.** The points you still need, what raises it, then the quartermaster who sells it and the price when it is known. The arcanum also says how many crystals to trade, and at which pylon. <!-- option: goals -->
+- **The mail letter no longer hides.** Mail read but not collected: a letter stays near the minimap as long as there is something to take, battleground marks included. <!-- option: mailIconKeep -->
+- **Alterac is easier to read.** Capture timers wrap onto several rows instead of crossing the screen. On the map, timers are smaller and no longer overlap. At the top, Alliance captures sit on the left and Horde captures on the right, each with its tower, graveyard or mine icon, a short name, and always in battlefield order, north to south. <!-- option: bgHelperBases -->
+- **A fuller character sheet.** On the My characters page: each one's time played, what their bags and bank are worth, and their most valuable items. <!-- option: charWealth -->
+- **You pick the currencies at the bottom of the bag.** Right-click a currency or a mark to remove it; Settings › Bags › "Currencies and marks shown" brings it back. <!-- option: bagLowMoney -->
+- **Your sections, at the bank too.** With "Sections your way", bank titles work like the bag's: drop an item on one, right-click to create your own. And a piece dropped on "T0.5" or another tier stays there. <!-- option: bagSectionsEdit -->
+- **Your goals' items, with the quests.** The bag puts what a tracked goal needs under “Quests”, like the tubers of an arcanum. <!-- option: bagGoals -->
+- **Paste your shopping list.** At the auction house, "Import a list" now reads plain lines such as "3 x Linen Cloth". And the list tells you when there are not enough: "only 2 of 5 for sale".
+- **A more forgiving search.** A typo? It offers what is spelled almost the same. And "/wfo mana potion" starts the search straight away. <!-- option: findNear -->
+- **Previous page, with the mouse.** With the mouse over the window, the side buttons go back to the previous page and forward again. <!-- option: hubMouseNav -->
+- **Turn everything off in one click.** In the settings, each topic now has "Turn all off", next to "Default settings".
+- **Coexistence offers itself.** A new addon does the same as one of your helpers? The next time you open FORGEVER, the Coexistence page opens, only once. <!-- option: cohabFirst -->
+- **A broken helper no longer gets in the way.** After five errors in a row it stops itself until the next reload; the rest carries on. <!-- option: safeStop -->
+- **A rare's name is no longer written twice.** On hover on the map, its name stays in the tooltip, no longer above its portrait. <!-- option: rareDots -->
+- **Other players' buffs.** In dungeons and raids, a card tells you which useful buff is missing and who can cast it; one click sends them a short message. Tick the ones you want under "Choose…". <!-- option: buffAsk -->
+- **BiS in one place.** Gear page, “BiS list” tab: the best picks for each slot, for your spec or for another class. The BiS page and the “By slot” view of Upgrades showed the same thing: they are gone. Upgrades now opens on “My top 3”. <!-- game: BiS list | The best picks for each slot, on one page. | INV_Sword_39 | gear -->
+- **Alterac: the game's logos.** In front of each side's average rank, you now get the Alliance and Horde logos from the game's score bar. <!-- option: bgHelperOne -->
+- **“Tell the raid the average ranks” removed.** The game closes chat to addons as soon as you enter a battleground, so the message never went out. Both sides' average rank is still shown on screen.
+- **Rank points per game fixed.** A win gives 100 points, 150 during the call to arms; the addon then follows your own games. <!-- option: bgStats -->
+- **Your group's average PvP rank.** In a party or raid, a small line above the group frames. Hover it to see everyone's rank. Turn it on in Settings › PvP. <!-- option: groupRank -->
+- **Your PvP rank on the minimap edge.** A round button with your rank badge, drag it wherever you like. Hover it: your points, and how many wins or losses you still need, with and without the call to arms. <!-- option: pvpRankIcon -->
+- **A simpler Professions menu.** Every profession in the left list, with its icon: yours first. Pick a profession, then a tool (recipes, to learn, level up, costs): the tool stays open when you switch profession.
+- **A less intrusive window.** It opens slightly smaller. You can still resize it at the bottom right, or by dragging its corner.
+- **Costs and profits for every profession.** The page also prices the professions your character does not have: your other characters' recipes, or else all of the profession's recipes.
+- **My characters without white blocks.** The tiles of the sheet (to do, raids, professions) are no longer half covered in white.
+- **Your class's mounts only.** Paladin and warlock mounts are no longer offered to other classes.
+- **Clearer sets.** When you own a set's pieces without wearing them, the line tells you how many to wear for the bonus.
+- **Mail marks counted.** At the bottom of the bag, each battleground mark also counts the ones waiting in your mail, and the "/30" is gone. <!-- option: bagLowMoney -->
+- **A single vendor price.** The game's "Sell Price" line gives way to FORGEVER's more detailed one (Settings › Tooltips to bring it back). <!-- option: tipOnePrice -->
+- **Cleaner item tooltip.** The logo in front of "FORGEVER", a single green, a gold line, and the "Vendor" and "Auction house" prices aligned on the right: the price of one piece first, then the stack total.
+- **Grey items: vendor only.** The tooltip of a grey item no longer shows an auction house price. <!-- option: tipPrices -->
+- **Easier to read tooltip bottom.** "Owned" in gold like the other lines, "bags 1" instead of "1 bags", and every profession written in "Used in" when there is room. <!-- option: itemCounts -->
+- **BiS list: what you already have.** A green tick in front of "BiS 1" when the piece is on you, in your bags or your bank.
+- **Sales on the way: the right amount.** When a sale goes in several parts, the money expected follows the number sold. <!-- option: mailIconSales -->
+- **Dates your way.** Month/day in English, day/month in other languages, everywhere in the addon. When you create a guild event, type the date the way you see it.
+- **The path goes around big trees and rocks.** It only knew the slopes: it now leads you past the giants of Felwood, no longer through them. <!-- option: arrowPath -->
+- **One path for the arrow and the dots.** The arrow follows exactly the line on the map, turns smoothly and no longer jumps from one way to another. <!-- option: arrow -->
+- **An arrival time you can trust.** It follows your real speed: on foot, swimming or mounted. <!-- option: arrow -->
+- **Underground too.** In Timbermaw Hold and the tunnels to Mount Hyjal, the arrow follows the real corridor. In any other cave, it leads you back the way you came in. <!-- option: arrow -->
+- **A nearby rare, in one click.** Its portrait shows under your quest targets. Click it to target it, with your mark over its head. On for everyone, you can turn it off in Settings › Map. <!-- option: rareFaces -->
+- **No more taken monsters.** Clicking a target skips those another player is already fighting, and tells you if there is no other in sight. <!-- option: questFaces -->
+- **An objective no longer looks like a quest to pick up.** On the map, a step of a quest in progress shows three dots, not a "!". <!-- option: questAreas -->
+- **The right step first.** An item to find, an item to use or a portal to take before the rest, which your log does not mention: the arrow leads you there and tells you what to do. About forty quests fixed, including "Corrupted Sabers". <!-- option: arrow -->
+- **Every quest checked.** Each objective was compared with the latest Forever data. Nearly 1,400 more quests know where to go once done, mostly repeatable ones, and the addon knows more places in Mount Hyjal. <!-- option: arrow -->
+- **Lighter.** Quests use far less memory: the addon now reads only the ones in your log.
+- **Smoother.** Swapping a piece of gear with the window open no longer causes a hitch, and the Gear page opens twice as fast.
+- **Settings that respond right away.** Every option was tried one by one. Turning off achievement tracking, a rare alert or a bag line now takes effect at once.
+- **Felwood plants.** The arrow waits until you reach the plant before showing the next one, and knows more places. <!-- option: goals -->
+- **Pins that clear themselves.** A pin placed by FORGEVER goes away when you arrive, when the objective is done or when you follow something else. <!-- option: arrow -->
+- **Clearer quest targets.** One card per quest, with its monsters, your progress and the distance, and only the quests of your zone. Click a quest's name to follow it. <!-- option: questFaces -->
+- **Quests in the right place.** The game sometimes shows a quest in the wrong zone (Felwood's Blood Amber, in Mount Hyjal). The arrow now checks every quest against its known places and leads you where it is really done. <!-- option: arrow -->
+- **Mount Hyjal and the Riverglades have their real path.** The arrow no longer cuts through mountains: it takes you into Hyjal through the tunnels south of Winterspring, and into the Riverglades by their real roads. Timbermaw Hold can be crossed too. <!-- option: arrowPath -->
+- **Smaller crossings on the map.** The icons marking a way between two zones are smaller. <!-- option: lmTransitions -->
+- **The right flight, at a glance.** Tracking a quest or a goal far away? At the flight master, an arrow shows where to land. Click its label and off you go. <!-- option: arrowFlight -->
+- **The path on the minimap too.** The arrow's dots now show on the minimap, near you: they follow your steps, the zoom and the rotation. <!-- option: arrowPathMini -->
+- **Your goals, like quests.** Add a piece to your wish list: it shows under your quests with its steps (the dungeon, the boss, the quest, the vendor, the materials). One click and the arrow takes you there. If you already have a wish list, its first five pieces are there as soon as you log in. Settings › Quests. <!-- option: goals -->
+- **Enchants, profession and reputation too.** The "Track on screen" button of "My enchants", the profession plan you follow and the reputation you follow become goals, with what is left to do. For a piece to have crafted, the block tells you who knows it. <!-- option: goals -->
+- **Better sorted settings.** Every feature sits under the right heading, with its options right below. And what could not be turned off now has its switch: tooltip prices, sounds, bosses told to the group, and each part of the sheet you share with your guild.
+- **More help from the start.** A new player begins with nine more helpers, such as flight times or the drowning alert. Your own settings don't change.
+- **A real countdown on your cooldowns.** The time left is written large on your spells, potions and trinkets, instead of the dark sweep. The icon turns grey and dark while you wait, then gets its colors back. On for everyone, you can turn it off in Settings › Combat. <!-- option: cdNumbers -->
+- **Your progress to the right of the health bar.** On a quest monster, the picture and the “2/8” now sit on the right, after its level. If you had picked a spot yourself, it stays. <!-- option: questMarks -->
+- **No more stutter at the auction house.** Reading prices no longer freezes the game: the work is done gently, even on a slower computer. The reading shows how far along it is, as a percentage. And saved prices use far less memory.
+- **Your addons' memory.** Which addon weighs the most? A list shows you, and points out the ones that keep growing. Click an addon to see its modules. In Settings › General › Help.
+- **A lighter save file.** The loot roll details of your dungeons take much less room, and nothing is lost.
+- **FORGEVER knows your faction and your race.** The quest giver, vendor or dungeon it suggests is always on your side, and an item each faction gets from a different quest shows yours.
+- **Many more class quests.** Undead paladin, human hunter, Skyborne, Cat Form, lockpicking, the incubus, the warrior's armor, the mage's robe: every step, with its quest giver.
+- **Closer to your class.** Ammo for warriors and rogues, poisons, powders and gems are tracked as soon as you need them. Buff reminders also know the healthstone, the soulstone and the mana gem. <!-- option: homeClass -->
+- **Your quest targets, on the left of the screen.** The 3D face of the monster to kill, or of the one carrying the item you need, with the quest logo and your progress. Only quests from the zone you are in. Click it: it is targeted, with your mark over its head. Right-click: the arrow leads you there. Hover it: a handle appears to move the whole block. On from the start. <!-- game: Your quest targets | The face of the monster to kill, on the left. One click targets it. | Ability_Hunter_SniperShot | set:questFaces -->
+- **Your goals, told like real quests.** Right-click a goal: the quest log's parchment opens, with what is asked, each step, where to do it, the reward and the cost. Click a step and the arrow takes you there. <!-- game: Your goals as quests | Gear, profession, reputation: the steps, where to go and the cost. | INV_Misc_Book_08 | set:goals | goals -->
+- **Where to find every material.** Enchant, profession or recipe: each ingredient says how many you are missing and where to get it: the vendor, the monster, your own gathering or the auction house, with its price. The goal starts with what is in your zone. <!-- option: goalsWhere -->
+- **Nothing left behind in the bank.** An item to hand in is only ticked when it is in your bags. Otherwise the goal tells you and sends you to the bank first. <!-- option: goalsBank -->
+- **Mailed purchases counted right.** A purchase you already collected and used is no longer said to be “in your mailbox”. <!-- option: goals -->
+- **Goals: names always show up.** After a reload, "Loading item…" no longer stays on screen. <!-- option: goals -->
+- **At the auction house, everything is ready.** The goal says what to buy, how many and for about how much. Open the auction house: the item is already searched, you only have to buy it if you want. And what is waiting in your mailbox is no longer asked for. <!-- option: goalsAH -->
+- **Nearest first.** A goal with several steps always starts with the one you can do closest to you, and changes as you travel. For an arcanum, the monster camps and plants to find are now on the map. <!-- option: goals -->
+- **Stop tracking in one click.** A small cross to the right of each goal on screen. Like a quest, it stays in your log: pick it up again whenever you want. <!-- option: goals -->
+- **A quest to do? It's all there.** When a step is a quest from your log, the goal shows what it asks for, where you stand (“7/15”) and where to go. <!-- option: goals -->
+- **Every place on the map.** The world map shows each monster, vendor, plant or vein your goals need. <!-- option: goalsMap -->
+- **Track anything you want.** A dungeon, a raid, an access, a piece of gear, a mount, a pet, a rare, your next PvP rank or the library books: the “Track as a quest” button is on their page. One click to start, another to stop. <!-- option: goals -->
+- **Dungeon or raid? A group first.** The goal tells you how many players you need and at which levels, counts those you have, then leads you to the entrance and ticks off the bosses you defeat. <!-- option: goals -->
+- **Even more to track.** “Track as a quest”: your spells to learn, your pet's, a weapon skill, your talent plan, a recipe or a class quest chain. And a tracked reputation now tells you what to hand in and who to kill to raise it. <!-- option: goals -->
+- **Best gear and talents up to date.** Guides, simulations and builds re-read on January 2.
+
 ## 3.15.1
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.

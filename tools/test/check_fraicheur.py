@@ -17,7 +17,7 @@ cas = [
     ("talents de 8 jours refusés", len(f.age(n, D(2026, 12, 30), 7)) == 1),
     ("builds ForeverDB de 8 jours refusés", len(f.age(dict(n, talents="2026-12-29", builds="2026-12-22"), D(2026, 12, 30), 7)) == 1),
     ("builds ForeverDB de 7 jours acceptés", f.age(dict(n, talents="2026-12-29", builds="2026-12-23"), D(2026, 12, 30), 7) == []),
-    ("relecture des builds non annoncée : refusée", any("TalentBuildsData" in b for b in f.coherence(dict(f.nos_dates(), builds="2027-01-02")))),
+    ("relecture des builds non annoncée : refusée", any("TalentBuildsData" in b for b in f.coherence(dict(f.nos_dates(), builds="2030-12-31")))),
     ("table du client restée sur l'ancien build : refusée", {"RecipeDetailsData", "DrainsData", "HautsFaitsData", "SetsData"}
         <= {b.split(".lua")[0] for b in f.coherence(dict(f.nos_dates(), jeu="1.60.1.99999"))}),
     ("fichier inchangé, noté « revu » : accepté", not any("SetsData" in b for b in f.coherence(dict(f.nos_dates(), jeu="1.60.1.99999", revus={"SetsData.lua": "1.60.1.99999"})))),

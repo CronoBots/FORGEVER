@@ -89,7 +89,15 @@ check("la bienvenue le dit", (function()
 end)())
 
 -- « Tout allumer » : les nouveautés (avec la fonction dont elles dépendent), puis les fonctions conseillées
+-- (celles que les notes de la version nomment, chacune vraiment allumée ; sans notes, la liste d'avant)
 ns.ConfortRow("newFeatures").run()
+local still = {}
+for _, k in ipairs(ns._NewKeys()) do if not ns:ConfortOn(k) then still[#still + 1] = k end end
+check("nouveautés nommées par les notes : toutes allumées", #ns._NewKeys() > 0 and #still == 0, table.concat(still, " "))
+local NOTES = ns.UPDATE_NOTES
+ns.UPDATE_NOTES = {}
+ns.ConfortRow("newFeatures").run()
+ns.UPDATE_NOTES = NOTES
 check("nouveautés allumées, avec la fonction dont elles dépendent", ns:ConfortOn("questShareSync") == true and ns:Confort("questShare") == true
   and ns:Confort("bagIlvl") == true)
 ns:SetConfort("quickLoot", false)

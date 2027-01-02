@@ -1,5 +1,5 @@
 -- Généré par tools/gen_talent_builds.py : ne pas modifier à la main.
--- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, relevés le 06/12/2026 ; relus le 24/12/2026 : identiques).
+-- Builds conseillés de ForeverDB (foreverdb.net/class/<classe>/talents, relevés le 06/12/2026 ; relus le 02/01/2027 : 7 builds de guerrier mis à jour).
 -- Chaîne « version.arbre1-arbre2-arbre3 » : un chiffre par talent, dans l'ordre rangée puis colonne.
 -- L'addon la décode sur l'arbre de ton jeu et écarte un build qui ne colle pas (rang, total, étapes).
 local ADDON, ns = ...
@@ -96,13 +96,13 @@ ns.TALENT_BUILDS_FDB = {
  WARRIOR = {
   { key = "arms-group", spec = 1, role = "group", name = "Armes · donjon et raid", steps = { [30] = "0a9a63.3030321303201", [40] = "0a9a63.30303213032215201", [50] = "0a9a63.30303213032215201-0505", [60] = "0a9a63.30303213032215201-55250000012" } },
   { key = "arms-level", spec = 1, role = "level", name = "Armes · montée de niveau", steps = { [20] = "0a9a63.3202301", [30] = "0a9a63.3232321103001", [40] = "0a9a63.32323213030015201", [50] = "0a9a63.33323213032215201-05", [60] = "0a9a63.34323213032215201-0505013" } },
-  { key = "arms-pvp", spec = 1, role = "pvp", name = "Armes · PvP", steps = { [20] = "0a9a63.0502301", [30] = "0a9a63.3502321013001", [40] = "0a9a63.35023210130014231", [50] = "0a9a63.35023210130015231-05-004", [60] = "0a9a63.35023210130015231-0505013-005" } },
+  { key = "arms-pvp", spec = 1, role = "pvp", name = "Armes · PvP", steps = { [20] = "0a9a63.0502301", [30] = "0a9a63.3502321013001", [40] = "0a9a63.35023210130014231", [50] = "0a9a63.35023210130015231-05-103", [60] = "0a9a63.35023210130015231-0505013-203" } },
   { key = "fury-group", spec = 2, role = "group", name = "Fureur · donjon et raid", steps = { [20] = "0a9a63.-05051", [30] = "0a9a63.-2505300041001", [40] = "0a9a63.-350530005120100231", [50] = "0a9a63.-551530055122100231", [60] = "0a9a63.3202301-550530055122100231" } },
   { key = "fury-level", spec = 2, role = "level", name = "Fureur · montée de niveau", steps = { [20] = "0a9a63.-050501", [30] = "0a9a63.-0515013500001", [40] = "0a9a63.-251501350002100231", [50] = "0a9a63.3-551501350022120231", [60] = "0a9a63.3202301-552501350122120231" } },
-  { key = "fury-pvp", spec = 2, role = "pvp", name = "Fureur · PvP", steps = { [20] = "0a9a63.-050501", [30] = "0a9a63.-1505013500001", [40] = "0a9a63.-250501350102102031", [50] = "0a9a63.-350501350122122031-005", [60] = "0a9a63.05023-350501350122122031-005" } },
+  { key = "fury-pvp", spec = 2, role = "pvp", name = "Fureur · PvP", steps = { [20] = "0a9a63.-050501", [30] = "0a9a63.-1505013500001", [40] = "0a9a63.-250501350102102031", [50] = "0a9a63.-350501350122122031-203", [60] = "0a9a63.05023-350501350122122031-203" } },
   { key = "protection-tank", spec = 3, role = "tank", name = "Protection · tank", steps = { [20] = "0a9a63.--25000301", [30] = "0a9a63.--2500131203300001", [40] = "0a9a63.--250033120330001341", [50] = "0a9a63.02--250533120330021351", [60] = "0a9a63.3500301--250533120330021351" } },
   { key = "protection-level", spec = 3, role = "level", name = "Protection · montée de niveau", steps = { [20] = "0a9a63.--25003001", [30] = "0a9a63.--250330123001001", [40] = "0a9a63.--250430123001001351", [50] = "0a9a63.31--250533123001021351", [60] = "0a9a63.3502301--250533123001021351" } },
-  { key = "protection-pvp", spec = 3, role = "pvp", name = "Protection · PvP", steps = { [20] = "0a9a63.--0550001", [30] = "0a9a63.--055030103001201", [40] = "0a9a63.--055030103001221251", [50] = "0a9a63.--255530123001221351", [60] = "0a9a63.05023--255530123001221351" } },
+  { key = "protection-pvp", spec = 3, role = "pvp", name = "Protection · PvP", steps = { [20] = "0a9a63.--2530001", [30] = "0a9a63.--253030103001201", [60] = "0a9a63.05023--253532123001221351" } },
  },
 }
 

@@ -1,3 +1,3 @@
 Sets simulés de WoWSims Forever (https://github.com/wowsims/forever, ui/specs), repris par tools/gen_bis.py.
-relevé : 2026-12-29
-version : 8e3e958 du 2026-12-29
+relevé : 2027-01-02
+version : 718355b720 du 2027-01-01

@@ -6,7 +6,7 @@ local ADDON, ns = ...
 ns.BIS_SETS = {
   DRUID_BALANCE = { [10256] = true, [13937] = true, [13968] = true, [19426] = true, [22339] = true, [226772] = true, [226773] = true, [226774] = true, [226776] = true, [226777] = true, [226778] = true, [252486] = true, [272406] = true, [272411] = true, [272430] = true, [272438] = true },
   DRUID_BEAR = { [10418] = true, [15855] = true, [18413] = true, [18531] = true, [23198] = true, [226796] = true, [226797] = true, [226798] = true, [226799] = true, [226801] = true, [226802] = true, [226803] = true, [226804] = true, [260216] = true, [272437] = true, [275736] = true },
-  DRUID_FERAL = { [13340] = true, [13965] = true, [15065] = true, [19049] = true, [19323] = true, [19325] = true, [19491] = true, [220606] = true, [226788] = true, [226790] = true, [226792] = true, [226794] = true, [252484] = true, [272396] = true, [272408] = true, [280065] = true },
+  DRUID_FERAL = { [13340] = true, [13965] = true, [15065] = true, [19049] = true, [19323] = true, [19325] = true, [19491] = true, [220606] = true, [226788] = true, [226790] = true, [226792] = true, [226794] = true, [252484] = true, [270275] = true, [272396] = true, [272408] = true },
   HUNTER_BM = { [13340] = true, [13965] = true, [13967] = true, [15062] = true, [15063] = true, [18686] = true, [19107] = true, [19325] = true, [22321] = true, [22340] = true, [226885] = true, [250619] = true, [252483] = true, [252605] = true, [272397] = true, [272408] = true },
   HUNTER_MM = { [13340] = true, [13965] = true, [13967] = true, [15062] = true, [15063] = true, [18686] = true, [19107] = true, [19325] = true, [22321] = true, [22340] = true, [226885] = true, [250619] = true, [252483] = true, [252605] = true, [272397] = true, [272408] = true },
   HUNTER_SV = { [13340] = true, [13965] = true, [13967] = true, [15062] = true, [15063] = true, [18686] = true, [19107] = true, [19325] = true, [22321] = true, [22340] = true, [226885] = true, [250619] = true, [252483] = true, [252605] = true, [272397] = true, [272408] = true },
@@ -46,6 +46,7 @@ ns.BIS_SETS = {
 
 -- Sets avec le butin de raid (classement « Raid ») : l'une des sources du classement de raid (BisConsensus.lua)
 ns.BIS_RAID_SETS = {
+  DRUID_FERAL = { [13965] = true, [18204] = true, [18205] = true, [226792] = true, [252484] = true, [270275] = true, [278294] = true, [278308] = true, [278433] = true, [278477] = true, [278660] = true, [278930] = true, [278948] = true, [278969] = true, [280209] = true, [280212] = true },
   HUNTER_BM = { [13965] = true, [19325] = true, [22321] = true, [252483] = true, [252605] = true, [273902] = true, [273903] = true, [278205] = true, [278219] = true, [278271] = true, [278308] = true, [278433] = true, [278436] = true, [278499] = true, [278669] = true, [278962] = true },
   HUNTER_MM = { [13965] = true, [19325] = true, [22321] = true, [252483] = true, [252605] = true, [273902] = true, [273903] = true, [278205] = true, [278219] = true, [278271] = true, [278308] = true, [278433] = true, [278436] = true, [278499] = true, [278669] = true, [278962] = true },
   HUNTER_SV = { [13965] = true, [19325] = true, [22321] = true, [252483] = true, [252605] = true, [273902] = true, [273903] = true, [278205] = true, [278219] = true, [278271] = true, [278308] = true, [278433] = true, [278436] = true, [278499] = true, [278669] = true, [278962] = true },
@@ -57,6 +58,7 @@ ns.BIS_RAID_SETS = {
   MAGE_FROST = { [14152] = true, [18405] = true, [228166] = true, [272438] = true, [275982] = true, [278226] = true, [278304] = true, [278546] = true, [278981] = true, [280205] = true, [280208] = true, [280451] = true, [280452] = true, [280453] = true, [280454] = true, [280455] = true },
   MAGE_FROSTFIRE = { [14152] = true, [18405] = true, [272438] = true, [278226] = true, [278229] = true, [278270] = true, [278304] = true, [278389] = true, [278395] = true, [278495] = true, [278946] = true, [278971] = true, [278981] = true, [279047] = true, [280452] = true, [280455] = true },
   MAGE_FROST_AM = { [14152] = true, [18405] = true, [228166] = true, [272438] = true, [275982] = true, [278226] = true, [278304] = true, [278546] = true, [278981] = true, [280205] = true, [280208] = true, [280451] = true, [280452] = true, [280453] = true, [280454] = true, [280455] = true },
+  PALADIN_PROT = { [23203] = true, [272438] = true, [273916] = true, [273919] = true, [278208] = true, [278216] = true, [278240] = true, [278297] = true, [278418] = true, [278426] = true, [278446] = true, [278475] = true, [278507] = true, [280207] = true, [280937] = true, [280941] = true },
   PALADIN_RET = { [11815] = true, [22321] = true, [23203] = true, [278446] = true, [278452] = true, [278459] = true, [278488] = true, [278678] = true, [278915] = true, [278921] = true, [278932] = true, [278948] = true, [278989] = true, [279498] = true, [279503] = true, [280212] = true },
   ROGUE_ASSA = { [12590] = true, [18204] = true, [19120] = true, [22321] = true, [278260] = true, [278308] = true, [278461] = true, [278488] = true, [278945] = true, [278977] = true, [279498] = true, [280212] = true, [280872] = true, [280875] = true, [280876] = true, [280878] = true, [280879] = true },
   ROGUE_COMBAT = { [17068] = true, [18204] = true, [19289] = true, [22321] = true, [278218] = true, [278260] = true, [278308] = true, [278488] = true, [278945] = true, [278977] = true, [279498] = true, [280212] = true, [280872] = true, [280875] = true, [280876] = true, [280878] = true, [280879] = true },
@@ -95,6 +97,7 @@ ns.BIS_SET_HANDS = {
 }
 ns.BIS_RAID_SET_HANDS = {
   HUNTER_SV_MELEE = { 17068, 18202 },
+  PALADIN_PROT = { 280207, 278216 },
   ROGUE_ASSA = { 278461, 12590 },
   ROGUE_COMBAT = { 17068, 278218 },
   ROGUE_COMBAT_BS = { 272596, 278218 },

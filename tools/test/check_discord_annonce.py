@@ -238,6 +238,19 @@ rc, out = lancer(m, argv=("3.10.0", "--essai"))
 check("--essai : montre l'annonce sans rien poster", rc == 0 and not m.posts() and "is out" in out
       and "Jeux de la guilde" in out, out)
 
+# Version très fournie (3.15.2) : les points forts, puis les titres seuls, aucun oublié ; une version ordinaire garde tout
+T = E.texte_annonce
+pleins, courts = T.assembler("3.15.2")[1], T.messages("3.15.2")[1]
+L = T.LANGUES["fr"]
+_, _, autres = T.points(T.lire_version((T.ROOT / L["fichier"]).read_text(encoding="utf-8"), "3.15.2")[1], L)
+n_titres = sum(len(v) for v in T.titres(autres).values())
+fr = "\n".join(courts[len(courts) // 2:])
+check("version très fournie : titres seuls, aucun oublié, peu de messages",
+      len(pleins) > T.TROP >= len(courts) and max(map(len, courts)) <= T.LIMITE and courts[-1].endswith(T.LIEN)
+      and n_titres == sum(len(v) for v in autres.values()) and all(x in fr for v in T.titres(autres).values() for x in v),
+      (len(pleins), len(courts)))
+check("version ordinaire : les notes entières", T.messages("3.15.1")[1] == T.assembler("3.15.1")[1])
+
 if fails:
     print(f"ÉCHEC {fails} vérification(s) de l'annonce Discord")
     sys.exit(1)
