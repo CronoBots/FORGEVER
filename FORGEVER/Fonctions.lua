@@ -7,13 +7,14 @@ local _, ns = ...
 
 local I = "Interface\\Icons\\"
 local GUILD = "FORGEVER_Guilde"
--- (dans l'ordre où un nouveau joueur en a besoin ; only : la seule classe concernée)
+-- (dans l'ordre où un nouveau joueur en a besoin ; only : la seule classe concernée ; base : « Essentiel », ce qui est
+-- choisi d'avance à une nouvelle installation)
 local CARDS = {
-  { name = "FORGEVER_Quetes", label = "Quêtes et réputations", icon = I .. "INV_Misc_Note_01", desc = "Objectifs sur la carte, suites de quêtes, réputations." },
-  { name = "FORGEVER_Sacs", label = "Sacs", icon = I .. "INV_Misc_Bag_08", desc = "Sacs réunis et rangés, repères sur les objets." },
-  { name = "FORGEVER_Bis", label = "BiS", icon = I .. "INV_Chest_Plate06", desc = "Les meilleures pièces de ta spé, d'après les guides." },
+  { name = "FORGEVER_Quetes", base = true, label = "Quêtes et réputations", icon = I .. "INV_Misc_Note_01", desc = "Objectifs sur la carte, suites de quêtes, réputations." },
+  { name = "FORGEVER_Sacs", base = true, label = "Sacs", icon = I .. "INV_Misc_Bag_08", desc = "Sacs réunis et rangés, repères sur les objets." },
+  { name = "FORGEVER_Bis", base = true, label = "BiS", icon = I .. "INV_Chest_Plate06", desc = "Les meilleures pièces de ta spé, d'après les guides." },
   { name = "FORGEVER_HV", label = "Hôtel des ventes", icon = I .. "INV_Misc_Coin_02", desc = "Prix, bonnes affaires et revente." },
-  { name = "FORGEVER_Familiers", label = "Familiers", icon = I .. "Ability_Hunter_BeastTaming", only = "HUNTER", desc = "Bêtes à apprivoiser, techniques et repas." },
+  { name = "FORGEVER_Familiers", base = true, label = "Familiers", icon = I .. "Ability_Hunter_BeastTaming", only = "HUNTER", desc = "Bêtes à apprivoiser, techniques et repas." },
   { name = GUILD, label = "Guilde", icon = I .. "INV_Shirt_GuildTabard_01", desc = "Membres, sorties, artisans et banque de guilde." },
   { name = "FORGEVER_JcJ", label = "PvP", icon = I .. (ns.PVP_ICON or "INV_BannerPVP_01"), desc = "Tes parties, ton rang et les récompenses." },
   { name = "FORGEVER_Rares", label = "Rares", icon = I .. "Ability_Hunter_MarkedForDeath", desc = "Une alerte près d'un monstre rare, et son butin." },
@@ -69,6 +70,14 @@ local function apply()
       if r and r.get() ~= want[c.name] then r.apply(want[c.name]) end
     end
   end
+  -- Nouveau joueur : ses autres personnages suivent son choix, ceux d'aujourd'hui tout de suite, ceux qu'il créera à leur
+  -- première connexion (ns:AutoModules) ; ensuite chacun garde le sien
+  if first or ns.db.startOff then
+    local off = {}
+    for _, c in ipairs(list) do if not only and not want[c.name] then off[c.name] = true end end
+    ns.db.startOff = off
+    if first then for name in pairs(off) do ns.SetModuleEnabled(name, false, true) end end
+  end
   ns:SetUsageMode(modeWanted(), true)
   win:Hide()
   if reload then ReloadUI() return end
@@ -121,7 +130,10 @@ local function build()
   win.sub = E.text(win, "GameFontHighlightSmall", 12); win.sub:SetPoint("TOPLEFT", PAD, -46); win.sub:SetWidth(COLS * CW + 2 * GAP); win.sub:SetJustifyH("LEFT"); win.sub:SetSpacing(3)
   win.close = E.makeButton(win, "×", 26, 24, function() win:Hide() end, "ghost"); win.close:SetPoint("TOPRIGHT", -10, -10)
   win.all = E.makeButton(win, "Tout", 110, 28, function() only = false; for _, c in ipairs(list) do want[c.name] = true end redraw() end, "secondary")
-  win.all:SetPoint("BOTTOMLEFT", PAD, 18)
+  win.base = E.makeButton(win, "Essentiel", 110, 28, function() only = false; for _, c in ipairs(list) do want[c.name] = c.base == true end redraw() end, "secondary")
+  win.base:SetPoint("BOTTOMLEFT", PAD, 18)
+  win.base.tip = "Quêtes, sacs et BiS. Le reste s'ajoute quand tu veux."
+  win.all:SetPoint("LEFT", win.base, "RIGHT", 10, 0)
   win.guild = E.makeButton(win, "Guilde seulement", 160, 28, function() only = true; for _, c in ipairs(list) do want[c.name] = c.name == GUILD end redraw() end, "secondary")
   win.guild:SetPoint("LEFT", win.all, "RIGHT", 10, 0)
   win.guild.tip = "Uniquement l'espace guilde, rien d'autre à l'écran."
@@ -149,7 +161,7 @@ function redraw()
   end
   for i = #list + 1, #win.cards do win.cards[i]:Hide() end
   win.ok:SetLabel(ns.Tr(needsReload() and "Recharger et appliquer" or first and "C'est parti" or "Terminer"))
-  win.ok:Restyle(); win.all:Restyle(); win.guild:SetShown(want[GUILD] ~= nil); win.guild:SetActive(only); win.close:Restyle()
+  win.ok:Restyle(); win.all:Restyle(); win.base:Restyle(); win.guild:SetShown(want[GUILD] ~= nil); win.guild:SetActive(only); win.close:Restyle()
 end
 
 function ns:ShowWelcome()
@@ -160,10 +172,10 @@ function ns:ShowWelcome()
   end
   if not win then build() end
   first, only, list, want = not self.db.usageMode, self.db.usageMode == "guild", cards(), {}
-  for _, c in ipairs(list) do want[c.name] = isOn(c) end
+  for _, c in ipairs(list) do if first then want[c.name] = c.base == true else want[c.name] = isOn(c) end end
   win:SetSize(2 * PAD + COLS * CW + (COLS - 1) * GAP, TOP + math.ceil(#list / COLS) * (CH + GAP) + FOOT - GAP + 8)
   win.title:SetText(first and "Bienvenue dans FORGEVER" or "Tes fonctions")
-  win.sub:SetText(first and "Garde ce qui te sert. Ce que tu coupes ne se charge pas : moins d'onglets, moins de réglages.\nToujours là : ton équipement, tes talents, les donjons et les métiers. Tout se change plus tard avec /wfo choix.\nQuelques aides discrètes sont déjà allumées ; les autres t'attendent dans Réglages › À découvrir."
+  win.sub:SetText(first and "L'essentiel est déjà choisi : ajoute ce qui te tente. Ce que tu laisses coupé ne se charge pas.\nToujours là : ton équipement, tes talents, les donjons et les métiers. Tout se change plus tard avec /wfo choix.\nQuelques aides discrètes sont déjà allumées ; les autres t'attendent dans Réglages › À découvrir."
     or "Garde ce qui te sert. Ce que tu coupes ne se charge pas : moins d'onglets, moins de réglages.\nToujours là : ton équipement, tes talents, les donjons et les métiers. Tu changes d'avis quand tu veux avec /wfo choix.")
   win:Show()
   redraw()

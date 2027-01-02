@@ -79,10 +79,11 @@ function ns.ModuleState(name)
   return installed, enabled, loaded
 end
 function ns.GuildSpaceLoaded() local _, _, loaded = ns.ModuleState("FORGEVER_Guilde"); return loaded end
-function ns.SetModuleEnabled(name, on)
+-- (all : pour tous les personnages, pas seulement celui-ci)
+function ns.SetModuleEnabled(name, on, all)
   local A = C_AddOns or {}
   local fn = on and A.EnableAddOn or A.DisableAddOn
-  if fn then pcall(fn, name, who()) end
+  if fn then pcall(fn, name, not all and who() or nil) end
   if A.SaveAddOns then pcall(A.SaveAddOns) end
 end
 function ns.SessionUsageMode() return running and running.mode or nil end
@@ -99,6 +100,14 @@ function ns:AutoModules()
   if not (okC and ns.isStr(class) and ns.isStr(me)) then return end
   local okR, realm = pcall(GetRealmName or function() return "" end)
   me = me .. "-" .. (okR and ns.isStr(realm) and realm or "")
+  -- Choix fait à la bienvenue (Fonctions.lua) : un personnage jamais vu le suit, une seule fois
+  if type(db.startOff) == "table" then
+    db.startSeen = type(db.startSeen) == "table" and db.startSeen or {}
+    if not db.startSeen[me] then
+      db.startSeen[me] = true
+      for name in pairs(db.startOff) do if select(2, ns.ModuleState(name)) then ns.SetModuleEnabled(name, false) end end
+    end
+  end
   for name, only in pairs(CLASS_ONLY) do
     local _, on = ns.ModuleState(name)
     db.autoOff = type(db.autoOff) == "table" and db.autoOff or {}

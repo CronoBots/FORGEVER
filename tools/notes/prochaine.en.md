@@ -13,7 +13,7 @@
 - **Class quests.** Five more chains for paladin, rogue, mage and warlock.
 
 ### Improvements
-- **Shorter first steps.** On a new install, one screen instead of seven.
+- **Shorter first steps.** On a new install, one screen with the essentials. Add the rest whenever you like.
 - **Complete dungeon quests.** Every quest to do first shows in order, with the optional ones leading there.
 - **Attunements your way.** Hide the ones you do not care about, and prepare the guild announcement in one click.
 - **Auction house.** Your upgrades come before the recipes, and each group folds.

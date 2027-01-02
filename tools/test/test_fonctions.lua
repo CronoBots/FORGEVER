@@ -31,6 +31,8 @@ for _, faction in ipairs({ "Horde", "Alliance" }) do
   login(nil)
   check(faction .. " : bienvenue d'une nouvelle installation", shown() and WFOWelcomeFrame.title:GetText() == "Bienvenue dans FORGEVER", shown() and WFOWelcomeFrame.title:GetText())
   check("… une carte par module, sans Familiers pour un guerrier", card("Guilde") and card("HV") and not card("Familiers"))
+  check("… l'essentiel choisi d'avance : il faudra recharger", okText() == "Recharger et appliquer", okText())
+  click(WFOWelcomeFrame.all)
   check("… rien à recharger si on garde tout", okText() == "C'est parti", okText())
   click(card("HV")); click(card("JcJ")); click(card("Guilde"))
   check("… rien ne change avant le bouton", untouched() and WFO_DB.usageMode == nil and okText() == "Recharger et appliquer", okText())
@@ -61,13 +63,38 @@ end
 
 -- Fermée sans choisir : tout reste, et elle ne revient pas
 login(nil)
-click(card("HV")); WFOWelcomeFrame:Hide()
+WFOWelcomeFrame:Hide()
 check("fermée sans choisir : rien de coupé, ne revient pas", untouched() and WFO_DB.usageMode == "all", WFO_DB.usageMode)
 -- Tout garder : pas de rechargement, un mot pour commencer
 login(nil)
 local n = RELOADS
-click(WFOWelcomeFrame.ok)
+click(WFOWelcomeFrame.all); click(WFOWelcomeFrame.ok)
 check("« C'est parti » : pas de rechargement, un mot à l'écran", RELOADS == n and not shown() and tostring(SCREEN[#SCREEN]):find("C'est prêt", 1, true) ~= nil, SCREEN[#SCREEN])
+
+-- Essentiel, sans rien toucher : Quêtes, Sacs et BiS ; ses autres personnages suivent, une seule fois
+login(nil)
+n = RELOADS
+click(WFOWelcomeFrame.ok)
+check("essentiel : trois modules gardés, les autres coupés pour tous ses personnages, un rechargement", RELOADS == n + 1 and WFO_DB.usageMode == "gear"
+  and not off("Quetes") and not off("Sacs") and not off("Bis") and off("HV") and off("JcJ") and off("Guilde") and off("Rares") and off("Monstres") and off("HautsFaits") and off("Heritage"))
+check("… HV : coupé sans nom de personnage", ADDON_STATE.FORGEVER_HV.char == nil)
+local edb = WFO_DB
+login(edb, true); edb.tourDone = true; ns:ShowHub("home"); RunTimers()
+local et = tabs()
+check("… menu : accueil, équipement, classe, PvE, métiers", et.home and et.gear and et.class and et.dungeons and et.crafts and not et.auction and not et.pvp and not et.guild)
+check("… et le « + » pour le reste (7 à ajouter)", WFOHubFrame.addTab and WFOHubFrame.addTab._shown == true and ns.FeaturesLeft() == 7, ns.FeaturesLeft())
+PLAYER.name = "Nouvelet"
+login(edb) -- (personnage créé après : le jeu lui coche tout)
+check("personnage créé ensuite : même choix", off("HV") and off("Guilde") and not off("Quetes") and ADDON_STATE.FORGEVER_HV.char == "Nouvelet")
+ns.SetModuleEnabled("FORGEVER_HV", true)
+login(edb, true)
+check("… ce qu'il rallume reste allumé", not off("HV"))
+ns:ShowWelcome(); click(WFOWelcomeFrame.all); click(WFOWelcomeFrame.ok)
+check("… le choix suivant vaut pour les prochains personnages", next(edb.startOff) == nil)
+PLAYER.name = "Drakotan"
+PLAYER.class = "HUNTER"; login(nil); click(WFOWelcomeFrame.ok)
+check("chasseur : ses familiers font partie de l'essentiel", not off("Familiers") and off("HV"))
+PLAYER.class = "WARRIOR"
 
 -- Guilde seulement, puis retour à un seul module
 login(nil)
@@ -83,7 +110,7 @@ check("… les quêtes ajoutées : le reste est vraiment coupé", WFO_DB.usageMo
 
 -- Un ancien joueur : rien ne s'ouvre, rien ne change ; page masquée mais module chargé : rien à recharger
 login({ usageMode = "all", notesSeen = "3.15.2", hiddenPages = { ah = true }, setupGuideDue = true })
-check("ancien joueur : rien ne s'ouvre tout seul, l'ancienne demande est oubliée", not shown() and WFO_DB.setupGuideDue == nil)
+check("ancien joueur : rien ne s'ouvre ni ne se coupe, l'ancienne demande est oubliée", untouched() and not shown() and WFO_DB.setupGuideDue == nil)
 ns:ShowWelcome()
 check("page masquée : carte éteinte, rien à recharger", okText() == "Terminer", okText())
 click(card("HV"))

@@ -13,7 +13,7 @@
 - **Quêtes de classe.** Cinq suites en plus pour paladin, voleur, mage et démoniste.
 
 ### Améliorations
-- **Prise en main plus courte.** À la première installation, un seul écran au lieu de sept.
+- **Prise en main plus courte.** À la première installation, un seul écran avec l'essentiel. Le reste s'ajoute quand tu veux.
 - **Quêtes de donjon complètes.** Toutes les quêtes à faire avant s'affichent dans l'ordre, avec les facultatives qui y mènent.
 - **Accès à ta main.** Masque ceux qui ne t'intéressent pas, et prépare en un clic l'annonce à ta guilde.
 - **Hôtel des ventes.** Tes améliorations passent avant les recettes, et chaque groupe se replie.
