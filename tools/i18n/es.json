@@ -8827,5 +8827,13 @@
 "Clic : voir ses modules": "Clic: ver sus módulos",
 "Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "En un maestro de vuelo, una flecha muestra dónde bajar. Haz clic en su etiqueta para volar.",
 "Clic : t'y envoler": "Clic: volar allí",
-"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Una flecha muestra dónde bajar; un clic en la etiqueta y sales volando."
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Una flecha muestra dónde bajar; un clic en la etiqueta y sales volando.",
+"Prévenir quand un objet est resté à la banque": "Avisar cuando un objeto se quedó en el banco",
+"Un objet à rendre ou à donner n'est coché que s'il est dans tes sacs. Sinon, l'objectif t'envoie d'abord à la banque. Et devant un personnage qui le demande, un mot à l'écran te le dit.": "Un objeto por entregar solo se marca si está en tus bolsas. Si no, el objetivo te envía primero al banco. Y ante el personaje que lo pide, un aviso en pantalla te lo dice.",
+"À la banque : prends-en %d": "En el banco: coge %d",
+"À la banque : prends-le": "En el banco: cógelo",
+"Resté à la banque : %s": "Se quedó en el banco: %s",
+"Le livre est à la banque : prends-le.": "El libro está en el banco: cógelo.",
+"Elle est à la banque : prends-la.": "Está en el banco: cógela.",
+"Des matières sont à la banque : prends-les.": "Hay materiales en el banco: cógelos."
 }

@@ -115,6 +115,14 @@ end
 ---------------------------------------------------------------------------
 -- Ce qu'il y a à faire maintenant
 ---------------------------------------------------------------------------
+-- Ce que tu as, mais à la banque : le dire, et y guider (a : l'action à compléter)
+local function atBank(a, id, text)
+  if id and ns:OwnedCount(id, true) > 0 then return nil end
+  a.sub = text
+  local b = ns.NearestService and ns.NearestService("banque")
+  if b then a.button = guide({ map = b.map, x = b.x, y = b.y, name = ns.Tr("Banque") }) end
+  return a
+end
 -- { icon, title, sub, mats = { { id, need, have, src } }, button = { texte, action, aide }, done }
 local function rankAction(line, r)
   local n, lvl = RANK[r.rank] or { r.rank, r.rank }, num(ask(UnitLevel, "player")) or 1
@@ -122,7 +130,7 @@ local function rankAction(line, r)
     return { icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = ns.FrEn("Rang " .. n[1] .. " au niveau " .. r.level, n[2] .. " rank at level " .. r.level), sub = "Ton personnage est encore trop bas pour l'apprendre." }
   end
   local a = { icon = BOOK, title = r.rank == "Apprentice" and ns.FrEn("Apprends le métier : " .. ns.RecipeLineLabel(line), "Learn " .. ns.RecipeLineLabel(line)) or ns.FrEn("Apprends le rang " .. n[1], "Learn the " .. n[2] .. " rank") }
-  if r.book and ns:OwnedCount(r.book) > 0 then a.sub = "Le livre est dans tes sacs : lis-le."; return a end
+  if r.book and ns:OwnedCount(r.book) > 0 then if atBank(a, r.book, "Le livre est à la banque : prends-le.") then return a end a.sub = "Le livre est dans tes sacs : lis-le."; return a end
   local t = ns:RankTeacher(line, r.cap)
   if t then a.sub = (r.quest and ns.Tr("Quête de") .. " " or "") .. place(t); a.button = guide(t) else a.sub = "Chez le maître du métier" end
   if r.book then a.sub = ns.FrEn("Livre « ", "Book \"") .. ns.CraftItemName(r.book) .. ns.FrEn(" » · ", "\" · ") .. a.sub end
@@ -143,6 +151,9 @@ local function materials(p, e, n)
   end
   return mats, all, made
 end
+local function bankHas(mats)
+  for _, m in ipairs(mats) do if ns:OwnedCount(m.id, true) < m.need then return true end end
+end
 local function craftAction(p, st, rank)
   local e = ns:RecipeBySpell(st.spell)
   if not e then return nil end
@@ -150,7 +161,7 @@ local function craftAction(p, st, rank)
   if not ns:RecipeKnown(e) then
     local a = { icon = ns:RecipeIcon(e), title = ns.FrEn("Apprends : ", "Learn: ") .. name }
     local book = e.r and e.r.teach
-    if book and ns:OwnedCount(book) > 0 then a.sub = "Elle est dans tes sacs : lis-la."; return a end
+    if book and ns:OwnedCount(book) > 0 then if atBank(a, book, "Elle est à la banque : prends-la.") then return a end a.sub = "Elle est dans tes sacs : lis-la."; return a end
     local t = ns:RecipeTeacher(e, st.how)
     if t then
       a.sub, a.button = place(t), guide(t)
@@ -182,6 +193,7 @@ local function craftAction(p, st, rank)
     a.sub = ns.FrEn("D'abord : ", "First: ") .. made.n .. " × " .. ns:RecipeTitle(made.e)
     a.button = craftButton(made.e, can)
   elseif ready >= 1 then a.button = craftButton(e, ready, not st.tool and st.to or nil)
+  elseif all and bankHas(mats) then atBank(a, nil, "Des matières sont à la banque : prends-les."); a.bank = true
   else
     -- Rien à fabriquer encore : le premier composant qui manque
     for _, m in ipairs(mats) do

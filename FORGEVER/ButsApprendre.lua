@@ -165,7 +165,7 @@ function G.kinds.craft(g)
   if not known and rank then
     if rank < (e.skill or 0) then o.steps[#o.steps + 1] = { text = label, cur = rank, need = e.skill } end
     local book = e.r and e.r.teach
-    if book and (num(call("OwnedCount", book)) or 0) > 0 then o.steps[#o.steps + 1] = { text = L("Lis la recette : elle est dans tes sacs", "Read the recipe: it is in your bags") }
+    if book and (num(call("OwnedCount", book)) or 0) > 0 then o.steps[#o.steps + 1] = G.fromBank(book) or { text = L("Lis la recette : elle est dans tes sacs", "Read the recipe: it is in your bags") }
     else
       local t = call("RecipeTeacher", e) or call("RecipeTeacher", e, "v")
       o.steps[#o.steps + 1] = { text = t and string.format(L("Apprends-la chez %s", "Learn it from %s"), near(t)) or L("Trouve la recette", "Find the recipe"), at = spot(t) }
@@ -413,7 +413,7 @@ function G.kinds.coll(g)
       or I .. (kind == "m" and "Ability_Mount_RidingHorse" or "INV_Box_PetCarrier_01"), steps = {}, page = "collection",
     open = function() if ns._CollectionView then ns._CollectionView.kind, ns._CollectionView.open = kind, g.id end; ns:ShowHub("collection") end }
   if game and game.owned then o.done = true; o.steps[1] = { text = L("Elle est à toi", "It is yours"), done = true } return o end
-  if e and e.item and countOf(e.item) > 0 then o.steps[1] = { text = L("Apprends-la : elle est dans tes sacs", "Learn it: it is in your bags"), item = e.item } return o end
+  if e and e.item and countOf(e.item) > 0 then o.steps[1] = G.fromBank(e.item) or { text = L("Apprends-la : elle est dans tes sacs", "Learn it: it is in your bags"), item = e.item } return o end
   local row = { kind = kind, id = id, name = name, e = e, game = game }
   local by = {}
   for _, s in ipairs(ask(ns.CollectionSources, row) or {}) do

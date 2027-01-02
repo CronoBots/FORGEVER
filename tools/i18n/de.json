@@ -8757,5 +8757,13 @@
 "Clic : voir ses modules": "Klick: Module anzeigen",
 "Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "Beim Flugmeister zeigt ein Pfeil, wo du landen sollst. Klick auf das Schild, um loszufliegen.",
 "Clic : t'y envoler": "Klick: hinfliegen",
-"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Ein Pfeil zeigt, wo du landen sollst; ein Klick auf das Schild, und du fliegst los."
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Ein Pfeil zeigt, wo du landen sollst; ein Klick auf das Schild, und du fliegst los.",
+"Prévenir quand un objet est resté à la banque": "Hinweis, wenn ein Gegenstand noch auf der Bank liegt",
+"Un objet à rendre ou à donner n'est coché que s'il est dans tes sacs. Sinon, l'objectif t'envoie d'abord à la banque. Et devant un personnage qui le demande, un mot à l'écran te le dit.": "Ein abzugebender Gegenstand wird erst abgehakt, wenn er in deinen Taschen ist. Sonst schickt dich das Ziel zuerst zur Bank. Und bei der Figur, die ihn verlangt, sagt es dir ein Hinweis auf dem Bildschirm.",
+"À la banque : prends-en %d": "Auf der Bank: nimm %d",
+"À la banque : prends-le": "Auf der Bank: nimm es mit",
+"Resté à la banque : %s": "Noch auf der Bank: %s",
+"Le livre est à la banque : prends-le.": "Das Buch liegt auf der Bank: nimm es mit.",
+"Elle est à la banque : prends-la.": "Es liegt auf der Bank: nimm es mit.",
+"Des matières sont à la banque : prends-les.": "Materialien liegen auf der Bank: nimm sie mit."
 }

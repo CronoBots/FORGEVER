@@ -392,6 +392,7 @@ function G.steps(g)
   local build = G.kinds[g.kind]
   local ok, r = pcall(build or function() end, g)
   o = ok and type(r) == "table" and r or { title = "?", steps = {} }
+  if G.fetch and not o.done then G.fetch(o, g) end -- (ce qui est resté à la banque : ButsOu.lua)
   if not o.now then o.now = G.pick(o.steps, g) end
   local cur = o.now and o.steps[o.now]
   o.at = cur and cur.at or nil

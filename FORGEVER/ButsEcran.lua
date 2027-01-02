@@ -284,8 +284,8 @@ local function drawGoal(b, g, y, width, parent, x)
     l:Show()
     l.step = s -- (tests)
     h = h + textHeight(l, 12) + 2
-    -- Où aller, sous l'étape en cours
-    if o.now == i and not s.done and s.where and not (place and s.where == o.placeName) and ns:ConfortOn("goalsWhere") then
+    -- Où aller, sous l'étape en cours ; et ce qui est resté à la banque, toujours dit
+    if (o.now == i or s.bank) and not s.done and s.where and not (place and s.where == o.placeName) and (s.bank or ns:ConfortOn("goalsWhere")) then
       n = n + 1
       local w = line(b, n)
       w:ClearAllPoints(); w:SetPoint("TOPLEFT", b.btn, "TOPLEFT", LEFT + 9, -h); w:SetWidth(width - LEFT - 13)
@@ -478,7 +478,7 @@ end
 G.onChange(safe)
 G.redraw = safe
 ns.ConfortEvent("goals", "PLAYER_ENTERING_WORLD", safe)
-ns.ConfortWhen({ "goals", "goalsWhere", "goalsPlace", "goalsLog" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
+ns.ConfortWhen({ "goals", "goalsWhere", "goalsPlace", "goalsLog", "goalsBank" }, safe) -- (journal coupé : ce qu'on n'y suit plus revient à l'écran)
 
 ns._GoalsScreen = { -- (tests)
   redraw = safe, spot = spot, win = function() return win end, head = function() return head end, more = function() return more end,

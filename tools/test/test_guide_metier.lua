@@ -18,7 +18,8 @@ ns.TrainerKnown = function(s) return KNOWN[s] or false end
 local P = { [2996] = 200, [2589] = 40, [2592] = 120, [4306] = 350, [4338] = 400, [14047] = 500, [14048] = 2600, [2318] = 50, [2319] = 150, [4234] = 200, [4304] = 300, [2770] = 40, [2840] = 50 }
 function ns:AHPrice(id) return P[id] or (id > 12000 and 3000 or id > 4000 and 900) or 60 end
 local HAVE = {}
-function ns:OwnedCount(id) return HAVE[id] or 0 end
+local INBANK = {}
+function ns:OwnedCount(id, bags) return bags and INBANK[id] and 0 or HAVE[id] or 0 end
 local AH = false
 function ns:IsAHOpen() return AH end
 local SEARCH; function ns:SearchAH(id) SEARCH = id end
@@ -165,6 +166,21 @@ GetMerchantItemID = function() return SELL end
 GetMoney = function() return 10000000 end
 C_MerchantFrame = { GetItemInfo = function() return { name = "Composant", price = 10, stackCount = 1, numAvailable = -1, isPurchasable = true, hasExtendedCost = false } end }
 BuyMerchantItem = function(i, n) BOUGHT = { i, n } end
+do -- tout y est, mais une matière est à la banque (02/01/2027)
+  local keep = {}; for k, v in pairs(HAVE) do keep[k] = v end
+  local act = ns._PlanNow()
+  if act.mats then
+    for _, m in ipairs(act.mats) do HAVE[m.id] = m.need end
+    act = ns._PlanNow()
+    check("tout dans les sacs : pas de détour", not act.bank)
+    INBANK[act.mats[1].id] = true
+    act = ns._PlanNow()
+    check("une matière à la banque : le guide y envoie", act.bank and act.sub == "Des matières sont à la banque : prends-les." and act.button.place.label == ns.Tr("Banque"), act.sub)
+  else check("le plan a des matières", false, act.title) end
+  for k in pairs(HAVE) do HAVE[k] = nil end
+  for k, v in pairs(keep) do HAVE[k] = v end
+  INBANK = {}
+end
 a = ns._PlanNow()
 local short = a.mats[1].need - a.mats[1].have
 check("marchand ouvert : acheter ce qui manque", a.button and a.button[1] == "Acheter " .. short .. " au marchand", a.button and a.button[1])

@@ -10,6 +10,7 @@ if not G then return end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
   { key = "goalsWhere", parent = "goals", label = "Dire où aller sous l'étape en cours", desc = "Une petite ligne sous l'étape du moment : chez quel marchand, sur quel monstre ou dans quelle zone.", def = true },
+  { key = "goalsBank", parent = "goals", label = "Prévenir quand un objet est resté à la banque", desc = "Un objet à rendre ou à donner n'est coché que s'il est dans tes sacs. Sinon, l'objectif t'envoie d'abord à la banque. Et devant un personnage qui le demande, un mot à l'écran te le dit.", def = true, search = "banque sacs oublié manque rendre diamant" },
   { key = "goalsTidy", parent = "goals", label = "Retirer seuls les objectifs terminés", desc = "Un objectif atteint reste coché quelques secondes, puis s'en va de l'écran et du journal, comme une quête rendue.", def = true },
   { key = "goalsPlace", parent = "goals", label = "Zone, donjon ou raid au-dessus du titre", desc = "Juste avant le nom de chaque objectif : où il se passe en ce moment. À l'écran, dans le journal et sur sa page.", def = true },
   { key = "goalsAH", parent = "goals", label = "Hôtel des ventes ouvert sur l'objet à acheter", desc = "Si la flèche t'a mené à l'hôtel des ventes pour un objectif, l'objet y est cherché dès l'ouverture. Rien ne s'achète sans tes clics.", def = true, search = "objectif acheter enchère achat recherche hv goal buy auction search" },
@@ -36,6 +37,68 @@ local function auction()
   return type(p) == "table" and num(p.map) and num(p.x) and { map = p.map, x = p.x, y = p.y, label = L("Hôtel des ventes", "Auction house") } or nil
 end
 G.auction = auction
+-- Resté à la banque (02/01/2027, « mon diamant noir était à la banque, je n'avais pas vu ») : une matière n'est cochée que si
+-- elle est dans tes sacs. Tant qu'il en manque d'autres, c'est seulement dit ; l'étape vient quand tout le reste est réuni,
+-- avant la livraison, ou tout de suite quand tu passes dans une ville qui a une banque.
+local function bagCount(id) return num(call("OwnedCount", id, true)) or 0 end
+local function bankAt()
+  local p = ask(ns.NearestService, "banque")
+  return type(p) == "table" and num(p.map) and num(p.x) and { map = p.map, x = p.x, y = p.y, label = L("Banque", "Bank") } or nil
+end
+-- L'étape « va le prendre à la banque » d'un objet que tu as, mais pas sur toi ; nil s'il est dans tes sacs
+function G.fromBank(id)
+  if bagCount(id) > 0 then return nil end
+  return { text = (G.itemName(id)), item = id, at = bankAt(), bank = 1, where = L("À la banque : prends-le", "In your bank: take it") }
+end
+function G.fetch(o, g)
+  if not ns:ConfortOn("goalsBank") then return end
+  local seen, kept, missing, must = {}, {}, false, false
+  for _, list in ipairs({ o.steps, o.all or {} }) do
+    for _, s in ipairs(list) do
+      if not seen[s] and s.item and num(s.need) then
+        seen[s] = true
+        local bags = s.done and bagCount(s.item) or 0
+        if s.done and bags < s.need and (num(call("OwnedCount", s.item)) or 0) >= s.need then
+          kept[#kept + 1] = s
+          s.done, s.cur, s.bank, s.how, s.any = false, bags, s.need - bags, "bank", true
+          s.short, s.buy, s.cost = nil, nil, nil
+          if s.must then must = true end
+        elseif not s.done and not s.quiet then missing = true end
+      end
+    end
+  end
+  if #kept == 0 then return end
+  local at = bankAt()
+  local near = at and at.map == here()
+  for _, s in ipairs(kept) do
+    s.at = at
+    s.where = s.bank > 1 and string.format(L("À la banque : prends-en %d", "In your bank: take %d"), s.bank) or L("À la banque : prends-le", "In your bank: take it")
+    s.quiet = missing and not near and not must or nil
+  end
+  local lead = G._lead()
+  if (near or must) and not (lead and lead.g == g and lead.chosen) then
+    for i, s in ipairs(o.steps) do if s.bank then o.now = i break end end
+  end
+end
+-- Devant un personnage qui demande des objets (quête, don) : ceux que tu as laissés à la banque
+ns.ConfortEvent("goalsBank", "QUEST_PROGRESS", function()
+  local left = {}
+  for i = 1, num(ask(GetNumQuestItems)) or 0 do
+    local ok, name, _, n, _, _, id = pcall(GetQuestItemInfo, "required", i)
+    local link = ok and not num(id) and ask(GetQuestItemLink, "required", i)
+    id = ok and (num(id) or ns.isStr(link) and ns.GetItemID(link)) or nil
+    n = ok and num(n) or 1
+    if id then
+      local bags = bagCount(id)
+      local bank = (num(call("OwnedCount", id)) or 0) - bags
+      if bags < n and bank > 0 then
+        local take = math.min(n - bags, bank)
+        left[#left + 1] = (take > 1 and take .. " × " or "") .. (ns.isStr(name) and name ~= "" and name or (G.itemName(id)))
+      end
+    end
+  end
+  if #left > 0 then ns.Notice(string.format(L("Resté à la banque : %s", "Left in your bank: %s"), table.concat(left, ", ")), true) end
+end)
 -- Acheté, mais encore au courrier (01/01/2027) : sans cela l'étape redemanderait d'acheter ce qui attend dans ta boîte aux
 -- lettres. Retenu à chaque achat (Auction.lua, noteBuy) : combien, et combien tu en avais ; oublié quand c'est arrivé dans
 -- tes sacs, quand la boîte est vide, ou au bout d'un mois (le jeu renvoie le courrier).

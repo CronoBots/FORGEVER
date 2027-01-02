@@ -8395,5 +8395,13 @@
 "Clic : voir ses modules": "Щелчок: показать модули",
 "Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "У распорядителя полётов стрелка показывает, где сойти. Щёлкни по подписи, чтобы полететь.",
 "Clic : t'y envoler": "Клик: полететь туда",
-"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Стрелка показывает, где сойти; клик по подписи — и ты летишь."
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Стрелка показывает, где сойти; клик по подписи — и ты летишь.",
+"Prévenir quand un objet est resté à la banque": "Предупреждать, когда предмет остался в банке",
+"Un objet à rendre ou à donner n'est coché que s'il est dans tes sacs. Sinon, l'objectif t'envoie d'abord à la banque. Et devant un personnage qui le demande, un mot à l'écran te le dit.": "Предмет для сдачи отмечается, только если он в сумках. Иначе цель сначала отправит тебя в банк. А у персонажа, который его просит, об этом скажет сообщение на экране.",
+"À la banque : prends-en %d": "В банке: возьми %d",
+"À la banque : prends-le": "В банке: забери",
+"Resté à la banque : %s": "Осталось в банке: %s",
+"Le livre est à la banque : prends-le.": "Книга в банке: забери её.",
+"Elle est à la banque : prends-la.": "Рецепт в банке: забери его.",
+"Des matières sont à la banque : prends-les.": "Часть материалов в банке: забери их."
 }

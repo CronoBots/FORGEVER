@@ -147,6 +147,9 @@ local function felwood(spots, plants, label)
         L("Sur les monstres de Gangrebois, avec la balise cénarienne dans le sac. Mineur, herboriste, dépeceur ou enchanteur : tes trouvailles s'échangent aussi.",
           "On Felwood monsters, with the Cenarion Beacon in your bags. Miners, herbalists, skinners and enchanters can trade their finds too."), SPOTS.shard)
       pre[#pre + 1] = { text = string.format(L("Échange-les contre des baumes : %s", "Trade them for salves: %s"), who), cur = countOf(SALVE), need = plants, at = at }
+    elseif ns:ConfortOn("goalsBank") and (num(call("OwnedCount", SALVE, true)) or 0) < plants then
+      pre[#pre + 1] = bagStep(SALVE, plants) -- (les baumes sont à la banque : G.fetch le dit)
+      pre[#pre].must = true
     end
     -- (une plante cueillie met près d'une heure à repousser)
     local at = nearest(SPOTS[spots], 1448, label(), false, 1800, SPOTS[spots .. "Maybe"], label() .. " " .. L("(endroit possible)", "(possible spot)"))
@@ -367,6 +370,14 @@ function G.kinds.prof(g)
       o.steps[#o.steps + 1] = G.mat(m.id, m.need, m.have)
     end
   end
+  -- (tout y est, mais à la banque : chaque matière à y prendre — G.fetch)
+  for _, m in ipairs(act.bank and ns:ConfortOn("goalsBank") and type(act.mats) == "table" and act.mats or {}) do
+    if (num(call("OwnedCount", m.id, true)) or 0) < (num(m.need) or 0) then
+      local s = G.mat(m.id, m.need, m.have)
+      s.must = true
+      o.steps[#o.steps + 1] = s
+    end
+  end
   -- (il manque des matières : c'est elles qu'on cherche d'abord)
   if shown > 0 and not o.steps[1].at then o.now = G.pick(o.steps, g, 2) end
   o.steps[#o.steps + 1] = { text = L("Compétence", "Skill"), cur = num(rank) or 0, need = p.to }
@@ -432,6 +443,10 @@ function G.repSteps(steps, fid, need)
   -- Ce que tu peux déjà rendre
   for _, t in ipairs(ask(ns.RepTurnIns, fid) or {}) do
     if t.have then
+      -- (à la banque : à prendre avant d'aller le rendre — G.fetch)
+      if ns:ConfortOn("goalsBank") and num(t.n) and (num(call("OwnedCount", t.item, true)) or 0) < t.n then
+        steps[#steps + 1] = { text = (G.itemName(t.item)), item = t.item, cur = t.n, need = t.n, done = true, must = true }
+      end
       steps[#steps + 1] = { text = string.format(L("Rends : %s", "Hand in: %s"), (G.itemName(t.item))), at = t.at, item = t.item,
         where = (t.at and t.at.label and (t.at.label .. " · ") or "") .. "+" .. ns.BigNum(t.pts) }
     end
