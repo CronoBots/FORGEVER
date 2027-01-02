@@ -8392,5 +8392,8 @@
 " · %s de restes effacés": " · очищено остатков: %s",
 "L'addon lui-même": "Сам аддон",
 "Clic : replier ses modules": "Щелчок: скрыть модули",
-"Clic : voir ses modules": "Щелчок: показать модули"
+"Clic : voir ses modules": "Щелчок: показать модули",
+"Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "У распорядителя полётов стрелка показывает, где сойти. Щёлкни по подписи, чтобы полететь.",
+"Clic : t'y envoler": "Клик: полететь туда",
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Стрелка показывает, где сойти; клик по подписи — и ты летишь."
 }

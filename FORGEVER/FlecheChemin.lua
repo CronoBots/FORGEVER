@@ -268,7 +268,7 @@ ns._FlecheChemin = { draw = redraw, dots = dots, pieces = pieces, place = place,
 -- La carte des vols (01/01/2027, « quand un suivi est actif et que je dois aller à une zone différente en fly, cela doit me
 -- mettre en évidence le point où je dois aller ») : le maître de vol où la flèche te fait atterrir brille, son nom et ce que
 -- tu suis juste à côté. C'est le même trajet que la flèche (ns.ArrowTrip) : s'il ne passe par aucun vol, rien ne brille.
--- Les boutons du jeu (TaxiButton1…, Blizzard_UIPanels_Game/Shared/TaxiFrame.lua) ne sont que lus ; c'est toi qui cliques.
+-- Boutons du jeu : TaxiButton1… (Blizzard_UIPanels_Game/Shared/TaxiFrame.lua). Rien ne part sans ton clic.
 ---------------------------------------------------------------------------
 local landing -- { ring, tag } sur la carte des vols
 local landSlot, landName
@@ -283,23 +283,70 @@ local function flightGoal()
   end
 end
 ns._FlightGoal = flightGoal
+-- Le repère (refait le 02/01/2027, « on ne voit même pas où cliquer » : une lueur jaune se perdait sur la carte jaune, et
+-- l'étiquette cachait les points voisins) : une pastille sombre cerclée d'or sous l'icône du jeu, une flèche qui la montre,
+-- et une étiquette posée là où elle ne cache aucun point. Cliquer l'étiquette, c'est cliquer le point.
+local DISC = "Interface\\AddOns\\FORGEVER\\Media\\circle"
 local function buildLanding(map)
   local f = CreateFrame("Frame", "FORGEVERVolConseille", map)
   f:SetSize(20, 20); f:EnableMouse(false)
-  f.ring = f:CreateTexture(nil, "ARTWORK"); f.ring:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\glow"); f.ring:SetBlendMode("ADD")
-  f.ring:SetSize(58, 58); f.ring:SetPoint("CENTER"); f.ring:SetVertexColor(1, 0.82, 0.1)
+  f.ring = f:CreateTexture(nil, "BACKGROUND"); f.ring:SetTexture(DISC); f.ring:SetSize(34, 34); f.ring:SetPoint("CENTER"); f.ring:SetVertexColor(1, 0.82, 0.1)
+  f.dark = f:CreateTexture(nil, "BORDER"); f.dark:SetTexture(DISC); f.dark:SetSize(27, 27); f.dark:SetPoint("CENTER"); f.dark:SetVertexColor(0.05, 0.06, 0.12)
+  local a = CreateFrame("Frame", nil, f); a:EnableMouse(false); a:SetSize(32, 32); f.arrow = a
+  a.tex = a:CreateTexture(nil, "OVERLAY"); a.tex:SetAllPoints(); a.tex:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\fleche"); a.tex:SetVertexColor(1, 0.82, 0.1)
   if f.ring.CreateAnimationGroup then
     local g = f.ring:CreateAnimationGroup(); g:SetLooping("BOUNCE")
-    local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.8); a:SetSmoothing("IN_OUT")
+    local x = g:CreateAnimation("Alpha"); x:SetFromAlpha(1); x:SetToAlpha(0.35); x:SetDuration(0.6); x:SetSmoothing("IN_OUT")
     f.pulse = g
   end
-  local t = CreateFrame("Frame", nil, f, "TooltipBackdropTemplate")
-  t:EnableMouse(false); t:SetHeight(38); f.tag = t
-  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t.name:SetPoint("TOP", 0, -6)
+  if a.CreateAnimationGroup then
+    local g = a:CreateAnimationGroup(); g:SetLooping("BOUNCE")
+    a.move = g:CreateAnimation("Translation"); a.move:SetDuration(0.45); a.move:SetSmoothing("IN_OUT")
+    a.bob = g
+  end
+  local t = CreateFrame("Button", nil, f, "TooltipBackdropTemplate")
+  t:SetHeight(54); f.tag = t
+  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t.name:SetPoint("TOP", 0, -7)
   t.sub = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); t.sub:SetPoint("TOP", t.name, "BOTTOM", 0, -2)
+  t.go = t:CreateFontString(nil, "OVERLAY", "GameFontGreenSmall"); t.go:SetPoint("TOP", t.sub, "BOTTOM", 0, -3)
+  t.lit = t:CreateTexture(nil, "HIGHLIGHT"); t.lit:SetPoint("TOPLEFT", 4, -4); t.lit:SetPoint("BOTTOMRIGHT", -4, 4); t.lit:SetColorTexture(1, 0.82, 0.1, 0.16)
+  -- (ton clic, et lui seul : la demande est celle du bouton du jeu)
+  t:RegisterForClicks("LeftButtonUp")
+  t:SetScript("OnClick", function() if landSlot then TakeTaxiNode(landSlot) end end)
+  -- (au survol : le prix et le tracé du jeu, comme sur le point)
+  local function pass(what)
+    return function()
+      local b = landSlot and rawget(_G, "TaxiButton" .. landSlot)
+      local fn = type(b) == "table" and ask(b.GetScript, b, what)
+      if fn then pcall(fn, b) end
+    end
+  end
+  t:SetScript("OnEnter", pass("OnEnter")); t:SetScript("OnLeave", pass("OnLeave"))
   f:Hide()
   return f
 end
+-- Où poser l'étiquette (w × h) : sur la carte, sans cacher un autre point ; dans l'ordre : à droite, à gauche, dessus,
+-- dessous, puis en biais. others = { { x, y } … }. Rend la direction et le centre de l'étiquette.
+local D = math.sqrt(0.5)
+local P4 = math.pi / 4 -- (le 3e nombre : l'angle de la flèche, qui pointe vers le maître de vol)
+local SIDES = { { 1, 0, 2 * P4 }, { -1, 0, -2 * P4 }, { 0, 1, 4 * P4 }, { 0, -1, 0 }, { D, D, 3 * P4 }, { -D, D, -3 * P4 }, { D, -D, P4 }, { -D, -D, -P4 } }
+local NEAR, ARROW = 50, 33 -- du point au bord de l'étiquette ; du point au milieu de la flèche
+local function sign(v) return v > 0.01 and 1 or v < -0.01 and -1 or 0 end
+local function tagPlace(x, y, w, h, width, height, others)
+  local best, bx, by, least
+  for i, s in ipairs(SIDES) do
+    local cx, cy = x + s[1] * NEAR + sign(s[1]) * w / 2, y + s[2] * NEAR + sign(s[2]) * h / 2
+    local cost = i * 0.1
+    if cx - w / 2 < 2 or cx + w / 2 > width - 2 or cy - h / 2 < 2 or cy + h / 2 > height - 2 then cost = cost + 1000 end
+    for _, o in ipairs(others) do
+      if math.abs(o[1] - cx) < w / 2 + 9 and math.abs(o[2] - cy) < h / 2 + 9 then cost = cost + 10 end
+      if (o[1] - x - s[1] * ARROW) ^ 2 + (o[2] - y - s[2] * ARROW) ^ 2 < 20 * 20 then cost = cost + 6 end
+    end
+    if not least or cost < least then best, bx, by, least = s, cx, cy, cost end
+  end
+  return best, bx, by, least
+end
+ns._TagPlace = tagPlace -- (tests)
 local function markLanding()
   local map, taxi = rawget(_G, "TaxiRouteMap"), rawget(_G, "TaxiFrame")
   landSlot = nil
@@ -319,20 +366,36 @@ local function markLanding()
   landing = landing or buildLanding(map)
   local f = landing
   f:ClearAllPoints(); f:SetPoint("CENTER", b, "CENTER")
-  f:SetFrameLevel((num(ask(b.GetFrameLevel, b)) or 1) + 3)
+  -- (la pastille sous les icônes du jeu, pour n'en cacher aucune ; la flèche et l'étiquette au-dessus)
+  local base = num(ask(map.GetFrameLevel, map)) or 1
+  local others = {}
+  f:SetFrameLevel(base + 1); f.arrow:SetFrameLevel(base + 6); f.tag:SetFrameLevel(base + 7)
+  for i = 1, 200 do
+    local o = rawget(_G, "TaxiButton" .. i)
+    if type(o) ~= "table" then break end
+    if (num(ask(o.GetFrameLevel, o)) or 0) < base + 3 then o:SetFrameLevel(base + 3) end
+    if o ~= b and ask(o.IsShown, o) then
+      local ok, _, _, _, ox, oy = pcall(o.GetPoint, o, 1)
+      if ok and num(ox) and num(oy) then others[#others + 1] = { ox, oy } end
+    end
+  end
   local t = f.tag
-  t.name:SetText(name or ""); t.sub:SetText(what or "")
-  local w = math.max(70, math.ceil(math.max(num(ask(t.name.GetStringWidth, t.name)) or 0, num(ask(t.sub.GetStringWidth, t.sub)) or 0)) + 20)
+  t.name:SetText(name or ""); t.sub:SetText(what or ""); t.go:SetText(ns.FrEn("Clic : t'y envoler", "Click: fly there"))
+  local w = 70
+  for _, x in ipairs({ t.name, t.sub, t.go }) do w = math.max(w, math.ceil(num(ask(x.GetStringWidth, x)) or 0) + 24) end
   t:SetWidth(w)
-  -- Au-dessus du point, ou dessous tout en haut de la carte ; jamais hors de la carte
-  local size = num(rawget(_G, "TAXI_MAP_WIDTH")) or 580
+  local wide, high = num(rawget(_G, "TAXI_MAP_WIDTH")) or 580, num(rawget(_G, "TAXI_MAP_HEIGHT")) or 580
   local ok, _, _, _, x, y = pcall(b.GetPoint, b, 1)
-  x, y = ok and num(x) or size / 2, ok and num(y) or size / 2
-  local dx = math.max(w / 2 + 4 - x, 0) + math.min(size - w / 2 - 4 - x, 0)
-  local low = y > size - 62
-  t:ClearAllPoints(); t:SetPoint(low and "TOP" or "BOTTOM", f, low and "BOTTOM" or "TOP", dx, low and -6 or 6)
+  x, y = ok and num(x) or wide / 2, ok and num(y) or high / 2
+  local side, cx, cy = tagPlace(x, y, w, 54, wide, high, others)
+  t:ClearAllPoints(); t:SetPoint("CENTER", f, "CENTER", cx - x, cy - y)
+  local a = f.arrow
+  a:ClearAllPoints(); a:SetPoint("CENTER", f, "CENTER", side[1] * ARROW, side[2] * ARROW)
+  a.tex:SetRotation(side[3])
+  if a.move then a.move:SetOffset(side[1] * 7, side[2] * 7) end
   f:Show()
   if f.pulse then f.pulse:Play() end
+  if a.bob then a.bob:Stop(); a.bob:Play() end
 end
 ns.MarkLanding = markLanding
 ns._Landing = function() return landing, landSlot end

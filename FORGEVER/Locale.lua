@@ -1087,6 +1087,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Chez un marchand de fournitures"] = "From a trade supplies vendor",
   ["Chez un maître de classe ou de métier : tout ce que tu peux apprendre d'un coup, après avoir vu le prix"] = "At a class or profession trainer: everything you can learn at once, after seeing the price",
   ["Chez un maître de vol, le point où descendre brille, avec son nom et ce que tu suis."] = "At a flight master, the point to fly to glows, with its name and what you are tracking.",
+  ["Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler."] = "At a flight master, an arrow shows where to land. Click its label to fly there.",
   ["Choisie par toi"] = "Chosen by you",
   ["Choisie à la main"] = "Chosen by hand",
   ["Choisir"] = "Choose",

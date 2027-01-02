@@ -8712,5 +8712,8 @@
 " · %s de restes effacés": " · %s de restos apagados",
 "L'addon lui-même": "O próprio addon",
 "Clic : replier ses modules": "Clique: ocultar os módulos",
-"Clic : voir ses modules": "Clique: ver os módulos"
+"Clic : voir ses modules": "Clique: ver os módulos",
+"Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "No mestre de voo, uma seta mostra onde descer. Clique na etiqueta para voar.",
+"Clic : t'y envoler": "Clique: voar até lá",
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Uma seta mostra onde descer; um clique na etiqueta e você sai voando."
 }

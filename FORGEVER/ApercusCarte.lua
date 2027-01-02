@@ -83,7 +83,7 @@ P("arrowFlight", function()
   return { kind = "map", pins = {
     { x = 0.72, y = 0.30, color = { 0.4, 1, 0.4 }, label = L("Toi", "You") }, { x = 0.55, y = 0.55, color = { 0.8, 0.83, 0.88 } }, { x = 0.66, y = 0.72, color = { 0.8, 0.83, 0.88 } },
     { x = 0.30, y = 0.42, color = { 1, 0.82, 0.1 }, label = L("La Croisée", "The Crossroads") } },
-    caption = L("Le point où descendre brille sur la carte des vols.", "The flight point to take glows on the flight map.") }
+    caption = L("Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.", "An arrow shows where to land; click the label and off you go.") }
 end)
 -- Buts.lua, ButsEcran.lua : une pièce voulue, suivie comme une quête sous les quêtes du jeu
 P("goals", function()

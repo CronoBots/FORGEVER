@@ -149,7 +149,34 @@ for _, c in ipairs({ { 5, 5 }, { 575, 5 }, { 5, 575 }, { 575, 575 }, { 290, 290 
   w = type(w) == "number" and w or 0
   local l = c[1] + p[4] - w / 2
   check(l >= 0 and l + w <= 580, "étiquette sur la carte en " .. c[1], l)
-  check((c[2] > 518) == (p[1] == "TOP"), "dessous tout en haut, sinon au-dessus (" .. c[2] .. ")", p[1])
+  check(c[2] + p[5] - 27 >= 0 and c[2] + p[5] + 27 <= 580, "… de haut en bas aussi (" .. c[2] .. ")", p[5])
+end
+-- 6 bis) Vu en jeu (02/01/2027, Baie-du-Butin → Corniches des flammes) : l'étiquette cachait deux points voisins
+openTaxi({ { BERCEAU, 0, 251, 40 }, { POSTE, 1, 320, 228 }, { 23, 1, 319, 244 }, { 22, 1, 290, 258 }, { 25, 1, 390, 215 } })
+do
+  local _, g = lit(); local p, w = g.tag._pt, g.tag:GetWidth()
+  local hid = 0
+  for i = 1, 5 do if i ~= 2 then local o = _G["TaxiButton" .. i]._pt; if math.abs(o[4] - 320 - p[4]) < w / 2 + 8 and math.abs(o[5] - 228 - p[5]) < 35 then hid = hid + 1 end end end
+  check(hid == 0, "l'étiquette ne cache aucun point voisin", hid)
+end
+-- Mille cartes au hasard : toujours dans la carte ; un point caché seulement quand aucune place n'est libre
+do
+  math.randomseed(7); local out, hid = 0, 0
+  for _ = 1, 1000 do
+    local o = {}; for i = 1, 14 do o[i] = { math.random(10, 570), math.random(10, 570) } end
+    local w = math.random(80, 190); local _, cx, cy = ns._TagPlace(math.random(5, 575), math.random(5, 575), w, 54, 580, 580, o)
+    if cx - w / 2 < 0 or cx + w / 2 > 580 or cy < 27 or cy > 553 then out = out + 1 end
+    for _, x in ipairs(o) do if math.abs(x[1] - cx) < w / 2 and math.abs(x[2] - cy) < 27 then hid = hid + 1 break end end
+  end
+  check(out == 0 and hid < 60, "mille cartes au hasard : jamais dehors, presque jamais un point caché", out .. " dehors, " .. hid .. " cachent")
+end
+-- Cliquer l'étiquette, c'est cliquer le point : rien sans clic, et le bon numéro
+do
+  local took = {}; TakeTaxiNode = function(i) took[#took + 1] = i end
+  ns.MarkLanding(); check(#took == 0, "rien ne part tout seul")
+  local _, g = lit(); g.tag:GetScript("OnClick")(g.tag); check(#took == 1 and took[1] == 2, "un clic sur l'étiquette : ce vol-là", took[1])
+  local over = 0; _G.TaxiButton2:SetScript("OnEnter", function() over = over + 1 end); g.tag:GetScript("OnEnter")(g.tag)
+  check(over == 1, "au survol : l'infobulle du point (prix, tracé)", over); _G.TaxiButton2:SetScript("OnEnter", nil)
 end
 -- 7) L'infobulle du jeu dit pourquoi, sur ce point seulement
 TIP = {}; TaxiNodeOnButtonEnter(_G.TaxiButton2); check(table.concat(TIP, "|"):find("Pour aller à", 1, true) ~= nil, "infobulle du bon point")

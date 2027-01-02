@@ -8754,5 +8754,8 @@
 " · %s de restes effacés": " · %s Reste gelöscht",
 "L'addon lui-même": "Das Addon selbst",
 "Clic : replier ses modules": "Klick: Module einklappen",
-"Clic : voir ses modules": "Klick: Module anzeigen"
+"Clic : voir ses modules": "Klick: Module anzeigen",
+"Chez un maître de vol, une flèche montre le point où descendre. Clique son étiquette pour t'envoler.": "Beim Flugmeister zeigt ein Pfeil, wo du landen sollst. Klick auf das Schild, um loszufliegen.",
+"Clic : t'y envoler": "Klick: hinfliegen",
+"Une flèche montre où descendre ; un clic sur l'étiquette et tu t'envoles.": "Ein Pfeil zeigt, wo du landen sollst; ein Klick auf das Schild, und du fliegst los."
 }
